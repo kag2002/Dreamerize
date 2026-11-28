@@ -47,6 +47,10 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     const koiSchool = threeScene.getObjectByName('GlowingKoiSchool') as THREE.InstancedMesh;
     const dropRipples = threeScene.getObjectByName('AmbientWaterDropRipples') as THREE.InstancedMesh;
     const garlands = threeScene.getObjectByName('WaterLanternGarlands');
+    const deepSkyLanterns = threeScene.getObjectByName('DeepSkyLanternSpecs');
+    const deepSkyRefl = threeScene.getObjectByName('DeepSkyLanternReflSpecs');
+    const surfaceMist = threeScene.getObjectByName('SurfaceWaterMist') as THREE.InstancedMesh;
+    const lotusAltar = threeScene.getObjectByName('FloatingLotusAltar');
 
     expect(skyLanterns?.count).toBe(420);
     expect(skyRefl?.count).toBe(420);
@@ -54,12 +58,16 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     expect(brassRefl?.count).toBe(80);
     expect(lanternAuras?.count).toBe(80);
     expect(lanternAuraRefl?.count).toBe(80);
+    expect(deepSkyLanterns).toBeDefined();
+    expect(deepSkyRefl).toBeDefined();
     expect(festivalShore).toBeDefined();
     expect(hoaDang?.count).toBe(216);
     expect(hoaDangRefl?.count).toBe(216);
     expect(ripples?.count).toBe(216);
     expect(koiSchool?.count).toBe(24);
     expect(dropRipples?.count).toBe(48);
+    expect(surfaceMist?.count).toBe(32);
+    expect(lotusAltar).toBeDefined();
     expect(garlands).toBeDefined();
     expect(water).toBeDefined();
     expect(pier).toBeDefined();
@@ -84,7 +92,7 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     expect(spawn.position.y).toBeCloseTo(getLanternNightHeight(0, 22) + 1.65, 2);
 
     const pois = scene.getPointsOfInterest();
-    expect(pois.length).toBeGreaterThanOrEqual(10);
+    expect(pois.length).toBeGreaterThanOrEqual(11);
     for (const poi of pois) {
       expect(Number.isFinite(poi.position.x)).toBe(true);
       expect(Number.isFinite(poi.position.y)).toBe(true);

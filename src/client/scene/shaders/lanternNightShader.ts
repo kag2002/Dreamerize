@@ -1287,3 +1287,143 @@ export function createAmbientDropRippleMaterial(): THREE.ShaderMaterial {
   });
 }
 
+/**
+ * High-Altitude Distant Sky Lantern Bokeh River & Deep Mirror Water Reflections (Wave 8).
+ * Creates infinite vertical depth of tiny rising golden lanterns vanishing into the ink-black zenith,
+ * matching the upper sky and deep reflection river of real night lantern festivals.
+ */
+export function createDeepSkyLanternMaterial(isReflection = false): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: { value: 0 },
+      uBassEnergy: { value: 0 },
+      uPixelRatio: { value: 1.0 }
+    },
+    vertexShader: /* glsl */ `
+      attribute float aPhase;
+      attribute float aSpeed;
+      attribute float aSize;
+      attribute float aTravelH;
+
+      uniform float uTime;
+      uniform float uBassEnergy;
+      uniform float uPixelRatio;
+
+      varying float vAlpha;
+      varying float vTint;
+
+      void main() {
+        vec3 pos = position;
+        float cycY = mod(pos.y + uTime * aSpeed, max(45.0, aTravelH)) + 28.0;
+        pos.y = cycY;
+        pos.x += sin(uTime * 0.28 + aPhase) * 3.5;
+        pos.z += cos(uTime * 0.24 + aPhase * 1.4) * 3.5;
+
+        ${isReflection ? `
+        pos.y = -pos.y * 1.08;
+        pos.x += sin(uTime * 1.9 + aPhase * 4.0 + abs(pos.y) * 0.08) * 1.65;
+        ` : ''}
+
+        vec4 mv = modelViewMatrix * vec4(pos, 1.0);
+        float dist = max(1.0, -mv.z);
+        gl_PointSize = clamp((aSize * uPixelRatio * 180.0) / dist, 1.8, 10.0);
+
+        float flicker = 0.78 + 0.22 * sin(uTime * 3.8 + aPhase * 9.0) + uBassEnergy * 0.16;
+        float topFade = smoothstep(160.0, 115.0, cycY) * smoothstep(28.0, 40.0, cycY);
+        vAlpha = flicker * topFade * ${isReflection ? '0.36' : '0.88'};
+        vTint = fract(aPhase * 3.17);
+
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      varying float vAlpha;
+      varying float vTint;
+
+      void main() {
+        vec2 c = gl_PointCoord - 0.5;
+        float r2 = dot(c, c);
+        if (r2 > 0.25) discard;
+        // Soft warm bokeh lantern disc with bright core
+        float core = exp(-r2 * 24.0);
+        float halo = exp(-r2 * 9.0) * 0.55;
+        vec3 col = mix(vec3(1.22, 0.54, 0.10), vec3(1.48, 0.92, 0.34), vTint * 0.5 + core * 0.5);
+        float a = (core + halo) * vAlpha;
+        if (a < 0.008) discard;
+        gl_FragColor = vec4(col * a, a);
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending
+  });
+}
+
+/**
+ * Ultra-Delicate Warm-Lit Night Surface Mist Ribbons hovering just above the pitch-black water (Wave 8).
+ * Purely warm amber-gold backlit wisps (alpha <= 0.14) so the ink-black sky and water remain pristine.
+ */
+export function createSurfaceMistMaterial(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: { value: 0 },
+      uBassEnergy: { value: 0 }
+    },
+    vertexShader: /* glsl */ `
+      attribute vec4 aMistPos; // xyz = center, w = phase
+      attribute vec2 aMistSize; // x = width, y = driftSpeed
+
+      uniform float uTime;
+
+      varying vec2 vUv;
+      varying float vPhase;
+      varying float vDist;
+
+      void main() {
+        float phase = aMistPos.w;
+        float w = aMistSize.x;
+        float spd = aMistSize.y;
+
+        vec3 center = vec3(
+          aMistPos.x + sin(uTime * spd + phase) * 3.2,
+          aMistPos.y + sin(uTime * 0.35 + phase * 2.0) * 0.08,
+          aMistPos.z + cos(uTime * spd * 0.8 + phase) * 2.4
+        );
+
+        vec3 worldPos = center + vec3(position.x * w, 0.0, position.z * w * 0.65);
+        vUv = uv;
+        vPhase = phase;
+        vDist = length(worldPos - cameraPosition);
+
+        gl_Position = projectionMatrix * viewMatrix * vec4(worldPos, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uTime;
+      uniform float uBassEnergy;
+      varying vec2 vUv;
+      varying float vPhase;
+      varying float vDist;
+
+      void main() {
+        vec2 p = vUv * 2.0 - 1.0;
+        float r2 = dot(p, p);
+        if (r2 > 1.0) discard;
+
+        float wisp = 0.55 + 0.45 * sin(p.x * 3.5 + uTime * 0.35 + vPhase * 5.0) * cos(p.y * 2.8 - uTime * 0.25);
+        float soft = exp(-r2 * 3.4) * (1.0 - r2) * wisp;
+        float distFade = exp(-vDist * 0.0085);
+
+        vec3 warmMist = vec3(0.75, 0.36, 0.08) * (1.0 + uBassEnergy * 0.14);
+        float alpha = clamp(soft * 0.13 * distFade, 0.0, 0.14);
+        if (alpha < 0.004) discard;
+        gl_FragColor = vec4(warmMist * alpha, alpha);
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide
+  });
+}
+

@@ -18,6 +18,8 @@ import {
   createLanternAuraMaterial,
   createGoldenKoiMaterial,
   createAmbientDropRippleMaterial,
+  createDeepSkyLanternMaterial,
+  createSurfaceMistMaterial,
   createHoaDangMaterial,
   createHoaDangRippleMaterial,
   createLanternEmberMaterial
@@ -278,6 +280,10 @@ export class LanternNightScene implements ISpace {
   private lanternAuraReflMaterial: THREE.ShaderMaterial | null = null;
   private koiMaterial: THREE.ShaderMaterial | null = null;
   private dropRippleMaterial: THREE.ShaderMaterial | null = null;
+  private deepSkyLanternMaterial: THREE.ShaderMaterial | null = null;
+  private deepSkyLanternReflMaterial: THREE.ShaderMaterial | null = null;
+  private surfaceMistMaterial: THREE.ShaderMaterial | null = null;
+  private lotusAltar: THREE.Group | null = null;
   private dragonBarge: THREE.Group | null = null;
 
   // Gentle gliding boats & pier lanterns
@@ -424,15 +430,18 @@ export class LanternNightScene implements ISpace {
     this.buildMirrorWaterPlane();
     this.buildSkyLanternsAndReflections();
     this.buildHeroBrassLanternsAndReflections();
+    this.buildDeepSkyLanternRiver();
     this.buildFestivalHorizonShore();
     this.buildFloatingHoaDangAndRipples();
     this.buildGlowingKoiSchool();
     this.buildAmbientWaterDropRipples();
+    this.buildSurfaceWaterMist();
     this.buildRisingEmbers();
     this.buildDriftingLotusPetals();
     this.buildWaterFireflies();
     this.buildWoodenLanternPier();
     this.buildSteppingStoneLanternPath();
+    this.buildFloatingLotusAltar();
     this.buildMoonBridgeAndPavilion();
     this.buildWaterLanternGarlands();
     this.buildWaterArchwayGate();
@@ -642,6 +651,56 @@ export class LanternNightScene implements ISpace {
 
     this.scene.add(makeAuraLayer(true));
     this.scene.add(makeAuraLayer(false));
+  }
+
+  /**
+   * Wave 8: High-Altitude Distant Sky Lantern Bokeh River (320 points + 320 mirrored deep-water reflections)
+   * Extending the rising lantern festival up into the ink-black zenith (y = 28..158m).
+   */
+  private buildDeepSkyLanternRiver(): void {
+    const count = 320;
+    const rng = mulberry32(88002026);
+    const pos = new Float32Array(count * 3);
+    const phase = new Float32Array(count);
+    const speed = new Float32Array(count);
+    const size = new Float32Array(count);
+    const travelH = new Float32Array(count);
+
+    for (let i = 0; i < count; i++) {
+      const ang = i < 200 ? (rng() - 0.5) * Math.PI * 1.25 : rng() * Math.PI * 2;
+      const rad = 45 + rng() * 165;
+      pos[i * 3 + 0] = Math.sin(ang) * rad;
+      pos[i * 3 + 1] = rng() * 120;
+      pos[i * 3 + 2] = -Math.cos(ang) * rad;
+      phase[i] = rng() * Math.PI * 2;
+      speed[i] = 0.55 + rng() * 0.85;
+      size[i] = 2.0 + rng() * 2.8;
+      travelH[i] = 95 + rng() * 35;
+    }
+
+    const makePoints = (isReflection: boolean): THREE.Points => {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      geo.setAttribute('aPhase', new THREE.BufferAttribute(phase, 1));
+      geo.setAttribute('aSpeed', new THREE.BufferAttribute(speed, 1));
+      geo.setAttribute('aSize', new THREE.BufferAttribute(size, 1));
+      geo.setAttribute('aTravelH', new THREE.BufferAttribute(travelH, 1));
+
+      const mat = createDeepSkyLanternMaterial(isReflection);
+      if (isReflection) {
+        this.deepSkyLanternReflMaterial = mat;
+      } else {
+        this.deepSkyLanternMaterial = mat;
+      }
+      const pts = new THREE.Points(geo, mat);
+      pts.name = isReflection ? 'DeepSkyLanternReflSpecs' : 'DeepSkyLanternSpecs';
+      pts.frustumCulled = false;
+      pts.renderOrder = isReflection ? 1 : 3;
+      return pts;
+    };
+
+    this.scene.add(makePoints(true));
+    this.scene.add(makePoints(false));
   }
 
   /**
@@ -885,6 +944,43 @@ export class LanternNightScene implements ISpace {
     this.dropRippleMaterial = createAmbientDropRippleMaterial();
     const inst = new THREE.InstancedMesh(quad, this.dropRippleMaterial, count);
     inst.name = 'AmbientWaterDropRipples';
+    const identity = new THREE.Matrix4();
+    for (let i = 0; i < count; i++) inst.setMatrixAt(i, identity);
+    inst.instanceMatrix.needsUpdate = true;
+    inst.frustumCulled = false;
+    inst.renderOrder = 3;
+    this.scene.add(inst);
+  }
+
+  /**
+   * Wave 8: 32 wispy warm-lit surface mist ribbons drifting delicately above the pitch-black water.
+   */
+  private buildSurfaceWaterMist(): void {
+    const count = 32;
+    const rng = mulberry32(424288);
+    const posArr = new Float32Array(count * 4);
+    const sizeArr = new Float32Array(count * 2);
+
+    for (let i = 0; i < count; i++) {
+      const ang = rng() * Math.PI * 2;
+      const rad = 14 + rng() * 58;
+      posArr[i * 4 + 0] = Math.cos(ang) * rad;
+      posArr[i * 4 + 1] = 0.22 + rng() * 0.48;
+      posArr[i * 4 + 2] = Math.sin(ang) * rad - 8;
+      posArr[i * 4 + 3] = rng() * Math.PI * 2;
+
+      sizeArr[i * 2 + 0] = 10 + rng() * 14;
+      sizeArr[i * 2 + 1] = 0.08 + rng() * 0.12;
+    }
+
+    const quad = new THREE.PlaneGeometry(1, 1);
+    quad.rotateX(-Math.PI / 2);
+    quad.setAttribute('aMistPos', new THREE.InstancedBufferAttribute(posArr, 4));
+    quad.setAttribute('aMistSize', new THREE.InstancedBufferAttribute(sizeArr, 2));
+
+    this.surfaceMistMaterial = createSurfaceMistMaterial();
+    const inst = new THREE.InstancedMesh(quad, this.surfaceMistMaterial, count);
+    inst.name = 'SurfaceWaterMist';
     const identity = new THREE.Matrix4();
     for (let i = 0; i < count; i++) inst.setMatrixAt(i, identity);
     inst.instanceMatrix.needsUpdate = true;
@@ -1176,6 +1272,98 @@ export class LanternNightScene implements ISpace {
     }
 
     this.scene.add(pathGroup);
+  }
+
+  /**
+   * Wave 8: Ceremonial Floating Grand Lotus Altar ("Đài Sen Hoa Đăng") at x = +14, z = -4
+   * Sculpted multi-tier glowing lotus pedestal floating on a dark octagonal timber raft,
+   * crowned with a central antique-bronze incense tripod, 6 perimeter candle cups, and
+   * mirrored underwater reflection.
+   */
+  private buildFloatingLotusAltar(): void {
+    const altar = new THREE.Group();
+    altar.name = 'FloatingLotusAltar';
+
+    const darkRaftMat = new THREE.MeshStandardMaterial({
+      color: '#150d08',
+      roughness: 0.88,
+      metalness: 0.08
+    });
+    const brassMat = new THREE.MeshStandardMaterial({
+      color: '#9c6624',
+      roughness: 0.42,
+      metalness: 0.76
+    });
+    const petalGlowMat = new THREE.MeshBasicMaterial({ color: '#ff9630' });
+    const flameMat = new THREE.MeshBasicMaterial({ color: '#ffd87a' });
+    const reflMat = new THREE.MeshBasicMaterial({
+      color: '#ff7d1a',
+      transparent: true,
+      opacity: 0.44,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+
+    // Octagonal dark-wood float raft
+    const raft = new THREE.Mesh(new THREE.CylinderGeometry(2.55, 2.75, 0.24, 8), darkRaftMat);
+    raft.position.y = 0.06;
+    altar.add(raft);
+
+    // 2 concentric rings of sculpted glowing lotus petals around the altar rim
+    const petalGeo = new THREE.ConeGeometry(0.42, 0.95, 4);
+    for (let i = 0; i < 12; i++) {
+      const ang = (i / 12) * Math.PI * 2;
+      const p = new THREE.Mesh(petalGeo, petalGlowMat);
+      p.position.set(Math.cos(ang) * 1.92, 0.46, Math.sin(ang) * 1.92);
+      p.rotation.z = -Math.cos(ang) * 0.65;
+      p.rotation.x = Math.sin(ang) * 0.65;
+      altar.add(p);
+    }
+
+    // Central antique-bronze lotus pedestal & incense tripod ("Lư Hương Đồng")
+    const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.82, 1.05, 0.48, 8), brassMat);
+    ped.position.y = 0.36;
+    altar.add(ped);
+
+    const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.46, 0.56, 10), brassMat);
+    bowl.position.y = 0.86;
+    altar.add(bowl);
+
+    const coreFlame = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.58, 7), flameMat);
+    coreFlame.position.y = 1.38;
+    altar.add(coreFlame);
+
+    // 6 perimeter wax-candle cups + mirrored reflections below y = 0
+    const cupGeo = new THREE.CylinderGeometry(0.12, 0.14, 0.22, 6);
+    const cupFlameGeo = new THREE.ConeGeometry(0.08, 0.22, 6);
+    for (let i = 0; i < 6; i++) {
+      const ang = (i / 6) * Math.PI * 2;
+      const cx = Math.cos(ang) * 1.32;
+      const cz = Math.sin(ang) * 1.32;
+
+      const cup = new THREE.Mesh(cupGeo, brassMat);
+      cup.position.set(cx, 0.28, cz);
+      altar.add(cup);
+
+      const fl = new THREE.Mesh(cupFlameGeo, flameMat);
+      fl.position.set(cx, 0.48, cz);
+      altar.add(fl);
+    }
+
+    // Mirrored reflection silhouette beneath the black mirror water
+    const altarRefl = new THREE.Mesh(new THREE.CylinderGeometry(1.9, 1.2, 1.65, 8), reflMat);
+    altarRefl.position.y = -0.95;
+    altarRefl.renderOrder = 1;
+    altar.add(altarRefl);
+
+    const altarLight = new THREE.PointLight('#ff9d2e', 2.2, 22, 1.5);
+    altarLight.position.set(0, 1.6, 0);
+    altar.add(altarLight);
+    this.warmLights.push(altarLight);
+
+    altar.position.set(14, 0.02, -4);
+    this.scene.add(altar);
+    this.lotusAltar = altar;
   }
 
   /**
@@ -1843,6 +2031,15 @@ export class LanternNightScene implements ISpace {
     if (this.lanternAuraReflMaterial) this.lanternAuraReflMaterial.uniforms.uTime.value = elapsedTime;
     if (this.koiMaterial) this.koiMaterial.uniforms.uTime.value = elapsedTime;
     if (this.dropRippleMaterial) this.dropRippleMaterial.uniforms.uTime.value = elapsedTime;
+    if (this.deepSkyLanternMaterial) this.deepSkyLanternMaterial.uniforms.uTime.value = elapsedTime;
+    if (this.deepSkyLanternReflMaterial) this.deepSkyLanternReflMaterial.uniforms.uTime.value = elapsedTime;
+    if (this.surfaceMistMaterial) this.surfaceMistMaterial.uniforms.uTime.value = elapsedTime;
+
+    if (this.lotusAltar) {
+      this.lotusAltar.position.y = 0.02 + Math.sin(elapsedTime * 1.1) * 0.035;
+      this.lotusAltar.rotation.y = elapsedTime * 0.04;
+      this.lotusAltar.rotation.x = Math.sin(elapsedTime * 0.85) * 0.018;
+    }
 
     // Gentle ceremonial glide for the Royal Dragon Lantern Barge across the far-mid water
     if (this.dragonBarge) {
@@ -1886,6 +2083,8 @@ export class LanternNightScene implements ISpace {
       const pr = renderer.getPixelRatio();
       if (this.emberMaterial) this.emberMaterial.uniforms.uPixelRatio.value = pr;
       if (this.waterFireflyMaterial) this.waterFireflyMaterial.uniforms.uPixelRatio.value = pr;
+      if (this.deepSkyLanternMaterial) this.deepSkyLanternMaterial.uniforms.uPixelRatio.value = pr;
+      if (this.deepSkyLanternReflMaterial) this.deepSkyLanternReflMaterial.uniforms.uPixelRatio.value = pr;
     }
     if (this.pipeline) {
       this.pipeline.renderFrame(renderer, camera, this.lastDeltaTime, this.lastElapsedTime);
@@ -1953,6 +2152,9 @@ export class LanternNightScene implements ISpace {
     if (this.lanternAuraReflMaterial) this.lanternAuraReflMaterial.uniforms.uBassEnergy.value = safeBass;
     if (this.koiMaterial) this.koiMaterial.uniforms.uBassEnergy.value = safeBass;
     if (this.dropRippleMaterial) this.dropRippleMaterial.uniforms.uBassEnergy.value = safeBass;
+    if (this.deepSkyLanternMaterial) this.deepSkyLanternMaterial.uniforms.uBassEnergy.value = safeBass;
+    if (this.deepSkyLanternReflMaterial) this.deepSkyLanternReflMaterial.uniforms.uBassEnergy.value = safeBass;
+    if (this.surfaceMistMaterial) this.surfaceMistMaterial.uniforms.uBassEnergy.value = safeBass;
   }
 
   public updateConfig(newConfig: Partial<SpaceConfig>): void {
@@ -2069,6 +2271,12 @@ export class LanternNightScene implements ISpace {
         dwellTime: 11.0
       },
       {
+        name: 'Đài Sen Hoa Đăng',
+        position: new THREE.Vector3(8, 2.0, 4),
+        lookAt: new THREE.Vector3(14, 1.0, -4),
+        dwellTime: 10.0
+      },
+      {
         name: 'Toàn Cảnh Đêm Đèn Lồng',
         position: new THREE.Vector3(0, 14.0, 42),
         lookAt: new THREE.Vector3(0, 7.0, -28),
@@ -2108,6 +2316,10 @@ export class LanternNightScene implements ISpace {
     this.lanternAuraReflMaterial = null;
     this.koiMaterial = null;
     this.dropRippleMaterial = null;
+    this.deepSkyLanternMaterial = null;
+    this.deepSkyLanternReflMaterial = null;
+    this.surfaceMistMaterial = null;
+    this.lotusAltar = null;
     this.dragonBarge = null;
     this.boatGroups = [];
     this.warmLights = [];

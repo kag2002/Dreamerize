@@ -13,6 +13,8 @@ import {
   createHangingLanternMaterial,
   createBoatWakeMaterial,
   createDriftingPetalMaterial,
+  createHorizonLanternMaterial,
+  createWaterFireflyMaterial,
   createHoaDangMaterial,
   createHoaDangRippleMaterial,
   createLanternEmberMaterial
@@ -266,6 +268,9 @@ export class LanternNightScene implements ISpace {
   private emberMaterial: THREE.ShaderMaterial | null = null;
   private boatWakeMaterial: THREE.ShaderMaterial | null = null;
   private petalMaterial: THREE.ShaderMaterial | null = null;
+  private horizonLanternMaterial: THREE.ShaderMaterial | null = null;
+  private horizonLanternReflMaterial: THREE.ShaderMaterial | null = null;
+  private waterFireflyMaterial: THREE.ShaderMaterial | null = null;
 
   // Gentle gliding boats & pier lanterns
   private boatGroups: Array<{
@@ -415,8 +420,10 @@ export class LanternNightScene implements ISpace {
     this.buildFloatingHoaDangAndRipples();
     this.buildRisingEmbers();
     this.buildDriftingLotusPetals();
+    this.buildWaterFireflies();
     this.buildWoodenLanternPier();
     this.buildMoonBridgeAndPavilion();
+    this.buildWaterArchwayGate();
     this.buildSilhouettedSampanBoats();
 
     // 4. HDR Cinematic Post-Processing (velvety golden lantern bloom on pitch-black ink void)
@@ -634,54 +641,46 @@ export class LanternNightScene implements ISpace {
     peopleInst.renderOrder = 4;
     shoreGroup.add(peopleInst);
 
-    // 2. Dense warm golden horizon release lanterns + direct water reflections
+    // 2. Dense warm golden horizon release lanterns + live rippled water reflections (Wave 5 GPU shader)
     const lanternCount = 120;
-    const bulbGeo = new THREE.CylinderGeometry(0.42, 0.30, 0.95, 7);
-    const bulbMat = new THREE.MeshBasicMaterial({
-      color: '#ff9a2e',
-      transparent: true,
-      opacity: 0.92
-    });
-    const reflMat = new THREE.MeshBasicMaterial({
-      color: '#ff7d1a',
-      transparent: true,
-      opacity: 0.48,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false
-    });
-
-    const horizonLanterns = new THREE.InstancedMesh(bulbGeo, bulbMat, lanternCount);
-    horizonLanterns.name = 'FestivalHorizonLanterns';
-    const horizonRefls = new THREE.InstancedMesh(bulbGeo, reflMat, lanternCount);
-    horizonRefls.name = 'FestivalHorizonReflections';
+    const bulbBaseGeo = new THREE.CylinderGeometry(0.42, 0.30, 0.96, 7);
+    const basePosArr = new Float32Array(lanternCount * 4);
+    const scaleTintArr = new Float32Array(lanternCount * 2);
 
     for (let i = 0; i < lanternCount; i++) {
       const t = (rng() - 0.5) * 2;
-      const x = t * 84;
-      const z = -72.5 - Math.abs(t) * 14 + (rng() - 0.5) * 4.5;
-      const y = 1.45 + Math.pow(rng(), 1.6) * 4.2;
-      const sc = 0.78 + rng() * 0.85;
+      basePosArr[i * 4 + 0] = t * 84;
+      basePosArr[i * 4 + 1] = 1.45 + Math.pow(rng(), 1.6) * 4.2;
+      basePosArr[i * 4 + 2] = -72.5 - Math.abs(t) * 14 + (rng() - 0.5) * 4.5;
+      basePosArr[i * 4 + 3] = rng() * Math.PI * 2;
 
-      dummy.position.set(x, y, z);
-      dummy.scale.set(sc, sc * (0.95 + rng() * 0.25), sc);
-      dummy.rotation.set(0, rng() * Math.PI * 2, (rng() - 0.5) * 0.14);
-      dummy.updateMatrix();
-      horizonLanterns.setMatrixAt(i, dummy.matrix);
-
-      // Elongated vertical water reflection right below y = 0
-      dummy.position.set(x, -y * 1.15 - 0.35, z);
-      dummy.scale.set(sc * 1.05, sc * 1.65, sc * 1.05);
-      dummy.rotation.set(0, rng() * Math.PI * 2, 0);
-      dummy.updateMatrix();
-      horizonRefls.setMatrixAt(i, dummy.matrix);
+      scaleTintArr[i * 2 + 0] = 0.78 + rng() * 0.85;
+      scaleTintArr[i * 2 + 1] = rng();
     }
-    horizonLanterns.instanceMatrix.needsUpdate = true;
-    horizonRefls.instanceMatrix.needsUpdate = true;
-    horizonLanterns.renderOrder = 3;
-    horizonRefls.renderOrder = 1;
 
-    shoreGroup.add(horizonRefls);
-    shoreGroup.add(horizonLanterns);
+    const identity = new THREE.Matrix4();
+    const makeHorizonLayer = (isReflection: boolean): THREE.InstancedMesh => {
+      const g = bulbBaseGeo.clone();
+      g.setAttribute('aBasePos', new THREE.InstancedBufferAttribute(basePosArr, 4));
+      g.setAttribute('aScaleTint', new THREE.InstancedBufferAttribute(scaleTintArr, 2));
+      const mat = createHorizonLanternMaterial(isReflection);
+      if (isReflection) {
+        this.horizonLanternReflMaterial = mat;
+      } else {
+        this.horizonLanternMaterial = mat;
+      }
+      const inst = new THREE.InstancedMesh(g, mat, lanternCount);
+      inst.name = isReflection ? 'FestivalHorizonReflections' : 'FestivalHorizonLanterns';
+      for (let i = 0; i < lanternCount; i++) inst.setMatrixAt(i, identity);
+      inst.instanceMatrix.needsUpdate = true;
+      inst.frustumCulled = false;
+      inst.renderOrder = isReflection ? 1 : 3;
+      return inst;
+    };
+
+    shoreGroup.add(makeHorizonLayer(true));
+    shoreGroup.add(makeHorizonLayer(false));
+    bulbBaseGeo.dispose();
     this.scene.add(shoreGroup);
   }
 
@@ -841,6 +840,42 @@ export class LanternNightScene implements ISpace {
     inst.frustumCulled = false;
     inst.renderOrder = 4;
     this.scene.add(inst);
+  }
+
+  /**
+   * Wave 5: 160 warm golden fireflies weaving gently just above the drifting lotus hoa đăng.
+   */
+  private buildWaterFireflies(): void {
+    const count = 160;
+    const rng = mulberry32(551199);
+    const pos = new Float32Array(count * 3);
+    const phase = new Float32Array(count);
+    const radius = new Float32Array(count);
+    const speed = new Float32Array(count);
+
+    for (let i = 0; i < count; i++) {
+      const ang = rng() * Math.PI * 2;
+      const rad = 5 + rng() * 58;
+      pos[i * 3 + 0] = Math.cos(ang) * rad;
+      pos[i * 3 + 1] = 0.45 + rng() * 2.9;
+      pos[i * 3 + 2] = Math.sin(ang) * rad;
+      phase[i] = rng() * Math.PI * 2;
+      radius[i] = 0.9 + rng() * 2.4;
+      speed[i] = 0.35 + rng() * 0.55;
+    }
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('aPhase', new THREE.BufferAttribute(phase, 1));
+    geo.setAttribute('aRadius', new THREE.BufferAttribute(radius, 1));
+    geo.setAttribute('aSpeed', new THREE.BufferAttribute(speed, 1));
+
+    this.waterFireflyMaterial = createWaterFireflyMaterial();
+    const pts = new THREE.Points(geo, this.waterFireflyMaterial);
+    pts.name = 'WaterFireflies';
+    pts.frustumCulled = false;
+    pts.renderOrder = 4;
+    this.scene.add(pts);
   }
 
   private buildWoodenLanternPier(): void {
@@ -1150,6 +1185,127 @@ export class LanternNightScene implements ISpace {
     this.scene.add(complexGroup);
   }
 
+  /**
+   * Wave 5: Silhouetted Dark-Lacquer Water Gate ("Thủy Môn Soi Bóng Đêm") on the right midground
+   * (x = +28, z = -22, facing toward center water) balancing the left Moon Bridge while keeping
+   * the central sky-lantern panorama completely unobstructed. Includes 2 monumental hanging gate
+   * lanterns, 2 flanking stone water-lantern pedestals, and mirrored water reflections.
+   */
+  private buildWaterArchwayGate(): void {
+    const gateGroup = new THREE.Group();
+    gateGroup.name = 'WaterArchwayGate';
+    gateGroup.position.set(28, 0, -22);
+    gateGroup.rotation.y = -0.42;
+
+    const darkLacquerMat = new THREE.MeshStandardMaterial({
+      color: '#180d09',
+      roughness: 0.78,
+      metalness: 0.12
+    });
+    const darkStoneMat = new THREE.MeshStandardMaterial({
+      color: '#141214',
+      roughness: 0.92,
+      metalness: 0.05
+    });
+    const brassTrimMat = new THREE.MeshStandardMaterial({
+      color: '#9c6422',
+      roughness: 0.38,
+      metalness: 0.75
+    });
+    const lanternGlowMat = new THREE.MeshBasicMaterial({ color: '#ff9e2c' });
+    const lanternReflMat = new THREE.MeshBasicMaterial({
+      color: '#ff7b18',
+      transparent: true,
+      opacity: 0.45,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+
+    // Twin main columns rooted below water + stone water collars
+    const colGeo = new THREE.CylinderGeometry(0.28, 0.36, 8.6, 10);
+    const collarGeo = new THREE.CylinderGeometry(0.55, 0.68, 0.85, 8);
+    for (const sx of [-3.4, 3.4]) {
+      const col = new THREE.Mesh(colGeo, darkLacquerMat);
+      col.position.set(sx, 3.5, 0);
+      gateGroup.add(col);
+
+      const collar = new THREE.Mesh(collarGeo, darkStoneMat);
+      collar.position.set(sx, 0.15, 0);
+      gateGroup.add(collar);
+    }
+
+    // Lower tie-beam & sweeping upper eaves lintel
+    const lowerBeam = new THREE.Mesh(new THREE.BoxGeometry(8.6, 0.38, 0.42), darkLacquerMat);
+    lowerBeam.position.set(0, 6.2, 0);
+    gateGroup.add(lowerBeam);
+
+    const upperBeam = new THREE.Mesh(new THREE.BoxGeometry(10.8, 0.52, 0.72), darkLacquerMat);
+    upperBeam.position.set(0, 7.65, 0);
+    gateGroup.add(upperBeam);
+
+    // Upturned curved roof wings & central gilded plaque
+    const wingGeo = new THREE.BoxGeometry(1.4, 0.32, 0.78);
+    for (const sx of [-5.6, 5.6]) {
+      const wing = new THREE.Mesh(wingGeo, darkLacquerMat);
+      wing.position.set(sx, 7.92, 0);
+      wing.rotation.z = sx < 0 ? -0.34 : 0.34;
+      gateGroup.add(wing);
+    }
+
+    const plaque = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.92, 0.18), brassTrimMat);
+    plaque.position.set(0, 6.95, 0);
+    gateGroup.add(plaque);
+
+    // 2 monumental hanging lanterns suspended under the gate lintel + mirrored water reflections
+    const gateLanternGeo = new THREE.CylinderGeometry(0.36, 0.28, 0.82, 8);
+    for (const sx of [-2.05, 2.05]) {
+      const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.9, 5), brassTrimMat);
+      cord.position.set(sx, 5.55, 0);
+      gateGroup.add(cord);
+
+      const gl = new THREE.Mesh(gateLanternGeo, lanternGlowMat);
+      gl.position.set(sx, 4.78, 0);
+      gateGroup.add(gl);
+
+      const glRefl = new THREE.Mesh(gateLanternGeo, lanternReflMat);
+      glRefl.position.set(sx, -5.05, 0);
+      glRefl.scale.set(1.18, 1.85, 1.18);
+      glRefl.renderOrder = 1;
+      gateGroup.add(glRefl);
+    }
+
+    // 2 flanking carved stone water-lantern pedestals standing in the dark water + reflections
+    const pedBaseGeo = new THREE.CylinderGeometry(0.38, 0.52, 1.85, 6);
+    const pedCapGeo = new THREE.ConeGeometry(0.68, 0.45, 6);
+    const pedFireGeo = new THREE.CylinderGeometry(0.24, 0.24, 0.38, 6);
+    for (const sx of [-5.8, 5.8]) {
+      const ped = new THREE.Mesh(pedBaseGeo, darkStoneMat);
+      ped.position.set(sx, 0.45, 1.2);
+      gateGroup.add(ped);
+
+      const fire = new THREE.Mesh(pedFireGeo, lanternGlowMat);
+      fire.position.set(sx, 1.56, 1.2);
+      gateGroup.add(fire);
+
+      const cap = new THREE.Mesh(pedCapGeo, darkStoneMat);
+      cap.position.set(sx, 1.98, 1.2);
+      gateGroup.add(cap);
+
+      const fireRefl = new THREE.Mesh(pedFireGeo, lanternReflMat);
+      fireRefl.position.set(sx, -1.68, 1.2);
+      fireRefl.scale.set(1.15, 1.7, 1.15);
+      fireRefl.renderOrder = 1;
+      gateGroup.add(fireRefl);
+    }
+
+    const gateLight = new THREE.PointLight('#ff9420', 2.2, 26, 1.5);
+    gateLight.position.set(0, 4.5, 0);
+    gateGroup.add(gateLight);
+    this.warmLights.push(gateLight);
+
+    this.scene.add(gateGroup);
+  }
+
   private buildSilhouettedSampanBoats(): void {
     this.boatGroups = [];
     const hullMat = new THREE.MeshStandardMaterial({
@@ -1298,6 +1454,9 @@ export class LanternNightScene implements ISpace {
     if (this.emberMaterial) this.emberMaterial.uniforms.uTime.value = elapsedTime;
     if (this.boatWakeMaterial) this.boatWakeMaterial.uniforms.uTime.value = elapsedTime;
     if (this.petalMaterial) this.petalMaterial.uniforms.uTime.value = elapsedTime;
+    if (this.horizonLanternMaterial) this.horizonLanternMaterial.uniforms.uTime.value = elapsedTime;
+    if (this.horizonLanternReflMaterial) this.horizonLanternReflMaterial.uniforms.uTime.value = elapsedTime;
+    if (this.waterFireflyMaterial) this.waterFireflyMaterial.uniforms.uTime.value = elapsedTime;
 
     // Serene elliptical gliding & gentle oar sculling for night lantern sampans
     for (const b of this.boatGroups) {
@@ -1325,8 +1484,10 @@ export class LanternNightScene implements ISpace {
 
   public render(renderer: THREE.WebGLRenderer, camera: THREE.PerspectiveCamera): void {
     if (!this.isInitialized) return;
-    if (this.emberMaterial && typeof renderer.getPixelRatio === 'function') {
-      this.emberMaterial.uniforms.uPixelRatio.value = renderer.getPixelRatio();
+    if (typeof renderer.getPixelRatio === 'function') {
+      const pr = renderer.getPixelRatio();
+      if (this.emberMaterial) this.emberMaterial.uniforms.uPixelRatio.value = pr;
+      if (this.waterFireflyMaterial) this.waterFireflyMaterial.uniforms.uPixelRatio.value = pr;
     }
     if (this.pipeline) {
       this.pipeline.renderFrame(renderer, camera, this.lastDeltaTime, this.lastElapsedTime);
@@ -1381,6 +1542,15 @@ export class LanternNightScene implements ISpace {
     if (this.emberMaterial) this.emberMaterial.uniforms.uBassEnergy.value = safeBass;
     if (this.boatWakeMaterial) this.boatWakeMaterial.uniforms.uBassEnergy.value = safeBass;
     if (this.petalMaterial) this.petalMaterial.uniforms.uBassEnergy.value = safeBass;
+    if (this.horizonLanternMaterial) {
+      this.horizonLanternMaterial.uniforms.uBassEnergy.value = safeBass;
+      this.horizonLanternMaterial.uniforms.uMidEnergy.value = safeMid;
+    }
+    if (this.horizonLanternReflMaterial) {
+      this.horizonLanternReflMaterial.uniforms.uBassEnergy.value = safeBass;
+      this.horizonLanternReflMaterial.uniforms.uMidEnergy.value = safeMid;
+    }
+    if (this.waterFireflyMaterial) this.waterFireflyMaterial.uniforms.uBassEnergy.value = safeBass;
   }
 
   public updateConfig(newConfig: Partial<SpaceConfig>): void {
@@ -1483,6 +1653,12 @@ export class LanternNightScene implements ISpace {
         dwellTime: 11.0
       },
       {
+        name: 'Thủy Môn Soi Bóng Đêm',
+        position: new THREE.Vector3(16, 2.2, -10),
+        lookAt: new THREE.Vector3(28, 3.8, -22),
+        dwellTime: 10.0
+      },
+      {
         name: 'Toàn Cảnh Đêm Đèn Lồng',
         position: new THREE.Vector3(0, 14.0, 42),
         lookAt: new THREE.Vector3(0, 7.0, -28),
@@ -1515,6 +1691,9 @@ export class LanternNightScene implements ISpace {
     this.emberMaterial = null;
     this.boatWakeMaterial = null;
     this.petalMaterial = null;
+    this.horizonLanternMaterial = null;
+    this.horizonLanternReflMaterial = null;
+    this.waterFireflyMaterial = null;
     this.boatGroups = [];
     this.warmLights = [];
 

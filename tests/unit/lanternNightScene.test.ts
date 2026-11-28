@@ -38,6 +38,8 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     const hangingRefl = threeScene.getObjectByName('HangingLanternReflections') as THREE.InstancedMesh;
     const driftingPetals = threeScene.getObjectByName('DriftingLotusPetals') as THREE.InstancedMesh;
     const boatWake = threeScene.getObjectByName('BoatRippleWake');
+    const waterGate = threeScene.getObjectByName('WaterArchwayGate');
+    const waterFireflies = threeScene.getObjectByName('WaterFireflies');
 
     expect(skyLanterns?.count).toBe(420);
     expect(skyRefl?.count).toBe(420);
@@ -54,6 +56,8 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     expect(hangingRefl?.count).toBe(19);
     expect(driftingPetals?.count).toBe(260);
     expect(boatWake).toBeDefined();
+    expect(waterGate).toBeDefined();
+    expect(waterFireflies).toBeDefined();
     expect(getLanternNightHeight(-24, -18)).toBeGreaterThan(2.5);
     expect(getLanternNightHeight(-36, -18)).toBeCloseTo(0.62, 2);
 
@@ -66,7 +70,7 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     expect(spawn.position.y).toBeCloseTo(getLanternNightHeight(0, 22) + 1.65, 2);
 
     const pois = scene.getPointsOfInterest();
-    expect(pois.length).toBeGreaterThanOrEqual(8);
+    expect(pois.length).toBeGreaterThanOrEqual(9);
     for (const poi of pois) {
       expect(Number.isFinite(poi.position.x)).toBe(true);
       expect(Number.isFinite(poi.position.y)).toBe(true);

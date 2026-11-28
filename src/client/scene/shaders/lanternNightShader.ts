@@ -918,3 +918,140 @@ export function createDriftingPetalMaterial(): THREE.ShaderMaterial {
   });
 }
 
+/**
+ * Live Animated Horizon Release Lanterns & Rippled Water Reflections (Wave 5).
+ * Replaces static horizon meshes with flickering incandescent gold-amber lanterns
+ * gently bobbing and lifting along the distant festival bank, plus shimmering water reflections.
+ */
+export function createHorizonLanternMaterial(isReflection = false): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: { value: 0 },
+      uBassEnergy: { value: 0 },
+      uMidEnergy: { value: 0 }
+    },
+    vertexShader: /* glsl */ `
+      attribute vec4 aBasePos; // xyz = base world pos, w = phase
+      attribute vec2 aScaleTint; // x = scale, y = tint
+
+      uniform float uTime;
+
+      varying vec3 vLocalPos;
+      varying float vFlicker;
+      varying float vTint;
+      varying float vDist;
+
+      void main() {
+        float phase = aBasePos.w;
+        float sc = aScaleTint.x;
+
+        // Gentle pre-release bobbing and subtle breeze sway
+        float bobY = sin(uTime * 0.95 + phase * 3.1) * 0.28 + sin(uTime * 0.42 + phase) * 0.35;
+        float swayX = cos(uTime * 0.65 + phase * 2.3) * 0.18;
+
+        vec3 lp = position * sc;
+        vec3 worldPos = vec3(aBasePos.x + swayX, aBasePos.y + bobY, aBasePos.z) + lp;
+
+        ${isReflection ? `
+        worldPos.y = -worldPos.y * 1.28 - 0.18;
+        float depth = abs(worldPos.y);
+        float rip = sin(uTime * 2.4 + phase * 5.0 + depth * 0.65) * (0.14 + min(depth * 0.055, 0.85));
+        worldPos.x += rip;
+        ` : ''}
+
+        vLocalPos = position;
+        vFlicker = 0.86 + 0.14 * sin(uTime * 5.4 + phase * 11.0);
+        vTint = aScaleTint.y;
+        vDist = length(worldPos - cameraPosition);
+
+        gl_Position = projectionMatrix * viewMatrix * vec4(worldPos, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uBassEnergy;
+      uniform float uMidEnergy;
+      varying vec3 vLocalPos;
+      varying float vFlicker;
+      varying float vTint;
+      varying float vDist;
+
+      void main() {
+        float h = clamp((vLocalPos.y + 0.48) / 0.96, 0.0, 1.0);
+        float core = exp(-pow((h - 0.28) * 2.7, 2.0));
+        vec3 coreCol = vec3(1.65, 1.22, 0.58);
+        vec3 outerCol = mix(vec3(1.18, 0.50, 0.08), vec3(1.28, 0.68, 0.16), vTint);
+        vec3 col = mix(outerCol, coreCol, core * 0.78) * (vFlicker + uBassEnergy * 0.16 + uMidEnergy * 0.10);
+
+        float distFade = exp(-vDist * 0.0042);
+
+        ${isReflection ? `
+        float alpha = clamp(0.56 * distFade, 0.0, 0.75);
+        if (alpha < 0.01) discard;
+        gl_FragColor = vec4(col * 0.52 * distFade, alpha);
+        ` : `
+        gl_FragColor = vec4(col * distFade, 0.94);
+        `}
+      }
+    `,
+    transparent: true,
+    depthWrite: !isReflection,
+    blending: isReflection ? THREE.AdditiveBlending : THREE.NormalBlending,
+    side: THREE.DoubleSide
+  });
+}
+
+/**
+ * Low-altitude warm golden fireflies weaving gently just above the floating hoa đăng.
+ */
+export function createWaterFireflyMaterial(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: { value: 0 },
+      uBassEnergy: { value: 0 },
+      uPixelRatio: { value: 1.0 }
+    },
+    vertexShader: /* glsl */ `
+      attribute float aPhase;
+      attribute float aRadius;
+      attribute float aSpeed;
+
+      uniform float uTime;
+      uniform float uBassEnergy;
+      uniform float uPixelRatio;
+
+      varying float vPulse;
+
+      void main() {
+        float t = uTime * aSpeed + aPhase;
+        vec3 pos = position;
+        pos.x += sin(t) * aRadius;
+        pos.z += cos(t * 0.87 + aPhase) * aRadius;
+        pos.y += sin(t * 1.45 + aPhase * 2.0) * 0.55;
+
+        vec4 mv = modelViewMatrix * vec4(pos, 1.0);
+        float dist = max(1.0, -mv.z);
+        gl_PointSize = clamp((2.4 * uPixelRatio * 85.0) / dist, 1.5, 8.0);
+
+        float blink = pow(0.5 + 0.5 * sin(uTime * 2.6 + aPhase * 7.0), 2.2);
+        vPulse = blink * (0.8 + uBassEnergy * 0.25) * exp(-dist * 0.012);
+
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      varying float vPulse;
+      void main() {
+        vec2 c = gl_PointCoord - 0.5;
+        float d = length(c);
+        if (d > 0.5) discard;
+        float glow = exp(-d * d * 20.0);
+        vec3 col = mix(vec3(1.05, 0.65, 0.14), vec3(1.6, 1.38, 0.72), glow);
+        gl_FragColor = vec4(col * glow * vPulse, glow * vPulse);
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending
+  });
+}
+

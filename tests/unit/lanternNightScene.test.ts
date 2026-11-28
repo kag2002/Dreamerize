@@ -33,6 +33,9 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     const ripples = threeScene.getObjectByName('HoaDangConcentricRipples') as THREE.InstancedMesh;
     const water = threeScene.getObjectByName('LanternMirrorWater');
     const pier = threeScene.getObjectByName('LanternReleasePier');
+    const moonBridge = threeScene.getObjectByName('MoonBridgeAndPavilion');
+    const hangingLanterns = threeScene.getObjectByName('HangingSilkLanterns') as THREE.InstancedMesh;
+    const hangingRefl = threeScene.getObjectByName('HangingLanternReflections') as THREE.InstancedMesh;
 
     expect(skyLanterns?.count).toBe(420);
     expect(skyRefl?.count).toBe(420);
@@ -44,6 +47,11 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     expect(ripples?.count).toBe(216);
     expect(water).toBeDefined();
     expect(pier).toBeDefined();
+    expect(moonBridge).toBeDefined();
+    expect(hangingLanterns?.count).toBe(19);
+    expect(hangingRefl?.count).toBe(19);
+    expect(getLanternNightHeight(-24, -18)).toBeGreaterThan(2.5);
+    expect(getLanternNightHeight(-36, -18)).toBeCloseTo(0.62, 2);
 
     // Verify finite geometry coordinates & clean update/audio reactivity
     scene.update(0.016, 4.5);
@@ -54,7 +62,7 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     expect(spawn.position.y).toBeCloseTo(getLanternNightHeight(0, 22) + 1.65, 2);
 
     const pois = scene.getPointsOfInterest();
-    expect(pois.length).toBeGreaterThanOrEqual(6);
+    expect(pois.length).toBeGreaterThanOrEqual(8);
     for (const poi of pois) {
       expect(Number.isFinite(poi.position.x)).toBe(true);
       expect(Number.isFinite(poi.position.y)).toBe(true);

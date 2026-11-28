@@ -672,3 +672,115 @@ export function createBrassLanternMaterial(isReflection = false): THREE.ShaderMa
   });
 }
 
+/**
+ * Swaying Hanging Brass-and-Silk Lantern Material for the Moon Bridge, Water Pavilion & Pier.
+ * Supports both direct lanterns and mirrored rippled water reflections (`isReflection = true`).
+ */
+export function createHangingLanternMaterial(isReflection = false): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: { value: 0 },
+      uBassEnergy: { value: 0 },
+      uMidEnergy: { value: 0 },
+      uWindStrength: { value: 1.0 }
+    },
+    vertexShader: /* glsl */ `
+      attribute vec4 aAnchor;   // xyz = suspension point, w = phase
+      attribute vec2 aSizeTint; // x = scale, y = warm tint (0=amber, 1=crimson-gold)
+
+      uniform float uTime;
+      uniform float uWindStrength;
+
+      varying vec3 vLocalPos;
+      varying float vFlicker;
+      varying float vTint;
+      varying float vDist;
+      varying float vHeight;
+
+      void main() {
+        float phase = aAnchor.w;
+        float sc = aSizeTint.x;
+
+        // Pendulum sway around top suspension point (local y = +0.45)
+        float swayA = sin(uTime * 1.45 + phase * 3.7) * 0.12 * uWindStrength;
+        float swayB = cos(uTime * 1.15 + phase * 2.9) * 0.08 * uWindStrength;
+
+        vec3 p = position * sc;
+        float pivotY = 0.45 * sc;
+        vec3 rel = vec3(p.x, p.y - pivotY, p.z);
+        float ca = cos(swayA); float sa = sin(swayA);
+        float cb = cos(swayB); float sb = sin(swayB);
+        vec3 swung = vec3(
+          rel.x * ca - rel.y * sa,
+          rel.x * sa + rel.y * ca,
+          rel.z
+        );
+        swung = vec3(
+          swung.x,
+          swung.y * cb - swung.z * sb,
+          swung.y * sb + swung.z * cb
+        );
+        vec3 worldPos = aAnchor.xyz + vec3(swung.x, swung.y, swung.z);
+
+        ${isReflection ? `
+        worldPos.y = -worldPos.y;
+        float depth = abs(worldPos.y);
+        float ripX = sin(worldPos.z * 0.72 + uTime * 2.3 + phase * 4.0);
+        float ripZ = cos(worldPos.x * 0.65 - uTime * 1.85 + depth * 0.35);
+        worldPos.x += ripX * (0.09 + min(depth * 0.035, 0.75));
+        worldPos.z += ripZ * (0.06 + min(depth * 0.02, 0.45));
+        worldPos.y *= 1.08 + 0.04 * sin(uTime * 2.1 + phase);
+        ` : ''}
+
+        vLocalPos = position;
+        vFlicker = 0.90 + 0.10 * sin(uTime * 5.6 + phase * 11.0);
+        vTint = aSizeTint.y;
+        vDist = length(worldPos - cameraPosition);
+        vHeight = max(0.2, aAnchor.y);
+
+        gl_Position = projectionMatrix * viewMatrix * vec4(worldPos, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uBassEnergy;
+      uniform float uMidEnergy;
+
+      varying vec3 vLocalPos;
+      varying float vFlicker;
+      varying float vTint;
+      varying float vDist;
+      varying float vHeight;
+
+      void main() {
+        float y = vLocalPos.y;
+        float isCap = smoothstep(0.32, 0.38, abs(y));
+        float isTassel = smoothstep(-0.38, -0.46, y);
+
+        float core = exp(-y * y * 9.0);
+        vec3 coreCol = vec3(1.65, 1.24, 0.62);
+        vec3 bodyCol = mix(vec3(1.22, 0.54, 0.10), vec3(1.18, 0.28, 0.10), vTint);
+        vec3 col = mix(bodyCol, coreCol, core * 0.75) * (vFlicker + uBassEnergy * 0.16 + uMidEnergy * 0.10);
+
+        // Dark bronze end-caps & crimson-gold tassel
+        col = mix(col, vec3(0.26, 0.15, 0.05), isCap * 0.85);
+        col = mix(col, vec3(0.55, 0.12, 0.06), isTassel * 0.90);
+
+        float distFade = exp(-vDist * 0.0052);
+
+        ${isReflection ? `
+        float altFade = exp(-vHeight * 0.055);
+        float alpha = clamp(0.62 * altFade * distFade, 0.0, 0.82);
+        if (alpha < 0.01) discard;
+        gl_FragColor = vec4(col * 0.56 * altFade * distFade, alpha);
+        ` : `
+        gl_FragColor = vec4(col * distFade, 1.0);
+        `}
+      }
+    `,
+    transparent: isReflection,
+    depthWrite: !isReflection,
+    blending: isReflection ? THREE.AdditiveBlending : THREE.NormalBlending,
+    side: THREE.DoubleSide
+  });
+}
+

@@ -10,6 +10,7 @@ import {
   createLanternMirrorWaterMaterial,
   createSkyLanternMaterial,
   createBrassLanternMaterial,
+  createHangingLanternMaterial,
   createHoaDangMaterial,
   createHoaDangRippleMaterial,
   createLanternEmberMaterial
@@ -18,11 +19,24 @@ import {
 /**
  * Analytical floor height for "Đêm Hoa Đăng & Đèn Trời" (LanternNightScene).
  * - Wooden lantern-release pier (x in [-4.5, 4.5], z in [14, 30]): y = 0.52m
+ * - Arched Moon Bridge (x in [-31, -17], z in [-20.2, -15.8]): smooth arch y = 0.45..2.85m
+ * - Hexagonal Water Pavilion (center x = -36, z = -18, r <= 5.2m): y = 0.62m
  * - Open mirror water surface elsewhere: y = 0.22m (gliding smoothly right above water y = 0)
  */
 export function getLanternNightHeight(x: number, z: number): number {
   if (Math.abs(x) <= 4.5 && z >= 14.0 && z <= 30.0) {
     return 0.52;
+  }
+  // Arched Moon Bridge deck
+  if (x >= -31.0 && x <= -17.0 && Math.abs(z + 18.0) <= 2.2) {
+    const t = (x + 24.0) / 7.0; // -1 .. +1
+    return 0.45 + Math.max(0, Math.cos(t * Math.PI * 0.5)) * 2.4;
+  }
+  // Hexagonal Water Pavilion deck
+  const pdx = x + 36.0;
+  const pdz = z + 18.0;
+  if (pdx * pdx + pdz * pdz <= 5.2 * 5.2) {
+    return 0.62;
   }
   return 0.22;
 }
@@ -242,6 +256,8 @@ export class LanternNightScene implements ISpace {
   private skyLanternReflMaterial: THREE.ShaderMaterial | null = null;
   private brassLanternMaterial: THREE.ShaderMaterial | null = null;
   private brassLanternReflMaterial: THREE.ShaderMaterial | null = null;
+  private hangingLanternMaterial: THREE.ShaderMaterial | null = null;
+  private hangingLanternReflMaterial: THREE.ShaderMaterial | null = null;
   private hoaDangMaterial: THREE.ShaderMaterial | null = null;
   private hoaDangReflMaterial: THREE.ShaderMaterial | null = null;
   private rippleMaterial: THREE.ShaderMaterial | null = null;
@@ -386,6 +402,7 @@ export class LanternNightScene implements ISpace {
     this.buildFloatingHoaDangAndRipples();
     this.buildRisingEmbers();
     this.buildWoodenLanternPier();
+    this.buildMoonBridgeAndPavilion();
     this.buildSilhouettedSampanBoats();
 
     // 4. HDR Cinematic Post-Processing (velvety golden lantern bloom on pitch-black ink void)
@@ -862,6 +879,217 @@ export class LanternNightScene implements ISpace {
     this.scene.add(pierGroup);
   }
 
+  /**
+   * Wave 3: Arched Dark-Wood Moon Bridge ("Cầu Nguyệt Kiều") & Hexagonal Water Pavilion ("Thủy Tạ Đêm Hoa Đăng")
+   * Positioned gracefully on the left midground (x = -17 .. -41, z = -18) so the central lantern-release
+   * horizon remains wide open, while adding a dramatic silhouetted reflection and 19 swaying silk-and-brass
+   * hanging lanterns mirrored in the pitch-black water.
+   */
+  private buildMoonBridgeAndPavilion(): void {
+    const complexGroup = new THREE.Group();
+    complexGroup.name = 'MoonBridgeAndPavilion';
+
+    const darkTimberMat = new THREE.MeshStandardMaterial({
+      color: '#160e09',
+      roughness: 0.88,
+      metalness: 0.08
+    });
+    const darkRoofMat = new THREE.MeshStandardMaterial({
+      color: '#110b08',
+      roughness: 0.78,
+      metalness: 0.14
+    });
+    const warmBrassMat = new THREE.MeshStandardMaterial({
+      color: '#8c5820',
+      roughness: 0.42,
+      metalness: 0.72
+    });
+
+    const bridgeZ = -18.0;
+    const bridgeCenterX = -24.0;
+    const halfSpan = 7.0;
+    const archHeight = 2.4;
+
+    const getArchY = (x: number): number => {
+      const t = (x - bridgeCenterX) / halfSpan;
+      return 0.45 + Math.max(0, Math.cos(t * Math.PI * 0.5)) * archHeight;
+    };
+
+    // 1. Arched Moon Bridge timber planks (25 stepped slats following the cosine arch)
+    const plankGeo = new THREE.BoxGeometry(0.62, 0.12, 3.4);
+    for (let i = 0; i <= 24; i++) {
+      const x = bridgeCenterX - halfSpan + (i / 24) * (halfSpan * 2);
+      const y = getArchY(x);
+      const nextY = getArchY(x + 0.15);
+      const slope = Math.atan2(nextY - y, 0.15);
+      const plank = new THREE.Mesh(plankGeo, darkTimberMat);
+      plank.position.set(x, y - 0.06, bridgeZ);
+      plank.rotation.z = slope;
+      complexGroup.add(plank);
+    }
+
+    // 2. Curved side arch stringers & railings (North & South edges of bridge)
+    const anchorPoints: Array<{ x: number; y: number; z: number; scale: number; tint: number }> = [];
+    for (const side of [-1, 1]) {
+      const rz = bridgeZ + side * 1.62;
+      const deckPts: THREE.Vector3[] = [];
+      const railPts: THREE.Vector3[] = [];
+      for (let i = 0; i <= 16; i++) {
+        const x = bridgeCenterX - halfSpan + (i / 16) * (halfSpan * 2);
+        const y = getArchY(x);
+        deckPts.push(new THREE.Vector3(x, y - 0.16, rz));
+        railPts.push(new THREE.Vector3(x, y + 0.92, rz));
+      }
+      const stringerCurve = new THREE.CatmullRomCurve3(deckPts);
+      const railCurve = new THREE.CatmullRomCurve3(railPts);
+      complexGroup.add(new THREE.Mesh(new THREE.TubeGeometry(stringerCurve, 20, 0.11, 6, false), darkTimberMat));
+      complexGroup.add(new THREE.Mesh(new THREE.TubeGeometry(railCurve, 20, 0.065, 6, false), darkTimberMat));
+
+      // Baluster posts & 4 hanging brass-and-silk lanterns per side of the arch
+      const postGeo = new THREE.CylinderGeometry(0.055, 0.065, 1.05, 6);
+      const finialGeo = new THREE.SphereGeometry(0.085, 8, 6);
+      for (let i = 0; i <= 8; i++) {
+        const x = bridgeCenterX - halfSpan + (i / 8) * (halfSpan * 2);
+        const y = getArchY(x);
+        const post = new THREE.Mesh(postGeo, darkTimberMat);
+        post.position.set(x, y + 0.45, rz);
+        complexGroup.add(post);
+
+        const finial = new THREE.Mesh(finialGeo, warmBrassMat);
+        finial.position.set(x, y + 1.04, rz);
+        complexGroup.add(finial);
+
+        // Hang swaying glowing lanterns from alternating arch posts
+        if (i === 1 || i === 3 || i === 5 || i === 7) {
+          anchorPoints.push({
+            x,
+            y: y + 0.85,
+            z: rz + side * 0.24,
+            scale: 0.72,
+            tint: i % 4 === 1 ? 0.15 : 0.75
+          });
+        }
+      }
+    }
+
+    // 4 bridge support pilings grounded below water
+    const pilingGeo = new THREE.CylinderGeometry(0.16, 0.18, 2.8, 7);
+    for (const px of [bridgeCenterX - halfSpan + 0.6, bridgeCenterX + halfSpan - 0.6]) {
+      for (const pz of [bridgeZ - 1.35, bridgeZ + 1.35]) {
+        const piling = new THREE.Mesh(pilingGeo, darkTimberMat);
+        piling.position.set(px, 0.0, pz);
+        complexGroup.add(piling);
+      }
+    }
+
+    // 3. Hexagonal Water Pavilion ("Thủy Tạ") at x = -36, z = -18
+    const pavX = -36.0;
+    const pavZ = bridgeZ;
+    const pavDeckY = 0.62;
+    const pavRadius = 4.6;
+
+    const pavDeck = new THREE.Mesh(new THREE.CylinderGeometry(pavRadius, pavRadius + 0.25, 0.22, 6), darkTimberMat);
+    pavDeck.position.set(pavX, pavDeckY - 0.11, pavZ);
+    complexGroup.add(pavDeck);
+
+    // 6 outer pillars + pilings + eaves lanterns
+    const pillarGeo = new THREE.CylinderGeometry(0.13, 0.15, 3.6, 8);
+    const pavPilingGeo = new THREE.CylinderGeometry(0.17, 0.19, 1.8, 7);
+    for (let i = 0; i < 6; i++) {
+      const ang = (i / 6) * Math.PI * 2 + Math.PI / 6;
+      const cx = pavX + Math.cos(ang) * (pavRadius - 0.55);
+      const cz = pavZ + Math.sin(ang) * (pavRadius - 0.55);
+
+      const piling = new THREE.Mesh(pavPilingGeo, darkTimberMat);
+      piling.position.set(cx, -0.25, cz);
+      complexGroup.add(piling);
+
+      const pillar = new THREE.Mesh(pillarGeo, darkTimberMat);
+      pillar.position.set(cx, pavDeckY + 1.8, cz);
+      complexGroup.add(pillar);
+
+      // Eaves hanging lantern suspended outside each hexagonal roof corner
+      const ex = pavX + Math.cos(ang) * (pavRadius + 0.55);
+      const ez = pavZ + Math.sin(ang) * (pavRadius + 0.55);
+      anchorPoints.push({
+        x: ex,
+        y: pavDeckY + 3.45,
+        z: ez,
+        scale: 0.85,
+        tint: i % 2 === 0 ? 0.1 : 0.85
+      });
+    }
+
+    // Double-tier hexagonal pavilion roof (lower broad eaves + upper pagoda crown + brass spire)
+    const lowerRoof = new THREE.Mesh(new THREE.ConeGeometry(pavRadius + 1.15, 1.45, 6), darkRoofMat);
+    lowerRoof.position.set(pavX, pavDeckY + 4.25, pavZ);
+    lowerRoof.rotation.y = Math.PI / 6;
+    complexGroup.add(lowerRoof);
+
+    const upperRoof = new THREE.Mesh(new THREE.ConeGeometry(pavRadius * 0.62, 1.35, 6), darkRoofMat);
+    upperRoof.position.set(pavX, pavDeckY + 5.45, pavZ);
+    upperRoof.rotation.y = Math.PI / 6;
+    complexGroup.add(upperRoof);
+
+    const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.14, 0.95, 6), warmBrassMat);
+    spire.position.set(pavX, pavDeckY + 6.5, pavZ);
+    complexGroup.add(spire);
+
+    // Central grand hanging lantern inside the pavilion + 4 warm pier hanging lanterns
+    anchorPoints.push({ x: pavX, y: pavDeckY + 3.25, z: pavZ, scale: 1.15, tint: 0.25 });
+    for (const [px, pz] of [[-3.95, 14.8], [3.95, 14.8], [-3.95, 19.6], [3.95, 19.6]]) {
+      anchorPoints.push({ x: px, y: 1.55, z: pz, scale: 0.62, tint: 0.2 });
+    }
+
+    // Build GPU-swaying instanced hanging lanterns + mirrored rippled water reflections
+    const hCount = anchorPoints.length;
+    const hBaseGeo = createBrassLanternGeometry();
+    const anchorArr = new Float32Array(hCount * 4);
+    const sizeTintArr = new Float32Array(hCount * 2);
+
+    for (let i = 0; i < hCount; i++) {
+      const a = anchorPoints[i];
+      anchorArr[i * 4 + 0] = a.x;
+      anchorArr[i * 4 + 1] = a.y;
+      anchorArr[i * 4 + 2] = a.z;
+      anchorArr[i * 4 + 3] = i * 1.37;
+      sizeTintArr[i * 2 + 0] = a.scale;
+      sizeTintArr[i * 2 + 1] = a.tint;
+    }
+
+    const identity = new THREE.Matrix4();
+    const makeHangingLayer = (isReflection: boolean): THREE.InstancedMesh => {
+      const g = hBaseGeo.clone();
+      g.setAttribute('aAnchor', new THREE.InstancedBufferAttribute(anchorArr, 4));
+      g.setAttribute('aSizeTint', new THREE.InstancedBufferAttribute(sizeTintArr, 2));
+      const mat = createHangingLanternMaterial(isReflection);
+      if (isReflection) {
+        this.hangingLanternReflMaterial = mat;
+      } else {
+        this.hangingLanternMaterial = mat;
+      }
+      const inst = new THREE.InstancedMesh(g, mat, hCount);
+      inst.name = isReflection ? 'HangingLanternReflections' : 'HangingSilkLanterns';
+      for (let i = 0; i < hCount; i++) inst.setMatrixAt(i, identity);
+      inst.instanceMatrix.needsUpdate = true;
+      inst.frustumCulled = false;
+      inst.renderOrder = isReflection ? 1 : 4;
+      return inst;
+    };
+
+    complexGroup.add(makeHangingLayer(true));
+    complexGroup.add(makeHangingLayer(false));
+    hBaseGeo.dispose();
+
+    // Soft warm glow light inside the Water Pavilion
+    const pavLight = new THREE.PointLight('#ff9824', 2.4, 24, 1.5);
+    pavLight.position.set(pavX, pavDeckY + 2.6, pavZ);
+    complexGroup.add(pavLight);
+    this.warmLights.push(pavLight);
+
+    this.scene.add(complexGroup);
+  }
+
   private buildSilhouettedSampanBoats(): void {
     this.boatGroups = [];
     const hullMat = new THREE.MeshStandardMaterial({
@@ -920,6 +1148,8 @@ export class LanternNightScene implements ISpace {
     if (this.skyLanternReflMaterial) this.skyLanternReflMaterial.uniforms.uTime.value = elapsedTime;
     if (this.brassLanternMaterial) this.brassLanternMaterial.uniforms.uTime.value = elapsedTime;
     if (this.brassLanternReflMaterial) this.brassLanternReflMaterial.uniforms.uTime.value = elapsedTime;
+    if (this.hangingLanternMaterial) this.hangingLanternMaterial.uniforms.uTime.value = elapsedTime;
+    if (this.hangingLanternReflMaterial) this.hangingLanternReflMaterial.uniforms.uTime.value = elapsedTime;
     if (this.hoaDangMaterial) this.hoaDangMaterial.uniforms.uTime.value = elapsedTime;
     if (this.hoaDangReflMaterial) this.hoaDangReflMaterial.uniforms.uTime.value = elapsedTime;
     if (this.rippleMaterial) this.rippleMaterial.uniforms.uTime.value = elapsedTime;
@@ -979,6 +1209,14 @@ export class LanternNightScene implements ISpace {
       this.brassLanternReflMaterial.uniforms.uBassEnergy.value = safeBass;
       this.brassLanternReflMaterial.uniforms.uMidEnergy.value = safeMid;
     }
+    if (this.hangingLanternMaterial) {
+      this.hangingLanternMaterial.uniforms.uBassEnergy.value = safeBass;
+      this.hangingLanternMaterial.uniforms.uMidEnergy.value = safeMid;
+    }
+    if (this.hangingLanternReflMaterial) {
+      this.hangingLanternReflMaterial.uniforms.uBassEnergy.value = safeBass;
+      this.hangingLanternReflMaterial.uniforms.uMidEnergy.value = safeMid;
+    }
     if (this.hoaDangMaterial) {
       this.hoaDangMaterial.uniforms.uBassEnergy.value = safeBass;
       this.hoaDangMaterial.uniforms.uMidEnergy.value = safeMid;
@@ -1008,6 +1246,8 @@ export class LanternNightScene implements ISpace {
       if (this.skyLanternReflMaterial) this.skyLanternReflMaterial.uniforms.uWindStrength.value = wStr;
       if (this.brassLanternMaterial) this.brassLanternMaterial.uniforms.uWindStrength.value = wStr;
       if (this.brassLanternReflMaterial) this.brassLanternReflMaterial.uniforms.uWindStrength.value = wStr;
+      if (this.hangingLanternMaterial) this.hangingLanternMaterial.uniforms.uWindStrength.value = wStr;
+      if (this.hangingLanternReflMaterial) this.hangingLanternReflMaterial.uniforms.uWindStrength.value = wStr;
     }
 
     if (this.onConfigUpdate) {
@@ -1076,6 +1316,18 @@ export class LanternNightScene implements ISpace {
         dwellTime: 9.0
       },
       {
+        name: 'Cầu Nguyệt Kiều Ánh Đèn',
+        position: new THREE.Vector3(-14, 2.4, -8),
+        lookAt: new THREE.Vector3(-28, 2.2, -18),
+        dwellTime: 10.0
+      },
+      {
+        name: 'Thủy Tạ Ngắm Hoa Đăng',
+        position: new THREE.Vector3(-35, 2.3, -18),
+        lookAt: new THREE.Vector3(0, 6.0, -32),
+        dwellTime: 11.0
+      },
+      {
         name: 'Toàn Cảnh Đêm Đèn Lồng',
         position: new THREE.Vector3(0, 14.0, 42),
         lookAt: new THREE.Vector3(0, 7.0, -28),
@@ -1100,6 +1352,8 @@ export class LanternNightScene implements ISpace {
     this.skyLanternReflMaterial = null;
     this.brassLanternMaterial = null;
     this.brassLanternReflMaterial = null;
+    this.hangingLanternMaterial = null;
+    this.hangingLanternReflMaterial = null;
     this.hoaDangMaterial = null;
     this.hoaDangReflMaterial = null;
     this.rippleMaterial = null;

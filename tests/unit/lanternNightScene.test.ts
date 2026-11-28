@@ -40,17 +40,24 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     const boatWake = threeScene.getObjectByName('BoatRippleWake');
     const waterGate = threeScene.getObjectByName('WaterArchwayGate');
     const waterFireflies = threeScene.getObjectByName('WaterFireflies');
+    const lanternAuras = threeScene.getObjectByName('SkyLanternAuras') as THREE.InstancedMesh;
+    const lanternAuraRefl = threeScene.getObjectByName('SkyLanternAuraReflections') as THREE.InstancedMesh;
+    const steppingPath = threeScene.getObjectByName('SteppingStoneLanternPath');
+    const dragonBarge = threeScene.getObjectByName('DragonLanternBarge');
 
     expect(skyLanterns?.count).toBe(420);
     expect(skyRefl?.count).toBe(420);
     expect(brassLanterns?.count).toBe(80);
     expect(brassRefl?.count).toBe(80);
+    expect(lanternAuras?.count).toBe(80);
+    expect(lanternAuraRefl?.count).toBe(80);
     expect(festivalShore).toBeDefined();
     expect(hoaDang?.count).toBe(216);
     expect(hoaDangRefl?.count).toBe(216);
     expect(ripples?.count).toBe(216);
     expect(water).toBeDefined();
     expect(pier).toBeDefined();
+    expect(steppingPath).toBeDefined();
     expect(moonBridge).toBeDefined();
     expect(hangingLanterns?.count).toBe(19);
     expect(hangingRefl?.count).toBe(19);
@@ -58,6 +65,7 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     expect(boatWake).toBeDefined();
     expect(waterGate).toBeDefined();
     expect(waterFireflies).toBeDefined();
+    expect(dragonBarge).toBeDefined();
     expect(getLanternNightHeight(-24, -18)).toBeGreaterThan(2.5);
     expect(getLanternNightHeight(-36, -18)).toBeCloseTo(0.62, 2);
 
@@ -70,7 +78,7 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     expect(spawn.position.y).toBeCloseTo(getLanternNightHeight(0, 22) + 1.65, 2);
 
     const pois = scene.getPointsOfInterest();
-    expect(pois.length).toBeGreaterThanOrEqual(9);
+    expect(pois.length).toBeGreaterThanOrEqual(10);
     for (const poi of pois) {
       expect(Number.isFinite(poi.position.x)).toBe(true);
       expect(Number.isFinite(poi.position.y)).toBe(true);

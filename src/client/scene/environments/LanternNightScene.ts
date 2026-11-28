@@ -15,6 +15,7 @@ import {
   createDriftingPetalMaterial,
   createHorizonLanternMaterial,
   createWaterFireflyMaterial,
+  createLanternAuraMaterial,
   createHoaDangMaterial,
   createHoaDangRippleMaterial,
   createLanternEmberMaterial
@@ -271,6 +272,9 @@ export class LanternNightScene implements ISpace {
   private horizonLanternMaterial: THREE.ShaderMaterial | null = null;
   private horizonLanternReflMaterial: THREE.ShaderMaterial | null = null;
   private waterFireflyMaterial: THREE.ShaderMaterial | null = null;
+  private lanternAuraMaterial: THREE.ShaderMaterial | null = null;
+  private lanternAuraReflMaterial: THREE.ShaderMaterial | null = null;
+  private dragonBarge: THREE.Group | null = null;
 
   // Gentle gliding boats & pier lanterns
   private boatGroups: Array<{
@@ -422,9 +426,11 @@ export class LanternNightScene implements ISpace {
     this.buildDriftingLotusPetals();
     this.buildWaterFireflies();
     this.buildWoodenLanternPier();
+    this.buildSteppingStoneLanternPath();
     this.buildMoonBridgeAndPavilion();
     this.buildWaterArchwayGate();
     this.buildSilhouettedSampanBoats();
+    this.buildDragonLanternBarge();
 
     // 4. HDR Cinematic Post-Processing (velvety golden lantern bloom on pitch-black ink void)
     if (renderer && typeof renderer.getSize === 'function') {
@@ -605,6 +611,30 @@ export class LanternNightScene implements ISpace {
 
     this.scene.add(reflLayer);
     this.scene.add(skyLayer);
+
+    // Wave 6: Soft volumetric golden-amber halos & vertical water shimmer columns around hero brass lanterns
+    const makeAuraLayer = (isReflection: boolean): THREE.InstancedMesh => {
+      const quad = new THREE.PlaneGeometry(1, 1);
+      quad.setAttribute('aBasePos', new THREE.InstancedBufferAttribute(basePosArr, 4));
+      quad.setAttribute('aParams', new THREE.InstancedBufferAttribute(paramsArr, 4));
+      const mat = createLanternAuraMaterial(isReflection);
+      if (isReflection) {
+        this.lanternAuraReflMaterial = mat;
+      } else {
+        this.lanternAuraMaterial = mat;
+      }
+      const inst = new THREE.InstancedMesh(quad, mat, count);
+      inst.name = isReflection ? 'SkyLanternAuraReflections' : 'SkyLanternAuras';
+      const identity = new THREE.Matrix4();
+      for (let i = 0; i < count; i++) inst.setMatrixAt(i, identity);
+      inst.instanceMatrix.needsUpdate = true;
+      inst.frustumCulled = false;
+      inst.renderOrder = isReflection ? 1 : 4;
+      return inst;
+    };
+
+    this.scene.add(makeAuraLayer(true));
+    this.scene.add(makeAuraLayer(false));
   }
 
   /**
@@ -972,6 +1002,80 @@ export class LanternNightScene implements ISpace {
     }
 
     this.scene.add(pierGroup);
+  }
+
+  /**
+   * Wave 6: Curved Dark-Basalt Stepping-Stone Lantern Path connecting the Release Pier's
+   * left water-edge toward the Moon Bridge, flanked by 6 miniature stone water-lanterns.
+   */
+  private buildSteppingStoneLanternPath(): void {
+    const pathGroup = new THREE.Group();
+    pathGroup.name = 'SteppingStoneLanternPath';
+
+    const basaltMat = new THREE.MeshStandardMaterial({
+      color: '#151418',
+      roughness: 0.9,
+      metalness: 0.06
+    });
+    const brassMat = new THREE.MeshStandardMaterial({
+      color: '#8f5a20',
+      roughness: 0.45,
+      metalness: 0.72
+    });
+    const glowMat = new THREE.MeshBasicMaterial({ color: '#ffa434' });
+    const reflMat = new THREE.MeshBasicMaterial({
+      color: '#ff7d18',
+      transparent: true,
+      opacity: 0.44,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+
+    const stoneGeo = new THREE.CylinderGeometry(0.68, 0.78, 0.24, 7);
+    const lanternPostGeo = new THREE.CylinderGeometry(0.14, 0.18, 0.78, 6);
+    const lanternFireGeo = new THREE.CylinderGeometry(0.12, 0.12, 0.22, 6);
+    const lanternCapGeo = new THREE.ConeGeometry(0.28, 0.22, 6);
+
+    const stoneCount = 14;
+    for (let i = 0; i < stoneCount; i++) {
+      const t = i / (stoneCount - 1);
+      // Graceful S-curve from (-4.8, 13.5) to (-16.2, -14.5)
+      const x = -4.8 - t * 11.4 + Math.sin(t * Math.PI) * -2.2;
+      const z = 13.5 - t * 28.0;
+
+      const stone = new THREE.Mesh(stoneGeo, basaltMat);
+      stone.position.set(x, -0.02, z);
+      stone.scale.set(1.0 + (i % 3) * 0.1, 1, 0.85 + ((i + 1) % 2) * 0.18);
+      stone.rotation.y = i * 0.85;
+      pathGroup.add(stone);
+
+      // Place 6 miniature stone water-lanterns alternating along the stepping-stone edge
+      if (i % 2 === 1 && i < 12) {
+        const side = i % 4 === 1 ? -1.35 : 1.35;
+        const lx = x + side;
+        const lz = z;
+
+        const post = new THREE.Mesh(lanternPostGeo, basaltMat);
+        post.position.set(lx, 0.18, lz);
+        pathGroup.add(post);
+
+        const fire = new THREE.Mesh(lanternFireGeo, glowMat);
+        fire.position.set(lx, 0.68, lz);
+        pathGroup.add(fire);
+
+        const cap = new THREE.Mesh(lanternCapGeo, brassMat);
+        cap.position.set(lx, 0.90, lz);
+        pathGroup.add(cap);
+
+        const fireRefl = new THREE.Mesh(lanternFireGeo, reflMat);
+        fireRefl.position.set(lx, -0.76, lz);
+        fireRefl.scale.set(1.15, 1.8, 1.15);
+        fireRefl.renderOrder = 1;
+        pathGroup.add(fireRefl);
+      }
+    }
+
+    this.scene.add(pathGroup);
   }
 
   /**
@@ -1435,6 +1539,124 @@ export class LanternNightScene implements ISpace {
     }
   }
 
+  /**
+   * Wave 6: Ceremonial Royal Dragon-Prow Lantern Barge ("Thuyền Rồng Đêm Hoa Đăng")
+   * Glides serenely across the mid-far black mirror water (z ~ -46) with a sculpted dragon prow,
+   * dark-lacquer tiered pavilion, 6 warm eaves silk lanterns + mirrored water reflections, and
+   * a wide luminous V-shaped Kelvin wake.
+   */
+  private buildDragonLanternBarge(): void {
+    const barge = new THREE.Group();
+    barge.name = 'DragonLanternBarge';
+
+    const hullMat = new THREE.MeshStandardMaterial({
+      color: '#140b08',
+      roughness: 0.85,
+      metalness: 0.12
+    });
+    const brassMat = new THREE.MeshStandardMaterial({
+      color: '#9e6622',
+      roughness: 0.4,
+      metalness: 0.78
+    });
+    const glowMat = new THREE.MeshBasicMaterial({ color: '#ff9d2a' });
+    const reflMat = new THREE.MeshBasicMaterial({
+      color: '#ff7b18',
+      transparent: true,
+      opacity: 0.46,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+
+    // Main ceremonial barge hull (11.5m long)
+    const hull = new THREE.Mesh(new THREE.BoxGeometry(11.2, 0.75, 2.7), hullMat);
+    hull.position.set(0, 0.35, 0);
+    barge.add(hull);
+
+    // Sculpted upturned Dragon Neck & Head at the bow (+X)
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.44, 2.6, 8), hullMat);
+    neck.position.set(6.15, 1.35, 0);
+    neck.rotation.z = -0.45;
+    barge.add(neck);
+
+    const head = new THREE.Mesh(new THREE.ConeGeometry(0.42, 1.35, 6), brassMat);
+    head.position.set(7.05, 2.48, 0);
+    head.rotation.z = -1.25;
+    barge.add(head);
+
+    // Dragon Pearl glowing orb held near the dragon's jaw + water reflection
+    const pearl = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), glowMat);
+    pearl.position.set(7.75, 2.42, 0);
+    barge.add(pearl);
+
+    const pearlRefl = new THREE.Mesh(new THREE.SphereGeometry(0.26, 8, 6), reflMat);
+    pearlRefl.position.set(7.75, -2.55, 0);
+    pearlRefl.scale.set(1.1, 1.85, 1.1);
+    pearlRefl.renderOrder = 1;
+    barge.add(pearlRefl);
+
+    // Upturned curved stern tail (-X)
+    const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.38, 2.2, 7), hullMat);
+    tail.position.set(-5.95, 1.22, 0);
+    tail.rotation.z = 0.48;
+    barge.add(tail);
+
+    // Central dark-lacquer tiered barge pavilion
+    const pillarGeo = new THREE.CylinderGeometry(0.09, 0.1, 2.2, 6);
+    for (const px of [-2.4, 2.4]) {
+      for (const pz of [-1.05, 1.05]) {
+        const p = new THREE.Mesh(pillarGeo, hullMat);
+        p.position.set(px, 1.75, pz);
+        barge.add(p);
+      }
+    }
+
+    const lowerRoof = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.28, 3.3), hullMat);
+    lowerRoof.position.set(0, 2.95, 0);
+    barge.add(lowerRoof);
+
+    const upperRoof = new THREE.Mesh(new THREE.ConeGeometry(2.4, 1.15, 4), hullMat);
+    upperRoof.position.set(0, 3.65, 0);
+    upperRoof.rotation.y = Math.PI / 4;
+    barge.add(upperRoof);
+
+    // 6 glowing eaves silk lanterns along both sides of the Dragon Barge + mirrored water reflections
+    const eavesLanternGeo = new THREE.CylinderGeometry(0.20, 0.16, 0.45, 7);
+    for (const lx of [-2.8, 0.0, 2.8]) {
+      for (const lz of [-1.52, 1.52]) {
+        const l = new THREE.Mesh(eavesLanternGeo, glowMat);
+        l.position.set(lx, 2.52, lz);
+        barge.add(l);
+
+        const lr = new THREE.Mesh(eavesLanternGeo, reflMat);
+        lr.position.set(lx, -2.72, lz);
+        lr.scale.set(1.15, 1.9, 1.15);
+        lr.renderOrder = 1;
+        barge.add(lr);
+      }
+    }
+
+    // Wide V-shaped golden ripple wake trailing behind the Dragon Barge
+    if (this.boatWakeMaterial) {
+      const bargeWakeGeo = new THREE.PlaneGeometry(18.0, 6.8);
+      bargeWakeGeo.rotateX(-Math.PI / 2);
+      const bargeWake = new THREE.Mesh(bargeWakeGeo, this.boatWakeMaterial);
+      bargeWake.name = 'DragonBargeWake';
+      bargeWake.position.set(-5.8, 0.016, 0);
+      bargeWake.renderOrder = 3;
+      barge.add(bargeWake);
+    }
+
+    const bargeLight = new THREE.PointLight('#ff9a26', 2.4, 28, 1.5);
+    bargeLight.position.set(0, 2.2, 0);
+    barge.add(bargeLight);
+    this.warmLights.push(bargeLight);
+
+    barge.position.set(-14, 0.02, -46);
+    this.scene.add(barge);
+    this.dragonBarge = barge;
+  }
+
   public update(deltaTime: number, elapsedTime: number): void {
     if (!this.isInitialized) return;
     this.lastDeltaTime = deltaTime;
@@ -1457,6 +1679,20 @@ export class LanternNightScene implements ISpace {
     if (this.horizonLanternMaterial) this.horizonLanternMaterial.uniforms.uTime.value = elapsedTime;
     if (this.horizonLanternReflMaterial) this.horizonLanternReflMaterial.uniforms.uTime.value = elapsedTime;
     if (this.waterFireflyMaterial) this.waterFireflyMaterial.uniforms.uTime.value = elapsedTime;
+    if (this.lanternAuraMaterial) this.lanternAuraMaterial.uniforms.uTime.value = elapsedTime;
+    if (this.lanternAuraReflMaterial) this.lanternAuraReflMaterial.uniforms.uTime.value = elapsedTime;
+
+    // Gentle ceremonial glide for the Royal Dragon Lantern Barge across the far-mid water
+    if (this.dragonBarge) {
+      const bAng = elapsedTime * 0.032;
+      const bx = Math.sin(bAng) * 26.0;
+      const bz = -46.0 + Math.cos(bAng * 2.0) * 3.5;
+      const vx = Math.cos(bAng) * 26.0 * 0.032;
+      const vz = -Math.sin(bAng * 2.0) * 7.0 * 0.032;
+      this.dragonBarge.position.set(bx, 0.02 + Math.sin(elapsedTime * 0.85) * 0.03, bz);
+      this.dragonBarge.rotation.y = Math.atan2(-vz, vx);
+      this.dragonBarge.rotation.x = Math.sin(elapsedTime * 0.65) * 0.015;
+    }
 
     // Serene elliptical gliding & gentle oar sculling for night lantern sampans
     for (const b of this.boatGroups) {
@@ -1551,6 +1787,8 @@ export class LanternNightScene implements ISpace {
       this.horizonLanternReflMaterial.uniforms.uMidEnergy.value = safeMid;
     }
     if (this.waterFireflyMaterial) this.waterFireflyMaterial.uniforms.uBassEnergy.value = safeBass;
+    if (this.lanternAuraMaterial) this.lanternAuraMaterial.uniforms.uBassEnergy.value = safeBass;
+    if (this.lanternAuraReflMaterial) this.lanternAuraReflMaterial.uniforms.uBassEnergy.value = safeBass;
   }
 
   public updateConfig(newConfig: Partial<SpaceConfig>): void {
@@ -1573,6 +1811,8 @@ export class LanternNightScene implements ISpace {
       if (this.hangingLanternMaterial) this.hangingLanternMaterial.uniforms.uWindStrength.value = wStr;
       if (this.hangingLanternReflMaterial) this.hangingLanternReflMaterial.uniforms.uWindStrength.value = wStr;
       if (this.petalMaterial) this.petalMaterial.uniforms.uWindStrength.value = wStr;
+      if (this.lanternAuraMaterial) this.lanternAuraMaterial.uniforms.uWindStrength.value = wStr;
+      if (this.lanternAuraReflMaterial) this.lanternAuraReflMaterial.uniforms.uWindStrength.value = wStr;
     }
 
     if (this.onConfigUpdate) {
@@ -1659,6 +1899,12 @@ export class LanternNightScene implements ISpace {
         dwellTime: 10.0
       },
       {
+        name: 'Thuyền Rồng Đêm Hoa Đăng',
+        position: new THREE.Vector3(8, 3.2, -30),
+        lookAt: new THREE.Vector3(0, 2.2, -46),
+        dwellTime: 11.0
+      },
+      {
         name: 'Toàn Cảnh Đêm Đèn Lồng',
         position: new THREE.Vector3(0, 14.0, 42),
         lookAt: new THREE.Vector3(0, 7.0, -28),
@@ -1694,6 +1940,9 @@ export class LanternNightScene implements ISpace {
     this.horizonLanternMaterial = null;
     this.horizonLanternReflMaterial = null;
     this.waterFireflyMaterial = null;
+    this.lanternAuraMaterial = null;
+    this.lanternAuraReflMaterial = null;
+    this.dragonBarge = null;
     this.boatGroups = [];
     this.warmLights = [];
 

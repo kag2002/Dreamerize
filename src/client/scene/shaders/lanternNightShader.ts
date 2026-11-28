@@ -1055,3 +1055,99 @@ export function createWaterFireflyMaterial(): THREE.ShaderMaterial {
   });
 }
 
+/**
+ * Soft Volumetric Golden-Amber Atmospheric Aura for Hero Brass Sky Lanterns (Wave 6).
+ * Renders camera-facing soft Gaussian glow halos around rising lanterns, and when
+ * `isReflection = true`, renders vertically elongated shimmering light columns on the mirror water.
+ */
+export function createLanternAuraMaterial(isReflection = false): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: { value: 0 },
+      uBassEnergy: { value: 0 },
+      uWindStrength: { value: 1.0 }
+    },
+    vertexShader: /* glsl */ `
+      attribute vec4 aBasePos;   // xyz = anchor, w = travelH
+      attribute vec4 aParams;    // x = phase, y = riseSpeed, z = swayR, w = scale
+
+      uniform float uTime;
+      uniform float uWindStrength;
+
+      varying vec2 vUv;
+      varying float vFlicker;
+      varying float vAlt;
+      varying float vDist;
+
+      void main() {
+        float phase = aParams.x;
+        float speed = aParams.y;
+        float swayR = aParams.z * uWindStrength;
+        float sc = aParams.w;
+        float travelH = max(16.0, aBasePos.w);
+
+        float cycY = mod(aBasePos.y + uTime * speed, travelH) + 3.0;
+        float tSway = uTime * 0.38 + phase;
+        vec3 center = vec3(
+          aBasePos.x + sin(tSway) * swayR,
+          cycY,
+          aBasePos.z + cos(tSway * 0.78 + phase * 1.4) * swayR
+        );
+
+        ${isReflection ? `
+        center.y = -center.y * 1.06;
+        center.x += sin(center.z * 0.58 + uTime * 2.25 + phase * 2.5) * (0.14 + min(abs(center.y) * 0.038, 1.3));
+        ` : ''}
+
+        // Camera-facing billboard expansion
+        vec3 camRight = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
+        vec3 camUp = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
+        float haloW = sc * ${isReflection ? '2.4' : '2.6'};
+        float haloH = sc * ${isReflection ? '4.8' : '2.6'};
+        vec3 worldPos = center + camRight * (position.x * haloW) + camUp * (position.y * haloH);
+
+        vUv = uv;
+        vFlicker = 0.88 + 0.12 * sin(uTime * 4.9 + phase * 8.0);
+        vAlt = cycY;
+        vDist = length(center - cameraPosition);
+
+        gl_Position = projectionMatrix * viewMatrix * vec4(worldPos, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uBassEnergy;
+      varying vec2 vUv;
+      varying float vFlicker;
+      varying float vAlt;
+      varying float vDist;
+
+      void main() {
+        vec2 c = vUv * 2.0 - 1.0;
+        float r2 = dot(c, c);
+        if (r2 > 1.0) discard;
+
+        float halo = exp(-r2 * 4.5) * (1.0 - r2);
+        vec3 col = mix(vec3(0.95, 0.38, 0.06), vec3(1.35, 0.88, 0.35), exp(-r2 * 6.0));
+        float distFade = exp(-vDist * 0.005);
+
+        ${isReflection ? `
+        float altFade = exp(-vAlt * 0.032);
+        float a = halo * 0.24 * altFade * distFade * (vFlicker + uBassEnergy * 0.16);
+        if (a < 0.004) discard;
+        gl_FragColor = vec4(col * a, a);
+        ` : `
+        float spawnFade = smoothstep(3.0, 6.0, vAlt);
+        float topFade = smoothstep(82.0, 60.0, vAlt);
+        float a = halo * 0.28 * spawnFade * topFade * distFade * (vFlicker + uBassEnergy * 0.16);
+        if (a < 0.004) discard;
+        gl_FragColor = vec4(col * a, a);
+        `}
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide
+  });
+}
+

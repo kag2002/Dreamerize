@@ -334,6 +334,13 @@ export function createHoaDangMaterial(isReflection = false): THREE.ShaderMateria
         // Rotate lantern around Y + wave rock
         float ry = aParams.w + uTime * 0.08 * (mod(phase * 10.0, 2.0) - 1.0);
         vec3 lp = position * sc;
+        // Live candle flame tongue dance for the central flame tip (r < 0.09, y > 0.16)
+        if (position.y > 0.16 && length(position.xz) < 0.09) {
+          float tipF = clamp((position.y - 0.16) / 0.16, 0.0, 1.0);
+          lp.x += sin(uTime * 9.5 + phase * 17.0) * 0.014 * tipF * sc;
+          lp.z += cos(uTime * 8.2 + phase * 13.0) * 0.012 * tipF * sc;
+          lp.y += sin(uTime * 11.4 + phase * 19.0) * 0.016 * tipF * sc;
+        }
         float cry = cos(ry); float sry = sin(ry);
         vec3 rot = vec3(lp.x * cry - lp.z * sry, lp.y, lp.x * sry + lp.z * cry);
         rot.y += rot.x * rockX + rot.z * rockZ;
@@ -780,6 +787,133 @@ export function createHangingLanternMaterial(isReflection = false): THREE.Shader
     transparent: isReflection,
     depthWrite: !isReflection,
     blending: isReflection ? THREE.AdditiveBlending : THREE.NormalBlending,
+    side: THREE.DoubleSide
+  });
+}
+
+/**
+ * Dynamic V-Shaped Water Ripple Wake trailing behind gliding night sampan boats,
+ * catching warm golden lantern light on the colorless pitch-black water.
+ */
+export function createBoatWakeMaterial(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: { value: 0 },
+      uBassEnergy: { value: 0 }
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      varying float vDist;
+      void main() {
+        vUv = uv;
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vDist = length(wp.xyz - cameraPosition);
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uTime;
+      uniform float uBassEnergy;
+      varying vec2 vUv;
+      varying float vDist;
+
+      void main() {
+        // vUv.x: 0 = stern trail end, 1 = bow front; vUv.y: 0..1 across wake width
+        float along = 1.0 - vUv.x; // 0 at bow, 1 at trailing end
+        float lateral = abs(vUv.y - 0.5) * 2.0; // 0 center .. 1 outer edge
+
+        // Classic V-shaped Kelvin wake arms widening from bow toward stern
+        float armPos = 0.08 + along * 0.72;
+        float arm1 = exp(-pow((lateral - armPos) * 10.5, 2.0));
+        float arm2 = exp(-pow((lateral - armPos * 0.62) * 11.0, 2.0)) * 0.65;
+
+        // Animated ripples scrolling backward along the wake
+        float waveRipple = 0.55 + 0.45 * sin(along * 26.0 - uTime * 3.2 + lateral * 8.0);
+        float longitudinalFade = smoothstep(0.0, 0.14, along) * smoothstep(1.0, 0.25, along);
+
+        float intensity = (arm1 + arm2) * waveRipple * longitudinalFade * (0.48 + uBassEnergy * 0.14);
+        float distFade = exp(-vDist * 0.008);
+
+        vec3 col = vec3(1.15, 0.64, 0.18) * intensity * distFade;
+        float alpha = clamp(intensity * distFade * 0.85, 0.0, 0.80);
+        if (alpha < 0.008) discard;
+        gl_FragColor = vec4(col, alpha);
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide
+  });
+}
+
+/**
+ * Drifting Glowing Lotus Petals floating gently in the night breeze above the mirror-black water.
+ */
+export function createDriftingPetalMaterial(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: { value: 0 },
+      uBassEnergy: { value: 0 },
+      uWindStrength: { value: 1.0 }
+    },
+    vertexShader: /* glsl */ `
+      attribute vec4 aBasePos;  // xyz = base anchor, w = drift radius
+      attribute vec4 aParams;   // x = phase, y = speed, z = scale, w = tint
+
+      uniform float uTime;
+      uniform float uWindStrength;
+
+      varying float vTint;
+      varying float vAlpha;
+
+      void main() {
+        float phase = aParams.x;
+        float spd = aParams.y;
+        float sc = aParams.z;
+        float r = aBasePos.w;
+
+        float t = uTime * spd + phase;
+        vec3 center = vec3(
+          aBasePos.x + sin(t * 0.7) * r * uWindStrength,
+          0.18 + mod(aBasePos.y + sin(t * 0.45 + phase) * 1.4, 5.8),
+          aBasePos.z + cos(t * 0.62 + phase) * r * uWindStrength
+        );
+
+        // Delicate fluttering tumble
+        float rx = t * 1.3;
+        float ry = t * 1.7 + phase;
+        vec3 p = position * sc;
+        float cx = cos(rx); float sx = sin(rx);
+        float cy = cos(ry); float sy = sin(ry);
+        vec3 rot = vec3(p.x * cy - p.z * sy, p.y, p.x * sy + p.z * cy);
+        rot = vec3(rot.x, rot.y * cx - rot.z * sx, rot.y * sx + rot.z * cx);
+
+        vec3 worldPos = center + rot;
+        float dist = length(worldPos - cameraPosition);
+
+        vTint = aParams.w;
+        vAlpha = (0.55 + 0.45 * sin(t * 2.4 + phase * 5.0)) * exp(-dist * 0.011);
+
+        gl_Position = projectionMatrix * viewMatrix * vec4(worldPos, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uBassEnergy;
+      varying float vTint;
+      varying float vAlpha;
+
+      void main() {
+        vec3 roseGold = vec3(1.18, 0.52, 0.34);
+        vec3 amberGold = vec3(1.25, 0.78, 0.28);
+        vec3 col = mix(roseGold, amberGold, vTint) * (0.85 + uBassEnergy * 0.18);
+        if (vAlpha < 0.01) discard;
+        gl_FragColor = vec4(col * vAlpha, vAlpha * 0.78);
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
     side: THREE.DoubleSide
   });
 }

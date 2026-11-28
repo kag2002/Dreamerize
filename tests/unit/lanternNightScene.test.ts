@@ -36,6 +36,8 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     const moonBridge = threeScene.getObjectByName('MoonBridgeAndPavilion');
     const hangingLanterns = threeScene.getObjectByName('HangingSilkLanterns') as THREE.InstancedMesh;
     const hangingRefl = threeScene.getObjectByName('HangingLanternReflections') as THREE.InstancedMesh;
+    const driftingPetals = threeScene.getObjectByName('DriftingLotusPetals') as THREE.InstancedMesh;
+    const boatWake = threeScene.getObjectByName('BoatRippleWake');
 
     expect(skyLanterns?.count).toBe(420);
     expect(skyRefl?.count).toBe(420);
@@ -50,6 +52,8 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     expect(moonBridge).toBeDefined();
     expect(hangingLanterns?.count).toBe(19);
     expect(hangingRefl?.count).toBe(19);
+    expect(driftingPetals?.count).toBe(260);
+    expect(boatWake).toBeDefined();
     expect(getLanternNightHeight(-24, -18)).toBeGreaterThan(2.5);
     expect(getLanternNightHeight(-36, -18)).toBeCloseTo(0.62, 2);
 

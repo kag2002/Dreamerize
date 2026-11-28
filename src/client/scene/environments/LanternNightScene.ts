@@ -11,6 +11,8 @@ import {
   createSkyLanternMaterial,
   createBrassLanternMaterial,
   createHangingLanternMaterial,
+  createBoatWakeMaterial,
+  createDriftingPetalMaterial,
   createHoaDangMaterial,
   createHoaDangRippleMaterial,
   createLanternEmberMaterial
@@ -262,9 +264,20 @@ export class LanternNightScene implements ISpace {
   private hoaDangReflMaterial: THREE.ShaderMaterial | null = null;
   private rippleMaterial: THREE.ShaderMaterial | null = null;
   private emberMaterial: THREE.ShaderMaterial | null = null;
+  private boatWakeMaterial: THREE.ShaderMaterial | null = null;
+  private petalMaterial: THREE.ShaderMaterial | null = null;
 
-  // Gentle drifting boats & pier lanterns
-  private boatGroups: Array<{ group: THREE.Group; baseX: number; baseZ: number; phase: number }> = [];
+  // Gentle gliding boats & pier lanterns
+  private boatGroups: Array<{
+    group: THREE.Group;
+    oar: THREE.Object3D;
+    baseX: number;
+    baseZ: number;
+    orbitRx: number;
+    orbitRz: number;
+    speed: number;
+    phase: number;
+  }> = [];
   private warmLights: THREE.PointLight[] = [];
 
   constructor() {
@@ -401,6 +414,7 @@ export class LanternNightScene implements ISpace {
     this.buildFestivalHorizonShore();
     this.buildFloatingHoaDangAndRipples();
     this.buildRisingEmbers();
+    this.buildDriftingLotusPetals();
     this.buildWoodenLanternPier();
     this.buildMoonBridgeAndPavilion();
     this.buildSilhouettedSampanBoats();
@@ -783,6 +797,52 @@ export class LanternNightScene implements ISpace {
     this.scene.add(pts);
   }
 
+  /**
+   * Wave 4: 260 delicate glowing lotus petals drifting on the night breeze above the black mirror water.
+   */
+  private buildDriftingLotusPetals(): void {
+    const count = 260;
+    const rng = mulberry32(884422);
+
+    // Sculpted diamond-cup lotus petal geometry (2 triangles per petal)
+    const pPos = new Float32Array([
+      0, 0, -0.09,   0.055, 0.015, 0,   0, 0.01, 0.11,
+      0, 0, -0.09,   0, 0.01, 0.11,    -0.055, 0.015, 0
+    ]);
+    const petalGeo = new THREE.BufferGeometry();
+    petalGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+    petalGeo.computeVertexNormals();
+
+    const basePosArr = new Float32Array(count * 4);
+    const paramsArr = new Float32Array(count * 4);
+    for (let i = 0; i < count; i++) {
+      const ang = rng() * Math.PI * 2;
+      const rad = 4 + rng() * 68;
+      basePosArr[i * 4 + 0] = Math.cos(ang) * rad;
+      basePosArr[i * 4 + 1] = rng() * 5.8;
+      basePosArr[i * 4 + 2] = Math.sin(ang) * rad;
+      basePosArr[i * 4 + 3] = 1.2 + rng() * 2.8;
+
+      paramsArr[i * 4 + 0] = rng() * Math.PI * 2;
+      paramsArr[i * 4 + 1] = 0.25 + rng() * 0.45;
+      paramsArr[i * 4 + 2] = 0.75 + rng() * 0.85;
+      paramsArr[i * 4 + 3] = rng();
+    }
+
+    petalGeo.setAttribute('aBasePos', new THREE.InstancedBufferAttribute(basePosArr, 4));
+    petalGeo.setAttribute('aParams', new THREE.InstancedBufferAttribute(paramsArr, 4));
+
+    this.petalMaterial = createDriftingPetalMaterial();
+    const inst = new THREE.InstancedMesh(petalGeo, this.petalMaterial, count);
+    inst.name = 'DriftingLotusPetals';
+    const identity = new THREE.Matrix4();
+    for (let i = 0; i < count; i++) inst.setMatrixAt(i, identity);
+    inst.instanceMatrix.needsUpdate = true;
+    inst.frustumCulled = false;
+    inst.renderOrder = 4;
+    this.scene.add(inst);
+  }
+
   private buildWoodenLanternPier(): void {
     const pierGroup = new THREE.Group();
     pierGroup.name = 'LanternReleasePier';
@@ -1097,20 +1157,50 @@ export class LanternNightScene implements ISpace {
       roughness: 0.9,
       metalness: 0.05
     });
+    const canopyMat = new THREE.MeshStandardMaterial({
+      color: '#1e130c',
+      roughness: 0.92,
+      metalness: 0.04
+    });
     const bowGlowMat = new THREE.MeshBasicMaterial({ color: '#ff9d2e' });
+    const bowReflMat = new THREE.MeshBasicMaterial({
+      color: '#ff7d1a',
+      transparent: true,
+      opacity: 0.46,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    this.boatWakeMaterial = createBoatWakeMaterial();
 
-    const boatSpecs: Array<{ x: number; z: number; rotY: number; phase: number }> = [
-      { x: -18, z: -12, rotY: 0.45, phase: 0.6 },
-      { x: 22, z: -20, rotY: -0.62, phase: 2.3 },
-      { x: -32, z: -38, rotY: 1.05, phase: 4.1 }
+    const boatSpecs: Array<{
+      x: number;
+      z: number;
+      orbitRx: number;
+      orbitRz: number;
+      speed: number;
+      phase: number;
+    }> = [
+      { x: -8, z: -14, orbitRx: 8.5, orbitRz: 5.5, speed: 0.075, phase: 0.6 },
+      { x: 20, z: -22, orbitRx: 10.0, orbitRz: 6.5, speed: -0.062, phase: 2.3 },
+      { x: 6, z: -42, orbitRx: 13.0, orbitRz: 7.0, speed: 0.052, phase: 4.1 }
     ];
 
-    const hullGeo = new THREE.CylinderGeometry(0.75, 0.42, 6.2, 8, 1, false, 0, Math.PI);
+    const hullGeo = new THREE.CylinderGeometry(0.75, 0.42, 6.4, 8, 1, false, 0, Math.PI);
     hullGeo.rotateZ(Math.PI / 2);
     hullGeo.rotateX(Math.PI);
 
-    const poleGeo = new THREE.CylinderGeometry(0.03, 0.035, 1.5, 6);
+    const canopyGeo = new THREE.CylinderGeometry(0.68, 0.68, 2.2, 8, 1, true, -Math.PI * 0.5, Math.PI);
+    canopyGeo.rotateZ(Math.PI / 2);
+
+    const prowCurveGeo = new THREE.ConeGeometry(0.24, 1.15, 6);
+    const poleGeo = new THREE.CylinderGeometry(0.03, 0.035, 1.55, 6);
     const lanternGeo = new THREE.CylinderGeometry(0.18, 0.14, 0.36, 8);
+    const boatmanGeo = new THREE.ConeGeometry(0.26, 0.95, 6);
+    const hatGeo = new THREE.ConeGeometry(0.32, 0.16, 8);
+    const oarGeo = new THREE.CylinderGeometry(0.02, 0.03, 2.2, 5);
+
+    const wakeGeo = new THREE.PlaneGeometry(11.5, 4.4);
+    wakeGeo.rotateX(-Math.PI / 2);
 
     for (const spec of boatSpecs) {
       const group = new THREE.Group();
@@ -1120,20 +1210,72 @@ export class LanternNightScene implements ISpace {
       hull.position.set(0, 0.28, 0);
       group.add(hull);
 
-      // Curved bow lantern pole & warm glowing prow lantern
+      // Upturned curved wooden prow & stern tips
+      const prow = new THREE.Mesh(prowCurveGeo, hullMat);
+      prow.position.set(3.25, 0.62, 0);
+      prow.rotation.z = -0.65;
+      group.add(prow);
+
+      const stern = new THREE.Mesh(prowCurveGeo, hullMat);
+      stern.position.set(-3.15, 0.55, 0);
+      stern.rotation.z = 0.58;
+      group.add(stern);
+
+      // Woven bamboo arched canopy ("mui thuyền")
+      const canopy = new THREE.Mesh(canopyGeo, canopyMat);
+      canopy.position.set(-0.2, 0.42, 0);
+      group.add(canopy);
+
+      // Silhouetted boatman with conical nón lá & animated sculling oar
+      const boatman = new THREE.Mesh(boatmanGeo, hullMat);
+      boatman.position.set(-1.95, 0.85, 0);
+      group.add(boatman);
+
+      const hat = new THREE.Mesh(hatGeo, hullMat);
+      hat.position.set(-1.95, 1.38, 0);
+      group.add(hat);
+
+      const oar = new THREE.Mesh(oarGeo, hullMat);
+      oar.position.set(-2.25, 0.52, 0.42);
+      oar.rotation.x = 0.55;
+      oar.rotation.z = 0.25;
+      group.add(oar);
+
+      // Curved bow lantern pole, glowing prow lantern & mirrored water reflection
       const pole = new THREE.Mesh(poleGeo, hullMat);
-      pole.position.set(2.55, 0.95, 0);
+      pole.position.set(2.62, 0.98, 0);
       pole.rotation.z = -0.28;
       group.add(pole);
 
       const bowLantern = new THREE.Mesh(lanternGeo, bowGlowMat);
-      bowLantern.position.set(2.82, 1.48, 0);
+      bowLantern.position.set(2.90, 1.52, 0);
       group.add(bowLantern);
 
+      const bowRefl = new THREE.Mesh(lanternGeo, bowReflMat);
+      bowRefl.position.set(2.90, -1.62, 0);
+      bowRefl.scale.set(1.15, 1.75, 1.15);
+      bowRefl.renderOrder = 1;
+      group.add(bowRefl);
+
+      // V-shaped dynamic golden ripple wake trailing behind the boat on y = 0.015
+      const wake = new THREE.Mesh(wakeGeo, this.boatWakeMaterial);
+      wake.name = 'BoatRippleWake';
+      wake.position.set(-3.1, 0.015, 0);
+      wake.renderOrder = 3;
+      group.add(wake);
+
       group.position.set(spec.x, 0.02, spec.z);
-      group.rotation.y = spec.rotY;
       this.scene.add(group);
-      this.boatGroups.push({ group, baseX: spec.x, baseZ: spec.z, phase: spec.phase });
+      this.boatGroups.push({
+        group,
+        oar,
+        baseX: spec.x,
+        baseZ: spec.z,
+        orbitRx: spec.orbitRx,
+        orbitRz: spec.orbitRz,
+        speed: spec.speed,
+        phase: spec.phase
+      });
     }
   }
 
@@ -1154,12 +1296,22 @@ export class LanternNightScene implements ISpace {
     if (this.hoaDangReflMaterial) this.hoaDangReflMaterial.uniforms.uTime.value = elapsedTime;
     if (this.rippleMaterial) this.rippleMaterial.uniforms.uTime.value = elapsedTime;
     if (this.emberMaterial) this.emberMaterial.uniforms.uTime.value = elapsedTime;
+    if (this.boatWakeMaterial) this.boatWakeMaterial.uniforms.uTime.value = elapsedTime;
+    if (this.petalMaterial) this.petalMaterial.uniforms.uTime.value = elapsedTime;
 
-    // Gentle boat rocking on night ripples
+    // Serene elliptical gliding & gentle oar sculling for night lantern sampans
     for (const b of this.boatGroups) {
-      b.group.position.y = 0.02 + Math.sin(elapsedTime * 1.15 + b.phase) * 0.04;
-      b.group.rotation.x = Math.sin(elapsedTime * 0.9 + b.phase) * 0.028;
-      b.group.rotation.z = Math.cos(elapsedTime * 0.8 + b.phase) * 0.022;
+      const ang = elapsedTime * b.speed + b.phase;
+      const nx = b.baseX + Math.cos(ang) * b.orbitRx;
+      const nz = b.baseZ + Math.sin(ang) * b.orbitRz;
+      const vx = -Math.sin(ang) * b.orbitRx * b.speed;
+      const vz = Math.cos(ang) * b.orbitRz * b.speed;
+
+      b.group.position.set(nx, 0.02 + Math.sin(elapsedTime * 1.15 + b.phase) * 0.035, nz);
+      b.group.rotation.y = Math.atan2(-vz, vx);
+      b.group.rotation.x = Math.sin(elapsedTime * 0.9 + b.phase) * 0.025;
+      b.group.rotation.z = Math.cos(elapsedTime * 0.8 + b.phase) * 0.02;
+      b.oar.rotation.z = 0.25 + Math.sin(elapsedTime * 1.65 + b.phase) * 0.28;
     }
 
     // Subtle candle flicker on warm pier/water point lights
@@ -1227,6 +1379,8 @@ export class LanternNightScene implements ISpace {
     }
     if (this.rippleMaterial) this.rippleMaterial.uniforms.uBassEnergy.value = safeBass;
     if (this.emberMaterial) this.emberMaterial.uniforms.uBassEnergy.value = safeBass;
+    if (this.boatWakeMaterial) this.boatWakeMaterial.uniforms.uBassEnergy.value = safeBass;
+    if (this.petalMaterial) this.petalMaterial.uniforms.uBassEnergy.value = safeBass;
   }
 
   public updateConfig(newConfig: Partial<SpaceConfig>): void {
@@ -1248,6 +1402,7 @@ export class LanternNightScene implements ISpace {
       if (this.brassLanternReflMaterial) this.brassLanternReflMaterial.uniforms.uWindStrength.value = wStr;
       if (this.hangingLanternMaterial) this.hangingLanternMaterial.uniforms.uWindStrength.value = wStr;
       if (this.hangingLanternReflMaterial) this.hangingLanternReflMaterial.uniforms.uWindStrength.value = wStr;
+      if (this.petalMaterial) this.petalMaterial.uniforms.uWindStrength.value = wStr;
     }
 
     if (this.onConfigUpdate) {
@@ -1358,6 +1513,8 @@ export class LanternNightScene implements ISpace {
     this.hoaDangReflMaterial = null;
     this.rippleMaterial = null;
     this.emberMaterial = null;
+    this.boatWakeMaterial = null;
+    this.petalMaterial = null;
     this.boatGroups = [];
     this.warmLights = [];
 

@@ -1151,3 +1151,139 @@ export function createLanternAuraMaterial(isReflection = false): THREE.ShaderMat
   });
 }
 
+/**
+ * Graceful Underwater Golden Koi Silhouettes gliding just beneath the pitch-black mirror water (Wave 7).
+ * Features GPU sinusoidal body/tail swim undulation and soft lantern-lit warm dorsal glow.
+ */
+export function createGoldenKoiMaterial(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: { value: 0 },
+      uBassEnergy: { value: 0 }
+    },
+    vertexShader: /* glsl */ `
+      attribute vec4 aOrbit;   // x, z = center, y = radius, w = angular speed
+      attribute vec4 aParams;  // x = phase, y = scale, z = depth (-0.18..-0.38), w = tint (0=gold, 1=ivory-orange)
+
+      uniform float uTime;
+
+      varying vec3 vLocalPos;
+      varying float vTint;
+      varying float vDist;
+
+      void main() {
+        float phase = aParams.x;
+        float sc = aParams.y;
+        float depthY = aParams.z;
+        float r = aOrbit.y;
+        float spd = aOrbit.w;
+
+        float ang = uTime * spd + phase;
+        // Smooth figure-8 / elliptical swim path
+        float cx = aOrbit.x + cos(ang) * r;
+        float cz = aOrbit.z + sin(ang * 0.85 + phase * 0.5) * r * 0.78;
+        float vx = -sin(ang) * r * spd;
+        float vz = cos(ang * 0.85 + phase * 0.5) * r * 0.78 * 0.85 * spd;
+        float heading = atan(-vz, vx);
+
+        // Sinusoidal fish body & tail wiggle along local -X (head at +X, tail at -X)
+        vec3 p = position * sc;
+        float tailWeight = clamp((0.35 - position.x) / 0.85, 0.0, 1.0);
+        p.z += sin(uTime * 5.8 + phase * 9.0 - position.x * 5.5) * 0.095 * tailWeight * tailWeight * sc;
+
+        float ch = cos(heading); float sh = sin(heading);
+        vec3 rot = vec3(p.x * ch - p.z * sh, p.y, p.x * sh + p.z * ch);
+        vec3 worldPos = vec3(cx, depthY, cz) + rot;
+
+        vLocalPos = position;
+        vTint = aParams.w;
+        vDist = length(worldPos - cameraPosition);
+
+        gl_Position = projectionMatrix * viewMatrix * vec4(worldPos, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uBassEnergy;
+      varying vec3 vLocalPos;
+      varying float vTint;
+      varying float vDist;
+
+      void main() {
+        // Subtle warm koi sheen catching candlelight from hoa đăng above
+        float dorsal = smoothstep(-0.35, 0.35, vLocalPos.x);
+        vec3 koiGold = vec3(0.82, 0.42, 0.08);
+        vec3 koiIvory = vec3(0.92, 0.58, 0.24);
+        vec3 col = mix(koiGold, koiIvory, vTint) * (0.45 + 0.55 * dorsal) * (0.85 + uBassEnergy * 0.16);
+
+        float distFade = exp(-vDist * 0.022);
+        float alpha = clamp(0.46 * distFade, 0.0, 0.52);
+        if (alpha < 0.01) discard;
+        gl_FragColor = vec4(col * alpha, alpha);
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide
+  });
+}
+
+/**
+ * Sporadic Hairline Water-Drop Ripples blooming organically across open black mirror water (Wave 7).
+ */
+export function createAmbientDropRippleMaterial(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: { value: 0 },
+      uBassEnergy: { value: 0 }
+    },
+    vertexShader: /* glsl */ `
+      attribute vec4 aDrop; // x, z = world pos, y = maxRadius, w = phase
+
+      varying vec2 vUv;
+      varying float vPhase;
+      varying float vDist;
+
+      void main() {
+        float rad = aDrop.y;
+        vec3 worldPos = vec3(aDrop.x + position.x * rad, 0.014, aDrop.z + position.z * rad);
+        vUv = uv;
+        vPhase = aDrop.w;
+        vDist = length(worldPos - cameraPosition);
+        gl_Position = projectionMatrix * viewMatrix * vec4(worldPos, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uTime;
+      uniform float uBassEnergy;
+      varying vec2 vUv;
+      varying float vPhase;
+      varying float vDist;
+
+      void main() {
+        vec2 p = vUv * 2.0 - 1.0;
+        float r = length(p);
+        if (r > 1.0) discard;
+
+        // Intermittent life cycle (blooms smoothly then pauses silently)
+        float cycle = fract(uTime * 0.22 + vPhase);
+        float active = smoothstep(0.0, 0.08, cycle) * (1.0 - smoothstep(0.55, 0.78, cycle));
+        float expandR = clamp(cycle / 0.75, 0.0, 1.0);
+
+        float ring1 = exp(-pow((r - expandR) * 24.0, 2.0));
+        float ring2 = exp(-pow((r - max(0.0, expandR - 0.16)) * 26.0, 2.0)) * 0.55;
+        float intensity = (ring1 + ring2) * active * (1.0 - expandR * 0.75) * (0.42 + uBassEnergy * 0.14);
+
+        float distFade = exp(-vDist * 0.010);
+        vec3 col = vec3(1.15, 0.68, 0.22) * intensity * distFade;
+        float alpha = clamp(intensity * distFade * 0.8, 0.0, 0.72);
+        if (alpha < 0.008) discard;
+        gl_FragColor = vec4(col, alpha);
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending
+  });
+}
+

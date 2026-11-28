@@ -16,6 +16,8 @@ import {
   createHorizonLanternMaterial,
   createWaterFireflyMaterial,
   createLanternAuraMaterial,
+  createGoldenKoiMaterial,
+  createAmbientDropRippleMaterial,
   createHoaDangMaterial,
   createHoaDangRippleMaterial,
   createLanternEmberMaterial
@@ -274,6 +276,8 @@ export class LanternNightScene implements ISpace {
   private waterFireflyMaterial: THREE.ShaderMaterial | null = null;
   private lanternAuraMaterial: THREE.ShaderMaterial | null = null;
   private lanternAuraReflMaterial: THREE.ShaderMaterial | null = null;
+  private koiMaterial: THREE.ShaderMaterial | null = null;
+  private dropRippleMaterial: THREE.ShaderMaterial | null = null;
   private dragonBarge: THREE.Group | null = null;
 
   // Gentle gliding boats & pier lanterns
@@ -422,12 +426,15 @@ export class LanternNightScene implements ISpace {
     this.buildHeroBrassLanternsAndReflections();
     this.buildFestivalHorizonShore();
     this.buildFloatingHoaDangAndRipples();
+    this.buildGlowingKoiSchool();
+    this.buildAmbientWaterDropRipples();
     this.buildRisingEmbers();
     this.buildDriftingLotusPetals();
     this.buildWaterFireflies();
     this.buildWoodenLanternPier();
     this.buildSteppingStoneLanternPath();
     this.buildMoonBridgeAndPavilion();
+    this.buildWaterLanternGarlands();
     this.buildWaterArchwayGate();
     this.buildSilhouettedSampanBoats();
     this.buildDragonLanternBarge();
@@ -791,6 +798,99 @@ export class LanternNightScene implements ISpace {
     rippleMesh.frustumCulled = false;
     rippleMesh.renderOrder = 3;
     this.scene.add(rippleMesh);
+  }
+
+  /**
+   * Wave 7: 24 Golden Koi silhouettes swimming gracefully just beneath the pitch-black mirror water
+   * around the Release Pier, Stepping Stones, and Moon Bridge.
+   */
+  private buildGlowingKoiSchool(): void {
+    const count = 24;
+    const rng = mulberry32(77002026);
+
+    // Sleek sculpted fish body + forked tail silhouette (head at +X = 0.42, tail at -X = -0.52)
+    const kPos = new Float32Array([
+      // Front torso (head to mid)
+      0.42, 0.0, 0.0,     0.06, 0.03, 0.13,   0.06, 0.03, -0.13,
+      // Rear torso (mid to tail base)
+      0.06, 0.03, 0.13,  -0.30, 0.01, 0.0,    0.06, 0.03, -0.13,
+      // Forked tail fin
+     -0.28, 0.01, 0.0,   -0.52, 0.0, 0.14,   -0.44, 0.0, 0.0,
+     -0.28, 0.01, 0.0,   -0.44, 0.0, 0.0,    -0.52, 0.0, -0.14,
+      // Pectoral fins
+      0.16, 0.01, 0.09,   0.02, 0.0, 0.24,    0.0, 0.01, 0.09,
+      0.16, 0.01, -0.09,  0.0, 0.01, -0.09,   0.02, 0.0, -0.24
+    ]);
+    const koiGeo = new THREE.BufferGeometry();
+    koiGeo.setAttribute('position', new THREE.BufferAttribute(kPos, 3));
+    koiGeo.computeVertexNormals();
+
+    const orbitArr = new Float32Array(count * 4);
+    const paramsArr = new Float32Array(count * 4);
+    const clusters: Array<[number, number]> = [
+      [0, 10],
+      [-10, 4],
+      [-24, -14],
+      [12, 6]
+    ];
+
+    for (let i = 0; i < count; i++) {
+      const [cx, cz] = clusters[i % clusters.length];
+      orbitArr[i * 4 + 0] = cx + (rng() - 0.5) * 6.0;
+      orbitArr[i * 4 + 1] = 2.4 + rng() * 4.2;
+      orbitArr[i * 4 + 2] = cz + (rng() - 0.5) * 6.0;
+      orbitArr[i * 4 + 3] = (rng() > 0.5 ? 1 : -1) * (0.14 + rng() * 0.14);
+
+      paramsArr[i * 4 + 0] = rng() * Math.PI * 2;
+      paramsArr[i * 4 + 1] = 0.85 + rng() * 0.55;
+      paramsArr[i * 4 + 2] = -0.18 - rng() * 0.22;
+      paramsArr[i * 4 + 3] = rng();
+    }
+
+    koiGeo.setAttribute('aOrbit', new THREE.InstancedBufferAttribute(orbitArr, 4));
+    koiGeo.setAttribute('aParams', new THREE.InstancedBufferAttribute(paramsArr, 4));
+
+    this.koiMaterial = createGoldenKoiMaterial();
+    const inst = new THREE.InstancedMesh(koiGeo, this.koiMaterial, count);
+    inst.name = 'GlowingKoiSchool';
+    const identity = new THREE.Matrix4();
+    for (let i = 0; i < count; i++) inst.setMatrixAt(i, identity);
+    inst.instanceMatrix.needsUpdate = true;
+    inst.frustumCulled = false;
+    inst.renderOrder = 1;
+    this.scene.add(inst);
+  }
+
+  /**
+   * Wave 7: 48 sporadic delicate hairline water-drop ripples blooming across open mirror water.
+   */
+  private buildAmbientWaterDropRipples(): void {
+    const count = 48;
+    const rng = mulberry32(31415926);
+    const dropArr = new Float32Array(count * 4);
+
+    for (let i = 0; i < count; i++) {
+      const ang = rng() * Math.PI * 2;
+      const rad = 5 + rng() * 68;
+      dropArr[i * 4 + 0] = Math.cos(ang) * rad;
+      dropArr[i * 4 + 1] = 2.2 + rng() * 2.8; // max ripple radius
+      dropArr[i * 4 + 2] = Math.sin(ang) * rad;
+      dropArr[i * 4 + 3] = rng(); // phase 0..1
+    }
+
+    const quad = new THREE.PlaneGeometry(1, 1);
+    quad.rotateX(-Math.PI / 2);
+    quad.setAttribute('aDrop', new THREE.InstancedBufferAttribute(dropArr, 4));
+
+    this.dropRippleMaterial = createAmbientDropRippleMaterial();
+    const inst = new THREE.InstancedMesh(quad, this.dropRippleMaterial, count);
+    inst.name = 'AmbientWaterDropRipples';
+    const identity = new THREE.Matrix4();
+    for (let i = 0; i < count; i++) inst.setMatrixAt(i, identity);
+    inst.instanceMatrix.needsUpdate = true;
+    inst.frustumCulled = false;
+    inst.renderOrder = 3;
+    this.scene.add(inst);
   }
 
   private buildRisingEmbers(): void {
@@ -1290,6 +1390,66 @@ export class LanternNightScene implements ISpace {
   }
 
   /**
+   * Wave 7: Festive Catenary Silk Lantern Garlands ("Dây Đèn Lồng Nối Bến & Cầu")
+   * Graceful draped cords across the Release Pier entrance & Moon Bridge approach
+   * with 24 warm miniature glowing lanterns + 24 mirrored water reflections.
+   */
+  private buildWaterLanternGarlands(): void {
+    const garlandGroup = new THREE.Group();
+    garlandGroup.name = 'WaterLanternGarlands';
+
+    const cordMat = new THREE.MeshStandardMaterial({ color: '#1e140e', roughness: 0.9 });
+    const orbGlowMat = new THREE.MeshBasicMaterial({ color: '#ffa83a' });
+    const orbReflMat = new THREE.MeshBasicMaterial({
+      color: '#ff7d18',
+      transparent: true,
+      opacity: 0.44,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+
+    const spans: Array<{ p0: THREE.Vector3; p1: THREE.Vector3; sag: number; lanterns: number }> = [
+      // Across Release Pier entrance bollards
+      { p0: new THREE.Vector3(-3.95, 2.35, 19.6), p1: new THREE.Vector3(3.95, 2.35, 19.6), sag: 0.65, lanterns: 7 },
+      { p0: new THREE.Vector3(-3.95, 2.35, 24.4), p1: new THREE.Vector3(3.95, 2.35, 24.4), sag: 0.65, lanterns: 7 },
+      // From Moon Bridge arch crown toward Water Pavilion eaves
+      { p0: new THREE.Vector3(-24.0, 3.85, -16.4), p1: new THREE.Vector3(-31.8, 4.15, -15.2), sag: 0.72, lanterns: 5 },
+      { p0: new THREE.Vector3(-24.0, 3.85, -19.6), p1: new THREE.Vector3(-31.8, 4.15, -20.8), sag: 0.72, lanterns: 5 }
+    ];
+
+    const poleGeo = new THREE.CylinderGeometry(0.05, 0.06, 2.2, 6);
+    for (const [px, pz] of [[-3.95, 19.6], [3.95, 19.6], [-3.95, 24.4], [3.95, 24.4]]) {
+      const p = new THREE.Mesh(poleGeo, cordMat);
+      p.position.set(px, 1.4, pz);
+      garlandGroup.add(p);
+    }
+
+    const lanternGeo = new THREE.SphereGeometry(0.14, 8, 6);
+    for (const span of spans) {
+      const mid = span.p0.clone().lerp(span.p1, 0.5);
+      mid.y -= span.sag;
+      const curve = new THREE.QuadraticBezierCurve3(span.p0, mid, span.p1);
+      garlandGroup.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 14, 0.016, 4, false), cordMat));
+
+      for (let i = 1; i <= span.lanterns; i++) {
+        const pt = curve.getPoint(i / (span.lanterns + 1));
+        const orb = new THREE.Mesh(lanternGeo, orbGlowMat);
+        orb.position.set(pt.x, pt.y - 0.16, pt.z);
+        orb.scale.set(0.95, 1.25, 0.95);
+        garlandGroup.add(orb);
+
+        const refl = new THREE.Mesh(lanternGeo, orbReflMat);
+        refl.position.set(pt.x, -(pt.y - 0.16) * 1.06, pt.z);
+        refl.scale.set(1.05, 1.85, 1.05);
+        refl.renderOrder = 1;
+        garlandGroup.add(refl);
+      }
+    }
+
+    this.scene.add(garlandGroup);
+  }
+
+  /**
    * Wave 5: Silhouetted Dark-Lacquer Water Gate ("Thủy Môn Soi Bóng Đêm") on the right midground
    * (x = +28, z = -22, facing toward center water) balancing the left Moon Bridge while keeping
    * the central sky-lantern panorama completely unobstructed. Includes 2 monumental hanging gate
@@ -1681,6 +1841,8 @@ export class LanternNightScene implements ISpace {
     if (this.waterFireflyMaterial) this.waterFireflyMaterial.uniforms.uTime.value = elapsedTime;
     if (this.lanternAuraMaterial) this.lanternAuraMaterial.uniforms.uTime.value = elapsedTime;
     if (this.lanternAuraReflMaterial) this.lanternAuraReflMaterial.uniforms.uTime.value = elapsedTime;
+    if (this.koiMaterial) this.koiMaterial.uniforms.uTime.value = elapsedTime;
+    if (this.dropRippleMaterial) this.dropRippleMaterial.uniforms.uTime.value = elapsedTime;
 
     // Gentle ceremonial glide for the Royal Dragon Lantern Barge across the far-mid water
     if (this.dragonBarge) {
@@ -1789,6 +1951,8 @@ export class LanternNightScene implements ISpace {
     if (this.waterFireflyMaterial) this.waterFireflyMaterial.uniforms.uBassEnergy.value = safeBass;
     if (this.lanternAuraMaterial) this.lanternAuraMaterial.uniforms.uBassEnergy.value = safeBass;
     if (this.lanternAuraReflMaterial) this.lanternAuraReflMaterial.uniforms.uBassEnergy.value = safeBass;
+    if (this.koiMaterial) this.koiMaterial.uniforms.uBassEnergy.value = safeBass;
+    if (this.dropRippleMaterial) this.dropRippleMaterial.uniforms.uBassEnergy.value = safeBass;
   }
 
   public updateConfig(newConfig: Partial<SpaceConfig>): void {
@@ -1942,6 +2106,8 @@ export class LanternNightScene implements ISpace {
     this.waterFireflyMaterial = null;
     this.lanternAuraMaterial = null;
     this.lanternAuraReflMaterial = null;
+    this.koiMaterial = null;
+    this.dropRippleMaterial = null;
     this.dragonBarge = null;
     this.boatGroups = [];
     this.warmLights = [];

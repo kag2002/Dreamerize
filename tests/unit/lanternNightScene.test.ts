@@ -44,6 +44,9 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     const lanternAuraRefl = threeScene.getObjectByName('SkyLanternAuraReflections') as THREE.InstancedMesh;
     const steppingPath = threeScene.getObjectByName('SteppingStoneLanternPath');
     const dragonBarge = threeScene.getObjectByName('DragonLanternBarge');
+    const koiSchool = threeScene.getObjectByName('GlowingKoiSchool') as THREE.InstancedMesh;
+    const dropRipples = threeScene.getObjectByName('AmbientWaterDropRipples') as THREE.InstancedMesh;
+    const garlands = threeScene.getObjectByName('WaterLanternGarlands');
 
     expect(skyLanterns?.count).toBe(420);
     expect(skyRefl?.count).toBe(420);
@@ -55,6 +58,9 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     expect(hoaDang?.count).toBe(216);
     expect(hoaDangRefl?.count).toBe(216);
     expect(ripples?.count).toBe(216);
+    expect(koiSchool?.count).toBe(24);
+    expect(dropRipples?.count).toBe(48);
+    expect(garlands).toBeDefined();
     expect(water).toBeDefined();
     expect(pier).toBeDefined();
     expect(steppingPath).toBeDefined();

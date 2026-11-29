@@ -338,6 +338,9 @@ export class LanternNightScene implements ISpace {
   private horizonHoaDangMat: THREE.ShaderMaterial | null = null;
   private horizonHoaDangReflMat: THREE.ShaderMaterial | null = null;
   private farKioskRippleMat: THREE.ShaderMaterial | null = null;
+  private launchBrassMat: THREE.ShaderMaterial | null = null;
+  private launchBrassReflMat: THREE.ShaderMaterial | null = null;
+  private quietTeaRafts: Array<{ group: THREE.Group; phase: number }> = [];
   private lotusClusters: Array<{ group: THREE.Group; phase: number }> = [];
   private umbrellaRafts: Array<{ group: THREE.Group; phase: number }> = [];
   private mooredRaft: THREE.Group | null = null;
@@ -494,6 +497,7 @@ export class LanternNightScene implements ISpace {
     this.buildHeroBrassLanternsAndReflections();
     this.buildMiniBrassSkyLanterns();
     this.buildDiamondSkyLanterns();
+    this.buildFestivalLaunchBrassLanterns();
     this.buildWishRibbonLanterns();
     this.buildLanternReleaseSpirals();
     this.buildDeepSkyLanternRiver();
@@ -551,6 +555,7 @@ export class LanternNightScene implements ISpace {
     this.buildSilhouettedSampanBoats();
     this.buildDragonLanternBarge();
     this.buildPhoenixEscortBoats();
+    this.buildQuietTeaRafts();
     this.buildSubmergedCrescentReflection();
 
     // 4. HDR Cinematic Post-Processing (velvety golden lantern bloom on pitch-black ink void)
@@ -906,6 +911,58 @@ export class LanternNightScene implements ISpace {
 
     this.scene.add(makeDiamond(true));
     this.scene.add(makeDiamond(false));
+    baseGeo.dispose();
+  }
+
+  /**
+   * Wave 24: 50 Low-to-Mid Altitude Brass-Gold Festival Release Lanterns + 50 Crisp Water Reflections
+   * Enriching the forward golden reflection corridor (z = -18 .. -48, x = -36 .. +36).
+   */
+  private buildFestivalLaunchBrassLanterns(): void {
+    const count = 50;
+    const rng = mulberry32(24242026);
+    const baseGeo = createBrassLanternGeometry();
+
+    const basePosArr = new Float32Array(count * 4);
+    const paramsArr = new Float32Array(count * 4);
+    const tintArr = new Float32Array(count);
+
+    for (let i = 0; i < count; i++) {
+      basePosArr[i * 4 + 0] = (rng() - 0.5) * 72.0;
+      basePosArr[i * 4 + 1] = rng() * 44.0;
+      basePosArr[i * 4 + 2] = -18.0 - rng() * 30.0;
+      basePosArr[i * 4 + 3] = 48.0 + rng() * 20.0;
+
+      paramsArr[i * 4 + 0] = rng() * Math.PI * 2;
+      paramsArr[i * 4 + 1] = 0.44 + rng() * 0.48;
+      paramsArr[i * 4 + 2] = 0.65 + rng() * 1.25;
+      paramsArr[i * 4 + 3] = 0.85 + rng() * 0.55;
+      tintArr[i] = rng();
+    }
+
+    const identity = new THREE.Matrix4();
+    const makeLaunch = (isReflection: boolean): THREE.InstancedMesh => {
+      const g = baseGeo.clone();
+      g.setAttribute('aBasePos', new THREE.InstancedBufferAttribute(basePosArr, 4));
+      g.setAttribute('aParams', new THREE.InstancedBufferAttribute(paramsArr, 4));
+      g.setAttribute('aTint', new THREE.InstancedBufferAttribute(tintArr, 1));
+      const mat = createBrassLanternMaterial(isReflection);
+      if (isReflection) {
+        this.launchBrassReflMat = mat;
+      } else {
+        this.launchBrassMat = mat;
+      }
+      const inst = new THREE.InstancedMesh(g, mat, count);
+      inst.name = isReflection ? 'FestivalLaunchBrassRefls' : 'FestivalLaunchBrassLanterns';
+      for (let i = 0; i < count; i++) inst.setMatrixAt(i, identity);
+      inst.instanceMatrix.needsUpdate = true;
+      inst.frustumCulled = false;
+      inst.renderOrder = isReflection ? 1 : 3;
+      return inst;
+    };
+
+    this.scene.add(makeLaunch(true));
+    this.scene.add(makeLaunch(false));
     baseGeo.dispose();
   }
 
@@ -4453,6 +4510,65 @@ export class LanternNightScene implements ISpace {
   }
 
   /**
+   * Wave 24: 2 Quiet Silhouetted Bamboo Tea-Rafts ("Bè Trà Đêm") bobbing gently on the
+   * outer flanks ([-26, 4] & [+26, -16]) with low curved canopies & warm bow lanterns.
+   */
+  private buildQuietTeaRafts(): void {
+    this.quietTeaRafts = [];
+    const root = new THREE.Group();
+    root.name = 'QuietTeaRafts';
+
+    const woodMat = new THREE.MeshStandardMaterial({ color: '#150e0a', roughness: 0.9 });
+    const glowMat = new THREE.MeshBasicMaterial({ color: '#ffab38' });
+    const reflMat = new THREE.MeshBasicMaterial({
+      color: '#ff7d18',
+      transparent: true,
+      opacity: 0.42,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+
+    const spots: Array<[number, number, number, number]> = [
+      [-26, 4, 0.35, 0.9],
+      [26, -16, -0.55, 3.8]
+    ];
+
+    const deckGeo = new THREE.BoxGeometry(2.2, 0.16, 4.4);
+    const canopyGeo = new THREE.CylinderGeometry(0.85, 0.85, 2.0, 8, 1, true, -Math.PI * 0.5, Math.PI);
+    canopyGeo.rotateZ(Math.PI / 2);
+    canopyGeo.rotateY(Math.PI / 2);
+    const orbGeo = new THREE.SphereGeometry(0.16, 8, 6);
+
+    for (const [rx, rz, rotY, phase] of spots) {
+      const g = new THREE.Group();
+      const deck = new THREE.Mesh(deckGeo, woodMat);
+      deck.position.y = 0.08;
+      g.add(deck);
+
+      const canopy = new THREE.Mesh(canopyGeo, woodMat);
+      canopy.position.set(0, 0.45, 0.25);
+      g.add(canopy);
+
+      const orb = new THREE.Mesh(orbGeo, glowMat);
+      orb.position.set(0, 0.95, -1.75);
+      g.add(orb);
+
+      const refl = new THREE.Mesh(orbGeo, reflMat);
+      refl.position.set(0, -1.05, -1.75);
+      refl.scale.set(1.15, 1.85, 1.15);
+      refl.renderOrder = 1;
+      g.add(refl);
+
+      g.position.set(rx, 0.02, rz);
+      g.rotation.y = rotY;
+      root.add(g);
+      this.quietTeaRafts.push({ group: g, phase });
+    }
+
+    this.scene.add(root);
+  }
+
+  /**
    * Wave 20: Subtle Poetic Crescent Moon Reflection ("Trăng Non Đáy Nước") shimmering
    * softly on the pitch-black mirror water at (x = +2, z = -34, y = 0.015).
    */
@@ -4533,6 +4649,13 @@ export class LanternNightScene implements ISpace {
     if (this.horizonHoaDangMat) this.horizonHoaDangMat.uniforms.uTime.value = elapsedTime;
     if (this.horizonHoaDangReflMat) this.horizonHoaDangReflMat.uniforms.uTime.value = elapsedTime;
     if (this.farKioskRippleMat) this.farKioskRippleMat.uniforms.uTime.value = elapsedTime;
+    if (this.launchBrassMat) this.launchBrassMat.uniforms.uTime.value = elapsedTime;
+    if (this.launchBrassReflMat) this.launchBrassReflMat.uniforms.uTime.value = elapsedTime;
+
+    for (const tr of this.quietTeaRafts) {
+      tr.group.position.y = 0.02 + Math.sin(elapsedTime * 1.15 + tr.phase) * 0.03;
+      tr.group.rotation.z = Math.sin(elapsedTime * 0.9 + tr.phase) * 0.025;
+    }
 
     for (const lc of this.lotusClusters) {
       lc.group.position.y = 0.02 + Math.sin(elapsedTime * 1.15 + lc.phase) * 0.028;
@@ -4772,6 +4895,14 @@ export class LanternNightScene implements ISpace {
       this.horizonHoaDangReflMat.uniforms.uMidEnergy.value = safeMid;
     }
     if (this.farKioskRippleMat) this.farKioskRippleMat.uniforms.uBassEnergy.value = safeBass;
+    if (this.launchBrassMat) {
+      this.launchBrassMat.uniforms.uBassEnergy.value = safeBass;
+      this.launchBrassMat.uniforms.uMidEnergy.value = safeMid;
+    }
+    if (this.launchBrassReflMat) {
+      this.launchBrassReflMat.uniforms.uBassEnergy.value = safeBass;
+      this.launchBrassReflMat.uniforms.uMidEnergy.value = safeMid;
+    }
   }
 
   public updateConfig(newConfig: Partial<SpaceConfig>): void {
@@ -4805,6 +4936,8 @@ export class LanternNightScene implements ISpace {
       if (this.miniBrassReflMat) this.miniBrassReflMat.uniforms.uWindStrength.value = wStr;
       if (this.diamondLanternMat) this.diamondLanternMat.uniforms.uWindStrength.value = wStr;
       if (this.diamondLanternReflMat) this.diamondLanternReflMat.uniforms.uWindStrength.value = wStr;
+      if (this.launchBrassMat) this.launchBrassMat.uniforms.uWindStrength.value = wStr;
+      if (this.launchBrassReflMat) this.launchBrassReflMat.uniforms.uWindStrength.value = wStr;
     }
 
     if (this.onConfigUpdate) {
@@ -4909,6 +5042,12 @@ export class LanternNightScene implements ISpace {
         dwellTime: 10.0
       },
       {
+        name: 'Đảo Sen Tĩnh Lặng',
+        position: new THREE.Vector3(-36, 2.2, -4),
+        lookAt: new THREE.Vector3(-46, 1.5, -12),
+        dwellTime: 10.0
+      },
+      {
         name: 'Toàn Cảnh Đêm Đèn Lồng',
         position: new THREE.Vector3(0, 14.0, 42),
         lookAt: new THREE.Vector3(0, 7.0, -28),
@@ -4981,6 +5120,9 @@ export class LanternNightScene implements ISpace {
     this.horizonHoaDangMat = null;
     this.horizonHoaDangReflMat = null;
     this.farKioskRippleMat = null;
+    this.launchBrassMat = null;
+    this.launchBrassReflMat = null;
+    this.quietTeaRafts = [];
     this.lotusClusters = [];
     this.umbrellaRafts = [];
     this.mooredRaft = null;

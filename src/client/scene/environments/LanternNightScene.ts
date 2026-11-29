@@ -320,6 +320,8 @@ export class LanternNightScene implements ISpace {
   private landmarkRippleMaterial: THREE.ShaderMaterial | null = null;
   private pierLotusStreamMat: THREE.ShaderMaterial | null = null;
   private pierLotusStreamReflMat: THREE.ShaderMaterial | null = null;
+  private horizonSparkMaterial: THREE.ShaderMaterial | null = null;
+  private umbrellaRafts: Array<{ group: THREE.Group; phase: number }> = [];
   private mooredRaft: THREE.Group | null = null;
   private bellBuoys: Array<{ group: THREE.Group; phase: number }> = [];
   private lotusAltar: THREE.Group | null = null;
@@ -482,12 +484,15 @@ export class LanternNightScene implements ISpace {
     this.buildAmbientWaterDropRipples();
     this.buildSurfaceWaterMist();
     this.buildRisingEmbers();
+    this.buildHorizonMicroGlints();
     this.buildDriftingLotusPetals();
     this.buildWaterFireflies();
     this.buildWoodenLanternPier();
     this.buildPierSideLanternRaft();
     this.buildPierWishShrine();
     this.buildSteppingStoneLanternPath();
+    this.buildAltarSteppingStones();
+    this.buildPaperUmbrellaRafts();
     this.buildFloatingLotusAltar();
     this.buildAltarIncenseSmoke();
     this.buildMoonBridgeAndPavilion();
@@ -1380,6 +1385,42 @@ export class LanternNightScene implements ISpace {
   }
 
   /**
+   * Wave 14: 120 Ultra-Fine Golden Ember Sparks rising specifically along the distant
+   * festival shoreline (z = -68 .. -80) to bring the far release horizon alive.
+   */
+  private buildHorizonMicroGlints(): void {
+    const count = 120;
+    const rng = mulberry32(14142026);
+    const pos = new Float32Array(count * 3);
+    const phase = new Float32Array(count);
+    const speed = new Float32Array(count);
+    const size = new Float32Array(count);
+
+    for (let i = 0; i < count; i++) {
+      const t = (rng() - 0.5) * 2;
+      pos[i * 3 + 0] = t * 82;
+      pos[i * 3 + 1] = rng() * 34;
+      pos[i * 3 + 2] = -71 - Math.abs(t) * 12 + (rng() - 0.5) * 6;
+      phase[i] = rng() * Math.PI * 2;
+      speed[i] = 0.5 + rng() * 0.9;
+      size[i] = 1.4 + rng() * 1.8;
+    }
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('aPhase', new THREE.BufferAttribute(phase, 1));
+    geo.setAttribute('aSpeed', new THREE.BufferAttribute(speed, 1));
+    geo.setAttribute('aSize', new THREE.BufferAttribute(size, 1));
+
+    this.horizonSparkMaterial = createLanternEmberMaterial();
+    const sparks = new THREE.Points(geo, this.horizonSparkMaterial);
+    sparks.name = 'HorizonMicroGlints';
+    sparks.frustumCulled = false;
+    sparks.renderOrder = 4;
+    this.scene.add(sparks);
+  }
+
+  /**
    * Wave 4: 260 delicate glowing lotus petals drifting on the night breeze above the black mirror water.
    */
   private buildDriftingLotusPetals(): void {
@@ -1788,6 +1829,138 @@ export class LanternNightScene implements ISpace {
     }
 
     this.scene.add(pathGroup);
+  }
+
+  /**
+   * Wave 14: Right-side curved 8-stone dark basalt stepping-stone path leading from the Release
+   * Pier toward the Grand Lotus Altar (+14, -4), flanked by 4 miniature stone water lanterns.
+   */
+  private buildAltarSteppingStones(): void {
+    const group = new THREE.Group();
+    group.name = 'AltarSteppingStones';
+
+    const basaltMat = new THREE.MeshStandardMaterial({ color: '#151418', roughness: 0.9 });
+    const brassMat = new THREE.MeshStandardMaterial({ color: '#8f5a20', roughness: 0.45, metalness: 0.72 });
+    const glowMat = new THREE.MeshBasicMaterial({ color: '#ffa434' });
+    const reflMat = new THREE.MeshBasicMaterial({
+      color: '#ff7d18',
+      transparent: true,
+      opacity: 0.42,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+
+    const stoneGeo = new THREE.CylinderGeometry(0.62, 0.72, 0.22, 7);
+    const postGeo = new THREE.CylinderGeometry(0.12, 0.16, 0.72, 6);
+    const fireGeo = new THREE.CylinderGeometry(0.10, 0.10, 0.20, 6);
+    const capGeo = new THREE.ConeGeometry(0.24, 0.20, 6);
+
+    const stoneCount = 8;
+    for (let i = 0; i < stoneCount; i++) {
+      const t = i / (stoneCount - 1);
+      const x = 4.6 + t * 7.4 + Math.sin(t * Math.PI) * 1.6;
+      const z = 12.6 - t * 14.0;
+
+      const stone = new THREE.Mesh(stoneGeo, basaltMat);
+      stone.position.set(x, -0.02, z);
+      stone.rotation.y = i * 0.9;
+      group.add(stone);
+
+      if (i % 2 === 1) {
+        const side = i % 4 === 1 ? 1.25 : -1.25;
+        const lx = x + side;
+
+        const post = new THREE.Mesh(postGeo, basaltMat);
+        post.position.set(lx, 0.16, z);
+        group.add(post);
+
+        const fire = new THREE.Mesh(fireGeo, glowMat);
+        fire.position.set(lx, 0.62, z);
+        group.add(fire);
+
+        const cap = new THREE.Mesh(capGeo, brassMat);
+        cap.position.set(lx, 0.82, z);
+        group.add(cap);
+
+        const refl = new THREE.Mesh(fireGeo, reflMat);
+        refl.position.set(lx, -0.70, z);
+        refl.scale.set(1.12, 1.75, 1.12);
+        refl.renderOrder = 1;
+        group.add(refl);
+      }
+    }
+
+    this.scene.add(group);
+  }
+
+  /**
+   * Wave 14: 2 Poetic Oiled-Paper Umbrella Lantern Floats ("Ô Giấy Dầu Hoa Đăng")
+   * Glowing warm amber oiled-paper parasols tilted over floating lotus cradles at [-12, 12] & [18, -16].
+   */
+  private buildPaperUmbrellaRafts(): void {
+    this.umbrellaRafts = [];
+    const root = new THREE.Group();
+    root.name = 'PaperUmbrellaRafts';
+
+    const woodMat = new THREE.MeshStandardMaterial({ color: '#160f0a', roughness: 0.88 });
+    const parasolMat = new THREE.MeshBasicMaterial({
+      color: '#e87e24',
+      transparent: true,
+      opacity: 0.86,
+      side: THREE.DoubleSide
+    });
+    const coreMat = new THREE.MeshBasicMaterial({ color: '#ffd478' });
+    const reflMat = new THREE.MeshBasicMaterial({
+      color: '#ff7d18',
+      transparent: true,
+      opacity: 0.36,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+
+    const specs: Array<[number, number, number]> = [
+      [-12, 12, 0.7],
+      [18, -16, 3.2]
+    ];
+
+    const baseGeo = new THREE.CylinderGeometry(0.85, 0.95, 0.16, 8);
+    const poleGeo = new THREE.CylinderGeometry(0.03, 0.035, 1.85, 6);
+    const canopyGeo = new THREE.ConeGeometry(1.15, 0.38, 12, 1, true);
+    const orbGeo = new THREE.SphereGeometry(0.16, 8, 6);
+
+    for (const [ux, uz, phase] of specs) {
+      const g = new THREE.Group();
+
+      const base = new THREE.Mesh(baseGeo, woodMat);
+      base.position.y = 0.04;
+      g.add(base);
+
+      const pole = new THREE.Mesh(poleGeo, woodMat);
+      pole.position.set(0, 0.92, 0);
+      pole.rotation.z = 0.16;
+      g.add(pole);
+
+      const canopy = new THREE.Mesh(canopyGeo, parasolMat);
+      canopy.position.set(-0.14, 1.82, 0);
+      canopy.rotation.z = 0.16;
+      g.add(canopy);
+
+      const core = new THREE.Mesh(orbGeo, coreMat);
+      core.position.set(-0.08, 1.48, 0);
+      g.add(core);
+
+      const refl = new THREE.Mesh(canopyGeo, reflMat);
+      refl.position.set(-0.14, -1.92, 0);
+      refl.rotation.x = Math.PI;
+      refl.renderOrder = 1;
+      g.add(refl);
+
+      g.position.set(ux, 0.02, uz);
+      root.add(g);
+      this.umbrellaRafts.push({ group: g, phase });
+    }
+
+    this.scene.add(root);
   }
 
   /**
@@ -2936,6 +3109,12 @@ export class LanternNightScene implements ISpace {
     if (this.landmarkRippleMaterial) this.landmarkRippleMaterial.uniforms.uTime.value = elapsedTime;
     if (this.pierLotusStreamMat) this.pierLotusStreamMat.uniforms.uTime.value = elapsedTime;
     if (this.pierLotusStreamReflMat) this.pierLotusStreamReflMat.uniforms.uTime.value = elapsedTime;
+    if (this.horizonSparkMaterial) this.horizonSparkMaterial.uniforms.uTime.value = elapsedTime;
+
+    for (const u of this.umbrellaRafts) {
+      u.group.position.y = 0.02 + Math.sin(elapsedTime * 1.1 + u.phase) * 0.032;
+      u.group.rotation.y = elapsedTime * 0.06 + u.phase;
+    }
 
     if (this.mooredRaft) {
       this.mooredRaft.position.y = 0.02 + Math.sin(elapsedTime * 1.35 + 1.2) * 0.032;
@@ -2998,6 +3177,7 @@ export class LanternNightScene implements ISpace {
       if (this.waterFireflyMaterial) this.waterFireflyMaterial.uniforms.uPixelRatio.value = pr;
       if (this.deepSkyLanternMaterial) this.deepSkyLanternMaterial.uniforms.uPixelRatio.value = pr;
       if (this.deepSkyLanternReflMaterial) this.deepSkyLanternReflMaterial.uniforms.uPixelRatio.value = pr;
+      if (this.horizonSparkMaterial) this.horizonSparkMaterial.uniforms.uPixelRatio.value = pr;
     }
     if (this.pipeline) {
       this.pipeline.renderFrame(renderer, camera, this.lastDeltaTime, this.lastElapsedTime);
@@ -3091,6 +3271,7 @@ export class LanternNightScene implements ISpace {
     if (this.landmarkRippleMaterial) this.landmarkRippleMaterial.uniforms.uBassEnergy.value = safeBass;
     if (this.pierLotusStreamMat) this.pierLotusStreamMat.uniforms.uBassEnergy.value = safeBass;
     if (this.pierLotusStreamReflMat) this.pierLotusStreamReflMat.uniforms.uBassEnergy.value = safeBass;
+    if (this.horizonSparkMaterial) this.horizonSparkMaterial.uniforms.uBassEnergy.value = safeBass;
   }
 
   public updateConfig(newConfig: Partial<SpaceConfig>): void {
@@ -3272,6 +3453,8 @@ export class LanternNightScene implements ISpace {
     this.landmarkRippleMaterial = null;
     this.pierLotusStreamMat = null;
     this.pierLotusStreamReflMat = null;
+    this.horizonSparkMaterial = null;
+    this.umbrellaRafts = [];
     this.mooredRaft = null;
     this.bellBuoys = [];
     this.lotusAltar = null;

@@ -83,6 +83,10 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     const altarHalo = threeScene.getObjectByName('AltarLotusHalo') as THREE.InstancedMesh;
     const altarHaloRefl = threeScene.getObjectByName('AltarLotusHaloRefls') as THREE.InstancedMesh;
     const reedClusters = threeScene.getObjectByName('NightReedClusters');
+    const lotusBuds = threeScene.getObjectByName('FloatingLotusBuds') as THREE.InstancedMesh;
+    const lotusBudRefl = threeScene.getObjectByName('FloatingLotusBudRefls') as THREE.InstancedMesh;
+    const pavTable = threeScene.getObjectByName('PavilionOfferingTable');
+    const farPylons = threeScene.getObjectByName('FarHorizonMarkerPylons');
 
     expect(skyLanterns?.count).toBe(420);
     expect(skyRefl?.count).toBe(420);
@@ -103,6 +107,8 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     expect(ripples?.count).toBe(216);
     expect(altarHalo?.count).toBe(12);
     expect(altarHaloRefl?.count).toBe(12);
+    expect(lotusBuds?.count).toBe(24);
+    expect(lotusBudRefl?.count).toBe(24);
     expect(lotusClusters).toBeDefined();
     expect(pierLotusStream?.count).toBe(18);
     expect(pierLotusRefl?.count).toBe(18);
@@ -123,6 +129,8 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     expect(wishingBoard).toBeDefined();
     expect(candleStands).toBeDefined();
     expect(bambooArches).toBeDefined();
+    expect(pavTable).toBeDefined();
+    expect(farPylons).toBeDefined();
     expect(reedClusters).toBeDefined();
     expect(cranePoles).toBeDefined();
     expect(mooredRaft).toBeDefined();

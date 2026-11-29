@@ -325,6 +325,8 @@ export class LanternNightScene implements ISpace {
   private clusterRippleMaterial: THREE.ShaderMaterial | null = null;
   private altarHaloMat: THREE.ShaderMaterial | null = null;
   private altarHaloReflMat: THREE.ShaderMaterial | null = null;
+  private lotusBudMat: THREE.ShaderMaterial | null = null;
+  private lotusBudReflMat: THREE.ShaderMaterial | null = null;
   private lotusClusters: Array<{ group: THREE.Group; phase: number }> = [];
   private umbrellaRafts: Array<{ group: THREE.Group; phase: number }> = [];
   private mooredRaft: THREE.Group | null = null;
@@ -505,14 +507,17 @@ export class LanternNightScene implements ISpace {
     this.buildPaperUmbrellaRafts();
     this.buildFloatingLotusAltar();
     this.buildAltarLotusHalo();
+    this.buildFloatingLotusBuds();
     this.buildAltarIncenseSmoke();
     this.buildMoonBridgeAndPavilion();
+    this.buildPavilionOfferingTable();
     this.buildWaterLanternGarlands();
     this.buildWaterBambooArches();
     this.buildWaterArchwayGate();
     this.buildWeepingWillowIslets();
     this.buildNightReedClusters();
     this.buildDistantPagodaSilhouettes();
+    this.buildFarHorizonMarkerPylons();
     this.buildFloatingBellBuoys();
     this.buildBronzeWaterBraziers();
     this.buildLandmarkConcentricRipples();
@@ -2390,6 +2395,68 @@ export class LanternNightScene implements ISpace {
   }
 
   /**
+   * Wave 18: 24 Sculpted Glowing Lotus-Bud Lanterns ("Nụ Sen Hoa Đăng") bobbing quietly
+   * around the Hexagonal Water Pavilion (-36, -18) & Water Gate (+28, -22), with reflections.
+   */
+  private buildFloatingLotusBuds(): void {
+    const count = 24;
+    const rng = mulberry32(18182026);
+    const pts: THREE.Vector2[] = [
+      new THREE.Vector2(0.28, 0.01),
+      new THREE.Vector2(0.22, 0.08),
+      new THREE.Vector2(0.18, 0.22),
+      new THREE.Vector2(0.11, 0.36),
+      new THREE.Vector2(0.01, 0.44)
+    ];
+    const budGeo = new THREE.LatheGeometry(pts, 7);
+    budGeo.computeVertexNormals();
+
+    const basePosArr = new Float32Array(count * 4);
+    const paramsArr = new Float32Array(count * 4);
+    for (let i = 0; i < count; i++) {
+      const nearPav = i < 12;
+      const cx = nearPav ? -36.0 : 28.0;
+      const cz = nearPav ? -18.0 : -22.0;
+      const ang = ((i % 12) / 12) * Math.PI * 2 + rng() * 0.25;
+      const rad = 6.2 + rng() * 5.8;
+
+      basePosArr[i * 4 + 0] = cx + Math.cos(ang) * rad;
+      basePosArr[i * 4 + 1] = 0.45 + rng() * 0.85;
+      basePosArr[i * 4 + 2] = cz + Math.sin(ang) * rad;
+      basePosArr[i * 4 + 3] = 0.04 + rng() * 0.05;
+
+      paramsArr[i * 4 + 0] = rng() * Math.PI * 2;
+      paramsArr[i * 4 + 1] = 0.85 + rng() * 0.45;
+      paramsArr[i * 4 + 2] = 0.45 + rng() * 0.35; // warm lotus-rose & amber
+      paramsArr[i * 4 + 3] = rng() * Math.PI * 2;
+    }
+
+    const identity = new THREE.Matrix4();
+    const makeBuds = (isReflection: boolean): THREE.InstancedMesh => {
+      const g = budGeo.clone();
+      g.setAttribute('aBasePos', new THREE.InstancedBufferAttribute(basePosArr, 4));
+      g.setAttribute('aParams', new THREE.InstancedBufferAttribute(paramsArr, 4));
+      const mat = createHoaDangMaterial(isReflection);
+      if (isReflection) {
+        this.lotusBudReflMat = mat;
+      } else {
+        this.lotusBudMat = mat;
+      }
+      const inst = new THREE.InstancedMesh(g, mat, count);
+      inst.name = isReflection ? 'FloatingLotusBudRefls' : 'FloatingLotusBuds';
+      for (let i = 0; i < count; i++) inst.setMatrixAt(i, identity);
+      inst.instanceMatrix.needsUpdate = true;
+      inst.frustumCulled = false;
+      inst.renderOrder = isReflection ? 1 : 4;
+      return inst;
+    };
+
+    this.scene.add(makeBuds(true));
+    this.scene.add(makeBuds(false));
+    budGeo.dispose();
+  }
+
+  /**
    * Wave 9: 36 curling golden-lit incense smoke wisps rising gently from the Grand Lotus Altar
    * bronze tripod (x = +14, z = -4) and the Pier Wish Table (x = -2.2, z = 25.8).
    */
@@ -2634,6 +2701,50 @@ export class LanternNightScene implements ISpace {
     this.warmLights.push(pavLight);
 
     this.scene.add(complexGroup);
+  }
+
+  /**
+   * Wave 18: Intimate Nocturnal Tea-Offering Table, Antique Bronze Singing Bowl & Table Lotus Lantern
+   * centered inside the Hexagonal Water Pavilion (x = -36, z = -18, y = 0.62).
+   */
+  private buildPavilionOfferingTable(): void {
+    const table = new THREE.Group();
+    table.name = 'PavilionOfferingTable';
+    table.position.set(-36.0, 0.62, -18.0);
+
+    const lacquerMat = new THREE.MeshStandardMaterial({ color: '#1a0f0a', roughness: 0.72 });
+    const brassMat = new THREE.MeshStandardMaterial({ color: '#a66e26', roughness: 0.36, metalness: 0.82 });
+    const cupMat = new THREE.MeshStandardMaterial({ color: '#d8c4a0', roughness: 0.55 });
+    const glowMat = new THREE.MeshBasicMaterial({ color: '#ffb84d' });
+
+    const top = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.05, 0.08, 8), lacquerMat);
+    top.position.y = 0.56;
+    table.add(top);
+
+    const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.42, 0.54, 8), lacquerMat);
+    ped.position.y = 0.27;
+    table.add(ped);
+
+    // Antique bronze singing bowl + striker
+    const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.16, 0.16, 10), brassMat);
+    bowl.position.set(-0.42, 0.68, 0.18);
+    table.add(bowl);
+
+    // Twin porcelain tea cups
+    const cupGeo = new THREE.CylinderGeometry(0.06, 0.045, 0.08, 7);
+    for (const [cx, cz] of [[0.42, 0.24], [0.46, -0.22]]) {
+      const cup = new THREE.Mesh(cupGeo, cupMat);
+      cup.position.set(cx, 0.64, cz);
+      table.add(cup);
+    }
+
+    // Warm central lotus table-lantern
+    const lantern = new THREE.Mesh(createHoaDangGeometry(), glowMat);
+    lantern.position.set(0, 0.60, 0);
+    lantern.scale.setScalar(0.68);
+    table.add(lantern);
+
+    this.scene.add(table);
   }
 
   /**
@@ -3095,6 +3206,56 @@ export class LanternNightScene implements ISpace {
     }
 
     this.scene.add(pagodas);
+  }
+
+  /**
+   * Wave 18: Twin Far-Horizon Water Beacon Pylons ("Đài Đèn Tiêu Chân Trời") at [-34, -64] & [+34, -64]
+   * with caged warm brass beacons & elongated vertical reflections in the black mirror water.
+   */
+  private buildFarHorizonMarkerPylons(): void {
+    const pylons = new THREE.Group();
+    pylons.name = 'FarHorizonMarkerPylons';
+
+    const woodMat = new THREE.MeshStandardMaterial({ color: '#110b08', roughness: 0.9 });
+    const brassMat = new THREE.MeshStandardMaterial({ color: '#9c6622', roughness: 0.42, metalness: 0.76 });
+    const glowMat = new THREE.MeshBasicMaterial({ color: '#ffae3c' });
+    const reflMat = new THREE.MeshBasicMaterial({
+      color: '#ff7d18',
+      transparent: true,
+      opacity: 0.44,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+
+    const mastGeo = new THREE.CylinderGeometry(0.12, 0.22, 6.2, 6);
+    const capGeo = new THREE.ConeGeometry(0.62, 0.48, 6);
+    const beaconGeo = new THREE.CylinderGeometry(0.28, 0.24, 0.62, 7);
+
+    for (const px of [-34, 34]) {
+      const g = new THREE.Group();
+      const mast = new THREE.Mesh(mastGeo, woodMat);
+      mast.position.y = 2.6;
+      g.add(mast);
+
+      const beacon = new THREE.Mesh(beaconGeo, glowMat);
+      beacon.position.y = 5.85;
+      g.add(beacon);
+
+      const cap = new THREE.Mesh(capGeo, brassMat);
+      cap.position.y = 6.38;
+      g.add(cap);
+
+      const refl = new THREE.Mesh(beaconGeo, reflMat);
+      refl.position.y = -6.25;
+      refl.scale.set(1.25, 2.3, 1.25);
+      refl.renderOrder = 1;
+      g.add(refl);
+
+      g.position.set(px, 0, -64);
+      pylons.add(g);
+    }
+
+    this.scene.add(pylons);
   }
 
   /**
@@ -3636,6 +3797,8 @@ export class LanternNightScene implements ISpace {
     if (this.clusterRippleMaterial) this.clusterRippleMaterial.uniforms.uTime.value = elapsedTime;
     if (this.altarHaloMat) this.altarHaloMat.uniforms.uTime.value = elapsedTime;
     if (this.altarHaloReflMat) this.altarHaloReflMat.uniforms.uTime.value = elapsedTime;
+    if (this.lotusBudMat) this.lotusBudMat.uniforms.uTime.value = elapsedTime;
+    if (this.lotusBudReflMat) this.lotusBudReflMat.uniforms.uTime.value = elapsedTime;
 
     for (const lc of this.lotusClusters) {
       lc.group.position.y = 0.02 + Math.sin(elapsedTime * 1.15 + lc.phase) * 0.028;
@@ -3813,6 +3976,14 @@ export class LanternNightScene implements ISpace {
     if (this.altarHaloReflMat) {
       this.altarHaloReflMat.uniforms.uBassEnergy.value = safeBass;
       this.altarHaloReflMat.uniforms.uMidEnergy.value = safeMid;
+    }
+    if (this.lotusBudMat) {
+      this.lotusBudMat.uniforms.uBassEnergy.value = safeBass;
+      this.lotusBudMat.uniforms.uMidEnergy.value = safeMid;
+    }
+    if (this.lotusBudReflMat) {
+      this.lotusBudReflMat.uniforms.uBassEnergy.value = safeBass;
+      this.lotusBudReflMat.uniforms.uMidEnergy.value = safeMid;
     }
   }
 
@@ -4000,6 +4171,8 @@ export class LanternNightScene implements ISpace {
     this.clusterRippleMaterial = null;
     this.altarHaloMat = null;
     this.altarHaloReflMat = null;
+    this.lotusBudMat = null;
+    this.lotusBudReflMat = null;
     this.lotusClusters = [];
     this.umbrellaRafts = [];
     this.mooredRaft = null;

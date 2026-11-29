@@ -327,6 +327,8 @@ export class LanternNightScene implements ISpace {
   private altarHaloReflMat: THREE.ShaderMaterial | null = null;
   private lotusBudMat: THREE.ShaderMaterial | null = null;
   private lotusBudReflMat: THREE.ShaderMaterial | null = null;
+  private miniBrassMat: THREE.ShaderMaterial | null = null;
+  private miniBrassReflMat: THREE.ShaderMaterial | null = null;
   private lotusClusters: Array<{ group: THREE.Group; phase: number }> = [];
   private umbrellaRafts: Array<{ group: THREE.Group; phase: number }> = [];
   private mooredRaft: THREE.Group | null = null;
@@ -479,6 +481,7 @@ export class LanternNightScene implements ISpace {
     this.buildWaterShimmerColumns();
     this.buildSkyLanternsAndReflections();
     this.buildHeroBrassLanternsAndReflections();
+    this.buildMiniBrassSkyLanterns();
     this.buildWishRibbonLanterns();
     this.buildLanternReleaseSpirals();
     this.buildDeepSkyLanternRiver();
@@ -497,6 +500,7 @@ export class LanternNightScene implements ISpace {
     this.buildDriftingLotusPetals();
     this.buildWaterFireflies();
     this.buildWoodenLanternPier();
+    this.buildPierMooringPosts();
     this.buildPierCandleStands();
     this.buildPierCraneNeckPoles();
     this.buildPierSideLanternRaft();
@@ -514,6 +518,7 @@ export class LanternNightScene implements ISpace {
     this.buildWaterLanternGarlands();
     this.buildWaterBambooArches();
     this.buildWaterArchwayGate();
+    this.buildWaterBellShrine();
     this.buildWeepingWillowIslets();
     this.buildNightReedClusters();
     this.buildDistantPagodaSilhouettes();
@@ -766,6 +771,60 @@ export class LanternNightScene implements ISpace {
 
     this.scene.add(makeAuraLayer(true));
     this.scene.add(makeAuraLayer(false));
+  }
+
+  /**
+   * Wave 19: 30 Intimate Foreground-Midground Miniature Brass Palace Lanterns + 30 Reflections
+   * Gliding closer overhead around the Release Pier & Moon Bridge (rad = 8..34m).
+   */
+  private buildMiniBrassSkyLanterns(): void {
+    const count = 30;
+    const rng = mulberry32(19192026);
+    const baseGeo = createBrassLanternGeometry();
+
+    const basePosArr = new Float32Array(count * 4);
+    const paramsArr = new Float32Array(count * 4);
+    const tintArr = new Float32Array(count);
+
+    for (let i = 0; i < count; i++) {
+      const ang = (rng() - 0.5) * Math.PI * 1.5;
+      const rad = 8 + rng() * 26;
+      basePosArr[i * 4 + 0] = Math.sin(ang) * rad;
+      basePosArr[i * 4 + 1] = rng() * 38;
+      basePosArr[i * 4 + 2] = -Math.cos(ang) * rad + 12;
+      basePosArr[i * 4 + 3] = 44 + rng() * 18;
+
+      paramsArr[i * 4 + 0] = rng() * Math.PI * 2;
+      paramsArr[i * 4 + 1] = 0.38 + rng() * 0.42;
+      paramsArr[i * 4 + 2] = 0.55 + rng() * 1.1;
+      paramsArr[i * 4 + 3] = 0.62 + rng() * 0.32;
+      tintArr[i] = rng();
+    }
+
+    const identity = new THREE.Matrix4();
+    const makeMini = (isReflection: boolean): THREE.InstancedMesh => {
+      const g = baseGeo.clone();
+      g.setAttribute('aBasePos', new THREE.InstancedBufferAttribute(basePosArr, 4));
+      g.setAttribute('aParams', new THREE.InstancedBufferAttribute(paramsArr, 4));
+      g.setAttribute('aTint', new THREE.InstancedBufferAttribute(tintArr, 1));
+      const mat = createBrassLanternMaterial(isReflection);
+      if (isReflection) {
+        this.miniBrassReflMat = mat;
+      } else {
+        this.miniBrassMat = mat;
+      }
+      const inst = new THREE.InstancedMesh(g, mat, count);
+      inst.name = isReflection ? 'MiniBrassLanternRefls' : 'MiniBrassSkyLanterns';
+      for (let i = 0; i < count; i++) inst.setMatrixAt(i, identity);
+      inst.instanceMatrix.needsUpdate = true;
+      inst.frustumCulled = false;
+      inst.renderOrder = isReflection ? 1 : 3;
+      return inst;
+    };
+
+    this.scene.add(makeMini(true));
+    this.scene.add(makeMini(false));
+    baseGeo.dispose();
   }
 
   /**
@@ -1720,6 +1779,48 @@ export class LanternNightScene implements ISpace {
     }
 
     this.scene.add(pierGroup);
+  }
+
+  /**
+   * Wave 19: 6 Weathered Dark-Wood Water Mooring Bollards flanking the Release Pier
+   * (x = ±6.4, z = 15, 20, 25) topped with miniature amber glass floats & water reflections.
+   */
+  private buildPierMooringPosts(): void {
+    const group = new THREE.Group();
+    group.name = 'PierMooringPosts';
+
+    const woodMat = new THREE.MeshStandardMaterial({ color: '#160f0a', roughness: 0.92 });
+    const glowMat = new THREE.MeshBasicMaterial({ color: '#ffa334' });
+    const reflMat = new THREE.MeshBasicMaterial({
+      color: '#ff7d18',
+      transparent: true,
+      opacity: 0.42,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+
+    const postGeo = new THREE.CylinderGeometry(0.11, 0.14, 1.55, 7);
+    const orbGeo = new THREE.SphereGeometry(0.11, 7, 5);
+
+    for (const px of [-6.4, 6.4]) {
+      for (const pz of [15.0, 20.0, 25.0]) {
+        const post = new THREE.Mesh(postGeo, woodMat);
+        post.position.set(px, 0.25, pz);
+        group.add(post);
+
+        const orb = new THREE.Mesh(orbGeo, glowMat);
+        orb.position.set(px, 1.08, pz);
+        group.add(orb);
+
+        const refl = new THREE.Mesh(orbGeo, reflMat);
+        refl.position.set(px, -1.16, pz);
+        refl.scale.set(1.1, 1.8, 1.1);
+        refl.renderOrder = 1;
+        group.add(refl);
+      }
+    }
+
+    this.scene.add(group);
   }
 
   /**
@@ -2988,6 +3089,68 @@ export class LanternNightScene implements ISpace {
   }
 
   /**
+   * Wave 19: Floating 4-Pillar Brass Bell Shrine ("Tháp Chuông Gió Mặt Nước") at x = +34, z = -6
+   * Standing on submerged dark-timber pilings with an antique hanging bronze bell, pyramidal roof,
+   * and 4 corner eaves lanterns + mirrored water reflections.
+   */
+  private buildWaterBellShrine(): void {
+    const shrine = new THREE.Group();
+    shrine.name = 'WaterBellShrine';
+    shrine.position.set(34, 0, -6);
+
+    const woodMat = new THREE.MeshStandardMaterial({ color: '#150d09', roughness: 0.88 });
+    const brassMat = new THREE.MeshStandardMaterial({ color: '#9c6622', roughness: 0.4, metalness: 0.78 });
+    const glowMat = new THREE.MeshBasicMaterial({ color: '#ffa534' });
+    const reflMat = new THREE.MeshBasicMaterial({
+      color: '#ff7d18',
+      transparent: true,
+      opacity: 0.44,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.22, 3.6), woodMat);
+    deck.position.y = 0.55;
+    shrine.add(deck);
+
+    const colGeo = new THREE.CylinderGeometry(0.11, 0.13, 4.4, 7);
+    const orbGeo = new THREE.CylinderGeometry(0.16, 0.13, 0.36, 7);
+    for (const cx of [-1.45, 1.45]) {
+      for (const cz of [-1.45, 1.45]) {
+        const col = new THREE.Mesh(colGeo, woodMat);
+        col.position.set(cx, 1.65, cz);
+        shrine.add(col);
+
+        const gl = new THREE.Mesh(orbGeo, glowMat);
+        gl.position.set(cx * 1.25, 3.35, cz * 1.25);
+        shrine.add(gl);
+
+        const refl = new THREE.Mesh(orbGeo, reflMat);
+        refl.position.set(cx * 1.25, -3.55, cz * 1.25);
+        refl.scale.set(1.15, 1.9, 1.15);
+        refl.renderOrder = 1;
+        shrine.add(refl);
+      }
+    }
+
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(3.2, 1.55, 4), woodMat);
+    roof.position.y = 4.45;
+    roof.rotation.y = Math.PI / 4;
+    shrine.add(roof);
+
+    const bell = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.52, 0.92, 10), brassMat);
+    bell.position.y = 2.65;
+    shrine.add(bell);
+
+    const light = new THREE.PointLight('#ff9a26', 1.9, 20, 1.5);
+    light.position.set(0, 2.5, 0);
+    shrine.add(light);
+    this.warmLights.push(light);
+
+    this.scene.add(shrine);
+  }
+
+  /**
    * Wave 11: 2 Quiet Silhouetted Weeping Willow Lantern Islets flanking the far left & right edges
    * of the black mirror lake ([-48, -34] & [+46, -38]) with drooping dark willow curtains and
    * 12 nestled warm silk lanterns + 12 mirrored water reflections.
@@ -3799,6 +3962,8 @@ export class LanternNightScene implements ISpace {
     if (this.altarHaloReflMat) this.altarHaloReflMat.uniforms.uTime.value = elapsedTime;
     if (this.lotusBudMat) this.lotusBudMat.uniforms.uTime.value = elapsedTime;
     if (this.lotusBudReflMat) this.lotusBudReflMat.uniforms.uTime.value = elapsedTime;
+    if (this.miniBrassMat) this.miniBrassMat.uniforms.uTime.value = elapsedTime;
+    if (this.miniBrassReflMat) this.miniBrassReflMat.uniforms.uTime.value = elapsedTime;
 
     for (const lc of this.lotusClusters) {
       lc.group.position.y = 0.02 + Math.sin(elapsedTime * 1.15 + lc.phase) * 0.028;
@@ -3985,6 +4150,14 @@ export class LanternNightScene implements ISpace {
       this.lotusBudReflMat.uniforms.uBassEnergy.value = safeBass;
       this.lotusBudReflMat.uniforms.uMidEnergy.value = safeMid;
     }
+    if (this.miniBrassMat) {
+      this.miniBrassMat.uniforms.uBassEnergy.value = safeBass;
+      this.miniBrassMat.uniforms.uMidEnergy.value = safeMid;
+    }
+    if (this.miniBrassReflMat) {
+      this.miniBrassReflMat.uniforms.uBassEnergy.value = safeBass;
+      this.miniBrassReflMat.uniforms.uMidEnergy.value = safeMid;
+    }
   }
 
   public updateConfig(newConfig: Partial<SpaceConfig>): void {
@@ -4014,6 +4187,8 @@ export class LanternNightScene implements ISpace {
       if (this.wishRibbonReflMaterial) this.wishRibbonReflMaterial.uniforms.uWindStrength.value = wStr;
       if (this.spiralLanternMaterial) this.spiralLanternMaterial.uniforms.uWindStrength.value = wStr;
       if (this.spiralLanternReflMaterial) this.spiralLanternReflMaterial.uniforms.uWindStrength.value = wStr;
+      if (this.miniBrassMat) this.miniBrassMat.uniforms.uWindStrength.value = wStr;
+      if (this.miniBrassReflMat) this.miniBrassReflMat.uniforms.uWindStrength.value = wStr;
     }
 
     if (this.onConfigUpdate) {
@@ -4173,6 +4348,8 @@ export class LanternNightScene implements ISpace {
     this.altarHaloReflMat = null;
     this.lotusBudMat = null;
     this.lotusBudReflMat = null;
+    this.miniBrassMat = null;
+    this.miniBrassReflMat = null;
     this.lotusClusters = [];
     this.umbrellaRafts = [];
     this.mooredRaft = null;

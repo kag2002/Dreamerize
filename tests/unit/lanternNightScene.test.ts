@@ -73,6 +73,9 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     const altarStones = threeScene.getObjectByName('AltarSteppingStones');
     const umbrellaRafts = threeScene.getObjectByName('PaperUmbrellaRafts');
     const horizonGlints = threeScene.getObjectByName('HorizonMicroGlints');
+    const zenithDust = threeScene.getObjectByName('ZenithLanternDust');
+    const lotusClusters = threeScene.getObjectByName('LotusClusterFloats');
+    const cranePoles = threeScene.getObjectByName('PierCraneNeckPoles');
 
     expect(skyLanterns?.count).toBe(420);
     expect(skyRefl?.count).toBe(420);
@@ -86,10 +89,12 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     expect(lanternAuraRefl?.count).toBe(80);
     expect(deepSkyLanterns).toBeDefined();
     expect(deepSkyRefl).toBeDefined();
+    expect(zenithDust).toBeDefined();
     expect(festivalShore).toBeDefined();
     expect(hoaDang?.count).toBe(216);
     expect(hoaDangRefl?.count).toBe(216);
     expect(ripples?.count).toBe(216);
+    expect(lotusClusters).toBeDefined();
     expect(pierLotusStream?.count).toBe(18);
     expect(pierLotusRefl?.count).toBe(18);
     expect(paperBoats?.count).toBe(36);
@@ -105,6 +110,7 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     expect(umbrellaRafts).toBeDefined();
     expect(horizonGlints).toBeDefined();
     expect(pierWishShrine).toBeDefined();
+    expect(cranePoles).toBeDefined();
     expect(mooredRaft).toBeDefined();
     expect(incenseSmoke?.count).toBe(36);
     expect(bellBuoys).toBeDefined();

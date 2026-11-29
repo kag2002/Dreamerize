@@ -321,6 +321,8 @@ export class LanternNightScene implements ISpace {
   private pierLotusStreamMat: THREE.ShaderMaterial | null = null;
   private pierLotusStreamReflMat: THREE.ShaderMaterial | null = null;
   private horizonSparkMaterial: THREE.ShaderMaterial | null = null;
+  private zenithDustMaterial: THREE.ShaderMaterial | null = null;
+  private lotusClusters: Array<{ group: THREE.Group; phase: number }> = [];
   private umbrellaRafts: Array<{ group: THREE.Group; phase: number }> = [];
   private mooredRaft: THREE.Group | null = null;
   private bellBuoys: Array<{ group: THREE.Group; phase: number }> = [];
@@ -475,8 +477,10 @@ export class LanternNightScene implements ISpace {
     this.buildWishRibbonLanterns();
     this.buildLanternReleaseSpirals();
     this.buildDeepSkyLanternRiver();
+    this.buildZenithLanternDust();
     this.buildFestivalHorizonShore();
     this.buildFloatingHoaDangAndRipples();
+    this.buildLotusClusterFloats();
     this.buildPierLotusReleaseStream();
     this.buildPaperCandleBoats();
     this.buildFloatingLotusPads();
@@ -488,6 +492,7 @@ export class LanternNightScene implements ISpace {
     this.buildDriftingLotusPetals();
     this.buildWaterFireflies();
     this.buildWoodenLanternPier();
+    this.buildPierCraneNeckPoles();
     this.buildPierSideLanternRaft();
     this.buildPierWishShrine();
     this.buildSteppingStoneLanternPath();
@@ -916,6 +921,46 @@ export class LanternNightScene implements ISpace {
   }
 
   /**
+   * Wave 15: 180 Ultra-High Zenith Sky Lantern Pinpricks (y = 85..210m) vanishing gently
+   * into the infinite pitch-black ink sky.
+   */
+  private buildZenithLanternDust(): void {
+    const count = 180;
+    const rng = mulberry32(15152026);
+    const pos = new Float32Array(count * 3);
+    const phase = new Float32Array(count);
+    const speed = new Float32Array(count);
+    const size = new Float32Array(count);
+    const travelH = new Float32Array(count);
+
+    for (let i = 0; i < count; i++) {
+      const ang = rng() * Math.PI * 2;
+      const rad = 35 + rng() * 190;
+      pos[i * 3 + 0] = Math.cos(ang) * rad;
+      pos[i * 3 + 1] = 60 + rng() * 110;
+      pos[i * 3 + 2] = Math.sin(ang) * rad - 25;
+      phase[i] = rng() * Math.PI * 2;
+      speed[i] = 0.45 + rng() * 0.65;
+      size[i] = 1.1 + rng() * 1.4;
+      travelH[i] = 120 + rng() * 45;
+    }
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('aPhase', new THREE.BufferAttribute(phase, 1));
+    geo.setAttribute('aSpeed', new THREE.BufferAttribute(speed, 1));
+    geo.setAttribute('aSize', new THREE.BufferAttribute(size, 1));
+    geo.setAttribute('aTravelH', new THREE.BufferAttribute(travelH, 1));
+
+    this.zenithDustMaterial = createDeepSkyLanternMaterial(false);
+    const dust = new THREE.Points(geo, this.zenithDustMaterial);
+    dust.name = 'ZenithLanternDust';
+    dust.frustumCulled = false;
+    dust.renderOrder = 3;
+    this.scene.add(dust);
+  }
+
+  /**
    * Distant Festival Release Horizon Line (inspired directly by the reference photo):
    * - Dark low silhouette crowd standing along the far water edge (z ~ -74)
    * - 120 glowing low-altitude newly-lit lanterns hovering right above the silhouettes
@@ -1115,6 +1160,71 @@ export class LanternNightScene implements ISpace {
     this.scene.add(makeStream(true));
     this.scene.add(makeStream(false));
     baseGeo.dispose();
+  }
+
+  /**
+   * Wave 15: 4 Radiant Woven Lotus-Candle Cluster Floats ("Bè Hoa Sen Đêm") drifting gently
+   * across the foreground & mid-water with 5 clustered glowing lotus lanterns & mirrored reflections.
+   */
+  private buildLotusClusterFloats(): void {
+    this.lotusClusters = [];
+    const root = new THREE.Group();
+    root.name = 'LotusClusterFloats';
+
+    const ringMat = new THREE.MeshStandardMaterial({ color: '#1a110b', roughness: 0.9 });
+    const petalMat = new THREE.MeshBasicMaterial({ color: '#ff9e32' });
+    const reflMat = new THREE.MeshBasicMaterial({
+      color: '#ff7d18',
+      transparent: true,
+      opacity: 0.42,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+
+    const clusterSpots: Array<[number, number, number]> = [
+      [-8, -2, 0.5],
+      [7, -14, 1.8],
+      [-14, -26, 3.4],
+      [14, -28, 4.9]
+    ];
+
+    const ringGeo = new THREE.TorusGeometry(0.95, 0.06, 6, 12);
+    ringGeo.rotateX(Math.PI / 2);
+    const lotusGeo = createHoaDangGeometry();
+
+    for (const [cx, cz, phase] of clusterSpots) {
+      const g = new THREE.Group();
+      const ring = new THREE.Mesh(ringGeo, ringMat);
+      ring.position.y = 0.03;
+      g.add(ring);
+
+      // 1 central larger lotus + 4 surrounding lotus hoa đăng
+      const offsets: Array<[number, number, number]> = [
+        [0, 0, 0.95],
+        [0.58, 0.15, 0.65],
+        [-0.55, 0.22, 0.65],
+        [0.12, -0.58, 0.65],
+        [-0.22, 0.56, 0.65]
+      ];
+      for (const [ox, oz, sc] of offsets) {
+        const l = new THREE.Mesh(lotusGeo, petalMat);
+        l.position.set(ox, 0.04, oz);
+        l.scale.setScalar(sc);
+        g.add(l);
+
+        const lr = new THREE.Mesh(lotusGeo, reflMat);
+        lr.position.set(ox, -0.10, oz);
+        lr.scale.set(sc * 1.05, -sc * 1.4, sc * 1.05);
+        lr.renderOrder = 1;
+        g.add(lr);
+      }
+
+      g.position.set(cx, 0.02, cz);
+      root.add(g);
+      this.lotusClusters.push({ group: g, phase });
+    }
+
+    this.scene.add(root);
   }
 
   /**
@@ -1596,6 +1706,60 @@ export class LanternNightScene implements ISpace {
     }
 
     this.scene.add(pierGroup);
+  }
+
+  /**
+   * Wave 15: 4 Graceful Arched Bamboo Crane-Neck Lantern Poles ("Cần Tre Treo Đèn")
+   * curving gently over the black water at the Release Pier & Water Pavilion edges.
+   */
+  private buildPierCraneNeckPoles(): void {
+    const poles = new THREE.Group();
+    poles.name = 'PierCraneNeckPoles';
+
+    const bambooMat = new THREE.MeshStandardMaterial({ color: '#1b140d', roughness: 0.85 });
+    const brassMat = new THREE.MeshStandardMaterial({ color: '#9c6622', roughness: 0.42, metalness: 0.75 });
+    const glowMat = new THREE.MeshBasicMaterial({ color: '#ffaa38' });
+    const reflMat = new THREE.MeshBasicMaterial({
+      color: '#ff7d18',
+      transparent: true,
+      opacity: 0.44,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+
+    const poleSpecs: Array<{ x: number; z: number; dx: number; dz: number }> = [
+      { x: -3.95, z: 14.6, dx: -1.1, dz: -0.9 },
+      { x: 3.95, z: 14.6, dx: 1.1, dz: -0.9 },
+      { x: -31.8, z: -14.8, dx: 0.9, dz: 1.0 },
+      { x: -31.8, z: -21.2, dx: 0.9, dz: -1.0 }
+    ];
+
+    const bellGeo = new THREE.CylinderGeometry(0.06, 0.10, 0.18, 6);
+    const lanternGeo = new THREE.CylinderGeometry(0.16, 0.12, 0.38, 7);
+
+    for (const s of poleSpecs) {
+      const p0 = new THREE.Vector3(s.x, 0.45, s.z);
+      const p1 = new THREE.Vector3(s.x + s.dx * 0.35, 3.1, s.z + s.dz * 0.35);
+      const p2 = new THREE.Vector3(s.x + s.dx, 2.75, s.z + s.dz);
+      const curve = new THREE.QuadraticBezierCurve3(p0, p1, p2);
+      poles.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 12, 0.04, 5, false), bambooMat));
+
+      const bell = new THREE.Mesh(bellGeo, brassMat);
+      bell.position.set(p2.x, p2.y - 0.18, p2.z);
+      poles.add(bell);
+
+      const gl = new THREE.Mesh(lanternGeo, glowMat);
+      gl.position.set(p2.x, p2.y - 0.56, p2.z);
+      poles.add(gl);
+
+      const refl = new THREE.Mesh(lanternGeo, reflMat);
+      refl.position.set(p2.x, -(p2.y - 0.56) * 1.08, p2.z);
+      refl.scale.set(1.15, 1.85, 1.15);
+      refl.renderOrder = 1;
+      poles.add(refl);
+    }
+
+    this.scene.add(poles);
   }
 
   /**
@@ -3110,6 +3274,12 @@ export class LanternNightScene implements ISpace {
     if (this.pierLotusStreamMat) this.pierLotusStreamMat.uniforms.uTime.value = elapsedTime;
     if (this.pierLotusStreamReflMat) this.pierLotusStreamReflMat.uniforms.uTime.value = elapsedTime;
     if (this.horizonSparkMaterial) this.horizonSparkMaterial.uniforms.uTime.value = elapsedTime;
+    if (this.zenithDustMaterial) this.zenithDustMaterial.uniforms.uTime.value = elapsedTime;
+
+    for (const lc of this.lotusClusters) {
+      lc.group.position.y = 0.02 + Math.sin(elapsedTime * 1.15 + lc.phase) * 0.028;
+      lc.group.rotation.y = elapsedTime * 0.05 + lc.phase;
+    }
 
     for (const u of this.umbrellaRafts) {
       u.group.position.y = 0.02 + Math.sin(elapsedTime * 1.1 + u.phase) * 0.032;
@@ -3178,6 +3348,7 @@ export class LanternNightScene implements ISpace {
       if (this.deepSkyLanternMaterial) this.deepSkyLanternMaterial.uniforms.uPixelRatio.value = pr;
       if (this.deepSkyLanternReflMaterial) this.deepSkyLanternReflMaterial.uniforms.uPixelRatio.value = pr;
       if (this.horizonSparkMaterial) this.horizonSparkMaterial.uniforms.uPixelRatio.value = pr;
+      if (this.zenithDustMaterial) this.zenithDustMaterial.uniforms.uPixelRatio.value = pr;
     }
     if (this.pipeline) {
       this.pipeline.renderFrame(renderer, camera, this.lastDeltaTime, this.lastElapsedTime);
@@ -3272,6 +3443,7 @@ export class LanternNightScene implements ISpace {
     if (this.pierLotusStreamMat) this.pierLotusStreamMat.uniforms.uBassEnergy.value = safeBass;
     if (this.pierLotusStreamReflMat) this.pierLotusStreamReflMat.uniforms.uBassEnergy.value = safeBass;
     if (this.horizonSparkMaterial) this.horizonSparkMaterial.uniforms.uBassEnergy.value = safeBass;
+    if (this.zenithDustMaterial) this.zenithDustMaterial.uniforms.uBassEnergy.value = safeBass;
   }
 
   public updateConfig(newConfig: Partial<SpaceConfig>): void {
@@ -3454,6 +3626,8 @@ export class LanternNightScene implements ISpace {
     this.pierLotusStreamMat = null;
     this.pierLotusStreamReflMat = null;
     this.horizonSparkMaterial = null;
+    this.zenithDustMaterial = null;
+    this.lotusClusters = [];
     this.umbrellaRafts = [];
     this.mooredRaft = null;
     this.bellBuoys = [];

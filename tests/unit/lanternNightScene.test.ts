@@ -97,6 +97,10 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     const starHoaDangRefl = threeScene.getObjectByName('StarLotusHoaDangRefls') as THREE.InstancedMesh;
     const bellDock = threeScene.getObjectByName('BellShrineFloatingDock');
     const beaconRipples = threeScene.getObjectByName('BeaconConcentricRipples') as THREE.InstancedMesh;
+    const diamondLanterns = threeScene.getObjectByName('DiamondSkyLanterns') as THREE.InstancedMesh;
+    const diamondRefl = threeScene.getObjectByName('DiamondSkyLanternRefls') as THREE.InstancedMesh;
+    const pierDropRipples = threeScene.getObjectByName('PierForegroundRipples') as THREE.InstancedMesh;
+    const quietShrine = threeScene.getObjectByName('QuietLotusShrineIslet');
 
     expect(skyLanterns?.count).toBe(420);
     expect(skyRefl?.count).toBe(420);
@@ -104,6 +108,8 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     expect(brassRefl?.count).toBe(80);
     expect(miniBrass?.count).toBe(30);
     expect(miniBrassRefl?.count).toBe(30);
+    expect(diamondLanterns?.count).toBe(40);
+    expect(diamondRefl?.count).toBe(40);
     expect(wishLanterns?.count).toBe(40);
     expect(wishRefl?.count).toBe(40);
     expect(spiralLanterns?.count).toBe(60);
@@ -132,6 +138,7 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     expect(lotusPads?.count).toBe(140);
     expect(koiSchool?.count).toBe(24);
     expect(dropRipples?.count).toBe(48);
+    expect(pierDropRipples?.count).toBe(16);
     expect(landmarkRipples?.count).toBe(10);
     expect(clusterRipples?.count).toBe(8);
     expect(surfaceMist?.count).toBe(32);
@@ -147,6 +154,7 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     expect(pavTable).toBeDefined();
     expect(bellShrine).toBeDefined();
     expect(bellDock).toBeDefined();
+    expect(quietShrine).toBeDefined();
     expect(beaconRipples?.count).toBe(3);
     expect(phoenixBoats).toBeDefined();
     expect(crescentRefl).toBeDefined();

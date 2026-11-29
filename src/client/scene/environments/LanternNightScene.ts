@@ -332,6 +332,9 @@ export class LanternNightScene implements ISpace {
   private starHoaDangMat: THREE.ShaderMaterial | null = null;
   private starHoaDangReflMat: THREE.ShaderMaterial | null = null;
   private beaconRippleMat: THREE.ShaderMaterial | null = null;
+  private diamondLanternMat: THREE.ShaderMaterial | null = null;
+  private diamondLanternReflMat: THREE.ShaderMaterial | null = null;
+  private pierDropRippleMat: THREE.ShaderMaterial | null = null;
   private lotusClusters: Array<{ group: THREE.Group; phase: number }> = [];
   private umbrellaRafts: Array<{ group: THREE.Group; phase: number }> = [];
   private mooredRaft: THREE.Group | null = null;
@@ -487,6 +490,7 @@ export class LanternNightScene implements ISpace {
     this.buildSkyLanternsAndReflections();
     this.buildHeroBrassLanternsAndReflections();
     this.buildMiniBrassSkyLanterns();
+    this.buildDiamondSkyLanterns();
     this.buildWishRibbonLanterns();
     this.buildLanternReleaseSpirals();
     this.buildDeepSkyLanternRiver();
@@ -499,6 +503,7 @@ export class LanternNightScene implements ISpace {
     this.buildFloatingLotusPads();
     this.buildGlowingKoiSchool();
     this.buildAmbientWaterDropRipples();
+    this.buildPierForegroundRipples();
     this.buildSurfaceWaterMist();
     this.buildRisingEmbers();
     this.buildHorizonMicroGlints();
@@ -526,6 +531,7 @@ export class LanternNightScene implements ISpace {
     this.buildWaterArchwayGate();
     this.buildWaterBellShrine();
     this.buildBellShrineFloatingDock();
+    this.buildQuietLotusShrineIslet();
     this.buildWeepingWillowIslets();
     this.buildNightReedClusters();
     this.buildDistantPagodaSilhouettes();
@@ -834,6 +840,66 @@ export class LanternNightScene implements ISpace {
 
     this.scene.add(makeMini(true));
     this.scene.add(makeMini(false));
+    baseGeo.dispose();
+  }
+
+  /**
+   * Wave 22: 40 Faceted Diamond-Silhouette Sky Lanterns ("Đèn Lồng Kim Cương") + 40 Reflections.
+   */
+  private buildDiamondSkyLanterns(): void {
+    const count = 40;
+    const rng = mulberry32(22222026);
+    const pts: THREE.Vector2[] = [
+      new THREE.Vector2(0.18, -0.52),
+      new THREE.Vector2(0.46, 0.0),
+      new THREE.Vector2(0.22, 0.48),
+      new THREE.Vector2(0.01, 0.56)
+    ];
+    const baseGeo = new THREE.LatheGeometry(pts, 8);
+    baseGeo.computeVertexNormals();
+
+    const basePosArr = new Float32Array(count * 4);
+    const paramsArr = new Float32Array(count * 4);
+    const tintArr = new Float32Array(count);
+
+    for (let i = 0; i < count; i++) {
+      const ang = (rng() - 0.5) * Math.PI * 1.45;
+      const rad = 14 + rng() * 68;
+      basePosArr[i * 4 + 0] = Math.sin(ang) * rad;
+      basePosArr[i * 4 + 1] = rng() * 62;
+      basePosArr[i * 4 + 2] = -Math.cos(ang) * rad + 6;
+      basePosArr[i * 4 + 3] = 64 + rng() * 24;
+
+      paramsArr[i * 4 + 0] = rng() * Math.PI * 2;
+      paramsArr[i * 4 + 1] = 0.48 + rng() * 0.58;
+      paramsArr[i * 4 + 2] = 0.7 + rng() * 1.4;
+      paramsArr[i * 4 + 3] = 0.78 + rng() * 0.52;
+      tintArr[i] = rng();
+    }
+
+    const identity = new THREE.Matrix4();
+    const makeDiamond = (isReflection: boolean): THREE.InstancedMesh => {
+      const g = baseGeo.clone();
+      g.setAttribute('aBasePos', new THREE.InstancedBufferAttribute(basePosArr, 4));
+      g.setAttribute('aParams', new THREE.InstancedBufferAttribute(paramsArr, 4));
+      g.setAttribute('aTint', new THREE.InstancedBufferAttribute(tintArr, 1));
+      const mat = createSkyLanternMaterial(isReflection);
+      if (isReflection) {
+        this.diamondLanternReflMat = mat;
+      } else {
+        this.diamondLanternMat = mat;
+      }
+      const inst = new THREE.InstancedMesh(g, mat, count);
+      inst.name = isReflection ? 'DiamondSkyLanternRefls' : 'DiamondSkyLanterns';
+      for (let i = 0; i < count; i++) inst.setMatrixAt(i, identity);
+      inst.instanceMatrix.needsUpdate = true;
+      inst.frustumCulled = false;
+      inst.renderOrder = isReflection ? 1 : 3;
+      return inst;
+    };
+
+    this.scene.add(makeDiamond(true));
+    this.scene.add(makeDiamond(false));
     baseGeo.dispose();
   }
 
@@ -1505,6 +1571,33 @@ export class LanternNightScene implements ISpace {
     inst.frustumCulled = false;
     inst.renderOrder = 3;
     this.scene.add(inst);
+  }
+
+  /**
+   * Wave 22: 16 Intimate Foreground Dew-Drop Ripples right in front of the Release Pier (z = 2..13).
+   */
+  private buildPierForegroundRipples(): void {
+    const count = 16;
+    const rng = mulberry32(224466);
+    const dropArr = new Float32Array(count * 4);
+    for (let i = 0; i < count; i++) {
+      dropArr[i * 4 + 0] = (rng() - 0.5) * 20.0;
+      dropArr[i * 4 + 1] = 1.6 + rng() * 1.8;
+      dropArr[i * 4 + 2] = 2.0 + rng() * 11.0;
+      dropArr[i * 4 + 3] = rng();
+    }
+    const quad = new THREE.PlaneGeometry(1, 1);
+    quad.rotateX(-Math.PI / 2);
+    quad.setAttribute('aDrop', new THREE.InstancedBufferAttribute(dropArr, 4));
+    this.pierDropRippleMat = createAmbientDropRippleMaterial();
+    const ringInst = new THREE.InstancedMesh(quad, this.pierDropRippleMat, count);
+    ringInst.name = 'PierForegroundRipples';
+    const identity = new THREE.Matrix4();
+    for (let i = 0; i < count; i++) ringInst.setMatrixAt(i, identity);
+    ringInst.instanceMatrix.needsUpdate = true;
+    ringInst.frustumCulled = false;
+    ringInst.renderOrder = 3;
+    this.scene.add(ringInst);
   }
 
   /**
@@ -3278,6 +3371,57 @@ export class LanternNightScene implements ISpace {
   }
 
   /**
+   * Wave 22: Serene Obsidian Lotus-Throne Shrine Islet ("Đảo Sen Tĩnh Lặng") at x = -46, z = -12
+   * with a glowing gilded lotus pedestal, twin stone incense pillars & mirrored reflection.
+   */
+  private buildQuietLotusShrineIslet(): void {
+    const islet = new THREE.Group();
+    islet.name = 'QuietLotusShrineIslet';
+    islet.position.set(-46, 0, -12);
+
+    const rockMat = new THREE.MeshStandardMaterial({ color: '#0d0c10', roughness: 0.94 });
+    const brassMat = new THREE.MeshStandardMaterial({ color: '#a36b24', roughness: 0.4, metalness: 0.78 });
+    const glowMat = new THREE.MeshBasicMaterial({ color: '#ffae3c' });
+    const reflMat = new THREE.MeshBasicMaterial({
+      color: '#ff7d18',
+      transparent: true,
+      opacity: 0.42,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 3.6, 0.72, 8), rockMat);
+    base.position.y = 0.16;
+    islet.add(base);
+
+    const lotusBase = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.25, 0.42, 8), brassMat);
+    lotusBase.position.y = 0.68;
+    islet.add(lotusBase);
+
+    const halo = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.06, 6, 16), glowMat);
+    halo.position.y = 1.65;
+    islet.add(halo);
+
+    const coreOrb = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 6), glowMat);
+    coreOrb.position.y = 1.48;
+    islet.add(coreOrb);
+
+    const pillarGeo = new THREE.CylinderGeometry(0.14, 0.18, 1.35, 6);
+    for (const dx of [-1.65, 1.65]) {
+      const p = new THREE.Mesh(pillarGeo, rockMat);
+      p.position.set(dx, 0.85, 0.85);
+      islet.add(p);
+    }
+
+    const refl = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.55, 1.85, 8), reflMat);
+    refl.position.y = -1.25;
+    refl.renderOrder = 1;
+    islet.add(refl);
+
+    this.scene.add(islet);
+  }
+
+  /**
    * Wave 11: 2 Quiet Silhouetted Weeping Willow Lantern Islets flanking the far left & right edges
    * of the black mirror lake ([-48, -34] & [+46, -38]) with drooping dark willow curtains and
    * 12 nestled warm silk lanterns + 12 mirrored water reflections.
@@ -4231,6 +4375,9 @@ export class LanternNightScene implements ISpace {
     if (this.starHoaDangMat) this.starHoaDangMat.uniforms.uTime.value = elapsedTime;
     if (this.starHoaDangReflMat) this.starHoaDangReflMat.uniforms.uTime.value = elapsedTime;
     if (this.beaconRippleMat) this.beaconRippleMat.uniforms.uTime.value = elapsedTime;
+    if (this.diamondLanternMat) this.diamondLanternMat.uniforms.uTime.value = elapsedTime;
+    if (this.diamondLanternReflMat) this.diamondLanternReflMat.uniforms.uTime.value = elapsedTime;
+    if (this.pierDropRippleMat) this.pierDropRippleMat.uniforms.uTime.value = elapsedTime;
 
     for (const lc of this.lotusClusters) {
       lc.group.position.y = 0.02 + Math.sin(elapsedTime * 1.15 + lc.phase) * 0.028;
@@ -4452,6 +4599,15 @@ export class LanternNightScene implements ISpace {
       this.starHoaDangReflMat.uniforms.uMidEnergy.value = safeMid;
     }
     if (this.beaconRippleMat) this.beaconRippleMat.uniforms.uBassEnergy.value = safeBass;
+    if (this.diamondLanternMat) {
+      this.diamondLanternMat.uniforms.uBassEnergy.value = safeBass;
+      this.diamondLanternMat.uniforms.uMidEnergy.value = safeMid;
+    }
+    if (this.diamondLanternReflMat) {
+      this.diamondLanternReflMat.uniforms.uBassEnergy.value = safeBass;
+      this.diamondLanternReflMat.uniforms.uMidEnergy.value = safeMid;
+    }
+    if (this.pierDropRippleMat) this.pierDropRippleMat.uniforms.uBassEnergy.value = safeBass;
   }
 
   public updateConfig(newConfig: Partial<SpaceConfig>): void {
@@ -4483,6 +4639,8 @@ export class LanternNightScene implements ISpace {
       if (this.spiralLanternReflMaterial) this.spiralLanternReflMaterial.uniforms.uWindStrength.value = wStr;
       if (this.miniBrassMat) this.miniBrassMat.uniforms.uWindStrength.value = wStr;
       if (this.miniBrassReflMat) this.miniBrassReflMat.uniforms.uWindStrength.value = wStr;
+      if (this.diamondLanternMat) this.diamondLanternMat.uniforms.uWindStrength.value = wStr;
+      if (this.diamondLanternReflMat) this.diamondLanternReflMat.uniforms.uWindStrength.value = wStr;
     }
 
     if (this.onConfigUpdate) {
@@ -4653,6 +4811,9 @@ export class LanternNightScene implements ISpace {
     this.starHoaDangMat = null;
     this.starHoaDangReflMat = null;
     this.beaconRippleMat = null;
+    this.diamondLanternMat = null;
+    this.diamondLanternReflMat = null;
+    this.pierDropRippleMat = null;
     this.lotusClusters = [];
     this.umbrellaRafts = [];
     this.mooredRaft = null;

@@ -128,6 +128,9 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     const midAuraRefl = threeScene.getObjectByName('MidSkyLanternAuraRefls') as THREE.InstancedMesh;
     const rearEmbers = threeScene.getObjectByName('RearHorizonEmbers');
     const teaArch = threeScene.getObjectByName('TeaHouseEntryArch');
+    const horizonCrown = threeScene.getObjectByName('HorizonCrownLanterns') as THREE.InstancedMesh;
+    const horizonCrownRefl = threeScene.getObjectByName('HorizonCrownRefls') as THREE.InstancedMesh;
+    const pierCenser = threeScene.getObjectByName('PierTipIncenseBurner');
 
     expect(skyLanterns?.count).toBe(420);
     expect(skyRefl?.count).toBe(420);
@@ -143,6 +146,8 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     expect(copperRefl?.count).toBe(60);
     expect(rearSkyLanterns?.count).toBe(48);
     expect(rearSkyRefl?.count).toBe(48);
+    expect(horizonCrown?.count).toBe(80);
+    expect(horizonCrownRefl?.count).toBe(80);
     expect(wishLanterns?.count).toBe(40);
     expect(wishRefl?.count).toBe(40);
     expect(spiralLanterns?.count).toBe(60);
@@ -189,6 +194,7 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     expect(umbrellaRafts).toBeDefined();
     expect(horizonGlints).toBeDefined();
     expect(pierWishShrine).toBeDefined();
+    expect(pierCenser).toBeDefined();
     expect(wishingBoard).toBeDefined();
     expect(candleStands).toBeDefined();
     expect(mooringPosts).toBeDefined();
@@ -246,7 +252,7 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     expect(spawn.position.y).toBeCloseTo(getLanternNightHeight(0, 22) + 1.65, 2);
 
     const pois = scene.getPointsOfInterest();
-    expect(pois.length).toBeGreaterThanOrEqual(14);
+    expect(pois.length).toBeGreaterThanOrEqual(15);
     for (const poi of pois) {
       expect(Number.isFinite(poi.position.x)).toBe(true);
       expect(Number.isFinite(poi.position.y)).toBe(true);

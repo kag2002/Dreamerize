@@ -318,6 +318,9 @@ export class LanternNightScene implements ISpace {
   private spiralLanternMaterial: THREE.ShaderMaterial | null = null;
   private spiralLanternReflMaterial: THREE.ShaderMaterial | null = null;
   private landmarkRippleMaterial: THREE.ShaderMaterial | null = null;
+  private pierLotusStreamMat: THREE.ShaderMaterial | null = null;
+  private pierLotusStreamReflMat: THREE.ShaderMaterial | null = null;
+  private mooredRaft: THREE.Group | null = null;
   private bellBuoys: Array<{ group: THREE.Group; phase: number }> = [];
   private lotusAltar: THREE.Group | null = null;
   private dragonBarge: THREE.Group | null = null;
@@ -472,6 +475,7 @@ export class LanternNightScene implements ISpace {
     this.buildDeepSkyLanternRiver();
     this.buildFestivalHorizonShore();
     this.buildFloatingHoaDangAndRipples();
+    this.buildPierLotusReleaseStream();
     this.buildPaperCandleBoats();
     this.buildFloatingLotusPads();
     this.buildGlowingKoiSchool();
@@ -481,6 +485,7 @@ export class LanternNightScene implements ISpace {
     this.buildDriftingLotusPetals();
     this.buildWaterFireflies();
     this.buildWoodenLanternPier();
+    this.buildPierSideLanternRaft();
     this.buildPierWishShrine();
     this.buildSteppingStoneLanternPath();
     this.buildFloatingLotusAltar();
@@ -489,6 +494,7 @@ export class LanternNightScene implements ISpace {
     this.buildWaterLanternGarlands();
     this.buildWaterArchwayGate();
     this.buildWeepingWillowIslets();
+    this.buildDistantPagodaSilhouettes();
     this.buildFloatingBellBuoys();
     this.buildBronzeWaterBraziers();
     this.buildLandmarkConcentricRipples();
@@ -1061,6 +1067,52 @@ export class LanternNightScene implements ISpace {
   }
 
   /**
+   * Wave 13: 18 Newly-Released Miniature Lotus Hoa Đăng gliding continuously outward
+   * from the Release Pier water-edge step (z = 13.8) into the dark mirror lake, with reflections.
+   */
+  private buildPierLotusReleaseStream(): void {
+    const count = 18;
+    const rng = mulberry32(13132026);
+    const baseGeo = createHoaDangGeometry();
+
+    const launchArr = new Float32Array(count * 4);
+    const spdScaleArr = new Float32Array(count * 2);
+    for (let i = 0; i < count; i++) {
+      launchArr[i * 4 + 0] = (rng() - 0.5) * 6.8; // right across pier release ledge
+      launchArr[i * 4 + 1] = 18 + rng() * 14;     // outward glide distance
+      launchArr[i * 4 + 2] = 13.6 - rng() * 1.2;
+      launchArr[i * 4 + 3] = i / count;           // evenly staggered release cadence
+
+      spdScaleArr[i * 2 + 0] = 0.015 + rng() * 0.008;
+      spdScaleArr[i * 2 + 1] = 0.58 + rng() * 0.28;
+    }
+
+    const identity = new THREE.Matrix4();
+    const makeStream = (isReflection: boolean): THREE.InstancedMesh => {
+      const g = baseGeo.clone();
+      g.setAttribute('aLaunch', new THREE.InstancedBufferAttribute(launchArr, 4));
+      g.setAttribute('aSpeedScale', new THREE.InstancedBufferAttribute(spdScaleArr, 2));
+      const mat = createPaperBoatMaterial(isReflection);
+      if (isReflection) {
+        this.pierLotusStreamReflMat = mat;
+      } else {
+        this.pierLotusStreamMat = mat;
+      }
+      const inst = new THREE.InstancedMesh(g, mat, count);
+      inst.name = isReflection ? 'PierLotusReleaseStreamRefls' : 'PierLotusReleaseStream';
+      for (let i = 0; i < count; i++) inst.setMatrixAt(i, identity);
+      inst.instanceMatrix.needsUpdate = true;
+      inst.frustumCulled = false;
+      inst.renderOrder = isReflection ? 1 : 4;
+      return inst;
+    };
+
+    this.scene.add(makeStream(true));
+    this.scene.add(makeStream(false));
+    baseGeo.dispose();
+  }
+
+  /**
    * Wave 11: 36 Miniature Folded Paper Candle Boats ("Thuyền Giấy Hoa Đăng Nhỏ")
    * drifting gently outward from the Release Pier water-edge step into the dark mirror water.
    */
@@ -1503,6 +1555,78 @@ export class LanternNightScene implements ISpace {
     }
 
     this.scene.add(pierGroup);
+  }
+
+  /**
+   * Wave 13: Moored Dark-Timber Lantern Raft ("Bè Thả Hoa Đăng") bobbing gently beside
+   * the right edge of the Release Pier (x = +5.6, z = 18.2) carrying 5 glowing spare hoa đăng.
+   */
+  private buildPierSideLanternRaft(): void {
+    const raft = new THREE.Group();
+    raft.name = 'PierSideLanternRaft';
+
+    const logMat = new THREE.MeshStandardMaterial({ color: '#17100b', roughness: 0.9 });
+    const brassMat = new THREE.MeshStandardMaterial({ color: '#945e20', roughness: 0.44, metalness: 0.72 });
+    const glowMat = new THREE.MeshBasicMaterial({ color: '#ffa638' });
+    const reflMat = new THREE.MeshBasicMaterial({
+      color: '#ff7d18',
+      transparent: true,
+      opacity: 0.44,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+
+    // 6 lashed bamboo/timber logs forming the floating raft
+    const logGeo = new THREE.CylinderGeometry(0.11, 0.11, 3.6, 7);
+    logGeo.rotateX(Math.PI / 2);
+    for (let i = 0; i < 6; i++) {
+      const log = new THREE.Mesh(logGeo, logMat);
+      log.position.set(-0.6 + i * 0.24, 0.06, 0);
+      raft.add(log);
+    }
+
+    // Cross ties + leaning bamboo punting pole
+    const tieGeo = new THREE.BoxGeometry(1.45, 0.06, 0.14);
+    for (const tz of [-1.2, 1.2]) {
+      const tie = new THREE.Mesh(tieGeo, logMat);
+      tie.position.set(0, 0.16, tz);
+      raft.add(tie);
+    }
+
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.035, 3.4, 6), logMat);
+    pole.position.set(0.45, 0.24, 0.1);
+    pole.rotation.x = Math.PI / 2 - 0.14;
+    pole.rotation.z = 0.08;
+    raft.add(pole);
+
+    // 5 glowing spare lotus hoa đăng resting neatly on the raft deck
+    const spareGeo = createHoaDangGeometry();
+    for (const [lx, lz] of [[-0.25, -0.55], [0.22, -0.45], [-0.12, 0.05], [0.28, 0.25], [-0.20, 0.65]]) {
+      const l = new THREE.Mesh(spareGeo, glowMat);
+      l.position.set(lx, 0.18, lz);
+      l.scale.setScalar(0.52);
+      raft.add(l);
+    }
+
+    // Small brass prow lantern + mirrored reflection
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.03, 0.85, 5), brassMat);
+    post.position.set(0, 0.56, -1.55);
+    raft.add(post);
+
+    const orb = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6), glowMat);
+    orb.position.set(0, 0.98, -1.55);
+    raft.add(orb);
+
+    const orbRefl = new THREE.Mesh(new THREE.SphereGeometry(0.13, 7, 5), reflMat);
+    orbRefl.position.set(0, -1.08, -1.55);
+    orbRefl.scale.set(1.1, 1.85, 1.1);
+    orbRefl.renderOrder = 1;
+    raft.add(orbRefl);
+
+    raft.position.set(5.6, 0.02, 18.2);
+    raft.rotation.y = -0.18;
+    this.scene.add(raft);
+    this.mooredRaft = raft;
   }
 
   /**
@@ -2267,6 +2391,61 @@ export class LanternNightScene implements ISpace {
   }
 
   /**
+   * Wave 13: Twin Distant 5-Tier Lantern Pagoda Silhouettes at the extreme far horizon flanks
+   * ([-68, -76] & [+68, -76]) with warm amber tier-window glints & elongated water reflections.
+   */
+  private buildDistantPagodaSilhouettes(): void {
+    const pagodas = new THREE.Group();
+    pagodas.name = 'DistantPagodaSilhouettes';
+
+    const darkSilMat = new THREE.MeshBasicMaterial({ color: '#050406' });
+    const glintMat = new THREE.MeshBasicMaterial({ color: '#ff9c2c' });
+    const reflMat = new THREE.MeshBasicMaterial({
+      color: '#ff7b18',
+      transparent: true,
+      opacity: 0.36,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+
+    for (const px of [-68, 68]) {
+      const p = new THREE.Group();
+      p.position.set(px, 0, -76);
+
+      for (let tier = 0; tier < 5; tier++) {
+        const y = 1.6 + tier * 2.15;
+        const r = 2.6 - tier * 0.34;
+
+        const body = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.72, r * 0.78, 1.65, 6), darkSilMat);
+        body.position.y = y;
+        p.add(body);
+
+        const roof = new THREE.Mesh(new THREE.ConeGeometry(r * 1.25, 0.95, 6), darkSilMat);
+        roof.position.y = y + 1.15;
+        p.add(roof);
+
+        // Subtle warm amber window glint facing the mirror lake + vertical water reflection
+        const win = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.55, 0.12), glintMat);
+        win.position.set(0, y, r * 0.75);
+        p.add(win);
+
+        const winRefl = new THREE.Mesh(new THREE.BoxGeometry(0.55, 1.45, 0.12), reflMat);
+        winRefl.position.set(0, -y * 1.12, r * 0.75);
+        winRefl.renderOrder = 1;
+        p.add(winRefl);
+      }
+
+      const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.18, 2.2, 6), darkSilMat);
+      spire.position.y = 12.6;
+      p.add(spire);
+
+      pagodas.add(p);
+    }
+
+    this.scene.add(pagodas);
+  }
+
+  /**
    * Wave 10: 4 Ceremonial Floating Brass Bell-Lantern Buoys framing the outer mirror-water sanctuary.
    */
   private buildFloatingBellBuoys(): void {
@@ -2755,6 +2934,13 @@ export class LanternNightScene implements ISpace {
     if (this.spiralLanternMaterial) this.spiralLanternMaterial.uniforms.uTime.value = elapsedTime;
     if (this.spiralLanternReflMaterial) this.spiralLanternReflMaterial.uniforms.uTime.value = elapsedTime;
     if (this.landmarkRippleMaterial) this.landmarkRippleMaterial.uniforms.uTime.value = elapsedTime;
+    if (this.pierLotusStreamMat) this.pierLotusStreamMat.uniforms.uTime.value = elapsedTime;
+    if (this.pierLotusStreamReflMat) this.pierLotusStreamReflMat.uniforms.uTime.value = elapsedTime;
+
+    if (this.mooredRaft) {
+      this.mooredRaft.position.y = 0.02 + Math.sin(elapsedTime * 1.35 + 1.2) * 0.032;
+      this.mooredRaft.rotation.z = Math.sin(elapsedTime * 1.05 + 0.8) * 0.028;
+    }
 
     for (const buoy of this.bellBuoys) {
       buoy.group.position.y = 0.02 + Math.sin(elapsedTime * 1.2 + buoy.phase) * 0.04;
@@ -2903,6 +3089,8 @@ export class LanternNightScene implements ISpace {
       this.spiralLanternReflMaterial.uniforms.uMidEnergy.value = safeMid;
     }
     if (this.landmarkRippleMaterial) this.landmarkRippleMaterial.uniforms.uBassEnergy.value = safeBass;
+    if (this.pierLotusStreamMat) this.pierLotusStreamMat.uniforms.uBassEnergy.value = safeBass;
+    if (this.pierLotusStreamReflMat) this.pierLotusStreamReflMat.uniforms.uBassEnergy.value = safeBass;
   }
 
   public updateConfig(newConfig: Partial<SpaceConfig>): void {
@@ -3082,6 +3270,9 @@ export class LanternNightScene implements ISpace {
     this.spiralLanternMaterial = null;
     this.spiralLanternReflMaterial = null;
     this.landmarkRippleMaterial = null;
+    this.pierLotusStreamMat = null;
+    this.pierLotusStreamReflMat = null;
+    this.mooredRaft = null;
     this.bellBuoys = [];
     this.lotusAltar = null;
     this.dragonBarge = null;

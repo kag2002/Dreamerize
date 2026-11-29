@@ -1678,3 +1678,140 @@ export function createWishRibbonLanternMaterial(isReflection = false): THREE.Sha
   });
 }
 
+/**
+ * Undulating Vertical Golden Shimmer Columns across the Colorless Mirror-Black Water (Wave 11).
+ * Recreates the broken liquid-gold reflection bands seen in real night lantern festival photos.
+ */
+export function createShimmerColumnMaterial(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: { value: 0 },
+      uBassEnergy: { value: 0 }
+    },
+    vertexShader: /* glsl */ `
+      attribute vec4 aColSpec; // x, z = center, y = length, w = phase
+      attribute vec2 aColWidth; // x = width, y = intensity
+
+      varying vec2 vUv;
+      varying float vPhase;
+      varying float vInt;
+      varying float vDist;
+
+      void main() {
+        float len = aColSpec.y;
+        float w = aColWidth.x;
+        vec3 worldPos = vec3(aColSpec.x + position.x * w, 0.014, aColSpec.z + position.z * len);
+        vUv = uv;
+        vPhase = aColSpec.w;
+        vInt = aColWidth.y;
+        vDist = length(worldPos - cameraPosition);
+        gl_Position = projectionMatrix * viewMatrix * vec4(worldPos, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uTime;
+      uniform float uBassEnergy;
+      varying vec2 vUv;
+      varying float vPhase;
+      varying float vInt;
+      varying float vDist;
+
+      void main() {
+        float lat = abs(vUv.x - 0.5) * 2.0; // 0 center .. 1 edge
+        float along = vUv.y; // 0..1 along reflection column
+
+        // Broken horizontal water-ripple bars glittering along the reflection streak
+        float bars = 0.5 + 0.5 * sin(along * 46.0 + uTime * 2.2 + vPhase * 7.0);
+        float bars2 = 0.5 + 0.5 * sin(along * 74.0 - uTime * 1.7 + lat * 6.0);
+        float sparkle = pow(bars * 0.6 + bars2 * 0.4, 3.2);
+
+        float widthMask = exp(-lat * lat * 5.2);
+        float endFade = smoothstep(0.0, 0.2, along) * smoothstep(1.0, 0.15, along);
+        float distFade = exp(-vDist * 0.0065);
+
+        float a = sparkle * widthMask * endFade * vInt * (0.20 + uBassEnergy * 0.08) * distFade;
+        if (a < 0.004) discard;
+        vec3 col = mix(vec3(1.1, 0.48, 0.08), vec3(1.45, 0.92, 0.35), sparkle);
+        gl_FragColor = vec4(col * a, clamp(a, 0.0, 0.24));
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending
+  });
+}
+
+/**
+ * Miniature Folded Paper Candle Boats ("Thuyền Giấy Hoa Đăng Nhỏ") drifting outward from the Pier (Wave 11).
+ */
+export function createPaperBoatMaterial(isReflection = false): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: { value: 0 },
+      uBassEnergy: { value: 0 }
+    },
+    vertexShader: /* glsl */ `
+      attribute vec4 aLaunch; // x = startX, z = startZ, y = driftDist, w = phase
+      attribute vec2 aSpeedScale; // x = speed, y = scale
+
+      uniform float uTime;
+
+      varying vec3 vLocalPos;
+      varying float vLife;
+      varying float vFlicker;
+
+      void main() {
+        float phase = aLaunch.w;
+        float life = fract(uTime * aSpeedScale.x + phase);
+        float dist = life * aLaunch.y;
+        float sc = aSpeedScale.y;
+
+        float wx = aLaunch.x + sin(life * 4.2 + phase * 6.0) * 2.2;
+        float wz = aLaunch.z - dist;
+        float bob = sin(uTime * 1.8 + phase * 8.0) * 0.018;
+
+        vec3 p = position * sc;
+        vec3 worldPos = vec3(wx, 0.03 + bob, wz) + p;
+
+        ${isReflection ? `
+        worldPos.y = -worldPos.y - 0.02;
+        worldPos.x += sin(uTime * 2.5 + phase * 5.0) * 0.04;
+        ` : ''}
+
+        vLocalPos = position;
+        vLife = life;
+        vFlicker = 0.88 + 0.12 * sin(uTime * 6.4 + phase * 11.0);
+
+        gl_Position = projectionMatrix * viewMatrix * vec4(worldPos, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uBassEnergy;
+      varying vec3 vLocalPos;
+      varying float vLife;
+      varying float vFlicker;
+
+      void main() {
+        float core = exp(-length(vLocalPos.xz) * 5.2);
+        vec3 paper = vec3(1.18, 0.72, 0.28);
+        vec3 flame = vec3(1.75, 1.38, 0.70);
+        vec3 col = mix(paper, flame, core * 0.82) * (vFlicker + uBassEnergy * 0.16);
+        float fade = smoothstep(0.0, 0.12, vLife) * smoothstep(1.0, 0.78, vLife);
+
+        ${isReflection ? `
+        float a = 0.44 * fade;
+        if (a < 0.01) discard;
+        gl_FragColor = vec4(col * 0.45 * fade, a);
+        ` : `
+        if (fade < 0.01) discard;
+        gl_FragColor = vec4(col * fade, fade);
+        `}
+      }
+    `,
+    transparent: true,
+    depthWrite: !isReflection,
+    blending: isReflection ? THREE.AdditiveBlending : THREE.NormalBlending,
+    side: THREE.DoubleSide
+  });
+}
+

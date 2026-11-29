@@ -54,11 +54,17 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     const lotusPads = threeScene.getObjectByName('FloatingLotusPads') as THREE.InstancedMesh;
     const pierWishShrine = threeScene.getObjectByName('PierWishShrine');
     const incenseSmoke = threeScene.getObjectByName('AltarIncenseSmoke') as THREE.InstancedMesh;
+    const wishLanterns = threeScene.getObjectByName('WishRibbonSkyLanterns') as THREE.InstancedMesh;
+    const wishRefl = threeScene.getObjectByName('WishRibbonLanternReflections') as THREE.InstancedMesh;
+    const bellBuoys = threeScene.getObjectByName('FloatingBellBuoys');
+    const waterGlowPools = threeScene.getObjectByName('LandmarkWaterGlowPools');
 
     expect(skyLanterns?.count).toBe(420);
     expect(skyRefl?.count).toBe(420);
     expect(brassLanterns?.count).toBe(80);
     expect(brassRefl?.count).toBe(80);
+    expect(wishLanterns?.count).toBe(40);
+    expect(wishRefl?.count).toBe(40);
     expect(lanternAuras?.count).toBe(80);
     expect(lanternAuraRefl?.count).toBe(80);
     expect(deepSkyLanterns).toBeDefined();
@@ -74,6 +80,8 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     expect(lotusAltar).toBeDefined();
     expect(pierWishShrine).toBeDefined();
     expect(incenseSmoke?.count).toBe(36);
+    expect(bellBuoys).toBeDefined();
+    expect(waterGlowPools).toBeDefined();
     expect(garlands).toBeDefined();
     expect(water).toBeDefined();
     expect(pier).toBeDefined();

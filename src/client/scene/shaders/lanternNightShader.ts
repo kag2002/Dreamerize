@@ -1565,3 +1565,116 @@ export function createIncenseSmokeMaterial(): THREE.ShaderMaterial {
   });
 }
 
+/**
+ * Tall Cylindrical Wish-Ribbon Sky Lanterns ("Đèn Trời Kèm Dải Ước Nguyện") Material (Wave 10).
+ * Features a glowing calligraphy-paper cylinder with a fluttering golden-crimson wish streamer
+ * below y = -0.52, plus rippled vertical water reflection when `isReflection = true`.
+ */
+export function createWishRibbonLanternMaterial(isReflection = false): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: { value: 0 },
+      uBassEnergy: { value: 0 },
+      uMidEnergy: { value: 0 },
+      uWindStrength: { value: 1.0 }
+    },
+    vertexShader: /* glsl */ `
+      attribute vec4 aBasePos;   // xyz = anchor, w = travelH
+      attribute vec4 aParams;    // x = phase, y = riseSpeed, z = swayR, w = scale
+      attribute float aTint;
+
+      uniform float uTime;
+      uniform float uWindStrength;
+
+      varying vec3 vLocalPos;
+      varying float vFlicker;
+      varying float vTint;
+      varying float vAlt;
+      varying float vDist;
+
+      void main() {
+        float phase = aParams.x;
+        float speed = aParams.y;
+        float swayR = aParams.z * uWindStrength;
+        float sc = aParams.w;
+        float travelH = max(20.0, aBasePos.w);
+
+        float cycY = mod(aBasePos.y + uTime * speed, travelH) + 3.2;
+        float tSway = uTime * 0.36 + phase;
+        vec3 center = vec3(
+          aBasePos.x + sin(tSway) * swayR,
+          cycY,
+          aBasePos.z + cos(tSway * 0.8 + phase) * swayR
+        );
+
+        vec3 lp = position * sc;
+        // Fluttering wish-ribbon streamer hanging below y = -0.52
+        if (position.y < -0.52) {
+          float ribT = clamp((-0.52 - position.y) / 0.85, 0.0, 1.0);
+          lp.x += sin(uTime * 3.4 + phase * 6.0 - ribT * 3.2) * 0.22 * ribT * sc * uWindStrength;
+          lp.z += cos(uTime * 2.8 + phase * 5.0 - ribT * 2.8) * 0.14 * ribT * sc * uWindStrength;
+        }
+
+        vec3 worldPos = center + lp;
+
+        ${isReflection ? `
+        worldPos.y = -worldPos.y;
+        float d = abs(worldPos.y);
+        worldPos.x += sin(worldPos.z * 0.56 + uTime * 2.2 + phase * 3.0) * (0.14 + min(d * 0.04, 1.35));
+        worldPos.y *= 1.07 + 0.04 * sin(uTime * 1.9 + phase);
+        ` : ''}
+
+        vLocalPos = position;
+        vFlicker = 0.89 + 0.11 * sin(uTime * 5.1 + phase * 9.0);
+        vTint = aTint;
+        vAlt = cycY;
+        vDist = length(worldPos - cameraPosition);
+
+        gl_Position = projectionMatrix * viewMatrix * vec4(worldPos, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uBassEnergy;
+      uniform float uMidEnergy;
+      varying vec3 vLocalPos;
+      varying float vFlicker;
+      varying float vTint;
+      varying float vAlt;
+      varying float vDist;
+
+      void main() {
+        float y = vLocalPos.y;
+        float isRibbon = smoothstep(-0.50, -0.56, y);
+
+        // Tall luminous lantern paper gradient
+        float h = clamp((y + 0.52) / 1.16, 0.0, 1.0);
+        float core = exp(-pow((h - 0.24) * 2.6, 2.0));
+        vec3 coreCol = vec3(1.62, 1.24, 0.64);
+        vec3 paperCol = mix(vec3(1.22, 0.55, 0.12), vec3(1.32, 0.72, 0.22), vTint);
+        vec3 lanternCol = mix(paperCol, coreCol, core * 0.80) * (vFlicker + uBassEnergy * 0.16 + uMidEnergy * 0.10);
+
+        // Warm crimson-gold wish ribbon streamer catching inner lantern light
+        vec3 ribbonCol = mix(vec3(0.72, 0.16, 0.06), vec3(0.95, 0.45, 0.12), vTint) * (0.7 + 0.3 * vFlicker);
+        vec3 col = mix(lanternCol, ribbonCol, isRibbon);
+
+        float distFade = exp(-vDist * 0.0046);
+
+        ${isReflection ? `
+        float altFade = exp(-vAlt * 0.026);
+        float alpha = clamp(0.60 * altFade * distFade, 0.0, 0.82);
+        if (alpha < 0.01) discard;
+        gl_FragColor = vec4(col * 0.58 * altFade * distFade, alpha);
+        ` : `
+        float spawnFade = smoothstep(3.2, 6.2, vAlt);
+        float topFade = smoothstep(86.0, 62.0, vAlt);
+        gl_FragColor = vec4(col * spawnFade * topFade * distFade, 1.0);
+        `}
+      }
+    `,
+    transparent: isReflection,
+    depthWrite: !isReflection,
+    blending: isReflection ? THREE.AdditiveBlending : THREE.NormalBlending,
+    side: THREE.DoubleSide
+  });
+}
+

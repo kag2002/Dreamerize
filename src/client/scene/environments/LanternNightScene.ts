@@ -323,6 +323,8 @@ export class LanternNightScene implements ISpace {
   private horizonSparkMaterial: THREE.ShaderMaterial | null = null;
   private zenithDustMaterial: THREE.ShaderMaterial | null = null;
   private clusterRippleMaterial: THREE.ShaderMaterial | null = null;
+  private altarHaloMat: THREE.ShaderMaterial | null = null;
+  private altarHaloReflMat: THREE.ShaderMaterial | null = null;
   private lotusClusters: Array<{ group: THREE.Group; phase: number }> = [];
   private umbrellaRafts: Array<{ group: THREE.Group; phase: number }> = [];
   private mooredRaft: THREE.Group | null = null;
@@ -493,6 +495,7 @@ export class LanternNightScene implements ISpace {
     this.buildDriftingLotusPetals();
     this.buildWaterFireflies();
     this.buildWoodenLanternPier();
+    this.buildPierCandleStands();
     this.buildPierCraneNeckPoles();
     this.buildPierSideLanternRaft();
     this.buildPierWishShrine();
@@ -501,12 +504,14 @@ export class LanternNightScene implements ISpace {
     this.buildAltarSteppingStones();
     this.buildPaperUmbrellaRafts();
     this.buildFloatingLotusAltar();
+    this.buildAltarLotusHalo();
     this.buildAltarIncenseSmoke();
     this.buildMoonBridgeAndPavilion();
     this.buildWaterLanternGarlands();
     this.buildWaterBambooArches();
     this.buildWaterArchwayGate();
     this.buildWeepingWillowIslets();
+    this.buildNightReedClusters();
     this.buildDistantPagodaSilhouettes();
     this.buildFloatingBellBuoys();
     this.buildBronzeWaterBraziers();
@@ -1713,6 +1718,69 @@ export class LanternNightScene implements ISpace {
   }
 
   /**
+   * Wave 17: Twin Antique-Bronze 3-Candle Lighting Stands flanking the Release Pier
+   * water-edge step ([-3.2, 14.3] & [+3.2, 14.3]) with mirrored water reflections.
+   */
+  private buildPierCandleStands(): void {
+    const stands = new THREE.Group();
+    stands.name = 'PierCandleStands';
+
+    const brassMat = new THREE.MeshStandardMaterial({ color: '#945d20', roughness: 0.42, metalness: 0.76 });
+    const waxMat = new THREE.MeshStandardMaterial({ color: '#e8c488', roughness: 0.7 });
+    const flameMat = new THREE.MeshBasicMaterial({ color: '#ffd470' });
+    const reflMat = new THREE.MeshBasicMaterial({
+      color: '#ff8a20',
+      transparent: true,
+      opacity: 0.42,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+
+    const pedGeo = new THREE.CylinderGeometry(0.06, 0.14, 0.72, 7);
+    const trayGeo = new THREE.CylinderGeometry(0.28, 0.22, 0.06, 8);
+    const candleGeo = new THREE.CylinderGeometry(0.035, 0.035, 0.18, 6);
+    const flameGeo = new THREE.ConeGeometry(0.035, 0.11, 5);
+
+    for (const sx of [-3.2, 3.2]) {
+      const g = new THREE.Group();
+      const ped = new THREE.Mesh(pedGeo, brassMat);
+      ped.position.y = 0.62;
+      g.add(ped);
+
+      const tray = new THREE.Mesh(trayGeo, brassMat);
+      tray.position.y = 0.98;
+      g.add(tray);
+
+      for (let i = 0; i < 3; i++) {
+        const ang = (i / 3) * Math.PI * 2;
+        const cx = Math.cos(ang) * 0.12;
+        const cz = Math.sin(ang) * 0.12;
+        const h = 0.14 + (i % 2) * 0.06;
+
+        const c = new THREE.Mesh(candleGeo, waxMat);
+        c.position.set(cx, 1.01 + h * 0.5, cz);
+        c.scale.y = h / 0.18;
+        g.add(c);
+
+        const fl = new THREE.Mesh(flameGeo, flameMat);
+        fl.position.set(cx, 1.05 + h, cz);
+        g.add(fl);
+      }
+
+      const refl = new THREE.Mesh(new THREE.SphereGeometry(0.18, 7, 5), reflMat);
+      refl.position.y = -1.12;
+      refl.scale.set(1.1, 1.85, 1.1);
+      refl.renderOrder = 1;
+      g.add(refl);
+
+      g.position.set(sx, 0, 14.3);
+      stands.add(g);
+    }
+
+    this.scene.add(stands);
+  }
+
+  /**
    * Wave 15: 4 Graceful Arched Bamboo Crane-Neck Lantern Poles ("Cần Tre Treo Đèn")
    * curving gently over the black water at the Release Pier & Water Pavilion edges.
    */
@@ -2270,6 +2338,55 @@ export class LanternNightScene implements ISpace {
     altar.position.set(14, 0.02, -4);
     this.scene.add(altar);
     this.lotusAltar = altar;
+  }
+
+  /**
+   * Wave 17: Intimate Halo of 12 Glowing Lotus Hoa Đăng orbiting serenely around the
+   * Grand Lotus Altar (x = +14, z = -4), with mirrored underwater reflections.
+   */
+  private buildAltarLotusHalo(): void {
+    const count = 12;
+    const baseGeo = createHoaDangGeometry();
+    const basePosArr = new Float32Array(count * 4);
+    const paramsArr = new Float32Array(count * 4);
+
+    for (let i = 0; i < count; i++) {
+      const ang = (i / count) * Math.PI * 2;
+      const r = 3.8 + (i % 2) * 1.4;
+      basePosArr[i * 4 + 0] = 14.0;
+      basePosArr[i * 4 + 1] = r;
+      basePosArr[i * 4 + 2] = -4.0;
+      basePosArr[i * 4 + 3] = 0.065;
+
+      paramsArr[i * 4 + 0] = ang;
+      paramsArr[i * 4 + 1] = 0.85 + (i % 3) * 0.15;
+      paramsArr[i * 4 + 2] = (i % 3) * 0.45;
+      paramsArr[i * 4 + 3] = ang;
+    }
+
+    const identity = new THREE.Matrix4();
+    const makeHalo = (isReflection: boolean): THREE.InstancedMesh => {
+      const g = baseGeo.clone();
+      g.setAttribute('aBasePos', new THREE.InstancedBufferAttribute(basePosArr, 4));
+      g.setAttribute('aParams', new THREE.InstancedBufferAttribute(paramsArr, 4));
+      const mat = createHoaDangMaterial(isReflection);
+      if (isReflection) {
+        this.altarHaloReflMat = mat;
+      } else {
+        this.altarHaloMat = mat;
+      }
+      const inst = new THREE.InstancedMesh(g, mat, count);
+      inst.name = isReflection ? 'AltarLotusHaloRefls' : 'AltarLotusHalo';
+      for (let i = 0; i < count; i++) inst.setMatrixAt(i, identity);
+      inst.instanceMatrix.needsUpdate = true;
+      inst.frustumCulled = false;
+      inst.renderOrder = isReflection ? 1 : 4;
+      return inst;
+    };
+
+    this.scene.add(makeHalo(true));
+    this.scene.add(makeHalo(false));
+    baseGeo.dispose();
   }
 
   /**
@@ -2837,6 +2954,92 @@ export class LanternNightScene implements ISpace {
     }
 
     this.scene.add(isletsGroup);
+  }
+
+  /**
+   * Wave 17: 6 Silhouetted Nocturnal Water-Reed Clusters & 2 Perched Night Cranes ("Hạc Đêm")
+   * tucked quietly along the outer flanks near the Water Pavilion & Water Gate.
+   */
+  private buildNightReedClusters(): void {
+    const group = new THREE.Group();
+    group.name = 'NightReedClusters';
+
+    const reedMat = new THREE.MeshStandardMaterial({ color: '#0c100d', roughness: 0.94 });
+    const rockMat = new THREE.MeshStandardMaterial({ color: '#111014', roughness: 0.95 });
+    const craneMat = new THREE.MeshStandardMaterial({
+      color: '#524432',
+      emissive: '#2c1808',
+      emissiveIntensity: 0.35,
+      roughness: 0.65
+    });
+
+    const clusterCoords: Array<[number, number]> = [
+      [-30, -24], [-42, -26], [-44, -12],
+      [34, -26], [40, -18], [38, -32]
+    ];
+
+    const stalkGeo = new THREE.CylinderGeometry(0.022, 0.038, 2.1, 4);
+    const tipGeo = new THREE.CylinderGeometry(0.045, 0.045, 0.28, 5);
+
+    for (let c = 0; c < clusterCoords.length; c++) {
+      const [rx, rz] = clusterCoords[c];
+      for (let i = 0; i < 7; i++) {
+        const ang = (i / 7) * Math.PI * 2 + c;
+        const rad = 0.25 + (i % 3) * 0.42;
+        const sx = rx + Math.cos(ang) * rad;
+        const sz = rz + Math.sin(ang) * rad;
+        const hScale = 0.72 + (i % 4) * 0.16;
+
+        const stalk = new THREE.Mesh(stalkGeo, reedMat);
+        stalk.position.set(sx, 0.75 * hScale, sz);
+        stalk.scale.y = hScale;
+        stalk.rotation.z = Math.cos(ang) * 0.14;
+        stalk.rotation.x = Math.sin(ang) * 0.12;
+        group.add(stalk);
+
+        if (i % 2 === 0) {
+          const tip = new THREE.Mesh(tipGeo, reedMat);
+          tip.position.set(sx + Math.cos(ang) * 0.15, 1.52 * hScale, sz + Math.sin(ang) * 0.12);
+          group.add(tip);
+        }
+      }
+    }
+
+    // 2 serene night cranes perched on low dark basalt rocks near Water Pavilion & Water Gate
+    const craneSpots: Array<[number, number, number]> = [
+      [-30, -24, 0.6],
+      [34, -26, -0.8]
+    ];
+    for (const [cx, cz, yaw] of craneSpots) {
+      const cg = new THREE.Group();
+      const rock = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.75, 0.42, 6), rockMat);
+      rock.position.y = 0.08;
+      cg.add(rock);
+
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.65, 4), craneMat);
+      leg.position.set(0, 0.56, 0);
+      cg.add(leg);
+
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.22, 7, 6), craneMat);
+      body.position.set(0, 0.92, 0);
+      body.scale.set(0.85, 0.75, 1.45);
+      cg.add(body);
+
+      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.055, 0.52, 5), craneMat);
+      neck.position.set(0, 1.24, 0.22);
+      neck.rotation.x = 0.25;
+      cg.add(neck);
+
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.075, 6, 5), craneMat);
+      head.position.set(0, 1.50, 0.29);
+      cg.add(head);
+
+      cg.position.set(cx, 0, cz);
+      cg.rotation.y = yaw;
+      group.add(cg);
+    }
+
+    this.scene.add(group);
   }
 
   /**
@@ -3431,6 +3634,8 @@ export class LanternNightScene implements ISpace {
     if (this.horizonSparkMaterial) this.horizonSparkMaterial.uniforms.uTime.value = elapsedTime;
     if (this.zenithDustMaterial) this.zenithDustMaterial.uniforms.uTime.value = elapsedTime;
     if (this.clusterRippleMaterial) this.clusterRippleMaterial.uniforms.uTime.value = elapsedTime;
+    if (this.altarHaloMat) this.altarHaloMat.uniforms.uTime.value = elapsedTime;
+    if (this.altarHaloReflMat) this.altarHaloReflMat.uniforms.uTime.value = elapsedTime;
 
     for (const lc of this.lotusClusters) {
       lc.group.position.y = 0.02 + Math.sin(elapsedTime * 1.15 + lc.phase) * 0.028;
@@ -3601,6 +3806,14 @@ export class LanternNightScene implements ISpace {
     if (this.horizonSparkMaterial) this.horizonSparkMaterial.uniforms.uBassEnergy.value = safeBass;
     if (this.zenithDustMaterial) this.zenithDustMaterial.uniforms.uBassEnergy.value = safeBass;
     if (this.clusterRippleMaterial) this.clusterRippleMaterial.uniforms.uBassEnergy.value = safeBass;
+    if (this.altarHaloMat) {
+      this.altarHaloMat.uniforms.uBassEnergy.value = safeBass;
+      this.altarHaloMat.uniforms.uMidEnergy.value = safeMid;
+    }
+    if (this.altarHaloReflMat) {
+      this.altarHaloReflMat.uniforms.uBassEnergy.value = safeBass;
+      this.altarHaloReflMat.uniforms.uMidEnergy.value = safeMid;
+    }
   }
 
   public updateConfig(newConfig: Partial<SpaceConfig>): void {
@@ -3785,6 +3998,8 @@ export class LanternNightScene implements ISpace {
     this.horizonSparkMaterial = null;
     this.zenithDustMaterial = null;
     this.clusterRippleMaterial = null;
+    this.altarHaloMat = null;
+    this.altarHaloReflMat = null;
     this.lotusClusters = [];
     this.umbrellaRafts = [];
     this.mooredRaft = null;

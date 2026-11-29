@@ -340,6 +340,9 @@ export class LanternNightScene implements ISpace {
   private farKioskRippleMat: THREE.ShaderMaterial | null = null;
   private launchBrassMat: THREE.ShaderMaterial | null = null;
   private launchBrassReflMat: THREE.ShaderMaterial | null = null;
+  private innerHoaDangMat: THREE.ShaderMaterial | null = null;
+  private innerHoaDangReflMat: THREE.ShaderMaterial | null = null;
+  private teaRaftRippleMat: THREE.ShaderMaterial | null = null;
   private quietTeaRafts: Array<{ group: THREE.Group; phase: number }> = [];
   private lotusClusters: Array<{ group: THREE.Group; phase: number }> = [];
   private umbrellaRafts: Array<{ group: THREE.Group; phase: number }> = [];
@@ -531,8 +534,10 @@ export class LanternNightScene implements ISpace {
     this.buildFloatingLotusBuds();
     this.buildStarLotusHoaDang();
     this.buildHorizonFloatingHoaDang();
+    this.buildInnerSanctuaryHoaDang();
     this.buildAltarIncenseSmoke();
     this.buildMoonBridgeAndPavilion();
+    this.buildMoonBridgeLanternTowers();
     this.buildPavilionOfferingTable();
     this.buildWaterLanternGarlands();
     this.buildWaterBambooArches();
@@ -547,6 +552,7 @@ export class LanternNightScene implements ISpace {
     this.buildFarWaterLanternKiosks();
     this.buildBeaconConcentricRipples();
     this.buildFarKioskRipples();
+    this.buildTeaRaftRipples();
     this.buildFloatingBellBuoys();
     this.buildBronzeWaterBraziers();
     this.buildLandmarkConcentricRipples();
@@ -2831,6 +2837,63 @@ export class LanternNightScene implements ISpace {
   }
 
   /**
+   * Wave 25: 80 Petite Inner-Sanctuary Rose-Amber Hoa Đăng + 80 Underwater Reflections
+   * Enriching the central reflection mirror (r = 10..34m, clear of pier).
+   */
+  private buildInnerSanctuaryHoaDang(): void {
+    const count = 80;
+    const rng = mulberry32(25252026);
+    const baseGeo = createHoaDangGeometry();
+
+    const basePosArr = new Float32Array(count * 4);
+    const paramsArr = new Float32Array(count * 4);
+    for (let i = 0; i < count; i++) {
+      let x: number;
+      let z: number;
+      do {
+        const ang = rng() * Math.PI * 2;
+        const rad = 10 + rng() * 24;
+        x = Math.cos(ang) * rad;
+        z = Math.sin(ang) * rad - 4;
+      } while (Math.abs(x) <= 5.5 && z >= 12.5 && z <= 31.5);
+
+      basePosArr[i * 4 + 0] = x;
+      basePosArr[i * 4 + 1] = 0.45 + rng() * 1.05;
+      basePosArr[i * 4 + 2] = z;
+      basePosArr[i * 4 + 3] = 0.04 + rng() * 0.05;
+
+      paramsArr[i * 4 + 0] = rng() * Math.PI * 2;
+      paramsArr[i * 4 + 1] = 0.56 + rng() * 0.34;
+      paramsArr[i * 4 + 2] = 0.25 + rng() * 0.55;
+      paramsArr[i * 4 + 3] = rng() * Math.PI * 2;
+    }
+
+    const identity = new THREE.Matrix4();
+    const makeInner = (isReflection: boolean): THREE.InstancedMesh => {
+      const g = baseGeo.clone();
+      g.setAttribute('aBasePos', new THREE.InstancedBufferAttribute(basePosArr, 4));
+      g.setAttribute('aParams', new THREE.InstancedBufferAttribute(paramsArr, 4));
+      const mat = createHoaDangMaterial(isReflection);
+      if (isReflection) {
+        this.innerHoaDangReflMat = mat;
+      } else {
+        this.innerHoaDangMat = mat;
+      }
+      const inst = new THREE.InstancedMesh(g, mat, count);
+      inst.name = isReflection ? 'InnerSanctuaryHoaDangRefls' : 'InnerSanctuaryHoaDang';
+      for (let i = 0; i < count; i++) inst.setMatrixAt(i, identity);
+      inst.instanceMatrix.needsUpdate = true;
+      inst.frustumCulled = false;
+      inst.renderOrder = isReflection ? 1 : 4;
+      return inst;
+    };
+
+    this.scene.add(makeInner(true));
+    this.scene.add(makeInner(false));
+    baseGeo.dispose();
+  }
+
+  /**
    * Wave 9: 36 curling golden-lit incense smoke wisps rising gently from the Grand Lotus Altar
    * bronze tripod (x = +14, z = -4) and the Pier Wish Table (x = -2.2, z = 25.8).
    */
@@ -3119,6 +3182,56 @@ export class LanternNightScene implements ISpace {
     table.add(lantern);
 
     this.scene.add(table);
+  }
+
+  /**
+   * Wave 25: Twin Bronze-and-Stone Pagoda Lantern Towers welcoming visitors at the East Entry
+   * of the Arched Moon Bridge ([-16.2, -15.4] & [-16.2, -20.6]), with water reflections.
+   */
+  private buildMoonBridgeLanternTowers(): void {
+    const towers = new THREE.Group();
+    towers.name = 'MoonBridgeLanternTowers';
+
+    const stoneMat = new THREE.MeshStandardMaterial({ color: '#141318', roughness: 0.92 });
+    const brassMat = new THREE.MeshStandardMaterial({ color: '#9c6622', roughness: 0.4, metalness: 0.78 });
+    const glowMat = new THREE.MeshBasicMaterial({ color: '#ffae3c' });
+    const reflMat = new THREE.MeshBasicMaterial({
+      color: '#ff7d18',
+      transparent: true,
+      opacity: 0.44,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+
+    const baseGeo = new THREE.CylinderGeometry(0.32, 0.46, 1.85, 6);
+    const chamberGeo = new THREE.CylinderGeometry(0.24, 0.24, 0.44, 6);
+    const roofGeo = new THREE.ConeGeometry(0.62, 0.42, 6);
+
+    for (const tz of [-15.4, -20.6]) {
+      const g = new THREE.Group();
+      const base = new THREE.Mesh(baseGeo, stoneMat);
+      base.position.y = 0.52;
+      g.add(base);
+
+      const chamber = new THREE.Mesh(chamberGeo, glowMat);
+      chamber.position.y = 1.66;
+      g.add(chamber);
+
+      const roof = new THREE.Mesh(roofGeo, brassMat);
+      roof.position.y = 2.08;
+      g.add(roof);
+
+      const refl = new THREE.Mesh(chamberGeo, reflMat);
+      refl.position.y = -1.78;
+      refl.scale.set(1.18, 1.9, 1.18);
+      refl.renderOrder = 1;
+      g.add(refl);
+
+      g.position.set(-16.2, 0, tz);
+      towers.add(g);
+    }
+
+    this.scene.add(towers);
   }
 
   /**
@@ -3945,6 +4058,42 @@ export class LanternNightScene implements ISpace {
   }
 
   /**
+   * Wave 25: 2 Synchronized Concentric Water Ripple Rings around the 2 Quiet Bamboo Tea Rafts.
+   */
+  private buildTeaRaftRipples(): void {
+    const spots: Array<[number, number, number]> = [
+      [-26, 4, 1.9],
+      [26, -16, 1.9]
+    ];
+    const count = spots.length;
+    const basePosArr = new Float32Array(count * 4);
+    const paramsArr = new Float32Array(count * 4);
+    for (let i = 0; i < count; i++) {
+      basePosArr[i * 4 + 0] = spots[i][0];
+      basePosArr[i * 4 + 1] = 0.0;
+      basePosArr[i * 4 + 2] = spots[i][1];
+      basePosArr[i * 4 + 3] = 0.0;
+      paramsArr[i * 4 + 0] = i * 1.4;
+      paramsArr[i * 4 + 1] = spots[i][2];
+      paramsArr[i * 4 + 2] = 0.0;
+      paramsArr[i * 4 + 3] = 0.0;
+    }
+    const quad = new THREE.PlaneGeometry(1, 1);
+    quad.rotateX(-Math.PI / 2);
+    quad.setAttribute('aBasePos', new THREE.InstancedBufferAttribute(basePosArr, 4));
+    quad.setAttribute('aParams', new THREE.InstancedBufferAttribute(paramsArr, 4));
+    this.teaRaftRippleMat = createHoaDangRippleMaterial();
+    const inst = new THREE.InstancedMesh(quad, this.teaRaftRippleMat, count);
+    inst.name = 'TeaRaftRipples';
+    const identity = new THREE.Matrix4();
+    for (let i = 0; i < count; i++) inst.setMatrixAt(i, identity);
+    inst.instanceMatrix.needsUpdate = true;
+    inst.frustumCulled = false;
+    inst.renderOrder = 3;
+    this.scene.add(inst);
+  }
+
+  /**
    * Wave 10: 4 Ceremonial Floating Brass Bell-Lantern Buoys framing the outer mirror-water sanctuary.
    */
   private buildFloatingBellBuoys(): void {
@@ -4651,6 +4800,9 @@ export class LanternNightScene implements ISpace {
     if (this.farKioskRippleMat) this.farKioskRippleMat.uniforms.uTime.value = elapsedTime;
     if (this.launchBrassMat) this.launchBrassMat.uniforms.uTime.value = elapsedTime;
     if (this.launchBrassReflMat) this.launchBrassReflMat.uniforms.uTime.value = elapsedTime;
+    if (this.innerHoaDangMat) this.innerHoaDangMat.uniforms.uTime.value = elapsedTime;
+    if (this.innerHoaDangReflMat) this.innerHoaDangReflMat.uniforms.uTime.value = elapsedTime;
+    if (this.teaRaftRippleMat) this.teaRaftRippleMat.uniforms.uTime.value = elapsedTime;
 
     for (const tr of this.quietTeaRafts) {
       tr.group.position.y = 0.02 + Math.sin(elapsedTime * 1.15 + tr.phase) * 0.03;
@@ -4903,6 +5055,15 @@ export class LanternNightScene implements ISpace {
       this.launchBrassReflMat.uniforms.uBassEnergy.value = safeBass;
       this.launchBrassReflMat.uniforms.uMidEnergy.value = safeMid;
     }
+    if (this.innerHoaDangMat) {
+      this.innerHoaDangMat.uniforms.uBassEnergy.value = safeBass;
+      this.innerHoaDangMat.uniforms.uMidEnergy.value = safeMid;
+    }
+    if (this.innerHoaDangReflMat) {
+      this.innerHoaDangReflMat.uniforms.uBassEnergy.value = safeBass;
+      this.innerHoaDangReflMat.uniforms.uMidEnergy.value = safeMid;
+    }
+    if (this.teaRaftRippleMat) this.teaRaftRippleMat.uniforms.uBassEnergy.value = safeBass;
   }
 
   public updateConfig(newConfig: Partial<SpaceConfig>): void {
@@ -5122,6 +5283,9 @@ export class LanternNightScene implements ISpace {
     this.farKioskRippleMat = null;
     this.launchBrassMat = null;
     this.launchBrassReflMat = null;
+    this.innerHoaDangMat = null;
+    this.innerHoaDangReflMat = null;
+    this.teaRaftRippleMat = null;
     this.quietTeaRafts = [];
     this.lotusClusters = [];
     this.umbrellaRafts = [];

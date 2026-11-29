@@ -1427,3 +1427,141 @@ export function createSurfaceMistMaterial(): THREE.ShaderMaterial {
   });
 }
 
+/**
+ * Nocturnal Silhouetted Lotus Lily Pads ("Lá Sen Đêm") floating quietly on the mirror-black water (Wave 9).
+ * Deep ink-charcoal leaf body with a hairline warm amber candlelight rim along the outer notch edge.
+ */
+export function createNightLotusPadMaterial(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: { value: 0 },
+      uBassEnergy: { value: 0 }
+    },
+    vertexShader: /* glsl */ `
+      attribute vec4 aPadPos;   // x, z = anchor, y = scale, w = phase
+      attribute float aRotY;
+
+      uniform float uTime;
+
+      varying vec2 vUv;
+      varying float vDist;
+      varying float vPhase;
+
+      void main() {
+        float sc = aPadPos.y;
+        float phase = aPadPos.w;
+        float bob = sin(uTime * 1.15 + phase * 5.0) * 0.012;
+        float ry = aRotY + sin(uTime * 0.25 + phase) * 0.14;
+
+        vec3 p = position * sc;
+        float c = cos(ry); float s = sin(ry);
+        vec3 rot = vec3(p.x * c - p.z * s, p.y, p.x * s + p.z * c);
+        vec3 worldPos = vec3(
+          aPadPos.x + sin(uTime * 0.12 + phase) * 0.25,
+          0.011 + bob,
+          aPadPos.z + cos(uTime * 0.11 + phase) * 0.25
+        ) + rot;
+
+        vUv = uv;
+        vPhase = phase;
+        vDist = length(worldPos - cameraPosition);
+        gl_Position = projectionMatrix * viewMatrix * vec4(worldPos, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uTime;
+      uniform float uBassEnergy;
+      varying vec2 vUv;
+      varying float vDist;
+      varying float vPhase;
+
+      void main() {
+        vec2 p = vUv * 2.0 - 1.0;
+        float r = length(p);
+        float ang = atan(p.y, p.x);
+
+        // Classic circular lotus leaf with a V-shaped notch on one side
+        float notch = smoothstep(0.18, 0.34, abs(ang));
+        if (r > 0.96 || (r > 0.12 && notch < 0.5)) discard;
+
+        // Subtle dark veins & warm golden candlelight rim catching hoa đăng glow
+        float veins = 0.85 + 0.15 * sin(ang * 14.0);
+        float rim = smoothstep(0.72, 0.95, r);
+        float shimmer = 0.82 + 0.18 * sin(uTime * 2.4 + vPhase * 7.0) + uBassEnergy * 0.14;
+
+        vec3 leafDark = vec3(0.012, 0.016, 0.012) * veins;
+        vec3 amberRim = vec3(0.45, 0.22, 0.05) * rim * shimmer;
+        float distFade = exp(-vDist * 0.012);
+
+        vec3 col = (leafDark + amberRim) * distFade;
+        gl_FragColor = vec4(col, 0.92 * distFade);
+      }
+    `,
+    transparent: true,
+    depthWrite: false
+  });
+}
+
+/**
+ * Delicate Curling Warm-Backlit Incense Smoke Plumes rising from the Grand Lotus Altar & Pier (Wave 9).
+ */
+export function createIncenseSmokeMaterial(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: { value: 0 },
+      uWindStrength: { value: 1.0 }
+    },
+    vertexShader: /* glsl */ `
+      attribute vec4 aOrigin; // xyz = base emitter pos, w = phase
+      attribute vec2 aSmoke;  // x = riseSpeed, y = size
+
+      uniform float uTime;
+      uniform float uWindStrength;
+
+      varying vec2 vUv;
+      varying float vLife;
+
+      void main() {
+        float phase = aOrigin.w;
+        float spd = aSmoke.x;
+        float sz = aSmoke.y;
+
+        float life = fract(uTime * spd + phase);
+        float h = life * 4.2;
+        float curlX = sin(life * 5.2 + uTime * 0.9 + phase * 6.0) * (0.18 + life * 0.65) * uWindStrength;
+        float curlZ = cos(life * 4.4 + uTime * 0.7 + phase * 5.0) * (0.15 + life * 0.52) * uWindStrength;
+
+        vec3 center = aOrigin.xyz + vec3(curlX, h, curlZ);
+        vec3 camRight = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
+        vec3 camUp = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
+        float puff = sz * (0.45 + life * 1.65);
+        vec3 worldPos = center + camRight * (position.x * puff) + camUp * (position.y * puff);
+
+        vUv = uv;
+        vLife = life;
+        gl_Position = projectionMatrix * viewMatrix * vec4(worldPos, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      varying vec2 vUv;
+      varying float vLife;
+
+      void main() {
+        vec2 c = vUv * 2.0 - 1.0;
+        float r2 = dot(c, c);
+        if (r2 > 1.0) discard;
+        float soft = exp(-r2 * 4.0) * (1.0 - r2);
+        float fade = smoothstep(0.0, 0.18, vLife) * smoothstep(1.0, 0.35, vLife);
+        vec3 col = mix(vec3(0.85, 0.48, 0.18), vec3(0.35, 0.20, 0.08), vLife);
+        float a = soft * fade * 0.22;
+        if (a < 0.004) discard;
+        gl_FragColor = vec4(col * a, a);
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide
+  });
+}
+

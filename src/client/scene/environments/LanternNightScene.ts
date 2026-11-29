@@ -20,6 +20,8 @@ import {
   createAmbientDropRippleMaterial,
   createDeepSkyLanternMaterial,
   createSurfaceMistMaterial,
+  createNightLotusPadMaterial,
+  createIncenseSmokeMaterial,
   createHoaDangMaterial,
   createHoaDangRippleMaterial,
   createLanternEmberMaterial
@@ -283,6 +285,8 @@ export class LanternNightScene implements ISpace {
   private deepSkyLanternMaterial: THREE.ShaderMaterial | null = null;
   private deepSkyLanternReflMaterial: THREE.ShaderMaterial | null = null;
   private surfaceMistMaterial: THREE.ShaderMaterial | null = null;
+  private lotusPadMaterial: THREE.ShaderMaterial | null = null;
+  private incenseSmokeMaterial: THREE.ShaderMaterial | null = null;
   private lotusAltar: THREE.Group | null = null;
   private dragonBarge: THREE.Group | null = null;
 
@@ -433,6 +437,7 @@ export class LanternNightScene implements ISpace {
     this.buildDeepSkyLanternRiver();
     this.buildFestivalHorizonShore();
     this.buildFloatingHoaDangAndRipples();
+    this.buildFloatingLotusPads();
     this.buildGlowingKoiSchool();
     this.buildAmbientWaterDropRipples();
     this.buildSurfaceWaterMist();
@@ -440,8 +445,10 @@ export class LanternNightScene implements ISpace {
     this.buildDriftingLotusPetals();
     this.buildWaterFireflies();
     this.buildWoodenLanternPier();
+    this.buildPierWishShrine();
     this.buildSteppingStoneLanternPath();
     this.buildFloatingLotusAltar();
+    this.buildAltarIncenseSmoke();
     this.buildMoonBridgeAndPavilion();
     this.buildWaterLanternGarlands();
     this.buildWaterArchwayGate();
@@ -860,6 +867,49 @@ export class LanternNightScene implements ISpace {
   }
 
   /**
+   * Wave 9: 140 nocturnal notched lotus lily pads ("Lá Sen Đêm") floating quietly between
+   * the glowing hoa đăng, catching warm golden rim candlelight against the mirror-black water.
+   */
+  private buildFloatingLotusPads(): void {
+    const count = 140;
+    const rng = mulberry32(91912026);
+    const padPosArr = new Float32Array(count * 4);
+    const rotArr = new Float32Array(count);
+
+    for (let i = 0; i < count; i++) {
+      let x: number;
+      let z: number;
+      do {
+        const ang = rng() * Math.PI * 2;
+        const rad = 5.0 + Math.pow(rng(), 0.78) * 62;
+        x = Math.cos(ang) * rad;
+        z = Math.sin(ang) * rad;
+      } while (Math.abs(x) <= 5.2 && z >= 13.0 && z <= 31.0);
+
+      padPosArr[i * 4 + 0] = x;
+      padPosArr[i * 4 + 1] = 0.45 + rng() * 0.55; // leaf radius
+      padPosArr[i * 4 + 2] = z;
+      padPosArr[i * 4 + 3] = rng() * Math.PI * 2;
+      rotArr[i] = rng() * Math.PI * 2;
+    }
+
+    const quad = new THREE.PlaneGeometry(1, 1);
+    quad.rotateX(-Math.PI / 2);
+    quad.setAttribute('aPadPos', new THREE.InstancedBufferAttribute(padPosArr, 4));
+    quad.setAttribute('aRotY', new THREE.InstancedBufferAttribute(rotArr, 1));
+
+    this.lotusPadMaterial = createNightLotusPadMaterial();
+    const padInst = new THREE.InstancedMesh(quad, this.lotusPadMaterial, count);
+    padInst.name = 'FloatingLotusPads';
+    const identity = new THREE.Matrix4();
+    for (let i = 0; i < count; i++) padInst.setMatrixAt(i, identity);
+    padInst.instanceMatrix.needsUpdate = true;
+    padInst.frustumCulled = false;
+    padInst.renderOrder = 3;
+    this.scene.add(padInst);
+  }
+
+  /**
    * Wave 7: 24 Golden Koi silhouettes swimming gracefully just beneath the pitch-black mirror water
    * around the Release Pier, Stepping Stones, and Moon Bridge.
    */
@@ -1201,6 +1251,93 @@ export class LanternNightScene implements ISpace {
   }
 
   /**
+   * Wave 9: Pier Wish Archway ("Cổng Chào Bến Hoa Đăng"), hanging bronze wish bell,
+   * and wooden lantern-preparation table at the rear entrance of the Release Pier (z = 27.6).
+   */
+  private buildPierWishShrine(): void {
+    const shrine = new THREE.Group();
+    shrine.name = 'PierWishShrine';
+
+    const timberMat = new THREE.MeshStandardMaterial({
+      color: '#18100b',
+      roughness: 0.86,
+      metalness: 0.08
+    });
+    const brassMat = new THREE.MeshStandardMaterial({
+      color: '#9c6622',
+      roughness: 0.4,
+      metalness: 0.78
+    });
+    const paperMat = new THREE.MeshStandardMaterial({
+      color: '#d69c4e',
+      emissive: '#5a2806',
+      emissiveIntensity: 0.45,
+      roughness: 0.7
+    });
+    const glowMat = new THREE.MeshBasicMaterial({ color: '#ffa534' });
+
+    // Twin archway columns & sweeping dark-timber lintel beam at z = 27.6
+    const colGeo = new THREE.CylinderGeometry(0.14, 0.17, 3.85, 8);
+    for (const sx of [-3.65, 3.65]) {
+      const col = new THREE.Mesh(colGeo, timberMat);
+      col.position.set(sx, 2.38, 27.6);
+      shrine.add(col);
+    }
+
+    const lintel = new THREE.Mesh(new THREE.BoxGeometry(8.6, 0.28, 0.36), timberMat);
+    lintel.position.set(0, 4.15, 27.6);
+    shrine.add(lintel);
+
+    const roofCap = new THREE.Mesh(new THREE.BoxGeometry(9.4, 0.18, 0.85), timberMat);
+    roofCap.position.set(0, 4.48, 27.6);
+    shrine.add(roofCap);
+
+    // Suspended miniature bronze wish bell under center lintel
+    const bellCord = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.48, 5), brassMat);
+    bellCord.position.set(0, 3.82, 27.6);
+    shrine.add(bellCord);
+
+    const bell = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.24, 0.36, 8), brassMat);
+    bell.position.set(0, 3.44, 27.6);
+    shrine.add(bell);
+
+    // 2 warm hanging entrance lanterns flanking the archway
+    const entLanternGeo = new THREE.CylinderGeometry(0.18, 0.14, 0.42, 8);
+    for (const sx of [-2.65, 2.65]) {
+      const gl = new THREE.Mesh(entLanternGeo, glowMat);
+      gl.position.set(sx, 3.68, 27.6);
+      shrine.add(gl);
+    }
+
+    // Low wooden lantern-preparation table on left side of pier (x = -2.2, z = 25.8)
+    const tableTop = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.08, 0.78), timberMat);
+    tableTop.position.set(-2.2, 1.18, 25.8);
+    shrine.add(tableTop);
+
+    const legGeo = new THREE.CylinderGeometry(0.04, 0.04, 0.68, 6);
+    for (const dx of [-0.62, 0.62]) {
+      for (const dz of [-0.28, 0.28]) {
+        const leg = new THREE.Mesh(legGeo, timberMat);
+        leg.position.set(-2.2 + dx, 0.82, 25.8 + dz);
+        shrine.add(leg);
+      }
+    }
+
+    // 2 spare sky lanterns & a small brass oil lamp resting on the prep table
+    const spareGeo = new THREE.CylinderGeometry(0.20, 0.14, 0.46, 8);
+    for (const dx of [-0.38, 0.12]) {
+      const sp = new THREE.Mesh(spareGeo, paperMat);
+      sp.position.set(-2.2 + dx, 1.45, 25.8);
+      shrine.add(sp);
+    }
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), glowMat);
+    lamp.position.set(-1.68, 1.31, 25.8);
+    shrine.add(lamp);
+
+    this.scene.add(shrine);
+  }
+
+  /**
    * Wave 6: Curved Dark-Basalt Stepping-Stone Lantern Path connecting the Release Pier's
    * left water-edge toward the Moon Bridge, flanked by 6 miniature stone water-lanterns.
    */
@@ -1364,6 +1501,42 @@ export class LanternNightScene implements ISpace {
     altar.position.set(14, 0.02, -4);
     this.scene.add(altar);
     this.lotusAltar = altar;
+  }
+
+  /**
+   * Wave 9: 36 curling golden-lit incense smoke wisps rising gently from the Grand Lotus Altar
+   * bronze tripod (x = +14, z = -4) and the Pier Wish Table (x = -2.2, z = 25.8).
+   */
+  private buildAltarIncenseSmoke(): void {
+    const count = 36;
+    const rng = mulberry32(60602026);
+    const originArr = new Float32Array(count * 4);
+    const smokeArr = new Float32Array(count * 2);
+
+    for (let i = 0; i < count; i++) {
+      const onAltar = i < 24;
+      originArr[i * 4 + 0] = onAltar ? 14.0 + (rng() - 0.5) * 0.24 : -1.68 + (rng() - 0.5) * 0.12;
+      originArr[i * 4 + 1] = onAltar ? 1.52 : 1.38;
+      originArr[i * 4 + 2] = onAltar ? -4.0 + (rng() - 0.5) * 0.24 : 25.8 + (rng() - 0.5) * 0.12;
+      originArr[i * 4 + 3] = rng(); // phase 0..1
+
+      smokeArr[i * 2 + 0] = 0.08 + rng() * 0.06; // riseSpeed
+      smokeArr[i * 2 + 1] = onAltar ? 0.55 + rng() * 0.45 : 0.32 + rng() * 0.28;
+    }
+
+    const quad = new THREE.PlaneGeometry(1, 1);
+    quad.setAttribute('aOrigin', new THREE.InstancedBufferAttribute(originArr, 4));
+    quad.setAttribute('aSmoke', new THREE.InstancedBufferAttribute(smokeArr, 2));
+
+    this.incenseSmokeMaterial = createIncenseSmokeMaterial();
+    const smokeInst = new THREE.InstancedMesh(quad, this.incenseSmokeMaterial, count);
+    smokeInst.name = 'AltarIncenseSmoke';
+    const identity = new THREE.Matrix4();
+    for (let i = 0; i < count; i++) smokeInst.setMatrixAt(i, identity);
+    smokeInst.instanceMatrix.needsUpdate = true;
+    smokeInst.frustumCulled = false;
+    smokeInst.renderOrder = 4;
+    this.scene.add(smokeInst);
   }
 
   /**
@@ -2034,6 +2207,8 @@ export class LanternNightScene implements ISpace {
     if (this.deepSkyLanternMaterial) this.deepSkyLanternMaterial.uniforms.uTime.value = elapsedTime;
     if (this.deepSkyLanternReflMaterial) this.deepSkyLanternReflMaterial.uniforms.uTime.value = elapsedTime;
     if (this.surfaceMistMaterial) this.surfaceMistMaterial.uniforms.uTime.value = elapsedTime;
+    if (this.lotusPadMaterial) this.lotusPadMaterial.uniforms.uTime.value = elapsedTime;
+    if (this.incenseSmokeMaterial) this.incenseSmokeMaterial.uniforms.uTime.value = elapsedTime;
 
     if (this.lotusAltar) {
       this.lotusAltar.position.y = 0.02 + Math.sin(elapsedTime * 1.1) * 0.035;
@@ -2155,6 +2330,7 @@ export class LanternNightScene implements ISpace {
     if (this.deepSkyLanternMaterial) this.deepSkyLanternMaterial.uniforms.uBassEnergy.value = safeBass;
     if (this.deepSkyLanternReflMaterial) this.deepSkyLanternReflMaterial.uniforms.uBassEnergy.value = safeBass;
     if (this.surfaceMistMaterial) this.surfaceMistMaterial.uniforms.uBassEnergy.value = safeBass;
+    if (this.lotusPadMaterial) this.lotusPadMaterial.uniforms.uBassEnergy.value = safeBass;
   }
 
   public updateConfig(newConfig: Partial<SpaceConfig>): void {
@@ -2179,6 +2355,7 @@ export class LanternNightScene implements ISpace {
       if (this.petalMaterial) this.petalMaterial.uniforms.uWindStrength.value = wStr;
       if (this.lanternAuraMaterial) this.lanternAuraMaterial.uniforms.uWindStrength.value = wStr;
       if (this.lanternAuraReflMaterial) this.lanternAuraReflMaterial.uniforms.uWindStrength.value = wStr;
+      if (this.incenseSmokeMaterial) this.incenseSmokeMaterial.uniforms.uWindStrength.value = wStr;
     }
 
     if (this.onConfigUpdate) {
@@ -2319,6 +2496,8 @@ export class LanternNightScene implements ISpace {
     this.deepSkyLanternMaterial = null;
     this.deepSkyLanternReflMaterial = null;
     this.surfaceMistMaterial = null;
+    this.lotusPadMaterial = null;
+    this.incenseSmokeMaterial = null;
     this.lotusAltar = null;
     this.dragonBarge = null;
     this.boatGroups = [];

@@ -322,6 +322,7 @@ export class LanternNightScene implements ISpace {
   private pierLotusStreamReflMat: THREE.ShaderMaterial | null = null;
   private horizonSparkMaterial: THREE.ShaderMaterial | null = null;
   private zenithDustMaterial: THREE.ShaderMaterial | null = null;
+  private clusterRippleMaterial: THREE.ShaderMaterial | null = null;
   private lotusClusters: Array<{ group: THREE.Group; phase: number }> = [];
   private umbrellaRafts: Array<{ group: THREE.Group; phase: number }> = [];
   private mooredRaft: THREE.Group | null = null;
@@ -495,6 +496,7 @@ export class LanternNightScene implements ISpace {
     this.buildPierCraneNeckPoles();
     this.buildPierSideLanternRaft();
     this.buildPierWishShrine();
+    this.buildPierWishingBoard();
     this.buildSteppingStoneLanternPath();
     this.buildAltarSteppingStones();
     this.buildPaperUmbrellaRafts();
@@ -502,12 +504,14 @@ export class LanternNightScene implements ISpace {
     this.buildAltarIncenseSmoke();
     this.buildMoonBridgeAndPavilion();
     this.buildWaterLanternGarlands();
+    this.buildWaterBambooArches();
     this.buildWaterArchwayGate();
     this.buildWeepingWillowIslets();
     this.buildDistantPagodaSilhouettes();
     this.buildFloatingBellBuoys();
     this.buildBronzeWaterBraziers();
     this.buildLandmarkConcentricRipples();
+    this.buildClusterRippleRings();
     this.buildLandmarkWaterGlowPools();
     this.buildSilhouettedSampanBoats();
     this.buildDragonLanternBarge();
@@ -1922,6 +1926,55 @@ export class LanternNightScene implements ISpace {
   }
 
   /**
+   * Wave 16: Wooden Wishing-Card Rack ("Giá Treo Thẻ Ước Nguyện") on the right side of the
+   * Release Pier (x = +2.35, z = 25.4) balancing the left lantern-prep table, holding 12 warm wishing plaques.
+   */
+  private buildPierWishingBoard(): void {
+    const board = new THREE.Group();
+    board.name = 'PierWishingBoard';
+
+    const woodMat = new THREE.MeshStandardMaterial({ color: '#19100b', roughness: 0.86 });
+    const plaqueMat = new THREE.MeshStandardMaterial({
+      color: '#c9883a',
+      emissive: '#4d2005',
+      emissiveIntensity: 0.42,
+      roughness: 0.65
+    });
+
+    const postGeo = new THREE.CylinderGeometry(0.055, 0.06, 2.05, 6);
+    for (const dx of [-0.72, 0.72]) {
+      const p = new THREE.Mesh(postGeo, woodMat);
+      p.position.set(dx, 1.48, 0);
+      board.add(p);
+    }
+
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.12, 0.55), woodMat);
+    roof.position.set(0, 2.52, 0);
+    board.add(roof);
+
+    // 2 horizontal crossbars carrying 12 hanging wishing plaques
+    const barGeo = new THREE.BoxGeometry(1.42, 0.04, 0.04);
+    const cardGeo = new THREE.BoxGeometry(0.14, 0.24, 0.02);
+    for (let row = 0; row < 2; row++) {
+      const ry = 2.08 - row * 0.44;
+      const bar = new THREE.Mesh(barGeo, woodMat);
+      bar.position.set(0, ry, 0);
+      board.add(bar);
+
+      for (let i = 0; i < 6; i++) {
+        const card = new THREE.Mesh(cardGeo, plaqueMat);
+        card.position.set(-0.52 + i * 0.21, ry - 0.18, 0);
+        card.rotation.z = ((i + row) % 3 - 1) * 0.06;
+        board.add(card);
+      }
+    }
+
+    board.position.set(2.35, 0, 25.4);
+    board.rotation.y = -0.35;
+    this.scene.add(board);
+  }
+
+  /**
    * Wave 6: Curved Dark-Basalt Stepping-Stone Lantern Path connecting the Release Pier's
    * left water-edge toward the Moon Bridge, flanked by 6 miniature stone water-lanterns.
    */
@@ -2527,6 +2580,65 @@ export class LanternNightScene implements ISpace {
   }
 
   /**
+   * Wave 16: 2 Slender Silhouetted Bamboo Lantern Arches ("Vòm Tre Hoa Đăng") rising cleanly
+   * out of the pitch-black mirror water at [-18, -4] & [+20, -10], each strung with 5 glowing
+   * silk lanterns + 5 elongated vertical water reflections.
+   */
+  private buildWaterBambooArches(): void {
+    const arches = new THREE.Group();
+    arches.name = 'WaterBambooArches';
+
+    const bambooMat = new THREE.MeshStandardMaterial({ color: '#140e0a', roughness: 0.88 });
+    const glowMat = new THREE.MeshBasicMaterial({ color: '#ffa534' });
+    const reflMat = new THREE.MeshBasicMaterial({
+      color: '#ff7d18',
+      transparent: true,
+      opacity: 0.44,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+
+    const archSpecs: Array<{ x: number; z: number; rotY: number }> = [
+      { x: -18, z: -4, rotY: 0.52 },
+      { x: 20, z: -10, rotY: -0.48 }
+    ];
+
+    const orbGeo = new THREE.SphereGeometry(0.18, 8, 6);
+
+    for (const spec of archSpecs) {
+      const g = new THREE.Group();
+      const curve = new THREE.QuadraticBezierCurve3(
+        new THREE.Vector3(-3.4, -0.4, 0),
+        new THREE.Vector3(0, 6.2, 0),
+        new THREE.Vector3(3.4, -0.4, 0)
+      );
+      g.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 18, 0.09, 6, false), bambooMat));
+
+      // 5 suspended silk lanterns along the upper arch + mirrored water reflections
+      for (let i = 1; i <= 5; i++) {
+        const pt = curve.getPoint(0.2 + (i - 1) * 0.15);
+        const ly = pt.y - 0.35;
+        const orb = new THREE.Mesh(orbGeo, glowMat);
+        orb.position.set(pt.x, ly, 0);
+        orb.scale.set(0.95, 1.3, 0.95);
+        g.add(orb);
+
+        const refl = new THREE.Mesh(orbGeo, reflMat);
+        refl.position.set(pt.x, -ly * 1.08, 0);
+        refl.scale.set(1.1, 1.9, 1.1);
+        refl.renderOrder = 1;
+        g.add(refl);
+      }
+
+      g.position.set(spec.x, 0, spec.z);
+      g.rotation.y = spec.rotY;
+      arches.add(g);
+    }
+
+    this.scene.add(arches);
+  }
+
+  /**
    * Wave 5: Silhouetted Dark-Lacquer Water Gate ("Thủy Môn Soi Bóng Đêm") on the right midground
    * (x = +28, z = -22, facing toward center water) balancing the left Moon Bridge while keeping
    * the central sky-lantern panorama completely unobstructed. Includes 2 monumental hanging gate
@@ -2953,6 +3065,49 @@ export class LanternNightScene implements ISpace {
   }
 
   /**
+   * Wave 16: 8 Synchronized Concentric Water Ripple Rings beneath the 4 Lotus Cluster Floats,
+   * 2 Paper Umbrella Rafts, Grand Lotus Altar & Moored Pier Raft.
+   */
+  private buildClusterRippleRings(): void {
+    const spots: Array<[number, number, number]> = [
+      [-8, -2, 1.5], [7, -14, 1.5], [-14, -26, 1.5], [14, -28, 1.5],
+      [-12, 12, 1.3], [18, -16, 1.3],
+      [14, -4, 2.4], [5.6, 18.2, 1.6]
+    ];
+    const count = spots.length;
+    const basePosArr = new Float32Array(count * 4);
+    const paramsArr = new Float32Array(count * 4);
+
+    for (let i = 0; i < count; i++) {
+      const [sx, sz, sc] = spots[i];
+      basePosArr[i * 4 + 0] = sx;
+      basePosArr[i * 4 + 1] = 0.0;
+      basePosArr[i * 4 + 2] = sz;
+      basePosArr[i * 4 + 3] = 0.0;
+
+      paramsArr[i * 4 + 0] = i * 0.79;
+      paramsArr[i * 4 + 1] = sc;
+      paramsArr[i * 4 + 2] = 0.0;
+      paramsArr[i * 4 + 3] = 0.0;
+    }
+
+    const quad = new THREE.PlaneGeometry(1, 1);
+    quad.rotateX(-Math.PI / 2);
+    quad.setAttribute('aBasePos', new THREE.InstancedBufferAttribute(basePosArr, 4));
+    quad.setAttribute('aParams', new THREE.InstancedBufferAttribute(paramsArr, 4));
+
+    this.clusterRippleMaterial = createHoaDangRippleMaterial();
+    const ringInst = new THREE.InstancedMesh(quad, this.clusterRippleMaterial, count);
+    ringInst.name = 'ClusterRippleRings';
+    const identity = new THREE.Matrix4();
+    for (let i = 0; i < count; i++) ringInst.setMatrixAt(i, identity);
+    ringInst.instanceMatrix.needsUpdate = true;
+    ringInst.frustumCulled = false;
+    ringInst.renderOrder = 3;
+    this.scene.add(ringInst);
+  }
+
+  /**
    * Wave 10: Soft Golden Water-Surface Candlelight Glow Pools grounding major waterfront landmarks.
    */
   private buildLandmarkWaterGlowPools(): void {
@@ -3275,6 +3430,7 @@ export class LanternNightScene implements ISpace {
     if (this.pierLotusStreamReflMat) this.pierLotusStreamReflMat.uniforms.uTime.value = elapsedTime;
     if (this.horizonSparkMaterial) this.horizonSparkMaterial.uniforms.uTime.value = elapsedTime;
     if (this.zenithDustMaterial) this.zenithDustMaterial.uniforms.uTime.value = elapsedTime;
+    if (this.clusterRippleMaterial) this.clusterRippleMaterial.uniforms.uTime.value = elapsedTime;
 
     for (const lc of this.lotusClusters) {
       lc.group.position.y = 0.02 + Math.sin(elapsedTime * 1.15 + lc.phase) * 0.028;
@@ -3444,6 +3600,7 @@ export class LanternNightScene implements ISpace {
     if (this.pierLotusStreamReflMat) this.pierLotusStreamReflMat.uniforms.uBassEnergy.value = safeBass;
     if (this.horizonSparkMaterial) this.horizonSparkMaterial.uniforms.uBassEnergy.value = safeBass;
     if (this.zenithDustMaterial) this.zenithDustMaterial.uniforms.uBassEnergy.value = safeBass;
+    if (this.clusterRippleMaterial) this.clusterRippleMaterial.uniforms.uBassEnergy.value = safeBass;
   }
 
   public updateConfig(newConfig: Partial<SpaceConfig>): void {
@@ -3627,6 +3784,7 @@ export class LanternNightScene implements ISpace {
     this.pierLotusStreamReflMat = null;
     this.horizonSparkMaterial = null;
     this.zenithDustMaterial = null;
+    this.clusterRippleMaterial = null;
     this.lotusClusters = [];
     this.umbrellaRafts = [];
     this.mooredRaft = null;

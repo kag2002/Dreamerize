@@ -124,6 +124,10 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     const rearSkyRefl = threeScene.getObjectByName('RearSkyLanternRefls') as THREE.InstancedMesh;
     const rearKoi = threeScene.getObjectByName('RearKoiSchool') as THREE.InstancedMesh;
     const dryingRacks = threeScene.getObjectByName('WorkshopDryingRacks');
+    const midAuras = threeScene.getObjectByName('MidSkyLanternAuras') as THREE.InstancedMesh;
+    const midAuraRefl = threeScene.getObjectByName('MidSkyLanternAuraRefls') as THREE.InstancedMesh;
+    const rearEmbers = threeScene.getObjectByName('RearHorizonEmbers');
+    const teaArch = threeScene.getObjectByName('TeaHouseEntryArch');
 
     expect(skyLanterns?.count).toBe(420);
     expect(skyRefl?.count).toBe(420);
@@ -145,6 +149,8 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     expect(spiralRefl?.count).toBe(60);
     expect(lanternAuras?.count).toBe(80);
     expect(lanternAuraRefl?.count).toBe(80);
+    expect(midAuras?.count).toBe(24);
+    expect(midAuraRefl?.count).toBe(24);
     expect(deepSkyLanterns).toBeDefined();
     expect(deepSkyRefl).toBeDefined();
     expect(zenithDust).toBeDefined();
@@ -200,6 +206,8 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     expect(workshopRaft).toBeDefined();
     expect(dryingRacks).toBeDefined();
     expect(teaHouseRaft).toBeDefined();
+    expect(teaArch).toBeDefined();
+    expect(rearEmbers).toBeDefined();
     expect(bridgeTowers).toBeDefined();
     expect(phoenixBoats).toBeDefined();
     expect(quietTeaRafts).toBeDefined();

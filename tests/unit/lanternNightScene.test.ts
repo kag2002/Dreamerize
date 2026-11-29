@@ -131,6 +131,10 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     const horizonCrown = threeScene.getObjectByName('HorizonCrownLanterns') as THREE.InstancedMesh;
     const horizonCrownRefl = threeScene.getObjectByName('HorizonCrownRefls') as THREE.InstancedMesh;
     const pierCenser = threeScene.getObjectByName('PierTipIncenseBurner');
+    const fgShimmer = threeScene.getObjectByName('ForegroundShimmerRibbons') as THREE.InstancedMesh;
+    const rearBuds = threeScene.getObjectByName('RearLotusBuds') as THREE.InstancedMesh;
+    const rearBudRefl = threeScene.getObjectByName('RearLotusBudRefls') as THREE.InstancedMesh;
+    const entryPosts = threeScene.getObjectByName('PierEntranceLanternPosts');
 
     expect(skyLanterns?.count).toBe(420);
     expect(skyRefl?.count).toBe(420);
@@ -181,6 +185,9 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     expect(paperBoats?.count).toBe(36);
     expect(paperBoatRefl?.count).toBe(36);
     expect(shimmerCols?.count).toBe(16);
+    expect(fgShimmer?.count).toBe(16);
+    expect(rearBuds?.count).toBe(24);
+    expect(rearBudRefl?.count).toBe(24);
     expect(lotusPads?.count).toBe(140);
     expect(koiSchool?.count).toBe(24);
     expect(rearKoi?.count).toBe(12);
@@ -195,6 +202,7 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     expect(horizonGlints).toBeDefined();
     expect(pierWishShrine).toBeDefined();
     expect(pierCenser).toBeDefined();
+    expect(entryPosts).toBeDefined();
     expect(wishingBoard).toBeDefined();
     expect(candleStands).toBeDefined();
     expect(mooringPosts).toBeDefined();

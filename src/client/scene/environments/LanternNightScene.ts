@@ -357,6 +357,9 @@ export class LanternNightScene implements ISpace {
   private rearEmberMat: THREE.ShaderMaterial | null = null;
   private horizonCrownMat: THREE.ShaderMaterial | null = null;
   private horizonCrownReflMat: THREE.ShaderMaterial | null = null;
+  private fgShimmerMat: THREE.ShaderMaterial | null = null;
+  private rearBudMat: THREE.ShaderMaterial | null = null;
+  private rearBudReflMat: THREE.ShaderMaterial | null = null;
   private workshopRaft: THREE.Group | null = null;
   private teaHouseRaft: THREE.Group | null = null;
   private quietTeaRafts: Array<{ group: THREE.Group; phase: number }> = [];
@@ -512,6 +515,7 @@ export class LanternNightScene implements ISpace {
     this.buildInkSkyDome();
     this.buildMirrorWaterPlane();
     this.buildWaterShimmerColumns();
+    this.buildForegroundShimmerRibbons();
     this.buildSkyLanternsAndReflections();
     this.buildHeroBrassLanternsAndReflections();
     this.buildMiniBrassSkyLanterns();
@@ -549,6 +553,7 @@ export class LanternNightScene implements ISpace {
     this.buildPierWishShrine();
     this.buildPierWishingBoard();
     this.buildPierTipIncenseBurner();
+    this.buildPierEntranceLanternPosts();
     this.buildSteppingStoneLanternPath();
     this.buildAltarSteppingStones();
     this.buildPaperUmbrellaRafts();
@@ -559,6 +564,7 @@ export class LanternNightScene implements ISpace {
     this.buildHorizonFloatingHoaDang();
     this.buildInnerSanctuaryHoaDang();
     this.buildRearSanctuaryHoaDang();
+    this.buildRearLotusBuds();
     this.buildAltarIncenseSmoke();
     this.buildMoonBridgeAndPavilion();
     this.buildMoonBridgeLanternTowers();
@@ -672,6 +678,43 @@ export class LanternNightScene implements ISpace {
     inst.frustumCulled = false;
     inst.renderOrder = 2;
     this.scene.add(inst);
+  }
+
+  /**
+   * Wave 31: 16 Foreground-to-Midground Undulating Golden Shimmer Ribbons (z = -6..-26)
+   * Bringing delicate liquid-gold wave reflections right up toward the Release Pier.
+   */
+  private buildForegroundShimmerRibbons(): void {
+    const count = 16;
+    const rng = mulberry32(31312026);
+    const colSpecArr = new Float32Array(count * 4);
+    const colWidthArr = new Float32Array(count * 2);
+
+    for (let i = 0; i < count; i++) {
+      const t = (i / (count - 1)) * 2 - 1;
+      colSpecArr[i * 4 + 0] = t * 34 + (rng() - 0.5) * 3.0;
+      colSpecArr[i * 4 + 1] = 14 + rng() * 16;
+      colSpecArr[i * 4 + 2] = -14 - rng() * 12;
+      colSpecArr[i * 4 + 3] = rng() * Math.PI * 2;
+
+      colWidthArr[i * 2 + 0] = 2.0 + rng() * 2.6;
+      colWidthArr[i * 2 + 1] = 0.55 + rng() * 0.35;
+    }
+
+    const quad = new THREE.PlaneGeometry(1, 1);
+    quad.rotateX(-Math.PI / 2);
+    quad.setAttribute('aColSpec', new THREE.InstancedBufferAttribute(colSpecArr, 4));
+    quad.setAttribute('aColWidth', new THREE.InstancedBufferAttribute(colWidthArr, 2));
+
+    this.fgShimmerMat = createShimmerColumnMaterial();
+    const fgInst = new THREE.InstancedMesh(quad, this.fgShimmerMat, count);
+    fgInst.name = 'ForegroundShimmerRibbons';
+    const identity = new THREE.Matrix4();
+    for (let i = 0; i < count; i++) fgInst.setMatrixAt(i, identity);
+    fgInst.instanceMatrix.needsUpdate = true;
+    fgInst.frustumCulled = false;
+    fgInst.renderOrder = 2;
+    this.scene.add(fgInst);
   }
 
   private buildSkyLanternsAndReflections(): void {
@@ -2663,6 +2706,52 @@ export class LanternNightScene implements ISpace {
   }
 
   /**
+   * Wave 31: Twin Tall Hexagonal Lantern Posts flanking the Release Pier rear entry
+   * ([-4.4, 28.8] & [+4.4, 28.8]) with brass caps, warm paper chambers & water reflections.
+   */
+  private buildPierEntranceLanternPosts(): void {
+    const group = new THREE.Group();
+    group.name = 'PierEntranceLanternPosts';
+
+    const woodMat = new THREE.MeshStandardMaterial({ color: '#160f0a', roughness: 0.88 });
+    const brassMat = new THREE.MeshStandardMaterial({ color: '#9c6622', roughness: 0.4, metalness: 0.78 });
+    const glowMat = new THREE.MeshBasicMaterial({ color: '#ffae3c' });
+    const reflMat = new THREE.MeshBasicMaterial({
+      color: '#ff7d18',
+      transparent: true,
+      opacity: 0.42,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+
+    const colGeo = new THREE.CylinderGeometry(0.14, 0.18, 2.85, 6);
+    const chamberGeo = new THREE.CylinderGeometry(0.22, 0.22, 0.46, 6);
+    const roofGeo = new THREE.ConeGeometry(0.48, 0.34, 6);
+
+    for (const px of [-4.4, 4.4]) {
+      const col = new THREE.Mesh(colGeo, woodMat);
+      col.position.set(px, 1.35, 28.8);
+      group.add(col);
+
+      const ch = new THREE.Mesh(chamberGeo, glowMat);
+      ch.position.set(px, 2.95, 28.8);
+      group.add(ch);
+
+      const rf = new THREE.Mesh(roofGeo, brassMat);
+      rf.position.set(px, 3.34, 28.8);
+      group.add(rf);
+
+      const refl = new THREE.Mesh(chamberGeo, reflMat);
+      refl.position.set(px, -3.15, 28.8);
+      refl.scale.set(1.15, 1.85, 1.15);
+      refl.renderOrder = 1;
+      group.add(refl);
+    }
+
+    this.scene.add(group);
+  }
+
+  /**
    * Wave 6: Curved Dark-Basalt Stepping-Stone Lantern Path connecting the Release Pier's
    * left water-edge toward the Moon Bridge, flanked by 6 miniature stone water-lanterns.
    */
@@ -3288,6 +3377,65 @@ export class LanternNightScene implements ISpace {
     this.scene.add(makeRear(true));
     this.scene.add(makeRear(false));
     baseGeo.dispose();
+  }
+
+  /**
+   * Wave 31: 24 Delicate Rear-Sanctuary Lotus Buds + 24 Reflections drifting quietly around
+   * the Lantern Workshop (-22, 18) & Tea-House Raft (+22, 18).
+   */
+  private buildRearLotusBuds(): void {
+    const count = 24;
+    const rng = mulberry32(310088);
+    const pts: THREE.Vector2[] = [
+      new THREE.Vector2(0.26, 0.01),
+      new THREE.Vector2(0.20, 0.08),
+      new THREE.Vector2(0.16, 0.20),
+      new THREE.Vector2(0.09, 0.34),
+      new THREE.Vector2(0.01, 0.42)
+    ];
+    const budGeo = new THREE.LatheGeometry(pts, 7);
+    budGeo.computeVertexNormals();
+
+    const basePosArr = new Float32Array(count * 4);
+    const paramsArr = new Float32Array(count * 4);
+    for (let i = 0; i < count; i++) {
+      const cx = i < 12 ? -22.0 : 22.0;
+      const ang = ((i % 12) / 12) * Math.PI * 2 + rng() * 0.25;
+      const rad = 5.4 + rng() * 5.2;
+      basePosArr[i * 4 + 0] = cx + Math.cos(ang) * rad;
+      basePosArr[i * 4 + 1] = 0.4 + rng() * 0.75;
+      basePosArr[i * 4 + 2] = 18.0 + Math.sin(ang) * rad;
+      basePosArr[i * 4 + 3] = 0.035 + rng() * 0.04;
+
+      paramsArr[i * 4 + 0] = rng() * Math.PI * 2;
+      paramsArr[i * 4 + 1] = 0.78 + rng() * 0.42;
+      paramsArr[i * 4 + 2] = 0.4 + rng() * 0.4;
+      paramsArr[i * 4 + 3] = rng() * Math.PI * 2;
+    }
+
+    const identity = new THREE.Matrix4();
+    const makeRB = (isReflection: boolean): THREE.InstancedMesh => {
+      const g = budGeo.clone();
+      g.setAttribute('aBasePos', new THREE.InstancedBufferAttribute(basePosArr, 4));
+      g.setAttribute('aParams', new THREE.InstancedBufferAttribute(paramsArr, 4));
+      const mat = createHoaDangMaterial(isReflection);
+      if (isReflection) {
+        this.rearBudReflMat = mat;
+      } else {
+        this.rearBudMat = mat;
+      }
+      const inst = new THREE.InstancedMesh(g, mat, count);
+      inst.name = isReflection ? 'RearLotusBudRefls' : 'RearLotusBuds';
+      for (let i = 0; i < count; i++) inst.setMatrixAt(i, identity);
+      inst.instanceMatrix.needsUpdate = true;
+      inst.frustumCulled = false;
+      inst.renderOrder = isReflection ? 1 : 4;
+      return inst;
+    };
+
+    this.scene.add(makeRB(true));
+    this.scene.add(makeRB(false));
+    budGeo.dispose();
   }
 
   /**
@@ -5496,6 +5644,9 @@ export class LanternNightScene implements ISpace {
     if (this.rearEmberMat) this.rearEmberMat.uniforms.uTime.value = elapsedTime;
     if (this.horizonCrownMat) this.horizonCrownMat.uniforms.uTime.value = elapsedTime;
     if (this.horizonCrownReflMat) this.horizonCrownReflMat.uniforms.uTime.value = elapsedTime;
+    if (this.fgShimmerMat) this.fgShimmerMat.uniforms.uTime.value = elapsedTime;
+    if (this.rearBudMat) this.rearBudMat.uniforms.uTime.value = elapsedTime;
+    if (this.rearBudReflMat) this.rearBudReflMat.uniforms.uTime.value = elapsedTime;
 
     if (this.workshopRaft) {
       this.workshopRaft.position.y = 0.02 + Math.sin(elapsedTime * 1.05 + 2.4) * 0.026;
@@ -5805,6 +5956,15 @@ export class LanternNightScene implements ISpace {
       this.horizonCrownReflMat.uniforms.uBassEnergy.value = safeBass;
       this.horizonCrownReflMat.uniforms.uMidEnergy.value = safeMid;
     }
+    if (this.fgShimmerMat) this.fgShimmerMat.uniforms.uBassEnergy.value = safeBass;
+    if (this.rearBudMat) {
+      this.rearBudMat.uniforms.uBassEnergy.value = safeBass;
+      this.rearBudMat.uniforms.uMidEnergy.value = safeMid;
+    }
+    if (this.rearBudReflMat) {
+      this.rearBudReflMat.uniforms.uBassEnergy.value = safeBass;
+      this.rearBudReflMat.uniforms.uMidEnergy.value = safeMid;
+    }
   }
 
   public updateConfig(newConfig: Partial<SpaceConfig>): void {
@@ -6061,6 +6221,9 @@ export class LanternNightScene implements ISpace {
     this.rearEmberMat = null;
     this.horizonCrownMat = null;
     this.horizonCrownReflMat = null;
+    this.fgShimmerMat = null;
+    this.rearBudMat = null;
+    this.rearBudReflMat = null;
     this.workshopRaft = null;
     this.teaHouseRaft = null;
     this.quietTeaRafts = [];

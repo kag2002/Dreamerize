@@ -349,6 +349,9 @@ export class LanternNightScene implements ISpace {
   private rearHoaDangMat: THREE.ShaderMaterial | null = null;
   private rearHoaDangReflMat: THREE.ShaderMaterial | null = null;
   private teaHouseRippleMat: THREE.ShaderMaterial | null = null;
+  private rearSkyLanternMat: THREE.ShaderMaterial | null = null;
+  private rearSkyLanternReflMat: THREE.ShaderMaterial | null = null;
+  private rearKoiMat: THREE.ShaderMaterial | null = null;
   private workshopRaft: THREE.Group | null = null;
   private teaHouseRaft: THREE.Group | null = null;
   private quietTeaRafts: Array<{ group: THREE.Group; phase: number }> = [];
@@ -510,6 +513,7 @@ export class LanternNightScene implements ISpace {
     this.buildDiamondSkyLanterns();
     this.buildFestivalLaunchBrassLanterns();
     this.buildCopperSkyLanterns();
+    this.buildRearSkyLanterns();
     this.buildWishRibbonLanterns();
     this.buildLanternReleaseSpirals();
     this.buildDeepSkyLanternRiver();
@@ -521,6 +525,7 @@ export class LanternNightScene implements ISpace {
     this.buildPaperCandleBoats();
     this.buildFloatingLotusPads();
     this.buildGlowingKoiSchool();
+    this.buildRearKoiSchool();
     this.buildAmbientWaterDropRipples();
     this.buildPierForegroundRipples();
     this.buildSurfaceWaterMist();
@@ -575,6 +580,7 @@ export class LanternNightScene implements ISpace {
     this.buildPhoenixEscortBoats();
     this.buildQuietTeaRafts();
     this.buildLanternWorkshopRaft();
+    this.buildWorkshopDryingRacks();
     this.buildTeaHouseBoatRaft();
     this.buildSubmergedCrescentReflection();
 
@@ -1037,6 +1043,58 @@ export class LanternNightScene implements ISpace {
 
     this.scene.add(makeCopper(true));
     this.scene.add(makeCopper(false));
+    baseGeo.dispose();
+  }
+
+  /**
+   * Wave 28: 48 Rear-Panorama Rising Sky Lanterns + 48 Reflections behind the Release Pier
+   * (z = 22..98, x = -75..+75) completing the full 360-degree nocturnal lantern sky.
+   */
+  private buildRearSkyLanterns(): void {
+    const count = 48;
+    const rng = mulberry32(28282026);
+    const baseGeo = createSkyLanternGeometry();
+
+    const basePosArr = new Float32Array(count * 4);
+    const paramsArr = new Float32Array(count * 4);
+    const tintArr = new Float32Array(count);
+
+    for (let i = 0; i < count; i++) {
+      basePosArr[i * 4 + 0] = (rng() - 0.5) * 145.0;
+      basePosArr[i * 4 + 1] = rng() * 68.0;
+      basePosArr[i * 4 + 2] = 24.0 + rng() * 72.0;
+      basePosArr[i * 4 + 3] = 70.0 + rng() * 24.0;
+
+      paramsArr[i * 4 + 0] = rng() * Math.PI * 2;
+      paramsArr[i * 4 + 1] = 0.48 + rng() * 0.56;
+      paramsArr[i * 4 + 2] = 0.75 + rng() * 1.4;
+      paramsArr[i * 4 + 3] = 0.78 + rng() * 0.52;
+      tintArr[i] = rng();
+    }
+
+    const identity = new THREE.Matrix4();
+    const makeRearSky = (isReflection: boolean): THREE.InstancedMesh => {
+      const g = baseGeo.clone();
+      g.setAttribute('aBasePos', new THREE.InstancedBufferAttribute(basePosArr, 4));
+      g.setAttribute('aParams', new THREE.InstancedBufferAttribute(paramsArr, 4));
+      g.setAttribute('aTint', new THREE.InstancedBufferAttribute(tintArr, 1));
+      const mat = createSkyLanternMaterial(isReflection);
+      if (isReflection) {
+        this.rearSkyLanternReflMat = mat;
+      } else {
+        this.rearSkyLanternMat = mat;
+      }
+      const inst = new THREE.InstancedMesh(g, mat, count);
+      inst.name = isReflection ? 'RearSkyLanternRefls' : 'RearSkyLanterns';
+      for (let i = 0; i < count; i++) inst.setMatrixAt(i, identity);
+      inst.instanceMatrix.needsUpdate = true;
+      inst.frustumCulled = false;
+      inst.renderOrder = isReflection ? 1 : 3;
+      return inst;
+    };
+
+    this.scene.add(makeRearSky(true));
+    this.scene.add(makeRearSky(false));
     baseGeo.dispose();
   }
 
@@ -1676,6 +1734,52 @@ export class LanternNightScene implements ISpace {
     inst.frustumCulled = false;
     inst.renderOrder = 1;
     this.scene.add(inst);
+  }
+
+  /**
+   * Wave 28: 12 Golden Koi gliding beneath the mirror-black water around the Rear Workshop
+   * & Tea-House Rafts ([-22, 18] & [+22, 18]).
+   */
+  private buildRearKoiSchool(): void {
+    const count = 12;
+    const rng = mulberry32(280099);
+    const kPos = new Float32Array([
+      0.42, 0.0, 0.0, 0.06, 0.03, 0.13, 0.06, 0.03, -0.13,
+      0.06, 0.03, 0.13, -0.30, 0.01, 0.0, 0.06, 0.03, -0.13,
+      -0.28, 0.01, 0.0, -0.52, 0.0, 0.14, -0.44, 0.0, 0.0,
+      -0.28, 0.01, 0.0, -0.44, 0.0, 0.0, -0.52, 0.0, -0.14
+    ]);
+    const koiGeo = new THREE.BufferGeometry();
+    koiGeo.setAttribute('position', new THREE.BufferAttribute(kPos, 3));
+    koiGeo.computeVertexNormals();
+
+    const orbitArr = new Float32Array(count * 4);
+    const paramsArr = new Float32Array(count * 4);
+    for (let i = 0; i < count; i++) {
+      const cx = i < 6 ? -22 : 22;
+      orbitArr[i * 4 + 0] = cx + (rng() - 0.5) * 4.5;
+      orbitArr[i * 4 + 1] = 2.8 + rng() * 3.6;
+      orbitArr[i * 4 + 2] = 18 + (rng() - 0.5) * 4.5;
+      orbitArr[i * 4 + 3] = (rng() > 0.5 ? 1 : -1) * (0.14 + rng() * 0.12);
+
+      paramsArr[i * 4 + 0] = rng() * Math.PI * 2;
+      paramsArr[i * 4 + 1] = 0.85 + rng() * 0.45;
+      paramsArr[i * 4 + 2] = -0.18 - rng() * 0.2;
+      paramsArr[i * 4 + 3] = rng();
+    }
+
+    koiGeo.setAttribute('aOrbit', new THREE.InstancedBufferAttribute(orbitArr, 4));
+    koiGeo.setAttribute('aParams', new THREE.InstancedBufferAttribute(paramsArr, 4));
+
+    this.rearKoiMat = createGoldenKoiMaterial();
+    const koiInst = new THREE.InstancedMesh(koiGeo, this.rearKoiMat, count);
+    koiInst.name = 'RearKoiSchool';
+    const identity = new THREE.Matrix4();
+    for (let i = 0; i < count; i++) koiInst.setMatrixAt(i, identity);
+    koiInst.instanceMatrix.needsUpdate = true;
+    koiInst.frustumCulled = false;
+    koiInst.renderOrder = 1;
+    this.scene.add(koiInst);
   }
 
   /**
@@ -4982,6 +5086,60 @@ export class LanternNightScene implements ISpace {
   }
 
   /**
+   * Wave 28: Twin Floating Bamboo Lantern-Drying Racks ("Giàn Phơi Đèn Lồng") beside the
+   * Workshop Raft ([-17.2, 18.4] & [-26.8, 17.6]) holding 6 glowing newly-made paper lanterns.
+   */
+  private buildWorkshopDryingRacks(): void {
+    const racks = new THREE.Group();
+    racks.name = 'WorkshopDryingRacks';
+
+    const bambooMat = new THREE.MeshStandardMaterial({ color: '#18110b', roughness: 0.88 });
+    const glowMat = new THREE.MeshBasicMaterial({ color: '#ffa534' });
+    const reflMat = new THREE.MeshBasicMaterial({
+      color: '#ff7d18',
+      transparent: true,
+      opacity: 0.42,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+
+    const postGeo = new THREE.CylinderGeometry(0.05, 0.06, 2.2, 5);
+    const barGeo = new THREE.CylinderGeometry(0.04, 0.04, 2.8, 5);
+    barGeo.rotateZ(Math.PI / 2);
+    const orbGeo = new THREE.CylinderGeometry(0.16, 0.13, 0.36, 7);
+
+    for (const [rx, rz] of [[-17.2, 18.4], [-26.8, 17.6]]) {
+      const g = new THREE.Group();
+      for (const dx of [-1.25, 1.25]) {
+        const p = new THREE.Mesh(postGeo, bambooMat);
+        p.position.set(dx, 0.85, 0);
+        g.add(p);
+      }
+      const bar = new THREE.Mesh(barGeo, bambooMat);
+      bar.position.y = 1.9;
+      g.add(bar);
+
+      for (const lx of [-0.75, 0.0, 0.75]) {
+        const l = new THREE.Mesh(orbGeo, glowMat);
+        l.position.set(lx, 1.52, 0);
+        g.add(l);
+
+        const lr = new THREE.Mesh(orbGeo, reflMat);
+        lr.position.set(lx, -1.65, 0);
+        lr.scale.set(1.15, 1.85, 1.15);
+        lr.renderOrder = 1;
+        g.add(lr);
+      }
+
+      g.position.set(rx, 0, rz);
+      g.rotation.y = 0.55;
+      racks.add(g);
+    }
+
+    this.scene.add(racks);
+  }
+
+  /**
    * Wave 27: Floating Nocturnal Tea-House Raft ("Trà Quán Bè Đêm") moored at (+22, 18)
    * Symmetrically balancing the Lantern Workshop Raft with warm shoji windows & 3 eaves lanterns.
    */
@@ -5110,6 +5268,9 @@ export class LanternNightScene implements ISpace {
     if (this.rearHoaDangMat) this.rearHoaDangMat.uniforms.uTime.value = elapsedTime;
     if (this.rearHoaDangReflMat) this.rearHoaDangReflMat.uniforms.uTime.value = elapsedTime;
     if (this.teaHouseRippleMat) this.teaHouseRippleMat.uniforms.uTime.value = elapsedTime;
+    if (this.rearSkyLanternMat) this.rearSkyLanternMat.uniforms.uTime.value = elapsedTime;
+    if (this.rearSkyLanternReflMat) this.rearSkyLanternReflMat.uniforms.uTime.value = elapsedTime;
+    if (this.rearKoiMat) this.rearKoiMat.uniforms.uTime.value = elapsedTime;
 
     if (this.workshopRaft) {
       this.workshopRaft.position.y = 0.02 + Math.sin(elapsedTime * 1.05 + 2.4) * 0.026;
@@ -5398,6 +5559,15 @@ export class LanternNightScene implements ISpace {
       this.rearHoaDangReflMat.uniforms.uMidEnergy.value = safeMid;
     }
     if (this.teaHouseRippleMat) this.teaHouseRippleMat.uniforms.uBassEnergy.value = safeBass;
+    if (this.rearSkyLanternMat) {
+      this.rearSkyLanternMat.uniforms.uBassEnergy.value = safeBass;
+      this.rearSkyLanternMat.uniforms.uMidEnergy.value = safeMid;
+    }
+    if (this.rearSkyLanternReflMat) {
+      this.rearSkyLanternReflMat.uniforms.uBassEnergy.value = safeBass;
+      this.rearSkyLanternReflMat.uniforms.uMidEnergy.value = safeMid;
+    }
+    if (this.rearKoiMat) this.rearKoiMat.uniforms.uBassEnergy.value = safeBass;
   }
 
   public updateConfig(newConfig: Partial<SpaceConfig>): void {
@@ -5435,6 +5605,8 @@ export class LanternNightScene implements ISpace {
       if (this.launchBrassReflMat) this.launchBrassReflMat.uniforms.uWindStrength.value = wStr;
       if (this.copperLanternMat) this.copperLanternMat.uniforms.uWindStrength.value = wStr;
       if (this.copperLanternReflMat) this.copperLanternReflMat.uniforms.uWindStrength.value = wStr;
+      if (this.rearSkyLanternMat) this.rearSkyLanternMat.uniforms.uWindStrength.value = wStr;
+      if (this.rearSkyLanternReflMat) this.rearSkyLanternReflMat.uniforms.uWindStrength.value = wStr;
     }
 
     if (this.onConfigUpdate) {
@@ -5634,6 +5806,9 @@ export class LanternNightScene implements ISpace {
     this.rearHoaDangMat = null;
     this.rearHoaDangReflMat = null;
     this.teaHouseRippleMat = null;
+    this.rearSkyLanternMat = null;
+    this.rearSkyLanternReflMat = null;
+    this.rearKoiMat = null;
     this.workshopRaft = null;
     this.teaHouseRaft = null;
     this.quietTeaRafts = [];

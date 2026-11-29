@@ -332,6 +332,8 @@ export class LanternNightScene implements ISpace {
   private lotusClusters: Array<{ group: THREE.Group; phase: number }> = [];
   private umbrellaRafts: Array<{ group: THREE.Group; phase: number }> = [];
   private mooredRaft: THREE.Group | null = null;
+  private phoenixBoats: Array<{ group: THREE.Group; baseZ: number; phase: number; ampX: number }> = [];
+  private crescentRefl: THREE.Mesh | null = null;
   private bellBuoys: Array<{ group: THREE.Group; phase: number }> = [];
   private lotusAltar: THREE.Group | null = null;
   private dragonBarge: THREE.Group | null = null;
@@ -530,6 +532,8 @@ export class LanternNightScene implements ISpace {
     this.buildLandmarkWaterGlowPools();
     this.buildSilhouettedSampanBoats();
     this.buildDragonLanternBarge();
+    this.buildPhoenixEscortBoats();
+    this.buildSubmergedCrescentReflection();
 
     // 4. HDR Cinematic Post-Processing (velvety golden lantern bloom on pitch-black ink void)
     if (renderer && typeof renderer.getSize === 'function') {
@@ -3914,6 +3918,100 @@ export class LanternNightScene implements ISpace {
     this.dragonBarge = barge;
   }
 
+  /**
+   * Wave 20: Twin Ceremonial Phoenix-Prow Escort Boats ("Đôi Thuyền Phượng Hộ Tống")
+   * Gliding serenely alongside the Royal Dragon Barge with glowing silk-lantern cabins,
+   * mirrored water reflections, and golden V-shaped Kelvin wakes.
+   */
+  private buildPhoenixEscortBoats(): void {
+    this.phoenixBoats = [];
+    const root = new THREE.Group();
+    root.name = 'PhoenixEscortBoats';
+
+    const hullMat = new THREE.MeshStandardMaterial({ color: '#130b08', roughness: 0.88 });
+    const brassMat = new THREE.MeshStandardMaterial({ color: '#a36b24', roughness: 0.38, metalness: 0.8 });
+    const glowMat = new THREE.MeshBasicMaterial({ color: '#ffab38' });
+    const reflMat = new THREE.MeshBasicMaterial({
+      color: '#ff7d18',
+      transparent: true,
+      opacity: 0.44,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+
+    const specs: Array<{ baseZ: number; phase: number; ampX: number }> = [
+      { baseZ: -39, phase: 0.6, ampX: 22 },
+      { baseZ: -53, phase: 3.7, ampX: 24 }
+    ];
+
+    const hullGeo = new THREE.BoxGeometry(6.8, 0.52, 1.75);
+    const prowGeo = new THREE.ConeGeometry(0.24, 1.45, 6);
+    const cabinGeo = new THREE.CylinderGeometry(0.58, 0.58, 1.65, 6);
+    const wakeGeo = new THREE.PlaneGeometry(12.5, 4.6);
+    wakeGeo.rotateX(-Math.PI / 2);
+
+    for (const s of specs) {
+      const g = new THREE.Group();
+      const hull = new THREE.Mesh(hullGeo, hullMat);
+      hull.position.y = 0.25;
+      g.add(hull);
+
+      const prow = new THREE.Mesh(prowGeo, brassMat);
+      prow.position.set(3.85, 0.95, 0);
+      prow.rotation.z = -0.68;
+      g.add(prow);
+
+      const cabin = new THREE.Mesh(cabinGeo, glowMat);
+      cabin.position.set(0, 1.15, 0);
+      g.add(cabin);
+
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(1.05, 0.65, 6), hullMat);
+      roof.position.set(0, 2.25, 0);
+      g.add(roof);
+
+      const cabinRefl = new THREE.Mesh(cabinGeo, reflMat);
+      cabinRefl.position.set(0, -1.25, 0);
+      cabinRefl.scale.set(1.15, 1.85, 1.15);
+      cabinRefl.renderOrder = 1;
+      g.add(cabinRefl);
+
+      if (this.boatWakeMaterial) {
+        const wake = new THREE.Mesh(wakeGeo, this.boatWakeMaterial);
+        wake.position.set(-3.8, 0.015, 0);
+        wake.renderOrder = 3;
+        g.add(wake);
+      }
+
+      g.position.set(0, 0.02, s.baseZ);
+      root.add(g);
+      this.phoenixBoats.push({ group: g, baseZ: s.baseZ, phase: s.phase, ampX: s.ampX });
+    }
+
+    this.scene.add(root);
+  }
+
+  /**
+   * Wave 20: Subtle Poetic Crescent Moon Reflection ("Trăng Non Đáy Nước") shimmering
+   * softly on the pitch-black mirror water at (x = +2, z = -34, y = 0.015).
+   */
+  private buildSubmergedCrescentReflection(): void {
+    const ringGeo = new THREE.RingGeometry(1.45, 2.05, 24, 1, 0.35, Math.PI * 1.15);
+    ringGeo.rotateX(-Math.PI / 2);
+    const mat = new THREE.MeshBasicMaterial({
+      color: '#ffcf78',
+      transparent: true,
+      opacity: 0.22,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    const crescent = new THREE.Mesh(ringGeo, mat);
+    crescent.name = 'SubmergedCrescentReflection';
+    crescent.position.set(2.0, 0.015, -34.0);
+    crescent.renderOrder = 2;
+    this.scene.add(crescent);
+    this.crescentRefl = crescent;
+  }
+
   public update(deltaTime: number, elapsedTime: number): void {
     if (!this.isInitialized) return;
     this.lastDeltaTime = deltaTime;
@@ -3973,6 +4071,24 @@ export class LanternNightScene implements ISpace {
     for (const u of this.umbrellaRafts) {
       u.group.position.y = 0.02 + Math.sin(elapsedTime * 1.1 + u.phase) * 0.032;
       u.group.rotation.y = elapsedTime * 0.06 + u.phase;
+    }
+
+    for (const pb of this.phoenixBoats) {
+      const ang = elapsedTime * 0.036 + pb.phase;
+      const px = Math.sin(ang) * pb.ampX;
+      const pz = pb.baseZ + Math.cos(ang * 2.0) * 2.2;
+      const vx = Math.cos(ang) * pb.ampX * 0.036;
+      const vz = -Math.sin(ang * 2.0) * 4.4 * 0.036;
+      pb.group.position.set(px, 0.02 + Math.sin(elapsedTime * 0.95 + pb.phase) * 0.028, pz);
+      pb.group.rotation.y = Math.atan2(-vz, vx);
+    }
+
+    if (this.crescentRefl) {
+      this.crescentRefl.scale.set(
+        1.0 + Math.sin(elapsedTime * 1.6) * 0.04,
+        1.0,
+        1.0 + Math.cos(elapsedTime * 1.3) * 0.05
+      );
     }
 
     if (this.mooredRaft) {
@@ -4287,6 +4403,12 @@ export class LanternNightScene implements ISpace {
         dwellTime: 10.0
       },
       {
+        name: 'Tháp Chuông Gió Đêm',
+        position: new THREE.Vector3(24, 2.4, 2),
+        lookAt: new THREE.Vector3(34, 2.6, -6),
+        dwellTime: 10.0
+      },
+      {
         name: 'Toàn Cảnh Đêm Đèn Lồng',
         position: new THREE.Vector3(0, 14.0, 42),
         lookAt: new THREE.Vector3(0, 7.0, -28),
@@ -4353,6 +4475,8 @@ export class LanternNightScene implements ISpace {
     this.lotusClusters = [];
     this.umbrellaRafts = [];
     this.mooredRaft = null;
+    this.phoenixBoats = [];
+    this.crescentRefl = null;
     this.bellBuoys = [];
     this.lotusAltar = null;
     this.dragonBarge = null;

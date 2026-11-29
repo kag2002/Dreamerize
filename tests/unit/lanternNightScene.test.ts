@@ -135,6 +135,11 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     const rearBuds = threeScene.getObjectByName('RearLotusBuds') as THREE.InstancedMesh;
     const rearBudRefl = threeScene.getObjectByName('RearLotusBudRefls') as THREE.InstancedMesh;
     const entryPosts = threeScene.getObjectByName('PierEntranceLanternPosts');
+    const outerWish = threeScene.getObjectByName('OuterWishLanterns') as THREE.InstancedMesh;
+    const outerWishRefl = threeScene.getObjectByName('OuterWishLanternRefls') as THREE.InstancedMesh;
+    const outerPaperBoats = threeScene.getObjectByName('OuterPaperCandleBoats') as THREE.InstancedMesh;
+    const outerPaperBoatRefl = threeScene.getObjectByName('OuterPaperCandleBoatRefls') as THREE.InstancedMesh;
+    const pierBenches = threeScene.getObjectByName('PierViewingBenches');
 
     expect(skyLanterns?.count).toBe(420);
     expect(skyRefl?.count).toBe(420);
@@ -154,6 +159,8 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     expect(horizonCrownRefl?.count).toBe(80);
     expect(wishLanterns?.count).toBe(40);
     expect(wishRefl?.count).toBe(40);
+    expect(outerWish?.count).toBe(40);
+    expect(outerWishRefl?.count).toBe(40);
     expect(spiralLanterns?.count).toBe(60);
     expect(spiralRefl?.count).toBe(60);
     expect(lanternAuras?.count).toBe(80);
@@ -184,6 +191,8 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     expect(pierLotusRefl?.count).toBe(18);
     expect(paperBoats?.count).toBe(36);
     expect(paperBoatRefl?.count).toBe(36);
+    expect(outerPaperBoats?.count).toBe(24);
+    expect(outerPaperBoatRefl?.count).toBe(24);
     expect(shimmerCols?.count).toBe(16);
     expect(fgShimmer?.count).toBe(16);
     expect(rearBuds?.count).toBe(24);
@@ -203,6 +212,7 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     expect(pierWishShrine).toBeDefined();
     expect(pierCenser).toBeDefined();
     expect(entryPosts).toBeDefined();
+    expect(pierBenches).toBeDefined();
     expect(wishingBoard).toBeDefined();
     expect(candleStands).toBeDefined();
     expect(mooringPosts).toBeDefined();

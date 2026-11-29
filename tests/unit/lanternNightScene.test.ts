@@ -116,6 +116,10 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     const copperRefl = threeScene.getObjectByName('CopperSkyLanternRefls') as THREE.InstancedMesh;
     const workshopRaft = threeScene.getObjectByName('LanternWorkshopRaft');
     const workshopRipples = threeScene.getObjectByName('WorkshopAndBridgeRipples') as THREE.InstancedMesh;
+    const rearHoaDang = threeScene.getObjectByName('RearSanctuaryHoaDang') as THREE.InstancedMesh;
+    const rearHoaDangRefl = threeScene.getObjectByName('RearSanctuaryHoaDangRefls') as THREE.InstancedMesh;
+    const teaHouseRaft = threeScene.getObjectByName('TeaHouseBoatRaft');
+    const teaHouseRipple = threeScene.getObjectByName('TeaHouseRipple') as THREE.InstancedMesh;
 
     expect(skyLanterns?.count).toBe(420);
     expect(skyRefl?.count).toBe(420);
@@ -152,6 +156,8 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     expect(horizonHoaDangRefl?.count).toBe(60);
     expect(innerHoaDang?.count).toBe(80);
     expect(innerHoaDangRefl?.count).toBe(80);
+    expect(rearHoaDang?.count).toBe(48);
+    expect(rearHoaDangRefl?.count).toBe(48);
     expect(lotusClusters).toBeDefined();
     expect(pierLotusStream?.count).toBe(18);
     expect(pierLotusRefl?.count).toBe(18);
@@ -183,7 +189,9 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     expect(farKioskRipples?.count).toBe(3);
     expect(teaRipples?.count).toBe(2);
     expect(workshopRipples?.count).toBe(3);
+    expect(teaHouseRipple?.count).toBe(1);
     expect(workshopRaft).toBeDefined();
+    expect(teaHouseRaft).toBeDefined();
     expect(bridgeTowers).toBeDefined();
     expect(phoenixBoats).toBeDefined();
     expect(quietTeaRafts).toBeDefined();
@@ -222,7 +230,7 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     expect(spawn.position.y).toBeCloseTo(getLanternNightHeight(0, 22) + 1.65, 2);
 
     const pois = scene.getPointsOfInterest();
-    expect(pois.length).toBeGreaterThanOrEqual(13);
+    expect(pois.length).toBeGreaterThanOrEqual(14);
     for (const poi of pois) {
       expect(Number.isFinite(poi.position.x)).toBe(true);
       expect(Number.isFinite(poi.position.y)).toBe(true);

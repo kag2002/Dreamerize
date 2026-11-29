@@ -315,6 +315,9 @@ export class LanternNightScene implements ISpace {
   private shimmerColumnMaterial: THREE.ShaderMaterial | null = null;
   private paperBoatMaterial: THREE.ShaderMaterial | null = null;
   private paperBoatReflMaterial: THREE.ShaderMaterial | null = null;
+  private spiralLanternMaterial: THREE.ShaderMaterial | null = null;
+  private spiralLanternReflMaterial: THREE.ShaderMaterial | null = null;
+  private landmarkRippleMaterial: THREE.ShaderMaterial | null = null;
   private bellBuoys: Array<{ group: THREE.Group; phase: number }> = [];
   private lotusAltar: THREE.Group | null = null;
   private dragonBarge: THREE.Group | null = null;
@@ -465,6 +468,7 @@ export class LanternNightScene implements ISpace {
     this.buildSkyLanternsAndReflections();
     this.buildHeroBrassLanternsAndReflections();
     this.buildWishRibbonLanterns();
+    this.buildLanternReleaseSpirals();
     this.buildDeepSkyLanternRiver();
     this.buildFestivalHorizonShore();
     this.buildFloatingHoaDangAndRipples();
@@ -486,6 +490,8 @@ export class LanternNightScene implements ISpace {
     this.buildWaterArchwayGate();
     this.buildWeepingWillowIslets();
     this.buildFloatingBellBuoys();
+    this.buildBronzeWaterBraziers();
+    this.buildLandmarkConcentricRipples();
     this.buildLandmarkWaterGlowPools();
     this.buildSilhouettedSampanBoats();
     this.buildDragonLanternBarge();
@@ -782,6 +788,69 @@ export class LanternNightScene implements ISpace {
 
     this.scene.add(makeLayer(true));
     this.scene.add(makeLayer(false));
+    baseGeo.dispose();
+  }
+
+  /**
+   * Wave 12: 3 Rising Thermal Sky-Lantern Release Spirals (60 lanterns + 60 mirrored reflections)
+   * Ascending in cohesive golden ribbons from 3 focal launch zones along the distant dark water.
+   */
+  private buildLanternReleaseSpirals(): void {
+    const count = 60;
+    const rng = mulberry32(12122026);
+    const baseGeo = createSkyLanternGeometry();
+
+    const centers: Array<[number, number]> = [
+      [-22, -52],
+      [0, -56],
+      [24, -50]
+    ];
+
+    const basePosArr = new Float32Array(count * 4);
+    const paramsArr = new Float32Array(count * 4);
+    const tintArr = new Float32Array(count);
+
+    for (let i = 0; i < count; i++) {
+      const [cx, cz] = centers[i % centers.length];
+      const idxInSpiral = Math.floor(i / centers.length);
+      const ang = idxInSpiral * 0.65 + (rng() - 0.5) * 0.35;
+      const rad = 1.8 + (idxInSpiral % 5) * 1.15 + rng() * 1.2;
+
+      basePosArr[i * 4 + 0] = cx + Math.cos(ang) * rad;
+      basePosArr[i * 4 + 1] = (idxInSpiral / 20) * 64.0 + rng() * 3.0;
+      basePosArr[i * 4 + 2] = cz + Math.sin(ang) * rad;
+      basePosArr[i * 4 + 3] = 68 + rng() * 18;
+
+      paramsArr[i * 4 + 0] = ang;
+      paramsArr[i * 4 + 1] = 0.72 + rng() * 0.45;
+      paramsArr[i * 4 + 2] = 1.2 + rng() * 1.1;
+      paramsArr[i * 4 + 3] = 0.85 + rng() * 0.55;
+      tintArr[i] = rng();
+    }
+
+    const identity = new THREE.Matrix4();
+    const makeSpiral = (isReflection: boolean): THREE.InstancedMesh => {
+      const g = baseGeo.clone();
+      g.setAttribute('aBasePos', new THREE.InstancedBufferAttribute(basePosArr, 4));
+      g.setAttribute('aParams', new THREE.InstancedBufferAttribute(paramsArr, 4));
+      g.setAttribute('aTint', new THREE.InstancedBufferAttribute(tintArr, 1));
+      const mat = createSkyLanternMaterial(isReflection);
+      if (isReflection) {
+        this.spiralLanternReflMaterial = mat;
+      } else {
+        this.spiralLanternMaterial = mat;
+      }
+      const inst = new THREE.InstancedMesh(g, mat, count);
+      inst.name = isReflection ? 'LanternReleaseSpiralRefls' : 'LanternReleaseSpirals';
+      for (let i = 0; i < count; i++) inst.setMatrixAt(i, identity);
+      inst.instanceMatrix.needsUpdate = true;
+      inst.frustumCulled = false;
+      inst.renderOrder = isReflection ? 1 : 3;
+      return inst;
+    };
+
+    this.scene.add(makeSpiral(true));
+    this.scene.add(makeSpiral(false));
     baseGeo.dispose();
   }
 
@@ -2271,6 +2340,103 @@ export class LanternNightScene implements ISpace {
   }
 
   /**
+   * Wave 12: 6 Antique-Bronze Water Braziers ("Chậu Lửa Đồng Mặt Nước") framing the central
+   * reflection channel from the Release Pier toward the horizon, each with flickering flame
+   * & mirrored underwater reflection.
+   */
+  private buildBronzeWaterBraziers(): void {
+    const braziers = new THREE.Group();
+    braziers.name = 'BronzeWaterBraziers';
+
+    const stoneMat = new THREE.MeshStandardMaterial({ color: '#121116', roughness: 0.92 });
+    const brassMat = new THREE.MeshStandardMaterial({ color: '#8f5920', roughness: 0.42, metalness: 0.76 });
+    const flameMat = new THREE.MeshBasicMaterial({ color: '#ffb84d' });
+    const reflMat = new THREE.MeshBasicMaterial({
+      color: '#ff7d18',
+      transparent: true,
+      opacity: 0.45,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+
+    const coords: Array<[number, number]> = [
+      [-9.5, 4], [9.5, 4],
+      [-9.5, -10], [9.5, -10],
+      [-9.5, -24], [9.5, -24]
+    ];
+
+    const colGeo = new THREE.CylinderGeometry(0.18, 0.28, 1.35, 7);
+    const bowlGeo = new THREE.CylinderGeometry(0.46, 0.24, 0.28, 8);
+    const flameGeo = new THREE.ConeGeometry(0.19, 0.44, 6);
+
+    for (const [bx, bz] of coords) {
+      const col = new THREE.Mesh(colGeo, stoneMat);
+      col.position.set(bx, 0.25, bz);
+      braziers.add(col);
+
+      const bowl = new THREE.Mesh(bowlGeo, brassMat);
+      bowl.position.set(bx, 0.96, bz);
+      braziers.add(bowl);
+
+      const flame = new THREE.Mesh(flameGeo, flameMat);
+      flame.position.set(bx, 1.24, bz);
+      braziers.add(flame);
+
+      const refl = new THREE.Mesh(flameGeo, reflMat);
+      refl.position.set(bx, -1.35, bz);
+      refl.scale.set(1.2, 2.0, 1.2);
+      refl.rotation.x = Math.PI;
+      refl.renderOrder = 1;
+      braziers.add(refl);
+    }
+
+    this.scene.add(braziers);
+  }
+
+  /**
+   * Wave 12: 10 Synchronized Concentric Water Ripple Rings surrounding the 4 Bell Buoys &
+   * 6 Bronze Water Braziers right on the pitch-black mirror water surface.
+   */
+  private buildLandmarkConcentricRipples(): void {
+    const spots: Array<[number, number, number]> = [
+      [-20, 8, 1.6], [24, 6, 1.6], [-16, -34, 1.6], [22, -36, 1.6],
+      [-9.5, 4, 1.2], [9.5, 4, 1.2], [-9.5, -10, 1.2], [9.5, -10, 1.2],
+      [-9.5, -24, 1.2], [9.5, -24, 1.2]
+    ];
+    const count = spots.length;
+    const basePosArr = new Float32Array(count * 4);
+    const paramsArr = new Float32Array(count * 4);
+
+    for (let i = 0; i < count; i++) {
+      const [sx, sz, sc] = spots[i];
+      basePosArr[i * 4 + 0] = sx;
+      basePosArr[i * 4 + 1] = 0.0; // anchored in place
+      basePosArr[i * 4 + 2] = sz;
+      basePosArr[i * 4 + 3] = 0.0;
+
+      paramsArr[i * 4 + 0] = i * 0.63;
+      paramsArr[i * 4 + 1] = sc;
+      paramsArr[i * 4 + 2] = 0.0;
+      paramsArr[i * 4 + 3] = 0.0;
+    }
+
+    const quad = new THREE.PlaneGeometry(1, 1);
+    quad.rotateX(-Math.PI / 2);
+    quad.setAttribute('aBasePos', new THREE.InstancedBufferAttribute(basePosArr, 4));
+    quad.setAttribute('aParams', new THREE.InstancedBufferAttribute(paramsArr, 4));
+
+    this.landmarkRippleMaterial = createHoaDangRippleMaterial();
+    const inst = new THREE.InstancedMesh(quad, this.landmarkRippleMaterial, count);
+    inst.name = 'LandmarkConcentricRipples';
+    const identity = new THREE.Matrix4();
+    for (let i = 0; i < count; i++) inst.setMatrixAt(i, identity);
+    inst.instanceMatrix.needsUpdate = true;
+    inst.frustumCulled = false;
+    inst.renderOrder = 3;
+    this.scene.add(inst);
+  }
+
+  /**
    * Wave 10: Soft Golden Water-Surface Candlelight Glow Pools grounding major waterfront landmarks.
    */
   private buildLandmarkWaterGlowPools(): void {
@@ -2586,6 +2752,9 @@ export class LanternNightScene implements ISpace {
     if (this.shimmerColumnMaterial) this.shimmerColumnMaterial.uniforms.uTime.value = elapsedTime;
     if (this.paperBoatMaterial) this.paperBoatMaterial.uniforms.uTime.value = elapsedTime;
     if (this.paperBoatReflMaterial) this.paperBoatReflMaterial.uniforms.uTime.value = elapsedTime;
+    if (this.spiralLanternMaterial) this.spiralLanternMaterial.uniforms.uTime.value = elapsedTime;
+    if (this.spiralLanternReflMaterial) this.spiralLanternReflMaterial.uniforms.uTime.value = elapsedTime;
+    if (this.landmarkRippleMaterial) this.landmarkRippleMaterial.uniforms.uTime.value = elapsedTime;
 
     for (const buoy of this.bellBuoys) {
       buoy.group.position.y = 0.02 + Math.sin(elapsedTime * 1.2 + buoy.phase) * 0.04;
@@ -2725,6 +2894,15 @@ export class LanternNightScene implements ISpace {
     if (this.shimmerColumnMaterial) this.shimmerColumnMaterial.uniforms.uBassEnergy.value = safeBass;
     if (this.paperBoatMaterial) this.paperBoatMaterial.uniforms.uBassEnergy.value = safeBass;
     if (this.paperBoatReflMaterial) this.paperBoatReflMaterial.uniforms.uBassEnergy.value = safeBass;
+    if (this.spiralLanternMaterial) {
+      this.spiralLanternMaterial.uniforms.uBassEnergy.value = safeBass;
+      this.spiralLanternMaterial.uniforms.uMidEnergy.value = safeMid;
+    }
+    if (this.spiralLanternReflMaterial) {
+      this.spiralLanternReflMaterial.uniforms.uBassEnergy.value = safeBass;
+      this.spiralLanternReflMaterial.uniforms.uMidEnergy.value = safeMid;
+    }
+    if (this.landmarkRippleMaterial) this.landmarkRippleMaterial.uniforms.uBassEnergy.value = safeBass;
   }
 
   public updateConfig(newConfig: Partial<SpaceConfig>): void {
@@ -2752,6 +2930,8 @@ export class LanternNightScene implements ISpace {
       if (this.incenseSmokeMaterial) this.incenseSmokeMaterial.uniforms.uWindStrength.value = wStr;
       if (this.wishRibbonMaterial) this.wishRibbonMaterial.uniforms.uWindStrength.value = wStr;
       if (this.wishRibbonReflMaterial) this.wishRibbonReflMaterial.uniforms.uWindStrength.value = wStr;
+      if (this.spiralLanternMaterial) this.spiralLanternMaterial.uniforms.uWindStrength.value = wStr;
+      if (this.spiralLanternReflMaterial) this.spiralLanternReflMaterial.uniforms.uWindStrength.value = wStr;
     }
 
     if (this.onConfigUpdate) {
@@ -2899,6 +3079,9 @@ export class LanternNightScene implements ISpace {
     this.shimmerColumnMaterial = null;
     this.paperBoatMaterial = null;
     this.paperBoatReflMaterial = null;
+    this.spiralLanternMaterial = null;
+    this.spiralLanternReflMaterial = null;
+    this.landmarkRippleMaterial = null;
     this.bellBuoys = [];
     this.lotusAltar = null;
     this.dragonBarge = null;

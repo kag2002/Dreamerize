@@ -175,6 +175,10 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     const crescentHoaDangRefl = threeScene.getObjectByName('CrescentLagoonHoaDangRefls') as THREE.InstancedMesh;
     const zenithAmber = threeScene.getObjectByName('ZenithAmberLanterns') as THREE.InstancedMesh;
     const zenithAmberRefl = threeScene.getObjectByName('ZenithAmberLanternRefls') as THREE.InstancedMesh;
+    const grandGateRipples = threeScene.getObjectByName('GrandGateConcentricRipples') as THREE.InstancedMesh;
+    const southSanctuaryLanterns = threeScene.getObjectByName('SouthSanctuaryMirrorLanterns') as THREE.InstancedMesh;
+    const southSanctuaryRefl = threeScene.getObjectByName('SouthSanctuaryMirrorLanternRefls') as THREE.InstancedMesh;
+    const bellTower = threeScene.getObjectByName('CeremonialLanternBellTower');
 
     expect(skyLanterns?.count).toBe(420);
     expect(skyRefl?.count).toBe(420);
@@ -231,6 +235,10 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     expect(crescentHoaDangRefl?.count).toBe(36);
     expect(zenithAmber?.count).toBe(48);
     expect(zenithAmberRefl?.count).toBe(48);
+    expect(grandGateRipples?.count).toBe(12);
+    expect(southSanctuaryLanterns?.count).toBe(44);
+    expect(southSanctuaryRefl?.count).toBe(44);
+    expect(bellTower).toBeDefined();
     expect(spiralLanterns?.count).toBe(60);
     expect(spiralRefl?.count).toBe(60);
     expect(lanternAuras?.count).toBe(80);

@@ -369,6 +369,10 @@ export class LanternNightScene implements ISpace {
   private outerLotusRingMat: THREE.ShaderMaterial | null = null;
   private outerLotusRingReflMat: THREE.ShaderMaterial | null = null;
   private rearFireflyMat: THREE.ShaderMaterial | null = null;
+  private lowMidBrassMat: THREE.ShaderMaterial | null = null;
+  private lowMidBrassReflMat: THREE.ShaderMaterial | null = null;
+  private outerSanctuaryRippleMat: THREE.ShaderMaterial | null = null;
+  private eastPavilionRaft: THREE.Group | null = null;
   private workshopRaft: THREE.Group | null = null;
   private teaHouseRaft: THREE.Group | null = null;
   private quietTeaRafts: Array<{ group: THREE.Group; phase: number }> = [];
@@ -535,6 +539,7 @@ export class LanternNightScene implements ISpace {
     this.buildMidSkyLanternAuras();
     this.buildHorizonCrownLanterns();
     this.buildMidHighSilkLanterns();
+    this.buildLowMidBrassLanterns();
     this.buildWishRibbonLanterns();
     this.buildOuterWishLanterns();
     this.buildLanternReleaseSpirals();
@@ -600,6 +605,7 @@ export class LanternNightScene implements ISpace {
     this.buildTeaRaftRipples();
     this.buildWorkshopAndBridgeRipples();
     this.buildTeaHouseRipple();
+    this.buildOuterSanctuaryRipples();
     this.buildFloatingBellBuoys();
     this.buildBronzeWaterBraziers();
     this.buildLandmarkConcentricRipples();
@@ -613,6 +619,7 @@ export class LanternNightScene implements ISpace {
     this.buildWorkshopDryingRacks();
     this.buildTeaHouseBoatRaft();
     this.buildTeaHouseEntryArch();
+    this.buildEastViewingPavilionRaft();
     this.buildSubmergedCrescentReflection();
 
     // 4. HDR Cinematic Post-Processing (velvety golden lantern bloom on pitch-black ink void)
@@ -5864,6 +5871,196 @@ export class LanternNightScene implements ISpace {
     this.scene.add(group);
   }
 
+  /**
+   * Wave 34: 50 Low-to-Mid Altitude Brass-Framed Sky Lanterns + 50 Rippled Vertical Reflections
+   * Framing the golden-amber lantern curtain just above the mirror-black waterline (x = -46..+46, z = -10..-66).
+   */
+  private buildLowMidBrassLanterns(): void {
+    const count = 50;
+    const rng = mulberry32(34342026);
+    const baseGeo = createBrassLanternGeometry();
+
+    const basePosArr = new Float32Array(count * 4);
+    const paramsArr = new Float32Array(count * 4);
+    const tintArr = new Float32Array(count);
+
+    for (let i = 0; i < count; i++) {
+      basePosArr[i * 4 + 0] = (rng() - 0.5) * 92.0;
+      basePosArr[i * 4 + 1] = 7.0 + rng() * 21.0;
+      basePosArr[i * 4 + 2] = -10.0 - rng() * 56.0;
+      basePosArr[i * 4 + 3] = 36.0 + rng() * 18.0;
+
+      paramsArr[i * 4 + 0] = rng() * Math.PI * 2;
+      paramsArr[i * 4 + 1] = 0.36 + rng() * 0.42;
+      paramsArr[i * 4 + 2] = 0.55 + rng() * 1.1;
+      paramsArr[i * 4 + 3] = 0.78 + rng() * 0.52;
+      tintArr[i] = rng();
+    }
+
+    const identity = new THREE.Matrix4();
+    const makeBrass = (isReflection: boolean): THREE.InstancedMesh => {
+      const g = baseGeo.clone();
+      g.setAttribute('aBasePos', new THREE.InstancedBufferAttribute(basePosArr, 4));
+      g.setAttribute('aParams', new THREE.InstancedBufferAttribute(paramsArr, 4));
+      g.setAttribute('aTint', new THREE.InstancedBufferAttribute(tintArr, 1));
+      const mat = createBrassLanternMaterial(isReflection);
+      if (isReflection) {
+        this.lowMidBrassReflMat = mat;
+      } else {
+        this.lowMidBrassMat = mat;
+      }
+      const inst = new THREE.InstancedMesh(g, mat, count);
+      inst.name = isReflection ? 'LowMidBrassLanternRefls' : 'LowMidBrassLanterns';
+      for (let i = 0; i < count; i++) inst.setMatrixAt(i, identity);
+      inst.instanceMatrix.needsUpdate = true;
+      inst.frustumCulled = false;
+      inst.renderOrder = isReflection ? 1 : 3;
+      return inst;
+    };
+
+    this.scene.add(makeBrass(true));
+    this.scene.add(makeBrass(false));
+    baseGeo.dispose();
+  }
+
+  /**
+   * Wave 34: 24 Concentric Expanding Water Ripples beneath the Outer Lotus Rings &
+   * East Viewing Pavilion water lanes.
+   */
+  private buildOuterSanctuaryRipples(): void {
+    const count = 24;
+    const rng = mulberry32(34352026);
+    const basePosArr = new Float32Array(count * 4);
+    const paramsArr = new Float32Array(count * 4);
+
+    for (let i = 0; i < count; i++) {
+      let sx: number;
+      let sz: number;
+      let sc: number;
+      if (i < 10) {
+        const ang = (i / 10) * Math.PI * 2;
+        sx = 34 + Math.cos(ang) * 5.8;
+        sz = -6 + Math.sin(ang) * 5.8;
+        sc = 1.15 + rng() * 0.45;
+      } else if (i < 20) {
+        const ang = ((i - 10) / 10) * Math.PI * 2;
+        sx = -46 + Math.cos(ang) * 6.2;
+        sz = -12 + Math.sin(ang) * 6.2;
+        sc = 1.15 + rng() * 0.45;
+      } else {
+        const ang = ((i - 20) / 4) * Math.PI * 2 + 0.4;
+        sx = 34 + Math.cos(ang) * 4.5;
+        sz = -24 + Math.sin(ang) * 4.5;
+        sc = 1.65 + rng() * 0.45;
+      }
+      basePosArr[i * 4 + 0] = sx;
+      basePosArr[i * 4 + 1] = 0.0;
+      basePosArr[i * 4 + 2] = sz;
+      basePosArr[i * 4 + 3] = 0.0;
+
+      paramsArr[i * 4 + 0] = rng() * Math.PI * 2;
+      paramsArr[i * 4 + 1] = sc;
+      paramsArr[i * 4 + 2] = 0.0;
+      paramsArr[i * 4 + 3] = 0.0;
+    }
+
+    const quad = new THREE.PlaneGeometry(1, 1);
+    quad.rotateX(-Math.PI / 2);
+    quad.setAttribute('aBasePos', new THREE.InstancedBufferAttribute(basePosArr, 4));
+    quad.setAttribute('aParams', new THREE.InstancedBufferAttribute(paramsArr, 4));
+
+    this.outerSanctuaryRippleMat = createHoaDangRippleMaterial();
+    const inst = new THREE.InstancedMesh(quad, this.outerSanctuaryRippleMat, count);
+    inst.name = 'OuterSanctuaryRipples';
+    const identity = new THREE.Matrix4();
+    for (let i = 0; i < count; i++) inst.setMatrixAt(i, identity);
+    inst.instanceMatrix.needsUpdate = true;
+    inst.frustumCulled = false;
+    inst.renderOrder = 3;
+    this.scene.add(inst);
+  }
+
+  /**
+   * Wave 34: East Floating Lantern-Viewing Pavilion Raft ("Thủy Đình Ngắm Đèn Đông") at (34, 0, -24)
+   * Dark-lacquer timber platform with 4 corner brass hanging lanterns + mirror water reflections
+   * and a central lotus-candle offering table.
+   */
+  private buildEastViewingPavilionRaft(): void {
+    const raft = new THREE.Group();
+    raft.name = 'EastViewingPavilionRaft';
+
+    const darkWoodMat = new THREE.MeshStandardMaterial({ color: '#110a07', roughness: 0.9 });
+    const brassMat = new THREE.MeshStandardMaterial({ color: '#a86e22', roughness: 0.38, metalness: 0.78 });
+    const lanternGlowMat = new THREE.MeshBasicMaterial({ color: '#ffb544' });
+    const reflGlowMat = new THREE.MeshBasicMaterial({
+      color: '#ff801a',
+      transparent: true,
+      opacity: 0.44,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+
+    // Floating timber deck
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.22, 5.6), darkWoodMat);
+    deck.position.y = 0.14;
+    raft.add(deck);
+
+    // 4 corner posts + hanging brass lanterns + vertical mirror reflections
+    const postGeo = new THREE.CylinderGeometry(0.09, 0.11, 2.75, 6);
+    const lanternGeo = new THREE.CylinderGeometry(0.18, 0.14, 0.42, 7);
+    const capGeo = new THREE.ConeGeometry(0.24, 0.18, 7);
+    const corners: Array<[number, number]> = [
+      [-2.35, -2.35],
+      [2.35, -2.35],
+      [-2.35, 2.35],
+      [2.35, 2.35]
+    ];
+
+    for (const [cx, cz] of corners) {
+      const post = new THREE.Mesh(postGeo, darkWoodMat);
+      post.position.set(cx, 1.52, cz);
+      raft.add(post);
+
+      const orb = new THREE.Mesh(lanternGeo, lanternGlowMat);
+      orb.position.set(cx, 2.52, cz);
+      raft.add(orb);
+
+      const cap = new THREE.Mesh(capGeo, brassMat);
+      cap.position.set(cx, 2.82, cz);
+      raft.add(cap);
+
+      const refl = new THREE.Mesh(lanternGeo, reflGlowMat);
+      refl.position.set(cx, -2.65, cz);
+      refl.scale.set(1.18, 2.2, 1.18);
+      refl.renderOrder = 1;
+      raft.add(refl);
+    }
+
+    // Low dark-wood perimeter eaves beam & dark pitched canopy
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(4.1, 1.15, 4), darkWoodMat);
+    roof.position.y = 3.45;
+    roof.rotation.y = Math.PI / 4;
+    raft.add(roof);
+
+    const finial = new THREE.Mesh(new THREE.SphereGeometry(0.14, 7, 5), brassMat);
+    finial.position.y = 4.08;
+    raft.add(finial);
+
+    // Central low lotus-candle offering table
+    const table = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.82, 0.42, 8), darkWoodMat);
+    table.position.y = 0.45;
+    raft.add(table);
+
+    const centerFlame = new THREE.Mesh(new THREE.SphereGeometry(0.13, 7, 5), lanternGlowMat);
+    centerFlame.position.y = 0.76;
+    raft.add(centerFlame);
+
+    raft.position.set(34, 0.02, -24);
+    raft.rotation.y = -0.32;
+    this.eastPavilionRaft = raft;
+    this.scene.add(raft);
+  }
+
   public update(deltaTime: number, elapsedTime: number): void {
     if (!this.isInitialized) return;
     this.lastDeltaTime = deltaTime;
@@ -5954,6 +6151,14 @@ export class LanternNightScene implements ISpace {
     if (this.outerLotusRingMat) this.outerLotusRingMat.uniforms.uTime.value = elapsedTime;
     if (this.outerLotusRingReflMat) this.outerLotusRingReflMat.uniforms.uTime.value = elapsedTime;
     if (this.rearFireflyMat) this.rearFireflyMat.uniforms.uTime.value = elapsedTime;
+    if (this.lowMidBrassMat) this.lowMidBrassMat.uniforms.uTime.value = elapsedTime;
+    if (this.lowMidBrassReflMat) this.lowMidBrassReflMat.uniforms.uTime.value = elapsedTime;
+    if (this.outerSanctuaryRippleMat) this.outerSanctuaryRippleMat.uniforms.uTime.value = elapsedTime;
+
+    if (this.eastPavilionRaft) {
+      this.eastPavilionRaft.position.y = 0.02 + Math.sin(elapsedTime * 1.0 + 1.7) * 0.024;
+      this.eastPavilionRaft.rotation.z = Math.sin(elapsedTime * 0.75 + 0.9) * 0.014;
+    }
 
     if (this.workshopRaft) {
       this.workshopRaft.position.y = 0.02 + Math.sin(elapsedTime * 1.05 + 2.4) * 0.026;
@@ -6300,6 +6505,15 @@ export class LanternNightScene implements ISpace {
       this.outerLotusRingReflMat.uniforms.uMidEnergy.value = safeMid;
     }
     if (this.rearFireflyMat) this.rearFireflyMat.uniforms.uBassEnergy.value = safeBass;
+    if (this.lowMidBrassMat) {
+      this.lowMidBrassMat.uniforms.uBassEnergy.value = safeBass;
+      this.lowMidBrassMat.uniforms.uMidEnergy.value = safeMid;
+    }
+    if (this.lowMidBrassReflMat) {
+      this.lowMidBrassReflMat.uniforms.uBassEnergy.value = safeBass;
+      this.lowMidBrassReflMat.uniforms.uMidEnergy.value = safeMid;
+    }
+    if (this.outerSanctuaryRippleMat) this.outerSanctuaryRippleMat.uniforms.uBassEnergy.value = safeBass;
   }
 
   public updateConfig(newConfig: Partial<SpaceConfig>): void {
@@ -6347,6 +6561,8 @@ export class LanternNightScene implements ISpace {
       if (this.outerWishReflMat) this.outerWishReflMat.uniforms.uWindStrength.value = wStr;
       if (this.midHighSilkMat) this.midHighSilkMat.uniforms.uWindStrength.value = wStr;
       if (this.midHighSilkReflMat) this.midHighSilkReflMat.uniforms.uWindStrength.value = wStr;
+      if (this.lowMidBrassMat) this.lowMidBrassMat.uniforms.uWindStrength.value = wStr;
+      if (this.lowMidBrassReflMat) this.lowMidBrassReflMat.uniforms.uWindStrength.value = wStr;
     }
 
     if (this.onConfigUpdate) {
@@ -6572,6 +6788,10 @@ export class LanternNightScene implements ISpace {
     this.outerLotusRingMat = null;
     this.outerLotusRingReflMat = null;
     this.rearFireflyMat = null;
+    this.lowMidBrassMat = null;
+    this.lowMidBrassReflMat = null;
+    this.outerSanctuaryRippleMat = null;
+    this.eastPavilionRaft = null;
     this.workshopRaft = null;
     this.teaHouseRaft = null;
     this.quietTeaRafts = [];

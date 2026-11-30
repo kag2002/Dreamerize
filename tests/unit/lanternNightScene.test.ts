@@ -179,6 +179,11 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     const southSanctuaryLanterns = threeScene.getObjectByName('SouthSanctuaryMirrorLanterns') as THREE.InstancedMesh;
     const southSanctuaryRefl = threeScene.getObjectByName('SouthSanctuaryMirrorLanternRefls') as THREE.InstancedMesh;
     const bellTower = threeScene.getObjectByName('CeremonialLanternBellTower');
+    const drumTower = threeScene.getObjectByName('CeremonialLanternDrumTower');
+    const northLotusArc = threeScene.getObjectByName('NorthSanctuaryLotusArc') as THREE.InstancedMesh;
+    const northLotusArcRefl = threeScene.getObjectByName('NorthSanctuaryLotusArcRefls') as THREE.InstancedMesh;
+    const northCascade = threeScene.getObjectByName('NorthSkyLanternCascade') as THREE.InstancedMesh;
+    const northCascadeRefl = threeScene.getObjectByName('NorthSkyLanternCascadeRefls') as THREE.InstancedMesh;
 
     expect(skyLanterns?.count).toBe(420);
     expect(skyRefl?.count).toBe(420);
@@ -239,6 +244,11 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     expect(southSanctuaryLanterns?.count).toBe(44);
     expect(southSanctuaryRefl?.count).toBe(44);
     expect(bellTower).toBeDefined();
+    expect(drumTower).toBeDefined();
+    expect(northLotusArc?.count).toBe(36);
+    expect(northLotusArcRefl?.count).toBe(36);
+    expect(northCascade?.count).toBe(60);
+    expect(northCascadeRefl?.count).toBe(60);
     expect(spiralLanterns?.count).toBe(60);
     expect(spiralRefl?.count).toBe(60);
     expect(lanternAuras?.count).toBe(80);
@@ -348,7 +358,7 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     expect(spawn.position.y).toBeCloseTo(getLanternNightHeight(0, 22) + 1.65, 2);
 
     const pois = scene.getPointsOfInterest();
-    expect(pois.length).toBeGreaterThanOrEqual(15);
+    expect(pois.length).toBeGreaterThanOrEqual(16);
     for (const poi of pois) {
       expect(Number.isFinite(poi.position.x)).toBe(true);
       expect(Number.isFinite(poi.position.y)).toBe(true);

@@ -634,6 +634,7 @@ export class LanternNightScene implements ISpace {
     this.buildTeaHouseEntryArch();
     this.buildEastViewingPavilionRaft();
     this.buildEastPavilionMooringDock();
+    this.buildWestViewingPavilionRaft();
     this.buildSubmergedCrescentReflection();
 
     // 4. HDR Cinematic Post-Processing (velvety golden lantern bloom on pitch-black ink void)
@@ -6515,10 +6516,18 @@ export class LanternNightScene implements ISpace {
     if (this.farCurtainLanternReflMat) this.farCurtainLanternReflMat.uniforms.uTime.value = elapsedTime;
     if (this.eastCorridorHoaDangMat) this.eastCorridorHoaDangMat.uniforms.uTime.value = elapsedTime;
     if (this.eastCorridorHoaDangReflMat) this.eastCorridorHoaDangReflMat.uniforms.uTime.value = elapsedTime;
+    if (this.highAltGoldMat) this.highAltGoldMat.uniforms.uTime.value = elapsedTime;
+    if (this.highAltGoldReflMat) this.highAltGoldReflMat.uniforms.uTime.value = elapsedTime;
+    if (this.channelHoaDangMat) this.channelHoaDangMat.uniforms.uTime.value = elapsedTime;
+    if (this.channelHoaDangReflMat) this.channelHoaDangReflMat.uniforms.uTime.value = elapsedTime;
 
     if (this.eastPavilionRaft) {
       this.eastPavilionRaft.position.y = 0.02 + Math.sin(elapsedTime * 1.0 + 1.7) * 0.024;
       this.eastPavilionRaft.rotation.z = Math.sin(elapsedTime * 0.75 + 0.9) * 0.014;
+    }
+    if (this.westPavilionRaft) {
+      this.westPavilionRaft.position.y = 0.02 + Math.sin(elapsedTime * 1.0 + 4.3) * 0.024;
+      this.westPavilionRaft.rotation.z = Math.sin(elapsedTime * 0.75 + 3.5) * 0.014;
     }
 
     if (this.workshopRaft) {
@@ -6891,6 +6900,22 @@ export class LanternNightScene implements ISpace {
       this.eastCorridorHoaDangReflMat.uniforms.uBassEnergy.value = safeBass;
       this.eastCorridorHoaDangReflMat.uniforms.uMidEnergy.value = safeMid;
     }
+    if (this.highAltGoldMat) {
+      this.highAltGoldMat.uniforms.uBassEnergy.value = safeBass;
+      this.highAltGoldMat.uniforms.uMidEnergy.value = safeMid;
+    }
+    if (this.highAltGoldReflMat) {
+      this.highAltGoldReflMat.uniforms.uBassEnergy.value = safeBass;
+      this.highAltGoldReflMat.uniforms.uMidEnergy.value = safeMid;
+    }
+    if (this.channelHoaDangMat) {
+      this.channelHoaDangMat.uniforms.uBassEnergy.value = safeBass;
+      this.channelHoaDangMat.uniforms.uMidEnergy.value = safeMid;
+    }
+    if (this.channelHoaDangReflMat) {
+      this.channelHoaDangReflMat.uniforms.uBassEnergy.value = safeBass;
+      this.channelHoaDangReflMat.uniforms.uMidEnergy.value = safeMid;
+    }
   }
 
   public updateConfig(newConfig: Partial<SpaceConfig>): void {
@@ -6942,6 +6967,8 @@ export class LanternNightScene implements ISpace {
       if (this.lowMidBrassReflMat) this.lowMidBrassReflMat.uniforms.uWindStrength.value = wStr;
       if (this.farCurtainLanternMat) this.farCurtainLanternMat.uniforms.uWindStrength.value = wStr;
       if (this.farCurtainLanternReflMat) this.farCurtainLanternReflMat.uniforms.uWindStrength.value = wStr;
+      if (this.highAltGoldMat) this.highAltGoldMat.uniforms.uWindStrength.value = wStr;
+      if (this.highAltGoldReflMat) this.highAltGoldReflMat.uniforms.uWindStrength.value = wStr;
     }
 
     if (this.onConfigUpdate) {

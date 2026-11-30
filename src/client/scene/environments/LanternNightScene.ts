@@ -382,6 +382,11 @@ export class LanternNightScene implements ISpace {
   private farCurtainLanternReflMat: THREE.ShaderMaterial | null = null;
   private eastCorridorHoaDangMat: THREE.ShaderMaterial | null = null;
   private eastCorridorHoaDangReflMat: THREE.ShaderMaterial | null = null;
+  private northHorizonBrassMat: THREE.ShaderMaterial | null = null;
+  private northHorizonBrassReflMat: THREE.ShaderMaterial | null = null;
+  private westCorridorHoaDangMat: THREE.ShaderMaterial | null = null;
+  private westCorridorHoaDangReflMat: THREE.ShaderMaterial | null = null;
+  private pavilionRippleMat: THREE.ShaderMaterial | null = null;
   private workshopRaft: THREE.Group | null = null;
   private teaHouseRaft: THREE.Group | null = null;
   private quietTeaRafts: Array<{ group: THREE.Group; phase: number }> = [];
@@ -635,6 +640,10 @@ export class LanternNightScene implements ISpace {
     this.buildEastViewingPavilionRaft();
     this.buildEastPavilionMooringDock();
     this.buildWestViewingPavilionRaft();
+    this.buildWestPavilionMooringDock();
+    this.buildWestCorridorHoaDang();
+    this.buildWestEastPavilionRipples();
+    this.buildNorthHorizonBrassLanterns();
     this.buildSubmergedCrescentReflection();
 
     // 4. HDR Cinematic Post-Processing (velvety golden lantern bloom on pitch-black ink void)
@@ -6261,6 +6270,155 @@ export class LanternNightScene implements ISpace {
   }
 
   /**
+   * Wave 37: West Pavilion Floating Mooring Dock & Twin Lantern Posts ("Cầu Bến Thủy Đình Tây")
+   * Symmetric counterpart to EastPavilionMooringDock beside WestViewingPavilionRaft, with twin
+   * bronze mooring lantern posts and vertical additive mirror water reflections.
+   */
+  private buildWestPavilionMooringDock(): void {
+    const dock = new THREE.Group();
+    dock.name = 'WestPavilionMooringDock';
+
+    const darkWoodMat = new THREE.MeshStandardMaterial({ color: '#100906', roughness: 0.9 });
+    const brassMat = new THREE.MeshStandardMaterial({ color: '#a86e22', roughness: 0.4, metalness: 0.76 });
+    const glowMat = new THREE.MeshBasicMaterial({ color: '#ffae3b' });
+    const reflMat = new THREE.MeshBasicMaterial({
+      color: '#ff7d18',
+      transparent: true,
+      opacity: 0.42,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+
+    const walkway = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.16, 1.45), darkWoodMat);
+    walkway.position.set(0, 0.12, 0);
+    dock.add(walkway);
+
+    const postGeo = new THREE.CylinderGeometry(0.075, 0.095, 1.9, 6);
+    const orbGeo = new THREE.CylinderGeometry(0.14, 0.11, 0.34, 7);
+    const capGeo = new THREE.ConeGeometry(0.20, 0.14, 7);
+
+    for (const pz of [-0.62, 0.62]) {
+      const post = new THREE.Mesh(postGeo, darkWoodMat);
+      post.position.set(1.65, 1.05, pz);
+      dock.add(post);
+
+      const orb = new THREE.Mesh(orbGeo, glowMat);
+      orb.position.set(1.65, 1.88, pz);
+      dock.add(orb);
+
+      const cap = new THREE.Mesh(capGeo, brassMat);
+      cap.position.set(1.65, 2.12, pz);
+      dock.add(cap);
+
+      const refl = new THREE.Mesh(orbGeo, reflMat);
+      refl.position.set(1.65, -2.02, pz);
+      refl.scale.set(1.16, 2.05, 1.16);
+      refl.renderOrder = 1;
+      dock.add(refl);
+    }
+
+    dock.position.set(-29.2, 0.02, -23.6);
+    dock.rotation.y = 0.28;
+    this.scene.add(dock);
+  }
+
+  /**
+   * Wave 37: 32 Glowing Lotus Hoa Đăng + 32 Underwater Mirror Reflections drifting along the
+   * West Pavilion Corridor (x = -38..-16, z = -34..-6), balancing EastCorridorHoaDang.
+   */
+  private buildWestCorridorHoaDang(): void {
+    const count = 32;
+    const rng = mulberry32(37372026);
+    const basePosArr = new Float32Array(count * 4);
+    const paramsArr = new Float32Array(count * 4);
+
+    for (let i = 0; i < count; i++) {
+      const t = i / (count - 1);
+      basePosArr[i * 4 + 0] = -38 + rng() * 22;
+      basePosArr[i * 4 + 1] = 0.45 + rng() * 0.95;
+      basePosArr[i * 4 + 2] = -34 + t * 28 + (rng() - 0.5) * 3.0;
+      basePosArr[i * 4 + 3] = 0.042 + rng() * 0.052;
+
+      paramsArr[i * 4 + 0] = rng() * Math.PI * 2;
+      paramsArr[i * 4 + 1] = 0.92 + rng() * 0.48;
+      paramsArr[i * 4 + 2] = rng();
+      paramsArr[i * 4 + 3] = rng() * Math.PI * 2;
+    }
+
+    const lotusBaseGeo = createHoaDangGeometry();
+    const identity = new THREE.Matrix4();
+
+    const makeWestLotus = (isReflection: boolean): THREE.InstancedMesh => {
+      const g = lotusBaseGeo.clone();
+      g.setAttribute('aBasePos', new THREE.InstancedBufferAttribute(basePosArr, 4));
+      g.setAttribute('aParams', new THREE.InstancedBufferAttribute(paramsArr, 4));
+      const mat = createHoaDangMaterial(isReflection);
+      if (isReflection) {
+        this.westCorridorHoaDangReflMat = mat;
+      } else {
+        this.westCorridorHoaDangMat = mat;
+      }
+      const inst = new THREE.InstancedMesh(g, mat, count);
+      inst.name = isReflection ? 'WestCorridorHoaDangRefls' : 'WestCorridorHoaDang';
+      for (let i = 0; i < count; i++) inst.setMatrixAt(i, identity);
+      inst.instanceMatrix.needsUpdate = true;
+      inst.frustumCulled = false;
+      inst.renderOrder = isReflection ? 1 : 4;
+      return inst;
+    };
+
+    this.scene.add(makeWestLotus(true));
+    this.scene.add(makeWestLotus(false));
+    lotusBaseGeo.dispose();
+  }
+
+  /**
+   * Wave 37: 16 Concentric Golden-Rimmed Ripples pulsing softly around both the East & West
+   * Viewing Pavilions and their floating mooring docks over the pitch-black mirror water.
+   */
+  private buildWestEastPavilionRipples(): void {
+    const count = 16;
+    const rng = mulberry32(37379901);
+    const basePosArr = new Float32Array(count * 4);
+    const paramsArr = new Float32Array(count * 4);
+
+    for (let i = 0; i < count; i++) {
+      const isEast = i >= 8;
+      const side = isEast ? 1 : -1;
+      const localIdx = i % 8;
+      const ang = (localIdx / 8) * Math.PI * 2 + (isEast ? 0.25 : -0.25);
+      const rad = localIdx < 6 ? 4.4 + rng() * 1.4 : 2.2 + rng() * 0.8;
+      const cx = localIdx < 6 ? side * 34.0 : side * 29.2;
+      const cz = localIdx < 6 ? -24.0 : -23.6;
+
+      basePosArr[i * 4 + 0] = cx + Math.cos(ang) * rad;
+      basePosArr[i * 4 + 1] = 0.0;
+      basePosArr[i * 4 + 2] = cz + Math.sin(ang) * rad;
+      basePosArr[i * 4 + 3] = 0.0;
+
+      paramsArr[i * 4 + 0] = rng() * Math.PI * 2;
+      paramsArr[i * 4 + 1] = 1.35 + rng() * 0.55;
+      paramsArr[i * 4 + 2] = 0.0;
+      paramsArr[i * 4 + 3] = 0.0;
+    }
+
+    const quad = new THREE.PlaneGeometry(1, 1);
+    quad.rotateX(-Math.PI / 2);
+    quad.setAttribute('aBasePos', new THREE.InstancedBufferAttribute(basePosArr, 4));
+    quad.setAttribute('aParams', new THREE.InstancedBufferAttribute(paramsArr, 4));
+
+    this.pavilionRippleMat = createHoaDangRippleMaterial();
+    const inst = new THREE.InstancedMesh(quad, this.pavilionRippleMat, count);
+    inst.name = 'WestEastPavilionRipples';
+    const identity = new THREE.Matrix4();
+    for (let i = 0; i < count; i++) inst.setMatrixAt(i, identity);
+    inst.instanceMatrix.needsUpdate = true;
+    inst.frustumCulled = false;
+    inst.renderOrder = 3;
+    this.scene.add(inst);
+  }
+
+  /**
    * Wave 35: 48 Far-Sky Golden Lantern Curtain + 48 Rippled Vertical Water Reflections
    * Broad distant golden lantern band (x = -72..+72, y = 4..48, z = -52..-98) deepening the night horizon.
    */
@@ -6419,6 +6577,59 @@ export class LanternNightScene implements ISpace {
     this.scene.add(dock);
   }
 
+  /**
+   * Wave 37: 56 Deep Northern Horizon Golden Sky Lanterns (z = -62..-96, y = 6..46m) +
+   * 56 Mirrored Rippled Water Reflections enriching the central vanishing river of lanterns.
+   */
+  private buildNorthHorizonBrassLanterns(): void {
+    const count = 56;
+    const rng = mulberry32(37372026);
+    const baseGeo = createSkyLanternGeometry();
+
+    const basePosArr = new Float32Array(count * 4);
+    const paramsArr = new Float32Array(count * 4);
+    const tintArr = new Float32Array(count);
+
+    for (let i = 0; i < count; i++) {
+      const t = (i / (count - 1)) * 2 - 1;
+      basePosArr[i * 4 + 0] = t * 58 + (rng() - 0.5) * 6.5;
+      basePosArr[i * 4 + 1] = 6 + rng() * 40;
+      basePosArr[i * 4 + 2] = -62 - rng() * 34;
+      basePosArr[i * 4 + 3] = 52 + rng() * 20;
+
+      paramsArr[i * 4 + 0] = rng() * Math.PI * 2;
+      paramsArr[i * 4 + 1] = 0.50 + rng() * 0.55;
+      paramsArr[i * 4 + 2] = 0.75 + rng() * 1.2;
+      paramsArr[i * 4 + 3] = 0.85 + rng() * 0.45;
+      tintArr[i] = rng();
+    }
+
+    const identity = new THREE.Matrix4();
+    const makeNorth = (isReflection: boolean): THREE.InstancedMesh => {
+      const g = baseGeo.clone();
+      g.setAttribute('aBasePos', new THREE.InstancedBufferAttribute(basePosArr, 4));
+      g.setAttribute('aParams', new THREE.InstancedBufferAttribute(paramsArr, 4));
+      g.setAttribute('aTint', new THREE.InstancedBufferAttribute(tintArr, 1));
+      const mat = createSkyLanternMaterial(isReflection);
+      if (isReflection) {
+        this.northHorizonBrassReflMat = mat;
+      } else {
+        this.northHorizonBrassMat = mat;
+      }
+      const inst = new THREE.InstancedMesh(g, mat, count);
+      inst.name = isReflection ? 'NorthHorizonBrassLanternRefls' : 'NorthHorizonBrassLanterns';
+      for (let i = 0; i < count; i++) inst.setMatrixAt(i, identity);
+      inst.instanceMatrix.needsUpdate = true;
+      inst.frustumCulled = false;
+      inst.renderOrder = isReflection ? 1 : 3;
+      return inst;
+    };
+
+    this.scene.add(makeNorth(true));
+    this.scene.add(makeNorth(false));
+    baseGeo.dispose();
+  }
+
   public update(deltaTime: number, elapsedTime: number): void {
     if (!this.isInitialized) return;
     this.lastDeltaTime = deltaTime;
@@ -6520,6 +6731,13 @@ export class LanternNightScene implements ISpace {
     if (this.highAltGoldReflMat) this.highAltGoldReflMat.uniforms.uTime.value = elapsedTime;
     if (this.channelHoaDangMat) this.channelHoaDangMat.uniforms.uTime.value = elapsedTime;
     if (this.channelHoaDangReflMat) this.channelHoaDangReflMat.uniforms.uTime.value = elapsedTime;
+    if (this.northHorizonBrassMat) this.northHorizonBrassMat.uniforms.uTime.value = elapsedTime;
+    if (this.northHorizonBrassReflMat) this.northHorizonBrassReflMat.uniforms.uTime.value = elapsedTime;
+    if (this.westCorridorHoaDangMat) this.westCorridorHoaDangMat.uniforms.uTime.value = elapsedTime;
+    if (this.westCorridorHoaDangReflMat) this.westCorridorHoaDangReflMat.uniforms.uTime.value = elapsedTime;
+    if (this.westCorridorHoaDangMat) this.westCorridorHoaDangMat.uniforms.uTime.value = elapsedTime;
+    if (this.westCorridorHoaDangReflMat) this.westCorridorHoaDangReflMat.uniforms.uTime.value = elapsedTime;
+    if (this.pavilionRippleMat) this.pavilionRippleMat.uniforms.uTime.value = elapsedTime;
 
     if (this.eastPavilionRaft) {
       this.eastPavilionRaft.position.y = 0.02 + Math.sin(elapsedTime * 1.0 + 1.7) * 0.024;
@@ -6916,6 +7134,23 @@ export class LanternNightScene implements ISpace {
       this.channelHoaDangReflMat.uniforms.uBassEnergy.value = safeBass;
       this.channelHoaDangReflMat.uniforms.uMidEnergy.value = safeMid;
     }
+    if (this.westCorridorHoaDangMat) {
+      this.westCorridorHoaDangMat.uniforms.uBassEnergy.value = safeBass;
+      this.westCorridorHoaDangMat.uniforms.uMidEnergy.value = safeMid;
+    }
+    if (this.westCorridorHoaDangReflMat) {
+      this.westCorridorHoaDangReflMat.uniforms.uBassEnergy.value = safeBass;
+      this.westCorridorHoaDangReflMat.uniforms.uMidEnergy.value = safeMid;
+    }
+    if (this.pavilionRippleMat) this.pavilionRippleMat.uniforms.uBassEnergy.value = safeBass;
+    if (this.northHorizonBrassMat) {
+      this.northHorizonBrassMat.uniforms.uBassEnergy.value = safeBass;
+      this.northHorizonBrassMat.uniforms.uMidEnergy.value = safeMid;
+    }
+    if (this.northHorizonBrassReflMat) {
+      this.northHorizonBrassReflMat.uniforms.uBassEnergy.value = safeBass;
+      this.northHorizonBrassReflMat.uniforms.uMidEnergy.value = safeMid;
+    }
   }
 
   public updateConfig(newConfig: Partial<SpaceConfig>): void {
@@ -6969,6 +7204,8 @@ export class LanternNightScene implements ISpace {
       if (this.farCurtainLanternReflMat) this.farCurtainLanternReflMat.uniforms.uWindStrength.value = wStr;
       if (this.highAltGoldMat) this.highAltGoldMat.uniforms.uWindStrength.value = wStr;
       if (this.highAltGoldReflMat) this.highAltGoldReflMat.uniforms.uWindStrength.value = wStr;
+      if (this.northHorizonBrassMat) this.northHorizonBrassMat.uniforms.uWindStrength.value = wStr;
+      if (this.northHorizonBrassReflMat) this.northHorizonBrassReflMat.uniforms.uWindStrength.value = wStr;
     }
 
     if (this.onConfigUpdate) {
@@ -7203,10 +7440,17 @@ export class LanternNightScene implements ISpace {
     this.channelHoaDangMat = null;
     this.channelHoaDangReflMat = null;
     this.westPavilionRaft = null;
+    this.northHorizonBrassMat = null;
+    this.northHorizonBrassReflMat = null;
+    this.westCorridorHoaDangMat = null;
+    this.westCorridorHoaDangReflMat = null;
     this.farCurtainLanternMat = null;
     this.farCurtainLanternReflMat = null;
     this.eastCorridorHoaDangMat = null;
     this.eastCorridorHoaDangReflMat = null;
+    this.westCorridorHoaDangMat = null;
+    this.westCorridorHoaDangReflMat = null;
+    this.pavilionRippleMat = null;
     this.workshopRaft = null;
     this.teaHouseRaft = null;
     this.quietTeaRafts = [];

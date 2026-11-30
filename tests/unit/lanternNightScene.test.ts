@@ -159,6 +159,12 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     const eastCorridorHoaDang = threeScene.getObjectByName('EastCorridorHoaDang') as THREE.InstancedMesh;
     const eastCorridorHoaDangRefl = threeScene.getObjectByName('EastCorridorHoaDangRefls') as THREE.InstancedMesh;
     const eastMooringDock = threeScene.getObjectByName('EastPavilionMooringDock');
+    const northHorizonBrass = threeScene.getObjectByName('NorthHorizonBrassLanterns') as THREE.InstancedMesh;
+    const northHorizonBrassRefl = threeScene.getObjectByName('NorthHorizonBrassLanternRefls') as THREE.InstancedMesh;
+    const westMooringDock = threeScene.getObjectByName('WestPavilionMooringDock');
+    const westCorridorHoaDang = threeScene.getObjectByName('WestCorridorHoaDang') as THREE.InstancedMesh;
+    const westCorridorHoaDangRefl = threeScene.getObjectByName('WestCorridorHoaDangRefls') as THREE.InstancedMesh;
+    const pavilionRipples = threeScene.getObjectByName('WestEastPavilionRipples') as THREE.InstancedMesh;
 
     expect(skyLanterns?.count).toBe(420);
     expect(skyRefl?.count).toBe(420);
@@ -199,6 +205,12 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     expect(eastCorridorHoaDang?.count).toBe(32);
     expect(eastCorridorHoaDangRefl?.count).toBe(32);
     expect(eastMooringDock).toBeDefined();
+    expect(northHorizonBrass?.count).toBe(56);
+    expect(northHorizonBrassRefl?.count).toBe(56);
+    expect(westMooringDock).toBeDefined();
+    expect(westCorridorHoaDang?.count).toBe(32);
+    expect(westCorridorHoaDangRefl?.count).toBe(32);
+    expect(pavilionRipples?.count).toBe(16);
     expect(spiralLanterns?.count).toBe(60);
     expect(spiralRefl?.count).toBe(60);
     expect(lanternAuras?.count).toBe(80);

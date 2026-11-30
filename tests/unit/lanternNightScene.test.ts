@@ -165,6 +165,16 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     const westCorridorHoaDang = threeScene.getObjectByName('WestCorridorHoaDang') as THREE.InstancedMesh;
     const westCorridorHoaDangRefl = threeScene.getObjectByName('WestCorridorHoaDangRefls') as THREE.InstancedMesh;
     const pavilionRipples = threeScene.getObjectByName('WestEastPavilionRipples') as THREE.InstancedMesh;
+    const mirrorGate = threeScene.getObjectByName('GrandLagoonMirrorGate');
+    const gateLotusProc = threeScene.getObjectByName('LagoonGateLotusProcession') as THREE.InstancedMesh;
+    const gateLotusProcRefl = threeScene.getObjectByName('LagoonGateLotusProcessionRefls') as THREE.InstancedMesh;
+    const zenithCrown = threeScene.getObjectByName('ZenithCrownLanterns') as THREE.InstancedMesh;
+    const zenithCrownRefl = threeScene.getObjectByName('ZenithCrownLanternRefls') as THREE.InstancedMesh;
+    const grandLagoonBuoys = threeScene.getObjectByName('GrandLagoonLanternBuoys');
+    const crescentHoaDang = threeScene.getObjectByName('CrescentLagoonHoaDang') as THREE.InstancedMesh;
+    const crescentHoaDangRefl = threeScene.getObjectByName('CrescentLagoonHoaDangRefls') as THREE.InstancedMesh;
+    const zenithAmber = threeScene.getObjectByName('ZenithAmberLanterns') as THREE.InstancedMesh;
+    const zenithAmberRefl = threeScene.getObjectByName('ZenithAmberLanternRefls') as THREE.InstancedMesh;
 
     expect(skyLanterns?.count).toBe(420);
     expect(skyRefl?.count).toBe(420);
@@ -211,6 +221,16 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     expect(westCorridorHoaDang?.count).toBe(32);
     expect(westCorridorHoaDangRefl?.count).toBe(32);
     expect(pavilionRipples?.count).toBe(16);
+    expect(mirrorGate).toBeDefined();
+    expect(gateLotusProc?.count).toBe(28);
+    expect(gateLotusProcRefl?.count).toBe(28);
+    expect(zenithCrown?.count).toBe(72);
+    expect(zenithCrownRefl?.count).toBe(72);
+    expect(grandLagoonBuoys).toBeDefined();
+    expect(crescentHoaDang?.count).toBe(36);
+    expect(crescentHoaDangRefl?.count).toBe(36);
+    expect(zenithAmber?.count).toBe(48);
+    expect(zenithAmberRefl?.count).toBe(48);
     expect(spiralLanterns?.count).toBe(60);
     expect(spiralRefl?.count).toBe(60);
     expect(lanternAuras?.count).toBe(80);

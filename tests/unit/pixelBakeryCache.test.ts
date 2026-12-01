@@ -8,7 +8,11 @@ import { ACCESSORY_OPTIONS, type SpiritPlayerState } from '../../src/shared/type
 import { LruCache } from '../../src/client/scene/avatars/lruCache';
 import { PixelAvatarEntity } from '../../src/client/scene/avatars/PixelAvatarEntity';
 import {
+  createCharacterPreviewDataUrl,
+  createMicroEventTexture,
+  createMountPreviewDataUrl,
   createPixelAvatarTexture,
+  createPixelEmoteDataUrl,
   createStickerTexture,
   disposeCachedTextures,
   getStickerImageUrl,
@@ -293,6 +297,86 @@ describe('LruCache & Discovery Prefs', () => {
       expect(loaded.pinnedWheel[0]).toEqual({ kind: 'emote', id: 'laugh' });
       expect(loaded.pinnedWheel[1]).toEqual({ kind: 'vfx', id: 'pedro_disco_spin' });
     } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('reuses scratch canvases for preview/emote URLs and guards disposed sticker/micro textures', () => {
+    disposeCachedTextures();
+    let createdCanvases = 0;
+    const mockCtx = {
+      imageSmoothingEnabled: true,
+      fillStyle: '',
+      strokeStyle: '',
+      lineWidth: 1,
+      font: '',
+      textAlign: 'center',
+      textBaseline: 'middle',
+      clearRect: () => {},
+      fillRect: () => {},
+      beginPath: () => {},
+      moveTo: () => {},
+      lineTo: () => {},
+      quadraticCurveTo: () => {},
+      closePath: () => {},
+      fill: () => {},
+      stroke: () => {},
+      fillText: () => {},
+      save: () => {},
+      restore: () => {},
+      clip: () => {},
+      drawImage: () => {},
+    };
+
+    vi.stubGlobal('document', {
+      createElement: (tag: string) => {
+        if (tag !== 'canvas') return {};
+        createdCanvases += 1;
+        return {
+          width: 0,
+          height: 0,
+          getContext: () => mockCtx,
+          toDataURL: () => `data:image/png;base64,canvas-${createdCanvases}`,
+        };
+      },
+    });
+
+    try {
+      // 3 distinct character previews + 2 mount previews reuse a single 192x192 scratch canvas
+      createCharacterPreviewDataUrl('pepe-sadge', false, 0);
+      createCharacterPreviewDataUrl('doge-classic', true, 1);
+      createCharacterPreviewDataUrl('capybara-chill', false, 0);
+      createMountPreviewDataUrl('pepe-sadge', 'cloud', 0);
+      createMountPreviewDataUrl('doge-classic', 'toilet-jet', 1);
+      expect(createdCanvases).toBe(1);
+
+      // 3 distinct emote previews reuse a single 96x96 scratch canvas
+      createPixelEmoteDataUrl('laugh', 0);
+      createPixelEmoteDataUrl('boba', 1);
+      createPixelEmoteDataUrl('bonk', 0);
+      expect(createdCanvases).toBe(2);
+
+      // Sticker & micro-event textures cache cleanly and re-bake fresh textures after disposal
+      const s1 = createStickerTexture('bonk');
+      expect(createStickerTexture('bonk')).toBe(s1);
+      expect(isPixelTextureDisposed(s1)).toBe(false);
+
+      const m1 = createMicroEventTexture('tangerine', 0);
+      expect(createMicroEventTexture('tangerine', 0)).toBe(m1);
+      expect(isPixelTextureDisposed(m1)).toBe(false);
+
+      disposeCachedTextures();
+      expect(isPixelTextureDisposed(s1)).toBe(true);
+      expect(isPixelTextureDisposed(m1)).toBe(true);
+
+      const s2 = createStickerTexture('bonk');
+      const m2 = createMicroEventTexture('tangerine', 0);
+      expect(s2).not.toBe(s1);
+      expect(m2).not.toBe(m1);
+      expect(isPixelTextureDisposed(s2)).toBe(false);
+      expect(isPixelTextureDisposed(m2)).toBe(false);
+    } finally {
+      disposeCachedTextures();
       vi.unstubAllGlobals();
     }
   });

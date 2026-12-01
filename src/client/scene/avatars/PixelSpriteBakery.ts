@@ -164,6 +164,26 @@ function makePixelCanvas(size = CANVAS_SIZE): {
   return { canvas, ctx };
 }
 
+let scratchPreviewSurface: { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D } | null = null;
+let scratchEmoteSurface: { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D } | null = null;
+
+function getScratchSurface(kind: 'preview' | 'emote'): {
+  canvas: HTMLCanvasElement;
+  ctx: CanvasRenderingContext2D;
+} | null {
+  const size = kind === 'preview' ? CANVAS_SIZE : EMOTE_CANVAS;
+  let surface = kind === 'preview' ? scratchPreviewSurface : scratchEmoteSurface;
+  if (!surface) {
+    surface = makePixelCanvas(size);
+    if (!surface) return null;
+    if (kind === 'preview') scratchPreviewSurface = surface;
+    else scratchEmoteSurface = surface;
+  }
+  surface.ctx.clearRect(0, 0, size, size);
+  surface.ctx.imageSmoothingEnabled = false;
+  return surface;
+}
+
 function finalizePixelTexture(canvas: HTMLCanvasElement): THREE.CanvasTexture {
   const tex = new THREE.CanvasTexture(canvas);
   tex.magFilter = THREE.NearestFilter;
@@ -2024,7 +2044,7 @@ export function createPixelEmoteDataUrl(emoteId: EmoteId, frameIndex = 0): strin
   const cached = emoteUrlCache.get(key);
   if (cached) return cached;
 
-  const surface = makePixelCanvas(EMOTE_CANVAS);
+  const surface = getScratchSurface('emote');
   if (!surface) return '';
 
   const buf = renderEmoteBuffer(emoteId, step);
@@ -2085,7 +2105,7 @@ export function createCharacterPreviewDataUrl(
   const cached = previewUrlCache.get(key);
   if (cached) return cached;
 
-  const surface = makePixelCanvas(CANVAS_SIZE);
+  const surface = getScratchSurface('preview');
   if (!surface) return '';
 
   renderAvatarToCanvas(surface.ctx, {
@@ -2121,7 +2141,7 @@ export function createMountPreviewDataUrl(
   const cached = previewUrlCache.get(key);
   if (cached) return cached;
 
-  const surface = makePixelCanvas(CANVAS_SIZE);
+  const surface = getScratchSurface('preview');
   if (!surface) return '';
 
   renderAvatarToCanvas(surface.ctx, {
@@ -2179,7 +2199,7 @@ function drawRoundedRectPath(
  */
 export function createStickerTexture(stickerId: StickerId): THREE.CanvasTexture {
   const cached = stickerTextureCache.get(stickerId);
-  if (cached) return cached;
+  if (cached && !disposedTextures.has(cached)) return cached;
 
   const size = 256;
   const surface = makePixelCanvas(size);
@@ -2235,6 +2255,7 @@ export function createStickerTexture(stickerId: StickerId): THREE.CanvasTexture 
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.onload = () => {
+      if (disposedTextures.has(tex)) return;
       ctx.clearRect(0, 0, size, size);
       ctx.save();
       drawRoundedRectPath(ctx, 10, 10, 236, 236, 34);
@@ -2269,7 +2290,7 @@ export function createMicroEventTexture(
 ): THREE.CanvasTexture {
   const key = `${kind}|${frame}`;
   const cached = microEventTextureCache.get(key);
-  if (cached) return cached;
+  if (cached && !disposedTextures.has(cached)) return cached;
 
   const surface = makePixelCanvas(CANVAS_SIZE);
   if (!surface) {
@@ -2420,4 +2441,6 @@ export function disposeCachedTextures(): void {
   microEventTextureCache.clear(true);
   previewUrlCache.clear(false);
   emoteUrlCache.clear(false);
+  scratchPreviewSurface = null;
+  scratchEmoteSurface = null;
 }

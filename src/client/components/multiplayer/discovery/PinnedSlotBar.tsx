@@ -286,7 +286,8 @@ export const PinnedSlotBar: React.FC<PinnedSlotBarProps> = ({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          gap: '0.5rem',
+          flexWrap: 'wrap',
+          gap: '0.35rem 0.5rem',
           fontSize: '0.67rem',
         }}
       >
@@ -300,7 +301,7 @@ export const PinnedSlotBar: React.FC<PinnedSlotBarProps> = ({
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(8, minmax(0, 1fr))',
+          gridTemplateColumns: compact ? 'repeat(4, minmax(0, 1fr))' : 'repeat(8, minmax(0, 1fr))',
           gap: '0.32rem',
         }}
       >

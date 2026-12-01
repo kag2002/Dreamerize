@@ -156,11 +156,10 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
       }}
       style={{
         position: 'fixed',
-        bottom: '108px',
-        left: '50%',
-        transform: 'translateX(-50%)',
-        width: 'min(640px, 95vw)',
-        maxHeight: 'calc(100vh - 130px)',
+        bottom: '116px',
+        right: '1rem',
+        width: 'min(420px, calc(100vw - 2rem))',
+        maxHeight: 'min(520px, calc(100vh - 196px))',
         zIndex: 58,
         pointerEvents: 'auto',
         borderRadius: '18px',
@@ -169,10 +168,10 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
         backdropFilter: 'blur(16px)',
         boxShadow: '0 22px 60px rgba(0, 0, 0, 0.68)',
         color: '#f8fafc',
-        padding: '0.75rem 0.85rem',
+        padding: '0.72rem 0.8rem',
         display: 'flex',
         flexDirection: 'column',
-        gap: '0.56rem',
+        gap: '0.52rem',
         overflow: 'hidden',
       }}
     >
@@ -312,26 +311,182 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
         onReturnFocus={onReturnFocus}
       />
 
-      {/* Body: Compact Grid + Live Animated Pixel Preview */}
+      {/* Body: Live Animated Pixel Preview Bar + Compact 3-Column Grid */}
       <div
         style={{
-          display: 'grid',
-          gridTemplateColumns: 'minmax(0, 1fr) 172px',
-          gridTemplateRows: 'minmax(0, 1fr)',
-          gap: '0.65rem',
-          height: '220px',
+          display: 'flex',
+          flexDirection: 'column',
+          flex: 1,
           minHeight: 0,
+          gap: '0.5rem',
         }}
       >
-        {/* Left Grid */}
+        {/* Top Live Preview Bar */}
+        <div
+          data-testid="quick-tray-live-preview"
+          style={{
+            boxSizing: 'border-box',
+            borderRadius: '12px',
+            background: 'rgba(2, 6, 23, 0.72)',
+            border: '1px solid rgba(148, 163, 184, 0.18)',
+            padding: '0.45rem 0.55rem',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '0.55rem',
+            flexShrink: 0,
+          }}
+        >
+          {activePreview ? (
+            <>
+              <div
+                style={{
+                  width: '68px',
+                  height: '68px',
+                  borderRadius: '12px',
+                  background: 'rgba(15, 23, 42, 0.92)',
+                  border: '1px solid rgba(56, 189, 248, 0.38)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  overflow: 'hidden',
+                  flexShrink: 0,
+                }}
+              >
+                {activePreview.kind === 'vfx' ? (
+                  <LiveVfxInteractionPreview
+                    mode="vfx"
+                    vfxId={activePreview.id as SignatureVfxType}
+                    characterId={activeCharacterId}
+                    size={62}
+                  />
+                ) : activePreview.kind === 'interaction' ? (
+                  <LiveVfxInteractionPreview
+                    mode="interaction"
+                    vfxId={getInteractionById(activePreview.id as InteractionId).defaultVfx}
+                    interactionId={activePreview.id as InteractionId}
+                    characterId={activeCharacterId}
+                    size={62}
+                  />
+                ) : (
+                  <img
+                    src={createPixelEmoteDataUrl(activePreview.id as EmoteId, animStep)}
+                    alt={t.options.emotes[activePreview.id as EmoteId]}
+                    width={48}
+                    height={48}
+                    style={{ width: 48, height: 48, imageRendering: 'pixelated', objectFit: 'contain' }}
+                  />
+                )}
+              </div>
+
+              <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '0.16rem' }}>
+                <div
+                  style={{
+                    fontSize: '0.76rem',
+                    fontWeight: 800,
+                    color: '#f8fafc',
+                    lineHeight: 1.2,
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {activePreview.kind === 'vfx'
+                    ? t.vfx[activePreview.id as SignatureVfxType].name
+                    : activePreview.kind === 'interaction'
+                      ? t.interactions[activePreview.id as InteractionId].name
+                      : t.options.emotes[activePreview.id as EmoteId]}
+                </div>
+                <div
+                  style={{
+                    fontSize: '0.66rem',
+                    color: '#94a3b8',
+                    lineHeight: 1.25,
+                    display: '-webkit-box',
+                    WebkitLineClamp: 2,
+                    WebkitBoxOrient: 'vertical',
+                    overflow: 'hidden',
+                  }}
+                >
+                  {activePreview.kind === 'vfx'
+                    ? t.vfx[activePreview.id as SignatureVfxType].desc
+                    : activePreview.kind === 'interaction'
+                      ? t.interactions[activePreview.id as InteractionId].desc
+                      : t.discovery.hoverPrompt}
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.28rem', flexShrink: 0 }}>
+                <button
+                  type="button"
+                  onKeyDown={preventSpaceClick}
+                  onClick={() => activateItem(activePreview.kind, activePreview.id)}
+                  style={{
+                    padding: '0.34rem 0.56rem',
+                    borderRadius: '8px',
+                    border: '1px solid rgba(56, 189, 248, 0.7)',
+                    background: 'rgba(56, 189, 248, 0.24)',
+                    color: '#e0f2fe',
+                    fontSize: '0.68rem',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  <Sparkles size={10} style={{ marginRight: 3, verticalAlign: '-1px' }} />
+                  {activePreview.kind === 'vfx'
+                    ? t.discovery.triggerVfx
+                    : activePreview.kind === 'interaction'
+                      ? t.discovery.triggerAction
+                      : t.discovery.triggerEmote}
+                </button>
+                <button
+                  type="button"
+                  onKeyDown={preventSpaceClick}
+                  onClick={(e) => {
+                    e.currentTarget.blur();
+                    onPinToWheel(
+                      activePreview.kind,
+                      activePreview.id as EmoteId | SignatureVfxType | InteractionId
+                    );
+                    onUiSelect?.();
+                  }}
+                  title={t.discovery.pinBtn}
+                  style={{
+                    padding: '0.24rem 0.45rem',
+                    borderRadius: '8px',
+                    border: '1px solid rgba(251, 191, 36, 0.5)',
+                    background: 'rgba(251, 191, 36, 0.16)',
+                    color: '#fde68a',
+                    fontSize: '0.64rem',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '0.22rem',
+                  }}
+                >
+                  <Pin size={10} />
+                  <span>{t.discovery.pinBtn}</span>
+                </button>
+              </div>
+            </>
+          ) : (
+            <div style={{ fontSize: '0.7rem', color: '#64748b', padding: '0.4rem' }}>
+              {t.discovery.emptyState}
+            </div>
+          )}
+        </div>
+
+        {/* Scrollable 3-Column Item Grid */}
         <div
           style={{
-            height: '100%',
-            minHeight: 0,
+            flex: 1,
+            minHeight: '160px',
             overflowY: 'auto',
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(112px, 1fr))',
-            gap: '0.42rem',
+            gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+            gap: '0.38rem',
             alignContent: 'start',
             paddingRight: '0.2rem',
           }}
@@ -599,131 +754,6 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
                 </div>
               );
             })}
-        </div>
-
-        {/* Right Live Preview Column */}
-        <div
-          data-testid="quick-tray-live-preview"
-          style={{
-            height: '100%',
-            minHeight: 0,
-            boxSizing: 'border-box',
-            borderRadius: '12px',
-            background: 'rgba(2, 6, 23, 0.68)',
-            border: '1px solid rgba(148, 163, 184, 0.18)',
-            padding: '0.55rem',
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '0.35rem',
-            textAlign: 'center',
-          }}
-        >
-          {activePreview ? (
-            <>
-              <div
-                style={{
-                  width: '102px',
-                  height: '102px',
-                  borderRadius: '14px',
-                  background: 'rgba(15, 23, 42, 0.92)',
-                  border: '1px solid rgba(56, 189, 248, 0.38)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  overflow: 'hidden',
-                }}
-              >
-                {activePreview.kind === 'vfx' ? (
-                  <LiveVfxInteractionPreview
-                    mode="vfx"
-                    vfxId={activePreview.id as SignatureVfxType}
-                    characterId={activeCharacterId}
-                    size={96}
-                  />
-                ) : activePreview.kind === 'interaction' ? (
-                  <LiveVfxInteractionPreview
-                    mode="interaction"
-                    vfxId={getInteractionById(activePreview.id as InteractionId).defaultVfx}
-                    interactionId={activePreview.id as InteractionId}
-                    characterId={activeCharacterId}
-                    size={96}
-                  />
-                ) : (
-                  <img
-                    src={createPixelEmoteDataUrl(activePreview.id as EmoteId, animStep)}
-                    alt={t.options.emotes[activePreview.id as EmoteId]}
-                    width={64}
-                    height={64}
-                    style={{ width: 64, height: 64, imageRendering: 'pixelated', objectFit: 'contain' }}
-                  />
-                )}
-              </div>
-
-              <div style={{ fontSize: '0.74rem', fontWeight: 800, color: '#f8fafc', lineHeight: 1.2 }}>
-                {activePreview.kind === 'vfx'
-                  ? t.vfx[activePreview.id as SignatureVfxType].name
-                  : activePreview.kind === 'interaction'
-                    ? t.interactions[activePreview.id as InteractionId].name
-                    : t.options.emotes[activePreview.id as EmoteId]}
-              </div>
-
-              <div style={{ display: 'flex', gap: '0.3rem', width: '100%' }}>
-                <button
-                  type="button"
-                  onKeyDown={preventSpaceClick}
-                  onClick={() => activateItem(activePreview.kind, activePreview.id)}
-                  style={{
-                    flex: 1,
-                    padding: '0.32rem 0.4rem',
-                    borderRadius: '8px',
-                    border: '1px solid rgba(56, 189, 248, 0.7)',
-                    background: 'rgba(56, 189, 248, 0.24)',
-                    color: '#e0f2fe',
-                    fontSize: '0.68rem',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                  }}
-                >
-                  <Sparkles size={10} style={{ marginRight: 3, verticalAlign: '-1px' }} />
-                  {activePreview.kind === 'vfx'
-                    ? t.discovery.triggerVfx
-                    : activePreview.kind === 'interaction'
-                      ? t.discovery.triggerAction
-                      : t.discovery.triggerEmote}
-                </button>
-                <button
-                  type="button"
-                  onKeyDown={preventSpaceClick}
-                  onClick={(e) => {
-                    e.currentTarget.blur();
-                    onPinToWheel(
-                      activePreview.kind,
-                      activePreview.id as EmoteId | SignatureVfxType | InteractionId
-                    );
-                    onUiSelect?.();
-                  }}
-                  title={t.discovery.pinBtn}
-                  style={{
-                    padding: '0.32rem 0.42rem',
-                    borderRadius: '8px',
-                    border: '1px solid rgba(251, 191, 36, 0.5)',
-                    background: 'rgba(251, 191, 36, 0.16)',
-                    color: '#fde68a',
-                    cursor: 'pointer',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  <Pin size={11} />
-                </button>
-              </div>
-            </>
-          ) : (
-            <div style={{ fontSize: '0.7rem', color: '#64748b' }}>{t.discovery.emptyState}</div>
-          )}
         </div>
       </div>
     </div>

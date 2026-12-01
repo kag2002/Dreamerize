@@ -264,6 +264,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
     const audio = new ProximityAudioEngine();
     roomClientRef.current = client;
     roomAudioRef.current = audio;
+    const tmpFocusAnchor = new THREE.Vector3();
 
     const getProximityGainAt = (pos: [number, number, number]): number => {
       const snap = latestRoomSnapRef.current;
@@ -283,7 +284,8 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
       if (focusCtrl && focusCtrl.mode === 'focus_window') {
         const me = snap.players.find((p) => p.id === pid);
         if (me?.studying) {
-          focusCtrl.setFocusAnchor(new THREE.Vector3(me.pos[0], me.pos[1] + 1.5, me.pos[2]));
+          tmpFocusAnchor.set(me.pos[0], me.pos[1] + 1.5, me.pos[2]);
+          focusCtrl.setFocusAnchor(tmpFocusAnchor);
         }
       }
       audio.setSilentMode(snap.silentMode);
@@ -312,7 +314,9 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
         } else if (ev.type === 'micro_event_claim') {
           audio.playMicroEventClaim();
         } else if (ev.type === 'interaction') {
-          audio.playInteractionSfx(ev.interactionId, getProximityGainAt(ev.pos));
+          if (ev.playerId !== latestLocalIdRef.current) {
+            audio.playInteractionSfx(ev.interactionId, getProximityGainAt(ev.pos));
+          }
         }
       }
     });
@@ -1122,6 +1126,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
       window.clearInterval(roomMoveTimerRef.current);
     }
     roomMoveTimerRef.current = window.setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
       const activeMgr = avatarMgrRef.current;
       const activeClient = roomClientRef.current;
       if (!activeMgr || !activeClient || !latestLocalIdRef.current) return;

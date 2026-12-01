@@ -1,6 +1,15 @@
 import { SignatureVfxType } from '../../../../shared/types/multiplayer';
 import { VfxEmitterApi } from '../vfxTypes';
 
+const CLOUD_PUFF_RAINBOW_COLORS = [
+  0xfb7185,
+  0xfbbf24,
+  0x4ade80,
+  0x38bdf8,
+  0xc084fc,
+  0xffffff,
+] as const;
+
 /**
  * Triggers Batch 8 signature VFX (elemental, nature, and cozy critter spirits)
  * using zero-allocation flat emitter calls.
@@ -95,7 +104,6 @@ export function triggerVfxBatch8(
     }
 
     case 'cloud_puff_rainbow': {
-      const cols = [0xfb7185, 0xfbbf24, 0x4ade80, 0x38bdf8, 0xc084fc, 0xffffff];
       api.spawnRingFlat(x, groundY, z, 0xbae6fd, 0.82, 0.25, 3.2, 0.8);
       for (let i = 0; i < 12; i++) {
         const a = (i / 12) * Math.PI * 2;
@@ -106,7 +114,7 @@ export function triggerVfxBatch8(
           Math.cos(a) * 1.5,
           2.1 + (i % 3) * 0.4,
           Math.sin(a) * 1.5,
-          cols[i % cols.length],
+          CLOUD_PUFF_RAINBOW_COLORS[i % CLOUD_PUFF_RAINBOW_COLORS.length],
           i % 2 === 0 ? 'bubble' : 'star',
           -0.8,
           0.95,

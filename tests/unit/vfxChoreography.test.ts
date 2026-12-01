@@ -99,4 +99,24 @@ describe('1:1 Signature VFX Dispatcher & Interaction Choreography', () => {
       expect(src).not.toMatch(/from\s+['"]react['"]/);
     }
   });
+
+  it('enforces zero per-burst heap allocations across all VFX packs', () => {
+    const packsDir = path.resolve(process.cwd(), 'src/client/scene/avatars/packs');
+    const vfxFiles = fs
+      .readdirSync(packsDir)
+      .filter((f) => f.startsWith('vfx') && f.endsWith('.ts'));
+    expect(vfxFiles.length).toBeGreaterThanOrEqual(10);
+
+    for (const file of vfxFiles) {
+      const src = fs.readFileSync(path.join(packsDir, file), 'utf8');
+      expect(src).not.toMatch(/\bnew\s+(THREE|Array|Map|Set)\b/);
+      expect(src).not.toMatch(/spawnParticle\s*\(/);
+      // Inspect function body after `export function triggerVfx` for inline array allocations
+      const fnIdx = src.indexOf('export function triggerVfx');
+      if (fnIdx !== -1) {
+        const body = src.slice(fnIdx);
+        expect(body).not.toMatch(/=\s*\[/);
+      }
+    }
+  });
 });

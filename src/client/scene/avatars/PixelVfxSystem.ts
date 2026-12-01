@@ -12,6 +12,15 @@ import { ParticleGlyph, VfxEmitterApi } from './vfxTypes';
 import { emitMountEquipBurst, emitMountFlightTrail } from './packs/mountVfxPack';
 import { emitSignatureVfx } from './packs/signatureVfxDispatcher';
 
+const COMBO_DEAL_COLORS = [
+  0xf43f5e,
+  0xf97316,
+  0xfde047,
+  0x22c55e,
+  0x38bdf8,
+  0xa855f7,
+] as const;
+
 interface PooledParticle {
   mesh: THREE.Mesh;
   material: THREE.MeshBasicMaterial;
@@ -585,64 +594,6 @@ export class PixelVfxSystem implements VfxEmitterApi {
     slot.mesh.visible = true;
   }
 
-  private spawnParticle(opts: {
-    x: number;
-    y: number;
-    z: number;
-    vx: number;
-    vy: number;
-    vz: number;
-    color: number;
-    glyph?: ParticleGlyph;
-    gravity?: number;
-    drag?: number;
-    ttl?: number;
-    startScale?: number;
-    endScale?: number;
-    spin?: number;
-    billboard?: boolean;
-  }): void {
-    this.spawnParticleFlat(
-      opts.x,
-      opts.y,
-      opts.z,
-      opts.vx,
-      opts.vy,
-      opts.vz,
-      opts.color,
-      opts.glyph ?? 'pixel',
-      opts.gravity ?? -8.0,
-      opts.drag ?? 1.2,
-      opts.ttl ?? 0.9,
-      opts.startScale ?? 0.45,
-      opts.endScale ?? 0.12,
-      opts.spin ?? 0,
-      opts.billboard ?? true
-    );
-  }
-
-  private spawnRing(opts: {
-    x: number;
-    y: number;
-    z: number;
-    color: number;
-    ttl?: number;
-    startRadius?: number;
-    endRadius?: number;
-    baseOpacity?: number;
-  }): void {
-    this.spawnRingFlat(
-      opts.x,
-      opts.y,
-      opts.z,
-      opts.color,
-      opts.ttl ?? 0.65,
-      opts.startRadius ?? 0.6,
-      opts.endRadius ?? 3.8,
-      opts.baseOpacity ?? 0.85
-    );
-  }
-
   /**
    * Spawns one of the 58 character Signature VFX bursts using the shared 1:1 zero-GC dispatcher.
    */
@@ -672,26 +623,29 @@ export class PixelVfxSystem implements VfxEmitterApi {
   }
 
   /**
-   * Triggers Bump/Boop collision impact star burst + shockwave ring.
+   * Triggers Bump/Boop collision impact star burst + shockwave ring (zero-GC).
    */
   public triggerBoopBurst(pos: THREE.Vector3): void {
-    this.spawnRing({ x: pos.x, y: pos.y, z: pos.z, color: 0xfde047, startRadius: 0.35, endRadius: 2.9, ttl: 0.45 });
+    this.spawnRingFlat(pos.x, pos.y, pos.z, 0xfde047, 0.45, 0.35, 2.9, 0.85);
     for (let i = 0; i < 12; i++) {
       const a = (i / 12) * Math.PI * 2;
-      this.spawnParticle({
-        x: pos.x,
-        y: pos.y + 1.1,
-        z: pos.z,
-        vx: Math.cos(a) * 3.8,
-        vy: 2.8 + Math.random() * 2.0,
-        vz: Math.sin(a) * 3.8,
-        color: i % 2 === 0 ? 0xfde047 : 0xffffff,
-        glyph: 'star',
-        gravity: -9.5,
-        ttl: 0.55,
-        startScale: 0.48,
-        endScale: 0.08,
-      });
+      this.spawnParticleFlat(
+        pos.x,
+        pos.y + 1.1,
+        pos.z,
+        Math.cos(a) * 3.8,
+        2.8 + Math.random() * 2.0,
+        Math.sin(a) * 3.8,
+        i % 2 === 0 ? 0xfde047 : 0xffffff,
+        'star',
+        -9.5,
+        1.2,
+        0.55,
+        0.48,
+        0.08,
+        0,
+        true
+      );
     }
   }
 
@@ -700,50 +654,35 @@ export class PixelVfxSystem implements VfxEmitterApi {
    */
   public triggerCryFlood(pos: THREE.Vector3, magnified = false): void {
     const maxR = magnified ? 5.6 : 3.2;
-    this.spawnRing({
-      x: pos.x,
-      y: pos.y,
-      z: pos.z,
-      color: 0x38bdf8,
-      startRadius: 0.5,
-      endRadius: maxR,
-      ttl: magnified ? 1.1 : 0.75,
-      baseOpacity: 0.9,
-    });
+    this.spawnRingFlat(pos.x, pos.y, pos.z, 0x38bdf8, magnified ? 1.1 : 0.75, 0.5, maxR, 0.9);
     if (magnified) {
-      this.spawnRing({
-        x: pos.x,
-        y: pos.y,
-        z: pos.z,
-        color: 0xbae6fd,
-        startRadius: 0.3,
-        endRadius: maxR * 0.72,
-        ttl: 0.9,
-        baseOpacity: 0.8,
-      });
+      this.spawnRingFlat(pos.x, pos.y, pos.z, 0xbae6fd, 0.9, 0.3, maxR * 0.72, 0.8);
     }
     const count = magnified ? 18 : 10;
     for (let i = 0; i < count; i++) {
       const a = Math.random() * Math.PI * 2;
-      this.spawnParticle({
-        x: pos.x + Math.cos(a) * 0.35,
-        y: pos.y + 1.4,
-        z: pos.z + Math.sin(a) * 0.35,
-        vx: Math.cos(a) * (magnified ? 3.2 : 1.8),
-        vy: 2.0 + Math.random() * 2.0,
-        vz: Math.sin(a) * (magnified ? 3.2 : 1.8),
-        color: i % 2 === 0 ? 0x38bdf8 : 0xbae6fd,
-        glyph: 'drop',
-        gravity: -11.0,
-        ttl: 0.85,
-        startScale: magnified ? 0.55 : 0.38,
-        endScale: 0.14,
-      });
+      this.spawnParticleFlat(
+        pos.x + Math.cos(a) * 0.35,
+        pos.y + 1.4,
+        pos.z + Math.sin(a) * 0.35,
+        Math.cos(a) * (magnified ? 3.2 : 1.8),
+        2.0 + Math.random() * 2.0,
+        Math.sin(a) * (magnified ? 3.2 : 1.8),
+        i % 2 === 0 ? 0x38bdf8 : 0xbae6fd,
+        'drop',
+        -11.0,
+        1.2,
+        0.85,
+        magnified ? 0.55 : 0.38,
+        0.14,
+        0,
+        true
+      );
     }
   }
 
   /**
-   * Triggers map-wide chat/emote Combo effects.
+   * Triggers map-wide chat/emote Combo effects using strictly zero-GC flat pool calls.
    */
   public triggerMapCombo(comboKey: ComboKeywordType, pos: THREE.Vector3): void {
     const x = pos.x;
@@ -751,91 +690,95 @@ export class PixelVfxSystem implements VfxEmitterApi {
     const z = pos.z;
 
     if (comboKey === 'deal') {
-      // Rainbow confetti shower
-      const colors = [0xf43f5e, 0xf97316, 0xfde047, 0x22c55e, 0x38bdf8, 0xa855f7];
       for (let i = 0; i < 42; i++) {
-        this.spawnParticle({
-          x: x + (Math.random() - 0.5) * 14,
-          y: y + 6 + Math.random() * 5,
-          z: z + (Math.random() - 0.5) * 14,
-          vx: (Math.random() - 0.5) * 2.5,
-          vy: -1.5 - Math.random() * 2.0,
-          vz: (Math.random() - 0.5) * 2.5,
-          color: colors[i % colors.length],
-          glyph: i % 3 === 0 ? 'star' : 'pixel',
-          gravity: -1.8,
-          drag: 0.6,
-          ttl: 2.2,
-          startScale: 0.55,
-          endScale: 0.25,
-          spin: 5,
-        });
+        this.spawnParticleFlat(
+          x + (Math.random() - 0.5) * 14,
+          y + 6 + Math.random() * 5,
+          z + (Math.random() - 0.5) * 14,
+          (Math.random() - 0.5) * 2.5,
+          -1.5 - Math.random() * 2.0,
+          (Math.random() - 0.5) * 2.5,
+          COMBO_DEAL_COLORS[i % COMBO_DEAL_COLORS.length],
+          i % 3 === 0 ? 'star' : 'pixel',
+          -1.8,
+          0.6,
+          2.2,
+          0.55,
+          0.25,
+          5,
+          true
+        );
       }
     } else if (comboKey === 'fire') {
-      // Golden pillar fireworks
       for (let p = 0; p < 3; p++) {
         const px = x + (p - 1) * 4.5;
         const pz = z + (Math.random() - 0.5) * 4.0;
-        this.spawnRing({ x: px, y, z: pz, color: 0xfbbf24, startRadius: 0.6, endRadius: 5.0, ttl: 0.9 });
+        this.spawnRingFlat(px, y, pz, 0xfbbf24, 0.9, 0.6, 5.0, 0.85);
         for (let i = 0; i < 14; i++) {
           const a = (i / 14) * Math.PI * 2;
-          this.spawnParticle({
-            x: px,
-            y: y + 0.5,
-            z: pz,
-            vx: Math.cos(a) * (1.2 + Math.random() * 2.4),
-            vy: 6.5 + Math.random() * 5.0,
-            vz: Math.sin(a) * (1.2 + Math.random() * 2.4),
-            color: i % 2 === 0 ? 0xfde047 : 0xf97316,
-            glyph: 'flame',
-            gravity: -5.5,
-            ttl: 1.5,
-            startScale: 0.68,
-            endScale: 0.12,
-          });
+          this.spawnParticleFlat(
+            px,
+            y + 0.5,
+            pz,
+            Math.cos(a) * (1.2 + Math.random() * 2.4),
+            6.5 + Math.random() * 5.0,
+            Math.sin(a) * (1.2 + Math.random() * 2.4),
+            i % 2 === 0 ? 0xfde047 : 0xf97316,
+            'flame',
+            -5.5,
+            1.2,
+            1.5,
+            0.68,
+            0.12,
+            0,
+            true
+          );
         }
       }
     } else if (comboKey === 'rip') {
-      // Pixel meteor shower streaking diagonally
       for (let i = 0; i < 24; i++) {
         const mx = x + (Math.random() - 0.5) * 18;
         const mz = z + (Math.random() - 0.5) * 18;
-        this.spawnParticle({
-          x: mx + 5,
-          y: y + 10 + Math.random() * 5,
-          z: mz - 3,
-          vx: -5.5 - Math.random() * 2.5,
-          vy: -7.0 - Math.random() * 2.5,
-          vz: 2.5 + Math.random() * 1.5,
-          color: i % 2 === 0 ? 0xa855f7 : 0xf43f5e,
-          glyph: i % 2 === 0 ? 'slash' : 'star',
-          gravity: -1.0,
-          drag: 0.2,
-          ttl: 1.4,
-          startScale: 0.72,
-          endScale: 0.15,
-        });
+        this.spawnParticleFlat(
+          mx + 5,
+          y + 10 + Math.random() * 5,
+          mz - 3,
+          -5.5 - Math.random() * 2.5,
+          -7.0 - Math.random() * 2.5,
+          2.5 + Math.random() * 1.5,
+          i % 2 === 0 ? 0xa855f7 : 0xf43f5e,
+          i % 2 === 0 ? 'slash' : 'star',
+          -1.0,
+          0.2,
+          1.4,
+          0.72,
+          0.15,
+          0,
+          true
+        );
       }
     } else {
-      // Emote star ring combo
-      this.spawnRing({ x, y, z, color: 0xf472b6, startRadius: 0.8, endRadius: 7.5, ttl: 1.0 });
-      this.spawnRing({ x, y, z, color: 0xfde047, startRadius: 0.4, endRadius: 5.5, ttl: 0.85 });
+      this.spawnRingFlat(x, y, z, 0xf472b6, 1.0, 0.8, 7.5, 0.85);
+      this.spawnRingFlat(x, y, z, 0xfde047, 0.85, 0.4, 5.5, 0.85);
       for (let i = 0; i < 22; i++) {
         const a = (i / 22) * Math.PI * 2;
-        this.spawnParticle({
-          x: x + Math.cos(a) * 1.5,
-          y: y + 1.0,
-          z: z + Math.sin(a) * 1.5,
-          vx: Math.cos(a) * 4.2,
-          vy: 3.4 + Math.random() * 2.0,
-          vz: Math.sin(a) * 4.2,
-          color: i % 2 === 0 ? 0xfde047 : 0x38bdf8,
-          glyph: 'star',
-          gravity: -4.5,
-          ttl: 1.2,
-          startScale: 0.58,
-          endScale: 0.14,
-        });
+        this.spawnParticleFlat(
+          x + Math.cos(a) * 1.5,
+          y + 1.0,
+          z + Math.sin(a) * 1.5,
+          Math.cos(a) * 4.2,
+          3.4 + Math.random() * 2.0,
+          Math.sin(a) * 4.2,
+          i % 2 === 0 ? 0xfde047 : 0x38bdf8,
+          'star',
+          -4.5,
+          1.2,
+          1.2,
+          0.58,
+          0.14,
+          0,
+          true
+        );
       }
     }
   }

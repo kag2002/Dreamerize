@@ -37,12 +37,12 @@ export function resolvePinnedSlotMeta(
   };
 }
 
-export const PinnedSlotIcon: React.FC<{
+export const PinnedSlotIcon = React.memo<{
   slot: PinnedWheelSlot;
   locale: Locale;
   size?: number;
   animStep?: number;
-}> = ({ slot, locale, size = 22, animStep = 0 }) => {
+}>(({ slot, locale, size = 22, animStep = 0 }) => {
   const { label, accent } = resolvePinnedSlotMeta(slot, locale);
 
   if (slot.kind === 'emote') {
@@ -156,7 +156,7 @@ export const PinnedSlotIcon: React.FC<{
       <Zap size={Math.max(12, Math.round(size * 0.58))} />
     </div>
   );
-};
+});
 
 export interface PinnedSlotBarProps {
   slots: PinnedWheelSlot[];
@@ -176,7 +176,7 @@ const PIN_DND_STYLES = `
 }
 `;
 
-export const PinnedSlotBar: React.FC<PinnedSlotBarProps> = ({
+export const PinnedSlotBar = React.memo<PinnedSlotBarProps>(({
   slots,
   locale,
   compact = false,
@@ -190,6 +190,7 @@ export const PinnedSlotBar: React.FC<PinnedSlotBarProps> = ({
   const [dragIdx, setDragIdx] = useState<number | null>(null);
   const [dragPos, setDragPos] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+  const [isPointerActive, setIsPointerActive] = useState<boolean>(false);
 
   const slotRefs = useRef<Array<HTMLDivElement | null>>([]);
   const dragStateRef = useRef<{
@@ -203,6 +204,8 @@ export const PinnedSlotBar: React.FC<PinnedSlotBarProps> = ({
   slotsRef.current = slots;
 
   useEffect(() => {
+    if (!isPointerActive) return;
+
     const handlePointerMove = (e: PointerEvent) => {
       const ds = dragStateRef.current;
       if (!ds) return;
@@ -242,11 +245,12 @@ export const PinnedSlotBar: React.FC<PinnedSlotBarProps> = ({
 
     const handlePointerUp = () => {
       const ds = dragStateRef.current;
-      if (!ds) return;
       dragStateRef.current = null;
+      setIsPointerActive(false);
+      setDragIdx(null);
+      if (!ds) return;
       const wasMoved = ds.moved;
       const clickedSlot = slotsRef.current[ds.idx];
-      setDragIdx(null);
 
       if (!wasMoved && clickedSlot) {
         onTriggerSlot(clickedSlot);
@@ -263,9 +267,10 @@ export const PinnedSlotBar: React.FC<PinnedSlotBarProps> = ({
       window.removeEventListener('pointerup', handlePointerUp);
       window.removeEventListener('pointercancel', handlePointerUp);
     };
-  }, [onReorder, onReturnFocus, onTriggerSlot, onUiHover]);
+  }, [isPointerActive, onReorder, onReturnFocus, onTriggerSlot, onUiHover]);
 
   const draggedSlot = dragIdx !== null ? slots[dragIdx] : null;
+  const draggedMeta = draggedSlot ? resolvePinnedSlotMeta(draggedSlot, locale) : null;
 
   return (
     <div
@@ -332,6 +337,7 @@ export const PinnedSlotBar: React.FC<PinnedSlotBarProps> = ({
                   startY: e.clientY,
                   moved: false,
                 };
+                setIsPointerActive(true);
                 setDragPos({ x: e.clientX, y: e.clientY });
               }}
               onMouseEnter={() => {
@@ -433,7 +439,7 @@ export const PinnedSlotBar: React.FC<PinnedSlotBarProps> = ({
       </div>
 
       {/* Floating Mobile-Style Dragged Icon Following Pointer */}
-      {dragIdx !== null && draggedSlot && (
+      {dragIdx !== null && draggedSlot && draggedMeta && (
         <div
           style={{
             position: 'fixed',
@@ -446,8 +452,8 @@ export const PinnedSlotBar: React.FC<PinnedSlotBarProps> = ({
             height: '54px',
             borderRadius: '14px',
             background: 'rgba(15, 23, 42, 0.95)',
-            border: `2px solid ${resolvePinnedSlotMeta(draggedSlot, locale).accent}`,
-            boxShadow: `0 12px 30px rgba(0,0,0,0.65), 0 0 18px ${resolvePinnedSlotMeta(draggedSlot, locale).accent}66`,
+            border: `2px solid ${draggedMeta.accent}`,
+            boxShadow: `0 12px 30px rgba(0,0,0,0.65), 0 0 18px ${draggedMeta.accent}66`,
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
@@ -460,4 +466,4 @@ export const PinnedSlotBar: React.FC<PinnedSlotBarProps> = ({
       )}
     </div>
   );
-};
+});

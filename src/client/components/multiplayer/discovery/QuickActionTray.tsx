@@ -90,9 +90,12 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
   const [query, setQuery] = useState<string>('');
   const [hovered, setHovered] = useState<{ kind: PinnedSlotKind; id: string } | null>(null);
 
+  const favoriteSet = useMemo(() => new Set(prefs.favorites), [prefs.favorites]);
+
   const filteredInteractions = useMemo(() => {
+    if (!isOpen) return [];
     return SPIRIT_INTERACTIONS.filter((spec) => {
-      if (onlyFavorites && !prefs.favorites.includes(makeDiscoveryKey('interaction', spec.id))) {
+      if (onlyFavorites && !favoriteSet.has(makeDiscoveryKey('interaction', spec.id))) {
         return false;
       }
       return matchesDiscoveryQuery(
@@ -105,11 +108,12 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
         viDict.interactions[spec.id].desc
       );
     });
-  }, [onlyFavorites, query, prefs.favorites, enDict, viDict]);
+  }, [isOpen, onlyFavorites, query, favoriteSet, enDict, viDict]);
 
   const filteredVfx = useMemo(() => {
+    if (!isOpen) return [];
     return ACCESSORY_OPTIONS.vfx.filter((vfxId) => {
-      if (onlyFavorites && !prefs.favorites.includes(makeDiscoveryKey('vfx', vfxId))) {
+      if (onlyFavorites && !favoriteSet.has(makeDiscoveryKey('vfx', vfxId))) {
         return false;
       }
       return matchesDiscoveryQuery(
@@ -121,16 +125,17 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
         viDict.vfx[vfxId].desc
       );
     });
-  }, [onlyFavorites, query, prefs.favorites, enDict, viDict]);
+  }, [isOpen, onlyFavorites, query, favoriteSet, enDict, viDict]);
 
   const filteredEmotes = useMemo(() => {
+    if (!isOpen) return [];
     return ACCESSORY_OPTIONS.emotes.filter((em) => {
-      if (onlyFavorites && !prefs.favorites.includes(makeDiscoveryKey('emote', em))) {
+      if (onlyFavorites && !favoriteSet.has(makeDiscoveryKey('emote', em))) {
         return false;
       }
       return matchesDiscoveryQuery(query, em, enDict.options.emotes[em], viDict.options.emotes[em]);
     });
-  }, [onlyFavorites, query, prefs.favorites, enDict, viDict]);
+  }, [isOpen, onlyFavorites, query, favoriteSet, enDict, viDict]);
 
   if (!isOpen) return null;
 
@@ -560,7 +565,7 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
           {tab === 'interaction' &&
             filteredInteractions.map((spec) => {
               const pinned = prefs.pinnedWheel.some((s) => s.kind === 'interaction' && s.id === spec.id);
-              const fav = prefs.favorites.includes(makeDiscoveryKey('interaction', spec.id));
+              const fav = favoriteSet.has(makeDiscoveryKey('interaction', spec.id));
               const isPreviewed =
                 activePreview?.kind === 'interaction' && activePreview.id === spec.id;
               return (
@@ -653,7 +658,7 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
             filteredVfx.map((vfxId) => {
               const accent = VFX_ACCENTS[vfxId] ?? '#38bdf8';
               const pinned = prefs.pinnedWheel.some((s) => s.kind === 'vfx' && s.id === vfxId);
-              const fav = prefs.favorites.includes(makeDiscoveryKey('vfx', vfxId));
+              const fav = favoriteSet.has(makeDiscoveryKey('vfx', vfxId));
               const isPreviewed = activePreview?.kind === 'vfx' && activePreview.id === vfxId;
               return (
                 <div
@@ -744,7 +749,7 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
           {tab === 'emote' &&
             filteredEmotes.map((emId) => {
               const pinned = prefs.pinnedWheel.some((s) => s.kind === 'emote' && s.id === emId);
-              const fav = prefs.favorites.includes(makeDiscoveryKey('emote', emId));
+              const fav = favoriteSet.has(makeDiscoveryKey('emote', emId));
               const isPreviewed = activePreview?.kind === 'emote' && activePreview.id === emId;
               return (
                 <div

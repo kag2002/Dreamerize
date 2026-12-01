@@ -163,11 +163,21 @@ export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({
     onReturnFocus();
   };
 
+  const favoriteSet = useMemo(() => new Set(prefs.favorites), [prefs.favorites]);
+  const recentRank = useMemo(() => {
+    const map = new Map<string, number>();
+    for (let i = 0; i < prefs.recent.length; i++) {
+      map.set(prefs.recent[i], i);
+    }
+    return map;
+  }, [prefs.recent]);
+
   const filteredCharacters = useMemo(() => {
-    return PIXEL_CHARACTERS.filter((c) => {
+    if (!isOpen) return [];
+    const list = PIXEL_CHARACTERS.filter((c) => {
       const key = makeDiscoveryKey('character', c.id);
-      if (filter === 'favorites' && !prefs.favorites.includes(key)) return false;
-      if (filter === 'recent' && !prefs.recent.includes(key)) return false;
+      if (filter === 'favorites' && !favoriteSet.has(key)) return false;
+      if (filter === 'recent' && !recentRank.has(key)) return false;
       if (
         (filter === 'meme' || filter === 'mythic' || filter === 'animal' || filter === 'elemental') &&
         c.category !== filter
@@ -186,13 +196,22 @@ export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({
         viDict.characters[c.id].actionName
       );
     });
-  }, [filter, query, prefs.favorites, prefs.recent, enDict, viDict]);
+    if (filter === 'recent') {
+      list.sort(
+        (a, b) =>
+          (recentRank.get(makeDiscoveryKey('character', a.id)) ?? 999) -
+          (recentRank.get(makeDiscoveryKey('character', b.id)) ?? 999)
+      );
+    }
+    return list;
+  }, [isOpen, filter, query, favoriteSet, recentRank, enDict, viDict]);
 
   const filteredEmotes = useMemo(() => {
-    return ACCESSORY_OPTIONS.emotes.filter((em) => {
+    if (!isOpen) return [];
+    const list = ACCESSORY_OPTIONS.emotes.filter((em) => {
       const key = makeDiscoveryKey('emote', em);
-      if (filter === 'favorites' && !prefs.favorites.includes(key)) return false;
-      if (filter === 'recent' && !prefs.recent.includes(key)) return false;
+      if (filter === 'favorites' && !favoriteSet.has(key)) return false;
+      if (filter === 'recent' && !recentRank.has(key)) return false;
       return matchesDiscoveryQuery(
         query,
         em,
@@ -200,13 +219,22 @@ export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({
         viDict.options.emotes[em]
       );
     });
-  }, [filter, query, prefs.favorites, prefs.recent, enDict, viDict]);
+    if (filter === 'recent') {
+      list.sort(
+        (a, b) =>
+          (recentRank.get(makeDiscoveryKey('emote', a)) ?? 999) -
+          (recentRank.get(makeDiscoveryKey('emote', b)) ?? 999)
+      );
+    }
+    return list;
+  }, [isOpen, filter, query, favoriteSet, recentRank, enDict, viDict]);
 
   const filteredVfx = useMemo(() => {
-    return ACCESSORY_OPTIONS.vfx.filter((vfxId) => {
+    if (!isOpen) return [];
+    const list = ACCESSORY_OPTIONS.vfx.filter((vfxId) => {
       const key = makeDiscoveryKey('vfx', vfxId);
-      if (filter === 'favorites' && !prefs.favorites.includes(key)) return false;
-      if (filter === 'recent' && !prefs.recent.includes(key)) return false;
+      if (filter === 'favorites' && !favoriteSet.has(key)) return false;
+      if (filter === 'recent' && !recentRank.has(key)) return false;
       return matchesDiscoveryQuery(
         query,
         vfxId,
@@ -216,13 +244,22 @@ export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({
         viDict.vfx[vfxId].desc
       );
     });
-  }, [filter, query, prefs.favorites, prefs.recent, enDict, viDict]);
+    if (filter === 'recent') {
+      list.sort(
+        (a, b) =>
+          (recentRank.get(makeDiscoveryKey('vfx', a)) ?? 999) -
+          (recentRank.get(makeDiscoveryKey('vfx', b)) ?? 999)
+      );
+    }
+    return list;
+  }, [isOpen, filter, query, favoriteSet, recentRank, enDict, viDict]);
 
   const filteredInteractions = useMemo(() => {
-    return SPIRIT_INTERACTIONS.filter((spec) => {
+    if (!isOpen) return [];
+    const list = SPIRIT_INTERACTIONS.filter((spec) => {
       const key = makeDiscoveryKey('interaction', spec.id);
-      if (filter === 'favorites' && !prefs.favorites.includes(key)) return false;
-      if (filter === 'recent' && !prefs.recent.includes(key)) return false;
+      if (filter === 'favorites' && !favoriteSet.has(key)) return false;
+      if (filter === 'recent' && !recentRank.has(key)) return false;
       if (
         (filter === 'solo' || filter === 'social' || filter === 'playful' || filter === 'zen') &&
         spec.category !== filter
@@ -239,13 +276,22 @@ export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({
         viDict.interactions[spec.id].desc
       );
     });
-  }, [filter, query, prefs.favorites, prefs.recent, enDict, viDict]);
+    if (filter === 'recent') {
+      list.sort(
+        (a, b) =>
+          (recentRank.get(makeDiscoveryKey('interaction', a.id)) ?? 999) -
+          (recentRank.get(makeDiscoveryKey('interaction', b.id)) ?? 999)
+      );
+    }
+    return list;
+  }, [isOpen, filter, query, favoriteSet, recentRank, enDict, viDict]);
 
   const filteredMounts = useMemo(() => {
-    return LOCOMOTION_MOUNTS.filter((spec) => {
+    if (!isOpen) return [];
+    const list = LOCOMOTION_MOUNTS.filter((spec) => {
       const key = makeDiscoveryKey('mount', spec.id);
-      if (filter === 'favorites' && !prefs.favorites.includes(key)) return false;
-      if (filter === 'recent' && !prefs.recent.includes(key)) return false;
+      if (filter === 'favorites' && !favoriteSet.has(key)) return false;
+      if (filter === 'recent' && !recentRank.has(key)) return false;
       if (
         (filter === 'flight' || filter === 'meme' || filter === 'ground') &&
         spec.category !== filter
@@ -264,7 +310,15 @@ export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({
         viDict.options.locomotion[spec.id]
       );
     });
-  }, [filter, query, prefs.favorites, prefs.recent, enDict, viDict]);
+    if (filter === 'recent') {
+      list.sort(
+        (a, b) =>
+          (recentRank.get(makeDiscoveryKey('mount', a.id)) ?? 999) -
+          (recentRank.get(makeDiscoveryKey('mount', b.id)) ?? 999)
+      );
+    }
+    return list;
+  }, [isOpen, filter, query, favoriteSet, recentRank, enDict, viDict]);
 
   if (!isOpen) return null;
 
@@ -667,7 +721,7 @@ export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({
             )}
             {tab === 'character' &&
               filteredCharacters.map((char) => {
-                const fav = prefs.favorites.includes(makeDiscoveryKey('character', char.id));
+                const fav = favoriteSet.has(makeDiscoveryKey('character', char.id));
                 const isEquipped = char.id === activeCharacterId;
                 const isPreviewed = activePreview?.kind === 'character' && activePreview.id === char.id;
                 const info = t.characters[char.id];
@@ -740,7 +794,7 @@ export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({
 
             {tab === 'emote' &&
               filteredEmotes.map((emId) => {
-                const fav = prefs.favorites.includes(makeDiscoveryKey('emote', emId));
+                const fav = favoriteSet.has(makeDiscoveryKey('emote', emId));
                 const pinned = prefs.pinnedWheel.some((s) => s.kind === 'emote' && s.id === emId);
                 const isPreviewed = activePreview?.kind === 'emote' && activePreview.id === emId;
                 return (
@@ -823,7 +877,7 @@ export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({
 
             {tab === 'vfx' &&
               filteredVfx.map((vfxId) => {
-                const fav = prefs.favorites.includes(makeDiscoveryKey('vfx', vfxId));
+                const fav = favoriteSet.has(makeDiscoveryKey('vfx', vfxId));
                 const pinned = prefs.pinnedWheel.some((s) => s.kind === 'vfx' && s.id === vfxId);
                 const isPreviewed = activePreview?.kind === 'vfx' && activePreview.id === vfxId;
                 const accent = VFX_ACCENTS[vfxId] ?? '#38bdf8';
@@ -918,7 +972,7 @@ export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({
 
             {tab === 'interaction' &&
               filteredInteractions.map((spec) => {
-                const fav = prefs.favorites.includes(makeDiscoveryKey('interaction', spec.id));
+                const fav = favoriteSet.has(makeDiscoveryKey('interaction', spec.id));
                 const pinned = prefs.pinnedWheel.some(
                   (s) => s.kind === 'interaction' && s.id === spec.id
                 );
@@ -1011,7 +1065,7 @@ export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({
 
             {tab === 'mount' &&
               filteredMounts.map((spec) => {
-                const fav = prefs.favorites.includes(makeDiscoveryKey('mount', spec.id));
+                const fav = favoriteSet.has(makeDiscoveryKey('mount', spec.id));
                 const isEquipped = spec.id === activeLocomotion;
                 const isPreviewed = activePreview?.kind === 'mount' && activePreview.id === spec.id;
                 const info = t.mounts[spec.id];

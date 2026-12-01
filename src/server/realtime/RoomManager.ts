@@ -287,6 +287,10 @@ export class RoomManager implements IRoomRegistry {
         room.sim.spawnMicroEvent(undefined, nowMs);
         room.dirty = true;
         break;
+      case 'set_studying':
+        room.sim.setStudying(clientId, msg.studying, nowMs);
+        room.dirty = true;
+        break;
       case 'bot_control':
         if (msg.action === 'spawn') {
           room.sim.spawnBots(msg.count ?? 5, nowMs);
@@ -296,6 +300,8 @@ export class RoomManager implements IRoomRegistry {
           room.sim.triggerBotDomino(nowMs);
         } else if (msg.action === 'combo') {
           room.sim.triggerBotCombo(nowMs);
+        } else if (msg.action === 'study') {
+          room.sim.toggleBotsStudy(nowMs);
         }
         room.dirty = true;
         break;
@@ -324,7 +330,8 @@ export class RoomManager implements IRoomRegistry {
           break;
         }
       }
-      const hasContinuousMotion = hasBots || room.sim.microEvent !== null;
+      const hasContinuousMotion =
+        hasBots || room.sim.microEvent !== null || room.sim.studyHub !== null;
       const shouldBroadcast =
         room.dirty ||
         room.pendingEvents.length > 0 ||

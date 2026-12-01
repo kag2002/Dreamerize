@@ -610,5 +610,71 @@ describe('Camera Navigation System', () => {
 
       controller.dispose();
     });
+
+    it('focus_window is a free-look perch that follows its anchor, supports height/zoom and exits cleanly', () => {
+      const controller = new CameraController(camera, null, { initialMode: 'third_person' });
+      const perchPos = new THREE.Vector3(10, 12, 14);
+      const aimTarget = new THREE.Vector3(0, 1, 0);
+
+      controller.setFocusWindowPose(perchPos, aimTarget, -0.055);
+      controller.setMode('focus_window', 0);
+      controller.update(0.016, mockSpace);
+
+      expect(controller.mode).toBe('focus_window');
+      expect(camera.position.x).toBeCloseTo(10, 4);
+      expect(camera.position.y).toBeCloseTo(12, 4);
+      expect(camera.position.z).toBeCloseTo(14, 4);
+      expect(camera.rotation.z).toBeCloseTo(-0.055, 5);
+
+      const startYaw = camera.rotation.y;
+      const startPitch = camera.rotation.x;
+
+      // Mouse look rotates the view but keeps the position and the meme Dutch tilt
+      controller.onMouseMove({ movementX: 160, movementY: -60 });
+      controller.update(0.016, mockSpace);
+      expect(camera.rotation.y).not.toBeCloseTo(startYaw, 3);
+      expect(camera.rotation.x).not.toBeCloseTo(startPitch, 3);
+      expect(camera.rotation.z).toBeCloseTo(-0.055, 5);
+      expect(camera.position.x).toBeCloseTo(10, 4);
+
+      // Pitch is clamped to the focus range
+      controller.setPitch(5);
+      expect(camera.rotation.x).toBeLessThanOrEqual(controller.focusMaxPitch + 1e-6);
+      controller.update(0.016, mockSpace);
+      expect(camera.rotation.x).toBeCloseTo(controller.focusMaxPitch, 5);
+
+      // Height nudge is clamped and moves the camera
+      controller.nudgeElevation(4);
+      for (let i = 0; i < 60; i++) controller.update(0.05, mockSpace);
+      expect(controller.getElevationOffset()).toBeCloseTo(4, 5);
+      expect(camera.position.y).toBeCloseTo(16, 2);
+      controller.nudgeElevation(500);
+      expect(controller.getElevationOffset()).toBe(controller.focusMaxElevation);
+
+      // Camera glides toward a moving anchor (server-driven floating slot)
+      controller.resetElevation();
+      controller.setFocusAnchor(new THREE.Vector3(10, 20, 14));
+      for (let i = 0; i < 80; i++) controller.update(0.05, mockSpace);
+      expect(camera.position.y).toBeCloseTo(20, 1);
+
+      // Auto-pan 360 stays disabled while perched
+      controller.setAutoPan360(true);
+      expect(controller.isAutoPan360()).toBe(false);
+
+      // Reset view restores the initial aim
+      controller.resetFocusView();
+      controller.update(0.016, mockSpace);
+      expect(camera.rotation.y).toBeCloseTo(startYaw, 5);
+      expect(camera.rotation.x).toBeCloseTo(startPitch, 5);
+
+      // Leave -> roll resets cleanly to 0
+      controller.setFollowTarget(new THREE.Vector3(0, 0, 0));
+      controller.setMode('third_person', 0);
+      controller.update(0.016, mockSpace);
+      expect(controller.mode).toBe('third_person');
+      expect(camera.rotation.z).toBeCloseTo(0, 5);
+
+      controller.dispose();
+    });
   });
 });

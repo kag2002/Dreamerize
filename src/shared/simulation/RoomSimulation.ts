@@ -120,6 +120,37 @@ const MICRO_EVENT_REWARDS: Record<ActiveMicroEvent['kind'], PowerUpType> = {
 
 const MICRO_EVENT_KINDS: ActiveMicroEvent['kind'][] = ['tangerine', 'mystery_box', 'knife_duck'];
 
+/** Height above the first studier's feet where the study hub forms. */
+export const STUDY_HUB_HEIGHT = 13;
+const STUDY_RISE_RATE = 2.4;
+const STUDY_SLOT_SPACING = 2.1;
+const STUDY_MAX_BOTS_PER_TOGGLE = 2;
+
+/**
+ * Deterministic floating slot for the Nth studier around the sky hub:
+ * index 0 sits at the center, the rest spiral outward (golden angle) so crowds stay compact.
+ */
+export function computeStudySlot(
+  index: number,
+  hub: [number, number, number],
+  nowMs: number,
+): [number, number, number] {
+  const angle = index * 2.39996;
+  const radius = index === 0 ? 0 : STUDY_SLOT_SPACING * Math.sqrt(index);
+  const bob = Math.sin(nowMs * 0.0011 + index * 1.7) * 0.22;
+  return [
+    hub[0] + Math.cos(angle) * radius,
+    hub[1] + bob + (index % 2 === 0 ? 0 : 0.35),
+    hub[2] + Math.sin(angle) * radius,
+  ];
+}
+
+/** Aura power for the whole study crowd: grows with every extra studier (Super Saiyan style). */
+export function computeStudyAuraPower(studierCount: number): number {
+  if (studierCount <= 0) return 0;
+  return Math.min(2.4, 0.35 + 0.3 * (studierCount - 1));
+}
+
 export class RoomSimulation {
   public readonly roomCode: string;
   public readonly spaceSlug: string;
@@ -134,7 +165,9 @@ export class RoomSimulation {
   public microEvent: ActiveMicroEvent | null = null;
   public combineOffers: CombineOffer[] = [];
   public spawnCenter: [number, number, number];
+  public studyHub: [number, number, number] | null = null;
 
+  private studyReturnPos = new Map<string, [number, number, number]>();
   private currentNowMs: number;
   private lastMicroEventAt: number;
   private seqCounter = 0;
@@ -251,6 +284,8 @@ export class RoomSimulation {
     }
 
     this.players.delete(id);
+    this.studyReturnPos.delete(id);
+    this.refreshStudyHub();
     this.botMeta.delete(id);
     this.knockbackVel.delete(id);
     this.contagionImmuneUntil.delete(id);
@@ -280,6 +315,12 @@ export class RoomSimulation {
     const player = this.players.get(id);
     if (!player) return;
 
+    if (player.studying) {
+      // Lifted into the sky hub: the server owns position until the player unlocks.
+      player.facing = facing;
+      return;
+    }
+
     const dx = pos[0] - player.pos[0];
     const dz = pos[2] - player.pos[2];
     const distMoved = Math.hypot(dx, dz);
@@ -305,6 +346,90 @@ export class RoomSimulation {
       player.animState = animState;
     } else {
       player.animState = speed > 0.05 ? 'walk' : 'idle';
+    }
+  }
+
+  private refreshStudyHub(): void {
+    for (const p of this.players.values()) {
+      if (p.studying) return;
+    }
+    this.studyHub = null;
+  }
+
+  public getStudiers(): SpiritPlayerState[] {
+    const list: SpiritPlayerState[] = [];
+    for (const p of this.players.values()) {
+      if (p.studying) list.push(p);
+    }
+    list.sort(
+      (a, b) =>
+        (a.studyingSince ?? 0) - (b.studyingSince ?? 0) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+    );
+    return list;
+  }
+
+  public setStudying(id: string, studying: boolean, nowMs?: number): void {
+    const now = this.resolveNow(nowMs);
+    const player = this.players.get(id);
+    if (!player) return;
+    if (Boolean(player.studying) === studying) return;
+
+    if (studying) {
+      this.studyReturnPos.set(id, [player.pos[0], player.pos[1], player.pos[2]]);
+      if (!this.studyHub) {
+        this.studyHub = [player.pos[0], player.pos[1] + STUDY_HUB_HEIGHT, player.pos[2]];
+      }
+      player.studying = true;
+      player.studyingSince = now;
+      player.vel = [0, 0];
+      player.animState = 'idle';
+      player.pendingContagion = null;
+      this.knockbackVel.delete(id);
+      this.bumpVibe(1);
+    } else {
+      const back = this.studyReturnPos.get(id);
+      player.studying = false;
+      player.studyingSince = undefined;
+      this.studyReturnPos.delete(id);
+      if (back) {
+        player.pos = [back[0], back[1], back[2]];
+      }
+      player.vel = [0, 0];
+      player.animState = 'idle';
+      this.refreshStudyHub();
+    }
+  }
+
+  /** Test helper for solo users: add 2 more studying bots; when all bots study, release them all. */
+  public toggleBotsStudy(nowMs?: number): void {
+    const now = this.resolveNow(nowMs);
+    const bots = Array.from(this.players.values()).filter((p) => p.isBot);
+    const idle = bots.filter((b) => !b.studying);
+    if (idle.length === 0) {
+      for (const b of bots) this.setStudying(b.id, false, now);
+      return;
+    }
+    for (const b of idle.slice(0, STUDY_MAX_BOTS_PER_TOGGLE)) {
+      this.setStudying(b.id, true, now);
+    }
+  }
+
+  private stepStudy(dtSec: number, nowMs: number): void {
+    if (!this.studyHub) return;
+    const studiers = this.getStudiers();
+    if (studiers.length === 0) {
+      this.studyHub = null;
+      return;
+    }
+    const k = dtSec > 0 ? 1 - Math.exp(-STUDY_RISE_RATE * dtSec) : 1;
+    for (let i = 0; i < studiers.length; i++) {
+      const p = studiers[i];
+      const slot = computeStudySlot(i, this.studyHub, nowMs);
+      p.pos[0] += (slot[0] - p.pos[0]) * k;
+      p.pos[1] += (slot[1] - p.pos[1]) * k;
+      p.pos[2] += (slot[2] - p.pos[2]) * k;
+      p.vel = [0, 0];
+      if (nowMs >= p.actionUntil) p.animState = 'idle';
     }
   }
 
@@ -699,8 +824,9 @@ export class RoomSimulation {
     this.combineOffers = this.combineOffers.filter((o) => nowMs < o.expiresAt);
     this.stickers = this.stickers.filter((s) => nowMs < s.expiresAt);
 
-    // 2. Step bot movement
+    // 2. Step bot movement + lift/gather everyone who is studying
     this.stepBots(clampedDt, nowMs);
+    this.stepStudy(clampedDt, nowMs);
 
     // 3. Apply knockback velocity & spatial-hash circle-circle collision detection
     this.stepKnockback(clampedDt);
@@ -759,6 +885,7 @@ export class RoomSimulation {
           }
         : null,
       combineOffers: this.combineOffers.map((o) => ({ ...o })),
+      studyHub: this.studyHub ? [this.studyHub[0], this.studyHub[1], this.studyHub[2]] : null,
     };
   }
 
@@ -848,7 +975,7 @@ export class RoomSimulation {
     if (dtSec <= 0) return;
 
     for (const player of this.players.values()) {
-      if (!player.isBot) continue;
+      if (!player.isBot || player.studying) continue;
       let meta = this.botMeta.get(player.id);
       if (!meta) {
         meta = {
@@ -901,7 +1028,7 @@ export class RoomSimulation {
 
     for (const [id, vel] of this.knockbackVel.entries()) {
       const player = this.players.get(id);
-      if (!player) {
+      if (!player || player.studying) {
         this.knockbackVel.delete(id);
         continue;
       }
@@ -922,6 +1049,7 @@ export class RoomSimulation {
     const grid = new Map<string, SpiritPlayerState[]>();
 
     for (const player of this.players.values()) {
+      if (player.studying) continue;
       const cx = Math.floor(player.pos[0] / SPATIAL_GRID_CELL_SIZE);
       const cz = Math.floor(player.pos[2] / SPATIAL_GRID_CELL_SIZE);
       const key = `${cx},${cz}`;
@@ -934,6 +1062,7 @@ export class RoomSimulation {
     }
 
     for (const a of this.players.values()) {
+      if (a.studying) continue;
       const cx = Math.floor(a.pos[0] / SPATIAL_GRID_CELL_SIZE);
       const cz = Math.floor(a.pos[2] / SPATIAL_GRID_CELL_SIZE);
 
@@ -1120,6 +1249,7 @@ export class RoomSimulation {
       }
 
       for (const player of this.players.values()) {
+        if (player.studying) continue;
         const dist = Math.hypot(
           player.pos[0] - this.microEvent.pos[0],
           player.pos[2] - this.microEvent.pos[2],
@@ -1161,6 +1291,7 @@ export class RoomSimulation {
     let disagree = 0;
 
     for (const player of this.players.values()) {
+      if (player.studying) continue;
       const dx = player.pos[0] - cx;
       const dz = player.pos[2] - cz;
       if (dx * dx + dz * dz <= rSq) {

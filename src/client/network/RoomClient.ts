@@ -526,8 +526,17 @@ export class RoomClient {
     this.sendWsMessage({ type: 'spawn_micro_event' });
   }
 
+  public setStudying(studying: boolean): void {
+    if (this.sandbox && this.playerId) {
+      this.sandbox.setStudying(this.playerId, studying);
+      this.emitSandboxUpdate();
+      return;
+    }
+    this.sendWsMessage({ type: 'set_studying', studying });
+  }
+
   public botControl(
-    action: 'spawn' | 'clear' | 'domino' | 'combo',
+    action: 'spawn' | 'clear' | 'domino' | 'combo' | 'study',
     count?: number
   ): void {
     if (this.sandbox) {
@@ -539,6 +548,8 @@ export class RoomClient {
         this.sandbox.triggerBotDomino();
       } else if (action === 'combo') {
         this.sandbox.triggerBotCombo();
+      } else if (action === 'study') {
+        this.sandbox.toggleBotsStudy();
       }
       this.emitSandboxUpdate();
       return;

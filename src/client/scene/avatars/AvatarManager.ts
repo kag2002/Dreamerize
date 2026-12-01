@@ -11,6 +11,7 @@ import {
   SignatureVfxType,
   SpiritPlayerState,
 } from '../../../shared/types/multiplayer';
+import { computeStudyAuraPower } from '../../../shared/simulation/RoomSimulation';
 import { ISpace } from '../ISpace';
 import { CameraController } from '../camera/CameraController';
 import { PixelAvatarEntity } from './PixelAvatarEntity';
@@ -77,6 +78,9 @@ export class AvatarManager {
     expiresAt: number;
     nextPulseAt: number;
   } | null = null;
+  private studyAuraAcc = 0;
+  private studyRingAt = 0;
+  private readonly tmpStudyCenter = new THREE.Vector3();
 
   // Keyboard state
   private inputBlocked = false;
@@ -554,6 +558,22 @@ export class AvatarManager {
     const localState = localEntity?.getPlayerState();
     const camMode = this.cameraController?.mode;
 
+    if (camMode === 'focus_window') {
+      this.localVelX = 0;
+      this.localVelZ = 0;
+      this.localVelY = 0;
+      this.clearMovementKeys();
+      this.localAnimState = 'idle';
+      this.localInitialized = true;
+      localEntity?.setVisible(false);
+      localEntity?.setLocalPose(
+        [this.localPos.x, this.localPos.y, this.localPos.z],
+        this.localFacing,
+        this.localAnimState
+      );
+      return;
+    }
+
     if (camMode === 'first_person') {
       // In FPV, FPVController moves the camera; mirror camera position (preserving altitude) and hide local billboard
       const gy = this.safeGroundHeight(this.camera.position.x, this.camera.position.z, 0);
@@ -839,10 +859,98 @@ export class AvatarManager {
       }
     }
 
+    this.updateStudyAuras(dt, elapsedTime, nowMs);
+
     this.vfxSystem.update(dt, elapsedTime, this.camera);
 
     if (!options?.skipProjection) {
       this.projectBubbles();
+    }
+  }
+
+  /** Number of players currently locked in studying (drives the crowd aura power). */
+  public getStudierCount(): number {
+    let n = 0;
+    for (const entity of this.entities.values()) {
+      if (entity.getPlayerState().studying) n += 1;
+    }
+    return n;
+  }
+
+  /**
+   * Emits ONE single unified Super-Saiyan aura enveloping all floating studiers together:
+   * soft cosmic circle + sparkling starfield + jagged lightning + rising flames.
+   */
+  private updateStudyAuras(dt: number, elapsedTime: number, nowMs: number): void {
+    let count = 0;
+    let sx = 0;
+    let sy = 0;
+    let sz = 0;
+    let maxStudySec = 0;
+    const nowWallMs = Date.now();
+    for (const entity of this.entities.values()) {
+      const st = entity.getPlayerState();
+      if (!st.studying) continue;
+      const p = entity.getPosition();
+      sx += p.x;
+      sy += p.y;
+      sz += p.z;
+      count += 1;
+      if (st.studyingSince) {
+        const sec = Math.max(0, (nowWallMs - st.studyingSince) / 1000);
+        if (sec > maxStudySec) maxStudySec = sec;
+      }
+    }
+
+    if (count === 0) {
+      this.studyAuraAcc = 0;
+      this.studyRingAt = 0;
+      this.vfxSystem.syncStudyDomain(false, this.tmpStudyCenter, 1.5, 0, 0, elapsedTime, this.camera);
+      return;
+    }
+
+    // Keep the inside-window view unobstructed while everyone outside sees the unified cosmic domain
+    if (this.cameraController?.mode === 'focus_window') {
+      this.vfxSystem.syncStudyDomain(false, this.tmpStudyCenter, 1.5, 0, 0, elapsedTime, this.camera);
+      return;
+    }
+
+    this.tmpStudyCenter.set(sx / count, sy / count, sz / count);
+
+    let maxHorizDist = 0;
+    for (const entity of this.entities.values()) {
+      if (!entity.getPlayerState().studying) continue;
+      const p = entity.getPosition();
+      const d = Math.hypot(p.x - this.tmpStudyCenter.x, p.z - this.tmpStudyCenter.z);
+      if (d > maxHorizDist) maxHorizDist = d;
+    }
+    const groupRadius = Math.max(1.55, maxHorizDist + 1.45);
+    // Combine crowd power + study duration escalation
+    const timeBonus = Math.min(0.65, maxStudySec / 90);
+    const power = Math.min(2.6, computeStudyAuraPower(count) + timeBonus);
+
+    this.vfxSystem.syncStudyDomain(
+      true,
+      this.tmpStudyCenter,
+      groupRadius,
+      count,
+      maxStudySec,
+      elapsedTime,
+      this.camera
+    );
+
+    const rate = 18 + power * 24 + count * 3;
+    this.studyAuraAcc += dt * rate;
+    const flames = Math.min(10, Math.floor(this.studyAuraAcc));
+    this.studyAuraAcc -= Math.floor(this.studyAuraAcc);
+
+    if (flames > 0) {
+      this.vfxSystem.emitStudyAura(this.tmpStudyCenter, power, flames, groupRadius, count);
+    }
+    const ringGap = Math.max(420, 1150 - power * 320);
+    if (nowMs - this.studyRingAt >= ringGap) {
+      this.studyRingAt = nowMs;
+      this.vfxSystem.pulseStudyRing(this.tmpStudyCenter, power, groupRadius);
     }
   }
 
@@ -865,7 +973,10 @@ export class AvatarManager {
     this.camera.updateMatrixWorld();
     this.camera.getWorldDirection(this.tmpCamForward);
 
-    const refPos = this.localInitialized ? this.localPos : this.camera.position;
+    const refPos =
+      this.cameraController?.mode === 'focus_window' || !this.localInitialized
+        ? this.camera.position
+        : this.localPos;
     const bubbles = this.projectedBubbles;
     bubbles.length = 0;
     let poolIdx = 0;
@@ -888,8 +999,12 @@ export class AvatarManager {
       }
       poolIdx += 1;
 
-      // Hide local bubble in first-person if entity itself is hidden
-      if (entity.isLocal && this.cameraController?.mode === 'first_person') {
+      // Hide local bubble in first-person or focus_window if entity itself is hidden
+      if (
+        entity.isLocal &&
+        (this.cameraController?.mode === 'first_person' ||
+          this.cameraController?.mode === 'focus_window')
+      ) {
         entry.playerId = player.id;
         entry.screenX = -9999;
         entry.screenY = -9999;

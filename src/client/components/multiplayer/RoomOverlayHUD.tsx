@@ -8,6 +8,7 @@ import {
   Copy,
   Eye,
   Layers,
+  Lock,
   LogOut,
   Send,
   Sparkles,
@@ -102,6 +103,7 @@ export interface RoomOverlayHUDProps {
   ) => void;
   onBotControl: (action: 'spawn' | 'clear' | 'domino' | 'combo', count?: number) => void;
   onSpawnMicroEvent: () => void;
+  onEnterFocusWindow?: () => void;
 }
 
 const HUD_KEYFRAMES = `
@@ -169,6 +171,7 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
   onToggleVotingZone,
   onBotControl,
   onSpawnMicroEvent,
+  onEnterFocusWindow,
 }) => {
   const t = ROOM_DICTIONARY[locale];
   const [clockText, setClockText] = useState<string>(() => formatClock(new Date()));
@@ -801,6 +804,7 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
         onToggleVotingZone={onToggleVotingZone}
         onBotControl={onBotControl}
         onSpawnMicroEvent={onSpawnMicroEvent}
+        onEnterFocusWindow={onEnterFocusWindow}
       />
 
       {/* Minimalist Bottom Floating Dock */}
@@ -1235,6 +1239,41 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
             onReturnFocus={onReturnFocus}
             testId="dock-tab-botLab"
           />
+
+          {onEnterFocusWindow && (
+            <button
+              type="button"
+              data-testid="dock-focus-lock-btn"
+              title={t.hud.focusLockBtn}
+              aria-label={t.hud.focusLockBtn}
+              onKeyDown={preventSpaceClick}
+              onClick={(e) => {
+                e.currentTarget.blur();
+                setActiveDockTab(null);
+                setDiscoveryOpen(false);
+                setQuickTrayOpen(false);
+                onUiSelect?.();
+                onEnterFocusWindow();
+              }}
+              style={{
+                padding: '0.38rem 0.56rem',
+                borderRadius: '11px',
+                border: '1px solid rgba(129, 140, 248, 0.54)',
+                background: 'rgba(99, 102, 241, 0.22)',
+                color: '#e0e7ff',
+                fontSize: '0.73rem',
+                fontWeight: 700,
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.26rem',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              <Lock size={13} />
+              <span>{t.hud.focusLockBtn}</span>
+            </button>
+          )}
 
           <button
             type="button"

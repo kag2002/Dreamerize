@@ -106,6 +106,8 @@ export class PixelAvatarEntity {
   private readonly rootGroup = new THREE.Group();
   private readonly spriteMesh: THREE.Mesh;
   private readonly spriteMat: THREE.MeshBasicMaterial;
+  private readonly studyRimMesh: THREE.Mesh;
+  private readonly studyRimMat: THREE.MeshBasicMaterial;
   private readonly shadowMesh: THREE.Mesh;
   private readonly shadowMat: THREE.MeshBasicMaterial;
   private readonly auraMesh: THREE.Mesh;
@@ -163,6 +165,21 @@ export class PixelAvatarEntity {
     });
     this.spriteMesh = new THREE.Mesh(this.assets.spriteGeo, this.spriteMat);
     this.spriteMesh.frustumCulled = false;
+
+    // Silhouette-hugging additive rim glow for studying power-up (SSJ God / SSJ2 style)
+    this.studyRimMat = new THREE.MeshBasicMaterial({
+      map: tex,
+      color: 0xfde047,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    this.studyRimMesh = new THREE.Mesh(this.assets.spriteGeo, this.studyRimMat);
+    this.studyRimMesh.position.set(0, -0.02, -0.04);
+    this.studyRimMesh.visible = false;
+    this.spriteMesh.add(this.studyRimMesh);
 
     this.shadowMat = new THREE.MeshBasicMaterial({
       map: this.assets.shadowTex,
@@ -541,6 +558,8 @@ export class PixelAvatarEntity {
       this.currentFrame = nextFrame;
       this.spriteMat.map = targetTex;
       this.spriteMat.needsUpdate = true;
+      this.studyRimMat.map = targetTex;
+      this.studyRimMat.needsUpdate = true;
     }
 
     // Ground & altitude tracking for aerial bob/tilt and grounded contact shadow
@@ -569,8 +588,48 @@ export class PixelAvatarEntity {
         Math.sin(elapsedTime * mountSpec.flightBobFreq) * 0.03;
     }
 
+    // Progressive study power-up: rim glow (SSJ God) -> intensifying Ki vibration & electric shift (SSJ2)
+    let studyVibX = 0;
+    let studyVibY = 0;
+    if (this.state.studying && this.rootGroup.visible) {
+      const studySec = this.state.studyingSince
+        ? Math.max(0, (Date.now() - this.state.studyingSince) / 1000)
+        : 0;
+      const charge01 = THREE.MathUtils.clamp(studySec / 90, 0, 1);
+      const pulseFreq = 4.5 + charge01 * 18.0;
+      const pulseWave = 0.5 + 0.5 * Math.sin(elapsedTime * pulseFreq);
+
+      // Escalating vibration frequency & amplitude as study duration grows
+      const vibFreq = 16 + charge01 * 40;
+      const vibAmp = 0.008 + charge01 * 0.05;
+      studyVibX = Math.sin(elapsedTime * vibFreq) * vibAmp;
+      studyVibY = Math.cos(elapsedTime * (vibFreq * 1.27)) * vibAmp * 0.72;
+
+      this.studyRimMesh.visible = true;
+      const rimScale = 1.15 + charge01 * 0.1 + pulseWave * (0.04 + charge01 * 0.05);
+      this.studyRimMesh.scale.set(rimScale, rimScale, 1);
+      this.studyRimMat.opacity = 0.42 + charge01 * 0.42 + pulseWave * 0.16;
+
+      if (studySec < 12) {
+        // Stage 1: SSJ God crimson-rose / golden awakening rim
+        this.studyRimMat.color.setHex(pulseWave > 0.5 ? 0xfb7185 : 0xfbbf24);
+      } else if (studySec < 40) {
+        // Stage 2: Super Saiyan blazing golden Ki
+        this.studyRimMat.color.setHex(pulseWave > 0.4 ? 0xfde047 : 0xfbbf24);
+      } else {
+        // Stage 3+: Super Saiyan 2 / Ultra electric cyan-white + blazing gold flash
+        this.studyRimMat.color.setHex(pulseWave > 0.55 ? 0x7dd3fc : 0xfde047);
+      }
+    } else {
+      this.studyRimMesh.visible = false;
+    }
+
     // Position root group & billboard around Y axis toward camera
-    this.rootGroup.position.set(this.worldPos.x, this.worldPos.y + hopY, this.worldPos.z);
+    this.rootGroup.position.set(
+      this.worldPos.x + studyVibX,
+      this.worldPos.y + hopY + studyVibY,
+      this.worldPos.z
+    );
     const dx = camera.position.x - this.worldPos.x;
     const dz = camera.position.z - this.worldPos.z;
     this.rootGroup.rotation.set(0, Math.atan2(dx, dz), 0);
@@ -626,6 +685,7 @@ export class PixelAvatarEntity {
     this.scene.remove(this.shadowMesh);
     this.scene.remove(this.auraMesh);
     this.spriteMat.dispose();
+    this.studyRimMat.dispose();
     this.shadowMat.dispose();
     this.auraMat.dispose();
     releaseSharedAssets();

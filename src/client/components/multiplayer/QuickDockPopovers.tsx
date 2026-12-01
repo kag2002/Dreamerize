@@ -64,6 +64,7 @@ export interface QuickDockPopoversProps {
   ) => void;
   onBotControl: (action: 'spawn' | 'clear' | 'domino' | 'combo', count?: number) => void;
   onSpawnMicroEvent: () => void;
+  onEnterFocusWindow?: () => void;
 }
 
 const STICKER_BADGE: Record<StickerId, string> = {
@@ -102,6 +103,7 @@ export const QuickDockPopovers: React.FC<QuickDockPopoversProps> = ({
   onToggleVotingZone,
   onBotControl,
   onSpawnMicroEvent,
+  onEnterFocusWindow,
 }) => {
   const t = ROOM_DICTIONARY[locale];
   const statusInputRef = useRef<HTMLInputElement | null>(null);
@@ -649,6 +651,37 @@ export const QuickDockPopovers: React.FC<QuickDockPopoversProps> = ({
                   finishAction(false);
                 }}
               />
+              {onEnterFocusWindow && (
+                <button
+                  type="button"
+                  data-testid="scamper-focus-lock-btn"
+                  onKeyDown={preventSpaceClick}
+                  onClick={() => {
+                    onEnterFocusWindow();
+                    finishAction(true);
+                  }}
+                  style={{
+                    marginTop: '0.12rem',
+                    padding: '0.45rem 0.62rem',
+                    borderRadius: '9px',
+                    border: '1px solid rgba(129, 140, 248, 0.5)',
+                    background: 'rgba(99, 102, 241, 0.2)',
+                    color: '#e0e7ff',
+                    fontSize: '0.74rem',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    textAlign: 'left',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '0.14rem',
+                  }}
+                >
+                  <span>{t.focusWindow.scamperTitle}</span>
+                  <span style={{ fontSize: '0.64rem', fontWeight: 500, color: '#c7d2fe', lineHeight: 1.3 }}>
+                    {t.focusWindow.scamperDesc}
+                  </span>
+                </button>
+              )}
             </div>
 
             {/* Poll Topic & Choice Labels Composer */}

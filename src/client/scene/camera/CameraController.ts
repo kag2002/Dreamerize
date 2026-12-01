@@ -36,6 +36,19 @@ export class CameraController implements ICameraController<ISpace> {
   private thirdPersonPitch = 0.28;
   private thirdPersonDist = 9.5;
   private readonly thirdPersonDesiredPos = new THREE.Vector3();
+  private focusReady = false;
+  private readonly focusAnchor = new THREE.Vector3();
+  private readonly focusTarget = new THREE.Vector3();
+  private focusYaw = 0;
+  private focusPitch = -0.4;
+  private focusRoll = -0.055;
+  private focusHomeYaw = 0;
+  private focusHomePitch = -0.4;
+  private focusElevation = 0;
+  public readonly focusMinPitch = -1.25;
+  public readonly focusMaxPitch = 0.6;
+  public readonly focusMinElevation = -6;
+  public readonly focusMaxElevation = 22;
   public readonly autoPanSpeed: number = 0.35;
   public defaultTransitionDuration: number;
   public onModeChange?: (mode: CameraMode) => void;
@@ -65,6 +78,10 @@ export class CameraController implements ICameraController<ISpace> {
 
     this.fpvController.onLookInput = (dx, dy, _source, sensitivity) => {
       if (this.transitionCoordinator.isActive()) {
+        return true;
+      }
+      if (this.currentMode === 'focus_window') {
+        this.applyFocusLook(dx, dy, sensitivity);
         return true;
       }
       if (this.currentMode === 'auto_wander') {
@@ -126,6 +143,7 @@ export class CameraController implements ICameraController<ISpace> {
   }
 
   public setAutoPan360(enabled: boolean): void {
+    if (this.currentMode === 'focus_window' && enabled) return;
     if (this.autoPanActive === enabled) return;
     this.autoPanActive = enabled;
     this.onAutoPanChange?.(enabled);
@@ -160,6 +178,13 @@ export class CameraController implements ICameraController<ISpace> {
   }
 
   public nudgeElevation(deltaMeters: number, space?: ISpace): void {
+    if (this.currentMode === 'focus_window') {
+      this.focusElevation = Math.max(
+        this.focusMinElevation,
+        Math.min(this.focusMaxElevation, this.focusElevation + deltaMeters)
+      );
+      return;
+    }
     if (this.currentMode === 'auto_wander') {
       this.wanderController.adjustAltitudeOffset(deltaMeters);
     } else {
@@ -168,6 +193,7 @@ export class CameraController implements ICameraController<ISpace> {
   }
 
   public resetElevation(): void {
+    this.focusElevation = 0;
     this.fpvController.resetElevationOffset();
     this.wanderController.resetAltitudeOffset();
     this.wanderVerticalHoldTime = 0;
@@ -175,6 +201,7 @@ export class CameraController implements ICameraController<ISpace> {
   }
 
   public getElevationOffset(): number {
+    if (this.currentMode === 'focus_window') return this.focusElevation;
     return this.currentMode === 'auto_wander'
       ? this.wanderController.getAltitudeOffset()
       : this.fpvController.getElevationOffset();
@@ -228,9 +255,107 @@ export class CameraController implements ICameraController<ISpace> {
     return this.thirdPersonYaw;
   }
 
-  public zoomThirdPerson(delta: number): void {
-    if (!Number.isFinite(delta) || delta === 0) return;
-    this.thirdPersonDist = Math.max(4.0, Math.min(22.0, this.thirdPersonDist + delta));
+  /**
+   * Initializes the focus-window perch: anchor position + initial yaw/pitch aimed at `lookAt`
+   * plus the meme Dutch-tilt roll. The user may then free-look around the anchor.
+   */
+  public setFocusWindowPose(
+    position: THREE.Vector3,
+    lookAt: THREE.Vector3,
+    roll: number = -0.055
+  ): void {
+    const dx = lookAt.x - position.x;
+    const dy = lookAt.y - position.y;
+    const dz = lookAt.z - position.z;
+    const horiz = Math.hypot(dx, dz);
+    const yaw = horiz > 1e-4 ? Math.atan2(-dx, -dz) : this.camera.rotation.y;
+    const pitch = Math.max(
+      this.focusMinPitch,
+      Math.min(this.focusMaxPitch, Math.atan2(dy, Math.max(0.001, horiz)))
+    );
+
+    this.focusAnchor.copy(position);
+    this.focusTarget.copy(position);
+    this.focusYaw = yaw;
+    this.focusPitch = pitch;
+    this.focusHomeYaw = yaw;
+    this.focusHomePitch = pitch;
+    this.focusRoll = roll;
+    this.focusElevation = 0;
+    this.focusReady = true;
+
+    if (this.currentMode === 'focus_window' && !this.transitionCoordinator.isActive()) {
+      this.applyFocusPose(true, 0);
+    }
+  }
+
+  /**
+   * Moves the perch anchor (e.g. follows the server-driven floating slot of the local studier).
+   * Camera glides toward it in update(); pass snap=true to jump immediately.
+   */
+  public setFocusAnchor(position: THREE.Vector3, snap = false): void {
+    this.focusAnchor.copy(position);
+    if (!this.focusReady) {
+      this.focusReady = true;
+      this.focusTarget.copy(position);
+    }
+    if (snap) {
+      this.focusTarget.copy(position);
+      if (this.currentMode === 'focus_window' && !this.transitionCoordinator.isActive()) {
+        this.applyFocusPose(true, 0);
+      }
+    }
+  }
+
+  public resetFocusView(): void {
+    this.focusYaw = this.focusHomeYaw;
+    this.focusPitch = this.focusHomePitch;
+    this.focusElevation = 0;
+  }
+
+  public getFocusWindowPose(): CameraPose | null {
+    if (!this.focusReady) return null;
+    return this.computeFocusPose();
+  }
+
+  private computeFocusPose(): CameraPose {
+    return {
+      position: new THREE.Vector3(
+        this.focusTarget.x,
+        this.focusTarget.y + this.focusElevation,
+        this.focusTarget.z
+      ),
+      yaw: this.focusYaw,
+      pitch: this.focusPitch,
+      roll: this.focusRoll,
+    };
+  }
+
+  private applyFocusLook(dx: number, dy: number, sensitivity: number): void {
+    this.focusYaw -= dx * sensitivity;
+    this.focusPitch = Math.max(
+      this.focusMinPitch,
+      Math.min(this.focusMaxPitch, this.focusPitch - dy * sensitivity)
+    );
+  }
+
+  private applyFocusPose(snap: boolean, dt: number): void {
+    if (snap) {
+      this.focusTarget.copy(this.focusAnchor);
+    } else {
+      const k = 1 - Math.exp(-5.0 * Math.max(0.001, dt));
+      this.focusTarget.lerp(this.focusAnchor, k);
+    }
+    const desiredY = this.focusTarget.y + this.focusElevation;
+    if (snap) {
+      this.camera.position.set(this.focusTarget.x, desiredY, this.focusTarget.z);
+    } else {
+      const k = 1 - Math.exp(-9.0 * Math.max(0.001, dt));
+      this.camera.position.x += (this.focusTarget.x - this.camera.position.x) * k;
+      this.camera.position.y += (desiredY - this.camera.position.y) * k;
+      this.camera.position.z += (this.focusTarget.z - this.camera.position.z) * k;
+    }
+    this.camera.rotation.set(this.focusPitch, this.focusYaw, this.focusRoll, 'YXZ');
   }
 
   private computeThirdPersonDesiredPosition(
@@ -386,7 +511,9 @@ export class CameraController implements ICameraController<ISpace> {
   public onMouseMove(e: { movementX?: number; movementY?: number }): void {
     const dx = e.movementX ?? 0;
     const dy = e.movementY ?? 0;
-    if (this.currentMode === 'auto_wander') {
+    if (this.currentMode === 'focus_window') {
+      this.applyFocusLook(dx, dy, this.fpvController.mouseSensitivity);
+    } else if (this.currentMode === 'auto_wander') {
       this.wanderController.applyLookDelta(dx, dy, this.fpvController.mouseSensitivity);
     } else if (this.currentMode === 'third_person') {
       this.thirdPersonYaw -= dx * this.fpvController.mouseSensitivity;
@@ -400,7 +527,9 @@ export class CameraController implements ICameraController<ISpace> {
   }
 
   public setPitch(pitch: number): void {
-    if (this.currentMode === 'auto_wander') {
+    if (this.currentMode === 'focus_window') {
+      this.focusPitch = Math.max(this.focusMinPitch, Math.min(this.focusMaxPitch, pitch));
+    } else if (this.currentMode === 'auto_wander') {
       const clamped = Math.max(
         this.wanderController.minPitch,
         Math.min(this.wanderController.maxPitch, pitch)
@@ -416,7 +545,7 @@ export class CameraController implements ICameraController<ISpace> {
 
   /**
    * Switches camera mode with a seamless quintic smootherstep transition.
-   * @param targetMode 'first_person' | 'auto_wander' | 'third_person'
+   * @param targetMode 'first_person' | 'auto_wander' | 'third_person' | 'focus_window'
    * @param duration Transition duration in seconds (default 2.0s)
    */
   public setMode(targetMode: CameraMode, duration: number = this.defaultTransitionDuration): void {
@@ -433,7 +562,11 @@ export class CameraController implements ICameraController<ISpace> {
     this.wanderVerticalHoldTime = 0;
     this.wanderVerticalBoost = 1.0;
     this.fpvController.touchFullZoneLook =
-      targetMode === 'auto_wander' || targetMode === 'third_person';
+      targetMode === 'auto_wander' || targetMode === 'third_person' || targetMode === 'focus_window';
+
+    if (targetMode === 'focus_window' && this.autoPanActive) {
+      this.setAutoPan360(false);
+    }
 
     if (targetMode === 'third_person' && previousMode !== 'third_person') {
       this.thirdPersonYaw = this.camera.rotation.y;
@@ -447,11 +580,27 @@ export class CameraController implements ICameraController<ISpace> {
       this.wanderController.resetLookOffset();
       this.fpvController.unlock();
       this.fpvController.clearMotionAndLookState();
-      if (targetMode === 'first_person') {
+      if (targetMode === 'focus_window') {
+        if (!this.focusReady) {
+          this.setFocusWindowPose(
+            new THREE.Vector3(
+              this.camera.position.x,
+              this.camera.position.y + 8,
+              this.camera.position.z + 10
+            ),
+            this.camera.position.clone(),
+            -0.055
+          );
+        }
+        this.applyFocusPose(true, 0);
+      } else if (targetMode === 'first_person') {
+        this.camera.rotation.z = 0;
         this.fpvController.syncFromCamera();
       } else if (targetMode === 'third_person') {
+        this.camera.rotation.z = 0;
         this.updateThirdPersonCamera(1.0, undefined, true);
       } else {
+        this.camera.rotation.z = 0;
         this.wanderController.syncFromCamera();
       }
       this.onModeChange?.(targetMode);
@@ -471,7 +620,23 @@ export class CameraController implements ICameraController<ISpace> {
 
     let toPose: CameraPose;
 
-    if (targetMode === 'auto_wander') {
+    if (targetMode === 'focus_window') {
+      this.fpvController.unlock();
+      this.fpvController.clearMotionAndLookState();
+      this.wanderController.resetLookOffset();
+      if (!this.focusReady) {
+        this.setFocusWindowPose(
+          new THREE.Vector3(
+            this.camera.position.x,
+            this.camera.position.y + 8,
+            this.camera.position.z + 10
+          ),
+          this.camera.position.clone(),
+          -0.055
+        );
+      }
+      toPose = this.computeFocusPose();
+    } else if (targetMode === 'auto_wander') {
       // Transition -> Auto Wander
       this.fpvController.unlock();
       this.fpvController.clearMotionAndLookState();
@@ -567,6 +732,12 @@ export class CameraController implements ICameraController<ISpace> {
 
     const dt = Math.min(deltaTime, 0.1);
 
+    if (this.currentMode === 'focus_window') {
+      this.fpvController.updateFov(deltaTime);
+      this.applyFocusPose(false, dt);
+      return;
+    }
+
     if (this.currentMode === 'first_person') {
       if (this.autoPanActive && dt > 0) {
         this.fpvController.applyYawDelta(-this.autoPanSpeed * dt);
@@ -633,6 +804,7 @@ export class CameraController implements ICameraController<ISpace> {
     this.wanderVerticalHoldTime = 0;
     this.wanderVerticalBoost = 1.0;
     this.thirdPersonTarget = null;
+    this.focusReady = false;
     this.transitionCoordinator.cancel();
     this.onLockChange = undefined;
     this.onDragChange = undefined;

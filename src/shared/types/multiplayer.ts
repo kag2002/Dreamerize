@@ -333,6 +333,9 @@ export interface SpiritPlayerState {
   activeChat?: ActiveChatState | null;
   activeInteraction?: ActiveInteractionState | null;
   pendingContagion?: ContagionPendingState | null;
+  /** True while the player is "locked in studying": lifted into the sky hub, aura-charged. */
+  studying?: boolean;
+  studyingSince?: number;
   joinedAt: number;
 }
 
@@ -399,6 +402,8 @@ export interface RoomStateSnapshot {
   stickers: FloorSticker[];
   microEvent: ActiveMicroEvent | null;
   combineOffers: CombineOffer[];
+  /** Sky gathering point of everyone currently studying (null when nobody studies). */
+  studyHub?: [number, number, number] | null;
 }
 
 export interface RoomSummary {
@@ -825,8 +830,12 @@ export const ClientMessageSchema = z.discriminatedUnion('type', [
     type: z.literal('spawn_micro_event'),
   }),
   z.object({
+    type: z.literal('set_studying'),
+    studying: z.boolean(),
+  }),
+  z.object({
     type: z.literal('bot_control'),
-    action: z.enum(['spawn', 'clear', 'domino', 'combo']),
+    action: z.enum(['spawn', 'clear', 'domino', 'combo', 'study']),
     count: z.number().int().min(1).max(12).optional(),
   }),
   z.object({

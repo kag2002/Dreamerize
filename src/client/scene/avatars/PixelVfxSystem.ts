@@ -225,6 +225,24 @@ export class PixelVfxSystem implements VfxEmitterApi {
   private activeMicroKind: ActiveMicroEvent['kind'] | null = null;
   private microGroundY = 0;
 
+  // Unified Sky Study Domain (soft blurred cosmic aura circle + interior starlight + SSJ2 lightning bolts)
+  private readonly studyDomainGroup = new THREE.Group();
+  private readonly studyHaloMesh: THREE.Mesh;
+  private readonly studyHaloMat: THREE.MeshBasicMaterial;
+  private readonly studyHaloTex: THREE.CanvasTexture;
+  private readonly studyStarPoints: THREE.Points;
+  private readonly studyStarGeo: THREE.BufferGeometry;
+  private readonly studyStarMat: THREE.PointsMaterial;
+  private readonly studyBolts: Array<{
+    line: THREE.Line;
+    geo: THREE.BufferGeometry;
+    mat: THREE.LineBasicMaterial;
+    positions: Float32Array;
+    nextFlashAt: number;
+    flashUntil: number;
+  }> = [];
+  private readonly studyDomainDisposables: Array<{ dispose: () => void }> = [];
+
   private serverClockOffsetMs = 0;
   private disposed = false;
 
@@ -341,6 +359,120 @@ export class PixelVfxSystem implements VfxEmitterApi {
     this.microGroup.visible = false;
     this.rootGroup.add(this.microGroup);
     this.votingDisposables.push(microGeo);
+
+    // Build Unified Sky Study Domain (soft misty halo + sparkling interior starfield + SSJ2 lightning bolts)
+    this.studyHaloTex = this.createStudyHaloTexture();
+    const studyHaloGeo = new THREE.PlaneGeometry(2.5, 2.5);
+    this.studyHaloMat = new THREE.MeshBasicMaterial({
+      map: this.studyHaloTex,
+      color: 0xfde68a,
+      transparent: true,
+      opacity: 0.72,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    this.studyHaloMesh = new THREE.Mesh(studyHaloGeo, this.studyHaloMat);
+    this.studyHaloMesh.renderOrder = 3;
+    this.studyDomainGroup.add(this.studyHaloMesh);
+    this.studyDomainDisposables.push(studyHaloGeo, this.studyHaloMat, this.studyHaloTex);
+
+    // Pre-allocated interior sparkling starfield (110 stars inside unit sphere)
+    const starCount = 110;
+    const starPositions = new Float32Array(starCount * 3);
+    const starColors = new Float32Array(starCount * 3);
+    const starPalette = [
+      new THREE.Color(0xfff7ae), // warm starlight gold
+      new THREE.Color(0xbae6fd), // electric cyan
+      new THREE.Color(0xe9d5ff), // cosmic violet
+      new THREE.Color(0xffffff), // pure white twinkle
+    ];
+    for (let i = 0; i < starCount; i++) {
+      // Golden-spiral distribution inside unit sphere
+      const u = (i + 0.5) / starCount;
+      const phi = Math.acos(1 - 2 * u);
+      const theta = i * 2.39996323;
+      const r = 0.22 + 0.74 * Math.cbrt(((i * 37) % 100) / 100);
+      starPositions[i * 3] = Math.sin(phi) * Math.cos(theta) * r;
+      starPositions[i * 3 + 1] = Math.cos(phi) * r * 0.78;
+      starPositions[i * 3 + 2] = Math.sin(phi) * Math.sin(theta) * r;
+      const c = starPalette[i % starPalette.length];
+      starColors[i * 3] = c.r;
+      starColors[i * 3 + 1] = c.g;
+      starColors[i * 3 + 2] = c.b;
+    }
+    this.studyStarGeo = new THREE.BufferGeometry();
+    this.studyStarGeo.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+    this.studyStarGeo.setAttribute('color', new THREE.BufferAttribute(starColors, 3));
+    this.studyStarMat = new THREE.PointsMaterial({
+      size: 0.72,
+      map: this.glyphTextures.get('star') ?? null,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.9,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      sizeAttenuation: true,
+    });
+    this.studyStarPoints = new THREE.Points(this.studyStarGeo, this.studyStarMat);
+    this.studyStarPoints.renderOrder = 4;
+    this.studyDomainGroup.add(this.studyStarPoints);
+    this.studyDomainDisposables.push(this.studyStarGeo, this.studyStarMat);
+
+    // 6 pre-allocated jagged SSJ2 lightning bolts around the group perimeter
+    const boltVerts = 7;
+    for (let b = 0; b < 6; b++) {
+      const positions = new Float32Array(boltVerts * 3);
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      const mat = new THREE.LineBasicMaterial({
+        color: b % 2 === 0 ? 0x7dd3fc : 0xffffff,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
+      const line = new THREE.Line(geo, mat);
+      line.visible = false;
+      line.renderOrder = 5;
+      this.studyDomainGroup.add(line);
+      this.studyBolts.push({
+        line,
+        geo,
+        mat,
+        positions,
+        nextFlashAt: 0,
+        flashUntil: 0,
+      });
+      this.studyDomainDisposables.push(geo, mat);
+    }
+
+    this.studyDomainGroup.visible = false;
+    this.rootGroup.add(this.studyDomainGroup);
+  }
+
+  private createStudyHaloTexture(): THREE.CanvasTexture {
+    const size = 128;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      const half = size / 2;
+      const grad = ctx.createRadialGradient(half, half, 4, half, half, half);
+      grad.addColorStop(0.0, 'rgba(139, 92, 246, 0.22)');
+      grad.addColorStop(0.45, 'rgba(96, 165, 250, 0.28)');
+      grad.addColorStop(0.72, 'rgba(253, 224, 71, 0.38)');
+      grad.addColorStop(0.84, 'rgba(255, 255, 255, 0.56)');
+      grad.addColorStop(0.93, 'rgba(125, 211, 252, 0.22)');
+      grad.addColorStop(1.0, 'rgba(125, 211, 252, 0.0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, size, size);
+    }
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.needsUpdate = true;
+    return tex;
   }
 
   private initGlyphTextures(): void {
@@ -620,6 +752,219 @@ export class PixelVfxSystem implements VfxEmitterApi {
     facing: -1 | 1
   ): void {
     emitMountEquipBurst(locomotion, pos.x, pos.y, pos.z, pos.y, facing, this);
+  }
+
+  /**
+   * Updates the single unified Sky Study Domain enveloping all floating studiers:
+   * soft blurred circular aura halo + twinkling interior starlight + SSJ2 jagged lightning bolts.
+   */
+  public syncStudyDomain(
+    visible: boolean,
+    center: THREE.Vector3,
+    groupRadius: number,
+    studierCount: number,
+    maxStudySec: number,
+    elapsedTime: number,
+    camera: THREE.Camera
+  ): void {
+    if (this.disposed) return;
+    if (!visible || studierCount <= 0) {
+      this.studyDomainGroup.visible = false;
+      return;
+    }
+
+    const baseRadius = Math.max(1.5, groupRadius);
+    const crowd01 = THREE.MathUtils.clamp((studierCount - 1) / 6, 0, 1);
+    const time01 = THREE.MathUtils.clamp(maxStudySec / 75, 0, 1);
+    const intensity = Math.min(1, crowd01 * 0.6 + time01 * 0.65 + 0.18);
+
+    this.studyDomainGroup.visible = true;
+    this.studyDomainGroup.position.set(center.x, center.y + 0.6, center.z);
+
+    // 1. Soft blurred glowing circle enveloping the whole group
+    this.studyHaloMesh.quaternion.copy(camera.quaternion);
+    const haloPulse = 1.0 + Math.sin(elapsedTime * (2.6 + intensity * 4.5)) * (0.04 + intensity * 0.04);
+    this.studyHaloMesh.scale.setScalar(baseRadius * 1.18 * haloPulse);
+    this.studyHaloMat.opacity = 0.44 + crowd01 * 0.28 + time01 * 0.16;
+    if (intensity >= 0.72) {
+      this.studyHaloMat.color.setHex(0x93c5fd); // cosmic cyan-gold
+    } else if (intensity >= 0.38) {
+      this.studyHaloMat.color.setHex(0xfde68a); // blazing SSJ gold
+    } else {
+      this.studyHaloMat.color.setHex(0xfbcfe8); // luminous rose-gold rim
+    }
+
+    // 2. Sparkling interior starfield — scales count, size, twinkle & rotation with studierCount
+    const activeStars = Math.min(110, 26 + studierCount * 16);
+    this.studyStarGeo.setDrawRange(0, activeStars);
+    this.studyStarPoints.scale.setScalar(baseRadius * 1.08);
+    this.studyStarPoints.rotation.y = elapsedTime * (0.28 + crowd01 * 0.45);
+    this.studyStarPoints.rotation.x = Math.sin(elapsedTime * 0.4) * 0.15;
+    const twinkle = 0.75 + 0.25 * Math.sin(elapsedTime * (6.5 + crowd01 * 8.0));
+    this.studyStarMat.size = (0.55 + crowd01 * 0.55 + time01 * 0.22) * twinkle;
+    this.studyStarMat.opacity = Math.min(1.0, (0.55 + crowd01 * 0.35 + time01 * 0.12) * twinkle);
+
+    // 3. SSJ2 Jagged Lightning Bolts around perimeter (appear as study time or crowd grows)
+    const activeBoltCount =
+      studierCount >= 3 || maxStudySec >= 20
+        ? Math.min(this.studyBolts.length, 2 + Math.floor(crowd01 * 3 + time01 * 2))
+        : maxStudySec >= 8
+          ? 1
+          : 0;
+
+    for (let i = 0; i < this.studyBolts.length; i++) {
+      const bolt = this.studyBolts[i];
+      if (i >= activeBoltCount) {
+        bolt.line.visible = false;
+        continue;
+      }
+      if (elapsedTime >= bolt.nextFlashAt) {
+        // Regenerate jagged vertical/diagonal bolt along perimeter
+        const angle = Math.random() * Math.PI * 2;
+        const rBase = baseRadius * (0.78 + Math.random() * 0.36);
+        const cx = Math.cos(angle) * rBase;
+        const cz = Math.sin(angle) * rBase;
+        const height = baseRadius * (1.35 + Math.random() * 0.8);
+        const verts = bolt.positions.length / 3;
+        for (let v = 0; v < verts; v++) {
+          const frac = v / (verts - 1);
+          const jag = v === 0 || v === verts - 1 ? 0 : (Math.random() - 0.5) * (0.55 + baseRadius * 0.14);
+          const jagZ = v === 0 || v === verts - 1 ? 0 : (Math.random() - 0.5) * (0.55 + baseRadius * 0.14);
+          bolt.positions[v * 3] = cx + jag;
+          bolt.positions[v * 3 + 1] = -height * 0.45 + frac * height;
+          bolt.positions[v * 3 + 2] = cz + jagZ;
+        }
+        (bolt.geo.attributes.position as THREE.BufferAttribute).needsUpdate = true;
+        bolt.flashUntil = elapsedTime + 0.08 + Math.random() * 0.1;
+        const gap = Math.max(0.14, 0.72 - intensity * 0.48) + Math.random() * 0.35;
+        bolt.nextFlashAt = bolt.flashUntil + gap;
+      }
+
+      const isFlashing = elapsedTime < bolt.flashUntil;
+      bolt.line.visible = isFlashing;
+      if (isFlashing) {
+        bolt.mat.opacity = 0.85 + Math.random() * 0.15;
+      }
+    }
+  }
+
+  /**
+   * Single unified Super-Saiyan style study aura enveloping the entire studying group.
+   * `groupRadius` wraps all floating studiers; `power` scales with crowd size (see computeStudyAuraPower),
+   * adding crackling perimeter sparks, interior starlight and shifting flames toward electric blue-white.
+   */
+  public emitStudyAura(
+    center: THREE.Vector3,
+    power: number,
+    flameCount: number,
+    groupRadius: number = 1.6,
+    studierCount: number = 1
+  ): void {
+    if (this.disposed || power <= 0) return;
+    const electric = power >= 1.3;
+    const baseRadius = Math.max(1.2, groupRadius);
+    for (let i = 0; i < flameCount; i++) {
+      const a = Math.random() * Math.PI * 2;
+      // Concentrate flames along the outer ring enveloping the whole studying group
+      const r = baseRadius * (0.74 + Math.random() * 0.34);
+      const roll = Math.random();
+      const color = electric
+        ? roll < 0.35
+          ? 0xffffff
+          : roll < 0.7
+            ? 0x7dd3fc
+            : 0xfde047
+        : roll < 0.4
+          ? 0xfde047
+          : roll < 0.75
+            ? 0xfbbf24
+            : 0xfff7ae;
+      this.spawnParticleFlat(
+        center.x + Math.cos(a) * r,
+        center.y - 0.35 + Math.random() * 1.4,
+        center.z + Math.sin(a) * r,
+        -Math.cos(a) * 0.3,
+        2.2 + power * 2.2 + Math.random() * 1.3,
+        -Math.sin(a) * 0.3,
+        color,
+        'flame',
+        0,
+        0.55,
+        0.6 + Math.random() * 0.45,
+        0.55 + power * 0.42 + Math.min(0.45, baseRadius * 0.08),
+        0.06,
+        0,
+        true
+      );
+    }
+
+    // Interior shimmering starlight sparkles inside the misty circle (scales with studierCount)
+    const sparkleCount = Math.min(6, 1 + Math.floor(studierCount * 0.85));
+    for (let i = 0; i < sparkleCount; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const r = Math.random() * baseRadius * 0.88;
+      const sColor = i % 3 === 0 ? 0xffffff : i % 3 === 1 ? 0xbae6fd : 0xfff7ae;
+      this.spawnParticleFlat(
+        center.x + Math.cos(a) * r,
+        center.y - 0.2 + Math.random() * 2.0,
+        center.z + Math.sin(a) * r,
+        (Math.random() - 0.5) * 0.4,
+        0.45 + Math.random() * 0.85,
+        (Math.random() - 0.5) * 0.4,
+        sColor,
+        'star',
+        0,
+        1.1,
+        0.65 + Math.random() * 0.55,
+        0.3 + Math.min(0.45, studierCount * 0.06),
+        0.04,
+        2.4,
+        true
+      );
+    }
+
+    if (power >= 0.9) {
+      const sparkCount = Math.max(1, Math.round(power * 1.8));
+      for (let i = 0; i < sparkCount; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const r = baseRadius * (0.85 + Math.random() * 0.3);
+        const speed = 2.6 + power * 1.6 + Math.random() * 1.4;
+        this.spawnParticleFlat(
+          center.x + Math.cos(a) * r,
+          center.y + 0.2 + Math.random() * 1.2,
+          center.z + Math.sin(a) * r,
+          Math.cos(a) * speed,
+          1.1 + Math.random() * 2.2,
+          Math.sin(a) * speed,
+          electric ? 0xe0f2fe : 0xfef08a,
+          'spark',
+          -1.2,
+          1.5,
+          0.35 + Math.random() * 0.28,
+          0.38 + power * 0.12,
+          0.05,
+          0,
+          true
+        );
+      }
+    }
+  }
+
+  /** Single unified expanding aura shockwave ring wrapping the entire studying crowd. */
+  public pulseStudyRing(center: THREE.Vector3, power: number, groupRadius: number = 1.6): void {
+    if (this.disposed || power <= 0) return;
+    const electric = power >= 1.3;
+    const baseRadius = Math.max(1.2, groupRadius);
+    this.spawnRingFlat(
+      center.x,
+      center.y - 0.55,
+      center.z,
+      electric ? 0x7dd3fc : 0xfbbf24,
+      0.78 + power * 0.14,
+      Math.max(0.85, baseRadius * 0.74),
+      baseRadius * 1.46 + power * 0.9,
+      0.62
+    );
   }
 
   /**
@@ -1177,5 +1522,10 @@ export class PixelVfxSystem implements VfxEmitterApi {
 
     this.microSpriteMat.dispose();
     this.microHaloMat.dispose();
+    for (const d of this.studyDomainDisposables) {
+      d.dispose();
+    }
+    this.studyDomainDisposables.length = 0;
+    this.studyBolts.length = 0;
   }
 }

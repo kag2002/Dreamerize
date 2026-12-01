@@ -111,6 +111,7 @@ export interface RoomTranslations {
     flyBtn: string;
     landingBtn: string;
     mountsBtn: string;
+    focusLockBtn: string;
     controlsHint: string;
     discoveryHint: string;
     silentBadge: string;
@@ -126,6 +127,36 @@ export interface RoomTranslations {
     acceptCombine: string;
     comboBanner: Record<'deal' | 'fire' | 'rip' | 'emote', string>;
     microEventClaimed: string;
+  };
+  focusWindow: {
+    title: string;
+    subtitle: string;
+    statusSign: string;
+    startTimer: string;
+    pauseTimer: string;
+    resetTimer: string;
+    freeMode: string;
+    doneBanner: string;
+    silhouetteSquid: string;
+    silhouetteSpirit: string;
+    blindsLabel: string;
+    spawnBotsBtn: string;
+    clearBotsBtn: string;
+    unlockBtn: string;
+    lockedCamBadge: string;
+    outsideCountLabel: string;
+    scamperTitle: string;
+    scamperDesc: string;
+    freeLookHint: string;
+    heightUp: string;
+    heightDown: string;
+    zoomIn: string;
+    zoomOut: string;
+    resetView: string;
+    botsStudyBtn: string;
+    studiersLabel: string;
+    hideCamControls: string;
+    showCamControls: string;
   };
   discovery: {
     buttonLabel: string;
@@ -277,6 +308,7 @@ export const ROOM_DICTIONARY: Record<Locale, RoomTranslations> = {
       flyBtn: 'Fly',
       landingBtn: 'Flying ON',
       mountsBtn: 'Mounts',
+      focusLockBtn: 'Focus Lock',
       controlsHint: 'WASD Move • Space Jump/Fly • E Skill • Hold Q Wheel • Tab Catalog',
       discoveryHint: 'Catalog [Tab]',
       silentBadge: 'Silent Meeting',
@@ -297,6 +329,37 @@ export const ROOM_DICTIONARY: Record<Locale, RoomTranslations> = {
         emote: 'MAP EMOTE COMBO! Community Sync!',
       },
       microEventClaimed: 'claimed the Micro-Event:',
+    },
+    focusWindow: {
+      title: 'Focus Lock Mode',
+      subtitle: 'Locked indoors watching everyone play outside...',
+      statusSign: '📚 Locked in studying...',
+      startTimer: 'Start',
+      pauseTimer: 'Pause',
+      resetTimer: 'Reset',
+      freeMode: '∞',
+      doneBanner: '🎉 Focus session complete! Time to go play!',
+      silhouetteSquid: 'Meme',
+      silhouetteSpirit: 'My Spirit',
+      blindsLabel: 'Blinds',
+      spawnBotsBtn: '+5 Friends Below',
+      clearBotsBtn: 'Clear Bots',
+      unlockBtn: 'Unlock & Go Play',
+      lockedCamBadge: 'Free Look',
+      outsideCountLabel: 'playing outside',
+      scamperTitle: '🪟 Focus Lock (Meme Window)',
+      scamperDesc:
+        'Get lifted into the sky with everyone studying — the bigger the crowd, the stronger the aura. Drag to look around.',
+      freeLookHint: 'Drag = look around • Scroll = zoom',
+      heightUp: 'Rise',
+      heightDown: 'Lower',
+      zoomIn: 'Zoom in',
+      zoomOut: 'Zoom out',
+      resetView: 'Reset view',
+      botsStudyBtn: '+2 Study Buddies',
+      studiersLabel: 'studying (aura)',
+      hideCamControls: 'Hide camera controls',
+      showCamControls: 'Show camera controls',
     },
     discovery: {
       buttonLabel: 'Catalog',
@@ -722,6 +785,7 @@ export const ROOM_DICTIONARY: Record<Locale, RoomTranslations> = {
       flyBtn: 'Bay lên',
       landingBtn: 'Đang bay',
       mountsBtn: 'Đồ Cưỡi',
+      focusLockBtn: 'Nhốt Học',
       controlsHint: 'WASD Di chuyển • Space Nhảy/Bay • E Chiêu • Giữ Q Vòng xoay • Tab Kho đồ',
       discoveryHint: 'Kho đồ [Tab]',
       silentBadge: 'Họp Không Mic',
@@ -742,6 +806,37 @@ export const ROOM_DICTIONARY: Record<Locale, RoomTranslations> = {
         emote: 'COMBO EMOTE CỘNG ĐỒNG! Đồng Lòng!',
       },
       microEventClaimed: 'vừa nhặt được Sự Kiện:',
+    },
+    focusWindow: {
+      title: 'Chế Độ Tự Nhốt Học',
+      subtitle: 'Tự nhốt trong phòng nhìn mọi người nô đùa bên dưới...',
+      statusSign: '📚 Đang tự nhốt học...',
+      startTimer: 'Bắt đầu',
+      pauseTimer: 'Tạm dừng',
+      resetTimer: 'Đặt lại',
+      freeMode: '∞',
+      doneBanner: '🎉 Hoàn thành giờ học rồi! Mở cửa ra quẩy thôi!',
+      silhouetteSquid: 'Meme',
+      silhouetteSpirit: 'Linh Thú',
+      blindsLabel: 'Rèm',
+      spawnBotsBtn: '+5 Bạn Nô Đùa',
+      clearBotsBtn: 'Xoá Bot',
+      unlockBtn: 'Mở Cửa Ra Chơi',
+      lockedCamBadge: 'Lia Góc Tự Do',
+      outsideCountLabel: 'đang quẩy ngoài sân',
+      scamperTitle: '🪟 Tự Nhốt Học (Góc Nhìn Cửa Sổ)',
+      scamperDesc:
+        'Bị nhấc bổng lên không trung cùng mọi người đang học — càng đông hào quang càng mạnh. Kéo chuột để lia góc nhìn xuống bên dưới.',
+      freeLookHint: 'Kéo chuột = lia góc • Cuộn = zoom',
+      heightUp: 'Nâng cao',
+      heightDown: 'Hạ thấp',
+      zoomIn: 'Phóng to',
+      zoomOut: 'Thu nhỏ',
+      resetView: 'Đặt lại góc nhìn',
+      botsStudyBtn: '+2 Bạn Học Cùng',
+      studiersLabel: 'đang học (hào quang)',
+      hideCamControls: 'Ẩn nút camera',
+      showCamControls: 'Hiện nút camera',
     },
     discovery: {
       buttonLabel: 'Kho đồ',

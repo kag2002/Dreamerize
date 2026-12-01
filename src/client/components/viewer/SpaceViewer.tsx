@@ -23,7 +23,10 @@ import {
   ROOM_DICTIONARY,
   saveRoomLocale,
 } from '../../../shared/i18n/roomI18n';
-import { computeAudioProximityGain } from '../../../shared/simulation/RoomSimulation';
+import {
+  computeAudioProximityGain,
+  STUDY_HUB_HEIGHT,
+} from '../../../shared/simulation/RoomSimulation';
 import type {
   CharacterId,
   InteractionId,
@@ -37,6 +40,7 @@ import type {
 } from '../../../shared/types/multiplayer';
 import { RoomLobbyModal, RoomLobbyJoinPayload } from '../multiplayer/RoomLobbyModal';
 import { RoomOverlayHUD } from '../multiplayer/RoomOverlayHUD';
+import { FocusWindowOverlay } from '../multiplayer/FocusWindowOverlay';
 import {
   FloatingSpiritBubbles,
   FloatingSpiritBubblesHandle,
@@ -174,6 +178,8 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
   const [roomAudioMuted, setRoomAudioMuted] = useState<boolean>(false);
   const [isAvatarFlying, setIsAvatarFlying] = useState<boolean>(false);
   const [roomErrorToast, setRoomErrorToast] = useState<string | null>(null);
+  const [focusWindowOpen, setFocusWindowOpen] = useState<boolean>(false);
+  const savedFocusStatusRef = useRef<string | undefined>(undefined);
 
   const roomClientRef = useRef<RoomClient | null>(null);
   const roomAudioRef = useRef<ProximityAudioEngine | null>(null);
@@ -218,6 +224,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
 
       if (
         !isEditing &&
+        !focusWindowOpen &&
         !showAuthModal &&
         !showCreatorPanel &&
         !showRoomLobby &&
@@ -249,7 +256,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
       document.removeEventListener('fullscreenchange', handleFullscreenChange);
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [showAuthModal, showCreatorPanel, showRoomLobby]);
+  }, [focusWindowOpen, showAuthModal, showCreatorPanel, showRoomLobby]);
 
   // Manage RoomClient + ProximityAudioEngine lifecycle
   useEffect(() => {
@@ -272,6 +279,13 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
     const unsubSnap = client.onSnapshot((snap, pid) => {
       latestRoomSnapRef.current = snap;
       latestLocalIdRef.current = pid;
+      const focusCtrl = cameraCtrlRef.current;
+      if (focusCtrl && focusCtrl.mode === 'focus_window') {
+        const me = snap.players.find((p) => p.id === pid);
+        if (me?.studying) {
+          focusCtrl.setFocusAnchor(new THREE.Vector3(me.pos[0], me.pos[1] + 1.5, me.pos[2]));
+        }
+      }
       audio.setSilentMode(snap.silentMode);
       const activeScene = engineRef.current?.scene;
       let mgr = avatarMgrRef.current;
@@ -489,8 +503,13 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
           }
           engine?.detachAvatarManager();
           avatarMgrRef.current = null;
+          setFocusWindowOpen(false);
+          savedFocusStatusRef.current = undefined;
           cameraController.setFollowTarget(null);
-          if (cameraController.mode === 'third_person') {
+          if (
+            cameraController.mode === 'third_person' ||
+            cameraController.mode === 'focus_window'
+          ) {
             cameraController.setMode('first_person', 0);
             setCameraMode('first_person');
           }
@@ -895,6 +914,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
   };
 
   const handleToggleFullView = () => {
+    if (focusWindowOpen) return;
     audioMgrRef.current?.resume();
     setIsFullView((prev) => {
       const next = !prev;
@@ -1135,9 +1155,11 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
     setLocalPlayerId(null);
     setRecentRoomEvents([]);
     setIsAvatarFlying(false);
+    setFocusWindowOpen(false);
+    savedFocusStatusRef.current = undefined;
 
     const ctrl = cameraCtrlRef.current;
-    if (ctrl && ctrl.mode === 'third_person') {
+    if (ctrl && (ctrl.mode === 'third_person' || ctrl.mode === 'focus_window')) {
       ctrl.setFollowTarget(null);
       ctrl.setMode('first_person', 0.8);
       setCameraMode('first_person');
@@ -1146,10 +1168,103 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
 
   const handleToggleRoomCameraView = () => {
     const ctrl = cameraCtrlRef.current;
-    if (!ctrl) return;
+    if (!ctrl || ctrl.mode === 'focus_window') return;
     const nextMode: CameraMode = ctrl.mode === 'third_person' ? 'first_person' : 'third_person';
     ctrl.setMode(nextMode, 0.7);
     setCameraMode(nextMode);
+  };
+
+  const handleEnterFocusWindow = () => {
+    const ctrl = cameraCtrlRef.current;
+    const snap = latestRoomSnapRef.current;
+    const client = roomClientRef.current;
+    if (!ctrl || !client) return;
+
+    const myId = latestLocalIdRef.current;
+    const me = snap?.players.find((p) => p.id === myId);
+    const localMotion = avatarMgrRef.current?.getLocalMotionState();
+    const feet = me?.pos ?? localMotion?.pos ?? [0, 0, 0];
+
+    // Eye starts at the player's feet and rises with the server-driven lift into the sky hub.
+    const eyeNow = new THREE.Vector3(feet[0], feet[1] + 1.5, feet[2]);
+    const hub = snap?.studyHub;
+    const topPos = hub
+      ? new THREE.Vector3(hub[0], hub[1] + 1.5, hub[2])
+      : new THREE.Vector3(feet[0], feet[1] + STUDY_HUB_HEIGHT + 1.5, feet[2]);
+
+    // Aim down toward the crowd still playing on the ground (fallback: current facing direction)
+    const crowd = (snap?.players ?? []).filter((p) => p.id !== myId && !p.studying);
+    let lookAt: THREE.Vector3;
+    if (crowd.length > 0) {
+      let sx = 0;
+      let sy = 0;
+      let sz = 0;
+      for (const rp of crowd) {
+        sx += rp.pos[0];
+        sy += rp.pos[1];
+        sz += rp.pos[2];
+      }
+      lookAt = new THREE.Vector3(sx / crowd.length, sy / crowd.length + 0.9, sz / crowd.length);
+      if (Math.hypot(lookAt.x - topPos.x, lookAt.z - topPos.z) < 3) {
+        lookAt.x += 4;
+        lookAt.z += 4;
+      }
+    } else {
+      const yaw = ctrl.getThirdPersonYaw();
+      lookAt = new THREE.Vector3(
+        topPos.x - Math.sin(yaw) * 14,
+        feet[1] + 0.5,
+        topPos.z - Math.cos(yaw) * 14
+      );
+    }
+
+    ctrl.setFocusWindowPose(topPos, lookAt, -0.055);
+    ctrl.setFocusAnchor(eyeNow);
+    ctrl.setMode('focus_window', 1.1);
+    setCameraMode('focus_window');
+    avatarMgrRef.current?.setInputBlocked(true);
+
+    savedFocusStatusRef.current = me?.accessories.statusSign;
+    client.updateAccessories({ statusSign: roomDict.focusWindow.statusSign });
+    client.setStudying(true);
+
+    setShowAtmospherePopover(false);
+    setShowLandmarkPopover(false);
+    setFocusWindowOpen(true);
+    roomAudioRef.current?.playUiSelect();
+  };
+
+  const handleExitFocusWindow = () => {
+    setFocusWindowOpen(false);
+    roomClientRef.current?.setStudying(false);
+    const ctrl = cameraCtrlRef.current;
+    if (ctrl) {
+      ctrl.resetFocusView();
+      ctrl.resetZoom();
+      ctrl.setMode('third_person', 0.9);
+      setCameraMode('third_person');
+    }
+    avatarMgrRef.current?.setInputBlocked(false);
+    roomClientRef.current?.updateAccessories({
+      statusSign: savedFocusStatusRef.current ?? '',
+    });
+    savedFocusStatusRef.current = undefined;
+    roomAudioRef.current?.playUiSelect();
+    handleReturnMovementFocus();
+  };
+
+  const handleFocusNudgeHeight = (deltaMeters: number) => {
+    cameraCtrlRef.current?.nudgeElevation(deltaMeters);
+  };
+
+  const handleFocusZoom = (deltaFov: number) => {
+    cameraCtrlRef.current?.zoomBy(deltaFov);
+  };
+
+  const handleFocusResetView = () => {
+    const ctrl = cameraCtrlRef.current;
+    ctrl?.resetFocusView();
+    ctrl?.resetZoom();
   };
 
   const handleReturnMovementFocus = () => {
@@ -1205,8 +1320,8 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
       {/* Smooth Non-Blocking Map Transition Progress Overlay */}
       <MapTransitionOverlay progress={mapLoadProgress} locale={roomLocale} />
 
-      {/* Viewer HUD Overlay (hidden cleanly in YouTube-style Full View) */}
-      {!isFullView && (
+      {/* Viewer HUD Overlay (hidden cleanly in YouTube-style Full View or Focus Window Mode) */}
+      {!isFullView && !focusWindowOpen && (
         <div
           data-testid="viewer-hud-overlay"
           style={{
@@ -2373,80 +2488,108 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
             onDeclineContagion={() => roomClientRef.current?.declineContagion()}
             onAcceptCombine={(offerId) => roomClientRef.current?.acceptCombine(offerId)}
           />
-          <RoomOverlayHUD
-            snapshot={roomSnapshot}
-            localPlayerId={localPlayerId}
-            recentEvents={recentRoomEvents}
+          {!focusWindowOpen && (
+            <RoomOverlayHUD
+              snapshot={roomSnapshot}
+              localPlayerId={localPlayerId}
+              recentEvents={recentRoomEvents}
+              locale={roomLocale}
+              cameraViewMode={cameraMode === 'first_person' ? 'first_person' : 'third_person'}
+              isFlying={isAvatarFlying}
+              audioMuted={roomAudioMuted}
+              onLocaleChange={handleRoomLocaleChange}
+              onToggleAudioMute={() => {
+                const nextMuted = !roomAudioMuted;
+                setRoomAudioMuted(nextMuted);
+                roomAudioRef.current?.setMuted(nextMuted);
+              }}
+              onToggleCameraView={handleToggleRoomCameraView}
+              onToggleFlight={() => {
+                avatarMgrRef.current?.toggleFlight();
+              }}
+              onReturnFocus={handleReturnMovementFocus}
+              onOpenLobby={() => {
+                roomClientRef.current?.connect();
+                setShowRoomLobby(true);
+              }}
+              onLeaveRoom={handleLeaveSpiritRoom}
+              onTypingChange={(typing) => avatarMgrRef.current?.setInputBlocked(typing)}
+              onSendChat={(text) => {
+                roomClientRef.current?.sendChat(text);
+                roomAudioRef.current?.playChatBlip(0.8);
+              }}
+              onSendEmote={(emoteId) => {
+                roomClientRef.current?.sendEmote(emoteId);
+                roomAudioRef.current?.playChatBlip(0.9);
+              }}
+              onTriggerAction={() => avatarMgrRef.current?.triggerLocalAction()}
+              onSelectCharacter={(charId) => {
+                roomClientRef.current?.changeCharacter(charId);
+                handleReturnMovementFocus();
+              }}
+              onTriggerInteraction={(interactionId) => {
+                avatarMgrRef.current?.triggerLocalInteraction(interactionId);
+              }}
+              onTriggerVfx={(vfxType: SignatureVfxType) => {
+                avatarMgrRef.current?.triggerLocalVfx(vfxType);
+                roomAudioRef.current?.playVfxSfx(vfxType, 1.0);
+              }}
+              onUiHover={() => roomAudioRef.current?.playUiHover()}
+              onUiSelect={() => roomAudioRef.current?.playUiSelect()}
+              onUpdateAccessories={(acc) => roomClientRef.current?.updateAccessories(acc)}
+              onPlaceSticker={(stickerId: StickerId) => {
+                const pos = avatarMgrRef.current?.getLocalMotionState().pos ?? [0, 0, 0];
+                const yaw =
+                  cameraCtrlRef.current?.mode === 'third_person'
+                    ? cameraCtrlRef.current.getThirdPersonYaw()
+                    : (engineRef.current?.getCamera()?.rotation.y ?? 0);
+                roomClientRef.current?.placeSticker(stickerId, pos, yaw);
+              }}
+              onSetLocomotion={(mode) => {
+                roomClientRef.current?.setLocomotion(mode);
+                roomAudioRef.current?.playMountSfx(mode, 1);
+              }}
+              onOfferCombine={(formId) => roomClientRef.current?.offerCombine(undefined, formId)}
+              onToggleMagnifyEmotes={(enabled) => roomClientRef.current?.toggleMagnifyEmotes(enabled)}
+              onToggleSilentMode={(enabled) => roomClientRef.current?.toggleSilentMode(enabled)}
+              onToggleRoleSwap={(enabled) => roomClientRef.current?.toggleRoleSwap(enabled)}
+              onToggleVotingZone={(active, options) => {
+                const pos = avatarMgrRef.current?.getLocalMotionState().pos ?? [0, 0, 0];
+                roomClientRef.current?.toggleVotingZone(
+                  active,
+                  options?.keepCenter ? undefined : pos,
+                  options
+                );
+              }}
+              onBotControl={(action, count) => roomClientRef.current?.botControl(action, count)}
+              onSpawnMicroEvent={() => roomClientRef.current?.spawnMicroEvent()}
+              onEnterFocusWindow={handleEnterFocusWindow}
+            />
+          )}
+          <FocusWindowOverlay
+            isOpen={focusWindowOpen}
             locale={roomLocale}
-            cameraViewMode={cameraMode === 'first_person' ? 'first_person' : 'third_person'}
-            isFlying={isAvatarFlying}
-            audioMuted={roomAudioMuted}
-            onLocaleChange={handleRoomLocaleChange}
-            onToggleAudioMute={() => {
-              const nextMuted = !roomAudioMuted;
-              setRoomAudioMuted(nextMuted);
-              roomAudioRef.current?.setMuted(nextMuted);
-            }}
-            onToggleCameraView={handleToggleRoomCameraView}
-            onToggleFlight={() => {
-              avatarMgrRef.current?.toggleFlight();
-            }}
-            onReturnFocus={handleReturnMovementFocus}
-            onOpenLobby={() => {
-              roomClientRef.current?.connect();
-              setShowRoomLobby(true);
-            }}
-            onLeaveRoom={handleLeaveSpiritRoom}
-            onTypingChange={(typing) => avatarMgrRef.current?.setInputBlocked(typing)}
-            onSendChat={(text) => {
-              roomClientRef.current?.sendChat(text);
-              roomAudioRef.current?.playChatBlip(0.8);
-            }}
-            onSendEmote={(emoteId) => {
-              roomClientRef.current?.sendEmote(emoteId);
-              roomAudioRef.current?.playChatBlip(0.9);
-            }}
-            onTriggerAction={() => avatarMgrRef.current?.triggerLocalAction()}
-            onSelectCharacter={(charId) => {
-              roomClientRef.current?.changeCharacter(charId);
-              handleReturnMovementFocus();
-            }}
-            onTriggerInteraction={(interactionId) => {
-              avatarMgrRef.current?.triggerLocalInteraction(interactionId);
-            }}
-            onTriggerVfx={(vfxType: SignatureVfxType) => {
-              avatarMgrRef.current?.triggerLocalVfx(vfxType);
-              roomAudioRef.current?.playVfxSfx(vfxType, 1.0);
-            }}
-            onUiHover={() => roomAudioRef.current?.playUiHover()}
-            onUiSelect={() => roomAudioRef.current?.playUiSelect()}
-            onUpdateAccessories={(acc) => roomClientRef.current?.updateAccessories(acc)}
-            onPlaceSticker={(stickerId: StickerId) => {
-              const pos = avatarMgrRef.current?.getLocalMotionState().pos ?? [0, 0, 0];
-              const yaw =
-                cameraCtrlRef.current?.mode === 'third_person'
-                  ? cameraCtrlRef.current.getThirdPersonYaw()
-                  : (engineRef.current?.getCamera()?.rotation.y ?? 0);
-              roomClientRef.current?.placeSticker(stickerId, pos, yaw);
-            }}
-            onSetLocomotion={(mode) => {
-              roomClientRef.current?.setLocomotion(mode);
-              roomAudioRef.current?.playMountSfx(mode, 1);
-            }}
-            onOfferCombine={(formId) => roomClientRef.current?.offerCombine(undefined, formId)}
-            onToggleMagnifyEmotes={(enabled) => roomClientRef.current?.toggleMagnifyEmotes(enabled)}
-            onToggleSilentMode={(enabled) => roomClientRef.current?.toggleSilentMode(enabled)}
-            onToggleRoleSwap={(enabled) => roomClientRef.current?.toggleRoleSwap(enabled)}
-            onToggleVotingZone={(active, options) => {
-              const pos = avatarMgrRef.current?.getLocalMotionState().pos ?? [0, 0, 0];
-              roomClientRef.current?.toggleVotingZone(
-                active,
-                options?.keepCenter ? undefined : pos,
-                options
-              );
-            }}
-            onBotControl={(action, count) => roomClientRef.current?.botControl(action, count)}
-            onSpawnMicroEvent={() => roomClientRef.current?.spawnMicroEvent()}
+            characterId={(localRoomPlayer?.characterId as CharacterId) ?? 'meo-huh'}
+            remotePlayersCount={roomSnapshot.players.filter((p) => p.id !== localPlayerId).length}
+            studierCount={roomSnapshot.players.filter((p) => p.studying).length}
+            coStudiers={roomSnapshot.players
+              .filter((p) => p.studying && p.id !== localPlayerId)
+              .map((p) => ({
+                id: p.id,
+                name: p.name,
+                characterId: p.characterId,
+                studyingSince: p.studyingSince,
+              }))}
+            localStudyingSince={localRoomPlayer?.studyingSince}
+            hasBots={roomSnapshot.players.some((p) => p.isBot)}
+            onSpawnBots={() => roomClientRef.current?.botControl('spawn', 5)}
+            onClearBots={() => roomClientRef.current?.botControl('clear')}
+            onBotsStudy={() => roomClientRef.current?.botControl('study')}
+            onNudgeHeight={handleFocusNudgeHeight}
+            onZoom={handleFocusZoom}
+            onResetView={handleFocusResetView}
+            onExit={handleExitFocusWindow}
+            onTimerCompleteSound={() => roomAudioRef.current?.playUiSelect()}
           />
         </>
       )}

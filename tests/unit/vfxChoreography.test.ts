@@ -136,4 +136,39 @@ describe('1:1 Signature VFX Dispatcher & Interaction Choreography', () => {
     vfx.syncStudyDomain(false, center, 3.0, 0, 0, 1.3, camera);
     vfx.dispose();
   });
+
+  it('resets recycled pooled particle quaternion and applies linear non-billboard spin', () => {
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(60, 1.6, 0.1, 200);
+    camera.rotation.set(0.4, 0.9, -0.3);
+    camera.updateMatrixWorld();
+
+    const vfx = new PixelVfxSystem(scene);
+    const root = scene.getObjectByName('PixelVfxRoot')!;
+    expect(root).toBeDefined();
+
+    // 1. Spawn a billboard particle and update so slot 0 copies camera quaternion
+    vfx.spawnParticleFlat(0, 1, 0, 0, 0, 0, 0xffffff, 'star', 0, 0, 0.05, 0.5, 0.5, 0, true);
+    vfx.update(0.016, 0.016, camera);
+    const particleMesh = root.children[0] as THREE.Mesh;
+    expect(particleMesh.visible).toBe(true);
+    expect(Math.abs(particleMesh.quaternion.x)).toBeGreaterThan(0.05);
+
+    // Expire slot 0 cleanly
+    vfx.update(0.05, 0.066, camera);
+    expect(particleMesh.visible).toBe(false);
+
+    // 2. Reuse slot 0 as non-billboard spinning particle and verify identity reset + linear Z spin
+    vfx.spawnParticleFlat(0, 1, 0, 0, 0, 0, 0x38bdf8, 'slash', 0, 0, 1.0, 0.5, 0.5, 2.0, false);
+    expect(Math.abs(particleMesh.quaternion.x)).toBeLessThan(1e-6);
+    expect(Math.abs(particleMesh.quaternion.y)).toBeLessThan(1e-6);
+
+    vfx.update(0.1, 0.166, camera);
+    vfx.update(0.1, 0.266, camera);
+    // Two ticks of dt=0.1 at spin=2.0 rad/s => exact linear rotation 0.4 rad (not quadratic 0.6 rad)
+    expect(particleMesh.rotation.z).toBeCloseTo(0.4, 5);
+    expect(Math.abs(particleMesh.rotation.x)).toBeLessThan(1e-6);
+
+    vfx.dispose();
+  });
 });

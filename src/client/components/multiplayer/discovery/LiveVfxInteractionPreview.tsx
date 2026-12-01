@@ -144,8 +144,18 @@ interface PreviewRing {
   baseOpacity: number;
 }
 
+const HEX_COLOR_CACHE = new Map<number, string>();
+
 function toHexColor(color: number): string {
-  return `#${(color >>> 0).toString(16).padStart(6, '0')}`;
+  const key = color >>> 0;
+  let hex = HEX_COLOR_CACHE.get(key);
+  if (!hex) {
+    hex = `#${key.toString(16).padStart(6, '0')}`;
+    if (HEX_COLOR_CACHE.size < 256) {
+      HEX_COLOR_CACHE.set(key, hex);
+    }
+  }
+  return hex;
 }
 
 function drawGlyphPixel(

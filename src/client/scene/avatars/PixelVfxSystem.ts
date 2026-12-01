@@ -689,6 +689,7 @@ export class PixelVfxSystem implements VfxEmitterApi {
     slot.material.opacity = 1;
 
     slot.mesh.position.set(x, y, z);
+    slot.mesh.quaternion.identity();
     slot.mesh.scale.setScalar(startScale);
     slot.mesh.visible = true;
   }
@@ -1402,12 +1403,16 @@ export class PixelVfxSystem implements VfxEmitterApi {
       p.mesh.scale.setScalar(s);
       p.material.opacity = t > 0.65 ? Math.max(0, 1 - (t - 0.65) / 0.35) : 1;
 
-      if (p.billboard) {
-        p.mesh.quaternion.copy(camera.quaternion);
-      }
       if (p.spin !== 0) {
         p.angle += p.spin * dt;
-        p.mesh.rotateZ(p.angle);
+      }
+      if (p.billboard) {
+        p.mesh.quaternion.copy(camera.quaternion);
+        if (p.angle !== 0) {
+          p.mesh.rotateZ(p.angle);
+        }
+      } else if (p.spin !== 0) {
+        p.mesh.rotation.set(0, 0, p.angle);
       }
     }
 

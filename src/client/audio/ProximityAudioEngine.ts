@@ -837,12 +837,50 @@ export class ProximityAudioEngine {
           { freq: 1318.51, dur: 0.12, delay: 0.05, type: 'triangle', gain: gain * 0.26 },
         ]);
         break;
-      default:
+      case 'rainbow_stars':
+      case 'nyan_rainbow_trail':
+      case 'heart_blush_burst':
+      case 'corgi_heart_shake':
+      case 'deal_shades_flash':
+      case 'question':
+        this.playSequence([
+          { freq: 587.33, dur: 0.045, delay: 0, type: 'triangle', gain: gain * 0.22 },
+          { freq: 783.99, dur: 0.05, delay: 0.04, type: 'sine', gain: gain * 0.22 },
+          { freq: 1046.5, dur: 0.095, delay: 0.085, type: 'triangle', gain: gain * 0.24 },
+        ]);
+        break;
+      case 'bamboo_leaves':
+      case 'sprout_log_bloom':
+      case 'forest_firefly_swirl':
+      case 'jade_lotus_ripple':
+      case 'moon_crescent_glow':
+      case 'glow_shroom_spores':
+      case 'sakura_tails':
+      case 'dragon_orb':
+      case 'ecto_spirit_wisps':
+        this.playSequence([
+          { freq: 440, dur: 0.065, delay: 0, type: 'sine', gain: gain * 0.2, slideTo: 587.33 },
+          { freq: 659.25, dur: 0.075, delay: 0.055, type: 'triangle', gain: gain * 0.22, slideTo: 880 },
+          { freq: 1174.66, dur: 0.11, delay: 0.11, type: 'sine', gain: gain * 0.18 },
+        ]);
+        break;
+      case 'holo_scan':
+      case 'salad_nope_wave':
+      case 'borzoi_nose_extend':
+        this.playSequence([
+          { freq: 329.63, dur: 0.06, delay: 0, type: 'square', gain: gain * 0.14, slideTo: 659.25 },
+          { freq: 880, dur: 0.09, delay: 0.055, type: 'triangle', gain: gain * 0.22, slideTo: 1318.51 },
+        ]);
+        break;
+      default: {
+        const _exhaustive: never = vfxType;
+        void _exhaustive;
         this.playSequence([
           { freq: 587.33, dur: 0.06, delay: 0, type: 'triangle', gain: gain * 0.24, slideTo: 880 },
           { freq: 1174.66, dur: 0.1, delay: 0.055, type: 'sine', gain: gain * 0.22 },
         ]);
         break;
+      }
     }
   }
 
@@ -890,6 +928,10 @@ export class ProximityAudioEngine {
     }>,
     replayOnResume = true
   ): void {
+    // Passive hover cues must never spawn/resume AudioContext before an active user click/key unlock.
+    if (!replayOnResume && (!this.ctx || this.ctx.state !== 'running')) {
+      return;
+    }
     const ctx = this.ensureContext();
     if (!ctx || !this.masterGain) return;
     if (ctx.state === 'suspended') {

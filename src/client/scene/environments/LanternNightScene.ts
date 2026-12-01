@@ -427,6 +427,9 @@ export class LanternNightScene implements ISpace {
   private southFlankLotusReflMat: THREE.ShaderMaterial | null = null;
   private nwNeCrownLanternMat: THREE.ShaderMaterial | null = null;
   private nwNeCrownLanternReflMat: THREE.ShaderMaterial | null = null;
+  private southPierRippleMat: THREE.ShaderMaterial | null = null;
+  private swSeCrownLanternMat: THREE.ShaderMaterial | null = null;
+  private swSeCrownLanternReflMat: THREE.ShaderMaterial | null = null;
   private ceremonialBargePair: Array<{ group: THREE.Group; baseX: number; baseZ: number; phase: number }> = [];
   private crescentHoaDangMat: THREE.ShaderMaterial | null = null;
   private crescentHoaDangReflMat: THREE.ShaderMaterial | null = null;
@@ -726,6 +729,9 @@ export class LanternNightScene implements ISpace {
     this.buildSouthHorizonLanternPiers();
     this.buildSouthFlankLotusDrifts();
     this.buildNorthWestEastCrownLanterns();
+    this.buildSouthPierConcentricRipples();
+    this.buildSouthWestEastCrownLanterns();
+    this.buildCentralLagoonMirrorStoneLanterns();
     this.buildSubmergedCrescentReflection();
 
     // 4. HDR Cinematic Post-Processing (velvety golden lantern bloom on pitch-black ink void)
@@ -8417,6 +8423,175 @@ export class LanternNightScene implements ISpace {
   }
 
   /**
+   * Wave 48: 12 Concentric Golden Ripple Rings pulsing around the Twin Southern Viewing Lantern Piers
+   * (±20, 52) and their surrounding south-flank lotus drifts.
+   */
+  private buildSouthPierConcentricRipples(): void {
+    const count = 12;
+    const rng = mulberry32(48481102);
+    const basePosArr = new Float32Array(count * 4);
+    const paramsArr = new Float32Array(count * 4);
+
+    const anchors: Array<[number, number, number]> = [
+      [-20.0, 52.0, 1.85],
+      [-24.2, 52.0, 1.35],
+      [-15.8, 52.0, 1.35],
+      [-20.0, 47.8, 1.4],
+      [-20.0, 56.2, 1.4],
+      [-14.0, -28.0, 1.35],
+      [20.0, 52.0, 1.85],
+      [24.2, 52.0, 1.35],
+      [15.8, 52.0, 1.35],
+      [20.0, 47.8, 1.4],
+      [20.0, 56.2, 1.4],
+      [14.0, -28.0, 1.35]
+    ];
+
+    for (let i = 0; i < count; i++) {
+      const [ax, az, sc] = anchors[i];
+      basePosArr[i * 4 + 0] = ax;
+      basePosArr[i * 4 + 1] = 0.04;
+      basePosArr[i * 4 + 2] = az;
+      basePosArr[i * 4 + 3] = 0.0;
+
+      paramsArr[i * 4 + 0] = rng() * Math.PI * 2;
+      paramsArr[i * 4 + 1] = sc;
+      paramsArr[i * 4 + 2] = rng();
+      paramsArr[i * 4 + 3] = rng() * Math.PI * 2;
+    }
+
+    const quad = new THREE.PlaneGeometry(1, 1);
+    quad.rotateX(-Math.PI / 2);
+    quad.setAttribute('aBasePos', new THREE.InstancedBufferAttribute(basePosArr, 4));
+    quad.setAttribute('aParams', new THREE.InstancedBufferAttribute(paramsArr, 4));
+    this.southPierRippleMat = createHoaDangRippleMaterial();
+    const inst = new THREE.InstancedMesh(quad, this.southPierRippleMat, count);
+    inst.name = 'SouthPierConcentricRipples';
+    const identity = new THREE.Matrix4();
+    for (let i = 0; i < count; i++) inst.setMatrixAt(i, identity);
+    inst.instanceMatrix.needsUpdate = true;
+    inst.frustumCulled = false;
+    inst.renderOrder = 3;
+    this.scene.add(inst);
+  }
+
+  /**
+   * Wave 48: 56 Southwest & Southeast Diagonal Horizon Sky Lanterns (|x| = 46..104, z = +34..+92, y = 14..78m)
+   * + 56 Rippled Vertical Mirror Reflections completing the full 4-quadrant diagonal sky crown.
+   */
+  private buildSouthWestEastCrownLanterns(): void {
+    const count = 56;
+    const rng = mulberry32(48482026);
+    const baseGeo = createSkyLanternGeometry();
+    const basePosArr = new Float32Array(count * 4);
+    const paramsArr = new Float32Array(count * 4);
+    const tintArr = new Float32Array(count);
+
+    for (let i = 0; i < count; i++) {
+      const side = i < 28 ? -1 : 1;
+      basePosArr[i * 4 + 0] = side * (46 + rng() * 58);
+      basePosArr[i * 4 + 1] = 14 + rng() * 64;
+      basePosArr[i * 4 + 2] = 34 + rng() * 58;
+      basePosArr[i * 4 + 3] = 78 + rng() * 24;
+
+      paramsArr[i * 4 + 0] = rng() * Math.PI * 2;
+      paramsArr[i * 4 + 1] = 0.44 + rng() * 0.50;
+      paramsArr[i * 4 + 2] = 0.80 + rng() * 1.32;
+      paramsArr[i * 4 + 3] = 0.76 + rng() * 0.44;
+      tintArr[i] = rng();
+    }
+
+    const identity = new THREE.Matrix4();
+    const makeSWSE = (isReflection: boolean): THREE.InstancedMesh => {
+      const g = baseGeo.clone();
+      g.setAttribute('aBasePos', new THREE.InstancedBufferAttribute(basePosArr, 4));
+      g.setAttribute('aParams', new THREE.InstancedBufferAttribute(paramsArr, 4));
+      g.setAttribute('aTint', new THREE.InstancedBufferAttribute(tintArr, 1));
+      const mat = createSkyLanternMaterial(isReflection);
+      if (isReflection) {
+        this.swSeCrownLanternReflMat = mat;
+      } else {
+        this.swSeCrownLanternMat = mat;
+      }
+      const inst = new THREE.InstancedMesh(g, mat, count);
+      inst.name = isReflection ? 'SouthWestEastCrownLanternRefls' : 'SouthWestEastCrownLanterns';
+      for (let i = 0; i < count; i++) inst.setMatrixAt(i, identity);
+      inst.instanceMatrix.needsUpdate = true;
+      inst.frustumCulled = false;
+      inst.renderOrder = isReflection ? 1 : 3;
+      return inst;
+    };
+
+    this.scene.add(makeSWSE(true));
+    this.scene.add(makeSWSE(false));
+    baseGeo.dispose();
+  }
+
+  /**
+   * Wave 48: Four Central-Lagoon Dark-Basalt Stone Water Lanterns ("Tứ Trụ Đèn Đá Soi Gương Giữa Hồ")
+   * Standing serenely in the mirror-black water at (±14, 0, -28) and (±14, 0, -10) with glowing amber
+   * fireboxes and stretched vertical underwater reflections.
+   */
+  private buildCentralLagoonMirrorStoneLanterns(): void {
+    const group = new THREE.Group();
+    group.name = 'CentralLagoonMirrorStoneLanterns';
+
+    const basaltMat = new THREE.MeshStandardMaterial({ color: '#141317', roughness: 0.92, metalness: 0.08 });
+    const brassMat = new THREE.MeshStandardMaterial({ color: '#9c6620', roughness: 0.42, metalness: 0.74 });
+    const glowMat = new THREE.MeshBasicMaterial({ color: '#ffb43f' });
+    const reflMat = new THREE.MeshBasicMaterial({
+      color: '#ff7d18',
+      transparent: true,
+      opacity: 0.44,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+
+    const baseGeo = new THREE.CylinderGeometry(0.46, 0.58, 0.42, 6);
+    const stemGeo = new THREE.CylinderGeometry(0.18, 0.24, 1.35, 6);
+    const fireGeo = new THREE.CylinderGeometry(0.24, 0.22, 0.46, 6);
+    const capGeo = new THREE.ConeGeometry(0.56, 0.42, 6);
+    const finialGeo = new THREE.SphereGeometry(0.10, 7, 5);
+
+    const coords: Array<[number, number]> = [
+      [-14, -28],
+      [14, -28],
+      [-14, -10],
+      [14, -10]
+    ];
+
+    for (const [cx, cz] of coords) {
+      const base = new THREE.Mesh(baseGeo, basaltMat);
+      base.position.set(cx, 0.16, cz);
+      group.add(base);
+
+      const stem = new THREE.Mesh(stemGeo, basaltMat);
+      stem.position.set(cx, 1.0, cz);
+      group.add(stem);
+
+      const fire = new THREE.Mesh(fireGeo, glowMat);
+      fire.position.set(cx, 1.88, cz);
+      group.add(fire);
+
+      const cap = new THREE.Mesh(capGeo, basaltMat);
+      cap.position.set(cx, 2.30, cz);
+      group.add(cap);
+
+      const finial = new THREE.Mesh(finialGeo, brassMat);
+      finial.position.set(cx, 2.58, cz);
+      group.add(finial);
+
+      const refl = new THREE.Mesh(fireGeo, reflMat);
+      refl.position.set(cx, -1.96, cz);
+      refl.scale.set(1.2, 2.3, 1.2);
+      refl.renderOrder = 1;
+      group.add(refl);
+    }
+
+    this.scene.add(group);
+  }
+
+  /**
    * Wave 41: Southern Ceremonial Wooden Lantern Bridge ("Cầu Gỗ Soi Đèn Phía Nam") at (0, 0, 40)
    * Low-arched dark-lacquer timber footbridge spanning the southern sanctuary channel,
    * lined with 8 warm amber rail lanterns + 8 stretched vertical water reflections.
@@ -8918,6 +9093,9 @@ export class LanternNightScene implements ISpace {
     if (this.southFlankLotusReflMat) this.southFlankLotusReflMat.uniforms.uTime.value = elapsedTime;
     if (this.nwNeCrownLanternMat) this.nwNeCrownLanternMat.uniforms.uTime.value = elapsedTime;
     if (this.nwNeCrownLanternReflMat) this.nwNeCrownLanternReflMat.uniforms.uTime.value = elapsedTime;
+    if (this.southPierRippleMat) this.southPierRippleMat.uniforms.uTime.value = elapsedTime;
+    if (this.swSeCrownLanternMat) this.swSeCrownLanternMat.uniforms.uTime.value = elapsedTime;
+    if (this.swSeCrownLanternReflMat) this.swSeCrownLanternReflMat.uniforms.uTime.value = elapsedTime;
 
     for (const cb of this.ceremonialBargePair) {
       const ang = elapsedTime * 0.042 + cb.phase;
@@ -9492,6 +9670,15 @@ export class LanternNightScene implements ISpace {
       this.nwNeCrownLanternReflMat.uniforms.uBassEnergy.value = safeBass;
       this.nwNeCrownLanternReflMat.uniforms.uMidEnergy.value = safeMid;
     }
+    if (this.southPierRippleMat) this.southPierRippleMat.uniforms.uBassEnergy.value = safeBass;
+    if (this.swSeCrownLanternMat) {
+      this.swSeCrownLanternMat.uniforms.uBassEnergy.value = safeBass;
+      this.swSeCrownLanternMat.uniforms.uMidEnergy.value = safeMid;
+    }
+    if (this.swSeCrownLanternReflMat) {
+      this.swSeCrownLanternReflMat.uniforms.uBassEnergy.value = safeBass;
+      this.swSeCrownLanternReflMat.uniforms.uMidEnergy.value = safeMid;
+    }
   }
 
   public updateConfig(newConfig: Partial<SpaceConfig>): void {
@@ -9569,6 +9756,8 @@ export class LanternNightScene implements ISpace {
       if (this.midZenithBrassReflMat) this.midZenithBrassReflMat.uniforms.uWindStrength.value = wStr;
       if (this.nwNeCrownLanternMat) this.nwNeCrownLanternMat.uniforms.uWindStrength.value = wStr;
       if (this.nwNeCrownLanternReflMat) this.nwNeCrownLanternReflMat.uniforms.uWindStrength.value = wStr;
+      if (this.swSeCrownLanternMat) this.swSeCrownLanternMat.uniforms.uWindStrength.value = wStr;
+      if (this.swSeCrownLanternReflMat) this.swSeCrownLanternReflMat.uniforms.uWindStrength.value = wStr;
     }
 
     if (this.onConfigUpdate) {
@@ -9861,6 +10050,9 @@ export class LanternNightScene implements ISpace {
     this.southFlankLotusReflMat = null;
     this.nwNeCrownLanternMat = null;
     this.nwNeCrownLanternReflMat = null;
+    this.southPierRippleMat = null;
+    this.swSeCrownLanternMat = null;
+    this.swSeCrownLanternReflMat = null;
     this.ceremonialBargePair = [];
     this.westCorridorHoaDangMat = null;
     this.westCorridorHoaDangReflMat = null;

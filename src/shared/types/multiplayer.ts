@@ -143,7 +143,12 @@ export type InteractionId =
   | 'eureka-idea'
   | 'moon-gaze'
   | 'party-popper'
-  | 'forest-nap';
+  | 'forest-nap'
+  | 'fist-bump'
+  | 'star-wish'
+  | 'coffee-break'
+  | 'victory-jump'
+  | 'bongo-jam';
 
 export type InteractionCategory = 'solo' | 'social' | 'playful' | 'zen';
 
@@ -464,6 +469,11 @@ export const InteractionIdSchema = z.enum([
   'moon-gaze',
   'party-popper',
   'forest-nap',
+  'fist-bump',
+  'star-wish',
+  'coffee-break',
+  'victory-jump',
+  'bongo-jam',
 ]);
 
 export const LocomotionModeSchema = z.enum(['walk', 'skateboard', 'wheelchair', 'cloud']);
@@ -702,5 +712,10 @@ export const ACCESSORY_OPTIONS = {
     'moon-gaze',
     'party-popper',
     'forest-nap',
+    'fist-bump',
+    'star-wish',
+    'coffee-break',
+    'victory-jump',
+    'bongo-jam',
   ] as const,
 };

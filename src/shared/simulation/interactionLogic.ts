@@ -104,7 +104,8 @@ export function applySpiritInteraction(
   }
 
   switch (interactionId) {
-    case 'high-five': {
+    case 'high-five':
+    case 'fist-bump': {
       const [nearest] = findNearbyPlayers(player, spec.radius, ctx.players);
       if (nearest) {
         partnerId = nearest.id;
@@ -170,7 +171,9 @@ export function applySpiritInteraction(
     case 'rock-out':
     case 'pizza-party':
     case 'crown-bow':
-    case 'party-popper': {
+    case 'party-popper':
+    case 'coffee-break':
+    case 'bongo-jam': {
       const nearby = findNearbyPlayers(player, spec.radius, ctx.players).slice(
         0,
         GROUP_INTERACTION_MAX_PARTNERS,

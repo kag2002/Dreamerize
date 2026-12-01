@@ -180,6 +180,9 @@ export class ProximityAudioEngine {
       case 'high-five':
       case 'group-cheer':
       case 'confetti-pop':
+      case 'fist-bump':
+      case 'victory-jump':
+      case 'party-popper':
         this.playSequence([
           { freq: 523.25, dur: 0.055, delay: 0, type: 'triangle', gain: gain * 0.3 },
           { freq: 659.25, dur: 0.055, delay: 0.05, type: 'triangle', gain: gain * 0.3 },
@@ -192,6 +195,8 @@ export class ProximityAudioEngine {
       case 'ocean-float':
       case 'moon-gaze':
       case 'forest-nap':
+      case 'star-wish':
+      case 'coffee-break':
         this.playSequence([
           { freq: 392, dur: 0.14, delay: 0, type: 'sine', gain: gain * 0.28, slideTo: 523.25 },
           { freq: 587.33, dur: 0.22, delay: 0.1, type: 'sine', gain: gain * 0.22 },
@@ -204,6 +209,7 @@ export class ProximityAudioEngine {
         ]);
         break;
       case 'rock-out':
+      case 'bongo-jam':
         this.playSequence([
           { freq: 329.63, dur: 0.06, delay: 0, type: 'square', gain: gain * 0.2 },
           { freq: 440, dur: 0.06, delay: 0.06, type: 'square', gain: gain * 0.2 },

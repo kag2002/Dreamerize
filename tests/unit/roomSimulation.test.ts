@@ -374,13 +374,31 @@ describe('RoomSimulation', () => {
     now += 3000;
     sim.triggerInteraction('p1', 'deal-shades', now);
     expect(p1.activeEmote?.id).toBe('shades');
+
+    // Batch 5 final milestone: fist-bump pairing & bongo-jam social
+    now += 3000;
+    sim.triggerInteraction('p1', 'fist-bump', now);
+    expect(p1.activeInteraction?.id).toBe('fist-bump');
+    expect(p1.activeInteraction?.partnerId).toBe('p2');
+    expect(p2.activeInteraction?.id).toBe('fist-bump');
+
+    now += 3000;
+    sim.triggerInteraction('p1', 'bongo-jam', now);
+    expect(p1.activeEmote?.id).toBe('music');
+    expect(p2.activeEmote?.id).toBe('music');
   });
 
-  it('maintains complete Batch 4 content counts, EN/VI i18n coverage, and zero Three/React imports in simulation', () => {
+  it('maintains complete 30/30/30/30 content counts, EN/VI i18n coverage, and zero Three/React imports in simulation', () => {
     expect(PIXEL_CHARACTERS).toHaveLength(30);
     expect(ACCESSORY_OPTIONS.emotes).toHaveLength(30);
     expect(ACCESSORY_OPTIONS.vfx).toHaveLength(30);
-    expect(SPIRIT_INTERACTIONS).toHaveLength(25);
+    expect(SPIRIT_INTERACTIONS).toHaveLength(30);
+
+    // Ensure zero duplicate IDs across all 4 groups
+    expect(new Set(PIXEL_CHARACTERS.map((c) => c.id)).size).toBe(30);
+    expect(new Set(ACCESSORY_OPTIONS.emotes).size).toBe(30);
+    expect(new Set(ACCESSORY_OPTIONS.vfx).size).toBe(30);
+    expect(new Set(SPIRIT_INTERACTIONS.map((i) => i.id)).size).toBe(30);
 
     for (const c of PIXEL_CHARACTERS) {
       expect(ROOM_DICTIONARY.en.characters[c.id].name.length).toBeGreaterThan(0);

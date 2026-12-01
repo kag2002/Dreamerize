@@ -409,7 +409,8 @@ export class PixelAvatarEntity {
           hopY -= 0.12;
           break;
         }
-        case 'rocket-launch': {
+        case 'rocket-launch':
+        case 'victory-jump': {
           hopY += Math.sin(progress * Math.PI) * 1.45;
           stretchY *= 1.16;
           squashX *= 0.88;
@@ -417,7 +418,8 @@ export class PixelAvatarEntity {
         }
         case 'zen-meditate':
         case 'ocean-float':
-        case 'moon-gaze': {
+        case 'moon-gaze':
+        case 'star-wish': {
           hopY += 0.42 + Math.sin(elapsedTime * 3.2) * 0.14;
           stretchY *= 1.03;
           break;

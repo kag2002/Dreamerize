@@ -448,6 +448,11 @@ export const ROOM_DICTIONARY: Record<Locale, RoomTranslations> = {
       'moon-gaze': { name: 'Moonlight Gaze', desc: 'Levitate softly under lunar starlight' },
       'party-popper': { name: 'Party Popper', desc: 'Blast festive confetti with nearby friends' },
       'forest-nap': { name: 'Forest Nap', desc: 'Cozy crouch surrounded by glowing fireflies' },
+      'fist-bump': { name: 'Fist Bump!', desc: 'Bump fists with nearest teammate for +Vibe' },
+      'star-wish': { name: 'Starlight Wish', desc: 'Float dreamily wishing on rainbow stars' },
+      'coffee-break': { name: 'Coffee Break', desc: 'Share a warm coffee break with nearby team' },
+      'victory-jump': { name: 'Victory Leap!', desc: 'Triumphant trophy jump with coin shower' },
+      'bongo-jam': { name: 'Bongo Jam', desc: 'Start a rhythmic bongo jam with nearby crew' },
     },
     characters: {
       'meo-huh': { name: 'Huh? Cat', actionName: 'Head Tilt ?', tagline: 'Confused pixel stare + spinning ?' },
@@ -729,6 +734,11 @@ export const ROOM_DICTIONARY: Record<Locale, RoomTranslations> = {
       'moon-gaze': { name: 'Ngắm Trăng Thiền', desc: 'Lơ lửng dịu êm dưới ánh trăng ngọc' },
       'party-popper': { name: 'Nổ Pháo Hoa Tiệc', desc: 'Tung pháo bông rực rỡ cùng cả nhóm gần đây' },
       'forest-nap': { name: 'Ngủ Rừng Đom Đóm', desc: 'Ngồi thiu thiu giữa đàn đom đóm phát sáng' },
+      'fist-bump': { name: 'Cụng Tay!', desc: 'Cụng nắm đấm với đồng đội gần nhất để tăng +Vibe' },
+      'star-wish': { name: 'Ước Nguyện Sao Băng', desc: 'Lơ lửng mơ màng giữa muôn vì sao ngũ sắc' },
+      'coffee-break': { name: 'Nghỉ Uống Cà Phê', desc: 'Mời cả nhóm quanh đây giải lao cà phê ấm áp' },
+      'victory-jump': { name: 'Nhảy Mừng Vô Địch!', desc: 'Bật nhảy ăn mừng kèm cúp vàng & mưa xu' },
+      'bongo-jam': { name: 'Hòa Tấu Trống Bongo', desc: 'Gõ trống bắt nhịp sôi động cùng cả nhóm gần đây' },
     },
     characters: {
       'meo-huh': { name: 'Mèo Huh?', actionName: 'Nghiêng Đầu ?', tagline: 'Ánh mắt hoang mang + dấu ? xoay vòng' },

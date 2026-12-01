@@ -34,7 +34,7 @@ export const QuickRadialWheel: React.FC<QuickRadialWheelProps> = ({
 
     const handlePointerMove = (e: PointerEvent) => {
       const cx = window.innerWidth / 2;
-      const cy = window.innerHeight / 2;
+      const cy = window.innerHeight / 2 - 36;
       const dx = e.clientX - cx;
       const dy = e.clientY - cy;
       const dist = Math.hypot(dx, dy);

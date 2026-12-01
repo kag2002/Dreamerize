@@ -253,41 +253,33 @@ export class PixelBuffer {
 
   /** Adds a crisp 1px dark outline around non-null pixels without overwriting interior pixels. */
   public addOutline(outlineColor: string, eightWay = false): void {
+    const w = this.width;
+    const h = this.height;
     const copy = this.data.slice();
-    const dirs = eightWay
-      ? [
-          [-1, 0],
-          [1, 0],
-          [0, -1],
-          [0, 1],
-          [-1, -1],
-          [1, -1],
-          [-1, 1],
-          [1, 1],
-        ]
-      : [
-          [-1, 0],
-          [1, 0],
-          [0, -1],
-          [0, 1],
-        ];
 
-    for (let y = 0; y < this.height; y++) {
-      for (let x = 0; x < this.width; x++) {
-        if (copy[y * this.width + x] !== null) continue;
-        let touches = false;
-        for (let i = 0; i < dirs.length; i++) {
-          const nx = x + dirs[i][0];
-          const ny = y + dirs[i][1];
-          if (nx >= 0 && nx < this.width && ny >= 0 && ny < this.height) {
-            if (copy[ny * this.width + nx] !== null) {
-              touches = true;
-              break;
-            }
-          }
+    for (let y = 0; y < h; y++) {
+      const rowOffset = y * w;
+      for (let x = 0; x < w; x++) {
+        const idx = rowOffset + x;
+        if (copy[idx] !== null) continue;
+        const touchesCardinal =
+          (x > 0 && copy[idx - 1] !== null) ||
+          (x + 1 < w && copy[idx + 1] !== null) ||
+          (y > 0 && copy[idx - w] !== null) ||
+          (y + 1 < h && copy[idx + w] !== null);
+        if (touchesCardinal) {
+          this.data[idx] = outlineColor;
+          continue;
         }
-        if (touches) {
-          this.data[y * this.width + x] = outlineColor;
+        if (eightWay) {
+          const touchesDiag =
+            (x > 0 && y > 0 && copy[idx - w - 1] !== null) ||
+            (x + 1 < w && y > 0 && copy[idx - w + 1] !== null) ||
+            (x > 0 && y + 1 < h && copy[idx + w - 1] !== null) ||
+            (x + 1 < w && y + 1 < h && copy[idx + w + 1] !== null);
+          if (touchesDiag) {
+            this.data[idx] = outlineColor;
+          }
         }
       }
     }
@@ -296,11 +288,20 @@ export class PixelBuffer {
   public composite(src: PixelBuffer, ox = 0, oy = 0): void {
     const ix = Math.round(ox);
     const iy = Math.round(oy);
-    for (let y = 0; y < src.height; y++) {
-      for (let x = 0; x < src.width; x++) {
-        const col = src.data[y * src.width + x];
+    const w = this.width;
+    const sw = src.width;
+    const yStart = Math.max(0, -iy);
+    const yEnd = Math.min(src.height, this.height - iy);
+    const xStart = Math.max(0, -ix);
+    const xEnd = Math.min(sw, w - ix);
+
+    for (let y = yStart; y < yEnd; y++) {
+      const srcRow = y * sw;
+      const dstRow = (y + iy) * w + ix;
+      for (let x = xStart; x < xEnd; x++) {
+        const col = src.data[srcRow + x];
         if (col !== null) {
-          this.pset(x + ix, y + iy, col);
+          this.data[dstRow + x] = col;
         }
       }
     }
@@ -310,19 +311,26 @@ export class PixelBuffer {
   public blit(ctx: CanvasRenderingContext2D, scale: number, pixelOffsetX = 0, pixelOffsetY = 0): void {
     const ox = Math.round(pixelOffsetX);
     const oy = Math.round(pixelOffsetY);
+    const w = this.width;
+    let lastColor: string | null = null;
+
     for (let y = 0; y < this.height; y++) {
+      const rowOffset = y * w;
       let x = 0;
-      while (x < this.width) {
-        const color = this.data[y * this.width + x];
+      while (x < w) {
+        const color = this.data[rowOffset + x];
         if (color === null) {
           x++;
           continue;
         }
         let runEnd = x + 1;
-        while (runEnd < this.width && this.data[y * this.width + runEnd] === color) {
+        while (runEnd < w && this.data[rowOffset + runEnd] === color) {
           runEnd++;
         }
-        ctx.fillStyle = color;
+        if (color !== lastColor) {
+          ctx.fillStyle = color;
+          lastColor = color;
+        }
         ctx.fillRect((ox + x) * scale, (oy + y) * scale, (runEnd - x) * scale, scale);
         x = runEnd;
       }

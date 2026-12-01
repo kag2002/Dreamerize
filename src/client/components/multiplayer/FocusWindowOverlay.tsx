@@ -220,6 +220,20 @@ export const FocusWindowOverlay: React.FC<FocusWindowOverlayProps> = ({
     return () => window.clearInterval(id);
   }, [isOpen, localStudyingSince]);
 
+  // Escape key exits Focus Window cleanly and restores WASD/Space keyboard focus
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (typeof document !== 'undefined' && document.fullscreenElement) return;
+      e.preventDefault();
+      (document.activeElement as HTMLElement | null)?.blur();
+      onExit();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onExit]);
+
   // Reset & start automatically when opening Focus Window Mode
   useEffect(() => {
     if (!isOpen) return;

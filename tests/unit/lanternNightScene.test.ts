@@ -205,6 +205,11 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     const bargeChannelRipples = threeScene.getObjectByName('BargeChannelConcentricRipples') as THREE.InstancedMesh;
     const innerLagoonSilk = threeScene.getObjectByName('InnerLagoonSilkLanterns') as THREE.InstancedMesh;
     const innerLagoonSilkRefl = threeScene.getObjectByName('InnerLagoonSilkLanternRefls') as THREE.InstancedMesh;
+    const ewMirrorArches = threeScene.getObjectByName('EastWestMirrorLanternArches');
+    const outerFlankLotus = threeScene.getObjectByName('OuterFlankLotusStreams') as THREE.InstancedMesh;
+    const outerFlankLotusRefl = threeScene.getObjectByName('OuterFlankLotusStreamRefls') as THREE.InstancedMesh;
+    const horizonVeilLanterns = threeScene.getObjectByName('HorizonGoldenVeilLanterns') as THREE.InstancedMesh;
+    const horizonVeilRefl = threeScene.getObjectByName('HorizonGoldenVeilLanternRefls') as THREE.InstancedMesh;
 
     expect(skyLanterns?.count).toBe(420);
     expect(skyRefl?.count).toBe(420);
@@ -291,6 +296,11 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     expect(bargeChannelRipples?.count).toBe(14);
     expect(innerLagoonSilk?.count).toBe(48);
     expect(innerLagoonSilkRefl?.count).toBe(48);
+    expect(ewMirrorArches).toBeDefined();
+    expect(outerFlankLotus?.count).toBe(32);
+    expect(outerFlankLotusRefl?.count).toBe(32);
+    expect(horizonVeilLanterns?.count).toBe(64);
+    expect(horizonVeilRefl?.count).toBe(64);
     expect(spiralLanterns?.count).toBe(60);
     expect(spiralRefl?.count).toBe(60);
     expect(lanternAuras?.count).toBe(80);

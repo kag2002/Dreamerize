@@ -54,6 +54,73 @@ type CategoryFilter = 'all' | CharacterCategory;
 const CATEGORIES: CategoryFilter[] = ['all', 'meme', 'mythic', 'animal', 'elemental'];
 const ROLES: PlayerRole[] = ['host', 'member', 'intern'];
 
+interface LobbyPreviewSpriteProps {
+  characterId: CharacterId;
+  animateAction: boolean;
+  alt: string;
+}
+
+/** Isolates the 280ms 2-frame preview ticker so the 58-character grid does not re-render on each frame flip. */
+const LobbyPreviewSprite = React.memo<LobbyPreviewSpriteProps>(
+  ({ characterId, animateAction, alt }) => {
+    const [frameIndex, setFrameIndex] = useState<number>(0);
+
+    useEffect(() => {
+      let timer: number | null = null;
+
+      const syncTimer = () => {
+        const isHidden = typeof document !== 'undefined' && document.hidden;
+        if (isHidden) {
+          if (timer !== null) {
+            window.clearInterval(timer);
+            timer = null;
+          }
+          return;
+        }
+        if (timer === null) {
+          timer = window.setInterval(() => {
+            setFrameIndex((prev) => (prev === 0 ? 1 : 0));
+          }, 280);
+        }
+      };
+
+      syncTimer();
+      if (typeof document !== 'undefined') {
+        document.addEventListener('visibilitychange', syncTimer);
+      }
+
+      return () => {
+        if (timer !== null) {
+          window.clearInterval(timer);
+        }
+        if (typeof document !== 'undefined') {
+          document.removeEventListener('visibilitychange', syncTimer);
+        }
+      };
+    }, []);
+
+    const previewUrl = useMemo(
+      () => createCharacterPreviewDataUrl(characterId, animateAction, frameIndex),
+      [characterId, animateAction, frameIndex]
+    );
+
+    return (
+      <img
+        src={previewUrl}
+        alt={alt}
+        width={64}
+        height={64}
+        style={{
+          width: '64px',
+          height: '64px',
+          imageRendering: 'pixelated',
+          objectFit: 'contain',
+        }}
+      />
+    );
+  }
+);
+
 export const RoomLobbyModal: React.FC<RoomLobbyModalProps> = ({
   isOpen,
   locale,
@@ -79,7 +146,6 @@ export const RoomLobbyModal: React.FC<RoomLobbyModalProps> = ({
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('all');
   const [spiritQuery, setSpiritQuery] = useState<string>('');
   const [previewAction, setPreviewAction] = useState<boolean>(false);
-  const [frameIndex, setFrameIndex] = useState<number>(0);
 
   useEffect(() => {
     if (initialName) setName(initialName);
@@ -93,16 +159,8 @@ export const RoomLobbyModal: React.FC<RoomLobbyModalProps> = ({
     setSelectedCharId(initialCharacterId);
   }, [initialCharacterId]);
 
-  // 2-frame pixel animation ticker for the live preview card
-  useEffect(() => {
-    if (!isOpen) return;
-    const timer = window.setInterval(() => {
-      setFrameIndex((prev) => (prev === 0 ? 1 : 0));
-    }, 280);
-    return () => window.clearInterval(timer);
-  }, [isOpen]);
-
   const filteredCharacters = useMemo(() => {
+    if (!isOpen) return [];
     return PIXEL_CHARACTERS.filter((c) => {
       if (categoryFilter !== 'all' && c.category !== categoryFilter) {
         return false;
@@ -119,12 +177,7 @@ export const RoomLobbyModal: React.FC<RoomLobbyModalProps> = ({
         viDict.characters[c.id].actionName
       );
     });
-  }, [categoryFilter, spiritQuery, enDict, viDict]);
-
-  const previewUrl = useMemo(
-    () => createCharacterPreviewDataUrl(selectedCharId, previewAction, frameIndex),
-    [selectedCharId, previewAction, frameIndex]
-  );
+  }, [isOpen, categoryFilter, spiritQuery, enDict, viDict]);
 
   // Lazy-bake frame previews only when modal is open
   const gridThumbnails = useMemo(() => {
@@ -415,17 +468,10 @@ export const RoomLobbyModal: React.FC<RoomLobbyModalProps> = ({
                   position: 'relative',
                 }}
               >
-                <img
-                  src={previewUrl}
+                <LobbyPreviewSprite
+                  characterId={selectedCharId}
+                  animateAction={previewAction}
                   alt={selectedText.name}
-                  width={64}
-                  height={64}
-                  style={{
-                    width: '64px',
-                    height: '64px',
-                    imageRendering: 'pixelated',
-                    objectFit: 'contain',
-                  }}
                 />
               </div>
 

@@ -252,11 +252,15 @@ export class RoomManager implements IRoomRegistry {
         room.dirty = true;
         break;
       case 'place_sticker':
-        room.sim.placeSticker(clientId, msg.stickerId, msg.pos, nowMs);
+        room.sim.placeSticker(clientId, msg.stickerId, msg.pos, nowMs, msg.yaw);
         room.dirty = true;
         break;
       case 'toggle_voting_zone':
-        room.sim.toggleVotingZone(msg.active, msg.center);
+        room.sim.toggleVotingZone(msg.active, msg.center, {
+          question: msg.question,
+          agreeLabel: msg.agreeLabel,
+          disagreeLabel: msg.disagreeLabel,
+        });
         room.dirty = true;
         break;
       case 'toggle_silent_mode':

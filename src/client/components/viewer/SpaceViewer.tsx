@@ -2384,7 +2384,11 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
             onUpdateAccessories={(acc) => roomClientRef.current?.updateAccessories(acc)}
             onPlaceSticker={(stickerId: StickerId) => {
               const pos = avatarMgrRef.current?.getLocalMotionState().pos ?? [0, 0, 0];
-              roomClientRef.current?.placeSticker(stickerId, pos);
+              const yaw =
+                cameraCtrlRef.current?.mode === 'third_person'
+                  ? cameraCtrlRef.current.getThirdPersonYaw()
+                  : (engineRef.current?.getCamera()?.rotation.y ?? 0);
+              roomClientRef.current?.placeSticker(stickerId, pos, yaw);
             }}
             onSetLocomotion={(mode) => {
               roomClientRef.current?.setLocomotion(mode);
@@ -2394,9 +2398,13 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
             onToggleMagnifyEmotes={(enabled) => roomClientRef.current?.toggleMagnifyEmotes(enabled)}
             onToggleSilentMode={(enabled) => roomClientRef.current?.toggleSilentMode(enabled)}
             onToggleRoleSwap={(enabled) => roomClientRef.current?.toggleRoleSwap(enabled)}
-            onToggleVotingZone={(active) => {
+            onToggleVotingZone={(active, options) => {
               const pos = avatarMgrRef.current?.getLocalMotionState().pos ?? [0, 0, 0];
-              roomClientRef.current?.toggleVotingZone(active, pos);
+              roomClientRef.current?.toggleVotingZone(
+                active,
+                options?.keepCenter ? undefined : pos,
+                options
+              );
             }}
             onBotControl={(action, count) => roomClientRef.current?.botControl(action, count)}
             onSpawnMicroEvent={() => roomClientRef.current?.spawnMicroEvent()}

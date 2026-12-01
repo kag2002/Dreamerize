@@ -17,6 +17,7 @@ import { triggerVfxBatch4 } from './packs/vfxBatch4';
 import { triggerVfxBatch5 } from './packs/vfxBatch5';
 import { triggerVfxBatch6 } from './packs/vfxBatch6';
 import { triggerVfxBatch7 } from './packs/vfxBatch7';
+import { triggerVfxBatch8 } from './packs/vfxBatch8';
 
 const BONGO_NOTE_COLORS = [0xf43f5e, 0x38bdf8, 0xfde047, 0x4ade80] as const;
 const RAINBOW_STAR_COLORS = [0xf43f5e, 0xf97316, 0xfde047, 0x22c55e, 0x38bdf8, 0xa855f7] as const;
@@ -55,6 +56,7 @@ interface StickerMeshEntry {
   geometry: THREE.BufferGeometry;
   material: THREE.MeshBasicMaterial;
   expiresAt: number;
+  spawnAge: number;
 }
 
 const PARTICLE_POOL_SIZE = 240;
@@ -202,14 +204,18 @@ export class PixelVfxSystem implements VfxEmitterApi {
   private readonly stickerMeshes = new Map<string, StickerMeshEntry>();
   private readonly activeStickerIds = new Set<string>();
 
-  // Spatial Voting Floor Arena (terrain-conforming)
+  // Spatial Voting Floor Arena (terrain-conforming) + Floating 3D Poll Signboard
   private readonly votingGroup = new THREE.Group();
   private readonly votingAgreeMesh: THREE.Mesh;
   private readonly votingDisagreeMesh: THREE.Mesh;
   private readonly votingOutlineMesh: THREE.Mesh;
   private readonly votingDividerMesh: THREE.Mesh;
+  private readonly votingSignMesh: THREE.Mesh;
+  private readonly votingSignMat: THREE.MeshBasicMaterial;
+  private votingSignTex: THREE.CanvasTexture | null = null;
   private readonly votingDisposables: Array<{ dispose: () => void }> = [];
   private lastVotingKey = '';
+  private lastVotingSignKey = '';
 
   // Micro-Event Entity
   private readonly microGroup = new THREE.Group();
@@ -290,15 +296,26 @@ export class PixelVfxSystem implements VfxEmitterApi {
     this.votingDividerMesh = new THREE.Mesh(divGeo, divMat);
     this.votingDividerMesh.renderOrder = 5;
 
+    const signGeo = new THREE.PlaneGeometry(6.8, 2.35);
+    this.votingSignMat = new THREE.MeshBasicMaterial({
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    this.votingSignMesh = new THREE.Mesh(signGeo, this.votingSignMat);
+    this.votingSignMesh.position.set(0, 3.85, 0);
+    this.votingSignMesh.renderOrder = 8;
+
     this.votingGroup.add(
       this.votingAgreeMesh,
       this.votingDisagreeMesh,
       this.votingOutlineMesh,
-      this.votingDividerMesh
+      this.votingDividerMesh,
+      this.votingSignMesh
     );
     this.votingGroup.visible = false;
     this.rootGroup.add(this.votingGroup);
-    this.votingDisposables.push(leftMat, rightMat, outlineMat, divMat);
+    this.votingDisposables.push(leftMat, rightMat, outlineMat, divMat, signGeo, this.votingSignMat);
 
     // Build Micro-Event Entity
     const microGeo = new THREE.PlaneGeometry(1.9, 1.9);
@@ -667,6 +684,9 @@ export class PixelVfxSystem implements VfxEmitterApi {
       return;
     }
     if (triggerVfxBatch7(type, x, y, z, pos.y, facing, this)) {
+      return;
+    }
+    if (triggerVfxBatch8(type, x, y, z, pos.y, facing, this)) {
       return;
     }
 
@@ -1142,8 +1162,11 @@ export class PixelVfxSystem implements VfxEmitterApi {
         const centerGy = getGroundHeight(sx, sz);
         const baseGroundY = Number.isFinite(centerGy) ? centerGy : sticker.pos[1];
 
-        const geometry = new THREE.PlaneGeometry(2.4, 2.4, 4, 4);
+        const geometry = new THREE.PlaneGeometry(2.75, 2.75, 4, 4);
         geometry.rotateX(-Math.PI / 2);
+        if (typeof sticker.yaw === 'number' && Number.isFinite(sticker.yaw) && sticker.yaw !== 0) {
+          geometry.rotateY(sticker.yaw);
+        }
         const posAttr = geometry.attributes.position as THREE.BufferAttribute;
         for (let i = 0; i < posAttr.count; i++) {
           const vx = posAttr.getX(i);
@@ -1158,7 +1181,7 @@ export class PixelVfxSystem implements VfxEmitterApi {
         const material = new THREE.MeshBasicMaterial({
           map: createStickerTexture(sticker.stickerId),
           transparent: true,
-          opacity: 0.96,
+          opacity: 0.98,
           depthWrite: false,
           polygonOffset: true,
           polygonOffsetFactor: -3,
@@ -1167,9 +1190,10 @@ export class PixelVfxSystem implements VfxEmitterApi {
         });
         const mesh = new THREE.Mesh(geometry, material);
         mesh.position.set(sx, baseGroundY, sz);
+        mesh.scale.setScalar(0.2);
         mesh.renderOrder = 6;
         this.rootGroup.add(mesh);
-        entry = { mesh, geometry, material, expiresAt: sticker.expiresAt };
+        entry = { mesh, geometry, material, expiresAt: sticker.expiresAt, spawnAge: 0 };
         this.stickerMeshes.set(sticker.id, entry);
       } else {
         entry.expiresAt = sticker.expiresAt;
@@ -1210,6 +1234,117 @@ export class PixelVfxSystem implements VfxEmitterApi {
       this.votingGroup.position.set(cx, baseGroundY, cz);
       this.votingGroup.scale.set(1, 1, 1);
     }
+
+    const agreeTotal = votingZone.agreeCount + votingZone.quickVoteAgree;
+    const disagreeTotal = votingZone.disagreeCount + votingZone.quickVoteDisagree;
+    const questionText = (votingZone.question || '').trim();
+    const agreeText = (votingZone.agreeLabel || '').trim() || 'AGREE';
+    const disagreeText = (votingZone.disagreeLabel || '').trim() || 'DISAGREE';
+    const signKey = `${questionText}|${agreeText}|${disagreeText}|${agreeTotal}|${disagreeTotal}`;
+
+    if (this.lastVotingSignKey !== signKey) {
+      this.lastVotingSignKey = signKey;
+      const nextTex = this.renderVotingSignTexture(
+        questionText || 'LIVE VOTE',
+        agreeText,
+        disagreeText,
+        agreeTotal,
+        disagreeTotal
+      );
+      if (this.votingSignTex && this.votingSignTex !== nextTex) {
+        this.votingSignTex.dispose();
+      }
+      this.votingSignTex = nextTex;
+      this.votingSignMat.map = nextTex;
+      this.votingSignMat.needsUpdate = true;
+    }
+  }
+
+  private renderVotingSignTexture(
+    question: string,
+    agreeLabel: string,
+    disagreeLabel: string,
+    agreeCount: number,
+    disagreeCount: number
+  ): THREE.CanvasTexture {
+    if (typeof document === 'undefined') {
+      return new THREE.CanvasTexture(new Uint8Array([15, 23, 42, 220]) as unknown as HTMLCanvasElement);
+    }
+    const w = 512;
+    const h = 176;
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      ctx.clearRect(0, 0, w, h);
+
+      // Sleek dark translucent rounded panel with glowing cyan border
+      const rx = 10;
+      const ry = 10;
+      const rw = w - 20;
+      const rh = h - 20;
+      const r = 24;
+      ctx.beginPath();
+      ctx.moveTo(rx + r, ry);
+      ctx.lineTo(rx + rw - r, ry);
+      ctx.quadraticCurveTo(rx + rw, ry, rx + rw, ry + r);
+      ctx.lineTo(rx + rw, ry + rh - r);
+      ctx.quadraticCurveTo(rx + rw, ry + rh, rx + rw - r, ry + rh);
+      ctx.lineTo(rx + r, ry + rh);
+      ctx.quadraticCurveTo(rx, ry + rh, rx, ry + rh - r);
+      ctx.lineTo(rx, ry + r);
+      ctx.quadraticCurveTo(rx, ry, rx + r, ry);
+      ctx.closePath();
+
+      ctx.fillStyle = 'rgba(10, 15, 29, 0.9)';
+      ctx.fill();
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.78)';
+      ctx.stroke();
+
+      // Poll question header
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = '800 24px system-ui, -apple-system, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const displayQ = question.length > 36 ? `${question.slice(0, 34)}…` : question;
+      ctx.fillText(displayQ, w / 2, 54, w - 56);
+
+      // Green Left & Red Right Option Labels + Live Counts
+      const total = agreeCount + disagreeCount;
+      const agreePct = total === 0 ? 50 : Math.round((agreeCount / total) * 100);
+      const disagreePct = total === 0 ? 50 : 100 - agreePct;
+
+      ctx.font = '800 18px system-ui, -apple-system, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#4ade80';
+      ctx.fillText(`◀ ${agreeLabel} · ${agreeCount} (${agreePct}%)`, 30, 102, 215);
+
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#f87171';
+      ctx.fillText(`(${disagreePct}%) ${disagreeCount} · ${disagreeLabel} ▶`, w - 30, 102, 215);
+
+      // Ratio progress bar
+      const barX = 30;
+      const barY = 128;
+      const barW = w - 60;
+      const barH = 16;
+      ctx.fillStyle = 'rgba(239, 68, 68, 0.85)';
+      ctx.fillRect(barX, barY, barW, barH);
+      ctx.fillStyle = '#22c55e';
+      ctx.fillRect(barX, barY, Math.round((barW * agreePct) / 100), barH);
+      ctx.strokeStyle = 'rgba(248, 250, 252, 0.45)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(barX, barY, barW, barH);
+    }
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.minFilter = THREE.LinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    tex.needsUpdate = true;
+    return tex;
   }
 
   /**
@@ -1286,24 +1421,40 @@ export class PixelVfxSystem implements VfxEmitterApi {
       r.material.opacity = r.baseOpacity * (1 - t);
     }
 
-    // 3. Fade Floor Stickers smoothly in last 3s of their 30s TTL
+    // 3. Elastic pop-in & smooth fade in last 3s of Floor Stickers
     const estServerNow = Date.now() - this.serverClockOffsetMs;
     for (const entry of this.stickerMeshes.values()) {
+      if (entry.spawnAge < 0.24) {
+        entry.spawnAge = Math.min(0.24, entry.spawnAge + dt);
+        const t = entry.spawnAge / 0.24;
+        const c1 = 1.70158;
+        const c3 = c1 + 1;
+        const pop = t >= 1 ? 1 : 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+        entry.mesh.scale.setScalar(THREE.MathUtils.lerp(0.2, 1.0, pop));
+      } else {
+        entry.mesh.scale.setScalar(1.0);
+      }
+
       const remainingMs = entry.expiresAt - estServerNow;
       if (remainingMs <= 0) {
         entry.material.opacity = 0;
       } else if (remainingMs < 3000) {
-        entry.material.opacity = 0.95 * (remainingMs / 3000);
+        entry.material.opacity = 0.98 * (remainingMs / 3000);
       } else {
-        entry.material.opacity = 0.95;
+        entry.material.opacity = 0.98;
       }
     }
 
-    // 4. Pulse Voting Zone slightly
+    // 4. Pulse Voting Zone & float/billboard the 3D Poll Signboard
     if (this.votingGroup.visible) {
       const pulse = 0.3 + 0.07 * Math.sin(elapsedTime * 2.8);
       (this.votingAgreeMesh.material as THREE.MeshBasicMaterial).opacity = pulse;
       (this.votingDisagreeMesh.material as THREE.MeshBasicMaterial).opacity = pulse;
+
+      this.votingSignMesh.position.y = 3.85 + Math.sin(elapsedTime * 2.2) * 0.14;
+      const dx = camera.position.x - this.votingGroup.position.x;
+      const dz = camera.position.z - this.votingGroup.position.z;
+      this.votingSignMesh.rotation.y = Math.atan2(dx, dz);
     }
 
     // 5. Animate Micro-Event bounce + billboard + frame swap
@@ -1362,6 +1513,8 @@ export class PixelVfxSystem implements VfxEmitterApi {
     this.votingDisagreeMesh.geometry.dispose();
     this.votingOutlineMesh.geometry.dispose();
     this.votingDividerMesh.geometry.dispose();
+    this.votingSignTex?.dispose();
+    this.votingSignTex = null;
     for (const d of this.votingDisposables) {
       d.dispose();
     }

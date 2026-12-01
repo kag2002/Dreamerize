@@ -537,21 +537,19 @@ const drawThoNgocTrang: CharacterRenderer = (root, f) => {
 
 /**
  * 4. Tinh Linh Cây (`tinh-linh-cay`)
- * Forest Leaf Sprite with bright emerald leaf face mask & glowing golden eyes,
- * warm wood-brown chubby acorn body, sprouting twin emerald clover leaves on head,
- * and floating golden fireflies + SPARKLE_4PT on action0/1.
+ * Korok/Kodama-style organic woodland leaf spirit: soft teardrop pale-sage & warm-mossy wood body,
+ * wide heart-shaped emerald leaf face mask with glowing golden peeking eyes, twin sprout stem,
+ * and dancing fireflies!
  */
 const drawTinhLinhCay: CharacterRenderer = (root, f) => {
-  const out = '#1a2e05';
+  const out = '#14532d';
+  const bodyCol = '#d9f99d';
+  const bodySh = '#bef264';
   const bark = '#a16207';
-  const barkHi = '#ca8a04';
-  const barkSh = '#78350f';
   const leaf = '#22c55e';
   const leafHi = '#86efac';
-  const leafMid = '#4ade80';
   const leafSh = '#15803d';
   const glow = '#fde047';
-  const glowHi = '#fef9c3';
   const fireflyWarm = '#f59e0b';
 
   const bodyBob = f.isAction ? (f.isAlt ? -2 : -1) : f.bobY;
@@ -559,97 +557,50 @@ const drawTinhLinhCay: CharacterRenderer = (root, f) => {
   const stepL = f.isWalk && !f.isAlt ? -1 : 0;
   const stepR = f.isWalk && f.isAlt ? -1 : 0;
 
-  // Chubby warm wood-brown acorn body + leaf shoulder collar + stubby root feet
+  // Soft teardrop woodland spirit body + stubby mossy legs
   const body = new PixelBuffer();
-
-  // Stubby wood-root feet at feetRow ~40
-  body.ellipse(19.5, 39 + stepL, 2.4, 1.6, bark);
-  body.pset(19, 38 + stepL, barkHi);
-  body.ellipse(28.5, 39 + stepR, 2.4, 1.6, barkSh);
-  body.pset(28, 38 + stepR, bark);
-
-  // Chubby acorn torso
-  body.ellipse(24, 32, 7.6, 6.8, bark);
-  body.ellipse(21.5, 30, 4.2, 4.2, barkHi);
-  body.ellipse(27.5, 34, 4.4, 3.8, barkSh);
-
-  // Cute leaf shoulder collar
-  body.tri(17, 26, 24, 30, 31, 26, leaf);
-  body.tri(19, 26, 24, 29, 29, 26, leafMid);
-
-  // Twig/wood arms (raised joyfully summoning fireflies on action0/1)
+  body.ellipse(20, 39 + stepL, 2.2, 1.5, bark);
+  body.ellipse(28, 39 + stepR, 2.2, 1.5, bark);
+  body.ellipse(24, 31, 6.8, 7.2, bodyCol);
+  body.ellipse(26, 33, 4.5, 4.8, bodySh);
+  // Cute leaf capelet collar
+  body.tri(16, 25, 24, 29, 32, 25, leafSh);
+  // Little twig arms
   if (f.isAction) {
     const lift = f.isAlt ? -2 : 0;
-    body.line(17, 28, 12, 22 + lift, bark, 3);
-    body.circle(12, 22 + lift, 1.6, barkHi);
-    body.line(31, 28, 36, 22 + lift, bark, 3);
-    body.circle(36, 22 + lift, 1.6, barkHi);
+    body.line(17, 29, 12, 24 + lift, bodyCol, 3);
+    body.line(31, 29, 36, 24 + lift, bodyCol, 3);
   } else {
     const armSwing = f.isWalk ? f.stepShift : 0;
-    body.ellipse(15.5, 30 + armSwing, 2.0, 3.2, bark);
-    body.pset(15, 29 + armSwing, barkHi);
-    body.ellipse(32.5, 30 - armSwing, 2.0, 3.2, barkSh);
-    body.pset(32, 29 - armSwing, bark);
+    body.ellipse(16, 31 + armSwing, 2.0, 2.8, bodyCol);
+    body.ellipse(32, 31 - armSwing, 2.0, 2.8, bodySh);
   }
-
   body.addOutline(out);
-
-  // Subtle vertical wood-bark texture streaks
-  body.line(21, 31, 21, 36, barkSh, 1);
-  body.line(26, 32, 26, 37, barkSh, 1);
-  body.pset(24, 28, leafHi);
-
   root.composite(body, 0, bodyBob);
 
-  // Acorn head + bright emerald leaf face mask + twin clover leaves sprout
-  const head = new PixelBuffer();
-  const sproutBob = f.isAction ? (f.isAlt ? -1 : 0) : f.isAlt ? 1 : 0;
-
-  // Twin emerald clover leaves sprouting from a central stem (headTopRow ~5)
-  head.line(24, 12, 24, 8 + sproutBob, leafSh, 1);
-  head.ellipse(19.5, 7.5 + sproutBob, 3.4, 2.2, leafMid);
-  head.ellipse(28.5, 7.5 + sproutBob, 3.4, 2.2, leaf);
-
-  // Rounded acorn head cap
-  head.ellipse(24, 18.2, 8.8, 7.0, bark);
-  head.ellipse(21.5, 14, 5.2, 2.6, barkHi);
-
-  head.addOutline(out);
-
-  // Clover leaf highlights & midribs
-  head.ellipse(19, 7 + sproutBob, 2.0, 1.2, leafHi);
-  head.ellipse(28, 7 + sproutBob, 2.0, 1.2, leafMid);
-  head.pset(20, 8 + sproutBob, leafSh);
-  head.pset(28, 8 + sproutBob, leafSh);
-
-  // Bright leaf face mask (`#86efac` / `#22c55e`) set cleanly into the wooden head
+  // Cute sprout stem + organic Korok wide heart-shaped emerald leaf mask!
   const mask = new PixelBuffer();
-  mask.ellipse(24, 18.8, 6.8, 5.2, leaf);
-  // Subtle leaf-crown notches at top & bottom of mask
-  mask.tri(21, 14, 24, 11.5, 27, 14, leaf);
-  mask.tri(21.5, 23, 24, 25, 26.5, 23, leafSh);
+  const sproutBob = f.isAlt ? 1 : 0;
+  mask.line(24, 12, 24, 7 + sproutBob, leafSh, 2);
+  mask.ellipse(20, 6 + sproutBob, 3.2, 2.0, leafHi);
+  mask.ellipse(28, 6 + sproutBob, 3.2, 2.0, leaf);
+  // Wide rounded heart-leaf mask covering face
+  mask.ellipse(19.5, 17, 6.2, 5.2, leaf);
+  mask.ellipse(28.5, 17, 6.2, 5.2, leaf);
+  mask.tri(14, 18, 34, 18, 24, 26, leaf);
   mask.addOutline(out);
-  mask.ellipse(22, 16.8, 4.4, 3.0, leafHi);
-  mask.ellipse(26.5, 20.5, 3.6, 2.4, leafSh);
-  // Subtle leaf vein along forehead
-  mask.line(24, 13, 24, 15, leafSh, 1);
+  mask.ellipse(20, 15.5, 4.2, 2.6, leafHi);
+  mask.line(24, 13, 24, 24, leafSh, 1);
 
-  // Glowing `#fde047` sprite eyes!
-  for (const ex of [20.5, 27.5]) {
-    mask.ellipse(ex, 18.4, 1.9, 1.6, out);
-    mask.ellipse(ex, 18.4, 1.3, 1.1, glow);
-    mask.pset(Math.round(ex), 18.4, f.isAction ? '#ffffff' : glowHi);
+  // Cozy dark eyeholes with glowing amber-gold peeking eyes!
+  for (const ex of [20, 28]) {
+    mask.circle(ex, 18, 1.9, '#052e16');
+    mask.pset(ex, 18, glow);
+    mask.pset(ex - 1, 17, '#ffffff');
   }
+  mask.circle(24, 21, 1.0, '#052e16');
+  root.composite(mask, 0, headBob);
 
-  // Tiny serene leaf smile
-  mask.pset(23, 21, out);
-  mask.pset(24, 21, out);
-  mask.pset(25, 21, out);
-
-  head.composite(mask, 0, 0);
-  root.composite(head, 0, headBob);
-
-  // Action0/1: Floating golden fireflies + SPARKLE_4PT!
   if (f.isAction) {
     const flyShift = f.isAlt ? -2 : 0;
     const fireflies: ReadonlyArray<readonly [number, number]> = [
@@ -665,7 +616,6 @@ const drawTinhLinhCay: CharacterRenderer = (root, f) => {
       root.pset(fx, fy + 1, glow);
       root.pset(fx, fy, '#ffffff');
     }
-
     const firePal = { W: '#ffffff', Y: glow };
     root.stamp(f.isAlt ? 34 : 35, f.isAlt ? 5 : 7, SPARKLE_4PT, firePal);
     root.stamp(f.isAlt ? 6 : 7, f.isAlt ? 8 : 10, SPARKLE_4PT, firePal);

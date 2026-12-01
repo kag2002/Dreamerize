@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <defs>
+    <radialGradient id="fireBg" cx="50%" cy="62%" r="68%">
+      <stop offset="0%" stop-color="#f97316"/>
+      <stop offset="55%" stop-color="#dc2626"/>
+      <stop offset="100%" stop-color="#7f1d1d"/>
+    </radialGradient>
+    <linearGradient id="flameGold" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0%" stop-color="#f97316"/>
+      <stop offset="65%" stop-color="#facc15"/>
+      <stop offset="100%" stop-color="#fef9c3"/>
+    </linearGradient>
+  </defs>
+  <rect width="256" height="256" fill="url(#fireBg)"/>
+  <!-- Room background flames -->
+  <path d="M-8,256 L-8,120 Q18,52 46,112 Q74,34 102,108 Q128,44 156,110 Q188,36 218,108 Q242,58 264,116 L264,256 Z" fill="#ef4444" stroke="#450a0a" stroke-width="5"/>
+  <path d="M0,256 L0,152 Q28,96 58,142 Q94,74 128,136 Q164,78 198,140 Q230,96 256,146 L256,256 Z" fill="#f97316"/>
+  <!-- Wooden chair & table -->
+  <rect x="64" y="128" width="128" height="62" rx="10" fill="#92400e" stroke="#451a03" stroke-width="5"/>
+  <!-- Dog torso seated behind desk -->
+  <path d="M84,196 L88,138 Q128,128 168,138 L172,196 Z" fill="#f5d08a" stroke="#451a03" stroke-width="6"/>
+  <!-- Floppy ears -->
+  <ellipse cx="78" cy="112" rx="14" ry="28" transform="rotate(14 78 112)" fill="#d97706" stroke="#451a03" stroke-width="5"/>
+  <ellipse cx="176" cy="112" rx="14" ry="28" transform="rotate(-14 176 112)" fill="#d97706" stroke="#451a03" stroke-width="5"/>
+  <!-- Head & snout -->
+  <ellipse cx="127" cy="100" rx="46" ry="38" fill="#f5d08a" stroke="#451a03" stroke-width="6"/>
+  <ellipse cx="127" cy="114" rx="28" ry="18" fill="#fef3c7"/>
+  <!-- Small round black bowler hat -->
+  <ellipse cx="127" cy="54" rx="26" ry="18" fill="#18181b" stroke="#09090b" stroke-width="5"/>
+  <rect x="88" y="61" width="78" height="10" rx="5" fill="#18181b" stroke="#09090b" stroke-width="5"/>
+  <rect x="101" y="55" width="52" height="6" fill="#52525b"/>
+  <!-- Wide blank white eyes + pinpoint pupils -->
+  <circle cx="108" cy="95" r="13" fill="#ffffff" stroke="#09090b" stroke-width="5"/>
+  <circle cx="108" cy="95" r="3" fill="#09090b"/>
+  <circle cx="146" cy="95" r="13" fill="#ffffff" stroke="#09090b" stroke-width="5"/>
+  <circle cx="146" cy="95" r="3" fill="#09090b"/>
+  <!-- Nose + calm blank smile + sweat drop -->
+  <ellipse cx="127" cy="109" rx="7" ry="5" fill="#09090b"/>
+  <path d="M113,121 Q127,125 141,121" fill="none" stroke="#451a03" stroke-width="4" stroke-linecap="round"/>
+  <path d="M161,78 C165,86 165,92 160,93 C156,92 157,86 161,78 Z" fill="#38bdf8" stroke="#0284c7" stroke-width="2"/>
+  <!-- Desk & steaming white coffee mug -->
+  <rect x="14" y="176" width="228" height="32" rx="6" fill="#92400e" stroke="#451a03" stroke-width="6"/>
+  <rect x="166" y="144" width="26" height="30" rx="4" fill="#ffffff" stroke="#1e293b" stroke-width="4"/>
+  <path d="M192,150 C203,150 203,168 192,168" fill="none" stroke="#ffffff" stroke-width="6" stroke-linecap="round"/>
+  <path d="M192,150 C203,150 203,168 192,168" fill="none" stroke="#1e293b" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M174,136 Q170,126 177,118 M184,134 Q180,124 186,116" fill="none" stroke="#f8fafc" stroke-width="3" stroke-linecap="round" opacity="0.9"/>
+  <!-- Foreground flame tongues -->
+  <path d="M-4,256 L12,188 L38,224 L62,172 L88,226 L128,192 L166,228 L194,174 L218,224 L244,186 L260,256 Z" fill="url(#flameGold)" stroke="#9a3412" stroke-width="4"/>
+  <!-- Banner caption -->
+  <rect x="34" y="206" width="188" height="36" rx="10" fill="#18181b" fill-opacity="0.88" stroke="#fde047" stroke-width="3"/>
+  <text x="128" y="232" text-anchor="middle" font-family="Impact, Arial Black, sans-serif" font-size="25" font-weight="900" fill="#fde047" letter-spacing="1">THIS IS FINE</text>
+</svg>

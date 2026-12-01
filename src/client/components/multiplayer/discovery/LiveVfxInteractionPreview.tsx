@@ -74,6 +74,14 @@ export const VFX_PREVIEW_STYLES: Record<SignatureVfxType, VfxPreviewStyle> = {
   marmot_sonic_scream: { accent: '#f59e0b', secondary: '#ffffff', pattern: 'wave' },
   red_panda_pounce: { accent: '#ea580c', secondary: '#fde047', pattern: 'slash' },
   keyboard_synth_wave: { accent: '#38bdf8', secondary: '#a855f7', pattern: 'notes' },
+  ember_wisp_dance: { accent: '#f97316', secondary: '#fef08a', pattern: 'flame' },
+  sprout_log_bloom: { accent: '#22c55e', secondary: '#fde68a', pattern: 'wave' },
+  otter_pearl_splash: { accent: '#38bdf8', secondary: '#fbcfe8', pattern: 'bubbles' },
+  cloud_puff_rainbow: { accent: '#7dd3fc', secondary: '#fde047', pattern: 'bubbles' },
+  glow_shroom_spores: { accent: '#22d3ee', secondary: '#fde047', pattern: 'orbit' },
+  lantern_wisp_glow: { accent: '#fbbf24', secondary: '#ef4444', pattern: 'flame' },
+  mochi_seal_bubbles: { accent: '#93c5fd', secondary: '#ffffff', pattern: 'bubbles' },
+  axolotl_gill_sparkle: { accent: '#f472b6', secondary: '#38bdf8', pattern: 'hearts' },
 };
 
 export const VFX_ACCENTS: Record<SignatureVfxType, string> = Object.fromEntries(

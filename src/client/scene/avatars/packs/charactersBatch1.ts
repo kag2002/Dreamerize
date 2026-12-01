@@ -280,18 +280,18 @@ const drawDogeClassic: CharacterRenderer = (root, f) => {
 
   // Signature arched dark eyebrows
   const browLift = f.isAction ? -1 : 0;
-  head.rect(18, 14 + browLift, 3, 1, out);
-  head.pset(19, 13 + browLift, out);
-  head.rect(27, 14 + browLift, 3, 1, out);
-  head.pset(28, 13 + browLift, out);
+  head.rect(18, 13 + browLift, 3, 1, out);
+  head.pset(19, 12 + browLift, out);
+  head.rect(27, 13 + browLift, 3, 1, out);
+  head.pset(28, 12 + browLift, out);
 
-  // Iconic Doge side-eye glance!
-  const lookShift = f.isAction && f.isAlt ? 0 : 1;
+  // Iconic Kabosu Doge side-eye glance (huge white sclera on left, dark pupil shifted right!)
+  const shiftRight = f.isAction && f.isAlt ? 1 : 2;
   for (const ex of [20, 28]) {
-    head.ellipse(ex, 17, 2.2, 1.7, out);
-    head.ellipse(ex, 17, 1.7, 1.2, '#ffffff');
-    // Dark pupil pushed sideways
-    head.rect(ex - 1 + lookShift, 16, 2, 2, '#1c1917');
+    head.ellipse(ex, 16.5, 2.8, 2.0, out);
+    head.ellipse(ex, 16.5, 2.3, 1.5, '#ffffff');
+    // Dark pupil tucked sharply to the right corner of sclera!
+    head.rect(ex + shiftRight - 1, 16, 2, 2, '#1c1917');
     head.pset(ex - 1, 16, '#ffffff');
   }
 
@@ -463,16 +463,17 @@ const drawNyanPop: CharacterRenderer = (root, f) => {
 
 /**
  * 4. Mèo Khóc Chuối (`meo-khoc-chuoi`)
- * White/cream chibi kitten face nestled inside a bright yellow peeled banana costume
- * with splayed banana peel petals, giant watery crying eyes, and twin cyan tear streams on action.
+ * True Banana Cat: bright yellow curved upright banana shell with brown stem on top,
+ * 3 splayed banana peel petals curving down from waist, and crying white kitten face
+ * peeking snugly out of the peeled opening with giant watery eyes & twin cyan tear streams!
  */
 const drawMeoKhocChuoi: CharacterRenderer = (root, f) => {
   const out = '#422006';
   const peel = '#facc15';
-  const peelHi = '#fde047';
-  const peelSh = '#ca8a04';
+  const peelHi = '#fef08a';
+  const peelSh = '#eab308';
   const innerPeel = '#fef9c3';
-  const fur = '#f8fafc';
+  const fur = '#ffffff';
   const furSh = '#e2e8f0';
   const tear = '#38bdf8';
   const tearHi = '#bae6fd';
@@ -482,105 +483,66 @@ const drawMeoKhocChuoi: CharacterRenderer = (root, f) => {
   const stepL = f.isWalk && !f.isAlt ? -1 : 0;
   const stepR = f.isWalk && f.isAlt ? -1 : 0;
 
-  // Banana Body + Splayed Peel Petals + White Kitten Paws
+  // Lower banana base + curved splayed peel petals + white kitten paws
   const body = new PixelBuffer();
-  // Cute white kitten feet
-  body.ellipse(19, 39 + stepL, 2.3, 1.7, fur);
-  body.pset(18, 39 + stepL, furSh);
-  body.ellipse(29, 39 + stepR, 2.3, 1.7, fur);
-  body.pset(28, 39 + stepR, furSh);
-
-  // Main curved banana torso
-  body.ellipse(24, 30, 7.6, 8.2, peel);
-  body.ellipse(21, 28, 4.5, 5.5, peelHi);
-  body.ellipse(27, 32, 4.5, 5.5, peelSh);
-
-  // Splayed outer banana peel petals flaring out on both sides
-  const petalFlap = f.isAction && f.isAlt ? -1 : 0;
-  body.tri(17, 25, 10, 32 + petalFlap, 17, 35, peel);
-  body.tri(17, 26, 12, 31 + petalFlap, 17, 33, innerPeel);
-  body.tri(31, 25, 38, 32 + petalFlap, 31, 35, peel);
-  body.tri(31, 26, 36, 31 + petalFlap, 31, 33, innerPeel);
-
-  // Little white cat paws poking out beside petals
-  const pawY = f.isAction ? 26 : 29;
-  body.circle(16, pawY, 1.8, fur);
-  body.circle(32, pawY, 1.8, fur);
-
+  body.ellipse(19, 39 + stepL, 2.4, 1.6, fur);
+  body.ellipse(29, 39 + stepR, 2.4, 1.6, fur);
+  // Tapered bottom yellow banana body
+  body.ellipse(24, 32, 7.0, 7.2, peel);
+  body.ellipse(22, 31, 4.5, 5.2, peelHi);
+  // Classic curved peeled banana flaps draping outward at waist
+  const flap = f.isAction && f.isAlt ? -1 : 0;
+  body.line(18, 25, 11, 31 + flap, peelHi, 3);
+  body.line(11, 31 + flap, 9, 34 + flap, peel, 2);
+  body.line(30, 25, 37, 31 + flap, peel, 3);
+  body.line(37, 31 + flap, 39, 34 + flap, peelSh, 2);
+  body.line(24, 27, 24, 36 + flap, innerPeel, 3);
   body.addOutline(out);
   root.composite(body, 0, bodyBob);
 
-  // Banana Hood + Top Splayed Peel + White Kitten Head
+  // Curved top banana shell arching to stem + white kitten head peeking inside
   const head = new PixelBuffer();
-  // Banana hood outer shell
-  head.ellipse(24, 17.5, 9.8, 8.2, peel);
-  head.ellipse(21, 14.5, 6.0, 4.8, peelHi);
-  head.ellipse(27, 20, 5.5, 4.5, peelSh);
-  // Top banana stem nub
-  head.rect(23, 8, 3, 2, '#78350f');
-  // Splayed top side peel flaps
-  head.tri(15, 15, 11, 11, 17, 11, peelHi);
-  head.tri(33, 15, 37, 11, 31, 11, peel);
+  // Curved upright top banana cone & brown stem curving slightly left
+  head.tri(15, 19, 25, 5, 33, 19, peel);
+  head.ellipse(24, 18.5, 9.0, 6.8, peel);
+  head.rect(24, 4, 2, 3, '#78350f');
+  head.pset(26, 4, '#451a03');
   head.addOutline(out);
+  head.ellipse(22, 13, 4.0, 3.2, peelHi);
 
-  // Inner pale banana rim + white kitten face oval
-  head.ellipse(24, 18.5, 7.6, 5.8, innerPeel);
-  head.ellipse(24, 18.5, 6.8, 5.2, fur);
-  head.ellipse(24, 21, 5.5, 2.5, furSh);
-  // Tiny white cat ears peeking inside hood
-  head.tri(18, 15, 18.5, 11.5, 21, 14, fur);
-  head.tri(30, 15, 29.5, 11.5, 27, 14, fur);
-  head.pset(19, 13, '#fda4af');
-  head.pset(29, 13, '#fda4af');
+  // Inner cream peel opening + chubby white kitten face!
+  head.ellipse(24, 19.5, 6.8, 5.4, innerPeel);
+  head.ellipse(24, 19.8, 6.0, 4.8, fur);
+  head.ellipse(24, 22, 4.8, 2.0, furSh);
+  // Small white cat ears peeking inside peel rim
+  head.tri(19, 16, 19.5, 13, 21.5, 15.5, fur);
+  head.tri(29, 16, 28.5, 13, 26.5, 15.5, fur);
 
-  // Giant shiny watery crying eyes!
-  for (const ex of [20.5, 27.5]) {
-    head.circle(ex, 18, 2.3, '#0f172a');
-    // Watery cyan reflection pool at bottom of eye
-    head.rect(Math.round(ex - 1.5), 19, 3, 1, tear);
-    head.pset(Math.round(ex), 19, tearHi);
-    // Big bright specular highlights
-    head.rect(Math.round(ex - 1), 16, 2, 1, '#ffffff');
-    head.pset(Math.round(ex + 1), 18, '#ffffff');
-    // Worried curved eyebrows
-    head.pset(Math.round(ex), 14, '#64748b');
+  // Giant watery pleading crying eyes
+  for (const ex of [21, 27]) {
+    head.circle(ex, 19, 2.0, '#0f172a');
+    head.rect(Math.round(ex - 1), 20, 2, 1, tear);
+    head.pset(Math.round(ex - 1), 17, '#ffffff');
+    head.pset(Math.round(ex + 1), 19, tearHi);
   }
-
-  // Rosy cheeks + tiny pink nose + quivering crying mouth
-  head.rect(17, 20, 2, 1, '#fda4af');
-  head.rect(29, 20, 2, 1, '#fda4af');
-  head.rect(23, 20, 2, 1, '#f472b6');
-  if (f.isAction) {
-    head.ellipse(24, 22, 1.5, 1.0, '#fb7185');
-    head.pset(23, 21, '#1e293b');
-    head.pset(24, 21, '#1e293b');
-  } else {
-    head.pset(23, 22, '#334155');
-    head.pset(24, 21, '#334155');
-    head.pset(25, 22, '#334155');
-  }
+  head.rect(23, 21, 2, 1, '#f472b6');
+  head.pset(22, 22, '#334155');
+  head.pset(25, 22, '#334155');
 
   root.composite(head, 0, headBob);
 
-  // Twin cyan tear streams pouring down on action0/1 (and glistening droplets on idle/walk)
+  // Gushing twin cyan tear streams on action (glistening tear drops on idle)
   if (f.isAction) {
     const streamShift = f.isAlt ? 1 : 0;
-    for (const tx of [20, 27]) {
-      root.rect(tx, 20 + headBob, 2, 15, tear);
-      root.rect(tx, 21 + headBob + streamShift, 1, 12, tearHi);
-      root.pset(tx + 1, 23 + headBob + streamShift, '#ffffff');
-      root.pset(tx, 29 + headBob + streamShift, '#ffffff');
-      // Splash drops at bottom
+    for (const tx of [20, 26]) {
+      root.rect(tx, 21 + headBob, 2, 14, tear);
+      root.rect(tx, 22 + headBob + streamShift, 1, 11, tearHi);
+      root.pset(tx + 1, 24 + headBob + streamShift, '#ffffff');
       root.pset(tx - 1, 35 + streamShift, tearHi);
-      root.pset(tx + 2, 36 - streamShift, tear);
     }
   } else {
-    root.pset(20, 20 + headBob, tear);
-    root.pset(27, 20 + headBob, tear);
-    if (f.isAlt) {
-      root.pset(20, 21 + headBob, tearHi);
-      root.pset(27, 21 + headBob, tearHi);
-    }
+    root.pset(20, 21 + headBob, tear);
+    root.pset(27, 21 + headBob, tear);
   }
 };
 

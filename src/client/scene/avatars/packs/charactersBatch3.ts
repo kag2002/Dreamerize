@@ -514,30 +514,22 @@ const drawBachHoThan: CharacterRenderer = (root, f) => {
   // Spiked tail tip
   tail.tri(8, 24 + tailWag, 10, 19 + tailWag, 12, 24 + tailWag, furHi);
   tail.addOutline(out);
-  // Bold black tiger rings along the white tail
-  tail.rect(13, 30 + Math.round(tailWag * 0.5), 2, 2, stripe);
-  tail.rect(10, 26 + tailWag, 3, 2, stripe);
-  tail.pset(9, 22 + tailWag, stripeMid);
+  // Bold black tiger stripes on tail (clean, crisp bands)
+  tail.rect(11, 28 + tailWag, 3, 2, stripe);
+  tail.rect(10, 24 + tailWag, 2, 2, stripe);
   root.composite(tail, 0, bodyBob);
 
   // Sacred White Tiger body + paws + cyan chest crest
   const body = new PixelBuffer();
-  // Sturdy tiger hind paws at feetRow ~40 (tucked slightly during leap)
   const hindOffset = f.isAction ? -1 : 0;
   body.ellipse(19, 39 + stepL + hindOffset, 2.7, 1.7, fur);
   body.ellipse(29, 39 + stepR + hindOffset, 2.7, 1.7, furSh);
-
-  // Muscular chibi tiger torso
-  body.ellipse(24, 31.5, 7.8, 6.8, fur);
+  body.ellipse(24, 31.5, 7.6, 6.6, fur);
   body.ellipse(21.5, 29.5, 4.6, 4.0, furHi);
-  body.ellipse(27.5, 34, 4.6, 3.8, furSh);
-
-  // Fluffy chest ruff
+  body.ellipse(27.5, 34, 4.4, 3.6, furSh);
   body.tri(20, 26, 28, 26, 24, 32, furHi);
 
-  // Tiger forepaws (leaping tiger slash pose on action!)
   if (f.isAction) {
-    // Left paw braced back, right paw slashing boldly forward-up!
     body.ellipse(14.5, 28, 2.4, 2.2, fur);
     body.line(29, 28, 36, 24 + (f.isAlt ? -1 : 0), fur, 3);
     body.circle(36.5, 24 + (f.isAlt ? -1 : 0), 2.3, furHi);
@@ -546,101 +538,55 @@ const drawBachHoThan: CharacterRenderer = (root, f) => {
     body.ellipse(15.5, 30 + armSwing, 2.2, 3.2, fur);
     body.ellipse(32.5, 30 - armSwing, 2.2, 3.2, furSh);
   }
-
   body.addOutline(out);
 
-  // Bold flank & arm tiger stripes
-  body.rect(17, 29, 2, 1, stripe);
-  body.rect(17, 32, 3, 1, stripe);
-  body.rect(29, 29, 2, 1, stripe);
-  body.rect(28, 32, 3, 1, stripe);
-  if (!f.isAction) {
-    const armSwing = f.isWalk ? f.stepShift : 0;
-    body.pset(15, 29 + armSwing, stripe);
-    body.pset(32, 29 - armSwing, stripe);
-  } else {
-    body.pset(33, 25, stripe);
-  }
-
-  // Toe claw dividers on paws
-  body.pset(18, 40 + stepL + hindOffset, stripeMid);
-  body.pset(20, 40 + stepL + hindOffset, stripeMid);
-  body.pset(28, 40 + stepR + hindOffset, stripeMid);
-  body.pset(30, 40 + stepR + hindOffset, stripeMid);
-
-  // Glowing cyan chest crest diamond!
-  body.pset(24, 27, iceDeep);
-  body.pset(23, 28, iceDeep);
-  body.pset(25, 28, iceDeep);
-  body.pset(24, 29, iceDeep);
-  body.pset(24, 28, '#ffffff');
+  // Clean bold flank stripes (no scattered single-pixel noise)
+  body.rect(17, 30, 3, 2, stripe);
+  body.rect(28, 30, 3, 2, stripe);
+  body.pset(24, 28, iceDeep);
   body.pset(24, 27, ice);
   body.pset(23, 28, iceHi);
   body.pset(25, 28, ice);
-
   root.composite(body, 0, bodyBob);
 
-  // Noble Sacred White Tiger Head with spiky cheek ruffs
+  // Crisp Snow-White Tiger Head with fluffy cheek ruffs
   const head = new PixelBuffer();
   const earTwitch = f.isAction && f.isAlt ? -1 : 0;
-
-  // Rounded-pointed tiger ears
   head.tri(14.5, 14, 15.5, 8 + earTwitch, 20, 11.5, fur);
   head.tri(33.5, 14, 32.5, 8 + earTwitch, 28, 11.5, fur);
-
-  // Head + spiky cheek ruffs for fierce tiger silhouette
-  head.ellipse(24, 17.8, 9.2, 7.0, fur);
-  head.tri(15, 16, 11.5, 19.5, 16, 21.5, fur);
-  head.tri(33, 16, 36.5, 19.5, 32, 21.5, fur);
-
+  head.ellipse(24, 18, 9.2, 6.8, fur);
+  head.tri(15, 17, 12, 20, 16, 22, fur);
+  head.tri(33, 17, 36, 20, 32, 22, fur);
   head.addOutline(out);
 
-  // 3-tier white fur shading
-  head.ellipse(22, 15, 5.5, 3.6, furHi);
-  head.ellipse(27, 21, 5.2, 3.0, furSh);
-  head.ellipse(24, 20.5, 4.2, 2.5, furHi);
-
-  // Ear inner ice-tint & dark outer rim stripe
+  head.ellipse(22, 15, 5.2, 3.4, furHi);
+  head.ellipse(24, 20.5, 4.2, 2.4, furHi);
   head.pset(16, 10 + earTwitch, stripe);
   head.pset(32, 10 + earTwitch, stripe);
-  head.pset(17, 11 + earTwitch, iceHi);
-  head.pset(31, 11 + earTwitch, iceHi);
 
-  // Bold sacred forehead stripes (classic royal 王 mark!)
-  head.rect(21, 11, 6, 1, stripe);
+  // Crisp royal `王` forehead emblem + bold cheek stripes
+  head.rect(22, 11, 4, 1, stripe);
   head.rect(22, 13, 4, 1, stripe);
-  head.rect(21, 15, 6, 1, stripe);
-  head.rect(23, 11, 2, 5, stripe);
+  head.rect(23, 11, 2, 4, stripe);
+  head.rect(14, 19, 3, 1, stripe);
+  head.rect(31, 19, 3, 1, stripe);
 
-  // Cheek tiger stripes
-  head.rect(14, 18, 2, 1, stripe);
-  head.rect(14, 20, 3, 1, stripe);
-  head.rect(32, 18, 2, 1, stripe);
-  head.rect(31, 20, 3, 1, stripe);
-
-  // Glowing ice-blue eyes!
+  // Bright cyan eyes
   for (const ex of [19.5, 28.5]) {
-    head.ellipse(ex, 17, 2.1, 1.7, out);
-    head.ellipse(ex, 17, 1.5, 1.2, ice);
-    head.pset(Math.round(ex), 17, iceHi);
-    head.pset(Math.round(ex - 0.5), 16.5, '#ffffff');
+    head.ellipse(ex, 17, 2.0, 1.7, out);
+    head.ellipse(ex, 17, 1.4, 1.1, ice);
+    head.pset(Math.round(ex), 16, '#ffffff');
   }
-
-  // Tiger nose & fierce expression
-  head.rect(23, 19, 2, 1, stripeMid);
+  head.rect(23, 19, 2, 1, '#f472b6');
   if (f.isAction) {
-    // Roaring tiger mouth with tiny white fangs!
     head.rect(22, 21, 4, 2, '#991b1b');
     head.pset(22, 21, '#ffffff');
     head.pset(25, 21, '#ffffff');
   } else {
     head.pset(22, 21, out);
-    head.pset(23, 21, out);
-    head.pset(24, 20, out);
-    head.pset(25, 21, out);
+    head.rect(23, 21, 2, 1, out);
     head.pset(26, 21, out);
   }
-
   root.composite(head, 0, headBob);
 
   // Action0/1: Leaping cyan lightning claw slash & SPARKLE_4PT!

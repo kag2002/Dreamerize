@@ -47,7 +47,15 @@ export type CharacterId =
   | 'bo-sua-nhay'
   | 'soc-het-to'
   | 'gau-truc-do'
-  | 'meo-ban-phim';
+  | 'meo-ban-phim'
+  | 'dom-lua-be'
+  | 'khuc-go-mam'
+  | 'rai-ca-cute'
+  | 'tinh-linh-may'
+  | 'nam-phat-sang'
+  | 'den-long-nho'
+  | 'hai-cau-mochi'
+  | 'axolotl-hong';
 
 export type CharacterCategory = 'meme' | 'mythic' | 'animal' | 'elemental';
 
@@ -120,7 +128,17 @@ export type GlassesId = 'none' | 'shades' | 'pixel';
 
 export type HeldId = 'none' | 'boba' | 'keyboard' | 'sword' | 'pencil';
 
-export type StickerId = 'huh' | 'bonk' | 'chill' | 'stonks' | 'fire' | 'heart10';
+export type StickerId =
+  | 'huh'
+  | 'bonk'
+  | 'chill'
+  | 'stonks'
+  | 'fire'
+  | 'heart10'
+  | 'sadge'
+  | 'smudge'
+  | 'doge'
+  | 'pedro';
 
 export type CombineFormId = 'loaf-cat' | 'knight-duck' | 'zen-capybara' | 'dragon-lord';
 
@@ -175,7 +193,15 @@ export type SignatureVfxType =
   | 'cow_disco_moo'
   | 'marmot_sonic_scream'
   | 'red_panda_pounce'
-  | 'keyboard_synth_wave';
+  | 'keyboard_synth_wave'
+  | 'ember_wisp_dance'
+  | 'sprout_log_bloom'
+  | 'otter_pearl_splash'
+  | 'cloud_puff_rainbow'
+  | 'glow_shroom_spores'
+  | 'lantern_wisp_glow'
+  | 'mochi_seal_bubbles'
+  | 'axolotl_gill_sparkle';
 
 export type InteractionId =
   | 'wave-hi'
@@ -296,6 +322,7 @@ export interface FloorSticker {
   ownerId: string;
   ownerName: string;
   pos: [number, number, number];
+  yaw?: number;
   createdAt: number;
   expiresAt: number;
 }
@@ -323,6 +350,9 @@ export interface VotingZoneState {
   active: boolean;
   center: [number, number, number];
   radius: number;
+  question: string;
+  agreeLabel: string;
+  disagreeLabel: string;
   agreeCount: number;
   disagreeCount: number;
   quickVoteAgree: number;
@@ -464,6 +494,14 @@ export const CharacterIdSchema = z.enum([
   'soc-het-to',
   'gau-truc-do',
   'meo-ban-phim',
+  'dom-lua-be',
+  'khuc-go-mam',
+  'rai-ca-cute',
+  'tinh-linh-may',
+  'nam-phat-sang',
+  'den-long-nho',
+  'hai-cau-mochi',
+  'axolotl-hong',
 ]);
 
 export const EmoteIdSchema = z.enum([
@@ -560,6 +598,14 @@ export const SignatureVfxTypeSchema = z.enum([
   'marmot_sonic_scream',
   'red_panda_pounce',
   'keyboard_synth_wave',
+  'ember_wisp_dance',
+  'sprout_log_bloom',
+  'otter_pearl_splash',
+  'cloud_puff_rainbow',
+  'glow_shroom_spores',
+  'lantern_wisp_glow',
+  'mochi_seal_bubbles',
+  'axolotl_gill_sparkle',
 ]);
 
 export const InteractionIdSchema = z.enum([
@@ -627,7 +673,18 @@ export const LocomotionModeSchema = z.enum([
 export const HatIdSchema = z.enum(['none', 'party', 'crown', 'wizard', 'tangerine']);
 export const GlassesIdSchema = z.enum(['none', 'shades', 'pixel']);
 export const HeldIdSchema = z.enum(['none', 'boba', 'keyboard', 'sword', 'pencil']);
-export const StickerIdSchema = z.enum(['huh', 'bonk', 'chill', 'stonks', 'fire', 'heart10']);
+export const StickerIdSchema = z.enum([
+  'huh',
+  'bonk',
+  'chill',
+  'stonks',
+  'fire',
+  'heart10',
+  'sadge',
+  'smudge',
+  'doge',
+  'pedro',
+]);
 export const CombineFormIdSchema = z.enum(['loaf-cat', 'knight-duck', 'zen-capybara', 'dragon-lord']);
 export const PlayerRoleSchema = z.enum(['host', 'member', 'intern']);
 export const AvatarAnimStateSchema = z.enum(['idle', 'walk', 'jump', 'action', 'boop', 'contagion']);
@@ -693,11 +750,15 @@ export const ClientMessageSchema = z.discriminatedUnion('type', [
     type: z.literal('place_sticker'),
     stickerId: StickerIdSchema,
     pos: z.tuple([z.number(), z.number(), z.number()]),
+    yaw: z.number().finite().optional(),
   }),
   z.object({
     type: z.literal('toggle_voting_zone'),
     active: z.boolean(),
     center: z.tuple([z.number(), z.number(), z.number()]).optional(),
+    question: z.string().trim().max(96).optional(),
+    agreeLabel: z.string().trim().max(24).optional(),
+    disagreeLabel: z.string().trim().max(24).optional(),
   }),
   z.object({
     type: z.literal('toggle_silent_mode'),
@@ -780,7 +841,18 @@ export const ACCESSORY_OPTIONS = {
     'shopping-cart',
     'rainbow-nyan',
   ] as const,
-  stickers: ['huh', 'bonk', 'chill', 'stonks', 'fire', 'heart10'] as const,
+  stickers: [
+    'huh',
+    'bonk',
+    'chill',
+    'stonks',
+    'fire',
+    'heart10',
+    'sadge',
+    'smudge',
+    'doge',
+    'pedro',
+  ] as const,
   combineForms: ['loaf-cat', 'knight-duck', 'zen-capybara', 'dragon-lord'] as const,
   emotes: [
     'question',
@@ -875,6 +947,14 @@ export const ACCESSORY_OPTIONS = {
     'marmot_sonic_scream',
     'red_panda_pounce',
     'keyboard_synth_wave',
+    'ember_wisp_dance',
+    'sprout_log_bloom',
+    'otter_pearl_splash',
+    'cloud_puff_rainbow',
+    'glow_shroom_spores',
+    'lantern_wisp_glow',
+    'mochi_seal_bubbles',
+    'axolotl_gill_sparkle',
   ] as const,
   interactions: [
     'wave-hi',

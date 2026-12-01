@@ -13,7 +13,7 @@ import {
   computeAudioProximityGain,
   computeProximityFactor,
 } from '../../src/shared/simulation/RoomSimulation';
-import { ACCESSORY_OPTIONS, LocomotionModeSchema } from '../../src/shared/types/multiplayer';
+import { ACCESSORY_OPTIONS, LocomotionModeSchema, StickerIdSchema } from '../../src/shared/types/multiplayer';
 
 describe('RoomSimulation', () => {
   it('computes proximity visual and audio falloff factors accurately', () => {
@@ -421,17 +421,28 @@ describe('RoomSimulation', () => {
     expect(p2.activeEmote?.id).toBe('panda_boo');
   });
 
-  it('maintains complete 45/45/45/45 content counts, EN/VI i18n coverage, and zero Three/React imports in simulation', () => {
-    expect(PIXEL_CHARACTERS).toHaveLength(45);
+  it('maintains complete 53 spirits / 53 VFX / 45 emotes / 45 interactions, EN/VI i18n coverage, and zero Three/React imports in simulation', () => {
+    expect(PIXEL_CHARACTERS).toHaveLength(53);
     expect(ACCESSORY_OPTIONS.emotes).toHaveLength(45);
-    expect(ACCESSORY_OPTIONS.vfx).toHaveLength(45);
+    expect(ACCESSORY_OPTIONS.vfx).toHaveLength(53);
     expect(SPIRIT_INTERACTIONS).toHaveLength(45);
 
     // Ensure zero duplicate IDs across all 4 groups
-    expect(new Set(PIXEL_CHARACTERS.map((c) => c.id)).size).toBe(45);
+    expect(new Set(PIXEL_CHARACTERS.map((c) => c.id)).size).toBe(53);
     expect(new Set(ACCESSORY_OPTIONS.emotes).size).toBe(45);
-    expect(new Set(ACCESSORY_OPTIONS.vfx).size).toBe(45);
+    expect(new Set(ACCESSORY_OPTIONS.vfx).size).toBe(53);
     expect(new Set(SPIRIT_INTERACTIONS.map((i) => i.id)).size).toBe(45);
+
+    // Non-meme elemental/animal/mythic spirits include our 8 balanced cozy additions (>= 26)
+    const memeCount = PIXEL_CHARACTERS.filter((c) => c.category === 'meme').length;
+    const nonMemeCount = PIXEL_CHARACTERS.length - memeCount;
+    expect(nonMemeCount).toBeGreaterThanOrEqual(26);
+
+    for (const featuredId of ['dom-lua-be', 'khuc-go-mam', 'rai-ca-cute'] as const) {
+      expect(PIXEL_CHARACTERS.some((c) => c.id === featuredId)).toBe(true);
+      expect(ROOM_DICTIONARY.en.characters[featuredId].name.length).toBeGreaterThan(0);
+      expect(ROOM_DICTIONARY.vi.characters[featuredId].name.length).toBeGreaterThan(0);
+    }
 
     for (const c of PIXEL_CHARACTERS) {
       expect(ROOM_DICTIONARY.en.characters[c.id].name.length).toBeGreaterThan(0);
@@ -487,6 +498,49 @@ describe('RoomSimulation', () => {
       expect(LocomotionModeSchema.parse(mode)).toBe(mode);
       sim.setLocomotion('p1', mode);
       expect(p1.locomotion).toBe(mode);
+    }
+  });
+
+  it('syncs voting zone topic & custom labels, preserves center on update, and stores sticker yaw', () => {
+    const sim = new RoomSimulation({
+      roomCode: 'VOT999',
+      spaceSlug: 'breezy-meadow',
+      isPublic: false,
+      nowMs: 120_000,
+    });
+    sim.addPlayer({ id: 'p1', name: 'Host', characterId: 'meo-huh', nowMs: 120_000 });
+
+    sim.toggleVotingZone(true, [2, 0, -4], {
+      question: 'Hôm nay ăn gì?',
+      agreeLabel: 'Phở',
+      disagreeLabel: 'Bún Bò',
+    });
+    expect(sim.votingZone.active).toBe(true);
+    expect(sim.votingZone.center).toEqual([2, 0, -4]);
+    expect(sim.votingZone.question).toBe('Hôm nay ăn gì?');
+    expect(sim.votingZone.agreeLabel).toBe('Phở');
+    expect(sim.votingZone.disagreeLabel).toBe('Bún Bò');
+
+    sim.sendChat('p1', '+1', 120_100);
+    sim.sendChat('p1', '-1', 120_200);
+    expect(sim.votingZone.quickVoteAgree).toBe(1);
+    expect(sim.votingZone.quickVoteDisagree).toBe(1);
+
+    sim.toggleVotingZone(true, undefined, {
+      question: 'Chốt đơn?',
+    });
+    expect(sim.votingZone.center).toEqual([2, 0, -4]);
+    expect(sim.votingZone.question).toBe('Chốt đơn?');
+    expect(sim.votingZone.quickVoteAgree).toBe(0);
+    expect(sim.votingZone.quickVoteDisagree).toBe(0);
+
+    expect(ACCESSORY_OPTIONS.stickers).toHaveLength(10);
+    for (const stickerId of ACCESSORY_OPTIONS.stickers) {
+      expect(StickerIdSchema.parse(stickerId)).toBe(stickerId);
+      sim.placeSticker('p1', stickerId, [1, 0, 2], 120_300, 1.25);
+      const latest = sim.stickers[sim.stickers.length - 1];
+      expect(latest.stickerId).toBe(stickerId);
+      expect(latest.yaw).toBe(1.25);
     }
   });
 });

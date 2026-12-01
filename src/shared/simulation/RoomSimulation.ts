@@ -157,6 +157,9 @@ export class RoomSimulation {
       active: false,
       center: [...this.spawnCenter],
       radius: 10,
+      question: '',
+      agreeLabel: '',
+      disagreeLabel: '',
       agreeCount: 0,
       disagreeCount: 0,
       quickVoteAgree: 0,
@@ -422,6 +425,7 @@ export class RoomSimulation {
     stickerId: StickerId,
     pos: [number, number, number],
     nowMs?: number,
+    yaw?: number,
   ): FloorSticker | null {
     const now = this.resolveNow(nowMs);
     const player = this.players.get(id);
@@ -442,6 +446,7 @@ export class RoomSimulation {
       ownerId: id,
       ownerName: player.name,
       pos: [pos[0], pos[1], pos[2]],
+      yaw: typeof yaw === 'number' && Number.isFinite(yaw) ? yaw : 0,
       createdAt: now,
       expiresAt: now + STICKER_TTL_MS,
     };
@@ -451,10 +456,30 @@ export class RoomSimulation {
     return sticker;
   }
 
-  public toggleVotingZone(active: boolean, center?: [number, number, number]): void {
+  public toggleVotingZone(
+    active: boolean,
+    center?: [number, number, number],
+    options?: { question?: string; agreeLabel?: string; disagreeLabel?: string },
+  ): void {
     this.votingZone.active = active;
     if (center) {
       this.votingZone.center = [center[0], center[1], center[2]];
+    }
+    if (options) {
+      if (typeof options.question === 'string') {
+        const nextQuestion = options.question.trim().slice(0, 96);
+        if (nextQuestion !== this.votingZone.question) {
+          this.votingZone.quickVoteAgree = 0;
+          this.votingZone.quickVoteDisagree = 0;
+        }
+        this.votingZone.question = nextQuestion;
+      }
+      if (typeof options.agreeLabel === 'string') {
+        this.votingZone.agreeLabel = options.agreeLabel.trim().slice(0, 24);
+      }
+      if (typeof options.disagreeLabel === 'string') {
+        this.votingZone.disagreeLabel = options.disagreeLabel.trim().slice(0, 24);
+      }
     }
     this.recomputeSpatialVotes();
   }

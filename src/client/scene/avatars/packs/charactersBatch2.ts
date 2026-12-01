@@ -255,14 +255,13 @@ const drawEchUongTra: CharacterRenderer = (root, f) => {
 
   body.addOutline(out);
 
-  // Cozy beige/cream jagged Kermit collar scarf around neck
+  // Clean Kermit-style pointed lime-green neck collar (no jagged white teeth!)
   const collar = new PixelBuffer();
-  collar.ellipse(24, 24.5, 8.2, 2.2, scarf);
-  collar.tri(16, 24, 18, 28, 20, 25, scarf);
-  collar.tri(20, 25, 22, 29, 24, 25, scarfHi);
-  collar.tri(24, 25, 26, 29, 28, 25, scarf);
-  collar.tri(28, 25, 30, 28, 32, 24, scarfSh);
-  collar.addOutline('#57534e');
+  collar.ellipse(24, 24.5, 8.0, 2.0, '#84cc16');
+  collar.tri(17, 24.5, 19, 28, 22, 25, '#84cc16');
+  collar.tri(21, 25, 24, 29, 27, 25, '#a3e635');
+  collar.tri(26, 25, 29, 28, 31, 24.5, '#65a30d');
+  collar.addOutline(out);
   body.composite(collar, 0, 0);
 
   root.composite(body, 0, bodyBob);

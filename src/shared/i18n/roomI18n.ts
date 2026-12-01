@@ -117,6 +117,8 @@ export interface RoomTranslations {
     roleSwapBadge: string;
     agreeZone: string;
     disagreeZone: string;
+    votingDefaultTitle: string;
+    editPollBtn: string;
     quickVoteCounter: string;
     dominoIncoming: string;
     declineDomino: string;
@@ -190,6 +192,13 @@ export interface RoomTranslations {
     silentMode: string;
     roleSwapMode: string;
     spatialVoteMode: string;
+    votingQuestionLabel: string;
+    votingQuestionPlaceholder: string;
+    votingAgreePlaceholder: string;
+    votingDisagreePlaceholder: string;
+    votingStartBtn: string;
+    votingUpdateBtn: string;
+    votingPresets: Array<{ question: string; agree: string; disagree: string }>;
     spawnBots: string;
     clearBots: string;
     testDomino: string;
@@ -237,11 +246,11 @@ export const ROOM_DICTIONARY: Record<Locale, RoomTranslations> = {
       playersOnline: 'online',
       chooseSpirit: 'Choose Your Pixel Spirit',
       categories: {
-        all: 'All (45)',
+        all: 'All (53)',
         meme: 'Meme Legends',
         mythic: 'Mythic',
         animal: 'Cozy Critters',
-        elemental: 'Cyber & Tech',
+        elemental: 'Elemental & Nature',
       },
       previewIdle: 'Idle',
       previewAction: 'Signature [E]',
@@ -274,6 +283,8 @@ export const ROOM_DICTIONARY: Record<Locale, RoomTranslations> = {
       roleSwapBadge: 'Role Swap ON',
       agreeZone: 'AGREE',
       disagreeZone: 'DISAGREE',
+      votingDefaultTitle: 'Live Poll',
+      editPollBtn: 'Edit',
       quickVoteCounter: 'Quick Vote',
       dominoIncoming: 'Contagious emote incoming!',
       declineDomino: 'Resist (Move / Click)',
@@ -306,7 +317,7 @@ export const ROOM_DICTIONARY: Record<Locale, RoomTranslations> = {
         meme: 'Meme',
         mythic: 'Mythic',
         animal: 'Critters',
-        elemental: 'Tech',
+        elemental: 'Elemental',
         solo: 'Solo',
         social: 'Social',
         playful: 'Playful',
@@ -358,6 +369,17 @@ export const ROOM_DICTIONARY: Record<Locale, RoomTranslations> = {
       silentMode: 'Eliminate Mic (Silent Mode)',
       roleSwapMode: 'Reverse Roles (Tiny Boss / Giant Intern)',
       spatialVoteMode: 'Spatial Voting Floor (Green / Red)',
+      votingQuestionLabel: 'Poll Topic & Choices',
+      votingQuestionPlaceholder: 'e.g. Ship this feature today?',
+      votingAgreePlaceholder: 'Green (Agree)',
+      votingDisagreePlaceholder: 'Red (Disagree)',
+      votingStartBtn: 'Open Voting Floor',
+      votingUpdateBtn: 'Update Poll',
+      votingPresets: [
+        { question: 'What for lunch today?', agree: 'Pho', disagree: 'Pizza' },
+        { question: 'Ship this release now?', agree: 'Ship It!', disagree: 'Wait' },
+        { question: 'Afternoon energy drink?', agree: 'Boba Tea', disagree: 'Coffee' },
+      ],
       spawnBots: '+5 Mock Bots',
       clearBots: 'Clear Bots',
       testDomino: 'Test Domino',
@@ -382,7 +404,18 @@ export const ROOM_DICTIONARY: Record<Locale, RoomTranslations> = {
         'shopping-cart': 'Drift Cart',
         'rainbow-nyan': 'Rainbow Jet',
       },
-      stickers: { huh: 'Huh?!', bonk: 'BONK!', chill: 'Just Chill', stonks: 'Stonks ↑', fire: 'Lit 🔥', heart10: '+10 pts' },
+      stickers: {
+        huh: 'Huh?! Cat',
+        bonk: 'BONK! Doge',
+        chill: 'Just Chill',
+        stonks: 'Stonks ↑',
+        fire: 'This Is Fine',
+        heart10: '10/10 Cute',
+        sadge: 'Sadge Pepe',
+        smudge: 'Smudge WTF?!',
+        doge: 'Much WOW',
+        pedro: 'Pedro Disco!',
+      },
       combineForms: {
         'loaf-cat': 'Bread Loaf Cat',
         'knight-duck': 'Knight Duck',
@@ -488,6 +521,14 @@ export const ROOM_DICTIONARY: Record<Locale, RoomTranslations> = {
       marmot_sonic_scream: { name: 'Marmot Sonic Scream', desc: 'Triple amber shockwaves & loud acoustic rays' },
       red_panda_pounce: { name: 'Red Panda Threat', desc: 'Russet claw pounce arcs & overhead gold stars' },
       keyboard_synth_wave: { name: 'Synth Equalizer', desc: 'Electric cyan & violet rainbow equalizer bars' },
+      ember_wisp_dance: { name: 'Ember Wisp Dance', desc: 'Cozy dancing campfire sparks & golden ring' },
+      sprout_log_bloom: { name: 'Sprout Bloom', desc: 'Emerald forest leaves & woodland petals' },
+      otter_pearl_splash: { name: 'Otter Pearl Splash', desc: 'Aqua sea ripples & pearlescent shell sparkles' },
+      cloud_puff_rainbow: { name: 'Rainbow Puff', desc: 'Pastel cumulus bubbles & mini rainbow sparks' },
+      glow_shroom_spores: { name: 'Luminous Spores', desc: 'Bioluminescent cyan & gold forest spores' },
+      lantern_wisp_glow: { name: 'Lantern Glow', desc: 'Warm Hoi An amber fireflies & golden ring' },
+      mochi_seal_bubbles: { name: 'Mochi Bubbles', desc: 'Soft arctic sea foam & bouncy icy bubbles' },
+      axolotl_gill_sparkle: { name: 'Axolotl Sparkle', desc: 'Pink heart bubbles & shimmering aqua drops' },
     },
     interactions: {
       'wave-hi': { name: 'Wave Hi', desc: 'Friendly wave & greet nearby spirits' },
@@ -596,6 +637,14 @@ export const ROOM_DICTIONARY: Record<Locale, RoomTranslations> = {
       'soc-het-to': { name: 'Screaming Marmot', actionName: 'AAAAHH!!', tagline: 'Dramatic alpine marmot unleashing sonic yells' },
       'gau-truc-do': { name: 'Threat Red Panda', actionName: 'Tiny Rawr!', tagline: 'Paws high in the cutest intimidating stance ever' },
       'meo-ban-phim': { name: 'Keyboard Cat', actionName: 'Synth Solo', tagline: 'Sky-blue shirt tabby jamming retro piano keys' },
+      'dom-lua-be': { name: 'Cozy Flame Wisp', actionName: 'Ember Dance', tagline: 'Warm crackling fire spirit spreading cozy sparks' },
+      'khuc-go-mam': { name: 'Sprout Log', actionName: 'Forest Bloom', tagline: 'Tiny oak stump with fresh sprouts & woodland blossoms' },
+      'rai-ca-cute': { name: 'Cozy Sea Otter', actionName: 'Shell Hug', tagline: 'Pastel sea otter hugging a lucky pearl clam shell' },
+      'tinh-linh-may': { name: 'Fluffy Cloud', actionName: 'Rainbow Puff', tagline: 'Dreamy cumulus puff with star hairpin & rainbow arc' },
+      'nam-phat-sang': { name: 'Glow Shroom', actionName: 'Spore Halo', tagline: 'Bioluminescent red toadstool releasing glowing spores' },
+      'den-long-nho': { name: 'Lantern Wisp', actionName: 'Golden Glow', tagline: 'Hoi An silk lantern spirit shimmering with fireflies' },
+      'hai-cau-mochi': { name: 'Mochi Seal', actionName: 'Flipper Clap', tagline: 'Squishy white mochi seal clapping joyful bubbles' },
+      'axolotl-hong': { name: 'Pink Axolotl', actionName: 'Gill Flutter', tagline: 'Bubblegum water salamander with fluffy magenta gills' },
     },
   },
   vi: {
@@ -622,11 +671,11 @@ export const ROOM_DICTIONARY: Record<Locale, RoomTranslations> = {
       playersOnline: 'đang online',
       chooseSpirit: 'Chọn Linh Thú Hóa Thân',
       categories: {
-        all: 'Tất cả (45)',
+        all: 'Tất cả (53)',
         meme: 'Meme Bựa',
         mythic: 'Thần Thoại',
-        animal: 'Đời Thực',
-        elemental: 'Công Nghệ',
+        animal: 'Thú Cưng Cute',
+        elemental: 'Nguyên Tố & Thiên Nhiên',
       },
       previewIdle: 'Đứng yên',
       previewAction: 'Tuyệt chiêu [E]',
@@ -659,6 +708,8 @@ export const ROOM_DICTIONARY: Record<Locale, RoomTranslations> = {
       roleSwapBadge: 'Đảo Vai Vế ON',
       agreeZone: 'ĐỒNG Ý',
       disagreeZone: 'PHẢN ĐỐI',
+      votingDefaultTitle: 'Bình Chọn Trực Tiếp',
+      editPollBtn: 'Sửa',
       quickVoteCounter: 'Vote nhanh',
       dominoIncoming: 'Đang lây lan emote!',
       declineDomino: 'Né lây (Chạy / Bấm)',
@@ -690,8 +741,8 @@ export const ROOM_DICTIONARY: Record<Locale, RoomTranslations> = {
         recent: 'Gần đây',
         meme: 'Meme',
         mythic: 'Thần thoại',
-        animal: 'Đời thực',
-        elemental: 'Công nghệ',
+        animal: 'Thú cute',
+        elemental: 'Nguyên tố',
         solo: 'Cá nhân',
         social: 'Cộng đồng',
         playful: 'Vui nhộn',
@@ -743,6 +794,17 @@ export const ROOM_DICTIONARY: Record<Locale, RoomTranslations> = {
       silentMode: 'Tắt Micro Toàn Phòng (Eliminate)',
       roleSwapMode: 'Đảo Ngược Vai Vế (Reverse)',
       spatialVoteMode: 'Sàn Bình Chọn Xanh / Đỏ',
+      votingQuestionLabel: 'Nội Dung & Lựa Chọn Bình Chọn',
+      votingQuestionPlaceholder: 'vd: Hôm nay ăn gì / Chốt kèo không?',
+      votingAgreePlaceholder: 'Bên Xanh (Đồng ý)',
+      votingDisagreePlaceholder: 'Bên Đỏ (Phản đối)',
+      votingStartBtn: 'Mở Sàn Bình Chọn',
+      votingUpdateBtn: 'Cập Nhật Kèo',
+      votingPresets: [
+        { question: 'Hôm nay ăn gì?', agree: 'Phở', disagree: 'Bún Bò' },
+        { question: 'Chốt kèo này luôn không?', agree: 'Chốt Đơn', disagree: 'Để Sau' },
+        { question: 'Chiều nay uống gì?', agree: 'Trà Sữa', disagree: 'Cà Phê' },
+      ],
       spawnBots: '+5 Bot Giả Lập',
       clearBots: 'Xóa Hết Bot',
       testDomino: 'Test Lây Domino',
@@ -767,7 +829,18 @@ export const ROOM_DICTIONARY: Record<Locale, RoomTranslations> = {
         'shopping-cart': 'Xe Đẩy Siêu Thị',
         'rainbow-nyan': 'Cầu Vồng Phản Lực',
       },
-      stickers: { huh: 'Huh?!', bonk: 'BONK!', chill: 'Chill Chill', stonks: 'Tăng Tốc ↑', fire: 'Cháy 🔥', heart10: '+10 điểm' },
+      stickers: {
+        huh: 'Mèo Huh?!',
+        bonk: 'BONK! Vào Tù',
+        chill: 'Capybara Chill',
+        stonks: 'Stonks Lên Đỉnh',
+        fire: 'Vẫn Ổn Thôi',
+        heart10: '10/10 Tuyệt Đối',
+        sadge: 'Pepe Buồn Hiu',
+        smudge: 'Mèo Bàn Ăn',
+        doge: 'Doge Much Wow',
+        pedro: 'Pedro Quẩy!',
+      },
       combineForms: {
         'loaf-cat': 'Mèo Loaf Bánh Mì',
         'knight-duck': 'Vịt Hiệp Sĩ',
@@ -873,6 +946,14 @@ export const ROOM_DICTIONARY: Record<Locale, RoomTranslations> = {
       marmot_sonic_scream: { name: 'Sóng Âm Hét To', desc: '3 vòng chấn động hổ phách & tia sóng âm cực gắt' },
       red_panda_pounce: { name: 'Dáng Hù Gấu Đỏ', desc: 'Vệt vuốt cam đỏ & chùm sao vàng dọa yêu' },
       keyboard_synth_wave: { name: 'Sóng Đàn Mèo Béo', desc: 'Cột sóng nhạc cầu vồng xanh tím nhấp nháy' },
+      ember_wisp_dance: { name: 'Vũ Điệu Đốm Lửa', desc: 'Tia lửa trại ấm áp bay múa & vòng sáng cam' },
+      sprout_log_bloom: { name: 'Mầm Xanh Nở Hoa', desc: 'Lá non xanh mướt & cánh hoa rừng rung rinh' },
+      otter_pearl_splash: { name: 'Vỏ Sò Ngọc Trai', desc: 'Gợn sóng biển xanh & bọt ngọc trai lấp lánh' },
+      cloud_puff_rainbow: { name: 'Mây Cầu Vồng', desc: 'Bong bóng mây bồng bềnh & cầu vồng pastel' },
+      glow_shroom_spores: { name: 'Bào Tử Phát Sáng', desc: 'Bụi bào tử phát quang xanh-vàng huyền ảo' },
+      lantern_wisp_glow: { name: 'Ánh Đèn Hội An', desc: 'Đom đóm hổ phách & quầng sáng đèn lồng ấm' },
+      mochi_seal_bubbles: { name: 'Bọt Biển Mochi', desc: 'Bong bóng nước mát lạnh nảy tưng bừng' },
+      axolotl_gill_sparkle: { name: 'Mang Hồng Lấp Lánh', desc: 'Tim hồng & giọt nước phép thuật axolotl' },
     },
     interactions: {
       'wave-hi': { name: 'Vẫy Tay Chào', desc: 'Vẫy tay thân thiện với bạn quanh đây' },
@@ -981,6 +1062,14 @@ export const ROOM_DICTIONARY: Record<Locale, RoomTranslations> = {
       'soc-het-to': { name: 'Sóc Núi Hét To', actionName: 'AAAAAHHH!!', tagline: 'Thánh sóc há mồm hét vang vọng cả sườn đồi' },
       'gau-truc-do': { name: 'Gấu Trúc Đỏ Dọa Yêu', actionName: 'Giơ Tay Hù!', tagline: 'Đứng thẳng giơ hai tay hù dọa nhưng cưng xỉu' },
       'meo-ban-phim': { name: 'Mèo Đánh Đàn', actionName: 'Solo Keyboard', tagline: 'Mèo cam áo xanh lướt phím đàn synth cực cháy' },
+      'dom-lua-be': { name: 'Đốm Lửa Bé', actionName: 'Múa Tia Lửa', tagline: 'Tinh linh ngọn lửa tí hon mắt long lanh ấm áp' },
+      'khuc-go-mam': { name: 'Khúc Gỗ Mầm', actionName: 'Nở Hoa Rừng', tagline: 'Khúc gỗ sồi tròn trĩnh mọc chồi non xanh mướt' },
+      'rai-ca-cute': { name: 'Rái Cá Cute', actionName: 'Ôm Vỏ Sò', tagline: 'Rái cá biển mũm mĩm ôm vỏ sò ngọc trai đáng yêu' },
+      'tinh-linh-may': { name: 'Bé Mây Bồng Bềnh', actionName: 'Cầu Vồng Mây', tagline: 'Đám mây trắng xốp kẹp sao vàng tỏa cầu vồng' },
+      'nam-phat-sang': { name: 'Nấm Phát Sáng', actionName: 'Rắc Bào Tử', tagline: 'Cây nấm đỏ chấm kem phát sáng rắc bụi tiên' },
+      'den-long-nho': { name: 'Đèn Lồng Hội An', actionName: 'Thắp Đom Đóm', tagline: 'Đèn lồng lụa đỏ tua vàng lung linh giữa đêm' },
+      'hai-cau-mochi': { name: 'Hải Cẩu Mochi', actionName: 'Vỗ Tay Bọt', tagline: 'Hải cẩu trắng tròn như bánh mochi vỗ tay tung bọt' },
+      'axolotl-hong': { name: 'Axolotl Hồng', actionName: 'Vẫy Mang Hồng', tagline: 'Kỳ nhông nước hồng phấn 6 chùm mang lông vũ' },
     },
   },
 };

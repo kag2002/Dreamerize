@@ -60,6 +60,10 @@ import {
   CHARACTER_ANCHORS_BATCH_7,
   CHARACTER_RENDERERS_BATCH_7,
 } from './packs/charactersBatch7';
+import {
+  CHARACTER_ANCHORS_BATCH_8,
+  CHARACTER_RENDERERS_BATCH_8,
+} from './packs/charactersBatch8';
 import { renderEmoteBatch1 } from './packs/emotesBatch1';
 import { renderEmoteBatch2 } from './packs/emotesBatch2';
 import { renderEmoteBatch3 } from './packs/emotesBatch3';
@@ -100,6 +104,7 @@ const CHARACTER_ANCHORS: Record<CharacterId, CharacterAnchor> = {
   ...CHARACTER_ANCHORS_BATCH_5,
   ...CHARACTER_ANCHORS_BATCH_6,
   ...CHARACTER_ANCHORS_BATCH_7,
+  ...CHARACTER_ANCHORS_BATCH_8,
 };
 
 const avatarTextureCache = new LruCache<string, THREE.CanvasTexture>(256, (_key, tex) => {
@@ -160,16 +165,17 @@ function finalizePixelTexture(canvas: HTMLCanvasElement): THREE.CanvasTexture {
 
 /**
  * 1. Mèo Huh? (`meo-huh`)
- * Chubby grey-brown tabby cat, forehead M-stripes, ringed tail, cream chest/muzzle,
- * huge golden-amber startled eyes with white shine dots, and floating golden `?` on action.
+ * Ben the "Huh?" Cat: chubby rounded grey-brown mackerel tabby with wide soft cheeks,
+ * low rounded ears, huge glistening dark startled eyes (no yellow glasses!), pale muzzle,
+ * tabby forehead stripes, and confused head tilt + golden `?` on action.
  */
 const drawMeoHuh: CharacterRenderer = (root, f) => {
   const out = '#1c1917';
   const fur = '#a8a29e';
   const furHi = '#d6d3d1';
   const furSh = '#78716c';
-  const stripe = '#57534e';
-  const cream = '#fef3c7';
+  const stripe = '#44403c';
+  const cream = '#f5f5f4';
   const pink = '#fda4af';
   const nosePink = '#f472b6';
 
@@ -177,111 +183,94 @@ const drawMeoHuh: CharacterRenderer = (root, f) => {
   const headTiltX = f.frame === 'action0' ? -1 : f.frame === 'action1' ? 1 : 0;
   const headBob = f.isAction ? -1 : f.bobY;
 
-  // Tail behind body (ringed curving tabby tail)
+  // Tail behind body
   const tail = new PixelBuffer();
   const tailWag = f.isAlt ? -2 : 0;
-  tail.line(31, 35, 36, 33 + tailWag, fur, 3);
-  tail.line(36, 33 + tailWag, 39, 28 + tailWag, fur, 3);
-  tail.line(39, 28 + tailWag, 37, 24 + tailWag, furHi, 2);
-  // Tabby rings on tail
-  tail.rect(33, 32 + Math.round(tailWag * 0.5), 2, 3, stripe);
-  tail.rect(37, 29 + tailWag, 3, 2, stripe);
-  tail.rect(36, 24 + tailWag, 3, 2, stripe);
+  tail.line(31, 35, 37, 33 + tailWag, fur, 3);
+  tail.line(37, 33 + tailWag, 39, 28 + tailWag, furHi, 2);
+  tail.rect(34, 33 + Math.round(tailWag * 0.5), 2, 2, stripe);
+  tail.rect(37, 29 + tailWag, 2, 2, stripe);
   tail.addOutline(out);
   root.composite(tail, 0, bodyBob);
 
-  // Chubby body
+  // Chubby cat torso
   const body = new PixelBuffer();
-  body.ellipse(23, 32, 8.5, 7.2, fur);
-  body.ellipse(21, 30, 5, 4.5, furHi);
-  body.ellipse(26, 34, 5.5, 4.5, furSh);
-  // Cream chest
-  body.ellipse(23, 31, 4.5, 4.5, cream);
-  // Tabby back/flank stripes
-  body.rect(15, 29, 3, 1, stripe);
-  body.rect(15, 32, 3, 1, stripe);
-  body.rect(28, 29, 3, 1, stripe);
-  body.rect(28, 32, 3, 1, stripe);
+  body.ellipse(24, 32.5, 8.8, 7.0, fur);
+  body.ellipse(21, 30, 5.2, 4.2, furHi);
+  body.ellipse(27, 34, 5.2, 4.0, furSh);
+  body.ellipse(24, 32, 4.8, 4.6, cream);
+  // Subtle tabby stripes
+  body.rect(16, 30, 3, 1, stripe);
+  body.rect(16, 33, 3, 1, stripe);
+  body.rect(29, 30, 3, 1, stripe);
+  body.rect(29, 33, 3, 1, stripe);
   // Paws
-  const leftPawY = 38 + (f.isWalk && !f.isAlt ? -1 : 0);
-  const rightPawY = 38 + (f.isWalk && f.isAlt ? -1 : 0);
-  body.ellipse(18, leftPawY, 2.4, 1.8, fur);
-  body.rect(17, leftPawY, 2, 2, cream);
-  body.ellipse(28, rightPawY, 2.4, 1.8, fur);
-  body.rect(27, rightPawY, 2, 2, cream);
-  // Tiny front arms
-  body.ellipse(17, 29, 1.8, 2.5, furHi);
-  body.ellipse(29, 29, 1.8, 2.5, furSh);
+  const leftPawY = 39 + (f.isWalk && !f.isAlt ? -1 : 0);
+  const rightPawY = 39 + (f.isWalk && f.isAlt ? -1 : 0);
+  body.ellipse(19, leftPawY, 2.5, 1.6, cream);
+  body.ellipse(29, rightPawY, 2.5, 1.6, cream);
   body.addOutline(out);
   root.composite(body, 0, bodyBob);
 
-  // Head + Ears
+  // Wide rounded Ben cat head & thick cheeks
   const head = new PixelBuffer();
-  head.ellipse(23, 19, 10, 7.8, fur);
-  head.ellipse(20, 16, 6.5, 4.5, furHi);
-  head.ellipse(26, 22, 6, 4, furSh);
-  // Pointed cat ears
   const earPerk = f.isAction ? -1 : 0;
-  head.tri(14, 15, 15, 8 + earPerk, 20, 12, fur);
-  head.tri(32, 15, 31, 8 + earPerk, 26, 12, fur);
+  head.tri(14, 16, 15, 10 + earPerk, 20, 13, fur);
+  head.tri(34, 16, 33, 10 + earPerk, 28, 13, fur);
+  head.ellipse(24, 20, 10.6, 7.6, fur);
+  head.ellipse(24, 22, 11.0, 5.2, fur);
   head.addOutline(out);
 
-  // Inner pink ears
-  head.tri(15.5, 14, 16, 10 + earPerk, 18.5, 13, pink);
-  head.tri(30.5, 14, 30, 10 + earPerk, 27.5, 13, pink);
+  head.ellipse(21, 16, 6.2, 3.6, furHi);
+  head.ellipse(27, 23, 5.8, 3.0, furSh);
+  head.tri(15.5, 15, 16, 12 + earPerk, 18.5, 13.5, pink);
+  head.tri(32.5, 15, 32, 12 + earPerk, 29.5, 13.5, pink);
 
-  // Forehead tabby "M" mark + cheek stripes
-  head.rect(20, 13, 1, 3, stripe);
-  head.pset(21, 14, stripe);
-  head.rect(22, 13, 2, 2, stripe);
-  head.pset(24, 14, stripe);
-  head.rect(25, 13, 1, 3, stripe);
-  // Cheek stripes
-  head.rect(14, 19, 2, 1, stripe);
-  head.rect(14, 21, 2, 1, stripe);
-  head.rect(30, 19, 2, 1, stripe);
-  head.rect(30, 21, 2, 1, stripe);
+  // Classic tabby "M" & cheek markings
+  head.rect(21, 14, 1, 2, stripe);
+  head.rect(23, 13, 2, 2, stripe);
+  head.rect(26, 14, 1, 2, stripe);
+  head.rect(14, 20, 2, 1, stripe);
+  head.rect(14, 22, 2, 1, stripe);
+  head.rect(32, 20, 2, 1, stripe);
+  head.rect(32, 22, 2, 1, stripe);
 
-  // Cream muzzle
-  head.ellipse(23, 22.5, 4.2, 2.6, cream);
+  // Pale fluffy muzzle
+  head.ellipse(24, 23.5, 4.4, 2.4, cream);
 
-  // HUGE wide golden-amber startled eyes!
-  const eyeRadius = f.isAction ? 3.2 : 2.9;
-  for (const ex of [18.5, 27.5]) {
-    head.circle(ex, 18.5, eyeRadius + 0.5, out);
-    head.circle(ex, 18.5, eyeRadius, '#f59e0b');
-    head.circle(ex - 0.5, 18, eyeRadius - 0.9, '#fbbf24');
-    // Dilated pupil
-    head.circle(ex + (f.isAction ? 0.3 : 0), 18.5, f.isAction ? 1.4 : 1.2, out);
-    // Crisp white specular dots
-    head.rect(Math.round(ex - 1.5), 17, 2, 1, '#ffffff');
-    head.pset(Math.round(ex + 1), 19, '#ffffff');
+  // HUGE dark glistening startled eyes (warm hazel rim + big dark pupil + bright catchlights)
+  const r = f.isAction ? 3.0 : 2.7;
+  for (const ex of [19, 29]) {
+    head.circle(ex, 19.5, r, '#78350f');
+    head.circle(ex, 19.5, r - 0.6, '#09090b');
+    // Glossy white catchlights
+    head.rect(Math.round(ex - 1.5), 18, 2, 1, '#ffffff');
+    head.pset(Math.round(ex + 1), 20, '#e2e8f0');
   }
 
-  // Tiny pink nose + startled 'o' / huh mouth
-  head.rect(22, 21, 2, 1, nosePink);
+  // Tiny pink nose + bewildered "Huh?" mouth
+  head.rect(23, 22, 2, 1, nosePink);
   if (f.isAction) {
-    head.rect(22, 23, 2, 2, out);
-    head.pset(22, 23, '#fb7185');
+    head.rect(23, 24, 2, 2, out);
+    head.pset(23, 24, '#fb7185');
   } else {
-    head.pset(21, 23, out);
     head.pset(22, 24, out);
-    head.pset(23, 24, out);
-    head.pset(24, 23, out);
+    head.pset(23, 25, out);
+    head.pset(25, 25, out);
+    head.pset(26, 24, out);
   }
 
   root.composite(head, headTiltX, headBob);
 
-  // Action VFX: Bright golden floating `?` sign beside ear!
   if (f.isAction) {
     const qy = f.isAlt ? 4 : 6;
-    root.stamp(34, qy, QUESTION_MARK_LG, {
+    root.stamp(35, qy, QUESTION_MARK_LG, {
       K: out,
       Y: '#fde047',
       W: '#ffffff',
     });
     if (f.isAlt) {
-      root.stamp(8, 8, SPARKLE_4PT, { W: '#ffffff', Y: '#fde047' });
+      root.stamp(7, 8, SPARKLE_4PT, { W: '#ffffff', Y: '#fde047' });
     }
   }
 };
@@ -900,199 +889,164 @@ const drawMeoBongo: CharacterRenderer = (root, f) => {
 
 /**
  * 7. Tiểu Kỳ Lân (`tieu-ky-lan`)
- * Mint-jade mythical chibi Qilin, two golden curved antlers + central horn,
- * curly lavender-mint cloud mane, sparkling violet anime eyes, scaly flank shimmer, golden hooves.
+ * Majestic jade-mint chibi Qilin with branching golden dragon antlers,
+ * cream-gold lion mane collar, dark-emerald sparkling eyes, golden hooves & auspicious tail!
  */
 const drawTieuKyLan: CharacterRenderer = (root, f) => {
   const out = '#064e3b';
   const jade = '#6ee7b7';
   const jadeHi = '#a7f3d0';
-  const jadeSh = '#34d399';
-  const belly = '#d1fae5';
+  const jadeSh = '#10b981';
+  const belly = '#fef9c3';
   const gold = '#fde047';
   const goldSh = '#f59e0b';
-  const mane1 = '#a78bfa';
-  const mane2 = '#99f6e4';
-  const mane3 = '#fbcfe8';
+  const maneGold = '#fef08a';
 
   const bob = f.bobY;
 
-  // Fluffy curled tail behind
+  // Flowing lion-Qilin tail with golden tuft behind
   const tail = new PixelBuffer();
   const wag = f.isAlt ? -2 : 0;
-  tail.circle(13, 30 + wag, 3.0, mane1);
-  tail.circle(11, 27 + wag, 2.5, mane2);
-  tail.circle(14, 26 + wag, 2.0, mane3);
+  tail.line(17, 33, 11, 29 + wag, jadeSh, 2);
+  tail.circle(10, 26 + wag, 2.8, gold);
+  tail.circle(11, 25 + wag, 1.8, maneGold);
   tail.addOutline(out);
   root.composite(tail, 0, bob);
 
-  // Body & golden hooves
+  // Qilin body, collar mane & golden cloven hooves
   const body = new PixelBuffer();
-  const lStep = f.isWalk ? (f.isAlt ? -2 : 1) : 0;
-  const rStep = f.isWalk ? (f.isAlt ? 1 : -2) : 0;
-  // Legs + golden hooves
-  body.rect(18, 33, 3, 5 + lStep, jade);
+  const lStep = f.isWalk ? (f.isAlt ? -1 : 1) : 0;
+  body.rect(18, 34, 3, 5 + lStep, jade);
   body.rect(18, 38 + lStep, 3, 2, gold);
-  body.rect(27, 33, 3, 5 + rStep, jadeSh);
-  body.rect(27, 38 + rStep, 3, 2, goldSh);
-  // Chubby Qilin torso
-  body.ellipse(24, 30, 7.5, 6.2, jade);
-  body.ellipse(24, 31, 4.5, 4.5, belly);
-  // Front hooves
-  body.ellipse(17, 29, 2.0, 3.0, jadeHi);
-  body.pset(17, 32, gold);
-  body.ellipse(31, 29, 2.0, 3.0, jade);
-  body.pset(31, 32, gold);
+  body.rect(27, 34, 3, 5 - lStep, jadeSh);
+  body.rect(27, 38 - lStep, 3, 2, goldSh);
+  body.ellipse(24, 31, 7.2, 5.8, jade);
+  body.ellipse(24, 32, 4.4, 4.2, belly);
+  // Fluffy golden-cream mane tufts around chest/neck
+  for (const [mx, my] of [[18, 24], [22, 25], [26, 25], [30, 24]] as const) {
+    body.circle(mx, my, 2.5, maneGold);
+  }
   body.addOutline(out);
-  // Scaly flank shimmer
-  body.pset(19, 28, gold);
-  body.pset(20, 30, jadeSh);
-  body.pset(28, 28, gold);
-  body.pset(27, 30, jadeSh);
+  // Auspicious jade scale glints
+  body.pset(19, 30, gold);
+  body.pset(28, 30, gold);
   root.composite(body, 0, bob);
 
-  // Lush curly cloud mane around neck/head
-  const mane = new PixelBuffer();
-  for (const [mx, my, mc] of [
-    [17, 22, mane1],
-    [21, 23, mane2],
-    [25, 23, mane3],
-    [30, 22, mane1],
-    [15, 19, mane2],
-    [32, 19, mane2],
-  ] as const) {
-    mane.circle(mx, my, 2.8, mc);
-  }
-  mane.addOutline(out);
-  root.composite(mane, 0, bob);
-
-  // Head + golden antlers + central horn
+  // Noble Qilin dragon-stag head + branching golden antlers
   const head = new PixelBuffer();
-  head.ellipse(24, 17, 8.2, 6.5, jade);
-  head.ellipse(22, 15, 5.5, 4, jadeHi);
-  // Ears
-  head.tri(15, 15, 14, 10, 19, 13, jade);
-  head.tri(33, 15, 34, 10, 29, 13, jade);
-  // Two curved golden antlers
-  head.line(19, 11, 17, 6, gold, 2);
-  head.line(17, 8, 15, 7, goldSh, 1);
-  head.line(29, 11, 31, 6, gold, 2);
-  head.line(31, 8, 33, 7, goldSh, 1);
-  // Central Qilin forehead horn
-  head.tri(23, 12, 24, 7, 25, 12, gold);
+  // Branching golden antlers
+  head.line(18, 12, 14, 5, goldSh, 2);
+  head.line(15, 8, 12, 7, gold, 1);
+  head.line(16, 6, 18, 4, gold, 1);
+  head.line(30, 12, 34, 5, goldSh, 2);
+  head.line(33, 8, 36, 7, gold, 1);
+  head.line(32, 6, 30, 4, gold, 1);
+  // Pointed stag ears & flowing mane tufts
+  head.tri(15, 16, 12, 11, 18, 13, jade);
+  head.tri(33, 16, 36, 11, 30, 13, jade);
+  head.ellipse(24, 17.5, 8.2, 6.2, jade);
+  // Distinct sculpted Qilin muzzle/snout
+  head.ellipse(24, 21.5, 5.2, 2.8, jadeHi);
   head.addOutline(out);
 
-  // Big sparkling violet anime eyes!
+  head.ellipse(22, 15, 5.2, 3.2, jadeHi);
+  // Flowing golden whiskers
+  head.line(17, 21, 12, 23, gold, 1);
+  head.line(31, 21, 36, 23, gold, 1);
+  // Bright sparkling eyes
   for (const ex of [20, 28]) {
-    head.ellipse(ex, 17.5, 2.2, 2.5, '#4c1d95');
-    head.ellipse(ex, 18, 1.8, 1.8, '#7c3aed');
+    head.ellipse(ex, 17, 1.9, 2.2, '#064e3b');
     head.pset(ex - 1, 16, '#ffffff');
-    head.pset(ex + 1, 19, '#e9d5ff');
+    head.pset(ex + 1, 18, '#a7f3d0');
   }
-  // Cute snout & smile
-  head.pset(23, 20, jadeSh);
-  head.pset(25, 20, jadeSh);
-  head.pset(24, 21, out);
+  head.pset(22, 20, out);
+  head.pset(26, 20, out);
+  head.line(22, 22, 26, 22, out, 1);
 
   root.composite(head, 0, bob);
 
   if (f.isAction) {
-    root.stamp(7, 8, SPARKLE_4PT, { W: '#ffffff', Y: '#fde047' });
-    root.stamp(36, 7, SPARKLE_4PT, { W: '#ffffff', Y: '#a78bfa' });
+    root.stamp(6, 7, SPARKLE_4PT, { W: '#ffffff', Y: '#fde047' });
+    root.stamp(37, 7, SPARKLE_4PT, { W: '#ffffff', Y: '#6ee7b7' });
   }
 };
 
 /**
  * 8. Tiểu Thanh Long (`tieu-thanh-long`)
- * Sky-blue chibi Eastern baby dragon, golden horns, teal bat wings, spiky dorsal fins,
- * hugging a GLOWING IRIDESCENT PEARL ORB in both front paws!
+ * Serpentine Eastern Azure Dragon (Thanh Long) — distinct S-curved coiling dragon body
+ * (no bat wings!), flowing crimson-gold dorsal mane, deer horns, golden whiskers, & jade orb!
  */
 const drawTieuThanhLong: CharacterRenderer = (root, f) => {
   const out = '#1e3a8a';
-  const sky = '#38bdf8';
+  const sky = '#0ea5e9';
   const skyHi = '#7dd3fc';
-  const skySh = '#0284c7';
-  const belly = '#bae6fd';
-  const teal = '#2dd4bf';
-  const tealDk = '#0d9488';
-  const horn = '#fef08a';
+  const skySh = '#0369a1';
+  const belly = '#e0f2fe';
+  const gold = '#fde047';
+  const mane = '#f43f5e';
 
   const bob = f.bobY;
+  const sway = f.isAlt ? 1 : -1;
 
-  // Teal bat-like wings behind shoulders
-  const wings = new PixelBuffer();
-  const flap = f.isAction || f.isAlt ? -2 : 0;
-  wings.tri(16, 25, 7, 17 + flap, 9, 27 + flap, teal);
-  wings.tri(15, 27, 9, 26 + flap, 12, 30 + flap, tealDk);
-  wings.tri(32, 25, 41, 17 + flap, 39, 27 + flap, teal);
-  wings.tri(33, 27, 39, 26 + flap, 36, 30 + flap, tealDk);
-  wings.addOutline(out);
-  root.composite(wings, 0, bob);
+  // Serpentine S-coil Eastern dragon body + crimson dorsal crest
+  const coil = new PixelBuffer();
+  coil.line(11, 34 + sway, 17, 38, sky, 5);
+  coil.line(17, 38, 29, 38, skySh, 5);
+  coil.line(29, 38, 37, 31 - sway, sky, 4);
+  coil.line(37, 31 - sway, 39, 25 - sway, skyHi, 2);
+  // Crimson flame dorsal fins along coil & tail tip
+  coil.tri(10, 33 + sway, 6, 30 + sway, 11, 37 + sway, mane);
+  coil.tri(37, 29 - sway, 42, 25 - sway, 39, 32 - sway, gold);
+  // Torso neck rising smoothly to head
+  coil.ellipse(24, 30, 6.2, 6.8, sky);
+  coil.ellipse(24, 31, 3.8, 5.2, belly);
+  coil.addOutline(out);
+  coil.line(21, 29, 27, 29, skySh, 1);
+  coil.line(21, 32, 27, 32, skySh, 1);
+  root.composite(coil, 0, bob);
 
-  // Curved dragon tail + spiky teal dorsal fins
-  const tail = new PixelBuffer();
-  tail.line(18, 35, 11, 34, sky, 4);
-  tail.line(11, 34, 9, 28, skyHi, 3);
-  tail.tri(12, 31, 10, 29, 14, 30, teal);
-  tail.tri(9, 28, 7, 25, 11, 26, teal);
-  tail.addOutline(out);
-  root.composite(tail, 0, bob);
-
-  // Dragon body & segmented belly
-  const body = new PixelBuffer();
-  body.rect(18, 36, 4, 4, sky);
-  body.rect(26, 36, 4, 4, skySh);
-  body.ellipse(24, 30, 8, 7, sky);
-  body.ellipse(24, 31, 5, 5.5, belly);
-  body.addOutline(out);
-  // Belly scale ridges
-  body.line(21, 29, 27, 29, skySh, 1);
-  body.line(21, 32, 27, 32, skySh, 1);
-  body.line(21, 35, 27, 35, skySh, 1);
-  root.composite(body, 0, bob);
-
-  // Dragon Head + Golden Horns
+  // Eastern Dragon Head + Crimson Mane + Stag Horns + Long Whiskers
   const head = new PixelBuffer();
-  head.ellipse(24, 16, 8.2, 6.2, sky);
-  head.ellipse(22, 14, 5.5, 4, skyHi);
-  // Snout cheeks
-  head.ellipse(24, 19, 6, 3, skyHi);
-  // Golden branched horns
-  head.line(19, 11, 16, 6, horn, 2);
-  head.pset(18, 7, horn);
-  head.line(29, 11, 32, 6, horn, 2);
-  head.pset(30, 7, horn);
-  // Teal cheek fins
-  head.tri(15, 16, 12, 14, 15, 19, teal);
-  head.tri(33, 16, 36, 14, 33, 19, teal);
+  // Branching golden antlers
+  head.line(19, 12, 15, 5, gold, 2);
+  head.line(16, 7, 13, 6, gold, 1);
+  head.line(29, 12, 33, 5, gold, 2);
+  head.line(32, 7, 35, 6, gold, 1);
+  // Swept crimson dragon mane
+  head.tri(16, 15, 11, 11, 16, 19, mane);
+  head.tri(32, 15, 37, 11, 32, 19, mane);
+  head.ellipse(24, 16, 8.2, 6.0, sky);
+  head.ellipse(24, 19.5, 6.2, 3.0, skyHi);
   head.addOutline(out);
-  // Eyes
-  head.circle(20, 16, 1.8, '#0f172a');
-  head.circle(28, 16, 1.8, '#0f172a');
-  head.pset(19, 15, '#ffffff');
-  head.pset(27, 15, '#ffffff');
-  // Whiskers/nostrils
+
+  head.ellipse(22, 14, 5.2, 3.2, skyHi);
+  // Bright dragon eyes
+  for (const ex of [20, 28]) {
+    head.circle(ex, 16, 1.8, '#0f172a');
+    head.pset(ex - 1, 15, '#ffffff');
+    head.pset(ex + 1, 16, '#fde047');
+  }
+  // Flowing golden dragon whiskers!
+  head.line(17, 19, 10, 18 + sway, gold, 1);
+  head.line(31, 19, 38, 18 - sway, gold, 1);
   head.pset(22, 19, out);
   head.pset(26, 19, out);
   root.composite(head, 0, bob);
 
-  // Glowing Iridescent Pearl Orb hugged in both front paws!
+  // Glowing Jade-Cyan Dragon Pearl floated/held at chest!
   const orb = new PixelBuffer();
   const pulse = f.isAction && f.isAlt ? 0.6 : 0;
-  orb.circle(24, 29, 4.4 + pulse, '#38bdf8');
-  orb.circle(24, 29, 3.6, '#e0f2fe');
-  orb.circle(23, 28, 2.0, '#ffffff');
-  orb.pset(25, 31, '#a5f3fc');
-  // Front paws hugging left & right of orb
-  orb.ellipse(18.5, 29, 2.3, 2.0, skyHi);
-  orb.ellipse(29.5, 29, 2.3, 2.0, sky);
+  orb.circle(24, 29, 4.2 + pulse, '#2dd4bf');
+  orb.circle(24, 29, 3.2, '#ccfbf1');
+  orb.circle(23, 28, 1.8, '#ffffff');
+  orb.ellipse(18.5, 29, 2.2, 1.8, skyHi);
+  orb.ellipse(29.5, 29, 2.2, 1.8, sky);
   orb.addOutline(out);
   root.composite(orb, 0, bob);
 
   if (f.isAction) {
-    root.stamp(22, 1, SPARKLE_4PT, { W: '#ffffff', Y: '#a5f3fc' });
-    root.pset(17, 25, '#ffffff');
-    root.pset(31, 25, '#ffffff');
+    root.stamp(22, 2, SPARKLE_4PT, { W: '#ffffff', Y: '#5eead4' });
+    root.stamp(37, 10, SPARKLE_4PT, { W: '#ffffff', Y: gold });
   }
 };
 
@@ -1184,68 +1138,67 @@ const drawHoLyChinDuoi: CharacterRenderer = (root, f) => {
 
 /**
  * 10. Tiểu Phượng Hoàng (`tieu-phuong-hoang`)
- * Fiery orange-red chibi Phoenix, tall golden-tipped flame crown crest,
- * outstretched multi-layered flame wings (crimson, orange, gold), golden beak & talons!
+ * Graceful crested crimson-gold Phoenix with 3 sweeping crest plumes,
+ * arched layered flame wings, sleek chest, and long flowing golden-red tail ribbons!
  */
 const drawTieuPhuongHoang: CharacterRenderer = (root, f) => {
   const out = '#7c2d12';
   const crimson = '#dc2626';
   const orange = '#f97316';
-  const orangeDk = '#ea580c';
   const gold = '#fde047';
   const amber = '#fbbf24';
 
   const bob = f.bobY;
+  const wave = f.isAlt ? 1 : -1;
 
-  // Flowing flame tail plumage behind
+  // Sweeping flowing triple Phoenix tail ribbons behind!
   const tail = new PixelBuffer();
-  tail.tri(20, 34, 28, 34, 24, 42, crimson);
-  tail.tri(21, 34, 27, 34, 24, 39, orange);
-  tail.tri(22, 34, 26, 34, 24, 37, gold);
+  tail.line(22, 34, 15, 42 + wave, crimson, 2);
+  tail.circle(14, 42 + wave, 1.8, gold);
+  tail.line(24, 34, 24, 43, orange, 2);
+  tail.circle(24, 43, 1.8, gold);
+  tail.line(26, 34, 33, 42 - wave, crimson, 2);
+  tail.circle(34, 42 - wave, 1.8, gold);
   tail.addOutline(out);
   root.composite(tail, 0, bob);
 
-  // Multi-layered outstretched flame wings!
+  // Graceful arched Phoenix fire-wings
   const wings = new PixelBuffer();
-  const wingLift = f.isAction ? -4 : f.isAlt ? -2 : 0;
-  // Left wing (crimson outer -> orange mid -> gold inner)
-  wings.tri(18, 25, 3, 15 + wingLift, 7, 29 + wingLift, crimson);
-  wings.tri(18, 26, 7, 19 + wingLift, 11, 29 + wingLift, orange);
-  wings.tri(18, 27, 11, 22 + wingLift, 15, 29 + wingLift, gold);
-  // Right wing
-  wings.tri(30, 25, 45, 15 + wingLift, 41, 29 + wingLift, crimson);
-  wings.tri(30, 26, 41, 19 + wingLift, 37, 29 + wingLift, orange);
-  wings.tri(30, 27, 37, 22 + wingLift, 33, 29 + wingLift, gold);
+  const lift = f.isAction ? -3 : f.isAlt ? -1 : 0;
+  wings.tri(18, 26, 4, 13 + lift, 11, 24 + lift, crimson);
+  wings.tri(18, 27, 7, 17 + lift, 14, 26 + lift, orange);
+  wings.tri(18, 28, 11, 21 + lift, 16, 27 + lift, gold);
+  wings.tri(30, 26, 44, 13 + lift, 37, 24 + lift, crimson);
+  wings.tri(30, 27, 41, 17 + lift, 34, 26 + lift, orange);
+  wings.tri(30, 28, 37, 21 + lift, 32, 27 + lift, gold);
   wings.addOutline(out);
   root.composite(wings, 0, bob);
 
-  // Phoenix body, golden chest, talons, head & flame crown crest
+  // Sleek Phoenix torso + talons + noble crested head
   const bird = new PixelBuffer();
-  // Talons
-  bird.rect(19, 36, 2, 3, amber);
-  bird.rect(17, 39, 5, 1, amber);
-  bird.rect(27, 36, 2, 3, amber);
-  bird.rect(26, 39, 5, 1, amber);
-  // Torso
-  bird.ellipse(24, 29, 7.2, 6.8, orange);
-  bird.ellipse(24, 30, 4.5, 5.0, gold);
-  // Head
-  bird.ellipse(24, 18, 7.0, 5.8, orange);
-  bird.ellipse(24, 19, 5.5, 3.8, orangeDk);
-  // Tall 3-plume flame crown crest!
-  bird.tri(21, 13, 18, 6, 23, 12, crimson);
-  bird.tri(22, 12, 24, 3, 26, 12, gold);
-  bird.tri(25, 12, 30, 6, 27, 13, crimson);
+  bird.rect(20, 35, 2, 3, amber);
+  bird.rect(19, 38, 3, 1, amber);
+  bird.rect(26, 35, 2, 3, amber);
+  bird.rect(26, 38, 3, 1, amber);
+  bird.ellipse(24, 29, 6.2, 6.4, crimson);
+  bird.ellipse(24, 30, 4.0, 4.6, orange);
+  bird.ellipse(24, 30, 2.4, 3.0, gold);
+  bird.ellipse(24, 18.5, 6.2, 5.2, orange);
+  bird.ellipse(24, 16.5, 5.2, 3.2, crimson);
+  // Swept-back triple royal crest plumes!
+  bird.line(23, 14, 17, 6, gold, 2);
+  bird.line(24, 13, 24, 4, gold, 2);
+  bird.line(25, 14, 31, 6, crimson, 2);
   bird.pset(24, 4, '#ffffff');
   bird.addOutline(out);
 
-  // Bold phoenix eyes & golden beak
-  bird.circle(20, 17, 1.8, '#1e293b');
-  bird.circle(28, 17, 1.8, '#1e293b');
-  bird.pset(19, 16, '#ffffff');
-  bird.pset(27, 16, '#ffffff');
-  bird.tri(22, 19, 26, 19, 24, 22, gold);
-  bird.pset(24, 22, amber);
+  // Fierce amber eyes & curved golden beak
+  bird.ellipse(20.5, 18, 1.5, 1.8, '#0f172a');
+  bird.ellipse(27.5, 18, 1.5, 1.8, '#0f172a');
+  bird.pset(20, 17, '#ffffff');
+  bird.pset(27, 17, '#ffffff');
+  bird.tri(22.5, 20, 25.5, 20, 24, 23, gold);
+  bird.pset(24, 23, amber);
 
   root.composite(bird, 0, bob);
 
@@ -1460,6 +1413,7 @@ const CHARACTER_RENDERERS: Record<CharacterId, CharacterRenderer> = {
   ...CHARACTER_RENDERERS_BATCH_5,
   ...CHARACTER_RENDERERS_BATCH_6,
   ...CHARACTER_RENDERERS_BATCH_7,
+  ...CHARACTER_RENDERERS_BATCH_8,
 };
 
 // ============================================================================
@@ -1507,29 +1461,43 @@ function drawFrontCombineOverlay(
   const layer = new PixelBuffer();
 
   if (combinedForm === 'loaf-cat') {
-    // Giant toasted bread loaf wrapping the cat's torso & framing its face!
-    const top = Math.min(24, anchor.feetRow - 13);
-    layer.ellipse(24, top + 6, 12.5, 6.5, '#d97706');
-    layer.rect(12, top + 5, 24, 8, '#b45309');
-    layer.ellipse(24, top + 3, 11.5, 4.5, '#f59e0b');
-    // Cream bread slice cut face framing front
-    layer.ellipse(24, top + 8, 9.2, 4.2, '#fef3c7');
-    layer.ellipse(24, top + 8, 7.5, 2.8, '#fde68a');
-    // Toasted crust score marks
-    layer.line(18, top + 1, 21, top + 3, '#92400e', 1);
-    layer.line(26, top + 1, 29, top + 3, '#92400e', 1);
+    // Hollow toasted bread slice collar framing cleanly AROUND the spirit's face!
+    const cy = anchor.eyeRow + 1;
+    const cx = Math.round(anchor.eyeCenterCol);
+    // Draw outer bread crust + warm golden slice ONLY around the perimeter, keeping center transparent
+    for (let py = cy - 10; py <= cy + 9; py++) {
+      for (let px = cx - 12; px <= cx + 12; px++) {
+        const dx = (px - cx) / 12.2;
+        const dyTop = py < cy ? (py - cy) / 10.2 : 0;
+        const insideOuter =
+          py < cy ? dx * dx + dyTop * dyTop <= 1.0 : Math.abs(px - cx) <= 11 && py <= cy + 8;
+        if (!insideOuter) continue;
+        // Clear inner face oval cutout (rx=7.2, ry=6.0)
+        const ix = (px - cx) / 7.2;
+        const iy = (py - cy) / 6.0;
+        if (ix * ix + iy * iy <= 1.0) continue;
+        const isCrust =
+          py < cy
+            ? dx * dx + dyTop * dyTop >= 0.72
+            : Math.abs(px - cx) >= 9 || py >= cy + 6;
+        layer.pset(px, py, isCrust ? '#b45309' : '#fde68a');
+      }
+    }
     layer.addOutline('#451a03');
   } else if (combinedForm === 'knight-duck') {
     const hy = anchor.headTopRow;
-    const cx = anchor.eyeCenterCol;
-    // Steel knight helmet + cyan plume
-    layer.ellipse(cx, hy + 2, 9.5, 4.2, '#94a3b8');
-    layer.rect(cx - 8, hy + 2, 16, 3, '#64748b');
-    layer.rect(cx - 6, hy, 12, 2, '#cbd5e1');
-    // Cyan crest plume
-    layer.tri(cx - 2, hy - 1, cx + 1, hy - 6, cx + 6, hy - 1, '#38bdf8');
-    layer.pset(cx + 1, hy - 4, '#bae6fd');
+    const cx = Math.round(anchor.eyeCenterCol);
+    // Medieval visored steel knight helm with dark T-slit visor & sweeping cyan crest plume
+    layer.ellipse(cx, hy + 2, 9.8, 5.0, '#94a3b8');
+    layer.rect(cx - 8, hy + 2, 16, 4, '#64748b');
+    layer.rect(cx - 6, hy - 1, 12, 3, '#e2e8f0');
+    // Sweeping cyan crest plume
+    layer.tri(cx - 2, hy - 1, cx - 5, hy - 7, cx + 4, hy - 2, '#38bdf8');
+    layer.tri(cx, hy - 2, cx + 6, hy - 6, cx + 7, hy - 1, '#0ea5e9');
     layer.addOutline('#0f172a');
+    // Dark T-visor slit
+    layer.rect(cx - 6, hy + 3, 12, 1, '#0f172a');
+    layer.rect(cx - 1, hy + 3, 2, 3, '#0f172a');
   } else if (combinedForm === 'zen-capybara') {
     const hy = anchor.headTopRow - 2;
     const cx = anchor.eyeCenterCol;
@@ -1645,29 +1613,59 @@ function drawHeldItem(root: PixelBuffer, held: HeldId, anchor: CharacterAnchor):
     layer.pset(hx + 2, hy + 3, '#1c1917');
     layer.pset(hx + 4, hy + 2, '#1c1917');
   } else if (held === 'keyboard') {
+    // Wider angled RGB mechanical keyboard with multi-row keycaps!
+    layer.rect(hx - 6, hy - 3, 14, 7, '#0f172a');
     layer.rect(hx - 5, hy - 2, 12, 5, '#1e293b');
     layer.addOutline('#020617');
-    layer.rect(hx - 4, hy - 1, 2, 1, '#38bdf8');
-    layer.rect(hx - 1, hy - 1, 2, 1, '#f472b6');
-    layer.rect(hx + 2, hy - 1, 2, 1, '#4ade80');
-    layer.rect(hx + 5, hy - 1, 1, 1, '#facc15');
-    layer.rect(hx - 3, hy + 1, 8, 1, '#cbd5e1');
+    layer.rect(hx - 4, hy - 2, 2, 1, '#38bdf8');
+    layer.rect(hx - 1, hy - 2, 2, 1, '#f472b6');
+    layer.rect(hx + 2, hy - 2, 2, 1, '#4ade80');
+    layer.rect(hx + 5, hy - 2, 2, 1, '#facc15');
+    layer.rect(hx - 4, hy, 2, 1, '#a855f7');
+    layer.rect(hx - 1, hy, 2, 1, '#38bdf8');
+    layer.rect(hx + 2, hy, 2, 1, '#f43f5e');
+    layer.rect(hx + 5, hy, 2, 1, '#22c55e');
+    layer.rect(hx - 3, hy + 2, 8, 1, '#f8fafc');
   } else if (held === 'sword') {
-    layer.rect(hx + 1, hy - 12, 3, 11, '#e2e8f0');
-    layer.tri(hx + 1, hy - 12, hx + 2, hy - 15, hx + 3, hy - 12, '#ffffff');
-    layer.line(hx + 2, hy - 11, hx + 2, hy - 2, '#94a3b8', 1);
-    layer.rect(hx - 2, hy - 1, 9, 2, '#f59e0b');
-    layer.rect(hx + 1, hy + 1, 3, 4, '#78350f');
-    layer.addOutline('#0f172a');
+    // Authentic WOODEN sword ("Kiếm Gỗ"): warm carved oak blade, walnut crossguard, red leather wrap!
+    layer.rect(hx + 1, hy - 12, 3, 11, '#d97706');
+    layer.tri(hx + 1, hy - 12, hx + 2, hy - 15, hx + 3, hy - 12, '#fde68a');
+    layer.line(hx + 1, hy - 11, hx + 1, hy - 2, '#f59e0b', 1);
+    layer.line(hx + 3, hy - 11, hx + 3, hy - 2, '#92400e', 1);
+    layer.rect(hx - 2, hy - 1, 9, 2, '#78350f');
+    layer.rect(hx + 1, hy + 1, 3, 4, '#dc2626');
+    layer.rect(hx + 1, hy + 4, 3, 1, '#78350f');
+    layer.addOutline('#451a03');
   } else if (held === 'pencil') {
-    layer.rect(hx + 1, hy - 11, 3, 9, '#facc15');
-    layer.rect(hx + 1, hy - 13, 3, 2, '#f472b6');
-    layer.rect(hx + 1, hy - 2, 3, 2, '#fed7aa');
-    layer.pset(hx + 2, hy, '#1e293b');
+    // Classic diagonal #2 yellow wooden pencil with pink eraser, silver ferrule & sharpened graphite tip
+    layer.line(hx - 1, hy - 11, hx + 4, hy - 1, '#facc15', 3);
+    layer.line(hx - 2, hy - 13, hx - 1, hy - 11, '#fb7185', 3); // pink eraser
+    layer.line(hx - 1, hy - 11, hx, hy - 9, '#cbd5e1', 3); // silver ferrule
+    layer.tri(hx + 3, hy - 1, hx + 6, hy - 1, hx + 6, hy + 2, '#fed7aa'); // wood cone
     layer.addOutline('#1e293b');
+    layer.pset(hx + 6, hy + 2, '#0f172a'); // graphite tip
   }
 
   root.composite(layer, 0, 0);
+}
+
+function getRiderVerticalOffset(locomotion: LocomotionMode): number {
+  switch (locomotion) {
+    case 'superman':
+      return -7;
+    case 'flying-slipper':
+    case 'toilet-jet':
+      return -4;
+    case 'plastic-chair':
+      return -3;
+    case 'rocket-wheelchair':
+    case 'skateboard':
+      return -2;
+    case 'ufo-abduct':
+      return 3;
+    default:
+      return 0;
+  }
 }
 
 function renderAvatarToCanvas(
@@ -1689,15 +1687,28 @@ function renderAvatarToCanvas(
 
   const buf = new PixelBuffer(GRID_SIZE, GRID_SIZE);
   const flags = getFrameFlags(params.frame);
+  const riderOffsetY = getRiderVerticalOffset(locomotion);
+  const riderAnchor: CharacterAnchor =
+    riderOffsetY === 0
+      ? anchor
+      : {
+          ...anchor,
+          headTopRow: anchor.headTopRow + riderOffsetY,
+          eyeRow: anchor.eyeRow + riderOffsetY,
+          handRow: anchor.handRow + riderOffsetY,
+          feetRow: anchor.feetRow + riderOffsetY,
+        };
 
   drawBackCombineAndLocomotion(buf, locomotion, combinedForm, anchor, flags);
+  const charBuf = new PixelBuffer(GRID_SIZE, GRID_SIZE);
   const drawChar = CHARACTER_RENDERERS[spec.id] ?? drawMeoHuh;
-  drawChar(buf, flags);
-  drawFrontCombineOverlay(buf, combinedForm, anchor);
+  drawChar(charBuf, flags);
+  buf.composite(charBuf, 0, riderOffsetY);
+  drawFrontCombineOverlay(buf, combinedForm, riderAnchor);
   drawFrontLocomotion(buf, locomotion, spec.id, anchor, flags);
-  drawGlasses(buf, glasses, anchor);
-  drawHat(buf, hat, anchor);
-  drawHeldItem(buf, held, anchor);
+  drawGlasses(buf, glasses, riderAnchor);
+  drawHat(buf, hat, riderAnchor);
+  drawHeldItem(buf, held, riderAnchor);
 
   buf.blit(ctx, PX, pixelOffsetX, pixelOffsetY);
 }
@@ -2106,83 +2117,127 @@ export function createMountPreviewDataUrl(
   return url;
 }
 
+export const STICKER_IMAGE_URLS: Record<StickerId, string> = {
+  huh: '/stickers/huh.png',
+  bonk: '/stickers/bonk.png',
+  chill: '/stickers/chill.svg',
+  stonks: '/stickers/stonks.png',
+  fire: '/stickers/fire.svg',
+  heart10: '/stickers/heart10.svg',
+  sadge: '/stickers/sadge.svg',
+  smudge: '/stickers/smudge.svg',
+  doge: '/stickers/doge.svg',
+  pedro: '/stickers/pedro.svg',
+};
+
+export function getStickerImageUrl(stickerId: StickerId): string {
+  return STICKER_IMAGE_URLS[stickerId] ?? '/stickers/huh.png';
+}
+
+function drawRoundedRectPath(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number
+): void {
+  const rad = Math.min(r, w * 0.5, h * 0.5);
+  ctx.beginPath();
+  ctx.moveTo(x + rad, y);
+  ctx.lineTo(x + w - rad, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
+  ctx.lineTo(x + w, y + h - rad);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+  ctx.lineTo(x + rad, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
+  ctx.lineTo(x, y + rad);
+  ctx.quadraticCurveTo(x, y, x + rad, y);
+  ctx.closePath();
+}
+
 /**
- * Creates & caches a crisp 192x192 (48x48 virtual grid) pixel Floor Sticker CanvasTexture.
+ * Creates & caches a crisp 256x256 glossy die-cut meme Floor Sticker CanvasTexture.
  */
 export function createStickerTexture(stickerId: StickerId): THREE.CanvasTexture {
   const cached = stickerTextureCache.get(stickerId);
   if (cached) return cached;
 
-  const surface = makePixelCanvas(CANVAS_SIZE);
+  const size = 256;
+  const surface = makePixelCanvas(size);
   if (!surface) {
     return new THREE.CanvasTexture(new Uint8Array([0, 0, 0, 0]) as unknown as HTMLCanvasElement);
   }
   const { canvas, ctx } = surface;
+  ctx.imageSmoothingEnabled = true;
 
-  const paletteMap: Record<
+  const fallbackMeta: Record<
     StickerId,
-    { bg: string; border: string; accent: string; label: string; glyph: string }
+    { bg: string; accent: string; label: string }
   > = {
-    huh: { bg: '#0f172a', border: '#94a3b8', accent: '#fde047', label: 'HUH?', glyph: '?' },
-    bonk: { bg: '#451a03', border: '#f59e0b', accent: '#fde047', label: 'BONK!', glyph: '★' },
-    chill: { bg: '#064e3b', border: '#34d399', accent: '#bae6fd', label: 'CHILL', glyph: '♨' },
-    stonks: { bg: '#052e16', border: '#22c55e', accent: '#4ade80', label: 'STONKS', glyph: '↗' },
-    fire: { bg: '#450a0a', border: '#f97316', accent: '#fbbf24', label: 'FIRE', glyph: '▲' },
-    heart10: { bg: '#500724', border: '#f472b6', accent: '#fda4af', label: '10/10', glyph: '♥' },
+    huh: { bg: '#1e293b', accent: '#fde047', label: 'HUH?!' },
+    bonk: { bg: '#7c2d12', accent: '#fb923c', label: 'BONK!' },
+    chill: { bg: '#064e3b', accent: '#34d399', label: 'JUST CHILL' },
+    stonks: { bg: '#052e16', accent: '#4ade80', label: 'STONKS' },
+    fire: { bg: '#7f1d1d', accent: '#f97316', label: 'THIS IS FINE' },
+    heart10: { bg: '#831843', accent: '#f472b6', label: '10/10' },
+    sadge: { bg: '#0f172a', accent: '#38bdf8', label: 'SADGE' },
+    smudge: { bg: '#7c2d12', accent: '#fdba74', label: 'WTF?!' },
+    doge: { bg: '#78350f', accent: '#fbbf24', label: 'MUCH WOW' },
+    pedro: { bg: '#312e81', accent: '#22d3ee', label: 'PEDRO!' },
   };
 
-  const cfg = paletteMap[stickerId];
-  const buf = new PixelBuffer(GRID_SIZE, GRID_SIZE);
+  const cfg = fallbackMeta[stickerId] ?? fallbackMeta.huh;
 
-  // Octagonal pixel badge frame
-  buf.rect(5, 3, 38, 42, cfg.border);
-  buf.rect(3, 5, 42, 38, cfg.border);
-  buf.rect(7, 5, 34, 38, cfg.bg);
-  buf.rect(5, 7, 38, 34, cfg.bg);
+  // Immediate die-cut fallback badge (renders instantly on frame 0 and in headless tests)
+  ctx.clearRect(0, 0, size, size);
+  drawRoundedRectPath(ctx, 10, 10, 236, 236, 34);
+  ctx.fillStyle = cfg.bg;
+  ctx.fill();
+  ctx.lineWidth = 10;
+  ctx.strokeStyle = '#ffffff';
+  ctx.stroke();
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = '#0f172a';
+  ctx.stroke();
 
-  // Corner sparkles
-  buf.rect(8, 8, 2, 2, cfg.accent);
-  buf.rect(38, 8, 2, 2, cfg.accent);
-
-  if (stickerId === 'stonks') {
-    buf.rect(12, 24, 5, 3, '#4ade80');
-    buf.rect(17, 21, 5, 3, '#4ade80');
-    buf.rect(22, 16, 5, 3, '#4ade80');
-    buf.rect(27, 12, 9, 3, '#22c55e');
-    buf.rect(33, 12, 3, 9, '#22c55e');
-  } else if (stickerId === 'fire') {
-    buf.ellipse(24, 21, 8, 7, '#ef4444');
-    buf.tri(17, 20, 24, 9, 31, 20, '#ef4444');
-    buf.ellipse(24, 22, 5.5, 5, '#f97316');
-    buf.ellipse(24, 23, 3.2, 3.2, '#fde047');
-  } else if (stickerId === 'heart10') {
-    buf.circle(18, 17, 4.5, '#f43f5e');
-    buf.circle(30, 17, 4.5, '#f43f5e');
-    buf.tri(13, 18, 35, 18, 24, 29, '#e11d48');
-    buf.pset(16, 15, '#ffffff');
-  } else if (stickerId === 'huh') {
-    buf.stamp(20, 12, QUESTION_MARK_LG, { K: '#020617', Y: '#fde047', W: '#ffffff' });
-  }
-
-  // Footer banner
-  buf.rect(8, 31, 32, 9, cfg.border);
-  buf.blit(ctx, PX, 0, 0);
-
-  if (stickerId === 'bonk' || stickerId === 'chill') {
-    ctx.fillStyle = cfg.accent;
-    ctx.font = 'bold 64px monospace';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(cfg.glyph, 96, 80);
-  }
-
-  ctx.fillStyle = '#09090b';
-  ctx.font = 'bold 28px monospace';
+  ctx.fillStyle = cfg.accent;
+  ctx.font = '900 34px Impact, Arial Black, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(cfg.label, 96, 144);
+  ctx.fillText(cfg.label, 128, 128);
 
-  const tex = finalizePixelTexture(canvas);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.magFilter = THREE.LinearFilter;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+
+  if (typeof Image !== 'undefined') {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      ctx.clearRect(0, 0, size, size);
+      ctx.save();
+      drawRoundedRectPath(ctx, 10, 10, 236, 236, 34);
+      ctx.clip();
+      ctx.drawImage(img, 10, 10, 236, 236);
+      ctx.restore();
+
+      // Glossy vinyl die-cut border
+      drawRoundedRectPath(ctx, 10, 10, 236, 236, 34);
+      ctx.lineWidth = 10;
+      ctx.strokeStyle = '#ffffff';
+      ctx.stroke();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#0f172a';
+      ctx.stroke();
+
+      tex.needsUpdate = true;
+    };
+    img.src = getStickerImageUrl(stickerId);
+  }
+
   stickerTextureCache.set(stickerId, tex);
   return tex;
 }

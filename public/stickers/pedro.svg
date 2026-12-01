@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <defs>
+    <radialGradient id="pedroBg" cx="50%" cy="46%" r="65%">
+      <stop offset="0%" stop-color="#4338ca"/>
+      <stop offset="65%" stop-color="#1e1b4b"/>
+      <stop offset="100%" stop-color="#09090b"/>
+    </radialGradient>
+  </defs>
+  <rect width="256" height="256" fill="url(#pedroBg)"/>
+  <!-- Swirling neon disco circle frame -->
+  <circle cx="128" cy="116" r="90" fill="#0f172a" stroke="#f43f5e" stroke-width="10" stroke-dasharray="28 18"/>
+  <circle cx="128" cy="116" r="82" fill="#1e293b" stroke="#38bdf8" stroke-width="6" stroke-dasharray="22 24" stroke-dashoffset="16"/>
+  <!-- Cute rounded raccoon inside fisheye porthole -->
+  <ellipse cx="128" cy="148" rx="44" ry="38" fill="#94a3b8" stroke="#0f172a" stroke-width="5"/>
+  <!-- Raised dancing raccoon paws waving! -->
+  <ellipse cx="70" cy="118" rx="16" ry="12" transform="rotate(-24 70 118)" fill="#cbd5e1" stroke="#0f172a" stroke-width="5"/>
+  <ellipse cx="186" cy="118" rx="16" ry="12" transform="rotate(24 186 118)" fill="#cbd5e1" stroke="#0f172a" stroke-width="5"/>
+  <!-- Ears & fluffy raccoon face -->
+  <circle cx="88" cy="64" r="15" fill="#94a3b8" stroke="#0f172a" stroke-width="5"/>
+  <circle cx="168" cy="64" r="15" fill="#94a3b8" stroke="#0f172a" stroke-width="5"/>
+  <circle cx="88" cy="64" r="7" fill="#fbcfe8"/>
+  <circle cx="168" cy="64" r="7" fill="#fbcfe8"/>
+  <ellipse cx="128" cy="100" rx="52" ry="40" fill="#cbd5e1" stroke="#0f172a" stroke-width="5"/>
+  <!-- Classic dark bandit eye mask -->
+  <path d="M84,96 Q104,78 122,94 Q118,114 96,112 Z" fill="#1e293b"/>
+  <path d="M172,96 Q152,78 134,94 Q138,114 160,112 Z" fill="#1e293b"/>
+  <circle cx="104" cy="98" r="8" fill="#ffffff"/>
+  <circle cx="105" cy="98" r="4.5" fill="#09090b"/>
+  <circle cx="152" cy="98" r="8" fill="#ffffff"/>
+  <circle cx="151" cy="98" r="4.5" fill="#09090b"/>
+  <!-- White raccoon snout & tiny happy smile -->
+  <ellipse cx="128" cy="114" rx="22" ry="15" fill="#f8fafc"/>
+  <ellipse cx="128" cy="109" rx="7" ry="5" fill="#0f172a"/>
+  <path d="M120,120 Q128,126 136,120" fill="none" stroke="#0f172a" stroke-width="3.5" stroke-linecap="round"/>
+  <!-- Disco sparkles -->
+  <path d="M32,56 L36,46 L40,56 L50,60 L40,64 L36,74 L32,64 L22,60 Z" fill="#fde047"/>
+  <path d="M220,54 L223,46 L226,54 L234,57 L226,60 L223,68 L220,60 L212,57 Z" fill="#38bdf8"/>
+  <text x="128" y="232" text-anchor="middle" font-family="Impact, Arial Black, sans-serif" font-size="40" font-weight="900" fill="#fde047" stroke="#09090b" stroke-width="8" paint-order="stroke">PEDRO!</text>
+</svg>

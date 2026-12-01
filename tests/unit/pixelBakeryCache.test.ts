@@ -1,9 +1,15 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { getLocomotionMountSpec, LOCOMOTION_MOUNTS } from '../../src/shared/data/locomotionMounts';
 import { ROOM_DICTIONARY } from '../../src/shared/i18n/roomI18n';
 import { ACCESSORY_OPTIONS } from '../../src/shared/types/multiplayer';
 import { LruCache } from '../../src/client/scene/avatars/lruCache';
-import { getSpriteCacheStats } from '../../src/client/scene/avatars/PixelSpriteBakery';
+import {
+  createStickerTexture,
+  getStickerImageUrl,
+  getSpriteCacheStats,
+} from '../../src/client/scene/avatars/PixelSpriteBakery';
 import { emitMountEquipBurst, emitMountFlightTrail } from '../../src/client/scene/avatars/packs/mountVfxPack';
 import type { VfxEmitterApi } from '../../src/client/scene/avatars/vfxTypes';
 import { ProximityAudioEngine } from '../../src/client/audio/ProximityAudioEngine';
@@ -172,5 +178,22 @@ describe('LruCache & Discovery Prefs', () => {
     }
     expect(particlesSpawned).toBeGreaterThanOrEqual(12 * 12);
     expect(ringsSpawned).toBeGreaterThanOrEqual(12);
+  });
+
+  it('provides 10 viral meme sticker assets on disk with EN/VI labels and textures', () => {
+    expect(ACCESSORY_OPTIONS.stickers).toHaveLength(10);
+
+    for (const id of ACCESSORY_OPTIONS.stickers) {
+      expect(ROOM_DICTIONARY.en.options.stickers[id].length).toBeGreaterThan(0);
+      expect(ROOM_DICTIONARY.vi.options.stickers[id].length).toBeGreaterThan(0);
+
+      const relUrl = getStickerImageUrl(id);
+      const assetPath = path.resolve(process.cwd(), 'public', relUrl.replace(/^\//, ''));
+      expect(fs.existsSync(assetPath)).toBe(true);
+
+      const tex = createStickerTexture(id);
+      expect(tex).toBeDefined();
+      tex.dispose();
+    }
   });
 });

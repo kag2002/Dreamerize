@@ -47,8 +47,8 @@ export const CHARACTER_ANCHORS_BATCH_5: Record<Batch5CharacterId, CharacterAncho
     feetRow: 40,
   },
   'meo-xoay-maxwell': {
-    headTopRow: 10,
-    eyeRow: 19,
+    headTopRow: 13,
+    eyeRow: 20,
     eyeCenterCol: 24,
     handCol: 33,
     handRow: 33,
@@ -250,20 +250,18 @@ const drawGauMeoPedro: CharacterRenderer = (root, f) => {
 
 /**
  * 2. Hà Mã Moo Deng (`ha-ma-moo-deng`)
- * Glossy chubby rosy-grey baby pygmy hippo with rosy pink belly & cheeks,
- * wet specular shine on forehead & back, tiny round ears, stubby legs, and
- * a wide-open chomping mouth with cyan splash droplets on action0/1!
+ * Glossy dark-plum/slate baby pygmy hippo with squat barrel body, bright wet-skin shine,
+ * rosy pink cheeks & wide bulbous snout, hilarious chomp mouth + water droplets on action!
  */
 const drawHaMaMooDeng: CharacterRenderer = (root, f) => {
-  const out = '#3b1d2e';
-  const hippo = '#9f8ca6';
-  const hippoHi = '#b8a6bf';
-  const hippoSh = '#7a6782';
-  const rose = '#fda4af';
-  const roseHi = '#fecdd3';
-  const roseDeep = '#f43f5e';
+  const out = '#271724';
+  const hippo = '#706073';
+  const hippoHi = '#8d7b90';
+  const hippoSh = '#524355';
+  const rose = '#fb7185';
+  const roseHi = '#fda4af';
   const throat = '#881337';
-  const shine = '#e2e8f0';
+  const shine = '#f1f5f9';
   const splash = '#38bdf8';
   const splashHi = '#bae6fd';
 
@@ -272,123 +270,73 @@ const drawHaMaMooDeng: CharacterRenderer = (root, f) => {
   const stepL = f.isWalk && !f.isAlt ? -1 : 0;
   const stepR = f.isWalk && f.isAlt ? -1 : 0;
 
-  // Chubby barrel body + stubby pygmy hippo legs
+  // Squat plump glossy hippo body + stubby legs
   const body = new PixelBuffer();
-
-  // 4 stubby legs anchored at feetRow ~40
-  body.ellipse(18.5, 38.6 + stepL, 2.7, 2.0, hippoSh);
-  body.ellipse(29.5, 38.6 + stepR, 2.7, 2.0, hippoSh);
-  body.rect(17, 39 + stepL, 3, 1, rose);
-  body.rect(28, 39 + stepR, 3, 1, rose);
-
-  // Round glossy pygmy hippo torso
-  body.ellipse(24, 31.2, 9.6, 7.6, hippo);
-  body.ellipse(21.5, 28.5, 5.8, 4.2, hippoHi);
-  body.ellipse(28.5, 34.0, 5.2, 4.0, hippoSh);
-
-  // Rosy `#fda4af` belly patch
-  body.ellipse(24, 33.2, 5.8, 4.5, rose);
-  body.ellipse(23.5, 32.0, 3.8, 2.8, roseHi);
-
-  // Stubby little hippo arms on flanks
-  const armSwing = f.isWalk ? f.stepShift : f.isAction ? (f.isAlt ? -2 : 1) : 0;
-  body.ellipse(14.8, 31.2 + armSwing, 2.4, 2.6, hippo);
-  body.pset(14.5, 30.2 + armSwing, hippoHi);
-  body.ellipse(33.2, 31.2 - armSwing, 2.4, 2.6, hippoSh);
-  body.pset(32.5, 30.2 - armSwing, hippo);
-
+  body.ellipse(18 + stepL, 38.5, 3.0, 2.0, hippoSh);
+  body.ellipse(30 - stepR, 38.5, 3.0, 2.0, hippoSh);
+  body.ellipse(24, 32, 10.6, 7.2, hippo);
+  body.ellipse(21, 29, 6.2, 3.6, hippoHi);
+  body.ellipse(28, 35, 5.8, 3.4, hippoSh);
+  body.ellipse(24, 34.5, 5.2, 3.2, roseHi);
+  // Stubby flipper legs on sides
+  body.ellipse(14, 32, 2.4, 2.4, hippo);
+  body.ellipse(34, 32, 2.4, 2.4, hippoSh);
   body.addOutline(out);
-
-  // Wet glossy sheen streaks on upper back/shoulders (`#e2e8f0` + `#ffffff`)
-  const glintShift = f.isAlt ? 1 : 0;
-  body.line(18 + glintShift, 26, 21 + glintShift, 25, shine, 1);
-  body.pset(19 + glintShift, 25, '#ffffff');
-  body.pset(28, 27 + glintShift, shine);
-
+  // Wet glossy water sheen streaks
+  body.line(17, 27, 21, 26, shine, 1);
+  body.pset(18, 26, '#ffffff');
   root.composite(body, 0, bodyBob);
 
-  // Broad rounded hippo head, tiny round ears, rosy cheeks & big chomp mouth
+  // Broad shiny hippo head + wide snout + rosy cheeks + small round ears
   const head = new PixelBuffer();
   const earWig = f.isAlt ? -1 : 0;
-
-  // Tiny round hippo ears perched atop head
-  head.circle(16.0, 11.2 + earWig, 2.3, hippo);
-  head.circle(32.0, 11.2 + earWig, 2.3, hippo);
-
-  // Upper cranium + wide bulbous hippo snout
-  head.ellipse(24, 17.5, 8.8, 6.6, hippo);
-  head.ellipse(24, 21.8, 9.8, 5.0, hippo);
+  head.circle(16, 13 + earWig, 2.2, hippo);
+  head.circle(32, 13 + earWig, 2.2, hippo);
+  head.ellipse(24, 19, 9.2, 6.4, hippo);
+  head.ellipse(24, 23, 10.8, 4.8, hippo);
   if (f.isAction) {
-    // Drop lower jaw wide open for iconic Moo Deng chomp!
-    const jawDrop = f.isAlt ? 1 : 2;
-    head.ellipse(24, 24.5 + jawDrop, 7.6, 3.6, hippo);
+    head.ellipse(24, 26 + (f.isAlt ? 1 : 0), 8.2, 3.6, hippoSh);
   }
-
   head.addOutline(out);
 
-  // 3-tier shading on head & snout
-  head.ellipse(21.5, 14.2, 5.2, 2.8, hippoHi);
-  head.ellipse(28.5, 22.0, 5.2, 3.0, hippoSh);
+  head.ellipse(22, 15.5, 5.6, 2.6, hippoHi);
+  head.pset(16, 13 + earWig, roseHi);
+  head.pset(32, 13 + earWig, roseHi);
+  // Glossy wet highlight on forehead & snout
+  head.line(21, 14, 26, 14, shine, 1);
+  head.pset(22, 14, '#ffffff');
+  head.line(21, 20, 26, 20, shine, 1);
 
-  // Tiny pink inner ear dots
-  head.pset(16, 11 + earWig, rose);
-  head.pset(32, 11 + earWig, rose);
+  // Iconic Moo Deng rosy cheeks!
+  head.ellipse(15.5, 22, 2.5, 1.6, roseHi);
+  head.ellipse(32.5, 22, 2.5, 1.6, roseHi);
 
-  // Glossy wet highlight on forehead (`#e2e8f0` + `#ffffff`)
-  head.line(21, 12, 25, 12, shine, 1);
-  head.pset(22, 12, '#ffffff');
-  head.pset(23, 13, shine);
-
-  // Rosy `#fda4af` chubby cheeks
-  head.ellipse(16.2, 20.5, 2.3, 1.5, rose);
-  head.ellipse(31.8, 20.5, 2.3, 1.5, rose);
-
-  // Wide-set glossy eyes + little nostrils
+  // Shiny dark eyes + wide nostrils
   for (const ex of [18.5, 29.5]) {
-    head.circle(ex, 16.0, 1.6, '#0f172a');
-    head.pset(Math.round(ex) - 1, 15, '#ffffff');
+    head.circle(ex, 17, 1.6, '#09090b');
+    head.pset(Math.round(ex) - 1, 16, '#ffffff');
   }
-  head.pset(21, 19.5, out);
-  head.pset(27, 19.5, out);
+  head.ellipse(20.5, 21, 1.2, 0.9, out);
+  head.ellipse(27.5, 21, 1.2, 0.9, out);
 
-  // Mouth: calm tiny cute smile on idle/walk, BIG chomping pink mouth on action0/1!
   if (f.isAction) {
-    const openH = f.isAlt ? 3.0 : 4.2;
-    head.ellipse(24, 23.6, 6.2, openH, roseDeep);
-    head.ellipse(24, 22.8, 4.6, openH * 0.6, throat);
-    // Pink tongue
-    head.ellipse(24, 25.4, 3.6, 1.5, rose);
-    head.pset(23, 25, roseHi);
-    // Cute little white hippo teeth nubs
-    head.pset(19.5, 21.5, '#ffffff');
-    head.pset(28.5, 21.5, '#ffffff');
-    head.pset(20.0, 25.5, '#ffffff');
-    head.pset(28.0, 25.5, '#ffffff');
+    const openH = f.isAlt ? 3.2 : 4.2;
+    head.ellipse(24, 24.5, 6.5, openH, rose);
+    head.ellipse(24, 23.8, 4.8, openH * 0.6, throat);
+    head.ellipse(24, 26.2, 3.4, 1.3, roseHi);
+    head.pset(19, 23, '#ffffff');
+    head.pset(29, 23, '#ffffff');
   } else {
-    head.line(20.5, 22.5, 27.5, 22.5, out, 1);
-    head.ellipse(24, 23.2, 2.2, 0.9, rose);
-    head.pset(20, 22, out);
-    head.pset(28, 22, out);
+    head.line(20, 24, 28, 24, out, 1);
+    head.ellipse(24, 24.5, 2.0, 0.9, roseHi);
   }
-
   root.composite(head, 0, headBob);
 
-  // Action0/1: Cyan (`#38bdf8` / `#bae6fd`) splash droplets flying around Moo Deng!
   if (f.isAction) {
     const dropShift = f.isAlt ? -2 : 0;
-    const droplets: ReadonlyArray<readonly [number, number]> = [
-      [8, 17 + dropShift],
-      [10, 26 - dropShift],
-      [39, 16 - dropShift],
-      [38, 26 + dropShift],
-      [12, 10 + dropShift],
-      [35, 10 - dropShift],
-    ];
-    for (const [dx, dy] of droplets) {
+    for (const [dx, dy] of [[8, 17 + dropShift], [10, 27 - dropShift], [39, 16 - dropShift], [38, 27 + dropShift]] as const) {
       root.pset(dx, dy - 1, splashHi);
-      root.pset(dx, dy, splash);
-      root.pset(dx + 1, dy, splash);
-      root.pset(dx, dy + 1, splash);
+      root.rect(dx, dy, 2, 2, splash);
       root.pset(dx + 1, dy + 1, '#ffffff');
     }
   }
@@ -396,20 +344,19 @@ const drawHaMaMooDeng: CharacterRenderer = (root, f) => {
 
 /**
  * 3. Chó This Is Fine (`cho-this-is-fine`)
- * Warm golden-tan dog in a small brown bowler hat, big round wide blank eyes,
- * seated calmly holding a white ceramic coffee mug while bright orange/yellow
- * flames flicker around the base on action0/1.
+ * KC Green "This Is Fine" cartoon hound: CONNECTED head-neck-torso (no floating gap!),
+ * small round black bowler hat, huge blank white eyes + pinpoint pupils, floppy ears,
+ * seated behind a brown wooden desk holding a steaming white coffee mug amidst flames!
  */
 const drawChoThisIsFine: CharacterRenderer = (root, f) => {
   const out = '#451a03';
   const fur = '#f5d08a';
   const furHi = '#fde68a';
   const furSh = '#d97706';
-  const muzzle = '#fef3c7';
-  const hat = '#78350f';
-  const hatHi = '#92400e';
-  const hatBand = '#451a03';
-  const mug = '#f8fafc';
+  const desk = '#92400e';
+  const deskHi = '#b45309';
+  const deskDk = '#78350f';
+  const mug = '#ffffff';
   const mugSh = '#cbd5e1';
   const flameRed = '#ef4444';
   const flameOrg = '#f97316';
@@ -417,122 +364,76 @@ const drawChoThisIsFine: CharacterRenderer = (root, f) => {
 
   const bodyBob = f.isAction ? 0 : f.bobY;
   const headBob = f.isAction ? (f.isAlt ? 0 : 1) : f.bobY;
-  const stepL = f.isWalk && !f.isAlt ? -1 : 0;
-  const stepR = f.isWalk && f.isAlt ? -1 : 0;
 
-  // Background flames behind torso on action0/1
   if (f.isAction) {
     const flicker = f.isAlt ? 1 : -1;
-    // Left & right tall background flame tongues
-    root.tri(5, 42, 9, 24 + flicker, 14, 42, flameRed);
-    root.tri(7, 42, 9, 28 + flicker, 12, 42, flameOrg);
-    root.tri(34, 42, 39, 23 - flicker, 43, 42, flameRed);
-    root.tri(36, 42, 39, 27 - flicker, 41, 42, flameOrg);
+    root.tri(4, 42, 9, 20 + flicker, 14, 42, flameRed);
+    root.tri(6, 42, 9, 25 + flicker, 12, 42, flameOrg);
+    root.tri(34, 42, 39, 19 - flicker, 44, 42, flameRed);
+    root.tri(36, 42, 39, 24 - flicker, 42, 42, flameOrg);
   }
 
-  // Calm seated dog torso + paws + white ceramic coffee mug
+  // Connected hound neck + torso + wooden desk + steaming mug!
   const body = new PixelBuffer();
-
-  // Tail peeking calmly on left
-  body.line(16, 35, 13, 32 + (f.isAlt ? -1 : 0), furSh, 2);
-
-  // Seated feet at feetRow ~40
-  body.ellipse(19.5, 39.2 + stepL, 2.8, 1.5, fur);
-  body.pset(19, 38.5 + stepL, furHi);
-  body.ellipse(28.5, 39.2 + stepR, 2.8, 1.5, furSh);
-  body.pset(28, 38.5 + stepR, fur);
-
-  // Golden-tan torso
-  body.ellipse(24, 31.8, 7.2, 6.8, fur);
-  body.ellipse(21.5, 29.5, 4.0, 3.8, furHi);
-  body.ellipse(27.5, 33.8, 4.0, 3.8, furSh);
-
-  // Left arm resting calmly at side (swings on walk)
-  const armSwing = f.isWalk ? f.stepShift : 0;
-  body.ellipse(16.2, 30.5 + armSwing, 2.0, 3.4, fur);
-  body.circle(16.2, 33.5 + armSwing, 1.4, furHi);
-
-  // Right arm holding white ceramic coffee mug calmly in front-right
+  // Sturdy connected neck & shoulders bridging cleanly up to y=19!
+  body.rect(19, 19, 10, 12, fur);
+  body.ellipse(24, 28, 7.8, 6.2, fur);
+  body.ellipse(22, 27, 4.5, 3.8, furHi);
+  // Arm holding mug over desk
   const mugLift = f.isAction && f.isAlt ? -1 : 0;
-  body.line(29, 29, 33, 30 + mugLift, furSh, 3);
-  // White coffee mug (`#f8fafc` + handle + shaded side)
-  body.rect(31, 27 + mugLift, 5, 5, mug);
+  body.line(29, 27, 33, 28 + mugLift, furSh, 3);
+  // Wooden table surface in front of torso
+  body.rect(10, 32, 28, 8, desk);
+  body.rect(11, 32, 26, 2, deskHi);
+  body.rect(12, 35, 24, 5, deskDk);
+  // White coffee mug sitting clearly on the desk!
+  body.rect(30, 26 + mugLift, 6, 6, mug);
   body.rect(34, 27 + mugLift, 2, 5, mugSh);
-  body.rect(36, 28 + mugLift, 2, 3, mug); // Mug handle
-
+  body.rect(36, 27 + mugLift, 2, 4, mug);
   body.addOutline(out);
-
-  // Mug handle hollow & dark coffee line inside top of mug
   body.pset(36, 29 + mugLift, out);
-  body.rect(32, 27 + mugLift, 3, 1, hat);
-
+  body.rect(31, 26 + mugLift, 4, 1, '#451a03');
   root.composite(body, 0, bodyBob);
 
-  // Gentle coffee steam wisp rising above mug
-  if (!f.isWalk) {
-    const sy = f.isAlt ? 23 : 24;
-    root.pset(33 + (f.isAlt ? 1 : 0), sy + mugLift, '#e2e8f0');
-    root.pset(34 - (f.isAlt ? 1 : 0), sy - 2 + mugLift, '#f8fafc');
-  }
+  // Steam rising from mug
+  const sy = f.isAlt ? 21 : 22;
+  root.pset(32 + (f.isAlt ? 1 : 0), sy + mugLift, '#f8fafc');
+  root.pset(33 - (f.isAlt ? 1 : 0), sy - 2 + mugLift, '#e2e8f0');
 
-  // Head: rounded dog face, floppy ears, big wide blank eyes, small brown bowler hat
+  // Hound head overlapping cleanly onto neck + classic black bowler hat!
   const head = new PixelBuffer();
-
-  // Floppy amber-shaded ears
-  head.ellipse(15.2, 18.0, 2.3, 4.4, furSh);
-  head.ellipse(32.8, 18.0, 2.3, 4.4, furSh);
-
-  // Rounded head & snout
-  head.ellipse(24, 16.5, 7.6, 6.2, fur);
-  head.ellipse(21.5, 14.0, 4.4, 3.2, furHi);
-  head.ellipse(24, 19.6, 4.8, 2.6, muzzle);
-
-  // Small brown bowler hat (`#78350f`) sitting neatly on crown (headTopRow ~4)
-  head.ellipse(24, 7.8, 4.8, 3.4, hat);
-  head.rect(17, 9, 14, 2, hat);
-
+  // Floppy ears
+  head.ellipse(15.5, 19.5, 2.5, 4.5, furSh);
+  head.ellipse(32.5, 19.5, 2.5, 4.5, furSh);
+  // Head oval
+  head.ellipse(24, 17, 7.6, 6.2, fur);
+  // Iconic round black bowler hat!
+  head.ellipse(24, 9.5, 4.6, 3.4, '#18181b');
+  head.rect(17, 10, 14, 2, '#18181b');
   head.addOutline(out);
 
-  // Bowler hat shading & dark hatband
-  head.ellipse(22.5, 6.8, 2.6, 1.6, hatHi);
-  head.rect(19, 8, 10, 1, hatBand);
-  head.rect(18, 10, 12, 1, hatBand);
-
-  // Big round wide blank eyes (`#ffffff` sclera + tiny black pupils)
+  head.ellipse(22, 14, 4.4, 3.0, furHi);
+  head.rect(19, 10, 10, 1, '#52525b');
+  // Big round wide blank white eyes with pinpoint black pupils!
   for (const ex of [20.5, 27.5]) {
-    head.circle(ex, 15.2, 2.4, '#ffffff');
-    head.ring(ex, 15.2, 2.6, 2.1, out);
-    head.pset(Math.round(ex), 15.2, '#09090b');
-    head.pset(Math.round(ex), 14.2, '#09090b');
+    head.circle(ex, 16, 2.4, '#09090b');
+    head.circle(ex, 16, 1.9, '#ffffff');
+    head.pset(Math.round(ex), 16, '#09090b');
   }
-
-  // Nose & calm flat "This is fine" smile
-  head.ellipse(24, 18.4, 1.5, 1.0, out);
-  head.line(21.5, 20.5, 26.5, 20.5, out, 1);
-  head.pset(21, 20, out);
-  head.pset(27, 20, out);
-
-  // Tiny nervous sweat drop on forehead only during flames
+  head.ellipse(24, 19, 1.6, 1.1, '#09090b');
+  head.line(21.5, 21, 26.5, 21, out, 1);
+  head.pset(21, 20.5, out);
+  head.pset(27, 20.5, out);
   if (f.isAction) {
-    head.pset(29, 12, '#38bdf8');
-    head.pset(29, 13, '#bae6fd');
+    head.pset(29, 13, '#38bdf8');
+    head.pset(29, 14, '#bae6fd');
   }
-
   root.composite(head, 0, headBob);
 
-  // Action0/1: Foreground flickering orange/yellow flame tongues around the base!
   if (f.isAction) {
     const f1 = f.isAlt ? 0 : -2;
     const f2 = f.isAlt ? -2 : 0;
-    const tongues: ReadonlyArray<readonly [number, number, number]> = [
-      [10, 42, 31 + f1],
-      [15, 42, 34 + f2],
-      [21, 42, 36 + f1],
-      [27, 42, 35 + f2],
-      [33, 42, 34 + f1],
-      [38, 42, 31 + f2],
-    ];
-    for (const [cx, baseY, tipY] of tongues) {
+    for (const [cx, baseY, tipY] of [[10, 42, 31 + f1], [16, 42, 35 + f2], [24, 42, 36 + f1], [32, 42, 35 + f2], [38, 42, 31 + f1]] as const) {
       root.tri(cx - 3, baseY, cx, tipY, cx + 3, baseY, flameRed);
       root.tri(cx - 2, baseY, cx, tipY + 2, cx + 2, baseY, flameOrg);
       root.tri(cx - 1, baseY, cx, tipY + 4, cx + 1, baseY, flameYel);
@@ -542,9 +443,9 @@ const drawChoThisIsFine: CharacterRenderer = (root, f) => {
 
 /**
  * 4. Mèo Ăn Rau (`meo-an-rau`)
- * Smudge the Salad Cat: pure white fluffy cat with squinting offended eyes,
- * tiny pink nose & flat frowning mouth, front paws resting above a foreground
- * leafy green salad bowl with red cherry tomatoes; leans back annoyed on action0/1.
+ * Smudge the Cat at the dinner table: crisp white tablecloth below y=30, fluffy white cat
+ * shoulders & flat-eared glaring face clearly above table, and clean white salad plate with
+ * bright green lettuce & cherry tomatoes sitting ON the table!
  */
 const drawMeoAnRau: CharacterRenderer = (root, f) => {
   const out = '#1e293b';
@@ -555,253 +456,141 @@ const drawMeoAnRau: CharacterRenderer = (root, f) => {
   const pinkHi = '#fda4af';
   const green = '#22c55e';
   const greenHi = '#4ade80';
-  const greenSh = '#15803d';
   const tomato = '#ef4444';
-  const tomatoHi = '#fca5a5';
 
   const bodyBob = f.isAction ? 0 : f.bobY;
   const leanX = f.isAction ? (f.isAlt ? -2 : -1) : 0;
   const leanY = f.isAction ? -1 : f.bobY;
-  const stepL = f.isWalk && !f.isAlt ? -1 : 0;
-  const stepR = f.isWalk && f.isAlt ? -1 : 0;
 
-  // Fluffy white cat shoulders/torso behind the foreground salad bowl
-  const body = new PixelBuffer();
+  // Cat shoulders sitting BEHIND table
+  const shoulders = new PixelBuffer();
+  shoulders.ellipse(24 + leanX * 0.4, 28, 7.6, 5.5, white);
+  shoulders.ellipse(27 + leanX * 0.4, 29, 4.5, 3.8, whiteSh);
+  shoulders.addOutline(out);
+  root.composite(shoulders, 0, bodyBob);
 
-  // Hind paws grounded at feetRow ~40
-  body.ellipse(19.0, 39.2 + stepL, 2.5, 1.4, whiteSh);
-  body.ellipse(29.0, 39.2 + stepR, 2.5, 1.4, whiteSh);
-
-  // Fluffy white torso
-  body.ellipse(24 + leanX * 0.5, 31.0, 8.2, 6.8, white);
-  body.ellipse(27.5 + leanX * 0.5, 33.0, 4.8, 4.4, whiteSh);
-  body.ellipse(20.5 + leanX * 0.5, 29.0, 4.0, 3.4, white);
-
-  // Raised/leaning-back front paws on action, or resting right above plate on idle
-  if (f.isAction) {
-    body.ellipse(16.5, 28.5, 2.2, 2.6, white);
-    body.ellipse(30.5, 28.5, 2.2, 2.6, whiteSh);
-  } else {
-    const pawBob = f.isWalk ? f.stepShift : 0;
-    body.ellipse(18.5, 30.2 + pawBob, 2.3, 2.0, white);
-    body.ellipse(29.5, 30.2 - pawBob, 2.3, 2.0, white);
-  }
-
-  body.addOutline(out);
-  root.composite(body, 0, bodyBob);
-
-  // Pure white fluffy cat head with pointy ears & iconic offended squinting face
+  // Flared white cat head with flat annoyed ears & iconic scrunched Smudge expression!
   const head = new PixelBuffer();
-
-  // Pointy cat ears (`headTopRow ~7`)
-  head.tri(14.5, 16, 15.5, 7, 21.0, 12.5, white);
-  head.tri(33.5, 16, 32.5, 7, 27.0, 12.5, white);
-
-  // Fluffy cat cheeks & rounded face
-  head.ellipse(24, 17.8, 8.8, 6.4, white);
-  head.ellipse(16.2, 19.2, 2.6, 2.2, white);
-  head.ellipse(31.8, 19.2, 2.6, 2.2, white);
-
+  head.tri(14, 16, 11, 11, 20, 13, white);
+  head.tri(34, 16, 37, 11, 28, 13, white);
+  head.ellipse(24, 18.5, 9.2, 6.2, white);
+  head.ellipse(16, 20, 2.8, 2.0, white);
+  head.ellipse(32, 20, 2.8, 2.0, white);
   head.addOutline(out);
 
-  // Subtle 3-tier cool slate shading along right cheek & chin
-  head.ellipse(28.5, 19.8, 4.2, 3.0, whiteSh);
-  head.ellipse(24, 22.8, 5.4, 1.4, whiteDeep);
-  // Pink inner ears
-  head.tri(16.2, 14.2, 16.5, 9.5, 19.4, 12.6, pinkHi);
-  head.tri(31.8, 14.2, 31.5, 9.5, 28.6, 12.6, pink);
+  head.ellipse(28, 20, 4.4, 2.8, whiteSh);
+  head.tri(14.5, 14.5, 13, 12.2, 18.5, 13.5, pinkHi);
+  head.tri(33.5, 14.5, 35, 12.2, 29.5, 13.5, pink);
 
-  // Iconic squinting offended half-lidded eyes (`#1e293b`)
-  // Left eye: heavy angled upper lid + glaring slit
-  head.line(17, 16, 21, 17, out, 1);
-  head.rect(18, 17, 3, 1, '#fef08a');
+  // Heavy furrowed squinting offended eyes
+  head.line(16, 16, 21, 17, out, 1);
+  head.rect(17, 17, 3, 1, '#fef08a');
   head.pset(19, 17, out);
-  head.line(18, 18, 21, 18, whiteDeep, 1);
-
-  // Right eye: heavy angled upper lid + glaring slit
-  head.line(31, 16, 27, 17, out, 1);
-  head.rect(27, 17, 3, 1, '#fef08a');
+  head.line(32, 16, 27, 17, out, 1);
+  head.rect(28, 17, 3, 1, '#fef08a');
   head.pset(29, 17, out);
-  head.line(27, 18, 30, 18, whiteDeep, 1);
-
-  // Tiny pink nose + flat offended frowning mouth
-  head.pset(23, 19.5, pink);
-  head.pset(24, 19.5, pink);
-  head.pset(24, 20.5, pink);
-  head.line(22, 22, 26, 22, out, 1);
-  head.pset(21, 22.5, pink);
-  head.pset(27, 22.5, pink);
-
-  // Crisp subtle whisker marks
-  head.pset(13, 19, whiteDeep);
-  head.pset(13, 21, whiteDeep);
-  head.pset(35, 19, whiteDeep);
-  head.pset(35, 21, whiteDeep);
-
+  // Scrunched pink nose + open disgusted cat grimace!
+  head.rect(23, 19, 2, 1, pink);
+  head.ellipse(24, 22, 2.4, 1.2, '#991b1b');
+  head.rect(23, 21, 2, 1, '#ffffff');
   root.composite(head, leanX, leanY);
 
-  // Foreground green leafy salad bowl/plate with cherry tomatoes (`y ~ 31..39`)
-  const bowl = new PixelBuffer();
-  // Salad leaves piled in bowl
-  bowl.ellipse(24, 33.8, 7.6, 3.0, green);
-  bowl.ellipse(20, 33.0, 3.6, 2.2, greenHi);
-  bowl.ellipse(28, 33.4, 3.6, 2.0, greenSh);
-  bowl.ellipse(24, 32.4, 3.4, 2.0, greenHi);
+  // Foreground clean white dining table + ceramic plate of salad!
+  const table = new PixelBuffer();
+  // Crisp rectangular dining table top
+  table.rect(9, 31, 30, 9, white);
+  table.rect(9, 36, 30, 4, whiteSh);
+  // Salad plate sitting on top of table
+  table.ellipse(24, 34, 9.5, 3.2, white);
+  table.ellipse(24, 33, 7.2, 2.4, green);
+  table.ellipse(21, 32, 3.2, 1.8, greenHi);
+  table.ellipse(27, 32.5, 3.2, 1.8, greenHi);
+  table.addOutline(out);
+  table.line(15, 34, 33, 34, whiteDeep, 1);
+  // Bright cherry tomatoes resting on greens
+  table.circle(21, 32, 1.4, tomato);
+  table.pset(20, 31, '#fca5a5');
+  table.circle(27, 32, 1.4, tomato);
+  table.pset(26, 31, '#fca5a5');
+  table.circle(24, 33, 1.2, tomato);
+  root.composite(table, 0, bodyBob);
 
-  // Crisp ceramic bowl/plate base
-  bowl.ellipse(24, 36.2, 9.2, 2.6, white);
-  bowl.ellipse(24, 37.2, 7.2, 1.8, whiteSh);
-
-  bowl.addOutline(out);
-
-  // Bowl rim detail & bright red cherry tomatoes nestled in the greens
-  bowl.line(16, 35.5, 32, 35.5, whiteDeep, 1);
-  bowl.circle(20.5, 33.2, 1.5, tomato);
-  bowl.pset(20, 32.5, tomatoHi);
-  bowl.circle(26.5, 32.8, 1.5, tomato);
-  bowl.pset(26, 32.0, tomatoHi);
-  bowl.circle(23.5, 34.0, 1.3, tomato);
-  bowl.pset(23, 33.5, tomatoHi);
-
-  root.composite(bowl, 0, bodyBob);
-
-  // Action0/1: Red `!` offended mark & anger cross pop beside Smudge's head
   if (f.isAction) {
     const exPal = { K: out, R: tomato, W: white };
-    root.stamp(35, f.isAlt ? 6 : 7, EXCLAMATION_OFFENDED, exPal);
-    // Small anger vein cross at top-left
-    const vx = f.isAlt ? 9 : 10;
-    const vy = f.isAlt ? 9 : 10;
-    root.pset(vx, vy, tomato);
-    root.pset(vx + 2, vy, tomato);
-    root.pset(vx + 1, vy + 1, tomato);
-    root.pset(vx, vy + 2, tomato);
-    root.pset(vx + 2, vy + 2, tomato);
+    root.stamp(36, f.isAlt ? 5 : 6, EXCLAMATION_OFFENDED, exPal);
   }
 };
 
 /**
  * 5. Mèo Xoay Maxwell (`meo-xoay-maxwell`)
- * Iconic black & white tuxedo loaf cat with white chest bib, chin muzzle,
- * tucked white paws, pink nose, crisp white whiskers, and energetic tilting/spinning
- * loaf dance with `MUSIC_NOTE_SINGLE` & violet-cyan sparkles on action0/1.
+ * Iconic horizontal low black-and-white tuxedo CAT LOAF ("Maxwell"):
+ * long flat rounded charcoal-black loaf capsule hugging the ground, tucked white paws,
+ * tuxedo head tucked cleanly at the front-left/center, spinning playfully on action!
  */
 const drawMeoXoayMaxwell: CharacterRenderer = (root, f) => {
   const out = '#020617';
   const fur = '#18181b';
   const furHi = '#3f3f46';
-  const furSh = '#09090b';
   const white = '#ffffff';
   const whiteSh = '#e2e8f0';
   const pink = '#fb7185';
-  const eyeGold = '#fde047';
+  const eyeGold = '#facc15';
   const violet = '#c084fc';
   const cyan = '#38bdf8';
 
-  // Energetic loaf spin/tilt offsets on action0/1
-  const spinTilt = f.isAction ? (f.isAlt ? 2 : -2) : 0;
-  const bodyBob = f.isAction ? (f.isAlt ? -2 : -1) : f.bobY;
-  const headBob = f.isAction ? (f.isAlt ? -2 : -1) : f.bobY;
-  const stepL = f.isWalk && !f.isAlt ? -1 : 0;
-  const stepR = f.isWalk && f.isAlt ? -1 : 0;
+  const flipDir = f.isAction && f.isAlt ? -1 : 1;
+  const spinLift = f.isAction ? (f.isAlt ? -2 : -1) : f.bobY;
 
-  // Curled black tuxedo tail wrapping around loaf flank (flips side during spin!)
-  const tail = new PixelBuffer();
-  const tailSide = f.isAction && f.isAlt ? 1 : -1;
-  const tailX = 24 + tailSide * 11;
-  tail.ellipse(tailX, 34.5, 2.8, 3.6, fur);
-  tail.ellipse(tailX - tailSide, 31.0, 2.0, 2.4, fur);
-  tail.addOutline(out);
-  tail.pset(tailX, 33.5, furHi);
-  root.composite(tail, spinTilt * 0.5, bodyBob);
+  // Low horizontal Maxwell tuxedo loaf body!
+  const loaf = new PixelBuffer();
+  const tailX = flipDir === 1 ? 37 : 11;
+  loaf.line(flipDir === 1 ? 32 : 16, 34, tailX, 31, fur, 3);
+  // Flat long capsule cat-loaf body (wider horizontally than tall!)
+  loaf.ellipse(24 + flipDir * 2, 32, 12.2, 6.2, fur);
+  loaf.rect(14, 33, 20, 5, fur);
+  // Tucked little white front mittens under chest
+  loaf.ellipse(20, 38.5, 2.8, 1.4, white);
+  loaf.ellipse(27, 38.5, 2.8, 1.4, white);
+  loaf.addOutline(out);
 
-  // Compact rounded cat loaf body + white chest bib + white tucked paws
-  const body = new PixelBuffer();
+  // Back highlight + crisp white chest bib peeking under chin
+  loaf.ellipse(24 + flipDir * 3, 29, 7.0, 2.2, furHi);
+  loaf.ellipse(24 - flipDir * 2, 35, 3.6, 2.2, white);
 
-  // Loaf body silhouette (wider & cozy, flat bottom near feetRow ~40)
-  const loafRx = f.isAction ? 9.2 : 10.2;
-  body.ellipse(24, 32.5, loafRx, 6.2, fur);
-  body.rect(15, 34, 19, 5, fur);
+  // Maxwell tuxedo head set low & snugly into loaf shoulders (`y ~ 22`)!
+  const hx = 24 - flipDir * 3;
+  loaf.tri(hx - 7, 21, hx - 6, 13, hx - 2, 18, fur);
+  loaf.tri(hx + 7, 21, hx + 6, 13, hx + 2, 18, fur);
+  loaf.ellipse(hx, 22.5, 8.0, 5.8, fur);
+  loaf.addOutline(out);
 
-  // Tucked white front paws at feetRow ~40
-  body.ellipse(19.5, 38.6 + stepL, 2.7, 1.5, white);
-  body.ellipse(28.5, 38.6 + stepR, 2.7, 1.5, white);
+  loaf.ellipse(hx, 19.5, 4.2, 2.0, furHi);
+  loaf.pset(hx - 5, 16, pink);
+  loaf.pset(hx + 5, 16, pink);
 
-  body.addOutline(out);
+  // Signature inverted-V white tuxedo cheek/muzzle mask
+  loaf.tri(hx, 21.5, hx - 5.5, 27, hx + 5.5, 27, white);
+  loaf.ellipse(hx, 25.5, 4.2, 2.0, white);
+  loaf.ellipse(hx, 26.8, 3.0, 0.9, whiteSh);
 
-  // 3-tier dark charcoal sheen along back/shoulder
-  body.ellipse(20.5, 29.5, 5.0, 2.4, furHi);
-  body.ellipse(29.0, 34.5, 4.2, 2.6, furSh);
-
-  // Crisp white tuxedo chest bib
-  body.tri(19.5, 27, 28.5, 27, 24, 36.5, white);
-  body.ellipse(24, 30.5, 4.0, 3.2, white);
-  body.pset(24, 34.5, whiteSh);
-
-  // Re-sharpen white paw highlights post-outline
-  body.ellipse(19.5, 38.6 + stepL, 2.3, 1.2, white);
-  body.pset(20, 39.2 + stepL, whiteSh);
-  body.ellipse(28.5, 38.6 + stepR, 2.3, 1.2, white);
-  body.pset(28, 39.2 + stepR, whiteSh);
-
-  root.composite(body, spinTilt, bodyBob);
-
-  // Round black tuxedo cat head with white muzzle, pink nose, bright eyes & whiskers
-  const head = new PixelBuffer();
-
-  // Pointed triangular black cat ears (`headTopRow ~10`)
-  head.tri(15.5, 18, 16.5, 10, 21.5, 15, fur);
-  head.tri(32.5, 18, 31.5, 10, 26.5, 15, fur);
-
-  // Rounded tuxedo head
-  head.ellipse(24, 20.2, 8.2, 6.2, fur);
-
-  head.addOutline(out);
-
-  // Crown & ear highlights (`#3f3f46`) + soft pink inner ears
-  head.ellipse(21.5, 16.5, 4.2, 2.2, furHi);
-  head.pset(17.5, 13.5, pink);
-  head.pset(30.5, 13.5, pink);
-
-  // Iconic inverted-V white tuxedo muzzle & chin (`#ffffff`)
-  head.tri(24, 19.5, 18.5, 25.2, 29.5, 25.2, white);
-  head.ellipse(24, 23.6, 4.2, 2.2, white);
-  head.ellipse(24, 24.8, 3.0, 1.0, whiteSh);
-
-  // Bright expressive golden cat eyes with white catchlights
-  for (const ex of [20.2, 27.8]) {
-    head.circle(ex, 19.4, 1.8, eyeGold);
-    head.circle(ex, 19.4, 1.0, out);
-    head.pset(Math.round(ex) - 1, 18.4, white);
+  // Large golden-green cat eyes + white catchlights
+  for (const ex of [hx - 3.6, hx + 3.6]) {
+    loaf.circle(ex, 21.8, 1.8, eyeGold);
+    loaf.circle(ex, 21.8, 1.0, out);
+    loaf.pset(Math.round(ex - 1), 21, white);
   }
+  loaf.rect(hx - 1, 24, 2, 1, pink);
+  loaf.line(hx - 11, 24, hx - 6, 24, white, 1);
+  loaf.line(hx + 6, 24, hx + 11, 24, white, 1);
 
-  // Cute pink nose & `:3` cat mouth
-  head.pset(23.5, 21.5, pink);
-  head.pset(24.5, 21.5, pink);
-  head.pset(24, 22.0, pink);
-  head.pset(22.5, 23.2, out);
-  head.pset(24, 22.8, out);
-  head.pset(25.5, 23.2, out);
+  root.composite(loaf, 0, spinLift);
 
-  // Crisp white whiskers extending cleanly across both cheeks
-  head.line(12, 21, 16, 22, white, 1);
-  head.line(12, 23.5, 16, 23.5, white, 1);
-  head.line(32, 22, 36, 21, white, 1);
-  head.line(32, 23.5, 36, 23.5, white, 1);
-
-  root.composite(head, spinTilt * 1.2, headBob);
-
-  // Action0/1: Floating `MUSIC_NOTE_SINGLE` & violet-cyan sparkles as Maxwell spins!
   if (f.isAction) {
     const notePalA = { K: out, C: violet };
     const notePalB = { K: out, C: cyan };
-    root.stamp(f.isAlt ? 6 : 5, f.isAlt ? 9 : 11, MUSIC_NOTE_SINGLE, notePalA);
-    root.stamp(f.isAlt ? 36 : 37, f.isAlt ? 11 : 9, MUSIC_NOTE_SINGLE, notePalB);
-
-    const sparkViolet = { W: white, Y: violet };
-    const sparkCyan = { W: white, Y: cyan };
-    root.stamp(f.isAlt ? 37 : 35, f.isAlt ? 24 : 26, SPARKLE_4PT, sparkViolet);
-    root.stamp(f.isAlt ? 6 : 8, f.isAlt ? 25 : 23, SPARKLE_4PT, sparkCyan);
+    root.stamp(f.isAlt ? 6 : 5, f.isAlt ? 8 : 10, MUSIC_NOTE_SINGLE, notePalA);
+    root.stamp(f.isAlt ? 36 : 37, f.isAlt ? 10 : 8, MUSIC_NOTE_SINGLE, notePalB);
+    root.stamp(f.isAlt ? 37 : 35, f.isAlt ? 20 : 22, SPARKLE_4PT, { W: white, Y: violet });
   }
 };
 

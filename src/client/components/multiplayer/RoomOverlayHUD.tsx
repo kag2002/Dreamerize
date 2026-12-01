@@ -91,7 +91,15 @@ export interface RoomOverlayHUDProps {
   onToggleMagnifyEmotes: (enabled: boolean) => void;
   onToggleSilentMode: (enabled: boolean) => void;
   onToggleRoleSwap: (enabled: boolean) => void;
-  onToggleVotingZone: (active: boolean) => void;
+  onToggleVotingZone: (
+    active: boolean,
+    options?: {
+      question?: string;
+      agreeLabel?: string;
+      disagreeLabel?: string;
+      keepCenter?: boolean;
+    }
+  ) => void;
   onBotControl: (action: 'spawn' | 'clear' | 'domino' | 'combo', count?: number) => void;
   onSpawnMicroEvent: () => void;
 }
@@ -639,34 +647,81 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
             left: '50%',
             transform: 'translateX(-50%)',
             zIndex: 48,
-            pointerEvents: 'none',
-            minWidth: '250px',
-            padding: '0.45rem 0.85rem',
-            borderRadius: '999px',
-            background: 'rgba(10, 15, 29, 0.84)',
-            border: '1px solid rgba(148, 163, 184, 0.24)',
+            pointerEvents: 'auto',
+            minWidth: '280px',
+            maxWidth: 'min(440px, 86vw)',
+            padding: '0.48rem 0.88rem',
+            borderRadius: '16px',
+            background: 'rgba(10, 15, 29, 0.86)',
+            border: '1px solid rgba(56, 189, 248, 0.32)',
             backdropFilter: 'blur(12px)',
             boxShadow: '0 10px 28px rgba(0, 0, 0, 0.45)',
             display: 'flex',
             flexDirection: 'column',
-            gap: '0.26rem',
+            gap: '0.28rem',
           }}
         >
           <div
             style={{
               display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '0.5rem',
+            }}
+          >
+            <span
+              data-testid="spatial-voting-question"
+              style={{
+                fontSize: '0.76rem',
+                fontWeight: 800,
+                color: '#f8fafc',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {votingZone.question || t.hud.votingDefaultTitle}
+            </span>
+            <button
+              type="button"
+              data-testid="edit-voting-poll-btn"
+              onKeyDown={preventSpaceClick}
+              onClick={(e) => {
+                e.currentTarget.blur();
+                setActiveDockTab('scamper');
+                onReturnFocus();
+              }}
+              style={{
+                padding: '0.14rem 0.42rem',
+                borderRadius: '999px',
+                border: '1px solid rgba(56, 189, 248, 0.4)',
+                background: 'rgba(56, 189, 248, 0.16)',
+                color: '#bae6fd',
+                fontSize: '0.62rem',
+                fontWeight: 700,
+                cursor: 'pointer',
+                flexShrink: 0,
+              }}
+            >
+              {t.hud.editPollBtn}
+            </button>
+          </div>
+          <div
+            style={{
+              display: 'flex',
               justifyContent: 'space-between',
               alignItems: 'center',
+              gap: '0.65rem',
               fontSize: '0.68rem',
               fontWeight: 800,
-              letterSpacing: '0.04em',
+              letterSpacing: '0.03em',
             }}
           >
             <span style={{ color: '#4ade80' }}>
-              {t.hud.agreeZone} {agreePct}% ({agreeCount})
+              {votingZone.agreeLabel || t.hud.agreeZone} {agreePct}% ({agreeCount})
             </span>
             <span style={{ color: '#f87171' }}>
-              ({disagreeCount}) {disagreePct}% {t.hud.disagreeZone}
+              ({disagreeCount}) {disagreePct}% {votingZone.disagreeLabel || t.hud.disagreeZone}
             </span>
           </div>
           <div

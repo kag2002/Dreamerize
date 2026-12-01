@@ -443,22 +443,33 @@ export class RoomClient {
     this.sendWsMessage({ type: 'set_locomotion', locomotion });
   }
 
-  public placeSticker(stickerId: StickerId, pos: [number, number, number]): void {
+  public placeSticker(stickerId: StickerId, pos: [number, number, number], yaw?: number): void {
     if (this.sandbox && this.playerId) {
-      this.sandbox.placeSticker(this.playerId, stickerId, pos);
+      this.sandbox.placeSticker(this.playerId, stickerId, pos, undefined, yaw);
       this.emitSandboxUpdate();
       return;
     }
-    this.sendWsMessage({ type: 'place_sticker', stickerId, pos });
+    this.sendWsMessage({ type: 'place_sticker', stickerId, pos, yaw });
   }
 
-  public toggleVotingZone(active: boolean, center?: [number, number, number]): void {
+  public toggleVotingZone(
+    active: boolean,
+    center?: [number, number, number],
+    options?: { question?: string; agreeLabel?: string; disagreeLabel?: string }
+  ): void {
     if (this.sandbox) {
-      this.sandbox.toggleVotingZone(active, center);
+      this.sandbox.toggleVotingZone(active, center, options);
       this.emitSandboxUpdate();
       return;
     }
-    this.sendWsMessage({ type: 'toggle_voting_zone', active, center });
+    this.sendWsMessage({
+      type: 'toggle_voting_zone',
+      active,
+      center,
+      question: options?.question,
+      agreeLabel: options?.agreeLabel,
+      disagreeLabel: options?.disagreeLabel,
+    });
   }
 
   public toggleSilentMode(silentMode: boolean): void {

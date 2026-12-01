@@ -28,7 +28,7 @@ import {
   type SpiritPlayerState,
   type StickerId,
 } from '../../../shared/types/multiplayer';
-import { createPixelEmoteDataUrl } from '../../scene/avatars/PixelSpriteBakery';
+import { createPixelEmoteDataUrl, getStickerImageUrl } from '../../scene/avatars/PixelSpriteBakery';
 
 export type DockPopoverTab = 'emotes' | 'accessories' | 'stickers' | 'scamper' | 'botLab' | null;
 
@@ -53,7 +53,15 @@ export interface QuickDockPopoversProps {
   onToggleMagnifyEmotes: (enabled: boolean) => void;
   onToggleSilentMode: (enabled: boolean) => void;
   onToggleRoleSwap: (enabled: boolean) => void;
-  onToggleVotingZone: (active: boolean) => void;
+  onToggleVotingZone: (
+    active: boolean,
+    options?: {
+      question?: string;
+      agreeLabel?: string;
+      disagreeLabel?: string;
+      keepCenter?: boolean;
+    }
+  ) => void;
   onBotControl: (action: 'spawn' | 'clear' | 'domino' | 'combo', count?: number) => void;
   onSpawnMicroEvent: () => void;
 }
@@ -63,8 +71,12 @@ const STICKER_BADGE: Record<StickerId, string> = {
   bonk: '🔨 BONK!',
   chill: '🍊 Chill',
   stonks: '📈 Stonks',
-  fire: '🔥 Lit',
-  heart10: '💖 +10',
+  fire: '🔥 Fine',
+  heart10: '💖 10/10',
+  sadge: '🌧️ Sadge',
+  smudge: '🥗 WTF?!',
+  doge: '🐕 Wow',
+  pedro: '🦝 Pedro!',
 };
 
 const preventSpaceClick = (e: React.KeyboardEvent<HTMLButtonElement>) => {
@@ -97,10 +109,25 @@ export const QuickDockPopovers: React.FC<QuickDockPopoversProps> = ({
     localPlayer?.accessories.statusSign ?? ''
   );
   const [selectedCombineForm, setSelectedCombineForm] = useState<CombineFormId>('loaf-cat');
+  const [pollQuestion, setPollQuestion] = useState<string>(snapshot.votingZone.question ?? '');
+  const [pollAgreeLabel, setPollAgreeLabel] = useState<string>(snapshot.votingZone.agreeLabel ?? '');
+  const [pollDisagreeLabel, setPollDisagreeLabel] = useState<string>(
+    snapshot.votingZone.disagreeLabel ?? ''
+  );
 
   useEffect(() => {
     setStatusInput(localPlayer?.accessories.statusSign ?? '');
   }, [localPlayer?.accessories.statusSign]);
+
+  useEffect(() => {
+    setPollQuestion(snapshot.votingZone.question ?? '');
+    setPollAgreeLabel(snapshot.votingZone.agreeLabel ?? '');
+    setPollDisagreeLabel(snapshot.votingZone.disagreeLabel ?? '');
+  }, [
+    snapshot.votingZone.question,
+    snapshot.votingZone.agreeLabel,
+    snapshot.votingZone.disagreeLabel,
+  ]);
 
   if (!activeTab) return null;
 
@@ -381,7 +408,16 @@ export const QuickDockPopovers: React.FC<QuickDockPopoversProps> = ({
           <div style={{ fontSize: '0.72rem', color: '#94a3b8' }}>
             {t.docks.stickerHint}
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.42rem' }}>
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: '1fr 1fr',
+              gap: '0.45rem',
+              maxHeight: '300px',
+              overflowY: 'auto',
+              paddingRight: '0.18rem',
+            }}
+          >
             {ACCESSORY_OPTIONS.stickers.map((stickerId) => (
               <button
                 key={stickerId}
@@ -393,23 +429,37 @@ export const QuickDockPopovers: React.FC<QuickDockPopoversProps> = ({
                   finishAction(true);
                 }}
                 style={{
-                  padding: '0.5rem 0.55rem',
-                  borderRadius: '10px',
-                  border: '1px solid rgba(251, 191, 36, 0.28)',
+                  padding: '0.42rem',
+                  borderRadius: '11px',
+                  border: '1px solid rgba(251, 191, 36, 0.3)',
                   background: 'rgba(255, 255, 255, 0.05)',
                   color: '#f8fafc',
-                  fontSize: '0.76rem',
-                  fontWeight: 600,
+                  fontSize: '0.72rem',
+                  fontWeight: 700,
                   cursor: 'pointer',
                   display: 'flex',
+                  flexDirection: 'column',
                   alignItems: 'center',
-                  justifyContent: 'space-between',
+                  gap: '0.32rem',
+                  textAlign: 'center',
                 }}
               >
-                <span>{STICKER_BADGE[stickerId]}</span>
-                <span style={{ fontSize: '0.66rem', color: '#94a3b8' }}>
-                  {t.options.stickers[stickerId]}
-                </span>
+                <img
+                  src={getStickerImageUrl(stickerId)}
+                  alt={t.options.stickers[stickerId]}
+                  width={64}
+                  height={64}
+                  style={{
+                    width: '64px',
+                    height: '64px',
+                    borderRadius: '10px',
+                    objectFit: 'cover',
+                    border: '2px solid #ffffff',
+                    boxShadow: '0 4px 12px rgba(0, 0, 0, 0.4)',
+                    display: 'block',
+                  }}
+                />
+                <span>{t.options.stickers[stickerId]}</span>
               </button>
             ))}
           </div>
@@ -591,11 +641,176 @@ export const QuickDockPopovers: React.FC<QuickDockPopoversProps> = ({
                 active={snapshot.votingZone.active}
                 accent="rgba(34, 197, 94, 0.7)"
                 onToggle={() => {
-                  onToggleVotingZone(!snapshot.votingZone.active);
+                  onToggleVotingZone(!snapshot.votingZone.active, {
+                    question: pollQuestion,
+                    agreeLabel: pollAgreeLabel,
+                    disagreeLabel: pollDisagreeLabel,
+                  });
                   finishAction(false);
                 }}
               />
             </div>
+
+            {/* Poll Topic & Choice Labels Composer */}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                onToggleVotingZone(true, {
+                  question: pollQuestion,
+                  agreeLabel: pollAgreeLabel,
+                  disagreeLabel: pollDisagreeLabel,
+                  keepCenter: snapshot.votingZone.active,
+                });
+                onTypingChange?.(false);
+                finishAction(false);
+              }}
+              style={{
+                marginTop: '0.52rem',
+                padding: '0.52rem',
+                borderRadius: '10px',
+                background: 'rgba(2, 6, 23, 0.55)',
+                border: '1px solid rgba(56, 189, 248, 0.24)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '0.38rem',
+              }}
+            >
+              <div style={{ fontSize: '0.66rem', fontWeight: 700, color: '#7dd3fc' }}>
+                {t.docks.votingQuestionLabel}
+              </div>
+              <input
+                type="text"
+                data-testid="voting-question-input"
+                maxLength={96}
+                value={pollQuestion}
+                placeholder={t.docks.votingQuestionPlaceholder}
+                onFocus={() => onTypingChange?.(true)}
+                onBlur={() => onTypingChange?.(false)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') {
+                    e.stopPropagation();
+                    e.currentTarget.blur();
+                    onTypingChange?.(false);
+                    onReturnFocus();
+                  }
+                }}
+                onChange={(e) => setPollQuestion(e.target.value)}
+                style={{
+                  width: '100%',
+                  boxSizing: 'border-box',
+                  padding: '0.36rem 0.52rem',
+                  borderRadius: '8px',
+                  border: '1px solid rgba(148, 163, 184, 0.28)',
+                  background: 'rgba(15, 23, 42, 0.85)',
+                  color: '#f8fafc',
+                  fontSize: '0.74rem',
+                  outline: 'none',
+                }}
+              />
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.34rem' }}>
+                <input
+                  type="text"
+                  data-testid="voting-agree-input"
+                  maxLength={24}
+                  value={pollAgreeLabel}
+                  placeholder={t.docks.votingAgreePlaceholder}
+                  onFocus={() => onTypingChange?.(true)}
+                  onBlur={() => onTypingChange?.(false)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') {
+                      e.stopPropagation();
+                      e.currentTarget.blur();
+                      onTypingChange?.(false);
+                      onReturnFocus();
+                    }
+                  }}
+                  onChange={(e) => setPollAgreeLabel(e.target.value)}
+                  style={{
+                    width: '100%',
+                    boxSizing: 'border-box',
+                    padding: '0.32rem 0.48rem',
+                    borderRadius: '8px',
+                    border: '1px solid rgba(34, 197, 94, 0.45)',
+                    background: 'rgba(20, 83, 45, 0.28)',
+                    color: '#bbf7d0',
+                    fontSize: '0.71rem',
+                    outline: 'none',
+                  }}
+                />
+                <input
+                  type="text"
+                  data-testid="voting-disagree-input"
+                  maxLength={24}
+                  value={pollDisagreeLabel}
+                  placeholder={t.docks.votingDisagreePlaceholder}
+                  onFocus={() => onTypingChange?.(true)}
+                  onBlur={() => onTypingChange?.(false)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') {
+                      e.stopPropagation();
+                      e.currentTarget.blur();
+                      onTypingChange?.(false);
+                      onReturnFocus();
+                    }
+                  }}
+                  onChange={(e) => setPollDisagreeLabel(e.target.value)}
+                  style={{
+                    width: '100%',
+                    boxSizing: 'border-box',
+                    padding: '0.32rem 0.48rem',
+                    borderRadius: '8px',
+                    border: '1px solid rgba(239, 68, 68, 0.45)',
+                    background: 'rgba(127, 29, 29, 0.28)',
+                    color: '#fecaca',
+                    fontSize: '0.71rem',
+                    outline: 'none',
+                  }}
+                />
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.26rem' }}>
+                {t.docks.votingPresets.map((preset) => (
+                  <button
+                    key={preset.question}
+                    type="button"
+                    onKeyDown={preventSpaceClick}
+                    onClick={() => {
+                      setPollQuestion(preset.question);
+                      setPollAgreeLabel(preset.agree);
+                      setPollDisagreeLabel(preset.disagree);
+                    }}
+                    style={{
+                      padding: '0.2rem 0.44rem',
+                      borderRadius: '999px',
+                      border: '1px solid rgba(148, 163, 184, 0.22)',
+                      background: 'rgba(255, 255, 255, 0.05)',
+                      color: '#cbd5e1',
+                      fontSize: '0.64rem',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {preset.question}
+                  </button>
+                ))}
+              </div>
+              <button
+                type="submit"
+                data-testid="voting-apply-btn"
+                onKeyDown={preventSpaceClick}
+                style={{
+                  padding: '0.38rem 0.6rem',
+                  borderRadius: '8px',
+                  border: '1px solid rgba(34, 197, 94, 0.72)',
+                  background: 'rgba(34, 197, 94, 0.22)',
+                  color: '#dcfce7',
+                  fontSize: '0.73rem',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                {snapshot.votingZone.active ? t.docks.votingUpdateBtn : t.docks.votingStartBtn}
+              </button>
+            </form>
           </div>
         </div>
       )}

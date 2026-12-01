@@ -39,8 +39,13 @@ import {
   CHARACTER_ANCHORS_BATCH_2,
   CHARACTER_RENDERERS_BATCH_2,
 } from './packs/charactersBatch2';
+import {
+  CHARACTER_ANCHORS_BATCH_3,
+  CHARACTER_RENDERERS_BATCH_3,
+} from './packs/charactersBatch3';
 import { renderEmoteBatch1 } from './packs/emotesBatch1';
 import { renderEmoteBatch2 } from './packs/emotesBatch2';
+import { renderEmoteBatch3 } from './packs/emotesBatch3';
 
 export type { PixelAnimFrame };
 
@@ -69,6 +74,7 @@ const CHARACTER_ANCHORS: Record<CharacterId, CharacterAnchor> = {
   'robot-thu-cung': { headTopRow: 10, eyeRow: 17, eyeCenterCol: 24, handCol: 34, handRow: 28, feetRow: 40 },
   ...CHARACTER_ANCHORS_BATCH_1,
   ...CHARACTER_ANCHORS_BATCH_2,
+  ...CHARACTER_ANCHORS_BATCH_3,
 };
 
 const avatarTextureCache = new LruCache<string, THREE.CanvasTexture>(192, (_key, tex) => {
@@ -1424,6 +1430,7 @@ const CHARACTER_RENDERERS: Record<CharacterId, CharacterRenderer> = {
   'robot-thu-cung': drawRobotThuCung,
   ...CHARACTER_RENDERERS_BATCH_1,
   ...CHARACTER_RENDERERS_BATCH_2,
+  ...CHARACTER_RENDERERS_BATCH_3,
 };
 
 // ============================================================================
@@ -1721,6 +1728,8 @@ function renderEmoteBuffer(emoteId: EmoteId, step: number): PixelBuffer {
   if (batch1) return batch1;
   const batch2 = renderEmoteBatch2(emoteId, step);
   if (batch2) return batch2;
+  const batch3 = renderEmoteBatch3(emoteId, step);
+  if (batch3) return batch3;
 
   const buf = new PixelBuffer(EMOTE_GRID, EMOTE_GRID);
   const bob = step === 1 ? -1 : 0;

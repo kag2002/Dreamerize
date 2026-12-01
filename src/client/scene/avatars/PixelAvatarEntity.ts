@@ -414,7 +414,8 @@ export class PixelAvatarEntity {
           squashX *= 0.88;
           break;
         }
-        case 'zen-meditate': {
+        case 'zen-meditate':
+        case 'ocean-float': {
           hopY += 0.42 + Math.sin(elapsedTime * 3.2) * 0.14;
           stretchY *= 1.03;
           break;

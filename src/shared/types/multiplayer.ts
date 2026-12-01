@@ -24,7 +24,11 @@ export type CharacterId =
   | 'ech-uong-tra'
   | 'gau-truc-tre'
   | 'kim-quy-than'
-  | 'meo-bong-ma';
+  | 'meo-bong-ma'
+  | 'chuot-hamster-khoc'
+  | 'canh-cut-dab'
+  | 'bach-tuoc-vui'
+  | 'bach-ho-than';
 
 export type CharacterCategory = 'meme' | 'mythic' | 'animal' | 'elemental';
 
@@ -50,7 +54,11 @@ export type EmoteId =
   | 'rip'
   | 'rocket'
   | 'music'
-  | 'popcorn';
+  | 'popcorn'
+  | 'trophy'
+  | 'crown'
+  | 'rainbow'
+  | 'pizza';
 
 export type LocomotionMode = 'walk' | 'skateboard' | 'wheelchair' | 'cloud';
 
@@ -92,7 +100,11 @@ export type SignatureVfxType =
   | 'tea_steam_chill'
   | 'bamboo_leaves'
   | 'jade_lotus_ripple'
-  | 'ecto_spirit_wisps';
+  | 'ecto_spirit_wisps'
+  | 'hamster_violin_notes'
+  | 'frost_ice_shards'
+  | 'ocean_bubble_pop'
+  | 'thunder_tiger_claw';
 
 export type InteractionId =
   | 'wave-hi'
@@ -109,7 +121,12 @@ export type InteractionId =
   | 'gg-salute'
   | 'ghost-boo'
   | 'tea-zen'
-  | 'rocket-launch';
+  | 'rocket-launch'
+  | 'dab-pose'
+  | 'pizza-party'
+  | 'violin-cry'
+  | 'crown-bow'
+  | 'ocean-float';
 
 export type InteractionCategory = 'solo' | 'social' | 'playful' | 'zen';
 
@@ -328,6 +345,10 @@ export const CharacterIdSchema = z.enum([
   'gau-truc-tre',
   'kim-quy-than',
   'meo-bong-ma',
+  'chuot-hamster-khoc',
+  'canh-cut-dab',
+  'bach-tuoc-vui',
+  'bach-ho-than',
 ]);
 
 export const EmoteIdSchema = z.enum([
@@ -353,6 +374,10 @@ export const EmoteIdSchema = z.enum([
   'rocket',
   'music',
   'popcorn',
+  'trophy',
+  'crown',
+  'rainbow',
+  'pizza',
 ]);
 
 export const SignatureVfxTypeSchema = z.enum([
@@ -378,6 +403,10 @@ export const SignatureVfxTypeSchema = z.enum([
   'bamboo_leaves',
   'jade_lotus_ripple',
   'ecto_spirit_wisps',
+  'hamster_violin_notes',
+  'frost_ice_shards',
+  'ocean_bubble_pop',
+  'thunder_tiger_claw',
 ]);
 
 export const InteractionIdSchema = z.enum([
@@ -396,6 +425,11 @@ export const InteractionIdSchema = z.enum([
   'ghost-boo',
   'tea-zen',
   'rocket-launch',
+  'dab-pose',
+  'pizza-party',
+  'violin-cry',
+  'crown-bow',
+  'ocean-float',
 ]);
 
 export const LocomotionModeSchema = z.enum(['walk', 'skateboard', 'wheelchair', 'cloud']);
@@ -567,6 +601,10 @@ export const ACCESSORY_OPTIONS = {
     'rocket',
     'music',
     'popcorn',
+    'trophy',
+    'crown',
+    'rainbow',
+    'pizza',
   ] as const,
   vfx: [
     'question',
@@ -591,6 +629,10 @@ export const ACCESSORY_OPTIONS = {
     'bamboo_leaves',
     'jade_lotus_ripple',
     'ecto_spirit_wisps',
+    'hamster_violin_notes',
+    'frost_ice_shards',
+    'ocean_bubble_pop',
+    'thunder_tiger_claw',
   ] as const,
   interactions: [
     'wave-hi',
@@ -608,5 +650,10 @@ export const ACCESSORY_OPTIONS = {
     'ghost-boo',
     'tea-zen',
     'rocket-launch',
+    'dab-pose',
+    'pizza-party',
+    'violin-cry',
+    'crown-bow',
+    'ocean-float',
   ] as const,
 };

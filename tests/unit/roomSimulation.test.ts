@@ -353,13 +353,24 @@ describe('RoomSimulation', () => {
     sim.triggerInteraction('p1', 'ghost-boo', now);
     expect(p2.animState).toBe('boop');
     expect(p2.activeEmote?.id).toBe('question');
+
+    // Batch 3 social pizza-party & crown-bow
+    now += 3000;
+    sim.triggerInteraction('p1', 'pizza-party', now);
+    expect(p1.activeEmote?.id).toBe('pizza');
+    expect(p2.activeEmote?.id).toBe('pizza');
+
+    now += 3000;
+    sim.triggerInteraction('p1', 'crown-bow', now);
+    expect(p1.activeEmote?.id).toBe('crown');
+    expect(p2.activeEmote?.id).toBe('crown');
   });
 
-  it('maintains complete Batch 2 content counts, EN/VI i18n coverage, and zero Three/React imports in simulation', () => {
-    expect(PIXEL_CHARACTERS).toHaveLength(22);
-    expect(ACCESSORY_OPTIONS.emotes).toHaveLength(22);
-    expect(ACCESSORY_OPTIONS.vfx).toHaveLength(22);
-    expect(SPIRIT_INTERACTIONS).toHaveLength(15);
+  it('maintains complete Batch 3 content counts, EN/VI i18n coverage, and zero Three/React imports in simulation', () => {
+    expect(PIXEL_CHARACTERS).toHaveLength(26);
+    expect(ACCESSORY_OPTIONS.emotes).toHaveLength(26);
+    expect(ACCESSORY_OPTIONS.vfx).toHaveLength(26);
+    expect(SPIRIT_INTERACTIONS).toHaveLength(20);
 
     for (const c of PIXEL_CHARACTERS) {
       expect(ROOM_DICTIONARY.en.characters[c.id].name.length).toBeGreaterThan(0);

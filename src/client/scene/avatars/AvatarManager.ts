@@ -820,6 +820,7 @@ export class AvatarManager {
     if (this.disposed) return;
     const dt = Math.min(Math.max(deltaTime, 0), 0.1);
     const nowMs = performance.now();
+    const nowWallMs = Date.now();
 
     this.updateLocalKinematics(dt, nowMs);
 
@@ -837,7 +838,7 @@ export class AvatarManager {
     }
 
     for (const entity of this.entities.values()) {
-      entity.update(dt, elapsedTime, this.camera, this.groundHeightGetter, nowMs);
+      entity.update(dt, elapsedTime, this.camera, this.groundHeightGetter, nowMs, nowWallMs);
 
       const activeInterId = entity.getActiveInteractionId(nowMs);
       if (activeInterId) {
@@ -873,7 +874,7 @@ export class AvatarManager {
       }
     }
 
-    this.updateStudyAuras(dt, elapsedTime, nowMs);
+    this.updateStudyAuras(dt, elapsedTime, nowMs, nowWallMs);
 
     this.vfxSystem.update(dt, elapsedTime, this.camera);
 
@@ -895,13 +896,17 @@ export class AvatarManager {
    * Emits ONE single unified Super-Saiyan aura enveloping all floating studiers together:
    * soft cosmic circle + sparkling starfield + jagged lightning + rising flames.
    */
-  private updateStudyAuras(dt: number, elapsedTime: number, nowMs: number): void {
+  private updateStudyAuras(
+    dt: number,
+    elapsedTime: number,
+    nowMs: number,
+    nowWallMs: number
+  ): void {
     let count = 0;
     let sx = 0;
     let sy = 0;
     let sz = 0;
     let maxStudySec = 0;
-    const nowWallMs = Date.now();
     for (const entity of this.entities.values()) {
       const st = entity.getPlayerState();
       if (!st.studying) continue;
@@ -932,11 +937,13 @@ export class AvatarManager {
     this.tmpStudyCenter.set(sx / count, sy / count, sz / count);
 
     let maxHorizDist = 0;
-    for (const entity of this.entities.values()) {
-      if (!entity.getPlayerState().studying) continue;
-      const p = entity.getPosition();
-      const d = Math.hypot(p.x - this.tmpStudyCenter.x, p.z - this.tmpStudyCenter.z);
-      if (d > maxHorizDist) maxHorizDist = d;
+    if (count > 1) {
+      for (const entity of this.entities.values()) {
+        if (!entity.getPlayerState().studying) continue;
+        const p = entity.getPosition();
+        const d = Math.hypot(p.x - this.tmpStudyCenter.x, p.z - this.tmpStudyCenter.z);
+        if (d > maxHorizDist) maxHorizDist = d;
+      }
     }
     const groupRadius = Math.max(1.55, maxHorizDist + 1.45);
     // Combine crowd power + study duration escalation

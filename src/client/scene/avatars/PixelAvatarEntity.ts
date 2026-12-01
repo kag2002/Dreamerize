@@ -125,9 +125,17 @@ export class PixelAvatarEntity {
   private spawnProgress = 0;
   private bounceImpulseTimer = 0;
   private currentFrame: PixelAnimFrame = 'idle0';
+  private cachedCharId: SpiritPlayerState['characterId'];
+  private cachedLocomotion: SpiritPlayerState['locomotion'];
+  private cachedHat: SpiritPlayerState['accessories']['hat'];
+  private cachedGlasses: SpiritPlayerState['accessories']['glasses'];
+  private cachedHeld: SpiritPlayerState['accessories']['held'];
+  private cachedCombinedForm: SpiritPlayerState['combinedForm'];
   private readonly remoteSamples: RemoteSample[] = [];
   private readonly choreo = createInteractionPoseDelta();
-  private activeInteractionKey = '';
+  private activeInteractionId: InteractionId | null = null;
+  private activeInteractionStartedAt = -1;
+  private activeInteractionIsLocal = false;
   private activeInteractionStartMs = 0;
   private localInteractionOverride: {
     id: InteractionId;
@@ -155,6 +163,13 @@ export class PixelAvatarEntity {
     this.animState = initialState.animState;
     this.targetScale = this.computeTargetScale();
     this.currentScale = this.targetScale;
+
+    this.cachedCharId = initialState.characterId;
+    this.cachedLocomotion = initialState.locomotion;
+    this.cachedHat = initialState.accessories.hat;
+    this.cachedGlasses = initialState.accessories.glasses;
+    this.cachedHeld = initialState.accessories.held;
+    this.cachedCombinedForm = initialState.combinedForm;
 
     const tex = this.resolveFrameTexture('idle0');
     this.spriteMat = new THREE.MeshBasicMaterial({
@@ -331,7 +346,9 @@ export class PixelAvatarEntity {
       startedAt: nowMs,
       expiresAt: nowMs + Math.max(400, durationMs),
     };
-    this.activeInteractionKey = `local:${interactionId}:${nowMs}`;
+    this.activeInteractionId = interactionId;
+    this.activeInteractionStartedAt = nowMs;
+    this.activeInteractionIsLocal = true;
     this.activeInteractionStartMs = nowMs;
   }
 
@@ -429,7 +446,8 @@ export class PixelAvatarEntity {
     elapsedTime: number,
     camera: THREE.Camera,
     getGroundHeight: (x: number, z: number) => number,
-    nowMs = performance.now()
+    nowMs = performance.now(),
+    nowWallMs?: number
   ): void {
     if (this.disposed) return;
     if (this.rootGroup.parent !== this.scene) {
@@ -491,11 +509,15 @@ export class PixelAvatarEntity {
     let hasInteractionChoreo = false;
 
     if (activeInteraction) {
-      const nextKey = this.localInteractionOverride
-        ? `local:${this.localInteractionOverride.id}:${this.localInteractionOverride.startedAt}`
-        : `${activeInteraction.id}:${activeInteraction.startedAt}`;
-      if (nextKey !== this.activeInteractionKey) {
-        this.activeInteractionKey = nextKey;
+      const isLocalInter = this.localInteractionOverride !== null;
+      if (
+        activeInteraction.id !== this.activeInteractionId ||
+        activeInteraction.startedAt !== this.activeInteractionStartedAt ||
+        isLocalInter !== this.activeInteractionIsLocal
+      ) {
+        this.activeInteractionId = activeInteraction.id;
+        this.activeInteractionStartedAt = activeInteraction.startedAt;
+        this.activeInteractionIsLocal = isLocalInter;
         this.activeInteractionStartMs = nowMs;
       }
 
@@ -516,8 +538,10 @@ export class PixelAvatarEntity {
       extraTiltX += this.choreo.tiltX;
       spinSign = this.choreo.spinSign;
       pivotCenter = this.choreo.pivotCenter;
-    } else if (this.activeInteractionKey) {
-      this.activeInteractionKey = '';
+    } else if (this.activeInteractionId !== null) {
+      this.activeInteractionId = null;
+      this.activeInteractionStartedAt = -1;
+      this.activeInteractionIsLocal = false;
     }
 
     let nextFrame: PixelAnimFrame;
@@ -553,18 +577,35 @@ export class PixelAvatarEntity {
       stretchY *= 1 + 0.03 * Math.sin(elapsedTime * 3.2);
     }
 
-    // Refresh sprite texture when frame, customization, or disposed WebGL texture changes
-    const targetTex = this.resolveFrameTexture(nextFrame);
+    // Refresh sprite texture ONLY when frame, appearance, or disposed WebGL texture changes (0 allocs on steady frames)
+    const st = this.state;
+    const acc = st.accessories;
+    const appearanceChanged =
+      st.characterId !== this.cachedCharId ||
+      st.locomotion !== this.cachedLocomotion ||
+      acc.hat !== this.cachedHat ||
+      acc.glasses !== this.cachedGlasses ||
+      acc.held !== this.cachedHeld ||
+      st.combinedForm !== this.cachedCombinedForm;
     if (
+      appearanceChanged ||
       this.currentFrame !== nextFrame ||
-      this.spriteMat.map !== targetTex ||
       isPixelTextureDisposed(this.spriteMat.map)
     ) {
+      const targetTex = this.resolveFrameTexture(nextFrame);
+      this.cachedCharId = st.characterId;
+      this.cachedLocomotion = st.locomotion;
+      this.cachedHat = acc.hat;
+      this.cachedGlasses = acc.glasses;
+      this.cachedHeld = acc.held;
+      this.cachedCombinedForm = st.combinedForm;
       this.currentFrame = nextFrame;
-      this.spriteMat.map = targetTex;
-      this.spriteMat.needsUpdate = true;
-      this.studyRimMat.map = targetTex;
-      this.studyRimMat.needsUpdate = true;
+      if (this.spriteMat.map !== targetTex || isPixelTextureDisposed(this.spriteMat.map)) {
+        this.spriteMat.map = targetTex;
+        this.spriteMat.needsUpdate = true;
+        this.studyRimMat.map = targetTex;
+        this.studyRimMat.needsUpdate = true;
+      }
     }
 
     // Ground & altitude tracking for aerial bob/tilt and grounded contact shadow
@@ -598,7 +639,7 @@ export class PixelAvatarEntity {
     let studyVibY = 0;
     if (this.state.studying && this.rootGroup.visible) {
       const studySec = this.state.studyingSince
-        ? Math.max(0, (Date.now() - this.state.studyingSince) / 1000)
+        ? Math.max(0, ((nowWallMs ?? Date.now()) - this.state.studyingSince) / 1000)
         : 0;
       const charge01 = THREE.MathUtils.clamp(studySec / 90, 0, 1);
       const pulseFreq = 4.5 + charge01 * 18.0;

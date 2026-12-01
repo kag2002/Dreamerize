@@ -88,12 +88,12 @@ export const RoomLobbyModal: React.FC<RoomLobbyModalProps> = ({
     setSelectedCharId(initialCharacterId);
   }, [initialCharacterId]);
 
-  // 4 FPS pixel animation ticker for the live preview card
+  // 2-frame pixel animation ticker for the live preview card
   useEffect(() => {
     if (!isOpen) return;
     const timer = window.setInterval(() => {
-      setFrameIndex((prev) => (prev + 1) % 4);
-    }, 250);
+      setFrameIndex((prev) => (prev === 0 ? 1 : 0));
+    }, 280);
     return () => window.clearInterval(timer);
   }, [isOpen]);
 
@@ -164,7 +164,14 @@ export const RoomLobbyModal: React.FC<RoomLobbyModalProps> = ({
       aria-modal="true"
       aria-label={t.lobby.title}
       onClick={onClose}
-      onKeyDown={(e) => e.stopPropagation()}
+      onKeyDown={(e) => {
+        e.stopPropagation();
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          (document.activeElement as HTMLElement | null)?.blur();
+          onClose();
+        }
+      }}
       style={{
         position: 'fixed',
         inset: 0,
@@ -471,7 +478,8 @@ export const RoomLobbyModal: React.FC<RoomLobbyModalProps> = ({
                   {isInRoom && onSwitchCharacterOnly && (
                     <button
                       type="button"
-                      onClick={() => {
+                      onClick={(e) => {
+                        e.currentTarget.blur();
                         onSwitchCharacterOnly(selectedCharId);
                         onClose();
                       }}
@@ -804,6 +812,10 @@ export const RoomLobbyModal: React.FC<RoomLobbyModalProps> = ({
                 display: 'grid',
                 gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
                 gap: '0.52rem',
+                maxHeight: '520px',
+                overflowY: 'auto',
+                paddingRight: '0.25rem',
+                alignContent: 'start',
               }}
             >
               {filteredCharacters.map((charSpec) => {

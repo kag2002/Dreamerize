@@ -137,6 +137,67 @@ interface ActiveToast {
   tone: 'combo' | 'event';
 }
 
+const HudWallClock: React.FC = React.memo(() => {
+  const [clockText, setClockText] = useState<string>(() => formatClock(new Date()));
+
+  useEffect(() => {
+    const syncClock = () => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      setClockText(formatClock(new Date()));
+    };
+    const id = window.setInterval(syncClock, 1000);
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', syncClock);
+    }
+    return () => {
+      window.clearInterval(id);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', syncClock);
+      }
+    };
+  }, []);
+
+  return (
+    <span
+      style={{
+        fontVariantNumeric: 'tabular-nums',
+        fontSize: '0.78rem',
+        fontWeight: 700,
+        color: '#e2e8f0',
+        letterSpacing: '0.03em',
+      }}
+    >
+      {clockText}
+    </span>
+  );
+});
+
+const HudSessionTimer: React.FC<{ roomCode: string }> = React.memo(({ roomCode }) => {
+  const startMsRef = useRef<number>(Date.now());
+  const [sessionSeconds, setSessionSeconds] = useState<number>(0);
+
+  useEffect(() => {
+    startMsRef.current = Date.now();
+    setSessionSeconds(0);
+    const syncElapsed = () => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      setSessionSeconds(Math.floor((Date.now() - startMsRef.current) / 1000));
+    };
+    const id = window.setInterval(syncElapsed, 1000);
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', syncElapsed);
+    }
+    return () => {
+      window.clearInterval(id);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', syncElapsed);
+      }
+    };
+  }, [roomCode]);
+
+  return <span>{formatDuration(sessionSeconds)}</span>;
+});
+
 export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
   snapshot,
   localPlayerId,
@@ -174,8 +235,6 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
   onEnterFocusWindow,
 }) => {
   const t = ROOM_DICTIONARY[locale];
-  const [clockText, setClockText] = useState<string>(() => formatClock(new Date()));
-  const [sessionSeconds, setSessionSeconds] = useState<number>(0);
   const [copiedCode, setCopiedCode] = useState<boolean>(false);
   const [chatText, setChatText] = useState<string>('');
   const [activeDockTab, setActiveDockTab] = useState<DockPopoverTab>(null);
@@ -189,7 +248,6 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
   const [dockDragIdx, setDockDragIdx] = useState<number | null>(null);
 
   const chatInputRef = useRef<HTMLInputElement | null>(null);
-  const sessionStartRef = useRef<number>(Date.now());
   const toastTimerRef = useRef<number | null>(null);
   const lastSeenEventTsRef = useRef<number>(0);
   const radialIndexRef = useRef<number | null>(null);
@@ -397,18 +455,6 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
     return getCharacterById(charId).accentColor;
   }, [localPlayer?.characterId]);
 
-  // 1s live clock + session timer
-  useEffect(() => {
-    sessionStartRef.current = Date.now();
-    setSessionSeconds(0);
-    const id = window.setInterval(() => {
-      const now = new Date();
-      setClockText(formatClock(now));
-      setSessionSeconds(Math.floor((Date.now() - sessionStartRef.current) / 1000));
-    }, 1000);
-    return () => window.clearInterval(id);
-  }, [snapshot.roomCode]);
-
   // 2.5s auto-hide banner for map_combo & micro_event_claim
   useEffect(() => {
     if (!recentEvents || recentEvents.length === 0) return;
@@ -526,17 +572,7 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
             gap: '0.45rem',
           }}
         >
-          <span
-            style={{
-              fontVariantNumeric: 'tabular-nums',
-              fontSize: '0.78rem',
-              fontWeight: 700,
-              color: '#e2e8f0',
-              letterSpacing: '0.03em',
-            }}
-          >
-            {clockText}
-          </span>
+          <HudWallClock />
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.32rem' }}>
             {onToggleAudioMute && (
@@ -634,7 +670,7 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
             whiteSpace: 'nowrap',
           }}
         >
-          <span>{formatDuration(sessionSeconds)}</span>
+          <HudSessionTimer roomCode={snapshot.roomCode} />
           <span>•</span>
           <span style={{ color: '#a7f3d0' }}>
             {snapshot.players.length} {t.hud.onlineLabel}

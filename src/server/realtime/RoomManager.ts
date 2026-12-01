@@ -323,33 +323,43 @@ export class RoomManager implements IRoomRegistry {
         room.pendingEvents.push(...stepEvents);
       }
 
-      let hasBots = false;
-      for (const p of room.sim.players.values()) {
-        if (p.isBot) {
-          hasBots = true;
-          break;
-        }
-      }
-      const hasContinuousMotion =
-        hasBots || room.sim.microEvent !== null || room.sim.studyHub !== null;
-      const shouldBroadcast =
+      let shouldBroadcast =
         room.dirty ||
         room.pendingEvents.length > 0 ||
-        hasContinuousMotion ||
+        room.sim.microEvent !== null ||
+        room.sim.studyHub !== null ||
         nowMs - room.lastBroadcastAt >= HEARTBEAT_INTERVAL_MS;
+
+      if (!shouldBroadcast) {
+        for (const p of room.sim.players.values()) {
+          if (p.isBot) {
+            shouldBroadcast = true;
+            break;
+          }
+        }
+      }
 
       if (!shouldBroadcast) continue;
 
       const events = room.pendingEvents.splice(0);
-      const payload = JSON.stringify({
-        type: 'room_snapshot',
-        snapshot: room.sim.getSnapshot(nowMs),
-        events,
-      } satisfies ServerMessage);
-
+      let hasOpenClient = false;
       for (const session of room.clients.values()) {
         if (session.socket.readyState === 1) {
-          session.socket.send(payload);
+          hasOpenClient = true;
+          break;
+        }
+      }
+      if (hasOpenClient) {
+        const payload = JSON.stringify({
+          type: 'room_snapshot',
+          snapshot: room.sim.getSnapshot(nowMs),
+          events,
+        } satisfies ServerMessage);
+
+        for (const session of room.clients.values()) {
+          if (session.socket.readyState === 1) {
+            session.socket.send(payload);
+          }
         }
       }
 
@@ -439,9 +449,13 @@ export class RoomManager implements IRoomRegistry {
     requested?: [number, number, number],
   ): [number, number, number] | undefined {
     if (!requested) return undefined;
-    const tooClose = Array.from(sim.players.values()).some(
-      (p) => Math.hypot(p.pos[0] - requested[0], p.pos[2] - requested[2]) < 2.1,
-    );
+    let tooClose = false;
+    for (const p of sim.players.values()) {
+      if (Math.hypot(p.pos[0] - requested[0], p.pos[2] - requested[2]) < 2.1) {
+        tooClose = true;
+        break;
+      }
+    }
     if (!tooClose) return requested;
 
     const index = sim.players.size;

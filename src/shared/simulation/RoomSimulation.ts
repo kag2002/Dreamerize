@@ -870,6 +870,20 @@ export class RoomSimulation {
 
   public getSnapshot(nowMs?: number): RoomStateSnapshot {
     const now = this.resolveNow(nowMs);
+    const players: SpiritPlayerState[] = [];
+    for (const p of this.players.values()) {
+      players.push({
+        ...p,
+        pos: [p.pos[0], p.pos[1], p.pos[2]],
+        vel: [p.vel[0], p.vel[1]],
+        accessories: { ...p.accessories },
+        powerUp: p.powerUp ? { ...p.powerUp } : null,
+        activeEmote: p.activeEmote ? { ...p.activeEmote } : null,
+        activeChat: p.activeChat ? { ...p.activeChat } : null,
+        activeInteraction: p.activeInteraction ? { ...p.activeInteraction } : null,
+        pendingContagion: p.pendingContagion ? { ...p.pendingContagion } : null,
+      });
+    }
     return {
       roomCode: this.roomCode,
       spaceSlug: this.spaceSlug,
@@ -880,29 +894,19 @@ export class RoomSimulation {
       serverTime: now,
       votingZone: {
         ...this.votingZone,
-        center: [...this.votingZone.center],
+        center: [this.votingZone.center[0], this.votingZone.center[1], this.votingZone.center[2]],
       },
       vibeMetrics: { ...this.vibeMetrics },
-      players: Array.from(this.players.values()).map((p) => ({
-        ...p,
-        pos: [...p.pos],
-        vel: [...p.vel],
-        accessories: { ...p.accessories },
-        powerUp: p.powerUp ? { ...p.powerUp } : null,
-        activeEmote: p.activeEmote ? { ...p.activeEmote } : null,
-        activeChat: p.activeChat ? { ...p.activeChat } : null,
-        activeInteraction: p.activeInteraction ? { ...p.activeInteraction } : null,
-        pendingContagion: p.pendingContagion ? { ...p.pendingContagion } : null,
-      })),
+      players,
       stickers: this.stickers.map((s) => ({
         ...s,
-        pos: [...s.pos],
+        pos: [s.pos[0], s.pos[1], s.pos[2]],
       })),
       microEvent: this.microEvent
         ? {
             ...this.microEvent,
-            pos: [...this.microEvent.pos],
-            vel: [...this.microEvent.vel],
+            pos: [this.microEvent.pos[0], this.microEvent.pos[1], this.microEvent.pos[2]],
+            vel: [this.microEvent.vel[0], this.microEvent.vel[1]],
           }
         : null,
       combineOffers: this.combineOffers.map((o) => ({ ...o })),

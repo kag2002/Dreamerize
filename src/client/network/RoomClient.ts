@@ -323,23 +323,17 @@ export class RoomClient {
     facing: -1 | 1,
     animState?: AvatarAnimState
   ): void {
+    if (this.sandbox && this.playerId) {
+      this.sandbox.applyMoveInput(this.playerId, pos, vel, facing, animState);
+      return;
+    }
+
     const payload = {
       pos: [pos[0], pos[1], pos[2]] as [number, number, number],
       vel: [vel[0], vel[1]] as [number, number],
       facing,
       animState,
     };
-
-    if (this.sandbox && this.playerId) {
-      this.sandbox.applyMoveInput(
-        this.playerId,
-        payload.pos,
-        payload.vel,
-        payload.facing,
-        payload.animState
-      );
-      return;
-    }
 
     const now = performance.now();
     const elapsed = now - this.lastMoveSentAt;
@@ -692,6 +686,10 @@ export class RoomClient {
 
   private tickSandbox(): void {
     if (!this.sandbox) return;
+    if (typeof document !== 'undefined' && document.hidden) {
+      this.sandboxLastTickAt = Date.now();
+      return;
+    }
     const now = Date.now();
     const dtSec = Math.max(0.016, Math.min(0.25, (now - this.sandboxLastTickAt) / 1000));
     this.sandboxLastTickAt = now;

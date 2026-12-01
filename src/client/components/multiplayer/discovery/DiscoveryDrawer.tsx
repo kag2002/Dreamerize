@@ -282,17 +282,35 @@ export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({
           ? ['all', 'favorites', 'recent', 'flight', 'meme', 'ground']
           : ['all', 'favorites', 'recent'];
 
+  const hasQuery = query.trim().length > 0;
+  const hoveredVisible =
+    hovered !== null &&
+    hovered.kind === tab &&
+    ((tab === 'character' && filteredCharacters.some((c) => c.id === hovered.id)) ||
+      (tab === 'mount' && filteredMounts.some((m) => m.id === hovered.id)) ||
+      (tab === 'emote' && filteredEmotes.includes(hovered.id as EmoteId)) ||
+      (tab === 'vfx' && filteredVfx.includes(hovered.id as SignatureVfxType)) ||
+      (tab === 'interaction' && filteredInteractions.some((i) => i.id === hovered.id)));
+
   const activePreview: HoveredEntry | null =
-    hovered && hovered.kind === tab
+    hoveredVisible && hovered
       ? hovered
       : tab === 'character'
-        ? { kind: 'character', id: filteredCharacters[0]?.id ?? activeCharacterId }
+        ? filteredCharacters[0]
+          ? { kind: 'character', id: filteredCharacters[0].id }
+          : !hasQuery
+            ? { kind: 'character', id: activeCharacterId }
+            : null
         : tab === 'emote' && filteredEmotes[0]
           ? { kind: 'emote', id: filteredEmotes[0] }
           : tab === 'vfx' && filteredVfx[0]
             ? { kind: 'vfx', id: filteredVfx[0] }
             : tab === 'mount'
-              ? { kind: 'mount', id: filteredMounts[0]?.id ?? activeLocomotion }
+              ? filteredMounts[0]
+                ? { kind: 'mount', id: filteredMounts[0].id }
+                : !hasQuery
+                  ? { kind: 'mount', id: activeLocomotion }
+                  : null
               : tab === 'interaction' && filteredInteractions[0]
                 ? { kind: 'interaction', id: filteredInteractions[0].id }
                 : null;
@@ -398,12 +416,19 @@ export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({
                 type="text"
                 data-testid="discovery-search-input"
                 value={query}
-                onChange={(e) => setQuery(e.target.value)}
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  setHovered(null);
+                }}
                 onKeyDown={(e) => {
                   if (e.key === 'Escape') {
                     e.preventDefault();
                     e.stopPropagation();
                     closeAndReturnFocus();
+                  } else if (e.key === 'Enter' && activePreview) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    handleActivateItem(activePreview.kind, activePreview.id);
                   }
                 }}
                 placeholder={t.discovery.searchPlaceholder}
@@ -422,6 +447,7 @@ export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({
                   aria-label="Clear search"
                   onClick={() => {
                     setQuery('');
+                    setHovered(null);
                     searchRef.current?.focus();
                   }}
                   style={{
@@ -477,14 +503,40 @@ export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({
           <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
             {(
               [
-                { id: 'character', label: `${t.discovery.tabs.characters} (${PIXEL_CHARACTERS.length})` },
-                { id: 'mount', label: `${t.discovery.tabs.mounts} (${LOCOMOTION_MOUNTS.length})` },
-                { id: 'emote', label: `${t.discovery.tabs.emotes} (${ACCESSORY_OPTIONS.emotes.length})` },
-                { id: 'vfx', label: `${t.discovery.tabs.vfx} (${ACCESSORY_OPTIONS.vfx.length})` },
-                { id: 'interaction', label: `${t.discovery.tabs.interactions} (${SPIRIT_INTERACTIONS.length})` },
+                {
+                  id: 'character',
+                  total: PIXEL_CHARACTERS.length,
+                  matchCount: filteredCharacters.length,
+                  title: t.discovery.tabs.characters,
+                },
+                {
+                  id: 'mount',
+                  total: LOCOMOTION_MOUNTS.length,
+                  matchCount: filteredMounts.length,
+                  title: t.discovery.tabs.mounts,
+                },
+                {
+                  id: 'emote',
+                  total: ACCESSORY_OPTIONS.emotes.length,
+                  matchCount: filteredEmotes.length,
+                  title: t.discovery.tabs.emotes,
+                },
+                {
+                  id: 'vfx',
+                  total: ACCESSORY_OPTIONS.vfx.length,
+                  matchCount: filteredVfx.length,
+                  title: t.discovery.tabs.vfx,
+                },
+                {
+                  id: 'interaction',
+                  total: SPIRIT_INTERACTIONS.length,
+                  matchCount: filteredInteractions.length,
+                  title: t.discovery.tabs.interactions,
+                },
               ] as const
             ).map((entry) => {
               const active = tab === entry.id;
+              const shownCount = hasQuery ? entry.matchCount : entry.total;
               return (
                 <button
                   key={entry.id}
@@ -495,6 +547,7 @@ export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({
                     e.currentTarget.blur();
                     setTab(entry.id);
                     setFilter('all');
+                    setHovered(null);
                   }}
                   style={{
                     padding: '0.34rem 0.72rem',
@@ -504,12 +557,13 @@ export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({
                       : '1px solid rgba(148, 163, 184, 0.2)',
                     background: active ? 'rgba(56, 189, 248, 0.22)' : 'rgba(255, 255, 255, 0.04)',
                     color: active ? '#e0f2fe' : '#cbd5e1',
+                    opacity: hasQuery && !active && entry.matchCount === 0 ? 0.55 : 1,
                     fontSize: '0.75rem',
                     fontWeight: 700,
                     cursor: 'pointer',
                   }}
                 >
-                  {entry.label}
+                  {`${entry.title} (${shownCount})`}
                 </button>
               );
             })}
@@ -527,6 +581,7 @@ export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({
                   onClick={(e) => {
                     e.currentTarget.blur();
                     setFilter(chip);
+                    setHovered(null);
                   }}
                   style={{
                     padding: '0.24rem 0.54rem',

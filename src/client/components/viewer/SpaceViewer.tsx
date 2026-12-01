@@ -2525,6 +2525,8 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
               onTriggerAction={() => avatarMgrRef.current?.triggerLocalAction()}
               onSelectCharacter={(charId) => {
                 roomClientRef.current?.changeCharacter(charId);
+                avatarMgrRef.current?.triggerCharacterSwapFx(charId);
+                roomAudioRef.current?.playActionSfx(charId, 0.9);
                 handleReturnMovementFocus();
               }}
               onTriggerInteraction={(interactionId) => {

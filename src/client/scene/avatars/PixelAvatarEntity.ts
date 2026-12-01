@@ -246,13 +246,17 @@ export class PixelAvatarEntity {
 
   public syncState(nextState: SpiritPlayerState, roleSwapMode: boolean, nowMs: number): void {
     const prevAnim = this.state.animState;
+    const prevCharId = this.state.characterId;
+    const prevLocomotion = this.state.locomotion;
     this.state = nextState;
     this.roleSwapMode = roleSwapMode;
     this.targetScale = this.computeTargetScale();
 
     if (
-      (nextState.animState === 'action' || nextState.animState === 'boop') &&
-      prevAnim !== nextState.animState
+      nextState.characterId !== prevCharId ||
+      nextState.locomotion !== prevLocomotion ||
+      ((nextState.animState === 'action' || nextState.animState === 'boop') &&
+        prevAnim !== nextState.animState)
     ) {
       this.triggerBounceImpulse();
     }

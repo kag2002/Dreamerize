@@ -4,6 +4,7 @@ import { getCharacterById } from '../../../shared/data/pixelCharacters';
 import { getInteractionById } from '../../../shared/data/spiritInteractions';
 import {
   AvatarAnimState,
+  CharacterId,
   InteractionId,
   LocomotionMode,
   RoomEvent,
@@ -414,6 +415,19 @@ export class AvatarManager {
       expiresAt: now + 6000,
       nextPulseAt: now + 720,
     };
+  }
+
+  /**
+   * Plays a snappy bounce + signature VFX burst when the local player swaps characters.
+   */
+  public triggerCharacterSwapFx(characterId: CharacterId): void {
+    if (this.disposed || !this.localPlayerId) return;
+    const localEntity = this.entities.get(this.localPlayerId);
+    if (localEntity) {
+      localEntity.triggerBounceImpulse();
+    }
+    const spec = getCharacterById(characterId);
+    this.vfxSystem.triggerSignatureVfx(spec.signatureVfx, this.localPos, this.localFacing);
   }
 
   public syncSnapshot(snapshot: RoomStateSnapshot, localPlayerId: string | null): void {

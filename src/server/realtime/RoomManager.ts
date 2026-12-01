@@ -1,0 +1,447 @@
+import { RoomSimulation } from '../../shared/simulation/RoomSimulation';
+import {
+  ClientMessage,
+  IRoomRegistry,
+  RoomEvent,
+  RoomSummary,
+  ServerMessage,
+} from '../../shared/types/multiplayer';
+
+export const MAX_PLAYERS_PER_ROOM = 32;
+export const CHAT_RATE_LIMIT_MS = 500;
+export const HEARTBEAT_INTERVAL_MS = 500;
+
+const CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+const CODE_DIGITS = '23456789';
+
+export interface RealtimeSocket {
+  readyState: number;
+  send(data: string): void;
+}
+
+interface ClientSession {
+  id: string;
+  socket: RealtimeSocket;
+  lastChatAt: number;
+}
+
+interface RoomInstance {
+  sim: RoomSimulation;
+  clients: Map<string, ClientSession>;
+  pendingEvents: RoomEvent[];
+  dirty: boolean;
+  lastTickAt: number;
+  lastBroadcastAt: number;
+}
+
+export function normalizeRoomCode(code: string): string {
+  return code.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+}
+
+export class RoomManager implements IRoomRegistry {
+  private rooms = new Map<string, RoomInstance>();
+  private clientToRoom = new Map<string, string>();
+  private publicSeq = 0;
+
+  public joinPublicRoom(
+    spaceSlug: string,
+    spawnPos?: [number, number, number],
+    nowMs = Date.now(),
+  ): RoomSummary {
+    const instance = this.getOrCreatePublicRoom(spaceSlug, spawnPos, nowMs);
+    return instance.sim.getSummary(MAX_PLAYERS_PER_ROOM);
+  }
+
+  public createPrivateRoom(
+    spaceSlug: string,
+    spawnPos?: [number, number, number],
+    nowMs = Date.now(),
+  ): RoomSummary {
+    const instance = this.createRoomInstance(spaceSlug, false, spawnPos, nowMs);
+    return instance.sim.getSummary(MAX_PLAYERS_PER_ROOM);
+  }
+
+  public findRoom(roomCode: string): RoomSummary | null {
+    const normalized = normalizeRoomCode(roomCode);
+    const room = this.rooms.get(normalized);
+    return room ? room.sim.getSummary(MAX_PLAYERS_PER_ROOM) : null;
+  }
+
+  public listPublicRooms(spaceSlug?: string): RoomSummary[] {
+    const result: RoomSummary[] = [];
+    for (const room of this.rooms.values()) {
+      if (!room.sim.isPublic) continue;
+      if (spaceSlug && room.sim.spaceSlug !== spaceSlug) continue;
+      result.push(room.sim.getSummary(MAX_PLAYERS_PER_ROOM));
+    }
+    return result;
+  }
+
+  public getRoomCount(): number {
+    return this.rooms.size;
+  }
+
+  public handleJoin(
+    clientId: string,
+    socket: RealtimeSocket,
+    msg: Extract<ClientMessage, { type: 'join_room' }>,
+    nowMs = Date.now(),
+  ): boolean {
+    if (this.clientToRoom.has(clientId)) {
+      this.removeClient(clientId);
+    }
+
+    let room: RoomInstance | undefined;
+
+    if (msg.mode === 'private_create') {
+      room = this.createRoomInstance(msg.spaceSlug, false, msg.spawnPos, nowMs);
+    } else if (msg.mode === 'private_join') {
+      const normalized = normalizeRoomCode(msg.roomCode ?? '');
+      if (!normalized) {
+        this.sendToSocket(socket, {
+          type: 'error',
+          code: 'INVALID_ROOM_CODE',
+          message: 'Room code is required',
+        });
+        return false;
+      }
+      room = this.rooms.get(normalized);
+      if (!room) {
+        this.sendToSocket(socket, {
+          type: 'error',
+          code: 'ROOM_NOT_FOUND',
+          message: `Room ${normalized} was not found`,
+        });
+        return false;
+      }
+      if (room.sim.players.size >= MAX_PLAYERS_PER_ROOM) {
+        this.sendToSocket(socket, {
+          type: 'error',
+          code: 'ROOM_FULL',
+          message: 'Room has reached max capacity',
+        });
+        return false;
+      }
+    } else {
+      room = this.getOrCreatePublicRoom(msg.spaceSlug, msg.spawnPos, nowMs);
+    }
+
+    const spawnPos = this.pickNonOverlappingSpawn(room.sim, msg.spawnPos);
+    room.sim.addPlayer({
+      id: clientId,
+      name: msg.name,
+      role: msg.role,
+      characterId: msg.characterId,
+      pos: spawnPos,
+      nowMs,
+    });
+
+    room.clients.set(clientId, {
+      id: clientId,
+      socket,
+      lastChatAt: 0,
+    });
+    this.clientToRoom.set(clientId, room.sim.roomCode);
+    room.dirty = true;
+
+    this.sendToSocket(socket, {
+      type: 'joined_room',
+      playerId: clientId,
+      snapshot: room.sim.getSnapshot(nowMs),
+    });
+
+    return true;
+  }
+
+  public removeClient(clientId: string): void {
+    const roomCode = this.clientToRoom.get(clientId);
+    if (!roomCode) return;
+
+    this.clientToRoom.delete(clientId);
+    const room = this.rooms.get(roomCode);
+    if (!room) return;
+
+    room.clients.delete(clientId);
+    room.sim.removePlayer(clientId);
+
+    if (room.clients.size === 0) {
+      this.rooms.delete(roomCode);
+    } else {
+      room.dirty = true;
+    }
+  }
+
+  public handleMessage(
+    clientId: string,
+    socket: RealtimeSocket,
+    msg: ClientMessage,
+    nowMs = Date.now(),
+  ): void {
+    if (msg.type === 'ping') {
+      this.sendToSocket(socket, {
+        type: 'pong',
+        t: msg.t,
+        serverTime: nowMs,
+      });
+      return;
+    }
+
+    if (msg.type === 'join_room') {
+      this.handleJoin(clientId, socket, msg, nowMs);
+      return;
+    }
+
+    if (msg.type === 'leave_room') {
+      this.removeClient(clientId);
+      return;
+    }
+
+    const roomCode = this.clientToRoom.get(clientId);
+    const room = roomCode ? this.rooms.get(roomCode) : undefined;
+    if (!room) {
+      this.sendToSocket(socket, {
+        type: 'error',
+        code: 'NOT_IN_ROOM',
+        message: 'Join a room before sending gameplay actions',
+      });
+      return;
+    }
+
+    const session = room.clients.get(clientId);
+    if (!session) return;
+
+    switch (msg.type) {
+      case 'move_input':
+        room.sim.applyMoveInput(clientId, msg.pos, msg.vel, msg.facing, msg.animState, nowMs);
+        room.dirty = true;
+        break;
+      case 'trigger_action':
+        room.sim.triggerAction(clientId, nowMs);
+        room.dirty = true;
+        break;
+      case 'change_character':
+        room.sim.changeCharacter(clientId, msg.characterId);
+        room.dirty = true;
+        break;
+      case 'send_chat':
+        if (nowMs - session.lastChatAt < CHAT_RATE_LIMIT_MS) {
+          return;
+        }
+        session.lastChatAt = nowMs;
+        room.sim.sendChat(clientId, msg.text, nowMs);
+        room.dirty = true;
+        break;
+      case 'send_emote':
+        room.sim.sendEmote(clientId, msg.emoteId, msg.magnified, nowMs);
+        room.dirty = true;
+        break;
+      case 'decline_contagion':
+        room.sim.declineContagion(clientId, nowMs);
+        room.dirty = true;
+        break;
+      case 'update_accessories':
+        room.sim.updateAccessories(clientId, msg.accessories);
+        room.dirty = true;
+        break;
+      case 'set_locomotion':
+        room.sim.setLocomotion(clientId, msg.locomotion);
+        room.dirty = true;
+        break;
+      case 'place_sticker':
+        room.sim.placeSticker(clientId, msg.stickerId, msg.pos, nowMs);
+        room.dirty = true;
+        break;
+      case 'toggle_voting_zone':
+        room.sim.toggleVotingZone(msg.active, msg.center);
+        room.dirty = true;
+        break;
+      case 'toggle_silent_mode':
+        room.sim.toggleSilentMode(msg.silentMode);
+        room.dirty = true;
+        break;
+      case 'toggle_role_swap':
+        room.sim.toggleRoleSwap(msg.roleSwapMode);
+        room.dirty = true;
+        break;
+      case 'toggle_magnify_emotes':
+        room.sim.toggleMagnifyEmotes(msg.magnifyEmotes);
+        room.dirty = true;
+        break;
+      case 'offer_combine':
+        room.sim.offerCombine(clientId, msg.targetId, msg.formId, nowMs);
+        room.dirty = true;
+        break;
+      case 'accept_combine':
+        room.sim.acceptCombine(clientId, msg.offerId, nowMs);
+        room.dirty = true;
+        break;
+      case 'spawn_micro_event':
+        room.sim.spawnMicroEvent(undefined, nowMs);
+        room.dirty = true;
+        break;
+      case 'bot_control':
+        if (msg.action === 'spawn') {
+          room.sim.spawnBots(msg.count ?? 5, nowMs);
+        } else if (msg.action === 'clear') {
+          room.sim.clearBots();
+        } else if (msg.action === 'domino') {
+          room.sim.triggerBotDomino(nowMs);
+        } else if (msg.action === 'combo') {
+          room.sim.triggerBotCombo(nowMs);
+        }
+        room.dirty = true;
+        break;
+    }
+  }
+
+  public tickAll(nowMs = Date.now()): void {
+    for (const [roomCode, room] of this.rooms.entries()) {
+      if (room.clients.size === 0) {
+        this.rooms.delete(roomCode);
+        continue;
+      }
+
+      const dtSec = Math.max(0, Math.min(0.25, (nowMs - room.lastTickAt) / 1000));
+      room.lastTickAt = nowMs;
+
+      const stepEvents = room.sim.step(dtSec, nowMs);
+      if (stepEvents.length > 0) {
+        room.pendingEvents.push(...stepEvents);
+      }
+
+      let hasBots = false;
+      for (const p of room.sim.players.values()) {
+        if (p.isBot) {
+          hasBots = true;
+          break;
+        }
+      }
+      const hasContinuousMotion = hasBots || room.sim.microEvent !== null;
+      const shouldBroadcast =
+        room.dirty ||
+        room.pendingEvents.length > 0 ||
+        hasContinuousMotion ||
+        nowMs - room.lastBroadcastAt >= HEARTBEAT_INTERVAL_MS;
+
+      if (!shouldBroadcast) continue;
+
+      const events = room.pendingEvents.splice(0);
+      const payload = JSON.stringify({
+        type: 'room_snapshot',
+        snapshot: room.sim.getSnapshot(nowMs),
+        events,
+      } satisfies ServerMessage);
+
+      for (const session of room.clients.values()) {
+        if (session.socket.readyState === 1) {
+          session.socket.send(payload);
+        }
+      }
+
+      room.dirty = false;
+      room.lastBroadcastAt = nowMs;
+    }
+  }
+
+  private getOrCreatePublicRoom(
+    spaceSlug: string,
+    spawnPos?: [number, number, number],
+    nowMs = Date.now(),
+  ): RoomInstance {
+    let bestMatch: RoomInstance | undefined;
+    for (const room of this.rooms.values()) {
+      if (!room.sim.isPublic || room.sim.spaceSlug !== spaceSlug) continue;
+      if (room.sim.players.size >= MAX_PLAYERS_PER_ROOM) continue;
+      if (!bestMatch || room.sim.players.size > bestMatch.sim.players.size) {
+        bestMatch = room;
+      }
+    }
+
+    if (bestMatch) return bestMatch;
+    return this.createRoomInstance(spaceSlug, true, spawnPos, nowMs);
+  }
+
+  private createRoomInstance(
+    spaceSlug: string,
+    isPublic: boolean,
+    spawnPos?: [number, number, number],
+    nowMs = Date.now(),
+  ): RoomInstance {
+    const roomCode = isPublic ? this.generatePublicCode() : this.generatePrivateCode();
+    const sim = new RoomSimulation({
+      roomCode,
+      spaceSlug,
+      isPublic,
+      spawnCenter: spawnPos,
+      nowMs,
+    });
+    const instance: RoomInstance = {
+      sim,
+      clients: new Map(),
+      pendingEvents: [],
+      dirty: false,
+      lastTickAt: nowMs,
+      lastBroadcastAt: nowMs,
+    };
+    this.rooms.set(roomCode, instance);
+    return instance;
+  }
+
+  private generatePublicCode(): string {
+    let code: string;
+    do {
+      this.publicSeq += 1;
+      const suffix = this.randomCodeSuffix(3);
+      code = `PUB-${suffix}${this.publicSeq}`;
+    } while (this.rooms.has(code));
+    return code;
+  }
+
+  private generatePrivateCode(): string {
+    let code: string;
+    do {
+      let letters = '';
+      let digits = '';
+      for (let i = 0; i < 3; i++) {
+        letters += CODE_LETTERS[Math.floor(Math.random() * CODE_LETTERS.length)];
+        digits += CODE_DIGITS[Math.floor(Math.random() * CODE_DIGITS.length)];
+      }
+      code = `${letters}${digits}`;
+    } while (this.rooms.has(code));
+    return code;
+  }
+
+  private randomCodeSuffix(len: number): string {
+    let out = '';
+    for (let i = 0; i < len; i++) {
+      out += CODE_LETTERS[Math.floor(Math.random() * CODE_LETTERS.length)];
+    }
+    return out;
+  }
+
+  private pickNonOverlappingSpawn(
+    sim: RoomSimulation,
+    requested?: [number, number, number],
+  ): [number, number, number] | undefined {
+    if (!requested) return undefined;
+    const tooClose = Array.from(sim.players.values()).some(
+      (p) => Math.hypot(p.pos[0] - requested[0], p.pos[2] - requested[2]) < 2.1,
+    );
+    if (!tooClose) return requested;
+
+    const index = sim.players.size;
+    const angle = (index * 2.39996) % (Math.PI * 2);
+    const radius = 2.4 + (index % 3) * 0.7;
+    return [
+      requested[0] + Math.cos(angle) * radius,
+      requested[1],
+      requested[2] + Math.sin(angle) * radius,
+    ];
+  }
+
+  private sendToSocket(socket: RealtimeSocket, msg: ServerMessage): void {
+    if (socket.readyState === 1) {
+      socket.send(JSON.stringify(msg));
+    }
+  }
+}

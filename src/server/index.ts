@@ -1,8 +1,10 @@
+import http from 'node:http';
 import { app } from './app';
 import { PORT } from './config';
 import { runMigrations } from './db/migrations';
 import { seedDatabase } from './db/seed';
 import { getDatabase } from './db/connection';
+import { attachRoomWebSocketServer } from './realtime/wsServer';
 
 try {
   const db = getDatabase();
@@ -17,6 +19,9 @@ try {
   console.error('Failed to initialize database:', err);
 }
 
-app.listen(PORT, () => {
+const server = http.createServer(app);
+attachRoomWebSocketServer(server);
+
+server.listen(PORT, () => {
   console.log(`Dreamerize server running on http://localhost:${PORT}`);
 });

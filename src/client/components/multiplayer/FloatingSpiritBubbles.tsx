@@ -1,0 +1,441 @@
+import React, { useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { ROOM_DICTIONARY } from '../../../shared/i18n/roomI18n';
+import type {
+  Locale,
+  RoomStateSnapshot,
+  SpiritPlayerState,
+} from '../../../shared/types/multiplayer';
+import type { ProjectedSpiritBubble } from '../../scene/avatars/AvatarManager';
+import { createPixelEmoteDataUrl } from '../../scene/avatars/PixelSpriteBakery';
+
+export interface FloatingSpiritBubblesHandle {
+  updateProjections: (bubbles: ProjectedSpiritBubble[]) => void;
+}
+
+export interface FloatingSpiritBubblesProps {
+  snapshot: RoomStateSnapshot | null;
+  localPlayerId: string | null;
+  locale: Locale;
+  onDeclineContagion: () => void;
+  onAcceptCombine: (offerId: string) => void;
+}
+
+const BUBBLE_KEYFRAMES = `
+@keyframes spiritBubblePopIn {
+  0% { opacity: 0; transform: translateY(6px) scale(0.86); }
+  70% { opacity: 1; transform: translateY(-2px) scale(1.04); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes spiritEmoteBounce {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-6px) scale(1.08); }
+}
+@keyframes spiritEmoteMagnifiedBounce {
+  0%, 100% { transform: translateY(0) scale(1.35); }
+  50% { transform: translateY(-8px) scale(1.48); }
+}
+`;
+
+const preventSpaceClick = (e: React.KeyboardEvent<HTMLButtonElement>) => {
+  if (e.key === ' ') e.preventDefault();
+};
+
+export const FloatingSpiritBubbles = React.forwardRef<
+  FloatingSpiritBubblesHandle,
+  FloatingSpiritBubblesProps
+>(function FloatingSpiritBubbles(
+  { snapshot, localPlayerId, locale, onDeclineContagion, onAcceptCombine },
+  ref
+) {
+  const nodeRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+  const [emoteFrame, setEmoteFrame] = useState<number>(0);
+  const t = ROOM_DICTIONARY[locale];
+
+  const hasVisibleEmote = Boolean(
+    snapshot?.players.some((p) => Boolean(p.activeEmote) || Boolean(p.pendingContagion))
+  );
+
+  useEffect(() => {
+    if (!hasVisibleEmote) {
+      setEmoteFrame(0);
+      return;
+    }
+    const timerId = window.setInterval(() => {
+      setEmoteFrame((prev) => (prev === 0 ? 1 : 0));
+    }, 280);
+    return () => window.clearInterval(timerId);
+  }, [hasVisibleEmote]);
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      updateProjections(bubbles: ProjectedSpiritBubble[]) {
+        const seen = new Set<string>();
+
+        for (let i = 0; i < bubbles.length; i += 1) {
+          const b = bubbles[i];
+          seen.add(b.playerId);
+          const el = nodeRefs.current.get(b.playerId);
+          if (!el) continue;
+
+          if (!b.visible || b.proximityFactor <= 0.02) {
+            el.style.visibility = 'hidden';
+            el.style.opacity = '0';
+            continue;
+          }
+
+          el.style.visibility = 'visible';
+          el.style.opacity = String(Math.max(0.18, Math.min(1, b.proximityFactor)));
+          el.style.transform = `translate3d(${Math.round(b.screenX)}px, ${Math.round(b.screenY)}px, 0) translate(-50%, -100%)`;
+        }
+
+        // Hide any stale player DOM nodes not in this projection batch
+        nodeRefs.current.forEach((el, id) => {
+          if (!seen.has(id)) {
+            el.style.visibility = 'hidden';
+            el.style.opacity = '0';
+          }
+        });
+      },
+    }),
+    []
+  );
+
+  if (!snapshot) return null;
+
+  const localPlayer: SpiritPlayerState | undefined = snapshot.players.find(
+    (p) => p.id === localPlayerId
+  );
+  const incomingCombineOffers = localPlayerId
+    ? snapshot.combineOffers.filter((offer) => offer.toId === localPlayerId)
+    : [];
+
+  return (
+    <div
+      style={{
+        position: 'fixed',
+        inset: 0,
+        zIndex: 25,
+        pointerEvents: 'none',
+        overflow: 'hidden',
+      }}
+    >
+      <style>{BUBBLE_KEYFRAMES}</style>
+
+      {snapshot.players.map((player) => {
+        const isLocal = player.id === localPlayerId;
+        const chat = player.activeChat;
+        const emote = player.activeEmote;
+        const statusSign = player.accessories?.statusSign?.trim();
+        const roleBadge =
+          player.role === 'host'
+            ? 'HOST'
+            : player.role === 'intern'
+              ? 'INTERN'
+              : null;
+
+        let chatBorder = '1px solid rgba(148, 163, 184, 0.32)';
+        let chatBg = 'rgba(10, 15, 29, 0.88)';
+        if (chat?.voteTag === 'agree') {
+          chatBorder = '1.5px solid rgba(34, 197, 94, 0.85)';
+          chatBg = 'rgba(6, 42, 24, 0.9)';
+        } else if (chat?.voteTag === 'disagree') {
+          chatBorder = '1.5px solid rgba(239, 68, 68, 0.85)';
+          chatBg = 'rgba(54, 12, 16, 0.9)';
+        }
+
+        return (
+          <div
+            key={player.id}
+            ref={(el) => {
+              if (el) {
+                nodeRefs.current.set(player.id, el);
+              } else {
+                nodeRefs.current.delete(player.id);
+              }
+            }}
+            style={{
+              position: 'absolute',
+              left: 0,
+              top: 0,
+              visibility: 'hidden',
+              opacity: 0,
+              willChange: 'transform, opacity',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              gap: '0.28rem',
+              paddingBottom: '6px',
+              userSelect: 'none',
+            }}
+          >
+            {/* Floating Pixel Art Emote Badge */}
+            {emote && (
+              <div
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  lineHeight: 1,
+                  padding: emote.magnified ? '0.32rem 0.42rem' : '0.22rem 0.34rem',
+                  borderRadius: '14px',
+                  background: 'rgba(15, 23, 42, 0.84)',
+                  border: emote.magnified
+                    ? '1.5px solid rgba(251, 191, 36, 0.8)'
+                    : '1px solid rgba(148, 163, 184, 0.3)',
+                  boxShadow: emote.magnified
+                    ? '0 0 18px rgba(251, 191, 36, 0.45)'
+                    : '0 6px 16px rgba(0,0,0,0.4)',
+                  animation: emote.magnified
+                    ? 'spiritEmoteMagnifiedBounce 0.75s ease-in-out infinite'
+                    : 'spiritEmoteBounce 1s ease-in-out infinite',
+                  transformOrigin: 'center bottom',
+                  marginBottom: emote.magnified ? '8px' : '2px',
+                }}
+              >
+                <img
+                  src={createPixelEmoteDataUrl(emote.id, emoteFrame)}
+                  alt={emote.id}
+                  style={{
+                    width: emote.magnified ? 46 : 30,
+                    height: emote.magnified ? 46 : 30,
+                    imageRendering: 'pixelated',
+                    objectFit: 'contain',
+                    display: 'block',
+                  }}
+                />
+              </div>
+            )}
+
+            {/* Crisp Chat Bubble */}
+            {chat && (
+              <div
+                key={`${player.id}-${chat.expiresAt}-${chat.text}`}
+                style={{
+                  maxWidth: '210px',
+                  padding: '0.34rem 0.62rem',
+                  borderRadius: '12px',
+                  background: chatBg,
+                  border: chatBorder,
+                  backdropFilter: 'blur(8px)',
+                  color: '#f8fafc',
+                  fontSize: '0.76rem',
+                  fontWeight: 500,
+                  lineHeight: 1.32,
+                  textAlign: 'center',
+                  wordBreak: 'break-word',
+                  boxShadow: '0 8px 22px rgba(0, 0, 0, 0.45)',
+                  animation: 'spiritBubblePopIn 180ms ease-out forwards',
+                }}
+              >
+                {chat.text}
+              </div>
+            )}
+
+            {/* Mini Status Sign Pill */}
+            {statusSign && (
+              <div
+                style={{
+                  maxWidth: '170px',
+                  padding: '0.14rem 0.45rem',
+                  borderRadius: '999px',
+                  background: 'rgba(30, 41, 59, 0.85)',
+                  border: '1px solid rgba(251, 191, 36, 0.35)',
+                  color: '#fde68a',
+                  fontSize: '0.64rem',
+                  fontWeight: 600,
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                }}
+              >
+                📌 {statusSign}
+              </div>
+            )}
+
+            {/* Compact Nametag Pill + Role Badge */}
+            <div
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.3rem',
+                padding: '0.18rem 0.52rem',
+                borderRadius: '999px',
+                background: isLocal
+                  ? 'rgba(14, 116, 144, 0.82)'
+                  : 'rgba(10, 15, 29, 0.78)',
+                border: isLocal
+                  ? '1px solid rgba(56, 189, 248, 0.7)'
+                  : '1px solid rgba(148, 163, 184, 0.24)',
+                backdropFilter: 'blur(8px)',
+                color: '#f8fafc',
+                fontSize: '0.7rem',
+                fontWeight: 700,
+                whiteSpace: 'nowrap',
+                boxShadow: '0 4px 12px rgba(0,0,0,0.35)',
+              }}
+            >
+              <span>{player.name}</span>
+              {roleBadge && (
+                <span
+                  style={{
+                    fontSize: '0.58rem',
+                    fontWeight: 800,
+                    padding: '0.06rem 0.32rem',
+                    borderRadius: '999px',
+                    background:
+                      player.role === 'host'
+                        ? 'rgba(251, 191, 36, 0.25)'
+                        : 'rgba(168, 85, 247, 0.25)',
+                    color: player.role === 'host' ? '#fde68a' : '#e9d5ff',
+                    letterSpacing: '0.04em',
+                  }}
+                >
+                  {roleBadge}
+                </span>
+              )}
+              {player.isBot && (
+                <span
+                  style={{
+                    fontSize: '0.56rem',
+                    fontWeight: 700,
+                    color: '#94a3b8',
+                  }}
+                >
+                  BOT
+                </span>
+              )}
+            </div>
+          </div>
+        );
+      })}
+
+      {/* Floating Click-to-Decline Contagion Pill for Local Player */}
+      {localPlayer?.pendingContagion && (
+        <div
+          style={{
+            position: 'fixed',
+            bottom: '92px',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            pointerEvents: 'auto',
+            zIndex: 35,
+            animation: 'spiritBubblePopIn 180ms ease-out forwards',
+          }}
+        >
+          <button
+            type="button"
+            data-testid="decline-contagion-pill"
+            onKeyDown={preventSpaceClick}
+            onClick={(e) => {
+              e.currentTarget.blur();
+              onDeclineContagion();
+            }}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.5rem',
+              padding: '0.48rem 0.95rem',
+              borderRadius: '999px',
+              background: 'linear-gradient(135deg, rgba(220, 38, 38, 0.9), rgba(234, 88, 12, 0.9))',
+              border: '1px solid rgba(254, 202, 202, 0.7)',
+              color: '#ffffff',
+              fontSize: '0.78rem',
+              fontWeight: 700,
+              cursor: 'pointer',
+              boxShadow: '0 10px 28px rgba(220, 38, 38, 0.45)',
+            }}
+          >
+            <img
+              src={createPixelEmoteDataUrl(localPlayer.pendingContagion.emoteId, emoteFrame)}
+              alt={localPlayer.pendingContagion.emoteId}
+              style={{
+                width: 22,
+                height: 22,
+                imageRendering: 'pixelated',
+                objectFit: 'contain',
+                display: 'block',
+              }}
+            />
+            <span>{t.hud.dominoIncoming}</span>
+            <span
+              style={{
+                padding: '0.16rem 0.48rem',
+                borderRadius: '999px',
+                background: 'rgba(255, 255, 255, 0.22)',
+                fontSize: '0.72rem',
+              }}
+            >
+              {t.hud.declineDomino}
+            </span>
+          </button>
+        </div>
+      )}
+
+      {/* Non-intrusive Combine Offer Toast(s) targeting Local Player */}
+      {incomingCombineOffers.length > 0 && (
+        <div
+          style={{
+            position: 'fixed',
+            bottom: localPlayer?.pendingContagion ? '142px' : '92px',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '0.4rem',
+            pointerEvents: 'auto',
+            zIndex: 36,
+          }}
+        >
+          {incomingCombineOffers.map((offer) => (
+            <div
+              key={offer.id}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.6rem',
+                padding: '0.48rem 0.85rem',
+                borderRadius: '999px',
+                background: 'rgba(15, 23, 42, 0.9)',
+                border: '1px solid rgba(192, 132, 252, 0.65)',
+                backdropFilter: 'blur(12px)',
+                color: '#f8fafc',
+                fontSize: '0.78rem',
+                boxShadow: '0 10px 28px rgba(88, 28, 135, 0.45)',
+                animation: 'spiritBubblePopIn 180ms ease-out forwards',
+              }}
+            >
+              <span>
+                ✨ <strong>{offer.fromName}</strong> {t.hud.combineInvite}{' '}
+                <strong style={{ color: '#e9d5ff' }}>
+                  {t.options.combineForms[offer.formId]}
+                </strong>
+              </span>
+              <button
+                type="button"
+                data-testid={`accept-combine-${offer.id}`}
+                onKeyDown={preventSpaceClick}
+                onClick={(e) => {
+                  e.currentTarget.blur();
+                  onAcceptCombine(offer.id);
+                }}
+                style={{
+                  padding: '0.26rem 0.68rem',
+                  borderRadius: '999px',
+                  border: '1px solid rgba(216, 180, 254, 0.8)',
+                  background: 'linear-gradient(135deg, #9333ea, #ec4899)',
+                  color: '#ffffff',
+                  fontSize: '0.72rem',
+                  fontWeight: 800,
+                  cursor: 'pointer',
+                }}
+              >
+                {t.hud.acceptCombine}
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+});

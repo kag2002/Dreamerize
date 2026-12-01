@@ -123,7 +123,7 @@ export interface AudioConfig {
   };
 }
 
-export type CameraMode = 'first_person' | 'auto_wander';
+export type CameraMode = 'first_person' | 'auto_wander' | 'third_person';
 
 export interface ICameraController<TSpace = any> {
   readonly mode: CameraMode;

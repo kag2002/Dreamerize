@@ -31,6 +31,11 @@ export class CameraController implements ICameraController<ISpace> {
   private cinematicMode: boolean = false;
   private wanderVerticalHoldTime: number = 0;
   private wanderVerticalBoost: number = 1.0;
+  private thirdPersonTarget: THREE.Vector3 | null = null;
+  private thirdPersonYaw = 0;
+  private thirdPersonPitch = 0.28;
+  private thirdPersonDist = 9.5;
+  private readonly thirdPersonDesiredPos = new THREE.Vector3();
   public readonly autoPanSpeed: number = 0.35;
   public defaultTransitionDuration: number;
   public onModeChange?: (mode: CameraMode) => void;
@@ -55,7 +60,8 @@ export class CameraController implements ICameraController<ISpace> {
 
     // Ensure camera rotation order prevents Gimbal Lock
     this.camera.rotation.order = 'YXZ';
-    this.fpvController.touchFullZoneLook = this.currentMode === 'auto_wander';
+    this.fpvController.touchFullZoneLook =
+      this.currentMode === 'auto_wander' || this.currentMode === 'third_person';
 
     this.fpvController.onLookInput = (dx, dy, _source, sensitivity) => {
       if (this.transitionCoordinator.isActive()) {
@@ -63,6 +69,14 @@ export class CameraController implements ICameraController<ISpace> {
       }
       if (this.currentMode === 'auto_wander') {
         this.wanderController.applyLookDelta(dx, dy, sensitivity);
+        return true;
+      }
+      if (this.currentMode === 'third_person') {
+        this.thirdPersonYaw -= dx * sensitivity;
+        this.thirdPersonPitch = Math.max(
+          -0.45,
+          Math.min(1.15, this.thirdPersonPitch + dy * sensitivity)
+        );
         return true;
       }
       return false;
@@ -198,6 +212,100 @@ export class CameraController implements ICameraController<ISpace> {
     return this.fpvController.getTargetFov();
   }
 
+  public setFollowTarget(target: THREE.Vector3 | null): void {
+    if (!target) {
+      this.thirdPersonTarget = null;
+      return;
+    }
+    if (!this.thirdPersonTarget) {
+      this.thirdPersonTarget = target.clone();
+    } else {
+      this.thirdPersonTarget.copy(target);
+    }
+  }
+
+  public getThirdPersonYaw(): number {
+    return this.thirdPersonYaw;
+  }
+
+  public zoomThirdPerson(delta: number): void {
+    if (!Number.isFinite(delta) || delta === 0) return;
+    this.thirdPersonDist = Math.max(4.0, Math.min(22.0, this.thirdPersonDist + delta));
+  }
+
+  private computeThirdPersonDesiredPosition(
+    target: THREE.Vector3,
+    out: THREE.Vector3,
+    space?: ISpace
+  ): THREE.Vector3 {
+    const horizDist = this.thirdPersonDist * Math.cos(this.thirdPersonPitch);
+    const vertOffset = this.thirdPersonDist * Math.sin(this.thirdPersonPitch);
+    const pivotY = target.y + 1.4;
+
+    out.set(
+      target.x + Math.sin(this.thirdPersonYaw) * horizDist,
+      pivotY + vertOffset,
+      target.z + Math.cos(this.thirdPersonYaw) * horizDist
+    );
+
+    if (space && typeof space.getGroundHeight === 'function') {
+      const groundAtCam = space.getGroundHeight(out.x, out.z);
+      if (Number.isFinite(groundAtCam)) {
+        out.y = Math.max(out.y, groundAtCam + 0.8);
+      }
+    }
+
+    return out;
+  }
+
+  private computeThirdPersonPose(target: THREE.Vector3, space?: ISpace): CameraPose {
+    const pos = this.computeThirdPersonDesiredPosition(target, new THREE.Vector3(), space);
+
+    const lookY = target.y + 1.4;
+    const dx = target.x - pos.x;
+    const dy = lookY - pos.y;
+    const dz = target.z - pos.z;
+    const h = Math.hypot(dx, dz);
+    const yaw = h > 1e-4 ? Math.atan2(-dx, -dz) : this.thirdPersonYaw;
+    const pitch = h > 1e-4 ? Math.atan2(dy, h) : 0;
+
+    return { position: pos, yaw, pitch, roll: 0 };
+  }
+
+  private updateThirdPersonCamera(dt: number, space?: ISpace, snap = false): void {
+    const target = this.thirdPersonTarget;
+    if (!target) return;
+
+    this.computeThirdPersonDesiredPosition(target, this.thirdPersonDesiredPos, space);
+
+    if (snap) {
+      this.camera.position.copy(this.thirdPersonDesiredPos);
+    } else {
+      const damp = 1 - Math.exp(-10.0 * Math.max(0.001, dt));
+      this.camera.position.lerp(this.thirdPersonDesiredPos, damp);
+    }
+
+    if (space && typeof space.getGroundHeight === 'function') {
+      const groundAtActual = space.getGroundHeight(this.camera.position.x, this.camera.position.z);
+      if (Number.isFinite(groundAtActual)) {
+        this.camera.position.y = Math.max(this.camera.position.y, groundAtActual + 0.8);
+      }
+    }
+
+    const lookY = target.y + 1.4;
+    const dx = target.x - this.camera.position.x;
+    const dy = lookY - this.camera.position.y;
+    const dz = target.z - this.camera.position.z;
+    const h = Math.hypot(dx, dz);
+    const lookYaw = h > 1e-4 ? Math.atan2(-dx, -dz) : this.thirdPersonYaw;
+    const lookPitch = Math.max(
+      this.fpvController.minPitch,
+      Math.min(this.fpvController.maxPitch, h > 1e-4 ? Math.atan2(dy, h) : 0)
+    );
+
+    this.camera.rotation.set(lookPitch, lookYaw, 0, 'YXZ');
+  }
+
   /**
    * Instantly teleports the camera to `position` oriented dead-center toward `lookAt`
    * using exact YXZ Euler angles (zero roll) and cleanly syncs both FPV and Wander controllers
@@ -217,7 +325,7 @@ export class CameraController implements ICameraController<ISpace> {
       this.setAutoPan360(false);
     }
 
-    if (options?.switchToFirstPerson && this.currentMode === 'auto_wander') {
+    if (options?.switchToFirstPerson && this.currentMode !== 'first_person') {
       if (this.cinematicMode) {
         this.setCinematicMode(false);
       }
@@ -254,6 +362,7 @@ export class CameraController implements ICameraController<ISpace> {
     this.camera.rotation.set(clampedPitch, yaw, 0, 'YXZ');
     this.camera.updateMatrixWorld(true);
 
+    this.thirdPersonYaw = yaw;
     this.fpvController.clearMotionAndLookState();
     this.fpvController.resetElevationOffset();
     this.fpvController.setOrientation(yaw, clampedPitch);
@@ -279,6 +388,12 @@ export class CameraController implements ICameraController<ISpace> {
     const dy = e.movementY ?? 0;
     if (this.currentMode === 'auto_wander') {
       this.wanderController.applyLookDelta(dx, dy, this.fpvController.mouseSensitivity);
+    } else if (this.currentMode === 'third_person') {
+      this.thirdPersonYaw -= dx * this.fpvController.mouseSensitivity;
+      this.thirdPersonPitch = Math.max(
+        -0.45,
+        Math.min(1.15, this.thirdPersonPitch + dy * this.fpvController.mouseSensitivity)
+      );
     } else {
       this.fpvController.applyMouseDelta(dx, dy);
     }
@@ -292,6 +407,8 @@ export class CameraController implements ICameraController<ISpace> {
       );
       this.wanderController.resetLookOffset();
       this.wanderController.setState({ pitch: clamped });
+    } else if (this.currentMode === 'third_person') {
+      this.thirdPersonPitch = Math.max(-0.45, Math.min(1.15, pitch));
     } else {
       this.fpvController.setOrientation(this.fpvController.getYaw(), pitch);
     }
@@ -299,7 +416,7 @@ export class CameraController implements ICameraController<ISpace> {
 
   /**
    * Switches camera mode with a seamless quintic smootherstep transition.
-   * @param targetMode 'first_person' | 'auto_wander'
+   * @param targetMode 'first_person' | 'auto_wander' | 'third_person'
    * @param duration Transition duration in seconds (default 2.0s)
    */
   public setMode(targetMode: CameraMode, duration: number = this.defaultTransitionDuration): void {
@@ -311,10 +428,16 @@ export class CameraController implements ICameraController<ISpace> {
       return;
     }
 
+    const previousMode = this.currentMode;
     this.fpvController.setVerticalInput(0);
     this.wanderVerticalHoldTime = 0;
     this.wanderVerticalBoost = 1.0;
-    this.fpvController.touchFullZoneLook = targetMode === 'auto_wander';
+    this.fpvController.touchFullZoneLook =
+      targetMode === 'auto_wander' || targetMode === 'third_person';
+
+    if (targetMode === 'third_person' && previousMode !== 'third_person') {
+      this.thirdPersonYaw = this.camera.rotation.y;
+    }
 
     if (duration <= 0) {
       // Immediate switch without transition
@@ -322,10 +445,13 @@ export class CameraController implements ICameraController<ISpace> {
       this.currentMode = targetMode;
       this.targetMode = null;
       this.wanderController.resetLookOffset();
+      this.fpvController.unlock();
+      this.fpvController.clearMotionAndLookState();
       if (targetMode === 'first_person') {
         this.fpvController.syncFromCamera();
+      } else if (targetMode === 'third_person') {
+        this.updateThirdPersonCamera(1.0, undefined, true);
       } else {
-        this.fpvController.unlock();
         this.wanderController.syncFromCamera();
       }
       this.onModeChange?.(targetMode);
@@ -346,8 +472,9 @@ export class CameraController implements ICameraController<ISpace> {
     let toPose: CameraPose;
 
     if (targetMode === 'auto_wander') {
-      // Transition from FPV -> Auto Wander
+      // Transition -> Auto Wander
       this.fpvController.unlock();
+      this.fpvController.clearMotionAndLookState();
       this.wanderController.resetLookOffset();
 
       // Raise camera to cruising altitude above ground and glide forward smoothly
@@ -370,8 +497,28 @@ export class CameraController implements ICameraController<ISpace> {
         pitch: 0,
         roll: 0
       });
+    } else if (targetMode === 'third_person') {
+      // Transition -> Third Person orbit behind target
+      this.fpvController.unlock();
+      this.fpvController.clearMotionAndLookState();
+      this.wanderController.resetLookOffset();
+
+      if (this.thirdPersonTarget) {
+        toPose = this.computeThirdPersonPose(this.thirdPersonTarget);
+      } else {
+        const backX = this.camera.position.x + Math.sin(this.thirdPersonYaw) * this.thirdPersonDist;
+        const backZ = this.camera.position.z + Math.cos(this.thirdPersonYaw) * this.thirdPersonDist;
+        toPose = {
+          position: new THREE.Vector3(backX, this.camera.position.y + 2.2, backZ),
+          yaw: this.thirdPersonYaw,
+          pitch: -0.2,
+          roll: 0
+        };
+      }
     } else {
-      // Transition from Auto Wander -> FPV
+      // Transition -> FPV
+      this.fpvController.unlock();
+      this.fpvController.clearMotionAndLookState();
       this.wanderController.resetLookOffset();
       const currentX = this.camera.position.x;
       const currentZ = this.camera.position.z;
@@ -388,10 +535,12 @@ export class CameraController implements ICameraController<ISpace> {
       this.currentMode = targetMode;
       this.targetMode = null;
       this.wanderController.resetLookOffset();
+      this.fpvController.unlock();
+      this.fpvController.clearMotionAndLookState();
 
       if (targetMode === 'first_person') {
         this.fpvController.syncFromCamera();
-      } else {
+      } else if (targetMode === 'auto_wander') {
         this.wanderController.syncFromCamera();
       }
     });
@@ -423,6 +572,12 @@ export class CameraController implements ICameraController<ISpace> {
         this.fpvController.applyYawDelta(-this.autoPanSpeed * dt);
       }
       this.fpvController.update(deltaTime, space);
+    } else if (this.currentMode === 'third_person') {
+      this.fpvController.updateFov(deltaTime);
+      if (this.autoPanActive && dt > 0) {
+        this.thirdPersonYaw -= this.autoPanSpeed * dt;
+      }
+      this.updateThirdPersonCamera(dt, space);
     } else {
       this.fpvController.updateFov(deltaTime);
       const verticalDir = this.fpvController.getVerticalDirection();
@@ -477,6 +632,7 @@ export class CameraController implements ICameraController<ISpace> {
     this.cinematicMode = false;
     this.wanderVerticalHoldTime = 0;
     this.wanderVerticalBoost = 1.0;
+    this.thirdPersonTarget = null;
     this.transitionCoordinator.cancel();
     this.onLockChange = undefined;
     this.onDragChange = undefined;

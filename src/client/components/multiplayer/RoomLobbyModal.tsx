@@ -1,0 +1,882 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  Globe,
+  KeyRound,
+  Lock,
+  Play,
+  Plus,
+  RefreshCw,
+  Sparkles,
+  Users,
+  X,
+} from 'lucide-react';
+import {
+  getCharacterById,
+  PIXEL_CHARACTERS,
+} from '../../../shared/data/pixelCharacters';
+import { ROOM_DICTIONARY } from '../../../shared/i18n/roomI18n';
+import type {
+  CharacterCategory,
+  CharacterId,
+  Locale,
+  PlayerRole,
+  RoomSummary,
+} from '../../../shared/types/multiplayer';
+import { createCharacterPreviewDataUrl } from '../../scene/avatars/PixelSpriteBakery';
+
+export interface RoomLobbyJoinPayload {
+  mode: 'public' | 'private_create' | 'private_join';
+  roomCode?: string;
+  name: string;
+  role: PlayerRole;
+  characterId: CharacterId;
+}
+
+export interface RoomLobbyModalProps {
+  isOpen: boolean;
+  locale: Locale;
+  onLocaleChange: (locale: Locale) => void;
+  publicRooms: RoomSummary[];
+  initialName?: string;
+  initialRole?: PlayerRole;
+  initialCharacterId?: CharacterId;
+  isInRoom?: boolean;
+  onClose: () => void;
+  onJoinRoom: (payload: RoomLobbyJoinPayload) => void;
+  onSwitchCharacterOnly?: (characterId: CharacterId) => void;
+  onRefreshRooms?: () => void;
+}
+
+type CategoryFilter = 'all' | CharacterCategory;
+
+const CATEGORIES: CategoryFilter[] = ['all', 'meme', 'mythic', 'animal', 'elemental'];
+const ROLES: PlayerRole[] = ['host', 'member', 'intern'];
+
+export const RoomLobbyModal: React.FC<RoomLobbyModalProps> = ({
+  isOpen,
+  locale,
+  onLocaleChange,
+  publicRooms,
+  initialName = '',
+  initialRole = 'member',
+  initialCharacterId = 'meo-huh',
+  isInRoom = false,
+  onClose,
+  onJoinRoom,
+  onSwitchCharacterOnly,
+  onRefreshRooms,
+}) => {
+  const t = ROOM_DICTIONARY[locale];
+  const [activeTab, setActiveTab] = useState<'public' | 'private'>('public');
+  const [name, setName] = useState<string>(initialName || 'Spirit_Guest');
+  const [role, setRole] = useState<PlayerRole>(initialRole);
+  const [roomCodeInput, setRoomCodeInput] = useState<string>('');
+  const [selectedCharId, setSelectedCharId] = useState<CharacterId>(initialCharacterId);
+  const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('all');
+  const [previewAction, setPreviewAction] = useState<boolean>(false);
+  const [frameIndex, setFrameIndex] = useState<number>(0);
+
+  useEffect(() => {
+    if (initialName) setName(initialName);
+  }, [initialName]);
+
+  useEffect(() => {
+    setRole(initialRole);
+  }, [initialRole]);
+
+  useEffect(() => {
+    setSelectedCharId(initialCharacterId);
+  }, [initialCharacterId]);
+
+  // 4 FPS pixel animation ticker for the live preview card
+  useEffect(() => {
+    if (!isOpen) return;
+    const timer = window.setInterval(() => {
+      setFrameIndex((prev) => (prev + 1) % 4);
+    }, 250);
+    return () => window.clearInterval(timer);
+  }, [isOpen]);
+
+  const filteredCharacters = useMemo(() => {
+    if (categoryFilter === 'all') return PIXEL_CHARACTERS;
+    return PIXEL_CHARACTERS.filter((c) => c.category === categoryFilter);
+  }, [categoryFilter]);
+
+  const previewUrl = useMemo(
+    () => createCharacterPreviewDataUrl(selectedCharId, previewAction, frameIndex),
+    [selectedCharId, previewAction, frameIndex]
+  );
+
+  // Static frame previews cached per modal open for snappy 12-grid rendering
+  const gridThumbnails = useMemo(() => {
+    const map = new Map<CharacterId, string>();
+    for (const c of PIXEL_CHARACTERS) {
+      map.set(c.id, createCharacterPreviewDataUrl(c.id, false, 0));
+    }
+    return map;
+  }, []);
+
+  if (!isOpen) return null;
+
+  const selectedSpec = getCharacterById(selectedCharId);
+  const selectedText = t.characters[selectedCharId];
+  const resolvedName = name.trim() || 'Spirit_Guest';
+
+  const handleJoinPublic = (roomCode?: string) => {
+    onJoinRoom({
+      mode: 'public',
+      roomCode,
+      name: resolvedName,
+      role,
+      characterId: selectedCharId,
+    });
+  };
+
+  const handleCreatePrivate = () => {
+    onJoinRoom({
+      mode: 'private_create',
+      name: resolvedName,
+      role,
+      characterId: selectedCharId,
+    });
+  };
+
+  const handleJoinPrivateCode = (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    const cleaned = roomCodeInput.trim().toUpperCase();
+    if (!cleaned) {
+      handleCreatePrivate();
+      return;
+    }
+    onJoinRoom({
+      mode: 'private_join',
+      roomCode: cleaned,
+      name: resolvedName,
+      role,
+      characterId: selectedCharId,
+    });
+  };
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={t.lobby.title}
+      onClick={onClose}
+      onKeyDown={(e) => e.stopPropagation()}
+      style={{
+        position: 'fixed',
+        inset: 0,
+        zIndex: 120,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: '1rem',
+        background: 'rgba(2, 6, 23, 0.78)',
+        backdropFilter: 'blur(14px)',
+      }}
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        style={{
+          width: '100%',
+          maxWidth: '940px',
+          maxHeight: '92vh',
+          overflowY: 'auto',
+          borderRadius: '22px',
+          background: 'linear-gradient(155deg, rgba(15, 23, 42, 0.94), rgba(6, 10, 24, 0.96))',
+          border: '1px solid rgba(148, 163, 184, 0.24)',
+          boxShadow: '0 28px 80px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255,255,255,0.08)',
+          color: '#f8fafc',
+          padding: '1.35rem 1.5rem',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '1.1rem',
+        }}
+      >
+        {/* Top Bar */}
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'flex-start',
+            justifyContent: 'space-between',
+            gap: '1rem',
+            borderBottom: '1px solid rgba(148, 163, 184, 0.14)',
+            paddingBottom: '0.9rem',
+          }}
+        >
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
+              <span
+                style={{
+                  width: '30px',
+                  height: '30px',
+                  borderRadius: '10px',
+                  background: 'linear-gradient(135deg, rgba(56, 189, 248, 0.25), rgba(168, 85, 247, 0.28))',
+                  border: '1px solid rgba(125, 211, 252, 0.35)',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  color: '#7dd3fc',
+                }}
+              >
+                <Sparkles size={16} />
+              </span>
+              <h2 style={{ margin: 0, fontSize: '1.22rem', fontWeight: 700, letterSpacing: '-0.02em' }}>
+                {t.lobby.title}
+              </h2>
+            </div>
+            <p style={{ margin: '0.32rem 0 0', fontSize: '0.82rem', color: '#94a3b8' }}>
+              {t.lobby.subtitle}
+            </p>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <button
+              type="button"
+              data-testid="lobby-locale-toggle"
+              onClick={() => onLocaleChange(locale === 'en' ? 'vi' : 'en')}
+              style={{
+                padding: '0.38rem 0.68rem',
+                borderRadius: '999px',
+                border: '1px solid rgba(148, 163, 184, 0.28)',
+                background: 'rgba(255, 255, 255, 0.06)',
+                color: '#e2e8f0',
+                fontSize: '0.76rem',
+                fontWeight: 700,
+                cursor: 'pointer',
+                letterSpacing: '0.04em',
+              }}
+            >
+              {locale === 'en' ? 'EN | vi' : 'en | VI'}
+            </button>
+            <button
+              type="button"
+              aria-label={t.lobby.close}
+              onClick={onClose}
+              style={{
+                width: '32px',
+                height: '32px',
+                borderRadius: '10px',
+                border: '1px solid rgba(148, 163, 184, 0.22)',
+                background: 'rgba(255, 255, 255, 0.05)',
+                color: '#cbd5e1',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: 'pointer',
+              }}
+            >
+              <X size={16} />
+            </button>
+          </div>
+        </div>
+
+        {/* Main 2-column grid */}
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'minmax(290px, 1fr) minmax(320px, 1.35fr)',
+            gap: '1.2rem',
+            alignItems: 'start',
+          }}
+        >
+          {/* Left Column: Identity, Tabs & Preview Card */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
+            {/* Name & Role */}
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: '1.15fr 1fr',
+                gap: '0.6rem',
+              }}
+            >
+              <div>
+                <label
+                  htmlFor="lobby-display-name"
+                  style={{
+                    display: 'block',
+                    fontSize: '0.72rem',
+                    fontWeight: 600,
+                    color: '#94a3b8',
+                    marginBottom: '0.3rem',
+                  }}
+                >
+                  {t.lobby.displayName}
+                </label>
+                <input
+                  id="lobby-display-name"
+                  type="text"
+                  maxLength={20}
+                  value={name}
+                  placeholder={t.lobby.displayNamePlaceholder}
+                  onChange={(e) => setName(e.target.value)}
+                  style={{
+                    width: '100%',
+                    padding: '0.52rem 0.72rem',
+                    borderRadius: '10px',
+                    border: '1px solid rgba(148, 163, 184, 0.25)',
+                    background: 'rgba(15, 23, 42, 0.85)',
+                    color: '#f8fafc',
+                    fontSize: '0.84rem',
+                    outline: 'none',
+                  }}
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="lobby-role-select"
+                  style={{
+                    display: 'block',
+                    fontSize: '0.72rem',
+                    fontWeight: 600,
+                    color: '#94a3b8',
+                    marginBottom: '0.3rem',
+                  }}
+                >
+                  {t.lobby.roleLabel}
+                </label>
+                <select
+                  id="lobby-role-select"
+                  value={role}
+                  onChange={(e) => setRole(e.target.value as PlayerRole)}
+                  style={{
+                    width: '100%',
+                    padding: '0.52rem 0.6rem',
+                    borderRadius: '10px',
+                    border: '1px solid rgba(148, 163, 184, 0.25)',
+                    background: 'rgba(15, 23, 42, 0.92)',
+                    color: '#f8fafc',
+                    fontSize: '0.82rem',
+                    outline: 'none',
+                    cursor: 'pointer',
+                  }}
+                >
+                  {ROLES.map((r) => (
+                    <option key={r} value={r}>
+                      {t.lobby.roles[r]}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {/* Live Animated Pixel Preview Card */}
+            <div
+              style={{
+                borderRadius: '16px',
+                padding: '0.85rem 0.95rem',
+                background: `radial-gradient(circle at 20% 20%, ${selectedSpec.accentColor}26, rgba(15, 23, 42, 0.72))`,
+                border: `1px solid ${selectedSpec.accentColor}55`,
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.9rem',
+              }}
+            >
+              <div
+                style={{
+                  width: '84px',
+                  height: '84px',
+                  flexShrink: 0,
+                  borderRadius: '14px',
+                  background: 'rgba(2, 6, 23, 0.65)',
+                  border: '1px solid rgba(255, 255, 255, 0.12)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  position: 'relative',
+                }}
+              >
+                <img
+                  src={previewUrl}
+                  alt={selectedText.name}
+                  width={64}
+                  height={64}
+                  style={{
+                    width: '64px',
+                    height: '64px',
+                    imageRendering: 'pixelated',
+                    objectFit: 'contain',
+                  }}
+                />
+              </div>
+
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+                  <span style={{ fontSize: '0.96rem', fontWeight: 700, color: '#f8fafc' }}>
+                    {selectedText.name}
+                  </span>
+                  <span
+                    style={{
+                      fontSize: '0.66rem',
+                      fontWeight: 700,
+                      padding: '0.15rem 0.45rem',
+                      borderRadius: '999px',
+                      background: `${selectedSpec.accentColor}24`,
+                      border: `1px solid ${selectedSpec.accentColor}66`,
+                      color: '#f8fafc',
+                    }}
+                  >
+                    {selectedText.actionName}
+                  </span>
+                </div>
+                <p style={{ margin: '0.25rem 0 0.55rem', fontSize: '0.75rem', color: '#cbd5e1', lineHeight: 1.35 }}>
+                  {selectedText.tagline}
+                </p>
+
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    onClick={() => setPreviewAction(false)}
+                    style={{
+                      padding: '0.26rem 0.56rem',
+                      borderRadius: '8px',
+                      border: !previewAction
+                        ? '1px solid rgba(125, 211, 252, 0.7)'
+                        : '1px solid rgba(148, 163, 184, 0.22)',
+                      background: !previewAction ? 'rgba(56, 189, 248, 0.2)' : 'rgba(255, 255, 255, 0.05)',
+                      color: !previewAction ? '#bae6fd' : '#cbd5e1',
+                      fontSize: '0.72rem',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {t.lobby.previewIdle}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPreviewAction(true)}
+                    style={{
+                      padding: '0.26rem 0.56rem',
+                      borderRadius: '8px',
+                      border: previewAction
+                        ? '1px solid rgba(251, 191, 36, 0.75)'
+                        : '1px solid rgba(148, 163, 184, 0.22)',
+                      background: previewAction ? 'rgba(251, 191, 36, 0.22)' : 'rgba(255, 255, 255, 0.05)',
+                      color: previewAction ? '#fde68a' : '#cbd5e1',
+                      fontSize: '0.72rem',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '0.28rem',
+                    }}
+                  >
+                    <Play size={11} />
+                    {t.lobby.previewAction}
+                  </button>
+
+                  {isInRoom && onSwitchCharacterOnly && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onSwitchCharacterOnly(selectedCharId);
+                        onClose();
+                      }}
+                      style={{
+                        marginLeft: 'auto',
+                        padding: '0.28rem 0.65rem',
+                        borderRadius: '8px',
+                        border: '1px solid rgba(52, 211, 153, 0.65)',
+                        background: 'rgba(16, 185, 129, 0.24)',
+                        color: '#a7f3d0',
+                        fontSize: '0.72rem',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {t.hud.switchSpirit}
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Room Mode Tabs */}
+            <div
+              style={{
+                borderRadius: '16px',
+                background: 'rgba(15, 23, 42, 0.62)',
+                border: '1px solid rgba(148, 163, 184, 0.18)',
+                padding: '0.85rem',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '0.75rem',
+              }}
+            >
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.4rem' }}>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('public')}
+                  style={{
+                    padding: '0.48rem 0.65rem',
+                    borderRadius: '10px',
+                    border:
+                      activeTab === 'public'
+                        ? '1px solid rgba(56, 189, 248, 0.65)'
+                        : '1px solid rgba(148, 163, 184, 0.16)',
+                    background:
+                      activeTab === 'public'
+                        ? 'rgba(56, 189, 248, 0.2)'
+                        : 'rgba(255, 255, 255, 0.03)',
+                    color: activeTab === 'public' ? '#bae6fd' : '#94a3b8',
+                    fontSize: '0.78rem',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '0.35rem',
+                  }}
+                >
+                  <Globe size={14} />
+                  {t.lobby.tabPublic}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('private')}
+                  style={{
+                    padding: '0.48rem 0.65rem',
+                    borderRadius: '10px',
+                    border:
+                      activeTab === 'private'
+                        ? '1px solid rgba(192, 132, 252, 0.65)'
+                        : '1px solid rgba(148, 163, 184, 0.16)',
+                    background:
+                      activeTab === 'private'
+                        ? 'rgba(168, 85, 247, 0.2)'
+                        : 'rgba(255, 255, 255, 0.03)',
+                    color: activeTab === 'private' ? '#e9d5ff' : '#94a3b8',
+                    fontSize: '0.78rem',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '0.35rem',
+                  }}
+                >
+                  <Lock size={14} />
+                  {t.lobby.tabPrivate}
+                </button>
+              </div>
+
+              {activeTab === 'public' ? (
+                <>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <span style={{ fontSize: '0.72rem', fontWeight: 600, color: '#94a3b8' }}>
+                      {t.lobby.activePublicRooms}
+                    </span>
+                    {onRefreshRooms && (
+                      <button
+                        type="button"
+                        onClick={onRefreshRooms}
+                        title="Refresh"
+                        style={{
+                          background: 'transparent',
+                          border: 'none',
+                          color: '#7dd3fc',
+                          cursor: 'pointer',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          padding: '0.15rem',
+                        }}
+                      >
+                        <RefreshCw size={13} />
+                      </button>
+                    )}
+                  </div>
+
+                  <div
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '0.4rem',
+                      maxHeight: '132px',
+                      overflowY: 'auto',
+                    }}
+                  >
+                    {publicRooms.length === 0 ? (
+                      <div
+                        style={{
+                          fontSize: '0.76rem',
+                          color: '#94a3b8',
+                          padding: '0.6rem 0.7rem',
+                          borderRadius: '10px',
+                          background: 'rgba(2, 6, 23, 0.45)',
+                          border: '1px dashed rgba(148, 163, 184, 0.2)',
+                        }}
+                      >
+                        {t.lobby.noPublicRooms}
+                      </div>
+                    ) : (
+                      publicRooms.map((room) => (
+                        <div
+                          key={room.roomCode}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            padding: '0.45rem 0.65rem',
+                            borderRadius: '10px',
+                            background: 'rgba(2, 6, 23, 0.55)',
+                            border: '1px solid rgba(148, 163, 184, 0.18)',
+                          }}
+                        >
+                          <div>
+                            <div style={{ fontSize: '0.8rem', fontWeight: 700, color: '#f8fafc' }}>
+                              #{room.roomCode}
+                            </div>
+                            <div
+                              style={{
+                                fontSize: '0.68rem',
+                                color: '#94a3b8',
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '0.4rem',
+                              }}
+                            >
+                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.2rem' }}>
+                                <Users size={11} />
+                                {room.playerCount}/{room.maxPlayers} {t.lobby.playersOnline}
+                              </span>
+                              <span>• Vibe {room.vibeScore}</span>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleJoinPublic(room.roomCode)}
+                            style={{
+                              padding: '0.32rem 0.72rem',
+                              borderRadius: '8px',
+                              border: '1px solid rgba(56, 189, 248, 0.5)',
+                              background: 'rgba(56, 189, 248, 0.22)',
+                              color: '#bae6fd',
+                              fontSize: '0.74rem',
+                              fontWeight: 700,
+                              cursor: 'pointer',
+                            }}
+                          >
+                            {t.lobby.enterRoom}
+                          </button>
+                        </div>
+                      ))
+                    )}
+                  </div>
+
+                  <button
+                    type="button"
+                    data-testid="lobby-quick-join-btn"
+                    onClick={() => handleJoinPublic()}
+                    style={{
+                      width: '100%',
+                      padding: '0.66rem 0.9rem',
+                      borderRadius: '12px',
+                      border: '1px solid rgba(56, 189, 248, 0.6)',
+                      background: 'linear-gradient(135deg, rgba(14, 165, 233, 0.85), rgba(99, 102, 241, 0.85))',
+                      color: '#ffffff',
+                      fontSize: '0.86rem',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      boxShadow: '0 8px 24px rgba(14, 165, 233, 0.28)',
+                    }}
+                  >
+                    {t.lobby.joinPublicRoom}
+                  </button>
+                </>
+              ) : (
+                <form
+                  onSubmit={handleJoinPrivateCode}
+                  style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}
+                >
+                  <label
+                    htmlFor="lobby-room-code"
+                    style={{ fontSize: '0.72rem', fontWeight: 600, color: '#94a3b8' }}
+                  >
+                    {t.lobby.roomCodeLabel}
+                  </label>
+                  <input
+                    id="lobby-room-code"
+                    type="text"
+                    maxLength={16}
+                    value={roomCodeInput}
+                    placeholder={t.lobby.roomCodePlaceholder}
+                    onChange={(e) => setRoomCodeInput(e.target.value.toUpperCase())}
+                    style={{
+                      width: '100%',
+                      padding: '0.56rem 0.75rem',
+                      borderRadius: '10px',
+                      border: '1px solid rgba(192, 132, 252, 0.35)',
+                      background: 'rgba(2, 6, 23, 0.72)',
+                      color: '#f8fafc',
+                      fontSize: '0.88rem',
+                      fontWeight: 700,
+                      letterSpacing: '0.08em',
+                      outline: 'none',
+                    }}
+                  />
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
+                    <button
+                      type="submit"
+                      style={{
+                        padding: '0.58rem 0.7rem',
+                        borderRadius: '10px',
+                        border: '1px solid rgba(192, 132, 252, 0.6)',
+                        background: 'rgba(168, 85, 247, 0.3)',
+                        color: '#f3e8ff',
+                        fontSize: '0.78rem',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: '0.35rem',
+                      }}
+                    >
+                      <KeyRound size={14} />
+                      {t.lobby.joinByCode}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleCreatePrivate}
+                      style={{
+                        padding: '0.58rem 0.7rem',
+                        borderRadius: '10px',
+                        border: '1px solid rgba(52, 211, 153, 0.55)',
+                        background: 'rgba(16, 185, 129, 0.24)',
+                        color: '#d1fae5',
+                        fontSize: '0.78rem',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: '0.35rem',
+                      }}
+                    >
+                      <Plus size={14} />
+                      {t.lobby.createNewRoom}
+                    </button>
+                  </div>
+                </form>
+              )}
+            </div>
+          </div>
+
+          {/* Right Column: 12-Character Pixel Grid + Category Filter */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.7rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.45rem' }}>
+              <span style={{ fontSize: '0.82rem', fontWeight: 700, color: '#e2e8f0' }}>
+                {t.lobby.chooseSpirit}
+              </span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', flexWrap: 'wrap' }}>
+                {CATEGORIES.map((cat) => {
+                  const active = categoryFilter === cat;
+                  return (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setCategoryFilter(cat)}
+                      style={{
+                        padding: '0.26rem 0.55rem',
+                        borderRadius: '999px',
+                        border: active
+                          ? '1px solid rgba(56, 189, 248, 0.65)'
+                          : '1px solid rgba(148, 163, 184, 0.2)',
+                        background: active ? 'rgba(56, 189, 248, 0.22)' : 'rgba(255, 255, 255, 0.04)',
+                        color: active ? '#bae6fd' : '#94a3b8',
+                        fontSize: '0.7rem',
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {t.lobby.categories[cat]}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+                gap: '0.52rem',
+              }}
+            >
+              {filteredCharacters.map((charSpec) => {
+                const selected = charSpec.id === selectedCharId;
+                const charInfo = t.characters[charSpec.id];
+                const thumb = gridThumbnails.get(charSpec.id) ?? '';
+                return (
+                  <button
+                    key={charSpec.id}
+                    type="button"
+                    data-testid={`spirit-card-${charSpec.id}`}
+                    onClick={() => setSelectedCharId(charSpec.id)}
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      gap: '0.32rem',
+                      padding: '0.55rem 0.4rem',
+                      borderRadius: '13px',
+                      border: selected
+                        ? `1.5px solid ${charSpec.accentColor}`
+                        : '1px solid rgba(148, 163, 184, 0.16)',
+                      background: selected
+                        ? `linear-gradient(160deg, ${charSpec.accentColor}26, rgba(15, 23, 42, 0.85))`
+                        : 'rgba(15, 23, 42, 0.55)',
+                      color: '#f8fafc',
+                      cursor: 'pointer',
+                      textAlign: 'center',
+                      boxShadow: selected ? `0 0 18px ${charSpec.accentColor}33` : 'none',
+                      transition: 'transform 120ms ease, border-color 120ms ease',
+                    }}
+                  >
+                    <img
+                      src={thumb}
+                      alt={charInfo.name}
+                      width={42}
+                      height={42}
+                      style={{
+                        width: '42px',
+                        height: '42px',
+                        imageRendering: 'pixelated',
+                        objectFit: 'contain',
+                      }}
+                    />
+                    <div
+                      style={{
+                        fontSize: '0.74rem',
+                        fontWeight: 700,
+                        color: selected ? '#ffffff' : '#e2e8f0',
+                        lineHeight: 1.2,
+                      }}
+                    >
+                      {charInfo.name}
+                    </div>
+                    <div
+                      style={{
+                        fontSize: '0.64rem',
+                        color: '#94a3b8',
+                        lineHeight: 1.15,
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                        maxWidth: '100%',
+                      }}
+                    >
+                      {charInfo.actionName}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};

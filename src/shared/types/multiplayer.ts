@@ -1,0 +1,428 @@
+import { z } from 'zod';
+
+export type Locale = 'en' | 'vi';
+
+export type CharacterId =
+  | 'meo-huh'
+  | 'shiba-wheelchair'
+  | 'vit-cam-dao'
+  | 'capybara-chill'
+  | 'cheems-buff'
+  | 'meo-bongo'
+  | 'tieu-ky-lan'
+  | 'tieu-thanh-long'
+  | 'ho-ly-chin-duoi'
+  | 'tieu-phuong-hoang'
+  | 'meo-than-tai'
+  | 'robot-thu-cung';
+
+export type CharacterCategory = 'meme' | 'mythic' | 'animal' | 'elemental';
+
+export type EmoteId =
+  | 'question'
+  | 'laugh'
+  | 'thumbsup'
+  | 'heart'
+  | 'angry'
+  | 'zzz'
+  | 'dance'
+  | 'cry'
+  | 'clap'
+  | 'mindblown'
+  | 'fire'
+  | 'coffee';
+
+export type LocomotionMode = 'walk' | 'skateboard' | 'wheelchair' | 'cloud';
+
+export type HatId = 'none' | 'party' | 'crown' | 'wizard' | 'tangerine';
+
+export type GlassesId = 'none' | 'shades' | 'pixel';
+
+export type HeldId = 'none' | 'boba' | 'keyboard' | 'sword' | 'pencil';
+
+export type StickerId = 'huh' | 'bonk' | 'chill' | 'stonks' | 'fire' | 'heart10';
+
+export type CombineFormId = 'loaf-cat' | 'knight-duck' | 'zen-capybara' | 'dragon-lord';
+
+export type PlayerRole = 'host' | 'member' | 'intern';
+
+export type PowerUpType = 'giant' | 'aura' | 'speed';
+
+export type AvatarAnimState = 'idle' | 'walk' | 'jump' | 'action' | 'boop' | 'contagion';
+
+export type SignatureVfxType =
+  | 'question'
+  | 'fire_wheelie'
+  | 'knife_rage'
+  | 'tangerine_onsen'
+  | 'bonk_wave'
+  | 'bongo_notes'
+  | 'rainbow_stars'
+  | 'dragon_orb'
+  | 'sakura_tails'
+  | 'phoenix_flame'
+  | 'gold_coins'
+  | 'holo_scan';
+
+export type ComboKeywordType = 'deal' | 'fire' | 'rip' | EmoteId;
+
+export interface AccessoryState {
+  hat: HatId;
+  glasses: GlassesId;
+  held: HeldId;
+  statusSign: string;
+}
+
+export interface ActiveEmoteState {
+  id: EmoteId;
+  magnified: boolean;
+  expiresAt: number;
+  contagious?: boolean;
+}
+
+export interface ActiveChatState {
+  text: string;
+  voteTag?: 'agree' | 'disagree' | null;
+  expiresAt: number;
+}
+
+export interface PowerUpState {
+  type: PowerUpType;
+  expiresAt: number;
+}
+
+export interface ContagionPendingState {
+  emoteId: EmoteId;
+  sourceId: string;
+  triggerAt: number;
+}
+
+export interface SpiritPlayerState {
+  id: string;
+  name: string;
+  role: PlayerRole;
+  isBot?: boolean;
+  characterId: CharacterId;
+  locomotion: LocomotionMode;
+  accessories: AccessoryState;
+  combinedForm?: CombineFormId | null;
+  combinedWithId?: string | null;
+  powerUp?: PowerUpState | null;
+  pos: [number, number, number];
+  vel: [number, number];
+  facing: -1 | 1;
+  animState: AvatarAnimState;
+  actionUntil: number;
+  boopCooldownUntil: number;
+  activeEmote?: ActiveEmoteState | null;
+  activeChat?: ActiveChatState | null;
+  pendingContagion?: ContagionPendingState | null;
+  joinedAt: number;
+}
+
+export interface FloorSticker {
+  id: string;
+  stickerId: StickerId;
+  ownerId: string;
+  ownerName: string;
+  pos: [number, number, number];
+  createdAt: number;
+  expiresAt: number;
+}
+
+export interface ActiveMicroEvent {
+  id: string;
+  kind: 'tangerine' | 'mystery_box' | 'knife_duck';
+  pos: [number, number, number];
+  vel: [number, number];
+  reward: PowerUpType;
+  startedAt: number;
+  expiresAt: number;
+}
+
+export interface CombineOffer {
+  id: string;
+  fromId: string;
+  fromName: string;
+  toId: string;
+  formId: CombineFormId;
+  expiresAt: number;
+}
+
+export interface VotingZoneState {
+  active: boolean;
+  center: [number, number, number];
+  radius: number;
+  agreeCount: number;
+  disagreeCount: number;
+  quickVoteAgree: number;
+  quickVoteDisagree: number;
+}
+
+export interface VibeMetrics {
+  vibeScore: number;
+  totalBoops: number;
+  totalCombos: number;
+}
+
+export interface RoomStateSnapshot {
+  roomCode: string;
+  spaceSlug: string;
+  isPublic: boolean;
+  silentMode: boolean;
+  roleSwapMode: boolean;
+  magnifyEmotes: boolean;
+  serverTime: number;
+  votingZone: VotingZoneState;
+  vibeMetrics: VibeMetrics;
+  players: SpiritPlayerState[];
+  stickers: FloorSticker[];
+  microEvent: ActiveMicroEvent | null;
+  combineOffers: CombineOffer[];
+}
+
+export interface RoomSummary {
+  roomCode: string;
+  spaceSlug: string;
+  isPublic: boolean;
+  playerCount: number;
+  maxPlayers: number;
+  vibeScore: number;
+}
+
+export type RoomEvent =
+  | {
+      type: 'boop';
+      playerAId: string;
+      playerBId: string;
+      pos: [number, number, number];
+      timestamp: number;
+    }
+  | {
+      type: 'domino';
+      sourceId: string;
+      targetId: string;
+      emoteId: EmoteId;
+      timestamp: number;
+    }
+  | {
+      type: 'map_combo';
+      comboKey: ComboKeywordType;
+      participantCount: number;
+      pos: [number, number, number];
+      timestamp: number;
+    }
+  | {
+      type: 'micro_event_claim';
+      playerId: string;
+      playerName: string;
+      reward: PowerUpType;
+      pos: [number, number, number];
+      timestamp: number;
+    }
+  | {
+      type: 'combine_accepted';
+      playerAId: string;
+      playerBId: string;
+      formId: CombineFormId;
+      timestamp: number;
+    };
+
+/**
+ * Interface abstracting Room Directory & Matchmaking so Local Dev runs in-memory
+ * and 10M-user Production can swap in Redis Cluster + Consistent Hashing shards.
+ */
+export interface IRoomRegistry {
+  joinPublicRoom(spaceSlug: string, spawnPos?: [number, number, number]): Promise<RoomSummary> | RoomSummary;
+  createPrivateRoom(spaceSlug: string, spawnPos?: [number, number, number]): Promise<RoomSummary> | RoomSummary;
+  findRoom(roomCode: string): Promise<RoomSummary | null> | RoomSummary | null;
+  listPublicRooms(spaceSlug?: string): Promise<RoomSummary[]> | RoomSummary[];
+}
+
+export const CharacterIdSchema = z.enum([
+  'meo-huh',
+  'shiba-wheelchair',
+  'vit-cam-dao',
+  'capybara-chill',
+  'cheems-buff',
+  'meo-bongo',
+  'tieu-ky-lan',
+  'tieu-thanh-long',
+  'ho-ly-chin-duoi',
+  'tieu-phuong-hoang',
+  'meo-than-tai',
+  'robot-thu-cung',
+]);
+
+export const EmoteIdSchema = z.enum([
+  'question',
+  'laugh',
+  'thumbsup',
+  'heart',
+  'angry',
+  'zzz',
+  'dance',
+  'cry',
+  'clap',
+  'mindblown',
+  'fire',
+  'coffee',
+]);
+
+export const LocomotionModeSchema = z.enum(['walk', 'skateboard', 'wheelchair', 'cloud']);
+export const HatIdSchema = z.enum(['none', 'party', 'crown', 'wizard', 'tangerine']);
+export const GlassesIdSchema = z.enum(['none', 'shades', 'pixel']);
+export const HeldIdSchema = z.enum(['none', 'boba', 'keyboard', 'sword', 'pencil']);
+export const StickerIdSchema = z.enum(['huh', 'bonk', 'chill', 'stonks', 'fire', 'heart10']);
+export const CombineFormIdSchema = z.enum(['loaf-cat', 'knight-duck', 'zen-capybara', 'dragon-lord']);
+export const PlayerRoleSchema = z.enum(['host', 'member', 'intern']);
+export const AvatarAnimStateSchema = z.enum(['idle', 'walk', 'jump', 'action', 'boop', 'contagion']);
+
+export const ClientMessageSchema = z.discriminatedUnion('type', [
+  z.object({
+    type: z.literal('join_room'),
+    mode: z.enum(['public', 'private_create', 'private_join']),
+    roomCode: z.string().trim().max(16).optional(),
+    spaceSlug: z.string().trim().min(1).max(64),
+    name: z.string().trim().min(1).max(20),
+    role: PlayerRoleSchema.default('member'),
+    characterId: CharacterIdSchema,
+    spawnPos: z.tuple([z.number(), z.number(), z.number()]).optional(),
+  }),
+  z.object({
+    type: z.literal('leave_room'),
+  }),
+  z.object({
+    type: z.literal('move_input'),
+    pos: z.tuple([z.number(), z.number(), z.number()]),
+    vel: z.tuple([z.number(), z.number()]),
+    facing: z.union([z.literal(-1), z.literal(1)]),
+    animState: AvatarAnimStateSchema.optional(),
+  }),
+  z.object({
+    type: z.literal('trigger_action'),
+  }),
+  z.object({
+    type: z.literal('change_character'),
+    characterId: CharacterIdSchema,
+  }),
+  z.object({
+    type: z.literal('send_chat'),
+    text: z.string().trim().min(1).max(140),
+  }),
+  z.object({
+    type: z.literal('send_emote'),
+    emoteId: EmoteIdSchema,
+    magnified: z.boolean().optional(),
+  }),
+  z.object({
+    type: z.literal('decline_contagion'),
+  }),
+  z.object({
+    type: z.literal('update_accessories'),
+    accessories: z.object({
+      hat: HatIdSchema.optional(),
+      glasses: GlassesIdSchema.optional(),
+      held: HeldIdSchema.optional(),
+      statusSign: z.string().max(32).optional(),
+    }),
+  }),
+  z.object({
+    type: z.literal('set_locomotion'),
+    locomotion: LocomotionModeSchema,
+  }),
+  z.object({
+    type: z.literal('place_sticker'),
+    stickerId: StickerIdSchema,
+    pos: z.tuple([z.number(), z.number(), z.number()]),
+  }),
+  z.object({
+    type: z.literal('toggle_voting_zone'),
+    active: z.boolean(),
+    center: z.tuple([z.number(), z.number(), z.number()]).optional(),
+  }),
+  z.object({
+    type: z.literal('toggle_silent_mode'),
+    silentMode: z.boolean(),
+  }),
+  z.object({
+    type: z.literal('toggle_role_swap'),
+    roleSwapMode: z.boolean(),
+  }),
+  z.object({
+    type: z.literal('toggle_magnify_emotes'),
+    magnifyEmotes: z.boolean(),
+  }),
+  z.object({
+    type: z.literal('offer_combine'),
+    targetId: z.string().optional(),
+    formId: CombineFormIdSchema.optional(),
+  }),
+  z.object({
+    type: z.literal('accept_combine'),
+    offerId: z.string(),
+  }),
+  z.object({
+    type: z.literal('spawn_micro_event'),
+  }),
+  z.object({
+    type: z.literal('bot_control'),
+    action: z.enum(['spawn', 'clear', 'domino', 'combo']),
+    count: z.number().int().min(1).max(12).optional(),
+  }),
+  z.object({
+    type: z.literal('ping'),
+    t: z.number(),
+  }),
+]);
+
+export type ClientMessage = z.infer<typeof ClientMessageSchema>;
+
+export type ServerMessage =
+  | {
+      type: 'joined_room';
+      playerId: string;
+      snapshot: RoomStateSnapshot;
+    }
+  | {
+      type: 'room_snapshot';
+      snapshot: RoomStateSnapshot;
+      events: RoomEvent[];
+    }
+  | {
+      type: 'public_rooms';
+      rooms: RoomSummary[];
+    }
+  | {
+      type: 'error';
+      code: string;
+      message: string;
+    }
+  | {
+      type: 'pong';
+      t: number;
+      serverTime: number;
+    };
+
+export const ACCESSORY_OPTIONS = {
+  hats: ['none', 'party', 'crown', 'wizard', 'tangerine'] as const,
+  glasses: ['none', 'shades', 'pixel'] as const,
+  held: ['none', 'boba', 'keyboard', 'sword', 'pencil'] as const,
+  locomotion: ['walk', 'skateboard', 'wheelchair', 'cloud'] as const,
+  stickers: ['huh', 'bonk', 'chill', 'stonks', 'fire', 'heart10'] as const,
+  combineForms: ['loaf-cat', 'knight-duck', 'zen-capybara', 'dragon-lord'] as const,
+  emotes: [
+    'question',
+    'laugh',
+    'thumbsup',
+    'heart',
+    'angry',
+    'zzz',
+    'dance',
+    'cry',
+    'clap',
+    'mindblown',
+    'fire',
+    'coffee',
+  ] as const,
+};

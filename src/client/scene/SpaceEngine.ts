@@ -16,6 +16,7 @@ import {
   createBuiltInSpaceSyncIfFast
 } from './framework/SpaceCatalog';
 import type { QualityTier } from './framework/types';
+import { AvatarManager } from './avatars/AvatarManager';
 
 export type { QualityTier };
 
@@ -94,9 +95,29 @@ export class SpaceEngine {
 
   public cameraController: CameraController | null = null;
   public audioManager: AudioManager | null = null;
+  private avatarManager: AvatarManager | null = null;
   public disposerInvoked = false;
   public onSpaceSwitched?: (slug: string, space: ISpace) => void;
   public onRenderStyleChange?: (style: RenderStyleMode) => void;
+
+  public attachAvatarManager(mgr: AvatarManager): void {
+    if (this.avatarManager && this.avatarManager !== mgr) {
+      this.detachAvatarManager();
+    }
+    this.avatarManager = mgr;
+  }
+
+  public detachAvatarManager(): void {
+    if (this.avatarManager) {
+      try {
+        this.avatarManager.dispose();
+      } catch (err) {
+        console.warn('Error disposing avatarManager:', err);
+      }
+      this.avatarManager = null;
+    }
+    this.cameraController?.setFollowTarget(null);
+  }
 
   public get currentSpace(): ISpace | null {
     return this.activeSpace;
@@ -632,7 +653,9 @@ export class SpaceEngine {
       return;
     }
 
-    // 1. Unload and dispose existing active space
+    // 1. Unload and dispose existing active space & attached avatar manager
+    this.detachAvatarManager();
+
     if (this.overridePipeline) {
       this.overridePipeline.dispose();
       this.overridePipeline = null;
@@ -843,18 +866,37 @@ export class SpaceEngine {
 
       if (this.activeSpace) {
         try {
+          if (this.avatarManager) {
+            this.avatarManager.update(delta, elapsed, { skipProjection: true });
+            if (this.cameraController && this.cameraController.mode === 'third_person') {
+              const localPos = this.avatarManager.getLocalPlayerPosition();
+              if (localPos) {
+                this.cameraController.setFollowTarget(localPos);
+              }
+            }
+          }
+
           if (this.cameraController) {
             this.cameraController.update(delta, this.activeSpace);
+          }
+
+          if (this.avatarManager) {
+            this.avatarManager.projectBubbles();
           }
 
           if (this.audioManager) {
             let speed = 0;
             if (this.cameraController) {
-              const vel =
-                this.cameraController.mode === 'first_person'
-                  ? this.cameraController.getFPVController().getVelocity()
-                  : this.cameraController.getWanderController().getVelocity();
-              speed = Math.hypot(vel.x, vel.z);
+              if (this.cameraController.mode === 'third_person' && this.avatarManager) {
+                const motion = this.avatarManager.getLocalMotionState();
+                speed = Math.hypot(motion.vel[0], motion.vel[1]);
+              } else {
+                const vel =
+                  this.cameraController.mode === 'first_person'
+                    ? this.cameraController.getFPVController().getVelocity()
+                    : this.cameraController.getWanderController().getVelocity();
+                speed = Math.hypot(vel.x, vel.z);
+              }
             }
             this.audioManager.updateSpatialState(this.camera, speed);
             const fft = this.audioManager.getFFTEnergy();
@@ -941,6 +983,8 @@ export class SpaceEngine {
         this.boundUnloadHandler = null;
       }
     }
+
+    this.detachAvatarManager();
 
     if (this.overridePipeline) {
       this.overridePipeline.dispose();

@@ -1,0 +1,304 @@
+import { describe, expect, it } from 'vitest';
+import {
+  BOOP_COOLDOWN_MS,
+  MICRO_EVENT_INTERVAL_MS,
+  POWERUP_DURATION_MS,
+  RoomSimulation,
+  STICKER_TTL_MS,
+  computeAudioProximityGain,
+  computeProximityFactor,
+} from '../../src/shared/simulation/RoomSimulation';
+
+describe('RoomSimulation', () => {
+  it('computes proximity visual and audio falloff factors accurately', () => {
+    expect(computeProximityFactor(0)).toBe(1.0);
+    expect(computeProximityFactor(8)).toBe(1.0);
+    const midVisual = computeProximityFactor(16);
+    expect(midVisual).toBeGreaterThan(0.22);
+    expect(midVisual).toBeLessThan(1.0);
+    expect(computeProximityFactor(24)).toBeCloseTo(0.22, 5);
+    expect(computeProximityFactor(30)).toBe(0.15);
+
+    expect(computeAudioProximityGain(0)).toBe(1.0);
+    expect(computeAudioProximityGain(4)).toBe(1.0);
+    const midAudio = computeAudioProximityGain(14);
+    expect(midAudio).toBeGreaterThan(0.0);
+    expect(midAudio).toBeLessThan(1.0);
+    expect(computeAudioProximityGain(24)).toBe(0.0);
+    expect(computeAudioProximityGain(40)).toBe(0.0);
+  });
+
+  it('detects circle-circle boop collision with spatial hash, knockback, and 1.5s pair cooldown', () => {
+    let now = 10_000;
+    const sim = new RoomSimulation({
+      roomCode: 'MEO482',
+      spaceSlug: 'breezy-meadow',
+      isPublic: false,
+      nowMs: now,
+    });
+
+    const a = sim.addPlayer({ id: 'p1', name: 'Cat', characterId: 'meo-huh', pos: [0, 0, 0], nowMs: now });
+    const b = sim.addPlayer({ id: 'p2', name: 'Duck', characterId: 'vit-cam-dao', pos: [1.0, 0, 0], nowMs: now });
+
+    const events1 = sim.step(0.05, now);
+    expect(events1.some((e) => e.type === 'boop')).toBe(true);
+    expect(sim.vibeMetrics.totalBoops).toBe(1);
+    expect(a.animState).toBe('boop');
+    expect(b.animState).toBe('boop');
+    // Elastic separation + knockback pushes them apart
+    expect(Math.hypot(b.pos[0] - a.pos[0], b.pos[2] - a.pos[2])).toBeGreaterThan(1.8);
+
+    // Move them back close together within 1.5s cooldown -> should separate without incrementing boops
+    now += 500;
+    sim.applyMoveInput('p1', [0, 0, 0], [0, 0], 1, 'idle', now);
+    sim.applyMoveInput('p2', [0.8, 0, 0], [0, 0], -1, 'idle', now);
+    const events2 = sim.step(0.05, now);
+    expect(events2.some((e) => e.type === 'boop')).toBe(false);
+    expect(sim.vibeMetrics.totalBoops).toBe(1);
+
+    // Move close again after 1.5s cooldown expires -> should boop again
+    now += BOOP_COOLDOWN_MS + 50;
+    sim.applyMoveInput('p1', [0, 0, 0], [0, 0], 1, 'idle', now);
+    sim.applyMoveInput('p2', [0.8, 0, 0], [0, 0], -1, 'idle', now);
+    const events3 = sim.step(0.05, now);
+    expect(events3.some((e) => e.type === 'boop')).toBe(true);
+    expect(sim.vibeMetrics.totalBoops).toBe(2);
+  });
+
+  it('propagates Domino contagion within 6.5m and cancels on decline or movement vel > 0.4', () => {
+    let now = 20_000;
+    const sim = new RoomSimulation({
+      roomCode: 'MEO483',
+      spaceSlug: 'breezy-meadow',
+      isPublic: false,
+      nowMs: now,
+    });
+
+    sim.addPlayer({ id: 'src', name: 'Source', characterId: 'meo-bongo', pos: [0, 0, 0], nowMs: now });
+    const nearStay = sim.addPlayer({ id: 'near1', name: 'NearStay', characterId: 'capybara-chill', pos: [4, 0, 0], nowMs: now });
+    const nearMove = sim.addPlayer({ id: 'near2', name: 'NearMove', characterId: 'cheems-buff', pos: [0, 0, 5], nowMs: now });
+    const nearDecline = sim.addPlayer({ id: 'near3', name: 'NearDecline', characterId: 'meo-huh', pos: [-5, 0, 0], nowMs: now });
+    const far = sim.addPlayer({ id: 'far', name: 'FarAway', characterId: 'tieu-ky-lan', pos: [12, 0, 0], nowMs: now });
+
+    sim.sendEmote('src', 'zzz', false, now);
+
+    expect(nearStay.pendingContagion?.emoteId).toBe('zzz');
+    expect(nearMove.pendingContagion?.emoteId).toBe('zzz');
+    expect(nearDecline.pendingContagion?.emoteId).toBe('zzz');
+    expect(far.pendingContagion).toBeNull();
+
+    // Decline contagion on near3
+    sim.declineContagion('near3', now + 100);
+    expect(nearDecline.pendingContagion).toBeNull();
+
+    // Move near2 with speed > 0.4
+    sim.applyMoveInput('near2', [0, 0, 5.5], [0, 1.5], 1, 'walk', now + 200);
+    expect(nearMove.pendingContagion).toBeNull();
+
+    // Step past 650ms trigger delay
+    now += 700;
+    const events = sim.step(0.05, now);
+    const dominoEvents = events.filter((e) => e.type === 'domino');
+    expect(dominoEvents).toHaveLength(1);
+    expect(dominoEvents[0]).toMatchObject({
+      type: 'domino',
+      sourceId: 'src',
+      targetId: 'near1',
+      emoteId: 'zzz',
+    });
+    expect(nearStay.activeEmote?.id).toBe('zzz');
+    expect(nearStay.animState).toBe('contagion');
+    expect(nearMove.activeEmote).toBeNull();
+    expect(nearDecline.activeEmote).toBeNull();
+    expect(far.activeEmote).toBeNull();
+  });
+
+  it('triggers 5-player 3000ms sliding window combo with 8s cooldown', () => {
+    let now = 30_000;
+    const sim = new RoomSimulation({
+      roomCode: 'MEO484',
+      spaceSlug: 'breezy-meadow',
+      isPublic: false,
+      nowMs: now,
+    });
+
+    for (let i = 1; i <= 5; i++) {
+      sim.addPlayer({ id: `p${i}`, name: `P${i}`, characterId: 'meo-huh', pos: [i * 3, 0, 0], nowMs: now });
+    }
+
+    // 4 players say 'chốt' (deal keyword) -> should NOT trigger yet
+    sim.sendChat('p1', 'Chốt đơn!', now);
+    sim.sendChat('p2', 'deal', now + 300);
+    sim.sendChat('p3', 'ship it', now + 600);
+    sim.sendChat('p4', 'chot', now + 900);
+    let events = sim.step(0.05, now + 1000);
+    expect(events.some((e) => e.type === 'map_combo')).toBe(false);
+
+    // 5th player joins within 3000ms -> triggers combo!
+    sim.sendChat('p5', 'DEAL!', now + 1200);
+    events = sim.step(0.05, now + 1250);
+    const combo = events.find((e) => e.type === 'map_combo');
+    expect(combo).toBeDefined();
+    expect(combo).toMatchObject({
+      type: 'map_combo',
+      comboKey: 'deal',
+      participantCount: 5,
+    });
+    expect(sim.vibeMetrics.totalCombos).toBe(1);
+    expect(sim.vibeMetrics.vibeScore).toBeGreaterThanOrEqual(50);
+
+    // Cooldown prevents immediate re-trigger within 8s
+    for (let i = 1; i <= 5; i++) {
+      sim.sendEmote(`p${i}`, 'heart', false, now + 2000);
+    }
+    const cdEvents = sim.step(0.05, now + 2050);
+    expect(cdEvents.some((e) => e.type === 'map_combo')).toBe(false);
+  });
+
+  it('enforces max 5 stickers per owner and 30s sticker expiration', () => {
+    let now = 40_000;
+    const sim = new RoomSimulation({
+      roomCode: 'MEO485',
+      spaceSlug: 'breezy-meadow',
+      isPublic: false,
+      nowMs: now,
+    });
+
+    sim.addPlayer({ id: 'p1', name: 'StickerFan', characterId: 'meo-huh', nowMs: now });
+
+    for (let i = 0; i < 6; i++) {
+      sim.placeSticker('p1', 'bonk', [i, 0, 0], now + i * 100);
+    }
+    expect(sim.stickers).toHaveLength(5);
+    expect(sim.stickers[0].pos[0]).toBe(1);
+
+    sim.step(0.05, now + STICKER_TTL_MS + 1000);
+    expect(sim.stickers).toHaveLength(0);
+  });
+
+  it('handles micro-event movement, capture, 20s power-up buff, and 15-min auto-spawn', () => {
+    let now = 50_000;
+    const sim = new RoomSimulation({
+      roomCode: 'MEO486',
+      spaceSlug: 'breezy-meadow',
+      isPublic: false,
+      nowMs: now,
+    });
+
+    const p1 = sim.addPlayer({ id: 'p1', name: 'Runner', characterId: 'tieu-thanh-long', pos: [10, 0, 10], nowMs: now });
+    const mev = sim.spawnMicroEvent('mystery_box', now);
+    expect(mev.reward).toBe('giant');
+
+    // Step movement without capture
+    const startX = mev.pos[0];
+    sim.step(0.2, now + 200);
+    expect(sim.microEvent).not.toBeNull();
+    expect(sim.microEvent!.pos[0]).not.toBe(startX);
+
+    // Move player within 2.2m to claim
+    sim.applyMoveInput('p1', [sim.microEvent!.pos[0] + 0.5, 0, sim.microEvent!.pos[2]], [0, 0], 1, 'idle', now + 250);
+    const claimEvents = sim.step(0.05, now + 300);
+    expect(sim.microEvent).toBeNull();
+    expect(claimEvents.some((e) => e.type === 'micro_event_claim' && e.reward === 'giant')).toBe(true);
+    expect(p1.powerUp?.type).toBe('giant');
+
+    // Power-up expires after 20s
+    sim.step(0.05, now + 300 + POWERUP_DURATION_MS + 10);
+    expect(p1.powerUp).toBeNull();
+
+    // Auto-spawns after 15 minutes
+    sim.step(0.05, now + MICRO_EVENT_INTERVAL_MS + 1000);
+    expect(sim.microEvent).not.toBeNull();
+  });
+
+  it('computes spatial voting zones and chat quick votes', () => {
+    const now = 60_000;
+    const sim = new RoomSimulation({
+      roomCode: 'MEO487',
+      spaceSlug: 'breezy-meadow',
+      isPublic: false,
+      nowMs: now,
+    });
+
+    sim.addPlayer({ id: 'a1', name: 'Agree1', characterId: 'meo-huh', pos: [-3, 0, 0], nowMs: now });
+    sim.addPlayer({ id: 'a2', name: 'Agree2', characterId: 'meo-bongo', pos: [-5, 0, 2], nowMs: now });
+    sim.addPlayer({ id: 'd1', name: 'Disagree1', characterId: 'vit-cam-dao', pos: [4, 0, 0], nowMs: now });
+    sim.addPlayer({ id: 'out', name: 'Outside', characterId: 'capybara-chill', pos: [15, 0, 0], nowMs: now });
+
+    sim.toggleVotingZone(true, [0, 0, 0]);
+    sim.step(0.05, now + 50);
+
+    expect(sim.votingZone.agreeCount).toBe(2);
+    expect(sim.votingZone.disagreeCount).toBe(1);
+
+    sim.sendChat('a1', '+1 đồng ý', now + 100);
+    sim.sendChat('d1', '-1 phản đối', now + 200);
+    expect(sim.votingZone.quickVoteAgree).toBe(1);
+    expect(sim.votingZone.quickVoteDisagree).toBe(1);
+  });
+
+  it('supports SCAMPER modes: combine morph, silent mode TTL, role swap, magnify emotes, and bot simulator', () => {
+    let now = 70_000;
+    const sim = new RoomSimulation({
+      roomCode: 'MEO488',
+      spaceSlug: 'breezy-meadow',
+      isPublic: false,
+      nowMs: now,
+    });
+
+    const p1 = sim.addPlayer({ id: 'p1', name: 'Host', role: 'host', characterId: 'meo-huh', pos: [0, 0, 0], nowMs: now });
+    const p2 = sim.addPlayer({ id: 'p2', name: 'Intern', role: 'intern', characterId: 'vit-cam-dao', pos: [3, 0, 0], nowMs: now });
+
+    // Silent mode shortens chat bubble TTL to 2800ms
+    sim.toggleSilentMode(true);
+    sim.toggleRoleSwap(true);
+    sim.toggleMagnifyEmotes(true);
+    expect(sim.silentMode).toBe(true);
+    expect(sim.roleSwapMode).toBe(true);
+    expect(sim.magnifyEmotes).toBe(true);
+
+    sim.sendChat('p1', 'quiet note', now);
+    sim.sendEmote('p1', 'laugh', false, now);
+    expect(p1.activeEmote?.magnified).toBe(true);
+
+    sim.step(0.05, now + 2900);
+    expect(p1.activeChat).toBeNull();
+
+    // Combine morph between human players
+    const offer = sim.offerCombine('p1', undefined, 'knight-duck', now + 3000);
+    expect(offer).not.toBeNull();
+    expect(offer?.toId).toBe('p2');
+    expect(sim.combineOffers).toHaveLength(1);
+
+    const accepted = sim.acceptCombine('p2', offer!.id, now + 3100);
+    expect(accepted).toBe(true);
+    expect(p1.combinedForm).toBe('knight-duck');
+    expect(p2.combinedForm).toBe('knight-duck');
+    expect(p1.combinedWithId).toBe('p2');
+    const combineEvents = sim.step(0.05, now + 3150);
+    expect(combineEvents.some((e) => e.type === 'combine_accepted')).toBe(true);
+
+    // Bot simulator
+    const bots = sim.spawnBots(5, now + 4000);
+    expect(bots).toHaveLength(5);
+    expect(sim.players.size).toBe(7);
+
+    // Offer combine to a bot auto-accepts immediately
+    const botOffer = sim.offerCombine('p1', bots[0].id, 'dragon-lord', now + 4100);
+    expect(botOffer).not.toBeNull();
+    expect(p1.combinedForm).toBe('dragon-lord');
+    expect(bots[0].combinedForm).toBe('dragon-lord');
+
+    // Trigger bot domino & bot combo
+    expect(sim.triggerBotDomino(now + 4200)).toBe(true);
+    const dominoStep = sim.step(0.05, now + 4900);
+    expect(dominoStep.some((e) => e.type === 'domino')).toBe(true);
+
+    expect(sim.triggerBotCombo(now + 14_000)).toBe(true);
+    const comboStep = sim.step(0.05, now + 14_050);
+    expect(comboStep.some((e) => e.type === 'map_combo')).toBe(true);
+
+    sim.clearBots();
+    expect(sim.players.size).toBe(2);
+  });
+});

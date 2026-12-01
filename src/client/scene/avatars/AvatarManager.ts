@@ -1,0 +1,797 @@
+import * as THREE from 'three';
+import { getCharacterById } from '../../../shared/data/pixelCharacters';
+import {
+  AvatarAnimState,
+  RoomEvent,
+  RoomStateSnapshot,
+  SpiritPlayerState,
+} from '../../../shared/types/multiplayer';
+import { ISpace } from '../ISpace';
+import { CameraController } from '../camera/CameraController';
+import { PixelAvatarEntity } from './PixelAvatarEntity';
+import { PixelVfxSystem } from './PixelVfxSystem';
+
+export interface ProjectedSpiritBubble {
+  playerId: string;
+  screenX: number;
+  screenY: number;
+  visible: boolean;
+  proximityFactor: number;
+  player: SpiritPlayerState;
+}
+
+export interface LocalMotionState {
+  pos: [number, number, number];
+  vel: [number, number];
+  facing: -1 | 1;
+  animState: AvatarAnimState;
+}
+
+export class AvatarManager {
+  private readonly scene: THREE.Scene;
+  private readonly camera: THREE.PerspectiveCamera;
+  private space: ISpace;
+  private cameraController: CameraController | null;
+  private readonly domElement: HTMLElement | null;
+
+  private readonly vfxSystem: PixelVfxSystem;
+  private readonly entities = new Map<string, PixelAvatarEntity>();
+  private latestSnapshot: RoomStateSnapshot | null = null;
+  private localPlayerId: string | null = null;
+
+  // Local player predicted kinematics
+  private readonly localPos = new THREE.Vector3(0, 0, 0);
+  private localVelX = 0;
+  private localVelZ = 0;
+  private localVelY = 0;
+  private localFacing: -1 | 1 = 1;
+  private localAnimState: AvatarAnimState = 'idle';
+  private localInitialized = false;
+  private localActionUntil = 0;
+  private localLastSignatureVfxAt = 0;
+
+  // Flight state
+  private isFlying = false;
+  private spaceHoldDuration = 0;
+  private spacePressed = false;
+  private keyDescend = false;
+  private keyAscend = false;
+  private lastSpaceTapAt = 0;
+  private lastFlightVfxAt = 0;
+  private manualFlightDisabledInAir = false;
+  private lastLocomotion: string | null = null;
+
+  // Keyboard state
+  private inputBlocked = false;
+  private keyForward = false;
+  private keyBackward = false;
+  private keyLeft = false;
+  private keyRight = false;
+  private keySprint = false;
+  private jumpQueued = false;
+
+  // Reusable math scratch
+  private readonly tmpHead = new THREE.Vector3();
+  private readonly tmpProjected = new THREE.Vector3();
+  private readonly tmpCamForward = new THREE.Vector3();
+  private readonly tmpToHead = new THREE.Vector3();
+  private readonly tmpEventPos = new THREE.Vector3();
+
+  private onKeyDownBound: ((e: KeyboardEvent) => void) | null = null;
+  private onKeyUpBound: ((e: KeyboardEvent) => void) | null = null;
+  private onBlurBound: (() => void) | null = null;
+
+  public onProjectBubbles?: (bubbles: ProjectedSpiritBubble[]) => void;
+  public onLocalAction?: () => void;
+  public onFlightChange?: (flying: boolean) => void;
+
+  private disposed = false;
+
+  constructor(
+    scene: THREE.Scene,
+    camera: THREE.PerspectiveCamera,
+    space: ISpace,
+    cameraController: CameraController | null = null,
+    domElement: HTMLElement | null = null
+  ) {
+    this.scene = scene;
+    this.camera = camera;
+    this.space = space;
+    this.cameraController = cameraController;
+    this.domElement = domElement;
+    this.vfxSystem = new PixelVfxSystem(scene);
+
+    const spawn = space.getSpawnPoint?.();
+    if (spawn) {
+      const gy = this.safeGroundHeight(spawn.position.x, spawn.position.z, spawn.position.y);
+      this.localPos.set(spawn.position.x, gy, spawn.position.z);
+    }
+
+    this.attachInputListeners();
+  }
+
+  public setSpace(space: ISpace): void {
+    this.space = space;
+  }
+
+  public setCameraController(controller: CameraController | null): void {
+    this.cameraController = controller;
+  }
+
+  public setInputBlocked(blocked: boolean): void {
+    this.inputBlocked = blocked;
+    if (blocked) {
+      this.clearMovementKeys();
+    }
+  }
+
+  public getVfxSystem(): PixelVfxSystem {
+    return this.vfxSystem;
+  }
+
+  public getLocalPlayerPosition(): THREE.Vector3 | null {
+    return this.localInitialized ? this.localPos : null;
+  }
+
+  public getLocalMotionState(): LocalMotionState {
+    return {
+      pos: [this.localPos.x, this.localPos.y, this.localPos.z],
+      vel: [this.localVelX, this.localVelZ],
+      facing: this.localFacing,
+      animState: this.localAnimState,
+    };
+  }
+
+  public isFlyingNow(): boolean {
+    return this.isFlying;
+  }
+
+  private setFlight(flying: boolean): void {
+    if (this.isFlying === flying) return;
+    this.isFlying = flying;
+    if (!flying) {
+      this.spaceHoldDuration = 0;
+    }
+    this.onFlightChange?.(flying);
+  }
+
+  public toggleFlight(): boolean {
+    const next = !this.isFlying;
+    const groundY = this.safeGroundHeight(this.localPos.x, this.localPos.z, this.localPos.y);
+    if (next) {
+      this.manualFlightDisabledInAir = false;
+      this.setFlight(true);
+      if (this.localPos.y <= groundY + 0.5) {
+        this.localPos.y = groundY + 1.5;
+      }
+      this.localVelY = Math.max(this.localVelY, 5.5);
+      const nowMs = performance.now();
+      if (nowMs - this.lastFlightVfxAt >= 180) {
+        this.lastFlightVfxAt = nowMs;
+        this.tmpEventPos.set(this.localPos.x, this.localPos.y - 0.15, this.localPos.z);
+        this.vfxSystem.triggerSignatureVfx('dragon_orb', this.tmpEventPos, this.localFacing);
+      }
+    } else {
+      if (this.localPos.y > groundY + 0.1) {
+        this.manualFlightDisabledInAir = true;
+      }
+      this.setFlight(false);
+    }
+    return this.isFlying;
+  }
+
+  private safeGroundHeight(x: number, z: number, fallback = 0): number {
+    try {
+      const h = this.space.getGroundHeight(x, z);
+      return Number.isFinite(h) ? h : fallback;
+    } catch {
+      return fallback;
+    }
+  }
+
+  private clearMovementKeys(): void {
+    this.keyForward = false;
+    this.keyBackward = false;
+    this.keyLeft = false;
+    this.keyRight = false;
+    this.keySprint = false;
+    this.jumpQueued = false;
+    this.spacePressed = false;
+    this.spaceHoldDuration = 0;
+    this.keyDescend = false;
+    this.keyAscend = false;
+  }
+
+  private attachInputListeners(): void {
+    if (typeof window === 'undefined') return;
+
+    this.onKeyDownBound = (e: KeyboardEvent) => {
+      if (this.disposed || this.inputBlocked) return;
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) {
+        return;
+      }
+
+      const hasModifier = e.ctrlKey || e.metaKey || e.altKey;
+
+      switch (e.code) {
+        case 'KeyW':
+        case 'ArrowUp':
+          this.keyForward = true;
+          break;
+        case 'KeyS':
+        case 'ArrowDown':
+          this.keyBackward = true;
+          break;
+        case 'KeyA':
+        case 'ArrowLeft':
+          this.keyLeft = true;
+          break;
+        case 'KeyD':
+        case 'ArrowRight':
+          this.keyRight = true;
+          break;
+        case 'ShiftLeft':
+        case 'ShiftRight':
+          this.keySprint = true;
+          break;
+        case 'Space':
+          if (this.cameraController?.mode !== 'first_person' && !hasModifier) {
+            e.preventDefault();
+            if (target && (tag === 'BUTTON' || tag === 'A')) {
+              target.blur();
+            }
+            const nowMs = performance.now();
+            if (!e.repeat) {
+              const isDoubleTap = nowMs - this.lastSpaceTapAt <= 320;
+              this.lastSpaceTapAt = nowMs;
+              this.spaceHoldDuration = 0;
+              if (isDoubleTap && !this.isFlying) {
+                this.manualFlightDisabledInAir = false;
+                this.setFlight(true);
+                const gy = this.safeGroundHeight(this.localPos.x, this.localPos.z, this.localPos.y);
+                if (this.localPos.y <= gy + 0.3) {
+                  this.localPos.y = gy + 0.6;
+                }
+                this.localVelY = Math.max(this.localVelY, 8.5);
+              } else if (!this.isFlying) {
+                this.jumpQueued = true;
+              }
+            }
+            this.spacePressed = true;
+          }
+          break;
+        case 'KeyR':
+          if (!e.repeat && !hasModifier && this.cameraController?.mode !== 'first_person') {
+            this.toggleFlight();
+          }
+          break;
+        case 'KeyC':
+          if (!hasModifier) {
+            this.keyDescend = true;
+          }
+          break;
+        case 'ControlLeft':
+          if (!e.metaKey && !e.altKey) {
+            this.keyDescend = true;
+          }
+          break;
+        case 'PageUp':
+          if (!hasModifier) {
+            e.preventDefault();
+            this.keyAscend = true;
+          }
+          break;
+        case 'KeyE':
+          if (!e.repeat && !hasModifier) {
+            this.triggerLocalAction();
+          }
+          break;
+      }
+    };
+
+    this.onKeyUpBound = (e: KeyboardEvent) => {
+      switch (e.code) {
+        case 'KeyW':
+        case 'ArrowUp':
+          this.keyForward = false;
+          break;
+        case 'KeyS':
+        case 'ArrowDown':
+          this.keyBackward = false;
+          break;
+        case 'KeyA':
+        case 'ArrowLeft':
+          this.keyLeft = false;
+          break;
+        case 'KeyD':
+        case 'ArrowRight':
+          this.keyRight = false;
+          break;
+        case 'ShiftLeft':
+        case 'ShiftRight':
+          this.keySprint = false;
+          break;
+        case 'Space':
+          this.spacePressed = false;
+          this.spaceHoldDuration = 0;
+          break;
+        case 'KeyC':
+        case 'ControlLeft':
+          this.keyDescend = false;
+          break;
+        case 'PageUp':
+          this.keyAscend = false;
+          break;
+      }
+    };
+
+    this.onBlurBound = () => {
+      this.clearMovementKeys();
+    };
+
+    window.addEventListener('keydown', this.onKeyDownBound);
+    window.addEventListener('keyup', this.onKeyUpBound);
+    window.addEventListener('blur', this.onBlurBound);
+  }
+
+  public triggerLocalAction(): void {
+    if (this.disposed || !this.localPlayerId) return;
+    const now = performance.now();
+    this.localActionUntil = now + 550;
+    this.localLastSignatureVfxAt = now;
+    this.localAnimState = 'action';
+
+    const localEntity = this.entities.get(this.localPlayerId);
+    if (localEntity) {
+      localEntity.triggerBounceImpulse();
+      const spec = getCharacterById(localEntity.getPlayerState().characterId);
+      this.vfxSystem.triggerSignatureVfx(spec.signatureVfx, this.localPos, this.localFacing);
+    }
+    this.onLocalAction?.();
+  }
+
+  public syncSnapshot(snapshot: RoomStateSnapshot, localPlayerId: string | null): void {
+    if (this.disposed) return;
+    this.latestSnapshot = snapshot;
+    this.localPlayerId = localPlayerId;
+    const nowMs = performance.now();
+
+    const activeIds = new Set(snapshot.players.map((p) => p.id));
+    for (const [id, entity] of this.entities.entries()) {
+      if (!activeIds.has(id)) {
+        entity.dispose();
+        this.entities.delete(id);
+      }
+    }
+
+    for (const player of snapshot.players) {
+      const isLocal = localPlayerId !== null && player.id === localPlayerId;
+      let entity = this.entities.get(player.id);
+
+      if (!entity) {
+        entity = new PixelAvatarEntity(this.scene, player, isLocal, snapshot.roleSwapMode);
+        this.entities.set(player.id, entity);
+
+        if (isLocal && !this.localInitialized) {
+          const gy = this.safeGroundHeight(player.pos[0], player.pos[2], player.pos[1]);
+          this.localPos.set(player.pos[0], Math.max(gy, player.pos[1]), player.pos[2]);
+          this.localFacing = player.facing;
+          this.localAnimState = player.animState;
+          this.localInitialized = true;
+        }
+      } else {
+        const prevState = entity.getPlayerState();
+        entity.syncState(player, snapshot.roleSwapMode, nowMs);
+
+        // Trigger remote signature VFX on state transition
+        if (
+          prevState.animState !== 'action' &&
+          player.animState === 'action' &&
+          (!isLocal || nowMs - this.localLastSignatureVfxAt > 650)
+        ) {
+          const spec = getCharacterById(player.characterId);
+          this.tmpEventPos.copy(entity.getPosition());
+          this.vfxSystem.triggerSignatureVfx(spec.signatureVfx, this.tmpEventPos, player.facing);
+        }
+
+        // Trigger Cry waterfall flood ring on cry emote onset
+        if (player.activeEmote?.id === 'cry' && prevState.activeEmote?.id !== 'cry') {
+          const pos = isLocal ? this.localPos : entity.getPosition();
+          this.vfxSystem.triggerCryFlood(pos, Boolean(player.activeEmote.magnified));
+        }
+      }
+    }
+
+    const groundGetter = (x: number, z: number) => this.safeGroundHeight(x, z, 0);
+    this.vfxSystem.syncStickers(snapshot.stickers, groundGetter, snapshot.serverTime);
+    this.vfxSystem.syncVotingZone(snapshot.votingZone, groundGetter);
+    this.vfxSystem.syncMicroEvent(snapshot.microEvent, groundGetter);
+  }
+
+  public handleRoomEvents(events: RoomEvent[]): void {
+    if (this.disposed || !events.length) return;
+
+    for (const ev of events) {
+      switch (ev.type) {
+        case 'boop': {
+          this.tmpEventPos.set(ev.pos[0], ev.pos[1], ev.pos[2]);
+          this.vfxSystem.triggerBoopBurst(this.tmpEventPos);
+          this.entities.get(ev.playerAId)?.triggerBounceImpulse();
+          this.entities.get(ev.playerBId)?.triggerBounceImpulse();
+          break;
+        }
+        case 'map_combo': {
+          this.tmpEventPos.set(ev.pos[0], ev.pos[1], ev.pos[2]);
+          this.vfxSystem.triggerMapCombo(ev.comboKey, this.tmpEventPos);
+          break;
+        }
+        case 'micro_event_claim': {
+          this.tmpEventPos.set(ev.pos[0], ev.pos[1], ev.pos[2]);
+          this.vfxSystem.triggerSignatureVfx('gold_coins', this.tmpEventPos, 1);
+          break;
+        }
+        case 'combine_accepted': {
+          const entA = this.entities.get(ev.playerAId);
+          const entB = this.entities.get(ev.playerBId);
+          if (entA) {
+            this.vfxSystem.triggerSignatureVfx('rainbow_stars', entA.getPosition(), 1);
+            entA.triggerBounceImpulse();
+          }
+          if (entB) {
+            this.vfxSystem.triggerSignatureVfx('rainbow_stars', entB.getPosition(), -1);
+            entB.triggerBounceImpulse();
+          }
+          break;
+        }
+        case 'domino': {
+          const target = this.entities.get(ev.targetId);
+          if (target) {
+            target.triggerBounceImpulse();
+            this.vfxSystem.triggerSignatureVfx('rainbow_stars', target.getPosition(), 1);
+          }
+          break;
+        }
+      }
+    }
+  }
+
+  private updateLocalKinematics(dt: number, nowMs: number): void {
+    if (!this.localPlayerId) return;
+    const localEntity = this.entities.get(this.localPlayerId);
+    const localState = localEntity?.getPlayerState();
+    const camMode = this.cameraController?.mode;
+
+    if (camMode === 'first_person') {
+      // In FPV, FPVController moves the camera; mirror camera position (preserving altitude) and hide local billboard
+      const gy = this.safeGroundHeight(this.camera.position.x, this.camera.position.z, 0);
+      const fpvFeetY = Math.max(gy, this.camera.position.y - 1.7);
+      this.localPos.set(this.camera.position.x, fpvFeetY, this.camera.position.z);
+      this.localVelX = 0;
+      this.localVelZ = 0;
+      this.localVelY = 0;
+      this.localAnimState =
+        nowMs < this.localActionUntil ? 'action' : fpvFeetY > gy + 0.12 ? 'jump' : 'idle';
+      this.localInitialized = true;
+      localEntity?.setVisible(false);
+      localEntity?.setLocalPose(
+        [this.localPos.x, this.localPos.y, this.localPos.z],
+        this.localFacing,
+        this.localAnimState
+      );
+      return;
+    }
+
+    localEntity?.setVisible(true);
+
+    // Space-hold (> 0.22s) flight activation
+    if (this.spacePressed && !this.inputBlocked && camMode !== 'auto_wander') {
+      this.spaceHoldDuration += dt;
+      if (!this.isFlying && this.spaceHoldDuration > 0.22) {
+        this.manualFlightDisabledInAir = false;
+        this.setFlight(true);
+      }
+    } else {
+      this.spaceHoldDuration = 0;
+    }
+
+    let forwardInput = (this.keyForward ? 1 : 0) - (this.keyBackward ? 1 : 0);
+    let rightInput = (this.keyRight ? 1 : 0) - (this.keyLeft ? 1 : 0);
+
+    if (this.inputBlocked || camMode === 'auto_wander') {
+      forwardInput = 0;
+      rightInput = 0;
+    }
+
+    const inputMag = Math.hypot(forwardInput, rightInput);
+    if (inputMag > 1) {
+      forwardInput /= inputMag;
+      rightInput /= inputMag;
+    }
+
+    const yaw =
+      camMode === 'third_person' && this.cameraController
+        ? this.cameraController.getThirdPersonYaw()
+        : this.camera.rotation.y;
+
+    const sinY = Math.sin(yaw);
+    const cosY = Math.cos(yaw);
+    const fwdX = -sinY;
+    const fwdZ = -cosY;
+    const rightX = cosY;
+    const rightZ = -sinY;
+
+    const moveX = fwdX * forwardInput + rightX * rightInput;
+    const moveZ = fwdZ * forwardInput + rightZ * rightInput;
+
+    let maxSpeed = this.keySprint ? 14.5 : 9.5;
+    if (localState?.powerUp?.type === 'speed') {
+      maxSpeed *= 1.45;
+    }
+    if (localState?.locomotion === 'skateboard' || localState?.locomotion === 'cloud') {
+      maxSpeed *= 1.15;
+    }
+    if (this.isFlying) {
+      maxSpeed *= 1.28;
+    }
+
+    const targetVx = moveX * maxSpeed;
+    const targetVz = moveZ * maxSpeed;
+    const accelLerp = 1 - Math.exp(-(inputMag > 0.01 ? 16.0 : 12.0) * dt);
+    this.localVelX = THREE.MathUtils.lerp(this.localVelX, targetVx, accelLerp);
+    this.localVelZ = THREE.MathUtils.lerp(this.localVelZ, targetVz, accelLerp);
+
+    this.localPos.x += this.localVelX * dt;
+    this.localPos.z += this.localVelZ * dt;
+
+    // Clamp to space wander bounds
+    const bounds = this.space.getWanderBounds?.();
+    if (bounds) {
+      const dx = this.localPos.x - bounds.center.x;
+      const dz = this.localPos.z - bounds.center.z;
+      const maxR = Math.max(2, bounds.radius - 1.5);
+      const dist = Math.hypot(dx, dz);
+      if (dist > maxR && dist > 1e-5) {
+        const s = maxR / dist;
+        this.localPos.x = bounds.center.x + dx * s;
+        this.localPos.z = bounds.center.z + dz * s;
+      }
+      if (bounds.minX !== undefined) this.localPos.x = Math.max(bounds.minX, this.localPos.x);
+      if (bounds.maxX !== undefined) this.localPos.x = Math.min(bounds.maxX, this.localPos.x);
+      if (bounds.minZ !== undefined) this.localPos.z = Math.max(bounds.minZ, this.localPos.z);
+      if (bounds.maxZ !== undefined) this.localPos.z = Math.min(bounds.maxZ, this.localPos.z);
+    }
+
+    // Grounding, cloud auto-float & flight/jump physics
+    const groundY = this.safeGroundHeight(this.localPos.x, this.localPos.z, this.localPos.y);
+    const currentLocomotion = localState?.locomotion ?? null;
+    if (
+      currentLocomotion === 'cloud' &&
+      !this.isFlying &&
+      !this.keyDescend &&
+      !this.manualFlightDisabledInAir &&
+      this.localPos.y > groundY + (this.lastLocomotion !== 'cloud' ? 0.2 : 0.35)
+    ) {
+      this.setFlight(true);
+    }
+    this.lastLocomotion = currentLocomotion;
+
+    if (this.isFlying) {
+      this.jumpQueued = false;
+      const ascending = !this.inputBlocked && (this.spacePressed || this.keyAscend);
+      const descending = !this.inputBlocked && this.keyDescend;
+      const targetVy = ascending ? 11.0 : descending ? -11.0 : 0;
+      const vertLerp = 1 - Math.exp(-10.0 * dt);
+      this.localVelY = THREE.MathUtils.lerp(this.localVelY, targetVy, vertLerp);
+      if (targetVy === 0 && Math.abs(this.localVelY) < 0.05) {
+        this.localVelY = 0;
+      }
+
+      this.localPos.y += this.localVelY * dt;
+      this.localPos.y = THREE.MathUtils.clamp(this.localPos.y, groundY, groundY + 60.0);
+
+      if (this.localPos.y >= groundY + 60.0 && this.localVelY > 0) {
+        this.localVelY = 0;
+      }
+
+      if (this.localPos.y <= groundY + 0.05 && descending) {
+        this.localPos.y = groundY;
+        this.localVelY = 0;
+        this.manualFlightDisabledInAir = false;
+        this.setFlight(false);
+      }
+    } else {
+      const grounded = this.localPos.y <= groundY + 0.08 && this.localVelY <= 0.1;
+
+      if (this.jumpQueued) {
+        this.jumpQueued = false;
+        if (grounded) {
+          this.localVelY = 11.5;
+        }
+      }
+
+      if (!grounded || this.localVelY > 0) {
+        this.localVelY -= 28.0 * dt;
+        this.localPos.y += this.localVelY * dt;
+        if (this.localPos.y <= groundY) {
+          this.localPos.y = groundY;
+          this.localVelY = 0;
+          this.manualFlightDisabledInAir = false;
+        }
+      } else {
+        this.localPos.y = groundY;
+        this.manualFlightDisabledInAir = false;
+      }
+    }
+
+    // Horizontal screen-space facing
+    if (Math.abs(rightInput) > 0.05) {
+      this.localFacing = rightInput >= 0 ? 1 : -1;
+    }
+
+    const horizSpeed = Math.hypot(this.localVelX, this.localVelZ);
+    if (nowMs < this.localActionUntil) {
+      this.localAnimState = 'action';
+    } else if (this.isFlying || this.localPos.y > groundY + 0.12) {
+      this.localAnimState = 'jump';
+    } else if (horizSpeed > 0.65) {
+      this.localAnimState = 'walk';
+    } else {
+      this.localAnimState = 'idle';
+    }
+
+    // Emit subtle pixel wind/cloud sparks while ascending/flying
+    if (
+      this.isFlying &&
+      (this.spacePressed || this.keyAscend || horizSpeed > 1.2) &&
+      nowMs - this.lastFlightVfxAt >= 180
+    ) {
+      this.lastFlightVfxAt = nowMs;
+      this.tmpEventPos.set(this.localPos.x, this.localPos.y - 0.15, this.localPos.z);
+      this.vfxSystem.triggerSignatureVfx('dragon_orb', this.tmpEventPos, this.localFacing);
+    }
+
+    this.localInitialized = true;
+    localEntity?.setLocalPose(
+      [this.localPos.x, this.localPos.y, this.localPos.z],
+      this.localFacing,
+      this.localAnimState
+    );
+  }
+
+  public update(
+    deltaTime: number,
+    elapsedTime: number,
+    options?: { skipProjection?: boolean }
+  ): void {
+    if (this.disposed) return;
+    const dt = Math.min(Math.max(deltaTime, 0), 0.1);
+    const nowMs = performance.now();
+
+    this.updateLocalKinematics(dt, nowMs);
+
+    const groundGetter = (x: number, z: number) => this.safeGroundHeight(x, z, 0);
+    for (const entity of this.entities.values()) {
+      entity.update(dt, elapsedTime, this.camera, groundGetter, nowMs);
+    }
+
+    this.vfxSystem.update(dt, elapsedTime, this.camera);
+
+    if (!options?.skipProjection) {
+      this.projectBubbles();
+    }
+  }
+
+  /**
+   * Projects every spirit avatar head position into viewport pixels and computes proximityFactor.
+   * Called every frame without triggering React state updates.
+   */
+  public projectBubbles(): void {
+    if (this.disposed || !this.onProjectBubbles) return;
+
+    const width =
+      this.domElement?.clientWidth ||
+      (typeof window !== 'undefined' ? window.innerWidth : 1280) ||
+      1280;
+    const height =
+      this.domElement?.clientHeight ||
+      (typeof window !== 'undefined' ? window.innerHeight : 720) ||
+      720;
+
+    this.camera.updateMatrixWorld();
+    this.camera.getWorldDirection(this.tmpCamForward);
+
+    const refPos = this.localInitialized ? this.localPos : this.camera.position;
+    const bubbles: ProjectedSpiritBubble[] = [];
+
+    for (const entity of this.entities.values()) {
+      const player = entity.getPlayerState();
+      const entityPos = entity.getPosition();
+
+      // Hide local bubble in first-person if entity itself is hidden
+      if (entity.isLocal && this.cameraController?.mode === 'first_person') {
+        bubbles.push({
+          playerId: player.id,
+          screenX: -9999,
+          screenY: -9999,
+          visible: false,
+          proximityFactor: 1.0,
+          player,
+        });
+        continue;
+      }
+
+      entity.getHeadWorldPosition(this.tmpHead);
+      this.tmpToHead.subVectors(this.tmpHead, this.camera.position);
+      const inFront = this.tmpToHead.dot(this.tmpCamForward) > 0.05;
+
+      this.tmpProjected.copy(this.tmpHead).project(this.camera);
+      const screenX = (this.tmpProjected.x * 0.5 + 0.5) * width;
+      const screenY = (-this.tmpProjected.y * 0.5 + 0.5) * height;
+
+      const visible =
+        inFront &&
+        this.tmpProjected.z >= -1 &&
+        this.tmpProjected.z <= 1 &&
+        screenX >= -140 &&
+        screenX <= width + 140 &&
+        screenY >= -140 &&
+        screenY <= height + 140;
+
+      const dist = entity.isLocal ? 0 : entityPos.distanceTo(refPos);
+      let proximityFactor: number;
+      if (dist <= 8) {
+        proximityFactor = 1.0;
+      } else if (dist <= 24) {
+        proximityFactor = 1.0 - ((dist - 8) / 16) * (1.0 - 0.22);
+      } else {
+        proximityFactor = 0.15;
+      }
+
+      bubbles.push({
+        playerId: player.id,
+        screenX,
+        screenY,
+        visible,
+        proximityFactor,
+        player,
+      });
+    }
+
+    this.onProjectBubbles(bubbles);
+  }
+
+  public dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+
+    if (typeof window !== 'undefined') {
+      if (this.onKeyDownBound) {
+        window.removeEventListener('keydown', this.onKeyDownBound);
+        this.onKeyDownBound = null;
+      }
+      if (this.onKeyUpBound) {
+        window.removeEventListener('keyup', this.onKeyUpBound);
+        this.onKeyUpBound = null;
+      }
+      if (this.onBlurBound) {
+        window.removeEventListener('blur', this.onBlurBound);
+        this.onBlurBound = null;
+      }
+    }
+
+    for (const entity of this.entities.values()) {
+      entity.dispose();
+    }
+    this.entities.clear();
+
+    this.vfxSystem.dispose();
+    this.latestSnapshot = null;
+    this.isFlying = false;
+    this.clearMovementKeys();
+    this.onProjectBubbles = undefined;
+    this.onLocalAction = undefined;
+    this.onFlightChange = undefined;
+  }
+}

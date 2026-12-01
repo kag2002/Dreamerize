@@ -13,6 +13,30 @@ import { AudioManager } from '../../scene/audio/AudioManager';
 import { IPointOfInterest, ISpace } from '../../scene/ISpace';
 import { CameraMode, SpaceConfig, SpaceEntity } from '../../../shared/types/space';
 import { useAuth } from '../../context/AuthContext';
+import { AvatarManager } from '../../scene/avatars/AvatarManager';
+import { RoomClient } from '../../network/RoomClient';
+import { ProximityAudioEngine } from '../../audio/ProximityAudioEngine';
+import {
+  getInitialRoomLocale,
+  ROOM_DICTIONARY,
+  saveRoomLocale,
+} from '../../../shared/i18n/roomI18n';
+import { computeAudioProximityGain } from '../../../shared/simulation/RoomSimulation';
+import type {
+  CharacterId,
+  Locale,
+  PlayerRole,
+  RoomEvent,
+  RoomStateSnapshot,
+  RoomSummary,
+  StickerId,
+} from '../../../shared/types/multiplayer';
+import { RoomLobbyModal, RoomLobbyJoinPayload } from '../multiplayer/RoomLobbyModal';
+import { RoomOverlayHUD } from '../multiplayer/RoomOverlayHUD';
+import {
+  FloatingSpiritBubbles,
+  FloatingSpiritBubblesHandle,
+} from '../multiplayer/FloatingSpiritBubbles';
 
 const CreatorControlPanel = React.lazy(() =>
   import('../admin/CreatorControlPanel').then((m) => ({ default: m.CreatorControlPanel }))
@@ -135,6 +159,25 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
   const [cameraSpeedMultiplier, setCameraSpeedMultiplier] = useState<number>(1);
   const [zoomPercent, setZoomPercent] = useState<number>(100);
 
+  // Virtual Spirit Meeting Room (Pixel Avatar + Multiplayer + SCAMPER) state
+  const [roomLocale, setRoomLocale] = useState<Locale>(() => getInitialRoomLocale());
+  const [showRoomLobby, setShowRoomLobby] = useState<boolean>(false);
+  const [roomSnapshot, setRoomSnapshot] = useState<RoomStateSnapshot | null>(null);
+  const [localPlayerId, setLocalPlayerId] = useState<string | null>(null);
+  const [recentRoomEvents, setRecentRoomEvents] = useState<RoomEvent[]>([]);
+  const [publicRooms, setPublicRooms] = useState<RoomSummary[]>([]);
+  const [roomAudioMuted, setRoomAudioMuted] = useState<boolean>(false);
+  const [isAvatarFlying, setIsAvatarFlying] = useState<boolean>(false);
+  const [roomErrorToast, setRoomErrorToast] = useState<string | null>(null);
+
+  const roomClientRef = useRef<RoomClient | null>(null);
+  const roomAudioRef = useRef<ProximityAudioEngine | null>(null);
+  const avatarMgrRef = useRef<AvatarManager | null>(null);
+  const bubblesRef = useRef<FloatingSpiritBubblesHandle | null>(null);
+  const roomMoveTimerRef = useRef<number | null>(null);
+  const latestRoomSnapRef = useRef<RoomStateSnapshot | null>(null);
+  const latestLocalIdRef = useRef<string | null>(null);
+
   // Synchronize Full View state with native browser Fullscreen & F / Esc hotkeys (YouTube-style)
   useEffect(() => {
     if (typeof document === 'undefined' || typeof window === 'undefined') return;
@@ -171,6 +214,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
         !isEditing &&
         !showAuthModal &&
         !showCreatorPanel &&
+        !showRoomLobby &&
         !e.ctrlKey &&
         !e.metaKey &&
         !e.altKey &&
@@ -199,7 +243,79 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
       document.removeEventListener('fullscreenchange', handleFullscreenChange);
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [showAuthModal, showCreatorPanel]);
+  }, [showAuthModal, showCreatorPanel, showRoomLobby]);
+
+  // Manage RoomClient + ProximityAudioEngine lifecycle
+  useEffect(() => {
+    const client = new RoomClient();
+    const audio = new ProximityAudioEngine();
+    roomClientRef.current = client;
+    roomAudioRef.current = audio;
+
+    const getProximityGainAt = (pos: [number, number, number]): number => {
+      const snap = latestRoomSnapRef.current;
+      const pid = latestLocalIdRef.current;
+      const localPlayer = snap?.players.find((p) => p.id === pid);
+      const refPos = avatarMgrRef.current?.getLocalPlayerPosition();
+      const lx = refPos ? refPos.x : localPlayer?.pos[0] ?? pos[0];
+      const lz = refPos ? refPos.z : localPlayer?.pos[2] ?? pos[2];
+      const dist = Math.hypot(pos[0] - lx, pos[2] - lz);
+      return computeAudioProximityGain(dist);
+    };
+
+    const unsubSnap = client.onSnapshot((snap, pid) => {
+      latestRoomSnapRef.current = snap;
+      latestLocalIdRef.current = pid;
+      audio.setSilentMode(snap.silentMode);
+      avatarMgrRef.current?.syncSnapshot(snap, pid);
+      setRoomSnapshot(snap);
+      setLocalPlayerId(pid);
+    });
+
+    const unsubEvents = client.onEvents((events) => {
+      avatarMgrRef.current?.handleRoomEvents(events);
+      setRecentRoomEvents(events);
+
+      for (const ev of events) {
+        if (ev.type === 'boop') {
+          audio.playBoop(getProximityGainAt(ev.pos));
+        } else if (ev.type === 'domino') {
+          const target = latestRoomSnapRef.current?.players.find((p) => p.id === ev.targetId);
+          audio.playDomino(target ? getProximityGainAt(target.pos) : 0.7);
+        } else if (ev.type === 'map_combo') {
+          audio.playComboFanfare(ev.comboKey);
+        } else if (ev.type === 'micro_event_claim') {
+          audio.playMicroEventClaim();
+        }
+      }
+    });
+
+    const unsubRooms = client.onPublicRooms((rooms) => {
+      setPublicRooms(rooms);
+    });
+
+    const unsubErr = client.onError((err) => {
+      setRoomErrorToast(err.message);
+      window.setTimeout(() => {
+        setRoomErrorToast((prev) => (prev === err.message ? null : prev));
+      }, 3200);
+    });
+
+    return () => {
+      unsubSnap();
+      unsubEvents();
+      unsubRooms();
+      unsubErr();
+      if (roomMoveTimerRef.current !== null) {
+        window.clearInterval(roomMoveTimerRef.current);
+        roomMoveTimerRef.current = null;
+      }
+      client.dispose();
+      audio.dispose();
+      roomClientRef.current = null;
+      roomAudioRef.current = null;
+    };
+  }, []);
 
   // Poll camera elevation & long-hold speed multiplier for HUD display, and clear hold input on window blur
   useEffect(() => {
@@ -344,6 +460,23 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
 
       engine.onSpaceSwitched = (nextSlug, nextSpace) => {
         if (!disposed && cameraController && audioManager) {
+          if (roomMoveTimerRef.current !== null) {
+            window.clearInterval(roomMoveTimerRef.current);
+            roomMoveTimerRef.current = null;
+          }
+          if (latestRoomSnapRef.current) {
+            roomClientRef.current?.leaveRoom();
+            latestRoomSnapRef.current = null;
+            latestLocalIdRef.current = null;
+            setRoomSnapshot(null);
+            setLocalPlayerId(null);
+          }
+          avatarMgrRef.current = null;
+          cameraController.setFollowTarget(null);
+          if (cameraController.mode === 'third_person') {
+            cameraController.setMode('first_person', 0);
+            setCameraMode('first_person');
+          }
           cameraController.setAutoPan360(false);
           cameraController.setCinematicMode(false);
           cameraController.resetElevation();
@@ -470,6 +603,11 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
 
     return () => {
       disposed = true;
+      if (roomMoveTimerRef.current !== null) {
+        window.clearInterval(roomMoveTimerRef.current);
+        roomMoveTimerRef.current = null;
+      }
+      avatarMgrRef.current = null;
       cameraController?.dispose();
       audioManager?.dispose();
       engine?.dispose();
@@ -795,6 +933,156 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
     color: entry.accentColor,
   }));
 
+  const isInRoom = Boolean(roomSnapshot);
+  const roomDict = ROOM_DICTIONARY[roomLocale];
+
+  const handleRoomLocaleChange = (nextLocale: Locale) => {
+    setRoomLocale(nextLocale);
+    saveRoomLocale(nextLocale);
+  };
+
+  const handleOpenRoomLobby = () => {
+    audioMgrRef.current?.resume();
+    roomAudioRef.current?.unlock();
+    roomClientRef.current?.connect();
+    setShowRoomLobby(true);
+  };
+
+  const ensureAvatarManagerAttached = (): AvatarManager | null => {
+    const engine = engineRef.current;
+    const ctrl = cameraCtrlRef.current;
+    const space = activeSpace;
+    const threeScene = engine?.scene;
+    if (!engine || !ctrl || !space || !threeScene) return null;
+
+    if (!avatarMgrRef.current) {
+      const mgr = new AvatarManager(
+        threeScene,
+        engine.getCamera(),
+        space,
+        ctrl,
+        engine.getRenderer().domElement
+      );
+      mgr.onProjectBubbles = (bubbles) => {
+        bubblesRef.current?.updateProjections(bubbles);
+      };
+      mgr.onFlightChange = (flying) => {
+        setIsAvatarFlying(flying);
+      };
+      mgr.onLocalAction = () => {
+        roomClientRef.current?.triggerAction();
+        const snap = latestRoomSnapRef.current;
+        const pid = latestLocalIdRef.current;
+        const localPlayer = snap?.players.find((p) => p.id === pid);
+        if (localPlayer) {
+          roomAudioRef.current?.playActionSfx(localPlayer.characterId, 1.0);
+        }
+      };
+      engine.attachAvatarManager(mgr);
+      avatarMgrRef.current = mgr;
+    }
+    return avatarMgrRef.current;
+  };
+
+  const handleJoinSpiritRoom = (payload: RoomLobbyJoinPayload) => {
+    const client = roomClientRef.current;
+    if (!client) return;
+
+    roomAudioRef.current?.unlock();
+    const mgr = ensureAvatarManagerAttached();
+    const ctrl = cameraCtrlRef.current;
+    const space = activeSpace;
+
+    if (ctrl) {
+      ctrl.getFPVController().setElevatedPerch(null);
+      ctrl.setCinematicMode(false);
+      engineRef.current?.setCinematicLetterbox(0.0);
+      setIsCinematicTour(false);
+      ctrl.setMode('third_person', 0.8);
+      setCameraMode('third_person');
+    }
+
+    const spawn = space?.getSpawnPoint?.()?.position;
+    const spawnTuple: [number, number, number] = spawn
+      ? [spawn.x, spawn.y, spawn.z]
+      : [0, 0, 0];
+
+    client.joinRoom({
+      mode: payload.mode,
+      roomCode: payload.roomCode,
+      spaceSlug: activeSlug,
+      name: payload.name,
+      role: payload.role,
+      characterId: payload.characterId,
+      spawnPos: spawnTuple,
+    });
+
+    if (roomMoveTimerRef.current !== null) {
+      window.clearInterval(roomMoveTimerRef.current);
+    }
+    roomMoveTimerRef.current = window.setInterval(() => {
+      const activeMgr = avatarMgrRef.current;
+      const activeClient = roomClientRef.current;
+      if (!activeMgr || !activeClient || !latestLocalIdRef.current) return;
+      const motion = activeMgr.getLocalMotionState();
+      activeClient.sendMoveInput(
+        motion.pos,
+        motion.vel,
+        motion.facing,
+        motion.animState
+      );
+    }, 50);
+
+    if (mgr && latestRoomSnapRef.current) {
+      mgr.syncSnapshot(latestRoomSnapRef.current, latestLocalIdRef.current);
+    }
+    setShowRoomLobby(false);
+  };
+
+  const handleLeaveSpiritRoom = () => {
+    if (roomMoveTimerRef.current !== null) {
+      window.clearInterval(roomMoveTimerRef.current);
+      roomMoveTimerRef.current = null;
+    }
+    roomClientRef.current?.leaveRoom();
+    engineRef.current?.detachAvatarManager();
+    avatarMgrRef.current = null;
+    latestRoomSnapRef.current = null;
+    latestLocalIdRef.current = null;
+    setRoomSnapshot(null);
+    setLocalPlayerId(null);
+    setRecentRoomEvents([]);
+    setIsAvatarFlying(false);
+
+    const ctrl = cameraCtrlRef.current;
+    if (ctrl && ctrl.mode === 'third_person') {
+      ctrl.setFollowTarget(null);
+      ctrl.setMode('first_person', 0.8);
+      setCameraMode('first_person');
+    }
+  };
+
+  const handleToggleRoomCameraView = () => {
+    const ctrl = cameraCtrlRef.current;
+    if (!ctrl) return;
+    const nextMode: CameraMode = ctrl.mode === 'third_person' ? 'first_person' : 'third_person';
+    ctrl.setMode(nextMode, 0.7);
+    setCameraMode(nextMode);
+  };
+
+  const handleReturnMovementFocus = () => {
+    try {
+      const active = document.activeElement as HTMLElement | null;
+      if (active && active !== containerRef.current && active !== document.body) {
+        active.blur();
+      }
+      avatarMgrRef.current?.setInputBlocked(false);
+      containerRef.current?.focus({ preventScroll: true });
+    } catch {}
+  };
+
+  const localRoomPlayer = roomSnapshot?.players.find((p) => p.id === localPlayerId) ?? null;
+
   return (
     <div
       ref={viewerRootRef}
@@ -817,6 +1105,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
       {/* 3D WebGL Canvas Mount Container */}
       <div
         ref={containerRef}
+        tabIndex={-1}
         onDoubleClick={handleToggleFullView}
         onDragStart={(e) => e.preventDefault()}
         style={{
@@ -901,6 +1190,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
               </div>
             </div>
 
+            {!isInRoom && (
             <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
               {spaceTabs.map((tab) => {
                 const isActive = activeSlug === tab.slug;
@@ -926,9 +1216,11 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
                 );
               })}
             </div>
+            )}
           </div>
 
-          {/* Right: Creator Panel Trigger & User Session */}
+          {/* Right: Spirit Room Entry, Creator Panel Trigger & User Session (hidden inside room so RoomOverlayHUD owns top-right) */}
+          {!isInRoom && (
           <div
             style={{
               display: 'flex',
@@ -937,6 +1229,30 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
               pointerEvents: 'auto',
             }}
           >
+            <button
+              type="button"
+              data-testid="open-spirit-room-btn"
+              onClick={handleOpenRoomLobby}
+              style={{
+                padding: '0.52rem 0.92rem',
+                borderRadius: '12px',
+                border: '1px solid rgba(56, 189, 248, 0.55)',
+                background: 'linear-gradient(135deg, rgba(14, 165, 233, 0.25), rgba(168, 85, 247, 0.22))',
+                backdropFilter: 'blur(12px)',
+                color: '#e0f2fe',
+                fontSize: '0.82rem',
+                fontWeight: 700,
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.38rem',
+                boxShadow: '0 6px 20px rgba(14, 165, 233, 0.25)',
+              }}
+            >
+              <span>🐾</span>
+              <span>{roomDict.hud.joinRoomBtn}</span>
+            </button>
+
             {audioSuspended && (
               <button
                 type="button"
@@ -1052,9 +1368,11 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
               </button>
             )}
           </div>
+          )}
         </div>
 
-        {/* Bottom Bar: Camera Mode HUD, Subtle Hint & Audio Loop Controls */}
+        {/* Bottom Bar: Camera Mode HUD, Subtle Hint & Audio Loop Controls (hidden when inside Spirit Room to keep map clean) */}
+        {!isInRoom && (
         <div
           style={{
             display: 'flex',
@@ -1685,8 +2003,10 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
             </div>
           </div>
         </div>
+        )}
 
         {/* Middle-Right: Camera Elevation Controls (Nâng / Hạ góc máy) & Long-Hold Speed Boost Indicator */}
+        {!isInRoom && (
         <div
           data-testid="camera-elevation-controls"
           style={{
@@ -1925,8 +2245,114 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
             </div>
           )}
         </div>
+        )}
         </div>
       )}
+
+      {/* Spirit Meeting Room: Floating Projected Bubbles + Minimalist Top-Right & Bottom HUD */}
+      {!isFullView && isInRoom && roomSnapshot && (
+        <>
+          <FloatingSpiritBubbles
+            ref={bubblesRef}
+            snapshot={roomSnapshot}
+            localPlayerId={localPlayerId}
+            locale={roomLocale}
+            onDeclineContagion={() => roomClientRef.current?.declineContagion()}
+            onAcceptCombine={(offerId) => roomClientRef.current?.acceptCombine(offerId)}
+          />
+          <RoomOverlayHUD
+            snapshot={roomSnapshot}
+            localPlayerId={localPlayerId}
+            recentEvents={recentRoomEvents}
+            locale={roomLocale}
+            cameraViewMode={cameraMode === 'first_person' ? 'first_person' : 'third_person'}
+            isFlying={isAvatarFlying}
+            audioMuted={roomAudioMuted}
+            onLocaleChange={handleRoomLocaleChange}
+            onToggleAudioMute={() => {
+              const nextMuted = !roomAudioMuted;
+              setRoomAudioMuted(nextMuted);
+              roomAudioRef.current?.setMuted(nextMuted);
+            }}
+            onToggleCameraView={handleToggleRoomCameraView}
+            onToggleFlight={() => {
+              avatarMgrRef.current?.toggleFlight();
+            }}
+            onReturnFocus={handleReturnMovementFocus}
+            onOpenLobby={() => {
+              roomClientRef.current?.connect();
+              setShowRoomLobby(true);
+            }}
+            onLeaveRoom={handleLeaveSpiritRoom}
+            onTypingChange={(typing) => avatarMgrRef.current?.setInputBlocked(typing)}
+            onSendChat={(text) => {
+              roomClientRef.current?.sendChat(text);
+              roomAudioRef.current?.playChatBlip(0.8);
+            }}
+            onSendEmote={(emoteId) => {
+              roomClientRef.current?.sendEmote(emoteId);
+              roomAudioRef.current?.playChatBlip(0.9);
+            }}
+            onTriggerAction={() => avatarMgrRef.current?.triggerLocalAction()}
+            onUpdateAccessories={(acc) => roomClientRef.current?.updateAccessories(acc)}
+            onPlaceSticker={(stickerId: StickerId) => {
+              const pos = avatarMgrRef.current?.getLocalMotionState().pos ?? [0, 0, 0];
+              roomClientRef.current?.placeSticker(stickerId, pos);
+            }}
+            onSetLocomotion={(mode) => roomClientRef.current?.setLocomotion(mode)}
+            onOfferCombine={(formId) => roomClientRef.current?.offerCombine(undefined, formId)}
+            onToggleMagnifyEmotes={(enabled) => roomClientRef.current?.toggleMagnifyEmotes(enabled)}
+            onToggleSilentMode={(enabled) => roomClientRef.current?.toggleSilentMode(enabled)}
+            onToggleRoleSwap={(enabled) => roomClientRef.current?.toggleRoleSwap(enabled)}
+            onToggleVotingZone={(active) => {
+              const pos = avatarMgrRef.current?.getLocalMotionState().pos ?? [0, 0, 0];
+              roomClientRef.current?.toggleVotingZone(active, pos);
+            }}
+            onBotControl={(action, count) => roomClientRef.current?.botControl(action, count)}
+            onSpawnMicroEvent={() => roomClientRef.current?.spawnMicroEvent()}
+          />
+        </>
+      )}
+
+      {/* Room Error Toast */}
+      {roomErrorToast && (
+        <div
+          style={{
+            position: 'fixed',
+            top: '4.5rem',
+            right: '1.4rem',
+            zIndex: 95,
+            padding: '0.55rem 0.9rem',
+            borderRadius: '10px',
+            background: 'rgba(127, 29, 29, 0.92)',
+            border: '1px solid rgba(248, 113, 113, 0.55)',
+            color: '#fecaca',
+            fontSize: '0.8rem',
+            fontWeight: 600,
+          }}
+        >
+          {roomErrorToast}
+        </div>
+      )}
+
+      {/* Spirit Room Lobby & Avatar Picker Modal */}
+      <RoomLobbyModal
+        isOpen={showRoomLobby}
+        locale={roomLocale}
+        onLocaleChange={handleRoomLocaleChange}
+        publicRooms={publicRooms}
+        initialName={localRoomPlayer?.name ?? user?.username ?? ''}
+        initialRole={localRoomPlayer?.role ?? (user?.role === 'creator' ? 'host' : 'member')}
+        initialCharacterId={(localRoomPlayer?.characterId as CharacterId) ?? 'meo-huh'}
+        isInRoom={isInRoom}
+        onClose={() => setShowRoomLobby(false)}
+        onJoinRoom={handleJoinSpiritRoom}
+        onSwitchCharacterOnly={(charId) => {
+          roomClientRef.current?.changeCharacter(charId);
+          setShowRoomLobby(false);
+        }}
+        onRefreshRooms={() => roomClientRef.current?.connect()}
+      />
 
       {/* Creator Live Control Panel */}
       {!isFullView && user?.role === 'creator' && showCreatorPanel && (

@@ -1,0 +1,328 @@
+import type { CharacterId, ComboKeywordType } from '../../shared/types/multiplayer';
+
+/**
+ * Procedural 8-bit / chiptune WebAudio SFX synthesizer with proximity attenuation,
+ * silent-meeting mode support, and autoplay-safe initialization.
+ */
+export class ProximityAudioEngine {
+  private ctx: AudioContext | null = null;
+  private masterGain: GainNode | null = null;
+  private muted = false;
+  private silentMode = false;
+  private volume = 0.55;
+
+  public setMuted(muted: boolean): void {
+    this.muted = muted;
+    this.syncMasterGain();
+  }
+
+  public isMuted(): boolean {
+    return this.muted;
+  }
+
+  public setSilentMode(silentMode: boolean): void {
+    this.silentMode = silentMode;
+    this.syncMasterGain();
+  }
+
+  public isSilentMode(): boolean {
+    return this.silentMode;
+  }
+
+  public setMasterVolume(volume: number): void {
+    this.volume = Math.max(0, Math.min(1, Number.isFinite(volume) ? volume : 0.55));
+    this.syncMasterGain();
+  }
+
+  public unlock(): void {
+    const ctx = this.ensureContext();
+    if (ctx && ctx.state === 'suspended') {
+      ctx.resume().catch(() => {});
+    }
+  }
+
+  public dispose(): void {
+    if (this.ctx) {
+      try {
+        this.ctx.close().catch(() => {});
+      } catch {}
+      this.ctx = null;
+      this.masterGain = null;
+    }
+  }
+
+  public playBoop(proximityGain = 1): void {
+    const gain = this.resolveGain(proximityGain);
+    if (gain <= 0.005) return;
+
+    this.playSequence([
+      { freq: 392, dur: 0.055, delay: 0, type: 'triangle', gain: gain * 0.45, slideTo: 587.33 },
+      { freq: 659.25, dur: 0.075, delay: 0.045, type: 'square', gain: gain * 0.22, slideTo: 783.99 },
+    ]);
+  }
+
+  public playDomino(proximityGain = 1): void {
+    const gain = this.resolveGain(proximityGain);
+    if (gain <= 0.005) return;
+
+    const notes = [523.25, 659.25, 783.99, 1046.5];
+    this.playSequence(
+      notes.map((freq, idx) => ({
+        freq,
+        dur: 0.08,
+        delay: idx * 0.05,
+        type: 'square' as OscillatorType,
+        gain: gain * (0.24 - idx * 0.03),
+      }))
+    );
+  }
+
+  public playComboFanfare(kind: ComboKeywordType): void {
+    const gain = this.resolveGain(1);
+    if (gain <= 0.005) return;
+
+    if (kind === 'deal') {
+      // Crisp coin + major victory fanfare
+      this.playSequence([
+        { freq: 523.25, dur: 0.08, delay: 0, type: 'square', gain: gain * 0.26 },
+        { freq: 659.25, dur: 0.08, delay: 0.07, type: 'square', gain: gain * 0.26 },
+        { freq: 783.99, dur: 0.09, delay: 0.14, type: 'square', gain: gain * 0.28 },
+        { freq: 1046.5, dur: 0.26, delay: 0.22, type: 'triangle', gain: gain * 0.42 },
+      ]);
+      return;
+    }
+
+    if (kind === 'fire') {
+      // Energetic rising power arpeggio
+      this.playSequence([
+        { freq: 440, dur: 0.07, delay: 0, type: 'sawtooth', gain: gain * 0.22 },
+        { freq: 554.37, dur: 0.07, delay: 0.06, type: 'sawtooth', gain: gain * 0.22 },
+        { freq: 659.25, dur: 0.07, delay: 0.12, type: 'square', gain: gain * 0.26 },
+        { freq: 880, dur: 0.12, delay: 0.18, type: 'square', gain: gain * 0.28 },
+        { freq: 1174.66, dur: 0.24, delay: 0.27, type: 'triangle', gain: gain * 0.38 },
+      ]);
+      return;
+    }
+
+    if (kind === 'rip') {
+      // Comedic retro descending wah-wah
+      this.playSequence([
+        { freq: 392, dur: 0.12, delay: 0, type: 'sawtooth', gain: gain * 0.24, slideTo: 369.99 },
+        { freq: 349.23, dur: 0.12, delay: 0.13, type: 'sawtooth', gain: gain * 0.24, slideTo: 329.63 },
+        { freq: 311.13, dur: 0.14, delay: 0.26, type: 'sawtooth', gain: gain * 0.24, slideTo: 293.66 },
+        { freq: 261.63, dur: 0.3, delay: 0.4, type: 'triangle', gain: gain * 0.35, slideTo: 196 },
+      ]);
+      return;
+    }
+
+    // Community Emote Sync fanfare
+    this.playSequence([
+      { freq: 587.33, dur: 0.075, delay: 0, type: 'triangle', gain: gain * 0.32 },
+      { freq: 739.99, dur: 0.075, delay: 0.07, type: 'triangle', gain: gain * 0.32 },
+      { freq: 880, dur: 0.085, delay: 0.14, type: 'square', gain: gain * 0.22 },
+      { freq: 1174.66, dur: 0.22, delay: 0.22, type: 'triangle', gain: gain * 0.36 },
+    ]);
+  }
+
+  public playMicroEventClaim(): void {
+    const gain = this.resolveGain(1);
+    if (gain <= 0.005) return;
+
+    const arp = [659.25, 783.99, 987.77, 1318.51, 1567.98];
+    this.playSequence(
+      arp.map((freq, i) => ({
+        freq,
+        dur: i === arp.length - 1 ? 0.24 : 0.065,
+        delay: i * 0.055,
+        type: (i % 2 === 0 ? 'square' : 'triangle') as OscillatorType,
+        gain: gain * (i === arp.length - 1 ? 0.34 : 0.22),
+      }))
+    );
+  }
+
+  public playChatBlip(proximityGain = 1): void {
+    const gain = this.resolveGain(proximityGain);
+    if (gain <= 0.005) return;
+
+    this.playSequence([
+      { freq: 680, dur: 0.038, delay: 0, type: 'triangle', gain: gain * 0.22, slideTo: 820 },
+    ]);
+  }
+
+  public playActionSfx(characterId: CharacterId, proximityGain = 1): void {
+    const gain = this.resolveGain(proximityGain);
+    if (gain <= 0.005) return;
+
+    switch (characterId) {
+      case 'meo-huh':
+        // Confused upward "huh?" chirp
+        this.playSequence([
+          { freq: 440, dur: 0.07, delay: 0, type: 'triangle', gain: gain * 0.34, slideTo: 698.46 },
+          { freq: 698.46, dur: 0.09, delay: 0.08, type: 'sine', gain: gain * 0.28, slideTo: 880 },
+        ]);
+        break;
+      case 'shiba-wheelchair':
+        // Turbo exhaust rev
+        this.playSequence([
+          { freq: 130.81, dur: 0.14, delay: 0, type: 'sawtooth', gain: gain * 0.25, slideTo: 329.63 },
+          { freq: 329.63, dur: 0.14, delay: 0.12, type: 'square', gain: gain * 0.2, slideTo: 523.25 },
+        ]);
+        break;
+      case 'vit-cam-dao':
+        // Sharp metallic slash
+        this.playSequence([
+          { freq: 987.77, dur: 0.05, delay: 0, type: 'sawtooth', gain: gain * 0.24, slideTo: 392 },
+          { freq: 1318.51, dur: 0.06, delay: 0.055, type: 'square', gain: gain * 0.2, slideTo: 523.25 },
+        ]);
+        break;
+      case 'capybara-chill':
+        // Cozy water plink
+        this.playSequence([
+          { freq: 392, dur: 0.09, delay: 0, type: 'sine', gain: gain * 0.38, slideTo: 523.25 },
+          { freq: 587.33, dur: 0.14, delay: 0.09, type: 'sine', gain: gain * 0.32 },
+        ]);
+        break;
+      case 'cheems-buff':
+        // Heavy BONK thud + ring
+        this.playSequence([
+          { freq: 196, dur: 0.11, delay: 0, type: 'triangle', gain: gain * 0.48, slideTo: 82.41 },
+          { freq: 440, dur: 0.08, delay: 0.03, type: 'square', gain: gain * 0.22, slideTo: 220 },
+        ]);
+        break;
+      case 'meo-bongo':
+        // Rapid double bongo tap
+        this.playSequence([
+          { freq: 246.94, dur: 0.06, delay: 0, type: 'triangle', gain: gain * 0.42, slideTo: 185 },
+          { freq: 329.63, dur: 0.06, delay: 0.085, type: 'triangle', gain: gain * 0.42, slideTo: 246.94 },
+          { freq: 293.66, dur: 0.07, delay: 0.17, type: 'triangle', gain: gain * 0.4, slideTo: 220 },
+        ]);
+        break;
+      case 'tieu-ky-lan':
+        // Rainbow star chime
+        this.playSequence([
+          { freq: 659.25, dur: 0.06, delay: 0, type: 'triangle', gain: gain * 0.3 },
+          { freq: 880, dur: 0.06, delay: 0.05, type: 'triangle', gain: gain * 0.3 },
+          { freq: 1046.5, dur: 0.06, delay: 0.1, type: 'triangle', gain: gain * 0.3 },
+          { freq: 1318.51, dur: 0.14, delay: 0.15, type: 'sine', gain: gain * 0.32 },
+        ]);
+        break;
+      case 'tieu-thanh-long':
+        // Mystic jade shimmer
+        this.playSequence([
+          { freq: 523.25, dur: 0.1, delay: 0, type: 'sine', gain: gain * 0.34, slideTo: 783.99 },
+          { freq: 1046.5, dur: 0.16, delay: 0.08, type: 'triangle', gain: gain * 0.26 },
+        ]);
+        break;
+      case 'ho-ly-chin-duoi':
+        // Delicate pentatonic sakura pluck
+        this.playSequence([
+          { freq: 587.33, dur: 0.07, delay: 0, type: 'sine', gain: gain * 0.32 },
+          { freq: 659.25, dur: 0.07, delay: 0.06, type: 'sine', gain: gain * 0.3 },
+          { freq: 880, dur: 0.13, delay: 0.12, type: 'triangle', gain: gain * 0.28 },
+        ]);
+        break;
+      case 'tieu-phuong-hoang':
+        // Solar flare whoosh chirp
+        this.playSequence([
+          { freq: 440, dur: 0.09, delay: 0, type: 'sawtooth', gain: gain * 0.2, slideTo: 880 },
+          { freq: 880, dur: 0.14, delay: 0.07, type: 'triangle', gain: gain * 0.3, slideTo: 1318.51 },
+        ]);
+        break;
+      case 'meo-than-tai':
+        // Double coin jingle
+        this.playSequence([
+          { freq: 987.77, dur: 0.055, delay: 0, type: 'square', gain: gain * 0.22 },
+          { freq: 1318.51, dur: 0.14, delay: 0.055, type: 'square', gain: gain * 0.24 },
+          { freq: 1567.98, dur: 0.14, delay: 0.13, type: 'triangle', gain: gain * 0.28 },
+        ]);
+        break;
+      case 'robot-thu-cung':
+        // 8-bit holo scan beep-boop
+        this.playSequence([
+          { freq: 880, dur: 0.045, delay: 0, type: 'square', gain: gain * 0.2 },
+          { freq: 1174.66, dur: 0.045, delay: 0.055, type: 'square', gain: gain * 0.2 },
+          { freq: 659.25, dur: 0.07, delay: 0.11, type: 'square', gain: gain * 0.2 },
+          { freq: 1318.51, dur: 0.1, delay: 0.18, type: 'square', gain: gain * 0.2 },
+        ]);
+        break;
+    }
+  }
+
+  private resolveGain(proximityGain: number): number {
+    if (this.muted || this.silentMode) return 0;
+    const clampedProx = Math.max(0, Math.min(1, Number.isFinite(proximityGain) ? proximityGain : 1));
+    return clampedProx * this.volume;
+  }
+
+  private ensureContext(): AudioContext | null {
+    if (typeof window === 'undefined') return null;
+    if (!this.ctx) {
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtx) return null;
+      try {
+        this.ctx = new AudioCtx();
+        this.masterGain = this.ctx.createGain();
+        this.masterGain.connect(this.ctx.destination);
+        this.syncMasterGain();
+      } catch {
+        return null;
+      }
+    }
+    return this.ctx;
+  }
+
+  private syncMasterGain(): void {
+    if (!this.ctx || !this.masterGain) return;
+    try {
+      const target = this.muted || this.silentMode ? 0 : this.volume;
+      this.masterGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.015);
+    } catch {}
+  }
+
+  private playSequence(
+    notes: Array<{
+      freq: number;
+      dur: number;
+      delay: number;
+      type: OscillatorType;
+      gain: number;
+      slideTo?: number;
+    }>
+  ): void {
+    const ctx = this.ensureContext();
+    if (!ctx || !this.masterGain) return;
+    if (ctx.state === 'suspended') {
+      ctx.resume().catch(() => {});
+      return;
+    }
+
+    const now = ctx.currentTime;
+    for (const note of notes) {
+      try {
+        const osc = ctx.createOscillator();
+        const amp = ctx.createGain();
+        const start = now + note.delay;
+        const end = start + note.dur;
+
+        osc.type = note.type;
+        osc.frequency.setValueAtTime(Math.max(40, note.freq), start);
+        if (note.slideTo) {
+          osc.frequency.exponentialRampToValueAtTime(Math.max(40, note.slideTo), end);
+        }
+
+        amp.gain.setValueAtTime(0.0001, start);
+        amp.gain.linearRampToValueAtTime(Math.max(0.001, Math.min(0.8, note.gain)), start + 0.008);
+        amp.gain.exponentialRampToValueAtTime(0.0001, end);
+
+        osc.connect(amp);
+        amp.connect(this.masterGain);
+        osc.start(start);
+        osc.stop(end + 0.015);
+      } catch {
+        // Ignore transient scheduling errors
+      }
+    }
+  }
+}

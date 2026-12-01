@@ -374,6 +374,7 @@ export class PixelVfxSystem implements VfxEmitterApi {
     });
     this.studyHaloMesh = new THREE.Mesh(studyHaloGeo, this.studyHaloMat);
     this.studyHaloMesh.renderOrder = 3;
+    this.studyHaloMesh.frustumCulled = false;
     this.studyDomainGroup.add(this.studyHaloMesh);
     this.studyDomainDisposables.push(studyHaloGeo, this.studyHaloMat, this.studyHaloTex);
 
@@ -416,6 +417,7 @@ export class PixelVfxSystem implements VfxEmitterApi {
     });
     this.studyStarPoints = new THREE.Points(this.studyStarGeo, this.studyStarMat);
     this.studyStarPoints.renderOrder = 4;
+    this.studyStarPoints.frustumCulled = false;
     this.studyDomainGroup.add(this.studyStarPoints);
     this.studyDomainDisposables.push(this.studyStarGeo, this.studyStarMat);
 
@@ -435,6 +437,7 @@ export class PixelVfxSystem implements VfxEmitterApi {
       const line = new THREE.Line(geo, mat);
       line.visible = false;
       line.renderOrder = 5;
+      line.frustumCulled = false;
       this.studyDomainGroup.add(line);
       this.studyBolts.push({
         line,
@@ -452,6 +455,9 @@ export class PixelVfxSystem implements VfxEmitterApi {
   }
 
   private createStudyHaloTexture(): THREE.CanvasTexture {
+    if (typeof document === 'undefined') {
+      return new THREE.CanvasTexture(new Uint8Array([253, 224, 71, 64]) as unknown as HTMLCanvasElement);
+    }
     const size = 128;
     const canvas = document.createElement('canvas');
     canvas.width = size;

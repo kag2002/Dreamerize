@@ -179,6 +179,7 @@ export class PixelAvatarEntity {
     this.studyRimMesh = new THREE.Mesh(this.assets.spriteGeo, this.studyRimMat);
     this.studyRimMesh.position.set(0, -0.02, -0.04);
     this.studyRimMesh.visible = false;
+    this.studyRimMesh.frustumCulled = false;
     this.spriteMesh.add(this.studyRimMesh);
 
     this.shadowMat = new THREE.MeshBasicMaterial({

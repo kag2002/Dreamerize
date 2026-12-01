@@ -1,11 +1,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import {
   createInteractionPoseDelta,
   evaluateInteractionChoreography,
   resetInteractionPoseDelta,
 } from '../../src/client/scene/avatars/interactionChoreography';
+import { PixelVfxSystem } from '../../src/client/scene/avatars/PixelVfxSystem';
 import { emitSignatureVfx } from '../../src/client/scene/avatars/packs/signatureVfxDispatcher';
 import type { VfxEmitterApi } from '../../src/client/scene/avatars/vfxTypes';
 import { SPIRIT_INTERACTIONS } from '../../src/shared/data/spiritInteractions';
@@ -118,5 +120,20 @@ describe('1:1 Signature VFX Dispatcher & Interaction Choreography', () => {
         expect(body).not.toMatch(/=\s*\[/);
       }
     }
+  });
+
+  it('constructs, updates study domain & pooled VFX bursts safely without DOM document in Node', () => {
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(60, 1.6, 0.1, 200);
+    const vfx = new PixelVfxSystem(scene);
+    const center = new THREE.Vector3(0, 14, 0);
+
+    for (const vfxId of ACCESSORY_OPTIONS.vfx) {
+      vfx.triggerSignatureVfx(vfxId, center, 1);
+    }
+    vfx.syncStudyDomain(true, center, 5.5, 4, 65, 1.2, camera);
+    vfx.update(0.016, 1.216, camera);
+    vfx.syncStudyDomain(false, center, 3.0, 0, 0, 1.3, camera);
+    vfx.dispose();
   });
 });

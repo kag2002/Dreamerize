@@ -115,7 +115,6 @@ export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({
   const [query, setQuery] = useState<string>('');
   const [keepOpen, setKeepOpen] = useState<boolean>(false);
   const [hovered, setHovered] = useState<HoveredEntry | null>(null);
-  const [animStep, setAnimStep] = useState<number>(0);
 
   const searchRef = useRef<HTMLInputElement | null>(null);
   const lastHoverKeyRef = useRef<string>('');
@@ -129,12 +128,8 @@ export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({
     const focusTimer = window.setTimeout(() => {
       searchRef.current?.focus();
     }, 20);
-    const animTimer = window.setInterval(() => {
-      setAnimStep((prev) => (prev === 0 ? 1 : 0));
-    }, 260);
     return () => {
       window.clearTimeout(focusTimer);
-      window.clearInterval(animTimer);
     };
   }, [isOpen, initialTab]);
 
@@ -674,6 +669,7 @@ export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({
               filteredCharacters.map((char) => {
                 const fav = prefs.favorites.includes(makeDiscoveryKey('character', char.id));
                 const isEquipped = char.id === activeCharacterId;
+                const isPreviewed = activePreview?.kind === 'character' && activePreview.id === char.id;
                 const info = t.characters[char.id];
                 return (
                   <div
@@ -687,10 +683,14 @@ export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({
                       borderRadius: '13px',
                       border: isEquipped
                         ? `1.5px solid ${char.accentColor}`
-                        : '1px solid rgba(148, 163, 184, 0.2)',
+                        : isPreviewed
+                          ? '1.5px solid rgba(56, 189, 248, 0.78)'
+                          : '1px solid rgba(148, 163, 184, 0.2)',
                       background: isEquipped
                         ? 'rgba(56, 189, 248, 0.14)'
-                        : 'rgba(15, 23, 42, 0.65)',
+                        : isPreviewed
+                          ? 'rgba(30, 41, 59, 0.85)'
+                          : 'rgba(15, 23, 42, 0.65)',
                       cursor: 'pointer',
                       display: 'flex',
                       flexDirection: 'column',
@@ -742,6 +742,7 @@ export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({
               filteredEmotes.map((emId) => {
                 const fav = prefs.favorites.includes(makeDiscoveryKey('emote', emId));
                 const pinned = prefs.pinnedWheel.some((s) => s.kind === 'emote' && s.id === emId);
+                const isPreviewed = activePreview?.kind === 'emote' && activePreview.id === emId;
                 return (
                   <div
                     key={emId}
@@ -752,10 +753,12 @@ export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({
                       position: 'relative',
                       padding: '0.65rem 0.5rem',
                       borderRadius: '13px',
-                      border: pinned
-                        ? '1px solid rgba(56, 189, 248, 0.55)'
-                        : '1px solid rgba(148, 163, 184, 0.2)',
-                      background: 'rgba(15, 23, 42, 0.65)',
+                      border: isPreviewed
+                        ? '1.5px solid rgba(56, 189, 248, 0.82)'
+                        : pinned
+                          ? '1px solid rgba(56, 189, 248, 0.55)'
+                          : '1px solid rgba(148, 163, 184, 0.2)',
+                      background: isPreviewed ? 'rgba(30, 41, 59, 0.85)' : 'rgba(15, 23, 42, 0.65)',
                       cursor: 'pointer',
                       display: 'flex',
                       flexDirection: 'column',
@@ -822,6 +825,7 @@ export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({
               filteredVfx.map((vfxId) => {
                 const fav = prefs.favorites.includes(makeDiscoveryKey('vfx', vfxId));
                 const pinned = prefs.pinnedWheel.some((s) => s.kind === 'vfx' && s.id === vfxId);
+                const isPreviewed = activePreview?.kind === 'vfx' && activePreview.id === vfxId;
                 const accent = VFX_ACCENTS[vfxId] ?? '#38bdf8';
                 const info = t.vfx[vfxId];
                 return (
@@ -834,8 +838,12 @@ export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({
                       position: 'relative',
                       padding: '0.72rem 0.6rem',
                       borderRadius: '13px',
-                      border: pinned ? `1.5px solid ${accent}` : `1px solid ${accent}44`,
-                      background: 'rgba(15, 23, 42, 0.68)',
+                      border: isPreviewed
+                        ? '1.5px solid rgba(56, 189, 248, 0.82)'
+                        : pinned
+                          ? `1.5px solid ${accent}`
+                          : `1px solid ${accent}44`,
+                      background: isPreviewed ? 'rgba(30, 41, 59, 0.85)' : 'rgba(15, 23, 42, 0.68)',
                       cursor: 'pointer',
                       display: 'flex',
                       flexDirection: 'column',
@@ -914,6 +922,7 @@ export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({
                 const pinned = prefs.pinnedWheel.some(
                   (s) => s.kind === 'interaction' && s.id === spec.id
                 );
+                const isPreviewed = activePreview?.kind === 'interaction' && activePreview.id === spec.id;
                 const info = t.interactions[spec.id];
                 return (
                   <div
@@ -925,8 +934,10 @@ export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({
                       position: 'relative',
                       padding: '0.72rem 0.6rem',
                       borderRadius: '13px',
-                      border: `1px solid ${spec.accentColor}44`,
-                      background: 'rgba(15, 23, 42, 0.68)',
+                      border: isPreviewed
+                        ? '1.5px solid rgba(56, 189, 248, 0.82)'
+                        : `1px solid ${spec.accentColor}44`,
+                      background: isPreviewed ? 'rgba(30, 41, 59, 0.85)' : 'rgba(15, 23, 42, 0.68)',
                       cursor: 'pointer',
                       display: 'flex',
                       flexDirection: 'column',
@@ -1002,6 +1013,7 @@ export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({
               filteredMounts.map((spec) => {
                 const fav = prefs.favorites.includes(makeDiscoveryKey('mount', spec.id));
                 const isEquipped = spec.id === activeLocomotion;
+                const isPreviewed = activePreview?.kind === 'mount' && activePreview.id === spec.id;
                 const info = t.mounts[spec.id];
                 return (
                   <div
@@ -1015,10 +1027,14 @@ export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({
                       borderRadius: '13px',
                       border: isEquipped
                         ? `1.5px solid ${spec.accentColor}`
-                        : `1px solid ${spec.accentColor}44`,
+                        : isPreviewed
+                          ? '1.5px solid rgba(56, 189, 248, 0.82)'
+                          : `1px solid ${spec.accentColor}44`,
                       background: isEquipped
                         ? `${spec.accentColor}26`
-                        : 'rgba(15, 23, 42, 0.65)',
+                        : isPreviewed
+                          ? 'rgba(30, 41, 59, 0.85)'
+                          : 'rgba(15, 23, 42, 0.65)',
                       cursor: 'pointer',
                       display: 'flex',
                       flexDirection: 'column',
@@ -1060,7 +1076,7 @@ export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({
                       {spec.icon}
                     </span>
                     <img
-                      src={createMountPreviewDataUrl(activeCharacterId, spec.id, animStep)}
+                      src={createMountPreviewDataUrl(activeCharacterId, spec.id, 0)}
                       alt={info.name}
                       width={54}
                       height={54}
@@ -1119,7 +1135,6 @@ export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({
               <LivePreviewContent
                 entry={activePreview}
                 activeCharacterId={activeCharacterId}
-                animStep={animStep}
                 locale={locale}
                 onActivate={() => handleActivateItem(activePreview.kind, activePreview.id)}
               />
@@ -1138,11 +1153,18 @@ export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({
 const LivePreviewContent: React.FC<{
   entry: HoveredEntry;
   activeCharacterId: CharacterId;
-  animStep: number;
   locale: Locale;
   onActivate: () => void;
-}> = ({ entry, activeCharacterId, animStep, locale, onActivate }) => {
+}> = ({ entry, activeCharacterId, locale, onActivate }) => {
   const t = ROOM_DICTIONARY[locale];
+  const [animStep, setAnimStep] = useState<number>(0);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setAnimStep((prev) => (prev === 0 ? 1 : 0));
+    }, 260);
+    return () => window.clearInterval(timer);
+  }, []);
 
   if (entry.kind === 'character') {
     const charId = entry.id as CharacterId;

@@ -446,6 +446,10 @@ export class LanternNightScene implements ISpace {
   private farNorthLotusGarlandReflMat: THREE.ShaderMaterial | null = null;
   private deepZenithGoldDriftMat: THREE.ShaderMaterial | null = null;
   private deepZenithGoldDriftReflMat: THREE.ShaderMaterial | null = null;
+  private sanctuaryBeaconRippleMat: THREE.ShaderMaterial | null = null;
+  private sanctuaryMirrorShimmerMat: THREE.ShaderMaterial | null = null;
+  private ewMidSkySilkMat: THREE.ShaderMaterial | null = null;
+  private ewMidSkySilkReflMat: THREE.ShaderMaterial | null = null;
   private ceremonialBargePair: Array<{ group: THREE.Group; baseX: number; baseZ: number; phase: number }> = [];
   private crescentHoaDangMat: THREE.ShaderMaterial | null = null;
   private crescentHoaDangReflMat: THREE.ShaderMaterial | null = null;
@@ -760,6 +764,9 @@ export class LanternNightScene implements ISpace {
     this.buildSanctuaryFlankLanternBeacons();
     this.buildFarNorthLotusGarland();
     this.buildDeepZenithGoldDrift();
+    this.buildSanctuaryBeaconRipples();
+    this.buildSanctuaryMirrorShimmerBands();
+    this.buildEastWestMidSkySilkLanterns();
     this.buildSubmergedCrescentReflection();
 
     // 4. HDR Cinematic Post-Processing (velvety golden lantern bloom on pitch-black ink void)
@@ -9307,6 +9314,148 @@ export class LanternNightScene implements ISpace {
   }
 
   /**
+   * Wave 53: 12 Concentric Golden Ripple Rings pulsing around the 4 Sanctuary Flank Lantern Beacons
+   * (±14, -70 & ±14, -86) and along the far-north lotus garland arc.
+   */
+  private buildSanctuaryBeaconRipples(): void {
+    const count = 12;
+    const rng = mulberry32(53531102);
+    const basePosArr = new Float32Array(count * 4);
+    const paramsArr = new Float32Array(count * 4);
+
+    const anchors: Array<[number, number, number]> = [
+      [-14.0, -70.0, 1.8],
+      [14.0, -70.0, 1.8],
+      [-14.0, -86.0, 1.8],
+      [14.0, -86.0, 1.8],
+      [-14.0, -78.0, 1.45],
+      [14.0, -78.0, 1.45],
+      [-24.0, -90.0, 1.4],
+      [24.0, -90.0, 1.4],
+      [-10.0, -95.0, 1.35],
+      [10.0, -95.0, 1.35],
+      [0.0, -96.5, 1.55],
+      [0.0, -89.0, 1.45]
+    ];
+
+    for (let i = 0; i < count; i++) {
+      const [ax, az, sc] = anchors[i];
+      basePosArr[i * 4 + 0] = ax;
+      basePosArr[i * 4 + 1] = 0.04;
+      basePosArr[i * 4 + 2] = az;
+      basePosArr[i * 4 + 3] = 0.0;
+
+      paramsArr[i * 4 + 0] = rng() * Math.PI * 2;
+      paramsArr[i * 4 + 1] = sc;
+      paramsArr[i * 4 + 2] = rng();
+      paramsArr[i * 4 + 3] = rng() * Math.PI * 2;
+    }
+
+    const quad = new THREE.PlaneGeometry(1, 1);
+    quad.rotateX(-Math.PI / 2);
+    quad.setAttribute('aBasePos', new THREE.InstancedBufferAttribute(basePosArr, 4));
+    quad.setAttribute('aParams', new THREE.InstancedBufferAttribute(paramsArr, 4));
+    this.sanctuaryBeaconRippleMat = createHoaDangRippleMaterial();
+    const inst = new THREE.InstancedMesh(quad, this.sanctuaryBeaconRippleMat, count);
+    inst.name = 'SanctuaryBeaconRipples';
+    const identity = new THREE.Matrix4();
+    for (let i = 0; i < count; i++) inst.setMatrixAt(i, identity);
+    inst.instanceMatrix.needsUpdate = true;
+    inst.frustumCulled = false;
+    inst.renderOrder = 3;
+    this.scene.add(inst);
+  }
+
+  /**
+   * Wave 53: 16 Undulating Liquid-Gold Mirror Shimmer Bands across the deep northern sanctuary
+   * reflection plane (z = -62..-96), echoing the warm golden glow of the Pavilion & 4 Beacons.
+   */
+  private buildSanctuaryMirrorShimmerBands(): void {
+    const count = 16;
+    const rng = mulberry32(53535501);
+    const colSpecArr = new Float32Array(count * 4);
+    const colWidthArr = new Float32Array(count * 2);
+
+    for (let i = 0; i < count; i++) {
+      const t = (i / (count - 1)) * 2 - 1;
+      colSpecArr[i * 4 + 0] = t * 34 + (rng() - 0.5) * 2.8;
+      colSpecArr[i * 4 + 1] = 16 + rng() * 18;
+      colSpecArr[i * 4 + 2] = -64 - rng() * 30;
+      colSpecArr[i * 4 + 3] = rng() * Math.PI * 2;
+
+      colWidthArr[i * 2 + 0] = 2.2 + rng() * 2.8;
+      colWidthArr[i * 2 + 1] = 0.56 + rng() * 0.34;
+    }
+
+    const quad = new THREE.PlaneGeometry(1, 1);
+    quad.rotateX(-Math.PI / 2);
+    quad.setAttribute('aColSpec', new THREE.InstancedBufferAttribute(colSpecArr, 4));
+    quad.setAttribute('aColWidth', new THREE.InstancedBufferAttribute(colWidthArr, 2));
+
+    this.sanctuaryMirrorShimmerMat = createShimmerColumnMaterial();
+    const inst = new THREE.InstancedMesh(quad, this.sanctuaryMirrorShimmerMat, count);
+    inst.name = 'SanctuaryMirrorShimmerBands';
+    const identity = new THREE.Matrix4();
+    for (let i = 0; i < count; i++) inst.setMatrixAt(i, identity);
+    inst.instanceMatrix.needsUpdate = true;
+    inst.frustumCulled = false;
+    inst.renderOrder = 2;
+    this.scene.add(inst);
+  }
+
+  /**
+   * Wave 53: 56 East & West Mid-Sky Silk Lanterns (|x| = 38..84, z = -36..+24, y = 22..76m) +
+   * 56 Rippled Vertical Mirror Reflections enriching the lateral golden sky canopies.
+   */
+  private buildEastWestMidSkySilkLanterns(): void {
+    const count = 56;
+    const rng = mulberry32(53532026);
+    const baseGeo = createSkyLanternGeometry();
+    const basePosArr = new Float32Array(count * 4);
+    const paramsArr = new Float32Array(count * 4);
+    const tintArr = new Float32Array(count);
+
+    for (let i = 0; i < count; i++) {
+      const side = i < 28 ? -1 : 1;
+      basePosArr[i * 4 + 0] = side * (38 + rng() * 46);
+      basePosArr[i * 4 + 1] = 22 + rng() * 54;
+      basePosArr[i * 4 + 2] = -36 + rng() * 60;
+      basePosArr[i * 4 + 3] = 74 + rng() * 24;
+
+      paramsArr[i * 4 + 0] = rng() * Math.PI * 2;
+      paramsArr[i * 4 + 1] = 0.44 + rng() * 0.50;
+      paramsArr[i * 4 + 2] = 0.80 + rng() * 1.32;
+      paramsArr[i * 4 + 3] = 0.74 + rng() * 0.46;
+      tintArr[i] = rng();
+    }
+
+    const identity = new THREE.Matrix4();
+    const makeEWMid = (isReflection: boolean): THREE.InstancedMesh => {
+      const g = baseGeo.clone();
+      g.setAttribute('aBasePos', new THREE.InstancedBufferAttribute(basePosArr, 4));
+      g.setAttribute('aParams', new THREE.InstancedBufferAttribute(paramsArr, 4));
+      g.setAttribute('aTint', new THREE.InstancedBufferAttribute(tintArr, 1));
+      const mat = createSkyLanternMaterial(isReflection);
+      if (isReflection) {
+        this.ewMidSkySilkReflMat = mat;
+      } else {
+        this.ewMidSkySilkMat = mat;
+      }
+      const inst = new THREE.InstancedMesh(g, mat, count);
+      inst.name = isReflection ? 'EastWestMidSkySilkLanternRefls' : 'EastWestMidSkySilkLanterns';
+      for (let i = 0; i < count; i++) inst.setMatrixAt(i, identity);
+      inst.instanceMatrix.needsUpdate = true;
+      inst.frustumCulled = false;
+      inst.renderOrder = isReflection ? 1 : 3;
+      return inst;
+    };
+
+    this.scene.add(makeEWMid(true));
+    this.scene.add(makeEWMid(false));
+    baseGeo.dispose();
+  }
+
+  /**
    * Wave 41: Southern Ceremonial Wooden Lantern Bridge ("Cầu Gỗ Soi Đèn Phía Nam") at (0, 0, 40)
    * Low-arched dark-lacquer timber footbridge spanning the southern sanctuary channel,
    * lined with 8 warm amber rail lanterns + 8 stretched vertical water reflections.
@@ -9827,6 +9976,10 @@ export class LanternNightScene implements ISpace {
     if (this.farNorthLotusGarlandReflMat) this.farNorthLotusGarlandReflMat.uniforms.uTime.value = elapsedTime;
     if (this.deepZenithGoldDriftMat) this.deepZenithGoldDriftMat.uniforms.uTime.value = elapsedTime;
     if (this.deepZenithGoldDriftReflMat) this.deepZenithGoldDriftReflMat.uniforms.uTime.value = elapsedTime;
+    if (this.sanctuaryBeaconRippleMat) this.sanctuaryBeaconRippleMat.uniforms.uTime.value = elapsedTime;
+    if (this.sanctuaryMirrorShimmerMat) this.sanctuaryMirrorShimmerMat.uniforms.uTime.value = elapsedTime;
+    if (this.ewMidSkySilkMat) this.ewMidSkySilkMat.uniforms.uTime.value = elapsedTime;
+    if (this.ewMidSkySilkReflMat) this.ewMidSkySilkReflMat.uniforms.uTime.value = elapsedTime;
 
     for (const cb of this.ceremonialBargePair) {
       const ang = elapsedTime * 0.042 + cb.phase;
@@ -10468,6 +10621,16 @@ export class LanternNightScene implements ISpace {
       this.deepZenithGoldDriftReflMat.uniforms.uBassEnergy.value = safeBass;
       this.deepZenithGoldDriftReflMat.uniforms.uMidEnergy.value = safeMid;
     }
+    if (this.sanctuaryBeaconRippleMat) this.sanctuaryBeaconRippleMat.uniforms.uBassEnergy.value = safeBass;
+    if (this.sanctuaryMirrorShimmerMat) this.sanctuaryMirrorShimmerMat.uniforms.uBassEnergy.value = safeBass;
+    if (this.ewMidSkySilkMat) {
+      this.ewMidSkySilkMat.uniforms.uBassEnergy.value = safeBass;
+      this.ewMidSkySilkMat.uniforms.uMidEnergy.value = safeMid;
+    }
+    if (this.ewMidSkySilkReflMat) {
+      this.ewMidSkySilkReflMat.uniforms.uBassEnergy.value = safeBass;
+      this.ewMidSkySilkReflMat.uniforms.uMidEnergy.value = safeMid;
+    }
   }
 
   public updateConfig(newConfig: Partial<SpaceConfig>): void {
@@ -10555,6 +10718,8 @@ export class LanternNightScene implements ISpace {
       if (this.farNorthSilkCurtainReflMat) this.farNorthSilkCurtainReflMat.uniforms.uWindStrength.value = wStr;
       if (this.deepZenithGoldDriftMat) this.deepZenithGoldDriftMat.uniforms.uWindStrength.value = wStr;
       if (this.deepZenithGoldDriftReflMat) this.deepZenithGoldDriftReflMat.uniforms.uWindStrength.value = wStr;
+      if (this.ewMidSkySilkMat) this.ewMidSkySilkMat.uniforms.uWindStrength.value = wStr;
+      if (this.ewMidSkySilkReflMat) this.ewMidSkySilkReflMat.uniforms.uWindStrength.value = wStr;
     }
 
     if (this.onConfigUpdate) {
@@ -10872,6 +11037,10 @@ export class LanternNightScene implements ISpace {
     this.farNorthLotusGarlandReflMat = null;
     this.deepZenithGoldDriftMat = null;
     this.deepZenithGoldDriftReflMat = null;
+    this.sanctuaryBeaconRippleMat = null;
+    this.sanctuaryMirrorShimmerMat = null;
+    this.ewMidSkySilkMat = null;
+    this.ewMidSkySilkReflMat = null;
     this.ceremonialBargePair = [];
     this.westCorridorHoaDangMat = null;
     this.westCorridorHoaDangReflMat = null;

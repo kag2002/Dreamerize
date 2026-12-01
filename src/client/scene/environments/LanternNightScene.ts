@@ -419,6 +419,10 @@ export class LanternNightScene implements ISpace {
   private outerFlankLotusReflMat: THREE.ShaderMaterial | null = null;
   private horizonVeilLanternMat: THREE.ShaderMaterial | null = null;
   private horizonVeilLanternReflMat: THREE.ShaderMaterial | null = null;
+  private outerArchRippleMat: THREE.ShaderMaterial | null = null;
+  private southOuterShimmerMat: THREE.ShaderMaterial | null = null;
+  private midZenithBrassMat: THREE.ShaderMaterial | null = null;
+  private midZenithBrassReflMat: THREE.ShaderMaterial | null = null;
   private ceremonialBargePair: Array<{ group: THREE.Group; baseX: number; baseZ: number; phase: number }> = [];
   private crescentHoaDangMat: THREE.ShaderMaterial | null = null;
   private crescentHoaDangReflMat: THREE.ShaderMaterial | null = null;
@@ -712,6 +716,9 @@ export class LanternNightScene implements ISpace {
     this.buildEastWestMirrorLanternArches();
     this.buildOuterFlankLotusStreams();
     this.buildHorizonGoldenVeilLanterns();
+    this.buildOuterArchConcentricRipples();
+    this.buildSouthOuterShimmerRibbons();
+    this.buildMidZenithBrassLanterns();
     this.buildSubmergedCrescentReflection();
 
     // 4. HDR Cinematic Post-Processing (velvety golden lantern bloom on pitch-black ink void)
@@ -8098,6 +8105,149 @@ export class LanternNightScene implements ISpace {
   }
 
   /**
+   * Wave 46: 12 Concentric Golden Ripple Rings pulsing around the pillars of
+   * EastWestMirrorLanternArches (±42, -24) and along their outer lotus stream channels.
+   */
+  private buildOuterArchConcentricRipples(): void {
+    const count = 12;
+    const rng = mulberry32(46461102);
+    const basePosArr = new Float32Array(count * 4);
+    const paramsArr = new Float32Array(count * 4);
+
+    const anchors: Array<[number, number, number]> = [
+      [-42.0, -26.6, 1.5],
+      [-42.0, -21.4, 1.5],
+      [-42.0, -24.0, 1.75],
+      [-46.5, -24.0, 1.35],
+      [-37.5, -28.0, 1.3],
+      [-37.5, -20.0, 1.3],
+      [42.0, -26.6, 1.5],
+      [42.0, -21.4, 1.5],
+      [42.0, -24.0, 1.75],
+      [46.5, -24.0, 1.35],
+      [37.5, -28.0, 1.3],
+      [37.5, -20.0, 1.3]
+    ];
+
+    for (let i = 0; i < count; i++) {
+      const [ax, az, sc] = anchors[i];
+      basePosArr[i * 4 + 0] = ax;
+      basePosArr[i * 4 + 1] = 0.04;
+      basePosArr[i * 4 + 2] = az;
+      basePosArr[i * 4 + 3] = 0.0;
+
+      paramsArr[i * 4 + 0] = rng() * Math.PI * 2;
+      paramsArr[i * 4 + 1] = sc;
+      paramsArr[i * 4 + 2] = rng();
+      paramsArr[i * 4 + 3] = rng() * Math.PI * 2;
+    }
+
+    const quad = new THREE.PlaneGeometry(1, 1);
+    quad.rotateX(-Math.PI / 2);
+    quad.setAttribute('aBasePos', new THREE.InstancedBufferAttribute(basePosArr, 4));
+    quad.setAttribute('aParams', new THREE.InstancedBufferAttribute(paramsArr, 4));
+    this.outerArchRippleMat = createHoaDangRippleMaterial();
+    const inst = new THREE.InstancedMesh(quad, this.outerArchRippleMat, count);
+    inst.name = 'OuterArchConcentricRipples';
+    const identity = new THREE.Matrix4();
+    for (let i = 0; i < count; i++) inst.setMatrixAt(i, identity);
+    inst.instanceMatrix.needsUpdate = true;
+    inst.frustumCulled = false;
+    inst.renderOrder = 3;
+    this.scene.add(inst);
+  }
+
+  /**
+   * Wave 46: 16 Undulating Liquid-Gold Water Shimmer Ribbons across the southern mirror sanctuary
+   * (z = +26..+54), echoing the warm reflections of SouthCeremonialBridge and SouthSanctuaryLanternPagoda.
+   */
+  private buildSouthOuterShimmerRibbons(): void {
+    const count = 16;
+    const rng = mulberry32(46465501);
+    const colSpecArr = new Float32Array(count * 4);
+    const colWidthArr = new Float32Array(count * 2);
+
+    for (let i = 0; i < count; i++) {
+      const t = (i / (count - 1)) * 2 - 1;
+      colSpecArr[i * 4 + 0] = t * 30 + (rng() - 0.5) * 2.6;
+      colSpecArr[i * 4 + 1] = 14 + rng() * 16;
+      colSpecArr[i * 4 + 2] = 28 + rng() * 24;
+      colSpecArr[i * 4 + 3] = rng() * Math.PI * 2;
+
+      colWidthArr[i * 2 + 0] = 2.0 + rng() * 2.6;
+      colWidthArr[i * 2 + 1] = 0.54 + rng() * 0.34;
+    }
+
+    const quad = new THREE.PlaneGeometry(1, 1);
+    quad.rotateX(-Math.PI / 2);
+    quad.setAttribute('aColSpec', new THREE.InstancedBufferAttribute(colSpecArr, 4));
+    quad.setAttribute('aColWidth', new THREE.InstancedBufferAttribute(colWidthArr, 2));
+
+    this.southOuterShimmerMat = createShimmerColumnMaterial();
+    const inst = new THREE.InstancedMesh(quad, this.southOuterShimmerMat, count);
+    inst.name = 'SouthOuterShimmerRibbons';
+    const identity = new THREE.Matrix4();
+    for (let i = 0; i < count; i++) inst.setMatrixAt(i, identity);
+    inst.instanceMatrix.needsUpdate = true;
+    inst.frustumCulled = false;
+    inst.renderOrder = 2;
+    this.scene.add(inst);
+  }
+
+  /**
+   * Wave 46: 52 Mid-Zenith Golden Brass Sky Lanterns (y = 46..102m, radius = 26..88m) +
+   * 52 Vertical Water Reflections enriching the luminous overhead vault against the ink-black sky.
+   */
+  private buildMidZenithBrassLanterns(): void {
+    const count = 52;
+    const rng = mulberry32(46462026);
+    const baseGeo = createSkyLanternGeometry();
+    const basePosArr = new Float32Array(count * 4);
+    const paramsArr = new Float32Array(count * 4);
+    const tintArr = new Float32Array(count);
+
+    for (let i = 0; i < count; i++) {
+      const ang = rng() * Math.PI * 2;
+      const rad = 26 + rng() * 62;
+      basePosArr[i * 4 + 0] = Math.cos(ang) * rad;
+      basePosArr[i * 4 + 1] = 46 + rng() * 56;
+      basePosArr[i * 4 + 2] = Math.sin(ang) * rad - 12;
+      basePosArr[i * 4 + 3] = 102 + rng() * 24;
+
+      paramsArr[i * 4 + 0] = rng() * Math.PI * 2;
+      paramsArr[i * 4 + 1] = 0.44 + rng() * 0.50;
+      paramsArr[i * 4 + 2] = 0.82 + rng() * 1.38;
+      paramsArr[i * 4 + 3] = 0.72 + rng() * 0.46;
+      tintArr[i] = 0.14 + rng() * 0.86;
+    }
+
+    const identity = new THREE.Matrix4();
+    const makeMidZenith = (isReflection: boolean): THREE.InstancedMesh => {
+      const g = baseGeo.clone();
+      g.setAttribute('aBasePos', new THREE.InstancedBufferAttribute(basePosArr, 4));
+      g.setAttribute('aParams', new THREE.InstancedBufferAttribute(paramsArr, 4));
+      g.setAttribute('aTint', new THREE.InstancedBufferAttribute(tintArr, 1));
+      const mat = createSkyLanternMaterial(isReflection);
+      if (isReflection) {
+        this.midZenithBrassReflMat = mat;
+      } else {
+        this.midZenithBrassMat = mat;
+      }
+      const inst = new THREE.InstancedMesh(g, mat, count);
+      inst.name = isReflection ? 'MidZenithBrassLanternRefls' : 'MidZenithBrassLanterns';
+      for (let i = 0; i < count; i++) inst.setMatrixAt(i, identity);
+      inst.instanceMatrix.needsUpdate = true;
+      inst.frustumCulled = false;
+      inst.renderOrder = isReflection ? 1 : 3;
+      return inst;
+    };
+
+    this.scene.add(makeMidZenith(true));
+    this.scene.add(makeMidZenith(false));
+    baseGeo.dispose();
+  }
+
+  /**
    * Wave 41: Southern Ceremonial Wooden Lantern Bridge ("Cầu Gỗ Soi Đèn Phía Nam") at (0, 0, 40)
    * Low-arched dark-lacquer timber footbridge spanning the southern sanctuary channel,
    * lined with 8 warm amber rail lanterns + 8 stretched vertical water reflections.
@@ -8591,6 +8741,10 @@ export class LanternNightScene implements ISpace {
     if (this.outerFlankLotusReflMat) this.outerFlankLotusReflMat.uniforms.uTime.value = elapsedTime;
     if (this.horizonVeilLanternMat) this.horizonVeilLanternMat.uniforms.uTime.value = elapsedTime;
     if (this.horizonVeilLanternReflMat) this.horizonVeilLanternReflMat.uniforms.uTime.value = elapsedTime;
+    if (this.outerArchRippleMat) this.outerArchRippleMat.uniforms.uTime.value = elapsedTime;
+    if (this.southOuterShimmerMat) this.southOuterShimmerMat.uniforms.uTime.value = elapsedTime;
+    if (this.midZenithBrassMat) this.midZenithBrassMat.uniforms.uTime.value = elapsedTime;
+    if (this.midZenithBrassReflMat) this.midZenithBrassReflMat.uniforms.uTime.value = elapsedTime;
 
     for (const cb of this.ceremonialBargePair) {
       const ang = elapsedTime * 0.042 + cb.phase;
@@ -9139,6 +9293,16 @@ export class LanternNightScene implements ISpace {
       this.horizonVeilLanternReflMat.uniforms.uBassEnergy.value = safeBass;
       this.horizonVeilLanternReflMat.uniforms.uMidEnergy.value = safeMid;
     }
+    if (this.outerArchRippleMat) this.outerArchRippleMat.uniforms.uBassEnergy.value = safeBass;
+    if (this.southOuterShimmerMat) this.southOuterShimmerMat.uniforms.uBassEnergy.value = safeBass;
+    if (this.midZenithBrassMat) {
+      this.midZenithBrassMat.uniforms.uBassEnergy.value = safeBass;
+      this.midZenithBrassMat.uniforms.uMidEnergy.value = safeMid;
+    }
+    if (this.midZenithBrassReflMat) {
+      this.midZenithBrassReflMat.uniforms.uBassEnergy.value = safeBass;
+      this.midZenithBrassReflMat.uniforms.uMidEnergy.value = safeMid;
+    }
   }
 
   public updateConfig(newConfig: Partial<SpaceConfig>): void {
@@ -9212,6 +9376,8 @@ export class LanternNightScene implements ISpace {
       if (this.innerLagoonSilkReflMat) this.innerLagoonSilkReflMat.uniforms.uWindStrength.value = wStr;
       if (this.horizonVeilLanternMat) this.horizonVeilLanternMat.uniforms.uWindStrength.value = wStr;
       if (this.horizonVeilLanternReflMat) this.horizonVeilLanternReflMat.uniforms.uWindStrength.value = wStr;
+      if (this.midZenithBrassMat) this.midZenithBrassMat.uniforms.uWindStrength.value = wStr;
+      if (this.midZenithBrassReflMat) this.midZenithBrassReflMat.uniforms.uWindStrength.value = wStr;
     }
 
     if (this.onConfigUpdate) {
@@ -9496,6 +9662,10 @@ export class LanternNightScene implements ISpace {
     this.outerFlankLotusReflMat = null;
     this.horizonVeilLanternMat = null;
     this.horizonVeilLanternReflMat = null;
+    this.outerArchRippleMat = null;
+    this.southOuterShimmerMat = null;
+    this.midZenithBrassMat = null;
+    this.midZenithBrassReflMat = null;
     this.ceremonialBargePair = [];
     this.westCorridorHoaDangMat = null;
     this.westCorridorHoaDangReflMat = null;

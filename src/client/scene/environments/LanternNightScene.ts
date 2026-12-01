@@ -454,6 +454,10 @@ export class LanternNightScene implements ISpace {
   private midLagoonConstellationReflMat: THREE.ShaderMaterial | null = null;
   private farSouthHorizonArcMat: THREE.ShaderMaterial | null = null;
   private farSouthHorizonArcReflMat: THREE.ShaderMaterial | null = null;
+  private moonBridgeRippleMat: THREE.ShaderMaterial | null = null;
+  private ewOuterShimmerMat: THREE.ShaderMaterial | null = null;
+  private grandApexLanternMat: THREE.ShaderMaterial | null = null;
+  private grandApexLanternReflMat: THREE.ShaderMaterial | null = null;
   private ceremonialBargePair: Array<{ group: THREE.Group; baseX: number; baseZ: number; phase: number }> = [];
   private crescentHoaDangMat: THREE.ShaderMaterial | null = null;
   private crescentHoaDangReflMat: THREE.ShaderMaterial | null = null;
@@ -774,6 +778,9 @@ export class LanternNightScene implements ISpace {
     this.buildGrandSanctuaryMoonLanternBridges();
     this.buildMidLagoonLotusConstellation();
     this.buildFarSouthHorizonLanternArc();
+    this.buildSanctuaryMoonBridgeRipples();
+    this.buildEastWestOuterShimmerRibbons();
+    this.buildGrandApexSkyLanterns();
     this.buildSubmergedCrescentReflection();
 
     // 4. HDR Cinematic Post-Processing (velvety golden lantern bloom on pitch-black ink void)
@@ -9629,6 +9636,150 @@ export class LanternNightScene implements ISpace {
   }
 
   /**
+   * Wave 55: 12 Concentric Golden Ripple Rings pulsing beneath the twin GrandSanctuaryMoonLanternBridges
+   * (x = ±5.4..±13.2, z = -78) and along the central lagoon reflection axis.
+   */
+  private buildSanctuaryMoonBridgeRipples(): void {
+    const count = 12;
+    const rng = mulberry32(55551102);
+    const basePosArr = new Float32Array(count * 4);
+    const paramsArr = new Float32Array(count * 4);
+
+    const anchors: Array<[number, number, number]> = [
+      [-6.5, -78.0, 1.45],
+      [-9.5, -78.0, 1.65],
+      [-12.5, -78.0, 1.45],
+      [-9.5, -74.5, 1.3],
+      [-9.5, -81.5, 1.3],
+      [6.5, -78.0, 1.45],
+      [9.5, -78.0, 1.65],
+      [12.5, -78.0, 1.45],
+      [9.5, -74.5, 1.3],
+      [9.5, -81.5, 1.3],
+      [-18.0, -32.0, 1.5],
+      [18.0, -32.0, 1.5]
+    ];
+
+    for (let i = 0; i < count; i++) {
+      const [ax, az, sc] = anchors[i];
+      basePosArr[i * 4 + 0] = ax;
+      basePosArr[i * 4 + 1] = 0.04;
+      basePosArr[i * 4 + 2] = az;
+      basePosArr[i * 4 + 3] = 0.0;
+
+      paramsArr[i * 4 + 0] = rng() * Math.PI * 2;
+      paramsArr[i * 4 + 1] = sc;
+      paramsArr[i * 4 + 2] = rng();
+      paramsArr[i * 4 + 3] = rng() * Math.PI * 2;
+    }
+
+    const quad = new THREE.PlaneGeometry(1, 1);
+    quad.rotateX(-Math.PI / 2);
+    quad.setAttribute('aBasePos', new THREE.InstancedBufferAttribute(basePosArr, 4));
+    quad.setAttribute('aParams', new THREE.InstancedBufferAttribute(paramsArr, 4));
+    this.moonBridgeRippleMat = createHoaDangRippleMaterial();
+    const inst = new THREE.InstancedMesh(quad, this.moonBridgeRippleMat, count);
+    inst.name = 'SanctuaryMoonBridgeRipples';
+    const identity = new THREE.Matrix4();
+    for (let i = 0; i < count; i++) inst.setMatrixAt(i, identity);
+    inst.instanceMatrix.needsUpdate = true;
+    inst.frustumCulled = false;
+    inst.renderOrder = 3;
+    this.scene.add(inst);
+  }
+
+  /**
+   * Wave 55: 16 Undulating Liquid-Gold Water Shimmer Ribbons across the outer East & West mirror
+   * wings (|x| = 34..56, z = -46..-4), balancing the luminous water reflections laterally.
+   */
+  private buildEastWestOuterShimmerRibbons(): void {
+    const count = 16;
+    const rng = mulberry32(55555501);
+    const colSpecArr = new Float32Array(count * 4);
+    const colWidthArr = new Float32Array(count * 2);
+
+    for (let i = 0; i < count; i++) {
+      const side = i < 8 ? -1 : 1;
+      const t = (i % 8) / 7;
+      colSpecArr[i * 4 + 0] = side * (36 + rng() * 18);
+      colSpecArr[i * 4 + 1] = 14 + rng() * 16;
+      colSpecArr[i * 4 + 2] = -46 + t * 40 + (rng() - 0.5) * 3.0;
+      colSpecArr[i * 4 + 3] = rng() * Math.PI * 2;
+
+      colWidthArr[i * 2 + 0] = 2.0 + rng() * 2.5;
+      colWidthArr[i * 2 + 1] = 0.54 + rng() * 0.34;
+    }
+
+    const quad = new THREE.PlaneGeometry(1, 1);
+    quad.rotateX(-Math.PI / 2);
+    quad.setAttribute('aColSpec', new THREE.InstancedBufferAttribute(colSpecArr, 4));
+    quad.setAttribute('aColWidth', new THREE.InstancedBufferAttribute(colWidthArr, 2));
+
+    this.ewOuterShimmerMat = createShimmerColumnMaterial();
+    const inst = new THREE.InstancedMesh(quad, this.ewOuterShimmerMat, count);
+    inst.name = 'EastWestOuterShimmerRibbons';
+    const identity = new THREE.Matrix4();
+    for (let i = 0; i < count; i++) inst.setMatrixAt(i, identity);
+    inst.instanceMatrix.needsUpdate = true;
+    inst.frustumCulled = false;
+    inst.renderOrder = 2;
+    this.scene.add(inst);
+  }
+
+  /**
+   * Wave 55: 64 Grand Apex Golden Sky Lanterns (y = 96..158m, radius = 14..112m) +
+   * 64 Rippled Vertical Mirror Reflections ascending into the highest ink-black vault.
+   */
+  private buildGrandApexSkyLanterns(): void {
+    const count = 64;
+    const rng = mulberry32(55552026);
+    const baseGeo = createSkyLanternGeometry();
+    const basePosArr = new Float32Array(count * 4);
+    const paramsArr = new Float32Array(count * 4);
+    const tintArr = new Float32Array(count);
+
+    for (let i = 0; i < count; i++) {
+      const ang = rng() * Math.PI * 2;
+      const rad = 14 + rng() * 98;
+      basePosArr[i * 4 + 0] = Math.cos(ang) * rad;
+      basePosArr[i * 4 + 1] = 96 + rng() * 62;
+      basePosArr[i * 4 + 2] = Math.sin(ang) * rad - 20;
+      basePosArr[i * 4 + 3] = 152 + rng() * 32;
+
+      paramsArr[i * 4 + 0] = rng() * Math.PI * 2;
+      paramsArr[i * 4 + 1] = 0.36 + rng() * 0.44;
+      paramsArr[i * 4 + 2] = 0.85 + rng() * 1.45;
+      paramsArr[i * 4 + 3] = 0.62 + rng() * 0.44;
+      tintArr[i] = 0.1 + rng() * 0.9;
+    }
+
+    const identity = new THREE.Matrix4();
+    const makeApex = (isReflection: boolean): THREE.InstancedMesh => {
+      const g = baseGeo.clone();
+      g.setAttribute('aBasePos', new THREE.InstancedBufferAttribute(basePosArr, 4));
+      g.setAttribute('aParams', new THREE.InstancedBufferAttribute(paramsArr, 4));
+      g.setAttribute('aTint', new THREE.InstancedBufferAttribute(tintArr, 1));
+      const mat = createSkyLanternMaterial(isReflection);
+      if (isReflection) {
+        this.grandApexLanternReflMat = mat;
+      } else {
+        this.grandApexLanternMat = mat;
+      }
+      const inst = new THREE.InstancedMesh(g, mat, count);
+      inst.name = isReflection ? 'GrandApexSkyLanternRefls' : 'GrandApexSkyLanterns';
+      for (let i = 0; i < count; i++) inst.setMatrixAt(i, identity);
+      inst.instanceMatrix.needsUpdate = true;
+      inst.frustumCulled = false;
+      inst.renderOrder = isReflection ? 1 : 3;
+      return inst;
+    };
+
+    this.scene.add(makeApex(true));
+    this.scene.add(makeApex(false));
+    baseGeo.dispose();
+  }
+
+  /**
    * Wave 41: Southern Ceremonial Wooden Lantern Bridge ("Cầu Gỗ Soi Đèn Phía Nam") at (0, 0, 40)
    * Low-arched dark-lacquer timber footbridge spanning the southern sanctuary channel,
    * lined with 8 warm amber rail lanterns + 8 stretched vertical water reflections.
@@ -10157,6 +10308,10 @@ export class LanternNightScene implements ISpace {
     if (this.midLagoonConstellationReflMat) this.midLagoonConstellationReflMat.uniforms.uTime.value = elapsedTime;
     if (this.farSouthHorizonArcMat) this.farSouthHorizonArcMat.uniforms.uTime.value = elapsedTime;
     if (this.farSouthHorizonArcReflMat) this.farSouthHorizonArcReflMat.uniforms.uTime.value = elapsedTime;
+    if (this.moonBridgeRippleMat) this.moonBridgeRippleMat.uniforms.uTime.value = elapsedTime;
+    if (this.ewOuterShimmerMat) this.ewOuterShimmerMat.uniforms.uTime.value = elapsedTime;
+    if (this.grandApexLanternMat) this.grandApexLanternMat.uniforms.uTime.value = elapsedTime;
+    if (this.grandApexLanternReflMat) this.grandApexLanternReflMat.uniforms.uTime.value = elapsedTime;
 
     for (const cb of this.ceremonialBargePair) {
       const ang = elapsedTime * 0.042 + cb.phase;
@@ -10824,6 +10979,16 @@ export class LanternNightScene implements ISpace {
       this.farSouthHorizonArcReflMat.uniforms.uBassEnergy.value = safeBass;
       this.farSouthHorizonArcReflMat.uniforms.uMidEnergy.value = safeMid;
     }
+    if (this.moonBridgeRippleMat) this.moonBridgeRippleMat.uniforms.uBassEnergy.value = safeBass;
+    if (this.ewOuterShimmerMat) this.ewOuterShimmerMat.uniforms.uBassEnergy.value = safeBass;
+    if (this.grandApexLanternMat) {
+      this.grandApexLanternMat.uniforms.uBassEnergy.value = safeBass;
+      this.grandApexLanternMat.uniforms.uMidEnergy.value = safeMid;
+    }
+    if (this.grandApexLanternReflMat) {
+      this.grandApexLanternReflMat.uniforms.uBassEnergy.value = safeBass;
+      this.grandApexLanternReflMat.uniforms.uMidEnergy.value = safeMid;
+    }
   }
 
   public updateConfig(newConfig: Partial<SpaceConfig>): void {
@@ -10915,6 +11080,8 @@ export class LanternNightScene implements ISpace {
       if (this.ewMidSkySilkReflMat) this.ewMidSkySilkReflMat.uniforms.uWindStrength.value = wStr;
       if (this.farSouthHorizonArcMat) this.farSouthHorizonArcMat.uniforms.uWindStrength.value = wStr;
       if (this.farSouthHorizonArcReflMat) this.farSouthHorizonArcReflMat.uniforms.uWindStrength.value = wStr;
+      if (this.grandApexLanternMat) this.grandApexLanternMat.uniforms.uWindStrength.value = wStr;
+      if (this.grandApexLanternReflMat) this.grandApexLanternReflMat.uniforms.uWindStrength.value = wStr;
     }
 
     if (this.onConfigUpdate) {
@@ -11240,6 +11407,10 @@ export class LanternNightScene implements ISpace {
     this.midLagoonConstellationReflMat = null;
     this.farSouthHorizonArcMat = null;
     this.farSouthHorizonArcReflMat = null;
+    this.moonBridgeRippleMat = null;
+    this.ewOuterShimmerMat = null;
+    this.grandApexLanternMat = null;
+    this.grandApexLanternReflMat = null;
     this.ceremonialBargePair = [];
     this.westCorridorHoaDangMat = null;
     this.westCorridorHoaDangReflMat = null;

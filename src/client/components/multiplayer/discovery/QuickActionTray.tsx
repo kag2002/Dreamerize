@@ -122,8 +122,16 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
 
   if (!isOpen) return null;
 
+  const hasQuery = query.trim().length > 0;
+  const hoveredVisible =
+    hovered !== null &&
+    hovered.kind === tab &&
+    ((tab === 'interaction' && filteredInteractions.some((spec) => spec.id === hovered.id)) ||
+      (tab === 'vfx' && filteredVfx.includes(hovered.id as SignatureVfxType)) ||
+      (tab === 'emote' && filteredEmotes.includes(hovered.id as EmoteId)));
+
   const activePreview =
-    hovered && hovered.kind === tab
+    hoveredVisible && hovered
       ? hovered
       : tab === 'interaction' && filteredInteractions[0]
         ? { kind: 'interaction' as const, id: filteredInteractions[0].id }
@@ -180,12 +188,28 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.26rem' }}>
           {(
             [
-              { key: 'interaction', label: `${t.discovery.tabs.interactions} (${SPIRIT_INTERACTIONS.length})` },
-              { key: 'vfx', label: `${t.discovery.tabs.vfx} (${ACCESSORY_OPTIONS.vfx.length})` },
-              { key: 'emote', label: `${t.discovery.tabs.emotes} (${ACCESSORY_OPTIONS.emotes.length})` },
+              {
+                key: 'interaction',
+                total: SPIRIT_INTERACTIONS.length,
+                matchCount: filteredInteractions.length,
+                title: t.discovery.tabs.interactions,
+              },
+              {
+                key: 'vfx',
+                total: ACCESSORY_OPTIONS.vfx.length,
+                matchCount: filteredVfx.length,
+                title: t.discovery.tabs.vfx,
+              },
+              {
+                key: 'emote',
+                total: ACCESSORY_OPTIONS.emotes.length,
+                matchCount: filteredEmotes.length,
+                title: t.discovery.tabs.emotes,
+              },
             ] as const
           ).map((item) => {
             const active = tab === item.key;
+            const shownCount = hasQuery ? item.matchCount : item.total;
             return (
               <button
                 key={item.key}
@@ -195,6 +219,7 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
                 onClick={(e) => {
                   e.currentTarget.blur();
                   setTab(item.key);
+                  setHovered(null);
                   onUiSelect?.();
                 }}
                 style={{
@@ -205,12 +230,13 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
                     : '1px solid rgba(148, 163, 184, 0.2)',
                   background: active ? 'rgba(56, 189, 248, 0.2)' : 'rgba(255, 255, 255, 0.04)',
                   color: active ? '#e0f2fe' : '#94a3b8',
+                  opacity: hasQuery && !active && item.matchCount === 0 ? 0.55 : 1,
                   fontSize: '0.7rem',
                   fontWeight: 700,
                   cursor: 'pointer',
                 }}
               >
-                {item.label}
+                {`${item.title} (${shownCount})`}
               </button>
             );
           })}
@@ -233,7 +259,17 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
             type="text"
             data-testid="quick-tray-search"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setHovered(null);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && activePreview) {
+                e.preventDefault();
+                e.stopPropagation();
+                activateItem(activePreview.kind, activePreview.id);
+              }
+            }}
             placeholder={t.discovery.searchPlaceholder}
             style={{
               width: '100%',
@@ -244,6 +280,26 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
               fontSize: '0.72rem',
             }}
           />
+          {query && (
+            <button
+              type="button"
+              aria-label="Clear search"
+              onClick={() => {
+                setQuery('');
+                setHovered(null);
+              }}
+              style={{
+                border: 'none',
+                background: 'transparent',
+                color: '#94a3b8',
+                cursor: 'pointer',
+                padding: 0,
+                display: 'inline-flex',
+              }}
+            >
+              <X size={11} />
+            </button>
+          )}
         </div>
 
         <button
@@ -252,6 +308,7 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
           onClick={(e) => {
             e.currentTarget.blur();
             setOnlyFavorites((prev) => !prev);
+            setHovered(null);
           }}
           title={t.discovery.filters.favorites}
           style={{

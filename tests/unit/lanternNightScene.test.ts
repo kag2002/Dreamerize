@@ -214,6 +214,11 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     const southOuterShimmer = threeScene.getObjectByName('SouthOuterShimmerRibbons') as THREE.InstancedMesh;
     const midZenithBrass = threeScene.getObjectByName('MidZenithBrassLanterns') as THREE.InstancedMesh;
     const midZenithBrassRefl = threeScene.getObjectByName('MidZenithBrassLanternRefls') as THREE.InstancedMesh;
+    const southHorizonPiers = threeScene.getObjectByName('SouthHorizonLanternPiers');
+    const southFlankLotus = threeScene.getObjectByName('SouthFlankLotusDrifts') as THREE.InstancedMesh;
+    const southFlankLotusRefl = threeScene.getObjectByName('SouthFlankLotusDriftRefls') as THREE.InstancedMesh;
+    const nwNeCrown = threeScene.getObjectByName('NorthWestEastCrownLanterns') as THREE.InstancedMesh;
+    const nwNeCrownRefl = threeScene.getObjectByName('NorthWestEastCrownLanternRefls') as THREE.InstancedMesh;
 
     expect(skyLanterns?.count).toBe(420);
     expect(skyRefl?.count).toBe(420);
@@ -309,6 +314,11 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     expect(southOuterShimmer?.count).toBe(16);
     expect(midZenithBrass?.count).toBe(52);
     expect(midZenithBrassRefl?.count).toBe(52);
+    expect(southHorizonPiers).toBeDefined();
+    expect(southFlankLotus?.count).toBe(28);
+    expect(southFlankLotusRefl?.count).toBe(28);
+    expect(nwNeCrown?.count).toBe(60);
+    expect(nwNeCrownRefl?.count).toBe(60);
     expect(spiralLanterns?.count).toBe(60);
     expect(spiralRefl?.count).toBe(60);
     expect(lanternAuras?.count).toBe(80);

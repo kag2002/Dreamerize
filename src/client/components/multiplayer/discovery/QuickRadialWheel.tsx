@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ROOM_DICTIONARY } from '../../../../shared/i18n/roomI18n';
 import { Locale } from '../../../../shared/types/multiplayer';
-import { PinnedWheelSlot } from './discoveryPrefs';
+import { PinnedWheelSlot, startVisibilityAwareInterval } from './discoveryPrefs';
 import { PinnedSlotIcon, resolvePinnedSlotMeta } from './PinnedSlotBar';
 
 export interface QuickRadialWheelProps {
@@ -32,7 +32,7 @@ export const QuickRadialWheel: React.FC<QuickRadialWheelProps> = ({
       return;
     }
 
-    const animTimer = window.setInterval(() => {
+    const stopAnimTimer = startVisibilityAwareInterval(() => {
       setAnimStep((prev) => (prev === 0 ? 1 : 0));
     }, 280);
 
@@ -98,7 +98,7 @@ export const QuickRadialWheel: React.FC<QuickRadialWheelProps> = ({
     window.addEventListener('pointermove', handlePointerMove, { passive: true });
     window.addEventListener('keydown', handleKeyDown);
     return () => {
-      window.clearInterval(animTimer);
+      stopAnimTimer();
       window.removeEventListener('pointermove', handlePointerMove);
       window.removeEventListener('keydown', handleKeyDown);
     };

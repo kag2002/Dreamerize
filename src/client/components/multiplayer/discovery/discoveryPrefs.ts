@@ -211,3 +211,40 @@ export type DiscoverySelection =
   | { kind: 'emote'; id: EmoteId }
   | { kind: 'vfx'; id: SignatureVfxType }
   | { kind: 'interaction'; id: InteractionId };
+
+/** Runs an interval timer that automatically pauses while the browser tab is hidden. */
+export function startVisibilityAwareInterval(callback: () => void, intervalMs: number): () => void {
+  if (typeof window === 'undefined') {
+    return () => {};
+  }
+
+  let timer: number | null = null;
+  const syncTimer = () => {
+    const isHidden = typeof document !== 'undefined' && document.hidden;
+    if (isHidden) {
+      if (timer !== null) {
+        window.clearInterval(timer);
+        timer = null;
+      }
+      return;
+    }
+    if (timer === null) {
+      timer = window.setInterval(callback, intervalMs);
+    }
+  };
+
+  syncTimer();
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', syncTimer);
+  }
+
+  return () => {
+    if (timer !== null) {
+      window.clearInterval(timer);
+      timer = null;
+    }
+    if (typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', syncTimer);
+    }
+  };
+}

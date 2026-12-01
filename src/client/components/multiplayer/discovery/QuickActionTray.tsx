@@ -17,6 +17,7 @@ import {
   matchesDiscoveryQuery,
   PinnedSlotKind,
   PinnedWheelSlot,
+  startVisibilityAwareInterval,
 } from './discoveryPrefs';
 import { LiveVfxInteractionPreview, VFX_ACCENTS } from './LiveVfxInteractionPreview';
 import { PinnedSlotBar } from './PinnedSlotBar';
@@ -44,13 +45,13 @@ const preventSpaceClick = (e: React.KeyboardEvent<HTMLButtonElement>) => {
   if (e.key === ' ') e.preventDefault();
 };
 
-const AnimatedEmotePreview: React.FC<{ emoteId: EmoteId; alt: string }> = ({ emoteId, alt }) => {
+const AnimatedEmotePreview = React.memo<{ emoteId: EmoteId; alt: string }>(({ emoteId, alt }) => {
   const [step, setStep] = useState<number>(0);
 
-  useEffect(() => {
-    const timer = window.setInterval(() => setStep((prev) => (prev === 0 ? 1 : 0)), 260);
-    return () => window.clearInterval(timer);
-  }, []);
+  useEffect(
+    () => startVisibilityAwareInterval(() => setStep((prev) => (prev === 0 ? 1 : 0)), 260),
+    []
+  );
 
   return (
     <img
@@ -61,7 +62,7 @@ const AnimatedEmotePreview: React.FC<{ emoteId: EmoteId; alt: string }> = ({ emo
       style={{ width: 48, height: 48, imageRendering: 'pixelated', objectFit: 'contain' }}
     />
   );
-};
+});
 
 export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
   isOpen,
@@ -91,6 +92,10 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
   const [hovered, setHovered] = useState<{ kind: PinnedSlotKind; id: string } | null>(null);
 
   const favoriteSet = useMemo(() => new Set(prefs.favorites), [prefs.favorites]);
+  const pinnedKeySet = useMemo(
+    () => new Set(prefs.pinnedWheel.map((s) => makeDiscoveryKey(s.kind, s.id))),
+    [prefs.pinnedWheel]
+  );
 
   const filteredInteractions = useMemo(() => {
     if (!isOpen) return [];
@@ -564,7 +569,7 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
         >
           {tab === 'interaction' &&
             filteredInteractions.map((spec) => {
-              const pinned = prefs.pinnedWheel.some((s) => s.kind === 'interaction' && s.id === spec.id);
+              const pinned = pinnedKeySet.has(makeDiscoveryKey('interaction', spec.id));
               const fav = favoriteSet.has(makeDiscoveryKey('interaction', spec.id));
               const isPreviewed =
                 activePreview?.kind === 'interaction' && activePreview.id === spec.id;
@@ -657,7 +662,7 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
           {tab === 'vfx' &&
             filteredVfx.map((vfxId) => {
               const accent = VFX_ACCENTS[vfxId] ?? '#38bdf8';
-              const pinned = prefs.pinnedWheel.some((s) => s.kind === 'vfx' && s.id === vfxId);
+              const pinned = pinnedKeySet.has(makeDiscoveryKey('vfx', vfxId));
               const fav = favoriteSet.has(makeDiscoveryKey('vfx', vfxId));
               const isPreviewed = activePreview?.kind === 'vfx' && activePreview.id === vfxId;
               return (
@@ -748,7 +753,7 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
 
           {tab === 'emote' &&
             filteredEmotes.map((emId) => {
-              const pinned = prefs.pinnedWheel.some((s) => s.kind === 'emote' && s.id === emId);
+              const pinned = pinnedKeySet.has(makeDiscoveryKey('emote', emId));
               const fav = favoriteSet.has(makeDiscoveryKey('emote', emId));
               const isPreviewed = activePreview?.kind === 'emote' && activePreview.id === emId;
               return (

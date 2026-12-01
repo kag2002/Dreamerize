@@ -37,6 +37,7 @@ import {
   matchesDiscoveryQuery,
   PinnedSlotKind,
   PinnedWheelSlot,
+  startVisibilityAwareInterval,
 } from './discoveryPrefs';
 import { LiveVfxInteractionPreview, VFX_ACCENTS } from './LiveVfxInteractionPreview';
 import { PinnedSlotBar } from './PinnedSlotBar';
@@ -164,6 +165,10 @@ export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({
   };
 
   const favoriteSet = useMemo(() => new Set(prefs.favorites), [prefs.favorites]);
+  const pinnedKeySet = useMemo(
+    () => new Set(prefs.pinnedWheel.map((s) => makeDiscoveryKey(s.kind, s.id))),
+    [prefs.pinnedWheel]
+  );
   const recentRank = useMemo(() => {
     const map = new Map<string, number>();
     for (let i = 0; i < prefs.recent.length; i++) {
@@ -795,7 +800,7 @@ export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({
             {tab === 'emote' &&
               filteredEmotes.map((emId) => {
                 const fav = favoriteSet.has(makeDiscoveryKey('emote', emId));
-                const pinned = prefs.pinnedWheel.some((s) => s.kind === 'emote' && s.id === emId);
+                const pinned = pinnedKeySet.has(makeDiscoveryKey('emote', emId));
                 const isPreviewed = activePreview?.kind === 'emote' && activePreview.id === emId;
                 return (
                   <div
@@ -878,7 +883,7 @@ export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({
             {tab === 'vfx' &&
               filteredVfx.map((vfxId) => {
                 const fav = favoriteSet.has(makeDiscoveryKey('vfx', vfxId));
-                const pinned = prefs.pinnedWheel.some((s) => s.kind === 'vfx' && s.id === vfxId);
+                const pinned = pinnedKeySet.has(makeDiscoveryKey('vfx', vfxId));
                 const isPreviewed = activePreview?.kind === 'vfx' && activePreview.id === vfxId;
                 const accent = VFX_ACCENTS[vfxId] ?? '#38bdf8';
                 const info = t.vfx[vfxId];
@@ -973,9 +978,7 @@ export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({
             {tab === 'interaction' &&
               filteredInteractions.map((spec) => {
                 const fav = favoriteSet.has(makeDiscoveryKey('interaction', spec.id));
-                const pinned = prefs.pinnedWheel.some(
-                  (s) => s.kind === 'interaction' && s.id === spec.id
-                );
+                const pinned = pinnedKeySet.has(makeDiscoveryKey('interaction', spec.id));
                 const isPreviewed = activePreview?.kind === 'interaction' && activePreview.id === spec.id;
                 const info = t.interactions[spec.id];
                 return (
@@ -1212,13 +1215,15 @@ const LivePreviewContent: React.FC<{
 }> = ({ entry, activeCharacterId, locale, onActivate }) => {
   const t = ROOM_DICTIONARY[locale];
   const [animStep, setAnimStep] = useState<number>(0);
+  const needsFrameTicker =
+    entry.kind === 'character' || entry.kind === 'emote' || entry.kind === 'mount';
 
   useEffect(() => {
-    const timer = window.setInterval(() => {
+    if (!needsFrameTicker) return;
+    return startVisibilityAwareInterval(() => {
       setAnimStep((prev) => (prev === 0 ? 1 : 0));
     }, 260);
-    return () => window.clearInterval(timer);
-  }, []);
+  }, [needsFrameTicker]);
 
   if (entry.kind === 'character') {
     const charId = entry.id as CharacterId;

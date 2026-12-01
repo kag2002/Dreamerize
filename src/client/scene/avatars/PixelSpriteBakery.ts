@@ -56,12 +56,17 @@ import {
   CHARACTER_ANCHORS_BATCH_6,
   CHARACTER_RENDERERS_BATCH_6,
 } from './packs/charactersBatch6';
+import {
+  CHARACTER_ANCHORS_BATCH_7,
+  CHARACTER_RENDERERS_BATCH_7,
+} from './packs/charactersBatch7';
 import { renderEmoteBatch1 } from './packs/emotesBatch1';
 import { renderEmoteBatch2 } from './packs/emotesBatch2';
 import { renderEmoteBatch3 } from './packs/emotesBatch3';
 import { renderEmoteBatch4 } from './packs/emotesBatch4';
 import { renderEmoteBatch5 } from './packs/emotesBatch5';
 import { renderEmoteBatch6 } from './packs/emotesBatch6';
+import { renderEmoteBatch7 } from './packs/emotesBatch7';
 
 export type { PixelAnimFrame };
 
@@ -94,6 +99,7 @@ const CHARACTER_ANCHORS: Record<CharacterId, CharacterAnchor> = {
   ...CHARACTER_ANCHORS_BATCH_4,
   ...CHARACTER_ANCHORS_BATCH_5,
   ...CHARACTER_ANCHORS_BATCH_6,
+  ...CHARACTER_ANCHORS_BATCH_7,
 };
 
 const avatarTextureCache = new LruCache<string, THREE.CanvasTexture>(256, (_key, tex) => {
@@ -105,8 +111,8 @@ const stickerTextureCache = new LruCache<StickerId, THREE.CanvasTexture>(48, (_k
 const microEventTextureCache = new LruCache<string, THREE.CanvasTexture>(24, (_key, tex) => {
   tex.dispose();
 });
-const previewUrlCache = new LruCache<string, string>(224);
-const emoteUrlCache = new LruCache<string, string>(224);
+const previewUrlCache = new LruCache<string, string>(256);
+const emoteUrlCache = new LruCache<string, string>(256);
 
 export function getSpriteCacheStats(): {
   avatarTextures: number;
@@ -1453,6 +1459,7 @@ const CHARACTER_RENDERERS: Record<CharacterId, CharacterRenderer> = {
   ...CHARACTER_RENDERERS_BATCH_4,
   ...CHARACTER_RENDERERS_BATCH_5,
   ...CHARACTER_RENDERERS_BATCH_6,
+  ...CHARACTER_RENDERERS_BATCH_7,
 };
 
 // ============================================================================
@@ -1712,6 +1719,8 @@ function renderEmoteBuffer(emoteId: EmoteId, step: number): PixelBuffer {
   if (batch5) return batch5;
   const batch6 = renderEmoteBatch6(emoteId, step);
   if (batch6) return batch6;
+  const batch7 = renderEmoteBatch7(emoteId, step);
+  if (batch7) return batch7;
 
   const buf = new PixelBuffer(EMOTE_GRID, EMOTE_GRID);
   const bob = step === 1 ? -1 : 0;

@@ -13,7 +13,44 @@ const DEFAULT_INTERACTION_EMOTE_TTL_MS = 2600;
 const BONK_KNOCKBACK_SPEED = 6.5;
 const GHOST_BOO_KNOCKBACK_SPEED = 4.2;
 const GHOST_BOO_EMOTE_TTL_MS = 2400;
+const RED_PANDA_BOO_KNOCKBACK_SPEED = 3.6;
+const MARMOT_SCREAM_KNOCKBACK_SPEED = 3.8;
+const MARMOT_SCREAM_EMOTE_TTL_MS = 2200;
 const GROUP_INTERACTION_MAX_PARTNERS = 6;
+
+interface TargetedKnockbackConfig {
+  speed: number;
+  boopCooldownMs: number;
+  emoteId: EmoteId;
+  emoteTtlMs: number;
+}
+
+const TARGETED_KNOCKBACK_CONFIG: Partial<Record<InteractionId, TargetedKnockbackConfig>> = {
+  'bonk-tap': {
+    speed: BONK_KNOCKBACK_SPEED,
+    boopCooldownMs: 900,
+    emoteId: 'bonk',
+    emoteTtlMs: DEFAULT_INTERACTION_EMOTE_TTL_MS,
+  },
+  'ghost-boo': {
+    speed: GHOST_BOO_KNOCKBACK_SPEED,
+    boopCooldownMs: 700,
+    emoteId: 'question',
+    emoteTtlMs: GHOST_BOO_EMOTE_TTL_MS,
+  },
+  'red-panda-boo': {
+    speed: RED_PANDA_BOO_KNOCKBACK_SPEED,
+    boopCooldownMs: 650,
+    emoteId: 'panda_boo',
+    emoteTtlMs: GHOST_BOO_EMOTE_TTL_MS,
+  },
+  'marmot-scream': {
+    speed: MARMOT_SCREAM_KNOCKBACK_SPEED,
+    boopCooldownMs: 650,
+    emoteId: 'scream_aaa',
+    emoteTtlMs: MARMOT_SCREAM_EMOTE_TTL_MS,
+  },
+};
 
 function applyTargetedKnockback(
   actor: SpiritPlayerState,
@@ -125,36 +162,20 @@ export function applySpiritInteraction(
       break;
     }
 
-    case 'bonk-tap': {
+    case 'bonk-tap':
+    case 'ghost-boo':
+    case 'red-panda-boo':
+    case 'marmot-scream': {
+      const knockbackConfig = TARGETED_KNOCKBACK_CONFIG[interactionId];
       const [nearest] = findNearbyPlayers(player, spec.radius, ctx.players);
-      if (nearest) {
+      if (nearest && knockbackConfig) {
         applyTargetedKnockback(
           player,
           nearest,
-          BONK_KNOCKBACK_SPEED,
-          900,
-          'bonk',
-          DEFAULT_INTERACTION_EMOTE_TTL_MS,
-          nowMs,
-          ctx,
-        );
-        partnerId = nearest.id;
-        player.activeInteraction.partnerId = partnerId;
-      }
-      ctx.bumpVibe(spec.vibeBonus);
-      break;
-    }
-
-    case 'ghost-boo': {
-      const [nearest] = findNearbyPlayers(player, spec.radius, ctx.players);
-      if (nearest) {
-        applyTargetedKnockback(
-          player,
-          nearest,
-          GHOST_BOO_KNOCKBACK_SPEED,
-          700,
-          'question',
-          GHOST_BOO_EMOTE_TTL_MS,
+          knockbackConfig.speed,
+          knockbackConfig.boopCooldownMs,
+          knockbackConfig.emoteId,
+          knockbackConfig.emoteTtlMs,
           nowMs,
           ctx,
         );
@@ -178,7 +199,10 @@ export function applySpiritInteraction(
     case 'salad-nope':
     case 'uiia-spin':
     case 'side-eye':
-    case 'goose-honk': {
+    case 'goose-honk':
+    case 'corgi-shake':
+    case 'cow-boogie':
+    case 'keyboard-jam': {
       const nearby = findNearbyPlayers(player, spec.radius, ctx.players).slice(
         0,
         GROUP_INTERACTION_MAX_PARTNERS,

@@ -42,7 +42,12 @@ export type CharacterId =
   | 'meo-xoay-uiia'
   | 'cho-liec-mat'
   | 'ky-giong-hong'
-  | 'ngong-troll';
+  | 'ngong-troll'
+  | 'corgi-lac-mong'
+  | 'bo-sua-nhay'
+  | 'soc-het-to'
+  | 'gau-truc-do'
+  | 'meo-ban-phim';
 
 export type CharacterCategory = 'meme' | 'mythic' | 'animal' | 'elemental';
 
@@ -86,7 +91,12 @@ export type EmoteId =
   | 'uiia'
   | 'side_eye'
   | 'axolotl'
-  | 'honk';
+  | 'honk'
+  | 'corgi'
+  | 'cow_dance'
+  | 'scream_aaa'
+  | 'panda_boo'
+  | 'synth_keys';
 
 export type LocomotionMode =
   | 'walk'
@@ -160,7 +170,12 @@ export type SignatureVfxType =
   | 'uiia_vortex'
   | 'laser_glare'
   | 'pink_gill_bubbles'
-  | 'golden_honk_bell';
+  | 'golden_honk_bell'
+  | 'corgi_heart_shake'
+  | 'cow_disco_moo'
+  | 'marmot_sonic_scream'
+  | 'red_panda_pounce'
+  | 'keyboard_synth_wave';
 
 export type InteractionId =
   | 'wave-hi'
@@ -202,7 +217,12 @@ export type InteractionId =
   | 'uiia-spin'
   | 'side-eye'
   | 'aqua-blush'
-  | 'goose-honk';
+  | 'goose-honk'
+  | 'corgi-shake'
+  | 'cow-boogie'
+  | 'marmot-scream'
+  | 'red-panda-boo'
+  | 'keyboard-jam';
 
 export type InteractionCategory = 'solo' | 'social' | 'playful' | 'zen';
 
@@ -439,6 +459,11 @@ export const CharacterIdSchema = z.enum([
   'cho-liec-mat',
   'ky-giong-hong',
   'ngong-troll',
+  'corgi-lac-mong',
+  'bo-sua-nhay',
+  'soc-het-to',
+  'gau-truc-do',
+  'meo-ban-phim',
 ]);
 
 export const EmoteIdSchema = z.enum([
@@ -482,6 +507,11 @@ export const EmoteIdSchema = z.enum([
   'side_eye',
   'axolotl',
   'honk',
+  'corgi',
+  'cow_dance',
+  'scream_aaa',
+  'panda_boo',
+  'synth_keys',
 ]);
 
 export const SignatureVfxTypeSchema = z.enum([
@@ -525,6 +555,11 @@ export const SignatureVfxTypeSchema = z.enum([
   'laser_glare',
   'pink_gill_bubbles',
   'golden_honk_bell',
+  'corgi_heart_shake',
+  'cow_disco_moo',
+  'marmot_sonic_scream',
+  'red_panda_pounce',
+  'keyboard_synth_wave',
 ]);
 
 export const InteractionIdSchema = z.enum([
@@ -568,6 +603,11 @@ export const InteractionIdSchema = z.enum([
   'side-eye',
   'aqua-blush',
   'goose-honk',
+  'corgi-shake',
+  'cow-boogie',
+  'marmot-scream',
+  'red-panda-boo',
+  'keyboard-jam',
 ]);
 
 export const LocomotionModeSchema = z.enum([
@@ -783,6 +823,11 @@ export const ACCESSORY_OPTIONS = {
     'side_eye',
     'axolotl',
     'honk',
+    'corgi',
+    'cow_dance',
+    'scream_aaa',
+    'panda_boo',
+    'synth_keys',
   ] as const,
   vfx: [
     'question',
@@ -825,6 +870,11 @@ export const ACCESSORY_OPTIONS = {
     'laser_glare',
     'pink_gill_bubbles',
     'golden_honk_bell',
+    'corgi_heart_shake',
+    'cow_disco_moo',
+    'marmot_sonic_scream',
+    'red_panda_pounce',
+    'keyboard_synth_wave',
   ] as const,
   interactions: [
     'wave-hi',
@@ -867,5 +917,10 @@ export const ACCESSORY_OPTIONS = {
     'side-eye',
     'aqua-blush',
     'goose-honk',
+    'corgi-shake',
+    'cow-boogie',
+    'marmot-scream',
+    'red-panda-boo',
+    'keyboard-jam',
   ] as const,
 };

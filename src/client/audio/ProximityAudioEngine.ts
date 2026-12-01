@@ -224,6 +224,8 @@ export class ProximityAudioEngine {
       case 'pedro-spin':
       case 'maxwell-loop':
       case 'uiia-spin':
+      case 'cow-boogie':
+      case 'keyboard-jam':
         this.playSequence([
           { freq: 329.63, dur: 0.06, delay: 0, type: 'square', gain: gain * 0.2 },
           { freq: 440, dur: 0.06, delay: 0.06, type: 'square', gain: gain * 0.2 },
@@ -237,6 +239,8 @@ export class ProximityAudioEngine {
       case 'moo-chomp':
       case 'im-fine-like':
       case 'goose-honk':
+      case 'corgi-shake':
+      case 'red-panda-boo':
         this.playSequence([
           { freq: 587.33, dur: 0.07, delay: 0, type: 'sine', gain: gain * 0.28 },
           { freq: 783.99, dur: 0.07, delay: 0.06, type: 'sine', gain: gain * 0.28 },
@@ -255,6 +259,7 @@ export class ProximityAudioEngine {
         break;
       case 'ghost-boo':
       case 'violin-cry':
+      case 'marmot-scream':
         this.playSequence([
           { freq: 587.33, dur: 0.09, delay: 0, type: 'sine', gain: gain * 0.26, slideTo: 440 },
           { freq: 493.88, dur: 0.13, delay: 0.085, type: 'sine', gain: gain * 0.22, slideTo: 392 },
@@ -532,6 +537,39 @@ export class ProximityAudioEngine {
         this.playSequence([
           { freq: 329.63, dur: 0.06, delay: 0, type: 'sawtooth', gain: gain * 0.2, slideTo: 493.88 },
           { freq: 1318.51, dur: 0.12, delay: 0.065, type: 'triangle', gain: gain * 0.28 },
+        ]);
+        break;
+      case 'corgi-lac-mong':
+        this.playSequence([
+          { freq: 523.25, dur: 0.05, delay: 0, type: 'triangle', gain: gain * 0.3, slideTo: 783.99 },
+          { freq: 783.99, dur: 0.06, delay: 0.055, type: 'sine', gain: gain * 0.28, slideTo: 1046.5 },
+        ]);
+        break;
+      case 'bo-sua-nhay':
+        this.playSequence([
+          { freq: 246.94, dur: 0.07, delay: 0, type: 'sawtooth', gain: gain * 0.2, slideTo: 196 },
+          { freq: 587.33, dur: 0.06, delay: 0.07, type: 'square', gain: gain * 0.18 },
+          { freq: 783.99, dur: 0.08, delay: 0.13, type: 'triangle', gain: gain * 0.24 },
+        ]);
+        break;
+      case 'soc-het-to':
+        this.playSequence([
+          { freq: 440, dur: 0.09, delay: 0, type: 'sawtooth', gain: gain * 0.24, slideTo: 1174.66 },
+          { freq: 1318.51, dur: 0.12, delay: 0.08, type: 'triangle', gain: gain * 0.28 },
+        ]);
+        break;
+      case 'gau-truc-do':
+        this.playSequence([
+          { freq: 392, dur: 0.055, delay: 0, type: 'triangle', gain: gain * 0.3, slideTo: 659.25 },
+          { freq: 880, dur: 0.08, delay: 0.06, type: 'sine', gain: gain * 0.26 },
+        ]);
+        break;
+      case 'meo-ban-phim':
+        this.playSequence([
+          { freq: 523.25, dur: 0.045, delay: 0, type: 'square', gain: gain * 0.2 },
+          { freq: 659.25, dur: 0.045, delay: 0.05, type: 'square', gain: gain * 0.2 },
+          { freq: 783.99, dur: 0.045, delay: 0.1, type: 'square', gain: gain * 0.2 },
+          { freq: 1046.5, dur: 0.09, delay: 0.15, type: 'triangle', gain: gain * 0.26 },
         ]);
         break;
       default:

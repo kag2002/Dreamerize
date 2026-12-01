@@ -402,7 +402,8 @@ export class PixelAvatarEntity {
         case 'spin-twirl':
         case 'pedro-spin':
         case 'maxwell-loop':
-        case 'uiia-spin': {
+        case 'uiia-spin':
+        case 'corgi-shake': {
           const spinWave = Math.cos(elapsedTime * 16.0);
           spinSign = spinWave >= 0 ? 1 : -1;
           squashX *= Math.max(0.28, Math.abs(spinWave));
@@ -427,7 +428,9 @@ export class PixelAvatarEntity {
         case 'rocket-launch':
         case 'victory-jump':
         case 'moo-chomp':
-        case 'goose-honk': {
+        case 'goose-honk':
+        case 'marmot-scream':
+        case 'red-panda-boo': {
           hopY += Math.sin(progress * Math.PI) * 1.45;
           stretchY *= 1.16;
           squashX *= 0.88;

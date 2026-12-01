@@ -69,6 +69,11 @@ export const VFX_PREVIEW_STYLES: Record<SignatureVfxType, VfxPreviewStyle> = {
   laser_glare: { accent: '#ef4444', secondary: '#f59e0b', pattern: 'slash' },
   pink_gill_bubbles: { accent: '#f472b6', secondary: '#38bdf8', pattern: 'hearts' },
   golden_honk_bell: { accent: '#fbbf24', secondary: '#f97316', pattern: 'notes' },
+  corgi_heart_shake: { accent: '#fb923c', secondary: '#f43f5e', pattern: 'hearts' },
+  cow_disco_moo: { accent: '#e879f9', secondary: '#22d3ee', pattern: 'orbit' },
+  marmot_sonic_scream: { accent: '#f59e0b', secondary: '#ffffff', pattern: 'wave' },
+  red_panda_pounce: { accent: '#ea580c', secondary: '#fde047', pattern: 'slash' },
+  keyboard_synth_wave: { accent: '#38bdf8', secondary: '#a855f7', pattern: 'notes' },
 };
 
 export const VFX_ACCENTS: Record<SignatureVfxType, string> = Object.fromEntries(

@@ -1,4 +1,9 @@
-import type { CharacterId, ComboKeywordType, InteractionId } from '../../shared/types/multiplayer';
+import type {
+  CharacterId,
+  ComboKeywordType,
+  InteractionId,
+  LocomotionMode,
+} from '../../shared/types/multiplayer';
 
 /**
  * Procedural 8-bit / chiptune WebAudio SFX synthesizer with proximity attenuation,
@@ -496,6 +501,100 @@ export class ProximityAudioEngine {
       default:
         this.playSequence([
           { freq: 523.25, dur: 0.07, delay: 0, type: 'triangle', gain: gain * 0.3, slideTo: 659.25 },
+        ]);
+        break;
+    }
+  }
+
+  public playMountSfx(locomotion: LocomotionMode, proximityGain = 1): void {
+    const gain = this.resolveGain(proximityGain);
+    if (gain <= 0.005) return;
+
+    switch (locomotion) {
+      case 'superman':
+        // Heroic supersonic fanfare
+        this.playSequence([
+          { freq: 392, dur: 0.07, delay: 0, type: 'triangle', gain: gain * 0.34 },
+          { freq: 523.25, dur: 0.07, delay: 0.065, type: 'triangle', gain: gain * 0.36 },
+          { freq: 783.99, dur: 0.14, delay: 0.13, type: 'square', gain: gain * 0.24, slideTo: 1046.5 },
+        ]);
+        break;
+      case 'rocket-wheelchair':
+        // Twin booster ignition + turbo whoosh
+        this.playSequence([
+          { freq: 110, dur: 0.15, delay: 0, type: 'sawtooth', gain: gain * 0.3, slideTo: 293.66 },
+          { freq: 293.66, dur: 0.14, delay: 0.1, type: 'square', gain: gain * 0.24, slideTo: 587.33 },
+        ]);
+        break;
+      case 'ufo-abduct':
+        // Sci-fi tractor beam wobble
+        this.playSequence([
+          { freq: 587.33, dur: 0.09, delay: 0, type: 'sine', gain: gain * 0.3, slideTo: 783.99 },
+          { freq: 783.99, dur: 0.09, delay: 0.08, type: 'sine', gain: gain * 0.28, slideTo: 523.25 },
+          { freq: 659.25, dur: 0.12, delay: 0.16, type: 'triangle', gain: gain * 0.26, slideTo: 987.77 },
+        ]);
+        break;
+      case 'plastic-chair':
+        // Storm lightning crack + heroic chord
+        this.playSequence([
+          { freq: 987.77, dur: 0.04, delay: 0, type: 'sawtooth', gain: gain * 0.28, slideTo: 246.94 },
+          { freq: 440, dur: 0.12, delay: 0.05, type: 'triangle', gain: gain * 0.32, slideTo: 659.25 },
+        ]);
+        break;
+      case 'flying-slipper':
+        // Zippy sandal wind whip
+        this.playSequence([
+          { freq: 493.88, dur: 0.055, delay: 0, type: 'triangle', gain: gain * 0.32, slideTo: 987.77 },
+          { freq: 880, dur: 0.08, delay: 0.05, type: 'sine', gain: gain * 0.28, slideTo: 1318.51 },
+        ]);
+        break;
+      case 'toilet-jet':
+        // Pressurized hydro bubble rush
+        this.playSequence([
+          { freq: 329.63, dur: 0.07, delay: 0, type: 'sine', gain: gain * 0.32, slideTo: 587.33 },
+          { freq: 440, dur: 0.07, delay: 0.06, type: 'sine', gain: gain * 0.3, slideTo: 783.99 },
+          { freq: 659.25, dur: 0.1, delay: 0.12, type: 'triangle', gain: gain * 0.26, slideTo: 1046.5 },
+        ]);
+        break;
+      case 'shopping-cart':
+        // Clattering cart drift chime
+        this.playSequence([
+          { freq: 523.25, dur: 0.045, delay: 0, type: 'square', gain: gain * 0.2 },
+          { freq: 659.25, dur: 0.045, delay: 0.05, type: 'square', gain: gain * 0.2 },
+          { freq: 783.99, dur: 0.08, delay: 0.1, type: 'triangle', gain: gain * 0.28 },
+        ]);
+        break;
+      case 'rainbow-nyan':
+        // Sparkling rainbow arpeggio
+        this.playSequence([
+          { freq: 523.25, dur: 0.05, delay: 0, type: 'triangle', gain: gain * 0.28 },
+          { freq: 659.25, dur: 0.05, delay: 0.05, type: 'triangle', gain: gain * 0.28 },
+          { freq: 783.99, dur: 0.05, delay: 0.1, type: 'triangle', gain: gain * 0.28 },
+          { freq: 1046.5, dur: 0.1, delay: 0.15, type: 'sine', gain: gain * 0.26 },
+        ]);
+        break;
+      case 'cloud':
+        this.playSequence([
+          { freq: 587.33, dur: 0.08, delay: 0, type: 'sine', gain: gain * 0.28, slideTo: 880 },
+          { freq: 1046.5, dur: 0.11, delay: 0.07, type: 'sine', gain: gain * 0.24 },
+        ]);
+        break;
+      case 'wheelchair':
+        this.playSequence([
+          { freq: 146.83, dur: 0.11, delay: 0, type: 'sawtooth', gain: gain * 0.24, slideTo: 349.23 },
+          { freq: 392, dur: 0.1, delay: 0.09, type: 'square', gain: gain * 0.2 },
+        ]);
+        break;
+      case 'skateboard':
+        this.playSequence([
+          { freq: 440, dur: 0.05, delay: 0, type: 'triangle', gain: gain * 0.28, slideTo: 659.25 },
+          { freq: 783.99, dur: 0.08, delay: 0.05, type: 'sine', gain: gain * 0.24 },
+        ]);
+        break;
+      case 'walk':
+      default:
+        this.playSequence([
+          { freq: 440, dur: 0.05, delay: 0, type: 'sine', gain: gain * 0.22 },
         ]);
         break;
     }

@@ -2386,7 +2386,10 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
               const pos = avatarMgrRef.current?.getLocalMotionState().pos ?? [0, 0, 0];
               roomClientRef.current?.placeSticker(stickerId, pos);
             }}
-            onSetLocomotion={(mode) => roomClientRef.current?.setLocomotion(mode)}
+            onSetLocomotion={(mode) => {
+              roomClientRef.current?.setLocomotion(mode);
+              roomAudioRef.current?.playMountSfx(mode, 1);
+            }}
             onOfferCombine={(formId) => roomClientRef.current?.offerCombine(undefined, formId)}
             onToggleMagnifyEmotes={(enabled) => roomClientRef.current?.toggleMagnifyEmotes(enabled)}
             onToggleSilentMode={(enabled) => roomClientRef.current?.toggleSilentMode(enabled)}

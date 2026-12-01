@@ -15,6 +15,7 @@ import {
   Wand2,
   Zap,
 } from 'lucide-react';
+import { getLocomotionMountSpec } from '../../../shared/data/locomotionMounts';
 import { getCharacterById } from '../../../shared/data/pixelCharacters';
 import { getInteractionById } from '../../../shared/data/spiritInteractions';
 import { ROOM_DICTIONARY } from '../../../shared/i18n/roomI18n';
@@ -165,6 +166,7 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
   const [activeDockTab, setActiveDockTab] = useState<DockPopoverTab>(null);
   const [toast, setToast] = useState<ActiveToast | null>(null);
   const [discoveryOpen, setDiscoveryOpen] = useState<boolean>(false);
+  const [discoveryInitialTab, setDiscoveryInitialTab] = useState<DiscoveryItemKind>('character');
   const [discoveryPrefs, setDiscoveryPrefs] = useState<DiscoveryPrefs>(() => loadDiscoveryPrefs());
   const [radialOpen, setRadialOpen] = useState<boolean>(false);
   const [radialSelectedIndex, setRadialSelectedIndex] = useState<number | null>(null);
@@ -216,6 +218,7 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
         e.preventDefault();
         setRadialOpen(false);
         setActiveDockTab(null);
+        setDiscoveryInitialTab('character');
         setDiscoveryOpen((prev) => {
           const next = !prev;
           if (!next) {
@@ -783,8 +786,39 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
               whiteSpace: 'nowrap',
             }}
           >
-            <span>{isFlying ? '☁️' : '🚀'}</span>
+            <span>{isFlying ? getLocomotionMountSpec(localPlayer?.locomotion ?? 'walk').icon : '🚀'}</span>
             <span>{isFlying ? t.hud.landingBtn : t.hud.flyBtn}</span>
+          </button>
+
+          <button
+            type="button"
+            data-testid="dock-mounts-btn"
+            onKeyDown={preventSpaceClick}
+            onClick={(e) => {
+              e.currentTarget.blur();
+              setActiveDockTab(null);
+              setDiscoveryInitialTab('mount');
+              setDiscoveryOpen(true);
+              onUiSelect?.();
+            }}
+            title={t.hud.mountsBtn}
+            style={{
+              padding: '0.38rem 0.58rem',
+              borderRadius: '11px',
+              border: `1px solid ${getLocomotionMountSpec(localPlayer?.locomotion ?? 'walk').accentColor}66`,
+              background: `${getLocomotionMountSpec(localPlayer?.locomotion ?? 'walk').accentColor}22`,
+              color: '#f8fafc',
+              fontSize: '0.73rem',
+              fontWeight: 700,
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.3rem',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            <span>{getLocomotionMountSpec(localPlayer?.locomotion ?? 'walk').icon}</span>
+            <span>{t.hud.mountsBtn}</span>
           </button>
         </div>
 
@@ -921,6 +955,7 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
               onClick={(e) => {
                 e.currentTarget.blur();
                 setActiveDockTab(null);
+                setDiscoveryInitialTab('character');
                 setDiscoveryOpen((prev) => !prev);
                 onUiSelect?.();
               }}
@@ -1083,6 +1118,8 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
         locale={locale}
         prefs={discoveryPrefs}
         activeCharacterId={localPlayer?.characterId ?? 'meo-huh'}
+        activeLocomotion={localPlayer?.locomotion ?? 'walk'}
+        initialTab={discoveryInitialTab}
         onClose={() => setDiscoveryOpen(false)}
         onReturnFocus={onReturnFocus}
         onToggleFavorite={(kind: DiscoveryItemKind, id: string) => {
@@ -1106,6 +1143,10 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
         onSelectInteraction={(interId) => {
           onTriggerInteraction(interId);
           updatePrefs((prev) => recordRecentPref(prev, 'interaction', interId));
+        }}
+        onSelectMount={(mountId) => {
+          onSetLocomotion(mountId);
+          updatePrefs((prev) => recordRecentPref(prev, 'mount', mountId));
         }}
         onUiHover={onUiHover}
         onUiSelect={onUiSelect}

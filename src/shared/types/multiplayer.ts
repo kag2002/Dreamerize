@@ -78,7 +78,21 @@ export type EmoteId =
   | 'fine_mug'
   | 'spin';
 
-export type LocomotionMode = 'walk' | 'skateboard' | 'wheelchair' | 'cloud';
+export type LocomotionMode =
+  | 'walk'
+  | 'skateboard'
+  | 'wheelchair'
+  | 'cloud'
+  | 'superman'
+  | 'rocket-wheelchair'
+  | 'ufo-abduct'
+  | 'plastic-chair'
+  | 'flying-slipper'
+  | 'toilet-jet'
+  | 'shopping-cart'
+  | 'rainbow-nyan';
+
+export type MountCategory = 'ground' | 'flight' | 'meme';
 
 export type HatId = 'none' | 'party' | 'crown' | 'wizard' | 'tangerine';
 
@@ -516,7 +530,20 @@ export const InteractionIdSchema = z.enum([
   'maxwell-loop',
 ]);
 
-export const LocomotionModeSchema = z.enum(['walk', 'skateboard', 'wheelchair', 'cloud']);
+export const LocomotionModeSchema = z.enum([
+  'walk',
+  'skateboard',
+  'wheelchair',
+  'cloud',
+  'superman',
+  'rocket-wheelchair',
+  'ufo-abduct',
+  'plastic-chair',
+  'flying-slipper',
+  'toilet-jet',
+  'shopping-cart',
+  'rainbow-nyan',
+]);
 export const HatIdSchema = z.enum(['none', 'party', 'crown', 'wizard', 'tangerine']);
 export const GlassesIdSchema = z.enum(['none', 'shades', 'pixel']);
 export const HeldIdSchema = z.enum(['none', 'boba', 'keyboard', 'sword', 'pencil']);
@@ -659,7 +686,20 @@ export const ACCESSORY_OPTIONS = {
   hats: ['none', 'party', 'crown', 'wizard', 'tangerine'] as const,
   glasses: ['none', 'shades', 'pixel'] as const,
   held: ['none', 'boba', 'keyboard', 'sword', 'pencil'] as const,
-  locomotion: ['walk', 'skateboard', 'wheelchair', 'cloud'] as const,
+  locomotion: [
+    'walk',
+    'skateboard',
+    'wheelchair',
+    'cloud',
+    'superman',
+    'rocket-wheelchair',
+    'ufo-abduct',
+    'plastic-chair',
+    'flying-slipper',
+    'toilet-jet',
+    'shopping-cart',
+    'rainbow-nyan',
+  ] as const,
   stickers: ['huh', 'bonk', 'chill', 'stonks', 'fire', 'heart10'] as const,
   combineForms: ['loaf-cat', 'knight-duck', 'zen-capybara', 'dragon-lord'] as const,
   emotes: [

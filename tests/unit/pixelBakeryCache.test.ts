@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
+import { getLocomotionMountSpec, LOCOMOTION_MOUNTS } from '../../src/shared/data/locomotionMounts';
+import { ROOM_DICTIONARY } from '../../src/shared/i18n/roomI18n';
+import { ACCESSORY_OPTIONS } from '../../src/shared/types/multiplayer';
 import { LruCache } from '../../src/client/scene/avatars/lruCache';
 import { getSpriteCacheStats } from '../../src/client/scene/avatars/PixelSpriteBakery';
+import { emitMountEquipBurst, emitMountFlightTrail } from '../../src/client/scene/avatars/packs/mountVfxPack';
+import type { VfxEmitterApi } from '../../src/client/scene/avatars/vfxTypes';
 import { ProximityAudioEngine } from '../../src/client/audio/ProximityAudioEngine';
 import {
   DEFAULT_PINNED_WHEEL,
@@ -77,6 +82,81 @@ describe('LruCache & Discovery Prefs', () => {
     expect(() => audio.playUiSelect()).not.toThrow();
     expect(() => audio.playInteractionSfx('eureka-idea', 1)).not.toThrow();
     expect(() => audio.playInteractionSfx('ghost-boo', 1)).not.toThrow();
+    for (const mode of ACCESSORY_OPTIONS.locomotion) {
+      expect(() => audio.playMountSfx(mode, 1)).not.toThrow();
+    }
     audio.dispose();
+  });
+
+  it('registers all 12 mounts with EN/VI i18n, bilingual search & zero-GC flight VFX', () => {
+    expect(LOCOMOTION_MOUNTS).toHaveLength(12);
+    expect(LOCOMOTION_MOUNTS.map((m) => m.id)).toEqual([...ACCESSORY_OPTIONS.locomotion]);
+
+    for (const spec of LOCOMOTION_MOUNTS) {
+      expect(getLocomotionMountSpec(spec.id)).toEqual(spec);
+      expect(ROOM_DICTIONARY.en.mounts[spec.id].name.length).toBeGreaterThan(0);
+      expect(ROOM_DICTIONARY.en.mounts[spec.id].desc.length).toBeGreaterThan(0);
+      expect(ROOM_DICTIONARY.vi.mounts[spec.id].name.length).toBeGreaterThan(0);
+      expect(ROOM_DICTIONARY.vi.mounts[spec.id].desc.length).toBeGreaterThan(0);
+      expect(ROOM_DICTIONARY.en.options.locomotion[spec.id].length).toBeGreaterThan(0);
+      expect(ROOM_DICTIONARY.vi.options.locomotion[spec.id].length).toBeGreaterThan(0);
+    }
+
+    expect(
+      matchesDiscoveryQuery(
+        'superman',
+        'superman',
+        ROOM_DICTIONARY.en.mounts.superman.name,
+        ROOM_DICTIONARY.vi.mounts.superman.name
+      )
+    ).toBe(true);
+    expect(
+      matchesDiscoveryQuery(
+        'xe lan ten lua',
+        'rocket-wheelchair',
+        ROOM_DICTIONARY.vi.mounts['rocket-wheelchair'].name
+      )
+    ).toBe(true);
+    expect(
+      matchesDiscoveryQuery(
+        'dep to ong',
+        'flying-slipper',
+        ROOM_DICTIONARY.vi.mounts['flying-slipper'].name
+      )
+    ).toBe(true);
+    expect(
+      matchesDiscoveryQuery(
+        'ghe nhua',
+        'plastic-chair',
+        ROOM_DICTIONARY.vi.mounts['plastic-chair'].name
+      )
+    ).toBe(true);
+    expect(
+      matchesDiscoveryQuery(
+        'bon cau',
+        'toilet-jet',
+        ROOM_DICTIONARY.vi.mounts['toilet-jet'].name
+      )
+    ).toBe(true);
+
+    let particlesSpawned = 0;
+    let ringsSpawned = 0;
+    const mockApi: VfxEmitterApi = {
+      spawnParticleFlat: (x, y, z, vx, vy, vz) => {
+        expect(Number.isFinite(x + y + z + vx + vy + vz)).toBe(true);
+        particlesSpawned++;
+      },
+      spawnRingFlat: (x, y, z) => {
+        expect(Number.isFinite(x + y + z)).toBe(true);
+        ringsSpawned++;
+      },
+    };
+
+    for (const mode of ACCESSORY_OPTIONS.locomotion) {
+      emitMountFlightTrail(mode, 1, 2, 3, 1, true, mockApi);
+      emitMountEquipBurst(mode, 1, 2, 3, 0, -1, mockApi);
+    }
+    expect(particlesSpawned).toBeGreaterThanOrEqual(12 * 12);
+    expect(ringsSpawned).toBeGreaterThanOrEqual(12);
   });
 });

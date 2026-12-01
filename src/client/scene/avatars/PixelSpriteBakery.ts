@@ -51,6 +51,7 @@ import {
   CHARACTER_ANCHORS_BATCH_5,
   CHARACTER_RENDERERS_BATCH_5,
 } from './packs/charactersBatch5';
+import { drawBackMount, drawFrontMount } from './packs/mountsPack';
 import { renderEmoteBatch1 } from './packs/emotesBatch1';
 import { renderEmoteBatch2 } from './packs/emotesBatch2';
 import { renderEmoteBatch3 } from './packs/emotesBatch3';
@@ -1455,7 +1456,8 @@ function drawBackCombineAndLocomotion(
   root: PixelBuffer,
   locomotion: LocomotionMode,
   combinedForm: CombineFormId | null | undefined,
-  anchor: CharacterAnchor
+  anchor: CharacterAnchor,
+  flags: FrameFlags
 ): void {
   if (combinedForm === 'dragon-lord') {
     const wings = new PixelBuffer();
@@ -1479,16 +1481,7 @@ function drawBackCombineAndLocomotion(
     root.composite(aura, 0, 0);
   }
 
-  if (locomotion === 'cloud') {
-    const cloud = new PixelBuffer();
-    const cy = anchor.feetRow;
-    cloud.ellipse(15, cy, 6, 3.5, '#bae6fd');
-    cloud.ellipse(24, cy - 1, 8, 4.2, '#e0f2fe');
-    cloud.ellipse(33, cy, 6, 3.5, '#bae6fd');
-    cloud.ellipse(24, cy + 2, 15, 2.2, '#7dd3fc');
-    cloud.addOutline('#0369a1');
-    root.composite(cloud, 0, 0);
-  }
+  drawBackMount(root, locomotion, anchor, flags);
 }
 
 function drawFrontCombineOverlay(
@@ -1551,48 +1544,10 @@ function drawFrontLocomotion(
   root: PixelBuffer,
   locomotion: LocomotionMode,
   characterId: CharacterId,
-  anchor: CharacterAnchor
+  anchor: CharacterAnchor,
+  flags: FrameFlags
 ): void {
-  const fy = anchor.feetRow;
-  const layer = new PixelBuffer();
-
-  if (locomotion === 'skateboard') {
-    // Sleek neon skateboard deck + trucks + cyan wheels
-    layer.rect(10, fy, 28, 2, '#0f172a');
-    layer.rect(12, fy, 24, 1, '#f97316');
-    layer.line(10, fy, 8, fy - 2, '#38bdf8', 2);
-    layer.line(38, fy, 40, fy - 2, '#38bdf8', 2);
-    // Wheels
-    layer.circle(15, fy + 3, 2.2, '#1e293b');
-    layer.pset(15, fy + 3, '#22d3ee');
-    layer.circle(33, fy + 3, 2.2, '#1e293b');
-    layer.pset(33, fy + 3, '#22d3ee');
-    layer.addOutline('#020617');
-  } else if (locomotion === 'wheelchair') {
-    if (characterId === 'shiba-wheelchair') {
-      // Extra glowing turbo spokes highlight for the shiba chair
-      root.pset(16, 31, '#fb923c');
-      root.pset(22, 37, '#fb923c');
-      root.pset(34, 39, '#fde047');
-      return;
-    }
-    // Metallic silver spoked wheelchair around lower body
-    layer.line(14, fy - 9, 16, fy - 2, '#64748b', 2);
-    layer.rect(16, fy - 3, 16, 2, '#334155');
-    layer.ring(17, fy, 5.2, 3.4, '#0f172a');
-    layer.ring(17, fy, 3.6, 2.8, '#cbd5e1');
-    layer.line(14, fy, 20, fy, '#94a3b8', 1);
-    layer.line(17, fy - 3, 17, fy + 3, '#94a3b8', 1);
-    layer.circle(33, fy + 2, 2.2, '#0f172a');
-    layer.pset(33, fy + 2, '#cbd5e1');
-    layer.addOutline('#0f172a');
-  } else if (locomotion === 'cloud') {
-    layer.ellipse(16, fy + 1, 5, 2, '#ffffff');
-    layer.ellipse(24, fy + 1, 7, 2.2, '#ffffff');
-    layer.ellipse(32, fy + 1, 5, 2, '#ffffff');
-  }
-
-  root.composite(layer, 0, 0);
+  drawFrontMount(root, locomotion, characterId, anchor, flags);
 }
 
 function drawGlasses(root: PixelBuffer, glasses: GlassesId, anchor: CharacterAnchor): void {
@@ -1721,11 +1676,11 @@ function renderAvatarToCanvas(
   const buf = new PixelBuffer(GRID_SIZE, GRID_SIZE);
   const flags = getFrameFlags(params.frame);
 
-  drawBackCombineAndLocomotion(buf, locomotion, combinedForm, anchor);
+  drawBackCombineAndLocomotion(buf, locomotion, combinedForm, anchor, flags);
   const drawChar = CHARACTER_RENDERERS[spec.id] ?? drawMeoHuh;
   drawChar(buf, flags);
   drawFrontCombineOverlay(buf, combinedForm, anchor);
-  drawFrontLocomotion(buf, locomotion, spec.id, anchor);
+  drawFrontLocomotion(buf, locomotion, spec.id, anchor, flags);
   drawGlasses(buf, glasses, anchor);
   drawHat(buf, hat, anchor);
   drawHeldItem(buf, held, anchor);
@@ -2090,6 +2045,42 @@ export function createCharacterPreviewDataUrl(
     characterId,
     frame,
     locomotion: characterId === 'shiba-wheelchair' ? 'wheelchair' : 'walk',
+  });
+
+  const url = surface.canvas.toDataURL('image/png');
+  previewUrlCache.set(key, url);
+  return url;
+}
+
+/**
+ * Generates a live 2-frame animated data URL preview of a character riding a mount/flight style.
+ */
+export function createMountPreviewDataUrl(
+  characterId: CharacterId,
+  locomotion: LocomotionMode,
+  frameIndex = 0
+): string {
+  const step = Math.abs(Math.floor(frameIndex)) % 2;
+  const frame: PixelAnimFrame =
+    locomotion === 'walk' || locomotion === 'skateboard' || locomotion === 'shopping-cart'
+      ? step === 0
+        ? 'walk0'
+        : 'walk1'
+      : step === 0
+        ? 'action0'
+        : 'action1';
+
+  const key = `${characterId}|mount|${locomotion}|${frame}`;
+  const cached = previewUrlCache.get(key);
+  if (cached) return cached;
+
+  const surface = makePixelCanvas(CANVAS_SIZE);
+  if (!surface) return '';
+
+  renderAvatarToCanvas(surface.ctx, {
+    characterId,
+    frame,
+    locomotion,
   });
 
   const url = surface.canvas.toDataURL('image/png');

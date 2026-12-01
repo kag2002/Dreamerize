@@ -3,11 +3,13 @@ import {
   ActiveMicroEvent,
   ComboKeywordType,
   FloorSticker,
+  LocomotionMode,
   SignatureVfxType,
   VotingZoneState,
 } from '../../../shared/types/multiplayer';
 import { createMicroEventTexture, createStickerTexture } from './PixelSpriteBakery';
 import { ParticleGlyph, VfxEmitterApi } from './vfxTypes';
+import { emitMountEquipBurst, emitMountFlightTrail } from './packs/mountVfxPack';
 import { triggerVfxBatch1 } from './packs/vfxBatch1';
 import { triggerVfxBatch2 } from './packs/vfxBatch2';
 import { triggerVfxBatch3 } from './packs/vfxBatch3';
@@ -910,6 +912,23 @@ export class PixelVfxSystem implements VfxEmitterApi {
         break;
       }
     }
+  }
+
+  public triggerMountFlightTrail(
+    locomotion: LocomotionMode,
+    pos: THREE.Vector3,
+    facing: -1 | 1,
+    isFlying: boolean
+  ): void {
+    emitMountFlightTrail(locomotion, pos.x, pos.y, pos.z, facing, isFlying, this);
+  }
+
+  public triggerMountEquipVfx(
+    locomotion: LocomotionMode,
+    pos: THREE.Vector3,
+    facing: -1 | 1
+  ): void {
+    emitMountEquipBurst(locomotion, pos.x, pos.y, pos.z, pos.y, facing, this);
   }
 
   /**

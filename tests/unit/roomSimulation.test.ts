@@ -13,7 +13,7 @@ import {
   computeAudioProximityGain,
   computeProximityFactor,
 } from '../../src/shared/simulation/RoomSimulation';
-import { ACCESSORY_OPTIONS } from '../../src/shared/types/multiplayer';
+import { ACCESSORY_OPTIONS, LocomotionModeSchema } from '../../src/shared/types/multiplayer';
 
 describe('RoomSimulation', () => {
   it('computes proximity visual and audio falloff factors accurately', () => {
@@ -437,6 +437,34 @@ describe('RoomSimulation', () => {
       const src = fs.readFileSync(file, 'utf8');
       expect(src).not.toMatch(/from\s+['"]three['"]/);
       expect(src).not.toMatch(/from\s+['"]react['"]/);
+    }
+  });
+
+  it('supports all 12 hilarious mounts & flight styles in RoomSimulation and LocomotionModeSchema', () => {
+    const sim = new RoomSimulation({
+      roomCode: 'MNT012',
+      spaceSlug: 'breezy-meadow',
+      isPublic: false,
+      nowMs: 90_000,
+    });
+    const p1 = sim.addPlayer({ id: 'p1', name: 'Hero', characterId: 'meo-huh', nowMs: 90_000 });
+
+    const newMounts = [
+      'superman',
+      'rocket-wheelchair',
+      'ufo-abduct',
+      'plastic-chair',
+      'flying-slipper',
+      'toilet-jet',
+      'shopping-cart',
+      'rainbow-nyan',
+    ] as const;
+
+    expect(ACCESSORY_OPTIONS.locomotion).toHaveLength(12);
+    for (const mode of newMounts) {
+      expect(LocomotionModeSchema.parse(mode)).toBe(mode);
+      sim.setLocomotion('p1', mode);
+      expect(p1.locomotion).toBe(mode);
     }
   });
 });

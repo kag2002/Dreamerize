@@ -9,6 +9,7 @@ import {
   X,
   Zap,
 } from 'lucide-react';
+import { getLocomotionMountSpec, LOCOMOTION_MOUNTS } from '../../../../shared/data/locomotionMounts';
 import { getCharacterById, PIXEL_CHARACTERS } from '../../../../shared/data/pixelCharacters';
 import { getInteractionById, SPIRIT_INTERACTIONS } from '../../../../shared/data/spiritInteractions';
 import { ROOM_DICTIONARY } from '../../../../shared/i18n/roomI18n';
@@ -20,10 +21,13 @@ import {
   InteractionCategory,
   InteractionId,
   Locale,
+  LocomotionMode,
+  MountCategory,
   SignatureVfxType,
 } from '../../../../shared/types/multiplayer';
 import {
   createCharacterPreviewDataUrl,
+  createMountPreviewDataUrl,
   createPixelEmoteDataUrl,
 } from '../../../scene/avatars/PixelSpriteBakery';
 import {
@@ -38,6 +42,8 @@ export interface DiscoveryDrawerProps {
   locale: Locale;
   prefs: DiscoveryPrefs;
   activeCharacterId: CharacterId;
+  activeLocomotion?: LocomotionMode;
+  initialTab?: DiscoveryItemKind;
   onClose: () => void;
   onReturnFocus: () => void;
   onToggleFavorite: (kind: DiscoveryItemKind, id: string) => void;
@@ -46,6 +52,7 @@ export interface DiscoveryDrawerProps {
   onSelectEmote: (id: EmoteId) => void;
   onSelectVfx: (id: SignatureVfxType) => void;
   onSelectInteraction: (id: InteractionId) => void;
+  onSelectMount: (mode: LocomotionMode) => void;
   onUiHover?: () => void;
   onUiSelect?: () => void;
 }
@@ -55,7 +62,8 @@ type FilterChip =
   | 'favorites'
   | 'recent'
   | CharacterCategory
-  | InteractionCategory;
+  | InteractionCategory
+  | MountCategory;
 
 interface HoveredEntry {
   kind: DiscoveryItemKind;
@@ -109,6 +117,8 @@ export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({
   locale,
   prefs,
   activeCharacterId,
+  activeLocomotion = 'walk',
+  initialTab,
   onClose,
   onReturnFocus,
   onToggleFavorite,
@@ -117,6 +127,7 @@ export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({
   onSelectEmote,
   onSelectVfx,
   onSelectInteraction,
+  onSelectMount,
   onUiHover,
   onUiSelect,
 }) => {
@@ -124,7 +135,7 @@ export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({
   const enDict = ROOM_DICTIONARY.en;
   const viDict = ROOM_DICTIONARY.vi;
 
-  const [tab, setTab] = useState<DiscoveryItemKind>('character');
+  const [tab, setTab] = useState<DiscoveryItemKind>(initialTab ?? 'character');
   const [filter, setFilter] = useState<FilterChip>('all');
   const [query, setQuery] = useState<string>('');
   const [keepOpen, setKeepOpen] = useState<boolean>(false);
@@ -136,6 +147,10 @@ export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({
 
   useEffect(() => {
     if (!isOpen) return;
+    if (initialTab) {
+      setTab(initialTab);
+      setFilter('all');
+    }
     const focusTimer = window.setTimeout(() => {
       searchRef.current?.focus();
     }, 20);
@@ -146,7 +161,7 @@ export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({
       window.clearTimeout(focusTimer);
       window.clearInterval(animTimer);
     };
-  }, [isOpen]);
+  }, [isOpen, initialTab]);
 
   const closeAndReturnFocus = () => {
     (document.activeElement as HTMLElement | null)?.blur();
@@ -168,6 +183,7 @@ export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({
     if (kind === 'character') onSelectCharacter(id as CharacterId);
     else if (kind === 'emote') onSelectEmote(id as EmoteId);
     else if (kind === 'vfx') onSelectVfx(id as SignatureVfxType);
+    else if (kind === 'mount') onSelectMount(id as LocomotionMode);
     else onSelectInteraction(id as InteractionId);
 
     (document.activeElement as HTMLElement | null)?.blur();
@@ -255,6 +271,31 @@ export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({
     });
   }, [filter, query, prefs.favorites, prefs.recent, enDict, viDict]);
 
+  const filteredMounts = useMemo(() => {
+    return LOCOMOTION_MOUNTS.filter((spec) => {
+      const key = makeDiscoveryKey('mount', spec.id);
+      if (filter === 'favorites' && !prefs.favorites.includes(key)) return false;
+      if (filter === 'recent' && !prefs.recent.includes(key)) return false;
+      if (
+        (filter === 'flight' || filter === 'meme' || filter === 'ground') &&
+        spec.category !== filter
+      ) {
+        return false;
+      }
+      return matchesDiscoveryQuery(
+        query,
+        spec.id,
+        spec.category,
+        enDict.mounts[spec.id].name,
+        enDict.mounts[spec.id].desc,
+        enDict.options.locomotion[spec.id],
+        viDict.mounts[spec.id].name,
+        viDict.mounts[spec.id].desc,
+        viDict.options.locomotion[spec.id]
+      );
+    });
+  }, [filter, query, prefs.favorites, prefs.recent, enDict, viDict]);
+
   if (!isOpen) return null;
 
   const filterChips: FilterChip[] =
@@ -262,7 +303,9 @@ export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({
       ? ['all', 'favorites', 'recent', 'meme', 'mythic', 'animal', 'elemental']
       : tab === 'interaction'
         ? ['all', 'favorites', 'recent', 'social', 'playful', 'zen', 'solo']
-        : ['all', 'favorites', 'recent'];
+        : tab === 'mount'
+          ? ['all', 'favorites', 'recent', 'flight', 'meme', 'ground']
+          : ['all', 'favorites', 'recent'];
 
   const activePreview: HoveredEntry | null =
     hovered && hovered.kind === tab
@@ -273,9 +316,11 @@ export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({
           ? { kind: 'emote', id: filteredEmotes[0] }
           : tab === 'vfx' && filteredVfx[0]
             ? { kind: 'vfx', id: filteredVfx[0] }
-            : tab === 'interaction' && filteredInteractions[0]
-              ? { kind: 'interaction', id: filteredInteractions[0].id }
-              : null;
+            : tab === 'mount'
+              ? { kind: 'mount', id: filteredMounts[0]?.id ?? activeLocomotion }
+              : tab === 'interaction' && filteredInteractions[0]
+                ? { kind: 'interaction', id: filteredInteractions[0].id }
+                : null;
 
   return (
     <div
@@ -458,6 +503,7 @@ export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({
             {(
               [
                 { id: 'character', label: `${t.discovery.tabs.characters} (${PIXEL_CHARACTERS.length})` },
+                { id: 'mount', label: `${t.discovery.tabs.mounts} (${LOCOMOTION_MOUNTS.length})` },
                 { id: 'emote', label: `${t.discovery.tabs.emotes} (${ACCESSORY_OPTIONS.emotes.length})` },
                 { id: 'vfx', label: `${t.discovery.tabs.vfx} (${ACCESSORY_OPTIONS.vfx.length})` },
                 { id: 'interaction', label: `${t.discovery.tabs.interactions} (${SPIRIT_INTERACTIONS.length})` },
@@ -882,7 +928,87 @@ export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({
                 );
               })}
 
+            {tab === 'mount' &&
+              filteredMounts.map((spec) => {
+                const fav = prefs.favorites.includes(makeDiscoveryKey('mount', spec.id));
+                const isEquipped = spec.id === activeLocomotion;
+                const info = t.mounts[spec.id];
+                return (
+                  <div
+                    key={spec.id}
+                    data-testid={`discovery-item-mount-${spec.id}`}
+                    onMouseEnter={() => handleHoverItem('mount', spec.id)}
+                    onClick={() => handleActivateItem('mount', spec.id)}
+                    style={{
+                      position: 'relative',
+                      padding: '0.58rem 0.5rem',
+                      borderRadius: '13px',
+                      border: isEquipped
+                        ? `1.5px solid ${spec.accentColor}`
+                        : `1px solid ${spec.accentColor}44`,
+                      background: isEquipped
+                        ? `${spec.accentColor}26`
+                        : 'rgba(15, 23, 42, 0.65)',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      gap: '0.28rem',
+                      textAlign: 'center',
+                    }}
+                  >
+                    <button
+                      type="button"
+                      aria-label={t.discovery.favoriteBtn}
+                      onKeyDown={preventSpaceClick}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        e.currentTarget.blur();
+                        onToggleFavorite('mount', spec.id);
+                      }}
+                      style={{
+                        position: 'absolute',
+                        top: '0.35rem',
+                        right: '0.35rem',
+                        border: 'none',
+                        background: 'transparent',
+                        color: fav ? '#fbbf24' : '#64748b',
+                        cursor: 'pointer',
+                        padding: '0.1rem',
+                      }}
+                    >
+                      <Star size={13} fill={fav ? '#fbbf24' : 'none'} />
+                    </button>
+                    <span
+                      style={{
+                        position: 'absolute',
+                        top: '0.32rem',
+                        left: '0.4rem',
+                        fontSize: '0.78rem',
+                      }}
+                    >
+                      {spec.icon}
+                    </span>
+                    <img
+                      src={createMountPreviewDataUrl(activeCharacterId, spec.id, animStep)}
+                      alt={info.name}
+                      width={54}
+                      height={54}
+                      style={{ width: 54, height: 54, imageRendering: 'pixelated', objectFit: 'contain' }}
+                    />
+                    <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#f8fafc' }}>
+                      {info.name}
+                    </div>
+                    <div style={{ fontSize: '0.62rem', color: spec.accentColor, fontWeight: 700 }}>
+                      {spec.autoFloat ? t.discovery.mountFlightBadge : t.discovery.mountGroundBadge} • ×
+                      {spec.speedMultiplier.toFixed(2)}
+                    </div>
+                  </div>
+                );
+              })}
+
             {((tab === 'character' && filteredCharacters.length === 0) ||
+              (tab === 'mount' && filteredMounts.length === 0) ||
               (tab === 'emote' && filteredEmotes.length === 0) ||
               (tab === 'vfx' && filteredVfx.length === 0) ||
               (tab === 'interaction' && filteredInteractions.length === 0)) && (
@@ -922,6 +1048,7 @@ export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({
             {activePreview ? (
               <LivePreviewContent
                 entry={activePreview}
+                activeCharacterId={activeCharacterId}
                 animStep={animStep}
                 locale={locale}
                 onActivate={() => handleActivateItem(activePreview.kind, activePreview.id)}
@@ -940,10 +1067,11 @@ export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({
 
 const LivePreviewContent: React.FC<{
   entry: HoveredEntry;
+  activeCharacterId: CharacterId;
   animStep: number;
   locale: Locale;
   onActivate: () => void;
-}> = ({ entry, animStep, locale, onActivate }) => {
+}> = ({ entry, activeCharacterId, animStep, locale, onActivate }) => {
   const t = ROOM_DICTIONARY[locale];
 
   if (entry.kind === 'character') {
@@ -1103,6 +1231,66 @@ const LivePreviewContent: React.FC<{
           }}
         >
           {t.discovery.triggerVfx}
+        </button>
+      </>
+    );
+  }
+
+  if (entry.kind === 'mount') {
+    const mountId = entry.id as LocomotionMode;
+    const spec = getLocomotionMountSpec(mountId);
+    const info = t.mounts[mountId];
+    return (
+      <>
+        <div
+          style={{
+            width: '132px',
+            height: '132px',
+            borderRadius: '18px',
+            background: `radial-gradient(circle, ${spec.accentColor}2e, rgba(15, 23, 42, 0.92))`,
+            border: `1.5px solid ${spec.accentColor}88`,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <img
+            src={createMountPreviewDataUrl(activeCharacterId, mountId, animStep)}
+            alt={info.name}
+            width={108}
+            height={108}
+            style={{ width: 108, height: 108, imageRendering: 'pixelated', objectFit: 'contain' }}
+          />
+        </div>
+        <div>
+          <div style={{ fontSize: '0.92rem', fontWeight: 800, color: '#f8fafc' }}>
+            {spec.icon} {info.name}
+          </div>
+          <div style={{ fontSize: '0.7rem', fontWeight: 700, color: spec.accentColor, marginTop: '0.15rem' }}>
+            {spec.autoFloat ? t.discovery.mountFlightBadge : t.discovery.mountGroundBadge} • ×
+            {spec.speedMultiplier.toFixed(2)}
+          </div>
+          <div style={{ fontSize: '0.7rem', color: '#94a3b8', marginTop: '0.26rem', lineHeight: 1.4 }}>
+            {info.desc}
+          </div>
+        </div>
+        <button
+          type="button"
+          onKeyDown={preventSpaceClick}
+          onClick={onActivate}
+          style={{
+            width: '100%',
+            padding: '0.5rem',
+            borderRadius: '11px',
+            border: `1px solid ${spec.accentColor}`,
+            background: `${spec.accentColor}30`,
+            color: '#f8fafc',
+            fontSize: '0.78rem',
+            fontWeight: 700,
+            cursor: 'pointer',
+          }}
+        >
+          {t.discovery.applyMount}
         </button>
       </>
     );

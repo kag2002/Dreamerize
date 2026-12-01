@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { getLocomotionMountSpec } from '../../../shared/data/locomotionMounts';
 import {
   AvatarAnimState,
   SpiritPlayerState,
@@ -483,12 +484,26 @@ export class PixelAvatarEntity {
     const gy = getGroundHeight(this.worldPos.x, this.worldPos.z);
     const groundY = Number.isFinite(gy) ? gy : this.worldPos.y;
     const altitude = Math.max(0, this.worldPos.y - groundY);
+    const mountSpec = getLocomotionMountSpec(this.state.locomotion);
 
     let aerialTilt = 0;
     if (altitude > 0.35) {
       const aerialWeight = THREE.MathUtils.clamp((altitude - 0.35) / 0.8, 0, 1);
-      hopY += aerialWeight * Math.sin(elapsedTime * 3.4) * 0.14;
-      aerialTilt = aerialWeight * (this.facing * -0.1 + Math.sin(elapsedTime * 2.6) * 0.055);
+      hopY += aerialWeight * Math.sin(elapsedTime * mountSpec.flightBobFreq) * mountSpec.flightBobAmp;
+      aerialTilt =
+        aerialWeight *
+        (this.facing * mountSpec.flightTiltBase +
+          Math.sin(elapsedTime * (mountSpec.flightBobFreq * 0.85)) * mountSpec.flightTiltOsc);
+    } else if (
+      this.animState === 'walk' &&
+      (this.state.locomotion === 'shopping-cart' ||
+        this.state.locomotion === 'rocket-wheelchair' ||
+        this.state.locomotion === 'wheelchair' ||
+        this.state.locomotion === 'skateboard')
+    ) {
+      extraTiltZ +=
+        this.facing * mountSpec.flightTiltBase * 0.35 +
+        Math.sin(elapsedTime * mountSpec.flightBobFreq) * 0.03;
     }
 
     // Position root group & billboard around Y axis toward camera

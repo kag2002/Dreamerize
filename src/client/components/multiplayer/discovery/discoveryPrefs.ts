@@ -6,7 +6,7 @@ import {
   SignatureVfxType,
 } from '../../../../shared/types/multiplayer';
 
-export type DiscoveryItemKind = 'character' | 'emote' | 'vfx' | 'interaction';
+export type DiscoveryItemKind = 'character' | 'emote' | 'vfx' | 'interaction' | 'mount';
 
 export interface PinnedWheelSlot {
   kind: 'emote' | 'interaction';

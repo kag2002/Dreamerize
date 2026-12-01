@@ -13,6 +13,7 @@ import {
   Wand2,
   X,
 } from 'lucide-react';
+import { getLocomotionMountSpec } from '../../../shared/data/locomotionMounts';
 import { ROOM_DICTIONARY } from '../../../shared/i18n/roomI18n';
 import {
   ACCESSORY_OPTIONS,
@@ -64,13 +65,6 @@ const STICKER_BADGE: Record<StickerId, string> = {
   stonks: '📈 Stonks',
   fire: '🔥 Lit',
   heart10: '💖 +10',
-};
-
-const LOCOMOTION_ICON: Record<LocomotionMode, string> = {
-  walk: '🐾',
-  skateboard: '🛹',
-  wheelchair: '🔥',
-  cloud: '☁️',
 };
 
 const preventSpaceClick = (e: React.KeyboardEvent<HTMLButtonElement>) => {
@@ -439,9 +433,19 @@ export const QuickDockPopovers: React.FC<QuickDockPopoversProps> = ({
             >
               {t.docks.locomotionTitle}
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.35rem' }}>
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: '1fr 1fr',
+                gap: '0.35rem',
+                maxHeight: '220px',
+                overflowY: 'auto',
+                paddingRight: '0.18rem',
+              }}
+            >
               {ACCESSORY_OPTIONS.locomotion.map((mode) => {
                 const active = currentLocomotion === mode;
+                const spec = getLocomotionMountSpec(mode);
                 return (
                   <button
                     key={mode}
@@ -455,19 +459,20 @@ export const QuickDockPopovers: React.FC<QuickDockPopoversProps> = ({
                       padding: '0.4rem 0.5rem',
                       borderRadius: '9px',
                       border: active
-                        ? '1px solid rgba(56, 189, 248, 0.7)'
+                        ? `1px solid ${spec.accentColor}`
                         : '1px solid rgba(148, 163, 184, 0.18)',
-                      background: active ? 'rgba(56, 189, 248, 0.2)' : 'rgba(255, 255, 255, 0.04)',
-                      color: active ? '#bae6fd' : '#e2e8f0',
+                      background: active ? `${spec.accentColor}26` : 'rgba(255, 255, 255, 0.04)',
+                      color: active ? '#f8fafc' : '#e2e8f0',
                       fontSize: '0.73rem',
                       fontWeight: active ? 700 : 500,
                       cursor: 'pointer',
                       display: 'flex',
                       alignItems: 'center',
                       gap: '0.32rem',
+                      textAlign: 'left',
                     }}
                   >
-                    <span>{LOCOMOTION_ICON[mode]}</span>
+                    <span>{spec.icon}</span>
                     <span>{t.options.locomotion[mode]}</span>
                   </button>
                 );

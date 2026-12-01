@@ -1,9 +1,11 @@
 import * as THREE from 'three';
+import { getLocomotionMountSpec } from '../../../shared/data/locomotionMounts';
 import { getCharacterById } from '../../../shared/data/pixelCharacters';
 import { getInteractionById } from '../../../shared/data/spiritInteractions';
 import {
   AvatarAnimState,
   InteractionId,
+  LocomotionMode,
   RoomEvent,
   RoomStateSnapshot,
   SignatureVfxType,
@@ -67,7 +69,8 @@ export class AvatarManager {
   private lastSpaceTapAt = 0;
   private lastFlightVfxAt = 0;
   private manualFlightDisabledInAir = false;
-  private lastLocomotion: string | null = null;
+  private lastLocomotion: LocomotionMode | null = null;
+  private readonly remoteTrailAt = new Map<string, number>();
 
   // Keyboard state
   private inputBlocked = false;
@@ -400,6 +403,7 @@ export class AvatarManager {
       if (!this.activePlayerIds.has(id)) {
         entity.dispose();
         this.entities.delete(id);
+        this.remoteTrailAt.delete(id);
       }
     }
 
@@ -580,13 +584,14 @@ export class AvatarManager {
     const moveX = fwdX * forwardInput + rightX * rightInput;
     const moveZ = fwdZ * forwardInput + rightZ * rightInput;
 
+    const activeMode: LocomotionMode = localState?.locomotion ?? 'walk';
+    const mountSpec = getLocomotionMountSpec(activeMode);
+
     let maxSpeed = this.keySprint ? 14.5 : 9.5;
     if (localState?.powerUp?.type === 'speed') {
       maxSpeed *= 1.45;
     }
-    if (localState?.locomotion === 'skateboard' || localState?.locomotion === 'cloud') {
-      maxSpeed *= 1.15;
-    }
+    maxSpeed *= mountSpec.speedMultiplier;
     if (this.isFlying) {
       maxSpeed *= 1.28;
     }
@@ -618,15 +623,30 @@ export class AvatarManager {
       if (bounds.maxZ !== undefined) this.localPos.z = Math.min(bounds.maxZ, this.localPos.z);
     }
 
-    // Grounding, cloud auto-float & flight/jump physics
+    // Grounding, flight mount auto-takeoff/hover & jump physics
     const groundY = this.safeGroundHeight(this.localPos.x, this.localPos.z, this.localPos.y);
-    const currentLocomotion = localState?.locomotion ?? null;
-    if (
-      currentLocomotion === 'cloud' &&
+    const currentLocomotion: LocomotionMode | null = localState?.locomotion ?? null;
+    const locomotionChanged =
+      currentLocomotion !== null &&
+      this.lastLocomotion !== null &&
+      currentLocomotion !== this.lastLocomotion;
+
+    if (locomotionChanged && currentLocomotion) {
+      this.tmpEventPos.set(this.localPos.x, this.localPos.y, this.localPos.z);
+      this.vfxSystem.triggerMountEquipVfx(currentLocomotion, this.tmpEventPos, this.localFacing);
+      localEntity?.triggerBounceImpulse();
+      if (mountSpec.autoFloat && !this.keyDescend) {
+        this.manualFlightDisabledInAir = false;
+        this.setFlight(true);
+        this.localPos.y = Math.max(this.localPos.y, groundY + mountSpec.autoTakeoffAltitude);
+        this.localVelY = Math.max(this.localVelY, 2.4);
+      }
+    } else if (
+      mountSpec.autoFloat &&
       !this.isFlying &&
       !this.keyDescend &&
       !this.manualFlightDisabledInAir &&
-      this.localPos.y > groundY + (this.lastLocomotion !== 'cloud' ? 0.2 : 0.35)
+      this.localPos.y > groundY + 0.35
     ) {
       this.setFlight(true);
     }
@@ -696,15 +716,24 @@ export class AvatarManager {
       this.localAnimState = 'idle';
     }
 
-    // Emit subtle pixel wind/cloud sparks while ascending/flying
+    // Emit mount-specific zero-GC pixel flight & turbo drift trails
+    const emitFlightTrail =
+      this.isFlying && (this.spacePressed || this.keyAscend || horizSpeed > 0.8 || mountSpec.autoFloat);
+    const emitGroundTurboTrail =
+      !this.isFlying && activeMode !== 'walk' && horizSpeed > 3.2;
+
     if (
-      this.isFlying &&
-      (this.spacePressed || this.keyAscend || horizSpeed > 1.2) &&
-      nowMs - this.lastFlightVfxAt >= 180
+      (emitFlightTrail || emitGroundTurboTrail) &&
+      nowMs - this.lastFlightVfxAt >= mountSpec.trailIntervalMs
     ) {
       this.lastFlightVfxAt = nowMs;
-      this.tmpEventPos.set(this.localPos.x, this.localPos.y - 0.15, this.localPos.z);
-      this.vfxSystem.triggerSignatureVfx('dragon_orb', this.tmpEventPos, this.localFacing);
+      this.tmpEventPos.set(this.localPos.x, this.localPos.y, this.localPos.z);
+      this.vfxSystem.triggerMountFlightTrail(
+        activeMode,
+        this.tmpEventPos,
+        this.localFacing,
+        this.isFlying
+      );
     }
 
     this.localInitialized = true;
@@ -730,6 +759,22 @@ export class AvatarManager {
 
     for (const entity of this.entities.values()) {
       entity.update(dt, elapsedTime, this.camera, this.groundHeightGetter, nowMs);
+      if (!entity.isLocal) {
+        const pState = entity.getPlayerState();
+        const rMode = pState.locomotion;
+        const rSpec = getLocomotionMountSpec(rMode);
+        const rPos = entity.getPosition();
+        const rGround = this.groundHeightGetter(rPos.x, rPos.z);
+        const rFlying = rPos.y > (Number.isFinite(rGround) ? rGround : rPos.y) + 0.45;
+        const rSpeed = Math.hypot(pState.vel[0], pState.vel[1]);
+        if ((rFlying && (rMode !== 'walk' || rSpeed > 0.8)) || (!rFlying && rMode !== 'walk' && rSpeed > 3.2)) {
+          const prevAt = this.remoteTrailAt.get(entity.playerId) ?? 0;
+          if (nowMs - prevAt >= Math.max(150, rSpec.trailIntervalMs * 1.25)) {
+            this.remoteTrailAt.set(entity.playerId, nowMs);
+            this.vfxSystem.triggerMountFlightTrail(rMode, rPos, pState.facing, rFlying);
+          }
+        }
+      }
     }
 
     this.vfxSystem.update(dt, elapsedTime, this.camera);
@@ -855,6 +900,7 @@ export class AvatarManager {
       entity.dispose();
     }
     this.entities.clear();
+    this.remoteTrailAt.clear();
 
     this.vfxSystem.dispose();
     this.latestSnapshot = null;

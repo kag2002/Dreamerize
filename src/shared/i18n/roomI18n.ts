@@ -110,6 +110,7 @@ export interface RoomTranslations {
     firstPersonCam: string;
     flyBtn: string;
     landingBtn: string;
+    mountsBtn: string;
     controlsHint: string;
     discoveryHint: string;
     silentBadge: string;
@@ -129,7 +130,7 @@ export interface RoomTranslations {
     title: string;
     subtitle: string;
     searchPlaceholder: string;
-    tabs: { characters: string; emotes: string; vfx: string; interactions: string };
+    tabs: { characters: string; emotes: string; vfx: string; interactions: string; mounts: string };
     filters: {
       all: string;
       favorites: string;
@@ -142,6 +143,8 @@ export interface RoomTranslations {
       social: string;
       playful: string;
       zen: string;
+      flight: string;
+      ground: string;
     };
     previewTitle: string;
     hoverPrompt: string;
@@ -152,6 +155,9 @@ export interface RoomTranslations {
     triggerEmote: string;
     triggerVfx: string;
     triggerAction: string;
+    applyMount: string;
+    mountFlightBadge: string;
+    mountGroundBadge: string;
     keepOpenLabel: string;
     emptyState: string;
     wheelTitle: string;
@@ -197,6 +203,7 @@ export interface RoomTranslations {
   };
   vfx: Record<SignatureVfxType, { name: string; desc: string }>;
   interactions: Record<InteractionId, { name: string; desc: string }>;
+  mounts: Record<LocomotionMode, { name: string; desc: string }>;
   characters: Record<CharacterId, { name: string; actionName: string; tagline: string }>;
 }
 
@@ -255,6 +262,7 @@ export const ROOM_DICTIONARY: Record<Locale, RoomTranslations> = {
       firstPersonCam: '1st Person',
       flyBtn: 'Fly',
       landingBtn: 'Flying ON',
+      mountsBtn: 'Mounts',
       controlsHint: 'WASD Move • Space Jump/Fly • E Skill • Hold Q Wheel • Tab Catalog',
       discoveryHint: 'Catalog [Tab]',
       silentBadge: 'Silent Meeting',
@@ -284,6 +292,7 @@ export const ROOM_DICTIONARY: Record<Locale, RoomTranslations> = {
         emotes: 'Emotes',
         vfx: '3D VFX',
         interactions: 'Actions',
+        mounts: 'Mounts',
       },
       filters: {
         all: 'All',
@@ -297,6 +306,8 @@ export const ROOM_DICTIONARY: Record<Locale, RoomTranslations> = {
         social: 'Social',
         playful: 'Playful',
         zen: 'Zen',
+        flight: 'Flight',
+        ground: 'Ground',
       },
       previewTitle: 'Live Pixel Preview',
       hoverPrompt: 'Hover or focus an item to inspect live frames',
@@ -307,6 +318,9 @@ export const ROOM_DICTIONARY: Record<Locale, RoomTranslations> = {
       triggerEmote: 'Send Emote',
       triggerVfx: 'Cast 3D VFX',
       triggerAction: 'Perform Action',
+      applyMount: 'Equip Mount',
+      mountFlightBadge: 'Flight',
+      mountGroundBadge: 'Turbo',
       keepOpenLabel: 'Keep open',
       emptyState: 'No matching items found. Try another keyword or clear filters.',
       wheelTitle: 'Quick Wheel',
@@ -344,7 +358,20 @@ export const ROOM_DICTIONARY: Record<Locale, RoomTranslations> = {
       hats: { none: 'None', party: 'Party Cone', crown: 'Gold Crown', wizard: 'Wizard Hat', tangerine: 'Tangerine' },
       glasses: { none: 'None', shades: 'Cool Shades', pixel: '8-Bit Visor' },
       held: { none: 'None', boba: 'Boba Tea', keyboard: 'Mech Keeb', sword: 'Wood Sword', pencil: 'Sketch Pencil' },
-      locomotion: { walk: 'Walk', skateboard: 'Skateboard', wheelchair: 'Turbo Chair', cloud: 'Nimbus Cloud' },
+      locomotion: {
+        walk: 'Walk',
+        skateboard: 'Skateboard',
+        wheelchair: 'Turbo Chair',
+        cloud: 'Nimbus Cloud',
+        superman: 'Superman Carry',
+        'rocket-wheelchair': 'Rocket Wheelchair',
+        'ufo-abduct': 'UFO Abduction',
+        'plastic-chair': 'Storm Plastic Chair',
+        'flying-slipper': 'Turbo Sandal',
+        'toilet-jet': 'Toilet Jetpack',
+        'shopping-cart': 'Drift Cart',
+        'rainbow-nyan': 'Rainbow Jet',
+      },
       stickers: { huh: 'Huh?!', bonk: 'BONK!', chill: 'Just Chill', stonks: 'Stonks ↑', fire: 'Lit 🔥', heart10: '+10 pts' },
       combineForms: {
         'loaf-cat': 'Bread Loaf Cat',
@@ -469,6 +496,20 @@ export const ROOM_DICTIONARY: Record<Locale, RoomTranslations> = {
       'salad-nope': { name: 'Salad Nope!', desc: 'Politely shove the salad away in dramatic style' },
       'maxwell-loop': { name: 'Maxwell Loop', desc: 'Spin endlessly as a tuxedo loaf cat' },
     },
+    mounts: {
+      walk: { name: 'Classic Walk', desc: 'Crisp grounded paws & chill stroll pace' },
+      skateboard: { name: 'Neon Skateboard', desc: 'Kickflip speed boost with cyan wheel sparks' },
+      wheelchair: { name: 'Turbo Flame Chair', desc: 'Spoked wheelchair with roaring twin exhaust flames' },
+      cloud: { name: 'Nimbus Cloud', desc: 'Auto-levitating fluffy cloud leaving star trails' },
+      superman: { name: 'Superman Carry', desc: 'Ride piggyback on a cape-billowing hero at supersonic speed!' },
+      'rocket-wheelchair': { name: 'Rocket Wheelchair', desc: 'Twin NASA boosters strapped to a wheelchair — extreme wheelie flight!' },
+      'ufo-abduct': { name: 'UFO Abduction Beam', desc: 'Float inside a glowing lime tractor beam beneath a retro saucer' },
+      'plastic-chair': { name: 'Storm Plastic Chair', desc: 'Unmovable monoblock plastic throne levitating on pure motivation lightning' },
+      'flying-slipper': { name: 'Turbo Honeycomb Sandal', desc: 'Surf the skies on a legendary aerodynamic foam sandal' },
+      'toilet-jet': { name: 'Hydro Toilet Jetpack', desc: 'Porcelain throne powered by pressurized cyan splash propulsion!' },
+      'shopping-cart': { name: 'Drift Shopping Cart', desc: 'Supermarket basket drifting sideways with chaotic caster sparks' },
+      'rainbow-nyan': { name: 'Rainbow Pastry Jet', desc: '6-band neon rainbow exhaust + twinkling star confetti trail' },
+    },
     characters: {
       'meo-huh': { name: 'Huh? Cat', actionName: 'Head Tilt ?', tagline: 'Confused pixel stare + spinning ?' },
       'shiba-wheelchair': { name: 'Turbo Shiba', actionName: 'Flame Wheelie', tagline: 'Pop wheelies with dual exhaust flames' },
@@ -561,6 +602,7 @@ export const ROOM_DICTIONARY: Record<Locale, RoomTranslations> = {
       firstPersonCam: 'Góc nhìn 1',
       flyBtn: 'Bay lên',
       landingBtn: 'Đang bay',
+      mountsBtn: 'Đồ Cưỡi',
       controlsHint: 'WASD Di chuyển • Space Nhảy/Bay • E Chiêu • Giữ Q Vòng xoay • Tab Kho đồ',
       discoveryHint: 'Kho đồ [Tab]',
       silentBadge: 'Họp Không Mic',
@@ -590,6 +632,7 @@ export const ROOM_DICTIONARY: Record<Locale, RoomTranslations> = {
         emotes: 'Biểu Cảm',
         vfx: 'VFX 3D',
         interactions: 'Tương Tác',
+        mounts: 'Đồ Cưỡi',
       },
       filters: {
         all: 'Tất cả',
@@ -603,6 +646,8 @@ export const ROOM_DICTIONARY: Record<Locale, RoomTranslations> = {
         social: 'Cộng đồng',
         playful: 'Vui nhộn',
         zen: 'Thư giãn',
+        flight: 'Bay lượn',
+        ground: 'Mặt đất',
       },
       previewTitle: 'Xem Trước Pixel Trực Tiếp',
       hoverPrompt: 'Rê chuột vào mục bất kỳ để xem chuyển động trực tiếp',
@@ -613,6 +658,9 @@ export const ROOM_DICTIONARY: Record<Locale, RoomTranslations> = {
       triggerEmote: 'Thả Biểu Cảm',
       triggerVfx: 'Kích Hoạt VFX',
       triggerAction: 'Thực Hiện',
+      applyMount: 'Cưỡi Ngay',
+      mountFlightBadge: 'Bay',
+      mountGroundBadge: 'Đua Turbo',
       keepOpenLabel: 'Giữ mở bảng',
       emptyState: 'Không tìm thấy mục nào phù hợp. Thử từ khóa khác nhé.',
       wheelTitle: 'Vòng Xoay Nhanh',
@@ -650,7 +698,20 @@ export const ROOM_DICTIONARY: Record<Locale, RoomTranslations> = {
       hats: { none: 'Không', party: 'Mũ Tiệc', crown: 'Vương Miện', wizard: 'Mũ Phù Thủy', tangerine: 'Quả Quýt' },
       glasses: { none: 'Không', shades: 'Kính Râm', pixel: 'Kính 8-Bit' },
       held: { none: 'Không', boba: 'Trà Sữa', keyboard: 'Phím Cơ', sword: 'Kiếm Gỗ', pencil: 'Bút Chì' },
-      locomotion: { walk: 'Đi bộ', skateboard: 'Ván Trượt', wheelchair: 'Xe Lăn Bô Lửa', cloud: 'Đám Mây' },
+      locomotion: {
+        walk: 'Đi bộ',
+        skateboard: 'Ván Trượt',
+        wheelchair: 'Xe Lăn Bô Lửa',
+        cloud: 'Đám Mây',
+        superman: 'Cưỡi Superman',
+        'rocket-wheelchair': 'Xe Lăn Tên Lửa',
+        'ufo-abduct': 'Đĩa Bay Bắt Cóc',
+        'plastic-chair': 'Ghế Nhựa Thần',
+        'flying-slipper': 'Dép Tổ Ong Bay',
+        'toilet-jet': 'Bồn Cầu Phản Lực',
+        'shopping-cart': 'Xe Đẩy Siêu Thị',
+        'rainbow-nyan': 'Cầu Vồng Phản Lực',
+      },
       stickers: { huh: 'Huh?!', bonk: 'BONK!', chill: 'Chill Chill', stonks: 'Tăng Tốc ↑', fire: 'Cháy 🔥', heart10: '+10 điểm' },
       combineForms: {
         'loaf-cat': 'Mèo Loaf Bánh Mì',
@@ -774,6 +835,20 @@ export const ROOM_DICTIONARY: Record<Locale, RoomTranslations> = {
       'this-is-fine': { name: 'Tôi Vẫn Ổn!', desc: 'Ngồi uống cà phê cực điềm tĩnh giữa vòng lửa' },
       'salad-nope': { name: 'Không Ăn Rau!', desc: 'Đẩy đĩa rau ra xa đầy biểu cảm cùng đồng đội' },
       'maxwell-loop': { name: 'Xoay Vô Tận Maxwell', desc: 'Mèo tuxedo xoay tròn theo nhạc synth huyền thoại' },
+    },
+    mounts: {
+      walk: { name: 'Đi Bộ Chill', desc: 'Bước chân nhẹ nhàng dạo quanh phòng họp linh thú' },
+      skateboard: { name: 'Ván Trượt Neon', desc: 'Lướt ván tăng tốc kèm tia lửa bánh xe cyan' },
+      wheelchair: { name: 'Xe Lăn Bô Lửa', desc: 'Xe lăn độ bô đôi phọt lửa cam cực chiến' },
+      cloud: { name: 'Cưỡi Đám Mây', desc: 'Tự động bay lơ lửng trên mây xanh rải bụi sao' },
+      superman: { name: 'Cưỡi Superman', desc: 'Nằm ké trên lưng siêu nhân áo choàng đỏ bay siêu thanh cực bựa!' },
+      'rocket-wheelchair': { name: 'Xe Lăn Gắn Tên Lửa', desc: 'Độ 2 quả tên lửa NASA sau lưng xe lăn — bốc đầu bay thẳng lên trời!' },
+      'ufo-abduct': { name: 'Đĩa Bay Bắt Cóc', desc: 'Lơ lửng trong chùm tia xanh lá bị đĩa bay ngoài hành tinh hút đi' },
+      'plastic-chair': { name: 'Ghế Nhựa Thần Thánh', desc: 'Ngồi ghế nhựa quán cóc bất chấp bão tố, giật sét lơ lửng giữa không trung' },
+      'flying-slipper': { name: 'Dép Tổ Ong Bay', desc: 'Lướt sóng trên chiếc dép tổ ong huyền thoại tốc độ bàn thờ' },
+      'toilet-jet': { name: 'Bồn Cầu Phản Lực', desc: 'Bệ sứ trắng gắn động cơ phản lực thủy lực bắn bọt nước tung tóe!' },
+      'shopping-cart': { name: 'Xe Đẩy Siêu Thị Độ', desc: 'Ngồi gọn trong giỏ siêu thị drift cháy bánh tóe tia lửa' },
+      'rainbow-nyan': { name: 'Cầu Vồng Phản Lực', desc: 'Động cơ bánh kẹo kéo dải cầu vồng 6 màu kèm mưa sao lấp lánh' },
     },
     characters: {
       'meo-huh': { name: 'Mèo Huh?', actionName: 'Nghiêng Đầu ?', tagline: 'Ánh mắt hoang mang + dấu ? xoay vòng' },

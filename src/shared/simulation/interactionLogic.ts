@@ -1,0 +1,178 @@
+import { getInteractionById, SpiritInteractionSpec } from '../data/spiritInteractions';
+import { EmoteId, InteractionId, RoomEvent, SpiritPlayerState } from '../types/multiplayer';
+
+export interface InteractionExecutionContext {
+  players: Map<string, SpiritPlayerState>;
+  knockbackVel: Map<string, [number, number]>;
+  pendingEvents: RoomEvent[];
+  bumpVibe: (delta: number) => void;
+  sendEmote?: (playerId: string, emoteId: EmoteId, magnified?: boolean, nowMs?: number) => void;
+}
+
+const DEFAULT_INTERACTION_EMOTE_TTL_MS = 2600;
+const BONK_KNOCKBACK_SPEED = 6.5;
+const GROUP_INTERACTION_MAX_PARTNERS = 6;
+
+function findNearbyPlayers(
+  origin: SpiritPlayerState,
+  radius: number,
+  players: Map<string, SpiritPlayerState>,
+): SpiritPlayerState[] {
+  if (radius <= 0) return [];
+  const radiusSq = radius * radius;
+  const candidates: Array<{ player: SpiritPlayerState; distSq: number }> = [];
+
+  for (const other of players.values()) {
+    if (other.id === origin.id) continue;
+    const dx = other.pos[0] - origin.pos[0];
+    const dz = other.pos[2] - origin.pos[2];
+    const distSq = dx * dx + dz * dz;
+    if (distSq <= radiusSq) {
+      candidates.push({ player: other, distSq });
+    }
+  }
+
+  candidates.sort((a, b) => a.distSq - b.distSq);
+  return candidates.map((entry) => entry.player);
+}
+
+/**
+ * Executes a spirit interaction for a player, applying local state, auto-emote,
+ * proximity social reactions, vibe bonuses, and queueing a room interaction event.
+ */
+export function applySpiritInteraction(
+  playerId: string,
+  interactionId: InteractionId,
+  nowMs: number,
+  ctx: InteractionExecutionContext,
+): SpiritInteractionSpec | null {
+  const player = ctx.players.get(playerId);
+  if (!player) return null;
+
+  const spec = getInteractionById(interactionId);
+  let partnerId: string | null = null;
+
+  player.activeInteraction = {
+    id: interactionId,
+    startedAt: nowMs,
+    expiresAt: nowMs + spec.durationMs,
+    partnerId: null,
+  };
+  player.animState = 'action';
+  player.actionUntil = Math.max(player.actionUntil, nowMs + Math.min(spec.durationMs, 1600));
+
+  if (spec.autoEmote) {
+    if (ctx.sendEmote) {
+      ctx.sendEmote(playerId, spec.autoEmote, false, nowMs);
+    } else {
+      player.activeEmote = {
+        id: spec.autoEmote,
+        magnified: false,
+        expiresAt: nowMs + DEFAULT_INTERACTION_EMOTE_TTL_MS,
+        contagious: false,
+      };
+    }
+  }
+
+  switch (interactionId) {
+    case 'high-five': {
+      const [nearest] = findNearbyPlayers(player, spec.radius, ctx.players);
+      if (nearest) {
+        partnerId = nearest.id;
+        player.activeInteraction.partnerId = partnerId;
+        nearest.activeInteraction = {
+          id: interactionId,
+          startedAt: nowMs,
+          expiresAt: nowMs + spec.durationMs,
+          partnerId: playerId,
+        };
+        nearest.animState = 'action';
+        nearest.actionUntil = Math.max(nearest.actionUntil, nowMs + 1200);
+        ctx.bumpVibe(spec.vibeBonus + 2);
+      } else {
+        ctx.bumpVibe(spec.vibeBonus);
+      }
+      break;
+    }
+
+    case 'bonk-tap': {
+      const [nearest] = findNearbyPlayers(player, spec.radius, ctx.players);
+      if (nearest) {
+        const dx = nearest.pos[0] - player.pos[0];
+        const dz = nearest.pos[2] - player.pos[2];
+        const dist = Math.hypot(dx, dz);
+        const nx = dist > 0.001 ? dx / dist : player.facing;
+        const nz = dist > 0.001 ? dz / dist : 0;
+
+        ctx.knockbackVel.set(nearest.id, [nx * BONK_KNOCKBACK_SPEED, nz * BONK_KNOCKBACK_SPEED]);
+        nearest.animState = 'boop';
+        nearest.boopCooldownUntil = nowMs + 900;
+        nearest.activeEmote = {
+          id: 'bonk',
+          magnified: false,
+          expiresAt: nowMs + DEFAULT_INTERACTION_EMOTE_TTL_MS,
+          contagious: false,
+        };
+        partnerId = nearest.id;
+        player.activeInteraction.partnerId = partnerId;
+      }
+      ctx.bumpVibe(spec.vibeBonus);
+      break;
+    }
+
+    case 'group-cheer':
+    case 'tea-toast': {
+      const nearby = findNearbyPlayers(player, spec.radius, ctx.players).slice(
+        0,
+        GROUP_INTERACTION_MAX_PARTNERS,
+      );
+      for (const other of nearby) {
+        other.activeInteraction = {
+          id: interactionId,
+          startedAt: nowMs,
+          expiresAt: nowMs + spec.durationMs,
+          partnerId: playerId,
+        };
+        other.animState = 'action';
+        other.actionUntil = Math.max(other.actionUntil, nowMs + 1100);
+        if (spec.autoEmote) {
+          other.activeEmote = {
+            id: spec.autoEmote,
+            magnified: false,
+            expiresAt: nowMs + DEFAULT_INTERACTION_EMOTE_TTL_MS,
+            contagious: false,
+          };
+        }
+      }
+      ctx.bumpVibe(spec.vibeBonus + Math.min(4, nearby.length));
+      break;
+    }
+
+    case 'wave-hi': {
+      const [nearest] = findNearbyPlayers(player, spec.radius, ctx.players);
+      if (nearest) {
+        partnerId = nearest.id;
+        player.activeInteraction.partnerId = partnerId;
+      }
+      ctx.bumpVibe(spec.vibeBonus);
+      break;
+    }
+
+    default: {
+      ctx.bumpVibe(spec.vibeBonus);
+      break;
+    }
+  }
+
+  ctx.pendingEvents.push({
+    type: 'interaction',
+    playerId,
+    partnerId,
+    interactionId,
+    vfx: spec.defaultVfx,
+    pos: [player.pos[0], player.pos[1], player.pos[2]],
+    timestamp: nowMs,
+  });
+
+  return spec;
+}

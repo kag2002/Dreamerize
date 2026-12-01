@@ -5,10 +5,12 @@ import {
   GlassesId,
   HatId,
   HeldId,
+  InteractionId,
   Locale,
   LocomotionMode,
   PlayerRole,
   PowerUpType,
+  SignatureVfxType,
   StickerId,
 } from '../types/multiplayer';
 
@@ -109,6 +111,7 @@ export interface RoomTranslations {
     flyBtn: string;
     landingBtn: string;
     controlsHint: string;
+    discoveryHint: string;
     silentBadge: string;
     roleSwapBadge: string;
     agreeZone: string;
@@ -120,6 +123,40 @@ export interface RoomTranslations {
     acceptCombine: string;
     comboBanner: Record<'deal' | 'fire' | 'rip' | 'emote', string>;
     microEventClaimed: string;
+  };
+  discovery: {
+    buttonLabel: string;
+    title: string;
+    subtitle: string;
+    searchPlaceholder: string;
+    tabs: { characters: string; emotes: string; vfx: string; interactions: string };
+    filters: {
+      all: string;
+      favorites: string;
+      recent: string;
+      meme: string;
+      mythic: string;
+      animal: string;
+      elemental: string;
+      solo: string;
+      social: string;
+      playful: string;
+      zen: string;
+    };
+    previewTitle: string;
+    hoverPrompt: string;
+    favoriteBtn: string;
+    pinBtn: string;
+    pinnedLabel: string;
+    applyCharacter: string;
+    triggerEmote: string;
+    triggerVfx: string;
+    triggerAction: string;
+    keepOpenLabel: string;
+    emptyState: string;
+    wheelTitle: string;
+    wheelCancel: string;
+    wheelHint: string;
   };
   docks: {
     emotes: string;
@@ -158,6 +195,8 @@ export interface RoomTranslations {
     emotes: Record<EmoteId, string>;
     powerUps: Record<PowerUpType, string>;
   };
+  vfx: Record<SignatureVfxType, { name: string; desc: string }>;
+  interactions: Record<InteractionId, { name: string; desc: string }>;
   characters: Record<CharacterId, { name: string; actionName: string; tagline: string }>;
 }
 
@@ -186,7 +225,7 @@ export const ROOM_DICTIONARY: Record<Locale, RoomTranslations> = {
       playersOnline: 'online',
       chooseSpirit: 'Choose Your Pixel Spirit',
       categories: {
-        all: 'All (12)',
+        all: 'All (17)',
         meme: 'Meme Legends',
         mythic: 'Mythic',
         animal: 'Cozy Critters',
@@ -216,7 +255,8 @@ export const ROOM_DICTIONARY: Record<Locale, RoomTranslations> = {
       firstPersonCam: '1st Person',
       flyBtn: 'Fly',
       landingBtn: 'Flying ON',
-      controlsHint: 'WASD Move • Space Jump / Hold 2x Fly • C Down • E Skill',
+      controlsHint: 'WASD Move • Space Jump/Fly • E Skill • Hold Q Wheel • Tab Catalog',
+      discoveryHint: 'Catalog [Tab]',
       silentBadge: 'Silent Meeting',
       roleSwapBadge: 'Role Swap ON',
       agreeZone: 'AGREE',
@@ -233,6 +273,45 @@ export const ROOM_DICTIONARY: Record<Locale, RoomTranslations> = {
         emote: 'MAP EMOTE COMBO! Community Sync!',
       },
       microEventClaimed: 'claimed the Micro-Event:',
+    },
+    discovery: {
+      buttonLabel: 'Catalog',
+      title: 'Spirit Discovery Catalog',
+      subtitle: 'Instant search across characters, pixel emotes, 3D VFX & interactions',
+      searchPlaceholder: 'Search EN / VI (e.g. pepe, boba, bonk, bay, thiền)...',
+      tabs: {
+        characters: 'Spirits',
+        emotes: 'Emotes',
+        vfx: '3D VFX',
+        interactions: 'Actions',
+      },
+      filters: {
+        all: 'All',
+        favorites: 'Favorites',
+        recent: 'Recent',
+        meme: 'Meme',
+        mythic: 'Mythic',
+        animal: 'Critters',
+        elemental: 'Tech',
+        solo: 'Solo',
+        social: 'Social',
+        playful: 'Playful',
+        zen: 'Zen',
+      },
+      previewTitle: 'Live Pixel Preview',
+      hoverPrompt: 'Hover or focus an item to inspect live frames',
+      favoriteBtn: 'Favorite',
+      pinBtn: 'Pin to Q',
+      pinnedLabel: 'Pinned',
+      applyCharacter: 'Equip Spirit',
+      triggerEmote: 'Send Emote',
+      triggerVfx: 'Cast 3D VFX',
+      triggerAction: 'Perform Action',
+      keepOpenLabel: 'Keep open',
+      emptyState: 'No matching items found. Try another keyword or clear filters.',
+      wheelTitle: 'Quick Wheel',
+      wheelCancel: 'Center = Cancel',
+      wheelHint: 'Move mouse or press 1–8, release Q to trigger',
     },
     docks: {
       emotes: 'Emotes',
@@ -286,12 +365,48 @@ export const ROOM_DICTIONARY: Record<Locale, RoomTranslations> = {
         mindblown: 'Mind Blown',
         fire: 'Lit Fire',
         coffee: 'Coffee Break',
+        bonk: 'BONK!',
+        stonks: 'Stonks Up',
+        sparkle: 'Sparkle',
+        skull: 'Skull Ded',
+        boba: 'Boba Sip',
       },
       powerUps: {
         giant: 'GIANT SIZE (20s)',
         aura: 'RADIANT AURA (20s)',
         speed: 'TURBO SPEED (20s)',
       },
+    },
+    vfx: {
+      question: { name: 'Mystery ? Burst', desc: 'Floating golden question marks' },
+      fire_wheelie: { name: 'Turbo Exhaust', desc: 'Dual fiery wheelie sparks & ring' },
+      knife_rage: { name: 'Blade Flurry', desc: 'Spinning red-silver pixel slashes' },
+      tangerine_onsen: { name: 'Onsen Mist', desc: 'Soothing mist droplets & blue ripple' },
+      bonk_wave: { name: 'BONK Shockwave', desc: 'Golden impact ring & flying stars' },
+      bongo_notes: { name: 'Bongo Melody', desc: 'Bouncing colorful pixel music notes' },
+      rainbow_stars: { name: 'Qilin Prism', desc: 'Six-color lucky star fountain' },
+      dragon_orb: { name: 'Jade Dragon Orb', desc: 'Orbiting azure & gold spirit pearls' },
+      sakura_tails: { name: 'Sakura Petals', desc: 'Drifting pink blossom swirl' },
+      phoenix_flame: { name: 'Solar Phoenix', desc: 'Rising ember ring & flame plumes' },
+      gold_coins: { name: 'Fortune Coins', desc: 'Spinning gold coin shower' },
+      holo_scan: { name: 'Holo Matrix', desc: 'Dual neon cyan-violet scan rings' },
+      sadge_rain: { name: 'Sadge Drizzle', desc: 'Personal raincloud drops & puddle ring' },
+      doge_wow_burst: { name: 'Such WOW', desc: 'Radiant golden comic star burst' },
+      nyan_rainbow_trail: { name: 'Nyan Prism', desc: 'Six-band rainbow pixel trail' },
+      banana_tear_splash: { name: 'Banana Splash', desc: 'Twin tear fountains & peel sparks' },
+      void_ember_vortex: { name: 'Shadow Vortex', desc: 'Spiraling violet-cyan dragon embers' },
+    },
+    interactions: {
+      'wave-hi': { name: 'Wave Hi', desc: 'Friendly wave & greet nearby spirits' },
+      'spin-twirl': { name: '360 Twirl', desc: 'Playful pixel spin with sakura burst' },
+      'backflip': { name: 'Backflip', desc: 'Acrobatic leap flip & WOW burst' },
+      'sit-chill': { name: 'Sit & Chill', desc: 'Cozy crouch & coffee break aura' },
+      'high-five': { name: 'High Five!', desc: 'Pair up with nearest spirit for +Vibe' },
+      'group-cheer': { name: 'Group Cheer', desc: 'Hype all nearby teammates together' },
+      'bonk-tap': { name: 'Playful Bonk', desc: 'Gentle bonk nudge + BONK emote' },
+      'tea-toast': { name: 'Boba Toast', desc: 'Cheers nearby spirits with boba tea' },
+      'zen-meditate': { name: 'Zen Levitate', desc: 'Float calmly in lotus meditation' },
+      'confetti-pop': { name: 'Confetti Pop', desc: 'Party rainbow pop for everyone near' },
     },
     characters: {
       'meo-huh': { name: 'Huh? Cat', actionName: 'Head Tilt ?', tagline: 'Confused pixel stare + spinning ?' },
@@ -306,6 +421,11 @@ export const ROOM_DICTIONARY: Record<Locale, RoomTranslations> = {
       'tieu-phuong-hoang': { name: 'Mini Phoenix', actionName: 'Solar Flare', tagline: 'Ember wing flap & golden sparks' },
       'meo-than-tai': { name: 'Lucky Cat', actionName: 'Coin Shower', tagline: 'Beckoning paw + raining gold coins' },
       'robot-thu-cung': { name: 'Pixel Bot', actionName: 'Holo Scan', tagline: '8-bit visor beam + ^w^ screen' },
+      'pepe-sadge': { name: 'Sadge Pepe', actionName: 'Raincloud Sigh', tagline: 'Cozy frog in blue hoodie + gentle rain' },
+      'doge-classic': { name: 'Classic Doge', actionName: 'Much WOW', tagline: 'Iconic side-eye glance + gold sparkles' },
+      'nyan-pop': { name: 'Nyan Pastry', actionName: 'Rainbow Dash', tagline: 'Sprinkle pastry cat + 6-band rainbow' },
+      'meo-khoc-chuoi': { name: 'Banana Cat', actionName: 'Tear Fountain', tagline: 'Kitten in banana peel + comic tears' },
+      'hac-long-nhi': { name: 'Shadow Wyrm', actionName: 'Void Ember', tagline: 'Violet-horned chibi dragon + dark flame' },
     },
   },
   vi: {
@@ -332,7 +452,7 @@ export const ROOM_DICTIONARY: Record<Locale, RoomTranslations> = {
       playersOnline: 'đang online',
       chooseSpirit: 'Chọn Linh Thú Hóa Thân',
       categories: {
-        all: 'Tất cả (12)',
+        all: 'Tất cả (17)',
         meme: 'Meme Bựa',
         mythic: 'Thần Thoại',
         animal: 'Đời Thực',
@@ -362,7 +482,8 @@ export const ROOM_DICTIONARY: Record<Locale, RoomTranslations> = {
       firstPersonCam: 'Góc nhìn 1',
       flyBtn: 'Bay lên',
       landingBtn: 'Đang bay',
-      controlsHint: 'WASD Di chuyển • Giữ/2x Space Bay • C Hạ • E Chiêu',
+      controlsHint: 'WASD Di chuyển • Space Nhảy/Bay • E Chiêu • Giữ Q Vòng xoay • Tab Kho đồ',
+      discoveryHint: 'Kho đồ [Tab]',
       silentBadge: 'Họp Không Mic',
       roleSwapBadge: 'Đảo Vai Vế ON',
       agreeZone: 'ĐỒNG Ý',
@@ -379,6 +500,45 @@ export const ROOM_DICTIONARY: Record<Locale, RoomTranslations> = {
         emote: 'COMBO EMOTE CỘNG ĐỒNG! Đồng Lòng!',
       },
       microEventClaimed: 'vừa nhặt được Sự Kiện:',
+    },
+    discovery: {
+      buttonLabel: 'Kho đồ',
+      title: 'Kho Khám Phá Linh Thú',
+      subtitle: 'Tìm kiếm tức thì nhân vật, biểu cảm pixel, VFX 3D & tương tác',
+      searchPlaceholder: 'Tìm EN / VI (vd: pepe, trà sữa, bonk, vẫy tay, thiền)...',
+      tabs: {
+        characters: 'Linh Thú',
+        emotes: 'Biểu Cảm',
+        vfx: 'VFX 3D',
+        interactions: 'Tương Tác',
+      },
+      filters: {
+        all: 'Tất cả',
+        favorites: 'Yêu thích',
+        recent: 'Gần đây',
+        meme: 'Meme',
+        mythic: 'Thần thoại',
+        animal: 'Đời thực',
+        elemental: 'Công nghệ',
+        solo: 'Cá nhân',
+        social: 'Cộng đồng',
+        playful: 'Vui nhộn',
+        zen: 'Thư giãn',
+      },
+      previewTitle: 'Xem Trước Pixel Trực Tiếp',
+      hoverPrompt: 'Rê chuột vào mục bất kỳ để xem chuyển động trực tiếp',
+      favoriteBtn: 'Yêu thích',
+      pinBtn: 'Ghim vào Q',
+      pinnedLabel: 'Đã ghim',
+      applyCharacter: 'Hóa Thân Ngay',
+      triggerEmote: 'Thả Biểu Cảm',
+      triggerVfx: 'Kích Hoạt VFX',
+      triggerAction: 'Thực Hiện',
+      keepOpenLabel: 'Giữ mở bảng',
+      emptyState: 'Không tìm thấy mục nào phù hợp. Thử từ khóa khác nhé.',
+      wheelTitle: 'Vòng Xoay Nhanh',
+      wheelCancel: 'Tâm = Hủy',
+      wheelHint: 'Rê chuột hoặc bấm 1–8, thả Q để kích hoạt',
     },
     docks: {
       emotes: 'Emote',
@@ -432,12 +592,48 @@ export const ROOM_DICTIONARY: Record<Locale, RoomTranslations> = {
         mindblown: 'Nổ Não',
         fire: 'Cháy Quá',
         coffee: 'Cà Phê Chill',
+        bonk: 'BONK!',
+        stonks: 'Tăng Mạnh',
+        sparkle: 'Lấp Lánh',
+        skull: 'Xỉu Ngang',
+        boba: 'Trà Sữa',
       },
       powerUps: {
         giant: 'KHỔNG LỒ HÓA (20s)',
         aura: 'HÀO QUANG RỰC SÁNG (20s)',
         speed: 'CHẠY SIÊU TỐC (20s)',
       },
+    },
+    vfx: {
+      question: { name: 'Bùng Nổ Dấu ?', desc: 'Dấu hỏi vàng xoay quanh đầu' },
+      fire_wheelie: { name: 'Bô Lửa Siêu Tốc', desc: 'Tia lửa kép & vòng xung kích cam' },
+      knife_rage: { name: 'Vũ Điệu Kiếm', desc: 'Vệt chém bạc đỏ tung tóe' },
+      tangerine_onsen: { name: 'Hơi Nước Onsen', desc: 'Giọt sương thư giãn & gợn sóng xanh' },
+      bonk_wave: { name: 'Sóng Xung Kích BONK', desc: 'Vòng chấn động vàng & sao bay' },
+      bongo_notes: { name: 'Giai Điệu Bongo', desc: 'Nốt nhạc pixel 4 màu nảy lên' },
+      rainbow_stars: { name: 'Sao Ngũ Sắc', desc: 'Suối sao cầu vồng may mắn' },
+      dragon_orb: { name: 'Ngọc Thanh Long', desc: 'Ngọc rồng xanh vàng xoay tròn' },
+      sakura_tails: { name: 'Cánh Hoa Anh Đào', desc: 'Mưa cánh hoa hồng xoay nhẹ' },
+      phoenix_flame: { name: 'Lửa Phượng Hoàng', desc: 'Cánh lửa bốc lên & vòng rực sáng' },
+      gold_coins: { name: 'Mưa Tiền Vàng', desc: 'Đồng xu vàng rơi rào rào' },
+      holo_scan: { name: 'Quét Hologram', desc: 'Vòng quét 8-bit xanh tím kép' },
+      sadge_rain: { name: 'Mưa Buồn Sadge', desc: 'Giọt mưa xanh rớt & gợn nước nhỏ' },
+      doge_wow_burst: { name: 'Hào Quang WOW', desc: 'Bùng nổ sao vàng meme huyền thoại' },
+      nyan_rainbow_trail: { name: 'Dải Cầu Vồng Nyan', desc: '6 dải màu cầu vồng bay phía sau' },
+      banana_tear_splash: { name: 'Thác Nước Chuối', desc: 'Hai dòng lệ phun trào & tia vàng' },
+      void_ember_vortex: { name: 'Xoáy Lửa Hắc Long', desc: 'Lửa tím-cyan xoáy quanh linh thú' },
+    },
+    interactions: {
+      'wave-hi': { name: 'Vẫy Tay Chào', desc: 'Vẫy tay thân thiện với bạn quanh đây' },
+      'spin-twirl': { name: 'Xoay 360°', desc: 'Xoay vòng vui nhộn kèm hoa đào' },
+      'backflip': { name: 'Nhào Lộn Ngược', desc: 'Bật nhảy nhào lộn & tia sao WOW' },
+      'sit-chill': { name: 'Ngồi Chill', desc: 'Ngồi thư giãn uống cà phê' },
+      'high-five': { name: 'Đập Tay!', desc: 'Đập tay người gần nhất để tăng +Vibe' },
+      'group-cheer': { name: 'Hò Reo Nhóm', desc: 'Khuấy động toàn bộ người xung quanh' },
+      'bonk-tap': { name: 'Gõ BONK Nhẹ', desc: 'Đẩy nhẹ vui nhộn & gắn emote BONK' },
+      'tea-toast': { name: 'Cụng Trà Sữa', desc: 'Mời cả nhóm xung quanh nâng ly trà sữa' },
+      'zen-meditate': { name: 'Thiền Bay Bổng', desc: 'Lơ lửng tĩnh tâm tỏa hào quang ngọc' },
+      'confetti-pop': { name: 'Bắn Pháo Giấy', desc: 'Bung lụa cầu vồng mừng đồng đội' },
     },
     characters: {
       'meo-huh': { name: 'Mèo Huh?', actionName: 'Nghiêng Đầu ?', tagline: 'Ánh mắt hoang mang + dấu ? xoay vòng' },
@@ -452,6 +648,11 @@ export const ROOM_DICTIONARY: Record<Locale, RoomTranslations> = {
       'tieu-phuong-hoang': { name: 'Tiểu Phượng Hoàng', actionName: 'Vỗ Cánh Lửa', tagline: 'Lông vũ lửa rực cháy' },
       'meo-than-tai': { name: 'Mèo Thần Tài', actionName: 'Mưa Tiền Vàng', tagline: 'Vẫy tay chiêu tài + xu vàng rơi' },
       'robot-thu-cung': { name: 'Robot Thú Cưng', actionName: 'Quét Hologram', tagline: 'Tia quét 8-bit & mặt ^w^' },
+      'pepe-sadge': { name: 'Pepe Sadge', actionName: 'Mưa Tí Tách', tagline: 'Ếch xanh áo hoodie + giọt lệ long lanh' },
+      'doge-classic': { name: 'Doge Huyền Thoại', actionName: 'Cú Liếc WOW', tagline: 'Ánh mắt liếc xéo kinh điển + sao vàng' },
+      'nyan-pop': { name: 'Mèo Nyan Bánh', actionName: 'Lướt Cầu Vồng', tagline: 'Mèo bánh kẹo kéo dải cầu vồng 6 màu' },
+      'meo-khoc-chuoi': { name: 'Mèo Khóc Chuối', actionName: 'Khóc Tràn Bờ', tagline: 'Mèo mặc đồ chuối vàng khóc ròng đáng yêu' },
+      'hac-long-nhi': { name: 'Hắc Long Nhi', actionName: 'Hơi Thở Tím', tagline: 'Rồng nhỏ bóng đêm sừng tím & vảy cyan' },
     },
   },
 };

@@ -219,6 +219,10 @@ export class RoomManager implements IRoomRegistry {
         room.sim.triggerAction(clientId, nowMs);
         room.dirty = true;
         break;
+      case 'trigger_interaction':
+        room.sim.triggerInteraction(clientId, msg.interactionId, nowMs);
+        room.dirty = true;
+        break;
       case 'change_character':
         room.sim.changeCharacter(clientId, msg.characterId);
         room.dirty = true;

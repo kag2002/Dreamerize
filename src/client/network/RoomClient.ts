@@ -8,6 +8,7 @@ import type {
   GlassesId,
   HatId,
   HeldId,
+  InteractionId,
   LocomotionMode,
   PlayerRole,
   RoomEvent,
@@ -367,6 +368,15 @@ export class RoomClient {
       return;
     }
     this.sendWsMessage({ type: 'trigger_action' });
+  }
+
+  public triggerInteraction(interactionId: InteractionId): void {
+    if (this.sandbox && this.playerId) {
+      this.sandbox.triggerInteraction(this.playerId, interactionId);
+      this.emitSandboxUpdate();
+      return;
+    }
+    this.sendWsMessage({ type: 'trigger_interaction', interactionId });
   }
 
   public changeCharacter(characterId: CharacterId): void {

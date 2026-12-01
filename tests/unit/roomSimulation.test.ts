@@ -1,4 +1,9 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { PIXEL_CHARACTERS } from '../../src/shared/data/pixelCharacters';
+import { SPIRIT_INTERACTIONS } from '../../src/shared/data/spiritInteractions';
+import { ROOM_DICTIONARY } from '../../src/shared/i18n/roomI18n';
 import {
   BOOP_COOLDOWN_MS,
   MICRO_EVENT_INTERVAL_MS,
@@ -8,6 +13,7 @@ import {
   computeAudioProximityGain,
   computeProximityFactor,
 } from '../../src/shared/simulation/RoomSimulation';
+import { ACCESSORY_OPTIONS } from '../../src/shared/types/multiplayer';
 
 describe('RoomSimulation', () => {
   it('computes proximity visual and audio falloff factors accurately', () => {
@@ -300,5 +306,76 @@ describe('RoomSimulation', () => {
 
     sim.clearBots();
     expect(sim.players.size).toBe(2);
+  });
+
+  it('executes pure simulation interactions (solo, high-five pairing, bonk-tap knockback, expiration)', () => {
+    let now = 80_000;
+    const sim = new RoomSimulation({
+      roomCode: 'INT001',
+      spaceSlug: 'breezy-meadow',
+      isPublic: false,
+      nowMs: now,
+    });
+
+    const p1 = sim.addPlayer({ id: 'p1', name: 'Pepe', characterId: 'pepe-sadge', pos: [0, 0, 0], nowMs: now });
+    const p2 = sim.addPlayer({ id: 'p2', name: 'Doge', characterId: 'doge-classic', pos: [2.5, 0, 0], nowMs: now });
+
+    // Social high-five pairs within 4.5m
+    sim.triggerInteraction('p1', 'high-five', now);
+    expect(p1.activeInteraction?.id).toBe('high-five');
+    expect(p1.activeInteraction?.partnerId).toBe('p2');
+    expect(p2.activeInteraction?.id).toBe('high-five');
+    expect(p2.activeInteraction?.partnerId).toBe('p1');
+
+    const events1 = sim.step(0.05, now + 50);
+    expect(events1.some((e) => e.type === 'interaction' && e.interactionId === 'high-five')).toBe(true);
+
+    // Bonk-tap knocks p2 back and sets 'bonk' emote
+    now += 2000;
+    sim.triggerInteraction('p1', 'bonk-tap', now);
+    expect(p2.activeEmote?.id).toBe('bonk');
+    expect(p2.animState).toBe('boop');
+    const prevX = p2.pos[0];
+    sim.step(0.15, now + 150);
+    expect(p2.pos[0]).toBeGreaterThan(prevX);
+
+    // Interaction expires cleanly after duration
+    sim.step(0.05, now + 3000);
+    expect(p1.activeInteraction).toBeNull();
+  });
+
+  it('maintains complete Batch 1 content counts, EN/VI i18n coverage, and zero Three/React imports in simulation', () => {
+    expect(PIXEL_CHARACTERS).toHaveLength(17);
+    expect(ACCESSORY_OPTIONS.emotes).toHaveLength(17);
+    expect(ACCESSORY_OPTIONS.vfx).toHaveLength(17);
+    expect(SPIRIT_INTERACTIONS).toHaveLength(10);
+
+    for (const c of PIXEL_CHARACTERS) {
+      expect(ROOM_DICTIONARY.en.characters[c.id].name.length).toBeGreaterThan(0);
+      expect(ROOM_DICTIONARY.vi.characters[c.id].name.length).toBeGreaterThan(0);
+    }
+    for (const em of ACCESSORY_OPTIONS.emotes) {
+      expect(ROOM_DICTIONARY.en.options.emotes[em].length).toBeGreaterThan(0);
+      expect(ROOM_DICTIONARY.vi.options.emotes[em].length).toBeGreaterThan(0);
+    }
+    for (const vfx of ACCESSORY_OPTIONS.vfx) {
+      expect(ROOM_DICTIONARY.en.vfx[vfx].name.length).toBeGreaterThan(0);
+      expect(ROOM_DICTIONARY.vi.vfx[vfx].name.length).toBeGreaterThan(0);
+    }
+    for (const inter of SPIRIT_INTERACTIONS) {
+      expect(ROOM_DICTIONARY.en.interactions[inter.id].name.length).toBeGreaterThan(0);
+      expect(ROOM_DICTIONARY.vi.interactions[inter.id].name.length).toBeGreaterThan(0);
+    }
+
+    const pureFiles = [
+      path.resolve(process.cwd(), 'src/shared/simulation/RoomSimulation.ts'),
+      path.resolve(process.cwd(), 'src/shared/simulation/interactionLogic.ts'),
+      path.resolve(process.cwd(), 'src/shared/data/spiritInteractions.ts'),
+    ];
+    for (const file of pureFiles) {
+      const src = fs.readFileSync(file, 'utf8');
+      expect(src).not.toMatch(/from\s+['"]three['"]/);
+      expect(src).not.toMatch(/from\s+['"]react['"]/);
+    }
   });
 });

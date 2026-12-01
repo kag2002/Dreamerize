@@ -14,6 +14,7 @@ import { IPointOfInterest, ISpace } from '../../scene/ISpace';
 import { CameraMode, SpaceConfig, SpaceEntity } from '../../../shared/types/space';
 import { useAuth } from '../../context/AuthContext';
 import { AvatarManager } from '../../scene/avatars/AvatarManager';
+import { createPixelContactSheetDataUrl } from '../../scene/avatars/PixelSpriteBakery';
 import { RoomClient } from '../../network/RoomClient';
 import { ProximityAudioEngine } from '../../audio/ProximityAudioEngine';
 import {
@@ -24,11 +25,13 @@ import {
 import { computeAudioProximityGain } from '../../../shared/simulation/RoomSimulation';
 import type {
   CharacterId,
+  InteractionId,
   Locale,
   PlayerRole,
   RoomEvent,
   RoomStateSnapshot,
   RoomSummary,
+  SignatureVfxType,
   StickerId,
 } from '../../../shared/types/multiplayer';
 import { RoomLobbyModal, RoomLobbyJoinPayload } from '../multiplayer/RoomLobbyModal';
@@ -286,6 +289,8 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
           audio.playComboFanfare(ev.comboKey);
         } else if (ev.type === 'micro_event_claim') {
           audio.playMicroEventClaim();
+        } else if (ev.type === 'interaction') {
+          audio.playInteractionSfx(ev.interactionId, getProximityGainAt(ev.pos));
         }
       }
     });
@@ -525,6 +530,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
         w.__audioContext = audioManager.getAudioContext();
         w.__threeRenderer = engine.getRenderer();
         w.__threeCamera = engine.getCamera();
+        w.__createPixelContactSheetDataUrl = createPixelContactSheetDataUrl;
       }
 
       const activeEngine = engine;
@@ -978,8 +984,15 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
           roomAudioRef.current?.playActionSfx(localPlayer.characterId, 1.0);
         }
       };
+      mgr.onLocalInteraction = (interactionId: InteractionId) => {
+        roomClientRef.current?.triggerInteraction(interactionId);
+        roomAudioRef.current?.playInteractionSfx(interactionId, 1.0);
+      };
       engine.attachAvatarManager(mgr);
       avatarMgrRef.current = mgr;
+      if (typeof window !== 'undefined') {
+        (window as unknown as { __avatarManager?: AvatarManager }).__avatarManager = mgr;
+      }
     }
     return avatarMgrRef.current;
   };
@@ -1037,6 +1050,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
       mgr.syncSnapshot(latestRoomSnapRef.current, latestLocalIdRef.current);
     }
     setShowRoomLobby(false);
+    handleReturnMovementFocus();
   };
 
   const handleLeaveSpiritRoom = () => {
@@ -2294,6 +2308,18 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
               roomAudioRef.current?.playChatBlip(0.9);
             }}
             onTriggerAction={() => avatarMgrRef.current?.triggerLocalAction()}
+            onSelectCharacter={(charId) => {
+              roomClientRef.current?.changeCharacter(charId);
+              handleReturnMovementFocus();
+            }}
+            onTriggerInteraction={(interactionId) => {
+              avatarMgrRef.current?.triggerLocalInteraction(interactionId);
+            }}
+            onTriggerVfx={(vfxType: SignatureVfxType) => {
+              avatarMgrRef.current?.triggerLocalVfx(vfxType);
+            }}
+            onUiHover={() => roomAudioRef.current?.playUiHover()}
+            onUiSelect={() => roomAudioRef.current?.playUiSelect()}
             onUpdateAccessories={(acc) => roomClientRef.current?.updateAccessories(acc)}
             onPlaceSticker={(stickerId: StickerId) => {
               const pos = avatarMgrRef.current?.getLocalMotionState().pos ?? [0, 0, 0];
@@ -2345,11 +2371,15 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
         initialRole={localRoomPlayer?.role ?? (user?.role === 'creator' ? 'host' : 'member')}
         initialCharacterId={(localRoomPlayer?.characterId as CharacterId) ?? 'meo-huh'}
         isInRoom={isInRoom}
-        onClose={() => setShowRoomLobby(false)}
+        onClose={() => {
+          setShowRoomLobby(false);
+          handleReturnMovementFocus();
+        }}
         onJoinRoom={handleJoinSpiritRoom}
         onSwitchCharacterOnly={(charId) => {
           roomClientRef.current?.changeCharacter(charId);
           setShowRoomLobby(false);
+          handleReturnMovementFocus();
         }}
         onRefreshRooms={() => roomClientRef.current?.connect()}
       />

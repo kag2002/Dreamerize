@@ -12,8 +12,32 @@ import {
   LocomotionMode,
   StickerId,
 } from '../../../shared/types/multiplayer';
+import { LruCache } from './lruCache';
+import {
+  CANVAS_SIZE,
+  CharacterAnchor,
+  CharacterRenderer,
+  EMOTE_CANVAS,
+  EMOTE_GRID,
+  EMOTE_PX,
+  FrameFlags,
+  getFrameFlags,
+  GRID_SIZE,
+  MUSIC_NOTE_DOUBLE,
+  MUSIC_NOTE_SINGLE,
+  PixelAnimFrame,
+  PixelBuffer,
+  PX,
+  QUESTION_MARK_LG,
+  SPARKLE_4PT,
+} from './pixelBuffer';
+import {
+  CHARACTER_ANCHORS_BATCH_1,
+  CHARACTER_RENDERERS_BATCH_1,
+} from './packs/charactersBatch1';
+import { renderEmoteBatch1 } from './packs/emotesBatch1';
 
-export type PixelAnimFrame = 'idle0' | 'idle1' | 'walk0' | 'walk1' | 'action0' | 'action1';
+export type { PixelAnimFrame };
 
 export interface AvatarSpriteKeyParams {
   characterId: CharacterId;
@@ -24,23 +48,6 @@ export interface AvatarSpriteKeyParams {
   held?: HeldId;
   combinedForm?: CombineFormId | null;
 }
-
-interface CharacterAnchor {
-  headTopRow: number;
-  eyeRow: number;
-  eyeCenterCol: number;
-  handCol: number;
-  handRow: number;
-  feetRow: number;
-}
-
-const GRID_SIZE = 48;
-const PX = 4;
-const CANVAS_SIZE = GRID_SIZE * PX; // 192x192
-
-const EMOTE_GRID = 24;
-const EMOTE_PX = 4;
-const EMOTE_CANVAS = EMOTE_GRID * EMOTE_PX; // 96x96
 
 const CHARACTER_ANCHORS: Record<CharacterId, CharacterAnchor> = {
   'meo-huh': { headTopRow: 11, eyeRow: 18, eyeCenterCol: 23, handCol: 32, handRow: 29, feetRow: 40 },
@@ -55,265 +62,35 @@ const CHARACTER_ANCHORS: Record<CharacterId, CharacterAnchor> = {
   'tieu-phuong-hoang': { headTopRow: 10, eyeRow: 17, eyeCenterCol: 24, handCol: 36, handRow: 26, feetRow: 40 },
   'meo-than-tai': { headTopRow: 10, eyeRow: 17, eyeCenterCol: 24, handCol: 34, handRow: 27, feetRow: 40 },
   'robot-thu-cung': { headTopRow: 10, eyeRow: 17, eyeCenterCol: 24, handCol: 34, handRow: 28, feetRow: 40 },
+  ...CHARACTER_ANCHORS_BATCH_1,
 };
 
-const avatarTextureCache = new Map<string, THREE.CanvasTexture>();
-const stickerTextureCache = new Map<StickerId, THREE.CanvasTexture>();
-const microEventTextureCache = new Map<string, THREE.CanvasTexture>();
-const previewUrlCache = new Map<string, string>();
-const emoteUrlCache = new Map<string, string>();
+const avatarTextureCache = new LruCache<string, THREE.CanvasTexture>(192, (_key, tex) => {
+  tex.dispose();
+});
+const stickerTextureCache = new LruCache<StickerId, THREE.CanvasTexture>(48, (_key, tex) => {
+  tex.dispose();
+});
+const microEventTextureCache = new LruCache<string, THREE.CanvasTexture>(24, (_key, tex) => {
+  tex.dispose();
+});
+const previewUrlCache = new LruCache<string, string>(120);
+const emoteUrlCache = new LruCache<string, string>(120);
 
-// ============================================================================
-// Crisp Integer-Snapped Pixel Buffer Engine
-// ============================================================================
-
-class PixelBuffer {
-  public readonly width: number;
-  public readonly height: number;
-  public readonly data: (string | null)[];
-
-  constructor(width = GRID_SIZE, height = GRID_SIZE) {
-    this.width = width;
-    this.height = height;
-    this.data = new Array<string | null>(width * height).fill(null);
-  }
-
-  public pset(x: number, y: number, color: string | null): void {
-    const ix = Math.round(x);
-    const iy = Math.round(y);
-    if (ix < 0 || ix >= this.width || iy < 0 || iy >= this.height) return;
-    this.data[iy * this.width + ix] = color;
-  }
-
-  public pget(x: number, y: number): string | null {
-    const ix = Math.round(x);
-    const iy = Math.round(y);
-    if (ix < 0 || ix >= this.width || iy < 0 || iy >= this.height) return null;
-    return this.data[iy * this.width + ix];
-  }
-
-  public rect(x: number, y: number, w: number, h: number, color: string): void {
-    const x0 = Math.round(x);
-    const y0 = Math.round(y);
-    const x1 = x0 + Math.round(w);
-    const y1 = y0 + Math.round(h);
-    for (let py = y0; py < y1; py++) {
-      for (let px = x0; px < x1; px++) {
-        this.pset(px, py, color);
-      }
-    }
-  }
-
-  public ellipse(cx: number, cy: number, rx: number, ry: number, color: string): void {
-    if (rx <= 0 || ry <= 0) return;
-    const x0 = Math.floor(cx - rx);
-    const x1 = Math.ceil(cx + rx);
-    const y0 = Math.floor(cy - ry);
-    const y1 = Math.ceil(cy + ry);
-    for (let py = y0; py <= y1; py++) {
-      const dy = (py - cy) / ry;
-      for (let px = x0; px <= x1; px++) {
-        const dx = (px - cx) / rx;
-        if (dx * dx + dy * dy <= 1.0) {
-          this.pset(px, py, color);
-        }
-      }
-    }
-  }
-
-  public circle(cx: number, cy: number, r: number, color: string): void {
-    this.ellipse(cx, cy, r, r, color);
-  }
-
-  public ring(cx: number, cy: number, rOuter: number, rInner: number, color: string): void {
-    const x0 = Math.floor(cx - rOuter);
-    const x1 = Math.ceil(cx + rOuter);
-    const y0 = Math.floor(cy - rOuter);
-    const y1 = Math.ceil(cy + rOuter);
-    const rOutSq = rOuter * rOuter;
-    const rInSq = rInner * rInner;
-    for (let py = y0; py <= y1; py++) {
-      const dy = py - cy;
-      for (let px = x0; px <= x1; px++) {
-        const dx = px - cx;
-        const d2 = dx * dx + dy * dy;
-        if (d2 <= rOutSq && d2 >= rInSq) {
-          this.pset(px, py, color);
-        }
-      }
-    }
-  }
-
-  public line(x0: number, y0: number, x1: number, y1: number, color: string, thickness = 1): void {
-    let ix0 = Math.round(x0);
-    let iy0 = Math.round(y0);
-    const ix1 = Math.round(x1);
-    const iy1 = Math.round(y1);
-    const dx = Math.abs(ix1 - ix0);
-    const sx = ix0 < ix1 ? 1 : -1;
-    const dy = -Math.abs(iy1 - iy0);
-    const sy = iy0 < iy1 ? 1 : -1;
-    let err = dx + dy;
-
-    while (true) {
-      if (thickness <= 1) {
-        this.pset(ix0, iy0, color);
-      } else {
-        this.circle(ix0, iy0, (thickness - 1) * 0.65, color);
-      }
-      if (ix0 === ix1 && iy0 === iy1) break;
-      const e2 = 2 * err;
-      if (e2 >= dy) {
-        err += dy;
-        ix0 += sx;
-      }
-      if (e2 <= dx) {
-        err += dx;
-        iy0 += sy;
-      }
-    }
-  }
-
-  public tri(
-    x0: number,
-    y0: number,
-    x1: number,
-    y1: number,
-    x2: number,
-    y2: number,
-    color: string
-  ): void {
-    const minX = Math.floor(Math.min(x0, x1, x2));
-    const maxX = Math.ceil(Math.max(x0, x1, x2));
-    const minY = Math.floor(Math.min(y0, y1, y2));
-    const maxY = Math.ceil(Math.max(y0, y1, y2));
-    const area = (x1 - x0) * (y2 - y0) - (y1 - y0) * (x2 - x0);
-    if (Math.abs(area) < 0.001) return;
-    const sign = area > 0 ? 1 : -1;
-
-    for (let py = minY; py <= maxY; py++) {
-      for (let px = minX; px <= maxX; px++) {
-        const w0 = ((x1 - x0) * (py - y0) - (y1 - y0) * (px - x0)) * sign;
-        const w1 = ((x2 - x1) * (py - y1) - (y2 - y1) * (px - x1)) * sign;
-        const w2 = ((x0 - x2) * (py - y2) - (y0 - y2) * (px - x2)) * sign;
-        if (w0 >= -0.25 && w1 >= -0.25 && w2 >= -0.25) {
-          this.pset(px, py, color);
-        }
-      }
-    }
-  }
-
-  public stamp(
-    ox: number,
-    oy: number,
-    rows: readonly string[],
-    palette: Record<string, string>
-  ): void {
-    const sx = Math.round(ox);
-    const sy = Math.round(oy);
-    for (let r = 0; r < rows.length; r++) {
-      const line = rows[r];
-      for (let c = 0; c < line.length; c++) {
-        const ch = line[c];
-        if (ch === '.' || ch === ' ') continue;
-        const col = palette[ch];
-        if (col) this.pset(sx + c, sy + r, col);
-      }
-    }
-  }
-
-  /** Recolors only existing opaque pixels matching a predicate or within a region. */
-  public tintIfOpaque(x: number, y: number, w: number, h: number, color: string): void {
-    const x0 = Math.round(x);
-    const y0 = Math.round(y);
-    const x1 = x0 + Math.round(w);
-    const y1 = y0 + Math.round(h);
-    for (let py = y0; py < y1; py++) {
-      for (let px = x0; px < x1; px++) {
-        if (this.pget(px, py) !== null) {
-          this.pset(px, py, color);
-        }
-      }
-    }
-  }
-
-  /** Adds a crisp 1px dark outline around non-null pixels without overwriting interior pixels. */
-  public addOutline(outlineColor: string, eightWay = false): void {
-    const copy = this.data.slice();
-    const dirs = eightWay
-      ? [
-          [-1, 0],
-          [1, 0],
-          [0, -1],
-          [0, 1],
-          [-1, -1],
-          [1, -1],
-          [-1, 1],
-          [1, 1],
-        ]
-      : [
-          [-1, 0],
-          [1, 0],
-          [0, -1],
-          [0, 1],
-        ];
-
-    for (let y = 0; y < this.height; y++) {
-      for (let x = 0; x < this.width; x++) {
-        if (copy[y * this.width + x] !== null) continue;
-        let touches = false;
-        for (let i = 0; i < dirs.length; i++) {
-          const nx = x + dirs[i][0];
-          const ny = y + dirs[i][1];
-          if (nx >= 0 && nx < this.width && ny >= 0 && ny < this.height) {
-            if (copy[ny * this.width + nx] !== null) {
-              touches = true;
-              break;
-            }
-          }
-        }
-        if (touches) {
-          this.data[y * this.width + x] = outlineColor;
-        }
-      }
-    }
-  }
-
-  public composite(src: PixelBuffer, ox = 0, oy = 0): void {
-    const ix = Math.round(ox);
-    const iy = Math.round(oy);
-    for (let y = 0; y < src.height; y++) {
-      for (let x = 0; x < src.width; x++) {
-        const col = src.data[y * src.width + x];
-        if (col !== null) {
-          this.pset(x + ix, y + iy, col);
-        }
-      }
-    }
-  }
-
-  /** Run-length blits onto CanvasRenderingContext2D with exact integer pixel snapping. */
-  public blit(ctx: CanvasRenderingContext2D, scale: number, pixelOffsetX = 0, pixelOffsetY = 0): void {
-    const ox = Math.round(pixelOffsetX);
-    const oy = Math.round(pixelOffsetY);
-    for (let y = 0; y < this.height; y++) {
-      let x = 0;
-      while (x < this.width) {
-        const color = this.data[y * this.width + x];
-        if (color === null) {
-          x++;
-          continue;
-        }
-        let runEnd = x + 1;
-        while (runEnd < this.width && this.data[y * this.width + runEnd] === color) {
-          runEnd++;
-        }
-        ctx.fillStyle = color;
-        ctx.fillRect((ox + x) * scale, (oy + y) * scale, (runEnd - x) * scale, scale);
-        x = runEnd;
-      }
-    }
-  }
+export function getSpriteCacheStats(): {
+  avatarTextures: number;
+  avatarCapacity: number;
+  previewUrls: number;
+  emoteUrls: number;
+  stickerTextures: number;
+} {
+  return {
+    avatarTextures: avatarTextureCache.size,
+    avatarCapacity: avatarTextureCache.capacity,
+    previewUrls: previewUrlCache.size,
+    emoteUrls: emoteUrlCache.size,
+    stickerTextures: stickerTextureCache.size,
+  };
 }
 
 function makePixelCanvas(size = CANVAS_SIZE): {
@@ -340,71 +117,9 @@ function finalizePixelTexture(canvas: HTMLCanvasElement): THREE.CanvasTexture {
   return tex;
 }
 
-interface FrameFlags {
-  frame: PixelAnimFrame;
-  isAlt: boolean;
-  isWalk: boolean;
-  isAction: boolean;
-  bobY: number;
-  stepShift: number;
-}
-
-function getFrameFlags(frame: PixelAnimFrame): FrameFlags {
-  const isAlt = frame === 'idle1' || frame === 'walk1' || frame === 'action1';
-  const isWalk = frame === 'walk0' || frame === 'walk1';
-  const isAction = frame === 'action0' || frame === 'action1';
-  const bobY = isWalk ? (isAlt ? -1 : 0) : isAction ? (isAlt ? -1 : 1) : isAlt ? -1 : 0;
-  const stepShift = isWalk ? (isAlt ? 1 : -1) : 0;
-  return { frame, isAlt, isWalk, isAction, bobY, stepShift };
-}
-
-// Shared mini pixel stamps (sparkle, music note, question mark)
-const SPARKLE_4PT: readonly string[] = [
-  '..W..',
-  '..Y..',
-  'WYYYW',
-  '..Y..',
-  '..W..',
-];
-
-const QUESTION_MARK_LG: readonly string[] = [
-  '.KKKKK.',
-  'KYYYYYK',
-  'KYWWYYK',
-  'KKKYYYK',
-  '..KYYYK',
-  '..KYYK.',
-  '..KYYK.',
-  '..KKKK.',
-  '..KYYK.',
-  '..KKKK.',
-];
-
-const MUSIC_NOTE_SINGLE: readonly string[] = [
-  '..KKK.',
-  '..KCCK',
-  '..KCK.',
-  'KKKCK.',
-  'KCCCK.',
-  'KCCCK.',
-  '.KKK..',
-];
-
-const MUSIC_NOTE_DOUBLE: readonly string[] = [
-  '..KKKKKK.',
-  '..KCCCCCK',
-  '..KCKKKCK',
-  'KKKCK.KCK',
-  'KCCCKKCCK',
-  'KCCCKKCCK',
-  '.KKK..KK.',
-];
-
 // ============================================================================
-// 12 High-Resolution 48x48 Bespoke Pixel Character Renderers
+// High-Resolution 48x48 Bespoke Pixel Character Renderers
 // ============================================================================
-
-type CharacterRenderer = (root: PixelBuffer, flags: FrameFlags) => void;
 
 /**
  * 1. Mèo Huh? (`meo-huh`)
@@ -1701,6 +1416,7 @@ const CHARACTER_RENDERERS: Record<CharacterId, CharacterRenderer> = {
   'tieu-phuong-hoang': drawTieuPhuongHoang,
   'meo-than-tai': drawMeoThanTai,
   'robot-thu-cung': drawRobotThuCung,
+  ...CHARACTER_RENDERERS_BATCH_1,
 };
 
 // ============================================================================
@@ -1994,6 +1710,9 @@ function renderAvatarToCanvas(
 // ============================================================================
 
 function renderEmoteBuffer(emoteId: EmoteId, step: number): PixelBuffer {
+  const batch1 = renderEmoteBatch1(emoteId, step);
+  if (batch1) return batch1;
+
   const buf = new PixelBuffer(EMOTE_GRID, EMOTE_GRID);
   const bob = step === 1 ? -1 : 0;
 
@@ -2509,7 +2228,7 @@ export function createPixelContactSheetDataUrl(): string {
 
   ctx.fillStyle = '#f8fafc';
   ctx.font = 'bold 26px monospace';
-  ctx.fillText('DREAMERIZE 48x48 PIXEL CHARACTERS (idle0 + action1)', 24, 44);
+  ctx.fillText(`DREAMERIZE 48x48 PIXEL CHARACTERS (${PIXEL_CHARACTERS.length}) (idle0 + action1)`, 24, 44);
 
   const spriteCanvas = makePixelCanvas(CANVAS_SIZE);
   if (spriteCanvas) {
@@ -2542,7 +2261,7 @@ export function createPixelContactSheetDataUrl(): string {
   const emoteSectionY = 68 + charRows * cellH + 42;
   ctx.fillStyle = '#f8fafc';
   ctx.font = 'bold 24px monospace';
-  ctx.fillText('24x24 BESPOKE PIXEL EMOTES (frame 0 + frame 1)', 24, emoteSectionY);
+  ctx.fillText(`24x24 BESPOKE PIXEL EMOTES (${ACCESSORY_OPTIONS.emotes.length}) (frame 0 + frame 1)`, 24, emoteSectionY);
 
   const emoteCanvas = makePixelCanvas(EMOTE_CANVAS);
   if (emoteCanvas) {
@@ -2578,21 +2297,9 @@ export function createPixelContactSheetDataUrl(): string {
  * Disposes every cached CanvasTexture created by PixelSpriteBakery.
  */
 export function disposeCachedTextures(): void {
-  for (const tex of avatarTextureCache.values()) {
-    tex.dispose();
-  }
-  avatarTextureCache.clear();
-
-  for (const tex of stickerTextureCache.values()) {
-    tex.dispose();
-  }
-  stickerTextureCache.clear();
-
-  for (const tex of microEventTextureCache.values()) {
-    tex.dispose();
-  }
-  microEventTextureCache.clear();
-
-  previewUrlCache.clear();
-  emoteUrlCache.clear();
+  avatarTextureCache.clear(true);
+  stickerTextureCache.clear(true);
+  microEventTextureCache.clear(true);
+  previewUrlCache.clear(false);
+  emoteUrlCache.clear(false);
 }

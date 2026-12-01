@@ -7,17 +7,8 @@ import {
   VotingZoneState,
 } from '../../../shared/types/multiplayer';
 import { createMicroEventTexture, createStickerTexture } from './PixelSpriteBakery';
-
-type ParticleGlyph =
-  | 'pixel'
-  | 'star'
-  | 'question'
-  | 'note'
-  | 'coin'
-  | 'flame'
-  | 'petal'
-  | 'drop'
-  | 'slash';
+import { ParticleGlyph, VfxEmitterApi } from './vfxTypes';
+import { triggerVfxBatch1 } from './packs/vfxBatch1';
 
 interface PooledParticle {
   mesh: THREE.Mesh;
@@ -55,8 +46,8 @@ interface StickerMeshEntry {
   expiresAt: number;
 }
 
-const PARTICLE_POOL_SIZE = 180;
-const RING_POOL_SIZE = 16;
+const PARTICLE_POOL_SIZE = 240;
+const RING_POOL_SIZE = 24;
 
 function buildTerrainHalfDiscGeometry(
   cx: number,
@@ -187,7 +178,7 @@ function buildTerrainStripGeometry(
   return geo;
 }
 
-export class PixelVfxSystem {
+export class PixelVfxSystem implements VfxEmitterApi {
   private readonly scene: THREE.Scene;
   private readonly rootGroup = new THREE.Group();
 
@@ -335,6 +326,9 @@ export class PixelVfxSystem {
       'petal',
       'drop',
       'slash',
+      'heart',
+      'bubble',
+      'spark',
     ];
     for (const g of glyphs) {
       this.glyphTextures.set(g, this.buildGlyphTexture(g));
@@ -392,6 +386,22 @@ export class PixelVfxSystem {
         ctx.fillRect(4, 8, 4, 3);
         ctx.fillRect(7, 5, 4, 3);
         ctx.fillRect(10, 2, 5, 3);
+      } else if (glyph === 'heart') {
+        ctx.fillRect(3, 4, 4, 4);
+        ctx.fillRect(9, 4, 4, 4);
+        ctx.fillRect(2, 6, 12, 4);
+        ctx.fillRect(4, 10, 8, 2);
+        ctx.fillRect(6, 12, 4, 2);
+      } else if (glyph === 'bubble') {
+        ctx.fillRect(5, 2, 6, 2);
+        ctx.fillRect(3, 4, 2, 8);
+        ctx.fillRect(11, 4, 2, 8);
+        ctx.fillRect(5, 12, 6, 2);
+        ctx.fillRect(5, 5, 2, 2);
+      } else if (glyph === 'spark') {
+        ctx.fillRect(7, 1, 2, 14);
+        ctx.fillRect(1, 7, 14, 2);
+        ctx.fillRect(5, 5, 6, 6);
       }
     }
     const tex = new THREE.CanvasTexture(canvas);
@@ -458,6 +468,104 @@ export class PixelVfxSystem {
     }
   }
 
+  public spawnParticleFlat(
+    x: number,
+    y: number,
+    z: number,
+    vx: number,
+    vy: number,
+    vz: number,
+    color: number,
+    glyph: ParticleGlyph,
+    gravity: number,
+    drag: number,
+    ttl: number,
+    startScale: number,
+    endScale: number,
+    spin: number,
+    billboard: boolean
+  ): void {
+    if (this.disposed || this.particles.length === 0) return;
+    let slot: PooledParticle | null = null;
+    let oldest = this.particles[0];
+    for (let i = 0; i < this.particles.length; i++) {
+      const p = this.particles[i];
+      if (!p.active) {
+        slot = p;
+        break;
+      }
+      if (p.age > oldest.age) {
+        oldest = p;
+      }
+    }
+    if (!slot) slot = oldest;
+
+    slot.active = true;
+    slot.age = 0;
+    slot.ttl = ttl;
+    slot.vx = vx;
+    slot.vy = vy;
+    slot.vz = vz;
+    slot.gravity = gravity;
+    slot.drag = drag;
+    slot.startScale = startScale;
+    slot.endScale = endScale;
+    slot.spin = spin;
+    slot.angle = 0;
+    slot.billboard = billboard;
+
+    slot.material.color.setHex(color);
+    const nextMap = this.glyphTextures.get(glyph) ?? null;
+    if (slot.material.map !== nextMap) {
+      slot.material.map = nextMap;
+      slot.material.needsUpdate = true;
+    }
+    slot.material.opacity = 1;
+
+    slot.mesh.position.set(x, y, z);
+    slot.mesh.scale.setScalar(startScale);
+    slot.mesh.visible = true;
+  }
+
+  public spawnRingFlat(
+    x: number,
+    y: number,
+    z: number,
+    color: number,
+    ttl: number,
+    startRadius: number,
+    endRadius: number,
+    baseOpacity: number
+  ): void {
+    if (this.disposed || this.rings.length === 0) return;
+    let slot: PooledRing | null = null;
+    let oldest = this.rings[0];
+    for (let i = 0; i < this.rings.length; i++) {
+      const r = this.rings[i];
+      if (!r.active) {
+        slot = r;
+        break;
+      }
+      if (r.age > oldest.age) {
+        oldest = r;
+      }
+    }
+    if (!slot) slot = oldest;
+
+    slot.active = true;
+    slot.age = 0;
+    slot.ttl = ttl;
+    slot.startRadius = startRadius;
+    slot.endRadius = endRadius;
+    slot.baseOpacity = baseOpacity;
+
+    slot.material.color.setHex(color);
+    slot.material.opacity = baseOpacity;
+    slot.mesh.position.set(x, y + 0.08, z);
+    slot.mesh.scale.setScalar(startRadius);
+    slot.mesh.visible = true;
+  }
+
   private spawnParticle(opts: {
     x: number;
     y: number;
@@ -475,36 +583,23 @@ export class PixelVfxSystem {
     spin?: number;
     billboard?: boolean;
   }): void {
-    if (this.disposed) return;
-    let slot = this.particles.find((p) => !p.active);
-    if (!slot) {
-      // Recycle oldest active particle
-      slot = this.particles.reduce((oldest, cur) => (cur.age > oldest.age ? cur : oldest), this.particles[0]);
-    }
-    if (!slot) return;
-
-    slot.active = true;
-    slot.age = 0;
-    slot.ttl = opts.ttl ?? 0.9;
-    slot.vx = opts.vx;
-    slot.vy = opts.vy;
-    slot.vz = opts.vz;
-    slot.gravity = opts.gravity ?? -8.0;
-    slot.drag = opts.drag ?? 1.2;
-    slot.startScale = opts.startScale ?? 0.45;
-    slot.endScale = opts.endScale ?? 0.12;
-    slot.spin = opts.spin ?? 0;
-    slot.angle = 0;
-    slot.billboard = opts.billboard ?? true;
-
-    slot.material.color.setHex(opts.color);
-    slot.material.map = this.glyphTextures.get(opts.glyph ?? 'pixel') ?? null;
-    slot.material.opacity = 1;
-    slot.material.needsUpdate = true;
-
-    slot.mesh.position.set(opts.x, opts.y, opts.z);
-    slot.mesh.scale.setScalar(slot.startScale);
-    slot.mesh.visible = true;
+    this.spawnParticleFlat(
+      opts.x,
+      opts.y,
+      opts.z,
+      opts.vx,
+      opts.vy,
+      opts.vz,
+      opts.color,
+      opts.glyph ?? 'pixel',
+      opts.gravity ?? -8.0,
+      opts.drag ?? 1.2,
+      opts.ttl ?? 0.9,
+      opts.startScale ?? 0.45,
+      opts.endScale ?? 0.12,
+      opts.spin ?? 0,
+      opts.billboard ?? true
+    );
   }
 
   private spawnRing(opts: {
@@ -517,25 +612,16 @@ export class PixelVfxSystem {
     endRadius?: number;
     baseOpacity?: number;
   }): void {
-    if (this.disposed) return;
-    let slot = this.rings.find((r) => !r.active);
-    if (!slot) {
-      slot = this.rings.reduce((oldest, cur) => (cur.age > oldest.age ? cur : oldest), this.rings[0]);
-    }
-    if (!slot) return;
-
-    slot.active = true;
-    slot.age = 0;
-    slot.ttl = opts.ttl ?? 0.65;
-    slot.startRadius = opts.startRadius ?? 0.6;
-    slot.endRadius = opts.endRadius ?? 3.8;
-    slot.baseOpacity = opts.baseOpacity ?? 0.85;
-
-    slot.material.color.setHex(opts.color);
-    slot.material.opacity = slot.baseOpacity;
-    slot.mesh.position.set(opts.x, opts.y + 0.08, opts.z);
-    slot.mesh.scale.setScalar(slot.startRadius);
-    slot.mesh.visible = true;
+    this.spawnRingFlat(
+      opts.x,
+      opts.y,
+      opts.z,
+      opts.color,
+      opts.ttl ?? 0.65,
+      opts.startRadius ?? 0.6,
+      opts.endRadius ?? 3.8,
+      opts.baseOpacity ?? 0.85
+    );
   }
 
   /**
@@ -549,6 +635,10 @@ export class PixelVfxSystem {
     const x = pos.x;
     const y = pos.y + 1.2;
     const z = pos.z;
+
+    if (triggerVfxBatch1(type, x, y, z, pos.y, facing, this)) {
+      return;
+    }
 
     switch (type) {
       case 'question': {

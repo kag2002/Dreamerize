@@ -1,5 +1,6 @@
 import { PIXEL_CHARACTERS } from '../data/pixelCharacters';
 import { detectComboKeyword, detectQuickVoteTag } from '../i18n/roomI18n';
+import { applySpiritInteraction } from './interactionLogic';
 import {
   ACCESSORY_OPTIONS,
   AccessoryState,
@@ -11,6 +12,7 @@ import {
   ComboKeywordType,
   EmoteId,
   FloorSticker,
+  InteractionId,
   LocomotionMode,
   PlayerRole,
   PowerUpType,
@@ -221,6 +223,7 @@ export class RoomSimulation {
       boopCooldownUntil: 0,
       activeEmote: null,
       activeChat: null,
+      activeInteraction: null,
       pendingContagion: null,
       joinedAt: now,
     };
@@ -309,6 +312,17 @@ export class RoomSimulation {
     player.animState = 'action';
     player.actionUntil = now + 900;
     this.bumpVibe(1);
+  }
+
+  public triggerInteraction(id: string, interactionId: InteractionId, nowMs?: number): void {
+    const now = this.resolveNow(nowMs);
+    applySpiritInteraction(id, interactionId, now, {
+      players: this.players,
+      knockbackVel: this.knockbackVel,
+      pendingEvents: this.pendingEvents,
+      bumpVibe: (delta) => this.bumpVibe(delta),
+      sendEmote: (pid, emoteId, magnified, ts) => this.sendEmote(pid, emoteId, magnified, ts),
+    });
   }
 
   public changeCharacter(id: string, charId: CharacterId): void {
@@ -641,6 +655,9 @@ export class RoomSimulation {
       if (player.activeEmote && nowMs >= player.activeEmote.expiresAt) {
         player.activeEmote = null;
       }
+      if (player.activeInteraction && nowMs >= player.activeInteraction.expiresAt) {
+        player.activeInteraction = null;
+      }
       if (player.powerUp && nowMs >= player.powerUp.expiresAt) {
         player.powerUp = null;
       }
@@ -702,6 +719,7 @@ export class RoomSimulation {
         powerUp: p.powerUp ? { ...p.powerUp } : null,
         activeEmote: p.activeEmote ? { ...p.activeEmote } : null,
         activeChat: p.activeChat ? { ...p.activeChat } : null,
+        activeInteraction: p.activeInteraction ? { ...p.activeInteraction } : null,
         pendingContagion: p.pendingContagion ? { ...p.pendingContagion } : null,
       })),
       stickers: this.stickers.map((s) => ({

@@ -1,9 +1,12 @@
 import * as THREE from 'three';
 import { getCharacterById } from '../../../shared/data/pixelCharacters';
+import { getInteractionById } from '../../../shared/data/spiritInteractions';
 import {
   AvatarAnimState,
+  InteractionId,
   RoomEvent,
   RoomStateSnapshot,
+  SignatureVfxType,
   SpiritPlayerState,
 } from '../../../shared/types/multiplayer';
 import { ISpace } from '../ISpace';
@@ -83,6 +86,7 @@ export class AvatarManager {
 
   public onProjectBubbles?: (bubbles: ProjectedSpiritBubble[]) => void;
   public onLocalAction?: () => void;
+  public onLocalInteraction?: (interactionId: InteractionId) => void;
   public onFlightChange?: (flying: boolean) => void;
 
   private disposed = false;
@@ -352,6 +356,31 @@ export class AvatarManager {
     this.onLocalAction?.();
   }
 
+  public triggerLocalInteraction(interactionId: InteractionId): void {
+    if (this.disposed || !this.localPlayerId) return;
+    const now = performance.now();
+    const spec = getInteractionById(interactionId);
+    this.localActionUntil = now + Math.min(spec.durationMs, 1100);
+    this.localLastSignatureVfxAt = now;
+    this.localAnimState = 'action';
+
+    const localEntity = this.entities.get(this.localPlayerId);
+    if (localEntity) {
+      localEntity.triggerBounceImpulse();
+    }
+    this.vfxSystem.triggerSignatureVfx(spec.defaultVfx, this.localPos, this.localFacing);
+    this.onLocalInteraction?.(interactionId);
+  }
+
+  public triggerLocalVfx(vfxType: SignatureVfxType): void {
+    if (this.disposed || !this.localPlayerId) return;
+    const localEntity = this.entities.get(this.localPlayerId);
+    if (localEntity) {
+      localEntity.triggerBounceImpulse();
+    }
+    this.vfxSystem.triggerSignatureVfx(vfxType, this.localPos, this.localFacing);
+  }
+
   public syncSnapshot(snapshot: RoomStateSnapshot, localPlayerId: string | null): void {
     if (this.disposed) return;
     this.latestSnapshot = snapshot;
@@ -450,6 +479,25 @@ export class AvatarManager {
           if (target) {
             target.triggerBounceImpulse();
             this.vfxSystem.triggerSignatureVfx('rainbow_stars', target.getPosition(), 1);
+          }
+          break;
+        }
+        case 'interaction': {
+          const actor = this.entities.get(ev.playerId);
+          const isRecentLocal =
+            ev.playerId === this.localPlayerId &&
+            performance.now() - this.localLastSignatureVfxAt < 450;
+          if (!isRecentLocal) {
+            if (actor) {
+              actor.triggerBounceImpulse();
+              this.vfxSystem.triggerSignatureVfx(ev.vfx, actor.getPosition(), actor.getPlayerState().facing);
+            } else {
+              this.tmpEventPos.set(ev.pos[0], ev.pos[1], ev.pos[2]);
+              this.vfxSystem.triggerSignatureVfx(ev.vfx, this.tmpEventPos, 1);
+            }
+          }
+          if (ev.partnerId) {
+            this.entities.get(ev.partnerId)?.triggerBounceImpulse();
           }
           break;
         }
@@ -792,6 +840,7 @@ export class AvatarManager {
     this.clearMovementKeys();
     this.onProjectBubbles = undefined;
     this.onLocalAction = undefined;
+    this.onLocalInteraction = undefined;
     this.onFlightChange = undefined;
   }
 }

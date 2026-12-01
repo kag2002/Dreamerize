@@ -1,4 +1,4 @@
-import type { CharacterId, ComboKeywordType } from '../../shared/types/multiplayer';
+import type { CharacterId, ComboKeywordType, InteractionId } from '../../shared/types/multiplayer';
 
 /**
  * Procedural 8-bit / chiptune WebAudio SFX synthesizer with proximity attenuation,
@@ -149,6 +149,59 @@ export class ProximityAudioEngine {
     ]);
   }
 
+  public playUiHover(): void {
+    const gain = this.resolveGain(0.45);
+    if (gain <= 0.005) return;
+    this.playSequence([
+      { freq: 740, dur: 0.025, delay: 0, type: 'sine', gain: gain * 0.16, slideTo: 860 },
+    ]);
+  }
+
+  public playUiSelect(): void {
+    const gain = this.resolveGain(0.7);
+    if (gain <= 0.005) return;
+    this.playSequence([
+      { freq: 587.33, dur: 0.04, delay: 0, type: 'triangle', gain: gain * 0.26, slideTo: 880 },
+      { freq: 880, dur: 0.055, delay: 0.035, type: 'sine', gain: gain * 0.22 },
+    ]);
+  }
+
+  public playInteractionSfx(interactionId: InteractionId, proximityGain = 1): void {
+    const gain = this.resolveGain(proximityGain);
+    if (gain <= 0.005) return;
+
+    switch (interactionId) {
+      case 'bonk-tap':
+        this.playSequence([
+          { freq: 220, dur: 0.09, delay: 0, type: 'triangle', gain: gain * 0.44, slideTo: 98 },
+          { freq: 523.25, dur: 0.06, delay: 0.04, type: 'square', gain: gain * 0.18 },
+        ]);
+        break;
+      case 'high-five':
+      case 'group-cheer':
+      case 'confetti-pop':
+        this.playSequence([
+          { freq: 523.25, dur: 0.055, delay: 0, type: 'triangle', gain: gain * 0.3 },
+          { freq: 659.25, dur: 0.055, delay: 0.05, type: 'triangle', gain: gain * 0.3 },
+          { freq: 1046.5, dur: 0.14, delay: 0.1, type: 'sine', gain: gain * 0.32 },
+        ]);
+        break;
+      case 'zen-meditate':
+      case 'sit-chill':
+        this.playSequence([
+          { freq: 392, dur: 0.14, delay: 0, type: 'sine', gain: gain * 0.28, slideTo: 523.25 },
+          { freq: 587.33, dur: 0.22, delay: 0.1, type: 'sine', gain: gain * 0.22 },
+        ]);
+        break;
+      default:
+        this.playSequence([
+          { freq: 523.25, dur: 0.06, delay: 0, type: 'triangle', gain: gain * 0.28, slideTo: 783.99 },
+          { freq: 783.99, dur: 0.09, delay: 0.055, type: 'sine', gain: gain * 0.24 },
+        ]);
+        break;
+    }
+  }
+
   public playActionSfx(characterId: CharacterId, proximityGain = 1): void {
     const gain = this.resolveGain(proximityGain);
     if (gain <= 0.005) return;
@@ -243,6 +296,38 @@ export class ProximityAudioEngine {
           { freq: 1174.66, dur: 0.045, delay: 0.055, type: 'square', gain: gain * 0.2 },
           { freq: 659.25, dur: 0.07, delay: 0.11, type: 'square', gain: gain * 0.2 },
           { freq: 1318.51, dur: 0.1, delay: 0.18, type: 'square', gain: gain * 0.2 },
+        ]);
+        break;
+      case 'pepe-sadge':
+      case 'meo-khoc-chuoi':
+        this.playSequence([
+          { freq: 493.88, dur: 0.09, delay: 0, type: 'sine', gain: gain * 0.28, slideTo: 392 },
+          { freq: 392, dur: 0.13, delay: 0.09, type: 'sine', gain: gain * 0.24, slideTo: 329.63 },
+        ]);
+        break;
+      case 'doge-classic':
+        this.playSequence([
+          { freq: 523.25, dur: 0.06, delay: 0, type: 'triangle', gain: gain * 0.34, slideTo: 659.25 },
+          { freq: 783.99, dur: 0.1, delay: 0.06, type: 'triangle', gain: gain * 0.3 },
+        ]);
+        break;
+      case 'nyan-pop':
+        this.playSequence([
+          { freq: 659.25, dur: 0.05, delay: 0, type: 'square', gain: gain * 0.2 },
+          { freq: 783.99, dur: 0.05, delay: 0.05, type: 'square', gain: gain * 0.2 },
+          { freq: 987.77, dur: 0.05, delay: 0.1, type: 'square', gain: gain * 0.2 },
+          { freq: 1046.5, dur: 0.09, delay: 0.15, type: 'triangle', gain: gain * 0.26 },
+        ]);
+        break;
+      case 'hac-long-nhi':
+        this.playSequence([
+          { freq: 196, dur: 0.1, delay: 0, type: 'sawtooth', gain: gain * 0.22, slideTo: 329.63 },
+          { freq: 587.33, dur: 0.14, delay: 0.08, type: 'triangle', gain: gain * 0.28 },
+        ]);
+        break;
+      default:
+        this.playSequence([
+          { freq: 523.25, dur: 0.07, delay: 0, type: 'triangle', gain: gain * 0.3, slideTo: 659.25 },
         ]);
         break;
     }

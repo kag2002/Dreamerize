@@ -14,7 +14,12 @@ export type CharacterId =
   | 'ho-ly-chin-duoi'
   | 'tieu-phuong-hoang'
   | 'meo-than-tai'
-  | 'robot-thu-cung';
+  | 'robot-thu-cung'
+  | 'pepe-sadge'
+  | 'doge-classic'
+  | 'nyan-pop'
+  | 'meo-khoc-chuoi'
+  | 'hac-long-nhi';
 
 export type CharacterCategory = 'meme' | 'mythic' | 'animal' | 'elemental';
 
@@ -30,7 +35,12 @@ export type EmoteId =
   | 'clap'
   | 'mindblown'
   | 'fire'
-  | 'coffee';
+  | 'coffee'
+  | 'bonk'
+  | 'stonks'
+  | 'sparkle'
+  | 'skull'
+  | 'boba';
 
 export type LocomotionMode = 'walk' | 'skateboard' | 'wheelchair' | 'cloud';
 
@@ -62,7 +72,33 @@ export type SignatureVfxType =
   | 'sakura_tails'
   | 'phoenix_flame'
   | 'gold_coins'
-  | 'holo_scan';
+  | 'holo_scan'
+  | 'sadge_rain'
+  | 'doge_wow_burst'
+  | 'nyan_rainbow_trail'
+  | 'banana_tear_splash'
+  | 'void_ember_vortex';
+
+export type InteractionId =
+  | 'wave-hi'
+  | 'spin-twirl'
+  | 'backflip'
+  | 'sit-chill'
+  | 'high-five'
+  | 'group-cheer'
+  | 'bonk-tap'
+  | 'tea-toast'
+  | 'zen-meditate'
+  | 'confetti-pop';
+
+export type InteractionCategory = 'solo' | 'social' | 'playful' | 'zen';
+
+export interface ActiveInteractionState {
+  id: InteractionId;
+  startedAt: number;
+  expiresAt: number;
+  partnerId?: string | null;
+}
 
 export type ComboKeywordType = 'deal' | 'fire' | 'rip' | EmoteId;
 
@@ -116,6 +152,7 @@ export interface SpiritPlayerState {
   boopCooldownUntil: number;
   activeEmote?: ActiveEmoteState | null;
   activeChat?: ActiveChatState | null;
+  activeInteraction?: ActiveInteractionState | null;
   pendingContagion?: ContagionPendingState | null;
   joinedAt: number;
 }
@@ -226,6 +263,15 @@ export type RoomEvent =
       playerBId: string;
       formId: CombineFormId;
       timestamp: number;
+    }
+  | {
+      type: 'interaction';
+      playerId: string;
+      partnerId?: string | null;
+      interactionId: InteractionId;
+      vfx: SignatureVfxType;
+      pos: [number, number, number];
+      timestamp: number;
     };
 
 /**
@@ -252,6 +298,11 @@ export const CharacterIdSchema = z.enum([
   'tieu-phuong-hoang',
   'meo-than-tai',
   'robot-thu-cung',
+  'pepe-sadge',
+  'doge-classic',
+  'nyan-pop',
+  'meo-khoc-chuoi',
+  'hac-long-nhi',
 ]);
 
 export const EmoteIdSchema = z.enum([
@@ -267,6 +318,44 @@ export const EmoteIdSchema = z.enum([
   'mindblown',
   'fire',
   'coffee',
+  'bonk',
+  'stonks',
+  'sparkle',
+  'skull',
+  'boba',
+]);
+
+export const SignatureVfxTypeSchema = z.enum([
+  'question',
+  'fire_wheelie',
+  'knife_rage',
+  'tangerine_onsen',
+  'bonk_wave',
+  'bongo_notes',
+  'rainbow_stars',
+  'dragon_orb',
+  'sakura_tails',
+  'phoenix_flame',
+  'gold_coins',
+  'holo_scan',
+  'sadge_rain',
+  'doge_wow_burst',
+  'nyan_rainbow_trail',
+  'banana_tear_splash',
+  'void_ember_vortex',
+]);
+
+export const InteractionIdSchema = z.enum([
+  'wave-hi',
+  'spin-twirl',
+  'backflip',
+  'sit-chill',
+  'high-five',
+  'group-cheer',
+  'bonk-tap',
+  'tea-toast',
+  'zen-meditate',
+  'confetti-pop',
 ]);
 
 export const LocomotionModeSchema = z.enum(['walk', 'skateboard', 'wheelchair', 'cloud']);
@@ -301,6 +390,10 @@ export const ClientMessageSchema = z.discriminatedUnion('type', [
   }),
   z.object({
     type: z.literal('trigger_action'),
+  }),
+  z.object({
+    type: z.literal('trigger_interaction'),
+    interactionId: InteractionIdSchema,
   }),
   z.object({
     type: z.literal('change_character'),
@@ -424,5 +517,41 @@ export const ACCESSORY_OPTIONS = {
     'mindblown',
     'fire',
     'coffee',
+    'bonk',
+    'stonks',
+    'sparkle',
+    'skull',
+    'boba',
+  ] as const,
+  vfx: [
+    'question',
+    'fire_wheelie',
+    'knife_rage',
+    'tangerine_onsen',
+    'bonk_wave',
+    'bongo_notes',
+    'rainbow_stars',
+    'dragon_orb',
+    'sakura_tails',
+    'phoenix_flame',
+    'gold_coins',
+    'holo_scan',
+    'sadge_rain',
+    'doge_wow_burst',
+    'nyan_rainbow_trail',
+    'banana_tear_splash',
+    'void_ember_vortex',
+  ] as const,
+  interactions: [
+    'wave-hi',
+    'spin-twirl',
+    'backflip',
+    'sit-chill',
+    'high-five',
+    'group-cheer',
+    'bonk-tap',
+    'tea-toast',
+    'zen-meditate',
+    'confetti-pop',
   ] as const,
 };

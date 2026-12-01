@@ -373,12 +373,57 @@ export class PixelAvatarEntity {
     let squashX = 1.0;
     let stretchY = 1.0;
     let hopY = 0;
+    let extraTiltZ = 0;
+    let spinSign = 1;
 
     if (this.bounceImpulseTimer > 0) {
       this.bounceImpulseTimer = Math.max(0, this.bounceImpulseTimer - dt);
       const impulse = Math.sin((this.bounceImpulseTimer / 0.36) * Math.PI);
       stretchY += 0.24 * impulse;
       squashX -= 0.16 * impulse;
+    }
+
+    const activeInteraction = this.state.activeInteraction;
+    if (activeInteraction) {
+      const span = Math.max(1, activeInteraction.expiresAt - activeInteraction.startedAt);
+      const progress = Math.max(0, Math.min(1, (elapsedTime * 1000) % span / span));
+      switch (activeInteraction.id) {
+        case 'spin-twirl': {
+          const spinWave = Math.cos(elapsedTime * 16.0);
+          spinSign = spinWave >= 0 ? 1 : -1;
+          squashX *= Math.max(0.28, Math.abs(spinWave));
+          hopY += Math.abs(Math.sin(elapsedTime * 8.0)) * 0.22;
+          break;
+        }
+        case 'backflip': {
+          hopY += Math.sin(progress * Math.PI) * 0.95;
+          extraTiltZ = -this.facing * progress * Math.PI * 2;
+          stretchY *= 1.08;
+          break;
+        }
+        case 'sit-chill': {
+          stretchY *= 0.78;
+          squashX *= 1.14;
+          hopY -= 0.12;
+          break;
+        }
+        case 'zen-meditate': {
+          hopY += 0.42 + Math.sin(elapsedTime * 3.2) * 0.14;
+          stretchY *= 1.03;
+          break;
+        }
+        case 'bonk-tap': {
+          extraTiltZ = this.facing * Math.sin(elapsedTime * 22.0) * 0.22;
+          stretchY *= 0.92;
+          squashX *= 1.12;
+          break;
+        }
+        default: {
+          hopY += Math.abs(Math.sin(elapsedTime * 10.0)) * 0.18;
+          extraTiltZ = Math.sin(elapsedTime * 12.0) * 0.08;
+          break;
+        }
+      }
     }
 
     let nextFrame: PixelAnimFrame;
@@ -424,9 +469,9 @@ export class PixelAvatarEntity {
     this.rootGroup.position.set(this.worldPos.x, this.worldPos.y + hopY, this.worldPos.z);
     const dx = camera.position.x - this.worldPos.x;
     const dz = camera.position.z - this.worldPos.z;
-    this.spriteMesh.rotation.set(0, Math.atan2(dx, dz), aerialTilt, 'YXZ');
+    this.spriteMesh.rotation.set(0, Math.atan2(dx, dz), aerialTilt + extraTiltZ, 'YXZ');
     this.spriteMesh.scale.set(
-      this.facing * this.currentScale * squashX * popScale,
+      this.facing * spinSign * this.currentScale * squashX * popScale,
       this.currentScale * stretchY * popScale,
       1
     );

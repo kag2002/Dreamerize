@@ -107,14 +107,15 @@ export const RoomLobbyModal: React.FC<RoomLobbyModalProps> = ({
     [selectedCharId, previewAction, frameIndex]
   );
 
-  // Static frame previews cached per modal open for snappy 12-grid rendering
+  // Lazy-bake frame previews only when modal is open
   const gridThumbnails = useMemo(() => {
     const map = new Map<CharacterId, string>();
+    if (!isOpen) return map;
     for (const c of PIXEL_CHARACTERS) {
       map.set(c.id, createCharacterPreviewDataUrl(c.id, false, 0));
     }
     return map;
-  }, []);
+  }, [isOpen]);
 
   if (!isOpen) return null;
 

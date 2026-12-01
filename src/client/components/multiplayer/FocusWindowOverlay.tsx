@@ -21,6 +21,7 @@ import {
 import { ROOM_DICTIONARY } from '../../../shared/i18n/roomI18n';
 import type { CharacterId, Locale } from '../../../shared/types/multiplayer';
 import { createCharacterPreviewDataUrl } from '../../scene/avatars/PixelSpriteBakery';
+import { startVisibilityAwareInterval } from './discovery/discoveryPrefs';
 
 export interface FocusCoStudier {
   id: string;
@@ -164,6 +165,177 @@ const HoldButton: React.FC<{
   );
 };
 
+/** Static bedroom wall, oval window cutout, and Venetian blinds memoized against 1s countdown ticks. */
+const FocusWindowBackdropSvg = React.memo<{ blindsOpacity: number }>(({ blindsOpacity }) => (
+  <svg
+    viewBox="0 0 1600 900"
+    preserveAspectRatio="none"
+    aria-hidden="true"
+    style={{
+      position: 'absolute',
+      inset: 0,
+      width: '100%',
+      height: '100%',
+      pointerEvents: 'none',
+    }}
+  >
+    <defs>
+      {/* Bedroom interior dark maroon wall gradient */}
+      <radialGradient id="focusRoomWallGrad" cx="22%" cy="46%" r="72%">
+        <stop offset="0%" stopColor="#3b1c22" />
+        <stop offset="55%" stopColor="#261015" />
+        <stop offset="100%" stopColor="#14070a" />
+      </radialGradient>
+
+      {/* Subtle cool window daylight rim glow */}
+      <radialGradient id="focusWindowGlow" cx="68%" cy="48%" r="48%">
+        <stop offset="68%" stopColor="rgba(186, 230, 253, 0)" />
+        <stop offset="95%" stopColor="rgba(224, 242, 254, 0.14)" />
+        <stop offset="100%" stopColor="rgba(224, 242, 254, 0)" />
+      </radialGradient>
+
+      {/* Window opening mask: white = visible maroon wall, black = transparent window cutout */}
+      <mask id="focusWindowCutoutMask">
+        <rect x="0" y="0" width="1600" height="900" fill="white" />
+        <ellipse
+          cx="1115"
+          cy="415"
+          rx="515"
+          ry="475"
+          transform="rotate(-9 1115 415)"
+          fill="black"
+        />
+      </mask>
+
+      {/* Clip path inside the window cutout for blinds */}
+      <clipPath id="focusWindowClip">
+        <ellipse
+          cx="1115"
+          cy="415"
+          rx="512"
+          ry="472"
+          transform="rotate(-9 1115 415)"
+        />
+      </clipPath>
+
+      {/* Blind slat metallic lavender gradient */}
+      <linearGradient id="focusBlindSlatGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stopColor="#8577b3" />
+        <stop offset="32%" stopColor="#655693" />
+        <stop offset="82%" stopColor="#46396b" />
+        <stop offset="100%" stopColor="#261e3e" />
+      </linearGradient>
+    </defs>
+
+    {/* Subtle sunlit atmospheric wash inside the window pane */}
+    <ellipse
+      cx="1115"
+      cy="415"
+      rx="512"
+      ry="472"
+      transform="rotate(-9 1115 415)"
+      fill="url(#focusWindowGlow)"
+    />
+
+    {/* Slanted Venetian Blinds clipped inside the window */}
+    <g clipPath="url(#focusWindowClip)" opacity={blindsOpacity}>
+      {/* Angled slats tilted ~8.5deg matching classic Squidward meme blinds */}
+      <g transform="rotate(8.5 1115 415)">
+        {[-45, 70, 185, 300, 415, 530, 645, 760, 875].map((yPos, idx) => (
+          <g key={yPos}>
+            {/* Soft drop shadow underneath slat */}
+            <rect
+              x="480"
+              y={yPos + 14}
+              width="1260"
+              height="11"
+              rx="2"
+              fill="rgba(22, 16, 40, 0.28)"
+            />
+            {/* Main Venetian blind slat */}
+            <rect
+              x="480"
+              y={yPos}
+              width="1260"
+              height="23"
+              rx="2"
+              fill="url(#focusBlindSlatGrad)"
+              stroke="#201836"
+              strokeWidth="3"
+            />
+            {/* Subtle sunlit top edge highlight */}
+            <line
+              x1="485"
+              y1={yPos + 3}
+              x2="1730"
+              y2={yPos + 3}
+              stroke={idx % 2 === 0 ? 'rgba(226, 232, 240, 0.34)' : 'rgba(199, 210, 254, 0.24)'}
+              strokeWidth="2"
+            />
+          </g>
+        ))}
+        {/* Thin vertical blind pull strings */}
+        <line
+          x1="825"
+          y1="-140"
+          x2="825"
+          y2="980"
+          stroke="rgba(32, 23, 56, 0.5)"
+          strokeWidth="3"
+        />
+        <line
+          x1="1380"
+          y1="-140"
+          x2="1380"
+          y2="980"
+          stroke="rgba(32, 23, 56, 0.45)"
+          strokeWidth="3"
+        />
+      </g>
+    </g>
+
+    {/* Maroon Indoor Wall with oval window cutout */}
+    <rect
+      x="0"
+      y="0"
+      width="1600"
+      height="900"
+      fill="url(#focusRoomWallGrad)"
+      mask="url(#focusWindowCutoutMask)"
+    />
+
+    {/* Subtle wall texture speckles / indoor shadow depth */}
+    <g mask="url(#focusWindowCutoutMask)" opacity="0.24">
+      <circle cx="145" cy="140" r="90" fill="#120508" />
+      <circle cx="380" cy="640" r="130" fill="#120508" />
+      <circle cx="95" cy="810" r="110" fill="#0d0406" />
+      <circle cx="485" cy="210" r="70" fill="#462027" />
+    </g>
+
+    {/* Wooden Window Trim & Inner Bevel */}
+    <ellipse
+      cx="1115"
+      cy="415"
+      rx="523"
+      ry="483"
+      transform="rotate(-9 1115 415)"
+      fill="none"
+      stroke="#4b292e"
+      strokeWidth="24"
+    />
+    <ellipse
+      cx="1115"
+      cy="415"
+      rx="513"
+      ry="473"
+      transform="rotate(-9 1115 415)"
+      fill="none"
+      stroke="#19090c"
+      strokeWidth="8"
+    />
+  </svg>
+));
+
 export const FocusWindowOverlay: React.FC<FocusWindowOverlayProps> = ({
   isOpen,
   locale,
@@ -194,18 +366,17 @@ export const FocusWindowOverlay: React.FC<FocusWindowOverlayProps> = ({
   const [studyElapsedSec, setStudyElapsedSec] = useState<number>(0);
 
   const spiritPreviewUrl = useMemo(
-    () => createCharacterPreviewDataUrl(characterId, false, 0),
-    [characterId]
+    () => (isOpen ? createCharacterPreviewDataUrl(characterId, false, 0) : ''),
+    [isOpen, characterId]
   );
 
-  const visibleCoStudiers = useMemo(
-    () =>
-      coStudiers.slice(0, CO_STUDIER_ROOM_SLOTS.length).map((buddy) => ({
-        ...buddy,
-        previewUrl: createCharacterPreviewDataUrl(buddy.characterId, false, 0),
-      })),
-    [coStudiers]
-  );
+  const visibleCoStudiers = useMemo(() => {
+    if (!isOpen) return [];
+    return coStudiers.slice(0, CO_STUDIER_ROOM_SLOTS.length).map((buddy) => ({
+      ...buddy,
+      previewUrl: createCharacterPreviewDataUrl(buddy.characterId, false, 0),
+    }));
+  }, [isOpen, coStudiers]);
 
   // Track elapsed focus duration for progressive Ki rim glow & tremor inside the room
   useEffect(() => {
@@ -216,8 +387,21 @@ export const FocusWindowOverlay: React.FC<FocusWindowOverlayProps> = ({
     const baseMs = localStudyingSince ?? Date.now();
     const tick = () => setStudyElapsedSec(Math.max(0, (Date.now() - baseMs) / 1000));
     tick();
-    const id = window.setInterval(tick, 1000);
-    return () => window.clearInterval(id);
+    const stopTicker = startVisibilityAwareInterval(tick, 1000);
+    const handleVisibility = () => {
+      if (typeof document !== 'undefined' && !document.hidden) {
+        tick();
+      }
+    };
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', handleVisibility);
+    }
+    return () => {
+      stopTicker();
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', handleVisibility);
+      }
+    };
   }, [isOpen, localStudyingSince]);
 
   // Escape key exits Focus Window cleanly and restores WASD/Space keyboard focus
@@ -307,173 +491,7 @@ export const FocusWindowOverlay: React.FC<FocusWindowOverlayProps> = ({
     >
       <style>{FOCUS_AURA_KEYFRAMES}</style>
       {/* LAYER 1 & 2: Full-Viewport Maroon Bedroom Wall + Tilted Oval Window Cutout + Slanted Blinds */}
-      <svg
-        viewBox="0 0 1600 900"
-        preserveAspectRatio="none"
-        aria-hidden="true"
-        style={{
-          position: 'absolute',
-          inset: 0,
-          width: '100%',
-          height: '100%',
-          pointerEvents: 'none',
-        }}
-      >
-        <defs>
-          {/* Bedroom interior dark maroon wall gradient */}
-          <radialGradient id="focusRoomWallGrad" cx="22%" cy="46%" r="72%">
-            <stop offset="0%" stopColor="#3b1c22" />
-            <stop offset="55%" stopColor="#261015" />
-            <stop offset="100%" stopColor="#14070a" />
-          </radialGradient>
-
-          {/* Subtle cool window daylight rim glow */}
-          <radialGradient id="focusWindowGlow" cx="68%" cy="48%" r="48%">
-            <stop offset="68%" stopColor="rgba(186, 230, 253, 0)" />
-            <stop offset="95%" stopColor="rgba(224, 242, 254, 0.14)" />
-            <stop offset="100%" stopColor="rgba(224, 242, 254, 0)" />
-          </radialGradient>
-
-          {/* Window opening mask: white = visible maroon wall, black = transparent window cutout */}
-          <mask id="focusWindowCutoutMask">
-            <rect x="0" y="0" width="1600" height="900" fill="white" />
-            <ellipse
-              cx="1115"
-              cy="415"
-              rx="515"
-              ry="475"
-              transform="rotate(-9 1115 415)"
-              fill="black"
-            />
-          </mask>
-
-          {/* Clip path inside the window cutout for blinds */}
-          <clipPath id="focusWindowClip">
-            <ellipse
-              cx="1115"
-              cy="415"
-              rx="512"
-              ry="472"
-              transform="rotate(-9 1115 415)"
-            />
-          </clipPath>
-
-          {/* Blind slat metallic lavender gradient */}
-          <linearGradient id="focusBlindSlatGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stopColor="#8577b3" />
-            <stop offset="32%" stopColor="#655693" />
-            <stop offset="82%" stopColor="#46396b" />
-            <stop offset="100%" stopColor="#261e3e" />
-          </linearGradient>
-        </defs>
-
-        {/* Subtle sunlit atmospheric wash inside the window pane */}
-        <ellipse
-          cx="1115"
-          cy="415"
-          rx="512"
-          ry="472"
-          transform="rotate(-9 1115 415)"
-          fill="url(#focusWindowGlow)"
-        />
-
-        {/* Slanted Venetian Blinds clipped inside the window */}
-        <g clipPath="url(#focusWindowClip)" opacity={blindsOpacity}>
-          {/* Angled slats tilted ~8.5deg matching classic Squidward meme blinds */}
-          <g transform="rotate(8.5 1115 415)">
-            {[-45, 70, 185, 300, 415, 530, 645, 760, 875].map((yPos, idx) => (
-              <g key={yPos}>
-                {/* Soft drop shadow underneath slat */}
-                <rect
-                  x="480"
-                  y={yPos + 14}
-                  width="1260"
-                  height="11"
-                  rx="2"
-                  fill="rgba(22, 16, 40, 0.28)"
-                />
-                {/* Main Venetian blind slat */}
-                <rect
-                  x="480"
-                  y={yPos}
-                  width="1260"
-                  height="23"
-                  rx="2"
-                  fill="url(#focusBlindSlatGrad)"
-                  stroke="#201836"
-                  strokeWidth="3"
-                />
-                {/* Subtle sunlit top edge highlight */}
-                <line
-                  x1="485"
-                  y1={yPos + 3}
-                  x2="1730"
-                  y2={yPos + 3}
-                  stroke={idx % 2 === 0 ? 'rgba(226, 232, 240, 0.34)' : 'rgba(199, 210, 254, 0.24)'}
-                  strokeWidth="2"
-                />
-              </g>
-            ))}
-            {/* Thin vertical blind pull strings */}
-            <line
-              x1="825"
-              y1="-140"
-              x2="825"
-              y2="980"
-              stroke="rgba(32, 23, 56, 0.5)"
-              strokeWidth="3"
-            />
-            <line
-              x1="1380"
-              y1="-140"
-              x2="1380"
-              y2="980"
-              stroke="rgba(32, 23, 56, 0.45)"
-              strokeWidth="3"
-            />
-          </g>
-        </g>
-
-        {/* Maroon Indoor Wall with oval window cutout */}
-        <rect
-          x="0"
-          y="0"
-          width="1600"
-          height="900"
-          fill="url(#focusRoomWallGrad)"
-          mask="url(#focusWindowCutoutMask)"
-        />
-
-        {/* Subtle wall texture speckles / indoor shadow depth */}
-        <g mask="url(#focusWindowCutoutMask)" opacity="0.24">
-          <circle cx="145" cy="140" r="90" fill="#120508" />
-          <circle cx="380" cy="640" r="130" fill="#120508" />
-          <circle cx="95" cy="810" r="110" fill="#0d0406" />
-          <circle cx="485" cy="210" r="70" fill="#462027" />
-        </g>
-
-        {/* Wooden Window Trim & Inner Bevel */}
-        <ellipse
-          cx="1115"
-          cy="415"
-          rx="523"
-          ry="483"
-          transform="rotate(-9 1115 415)"
-          fill="none"
-          stroke="#4b292e"
-          strokeWidth="24"
-        />
-        <ellipse
-          cx="1115"
-          cy="415"
-          rx="513"
-          ry="473"
-          transform="rotate(-9 1115 415)"
-          fill="none"
-          stroke="#19090c"
-          strokeWidth="8"
-        />
-      </svg>
+      <FocusWindowBackdropSvg blindsOpacity={blindsOpacity} />
 
       {/* LAYER 2.8: Co-Studiers inside the room behind you (layered depth, you stay on front layer) */}
       {visibleCoStudiers.map((buddy, idx) => {

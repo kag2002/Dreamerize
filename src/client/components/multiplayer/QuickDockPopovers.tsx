@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bot,
   Flame,
@@ -84,6 +84,82 @@ const preventSpaceClick = (e: React.KeyboardEvent<HTMLButtonElement>) => {
   if (e.key === ' ') e.preventDefault();
 };
 
+/** Memoized 50-emote grid so live room snapshot updates do not re-render emote cards. */
+const QuickEmotesGrid = React.memo<{
+  locale: Locale;
+  onPickEmote: (em: EmoteId) => void;
+}>(({ locale, onPickEmote }) => {
+  const t = ROOM_DICTIONARY[locale];
+  const emoteEntries = useMemo(
+    () =>
+      ACCESSORY_OPTIONS.emotes.map((em) => ({
+        id: em,
+        url: createPixelEmoteDataUrl(em, 0),
+        label: t.options.emotes[em],
+      })),
+    [t]
+  );
+
+  return (
+    <div
+      style={{
+        display: 'grid',
+        gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+        gap: '0.42rem',
+      }}
+    >
+      {emoteEntries.map((entry) => (
+        <button
+          key={entry.id}
+          type="button"
+          data-testid={`popover-emote-${entry.id}`}
+          onKeyDown={preventSpaceClick}
+          onClick={() => onPickEmote(entry.id)}
+          style={{
+            padding: '0.46rem 0.32rem',
+            borderRadius: '11px',
+            border: '1px solid rgba(148, 163, 184, 0.22)',
+            background: 'rgba(255, 255, 255, 0.05)',
+            color: '#f8fafc',
+            fontSize: '0.67rem',
+            fontWeight: 600,
+            cursor: 'pointer',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '0.26rem',
+            textAlign: 'center',
+            lineHeight: 1.15,
+          }}
+        >
+          <img
+            src={entry.url}
+            alt={entry.label}
+            style={{
+              width: 28,
+              height: 28,
+              imageRendering: 'pixelated',
+              objectFit: 'contain',
+              display: 'block',
+            }}
+          />
+          <span
+            style={{
+              maxWidth: '100%',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {entry.label}
+          </span>
+        </button>
+      ))}
+    </div>
+  );
+});
+
 export const QuickDockPopovers: React.FC<QuickDockPopoversProps> = ({
   activeTab,
   locale,
@@ -130,6 +206,16 @@ export const QuickDockPopovers: React.FC<QuickDockPopoversProps> = ({
     snapshot.votingZone.agreeLabel,
     snapshot.votingZone.disagreeLabel,
   ]);
+
+  const handlePickEmote = useCallback(
+    (em: EmoteId) => {
+      onSendEmote(em);
+      (document.activeElement as HTMLElement | null)?.blur();
+      onClosePopover();
+      onReturnFocus();
+    },
+    [onSendEmote, onClosePopover, onReturnFocus]
+  );
 
   if (!activeTab) return null;
 
@@ -241,67 +327,9 @@ export const QuickDockPopovers: React.FC<QuickDockPopoversProps> = ({
         </button>
       </div>
 
-      {/* EMOTES (12 Custom Pixel Art Emotes Grid) */}
+      {/* EMOTES (50 Custom Pixel Art Emotes Grid) */}
       {activeTab === 'emotes' && (
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
-            gap: '0.42rem',
-          }}
-        >
-          {ACCESSORY_OPTIONS.emotes.map((em) => (
-            <button
-              key={em}
-              type="button"
-              data-testid={`popover-emote-${em}`}
-              onKeyDown={preventSpaceClick}
-              onClick={() => {
-                onSendEmote(em);
-                finishAction(true);
-              }}
-              style={{
-                padding: '0.46rem 0.32rem',
-                borderRadius: '11px',
-                border: '1px solid rgba(148, 163, 184, 0.22)',
-                background: 'rgba(255, 255, 255, 0.05)',
-                color: '#f8fafc',
-                fontSize: '0.67rem',
-                fontWeight: 600,
-                cursor: 'pointer',
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '0.26rem',
-                textAlign: 'center',
-                lineHeight: 1.15,
-              }}
-            >
-              <img
-                src={createPixelEmoteDataUrl(em, 0)}
-                alt={t.options.emotes[em]}
-                style={{
-                  width: 28,
-                  height: 28,
-                  imageRendering: 'pixelated',
-                  objectFit: 'contain',
-                  display: 'block',
-                }}
-              />
-              <span
-                style={{
-                  maxWidth: '100%',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                {t.options.emotes[em]}
-              </span>
-            </button>
-          ))}
-        </div>
+        <QuickEmotesGrid locale={locale} onPickEmote={handlePickEmote} />
       )}
 
       {/* ACCESSORIES / GEAR */}

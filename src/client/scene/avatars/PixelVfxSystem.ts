@@ -9,6 +9,7 @@ import {
 import { createMicroEventTexture, createStickerTexture } from './PixelSpriteBakery';
 import { ParticleGlyph, VfxEmitterApi } from './vfxTypes';
 import { triggerVfxBatch1 } from './packs/vfxBatch1';
+import { triggerVfxBatch2 } from './packs/vfxBatch2';
 
 interface PooledParticle {
   mesh: THREE.Mesh;
@@ -637,6 +638,9 @@ export class PixelVfxSystem implements VfxEmitterApi {
     const z = pos.z;
 
     if (triggerVfxBatch1(type, x, y, z, pos.y, facing, this)) {
+      return;
+    }
+    if (triggerVfxBatch2(type, x, y, z, pos.y, facing, this)) {
       return;
     }
 

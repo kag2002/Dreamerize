@@ -84,6 +84,11 @@ const VFX_ACCENTS: Record<SignatureVfxType, string> = {
   nyan_rainbow_trail: '#ec4899',
   banana_tear_splash: '#fde047',
   void_ember_vortex: '#a855f7',
+  popcat_bubbles: '#fb7185',
+  tea_steam_chill: '#4ade80',
+  bamboo_leaves: '#22c55e',
+  jade_lotus_ripple: '#34d399',
+  ecto_spirit_wisps: '#a5b4fc',
 };
 
 export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({

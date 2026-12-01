@@ -188,9 +188,23 @@ export class ProximityAudioEngine {
         break;
       case 'zen-meditate':
       case 'sit-chill':
+      case 'tea-zen':
         this.playSequence([
           { freq: 392, dur: 0.14, delay: 0, type: 'sine', gain: gain * 0.28, slideTo: 523.25 },
           { freq: 587.33, dur: 0.22, delay: 0.1, type: 'sine', gain: gain * 0.22 },
+        ]);
+        break;
+      case 'rocket-launch':
+        this.playSequence([
+          { freq: 220, dur: 0.14, delay: 0, type: 'sawtooth', gain: gain * 0.24, slideTo: 659.25 },
+          { freq: 659.25, dur: 0.18, delay: 0.12, type: 'triangle', gain: gain * 0.28, slideTo: 1174.66 },
+        ]);
+        break;
+      case 'rock-out':
+        this.playSequence([
+          { freq: 329.63, dur: 0.06, delay: 0, type: 'square', gain: gain * 0.2 },
+          { freq: 440, dur: 0.06, delay: 0.06, type: 'square', gain: gain * 0.2 },
+          { freq: 659.25, dur: 0.1, delay: 0.12, type: 'triangle', gain: gain * 0.28 },
         ]);
         break;
       default:
@@ -323,6 +337,30 @@ export class ProximityAudioEngine {
         this.playSequence([
           { freq: 196, dur: 0.1, delay: 0, type: 'sawtooth', gain: gain * 0.22, slideTo: 329.63 },
           { freq: 587.33, dur: 0.14, delay: 0.08, type: 'triangle', gain: gain * 0.28 },
+        ]);
+        break;
+      case 'meo-popcat':
+        this.playSequence([
+          { freq: 392, dur: 0.045, delay: 0, type: 'sine', gain: gain * 0.34, slideTo: 783.99 },
+        ]);
+        break;
+      case 'ech-uong-tra':
+      case 'gau-truc-tre':
+        this.playSequence([
+          { freq: 349.23, dur: 0.08, delay: 0, type: 'sine', gain: gain * 0.3, slideTo: 440 },
+          { freq: 523.25, dur: 0.12, delay: 0.07, type: 'sine', gain: gain * 0.26 },
+        ]);
+        break;
+      case 'kim-quy-than':
+        this.playSequence([
+          { freq: 440, dur: 0.09, delay: 0, type: 'triangle', gain: gain * 0.3 },
+          { freq: 659.25, dur: 0.14, delay: 0.08, type: 'sine', gain: gain * 0.3 },
+        ]);
+        break;
+      case 'meo-bong-ma':
+        this.playSequence([
+          { freq: 659.25, dur: 0.09, delay: 0, type: 'sine', gain: gain * 0.28, slideTo: 987.77 },
+          { freq: 880, dur: 0.12, delay: 0.08, type: 'sine', gain: gain * 0.22, slideTo: 659.25 },
         ]);
         break;
       default:

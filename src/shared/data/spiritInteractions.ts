@@ -14,7 +14,8 @@ export type InteractionMotionKind =
   | 'bonk'
   | 'toast'
   | 'levitate'
-  | 'pop';
+  | 'pop'
+  | 'launch';
 
 export interface SpiritInteractionSpec {
   id: InteractionId;
@@ -137,6 +138,61 @@ export const SPIRIT_INTERACTIONS: SpiritInteractionSpec[] = [
     visualMotion: 'pop',
     accentColor: '#ec4899',
     autoEmote: 'laugh',
+  },
+  {
+    id: 'rock-out',
+    category: 'playful',
+    durationMs: 2400,
+    radius: 5.0,
+    vibeBonus: 2,
+    defaultVfx: 'bongo_notes',
+    visualMotion: 'cheer',
+    accentColor: '#f43f5e',
+    autoEmote: 'music',
+  },
+  {
+    id: 'gg-salute',
+    category: 'social',
+    durationMs: 2000,
+    radius: 5.0,
+    vibeBonus: 3,
+    defaultVfx: 'gold_coins',
+    visualMotion: 'wave',
+    accentColor: '#fbbf24',
+    autoEmote: 'gg',
+  },
+  {
+    id: 'ghost-boo',
+    category: 'playful',
+    durationMs: 1500,
+    radius: 4.2,
+    vibeBonus: 2,
+    defaultVfx: 'ecto_spirit_wisps',
+    visualMotion: 'pop',
+    accentColor: '#a5b4fc',
+    autoEmote: 'skull',
+  },
+  {
+    id: 'tea-zen',
+    category: 'zen',
+    durationMs: 3800,
+    radius: 0,
+    vibeBonus: 2,
+    defaultVfx: 'tea_steam_chill',
+    visualMotion: 'sit',
+    accentColor: '#34d399',
+    autoEmote: 'coffee',
+  },
+  {
+    id: 'rocket-launch',
+    category: 'playful',
+    durationMs: 1800,
+    radius: 0,
+    vibeBonus: 3,
+    defaultVfx: 'phoenix_flame',
+    visualMotion: 'launch',
+    accentColor: '#ef4444',
+    autoEmote: 'rocket',
   },
 ];
 

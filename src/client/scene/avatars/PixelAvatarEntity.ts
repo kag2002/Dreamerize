@@ -401,10 +401,17 @@ export class PixelAvatarEntity {
           stretchY *= 1.08;
           break;
         }
-        case 'sit-chill': {
+        case 'sit-chill':
+        case 'tea-zen': {
           stretchY *= 0.78;
           squashX *= 1.14;
           hopY -= 0.12;
+          break;
+        }
+        case 'rocket-launch': {
+          hopY += Math.sin(progress * Math.PI) * 1.45;
+          stretchY *= 1.16;
+          squashX *= 0.88;
           break;
         }
         case 'zen-meditate': {

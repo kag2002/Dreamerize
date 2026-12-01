@@ -11,7 +11,36 @@ export interface InteractionExecutionContext {
 
 const DEFAULT_INTERACTION_EMOTE_TTL_MS = 2600;
 const BONK_KNOCKBACK_SPEED = 6.5;
+const GHOST_BOO_KNOCKBACK_SPEED = 4.2;
+const GHOST_BOO_EMOTE_TTL_MS = 2400;
 const GROUP_INTERACTION_MAX_PARTNERS = 6;
+
+function applyTargetedKnockback(
+  actor: SpiritPlayerState,
+  target: SpiritPlayerState,
+  speed: number,
+  boopCooldownMs: number,
+  emoteId: EmoteId,
+  emoteTtlMs: number,
+  nowMs: number,
+  ctx: InteractionExecutionContext,
+): void {
+  const dx = target.pos[0] - actor.pos[0];
+  const dz = target.pos[2] - actor.pos[2];
+  const dist = Math.hypot(dx, dz);
+  const nx = dist > 0.001 ? dx / dist : actor.facing;
+  const nz = dist > 0.001 ? dz / dist : 0;
+
+  ctx.knockbackVel.set(target.id, [nx * speed, nz * speed]);
+  target.animState = 'boop';
+  target.boopCooldownUntil = nowMs + boopCooldownMs;
+  target.activeEmote = {
+    id: emoteId,
+    magnified: false,
+    expiresAt: nowMs + emoteTtlMs,
+    contagious: false,
+  };
+}
 
 function findNearbyPlayers(
   origin: SpiritPlayerState,
@@ -98,21 +127,36 @@ export function applySpiritInteraction(
     case 'bonk-tap': {
       const [nearest] = findNearbyPlayers(player, spec.radius, ctx.players);
       if (nearest) {
-        const dx = nearest.pos[0] - player.pos[0];
-        const dz = nearest.pos[2] - player.pos[2];
-        const dist = Math.hypot(dx, dz);
-        const nx = dist > 0.001 ? dx / dist : player.facing;
-        const nz = dist > 0.001 ? dz / dist : 0;
+        applyTargetedKnockback(
+          player,
+          nearest,
+          BONK_KNOCKBACK_SPEED,
+          900,
+          'bonk',
+          DEFAULT_INTERACTION_EMOTE_TTL_MS,
+          nowMs,
+          ctx,
+        );
+        partnerId = nearest.id;
+        player.activeInteraction.partnerId = partnerId;
+      }
+      ctx.bumpVibe(spec.vibeBonus);
+      break;
+    }
 
-        ctx.knockbackVel.set(nearest.id, [nx * BONK_KNOCKBACK_SPEED, nz * BONK_KNOCKBACK_SPEED]);
-        nearest.animState = 'boop';
-        nearest.boopCooldownUntil = nowMs + 900;
-        nearest.activeEmote = {
-          id: 'bonk',
-          magnified: false,
-          expiresAt: nowMs + DEFAULT_INTERACTION_EMOTE_TTL_MS,
-          contagious: false,
-        };
+    case 'ghost-boo': {
+      const [nearest] = findNearbyPlayers(player, spec.radius, ctx.players);
+      if (nearest) {
+        applyTargetedKnockback(
+          player,
+          nearest,
+          GHOST_BOO_KNOCKBACK_SPEED,
+          700,
+          'question',
+          GHOST_BOO_EMOTE_TTL_MS,
+          nowMs,
+          ctx,
+        );
         partnerId = nearest.id;
         player.activeInteraction.partnerId = partnerId;
       }
@@ -121,7 +165,9 @@ export function applySpiritInteraction(
     }
 
     case 'group-cheer':
-    case 'tea-toast': {
+    case 'tea-toast':
+    case 'gg-salute':
+    case 'rock-out': {
       const nearby = findNearbyPlayers(player, spec.radius, ctx.players).slice(
         0,
         GROUP_INTERACTION_MAX_PARTNERS,

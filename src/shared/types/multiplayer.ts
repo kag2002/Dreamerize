@@ -19,7 +19,12 @@ export type CharacterId =
   | 'doge-classic'
   | 'nyan-pop'
   | 'meo-khoc-chuoi'
-  | 'hac-long-nhi';
+  | 'hac-long-nhi'
+  | 'meo-popcat'
+  | 'ech-uong-tra'
+  | 'gau-truc-tre'
+  | 'kim-quy-than'
+  | 'meo-bong-ma';
 
 export type CharacterCategory = 'meme' | 'mythic' | 'animal' | 'elemental';
 
@@ -40,7 +45,12 @@ export type EmoteId =
   | 'stonks'
   | 'sparkle'
   | 'skull'
-  | 'boba';
+  | 'boba'
+  | 'gg'
+  | 'rip'
+  | 'rocket'
+  | 'music'
+  | 'popcorn';
 
 export type LocomotionMode = 'walk' | 'skateboard' | 'wheelchair' | 'cloud';
 
@@ -77,7 +87,12 @@ export type SignatureVfxType =
   | 'doge_wow_burst'
   | 'nyan_rainbow_trail'
   | 'banana_tear_splash'
-  | 'void_ember_vortex';
+  | 'void_ember_vortex'
+  | 'popcat_bubbles'
+  | 'tea_steam_chill'
+  | 'bamboo_leaves'
+  | 'jade_lotus_ripple'
+  | 'ecto_spirit_wisps';
 
 export type InteractionId =
   | 'wave-hi'
@@ -89,7 +104,12 @@ export type InteractionId =
   | 'bonk-tap'
   | 'tea-toast'
   | 'zen-meditate'
-  | 'confetti-pop';
+  | 'confetti-pop'
+  | 'rock-out'
+  | 'gg-salute'
+  | 'ghost-boo'
+  | 'tea-zen'
+  | 'rocket-launch';
 
 export type InteractionCategory = 'solo' | 'social' | 'playful' | 'zen';
 
@@ -303,6 +323,11 @@ export const CharacterIdSchema = z.enum([
   'nyan-pop',
   'meo-khoc-chuoi',
   'hac-long-nhi',
+  'meo-popcat',
+  'ech-uong-tra',
+  'gau-truc-tre',
+  'kim-quy-than',
+  'meo-bong-ma',
 ]);
 
 export const EmoteIdSchema = z.enum([
@@ -323,6 +348,11 @@ export const EmoteIdSchema = z.enum([
   'sparkle',
   'skull',
   'boba',
+  'gg',
+  'rip',
+  'rocket',
+  'music',
+  'popcorn',
 ]);
 
 export const SignatureVfxTypeSchema = z.enum([
@@ -343,6 +373,11 @@ export const SignatureVfxTypeSchema = z.enum([
   'nyan_rainbow_trail',
   'banana_tear_splash',
   'void_ember_vortex',
+  'popcat_bubbles',
+  'tea_steam_chill',
+  'bamboo_leaves',
+  'jade_lotus_ripple',
+  'ecto_spirit_wisps',
 ]);
 
 export const InteractionIdSchema = z.enum([
@@ -356,6 +391,11 @@ export const InteractionIdSchema = z.enum([
   'tea-toast',
   'zen-meditate',
   'confetti-pop',
+  'rock-out',
+  'gg-salute',
+  'ghost-boo',
+  'tea-zen',
+  'rocket-launch',
 ]);
 
 export const LocomotionModeSchema = z.enum(['walk', 'skateboard', 'wheelchair', 'cloud']);
@@ -522,6 +562,11 @@ export const ACCESSORY_OPTIONS = {
     'sparkle',
     'skull',
     'boba',
+    'gg',
+    'rip',
+    'rocket',
+    'music',
+    'popcorn',
   ] as const,
   vfx: [
     'question',
@@ -541,6 +586,11 @@ export const ACCESSORY_OPTIONS = {
     'nyan_rainbow_trail',
     'banana_tear_splash',
     'void_ember_vortex',
+    'popcat_bubbles',
+    'tea_steam_chill',
+    'bamboo_leaves',
+    'jade_lotus_ripple',
+    'ecto_spirit_wisps',
   ] as const,
   interactions: [
     'wave-hi',
@@ -553,5 +603,10 @@ export const ACCESSORY_OPTIONS = {
     'tea-toast',
     'zen-meditate',
     'confetti-pop',
+    'rock-out',
+    'gg-salute',
+    'ghost-boo',
+    'tea-zen',
+    'rocket-launch',
   ] as const,
 };

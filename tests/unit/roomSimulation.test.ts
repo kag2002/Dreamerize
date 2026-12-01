@@ -342,13 +342,24 @@ describe('RoomSimulation', () => {
     // Interaction expires cleanly after duration
     sim.step(0.05, now + 3000);
     expect(p1.activeInteraction).toBeNull();
+
+    // Batch 2 social gg-salute & playful ghost-boo
+    now += 4000;
+    sim.triggerInteraction('p1', 'gg-salute', now);
+    expect(p1.activeEmote?.id).toBe('gg');
+    expect(p2.activeEmote?.id).toBe('gg');
+
+    now += 3000;
+    sim.triggerInteraction('p1', 'ghost-boo', now);
+    expect(p2.animState).toBe('boop');
+    expect(p2.activeEmote?.id).toBe('question');
   });
 
-  it('maintains complete Batch 1 content counts, EN/VI i18n coverage, and zero Three/React imports in simulation', () => {
-    expect(PIXEL_CHARACTERS).toHaveLength(17);
-    expect(ACCESSORY_OPTIONS.emotes).toHaveLength(17);
-    expect(ACCESSORY_OPTIONS.vfx).toHaveLength(17);
-    expect(SPIRIT_INTERACTIONS).toHaveLength(10);
+  it('maintains complete Batch 2 content counts, EN/VI i18n coverage, and zero Three/React imports in simulation', () => {
+    expect(PIXEL_CHARACTERS).toHaveLength(22);
+    expect(ACCESSORY_OPTIONS.emotes).toHaveLength(22);
+    expect(ACCESSORY_OPTIONS.vfx).toHaveLength(22);
+    expect(SPIRIT_INTERACTIONS).toHaveLength(15);
 
     for (const c of PIXEL_CHARACTERS) {
       expect(ROOM_DICTIONARY.en.characters[c.id].name.length).toBeGreaterThan(0);

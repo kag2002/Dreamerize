@@ -178,7 +178,23 @@ export class RoomSimulation {
   private comboWindow = new Map<ComboKeywordType, ComboEntry[]>();
   private botMeta = new Map<string, BotMeta>();
   private readonly spatialGrid = new Map<number, SpiritPlayerState[]>();
+  private readonly tmpNewlyInfected: Array<{ player: SpiritPlayerState; emoteId: EmoteId }> = [];
+  private readonly tmpComboPlayerIds = new Set<string>();
   private pendingEvents: RoomEvent[] = [];
+
+  private pruneExpiredInPlace<T extends { expiresAt: number }>(items: T[], nowMs: number): void {
+    const len = items.length;
+    if (len === 0) return;
+    let write = 0;
+    for (let i = 0; i < len; i++) {
+      const item = items[i];
+      if (nowMs < item.expiresAt) {
+        if (write !== i) items[write] = item;
+        write += 1;
+      }
+    }
+    if (write !== len) items.length = write;
+  }
 
   private cellKey(cx: number, cz: number): number {
     return (cx + 32768) * 65536 + (cz + 32768);
@@ -826,8 +842,8 @@ export class RoomSimulation {
       }
     }
 
-    this.combineOffers = this.combineOffers.filter((o) => nowMs < o.expiresAt);
-    this.stickers = this.stickers.filter((s) => nowMs < s.expiresAt);
+    this.pruneExpiredInPlace(this.combineOffers, nowMs);
+    this.pruneExpiredInPlace(this.stickers, nowMs);
 
     // 2. Step bot movement + lift/gather everyone who is studying
     this.stepBots(clampedDt, nowMs);
@@ -1030,7 +1046,7 @@ export class RoomSimulation {
   }
 
   private stepKnockback(dtSec: number): void {
-    if (dtSec <= 0) return;
+    if (dtSec <= 0 || this.knockbackVel.size === 0) return;
     const damping = Math.exp(-7 * dtSec);
 
     for (const [id, vel] of this.knockbackVel.entries()) {
@@ -1163,7 +1179,8 @@ export class RoomSimulation {
   }
 
   private stepContagions(nowMs: number, events: RoomEvent[]): void {
-    const newlyInfected: Array<{ player: SpiritPlayerState; emoteId: EmoteId }> = [];
+    const newlyInfected = this.tmpNewlyInfected;
+    newlyInfected.length = 0;
 
     for (const player of this.players.values()) {
       const pending = player.pendingContagion;
@@ -1198,27 +1215,41 @@ export class RoomSimulation {
       }
     }
 
-    for (const item of newlyInfected) {
+    for (let i = 0; i < newlyInfected.length; i++) {
+      const item = newlyInfected[i];
       this.spreadContagionFrom(item.player, item.emoteId, nowMs);
     }
+    newlyInfected.length = 0;
   }
 
   private stepCombos(nowMs: number, events: RoomEvent[]): void {
+    if (this.comboWindow.size === 0) return;
     const cutoff = nowMs - COMBO_WINDOW_MS;
 
     for (const [comboKey, entries] of this.comboWindow.entries()) {
-      const fresh = entries.filter((e) => e.timestamp >= cutoff && this.players.has(e.playerId));
-      if (fresh.length === 0) {
+      let write = 0;
+      for (let i = 0; i < entries.length; i++) {
+        const entry = entries[i];
+        if (entry.timestamp >= cutoff && this.players.has(entry.playerId)) {
+          if (write !== i) entries[write] = entry;
+          write += 1;
+        }
+      }
+      if (write === 0) {
         this.comboWindow.delete(comboKey);
-      } else {
-        this.comboWindow.set(comboKey, fresh);
+      } else if (write !== entries.length) {
+        entries.length = write;
       }
     }
 
     if (nowMs < this.comboCooldownUntil) return;
 
+    const uniqueIds = this.tmpComboPlayerIds;
     for (const [comboKey, entries] of this.comboWindow.entries()) {
-      const uniqueIds = new Set(entries.map((e) => e.playerId));
+      uniqueIds.clear();
+      for (let i = 0; i < entries.length; i++) {
+        uniqueIds.add(entries[i].playerId);
+      }
       if (uniqueIds.size >= COMBO_MIN_PARTICIPANTS) {
         this.comboWindow.delete(comboKey);
         this.comboCooldownUntil = nowMs + COMBO_COOLDOWN_MS;
@@ -1248,9 +1279,11 @@ export class RoomSimulation {
           pos,
           timestamp: nowMs,
         });
+        uniqueIds.clear();
         break;
       }
     }
+    uniqueIds.clear();
   }
 
   private stepMicroEvent(dtSec: number, nowMs: number, events: RoomEvent[]): void {

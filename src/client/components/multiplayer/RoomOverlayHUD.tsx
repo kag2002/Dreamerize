@@ -319,6 +319,16 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
         return;
       }
 
+      if (e.key === 'Escape' && !discoveryOpen && (radialOpen || quickTrayOpen || activeDockTab !== null)) {
+        e.preventDefault();
+        setRadialOpen(false);
+        setRadialSelectedIndex(null);
+        setQuickTrayOpen(false);
+        setActiveDockTab(null);
+        onReturnFocus();
+        return;
+      }
+
       if (e.code === 'KeyG' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !discoveryOpen) {
         e.preventDefault();
         setRadialOpen(false);
@@ -370,7 +380,7 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
       window.removeEventListener('keyup', handleKeyUp);
       window.removeEventListener('blur', handleBlur);
     };
-  }, [discoveryOpen, radialOpen, onReturnFocus, triggerPinnedSlot]);
+  }, [discoveryOpen, radialOpen, quickTrayOpen, activeDockTab, onReturnFocus, triggerPinnedSlot]);
 
   const localPlayer = useMemo(
     () => snapshot.players.find((p) => p.id === localPlayerId),
@@ -468,6 +478,8 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
   };
 
   const toggleTab = (tab: Exclude<DockPopoverTab, null>) => {
+    setQuickTrayOpen(false);
+    setDiscoveryOpen(false);
     setActiveDockTab((prev) => (prev === tab ? null : tab));
   };
 

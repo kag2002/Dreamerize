@@ -411,6 +411,9 @@ export class LanternNightScene implements ISpace {
   private southPagodaLotusReflMat: THREE.ShaderMaterial | null = null;
   private upperZenithSilkMat: THREE.ShaderMaterial | null = null;
   private upperZenithSilkReflMat: THREE.ShaderMaterial | null = null;
+  private bargeChannelRippleMat: THREE.ShaderMaterial | null = null;
+  private innerLagoonSilkMat: THREE.ShaderMaterial | null = null;
+  private innerLagoonSilkReflMat: THREE.ShaderMaterial | null = null;
   private ceremonialBargePair: Array<{ group: THREE.Group; baseX: number; baseZ: number; phase: number }> = [];
   private crescentHoaDangMat: THREE.ShaderMaterial | null = null;
   private crescentHoaDangReflMat: THREE.ShaderMaterial | null = null;
@@ -698,6 +701,9 @@ export class LanternNightScene implements ISpace {
     this.buildFloatingLotusLanternBargePair();
     this.buildSouthPagodaLotusRing();
     this.buildUpperZenithSilkLanterns();
+    this.buildSouthPagodaLanternCorridor();
+    this.buildBargeChannelConcentricRipples();
+    this.buildInnerLagoonSilkLanterns();
     this.buildSubmergedCrescentReflection();
 
     // 4. HDR Cinematic Post-Processing (velvety golden lantern bloom on pitch-black ink void)
@@ -7756,6 +7762,165 @@ export class LanternNightScene implements ISpace {
   }
 
   /**
+   * Wave 44: Southern Ceremonial Water Lantern Corridor ("Hàng Trụ Đèn Soi Bóng Đường Nam")
+   * 8 dark-lacquer timber & brass water lantern posts lining the approach between
+   * SouthCeremonialBridge (z = 40) and SouthSanctuaryLanternPagoda (z = 56), with vertical reflections.
+   */
+  private buildSouthPagodaLanternCorridor(): void {
+    const group = new THREE.Group();
+    group.name = 'SouthPagodaLanternCorridor';
+
+    const darkWoodMat = new THREE.MeshStandardMaterial({ color: '#0f0906', roughness: 0.92 });
+    const brassMat = new THREE.MeshStandardMaterial({ color: '#a86e22', roughness: 0.38, metalness: 0.78 });
+    const glowMat = new THREE.MeshBasicMaterial({ color: '#ffb542' });
+    const reflMat = new THREE.MeshBasicMaterial({
+      color: '#ff7d18',
+      transparent: true,
+      opacity: 0.44,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+
+    const postGeo = new THREE.CylinderGeometry(0.08, 0.10, 2.25, 6);
+    const orbGeo = new THREE.CylinderGeometry(0.15, 0.12, 0.36, 7);
+    const capGeo = new THREE.ConeGeometry(0.22, 0.16, 7);
+
+    const zPositions = [43.5, 47.0, 50.5, 53.5];
+    for (const pz of zPositions) {
+      for (const side of [-1, 1]) {
+        const px = side * 4.4;
+
+        const post = new THREE.Mesh(postGeo, darkWoodMat);
+        post.position.set(px, 1.05, pz);
+        group.add(post);
+
+        const orb = new THREE.Mesh(orbGeo, glowMat);
+        orb.position.set(px, 2.22, pz);
+        group.add(orb);
+
+        const cap = new THREE.Mesh(capGeo, brassMat);
+        cap.position.set(px, 2.48, pz);
+        group.add(cap);
+
+        const refl = new THREE.Mesh(orbGeo, reflMat);
+        refl.position.set(px, -2.32, pz);
+        refl.scale.set(1.16, 2.1, 1.16);
+        refl.renderOrder = 1;
+        group.add(refl);
+      }
+    }
+
+    this.scene.add(group);
+  }
+
+  /**
+   * Wave 44: 14 Concentric Golden Ripple Rings pulsing along the East & West ceremonial barge
+   * channels (x = ±26, z = -46..-34) and southern corridor approaches.
+   */
+  private buildBargeChannelConcentricRipples(): void {
+    const count = 14;
+    const rng = mulberry32(44441102);
+    const basePosArr = new Float32Array(count * 4);
+    const paramsArr = new Float32Array(count * 4);
+
+    const anchors: Array<[number, number, number]> = [
+      [-26.0, -45.0, 1.55],
+      [-26.0, -40.0, 1.75],
+      [-26.0, -35.0, 1.55],
+      [-21.5, -40.0, 1.35],
+      [-30.5, -40.0, 1.35],
+      [26.0, -45.0, 1.55],
+      [26.0, -40.0, 1.75],
+      [26.0, -35.0, 1.55],
+      [21.5, -40.0, 1.35],
+      [30.5, -40.0, 1.35],
+      [-4.4, 47.0, 1.25],
+      [4.4, 47.0, 1.25],
+      [-4.4, 52.0, 1.25],
+      [4.4, 52.0, 1.25]
+    ];
+
+    for (let i = 0; i < count; i++) {
+      const [ax, az, sc] = anchors[i];
+      basePosArr[i * 4 + 0] = ax;
+      basePosArr[i * 4 + 1] = 0.04;
+      basePosArr[i * 4 + 2] = az;
+      basePosArr[i * 4 + 3] = 0.0;
+
+      paramsArr[i * 4 + 0] = rng() * Math.PI * 2;
+      paramsArr[i * 4 + 1] = sc;
+      paramsArr[i * 4 + 2] = rng();
+      paramsArr[i * 4 + 3] = rng() * Math.PI * 2;
+    }
+
+    const quad = new THREE.PlaneGeometry(1, 1);
+    quad.rotateX(-Math.PI / 2);
+    quad.setAttribute('aBasePos', new THREE.InstancedBufferAttribute(basePosArr, 4));
+    quad.setAttribute('aParams', new THREE.InstancedBufferAttribute(paramsArr, 4));
+    this.bargeChannelRippleMat = createHoaDangRippleMaterial();
+    const inst = new THREE.InstancedMesh(quad, this.bargeChannelRippleMat, count);
+    inst.name = 'BargeChannelConcentricRipples';
+    const identity = new THREE.Matrix4();
+    for (let i = 0; i < count; i++) inst.setMatrixAt(i, identity);
+    inst.instanceMatrix.needsUpdate = true;
+    inst.frustumCulled = false;
+    inst.renderOrder = 3;
+    this.scene.add(inst);
+  }
+
+  /**
+   * Wave 44: 48 Intimate Mid-Low Inner-Lagoon Golden Silk Sky Lanterns (x = -24..+24, z = -34..-4, y = 4..34m)
+   * + 48 Vertical Water Reflections enriching the primary foreground-to-midground sightline.
+   */
+  private buildInnerLagoonSilkLanterns(): void {
+    const count = 48;
+    const rng = mulberry32(44442026);
+    const baseGeo = createSkyLanternGeometry();
+    const basePosArr = new Float32Array(count * 4);
+    const paramsArr = new Float32Array(count * 4);
+    const tintArr = new Float32Array(count);
+
+    for (let i = 0; i < count; i++) {
+      const t = (i / (count - 1)) * 2 - 1;
+      basePosArr[i * 4 + 0] = t * 24 + (rng() - 0.5) * 4.5;
+      basePosArr[i * 4 + 1] = 4 + rng() * 30;
+      basePosArr[i * 4 + 2] = -4 - rng() * 30;
+      basePosArr[i * 4 + 3] = 36 + rng() * 18;
+
+      paramsArr[i * 4 + 0] = rng() * Math.PI * 2;
+      paramsArr[i * 4 + 1] = 0.52 + rng() * 0.48;
+      paramsArr[i * 4 + 2] = 0.72 + rng() * 1.15;
+      paramsArr[i * 4 + 3] = 0.76 + rng() * 0.42;
+      tintArr[i] = rng();
+    }
+
+    const identity = new THREE.Matrix4();
+    const makeInner = (isReflection: boolean): THREE.InstancedMesh => {
+      const g = baseGeo.clone();
+      g.setAttribute('aBasePos', new THREE.InstancedBufferAttribute(basePosArr, 4));
+      g.setAttribute('aParams', new THREE.InstancedBufferAttribute(paramsArr, 4));
+      g.setAttribute('aTint', new THREE.InstancedBufferAttribute(tintArr, 1));
+      const mat = createSkyLanternMaterial(isReflection);
+      if (isReflection) {
+        this.innerLagoonSilkReflMat = mat;
+      } else {
+        this.innerLagoonSilkMat = mat;
+      }
+      const inst = new THREE.InstancedMesh(g, mat, count);
+      inst.name = isReflection ? 'InnerLagoonSilkLanternRefls' : 'InnerLagoonSilkLanterns';
+      for (let i = 0; i < count; i++) inst.setMatrixAt(i, identity);
+      inst.instanceMatrix.needsUpdate = true;
+      inst.frustumCulled = false;
+      inst.renderOrder = isReflection ? 1 : 3;
+      return inst;
+    };
+
+    this.scene.add(makeInner(true));
+    this.scene.add(makeInner(false));
+    baseGeo.dispose();
+  }
+
+  /**
    * Wave 41: Southern Ceremonial Wooden Lantern Bridge ("Cầu Gỗ Soi Đèn Phía Nam") at (0, 0, 40)
    * Low-arched dark-lacquer timber footbridge spanning the southern sanctuary channel,
    * lined with 8 warm amber rail lanterns + 8 stretched vertical water reflections.
@@ -8242,6 +8407,9 @@ export class LanternNightScene implements ISpace {
     if (this.southPagodaLotusReflMat) this.southPagodaLotusReflMat.uniforms.uTime.value = elapsedTime;
     if (this.upperZenithSilkMat) this.upperZenithSilkMat.uniforms.uTime.value = elapsedTime;
     if (this.upperZenithSilkReflMat) this.upperZenithSilkReflMat.uniforms.uTime.value = elapsedTime;
+    if (this.bargeChannelRippleMat) this.bargeChannelRippleMat.uniforms.uTime.value = elapsedTime;
+    if (this.innerLagoonSilkMat) this.innerLagoonSilkMat.uniforms.uTime.value = elapsedTime;
+    if (this.innerLagoonSilkReflMat) this.innerLagoonSilkReflMat.uniforms.uTime.value = elapsedTime;
 
     for (const cb of this.ceremonialBargePair) {
       const ang = elapsedTime * 0.042 + cb.phase;
@@ -8765,6 +8933,15 @@ export class LanternNightScene implements ISpace {
       this.upperZenithSilkReflMat.uniforms.uBassEnergy.value = safeBass;
       this.upperZenithSilkReflMat.uniforms.uMidEnergy.value = safeMid;
     }
+    if (this.bargeChannelRippleMat) this.bargeChannelRippleMat.uniforms.uBassEnergy.value = safeBass;
+    if (this.innerLagoonSilkMat) {
+      this.innerLagoonSilkMat.uniforms.uBassEnergy.value = safeBass;
+      this.innerLagoonSilkMat.uniforms.uMidEnergy.value = safeMid;
+    }
+    if (this.innerLagoonSilkReflMat) {
+      this.innerLagoonSilkReflMat.uniforms.uBassEnergy.value = safeBass;
+      this.innerLagoonSilkReflMat.uniforms.uMidEnergy.value = safeMid;
+    }
   }
 
   public updateConfig(newConfig: Partial<SpaceConfig>): void {
@@ -8834,6 +9011,8 @@ export class LanternNightScene implements ISpace {
       if (this.deepHorizonLanternReflMat) this.deepHorizonLanternReflMat.uniforms.uWindStrength.value = wStr;
       if (this.upperZenithSilkMat) this.upperZenithSilkMat.uniforms.uWindStrength.value = wStr;
       if (this.upperZenithSilkReflMat) this.upperZenithSilkReflMat.uniforms.uWindStrength.value = wStr;
+      if (this.innerLagoonSilkMat) this.innerLagoonSilkMat.uniforms.uWindStrength.value = wStr;
+      if (this.innerLagoonSilkReflMat) this.innerLagoonSilkReflMat.uniforms.uWindStrength.value = wStr;
     }
 
     if (this.onConfigUpdate) {
@@ -9111,6 +9290,9 @@ export class LanternNightScene implements ISpace {
     this.southPagodaLotusReflMat = null;
     this.upperZenithSilkMat = null;
     this.upperZenithSilkReflMat = null;
+    this.bargeChannelRippleMat = null;
+    this.innerLagoonSilkMat = null;
+    this.innerLagoonSilkReflMat = null;
     this.ceremonialBargePair = [];
     this.westCorridorHoaDangMat = null;
     this.westCorridorHoaDangReflMat = null;

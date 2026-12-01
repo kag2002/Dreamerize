@@ -52,6 +52,26 @@ export const FloatingSpiritBubbles = React.forwardRef<
     new Map()
   );
   const seenIdsRef = useRef<Set<string>>(new Set());
+  const refCallbacksRef = useRef<Map<string, (el: HTMLDivElement | null) => void>>(new Map());
+  const getPlayerNodeRef = (playerId: string) => {
+    let cb = refCallbacksRef.current.get(playerId);
+    if (!cb) {
+      cb = (el: HTMLDivElement | null) => {
+        if (el) {
+          if (nodeRefs.current.get(playerId) !== el) {
+            lastStyleRef.current.delete(playerId);
+          }
+          nodeRefs.current.set(playerId, el);
+        } else {
+          nodeRefs.current.delete(playerId);
+          lastStyleRef.current.delete(playerId);
+          refCallbacksRef.current.delete(playerId);
+        }
+      };
+      refCallbacksRef.current.set(playerId, cb);
+    }
+    return cb;
+  };
   const [emoteFrame, setEmoteFrame] = useState<number>(0);
   const t = ROOM_DICTIONARY[locale];
 
@@ -65,6 +85,7 @@ export const FloatingSpiritBubbles = React.forwardRef<
       return;
     }
     const timerId = window.setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
       setEmoteFrame((prev) => (prev === 0 ? 1 : 0));
     }, 280);
     return () => window.clearInterval(timerId);
@@ -195,17 +216,7 @@ export const FloatingSpiritBubbles = React.forwardRef<
         return (
           <div
             key={player.id}
-            ref={(el) => {
-              if (el) {
-                if (nodeRefs.current.get(player.id) !== el) {
-                  lastStyleRef.current.delete(player.id);
-                }
-                nodeRefs.current.set(player.id, el);
-              } else {
-                nodeRefs.current.delete(player.id);
-                lastStyleRef.current.delete(player.id);
-              }
-            }}
+            ref={getPlayerNodeRef(player.id)}
             style={{
               position: 'absolute',
               left: 0,

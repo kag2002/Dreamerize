@@ -6,6 +6,7 @@ import {
   Play,
   Plus,
   RefreshCw,
+  Search,
   Sparkles,
   Users,
   X,
@@ -23,6 +24,7 @@ import type {
   RoomSummary,
 } from '../../../shared/types/multiplayer';
 import { createCharacterPreviewDataUrl } from '../../scene/avatars/PixelSpriteBakery';
+import { matchesDiscoveryQuery } from './discovery/discoveryPrefs';
 
 export interface RoomLobbyJoinPayload {
   mode: 'public' | 'private_create' | 'private_join';
@@ -67,12 +69,15 @@ export const RoomLobbyModal: React.FC<RoomLobbyModalProps> = ({
   onRefreshRooms,
 }) => {
   const t = ROOM_DICTIONARY[locale];
+  const enDict = ROOM_DICTIONARY.en;
+  const viDict = ROOM_DICTIONARY.vi;
   const [activeTab, setActiveTab] = useState<'public' | 'private'>('public');
   const [name, setName] = useState<string>(initialName || 'Spirit_Guest');
   const [role, setRole] = useState<PlayerRole>(initialRole);
   const [roomCodeInput, setRoomCodeInput] = useState<string>('');
   const [selectedCharId, setSelectedCharId] = useState<CharacterId>(initialCharacterId);
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('all');
+  const [spiritQuery, setSpiritQuery] = useState<string>('');
   const [previewAction, setPreviewAction] = useState<boolean>(false);
   const [frameIndex, setFrameIndex] = useState<number>(0);
 
@@ -98,9 +103,23 @@ export const RoomLobbyModal: React.FC<RoomLobbyModalProps> = ({
   }, [isOpen]);
 
   const filteredCharacters = useMemo(() => {
-    if (categoryFilter === 'all') return PIXEL_CHARACTERS;
-    return PIXEL_CHARACTERS.filter((c) => c.category === categoryFilter);
-  }, [categoryFilter]);
+    return PIXEL_CHARACTERS.filter((c) => {
+      if (categoryFilter !== 'all' && c.category !== categoryFilter) {
+        return false;
+      }
+      return matchesDiscoveryQuery(
+        spiritQuery,
+        c.id,
+        c.category,
+        enDict.characters[c.id].name,
+        enDict.characters[c.id].tagline,
+        enDict.characters[c.id].actionName,
+        viDict.characters[c.id].name,
+        viDict.characters[c.id].tagline,
+        viDict.characters[c.id].actionName
+      );
+    });
+  }, [categoryFilter, spiritQuery, enDict, viDict]);
 
   const previewUrl = useMemo(
     () => createCharacterPreviewDataUrl(selectedCharId, previewAction, frameIndex),
@@ -773,11 +792,11 @@ export const RoomLobbyModal: React.FC<RoomLobbyModalProps> = ({
             </div>
           </div>
 
-          {/* Right Column: 12-Character Pixel Grid + Category Filter */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.7rem' }}>
+          {/* Right Column: 58-Character Pixel Grid + Search + Category Filter */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.62rem' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.45rem' }}>
               <span style={{ fontSize: '0.82rem', fontWeight: 700, color: '#e2e8f0' }}>
-                {t.lobby.chooseSpirit}
+                {t.lobby.chooseSpirit} ({filteredCharacters.length})
               </span>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', flexWrap: 'wrap' }}>
                 {CATEGORIES.map((cat) => {
@@ -809,15 +828,74 @@ export const RoomLobbyModal: React.FC<RoomLobbyModalProps> = ({
 
             <div
               style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.4rem',
+                padding: '0.36rem 0.62rem',
+                borderRadius: '10px',
+                background: 'rgba(2, 6, 23, 0.65)',
+                border: '1px solid rgba(148, 163, 184, 0.22)',
+              }}
+            >
+              <Search size={13} color="#7dd3fc" />
+              <input
+                type="text"
+                data-testid="lobby-spirit-search"
+                value={spiritQuery}
+                onChange={(e) => setSpiritQuery(e.target.value)}
+                placeholder={t.discovery.searchPlaceholder}
+                style={{
+                  width: '100%',
+                  background: 'transparent',
+                  border: 'none',
+                  outline: 'none',
+                  color: '#f8fafc',
+                  fontSize: '0.76rem',
+                }}
+              />
+              {spiritQuery && (
+                <button
+                  type="button"
+                  aria-label="Clear search"
+                  onClick={() => setSpiritQuery('')}
+                  style={{
+                    border: 'none',
+                    background: 'transparent',
+                    color: '#94a3b8',
+                    cursor: 'pointer',
+                    padding: 0,
+                    display: 'inline-flex',
+                  }}
+                >
+                  <X size={13} />
+                </button>
+              )}
+            </div>
+
+            <div
+              style={{
                 display: 'grid',
                 gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
                 gap: '0.52rem',
-                maxHeight: '520px',
+                maxHeight: '480px',
                 overflowY: 'auto',
                 paddingRight: '0.25rem',
                 alignContent: 'start',
               }}
             >
+              {filteredCharacters.length === 0 ? (
+                <div
+                  style={{
+                    gridColumn: '1 / -1',
+                    padding: '2rem 1rem',
+                    textAlign: 'center',
+                    color: '#94a3b8',
+                    fontSize: '0.78rem',
+                  }}
+                >
+                  {t.discovery.emptyState}
+                </div>
+              ) : null}
               {filteredCharacters.map((charSpec) => {
                 const selected = charSpec.id === selectedCharId;
                 const charInfo = t.characters[charSpec.id];

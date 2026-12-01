@@ -1,0 +1,102 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import {
+  createInteractionPoseDelta,
+  evaluateInteractionChoreography,
+  resetInteractionPoseDelta,
+} from '../../src/client/scene/avatars/interactionChoreography';
+import { emitSignatureVfx } from '../../src/client/scene/avatars/packs/signatureVfxDispatcher';
+import type { VfxEmitterApi } from '../../src/client/scene/avatars/vfxTypes';
+import { SPIRIT_INTERACTIONS } from '../../src/shared/data/spiritInteractions';
+import { ACCESSORY_OPTIONS } from '../../src/shared/types/multiplayer';
+
+describe('1:1 Signature VFX Dispatcher & Interaction Choreography', () => {
+  it('emits particles or rings via emitSignatureVfx for all 58 VFX types', () => {
+    let particleCount = 0;
+    let ringCount = 0;
+
+    const spyApi: VfxEmitterApi = {
+      spawnParticleFlat: () => {
+        particleCount += 1;
+      },
+      spawnRingFlat: () => {
+        ringCount += 1;
+      },
+    };
+
+    for (const vfxId of ACCESSORY_OPTIONS.vfx) {
+      particleCount = 0;
+      ringCount = 0;
+      const handled = emitSignatureVfx(vfxId, 0, 1.2, 0, 0, 1, spyApi);
+      expect(handled).toBe(true);
+      expect(particleCount + ringCount).toBeGreaterThan(0);
+    }
+  });
+
+  it('evaluates finite, distinct body choreography across all 50 interactions', () => {
+    const out = createInteractionPoseDelta();
+    const samples = [0, 0.25, 0.5, 0.75, 1.0];
+
+    for (const spec of SPIRIT_INTERACTIONS) {
+      for (const p of samples) {
+        resetInteractionPoseDelta(out);
+        evaluateInteractionChoreography(spec.id, p, p * (spec.durationMs / 1000), out);
+        expect(Number.isFinite(out.offsetX)).toBe(true);
+        expect(Number.isFinite(out.offsetY)).toBe(true);
+        expect(Number.isFinite(out.squashX)).toBe(true);
+        expect(Number.isFinite(out.stretchY)).toBe(true);
+        expect(Number.isFinite(out.tiltZ)).toBe(true);
+        expect(Number.isFinite(out.tiltX)).toBe(true);
+        expect(out.squashX).toBeGreaterThan(0.1);
+        expect(out.stretchY).toBeGreaterThan(0.4);
+      }
+    }
+
+    // Backflip mid-air: center-pivoted, upside-down flip + high arc
+    evaluateInteractionChoreography('backflip', 0.5, 0.9, out);
+    expect(out.pivotCenter).toBe(true);
+    expect(out.offsetY).toBeGreaterThan(0.9);
+    expect(Math.abs(out.tiltZ)).toBeGreaterThan(2.5);
+
+    // Sit & chill: squashed cozy pose, calm frame mode
+    evaluateInteractionChoreography('sit-chill', 0.5, 1.2, out);
+    expect(out.stretchY).toBeLessThan(0.85);
+    expect(out.offsetY).toBeLessThan(0);
+    expect(out.frameMode).toBe('calm');
+
+    // Zen meditate: floating above ground gently in calm frame mode
+    evaluateInteractionChoreography('zen-meditate', 0.5, 1.5, out);
+    expect(out.offsetY).toBeGreaterThan(0.35);
+    expect(out.frameMode).toBe('calm');
+
+    // Corgi hip wiggle: distinct lateral sway
+    evaluateInteractionChoreography('corgi-shake', 0.35, 0.1, out);
+    expect(Math.abs(out.offsetX)).toBeGreaterThan(0.05);
+
+    // Marmot scream: tall dramatic stretch
+    evaluateInteractionChoreography('marmot-scream', 0.5, 1.0, out);
+    expect(out.stretchY).toBeGreaterThan(1.15);
+
+    // Royal crown bow: forward pitch bow
+    evaluateInteractionChoreography('crown-bow', 0.5, 1.0, out);
+    expect(out.tiltX).toBeGreaterThan(0.2);
+
+    // Rocket launch: high leap arc
+    evaluateInteractionChoreography('rocket-launch', 0.5, 1.0, out);
+    expect(out.offsetY).toBeGreaterThan(1.1);
+  });
+
+  it('keeps vfxCorePack, signatureVfxDispatcher, and interactionChoreography free of Three/React imports', () => {
+    const pureModules = [
+      'src/client/scene/avatars/packs/vfxCorePack.ts',
+      'src/client/scene/avatars/packs/signatureVfxDispatcher.ts',
+      'src/client/scene/avatars/interactionChoreography.ts',
+    ];
+    for (const rel of pureModules) {
+      const src = fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+      expect(src).not.toMatch(/from\s+['"]three['"]/);
+      expect(src).not.toMatch(/from\s+['"]react['"]/);
+    }
+  });
+});

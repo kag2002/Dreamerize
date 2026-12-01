@@ -2,8 +2,14 @@ import * as THREE from 'three';
 import { getLocomotionMountSpec } from '../../../shared/data/locomotionMounts';
 import {
   AvatarAnimState,
+  InteractionId,
   SpiritPlayerState,
 } from '../../../shared/types/multiplayer';
+import {
+  createInteractionPoseDelta,
+  evaluateInteractionChoreography,
+  resetInteractionPoseDelta,
+} from './interactionChoreography';
 import { createPixelAvatarTexture, PixelAnimFrame } from './PixelSpriteBakery';
 
 interface RemoteSample {
@@ -114,6 +120,14 @@ export class PixelAvatarEntity {
   private bounceImpulseTimer = 0;
   private currentFrame: PixelAnimFrame = 'idle0';
   private readonly remoteSamples: RemoteSample[] = [];
+  private readonly choreo = createInteractionPoseDelta();
+  private activeInteractionKey = '';
+  private activeInteractionStartMs = 0;
+  private localInteractionOverride: {
+    id: InteractionId;
+    startedAt: number;
+    expiresAt: number;
+  } | null = null;
   private disposed = false;
 
   constructor(
@@ -274,6 +288,31 @@ export class PixelAvatarEntity {
     this.bounceImpulseTimer = 0.36;
   }
 
+  /**
+   * Starts an immediate local interaction choreography override so local triggers
+   * begin at progress=0 with zero network roundtrip lag.
+   */
+  public startLocalInteraction(
+    interactionId: InteractionId,
+    durationMs: number,
+    nowMs = performance.now()
+  ): void {
+    this.localInteractionOverride = {
+      id: interactionId,
+      startedAt: nowMs,
+      expiresAt: nowMs + Math.max(400, durationMs),
+    };
+    this.activeInteractionKey = `local:${interactionId}:${nowMs}`;
+    this.activeInteractionStartMs = nowMs;
+  }
+
+  public getActiveInteractionId(nowMs = performance.now()): InteractionId | null {
+    if (this.localInteractionOverride && nowMs < this.localInteractionOverride.expiresAt) {
+      return this.localInteractionOverride.id;
+    }
+    return this.state.activeInteraction?.id ?? null;
+  }
+
   public getPosition(): THREE.Vector3 {
     return this.worldPos;
   }
@@ -380,12 +419,16 @@ export class PixelAvatarEntity {
     const popScale =
       p >= 1 ? 1 : 1 + c3 * Math.pow(p - 1, 3) + c1 * Math.pow(p - 1, 2);
 
-    // Squash & stretch animation state
+    // Squash & stretch + per-interaction choreography state
     let squashX = 1.0;
     let stretchY = 1.0;
     let hopY = 0;
+    let extraOffsetX = 0;
+    let extraOffsetZ = 0;
     let extraTiltZ = 0;
-    let spinSign = 1;
+    let extraTiltX = 0;
+    let spinSign: -1 | 1 = 1;
+    let pivotCenter = false;
 
     if (this.bounceImpulseTimer > 0) {
       this.bounceImpulseTimer = Math.max(0, this.bounceImpulseTimer - dt);
@@ -394,76 +437,60 @@ export class PixelAvatarEntity {
       squashX -= 0.16 * impulse;
     }
 
-    const activeInteraction = this.state.activeInteraction;
+    if (this.localInteractionOverride && nowMs >= this.localInteractionOverride.expiresAt) {
+      this.localInteractionOverride = null;
+    }
+
+    const activeInteraction =
+      this.localInteractionOverride ?? this.state.activeInteraction;
+    let hasInteractionChoreo = false;
+
     if (activeInteraction) {
-      const span = Math.max(1, activeInteraction.expiresAt - activeInteraction.startedAt);
-      const progress = Math.max(0, Math.min(1, (elapsedTime * 1000) % span / span));
-      switch (activeInteraction.id) {
-        case 'spin-twirl':
-        case 'pedro-spin':
-        case 'maxwell-loop':
-        case 'uiia-spin':
-        case 'corgi-shake': {
-          const spinWave = Math.cos(elapsedTime * 16.0);
-          spinSign = spinWave >= 0 ? 1 : -1;
-          squashX *= Math.max(0.28, Math.abs(spinWave));
-          hopY += Math.abs(Math.sin(elapsedTime * 8.0)) * 0.22;
-          break;
-        }
-        case 'backflip': {
-          hopY += Math.sin(progress * Math.PI) * 0.95;
-          extraTiltZ = -this.facing * progress * Math.PI * 2;
-          stretchY *= 1.08;
-          break;
-        }
-        case 'sit-chill':
-        case 'tea-zen':
-        case 'forest-nap':
-        case 'this-is-fine':
-        case 'grumpy-nope': {
-          stretchY *= 0.78;
-          squashX *= 1.14;
-          hopY -= 0.12;
-          break;
-        }
-        case 'rocket-launch':
-        case 'victory-jump':
-        case 'moo-chomp':
-        case 'goose-honk':
-        case 'marmot-scream':
-        case 'red-panda-boo':
-        case 'noot-noot':
-        case 'slime-bounce': {
-          hopY += Math.sin(progress * Math.PI) * 1.45;
-          stretchY *= 1.16;
-          squashX *= 0.88;
-          break;
-        }
-        case 'zen-meditate':
-        case 'ocean-float':
-        case 'moon-gaze':
-        case 'star-wish':
-        case 'aqua-blush': {
-          hopY += 0.42 + Math.sin(elapsedTime * 3.2) * 0.14;
-          stretchY *= 1.03;
-          break;
-        }
-        case 'bonk-tap': {
-          extraTiltZ = this.facing * Math.sin(elapsedTime * 22.0) * 0.22;
-          stretchY *= 0.92;
-          squashX *= 1.12;
-          break;
-        }
-        default: {
-          hopY += Math.abs(Math.sin(elapsedTime * 10.0)) * 0.18;
-          extraTiltZ = Math.sin(elapsedTime * 12.0) * 0.08;
-          break;
-        }
+      const nextKey = this.localInteractionOverride
+        ? `local:${this.localInteractionOverride.id}:${this.localInteractionOverride.startedAt}`
+        : `${activeInteraction.id}:${activeInteraction.startedAt}`;
+      if (nextKey !== this.activeInteractionKey) {
+        this.activeInteractionKey = nextKey;
+        this.activeInteractionStartMs = nowMs;
       }
+
+      const span = Math.max(1, activeInteraction.expiresAt - activeInteraction.startedAt);
+      const elapsedMs = Math.max(0, nowMs - this.activeInteractionStartMs);
+      const progress = THREE.MathUtils.clamp(elapsedMs / span, 0, 1);
+
+      resetInteractionPoseDelta(this.choreo);
+      evaluateInteractionChoreography(activeInteraction.id, progress, elapsedMs / 1000, this.choreo);
+      hasInteractionChoreo = true;
+
+      extraOffsetX = this.choreo.offsetX;
+      extraOffsetZ = this.choreo.offsetZ;
+      hopY += this.choreo.offsetY;
+      squashX *= this.choreo.squashX;
+      stretchY *= this.choreo.stretchY;
+      extraTiltZ += this.choreo.tiltZ;
+      extraTiltX += this.choreo.tiltX;
+      spinSign = this.choreo.spinSign;
+      pivotCenter = this.choreo.pivotCenter;
+    } else if (this.activeInteractionKey) {
+      this.activeInteractionKey = '';
     }
 
     let nextFrame: PixelAnimFrame;
-    if (this.animState === 'action' || this.animState === 'boop' || this.animState === 'contagion') {
+    if (hasInteractionChoreo) {
+      const stepPhase = Math.floor(elapsedTime * this.choreo.frameRateHz);
+      if (this.choreo.frameMode === 'calm') {
+        nextFrame = stepPhase % 2 === 0 ? 'idle0' : 'idle1';
+      } else if (this.choreo.frameMode === 'dance') {
+        const mod = stepPhase % 4;
+        nextFrame = mod === 0 ? 'walk0' : mod === 1 ? 'action0' : mod === 2 ? 'walk1' : 'action1';
+      } else if (this.choreo.frameMode === 'hop') {
+        nextFrame = this.choreo.offsetY > 0.25 ? 'action1' : stepPhase % 2 === 0 ? 'walk0' : 'action0';
+      } else if (this.choreo.frameMode === 'pose') {
+        nextFrame = stepPhase % 2 === 0 ? 'action0' : 'action1';
+      } else {
+        nextFrame = stepPhase % 2 === 0 ? 'action0' : 'action1';
+      }
+    } else if (this.animState === 'action' || this.animState === 'boop' || this.animState === 'contagion') {
       nextFrame = Math.floor(elapsedTime * 7.5) % 2 === 0 ? 'action0' : 'action1';
       hopY = Math.abs(Math.sin(elapsedTime * 12)) * 0.16;
     } else if (this.animState === 'jump') {
@@ -519,21 +546,39 @@ export class PixelAvatarEntity {
     this.rootGroup.position.set(this.worldPos.x, this.worldPos.y + hopY, this.worldPos.z);
     const dx = camera.position.x - this.worldPos.x;
     const dz = camera.position.z - this.worldPos.z;
-    this.spriteMesh.rotation.set(0, Math.atan2(dx, dz), aerialTilt + extraTiltZ, 'YXZ');
+    this.rootGroup.rotation.set(0, Math.atan2(dx, dz), 0);
+
+    const rollZ = aerialTilt + extraTiltZ * this.facing;
+    const scaleY = this.currentScale * stretchY * popScale;
+    let pivotOffsetX = 0;
+    let pivotOffsetY = 0;
+    if (pivotCenter) {
+      const halfH = 1.15 * scaleY;
+      pivotOffsetX = halfH * Math.sin(rollZ);
+      pivotOffsetY = halfH * (1 - Math.cos(rollZ));
+    }
+
+    this.spriteMesh.position.set(
+      extraOffsetX * this.facing + pivotOffsetX,
+      pivotOffsetY,
+      extraOffsetZ
+    );
+    this.spriteMesh.rotation.set(extraTiltX, 0, rollZ, 'YXZ');
     this.spriteMesh.scale.set(
       this.facing * spinSign * this.currentScale * squashX * popScale,
-      this.currentScale * stretchY * popScale,
+      scaleY,
       1
     );
 
-    // Contact shadow always grounded at groundY + 0.04, scaled smoothly by altitude
+    // Contact shadow always grounded at groundY + 0.04, scaled smoothly by altitude + visual hop
     if (this.rootGroup.visible) {
       const baseScale = this.currentScale;
-      const shadowScale = THREE.MathUtils.clamp(1.0 - altitude * 0.035, 0.32, 1.0) * baseScale;
+      const visualAlt = Math.max(0, altitude + hopY);
+      const shadowScale = THREE.MathUtils.clamp(1.0 - visualAlt * 0.04, 0.32, 1.08) * baseScale;
       this.shadowMesh.visible = true;
       this.shadowMesh.position.set(this.worldPos.x, groundY + 0.04, this.worldPos.z);
       this.shadowMesh.scale.setScalar(shadowScale);
-      this.shadowMat.opacity = THREE.MathUtils.clamp(0.36 - altitude * 0.012, 0.08, 0.36);
+      this.shadowMat.opacity = THREE.MathUtils.clamp(0.36 - visualAlt * 0.014, 0.08, 0.38);
 
       // Aura power-up glow ring
       const hasAura = this.state.powerUp?.type === 'aura';

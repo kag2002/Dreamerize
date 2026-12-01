@@ -71,6 +71,12 @@ export class AvatarManager {
   private manualFlightDisabledInAir = false;
   private lastLocomotion: LocomotionMode | null = null;
   private readonly remoteTrailAt = new Map<string, number>();
+  private readonly interactionVfxNextAt = new Map<string, number>();
+  private localSustainedVfx: {
+    type: SignatureVfxType;
+    expiresAt: number;
+    nextPulseAt: number;
+  } | null = null;
 
   // Keyboard state
   private inputBlocked = false;
@@ -368,25 +374,34 @@ export class AvatarManager {
     if (this.disposed || !this.localPlayerId) return;
     const now = performance.now();
     const spec = getInteractionById(interactionId);
-    this.localActionUntil = now + Math.min(spec.durationMs, 1100);
+    this.localActionUntil = now + spec.durationMs;
     this.localLastSignatureVfxAt = now;
     this.localAnimState = 'action';
+    this.localSustainedVfx = null;
 
     const localEntity = this.entities.get(this.localPlayerId);
     if (localEntity) {
       localEntity.triggerBounceImpulse();
+      localEntity.startLocalInteraction(interactionId, spec.durationMs, now);
     }
     this.vfxSystem.triggerSignatureVfx(spec.defaultVfx, this.localPos, this.localFacing);
+    this.interactionVfxNextAt.set(this.localPlayerId, now + 820);
     this.onLocalInteraction?.(interactionId);
   }
 
   public triggerLocalVfx(vfxType: SignatureVfxType): void {
     if (this.disposed || !this.localPlayerId) return;
+    const now = performance.now();
     const localEntity = this.entities.get(this.localPlayerId);
     if (localEntity) {
       localEntity.triggerBounceImpulse();
     }
     this.vfxSystem.triggerSignatureVfx(vfxType, this.localPos, this.localFacing);
+    this.localSustainedVfx = {
+      type: vfxType,
+      expiresAt: now + 6000,
+      nextPulseAt: now + 720,
+    };
   }
 
   public syncSnapshot(snapshot: RoomStateSnapshot, localPlayerId: string | null): void {
@@ -404,6 +419,7 @@ export class AvatarManager {
         entity.dispose();
         this.entities.delete(id);
         this.remoteTrailAt.delete(id);
+        this.interactionVfxNextAt.delete(id);
       }
     }
 
@@ -502,6 +518,7 @@ export class AvatarManager {
             if (actor) {
               actor.triggerBounceImpulse();
               this.vfxSystem.triggerSignatureVfx(ev.vfx, actor.getPosition(), actor.getPlayerState().facing);
+              this.interactionVfxNextAt.set(ev.playerId, performance.now() + 820);
             } else {
               this.tmpEventPos.set(ev.pos[0], ev.pos[1], ev.pos[2]);
               this.vfxSystem.triggerSignatureVfx(ev.vfx, this.tmpEventPos, 1);
@@ -757,8 +774,38 @@ export class AvatarManager {
 
     this.updateLocalKinematics(dt, nowMs);
 
+    if (this.localSustainedVfx) {
+      if (nowMs >= this.localSustainedVfx.expiresAt) {
+        this.localSustainedVfx = null;
+      } else if (nowMs >= this.localSustainedVfx.nextPulseAt) {
+        this.vfxSystem.triggerSignatureVfx(
+          this.localSustainedVfx.type,
+          this.localPos,
+          this.localFacing
+        );
+        this.localSustainedVfx.nextPulseAt = nowMs + 720;
+      }
+    }
+
     for (const entity of this.entities.values()) {
       entity.update(dt, elapsedTime, this.camera, this.groundHeightGetter, nowMs);
+
+      const activeInterId = entity.getActiveInteractionId(nowMs);
+      if (activeInterId) {
+        const nextVfxAt = this.interactionVfxNextAt.get(entity.playerId) ?? nowMs + 820;
+        if (!this.interactionVfxNextAt.has(entity.playerId)) {
+          this.interactionVfxNextAt.set(entity.playerId, nextVfxAt);
+        } else if (nowMs >= nextVfxAt) {
+          const interSpec = getInteractionById(activeInterId);
+          const pos = entity.isLocal ? this.localPos : entity.getPosition();
+          const facing = entity.isLocal ? this.localFacing : entity.getPlayerState().facing;
+          this.vfxSystem.triggerSignatureVfx(interSpec.defaultVfx, pos, facing);
+          this.interactionVfxNextAt.set(entity.playerId, nowMs + 820);
+        }
+      } else if (this.interactionVfxNextAt.has(entity.playerId)) {
+        this.interactionVfxNextAt.delete(entity.playerId);
+      }
+
       if (!entity.isLocal) {
         const pState = entity.getPlayerState();
         const rMode = pState.locomotion;
@@ -901,6 +948,8 @@ export class AvatarManager {
     }
     this.entities.clear();
     this.remoteTrailAt.clear();
+    this.interactionVfxNextAt.clear();
+    this.localSustainedVfx = null;
 
     this.vfxSystem.dispose();
     this.latestSnapshot = null;

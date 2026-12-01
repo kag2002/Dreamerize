@@ -6,9 +6,16 @@ import type {
   SignatureVfxType,
 } from '../../../../shared/types/multiplayer';
 import {
+  createInteractionPoseDelta,
+  evaluateInteractionChoreography,
+  resetInteractionPoseDelta,
+} from '../../../scene/avatars/interactionChoreography';
+import { emitSignatureVfx } from '../../../scene/avatars/packs/signatureVfxDispatcher';
+import {
   createCharacterPreviewDataUrl,
   createPixelEmoteDataUrl,
 } from '../../../scene/avatars/PixelSpriteBakery';
+import type { ParticleGlyph, VfxEmitterApi } from '../../../scene/avatars/vfxTypes';
 
 export type VfxPreviewPattern =
   | 'ring'
@@ -102,6 +109,128 @@ export interface LiveVfxInteractionPreviewProps {
 }
 
 const GRID = 58;
+const MAX_PREVIEW_PARTICLES = 96;
+const MAX_PREVIEW_RINGS = 12;
+const FLOOR_Y = 47;
+
+interface PreviewParticle {
+  active: boolean;
+  x: number;
+  y: number;
+  z: number;
+  vx: number;
+  vy: number;
+  vz: number;
+  gravity: number;
+  drag: number;
+  age: number;
+  ttl: number;
+  startScale: number;
+  endScale: number;
+  colorHex: string;
+  glyph: ParticleGlyph;
+}
+
+interface PreviewRing {
+  active: boolean;
+  x: number;
+  y: number;
+  z: number;
+  colorHex: string;
+  age: number;
+  ttl: number;
+  startRadius: number;
+  endRadius: number;
+  baseOpacity: number;
+}
+
+function toHexColor(color: number): string {
+  return `#${(color >>> 0).toString(16).padStart(6, '0')}`;
+}
+
+function drawGlyphPixel(
+  ctx: CanvasRenderingContext2D,
+  px: number,
+  py: number,
+  scaleFactor: number,
+  colorHex: string,
+  glyph: ParticleGlyph
+): void {
+  const rx = Math.round(px);
+  const ry = Math.round(py);
+  const big = scaleFactor >= 0.48;
+  ctx.fillStyle = colorHex;
+
+  switch (glyph) {
+    case 'heart': {
+      ctx.fillRect(rx - 1, ry - 1, 1, 1);
+      ctx.fillRect(rx + 1, ry - 1, 1, 1);
+      ctx.fillRect(rx - 1, ry, 3, 1);
+      ctx.fillRect(rx, ry + 1, 1, 1);
+      return;
+    }
+    case 'note': {
+      ctx.fillRect(rx, ry - 2, 1, 3);
+      ctx.fillRect(rx - 1, ry, 2, 2);
+      ctx.fillRect(rx + 1, ry - 2, 1, 1);
+      return;
+    }
+    case 'slash': {
+      ctx.fillRect(rx - 1, ry - 1, 2, 1);
+      ctx.fillRect(rx, ry, 2, 1);
+      if (big) ctx.fillRect(rx + 1, ry + 1, 1, 1);
+      return;
+    }
+    case 'drop': {
+      ctx.fillRect(rx, ry - 1, 1, 3);
+      if (big) ctx.fillRect(rx - 1, ry + 1, 2, 1);
+      return;
+    }
+    case 'flame': {
+      ctx.fillRect(rx - 1, ry, 2, 2);
+      ctx.fillRect(rx, ry - 1, 1, 2);
+      return;
+    }
+    case 'bubble': {
+      ctx.fillRect(rx - 1, ry - 1, 3, 3);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(rx - 1, ry - 1, 1, 1);
+      return;
+    }
+    case 'coin': {
+      ctx.fillRect(rx - 1, ry - 1, 3, 3);
+      ctx.fillStyle = '#fef9c3';
+      ctx.fillRect(rx, ry - 1, 1, 2);
+      return;
+    }
+    case 'petal': {
+      ctx.fillRect(rx - 1, ry, 2, 1);
+      ctx.fillRect(rx, ry + 1, 2, 1);
+      return;
+    }
+    case 'question': {
+      ctx.fillRect(rx - 1, ry - 2, 2, 1);
+      ctx.fillRect(rx, ry - 1, 1, 1);
+      ctx.fillRect(rx, ry + 1, 1, 1);
+      return;
+    }
+    case 'star':
+    case 'spark': {
+      if (big) {
+        ctx.fillRect(rx - 1, ry, 3, 1);
+        ctx.fillRect(rx, ry - 1, 1, 3);
+      } else {
+        ctx.fillRect(rx, ry, 2, 2);
+      }
+      return;
+    }
+    case 'pixel':
+    default: {
+      ctx.fillRect(rx, ry, big ? 2 : 1, big ? 2 : 1);
+      return;
+    }
+  }
+}
 
 export const LiveVfxInteractionPreview: React.FC<LiveVfxInteractionPreviewProps> = ({
   mode,
@@ -118,14 +247,14 @@ export const LiveVfxInteractionPreview: React.FC<LiveVfxInteractionPreviewProps>
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const style = VFX_PREVIEW_STYLES[vfxId] ?? {
+    const interSpec =
+      mode === 'interaction' && interactionId ? getInteractionById(interactionId) : null;
+    const activeVfxId = interSpec ? interSpec.defaultVfx : vfxId;
+    const style = VFX_PREVIEW_STYLES[activeVfxId] ?? {
       accent: '#38bdf8',
       secondary: '#f8fafc',
       pattern: 'burst',
     };
-    const interSpec = mode === 'interaction' && interactionId ? getInteractionById(interactionId) : null;
-    const accent = interSpec?.accentColor ?? style.accent;
-    const secondary = style.secondary;
 
     let cancelled = false;
     const loadImg = (url: string): HTMLImageElement | null => {
@@ -135,190 +264,265 @@ export const LiveVfxInteractionPreview: React.FC<LiveVfxInteractionPreviewProps>
       return img;
     };
 
-    const charImg0 = loadImg(createCharacterPreviewDataUrl(characterId, true, 0));
-    const charImg1 = loadImg(createCharacterPreviewDataUrl(characterId, true, 1));
+    const idleImg0 = loadImg(createCharacterPreviewDataUrl(characterId, false, 0));
+    const idleImg1 = loadImg(createCharacterPreviewDataUrl(characterId, false, 1));
+    const actionImg0 = loadImg(createCharacterPreviewDataUrl(characterId, true, 0));
+    const actionImg1 = loadImg(createCharacterPreviewDataUrl(characterId, true, 1));
     const emoteImg0 = interSpec?.autoEmote ? loadImg(createPixelEmoteDataUrl(interSpec.autoEmote, 0)) : null;
     const emoteImg1 = interSpec?.autoEmote ? loadImg(createPixelEmoteDataUrl(interSpec.autoEmote, 1)) : null;
 
-    let rafId = 0;
-    const startMs = performance.now();
+    // Lightweight fixed-size 2D pools implementing VfxEmitterApi for 1:1 preview parity
+    const particles: PreviewParticle[] = Array.from({ length: MAX_PREVIEW_PARTICLES }, () => ({
+      active: false,
+      x: 0,
+      y: 0,
+      z: 0,
+      vx: 0,
+      vy: 0,
+      vz: 0,
+      gravity: -4,
+      drag: 1,
+      age: 0,
+      ttl: 1,
+      startScale: 0.4,
+      endScale: 0.1,
+      colorHex: '#ffffff',
+      glyph: 'pixel',
+    }));
 
-    const drawPixelParticle = (px: number, py: number, color: string, kind: VfxPreviewPattern, idx: number) => {
-      const rx = Math.round(px);
-      const ry = Math.round(py);
-      ctx.fillStyle = color;
-      if (kind === 'hearts') {
-        ctx.fillRect(rx - 1, ry - 1, 1, 1);
-        ctx.fillRect(rx + 1, ry - 1, 1, 1);
-        ctx.fillRect(rx - 1, ry, 3, 1);
-        ctx.fillRect(rx, ry + 1, 1, 1);
-      } else if (kind === 'notes') {
-        ctx.fillRect(rx, ry - 2, 1, 3);
-        ctx.fillRect(rx - 1, ry, 2, 2);
-        ctx.fillRect(rx + 1, ry - 2, 1, 1);
-      } else if (kind === 'slash') {
-        ctx.fillRect(rx - 1, ry - 1, 2, 1);
-        ctx.fillRect(rx, ry, 2, 1);
-        ctx.fillRect(rx + 1, ry + 1, 1, 1);
-      } else if (kind === 'rain') {
-        ctx.fillRect(rx, ry - 1, 1, 3);
-      } else if (kind === 'flame') {
-        ctx.fillRect(rx - 1, ry, 2, 2);
-        ctx.fillRect(rx, ry - 1, 1, 2);
-      } else if (kind === 'bubbles') {
-        ctx.fillRect(rx - 1, ry - 1, 3, 3);
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(rx - 1, ry - 1, 1, 1);
-      } else if (idx % 3 === 0) {
-        ctx.fillRect(rx - 1, ry, 3, 1);
-        ctx.fillRect(rx, ry - 1, 1, 3);
-      } else {
-        ctx.fillRect(rx, ry, 2, 2);
-      }
+    const rings: PreviewRing[] = Array.from({ length: MAX_PREVIEW_RINGS }, () => ({
+      active: false,
+      x: 0,
+      y: 0,
+      z: 0,
+      colorHex: '#38bdf8',
+      age: 0,
+      ttl: 0.7,
+      startRadius: 0.4,
+      endRadius: 3.2,
+      baseOpacity: 0.85,
+    }));
+
+    const previewApi: VfxEmitterApi = {
+      spawnParticleFlat: (
+        x,
+        y,
+        z,
+        vx,
+        vy,
+        vz,
+        color,
+        glyph,
+        gravity,
+        drag,
+        ttl,
+        startScale,
+        endScale
+      ) => {
+        let slot: PreviewParticle | null = null;
+        let oldest = particles[0];
+        for (let i = 0; i < particles.length; i++) {
+          const p = particles[i];
+          if (!p.active) {
+            slot = p;
+            break;
+          }
+          if (p.age > oldest.age) oldest = p;
+        }
+        if (!slot) slot = oldest;
+        slot.active = true;
+        slot.x = x;
+        slot.y = y;
+        slot.z = z;
+        slot.vx = vx;
+        slot.vy = vy;
+        slot.vz = vz;
+        slot.gravity = gravity;
+        slot.drag = drag;
+        slot.age = 0;
+        slot.ttl = Math.max(0.2, ttl);
+        slot.startScale = startScale;
+        slot.endScale = endScale;
+        slot.colorHex = toHexColor(color);
+        slot.glyph = glyph;
+      },
+      spawnRingFlat: (x, y, z, color, ttl, startRadius, endRadius, baseOpacity) => {
+        let slot: PreviewRing | null = null;
+        let oldest = rings[0];
+        for (let i = 0; i < rings.length; i++) {
+          const r = rings[i];
+          if (!r.active) {
+            slot = r;
+            break;
+          }
+          if (r.age > oldest.age) oldest = r;
+        }
+        if (!slot) slot = oldest;
+        slot.active = true;
+        slot.x = x;
+        slot.y = y;
+        slot.z = z;
+        slot.colorHex = toHexColor(color);
+        slot.age = 0;
+        slot.ttl = Math.max(0.2, ttl);
+        slot.startRadius = startRadius;
+        slot.endRadius = endRadius;
+        slot.baseOpacity = baseOpacity;
+      },
     };
+
+    const choreo = createInteractionPoseDelta();
+    const startMs = performance.now();
+    let prevMs = startMs;
+    let nextBurstSec = 0;
+
+    let rafId = 0;
 
     const renderFrame = (nowMs: number) => {
       if (cancelled) return;
-      const t = (nowMs - startMs) / 1000;
-      const stepIdx = Math.floor(t * 3.8) % 2;
+      const dt = Math.min(0.05, Math.max(0, (nowMs - prevMs) / 1000));
+      prevMs = nowMs;
+      const elapsedSec = (nowMs - startMs) / 1000;
+
+      // Trigger true signature VFX periodically (mirrors sustained in-game aura)
+      if (elapsedSec >= nextBurstSec) {
+        emitSignatureVfx(activeVfxId, 0, 1.2, 0, 0, 1, previewApi);
+        nextBurstSec = elapsedSec + 0.85;
+      }
 
       ctx.imageSmoothingEnabled = false;
       ctx.clearRect(0, 0, GRID, GRID);
 
-      // Floor shockwave rings
-      const ringProgress = (t * 0.95) % 1;
-      const ringR = 6 + ringProgress * 19;
-      ctx.strokeStyle = accent;
-      ctx.globalAlpha = Math.max(0.1, (1 - ringProgress) * 0.85);
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.ellipse(GRID / 2, 47, ringR, ringR * 0.42, 0, 0, Math.PI * 2);
-      ctx.stroke();
+      // 1. Update & render true floor shockwave rings
+      for (let i = 0; i < rings.length; i++) {
+        const r = rings[i];
+        if (!r.active) continue;
+        r.age += dt;
+        if (r.age >= r.ttl) {
+          r.active = false;
+          continue;
+        }
+        const rt = r.age / r.ttl;
+        const eased = 1 - Math.pow(1 - rt, 2);
+        const radius = (r.startRadius + (r.endRadius - r.startRadius) * eased) * 5.6;
+        const cx = GRID / 2 + r.x * 11;
+        const cy = FLOOR_Y - r.y * 11 + r.z * 3.5;
 
-      const ring2Progress = (ringProgress + 0.5) % 1;
-      const ring2R = 5 + ring2Progress * 16;
-      ctx.strokeStyle = secondary;
-      ctx.globalAlpha = Math.max(0.1, (1 - ring2Progress) * 0.65);
-      ctx.beginPath();
-      ctx.ellipse(GRID / 2, 47, ring2R, ring2R * 0.38, 0, 0, Math.PI * 2);
-      ctx.stroke();
+        ctx.strokeStyle = r.colorHex;
+        ctx.globalAlpha = Math.max(0, r.baseOpacity * (1 - rt));
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, Math.max(2, radius), Math.max(1, radius * 0.4), 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
       ctx.globalAlpha = 1;
 
-      // Active character transform reflecting the real VFX or Interaction motion
-      let ox = 0;
-      let oy = 0;
-      let sx = 1;
-      let sy = 1;
-      let rot = 0;
-
+      // 2. Evaluate true interaction choreography or idle bounce for VFX tab
+      resetInteractionPoseDelta(choreo);
       if (interSpec) {
-        switch (interSpec.visualMotion) {
-          case 'spin':
-          case 'twirl': {
-            const wave = Math.cos(t * 7.5);
-            sx = (wave >= 0 ? 1 : -1) * Math.max(0.28, Math.abs(wave));
-            oy = -Math.abs(Math.sin(t * 5.0)) * 4;
-            break;
-          }
-          case 'flip': {
-            const p = (t * 0.85) % 1;
-            oy = -Math.sin(p * Math.PI) * 10;
-            rot = -p * Math.PI * 2;
-            break;
-          }
-          case 'launch':
-          case 'jump': {
-            oy = -Math.abs(Math.sin(t * 4.4)) * 9;
-            sy = 1.08;
-            break;
-          }
-          case 'levitate': {
-            oy = -5 - Math.sin(t * 3.0) * 2.5;
-            break;
-          }
-          case 'sit': {
-            sy = 0.84;
-            sx = 1.1;
-            oy = 2.5;
-            break;
-          }
-          case 'bonk': {
-            rot = Math.sin(t * 14) * 0.16;
-            sy = 0.92;
-            sx = 1.08;
-            break;
-          }
-          default: {
-            oy = -Math.abs(Math.sin(t * 6)) * 3;
-            ox = Math.sin(t * 5) * 1.5;
-            break;
-          }
-        }
+        const durSec = Math.max(0.8, interSpec.durationMs / 1000);
+        const progress = (elapsedSec % durSec) / durSec;
+        evaluateInteractionChoreography(interSpec.id, progress, elapsedSec, choreo);
       } else {
-        oy = -Math.abs(Math.sin(t * 5.2)) * 2.5;
+        choreo.offsetY = Math.abs(Math.sin(elapsedSec * 4.5)) * 0.16;
+        choreo.frameMode = 'dance';
+        choreo.frameRateHz = 3.8;
       }
 
-      const activeChar = stepIdx === 1 ? charImg1 : charImg0;
+      // Dynamic contact shadow matching visual altitude
+      const shadowShrink = Math.max(0.45, Math.min(1.12, 1 - choreo.offsetY * 0.28));
+      ctx.fillStyle = style.accent;
+      ctx.globalAlpha = Math.max(0.08, 0.24 - Math.max(0, choreo.offsetY) * 0.08);
+      ctx.beginPath();
+      ctx.ellipse(
+        GRID / 2 + choreo.offsetX * 10,
+        FLOOR_Y,
+        10 * shadowShrink,
+        3.2 * shadowShrink,
+        0,
+        0,
+        Math.PI * 2
+      );
+      ctx.fill();
+      ctx.globalAlpha = 1;
+
+      // 3. Draw active pixel character sprite with exact choreography transform
+      const frameStep = Math.floor(elapsedSec * choreo.frameRateHz) % 2;
+      let activeChar: HTMLImageElement | null;
+      if (choreo.frameMode === 'calm') {
+        activeChar = frameStep === 1 ? idleImg1 : idleImg0;
+      } else if (choreo.frameMode === 'hop') {
+        activeChar = choreo.offsetY > 0.22 ? actionImg1 : frameStep === 1 ? idleImg1 : actionImg0;
+      } else {
+        activeChar = frameStep === 1 ? actionImg1 : actionImg0;
+      }
+
       if (activeChar && activeChar.complete && activeChar.naturalWidth > 0) {
+        const ox = choreo.offsetX * 11;
+        const oy = -choreo.offsetY * 11;
+        const sx = choreo.squashX * choreo.spinSign;
+        const sy = choreo.stretchY;
+        const sprW = 34;
+        const sprH = 34;
+
         ctx.save();
-        ctx.translate(GRID / 2 + ox, 31 + oy);
-        if (rot !== 0) ctx.rotate(rot);
-        ctx.scale(sx, sy);
-        ctx.drawImage(activeChar, -17, -17, 34, 34);
+        if (choreo.pivotCenter) {
+          ctx.translate(GRID / 2 + ox, FLOOR_Y - sprH / 2 + oy);
+          if (choreo.tiltZ !== 0) ctx.rotate(choreo.tiltZ);
+          ctx.scale(sx, sy);
+          ctx.drawImage(activeChar, -sprW / 2, -sprH / 2, sprW, sprH);
+        } else {
+          // Rotate around feet just like PixelAvatarEntity
+          ctx.translate(GRID / 2 + ox, FLOOR_Y + oy);
+          if (choreo.tiltZ !== 0) ctx.rotate(choreo.tiltZ);
+          ctx.scale(sx, sy);
+          ctx.drawImage(activeChar, -sprW / 2, -sprH, sprW, sprH);
+        }
         ctx.restore();
       }
 
-      // Draw animated particles matched to VFX pattern
-      for (let i = 0; i < 16; i++) {
-        const phase = (t * 0.9 + i / 16) % 1;
-        const angle = (i / 16) * Math.PI * 2 + t * 2.6;
-        const pColor = i % 2 === 0 ? accent : secondary;
-        let px = GRID / 2;
-        let py = 30;
-
-        switch (style.pattern) {
-          case 'orbit':
-          case 'notes':
-            px = GRID / 2 + Math.cos(angle) * (15 + (i % 3) * 3);
-            py = 29 + Math.sin(angle) * 10 - (style.pattern === 'notes' ? phase * 10 : 0);
-            break;
-          case 'flame':
-            px = GRID / 2 + Math.cos(angle) * (13 - phase * 4);
-            py = 44 - phase * 24;
-            break;
-          case 'rain':
-            px = 10 + ((i * 11) % 38);
-            py = 8 + phase * 38;
-            break;
-          case 'bubbles':
-          case 'hearts':
-            px = GRID / 2 + Math.cos(i * 1.9 + t * 2.0) * 14;
-            py = 44 - phase * 30;
-            break;
-          case 'slash':
-            px = GRID / 2 - 12 + phase * 24 + (i % 3) * 3;
-            py = 20 + Math.sin(i * 1.4) * 10;
-            break;
-          case 'wave':
-          case 'ring':
-            px = GRID / 2 + Math.cos(angle) * (8 + phase * 16);
-            py = 40 + Math.sin(angle) * (4 + phase * 7);
-            break;
-          case 'burst':
-          default:
-            px = GRID / 2 + Math.cos(angle) * (5 + phase * 19);
-            py = 29 + Math.sin(angle) * (5 + phase * 14);
-            break;
+      // 4. Update & draw projected 3D particles from emitSignatureVfx
+      const dampDt = dt;
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
+        if (!p.active) continue;
+        p.age += dampDt;
+        if (p.age >= p.ttl) {
+          p.active = false;
+          continue;
         }
-        ctx.globalAlpha = Math.sin(phase * Math.PI);
-        drawPixelParticle(px, py, pColor, style.pattern, i);
+
+        const dragFactor = Math.exp(-p.drag * dampDt);
+        p.vx *= dragFactor;
+        p.vz *= dragFactor;
+        p.vy += p.gravity * dampDt;
+
+        p.x += p.vx * dampDt;
+        p.y += p.vy * dampDt;
+        p.z += p.vz * dampDt;
+        if (p.y < 0.04) {
+          p.y = 0.04;
+          p.vy = Math.max(0, -p.vy * 0.25);
+        }
+
+        const pt = p.age / p.ttl;
+        const scale = p.startScale + (p.endScale - p.startScale) * pt;
+        const alpha = pt > 0.65 ? Math.max(0, 1 - (pt - 0.65) / 0.35) : 1;
+        const px = GRID / 2 + p.x * 11;
+        const py = FLOOR_Y - p.y * 11.5 + p.z * 3.4;
+
+        if (px >= -2 && px <= GRID + 2 && py >= -2 && py <= GRID + 2) {
+          ctx.globalAlpha = alpha;
+          drawGlyphPixel(ctx, px, py, scale, p.colorHex, p.glyph);
+        }
       }
       ctx.globalAlpha = 1;
 
-      // Floating overhead 2-frame autoEmote for interactions
-      const activeEmote = stepIdx === 1 ? emoteImg1 : emoteImg0;
+      // 5. Floating overhead 2-frame autoEmote for interactions
+      const emoteStep = Math.floor(elapsedSec * 3.8) % 2;
+      const activeEmote = emoteStep === 1 ? emoteImg1 : emoteImg0;
       if (activeEmote && activeEmote.complete && activeEmote.naturalWidth > 0) {
-        const bob = Math.sin(t * 5) * 1.2;
+        const bob = Math.sin(elapsedSec * 5) * 1.2;
         ctx.drawImage(activeEmote, GRID / 2 - 7, Math.round(1 + bob), 14, 14);
       }
 

@@ -221,8 +221,14 @@ export class PixelVfxSystem implements VfxEmitterApi {
   private readonly votingSignMat: THREE.MeshBasicMaterial;
   private votingSignTex: THREE.CanvasTexture | null = null;
   private readonly votingDisposables: Array<{ dispose: () => void }> = [];
-  private lastVotingKey = '';
-  private lastVotingSignKey = '';
+  private lastVotingX100 = Number.NaN;
+  private lastVotingZ100 = Number.NaN;
+  private lastVotingR100 = Number.NaN;
+  private lastVotingQuestion = '';
+  private lastVotingAgreeLabel = '';
+  private lastVotingDisagreeLabel = '';
+  private lastVotingAgreeTotal = -1;
+  private lastVotingDisagreeTotal = -1;
 
   // Micro-Event Entity
   private readonly microGroup = new THREE.Group();
@@ -1183,6 +1189,7 @@ export class PixelVfxSystem implements VfxEmitterApi {
     if (serverTimeMs > 0) {
       this.serverClockOffsetMs = Date.now() - serverTimeMs;
     }
+    if (stickers.length === 0 && this.stickerMeshes.size === 0) return;
 
     this.activeStickerIds.clear();
     for (let i = 0; i < stickers.length; i++) {
@@ -1240,6 +1247,10 @@ export class PixelVfxSystem implements VfxEmitterApi {
         this.stickerMeshes.set(sticker.id, entry);
       } else {
         entry.expiresAt = sticker.expiresAt;
+        if (isPixelTextureDisposed(entry.material.map)) {
+          entry.material.map = createStickerTexture(sticker.stickerId);
+          entry.material.needsUpdate = true;
+        }
       }
     }
   }
@@ -1257,10 +1268,18 @@ export class PixelVfxSystem implements VfxEmitterApi {
 
     const [cx, cy, cz] = votingZone.center;
     const r = Math.max(1.5, votingZone.radius);
-    const key = `${cx.toFixed(2)},${cz.toFixed(2)},${r.toFixed(2)}`;
+    const cx100 = Math.round(cx * 100);
+    const cz100 = Math.round(cz * 100);
+    const r100 = Math.round(r * 100);
 
-    if (this.lastVotingKey !== key) {
-      this.lastVotingKey = key;
+    if (
+      cx100 !== this.lastVotingX100 ||
+      cz100 !== this.lastVotingZ100 ||
+      r100 !== this.lastVotingR100
+    ) {
+      this.lastVotingX100 = cx100;
+      this.lastVotingZ100 = cz100;
+      this.lastVotingR100 = r100;
       const gy = getGroundHeight(cx, cz);
       const baseGroundY = Number.isFinite(gy) ? gy : cy;
 
@@ -1283,10 +1302,19 @@ export class PixelVfxSystem implements VfxEmitterApi {
     const questionText = (votingZone.question || '').trim();
     const agreeText = (votingZone.agreeLabel || '').trim() || 'AGREE';
     const disagreeText = (votingZone.disagreeLabel || '').trim() || 'DISAGREE';
-    const signKey = `${questionText}|${agreeText}|${disagreeText}|${agreeTotal}|${disagreeTotal}`;
 
-    if (this.lastVotingSignKey !== signKey) {
-      this.lastVotingSignKey = signKey;
+    if (
+      questionText !== this.lastVotingQuestion ||
+      agreeText !== this.lastVotingAgreeLabel ||
+      disagreeText !== this.lastVotingDisagreeLabel ||
+      agreeTotal !== this.lastVotingAgreeTotal ||
+      disagreeTotal !== this.lastVotingDisagreeTotal
+    ) {
+      this.lastVotingQuestion = questionText;
+      this.lastVotingAgreeLabel = agreeText;
+      this.lastVotingDisagreeLabel = disagreeText;
+      this.lastVotingAgreeTotal = agreeTotal;
+      this.lastVotingDisagreeTotal = disagreeTotal;
       const nextTex = this.renderVotingSignTexture(
         questionText || 'LIVE VOTE',
         agreeText,
@@ -1593,6 +1621,11 @@ export class PixelVfxSystem implements VfxEmitterApi {
       d.dispose();
     }
     this.votingDisposables.length = 0;
+    this.lastVotingX100 = Number.NaN;
+    this.lastVotingZ100 = Number.NaN;
+    this.lastVotingR100 = Number.NaN;
+    this.lastVotingAgreeTotal = -1;
+    this.lastVotingDisagreeTotal = -1;
 
     this.microSpriteMat.dispose();
     this.microHaloMat.dispose();

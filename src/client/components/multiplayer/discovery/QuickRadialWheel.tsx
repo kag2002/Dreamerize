@@ -71,6 +71,27 @@ export const QuickRadialWheel: React.FC<QuickRadialWheelProps> = ({
           onSelectIndex(idx);
           onUiHover?.();
         }
+      } else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+        if (slots.length === 0) return;
+        e.preventDefault();
+        const next = prevIdxRef.current === null ? 0 : (prevIdxRef.current + 1) % slots.length;
+        prevIdxRef.current = next;
+        onSelectIndex(next);
+        onUiHover?.();
+      } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+        if (slots.length === 0) return;
+        e.preventDefault();
+        const prev =
+          prevIdxRef.current === null
+            ? slots.length - 1
+            : (prevIdxRef.current - 1 + slots.length) % slots.length;
+        prevIdxRef.current = prev;
+        onSelectIndex(prev);
+        onUiHover?.();
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        prevIdxRef.current = null;
+        onSelectIndex(null);
       }
     };
 
@@ -127,27 +148,32 @@ export const QuickRadialWheel: React.FC<QuickRadialWheelProps> = ({
             left: '50%',
             top: '50%',
             transform: 'translate(-50%, -50%)',
-            width: '78px',
-            height: '78px',
+            width: '88px',
+            height: '88px',
             borderRadius: '999px',
-            background: 'rgba(10, 15, 29, 0.94)',
-            border: selectedIndex === null
-              ? '2px solid rgba(148, 163, 184, 0.55)'
-              : '1.5px solid rgba(56, 189, 248, 0.4)',
+            background: 'rgba(10, 15, 29, 0.96)',
+            border: activeSlot
+              ? `2px solid ${activeAccent}`
+              : '2px solid rgba(148, 163, 184, 0.5)',
+            boxShadow: activeSlot ? `0 0 22px ${activeAccent}44` : 'none',
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
             justifyContent: 'center',
             textAlign: 'center',
-            padding: '0.25rem',
+            padding: '0.28rem',
+            gap: '0.1rem',
           }}
         >
+          {activeSlot && (
+            <PinnedSlotIcon slot={activeSlot} locale={locale} size={20} animStep={animStep} />
+          )}
           <span
             style={{
-              fontSize: activeSlot ? '0.68rem' : '0.72rem',
+              fontSize: activeSlot ? '0.66rem' : '0.72rem',
               fontWeight: 800,
               color: activeAccent,
-              maxWidth: '68px',
+              maxWidth: '76px',
               overflow: 'hidden',
               textOverflow: 'ellipsis',
               whiteSpace: 'nowrap',
@@ -155,7 +181,7 @@ export const QuickRadialWheel: React.FC<QuickRadialWheelProps> = ({
           >
             {activeLabel}
           </span>
-          <span style={{ fontSize: '0.56rem', color: '#94a3b8', marginTop: '0.1rem' }}>
+          <span style={{ fontSize: '0.55rem', color: '#94a3b8' }}>
             {activeSlot ? `#${(selectedIndex ?? 0) + 1}` : t.discovery.wheelCancel}
           </span>
         </div>

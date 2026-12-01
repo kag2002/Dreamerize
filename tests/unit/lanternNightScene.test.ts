@@ -260,6 +260,10 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     const bridgeChannelLotusRefl = threeScene.getObjectByName('GrandBridgeChannelLotusDriftRefls') as THREE.InstancedMesh;
     const lowHorizonDrift = threeScene.getObjectByName('LowHorizonGoldenDrift') as THREE.InstancedMesh;
     const lowHorizonDriftRefl = threeScene.getObjectByName('LowHorizonGoldenDriftRefls') as THREE.InstancedMesh;
+    const viewingPlatRipples = threeScene.getObjectByName('ViewingPlatformConcentricRipples') as THREE.InstancedMesh;
+    const southShimmerVeil = threeScene.getObjectByName('SouthLanternShimmerVeil') as THREE.InstancedMesh;
+    const northStarlight = threeScene.getObjectByName('NorthStarlightBrassLanterns') as THREE.InstancedMesh;
+    const northStarlightRefl = threeScene.getObjectByName('NorthStarlightBrassLanternRefls') as THREE.InstancedMesh;
 
     expect(skyLanterns?.count).toBe(420);
     expect(skyRefl?.count).toBe(420);
@@ -401,6 +405,10 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     expect(bridgeChannelLotusRefl?.count).toBe(28);
     expect(lowHorizonDrift?.count).toBe(60);
     expect(lowHorizonDriftRefl?.count).toBe(60);
+    expect(viewingPlatRipples?.count).toBe(12);
+    expect(southShimmerVeil?.count).toBe(14);
+    expect(northStarlight?.count).toBe(64);
+    expect(northStarlightRefl?.count).toBe(64);
     expect(spiralLanterns?.count).toBe(60);
     expect(spiralRefl?.count).toBe(60);
     expect(lanternAuras?.count).toBe(80);

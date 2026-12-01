@@ -1,10 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Zap } from 'lucide-react';
-import { getInteractionById } from '../../../../shared/data/spiritInteractions';
 import { ROOM_DICTIONARY } from '../../../../shared/i18n/roomI18n';
-import { EmoteId, InteractionId, Locale } from '../../../../shared/types/multiplayer';
-import { createPixelEmoteDataUrl } from '../../../scene/avatars/PixelSpriteBakery';
+import { Locale } from '../../../../shared/types/multiplayer';
 import { PinnedWheelSlot } from './discoveryPrefs';
+import { PinnedSlotIcon, resolvePinnedSlotMeta } from './PinnedSlotBar';
 
 export interface QuickRadialWheelProps {
   isOpen: boolean;
@@ -92,16 +90,9 @@ export const QuickRadialWheel: React.FC<QuickRadialWheelProps> = ({
     selectedIndex !== null && selectedIndex >= 0 && selectedIndex < slots.length
       ? slots[selectedIndex]
       : null;
-  const activeLabel = activeSlot
-    ? activeSlot.kind === 'emote'
-      ? t.options.emotes[activeSlot.id as EmoteId]
-      : t.interactions[activeSlot.id as InteractionId].name
-    : t.discovery.wheelTitle;
-  const activeAccent = activeSlot
-    ? activeSlot.kind === 'interaction'
-      ? getInteractionById(activeSlot.id as InteractionId).accentColor
-      : '#38bdf8'
-    : '#e0f2fe';
+  const activeMeta = activeSlot ? resolvePinnedSlotMeta(activeSlot, locale) : null;
+  const activeLabel = activeMeta ? activeMeta.label : t.discovery.wheelTitle;
+  const activeAccent = activeMeta ? activeMeta.accent : '#e0f2fe';
 
   return (
     <div
@@ -176,15 +167,7 @@ export const QuickRadialWheel: React.FC<QuickRadialWheelProps> = ({
           const y = Math.sin(angle) * radius;
           const active = selectedIndex === idx;
 
-          const label =
-            slot.kind === 'emote'
-              ? t.options.emotes[slot.id as EmoteId]
-              : t.interactions[slot.id as InteractionId].name;
-
-          const accent =
-            slot.kind === 'interaction'
-              ? getInteractionById(slot.id as InteractionId).accentColor
-              : '#38bdf8';
+          const { label, accent } = resolvePinnedSlotMeta(slot, locale);
 
           return (
             <div
@@ -221,30 +204,12 @@ export const QuickRadialWheel: React.FC<QuickRadialWheelProps> = ({
               >
                 {idx + 1}
               </span>
-              {slot.kind === 'emote' ? (
-                <img
-                  src={createPixelEmoteDataUrl(slot.id as EmoteId, active ? animStep : 0)}
-                  alt={label}
-                  width={26}
-                  height={26}
-                  style={{ width: 26, height: 26, imageRendering: 'pixelated', objectFit: 'contain' }}
-                />
-              ) : (
-                <div
-                  style={{
-                    width: '26px',
-                    height: '26px',
-                    borderRadius: '8px',
-                    background: `${accent}28`,
-                    color: accent,
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  <Zap size={14} />
-                </div>
-              )}
+              <PinnedSlotIcon
+                slot={slot}
+                locale={locale}
+                size={26}
+                animStep={active ? animStep : 0}
+              />
               <span
                 style={{
                   fontSize: '0.6rem',

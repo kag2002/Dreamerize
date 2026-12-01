@@ -12,7 +12,9 @@ import {
   matchesDiscoveryQuery,
   pinToWheelPref,
   recordRecentPref,
+  reorderPinnedWheelPref,
   toggleFavoritePref,
+  unpinFromWheelPref,
   type DiscoveryPrefs,
 } from '../../src/client/components/multiplayer/discovery/discoveryPrefs';
 
@@ -69,6 +71,18 @@ describe('LruCache & Discovery Prefs', () => {
     prefs = pinToWheelPref(prefs, { kind: 'emote', id: 'boba' });
     expect(prefs.pinnedWheel).toHaveLength(8);
     expect(prefs.pinnedWheel[0]).toEqual({ kind: 'emote', id: 'boba' });
+
+    // Supports pinning VFX and mobile-app drag-reorder / unpin cleanly
+    prefs = pinToWheelPref(prefs, { kind: 'vfx', id: 'pedro_disco_spin' }, 2);
+    expect(prefs.pinnedWheel).toHaveLength(8);
+    expect(prefs.pinnedWheel[2]).toEqual({ kind: 'vfx', id: 'pedro_disco_spin' });
+
+    prefs = reorderPinnedWheelPref(prefs, 2, 0);
+    expect(prefs.pinnedWheel[0]).toEqual({ kind: 'vfx', id: 'pedro_disco_spin' });
+
+    prefs = unpinFromWheelPref(prefs, 0);
+    expect(prefs.pinnedWheel).toHaveLength(8);
+    expect(prefs.pinnedWheel[0]).not.toEqual({ kind: 'vfx', id: 'pedro_disco_spin' });
   });
 
   it('exposes tuned LRU capacities and guards Silent/Muted audio safely in headless mode', () => {

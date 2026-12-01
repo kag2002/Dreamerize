@@ -1,0 +1,731 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { Pin, Search, Sparkles, Star, Wand2, X, Zap } from 'lucide-react';
+import { getInteractionById, SPIRIT_INTERACTIONS } from '../../../../shared/data/spiritInteractions';
+import { ROOM_DICTIONARY } from '../../../../shared/i18n/roomI18n';
+import {
+  ACCESSORY_OPTIONS,
+  CharacterId,
+  EmoteId,
+  InteractionId,
+  Locale,
+  SignatureVfxType,
+} from '../../../../shared/types/multiplayer';
+import { createPixelEmoteDataUrl } from '../../../scene/avatars/PixelSpriteBakery';
+import {
+  DiscoveryPrefs,
+  makeDiscoveryKey,
+  matchesDiscoveryQuery,
+  PinnedSlotKind,
+  PinnedWheelSlot,
+} from './discoveryPrefs';
+import { LiveVfxInteractionPreview, VFX_ACCENTS } from './LiveVfxInteractionPreview';
+import { PinnedSlotBar } from './PinnedSlotBar';
+
+export interface QuickActionTrayProps {
+  isOpen: boolean;
+  locale: Locale;
+  prefs: DiscoveryPrefs;
+  activeCharacterId: CharacterId;
+  onClose: () => void;
+  onReturnFocus: () => void;
+  onTriggerSlot: (slot: PinnedWheelSlot) => void;
+  onSelectEmote: (id: EmoteId) => void;
+  onSelectVfx: (id: SignatureVfxType) => void;
+  onSelectInteraction: (id: InteractionId) => void;
+  onToggleFavorite: (kind: PinnedSlotKind, id: string) => void;
+  onPinToWheel: (kind: PinnedSlotKind, id: EmoteId | SignatureVfxType | InteractionId) => void;
+  onReorderPinned: (fromIndex: number, toIndex: number) => void;
+  onUnpinSlot: (index: number) => void;
+  onUiHover?: () => void;
+  onUiSelect?: () => void;
+}
+
+const preventSpaceClick = (e: React.KeyboardEvent<HTMLButtonElement>) => {
+  if (e.key === ' ') e.preventDefault();
+};
+
+export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
+  isOpen,
+  locale,
+  prefs,
+  activeCharacterId,
+  onClose,
+  onReturnFocus,
+  onTriggerSlot,
+  onSelectEmote,
+  onSelectVfx,
+  onSelectInteraction,
+  onToggleFavorite,
+  onPinToWheel,
+  onReorderPinned,
+  onUnpinSlot,
+  onUiHover,
+  onUiSelect,
+}) => {
+  const t = ROOM_DICTIONARY[locale];
+  const enDict = ROOM_DICTIONARY.en;
+  const viDict = ROOM_DICTIONARY.vi;
+
+  const [tab, setTab] = useState<PinnedSlotKind>('interaction');
+  const [onlyFavorites, setOnlyFavorites] = useState<boolean>(false);
+  const [query, setQuery] = useState<string>('');
+  const [hovered, setHovered] = useState<{ kind: PinnedSlotKind; id: string } | null>(null);
+  const [animStep, setAnimStep] = useState<number>(0);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const timer = window.setInterval(() => setAnimStep((prev) => (prev === 0 ? 1 : 0)), 260);
+    return () => window.clearInterval(timer);
+  }, [isOpen]);
+
+  const filteredInteractions = useMemo(() => {
+    return SPIRIT_INTERACTIONS.filter((spec) => {
+      if (onlyFavorites && !prefs.favorites.includes(makeDiscoveryKey('interaction', spec.id))) {
+        return false;
+      }
+      return matchesDiscoveryQuery(
+        query,
+        spec.id,
+        spec.category,
+        enDict.interactions[spec.id].name,
+        enDict.interactions[spec.id].desc,
+        viDict.interactions[spec.id].name,
+        viDict.interactions[spec.id].desc
+      );
+    });
+  }, [onlyFavorites, query, prefs.favorites, enDict, viDict]);
+
+  const filteredVfx = useMemo(() => {
+    return ACCESSORY_OPTIONS.vfx.filter((vfxId) => {
+      if (onlyFavorites && !prefs.favorites.includes(makeDiscoveryKey('vfx', vfxId))) {
+        return false;
+      }
+      return matchesDiscoveryQuery(
+        query,
+        vfxId,
+        enDict.vfx[vfxId].name,
+        enDict.vfx[vfxId].desc,
+        viDict.vfx[vfxId].name,
+        viDict.vfx[vfxId].desc
+      );
+    });
+  }, [onlyFavorites, query, prefs.favorites, enDict, viDict]);
+
+  const filteredEmotes = useMemo(() => {
+    return ACCESSORY_OPTIONS.emotes.filter((em) => {
+      if (onlyFavorites && !prefs.favorites.includes(makeDiscoveryKey('emote', em))) {
+        return false;
+      }
+      return matchesDiscoveryQuery(query, em, enDict.options.emotes[em], viDict.options.emotes[em]);
+    });
+  }, [onlyFavorites, query, prefs.favorites, enDict, viDict]);
+
+  if (!isOpen) return null;
+
+  const activePreview =
+    hovered && hovered.kind === tab
+      ? hovered
+      : tab === 'interaction' && filteredInteractions[0]
+        ? { kind: 'interaction' as const, id: filteredInteractions[0].id }
+        : tab === 'vfx' && filteredVfx[0]
+          ? { kind: 'vfx' as const, id: filteredVfx[0] }
+          : tab === 'emote' && filteredEmotes[0]
+            ? { kind: 'emote' as const, id: filteredEmotes[0] }
+            : null;
+
+  const activateItem = (kind: PinnedSlotKind, id: string) => {
+    onUiSelect?.();
+    if (kind === 'interaction') onSelectInteraction(id as InteractionId);
+    else if (kind === 'vfx') onSelectVfx(id as SignatureVfxType);
+    else onSelectEmote(id as EmoteId);
+    (document.activeElement as HTMLElement | null)?.blur();
+    onReturnFocus();
+  };
+
+  return (
+    <div
+      data-testid="quick-action-tray"
+      onKeyDown={(e) => {
+        e.stopPropagation();
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          (document.activeElement as HTMLElement | null)?.blur();
+          onClose();
+          onReturnFocus();
+        }
+      }}
+      style={{
+        position: 'fixed',
+        bottom: '108px',
+        left: '50%',
+        transform: 'translateX(-50%)',
+        width: 'min(640px, 95vw)',
+        maxHeight: 'calc(100vh - 130px)',
+        zIndex: 58,
+        pointerEvents: 'auto',
+        borderRadius: '18px',
+        background: 'rgba(10, 15, 29, 0.94)',
+        border: '1px solid rgba(56, 189, 248, 0.32)',
+        backdropFilter: 'blur(16px)',
+        boxShadow: '0 22px 60px rgba(0, 0, 0, 0.68)',
+        color: '#f8fafc',
+        padding: '0.75rem 0.85rem',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '0.56rem',
+        overflow: 'hidden',
+      }}
+    >
+      {/* Top Bar: Tabs + Search + Close */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.26rem' }}>
+          {(
+            [
+              { key: 'interaction', label: `${t.discovery.tabs.interactions} (${SPIRIT_INTERACTIONS.length})` },
+              { key: 'vfx', label: `${t.discovery.tabs.vfx} (${ACCESSORY_OPTIONS.vfx.length})` },
+              { key: 'emote', label: `${t.discovery.tabs.emotes} (${ACCESSORY_OPTIONS.emotes.length})` },
+            ] as const
+          ).map((item) => {
+            const active = tab === item.key;
+            return (
+              <button
+                key={item.key}
+                type="button"
+                data-testid={`quick-tray-tab-${item.key}`}
+                onKeyDown={preventSpaceClick}
+                onClick={(e) => {
+                  e.currentTarget.blur();
+                  setTab(item.key);
+                  onUiSelect?.();
+                }}
+                style={{
+                  padding: '0.28rem 0.56rem',
+                  borderRadius: '9px',
+                  border: active
+                    ? '1px solid rgba(56, 189, 248, 0.78)'
+                    : '1px solid rgba(148, 163, 184, 0.2)',
+                  background: active ? 'rgba(56, 189, 248, 0.2)' : 'rgba(255, 255, 255, 0.04)',
+                  color: active ? '#e0f2fe' : '#94a3b8',
+                  fontSize: '0.7rem',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                {item.label}
+              </button>
+            );
+          })}
+        </div>
+
+        <div
+          style={{
+            flex: '1 1 140px',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '0.32rem',
+            padding: '0.24rem 0.5rem',
+            borderRadius: '9px',
+            background: 'rgba(2, 6, 23, 0.75)',
+            border: '1px solid rgba(148, 163, 184, 0.25)',
+          }}
+        >
+          <Search size={12} color="#7dd3fc" />
+          <input
+            type="text"
+            data-testid="quick-tray-search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={t.discovery.searchPlaceholder}
+            style={{
+              width: '100%',
+              background: 'transparent',
+              border: 'none',
+              outline: 'none',
+              color: '#f8fafc',
+              fontSize: '0.72rem',
+            }}
+          />
+        </div>
+
+        <button
+          type="button"
+          onKeyDown={preventSpaceClick}
+          onClick={(e) => {
+            e.currentTarget.blur();
+            setOnlyFavorites((prev) => !prev);
+          }}
+          title={t.discovery.filters.favorites}
+          style={{
+            padding: '0.28rem 0.48rem',
+            borderRadius: '9px',
+            border: onlyFavorites
+              ? '1px solid rgba(251, 191, 36, 0.75)'
+              : '1px solid rgba(148, 163, 184, 0.2)',
+            background: onlyFavorites ? 'rgba(251, 191, 36, 0.18)' : 'rgba(255, 255, 255, 0.04)',
+            color: onlyFavorites ? '#fde68a' : '#94a3b8',
+            cursor: 'pointer',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '0.2rem',
+            fontSize: '0.68rem',
+            fontWeight: 700,
+          }}
+        >
+          <Star size={11} fill={onlyFavorites ? '#fbbf24' : 'none'} />
+        </button>
+
+        <button
+          type="button"
+          data-testid="quick-tray-close"
+          onKeyDown={preventSpaceClick}
+          onClick={(e) => {
+            e.currentTarget.blur();
+            onClose();
+            onReturnFocus();
+          }}
+          style={{
+            width: '26px',
+            height: '26px',
+            borderRadius: '8px',
+            border: '1px solid rgba(148, 163, 184, 0.24)',
+            background: 'rgba(255, 255, 255, 0.05)',
+            color: '#cbd5e1',
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            cursor: 'pointer',
+          }}
+        >
+          <X size={13} />
+        </button>
+      </div>
+
+      {/* Pinned Mobile-App Drag-and-Drop Bar (Slots 1..8) */}
+      <PinnedSlotBar
+        slots={prefs.pinnedWheel}
+        locale={locale}
+        compact
+        onTriggerSlot={onTriggerSlot}
+        onReorder={onReorderPinned}
+        onUnpin={onUnpinSlot}
+        onUiHover={onUiHover}
+        onReturnFocus={onReturnFocus}
+      />
+
+      {/* Body: Compact Grid + Live Animated Pixel Preview */}
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'minmax(0, 1fr) 172px',
+          gridTemplateRows: 'minmax(0, 1fr)',
+          gap: '0.65rem',
+          height: '220px',
+          minHeight: 0,
+        }}
+      >
+        {/* Left Grid */}
+        <div
+          style={{
+            height: '100%',
+            minHeight: 0,
+            overflowY: 'auto',
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fill, minmax(112px, 1fr))',
+            gap: '0.42rem',
+            alignContent: 'start',
+            paddingRight: '0.2rem',
+          }}
+        >
+          {tab === 'interaction' &&
+            filteredInteractions.map((spec) => {
+              const pinned = prefs.pinnedWheel.some((s) => s.kind === 'interaction' && s.id === spec.id);
+              const fav = prefs.favorites.includes(makeDiscoveryKey('interaction', spec.id));
+              return (
+                <div
+                  key={spec.id}
+                  data-testid={`quick-tray-item-interaction-${spec.id}`}
+                  onMouseEnter={() => {
+                    setHovered({ kind: 'interaction', id: spec.id });
+                    onUiHover?.();
+                  }}
+                  onClick={() => activateItem('interaction', spec.id)}
+                  style={{
+                    position: 'relative',
+                    padding: '0.45rem 0.45rem',
+                    borderRadius: '10px',
+                    border: `1px solid ${pinned ? spec.accentColor : `${spec.accentColor}44`}`,
+                    background: pinned ? `${spec.accentColor}1c` : 'rgba(15, 23, 42, 0.72)',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '0.2rem',
+                  }}
+                >
+                  <div style={{ position: 'absolute', top: 4, right: 4, display: 'flex', gap: '0.15rem' }}>
+                    <button
+                      type="button"
+                      data-testid={`quick-pin-interaction-${spec.id}`}
+                      title={t.discovery.pinBtn}
+                      onKeyDown={preventSpaceClick}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        e.currentTarget.blur();
+                        onPinToWheel('interaction', spec.id);
+                        onUiSelect?.();
+                      }}
+                      style={{
+                        border: 'none',
+                        background: 'transparent',
+                        color: pinned ? '#38bdf8' : '#64748b',
+                        cursor: 'pointer',
+                        padding: 0,
+                      }}
+                    >
+                      <Pin size={11} />
+                    </button>
+                    <button
+                      type="button"
+                      title={t.discovery.favoriteBtn}
+                      onKeyDown={preventSpaceClick}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        e.currentTarget.blur();
+                        onToggleFavorite('interaction', spec.id);
+                      }}
+                      style={{
+                        border: 'none',
+                        background: 'transparent',
+                        color: fav ? '#fbbf24' : '#64748b',
+                        cursor: 'pointer',
+                        padding: 0,
+                      }}
+                    >
+                      <Star size={11} fill={fav ? '#fbbf24' : 'none'} />
+                    </button>
+                  </div>
+                  <Zap size={13} color={spec.accentColor} />
+                  <div
+                    style={{
+                      fontSize: '0.68rem',
+                      fontWeight: 700,
+                      color: '#f8fafc',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {t.interactions[spec.id].name}
+                  </div>
+                </div>
+              );
+            })}
+
+          {tab === 'vfx' &&
+            filteredVfx.map((vfxId) => {
+              const accent = VFX_ACCENTS[vfxId] ?? '#38bdf8';
+              const pinned = prefs.pinnedWheel.some((s) => s.kind === 'vfx' && s.id === vfxId);
+              const fav = prefs.favorites.includes(makeDiscoveryKey('vfx', vfxId));
+              return (
+                <div
+                  key={vfxId}
+                  data-testid={`quick-tray-item-vfx-${vfxId}`}
+                  onMouseEnter={() => {
+                    setHovered({ kind: 'vfx', id: vfxId });
+                    onUiHover?.();
+                  }}
+                  onClick={() => activateItem('vfx', vfxId)}
+                  style={{
+                    position: 'relative',
+                    padding: '0.45rem 0.45rem',
+                    borderRadius: '10px',
+                    border: `1px solid ${pinned ? accent : `${accent}44`}`,
+                    background: pinned ? `${accent}1c` : 'rgba(15, 23, 42, 0.72)',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '0.2rem',
+                  }}
+                >
+                  <div style={{ position: 'absolute', top: 4, right: 4, display: 'flex', gap: '0.15rem' }}>
+                    <button
+                      type="button"
+                      data-testid={`quick-pin-vfx-${vfxId}`}
+                      title={t.discovery.pinBtn}
+                      onKeyDown={preventSpaceClick}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        e.currentTarget.blur();
+                        onPinToWheel('vfx', vfxId);
+                        onUiSelect?.();
+                      }}
+                      style={{
+                        border: 'none',
+                        background: 'transparent',
+                        color: pinned ? '#38bdf8' : '#64748b',
+                        cursor: 'pointer',
+                        padding: 0,
+                      }}
+                    >
+                      <Pin size={11} />
+                    </button>
+                    <button
+                      type="button"
+                      title={t.discovery.favoriteBtn}
+                      onKeyDown={preventSpaceClick}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        e.currentTarget.blur();
+                        onToggleFavorite('vfx', vfxId);
+                      }}
+                      style={{
+                        border: 'none',
+                        background: 'transparent',
+                        color: fav ? '#fbbf24' : '#64748b',
+                        cursor: 'pointer',
+                        padding: 0,
+                      }}
+                    >
+                      <Star size={11} fill={fav ? '#fbbf24' : 'none'} />
+                    </button>
+                  </div>
+                  <Wand2 size={13} color={accent} />
+                  <div
+                    style={{
+                      fontSize: '0.68rem',
+                      fontWeight: 700,
+                      color: '#f8fafc',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {t.vfx[vfxId].name}
+                  </div>
+                </div>
+              );
+            })}
+
+          {tab === 'emote' &&
+            filteredEmotes.map((emId) => {
+              const pinned = prefs.pinnedWheel.some((s) => s.kind === 'emote' && s.id === emId);
+              const fav = prefs.favorites.includes(makeDiscoveryKey('emote', emId));
+              return (
+                <div
+                  key={emId}
+                  data-testid={`quick-tray-item-emote-${emId}`}
+                  onMouseEnter={() => {
+                    setHovered({ kind: 'emote', id: emId });
+                    onUiHover?.();
+                  }}
+                  onClick={() => activateItem('emote', emId)}
+                  style={{
+                    position: 'relative',
+                    padding: '0.45rem 0.4rem',
+                    borderRadius: '10px',
+                    border: pinned
+                      ? '1px solid rgba(56, 189, 248, 0.7)'
+                      : '1px solid rgba(148, 163, 184, 0.22)',
+                    background: 'rgba(15, 23, 42, 0.72)',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    gap: '0.2rem',
+                    textAlign: 'center',
+                  }}
+                >
+                  <div style={{ position: 'absolute', top: 4, right: 4, display: 'flex', gap: '0.15rem' }}>
+                    <button
+                      type="button"
+                      data-testid={`quick-pin-emote-${emId}`}
+                      title={t.discovery.pinBtn}
+                      onKeyDown={preventSpaceClick}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        e.currentTarget.blur();
+                        onPinToWheel('emote', emId);
+                        onUiSelect?.();
+                      }}
+                      style={{
+                        border: 'none',
+                        background: 'transparent',
+                        color: pinned ? '#38bdf8' : '#64748b',
+                        cursor: 'pointer',
+                        padding: 0,
+                      }}
+                    >
+                      <Pin size={11} />
+                    </button>
+                    <button
+                      type="button"
+                      title={t.discovery.favoriteBtn}
+                      onKeyDown={preventSpaceClick}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        e.currentTarget.blur();
+                        onToggleFavorite('emote', emId);
+                      }}
+                      style={{
+                        border: 'none',
+                        background: 'transparent',
+                        color: fav ? '#fbbf24' : '#64748b',
+                        cursor: 'pointer',
+                        padding: 0,
+                      }}
+                    >
+                      <Star size={11} fill={fav ? '#fbbf24' : 'none'} />
+                    </button>
+                  </div>
+                  <img
+                    src={createPixelEmoteDataUrl(emId, 0)}
+                    alt={t.options.emotes[emId]}
+                    width={28}
+                    height={28}
+                    style={{ width: 28, height: 28, imageRendering: 'pixelated', objectFit: 'contain' }}
+                  />
+                  <div
+                    style={{
+                      fontSize: '0.66rem',
+                      fontWeight: 700,
+                      color: '#f8fafc',
+                      maxWidth: '100%',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {t.options.emotes[emId]}
+                  </div>
+                </div>
+              );
+            })}
+        </div>
+
+        {/* Right Live Preview Column */}
+        <div
+          data-testid="quick-tray-live-preview"
+          style={{
+            height: '100%',
+            minHeight: 0,
+            boxSizing: 'border-box',
+            borderRadius: '12px',
+            background: 'rgba(2, 6, 23, 0.68)',
+            border: '1px solid rgba(148, 163, 184, 0.18)',
+            padding: '0.55rem',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '0.35rem',
+            textAlign: 'center',
+          }}
+        >
+          {activePreview ? (
+            <>
+              <div
+                style={{
+                  width: '102px',
+                  height: '102px',
+                  borderRadius: '14px',
+                  background: 'rgba(15, 23, 42, 0.92)',
+                  border: '1px solid rgba(56, 189, 248, 0.38)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  overflow: 'hidden',
+                }}
+              >
+                {activePreview.kind === 'vfx' ? (
+                  <LiveVfxInteractionPreview
+                    mode="vfx"
+                    vfxId={activePreview.id as SignatureVfxType}
+                    characterId={activeCharacterId}
+                    size={96}
+                  />
+                ) : activePreview.kind === 'interaction' ? (
+                  <LiveVfxInteractionPreview
+                    mode="interaction"
+                    vfxId={getInteractionById(activePreview.id as InteractionId).defaultVfx}
+                    interactionId={activePreview.id as InteractionId}
+                    characterId={activeCharacterId}
+                    size={96}
+                  />
+                ) : (
+                  <img
+                    src={createPixelEmoteDataUrl(activePreview.id as EmoteId, animStep)}
+                    alt={t.options.emotes[activePreview.id as EmoteId]}
+                    width={64}
+                    height={64}
+                    style={{ width: 64, height: 64, imageRendering: 'pixelated', objectFit: 'contain' }}
+                  />
+                )}
+              </div>
+
+              <div style={{ fontSize: '0.74rem', fontWeight: 800, color: '#f8fafc', lineHeight: 1.2 }}>
+                {activePreview.kind === 'vfx'
+                  ? t.vfx[activePreview.id as SignatureVfxType].name
+                  : activePreview.kind === 'interaction'
+                    ? t.interactions[activePreview.id as InteractionId].name
+                    : t.options.emotes[activePreview.id as EmoteId]}
+              </div>
+
+              <div style={{ display: 'flex', gap: '0.3rem', width: '100%' }}>
+                <button
+                  type="button"
+                  onKeyDown={preventSpaceClick}
+                  onClick={() => activateItem(activePreview.kind, activePreview.id)}
+                  style={{
+                    flex: 1,
+                    padding: '0.32rem 0.4rem',
+                    borderRadius: '8px',
+                    border: '1px solid rgba(56, 189, 248, 0.7)',
+                    background: 'rgba(56, 189, 248, 0.24)',
+                    color: '#e0f2fe',
+                    fontSize: '0.68rem',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <Sparkles size={10} style={{ marginRight: 3, verticalAlign: '-1px' }} />
+                  {activePreview.kind === 'vfx'
+                    ? t.discovery.triggerVfx
+                    : activePreview.kind === 'interaction'
+                      ? t.discovery.triggerAction
+                      : t.discovery.triggerEmote}
+                </button>
+                <button
+                  type="button"
+                  onKeyDown={preventSpaceClick}
+                  onClick={(e) => {
+                    e.currentTarget.blur();
+                    onPinToWheel(
+                      activePreview.kind,
+                      activePreview.id as EmoteId | SignatureVfxType | InteractionId
+                    );
+                    onUiSelect?.();
+                  }}
+                  title={t.discovery.pinBtn}
+                  style={{
+                    padding: '0.32rem 0.42rem',
+                    borderRadius: '8px',
+                    border: '1px solid rgba(251, 191, 36, 0.5)',
+                    background: 'rgba(251, 191, 36, 0.16)',
+                    color: '#fde68a',
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Pin size={11} />
+                </button>
+              </div>
+            </>
+          ) : (
+            <div style={{ fontSize: '0.7rem', color: '#64748b' }}>{t.discovery.emptyState}</div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};

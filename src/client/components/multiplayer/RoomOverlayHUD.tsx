@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Bot,
   Check,
+  ChevronDown,
+  ChevronUp,
   Compass,
   Copy,
   Eye,
@@ -17,7 +19,6 @@ import {
 } from 'lucide-react';
 import { getLocomotionMountSpec } from '../../../shared/data/locomotionMounts';
 import { getCharacterById } from '../../../shared/data/pixelCharacters';
-import { getInteractionById } from '../../../shared/data/spiritInteractions';
 import { ROOM_DICTIONARY } from '../../../shared/i18n/roomI18n';
 import type {
   CharacterId,
@@ -34,20 +35,23 @@ import type {
   SignatureVfxType,
   StickerId,
 } from '../../../shared/types/multiplayer';
-import {
-  createCharacterPreviewDataUrl,
-  createPixelEmoteDataUrl,
-} from '../../scene/avatars/PixelSpriteBakery';
+import { createCharacterPreviewDataUrl } from '../../scene/avatars/PixelSpriteBakery';
 import { DiscoveryDrawer } from './discovery/DiscoveryDrawer';
 import {
   DiscoveryItemKind,
   DiscoveryPrefs,
   loadDiscoveryPrefs,
+  PinnedSlotKind,
+  PinnedWheelSlot,
   pinToWheelPref,
   recordRecentPref,
+  reorderPinnedWheelPref,
   saveDiscoveryPrefs,
   toggleFavoritePref,
+  unpinFromWheelPref,
 } from './discovery/discoveryPrefs';
+import { PinnedSlotIcon, resolvePinnedSlotMeta } from './discovery/PinnedSlotBar';
+import { QuickActionTray } from './discovery/QuickActionTray';
 import { QuickRadialWheel } from './discovery/QuickRadialWheel';
 import { DockPopoverTab, QuickDockPopovers } from './QuickDockPopovers';
 
@@ -167,9 +171,11 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
   const [toast, setToast] = useState<ActiveToast | null>(null);
   const [discoveryOpen, setDiscoveryOpen] = useState<boolean>(false);
   const [discoveryInitialTab, setDiscoveryInitialTab] = useState<DiscoveryItemKind>('character');
+  const [quickTrayOpen, setQuickTrayOpen] = useState<boolean>(false);
   const [discoveryPrefs, setDiscoveryPrefs] = useState<DiscoveryPrefs>(() => loadDiscoveryPrefs());
   const [radialOpen, setRadialOpen] = useState<boolean>(false);
   const [radialSelectedIndex, setRadialSelectedIndex] = useState<number | null>(null);
+  const [dockDragIdx, setDockDragIdx] = useState<number | null>(null);
 
   const chatInputRef = useRef<HTMLInputElement | null>(null);
   const sessionStartRef = useRef<number>(Date.now());
@@ -177,6 +183,10 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
   const lastSeenEventTsRef = useRef<number>(0);
   const radialIndexRef = useRef<number | null>(null);
   const radialSlotsRef = useRef(discoveryPrefs.pinnedWheel);
+  const dockSlotRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const dockDragRef = useRef<{ idx: number; startX: number; startY: number; moved: boolean } | null>(
+    null
+  );
   radialIndexRef.current = radialSelectedIndex;
   radialSlotsRef.current = discoveryPrefs.pinnedWheel;
 
@@ -189,18 +199,86 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
   }, []);
 
   const triggerPinnedSlot = useCallback(
-    (slot: { kind: 'emote' | 'interaction'; id: EmoteId | InteractionId }) => {
+    (slot: PinnedWheelSlot) => {
       if (slot.kind === 'emote') {
         onSendEmote(slot.id as EmoteId);
         updatePrefs((prev) => recordRecentPref(prev, 'emote', slot.id));
+      } else if (slot.kind === 'vfx') {
+        onTriggerVfx(slot.id as SignatureVfxType);
+        updatePrefs((prev) => recordRecentPref(prev, 'vfx', slot.id));
       } else {
         onTriggerInteraction(slot.id as InteractionId);
         updatePrefs((prev) => recordRecentPref(prev, 'interaction', slot.id));
       }
       onUiSelect?.();
     },
-    [onSendEmote, onTriggerInteraction, onUiSelect, updatePrefs]
+    [onSendEmote, onTriggerInteraction, onTriggerVfx, onUiSelect, updatePrefs]
   );
+
+  const handleReorderPinned = useCallback(
+    (fromIndex: number, toIndex: number) => {
+      updatePrefs((prev) => reorderPinnedWheelPref(prev, fromIndex, toIndex));
+    },
+    [updatePrefs]
+  );
+
+  // Mobile-app-style pointer drag-and-drop directly on the 6 Bottom Dock quick slots
+  useEffect(() => {
+    const handlePointerMove = (e: PointerEvent) => {
+      const ds = dockDragRef.current;
+      if (!ds) return;
+      const dist = Math.hypot(e.clientX - ds.startX, e.clientY - ds.startY);
+      if (!ds.moved && dist > 5) {
+        ds.moved = true;
+        setDockDragIdx(ds.idx);
+        onUiHover?.();
+      }
+      if (!ds.moved) return;
+
+      for (let i = 0; i < dockSlotRefs.current.length; i++) {
+        if (i === ds.idx) continue;
+        const el = dockSlotRefs.current[i];
+        if (!el) continue;
+        const r = el.getBoundingClientRect();
+        if (
+          e.clientX >= r.left - 2 &&
+          e.clientX <= r.right + 2 &&
+          e.clientY >= r.top - 4 &&
+          e.clientY <= r.bottom + 4
+        ) {
+          const from = ds.idx;
+          ds.idx = i;
+          setDockDragIdx(i);
+          handleReorderPinned(from, i);
+          onUiHover?.();
+          break;
+        }
+      }
+    };
+
+    const handlePointerUp = () => {
+      const ds = dockDragRef.current;
+      if (!ds) return;
+      dockDragRef.current = null;
+      const wasMoved = ds.moved;
+      const slot = radialSlotsRef.current[ds.idx];
+      setDockDragIdx(null);
+      if (!wasMoved && slot) {
+        triggerPinnedSlot(slot);
+      }
+      (document.activeElement as HTMLElement | null)?.blur();
+      onReturnFocus();
+    };
+
+    window.addEventListener('pointermove', handlePointerMove, { passive: true });
+    window.addEventListener('pointerup', handlePointerUp);
+    window.addEventListener('pointercancel', handlePointerUp);
+    return () => {
+      window.removeEventListener('pointermove', handlePointerMove);
+      window.removeEventListener('pointerup', handlePointerUp);
+      window.removeEventListener('pointercancel', handlePointerUp);
+    };
+  }, [handleReorderPinned, onReturnFocus, onUiHover, triggerPinnedSlot]);
 
   // Global Tab (Discovery Catalog) & Hold-Q (Quick Radial Wheel) without interrupting WASD
   useEffect(() => {
@@ -218,8 +296,23 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
         e.preventDefault();
         setRadialOpen(false);
         setActiveDockTab(null);
+        setQuickTrayOpen(false);
         setDiscoveryInitialTab('character');
         setDiscoveryOpen((prev) => {
+          const next = !prev;
+          if (!next) {
+            window.setTimeout(() => onReturnFocus(), 0);
+          }
+          return next;
+        });
+        return;
+      }
+
+      if (e.code === 'KeyG' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !discoveryOpen) {
+        e.preventDefault();
+        setRadialOpen(false);
+        setActiveDockTab(null);
+        setQuickTrayOpen((prev) => {
           const next = !prev;
           if (!next) {
             window.setTimeout(() => onReturnFocus(), 0);
@@ -232,6 +325,7 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
       if (e.code === 'KeyQ' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !discoveryOpen) {
         e.preventDefault();
         setActiveDockTab(null);
+        setQuickTrayOpen(false);
         setRadialSelectedIndex(null);
         setRadialOpen(true);
       }
@@ -889,62 +983,100 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
             </button>
           </form>
 
-          {/* 6 Pinned Quick Slots + Discovery Catalog [Tab] */}
+          {/* 6 Pinned Quick Slots (Draggable) + Contextual Quick Tray [G] + Catalog [Tab] */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.2rem' }}>
             {discoveryPrefs.pinnedWheel.slice(0, 6).map((slot, idx) => {
-              const isEmote = slot.kind === 'emote';
-              const label = isEmote
-                ? t.options.emotes[slot.id as EmoteId]
-                : t.interactions[slot.id as InteractionId].name;
-              const accent = isEmote
-                ? '#38bdf8'
-                : getInteractionById(slot.id as InteractionId).accentColor;
+              const { label, accent } = resolvePinnedSlotMeta(slot, locale);
+              const isDragging = dockDragIdx === idx;
               return (
                 <button
                   key={`${slot.kind}-${slot.id}`}
+                  ref={(el) => {
+                    dockSlotRefs.current[idx] = el;
+                  }}
                   type="button"
-                  data-testid={isEmote ? `emote-btn-${slot.id}` : `dock-quick-slot-${idx}`}
-                  title={label}
+                  data-testid={
+                    slot.kind === 'emote' ? `emote-btn-${slot.id}` : `dock-quick-slot-${idx}`
+                  }
+                  data-slot-key={`${slot.kind}:${slot.id}`}
+                  title={`${label} • ${t.discovery.dragReorderHint}`}
                   aria-label={label}
                   onMouseEnter={() => onUiHover?.()}
                   onKeyDown={preventSpaceClick}
+                  onPointerDown={(e) => {
+                    if (e.button !== 0) return;
+                    dockDragRef.current = {
+                      idx,
+                      startX: e.clientX,
+                      startY: e.clientY,
+                      moved: false,
+                    };
+                  }}
                   onClick={(e) => {
+                    // Keyboard activation (Enter) triggers directly; pointer clicks fire on pointerup
                     e.currentTarget.blur();
-                    triggerPinnedSlot(slot);
-                    onReturnFocus();
+                    if (e.detail === 0) {
+                      triggerPinnedSlot(slot);
+                      onReturnFocus();
+                    }
                   }}
                   style={{
                     width: '30px',
                     height: '30px',
                     padding: 0,
                     borderRadius: '9px',
-                    border: `1px solid ${accent}44`,
-                    background: 'rgba(255, 255, 255, 0.05)',
+                    border: isDragging ? `1.5px dashed ${accent}` : `1px solid ${accent}44`,
+                    background: isDragging ? `${accent}2c` : 'rgba(255, 255, 255, 0.05)',
                     color: accent,
-                    cursor: 'pointer',
+                    cursor: dockDragIdx !== null ? 'grabbing' : 'pointer',
+                    transform: isDragging ? 'scale(1.1)' : 'scale(1)',
+                    transition: 'transform 100ms ease',
+                    userSelect: 'none',
+                    touchAction: 'none',
                     display: 'inline-flex',
                     alignItems: 'center',
                     justifyContent: 'center',
                   }}
                 >
-                  {isEmote ? (
-                    <img
-                      src={createPixelEmoteDataUrl(slot.id as EmoteId, 0)}
-                      alt={label}
-                      style={{
-                        width: 22,
-                        height: 22,
-                        imageRendering: 'pixelated',
-                        objectFit: 'contain',
-                        display: 'block',
-                      }}
-                    />
-                  ) : (
-                    <Zap size={14} />
-                  )}
+                  <PinnedSlotIcon slot={slot} locale={locale} size={22} />
                 </button>
               );
             })}
+
+            <button
+              type="button"
+              data-testid="dock-quick-tray-btn"
+              title={t.discovery.quickTrayBtn}
+              aria-label={t.discovery.quickTrayBtn}
+              onKeyDown={preventSpaceClick}
+              onClick={(e) => {
+                e.currentTarget.blur();
+                setActiveDockTab(null);
+                setDiscoveryOpen(false);
+                setQuickTrayOpen((prev) => !prev);
+                onUiSelect?.();
+                onReturnFocus();
+              }}
+              style={{
+                width: '30px',
+                height: '30px',
+                padding: 0,
+                borderRadius: '9px',
+                border: quickTrayOpen
+                  ? '1px solid rgba(56, 189, 248, 0.85)'
+                  : '1px solid rgba(148, 163, 184, 0.3)',
+                background: quickTrayOpen
+                  ? 'rgba(56, 189, 248, 0.28)'
+                  : 'rgba(255, 255, 255, 0.06)',
+                color: quickTrayOpen ? '#bae6fd' : '#cbd5e1',
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              {quickTrayOpen ? <ChevronDown size={14} /> : <ChevronUp size={14} />}
+            </button>
 
             <button
               type="button"
@@ -955,6 +1087,7 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
               onClick={(e) => {
                 e.currentTarget.blur();
                 setActiveDockTab(null);
+                setQuickTrayOpen(false);
                 setDiscoveryInitialTab('character');
                 setDiscoveryOpen((prev) => !prev);
                 onUiSelect?.();
@@ -1112,6 +1245,41 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
         onUiHover={onUiHover}
       />
 
+      {/* Contextual Quick VFX & Interactions Tray (above dock, [G] or chevron button) */}
+      <QuickActionTray
+        isOpen={quickTrayOpen}
+        locale={locale}
+        prefs={discoveryPrefs}
+        activeCharacterId={localPlayer?.characterId ?? 'meo-huh'}
+        onClose={() => setQuickTrayOpen(false)}
+        onReturnFocus={onReturnFocus}
+        onTriggerSlot={triggerPinnedSlot}
+        onSelectEmote={(emId) => {
+          onSendEmote(emId);
+          updatePrefs((prev) => recordRecentPref(prev, 'emote', emId));
+        }}
+        onSelectVfx={(vfxId) => {
+          onTriggerVfx(vfxId);
+          updatePrefs((prev) => recordRecentPref(prev, 'vfx', vfxId));
+        }}
+        onSelectInteraction={(interId) => {
+          onTriggerInteraction(interId);
+          updatePrefs((prev) => recordRecentPref(prev, 'interaction', interId));
+        }}
+        onToggleFavorite={(kind: PinnedSlotKind, id: string) => {
+          updatePrefs((prev) => toggleFavoritePref(prev, kind, id));
+        }}
+        onPinToWheel={(kind, id) => {
+          updatePrefs((prev) => pinToWheelPref(prev, { kind, id }));
+        }}
+        onReorderPinned={handleReorderPinned}
+        onUnpinSlot={(idx) => {
+          updatePrefs((prev) => unpinFromWheelPref(prev, idx));
+        }}
+        onUiHover={onUiHover}
+        onUiSelect={onUiSelect}
+      />
+
       {/* Progressive Disclosure Discovery Catalog Drawer (Tab) */}
       <DiscoveryDrawer
         isOpen={discoveryOpen}
@@ -1128,6 +1296,11 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
         onPinToWheel={(kind, id) => {
           updatePrefs((prev) => pinToWheelPref(prev, { kind, id }));
         }}
+        onReorderPinned={handleReorderPinned}
+        onUnpinSlot={(idx) => {
+          updatePrefs((prev) => unpinFromWheelPref(prev, idx));
+        }}
+        onTriggerPinnedSlot={triggerPinnedSlot}
         onSelectCharacter={(charId) => {
           onSelectCharacter(charId);
           updatePrefs((prev) => recordRecentPref(prev, 'character', charId));

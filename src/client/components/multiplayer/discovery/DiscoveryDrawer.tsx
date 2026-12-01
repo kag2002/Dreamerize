@@ -35,7 +35,11 @@ import {
   DiscoveryPrefs,
   makeDiscoveryKey,
   matchesDiscoveryQuery,
+  PinnedSlotKind,
+  PinnedWheelSlot,
 } from './discoveryPrefs';
+import { LiveVfxInteractionPreview, VFX_ACCENTS } from './LiveVfxInteractionPreview';
+import { PinnedSlotBar } from './PinnedSlotBar';
 
 export interface DiscoveryDrawerProps {
   isOpen: boolean;
@@ -47,7 +51,13 @@ export interface DiscoveryDrawerProps {
   onClose: () => void;
   onReturnFocus: () => void;
   onToggleFavorite: (kind: DiscoveryItemKind, id: string) => void;
-  onPinToWheel: (kind: 'emote' | 'interaction', id: EmoteId | InteractionId) => void;
+  onPinToWheel: (
+    kind: PinnedSlotKind,
+    id: EmoteId | SignatureVfxType | InteractionId
+  ) => void;
+  onReorderPinned: (fromIndex: number, toIndex: number) => void;
+  onUnpinSlot: (index: number) => void;
+  onTriggerPinnedSlot: (slot: PinnedWheelSlot) => void;
   onSelectCharacter: (id: CharacterId) => void;
   onSelectEmote: (id: EmoteId) => void;
   onSelectVfx: (id: SignatureVfxType) => void;
@@ -74,49 +84,6 @@ const preventSpaceClick = (e: React.KeyboardEvent<HTMLButtonElement>) => {
   if (e.key === ' ') e.preventDefault();
 };
 
-const VFX_ACCENTS: Record<SignatureVfxType, string> = {
-  question: '#fde047',
-  fire_wheelie: '#f97316',
-  knife_rage: '#ef4444',
-  tangerine_onsen: '#38bdf8',
-  bonk_wave: '#facc15',
-  bongo_notes: '#f43f5e',
-  rainbow_stars: '#34d399',
-  dragon_orb: '#60a5fa',
-  sakura_tails: '#f472b6',
-  phoenix_flame: '#fb7185',
-  gold_coins: '#fbbf24',
-  holo_scan: '#22d3ee',
-  sadge_rain: '#38bdf8',
-  doge_wow_burst: '#facc15',
-  nyan_rainbow_trail: '#ec4899',
-  banana_tear_splash: '#fde047',
-  void_ember_vortex: '#a855f7',
-  popcat_bubbles: '#fb7185',
-  tea_steam_chill: '#4ade80',
-  bamboo_leaves: '#22c55e',
-  jade_lotus_ripple: '#34d399',
-  ecto_spirit_wisps: '#a5b4fc',
-  hamster_violin_notes: '#f472b6',
-  frost_ice_shards: '#38bdf8',
-  ocean_bubble_pop: '#fb7185',
-  thunder_tiger_claw: '#22d3ee',
-  deal_shades_flash: '#38bdf8',
-  heart_blush_burst: '#f472b6',
-  moon_crescent_glow: '#fde047',
-  forest_firefly_swirl: '#4ade80',
-  pedro_disco_spin: '#f43f5e',
-  moo_deng_splash: '#fb7185',
-  fine_fire_ring: '#f97316',
-  salad_nope_wave: '#22c55e',
-  maxwell_synth_spin: '#a855f7',
-  sad_thumbs_spark: '#facc15',
-  uiia_vortex: '#22d3ee',
-  laser_glare: '#ef4444',
-  pink_gill_bubbles: '#f472b6',
-  golden_honk_bell: '#fbbf24',
-};
-
 export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({
   isOpen,
   locale,
@@ -128,6 +95,9 @@ export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({
   onReturnFocus,
   onToggleFavorite,
   onPinToWheel,
+  onReorderPinned,
+  onUnpinSlot,
+  onTriggerPinnedSlot,
   onSelectCharacter,
   onSelectEmote,
   onSelectVfx,
@@ -615,7 +585,7 @@ export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({
             overflow: 'hidden',
           }}
         >
-          {/* Left: Item Grid */}
+          {/* Left: Item Grid + Draggable Pinned Strip */}
           <div
             style={{
               padding: '0.85rem 1rem',
@@ -626,6 +596,25 @@ export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({
               alignContent: 'start',
             }}
           >
+            {(tab === 'emote' || tab === 'vfx' || tab === 'interaction') && (
+              <div style={{ gridColumn: '1 / -1', marginBottom: '0.2rem' }}>
+                <PinnedSlotBar
+                  slots={prefs.pinnedWheel}
+                  locale={locale}
+                  compact
+                  onTriggerSlot={(slot) => {
+                    onTriggerPinnedSlot(slot);
+                    (document.activeElement as HTMLElement | null)?.blur();
+                    if (!keepOpen) onClose();
+                    onReturnFocus();
+                  }}
+                  onReorder={onReorderPinned}
+                  onUnpin={onUnpinSlot}
+                  onUiHover={onUiHover}
+                  onReturnFocus={keepOpen ? undefined : onReturnFocus}
+                />
+              </div>
+            )}
             {tab === 'character' &&
               filteredCharacters.map((char) => {
                 const fav = prefs.favorites.includes(makeDiscoveryKey('character', char.id));
@@ -777,6 +766,7 @@ export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({
             {tab === 'vfx' &&
               filteredVfx.map((vfxId) => {
                 const fav = prefs.favorites.includes(makeDiscoveryKey('vfx', vfxId));
+                const pinned = prefs.pinnedWheel.some((s) => s.kind === 'vfx' && s.id === vfxId);
                 const accent = VFX_ACCENTS[vfxId] ?? '#38bdf8';
                 const info = t.vfx[vfxId];
                 return (
@@ -789,7 +779,7 @@ export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({
                       position: 'relative',
                       padding: '0.72rem 0.6rem',
                       borderRadius: '13px',
-                      border: `1px solid ${accent}44`,
+                      border: pinned ? `1.5px solid ${accent}` : `1px solid ${accent}44`,
                       background: 'rgba(15, 23, 42, 0.68)',
                       cursor: 'pointer',
                       display: 'flex',
@@ -797,27 +787,47 @@ export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({
                       gap: '0.28rem',
                     }}
                   >
-                    <button
-                      type="button"
-                      title={t.discovery.favoriteBtn}
-                      onKeyDown={preventSpaceClick}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        e.currentTarget.blur();
-                        onToggleFavorite('vfx', vfxId);
-                      }}
-                      style={{
-                        position: 'absolute',
-                        top: '0.35rem',
-                        right: '0.35rem',
-                        border: 'none',
-                        background: 'transparent',
-                        color: fav ? '#fbbf24' : '#64748b',
-                        cursor: 'pointer',
-                      }}
-                    >
-                      <Star size={12} fill={fav ? '#fbbf24' : 'none'} />
-                    </button>
+                    <div style={{ position: 'absolute', top: '0.32rem', right: '0.32rem', display: 'flex', gap: '0.18rem' }}>
+                      <button
+                        type="button"
+                        data-testid={`discovery-pin-vfx-${vfxId}`}
+                        title={t.discovery.pinBtn}
+                        onKeyDown={preventSpaceClick}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          e.currentTarget.blur();
+                          onPinToWheel('vfx', vfxId);
+                        }}
+                        style={{
+                          border: 'none',
+                          background: 'transparent',
+                          color: pinned ? '#38bdf8' : '#64748b',
+                          cursor: 'pointer',
+                          padding: '0.1rem',
+                        }}
+                      >
+                        <Pin size={12} />
+                      </button>
+                      <button
+                        type="button"
+                        title={t.discovery.favoriteBtn}
+                        onKeyDown={preventSpaceClick}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          e.currentTarget.blur();
+                          onToggleFavorite('vfx', vfxId);
+                        }}
+                        style={{
+                          border: 'none',
+                          background: 'transparent',
+                          color: fav ? '#fbbf24' : '#64748b',
+                          cursor: 'pointer',
+                          padding: '0.1rem',
+                        }}
+                      >
+                        <Star size={12} fill={fav ? '#fbbf24' : 'none'} />
+                      </button>
+                    </div>
                     <div
                       style={{
                         width: '30px',
@@ -1198,20 +1208,23 @@ const LivePreviewContent: React.FC<{
       <>
         <div
           style={{
-            width: '118px',
-            height: '118px',
+            width: '126px',
+            height: '126px',
             borderRadius: '18px',
-            background: `radial-gradient(circle, ${accent}33, rgba(15, 23, 42, 0.92))`,
+            background: `radial-gradient(circle, ${accent}26, rgba(15, 23, 42, 0.94))`,
             border: `1.5px solid ${accent}`,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            color: accent,
-            transform: animStep === 1 ? 'scale(1.06)' : 'scale(1)',
-            transition: 'transform 160ms ease',
+            overflow: 'hidden',
           }}
         >
-          <Wand2 size={44} />
+          <LiveVfxInteractionPreview
+            mode="vfx"
+            vfxId={vfxId}
+            characterId={activeCharacterId}
+            size={116}
+          />
         </div>
         <div>
           <div style={{ fontSize: '0.92rem', fontWeight: 800, color: '#f8fafc' }}>{info.name}</div>
@@ -1308,20 +1321,24 @@ const LivePreviewContent: React.FC<{
     <>
       <div
         style={{
-          width: '118px',
-          height: '118px',
+          width: '126px',
+          height: '126px',
           borderRadius: '18px',
-          background: `radial-gradient(circle, ${spec.accentColor}33, rgba(15, 23, 42, 0.92))`,
+          background: `radial-gradient(circle, ${spec.accentColor}26, rgba(15, 23, 42, 0.94))`,
           border: `1.5px solid ${spec.accentColor}`,
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          color: spec.accentColor,
-          transform: animStep === 1 ? 'translateY(-3px) scale(1.05)' : 'translateY(0) scale(1)',
-          transition: 'transform 160ms ease',
+          overflow: 'hidden',
         }}
       >
-        <Zap size={44} />
+        <LiveVfxInteractionPreview
+          mode="interaction"
+          vfxId={spec.defaultVfx}
+          interactionId={interId}
+          characterId={activeCharacterId}
+          size={116}
+        />
       </div>
       <div>
         <div style={{ fontSize: '0.92rem', fontWeight: 800, color: '#f8fafc' }}>{info.name}</div>

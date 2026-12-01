@@ -7,10 +7,11 @@ import {
 } from '../../../../shared/types/multiplayer';
 
 export type DiscoveryItemKind = 'character' | 'emote' | 'vfx' | 'interaction' | 'mount';
+export type PinnedSlotKind = 'emote' | 'vfx' | 'interaction';
 
 export interface PinnedWheelSlot {
-  kind: 'emote' | 'interaction';
-  id: EmoteId | InteractionId;
+  kind: PinnedSlotKind;
+  id: EmoteId | SignatureVfxType | InteractionId;
 }
 
 export interface DiscoveryPrefs {
@@ -28,7 +29,7 @@ export const DEFAULT_PINNED_WHEEL: PinnedWheelSlot[] = [
   { kind: 'emote', id: 'bonk' },
   { kind: 'interaction', id: 'wave-hi' },
   { kind: 'interaction', id: 'high-five' },
-  { kind: 'interaction', id: 'spin-twirl' },
+  { kind: 'vfx', id: 'rainbow_stars' },
   { kind: 'interaction', id: 'confetti-pop' },
 ];
 
@@ -60,6 +61,9 @@ function isValidPinnedSlot(slot: unknown): slot is PinnedWheelSlot {
   const candidate = slot as { kind?: unknown; id?: unknown };
   if (candidate.kind === 'emote' && typeof candidate.id === 'string') {
     return (ACCESSORY_OPTIONS.emotes as readonly string[]).includes(candidate.id);
+  }
+  if (candidate.kind === 'vfx' && typeof candidate.id === 'string') {
+    return (ACCESSORY_OPTIONS.vfx as readonly string[]).includes(candidate.id);
   }
   if (candidate.kind === 'interaction' && typeof candidate.id === 'string') {
     return (ACCESSORY_OPTIONS.interactions as readonly string[]).includes(candidate.id);
@@ -135,20 +139,62 @@ export function recordRecentPref(
 
 export function pinToWheelPref(
   prefs: DiscoveryPrefs,
-  slot: PinnedWheelSlot
+  slot: PinnedWheelSlot,
+  targetIndex?: number
 ): DiscoveryPrefs {
   const existingIdx = prefs.pinnedWheel.findIndex(
     (s) => s.kind === slot.kind && s.id === slot.id
   );
+  const next = prefs.pinnedWheel.slice();
   if (existingIdx !== -1) {
-    // Move to slot 0 so user sees immediate prominence
-    const next = prefs.pinnedWheel.slice();
-    const [picked] = next.splice(existingIdx, 1);
-    next.unshift(picked);
-    return { ...prefs, pinnedWheel: next };
+    next.splice(existingIdx, 1);
   }
-  const next = [slot, ...prefs.pinnedWheel].slice(0, 8);
+
+  if (typeof targetIndex === 'number' && Number.isFinite(targetIndex)) {
+    const clampedIdx = Math.max(0, Math.min(7, Math.round(targetIndex)));
+    if (existingIdx === -1 && next.length >= 8) {
+      next.splice(clampedIdx, 1, slot);
+    } else {
+      next.splice(Math.min(clampedIdx, next.length), 0, slot);
+    }
+    return { ...prefs, pinnedWheel: next.slice(0, 8) };
+  }
+
+  next.unshift(slot);
+  return { ...prefs, pinnedWheel: next.slice(0, 8) };
+}
+
+export function reorderPinnedWheelPref(
+  prefs: DiscoveryPrefs,
+  fromIndex: number,
+  toIndex: number
+): DiscoveryPrefs {
+  const len = prefs.pinnedWheel.length;
+  if (len <= 1) return prefs;
+  const from = Math.max(0, Math.min(len - 1, Math.round(fromIndex)));
+  const to = Math.max(0, Math.min(len - 1, Math.round(toIndex)));
+  if (from === to) return prefs;
+  const next = prefs.pinnedWheel.slice();
+  const [moved] = next.splice(from, 1);
+  next.splice(to, 0, moved);
   return { ...prefs, pinnedWheel: next };
+}
+
+export function unpinFromWheelPref(
+  prefs: DiscoveryPrefs,
+  index: number
+): DiscoveryPrefs {
+  const len = prefs.pinnedWheel.length;
+  if (index < 0 || index >= len) return prefs;
+  const next = prefs.pinnedWheel.slice();
+  next.splice(index, 1);
+  for (const fallback of DEFAULT_PINNED_WHEEL) {
+    if (next.length >= 8) break;
+    if (!next.some((s) => s.kind === fallback.kind && s.id === fallback.id)) {
+      next.push({ ...fallback });
+    }
+  }
+  return { ...prefs, pinnedWheel: next.slice(0, 8) };
 }
 
 export type DiscoverySelection =

@@ -163,6 +163,11 @@ export interface RoomTranslations {
     wheelTitle: string;
     wheelCancel: string;
     wheelHint: string;
+    quickTrayBtn: string;
+    quickTrayTitle: string;
+    pinnedBarTitle: string;
+    dragReorderHint: string;
+    unpinBtn: string;
   };
   docks: {
     emotes: string;
@@ -326,6 +331,11 @@ export const ROOM_DICTIONARY: Record<Locale, RoomTranslations> = {
       wheelTitle: 'Quick Wheel',
       wheelCancel: 'Center = Cancel',
       wheelHint: 'Move mouse or press 1–8, release Q to trigger',
+      quickTrayBtn: 'Quick VFX & Actions [G]',
+      quickTrayTitle: 'Quick VFX & Actions',
+      pinnedBarTitle: 'Pinned Slots (1–6 Dock • 1–8 Wheel)',
+      dragReorderHint: 'Drag icons like phone apps to reorder',
+      unpinBtn: 'Unpin slot',
     },
     docks: {
       emotes: 'Emotes',
@@ -686,6 +696,11 @@ export const ROOM_DICTIONARY: Record<Locale, RoomTranslations> = {
       wheelTitle: 'Vòng Xoay Nhanh',
       wheelCancel: 'Tâm = Hủy',
       wheelHint: 'Rê chuột hoặc bấm 1–8, thả Q để kích hoạt',
+      quickTrayBtn: 'Bảng VFX & Tương Tác Nhanh [G]',
+      quickTrayTitle: 'VFX & Tương Tác Nhanh',
+      pinnedBarTitle: 'Ô Ghim Nhanh (1–6 Thanh • 1–8 Vòng Q)',
+      dragReorderHint: 'Kéo thả như icon điện thoại để đổi vị trí',
+      unpinBtn: 'Bỏ ghim',
     },
     docks: {
       emotes: 'Emote',

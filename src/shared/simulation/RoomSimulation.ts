@@ -177,7 +177,12 @@ export class RoomSimulation {
   private contagionImmuneUntil = new Map<string, number>();
   private comboWindow = new Map<ComboKeywordType, ComboEntry[]>();
   private botMeta = new Map<string, BotMeta>();
+  private readonly spatialGrid = new Map<number, SpiritPlayerState[]>();
   private pendingEvents: RoomEvent[] = [];
+
+  private cellKey(cx: number, cz: number): number {
+    return (cx + 32768) * 65536 + (cz + 32768);
+  }
 
   constructor(options: RoomSimulationOptions) {
     this.roomCode = options.roomCode;
@@ -1008,13 +1013,15 @@ export class RoomSimulation {
         const vz = (dz / dist) * meta.speed;
         player.pos[0] += vx * dtSec;
         player.pos[2] += vz * dtSec;
-        player.vel = [vx, vz];
+        player.vel[0] = vx;
+        player.vel[1] = vz;
         player.facing = vx >= 0 ? 1 : -1;
         if (nowMs >= player.actionUntil && nowMs >= player.boopCooldownUntil) {
           player.animState = 'walk';
         }
       } else {
-        player.vel = [0, 0];
+        player.vel[0] = 0;
+        player.vel[1] = 0;
         if (nowMs >= player.actionUntil && nowMs >= player.boopCooldownUntil) {
           player.animState = 'idle';
         }
@@ -1046,13 +1053,23 @@ export class RoomSimulation {
     if (this.players.size < 2) return;
 
     const minDist = PLAYER_COLLISION_RADIUS * 2;
-    const grid = new Map<string, SpiritPlayerState[]>();
+    const grid = this.spatialGrid;
+    if (grid.size > 128) {
+      for (const [k, bucket] of grid) {
+        if (bucket.length === 0) grid.delete(k);
+        else bucket.length = 0;
+      }
+    } else {
+      for (const bucket of grid.values()) {
+        bucket.length = 0;
+      }
+    }
 
     for (const player of this.players.values()) {
       if (player.studying) continue;
       const cx = Math.floor(player.pos[0] / SPATIAL_GRID_CELL_SIZE);
       const cz = Math.floor(player.pos[2] / SPATIAL_GRID_CELL_SIZE);
-      const key = `${cx},${cz}`;
+      const key = this.cellKey(cx, cz);
       let bucket = grid.get(key);
       if (!bucket) {
         bucket = [];
@@ -1068,8 +1085,8 @@ export class RoomSimulation {
 
       for (let ox = -1; ox <= 1; ox++) {
         for (let oz = -1; oz <= 1; oz++) {
-          const neighbors = grid.get(`${cx + ox},${cz + oz}`);
-          if (!neighbors) continue;
+          const neighbors = grid.get(this.cellKey(cx + ox, cz + oz));
+          if (!neighbors || neighbors.length === 0) continue;
 
           for (const b of neighbors) {
             if (a.id >= b.id) continue;
@@ -1094,10 +1111,20 @@ export class RoomSimulation {
 
             if (cooldownUntil <= nowMs) {
               const knockSpeed = 4.8;
-              const prevA = this.knockbackVel.get(a.id) ?? [0, 0];
-              const prevB = this.knockbackVel.get(b.id) ?? [0, 0];
-              this.knockbackVel.set(a.id, [prevA[0] - nx * knockSpeed, prevA[1] - nz * knockSpeed]);
-              this.knockbackVel.set(b.id, [prevB[0] + nx * knockSpeed, prevB[1] + nz * knockSpeed]);
+              const prevA = this.knockbackVel.get(a.id);
+              if (prevA) {
+                prevA[0] -= nx * knockSpeed;
+                prevA[1] -= nz * knockSpeed;
+              } else {
+                this.knockbackVel.set(a.id, [-nx * knockSpeed, -nz * knockSpeed]);
+              }
+              const prevB = this.knockbackVel.get(b.id);
+              if (prevB) {
+                prevB[0] += nx * knockSpeed;
+                prevB[1] += nz * knockSpeed;
+              } else {
+                this.knockbackVel.set(b.id, [nx * knockSpeed, nz * knockSpeed]);
+              }
 
               if (dtSec > 0) {
                 a.pos[0] -= nx * knockSpeed * Math.min(dtSec, 0.05);
@@ -1125,6 +1152,12 @@ export class RoomSimulation {
             }
           }
         }
+      }
+    }
+
+    if (this.pairCooldowns.size > 64) {
+      for (const [k, exp] of this.pairCooldowns) {
+        if (exp <= nowMs) this.pairCooldowns.delete(k);
       }
     }
   }

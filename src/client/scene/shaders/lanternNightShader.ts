@@ -112,7 +112,7 @@ export function createLanternMirrorWaterMaterial(): THREE.ShaderMaterial {
         ));
 
         vec3 V = normalize(cameraPosition - vWorldPos);
-        float fresnel = pow(1.0 - max(dot(N, V), 0.0), 4.0);
+        float fresnel = pow(max(0.0, 1.0 - max(dot(N, V), 0.0)), 4.0);
 
         // Colorless pitch-black water matching the ink-black sky
         vec3 baseCol = vec3(0.002, 0.002, 0.004);
@@ -243,7 +243,8 @@ export function createSkyLanternMaterial(isReflection = false): THREE.ShaderMate
         float h = clamp((vLocalPos.y + 0.55) / 1.1, 0.0, 1.0);
 
         // Internal flame sits near lower third (h ~ 0.18) -> blazing incandescent white-gold core
-        float coreGlow = exp(-pow((h - 0.16) * 2.9, 2.0));
+        float coreDelta = (h - 0.16) * 2.9;
+        float coreGlow = exp(-(coreDelta * coreDelta));
         float upperShade = smoothstep(0.95, 0.25, h);
 
         // Subtle vertical paper-rib pleats
@@ -471,8 +472,10 @@ export function createHoaDangRippleMaterial(): THREE.ShaderMaterial {
         float t1 = fract(uTime * 0.34 + vPhase);
         float t2 = fract(uTime * 0.34 + vPhase + 0.5);
 
-        float ring1 = exp(-pow((r - t1) * 18.0, 2.0)) * (1.0 - t1) * smoothstep(0.06, 0.20, t1);
-        float ring2 = exp(-pow((r - t2) * 18.0, 2.0)) * (1.0 - t2) * smoothstep(0.06, 0.20, t2);
+        float d1 = (r - t1) * 18.0;
+        float d2 = (r - t2) * 18.0;
+        float ring1 = exp(-(d1 * d1)) * (1.0 - t1) * smoothstep(0.06, 0.20, t1);
+        float ring2 = exp(-(d2 * d2)) * (1.0 - t2) * smoothstep(0.06, 0.20, t2);
 
         // Soft warm candlelight pool right under the lotus lantern
         float corePool = exp(-r * r * 11.0) * 0.42;
@@ -644,7 +647,8 @@ export function createBrassLanternMaterial(isReflection = false): THREE.ShaderMa
 
         // Luminous warm amber-gold core inside the brass lattice
         float h = clamp((y + 0.38) / 0.82, 0.0, 1.0);
-        float core = exp(-pow((h - 0.38) * 2.5, 2.0));
+        float coreDelta = (h - 0.38) * 2.5;
+        float core = exp(-(coreDelta * coreDelta));
         vec3 coreCol = vec3(1.65, 1.25, 0.65);
         vec3 silkCol = mix(vec3(1.25, 0.56, 0.10), vec3(1.38, 0.78, 0.22), vTint);
         vec3 glowCol = mix(silkCol, coreCol, core * 0.82) * (vFlicker + uMidEnergy * 0.12);
@@ -824,8 +828,10 @@ export function createBoatWakeMaterial(): THREE.ShaderMaterial {
 
         // Classic V-shaped Kelvin wake arms widening from bow toward stern
         float armPos = 0.08 + along * 0.72;
-        float arm1 = exp(-pow((lateral - armPos) * 10.5, 2.0));
-        float arm2 = exp(-pow((lateral - armPos * 0.62) * 11.0, 2.0)) * 0.65;
+        float d1 = (lateral - armPos) * 10.5;
+        float d2 = (lateral - armPos * 0.62) * 11.0;
+        float arm1 = exp(-(d1 * d1));
+        float arm2 = exp(-(d2 * d2)) * 0.65;
 
         // Animated ripples scrolling backward along the wake
         float waveRipple = 0.55 + 0.45 * sin(along * 26.0 - uTime * 3.2 + lateral * 8.0);
@@ -977,7 +983,8 @@ export function createHorizonLanternMaterial(isReflection = false): THREE.Shader
 
       void main() {
         float h = clamp((vLocalPos.y + 0.48) / 0.96, 0.0, 1.0);
-        float core = exp(-pow((h - 0.28) * 2.7, 2.0));
+        float coreDelta = (h - 0.28) * 2.7;
+        float core = exp(-(coreDelta * coreDelta));
         vec3 coreCol = vec3(1.65, 1.22, 0.58);
         vec3 outerCol = mix(vec3(1.18, 0.50, 0.08), vec3(1.28, 0.68, 0.16), vTint);
         vec3 col = mix(outerCol, coreCol, core * 0.78) * (vFlicker + uBassEnergy * 0.16 + uMidEnergy * 0.10);
@@ -1032,7 +1039,7 @@ export function createWaterFireflyMaterial(): THREE.ShaderMaterial {
         float dist = max(1.0, -mv.z);
         gl_PointSize = clamp((2.4 * uPixelRatio * 85.0) / dist, 1.5, 8.0);
 
-        float blink = pow(0.5 + 0.5 * sin(uTime * 2.6 + aPhase * 7.0), 2.2);
+        float blink = pow(max(0.0, 0.5 + 0.5 * sin(uTime * 2.6 + aPhase * 7.0)), 2.2);
         vPulse = blink * (0.8 + uBassEnergy * 0.25) * exp(-dist * 0.012);
 
         gl_Position = projectionMatrix * mv;
@@ -1270,8 +1277,10 @@ export function createAmbientDropRippleMaterial(): THREE.ShaderMaterial {
         float active = smoothstep(0.0, 0.08, cycle) * (1.0 - smoothstep(0.55, 0.78, cycle));
         float expandR = clamp(cycle / 0.75, 0.0, 1.0);
 
-        float ring1 = exp(-pow((r - expandR) * 24.0, 2.0));
-        float ring2 = exp(-pow((r - max(0.0, expandR - 0.16)) * 26.0, 2.0)) * 0.55;
+        float d1 = (r - expandR) * 24.0;
+        float d2 = (r - max(0.0, expandR - 0.16)) * 26.0;
+        float ring1 = exp(-(d1 * d1));
+        float ring2 = exp(-(d2 * d2)) * 0.55;
         float intensity = (ring1 + ring2) * active * (1.0 - expandR * 0.75) * (0.42 + uBassEnergy * 0.14);
 
         float distFade = exp(-vDist * 0.010);
@@ -1648,7 +1657,8 @@ export function createWishRibbonLanternMaterial(isReflection = false): THREE.Sha
 
         // Tall luminous lantern paper gradient
         float h = clamp((y + 0.52) / 1.16, 0.0, 1.0);
-        float core = exp(-pow((h - 0.24) * 2.6, 2.0));
+        float coreDelta = (h - 0.24) * 2.6;
+        float core = exp(-(coreDelta * coreDelta));
         vec3 coreCol = vec3(1.62, 1.24, 0.64);
         vec3 paperCol = mix(vec3(1.22, 0.55, 0.12), vec3(1.32, 0.72, 0.22), vTint);
         vec3 lanternCol = mix(paperCol, coreCol, core * 0.80) * (vFlicker + uBassEnergy * 0.16 + uMidEnergy * 0.10);
@@ -1723,7 +1733,7 @@ export function createShimmerColumnMaterial(): THREE.ShaderMaterial {
         // Broken horizontal water-ripple bars glittering along the reflection streak
         float bars = 0.5 + 0.5 * sin(along * 46.0 + uTime * 2.2 + vPhase * 7.0);
         float bars2 = 0.5 + 0.5 * sin(along * 74.0 - uTime * 1.7 + lat * 6.0);
-        float sparkle = pow(bars * 0.6 + bars2 * 0.4, 3.2);
+        float sparkle = pow(max(0.0, bars * 0.6 + bars2 * 0.4), 3.2);
 
         float widthMask = exp(-lat * lat * 5.2);
         float endFade = smoothstep(0.0, 0.2, along) * smoothstep(1.0, 0.15, along);

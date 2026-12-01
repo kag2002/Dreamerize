@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import type { IPointOfInterest, ISpawnPoint, IWanderBounds } from '../../src/client/scene/ISpace';
 import { BaseWorldScene } from '../../src/client/scene/framework/BaseWorldScene';
 import { QUALITY_PRESETS } from '../../src/client/scene/framework/QualityPreset';
+import { VisibilityAndShadowController } from '../../src/client/scene/framework/VisibilityAndShadowController';
 import {
   createBuiltInSpaceBySlug,
   findBuiltInSpace,
@@ -309,4 +310,85 @@ describe('Project-Wide 3D World Framework (BaseWorldScene, WorldRuntime, SpaceCa
     expect(ghibliGrassMat.uniforms.uFadeEnd.value).toBe(QUALITY_PRESETS.low.foliageFadeEnd);
     ghibli.dispose();
   }, 30000);
+
+  it('VisibilityAndShadowController preserves frustumCulled=false only for shader-positioned InstancedMeshes', () => {
+    const scene = new THREE.Scene();
+
+    // 1. Shader-positioned InstancedMesh (identity instanceMatrix, custom attribute positioning)
+    const shaderPosGeo = new THREE.BoxGeometry(1, 1, 1);
+    const shaderPosMat = new THREE.ShaderMaterial({
+      vertexShader: `
+        attribute vec3 aOffset;
+        void main() {
+          gl_Position = projectionMatrix * viewMatrix * vec4(position + aOffset, 1.0);
+        }
+      `,
+      fragmentShader: `void main() { gl_FragColor = vec4(1.0); }`
+    });
+    const shaderPosInst = new THREE.InstancedMesh(shaderPosGeo, shaderPosMat, 4);
+    shaderPosInst.name = 'ShaderPositionedInstanced';
+    shaderPosInst.frustumCulled = false;
+
+    // 2. Standard matrix-positioned InstancedMesh
+    const stdGeo = new THREE.BoxGeometry(1, 1, 1);
+    const stdMat = new THREE.MeshStandardMaterial({ color: '#ffffff' });
+    const stdInst = new THREE.InstancedMesh(stdGeo, stdMat, 4);
+    stdInst.name = 'MatrixPositionedStandardInstanced';
+    const mat4 = new THREE.Matrix4();
+    for (let i = 0; i < 4; i++) {
+      mat4.makeTranslation(i * 10, 0, 0);
+      stdInst.setMatrixAt(i, mat4);
+    }
+    stdInst.instanceMatrix.needsUpdate = true;
+
+    // 3. Matrix-positioned InstancedMesh with custom ShaderMaterial reading instanceMatrix
+    const shaderMatGeo = new THREE.BoxGeometry(1, 1, 1);
+    const shaderMatMat = new THREE.ShaderMaterial({
+      vertexShader: `
+        void main() {
+          vec4 wp = instanceMatrix * vec4(position, 1.0);
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `void main() { gl_FragColor = vec4(1.0); }`
+    });
+    const shaderMatrixInst = new THREE.InstancedMesh(shaderMatGeo, shaderMatMat, 4);
+    shaderMatrixInst.name = 'MatrixPositionedShaderInstanced';
+    for (let i = 0; i < 4; i++) {
+      mat4.makeTranslation(-i * 10, 0, 0);
+      shaderMatrixInst.setMatrixAt(i, mat4);
+    }
+    shaderMatrixInst.instanceMatrix.needsUpdate = true;
+
+    scene.add(shaderPosInst, stdInst, shaderMatrixInst);
+
+    const controller = new VisibilityAndShadowController({
+      enableDistanceCulling: false,
+      enableShadowTracking: false
+    });
+    controller.initialize(
+      scene,
+      null,
+      undefined,
+      QUALITY_PRESETS.high,
+      new THREE.Vector3(0, 1, 0)
+    );
+
+    expect(shaderPosInst.frustumCulled).toBe(false);
+    expect(stdInst.frustumCulled).toBe(true);
+    expect(stdInst.boundingSphere).not.toBeNull();
+    expect(stdInst.boundingSphere!.radius).toBeGreaterThan(0);
+
+    expect(shaderMatrixInst.frustumCulled).toBe(true);
+    expect(shaderMatrixInst.boundingSphere).not.toBeNull();
+    expect(shaderMatrixInst.boundingSphere!.radius).toBeGreaterThan(0);
+
+    controller.dispose();
+    shaderPosGeo.dispose();
+    shaderPosMat.dispose();
+    stdGeo.dispose();
+    stdMat.dispose();
+    shaderMatGeo.dispose();
+    shaderMatMat.dispose();
+  });
 });

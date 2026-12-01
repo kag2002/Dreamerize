@@ -278,7 +278,8 @@ export class LanternNightScene implements ISpace {
   private boundCamera: THREE.PerspectiveCamera | null = null;
   private readonly worldRuntime = new WorldRuntime({
     enableDistanceCulling: false,
-    enableShadowTracking: false
+    enableShadowTracking: false,
+    unculledExactNames: ['LanternInkSkyDome', 'LanternMirrorWater']
   });
   private lastDeltaTime = 0.016;
   private lastElapsedTime = 0;

@@ -413,4 +413,69 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     expect(scene.getScene().getObjectByName('RisingSkyLanterns')).toBeDefined();
     scene.dispose();
   });
+
+  it('keeps shader-positioned lantern layers, sky dome, and water unculled across all camera angles', async () => {
+    const scene = new LanternNightScene();
+    const camera = new THREE.PerspectiveCamera(60, 1.6, 0.1, 1000);
+    camera.position.set(0, 2.2, 22);
+    await scene.init({} as THREE.WebGLRenderer, camera);
+
+    const threeScene = scene.getScene();
+    const shaderInstancedMeshes: THREE.InstancedMesh[] = [];
+
+    threeScene.traverse((obj) => {
+      const inst = obj as THREE.InstancedMesh;
+      if (!inst.isInstancedMesh) return;
+      const mats = Array.isArray(inst.material) ? inst.material : [inst.material];
+      const usesShaderPositioning = mats.some((m) => {
+        const sm = m as THREE.ShaderMaterial;
+        return Boolean(sm?.isShaderMaterial) && !/\binstanceMatrix\b/.test(sm.vertexShader || '');
+      });
+      if (usesShaderPositioning) {
+        shaderInstancedMeshes.push(inst);
+      }
+    });
+
+    expect(shaderInstancedMeshes.length).toBeGreaterThanOrEqual(60);
+    for (const inst of shaderInstancedMeshes) {
+      expect(inst.frustumCulled, `${inst.name} must keep frustumCulled = false`).toBe(false);
+    }
+
+    const skyDome = threeScene.getObjectByName('LanternInkSkyDome') as THREE.Mesh;
+    const mirrorWater = threeScene.getObjectByName('LanternMirrorWater') as THREE.Mesh;
+    expect(skyDome?.frustumCulled).toBe(false);
+    expect(mirrorWater?.frustumCulled).toBe(false);
+
+    const silhouettes = threeScene.getObjectByName('FestivalShoreSilhouettes') as THREE.InstancedMesh;
+    expect(silhouettes).toBeDefined();
+    expect(silhouettes.frustumCulled).toBe(true);
+    expect(silhouettes.boundingSphere).not.toBeNull();
+    expect(Number.isFinite(silhouettes.boundingSphere!.radius)).toBe(true);
+    expect(silhouettes.boundingSphere!.radius).toBeGreaterThan(0);
+
+    // Rotate camera 360 degrees (including facing away from origin at +Z) and pitch up/down:
+    // none of the shader-positioned lantern/hoa đăng layers should be frustum-culled.
+    const frustum = new THREE.Frustum();
+    const projScreenMatrix = new THREE.Matrix4();
+    const lookTargets: Array<[number, number, number]> = [
+      [0, 5, -32],   // yaw 0 deg (forward -Z)
+      [50, 5, 22],   // yaw 90 deg (east +X, origin outside frustum)
+      [0, 5, 72],    // yaw 180 deg (south +Z, origin behind camera)
+      [-50, 5, 22],  // yaw 270 deg (west -X, origin outside frustum)
+      [0, 45, 24],   // pitched steeply upward away from origin
+      [0, -30, 35]   // pitched downward away from origin
+    ];
+    for (const [lx, ly, lz] of lookTargets) {
+      camera.lookAt(lx, ly, lz);
+      camera.updateMatrixWorld(true);
+      projScreenMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+      frustum.setFromProjectionMatrix(projScreenMatrix);
+      for (const inst of shaderInstancedMeshes) {
+        const wouldDraw = !inst.frustumCulled || frustum.intersectsObject(inst);
+        expect(wouldDraw, `${inst.name} culled when looking at (${lx}, ${ly}, ${lz})`).toBe(true);
+      }
+    }
+
+    scene.dispose();
+  });
 });

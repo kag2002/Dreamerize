@@ -98,6 +98,23 @@ function hasVertexDisplacementShader(mesh: THREE.Mesh): boolean {
   return false;
 }
 
+function isShaderPositionedInstancedMesh(inst: THREE.InstancedMesh): boolean {
+  const mats = Array.isArray(inst.material) ? inst.material : [inst.material];
+  for (const m of mats) {
+    if (!m) continue;
+    const sm = m as THREE.ShaderMaterial;
+    if (!sm.isShaderMaterial) continue;
+    const vs = typeof sm.vertexShader === 'string' ? sm.vertexShader : '';
+    const usesInstanceMatrix =
+      /\binstanceMatrix\b/.test(vs) ||
+      /#include\s*<(?:project_vertex|begin_vertex|worldpos_vertex)>/.test(vs);
+    if (!usesInstanceMatrix) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /**
  * Manages frustum culling restoration, distance culling of far landmark groups with hysteresis,
  * camera-following texel-snapped directional shadows, dynamic caster radii, and shadow cadence
@@ -186,7 +203,10 @@ export class VisibilityAndShadowController {
 
   private processMesh(mesh: THREE.Mesh): void {
     const geo = mesh.geometry;
-    const keepUnculled = this.isKeepUnculled(mesh);
+    const keepUnculled =
+      this.isKeepUnculled(mesh) ||
+      ((mesh as THREE.InstancedMesh).isInstancedMesh &&
+        isShaderPositionedInstancedMesh(mesh as THREE.InstancedMesh));
 
     if (keepUnculled) {
       mesh.frustumCulled = false;

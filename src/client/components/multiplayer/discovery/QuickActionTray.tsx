@@ -44,6 +44,25 @@ const preventSpaceClick = (e: React.KeyboardEvent<HTMLButtonElement>) => {
   if (e.key === ' ') e.preventDefault();
 };
 
+const AnimatedEmotePreview: React.FC<{ emoteId: EmoteId; alt: string }> = ({ emoteId, alt }) => {
+  const [step, setStep] = useState<number>(0);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setStep((prev) => (prev === 0 ? 1 : 0)), 260);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  return (
+    <img
+      src={createPixelEmoteDataUrl(emoteId, step)}
+      alt={alt}
+      width={48}
+      height={48}
+      style={{ width: 48, height: 48, imageRendering: 'pixelated', objectFit: 'contain' }}
+    />
+  );
+};
+
 export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
   isOpen,
   locale,
@@ -70,13 +89,6 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
   const [onlyFavorites, setOnlyFavorites] = useState<boolean>(false);
   const [query, setQuery] = useState<string>('');
   const [hovered, setHovered] = useState<{ kind: PinnedSlotKind; id: string } | null>(null);
-  const [animStep, setAnimStep] = useState<number>(0);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    const timer = window.setInterval(() => setAnimStep((prev) => (prev === 0 ? 1 : 0)), 260);
-    return () => window.clearInterval(timer);
-  }, [isOpen]);
 
   const filteredInteractions = useMemo(() => {
     return SPIRIT_INTERACTIONS.filter((spec) => {
@@ -425,12 +437,9 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
                     size={62}
                   />
                 ) : (
-                  <img
-                    src={createPixelEmoteDataUrl(activePreview.id as EmoteId, animStep)}
+                  <AnimatedEmotePreview
+                    emoteId={activePreview.id as EmoteId}
                     alt={t.options.emotes[activePreview.id as EmoteId]}
-                    width={48}
-                    height={48}
-                    style={{ width: 48, height: 48, imageRendering: 'pixelated', objectFit: 'contain' }}
                   />
                 )}
               </div>
@@ -552,6 +561,8 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
             filteredInteractions.map((spec) => {
               const pinned = prefs.pinnedWheel.some((s) => s.kind === 'interaction' && s.id === spec.id);
               const fav = prefs.favorites.includes(makeDiscoveryKey('interaction', spec.id));
+              const isPreviewed =
+                activePreview?.kind === 'interaction' && activePreview.id === spec.id;
               return (
                 <div
                   key={spec.id}
@@ -565,8 +576,14 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
                     position: 'relative',
                     padding: '0.45rem 0.45rem',
                     borderRadius: '10px',
-                    border: `1px solid ${pinned ? spec.accentColor : `${spec.accentColor}44`}`,
-                    background: pinned ? `${spec.accentColor}1c` : 'rgba(15, 23, 42, 0.72)',
+                    border: isPreviewed
+                      ? '1.5px solid rgba(56, 189, 248, 0.82)'
+                      : `1px solid ${pinned ? spec.accentColor : `${spec.accentColor}44`}`,
+                    background: isPreviewed
+                      ? 'rgba(30, 41, 59, 0.88)'
+                      : pinned
+                        ? `${spec.accentColor}1c`
+                        : 'rgba(15, 23, 42, 0.72)',
                     cursor: 'pointer',
                     display: 'flex',
                     flexDirection: 'column',
@@ -637,6 +654,7 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
               const accent = VFX_ACCENTS[vfxId] ?? '#38bdf8';
               const pinned = prefs.pinnedWheel.some((s) => s.kind === 'vfx' && s.id === vfxId);
               const fav = prefs.favorites.includes(makeDiscoveryKey('vfx', vfxId));
+              const isPreviewed = activePreview?.kind === 'vfx' && activePreview.id === vfxId;
               return (
                 <div
                   key={vfxId}
@@ -650,8 +668,14 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
                     position: 'relative',
                     padding: '0.45rem 0.45rem',
                     borderRadius: '10px',
-                    border: `1px solid ${pinned ? accent : `${accent}44`}`,
-                    background: pinned ? `${accent}1c` : 'rgba(15, 23, 42, 0.72)',
+                    border: isPreviewed
+                      ? '1.5px solid rgba(56, 189, 248, 0.82)'
+                      : `1px solid ${pinned ? accent : `${accent}44`}`,
+                    background: isPreviewed
+                      ? 'rgba(30, 41, 59, 0.88)'
+                      : pinned
+                        ? `${accent}1c`
+                        : 'rgba(15, 23, 42, 0.72)',
                     cursor: 'pointer',
                     display: 'flex',
                     flexDirection: 'column',
@@ -721,6 +745,7 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
             filteredEmotes.map((emId) => {
               const pinned = prefs.pinnedWheel.some((s) => s.kind === 'emote' && s.id === emId);
               const fav = prefs.favorites.includes(makeDiscoveryKey('emote', emId));
+              const isPreviewed = activePreview?.kind === 'emote' && activePreview.id === emId;
               return (
                 <div
                   key={emId}
@@ -734,10 +759,12 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
                     position: 'relative',
                     padding: '0.45rem 0.4rem',
                     borderRadius: '10px',
-                    border: pinned
-                      ? '1px solid rgba(56, 189, 248, 0.7)'
-                      : '1px solid rgba(148, 163, 184, 0.22)',
-                    background: 'rgba(15, 23, 42, 0.72)',
+                    border: isPreviewed
+                      ? '1.5px solid rgba(56, 189, 248, 0.82)'
+                      : pinned
+                        ? '1px solid rgba(56, 189, 248, 0.7)'
+                        : '1px solid rgba(148, 163, 184, 0.22)',
+                    background: isPreviewed ? 'rgba(30, 41, 59, 0.88)' : 'rgba(15, 23, 42, 0.72)',
                     cursor: 'pointer',
                     display: 'flex',
                     flexDirection: 'column',

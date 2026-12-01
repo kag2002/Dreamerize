@@ -397,19 +397,30 @@ describe('RoomSimulation', () => {
     sim.triggerInteraction('p1', 'this-is-fine', now);
     expect(p1.activeInteraction?.id).toBe('this-is-fine');
     expect(p1.activeEmote?.id).toBe('fine_mug');
+
+    // Wave 2 Batch 6: uiia-spin social & aqua-blush zen
+    now += 4000;
+    sim.triggerInteraction('p1', 'uiia-spin', now);
+    expect(p1.activeEmote?.id).toBe('uiia');
+    expect(p2.activeEmote?.id).toBe('uiia');
+
+    now += 3000;
+    sim.triggerInteraction('p1', 'aqua-blush', now);
+    expect(p1.activeInteraction?.id).toBe('aqua-blush');
+    expect(p1.activeEmote?.id).toBe('axolotl');
   });
 
-  it('maintains complete 35/35/35/35 content counts, EN/VI i18n coverage, and zero Three/React imports in simulation', () => {
-    expect(PIXEL_CHARACTERS).toHaveLength(35);
-    expect(ACCESSORY_OPTIONS.emotes).toHaveLength(35);
-    expect(ACCESSORY_OPTIONS.vfx).toHaveLength(35);
-    expect(SPIRIT_INTERACTIONS).toHaveLength(35);
+  it('maintains complete 40/40/40/40 content counts, EN/VI i18n coverage, and zero Three/React imports in simulation', () => {
+    expect(PIXEL_CHARACTERS).toHaveLength(40);
+    expect(ACCESSORY_OPTIONS.emotes).toHaveLength(40);
+    expect(ACCESSORY_OPTIONS.vfx).toHaveLength(40);
+    expect(SPIRIT_INTERACTIONS).toHaveLength(40);
 
     // Ensure zero duplicate IDs across all 4 groups
-    expect(new Set(PIXEL_CHARACTERS.map((c) => c.id)).size).toBe(35);
-    expect(new Set(ACCESSORY_OPTIONS.emotes).size).toBe(35);
-    expect(new Set(ACCESSORY_OPTIONS.vfx).size).toBe(35);
-    expect(new Set(SPIRIT_INTERACTIONS.map((i) => i.id)).size).toBe(35);
+    expect(new Set(PIXEL_CHARACTERS.map((c) => c.id)).size).toBe(40);
+    expect(new Set(ACCESSORY_OPTIONS.emotes).size).toBe(40);
+    expect(new Set(ACCESSORY_OPTIONS.vfx).size).toBe(40);
+    expect(new Set(SPIRIT_INTERACTIONS.map((i) => i.id)).size).toBe(40);
 
     for (const c of PIXEL_CHARACTERS) {
       expect(ROOM_DICTIONARY.en.characters[c.id].name.length).toBeGreaterThan(0);

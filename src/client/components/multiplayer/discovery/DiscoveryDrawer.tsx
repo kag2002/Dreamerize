@@ -110,6 +110,11 @@ const VFX_ACCENTS: Record<SignatureVfxType, string> = {
   fine_fire_ring: '#f97316',
   salad_nope_wave: '#22c55e',
   maxwell_synth_spin: '#a855f7',
+  sad_thumbs_spark: '#facc15',
+  uiia_vortex: '#22d3ee',
+  laser_glare: '#ef4444',
+  pink_gill_bubbles: '#f472b6',
+  golden_honk_bell: '#fbbf24',
 };
 
 export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({

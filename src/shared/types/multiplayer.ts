@@ -37,7 +37,12 @@ export type CharacterId =
   | 'ha-ma-moo-deng'
   | 'cho-this-is-fine'
   | 'meo-an-rau'
-  | 'meo-xoay-maxwell';
+  | 'meo-xoay-maxwell'
+  | 'meo-khoc-like'
+  | 'meo-xoay-uiia'
+  | 'cho-liec-mat'
+  | 'ky-giong-hong'
+  | 'ngong-troll';
 
 export type CharacterCategory = 'meme' | 'mythic' | 'animal' | 'elemental';
 
@@ -76,7 +81,12 @@ export type EmoteId =
   | 'salad'
   | 'hippo'
   | 'fine_mug'
-  | 'spin';
+  | 'spin'
+  | 'sad_like'
+  | 'uiia'
+  | 'side_eye'
+  | 'axolotl'
+  | 'honk';
 
 export type LocomotionMode =
   | 'walk'
@@ -145,7 +155,12 @@ export type SignatureVfxType =
   | 'moo_deng_splash'
   | 'fine_fire_ring'
   | 'salad_nope_wave'
-  | 'maxwell_synth_spin';
+  | 'maxwell_synth_spin'
+  | 'sad_thumbs_spark'
+  | 'uiia_vortex'
+  | 'laser_glare'
+  | 'pink_gill_bubbles'
+  | 'golden_honk_bell';
 
 export type InteractionId =
   | 'wave-hi'
@@ -182,7 +197,12 @@ export type InteractionId =
   | 'moo-chomp'
   | 'this-is-fine'
   | 'salad-nope'
-  | 'maxwell-loop';
+  | 'maxwell-loop'
+  | 'im-fine-like'
+  | 'uiia-spin'
+  | 'side-eye'
+  | 'aqua-blush'
+  | 'goose-honk';
 
 export type InteractionCategory = 'solo' | 'social' | 'playful' | 'zen';
 
@@ -414,6 +434,11 @@ export const CharacterIdSchema = z.enum([
   'cho-this-is-fine',
   'meo-an-rau',
   'meo-xoay-maxwell',
+  'meo-khoc-like',
+  'meo-xoay-uiia',
+  'cho-liec-mat',
+  'ky-giong-hong',
+  'ngong-troll',
 ]);
 
 export const EmoteIdSchema = z.enum([
@@ -452,6 +477,11 @@ export const EmoteIdSchema = z.enum([
   'hippo',
   'fine_mug',
   'spin',
+  'sad_like',
+  'uiia',
+  'side_eye',
+  'axolotl',
+  'honk',
 ]);
 
 export const SignatureVfxTypeSchema = z.enum([
@@ -490,6 +520,11 @@ export const SignatureVfxTypeSchema = z.enum([
   'fine_fire_ring',
   'salad_nope_wave',
   'maxwell_synth_spin',
+  'sad_thumbs_spark',
+  'uiia_vortex',
+  'laser_glare',
+  'pink_gill_bubbles',
+  'golden_honk_bell',
 ]);
 
 export const InteractionIdSchema = z.enum([
@@ -528,6 +563,11 @@ export const InteractionIdSchema = z.enum([
   'this-is-fine',
   'salad-nope',
   'maxwell-loop',
+  'im-fine-like',
+  'uiia-spin',
+  'side-eye',
+  'aqua-blush',
+  'goose-honk',
 ]);
 
 export const LocomotionModeSchema = z.enum([
@@ -738,6 +778,11 @@ export const ACCESSORY_OPTIONS = {
     'hippo',
     'fine_mug',
     'spin',
+    'sad_like',
+    'uiia',
+    'side_eye',
+    'axolotl',
+    'honk',
   ] as const,
   vfx: [
     'question',
@@ -775,6 +820,11 @@ export const ACCESSORY_OPTIONS = {
     'fine_fire_ring',
     'salad_nope_wave',
     'maxwell_synth_spin',
+    'sad_thumbs_spark',
+    'uiia_vortex',
+    'laser_glare',
+    'pink_gill_bubbles',
+    'golden_honk_bell',
   ] as const,
   interactions: [
     'wave-hi',
@@ -812,5 +862,10 @@ export const ACCESSORY_OPTIONS = {
     'this-is-fine',
     'salad-nope',
     'maxwell-loop',
+    'im-fine-like',
+    'uiia-spin',
+    'side-eye',
+    'aqua-blush',
+    'goose-honk',
   ] as const,
 };

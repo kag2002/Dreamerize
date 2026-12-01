@@ -175,7 +175,10 @@ export function applySpiritInteraction(
     case 'coffee-break':
     case 'bongo-jam':
     case 'pedro-spin':
-    case 'salad-nope': {
+    case 'salad-nope':
+    case 'uiia-spin':
+    case 'side-eye':
+    case 'goose-honk': {
       const nearby = findNearbyPlayers(player, spec.radius, ctx.players).slice(
         0,
         GROUP_INTERACTION_MAX_PARTNERS,

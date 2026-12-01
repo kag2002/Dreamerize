@@ -10,7 +10,11 @@ import {
   evaluateInteractionChoreography,
   resetInteractionPoseDelta,
 } from './interactionChoreography';
-import { createPixelAvatarTexture, PixelAnimFrame } from './PixelSpriteBakery';
+import {
+  createPixelAvatarTexture,
+  isPixelTextureDisposed,
+  PixelAnimFrame,
+} from './PixelSpriteBakery';
 
 interface RemoteSample {
   time: number;
@@ -158,6 +162,7 @@ export class PixelAvatarEntity {
       side: THREE.DoubleSide,
     });
     this.spriteMesh = new THREE.Mesh(this.assets.spriteGeo, this.spriteMat);
+    this.spriteMesh.frustumCulled = false;
 
     this.shadowMat = new THREE.MeshBasicMaterial({
       map: this.assets.shadowTex,
@@ -166,6 +171,7 @@ export class PixelAvatarEntity {
       depthWrite: false,
     });
     this.shadowMesh = new THREE.Mesh(this.assets.shadowGeo, this.shadowMat);
+    this.shadowMesh.frustumCulled = false;
 
     this.auraMat = new THREE.MeshBasicMaterial({
       color: 0x38bdf8,
@@ -176,6 +182,7 @@ export class PixelAvatarEntity {
     });
     this.auraMesh = new THREE.Mesh(this.assets.auraGeo, this.auraMat);
     this.auraMesh.visible = initialState.powerUp?.type === 'aura';
+    this.auraMesh.frustumCulled = false;
 
     this.rootGroup.name = `PixelAvatar_${this.playerId}`;
     this.rootGroup.add(this.spriteMesh);
@@ -344,7 +351,9 @@ export class PixelAvatarEntity {
 
     if (renderTime <= samples[0].time) {
       const s = samples[0];
-      this.worldPos.set(s.x, s.y, s.z);
+      const gy = getGroundHeight(s.x, s.z);
+      const safeY = Number.isFinite(gy) ? Math.max(gy, s.y) : s.y;
+      this.worldPos.set(s.x, safeY, s.z);
       this.facing = s.facing;
       this.animState = s.animState;
       return;
@@ -357,15 +366,17 @@ export class PixelAvatarEntity {
       const nextX = s.x + s.vx * extraSec;
       const nextZ = s.z + s.vz * extraSec;
       let nextY = s.y;
+      const gy = getGroundHeight(nextX, nextZ);
       if (lastIdx > 0 && extraSec > 0) {
         const prev = samples[lastIdx - 1];
         const dtSample = Math.max(0.016, (s.time - prev.time) / 1000);
         const estVy = THREE.MathUtils.clamp((s.y - prev.y) / dtSample, -14, 14);
         if (Math.abs(estVy) > 0.05) {
-          const gy = getGroundHeight(nextX, nextZ);
-          const candidateY = s.y + estVy * extraSec;
-          nextY = Number.isFinite(gy) ? Math.max(gy, candidateY) : candidateY;
+          nextY = s.y + estVy * extraSec;
         }
+      }
+      if (Number.isFinite(gy) && nextY < gy) {
+        nextY = gy;
       }
       this.worldPos.set(nextX, nextY, nextZ);
       this.facing = s.facing;
@@ -379,11 +390,11 @@ export class PixelAvatarEntity {
       if (renderTime >= a.time && renderTime <= b.time) {
         const span = Math.max(1, b.time - a.time);
         const t = (renderTime - a.time) / span;
-        this.worldPos.set(
-          THREE.MathUtils.lerp(a.x, b.x, t),
-          THREE.MathUtils.lerp(a.y, b.y, t),
-          THREE.MathUtils.lerp(a.z, b.z, t)
-        );
+        const nextX = THREE.MathUtils.lerp(a.x, b.x, t);
+        const nextZ = THREE.MathUtils.lerp(a.z, b.z, t);
+        const lerpedY = THREE.MathUtils.lerp(a.y, b.y, t);
+        const gy = getGroundHeight(nextX, nextZ);
+        this.worldPos.set(nextX, Number.isFinite(gy) ? Math.max(gy, lerpedY) : lerpedY, nextZ);
         this.facing = t < 0.5 ? a.facing : b.facing;
         this.animState = t < 0.5 ? a.animState : b.animState;
         return;
@@ -399,6 +410,18 @@ export class PixelAvatarEntity {
     nowMs = performance.now()
   ): void {
     if (this.disposed) return;
+    if (this.rootGroup.parent !== this.scene) {
+      this.scene.add(this.rootGroup);
+    }
+    if (this.shadowMesh.parent !== this.scene) {
+      this.scene.add(this.shadowMesh);
+    }
+    if (this.auraMesh.parent !== this.scene) {
+      this.scene.add(this.auraMesh);
+    }
+    if (!Number.isFinite(this.worldPos.x) || !Number.isFinite(this.worldPos.y) || !Number.isFinite(this.worldPos.z)) {
+      this.worldPos.set(0, 0, 0);
+    }
     const dt = Math.min(Math.max(deltaTime, 0), 0.1);
 
     if (!this.isLocal) {
@@ -417,7 +440,7 @@ export class PixelAvatarEntity {
     const c1 = 1.70158;
     const c3 = c1 + 1;
     const popScale =
-      p >= 1 ? 1 : 1 + c3 * Math.pow(p - 1, 3) + c1 * Math.pow(p - 1, 2);
+      p >= 1 ? 1 : Math.max(0.05, 1 + c3 * Math.pow(p - 1, 3) + c1 * Math.pow(p - 1, 2));
 
     // Squash & stretch + per-interaction choreography state
     let squashX = 1.0;
@@ -508,9 +531,13 @@ export class PixelAvatarEntity {
       stretchY *= 1 + 0.03 * Math.sin(elapsedTime * 3.2);
     }
 
-    // Refresh sprite texture when frame or customization changes
+    // Refresh sprite texture when frame, customization, or disposed WebGL texture changes
     const targetTex = this.resolveFrameTexture(nextFrame);
-    if (this.currentFrame !== nextFrame || this.spriteMat.map !== targetTex) {
+    if (
+      this.currentFrame !== nextFrame ||
+      this.spriteMat.map !== targetTex ||
+      isPixelTextureDisposed(this.spriteMat.map)
+    ) {
       this.currentFrame = nextFrame;
       this.spriteMat.map = targetTex;
       this.spriteMat.needsUpdate = true;

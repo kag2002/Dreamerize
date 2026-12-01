@@ -113,15 +113,20 @@ const CHARACTER_ANCHORS: Record<CharacterId, CharacterAnchor> = {
   ...CHARACTER_ANCHORS_BATCH_9,
 };
 
-const avatarTextureCache = new LruCache<string, THREE.CanvasTexture>(256, (_key, tex) => {
+const disposedTextures = new WeakSet<THREE.Texture>();
+
+function disposeTrackedTexture(_key: unknown, tex: THREE.CanvasTexture): void {
+  disposedTextures.add(tex);
   tex.dispose();
-});
-const stickerTextureCache = new LruCache<StickerId, THREE.CanvasTexture>(48, (_key, tex) => {
-  tex.dispose();
-});
-const microEventTextureCache = new LruCache<string, THREE.CanvasTexture>(24, (_key, tex) => {
-  tex.dispose();
-});
+}
+
+export function isPixelTextureDisposed(tex: THREE.Texture | null | undefined): boolean {
+  return !tex || disposedTextures.has(tex);
+}
+
+const avatarTextureCache = new LruCache<string, THREE.CanvasTexture>(512, disposeTrackedTexture);
+const stickerTextureCache = new LruCache<StickerId, THREE.CanvasTexture>(48, disposeTrackedTexture);
+const microEventTextureCache = new LruCache<string, THREE.CanvasTexture>(24, disposeTrackedTexture);
 const previewUrlCache = new LruCache<string, string>(288);
 const emoteUrlCache = new LruCache<string, string>(288);
 
@@ -2042,7 +2047,7 @@ export function createPixelAvatarTexture(params: AvatarSpriteKeyParams): THREE.C
   const key = `${params.characterId}|${params.frame}|${locomotion}|${hat}|${glasses}|${held}|${combined}`;
 
   const existing = avatarTextureCache.get(key);
-  if (existing) return existing;
+  if (existing && !disposedTextures.has(existing)) return existing;
 
   const surface = makePixelCanvas(CANVAS_SIZE);
   if (!surface) {

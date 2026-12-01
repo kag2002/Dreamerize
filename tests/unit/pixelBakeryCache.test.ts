@@ -1,14 +1,19 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
+import * as THREE from 'three';
 import { getLocomotionMountSpec, LOCOMOTION_MOUNTS } from '../../src/shared/data/locomotionMounts';
 import { ROOM_DICTIONARY } from '../../src/shared/i18n/roomI18n';
-import { ACCESSORY_OPTIONS } from '../../src/shared/types/multiplayer';
+import { ACCESSORY_OPTIONS, type SpiritPlayerState } from '../../src/shared/types/multiplayer';
 import { LruCache } from '../../src/client/scene/avatars/lruCache';
+import { PixelAvatarEntity } from '../../src/client/scene/avatars/PixelAvatarEntity';
 import {
+  createPixelAvatarTexture,
   createStickerTexture,
+  disposeCachedTextures,
   getStickerImageUrl,
   getSpriteCacheStats,
+  isPixelTextureDisposed,
 } from '../../src/client/scene/avatars/PixelSpriteBakery';
 import { emitMountEquipBurst, emitMountFlightTrail } from '../../src/client/scene/avatars/packs/mountVfxPack';
 import type { VfxEmitterApi } from '../../src/client/scene/avatars/vfxTypes';
@@ -195,5 +200,54 @@ describe('LruCache & Discovery Prefs', () => {
       expect(tex).toBeDefined();
       tex.dispose();
     }
+  });
+
+  it('tracks disposed textures on disposeCachedTextures and self-heals PixelAvatarEntity scene/ground state', () => {
+    const tex = createPixelAvatarTexture({ characterId: 'pepe-sadge', frame: 'idle0' });
+    expect(isPixelTextureDisposed(tex)).toBe(false);
+    expect(isPixelTextureDisposed(null)).toBe(true);
+    disposeCachedTextures();
+    tex.dispose();
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(60, 1.6, 0.1, 200);
+    camera.position.set(0, 5, 10);
+
+    const remoteState: SpiritPlayerState = {
+      id: 'remote-1',
+      name: 'Remote',
+      role: 'member',
+      characterId: 'meo-huh',
+      pos: [4, -5, 2],
+      vel: [0, 0],
+      facing: -1,
+      animState: 'idle',
+      locomotion: 'walk',
+      accessories: { hat: 'none', glasses: 'none', held: 'none' },
+      activeChat: null,
+      activeEmote: null,
+      activeInteraction: null,
+      pendingContagion: null,
+      combinedForm: null,
+      powerUp: null,
+      actionUntil: 0,
+      boopCooldownUntil: 0,
+      lastMoveAt: 0,
+    };
+
+    const entity = new PixelAvatarEntity(scene, remoteState, false, false);
+    const root = scene.getObjectByName('PixelAvatar_remote-1');
+    expect(root).toBeDefined();
+
+    // Simulate external scene detachment (e.g. map transition race) and update
+    if (root) scene.remove(root);
+    expect(scene.getObjectByName('PixelAvatar_remote-1')).toBeUndefined();
+
+    // Underground Y (-5) must clamp up to terrain groundHeight (10)
+    entity.update(0.016, 1.0, camera, () => 10, performance.now());
+    expect(scene.getObjectByName('PixelAvatar_remote-1')).toBe(root);
+    expect(entity.getPosition().y).toBeGreaterThanOrEqual(10);
+
+    entity.dispose();
   });
 });

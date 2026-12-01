@@ -178,6 +178,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
   const roomClientRef = useRef<RoomClient | null>(null);
   const roomAudioRef = useRef<ProximityAudioEngine | null>(null);
   const avatarMgrRef = useRef<AvatarManager | null>(null);
+  const ensureAvatarManagerAttachedRef = useRef<(() => AvatarManager | null) | null>(null);
   const bubblesRef = useRef<FloatingSpiritBubblesHandle | null>(null);
   const roomMoveTimerRef = useRef<number | null>(null);
   const latestRoomSnapRef = useRef<RoomStateSnapshot | null>(null);
@@ -272,7 +273,12 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
       latestRoomSnapRef.current = snap;
       latestLocalIdRef.current = pid;
       audio.setSilentMode(snap.silentMode);
-      avatarMgrRef.current?.syncSnapshot(snap, pid);
+      const activeScene = engineRef.current?.scene;
+      let mgr = avatarMgrRef.current;
+      if (activeScene && (!mgr || mgr.isDisposed() || mgr.getScene() !== activeScene)) {
+        mgr = ensureAvatarManagerAttachedRef.current?.() ?? null;
+      }
+      mgr?.syncSnapshot(snap, pid);
       setRoomSnapshot(snap);
       setLocalPlayerId(pid);
     });
@@ -481,6 +487,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
             setRoomSnapshot(null);
             setLocalPlayerId(null);
           }
+          engine?.detachAvatarManager();
           avatarMgrRef.current = null;
           cameraController.setFollowTarget(null);
           if (cameraController.mode === 'third_person') {
@@ -630,6 +637,15 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
       if (roomMoveTimerRef.current !== null) {
         window.clearInterval(roomMoveTimerRef.current);
         roomMoveTimerRef.current = null;
+      }
+      if (latestRoomSnapRef.current) {
+        roomClientRef.current?.leaveRoom();
+        latestRoomSnapRef.current = null;
+        latestLocalIdRef.current = null;
+        setRoomSnapshot(null);
+        setLocalPlayerId(null);
+        setRecentRoomEvents([]);
+        setIsAvatarFlying(false);
       }
       avatarMgrRef.current = null;
       cameraController?.dispose();
@@ -813,6 +829,9 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
     ) {
       return;
     }
+    if (latestRoomSnapRef.current || avatarMgrRef.current) {
+      handleLeaveSpiritRoom();
+    }
     try {
       const active = document.activeElement as HTMLElement | null;
       if (active && active !== containerRef.current && active !== document.body) {
@@ -987,11 +1006,16 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
   const ensureAvatarManagerAttached = (): AvatarManager | null => {
     const engine = engineRef.current;
     const ctrl = cameraCtrlRef.current;
-    const space = activeSpace;
+    const space = engine?.getActiveSpace() ?? activeSpace;
     const threeScene = engine?.scene;
     if (!engine || !ctrl || !space || !threeScene) return null;
 
-    if (!avatarMgrRef.current) {
+    const existing = avatarMgrRef.current;
+    if (!existing || existing.isDisposed() || existing.getScene() !== threeScene) {
+      if (existing) {
+        engine.detachAvatarManager();
+        avatarMgrRef.current = null;
+      }
       const mgr = new AvatarManager(
         threeScene,
         engine.getCamera(),
@@ -1026,6 +1050,20 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
     }
     return avatarMgrRef.current;
   };
+  ensureAvatarManagerAttachedRef.current = ensureAvatarManagerAttached;
+
+  // Self-heal attachment if a room snapshot arrived while switching or booting a map
+  useEffect(() => {
+    const snap = latestRoomSnapRef.current;
+    if (!snap || !activeSpace) return;
+    const activeScene = engineRef.current?.scene;
+    if (!activeScene) return;
+    const existing = avatarMgrRef.current;
+    if (!existing || existing.isDisposed() || existing.getScene() !== activeScene) {
+      const mgr = ensureAvatarManagerAttachedRef.current?.();
+      mgr?.syncSnapshot(snap, latestLocalIdRef.current);
+    }
+  }, [activeSpace, roomSnapshot, localPlayerId]);
 
   const handleJoinSpiritRoom = (payload: RoomLobbyJoinPayload) => {
     const client = roomClientRef.current;

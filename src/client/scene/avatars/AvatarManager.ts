@@ -132,6 +132,14 @@ export class AvatarManager {
     this.space = space;
   }
 
+  public isDisposed(): boolean {
+    return this.disposed;
+  }
+
+  public getScene(): THREE.Scene {
+    return this.scene;
+  }
+
   public setCameraController(controller: CameraController | null): void {
     this.cameraController = controller;
   }
@@ -437,6 +445,13 @@ export class AvatarManager {
           this.localFacing = player.facing;
           this.localAnimState = player.animState;
           this.localInitialized = true;
+          entity.setLocalPoseXYZ(
+            this.localPos.x,
+            this.localPos.y,
+            this.localPos.z,
+            this.localFacing,
+            this.localAnimState
+          );
         }
       } else {
         const prevState = entity.getPlayerState();

@@ -18,6 +18,7 @@ import {
 } from './framework/SpaceCatalog';
 import type { QualityTier } from './framework/types';
 import { AvatarManager } from './avatars/AvatarManager';
+import { disposeCachedTextures } from './avatars/PixelSpriteBakery';
 
 export type { QualityTier };
 
@@ -723,6 +724,7 @@ export class SpaceEngine {
     }
 
     this.detachAvatarManager();
+    disposeCachedTextures();
 
     if (this.overridePipeline) {
       this.overridePipeline.dispose();
@@ -1114,6 +1116,7 @@ export class SpaceEngine {
     }
 
     this.detachAvatarManager();
+    disposeCachedTextures();
 
     if (this.overridePipeline) {
       this.overridePipeline.dispose();

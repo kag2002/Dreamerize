@@ -20,6 +20,8 @@ import type { VfxEmitterApi } from '../../src/client/scene/avatars/vfxTypes';
 import { ProximityAudioEngine } from '../../src/client/audio/ProximityAudioEngine';
 import {
   DEFAULT_PINNED_WHEEL,
+  DISCOVERY_PREFS_STORAGE_KEY,
+  loadDiscoveryPrefs,
   matchesDiscoveryQuery,
   pinToWheelPref,
   recordRecentPref,
@@ -265,5 +267,33 @@ describe('LruCache & Discovery Prefs', () => {
     audio.playUiHover();
     audio.playUiSelect();
     audio.dispose();
+  });
+
+  it('deduplicates corrupted duplicate pinnedWheel entries and backfills 8 distinct slots', () => {
+    const payload = JSON.stringify({
+      favorites: [],
+      recent: [],
+      pinnedWheel: [
+        { kind: 'emote', id: 'laugh' },
+        { kind: 'emote', id: 'laugh' },
+        { kind: 'vfx', id: 'pedro_disco_spin' },
+        { kind: 'vfx', id: 'pedro_disco_spin' },
+      ],
+    });
+    vi.stubGlobal('window', {
+      localStorage: {
+        getItem: (key: string) => (key === DISCOVERY_PREFS_STORAGE_KEY ? payload : null),
+      },
+    });
+    try {
+      const loaded = loadDiscoveryPrefs();
+      expect(loaded.pinnedWheel).toHaveLength(8);
+      const uniqueKeys = new Set(loaded.pinnedWheel.map((s) => `${s.kind}:${s.id}`));
+      expect(uniqueKeys.size).toBe(8);
+      expect(loaded.pinnedWheel[0]).toEqual({ kind: 'emote', id: 'laugh' });
+      expect(loaded.pinnedWheel[1]).toEqual({ kind: 'vfx', id: 'pedro_disco_spin' });
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

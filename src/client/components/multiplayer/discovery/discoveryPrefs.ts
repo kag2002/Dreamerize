@@ -88,16 +88,25 @@ export function loadDiscoveryPrefs(): DiscoveryPrefs {
     const recent = Array.isArray(parsed.recent)
       ? parsed.recent.filter((x): x is string => typeof x === 'string').slice(0, 16)
       : [];
-    const validPins = Array.isArray(parsed.pinnedWheel)
+    const rawPins = Array.isArray(parsed.pinnedWheel)
       ? parsed.pinnedWheel.filter(isValidPinnedSlot)
       : [];
+    const seen = new Set<string>();
+    const validPins: PinnedWheelSlot[] = [];
+    for (const pin of rawPins) {
+      const k = `${pin.kind}:${pin.id}`;
+      if (!seen.has(k)) {
+        seen.add(k);
+        validPins.push(pin);
+      }
+    }
     const pinnedWheel =
       validPins.length === 8
         ? validPins
         : [
             ...validPins,
             ...DEFAULT_PINNED_WHEEL.filter(
-              (d) => !validPins.some((v) => v.kind === d.kind && v.id === d.id)
+              (d) => !seen.has(`${d.kind}:${d.id}`)
             ),
           ].slice(0, 8);
     return { favorites, recent, pinnedWheel };

@@ -478,13 +478,13 @@ export const LiveVfxInteractionPreview: React.FC<LiveVfxInteractionPreviewProps>
         ctx.save();
         if (choreo.pivotCenter) {
           ctx.translate(GRID / 2 + ox, FLOOR_Y - sprH / 2 + oy);
-          if (choreo.tiltZ !== 0) ctx.rotate(choreo.tiltZ);
+          if (choreo.tiltZ !== 0) ctx.rotate(-choreo.tiltZ);
           ctx.scale(sx, sy);
           ctx.drawImage(activeChar, -sprW / 2, -sprH / 2, sprW, sprH);
         } else {
-          // Rotate around feet just like PixelAvatarEntity
+          // Rotate around feet matching Three.js +Z CCW coordinates
           ctx.translate(GRID / 2 + ox, FLOOR_Y + oy);
-          if (choreo.tiltZ !== 0) ctx.rotate(choreo.tiltZ);
+          if (choreo.tiltZ !== 0) ctx.rotate(-choreo.tiltZ);
           ctx.scale(sx, sy);
           ctx.drawImage(activeChar, -sprW / 2, -sprH, sprW, sprH);
         }
@@ -536,12 +536,37 @@ export const LiveVfxInteractionPreview: React.FC<LiveVfxInteractionPreviewProps>
         ctx.drawImage(activeEmote, GRID / 2 - 7, Math.round(1 + bob), 14, 14);
       }
 
-      rafId = window.requestAnimationFrame(renderFrame);
+      if (typeof document === 'undefined' || !document.hidden) {
+        rafId = window.requestAnimationFrame(renderFrame);
+      } else {
+        rafId = 0;
+      }
     };
 
-    rafId = window.requestAnimationFrame(renderFrame);
+    const handleVisibilityChange = () => {
+      if (cancelled) return;
+      if (document.hidden) {
+        if (rafId) {
+          window.cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      } else if (!rafId) {
+        prevMs = performance.now();
+        rafId = window.requestAnimationFrame(renderFrame);
+      }
+    };
+
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', handleVisibilityChange);
+    }
+    if (typeof document === 'undefined' || !document.hidden) {
+      rafId = window.requestAnimationFrame(renderFrame);
+    }
     return () => {
       cancelled = true;
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', handleVisibilityChange);
+      }
       if (rafId) window.cancelAnimationFrame(rafId);
     };
   }, [mode, vfxId, interactionId, characterId]);

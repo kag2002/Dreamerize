@@ -15,6 +15,7 @@ import {
   createCharacterPreviewDataUrl,
   createPixelEmoteDataUrl,
 } from '../../../scene/avatars/PixelSpriteBakery';
+import { LruCache } from '../../../scene/avatars/lruCache';
 import type { ParticleGlyph, VfxEmitterApi } from '../../../scene/avatars/vfxTypes';
 
 export type VfxPreviewPattern =
@@ -158,6 +159,42 @@ function toHexColor(color: number): string {
   return hex;
 }
 
+const PREVIEW_IMAGE_LRU = new LruCache<string, HTMLImageElement>(72);
+
+/** Reuses decoded HTMLImageElement instances across VFX/interaction hovers without flicker. */
+function getCachedPreviewImage(url: string): HTMLImageElement | null {
+  if (!url || typeof Image === 'undefined') return null;
+  const cached = PREVIEW_IMAGE_LRU.get(url);
+  if (cached) return cached;
+  const img = new Image();
+  img.src = url;
+  PREVIEW_IMAGE_LRU.set(url, img);
+  return img;
+}
+
+/** O(1) amortized circular pool slot claim with oldest-age fallback when saturated. */
+function claimPooledSlot<T extends { active: boolean; age: number }>(
+  pool: T[],
+  cursor: { index: number }
+): T {
+  const len = pool.length;
+  const start = cursor.index % len;
+  let oldest = pool[start];
+  for (let n = 0; n < len; n++) {
+    const idx = (start + n) % len;
+    const item = pool[idx];
+    if (!item.active) {
+      cursor.index = (idx + 1) % len;
+      return item;
+    }
+    if (item.age > oldest.age) {
+      oldest = item;
+    }
+  }
+  cursor.index = (start + 1) % len;
+  return oldest;
+}
+
 function drawGlyphPixel(
   ctx: CanvasRenderingContext2D,
   px: number,
@@ -242,7 +279,7 @@ function drawGlyphPixel(
   }
 }
 
-export const LiveVfxInteractionPreview: React.FC<LiveVfxInteractionPreviewProps> = ({
+export const LiveVfxInteractionPreview = React.memo<LiveVfxInteractionPreviewProps>(({
   mode,
   vfxId,
   interactionId,
@@ -267,19 +304,16 @@ export const LiveVfxInteractionPreview: React.FC<LiveVfxInteractionPreviewProps>
     };
 
     let cancelled = false;
-    const loadImg = (url: string): HTMLImageElement | null => {
-      if (!url) return null;
-      const img = new Image();
-      img.src = url;
-      return img;
-    };
-
-    const idleImg0 = loadImg(createCharacterPreviewDataUrl(characterId, false, 0));
-    const idleImg1 = loadImg(createCharacterPreviewDataUrl(characterId, false, 1));
-    const actionImg0 = loadImg(createCharacterPreviewDataUrl(characterId, true, 0));
-    const actionImg1 = loadImg(createCharacterPreviewDataUrl(characterId, true, 1));
-    const emoteImg0 = interSpec?.autoEmote ? loadImg(createPixelEmoteDataUrl(interSpec.autoEmote, 0)) : null;
-    const emoteImg1 = interSpec?.autoEmote ? loadImg(createPixelEmoteDataUrl(interSpec.autoEmote, 1)) : null;
+    const idleImg0 = getCachedPreviewImage(createCharacterPreviewDataUrl(characterId, false, 0));
+    const idleImg1 = getCachedPreviewImage(createCharacterPreviewDataUrl(characterId, false, 1));
+    const actionImg0 = getCachedPreviewImage(createCharacterPreviewDataUrl(characterId, true, 0));
+    const actionImg1 = getCachedPreviewImage(createCharacterPreviewDataUrl(characterId, true, 1));
+    const emoteImg0 = interSpec?.autoEmote
+      ? getCachedPreviewImage(createPixelEmoteDataUrl(interSpec.autoEmote, 0))
+      : null;
+    const emoteImg1 = interSpec?.autoEmote
+      ? getCachedPreviewImage(createPixelEmoteDataUrl(interSpec.autoEmote, 1))
+      : null;
 
     // Lightweight fixed-size 2D pools implementing VfxEmitterApi for 1:1 preview parity
     const particles: PreviewParticle[] = Array.from({ length: MAX_PREVIEW_PARTICLES }, () => ({
@@ -312,6 +346,8 @@ export const LiveVfxInteractionPreview: React.FC<LiveVfxInteractionPreviewProps>
       endRadius: 3.2,
       baseOpacity: 0.85,
     }));
+    const particleCursor = { index: 0 };
+    const ringCursor = { index: 0 };
 
     const previewApi: VfxEmitterApi = {
       spawnParticleFlat: (
@@ -329,17 +365,7 @@ export const LiveVfxInteractionPreview: React.FC<LiveVfxInteractionPreviewProps>
         startScale,
         endScale
       ) => {
-        let slot: PreviewParticle | null = null;
-        let oldest = particles[0];
-        for (let i = 0; i < particles.length; i++) {
-          const p = particles[i];
-          if (!p.active) {
-            slot = p;
-            break;
-          }
-          if (p.age > oldest.age) oldest = p;
-        }
-        if (!slot) slot = oldest;
+        const slot = claimPooledSlot(particles, particleCursor);
         slot.active = true;
         slot.x = x;
         slot.y = y;
@@ -357,17 +383,7 @@ export const LiveVfxInteractionPreview: React.FC<LiveVfxInteractionPreviewProps>
         slot.glyph = glyph;
       },
       spawnRingFlat: (x, y, z, color, ttl, startRadius, endRadius, baseOpacity) => {
-        let slot: PreviewRing | null = null;
-        let oldest = rings[0];
-        for (let i = 0; i < rings.length; i++) {
-          const r = rings[i];
-          if (!r.active) {
-            slot = r;
-            break;
-          }
-          if (r.age > oldest.age) oldest = r;
-        }
-        if (!slot) slot = oldest;
+        const slot = claimPooledSlot(rings, ringCursor);
         slot.active = true;
         slot.x = x;
         slot.y = y;
@@ -585,4 +601,4 @@ export const LiveVfxInteractionPreview: React.FC<LiveVfxInteractionPreviewProps>
       }}
     />
   );
-};
+});

@@ -135,6 +135,10 @@ export class AvatarManager {
 
   public setSpace(space: ISpace): void {
     this.space = space;
+    const gy = this.safeGroundHeight(this.localPos.x, this.localPos.z, this.localPos.y);
+    if (this.localPos.y < gy) {
+      this.localPos.y = gy;
+    }
   }
 
   public isDisposed(): boolean {
@@ -501,6 +505,7 @@ export class AvatarManager {
 
   public handleRoomEvents(events: RoomEvent[]): void {
     if (this.disposed || !events.length) return;
+    const nowMs = performance.now();
 
     for (const ev of events) {
       switch (ev.type) {
@@ -546,12 +551,12 @@ export class AvatarManager {
           const actor = this.entities.get(ev.playerId);
           const isRecentLocal =
             ev.playerId === this.localPlayerId &&
-            performance.now() - this.localLastSignatureVfxAt < 450;
+            nowMs - this.localLastSignatureVfxAt < 450;
           if (!isRecentLocal) {
             if (actor) {
               actor.triggerBounceImpulse();
               this.vfxSystem.triggerSignatureVfx(ev.vfx, actor.getPosition(), actor.getPlayerState().facing);
-              this.interactionVfxNextAt.set(ev.playerId, performance.now() + 820);
+              this.interactionVfxNextAt.set(ev.playerId, nowMs + 820);
             } else {
               this.tmpEventPos.set(ev.pos[0], ev.pos[1], ev.pos[2]);
               this.vfxSystem.triggerSignatureVfx(ev.vfx, this.tmpEventPos, 1);
@@ -580,8 +585,10 @@ export class AvatarManager {
       this.localAnimState = 'idle';
       this.localInitialized = true;
       localEntity?.setVisible(false);
-      localEntity?.setLocalPose(
-        [this.localPos.x, this.localPos.y, this.localPos.z],
+      localEntity?.setLocalPoseXYZ(
+        this.localPos.x,
+        this.localPos.y,
+        this.localPos.z,
         this.localFacing,
         this.localAnimState
       );
@@ -600,8 +607,10 @@ export class AvatarManager {
         nowMs < this.localActionUntil ? 'action' : fpvFeetY > gy + 0.12 ? 'jump' : 'idle';
       this.localInitialized = true;
       localEntity?.setVisible(false);
-      localEntity?.setLocalPose(
-        [this.localPos.x, this.localPos.y, this.localPos.z],
+      localEntity?.setLocalPoseXYZ(
+        this.localPos.x,
+        this.localPos.y,
+        this.localPos.z,
         this.localFacing,
         this.localAnimState
       );

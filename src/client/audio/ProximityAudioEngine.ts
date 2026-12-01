@@ -164,7 +164,7 @@ export class ProximityAudioEngine {
     this.lastUiHoverAt = nowMs;
     this.playSequence([
       { freq: 740, dur: 0.025, delay: 0, type: 'sine', gain: gain * 0.16, slideTo: 860 },
-    ]);
+    ], false);
   }
 
   public playUiSelect(): void {
@@ -887,15 +887,38 @@ export class ProximityAudioEngine {
       type: OscillatorType;
       gain: number;
       slideTo?: number;
-    }>
+    }>,
+    replayOnResume = true
   ): void {
     const ctx = this.ensureContext();
     if (!ctx || !this.masterGain) return;
     if (ctx.state === 'suspended') {
-      ctx.resume().catch(() => {});
+      void ctx
+        .resume()
+        .then(() => {
+          if (replayOnResume && !this.muted && !this.silentMode && this.ctx === ctx && ctx.state === 'running') {
+            this.scheduleNotes(ctx, notes);
+          }
+        })
+        .catch(() => {});
       return;
     }
 
+    this.scheduleNotes(ctx, notes);
+  }
+
+  private scheduleNotes(
+    ctx: AudioContext,
+    notes: Array<{
+      freq: number;
+      dur: number;
+      delay: number;
+      type: OscillatorType;
+      gain: number;
+      slideTo?: number;
+    }>
+  ): void {
+    if (!this.masterGain) return;
     const now = ctx.currentTime;
     for (const note of notes) {
       try {

@@ -98,7 +98,9 @@ describe('LruCache & Discovery Prefs', () => {
 
   it('exposes tuned LRU capacities and guards Silent/Muted audio safely in headless mode', () => {
     const stats = getSpriteCacheStats();
-    expect(stats.avatarCapacity).toBeGreaterThanOrEqual(256);
+    expect(stats.avatarCapacity).toBeGreaterThanOrEqual(640);
+    expect(stats.previewCapacity).toBeGreaterThanOrEqual(512);
+    expect(stats.emoteCapacity).toBeGreaterThanOrEqual(256);
 
     const audio = new ProximityAudioEngine();
     audio.setSilentMode(true);

@@ -124,24 +124,28 @@ export function isPixelTextureDisposed(tex: THREE.Texture | null | undefined): b
   return !tex || disposedTextures.has(tex);
 }
 
-const avatarTextureCache = new LruCache<string, THREE.CanvasTexture>(512, disposeTrackedTexture);
+const avatarTextureCache = new LruCache<string, THREE.CanvasTexture>(640, disposeTrackedTexture);
 const stickerTextureCache = new LruCache<StickerId, THREE.CanvasTexture>(48, disposeTrackedTexture);
 const microEventTextureCache = new LruCache<string, THREE.CanvasTexture>(24, disposeTrackedTexture);
-const previewUrlCache = new LruCache<string, string>(288);
-const emoteUrlCache = new LruCache<string, string>(288);
+const previewUrlCache = new LruCache<string, string>(512);
+const emoteUrlCache = new LruCache<string, string>(256);
 
 export function getSpriteCacheStats(): {
   avatarTextures: number;
   avatarCapacity: number;
   previewUrls: number;
+  previewCapacity: number;
   emoteUrls: number;
+  emoteCapacity: number;
   stickerTextures: number;
 } {
   return {
     avatarTextures: avatarTextureCache.size,
     avatarCapacity: avatarTextureCache.capacity,
     previewUrls: previewUrlCache.size,
+    previewCapacity: previewUrlCache.capacity,
     emoteUrls: emoteUrlCache.size,
+    emoteCapacity: emoteUrlCache.capacity,
     stickerTextures: stickerTextureCache.size,
   };
 }

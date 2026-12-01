@@ -48,6 +48,7 @@ export const FloatingSpiritBubbles = React.forwardRef<
   ref
 ) {
   const nodeRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+  const seenIdsRef = useRef<Set<string>>(new Set());
   const [emoteFrame, setEmoteFrame] = useState<number>(0);
   const t = ROOM_DICTIONARY[locale];
 
@@ -70,7 +71,8 @@ export const FloatingSpiritBubbles = React.forwardRef<
     ref,
     () => ({
       updateProjections(bubbles: ProjectedSpiritBubble[]) {
-        const seen = new Set<string>();
+        const seen = seenIdsRef.current;
+        seen.clear();
 
         for (let i = 0; i < bubbles.length; i += 1) {
           const b = bubbles[i];
@@ -90,12 +92,12 @@ export const FloatingSpiritBubbles = React.forwardRef<
         }
 
         // Hide any stale player DOM nodes not in this projection batch
-        nodeRefs.current.forEach((el, id) => {
+        for (const [id, el] of nodeRefs.current) {
           if (!seen.has(id)) {
             el.style.visibility = 'hidden';
             el.style.opacity = '0';
           }
-        });
+        }
       },
     }),
     []

@@ -39,6 +39,11 @@ export class AvatarManager {
 
   private readonly vfxSystem: PixelVfxSystem;
   private readonly entities = new Map<string, PixelAvatarEntity>();
+  private readonly activePlayerIds = new Set<string>();
+  private readonly projectedBubblePool: ProjectedSpiritBubble[] = [];
+  private readonly projectedBubbles: ProjectedSpiritBubble[] = [];
+  private readonly groundHeightGetter = (x: number, z: number): number =>
+    this.safeGroundHeight(x, z, 0);
   private latestSnapshot: RoomStateSnapshot | null = null;
   private localPlayerId: string | null = null;
 
@@ -387,9 +392,12 @@ export class AvatarManager {
     this.localPlayerId = localPlayerId;
     const nowMs = performance.now();
 
-    const activeIds = new Set(snapshot.players.map((p) => p.id));
-    for (const [id, entity] of this.entities.entries()) {
-      if (!activeIds.has(id)) {
+    this.activePlayerIds.clear();
+    for (let i = 0; i < snapshot.players.length; i++) {
+      this.activePlayerIds.add(snapshot.players[i].id);
+    }
+    for (const [id, entity] of this.entities) {
+      if (!this.activePlayerIds.has(id)) {
         entity.dispose();
         this.entities.delete(id);
       }
@@ -433,10 +441,9 @@ export class AvatarManager {
       }
     }
 
-    const groundGetter = (x: number, z: number) => this.safeGroundHeight(x, z, 0);
-    this.vfxSystem.syncStickers(snapshot.stickers, groundGetter, snapshot.serverTime);
-    this.vfxSystem.syncVotingZone(snapshot.votingZone, groundGetter);
-    this.vfxSystem.syncMicroEvent(snapshot.microEvent, groundGetter);
+    this.vfxSystem.syncStickers(snapshot.stickers, this.groundHeightGetter, snapshot.serverTime);
+    this.vfxSystem.syncVotingZone(snapshot.votingZone, this.groundHeightGetter);
+    this.vfxSystem.syncMicroEvent(snapshot.microEvent, this.groundHeightGetter);
   }
 
   public handleRoomEvents(events: RoomEvent[]): void {
@@ -701,8 +708,10 @@ export class AvatarManager {
     }
 
     this.localInitialized = true;
-    localEntity?.setLocalPose(
-      [this.localPos.x, this.localPos.y, this.localPos.z],
+    localEntity?.setLocalPoseXYZ(
+      this.localPos.x,
+      this.localPos.y,
+      this.localPos.z,
       this.localFacing,
       this.localAnimState
     );
@@ -719,9 +728,8 @@ export class AvatarManager {
 
     this.updateLocalKinematics(dt, nowMs);
 
-    const groundGetter = (x: number, z: number) => this.safeGroundHeight(x, z, 0);
     for (const entity of this.entities.values()) {
-      entity.update(dt, elapsedTime, this.camera, groundGetter, nowMs);
+      entity.update(dt, elapsedTime, this.camera, this.groundHeightGetter, nowMs);
     }
 
     this.vfxSystem.update(dt, elapsedTime, this.camera);
@@ -733,7 +741,7 @@ export class AvatarManager {
 
   /**
    * Projects every spirit avatar head position into viewport pixels and computes proximityFactor.
-   * Called every frame without triggering React state updates.
+   * Reuses pooled bubble records so 60 FPS projection produces zero heap allocations.
    */
   public projectBubbles(): void {
     if (this.disposed || !this.onProjectBubbles) return;
@@ -751,22 +759,37 @@ export class AvatarManager {
     this.camera.getWorldDirection(this.tmpCamForward);
 
     const refPos = this.localInitialized ? this.localPos : this.camera.position;
-    const bubbles: ProjectedSpiritBubble[] = [];
+    const bubbles = this.projectedBubbles;
+    bubbles.length = 0;
+    let poolIdx = 0;
 
     for (const entity of this.entities.values()) {
       const player = entity.getPlayerState();
       const entityPos = entity.getPosition();
 
-      // Hide local bubble in first-person if entity itself is hidden
-      if (entity.isLocal && this.cameraController?.mode === 'first_person') {
-        bubbles.push({
+      let entry = this.projectedBubblePool[poolIdx];
+      if (!entry) {
+        entry = {
           playerId: player.id,
           screenX: -9999,
           screenY: -9999,
           visible: false,
           proximityFactor: 1.0,
           player,
-        });
+        };
+        this.projectedBubblePool[poolIdx] = entry;
+      }
+      poolIdx += 1;
+
+      // Hide local bubble in first-person if entity itself is hidden
+      if (entity.isLocal && this.cameraController?.mode === 'first_person') {
+        entry.playerId = player.id;
+        entry.screenX = -9999;
+        entry.screenY = -9999;
+        entry.visible = false;
+        entry.proximityFactor = 1.0;
+        entry.player = player;
+        bubbles.push(entry);
         continue;
       }
 
@@ -797,14 +820,13 @@ export class AvatarManager {
         proximityFactor = 0.15;
       }
 
-      bubbles.push({
-        playerId: player.id,
-        screenX,
-        screenY,
-        visible,
-        proximityFactor,
-        player,
-      });
+      entry.playerId = player.id;
+      entry.screenX = screenX;
+      entry.screenY = screenY;
+      entry.visible = visible;
+      entry.proximityFactor = proximityFactor;
+      entry.player = player;
+      bubbles.push(entry);
     }
 
     this.onProjectBubbles(bubbles);

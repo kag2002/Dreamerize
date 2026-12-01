@@ -192,6 +192,7 @@ export class PixelVfxSystem implements VfxEmitterApi {
   private readonly particles: PooledParticle[] = [];
   private readonly rings: PooledRing[] = [];
   private readonly stickerMeshes = new Map<string, StickerMeshEntry>();
+  private readonly activeStickerIds = new Set<string>();
 
   // Spatial Voting Floor Arena (terrain-conforming)
   private readonly votingGroup = new THREE.Group();
@@ -1088,9 +1089,12 @@ export class PixelVfxSystem implements VfxEmitterApi {
       this.serverClockOffsetMs = Date.now() - serverTimeMs;
     }
 
-    const activeIds = new Set(stickers.map((s) => s.id));
-    for (const [id, entry] of this.stickerMeshes.entries()) {
-      if (!activeIds.has(id)) {
+    this.activeStickerIds.clear();
+    for (let i = 0; i < stickers.length; i++) {
+      this.activeStickerIds.add(stickers[i].id);
+    }
+    for (const [id, entry] of this.stickerMeshes) {
+      if (!this.activeStickerIds.has(id)) {
         this.rootGroup.remove(entry.mesh);
         entry.geometry.dispose();
         entry.material.dispose();

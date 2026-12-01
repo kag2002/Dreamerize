@@ -83,7 +83,7 @@ const CHARACTER_ANCHORS: Record<CharacterId, CharacterAnchor> = {
   ...CHARACTER_ANCHORS_BATCH_4,
 };
 
-const avatarTextureCache = new LruCache<string, THREE.CanvasTexture>(192, (_key, tex) => {
+const avatarTextureCache = new LruCache<string, THREE.CanvasTexture>(256, (_key, tex) => {
   tex.dispose();
 });
 const stickerTextureCache = new LruCache<StickerId, THREE.CanvasTexture>(48, (_key, tex) => {
@@ -92,8 +92,8 @@ const stickerTextureCache = new LruCache<StickerId, THREE.CanvasTexture>(48, (_k
 const microEventTextureCache = new LruCache<string, THREE.CanvasTexture>(24, (_key, tex) => {
   tex.dispose();
 });
-const previewUrlCache = new LruCache<string, string>(120);
-const emoteUrlCache = new LruCache<string, string>(120);
+const previewUrlCache = new LruCache<string, string>(160);
+const emoteUrlCache = new LruCache<string, string>(160);
 
 export function getSpriteCacheStats(): {
   avatarTextures: number;

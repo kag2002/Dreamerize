@@ -239,16 +239,26 @@ export class PixelAvatarEntity {
   }
 
   /**
-   * Direct immediate pose setter for the local player (zero buffer lag).
+   * Direct immediate pose setter for the local player (zero buffer lag & zero tuple allocation).
    */
+  public setLocalPoseXYZ(
+    x: number,
+    y: number,
+    z: number,
+    facing: -1 | 1,
+    animState: AvatarAnimState
+  ): void {
+    this.worldPos.set(x, y, z);
+    this.facing = facing;
+    this.animState = animState;
+  }
+
   public setLocalPose(
     pos: [number, number, number],
     facing: -1 | 1,
     animState: AvatarAnimState
   ): void {
-    this.worldPos.set(pos[0], pos[1], pos[2]);
-    this.facing = facing;
-    this.animState = animState;
+    this.setLocalPoseXYZ(pos[0], pos[1], pos[2], facing, animState);
   }
 
   public setVisible(visible: boolean): void {

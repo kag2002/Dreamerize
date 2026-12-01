@@ -285,7 +285,7 @@ export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({
         if (e.key === 'Escape') {
           e.preventDefault();
           closeAndReturnFocus();
-        } else if (e.key === 'Tab' && e.target !== searchRef.current) {
+        } else if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
           e.preventDefault();
           closeAndReturnFocus();
         }
@@ -539,7 +539,10 @@ export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({
               <input
                 type="checkbox"
                 checked={keepOpen}
-                onChange={(e) => setKeepOpen(e.target.checked)}
+                onChange={(e) => {
+                  setKeepOpen(e.target.checked);
+                  e.currentTarget.blur();
+                }}
               />
               <span>{t.discovery.keepOpenLabel}</span>
             </label>

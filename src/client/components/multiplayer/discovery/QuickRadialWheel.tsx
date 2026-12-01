@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Zap } from 'lucide-react';
 import { getInteractionById } from '../../../../shared/data/spiritInteractions';
 import { ROOM_DICTIONARY } from '../../../../shared/i18n/roomI18n';
@@ -25,12 +25,18 @@ export const QuickRadialWheel: React.FC<QuickRadialWheelProps> = ({
 }) => {
   const t = ROOM_DICTIONARY[locale];
   const prevIdxRef = useRef<number | null>(null);
+  const [animStep, setAnimStep] = useState<number>(0);
 
   useEffect(() => {
     if (!isOpen) {
       prevIdxRef.current = null;
+      setAnimStep(0);
       return;
     }
+
+    const animTimer = window.setInterval(() => {
+      setAnimStep((prev) => (prev === 0 ? 1 : 0));
+    }, 280);
 
     const handlePointerMove = (e: PointerEvent) => {
       const cx = window.innerWidth / 2;
@@ -73,6 +79,7 @@ export const QuickRadialWheel: React.FC<QuickRadialWheelProps> = ({
     window.addEventListener('pointermove', handlePointerMove, { passive: true });
     window.addEventListener('keydown', handleKeyDown);
     return () => {
+      window.clearInterval(animTimer);
       window.removeEventListener('pointermove', handlePointerMove);
       window.removeEventListener('keydown', handleKeyDown);
     };
@@ -81,6 +88,20 @@ export const QuickRadialWheel: React.FC<QuickRadialWheelProps> = ({
   if (!isOpen) return null;
 
   const radius = 122;
+  const activeSlot =
+    selectedIndex !== null && selectedIndex >= 0 && selectedIndex < slots.length
+      ? slots[selectedIndex]
+      : null;
+  const activeLabel = activeSlot
+    ? activeSlot.kind === 'emote'
+      ? t.options.emotes[activeSlot.id as EmoteId]
+      : t.interactions[activeSlot.id as InteractionId].name
+    : t.discovery.wheelTitle;
+  const activeAccent = activeSlot
+    ? activeSlot.kind === 'interaction'
+      ? getInteractionById(activeSlot.id as InteractionId).accentColor
+      : '#38bdf8'
+    : '#e0f2fe';
 
   return (
     <div
@@ -130,11 +151,21 @@ export const QuickRadialWheel: React.FC<QuickRadialWheelProps> = ({
             padding: '0.25rem',
           }}
         >
-          <span style={{ fontSize: '0.72rem', fontWeight: 800, color: '#e0f2fe' }}>
-            {t.discovery.wheelTitle}
+          <span
+            style={{
+              fontSize: activeSlot ? '0.68rem' : '0.72rem',
+              fontWeight: 800,
+              color: activeAccent,
+              maxWidth: '68px',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {activeLabel}
           </span>
-          <span style={{ fontSize: '0.58rem', color: '#94a3b8', marginTop: '0.1rem' }}>
-            {t.discovery.wheelCancel}
+          <span style={{ fontSize: '0.56rem', color: '#94a3b8', marginTop: '0.1rem' }}>
+            {activeSlot ? `#${(selectedIndex ?? 0) + 1}` : t.discovery.wheelCancel}
           </span>
         </div>
 
@@ -192,7 +223,7 @@ export const QuickRadialWheel: React.FC<QuickRadialWheelProps> = ({
               </span>
               {slot.kind === 'emote' ? (
                 <img
-                  src={createPixelEmoteDataUrl(slot.id as EmoteId, 0)}
+                  src={createPixelEmoteDataUrl(slot.id as EmoteId, active ? animStep : 0)}
                   alt={label}
                   width={26}
                   height={26}

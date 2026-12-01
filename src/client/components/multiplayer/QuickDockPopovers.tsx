@@ -171,13 +171,20 @@ export const QuickDockPopovers: React.FC<QuickDockPopoversProps> = ({
   return (
     <div
       data-testid={`dock-popover-${activeTab}`}
-      onKeyDown={(e) => e.stopPropagation()}
+      onKeyDown={(e) => {
+        e.stopPropagation();
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          onTypingChange?.(false);
+          finishAction(true);
+        }
+      }}
       style={{
         position: 'fixed',
-        bottom: '84px',
+        bottom: '116px',
         right: '1rem',
         width: 'min(340px, calc(100vw - 2rem))',
-        maxHeight: '62vh',
+        maxHeight: 'min(58vh, calc(100vh - 196px))',
         overflowY: 'auto',
         zIndex: 55,
         pointerEvents: 'auto',
@@ -365,6 +372,8 @@ export const QuickDockPopovers: React.FC<QuickDockPopoversProps> = ({
                 onBlur={() => onTypingChange?.(false)}
                 onKeyDown={(e) => {
                   if (e.key === 'Escape') {
+                    e.preventDefault();
+                    e.stopPropagation();
                     e.currentTarget.blur();
                     onTypingChange?.(false);
                     finishAction(false);

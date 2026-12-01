@@ -13,7 +13,8 @@ import {
 import { QUALITY_PRESETS } from './framework/QualityPreset';
 import {
   createBuiltInSpaceBySlug,
-  createBuiltInSpaceSyncIfFast
+  createBuiltInSpaceSyncIfFast,
+  findBuiltInSpace
 } from './framework/SpaceCatalog';
 import type { QualityTier } from './framework/types';
 import { AvatarManager } from './avatars/AvatarManager';
@@ -25,6 +26,20 @@ export type AtmosphereWeather = 'clear' | 'mist' | 'rain' | 'fireflies';
 export interface AtmosphereState {
   timeOfDay: number;
   weather: AtmosphereWeather;
+}
+
+export type SpaceLoadPhase = 'fetching' | 'cleaning' | 'building' | 'warming' | 'audio' | 'ready';
+
+export interface SpaceLoadProgress {
+  active: boolean;
+  slug: string;
+  name: string;
+  subtitle?: string;
+  accentColor?: string;
+  gradient?: string;
+  phase: SpaceLoadPhase;
+  percent: number;
+  requestId: number;
 }
 
 interface BaselineSceneMood {
@@ -99,6 +114,7 @@ export class SpaceEngine {
   public disposerInvoked = false;
   public onSpaceSwitched?: (slug: string, space: ISpace) => void;
   public onRenderStyleChange?: (style: RenderStyleMode) => void;
+  public onLoadProgress?: (progress: SpaceLoadProgress) => void;
 
   public attachAvatarManager(mgr: AvatarManager): void {
     if (this.avatarManager && this.avatarManager !== mgr) {
@@ -627,6 +643,41 @@ export class SpaceEngine {
     return 'natural';
   }
 
+  private emitLoadProgress(
+    meta: { slug: string; name?: string; subtitle?: string; accentColor?: string; gradient?: string },
+    phase: SpaceLoadPhase,
+    percent: number,
+    requestId: number,
+    active = true
+  ): void {
+    if (!this.onLoadProgress) return;
+    const catalog = findBuiltInSpace(meta.slug);
+    this.onLoadProgress({
+      active,
+      slug: meta.slug,
+      name: meta.name ?? catalog?.viewerTitle ?? catalog?.name ?? meta.slug,
+      subtitle: meta.subtitle ?? catalog?.viewerSubtitle,
+      accentColor: meta.accentColor ?? catalog?.accentColor,
+      gradient: meta.gradient ?? catalog?.gradient,
+      phase,
+      percent: Math.max(0, Math.min(100, Math.round(percent))),
+      requestId
+    });
+  }
+
+  private yieldForPaint(): Promise<void> {
+    if (
+      typeof window === 'undefined' ||
+      typeof requestAnimationFrame !== 'function' ||
+      !this.onLoadProgress
+    ) {
+      return Promise.resolve();
+    }
+    return new Promise<void>((resolve) => {
+      requestAnimationFrame(() => setTimeout(resolve, 0));
+    });
+  }
+
   /**
    * Transitions to a new space with guaranteed zero-leak disposal of the previous space.
    */
@@ -639,21 +690,38 @@ export class SpaceEngine {
     space: ISpace,
     config: SpaceConfig | undefined,
     expectedSwitchId: number | undefined,
-    loadId: number
+    loadId: number,
+    progressMeta?: { slug: string; name?: string; subtitle?: string; accentColor?: string; gradient?: string }
   ): Promise<void> {
     if (!space) {
       throw new Error('SpaceEngine.loadSpace: Space cannot be null or undefined');
     }
 
-    if (
+    const isStale = (): boolean =>
       this.disposed ||
       loadId !== this.loadRequestId ||
-      (expectedSwitchId !== undefined && expectedSwitchId !== this.switchRequestId)
-    ) {
+      (expectedSwitchId !== undefined && expectedSwitchId !== this.switchRequestId);
+
+    if (isStale()) {
       return;
     }
 
-    // 1. Unload and dispose existing active space & attached avatar manager
+    const reqId = expectedSwitchId ?? loadId;
+    const meta = {
+      slug: progressMeta?.slug ?? space.slug,
+      name: progressMeta?.name ?? space.name,
+      subtitle: progressMeta?.subtitle,
+      accentColor: progressMeta?.accentColor,
+      gradient: progressMeta?.gradient
+    };
+
+    // 1. Yield to paint overlay before disposing previous GPU resources
+    this.emitLoadProgress(meta, 'cleaning', 32, reqId, true);
+    await this.yieldForPaint();
+    if (isStale()) {
+      return;
+    }
+
     this.detachAvatarManager();
 
     if (this.overridePipeline) {
@@ -677,13 +745,15 @@ export class SpaceEngine {
       this.activeSpace = null;
     }
 
-    // 2. Initialize new space
+    // 2. Yield before heavy synchronous scene graph construction & asset setup
+    this.emitLoadProgress(meta, 'building', 50, reqId, true);
+    await this.yieldForPaint();
+    if (isStale()) {
+      return;
+    }
+
     await space.init(this.renderer, this.camera, config);
-    if (
-      this.disposed ||
-      loadId !== this.loadRequestId ||
-      (expectedSwitchId !== undefined && expectedSwitchId !== this.switchRequestId)
-    ) {
+    if (isStale()) {
       try {
         space.dispose();
       } catch {}
@@ -724,6 +794,30 @@ export class SpaceEngine {
     if (this.userSelectedQuality) {
       space.setQualityTier?.(this.qualityTier);
       this.getActivePipeline()?.setQualityTier(this.qualityTier);
+    }
+
+    // 4. Pre-compile GPU shaders & render 1 warm-up frame behind overlay to avoid first-frame stutter
+    this.emitLoadProgress(meta, 'warming', 78, reqId, true);
+    await this.yieldForPaint();
+    if (isStale()) {
+      return;
+    }
+
+    try {
+      const rendererAny = this.renderer as unknown as {
+        compile?: (scene: THREE.Scene, camera: THREE.Camera) => void;
+      };
+      if (typeof rendererAny.compile === 'function' && this.scene) {
+        rendererAny.compile(this.scene, this.camera);
+      }
+      space.update(0.016, 0);
+      space.render(this.renderer, this.camera);
+    } catch {
+      // Ignore warm-up errors in mock/minimal renderers
+    }
+
+    if (expectedSwitchId === undefined && !isStale()) {
+      this.emitLoadProgress(meta, 'ready', 100, reqId, true);
     }
   }
 
@@ -802,45 +896,80 @@ export class SpaceEngine {
    */
   public switchSpace(slugOrMeta: string | SpaceMetaInput, customConfig?: SpaceConfig): Promise<void> {
     const requestId = ++this.switchRequestId;
+    const rawSlug = typeof slugOrMeta === 'string' ? slugOrMeta : slugOrMeta.slug;
+    const catalog = findBuiltInSpace(rawSlug);
+    const meta = {
+      slug: catalog?.slug ?? rawSlug,
+      name: (typeof slugOrMeta === 'object' ? slugOrMeta.name : undefined) ?? catalog?.viewerTitle ?? catalog?.name,
+      subtitle: catalog?.viewerSubtitle,
+      accentColor: catalog?.accentColor,
+      gradient: catalog?.gradient
+    };
+
+    if (!this.disposed) {
+      this.emitLoadProgress(meta, 'fetching', 12, requestId, true);
+    }
+
     this.switchChain = this.switchChain
       .catch(() => {})
       .then(async () => {
         if (this.disposed || requestId !== this.switchRequestId) return;
 
-        const slug = typeof slugOrMeta === 'string' ? slugOrMeta : slugOrMeta.slug;
-        const effectiveConfig =
-          customConfig ?? (typeof slugOrMeta === 'object' ? slugOrMeta.config : undefined);
-        const nextSpace =
-          SpaceEngine.createSpaceSyncIfFast(slug, effectiveConfig) ??
-          (await SpaceEngine.createSpaceForConfig(slugOrMeta, effectiveConfig));
-
-        if (this.disposed || requestId !== this.switchRequestId) {
-          try {
-            nextSpace?.dispose?.();
-          } catch {}
-          return;
-        }
-
-        const loadId = ++this.loadRequestId;
-        await this.loadSpaceInternal(nextSpace, effectiveConfig, requestId, loadId);
-        if (this.disposed || requestId !== this.switchRequestId) return;
-
-        const activeCfg = (nextSpace as any).config as SpaceConfig | null;
-        if (this.audioManager && activeCfg?.audio) {
-          await this.audioManager.loadAndPlay(activeCfg.audio);
+        try {
+          await this.yieldForPaint();
           if (this.disposed || requestId !== this.switchRequestId) return;
-        }
 
-        if (typeof window !== 'undefined' && window.history?.pushState) {
-          const targetPath = `/space/${nextSpace.slug}`;
-          if (window.location?.pathname !== targetPath) {
+          const effectiveConfig =
+            customConfig ?? (typeof slugOrMeta === 'object' ? slugOrMeta.config : undefined);
+          const nextSpace =
+            SpaceEngine.createSpaceSyncIfFast(rawSlug, effectiveConfig) ??
+            (await SpaceEngine.createSpaceForConfig(slugOrMeta, effectiveConfig));
+
+          if (this.disposed || requestId !== this.switchRequestId) {
             try {
-              window.history.pushState({}, '', targetPath);
+              nextSpace?.dispose?.();
             } catch {}
+            return;
+          }
+
+          const resolvedMeta = {
+            ...meta,
+            slug: nextSpace.slug || meta.slug,
+            name: meta.name ?? nextSpace.name
+          };
+
+          const loadId = ++this.loadRequestId;
+          await this.loadSpaceInternal(nextSpace, effectiveConfig, requestId, loadId, resolvedMeta);
+          if (this.disposed || requestId !== this.switchRequestId) return;
+
+          const activeCfg = (nextSpace as any).config as SpaceConfig | null;
+          if (this.audioManager && activeCfg?.audio) {
+            this.emitLoadProgress(resolvedMeta, 'audio', 94, requestId, true);
+            await this.yieldForPaint();
+            if (this.disposed || requestId !== this.switchRequestId) return;
+            await this.audioManager.loadAndPlay(activeCfg.audio);
+            if (this.disposed || requestId !== this.switchRequestId) return;
+          }
+
+          if (typeof window !== 'undefined' && window.history?.pushState) {
+            const targetPath = `/space/${nextSpace.slug}`;
+            if (window.location?.pathname !== targetPath) {
+              try {
+                window.history.pushState({}, '', targetPath);
+              } catch {}
+            }
+          }
+
+          this.onSpaceSwitched?.(nextSpace.slug, nextSpace);
+          if (!this.disposed && requestId === this.switchRequestId) {
+            this.emitLoadProgress(resolvedMeta, 'ready', 100, requestId, true);
+          }
+        } catch (err) {
+          console.error('Error switching space:', err);
+          if (!this.disposed && requestId === this.switchRequestId) {
+            this.emitLoadProgress(meta, 'ready', 100, requestId, false);
           }
         }
-
-        this.onSpaceSwitched?.(nextSpace.slug, nextSpace);
       });
 
     return this.switchChain;

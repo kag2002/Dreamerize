@@ -1,6 +1,7 @@
 import React, { Suspense, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { AtmosphereWeather, SpaceEngine } from '../../scene/SpaceEngine';
+import { AtmosphereWeather, SpaceEngine, SpaceLoadProgress } from '../../scene/SpaceEngine';
+import { MapTransitionOverlay } from './MapTransitionOverlay';
 import type { QualityTier } from '../../scene/framework/types';
 import {
   findBuiltInSpace,
@@ -130,6 +131,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
   const [checkingSlug, setCheckingSlug] = useState<boolean>(!isBuiltIn && !matchingInitial);
   const [activeSlug, setActiveSlug] = useState<string>(() => normalizeBuiltInSlug(normalizedSlug));
   const [activeSpace, setActiveSpace] = useState<ISpace | null>(null);
+  const [mapLoadProgress, setMapLoadProgress] = useState<SpaceLoadProgress | null>(null);
   const [customSpaceMeta, setCustomSpaceMeta] = useState<{
     title: string;
     subtitle: string;
@@ -424,6 +426,9 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
 
       engine.cameraController = cameraController;
       engine.audioManager = audioManager;
+      engine.onLoadProgress = (prog) => {
+        if (!disposed) setMapLoadProgress(prog);
+      };
 
       engineRef.current = engine;
       cameraCtrlRef.current = cameraController;
@@ -594,6 +599,18 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
     if (fastSpace) {
       mountWithSpace(fastSpace);
     } else {
+      const catalog = findBuiltInSpace(normalizedSlug);
+      setMapLoadProgress({
+        active: true,
+        slug: normalizedSlug,
+        name: resolvedSpaceEntity?.name || catalog?.viewerTitle || catalog?.name || normalizedSlug,
+        subtitle: catalog?.viewerSubtitle,
+        accentColor: catalog?.accentColor,
+        gradient: catalog?.gradient,
+        phase: 'fetching',
+        percent: 14,
+        requestId: 0,
+      });
       const spaceArg = resolvedSpaceEntity
         ? {
             id: resolvedSpaceEntity.id,
@@ -609,6 +626,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
 
     return () => {
       disposed = true;
+      setMapLoadProgress(null);
       if (roomMoveTimerRef.current !== null) {
         window.clearInterval(roomMoveTimerRef.current);
         roomMoveTimerRef.current = null;
@@ -789,6 +807,18 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
   const handleSwitchSpace = (targetSlug: string) => {
     const engine = engineRef.current;
     audioMgrRef.current?.resume();
+    if (
+      targetSlug === activeSlug &&
+      (!mapLoadProgress || !mapLoadProgress.active || mapLoadProgress.phase === 'ready')
+    ) {
+      return;
+    }
+    try {
+      const active = document.activeElement as HTMLElement | null;
+      if (active && active !== containerRef.current && active !== document.body) {
+        active.blur();
+      }
+    } catch {}
     if (engine) {
       engine.switchSpace(targetSlug);
     } else {
@@ -1134,6 +1164,9 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
         }}
       />
 
+      {/* Smooth Non-Blocking Map Transition Progress Overlay */}
+      <MapTransitionOverlay progress={mapLoadProgress} locale={roomLocale} />
+
       {/* Viewer HUD Overlay (hidden cleanly in YouTube-style Full View) */}
       {!isFullView && (
         <div
@@ -1208,6 +1241,11 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
             <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
               {spaceTabs.map((tab) => {
                 const isActive = activeSlug === tab.slug;
+                const isPendingTarget = Boolean(
+                  mapLoadProgress?.active &&
+                    mapLoadProgress.phase !== 'ready' &&
+                    mapLoadProgress.slug === tab.slug
+                );
                 return (
                   <button
                     key={tab.slug}
@@ -1217,15 +1255,38 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
                     style={{
                       padding: '0.35rem 0.65rem',
                       borderRadius: '8px',
-                      border: isActive ? `1px solid ${tab.color}` : '1px solid transparent',
-                      background: isActive ? `${tab.color}30` : 'rgba(255, 255, 255, 0.06)',
-                      color: isActive ? '#f8fafc' : '#cbd5e1',
+                      border: isPendingTarget
+                        ? `1px solid ${tab.color}`
+                        : isActive
+                          ? `1px solid ${tab.color}`
+                          : '1px solid transparent',
+                      background: isPendingTarget
+                        ? `${tab.color}48`
+                        : isActive
+                          ? `${tab.color}30`
+                          : 'rgba(255, 255, 255, 0.06)',
+                      color: isActive || isPendingTarget ? '#f8fafc' : '#cbd5e1',
                       fontSize: '0.78rem',
-                      fontWeight: isActive ? 600 : 400,
+                      fontWeight: isActive || isPendingTarget ? 600 : 400,
                       cursor: 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '0.32rem',
                     }}
                   >
-                    {tab.label}
+                    <span>{tab.label}</span>
+                    {isPendingTarget && (
+                      <span
+                        style={{
+                          fontSize: '0.68rem',
+                          fontWeight: 700,
+                          color: tab.color,
+                          fontVariantNumeric: 'tabular-nums',
+                        }}
+                      >
+                        {Math.round(mapLoadProgress?.percent ?? 0)}%
+                      </span>
+                    )}
                   </button>
                 );
               })}

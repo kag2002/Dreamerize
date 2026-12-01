@@ -173,4 +173,53 @@ describe('SpaceEngine', () => {
     await expect(engine.loadSpace(null as any)).rejects.toThrow('Space cannot be null or undefined');
     engine.dispose();
   });
+
+  it('emits monotonic load progress phases and warms up GPU shaders during loadSpace and switchSpace', async () => {
+    const mockRenderer = createMockRenderer();
+    (mockRenderer as any).compile = vi.fn();
+    const engine = new SpaceEngine(mockContainer, { renderer: mockRenderer });
+    const progressEvents: Array<{ phase: string; percent: number; slug: string }> = [];
+    engine.onLoadProgress = (prog) => {
+      progressEvents.push({ phase: prog.phase, percent: prog.percent, slug: prog.slug });
+    };
+
+    const space1 = createMockSpace('starry-night');
+    (space1 as any).scene = new THREE.Scene();
+    await engine.loadSpace(space1);
+
+    expect(progressEvents.map((e) => e.phase)).toEqual(['cleaning', 'building', 'warming', 'ready']);
+    expect(progressEvents[progressEvents.length - 1].percent).toBe(100);
+    expect((mockRenderer as any).compile).toHaveBeenCalledTimes(1);
+    expect(space1.update).toHaveBeenCalledTimes(1);
+    expect(space1.render).toHaveBeenCalledTimes(1);
+
+    progressEvents.length = 0;
+    await engine.switchSpace('starry-night');
+    expect(progressEvents[0].phase).toBe('fetching');
+    expect(progressEvents[progressEvents.length - 1].phase).toBe('ready');
+    expect(progressEvents[progressEvents.length - 1].percent).toBe(100);
+    for (let i = 1; i < progressEvents.length; i++) {
+      expect(progressEvents[i].percent).toBeGreaterThanOrEqual(progressEvents[i - 1].percent);
+    }
+
+    engine.dispose();
+  });
+
+  it('skips superseded switchSpace requests cleanly when switching rapidly', async () => {
+    const mockRenderer = createMockRenderer();
+    const engine = new SpaceEngine(mockContainer, { renderer: mockRenderer });
+    const readyRequests: number[] = [];
+    engine.onLoadProgress = (prog) => {
+      if (prog.phase === 'ready') {
+        readyRequests.push(prog.requestId);
+      }
+    };
+
+    const p1 = engine.switchSpace('starry-night');
+    const p2 = engine.switchSpace('starry-night');
+    await Promise.all([p1, p2]);
+
+    expect(readyRequests).toEqual([2]);
+    engine.dispose();
+  });
 });

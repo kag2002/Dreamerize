@@ -48,6 +48,9 @@ export const FloatingSpiritBubbles = React.forwardRef<
   ref
 ) {
   const nodeRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+  const lastStyleRef = useRef<Map<string, { x: number; y: number; op: number; vis: boolean }>>(
+    new Map()
+  );
   const seenIdsRef = useRef<Set<string>>(new Set());
   const [emoteFrame, setEmoteFrame] = useState<number>(0);
   const t = ROOM_DICTIONARY[locale];
@@ -80,22 +83,65 @@ export const FloatingSpiritBubbles = React.forwardRef<
           const el = nodeRefs.current.get(b.playerId);
           if (!el) continue;
 
-          if (!b.visible || b.proximityFactor <= 0.02) {
-            el.style.visibility = 'hidden';
-            el.style.opacity = '0';
+          const vis = Boolean(b.visible && b.proximityFactor > 0.02);
+          let prev = lastStyleRef.current.get(b.playerId);
+
+          if (!vis) {
+            if (!prev || prev.vis) {
+              el.style.visibility = 'hidden';
+              el.style.opacity = '0';
+              if (prev) {
+                prev.vis = false;
+                prev.op = 0;
+              } else {
+                lastStyleRef.current.set(b.playerId, { x: 0, y: 0, op: 0, vis: false });
+              }
+            }
             continue;
           }
 
-          el.style.visibility = 'visible';
-          el.style.opacity = String(Math.max(0.18, Math.min(1, b.proximityFactor)));
-          el.style.transform = `translate3d(${Math.round(b.screenX)}px, ${Math.round(b.screenY)}px, 0) translate(-50%, -100%)`;
+          const sx = Math.round(b.screenX);
+          const sy = Math.round(b.screenY);
+          const op = Math.round(Math.max(0.18, Math.min(1, b.proximityFactor)) * 50) / 50;
+
+          if (!prev) {
+            el.style.visibility = 'visible';
+            el.style.opacity = String(op);
+            el.style.transform = `translate3d(${sx}px, ${sy}px, 0) translate(-50%, -100%)`;
+            lastStyleRef.current.set(b.playerId, { x: sx, y: sy, op, vis: true });
+            continue;
+          }
+
+          const wasVisible = prev.vis;
+          if (!wasVisible) {
+            el.style.visibility = 'visible';
+            prev.vis = true;
+          }
+          if (prev.op !== op) {
+            el.style.opacity = String(op);
+            prev.op = op;
+          }
+          if (!wasVisible || prev.x !== sx || prev.y !== sy) {
+            el.style.transform = `translate3d(${sx}px, ${sy}px, 0) translate(-50%, -100%)`;
+            prev.x = sx;
+            prev.y = sy;
+          }
         }
 
         // Hide any stale player DOM nodes not in this projection batch
         for (const [id, el] of nodeRefs.current) {
           if (!seen.has(id)) {
-            el.style.visibility = 'hidden';
-            el.style.opacity = '0';
+            const prev = lastStyleRef.current.get(id);
+            if (!prev || prev.vis) {
+              el.style.visibility = 'hidden';
+              el.style.opacity = '0';
+              if (prev) {
+                prev.vis = false;
+                prev.op = 0;
+              } else {
+                lastStyleRef.current.set(id, { x: 0, y: 0, op: 0, vis: false });
+              }
+            }
           }
         }
       },
@@ -151,9 +197,13 @@ export const FloatingSpiritBubbles = React.forwardRef<
             key={player.id}
             ref={(el) => {
               if (el) {
+                if (nodeRefs.current.get(player.id) !== el) {
+                  lastStyleRef.current.delete(player.id);
+                }
                 nodeRefs.current.set(player.id, el);
               } else {
                 nodeRefs.current.delete(player.id);
+                lastStyleRef.current.delete(player.id);
               }
             }}
             style={{
@@ -317,7 +367,7 @@ export const FloatingSpiritBubbles = React.forwardRef<
         <div
           style={{
             position: 'fixed',
-            bottom: '92px',
+            bottom: '122px',
             left: '50%',
             transform: 'translateX(-50%)',
             pointerEvents: 'auto',
@@ -379,7 +429,7 @@ export const FloatingSpiritBubbles = React.forwardRef<
         <div
           style={{
             position: 'fixed',
-            bottom: localPlayer?.pendingContagion ? '142px' : '92px',
+            bottom: localPlayer?.pendingContagion ? '172px' : '122px',
             left: '50%',
             transform: 'translateX(-50%)',
             display: 'flex',

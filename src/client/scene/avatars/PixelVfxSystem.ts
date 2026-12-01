@@ -13,6 +13,9 @@ import { triggerVfxBatch2 } from './packs/vfxBatch2';
 import { triggerVfxBatch3 } from './packs/vfxBatch3';
 import { triggerVfxBatch4 } from './packs/vfxBatch4';
 
+const BONGO_NOTE_COLORS = [0xf43f5e, 0x38bdf8, 0xfde047, 0x4ade80] as const;
+const RAINBOW_STAR_COLORS = [0xf43f5e, 0xf97316, 0xfde047, 0x22c55e, 0x38bdf8, 0xa855f7] as const;
+
 interface PooledParticle {
   mesh: THREE.Mesh;
   material: THREE.MeshBasicMaterial;
@@ -629,7 +632,7 @@ export class PixelVfxSystem implements VfxEmitterApi {
   }
 
   /**
-   * Spawns one of the 12 character Signature VFX bursts.
+   * Spawns one of the 30 character Signature VFX bursts.
    */
   public triggerSignatureVfx(
     type: SignatureVfxType,
@@ -758,7 +761,6 @@ export class PixelVfxSystem implements VfxEmitterApi {
         break;
       }
       case 'bongo_notes': {
-        const noteColors = [0xf43f5e, 0x38bdf8, 0xfde047, 0x4ade80];
         for (let i = 0; i < 10; i++) {
           this.spawnParticle({
             x: x + (Math.random() - 0.5) * 1.2,
@@ -767,7 +769,7 @@ export class PixelVfxSystem implements VfxEmitterApi {
             vx: (Math.random() - 0.5) * 2.2,
             vy: 2.8 + Math.random() * 2.0,
             vz: (Math.random() - 0.5) * 2.2,
-            color: noteColors[i % noteColors.length],
+            color: BONGO_NOTE_COLORS[i % BONGO_NOTE_COLORS.length],
             glyph: 'note',
             gravity: -1.2,
             ttl: 1.0,
@@ -778,7 +780,6 @@ export class PixelVfxSystem implements VfxEmitterApi {
         break;
       }
       case 'rainbow_stars': {
-        const rainbow = [0xf43f5e, 0xf97316, 0xfde047, 0x22c55e, 0x38bdf8, 0xa855f7];
         for (let i = 0; i < 16; i++) {
           const a = (i / 16) * Math.PI * 2;
           this.spawnParticle({
@@ -788,7 +789,7 @@ export class PixelVfxSystem implements VfxEmitterApi {
             vx: Math.cos(a) * (2.5 + Math.random() * 2.0),
             vy: 3.0 + Math.random() * 2.5,
             vz: Math.sin(a) * (2.5 + Math.random() * 2.0),
-            color: rainbow[i % rainbow.length],
+            color: RAINBOW_STAR_COLORS[i % RAINBOW_STAR_COLORS.length],
             glyph: 'star',
             gravity: -5.5,
             ttl: 0.95,

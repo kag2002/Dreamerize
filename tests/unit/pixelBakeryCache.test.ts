@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { LruCache } from '../../src/client/scene/avatars/lruCache';
+import { getSpriteCacheStats } from '../../src/client/scene/avatars/PixelSpriteBakery';
+import { ProximityAudioEngine } from '../../src/client/audio/ProximityAudioEngine';
 import {
   DEFAULT_PINNED_WHEEL,
   matchesDiscoveryQuery,
@@ -62,5 +64,19 @@ describe('LruCache & Discovery Prefs', () => {
     prefs = pinToWheelPref(prefs, { kind: 'emote', id: 'boba' });
     expect(prefs.pinnedWheel).toHaveLength(8);
     expect(prefs.pinnedWheel[0]).toEqual({ kind: 'emote', id: 'boba' });
+  });
+
+  it('exposes tuned LRU capacities and guards Silent/Muted audio safely in headless mode', () => {
+    const stats = getSpriteCacheStats();
+    expect(stats.avatarCapacity).toBeGreaterThanOrEqual(256);
+
+    const audio = new ProximityAudioEngine();
+    audio.setSilentMode(true);
+    expect(audio.isSilentMode()).toBe(true);
+    expect(() => audio.playUiHover()).not.toThrow();
+    expect(() => audio.playUiSelect()).not.toThrow();
+    expect(() => audio.playInteractionSfx('eureka-idea', 1)).not.toThrow();
+    expect(() => audio.playInteractionSfx('ghost-boo', 1)).not.toThrow();
+    audio.dispose();
   });
 });

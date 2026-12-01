@@ -10,6 +10,7 @@ export class ProximityAudioEngine {
   private muted = false;
   private silentMode = false;
   private volume = 0.55;
+  private lastUiHoverAt = 0;
 
   public setMuted(muted: boolean): void {
     this.muted = muted;
@@ -152,6 +153,9 @@ export class ProximityAudioEngine {
   public playUiHover(): void {
     const gain = this.resolveGain(0.45);
     if (gain <= 0.005) return;
+    const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (nowMs - this.lastUiHoverAt < 45) return;
+    this.lastUiHoverAt = nowMs;
     this.playSequence([
       { freq: 740, dur: 0.025, delay: 0, type: 'sine', gain: gain * 0.16, slideTo: 860 },
     ]);
@@ -216,6 +220,34 @@ export class ProximityAudioEngine {
           { freq: 659.25, dur: 0.1, delay: 0.12, type: 'triangle', gain: gain * 0.28 },
         ]);
         break;
+      case 'tea-toast':
+      case 'pizza-party':
+      case 'crown-bow':
+      case 'eureka-idea':
+        this.playSequence([
+          { freq: 587.33, dur: 0.07, delay: 0, type: 'sine', gain: gain * 0.28 },
+          { freq: 783.99, dur: 0.07, delay: 0.06, type: 'sine', gain: gain * 0.28 },
+          { freq: 1174.66, dur: 0.14, delay: 0.12, type: 'triangle', gain: gain * 0.26 },
+        ]);
+        break;
+      case 'spin-twirl':
+      case 'backflip':
+      case 'dab-pose':
+      case 'deal-shades':
+        this.playSequence([
+          { freq: 440, dur: 0.055, delay: 0, type: 'triangle', gain: gain * 0.28, slideTo: 783.99 },
+          { freq: 987.77, dur: 0.08, delay: 0.05, type: 'sine', gain: gain * 0.24 },
+        ]);
+        break;
+      case 'ghost-boo':
+      case 'violin-cry':
+        this.playSequence([
+          { freq: 587.33, dur: 0.09, delay: 0, type: 'sine', gain: gain * 0.26, slideTo: 440 },
+          { freq: 493.88, dur: 0.13, delay: 0.085, type: 'sine', gain: gain * 0.22, slideTo: 392 },
+        ]);
+        break;
+      case 'wave-hi':
+      case 'gg-salute':
       default:
         this.playSequence([
           { freq: 523.25, dur: 0.06, delay: 0, type: 'triangle', gain: gain * 0.28, slideTo: 783.99 },
@@ -501,6 +533,12 @@ export class ProximityAudioEngine {
 
         osc.connect(amp);
         amp.connect(this.masterGain);
+        osc.onended = () => {
+          try {
+            osc.disconnect();
+            amp.disconnect();
+          } catch {}
+        };
         osc.start(start);
         osc.stop(end + 0.015);
       } catch {

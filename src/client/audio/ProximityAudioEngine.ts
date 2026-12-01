@@ -3,6 +3,7 @@ import type {
   ComboKeywordType,
   InteractionId,
   LocomotionMode,
+  SignatureVfxType,
 } from '../../shared/types/multiplayer';
 
 /**
@@ -757,6 +758,89 @@ export class ProximityAudioEngine {
       default:
         this.playSequence([
           { freq: 440, dur: 0.05, delay: 0, type: 'sine', gain: gain * 0.22 },
+        ]);
+        break;
+    }
+  }
+
+  /**
+   * Plays responsive 8-bit chiptune audio feedback for any of the 58 standalone Signature VFX.
+   */
+  public playVfxSfx(vfxType: SignatureVfxType, proximityGain = 1): void {
+    const gain = this.resolveGain(proximityGain);
+    if (gain <= 0.005) return;
+
+    switch (vfxType) {
+      case 'fire_wheelie':
+      case 'phoenix_flame':
+      case 'void_ember_vortex':
+      case 'fine_fire_ring':
+      case 'ember_wisp_dance':
+      case 'lantern_wisp_glow':
+        this.playSequence([
+          { freq: 220, dur: 0.08, delay: 0, type: 'sawtooth', gain: gain * 0.18, slideTo: 523.25 },
+          { freq: 659.25, dur: 0.1, delay: 0.06, type: 'triangle', gain: gain * 0.24, slideTo: 987.77 },
+        ]);
+        break;
+      case 'tangerine_onsen':
+      case 'sadge_rain':
+      case 'banana_tear_splash':
+      case 'popcat_bubbles':
+      case 'tea_steam_chill':
+      case 'ocean_bubble_pop':
+      case 'moo_deng_splash':
+      case 'pink_gill_bubbles':
+      case 'otter_pearl_splash':
+      case 'cloud_puff_rainbow':
+      case 'mochi_seal_bubbles':
+      case 'axolotl_gill_sparkle':
+      case 'slime_king_bounce':
+        this.playSequence([
+          { freq: 440, dur: 0.055, delay: 0, type: 'sine', gain: gain * 0.26, slideTo: 698.46 },
+          { freq: 880, dur: 0.08, delay: 0.05, type: 'sine', gain: gain * 0.22, slideTo: 1174.66 },
+        ]);
+        break;
+      case 'bongo_notes':
+      case 'hamster_violin_notes':
+      case 'pedro_disco_spin':
+      case 'maxwell_synth_spin':
+      case 'uiia_vortex':
+      case 'cow_disco_moo':
+      case 'keyboard_synth_wave':
+        this.playSequence([
+          { freq: 523.25, dur: 0.045, delay: 0, type: 'square', gain: gain * 0.18 },
+          { freq: 659.25, dur: 0.045, delay: 0.05, type: 'square', gain: gain * 0.18 },
+          { freq: 987.77, dur: 0.085, delay: 0.1, type: 'triangle', gain: gain * 0.24 },
+        ]);
+        break;
+      case 'knife_rage':
+      case 'bonk_wave':
+      case 'frost_ice_shards':
+      case 'thunder_tiger_claw':
+      case 'laser_glare':
+      case 'golden_honk_bell':
+      case 'marmot_sonic_scream':
+      case 'red_panda_pounce':
+      case 'grumpy_nope_cloud':
+      case 'noot_trumpet_wave':
+        this.playSequence([
+          { freq: 392, dur: 0.06, delay: 0, type: 'sawtooth', gain: gain * 0.2, slideTo: 783.99 },
+          { freq: 1046.5, dur: 0.09, delay: 0.055, type: 'triangle', gain: gain * 0.24 },
+        ]);
+        break;
+      case 'gold_coins':
+      case 'stonks_arrow_boom':
+      case 'doge_wow_burst':
+      case 'sad_thumbs_spark':
+        this.playSequence([
+          { freq: 987.77, dur: 0.05, delay: 0, type: 'square', gain: gain * 0.2 },
+          { freq: 1318.51, dur: 0.12, delay: 0.05, type: 'triangle', gain: gain * 0.26 },
+        ]);
+        break;
+      default:
+        this.playSequence([
+          { freq: 587.33, dur: 0.06, delay: 0, type: 'triangle', gain: gain * 0.24, slideTo: 880 },
+          { freq: 1174.66, dur: 0.1, delay: 0.055, type: 'sine', gain: gain * 0.22 },
         ]);
         break;
     }

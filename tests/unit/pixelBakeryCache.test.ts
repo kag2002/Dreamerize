@@ -250,4 +250,18 @@ describe('LruCache & Discovery Prefs', () => {
 
     entity.dispose();
   });
+
+  it('plays responsive audio cleanly without throwing across all 58 VFX & 50 interactions in Node/muted mode', () => {
+    const audio = new ProximityAudioEngine();
+    for (const vfx of ACCESSORY_OPTIONS.vfx) {
+      audio.playVfxSfx(vfx, 1);
+    }
+    for (const inter of ACCESSORY_OPTIONS.interactions) {
+      audio.playInteractionSfx(inter, 0.8);
+    }
+    audio.setMuted(true);
+    audio.playUiHover();
+    audio.playUiSelect();
+    audio.dispose();
+  });
 });

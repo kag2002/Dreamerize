@@ -2416,6 +2416,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
             }}
             onTriggerVfx={(vfxType: SignatureVfxType) => {
               avatarMgrRef.current?.triggerLocalVfx(vfxType);
+              roomAudioRef.current?.playVfxSfx(vfxType, 1.0);
             }}
             onUiHover={() => roomAudioRef.current?.playUiHover()}
             onUiSelect={() => roomAudioRef.current?.playUiSelect()}

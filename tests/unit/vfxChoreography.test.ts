@@ -171,4 +171,45 @@ describe('1:1 Signature VFX Dispatcher & Interaction Choreography', () => {
 
     vfx.dispose();
   });
+
+  it('recycles circular particle/ring pools under saturation and returns cleanly to idle after TTL', () => {
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(60, 1.6, 0.1, 200);
+    const vfx = new PixelVfxSystem(scene);
+    const root = scene.getObjectByName('PixelVfxRoot')!;
+    const initialChildCount = root.children.length;
+
+    // Saturate past PARTICLE_POOL_SIZE (384) and RING_POOL_SIZE (40)
+    for (let i = 0; i < 420; i++) {
+      vfx.spawnParticleFlat(i * 0.01, 1, 0, 0, 0.5, 0, 0xfbbf24, 'spark', 0, 0, 0.12, 0.3, 0.1, 0, true);
+    }
+    for (let i = 0; i < 55; i++) {
+      vfx.spawnRingFlat(0, 0, 0, 0x38bdf8, 0.12, 0.4, 2.0, 0.8);
+    }
+    expect(root.children.length).toBe(initialChildCount);
+
+    // First 384 children are particle meshes, next 40 are ring meshes
+    const visibleParticlesDuringBurst = root.children
+      .slice(0, 384)
+      .filter((child) => child.visible).length;
+    const visibleRingsDuringBurst = root.children
+      .slice(384, 384 + 40)
+      .filter((child) => child.visible).length;
+    expect(visibleParticlesDuringBurst).toBe(384);
+    expect(visibleRingsDuringBurst).toBe(40);
+
+    // Step past 0.12s TTL in two 0.08s ticks (within dt <= 0.1 clamp)
+    vfx.update(0.08, 0.08, camera);
+    vfx.update(0.08, 0.16, camera);
+    expect(root.children.slice(0, 384 + 40).some((child) => child.visible)).toBe(false);
+
+    // Spawning again after full idle still works via circular cursor
+    vfx.spawnParticleFlat(0, 2, 0, 0, 0, 0, 0xffffff, 'star', 0, 0, 0.5, 0.4, 0.4, 0, true);
+    vfx.spawnRingFlat(0, 0, 0, 0xffffff, 0.5, 0.5, 2.0, 0.9);
+    vfx.update(0.016, 0.176, camera);
+    expect(root.children.slice(0, 384).filter((c) => c.visible).length).toBe(1);
+    expect(root.children.slice(384, 384 + 40).filter((c) => c.visible).length).toBe(1);
+
+    vfx.dispose();
+  });
 });

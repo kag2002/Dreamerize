@@ -876,7 +876,7 @@ export class AvatarManager {
 
     this.updateStudyAuras(dt, elapsedTime, nowMs, nowWallMs);
 
-    this.vfxSystem.update(dt, elapsedTime, this.camera);
+    this.vfxSystem.update(dt, elapsedTime, this.camera, nowWallMs);
 
     if (!options?.skipProjection) {
       this.projectBubbles();

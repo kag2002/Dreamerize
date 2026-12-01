@@ -55,7 +55,12 @@ export type CharacterId =
   | 'nam-phat-sang'
   | 'den-long-nho'
   | 'hai-cau-mochi'
-  | 'axolotl-hong';
+  | 'axolotl-hong'
+  | 'cho-mui-dai'
+  | 'meo-cau-co'
+  | 'chim-noot-noot'
+  | 'vua-slime'
+  | 'nguoi-stonks';
 
 export type CharacterCategory = 'meme' | 'mythic' | 'animal' | 'elemental';
 
@@ -104,7 +109,12 @@ export type EmoteId =
   | 'cow_dance'
   | 'scream_aaa'
   | 'panda_boo'
-  | 'synth_keys';
+  | 'synth_keys'
+  | 'borzoi_nose'
+  | 'grumpy_no'
+  | 'noot_horn'
+  | 'slime_crown'
+  | 'stonks_chart';
 
 export type LocomotionMode =
   | 'walk'
@@ -201,7 +211,12 @@ export type SignatureVfxType =
   | 'glow_shroom_spores'
   | 'lantern_wisp_glow'
   | 'mochi_seal_bubbles'
-  | 'axolotl_gill_sparkle';
+  | 'axolotl_gill_sparkle'
+  | 'borzoi_nose_extend'
+  | 'grumpy_nope_cloud'
+  | 'noot_trumpet_wave'
+  | 'slime_king_bounce'
+  | 'stonks_arrow_boom';
 
 export type InteractionId =
   | 'wave-hi'
@@ -248,7 +263,12 @@ export type InteractionId =
   | 'cow-boogie'
   | 'marmot-scream'
   | 'red-panda-boo'
-  | 'keyboard-jam';
+  | 'keyboard-jam'
+  | 'borzoi-reach'
+  | 'grumpy-nope'
+  | 'noot-noot'
+  | 'slime-bounce'
+  | 'stonks-pump';
 
 export type InteractionCategory = 'solo' | 'social' | 'playful' | 'zen';
 
@@ -502,6 +522,11 @@ export const CharacterIdSchema = z.enum([
   'den-long-nho',
   'hai-cau-mochi',
   'axolotl-hong',
+  'cho-mui-dai',
+  'meo-cau-co',
+  'chim-noot-noot',
+  'vua-slime',
+  'nguoi-stonks',
 ]);
 
 export const EmoteIdSchema = z.enum([
@@ -550,6 +575,11 @@ export const EmoteIdSchema = z.enum([
   'scream_aaa',
   'panda_boo',
   'synth_keys',
+  'borzoi_nose',
+  'grumpy_no',
+  'noot_horn',
+  'slime_crown',
+  'stonks_chart',
 ]);
 
 export const SignatureVfxTypeSchema = z.enum([
@@ -606,6 +636,11 @@ export const SignatureVfxTypeSchema = z.enum([
   'lantern_wisp_glow',
   'mochi_seal_bubbles',
   'axolotl_gill_sparkle',
+  'borzoi_nose_extend',
+  'grumpy_nope_cloud',
+  'noot_trumpet_wave',
+  'slime_king_bounce',
+  'stonks_arrow_boom',
 ]);
 
 export const InteractionIdSchema = z.enum([
@@ -654,6 +689,11 @@ export const InteractionIdSchema = z.enum([
   'marmot-scream',
   'red-panda-boo',
   'keyboard-jam',
+  'borzoi-reach',
+  'grumpy-nope',
+  'noot-noot',
+  'slime-bounce',
+  'stonks-pump',
 ]);
 
 export const LocomotionModeSchema = z.enum([
@@ -900,6 +940,11 @@ export const ACCESSORY_OPTIONS = {
     'scream_aaa',
     'panda_boo',
     'synth_keys',
+    'borzoi_nose',
+    'grumpy_no',
+    'noot_horn',
+    'slime_crown',
+    'stonks_chart',
   ] as const,
   vfx: [
     'question',
@@ -955,6 +1000,11 @@ export const ACCESSORY_OPTIONS = {
     'lantern_wisp_glow',
     'mochi_seal_bubbles',
     'axolotl_gill_sparkle',
+    'borzoi_nose_extend',
+    'grumpy_nope_cloud',
+    'noot_trumpet_wave',
+    'slime_king_bounce',
+    'stonks_arrow_boom',
   ] as const,
   interactions: [
     'wave-hi',
@@ -1002,5 +1052,10 @@ export const ACCESSORY_OPTIONS = {
     'marmot-scream',
     'red-panda-boo',
     'keyboard-jam',
+    'borzoi-reach',
+    'grumpy-nope',
+    'noot-noot',
+    'slime-bounce',
+    'stonks-pump',
   ] as const,
 };

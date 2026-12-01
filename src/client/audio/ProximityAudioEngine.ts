@@ -192,6 +192,8 @@ export class ProximityAudioEngine {
       case 'fist-bump':
       case 'victory-jump':
       case 'party-popper':
+      case 'stonks-pump':
+      case 'slime-bounce':
         this.playSequence([
           { freq: 523.25, dur: 0.055, delay: 0, type: 'triangle', gain: gain * 0.3 },
           { freq: 659.25, dur: 0.055, delay: 0.05, type: 'triangle', gain: gain * 0.3 },
@@ -260,6 +262,8 @@ export class ProximityAudioEngine {
       case 'ghost-boo':
       case 'violin-cry':
       case 'marmot-scream':
+      case 'grumpy-nope':
+      case 'noot-noot':
         this.playSequence([
           { freq: 587.33, dur: 0.09, delay: 0, type: 'sine', gain: gain * 0.26, slideTo: 440 },
           { freq: 493.88, dur: 0.13, delay: 0.085, type: 'sine', gain: gain * 0.22, slideTo: 392 },
@@ -268,6 +272,7 @@ export class ProximityAudioEngine {
       case 'wave-hi':
       case 'gg-salute':
       case 'salad-nope':
+      case 'borzoi-reach':
       default:
         this.playSequence([
           { freq: 523.25, dur: 0.06, delay: 0, type: 'triangle', gain: gain * 0.28, slideTo: 783.99 },
@@ -622,6 +627,37 @@ export class ProximityAudioEngine {
         this.playSequence([
           { freq: 659.25, dur: 0.06, delay: 0, type: 'sine', gain: gain * 0.28, slideTo: 987.77 },
           { freq: 1174.66, dur: 0.1, delay: 0.065, type: 'sine', gain: gain * 0.22 },
+        ]);
+        break;
+      case 'cho-mui-dai':
+        this.playSequence([
+          { freq: 392, dur: 0.11, delay: 0, type: 'sine', gain: gain * 0.3, slideTo: 783.99 },
+          { freq: 987.77, dur: 0.12, delay: 0.1, type: 'triangle', gain: gain * 0.24 },
+        ]);
+        break;
+      case 'meo-cau-co':
+        this.playSequence([
+          { freq: 349.23, dur: 0.08, delay: 0, type: 'sawtooth', gain: gain * 0.2, slideTo: 246.94 },
+          { freq: 220, dur: 0.12, delay: 0.08, type: 'triangle', gain: gain * 0.28 },
+        ]);
+        break;
+      case 'chim-noot-noot':
+        this.playSequence([
+          { freq: 587.33, dur: 0.06, delay: 0, type: 'square', gain: gain * 0.24 },
+          { freq: 783.99, dur: 0.14, delay: 0.075, type: 'square', gain: gain * 0.26, slideTo: 698.46 },
+        ]);
+        break;
+      case 'vua-slime':
+        this.playSequence([
+          { freq: 329.63, dur: 0.06, delay: 0, type: 'sine', gain: gain * 0.34, slideTo: 659.25 },
+          { freq: 880, dur: 0.09, delay: 0.06, type: 'triangle', gain: gain * 0.28 },
+        ]);
+        break;
+      case 'nguoi-stonks':
+        this.playSequence([
+          { freq: 523.25, dur: 0.05, delay: 0, type: 'triangle', gain: gain * 0.28 },
+          { freq: 659.25, dur: 0.05, delay: 0.05, type: 'triangle', gain: gain * 0.28 },
+          { freq: 1046.5, dur: 0.13, delay: 0.1, type: 'sine', gain: gain * 0.3, slideTo: 1318.51 },
         ]);
         break;
       default:

@@ -18,6 +18,7 @@ import { triggerVfxBatch5 } from './packs/vfxBatch5';
 import { triggerVfxBatch6 } from './packs/vfxBatch6';
 import { triggerVfxBatch7 } from './packs/vfxBatch7';
 import { triggerVfxBatch8 } from './packs/vfxBatch8';
+import { triggerVfxBatch9 } from './packs/vfxBatch9';
 
 const BONGO_NOTE_COLORS = [0xf43f5e, 0x38bdf8, 0xfde047, 0x4ade80] as const;
 const RAINBOW_STAR_COLORS = [0xf43f5e, 0xf97316, 0xfde047, 0x22c55e, 0x38bdf8, 0xa855f7] as const;
@@ -654,7 +655,7 @@ export class PixelVfxSystem implements VfxEmitterApi {
   }
 
   /**
-   * Spawns one of the 45 character Signature VFX bursts.
+   * Spawns one of the 58 character Signature VFX bursts.
    */
   public triggerSignatureVfx(
     type: SignatureVfxType,
@@ -687,6 +688,9 @@ export class PixelVfxSystem implements VfxEmitterApi {
       return;
     }
     if (triggerVfxBatch8(type, x, y, z, pos.y, facing, this)) {
+      return;
+    }
+    if (triggerVfxBatch9(type, x, y, z, pos.y, facing, this)) {
       return;
     }
 

@@ -419,7 +419,8 @@ export class PixelAvatarEntity {
         case 'sit-chill':
         case 'tea-zen':
         case 'forest-nap':
-        case 'this-is-fine': {
+        case 'this-is-fine':
+        case 'grumpy-nope': {
           stretchY *= 0.78;
           squashX *= 1.14;
           hopY -= 0.12;
@@ -430,7 +431,9 @@ export class PixelAvatarEntity {
         case 'moo-chomp':
         case 'goose-honk':
         case 'marmot-scream':
-        case 'red-panda-boo': {
+        case 'red-panda-boo':
+        case 'noot-noot':
+        case 'slime-bounce': {
           hopY += Math.sin(progress * Math.PI) * 1.45;
           stretchY *= 1.16;
           squashX *= 0.88;

@@ -419,19 +419,30 @@ describe('RoomSimulation', () => {
     sim.triggerInteraction('p1', 'red-panda-boo', now);
     expect(p1.activeInteraction?.partnerId).toBe('p2');
     expect(p2.activeEmote?.id).toBe('panda_boo');
+
+    // Wave 2 Batch 8: stonks-pump social & grumpy-nope startle
+    now += 4000;
+    sim.triggerInteraction('p1', 'stonks-pump', now);
+    expect(p1.activeEmote?.id).toBe('stonks_chart');
+    expect(p2.activeEmote?.id).toBe('stonks_chart');
+
+    now += 3500;
+    sim.triggerInteraction('p1', 'grumpy-nope', now);
+    expect(p1.activeInteraction?.partnerId).toBe('p2');
+    expect(p2.activeEmote?.id).toBe('grumpy_no');
   });
 
-  it('maintains complete 53 spirits / 53 VFX / 45 emotes / 45 interactions, EN/VI i18n coverage, and zero Three/React imports in simulation', () => {
-    expect(PIXEL_CHARACTERS).toHaveLength(53);
-    expect(ACCESSORY_OPTIONS.emotes).toHaveLength(45);
-    expect(ACCESSORY_OPTIONS.vfx).toHaveLength(53);
-    expect(SPIRIT_INTERACTIONS).toHaveLength(45);
+  it('maintains complete 58 spirits / 58 VFX / 50 emotes / 50 interactions, EN/VI i18n coverage, and zero Three/React imports in simulation', () => {
+    expect(PIXEL_CHARACTERS).toHaveLength(58);
+    expect(ACCESSORY_OPTIONS.emotes).toHaveLength(50);
+    expect(ACCESSORY_OPTIONS.vfx).toHaveLength(58);
+    expect(SPIRIT_INTERACTIONS).toHaveLength(50);
 
     // Ensure zero duplicate IDs across all 4 groups
-    expect(new Set(PIXEL_CHARACTERS.map((c) => c.id)).size).toBe(53);
-    expect(new Set(ACCESSORY_OPTIONS.emotes).size).toBe(45);
-    expect(new Set(ACCESSORY_OPTIONS.vfx).size).toBe(53);
-    expect(new Set(SPIRIT_INTERACTIONS.map((i) => i.id)).size).toBe(45);
+    expect(new Set(PIXEL_CHARACTERS.map((c) => c.id)).size).toBe(58);
+    expect(new Set(ACCESSORY_OPTIONS.emotes).size).toBe(50);
+    expect(new Set(ACCESSORY_OPTIONS.vfx).size).toBe(58);
+    expect(new Set(SPIRIT_INTERACTIONS.map((i) => i.id)).size).toBe(50);
 
     // Non-meme elemental/animal/mythic spirits include our 8 balanced cozy additions (>= 26)
     const memeCount = PIXEL_CHARACTERS.filter((c) => c.category === 'meme').length;

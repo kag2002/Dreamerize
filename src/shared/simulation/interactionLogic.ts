@@ -16,6 +16,8 @@ const GHOST_BOO_EMOTE_TTL_MS = 2400;
 const RED_PANDA_BOO_KNOCKBACK_SPEED = 3.6;
 const MARMOT_SCREAM_KNOCKBACK_SPEED = 3.8;
 const MARMOT_SCREAM_EMOTE_TTL_MS = 2200;
+const GRUMPY_NOPE_KNOCKBACK_SPEED = 3.4;
+const GRUMPY_NOPE_EMOTE_TTL_MS = 2200;
 const GROUP_INTERACTION_MAX_PARTNERS = 6;
 
 interface TargetedKnockbackConfig {
@@ -49,6 +51,12 @@ const TARGETED_KNOCKBACK_CONFIG: Partial<Record<InteractionId, TargetedKnockback
     boopCooldownMs: 650,
     emoteId: 'scream_aaa',
     emoteTtlMs: MARMOT_SCREAM_EMOTE_TTL_MS,
+  },
+  'grumpy-nope': {
+    speed: GRUMPY_NOPE_KNOCKBACK_SPEED,
+    boopCooldownMs: 650,
+    emoteId: 'grumpy_no',
+    emoteTtlMs: GRUMPY_NOPE_EMOTE_TTL_MS,
   },
 };
 
@@ -165,7 +173,8 @@ export function applySpiritInteraction(
     case 'bonk-tap':
     case 'ghost-boo':
     case 'red-panda-boo':
-    case 'marmot-scream': {
+    case 'marmot-scream':
+    case 'grumpy-nope': {
       const knockbackConfig = TARGETED_KNOCKBACK_CONFIG[interactionId];
       const [nearest] = findNearbyPlayers(player, spec.radius, ctx.players);
       if (nearest && knockbackConfig) {
@@ -202,7 +211,10 @@ export function applySpiritInteraction(
     case 'goose-honk':
     case 'corgi-shake':
     case 'cow-boogie':
-    case 'keyboard-jam': {
+    case 'keyboard-jam':
+    case 'noot-noot':
+    case 'slime-bounce':
+    case 'stonks-pump': {
       const nearby = findNearbyPlayers(player, spec.radius, ctx.players).slice(
         0,
         GROUP_INTERACTION_MAX_PARTNERS,
@@ -230,7 +242,8 @@ export function applySpiritInteraction(
     }
 
     case 'wave-hi':
-    case 'violin-cry': {
+    case 'violin-cry':
+    case 'borzoi-reach': {
       const [nearest] = findNearbyPlayers(player, spec.radius, ctx.players);
       if (nearest) {
         partnerId = nearest.id;

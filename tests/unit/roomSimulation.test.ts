@@ -554,4 +554,37 @@ describe('RoomSimulation', () => {
       expect(latest.yaw).toBe(1.25);
     }
   });
+
+  it('shields studying spirits from nearby social interactions and targeted knockback', () => {
+    const sim = new RoomSimulation({
+      roomCode: 'STD001',
+      spaceSlug: 'breezy-meadow',
+      isPublic: false,
+      nowMs: 125_000,
+    });
+    const p1 = sim.addPlayer({ id: 'p1', name: 'Pepe', characterId: 'pepe-sadge', pos: [0, 0, 0], nowMs: 125_000 });
+    const p2 = sim.addPlayer({ id: 'p2', name: 'Doge', characterId: 'doge-classic', pos: [1.0, 0, 0], nowMs: 125_000 });
+    const p3 = sim.addPlayer({ id: 'p3', name: 'Cap', characterId: 'capybara-zen', pos: [1.5, 0, 0], nowMs: 125_000 });
+
+    sim.setStudying('p2', true, 125_000);
+    expect(p2.studying).toBe(true);
+
+    // Trigger targeted knockback from p1 right next to studying p2 and awake p3
+    sim.triggerInteraction('p1', 'bonk-tap', 125_100);
+    expect(p2.animState).toBe('idle');
+    expect(p2.boopCooldownUntil).toBe(0);
+    expect(p2.activeInteraction).toBeNull();
+    expect(p2.activeEmote).toBeNull();
+
+    // Non-studying neighbor p3 is still targeted cleanly
+    expect(p3.animState).toBe('boop');
+    expect(p3.boopCooldownUntil).toBeGreaterThan(125_100);
+
+    // Wait out cooldown and trigger a synced social interaction
+    sim.triggerInteraction('p1', 'high-five', 128_000);
+    expect(p2.activeInteraction).toBeNull();
+    expect(p1.activeInteraction?.id).toBe('high-five');
+    expect(p1.activeInteraction?.partnerId).toBe('p3');
+    expect(p3.activeInteraction?.partnerId).toBe('p1');
+  });
 });

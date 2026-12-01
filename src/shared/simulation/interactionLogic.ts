@@ -76,7 +76,13 @@ function applyTargetedKnockback(
   const nx = dist > 0.001 ? dx / dist : actor.facing;
   const nz = dist > 0.001 ? dz / dist : 0;
 
-  ctx.knockbackVel.set(target.id, [nx * speed, nz * speed]);
+  const existingVel = ctx.knockbackVel.get(target.id);
+  if (existingVel) {
+    existingVel[0] = nx * speed;
+    existingVel[1] = nz * speed;
+  } else {
+    ctx.knockbackVel.set(target.id, [nx * speed, nz * speed]);
+  }
   target.animState = 'boop';
   target.boopCooldownUntil = nowMs + boopCooldownMs;
   target.activeEmote = {
@@ -97,7 +103,7 @@ function findNearbyPlayers(
   const candidates: Array<{ player: SpiritPlayerState; distSq: number }> = [];
 
   for (const other of players.values()) {
-    if (other.id === origin.id) continue;
+    if (other.id === origin.id || other.studying) continue;
     const dx = other.pos[0] - origin.pos[0];
     const dz = other.pos[2] - origin.pos[2];
     const distSq = dx * dx + dz * dz;

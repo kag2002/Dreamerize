@@ -28,7 +28,11 @@ export type CharacterId =
   | 'chuot-hamster-khoc'
   | 'canh-cut-dab'
   | 'bach-tuoc-vui'
-  | 'bach-ho-than';
+  | 'bach-ho-than'
+  | 'ech-pepe-deal'
+  | 'cho-shiba-hat'
+  | 'tho-ngoc-trang'
+  | 'tinh-linh-cay';
 
 export type CharacterCategory = 'meme' | 'mythic' | 'animal' | 'elemental';
 
@@ -58,7 +62,11 @@ export type EmoteId =
   | 'trophy'
   | 'crown'
   | 'rainbow'
-  | 'pizza';
+  | 'pizza'
+  | 'shades'
+  | 'ghost'
+  | 'bulb'
+  | 'confetti';
 
 export type LocomotionMode = 'walk' | 'skateboard' | 'wheelchair' | 'cloud';
 
@@ -104,7 +112,11 @@ export type SignatureVfxType =
   | 'hamster_violin_notes'
   | 'frost_ice_shards'
   | 'ocean_bubble_pop'
-  | 'thunder_tiger_claw';
+  | 'thunder_tiger_claw'
+  | 'deal_shades_flash'
+  | 'heart_blush_burst'
+  | 'moon_crescent_glow'
+  | 'forest_firefly_swirl';
 
 export type InteractionId =
   | 'wave-hi'
@@ -126,7 +138,12 @@ export type InteractionId =
   | 'pizza-party'
   | 'violin-cry'
   | 'crown-bow'
-  | 'ocean-float';
+  | 'ocean-float'
+  | 'deal-shades'
+  | 'eureka-idea'
+  | 'moon-gaze'
+  | 'party-popper'
+  | 'forest-nap';
 
 export type InteractionCategory = 'solo' | 'social' | 'playful' | 'zen';
 
@@ -349,6 +366,10 @@ export const CharacterIdSchema = z.enum([
   'canh-cut-dab',
   'bach-tuoc-vui',
   'bach-ho-than',
+  'ech-pepe-deal',
+  'cho-shiba-hat',
+  'tho-ngoc-trang',
+  'tinh-linh-cay',
 ]);
 
 export const EmoteIdSchema = z.enum([
@@ -378,6 +399,10 @@ export const EmoteIdSchema = z.enum([
   'crown',
   'rainbow',
   'pizza',
+  'shades',
+  'ghost',
+  'bulb',
+  'confetti',
 ]);
 
 export const SignatureVfxTypeSchema = z.enum([
@@ -407,6 +432,10 @@ export const SignatureVfxTypeSchema = z.enum([
   'frost_ice_shards',
   'ocean_bubble_pop',
   'thunder_tiger_claw',
+  'deal_shades_flash',
+  'heart_blush_burst',
+  'moon_crescent_glow',
+  'forest_firefly_swirl',
 ]);
 
 export const InteractionIdSchema = z.enum([
@@ -430,6 +459,11 @@ export const InteractionIdSchema = z.enum([
   'violin-cry',
   'crown-bow',
   'ocean-float',
+  'deal-shades',
+  'eureka-idea',
+  'moon-gaze',
+  'party-popper',
+  'forest-nap',
 ]);
 
 export const LocomotionModeSchema = z.enum(['walk', 'skateboard', 'wheelchair', 'cloud']);
@@ -605,6 +639,10 @@ export const ACCESSORY_OPTIONS = {
     'crown',
     'rainbow',
     'pizza',
+    'shades',
+    'ghost',
+    'bulb',
+    'confetti',
   ] as const,
   vfx: [
     'question',
@@ -633,6 +671,10 @@ export const ACCESSORY_OPTIONS = {
     'frost_ice_shards',
     'ocean_bubble_pop',
     'thunder_tiger_claw',
+    'deal_shades_flash',
+    'heart_blush_burst',
+    'moon_crescent_glow',
+    'forest_firefly_swirl',
   ] as const,
   interactions: [
     'wave-hi',
@@ -655,5 +697,10 @@ export const ACCESSORY_OPTIONS = {
     'violin-cry',
     'crown-bow',
     'ocean-float',
+    'deal-shades',
+    'eureka-idea',
+    'moon-gaze',
+    'party-popper',
+    'forest-nap',
   ] as const,
 };

@@ -169,7 +169,8 @@ export function applySpiritInteraction(
     case 'gg-salute':
     case 'rock-out':
     case 'pizza-party':
-    case 'crown-bow': {
+    case 'crown-bow':
+    case 'party-popper': {
       const nearby = findNearbyPlayers(player, spec.radius, ctx.players).slice(
         0,
         GROUP_INTERACTION_MAX_PARTNERS,

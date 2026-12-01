@@ -190,6 +190,8 @@ export class ProximityAudioEngine {
       case 'sit-chill':
       case 'tea-zen':
       case 'ocean-float':
+      case 'moon-gaze':
+      case 'forest-nap':
         this.playSequence([
           { freq: 392, dur: 0.14, delay: 0, type: 'sine', gain: gain * 0.28, slideTo: 523.25 },
           { freq: 587.33, dur: 0.22, delay: 0.1, type: 'sine', gain: gain * 0.22 },
@@ -386,6 +388,33 @@ export class ProximityAudioEngine {
         this.playSequence([
           { freq: 261.63, dur: 0.08, delay: 0, type: 'sawtooth', gain: gain * 0.22, slideTo: 523.25 },
           { freq: 880, dur: 0.12, delay: 0.07, type: 'square', gain: gain * 0.22 },
+        ]);
+        break;
+      case 'ech-pepe-deal':
+        this.playSequence([
+          { freq: 523.25, dur: 0.055, delay: 0, type: 'square', gain: gain * 0.2 },
+          { freq: 783.99, dur: 0.08, delay: 0.055, type: 'square', gain: gain * 0.2 },
+          { freq: 1046.5, dur: 0.1, delay: 0.11, type: 'triangle', gain: gain * 0.26 },
+        ]);
+        break;
+      case 'cho-shiba-hat':
+        this.playSequence([
+          { freq: 587.33, dur: 0.07, delay: 0, type: 'sine', gain: gain * 0.3, slideTo: 783.99 },
+          { freq: 987.77, dur: 0.1, delay: 0.065, type: 'sine', gain: gain * 0.28 },
+        ]);
+        break;
+      case 'tho-ngoc-trang':
+        this.playSequence([
+          { freq: 659.25, dur: 0.09, delay: 0, type: 'sine', gain: gain * 0.28 },
+          { freq: 987.77, dur: 0.11, delay: 0.07, type: 'sine', gain: gain * 0.26 },
+          { freq: 1318.51, dur: 0.14, delay: 0.14, type: 'triangle', gain: gain * 0.22 },
+        ]);
+        break;
+      case 'tinh-linh-cay':
+        this.playSequence([
+          { freq: 493.88, dur: 0.07, delay: 0, type: 'triangle', gain: gain * 0.28 },
+          { freq: 659.25, dur: 0.08, delay: 0.06, type: 'sine', gain: gain * 0.28 },
+          { freq: 880, dur: 0.12, delay: 0.12, type: 'sine', gain: gain * 0.24 },
         ]);
         break;
       default:

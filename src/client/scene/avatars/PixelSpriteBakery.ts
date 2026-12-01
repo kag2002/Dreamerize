@@ -43,9 +43,14 @@ import {
   CHARACTER_ANCHORS_BATCH_3,
   CHARACTER_RENDERERS_BATCH_3,
 } from './packs/charactersBatch3';
+import {
+  CHARACTER_ANCHORS_BATCH_4,
+  CHARACTER_RENDERERS_BATCH_4,
+} from './packs/charactersBatch4';
 import { renderEmoteBatch1 } from './packs/emotesBatch1';
 import { renderEmoteBatch2 } from './packs/emotesBatch2';
 import { renderEmoteBatch3 } from './packs/emotesBatch3';
+import { renderEmoteBatch4 } from './packs/emotesBatch4';
 
 export type { PixelAnimFrame };
 
@@ -75,6 +80,7 @@ const CHARACTER_ANCHORS: Record<CharacterId, CharacterAnchor> = {
   ...CHARACTER_ANCHORS_BATCH_1,
   ...CHARACTER_ANCHORS_BATCH_2,
   ...CHARACTER_ANCHORS_BATCH_3,
+  ...CHARACTER_ANCHORS_BATCH_4,
 };
 
 const avatarTextureCache = new LruCache<string, THREE.CanvasTexture>(192, (_key, tex) => {
@@ -1431,6 +1437,7 @@ const CHARACTER_RENDERERS: Record<CharacterId, CharacterRenderer> = {
   ...CHARACTER_RENDERERS_BATCH_1,
   ...CHARACTER_RENDERERS_BATCH_2,
   ...CHARACTER_RENDERERS_BATCH_3,
+  ...CHARACTER_RENDERERS_BATCH_4,
 };
 
 // ============================================================================
@@ -1730,6 +1737,8 @@ function renderEmoteBuffer(emoteId: EmoteId, step: number): PixelBuffer {
   if (batch2) return batch2;
   const batch3 = renderEmoteBatch3(emoteId, step);
   if (batch3) return batch3;
+  const batch4 = renderEmoteBatch4(emoteId, step);
+  if (batch4) return batch4;
 
   const buf = new PixelBuffer(EMOTE_GRID, EMOTE_GRID);
   const bob = step === 1 ? -1 : 0;

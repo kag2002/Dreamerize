@@ -402,7 +402,8 @@ export class PixelAvatarEntity {
           break;
         }
         case 'sit-chill':
-        case 'tea-zen': {
+        case 'tea-zen':
+        case 'forest-nap': {
           stretchY *= 0.78;
           squashX *= 1.14;
           hopY -= 0.12;
@@ -415,7 +416,8 @@ export class PixelAvatarEntity {
           break;
         }
         case 'zen-meditate':
-        case 'ocean-float': {
+        case 'ocean-float':
+        case 'moon-gaze': {
           hopY += 0.42 + Math.sin(elapsedTime * 3.2) * 0.14;
           stretchY *= 1.03;
           break;

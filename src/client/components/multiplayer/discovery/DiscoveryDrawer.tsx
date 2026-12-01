@@ -93,6 +93,10 @@ const VFX_ACCENTS: Record<SignatureVfxType, string> = {
   frost_ice_shards: '#38bdf8',
   ocean_bubble_pop: '#fb7185',
   thunder_tiger_claw: '#22d3ee',
+  deal_shades_flash: '#38bdf8',
+  heart_blush_burst: '#f472b6',
+  moon_crescent_glow: '#fde047',
+  forest_firefly_swirl: '#4ade80',
 };
 
 export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({

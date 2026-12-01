@@ -11,6 +11,7 @@ import { ParticleGlyph, VfxEmitterApi } from './vfxTypes';
 import { triggerVfxBatch1 } from './packs/vfxBatch1';
 import { triggerVfxBatch2 } from './packs/vfxBatch2';
 import { triggerVfxBatch3 } from './packs/vfxBatch3';
+import { triggerVfxBatch4 } from './packs/vfxBatch4';
 
 interface PooledParticle {
   mesh: THREE.Mesh;
@@ -645,6 +646,9 @@ export class PixelVfxSystem implements VfxEmitterApi {
       return;
     }
     if (triggerVfxBatch3(type, x, y, z, pos.y, facing, this)) {
+      return;
+    }
+    if (triggerVfxBatch4(type, x, y, z, pos.y, facing, this)) {
       return;
     }
 

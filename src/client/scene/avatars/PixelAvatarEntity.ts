@@ -398,7 +398,9 @@ export class PixelAvatarEntity {
       const span = Math.max(1, activeInteraction.expiresAt - activeInteraction.startedAt);
       const progress = Math.max(0, Math.min(1, (elapsedTime * 1000) % span / span));
       switch (activeInteraction.id) {
-        case 'spin-twirl': {
+        case 'spin-twirl':
+        case 'pedro-spin':
+        case 'maxwell-loop': {
           const spinWave = Math.cos(elapsedTime * 16.0);
           spinSign = spinWave >= 0 ? 1 : -1;
           squashX *= Math.max(0.28, Math.abs(spinWave));
@@ -413,14 +415,16 @@ export class PixelAvatarEntity {
         }
         case 'sit-chill':
         case 'tea-zen':
-        case 'forest-nap': {
+        case 'forest-nap':
+        case 'this-is-fine': {
           stretchY *= 0.78;
           squashX *= 1.14;
           hopY -= 0.12;
           break;
         }
         case 'rocket-launch':
-        case 'victory-jump': {
+        case 'victory-jump':
+        case 'moo-chomp': {
           hopY += Math.sin(progress * Math.PI) * 1.45;
           stretchY *= 1.16;
           squashX *= 0.88;

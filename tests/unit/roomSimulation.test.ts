@@ -386,19 +386,30 @@ describe('RoomSimulation', () => {
     sim.triggerInteraction('p1', 'bongo-jam', now);
     expect(p1.activeEmote?.id).toBe('music');
     expect(p2.activeEmote?.id).toBe('music');
+
+    // Wave 2 Batch 5: pedro-spin social & this-is-fine zen
+    now += 3000;
+    sim.triggerInteraction('p1', 'pedro-spin', now);
+    expect(p1.activeEmote?.id).toBe('disco');
+    expect(p2.activeEmote?.id).toBe('disco');
+
+    now += 3500;
+    sim.triggerInteraction('p1', 'this-is-fine', now);
+    expect(p1.activeInteraction?.id).toBe('this-is-fine');
+    expect(p1.activeEmote?.id).toBe('fine_mug');
   });
 
-  it('maintains complete 30/30/30/30 content counts, EN/VI i18n coverage, and zero Three/React imports in simulation', () => {
-    expect(PIXEL_CHARACTERS).toHaveLength(30);
-    expect(ACCESSORY_OPTIONS.emotes).toHaveLength(30);
-    expect(ACCESSORY_OPTIONS.vfx).toHaveLength(30);
-    expect(SPIRIT_INTERACTIONS).toHaveLength(30);
+  it('maintains complete 35/35/35/35 content counts, EN/VI i18n coverage, and zero Three/React imports in simulation', () => {
+    expect(PIXEL_CHARACTERS).toHaveLength(35);
+    expect(ACCESSORY_OPTIONS.emotes).toHaveLength(35);
+    expect(ACCESSORY_OPTIONS.vfx).toHaveLength(35);
+    expect(SPIRIT_INTERACTIONS).toHaveLength(35);
 
     // Ensure zero duplicate IDs across all 4 groups
-    expect(new Set(PIXEL_CHARACTERS.map((c) => c.id)).size).toBe(30);
-    expect(new Set(ACCESSORY_OPTIONS.emotes).size).toBe(30);
-    expect(new Set(ACCESSORY_OPTIONS.vfx).size).toBe(30);
-    expect(new Set(SPIRIT_INTERACTIONS.map((i) => i.id)).size).toBe(30);
+    expect(new Set(PIXEL_CHARACTERS.map((c) => c.id)).size).toBe(35);
+    expect(new Set(ACCESSORY_OPTIONS.emotes).size).toBe(35);
+    expect(new Set(ACCESSORY_OPTIONS.vfx).size).toBe(35);
+    expect(new Set(SPIRIT_INTERACTIONS.map((i) => i.id)).size).toBe(35);
 
     for (const c of PIXEL_CHARACTERS) {
       expect(ROOM_DICTIONARY.en.characters[c.id].name.length).toBeGreaterThan(0);

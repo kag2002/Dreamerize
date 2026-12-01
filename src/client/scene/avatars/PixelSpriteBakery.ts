@@ -47,10 +47,15 @@ import {
   CHARACTER_ANCHORS_BATCH_4,
   CHARACTER_RENDERERS_BATCH_4,
 } from './packs/charactersBatch4';
+import {
+  CHARACTER_ANCHORS_BATCH_5,
+  CHARACTER_RENDERERS_BATCH_5,
+} from './packs/charactersBatch5';
 import { renderEmoteBatch1 } from './packs/emotesBatch1';
 import { renderEmoteBatch2 } from './packs/emotesBatch2';
 import { renderEmoteBatch3 } from './packs/emotesBatch3';
 import { renderEmoteBatch4 } from './packs/emotesBatch4';
+import { renderEmoteBatch5 } from './packs/emotesBatch5';
 
 export type { PixelAnimFrame };
 
@@ -81,6 +86,7 @@ const CHARACTER_ANCHORS: Record<CharacterId, CharacterAnchor> = {
   ...CHARACTER_ANCHORS_BATCH_2,
   ...CHARACTER_ANCHORS_BATCH_3,
   ...CHARACTER_ANCHORS_BATCH_4,
+  ...CHARACTER_ANCHORS_BATCH_5,
 };
 
 const avatarTextureCache = new LruCache<string, THREE.CanvasTexture>(256, (_key, tex) => {
@@ -92,8 +98,8 @@ const stickerTextureCache = new LruCache<StickerId, THREE.CanvasTexture>(48, (_k
 const microEventTextureCache = new LruCache<string, THREE.CanvasTexture>(24, (_key, tex) => {
   tex.dispose();
 });
-const previewUrlCache = new LruCache<string, string>(160);
-const emoteUrlCache = new LruCache<string, string>(160);
+const previewUrlCache = new LruCache<string, string>(192);
+const emoteUrlCache = new LruCache<string, string>(192);
 
 export function getSpriteCacheStats(): {
   avatarTextures: number;
@@ -1438,6 +1444,7 @@ const CHARACTER_RENDERERS: Record<CharacterId, CharacterRenderer> = {
   ...CHARACTER_RENDERERS_BATCH_2,
   ...CHARACTER_RENDERERS_BATCH_3,
   ...CHARACTER_RENDERERS_BATCH_4,
+  ...CHARACTER_RENDERERS_BATCH_5,
 };
 
 // ============================================================================
@@ -1739,6 +1746,8 @@ function renderEmoteBuffer(emoteId: EmoteId, step: number): PixelBuffer {
   if (batch3) return batch3;
   const batch4 = renderEmoteBatch4(emoteId, step);
   if (batch4) return batch4;
+  const batch5 = renderEmoteBatch5(emoteId, step);
+  if (batch5) return batch5;
 
   const buf = new PixelBuffer(EMOTE_GRID, EMOTE_GRID);
   const bob = step === 1 ? -1 : 0;

@@ -15,7 +15,9 @@ export type InteractionMotionKind =
   | 'toast'
   | 'levitate'
   | 'pop'
-  | 'launch';
+  | 'launch'
+  | 'twirl'
+  | 'jump';
 
 export interface SpiritInteractionSpec {
   id: InteractionId;
@@ -358,6 +360,61 @@ export const SPIRIT_INTERACTIONS: SpiritInteractionSpec[] = [
     visualMotion: 'cheer',
     accentColor: '#f43f5e',
     autoEmote: 'music',
+  },
+  {
+    id: 'pedro-spin',
+    category: 'playful',
+    durationMs: 2800,
+    radius: 5.5,
+    vibeBonus: 3,
+    defaultVfx: 'pedro_disco_spin',
+    visualMotion: 'twirl',
+    accentColor: '#f43f5e',
+    autoEmote: 'disco',
+  },
+  {
+    id: 'moo-chomp',
+    category: 'playful',
+    durationMs: 1800,
+    radius: 4.5,
+    vibeBonus: 2,
+    defaultVfx: 'moo_deng_splash',
+    visualMotion: 'jump',
+    accentColor: '#fb7185',
+    autoEmote: 'hippo',
+  },
+  {
+    id: 'this-is-fine',
+    category: 'zen',
+    durationMs: 3800,
+    radius: 0,
+    vibeBonus: 2,
+    defaultVfx: 'fine_fire_ring',
+    visualMotion: 'sit',
+    accentColor: '#f97316',
+    autoEmote: 'fine_mug',
+  },
+  {
+    id: 'salad-nope',
+    category: 'social',
+    durationMs: 2000,
+    radius: 5.0,
+    vibeBonus: 2,
+    defaultVfx: 'salad_nope_wave',
+    visualMotion: 'wave',
+    accentColor: '#22c55e',
+    autoEmote: 'salad',
+  },
+  {
+    id: 'maxwell-loop',
+    category: 'solo',
+    durationMs: 3000,
+    radius: 0,
+    vibeBonus: 2,
+    defaultVfx: 'maxwell_synth_spin',
+    visualMotion: 'twirl',
+    accentColor: '#a855f7',
+    autoEmote: 'spin',
   },
 ];
 

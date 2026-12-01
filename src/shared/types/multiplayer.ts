@@ -32,7 +32,12 @@ export type CharacterId =
   | 'ech-pepe-deal'
   | 'cho-shiba-hat'
   | 'tho-ngoc-trang'
-  | 'tinh-linh-cay';
+  | 'tinh-linh-cay'
+  | 'gau-meo-pedro'
+  | 'ha-ma-moo-deng'
+  | 'cho-this-is-fine'
+  | 'meo-an-rau'
+  | 'meo-xoay-maxwell';
 
 export type CharacterCategory = 'meme' | 'mythic' | 'animal' | 'elemental';
 
@@ -66,7 +71,12 @@ export type EmoteId =
   | 'shades'
   | 'ghost'
   | 'bulb'
-  | 'confetti';
+  | 'confetti'
+  | 'disco'
+  | 'salad'
+  | 'hippo'
+  | 'fine_mug'
+  | 'spin';
 
 export type LocomotionMode = 'walk' | 'skateboard' | 'wheelchair' | 'cloud';
 
@@ -116,7 +126,12 @@ export type SignatureVfxType =
   | 'deal_shades_flash'
   | 'heart_blush_burst'
   | 'moon_crescent_glow'
-  | 'forest_firefly_swirl';
+  | 'forest_firefly_swirl'
+  | 'pedro_disco_spin'
+  | 'moo_deng_splash'
+  | 'fine_fire_ring'
+  | 'salad_nope_wave'
+  | 'maxwell_synth_spin';
 
 export type InteractionId =
   | 'wave-hi'
@@ -148,7 +163,12 @@ export type InteractionId =
   | 'star-wish'
   | 'coffee-break'
   | 'victory-jump'
-  | 'bongo-jam';
+  | 'bongo-jam'
+  | 'pedro-spin'
+  | 'moo-chomp'
+  | 'this-is-fine'
+  | 'salad-nope'
+  | 'maxwell-loop';
 
 export type InteractionCategory = 'solo' | 'social' | 'playful' | 'zen';
 
@@ -375,6 +395,11 @@ export const CharacterIdSchema = z.enum([
   'cho-shiba-hat',
   'tho-ngoc-trang',
   'tinh-linh-cay',
+  'gau-meo-pedro',
+  'ha-ma-moo-deng',
+  'cho-this-is-fine',
+  'meo-an-rau',
+  'meo-xoay-maxwell',
 ]);
 
 export const EmoteIdSchema = z.enum([
@@ -408,6 +433,11 @@ export const EmoteIdSchema = z.enum([
   'ghost',
   'bulb',
   'confetti',
+  'disco',
+  'salad',
+  'hippo',
+  'fine_mug',
+  'spin',
 ]);
 
 export const SignatureVfxTypeSchema = z.enum([
@@ -441,6 +471,11 @@ export const SignatureVfxTypeSchema = z.enum([
   'heart_blush_burst',
   'moon_crescent_glow',
   'forest_firefly_swirl',
+  'pedro_disco_spin',
+  'moo_deng_splash',
+  'fine_fire_ring',
+  'salad_nope_wave',
+  'maxwell_synth_spin',
 ]);
 
 export const InteractionIdSchema = z.enum([
@@ -474,6 +509,11 @@ export const InteractionIdSchema = z.enum([
   'coffee-break',
   'victory-jump',
   'bongo-jam',
+  'pedro-spin',
+  'moo-chomp',
+  'this-is-fine',
+  'salad-nope',
+  'maxwell-loop',
 ]);
 
 export const LocomotionModeSchema = z.enum(['walk', 'skateboard', 'wheelchair', 'cloud']);
@@ -653,6 +693,11 @@ export const ACCESSORY_OPTIONS = {
     'ghost',
     'bulb',
     'confetti',
+    'disco',
+    'salad',
+    'hippo',
+    'fine_mug',
+    'spin',
   ] as const,
   vfx: [
     'question',
@@ -685,6 +730,11 @@ export const ACCESSORY_OPTIONS = {
     'heart_blush_burst',
     'moon_crescent_glow',
     'forest_firefly_swirl',
+    'pedro_disco_spin',
+    'moo_deng_splash',
+    'fine_fire_ring',
+    'salad_nope_wave',
+    'maxwell_synth_spin',
   ] as const,
   interactions: [
     'wave-hi',
@@ -717,5 +767,10 @@ export const ACCESSORY_OPTIONS = {
     'coffee-break',
     'victory-jump',
     'bongo-jam',
+    'pedro-spin',
+    'moo-chomp',
+    'this-is-fine',
+    'salad-nope',
+    'maxwell-loop',
   ] as const,
 };

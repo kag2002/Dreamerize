@@ -368,6 +368,10 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     const eightDirLotusRefl = threeScene.getObjectByName('EightDirectionSacredLotusRingRefls') as THREE.InstancedMesh;
     const octagonCanopy = threeScene.getObjectByName('MilestoneCelestialOctagonCanopy') as THREE.InstancedMesh;
     const octagonCanopyRefl = threeScene.getObjectByName('MilestoneCelestialOctagonCanopyRefls') as THREE.InstancedMesh;
+    const octPagodaRipples = threeScene.getObjectByName('OctagonalPagodaConcentricRipples') as THREE.InstancedMesh;
+    const octCauseways = threeScene.getObjectByName('OctagonalPagodaSteppingStoneCauseways');
+    const farOctSilk = threeScene.getObjectByName('FarOctagonalHorizonSilkCurtain') as THREE.InstancedMesh;
+    const farOctSilkRefl = threeScene.getObjectByName('FarOctagonalHorizonSilkCurtainRefls') as THREE.InstancedMesh;
 
     expect(skyLanterns?.count).toBe(420);
     expect(skyRefl?.count).toBe(420);
@@ -617,6 +621,10 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     expect(eightDirLotusRefl?.count).toBe(48);
     expect(octagonCanopy?.count).toBe(96);
     expect(octagonCanopyRefl?.count).toBe(96);
+    expect(octPagodaRipples?.count).toBe(16);
+    expect(octCauseways).toBeDefined();
+    expect(farOctSilk?.count).toBe(64);
+    expect(farOctSilkRefl?.count).toBe(64);
     expect(spiralLanterns?.count).toBe(60);
     expect(spiralRefl?.count).toBe(60);
     expect(lanternAuras?.count).toBe(80);

@@ -163,6 +163,7 @@ export function attachRoomWebSocketServer(
     let lastRefillAt = Date.now();
     let lastRateErrorAt = 0;
     let invalidFrames = 0;
+    let rateViolations = 0;
 
     ws.on('message', (raw) => {
       aliveSockets.set(ws, true);
@@ -173,12 +174,17 @@ export function attachRoomWebSocketServer(
         lastRefillAt = nowMs;
       }
       if (tokens < 1) {
+        rateViolations += 1;
         if (nowMs - lastRateErrorAt >= 1000) {
           lastRateErrorAt = nowMs;
           sendError(ws, 'RATE_LIMITED', 'Too many WebSocket messages; slow down');
         }
+        if (rateViolations >= 40) {
+          ws.close(1008, 'Sustained rate limit exceeded');
+        }
         return;
       }
+      rateViolations = Math.max(0, rateViolations - 1);
       tokens -= 1;
 
       let parsed: unknown;

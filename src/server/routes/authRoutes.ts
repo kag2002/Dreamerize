@@ -1,13 +1,29 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import crypto from 'node:crypto';
 import { getDatabase } from '../db/connection';
-import { hashPasswordAsync, verifyPasswordAsync, generateToken } from '../services/authService';
+import {
+  hashPassword,
+  hashPasswordAsync,
+  verifyPasswordAsync,
+  generateToken
+} from '../services/authService';
 import { validateBody } from '../middleware/validate';
 import { authMiddleware } from '../middleware/auth';
 import { registerSchema, loginSchema } from '../../shared/schemas/authSchema';
 import { NODE_ENV } from '../config';
 
 const router = Router();
+
+// Prevent browsers & reverse proxies from caching auth tokens or session payloads
+router.use((_req: Request, res: Response, next: NextFunction): void => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Pragma', 'no-cache');
+  next();
+});
+
+// Precomputed dummy scrypt hash so login executes identical scrypt work for unknown usernames
+// (mitigates timing side-channel username enumeration).
+const DUMMY_PASSWORD_HASH = hashPassword(crypto.randomBytes(24).toString('hex'));
 
 const AUTH_RATE_WINDOW_MS = 15 * 60 * 1000;
 const AUTH_RATE_MAX_ATTEMPTS = 25;
@@ -119,7 +135,8 @@ router.post(
         | { id: string; username: string; email: string; password_hash: string; role: 'creator' | 'visitor' }
         | undefined;
 
-      const validPassword = user ? await verifyPasswordAsync(password, user.password_hash) : false;
+      const hashToCheck = user ? user.password_hash : DUMMY_PASSWORD_HASH;
+      const validPassword = await verifyPasswordAsync(password, hashToCheck);
       if (!user || !validPassword) {
         res.status(401).json({
           error: 'Unauthorized',

@@ -1077,31 +1077,25 @@ const weatherVertexShader = /* glsl */ `
       #include <fog_vertex>
     } else {
       float diam = max(uRadius * 2.0, 4.0);
-      float heightSpan = max(uRadius * 0.72, 16.0);
-
-      vec3 basePos = vec3(
-        (aSeed.x - 0.5) * diam,
-        aSeed.y * heightSpan,
-        (aSeed.z - 0.5) * diam
-      );
+      float heightSpan = max(uRadius * 0.72, 24.0);
 
       vec3 vel = vec3(0.0);
       vec2 quadSize = vec2(1.0);
       float pulse = 1.0;
 
       if (uMode == 1) {
-        // Mist: low drifting atmospheric wisps
-        basePos.y = aSeed.y * (heightSpan * 0.42) + 0.6;
-        vel = vec3(1.1 + aSeed.w * 0.8, 0.06, 0.45) * uTime;
-        quadSize = vec2(5.0 + aSeed.w * 3.4, 2.8 + aSeed.x * 1.8);
+        // Mist: low drifting atmospheric wisps filling full vertical wrap band around focus
+        heightSpan = max(uRadius * 0.42, 18.0);
+        vel = vec3(1.1 + aSeed.w * 0.8, 0.08, 0.45) * uTime;
+        quadSize = vec2(5.4 + aSeed.w * 3.6, 3.0 + aSeed.x * 2.0);
       } else if (uMode == 2) {
-        // Rain: crisp wind-slanted downpour streaks
+        // Rain: crisp wind-slanted downpour streaks covering full view volume
         float speed = 22.0 + aSeed.w * 8.0;
         vel = vec3(-2.8, -speed, -0.9) * uTime;
-        quadSize = vec2(0.024, 0.90 + aSeed.w * 0.45);
+        quadSize = vec2(0.036, 0.95 + aSeed.w * 0.50);
       } else {
-        // Fireflies: floating bioluminescent night particles
-        basePos.y = aSeed.y * (heightSpan * 0.38) + 0.5;
+        // Fireflies: floating bioluminescent particles filling full vertical wrap band
+        heightSpan = max(uRadius * 0.40, 16.0);
         float ph = aSeed.w * 6.2831;
         vel = vec3(
           sin(uTime * 0.65 + ph) * 1.6 + uTime * 0.18,
@@ -1109,8 +1103,14 @@ const weatherVertexShader = /* glsl */ `
           cos(uTime * 0.58 + ph * 1.3) * 1.6
         );
         pulse = 0.25 + 0.75 * pow(0.5 + 0.5 * sin(uTime * 2.5 + ph * 2.0), 2.2);
-        quadSize = vec2(0.34 + 0.14 * pulse);
+        quadSize = vec2(0.36 + 0.16 * pulse);
       }
+
+      vec3 basePos = vec3(
+        (aSeed.x - 0.5) * diam,
+        aSeed.y * heightSpan,
+        (aSeed.z - 0.5) * diam
+      );
 
       vec3 boxSize = vec3(diam, heightSpan, diam);
       vec3 rel = mod(basePos + vel - uFocusCenter + boxSize * 0.5, boxSize) - boxSize * 0.5;
@@ -1118,9 +1118,10 @@ const weatherVertexShader = /* glsl */ `
 
       // Soft wrap-volume boundary fade so particles never pop at uRadius
       float radialFrac = length(rel.xz) / max(uRadius, 1.0);
-      float edgeFade = smoothstep(1.0, 0.70, radialFrac) *
-        smoothstep(0.0, 0.12, (rel.y + boxSize.y * 0.5) / boxSize.y) *
-        smoothstep(1.0, 0.86, (rel.y + boxSize.y * 0.5) / boxSize.y);
+      float yFrac = (rel.y + boxSize.y * 0.5) / boxSize.y;
+      float edgeFade = smoothstep(1.0, 0.68, radialFrac) *
+        smoothstep(0.0, 0.12, yFrac) *
+        smoothstep(1.0, 0.86, yFrac);
 
       vAlpha = edgeFade * uModeWeight;
       vPulse = pulse;
@@ -1130,13 +1131,15 @@ const weatherVertexShader = /* glsl */ `
 
       vec3 worldPos;
       if (uMode == 2) {
-        // Cylindrical Y-aligned streak billboard for rain
+        // Cylindrical Y-aligned streak billboard for rain with subtle distance width floor to prevent sub-pixel flicker
         vec3 toCam = cameraPosition - worldCenter;
+        float camDist = length(toCam);
+        float rainWidth = quadSize.x + clamp(camDist * 0.0014, 0.0, 0.045);
         vec3 streakUp = normalize(vec3(-0.12, 1.0, -0.04));
         vec3 side = cross(streakUp, toCam);
         float sLen = length(side);
         side = sLen > 1e-4 ? side / sLen : camRight;
-        worldPos = worldCenter + side * (position.x * quadSize.x) + streakUp * (position.y * quadSize.y);
+        worldPos = worldCenter + side * (position.x * rainWidth) + streakUp * (position.y * quadSize.y);
       } else {
         worldPos = worldCenter + camRight * (position.x * quadSize.x) + camUp * (position.y * quadSize.y);
       }

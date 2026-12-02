@@ -17,7 +17,9 @@ import {
   computeStudyAuraPower,
   computeStudySlot,
   evaluateMicroEventPos,
+  MICRO_EVENT_CLAIM_HEIGHT,
   MICRO_EVENT_CLAIM_RADIUS,
+  PLAYER_COLLISION_HEIGHT,
   PLAYER_COLLISION_RADIUS,
 } from '../../../shared/simulation/RoomSimulation';
 import { ISpace } from '../ISpace';
@@ -168,6 +170,10 @@ export class AvatarManager {
   };
 
   private disposed = false;
+  private cachedViewportWidth = 1280;
+  private cachedViewportHeight = 720;
+  private onResizeBound: (() => void) | null = null;
+  private viewportResizeObserver: ResizeObserver | null = null;
 
   constructor(
     scene: THREE.Scene,
@@ -189,7 +195,39 @@ export class AvatarManager {
       this.localPos.set(spawn.position.x, gy, spawn.position.z);
     }
 
+    this.refreshViewportSize();
+    this.attachViewportResizeListeners();
     this.attachInputListeners();
+  }
+
+  private refreshViewportSize(): void {
+    const w =
+      this.domElement?.clientWidth ||
+      (typeof window !== 'undefined' ? window.innerWidth : 1280) ||
+      1280;
+    const h =
+      this.domElement?.clientHeight ||
+      (typeof window !== 'undefined' ? window.innerHeight : 720) ||
+      720;
+    this.cachedViewportWidth = w;
+    this.cachedViewportHeight = h;
+  }
+
+  private attachViewportResizeListeners(): void {
+    if (typeof window !== 'undefined') {
+      this.onResizeBound = () => this.refreshViewportSize();
+      window.addEventListener('resize', this.onResizeBound, { passive: true });
+    }
+    if (this.domElement && typeof ResizeObserver !== 'undefined') {
+      this.viewportResizeObserver = new ResizeObserver((entries) => {
+        const rect = entries[0]?.contentRect;
+        if (rect && rect.width > 0 && rect.height > 0) {
+          this.cachedViewportWidth = rect.width;
+          this.cachedViewportHeight = rect.height;
+        }
+      });
+      this.viewportResizeObserver.observe(this.domElement);
+    }
   }
 
   public setSpace(space: ISpace): void {
@@ -1358,6 +1396,7 @@ export class AvatarManager {
     for (const other of this.entities.values()) {
       if (other.isLocal || other.getPlayerState().studying) continue;
       const oPos = other.getPosition();
+      if (Math.abs(this.localPos.y - oPos.y) >= PLAYER_COLLISION_HEIGHT) continue;
       const dx = this.localPos.x - oPos.x;
       const dz = this.localPos.z - oPos.z;
       const distSq = dx * dx + dz * dz;
@@ -1421,8 +1460,10 @@ export class AvatarManager {
     if (this.localInitialized && this.localPlayerId) {
       const localEntity = this.entities.get(this.localPlayerId);
       if (localEntity && !localEntity.getPlayerState().studying) {
+        const evGroundY = this.groundHeightGetter(pos[0], pos[2]);
+        const dy = Math.abs(this.localPos.y - evGroundY);
         const dist = Math.hypot(this.localPos.x - pos[0], this.localPos.z - pos[2]);
-        if (dist <= MICRO_EVENT_CLAIM_RADIUS) {
+        if (dy <= MICRO_EVENT_CLAIM_HEIGHT && dist <= MICRO_EVENT_CLAIM_RADIUS) {
           this.onClaimMicroEvent?.(ev.id);
         }
       }
@@ -1528,14 +1569,8 @@ export class AvatarManager {
   public projectBubbles(): void {
     if (this.disposed || !this.onProjectBubbles) return;
 
-    const width =
-      this.domElement?.clientWidth ||
-      (typeof window !== 'undefined' ? window.innerWidth : 1280) ||
-      1280;
-    const height =
-      this.domElement?.clientHeight ||
-      (typeof window !== 'undefined' ? window.innerHeight : 720) ||
-      720;
+    const width = this.cachedViewportWidth;
+    const height = this.cachedViewportHeight;
 
     this.camera.updateMatrixWorld();
     this.camera.getWorldDirection(this.tmpCamForward);
@@ -1667,6 +1702,14 @@ export class AvatarManager {
         window.removeEventListener('blur', this.onBlurBound);
         this.onBlurBound = null;
       }
+      if (this.onResizeBound) {
+        window.removeEventListener('resize', this.onResizeBound);
+        this.onResizeBound = null;
+      }
+    }
+    if (this.viewportResizeObserver) {
+      this.viewportResizeObserver.disconnect();
+      this.viewportResizeObserver = null;
     }
 
     for (const entity of this.entities.values()) {

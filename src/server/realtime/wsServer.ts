@@ -9,11 +9,52 @@ export const ROOM_TICK_INTERVAL_MS = 1000 / ROOM_TICK_RATE_HZ;
 export const WS_MAX_PAYLOAD_BYTES = 16 * 1024;
 export const WS_RATE_LIMIT_BURST = 90;
 export const WS_RATE_LIMIT_REFILL_PER_SEC = 60;
+export const WS_MAX_CONNECTIONS_PER_IP = 16;
+export const WS_HEARTBEAT_INTERVAL_MS = 30_000;
+
+export interface RoomWebSocketOptions {
+  allowedOrigins?: Set<string>;
+  maxConnectionsPerIp?: number;
+  heartbeatIntervalMs?: number;
+}
 
 export interface RoomWebSocketHandle {
   wss: WebSocketServer;
   roomManager: RoomManager;
   close: () => void;
+}
+
+function parseEnvAllowedOrigins(): Set<string> {
+  const raw = process.env.ALLOWED_ORIGINS || '';
+  const out = new Set<string>();
+  for (const part of raw.split(',')) {
+    const trimmed = part.trim();
+    if (trimmed) out.add(trimmed);
+  }
+  return out;
+}
+
+export function isAllowedWsOrigin(
+  origin: string | undefined,
+  allowedOrigins: ReadonlySet<string>,
+  hostHeader?: string,
+  isProduction = process.env.NODE_ENV === 'production',
+): boolean {
+  if (!origin) return true;
+  if (allowedOrigins.size > 0) {
+    return allowedOrigins.has(origin);
+  }
+  if (!isProduction) return true;
+  // In production without explicit ALLOWED_ORIGINS, allow only same-host browser origins
+  if (hostHeader) {
+    try {
+      const parsed = new URL(origin);
+      return parsed.host === hostHeader;
+    } catch {
+      return false;
+    }
+  }
+  return false;
 }
 
 function sendError(ws: WebSocket, code: string, message: string): void {
@@ -26,11 +67,35 @@ function sendError(ws: WebSocket, code: string, message: string): void {
 export function attachRoomWebSocketServer(
   httpServer: http.Server,
   roomManager: RoomManager = new RoomManager(),
+  options: RoomWebSocketOptions = {},
 ): RoomWebSocketHandle {
+  const allowedOrigins = options.allowedOrigins ?? parseEnvAllowedOrigins();
+  const maxConnectionsPerIp = Math.max(1, options.maxConnectionsPerIp ?? WS_MAX_CONNECTIONS_PER_IP);
+  const heartbeatIntervalMs = Math.max(1000, options.heartbeatIntervalMs ?? WS_HEARTBEAT_INTERVAL_MS);
+
+  const ipConnCounts = new Map<string, number>();
+  const aliveSockets = new WeakMap<WebSocket, boolean>();
+
+  const getClientIp = (req: http.IncomingMessage): string =>
+    req.socket?.remoteAddress || 'unknown';
+
   const wss = new WebSocketServer({
     server: httpServer,
     path: '/ws',
     maxPayload: WS_MAX_PAYLOAD_BYTES,
+    verifyClient: (info, done) => {
+      const origin = info.req.headers.origin;
+      if (!isAllowedWsOrigin(origin, allowedOrigins, info.req.headers.host)) {
+        done(false, 403, 'Origin not allowed');
+        return;
+      }
+      const ip = getClientIp(info.req);
+      if ((ipConnCounts.get(ip) ?? 0) >= maxConnectionsPerIp) {
+        done(false, 429, 'Too many concurrent WebSocket connections');
+        return;
+      }
+      done(true);
+    },
   });
 
   const tickTimer = setInterval(() => {
@@ -38,13 +103,51 @@ export function attachRoomWebSocketServer(
   }, ROOM_TICK_INTERVAL_MS);
   tickTimer.unref();
 
-  wss.on('connection', (ws) => {
+  const heartbeatTimer = setInterval(() => {
+    for (const client of wss.clients) {
+      if (aliveSockets.get(client) === false) {
+        client.terminate();
+        continue;
+      }
+      aliveSockets.set(client, false);
+      try {
+        client.ping();
+      } catch {
+        client.terminate();
+      }
+    }
+  }, heartbeatIntervalMs);
+  heartbeatTimer.unref();
+
+  wss.on('connection', (ws, req) => {
     const clientId = `usr_${randomUUID().slice(0, 8)}`;
+    const ip = getClientIp(req);
+    ipConnCounts.set(ip, (ipConnCounts.get(ip) ?? 0) + 1);
+    aliveSockets.set(ws, true);
+
+    let released = false;
+    const releaseClient = () => {
+      if (released) return;
+      released = true;
+      roomManager.removeClient(clientId);
+      const nextCount = (ipConnCounts.get(ip) ?? 1) - 1;
+      if (nextCount <= 0) {
+        ipConnCounts.delete(ip);
+      } else {
+        ipConnCounts.set(ip, nextCount);
+      }
+    };
+
+    ws.on('pong', () => {
+      aliveSockets.set(ws, true);
+    });
+
     let tokens = WS_RATE_LIMIT_BURST;
     let lastRefillAt = Date.now();
     let lastRateErrorAt = 0;
 
     ws.on('message', (raw) => {
+      aliveSockets.set(ws, true);
       const nowMs = Date.now();
       const elapsedSec = Math.max(0, (nowMs - lastRefillAt) / 1000);
       if (elapsedSec > 0) {
@@ -81,13 +184,8 @@ export function attachRoomWebSocketServer(
       roomManager.handleMessage(clientId, ws, validation.data, nowMs);
     });
 
-    ws.on('close', () => {
-      roomManager.removeClient(clientId);
-    });
-
-    ws.on('error', () => {
-      roomManager.removeClient(clientId);
-    });
+    ws.on('close', releaseClient);
+    ws.on('error', releaseClient);
   });
 
   let closed = false;
@@ -95,6 +193,7 @@ export function attachRoomWebSocketServer(
     if (closed) return;
     closed = true;
     clearInterval(tickTimer);
+    clearInterval(heartbeatTimer);
     for (const client of wss.clients) {
       client.terminate();
     }
@@ -103,6 +202,7 @@ export function attachRoomWebSocketServer(
 
   wss.on('close', () => {
     clearInterval(tickTimer);
+    clearInterval(heartbeatTimer);
   });
 
   httpServer.on('close', cleanup);

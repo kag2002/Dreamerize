@@ -771,12 +771,14 @@ export class FPVController {
     window.addEventListener('keyup', this.onKeyUpBound);
     window.addEventListener('blur', this.onWindowBlurBound);
 
-    // 2. Mouse Drag 360°, Canvas Click Engage, Wheel Zoom & Pointer Lock listeners
+    // 2. Mouse Drag 360°, Wheel Zoom & Explicit Pointer Lock listeners
+    // Camera only rotates on mouse move when actively holding left-click (drag) or explicitly pointer-locked.
     this.onMouseDownBound = (e: MouseEvent) => {
       if (this.isLocked || e.button !== 0) return;
       this.isDragging = true;
       this.dragMoved = false;
       this.suppressNextClick = false;
+      this.isCanvasEngaged = false;
       this.dragStartPos = { x: e.clientX, y: e.clientY };
       this.lastMousePos = { x: e.clientX, y: e.clientY };
       this.onDragChange?.(true);
@@ -791,19 +793,16 @@ export class FPVController {
       }
     };
 
-    this.onDomClickBound = (e: MouseEvent) => {
+    // Clicking or double-clicking the canvas must NOT stick the camera to free cursor movement
+    // or force Pointer Lock; Pointer Lock is activated exclusively via the explicit Lock Mouse control.
+    this.onDomClickBound = () => {
       if (this.isLocked) return;
-      if (this.suppressNextClick) {
-        this.suppressNextClick = false;
-        return;
-      }
-      this.isCanvasEngaged = true;
-      this.lastMousePos = { x: e.clientX, y: e.clientY };
+      this.suppressNextClick = false;
+      this.isCanvasEngaged = false;
+      this.lastMousePos = null;
     };
 
-    this.onDomDblClickBound = () => {
-      this.lock();
-    };
+    this.onDomDblClickBound = null;
 
     this.onPointerLockChangeBound = () => {
       const nextLocked = document.pointerLockElement === this.domElement;
@@ -836,6 +835,16 @@ export class FPVController {
       }
 
       if (this.isDragging) {
+        // Safety guard: if left button was released outside the window and mouseup was missed, stop dragging immediately.
+        if (e.isTrusted && (e.buttons & 1) === 0) {
+          this.isDragging = false;
+          this.dragMoved = false;
+          this.dragStartPos = null;
+          this.lastMousePos = null;
+          this.onDragChange?.(false);
+          return;
+        }
+
         const dx = this.lastMousePos ? e.clientX - this.lastMousePos.x : (e.movementX ?? 0);
         const dy = this.lastMousePos ? e.clientY - this.lastMousePos.y : (e.movementY ?? 0);
         this.lastMousePos = { x: e.clientX, y: e.clientY };
@@ -856,42 +865,16 @@ export class FPVController {
         }
         return;
       }
-
-      if (this.isCanvasEngaged) {
-        let dx = this.lastMousePos ? e.clientX - this.lastMousePos.x : (e.movementX ?? 0);
-        let dy = this.lastMousePos ? e.clientY - this.lastMousePos.y : (e.movementY ?? 0);
-        if (dx === 0 && dy === 0 && (e.movementX || e.movementY)) {
-          dx = e.movementX ?? 0;
-          dy = e.movementY ?? 0;
-        }
-        this.lastMousePos = { x: e.clientX, y: e.clientY };
-        if (dx !== 0 || dy !== 0) {
-          this.emitLookDelta(dx, dy, 'mouse', this.mouseSensitivity);
-        }
-      }
     };
 
     this.onMouseUpBound = () => {
       if (!this.isDragging) return;
-      const wasDrag = this.dragMoved;
       this.isDragging = false;
       this.dragStartPos = null;
       this.dragMoved = false;
+      this.isCanvasEngaged = false;
+      this.lastMousePos = null;
       this.onDragChange?.(false);
-
-      if (wasDrag) {
-        // Release hover engagement after a drag so repositioning the cursor doesn't spin back
-        this.isCanvasEngaged = false;
-        this.lastMousePos = null;
-        this.suppressNextClick = true;
-        if (this.suppressClickTimer !== null) {
-          clearTimeout(this.suppressClickTimer);
-        }
-        this.suppressClickTimer = setTimeout(() => {
-          this.suppressNextClick = false;
-          this.suppressClickTimer = null;
-        }, 0);
-      }
     };
 
     this.onWheelBound = (e: WheelEvent) => {
@@ -906,7 +889,6 @@ export class FPVController {
     if (this.domElement) {
       this.domElement.addEventListener('mousedown', this.onMouseDownBound);
       this.domElement.addEventListener('click', this.onDomClickBound);
-      this.domElement.addEventListener('dblclick', this.onDomDblClickBound);
       this.domElement.addEventListener('wheel', this.onWheelBound, { passive: false });
     }
     document.addEventListener('mousedown', this.onDocMouseDownBound);

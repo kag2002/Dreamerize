@@ -12,6 +12,11 @@ import { createCypressMaterial } from '../shaders/cypressShader';
 import { createStarryGroundMaterial, createAlpillesRidgeMaterial } from '../shaders/starryGroundShader';
 import { createGrassSwayMaterial } from '../shaders/grassSwayShader';
 import {
+  createWeatherParticlesSystem,
+  WeatherMode,
+  WeatherParticlesHandle
+} from '../shaders/livingNatureSystem';
+import {
   PbrTextureSet,
   createCobblestonePbrTextures,
   disposePbrTextureSet
@@ -98,6 +103,35 @@ export class StarryNightScene implements ISpace {
   private directionalLight: THREE.DirectionalLight | null = null;
   private moonDirectionalLight: THREE.DirectionalLight | null = null;
   private rimDirectionalLight: THREE.DirectionalLight | null = null;
+
+  // Camera-following Weather & Atmosphere Sync
+  private weatherParticles: WeatherParticlesHandle | null = null;
+  private readonly weatherFocusCenter = new THREE.Vector3(0, 4, 0);
+  private atmosphereState: { timeOfDay: number; weather: WeatherMode } = {
+    timeOfDay: 22,
+    weather: 'clear'
+  };
+  private baseFogColor = new THREE.Color('#0b142d');
+  private baseFogDensity = 0.0095;
+  private baseSkyTop = new THREE.Color('#081542');
+  private baseSkyBottom = new THREE.Color('#1f3e78');
+  private baseSkyHorizon = new THREE.Color('#285249');
+  private baseSwirlSpeed = 1.2;
+  private baseMoonGlow = 1.05;
+  private baseAmbientColor = new THREE.Color('#243c70');
+  private baseAmbientIntensity = 0.65;
+  private baseHemiSkyColor = new THREE.Color('#3b5fa8');
+  private baseHemiGroundColor = new THREE.Color('#1b2240');
+  private baseHemiIntensity = 1.25;
+  private baseDirColor = new THREE.Color('#fefcd7');
+  private baseDirIntensity = 0.85;
+  private baseMoonDirColor = new THREE.Color('#7da4f8');
+  private baseMoonDirIntensity = 1.15;
+  private baseRimDirColor = new THREE.Color('#6b8fd8');
+  private baseRimDirIntensity = 0.55;
+  private starBasePulseMul = 1.0;
+  private weatherFireflyBoost = 0.0;
+  private lastAudioMidTreble = 0.0;
 
   constructor() {
     this.scene = new THREE.Scene();
@@ -244,8 +278,45 @@ export class StarryNightScene implements ISpace {
       this.sharedCobblePbr
     );
 
-    // 10. Swirl-Following Nocturnal Fireflies
+    // 10. Swirl-Following Nocturnal Fireflies & Camera-Tracking Full-Map Weather System
     this.buildSwirlFireflies();
+    this.weatherParticles = createWeatherParticlesSystem({ count: 1400, radius: 74 });
+    this.weatherParticles.mesh.name = 'StarryNightWeatherParticles';
+    this.weatherParticles.mesh.renderOrder = 4;
+    this.scene.add(this.weatherParticles.mesh);
+
+    // Snapshot exact nocturnal baseline for reversible weather/time-of-day modulation
+    this.baseFogColor.set(fogColor);
+    this.baseFogDensity = fogDensity;
+    this.baseSkyTop.set(this.currentConfig.sky.topColor);
+    this.baseSkyBottom.set(this.currentConfig.sky.bottomColor);
+    this.baseSkyHorizon.set(this.currentConfig.sky.horizonColor);
+    this.baseSwirlSpeed = this.currentConfig.sky.swirlSpeed;
+    this.baseMoonGlow = config?.sky?.moonGlow ?? 1.05;
+    if (this.ambientLight) {
+      this.baseAmbientColor.copy(this.ambientLight.color);
+      this.baseAmbientIntensity = this.ambientLight.intensity;
+    }
+    if (this.hemiLight) {
+      this.baseHemiSkyColor.copy(this.hemiLight.color);
+      this.baseHemiGroundColor.copy(this.hemiLight.groundColor);
+      this.baseHemiIntensity = this.hemiLight.intensity;
+    }
+    if (this.directionalLight) {
+      this.baseDirColor.copy(this.directionalLight.color);
+      this.baseDirIntensity = this.directionalLight.intensity;
+    }
+    if (this.moonDirectionalLight) {
+      this.baseMoonDirColor.copy(this.moonDirectionalLight.color);
+      this.baseMoonDirIntensity = this.moonDirectionalLight.intensity;
+    }
+    if (this.rimDirectionalLight) {
+      this.baseRimDirColor.copy(this.rimDirectionalLight.color);
+      this.baseRimDirIntensity = this.rimDirectionalLight.intensity;
+    }
+    this.atmosphereState = { timeOfDay: 22, weather: 'clear' };
+    this.starBasePulseMul = 1.0;
+    this.weatherFireflyBoost = 0.0;
 
     // 11. HDR Cinematic Post-Processing Pipeline (AgX Tone Mapping + Crisp Bloom)
     this.pipeline = new CinematicPipeline(renderer, this.scene, camera, {
@@ -915,9 +986,22 @@ export class StarryNightScene implements ISpace {
 
     // 6. Advance Detailed Saint-Rémy Village, Church, Stream, Train, Carriage & Chimney Smoke
     if (this.townHandle) {
-      const windSpeed = this.currentConfig?.wind?.speed ?? 1.5;
+      const weatherWindBoost = this.atmosphereState.weather === 'rain' ? 1.55 : 1.0;
+      const windSpeed = (this.currentConfig?.wind?.speed ?? 1.5) * weatherWindBoost;
       const wd = this.currentConfig?.wind?.direction ?? [0.85, 0.1, 0.45];
       this.townHandle.update(deltaTime, elapsedTime, windSpeed, [wd[0], wd[2] ?? wd[1] ?? 0.45]);
+    }
+
+    // 7. Keep Weather Volume centered on active camera so rain/mist/fireflies cover 100% of the map at any elevation
+    if (this.weatherParticles) {
+      if (this.boundCamera) {
+        const cx = this.boundCamera.position.x;
+        const cz = this.boundCamera.position.z;
+        const groundY = getStarryNightHeight(cx, cz);
+        const cy = Math.max(this.boundCamera.position.y, groundY + 4.5);
+        this.weatherFocusCenter.set(cx, cy, cz);
+      }
+      this.weatherParticles.update(deltaTime, elapsedTime, this.weatherFocusCenter);
     }
 
     this.worldRuntime.update(this.boundCamera, elapsedTime);
@@ -946,18 +1030,231 @@ export class StarryNightScene implements ISpace {
     }
     for (const mat of this.starMaterials) {
       if (mat.uniforms?.uPulseIntensity) {
-        mat.uniforms.uPulseIntensity.value = 1.0 + safeBass * 0.35 + safeTreble * 0.18;
+        mat.uniforms.uPulseIntensity.value = (1.0 + safeBass * 0.35 + safeTreble * 0.18) * this.starBasePulseMul;
       }
       if (mat.uniforms?.uTrebleEnergy) {
         mat.uniforms.uTrebleEnergy.value = safeTreble;
       }
     }
+    this.lastAudioMidTreble = safeMid * 0.5 + safeTreble * 0.5;
     if (this.fireflyMaterial?.uniforms?.uAudioEnergy) {
-      this.fireflyMaterial.uniforms.uAudioEnergy.value = safeMid * 0.5 + safeTreble * 0.5;
+      this.fireflyMaterial.uniforms.uAudioEnergy.value = Math.min(
+        2.0,
+        this.lastAudioMidTreble + this.weatherFireflyBoost
+      );
     }
     if (this.townHandle?.setAudioEnergy) {
       this.townHandle.setAudioEnergy(safeBass, safeMid, safeTreble);
     }
+  }
+
+  /**
+   * Synchronized atmosphere & weather hook for SpaceEngine (`{ timeOfDay, weather }`).
+   * Keeps custom shaders (sky dome, moon, stars, cypress, grass, ground fog), lights,
+   * and camera-tracking 3D weather particles (rain, mist, fireflies) completely cohesive.
+   */
+  public setAtmosphereState(state: Partial<{ timeOfDay: number; weather: WeatherMode }>): void {
+    if (!this.isInitialized || !state || typeof state !== 'object') return;
+
+    const nextHour =
+      typeof state.timeOfDay === 'number' && Number.isFinite(state.timeOfDay)
+        ? ((state.timeOfDay % 24) + 24) % 24
+        : this.atmosphereState.timeOfDay;
+
+    const nextWeather: WeatherMode =
+      state.weather === 'clear' ||
+      state.weather === 'mist' ||
+      state.weather === 'rain' ||
+      state.weather === 'fireflies'
+        ? state.weather
+        : this.atmosphereState.weather;
+
+    this.atmosphereState = { timeOfDay: nextHour, weather: nextWeather };
+
+    // Start from authentic Van Gogh nocturnal baseline
+    const skyTop = this.baseSkyTop.clone();
+    const skyBottom = this.baseSkyBottom.clone();
+    const skyHorizon = this.baseSkyHorizon.clone();
+    const fogColor = this.baseFogColor.clone();
+    let fogDensity = this.baseFogDensity;
+    let swirlSpeed = this.baseSwirlSpeed;
+    let moonGlow = this.baseMoonGlow;
+    let starMul = 1.0;
+
+    const dirColor = this.baseDirColor.clone();
+    let dirIntensity = this.baseDirIntensity;
+    const moonDirColor = this.baseMoonDirColor.clone();
+    let moonDirIntensity = this.baseMoonDirIntensity;
+    const ambientColor = this.baseAmbientColor.clone();
+    let ambientIntensity = this.baseAmbientIntensity;
+    const hemiSky = this.baseHemiSkyColor.clone();
+    const hemiGround = this.baseHemiGroundColor.clone();
+    let hemiIntensity = this.baseHemiIntensity;
+    let rimIntensity = this.baseRimDirIntensity;
+    let godRayStrength: number | null = null;
+    let exposureBias = 1.0;
+
+    if (nextHour >= 4.5 && nextHour < 8.5) {
+      // Painterly Provence Dawn (Indigo zenith -> golden-rose horizon)
+      skyTop.set('#14255c');
+      skyBottom.set('#3d5a94');
+      skyHorizon.set('#8c6b58');
+      fogColor.set('#222a4a');
+      dirColor.set('#ffd199');
+      dirIntensity = this.baseDirIntensity * 1.15;
+      moonDirColor.set('#ffb880');
+      moonDirIntensity = this.baseMoonDirIntensity * 0.95;
+      ambientColor.set('#3f4d7a');
+      ambientIntensity = this.baseAmbientIntensity * 1.12;
+      hemiSky.set('#6d86bd');
+      hemiIntensity = this.baseHemiIntensity * 1.08;
+      moonGlow = this.baseMoonGlow * 0.72;
+      starMul = 0.65;
+      godRayStrength = 0.16;
+    } else if (nextHour >= 8.5 && nextHour < 15.5) {
+      // Sunlit Van Gogh Provence Daytime (vivid cobalt-cerulean sky)
+      skyTop.set('#18489c');
+      skyBottom.set('#3c78c8');
+      skyHorizon.set('#6aa0a8');
+      fogColor.set('#355684');
+      fogDensity = this.baseFogDensity * 0.78;
+      dirColor.set('#fff3d1');
+      dirIntensity = this.baseDirIntensity * 1.42;
+      moonDirColor.set('#b7d5ff');
+      moonDirIntensity = this.baseMoonDirIntensity * 1.12;
+      ambientColor.set('#5c7bb0');
+      ambientIntensity = this.baseAmbientIntensity * 1.32;
+      hemiSky.set('#7fa8e0');
+      hemiGround.set('#2c3c54');
+      hemiIntensity = this.baseHemiIntensity * 1.2;
+      moonGlow = this.baseMoonGlow * 0.45;
+      starMul = 0.35;
+    } else if (nextHour >= 15.5 && nextHour < 19.5) {
+      // Golden-Violet Saint-Rémy Twilight
+      skyTop.set('#111b4f');
+      skyBottom.set('#443875');
+      skyHorizon.set('#965c44');
+      fogColor.set('#262040');
+      dirColor.set('#ff9b63');
+      dirIntensity = this.baseDirIntensity * 1.08;
+      moonDirColor.set('#f5a673');
+      moonDirIntensity = this.baseMoonDirIntensity * 0.92;
+      ambientColor.set('#44396b');
+      ambientIntensity = this.baseAmbientIntensity * 1.05;
+      hemiSky.set('#78639e');
+      moonGlow = this.baseMoonGlow * 0.88;
+      starMul = 0.82;
+      godRayStrength = 0.18;
+    }
+
+    // Apply Weather modulation cleanly on top of chosen time-of-day
+    let windMul = 1.0;
+    let swayMul = 1.0;
+    this.weatherFireflyBoost = 0.0;
+
+    if (nextWeather === 'mist') {
+      fogDensity *= 1.85;
+      fogColor.lerp(new THREE.Color('#2c4368'), 0.48);
+      skyHorizon.lerp(new THREE.Color('#3e5a78'), 0.42);
+      moonGlow *= 0.88;
+      windMul = 0.72;
+      swayMul = 0.80;
+    } else if (nextWeather === 'rain') {
+      fogDensity *= 1.55;
+      fogColor.lerp(new THREE.Color('#13223b'), 0.58);
+      skyTop.lerp(new THREE.Color('#060c1f'), 0.45);
+      skyBottom.lerp(new THREE.Color('#142540'), 0.50);
+      skyHorizon.lerp(new THREE.Color('#1c3048'), 0.50);
+      dirIntensity *= 0.74;
+      moonDirIntensity *= 0.78;
+      ambientIntensity *= 0.88;
+      rimIntensity *= 0.75;
+      moonGlow *= 0.65;
+      starMul *= 0.62;
+      swirlSpeed *= 1.38;
+      windMul = 1.65;
+      swayMul = 1.55;
+      godRayStrength = 0.04;
+      exposureBias = 0.98;
+    } else if (nextWeather === 'fireflies') {
+      fogDensity *= 1.12;
+      fogColor.lerp(new THREE.Color('#091329'), 0.35);
+      starMul *= 1.18;
+      moonGlow *= 1.06;
+      windMul = 0.75;
+      swayMul = 0.82;
+      this.weatherFireflyBoost = 1.25;
+      exposureBias = 1.03;
+    }
+
+    this.starBasePulseMul = starMul;
+    this.weatherParticles?.setMode(nextWeather);
+
+    if (this.scene.fog instanceof THREE.FogExp2) {
+      this.scene.fog.color.copy(fogColor);
+      this.scene.fog.density = fogDensity;
+    }
+    if (this.skyMaterial) {
+      this.skyMaterial.uniforms.uTopColor.value.copy(skyTop);
+      this.skyMaterial.uniforms.uBottomColor.value.copy(skyBottom);
+      this.skyMaterial.uniforms.uHorizonColor.value.copy(skyHorizon);
+      this.skyMaterial.uniforms.uSwirlSpeed.value = swirlSpeed;
+    }
+    if (this.moonMaterial?.uniforms?.uGlowIntensity) {
+      this.moonMaterial.uniforms.uGlowIntensity.value = moonGlow;
+    }
+    for (const mat of this.starMaterials) {
+      if (mat.uniforms?.uPulseIntensity) {
+        mat.uniforms.uPulseIntensity.value = starMul;
+      }
+    }
+    if (this.fireflyMaterial?.uniforms?.uAudioEnergy) {
+      this.fireflyMaterial.uniforms.uAudioEnergy.value = Math.min(
+        2.0,
+        this.lastAudioMidTreble + this.weatherFireflyBoost
+      );
+    }
+
+    if (this.directionalLight) {
+      this.directionalLight.color.copy(dirColor);
+      this.directionalLight.intensity = dirIntensity;
+    }
+    if (this.moonDirectionalLight) {
+      this.moonDirectionalLight.color.copy(moonDirColor);
+      this.moonDirectionalLight.intensity = moonDirIntensity;
+    }
+    if (this.ambientLight) {
+      this.ambientLight.color.copy(ambientColor);
+      this.ambientLight.intensity = ambientIntensity;
+    }
+    if (this.hemiLight) {
+      this.hemiLight.color.copy(hemiSky);
+      this.hemiLight.groundColor.copy(hemiGround);
+      this.hemiLight.intensity = hemiIntensity;
+    }
+    if (this.rimDirectionalLight) {
+      this.rimDirectionalLight.color.copy(this.baseRimDirColor);
+      this.rimDirectionalLight.intensity = rimIntensity;
+    }
+
+    const baseWindSpeed = this.currentConfig?.wind?.speed ?? 1.5;
+    const baseSway = this.currentConfig?.wind?.swayIntensity ?? 0.4;
+    if (this.cypressMaterial?.uniforms?.uWindStrength) {
+      this.cypressMaterial.uniforms.uWindStrength.value = baseSway * swayMul;
+    }
+    if (this.nightGrassMaterial?.uniforms) {
+      if (this.nightGrassMaterial.uniforms.uWindStrength) {
+        this.nightGrassMaterial.uniforms.uWindStrength.value = baseSway * 0.9 * swayMul;
+      }
+      if (this.nightGrassMaterial.uniforms.uWindSpeed) {
+        this.nightGrassMaterial.uniforms.uWindSpeed.value = baseWindSpeed * windMul;
+      }
+    }
+    if (this.leafDriftMaterial?.uniforms?.uWindSpeed) {
+      this.leafDriftMaterial.uniforms.uWindSpeed.value = baseWindSpeed * windMul;
+    }
+
+    this.pipeline?.setAtmosphereOverrides({ godRayStrength, exposureBias });
   }
 
   public updateConfig(newConfig: Partial<SpaceConfig>, isInitialHydration = false): void {
@@ -1182,6 +1479,9 @@ export class StarryNightScene implements ISpace {
       disposePbrTextureSet(this.sharedCobblePbr);
       this.sharedCobblePbr = null;
     }
+
+    this.weatherParticles?.dispose();
+    this.weatherParticles = null;
 
     this.worldRuntime.dispose();
 

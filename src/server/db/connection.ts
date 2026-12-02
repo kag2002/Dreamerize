@@ -5,35 +5,42 @@ import { DB_PATH } from '../config';
 
 let activeDb: DatabaseSync | null = null;
 
+function configureSqlitePragmas(db: DatabaseSync, isMemory: boolean): void {
+  db.exec('PRAGMA foreign_keys = ON;');
+  db.exec('PRAGMA busy_timeout = 5000;');
+  db.exec('PRAGMA temp_store = MEMORY;');
+  if (!isMemory) {
+    db.exec('PRAGMA journal_mode = WAL;');
+    db.exec('PRAGMA synchronous = NORMAL;');
+    db.exec('PRAGMA cache_size = -16000;');
+  }
+}
+
 export function getDatabase(customPath?: string): DatabaseSync {
   if (customPath) {
-    if (customPath !== ':memory:') {
+    const isMemory = customPath === ':memory:';
+    if (!isMemory) {
       const dir = path.dirname(customPath);
       if (!fs.existsSync(dir)) {
         fs.mkdirSync(dir, { recursive: true });
       }
     }
     const db = new DatabaseSync(customPath);
-    db.exec('PRAGMA foreign_keys = ON;');
-    if (customPath !== ':memory:') {
-      db.exec('PRAGMA journal_mode = WAL;');
-    }
+    configureSqlitePragmas(db, isMemory);
     return db;
   }
 
   if (!activeDb) {
     const targetPath = DB_PATH;
-    if (targetPath !== ':memory:') {
+    const isMemory = targetPath === ':memory:';
+    if (!isMemory) {
       const dir = path.dirname(targetPath);
       if (!fs.existsSync(dir)) {
         fs.mkdirSync(dir, { recursive: true });
       }
     }
     activeDb = new DatabaseSync(targetPath);
-    activeDb.exec('PRAGMA foreign_keys = ON;');
-    if (targetPath !== ':memory:') {
-      activeDb.exec('PRAGMA journal_mode = WAL;');
-    }
+    configureSqlitePragmas(activeDb, isMemory);
   }
 
   return activeDb;

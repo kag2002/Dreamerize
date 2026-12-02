@@ -14,9 +14,12 @@ const (
 	ComboMinParticipants          = 5
 	StickerTTLMs          int64   = 30_000
 	StickerMaxPerOwner            = 5
-	MicroEventTTLMs       int64   = 45_000
-	MicroEventClaimMaxDist        = 4.5 // latency-tolerant server check (client checks 2.2m)
-	BoopReportMaxDist             = 4.5 // latency-tolerant server check (client checks 1.9m)
+	MicroEventTTLMs          int64   = 45_000
+	MicroEventClaimMaxDist           = 4.5 // latency-tolerant server check (client checks 2.2m)
+	MicroEventClaimMaxHeight         = 5.0 // vertical guard so high flyers cannot claim ground items
+	BoopReportMaxDist                = 4.5 // latency-tolerant server check (client checks 1.9m)
+	BoopReportMaxHeight              = 3.5 // vertical guard so overhead flyers never collide with ground users
+	InteractionMaxVerticalGap        = 4.2
 	PowerUpDurationMs     int64   = 20_000
 	CombineRange                  = 8.0
 	StudyHubHeight                = 13.0
@@ -173,10 +176,7 @@ func (s *RoomSimulation) AddPlayer(in AddPlayerInput) *SpiritPlayerState {
 	if _, ok := validLocomotions[loco]; !ok {
 		loco = "walk"
 	}
-	name := truncateRunes(strings.TrimSpace(in.Name), 20)
-	if name == "" {
-		name = "Spirit"
-	}
+	name := SanitizeUserText(in.Name, 20, "Spirit")
 
 	var spawnPos Vec3
 	if in.Pos != nil {
@@ -321,6 +321,9 @@ func (s *RoomSimulation) HandleBoopReport(actorID, partnerID string, nowMs int64
 		return false
 	}
 
+	if math.Abs(b.Pos[1]-a.Pos[1]) >= BoopReportMaxHeight {
+		return false
+	}
 	dist := math.Hypot(b.Pos[0]-a.Pos[0], b.Pos[2]-a.Pos[2])
 	if dist > BoopReportMaxDist {
 		return false
@@ -548,8 +551,9 @@ func (s *RoomSimulation) SendChat(id, text string, nowMs int64) bool {
 	if trimmed == "" {
 		return false
 	}
+	moderated := CensorProfanity(trimmed)
 
-	voteTagStr := DetectQuickVoteTag(trimmed)
+	voteTagStr := DetectQuickVoteTag(moderated)
 	var voteTag *string
 	if voteTagStr != "" {
 		vt := voteTagStr
@@ -567,12 +571,12 @@ func (s *RoomSimulation) SendChat(id, text string, nowMs int64) bool {
 		ttl = 2800
 	}
 	p.ActiveChat = &ActiveChatState{
-		Text:      trimmed,
+		Text:      moderated,
 		VoteTag:   voteTag,
 		ExpiresAt: nowMs + ttl,
 	}
 
-	if comboKey := DetectComboKeyword(trimmed); comboKey != "" {
+	if comboKey := DetectComboKeyword(moderated); comboKey != "" {
 		s.recordComboAndEvaluate(comboKey, id, nowMs)
 	}
 
@@ -655,7 +659,7 @@ func (s *RoomSimulation) UpdateAccessories(id string, patch *AccessoriesPatch) {
 		}
 	}
 	if patch.StatusSign != nil {
-		clean := truncateRunes(*patch.StatusSign, 32)
+		clean := SanitizeUserText(*patch.StatusSign, 32, "")
 		if p.Accessories.StatusSign != clean {
 			p.Accessories.StatusSign = clean
 			changed = true
@@ -737,7 +741,7 @@ func (s *RoomSimulation) ToggleVotingZone(active bool, center *Vec3, question, a
 		s.VotingZone.Center = clampVec3(*center)
 	}
 	if question != "" {
-		nextQ := truncateRunes(strings.TrimSpace(question), 96)
+		nextQ := SanitizeUserText(question, 96, "")
 		if nextQ != s.VotingZone.Question {
 			s.VotingZone.QuickVoteAgree = 0
 			s.VotingZone.QuickVoteDisagree = 0
@@ -745,10 +749,10 @@ func (s *RoomSimulation) ToggleVotingZone(active bool, center *Vec3, question, a
 		s.VotingZone.Question = nextQ
 	}
 	if agreeLabel != "" {
-		s.VotingZone.AgreeLabel = truncateRunes(strings.TrimSpace(agreeLabel), 24)
+		s.VotingZone.AgreeLabel = SanitizeUserText(agreeLabel, 24, "")
 	}
 	if disagreeLabel != "" {
-		s.VotingZone.DisagreeLabel = truncateRunes(strings.TrimSpace(disagreeLabel), 24)
+		s.VotingZone.DisagreeLabel = SanitizeUserText(disagreeLabel, 24, "")
 	}
 	s.roomMetaDirty = true
 }
@@ -946,6 +950,9 @@ func (s *RoomSimulation) ClaimMicroEvent(playerID, eventID string, nowMs int64) 
 	}
 
 	evPos := EvalMicroEventPos(s.MicroEvent, nowMs)
+	if math.Abs(p.Pos[1]-evPos[1]) > MicroEventClaimMaxHeight {
+		return false
+	}
 	dist := math.Hypot(p.Pos[0]-evPos[0], p.Pos[2]-evPos[2])
 	if dist > MicroEventClaimMaxDist {
 		return false
@@ -1122,14 +1129,19 @@ func (s *RoomSimulation) findNearestPlayer(origin *SpiritPlayerState, radius flo
 		return nil
 	}
 	bestDistSq := radius * radius
+	maxVert := math.Min(radius, InteractionMaxVerticalGap)
 	var best *SpiritPlayerState
 	for _, other := range s.Players {
 		if other.ID == origin.ID || other.Studying {
 			continue
 		}
+		dy := other.Pos[1] - origin.Pos[1]
+		if math.Abs(dy) > maxVert {
+			continue
+		}
 		dx := other.Pos[0] - origin.Pos[0]
 		dz := other.Pos[2] - origin.Pos[2]
-		dSq := dx*dx + dz*dz
+		dSq := dx*dx + dy*dy + dz*dz
 		if dSq <= bestDistSq {
 			bestDistSq = dSq
 			best = other
@@ -1147,14 +1159,19 @@ func (s *RoomSimulation) findNearbyPlayers(origin *SpiritPlayerState, radius flo
 		distSq float64
 	}
 	rSq := radius * radius
+	maxVert := math.Min(radius, InteractionMaxVerticalGap)
 	cands := make([]cand, 0, 8)
 	for _, other := range s.Players {
 		if other.ID == origin.ID || other.Studying {
 			continue
 		}
+		dy := other.Pos[1] - origin.Pos[1]
+		if math.Abs(dy) > maxVert {
+			continue
+		}
 		dx := other.Pos[0] - origin.Pos[0]
 		dz := other.Pos[2] - origin.Pos[2]
-		dSq := dx*dx + dz*dz
+		dSq := dx*dx + dy*dy + dz*dz
 		if dSq <= rSq {
 			cands = append(cands, cand{p: other, distSq: dSq})
 		}

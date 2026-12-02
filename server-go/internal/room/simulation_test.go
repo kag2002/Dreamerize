@@ -152,3 +152,51 @@ func TestRoomManagerAutoShardingAndDeltaFlush(t *testing.T) {
 		t.Fatalf("expected 0 rooms/clients after cleanup, got %+v", got)
 	}
 }
+
+func TestProfanityFilterENVI(t *testing.T) {
+	offensive := []string{
+		"địt mẹ mày",
+		"du ma vcl",
+		"đéo hiểu nổi",
+		"vãi lồn thật",
+		"f*ck this sh1t",
+		"f.u.c.k you",
+		"d u m a",
+		"🔥 fuck bạn",
+	}
+	for _, s := range offensive {
+		if !ContainsProfanity(s) {
+			t.Fatalf("expected profanity detected for %q", s)
+		}
+	}
+
+	benign := []string{
+		"Hello classic password",
+		"mua vài lon nước và ăn phở bò",
+		"buổi sáng đi học cắt tóc đeo kính",
+		"đi từ từ đi bạn ơi, con chó dễ thương quá",
+		"bé làm tính cộng, bộ máy tính mới",
+		"peacock cocktail assassin",
+	}
+	for _, s := range benign {
+		if ContainsProfanity(s) {
+			t.Fatalf("unexpected false positive for %q -> %q", s, CensorProfanity(s))
+		}
+	}
+
+	now := int64(20_000)
+	sim := NewRoomSimulation(SimulationOptions{
+		RoomCode:  "MOD001",
+		SpaceSlug: "breezy-meadow",
+		IsPublic:  true,
+		NowMs:     now,
+	})
+	p := sim.AddPlayer(AddPlayerInput{ID: "p1", Name: "fuck", CharacterID: "meo-huh", NowMs: now})
+	if p.Name != "Spirit" {
+		t.Fatalf("expected fully profane name to fall back to Spirit, got %q", p.Name)
+	}
+	sim.SendChat("p1", "chốt đơn vcl fire!", now+100)
+	if sim.Players["p1"].ActiveChat == nil || sim.Players["p1"].ActiveChat.Text != "chốt đơn *** fire!" {
+		t.Fatalf("unexpected moderated chat: %+v", sim.Players["p1"].ActiveChat)
+	}
+}

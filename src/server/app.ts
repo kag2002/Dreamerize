@@ -9,6 +9,29 @@ import healthRoutes from './routes/healthRoutes';
 import { errorHandler } from './middleware/errorHandler';
 import { createMusicStreamMiddleware } from './middleware/musicStream';
 
+import { NODE_ENV } from './config';
+
+function buildCorsOriginOption(): cors.CorsOptions['origin'] {
+  const raw = (process.env.ALLOWED_ORIGINS || '').trim();
+  if (!raw) {
+    // Allow same-origin / dev tools in dev & test; in production without ALLOWED_ORIGINS, block cross-origin credential reflection.
+    return NODE_ENV === 'production' ? false : true;
+  }
+  const allowSet = new Set(
+    raw
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean)
+  );
+  return (origin, callback) => {
+    if (!origin || allowSet.has(origin)) {
+      callback(null, true);
+      return;
+    }
+    callback(null, false);
+  };
+}
+
 export function createApp(): Express {
   const app = express();
   app.disable('x-powered-by');
@@ -21,7 +44,7 @@ export function createApp(): Express {
     next();
   });
 
-  app.use(cors({ origin: true, credentials: true }));
+  app.use(cors({ origin: buildCorsOriginOption(), credentials: true }));
   app.use(cookieParser());
   app.use(express.json({ limit: '100kb' }));
 

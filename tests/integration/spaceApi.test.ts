@@ -56,12 +56,13 @@ describe('Space API Integration Tests', () => {
 
       const slugs = res.body.spaces.map((s: any) => s.slug);
       expect(slugs).toContain('starry-night');
-      expect(slugs).toContain('breezy-meadow');
+      expect(slugs).toContain('ghibli-valley');
+      expect(slugs).not.toContain('breezy-meadow');
     });
   });
 
   describe('GET /api/spaces/:id', () => {
-    it('returns space by slug or id', async () => {
+    it('returns space by slug or id (and resolves legacy breezy-meadow alias to ghibli-valley)', async () => {
       const res = await request(app).get('/api/spaces/starry-night');
 
       expect(res.status).toBe(200);
@@ -69,6 +70,10 @@ describe('Space API Integration Tests', () => {
       expect(res.body.space.slug).toBe('starry-night');
       expect(res.body.space.name).toBe('The Starry Night');
       expect(res.body.space.config.sky.type).toBe('starry_night_flow');
+
+      const legacyRes = await request(app).get('/api/spaces/breezy-meadow');
+      expect(legacyRes.status).toBe(200);
+      expect(legacyRes.body.space.slug).toBe('ghibli-valley');
     });
 
     it('returns 404 for nonexistent space', async () => {

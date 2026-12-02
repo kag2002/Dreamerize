@@ -1,3 +1,4 @@
+import { randomInt } from 'node:crypto';
 import { RoomSimulation } from '../../shared/simulation/RoomSimulation';
 import {
   ClientMessage,
@@ -8,6 +9,7 @@ import {
 } from '../../shared/types/multiplayer';
 
 export const MAX_PLAYERS_PER_ROOM = 32;
+export const MAX_ROOMS = 500;
 export const CHAT_RATE_LIMIT_MS = 500;
 export const HEARTBEAT_INTERVAL_MS = 500;
 export const MAX_SOCKET_BUFFERED_BYTES = 256 * 1024;
@@ -96,6 +98,14 @@ export class RoomManager implements IRoomRegistry {
     let room: RoomInstance | undefined;
 
     if (msg.mode === 'private_create') {
+      if (this.rooms.size >= MAX_ROOMS) {
+        this.sendToSocket(socket, {
+          type: 'error',
+          code: 'SERVER_BUSY',
+          message: 'Maximum room capacity reached',
+        });
+        return false;
+      }
       room = this.createRoomInstance(msg.spaceSlug, false, msg.spawnPos, nowMs);
     } else if (msg.mode === 'private_join') {
       const normalized = normalizeRoomCode(msg.roomCode ?? '');
@@ -334,12 +344,17 @@ export class RoomManager implements IRoomRegistry {
         playerCount > 150 ? 200 : playerCount > 40 ? 100 : 0;
       const sinceLastBroadcast = nowMs - room.lastBroadcastAt;
 
+      // Enforce crowd broadcast throttle even when room.dirty is true every tick
+      if (minBroadcastGapMs > 0 && sinceLastBroadcast < minBroadcastGapMs) {
+        continue;
+      }
+
       let shouldBroadcast =
         room.dirty ||
         room.pendingEvents.length > 0 ||
         sinceLastBroadcast >= HEARTBEAT_INTERVAL_MS;
 
-      if (!shouldBroadcast && sinceLastBroadcast >= minBroadcastGapMs) {
+      if (!shouldBroadcast) {
         if (room.sim.microEvent !== null || room.sim.studyHub !== null) {
           shouldBroadcast = true;
         } else {
@@ -447,8 +462,8 @@ export class RoomManager implements IRoomRegistry {
       let letters = '';
       let digits = '';
       for (let i = 0; i < 3; i++) {
-        letters += CODE_LETTERS[Math.floor(Math.random() * CODE_LETTERS.length)];
-        digits += CODE_DIGITS[Math.floor(Math.random() * CODE_DIGITS.length)];
+        letters += CODE_LETTERS[randomInt(0, CODE_LETTERS.length)];
+        digits += CODE_DIGITS[randomInt(0, CODE_DIGITS.length)];
       }
       code = `${letters}${digits}`;
     } while (this.rooms.has(code));
@@ -458,7 +473,7 @@ export class RoomManager implements IRoomRegistry {
   private randomCodeSuffix(len: number): string {
     let out = '';
     for (let i = 0; i < len; i++) {
-      out += CODE_LETTERS[Math.floor(Math.random() * CODE_LETTERS.length)];
+      out += CODE_LETTERS[randomInt(0, CODE_LETTERS.length)];
     }
     return out;
   }

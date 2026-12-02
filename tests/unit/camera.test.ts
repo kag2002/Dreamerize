@@ -280,6 +280,83 @@ describe('Camera Navigation System', () => {
 
       controller.dispose();
     });
+
+    it('does not stick camera to free mouse movement on canvas click or dblclick when not pointer-locked', () => {
+      const fakeListeners: Record<string, Array<(e: any) => void>> = {};
+      const docListeners: Record<string, Array<(e: any) => void>> = {};
+      const winListeners: Record<string, Array<(e: any) => void>> = {};
+      const origWin = globalThis.window;
+      const origDoc = globalThis.document;
+
+      const reqLock = vi.fn();
+      const fakeDom = {
+        addEventListener: (type: string, cb: (e: any) => void) => {
+          (fakeListeners[type] ||= []).push(cb);
+        },
+        removeEventListener: vi.fn(),
+        contains: () => true,
+        requestPointerLock: reqLock
+      } as unknown as HTMLElement;
+
+      Object.defineProperty(globalThis, 'window', {
+        configurable: true,
+        value: {
+          addEventListener: (type: string, cb: (e: any) => void) => {
+            (winListeners[type] ||= []).push(cb);
+          },
+          removeEventListener: vi.fn(),
+          innerWidth: 1280
+        }
+      });
+      Object.defineProperty(globalThis, 'document', {
+        configurable: true,
+        value: {
+          addEventListener: (type: string, cb: (e: any) => void) => {
+            (docListeners[type] ||= []).push(cb);
+          },
+          removeEventListener: vi.fn(),
+          pointerLockElement: null
+        }
+      });
+
+      try {
+        const controller = new FPVController(camera, fakeDom);
+        const startYaw = controller.getYaw();
+        const startPitch = controller.getPitch();
+
+        // Single click (mousedown -> mouseup -> click) followed by free mousemove must NOT rotate camera
+        fakeListeners.mousedown?.forEach((cb) => cb({ button: 0, clientX: 200, clientY: 200 }));
+        winListeners.mouseup?.forEach((cb) => cb({ button: 0, clientX: 200, clientY: 200 }));
+        fakeListeners.click?.forEach((cb) => cb({ clientX: 200, clientY: 200 }));
+        expect(controller.isEngaged()).toBe(false);
+        expect(controller.isDraggingLook()).toBe(false);
+
+        docListeners.mousemove?.forEach((cb) => cb({ clientX: 420, clientY: 140, movementX: 220, movementY: -60 }));
+        expect(controller.getYaw()).toBe(startYaw);
+        expect(controller.getPitch()).toBe(startPitch);
+
+        // Double click must NOT unexpectedly lock pointer
+        expect(fakeListeners.dblclick).toBeUndefined();
+        expect(reqLock).not.toHaveBeenCalled();
+
+        // Active click-and-drag rotates camera, then releasing stops rotation immediately
+        fakeListeners.mousedown?.forEach((cb) => cb({ button: 0, clientX: 200, clientY: 200 }));
+        expect(controller.isDraggingLook()).toBe(true);
+        docListeners.mousemove?.forEach((cb) => cb({ clientX: 300, clientY: 220 }));
+        const afterDragYaw = controller.getYaw();
+        expect(afterDragYaw).not.toBe(startYaw);
+
+        winListeners.mouseup?.forEach((cb) => cb({ button: 0, clientX: 300, clientY: 220 }));
+        expect(controller.isDraggingLook()).toBe(false);
+        docListeners.mousemove?.forEach((cb) => cb({ clientX: 500, clientY: 260 }));
+        expect(controller.getYaw()).toBe(afterDragYaw);
+
+        controller.dispose();
+      } finally {
+        Object.defineProperty(globalThis, 'window', { configurable: true, value: origWin });
+        Object.defineProperty(globalThis, 'document', { configurable: true, value: origDoc });
+      }
+    });
   });
 
   describe('WanderController', () => {

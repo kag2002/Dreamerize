@@ -105,6 +105,9 @@ export class SpaceEngine {
   private cinematicLetterbox = 0;
   private qualityTier: QualityTier = 'high';
   private qualityDprCap: number | null = null;
+  private adaptiveDprScale = 1.0;
+  private slowFrameAccumSec = 0;
+  private fastFrameAccumSec = 0;
   private userSelectedQuality = false;
   private readonly baselineAtmosphere = new WeakMap<ISpace, BaselineSceneMood>();
   public lastRenderStats: RenderStatsSnapshot | null = null;
@@ -283,8 +286,40 @@ export class SpaceEngine {
       this.qualityDprCap !== null
         ? Math.min(this.maxPixelRatio, this.qualityDprCap)
         : this.maxPixelRatio;
-    const clampedDpr = Math.min(dpr || 1, effectiveCap);
-    this.renderer.setPixelRatio(clampedDpr);
+    const baseDpr = Math.min(dpr || 1, effectiveCap);
+    const scaledDpr =
+      this.adaptiveDprScale < 0.999
+        ? Math.max(0.75, Math.round(baseDpr * this.adaptiveDprScale * 100) / 100)
+        : baseDpr;
+    this.renderer.setPixelRatio(scaledDpr);
+  }
+
+  private updateAdaptiveDpr(deltaSec: number): void {
+    if (deltaSec <= 0 || deltaSec >= 0.095) return; // ignore tab-switch spikes
+    if (deltaSec > 0.032) {
+      // Sustained < 31 FPS
+      this.slowFrameAccumSec += deltaSec;
+      this.fastFrameAccumSec = 0;
+      if (this.slowFrameAccumSec >= 1.5 && this.adaptiveDprScale > 0.65) {
+        this.slowFrameAccumSec = 0;
+        this.adaptiveDprScale = Math.max(0.65, Math.round((this.adaptiveDprScale - 0.12) * 100) / 100);
+        this.applyPixelRatio();
+        this.resize();
+      }
+    } else if (deltaSec < 0.019 && this.adaptiveDprScale < 1.0) {
+      // Sustained > 52 FPS -> gently restore sharpness
+      this.fastFrameAccumSec += deltaSec;
+      this.slowFrameAccumSec = 0;
+      if (this.fastFrameAccumSec >= 3.0) {
+        this.fastFrameAccumSec = 0;
+        this.adaptiveDprScale = Math.min(1.0, Math.round((this.adaptiveDprScale + 0.1) * 100) / 100);
+        this.applyPixelRatio();
+        this.resize();
+      }
+    } else {
+      this.slowFrameAccumSec = Math.max(0, this.slowFrameAccumSec - deltaSec * 0.5);
+      this.fastFrameAccumSec = Math.max(0, this.fastFrameAccumSec - deltaSec * 0.5);
+    }
   }
 
   public getQualityTier(): QualityTier {
@@ -297,6 +332,9 @@ export class SpaceEngine {
     this.qualityTier = tier;
     this.userSelectedQuality = true;
     this.qualityDprCap = preset.dprCap;
+    this.adaptiveDprScale = 1.0;
+    this.slowFrameAccumSec = 0;
+    this.fastFrameAccumSec = 0;
     this.applyPixelRatio();
     this.resize();
     this.activeSpace?.setQualityTier?.(tier);
@@ -1097,6 +1135,7 @@ export class SpaceEngine {
           if (typeof window !== 'undefined') {
             (window as any).__flowShaderTime = elapsed;
           }
+          this.updateAdaptiveDpr(delta);
         } catch (err) {
           console.error('Error during space update/render frame:', err);
         }

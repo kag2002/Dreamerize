@@ -1,5 +1,6 @@
 import { PIXEL_CHARACTERS } from '../data/pixelCharacters';
 import { detectComboKeyword, detectQuickVoteTag } from '../i18n/roomI18n';
+import { censorProfanity, sanitizeUserText } from '../moderation/profanityFilter';
 import { applySpiritInteraction, InteractionExecutionContext } from './interactionLogic';
 import {
   ACCESSORY_OPTIONS,
@@ -26,6 +27,8 @@ import {
 } from '../types/multiplayer';
 
 export const PLAYER_COLLISION_RADIUS = 0.95;
+export const PLAYER_COLLISION_HEIGHT = 2.2;
+export const INTERACTION_MAX_VERTICAL_GAP = 4.2;
 export const SPATIAL_GRID_CELL_SIZE = 2.5;
 export const BOOP_COOLDOWN_MS = 1500;
 export const CONTAGION_RADIUS = 6.5;
@@ -37,6 +40,8 @@ export const STICKER_TTL_MS = 30_000;
 export const STICKER_MAX_PER_OWNER = 5;
 export const MICRO_EVENT_INTERVAL_MS = 15 * 60 * 1000;
 export const MICRO_EVENT_CLAIM_RADIUS = 2.2;
+export const MICRO_EVENT_CLAIM_HEIGHT = 2.8;
+export const MICRO_EVENT_SERVER_VERTICAL_TOLERANCE = 5.0;
 export const POWERUP_DURATION_MS = 20_000;
 export const COMBINE_RANGE = 8.0;
 
@@ -294,7 +299,7 @@ export class RoomSimulation {
 
     const player: SpiritPlayerState = {
       id: input.id,
-      name: input.name,
+      name: sanitizeUserText(input.name, 20, 'Spirit'),
       role: input.role ?? 'member',
       isBot: input.isBot ?? false,
       characterId: input.characterId,
@@ -533,10 +538,11 @@ export class RoomSimulation {
 
     const voteTag = detectQuickVoteTag(trimmed);
     const comboKeyword = detectComboKeyword(trimmed);
+    const safeText = censorProfanity(trimmed);
     const ttl = this.silentMode ? 2800 : 5000;
 
     player.activeChat = {
-      text: trimmed,
+      text: safeText,
       voteTag,
       expiresAt: now + ttl,
     };
@@ -595,7 +601,7 @@ export class RoomSimulation {
     if (partial.glasses !== undefined) player.accessories.glasses = partial.glasses;
     if (partial.held !== undefined) player.accessories.held = partial.held;
     if (partial.statusSign !== undefined) {
-      player.accessories.statusSign = partial.statusSign.slice(0, 32);
+      player.accessories.statusSign = sanitizeUserText(partial.statusSign, 32);
     }
   }
 
@@ -652,7 +658,7 @@ export class RoomSimulation {
     }
     if (options) {
       if (typeof options.question === 'string') {
-        const nextQuestion = options.question.trim().slice(0, 96);
+        const nextQuestion = sanitizeUserText(options.question, 96);
         if (nextQuestion !== this.votingZone.question) {
           this.votingZone.quickVoteAgree = 0;
           this.votingZone.quickVoteDisagree = 0;
@@ -660,10 +666,10 @@ export class RoomSimulation {
         this.votingZone.question = nextQuestion;
       }
       if (typeof options.agreeLabel === 'string') {
-        this.votingZone.agreeLabel = options.agreeLabel.trim().slice(0, 24);
+        this.votingZone.agreeLabel = sanitizeUserText(options.agreeLabel, 24);
       }
       if (typeof options.disagreeLabel === 'string') {
-        this.votingZone.disagreeLabel = options.disagreeLabel.trim().slice(0, 24);
+        this.votingZone.disagreeLabel = sanitizeUserText(options.disagreeLabel, 24);
       }
     }
     this.recomputeSpatialVotes();
@@ -699,7 +705,13 @@ export class RoomSimulation {
       let bestDist = COMBINE_RANGE;
       for (const candidate of this.players.values()) {
         if (candidate.id === fromId) continue;
-        const dist = Math.hypot(candidate.pos[0] - from.pos[0], candidate.pos[2] - from.pos[2]);
+        const dy = candidate.pos[1] - from.pos[1];
+        if (Math.abs(dy) > INTERACTION_MAX_VERTICAL_GAP) continue;
+        const dist = Math.hypot(
+          candidate.pos[0] - from.pos[0],
+          dy,
+          candidate.pos[2] - from.pos[2],
+        );
         if (dist <= bestDist) {
           bestDist = dist;
           target = candidate;
@@ -1029,7 +1041,9 @@ export class RoomSimulation {
       const immuneUntil = this.contagionImmuneUntil.get(other.id) ?? 0;
       if (immuneUntil > nowMs) continue;
 
-      const dist = Math.hypot(other.pos[0] - source.pos[0], other.pos[2] - source.pos[2]);
+      const dy = other.pos[1] - source.pos[1];
+      if (Math.abs(dy) > INTERACTION_MAX_VERTICAL_GAP) continue;
+      const dist = Math.hypot(other.pos[0] - source.pos[0], dy, other.pos[2] - source.pos[2]);
       if (dist <= CONTAGION_RADIUS) {
         other.pendingContagion = {
           emoteId,
@@ -1165,6 +1179,9 @@ export class RoomSimulation {
           for (const b of neighbors) {
             if (resolvedForA >= maxNeighborsPerPlayer) break;
             if (a.id >= b.id) continue;
+
+            const dy = b.pos[1] - a.pos[1];
+            if (Math.abs(dy) >= PLAYER_COLLISION_HEIGHT) continue;
 
             const dx = b.pos[0] - a.pos[0];
             const dz = b.pos[2] - a.pos[2];
@@ -1380,6 +1397,9 @@ export class RoomSimulation {
 
       for (const player of this.players.values()) {
         if (player.studying) continue;
+        if (Math.abs(player.pos[1] - this.microEvent.pos[1]) > MICRO_EVENT_SERVER_VERTICAL_TOLERANCE) {
+          continue;
+        }
         const dist = Math.hypot(
           player.pos[0] - this.microEvent.pos[0],
           player.pos[2] - this.microEvent.pos[2],

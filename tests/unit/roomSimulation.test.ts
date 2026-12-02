@@ -587,4 +587,65 @@ describe('RoomSimulation', () => {
     expect(p1.activeInteraction?.partnerId).toBe('p3');
     expect(p3.activeInteraction?.partnerId).toBe('p1');
   });
+
+  it('prevents boop collisions, social interactions, contagion, combine, and micro-event claims when vertically separated', () => {
+    const sim = new RoomSimulation({
+      roomCode: 'ALT001',
+      spaceSlug: 'ghibli-valley',
+      isPublic: false,
+      nowMs: 140_000,
+    });
+    const groundUser = sim.addPlayer({
+      id: 'ground',
+      name: 'Ground',
+      characterId: 'meo-huh',
+      pos: [0, 0, 0],
+      nowMs: 140_000,
+    });
+    const highFlyer = sim.addPlayer({
+      id: 'flyer',
+      name: 'Flyer',
+      characterId: 'vit-cam-dao',
+      pos: [0.2, 8.0, 0.2], // Directly overhead on XZ, 8m higher on Y
+      nowMs: 140_000,
+    });
+
+    // 1. Stepping collisions should produce ZERO boops and zero horizontal displacement
+    const events = sim.step(0.05, 140_050);
+    expect(events.filter((e) => e.type === 'boop')).toHaveLength(0);
+    expect(highFlyer.pos[0]).toBeCloseTo(0.2, 5);
+    expect(highFlyer.pos[2]).toBeCloseTo(0.2, 5);
+    expect(highFlyer.animState).toBe('idle');
+
+    // 2. Ground interactions (bonk, high-five, group-cheer) must NOT hit the overhead flyer
+    sim.triggerInteraction('ground', 'bonk-tap', 140_100);
+    expect(groundUser.activeInteraction?.partnerId).toBeNull();
+    expect(highFlyer.animState).toBe('idle');
+    expect(highFlyer.boopCooldownUntil).toBe(0);
+
+    sim.triggerInteraction('ground', 'high-five', 140_200);
+    expect(groundUser.activeInteraction?.partnerId).toBeNull();
+    expect(highFlyer.activeInteraction).toBeNull();
+
+    sim.triggerInteraction('ground', 'group-cheer', 140_300);
+    expect(highFlyer.activeInteraction).toBeNull();
+
+    // 3. Domino emote contagion must NOT jump up 8m vertically
+    sim.sendEmote('ground', 'dance', false, 140_400);
+    expect(highFlyer.pendingContagion).toBeNull();
+
+    // 4. Proximity combine offer must NOT target a player 8m overhead
+    const offer = sim.offerCombine('ground', undefined, 'totem-tower', 140_500);
+    expect(offer).toBeNull();
+
+    // 5. Micro-event on the ground must NOT be claimed by the flyer 8m above it
+    const mev = sim.spawnMicroEvent('tangerine', 140_600);
+    mev.pos = [0.2, 0, 0.2];
+    mev.vel = [0, 0];
+    groundUser.pos = [12, 0, 12]; // Move ground user away so only flyer is over the item
+    const mevEvents = sim.step(0.05, 140_650);
+    expect(mevEvents.filter((e) => e.type === 'micro_event_claim')).toHaveLength(0);
+    expect(sim.microEvent).not.toBeNull();
+    expect(highFlyer.powerUp).toBeNull();
+  });
 });

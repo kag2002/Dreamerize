@@ -24,40 +24,19 @@ const BUILT_IN_SPACE_LIST: WorldCatalogEntry[] = [
     loadFactory: async () => new StarryNightScene()
   },
   {
-    id: 'space-breezy-meadow',
-    slug: 'breezy-meadow',
-    aliases: ['breezy-meadow', 'space-breezy-meadow'],
-    keywordMatches: ['meadow'],
-    name: 'Ngọn đồi gió thoảng với hoa cỏ',
-    viewerTitle: 'Ngọn đồi gió thoảng với hoa cỏ',
-    viewerSubtitle: 'Breezy Meadow • Windy Hill Loop',
-    gallerySubtitle: 'Breezy Meadow Hill • Acoustic Guitar, Piano, Flute & Birdsong',
-    description:
-      'Không gian đồi cỏ xanh ngát, ngập tràn hoa trắng dập dờn trong gió, mây tích Ghibli bề thế cùng tiếng chim hót yên bình, suối róc rách và bản hòa tấu guitar, piano, sáo trúc êm dịu.',
-    accentColor: '#38bdf8',
-    gradient: 'linear-gradient(135deg, #0284c7 0%, #38bdf8 50%, #4d8c2e 100%)',
-    tags: ['32k Instanced Grass', '2.2k Wildflowers', 'Guitar, Piano & Flute Chill'],
-    tabLabel: 'Meadow Hill',
-    tabTestId: 'switch-space-meadow',
-    loadFactory: async () => {
-      const { BreezyMeadowScene } = await import('../environments/BreezyMeadowScene');
-      return new BreezyMeadowScene();
-    }
-  },
-  {
     id: 'space-cosmic-blackhole',
     slug: 'cosmic-blackhole',
     aliases: ['cosmic-blackhole', 'space-cosmic-blackhole'],
     keywordMatches: ['cosmic', 'blackhole'],
     name: 'Vũ trụ Hố đen & Mặt trời siêu thực',
     viewerTitle: 'Vũ trụ Hố đen & Mặt trời siêu thực',
-    viewerSubtitle: "Cosmic Singularity • Gravity's Edge Loop",
-    gallerySubtitle: 'Cosmic Singularity • Warm Brass Horn, Ambient Guitar, Piano & Cello',
+    viewerSubtitle: "Lunar Observatory • Gravity's Edge Loop",
+    gallerySubtitle: 'Lunar Cosmos & Singularity • Warm Brass Horn, Ambient Guitar, Piano & Cello',
     description:
-      'Thánh địa vũ trụ huyền ảo với hố đen thấu kính hấp dẫn xoáy đĩa bồi tụ rực sáng đối xứng mặt trời rực cháy giữa dải ngân hà và thềm đá obsidian đầy sao.',
+      'Bề mặt Mặt Trăng phủ hố thiên thạch bạc mịn dưới bầu trời hố đen thấu kính hấp dẫn, mặt trời rực cháy, trạm nghiên cứu mặt trăng, xe tự hành rover, cổng dịch chuyển lượng tử và vành đai tiểu hành tinh bay lượn.',
     accentColor: '#c084fc',
     gradient: 'linear-gradient(135deg, #03020b 0%, #4c1d95 50%, #f59e0b 130%)',
-    tags: ['Black Hole Lensing', 'Boiling Solar Corona', 'Brass Horn, Guitar & Piano'],
+    tags: ['Bề Mặt Mặt Trăng & Hố Thiên Thạch', 'Trạm Vũ Trụ & Cổng Lượng Tử', 'Hố Đen & Mặt Trời'],
     tabLabel: 'Hố đen & Mặt trời',
     tabTestId: 'switch-space-cosmic-blackhole',
     loadFactory: async () => {
@@ -110,17 +89,17 @@ const BUILT_IN_SPACE_LIST: WorldCatalogEntry[] = [
   {
     id: 'space-ghibli-valley',
     slug: 'ghibli-valley',
-    aliases: ['ghibli-valley', 'space-ghibli-valley'],
-    keywordMatches: ['ghibli'],
+    aliases: ['ghibli-valley', 'space-ghibli-valley', 'breezy-meadow', 'space-breezy-meadow'],
+    keywordMatches: ['ghibli', 'meadow'],
     name: 'Thế giới Ghibli',
     viewerTitle: 'Thế giới Ghibli',
-    viewerSubtitle: 'Ghibli Valley • Ghibli Hill Loop',
-    gallerySubtitle: 'Ghibli Coastal Valley • Piano Waltz, Acoustic Guitar & Flugelhorn',
+    viewerSubtitle: 'Ghibli Valley & Breezy Hills • Ghibli Hill Loop',
+    gallerySubtitle: 'Ghibli Coastal Valley & Flower Hills • Piano Waltz, Acoustic Guitar & Flugelhorn',
     description:
-      'Thung lũng ven biển đậm chất Ghibli rực nắng với tiệm bánh cối xay gió xoay êm đềm, cây cổ thụ linh hồn, vịnh biển ngọc lam lấp lánh và chuyến tàu ven biển.',
+      'Thung lũng ven biển & đồi hoa cỏ gió thoảng đậm chất Ghibli rực nắng với tiệm bánh cối xay gió xoay êm đềm, thảm hoa dại dập dờn trong gió, cây cổ thụ linh hồn, vịnh biển ngọc lam lấp lánh và chuyến tàu ven biển.',
     accentColor: '#2dd4bf',
     gradient: 'linear-gradient(135deg, #0284c7 0%, #2dd4bf 55%, #fb7185 130%)',
-    tags: ['Sunlit Coastal Valley', 'Windmill & Sea Train', 'Piano, Guitar & Flugelhorn Waltz'],
+    tags: ['Đồi Hoa & Thung Lũng Ghibli', 'Cối Xay Gió & Tàu Biển', 'Piano, Guitar & Flugelhorn Waltz'],
     tabLabel: 'Ghibli',
     tabTestId: 'switch-space-ghibli',
     loadFactory: async () => {

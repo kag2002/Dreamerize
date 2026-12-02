@@ -892,13 +892,19 @@ export class CinematicPipeline {
     const safeH = Math.max(1, Math.floor(height));
     const safeDpr = Math.max(0.5, pixelRatio ?? this.lastPixelRatio);
 
+    if (safeW === this.lastWidth && safeH === this.lastHeight && safeDpr === this.lastPixelRatio) {
+      return;
+    }
+
     if (safeDpr !== this.lastPixelRatio) {
       this.lastPixelRatio = safeDpr;
       this.composer.setPixelRatio(safeDpr);
     }
-    this.lastWidth = safeW;
-    this.lastHeight = safeH;
-    this.composer.setSize(safeW, safeH);
+    if (safeW !== this.lastWidth || safeH !== this.lastHeight) {
+      this.lastWidth = safeW;
+      this.lastHeight = safeH;
+      this.composer.setSize(safeW, safeH);
+    }
 
     const effectiveW = Math.max(1, Math.round(safeW * safeDpr));
     const effectiveH = Math.max(1, Math.round(safeH * safeDpr));

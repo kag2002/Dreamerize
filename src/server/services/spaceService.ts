@@ -61,16 +61,22 @@ export function listSpaces(isCreator = false, creatorId?: string): SpaceEntity[]
   return rows.map(mapRowToEntity);
 }
 
+const LEGACY_SPACE_ALIASES: Record<string, string> = {
+  'breezy-meadow': 'ghibli-valley',
+  'space-breezy-meadow': 'space-ghibli-valley'
+};
+
 export function getSpaceByIdOrSlug(
   idOrSlug: string,
   isCreator = false,
   creatorId?: string
 ): SpaceEntity | null {
   const db = getDatabase();
+  const resolvedKey = LEGACY_SPACE_ALIASES[idOrSlug] ?? idOrSlug;
 
   const row = db
     .prepare('SELECT * FROM spaces WHERE id = ? OR slug = ?')
-    .get(idOrSlug, idOrSlug) as unknown as RawSpaceRow | undefined;
+    .get(resolvedKey, resolvedKey) as unknown as RawSpaceRow | undefined;
 
   if (!row) {
     return null;

@@ -95,7 +95,7 @@ describe('Database Integration Tests (node:sqlite)', () => {
     expect(visitor.role).toBe('visitor');
     expect(verifyPassword('VisitorPass123!', visitor.password_hash)).toBe(true);
 
-    // Check spaces
+    // Check spaces (breezy-meadow merged into ghibli-valley)
     const spaces = db.prepare('SELECT * FROM spaces ORDER BY slug').all() as any[];
     expect(spaces.length).toBe(7);
 
@@ -106,6 +106,7 @@ describe('Database Integration Tests (node:sqlite)', () => {
     const paradise = spaces.find((s) => s.slug === 'paradise-sanctuary');
     const ghibli = spaces.find((s) => s.slug === 'ghibli-valley');
     const vietnam = spaces.find((s) => s.slug === 'vietnam-heritage');
+    const lantern = spaces.find((s) => s.slug === 'lantern-night');
 
     expect(starry).toBeDefined();
     expect(starry.name).toBe('The Starry Night');
@@ -118,8 +119,7 @@ describe('Database Integration Tests (node:sqlite)', () => {
 
     expect(jsonTest.swirlSpeed).toBe(1.2);
 
-    expect(meadow).toBeDefined();
-    expect(meadow.name).toBe('Ngọn đồi gió thoảng với hoa cỏ');
+    expect(meadow).toBeUndefined();
     expect(cosmic).toBeDefined();
     expect(cosmic.name).toBe('Vũ trụ Hố đen & Mặt trời siêu thực');
     expect(forest).toBeDefined();
@@ -130,15 +130,16 @@ describe('Database Integration Tests (node:sqlite)', () => {
     expect(ghibli.name).toBe('Thế giới Ghibli');
     expect(vietnam).toBeDefined();
     expect(vietnam.name).toBe('Việt Nam Kỳ Vĩ — Danh Thắng Di Sản');
+    expect(lantern).toBeDefined();
 
     // Verify 2x doubled wanderRadius across built-in spaces
     expect(JSON.parse(starry.config).camera.wanderRadius).toBe(70);
-    expect(JSON.parse(meadow.config).camera.wanderRadius).toBe(90);
     expect(JSON.parse(cosmic.config).camera.wanderRadius).toBe(124);
     expect(JSON.parse(forest.config).camera.wanderRadius).toBe(124);
     expect(JSON.parse(paradise.config).camera.wanderRadius).toBe(120);
     expect(JSON.parse(ghibli.config).camera.wanderRadius).toBe(128);
     expect(JSON.parse(vietnam.config).camera.wanderRadius).toBe(1450);
+    expect(JSON.parse(lantern.config).camera.wanderRadius).toBe(95);
 
     db.close();
   });

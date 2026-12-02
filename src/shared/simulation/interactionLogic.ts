@@ -93,6 +93,8 @@ function applyTargetedKnockback(
   };
 }
 
+const MAX_INTERACTION_VERTICAL_GAP = 4.2;
+
 function findNearestPlayer(
   origin: SpiritPlayerState,
   radius: number,
@@ -100,14 +102,17 @@ function findNearestPlayer(
 ): SpiritPlayerState | null {
   if (radius <= 0) return null;
   const radiusSq = radius * radius;
+  const maxVert = Math.min(radius, MAX_INTERACTION_VERTICAL_GAP);
   let bestPlayer: SpiritPlayerState | null = null;
   let bestDistSq = radiusSq;
 
   for (const other of players.values()) {
     if (other.id === origin.id || other.studying) continue;
+    const dy = other.pos[1] - origin.pos[1];
+    if (Math.abs(dy) > maxVert) continue;
     const dx = other.pos[0] - origin.pos[0];
     const dz = other.pos[2] - origin.pos[2];
-    const distSq = dx * dx + dz * dz;
+    const distSq = dx * dx + dy * dy + dz * dz;
     if (distSq <= bestDistSq) {
       bestDistSq = distSq;
       bestPlayer = other;
@@ -125,13 +130,16 @@ function findNearbyPlayers(
 ): SpiritPlayerState[] {
   if (radius <= 0 || maxCount <= 0) return [];
   const radiusSq = radius * radius;
+  const maxVert = Math.min(radius, MAX_INTERACTION_VERTICAL_GAP);
   const candidates: Array<{ player: SpiritPlayerState; distSq: number }> = [];
 
   for (const other of players.values()) {
     if (other.id === origin.id || other.studying) continue;
+    const dy = other.pos[1] - origin.pos[1];
+    if (Math.abs(dy) > maxVert) continue;
     const dx = other.pos[0] - origin.pos[0];
     const dz = other.pos[2] - origin.pos[2];
-    const distSq = dx * dx + dz * dz;
+    const distSq = dx * dx + dy * dy + dz * dz;
     if (distSq <= radiusSq) {
       candidates.push({ player: other, distSq });
     }

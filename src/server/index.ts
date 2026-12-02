@@ -3,7 +3,7 @@ import { app } from './app';
 import { PORT } from './config';
 import { runMigrations } from './db/migrations';
 import { seedDatabase } from './db/seed';
-import { getDatabase } from './db/connection';
+import { closeDatabase, getDatabase } from './db/connection';
 import { attachRoomWebSocketServer } from './realtime/wsServer';
 
 try {
@@ -20,8 +20,33 @@ try {
 }
 
 const server = http.createServer(app);
-attachRoomWebSocketServer(server);
+// Mitigate Slowloris / hanging connections while remaining compatible with reverse-proxy keep-alive
+server.headersTimeout = 10_000;
+server.requestTimeout = 30_000;
+server.keepAliveTimeout = 65_000;
+
+const wsHandle = attachRoomWebSocketServer(server);
 
 server.listen(PORT, () => {
   console.log(`Dreamerize server running on http://localhost:${PORT}`);
 });
+
+let shuttingDown = false;
+const gracefulShutdown = (signal: string) => {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log(`Received ${signal}; shutting down Dreamerize server...`);
+  wsHandle.close();
+  server.close(() => {
+    try {
+      closeDatabase();
+    } catch {
+      // ignore close errors during exit
+    }
+    process.exit(0);
+  });
+  setTimeout(() => process.exit(1), 5_000).unref();
+};
+
+process.on('SIGINT', () => gracefulShutdown('SIGINT'));
+process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));

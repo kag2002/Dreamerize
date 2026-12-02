@@ -7,11 +7,14 @@ import (
 	"encoding/json"
 	"errors"
 	"log"
+	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/signal"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -20,16 +23,68 @@ import (
 )
 
 const (
-	wsMaxPayloadBytes = 16 * 1024
-	wsRateBurst       = 90.0
-	wsRateRefillPerS  = 60.0
+	wsMaxPayloadBytes   = 16 * 1024
+	wsRateBurst         = 90.0
+	wsRateRefillPerS    = 60.0
+	defaultMaxConnsPerIP = 16
 )
+
+type ipConnectionLimiter struct {
+	mu     sync.Mutex
+	counts map[string]int
+	max    int
+}
+
+func newIPConnectionLimiter(max int) *ipConnectionLimiter {
+	if max <= 0 {
+		max = defaultMaxConnsPerIP
+	}
+	return &ipConnectionLimiter{
+		counts: make(map[string]int, 256),
+		max:    max,
+	}
+}
+
+func (l *ipConnectionLimiter) TryAcquire(ip string) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.counts[ip] >= l.max {
+		return false
+	}
+	l.counts[ip]++
+	return true
+}
+
+func (l *ipConnectionLimiter) Release(ip string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if n := l.counts[ip]; n <= 1 {
+		delete(l.counts, ip)
+	} else {
+		l.counts[ip] = n - 1
+	}
+}
+
+func extractClientIP(r *http.Request) string {
+	host, _, err := net.SplitHostPort(strings.TrimSpace(r.RemoteAddr))
+	if err == nil && host != "" {
+		return host
+	}
+	if r.RemoteAddr != "" {
+		return r.RemoteAddr
+	}
+	return "unknown"
+}
 
 func main() {
 	addr := envOr("ROOMD_ADDR", ":3002")
 	maxPlayers := envIntOr("MAX_PLAYERS_PER_ROOM", room.DefaultMaxPlayersPerRoom)
+	maxConnsPerIP := envIntOr("WS_MAX_CONNS_PER_IP", defaultMaxConnsPerIP)
 	allowedOrigins := parseAllowedOrigins(os.Getenv("ALLOWED_ORIGINS"))
+	isProd := strings.EqualFold(os.Getenv("NODE_ENV"), "production") ||
+		strings.EqualFold(os.Getenv("ROOMD_ENV"), "production")
 
+	ipLimiter := newIPConnectionLimiter(maxConnsPerIP)
 	mgr := room.NewRoomManager(maxPlayers)
 	mgr.StartFlushLoop()
 
@@ -37,15 +92,19 @@ func main() {
 		MaxPayload:   wsMaxPayloadBytes,
 		SendQueueCap: 32,
 		CheckOrigin: func(r *http.Request) bool {
-			if len(allowedOrigins) == 0 {
-				return true
-			}
 			origin := strings.TrimSpace(r.Header.Get("Origin"))
 			if origin == "" {
 				return true
 			}
-			_, ok := allowedOrigins[origin]
-			return ok
+			if len(allowedOrigins) > 0 {
+				_, ok := allowedOrigins[origin]
+				return ok
+			}
+			if !isProd {
+				return true
+			}
+			parsed, err := url.Parse(origin)
+			return err == nil && parsed.Host != "" && strings.EqualFold(parsed.Host, r.Host)
 		},
 	}
 
@@ -68,10 +127,17 @@ func main() {
 	})
 
 	mux.HandleFunc("/ws", func(w http.ResponseWriter, r *http.Request) {
-		conn, err := upgrader.Upgrade(w, r)
-		if err != nil {
+		ip := extractClientIP(r)
+		if !ipLimiter.TryAcquire(ip) {
+			http.Error(w, "Too many concurrent WebSocket connections", http.StatusTooManyRequests)
 			return
 		}
+		conn, err := upgrader.Upgrade(w, r)
+		if err != nil {
+			ipLimiter.Release(ip)
+			return
+		}
+		defer ipLimiter.Release(ip)
 		handleWSConnection(conn, mgr)
 	})
 

@@ -132,8 +132,8 @@ export const DEFAULT_BREEZY_MEADOW_CONFIG: SpaceConfig = {
 export const DEFAULT_COSMIC_BLACKHOLE_CONFIG: SpaceConfig = {
   fog: {
     type: 'exp2',
-    color: '#08051a',
-    density: 0.0045
+    color: '#0e1428',
+    density: 0.0022
   },
   sky: {
     type: 'cosmic_nebula',
@@ -150,11 +150,11 @@ export const DEFAULT_COSMIC_BLACKHOLE_CONFIG: SpaceConfig = {
     swayIntensity: 0.5
   },
   lighting: {
-    ambient: { color: '#24184a', intensity: 0.65 },
+    ambient: { color: '#6b7fa8', intensity: 0.8 },
     directional: {
-      color: '#ffd27d',
-      intensity: 1.4,
-      position: [52, 34, -90],
+      color: '#ffebd0',
+      intensity: 1.65,
+      position: [88, 62, -175],
       castShadow: false
     },
     pointLights: []
@@ -590,23 +590,10 @@ export function seedDatabase(dbInstance?: DatabaseSync): void {
   );
 
   spaceStmt.run(
-    'space-breezy-meadow',
-    'breezy-meadow',
-    'Ngọn đồi gió thoảng với hoa cỏ',
-    'Không gian đồi cỏ xanh ngát, ngập tràn hoa trắng dập dờn trong gió, mây tích Ghibli bề thế cùng tiếng chim hót yên bình và nhạc piano học tập.',
-    '/thumbnails/breezy-meadow.jpg',
-    'user-creator-admin',
-    1,
-    JSON.stringify(DEFAULT_BREEZY_MEADOW_CONFIG),
-    now,
-    now
-  );
-
-  spaceStmt.run(
     'space-cosmic-blackhole',
     'cosmic-blackhole',
     'Vũ trụ Hố đen & Mặt trời siêu thực',
-    'Thánh địa vũ trụ huyền ảo với hố đen thấu kính hấp dẫn xoáy đĩa bồi tụ rực sáng đối xứng mặt trời rực cháy giữa dải ngân hà và thềm đá obsidian đầy sao.',
+    'Bề mặt Mặt Trăng phủ hố thiên thạch bạc mịn dưới bầu trời hố đen thấu kính hấp dẫn, mặt trời rực cháy, trạm nghiên cứu mặt trăng, xe tự hành rover, cổng dịch chuyển lượng tử và vành đai tiểu hành tinh bay lượn.',
     '/thumbnails/cosmic-blackhole.jpg',
     'user-creator-admin',
     1,
@@ -645,7 +632,7 @@ export function seedDatabase(dbInstance?: DatabaseSync): void {
     'space-ghibli-valley',
     'ghibli-valley',
     'Thế giới Ghibli',
-    'Thung lũng ven biển đậm chất Ghibli rực nắng với tiệm bánh cối xay gió xoay êm đềm, cây cổ thụ linh hồn, vịnh biển ngọc lam lấp lánh và chuyến tàu ven biển lướt qua chân trời mây.',
+    'Thung lũng ven biển & đồi hoa cỏ gió thoảng đậm chất Ghibli rực nắng với tiệm bánh cối xay gió xoay êm đềm, thảm hoa dại dập dờn trong gió, cây cổ thụ linh hồn, vịnh biển ngọc lam lấp lánh và chuyến tàu ven biển lướt qua chân trời mây.',
     '/thumbnails/ghibli-valley.jpg',
     'user-creator-admin',
     1,
@@ -725,9 +712,9 @@ export function seedDatabase(dbInstance?: DatabaseSync): void {
     now
   );
 
-  // Remove legacy 3dgs-coastal-sanctuary if previously seeded
+  // Remove legacy 3dgs-coastal-sanctuary & merged breezy-meadow if previously seeded
   db.prepare(
-    "DELETE FROM spaces WHERE slug = '3dgs-coastal-sanctuary' OR id = 'space-3dgs-coastal-sanctuary'"
+    "DELETE FROM spaces WHERE slug IN ('3dgs-coastal-sanctuary', 'breezy-meadow') OR id IN ('space-3dgs-coastal-sanctuary', 'space-breezy-meadow')"
   ).run();
 }
 

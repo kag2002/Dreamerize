@@ -73,6 +73,11 @@ const ATMOSPHERE_TIME_PRESETS: Array<{ id: string; label: string; hour: number; 
   { id: 'night', label: 'Đêm 22h', hour: 22, icon: '🌙' },
 ];
 
+const NOCTURNAL_SPACE_SLUGS = new Set(['starry-night', 'lantern-night', 'cosmic-blackhole']);
+function getDefaultAtmosphereHour(slug: string): number {
+  return NOCTURNAL_SPACE_SLUGS.has(normalizeBuiltInSlug(slug)) ? 22 : 13;
+}
+
 const ATMOSPHERE_WEATHER_PRESETS: Array<{ id: AtmosphereWeather; label: string; icon: string }> = [
   { id: 'clear', label: 'Trong xanh', icon: '✨' },
   { id: 'mist', label: 'Sương sớm', icon: '🌫️' },
@@ -96,7 +101,7 @@ function readStoredQualityTier(): QualityTier | null {
     if (raw === 'low' || raw === 'medium' || raw === 'high' || raw === 'ultra') {
       return raw;
     }
-  } catch {}
+  } catch { }
   return null;
 }
 
@@ -132,9 +137,9 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
   const matchingInitial =
     initialSpaceEntity && initialSpaceEntity.slug.toLowerCase() === normalizedSlug
       ? {
-          ...initialSpaceEntity,
-          config: parseSpaceConfig(initialSpaceEntity.config) ?? initialSpaceEntity.config,
-        }
+        ...initialSpaceEntity,
+        config: parseSpaceConfig(initialSpaceEntity.config) ?? initialSpaceEntity.config,
+      }
       : null;
 
   const [resolvedSpaceEntity, setResolvedSpaceEntity] = useState<SpaceEntity | null>(matchingInitial);
@@ -161,7 +166,9 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
   const [selectedPoiIndex, setSelectedPoiIndex] = useState<number | null>(null);
   const [isCinematicTour, setIsCinematicTour] = useState<boolean>(false);
   const [showAtmospherePopover, setShowAtmospherePopover] = useState<boolean>(false);
-  const [atmosphereTime, setAtmosphereTime] = useState<number>(13);
+  const [atmosphereTime, setAtmosphereTime] = useState<number>(() =>
+    getDefaultAtmosphereHour(normalizedSlug)
+  );
   const [atmosphereWeather, setAtmosphereWeather] = useState<AtmosphereWeather>('clear');
   const [qualityTier, setQualityTier] = useState<QualityTier>(
     () => readStoredQualityTier() ?? 'high'
@@ -224,7 +231,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
         setIsFullView((prev) => {
           if (prev) {
             if (document.fullscreenElement) {
-              void document.exitFullscreen?.().catch(() => {});
+              void document.exitFullscreen?.().catch(() => { });
             }
             return false;
           }
@@ -252,10 +259,10 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
             setShowAtmospherePopover(false);
             setShowSettingsPopover(false);
             if (!document.fullscreenElement) {
-              void viewerRootRef.current?.requestFullscreen?.().catch(() => {});
+              void viewerRootRef.current?.requestFullscreen?.().catch(() => { });
             }
           } else if (document.fullscreenElement) {
-            void document.exitFullscreen?.().catch(() => {});
+            void document.exitFullscreen?.().catch(() => { });
           }
           return next;
         });
@@ -608,7 +615,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
           setElevationOffsetMeters(0);
           setCameraSpeedMultiplier(1);
           setShowAtmospherePopover(false);
-          setAtmosphereTime(13);
+          setAtmosphereTime(getDefaultAtmosphereHour(nextSlug));
           setAtmosphereWeather('clear');
           setActiveSlug(nextSlug);
           setActiveSpace(nextSpace);
@@ -701,7 +708,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
                 }
               }
             })
-            .catch(() => {});
+            .catch(() => { });
         }
       });
     };
@@ -724,11 +731,11 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
       });
       const spaceArg = resolvedSpaceEntity
         ? {
-            id: resolvedSpaceEntity.id,
-            slug: resolvedSpaceEntity.slug,
-            name: resolvedSpaceEntity.name,
-            config: targetConfig,
-          }
+          id: resolvedSpaceEntity.id,
+          slug: resolvedSpaceEntity.slug,
+          name: resolvedSpaceEntity.name,
+          config: targetConfig,
+        }
         : normalizedSlug;
       SpaceEngine.createSpaceForConfig(spaceArg, targetConfig).then((initialSpace) => {
         mountWithSpace(initialSpace);
@@ -858,7 +865,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
     e.preventDefault();
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
-    } catch {}
+    } catch { }
     audioMgrRef.current?.resume();
     setActiveElevateDir(dir);
     cameraCtrlRef.current?.nudgeElevation(dir * 0.5, activeSpace ?? undefined);
@@ -941,7 +948,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
       if (active && active !== containerRef.current && active !== document.body) {
         active.blur();
       }
-    } catch {}
+    } catch { }
     if (engine) {
       engine.switchSpace(targetSlug);
     } else {
@@ -994,7 +1001,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
     setQualityTier(tier);
     try {
       window.localStorage?.setItem(QUALITY_TIER_STORAGE_KEY, tier);
-    } catch {}
+    } catch { }
     engineRef.current?.setQualityTier(tier);
   };
 
@@ -1009,10 +1016,10 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
         setShowCreatorPanel(false);
         setShowAuthModal(false);
         if (typeof document !== 'undefined' && !document.fullscreenElement) {
-          void viewerRootRef.current?.requestFullscreen?.().catch(() => {});
+          void viewerRootRef.current?.requestFullscreen?.().catch(() => { });
         }
       } else if (typeof document !== 'undefined' && document.fullscreenElement) {
-        void document.exitFullscreen?.().catch(() => {});
+        void document.exitFullscreen?.().catch(() => { });
       }
       return next;
     });
@@ -1075,10 +1082,10 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
   const currentMeta =
     (builtInMeta
       ? {
-          title: builtInMeta.viewerTitle,
-          subtitle: builtInMeta.viewerSubtitle,
-          accent: builtInMeta.accentColor,
-        }
+        title: builtInMeta.viewerTitle,
+        subtitle: builtInMeta.viewerSubtitle,
+        accent: builtInMeta.accentColor,
+      }
       : null) ??
     customSpaceMeta ?? {
       title: activeSpace?.name || slug,
@@ -1384,7 +1391,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
       }
       avatarMgrRef.current?.setInputBlocked(false);
       containerRef.current?.focus({ preventScroll: true });
-    } catch {}
+    } catch { }
   };
 
   const localRoomPlayer = roomSnapshot?.players.find((p) => p.id === localPlayerId) ?? null;
@@ -1444,1175 +1451,1184 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
             zIndex: 20,
           }}
         >
-        {/* Top Bar */}
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'flex-start',
-            gap: '1rem',
-            flexWrap: 'wrap',
-          }}
-        >
-          {/* Left: Exit + Space Title + 4-Space Switcher */}
+          {/* Top Bar */}
           <div
             style={{
               display: 'flex',
-              alignItems: 'center',
-              gap: '0.75rem',
+              justifyContent: 'space-between',
+              alignItems: 'flex-start',
+              gap: '1rem',
               flexWrap: 'wrap',
-              pointerEvents: 'auto',
-              background: 'rgba(10, 15, 29, 0.72)',
-              backdropFilter: 'blur(12px)',
-              border: '1px solid rgba(148, 163, 184, 0.2)',
-              padding: '0.5rem 0.85rem',
-              borderRadius: '14px',
-              color: '#f8fafc',
             }}
           >
-            <a
-              href="/"
-              data-testid="back-button"
-              onClick={(e) => {
-                e.preventDefault();
-                onNavigate('/');
-              }}
+            {/* Left: Exit + Space Title + 4-Space Switcher */}
+            <div
               style={{
-                color: '#cbd5e1',
-                textDecoration: 'none',
-                fontSize: '0.85rem',
-                fontWeight: 500,
-                padding: '0.35rem 0.65rem',
-                borderRadius: '8px',
-                background: 'rgba(255, 255, 255, 0.08)',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.75rem',
+                flexWrap: 'wrap',
+                pointerEvents: 'auto',
+                background: 'rgba(10, 15, 29, 0.72)',
+                backdropFilter: 'blur(12px)',
+                border: '1px solid rgba(148, 163, 184, 0.2)',
+                padding: '0.5rem 0.85rem',
+                borderRadius: '14px',
+                color: '#f8fafc',
               }}
             >
-              ← Exit
-            </a>
+              <a
+                href="/"
+                data-testid="back-button"
+                onClick={(e) => {
+                  e.preventDefault();
+                  onNavigate('/');
+                }}
+                style={{
+                  color: '#cbd5e1',
+                  textDecoration: 'none',
+                  fontSize: '0.85rem',
+                  fontWeight: 500,
+                  padding: '0.35rem 0.65rem',
+                  borderRadius: '8px',
+                  background: 'rgba(255, 255, 255, 0.08)',
+                }}
+              >
+                ← Exit
+              </a>
 
-            <div style={{ paddingRight: '0.4rem' }}>
-              <div style={{ fontSize: '0.95rem', fontWeight: 600 }}>
-                {currentMeta.title}
+              <div style={{ paddingRight: '0.4rem' }}>
+                <div style={{ fontSize: '0.95rem', fontWeight: 600 }}>
+                  {currentMeta.title}
+                </div>
+                <div style={{ fontSize: '0.72rem', color: '#94a3b8' }}>
+                  {currentMeta.subtitle}
+                </div>
               </div>
-              <div style={{ fontSize: '0.72rem', color: '#94a3b8' }}>
-                {currentMeta.subtitle}
-              </div>
-            </div>
 
-            {!isInRoom && (
-            <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
-              {spaceTabs.map((tab) => {
-                const isActive = activeSlug === tab.slug;
-                const isPendingTarget = Boolean(
-                  mapLoadProgress?.active &&
-                    mapLoadProgress.phase !== 'ready' &&
-                    mapLoadProgress.slug === tab.slug
-                );
-                return (
-                  <button
-                    key={tab.slug}
-                    type="button"
-                    data-testid={tab.testId}
-                    onClick={() => handleSwitchSpace(tab.slug)}
-                    style={{
-                      padding: '0.35rem 0.65rem',
-                      borderRadius: '8px',
-                      border: isPendingTarget
-                        ? `1px solid ${tab.color}`
-                        : isActive
-                          ? `1px solid ${tab.color}`
-                          : '1px solid transparent',
-                      background: isPendingTarget
-                        ? `${tab.color}48`
-                        : isActive
-                          ? `${tab.color}30`
-                          : 'rgba(255, 255, 255, 0.06)',
-                      color: isActive || isPendingTarget ? '#f8fafc' : '#cbd5e1',
-                      fontSize: '0.78rem',
-                      fontWeight: isActive || isPendingTarget ? 600 : 400,
-                      cursor: 'pointer',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '0.32rem',
-                    }}
-                  >
-                    <span>{tab.label}</span>
-                    {isPendingTarget && (
-                      <span
+              {!isInRoom && (
+                <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
+                  {spaceTabs.map((tab) => {
+                    const isActive = activeSlug === tab.slug;
+                    const isPendingTarget = Boolean(
+                      mapLoadProgress?.active &&
+                      mapLoadProgress.phase !== 'ready' &&
+                      mapLoadProgress.slug === tab.slug
+                    );
+                    return (
+                      <button
+                        key={tab.slug}
+                        type="button"
+                        data-testid={tab.testId}
+                        onClick={() => handleSwitchSpace(tab.slug)}
                         style={{
-                          fontSize: '0.68rem',
-                          fontWeight: 700,
-                          color: tab.color,
-                          fontVariantNumeric: 'tabular-nums',
+                          padding: '0.35rem 0.65rem',
+                          borderRadius: '8px',
+                          border: isPendingTarget
+                            ? `1px solid ${tab.color}`
+                            : isActive
+                              ? `1px solid ${tab.color}`
+                              : '1px solid transparent',
+                          background: isPendingTarget
+                            ? `${tab.color}48`
+                            : isActive
+                              ? `${tab.color}30`
+                              : 'rgba(255, 255, 255, 0.06)',
+                          color: isActive || isPendingTarget ? '#f8fafc' : '#cbd5e1',
+                          fontSize: '0.78rem',
+                          fontWeight: isActive || isPendingTarget ? 600 : 400,
+                          cursor: 'pointer',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '0.32rem',
                         }}
                       >
-                        {Math.round(mapLoadProgress?.percent ?? 0)}%
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
+                        <span>{tab.label}</span>
+                        {isPendingTarget && (
+                          <span
+                            style={{
+                              fontSize: '0.68rem',
+                              fontWeight: 700,
+                              color: tab.color,
+                              fontVariantNumeric: 'tabular-nums',
+                            }}
+                          >
+                            {Math.round(mapLoadProgress?.percent ?? 0)}%
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
-            )}
-          </div>
 
-          {/* Right: Spirit Room Entry, Creator Panel Trigger & User Session (hidden inside room so RoomOverlayHUD owns top-right) */}
-          {!isInRoom && (
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.6rem',
-              pointerEvents: 'auto',
-            }}
-          >
-            <button
-              type="button"
-              data-testid="open-spirit-room-btn"
-              onClick={handleOpenRoomLobby}
-              style={{
-                padding: '0.52rem 0.92rem',
-                borderRadius: '12px',
-                border: '1px solid rgba(56, 189, 248, 0.55)',
-                background: 'linear-gradient(135deg, rgba(14, 165, 233, 0.25), rgba(168, 85, 247, 0.22))',
-                backdropFilter: 'blur(12px)',
-                color: '#e0f2fe',
-                fontSize: '0.82rem',
-                fontWeight: 700,
-                cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.38rem',
-                boxShadow: '0 6px 20px rgba(14, 165, 233, 0.25)',
-              }}
-            >
-              <span>🐾</span>
-              <span>{roomDict.hud.joinRoomBtn}</span>
-            </button>
-
-            {audioSuspended && (
-              <button
-                type="button"
-                onClick={() => {
-                  audioMgrRef.current?.resume();
-                  setAudioSuspended(false);
-                }}
-                style={{
-                  padding: '0.5rem 0.85rem',
-                  borderRadius: '12px',
-                  border: '1px solid rgba(56, 189, 248, 0.6)',
-                  background: 'rgba(10, 15, 29, 0.86)',
-                  backdropFilter: 'blur(12px)',
-                  color: '#bae6fd',
-                  fontSize: '0.78rem',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  boxShadow: '0 4px 16px rgba(0, 0, 0, 0.35)',
-                }}
-              >
-                🔊 Bật âm thanh & nhạc học tập
-              </button>
-            )}
-
-            {user?.role === 'creator' && (
-              <button
-                type="button"
-                data-testid="creator-panel-btn"
-                onClick={() => setShowCreatorPanel((prev) => !prev)}
-                style={{
-                  padding: '0.55rem 0.9rem',
-                  borderRadius: '12px',
-                  border: '1px solid rgba(251, 191, 36, 0.45)',
-                  background: showCreatorPanel
-                    ? 'rgba(251, 191, 36, 0.25)'
-                    : 'rgba(10, 15, 29, 0.78)',
-                  backdropFilter: 'blur(12px)',
-                  color: '#fde68a',
-                  fontSize: '0.82rem',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                }}
-              >
-                Creator Settings
-              </button>
-            )}
-
-            {user ? (
+            {/* Right: Spirit Room Entry, Creator Panel Trigger & User Session (hidden inside room so RoomOverlayHUD owns top-right) */}
+            {!isInRoom && (
               <div
                 style={{
                   display: 'flex',
                   alignItems: 'center',
-                  gap: '0.5rem',
-                  background: 'rgba(10, 15, 29, 0.72)',
-                  backdropFilter: 'blur(12px)',
-                  border: '1px solid rgba(148, 163, 184, 0.2)',
-                  padding: '0.45rem 0.75rem',
-                  borderRadius: '12px',
-                  color: '#f8fafc',
-                  fontSize: '0.82rem',
+                  gap: '0.6rem',
+                  pointerEvents: 'auto',
                 }}
               >
-                <span>{user.username}</span>
-                <span
-                  style={{
-                    fontSize: '0.68rem',
-                    textTransform: 'uppercase',
-                    padding: '0.15rem 0.4rem',
-                    borderRadius: '6px',
-                    background:
-                      user.role === 'creator'
-                        ? 'rgba(251, 191, 36, 0.2)'
-                        : 'rgba(56, 189, 248, 0.2)',
-                    color: user.role === 'creator' ? '#fde68a' : '#bae6fd',
-                  }}
-                >
-                  {user.role}
-                </span>
                 <button
                   type="button"
-                  data-testid="logout-btn"
-                  onClick={() => logout()}
+                  data-testid="open-spirit-room-btn"
+                  onClick={handleOpenRoomLobby}
                   style={{
-                    background: 'rgba(255, 255, 255, 0.08)',
-                    border: 'none',
-                    color: '#cbd5e1',
-                    padding: '0.25rem 0.55rem',
-                    borderRadius: '6px',
-                    fontSize: '0.75rem',
+                    padding: '0.52rem 0.92rem',
+                    borderRadius: '12px',
+                    border: '1px solid rgba(56, 189, 248, 0.55)',
+                    background: 'linear-gradient(135deg, rgba(14, 165, 233, 0.25), rgba(168, 85, 247, 0.22))',
+                    backdropFilter: 'blur(12px)',
+                    color: '#e0f2fe',
+                    fontSize: '0.82rem',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.38rem',
+                    boxShadow: '0 6px 20px rgba(14, 165, 233, 0.25)',
+                  }}
+                >
+                  <span>🐾</span>
+                  <span>{roomDict.hud.joinRoomBtn}</span>
+                </button>
+
+                {audioSuspended && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      audioMgrRef.current?.resume();
+                      setAudioSuspended(false);
+                    }}
+                    style={{
+                      padding: '0.5rem 0.85rem',
+                      borderRadius: '12px',
+                      border: '1px solid rgba(56, 189, 248, 0.6)',
+                      background: 'rgba(10, 15, 29, 0.86)',
+                      backdropFilter: 'blur(12px)',
+                      color: '#bae6fd',
+                      fontSize: '0.78rem',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                      boxShadow: '0 4px 16px rgba(0, 0, 0, 0.35)',
+                    }}
+                  >
+                    🔊 Bật âm thanh & nhạc học tập
+                  </button>
+                )}
+
+                {user?.role === 'creator' && (
+                  <button
+                    type="button"
+                    data-testid="creator-panel-btn"
+                    onClick={() => setShowCreatorPanel((prev) => !prev)}
+                    style={{
+                      padding: '0.55rem 0.9rem',
+                      borderRadius: '12px',
+                      border: '1px solid rgba(251, 191, 36, 0.45)',
+                      background: showCreatorPanel
+                        ? 'rgba(251, 191, 36, 0.25)'
+                        : 'rgba(10, 15, 29, 0.78)',
+                      backdropFilter: 'blur(12px)',
+                      color: '#fde68a',
+                      fontSize: '0.82rem',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Creator Settings
+                  </button>
+                )}
+
+                {user ? (
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '0.5rem',
+                      background: 'rgba(10, 15, 29, 0.72)',
+                      backdropFilter: 'blur(12px)',
+                      border: '1px solid rgba(148, 163, 184, 0.2)',
+                      padding: '0.45rem 0.75rem',
+                      borderRadius: '12px',
+                      color: '#f8fafc',
+                      fontSize: '0.82rem',
+                    }}
+                  >
+                    <span>{user.username}</span>
+                    <span
+                      style={{
+                        fontSize: '0.68rem',
+                        textTransform: 'uppercase',
+                        padding: '0.15rem 0.4rem',
+                        borderRadius: '6px',
+                        background:
+                          user.role === 'creator'
+                            ? 'rgba(251, 191, 36, 0.2)'
+                            : 'rgba(56, 189, 248, 0.2)',
+                        color: user.role === 'creator' ? '#fde68a' : '#bae6fd',
+                      }}
+                    >
+                      {user.role}
+                    </span>
+                    <button
+                      type="button"
+                      data-testid="logout-btn"
+                      onClick={() => logout()}
+                      style={{
+                        background: 'rgba(255, 255, 255, 0.08)',
+                        border: 'none',
+                        color: '#cbd5e1',
+                        padding: '0.25rem 0.55rem',
+                        borderRadius: '6px',
+                        fontSize: '0.75rem',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Log out
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    data-testid="login-btn"
+                    onClick={() => setShowAuthModal(true)}
+                    style={{
+                      padding: '0.55rem 0.9rem',
+                      borderRadius: '12px',
+                      border: '1px solid rgba(148, 163, 184, 0.25)',
+                      background: 'rgba(10, 15, 29, 0.72)',
+                      backdropFilter: 'blur(12px)',
+                      color: '#f8fafc',
+                      fontSize: '0.82rem',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Log in
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Bottom Bar: Camera Mode HUD, Subtle Hint & Audio Loop Controls (hidden when inside Spirit Room to keep map clean) */}
+          {!isInRoom && (
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'flex-end',
+                gap: '1rem',
+                flexWrap: 'wrap',
+              }}
+            >
+              {/* Bottom-Left: Camera Mode Indicator, 360° Look & Pointer Lock */}
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.6rem',
+                  flexWrap: 'wrap',
+                  pointerEvents: 'auto',
+                  background: 'rgba(10, 15, 29, 0.75)',
+                  backdropFilter: 'blur(12px)',
+                  border: '1px solid rgba(148, 163, 184, 0.2)',
+                  padding: '0.55rem 0.85rem',
+                  borderRadius: '14px',
+                  color: '#f8fafc',
+                }}
+              >
+                <div>
+                  <div style={{ fontSize: '0.66rem', textTransform: 'uppercase', letterSpacing: '0.06em', color: '#94a3b8' }}>
+                    Navigation Mode
+                  </div>
+                  <div style={{ fontSize: '0.86rem', fontWeight: 600 }}>
+                    {cameraMode === 'auto_wander' ? 'Auto Wander' : 'First Person View'}
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  id="mode-toggle"
+                  data-testid="mode-toggle"
+                  onClick={handleToggleMode}
+                  style={{
+                    padding: '0.42rem 0.78rem',
+                    borderRadius: '10px',
+                    border: '1px solid rgba(251, 191, 36, 0.4)',
+                    background:
+                      cameraMode === 'auto_wander'
+                        ? 'rgba(251, 191, 36, 0.24)'
+                        : 'rgba(255, 255, 255, 0.08)',
+                    color: cameraMode === 'auto_wander' ? '#fde68a' : '#f8fafc',
+                    fontSize: '0.8rem',
+                    fontWeight: 600,
                     cursor: 'pointer',
                   }}
                 >
-                  Log out
+                  {cameraMode === 'auto_wander' ? 'Auto Wander: ON' : 'Auto Wander'}
                 </button>
-              </div>
-            ) : (
-              <button
-                type="button"
-                data-testid="login-btn"
-                onClick={() => setShowAuthModal(true)}
-                style={{
-                  padding: '0.55rem 0.9rem',
-                  borderRadius: '12px',
-                  border: '1px solid rgba(148, 163, 184, 0.25)',
-                  background: 'rgba(10, 15, 29, 0.72)',
-                  backdropFilter: 'blur(12px)',
-                  color: '#f8fafc',
-                  fontSize: '0.82rem',
-                  cursor: 'pointer',
-                }}
-              >
-                Log in
-              </button>
-            )}
-          </div>
-          )}
-        </div>
 
-        {/* Bottom Bar: Camera Mode HUD, Subtle Hint & Audio Loop Controls (hidden when inside Spirit Room to keep map clean) */}
-        {!isInRoom && (
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'flex-end',
-            gap: '1rem',
-            flexWrap: 'wrap',
-          }}
-        >
-          {/* Bottom-Left: Camera Mode Indicator, 360° Look & Pointer Lock */}
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.6rem',
-              flexWrap: 'wrap',
-              pointerEvents: 'auto',
-              background: 'rgba(10, 15, 29, 0.75)',
-              backdropFilter: 'blur(12px)',
-              border: '1px solid rgba(148, 163, 184, 0.2)',
-              padding: '0.55rem 0.85rem',
-              borderRadius: '14px',
-              color: '#f8fafc',
-            }}
-          >
-            <div>
-              <div style={{ fontSize: '0.66rem', textTransform: 'uppercase', letterSpacing: '0.06em', color: '#94a3b8' }}>
-                Navigation Mode
-              </div>
-              <div style={{ fontSize: '0.86rem', fontWeight: 600 }}>
-                {cameraMode === 'auto_wander' ? 'Auto Wander' : 'First Person View'}
-              </div>
-            </div>
-
-            <button
-              type="button"
-              id="mode-toggle"
-              data-testid="mode-toggle"
-              onClick={handleToggleMode}
-              style={{
-                padding: '0.42rem 0.78rem',
-                borderRadius: '10px',
-                border: '1px solid rgba(251, 191, 36, 0.4)',
-                background:
-                  cameraMode === 'auto_wander'
-                    ? 'rgba(251, 191, 36, 0.24)'
-                    : 'rgba(255, 255, 255, 0.08)',
-                color: cameraMode === 'auto_wander' ? '#fde68a' : '#f8fafc',
-                fontSize: '0.8rem',
-                fontWeight: 600,
-                cursor: 'pointer',
-              }}
-            >
-              {cameraMode === 'auto_wander' ? 'Auto Wander: ON' : 'Auto Wander'}
-            </button>
-
-            <button
-              type="button"
-              data-testid="cinematic-tour-btn"
-              onClick={handleToggleCinematicTour}
-              title="Cinematic Tour: du ngoạn mượt quanh các địa danh với khung hình điện ảnh 2.39:1"
-              style={{
-                padding: '0.42rem 0.78rem',
-                borderRadius: '10px',
-                border: isCinematicTour
-                  ? '1px solid rgba(244, 63, 94, 0.7)'
-                  : '1px solid rgba(148, 163, 184, 0.25)',
-                background: isCinematicTour
-                  ? 'rgba(244, 63, 94, 0.24)'
-                  : 'rgba(255, 255, 255, 0.06)',
-                color: isCinematicTour ? '#fecdd3' : '#e2e8f0',
-                fontSize: '0.78rem',
-                fontWeight: 600,
-                cursor: 'pointer',
-              }}
-            >
-              {isCinematicTour ? '🎬 Cinematic Tour: ON' : '🎬 Cinematic Tour'}
-            </button>
-
-            <button
-              type="button"
-              data-testid="look-360-btn"
-              onClick={handleToggleAutoPan}
-              title="Tự động xoay nhìn toàn cảnh 360° (hoặc kéo chuột / nhấn Q-E)"
-              style={{
-                padding: '0.42rem 0.72rem',
-                borderRadius: '10px',
-                border: isAutoPan360
-                  ? '1px solid rgba(56, 189, 248, 0.65)'
-                  : '1px solid rgba(148, 163, 184, 0.25)',
-                background: isAutoPan360
-                  ? 'rgba(56, 189, 248, 0.22)'
-                  : 'rgba(255, 255, 255, 0.06)',
-                color: isAutoPan360 ? '#bae6fd' : '#e2e8f0',
-                fontSize: '0.78rem',
-                fontWeight: 600,
-                cursor: 'pointer',
-              }}
-            >
-              {isAutoPan360 ? '🧭 360° Look: ON' : '🧭 360° Look'}
-            </button>
-
-            <button
-              type="button"
-              data-testid="pointer-lock-btn"
-              onClick={handleTogglePointerLock}
-              title="Khóa chuột để xoay tự do 360° không chạm mép màn hình (ESC để thoát)"
-              style={{
-                padding: '0.42rem 0.72rem',
-                borderRadius: '10px',
-                border: isPointerLocked
-                  ? '1px solid rgba(74, 222, 128, 0.6)'
-                  : '1px solid rgba(148, 163, 184, 0.25)',
-                background: isPointerLocked
-                  ? 'rgba(74, 222, 128, 0.2)'
-                  : 'rgba(255, 255, 255, 0.06)',
-                color: isPointerLocked ? '#bbf7d0' : '#cbd5e1',
-                fontSize: '0.76rem',
-                fontWeight: 500,
-                cursor: 'pointer',
-              }}
-            >
-              {isPointerLocked ? '🔓 Đang khóa 360° (ESC)' : '🔒 Khóa chuột 360°'}
-            </button>
-          </div>
-
-          {/* Bottom-Center Subtle Hint */}
-          <div
-            style={{
-              fontSize: '0.73rem',
-              color: 'rgba(226, 232, 240, 0.85)',
-              background: 'rgba(10, 15, 29, 0.5)',
-              backdropFilter: 'blur(8px)',
-              padding: '0.4rem 0.85rem',
-              borderRadius: '999px',
-              border: '1px solid rgba(148, 163, 184, 0.16)',
-            }}
-          >
-            {isPointerLocked
-              ? 'Đã khóa chuột 360° • Cuộn/+/- Zoom • Space/R nâng & C hạ góc máy • Nhấn ESC để thoát'
-              : cameraMode === 'auto_wander'
-                ? 'Kéo chuột nhìn 360° • Cuộn/+/- Zoom • Q/E xoay • Space/R nâng, C hạ góc máy • F: Full View'
-                : 'Kéo chuột xoay 360° • WASD đi • Cuộn/+/- Zoom • Space/R nâng, C hạ góc máy • Q/E xoay • F: Full View'}
-          </div>
-
-          {/* Bottom-Right: Audio Loop, Landmarks & Full View Controls */}
-          <div style={{ position: 'relative', pointerEvents: 'auto' }}>
-            {showLandmarkPopover && activePois.length >= 4 && (
-              <div
-                data-testid="landmark-library-popover"
-                style={{
-                  position: 'absolute',
-                  bottom: '3.6rem',
-                  right: 0,
-                  width: '340px',
-                  maxHeight: '64vh',
-                  overflowY: 'auto',
-                  background: 'rgba(10, 15, 29, 0.94)',
-                  backdropFilter: 'blur(16px)',
-                  border: '1px solid rgba(148, 163, 184, 0.25)',
-                  borderRadius: '16px',
-                  padding: '0.95rem',
-                  color: '#f8fafc',
-                  boxShadow: '0 20px 50px rgba(0, 0, 0, 0.6)',
-                  fontSize: '0.8rem',
-                }}
-              >
-                <div
+                <button
+                  type="button"
+                  data-testid="cinematic-tour-btn"
+                  onClick={handleToggleCinematicTour}
+                  title="Cinematic Tour: du ngoạn mượt quanh các địa danh với khung hình điện ảnh 2.39:1"
                   style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    marginBottom: '0.7rem',
-                    paddingBottom: '0.5rem',
-                    borderBottom: '1px solid rgba(148, 163, 184, 0.16)',
+                    padding: '0.42rem 0.78rem',
+                    borderRadius: '10px',
+                    border: isCinematicTour
+                      ? '1px solid rgba(244, 63, 94, 0.7)'
+                      : '1px solid rgba(148, 163, 184, 0.25)',
+                    background: isCinematicTour
+                      ? 'rgba(244, 63, 94, 0.24)'
+                      : 'rgba(255, 255, 255, 0.06)',
+                    color: isCinematicTour ? '#fecdd3' : '#e2e8f0',
+                    fontSize: '0.78rem',
+                    fontWeight: 600,
+                    cursor: 'pointer',
                   }}
                 >
-                  <div style={{ fontWeight: 700, color: '#fda4af', fontSize: '0.86rem' }}>
-                    📍 Danh thắng &amp; Địa danh ({activePois.length})
-                  </div>
-                  <button
-                    type="button"
-                    aria-label="Đóng danh sách địa danh"
-                    onClick={() => setShowLandmarkPopover(false)}
+                  {isCinematicTour ? '🎬 Cinematic Tour: ON' : '🎬 Cinematic Tour'}
+                </button>
+
+                <button
+                  type="button"
+                  data-testid="look-360-btn"
+                  onClick={handleToggleAutoPan}
+                  title="Tự động xoay nhìn toàn cảnh 360° (hoặc kéo chuột / nhấn Q-E)"
+                  style={{
+                    padding: '0.42rem 0.72rem',
+                    borderRadius: '10px',
+                    border: isAutoPan360
+                      ? '1px solid rgba(56, 189, 248, 0.65)'
+                      : '1px solid rgba(148, 163, 184, 0.25)',
+                    background: isAutoPan360
+                      ? 'rgba(56, 189, 248, 0.22)'
+                      : 'rgba(255, 255, 255, 0.06)',
+                    color: isAutoPan360 ? '#bae6fd' : '#e2e8f0',
+                    fontSize: '0.78rem',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {isAutoPan360 ? '🧭 360° Look: ON' : '🧭 360° Look'}
+                </button>
+
+                <button
+                  type="button"
+                  data-testid="pointer-lock-btn"
+                  onClick={handleTogglePointerLock}
+                  title="Khóa chuột để xoay tự do 360° không chạm mép màn hình (ESC để thoát)"
+                  style={{
+                    padding: '0.42rem 0.72rem',
+                    borderRadius: '10px',
+                    border: isPointerLocked
+                      ? '1px solid rgba(74, 222, 128, 0.6)'
+                      : '1px solid rgba(148, 163, 184, 0.25)',
+                    background: isPointerLocked
+                      ? 'rgba(74, 222, 128, 0.2)'
+                      : 'rgba(255, 255, 255, 0.06)',
+                    color: isPointerLocked ? '#bbf7d0' : '#cbd5e1',
+                    fontSize: '0.76rem',
+                    fontWeight: 500,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {isPointerLocked ? '🔓 Đang khóa 360° (ESC)' : '🔒 Khóa chuột 360°'}
+                </button>
+              </div>
+
+              {/* Bottom-Center Subtle Hint */}
+              <div
+                style={{
+                  fontSize: '0.73rem',
+                  color: 'rgba(226, 232, 240, 0.85)',
+                  background: 'rgba(10, 15, 29, 0.5)',
+                  backdropFilter: 'blur(8px)',
+                  padding: '0.4rem 0.85rem',
+                  borderRadius: '999px',
+                  border: '1px solid rgba(148, 163, 184, 0.16)',
+                }}
+              >
+                {isPointerLocked
+                  ? 'Đã khóa chuột 360° • Cuộn/+/- Zoom • Space/R nâng & C hạ góc máy • Nhấn ESC để thoát'
+                  : cameraMode === 'auto_wander'
+                    ? 'Kéo chuột nhìn 360° • Cuộn/+/- Zoom • Q/E xoay • Space/R nâng, C hạ góc máy • F: Full View'
+                    : 'Kéo chuột xoay 360° • WASD đi • Cuộn/+/- Zoom • Space/R nâng, C hạ góc máy • Q/E xoay • F: Full View'}
+              </div>
+
+              {/* Bottom-Right: Audio Loop, Landmarks & Full View Controls */}
+              <div style={{ position: 'relative', pointerEvents: 'auto' }}>
+                {showLandmarkPopover && activePois.length >= 4 && (
+                  <div
+                    data-testid="landmark-library-popover"
                     style={{
-                      background: 'transparent',
-                      border: 'none',
-                      color: '#94a3b8',
-                      fontSize: '1rem',
-                      cursor: 'pointer',
-                      lineHeight: 1,
+                      position: 'absolute',
+                      bottom: '3.6rem',
+                      right: 0,
+                      width: '340px',
+                      maxHeight: '64vh',
+                      overflowY: 'auto',
+                      background: 'rgba(10, 15, 29, 0.94)',
+                      backdropFilter: 'blur(16px)',
+                      border: '1px solid rgba(148, 163, 184, 0.25)',
+                      borderRadius: '16px',
+                      padding: '0.95rem',
+                      color: '#f8fafc',
+                      boxShadow: '0 20px 50px rgba(0, 0, 0, 0.6)',
+                      fontSize: '0.8rem',
                     }}
                   >
-                    ×
-                  </button>
-                </div>
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        marginBottom: '0.7rem',
+                        paddingBottom: '0.5rem',
+                        borderBottom: '1px solid rgba(148, 163, 184, 0.16)',
+                      }}
+                    >
+                      <div style={{ fontWeight: 700, color: '#fda4af', fontSize: '0.86rem' }}>
+                        📍 Danh thắng &amp; Địa danh ({activePois.length})
+                      </div>
+                      <button
+                        type="button"
+                        aria-label="Đóng danh sách địa danh"
+                        onClick={() => setShowLandmarkPopover(false)}
+                        style={{
+                          background: 'transparent',
+                          border: 'none',
+                          color: '#94a3b8',
+                          fontSize: '1rem',
+                          cursor: 'pointer',
+                          lineHeight: 1,
+                        }}
+                      >
+                        ×
+                      </button>
+                    </div>
 
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-                  {poiSections.map((section) => (
-                    <div key={section.region ?? 'all-pois'}>
-                      {section.region && (
-                        <div
-                          style={{
-                            fontSize: '0.68rem',
-                            fontWeight: 700,
-                            textTransform: 'uppercase',
-                            letterSpacing: '0.07em',
-                            color: '#94a3b8',
-                            marginBottom: '0.35rem',
-                          }}
-                        >
-                          {section.region} ({section.items.length})
-                        </div>
-                      )}
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
-                        {section.items.map(({ poi, index }) => {
-                          const isSelected = selectedPoiIndex === index;
-                          return (
-                            <button
-                              key={`${index}-${poi.name}`}
-                              type="button"
-                              data-testid={`landmark-poi-${index}`}
-                              onClick={() => handleSelectLandmark(poi, index)}
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                      {poiSections.map((section) => (
+                        <div key={section.region ?? 'all-pois'}>
+                          {section.region && (
+                            <div
                               style={{
-                                textAlign: 'left',
-                                width: '100%',
-                                padding: '0.5rem 0.65rem',
-                                borderRadius: '10px',
-                                border: isSelected
-                                  ? `1px solid ${currentMeta.accent}`
-                                  : '1px solid rgba(148, 163, 184, 0.16)',
-                                background: isSelected
-                                  ? 'rgba(244, 63, 94, 0.18)'
-                                  : 'rgba(255, 255, 255, 0.04)',
-                                color: '#f8fafc',
-                                cursor: 'pointer',
-                                transition: 'background 0.15s ease, border-color 0.15s ease',
+                                fontSize: '0.68rem',
+                                fontWeight: 700,
+                                textTransform: 'uppercase',
+                                letterSpacing: '0.07em',
+                                color: '#94a3b8',
+                                marginBottom: '0.35rem',
                               }}
                             >
-                              <div
-                                style={{
-                                  display: 'flex',
-                                  justifyContent: 'space-between',
-                                  alignItems: 'center',
-                                  gap: '0.4rem',
-                                  fontWeight: isSelected ? 700 : 600,
-                                  fontSize: '0.8rem',
-                                  color: isSelected ? '#fda4af' : '#f8fafc',
-                                }}
-                              >
-                                <span>
-                                  {index + 1}. {poi.name}
-                                </span>
-                                <span style={{ fontSize: '0.67rem', color: '#94a3b8', flexShrink: 0 }}>
-                                  Di chuyển →
-                                </span>
-                              </div>
+                              {section.region} ({section.items.length})
+                            </div>
+                          )}
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                            {section.items.map(({ poi, index }) => {
+                              const isSelected = selectedPoiIndex === index;
+                              return (
+                                <button
+                                  key={`${index}-${poi.name}`}
+                                  type="button"
+                                  data-testid={`landmark-poi-${index}`}
+                                  onClick={() => handleSelectLandmark(poi, index)}
+                                  style={{
+                                    textAlign: 'left',
+                                    width: '100%',
+                                    padding: '0.5rem 0.65rem',
+                                    borderRadius: '10px',
+                                    border: isSelected
+                                      ? `1px solid ${currentMeta.accent}`
+                                      : '1px solid rgba(148, 163, 184, 0.16)',
+                                    background: isSelected
+                                      ? 'rgba(244, 63, 94, 0.18)'
+                                      : 'rgba(255, 255, 255, 0.04)',
+                                    color: '#f8fafc',
+                                    cursor: 'pointer',
+                                    transition: 'background 0.15s ease, border-color 0.15s ease',
+                                  }}
+                                >
+                                  <div
+                                    style={{
+                                      display: 'flex',
+                                      justifyContent: 'space-between',
+                                      alignItems: 'center',
+                                      gap: '0.4rem',
+                                      fontWeight: isSelected ? 700 : 600,
+                                      fontSize: '0.8rem',
+                                      color: isSelected ? '#fda4af' : '#f8fafc',
+                                    }}
+                                  >
+                                    <span>
+                                      {index + 1}. {poi.name}
+                                    </span>
+                                    <span style={{ fontSize: '0.67rem', color: '#94a3b8', flexShrink: 0 }}>
+                                      Di chuyển →
+                                    </span>
+                                  </div>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {showAtmospherePopover && (
+                  <div
+                    data-testid="atmosphere-popover"
+                    style={{
+                      position: 'absolute',
+                      bottom: '3.6rem',
+                      right: 0,
+                      width: '296px',
+                      background: 'rgba(10, 15, 29, 0.94)',
+                      backdropFilter: 'blur(16px)',
+                      border: '1px solid rgba(148, 163, 184, 0.25)',
+                      borderRadius: '16px',
+                      padding: '0.9rem',
+                      color: '#f8fafc',
+                      boxShadow: '0 20px 50px rgba(0, 0, 0, 0.6)',
+                      fontSize: '0.78rem',
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        marginBottom: '0.65rem',
+                        paddingBottom: '0.45rem',
+                        borderBottom: '1px solid rgba(148, 163, 184, 0.16)',
+                      }}
+                    >
+                      <div style={{ fontWeight: 700, color: '#bae6fd', fontSize: '0.84rem' }}>
+                        🌤️ Thời gian &amp; Thời tiết
+                      </div>
+                      <button
+                        type="button"
+                        aria-label="Đóng bảng không khí"
+                        onClick={() => setShowAtmospherePopover(false)}
+                        style={{
+                          background: 'transparent',
+                          border: 'none',
+                          color: '#94a3b8',
+                          fontSize: '1rem',
+                          cursor: 'pointer',
+                          lineHeight: 1,
+                        }}
+                      >
+                        ×
+                      </button>
+                    </div>
+
+                    <div style={{ marginBottom: '0.75rem' }}>
+                      <div
+                        style={{
+                          fontSize: '0.68rem',
+                          fontWeight: 700,
+                          textTransform: 'uppercase',
+                          letterSpacing: '0.06em',
+                          color: '#94a3b8',
+                          marginBottom: '0.35rem',
+                        }}
+                      >
+                        Thời gian
+                      </div>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.35rem' }}>
+                        {ATMOSPHERE_TIME_PRESETS.map((preset) => {
+                          const active = Math.abs(atmosphereTime - preset.hour) < 0.1;
+                          return (
+                            <button
+                              key={preset.id}
+                              type="button"
+                              data-testid={`atmosphere-time-${preset.id}`}
+                              onClick={() => handleSelectTimePreset(preset.hour)}
+                              style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '0.35rem',
+                                padding: '0.42rem 0.55rem',
+                                borderRadius: '9px',
+                                border: active
+                                  ? '1px solid rgba(251, 191, 36, 0.65)'
+                                  : '1px solid rgba(148, 163, 184, 0.18)',
+                                background: active
+                                  ? 'rgba(251, 191, 36, 0.2)'
+                                  : 'rgba(255, 255, 255, 0.04)',
+                                color: active ? '#fde68a' : '#e2e8f0',
+                                fontSize: '0.74rem',
+                                fontWeight: active ? 600 : 500,
+                                cursor: 'pointer',
+                              }}
+                            >
+                              <span>{preset.icon}</span>
+                              <span>{preset.label}</span>
                             </button>
                           );
                         })}
                       </div>
                     </div>
-                  ))}
-                </div>
-              </div>
-            )}
 
-            {showAtmospherePopover && (
-              <div
-                data-testid="atmosphere-popover"
-                style={{
-                  position: 'absolute',
-                  bottom: '3.6rem',
-                  right: 0,
-                  width: '296px',
-                  background: 'rgba(10, 15, 29, 0.94)',
-                  backdropFilter: 'blur(16px)',
-                  border: '1px solid rgba(148, 163, 184, 0.25)',
-                  borderRadius: '16px',
-                  padding: '0.9rem',
-                  color: '#f8fafc',
-                  boxShadow: '0 20px 50px rgba(0, 0, 0, 0.6)',
-                  fontSize: '0.78rem',
-                }}
-              >
+                    <div>
+                      <div
+                        style={{
+                          fontSize: '0.68rem',
+                          fontWeight: 700,
+                          textTransform: 'uppercase',
+                          letterSpacing: '0.06em',
+                          color: '#94a3b8',
+                          marginBottom: '0.35rem',
+                        }}
+                      >
+                        Thời tiết
+                      </div>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.35rem' }}>
+                        {ATMOSPHERE_WEATHER_PRESETS.map((preset) => {
+                          const active = atmosphereWeather === preset.id;
+                          return (
+                            <button
+                              key={preset.id}
+                              type="button"
+                              data-testid={`atmosphere-weather-${preset.id}`}
+                              onClick={() => handleSelectWeatherPreset(preset.id)}
+                              style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '0.35rem',
+                                padding: '0.42rem 0.55rem',
+                                borderRadius: '9px',
+                                border: active
+                                  ? '1px solid rgba(56, 189, 248, 0.65)'
+                                  : '1px solid rgba(148, 163, 184, 0.18)',
+                                background: active
+                                  ? 'rgba(56, 189, 248, 0.2)'
+                                  : 'rgba(255, 255, 255, 0.04)',
+                                color: active ? '#bae6fd' : '#e2e8f0',
+                                fontSize: '0.74rem',
+                                fontWeight: active ? 600 : 500,
+                                cursor: 'pointer',
+                              }}
+                            >
+                              <span>{preset.icon}</span>
+                              <span>{preset.label}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div>
+                      <div
+                        style={{
+                          fontSize: '0.68rem',
+                          fontWeight: 700,
+                          textTransform: 'uppercase',
+                          letterSpacing: '0.06em',
+                          color: '#94a3b8',
+                          marginBottom: '0.35rem',
+                        }}
+                      >
+                        Chất lượng đồ họa
+                      </div>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.35rem' }}>
+                        {QUALITY_TIER_OPTIONS.map((opt) => {
+                          const active = qualityTier === opt.id;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              data-testid={`quality-tier-${opt.id}`}
+                              onClick={() => handleSelectQualityTier(opt.id)}
+                              style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                padding: '0.4rem 0.55rem',
+                                borderRadius: '9px',
+                                border: active
+                                  ? '1px solid rgba(52, 211, 153, 0.7)'
+                                  : '1px solid rgba(148, 163, 184, 0.18)',
+                                background: active
+                                  ? 'rgba(52, 211, 153, 0.2)'
+                                  : 'rgba(255, 255, 255, 0.04)',
+                                color: active ? '#a7f3d0' : '#e2e8f0',
+                                fontSize: '0.74rem',
+                                fontWeight: active ? 600 : 500,
+                                cursor: 'pointer',
+                              }}
+                            >
+                              <span>{opt.label}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
                 <div
                   style={{
                     display: 'flex',
-                    justifyContent: 'space-between',
                     alignItems: 'center',
-                    marginBottom: '0.65rem',
-                    paddingBottom: '0.45rem',
-                    borderBottom: '1px solid rgba(148, 163, 184, 0.16)',
+                    gap: '0.65rem',
+                    background: 'rgba(10, 15, 29, 0.75)',
+                    backdropFilter: 'blur(12px)',
+                    border: '1px solid rgba(148, 163, 184, 0.2)',
+                    padding: '0.6rem 0.9rem',
+                    borderRadius: '14px',
+                    color: '#f8fafc',
                   }}
                 >
-                  <div style={{ fontWeight: 700, color: '#bae6fd', fontSize: '0.84rem' }}>
-                    🌤️ Thời gian &amp; Thời tiết
-                  </div>
                   <button
                     type="button"
-                    aria-label="Đóng bảng không khí"
-                    onClick={() => setShowAtmospherePopover(false)}
+                    id="mute-btn"
+                    data-testid="mute-btn"
+                    onClick={handleToggleMute}
                     style={{
-                      background: 'transparent',
-                      border: 'none',
-                      color: '#94a3b8',
-                      fontSize: '1rem',
+                      padding: '0.4rem 0.75rem',
+                      borderRadius: '8px',
+                      border: '1px solid rgba(148, 163, 184, 0.25)',
+                      background: isMuted ? 'rgba(239, 68, 68, 0.2)' : 'rgba(255, 255, 255, 0.08)',
+                      color: isMuted ? '#fca5a5' : '#f8fafc',
+                      fontSize: '0.82rem',
+                      fontWeight: 500,
                       cursor: 'pointer',
-                      lineHeight: 1,
                     }}
                   >
-                    ×
+                    {isMuted ? 'Unmute' : 'Mute'}
+                  </button>
+
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                    <label htmlFor="volume-slider" style={{ fontSize: '0.75rem', color: '#94a3b8' }}>
+                      Vol
+                    </label>
+                    <input
+                      id="volume-slider"
+                      name="volume"
+                      data-testid="volume-slider"
+                      type="range"
+                      min="0"
+                      max="1"
+                      step="0.01"
+                      value={volume}
+                      onChange={handleVolumeChange}
+                      style={{ width: '85px', cursor: 'pointer' }}
+                    />
+                  </div>
+
+                  <button
+                    type="button"
+                    data-testid="loop-btn"
+                    onClick={handleToggleLoop}
+                    title="Bật/tắt phát lặp vô tận (Loop nhạc nền)"
+                    style={{
+                      padding: '0.35rem 0.65rem',
+                      borderRadius: '8px',
+                      border: isLooping
+                        ? '1px solid rgba(74, 222, 128, 0.55)'
+                        : '1px solid rgba(148, 163, 184, 0.25)',
+                      background: isLooping
+                        ? 'rgba(74, 222, 128, 0.18)'
+                        : 'rgba(255, 255, 255, 0.06)',
+                      color: isLooping ? '#bbf7d0' : '#94a3b8',
+                      fontSize: '0.75rem',
+                      fontWeight: 600,
+                      whiteSpace: 'nowrap',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {isLooping ? '🔁 Loop: ON' : '🔁 Loop: OFF'}
+                  </button>
+
+                  <button
+                    type="button"
+                    data-testid="atmosphere-btn"
+                    onClick={() => {
+                      audioMgrRef.current?.resume();
+                      setShowLandmarkPopover(false);
+                      setShowSettingsPopover(false);
+                      setShowAtmospherePopover((prev) => !prev);
+                    }}
+                    title="Chọn thời gian & thời tiết (Bình minh / Ban ngày / Hoàng hôn / Đêm)"
+                    style={{
+                      padding: '0.35rem 0.65rem',
+                      borderRadius: '8px',
+                      border:
+                        showAtmospherePopover || atmosphereTime !== 13 || atmosphereWeather !== 'clear'
+                          ? '1px solid rgba(56, 189, 248, 0.6)'
+                          : '1px solid rgba(148, 163, 184, 0.2)',
+                      background:
+                        showAtmospherePopover || atmosphereTime !== 13 || atmosphereWeather !== 'clear'
+                          ? 'rgba(56, 189, 248, 0.18)'
+                          : 'rgba(255, 255, 255, 0.06)',
+                      color:
+                        showAtmospherePopover || atmosphereTime !== 13 || atmosphereWeather !== 'clear'
+                          ? '#bae6fd'
+                          : '#e2e8f0',
+                      fontSize: '0.75rem',
+                      fontWeight: 600,
+                      whiteSpace: 'nowrap',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    🌤️ Không khí
+                  </button>
+
+                  {activePois.length >= 4 && (
+                    <button
+                      type="button"
+                      data-testid="landmark-picker-btn"
+                      onClick={() => {
+                        setShowAtmospherePopover(false);
+                        setShowSettingsPopover(false);
+                        setShowLandmarkPopover((prev) => !prev);
+                      }}
+                      title="Chọn địa danh tham quan ngay"
+                      style={{
+                        padding: '0.35rem 0.65rem',
+                        borderRadius: '8px',
+                        border:
+                          showLandmarkPopover || selectedPoiIndex !== null
+                            ? `1px solid ${currentMeta.accent}`
+                            : '1px solid rgba(148,163,184,0.2)',
+                        background:
+                          showLandmarkPopover || selectedPoiIndex !== null
+                            ? 'rgba(244, 63, 94, 0.18)'
+                            : 'rgba(255,255,255,0.06)',
+                        color: selectedPoiIndex !== null ? '#fda4af' : '#e2e8f0',
+                        fontSize: '0.75rem',
+                        fontWeight: 600,
+                        whiteSpace: 'nowrap',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {activePois.length >= 30 ? `📍 ${activePois.length} Địa Danh` : '📍 Địa danh'}
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    data-testid="viewer-settings-btn"
+                    onClick={() => {
+                      setShowAtmospherePopover(false);
+                      setShowLandmarkPopover(false);
+                      setShowSettingsPopover((prev) => !prev);
+                    }}
+                    title="Cài đặt tốc độ camera, độ nhạy chuột, tốc độ pet & tự dạo chơi"
+                    style={{
+                      padding: '0.35rem 0.65rem',
+                      borderRadius: '8px',
+                      border: showSettingsPopover
+                        ? '1px solid rgba(56, 189, 248, 0.7)'
+                        : '1px solid rgba(148, 163, 184, 0.25)',
+                      background: showSettingsPopover
+                        ? 'rgba(56, 189, 248, 0.2)'
+                        : 'rgba(255, 255, 255, 0.06)',
+                      color: showSettingsPopover ? '#bae6fd' : '#e2e8f0',
+                      fontSize: '0.75rem',
+                      fontWeight: 600,
+                      whiteSpace: 'nowrap',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    ⚙️ Cài đặt
+                  </button>
+
+                  <button
+                    type="button"
+                    data-testid="full-view-btn"
+                    onClick={handleToggleFullView}
+                    title="Xem toàn màn hình kiểu YouTube không chữ & nút đè lên (Phím F hoặc nhấp đúp chuột, Esc để thoát)"
+                    aria-label="Full View (YouTube clean fullscreen mode)"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '0.35rem',
+                      padding: '0.35rem 0.65rem',
+                      borderRadius: '8px',
+                      border: '1px solid rgba(148, 163, 184, 0.25)',
+                      background: 'rgba(255, 255, 255, 0.08)',
+                      color: '#f8fafc',
+                      fontSize: '0.75rem',
+                      fontWeight: 600,
+                      whiteSpace: 'nowrap',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M8 3H5a2 2 0 0 0-2 2v3" />
+                      <path d="M16 3h3a2 2 0 0 1 2 2v3" />
+                      <path d="M8 21H5a2 2 0 0 1-2-2v-3" />
+                      <path d="M16 21h3a2 2 0 0 0 2-2v-3" />
+                    </svg>
+                    <span>Full View</span>
                   </button>
                 </div>
-
-                <div style={{ marginBottom: '0.75rem' }}>
-                  <div
-                    style={{
-                      fontSize: '0.68rem',
-                      fontWeight: 700,
-                      textTransform: 'uppercase',
-                      letterSpacing: '0.06em',
-                      color: '#94a3b8',
-                      marginBottom: '0.35rem',
-                    }}
-                  >
-                    Thời gian
-                  </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.35rem' }}>
-                    {ATMOSPHERE_TIME_PRESETS.map((preset) => {
-                      const active = Math.abs(atmosphereTime - preset.hour) < 0.1;
-                      return (
-                        <button
-                          key={preset.id}
-                          type="button"
-                          data-testid={`atmosphere-time-${preset.id}`}
-                          onClick={() => handleSelectTimePreset(preset.hour)}
-                          style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '0.35rem',
-                            padding: '0.42rem 0.55rem',
-                            borderRadius: '9px',
-                            border: active
-                              ? '1px solid rgba(251, 191, 36, 0.65)'
-                              : '1px solid rgba(148, 163, 184, 0.18)',
-                            background: active
-                              ? 'rgba(251, 191, 36, 0.2)'
-                              : 'rgba(255, 255, 255, 0.04)',
-                            color: active ? '#fde68a' : '#e2e8f0',
-                            fontSize: '0.74rem',
-                            fontWeight: active ? 600 : 500,
-                            cursor: 'pointer',
-                          }}
-                        >
-                          <span>{preset.icon}</span>
-                          <span>{preset.label}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <div>
-                  <div
-                    style={{
-                      fontSize: '0.68rem',
-                      fontWeight: 700,
-                      textTransform: 'uppercase',
-                      letterSpacing: '0.06em',
-                      color: '#94a3b8',
-                      marginBottom: '0.35rem',
-                    }}
-                  >
-                    Thời tiết
-                  </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.35rem' }}>
-                    {ATMOSPHERE_WEATHER_PRESETS.map((preset) => {
-                      const active = atmosphereWeather === preset.id;
-                      return (
-                        <button
-                          key={preset.id}
-                          type="button"
-                          data-testid={`atmosphere-weather-${preset.id}`}
-                          onClick={() => handleSelectWeatherPreset(preset.id)}
-                          style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '0.35rem',
-                            padding: '0.42rem 0.55rem',
-                            borderRadius: '9px',
-                            border: active
-                              ? '1px solid rgba(56, 189, 248, 0.65)'
-                              : '1px solid rgba(148, 163, 184, 0.18)',
-                            background: active
-                              ? 'rgba(56, 189, 248, 0.2)'
-                              : 'rgba(255, 255, 255, 0.04)',
-                            color: active ? '#bae6fd' : '#e2e8f0',
-                            fontSize: '0.74rem',
-                            fontWeight: active ? 600 : 500,
-                            cursor: 'pointer',
-                          }}
-                        >
-                          <span>{preset.icon}</span>
-                          <span>{preset.label}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <div>
-                  <div
-                    style={{
-                      fontSize: '0.68rem',
-                      fontWeight: 700,
-                      textTransform: 'uppercase',
-                      letterSpacing: '0.06em',
-                      color: '#94a3b8',
-                      marginBottom: '0.35rem',
-                    }}
-                  >
-                    Chất lượng đồ họa
-                  </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.35rem' }}>
-                    {QUALITY_TIER_OPTIONS.map((opt) => {
-                      const active = qualityTier === opt.id;
-                      return (
-                        <button
-                          key={opt.id}
-                          type="button"
-                          data-testid={`quality-tier-${opt.id}`}
-                          onClick={() => handleSelectQualityTier(opt.id)}
-                          style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            padding: '0.4rem 0.55rem',
-                            borderRadius: '9px',
-                            border: active
-                              ? '1px solid rgba(52, 211, 153, 0.7)'
-                              : '1px solid rgba(148, 163, 184, 0.18)',
-                            background: active
-                              ? 'rgba(52, 211, 153, 0.2)'
-                              : 'rgba(255, 255, 255, 0.04)',
-                            color: active ? '#a7f3d0' : '#e2e8f0',
-                            fontSize: '0.74rem',
-                            fontWeight: active ? 600 : 500,
-                            cursor: 'pointer',
-                          }}
-                        >
-                          <span>{opt.label}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
               </div>
-            )}
+            </div>
+          )}
 
+          {/* Middle-Right: Camera Elevation Controls (Nâng / Hạ góc máy) & Long-Hold Speed Boost Indicator */}
+          {!isInRoom && (
             <div
+              data-testid="camera-elevation-controls"
               style={{
+                position: 'fixed',
+                right: '1.4rem',
+                top: '50%',
+                transform: 'translateY(-50%)',
                 display: 'flex',
+                flexDirection: 'column',
                 alignItems: 'center',
-                gap: '0.65rem',
-                background: 'rgba(10, 15, 29, 0.75)',
+                gap: '0.35rem',
+                pointerEvents: 'auto',
+                touchAction: 'none',
+                background: 'rgba(10, 15, 29, 0.78)',
                 backdropFilter: 'blur(12px)',
-                border: '1px solid rgba(148, 163, 184, 0.2)',
-                padding: '0.6rem 0.9rem',
+                border: '1px solid rgba(148, 163, 184, 0.22)',
+                padding: '0.55rem 0.5rem',
                 borderRadius: '14px',
                 color: '#f8fafc',
+                boxShadow: '0 12px 32px rgba(0, 0, 0, 0.38)',
               }}
             >
-              <button
-                type="button"
-                id="mute-btn"
-                data-testid="mute-btn"
-                onClick={handleToggleMute}
+              <div
                 style={{
-                  padding: '0.4rem 0.75rem',
-                  borderRadius: '8px',
-                  border: '1px solid rgba(148, 163, 184, 0.25)',
-                  background: isMuted ? 'rgba(239, 68, 68, 0.2)' : 'rgba(255, 255, 255, 0.08)',
-                  color: isMuted ? '#fca5a5' : '#f8fafc',
-                  fontSize: '0.82rem',
-                  fontWeight: 500,
-                  cursor: 'pointer',
+                  fontSize: '0.6rem',
+                  fontWeight: 700,
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.07em',
+                  color: '#94a3b8',
                 }}
               >
-                {isMuted ? 'Unmute' : 'Mute'}
-              </button>
-
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                <label htmlFor="volume-slider" style={{ fontSize: '0.75rem', color: '#94a3b8' }}>
-                  Vol
-                </label>
-                <input
-                  id="volume-slider"
-                  name="volume"
-                  data-testid="volume-slider"
-                  type="range"
-                  min="0"
-                  max="1"
-                  step="0.01"
-                  value={volume}
-                  onChange={handleVolumeChange}
-                  style={{ width: '85px', cursor: 'pointer' }}
-                />
+                Góc máy
               </div>
 
               <button
                 type="button"
-                data-testid="loop-btn"
-                onClick={handleToggleLoop}
-                title="Bật/tắt phát lặp vô tận (Loop nhạc nền)"
+                data-testid="camera-elevate-up"
+                aria-label="Nâng góc máy"
+                title="Giữ để nâng góc máy lên cao — giữ lâu tăng tốc (Space / R / PageUp)"
+                onPointerDown={(e) => handleElevateStart(1, e)}
+                onPointerUp={handleElevateStop}
+                onPointerCancel={handleElevateStop}
+                onLostPointerCapture={handleElevateStop}
+                onContextMenu={(e) => e.preventDefault()}
                 style={{
-                  padding: '0.35rem 0.65rem',
-                  borderRadius: '8px',
-                  border: isLooping
-                    ? '1px solid rgba(74, 222, 128, 0.55)'
-                    : '1px solid rgba(148, 163, 184, 0.25)',
-                  background: isLooping
-                    ? 'rgba(74, 222, 128, 0.18)'
-                    : 'rgba(255, 255, 255, 0.06)',
-                  color: isLooping ? '#bbf7d0' : '#94a3b8',
-                  fontSize: '0.75rem',
+                  width: '54px',
+                  padding: '0.45rem 0.25rem',
+                  borderRadius: '10px',
+                  border:
+                    activeElevateDir === 1
+                      ? '1px solid rgba(56, 189, 248, 0.85)'
+                      : '1px solid rgba(148, 163, 184, 0.24)',
+                  background:
+                    activeElevateDir === 1
+                      ? 'rgba(56, 189, 248, 0.28)'
+                      : 'rgba(255, 255, 255, 0.08)',
+                  color: activeElevateDir === 1 ? '#bae6fd' : '#f8fafc',
+                  fontSize: '0.72rem',
                   fontWeight: 600,
-                  whiteSpace: 'nowrap',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  gap: '0.1rem',
                   cursor: 'pointer',
+                  userSelect: 'none',
                 }}
               >
-                {isLooping ? '🔁 Loop: ON' : '🔁 Loop: OFF'}
+                <span style={{ fontSize: '0.85rem', lineHeight: 1 }}>▲</span>
+                <span>Nâng</span>
               </button>
 
               <button
                 type="button"
-                data-testid="atmosphere-btn"
-                onClick={() => {
-                  audioMgrRef.current?.resume();
-                  setShowLandmarkPopover(false);
-                  setShowSettingsPopover(false);
-                  setShowAtmospherePopover((prev) => !prev);
-                }}
-                title="Chọn thời gian & thời tiết (Bình minh / Ban ngày / Hoàng hôn / Đêm)"
+                data-testid="camera-elevation-reset"
+                title="Nhấn để đưa góc máy về độ cao mặc định"
+                onClick={handleResetElevation}
                 style={{
-                  padding: '0.35rem 0.65rem',
-                  borderRadius: '8px',
+                  width: '54px',
+                  padding: '0.22rem 0.2rem',
+                  borderRadius: '7px',
+                  border: '1px solid rgba(148, 163, 184, 0.16)',
+                  background: 'rgba(255, 255, 255, 0.04)',
+                  color: Math.abs(elevationOffsetMeters) < 0.2 ? '#94a3b8' : '#fde68a',
+                  fontSize: '0.66rem',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {Math.abs(elevationOffsetMeters) < 0.2
+                  ? 'Mặt đất'
+                  : `${elevationOffsetMeters > 0 ? '+' : ''}${Math.round(elevationOffsetMeters)}m`}
+              </button>
+
+              <button
+                type="button"
+                data-testid="camera-elevate-down"
+                aria-label="Hạ góc máy"
+                title="Giữ để hạ góc máy xuống thấp — giữ lâu tăng tốc (C / PageDown)"
+                onPointerDown={(e) => handleElevateStart(-1, e)}
+                onPointerUp={handleElevateStop}
+                onPointerCancel={handleElevateStop}
+                onLostPointerCapture={handleElevateStop}
+                onContextMenu={(e) => e.preventDefault()}
+                style={{
+                  width: '54px',
+                  padding: '0.45rem 0.25rem',
+                  borderRadius: '10px',
                   border:
-                    showAtmospherePopover || atmosphereTime !== 13 || atmosphereWeather !== 'clear'
+                    showAtmospherePopover ||
+                    atmosphereTime !== getDefaultAtmosphereHour(activeSlug) ||
+                    atmosphereWeather !== 'clear'
                       ? '1px solid rgba(56, 189, 248, 0.6)'
                       : '1px solid rgba(148, 163, 184, 0.2)',
                   background:
-                    showAtmospherePopover || atmosphereTime !== 13 || atmosphereWeather !== 'clear'
+                    showAtmospherePopover ||
+                    atmosphereTime !== getDefaultAtmosphereHour(activeSlug) ||
+                    atmosphereWeather !== 'clear'
                       ? 'rgba(56, 189, 248, 0.18)'
                       : 'rgba(255, 255, 255, 0.06)',
                   color:
-                    showAtmospherePopover || atmosphereTime !== 13 || atmosphereWeather !== 'clear'
+                    showAtmospherePopover ||
+                    atmosphereTime !== getDefaultAtmosphereHour(activeSlug) ||
+                    atmosphereWeather !== 'clear'
                       ? '#bae6fd'
                       : '#e2e8f0',
                   fontSize: '0.75rem',
                   fontWeight: 600,
-                  whiteSpace: 'nowrap',
-                  cursor: 'pointer',
-                }}
-              >
-                🌤️ Không khí
-              </button>
-
-              {activePois.length >= 4 && (
-                <button
-                  type="button"
-                  data-testid="landmark-picker-btn"
-                  onClick={() => {
-                    setShowAtmospherePopover(false);
-                    setShowSettingsPopover(false);
-                    setShowLandmarkPopover((prev) => !prev);
-                  }}
-                  title="Chọn địa danh tham quan ngay"
-                  style={{
-                    padding: '0.35rem 0.65rem',
-                    borderRadius: '8px',
-                    border:
-                      showLandmarkPopover || selectedPoiIndex !== null
-                        ? `1px solid ${currentMeta.accent}`
-                        : '1px solid rgba(148,163,184,0.2)',
-                    background:
-                      showLandmarkPopover || selectedPoiIndex !== null
-                        ? 'rgba(244, 63, 94, 0.18)'
-                        : 'rgba(255,255,255,0.06)',
-                    color: selectedPoiIndex !== null ? '#fda4af' : '#e2e8f0',
-                    fontSize: '0.75rem',
-                    fontWeight: 600,
-                    whiteSpace: 'nowrap',
-                    cursor: 'pointer',
-                  }}
-                >
-                  {activePois.length >= 30 ? `📍 ${activePois.length} Địa Danh` : '📍 Địa danh'}
-                </button>
-              )}
-
-              <button
-                type="button"
-                data-testid="viewer-settings-btn"
-                onClick={() => {
-                  setShowAtmospherePopover(false);
-                  setShowLandmarkPopover(false);
-                  setShowSettingsPopover((prev) => !prev);
-                }}
-                title="Cài đặt tốc độ camera, độ nhạy chuột, tốc độ pet & tự dạo chơi"
-                style={{
-                  padding: '0.35rem 0.65rem',
-                  borderRadius: '8px',
-                  border: showSettingsPopover
-                    ? '1px solid rgba(56, 189, 248, 0.7)'
-                    : '1px solid rgba(148, 163, 184, 0.25)',
-                  background: showSettingsPopover
-                    ? 'rgba(56, 189, 248, 0.2)'
-                    : 'rgba(255, 255, 255, 0.06)',
-                  color: showSettingsPopover ? '#bae6fd' : '#e2e8f0',
-                  fontSize: '0.75rem',
-                  fontWeight: 600,
-                  whiteSpace: 'nowrap',
-                  cursor: 'pointer',
-                }}
-              >
-                ⚙️ Cài đặt
-              </button>
-
-              <button
-                type="button"
-                data-testid="full-view-btn"
-                onClick={handleToggleFullView}
-                title="Xem toàn màn hình kiểu YouTube không chữ & nút đè lên (Phím F hoặc nhấp đúp chuột, Esc để thoát)"
-                aria-label="Full View (YouTube clean fullscreen mode)"
-                style={{
-                  display: 'inline-flex',
+                  display: 'flex',
+                  flexDirection: 'column',
                   alignItems: 'center',
-                  gap: '0.35rem',
-                  padding: '0.35rem 0.65rem',
-                  borderRadius: '8px',
-                  border: '1px solid rgba(148, 163, 184, 0.25)',
+                  gap: '0.1rem',
+                  cursor: 'pointer',
+                  userSelect: 'none',
+                }}
+              >
+                <span>Hạ</span>
+                <span style={{ fontSize: '0.85rem', lineHeight: 1 }}>▼</span>
+              </button>
+
+              <div
+                style={{
+                  width: '44px',
+                  height: '1px',
+                  background: 'rgba(148, 163, 184, 0.22)',
+                  margin: '0.15rem 0',
+                }}
+              />
+
+              <div
+                style={{
+                  fontSize: '0.6rem',
+                  fontWeight: 700,
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.07em',
+                  color: '#94a3b8',
+                }}
+              >
+                Zoom
+              </div>
+
+              <button
+                type="button"
+                data-testid="camera-zoom-in"
+                aria-label="Phóng to (Zoom in)"
+                title="Phóng to — Cuộn chuột lên hoặc phím +"
+                onClick={() => handleZoomBy(-8)}
+                style={{
+                  width: '54px',
+                  padding: '0.32rem 0.25rem',
+                  borderRadius: '9px',
+                  border: '1px solid rgba(148, 163, 184, 0.24)',
                   background: 'rgba(255, 255, 255, 0.08)',
                   color: '#f8fafc',
-                  fontSize: '0.75rem',
-                  fontWeight: 600,
-                  whiteSpace: 'nowrap',
+                  fontSize: '0.95rem',
+                  fontWeight: 700,
+                  lineHeight: 1.1,
                   cursor: 'pointer',
+                  userSelect: 'none',
                 }}
               >
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="M8 3H5a2 2 0 0 0-2 2v3" />
-                  <path d="M16 3h3a2 2 0 0 1 2 2v3" />
-                  <path d="M8 21H5a2 2 0 0 1-2-2v-3" />
-                  <path d="M16 21h3a2 2 0 0 0 2-2v-3" />
-                </svg>
-                <span>Full View</span>
+                +
               </button>
-            </div>
-          </div>
-        </div>
-        )}
 
-        {/* Middle-Right: Camera Elevation Controls (Nâng / Hạ góc máy) & Long-Hold Speed Boost Indicator */}
-        {!isInRoom && (
-        <div
-          data-testid="camera-elevation-controls"
-          style={{
-            position: 'fixed',
-            right: '1.4rem',
-            top: '50%',
-            transform: 'translateY(-50%)',
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            gap: '0.35rem',
-            pointerEvents: 'auto',
-            touchAction: 'none',
-            background: 'rgba(10, 15, 29, 0.78)',
-            backdropFilter: 'blur(12px)',
-            border: '1px solid rgba(148, 163, 184, 0.22)',
-            padding: '0.55rem 0.5rem',
-            borderRadius: '14px',
-            color: '#f8fafc',
-            boxShadow: '0 12px 32px rgba(0, 0, 0, 0.38)',
-          }}
-        >
-          <div
-            style={{
-              fontSize: '0.6rem',
-              fontWeight: 700,
-              textTransform: 'uppercase',
-              letterSpacing: '0.07em',
-              color: '#94a3b8',
-            }}
-          >
-            Góc máy
-          </div>
+              <button
+                type="button"
+                data-testid="camera-zoom-reset"
+                title="Nhấn để đặt lại Zoom về 100% (phím 0)"
+                onClick={handleResetZoom}
+                style={{
+                  width: '54px',
+                  padding: '0.2rem 0.2rem',
+                  borderRadius: '7px',
+                  border: '1px solid rgba(148, 163, 184, 0.16)',
+                  background: 'rgba(255, 255, 255, 0.04)',
+                  color: zoomPercent === 100 ? '#94a3b8' : '#7dd3fc',
+                  fontSize: '0.66rem',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {zoomPercent}%
+              </button>
 
-          <button
-            type="button"
-            data-testid="camera-elevate-up"
-            aria-label="Nâng góc máy"
-            title="Giữ để nâng góc máy lên cao — giữ lâu tăng tốc (Space / R / PageUp)"
-            onPointerDown={(e) => handleElevateStart(1, e)}
-            onPointerUp={handleElevateStop}
-            onPointerCancel={handleElevateStop}
-            onLostPointerCapture={handleElevateStop}
-            onContextMenu={(e) => e.preventDefault()}
-            style={{
-              width: '54px',
-              padding: '0.45rem 0.25rem',
-              borderRadius: '10px',
-              border:
-                activeElevateDir === 1
-                  ? '1px solid rgba(56, 189, 248, 0.85)'
-                  : '1px solid rgba(148, 163, 184, 0.24)',
-              background:
-                activeElevateDir === 1
-                  ? 'rgba(56, 189, 248, 0.28)'
-                  : 'rgba(255, 255, 255, 0.08)',
-              color: activeElevateDir === 1 ? '#bae6fd' : '#f8fafc',
-              fontSize: '0.72rem',
-              fontWeight: 600,
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              gap: '0.1rem',
-              cursor: 'pointer',
-              userSelect: 'none',
-            }}
-          >
-            <span style={{ fontSize: '0.85rem', lineHeight: 1 }}>▲</span>
-            <span>Nâng</span>
-          </button>
+              <button
+                type="button"
+                data-testid="camera-zoom-out"
+                aria-label="Thu nhỏ (Zoom out)"
+                title="Thu nhỏ — Cuộn chuột xuống hoặc phím -"
+                onClick={() => handleZoomBy(8)}
+                style={{
+                  width: '54px',
+                  padding: '0.32rem 0.25rem',
+                  borderRadius: '9px',
+                  border: '1px solid rgba(148, 163, 184, 0.24)',
+                  background: 'rgba(255, 255, 255, 0.08)',
+                  color: '#f8fafc',
+                  fontSize: '0.95rem',
+                  fontWeight: 700,
+                  lineHeight: 1.1,
+                  cursor: 'pointer',
+                  userSelect: 'none',
+                }}
+              >
+                −
+              </button>
 
-          <button
-            type="button"
-            data-testid="camera-elevation-reset"
-            title="Nhấn để đưa góc máy về độ cao mặc định"
-            onClick={handleResetElevation}
-            style={{
-              width: '54px',
-              padding: '0.22rem 0.2rem',
-              borderRadius: '7px',
-              border: '1px solid rgba(148, 163, 184, 0.16)',
-              background: 'rgba(255, 255, 255, 0.04)',
-              color: Math.abs(elevationOffsetMeters) < 0.2 ? '#94a3b8' : '#fde68a',
-              fontSize: '0.66rem',
-              fontWeight: 600,
-              cursor: 'pointer',
-              whiteSpace: 'nowrap',
-            }}
-          >
-            {Math.abs(elevationOffsetMeters) < 0.2
-              ? 'Mặt đất'
-              : `${elevationOffsetMeters > 0 ? '+' : ''}${Math.round(elevationOffsetMeters)}m`}
-          </button>
-
-          <button
-            type="button"
-            data-testid="camera-elevate-down"
-            aria-label="Hạ góc máy"
-            title="Giữ để hạ góc máy xuống thấp — giữ lâu tăng tốc (C / PageDown)"
-            onPointerDown={(e) => handleElevateStart(-1, e)}
-            onPointerUp={handleElevateStop}
-            onPointerCancel={handleElevateStop}
-            onLostPointerCapture={handleElevateStop}
-            onContextMenu={(e) => e.preventDefault()}
-            style={{
-              width: '54px',
-              padding: '0.45rem 0.25rem',
-              borderRadius: '10px',
-              border:
-                activeElevateDir === -1
-                  ? '1px solid rgba(251, 191, 36, 0.85)'
-                  : '1px solid rgba(148, 163, 184, 0.24)',
-              background:
-                activeElevateDir === -1
-                  ? 'rgba(251, 191, 36, 0.26)'
-                  : 'rgba(255, 255, 255, 0.08)',
-              color: activeElevateDir === -1 ? '#fde68a' : '#f8fafc',
-              fontSize: '0.72rem',
-              fontWeight: 600,
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              gap: '0.1rem',
-              cursor: 'pointer',
-              userSelect: 'none',
-            }}
-          >
-            <span>Hạ</span>
-            <span style={{ fontSize: '0.85rem', lineHeight: 1 }}>▼</span>
-          </button>
-
-          <div
-            style={{
-              width: '44px',
-              height: '1px',
-              background: 'rgba(148, 163, 184, 0.22)',
-              margin: '0.15rem 0',
-            }}
-          />
-
-          <div
-            style={{
-              fontSize: '0.6rem',
-              fontWeight: 700,
-              textTransform: 'uppercase',
-              letterSpacing: '0.07em',
-              color: '#94a3b8',
-            }}
-          >
-            Zoom
-          </div>
-
-          <button
-            type="button"
-            data-testid="camera-zoom-in"
-            aria-label="Phóng to (Zoom in)"
-            title="Phóng to — Cuộn chuột lên hoặc phím +"
-            onClick={() => handleZoomBy(-8)}
-            style={{
-              width: '54px',
-              padding: '0.32rem 0.25rem',
-              borderRadius: '9px',
-              border: '1px solid rgba(148, 163, 184, 0.24)',
-              background: 'rgba(255, 255, 255, 0.08)',
-              color: '#f8fafc',
-              fontSize: '0.95rem',
-              fontWeight: 700,
-              lineHeight: 1.1,
-              cursor: 'pointer',
-              userSelect: 'none',
-            }}
-          >
-            +
-          </button>
-
-          <button
-            type="button"
-            data-testid="camera-zoom-reset"
-            title="Nhấn để đặt lại Zoom về 100% (phím 0)"
-            onClick={handleResetZoom}
-            style={{
-              width: '54px',
-              padding: '0.2rem 0.2rem',
-              borderRadius: '7px',
-              border: '1px solid rgba(148, 163, 184, 0.16)',
-              background: 'rgba(255, 255, 255, 0.04)',
-              color: zoomPercent === 100 ? '#94a3b8' : '#7dd3fc',
-              fontSize: '0.66rem',
-              fontWeight: 600,
-              cursor: 'pointer',
-              whiteSpace: 'nowrap',
-            }}
-          >
-            {zoomPercent}%
-          </button>
-
-          <button
-            type="button"
-            data-testid="camera-zoom-out"
-            aria-label="Thu nhỏ (Zoom out)"
-            title="Thu nhỏ — Cuộn chuột xuống hoặc phím -"
-            onClick={() => handleZoomBy(8)}
-            style={{
-              width: '54px',
-              padding: '0.32rem 0.25rem',
-              borderRadius: '9px',
-              border: '1px solid rgba(148, 163, 184, 0.24)',
-              background: 'rgba(255, 255, 255, 0.08)',
-              color: '#f8fafc',
-              fontSize: '0.95rem',
-              fontWeight: 700,
-              lineHeight: 1.1,
-              cursor: 'pointer',
-              userSelect: 'none',
-            }}
-          >
-            −
-          </button>
-
-          {cameraSpeedMultiplier >= 1.2 && (
-            <div
-              data-testid="camera-speed-badge"
-              style={{
-                marginTop: '0.15rem',
-                padding: '0.2rem 0.45rem',
-                borderRadius: '999px',
-                background: 'rgba(56, 189, 248, 0.22)',
-                border: '1px solid rgba(56, 189, 248, 0.5)',
-                color: '#bae6fd',
-                fontSize: '0.68rem',
-                fontWeight: 700,
-                whiteSpace: 'nowrap',
-              }}
-            >
-              ⚡ ×{cameraSpeedMultiplier.toFixed(1)}
+              {cameraSpeedMultiplier >= 1.2 && (
+                <div
+                  data-testid="camera-speed-badge"
+                  style={{
+                    marginTop: '0.15rem',
+                    padding: '0.2rem 0.45rem',
+                    borderRadius: '999px',
+                    background: 'rgba(56, 189, 248, 0.22)',
+                    border: '1px solid rgba(56, 189, 248, 0.5)',
+                    color: '#bae6fd',
+                    fontSize: '0.68rem',
+                    fontWeight: 700,
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  ⚡ ×{cameraSpeedMultiplier.toFixed(1)}
+                </div>
+              )}
             </div>
           )}
-        </div>
-        )}
         </div>
       )}
 

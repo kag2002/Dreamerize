@@ -1,10 +1,11 @@
-import express, { Router, Request, Response } from 'express';
+import express, { Router, Request, Response, NextFunction } from 'express';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { authMiddleware, requireRole, optionalAuth } from '../middleware/auth';
 import { validateBody } from '../middleware/validate';
 import { createSpaceSchema, updateSpaceSchema } from '../../shared/schemas/spaceSchema';
+import { NODE_ENV } from '../config';
 import {
   listSpaces,
   getSpaceByIdOrSlug,
@@ -15,6 +16,53 @@ import {
 } from '../services/spaceService';
 
 const router = Router();
+
+function createSlidingWindowRateLimit(
+  windowMs: number,
+  maxRequests: number,
+  message: string
+): (req: Request, res: Response, next: NextFunction) => void {
+  const buckets = new Map<string, { count: number; resetAt: number }>();
+  return (req: Request, res: Response, next: NextFunction): void => {
+    if (NODE_ENV === 'test') {
+      next();
+      return;
+    }
+    const key = req.user?.id || req.ip || req.socket.remoteAddress || 'unknown';
+    const now = Date.now();
+    let bucket = buckets.get(key);
+    if (!bucket || now >= bucket.resetAt) {
+      bucket = { count: 1, resetAt: now + windowMs };
+      buckets.set(key, bucket);
+      if (buckets.size > 1000) {
+        for (const [k, b] of buckets) {
+          if (now >= b.resetAt) buckets.delete(k);
+        }
+      }
+      next();
+      return;
+    }
+    bucket.count += 1;
+    if (bucket.count > maxRequests) {
+      const retryAfterSec = Math.max(1, Math.ceil((bucket.resetAt - now) / 1000));
+      res.setHeader('Retry-After', String(retryAfterSec));
+      res.status(429).json({ error: 'TooManyRequests', message });
+      return;
+    }
+    next();
+  };
+}
+
+const assetUploadRateLimit = createSlidingWindowRateLimit(
+  15 * 60 * 1000,
+  20,
+  'Too many 3D asset uploads. Please wait before uploading again.'
+);
+const spaceMutationRateLimit = createSlidingWindowRateLimit(
+  15 * 60 * 1000,
+  60,
+  'Too many space modification requests. Please slow down.'
+);
 
 export const ASSETS_UPLOAD_DIR = path.resolve(process.cwd(), 'uploads/3d-assets');
 const ALLOWED_ASSET_EXTENSIONS = new Set(['splat', 'ply', 'glb']);
@@ -45,6 +93,7 @@ router.post(
   '/assets',
   authMiddleware,
   requireRole(['creator']),
+  assetUploadRateLimit,
   express.raw({
     type: ['application/octet-stream', 'model/gltf-binary', 'application/x-ply'],
     limit: '50mb'
@@ -184,6 +233,7 @@ router.post(
   '/',
   authMiddleware,
   requireRole(['creator']),
+  spaceMutationRateLimit,
   validateBody(createSpaceSchema),
   (req: Request, res: Response): void => {
     try {
@@ -206,6 +256,7 @@ router.put(
   '/:id',
   authMiddleware,
   requireRole(['creator']),
+  spaceMutationRateLimit,
   validateBody(updateSpaceSchema),
   (req: Request, res: Response): void => {
     try {
@@ -243,6 +294,7 @@ router.delete(
   '/:id',
   authMiddleware,
   requireRole(['creator']),
+  spaceMutationRateLimit,
   (req: Request, res: Response): void => {
     try {
       const deleted = deleteSpace(req.params.id, req.user!.id);

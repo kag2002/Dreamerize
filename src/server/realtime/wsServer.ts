@@ -145,6 +145,7 @@ export function attachRoomWebSocketServer(
     let tokens = WS_RATE_LIMIT_BURST;
     let lastRefillAt = Date.now();
     let lastRateErrorAt = 0;
+    let invalidFrames = 0;
 
     ws.on('message', (raw) => {
       aliveSockets.set(ws, true);
@@ -167,17 +168,23 @@ export function attachRoomWebSocketServer(
       try {
         parsed = JSON.parse(raw.toString());
       } catch {
+        invalidFrames += 1;
+        tokens = Math.max(0, tokens - 4);
         sendError(ws, 'INVALID_JSON', 'Payload must be valid JSON');
+        if (invalidFrames >= 15) ws.close(1008, 'Too many malformed frames');
         return;
       }
 
       const validation = ClientMessageSchema.safeParse(parsed);
       if (!validation.success) {
+        invalidFrames += 1;
+        tokens = Math.max(0, tokens - 4);
         sendError(
           ws,
           'INVALID_MESSAGE',
           validation.error.issues[0]?.message ?? 'Invalid client message schema',
         );
+        if (invalidFrames >= 15) ws.close(1008, 'Too many malformed frames');
         return;
       }
 

@@ -189,22 +189,21 @@ function createTanzakuStrip(
 
 /**
  * Generates high-detail alpha-cutout cherry blossom spray texture (Ref Image 1):
- * woody dark-brown branching twigs, clusters of 5-petal white & blush pink blossoms
- * with crimson centers and unopened pink buds.
+ * woody dark-brown branching twigs, clusters of crisp 5-petal white & blush pink blossoms
+ * with deep crimson centers, golden stamens, and unopened pink buds.
  */
 function createSakuraBlossomClusterTexture(size: number): THREE.DataTexture {
   const buf = new Uint8Array(size * size * 4);
   const seed = 1091;
 
-  // Define 18 flower clusters along 3 organic branching twigs
   const flowers: Array<{ x: number; y: number; rad: number; rot: number; pink: number }> = [];
-  for (let i = 0; i < 24; i++) {
-    const a = (i / 24) * Math.PI * 2 + hash2i(i, 7, seed) * 0.5;
-    const rad = 0.08 + hash2i(i, 9, seed) * 0.33;
+  for (let i = 0; i < 32; i++) {
+    const a = (i / 32) * Math.PI * 2 + hash2i(i, 7, seed) * 0.45;
+    const rad = 0.05 + hash2i(i, 9, seed) * 0.36;
     flowers.push({
       x: 0.5 + Math.cos(a) * rad,
       y: 0.5 + Math.sin(a) * rad,
-      rad: 0.085 + hash2i(i, 11, seed) * 0.055,
+      rad: 0.088 + hash2i(i, 11, seed) * 0.052,
       rot: hash2i(i, 13, seed) * Math.PI * 2,
       pink: hash2i(i, 15, seed),
     });
@@ -219,23 +218,22 @@ function createSakuraBlossomClusterTexture(size: number): THREE.DataTexture {
       let b = 0;
       let alpha = 0;
 
-      // Subtle twig veins radiating from (0.5, 0.12) upward
-      const dxTwig = u - 0.5;
+      // Woody branching sakura twigs
       const twigCenter1 = 0.5 + Math.sin(v * 5.0) * 0.08;
       const twigCenter2 = 0.5 - (v - 0.25) * 0.55;
       const twigCenter3 = 0.5 + (v - 0.3) * 0.55;
       if (
-        (v > 0.1 && v < 0.85 && Math.abs(u - twigCenter1) < 0.014) ||
-        (v > 0.25 && v < 0.8 && Math.abs(u - twigCenter2) < 0.011) ||
-        (v > 0.3 && v < 0.82 && Math.abs(u - twigCenter3) < 0.011)
+        (v > 0.08 && v < 0.88 && Math.abs(u - twigCenter1) < 0.016) ||
+        (v > 0.22 && v < 0.82 && Math.abs(u - twigCenter2) < 0.012) ||
+        (v > 0.28 && v < 0.84 && Math.abs(u - twigCenter3) < 0.012)
       ) {
-        r = 76;
-        g = 48;
-        b = 38;
+        r = 68;
+        g = 40;
+        b = 30;
         alpha = 255;
       }
 
-      // Layer cherry blossoms over twigs
+      // Layer crisp 5-petal cherry blossoms with deep crimson centers
       for (const fl of flowers) {
         const dx = u - fl.x;
         const dy = v - fl.y;
@@ -243,24 +241,28 @@ function createSakuraBlossomClusterTexture(size: number): THREE.DataTexture {
         if (dist > fl.rad * 1.05) continue;
 
         const ang = Math.atan2(dy, dx) + fl.rot;
-        // 5 rounded petals with gentle notch
-        const petalWave = Math.abs(Math.cos(ang * 2.5));
-        const petalRadius = fl.rad * (0.48 + 0.52 * Math.pow(petalWave, 0.55));
+        // Distinct 5 notched sakura petals
+        const lobe = Math.abs(Math.cos(ang * 2.5));
+        const notch = 1.0 - 0.14 * Math.exp(-Math.pow(Math.sin(ang * 5.0), 2.0) * 14.0);
+        const petalRadius = fl.rad * (0.34 + 0.66 * Math.pow(lobe, 0.62)) * notch;
         if (dist <= petalRadius) {
-          const edgeShade = smoothstep(petalRadius, petalRadius * 0.72, dist);
-          const coreT = 1.0 - smoothstep(0, fl.rad * 0.24, dist);
-          const baseR = lerp(255, 255, fl.pink);
-          const baseG = lerp(244, 206, fl.pink);
-          const baseB = lerp(248, 224, fl.pink);
+          const edgeShade = smoothstep(petalRadius, petalRadius * 0.82, dist);
+          const radialT = clamp01(dist / petalRadius);
+          const coreT = 1.0 - smoothstep(0, fl.rad * 0.28, dist);
+          const crease = Math.abs(Math.sin(ang * 2.5)) * 0.08;
+          const baseR = lerp(255, 252, fl.pink);
+          const baseG = lerp(236, 178, fl.pink);
+          const baseB = lerp(242, 206, fl.pink);
 
-          r = lerp(baseR * 0.94, 152, coreT);
-          g = lerp(baseG * 0.94, 34, coreT);
-          b = lerp(baseB * 0.94, 58, coreT);
-          // Stamen highlight dots near center
-          if (coreT > 0.2 && coreT < 0.75 && Math.sin(ang * 10.0) > 0.6) {
-            r = 250;
-            g = 218;
-            b = 140;
+          r = lerp(baseR * (0.94 + radialT * 0.06 - crease), 118, coreT);
+          g = lerp(baseG * (0.94 + radialT * 0.06 - crease), 18, coreT);
+          b = lerp(baseB * (0.94 + radialT * 0.06 - crease), 42, coreT);
+
+          // Crisp golden-white stamen filaments around crimson core
+          if (coreT > 0.15 && coreT < 0.72 && Math.sin(ang * 12.0) > 0.55) {
+            r = 252;
+            g = 222;
+            b = 148;
           }
           alpha = Math.max(alpha, clampByte(edgeShade * 255));
         }
@@ -343,12 +345,17 @@ function createMarbledAmberOrbTexture(size: number): THREE.DataTexture {
     const v = py / size;
     for (let px = 0; px < size; px++) {
       const u = px / size;
-      const swirl =
-        Math.sin((u * 4.5 + Math.cos(v * 3.8)) * Math.PI) * 0.5 +
-        tileNoise(u, v, 8, 502) * 0.5;
-      const r = lerp(218, 250, clamp01(swirl));
-      const g = lerp(92, 198, clamp01(swirl * 1.1 - 0.1));
-      const b = lerp(24, 96, clamp01(swirl * swirl));
+      const w1 = tileNoise(u, v, 4, 502);
+      const w2 = tileNoise(u + w1 * 0.35, v - w1 * 0.25, 8, 709);
+      const band = 0.5 + 0.5 * Math.sin((u * 3.0 + v * 2.0 + w2 * 2.4) * Math.PI * 2.0);
+      const creamVein = smoothstep(0.76, 0.96, band);
+      const darkRim = smoothstep(0.0, 0.28, Math.abs(v - 0.5) * 2.0);
+      let r = lerp(214, 248, w2);
+      let g = lerp(84, 178, w2);
+      let b = lerp(18, 68, w2);
+      r = lerp(r, 255, creamVein * 0.72) * (1.0 - darkRim * 0.18);
+      g = lerp(g, 236, creamVein * 0.72) * (1.0 - darkRim * 0.22);
+      b = lerp(b, 195, creamVein * 0.72) * (1.0 - darkRim * 0.28);
       const idx = (py * size + px) * 4;
       buf[idx] = clampByte(r);
       buf[idx + 1] = clampByte(g);
@@ -424,33 +431,34 @@ export function createWindChimeTexturePack(size = 256): WindChimeTexturePack {
     return [r, g, b, 0.4 + grain * 0.25 + nodeRing * 0.35, 0.24 + nodeRing * 0.2];
   });
 
-  // 7. Antique golden-bronze ribbed pagoda tile canopy (Ref Image 2)
+  // 7. Rich Antique Golden-Bronze ribbed pagoda tile canopy (Ref Image 2 — darker lustrous gold, never pale silver)
   const bronzePagoda = makePbrTriple(size, (u, v) => {
-    const ribs = 0.5 + 0.5 * Math.cos(u * Math.PI * 20.0);
-    const ridge = 0.5 + 0.5 * Math.cos(v * Math.PI * 16.0);
+    const ribs = 0.5 + 0.5 * Math.cos(u * Math.PI * 24.0);
+    const ridge = 0.5 + 0.5 * Math.cos(v * Math.PI * 18.0);
     const patina = tileNoise(u, v, 14, 909);
-    const h = ribs * 0.5 + ridge * 0.3 + patina * 0.2;
-    const r = lerp(155, 224, h);
-    const g = lerp(126, 188, h);
-    const b = lerp(62, 102, h);
-    return [r, g, b, h, 0.26 + patina * 0.22];
+    const h = ribs * 0.52 + ridge * 0.3 + patina * 0.18;
+    const r = lerp(128, 198, h);
+    const g = lerp(96, 156, h);
+    const b = lerp(34, 64, h);
+    return [r, g, b, h, 0.24 + patina * 0.18];
   }, 2, 2);
 
   // 8. Marbled amber orb
   const marbledAmberOrb = createMarbledAmberOrbTexture(Math.max(64, Math.floor(size * 0.5)));
 
-  // 9. Radially veined giant lotus pad + rose lotus petal
+  // 9. Smooth radially veined giant lotus pad + rose lotus petal (soft organic veins, no hard polygon spokes)
   const lotusPad = makePbrTriple(size, (u, v) => {
     const dx = u - 0.5;
     const dy = v - 0.5;
     const rad = Math.hypot(dx, dy);
     const ang = Math.atan2(dy, dx);
-    const veins = Math.pow(Math.abs(Math.sin(ang * 12.0)), 14.0) * smoothstep(0.06, 0.45, rad);
-    const blotch = tileNoise(u, v, 10, 412);
-    const r = lerp(36, 98, veins) + blotch * 14;
-    const g = lerp(112, 168, veins) + blotch * 20;
-    const b = lerp(48, 72, veins) + blotch * 10;
-    return [r, g, b, 0.4 + veins * 0.45, 0.48 - veins * 0.1];
+    const softVeins = Math.pow(0.5 + 0.5 * Math.sin(ang * 14.0 + Math.sin(rad * 12.0) * 0.4), 6.0) * smoothstep(0.08, 0.44, rad);
+    const blotch = tileNoise(u, v, 8, 412);
+    const edgeDark = smoothstep(0.38, 0.5, rad);
+    const r = lerp(34, 78, softVeins * 0.6) + blotch * 12 - edgeDark * 12;
+    const g = lerp(114, 156, softVeins * 0.65) + blotch * 16 - edgeDark * 18;
+    const b = lerp(46, 66, softVeins * 0.5) + blotch * 8 - edgeDark * 10;
+    return [r, g, b, 0.45 + softVeins * 0.3, 0.48 - softVeins * 0.08];
   });
   const lotusPetal = createLotusPetalTexture(Math.max(64, Math.floor(size * 0.5)));
 

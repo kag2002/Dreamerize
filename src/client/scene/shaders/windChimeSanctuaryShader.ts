@@ -184,19 +184,19 @@ export function createWindChimeSkyMaterial(): THREE.ShaderMaterial {
       void main() {
         vec3 dir = normalize(vWorldDir);
         float y = clamp(dir.y, -0.2, 1.0);
-        float hBand = pow(1.0 - clamp(y, 0.0, 1.0), 2.4);
+        float hBand = pow(1.0 - clamp(y, 0.0, 1.0), 4.2);
 
-        // Day palette: crisp spring azure + soft misty sakura horizon
-        vec3 dayZenith = vec3(0.14, 0.45, 0.86);
-        vec3 dayMid = vec3(0.45, 0.75, 0.96);
-        vec3 dayHoriz = vec3(0.84, 0.92, 0.97);
-        vec3 dayCol = mix(dayZenith, dayMid, smoothstep(0.55, 0.12, y));
+        // Crisp azure spring sky matching Reference Image 1 (saturated blue down near horizon, soft horizon haze only at base)
+        vec3 dayZenith = vec3(0.08, 0.35, 0.82);
+        vec3 dayMid = vec3(0.24, 0.59, 0.93);
+        vec3 dayHoriz = vec3(0.58, 0.81, 0.96);
+        vec3 dayCol = mix(dayZenith, dayMid, smoothstep(0.55, 0.08, y));
         dayCol = mix(dayCol, dayHoriz, hBand);
 
         // Dusk palette: warm amber-rose twilight
         vec3 duskZenith = vec3(0.14, 0.16, 0.42);
         vec3 duskHoriz = vec3(0.95, 0.56, 0.36);
-        vec3 duskCol = mix(duskZenith, duskHoriz, pow(1.0 - clamp(y, 0.0, 1.0), 1.8));
+        vec3 duskCol = mix(duskZenith, duskHoriz, pow(1.0 - clamp(y, 0.0, 1.0), 2.2));
 
         // Night palette: deep indigo sanctuary night
         vec3 nightZenith = vec3(0.02, 0.04, 0.12);
@@ -206,14 +206,14 @@ export function createWindChimeSkyMaterial(): THREE.ShaderMaterial {
         vec3 skyCol = mix(dayCol, duskCol, uDuskAmount);
         skyCol = mix(skyCol, nightCol, uNightAmount);
 
-        // Drifting clouds
-        if (y > 0.01) {
-          vec2 cloudUv = dir.xz / (y + 0.18) * 1.45 + vec2(uTime * 0.012, uTime * 0.005);
+        // Soft wispy spring clouds
+        if (y > 0.03) {
+          vec2 cloudUv = dir.xz / (y + 0.22) * 1.45 + vec2(uTime * 0.012, uTime * 0.005);
           float c = fbmClouds(cloudUv);
-          float cloudMask = smoothstep(1.0 - uCloudCoverage * 0.72, 0.95, c) * smoothstep(0.01, 0.18, y);
+          float cloudMask = smoothstep(1.0 - uCloudCoverage * 0.62, 0.96, c) * smoothstep(0.03, 0.22, y);
           vec3 cloudCol = mix(vec3(0.98, 0.99, 1.0), vec3(1.0, 0.76, 0.62), uDuskAmount);
           cloudCol = mix(cloudCol, vec3(0.14, 0.19, 0.32), uNightAmount);
-          skyCol = mix(skyCol, cloudCol, cloudMask * 0.68);
+          skyCol = mix(skyCol, cloudCol, cloudMask * 0.52);
         }
 
         // Sun / Moon disc & warm glow
@@ -274,48 +274,71 @@ export function createWindChimeTerrainMaterial(): THREE.ShaderMaterial {
         return fract(p.x * p.y);
       }
 
+      float smoothNoise(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        float a = hash21(i);
+        float b = hash21(i + vec2(1.0, 0.0));
+        float c = hash21(i + vec2(0.0, 1.0));
+        float d = hash21(i + vec2(1.0, 1.0));
+        return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+      }
+
+      float terrainFbm(vec2 p) {
+        return smoothNoise(p) * 0.55 + smoothNoise(p * 2.13 + 7.1) * 0.30 + smoothNoise(p * 4.71 + 19.3) * 0.15;
+      }
+
       void main() {
         vec2 xz = vWorldPos.xz;
         float r = length(xz);
-        float micro = (hash21(floor(xz * 1.4)) - 0.5) * 0.055;
-        float fineGrain = (hash21(floor(xz * 5.2)) - 0.5) * 0.032;
+        // High-frequency botanical grass blade & moss texture variation (zero smooth smear)
+        float nMacro = terrainFbm(xz * 0.085);
+        float nMid = terrainFbm(xz * 0.55);
+        float nMicro = (smoothNoise(xz * 3.8) - 0.5) * 0.12 + (smoothNoise(xz * 9.5) - 0.5) * 0.06;
+        float grassVar = (nMacro - 0.5) * 0.14 + (nMid - 0.5) * 0.10 + nMicro;
 
         // Pastoral sunlit spring grass base
-        vec3 col = vec3(0.32, 0.57, 0.27) + micro + fineGrain;
+        vec3 col = vec3(0.22, 0.49, 0.18) + vec3(grassVar * 0.75, grassVar, grassVar * 0.45);
 
-        // Bamboo Forest district (-460, -40): deep emerald moss
+        // Bamboo Forest district (-460, -40): deep lush emerald mossy forest floor
         float bambooDist = length(xz - vec2(-460.0, -40.0));
         float bambooMask = 1.0 - smoothstep(180.0, 290.0, bambooDist);
-        col = mix(col, vec3(0.16, 0.43, 0.20) + micro * 0.85 + fineGrain, bambooMask);
+        vec3 bambooFloor = vec3(0.12, 0.34, 0.14) + vec3(grassVar * 0.55, grassVar * 0.85, grassVar * 0.35);
+        col = mix(col, bambooFloor, bambooMask);
 
-        // Cherry Blossom Garden (+460, -40): pastel spring turf + dense fallen pink petals
+        // Cherry Blossom Garden (+460, -40): vibrant spring turf + crisp scattered fallen sakura petals
         float sakuraDist = length(xz - vec2(460.0, -40.0));
         float sakuraMask = 1.0 - smoothstep(160.0, 270.0, sakuraDist);
-        float petalNoise = smoothstep(0.52, 0.88, hash21(floor(xz * 2.2)));
-        vec3 sakuraGrass = mix(vec3(0.37, 0.61, 0.33), vec3(0.98, 0.74, 0.85), petalNoise * 0.68);
-        col = mix(col, sakuraGrass + fineGrain, sakuraMask);
+        float petalPatch = smoothstep(0.60, 0.80, terrainFbm(xz * 0.25 + vec2(3.4, 9.1)));
+        float petalSpeck = smoothstep(0.68, 0.88, smoothNoise(xz * 4.5));
+        vec3 sakuraGrass = mix(
+          vec3(0.24, 0.50, 0.20) + vec3(grassVar * 0.7, grassVar * 0.9, grassVar * 0.45),
+          vec3(0.96, 0.75, 0.85),
+          clamp(petalPatch * 0.45 + petalSpeck * 0.35, 0.0, 0.72)
+        );
+        col = mix(col, sakuraGrass, sakuraMask);
 
         // Grand Serenity Park (0, +460): lush vibrant meadow lawn
         float parkDist = length(xz - vec2(0.0, 460.0));
         float parkMask = 1.0 - smoothstep(180.0, 290.0, parkDist);
-        col = mix(col, vec3(0.29, 0.63, 0.28) + micro + fineGrain, parkMask);
+        col = mix(col, vec3(0.20, 0.53, 0.19) + grassVar * 0.85, parkMask);
 
-        // Temple / Pagoda District (0, -420): warm sanctuary ashlar sandstone courtyard
+        // Temple / Pagoda District (0, -420): warm ashlar sandstone courtyard
         float templeDist = length(xz - vec2(0.0, -420.0));
         float templeFlagstone = 1.0 - smoothstep(75.0, 125.0, templeDist);
-        float tileU = fract(xz.x * 0.35);
-        float tileV = fract(xz.y * 0.35);
-        float tileSeam = step(0.93, tileU) + step(0.93, tileV);
-        float slabTint = (hash21(floor(xz * 0.35)) - 0.5) * 0.08;
-        vec3 templeStone = mix(vec3(0.74, 0.68, 0.59) + slabTint, vec3(0.50, 0.45, 0.39), clamp(tileSeam, 0.0, 1.0) * 0.48);
+        vec2 tileUv = abs(fract(xz * 0.42) - 0.5);
+        float tileEdge = smoothstep(0.45, 0.49, max(tileUv.x, tileUv.y));
+        float slabTint = (smoothNoise(floor(xz * 0.42)) - 0.5) * 0.07;
+        vec3 templeStone = mix(vec3(0.71, 0.65, 0.56) + slabTint + nMicro * 0.35, vec3(0.48, 0.43, 0.37), tileEdge * 0.52);
         col = mix(col, templeStone, templeFlagstone);
 
         // Central Stone Plaza (0, 0) & ceremonial avenues
-        float plazaMask = 1.0 - smoothstep(54.0, 88.0, r);
-        float nsRoad = (1.0 - smoothstep(8.5, 14.0, abs(xz.x))) * smoothstep(32.0, 50.0, abs(xz.y)) * (1.0 - smoothstep(370.0, 430.0, abs(xz.y)));
-        float ewRoad = (1.0 - smoothstep(8.5, 14.0, abs(xz.y + 40.0))) * smoothstep(45.0, 75.0, abs(xz.x)) * (1.0 - smoothstep(390.0, 445.0, abs(xz.x)));
+        float plazaMask = 1.0 - smoothstep(46.0, 68.0, r);
+        float nsRoad = (1.0 - smoothstep(6.5, 11.0, abs(xz.x))) * smoothstep(32.0, 50.0, abs(xz.y)) * (1.0 - smoothstep(370.0, 430.0, abs(xz.y)));
+        float ewRoad = (1.0 - smoothstep(6.5, 11.0, abs(xz.y + 40.0))) * smoothstep(45.0, 75.0, abs(xz.x)) * (1.0 - smoothstep(390.0, 445.0, abs(xz.x)));
         float stoneMask = clamp(max(plazaMask, max(nsRoad, ewRoad)), 0.0, 1.0);
-        vec3 stoneCol = mix(vec3(0.77, 0.74, 0.69) + slabTint, vec3(0.56, 0.54, 0.50), clamp(tileSeam, 0.0, 1.0) * 0.42);
+        vec3 stoneCol = mix(vec3(0.75, 0.72, 0.66) + slabTint + nMicro * 0.3, vec3(0.54, 0.51, 0.47), tileEdge * 0.45);
         col = mix(col, stoneCol, stoneMask);
 
         // Outer mountain ridges & rocky steep slopes
@@ -377,22 +400,24 @@ export function createWindChimeWaterMaterial(): THREE.ShaderMaterial {
 
       void main() {
         vec2 p = vWorldPos.xz;
-        float w1 = sin(p.x * 0.42 + uTime * 1.4) * cos(p.y * 0.38 - uTime * 1.1);
-        float w2 = sin((p.x + p.y) * 0.85 + uTime * 2.1);
-        float shimmer = smoothstep(0.55, 0.98, w1 * 0.6 + w2 * 0.4);
+        float w1 = sin(p.x * 0.55 + uTime * 1.6) * cos(p.y * 0.48 - uTime * 1.25);
+        float w2 = sin((p.x - p.y) * 1.15 + uTime * 2.4);
+        float w3 = cos(p.x * 1.8 - p.y * 1.5 - uTime * 1.9);
+        float shimmer = smoothstep(0.35, 0.95, w1 * 0.45 + w2 * 0.35 + w3 * 0.2);
 
-        vec3 deepWater = mix(vec3(0.11, 0.46, 0.52), vec3(0.16, 0.34, 0.46), uDuskAmount);
-        deepWater = mix(deepWater, vec3(0.03, 0.09, 0.16), uNightAmount);
+        // Rich emerald-jade turquoise stream with reflective sunlit sky glints
+        vec3 deepWater = mix(vec3(0.05, 0.38, 0.44), vec3(0.14, 0.30, 0.42), uDuskAmount);
+        deepWater = mix(deepWater, vec3(0.02, 0.07, 0.14), uNightAmount);
 
-        vec3 shallowFoam = mix(vec3(0.55, 0.88, 0.90), vec3(0.95, 0.72, 0.56), uDuskAmount);
-        shallowFoam = mix(shallowFoam, vec3(0.24, 0.40, 0.58), uNightAmount);
+        vec3 skyGlint = mix(vec3(0.45, 0.86, 0.88), vec3(0.95, 0.72, 0.56), uDuskAmount);
+        skyGlint = mix(skyGlint, vec3(0.20, 0.35, 0.52), uNightAmount);
 
-        vec3 col = mix(deepWater, shallowFoam, shimmer * 0.42);
+        vec3 col = mix(deepWater, skyGlint, shimmer * 0.55);
         float viewDist = length(cameraPosition - vWorldPos);
         float fogFactor = 1.0 - exp(-uFogDensity * uFogDensity * viewDist * viewDist);
         col = mix(col, uFogColor, clamp(fogFactor, 0.0, 1.0));
 
-        gl_FragColor = vec4(col, 0.84);
+        gl_FragColor = vec4(col, 0.9);
       }
     `,
   });
@@ -517,16 +542,17 @@ export function createWaterfallCascadeMaterial(): THREE.ShaderMaterial {
       varying vec2 vUv;
 
       void main() {
-        float flow = vUv.y * 5.0 + uTime * 2.8;
-        float streak1 = 0.5 + 0.5 * sin(vUv.x * 46.0 + sin(flow * 0.9) * 1.6);
-        float streak2 = 0.5 + 0.5 * cos(vUv.x * 84.0 - flow * 1.4);
-        float crestFoam = smoothstep(0.72, 0.98, vUv.y) + (1.0 - smoothstep(0.0, 0.24, vUv.y));
-        float foam = clamp(pow(streak1 * streak2, 0.85) * 0.9 + crestFoam * 0.65, 0.0, 1.0);
+        float flow = vUv.y * 6.5 + uTime * 3.4;
+        float streak1 = 0.5 + 0.5 * sin(vUv.x * 54.0 + sin(flow * 1.1) * 1.5);
+        float streak2 = 0.5 + 0.5 * cos(vUv.x * 96.0 - flow * 1.6);
+        float crestFoam = smoothstep(0.68, 0.99, vUv.y);
+        float splashFoam = 1.0 - smoothstep(0.0, 0.32, vUv.y);
+        float foam = clamp(pow(streak1 * streak2, 0.75) * 1.1 + crestFoam * 0.8 + splashFoam * 0.85, 0.0, 1.0);
 
-        vec3 aqua = mix(vec3(0.18, 0.62, 0.64), vec3(0.06, 0.22, 0.30), uNightAmount);
-        vec3 whiteFoam = mix(vec3(0.90, 0.98, 0.99), vec3(0.45, 0.62, 0.72), uNightAmount);
+        vec3 aqua = mix(vec3(0.14, 0.62, 0.66), vec3(0.06, 0.22, 0.30), uNightAmount);
+        vec3 whiteFoam = mix(vec3(0.95, 0.99, 1.0), vec3(0.45, 0.62, 0.72), uNightAmount);
         vec3 col = mix(aqua, whiteFoam, foam);
-        gl_FragColor = vec4(col, mix(0.68, 0.95, foam));
+        gl_FragColor = vec4(col, mix(0.78, 0.98, foam));
       }
     `,
   });

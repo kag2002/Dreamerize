@@ -108,6 +108,26 @@ export class SpaceEngine {
   private userSelectedQuality = false;
   private readonly baselineAtmosphere = new WeakMap<ISpace, BaselineSceneMood>();
   public lastRenderStats: RenderStatsSnapshot | null = null;
+  private readonly renderStatsBuffer: RenderStatsSnapshot = {
+    calls: 0,
+    triangles: 0,
+    points: 0,
+    lines: 0,
+    geometries: 0,
+    textures: 0,
+    postProcessing: false,
+    timestamp: 0,
+  };
+  private readonly windowStatsBuffer: RenderStatsSnapshot = {
+    calls: 0,
+    triangles: 0,
+    points: 0,
+    lines: 0,
+    geometries: 0,
+    textures: 0,
+    postProcessing: false,
+    timestamp: 0,
+  };
 
   public cameraController: CameraController | null = null;
   public audioManager: AudioManager | null = null;
@@ -347,6 +367,34 @@ export class SpaceEngine {
     return this.lastRenderStats ? { ...this.lastRenderStats } : null;
   }
 
+  private publishRenderStatsSnapshot(src: RenderStatsSnapshot): void {
+    const dest = this.renderStatsBuffer;
+    if (dest !== src) {
+      dest.calls = src.calls;
+      dest.triangles = src.triangles;
+      dest.points = src.points;
+      dest.lines = src.lines;
+      dest.geometries = src.geometries;
+      dest.textures = src.textures;
+      dest.postProcessing = src.postProcessing;
+      dest.timestamp = src.timestamp;
+    }
+    this.lastRenderStats = dest;
+
+    if (typeof window !== 'undefined') {
+      const winBuf = this.windowStatsBuffer;
+      winBuf.calls = dest.calls;
+      winBuf.triangles = dest.triangles;
+      winBuf.points = dest.points;
+      winBuf.lines = dest.lines;
+      winBuf.geometries = dest.geometries;
+      winBuf.textures = dest.textures;
+      winBuf.postProcessing = dest.postProcessing;
+      winBuf.timestamp = dest.timestamp;
+      (window as unknown as Record<string, unknown>).__renderStats = winBuf;
+    }
+  }
+
   private captureDirectRenderStats(): void {
     const r = this.renderer as unknown as {
       info?: {
@@ -357,21 +405,17 @@ export class SpaceEngine {
 
     const infoRender = r?.info?.render;
     const infoMemory = r?.info?.memory;
-    const snapshot: RenderStatsSnapshot = {
-      calls: typeof infoRender?.calls === 'number' ? infoRender.calls : 0,
-      triangles: typeof infoRender?.triangles === 'number' ? infoRender.triangles : 0,
-      points: typeof infoRender?.points === 'number' ? infoRender.points : 0,
-      lines: typeof infoRender?.lines === 'number' ? infoRender.lines : 0,
-      geometries: typeof infoMemory?.geometries === 'number' ? infoMemory.geometries : 0,
-      textures: typeof infoMemory?.textures === 'number' ? infoMemory.textures : 0,
-      postProcessing: false,
-      timestamp: typeof performance !== 'undefined' ? performance.now() : Date.now()
-    };
+    const buf = this.renderStatsBuffer;
+    buf.calls = typeof infoRender?.calls === 'number' ? infoRender.calls : 0;
+    buf.triangles = typeof infoRender?.triangles === 'number' ? infoRender.triangles : 0;
+    buf.points = typeof infoRender?.points === 'number' ? infoRender.points : 0;
+    buf.lines = typeof infoRender?.lines === 'number' ? infoRender.lines : 0;
+    buf.geometries = typeof infoMemory?.geometries === 'number' ? infoMemory.geometries : 0;
+    buf.textures = typeof infoMemory?.textures === 'number' ? infoMemory.textures : 0;
+    buf.postProcessing = false;
+    buf.timestamp = typeof performance !== 'undefined' ? performance.now() : Date.now();
 
-    this.lastRenderStats = snapshot;
-    if (typeof window !== 'undefined') {
-      (window as unknown as Record<string, unknown>).__renderStats = { ...snapshot };
-    }
+    this.publishRenderStatsSnapshot(buf);
   }
 
   public setCinematicLetterbox(enabledOrAmount: boolean | number): void {
@@ -995,7 +1039,7 @@ export class SpaceEngine {
       const delta = Math.min(this.clock.getDelta(), 0.1);
       const elapsed = this.clock.getElapsedTime();
 
-      if (this.activeSpace) {
+      if (this.activeSpace && (typeof document === 'undefined' || !document.hidden)) {
         try {
           if (this.avatarManager) {
             this.avatarManager.update(delta, elapsed, { skipProjection: true });
@@ -1045,16 +1089,13 @@ export class SpaceEngine {
 
           const activePipeline = this.getActivePipeline();
           if (activePipeline && activePipeline.isPostProcessingActive()) {
-            this.lastRenderStats = { ...activePipeline.lastRenderStats };
+            this.publishRenderStatsSnapshot(activePipeline.lastRenderStats);
           } else {
             this.captureDirectRenderStats();
           }
 
           if (typeof window !== 'undefined') {
             (window as any).__flowShaderTime = elapsed;
-            if (this.lastRenderStats) {
-              (window as any).__renderStats = { ...this.lastRenderStats };
-            }
           }
         } catch (err) {
           console.error('Error during space update/render frame:', err);

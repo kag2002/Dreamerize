@@ -300,6 +300,10 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     const southMoonBridgeRipples = threeScene.getObjectByName('SouthMoonBridgeRipples') as THREE.InstancedMesh;
     const zenithConstellation = threeScene.getObjectByName('ZenithConstellationBrassLanterns') as THREE.InstancedMesh;
     const zenithConstellationRefl = threeScene.getObjectByName('ZenithConstellationBrassLanternRefls') as THREE.InstancedMesh;
+    const southBargePair = threeScene.getObjectByName('SouthCeremonialBargePair');
+    const southBargeRipples = threeScene.getObjectByName('SouthBargeChannelRipples') as THREE.InstancedMesh;
+    const midHorizonSilkCrown = threeScene.getObjectByName('MidHorizonSilkCrown') as THREE.InstancedMesh;
+    const midHorizonSilkCrownRefl = threeScene.getObjectByName('MidHorizonSilkCrownRefls') as THREE.InstancedMesh;
 
     expect(skyLanterns?.count).toBe(420);
     expect(skyRefl?.count).toBe(420);
@@ -481,6 +485,10 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     expect(southMoonBridgeRipples?.count).toBe(12);
     expect(zenithConstellation?.count).toBe(64);
     expect(zenithConstellationRefl?.count).toBe(64);
+    expect(southBargePair).toBeDefined();
+    expect(southBargeRipples?.count).toBe(12);
+    expect(midHorizonSilkCrown?.count).toBe(56);
+    expect(midHorizonSilkCrownRefl?.count).toBe(56);
     expect(spiralLanterns?.count).toBe(60);
     expect(spiralRefl?.count).toBe(60);
     expect(lanternAuras?.count).toBe(80);

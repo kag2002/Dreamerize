@@ -495,6 +495,10 @@ export class LanternNightScene implements ISpace {
   private southMoonBridgeRippleMat: THREE.ShaderMaterial | null = null;
   private zenithConstellationMat: THREE.ShaderMaterial | null = null;
   private zenithConstellationReflMat: THREE.ShaderMaterial | null = null;
+  private southBargeRippleMat: THREE.ShaderMaterial | null = null;
+  private midHorizonSilkCrownMat: THREE.ShaderMaterial | null = null;
+  private midHorizonSilkCrownReflMat: THREE.ShaderMaterial | null = null;
+  private southCeremonialBargePair: Array<{ group: THREE.Group; baseX: number; baseZ: number; phase: number }> = [];
   private ceremonialBargePair: Array<{ group: THREE.Group; baseX: number; baseZ: number; phase: number }> = [];
   private crescentHoaDangMat: THREE.ShaderMaterial | null = null;
   private crescentHoaDangReflMat: THREE.ShaderMaterial | null = null;
@@ -848,6 +852,9 @@ export class LanternNightScene implements ISpace {
     this.buildSouthSanctuaryViewingPlatforms();
     this.buildSouthMoonBridgeRipples();
     this.buildZenithConstellationBrassLanterns();
+    this.buildSouthCeremonialBargePair();
+    this.buildSouthBargeChannelRipples();
+    this.buildMidHorizonSilkCrown();
     this.buildSubmergedCrescentReflection();
 
     // 4. HDR Cinematic Post-Processing (velvety golden lantern bloom on pitch-black ink void)
@@ -11533,6 +11540,190 @@ export class LanternNightScene implements ISpace {
   }
 
   /**
+   * Wave 66: Southern Pair of Ceremonial Lotus-Canopy Lantern Barges ("Đôi Thuyền Hoa Đăng Rước Lễ Phía Nam")
+   * Silently gliding along the Southeast (+26, +64) and Southwest (-26, +64) lagoon flanks with glowing
+   * lotus lanterns on deck and stretched golden underwater mirror reflections.
+   */
+  private buildSouthCeremonialBargePair(): void {
+    const parent = new THREE.Group();
+    parent.name = 'SouthCeremonialBargePair';
+
+    const darkWoodMat = new THREE.MeshStandardMaterial({ color: '#0e0806', roughness: 0.9 });
+    const brassMat = new THREE.MeshStandardMaterial({ color: '#a86e22', roughness: 0.38, metalness: 0.78 });
+    const glowMat = new THREE.MeshBasicMaterial({ color: '#ffb642' });
+    const reflMat = new THREE.MeshBasicMaterial({
+      color: '#ff7d18',
+      transparent: true,
+      opacity: 0.44,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+
+    const specs: Array<{ baseX: number; baseZ: number; phase: number }> = [
+      { baseX: -26, baseZ: 64, phase: 1.4 },
+      { baseX: 26, baseZ: 64, phase: 4.5 }
+    ];
+
+    this.southCeremonialBargePair = [];
+    for (const spec of specs) {
+      const barge = new THREE.Group();
+
+      const hull = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.34, 5.4), darkWoodMat);
+      hull.position.y = 0.14;
+      barge.add(hull);
+
+      const prow = new THREE.Mesh(new THREE.ConeGeometry(0.68, 1.35, 4), darkWoodMat);
+      prow.rotation.x = Math.PI / 2;
+      prow.position.set(0, 0.24, -3.15);
+      barge.add(prow);
+
+      const lotusCore = new THREE.Mesh(new THREE.SphereGeometry(0.46, 10, 8), glowMat);
+      lotusCore.position.set(0, 0.88, 0);
+      barge.add(lotusCore);
+
+      const lotusRing = new THREE.Mesh(new THREE.TorusGeometry(0.58, 0.10, 6, 12), brassMat);
+      lotusRing.rotation.x = Math.PI / 2;
+      lotusRing.position.set(0, 0.66, 0);
+      barge.add(lotusRing);
+
+      const coreRefl = new THREE.Mesh(new THREE.SphereGeometry(0.52, 8, 6), reflMat);
+      coreRefl.position.set(0, -1.15, 0);
+      coreRefl.scale.set(1.15, 2.2, 1.15);
+      coreRefl.renderOrder = 1;
+      barge.add(coreRefl);
+
+      const orbGeo = new THREE.CylinderGeometry(0.14, 0.11, 0.32, 7);
+      for (const lz of [-2.25, 2.25]) {
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 1.45, 6), darkWoodMat);
+        pole.position.set(0, 0.85, lz);
+        barge.add(pole);
+
+        const orb = new THREE.Mesh(orbGeo, glowMat);
+        orb.position.set(0, 1.55, lz);
+        barge.add(orb);
+
+        const orbRefl = new THREE.Mesh(orbGeo, reflMat);
+        orbRefl.position.set(0, -1.62, lz);
+        orbRefl.scale.set(1.15, 1.9, 1.15);
+        orbRefl.renderOrder = 1;
+        barge.add(orbRefl);
+      }
+
+      barge.position.set(spec.baseX, 0.02, spec.baseZ);
+      parent.add(barge);
+      this.southCeremonialBargePair.push({ group: barge, baseX: spec.baseX, baseZ: spec.baseZ, phase: spec.phase });
+    }
+
+    this.scene.add(parent);
+  }
+
+  /**
+   * Wave 66: 12 Concentric Golden Ripple Rings pulsing along the Southeast & Southwest ceremonial
+   * barge channels (x = ±26, z = +58..+70).
+   */
+  private buildSouthBargeChannelRipples(): void {
+    const count = 12;
+    const rng = mulberry32(66661102);
+    const basePosArr = new Float32Array(count * 4);
+    const paramsArr = new Float32Array(count * 4);
+
+    const anchors: Array<[number, number, number]> = [
+      [-26.0, 59.0, 1.55],
+      [-26.0, 64.0, 1.75],
+      [-26.0, 69.0, 1.55],
+      [-21.5, 64.0, 1.35],
+      [-30.5, 64.0, 1.35],
+      [-26.0, 74.0, 1.3],
+      [26.0, 59.0, 1.55],
+      [26.0, 64.0, 1.75],
+      [26.0, 69.0, 1.55],
+      [21.5, 64.0, 1.35],
+      [30.5, 64.0, 1.35],
+      [26.0, 74.0, 1.3]
+    ];
+
+    for (let i = 0; i < count; i++) {
+      const [ax, az, sc] = anchors[i];
+      basePosArr[i * 4 + 0] = ax;
+      basePosArr[i * 4 + 1] = 0.04;
+      basePosArr[i * 4 + 2] = az;
+      basePosArr[i * 4 + 3] = 0.0;
+
+      paramsArr[i * 4 + 0] = rng() * Math.PI * 2;
+      paramsArr[i * 4 + 1] = sc;
+      paramsArr[i * 4 + 2] = rng();
+      paramsArr[i * 4 + 3] = rng() * Math.PI * 2;
+    }
+
+    const quad = new THREE.PlaneGeometry(1, 1);
+    quad.rotateX(-Math.PI / 2);
+    quad.setAttribute('aBasePos', new THREE.InstancedBufferAttribute(basePosArr, 4));
+    quad.setAttribute('aParams', new THREE.InstancedBufferAttribute(paramsArr, 4));
+    this.southBargeRippleMat = createHoaDangRippleMaterial();
+    const inst = new THREE.InstancedMesh(quad, this.southBargeRippleMat, count);
+    inst.name = 'SouthBargeChannelRipples';
+    const identity = new THREE.Matrix4();
+    for (let i = 0; i < count; i++) inst.setMatrixAt(i, identity);
+    inst.instanceMatrix.needsUpdate = true;
+    inst.frustumCulled = false;
+    inst.renderOrder = 3;
+    this.scene.add(inst);
+  }
+
+  /**
+   * Wave 66: 56 Mid-Horizon 360-Degree Silk Crown Sky Lanterns (radius = 68..112m, y = 38..88m) +
+   * 56 Rippled Vertical Mirror Reflections enriching the seamless mid-sky golden halo.
+   */
+  private buildMidHorizonSilkCrown(): void {
+    const count = 56;
+    const rng = mulberry32(66662026);
+    const baseGeo = createSkyLanternGeometry();
+    const basePosArr = new Float32Array(count * 4);
+    const paramsArr = new Float32Array(count * 4);
+    const tintArr = new Float32Array(count);
+
+    for (let i = 0; i < count; i++) {
+      const ang = (i / count) * Math.PI * 2 + (rng() - 0.5) * 0.14;
+      const rad = 68 + rng() * 44;
+      basePosArr[i * 4 + 0] = Math.cos(ang) * rad;
+      basePosArr[i * 4 + 1] = 38 + rng() * 50;
+      basePosArr[i * 4 + 2] = Math.sin(ang) * rad - 4;
+      basePosArr[i * 4 + 3] = 88 + rng() * 24;
+
+      paramsArr[i * 4 + 0] = rng() * Math.PI * 2;
+      paramsArr[i * 4 + 1] = 0.42 + rng() * 0.48;
+      paramsArr[i * 4 + 2] = 0.80 + rng() * 1.34;
+      paramsArr[i * 4 + 3] = 0.74 + rng() * 0.46;
+      tintArr[i] = rng();
+    }
+
+    const identity = new THREE.Matrix4();
+    const makeMidCrown = (isReflection: boolean): THREE.InstancedMesh => {
+      const g = baseGeo.clone();
+      g.setAttribute('aBasePos', new THREE.InstancedBufferAttribute(basePosArr, 4));
+      g.setAttribute('aParams', new THREE.InstancedBufferAttribute(paramsArr, 4));
+      g.setAttribute('aTint', new THREE.InstancedBufferAttribute(tintArr, 1));
+      const mat = createSkyLanternMaterial(isReflection);
+      if (isReflection) {
+        this.midHorizonSilkCrownReflMat = mat;
+      } else {
+        this.midHorizonSilkCrownMat = mat;
+      }
+      const inst = new THREE.InstancedMesh(g, mat, count);
+      inst.name = isReflection ? 'MidHorizonSilkCrownRefls' : 'MidHorizonSilkCrown';
+      for (let i = 0; i < count; i++) inst.setMatrixAt(i, identity);
+      inst.instanceMatrix.needsUpdate = true;
+      inst.frustumCulled = false;
+      inst.renderOrder = isReflection ? 1 : 3;
+      return inst;
+    };
+
+    this.scene.add(makeMidCrown(true));
+    this.scene.add(makeMidCrown(false));
+    baseGeo.dispose();
+  }
+
+  /**
    * Wave 41: Southern Ceremonial Wooden Lantern Bridge ("Cầu Gỗ Soi Đèn Phía Nam") at (0, 0, 40)
    * Low-arched dark-lacquer timber footbridge spanning the southern sanctuary channel,
    * lined with 8 warm amber rail lanterns + 8 stretched vertical water reflections.
@@ -12102,6 +12293,19 @@ export class LanternNightScene implements ISpace {
     if (this.southMoonBridgeRippleMat) this.southMoonBridgeRippleMat.uniforms.uTime.value = elapsedTime;
     if (this.zenithConstellationMat) this.zenithConstellationMat.uniforms.uTime.value = elapsedTime;
     if (this.zenithConstellationReflMat) this.zenithConstellationReflMat.uniforms.uTime.value = elapsedTime;
+    if (this.southBargeRippleMat) this.southBargeRippleMat.uniforms.uTime.value = elapsedTime;
+    if (this.midHorizonSilkCrownMat) this.midHorizonSilkCrownMat.uniforms.uTime.value = elapsedTime;
+    if (this.midHorizonSilkCrownReflMat) this.midHorizonSilkCrownReflMat.uniforms.uTime.value = elapsedTime;
+
+    for (const scb of this.southCeremonialBargePair) {
+      const ang = elapsedTime * 0.042 + scb.phase;
+      const bx = scb.baseX + Math.sin(ang) * 4.5;
+      const bz = scb.baseZ + Math.cos(ang * 2.0) * 2.4;
+      const vx = Math.cos(ang) * 4.5 * 0.042;
+      const vz = -Math.sin(ang * 2.0) * 4.8 * 0.042;
+      scb.group.position.set(bx, 0.02 + Math.sin(elapsedTime * 1.05 + scb.phase) * 0.026, bz);
+      scb.group.rotation.y = Math.atan2(-vx, -vz);
+    }
 
     for (const cb of this.ceremonialBargePair) {
       const ang = elapsedTime * 0.042 + cb.phase;
@@ -12906,6 +13110,15 @@ export class LanternNightScene implements ISpace {
       this.zenithConstellationReflMat.uniforms.uBassEnergy.value = safeBass;
       this.zenithConstellationReflMat.uniforms.uMidEnergy.value = safeMid;
     }
+    if (this.southBargeRippleMat) this.southBargeRippleMat.uniforms.uBassEnergy.value = safeBass;
+    if (this.midHorizonSilkCrownMat) {
+      this.midHorizonSilkCrownMat.uniforms.uBassEnergy.value = safeBass;
+      this.midHorizonSilkCrownMat.uniforms.uMidEnergy.value = safeMid;
+    }
+    if (this.midHorizonSilkCrownReflMat) {
+      this.midHorizonSilkCrownReflMat.uniforms.uBassEnergy.value = safeBass;
+      this.midHorizonSilkCrownReflMat.uniforms.uMidEnergy.value = safeMid;
+    }
   }
 
   public updateConfig(newConfig: Partial<SpaceConfig>): void {
@@ -13019,6 +13232,8 @@ export class LanternNightScene implements ISpace {
       if (this.midSkyRibbonLanternReflMat) this.midSkyRibbonLanternReflMat.uniforms.uWindStrength.value = wStr;
       if (this.zenithConstellationMat) this.zenithConstellationMat.uniforms.uWindStrength.value = wStr;
       if (this.zenithConstellationReflMat) this.zenithConstellationReflMat.uniforms.uWindStrength.value = wStr;
+      if (this.midHorizonSilkCrownMat) this.midHorizonSilkCrownMat.uniforms.uWindStrength.value = wStr;
+      if (this.midHorizonSilkCrownReflMat) this.midHorizonSilkCrownReflMat.uniforms.uWindStrength.value = wStr;
     }
 
     if (this.onConfigUpdate) {
@@ -13391,6 +13606,10 @@ export class LanternNightScene implements ISpace {
     this.southMoonBridgeRippleMat = null;
     this.zenithConstellationMat = null;
     this.zenithConstellationReflMat = null;
+    this.southBargeRippleMat = null;
+    this.midHorizonSilkCrownMat = null;
+    this.midHorizonSilkCrownReflMat = null;
+    this.southCeremonialBargePair = [];
     this.ceremonialBargePair = [];
     this.westCorridorHoaDangMat = null;
     this.westCorridorHoaDangReflMat = null;

@@ -11,12 +11,15 @@ import type {
  * silent-meeting mode support, and autoplay-safe initialization.
  */
 export class ProximityAudioEngine {
+  private static readonly MAX_ACTIVE_VOICES = 24;
+
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
   private muted = false;
   private silentMode = false;
   private volume = 0.55;
   private lastUiHoverAt = 0;
+  private activeVoices = 0;
 
   public setMuted(muted: boolean): void {
     this.muted = muted;
@@ -49,6 +52,7 @@ export class ProximityAudioEngine {
   }
 
   public dispose(): void {
+    this.activeVoices = 0;
     if (this.ctx) {
       try {
         this.ctx.close().catch(() => {});
@@ -193,12 +197,23 @@ export class ProximityAudioEngine {
       case 'fist-bump':
       case 'victory-jump':
       case 'party-popper':
-      case 'stonks-pump':
-      case 'slime-bounce':
         this.playSequence([
           { freq: 523.25, dur: 0.055, delay: 0, type: 'triangle', gain: gain * 0.3 },
           { freq: 659.25, dur: 0.055, delay: 0.05, type: 'triangle', gain: gain * 0.3 },
           { freq: 1046.5, dur: 0.14, delay: 0.1, type: 'sine', gain: gain * 0.32 },
+        ]);
+        break;
+      case 'stonks-pump':
+        this.playSequence([
+          { freq: 523.25, dur: 0.05, delay: 0, type: 'square', gain: gain * 0.2 },
+          { freq: 783.99, dur: 0.055, delay: 0.05, type: 'square', gain: gain * 0.22 },
+          { freq: 1046.5, dur: 0.15, delay: 0.1, type: 'triangle', gain: gain * 0.3, slideTo: 1567.98 },
+        ]);
+        break;
+      case 'slime-bounce':
+        this.playSequence([
+          { freq: 196, dur: 0.11, delay: 0, type: 'sine', gain: gain * 0.36, slideTo: 622.25 },
+          { freq: 329.63, dur: 0.09, delay: 0.09, type: 'sine', gain: gain * 0.26, slideTo: 523.25 },
         ]);
         break;
       case 'zen-meditate':
@@ -235,13 +250,41 @@ export class ProximityAudioEngine {
           { freq: 659.25, dur: 0.1, delay: 0.12, type: 'triangle', gain: gain * 0.28 },
         ]);
         break;
+      case 'goose-honk':
+        this.playSequence([
+          { freq: 311.13, dur: 0.08, delay: 0, type: 'sawtooth', gain: gain * 0.24, slideTo: 277.18 },
+          { freq: 349.23, dur: 0.11, delay: 0.09, type: 'sawtooth', gain: gain * 0.26, slideTo: 293.66 },
+        ]);
+        break;
+      case 'noot-noot':
+        this.playSequence([
+          { freq: 466.16, dur: 0.075, delay: 0, type: 'triangle', gain: gain * 0.34, slideTo: 493.88 },
+          { freq: 466.16, dur: 0.11, delay: 0.085, type: 'triangle', gain: gain * 0.36, slideTo: 440 },
+        ]);
+        break;
+      case 'marmot-scream':
+        this.playSequence([
+          { freq: 392, dur: 0.09, delay: 0, type: 'sawtooth', gain: gain * 0.22, slideTo: 783.99 },
+          { freq: 783.99, dur: 0.16, delay: 0.08, type: 'sawtooth', gain: gain * 0.24, slideTo: 880 },
+        ]);
+        break;
+      case 'borzoi-reach':
+        this.playSequence([
+          { freq: 261.63, dur: 0.24, delay: 0, type: 'triangle', gain: gain * 0.28, slideTo: 987.77 },
+        ]);
+        break;
+      case 'grumpy-nope':
+        this.playSequence([
+          { freq: 246.94, dur: 0.09, delay: 0, type: 'sawtooth', gain: gain * 0.22, slideTo: 164.81 },
+          { freq: 185, dur: 0.11, delay: 0.085, type: 'triangle', gain: gain * 0.24, slideTo: 146.83 },
+        ]);
+        break;
       case 'tea-toast':
       case 'pizza-party':
       case 'crown-bow':
       case 'eureka-idea':
       case 'moo-chomp':
       case 'im-fine-like':
-      case 'goose-honk':
       case 'corgi-shake':
       case 'red-panda-boo':
         this.playSequence([
@@ -262,9 +305,6 @@ export class ProximityAudioEngine {
         break;
       case 'ghost-boo':
       case 'violin-cry':
-      case 'marmot-scream':
-      case 'grumpy-nope':
-      case 'noot-noot':
         this.playSequence([
           { freq: 587.33, dur: 0.09, delay: 0, type: 'sine', gain: gain * 0.26, slideTo: 440 },
           { freq: 493.88, dur: 0.13, delay: 0.085, type: 'sine', gain: gain * 0.22, slideTo: 392 },
@@ -273,13 +313,20 @@ export class ProximityAudioEngine {
       case 'wave-hi':
       case 'gg-salute':
       case 'salad-nope':
-      case 'borzoi-reach':
-      default:
         this.playSequence([
           { freq: 523.25, dur: 0.06, delay: 0, type: 'triangle', gain: gain * 0.28, slideTo: 783.99 },
           { freq: 783.99, dur: 0.09, delay: 0.055, type: 'sine', gain: gain * 0.24 },
         ]);
         break;
+      default: {
+        const _exhaustive: never = interactionId;
+        void _exhaustive;
+        this.playSequence([
+          { freq: 523.25, dur: 0.06, delay: 0, type: 'triangle', gain: gain * 0.28, slideTo: 783.99 },
+          { freq: 783.99, dur: 0.09, delay: 0.055, type: 'sine', gain: gain * 0.24 },
+        ]);
+        break;
+      }
     }
   }
 
@@ -963,6 +1010,11 @@ export class ProximityAudioEngine {
     if (!this.masterGain) return;
     const now = ctx.currentTime;
     for (const note of notes) {
+      if (this.activeVoices >= ProximityAudioEngine.MAX_ACTIVE_VOICES) {
+        break;
+      }
+      let released = false;
+      let started = false;
       try {
         const osc = ctx.createOscillator();
         const amp = ctx.createGain();
@@ -982,15 +1034,24 @@ export class ProximityAudioEngine {
         osc.connect(amp);
         amp.connect(this.masterGain);
         osc.onended = () => {
+          if (!released) {
+            released = true;
+            this.activeVoices = Math.max(0, this.activeVoices - 1);
+          }
           try {
             osc.disconnect();
             amp.disconnect();
           } catch {}
         };
         osc.start(start);
+        started = true;
+        this.activeVoices += 1;
         osc.stop(end + 0.015);
       } catch {
-        // Ignore transient scheduling errors
+        if (started && !released) {
+          released = true;
+          this.activeVoices = Math.max(0, this.activeVoices - 1);
+        }
       }
     }
   }

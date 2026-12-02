@@ -1,0 +1,1057 @@
+import * as THREE from 'three';
+import type {
+  ChimeSwayInstance,
+  WindChimeBuilderContext,
+  WindChimeCanopyFieldResult,
+} from './windChimeBuilderTypes';
+import {
+  getWindChimeCanalInfo,
+  getWindChimeDiagonalStreamOffset,
+  getWindChimeInnerRingRadius,
+  getWindChimeOuterRingRadius,
+} from '../shaders/windChimeSanctuaryShader';
+
+interface ZoneChimeBucket {
+  name: string;
+  centerX: number;
+  centerZ: number;
+  maxActiveDist: number;
+  seedOffset: number;
+  furinMatrices: THREE.Matrix4[];
+  furinColors: THREE.Color[];
+  ribbonColors: THREE.Color[];
+  brassMatrices: THREE.Matrix4[];
+  bambooMatrices: THREE.Matrix4[];
+}
+
+const EDO_GLASS_PALETTE = [
+  '#f8b6cf', // soft sakura blush
+  '#7ad8c9', // jade aqua
+  '#7bc2f5', // sky azurite
+  '#f5ca6c', // warm amber gold
+  '#f6f2ea', // pearl ivory
+  '#cbb2ee', // wisteria lavender
+  '#df594b', // vermilion accent
+];
+
+const TANZAKU_PALETTE = [
+  '#f7a6c8', // rich sakura washi
+  '#76cbb4', // jade celadon washi
+  '#f9df8e', // golden cream washi
+  '#7ba5d8', // indigo washi
+  '#f29384', // coral blossom washi
+  '#fbf0da', // warm ivory washi
+];
+
+function createZoneBucket(
+  name: string,
+  centerX: number,
+  centerZ: number,
+  seedOffset: number,
+  maxActiveDist = 260,
+): ZoneChimeBucket {
+  return {
+    name,
+    centerX,
+    centerZ,
+    maxActiveDist,
+    seedOffset,
+    furinMatrices: [],
+    furinColors: [],
+    ribbonColors: [],
+    brassMatrices: [],
+    bambooMatrices: [],
+  };
+}
+
+/**
+ * Shifts a base chime geometry downward so the instance matrix origin sits right
+ * at the overhead beam/cord suspension knot, and attaches a slender vertical cord.
+ */
+function buildPivotedChimeGeometry(
+  ctx: WindChimeBuilderContext,
+  baseGeo: THREE.BufferGeometry,
+  dropY: number,
+  cordLen: number,
+  cordRadius = 0.0055,
+): THREE.BufferGeometry {
+  const shifted = baseGeo.clone();
+  shifted.translate(0, -dropY, 0);
+  baseGeo.dispose();
+
+  const cord = new THREE.CylinderGeometry(cordRadius, cordRadius, cordLen, 5);
+  cord.translate(0, -cordLen * 0.5, 0);
+  return ctx.mergeNormalizedParts([shifted, cord], true);
+}
+
+/**
+ * Creates a cedar Furin Komichi inner tunnel bay frame (width 6.4m, height 3.92m)
+ * sized cleanly inside the 10.8m-wide Torii portals and 4.55m-high Pergola beams.
+ */
+function createTunnelBayGeometry(ctx: WindChimeBuilderContext, spanWidth = 6.4, height = 3.92): THREE.BufferGeometry {
+  const halfW = spanWidth * 0.5;
+  const parts: THREE.BufferGeometry[] = [];
+
+  for (const sx of [-halfW, halfW]) {
+    const post = new THREE.CylinderGeometry(0.11, 0.14, height + 0.25, 8);
+    post.translate(sx, (height - 0.25) * 0.5, 0);
+    parts.push(post);
+
+    const plinth = new THREE.BoxGeometry(0.44, 0.26, 0.44);
+    plinth.translate(sx, 0.13, 0);
+    parts.push(plinth);
+  }
+
+  // Main transverse beam tucked below outer pergola crossbeams
+  const topBeam = new THREE.BoxGeometry(spanWidth + 0.9, 0.18, 0.22);
+  topBeam.translate(0, height + 0.04, 0);
+  parts.push(topBeam);
+
+  // 3 longitudinal chime-hanging purlin rails spanning +/- 2.35m toward adjacent bays
+  for (const px of [-1.85, 0, 1.85]) {
+    const purlin = new THREE.BoxGeometry(0.09, 0.10, 4.7);
+    purlin.translate(px, height - 0.06, 0);
+    parts.push(purlin);
+  }
+
+  return ctx.mergeNormalizedParts(parts, true);
+}
+
+/**
+ * Creates a gracefully curved cantilevered waterside/tree-bough chime arbor (anchored on ground).
+ */
+function createCantileverArborGeometry(ctx: WindChimeBuilderContext): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [];
+  const post = new THREE.CylinderGeometry(0.12, 0.16, 4.15, 8);
+  post.translate(0, 2.0, 0);
+  parts.push(post);
+
+  const curve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, 3.35, 0),
+    new THREE.Vector3(0.85, 3.88, 0),
+    new THREE.Vector3(1.95, 4.02, 0),
+    new THREE.Vector3(2.85, 3.92, 0),
+  ]);
+  parts.push(new THREE.TubeGeometry(curve, 10, 0.065, 6, false));
+
+  const brace = new THREE.CylinderGeometry(0.055, 0.065, 1.45, 6);
+  brace.rotateZ(-0.78);
+  brace.translate(0.55, 3.05, 0);
+  parts.push(brace);
+
+  return ctx.mergeNormalizedParts(parts, true);
+}
+
+/**
+ * Creates a slender sky-ribbon support mast + curved top finial for plaza & park sky garlands.
+ */
+function createSkyRibbonPoleGeometry(ctx: WindChimeBuilderContext): THREE.BufferGeometry {
+  const post = new THREE.CylinderGeometry(0.11, 0.15, 6.2, 8);
+  post.translate(0, 3.0, 0);
+  const cap = new THREE.CylinderGeometry(0.18, 0.11, 0.24, 8);
+  cap.translate(0, 6.18, 0);
+  const cross = new THREE.BoxGeometry(0.9, 0.11, 0.11);
+  cross.translate(0, 5.88, 0);
+  return ctx.mergeNormalizedParts([post, cap, cross], true);
+}
+
+/**
+ * Builds dense overhead fields of gently swaying Edo glass Furin (with fluttering
+ * colorful tanzaku ribbons), antique golden-brass pagoda bells, and charred bamboo
+ * chimes across Wind-Chime Tunnels (Furin Komichi), bridges, canal arbors,
+ * plaza sky-ribbons, and tree boughs.
+ */
+export function buildWindChimeCanopyField(
+  ctx: WindChimeBuilderContext,
+): WindChimeCanopyFieldResult {
+  const group = new THREE.Group();
+  group.name = 'WindChimeCanopyField';
+  const rand = ctx.createRng(ctx.seed + 77319);
+  const createdEntries: ChimeSwayInstance[] = [];
+
+  const edoColors = EDO_GLASS_PALETTE.map((hex) => new THREE.Color(hex));
+  const tanzakuColors = TANZAKU_PALETTE.map((hex) => new THREE.Color(hex));
+
+  // Shared pivoted geometries so every chime hangs directly from its top knot
+  const rawFurinDome = ctx.createFurinBellGeometry('dome');
+  const glassFurinGeo = buildPivotedChimeGeometry(ctx, rawFurinDome, 0.27, 0.24, 0.005);
+
+  const rawRibbon = ctx.createFurinRibbonGeometry();
+  const ribbonGeo = rawRibbon.clone();
+  ribbonGeo.translate(0, -0.27, 0);
+  rawRibbon.dispose();
+
+  const rawBronze = ctx.createBronzePagodaChimeGeometry();
+  const brassChimeGeo = buildPivotedChimeGeometry(ctx, rawBronze, 0.56, 0.18, 0.006);
+
+  const rawBamboo = ctx.createBambooTubularChimeGeometry();
+  const bambooChimeGeo = buildPivotedChimeGeometry(ctx, rawBamboo, 0.38, 0.12, 0.0055);
+
+  // Materials
+  const glassFurinMat = new THREE.MeshPhysicalMaterial({
+    color: '#ffffff',
+    roughness: 0.05,
+    metalness: 0.16,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.04,
+    transparent: true,
+    opacity: 0.76,
+    envMapIntensity: 1.9,
+    emissive: '#3b6a7c',
+    emissiveIntensity: 0.22,
+    side: THREE.DoubleSide,
+  });
+
+  const tanzakuMat = new THREE.MeshStandardMaterial({
+    color: '#ffffff',
+    map: ctx.texPack.tanzakuPink,
+    side: THREE.DoubleSide,
+    roughness: 0.62,
+    emissive: '#3a222b',
+    emissiveIntensity: 0.16,
+  });
+
+  const brassBellMat = new THREE.MeshStandardMaterial({
+    color: '#f2d272',
+    map: ctx.texPack.bronzePagoda.map,
+    bumpMap: ctx.texPack.bronzePagoda.bumpMap,
+    bumpScale: 0.025,
+    roughnessMap: ctx.texPack.bronzePagoda.roughnessMap,
+    metalness: 0.86,
+    roughness: 0.2,
+    envMapIntensity: 1.45,
+    side: THREE.DoubleSide,
+  });
+
+  const bambooChimeMat = new THREE.MeshStandardMaterial({
+    color: '#b0845c',
+    map: ctx.texPack.charredBamboo.map,
+    bumpMap: ctx.texPack.charredBamboo.bumpMap,
+    bumpScale: 0.028,
+    roughnessMap: ctx.texPack.charredBamboo.roughnessMap,
+    roughness: 0.38,
+    metalness: 0.08,
+  });
+
+  const cedarMat = new THREE.MeshStandardMaterial({
+    color: '#7d4d31',
+    map: ctx.timberPbr.map,
+    normalMap: ctx.timberPbr.normalMap,
+    roughnessMap: ctx.timberPbr.roughnessMap,
+    roughness: 0.78,
+  });
+
+  const vermilionMat = new THREE.MeshStandardMaterial({
+    color: '#9e2b20',
+    normalMap: ctx.timberPbr.normalMap,
+    roughness: 0.56,
+  });
+
+  const hempCordMat = new THREE.MeshStandardMaterial({
+    color: '#d2ba8e',
+    roughness: 0.86,
+  });
+
+  // Static suspension frame accumulators
+  const tunnelBayMatrices: THREE.Matrix4[] = [];
+  const vermilionBayMatrices: THREE.Matrix4[] = [];
+  const arborMatrices: THREE.Matrix4[] = [];
+  const poleMatrices: THREE.Matrix4[] = [];
+  const cordGeos: THREE.BufferGeometry[] = [];
+
+  // Spatial chime zones (each animates only within maxActiveDist of camera)
+  const zones = {
+    centralPlaza: createZoneBucket('CentralPlaza', 0, 0, 0.4, 320),
+    northTunnel: createZoneBucket('NorthFurinKomichi', 0, -230, 1.3, 270),
+    southTunnel: createZoneBucket('SouthFurinKomichi', 0, 215, 2.2, 270),
+    eastTunnel: createZoneBucket('EastFurinKomichi', 235, -40, 3.1, 270),
+    westTunnel: createZoneBucket('WestFurinKomichi', -235, -40, 4.0, 270),
+    templeBells: createZoneBucket('TempleCourtyardBells', 0, -420, 4.9, 260),
+    sakuraBoughs: createZoneBucket('SakuraGardenBoughs', 460, -40, 5.8, 260),
+    bambooArbors: createZoneBucket('BambooStreamArbors', -460, -40, 6.7, 260),
+    parkCanopy: createZoneBucket('GrandParkCanopy', 0, 460, 7.6, 280),
+    ringNE: createZoneBucket('CanalRingNE', 240, -240, 8.5, 320),
+    ringNW: createZoneBucket('CanalRingNW', -240, -240, 9.4, 320),
+    ringSE: createZoneBucket('CanalRingSE', 240, 220, 10.3, 320),
+    ringSW: createZoneBucket('CanalRingSW', -240, 220, 11.2, 320),
+    outerNorth: createZoneBucket('OuterRingNorth', 0, -640, 12.1, 340),
+    outerSouth: createZoneBucket('OuterRingSouth', 0, 640, 13.0, 340),
+    outerEast: createZoneBucket('OuterRingEast', 640, 0, 13.9, 340),
+    outerWest: createZoneBucket('OuterRingWest', -640, 0, 14.8, 340),
+  };
+
+  const dummy = new THREE.Object3D();
+
+  const pushFurin = (
+    bucket: ZoneChimeBucket,
+    x: number,
+    y: number,
+    z: number,
+    rotY: number,
+    scale: number,
+    colorIdx: number,
+  ) => {
+    const safeIdx = Math.abs(Math.floor(colorIdx));
+    dummy.position.set(x, y, z);
+    dummy.rotation.set(0, rotY, 0);
+    dummy.scale.setScalar(scale);
+    dummy.updateMatrix();
+    bucket.furinMatrices.push(dummy.matrix.clone());
+    bucket.furinColors.push(edoColors[safeIdx % edoColors.length]);
+    bucket.ribbonColors.push(tanzakuColors[(safeIdx + 2) % tanzakuColors.length]);
+  };
+
+  const pushBrass = (
+    bucket: ZoneChimeBucket,
+    x: number,
+    y: number,
+    z: number,
+    rotY: number,
+    scale: number,
+  ) => {
+    dummy.position.set(x, y, z);
+    dummy.rotation.set(0, rotY, 0);
+    dummy.scale.setScalar(scale);
+    dummy.updateMatrix();
+    bucket.brassMatrices.push(dummy.matrix.clone());
+  };
+
+  const pushBamboo = (
+    bucket: ZoneChimeBucket,
+    x: number,
+    y: number,
+    z: number,
+    rotY: number,
+    scale: number,
+  ) => {
+    dummy.position.set(x, y, z);
+    dummy.rotation.set(0, rotY, 0);
+    dummy.scale.setScalar(scale);
+    dummy.updateMatrix();
+    bucket.bambooMatrices.push(dummy.matrix.clone());
+  };
+
+  const addCatenaryRibbon = (
+    bucket: ZoneChimeBucket,
+    p0: THREE.Vector3,
+    p1: THREE.Vector3,
+    sag: number,
+    chimeCount: number,
+    chimeScale: number,
+    colorOffset: number,
+    includePosts = true,
+  ) => {
+    if (includePosts) {
+      for (const endPt of [p0, p1]) {
+        const gy = ctx.getHeight(endPt.x, endPt.z);
+        if (gy > ctx.waterLevel + 0.1) {
+          dummy.position.set(endPt.x, gy, endPt.z);
+          dummy.rotation.set(0, Math.atan2(p1.z - p0.z, p1.x - p0.x), 0);
+          dummy.scale.set(1, Math.max(0.75, (endPt.y - gy) / 5.9), 1);
+          dummy.updateMatrix();
+          poleMatrices.push(dummy.matrix.clone());
+        }
+      }
+    }
+
+    const mid = p0.clone().lerp(p1, 0.5);
+    mid.y -= sag;
+    const curve = new THREE.QuadraticBezierCurve3(p0, mid, p1);
+    cordGeos.push(new THREE.TubeGeometry(curve, 12, 0.022, 5, false));
+
+    const yaw = Math.atan2(p1.z - p0.z, p1.x - p0.x);
+    for (let i = 1; i <= chimeCount; i++) {
+      const t = i / (chimeCount + 1);
+      const pt = curve.getPoint(t);
+      pushFurin(bucket, pt.x, pt.y, pt.z, yaw + i * 0.4, chimeScale, colorOffset + i);
+    }
+  };
+
+  // Helper to check if a point is on dry ground (outside canal beds)
+  const isDryBank = (x: number, z: number): boolean => {
+    return ctx.getHeight(x, z) > ctx.waterLevel + 0.15 && getWindChimeCanalInfo(x, z).canalMask < 0.22;
+  };
+
+  // ---------------------------------------------------------------------------
+  // 1. Central Plaza Sky-Ribbon Canopy & Lotus Lake Bough Chimes
+  //    (Keep spawn Hero Sakura vista x in [-14, 14], z in [28, 66] completely open!)
+  // ---------------------------------------------------------------------------
+  const plazaRibbonArcs: Array<[number, number, number, number, number]> = [
+    // Flanking sky-ribbons around Central Plaza promenades
+    [-34, 24, -18, 42, 5.7],
+    [34, 24, 18, 42, 5.7],
+    [-46, 12, -32, 34, 5.9],
+    [46, 12, 32, 34, 5.9],
+    [-44, -14, -30, -34, 5.8],
+    [44, -14, 30, -34, 5.8],
+    [-26, -54, -10, -76, 5.7],
+    [26, -54, 10, -76, 5.7],
+    [-64, -18, -50, -48, 5.8],
+    [64, -18, 50, -48, 5.8],
+    [-52, 48, -28, 72, 5.8],
+    [52, 48, 28, 72, 5.8],
+  ];
+
+  plazaRibbonArcs.forEach(([x0, z0, x1, z1, h], idx) => {
+    const y0 = ctx.getHeight(x0, z0) + h;
+    const y1 = ctx.getHeight(x1, z1) + h;
+    addCatenaryRibbon(
+      zones.centralPlaza,
+      new THREE.Vector3(x0, y0, z0),
+      new THREE.Vector3(x1, y1, z1),
+      0.85,
+      11,
+      1.32,
+      idx * 2,
+      true,
+    );
+  });
+
+  // Lotus Lake Perimeter Cantilevered Chime Arbors (leaning out over lotus pads)
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2 + 0.31;
+    const ax = Math.cos(a) * 37.5;
+    const az = -18 + Math.sin(a) * 37.5;
+    if (Math.abs(ax) < 8 && az > 8) continue;
+    const ay = ctx.getHeight(ax, az);
+    if (ay < ctx.waterLevel + 0.1) continue;
+    const inwardYaw = Math.atan2(-az - 18, -ax);
+    dummy.position.set(ax, ay, az);
+    dummy.rotation.set(0, -inwardYaw, 0);
+    dummy.scale.setScalar(1.0);
+    dummy.updateMatrix();
+    arborMatrices.push(dummy.matrix.clone());
+
+    for (let k = 0; k < 3; k++) {
+      const reach = 1.25 + k * 0.75;
+      const fx = ax + Math.cos(inwardYaw) * reach;
+      const fz = az + Math.sin(inwardYaw) * reach;
+      pushFurin(zones.centralPlaza, fx, ay + 3.92 - k * 0.04, fz, inwardYaw, 1.28, i + k);
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // 2. Four Cardinal Wind-Chime Tunnels (Furin Komichi)
+  // ---------------------------------------------------------------------------
+  const buildTunnelSegment = (
+    bucket: ZoneChimeBucket,
+    axis: 'ns' | 'ew',
+    fixedCoord: number,
+    startCoord: number,
+    endCoord: number,
+    step: number,
+    style: 'sakura' | 'temple' | 'bamboo' | 'park',
+  ) => {
+    const dir = endCoord >= startCoord ? 1 : -1;
+    const len = Math.abs(endCoord - startCoord);
+    const count = Math.floor(len / step);
+    const rotY = axis === 'ns' ? 0 : Math.PI / 2;
+
+    for (let b = 0; b <= count; b++) {
+      const c = startCoord + dir * b * step;
+      const x = axis === 'ns' ? fixedCoord : c;
+      const z = axis === 'ns' ? c : fixedCoord;
+      if (!isDryBank(x, z)) continue;
+
+      const y = ctx.getHeight(x, z);
+      dummy.position.set(x, y, z);
+      dummy.rotation.set(0, rotY, 0);
+      dummy.scale.setScalar(1.0);
+      dummy.updateMatrix();
+      if (b % 4 === 0 && (style === 'temple' || style === 'sakura')) {
+        vermilionBayMatrices.push(dummy.matrix.clone());
+      } else {
+        tunnelBayMatrices.push(dummy.matrix.clone());
+      }
+
+      // Overhead dense rows of swaying wind chimes across the bay (tucked cleanly below 3.92m inner pergola rails)
+      const cosR = Math.cos(rotY);
+      const sinR = Math.sin(rotY);
+      const chimeHeight = y + 3.82;
+
+      for (let slot = -3; slot <= 3; slot++) {
+        const across = slot * 0.76;
+        const alongOff = (b + slot) % 2 === 0 ? 0.52 : -0.52;
+        const tierDrop = Math.abs(slot) === 3 ? 0.24 : Math.abs(slot) === 2 ? 0.12 : 0;
+        const cx = x + across * cosR + alongOff * sinR;
+        const cz = z - across * sinR + alongOff * cosR;
+
+        if (style === 'temple' && b % 2 === 0 && Math.abs(slot) === 2) {
+          pushBrass(bucket, cx, chimeHeight + 0.02, cz, rotY, 1.24);
+        } else if (style === 'bamboo' && (b + slot) % 3 === 0) {
+          pushBamboo(bucket, cx, chimeHeight - 0.04, cz, rotY + slot * 0.3, 0.9);
+        } else {
+          const colorShift = style === 'sakura' ? (slot + b) % 3 : b + slot + 10;
+          pushFurin(
+            bucket,
+            cx,
+            chimeHeight - tierDrop,
+            cz,
+            rotY + slot * 0.25,
+            1.28 + (slot % 2) * 0.08,
+            Math.abs(colorShift),
+          );
+        }
+      }
+
+      // Secondary inner-bay row (offset +2.25m along tunnel, directly beneath the 3 longitudinal purlins at +/-1.85, 0)
+      if (b < count) {
+        const nextC = c + dir * 2.25;
+        const nx = axis === 'ns' ? fixedCoord : nextC;
+        const nz = axis === 'ns' ? nextC : fixedCoord;
+        if (isDryBank(nx, nz)) {
+          const ny = ctx.getHeight(nx, nz) + 3.82;
+          for (const slot of [-1.85, 0, 1.85]) {
+            const cx = nx + slot * cosR;
+            const cz = nz - slot * sinR;
+            const colorShift = style === 'sakura' ? Math.round(slot + b + 4) % 3 : b + Math.round(slot) + 7;
+            pushFurin(bucket, cx, ny, cz, rotY + slot * 0.2, 1.26, Math.abs(colorShift));
+          }
+        }
+      }
+    }
+  };
+
+  // North Furin Komichi (Central Plaza -> Inner Canal -> Temple Courtyard)
+  buildTunnelSegment(zones.northTunnel, 'ns', 0, -118, -214, 4.5, 'temple');
+  buildTunnelSegment(zones.northTunnel, 'ns', 0, -278, -342, 4.5, 'temple');
+
+  // South Furin Komichi (Central Plaza -> Inner Canal -> Grand Park)
+  buildTunnelSegment(zones.southTunnel, 'ns', 0, 108, 180, 4.5, 'park');
+  buildTunnelSegment(zones.southTunnel, 'ns', 0, 236, 304, 4.5, 'park');
+
+  // East Furin Komichi (Central Plaza -> Inner Canal -> Sakura Garden)
+  buildTunnelSegment(zones.eastTunnel, 'ew', -40, 106, 198, 4.5, 'sakura');
+  buildTunnelSegment(zones.eastTunnel, 'ew', -40, 256, 344, 4.5, 'sakura');
+
+  // West Furin Komichi (Central Plaza -> Inner Canal -> Bamboo Forest)
+  buildTunnelSegment(zones.westTunnel, 'ew', -40, -106, -198, 4.5, 'bamboo');
+  buildTunnelSegment(zones.westTunnel, 'ew', -40, -256, -344, 4.5, 'bamboo');
+
+  // ---------------------------------------------------------------------------
+  // 3. Bridge Canopy Arches & Waterside Canal Arbors (Inner Ring, Outer Ring, Diagonal Streams)
+  // ---------------------------------------------------------------------------
+  const addCanalBridgePortalCluster = (
+    bucket: ZoneChimeBucket,
+    cx: number,
+    cz: number,
+    angleRad: number,
+    useBamboo: boolean,
+  ) => {
+    const cosA = Math.cos(angleRad);
+    const sinA = Math.sin(angleRad);
+    // Two bridge-approach arbors sitting on opposite dry banks (+/- 19m across the canal)
+    for (const side of [-19.5, 19.5]) {
+      const bx = cx + cosA * side;
+      const bz = cz + sinA * side;
+      if (!isDryBank(bx, bz)) continue;
+      const by = ctx.getHeight(bx, bz);
+      const yawToWater = Math.atan2(cz - bz, cx - bx);
+      dummy.position.set(bx, by, bz);
+      dummy.rotation.set(0, -yawToWater, 0);
+      dummy.scale.setScalar(1.08);
+      dummy.updateMatrix();
+      arborMatrices.push(dummy.matrix.clone());
+
+      for (let k = 0; k < 3; k++) {
+        const reach = 1.2 + k * 0.8;
+        const fx = bx + Math.cos(yawToWater) * reach;
+        const fz = bz + Math.sin(yawToWater) * reach;
+        if (k === 1) {
+          if (useBamboo) {
+            pushBamboo(bucket, fx, by + 4.18, fz, yawToWater, 1.0);
+          } else {
+            pushBrass(bucket, fx, by + 4.18, fz, yawToWater, 1.38);
+          }
+        } else {
+          pushFurin(bucket, fx, by + 4.15, fz, yawToWater, 1.36, Math.floor(Math.abs(bx + bz)) + k);
+        }
+      }
+    }
+  };
+
+  const pickRingBucket = (x: number, z: number): ZoneChimeBucket => {
+    if (x >= 0 && z < 0) return zones.ringNE;
+    if (x < 0 && z < 0) return zones.ringNW;
+    if (x >= 0 && z >= 0) return zones.ringSE;
+    return zones.ringSW;
+  };
+
+  // 4 Cardinal Inner Ring Bridge Portals
+  addCanalBridgePortalCluster(zones.northTunnel, 0, -247.5, Math.PI / 2, false);
+  addCanalBridgePortalCluster(zones.southTunnel, 0, 207.5, Math.PI / 2, false);
+  addCanalBridgePortalCluster(zones.eastTunnel, 227, -40, 0, false);
+  addCanalBridgePortalCluster(zones.westTunnel, -227, -40, 0, true);
+
+  // 24 Scenic Inner Ring Canal Arbors + 16 Mid-Inner Promenade Bays (r = 280m around (0, -20))
+  for (let i = 0; i < 24; i++) {
+    const theta = (i / 24) * Math.PI * 2 + 0.13;
+    const rCanal = getWindChimeInnerRingRadius(theta);
+    const bankR = rCanal - 18.5;
+    const ax = Math.cos(theta) * bankR;
+    const az = -20 + Math.sin(theta) * bankR;
+    const bucket = pickRingBucket(ax, az);
+
+    if (isDryBank(ax, az)) {
+      const ay = ctx.getHeight(ax, az);
+      const outYaw = Math.atan2(az + 20, ax);
+      dummy.position.set(ax, ay, az);
+      dummy.rotation.set(0, -outYaw, 0);
+      dummy.scale.setScalar(1.0);
+      dummy.updateMatrix();
+      arborMatrices.push(dummy.matrix.clone());
+
+      for (let k = 0; k < 4; k++) {
+        const reach = 1.05 + k * 0.62;
+        const fx = ax + Math.cos(outYaw) * reach;
+        const fz = az + Math.sin(outYaw) * reach;
+        if (k === 2 && i % 2 === 0) {
+          pushBrass(bucket, fx, ay + 3.92, fz, outYaw, 1.28);
+        } else if (k === 2 && ax < -40) {
+          pushBamboo(bucket, fx, ay + 3.92, fz, outYaw, 0.92);
+        } else {
+          pushFurin(bucket, fx, ay + 3.92, fz, outYaw, 1.32, i * 3 + k);
+        }
+      }
+    }
+
+    // Mid-Inner Ring Promenade Pergola Bays at r = 280m (skip cardinal/diagonal overlaps)
+    const promX = Math.cos(theta) * 280;
+    const promZ = -20 + Math.sin(theta) * 280;
+    if (Math.abs(promX) > 22 && Math.abs(promZ + 40) > 22 && isDryBank(promX, promZ)) {
+      const py = ctx.getHeight(promX, promZ);
+      const tangentRot = -theta;
+      dummy.position.set(promX, py, promZ);
+      dummy.rotation.set(0, tangentRot, 0);
+      dummy.scale.setScalar(0.95);
+      dummy.updateMatrix();
+      tunnelBayMatrices.push(dummy.matrix.clone());
+
+      const cosT = Math.cos(tangentRot);
+      const sinT = Math.sin(tangentRot);
+      for (let s = -2; s <= 2; s++) {
+        const fx = promX + s * 0.95 * cosT;
+        const fz = promZ - s * 0.95 * sinT;
+        pushFurin(bucket, fx, py + 3.78, fz, tangentRot, 1.26, i + s + 5);
+      }
+    }
+  }
+
+  // 4 Diagonal Koi Stream Banks & Crossings
+  for (let k = 0; k < 4; k++) {
+    const phi = Math.PI * 0.25 + k * Math.PI * 0.5;
+    const cosP = Math.cos(phi);
+    const sinP = Math.sin(phi);
+    const perpX = -sinP;
+    const perpZ = cosP;
+
+    for (const along of [280, 380, 480, 580, 680, 810]) {
+      const meander = getWindChimeDiagonalStreamOffset(along, k);
+      const side = (along / 100) % 2 === 0 ? 1 : -1;
+      const bankOff = meander + side * 18.5;
+      const bx = cosP * along + perpX * bankOff;
+      const bz = sinP * along + perpZ * bankOff;
+      if (!isDryBank(bx, bz)) continue;
+
+      const by = ctx.getHeight(bx, bz);
+      const streamCenterX = cosP * along + perpX * meander;
+      const streamCenterZ = sinP * along + perpZ * meander;
+      const yawToStream = Math.atan2(streamCenterZ - bz, streamCenterX - bx);
+
+      const bucket =
+        along > 500
+          ? Math.abs(bx) > Math.abs(bz)
+            ? bx > 0
+              ? zones.outerEast
+              : zones.outerWest
+            : bz > 0
+              ? zones.outerSouth
+              : zones.outerNorth
+          : pickRingBucket(bx, bz);
+
+      dummy.position.set(bx, by, bz);
+      dummy.rotation.set(0, -yawToStream, 0);
+      dummy.scale.setScalar(1.05);
+      dummy.updateMatrix();
+      arborMatrices.push(dummy.matrix.clone());
+
+      for (let c = 0; c < 4; c++) {
+        const reach = 1.1 + c * 0.6;
+        const fx = bx + Math.cos(yawToStream) * reach;
+        const fz = bz + Math.sin(yawToStream) * reach;
+        if (c === 3 && (k === 1 || k === 2)) {
+          pushBamboo(bucket, fx, by + 4.05, fz, yawToStream, 0.96);
+        } else if (c === 3) {
+          pushBrass(bucket, fx, by + 4.05, fz, yawToStream, 1.32);
+        } else {
+          pushFurin(bucket, fx, by + 4.02, fz, yawToStream, 1.34, k * 7 + c);
+        }
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // 4. Outer Circular Ring Promenade Canopy (r = 635m) & Outer Canal Arbors
+  // ---------------------------------------------------------------------------
+  for (let i = 0; i < 32; i++) {
+    const theta = (i / 32) * Math.PI * 2 + 0.09;
+    const px = Math.cos(theta) * 635;
+    const pz = Math.sin(theta) * 635;
+    if (!isDryBank(px, pz)) continue;
+
+    // Skip central cores of outer districts
+    if (
+      Math.hypot(px, pz + 420) < 110 ||
+      Math.hypot(px, pz - 460) < 130 ||
+      Math.hypot(px - 460, pz + 40) < 110 ||
+      Math.hypot(px + 460, pz + 40) < 110
+    ) {
+      continue;
+    }
+
+    const bucket =
+      Math.abs(pz) >= Math.abs(px)
+        ? pz < 0
+          ? zones.outerNorth
+          : zones.outerSouth
+        : px >= 0
+          ? zones.outerEast
+          : zones.outerWest;
+
+    const py = ctx.getHeight(px, pz);
+    const tangentRot = -theta;
+    dummy.position.set(px, py, pz);
+    dummy.rotation.set(0, tangentRot, 0);
+    dummy.scale.setScalar(1.0);
+    dummy.updateMatrix();
+    if (i % 2 === 0) {
+      vermilionBayMatrices.push(dummy.matrix.clone());
+    } else {
+      tunnelBayMatrices.push(dummy.matrix.clone());
+    }
+
+    const cosT = Math.cos(tangentRot);
+    const sinT = Math.sin(tangentRot);
+    for (let s = -2; s <= 2; s++) {
+      const fx = px + s * 1.0 * cosT;
+      const fz = pz - s * 1.0 * sinT;
+      if (s === 0 && i % 3 === 0) {
+        pushBrass(bucket, fx, py + 3.84, fz, tangentRot, 1.28);
+      } else {
+        pushFurin(bucket, fx, py + 3.82, fz, tangentRot, 1.32, i + s + 3);
+      }
+    }
+
+    // Matching Outer Ring Canal bank arbor every 2nd index
+    if (i % 2 === 0) {
+      const rCanalOut = getWindChimeOuterRingRadius(theta) - 22.0;
+      const ox = Math.cos(theta) * rCanalOut;
+      const oz = Math.sin(theta) * rCanalOut;
+      if (isDryBank(ox, oz)) {
+        const oy = ctx.getHeight(ox, oz);
+        const outYaw = Math.atan2(oz, ox);
+        dummy.position.set(ox, oy, oz);
+        dummy.rotation.set(0, -outYaw, 0);
+        dummy.scale.setScalar(1.05);
+        dummy.updateMatrix();
+        arborMatrices.push(dummy.matrix.clone());
+        for (let c = 0; c < 3; c++) {
+          const reach = 1.2 + c * 0.72;
+          pushFurin(
+            bucket,
+            ox + Math.cos(outYaw) * reach,
+            oy + 4.05,
+            oz + Math.sin(outYaw) * reach,
+            outYaw,
+            1.36,
+            i + c,
+          );
+        }
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // 5. Thematic District Tree-Bough Chimes & Sky-Ribbons
+  // ---------------------------------------------------------------------------
+  // 5A. Temple Courtyard Golden Brass Pagoda Bells (around 0, -420)
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2 + 0.19;
+    const rad = i % 2 === 0 ? 44 : 62;
+    const tx = Math.cos(a) * rad;
+    const tz = -420 + Math.sin(a) * rad;
+    if (!isDryBank(tx, tz)) continue;
+    const ty = ctx.getHeight(tx, tz);
+    const inYaw = Math.atan2(-420 - tz, -tx);
+    dummy.position.set(tx, ty, tz);
+    dummy.rotation.set(0, -inYaw, 0);
+    dummy.scale.setScalar(1.05);
+    dummy.updateMatrix();
+    arborMatrices.push(dummy.matrix.clone());
+    for (let b = 0; b < 3; b++) {
+      const reach = 1.15 + b * 0.75;
+      pushBrass(
+        zones.templeBells,
+        tx + Math.cos(inYaw) * reach,
+        ty + 4.08,
+        tz + Math.sin(inYaw) * reach,
+        inYaw,
+        1.42,
+      );
+    }
+  }
+
+  // 5B. Sakura Garden Bough Hangers & Petal Sky-Ribbons (around 460, -40)
+  // Keep SW approach corridor (434,-16)->(460,-40) unobstructed for Shot 5 Tea Pavilion sightline
+  const isNearSakuraApproachSightline = (px: number, pz: number): boolean => {
+    const ax = 434, az = -16, bx = 460, bz = -40;
+    const dx = bx - ax, dz = bz - az;
+    const t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / (dx * dx + dz * dz)));
+    return Math.hypot(px - (ax + t * dx), pz - (az + t * dz)) < 9.5;
+  };
+  for (let i = 0; i < 18; i++) {
+    const a = (i / 18) * Math.PI * 2;
+    const rad = i % 2 === 0 ? 32 : 56;
+    const sx = 460 + Math.cos(a) * rad;
+    const sz = -40 + Math.sin(a) * rad;
+    if (isNearSakuraApproachSightline(sx, sz)) continue;
+    const sy = ctx.getHeight(sx, sz);
+    const yaw = a + Math.PI * 0.5;
+    dummy.position.set(sx, sy, sz);
+    dummy.rotation.set(0, -yaw, 0);
+    dummy.scale.setScalar(0.95);
+    dummy.updateMatrix();
+    arborMatrices.push(dummy.matrix.clone());
+    for (let k = 0; k < 4; k++) {
+      const reach = 1.0 + k * 0.62;
+      pushFurin(
+        zones.sakuraBoughs,
+        sx + Math.cos(yaw) * reach,
+        sy + 3.88,
+        sz + Math.sin(yaw) * reach,
+        yaw,
+        1.32,
+        (i + k) % 2 === 0 ? 0 : 4, // bias sakura blush & ivory glass
+      );
+    }
+  }
+  for (let i = 0; i < 6; i++) {
+    const a0 = (i / 6) * Math.PI * 2 + 0.26;
+    const a1 = a0 + 0.45;
+    const x0 = 460 + Math.cos(a0) * 24;
+    const z0 = -40 + Math.sin(a0) * 24;
+    const x1 = 460 + Math.cos(a1) * 24;
+    const z1 = -40 + Math.sin(a1) * 24;
+    if (isNearSakuraApproachSightline(x0, z0) || isNearSakuraApproachSightline(x1, z1)) continue;
+    addCatenaryRibbon(
+      zones.sakuraBoughs,
+      new THREE.Vector3(x0, ctx.getHeight(x0, z0) + 5.6, z0),
+      new THREE.Vector3(x1, ctx.getHeight(x1, z1) + 5.6, z1),
+      0.7,
+      9,
+      1.26,
+      i,
+      true,
+    );
+  }
+
+  // 5C. Bamboo Forest Stream-Bank Chimes (around -460, -40; strictly clear of Hero Arbor -492.5,-34)
+  for (let i = 0; i < 20; i++) {
+    const bz = -155 + i * 13.5;
+    const streamCenter = -460 + Math.sin(bz * 0.015) * 28;
+    const side = i % 2 === 0 ? -18.5 : 18.5;
+    const bx = streamCenter + side;
+    if (Math.hypot(bx + 492.5, bz + 34) < 14) continue;
+    if (!isDryBank(bx, bz)) continue;
+    const by = ctx.getHeight(bx, bz);
+    const yawToStream = side < 0 ? 0 : Math.PI;
+    dummy.position.set(bx, by, bz);
+    dummy.rotation.set(0, -yawToStream, 0);
+    dummy.scale.setScalar(1.0);
+    dummy.updateMatrix();
+    arborMatrices.push(dummy.matrix.clone());
+
+    for (let k = 0; k < 3; k++) {
+      const reach = 1.15 + k * 0.72;
+      const fx = bx + Math.cos(yawToStream) * reach;
+      const fz = bz + Math.sin(yawToStream) * reach;
+      if (k === 1) {
+        pushBamboo(zones.bambooArbors, fx, by + 3.92, fz, yawToStream, 0.96);
+      } else {
+        pushFurin(zones.bambooArbors, fx, by + 3.92, fz, yawToStream, 1.28, (i + k) % 2 === 0 ? 1 : 4);
+      }
+    }
+  }
+
+  // 5D. Grand Serenity Park Sky-Ribbons & South Pond Bough Chimes (around 0, +460 & 0, +535)
+  for (let i = 0; i < 12; i++) {
+    const a0 = (i / 12) * Math.PI * 2;
+    const a1 = a0 + 0.36;
+    const rRibbon = i % 2 === 0 ? 38 : 64;
+    const x0 = Math.cos(a0) * rRibbon;
+    const z0 = 460 + Math.sin(a0) * rRibbon;
+    const x1 = Math.cos(a1) * rRibbon;
+    const z1 = 460 + Math.sin(a1) * rRibbon;
+    if (!isDryBank(x0, z0) || !isDryBank(x1, z1)) continue;
+    addCatenaryRibbon(
+      zones.parkCanopy,
+      new THREE.Vector3(x0, ctx.getHeight(x0, z0) + 5.7, z0),
+      new THREE.Vector3(x1, ctx.getHeight(x1, z1) + 5.7, z1),
+      0.8,
+      9,
+      1.32,
+      i * 2,
+      true,
+    );
+  }
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2 + 0.15;
+    const px = Math.cos(a) * 37.5;
+    const pz = 535 + Math.sin(a) * 37.5;
+    if (!isDryBank(px, pz)) continue;
+    const py = ctx.getHeight(px, pz);
+    const yawIn = Math.atan2(535 - pz, -px);
+    dummy.position.set(px, py, pz);
+    dummy.rotation.set(0, -yawIn, 0);
+    dummy.scale.setScalar(1.0);
+    dummy.updateMatrix();
+    arborMatrices.push(dummy.matrix.clone());
+    for (let k = 0; k < 3; k++) {
+      const reach = 1.15 + k * 0.72;
+      const fx = px + Math.cos(yawIn) * reach;
+      const fz = pz + Math.sin(yawIn) * reach;
+      if (k === 1 && i % 2 === 0) {
+        pushBrass(zones.parkCanopy, fx, py + 3.95, fz, yawIn, 1.32);
+      } else {
+        pushFurin(zones.parkCanopy, fx, py + 3.95, fz, yawIn, 1.3, i + k + rand() * 0.1);
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // 6. Emit Static Instanced Support Frames & Catenary Cords
+  // ---------------------------------------------------------------------------
+  const addStaticInstanced = (
+    name: string,
+    geo: THREE.BufferGeometry,
+    mat: THREE.Material,
+    matrices: THREE.Matrix4[],
+  ) => {
+    if (matrices.length === 0) {
+      geo.dispose();
+      return;
+    }
+    const inst = new THREE.InstancedMesh(geo, mat, matrices.length);
+    inst.name = name;
+    for (let i = 0; i < matrices.length; i++) inst.setMatrixAt(i, matrices[i]);
+    inst.instanceMatrix.needsUpdate = true;
+    inst.matrixAutoUpdate = false;
+    group.add(inst);
+  };
+
+  addStaticInstanced('FurinTunnelCedarFrames', createTunnelBayGeometry(ctx, 6.4, 3.92), cedarMat, tunnelBayMatrices);
+  addStaticInstanced('FurinTunnelVermilionFrames', createTunnelBayGeometry(ctx, 6.4, 3.92), vermilionMat, vermilionBayMatrices);
+  addStaticInstanced('WatersideCanalChimeArbors', createCantileverArborGeometry(ctx), cedarMat, arborMatrices);
+  addStaticInstanced('PlazaSkyRibbonPoles', createSkyRibbonPoleGeometry(ctx), cedarMat, poleMatrices);
+
+  if (cordGeos.length > 0) {
+    const mergedCords = ctx.mergeNormalizedParts(cordGeos, true);
+    const cordMesh = new THREE.Mesh(mergedCords, hempCordMat);
+    cordMesh.name = 'SkyRibbonCatenaryCords';
+    cordMesh.matrixAutoUpdate = false;
+    group.add(cordMesh);
+  }
+
+  // ---------------------------------------------------------------------------
+  // 7. Emit Distance-Culled Animated InstancedMesh Fields Per Zone
+  // ---------------------------------------------------------------------------
+  const whiteLerp = new THREE.Color('#ffffff');
+  for (const zone of Object.values(zones)) {
+    if (zone.furinMatrices.length > 0) {
+      const bellInst = new THREE.InstancedMesh(glassFurinGeo, glassFurinMat, zone.furinMatrices.length);
+      bellInst.name = `${zone.name}EdoGlassFurin`;
+      const ribInst = new THREE.InstancedMesh(ribbonGeo, tanzakuMat, zone.furinMatrices.length);
+      ribInst.name = `${zone.name}TanzakuRibbons`;
+
+      for (let i = 0; i < zone.furinMatrices.length; i++) {
+        bellInst.setMatrixAt(i, zone.furinMatrices[i]);
+        bellInst.setColorAt(i, zone.furinColors[i]);
+        ribInst.setMatrixAt(i, zone.furinMatrices[i]);
+        ribInst.setColorAt(i, zone.ribbonColors[i].clone().lerp(whiteLerp, 0.1));
+      }
+      bellInst.instanceMatrix.needsUpdate = true;
+      ribInst.instanceMatrix.needsUpdate = true;
+      if (bellInst.instanceColor) bellInst.instanceColor.needsUpdate = true;
+      if (ribInst.instanceColor) ribInst.instanceColor.needsUpdate = true;
+
+      group.add(bellInst, ribInst);
+      createdEntries.push(
+        ctx.registerChimeSway(
+          bellInst,
+          zone.furinMatrices,
+          0.095,
+          zone.seedOffset,
+          zone.centerX,
+          zone.centerZ,
+          zone.maxActiveDist,
+        ),
+        ctx.registerChimeSway(
+          ribInst,
+          zone.furinMatrices,
+          0.23,
+          zone.seedOffset + 0.12,
+          zone.centerX,
+          zone.centerZ,
+          zone.maxActiveDist,
+        ),
+      );
+    }
+
+    if (zone.brassMatrices.length > 0) {
+      const brassInst = new THREE.InstancedMesh(brassChimeGeo, brassBellMat, zone.brassMatrices.length);
+      brassInst.name = `${zone.name}BrassPagodaChimes`;
+      for (let i = 0; i < zone.brassMatrices.length; i++) {
+        brassInst.setMatrixAt(i, zone.brassMatrices[i]);
+      }
+      brassInst.instanceMatrix.needsUpdate = true;
+      group.add(brassInst);
+      createdEntries.push(
+        ctx.registerChimeSway(
+          brassInst,
+          zone.brassMatrices,
+          0.07,
+          zone.seedOffset + 0.5,
+          zone.centerX,
+          zone.centerZ,
+          zone.maxActiveDist,
+        ),
+      );
+    }
+
+    if (zone.bambooMatrices.length > 0) {
+      const bambooInst = new THREE.InstancedMesh(bambooChimeGeo, bambooChimeMat, zone.bambooMatrices.length);
+      bambooInst.name = `${zone.name}CharredBambooChimes`;
+      for (let i = 0; i < zone.bambooMatrices.length; i++) {
+        bambooInst.setMatrixAt(i, zone.bambooMatrices[i]);
+      }
+      bambooInst.instanceMatrix.needsUpdate = true;
+      group.add(bambooInst);
+      createdEntries.push(
+        ctx.registerChimeSway(
+          bambooInst,
+          zone.bambooMatrices,
+          0.085,
+          zone.seedOffset + 0.9,
+          zone.centerX,
+          zone.centerZ,
+          zone.maxActiveDist,
+        ),
+      );
+    }
+  }
+
+  return {
+    group,
+    chimeSwayEntries: createdEntries,
+  };
+}

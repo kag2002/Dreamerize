@@ -2,8 +2,10 @@ import { describe, it, expect } from 'vitest';
 import * as THREE from 'three';
 import {
   WindChimeSanctuaryScene,
+  WIND_CHIME_WATER_LEVEL,
   getWindChimeSanctuaryHeight,
 } from '../../src/client/scene/environments/WindChimeSanctuaryScene';
+import { WIND_CHIME_AUDIO_CONFIG } from '../../src/client/scene/environments/windChimeAudioConfig';
 import { findBuiltInSpace } from '../../src/client/scene/framework/SpaceCatalog';
 
 describe('WindChimeSanctuaryScene ("Vườn Chuông Gió Thanh Tịnh")', () => {
@@ -15,7 +17,7 @@ describe('WindChimeSanctuaryScene ("Vườn Chuông Gió Thanh Tịnh")', () => 
     expect(findBuiltInSpace('vuon-chuong-gio')?.slug).toBe('wind-chime-sanctuary');
   });
 
-  it('builds a colossal 100K-capacity map with all 5 districts and 3 wind chime styles', async () => {
+  it('builds a colossal 100K-capacity map with all 5 districts, interlocking full-map landscape, grounded hero sakura tree, overhead chime tunnels, and real audio', async () => {
     const scene = new WindChimeSanctuaryScene();
     const camera = new THREE.PerspectiveCamera(60, 1.6, 0.1, 1000);
     await scene.init({} as THREE.WebGLRenderer, camera);
@@ -25,12 +27,23 @@ describe('WindChimeSanctuaryScene ("Vườn Chuông Gió Thanh Tịnh")', () => 
     expect(threeScene.getObjectByName('WindChimeSanctuaryTerrain')).toBeDefined();
     expect(threeScene.getObjectByName('WindChimeSanctuaryWater')).toBeDefined();
 
-    // All 5 distinct thematic districts
+    // All 5 distinct thematic districts + integrated full-map, grounded hero landmarks, and canopy field
     expect(threeScene.getObjectByName('CentralWindChimePlaza')).toBeDefined();
     expect(threeScene.getObjectByName('ZenTemplePagodaDistrict')).toBeDefined();
     expect(threeScene.getObjectByName('CherryBlossomGardenDistrict')).toBeDefined();
     expect(threeScene.getObjectByName('BambooForestStreamDistrict')).toBeDefined();
     expect(threeScene.getObjectByName('GrandSerenityParkDistrict')).toBeDefined();
+    expect(threeScene.getObjectByName('WindChimeFullMapLandscape')).toBeDefined();
+    expect(threeScene.getObjectByName('WindChimeHeroLandmarks')).toBeDefined();
+    expect(threeScene.getObjectByName('WindChimeCanopyField')).toBeDefined();
+
+    // Grounded Ancient Hero Sakura Tree + Stone Pillars replaced the old floating branch
+    expect(threeScene.getObjectByName('HeroFurinSakuraBranch')).toBeUndefined();
+    expect(threeScene.getObjectByName('AncientHeroSakuraSanctuaryGrounds')).toBeDefined();
+
+    // Real wind-chime audio configuration wired into SpaceConfig
+    expect(scene.config?.audio.sourceUrl).toBe('/music/wind-chime-sanctuary.mp3');
+    expect(scene.config?.audio.trackId).toBe(WIND_CHIME_AUDIO_CONFIG.trackId);
 
     // All 3 distinct wind chime styles matching the reference images
     const furinChimes = threeScene.getObjectByName('CentralFurinChimeBells') as THREE.InstancedMesh;
@@ -48,13 +61,17 @@ describe('WindChimeSanctuaryScene ("Vườn Chuông Gió Thanh Tịnh")', () => 
     expect(bounds.radius).toBeGreaterThanOrEqual(1000);
     expect(bounds.maxX).toBeGreaterThanOrEqual(1000);
 
-    // 10 POIs covering all 5 regions
+    // Spawn & POIs covering all 5 regions + Furin Komichi tunnels & new landmarks
+    const spawn = scene.getSpawnPoint();
+    expect(Number.isFinite(spawn.position.y)).toBe(true);
+    expect(spawn.position.z).toBeGreaterThan(50);
+
     const pois = scene.getPointsOfInterest();
-    expect(pois.length).toBeGreaterThanOrEqual(10);
+    expect(pois.length).toBeGreaterThanOrEqual(12);
     const regions = new Set(pois.map((p) => p.region));
     expect(regions.size).toBe(5);
 
-    // Finite analytical ground heights across every district
+    // Finite analytical ground heights across every district + carved canals below water level
     for (const [px, pz] of [
       [0, 56],
       [0, -420],
@@ -66,6 +83,7 @@ describe('WindChimeSanctuaryScene ("Vườn Chuông Gió Thanh Tịnh")', () => 
       const h = getWindChimeSanctuaryHeight(px, pz);
       expect(Number.isFinite(h)).toBe(true);
     }
+    expect(getWindChimeSanctuaryHeight(0, -247.5)).toBeLessThan(WIND_CHIME_WATER_LEVEL);
 
     // Atmosphere switching, update loop & clean disposal
     scene.setAtmosphereState({ timeOfDay: 18.0, weather: 'mist' });

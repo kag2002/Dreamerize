@@ -502,8 +502,15 @@ export const DEFAULT_WIND_CHIME_SANCTUARY_CONFIG: SpaceConfig = {
   shaders: {},
   audio: {
     trackId: 'wind-chime-sanctuary-ambient',
-    name: 'Thiền Định Chuông Gió Koshi & Gió Rừng Thanh Tịnh',
-    sourceUrl: '/music/wind-chime-zen-meditation.m4a',
+    name: 'Vườn Chuông Gió — Playlist Thiền Định (4 bài)',
+    sourceUrl: '/music/wind-chime-sanctuary/garden-at-dawn.mp3',
+    playlist: [
+      '/music/wind-chime-sanctuary/garden-at-dawn.mp3',
+      '/music/wind-chime-sanctuary/sunlight-on-the-floor.mp3',
+      '/music/wind-chime-sanctuary/water-over-stone.mp3',
+      '/music/wind-chime-sanctuary/water-over-worn-stone.mp3'
+    ],
+    shuffle: true,
     defaultVolume: 0.74,
     loop: true,
     ambientType: 'audio_buffer',

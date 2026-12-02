@@ -29,14 +29,23 @@ export interface WindChimeAudioConfig extends AudioConfig {
 }
 
 /**
- * Continuous meditative Zen Koshi wind-chime + real gentle forest wind soundscape
- * (continuous CC0 Koshi harmonic chimes blended seamlessly with real CC BY 4.0
- * forest breeze swells so both wind and chimes remain calmly present throughout).
+ * Curated serene ambient soundtrack folder exclusively for Vườn Chuông Gió Thanh Tịnh.
+ * All files reside inside `public/music/wind-chime-sanctuary/` and are shuffled
+ * without repeats until the full playlist completes each cycle.
  */
+export const WIND_CHIME_PLAYLIST: readonly string[] = [
+  '/music/wind-chime-sanctuary/garden-at-dawn.mp3',
+  '/music/wind-chime-sanctuary/sunlight-on-the-floor.mp3',
+  '/music/wind-chime-sanctuary/water-over-stone.mp3',
+  '/music/wind-chime-sanctuary/water-over-worn-stone.mp3',
+];
+
 export const WIND_CHIME_AUDIO_CONFIG: WindChimeAudioConfig = {
   trackId: 'wind-chime-sanctuary-ambient',
-  name: 'Thiền Định Chuông Gió Koshi & Gió Rừng Thanh Tịnh',
-  sourceUrl: '/music/wind-chime-zen-meditation.m4a',
+  name: 'Vườn Chuông Gió — Playlist Thiền Định (4 bài)',
+  sourceUrl: WIND_CHIME_PLAYLIST[0],
+  playlist: [...WIND_CHIME_PLAYLIST],
+  shuffle: true,
   defaultVolume: 0.74,
   loop: true,
   ambientType: 'audio_buffer',
@@ -46,19 +55,16 @@ export const WIND_CHIME_AUDIO_CONFIG: WindChimeAudioConfig = {
   },
   licenseMetadata: {
     originalTitle:
-      'Windglockenspiel.Koshi.ogg (CC0) + Wind in forest (Gravity Sound).wav (CC BY 4.0)',
-    creator: 'Wikimedia Commons CC0 contributor + Gravity Sound (CC BY 4.0)',
-    location: 'Continuous Koshi harmonic wind chimes + natural forest breeze mix',
-    licenseName:
-      'Creative Commons CC0 1.0 (Koshi Chimes) & CC BY 4.0 (Gravity Sound Forest Wind)',
+      'Garden at Dawn / Sunlight on the Floor / Water Over Stone / Water Over Worn Stone',
+    creator: 'Dreamerize User-Curated Wind Chime Sanctuary Collection',
+    location: 'Dedicated map folder: public/music/wind-chime-sanctuary/',
+    licenseName: 'User-curated project soundtrack',
     licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
-    sourcePageUrl:
-      'https://commons.wikimedia.org/wiki/File:Wind_in_forest_(Gravity_Sound).wav',
-    sourceFileUrl:
-      'https://upload.wikimedia.org/wikipedia/commons/4/47/Wind_in_forest_%28Gravity_Sound%29.wav',
-    durationSeconds: 180,
-    fileSizeBytes: 4242199,
-    formatSummary: 'AAC (M4A), Stereo 2ch, 44100 Hz, ~186.8 kbps',
+    sourcePageUrl: 'https://commons.wikimedia.org/wiki/File:Wind_in_forest_(Gravity_Sound).wav',
+    sourceFileUrl: '/music/wind-chime-sanctuary/garden-at-dawn.mp3',
+    durationSeconds: 170.74,
+    fileSizeBytes: 3900000,
+    formatSummary: 'MPEG Layer III (MP3), Stereo 2ch, 44100 Hz, 192 kbps (4-track shuffle playlist)',
   },
 };
 
@@ -71,6 +77,8 @@ export function toWindChimeSpaceAudioConfig(): AudioConfig {
     trackId,
     name,
     sourceUrl,
+    playlist,
+    shuffle,
     defaultVolume,
     loop,
     ambientType,
@@ -80,6 +88,8 @@ export function toWindChimeSpaceAudioConfig(): AudioConfig {
     trackId,
     name,
     sourceUrl,
+    playlist: playlist ? [...playlist] : undefined,
+    shuffle,
     defaultVolume,
     loop,
     ambientType,

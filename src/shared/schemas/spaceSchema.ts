@@ -126,6 +126,8 @@ export const audioConfigSchema = z.object({
   trackId: z.string().min(1),
   name: z.string().min(1),
   sourceUrl: safeMediaUrlSchema.refine((v) => v.length > 0, { message: 'sourceUrl is required' }),
+  playlist: z.array(safeMediaUrlSchema).max(64).optional(),
+  shuffle: z.boolean().optional(),
   defaultVolume: z.number().min(0).max(1),
   loop: z.boolean(),
   ambientType: z.enum(['audio_buffer', 'procedural_synth']),

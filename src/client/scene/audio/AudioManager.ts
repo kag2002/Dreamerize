@@ -51,6 +51,33 @@ export function calculateLogarithmicGain(volume: number): number {
 }
 
 /**
+ * Shuffles a playlist using Fisher-Yates so every track plays once per cycle.
+ * When starting a new cycle (`lastPlayedUrl` provided), avoids repeating the just-finished track first.
+ */
+export function createShuffledPlaylistQueue(
+  tracks: readonly string[],
+  lastPlayedUrl?: string,
+  rng: () => number = Math.random
+): string[] {
+  const unique = Array.from(
+    new Set(tracks.map((t) => (typeof t === 'string' ? t.trim() : '')).filter(Boolean))
+  );
+  for (let i = unique.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    const tmp = unique[i];
+    unique[i] = unique[j];
+    unique[j] = tmp;
+  }
+  if (unique.length > 1 && lastPlayedUrl && unique[0] === lastPlayedUrl) {
+    const swapIdx = 1 + Math.floor(rng() * (unique.length - 1));
+    const tmp = unique[0];
+    unique[0] = unique[swapIdx];
+    unique[swapIdx] = tmp;
+  }
+  return unique;
+}
+
+/**
  * Unified Audio Manager conforming to IAudioManager.
  * Features:
  * - Pure Web Audio procedural generative ambient synthesizer (Mode A)
@@ -85,6 +112,10 @@ export class AudioManager implements IAudioManager {
   private currentWindGain: number = 0.15;
   private muted: boolean = false;
   private currentConfig: AudioConfig | null = null;
+  private activePlaylist: string[] = [];
+  private playlistQueue: string[] = [];
+  private shuffleEnabled: boolean = false;
+  private activeTrackUrl: string | null = null;
   private currentMusicTrack: MusicTrackId = 'auto';
   public crossfadeDurationMs: number = 50;
   public onStateChange?: () => void;
@@ -114,13 +145,22 @@ export class AudioManager implements IAudioManager {
     if (this.currentConfig) {
       this.currentConfig = { ...this.currentConfig, loop: this.loopEnabled };
     }
+    const isPlaylist = this.activePlaylist.length > 1;
     if (this.activeMediaElement) {
-      this.activeMediaElement.loop = this.loopEnabled;
+      this.activeMediaElement.loop = isPlaylist ? false : this.loopEnabled;
     }
     if (this.activeBufferSource) {
-      this.activeBufferSource.loop = this.loopEnabled;
+      this.activeBufferSource.loop = isPlaylist ? false : this.loopEnabled;
     }
     this.onStateChange?.();
+  }
+
+  public getActiveTrackUrl(): string | null {
+    return this.activeTrackUrl;
+  }
+
+  public getRemainingPlaylistCount(): number {
+    return this.playlistQueue.length;
   }
 
   public get currentTrackId(): string | null {
@@ -245,7 +285,7 @@ export class AudioManager implements IAudioManager {
     if (this.pendingMediaUrl && !this.activeMediaElement.src) {
       this.activeMediaElement.src = this.pendingMediaUrl;
     }
-    this.activeMediaElement.loop = this.loopEnabled;
+    this.activeMediaElement.loop = this.activePlaylist.length > 1 ? false : this.loopEnabled;
     if (this.activeMediaElement.src && this.activeMediaElement.paused) {
       void this.activeMediaElement.play().catch(() => {});
     }
@@ -366,6 +406,12 @@ export class AudioManager implements IAudioManager {
     this.currentConfig = { ...config, loop: resolvedLoop };
     const token = ++this.playbackToken;
 
+    // Reset active playlist queue on every new loadAndPlay invocation
+    this.activePlaylist = [];
+    this.playlistQueue = [];
+    this.shuffleEnabled = false;
+    this.activeTrackUrl = null;
+
     // Apply default volume from config if specified
     if (config.defaultVolume !== undefined) {
       this.setVolume(config.defaultVolume);
@@ -380,10 +426,62 @@ export class AudioManager implements IAudioManager {
         const slug = config.trackId || 'starry-night';
         this.synth.start(slug);
       }
-    } else if (config.ambientType === 'audio_buffer' && config.sourceUrl) {
-      // Mode B: Streamed HTMLAudioElement (for browser HTTP 206 loops) or decoded AudioBuffer fallback
-      await this.loadBufferAndPlay(config.sourceUrl, resolvedLoop, token);
+    } else if (config.ambientType === 'audio_buffer') {
+      const validPlaylist = Array.isArray(config.playlist)
+        ? Array.from(
+            new Set(
+              config.playlist
+                .map((u) => (typeof u === 'string' ? u.trim() : ''))
+                .filter(Boolean)
+            )
+          )
+        : [];
+      if (validPlaylist.length >= 2) {
+        this.activePlaylist = validPlaylist;
+        this.shuffleEnabled = config.shuffle !== false;
+        this.playlistQueue = this.shuffleEnabled
+          ? createShuffledPlaylistQueue(this.activePlaylist)
+          : [...this.activePlaylist];
+        const firstUrl = this.playlistQueue.shift() ?? validPlaylist[0];
+        this.activeTrackUrl = firstUrl;
+        this.currentConfig = { ...this.currentConfig, sourceUrl: firstUrl };
+        await this.loadBufferAndPlay(firstUrl, false, token);
+      } else if (config.sourceUrl) {
+        this.activeTrackUrl = config.sourceUrl;
+        // Mode B: Streamed HTMLAudioElement (for browser HTTP 206 loops) or decoded AudioBuffer fallback
+        await this.loadBufferAndPlay(config.sourceUrl, resolvedLoop, token);
+      }
     }
+  }
+
+  /**
+   * Advances to the next unplayed track in the shuffled playlist, reshuffling
+   * once every track in the list has finished (if loop is enabled).
+   */
+  private async advancePlaylist(token: number): Promise<void> {
+    if (token !== this.playbackToken || this.activePlaylist.length <= 1) return;
+
+    if (this.playlistQueue.length === 0) {
+      if (!this.loopEnabled) {
+        this.stopCurrentAudio(false);
+        this.onStateChange?.();
+        return;
+      }
+      this.playlistQueue = this.shuffleEnabled
+        ? createShuffledPlaylistQueue(this.activePlaylist, this.activeTrackUrl ?? undefined)
+        : [...this.activePlaylist];
+    }
+
+    const nextUrl = this.playlistQueue.shift();
+    if (!nextUrl) return;
+
+    this.activeTrackUrl = nextUrl;
+    if (this.currentConfig) {
+      this.currentConfig = { ...this.currentConfig, sourceUrl: nextUrl };
+    }
+    this.stopCurrentAudio(false);
+    this.onStateChange?.();
+    await this.loadBufferAndPlay(nextUrl, false, token);
   }
 
   /**
@@ -399,6 +497,9 @@ export class AudioManager implements IAudioManager {
   ): Promise<void> {
     if (!this.ctx) return;
 
+    const isPlaylist = this.activePlaylist.length > 1;
+    const elementLoop = loop && !isPlaylist;
+
     const canUseMediaElement =
       typeof Audio !== 'undefined' &&
       typeof this.ctx.createMediaElementSource === 'function' &&
@@ -408,7 +509,7 @@ export class AudioManager implements IAudioManager {
       try {
         const audioEl = new Audio();
         audioEl.crossOrigin = 'anonymous';
-        audioEl.loop = loop;
+        audioEl.loop = elementLoop;
         audioEl.preload = 'auto';
         audioEl.volume = 1.0;
 
@@ -418,6 +519,10 @@ export class AudioManager implements IAudioManager {
         const handleMediaError = () => {
           if (token !== this.playbackToken || this.activeMediaElement !== audioEl) return;
           this.cleanupMediaElement();
+          if (isPlaylist && this.playlistQueue.length > 0) {
+            void this.advancePlaylist(token);
+            return;
+          }
           if (this.synth) {
             const slug = this.currentConfig?.trackId || 'starry-night';
             this.synth.start(slug);
@@ -426,6 +531,10 @@ export class AudioManager implements IAudioManager {
 
         const handleEnded = () => {
           if (token !== this.playbackToken || this.activeMediaElement !== audioEl) return;
+          if (isPlaylist) {
+            void this.advancePlaylist(token);
+            return;
+          }
           if (this.loopEnabled) {
             audioEl.currentTime = 0;
             void audioEl.play().catch(() => {});
@@ -435,6 +544,7 @@ export class AudioManager implements IAudioManager {
         const handleTimeUpdate = () => {
           if (token !== this.playbackToken || this.activeMediaElement !== audioEl) return;
           if (
+            !isPlaylist &&
             this.loopEnabled &&
             Number.isFinite(audioEl.duration) &&
             audioEl.duration > 1 &&
@@ -491,14 +601,22 @@ export class AudioManager implements IAudioManager {
       const decodedBuffer = await this.ctx.decodeAudioData(arrayBuffer);
       if (token !== this.playbackToken || !this.ctx) return;
 
-      if (loop) {
+      if (elementLoop) {
         // Apply 50ms equal-power cosine window seam crossfade
         applyCosineSeamCrossfade(decodedBuffer, 0.05);
       }
 
       const sourceNode = this.ctx.createBufferSource();
       sourceNode.buffer = decodedBuffer;
-      sourceNode.loop = loop;
+      sourceNode.loop = elementLoop;
+
+      if (isPlaylist) {
+        (sourceNode as any).onended = () => {
+          if (token === this.playbackToken && this.activeBufferSource === sourceNode) {
+            void this.advancePlaylist(token);
+          }
+        };
+      }
 
       if (this.sourceGain) {
         sourceNode.connect(this.sourceGain);
@@ -547,6 +665,9 @@ export class AudioManager implements IAudioManager {
   private stopCurrentAudio(bumpToken: boolean = true): void {
     if (bumpToken) {
       this.playbackToken++;
+      this.activePlaylist = [];
+      this.playlistQueue = [];
+      this.activeTrackUrl = null;
     }
     if (this.synth) {
       this.synth.stop();

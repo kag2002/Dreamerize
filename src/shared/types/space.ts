@@ -116,6 +116,10 @@ export interface AudioConfig {
   trackId: string;
   name: string;
   sourceUrl: string;
+  /** Optional multi-track playlist URLs for shuffle-bag or sequential playback. */
+  playlist?: string[];
+  /** When true (default for multi-track playlists), shuffle without repeats until all tracks finish. */
+  shuffle?: boolean;
   defaultVolume: number;
   loop: boolean;
   ambientType: AudioType;

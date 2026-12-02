@@ -381,25 +381,29 @@ export class WindChimeSanctuaryScene implements ISpace {
         pointLights: config?.lighting?.pointLights ?? [],
       },
       shaders: config?.shaders ?? {},
-      audio: {
-        trackId: config?.audio?.trackId ?? WIND_CHIME_AUDIO_CONFIG.trackId,
-        name:
-          !config?.audio?.sourceUrl ||
-          config.audio.sourceUrl === '/music/forest-1.mp3' ||
-          config.audio.sourceUrl === '/music/wind-chime-sanctuary.mp3'
+      audio: (() => {
+        const rawUrl = config?.audio?.sourceUrl;
+        const isLegacyUrl =
+          !rawUrl ||
+          rawUrl === '/music/forest-1.mp3' ||
+          rawUrl === '/music/wind-chime-sanctuary.mp3' ||
+          rawUrl === '/music/wind-chime-zen-meditation.m4a';
+        return {
+          trackId: config?.audio?.trackId ?? WIND_CHIME_AUDIO_CONFIG.trackId,
+          name: isLegacyUrl
             ? WIND_CHIME_AUDIO_CONFIG.name
-            : (config.audio.name ?? WIND_CHIME_AUDIO_CONFIG.name),
-        sourceUrl:
-          !config?.audio?.sourceUrl ||
-          config.audio.sourceUrl === '/music/forest-1.mp3' ||
-          config.audio.sourceUrl === '/music/wind-chime-sanctuary.mp3'
-            ? WIND_CHIME_AUDIO_CONFIG.sourceUrl
-            : config.audio.sourceUrl,
-        defaultVolume: config?.audio?.defaultVolume ?? WIND_CHIME_AUDIO_CONFIG.defaultVolume,
-        loop: config?.audio?.loop ?? WIND_CHIME_AUDIO_CONFIG.loop,
-        ambientType: config?.audio?.ambientType ?? WIND_CHIME_AUDIO_CONFIG.ambientType,
-        reverb: config?.audio?.reverb ?? WIND_CHIME_AUDIO_CONFIG.reverb,
-      },
+            : (config?.audio?.name ?? WIND_CHIME_AUDIO_CONFIG.name),
+          sourceUrl: isLegacyUrl ? WIND_CHIME_AUDIO_CONFIG.sourceUrl : rawUrl!,
+          playlist: isLegacyUrl
+            ? WIND_CHIME_AUDIO_CONFIG.playlist
+            : (config?.audio?.playlist ?? WIND_CHIME_AUDIO_CONFIG.playlist),
+          shuffle: config?.audio?.shuffle ?? WIND_CHIME_AUDIO_CONFIG.shuffle,
+          defaultVolume: config?.audio?.defaultVolume ?? WIND_CHIME_AUDIO_CONFIG.defaultVolume,
+          loop: config?.audio?.loop ?? WIND_CHIME_AUDIO_CONFIG.loop,
+          ambientType: config?.audio?.ambientType ?? WIND_CHIME_AUDIO_CONFIG.ambientType,
+          reverb: config?.audio?.reverb ?? WIND_CHIME_AUDIO_CONFIG.reverb,
+        };
+      })(),
       camera: {
         spawnPosition: config?.camera?.spawnPosition ?? [
           0,

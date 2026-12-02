@@ -3,6 +3,7 @@ import {
   AudioManager,
   calculateLogarithmicGain,
   applyCosineSeamCrossfade,
+  createShuffledPlaylistQueue,
   MUSIC_TRACK_CATALOG
 } from '../../src/client/scene/audio/AudioManager';
 import {
@@ -603,6 +604,93 @@ describe('Seamless Looped Audio System', () => {
       errorListeners[0]();
       expect(mockAudioEl.pause).toHaveBeenCalled();
       expect(mgr.getProceduralSynth()?.playing).toBe(true);
+
+      mgr.dispose();
+      vi.unstubAllGlobals();
+    });
+
+    it('shuffles playlist without repeating any track until the entire list finishes', async () => {
+      const tracks = [
+        '/music/wind-chime-sanctuary/garden-at-dawn.mp3',
+        '/music/wind-chime-sanctuary/sunlight-on-the-floor.mp3',
+        '/music/wind-chime-sanctuary/water-over-stone.mp3',
+        '/music/wind-chime-sanctuary/water-over-worn-stone.mp3',
+      ];
+
+      // Pure helper avoids starting the next cycle on the last played track
+      const q = createShuffledPlaylistQueue(tracks, tracks[2]);
+      expect(q).toHaveLength(4);
+      expect(new Set(q)).toEqual(new Set(tracks));
+      expect(q[0]).not.toBe(tracks[2]);
+
+      // AudioManager plays all 4 unique tracks cleanly before reshuffling a new cycle
+      const endedStack: Array<() => void> = [];
+      const createdElements: any[] = [];
+      const mediaCtx = createMockAudioContext('running');
+      mediaCtx.createMediaElementSource = vi.fn(() => new MockAudioNode());
+
+      vi.stubGlobal(
+        'Audio',
+        vi.fn(() => {
+          const el: any = {
+            crossOrigin: '',
+            loop: false,
+            preload: '',
+            volume: 0,
+            src: '',
+            paused: true,
+            play: vi.fn(async () => {
+              el.paused = false;
+            }),
+            pause: vi.fn(),
+            removeAttribute: vi.fn(),
+            load: vi.fn(),
+            addEventListener: vi.fn((ev: string, fn: () => void) => {
+              if (ev === 'ended') endedStack.push(fn);
+            }),
+            removeEventListener: vi.fn(),
+          };
+          createdElements.push(el);
+          return el;
+        })
+      );
+
+      const mgr = new AudioManager(mediaCtx);
+      await mgr.loadAndPlay({
+        trackId: 'wind-chime-sanctuary-ambient',
+        name: 'Wind Chime Playlist',
+        sourceUrl: tracks[0],
+        playlist: tracks,
+        shuffle: true,
+        defaultVolume: 0.74,
+        loop: true,
+        ambientType: 'audio_buffer',
+      });
+
+      const cycle1: string[] = [];
+      cycle1.push(mgr.getActiveTrackUrl()!);
+      expect(createdElements[0].loop).toBe(false);
+      expect(mgr.getRemainingPlaylistCount()).toBe(3);
+
+      for (let i = 0; i < 3; i++) {
+        endedStack[endedStack.length - 1]();
+        await Promise.resolve();
+        await Promise.resolve();
+        cycle1.push(mgr.getActiveTrackUrl()!);
+      }
+
+      // All 4 tracks played once without repeats
+      expect(cycle1).toHaveLength(4);
+      expect(new Set(cycle1)).toEqual(new Set(tracks));
+      expect(mgr.getRemainingPlaylistCount()).toBe(0);
+
+      // Next ended triggers cycle 2 without repeating the last track of cycle 1 first
+      endedStack[endedStack.length - 1]();
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(tracks).toContain(mgr.getActiveTrackUrl()!);
+      expect(mgr.getActiveTrackUrl()).not.toBe(cycle1[3]);
+      expect(mgr.getRemainingPlaylistCount()).toBe(3);
 
       mgr.dispose();
       vi.unstubAllGlobals();

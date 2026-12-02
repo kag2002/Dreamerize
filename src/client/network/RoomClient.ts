@@ -64,14 +64,16 @@ export class RoomClient {
   private reconnectTimer: number | null = null;
   private fallbackTimer: number | null = null;
 
-  // Move throttling state
+  // Move throttling state (reuses single pre-allocated payload buffer: 0 GC allocs/frame)
   private lastMoveSentAt = 0;
-  private pendingMove: {
-    pos: [number, number, number];
-    vel: [number, number];
-    facing: -1 | 1;
-    animState?: AvatarAnimState;
-  } | null = null;
+  private hasPendingMove = false;
+  private readonly moveInputMsg: Extract<ClientMessage, { type: 'move_input' }> = {
+    type: 'move_input',
+    pos: [0, 0, 0],
+    vel: [0, 0],
+    facing: 1,
+    animState: undefined,
+  };
   private moveThrottleTimer: number | null = null;
 
   // Local offline / static-preview sandbox simulation
@@ -328,28 +330,28 @@ export class RoomClient {
       return;
     }
 
-    const payload = {
-      pos: [pos[0], pos[1], pos[2]] as [number, number, number],
-      vel: [vel[0], vel[1]] as [number, number],
-      facing,
-      animState,
-    };
+    const msg = this.moveInputMsg;
+    msg.pos[0] = pos[0];
+    msg.pos[1] = pos[1];
+    msg.pos[2] = pos[2];
+    msg.vel[0] = vel[0];
+    msg.vel[1] = vel[1];
+    msg.facing = facing;
+    msg.animState = animState;
 
     const now = performance.now();
     const elapsed = now - this.lastMoveSentAt;
     if (elapsed >= MOVE_THROTTLE_MS) {
-      this.flushMoveInput(payload);
+      this.flushMoveInput();
       return;
     }
 
-    this.pendingMove = payload;
+    this.hasPendingMove = true;
     if (this.moveThrottleTimer === null) {
       this.moveThrottleTimer = window.setTimeout(() => {
         this.moveThrottleTimer = null;
-        if (this.pendingMove) {
-          const next = this.pendingMove;
-          this.pendingMove = null;
-          this.flushMoveInput(next);
+        if (this.hasPendingMove) {
+          this.flushMoveInput();
         }
       }, MOVE_THROTTLE_MS - elapsed);
     }
@@ -553,20 +555,10 @@ export class RoomClient {
 
   // --- Internal Helpers ---
 
-  private flushMoveInput(payload: {
-    pos: [number, number, number];
-    vel: [number, number];
-    facing: -1 | 1;
-    animState?: AvatarAnimState;
-  }): void {
+  private flushMoveInput(): void {
+    this.hasPendingMove = false;
     this.lastMoveSentAt = performance.now();
-    this.sendWsMessage({
-      type: 'move_input',
-      pos: payload.pos,
-      vel: payload.vel,
-      facing: payload.facing,
-      animState: payload.animState,
-    });
+    this.sendWsMessage(this.moveInputMsg);
   }
 
   private sendWsMessage(msg: ClientMessage): void {
@@ -774,6 +766,7 @@ export class RoomClient {
   private clearTimers(): void {
     this.clearFallbackTimer();
     this.clearReconnectTimer();
+    this.hasPendingMove = false;
     if (this.moveThrottleTimer !== null) {
       window.clearTimeout(this.moveThrottleTimer);
       this.moveThrottleTimer = null;

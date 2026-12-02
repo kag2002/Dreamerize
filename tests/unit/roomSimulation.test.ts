@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { PIXEL_CHARACTERS } from '../../src/shared/data/pixelCharacters';
 import { SPIRIT_INTERACTIONS } from '../../src/shared/data/spiritInteractions';
 import { ROOM_DICTIONARY } from '../../src/shared/i18n/roomI18n';
+import { stripDisguisingUnicode } from '../../src/server/realtime/RoomManager';
+import { resolveClientIp } from '../../src/server/realtime/wsServer';
 import {
   BOOP_COOLDOWN_MS,
   MICRO_EVENT_INTERVAL_MS,
@@ -647,5 +649,30 @@ describe('RoomSimulation', () => {
     expect(mevEvents.filter((e) => e.type === 'micro_event_claim')).toHaveLength(0);
     expect(sim.microEvent).not.toBeNull();
     expect(highFlyer.powerUp).toBeNull();
+  });
+
+  it('strips Unicode Bidi overrides & zero-width spoofing chars while preserving Vietnamese & emoji', () => {
+    expect(stripDisguisingUnicode('Thiên\u202Eđường\u200B\uFEFF')).toBe('Thiênđường');
+    expect(stripDisguisingUnicode('  Mèo\u0007 Trắng \u2066✨  ')).toBe('Mèo Trắng ✨');
+    expect(stripDisguisingUnicode('\u200B\u202E')).toBe('');
+  });
+
+  it('resolves client IP safely with and without TRUST_PROXY enabled', () => {
+    const req = {
+      headers: {
+        'cf-connecting-ip': '203.0.113.9',
+        'x-forwarded-for': '198.51.100.4, 10.0.0.1',
+      },
+      socket: { remoteAddress: '127.0.0.1' },
+    } as Parameters<typeof resolveClientIp>[0];
+
+    expect(resolveClientIp(req, false)).toBe('127.0.0.1');
+    expect(resolveClientIp(req, true)).toBe('203.0.113.9');
+    expect(
+      resolveClientIp(
+        { headers: { 'x-forwarded-for': '198.51.100.4, 10.0.0.1' }, socket: { remoteAddress: '127.0.0.1' } } as Parameters<typeof resolveClientIp>[0],
+        true,
+      ),
+    ).toBe('198.51.100.4');
   });
 });

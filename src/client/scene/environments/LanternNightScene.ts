@@ -502,6 +502,10 @@ export class LanternNightScene implements ISpace {
   private southStoneLotusReflMat: THREE.ShaderMaterial | null = null;
   private deepSouthBrassCurtainMat: THREE.ShaderMaterial | null = null;
   private deepSouthBrassCurtainReflMat: THREE.ShaderMaterial | null = null;
+  private southStoneHaloRippleMat: THREE.ShaderMaterial | null = null;
+  private deepSouthShimmerMat: THREE.ShaderMaterial | null = null;
+  private nsAxisZenithMat: THREE.ShaderMaterial | null = null;
+  private nsAxisZenithReflMat: THREE.ShaderMaterial | null = null;
   private southCeremonialBargePair: Array<{ group: THREE.Group; baseX: number; baseZ: number; phase: number }> = [];
   private ceremonialBargePair: Array<{ group: THREE.Group; baseX: number; baseZ: number; phase: number }> = [];
   private crescentHoaDangMat: THREE.ShaderMaterial | null = null;
@@ -862,6 +866,9 @@ export class LanternNightScene implements ISpace {
     this.buildSouthCeremonialStoneLanterns();
     this.buildSouthStoneLotusDrift();
     this.buildDeepHorizonSouthBrassCurtain();
+    this.buildSouthStoneLanternHaloRipples();
+    this.buildDeepSouthShimmerRibbons();
+    this.buildNorthSouthAxisZenithLanterns();
     this.buildSubmergedCrescentReflection();
 
     // 4. HDR Cinematic Post-Processing (velvety golden lantern bloom on pitch-black ink void)
@@ -12243,6 +12250,158 @@ export class LanternNightScene implements ISpace {
     baseGeo.dispose();
   }
 
+  /**
+   * Wave 68: 12 Concentric Golden Halo Ripples beneath the 4 South Ceremonial Stone Lanterns
+   * at (±14, 0, 44) and (±14, 0, 62), casting delicate expanding rings onto the mirror-black water.
+   */
+  private buildSouthStoneLanternHaloRipples(): void {
+    const anchors: Array<[number, number]> = [
+      [-14, 44],
+      [14, 44],
+      [-14, 62],
+      [14, 62]
+    ];
+    const ringsPerAnchor = 3;
+    const count = anchors.length * ringsPerAnchor;
+    const basePosArr = new Float32Array(count * 4);
+    const paramsArr = new Float32Array(count * 4);
+
+    let idx = 0;
+    for (let a = 0; a < anchors.length; a++) {
+      const [ax, az] = anchors[a];
+      for (let r = 0; r < ringsPerAnchor; r++) {
+        basePosArr[idx * 4 + 0] = ax;
+        basePosArr[idx * 4 + 1] = 0.015;
+        basePosArr[idx * 4 + 2] = az;
+        basePosArr[idx * 4 + 3] = 2.6 + r * 0.95;
+
+        paramsArr[idx * 4 + 0] = a * 1.45 + r * 2.1;
+        paramsArr[idx * 4 + 1] = 0.24 + r * 0.04;
+        paramsArr[idx * 4 + 2] = 0.08;
+        paramsArr[idx * 4 + 3] = 0.72 - r * 0.14;
+        idx++;
+      }
+    }
+
+    const geo = new THREE.PlaneGeometry(1, 1);
+    geo.rotateX(-Math.PI / 2);
+    geo.setAttribute('aBasePos', new THREE.InstancedBufferAttribute(basePosArr, 4));
+    geo.setAttribute('aParams', new THREE.InstancedBufferAttribute(paramsArr, 4));
+
+    this.southStoneHaloRippleMat = createHoaDangRippleMaterial();
+    const inst = new THREE.InstancedMesh(geo, this.southStoneHaloRippleMat, count);
+    inst.name = 'SouthStoneLanternHaloRipples';
+    const identity = new THREE.Matrix4();
+    for (let i = 0; i < count; i++) inst.setMatrixAt(i, identity);
+    inst.instanceMatrix.needsUpdate = true;
+    inst.frustumCulled = false;
+    inst.renderOrder = 3;
+    this.scene.add(inst);
+  }
+
+  /**
+   * Wave 68: 14 Undulating Deep-South Mirror Water Shimmer Ribbons framing the southern
+   * sanctuary corridor and ceremonial stone lanterns in warm liquid-gold reflections.
+   */
+  private buildDeepSouthShimmerRibbons(): void {
+    const count = 14;
+    const rng = mulberry32(68682026);
+    const colSpecArr = new Float32Array(count * 4);
+    const colWidthArr = new Float32Array(count * 2);
+
+    for (let i = 0; i < count; i++) {
+      const side = i % 2 === 0 ? -1 : 1;
+      const lane = Math.floor(i / 2);
+      const x = side * (6.5 + lane * 4.2 + (rng() - 0.5) * 2.4);
+      const z = 48.0 + lane * 7.2 + (rng() - 0.5) * 4.0;
+      const len = 14.0 + rng() * 12.0;
+      const phase = rng() * Math.PI * 2;
+
+      colSpecArr[i * 4 + 0] = x;
+      colSpecArr[i * 4 + 1] = z;
+      colSpecArr[i * 4 + 2] = len;
+      colSpecArr[i * 4 + 3] = phase;
+
+      colWidthArr[i * 2 + 0] = 0.72 + rng() * 0.65;
+      colWidthArr[i * 2 + 1] = 0.58 + rng() * 0.34;
+    }
+
+    const geo = new THREE.PlaneGeometry(1, 1);
+    geo.rotateX(-Math.PI / 2);
+    geo.setAttribute('aColSpec', new THREE.InstancedBufferAttribute(colSpecArr, 4));
+    geo.setAttribute('aColWidth', new THREE.InstancedBufferAttribute(colWidthArr, 2));
+
+    this.deepSouthShimmerMat = createShimmerColumnMaterial();
+    const inst = new THREE.InstancedMesh(geo, this.deepSouthShimmerMat, count);
+    inst.name = 'DeepSouthShimmerRibbons';
+    const identity = new THREE.Matrix4();
+    for (let i = 0; i < count; i++) inst.setMatrixAt(i, identity);
+    inst.instanceMatrix.needsUpdate = true;
+    inst.frustumCulled = false;
+    inst.renderOrder = 2;
+    this.scene.add(inst);
+  }
+
+  /**
+   * Wave 68: 60 Luminous Golden-Amber Rising Sky Lanterns + 60 Rippled Mirror-Water Reflections
+   * spanning the grand North–South ceremonial zenith corridor above the black-ink lake.
+   */
+  private buildNorthSouthAxisZenithLanterns(): void {
+    const count = 60;
+    const rng = mulberry32(68992026);
+    const baseGeo = createSkyLanternGeometry();
+
+    const basePosArr = new Float32Array(count * 4);
+    const paramsArr = new Float32Array(count * 4);
+    const tintArr = new Float32Array(count);
+
+    for (let i = 0; i < count; i++) {
+      const t = i / (count - 1);
+      const z = -96.0 + t * 198.0 + (rng() - 0.5) * 6.0;
+      const side = i % 2 === 0 ? -1 : 1;
+      const x = side * (4.0 + rng() * 26.0);
+      const y = 28.0 + rng() * 48.0;
+      const scale = 0.92 + rng() * 0.68;
+
+      basePosArr[i * 4 + 0] = x;
+      basePosArr[i * 4 + 1] = y;
+      basePosArr[i * 4 + 2] = z;
+      basePosArr[i * 4 + 3] = scale;
+
+      paramsArr[i * 4 + 0] = rng() * Math.PI * 2;
+      paramsArr[i * 4 + 1] = 0.42 + rng() * 0.36;
+      paramsArr[i * 4 + 2] = 0.48 + rng() * 0.52;
+      paramsArr[i * 4 + 3] = 0.68 + rng() * 0.58;
+
+      tintArr[i] = 0.16 + rng() * 0.72;
+    }
+
+    const identity = new THREE.Matrix4();
+    const makeNSAxisZenith = (isReflection: boolean): THREE.InstancedMesh => {
+      const g = baseGeo.clone();
+      g.setAttribute('aBasePos', new THREE.InstancedBufferAttribute(basePosArr, 4));
+      g.setAttribute('aParams', new THREE.InstancedBufferAttribute(paramsArr, 4));
+      g.setAttribute('aTint', new THREE.InstancedBufferAttribute(tintArr, 1));
+      const mat = createSkyLanternMaterial(isReflection);
+      if (isReflection) {
+        this.nsAxisZenithReflMat = mat;
+      } else {
+        this.nsAxisZenithMat = mat;
+      }
+      const inst = new THREE.InstancedMesh(g, mat, count);
+      inst.name = isReflection ? 'NorthSouthAxisZenithLanternRefls' : 'NorthSouthAxisZenithLanterns';
+      for (let i = 0; i < count; i++) inst.setMatrixAt(i, identity);
+      inst.instanceMatrix.needsUpdate = true;
+      inst.frustumCulled = false;
+      inst.renderOrder = isReflection ? 1 : 3;
+      return inst;
+    };
+
+    this.scene.add(makeNSAxisZenith(true));
+    this.scene.add(makeNSAxisZenith(false));
+    baseGeo.dispose();
+  }
+
   public update(deltaTime: number, elapsedTime: number): void {
     if (!this.isInitialized) return;
     this.lastDeltaTime = deltaTime;
@@ -12481,6 +12640,10 @@ export class LanternNightScene implements ISpace {
     if (this.southStoneLotusReflMat) this.southStoneLotusReflMat.uniforms.uTime.value = elapsedTime;
     if (this.deepSouthBrassCurtainMat) this.deepSouthBrassCurtainMat.uniforms.uTime.value = elapsedTime;
     if (this.deepSouthBrassCurtainReflMat) this.deepSouthBrassCurtainReflMat.uniforms.uTime.value = elapsedTime;
+    if (this.southStoneHaloRippleMat) this.southStoneHaloRippleMat.uniforms.uTime.value = elapsedTime;
+    if (this.deepSouthShimmerMat) this.deepSouthShimmerMat.uniforms.uTime.value = elapsedTime;
+    if (this.nsAxisZenithMat) this.nsAxisZenithMat.uniforms.uTime.value = elapsedTime;
+    if (this.nsAxisZenithReflMat) this.nsAxisZenithReflMat.uniforms.uTime.value = elapsedTime;
 
     for (const scb of this.southCeremonialBargePair) {
       const ang = elapsedTime * 0.042 + scb.phase;
@@ -13320,6 +13483,16 @@ export class LanternNightScene implements ISpace {
       this.deepSouthBrassCurtainReflMat.uniforms.uBassEnergy.value = safeBass;
       this.deepSouthBrassCurtainReflMat.uniforms.uMidEnergy.value = safeMid;
     }
+    if (this.southStoneHaloRippleMat) this.southStoneHaloRippleMat.uniforms.uBassEnergy.value = safeBass;
+    if (this.deepSouthShimmerMat) this.deepSouthShimmerMat.uniforms.uBassEnergy.value = safeBass;
+    if (this.nsAxisZenithMat) {
+      this.nsAxisZenithMat.uniforms.uBassEnergy.value = safeBass;
+      this.nsAxisZenithMat.uniforms.uMidEnergy.value = safeMid;
+    }
+    if (this.nsAxisZenithReflMat) {
+      this.nsAxisZenithReflMat.uniforms.uBassEnergy.value = safeBass;
+      this.nsAxisZenithReflMat.uniforms.uMidEnergy.value = safeMid;
+    }
   }
 
   public updateConfig(newConfig: Partial<SpaceConfig>): void {
@@ -13437,6 +13610,8 @@ export class LanternNightScene implements ISpace {
       if (this.midHorizonSilkCrownReflMat) this.midHorizonSilkCrownReflMat.uniforms.uWindStrength.value = wStr;
       if (this.deepSouthBrassCurtainMat) this.deepSouthBrassCurtainMat.uniforms.uWindStrength.value = wStr;
       if (this.deepSouthBrassCurtainReflMat) this.deepSouthBrassCurtainReflMat.uniforms.uWindStrength.value = wStr;
+      if (this.nsAxisZenithMat) this.nsAxisZenithMat.uniforms.uWindStrength.value = wStr;
+      if (this.nsAxisZenithReflMat) this.nsAxisZenithReflMat.uniforms.uWindStrength.value = wStr;
     }
 
     if (this.onConfigUpdate) {
@@ -13816,6 +13991,10 @@ export class LanternNightScene implements ISpace {
     this.southStoneLotusReflMat = null;
     this.deepSouthBrassCurtainMat = null;
     this.deepSouthBrassCurtainReflMat = null;
+    this.southStoneHaloRippleMat = null;
+    this.deepSouthShimmerMat = null;
+    this.nsAxisZenithMat = null;
+    this.nsAxisZenithReflMat = null;
     this.southCeremonialBargePair = [];
     this.ceremonialBargePair = [];
     this.westCorridorHoaDangMat = null;

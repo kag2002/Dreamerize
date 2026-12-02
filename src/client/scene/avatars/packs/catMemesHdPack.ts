@@ -505,6 +505,397 @@ const drawMeoBongoHd: CharacterRenderer = (root, f) => {
   }
 };
 
+/**
+ * HD 64x64: Ben the "Huh?" Cat (`meo-huh`)
+ * Matched to real photo: chubby pure-white cat with signature dark charcoal forehead cap
+ * between the ears + black fur stripe along left back flank, big round glossy eyes, soft pink
+ * nose, pursed confused mouth in idle, and wide open "HUH?" mouth + floating `?` on action.
+ */
+const drawMeoHuhHd: CharacterRenderer = (root, f) => {
+  const out = '#1f2937';
+  const white = '#f8fafc';
+  const hi = '#ffffff';
+  const shade = '#e2e8f0';
+  const blackFur = '#18181b';
+  const earPink = '#eab4b4';
+  const nosePink = '#e5a3a8';
+  const bob = f.bobY;
+  const tilt = f.isAction ? 1 : 0;
+
+  const cat = clearLayer(subA);
+  // Extra-chubby pear-shaped white torso merged seamlessly into neck like Ben's photo
+  cat.ellipse(30, 45 + bob, 17.5, 12.2, white);
+  cat.ellipse(32, 43 + bob, 14.0, 9.5, hi);
+  cat.ellipse(21 + f.stepShift, 55 + bob, 4.4, 2.8, white);
+  cat.ellipse(41 - f.stepShift, 55 + bob, 4.4, 2.8, white);
+  // Signature black stripe along left back flank
+  cat.ellipse(15, 44 + bob, 2.8, 7.5, blackFur);
+  cat.ellipse(18, 34 + bob, 2.2, 4.2, blackFur);
+
+  // Ears + chubby round white head
+  cat.tri(19 + tilt, 25 + bob, 18 + tilt, 11 + bob, 28 + tilt, 18 + bob, shade);
+  cat.tri(36 + tilt, 18 + bob, 45 + tilt, 10 + bob, 45 + tilt, 25 + bob, shade);
+  cat.ellipse(32 + tilt, 26 + bob, 13.8, 11.2, white);
+  cat.ellipse(33 + tilt, 25 + bob, 11.2, 8.8, hi);
+
+  // Soft pale pink inner ears & dark crown cap right between the ears
+  cat.tri(20 + tilt, 22 + bob, 20 + tilt, 14 + bob, 25 + tilt, 18 + bob, earPink);
+  cat.tri(39 + tilt, 18 + bob, 43 + tilt, 13 + bob, 43 + tilt, 22 + bob, earPink);
+  cat.ellipse(31.5 + tilt, 17.2 + bob, 6.8, 2.3, blackFur);
+  cat.pset(24 + tilt, 18 + bob, blackFur);
+  cat.pset(39 + tilt, 17 + bob, blackFur);
+
+  cat.addOutline(out);
+
+  // Soft cheek contour & big wide-eyed staredown expression
+  cat.ellipse(32 + tilt, 31 + bob, 10.5, 4.5, hi);
+  cat.circle(27 + tilt, 24 + bob, 2.8, '#4b5563');
+  cat.circle(37 + tilt, 23 + bob, 2.8, '#4b5563');
+  cat.circle(27 + tilt, 24 + bob, 2.0, '#09090b');
+  cat.circle(37 + tilt, 23 + bob, 2.0, '#09090b');
+  cat.pset(26 + tilt, 23 + bob, '#ffffff');
+  cat.pset(36 + tilt, 22 + bob, '#ffffff');
+
+  // Pale pink nose bridge
+  cat.tri(30 + tilt, 27 + bob, 35 + tilt, 27 + bob, 32 + tilt, 29 + bob, nosePink);
+
+  if (f.isAction) {
+    // Open quizzical "HUH?" mouth
+    cat.ellipse(32 + tilt, 32 + bob, 3.2, 2.2, '#881337');
+    cat.ellipse(32 + tilt, 33 + bob, 2.0, 1.0, '#f472b6');
+  } else {
+    // Pursed downward confused mouth just like real photo
+    cat.line(29, 30 + bob, 32, 29 + bob, '#374151', 1);
+    cat.line(32, 29 + bob, 35, 30 + bob, '#374151', 1);
+  }
+
+  root.composite(cat, 0, 0);
+
+  if (f.isAction) {
+    const qy = f.isAlt ? 7 : 9;
+    root.line(48, qy, 53, qy, '#facc15', 2);
+    root.line(53, qy, 53, qy + 4, '#facc15', 2);
+    root.line(53, qy + 4, 50, qy + 6, '#facc15', 2);
+    root.pset(50, qy + 9, '#facc15');
+    root.pset(51, qy + 9, '#facc15');
+    root.stamp(10, qy + 2, SPARKLE_4PT, { A: '#fde047', B: '#ffffff' });
+  }
+};
+
+/**
+ * HD 64x64: Crying Banana Cat (`meo-khoc-chuoi`)
+ * Matched to real photo: curved yellow banana peel suit with brown top stem & bottom tip,
+ * peach stubby arms/legs poking out, and tiny sad ginger-and-white crying kitten face inside
+ * the oval hood with giant glassy watery eyes and twin cyan tear streams.
+ */
+const drawMeoKhocChuoiHd: CharacterRenderer = (root, f) => {
+  const out = '#291d0e';
+  const yellow = '#facc15';
+  const yellowHi = '#fef08a';
+  const yellowSh = '#ca8a04';
+  const stemBrown = '#713f12';
+  const pawTan = '#e5c1a1';
+  const catGinger = '#c98a5b';
+  const catCream = '#faf5f0';
+  const bob = f.bobY;
+
+  const banana = clearLayer(subA);
+  // Tilted brown banana stem at tapered crown
+  banana.line(28, 15 + bob, 25, 7 + bob, stemBrown, 3);
+  // Curved yellow banana peel silhouette (tapered crown -> rounded mid -> stubby feet)
+  banana.ellipse(31, 20 + bob, 8.5, 7.0, yellow);
+  banana.ellipse(32, 33 + bob, 12.2, 16.5, yellow);
+  banana.ellipse(30, 29 + bob, 8.0, 13.0, yellowHi);
+  banana.ellipse(38, 34 + bob, 4.2, 13.5, yellowSh);
+  // Stubby tan arms & short flat feet jutting from banana suit
+  banana.line(21, 39 + bob, 14, 43 + bob, pawTan, 3);
+  banana.line(43, 39 + bob, 50, 43 + bob, pawTan, 3);
+  banana.rect(24 + f.stepShift, 49 + bob, 5, 5, pawTan);
+  banana.rect(34 - f.stepShift, 49 + bob, 5, 5, pawTan);
+
+  banana.addOutline('#3f2c14');
+
+  // Banana bottom ripened brown blossom nub & front peel seam
+  banana.ellipse(31, 46 + bob, 3.2, 2.2, stemBrown);
+  banana.line(31, 35 + bob, 31, 45 + bob, yellowSh, 1);
+
+  // Circular face window framed by yellow hood rim
+  banana.circle(31, 25 + bob, 9.4, yellowSh);
+  banana.ellipse(31, 25 + bob, 8.5, 8.0, catGinger);
+  banana.ellipse(31, 27 + bob, 8.0, 6.0, catCream);
+  // Ginger crown patches framing tiny white forehead triangle
+  banana.ellipse(26, 20 + bob, 3.8, 2.5, catGinger);
+  banana.ellipse(36, 20 + bob, 3.8, 2.5, catGinger);
+
+  // Huge watery sad eyes with crisp tear catchlights
+  banana.circle(26, 25 + bob, 2.4, '#09090b');
+  banana.circle(36, 25 + bob, 2.4, '#09090b');
+  banana.pset(25, 24 + bob, '#ffffff');
+  banana.pset(35, 24 + bob, '#ffffff');
+  banana.pset(27, 26 + bob, '#bae6fd');
+  banana.pset(37, 26 + bob, '#bae6fd');
+
+  // Sad soft pink muzzle/nose
+  banana.ellipse(31, 28 + bob, 2.4, 1.8, '#e89aa9');
+  banana.pset(31, 30 + bob, '#be185d');
+
+  // Cyan tear streams (subtle in idle, gushing + floor puddle on action)
+  const tearLen = f.isAction ? (f.isAlt ? 16 : 14) : 5;
+  banana.line(25, 27 + bob, 24, 27 + tearLen + bob, '#38bdf8', f.isAction ? 2 : 1);
+  banana.line(37, 27 + bob, 38, 27 + tearLen + bob, '#38bdf8', f.isAction ? 2 : 1);
+  banana.pset(25, 28 + bob, '#e0f2fe');
+  banana.pset(37, 28 + bob, '#e0f2fe');
+
+  root.composite(banana, 0, 0);
+
+  if (f.isAction) {
+    root.ellipse(22, 57, 4.5, 1.5, '#38bdf8');
+    root.ellipse(41, 57, 4.5, 1.5, '#38bdf8');
+    root.pset(18, 36 + (f.isAlt ? 2 : 0), '#7dd3fc');
+    root.pset(46, 35 + (f.isAlt ? 0 : 2), '#7dd3fc');
+  }
+};
+
+/**
+ * HD 64x64: Sad Thumbs Up Cat (`meo-khoc-like`)
+ * Matched to real photo: watery-eyed crying brown-and-white tabby cat with glossy dark tears
+ * and a clear foreground raised white thumbs-up paw on the left holding strong ("I'm fine").
+ */
+const drawMeoKhocLikeHd: CharacterRenderer = (root, f) => {
+  const out = '#1f1612';
+  const white = '#f8fafc';
+  const hi = '#ffffff';
+  const shade = '#e2e8f0';
+  const brown = '#7c5338';
+  const brownDark = '#4a3020';
+  const earPink = '#eab0b4';
+  const bob = f.bobY;
+
+  const cat = clearLayer(subA);
+  // White chest & right-shifted cat head/shoulders leaving room on left for iconic thumbs-up
+  cat.ellipse(37, 45 + bob, 14.0, 11.0, white);
+  cat.ellipse(38, 43 + bob, 11.0, 8.5, hi);
+  cat.ellipse(31 + f.stepShift, 55 + bob, 4.0, 2.5, white);
+  cat.ellipse(46 - f.stepShift, 55 + bob, 4.0, 2.5, white);
+
+  // Ears (wide tilted left ear & right ear) + round plump white face
+  cat.tri(25, 23 + bob, 24, 9 + bob, 34, 15 + bob, brown);
+  cat.tri(43, 15 + bob, 50, 10 + bob, 50, 23 + bob, brown);
+  cat.ellipse(38, 25 + bob, 13.0, 11.0, white);
+  cat.ellipse(39, 24 + bob, 10.5, 8.5, hi);
+
+  // Signature brown fur cap over top forehead + left jaw cheek patch like ref photo
+  cat.ellipse(33, 16 + bob, 5.5, 3.0, brown);
+  cat.ellipse(45, 16 + bob, 5.5, 3.2, brownDark);
+  cat.ellipse(27, 29 + bob, 3.0, 4.8, brown);
+  cat.tri(26, 20 + bob, 26, 13 + bob, 31, 16 + bob, earPink);
+  cat.tri(45, 16 + bob, 49, 13 + bob, 49, 20 + bob, earPink);
+  cat.addOutline(out);
+
+  // Giant watery dark crying eyes + cyan tear shimmer
+  cat.circle(32, 24 + bob, 3.2, '#09090b');
+  cat.circle(44, 24 + bob, 3.2, '#09090b');
+  cat.pset(31, 23 + bob, '#ffffff');
+  cat.pset(43, 23 + bob, '#ffffff');
+  cat.pset(33, 25 + bob, '#bae6fd');
+  cat.pset(45, 25 + bob, '#bae6fd');
+  cat.line(31, 27 + bob, 31, (f.isAction ? 34 : 29) + bob, '#38bdf8', 1);
+  cat.line(44, 27 + bob, 44, (f.isAction ? 34 : 29) + bob, '#38bdf8', 1);
+
+  // Soft pink nose + quivering sad frown
+  cat.ellipse(38, 29 + bob, 2.6, 1.8, '#e89ba8');
+  cat.line(35, 32 + bob, 38, 31 + bob, '#475569', 1);
+  cat.line(38, 31 + bob, 41, 32 + bob, '#475569', 1);
+
+  // Unmistakable foreground white THUMBS UP raised on left (short thick thumb on right edge of wide curled fist!)
+  const thumbLayer = clearLayer(subB);
+  const tLift = f.isAction && f.isAlt ? -2 : 0;
+  // Arm connecting from chest to angled palm/fist
+  thumbLayer.line(27, 49 + bob, 19, 43 + bob + tLift, white, 5);
+  // Wide chunky curled fist (x = 9..20, y = 35..44) so fingers are on left & thumb rises from right knuckle
+  thumbLayer.ellipse(14.5, 39.5 + bob + tLift, 5.8, 4.6, white);
+  // Short stubby THUMB rising cleanly from the inner-right side of the fist (only ~5px above knuckles)
+  thumbLayer.line(18, 37 + bob + tLift, 19, 31 + bob + tLift, hi, 3);
+  thumbLayer.addOutline(out);
+  // Visible folded finger creases across the LEFT front of the fist so it reads 100% as a thumbs-up
+  thumbLayer.line(10, 38 + bob + tLift, 14, 38 + bob + tLift, shade, 1);
+  thumbLayer.line(10, 40 + bob + tLift, 14, 40 + bob + tLift, shade, 1);
+  thumbLayer.line(10, 42 + bob + tLift, 14, 42 + bob + tLift, shade, 1);
+  thumbLayer.line(15, 36 + bob + tLift, 15, 43 + bob + tLift, '#94a3b8', 1);
+  thumbLayer.pset(18, 31 + bob + tLift, '#fbcfe8');
+
+  root.composite(cat, 0, 0);
+  root.composite(thumbLayer, 0, 0);
+
+  if (f.isAction) {
+    root.stamp(8, 22 + tLift, SPARKLE_4PT, { A: '#fde047', B: '#ffffff' });
+  }
+};
+
+/**
+ * HD 64x64: Maxwell the Cat (`meo-xoay-maxwell`)
+ * Matched to real photo: iconic compact 3D tuxedo loaf cat with flat glossy charcoal-black
+ * body/back, outward pointed ears, warm cream-white chest V-bib & whisker cheeks, crisp white
+ * whiskers, round dark eyes, and spinning turntable arcs + notes on action.
+ */
+const drawMeoXoayMaxwellHd: CharacterRenderer = (root, f) => {
+  const out = '#09090b';
+  const fur = '#18181f';
+  const furHi = '#2c2c38';
+  const furSh = '#0e0e12';
+  const cream = '#fae7c8';
+  const creamHi = '#fff7e8';
+  const bob = f.bobY;
+
+  const loaf = clearLayer(subA);
+  const spinShift = f.isAction ? (f.isAlt ? -5 : 5) : 0;
+
+  // Compact 3D loaf body extending backward-left matching the iconic meme silhouette
+  loaf.ellipse(28 - spinShift, 41 + bob, 17.5, 11.0, fur);
+  loaf.ellipse(27 - spinShift, 34 + bob, 14.5, 6.0, furHi);
+  loaf.ellipse(30 - spinShift, 49 + bob, 16.0, 4.0, furSh);
+
+  // Round front cat head with crisp outward tilted pointed ears
+  const hx = 36 + spinShift;
+  loaf.tri(hx - 11, 23 + bob, hx - 14, 15 + bob, hx - 4, 18 + bob, fur);
+  loaf.tri(hx + 3, 18 + bob, hx + 13, 13 + bob, hx + 11, 22 + bob, fur);
+  loaf.ellipse(hx, 25 + bob, 12.2, 9.8, fur);
+  loaf.ellipse(hx, 22 + bob, 10.0, 6.5, furHi);
+
+  // Subtle dark slate outline so glossy black fur stays legible on dark backgrounds too
+  loaf.addOutline('#334155');
+  loaf.ellipse(27 - spinShift, 31 + bob, 12.0, 2.0, '#383848');
+
+  // Iconic warm-cream tuxedo chest V-bib & lower tucked belly spot
+  loaf.tri(hx - 8, 32 + bob, hx + 8, 32 + bob, hx, 44 + bob, cream);
+  loaf.ellipse(hx, 45 + bob, 2.5, 3.0, creamHi);
+
+  // Crisp white muzzle cheeks flanking dark nose bridge + tiny pink nose lip
+  loaf.ellipse(hx - 6, 27 + bob, 4.0, 2.2, creamHi);
+  loaf.ellipse(hx + 6, 27 + bob, 4.0, 2.2, creamHi);
+  loaf.ellipse(hx, 25 + bob, 2.8, 2.2, fur);
+  loaf.line(hx - 2, 28 + bob, hx + 2, 28 + bob, '#e89ba8', 1);
+
+  // Calm shiny eyes with faint yellow-amber rim & bright white catchlights
+  loaf.circle(hx - 5, 22 + bob, 2.2, '#ca8a04');
+  loaf.circle(hx + 5, 22 + bob, 2.2, '#ca8a04');
+  loaf.circle(hx - 5, 22 + bob, 1.5, '#09090b');
+  loaf.circle(hx + 5, 22 + bob, 1.5, '#09090b');
+  loaf.pset(hx - 6, 21 + bob, '#ffffff');
+  loaf.pset(hx + 4, 21 + bob, '#ffffff');
+
+  // Fanning white whiskers matching ref photo
+  loaf.line(hx - 9, 27 + bob, hx - 16, 28 + bob, '#ffffff', 1);
+  loaf.line(hx - 8, 29 + bob, hx - 15, 31 + bob, '#e2e8f0', 1);
+  loaf.line(hx + 9, 27 + bob, hx + 16, 28 + bob, '#ffffff', 1);
+  loaf.line(hx + 8, 29 + bob, hx + 15, 31 + bob, '#e2e8f0', 1);
+
+  if (f.isAction) {
+    // Spinning floor ring underneath Maxwell
+    root.ellipse(32, 54, 19, 3.5, '#22d3ee');
+    root.ellipse(32, 54, 15, 2.2, '#09090b');
+  }
+
+  root.composite(loaf, 0, 0);
+
+  if (f.isAction) {
+    root.stamp(8, 10 + (f.isAlt ? 2 : 0), MUSIC_NOTE_DOUBLE, { K: out, C: '#38bdf8' });
+    root.stamp(49, 9 + (f.isAlt ? 0 : 2), MUSIC_NOTE_SINGLE, { K: out, C: '#f472b6' });
+  }
+};
+
+/**
+ * HD 64x64: OIIA OIIA Cat / Ethel (`meo-xoay-uiia`)
+ * Matched to real photo: compact short-legged brown-grey striped tabby munchkin with white
+ * chest bib & white socked toe tips, striped cheeks, wide dark eyes; transforms into a rapid
+ * horizontal spin-blur disc with vibrant cyan/yellow/violet motion rings on action!
+ */
+const drawMeoXoayUiiaHd: CharacterRenderer = (root, f) => {
+  const out = '#1c1917';
+  const fur = '#6d6055';
+  const furHi = '#8d7e70';
+  const stripe = '#3b312a';
+  const white = '#f5f2eb';
+  const earPink = '#d69ea6';
+  const bob = f.bobY;
+
+  if (f.isAction) {
+    // High-speed "OIIA OIIA" horizontal spinning cat silhouette keeping clear twin cat ears & paws
+    const spin = clearLayer(subA);
+    const sx = f.isAlt ? -2 : 2;
+    spin.ellipse(32, 38 + bob, 18.5, 11.5, fur);
+    spin.ellipse(32, 35 + bob, 16.5, 7.5, furHi);
+    // Twin blurred spinning cat ears + head streaks so it unmistakably reads as a spinning cat
+    spin.tri(21 + sx, 25 + bob, 20 + sx, 13 + bob, 29 + sx, 20 + bob, fur);
+    spin.tri(35 + sx, 20 + bob, 44 + sx, 13 + bob, 43 + sx, 25 + bob, fur);
+    spin.ellipse(32 + sx, 25 + bob, 13.0, 7.5, furHi);
+    spin.addOutline(out);
+
+    // Motion-smeared tabby stripes, white chest bib blur, blurred eye streak & white socked paws
+    spin.line(16, 30 + bob, 48, 30 + bob, stripe, 2);
+    spin.line(18, 35 + bob, 46, 35 + bob, white, 2);
+    spin.line(16, 40 + bob, 48, 40 + bob, stripe, 2);
+    spin.line(21 + sx, 25 + bob, 27 + sx, 25 + bob, '#09090b', 2);
+    spin.line(37 + sx, 25 + bob, 43 + sx, 25 + bob, '#09090b', 2);
+    spin.rect(20, 48 + bob, 5, 4, white);
+    spin.rect(39, 48 + bob, 5, 4, white);
+    root.composite(spin, 0, 0);
+
+    // Neon cyan/amber/pink supersonic spin rings
+    root.line(6, 26 + bob, 14, 24 + bob, '#22d3ee', 2);
+    root.line(50, 24 + bob, 58, 26 + bob, '#f472b6', 2);
+    root.line(6, 40 + bob, 14, 42 + bob, '#fde047', 2);
+    root.line(50, 42 + bob, 58, 40 + bob, '#22d3ee', 2);
+    root.ellipse(32, 54, 19, 2.5, '#38bdf8');
+    return;
+  }
+
+  // Idle pose matching real munchkin Ethel photo
+  const cat = clearLayer(subA);
+  // Compact chubby striped body extending slightly left
+  cat.ellipse(29, 39 + bob, 12.5, 9.5, fur);
+  cat.ellipse(30, 36 + bob, 9.5, 6.5, furHi);
+  // Short stubby hind leg + twin front munchkin legs
+  cat.rect(20, 44 + bob, 4, 8, fur);
+  cat.rect(29, 44 + bob, 4, 11, fur);
+  cat.rect(38, 44 + bob, 4, 11, fur);
+
+  // Upright tabby ears + chubby wide cheeks (centered cleanly around x=35)
+  cat.tri(27, 23 + bob, 27, 11 + bob, 34, 17 + bob, fur);
+  cat.tri(37, 17 + bob, 44, 11 + bob, 44, 23 + bob, fur);
+  cat.ellipse(35.5, 24 + bob, 10.5, 8.8, fur);
+  cat.ellipse(35.5, 25 + bob, 9.2, 6.2, furHi);
+  cat.tri(28, 21 + bob, 28, 14 + bob, 32, 18 + bob, earPink);
+  cat.tri(39, 18 + bob, 43, 14 + bob, 43, 21 + bob, earPink);
+
+  cat.addOutline(out);
+
+  // Crisp white chest bib, muzzle pads & 4 white toe tips matching Ethel photo
+  cat.tri(30, 30 + bob, 41, 30 + bob, 36, 42 + bob, white);
+  cat.ellipse(35.5, 27 + bob, 4.2, 2.2, white);
+  cat.rect(20, 50 + bob, 4, 2, white);
+  cat.rect(29, 53 + bob, 4, 2, white);
+  cat.rect(38, 53 + bob, 4, 2, white);
+
+  // Dark brown-grey tabby forehead `M` & cheek/flank stripes
+  cat.line(33, 16 + bob, 33, 19 + bob, stripe, 1);
+  cat.line(36, 16 + bob, 36, 20 + bob, stripe, 1);
+  cat.line(39, 16 + bob, 39, 19 + bob, stripe, 1);
+  cat.line(21, 35 + bob, 27, 37 + bob, stripe, 1);
+  cat.line(21, 39 + bob, 26, 41 + bob, stripe, 1);
+
+  // Wide round glossy eyes & little pink nose
+  cat.circle(31, 23 + bob, 2.2, '#09090b');
+  cat.circle(40, 23 + bob, 2.2, '#09090b');
+  cat.pset(30, 22 + bob, '#ffffff');
+  cat.pset(39, 22 + bob, '#ffffff');
+  cat.pset(35, 25 + bob, '#e89ba8');
+  cat.pset(36, 25 + bob, '#e89ba8');
+  cat.line(34, 27 + bob, 37, 27 + bob, stripe, 1);
+
+  root.composite(cat, 0, 0);
+};
+
 export const HD_CHARACTER_RENDERERS: Partial<Record<CharacterId, CharacterRenderer>> = {
   'meo-popcat': drawMeoPopcatHd,
   'meo-cau-co': drawMeoCauCoHd,
@@ -512,4 +903,9 @@ export const HD_CHARACTER_RENDERERS: Partial<Record<CharacterId, CharacterRender
   'meo-ban-phim': drawMeoBanPhimHd,
   'nyan-pop': drawNyanPopHd,
   'meo-bongo': drawMeoBongoHd,
+  'meo-huh': drawMeoHuhHd,
+  'meo-khoc-chuoi': drawMeoKhocChuoiHd,
+  'meo-khoc-like': drawMeoKhocLikeHd,
+  'meo-xoay-maxwell': drawMeoXoayMaxwellHd,
+  'meo-xoay-uiia': drawMeoXoayUiiaHd,
 };

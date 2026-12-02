@@ -536,6 +536,10 @@ export class LanternNightScene implements ISpace {
   private diagQuadLotusReflMat: THREE.ShaderMaterial | null = null;
   private outerHorizonSilkRingMat: THREE.ShaderMaterial | null = null;
   private outerHorizonSilkRingReflMat: THREE.ShaderMaterial | null = null;
+  private diagStoneHaloRippleMat: THREE.ShaderMaterial | null = null;
+  private diagQuadShimmerMat: THREE.ShaderMaterial | null = null;
+  private highZenithBrassConstMat: THREE.ShaderMaterial | null = null;
+  private highZenithBrassConstReflMat: THREE.ShaderMaterial | null = null;
   private southCeremonialBargePair: Array<{ group: THREE.Group; baseX: number; baseZ: number; phase: number }> = [];
   private ceremonialBargePair: Array<{ group: THREE.Group; baseX: number; baseZ: number; phase: number }> = [];
   private crescentHoaDangMat: THREE.ShaderMaterial | null = null;
@@ -923,6 +927,9 @@ export class LanternNightScene implements ISpace {
     this.buildDiagonalQuadrantStoneLanterns();
     this.buildDiagonalQuadrantLotusRings();
     this.buildOuterHorizonAmberSilkRing();
+    this.buildDiagonalStoneHaloRipples();
+    this.buildDiagonalQuadrantShimmerRibbons();
+    this.buildHighZenithBrassConstellation();
     this.buildSubmergedCrescentReflection();
 
     // 4. HDR Cinematic Post-Processing (velvety golden lantern bloom on pitch-black ink void)
@@ -13977,6 +13984,162 @@ export class LanternNightScene implements ISpace {
     baseGeo.dispose();
   }
 
+  /**
+   * Wave 77: 12 Concentric Golden Halo Ripples beneath the 4 Diagonal Quadrant Stone Lanterns
+   * at (±42, 0, -40) and (±42, 0, 52), 3 expanding rings per lantern on the mirror-black lake.
+   */
+  private buildDiagonalStoneHaloRipples(): void {
+    const anchors: Array<[number, number]> = [
+      [-42, -40],
+      [42, -40],
+      [-42, 52],
+      [42, 52]
+    ];
+    const ringsPerAnchor = 3;
+    const count = anchors.length * ringsPerAnchor;
+    const basePosArr = new Float32Array(count * 4);
+    const paramsArr = new Float32Array(count * 4);
+
+    let idx = 0;
+    for (let a = 0; a < anchors.length; a++) {
+      const [ax, az] = anchors[a];
+      for (let r = 0; r < ringsPerAnchor; r++) {
+        basePosArr[idx * 4 + 0] = ax;
+        basePosArr[idx * 4 + 1] = 0.015;
+        basePosArr[idx * 4 + 2] = az;
+        basePosArr[idx * 4 + 3] = 2.9 + r * 1.1;
+
+        paramsArr[idx * 4 + 0] = a * 1.52 + r * 2.06;
+        paramsArr[idx * 4 + 1] = 0.22 + r * 0.035;
+        paramsArr[idx * 4 + 2] = 0.08;
+        paramsArr[idx * 4 + 3] = 0.72 - r * 0.14;
+        idx++;
+      }
+    }
+
+    const geo = new THREE.PlaneGeometry(1, 1);
+    geo.rotateX(-Math.PI / 2);
+    geo.setAttribute('aBasePos', new THREE.InstancedBufferAttribute(basePosArr, 4));
+    geo.setAttribute('aParams', new THREE.InstancedBufferAttribute(paramsArr, 4));
+
+    this.diagStoneHaloRippleMat = createHoaDangRippleMaterial();
+    const inst = new THREE.InstancedMesh(geo, this.diagStoneHaloRippleMat, count);
+    inst.name = 'DiagonalStoneHaloRipples';
+    const identity = new THREE.Matrix4();
+    for (let i = 0; i < count; i++) inst.setMatrixAt(i, identity);
+    inst.instanceMatrix.needsUpdate = true;
+    inst.frustumCulled = false;
+    inst.renderOrder = 3;
+    this.scene.add(inst);
+  }
+
+  /**
+   * Wave 77: 16 Undulating Diagonal Quadrant Water Shimmer Ribbons across the NE, NW, SE & SW
+   * mirror-black channels, weaving warm liquid-gold reflection streaks across the dark lake.
+   */
+  private buildDiagonalQuadrantShimmerRibbons(): void {
+    const count = 16;
+    const rng = mulberry32(77162026);
+    const colSpecArr = new Float32Array(count * 4);
+    const colWidthArr = new Float32Array(count * 2);
+
+    const quadCenters = [Math.PI * 0.25, Math.PI * 0.75, Math.PI * 1.25, Math.PI * 1.75];
+
+    for (let i = 0; i < count; i++) {
+      const q = i % 4;
+      const lane = Math.floor(i / 4);
+      const ang = quadCenters[q] + (lane - 1.5) * 0.14 + (rng() - 0.5) * 0.08;
+      const rad = 34.0 + lane * 7.5 + rng() * 5.0;
+      const x = Math.cos(ang) * rad;
+      const z = 4.0 + Math.sin(ang) * rad;
+      const len = 13.0 + rng() * 11.0;
+      const phase = rng() * Math.PI * 2;
+
+      colSpecArr[i * 4 + 0] = x;
+      colSpecArr[i * 4 + 1] = z;
+      colSpecArr[i * 4 + 2] = len;
+      colSpecArr[i * 4 + 3] = phase;
+
+      colWidthArr[i * 2 + 0] = 0.72 + rng() * 0.62;
+      colWidthArr[i * 2 + 1] = 0.56 + rng() * 0.34;
+    }
+
+    const geo = new THREE.PlaneGeometry(1, 1);
+    geo.rotateX(-Math.PI / 2);
+    geo.setAttribute('aColSpec', new THREE.InstancedBufferAttribute(colSpecArr, 4));
+    geo.setAttribute('aColWidth', new THREE.InstancedBufferAttribute(colWidthArr, 2));
+
+    this.diagQuadShimmerMat = createShimmerColumnMaterial();
+    const inst = new THREE.InstancedMesh(geo, this.diagQuadShimmerMat, count);
+    inst.name = 'DiagonalQuadrantShimmerRibbons';
+    const identity = new THREE.Matrix4();
+    for (let i = 0; i < count; i++) inst.setMatrixAt(i, identity);
+    inst.instanceMatrix.needsUpdate = true;
+    inst.frustumCulled = false;
+    inst.renderOrder = 2;
+    this.scene.add(inst);
+  }
+
+  /**
+   * Wave 77: 64 High Zenith Brass Constellation Sky Lanterns + 64 Rippled Vertical Reflections
+   * drifting high in the pitch-black #010103 celestial void above the central mirror lake.
+   */
+  private buildHighZenithBrassConstellation(): void {
+    const count = 64;
+    const rng = mulberry32(77642026);
+    const baseGeo = createSkyLanternGeometry();
+
+    const basePosArr = new Float32Array(count * 4);
+    const paramsArr = new Float32Array(count * 4);
+    const tintArr = new Float32Array(count);
+
+    for (let i = 0; i < count; i++) {
+      const ang = (i / count) * Math.PI * 2 + (rng() - 0.5) * 0.14;
+      const rad = 14.0 + rng() * 64.0;
+      const x = Math.cos(ang) * rad;
+      const z = 4.0 + Math.sin(ang) * rad;
+      const y = 52.0 + rng() * 44.0;
+      const scale = 0.94 + rng() * 0.72;
+
+      basePosArr[i * 4 + 0] = x;
+      basePosArr[i * 4 + 1] = y;
+      basePosArr[i * 4 + 2] = z;
+      basePosArr[i * 4 + 3] = scale;
+
+      paramsArr[i * 4 + 0] = rng() * Math.PI * 2;
+      paramsArr[i * 4 + 1] = 0.42 + rng() * 0.36;
+      paramsArr[i * 4 + 2] = 0.48 + rng() * 0.52;
+      paramsArr[i * 4 + 3] = 0.68 + rng() * 0.58;
+
+      tintArr[i] = 0.14 + rng() * 0.76;
+    }
+
+    const identity = new THREE.Matrix4();
+    const makeHighZenithBrass77 = (isReflection: boolean): THREE.InstancedMesh => {
+      const g = baseGeo.clone();
+      g.setAttribute('aBasePos', new THREE.InstancedBufferAttribute(basePosArr, 4));
+      g.setAttribute('aParams', new THREE.InstancedBufferAttribute(paramsArr, 4));
+      g.setAttribute('aTint', new THREE.InstancedBufferAttribute(tintArr, 1));
+      const mat = createSkyLanternMaterial(isReflection);
+      if (isReflection) {
+        this.highZenithBrassConstReflMat = mat;
+      } else {
+        this.highZenithBrassConstMat = mat;
+      }
+      const inst = new THREE.InstancedMesh(g, mat, count);
+      inst.name = isReflection ? 'HighZenithBrassConstellationRefls' : 'HighZenithBrassConstellation';
+      for (let i = 0; i < count; i++) inst.setMatrixAt(i, identity);
+      inst.instanceMatrix.needsUpdate = true;
+      inst.frustumCulled = false;
+      inst.renderOrder = isReflection ? 1 : 3;
+      return inst;
+    };
+
+    this.scene.add(makeHighZenithBrass77(true));
+    this.scene.add(makeHighZenithBrass77(false));
+    baseGeo.dispose();
+  }
+
   public update(deltaTime: number, elapsedTime: number): void {
     if (!this.isInitialized) return;
     this.lastDeltaTime = deltaTime;
@@ -14249,6 +14412,10 @@ export class LanternNightScene implements ISpace {
     if (this.diagQuadLotusReflMat) this.diagQuadLotusReflMat.uniforms.uTime.value = elapsedTime;
     if (this.outerHorizonSilkRingMat) this.outerHorizonSilkRingMat.uniforms.uTime.value = elapsedTime;
     if (this.outerHorizonSilkRingReflMat) this.outerHorizonSilkRingReflMat.uniforms.uTime.value = elapsedTime;
+    if (this.diagStoneHaloRippleMat) this.diagStoneHaloRippleMat.uniforms.uTime.value = elapsedTime;
+    if (this.diagQuadShimmerMat) this.diagQuadShimmerMat.uniforms.uTime.value = elapsedTime;
+    if (this.highZenithBrassConstMat) this.highZenithBrassConstMat.uniforms.uTime.value = elapsedTime;
+    if (this.highZenithBrassConstReflMat) this.highZenithBrassConstReflMat.uniforms.uTime.value = elapsedTime;
 
     for (const scb of this.southCeremonialBargePair) {
       const ang = elapsedTime * 0.042 + scb.phase;
@@ -15206,6 +15373,16 @@ export class LanternNightScene implements ISpace {
       this.outerHorizonSilkRingReflMat.uniforms.uBassEnergy.value = safeBass;
       this.outerHorizonSilkRingReflMat.uniforms.uMidEnergy.value = safeMid;
     }
+    if (this.diagStoneHaloRippleMat) this.diagStoneHaloRippleMat.uniforms.uBassEnergy.value = safeBass;
+    if (this.diagQuadShimmerMat) this.diagQuadShimmerMat.uniforms.uBassEnergy.value = safeBass;
+    if (this.highZenithBrassConstMat) {
+      this.highZenithBrassConstMat.uniforms.uBassEnergy.value = safeBass;
+      this.highZenithBrassConstMat.uniforms.uMidEnergy.value = safeMid;
+    }
+    if (this.highZenithBrassConstReflMat) {
+      this.highZenithBrassConstReflMat.uniforms.uBassEnergy.value = safeBass;
+      this.highZenithBrassConstReflMat.uniforms.uMidEnergy.value = safeMid;
+    }
   }
 
   public updateConfig(newConfig: Partial<SpaceConfig>): void {
@@ -15341,6 +15518,8 @@ export class LanternNightScene implements ISpace {
       if (this.diagQuadGoldReflMat) this.diagQuadGoldReflMat.uniforms.uWindStrength.value = wStr;
       if (this.outerHorizonSilkRingMat) this.outerHorizonSilkRingMat.uniforms.uWindStrength.value = wStr;
       if (this.outerHorizonSilkRingReflMat) this.outerHorizonSilkRingReflMat.uniforms.uWindStrength.value = wStr;
+      if (this.highZenithBrassConstMat) this.highZenithBrassConstMat.uniforms.uWindStrength.value = wStr;
+      if (this.highZenithBrassConstReflMat) this.highZenithBrassConstReflMat.uniforms.uWindStrength.value = wStr;
     }
 
     if (this.onConfigUpdate) {
@@ -15760,6 +15939,10 @@ export class LanternNightScene implements ISpace {
     this.diagQuadLotusReflMat = null;
     this.outerHorizonSilkRingMat = null;
     this.outerHorizonSilkRingReflMat = null;
+    this.diagStoneHaloRippleMat = null;
+    this.diagQuadShimmerMat = null;
+    this.highZenithBrassConstMat = null;
+    this.highZenithBrassConstReflMat = null;
     this.southCeremonialBargePair = [];
     this.ceremonialBargePair = [];
     this.westCorridorHoaDangMat = null;

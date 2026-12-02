@@ -306,14 +306,20 @@ class TelemetryStore {
       }
     }
 
-    // Privacy-preserving unique visitor tracking
+    // Privacy-preserving unique visitor tracking (LRU recency + hard FIFO cap <= 10,000 entries)
     const ip = req.ip || req.socket?.remoteAddress || 'unknown';
     const visitorKey = this.hashVisitorIp(ip);
+    this.visitorLastSeen.delete(visitorKey);
     this.visitorLastSeen.set(visitorKey, nowMs);
     if (this.visitorLastSeen.size > 5000) {
       const expireAt = nowMs - 24 * 60 * 60 * 1000;
       for (const [k, ts] of this.visitorLastSeen) {
         if (ts < expireAt) this.visitorLastSeen.delete(k);
+      }
+      while (this.visitorLastSeen.size > 10000) {
+        const oldestKey = this.visitorLastSeen.keys().next().value;
+        if (oldestKey === undefined) break;
+        this.visitorLastSeen.delete(oldestKey);
       }
     }
   }

@@ -11,6 +11,7 @@ import {
   Lock,
   LogOut,
   Send,
+  Settings,
   Sparkles,
   Sticker,
   Volume2,
@@ -65,6 +66,10 @@ export interface RoomOverlayHUDProps {
   audioMuted?: boolean;
   isFlying?: boolean;
   onToggleFlight?: () => void;
+  isPetAutoWander?: boolean;
+  onTogglePetAutoWander?: () => void;
+  settingsOpen?: boolean;
+  onToggleSettings?: () => void;
   onReturnFocus: () => void;
   onLocaleChange: (locale: Locale) => void;
   onToggleAudioMute?: () => void;
@@ -207,6 +212,10 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
   audioMuted = false,
   isFlying = false,
   onToggleFlight,
+  isPetAutoWander = false,
+  onTogglePetAutoWander,
+  settingsOpen = false,
+  onToggleSettings,
   onReturnFocus,
   onLocaleChange,
   onToggleAudioMute,
@@ -600,6 +609,38 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
               </button>
             )}
 
+            {onToggleSettings && (
+              <button
+                type="button"
+                data-testid="room-settings-btn"
+                title={locale === 'vi' ? 'Cài đặt tốc độ & độ nhạy' : 'Camera & Pet Settings'}
+                onKeyDown={preventSpaceClick}
+                onClick={(e) => {
+                  e.currentTarget.blur();
+                  onToggleSettings();
+                }}
+                style={{
+                  padding: '0.16rem 0.4rem',
+                  borderRadius: '7px',
+                  border: settingsOpen
+                    ? '1px solid rgba(56, 189, 248, 0.7)'
+                    : '1px solid rgba(148, 163, 184, 0.24)',
+                  background: settingsOpen
+                    ? 'rgba(56, 189, 248, 0.22)'
+                    : 'rgba(255, 255, 255, 0.06)',
+                  color: settingsOpen ? '#bae6fd' : '#cbd5e1',
+                  fontSize: '0.68rem',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Settings size={13} />
+              </button>
+            )}
+
             <button
               type="button"
               data-testid="hud-locale-toggle"
@@ -990,6 +1031,54 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
             <span>{isFlying ? getLocomotionMountSpec(localPlayer?.locomotion ?? 'walk').icon : '🚀'}</span>
             <span>{isFlying ? t.hud.landingBtn : t.hud.flyBtn}</span>
           </button>
+
+          {onTogglePetAutoWander && (
+            <button
+              type="button"
+              data-testid="dock-pet-auto-wander-toggle"
+              onKeyDown={preventSpaceClick}
+              onClick={(e) => {
+                e.currentTarget.blur();
+                onTogglePetAutoWander();
+                onReturnFocus();
+              }}
+              title={
+                locale === 'vi'
+                  ? 'Bật/tắt chế độ Pet tự đi dạo quanh bản đồ (nhấn WASD để lấy lại điều khiển)'
+                  : 'Toggle Pet Auto-Wander (press WASD anytime to take control)'
+              }
+              style={{
+                padding: '0.38rem 0.58rem',
+                borderRadius: '11px',
+                border: isPetAutoWander
+                  ? '1px solid rgba(52, 211, 153, 0.8)'
+                  : '1px solid rgba(148, 163, 184, 0.24)',
+                background: isPetAutoWander
+                  ? 'rgba(16, 185, 129, 0.24)'
+                  : 'rgba(255, 255, 255, 0.05)',
+                color: isPetAutoWander ? '#a7f3d0' : '#e2e8f0',
+                boxShadow: isPetAutoWander ? '0 0 14px rgba(16, 185, 129, 0.35)' : 'none',
+                fontSize: '0.73rem',
+                fontWeight: isPetAutoWander ? 700 : 600,
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.3rem',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              <span>🐾</span>
+              <span>
+                {locale === 'vi'
+                  ? isPetAutoWander
+                    ? 'Tự dạo: ON'
+                    : 'Tự dạo'
+                  : isPetAutoWander
+                    ? 'Auto Wander: ON'
+                    : 'Auto Wander'}
+              </span>
+            </button>
+          )}
 
           <button
             type="button"

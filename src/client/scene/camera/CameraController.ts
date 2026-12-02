@@ -50,6 +50,7 @@ export class CameraController implements ICameraController<ISpace> {
   public readonly focusMinElevation = -6;
   public readonly focusMaxElevation = 22;
   public readonly autoPanSpeed: number = 0.35;
+  private autoPanSpeedScale: number = 1.0;
   public defaultTransitionDuration: number;
   public onModeChange?: (mode: CameraMode) => void;
   public onLockChange?: (locked: boolean) => void;
@@ -253,6 +254,49 @@ export class CameraController implements ICameraController<ISpace> {
 
   public getThirdPersonYaw(): number {
     return this.thirdPersonYaw;
+  }
+
+  public setCameraSpeedMultiplier(mult: number): void {
+    this.fpvController.setSpeedScale(mult);
+    this.wanderController.setSpeedScale(mult);
+  }
+
+  public getCameraSpeedMultiplier(): number {
+    return this.fpvController.getSpeedScale();
+  }
+
+  public setLookSensitivityMultiplier(mult: number): void {
+    this.fpvController.setSensitivityScale(mult);
+  }
+
+  public getLookSensitivityMultiplier(): number {
+    return this.fpvController.getSensitivityScale();
+  }
+
+  public setInvertY(invert: boolean): void {
+    this.fpvController.setInvertY(invert);
+  }
+
+  public isInvertY(): boolean {
+    return this.fpvController.isInvertY();
+  }
+
+  public setThirdPersonDistance(dist: number): void {
+    if (!Number.isFinite(dist)) return;
+    this.thirdPersonDist = Math.max(4.5, Math.min(20.0, dist));
+  }
+
+  public getThirdPersonDistance(): number {
+    return this.thirdPersonDist;
+  }
+
+  public setAutoPanSpeedMultiplier(mult: number): void {
+    if (!Number.isFinite(mult)) return;
+    this.autoPanSpeedScale = Math.max(0.2, Math.min(3.0, mult));
+  }
+
+  public getAutoPanSpeedMultiplier(): number {
+    return this.autoPanSpeedScale;
   }
 
   /**
@@ -510,19 +554,21 @@ export class CameraController implements ICameraController<ISpace> {
 
   public onMouseMove(e: { movementX?: number; movementY?: number }): void {
     const dx = e.movementX ?? 0;
-    const dy = e.movementY ?? 0;
+    const rawDy = e.movementY ?? 0;
+    const dy = this.fpvController.isInvertY() ? -rawDy : rawDy;
+    const effSens = this.fpvController.mouseSensitivity * this.fpvController.getSensitivityScale();
     if (this.currentMode === 'focus_window') {
-      this.applyFocusLook(dx, dy, this.fpvController.mouseSensitivity);
+      this.applyFocusLook(dx, dy, effSens);
     } else if (this.currentMode === 'auto_wander') {
-      this.wanderController.applyLookDelta(dx, dy, this.fpvController.mouseSensitivity);
+      this.wanderController.applyLookDelta(dx, dy, effSens);
     } else if (this.currentMode === 'third_person') {
-      this.thirdPersonYaw -= dx * this.fpvController.mouseSensitivity;
+      this.thirdPersonYaw -= dx * effSens;
       this.thirdPersonPitch = Math.max(
         -0.45,
-        Math.min(1.15, this.thirdPersonPitch + dy * this.fpvController.mouseSensitivity)
+        Math.min(1.15, this.thirdPersonPitch + dy * effSens)
       );
     } else {
-      this.fpvController.applyMouseDelta(dx, dy);
+      this.fpvController.applyMouseDelta(dx, rawDy);
     }
   }
 
@@ -738,15 +784,17 @@ export class CameraController implements ICameraController<ISpace> {
       return;
     }
 
+    const effectiveAutoPanSpeed = this.autoPanSpeed * this.autoPanSpeedScale;
+
     if (this.currentMode === 'first_person') {
       if (this.autoPanActive && dt > 0) {
-        this.fpvController.applyYawDelta(-this.autoPanSpeed * dt);
+        this.fpvController.applyYawDelta(-effectiveAutoPanSpeed * dt);
       }
       this.fpvController.update(deltaTime, space);
     } else if (this.currentMode === 'third_person') {
       this.fpvController.updateFov(deltaTime);
       if (this.autoPanActive && dt > 0) {
-        this.thirdPersonYaw -= this.autoPanSpeed * dt;
+        this.thirdPersonYaw -= effectiveAutoPanSpeed * dt;
       }
       this.updateThirdPersonCamera(dt, space);
     } else {
@@ -763,7 +811,7 @@ export class CameraController implements ICameraController<ISpace> {
         );
         this.wanderVerticalBoost = vBoost;
         this.wanderController.adjustAltitudeOffset(
-          verticalDir * this.fpvController.verticalSpeed * vBoost * dt
+          verticalDir * this.fpvController.verticalSpeed * this.fpvController.getSpeedScale() * vBoost * dt
         );
       } else {
         this.wanderVerticalHoldTime = 0;
@@ -779,10 +827,10 @@ export class CameraController implements ICameraController<ISpace> {
           this.setAutoPan360(false);
         }
         this.wanderController.applyYawDelta(
-          yawKeyInput * this.fpvController.keyYawSpeed * dt
+          yawKeyInput * this.fpvController.keyYawSpeed * this.fpvController.getSensitivityScale() * dt
         );
       } else if (this.autoPanActive && dt > 0) {
-        this.wanderController.applyYawDelta(-this.autoPanSpeed * dt);
+        this.wanderController.applyYawDelta(-effectiveAutoPanSpeed * dt);
       }
 
       const userLooking =

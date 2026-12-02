@@ -1,4 +1,4 @@
-import React, { useEffect, useImperativeHandle, useRef, useState } from 'react';
+import React, { useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { ROOM_DICTIONARY } from '../../../shared/i18n/roomI18n';
 import type {
   Locale,
@@ -7,6 +7,9 @@ import type {
 } from '../../../shared/types/multiplayer';
 import type { ProjectedSpiritBubble } from '../../scene/avatars/AvatarManager';
 import { createPixelEmoteDataUrl } from '../../scene/avatars/PixelSpriteBakery';
+
+const MAX_MOUNTED_BUBBLES = 36;
+const MAX_BUBBLE_DIST_SQ = 45 * 45;
 
 export interface FloatingSpiritBubblesHandle {
   updateProjections: (bubbles: ProjectedSpiritBubble[]) => void;
@@ -39,6 +42,206 @@ const BUBBLE_KEYFRAMES = `
 const preventSpaceClick = (e: React.KeyboardEvent<HTMLButtonElement>) => {
   if (e.key === ' ') e.preventDefault();
 };
+
+interface PlayerBubbleItemProps {
+  playerId: string;
+  name: string;
+  role: SpiritPlayerState['role'];
+  isBot: boolean;
+  isLocal: boolean;
+  chatText: string | null;
+  chatExpiresAt: number;
+  chatVoteTag: 'agree' | 'disagree' | null;
+  emoteId: SpiritPlayerState['activeEmote'] extends infer E
+    ? E extends { id: infer ID }
+      ? ID | null
+      : null
+    : null;
+  emoteMagnified: boolean;
+  emoteFrame: number;
+  statusSign: string;
+  nodeRef: (el: HTMLDivElement | null) => void;
+}
+
+const PlayerBubbleItem = React.memo(function PlayerBubbleItem({
+  playerId,
+  name,
+  role,
+  isBot,
+  isLocal,
+  chatText,
+  chatExpiresAt,
+  chatVoteTag,
+  emoteId,
+  emoteMagnified,
+  emoteFrame,
+  statusSign,
+  nodeRef,
+}: PlayerBubbleItemProps) {
+  const roleBadge = role === 'host' ? 'HOST' : role === 'intern' ? 'INTERN' : null;
+
+  let chatBorder = '1px solid rgba(148, 163, 184, 0.32)';
+  let chatBg = 'rgba(10, 15, 29, 0.92)';
+  if (chatVoteTag === 'agree') {
+    chatBorder = '1.5px solid rgba(34, 197, 94, 0.85)';
+    chatBg = 'rgba(6, 42, 24, 0.92)';
+  } else if (chatVoteTag === 'disagree') {
+    chatBorder = '1.5px solid rgba(239, 68, 68, 0.85)';
+    chatBg = 'rgba(54, 12, 16, 0.92)';
+  }
+
+  return (
+    <div
+      ref={nodeRef}
+      style={{
+        position: 'absolute',
+        left: 0,
+        top: 0,
+        visibility: 'hidden',
+        opacity: 0,
+        contain: 'layout style',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        gap: '0.28rem',
+        paddingBottom: '6px',
+        userSelect: 'none',
+      }}
+    >
+      {/* Floating Pixel Art Emote Badge */}
+      {emoteId && (
+        <div
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            lineHeight: 1,
+            padding: emoteMagnified ? '0.32rem 0.42rem' : '0.22rem 0.34rem',
+            borderRadius: '14px',
+            background: 'rgba(15, 23, 42, 0.88)',
+            border: emoteMagnified
+              ? '1.5px solid rgba(251, 191, 36, 0.8)'
+              : '1px solid rgba(148, 163, 184, 0.3)',
+            boxShadow: emoteMagnified
+              ? '0 0 18px rgba(251, 191, 36, 0.45)'
+              : '0 4px 10px rgba(0,0,0,0.35)',
+            animation: emoteMagnified
+              ? 'spiritEmoteMagnifiedBounce 0.75s ease-in-out infinite'
+              : 'spiritEmoteBounce 1s ease-in-out infinite',
+            transformOrigin: 'center bottom',
+            marginBottom: emoteMagnified ? '8px' : '2px',
+          }}
+        >
+          <img
+            src={createPixelEmoteDataUrl(emoteId, emoteFrame)}
+            alt={emoteId}
+            style={{
+              width: emoteMagnified ? 46 : 30,
+              height: emoteMagnified ? 46 : 30,
+              imageRendering: 'pixelated',
+              objectFit: 'contain',
+              display: 'block',
+            }}
+          />
+        </div>
+      )}
+
+      {/* Crisp Chat Bubble */}
+      {chatText && (
+        <div
+          key={`${playerId}-${chatExpiresAt}-${chatText}`}
+          style={{
+            maxWidth: '210px',
+            padding: '0.34rem 0.62rem',
+            borderRadius: '12px',
+            background: chatBg,
+            border: chatBorder,
+            color: '#f8fafc',
+            fontSize: '0.76rem',
+            fontWeight: 500,
+            lineHeight: 1.32,
+            textAlign: 'center',
+            wordBreak: 'break-word',
+            boxShadow: '0 6px 14px rgba(0, 0, 0, 0.4)',
+            animation: 'spiritBubblePopIn 180ms ease-out forwards',
+          }}
+        >
+          {chatText}
+        </div>
+      )}
+
+      {/* Mini Status Sign Pill */}
+      {statusSign && (
+        <div
+          style={{
+            maxWidth: '170px',
+            padding: '0.14rem 0.45rem',
+            borderRadius: '999px',
+            background: 'rgba(30, 41, 59, 0.9)',
+            border: '1px solid rgba(251, 191, 36, 0.35)',
+            color: '#fde68a',
+            fontSize: '0.64rem',
+            fontWeight: 600,
+            whiteSpace: 'nowrap',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+          }}
+        >
+          📌 {statusSign}
+        </div>
+      )}
+
+      {/* Compact Nametag Pill + Role Badge */}
+      <div
+        style={{
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: '0.3rem',
+          padding: '0.18rem 0.52rem',
+          borderRadius: '999px',
+          background: isLocal ? 'rgba(14, 116, 144, 0.9)' : 'rgba(10, 15, 29, 0.86)',
+          border: isLocal
+            ? '1px solid rgba(56, 189, 248, 0.7)'
+            : '1px solid rgba(148, 163, 184, 0.24)',
+          color: '#f8fafc',
+          fontSize: '0.7rem',
+          fontWeight: 700,
+          whiteSpace: 'nowrap',
+          boxShadow: '0 2px 8px rgba(0,0,0,0.32)',
+        }}
+      >
+        <span>{name}</span>
+        {roleBadge && (
+          <span
+            style={{
+              fontSize: '0.58rem',
+              fontWeight: 800,
+              padding: '0.06rem 0.32rem',
+              borderRadius: '999px',
+              background:
+                role === 'host' ? 'rgba(251, 191, 36, 0.25)' : 'rgba(168, 85, 247, 0.25)',
+              color: role === 'host' ? '#fde68a' : '#e9d5ff',
+              letterSpacing: '0.04em',
+            }}
+          >
+            {roleBadge}
+          </span>
+        )}
+        {isBot && (
+          <span
+            style={{
+              fontSize: '0.56rem',
+              fontWeight: 700,
+              color: '#94a3b8',
+            }}
+          >
+            BOT
+          </span>
+        )}
+      </div>
+    </div>
+  );
+});
 
 export const FloatingSpiritBubbles = React.forwardRef<
   FloatingSpiritBubblesHandle,
@@ -170,11 +373,49 @@ export const FloatingSpiritBubbles = React.forwardRef<
     []
   );
 
+  const localPlayer: SpiritPlayerState | undefined = useMemo(
+    () => snapshot?.players.find((p) => p.id === localPlayerId),
+    [snapshot, localPlayerId]
+  );
+
+  // Cap mounted DOM bubbles so 500+ players never flood the DOM or GPU compositor.
+  // Always keeps local player, players with active chat/emote/statusSign, and nearest neighbors.
+  const mountedPlayers = useMemo(() => {
+    if (!snapshot) return [];
+    const players = snapshot.players;
+    if (players.length <= MAX_MOUNTED_BUBBLES) return players;
+
+    const lx = localPlayer ? localPlayer.pos[0] : 0;
+    const lz = localPlayer ? localPlayer.pos[2] : 0;
+
+    const scored: Array<{ player: SpiritPlayerState; priority: number; distSq: number }> = [];
+    for (let i = 0; i < players.length; i++) {
+      const p = players[i];
+      const isLocal = p.id === localPlayerId;
+      const dx = p.pos[0] - lx;
+      const dz = p.pos[2] - lz;
+      const distSq = isLocal ? 0 : dx * dx + dz * dz;
+      const hasActivity = Boolean(p.activeChat || p.activeEmote || p.accessories?.statusSign?.trim());
+
+      if (!isLocal && !hasActivity && distSq > MAX_BUBBLE_DIST_SQ) {
+        continue;
+      }
+
+      const priority = isLocal ? 0 : hasActivity ? 1 : 2;
+      scored.push({ player: p, priority, distSq });
+    }
+
+    scored.sort((a, b) => (a.priority !== b.priority ? a.priority - b.priority : a.distSq - b.distSq));
+    const limit = Math.min(scored.length, MAX_MOUNTED_BUBBLES);
+    const result: SpiritPlayerState[] = new Array(limit);
+    for (let i = 0; i < limit; i++) {
+      result[i] = scored[i].player;
+    }
+    return result;
+  }, [snapshot, localPlayer, localPlayerId]);
+
   if (!snapshot) return null;
 
-  const localPlayer: SpiritPlayerState | undefined = snapshot.players.find(
-    (p) => p.id === localPlayerId
-  );
   const incomingCombineOffers = localPlayerId
     ? snapshot.combineOffers.filter((offer) => offer.toId === localPlayerId)
     : [];
@@ -191,185 +432,29 @@ export const FloatingSpiritBubbles = React.forwardRef<
     >
       <style>{BUBBLE_KEYFRAMES}</style>
 
-      {snapshot.players.map((player) => {
+      {mountedPlayers.map((player) => {
         const isLocal = player.id === localPlayerId;
         const chat = player.activeChat;
         const emote = player.activeEmote;
-        const statusSign = player.accessories?.statusSign?.trim();
-        const roleBadge =
-          player.role === 'host'
-            ? 'HOST'
-            : player.role === 'intern'
-              ? 'INTERN'
-              : null;
-
-        let chatBorder = '1px solid rgba(148, 163, 184, 0.32)';
-        let chatBg = 'rgba(10, 15, 29, 0.88)';
-        if (chat?.voteTag === 'agree') {
-          chatBorder = '1.5px solid rgba(34, 197, 94, 0.85)';
-          chatBg = 'rgba(6, 42, 24, 0.9)';
-        } else if (chat?.voteTag === 'disagree') {
-          chatBorder = '1.5px solid rgba(239, 68, 68, 0.85)';
-          chatBg = 'rgba(54, 12, 16, 0.9)';
-        }
+        const statusSign = player.accessories?.statusSign?.trim() ?? '';
 
         return (
-          <div
+          <PlayerBubbleItem
             key={player.id}
-            ref={getPlayerNodeRef(player.id)}
-            style={{
-              position: 'absolute',
-              left: 0,
-              top: 0,
-              visibility: 'hidden',
-              opacity: 0,
-              willChange: 'transform, opacity',
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              gap: '0.28rem',
-              paddingBottom: '6px',
-              userSelect: 'none',
-            }}
-          >
-            {/* Floating Pixel Art Emote Badge */}
-            {emote && (
-              <div
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  lineHeight: 1,
-                  padding: emote.magnified ? '0.32rem 0.42rem' : '0.22rem 0.34rem',
-                  borderRadius: '14px',
-                  background: 'rgba(15, 23, 42, 0.84)',
-                  border: emote.magnified
-                    ? '1.5px solid rgba(251, 191, 36, 0.8)'
-                    : '1px solid rgba(148, 163, 184, 0.3)',
-                  boxShadow: emote.magnified
-                    ? '0 0 18px rgba(251, 191, 36, 0.45)'
-                    : '0 6px 16px rgba(0,0,0,0.4)',
-                  animation: emote.magnified
-                    ? 'spiritEmoteMagnifiedBounce 0.75s ease-in-out infinite'
-                    : 'spiritEmoteBounce 1s ease-in-out infinite',
-                  transformOrigin: 'center bottom',
-                  marginBottom: emote.magnified ? '8px' : '2px',
-                }}
-              >
-                <img
-                  src={createPixelEmoteDataUrl(emote.id, emoteFrame)}
-                  alt={emote.id}
-                  style={{
-                    width: emote.magnified ? 46 : 30,
-                    height: emote.magnified ? 46 : 30,
-                    imageRendering: 'pixelated',
-                    objectFit: 'contain',
-                    display: 'block',
-                  }}
-                />
-              </div>
-            )}
-
-            {/* Crisp Chat Bubble */}
-            {chat && (
-              <div
-                key={`${player.id}-${chat.expiresAt}-${chat.text}`}
-                style={{
-                  maxWidth: '210px',
-                  padding: '0.34rem 0.62rem',
-                  borderRadius: '12px',
-                  background: chatBg,
-                  border: chatBorder,
-                  backdropFilter: 'blur(8px)',
-                  color: '#f8fafc',
-                  fontSize: '0.76rem',
-                  fontWeight: 500,
-                  lineHeight: 1.32,
-                  textAlign: 'center',
-                  wordBreak: 'break-word',
-                  boxShadow: '0 8px 22px rgba(0, 0, 0, 0.45)',
-                  animation: 'spiritBubblePopIn 180ms ease-out forwards',
-                }}
-              >
-                {chat.text}
-              </div>
-            )}
-
-            {/* Mini Status Sign Pill */}
-            {statusSign && (
-              <div
-                style={{
-                  maxWidth: '170px',
-                  padding: '0.14rem 0.45rem',
-                  borderRadius: '999px',
-                  background: 'rgba(30, 41, 59, 0.85)',
-                  border: '1px solid rgba(251, 191, 36, 0.35)',
-                  color: '#fde68a',
-                  fontSize: '0.64rem',
-                  fontWeight: 600,
-                  whiteSpace: 'nowrap',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                }}
-              >
-                📌 {statusSign}
-              </div>
-            )}
-
-            {/* Compact Nametag Pill + Role Badge */}
-            <div
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.3rem',
-                padding: '0.18rem 0.52rem',
-                borderRadius: '999px',
-                background: isLocal
-                  ? 'rgba(14, 116, 144, 0.82)'
-                  : 'rgba(10, 15, 29, 0.78)',
-                border: isLocal
-                  ? '1px solid rgba(56, 189, 248, 0.7)'
-                  : '1px solid rgba(148, 163, 184, 0.24)',
-                backdropFilter: 'blur(8px)',
-                color: '#f8fafc',
-                fontSize: '0.7rem',
-                fontWeight: 700,
-                whiteSpace: 'nowrap',
-                boxShadow: '0 4px 12px rgba(0,0,0,0.35)',
-              }}
-            >
-              <span>{player.name}</span>
-              {roleBadge && (
-                <span
-                  style={{
-                    fontSize: '0.58rem',
-                    fontWeight: 800,
-                    padding: '0.06rem 0.32rem',
-                    borderRadius: '999px',
-                    background:
-                      player.role === 'host'
-                        ? 'rgba(251, 191, 36, 0.25)'
-                        : 'rgba(168, 85, 247, 0.25)',
-                    color: player.role === 'host' ? '#fde68a' : '#e9d5ff',
-                    letterSpacing: '0.04em',
-                  }}
-                >
-                  {roleBadge}
-                </span>
-              )}
-              {player.isBot && (
-                <span
-                  style={{
-                    fontSize: '0.56rem',
-                    fontWeight: 700,
-                    color: '#94a3b8',
-                  }}
-                >
-                  BOT
-                </span>
-              )}
-            </div>
-          </div>
+            playerId={player.id}
+            name={player.name}
+            role={player.role}
+            isBot={Boolean(player.isBot)}
+            isLocal={isLocal}
+            chatText={chat?.text ?? null}
+            chatExpiresAt={chat?.expiresAt ?? 0}
+            chatVoteTag={chat?.voteTag ?? null}
+            emoteId={emote?.id ?? null}
+            emoteMagnified={Boolean(emote?.magnified)}
+            emoteFrame={emote ? emoteFrame : 0}
+            statusSign={statusSign}
+            nodeRef={getPlayerNodeRef(player.id)}
+          />
         );
       })}
 

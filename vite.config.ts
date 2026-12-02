@@ -32,7 +32,7 @@ export default defineConfig({
         changeOrigin: true
       },
       '/ws': {
-        target: 'ws://localhost:3001',
+        target: process.env.ROOMD_WS_TARGET || 'ws://localhost:3001',
         ws: true
       }
     }

@@ -12,11 +12,30 @@ import {
   SignatureVfxType,
   SpiritPlayerState,
 } from '../../../shared/types/multiplayer';
-import { computeStudyAuraPower } from '../../../shared/simulation/RoomSimulation';
+import {
+  BOOP_COOLDOWN_MS,
+  computeStudyAuraPower,
+  computeStudySlot,
+  evaluateMicroEventPos,
+  MICRO_EVENT_CLAIM_RADIUS,
+  PLAYER_COLLISION_RADIUS,
+} from '../../../shared/simulation/RoomSimulation';
 import { ISpace } from '../ISpace';
 import { CameraController } from '../camera/CameraController';
-import { PixelAvatarEntity } from './PixelAvatarEntity';
+import {
+  createSharedShadowGeometry,
+  createSharedShadowTexture,
+  PixelAvatarEntity,
+} from './PixelAvatarEntity';
 import { PixelVfxSystem } from './PixelVfxSystem';
+
+const MAX_AVATAR_RENDER_DIST_SQ = 140 * 140;
+const FAR_AVATAR_LOD_DIST_SQ = 38 * 38;
+const SHADOW_MAX_DIST_SQ = 55 * 55;
+const REMOTE_TRAIL_MAX_DIST_SQ = 36 * 36;
+const BUBBLE_FAST_CULL_DIST_SQ = 45 * 45;
+const BUBBLE_CROWD_THRESHOLD = 36;
+const MAX_BOOP_VFX_PER_BATCH = 8;
 
 export interface ProjectedSpiritBubble {
   playerId: string;
@@ -98,6 +117,21 @@ export class AvatarManager {
   private readonly tmpCamForward = new THREE.Vector3();
   private readonly tmpToHead = new THREE.Vector3();
   private readonly tmpEventPos = new THREE.Vector3();
+  private readonly tmpFrustum = new THREE.Frustum();
+  private readonly tmpProjScreenMatrix = new THREE.Matrix4();
+  private readonly tmpCullSphere = new THREE.Sphere();
+  private readonly tmpShadowMatrix = new THREE.Matrix4();
+  private readonly tmpShadowPos = new THREE.Vector3();
+  private readonly tmpShadowQuat = new THREE.Quaternion();
+  private readonly tmpShadowScale = new THREE.Vector3();
+
+  // Shared single-draw-call instanced contact shadow mesh for all avatars
+  private shadowGeo: THREE.PlaneGeometry | null = null;
+  private shadowTex: THREE.CanvasTexture | null = null;
+  private shadowMat: THREE.MeshBasicMaterial | null = null;
+  private shadowInstancedMesh: THREE.InstancedMesh | null = null;
+  private shadowCapacity = 0;
+  private frameCounter = 0;
 
   private onKeyDownBound: ((e: KeyboardEvent) => void) | null = null;
   private onKeyUpBound: ((e: KeyboardEvent) => void) | null = null;
@@ -107,6 +141,31 @@ export class AvatarManager {
   public onLocalAction?: () => void;
   public onLocalInteraction?: (interactionId: InteractionId) => void;
   public onFlightChange?: (flying: boolean) => void;
+  public onPetAutoWanderChange?: (enabled: boolean) => void;
+  public onLocalBoop?: (partnerId: string) => void;
+  public onClaimMicroEvent?: (eventId: string) => void;
+
+  // Pet Auto-Wander & user-tunable movement speed
+  private petAutoWander = false;
+  private petSpeedMultiplier = 1.0;
+  private petWanderTargetX = 0;
+  private petWanderTargetZ = 0;
+  private petWanderHasTarget = false;
+  private petWanderPauseUntil = 0;
+  private petWanderRetargetAt = 0;
+  private petWanderStep = 0;
+
+  private readonly localBoopCooldowns = new Map<string, number>();
+  private readonly tmpStudyEntities: PixelAvatarEntity[] = [];
+  private readonly tmpMicroEventCopy = {
+    id: '',
+    kind: 'tangerine' as 'tangerine' | 'mystery_box' | 'knife_duck',
+    pos: [0, 0, 0] as [number, number, number],
+    vel: [0, 0] as [number, number],
+    reward: 'aura' as 'giant' | 'aura' | 'speed',
+    startedAt: 0,
+    expiresAt: 0,
+  };
 
   private disposed = false;
 
@@ -179,6 +238,89 @@ export class AvatarManager {
 
   public isFlyingNow(): boolean {
     return this.isFlying;
+  }
+
+  public isPetAutoWander(): boolean {
+    return this.petAutoWander;
+  }
+
+  public setPetAutoWander(enabled: boolean): void {
+    const next = Boolean(enabled);
+    if (this.petAutoWander === next) return;
+    this.petAutoWander = next;
+    this.petWanderHasTarget = false;
+    this.petWanderPauseUntil = 0;
+    this.petWanderRetargetAt = 0;
+    this.onPetAutoWanderChange?.(next);
+  }
+
+  public togglePetAutoWander(): boolean {
+    this.setPetAutoWander(!this.petAutoWander);
+    return this.petAutoWander;
+  }
+
+  public setPetSpeedMultiplier(mult: number): void {
+    if (!Number.isFinite(mult)) return;
+    this.petSpeedMultiplier = Math.max(0.4, Math.min(2.5, mult));
+  }
+
+  public getPetSpeedMultiplier(): number {
+    return this.petSpeedMultiplier;
+  }
+
+  private pickNextPetWanderTarget(nowMs: number): void {
+    this.petWanderStep += 1;
+    const bounds = this.space.getWanderBounds?.();
+    const centerX = bounds?.center?.x ?? this.localPos.x;
+    const centerZ = bounds?.center?.z ?? this.localPos.z;
+    const maxR = bounds ? Math.max(6, bounds.radius - 3.0) : 40;
+
+    let tx = this.localPos.x;
+    let tz = this.localPos.z;
+    let pickedPoi = false;
+
+    // Every 2nd hop, try strolling toward a scenic Point of Interest within comfortable range
+    const pois = this.space.getPointsOfInterest?.();
+    if (pois && pois.length > 0 && this.petWanderStep % 2 === 0) {
+      for (let attempt = 0; attempt < pois.length; attempt++) {
+        const poi = pois[(this.petWanderStep + attempt) % pois.length];
+        const d = Math.hypot(poi.position.x - this.localPos.x, poi.position.z - this.localPos.z);
+        if (d >= 8 && d <= Math.min(65, maxR)) {
+          tx = poi.position.x;
+          tz = poi.position.z;
+          pickedPoi = true;
+          break;
+        }
+      }
+    }
+
+    if (!pickedPoi) {
+      const goldenAngle = this.petWanderStep * 2.39996 + (nowMs % 997) * 0.001;
+      const hopDist = Math.min(maxR * 0.45, 9 + (this.petWanderStep % 4) * 5.5);
+      tx = this.localPos.x + Math.cos(goldenAngle) * hopDist;
+      tz = this.localPos.z + Math.sin(goldenAngle) * hopDist;
+    }
+
+    // Clamp cleanly inside wander bounds
+    if (bounds) {
+      const dx = tx - centerX;
+      const dz = tz - centerZ;
+      const dist = Math.hypot(dx, dz);
+      if (dist > maxR && dist > 1e-5) {
+        const s = maxR / dist;
+        tx = centerX + dx * s;
+        tz = centerZ + dz * s;
+      }
+      if (bounds.minX !== undefined) tx = Math.max(bounds.minX + 1, tx);
+      if (bounds.maxX !== undefined) tx = Math.min(bounds.maxX - 1, tx);
+      if (bounds.minZ !== undefined) tz = Math.max(bounds.minZ + 1, tz);
+      if (bounds.maxZ !== undefined) tz = Math.min(bounds.maxZ - 1, tz);
+    }
+
+    this.petWanderTargetX = tx;
+    this.petWanderTargetZ = tz;
+    this.petWanderHasTarget = true;
+    this.petWanderRetargetAt = nowMs + 10_000 + (this.petWanderStep % 3) * 3500;
   }
 
   private setFlight(flying: boolean): void {
@@ -458,7 +600,7 @@ export class AvatarManager {
       let entity = this.entities.get(player.id);
 
       if (!entity) {
-        entity = new PixelAvatarEntity(this.scene, player, isLocal, snapshot.roleSwapMode);
+        entity = new PixelAvatarEntity(this.scene, player, isLocal, snapshot.roleSwapMode, true);
         this.entities.set(player.id, entity);
 
         if (isLocal && !this.localInitialized) {
@@ -506,14 +648,18 @@ export class AvatarManager {
   public handleRoomEvents(events: RoomEvent[]): void {
     if (this.disposed || !events.length) return;
     const nowMs = performance.now();
+    let boopVfxCount = 0;
 
     for (const ev of events) {
       switch (ev.type) {
         case 'boop': {
-          this.tmpEventPos.set(ev.pos[0], ev.pos[1], ev.pos[2]);
-          this.vfxSystem.triggerBoopBurst(this.tmpEventPos);
           this.entities.get(ev.playerAId)?.triggerBounceImpulse();
           this.entities.get(ev.playerBId)?.triggerBounceImpulse();
+          if (boopVfxCount < MAX_BOOP_VFX_PER_BATCH) {
+            boopVfxCount += 1;
+            this.tmpEventPos.set(ev.pos[0], ev.pos[1], ev.pos[2]);
+            this.vfxSystem.triggerBoopBurst(this.tmpEventPos);
+          }
           break;
         }
         case 'map_combo': {
@@ -638,6 +784,11 @@ export class AvatarManager {
       rightInput = 0;
     }
 
+    // Manual WASD/Arrow movement cancels Pet Auto-Wander seamlessly
+    if (this.petAutoWander && (forwardInput !== 0 || rightInput !== 0)) {
+      this.setPetAutoWander(false);
+    }
+
     const inputMag = Math.hypot(forwardInput, rightInput);
     if (inputMag > 1) {
       forwardInput /= inputMag;
@@ -656,24 +807,52 @@ export class AvatarManager {
     const rightX = cosY;
     const rightZ = -sinY;
 
-    const moveX = fwdX * forwardInput + rightX * rightInput;
-    const moveZ = fwdZ * forwardInput + rightZ * rightInput;
+    let moveX = fwdX * forwardInput + rightX * rightInput;
+    let moveZ = fwdZ * forwardInput + rightZ * rightInput;
+    let effectiveInputMag = inputMag;
+    let wanderActiveMoving = false;
+
+    // Autonomous Pet Auto-Wander steering (cruises scenic waypoints/POIs when enabled)
+    if (this.petAutoWander && !localState?.studying && camMode !== 'auto_wander') {
+      if (nowMs >= this.petWanderPauseUntil) {
+        if (!this.petWanderHasTarget || nowMs >= this.petWanderRetargetAt) {
+          this.pickNextPetWanderTarget(nowMs);
+        }
+        const dx = this.petWanderTargetX - this.localPos.x;
+        const dz = this.petWanderTargetZ - this.localPos.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist <= 1.25) {
+          this.petWanderHasTarget = false;
+          this.petWanderPauseUntil = nowMs + 1300 + (this.petWanderStep % 3) * 550;
+          localEntity?.triggerBounceImpulse();
+        } else {
+          moveX = dx / dist;
+          moveZ = dz / dist;
+          effectiveInputMag = 1;
+          wanderActiveMoving = true;
+          const screenRightProj = moveX * rightX + moveZ * rightZ;
+          if (Math.abs(screenRightProj) > 0.08) {
+            this.localFacing = screenRightProj >= 0 ? 1 : -1;
+          }
+        }
+      }
+    }
 
     const activeMode: LocomotionMode = localState?.locomotion ?? 'walk';
     const mountSpec = getLocomotionMountSpec(activeMode);
 
-    let maxSpeed = this.keySprint ? 14.5 : 9.5;
+    let maxSpeed = wanderActiveMoving ? 6.8 : this.keySprint ? 14.5 : 9.5;
     if (localState?.powerUp?.type === 'speed') {
       maxSpeed *= 1.45;
     }
-    maxSpeed *= mountSpec.speedMultiplier;
+    maxSpeed *= mountSpec.speedMultiplier * this.petSpeedMultiplier;
     if (this.isFlying) {
       maxSpeed *= 1.28;
     }
 
     const targetVx = moveX * maxSpeed;
     const targetVz = moveZ * maxSpeed;
-    const accelLerp = 1 - Math.exp(-(inputMag > 0.01 ? 16.0 : 12.0) * dt);
+    const accelLerp = 1 - Math.exp(-(effectiveInputMag > 0.01 ? 16.0 : 12.0) * dt);
     this.localVelX = THREE.MathUtils.lerp(this.localVelX, targetVx, accelLerp);
     this.localVelZ = THREE.MathUtils.lerp(this.localVelZ, targetVz, accelLerp);
 
@@ -821,6 +1000,52 @@ export class AvatarManager {
     );
   }
 
+  private ensureInstancedShadows(requiredCount: number): THREE.InstancedMesh | null {
+    if (requiredCount <= 0) {
+      if (this.shadowInstancedMesh) {
+        this.shadowInstancedMesh.count = 0;
+        this.shadowInstancedMesh.visible = false;
+      }
+      return null;
+    }
+
+    if (!this.shadowGeo) {
+      this.shadowGeo = createSharedShadowGeometry();
+    }
+    if (!this.shadowTex) {
+      this.shadowTex = createSharedShadowTexture();
+    }
+    if (!this.shadowMat) {
+      this.shadowMat = new THREE.MeshBasicMaterial({
+        map: this.shadowTex,
+        transparent: true,
+        opacity: 0.34,
+        depthWrite: false,
+      });
+    }
+
+    if (!this.shadowInstancedMesh || requiredCount > this.shadowCapacity) {
+      let nextCap = Math.max(64, this.shadowCapacity || 64);
+      while (nextCap < requiredCount) {
+        nextCap *= 2;
+      }
+      if (this.shadowInstancedMesh) {
+        this.scene.remove(this.shadowInstancedMesh);
+        this.shadowInstancedMesh.dispose();
+      }
+      this.shadowInstancedMesh = new THREE.InstancedMesh(this.shadowGeo, this.shadowMat, nextCap);
+      this.shadowInstancedMesh.name = 'PixelAvatar_InstancedShadows';
+      this.shadowInstancedMesh.frustumCulled = false;
+      this.shadowInstancedMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      this.shadowCapacity = nextCap;
+      this.scene.add(this.shadowInstancedMesh);
+    } else if (this.shadowInstancedMesh.parent !== this.scene) {
+      this.scene.add(this.shadowInstancedMesh);
+    }
+
+    return this.shadowInstancedMesh;
+  }
+
   public update(
     deltaTime: number,
     elapsedTime: number,
@@ -830,8 +1055,12 @@ export class AvatarManager {
     const dt = Math.min(Math.max(deltaTime, 0), 0.1);
     const nowMs = performance.now();
     const nowWallMs = Date.now();
+    this.frameCounter = (this.frameCounter + 1) & 0x3fffffff;
 
     this.updateLocalKinematics(dt, nowMs);
+    this.stepClientStudySlots(dt, nowWallMs);
+    this.stepClientLocalBoops(nowMs);
+    this.stepClientMicroEvent(nowWallMs);
 
     if (this.localSustainedVfx) {
       if (nowMs >= this.localSustainedVfx.expiresAt) {
@@ -846,40 +1075,137 @@ export class AvatarManager {
       }
     }
 
-    for (const entity of this.entities.values()) {
-      entity.update(dt, elapsedTime, this.camera, this.groundHeightGetter, nowMs, nowWallMs);
+    // Build camera frustum once per frame for crowd culling & LOD
+    this.camera.updateMatrixWorld();
+    this.tmpProjScreenMatrix.multiplyMatrices(
+      this.camera.projectionMatrix,
+      this.camera.matrixWorldInverse
+    );
+    this.tmpFrustum.setFromProjectionMatrix(this.tmpProjScreenMatrix);
 
-      const activeInterId = entity.getActiveInteractionId(nowMs);
-      if (activeInterId) {
+    const camX = this.camera.position.x;
+    const camY = this.camera.position.y;
+    const camZ = this.camera.position.z;
+    const isCrowd = this.entities.size > 40;
+    const shadowMesh = this.ensureInstancedShadows(this.entities.size);
+    let shadowIdx = 0;
+    let entityIdx = 0;
+
+    for (const entity of this.entities.values()) {
+      entityIdx += 1;
+
+      if (entity.isLocal) {
+        entity.setCulled(false);
+        entity.update(dt, elapsedTime, this.camera, this.groundHeightGetter, nowMs, nowWallMs);
+      } else {
+        const pos = entity.getPosition();
+        const dx = pos.x - camX;
+        const dy = pos.y - camY;
+        const dz = pos.z - camZ;
+        const distSq = dx * dx + dy * dy + dz * dz;
+
+        const scale = entity.getCurrentScale();
+        this.tmpCullSphere.center.set(pos.x, pos.y + 1.2 * scale, pos.z);
+        this.tmpCullSphere.radius = 2.8 * scale;
+
+        const inRange = distSq <= MAX_AVATAR_RENDER_DIST_SQ;
+        const inFrustum = inRange && this.tmpFrustum.intersectsSphere(this.tmpCullSphere);
+
+        if (!inFrustum) {
+          entity.setCulled(true);
+          // Periodically refresh off-screen position so avatar re-enters frustum smoothly
+          if ((this.frameCounter + entityIdx) % 6 === 0) {
+            entity.updateRemotePositionOnly(nowMs, this.groundHeightGetter);
+          }
+          continue;
+        }
+
+        entity.setCulled(false);
+
+        // Stagger updates for distant visible avatars in large crowds to cut per-frame CPU
+        const isFar = isCrowd && distSq > FAR_AVATAR_LOD_DIST_SQ;
+        if (!isFar || (this.frameCounter + entityIdx) % 2 === 0) {
+          entity.update(
+            isFar ? dt * 2 : dt,
+            elapsedTime,
+            this.camera,
+            this.groundHeightGetter,
+            nowMs,
+            nowWallMs
+          );
+        }
+
+        const activeInterId = entity.getActiveInteractionId(nowMs);
+        if (activeInterId && distSq <= REMOTE_TRAIL_MAX_DIST_SQ) {
+          const nextVfxAt = this.interactionVfxNextAt.get(entity.playerId) ?? nowMs + 820;
+          if (!this.interactionVfxNextAt.has(entity.playerId)) {
+            this.interactionVfxNextAt.set(entity.playerId, nextVfxAt);
+          } else if (nowMs >= nextVfxAt) {
+            const interSpec = getInteractionById(activeInterId);
+            const rPos = entity.getPosition();
+            this.vfxSystem.triggerSignatureVfx(interSpec.defaultVfx, rPos, entity.getPlayerState().facing);
+            this.interactionVfxNextAt.set(entity.playerId, nowMs + 820);
+          }
+        } else if (!activeInterId && this.interactionVfxNextAt.has(entity.playerId)) {
+          this.interactionVfxNextAt.delete(entity.playerId);
+        }
+
+        if (distSq <= REMOTE_TRAIL_MAX_DIST_SQ) {
+          const pState = entity.getPlayerState();
+          const rMode = pState.locomotion;
+          const rPos = entity.getPosition();
+          const rGround = entity.getCachedGroundY();
+          const rFlying = rPos.y > (Number.isFinite(rGround) ? rGround : rPos.y) + 0.45;
+          const rSpeed = Math.hypot(pState.vel[0], pState.vel[1]);
+          if ((rFlying && (rMode !== 'walk' || rSpeed > 0.8)) || (!rFlying && rMode !== 'walk' && rSpeed > 3.2)) {
+            const rSpec = getLocomotionMountSpec(rMode);
+            const prevAt = this.remoteTrailAt.get(entity.playerId) ?? 0;
+            if (nowMs - prevAt >= Math.max(150, rSpec.trailIntervalMs * 1.25)) {
+              this.remoteTrailAt.set(entity.playerId, nowMs);
+              this.vfxSystem.triggerMountFlightTrail(rMode, rPos, pState.facing, rFlying);
+            }
+          }
+        }
+
+        if (shadowMesh && entity.shadowActive && distSq <= SHADOW_MAX_DIST_SQ) {
+          this.tmpShadowPos.set(entity.shadowX, entity.shadowY, entity.shadowZ);
+          this.tmpShadowScale.set(entity.shadowScale, entity.shadowScale, entity.shadowScale);
+          this.tmpShadowMatrix.compose(this.tmpShadowPos, this.tmpShadowQuat, this.tmpShadowScale);
+          shadowMesh.setMatrixAt(shadowIdx, this.tmpShadowMatrix);
+          shadowIdx += 1;
+        }
+        continue;
+      }
+
+      // Local player interaction VFX & shadow
+      const localInterId = entity.getActiveInteractionId(nowMs);
+      if (localInterId) {
         const nextVfxAt = this.interactionVfxNextAt.get(entity.playerId) ?? nowMs + 820;
         if (!this.interactionVfxNextAt.has(entity.playerId)) {
           this.interactionVfxNextAt.set(entity.playerId, nextVfxAt);
         } else if (nowMs >= nextVfxAt) {
-          const interSpec = getInteractionById(activeInterId);
-          const pos = entity.isLocal ? this.localPos : entity.getPosition();
-          const facing = entity.isLocal ? this.localFacing : entity.getPlayerState().facing;
-          this.vfxSystem.triggerSignatureVfx(interSpec.defaultVfx, pos, facing);
+          const interSpec = getInteractionById(localInterId);
+          this.vfxSystem.triggerSignatureVfx(interSpec.defaultVfx, this.localPos, this.localFacing);
           this.interactionVfxNextAt.set(entity.playerId, nowMs + 820);
         }
       } else if (this.interactionVfxNextAt.has(entity.playerId)) {
         this.interactionVfxNextAt.delete(entity.playerId);
       }
 
-      if (!entity.isLocal) {
-        const pState = entity.getPlayerState();
-        const rMode = pState.locomotion;
-        const rSpec = getLocomotionMountSpec(rMode);
-        const rPos = entity.getPosition();
-        const rGround = this.groundHeightGetter(rPos.x, rPos.z);
-        const rFlying = rPos.y > (Number.isFinite(rGround) ? rGround : rPos.y) + 0.45;
-        const rSpeed = Math.hypot(pState.vel[0], pState.vel[1]);
-        if ((rFlying && (rMode !== 'walk' || rSpeed > 0.8)) || (!rFlying && rMode !== 'walk' && rSpeed > 3.2)) {
-          const prevAt = this.remoteTrailAt.get(entity.playerId) ?? 0;
-          if (nowMs - prevAt >= Math.max(150, rSpec.trailIntervalMs * 1.25)) {
-            this.remoteTrailAt.set(entity.playerId, nowMs);
-            this.vfxSystem.triggerMountFlightTrail(rMode, rPos, pState.facing, rFlying);
-          }
-        }
+      if (shadowMesh && entity.shadowActive) {
+        this.tmpShadowPos.set(entity.shadowX, entity.shadowY, entity.shadowZ);
+        this.tmpShadowScale.set(entity.shadowScale, entity.shadowScale, entity.shadowScale);
+        this.tmpShadowMatrix.compose(this.tmpShadowPos, this.tmpShadowQuat, this.tmpShadowScale);
+        shadowMesh.setMatrixAt(shadowIdx, this.tmpShadowMatrix);
+        shadowIdx += 1;
+      }
+    }
+
+    if (shadowMesh) {
+      shadowMesh.count = shadowIdx;
+      shadowMesh.visible = shadowIdx > 0;
+      if (shadowIdx > 0) {
+        shadowMesh.instanceMatrix.needsUpdate = true;
       }
     }
 
@@ -889,6 +1215,140 @@ export class AvatarManager {
 
     if (!options?.skipProjection) {
       this.projectBubbles();
+    }
+  }
+
+  /**
+   * Client-offloaded deterministic golden-angle sky-hub levitation for all studying players.
+   * Runs smoothly at 60 FPS on the user's GPU/CPU so the thin Go server emits 0 bytes while studying.
+   */
+  private stepClientStudySlots(dt: number, nowWallMs: number): void {
+    const hub = this.latestSnapshot?.studyHub;
+    if (!hub) return;
+
+    const list = this.tmpStudyEntities;
+    list.length = 0;
+    for (const entity of this.entities.values()) {
+      if (entity.getPlayerState().studying) {
+        list.push(entity);
+      }
+    }
+    if (list.length === 0) return;
+
+    list.sort((a, b) => {
+      const sa = a.getPlayerState();
+      const sb = b.getPlayerState();
+      const diff = (sa.studyingSince ?? 0) - (sb.studyingSince ?? 0);
+      if (diff !== 0) return diff;
+      return sa.id < sb.id ? -1 : sa.id > sb.id ? 1 : 0;
+    });
+
+    const k = dt > 0 ? 1 - Math.exp(-2.4 * dt) : 1;
+    for (let i = 0; i < list.length; i++) {
+      const entity = list[i];
+      const slot = computeStudySlot(i, hub, nowWallMs);
+      const pos = entity.getPosition();
+      const nx = pos.x + (slot[0] - pos.x) * k;
+      const ny = pos.y + (slot[1] - pos.y) * k;
+      const nz = pos.z + (slot[2] - pos.z) * k;
+      const st = entity.getPlayerState();
+      entity.setLocalPoseXYZ(nx, ny, nz, st.facing, 'idle');
+      if (entity.isLocal) {
+        this.localPos.set(nx, ny, nz);
+        this.localVelX = 0;
+        this.localVelZ = 0;
+        this.localVelY = 0;
+        this.localAnimState = 'idle';
+      }
+    }
+    list.length = 0;
+  }
+
+  /**
+   * Client-offloaded circle-circle boop detection for the local player against nearby avatars.
+   * Eliminates server-side spatial-hash collision loops while giving zero-latency bounce feedback.
+   */
+  private stepClientLocalBoops(nowMs: number): void {
+    if (!this.localPlayerId || !this.localInitialized) return;
+    const localEntity = this.entities.get(this.localPlayerId);
+    if (!localEntity || localEntity.getPlayerState().studying) return;
+    const camMode = this.cameraController?.mode;
+    if (camMode === 'focus_window') return;
+
+    const minDist = PLAYER_COLLISION_RADIUS * 2;
+    const minDistSq = minDist * minDist;
+
+    for (const other of this.entities.values()) {
+      if (other.isLocal || other.getPlayerState().studying) continue;
+      const oPos = other.getPosition();
+      const dx = this.localPos.x - oPos.x;
+      const dz = this.localPos.z - oPos.z;
+      const distSq = dx * dx + dz * dz;
+      if (distSq >= minDistSq) continue;
+
+      const dist = Math.sqrt(distSq);
+      const nx = dist > 1e-4 ? dx / dist : 1;
+      const nz = dist > 1e-4 ? dz / dist : 0;
+      const overlap = minDist - dist;
+
+      // Soft local positional separation
+      this.localPos.x += nx * overlap * 0.45;
+      this.localPos.z += nz * overlap * 0.45;
+
+      const cooldownUntil = this.localBoopCooldowns.get(other.playerId) ?? 0;
+      if (nowMs >= cooldownUntil) {
+        this.localBoopCooldowns.set(other.playerId, nowMs + BOOP_COOLDOWN_MS);
+        this.localVelX += nx * 4.2;
+        this.localVelZ += nz * 4.2;
+        localEntity.triggerBounceImpulse();
+        other.triggerBounceImpulse();
+        this.tmpEventPos.set(
+          (this.localPos.x + oPos.x) * 0.5,
+          this.localPos.y,
+          (this.localPos.z + oPos.z) * 0.5
+        );
+        this.vfxSystem.triggerBoopBurst(this.tmpEventPos);
+        this.onLocalBoop?.(other.playerId);
+      }
+      break;
+    }
+
+    if (this.localBoopCooldowns.size > 64) {
+      for (const [id, exp] of this.localBoopCooldowns) {
+        if (exp <= nowMs) this.localBoopCooldowns.delete(id);
+      }
+    }
+  }
+
+  /**
+   * Client-offloaded deterministic bouncing trajectory & pickup detection for Micro-Events.
+   */
+  private stepClientMicroEvent(nowWallMs: number): void {
+    const ev = this.latestSnapshot?.microEvent;
+    if (!ev || nowWallMs >= ev.expiresAt) return;
+
+    const pos = evaluateMicroEventPos(ev, nowWallMs);
+    this.tmpMicroEventCopy.id = ev.id;
+    this.tmpMicroEventCopy.kind = ev.kind;
+    this.tmpMicroEventCopy.pos[0] = pos[0];
+    this.tmpMicroEventCopy.pos[1] = pos[1];
+    this.tmpMicroEventCopy.pos[2] = pos[2];
+    this.tmpMicroEventCopy.vel[0] = ev.vel[0];
+    this.tmpMicroEventCopy.vel[1] = ev.vel[1];
+    this.tmpMicroEventCopy.reward = ev.reward;
+    this.tmpMicroEventCopy.startedAt = ev.startedAt;
+    this.tmpMicroEventCopy.expiresAt = ev.expiresAt;
+
+    this.vfxSystem.syncMicroEvent(this.tmpMicroEventCopy, this.groundHeightGetter);
+
+    if (this.localInitialized && this.localPlayerId) {
+      const localEntity = this.entities.get(this.localPlayerId);
+      if (localEntity && !localEntity.getPlayerState().studying) {
+        const dist = Math.hypot(this.localPos.x - pos[0], this.localPos.z - pos[2]);
+        if (dist <= MICRO_EVENT_CLAIM_RADIUS) {
+          this.onClaimMicroEvent?.(ev.id);
+        }
+      }
     }
   }
 
@@ -1010,10 +1470,29 @@ export class AvatarManager {
     const bubbles = this.projectedBubbles;
     bubbles.length = 0;
     let poolIdx = 0;
+    const isCrowd = this.entities.size > BUBBLE_CROWD_THRESHOLD;
 
     for (const entity of this.entities.values()) {
       const player = entity.getPlayerState();
       const entityPos = entity.getPosition();
+
+      // Fast-skip distant players in large crowds (FloatingSpiritBubbles only mounts nearby/active ones)
+      let distSq = 0;
+      if (!entity.isLocal) {
+        const dx = entityPos.x - refPos.x;
+        const dy = entityPos.y - refPos.y;
+        const dz = entityPos.z - refPos.z;
+        distSq = dx * dx + dy * dy + dz * dz;
+        if (
+          isCrowd &&
+          distSq > BUBBLE_FAST_CULL_DIST_SQ &&
+          !player.activeChat &&
+          !player.activeEmote &&
+          !player.accessories?.statusSign
+        ) {
+          continue;
+        }
+      }
 
       let entry = this.projectedBubblePool[poolIdx];
       if (!entry) {
@@ -1049,12 +1528,22 @@ export class AvatarManager {
       this.tmpToHead.subVectors(this.tmpHead, this.camera.position);
       const inFront = this.tmpToHead.dot(this.tmpCamForward) > 0.05;
 
+      if (!inFront) {
+        entry.playerId = player.id;
+        entry.screenX = -9999;
+        entry.screenY = -9999;
+        entry.visible = false;
+        entry.proximityFactor = 0;
+        entry.player = player;
+        bubbles.push(entry);
+        continue;
+      }
+
       this.tmpProjected.copy(this.tmpHead).project(this.camera);
       const screenX = (this.tmpProjected.x * 0.5 + 0.5) * width;
       const screenY = (-this.tmpProjected.y * 0.5 + 0.5) * height;
 
       const visible =
-        inFront &&
         this.tmpProjected.z >= -1 &&
         this.tmpProjected.z <= 1 &&
         screenX >= -140 &&
@@ -1062,7 +1551,7 @@ export class AvatarManager {
         screenY >= -140 &&
         screenY <= height + 140;
 
-      const dist = entity.isLocal ? 0 : entityPos.distanceTo(refPos);
+      const dist = entity.isLocal ? 0 : Math.sqrt(distSq);
       let proximityFactor: number;
       if (dist <= 8) {
         proximityFactor = 1.0;
@@ -1107,17 +1596,41 @@ export class AvatarManager {
       entity.dispose();
     }
     this.entities.clear();
+    if (this.shadowInstancedMesh) {
+      this.scene.remove(this.shadowInstancedMesh);
+      this.shadowInstancedMesh.dispose();
+      this.shadowInstancedMesh = null;
+      this.shadowCapacity = 0;
+    }
+    if (this.shadowMat) {
+      this.shadowMat.dispose();
+      this.shadowMat = null;
+    }
+    if (this.shadowTex) {
+      this.shadowTex.dispose();
+      this.shadowTex = null;
+    }
+    if (this.shadowGeo) {
+      this.shadowGeo.dispose();
+      this.shadowGeo = null;
+    }
     this.remoteTrailAt.clear();
     this.interactionVfxNextAt.clear();
+    this.localBoopCooldowns.clear();
     this.localSustainedVfx = null;
 
     this.vfxSystem.dispose();
     this.latestSnapshot = null;
     this.isFlying = false;
+    this.petAutoWander = false;
+    this.petWanderHasTarget = false;
     this.clearMovementKeys();
     this.onProjectBubbles = undefined;
     this.onLocalAction = undefined;
     this.onLocalInteraction = undefined;
     this.onFlightChange = undefined;
+    this.onPetAutoWanderChange = undefined;
+    this.onLocalBoop = undefined;
+    this.onClaimMicroEvent = undefined;
   }
 }

@@ -96,20 +96,31 @@ function releaseSharedAssets(): void {
   }
 }
 
+export function createSharedShadowGeometry(): THREE.PlaneGeometry {
+  const geo = new THREE.PlaneGeometry(1.55, 1.05);
+  geo.rotateX(-Math.PI / 2);
+  return geo;
+}
+
+export function createSharedShadowTexture(): THREE.CanvasTexture {
+  return createShadowTexture();
+}
+
 export class PixelAvatarEntity {
   public readonly playerId: string;
   public readonly isLocal: boolean;
 
   private readonly scene: THREE.Scene;
   private readonly assets: SharedAvatarAssets;
+  private readonly useInstancedShadow: boolean;
 
   private readonly rootGroup = new THREE.Group();
   private readonly spriteMesh: THREE.Mesh;
   private readonly spriteMat: THREE.MeshBasicMaterial;
   private readonly studyRimMesh: THREE.Mesh;
   private readonly studyRimMat: THREE.MeshBasicMaterial;
-  private readonly shadowMesh: THREE.Mesh;
-  private readonly shadowMat: THREE.MeshBasicMaterial;
+  private readonly shadowMesh: THREE.Mesh | null;
+  private readonly shadowMat: THREE.MeshBasicMaterial | null;
   private readonly auraMesh: THREE.Mesh;
   private readonly auraMat: THREE.MeshBasicMaterial;
 
@@ -121,6 +132,21 @@ export class PixelAvatarEntity {
   private animState: AvatarAnimState = 'idle';
   private currentScale = 1.0;
   private targetScale = 1.0;
+
+  private userVisible = true;
+  private frustumCulledOut = false;
+
+  // Ground height query cache to avoid 3x redundant terrain lookups per frame per avatar
+  private cachedGroundX = Number.NaN;
+  private cachedGroundZ = Number.NaN;
+  private cachedGroundY = 0;
+
+  // Exposed shadow state for AvatarManager's single InstancedMesh
+  public shadowActive = false;
+  public shadowX = 0;
+  public shadowY = 0;
+  public shadowZ = 0;
+  public shadowScale = 1;
 
   private spawnProgress = 0;
   private bounceImpulseTimer = 0;
@@ -148,13 +174,15 @@ export class PixelAvatarEntity {
     scene: THREE.Scene,
     initialState: SpiritPlayerState,
     isLocal: boolean,
-    roleSwapMode = false
+    roleSwapMode = false,
+    useInstancedShadow = false
   ) {
     this.scene = scene;
     this.playerId = initialState.id;
     this.isLocal = isLocal;
     this.state = initialState;
     this.roleSwapMode = roleSwapMode;
+    this.useInstancedShadow = useInstancedShadow;
 
     this.assets = acquireSharedAssets();
 
@@ -197,14 +225,19 @@ export class PixelAvatarEntity {
     this.studyRimMesh.frustumCulled = false;
     this.spriteMesh.add(this.studyRimMesh);
 
-    this.shadowMat = new THREE.MeshBasicMaterial({
-      map: this.assets.shadowTex,
-      transparent: true,
-      opacity: 0.36,
-      depthWrite: false,
-    });
-    this.shadowMesh = new THREE.Mesh(this.assets.shadowGeo, this.shadowMat);
-    this.shadowMesh.frustumCulled = false;
+    if (!useInstancedShadow) {
+      this.shadowMat = new THREE.MeshBasicMaterial({
+        map: this.assets.shadowTex,
+        transparent: true,
+        opacity: 0.36,
+        depthWrite: false,
+      });
+      this.shadowMesh = new THREE.Mesh(this.assets.shadowGeo, this.shadowMat);
+      this.shadowMesh.frustumCulled = false;
+    } else {
+      this.shadowMat = null;
+      this.shadowMesh = null;
+    }
 
     this.auraMat = new THREE.MeshBasicMaterial({
       color: 0x38bdf8,
@@ -221,7 +254,9 @@ export class PixelAvatarEntity {
     this.rootGroup.add(this.spriteMesh);
 
     this.scene.add(this.rootGroup);
-    this.scene.add(this.shadowMesh);
+    if (this.shadowMesh) {
+      this.scene.add(this.shadowMesh);
+    }
     this.scene.add(this.auraMesh);
 
     if (!isLocal) {
@@ -321,11 +356,62 @@ export class PixelAvatarEntity {
   }
 
   public setVisible(visible: boolean): void {
-    this.rootGroup.visible = visible;
-    this.shadowMesh.visible = visible;
-    if (!visible) {
-      this.auraMesh.visible = false;
+    this.userVisible = visible;
+    const effective = this.userVisible && !this.frustumCulledOut;
+    this.rootGroup.visible = effective;
+    if (this.shadowMesh) {
+      this.shadowMesh.visible = effective;
     }
+    if (!effective) {
+      this.auraMesh.visible = false;
+      this.shadowActive = false;
+    }
+  }
+
+  public setCulled(culled: boolean): void {
+    if (this.frustumCulledOut === culled) return;
+    this.frustumCulledOut = culled;
+    const effective = this.userVisible && !this.frustumCulledOut;
+    this.rootGroup.visible = effective;
+    if (this.shadowMesh) {
+      this.shadowMesh.visible = effective;
+    }
+    if (!effective) {
+      this.auraMesh.visible = false;
+      this.shadowActive = false;
+    }
+  }
+
+  public getCachedGroundY(): number {
+    return this.cachedGroundY;
+  }
+
+  private resolveGroundY(
+    x: number,
+    z: number,
+    getGroundHeight: (x: number, z: number) => number
+  ): number {
+    const dx = x - this.cachedGroundX;
+    const dz = z - this.cachedGroundZ;
+    if (dx * dx + dz * dz < 0.04) {
+      return this.cachedGroundY;
+    }
+    const gy = getGroundHeight(x, z);
+    if (Number.isFinite(gy)) {
+      this.cachedGroundX = x;
+      this.cachedGroundZ = z;
+      this.cachedGroundY = gy;
+      return gy;
+    }
+    return this.cachedGroundY;
+  }
+
+  public updateRemotePositionOnly(
+    nowMs: number,
+    getGroundHeight: (x: number, z: number) => number
+  ): void {
+    if (this.disposed || this.isLocal) return;
+    this.sampleRemotePose(nowMs, getGroundHeight);
   }
 
   public triggerBounceImpulse(): void {
@@ -390,7 +476,7 @@ export class PixelAvatarEntity {
 
     if (renderTime <= samples[0].time) {
       const s = samples[0];
-      const gy = getGroundHeight(s.x, s.z);
+      const gy = this.resolveGroundY(s.x, s.z, getGroundHeight);
       const safeY = Number.isFinite(gy) ? Math.max(gy, s.y) : s.y;
       this.worldPos.set(s.x, safeY, s.z);
       this.facing = s.facing;
@@ -405,7 +491,7 @@ export class PixelAvatarEntity {
       const nextX = s.x + s.vx * extraSec;
       const nextZ = s.z + s.vz * extraSec;
       let nextY = s.y;
-      const gy = getGroundHeight(nextX, nextZ);
+      const gy = this.resolveGroundY(nextX, nextZ, getGroundHeight);
       if (lastIdx > 0 && extraSec > 0) {
         const prev = samples[lastIdx - 1];
         const dtSample = Math.max(0.016, (s.time - prev.time) / 1000);
@@ -432,7 +518,7 @@ export class PixelAvatarEntity {
         const nextX = THREE.MathUtils.lerp(a.x, b.x, t);
         const nextZ = THREE.MathUtils.lerp(a.z, b.z, t);
         const lerpedY = THREE.MathUtils.lerp(a.y, b.y, t);
-        const gy = getGroundHeight(nextX, nextZ);
+        const gy = this.resolveGroundY(nextX, nextZ, getGroundHeight);
         this.worldPos.set(nextX, Number.isFinite(gy) ? Math.max(gy, lerpedY) : lerpedY, nextZ);
         this.facing = t < 0.5 ? a.facing : b.facing;
         this.animState = t < 0.5 ? a.animState : b.animState;
@@ -453,7 +539,7 @@ export class PixelAvatarEntity {
     if (this.rootGroup.parent !== this.scene) {
       this.scene.add(this.rootGroup);
     }
-    if (this.shadowMesh.parent !== this.scene) {
+    if (this.shadowMesh && this.shadowMesh.parent !== this.scene) {
       this.scene.add(this.shadowMesh);
     }
     if (this.auraMesh.parent !== this.scene) {
@@ -464,7 +550,7 @@ export class PixelAvatarEntity {
     }
     const dt = Math.min(Math.max(deltaTime, 0), 0.1);
 
-    if (!this.isLocal) {
+    if (!this.isLocal && !this.state.studying) {
       this.sampleRemotePose(nowMs, getGroundHeight);
     }
 
@@ -601,15 +687,17 @@ export class PixelAvatarEntity {
       this.cachedCombinedForm = st.combinedForm;
       this.currentFrame = nextFrame;
       if (this.spriteMat.map !== targetTex || isPixelTextureDisposed(this.spriteMat.map)) {
+        const hadMap = this.spriteMat.map !== null;
         this.spriteMat.map = targetTex;
-        this.spriteMat.needsUpdate = true;
+        if (!hadMap) this.spriteMat.needsUpdate = true;
+        const hadRimMap = this.studyRimMat.map !== null;
         this.studyRimMat.map = targetTex;
-        this.studyRimMat.needsUpdate = true;
+        if (!hadRimMap) this.studyRimMat.needsUpdate = true;
       }
     }
 
     // Ground & altitude tracking for aerial bob/tilt and grounded contact shadow
-    const gy = getGroundHeight(this.worldPos.x, this.worldPos.z);
+    const gy = this.resolveGroundY(this.worldPos.x, this.worldPos.z, getGroundHeight);
     const groundY = Number.isFinite(gy) ? gy : this.worldPos.y;
     const altitude = Math.max(0, this.worldPos.y - groundY);
     const mountSpec = getLocomotionMountSpec(this.state.locomotion);
@@ -707,10 +795,18 @@ export class PixelAvatarEntity {
       const baseScale = this.currentScale;
       const visualAlt = Math.max(0, altitude + hopY);
       const shadowScale = THREE.MathUtils.clamp(1.0 - visualAlt * 0.04, 0.32, 1.08) * baseScale;
-      this.shadowMesh.visible = true;
-      this.shadowMesh.position.set(this.worldPos.x, groundY + 0.04, this.worldPos.z);
-      this.shadowMesh.scale.setScalar(shadowScale);
-      this.shadowMat.opacity = THREE.MathUtils.clamp(0.36 - visualAlt * 0.014, 0.08, 0.38);
+      if (this.shadowMesh && this.shadowMat) {
+        this.shadowMesh.visible = true;
+        this.shadowMesh.position.set(this.worldPos.x, groundY + 0.04, this.worldPos.z);
+        this.shadowMesh.scale.setScalar(shadowScale);
+        this.shadowMat.opacity = THREE.MathUtils.clamp(0.36 - visualAlt * 0.014, 0.08, 0.38);
+      } else if (this.useInstancedShadow) {
+        this.shadowActive = true;
+        this.shadowX = this.worldPos.x;
+        this.shadowY = groundY + 0.04;
+        this.shadowZ = this.worldPos.z;
+        this.shadowScale = shadowScale;
+      }
 
       // Aura power-up glow ring
       const hasAura = this.state.powerUp?.type === 'aura';
@@ -721,6 +817,8 @@ export class PixelAvatarEntity {
         this.auraMesh.scale.setScalar(this.currentScale * pulse);
         this.auraMat.opacity = 0.55 + 0.25 * Math.sin(elapsedTime * 5.5);
       }
+    } else {
+      this.shadowActive = false;
     }
   }
 
@@ -728,11 +826,13 @@ export class PixelAvatarEntity {
     if (this.disposed) return;
     this.disposed = true;
     this.scene.remove(this.rootGroup);
-    this.scene.remove(this.shadowMesh);
+    if (this.shadowMesh) {
+      this.scene.remove(this.shadowMesh);
+    }
     this.scene.remove(this.auraMesh);
     this.spriteMat.dispose();
     this.studyRimMat.dispose();
-    this.shadowMat.dispose();
+    this.shadowMat?.dispose();
     this.auraMat.dispose();
     releaseSharedAssets();
   }

@@ -6,6 +6,9 @@ import { RoomManager } from './RoomManager';
 
 export const ROOM_TICK_RATE_HZ = 20;
 export const ROOM_TICK_INTERVAL_MS = 1000 / ROOM_TICK_RATE_HZ;
+export const WS_MAX_PAYLOAD_BYTES = 16 * 1024;
+export const WS_RATE_LIMIT_BURST = 90;
+export const WS_RATE_LIMIT_REFILL_PER_SEC = 60;
 
 export interface RoomWebSocketHandle {
   wss: WebSocketServer;
@@ -24,7 +27,11 @@ export function attachRoomWebSocketServer(
   httpServer: http.Server,
   roomManager: RoomManager = new RoomManager(),
 ): RoomWebSocketHandle {
-  const wss = new WebSocketServer({ server: httpServer, path: '/ws' });
+  const wss = new WebSocketServer({
+    server: httpServer,
+    path: '/ws',
+    maxPayload: WS_MAX_PAYLOAD_BYTES,
+  });
 
   const tickTimer = setInterval(() => {
     roomManager.tickAll(Date.now());
@@ -33,8 +40,26 @@ export function attachRoomWebSocketServer(
 
   wss.on('connection', (ws) => {
     const clientId = `usr_${randomUUID().slice(0, 8)}`;
+    let tokens = WS_RATE_LIMIT_BURST;
+    let lastRefillAt = Date.now();
+    let lastRateErrorAt = 0;
 
     ws.on('message', (raw) => {
+      const nowMs = Date.now();
+      const elapsedSec = Math.max(0, (nowMs - lastRefillAt) / 1000);
+      if (elapsedSec > 0) {
+        tokens = Math.min(WS_RATE_LIMIT_BURST, tokens + elapsedSec * WS_RATE_LIMIT_REFILL_PER_SEC);
+        lastRefillAt = nowMs;
+      }
+      if (tokens < 1) {
+        if (nowMs - lastRateErrorAt >= 1000) {
+          lastRateErrorAt = nowMs;
+          sendError(ws, 'RATE_LIMITED', 'Too many WebSocket messages; slow down');
+        }
+        return;
+      }
+      tokens -= 1;
+
       let parsed: unknown;
       try {
         parsed = JSON.parse(raw.toString());
@@ -53,7 +78,7 @@ export function attachRoomWebSocketServer(
         return;
       }
 
-      roomManager.handleMessage(clientId, ws, validation.data, Date.now());
+      roomManager.handleMessage(clientId, ws, validation.data, nowMs);
     });
 
     ws.on('close', () => {

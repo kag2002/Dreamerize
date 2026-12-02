@@ -4,6 +4,7 @@ import type {
   CharacterId,
   ClientMessage,
   CombineFormId,
+  CompactMoveTuple,
   EmoteId,
   GlassesId,
   HatId,
@@ -12,9 +13,11 @@ import type {
   LocomotionMode,
   PlayerRole,
   RoomEvent,
+  RoomMetaPatch,
   RoomStateSnapshot,
   RoomSummary,
   ServerMessage,
+  SpiritPlayerState,
   StickerId,
 } from '../../shared/types/multiplayer';
 
@@ -80,6 +83,17 @@ export class RoomClient {
   private sandbox: RoomSimulation | null = null;
   private sandboxTimer: number | null = null;
   private sandboxLastTickAt = 0;
+
+  // Incremental server snapshot store (for thin-server Go room_delta frames)
+  private serverSnapshot: RoomStateSnapshot | null = null;
+  private serverPlayersById = new Map<string, SpiritPlayerState>();
+
+  // Client-offloaded ambient bots overlay (zero CPU/RAM/network load on Go server)
+  private localBotSim: RoomSimulation | null = null;
+  private localBotTimer: number | null = null;
+  private localBotLastTickAt = 0;
+  private lastClaimEventId = '';
+  private lastClaimSentAt = 0;
 
   // Reactive listener sets
   private snapshotListeners = new Set<SnapshotListener>();
@@ -172,7 +186,10 @@ export class RoomClient {
     this.setStatus(this.hasJoinedWs ? 'reconnecting' : 'connecting');
 
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const wsUrl = `${protocol}//${window.location.host}/ws`;
+    const envWsUrl = (
+      import.meta as unknown as { env?: Record<string, string | undefined> }
+    ).env?.VITE_ROOM_WS_URL;
+    const wsUrl = envWsUrl || `${protocol}//${window.location.host}/ws`;
 
     let socket: WebSocket;
     try {
@@ -251,6 +268,9 @@ export class RoomClient {
     this.pendingJoin = null;
     this.clearTimers();
     this.stopSandbox();
+    this.stopLocalBotSim();
+    this.serverSnapshot = null;
+    this.serverPlayersById.clear();
     if (this.ws) {
       try {
         this.ws.close();
@@ -314,6 +334,9 @@ export class RoomClient {
     }
 
     this.stopSandbox();
+    this.stopLocalBotSim();
+    this.serverSnapshot = null;
+    this.serverPlayersById.clear();
     this.playerId = null;
     this.latestSnapshot = null;
     this.setStatus('disconnected');
@@ -531,6 +554,24 @@ export class RoomClient {
     this.sendWsMessage({ type: 'set_studying', studying });
   }
 
+  public reportBoop(partnerId: string): void {
+    if (!partnerId || this.sandbox) return;
+    // Skip reporting client-only ambient bots to the server.
+    if (this.localBotSim?.players.has(partnerId)) return;
+    this.sendWsMessage({ type: 'boop_report', partnerId });
+  }
+
+  public claimMicroEvent(eventId: string): void {
+    if (!eventId || this.sandbox) return;
+    const now = performance.now();
+    if (eventId === this.lastClaimEventId && now - this.lastClaimSentAt < 300) {
+      return;
+    }
+    this.lastClaimEventId = eventId;
+    this.lastClaimSentAt = now;
+    this.sendWsMessage({ type: 'claim_micro_event', eventId });
+  }
+
   public botControl(
     action: 'spawn' | 'clear' | 'domino' | 'combo' | 'study',
     count?: number
@@ -550,7 +591,32 @@ export class RoomClient {
       this.emitSandboxUpdate();
       return;
     }
-    this.sendWsMessage({ type: 'bot_control', action, count });
+
+    // Offload ambient bots 100% to the user's browser so spawning bots uses ZERO server CPU/RAM.
+    if (action === 'clear') {
+      this.stopLocalBotSim();
+      this.publishMergedServerSnapshot();
+      return;
+    }
+
+    const botSim = this.ensureLocalBotSim();
+    if (!botSim) return;
+
+    const now = Date.now();
+    if (action === 'spawn') {
+      botSim.spawnBots(count ?? 5, now);
+    } else if (action === 'domino') {
+      botSim.triggerBotDomino(now);
+    } else if (action === 'combo') {
+      botSim.triggerBotCombo(now);
+    } else if (action === 'study') {
+      botSim.toggleBotsStudy(now);
+    }
+    const events = botSim.step(0, now);
+    this.publishMergedServerSnapshot();
+    if (events.length > 0) {
+      this.emitEvents(events);
+    }
   }
 
   // --- Internal Helpers ---
@@ -574,15 +640,29 @@ export class RoomClient {
         this.clearFallbackTimer();
         this.hasJoinedWs = true;
         this.playerId = msg.playerId;
-        this.latestSnapshot = msg.snapshot;
+        this.replaceServerSnapshot(msg.snapshot);
         this.setStatus('connected');
-        this.emitSnapshot(msg.snapshot);
+        this.publishMergedServerSnapshot();
         break;
       }
       case 'room_snapshot': {
-        this.latestSnapshot = msg.snapshot;
-        this.emitSnapshot(msg.snapshot);
+        this.replaceServerSnapshot(msg.snapshot);
+        this.publishMergedServerSnapshot();
         if (msg.events.length > 0) {
+          this.emitEvents(msg.events);
+        }
+        break;
+      }
+      case 'room_delta': {
+        this.applyRoomDelta(
+          msg.serverTime,
+          msg.moved,
+          msg.upsert,
+          msg.removed,
+          msg.roomPatch
+        );
+        this.publishMergedServerSnapshot();
+        if (msg.events && msg.events.length > 0) {
           this.emitEvents(msg.events);
         }
         break;
@@ -604,6 +684,164 @@ export class RoomClient {
         break;
       }
     }
+  }
+
+  private replaceServerSnapshot(snapshot: RoomStateSnapshot): void {
+    this.serverSnapshot = snapshot;
+    this.serverPlayersById.clear();
+    for (let i = 0; i < snapshot.players.length; i++) {
+      const p = snapshot.players[i];
+      this.serverPlayersById.set(p.id, p);
+    }
+  }
+
+  private applyRoomDelta(
+    serverTime: number,
+    moved?: CompactMoveTuple[],
+    upsert?: SpiritPlayerState[],
+    removed?: string[],
+    roomPatch?: RoomMetaPatch
+  ): void {
+    const base = this.serverSnapshot;
+    if (!base) return;
+
+    if (removed) {
+      for (let i = 0; i < removed.length; i++) {
+        this.serverPlayersById.delete(removed[i]);
+      }
+    }
+
+    if (upsert) {
+      for (let i = 0; i < upsert.length; i++) {
+        const p = upsert[i];
+        this.serverPlayersById.set(p.id, p);
+      }
+    }
+
+    if (moved) {
+      for (let i = 0; i < moved.length; i++) {
+        const [id, x, y, z, vx, vz, facing, animState] = moved[i];
+        const existing = this.serverPlayersById.get(id);
+        if (existing) {
+          existing.pos = [x, y, z];
+          existing.vel = [vx, vz];
+          existing.facing = facing;
+          existing.animState = animState;
+        }
+      }
+    }
+
+    this.serverSnapshot = roomPatch
+      ? {
+          ...base,
+          serverTime,
+          silentMode: roomPatch.silentMode,
+          roleSwapMode: roomPatch.roleSwapMode,
+          magnifyEmotes: roomPatch.magnifyEmotes,
+          votingZone: roomPatch.votingZone,
+          vibeMetrics: roomPatch.vibeMetrics,
+          stickers: roomPatch.stickers,
+          microEvent: roomPatch.microEvent,
+          combineOffers: roomPatch.combineOffers,
+          studyHub: roomPatch.studyHub ?? null,
+          players: Array.from(this.serverPlayersById.values()),
+        }
+      : {
+          ...base,
+          serverTime,
+          players: Array.from(this.serverPlayersById.values()),
+        };
+  }
+
+  private publishMergedServerSnapshot(): void {
+    const base = this.serverSnapshot;
+    if (!base) return;
+
+    let players = base.players;
+    let studyHub = base.studyHub ?? null;
+
+    if (this.localBotSim && this.localBotSim.players.size > 0) {
+      const botSnap = this.localBotSim.getSnapshot(Date.now());
+      if (botSnap.players.length > 0) {
+        players = base.players.concat(botSnap.players);
+      }
+      if (!studyHub && botSnap.studyHub) {
+        studyHub = botSnap.studyHub;
+      }
+    }
+
+    // Offload spatial voting counts to the client so the thin Go server never loops per-tick.
+    let votingZone = base.votingZone;
+    if (votingZone.active) {
+      const [cx, , cz] = votingZone.center;
+      const rSq = votingZone.radius * votingZone.radius;
+      let agree = 0;
+      let disagree = 0;
+      for (let i = 0; i < players.length; i++) {
+        const p = players[i];
+        if (p.studying) continue;
+        const dx = p.pos[0] - cx;
+        const dz = p.pos[2] - cz;
+        if (dx * dx + dz * dz <= rSq) {
+          if (p.pos[0] < cx) agree += 1;
+          else disagree += 1;
+        }
+      }
+      votingZone = { ...votingZone, agreeCount: agree, disagreeCount: disagree };
+    }
+
+    const merged: RoomStateSnapshot = {
+      ...base,
+      players,
+      studyHub,
+      votingZone,
+    };
+    this.latestSnapshot = merged;
+    this.emitSnapshot(merged);
+  }
+
+  private ensureLocalBotSim(): RoomSimulation | null {
+    if (this.localBotSim) return this.localBotSim;
+    const base = this.serverSnapshot;
+    if (!base) return null;
+
+    const localPlayer = this.playerId ? this.serverPlayersById.get(this.playerId) : undefined;
+    const center: [number, number, number] = localPlayer
+      ? [localPlayer.pos[0], localPlayer.pos[1], localPlayer.pos[2]]
+      : [0, 0, 0];
+
+    this.localBotSim = new RoomSimulation({
+      roomCode: base.roomCode,
+      spaceSlug: base.spaceSlug,
+      isPublic: base.isPublic,
+      spawnCenter: center,
+    });
+    this.localBotLastTickAt = Date.now();
+    this.localBotTimer = window.setInterval(() => {
+      if (!this.localBotSim || this.localBotSim.players.size === 0) return;
+      if (typeof document !== 'undefined' && document.hidden) {
+        this.localBotLastTickAt = Date.now();
+        return;
+      }
+      const now = Date.now();
+      const dtSec = Math.max(0.016, Math.min(0.25, (now - this.localBotLastTickAt) / 1000));
+      this.localBotLastTickAt = now;
+      const events = this.localBotSim.step(dtSec, now);
+      this.publishMergedServerSnapshot();
+      if (events.length > 0) {
+        this.emitEvents(events);
+      }
+    }, SANDBOX_TICK_MS);
+
+    return this.localBotSim;
+  }
+
+  private stopLocalBotSim(): void {
+    if (this.localBotTimer !== null) {
+      window.clearInterval(this.localBotTimer);
+      this.localBotTimer = null;
+    }
+    this.localBotSim = null;
   }
 
   private armSandboxFallbackTimer(): void {

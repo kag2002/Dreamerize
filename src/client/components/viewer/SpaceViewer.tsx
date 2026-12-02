@@ -2,6 +2,13 @@ import React, { Suspense, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { AtmosphereWeather, SpaceEngine, SpaceLoadProgress } from '../../scene/SpaceEngine';
 import { MapTransitionOverlay } from './MapTransitionOverlay';
+import {
+  DEFAULT_VIEWER_SETTINGS,
+  loadViewerSettings,
+  saveViewerSettings,
+  ViewerSettings,
+  ViewerSettingsPopover,
+} from './ViewerSettingsPopover';
 import type { QualityTier } from '../../scene/framework/types';
 import {
   findBuiltInSpace,
@@ -177,6 +184,10 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
   const [publicRooms, setPublicRooms] = useState<RoomSummary[]>([]);
   const [roomAudioMuted, setRoomAudioMuted] = useState<boolean>(false);
   const [isAvatarFlying, setIsAvatarFlying] = useState<boolean>(false);
+  const [isPetAutoWander, setIsPetAutoWander] = useState<boolean>(false);
+  const [showSettingsPopover, setShowSettingsPopover] = useState<boolean>(false);
+  const [viewerSettings, setViewerSettings] = useState<ViewerSettings>(() => loadViewerSettings());
+  const viewerSettingsRef = useRef<ViewerSettings>(viewerSettings);
   const [roomErrorToast, setRoomErrorToast] = useState<string | null>(null);
   const [focusWindowOpen, setFocusWindowOpen] = useState<boolean>(false);
   const savedFocusStatusRef = useRef<string | undefined>(undefined);
@@ -239,6 +250,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
           if (next) {
             setShowLandmarkPopover(false);
             setShowAtmospherePopover(false);
+            setShowSettingsPopover(false);
             if (!document.fullscreenElement) {
               void viewerRootRef.current?.requestFullscreen?.().catch(() => {});
             }
@@ -266,7 +278,18 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
     roomAudioRef.current = audio;
     const tmpFocusAnchor = new THREE.Vector3();
 
-    const getProximityGainAt = (pos: [number, number, number]): number => {
+    let lastReactSnapAt = 0;
+    let lastReactPlayerCount = -1;
+    let lastReactMetaKey = '';
+
+    const getProximityGainAt = (
+      pos: [number, number, number],
+      cachedLocalPos?: [number, number] | null
+    ): number => {
+      if (cachedLocalPos) {
+        const dist = Math.hypot(pos[0] - cachedLocalPos[0], pos[2] - cachedLocalPos[1]);
+        return computeAudioProximityGain(dist);
+      }
       const snap = latestRoomSnapRef.current;
       const pid = latestLocalIdRef.current;
       const localPlayer = snap?.players.find((p) => p.id === pid);
@@ -295,27 +318,55 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
         mgr = ensureAvatarManagerAttachedRef.current?.() ?? null;
       }
       mgr?.syncSnapshot(snap, pid);
-      setRoomSnapshot(snap);
-      setLocalPlayerId(pid);
+
+      // Keep 3D AvatarManager at full tick rate, but throttle React HUD/Bubble re-renders
+      // in large crowds (>40 players) unless structural room state changed.
+      const nowMs = performance.now();
+      const isCrowd = snap.players.length > 40;
+      const metaKey = `${pid ?? ''}|${snap.silentMode}|${snap.roleSwapMode}|${snap.magnifyEmotes}|${snap.votingZone.active}|${snap.combineOffers.length}|${snap.stickers.length}|${Boolean(snap.microEvent)}`;
+      const structuralChange =
+        snap.players.length !== lastReactPlayerCount || metaKey !== lastReactMetaKey;
+      if (!isCrowd || structuralChange || nowMs - lastReactSnapAt >= 300) {
+        lastReactSnapAt = nowMs;
+        lastReactPlayerCount = snap.players.length;
+        lastReactMetaKey = metaKey;
+        setRoomSnapshot(snap);
+        setLocalPlayerId(pid);
+      }
     });
 
     const unsubEvents = client.onEvents((events) => {
       avatarMgrRef.current?.handleRoomEvents(events);
       setRecentRoomEvents(events);
 
+      const snap = latestRoomSnapRef.current;
+      const pid = latestLocalIdRef.current;
+      const refPos = avatarMgrRef.current?.getLocalPlayerPosition();
+      let cachedLocalXZ: [number, number] | null = null;
+      if (refPos) {
+        cachedLocalXZ = [refPos.x, refPos.z];
+      } else if (snap && pid) {
+        const lp = snap.players.find((p) => p.id === pid);
+        if (lp) cachedLocalXZ = [lp.pos[0], lp.pos[2]];
+      }
+
+      let boopSoundsPlayed = 0;
       for (const ev of events) {
         if (ev.type === 'boop') {
-          audio.playBoop(getProximityGainAt(ev.pos));
+          if (boopSoundsPlayed < 3) {
+            boopSoundsPlayed += 1;
+            audio.playBoop(getProximityGainAt(ev.pos, cachedLocalXZ));
+          }
         } else if (ev.type === 'domino') {
-          const target = latestRoomSnapRef.current?.players.find((p) => p.id === ev.targetId);
-          audio.playDomino(target ? getProximityGainAt(target.pos) : 0.7);
+          const target = snap?.players.find((p) => p.id === ev.targetId);
+          audio.playDomino(target ? getProximityGainAt(target.pos, cachedLocalXZ) : 0.7);
         } else if (ev.type === 'map_combo') {
           audio.playComboFanfare(ev.comboKey);
         } else if (ev.type === 'micro_event_claim') {
           audio.playMicroEventClaim();
         } else if (ev.type === 'interaction') {
-          if (ev.playerId !== latestLocalIdRef.current) {
-            audio.playInteractionSfx(ev.interactionId, getProximityGainAt(ev.pos));
+          if (ev.playerId !== pid) {
+            audio.playInteractionSfx(ev.interactionId, getProximityGainAt(ev.pos, cachedLocalXZ));
           }
         }
       }
@@ -347,6 +398,26 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
       roomAudioRef.current = null;
     };
   }, []);
+
+  // Apply and persist viewer camera/sensitivity/pet settings in real time
+  useEffect(() => {
+    viewerSettingsRef.current = viewerSettings;
+    saveViewerSettings(viewerSettings);
+
+    const ctrl = cameraCtrlRef.current;
+    if (ctrl) {
+      ctrl.setCameraSpeedMultiplier(viewerSettings.cameraSpeed);
+      ctrl.setLookSensitivityMultiplier(viewerSettings.lookSensitivity);
+      ctrl.setInvertY(viewerSettings.invertY);
+      ctrl.setThirdPersonDistance(viewerSettings.thirdPersonDistance);
+      ctrl.setAutoPanSpeedMultiplier(viewerSettings.autoPanSpeed);
+    }
+
+    const mgr = avatarMgrRef.current;
+    if (mgr) {
+      mgr.setPetSpeedMultiplier(viewerSettings.petSpeed);
+    }
+  }, [viewerSettings]);
 
   // Poll camera elevation & long-hold speed multiplier for HUD display, and clear hold input on window blur
   useEffect(() => {
@@ -447,6 +518,12 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
       cameraController = new CameraController(engine.getCamera(), engine.getRenderer().domElement, {
         initialMode: 'first_person',
       });
+      const initialSettings = viewerSettingsRef.current;
+      cameraController.setCameraSpeedMultiplier(initialSettings.cameraSpeed);
+      cameraController.setLookSensitivityMultiplier(initialSettings.lookSensitivity);
+      cameraController.setInvertY(initialSettings.invertY);
+      cameraController.setThirdPersonDistance(initialSettings.thirdPersonDistance);
+      cameraController.setAutoPanSpeedMultiplier(initialSettings.autoPanSpeed);
 
       engine.cameraController = cameraController;
       engine.audioManager = audioManager;
@@ -1053,6 +1130,10 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
       mgr.onFlightChange = (flying) => {
         setIsAvatarFlying(flying);
       };
+      mgr.setPetSpeedMultiplier(viewerSettingsRef.current.petSpeed);
+      mgr.onPetAutoWanderChange = (enabled) => {
+        setIsPetAutoWander(enabled);
+      };
       mgr.onLocalAction = () => {
         roomClientRef.current?.triggerAction();
         const snap = latestRoomSnapRef.current;
@@ -1065,6 +1146,13 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
       mgr.onLocalInteraction = (interactionId: InteractionId) => {
         roomClientRef.current?.triggerInteraction(interactionId);
         roomAudioRef.current?.playInteractionSfx(interactionId, 1.0);
+      };
+      mgr.onLocalBoop = (partnerId: string) => {
+        roomClientRef.current?.reportBoop(partnerId);
+        roomAudioRef.current?.playBoop(1.0);
+      };
+      mgr.onClaimMicroEvent = (eventId: string) => {
+        roomClientRef.current?.claimMicroEvent(eventId);
       };
       engine.attachAvatarManager(mgr);
       avatarMgrRef.current = mgr;
@@ -1160,6 +1248,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
     setLocalPlayerId(null);
     setRecentRoomEvents([]);
     setIsAvatarFlying(false);
+    setIsPetAutoWander(false);
     setFocusWindowOpen(false);
     savedFocusStatusRef.current = undefined;
 
@@ -1169,6 +1258,17 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
       ctrl.setMode('first_person', 0.8);
       setCameraMode('first_person');
     }
+  };
+
+  const handleTogglePetAutoWander = () => {
+    const mgr = avatarMgrRef.current;
+    if (!mgr) return;
+    const willEnable = !mgr.isPetAutoWander();
+    if (willEnable && cameraCtrlRef.current && cameraCtrlRef.current.mode === 'first_person') {
+      cameraCtrlRef.current.setMode('third_person', 0.6);
+      setCameraMode('third_person');
+    }
+    mgr.togglePetAutoWander();
   };
 
   const handleToggleRoomCameraView = () => {
@@ -2146,6 +2246,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
                 onClick={() => {
                   audioMgrRef.current?.resume();
                   setShowLandmarkPopover(false);
+                  setShowSettingsPopover(false);
                   setShowAtmospherePopover((prev) => !prev);
                 }}
                 title="Chọn thời gian & thời tiết (Bình minh / Ban ngày / Hoàng hôn / Đêm)"
@@ -2179,6 +2280,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
                   data-testid="landmark-picker-btn"
                   onClick={() => {
                     setShowAtmospherePopover(false);
+                    setShowSettingsPopover(false);
                     setShowLandmarkPopover((prev) => !prev);
                   }}
                   title="Chọn địa danh tham quan ngay"
@@ -2203,6 +2305,34 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
                   {activePois.length >= 30 ? `📍 ${activePois.length} Địa Danh` : '📍 Địa danh'}
                 </button>
               )}
+
+              <button
+                type="button"
+                data-testid="viewer-settings-btn"
+                onClick={() => {
+                  setShowAtmospherePopover(false);
+                  setShowLandmarkPopover(false);
+                  setShowSettingsPopover((prev) => !prev);
+                }}
+                title="Cài đặt tốc độ camera, độ nhạy chuột, tốc độ pet & tự dạo chơi"
+                style={{
+                  padding: '0.35rem 0.65rem',
+                  borderRadius: '8px',
+                  border: showSettingsPopover
+                    ? '1px solid rgba(56, 189, 248, 0.7)'
+                    : '1px solid rgba(148, 163, 184, 0.25)',
+                  background: showSettingsPopover
+                    ? 'rgba(56, 189, 248, 0.2)'
+                    : 'rgba(255, 255, 255, 0.06)',
+                  color: showSettingsPopover ? '#bae6fd' : '#e2e8f0',
+                  fontSize: '0.75rem',
+                  fontWeight: 600,
+                  whiteSpace: 'nowrap',
+                  cursor: 'pointer',
+                }}
+              >
+                ⚙️ Cài đặt
+              </button>
 
               <button
                 type="button"
@@ -2482,6 +2612,21 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
         </div>
       )}
 
+      {/* Unified Viewer Settings Popover (Camera Speed, Sensitivity, Pet Speed, Auto-Wander) */}
+      {!isFullView && (
+        <ViewerSettingsPopover
+          open={showSettingsPopover}
+          locale={roomLocale}
+          settings={viewerSettings}
+          isInRoom={isInRoom}
+          isPetAutoWander={isPetAutoWander}
+          onChange={setViewerSettings}
+          onReset={() => setViewerSettings({ ...DEFAULT_VIEWER_SETTINGS })}
+          onTogglePetAutoWander={handleTogglePetAutoWander}
+          onClose={() => setShowSettingsPopover(false)}
+        />
+      )}
+
       {/* Spirit Meeting Room: Floating Projected Bubbles + Minimalist Top-Right & Bottom HUD */}
       {!isFullView && isInRoom && roomSnapshot && (
         <>
@@ -2501,6 +2646,8 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
               locale={roomLocale}
               cameraViewMode={cameraMode === 'first_person' ? 'first_person' : 'third_person'}
               isFlying={isAvatarFlying}
+              isPetAutoWander={isPetAutoWander}
+              settingsOpen={showSettingsPopover}
               audioMuted={roomAudioMuted}
               onLocaleChange={handleRoomLocaleChange}
               onToggleAudioMute={() => {
@@ -2511,6 +2658,10 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
               onToggleCameraView={handleToggleRoomCameraView}
               onToggleFlight={() => {
                 avatarMgrRef.current?.toggleFlight();
+              }}
+              onTogglePetAutoWander={handleTogglePetAutoWander}
+              onToggleSettings={() => {
+                setShowSettingsPopover((prev) => !prev);
               }}
               onReturnFocus={handleReturnMovementFocus}
               onOpenLobby={() => {

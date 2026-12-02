@@ -203,9 +203,11 @@ export class PixelVfxSystem implements VfxEmitterApi {
 
   private readonly glyphTextures = new Map<ParticleGlyph, THREE.CanvasTexture>();
   private readonly particles: PooledParticle[] = [];
+  private readonly activeParticles: PooledParticle[] = [];
   private particleCursor = 0;
   private activeParticleCount = 0;
   private readonly rings: PooledRing[] = [];
+  private readonly activeRings: PooledRing[] = [];
   private ringCursor = 0;
   private activeRingCount = 0;
   private readonly stickerMeshes = new Map<string, StickerMeshEntry>();
@@ -674,6 +676,7 @@ export class PixelVfxSystem implements VfxEmitterApi {
       slot = this.particles[0];
       this.particleCursor = 1 % len;
       this.activeParticleCount = 1;
+      this.activeParticles.push(slot);
     } else {
       let oldest = this.particles[0];
       for (let step = 0; step < len; step++) {
@@ -692,6 +695,7 @@ export class PixelVfxSystem implements VfxEmitterApi {
         slot = oldest;
       } else {
         this.activeParticleCount += 1;
+        this.activeParticles.push(slot);
       }
     }
 
@@ -712,8 +716,11 @@ export class PixelVfxSystem implements VfxEmitterApi {
     slot.material.color.setHex(color);
     const nextMap = this.glyphTextures.get(glyph) ?? null;
     if (slot.material.map !== nextMap) {
+      const hadMap = slot.material.map !== null;
       slot.material.map = nextMap;
-      slot.material.needsUpdate = true;
+      if (hadMap !== (nextMap !== null)) {
+        slot.material.needsUpdate = true;
+      }
     }
     slot.material.opacity = 1;
 
@@ -740,6 +747,7 @@ export class PixelVfxSystem implements VfxEmitterApi {
       slot = this.rings[0];
       this.ringCursor = 1 % len;
       this.activeRingCount = 1;
+      this.activeRings.push(slot);
     } else {
       let oldest = this.rings[0];
       for (let step = 0; step < len; step++) {
@@ -758,6 +766,7 @@ export class PixelVfxSystem implements VfxEmitterApi {
         slot = oldest;
       } else {
         this.activeRingCount += 1;
+        this.activeRings.push(slot);
       }
     }
 
@@ -1449,62 +1458,70 @@ export class PixelVfxSystem implements VfxEmitterApi {
     if (this.disposed) return;
     const dt = Math.min(Math.max(deltaTime, 0), 0.1);
 
-    // 1. Update pooled particles (skipped when pool is completely idle)
-    if (this.activeParticleCount > 0) {
-      for (const p of this.particles) {
-        if (!p.active) continue;
-        p.age += dt;
-        if (p.age >= p.ttl) {
-          p.active = false;
-          p.mesh.visible = false;
-          this.activeParticleCount = Math.max(0, this.activeParticleCount - 1);
-          continue;
+    // 1. Update only active pooled particles (O(active) via swap-remove)
+    const activeParticles = this.activeParticles;
+    for (let i = activeParticles.length - 1; i >= 0; i--) {
+      const p = activeParticles[i];
+      p.age += dt;
+      if (p.age >= p.ttl) {
+        p.active = false;
+        p.mesh.visible = false;
+        const lastIdx = activeParticles.length - 1;
+        if (i !== lastIdx) {
+          activeParticles[i] = activeParticles[lastIdx];
         }
-        const t = p.age / p.ttl;
-        const damp = Math.exp(-p.drag * dt);
-        p.vx *= damp;
-        p.vz *= damp;
-        p.vy += p.gravity * dt;
+        activeParticles.pop();
+        this.activeParticleCount = activeParticles.length;
+        continue;
+      }
+      const t = p.age / p.ttl;
+      const damp = p.drag > 0 ? Math.exp(-p.drag * dt) : 1;
+      p.vx *= damp;
+      p.vz *= damp;
+      p.vy += p.gravity * dt;
 
-        p.mesh.position.x += p.vx * dt;
-        p.mesh.position.y += p.vy * dt;
-        p.mesh.position.z += p.vz * dt;
+      p.mesh.position.x += p.vx * dt;
+      p.mesh.position.y += p.vy * dt;
+      p.mesh.position.z += p.vz * dt;
 
-        const s = THREE.MathUtils.lerp(p.startScale, p.endScale, t);
-        p.mesh.scale.setScalar(s);
-        p.material.opacity = t > 0.65 ? Math.max(0, 1 - (t - 0.65) / 0.35) : 1;
+      const s = THREE.MathUtils.lerp(p.startScale, p.endScale, t);
+      p.mesh.scale.setScalar(s);
+      p.material.opacity = t > 0.65 ? Math.max(0, 1 - (t - 0.65) / 0.35) : 1;
 
-        if (p.spin !== 0) {
-          p.angle += p.spin * dt;
+      if (p.spin !== 0) {
+        p.angle += p.spin * dt;
+      }
+      if (p.billboard) {
+        p.mesh.quaternion.copy(camera.quaternion);
+        if (p.angle !== 0) {
+          p.mesh.rotateZ(p.angle);
         }
-        if (p.billboard) {
-          p.mesh.quaternion.copy(camera.quaternion);
-          if (p.angle !== 0) {
-            p.mesh.rotateZ(p.angle);
-          }
-        } else if (p.spin !== 0) {
-          p.mesh.rotation.set(0, 0, p.angle);
-        }
+      } else if (p.spin !== 0) {
+        p.mesh.rotation.set(0, 0, p.angle);
       }
     }
 
-    // 2. Update pooled shockwave rings (skipped when pool is completely idle)
-    if (this.activeRingCount > 0) {
-      for (const r of this.rings) {
-        if (!r.active) continue;
-        r.age += dt;
-        if (r.age >= r.ttl) {
-          r.active = false;
-          r.mesh.visible = false;
-          this.activeRingCount = Math.max(0, this.activeRingCount - 1);
-          continue;
+    // 2. Update only active pooled shockwave rings (O(active) via swap-remove)
+    const activeRings = this.activeRings;
+    for (let i = activeRings.length - 1; i >= 0; i--) {
+      const r = activeRings[i];
+      r.age += dt;
+      if (r.age >= r.ttl) {
+        r.active = false;
+        r.mesh.visible = false;
+        const lastIdx = activeRings.length - 1;
+        if (i !== lastIdx) {
+          activeRings[i] = activeRings[lastIdx];
         }
-        const t = r.age / r.ttl;
-        const eased = 1 - Math.pow(1 - t, 2);
-        const radius = THREE.MathUtils.lerp(r.startRadius, r.endRadius, eased);
-        r.mesh.scale.setScalar(radius);
-        r.material.opacity = r.baseOpacity * (1 - t);
+        activeRings.pop();
+        this.activeRingCount = activeRings.length;
+        continue;
       }
+      const t = r.age / r.ttl;
+      const eased = 1 - Math.pow(1 - t, 2);
+      const radius = THREE.MathUtils.lerp(r.startRadius, r.endRadius, eased);
+      r.mesh.scale.setScalar(radius);
+      r.material.opacity = r.baseOpacity * (1 - t);
     }
 
     // 3. Elastic pop-in & smooth fade in last 3s of Floor Stickers
@@ -1564,8 +1581,9 @@ export class PixelVfxSystem implements VfxEmitterApi {
         this.lastMicroKind = this.activeMicroKind;
         this.lastMicroFrame = frameIdx;
         if (this.microSpriteMat.map !== tex || isPixelTextureDisposed(this.microSpriteMat.map)) {
+          const hadMap = this.microSpriteMat.map !== null;
           this.microSpriteMat.map = tex;
-          this.microSpriteMat.needsUpdate = true;
+          if (!hadMap) this.microSpriteMat.needsUpdate = true;
         }
       }
 
@@ -1593,6 +1611,7 @@ export class PixelVfxSystem implements VfxEmitterApi {
       p.material.dispose();
     }
     this.particles.length = 0;
+    this.activeParticles.length = 0;
     this.activeParticleCount = 0;
     this.particleCursor = 0;
 
@@ -1600,6 +1619,7 @@ export class PixelVfxSystem implements VfxEmitterApi {
       r.material.dispose();
     }
     this.rings.length = 0;
+    this.activeRings.length = 0;
     this.activeRingCount = 0;
     this.ringCursor = 0;
     this.lastMicroKind = null;

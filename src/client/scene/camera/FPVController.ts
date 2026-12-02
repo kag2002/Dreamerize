@@ -71,6 +71,11 @@ export class FPVController {
   public readonly minFov: number;
   public readonly maxFov: number;
 
+  // User-tunable runtime multipliers (driven by Viewer Settings)
+  private speedScale: number = 1.0;
+  private sensitivityScale: number = 1.0;
+  private invertY: boolean = false;
+
   // Integration hooks for CameraController
   public onLookInput?: (
     deltaX: number,
@@ -363,6 +368,32 @@ export class FPVController {
     if (inputs.sprint !== undefined) this.isSprinting = inputs.sprint;
   }
 
+  public setSpeedScale(scale: number): void {
+    if (!Number.isFinite(scale)) return;
+    this.speedScale = Math.max(0.25, Math.min(3.0, scale));
+  }
+
+  public getSpeedScale(): number {
+    return this.speedScale;
+  }
+
+  public setSensitivityScale(scale: number): void {
+    if (!Number.isFinite(scale)) return;
+    this.sensitivityScale = Math.max(0.25, Math.min(3.0, scale));
+  }
+
+  public getSensitivityScale(): number {
+    return this.sensitivityScale;
+  }
+
+  public setInvertY(invert: boolean): void {
+    this.invertY = Boolean(invert);
+  }
+
+  public isInvertY(): boolean {
+    return this.invertY;
+  }
+
   private emitLookDelta(
     deltaX: number,
     deltaY: number,
@@ -371,11 +402,13 @@ export class FPVController {
   ): void {
     if (deltaX === 0 && deltaY === 0) return;
     this.onManualLookStart?.();
-    if (this.onLookInput && this.onLookInput(deltaX, deltaY, source, sensitivity)) {
+    const effSens = sensitivity * this.sensitivityScale;
+    const effDy = this.invertY ? -deltaY : deltaY;
+    if (this.onLookInput && this.onLookInput(deltaX, effDy, source, effSens)) {
       return;
     }
-    this.yaw -= deltaX * sensitivity;
-    this.pitch -= deltaY * sensitivity;
+    this.yaw -= deltaX * effSens;
+    this.pitch -= effDy * effSens;
     this.pitch = Math.max(this.minPitch, Math.min(this.maxPitch, this.pitch));
     this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
   }
@@ -384,8 +417,10 @@ export class FPVController {
    * Programmatic mouse delta helper.
    */
   public applyMouseDelta(movementX: number, movementY: number): void {
-    this.yaw -= movementX * this.mouseSensitivity;
-    this.pitch -= movementY * this.mouseSensitivity;
+    const effSens = this.mouseSensitivity * this.sensitivityScale;
+    const effDy = this.invertY ? -movementY : movementY;
+    this.yaw -= movementX * effSens;
+    this.pitch -= effDy * effSens;
     this.pitch = Math.max(this.minPitch, Math.min(this.maxPitch, this.pitch));
     this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
   }
@@ -394,8 +429,10 @@ export class FPVController {
    * Programmatic drag delta helper (unbounded 360° yaw).
    */
   public applyDragDelta(deltaX: number, deltaY: number): void {
-    this.yaw -= deltaX * this.dragSensitivity;
-    this.pitch -= deltaY * this.dragSensitivity;
+    const effSens = this.dragSensitivity * this.sensitivityScale;
+    const effDy = this.invertY ? -deltaY : deltaY;
+    this.yaw -= deltaX * effSens;
+    this.pitch -= effDy * effSens;
     this.pitch = Math.max(this.minPitch, Math.min(this.maxPitch, this.pitch));
     this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
   }
@@ -429,8 +466,10 @@ export class FPVController {
    * Programmatic touch swipe look helper.
    */
   public applyTouchSwipe(deltaX: number, deltaY: number): void {
-    this.yaw -= deltaX * this.touchLookSensitivity;
-    this.pitch -= deltaY * this.touchLookSensitivity;
+    const effSens = this.touchLookSensitivity * this.sensitivityScale;
+    const effDy = this.invertY ? -deltaY : deltaY;
+    this.yaw -= deltaX * effSens;
+    this.pitch -= effDy * effSens;
     this.pitch = Math.max(this.minPitch, Math.min(this.maxPitch, this.pitch));
     this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
   }
@@ -976,7 +1015,7 @@ export class FPVController {
     // 0. Smooth Q/E keyboard 360° yaw rotation & FOV zoom
     const yawInput = (this.yawLeft ? 1 : 0) - (this.yawRight ? 1 : 0);
     if (yawInput !== 0) {
-      this.yaw += yawInput * this.keyYawSpeed * dt;
+      this.yaw += yawInput * this.keyYawSpeed * this.sensitivityScale * dt;
     }
     this.updateFov(dt);
 
@@ -1013,7 +1052,7 @@ export class FPVController {
     const moveDirZ = worldForwardZ * inputForward + worldRightZ * inputRight;
 
     // 3. Damped Kinematic Motion Model with progressive long-hold acceleration
-    const baseMaxSpeed = this.isSprinting ? this.sprintSpeed : this.walkSpeed;
+    const baseMaxSpeed = (this.isSprinting ? this.sprintSpeed : this.walkSpeed) * this.speedScale;
 
     if (inputMagnitude > 0.05) {
       this.elevatedPerchY = null;
@@ -1115,7 +1154,7 @@ export class FPVController {
         0,
         Math.min(
           this.maxElevationOffset,
-          this.elevationOffset + verticalDir * this.verticalSpeed * vBoost * dt
+          this.elevationOffset + verticalDir * this.verticalSpeed * this.speedScale * vBoost * dt
         )
       );
     } else {

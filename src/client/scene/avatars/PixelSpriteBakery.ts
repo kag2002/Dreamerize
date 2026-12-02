@@ -127,7 +127,7 @@ export function isPixelTextureDisposed(tex: THREE.Texture | null | undefined): b
   return !tex || disposedTextures.has(tex);
 }
 
-const avatarTextureCache = new LruCache<string, THREE.CanvasTexture>(768, disposeTrackedTexture);
+const avatarTextureCache = new LruCache<string, THREE.CanvasTexture>(1536, disposeTrackedTexture);
 const stickerTextureCache = new LruCache<StickerId, THREE.CanvasTexture>(48, disposeTrackedTexture);
 const microEventTextureCache = new LruCache<string, THREE.CanvasTexture>(24, disposeTrackedTexture);
 const previewUrlCache = new LruCache<string, string>(768);

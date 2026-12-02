@@ -7,14 +7,16 @@ export function errorHandler(
   _next: NextFunction
 ): void {
   const status = err.status || err.statusCode || 500;
-  const message = err.message || 'Internal Server Error';
+  const isProd = process.env.NODE_ENV === 'production';
+  const message =
+    isProd && status >= 500 ? 'Internal Server Error' : err.message || 'Internal Server Error';
 
   if (process.env.NODE_ENV !== 'test') {
     console.error('[ServerError]', err);
   }
 
   res.status(status).json({
-    error: err.name || 'InternalServerError',
+    error: status >= 500 && isProd ? 'InternalServerError' : err.name || 'InternalServerError',
     message
   });
 }

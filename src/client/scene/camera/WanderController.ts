@@ -75,6 +75,7 @@ export class WanderController {
   private altitudeOffset: number = 0;
   private cinematicMode: boolean = false;
   private cinematicLateralPhase: number = 0;
+  private speedScale: number = 1.0;
 
   constructor(
     camera: THREE.PerspectiveCamera,
@@ -103,7 +104,23 @@ export class WanderController {
   }
 
   private getEffectiveCruiseSpeed(): number {
-    return this.cinematicMode ? this.cruiseSpeed * 0.55 : this.cruiseSpeed;
+    const base = this.cinematicMode ? this.cruiseSpeed * 0.55 : this.cruiseSpeed;
+    return base * this.speedScale;
+  }
+
+  public setSpeedScale(scale: number): void {
+    if (!Number.isFinite(scale)) return;
+    this.speedScale = Math.max(0.25, Math.min(3.0, scale));
+    const speed = Math.hypot(this.velocity.x, this.velocity.z);
+    const targetSpeed = this.getEffectiveCruiseSpeed();
+    if (speed > 0.001) {
+      this.velocity.x = (this.velocity.x / speed) * targetSpeed;
+      this.velocity.z = (this.velocity.z / speed) * targetSpeed;
+    }
+  }
+
+  public getSpeedScale(): number {
+    return this.speedScale;
   }
 
   public setCinematicMode(enabled: boolean): void {

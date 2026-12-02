@@ -774,6 +774,7 @@ export const ClientMessageSchema = z.discriminatedUnion('type', [
     type: z.literal('send_emote'),
     emoteId: EmoteIdSchema,
     magnified: z.boolean().optional(),
+    sourceId: z.string().max(64).optional(),
   }),
   z.object({
     type: z.literal('decline_contagion'),
@@ -834,6 +835,14 @@ export const ClientMessageSchema = z.discriminatedUnion('type', [
     studying: z.boolean(),
   }),
   z.object({
+    type: z.literal('boop_report'),
+    partnerId: z.string().trim().min(1).max(64),
+  }),
+  z.object({
+    type: z.literal('claim_micro_event'),
+    eventId: z.string().trim().min(1).max(64),
+  }),
+  z.object({
     type: z.literal('bot_control'),
     action: z.enum(['spawn', 'clear', 'domino', 'combo', 'study']),
     count: z.number().int().min(1).max(12).optional(),
@@ -846,6 +855,29 @@ export const ClientMessageSchema = z.discriminatedUnion('type', [
 
 export type ClientMessage = z.infer<typeof ClientMessageSchema>;
 
+export type CompactMoveTuple = [
+  id: string,
+  x: number,
+  y: number,
+  z: number,
+  vx: number,
+  vz: number,
+  facing: -1 | 1,
+  animState: AvatarAnimState,
+];
+
+export interface RoomMetaPatch {
+  silentMode: boolean;
+  roleSwapMode: boolean;
+  magnifyEmotes: boolean;
+  votingZone: VotingZoneState;
+  vibeMetrics: VibeMetrics;
+  stickers: FloorSticker[];
+  microEvent: ActiveMicroEvent | null;
+  combineOffers: CombineOffer[];
+  studyHub?: [number, number, number] | null;
+}
+
 export type ServerMessage =
   | {
       type: 'joined_room';
@@ -856,6 +888,15 @@ export type ServerMessage =
       type: 'room_snapshot';
       snapshot: RoomStateSnapshot;
       events: RoomEvent[];
+    }
+  | {
+      type: 'room_delta';
+      serverTime: number;
+      moved?: CompactMoveTuple[];
+      upsert?: SpiritPlayerState[];
+      removed?: string[];
+      roomPatch?: RoomMetaPatch;
+      events?: RoomEvent[];
     }
   | {
       type: 'public_rooms';

@@ -151,6 +151,33 @@ export function computeStudyAuraPower(studierCount: number): number {
   return Math.min(2.4, 0.35 + 0.3 * (studierCount - 1));
 }
 
+function reflectBounce(val: number, minV: number, maxV: number): number {
+  const span = maxV - minV;
+  if (span <= 0) return minV;
+  const period = 2 * span;
+  let m = (val - minV) % period;
+  if (m < 0) m += period;
+  return m <= span ? minV + m : maxV - (m - span);
+}
+
+/**
+ * Computes the deterministic bouncing position of a micro-event inside [-18, 18]
+ * in O(1), matching the Go thin server's EvalMicroEventPos so clients can animate
+ * micro-events at 60 FPS without server physics ticks.
+ */
+export function evaluateMicroEventPos(
+  ev: ActiveMicroEvent,
+  nowMs: number,
+): [number, number, number] {
+  const dtSec = (nowMs - ev.startedAt) / 1000;
+  if (!Number.isFinite(dtSec) || dtSec <= 0) {
+    return [ev.pos[0], ev.pos[1], ev.pos[2]];
+  }
+  const x = reflectBounce(ev.pos[0] + ev.vel[0] * dtSec, -18, 18);
+  const z = reflectBounce(ev.pos[2] + ev.vel[1] * dtSec, -18, 18);
+  return [x, ev.pos[1], z];
+}
+
 export class RoomSimulation {
   public readonly roomCode: string;
   public readonly spaceSlug: string;
@@ -756,8 +783,13 @@ export class RoomSimulation {
     for (let i = 0; i < safeCount; i++) {
       const idx = existingBotCount + i;
       const charSpec = PIXEL_CHARACTERS[idx % PIXEL_CHARACTERS.length];
-      const angle = (i / safeCount) * Math.PI * 2 + (idx % 3) * 0.25;
-      const radius = 3.0;
+      const useSpiral = existingBotCount + safeCount > 12;
+      const angle = useSpiral
+        ? idx * 2.39996
+        : (i / safeCount) * Math.PI * 2 + (idx % 3) * 0.25;
+      const radius = useSpiral
+        ? Math.min(55, Math.max(3.0, 2.2 * Math.sqrt(idx + 1)))
+        : 3.0;
       const pos: [number, number, number] = [
         this.spawnCenter[0] + Math.cos(angle) * radius,
         this.spawnCenter[1],
@@ -1010,6 +1042,8 @@ export class RoomSimulation {
 
   private stepBots(dtSec: number, nowMs: number): void {
     if (dtSec <= 0) return;
+    const totalPlayers = this.players.size;
+    const crowdSpread = totalPlayers > 16 ? Math.min(55, Math.max(8.5, 2.4 * Math.sqrt(totalPlayers))) : 0;
 
     for (const player of this.players.values()) {
       if (!player.isBot || player.studying) continue;
@@ -1030,7 +1064,10 @@ export class RoomSimulation {
       } else if (nowMs >= meta.nextDecisionAt) {
         this.seqCounter += 1;
         const angle = (this.seqCounter * 2.13 + player.joinedAt * 0.01) % (Math.PI * 2);
-        const radius = 2.5 + (this.seqCounter % 7);
+        const radius =
+          crowdSpread > 0
+            ? 2.5 + ((this.seqCounter * 7.31) % crowdSpread)
+            : 2.5 + (this.seqCounter % 7);
         meta.targetX = this.spawnCenter[0] + Math.cos(angle) * radius;
         meta.targetZ = this.spawnCenter[2] + Math.sin(angle) * radius;
         meta.nextDecisionAt = nowMs + 1800 + (this.seqCounter % 4) * 600;
@@ -1110,23 +1147,31 @@ export class RoomSimulation {
       bucket.push(player);
     }
 
+    const maxNeighborsPerPlayer = 6;
+    const maxBoopEventsPerTick = 12;
+    let boopEventsThisTick = 0;
+
     for (const a of this.players.values()) {
       if (a.studying) continue;
       const cx = Math.floor(a.pos[0] / SPATIAL_GRID_CELL_SIZE);
       const cz = Math.floor(a.pos[2] / SPATIAL_GRID_CELL_SIZE);
+      let resolvedForA = 0;
 
-      for (let ox = -1; ox <= 1; ox++) {
-        for (let oz = -1; oz <= 1; oz++) {
+      for (let ox = -1; ox <= 1 && resolvedForA < maxNeighborsPerPlayer; ox++) {
+        for (let oz = -1; oz <= 1 && resolvedForA < maxNeighborsPerPlayer; oz++) {
           const neighbors = grid.get(this.cellKey(cx + ox, cz + oz));
           if (!neighbors || neighbors.length === 0) continue;
 
           for (const b of neighbors) {
+            if (resolvedForA >= maxNeighborsPerPlayer) break;
             if (a.id >= b.id) continue;
 
             const dx = b.pos[0] - a.pos[0];
             const dz = b.pos[2] - a.pos[2];
-            const dist = Math.hypot(dx, dz);
-            if (dist >= minDist) continue;
+            const distSq = dx * dx + dz * dz;
+            if (distSq >= minDist * minDist) continue;
+            const dist = Math.sqrt(distSq);
+            resolvedForA += 1;
 
             const nx = dist > 1e-5 ? dx / dist : 1;
             const nz = dist > 1e-5 ? dz / dist : 0;
@@ -1174,20 +1219,23 @@ export class RoomSimulation {
               this.vibeMetrics.totalBoops += 1;
               this.bumpVibe(2);
 
-              events.push({
-                type: 'boop',
-                playerAId: a.id,
-                playerBId: b.id,
-                pos: [(a.pos[0] + b.pos[0]) * 0.5, a.pos[1], (a.pos[2] + b.pos[2]) * 0.5],
-                timestamp: nowMs,
-              });
+              if (boopEventsThisTick < maxBoopEventsPerTick || !a.isBot || !b.isBot) {
+                boopEventsThisTick += 1;
+                events.push({
+                  type: 'boop',
+                  playerAId: a.id,
+                  playerBId: b.id,
+                  pos: [(a.pos[0] + b.pos[0]) * 0.5, a.pos[1], (a.pos[2] + b.pos[2]) * 0.5],
+                  timestamp: nowMs,
+                });
+              }
             }
           }
         }
       }
     }
 
-    if (this.pairCooldowns.size > 64) {
+    if (this.pairCooldowns.size > 512) {
       for (const [k, exp] of this.pairCooldowns) {
         if (exp <= nowMs) this.pairCooldowns.delete(k);
       }

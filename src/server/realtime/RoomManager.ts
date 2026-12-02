@@ -10,12 +10,14 @@ import {
 export const MAX_PLAYERS_PER_ROOM = 32;
 export const CHAT_RATE_LIMIT_MS = 500;
 export const HEARTBEAT_INTERVAL_MS = 500;
+export const MAX_SOCKET_BUFFERED_BYTES = 256 * 1024;
 
 const CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 const CODE_DIGITS = '23456789';
 
 export interface RealtimeSocket {
   readyState: number;
+  bufferedAmount?: number;
   send(data: string): void;
 }
 
@@ -291,6 +293,10 @@ export class RoomManager implements IRoomRegistry {
         room.sim.setStudying(clientId, msg.studying, nowMs);
         room.dirty = true;
         break;
+      case 'boop_report':
+      case 'claim_micro_event':
+        // Handled natively in Go roomd; legacy Node RoomSimulation already runs physics on tickAll.
+        break;
       case 'bot_control':
         if (msg.action === 'spawn') {
           room.sim.spawnBots(msg.count ?? 5, nowMs);
@@ -323,18 +329,25 @@ export class RoomManager implements IRoomRegistry {
         room.pendingEvents.push(...stepEvents);
       }
 
+      const playerCount = room.sim.players.size;
+      const minBroadcastGapMs =
+        playerCount > 150 ? 200 : playerCount > 40 ? 100 : 0;
+      const sinceLastBroadcast = nowMs - room.lastBroadcastAt;
+
       let shouldBroadcast =
         room.dirty ||
         room.pendingEvents.length > 0 ||
-        room.sim.microEvent !== null ||
-        room.sim.studyHub !== null ||
-        nowMs - room.lastBroadcastAt >= HEARTBEAT_INTERVAL_MS;
+        sinceLastBroadcast >= HEARTBEAT_INTERVAL_MS;
 
-      if (!shouldBroadcast) {
-        for (const p of room.sim.players.values()) {
-          if (p.isBot) {
-            shouldBroadcast = true;
-            break;
+      if (!shouldBroadcast && sinceLastBroadcast >= minBroadcastGapMs) {
+        if (room.sim.microEvent !== null || room.sim.studyHub !== null) {
+          shouldBroadcast = true;
+        } else {
+          for (const p of room.sim.players.values()) {
+            if (p.isBot) {
+              shouldBroadcast = true;
+              break;
+            }
           }
         }
       }
@@ -342,14 +355,17 @@ export class RoomManager implements IRoomRegistry {
       if (!shouldBroadcast) continue;
 
       const events = room.pendingEvents.splice(0);
-      let hasOpenClient = false;
+      let hasReadyClient = false;
       for (const session of room.clients.values()) {
-        if (session.socket.readyState === 1) {
-          hasOpenClient = true;
+        if (
+          session.socket.readyState === 1 &&
+          (session.socket.bufferedAmount ?? 0) <= MAX_SOCKET_BUFFERED_BYTES
+        ) {
+          hasReadyClient = true;
           break;
         }
       }
-      if (hasOpenClient) {
+      if (hasReadyClient) {
         const payload = JSON.stringify({
           type: 'room_snapshot',
           snapshot: room.sim.getSnapshot(nowMs),
@@ -357,7 +373,10 @@ export class RoomManager implements IRoomRegistry {
         } satisfies ServerMessage);
 
         for (const session of room.clients.values()) {
-          if (session.socket.readyState === 1) {
+          if (
+            session.socket.readyState === 1 &&
+            (session.socket.bufferedAmount ?? 0) <= MAX_SOCKET_BUFFERED_BYTES
+          ) {
             session.socket.send(payload);
           }
         }

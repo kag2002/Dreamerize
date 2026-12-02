@@ -25,6 +25,20 @@ function isContainedPath(baseDir: string, targetPath: string): boolean {
   return normalizedTarget.startsWith(normalizedBase + path.sep);
 }
 
+function hasValidAssetSignature(ext: string, buf: Buffer): boolean {
+  if (ext === 'glb') {
+    // glTF 2.0 binary magic header: 'glTF' (0x67 0x6c 0x54 0x46)
+    return buf.length >= 12 && buf[0] === 0x67 && buf[1] === 0x6c && buf[2] === 0x54 && buf[3] === 0x46;
+  }
+  if (ext === 'ply') {
+    return buf.length >= 4 && buf.subarray(0, 3).toString('ascii') === 'ply';
+  }
+  if (ext === 'splat') {
+    return buf.length >= 32 && buf.length % 32 === 0;
+  }
+  return false;
+}
+
 // POST /api/spaces/assets (Creator only — upload .splat / .ply / .glb binary asset)
 router.post(
   '/assets',
@@ -34,46 +48,58 @@ router.post(
     type: ['application/octet-stream', 'model/gltf-binary', 'application/x-ply'],
     limit: '50mb'
   }),
-  (req: Request, res: Response): void => {
-    const rawFilename =
-      (typeof req.query.filename === 'string' ? req.query.filename : undefined) ||
-      (typeof req.headers['x-filename'] === 'string' ? req.headers['x-filename'] : undefined) ||
-      '';
+  async (req: Request, res: Response, next): Promise<void> => {
+    try {
+      const rawFilename =
+        (typeof req.query.filename === 'string' ? req.query.filename : undefined) ||
+        (typeof req.headers['x-filename'] === 'string' ? req.headers['x-filename'] : undefined) ||
+        '';
 
-    const baseName = path.basename(rawFilename.trim());
-    const ext = path.extname(baseName).toLowerCase().replace(/^\./, '');
-    if (!ALLOWED_ASSET_EXTENSIONS.has(ext)) {
-      res.status(400).json({
-        error: 'BadRequest',
-        message: 'Unsupported file extension. Only .splat, .ply, and .glb are permitted.'
+      const baseName = path.basename(rawFilename.trim());
+      const ext = path.extname(baseName).toLowerCase().replace(/^\./, '');
+      if (!ALLOWED_ASSET_EXTENSIONS.has(ext)) {
+        res.status(400).json({
+          error: 'BadRequest',
+          message: 'Unsupported file extension. Only .splat, .ply, and .glb are permitted.'
+        });
+        return;
+      }
+
+      if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
+        res.status(400).json({
+          error: 'BadRequest',
+          message: 'Non-empty binary payload is required.'
+        });
+        return;
+      }
+
+      if (!hasValidAssetSignature(ext, req.body)) {
+        res.status(400).json({
+          error: 'BadRequest',
+          message: `Uploaded payload does not match valid .${ext} binary signature.`
+        });
+        return;
+      }
+
+      const safeName = `${crypto.randomUUID()}.${ext}`;
+      await fs.promises.mkdir(ASSETS_UPLOAD_DIR, { recursive: true });
+      const targetPath = path.resolve(ASSETS_UPLOAD_DIR, safeName);
+      if (!isContainedPath(ASSETS_UPLOAD_DIR, targetPath)) {
+        res.status(400).json({ error: 'BadRequest', message: 'Invalid target asset path' });
+        return;
+      }
+
+      await fs.promises.writeFile(targetPath, req.body);
+
+      res.status(201).json({
+        success: true,
+        assetUrl: `/api/spaces/assets/${safeName}`,
+        assetFormat: ext,
+        bytes: req.body.length
       });
-      return;
+    } catch (err) {
+      next(err);
     }
-
-    if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
-      res.status(400).json({
-        error: 'BadRequest',
-        message: 'Non-empty binary payload is required.'
-      });
-      return;
-    }
-
-    const safeName = `${crypto.randomUUID()}.${ext}`;
-    fs.mkdirSync(ASSETS_UPLOAD_DIR, { recursive: true });
-    const targetPath = path.resolve(ASSETS_UPLOAD_DIR, safeName);
-    if (!isContainedPath(ASSETS_UPLOAD_DIR, targetPath)) {
-      res.status(400).json({ error: 'BadRequest', message: 'Invalid target asset path' });
-      return;
-    }
-
-    fs.writeFileSync(targetPath, req.body);
-
-    res.status(201).json({
-      success: true,
-      assetUrl: `/api/spaces/assets/${safeName}`,
-      assetFormat: ext,
-      bytes: req.body.length
-    });
   }
 );
 

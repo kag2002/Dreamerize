@@ -2399,7 +2399,7 @@ export function createPixelContactSheetDataUrl(): string {
 
   ctx.fillStyle = '#f8fafc';
   ctx.font = 'bold 26px monospace';
-  ctx.fillText(`DREAMERIZE 48x48 PIXEL CHARACTERS (${PIXEL_CHARACTERS.length}) (idle0 + action1)`, 24, 44);
+  ctx.fillText(`DREAMERIZE 64x64 HD PIXEL CHARACTERS (${PIXEL_CHARACTERS.length}) (idle0 + action1)`, 24, 44);
 
   const spriteCanvas = makePixelCanvas(CANVAS_SIZE);
   if (spriteCanvas) {

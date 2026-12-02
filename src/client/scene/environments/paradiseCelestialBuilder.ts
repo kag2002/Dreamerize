@@ -1,10 +1,14 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
-  createAngelAuraMaterial,
   createFountainWaterJetMaterial,
+  createPhotorealCloudPuffMaterial,
   createYourNameShootingStarsMaterial
 } from '../shaders/paradiseShader';
+import {
+  AngelInstanceEntry,
+  buildLifelikePrayingAngelCircle
+} from './paradiseAngelBuilder';
 
 function pseudoRand(seed: number): number {
   const v = Math.sin(seed * 12.9898 + 78.233) * 43758.5453;
@@ -38,16 +42,10 @@ function mergeParts(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
 
 export interface ParadiseCelestialHandles {
   shootingStarsMat: THREE.ShaderMaterial;
-  angelAuraMat: THREE.ShaderMaterial;
+  photorealCloudMat: THREE.ShaderMaterial;
   fountainJetMat: THREE.ShaderMaterial;
   haloRingMat: THREE.MeshBasicMaterial;
-  angelEntries: Array<{
-    group: THREE.Group;
-    leftWing: THREE.Group;
-    rightWing: THREE.Group;
-    baseY: number;
-    phase: number;
-  }>;
+  angelEntries: AngelInstanceEntry[];
   floatingCrystals: THREE.InstancedMesh;
   floatingCrystalData: Array<{
     x: number;
@@ -87,78 +85,70 @@ export function buildParadiseCelestialUpgrades(
   const tmpEuler = new THREE.Euler(0, 0, 0, 'YXZ');
 
   // =========================================================================
-  // 1. FULL CLOUD FLOOR CUSHIONS & CUMULUS SANCTUARY BANKS (nền đất full mây)
+  // 1. PHOTOREALISTIC VOLUMETRIC FBM CUMULUS CLOUD DECK & CATHEDRAL BANKS
+  //    (True cauliflower ridges, Beer-Lambert self-shadowing, Henyey-Greenstein silver-lining!)
   // =========================================================================
-  const puffParts: THREE.BufferGeometry[] = [];
-  const puffLobes = [
-    { x: 0, y: 0.12, z: 0, r: 1.0 },
-    { x: -0.72, y: -0.08, z: 0.24, r: 0.74 },
-    { x: 0.76, y: -0.06, z: -0.20, r: 0.76 },
-    { x: 0.14, y: 0.44, z: 0.12, r: 0.62 },
-    { x: -0.22, y: -0.10, z: -0.62, r: 0.66 }
-  ];
-  for (const lobe of puffLobes) {
-    const s = new THREE.SphereGeometry(lobe.r, 12, 9);
-    s.scale(1.36, 0.56, 1.28);
-    s.translate(lobe.x, lobe.y, lobe.z);
-    puffParts.push(normalizeForMerge(s));
-  }
-  const cloudPuffGeo = mergeParts(puffParts);
+  void cloudBillowMat;
+  const photorealCloudMat = createPhotorealCloudPuffMaterial([38, 44, -90], '#f7d6b5');
+  extraMaterials.push(photorealCloudMat);
 
-  const floorCloudCount = 190;
-  const floorClouds = new THREE.InstancedMesh(cloudPuffGeo, cloudBillowMat, floorCloudCount);
-  floorClouds.name = 'HeavenCloudFloorCushions';
+  const puffQuadGeo = new THREE.PlaneGeometry(1.0, 1.0, 1, 1);
+  const floorCloudCount = 360;
+  const cloudSeeds = new Float32Array(floorCloudCount);
+  const floorClouds = new THREE.InstancedMesh(puffQuadGeo, photorealCloudMat, floorCloudCount);
+  floorClouds.name = 'PhotorealCumulusDeck';
+  floorClouds.frustumCulled = false;
   const cCol = new THREE.Color();
 
   for (let i = 0; i < floorCloudCount; i++) {
     const r1 = pseudoRand(i * 4.31 + 1.7);
     const r2 = pseudoRand(i * 7.19 + 3.1);
     const r3 = pseudoRand(i * 11.43 + 5.9);
-    let ang = (i / floorCloudCount) * Math.PI * 2 + (r1 - 0.5) * 0.18;
+    cloudSeeds[i] = r1 * 17.3 + r2 * 9.1;
+    let ang = (i / floorCloudCount) * Math.PI * 2 + (r1 - 0.5) * 0.22;
     let dist: number;
+    let sx: number;
     let sy: number;
-    let sxz: number;
-    let yOff: number;
+    let py: number;
 
-    if (i < 96) {
-      // Soft walkable cloud mounds blanketing the plaza outside the central fountain basin (r = 10..38m)
-      dist = 10.2 + r2 * 28.5;
-      // Keep direct spawn corridor (x ~ 0, z in [11..24]) gently lower so sightline to fountain stays wide open
+    if (i < 110) {
+      // Crisp low-profile sunlit cumulus cloud mounds around the plaza perimeter (kept strictly low near spawn so camera is NEVER inside fog!)
+      dist = 14.5 + r2 * 28.0;
       const px = Math.cos(ang) * dist;
       const pz = 2.0 + Math.sin(ang) * dist;
-      const inSpawnLane = Math.abs(px) < 4.5 && pz > 10.0 && pz < 26.0;
-      sxz = inSpawnLane ? 2.4 + r3 * 1.6 : 3.2 + r3 * 3.8;
-      sy = inSpawnLane ? 0.55 + r1 * 0.35 : 0.95 + r1 * 1.15;
-      yOff = inSpawnLane ? -0.42 : -0.35;
-    } else if (i < 154) {
-      // Towering billowy cumulus cloud ramparts encircling the outer sanctuary edge (r = 35..54m)
-      dist = 35.0 + r2 * 19.0;
-      sxz = 6.4 + r3 * 6.8;
-      sy = 2.8 + r1 * 4.2;
-      yOff = 0.6 + r1 * 2.2;
+      const inSpawnLane = Math.abs(px) < 9.5 && pz > 8.0 && pz < 34.0;
+      sx = inSpawnLane ? 4.8 + r3 * 2.5 : 8.5 + r3 * 6.5;
+      sy = inSpawnLane ? 1.4 + r1 * 0.6 : 2.8 + r1 * 2.2;
+      py = getHeight(px, pz) + (inSpawnLane ? -0.85 : -0.15 + r1 * 0.75);
+    } else if (i < 245) {
+      // Dramatic sunlit billowing cumulus ramparts ringing the floating sanctuary (r = 46..118m)
+      ang = ((i - 110) / 135) * Math.PI * 2 + (r1 - 0.5) * 0.16;
+      dist = 46.0 + r2 * 72.0;
+      sx = 22.0 + r3 * 26.0;
+      sy = 14.0 + r1 * 18.0;
+      py = -3.5 + r1 * 13.0;
     } else {
-      // Majestic distant backlit heaven cloud pillars framing the golden/violet sky (r = 65..115m)
-      ang = ((i - 154) / 36) * Math.PI * 2 + (r1 - 0.5) * 0.15;
-      dist = 68.0 + r2 * 48.0;
-      sxz = 14.0 + r3 * 14.0;
-      sy = 8.5 + r1 * 11.0;
-      yOff = 5.5 + r1 * 10.5;
+      // Towering photographic cathedral cumulus cloud towers framing the sky & 10x angel circle (r = 128..235m)
+      ang = ((i - 245) / 115) * Math.PI * 2 + (r1 - 0.5) * 0.14;
+      dist = 128.0 + r2 * 108.0;
+      sx = 48.0 + r3 * 46.0;
+      sy = 34.0 + r1 * 38.0;
+      py = 10.0 + r1 * 32.0;
     }
 
     const px = Math.cos(ang) * dist;
     const pz = 2.0 + Math.sin(ang) * dist;
-    const baseH = dist < 41.0 ? getHeight(px, pz) : -1.5;
-    tmpPos.set(px, baseH + yOff, pz);
-    tmpEuler.set(0, r1 * Math.PI * 2, 0);
-    tmpQuat.setFromEuler(tmpEuler);
-    tmpScale.set(sxz, sy, sxz * (0.82 + r3 * 0.32));
+    tmpPos.set(px, py, pz);
+    tmpQuat.identity();
+    tmpScale.set(sx, sy, 1.0);
     tmpMat.compose(tmpPos, tmpQuat, tmpScale);
     floorClouds.setMatrixAt(i, tmpMat);
 
-    // Sunlit ivory-white with delicate lavender-gold heavenly tint
-    cCol.setRGB(0.95 + r1 * 0.05, 0.93 + r2 * 0.06, 0.98 + r3 * 0.02);
+    // Subtle atmospheric sunlight variation (warm ivory-gold sunlit tops + pearlescent lavender glow)
+    cCol.setRGB(0.97 + r1 * 0.03, 0.94 + r2 * 0.05, 0.96 + r3 * 0.04);
     floorClouds.setColorAt(i, cCol);
   }
+  puffQuadGeo.setAttribute('aSeed', new THREE.InstancedBufferAttribute(cloudSeeds, 1));
   floorClouds.instanceMatrix.needsUpdate = true;
   if (floorClouds.instanceColor) floorClouds.instanceColor.needsUpdate = true;
   scene.add(floorClouds);
@@ -228,14 +218,17 @@ export function buildParadiseCelestialUpgrades(
   };
 
   const singleCrystalGeo = buildSingleCrystalGeo();
-  const crystalMat = new THREE.MeshStandardMaterial({
-    color: new THREE.Color('#e0f2fe'),
-    emissive: new THREE.Color('#7dd3fc'),
-    emissiveIntensity: 0.48,
-    roughness: 0.12,
-    metalness: 0.25,
+  const crystalMat = new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color('#c8ecff'),
+    emissive: new THREE.Color('#38bdf8'),
+    emissiveIntensity: 0.28,
+    roughness: 0.06,
+    metalness: 0.18,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.04,
+    envMapIntensity: 2.2,
     transparent: true,
-    opacity: 0.88,
+    opacity: 0.76,
     flatShading: true
   });
   extraMaterials.push(crystalMat);
@@ -297,8 +290,8 @@ export function buildParadiseCelestialUpgrades(
     const dist = 10.5 + r2 * 22.0;
     const fx = Math.cos(ang) * dist;
     const fz = 2.0 + Math.sin(ang) * dist;
-    const fy = 3.2 + r1 * 9.5;
-    const sc = 0.45 + r2 * 0.58;
+    const fy = 2.4 + r1 * 5.2;
+    const sc = 0.28 + r2 * 0.34;
     floatingCrystalData.push({
       x: fx,
       y: fy,
@@ -341,9 +334,9 @@ export function buildParadiseCelestialUpgrades(
 
   const sacredHalos: THREE.Mesh[] = [];
   const haloSpecs = [
-    { r: 10.2, tube: 0.08, y: 12.2, tiltX: Math.PI * 0.5, mat: haloRingMat, name: 'FountainCrownHalo' },
-    { r: 22.5, tube: 0.11, y: 17.5, tiltX: Math.PI * 0.5 + 0.14, mat: violetHaloMat, name: 'SanctuaryOuterHalo' },
-    { r: 30.0, tube: 0.13, y: 24.0, tiltX: Math.PI * 0.5 - 0.12, mat: haloRingMat, name: 'SkyCelestialHalo' }
+    { r: 10.2, tube: 0.07, y: 12.6, tiltX: Math.PI * 0.5, mat: haloRingMat, name: 'FountainCrownHalo' },
+    { r: 36.0, tube: 0.12, y: 46.0, tiltX: Math.PI * 0.5 + 0.08, mat: violetHaloMat, name: 'SanctuaryOuterHalo' },
+    { r: 54.0, tube: 0.14, y: 66.0, tiltX: Math.PI * 0.5 - 0.06, mat: haloRingMat, name: 'SkyCelestialHalo' }
   ];
   for (const hs of haloSpecs) {
     const ringGeo = new THREE.TorusGeometry(hs.r, hs.tube, 10, 96);
@@ -593,255 +586,26 @@ export function buildParadiseCelestialUpgrades(
   scene.add(fountainJetsMesh);
 
   // =========================================================================
-  // 5. GRAND CIRCLE OF 12 FLOATING PRAYING ANGELS FACING THE FOUNTAIN
-  //    (hướng mặt vào trung tâm, lơ lửng, hào quang dịu nhẹ, chắp tay trước)
+  // 5. COLOSSAL 10x CIRCLE OF 24 LIFELIKE DAZZLING PRAYING SERAPH ANGELS
+  //    (r = 142..170m, sculpted human anatomy, flowing hair, pleated silk gown,
+  //     3-tier feathered wings, blinding HDR sunburst & radiant halos!)
   // =========================================================================
-  const angelRobeMat = new THREE.MeshStandardMaterial({
-    color: new THREE.Color('#fbfaff'),
-    emissive: new THREE.Color('#e9d5ff'),
-    emissiveIntensity: 0.22,
-    roughness: 0.42,
-    metalness: 0.05
-  });
-  const angelSkinMat = new THREE.MeshStandardMaterial({
-    color: new THREE.Color('#fce8dc'),
-    emissive: new THREE.Color('#fde6d2'),
-    emissiveIntensity: 0.12,
-    roughness: 0.48,
-    metalness: 0.02
-  });
-  const angelHairMat = new THREE.MeshStandardMaterial({
-    color: new THREE.Color('#f3d285'),
-    emissive: new THREE.Color('#fbbf24'),
-    emissiveIntensity: 0.14,
-    roughness: 0.36,
-    metalness: 0.25
-  });
-  const angelWingMat = new THREE.MeshStandardMaterial({
-    color: new THREE.Color('#ffffff'),
-    emissive: new THREE.Color('#bae6fd'),
-    emissiveIntensity: 0.34,
-    roughness: 0.30,
-    metalness: 0.04,
-    side: THREE.DoubleSide
-  });
-  const angelEyeMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#6b5344') });
-  const prayerGlowMat = new THREE.MeshBasicMaterial({
-    color: new THREE.Color('#fef08a'),
-    transparent: true,
-    opacity: 0.65,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false
-  });
-  const angelAuraMat = createAngelAuraMaterial('#fff0d4');
-  extraMaterials.push(angelRobeMat, angelSkinMat, angelHairMat, angelWingMat, angelEyeMat, prayerGlowMat, angelAuraMat);
-
-  // Shared sculpted Angel Body geometry (flowing robe + serene face + clasped praying arms/hands!)
-  const buildAngelRobeGeo = (): THREE.BufferGeometry => {
-    const profile = [
-      new THREE.Vector2(0.0, -1.65),
-      new THREE.Vector2(0.58, -1.55),
-      new THREE.Vector2(0.72, -1.15),
-      new THREE.Vector2(0.56, -0.45),
-      new THREE.Vector2(0.36, 0.22),
-      new THREE.Vector2(0.46, 0.72),
-      new THREE.Vector2(0.28, 1.05),
-      new THREE.Vector2(0.16, 1.15)
-    ];
-    const robe = new THREE.LatheGeometry(profile, 22);
-    // Flowing upper sleeves angled inward toward clasped praying hands in front (+Z = forward toward fountain!)
-    const parts: THREE.BufferGeometry[] = [normalizeForMerge(robe)];
-    for (const side of [-1, 1]) {
-      const upperArm = new THREE.CylinderGeometry(0.11, 0.14, 0.62, 10);
-      upperArm.rotateZ(side * 0.42);
-      upperArm.rotateX(0.48);
-      upperArm.translate(side * 0.38, 0.68, 0.18);
-      parts.push(normalizeForMerge(upperArm));
-
-      const forearm = new THREE.CylinderGeometry(0.095, 0.125, 0.56, 10);
-      forearm.rotateZ(-side * 0.62);
-      forearm.rotateX(0.95);
-      forearm.translate(side * 0.24, 0.56, 0.46);
-      parts.push(normalizeForMerge(forearm));
-    }
-    return mergeParts(parts);
-  };
-
-  const buildAngelSkinAndPrayerHandsGeo = (): THREE.BufferGeometry => {
-    const parts: THREE.BufferGeometry[] = [];
-    // Neck + sculpted ovoid serene angel head tilted gently forward (+Z)
-    const neck = new THREE.CylinderGeometry(0.11, 0.13, 0.22, 10);
-    neck.translate(0, 1.18, 0.02);
-    const head = new THREE.SphereGeometry(0.29, 18, 14);
-    head.scale(0.92, 1.08, 0.96);
-    head.translate(0, 1.44, 0.05);
-    // Clasped praying palms pressed neatly together in front of chest (+Z)
-    const leftPalm = new THREE.BoxGeometry(0.06, 0.22, 0.14);
-    leftPalm.rotateX(-0.28);
-    leftPalm.translate(-0.035, 0.66, 0.64);
-    const rightPalm = new THREE.BoxGeometry(0.06, 0.22, 0.14);
-    rightPalm.rotateX(-0.28);
-    rightPalm.translate(0.035, 0.66, 0.64);
-    parts.push(
-      normalizeForMerge(neck),
-      normalizeForMerge(head),
-      normalizeForMerge(leftPalm),
-      normalizeForMerge(rightPalm)
-    );
-    return mergeParts(parts);
-  };
-
-  const buildAngelHairGeo = (): THREE.BufferGeometry => {
-    const parts: THREE.BufferGeometry[] = [];
-    const crown = new THREE.SphereGeometry(0.31, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.68);
-    crown.translate(0, 1.48, 0.01);
-    const backFlow = new THREE.CylinderGeometry(0.26, 0.34, 0.72, 12);
-    backFlow.rotateX(0.18);
-    backFlow.translate(0, 1.12, -0.14);
-    parts.push(normalizeForMerge(crown), normalizeForMerge(backFlow));
-    return mergeParts(parts);
-  };
-
-  const buildAngelGoldTrimGeo = (): THREE.BufferGeometry => {
-    const parts: THREE.BufferGeometry[] = [];
-    // Waist golden sash belt
-    const belt = new THREE.TorusGeometry(0.37, 0.045, 8, 24);
-    belt.rotateX(Math.PI * 0.5);
-    belt.translate(0, 0.22, 0);
-    // Floating luminous golden Halo hovering cleanly above angel head
-    const halo = new THREE.TorusGeometry(0.42, 0.038, 10, 32);
-    halo.rotateX(Math.PI * 0.5 - 0.14);
-    halo.translate(0, 1.98, -0.02);
-    parts.push(normalizeForMerge(belt), normalizeForMerge(halo));
-    return mergeParts(parts);
-  };
-
-  const buildAngelSereneEyesGeo = (): THREE.BufferGeometry => {
-    // Peaceful closed-eye downward-curved serene prayer eyelids on front of face (+Z)
-    const parts: THREE.BufferGeometry[] = [];
-    for (const side of [-1, 1]) {
-      const lid = new THREE.TorusGeometry(0.052, 0.011, 6, 12, Math.PI);
-      lid.rotateZ(Math.PI); // gentle downward peaceful arc
-      lid.translate(side * 0.105, 1.46, 0.30);
-      parts.push(normalizeForMerge(lid));
-    }
-    const smile = new THREE.TorusGeometry(0.045, 0.009, 6, 10, Math.PI);
-    smile.rotateZ(Math.PI);
-    smile.translate(0, 1.35, 0.305);
-    parts.push(normalizeForMerge(smile));
-    return mergeParts(parts);
-  };
-
-  // Multi-layered sculpted feathered wing geometry (side = +1 right, -1 left)
-  const buildAngelWingGeo = (side: 1 | -1): THREE.BufferGeometry => {
-    const parts: THREE.BufferGeometry[] = [];
-    // Primary upper wing arch (7 sweeping long feathers)
-    for (let f = 0; f < 7; f++) {
-      const t = f / 6;
-      const len = 1.65 - t * 0.45;
-      const w = 0.22 - t * 0.04;
-      const feather = new THREE.SphereGeometry(0.5, 8, 6);
-      feather.scale(len, w, 0.06);
-      feather.translate(side * (len * 0.48), 0, 0);
-      feather.rotateZ(side * (0.48 - t * 0.88));
-      feather.rotateY(-side * (0.28 + t * 0.14));
-      feather.translate(side * (0.18 + t * 0.14), 0.78 - t * 0.42, -0.22 - t * 0.06);
-      parts.push(normalizeForMerge(feather));
-    }
-    // Secondary softer inner feather layer (5 overlapping plumes)
-    for (let f = 0; f < 5; f++) {
-      const t = f / 4;
-      const len = 1.12 - t * 0.28;
-      const feather = new THREE.SphereGeometry(0.45, 8, 6);
-      feather.scale(len, 0.20, 0.07);
-      feather.translate(side * (len * 0.45), 0, 0);
-      feather.rotateZ(side * (0.34 - t * 0.72));
-      feather.rotateY(-side * 0.22);
-      feather.translate(side * (0.16 + t * 0.10), 0.62 - t * 0.36, -0.18);
-      parts.push(normalizeForMerge(feather));
-    }
-    return mergeParts(parts);
-  };
-
-  const angelRobeGeo = buildAngelRobeGeo();
-  const angelSkinGeo = buildAngelSkinAndPrayerHandsGeo();
-  const angelHairGeo = buildAngelHairGeo();
-  const angelGoldGeo = buildAngelGoldTrimGeo();
-  const angelEyesGeo = buildAngelSereneEyesGeo();
-  const leftWingGeo = buildAngelWingGeo(-1);
-  const rightWingGeo = buildAngelWingGeo(1);
-  const auraShellGeo = new THREE.SphereGeometry(1.75, 18, 14);
-  auraShellGeo.scale(0.95, 1.35, 0.95);
-  const prayerOrbGeo = new THREE.SphereGeometry(0.16, 10, 8);
-
-  const angelCount = 12;
-  const angelEntries: ParadiseCelestialHandles['angelEntries'] = [];
-  const angelCircleGroup = new THREE.Group();
-  angelCircleGroup.name = 'CelestialPrayingAngelCircle';
-
-  for (let i = 0; i < angelCount; i++) {
-    // Spread angels evenly in a grand circle around the central European fountain (skipping exact spawn camera line slightly)
-    const ang = (i / angelCount) * Math.PI * 2 + Math.PI / 12;
-    const rSpread = 17.8 + (i % 3) * 1.4;
-    const ax = fCx + Math.cos(ang) * rSpread;
-    const az = fCz + Math.sin(ang) * rSpread;
-    const baseY = getHeight(ax, az) + 4.2 + (i % 2) * 1.1 + pseudoRand(i * 3.9) * 0.55;
-
-    const angelGroup = new THREE.Group();
-    angelGroup.name = `PrayingAngel_${i + 1}`;
-    angelGroup.position.set(ax, baseY, az);
-    // Face STRICTLY inward toward the central Grand European Water Fountain!
-    angelGroup.lookAt(fCx, baseY - 0.4, fCz);
-    const scale = 1.22 + (i % 3) * 0.08;
-    angelGroup.scale.setScalar(scale);
-
-    angelGroup.add(new THREE.Mesh(angelRobeGeo, angelRobeMat));
-    angelGroup.add(new THREE.Mesh(angelSkinGeo, angelSkinMat));
-    angelGroup.add(new THREE.Mesh(angelHairGeo, angelHairMat));
-    angelGroup.add(new THREE.Mesh(angelGoldGeo, polishedGoldMat));
-    angelGroup.add(new THREE.Mesh(angelEyesGeo, angelEyeMat));
-
-    const prayerOrb = new THREE.Mesh(prayerOrbGeo, prayerGlowMat);
-    prayerOrb.position.set(0, 0.68, 0.66);
-    angelGroup.add(prayerOrb);
-
-    const auraShell = new THREE.Mesh(auraShellGeo, angelAuraMat);
-    auraShell.position.set(0, 0.35, 0);
-    angelGroup.add(auraShell);
-
-    const leftWing = new THREE.Group();
-    leftWing.add(new THREE.Mesh(leftWingGeo, angelWingMat));
-    const rightWing = new THREE.Group();
-    rightWing.add(new THREE.Mesh(rightWingGeo, angelWingMat));
-    angelGroup.add(leftWing, rightWing);
-
-    angelCircleGroup.add(angelGroup);
-    angelEntries.push({
-      group: angelGroup,
-      leftWing,
-      rightWing,
-      baseY,
-      phase: i * 0.55
-    });
-  }
-  scene.add(angelCircleGroup);
+  const angelCircle = buildLifelikePrayingAngelCircle(
+    scene,
+    fCx,
+    fCz,
+    polishedGoldMat,
+    extraMaterials
+  );
 
   // =========================================================================
   // ZERO-ALLOCATION PER-FRAME UPDATE HANDLE
   // =========================================================================
   const update = (elapsedTime: number) => {
+    photorealCloudMat.uniforms.uTime.value = elapsedTime;
     shootingStarsMat.uniforms.uTime.value = elapsedTime;
-    angelAuraMat.uniforms.uTime.value = elapsedTime;
     fountainJetMat.uniforms.uTime.value = elapsedTime;
-
-    // Gentle synchronized angelic levitation & serene wing breathing
-    for (let i = 0; i < angelEntries.length; i++) {
-      const a = angelEntries[i];
-      a.group.position.y = a.baseY + Math.sin(elapsedTime * 1.15 + a.phase) * 0.34;
-      const wingBreath = Math.sin(elapsedTime * 1.55 + a.phase) * 0.11;
-      a.leftWing.rotation.y = wingBreath;
-      a.rightWing.rotation.y = -wingBreath;
-    }
+    angelCircle.update(elapsedTime);
 
     // Slow majestic rotation of sacred heavenly halo rings
     for (let i = 0; i < sacredHalos.length; i++) {
@@ -863,10 +627,10 @@ export function buildParadiseCelestialUpgrades(
 
   return {
     shootingStarsMat,
-    angelAuraMat,
+    photorealCloudMat,
     fountainJetMat,
     haloRingMat,
-    angelEntries,
+    angelEntries: angelCircle.entries,
     floatingCrystals,
     floatingCrystalData,
     sacredHalos,

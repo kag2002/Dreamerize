@@ -522,14 +522,14 @@ export class ParadiseScene implements ISpace {
     this.currentConfig = {
       fog: {
         type: 'exp2',
-        color: config?.fog?.color ?? '#dfd4ec',
-        density: config?.fog?.density ?? 0.0020
+        color: config?.fog?.color ?? '#d6dff5',
+        density: config?.fog?.density ?? 0.00055
       },
       sky: {
         type: config?.sky?.type ?? ('paradise_sky' as unknown as SkyConfig['type']),
-        topColor: config?.sky?.topColor ?? '#1d4ed8',
-        bottomColor: config?.sky?.bottomColor ?? '#b983d8',
-        horizonColor: config?.sky?.horizonColor ?? '#f7d6b5',
+        topColor: config?.sky?.topColor ?? '#1754bf',
+        bottomColor: config?.sky?.bottomColor ?? '#a784d6',
+        horizonColor: config?.sky?.horizonColor ?? '#f6d8ba',
         swirlSpeed: config?.sky?.swirlSpeed ?? 0.5,
         starDensity: config?.sky?.starDensity ?? 0.75,
         cloudCoverage: config?.sky?.cloudCoverage ?? 0.65,
@@ -855,13 +855,13 @@ export class ParadiseScene implements ISpace {
     this.weatherSystem.mesh.name = 'ParadiseWeatherParticles';
     this.scene.add(this.weatherSystem.mesh);
 
-    // 9. Cinematic HDR Natural AgX Post-Processing Pipeline (Natural mode, Kuwahara disabled)
+    // 9. Cinematic HDR Natural AgX Post-Processing Pipeline (Crisp High-Contrast HDR Bloom)
     this.pipeline = new CinematicPipeline(renderer, this.scene, camera, {
       defaultStyle: 'natural',
       kuwaharaEnabled: false,
-      bloomStrength: 0.22,
+      bloomStrength: 0.28,
       bloomRadius: 0.34,
-      bloomThreshold: 0.95,
+      bloomThreshold: 0.94,
       impastoRelief: 0.0,
       canvasGrain: 0.0
     });
@@ -1118,7 +1118,7 @@ export class ParadiseScene implements ISpace {
     this.cloudSeaMaterial = createCloudSeaMaterial({
       sunDirection: this.currentConfig!.lighting.directional.position,
       cloudSpeed: this.currentConfig!.sky.cloudSpeed ?? 0.45,
-      horizonColor: this.currentConfig!.sky.horizonColor
+      horizonColor: '#dceaff'
     });
     const seaMesh = new THREE.Mesh(seaGeo, this.cloudSeaMaterial);
     seaMesh.name = 'CloudSea';
@@ -1151,7 +1151,7 @@ export class ParadiseScene implements ISpace {
     this.cloudBillowMaterial = createCloudBillowMaterial({
       sunDirection: this.currentConfig!.lighting.directional.position,
       cloudSpeed: this.currentConfig!.sky.cloudSpeed ?? 0.45,
-      horizonColor: this.currentConfig!.sky.horizonColor
+      horizonColor: '#dceaff'
     });
 
     const billowCount = 136;

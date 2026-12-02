@@ -3222,9 +3222,9 @@ export function createYourNameShootingStarsMaterial(): THREE.ShaderMaterial {
 }
 
 /**
- * 17. Soft Gentle Radiant Angel Aura & Halo Veil (hào quang dịu nhẹ)
+ * 17. Intense Radiant Angel Aura & Shimmering Divine Veil (hào quang mạnh & chói lung linh)
  */
-export function createAngelAuraMaterial(tint = '#fff1d0'): THREE.ShaderMaterial {
+export function createAngelAuraMaterial(tint = '#fff5d6'): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     uniforms: {
       uTime: { value: 0.0 },
@@ -3234,9 +3234,11 @@ export function createAngelAuraMaterial(tint = '#fff1d0'): THREE.ShaderMaterial 
       varying vec3 vNormal;
       varying vec3 vViewDir;
       varying vec2 vUv;
+      varying vec3 vWorldPos;
       void main() {
         vUv = uv;
         vec4 worldPos = modelMatrix * vec4(position, 1.0);
+        vWorldPos = worldPos.xyz;
         vNormal = normalize(mat3(modelMatrix) * normal);
         vViewDir = normalize(cameraPosition - worldPos.xyz);
         gl_Position = projectionMatrix * viewMatrix * worldPos;
@@ -3248,15 +3250,28 @@ export function createAngelAuraMaterial(tint = '#fff1d0'): THREE.ShaderMaterial 
       varying vec3 vNormal;
       varying vec3 vViewDir;
       varying vec2 vUv;
+      varying vec3 vWorldPos;
+
+      float hash21(vec2 p) {
+        p = fract(p * vec2(123.34, 456.21));
+        p += dot(p, p + 45.32);
+        return fract(p.x * p.y);
+      }
+
       void main() {
         float ndv = abs(dot(normalize(vNormal), normalize(vViewDir)));
-        // Smooth center-radiant divine glow that fades strictly to 0.0 at silhouette (zero hard bubble edge)
-        float coreGlow = pow(clamp(ndv, 0.0, 1.0), 3.2);
-        float pulse = 0.84 + 0.16 * sin(uTime * 1.65 + vUv.y * 5.0);
-        float verticalSoft = smoothstep(0.05, 0.32, vUv.y) * smoothstep(0.96, 0.62, vUv.y);
-        float alpha = coreGlow * 0.28 * verticalSoft * pulse;
+        // Intense HDR center-radiant divine glow fading smoothly to 0.0 at silhouette (zero hard bubble edge)
+        float innerCore = pow(clamp(ndv, 0.0, 1.0), 4.2);
+        float outerVeil = pow(clamp(ndv, 0.0, 1.0), 2.1);
+        float pulse = 0.86 + 0.14 * sin(uTime * 2.2 + vUv.y * 6.0);
+        float verticalSoft = smoothstep(0.04, 0.30, vUv.y) * smoothstep(0.97, 0.62, vUv.y);
+        float shimmer = 0.82 + 0.18 * sin(vUv.x * 28.0 + uTime * 3.4) * cos(vUv.y * 18.0 - uTime * 2.5);
+        float sparkle = pow(hash21(floor(vUv * 42.0) + floor(uTime * 4.0) * 0.17), 16.0) * 1.4;
+
+        vec3 col = mix(uTint, vec3(1.0, 0.99, 0.94), innerCore) * (1.85 + innerCore * 1.65 + sparkle);
+        float alpha = clamp((innerCore * 0.68 + outerVeil * 0.34) * verticalSoft * pulse * shimmer, 0.0, 0.95);
         if (alpha < 0.008) discard;
-        gl_FragColor = vec4(uTint * 1.15, alpha);
+        gl_FragColor = vec4(col, alpha);
       }
     `,
     transparent: true,
@@ -3285,18 +3300,245 @@ export function createFountainWaterJetMaterial(): THREE.ShaderMaterial {
       uniform float uTime;
       varying vec2 vUv;
       void main() {
-        float flow = fract(vUv.x * 3.5 - uTime * 2.2);
-        float streak1 = sin(vUv.x * 26.0 - uTime * 14.0 + vUv.y * 6.0) * 0.5 + 0.5;
-        float streak2 = cos(vUv.x * 42.0 - uTime * 19.0 - vUv.y * 8.0) * 0.5 + 0.5;
-        float foam = smoothstep(0.32, 0.92, streak1 * 0.6 + streak2 * 0.4);
-        float edge = smoothstep(0.0, 0.12, vUv.x) * smoothstep(1.0, 0.84, vUv.x);
-        vec3 waterCol = mix(vec3(0.58, 0.88, 0.99), vec3(0.98, 0.99, 1.0), foam * 0.78 + flow * 0.16);
-        float alpha = (0.48 + foam * 0.44) * edge;
-        gl_FragColor = vec4(waterCol * 1.12, alpha);
+        float flow = fract(vUv.x * 4.0 - uTime * 2.6);
+        float streak1 = sin(vUv.x * 34.0 - uTime * 16.0 + vUv.y * 8.0) * 0.5 + 0.5;
+        float streak2 = cos(vUv.x * 52.0 - uTime * 22.0 - vUv.y * 10.0) * 0.5 + 0.5;
+        float sparkle = pow(streak1 * streak2, 2.2);
+        float foam = smoothstep(0.38, 0.92, streak1 * 0.55 + streak2 * 0.45);
+        float edge = smoothstep(0.0, 0.14, vUv.x) * smoothstep(1.0, 0.80, vUv.x);
+        vec3 waterCol = mix(vec3(0.45, 0.84, 0.99), vec3(1.0, 1.0, 1.0), foam * 0.65 + sparkle * 0.85 + flow * 0.12);
+        float alpha = (0.28 + foam * 0.34 + sparkle * 0.35) * edge;
+        gl_FragColor = vec4(waterCol * (1.05 + sparkle * 0.55), alpha);
       }
     `,
     transparent: true,
     depthWrite: false,
+    side: THREE.DoubleSide
+  });
+}
+
+/**
+ * 19. Photorealistic Volumetric FBM Cumulus Cloud Puff Billboard Material
+ *     (True cauliflower cloud ridges, Beer-Lambert self-shadowing, Henyey-Greenstein silver-lining,
+ *      zero hard polygon/sphere edges!)
+ */
+export function createPhotorealCloudPuffMaterial(
+  sunDirection?: [number, number, number] | THREE.Vector3,
+  horizonColor = '#f7d6b5'
+): THREE.ShaderMaterial {
+  const custom: Record<string, THREE.IUniform> = {
+    uTime: { value: 0.0 },
+    uSunDirection: { value: resolveSunDir(sunDirection) },
+    uHorizonColor: { value: new THREE.Color(horizonColor) }
+  };
+  const uniforms = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, custom]);
+
+  return new THREE.ShaderMaterial({
+    uniforms,
+    vertexShader: /* glsl */ `
+      #include <fog_pars_vertex>
+      attribute float aSeed;
+      varying vec2 vUv;
+      varying float vSeed;
+      varying vec3 vWorldPos;
+      #ifdef USE_INSTANCING_COLOR
+      varying vec3 vInstColor;
+      #endif
+
+      void main() {
+        vUv = uv;
+        vSeed = aSeed;
+        #ifdef USE_INSTANCING_COLOR
+        vInstColor = instanceColor;
+        #endif
+
+        // Extract instance world center & scale for clean camera-facing volumetric billboard
+        #ifdef USE_INSTANCING
+        vec3 instCenter = vec3(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2]);
+        float sx = length(vec3(instanceMatrix[0][0], instanceMatrix[0][1], instanceMatrix[0][2]));
+        float sy = length(vec3(instanceMatrix[1][0], instanceMatrix[1][1], instanceMatrix[1][2]));
+        #else
+        vec3 instCenter = vec3(modelMatrix[3][0], modelMatrix[3][1], modelMatrix[3][2]);
+        float sx = 1.0;
+        float sy = 1.0;
+        #endif
+
+        vec3 camRight = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
+        vec3 camUp = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
+        // Blend partial vertical up with camera up so cloud tops stay upright and natural
+        vec3 billUp = normalize(mix(camUp, vec3(0.0, 1.0, 0.0), 0.35));
+        vec3 worldP = instCenter + camRight * position.x * sx + billUp * position.y * sy;
+        vWorldPos = worldP;
+
+        vec4 mvPosition = viewMatrix * vec4(worldP, 1.0);
+        gl_Position = projectionMatrix * mvPosition;
+        #include <fog_vertex>
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      #include <fog_pars_fragment>
+      uniform float uTime;
+      uniform vec3 uSunDirection;
+      uniform vec3 uHorizonColor;
+      varying vec2 vUv;
+      varying float vSeed;
+      varying vec3 vWorldPos;
+      #ifdef USE_INSTANCING_COLOR
+      varying vec3 vInstColor;
+      #endif
+
+      float hash21(vec2 p) {
+        p = fract(p * vec2(127.1, 311.7));
+        p += dot(p, p + 34.53);
+        return fract(p.x * p.y);
+      }
+
+      float vnoise(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(
+          mix(hash21(i), hash21(i + vec2(1.0, 0.0)), f.x),
+          mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), f.x),
+          f.y
+        );
+      }
+
+      float fbmCumulus(vec2 p) {
+        float v = 0.0;
+        float a = 0.52;
+        mat2 rot = mat2(0.80, -0.60, 0.60, 0.80);
+        for (int i = 0; i < 5; i++) {
+          v += a * vnoise(p);
+          p = rot * p * 2.07 + vec2(13.7, 9.2);
+          a *= 0.5;
+        }
+        return v;
+      }
+
+      void main() {
+        vec2 q = (vUv - 0.5) * 2.0;
+        // Flat-bottomed, billowing cumulus silhouette (wider base, rounded cauliflower top)
+        vec2 shaped = vec2(q.x * 0.92, q.y * 1.08 + 0.08);
+        float radial = length(shaped);
+        if (radial > 1.04) discard;
+
+        // Multi-lobe cauliflower puff core
+        float lobeC = exp(-dot(shaped - vec2(0.0, 0.05), shaped - vec2(0.0, 0.05)) * 2.6);
+        float lobeL = exp(-dot(shaped - vec2(-0.36, -0.14), shaped - vec2(-0.36, -0.14)) * 3.8);
+        float lobeR = exp(-dot(shaped - vec2(0.38, -0.10), shaped - vec2(0.38, -0.10)) * 3.6);
+        float lobeTop = exp(-dot(shaped - vec2(0.05, 0.34), shaped - vec2(0.05, 0.34)) * 4.4);
+        float baseMass = max(max(lobeC, lobeTop * 0.92), max(lobeL, lobeR) * 0.88);
+
+        // Domain-warped 5-octave turbulent cumulus billows
+        vec2 seedOff = vec2(vSeed * 37.3, vSeed * 19.1);
+        vec2 drift = vec2(uTime * 0.015, uTime * 0.004);
+        vec2 p = q * 2.45 + seedOff + drift;
+        vec2 warp = vec2(fbmCumulus(p + vec2(1.7, 3.2)), fbmCumulus(p + vec2(5.2, 1.3)));
+        float billow = fbmCumulus(p + warp * 0.85);
+        float microWisp = fbmCumulus(p * 2.7 - warp * 0.5);
+
+        // Crisp photographic cauliflower cumulus lobes (matches reference media_1796188730826_d8d29d8e.png!)
+        float density = baseMass * 1.28 + (billow - 0.46) * 0.92 + (microWisp - 0.5) * 0.32;
+        float edgeMask = smoothstep(1.0, 0.46, radial);
+        float alpha = smoothstep(0.45, 0.59, density) * edgeMask;
+        if (alpha < 0.02) discard;
+
+        // High-contrast directional Beer-Lambert self-shadowing (rich cerulean-blue bellies vs crisp sunlit white-gold crests!)
+        vec2 sunStep = vec2(0.18, 0.28);
+        float billowSun = fbmCumulus(p + sunStep + warp * 0.85);
+        float densitySun = baseMass * 1.14 + (billowSun - 0.46) * 0.92;
+        float opticalDepth = clamp((densitySun - density) * 3.1 + (0.50 - q.y) * 1.08, 0.0, 2.0);
+        float beer = exp(-opticalDepth * 1.95);
+        float ridgeDetail = smoothstep(0.32, 0.72, billow) * smoothstep(-0.30, 0.68, q.y);
+
+        // Henyey-Greenstein crisp backlit silver-lining around sunlit cumulus tops
+        vec3 viewDir = normalize(vWorldPos - cameraPosition);
+        float cosTheta = dot(viewDir, normalize(uSunDirection));
+        float hg = 0.25 / pow(max(1.0 + 0.45 - 1.32 * cosTheta, 0.12), 1.5);
+        float silverLining = smoothstep(0.10, 0.72, 1.0 - alpha) * smoothstep(-0.05, 0.65, q.y + 0.22) * (0.65 + hg * 0.75);
+
+        // Reference-matched photographic cumulus palette: crisp sunlit snow-cream crests + deep cerulean-blue shadow undersides
+        vec3 sunlitTop = vec3(1.06, 1.04, 1.00);
+        vec3 warmMid = vec3(0.84, 0.89, 0.96);
+        vec3 deepShadow = vec3(0.28, 0.44, 0.74);
+
+        float lightTerm = clamp(beer * 0.78 + ridgeDetail * 0.36 + smoothstep(-0.46, 0.60, q.y) * 0.32, 0.0, 1.0);
+        vec3 cloudCol = mix(deepShadow, warmMid, smoothstep(0.05, 0.54, lightTerm));
+        cloudCol = mix(cloudCol, sunlitTop, smoothstep(0.46, 0.92, lightTerm));
+        cloudCol += vec3(1.0, 0.98, 0.90) * silverLining * 0.58;
+
+        #ifdef USE_INSTANCING_COLOR
+        cloudCol *= mix(vec3(1.0), vInstColor, 0.18);
+        #endif
+
+        gl_FragColor = vec4(cloudCol, alpha * 0.98);
+        #include <fog_fragment>
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+    fog: false,
+    side: THREE.DoubleSide
+  });
+}
+
+/**
+ * 20. Dazzling Celestial Angel Sunburst Corona & Volumetric Light Rays
+ *     (Razor-sharp golden-white HDR god-rays strictly BEHIND each angel — zero thick cartoonish ring!)
+ */
+export function createAngelSunburstMaterial(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: { value: 0.0 }
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uTime;
+      varying vec2 vUv;
+
+      void main() {
+        vec2 p = (vUv - 0.5) * 2.0;
+        float r = length(p);
+        if (r > 1.0) discard;
+        float ang = atan(p.y, p.x);
+
+        // Tight, intense HDR white-gold solar nucleus behind head/shoulders (never washes out whole sky!)
+        float core = exp(-r * r * 24.0);
+        float innerGlow = exp(-r * 5.2);
+
+        // Delicate razor-sharp rotating heavenly god-ray beams
+        float raysA = pow(0.5 + 0.5 * sin(ang * 16.0 + uTime * 0.38), 5.0);
+        float raysB = pow(0.5 + 0.5 * cos(ang * 28.0 - uTime * 0.26), 6.0);
+        float rays = (raysA * 0.65 + raysB * 0.45) * exp(-r * 3.0) * smoothstep(1.0, 0.25, r);
+
+        // Sharp diamond 4-point celestial star glint
+        float crossH = exp(-abs(p.y) * 42.0) * exp(-abs(p.x) * 3.4);
+        float crossV = exp(-abs(p.x) * 42.0) * exp(-abs(p.y) * 3.4);
+        float starCross = (crossH + crossV) * 0.72;
+
+        float pulse = 0.90 + 0.10 * sin(uTime * 2.4);
+
+        vec3 colCore = vec3(1.0, 0.99, 0.94);
+        vec3 colGold = vec3(1.0, 0.86, 0.48);
+
+        vec3 col = colCore * (core * 3.1 + starCross * 2.1)
+                 + colGold * (innerGlow * 1.15 + rays * 1.95);
+
+        float alpha = clamp((core * 1.0 + innerGlow * 0.42 + rays * 0.62 + starCross * 0.72) * pulse * smoothstep(1.0, 0.48, r), 0.0, 0.96);
+        if (alpha < 0.01) discard;
+        gl_FragColor = vec4(col * 1.45, alpha);
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
     side: THREE.DoubleSide
   });
 }

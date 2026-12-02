@@ -167,13 +167,41 @@ function createTanzakuStrip(
         const dist = Math.hypot(dx, dy);
         if (dist < fl.r) {
           const ang = Math.atan2(dy, dx);
-          const petalShape = 0.65 + 0.35 * Math.cos(ang * 5.0 + seed);
+          const petalShape = 0.62 + 0.38 * Math.cos(ang * 5.0 + seed);
           if (dist < fl.r * petalShape) {
-            const coreT = 1.0 - smoothstep(0, fl.r * 0.28, dist);
+            const coreT = 1.0 - smoothstep(0, fl.r * 0.34, dist);
             r = lerp(floralTint[0], 175, coreT);
-            g = lerp(floralTint[1], 45, coreT);
-            b = lerp(floralTint[2], 70, coreT);
+            g = lerp(floralTint[1], 36, coreT);
+            b = lerp(floralTint[2], 68, coreT);
           }
+        }
+      }
+
+      // Snow-capped Mt. Fuji motif on deep blue Tanzaku (seed === 47, Ref Image 1)
+      if (seed === 47 && v < 0.42) {
+        const mtnSlope = Math.abs(u - 0.5) * 1.45;
+        const crestY = 0.34 - mtnSlope * 0.65;
+        if (v < crestY) {
+          const snow = v > crestY - 0.085 + Math.sin(u * 28.0) * 0.018;
+          if (snow) {
+            r = 246;
+            g = 248;
+            b = 255;
+          } else {
+            r = lerp(24, 54, v * 2.5);
+            g = lerp(52, 92, v * 2.5);
+            b = lerp(110, 165, v * 2.5);
+          }
+        }
+      }
+
+      // Delicate calligraphy accent stroke down pink/gold strips
+      if (seed === 11 && Math.abs(u - 0.52 + Math.sin(v * 24.0) * 0.04) < 0.025 && v > 0.25 && v < 0.78) {
+        const inkBreak = Math.sin(v * 68.0);
+        if (inkBreak > -0.25) {
+          r = lerp(r, 95, 0.55);
+          g = lerp(g, 38, 0.55);
+          b = lerp(b, 55, 0.55);
         }
       }
 
@@ -250,13 +278,13 @@ function createSakuraBlossomClusterTexture(size: number): THREE.DataTexture {
           const radialT = clamp01(dist / petalRadius);
           const coreT = 1.0 - smoothstep(0, fl.rad * 0.28, dist);
           const crease = Math.abs(Math.sin(ang * 2.5)) * 0.08;
-          const baseR = lerp(255, 252, fl.pink);
-          const baseG = lerp(236, 178, fl.pink);
-          const baseB = lerp(242, 206, fl.pink);
+          const baseR = lerp(255, 254, fl.pink);
+          const baseG = lerp(248, 206, fl.pink);
+          const baseB = lerp(250, 224, fl.pink);
 
-          r = lerp(baseR * (0.94 + radialT * 0.06 - crease), 118, coreT);
-          g = lerp(baseG * (0.94 + radialT * 0.06 - crease), 18, coreT);
-          b = lerp(baseB * (0.94 + radialT * 0.06 - crease), 42, coreT);
+          r = lerp(baseR * (0.95 + radialT * 0.05 - crease), 128, coreT);
+          g = lerp(baseG * (0.95 + radialT * 0.05 - crease), 20, coreT);
+          b = lerp(baseB * (0.95 + radialT * 0.05 - crease), 48, coreT);
 
           // Crisp golden-white stamen filaments around crimson core
           if (coreT > 0.15 && coreT < 0.72 && Math.sin(ang * 12.0) > 0.55) {
@@ -346,16 +374,16 @@ function createMarbledAmberOrbTexture(size: number): THREE.DataTexture {
     for (let px = 0; px < size; px++) {
       const u = px / size;
       const w1 = tileNoise(u, v, 4, 502);
-      const w2 = tileNoise(u + w1 * 0.35, v - w1 * 0.25, 8, 709);
-      const band = 0.5 + 0.5 * Math.sin((u * 3.0 + v * 2.0 + w2 * 2.4) * Math.PI * 2.0);
-      const creamVein = smoothstep(0.76, 0.96, band);
-      const darkRim = smoothstep(0.0, 0.28, Math.abs(v - 0.5) * 2.0);
-      let r = lerp(214, 248, w2);
-      let g = lerp(84, 178, w2);
-      let b = lerp(18, 68, w2);
-      r = lerp(r, 255, creamVein * 0.72) * (1.0 - darkRim * 0.18);
-      g = lerp(g, 236, creamVein * 0.72) * (1.0 - darkRim * 0.22);
-      b = lerp(b, 195, creamVein * 0.72) * (1.0 - darkRim * 0.28);
+      const w2 = tileNoise(u + w1 * 0.42, v - w1 * 0.32, 7, 709);
+      const swirl = tileNoise(u + w2 * 0.48, v - w1 * 0.44, 5, 811);
+      const creamVein = smoothstep(0.62, 0.86, swirl);
+      const darkRim = smoothstep(0.0, 0.34, Math.abs(v - 0.5) * 2.0);
+      let r = lerp(196, 244, w2);
+      let g = lerp(74, 152, w2);
+      let b = lerp(14, 52, w2);
+      r = lerp(r, 252, creamVein * 0.58) * (1.0 - darkRim * 0.16);
+      g = lerp(g, 222, creamVein * 0.58) * (1.0 - darkRim * 0.22);
+      b = lerp(b, 168, creamVein * 0.58) * (1.0 - darkRim * 0.28);
       const idx = (py * size + px) * 4;
       buf[idx] = clampByte(r);
       buf[idx + 1] = clampByte(g);
@@ -398,9 +426,9 @@ export function createWindChimeTexturePack(size = 256): WindChimeTexturePack {
   });
 
   // 2. Printed Tanzaku strips (Ref Image 1)
-  const tanzakuPink = createTanzakuStrip(size, [252, 224, 234], [244, 188, 208], [255, 248, 250], 11);
-  const tanzakuBlack = createTanzakuStrip(size, [32, 26, 30], [18, 16, 20], [248, 172, 198], 29);
-  const tanzakuNight = createTanzakuStrip(size, [24, 52, 118], [16, 26, 62], [250, 232, 242], 47);
+  const tanzakuPink = createTanzakuStrip(size, [246, 198, 214], [232, 164, 188], [255, 246, 250], 11);
+  const tanzakuBlack = createTanzakuStrip(size, [28, 22, 26], [16, 14, 18], [250, 178, 204], 29);
+  const tanzakuNight = createTanzakuStrip(size, [32, 72, 148], [18, 32, 78], [255, 232, 242], 47);
 
   // 3. Botanical alpha-cutout cherry blossom sprays
   const sakuraBlossomSpray = createSakuraBlossomClusterTexture(size);
@@ -431,16 +459,16 @@ export function createWindChimeTexturePack(size = 256): WindChimeTexturePack {
     return [r, g, b, 0.4 + grain * 0.25 + nodeRing * 0.35, 0.24 + nodeRing * 0.2];
   });
 
-  // 7. Rich Antique Golden-Bronze ribbed pagoda tile canopy (Ref Image 2 — darker lustrous gold, never pale silver)
+  // 7. Rich Antique Golden-Bronze ribbed pagoda tile canopy (Ref Image 2 — bold sculpted ribs, never silver-white)
   const bronzePagoda = makePbrTriple(size, (u, v) => {
-    const ribs = 0.5 + 0.5 * Math.cos(u * Math.PI * 24.0);
-    const ridge = 0.5 + 0.5 * Math.cos(v * Math.PI * 18.0);
+    const ribs = Math.pow(0.5 + 0.5 * Math.cos(u * Math.PI * 32.0), 1.4);
+    const ridge = Math.pow(0.5 + 0.5 * Math.cos(v * Math.PI * 22.0), 1.3);
     const patina = tileNoise(u, v, 14, 909);
-    const h = ribs * 0.52 + ridge * 0.3 + patina * 0.18;
-    const r = lerp(128, 198, h);
-    const g = lerp(96, 156, h);
-    const b = lerp(34, 64, h);
-    return [r, g, b, h, 0.24 + patina * 0.18];
+    const h = ribs * 0.62 + ridge * 0.26 + patina * 0.12;
+    const r = lerp(96, 206, h);
+    const g = lerp(70, 162, h);
+    const b = lerp(22, 66, h);
+    return [r, g, b, h, 0.28 + patina * 0.16];
   }, 2, 2);
 
   // 8. Marbled amber orb

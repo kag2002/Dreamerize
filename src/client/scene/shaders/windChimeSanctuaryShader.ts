@@ -307,16 +307,11 @@ export function createWindChimeTerrainMaterial(): THREE.ShaderMaterial {
         vec3 bambooFloor = vec3(0.12, 0.34, 0.14) + vec3(grassVar * 0.55, grassVar * 0.85, grassVar * 0.35);
         col = mix(col, bambooFloor, bambooMask);
 
-        // Cherry Blossom Garden (+460, -40): vibrant spring turf + crisp scattered fallen sakura petals
+        // Cherry Blossom Garden (+460, -40): clean organic velvety spring turf (no grid polka-dots; 3D petals sit on grass)
         float sakuraDist = length(xz - vec2(460.0, -40.0));
         float sakuraMask = 1.0 - smoothstep(160.0, 270.0, sakuraDist);
-        float petalPatch = smoothstep(0.60, 0.80, terrainFbm(xz * 0.25 + vec2(3.4, 9.1)));
-        float petalSpeck = smoothstep(0.68, 0.88, smoothNoise(xz * 4.5));
-        vec3 sakuraGrass = mix(
-          vec3(0.24, 0.50, 0.20) + vec3(grassVar * 0.7, grassVar * 0.9, grassVar * 0.45),
-          vec3(0.96, 0.75, 0.85),
-          clamp(petalPatch * 0.45 + petalSpeck * 0.35, 0.0, 0.72)
-        );
+        float grassBlade = (smoothNoise(xz * 6.5) - 0.5) * 0.08 + (smoothNoise(xz * 17.0) - 0.5) * 0.05;
+        vec3 sakuraGrass = vec3(0.18, 0.45, 0.16) + vec3(grassVar * 0.65 + grassBlade, grassVar * 0.9 + grassBlade, grassVar * 0.4);
         col = mix(col, sakuraGrass, sakuraMask);
 
         // Grand Serenity Park (0, +460): lush vibrant meadow lawn
@@ -406,18 +401,18 @@ export function createWindChimeWaterMaterial(): THREE.ShaderMaterial {
         float shimmer = smoothstep(0.35, 0.95, w1 * 0.45 + w2 * 0.35 + w3 * 0.2);
 
         // Rich emerald-jade turquoise stream with reflective sunlit sky glints
-        vec3 deepWater = mix(vec3(0.05, 0.38, 0.44), vec3(0.14, 0.30, 0.42), uDuskAmount);
+        vec3 deepWater = mix(vec3(0.03, 0.31, 0.37), vec3(0.14, 0.30, 0.42), uDuskAmount);
         deepWater = mix(deepWater, vec3(0.02, 0.07, 0.14), uNightAmount);
 
-        vec3 skyGlint = mix(vec3(0.45, 0.86, 0.88), vec3(0.95, 0.72, 0.56), uDuskAmount);
+        vec3 skyGlint = mix(vec3(0.40, 0.84, 0.86), vec3(0.95, 0.72, 0.56), uDuskAmount);
         skyGlint = mix(skyGlint, vec3(0.20, 0.35, 0.52), uNightAmount);
 
-        vec3 col = mix(deepWater, skyGlint, shimmer * 0.55);
+        vec3 col = mix(deepWater, skyGlint, shimmer * 0.52);
         float viewDist = length(cameraPosition - vWorldPos);
         float fogFactor = 1.0 - exp(-uFogDensity * uFogDensity * viewDist * viewDist);
         col = mix(col, uFogColor, clamp(fogFactor, 0.0, 1.0));
 
-        gl_FragColor = vec4(col, 0.9);
+        gl_FragColor = vec4(col, 0.92);
       }
     `,
   });
@@ -542,17 +537,18 @@ export function createWaterfallCascadeMaterial(): THREE.ShaderMaterial {
       varying vec2 vUv;
 
       void main() {
-        float flow = vUv.y * 6.5 + uTime * 3.4;
-        float streak1 = 0.5 + 0.5 * sin(vUv.x * 54.0 + sin(flow * 1.1) * 1.5);
-        float streak2 = 0.5 + 0.5 * cos(vUv.x * 96.0 - flow * 1.6);
-        float crestFoam = smoothstep(0.68, 0.99, vUv.y);
-        float splashFoam = 1.0 - smoothstep(0.0, 0.32, vUv.y);
-        float foam = clamp(pow(streak1 * streak2, 0.75) * 1.1 + crestFoam * 0.8 + splashFoam * 0.85, 0.0, 1.0);
+        float flow = vUv.y * 10.0 + uTime * 4.2;
+        float chute1 = pow(0.5 + 0.5 * sin(vUv.x * 110.0 + sin(flow * 1.1) * 1.1), 1.6);
+        float chute2 = pow(0.5 + 0.5 * cos(vUv.x * 186.0 - flow * 1.8), 1.5);
+        float crestFoam = smoothstep(0.78, 1.0, vUv.y);
+        float splashFoam = 1.0 - smoothstep(0.0, 0.34, vUv.y);
+        float chuteFoam = clamp(chute1 * 0.62 + chute2 * 0.48, 0.0, 1.0);
+        float foam = clamp(chuteFoam * 0.78 + crestFoam * 0.85 + splashFoam * 0.88, 0.0, 1.0);
 
-        vec3 aqua = mix(vec3(0.14, 0.62, 0.66), vec3(0.06, 0.22, 0.30), uNightAmount);
+        vec3 aqua = mix(vec3(0.05, 0.44, 0.48), vec3(0.06, 0.22, 0.30), uNightAmount);
         vec3 whiteFoam = mix(vec3(0.95, 0.99, 1.0), vec3(0.45, 0.62, 0.72), uNightAmount);
         vec3 col = mix(aqua, whiteFoam, foam);
-        gl_FragColor = vec4(col, mix(0.78, 0.98, foam));
+        gl_FragColor = vec4(col, mix(0.86, 0.99, foam));
       }
     `,
   });

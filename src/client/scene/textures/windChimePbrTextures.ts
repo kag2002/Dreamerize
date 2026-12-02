@@ -8,6 +8,8 @@ export interface SimplePbrMapSet {
 
 export interface WindChimeTexturePack {
   furinIron: SimplePbrMapSet;
+  yellowCeramicMap: THREE.DataTexture;
+  sunGlowSprite: THREE.DataTexture;
   tanzakuPink: THREE.DataTexture;
   tanzakuBlack: THREE.DataTexture;
   tanzakuNight: THREE.DataTexture;
@@ -169,10 +171,10 @@ function createTanzakuStrip(
           const ang = Math.atan2(dy, dx);
           const petalShape = 0.62 + 0.38 * Math.cos(ang * 5.0 + seed);
           if (dist < fl.r * petalShape) {
-            const coreT = 1.0 - smoothstep(0, fl.r * 0.34, dist);
-            r = lerp(floralTint[0], 175, coreT);
-            g = lerp(floralTint[1], 36, coreT);
-            b = lerp(floralTint[2], 68, coreT);
+            const coreT = 1.0 - smoothstep(0, fl.r * 0.36, dist);
+            r = lerp(floralTint[0], 138, coreT);
+            g = lerp(floralTint[1], 22, coreT);
+            b = lerp(floralTint[2], 52, coreT);
           }
         }
       }
@@ -425,10 +427,10 @@ export function createWindChimeTexturePack(size = 256): WindChimeTexturePack {
     return [base, base, base, h, 0.38 + (1.0 - ribs) * 0.22];
   });
 
-  // 2. Printed Tanzaku strips (Ref Image 1)
-  const tanzakuPink = createTanzakuStrip(size, [246, 198, 214], [232, 164, 188], [255, 246, 250], 11);
+  // 2. Printed Tanzaku strips with crisp cherry blossoms on ALL variants (Ref Image 1)
+  const tanzakuPink = createTanzakuStrip(size, [252, 224, 232], [244, 198, 212], [222, 68, 114], 11);
   const tanzakuBlack = createTanzakuStrip(size, [28, 22, 26], [16, 14, 18], [250, 178, 204], 29);
-  const tanzakuNight = createTanzakuStrip(size, [32, 72, 148], [18, 32, 78], [255, 232, 242], 47);
+  const tanzakuNight = createTanzakuStrip(size, [32, 72, 148], [18, 32, 78], [255, 228, 238], 47);
 
   // 3. Botanical alpha-cutout cherry blossom sprays
   const sakuraBlossomSpray = createSakuraBlossomClusterTexture(size);
@@ -459,16 +461,16 @@ export function createWindChimeTexturePack(size = 256): WindChimeTexturePack {
     return [r, g, b, 0.4 + grain * 0.25 + nodeRing * 0.35, 0.24 + nodeRing * 0.2];
   });
 
-  // 7. Rich Antique Golden-Bronze ribbed pagoda tile canopy (Ref Image 2 — bold sculpted ribs, never silver-white)
+  // 7. Gleaming Champagne Golden-Brass ribbed pagoda tile canopy (Ref Image 2 contrast vs blackened bronze dragon)
   const bronzePagoda = makePbrTriple(size, (u, v) => {
-    const ribs = Math.pow(0.5 + 0.5 * Math.cos(u * Math.PI * 32.0), 1.4);
-    const ridge = Math.pow(0.5 + 0.5 * Math.cos(v * Math.PI * 22.0), 1.3);
+    const ribs = Math.pow(0.5 + 0.5 * Math.cos(u * Math.PI * 36.0), 1.5);
+    const ridge = Math.pow(0.5 + 0.5 * Math.cos(v * Math.PI * 20.0), 1.25);
     const patina = tileNoise(u, v, 14, 909);
-    const h = ribs * 0.62 + ridge * 0.26 + patina * 0.12;
-    const r = lerp(96, 206, h);
-    const g = lerp(70, 162, h);
-    const b = lerp(22, 66, h);
-    return [r, g, b, h, 0.28 + patina * 0.16];
+    const h = ribs * 0.66 + ridge * 0.22 + patina * 0.12;
+    const r = lerp(148, 242, h);
+    const g = lerp(118, 208, h);
+    const b = lerp(44, 104, h);
+    return [r, g, b, h, 0.22 + (1.0 - ribs) * 0.22];
   }, 2, 2);
 
   // 8. Marbled amber orb
@@ -490,8 +492,46 @@ export function createWindChimeTexturePack(size = 256): WindChimeTexturePack {
   });
   const lotusPetal = createLotusPetalTexture(Math.max(64, Math.floor(size * 0.5)));
 
+  // Baked glazed yellow Furin diffuse with subtle cream-white shoulder floral brushstroke (flush surface!)
+  const ySize = Math.max(64, Math.floor(size * 0.5));
+  const yBuf = new Uint8Array(ySize * ySize * 4);
+  for (let py = 0; py < ySize; py++) {
+    const v = py / ySize;
+    for (let px = 0; px < ySize; px++) {
+      const u = px / ySize;
+      const shoulder = Math.exp(-Math.pow((v - 0.68) * 11.0, 2.0)) * Math.exp(-Math.pow((u - 0.35) * 4.5, 2.0));
+      const speck = (tileNoise(u, v, 18, 777) - 0.5) * 10;
+      const idx = (py * ySize + px) * 4;
+      yBuf[idx] = clampByte(lerp(242, 255, shoulder) + speck);
+      yBuf[idx + 1] = clampByte(lerp(214, 248, shoulder) + speck);
+      yBuf[idx + 2] = clampByte(lerp(72, 232, shoulder) + speck);
+      yBuf[idx + 3] = 255;
+    }
+  }
+  const yellowCeramicMap = makeDataTexture(yBuf, ySize, ySize, THREE.SRGBColorSpace, 1, 1);
+
+  // Ultra-soft radial gaussian golden sunlight mist sprite (zero hard geometric edges)
+  const gSize = 128;
+  const gBuf = new Uint8Array(gSize * gSize * 4);
+  for (let py = 0; py < gSize; py++) {
+    const dy = (py / gSize - 0.5) * 2.0;
+    for (let px = 0; px < gSize; px++) {
+      const dx = (px / gSize - 0.5) * 2.0;
+      const r2 = dx * dx + dy * dy;
+      const falloff = Math.exp(-r2 * 5.8) * smoothstep(1.0, 0.25, Math.sqrt(r2));
+      const idx = (py * gSize + px) * 4;
+      gBuf[idx] = 255;
+      gBuf[idx + 1] = 246;
+      gBuf[idx + 2] = 200;
+      gBuf[idx + 3] = clampByte(falloff * 185);
+    }
+  }
+  const sunGlowSprite = makeDataTexture(gBuf, gSize, gSize, THREE.SRGBColorSpace, 1, 1);
+
   return {
     furinIron,
+    yellowCeramicMap,
+    sunGlowSprite,
     tanzakuPink,
     tanzakuBlack,
     tanzakuNight,
@@ -515,6 +555,8 @@ function disposeTriple(set: SimplePbrMapSet): void {
 export function disposeWindChimeTexturePack(pack: WindChimeTexturePack | null): void {
   if (!pack) return;
   disposeTriple(pack.furinIron);
+  pack.yellowCeramicMap.dispose();
+  pack.sunGlowSprite.dispose();
   pack.tanzakuPink.dispose();
   pack.tanzakuBlack.dispose();
   pack.tanzakuNight.dispose();

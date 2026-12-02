@@ -645,7 +645,37 @@ export class WindChimeSanctuaryScene implements ISpace {
         new THREE.Vector2(0.15, -0.15),
       ];
     }
-    const bell = new THREE.LatheGeometry(profile, 22);
+    const bell = new THREE.LatheGeometry(profile, 32);
+    // Physical 3D cast-iron relief (vertical ribs, pinecone matsukasa diamond embossing, scalloped petal rim)
+    if (variant === 'ribbed' || variant === 'pinecone' || variant === 'bowl') {
+      const pos = bell.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const vx = pos.getX(i);
+        const vy = pos.getY(i);
+        const vz = pos.getZ(i);
+        const rad = Math.hypot(vx, vz);
+        if (rad < 0.025) continue;
+        const theta = Math.atan2(vz, vx);
+        let radDelta = 0;
+        if (variant === 'ribbed') {
+          radDelta = Math.cos(theta * 18.0) * 0.0085 * Math.min(1, (0.04 - vy) / 0.12);
+          if (vy < -0.10) {
+            pos.setY(i, vy + Math.abs(Math.sin(theta * 3.0)) * 0.024);
+          }
+        } else if (variant === 'pinecone') {
+          radDelta = Math.cos(theta * 14.0) * Math.sin(vy * 90.0) * 0.011;
+        } else if (variant === 'bowl') {
+          radDelta = Math.cos(theta * 16.0) * 0.0045;
+          if (vy < -0.075) {
+            pos.setY(i, vy + Math.abs(Math.sin(theta * 4.0)) * 0.028);
+          }
+        }
+        const scaleR = (rad + radDelta) / rad;
+        pos.setX(i, vx * scaleR);
+        pos.setZ(i, vz * scaleR);
+      }
+      bell.computeVertexNormals();
+    }
     const loop = new THREE.TorusGeometry(0.022, 0.006, 6, 12);
     loop.translate(0, 0.066, 0);
     const clapper = new THREE.TorusGeometry(0.036, 0.01, 6, 12);
@@ -678,31 +708,31 @@ export class WindChimeSanctuaryScene implements ISpace {
     const chime = new THREE.Group();
 
     const darkBronzeMat = new THREE.MeshStandardMaterial({
-      color: '#4e3920',
+      color: '#2c2116',
       bumpMap: tex.bronzePagoda.bumpMap,
-      bumpScale: 0.025,
-      metalness: 0.68,
-      roughness: 0.32,
-      envMapIntensity: 1.05,
+      bumpScale: 0.032,
+      metalness: 0.78,
+      roughness: 0.28,
+      envMapIntensity: 1.2,
     });
     const goldenRoofMat = new THREE.MeshStandardMaterial({
-      color: '#c8993a',
+      color: '#ebd078',
       map: tex.bronzePagoda.map,
       bumpMap: tex.bronzePagoda.bumpMap,
-      bumpScale: 0.06,
+      bumpScale: 0.085,
       roughnessMap: tex.bronzePagoda.roughnessMap,
-      metalness: 0.44,
-      roughness: 0.44,
-      envMapIntensity: 0.68,
+      metalness: 0.72,
+      roughness: 0.24,
+      envMapIntensity: 1.25,
       side: THREE.DoubleSide,
     });
     const brassBellMat = new THREE.MeshStandardMaterial({
-      color: '#e8bc4e',
+      color: '#f2ce68',
       bumpMap: tex.bronzePagoda.bumpMap,
       bumpScale: 0.006,
-      metalness: 0.86,
+      metalness: 0.85,
       roughness: 0.16,
-      envMapIntensity: 1.48,
+      envMapIntensity: 1.55,
     });
     const amberOrbMat = new THREE.MeshStandardMaterial({
       map: tex.marbledAmberOrb,
@@ -895,11 +925,12 @@ export class WindChimeSanctuaryScene implements ISpace {
       parts.push(vCord);
     }
 
-    // Twin sleek flat horizontal wooden ring plates holding the 6 bamboo tubes tightly (Ref Image 3)
+    // Twin sleek dark-stained wooden separator rings holding the 6 bamboo tubes tightly (Ref Image 3)
     for (const barY of [-0.03, -0.34]) {
-      const ringPlate = new THREE.CylinderGeometry(0.115, 0.115, 0.018, 16);
-      ringPlate.translate(0, barY, 0);
-      parts.push(ringPlate);
+      const collarRing = new THREE.TorusGeometry(0.095, 0.011, 7, 18);
+      collarRing.rotateX(Math.PI / 2);
+      collarRing.translate(0, barY, 0);
+      parts.push(collarRing);
     }
 
     // 6 slender hollow open-ended stepped roasted bamboo pipes (tight radius 0.088)
@@ -976,19 +1007,21 @@ export class WindChimeSanctuaryScene implements ISpace {
     });
     const blossomCardMat = new THREE.MeshStandardMaterial({
       map: tex.sakuraBlossomSpray,
-      alphaTest: 0.3,
+      alphaTest: 0.28,
       side: THREE.DoubleSide,
-      roughness: 0.72,
+      emissive: '#381e24',
+      emissiveIntensity: 0.16,
+      roughness: 0.68,
     });
 
-    // Raised & genuinely gnarled tapering crooked cherry bough (+1.2m clear above red torii bar!)
+    // Raised & gnarled tapering crooked cherry bough (+1.6m clear above red torii crossbar!)
     const boughPts = [
-      new THREE.Vector3(-4.4, 5.15, 46.5),
-      new THREE.Vector3(-2.6, 5.48, 46.15),
-      new THREE.Vector3(-0.9, 5.62, 46.02),
-      new THREE.Vector3(0.6, 5.88, 46.12),
-      new THREE.Vector3(2.2, 6.02, 46.28),
-      new THREE.Vector3(4.1, 6.32, 46.55),
+      new THREE.Vector3(-4.4, 5.55, 46.5),
+      new THREE.Vector3(-2.6, 5.95, 46.12),
+      new THREE.Vector3(-0.9, 6.02, 46.02),
+      new THREE.Vector3(0.6, 6.34, 46.12),
+      new THREE.Vector3(2.2, 6.42, 46.28),
+      new THREE.Vector3(4.1, 6.72, 46.55),
     ];
     const boughCurve = new THREE.CatmullRomCurve3(boughPts);
     // Tapering segmented gnarled wood bark
@@ -1003,26 +1036,26 @@ export class WindChimeSanctuaryScene implements ISpace {
 
     // 5 slender organic side twigs reaching into open sky
     const twigs = [
-      new THREE.CatmullRomCurve3([new THREE.Vector3(-2.8, 5.44, 46.2), new THREE.Vector3(-3.5, 5.92, 45.85), new THREE.Vector3(-4.1, 6.26, 45.6)]),
-      new THREE.CatmullRomCurve3([new THREE.Vector3(-1.3, 5.58, 46.05), new THREE.Vector3(-0.6, 6.08, 45.75), new THREE.Vector3(0.2, 6.48, 45.5)]),
-      new THREE.CatmullRomCurve3([new THREE.Vector3(0.9, 5.90, 46.12), new THREE.Vector3(1.8, 6.40, 45.75), new THREE.Vector3(2.8, 6.72, 45.45)]),
-      new THREE.CatmullRomCurve3([new THREE.Vector3(2.4, 6.06, 46.3), new THREE.Vector3(3.3, 5.76, 45.9), new THREE.Vector3(4.2, 5.62, 45.7)]),
-      new THREE.CatmullRomCurve3([new THREE.Vector3(-0.3, 5.72, 46.05), new THREE.Vector3(0.6, 5.46, 45.55), new THREE.Vector3(1.4, 5.36, 45.3)]),
+      new THREE.CatmullRomCurve3([new THREE.Vector3(-2.8, 5.88, 46.2), new THREE.Vector3(-3.5, 6.38, 45.85), new THREE.Vector3(-4.1, 6.72, 45.6)]),
+      new THREE.CatmullRomCurve3([new THREE.Vector3(-1.3, 6.0, 46.05), new THREE.Vector3(-0.6, 6.52, 45.75), new THREE.Vector3(0.2, 6.9, 45.5)]),
+      new THREE.CatmullRomCurve3([new THREE.Vector3(0.9, 6.36, 46.12), new THREE.Vector3(1.8, 6.84, 45.75), new THREE.Vector3(2.8, 7.15, 45.45)]),
+      new THREE.CatmullRomCurve3([new THREE.Vector3(2.4, 6.46, 46.3), new THREE.Vector3(3.3, 6.18, 45.9), new THREE.Vector3(4.2, 6.04, 45.7)]),
+      new THREE.CatmullRomCurve3([new THREE.Vector3(-0.3, 6.14, 46.05), new THREE.Vector3(0.6, 5.88, 45.55), new THREE.Vector3(1.4, 5.78, 45.3)]),
     ];
     for (const tw of twigs) {
       branchGroup.add(new THREE.Mesh(new THREE.TubeGeometry(tw, 10, 0.018, 6, false), barkMat));
     }
 
     // Lush, bright crisp 5-petal sakura sprigs with natural sky gaps (Ref Image 1)
-    const crispSprigGeo = createBotanicalCanopyCardClusterGeometry(0.48, 0.38, 0);
-    const smallSprigGeo = createBotanicalCanopyCardClusterGeometry(0.34, 0.28, 0);
-    for (let k = 0; k < 22; k++) {
-      const t = 0.04 + (k / 21) * 0.92;
+    const crispSprigGeo = createBotanicalCanopyCardClusterGeometry(0.56, 0.44, 0);
+    const smallSprigGeo = createBotanicalCanopyCardClusterGeometry(0.38, 0.3, 0);
+    for (let k = 0; k < 26; k++) {
+      const t = 0.03 + (k / 25) * 0.94;
       const pt = boughCurve.getPoint(t);
       const spray = new THREE.Mesh(k % 2 === 0 ? crispSprigGeo : smallSprigGeo, blossomCardMat);
       spray.position.set(
         pt.x,
-        pt.y + 0.08 + ((k % 3) - 1) * 0.1,
+        pt.y + 0.08 + ((k % 3) - 1) * 0.11,
         pt.z + (k % 2 === 0 ? -0.10 : 0.08),
       );
       spray.rotation.y = k * 1.15;
@@ -1067,7 +1100,8 @@ export class WindChimeSanctuaryScene implements ISpace {
       pivot.add(cord);
 
       const bellMat = new THREE.MeshStandardMaterial({
-        color: spec.color,
+        color: idx === 0 ? '#ffffff' : spec.color,
+        map: idx === 0 ? tex.yellowCeramicMap : undefined,
         bumpMap: tex.furinIron.bumpMap,
         bumpScale: 0.048,
         roughnessMap: tex.furinIron.roughnessMap,
@@ -1080,6 +1114,18 @@ export class WindChimeSanctuaryScene implements ISpace {
       bellMesh.scale.setScalar(1.44);
       pivot.add(bellMesh);
 
+      // Ref Image 1: sculpted tapered emerald ceramic leaf pendant tucked inside navy bell mouth
+      if (idx === 5) {
+        const leafBlade = new THREE.Mesh(
+          new THREE.ConeGeometry(0.048, 0.145, 4),
+          new THREE.MeshStandardMaterial({ color: '#185e36', roughness: 0.36, metalness: 0.15 }),
+        );
+        leafBlade.scale.set(1.0, 1.0, 0.28);
+        leafBlade.position.set(0, -spec.dropLen - 0.165, 0.02);
+        leafBlade.rotation.set(0.45, 0.35, -0.22);
+        pivot.add(leafBlade);
+      }
+
       const ribbonMat = new THREE.MeshStandardMaterial({
         map: spec.ribbonTex,
         side: THREE.DoubleSide,
@@ -1088,7 +1134,7 @@ export class WindChimeSanctuaryScene implements ISpace {
       const ribbonMesh = new THREE.Mesh(ribbonGeo, ribbonMat);
       ribbonMesh.position.y = -spec.dropLen - 0.12;
       ribbonMesh.scale.setScalar(1.38);
-      ribbonMesh.rotation.y = (idx - 2.5) * 0.12;
+      ribbonMesh.rotation.y = (idx - 2.5) * 0.08;
       pivot.add(ribbonMesh);
 
       branchGroup.add(pivot);
@@ -1448,9 +1494,58 @@ export class WindChimeSanctuaryScene implements ISpace {
       curY += storyH + 1.0;
     }
 
-    const spireFinial = createLotusFinialParts(0, curY + 0.5, 0, 2.2);
-    pagoda.add(new THREE.Mesh(mergeNormalizedParts(spireFinial, true), bronzeGoldMat));
+    const spireMat = new THREE.MeshStandardMaterial({
+      color: '#ebd078',
+      map: tex.bronzePagoda.map,
+      bumpMap: tex.bronzePagoda.bumpMap,
+      bumpScale: 0.03,
+      metalness: 0.84,
+      roughness: 0.18,
+      envMapIntensity: 1.45,
+    });
+    const spireFinial = createLotusFinialParts(0, curY + 1.15, 0, 2.8);
+    pagoda.add(new THREE.Mesh(mergeNormalizedParts(spireFinial, true), spireMat));
     group.add(pagoda);
+
+    // Flanking Sanctuary Courtyard Multi-Tier Japanese Black Pines & Weathered Stone Lanterns
+    const courtyardPineBarkMat = new THREE.MeshStandardMaterial({ color: '#473022', roughness: 0.92 });
+    const courtyardPineLeafMat = new THREE.MeshStandardMaterial({
+      color: '#2a5f2e',
+      map: tex.bambooLeafSpray,
+      alphaTest: 0.26,
+      side: THREE.DoubleSide,
+      roughness: 0.72,
+    });
+    const pineTopGeo = createBotanicalCanopyCardClusterGeometry(6.8, 3.8, 5.8);
+    const pineMidGeo = createBotanicalCanopyCardClusterGeometry(8.2, 3.4, 3.9);
+    const pineLowGeo = createBotanicalCanopyCardClusterGeometry(5.6, 2.8, 2.5);
+    const mergedPineCanopy = mergeNormalizedParts([pineTopGeo, pineMidGeo, pineLowGeo], true);
+    const pineOffsets = [
+      [-17, -14],
+      [17, -14],
+      [-23, 6],
+      [23, 6],
+      [-18, 24],
+      [18, 24],
+      [-28, 36],
+      [28, 36],
+    ];
+    for (const [pxOff, pzOff] of pineOffsets) {
+      const tx = pxOff;
+      const tz = centerZ + pzOff;
+      const ty = getWindChimeSanctuaryHeight(tx, tz);
+      const tMain = new THREE.CylinderGeometry(0.24, 0.48, 5.4, 8);
+      tMain.translate(0, 2.7, 0);
+      const tBranch = new THREE.CylinderGeometry(0.12, 0.22, 3.2, 6);
+      tBranch.rotateZ(pxOff > 0 ? 0.55 : -0.55);
+      tBranch.translate(pxOff > 0 ? -1.1 : 1.1, 3.8, 0);
+      const trunkMesh = new THREE.Mesh(mergeNormalizedParts([tMain, tBranch], true), courtyardPineBarkMat);
+      trunkMesh.position.set(tx, ty, tz);
+      const foliage = new THREE.Mesh(mergedPineCanopy, courtyardPineLeafMat);
+      foliage.position.set(tx, ty, tz);
+      foliage.rotation.y = (pxOff + pzOff) * 0.35;
+      group.add(trunkMesh, foliage);
+    }
 
     // 2. Sculpted Bronze Incense Tripod + Rising Smoke offset to side courtyard (keeps center chime clean)
     const tripodParts = createBronzeIncenseTripodParts(5.4, groundY, centerZ + 28, 1.45);
@@ -1767,6 +1862,52 @@ export class WindChimeSanctuaryScene implements ISpace {
       st.translate(sx, getWindChimeSanctuaryHeight(sx, sz) + 0.04, sz);
       stepperParts.push(st);
     }
+    const walkNodes: Array<[number, number]> = [];
+    // Extended foreground flagstone garden walk leading from pavilion out toward Shot 5 approach
+    for (let w = 0; w < 22; w++) {
+      const t = w / 21;
+      const wx = cx - 9.5 - t * 14.5 + Math.sin(t * Math.PI * 1.5) * 2.4;
+      const wz = cz + 8.5 + t * 14.0 + Math.cos(t * Math.PI) * 1.4;
+      walkNodes.push([wx, wz]);
+      const st = new THREE.CylinderGeometry(0.85 + (w % 2) * 0.18, 0.92 + (w % 2) * 0.18, 0.15, 9);
+      st.translate(wx, getWindChimeSanctuaryHeight(wx, wz) + 0.04, wz);
+      stepperParts.push(st);
+    }
+    const isNearGardenWalk = (px: number, pz: number): boolean => {
+      if (Math.hypot(px - cx, pz - cz) < 14.2) return true;
+      for (const [wx, wz] of walkNodes) {
+        if (Math.hypot(px - wx, pz - wz) < 3.6) return true;
+      }
+      return false;
+    };
+    // 16 craggy faceted mossy granite boulders strictly beside walk & tree edges (zero eggs!)
+    const boulderParts: THREE.BufferGeometry[] = [];
+    let bPlaced = 0;
+    for (let b = 0; b < 80 && bPlaced < 16; b++) {
+      const ba = rand() * Math.PI * 2;
+      const brad = 15.5 + rand() * 26;
+      const bx = cx + Math.cos(ba) * brad;
+      const bz = cz + Math.sin(ba) * brad;
+      if (isNearGardenWalk(bx, bz)) continue;
+      const rock = new THREE.DodecahedronGeometry(0.55 + rand() * 0.38, 0);
+      const rPos = rock.attributes.position;
+      for (let vi = 0; vi < rPos.count; vi++) {
+        const j = 0.8 + 0.42 * (((vi * 37 + b * 17) % 11) / 10);
+        rPos.setXYZ(vi, rPos.getX(vi) * j * 1.3, rPos.getY(vi) * j * 0.68, rPos.getZ(vi) * j * 1.1);
+      }
+      rock.rotateY(rand() * Math.PI * 2);
+      rock.translate(bx, getWindChimeSanctuaryHeight(bx, bz) + 0.12, bz);
+      boulderParts.push(rock);
+      bPlaced++;
+    }
+    if (boulderParts.length) {
+      const boulderMat = new THREE.MeshStandardMaterial({
+        color: '#5a6054',
+        roughness: 0.95,
+        flatShading: true,
+      });
+      group.add(new THREE.Mesh(mergeNormalizedParts(boulderParts, false), boulderMat));
+    }
     for (let l = 0; l < 6; l++) {
       const la = (l / 6) * Math.PI * 2 + 0.35;
       const lx = cx + Math.cos(la) * 13.5;
@@ -1823,6 +1964,86 @@ export class WindChimeSanctuaryScene implements ISpace {
     fallenPetalInst.instanceMatrix.needsUpdate = true;
     group.add(fallenPetalInst);
 
+    // Multi-layered botanical Azalea bushes (leafy foliage + blossom clusters, NEVER plastic spheres!)
+    const azaleaLeafGeo = createBotanicalCanopyCardClusterGeometry(1.35, 0.85, 0.35);
+    const azaleaBloomGeo = createBotanicalCanopyCardClusterGeometry(1.15, 0.72, 0.42);
+    const azaleaLeafMat = new THREE.MeshStandardMaterial({
+      color: '#467d3c',
+      map: tex.bambooLeafSpray,
+      alphaTest: 0.28,
+      side: THREE.DoubleSide,
+      roughness: 0.78,
+    });
+    const azaleaBloomMat = new THREE.MeshStandardMaterial({
+      color: '#ffffff',
+      map: tex.sakuraBlossomSpray,
+      alphaTest: 0.28,
+      side: THREE.DoubleSide,
+      roughness: 0.72,
+    });
+    const azaleaLeafInst = new THREE.InstancedMesh(azaleaLeafGeo, azaleaLeafMat, 64);
+    const azaleaBloomInst = new THREE.InstancedMesh(azaleaBloomGeo, azaleaBloomMat, 64);
+    const azaleaTints = [
+      new THREE.Color('#ffd0e4'),
+      new THREE.Color('#ffffff'),
+      new THREE.Color('#f7a4c6'),
+    ];
+    let azPlaced = 0;
+    for (let az = 0; az < 220 && azPlaced < 64; az++) {
+      const aa = rand() * Math.PI * 2;
+      const ar = 14.5 + rand() * 24;
+      const ax = cx + Math.cos(aa) * ar;
+      const azz = cz + Math.sin(aa) * ar;
+      if (isNearGardenWalk(ax, azz)) continue;
+      dummy.position.set(ax, getWindChimeSanctuaryHeight(ax, azz) - 0.05, azz);
+      dummy.rotation.set(0, rand() * Math.PI * 2, 0);
+      dummy.scale.setScalar(0.75 + rand() * 0.55);
+      dummy.updateMatrix();
+      azaleaLeafInst.setMatrixAt(azPlaced, dummy.matrix);
+      azaleaBloomInst.setMatrixAt(azPlaced, dummy.matrix);
+      azaleaBloomInst.setColorAt(azPlaced, azaleaTints[azPlaced % azaleaTints.length]);
+      azPlaced++;
+    }
+    azaleaLeafInst.count = azPlaced;
+    azaleaBloomInst.count = azPlaced;
+    azaleaLeafInst.matrixAutoUpdate = false;
+    azaleaBloomInst.matrixAutoUpdate = false;
+    azaleaLeafInst.instanceMatrix.needsUpdate = true;
+    azaleaBloomInst.instanceMatrix.needsUpdate = true;
+    if (azaleaBloomInst.instanceColor) azaleaBloomInst.instanceColor.needsUpdate = true;
+    group.add(azaleaLeafInst, azaleaBloomInst);
+
+    // Bright soft spring grass tufts blended seamlessly into meadow (never dark black splats!)
+    const turfGeo = createBotanicalCanopyCardClusterGeometry(0.95, 0.42, 0.16);
+    const turfMat = new THREE.MeshStandardMaterial({
+      color: '#76b662',
+      emissive: '#22441a',
+      emissiveIntensity: 0.25,
+      map: tex.bambooLeafSpray,
+      alphaTest: 0.34,
+      side: THREE.DoubleSide,
+      roughness: 0.85,
+    });
+    const turfInst = new THREE.InstancedMesh(turfGeo, turfMat, 260);
+    let gtPlaced = 0;
+    for (let gt = 0; gt < 480 && gtPlaced < 260; gt++) {
+      const ga = rand() * Math.PI * 2;
+      const gr = 12 + Math.sqrt(rand()) * 32;
+      const gx = cx + Math.cos(ga) * gr;
+      const gz = cz + Math.sin(ga) * gr;
+      if (isNearGardenWalk(gx, gz)) continue;
+      dummy.position.set(gx, getWindChimeSanctuaryHeight(gx, gz) - 0.04, gz);
+      dummy.rotation.set(0, rand() * Math.PI * 2, 0);
+      dummy.scale.setScalar(0.5 + rand() * 0.4);
+      dummy.updateMatrix();
+      turfInst.setMatrixAt(gtPlaced, dummy.matrix);
+      gtPlaced++;
+    }
+    turfInst.count = gtPlaced;
+    turfInst.matrixAutoUpdate = false;
+    turfInst.instanceMatrix.needsUpdate = true;
+    group.add(turfInst);
+
     // Furin Chimes ONLY attached cleanly under Tea Pavilion Eaves & 4 Wooden Pergola Frames (ZERO floating sky chimes!)
     const sakuraChimeMatrices: THREE.Matrix4[] = [];
     const furinColors: THREE.Color[] = [];
@@ -1851,16 +2072,29 @@ export class WindChimeSanctuaryScene implements ISpace {
       const px = cx + Math.cos(pa) * 19;
       const pz = cz + Math.sin(pa) * 19;
       const py = getWindChimeSanctuaryHeight(px, pz);
-      const postL = new THREE.CylinderGeometry(0.18, 0.22, 4.2, 8);
+      const postL = new THREE.CylinderGeometry(0.16, 0.2, 4.2, 8);
       postL.translate(-2.8, 2.1, 0);
-      const postR = new THREE.CylinderGeometry(0.18, 0.22, 4.2, 8);
+      const postR = new THREE.CylinderGeometry(0.16, 0.2, 4.2, 8);
       postR.translate(2.8, 2.1, 0);
-      const beam = new THREE.BoxGeometry(6.4, 0.26, 0.28);
-      beam.translate(0, 4.15, 0);
-      const archMerged = mergeNormalizedParts([postL, postR, beam], true);
+      const plinthL = new THREE.BoxGeometry(0.68, 0.32, 0.68);
+      plinthL.translate(-2.8, 0.16, 0);
+      const plinthR = new THREE.BoxGeometry(0.68, 0.32, 0.68);
+      plinthR.translate(2.8, 0.16, 0);
+      const nukiBeam = new THREE.BoxGeometry(6.1, 0.18, 0.22);
+      nukiBeam.translate(0, 3.65, 0);
+      const kasagiRoof = this.createSolidPagodaRoofGeometry(7.6, 1.35, 6.4, 0.6, 0.42, 0.14, 0.16, 4, 2);
+      kasagiRoof.translate(0, 4.18, 0);
+      const archMerged = mergeNormalizedParts([postL, postR, plinthL, plinthR, nukiBeam, kasagiRoof], true);
       archMerged.rotateY(-pa + Math.PI / 2);
       archMerged.translate(px, py, pz);
       pergolaBeamParts.push(archMerged);
+
+      // Warm glowing hanging paper lantern at each pergola corner
+      const plX = px - Math.sin(pa) * 2.55;
+      const plZ = pz + Math.cos(pa) * 2.55;
+      const plLantern = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.16, 0.42, 8), lanternGlowMat);
+      plLantern.position.set(plX, py + 3.45, plZ);
+      group.add(plLantern);
 
       for (let c = -2; c <= 2; c++) {
         const perpX = -Math.sin(pa) * c * 1.05;
@@ -2022,31 +2256,7 @@ export class WindChimeSanctuaryScene implements ISpace {
     canopyInst.instanceMatrix.needsUpdate = true;
     group.add(culmInst, canopyInst);
 
-    // Dense riverbank emerald ferns & shrub carpet covering both banks (zero bare mint clay!)
-    const fernGeo = createBotanicalCanopyCardClusterGeometry(3.4, 2.2, 0.72);
-    const fernInst = new THREE.InstancedMesh(fernGeo, leafMat, 1800);
-    fernInst.name = 'BambooBankFerns';
-    let fPlaced = 0;
-    for (let f = 0; f < 3200 && fPlaced < 1800; f++) {
-      const fz = cz - 160 + rand() * 320;
-      const scx = -460 + Math.sin(fz * 0.015) * 28;
-      const side = f % 2 === 0 ? 1 : -1;
-      const fx = scx + side * (11.2 + rand() * 44);
-      const fy = getWindChimeSanctuaryHeight(fx, fz);
-      if (fy < WIND_CHIME_WATER_LEVEL + 0.04) continue;
-      dummy.position.set(fx, fy - 0.1, fz);
-      dummy.rotation.set(0, rand() * Math.PI * 2, 0);
-      dummy.scale.setScalar(0.95 + rand() * 0.95);
-      dummy.updateMatrix();
-      fernInst.setMatrixAt(fPlaced, dummy.matrix);
-      fPlaced++;
-    }
-    fernInst.count = fPlaced;
-    fernInst.matrixAutoUpdate = false;
-    fernInst.instanceMatrix.needsUpdate = true;
-    group.add(fernInst);
-
-    // Terrace geometry helpers for true stepping-down pools, crescent falls & non-clipping lotuses
+    // Terrace geometry helpers & sweeping S-curve boardwalk (defined first so ferns strictly avoid water!)
     const stepZs = [cz + 14, cz + 1, cz - 14, cz - 30]; // -26, -39, -54, -70
     const stepDropH = 0.48;
     const crescentZ = (x: number, wz: number): number => {
@@ -2063,22 +2273,96 @@ export class WindChimeSanctuaryScene implements ISpace {
     };
     const getBoardwalkCenterX = (bz: number): number => {
       const streamMid = -460 + Math.sin(bz * 0.015) * 28;
-      return streamMid + 4.8 * Math.cos((bz + 12) * 0.032) - 1.2 * Math.sin(bz * 0.045);
+      return streamMid + 6.4 * Math.sin((bz + 28) * 0.045) + 1.8 * Math.cos(bz * 0.028);
     };
 
-    // 2. Graceful S-Curved Warm Honey-Bamboo Slatted Boardwalk & Handrails (Ref Image 4)
+    // Dense riverbank emerald ferns strictly grounded on hillsides outside stream terraces & away from Shot 3 lens
+    const fernGeo = createBotanicalCanopyCardClusterGeometry(3.0, 1.9, 0.65);
+    const fernInst = new THREE.InstancedMesh(fernGeo, leafMat, 1800);
+    fernInst.name = 'BambooBankFerns';
+    let fPlaced = 0;
+    for (let f = 0; f < 4000 && fPlaced < 1800; f++) {
+      const fz = cz - 160 + rand() * 320;
+      const scx = -460 + Math.sin(fz * 0.015) * 28;
+      const side = f % 2 === 0 ? 1 : -1;
+      const fx = scx + side * (16.2 + rand() * 44);
+      const fy = getWindChimeSanctuaryHeight(fx, fz);
+      if (fy < getStreamWaterY(fx, fz) + 0.35) continue;
+      if (Math.hypot(fx - (-491.0), fz - (-32.0)) < 6.5) continue; // Keep Shot 3 foreground lens completely clear!
+      dummy.position.set(fx, fy - 0.12, fz);
+      dummy.rotation.set(0, rand() * Math.PI * 2, 0);
+      dummy.scale.setScalar(0.88 + rand() * 0.85);
+      dummy.updateMatrix();
+      fernInst.setMatrixAt(fPlaced, dummy.matrix);
+      fPlaced++;
+    }
+    fernInst.count = fPlaced;
+    fernInst.matrixAutoUpdate = false;
+    fernInst.instanceMatrix.needsUpdate = true;
+    group.add(fernInst);
+
+    // Smooth continuous mossy embankment strips along left & right water borders (zero jagged polygon edges!)
+    const shoreBankPos: number[] = [];
+    const shoreBankUv: number[] = [];
+    const shoreBankIdx: number[] = [];
+    const bankSamples = 64;
+    for (let sideIdx = 0; sideIdx < 2; sideIdx++) {
+      const sSign = sideIdx === 0 ? -1 : 1;
+      const baseV = shoreBankPos.length / 3;
+      for (let i = 0; i <= bankSamples; i++) {
+        const u = i / bankSamples;
+        const bz = cz - 140 + u * 280;
+        const scx = -460 + Math.sin(bz * 0.015) * 28;
+        const innerX = scx + sSign * 14.2;
+        const outerX = scx + sSign * 19.8;
+        const waterEdgeY = getStreamWaterY(innerX, bz) - 0.14;
+        const outerBankY = Math.max(waterEdgeY + 0.55, getWindChimeSanctuaryHeight(outerX, bz) + 0.08);
+        shoreBankPos.push(innerX, waterEdgeY, bz, outerX, outerBankY, bz);
+        shoreBankUv.push(u * 12, 0, u * 12, 1);
+        if (i < bankSamples) {
+          const b = baseV + i * 2;
+          shoreBankIdx.push(b, b + 1, b + 2, b + 2, b + 1, b + 3);
+        }
+      }
+    }
+    const shoreGeo = new THREE.BufferGeometry();
+    shoreGeo.setAttribute('position', new THREE.Float32BufferAttribute(shoreBankPos, 3));
+    shoreGeo.setAttribute('uv', new THREE.Float32BufferAttribute(shoreBankUv, 2));
+    shoreGeo.setIndex(shoreBankIdx);
+    shoreGeo.computeVertexNormals();
+    const shoreMossMat = new THREE.MeshStandardMaterial({
+      color: '#325a2b',
+      map: tex.lotusPad.map,
+      roughness: 0.88,
+      side: THREE.DoubleSide,
+    });
+    group.add(new THREE.Mesh(shoreGeo, shoreMossMat));
+
+    // Soft radial golden sunlit mist glow high inside the upper bamboo canopy gap (Ref Image 4)
+    const sunMistMat = new THREE.MeshBasicMaterial({
+      map: tex.sunGlowSprite,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const sunMist = new THREE.Mesh(new THREE.PlaneGeometry(34, 34), sunMistMat);
+    sunMist.position.set(-468, 20.5, -108);
+    group.add(sunMist);
+
+    // 2. Graceful S-Curved Warm Golden Honey-Bamboo Slatted Boardwalk & Handrails (Ref Image 4)
     const boardwalkMat = new THREE.MeshStandardMaterial({
-      color: '#cfa366',
+      color: '#ebc278',
       map: timberPbr.map,
       normalMap: timberPbr.normalMap,
-      roughness: 0.62,
+      roughness: 0.56,
     });
     const railBambooMat = new THREE.MeshStandardMaterial({
-      color: '#bc9152',
-      map: tex.charredBamboo.map,
+      color: '#dfb26b',
+      map: timberPbr.map,
       bumpMap: tex.bambooCulm.bumpMap,
       bumpScale: 0.015,
-      roughness: 0.52,
+      roughness: 0.46,
     });
     const boardwalkPts: THREE.Vector3[] = [];
     for (let s = -120; s <= 120; s += 5) {
@@ -2285,21 +2569,28 @@ export class WindChimeSanctuaryScene implements ISpace {
     ];
     let lPlaced = 0;
     let lGuard = 0;
-    while (lPlaced < padCount && lGuard < 4000) {
+    while (lPlaced < padCount && lGuard < 6000) {
       lGuard++;
-      const isForegroundCluster = lPlaced < 150;
-      const lz = isForegroundCluster ? cz + 14 + rand() * 14 : cz - 125 + rand() * 250;
+      const isLeftFg = lPlaced < 95;
+      const isRightFg = lPlaced >= 95 && lPlaced < 185;
+      const isForegroundCluster = isLeftFg || isRightFg;
+      const lz = isLeftFg
+        ? cz + 17 + rand() * 7.5
+        : isRightFg
+          ? cz + 18 + rand() * 7.5
+          : cz - 125 + rand() * 250;
       const scx = -460 + Math.sin(lz * 0.015) * 28;
-      const lx = isForegroundCluster
-        ? lPlaced % 2 === 0
-          ? scx - 1.5 - rand() * 11.0
-          : getBoardwalkCenterX(lz) + 3.0 + rand() * 8.5
-        : scx + (rand() * 2 - 1) * 12.8;
+      const bwX = getBoardwalkCenterX(lz);
+      const lx = isLeftFg
+        ? bwX - 2.65 - rand() * 9.5
+        : isRightFg
+          ? bwX + 2.75 + rand() * 8.5
+          : scx + (rand() * 2 - 1) * 12.8;
 
-      if (Math.abs(lx - getBoardwalkCenterX(lz)) < 3.05) continue;
+      if (Math.abs(lx - bwX) < 2.65) continue;
       let nearWeir = false;
       for (const wz of stepZs) {
-        if (Math.abs(lz - crescentZ(lx, wz)) < 2.8) {
+        if (Math.abs(lz - crescentZ(lx, wz)) < 2.45) {
           nearWeir = true;
           break;
         }
@@ -2345,8 +2636,12 @@ export class WindChimeSanctuaryScene implements ISpace {
       roughness: 0.3,
     });
     for (let i = 0; i < 24; i++) {
-      const bz = cz - 115 + i * 10.0;
+      let bz = cz - 115 + i * 10.0;
       const side = i % 2 === 0 ? -19.5 : 19.5;
+      // Keep Hero Bamboo Chime (-492.5, -34) silhouette free of background chime posts
+      if (side < 0 && Math.abs(bz - (-34.0)) < 22.0) {
+        bz -= 28.0;
+      }
       const bx = -460 + Math.sin(bz * 0.015) * 28 + side;
       const groundAtBank = getWindChimeSanctuaryHeight(bx, bz);
       const hookH = groundAtBank + 3.4;
@@ -2364,12 +2659,20 @@ export class WindChimeSanctuaryScene implements ISpace {
       dummy.updateMatrix();
       bambooChimeMatrices.push(dummy.matrix.clone());
     }
-    // Dedicated Hero Chime Arbor on west hillside (-492.5, y, -34) with clear hanging cord & warm bokeh
+    // Dedicated Hero Chime Arbor on west hillside (-492.5, y, -34) with bamboo node post & clear hanging cord
     const heroBx = -492.5;
     const heroBz = -34.0;
     const heroBy = getWindChimeSanctuaryHeight(heroBx, heroBz);
-    const hPost = new THREE.CylinderGeometry(0.09, 0.11, 4.9, 8);
-    hPost.translate(heroBx - 1.5, heroBy + 2.45, heroBz);
+    const nodeSegs = 4;
+    for (let ns = 0; ns < nodeSegs; ns++) {
+      const segY = heroBy + (ns + 0.5) * (4.9 / nodeSegs);
+      const seg = new THREE.CylinderGeometry(0.088, 0.095, 4.9 / nodeSegs - 0.03, 9);
+      seg.translate(heroBx - 1.5, segY, heroBz);
+      const ring = new THREE.TorusGeometry(0.098, 0.014, 6, 12);
+      ring.rotateX(Math.PI / 2);
+      ring.translate(heroBx - 1.5, heroBy + (ns + 1) * (4.9 / nodeSegs), heroBz);
+      frameParts.push(seg, ring);
+    }
     const hArm = new THREE.CylinderGeometry(0.048, 0.058, 2.2, 8);
     hArm.rotateZ(Math.PI / 2);
     hArm.translate(heroBx - 0.45, heroBy + 4.78, heroBz);
@@ -2377,27 +2680,44 @@ export class WindChimeSanctuaryScene implements ISpace {
     hCord.translate(heroBx, heroBy + 4.56, heroBz);
     const hRing = new THREE.TorusGeometry(0.032, 0.006, 6, 12);
     hRing.translate(heroBx, heroBy + 4.35, heroBz);
-    frameParts.push(hPost, hArm, hCord, hRing);
+    frameParts.push(hArm, hCord, hRing);
     dummy.position.set(heroBx, heroBy + 4.02, heroBz);
     dummy.rotation.set(0, 0.35, 0);
     dummy.scale.setScalar(1.1);
     dummy.updateMatrix();
     bambooChimeMatrices.push(dummy.matrix.clone());
 
-    // Gentle sunlit golden-green bamboo foliage sprays positioned cleanly BEHIND the Hero Arbor (-Z, deeper west)
+    // Real grounded bamboo culms + sunlit golden-green bamboo foliage strictly BEHIND Hero Arbor on west hillside
     const heroFoliageGeo = createBotanicalCanopyCardClusterGeometry(1.75, 1.35, 0);
     const heroFoliageMat = new THREE.MeshStandardMaterial({
       color: '#dce872',
+      emissive: '#3e4a14',
+      emissiveIntensity: 0.22,
       map: tex.bambooLeafSpray,
       alphaTest: 0.28,
       side: THREE.DoubleSide,
       roughness: 0.65,
     });
-    const heroFoliageInst = new THREE.InstancedMesh(heroFoliageGeo, heroFoliageMat, 22);
-    for (let hf = 0; hf < 22; hf++) {
-      const hx = heroBx - 4.2 + (hf % 6) * 1.45 + (rand() - 0.5) * 0.5;
-      const hz = heroBz - 3.6 - Math.floor(hf / 6) * 1.4 - rand() * 0.8;
-      const hy = heroBy + 2.5 + (hf % 4) * 1.05;
+    const heroFoliageInst = new THREE.InstancedMesh(heroFoliageGeo, heroFoliageMat, 18);
+    const heroBgCulmInst = new THREE.InstancedMesh(culmGeo, culmMat, 9);
+    for (let hc = 0; hc < 9; hc++) {
+      const hx = heroBx - 4.5 + hc * 0.65;
+      const hz = heroBz - 4.2 - (hc % 3) * 1.4;
+      const hy = getWindChimeSanctuaryHeight(hx, hz);
+      dummy.position.set(hx, hy - 0.1, hz);
+      dummy.rotation.set(0, rand() * Math.PI, (rand() - 0.5) * 0.06);
+      dummy.scale.set(0.65, 0.65, 0.65);
+      dummy.updateMatrix();
+      heroBgCulmInst.setMatrixAt(hc, dummy.matrix);
+    }
+    heroBgCulmInst.matrixAutoUpdate = false;
+    heroBgCulmInst.instanceMatrix.needsUpdate = true;
+    group.add(heroBgCulmInst);
+
+    for (let hf = 0; hf < 18; hf++) {
+      const hx = heroBx - 4.5 + (hf % 6) * 0.95 + (rand() - 0.5) * 0.4;
+      const hz = heroBz - 4.0 - Math.floor(hf / 6) * 1.4 - rand() * 0.6;
+      const hy = getWindChimeSanctuaryHeight(hx, hz) + 2.4 + (hf % 3) * 1.15;
       dummy.position.set(hx, hy, hz);
       dummy.rotation.set((rand() - 0.5) * 0.25, rand() * Math.PI * 2, 0);
       dummy.scale.setScalar(0.85 + rand() * 0.45);
@@ -2412,13 +2732,13 @@ export class WindChimeSanctuaryScene implements ISpace {
 
     const bambooChimeGeo = this.createBambooTubularChimeGeometry();
     const bambooChimeMat = new THREE.MeshStandardMaterial({
-      color: '#ffffff',
+      color: '#a87d56',
       map: tex.charredBamboo.map,
       bumpMap: tex.charredBamboo.bumpMap,
-      bumpScale: 0.02,
+      bumpScale: 0.03,
       roughnessMap: tex.charredBamboo.roughnessMap,
-      roughness: 0.28,
-      metalness: 0.12,
+      roughness: 0.4,
+      metalness: 0.08,
     });
     const bambooChimeInst = new THREE.InstancedMesh(
       bambooChimeGeo,

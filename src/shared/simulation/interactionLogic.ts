@@ -93,12 +93,37 @@ function applyTargetedKnockback(
   };
 }
 
+function findNearestPlayer(
+  origin: SpiritPlayerState,
+  radius: number,
+  players: Map<string, SpiritPlayerState>,
+): SpiritPlayerState | null {
+  if (radius <= 0) return null;
+  const radiusSq = radius * radius;
+  let bestPlayer: SpiritPlayerState | null = null;
+  let bestDistSq = radiusSq;
+
+  for (const other of players.values()) {
+    if (other.id === origin.id || other.studying) continue;
+    const dx = other.pos[0] - origin.pos[0];
+    const dz = other.pos[2] - origin.pos[2];
+    const distSq = dx * dx + dz * dz;
+    if (distSq <= bestDistSq) {
+      bestDistSq = distSq;
+      bestPlayer = other;
+    }
+  }
+
+  return bestPlayer;
+}
+
 function findNearbyPlayers(
   origin: SpiritPlayerState,
   radius: number,
   players: Map<string, SpiritPlayerState>,
+  maxCount = Infinity,
 ): SpiritPlayerState[] {
-  if (radius <= 0) return [];
+  if (radius <= 0 || maxCount <= 0) return [];
   const radiusSq = radius * radius;
   const candidates: Array<{ player: SpiritPlayerState; distSq: number }> = [];
 
@@ -112,8 +137,41 @@ function findNearbyPlayers(
     }
   }
 
-  candidates.sort((a, b) => a.distSq - b.distSq);
-  return candidates.map((entry) => entry.player);
+  if (candidates.length > 1) {
+    candidates.sort((a, b) => a.distSq - b.distSq);
+  }
+  const limit = Math.min(candidates.length, maxCount);
+  const out: SpiritPlayerState[] = [];
+  for (let i = 0; i < limit; i++) {
+    out.push(candidates[i].player);
+  }
+  return out;
+}
+
+function applyPartnerInteractionState(
+  partner: SpiritPlayerState,
+  actorId: string,
+  spec: SpiritInteractionSpec,
+  actionWindowMs: number,
+  nowMs: number,
+  includeAutoEmote: boolean,
+): void {
+  partner.activeInteraction = {
+    id: spec.id,
+    startedAt: nowMs,
+    expiresAt: nowMs + spec.durationMs,
+    partnerId: actorId,
+  };
+  partner.animState = 'action';
+  partner.actionUntil = Math.max(partner.actionUntil, nowMs + actionWindowMs);
+  if (includeAutoEmote && spec.autoEmote) {
+    partner.activeEmote = {
+      id: spec.autoEmote,
+      magnified: false,
+      expiresAt: nowMs + DEFAULT_INTERACTION_EMOTE_TTL_MS,
+      contagious: false,
+    };
+  }
 }
 
 /**
@@ -157,18 +215,11 @@ export function applySpiritInteraction(
   switch (interactionId) {
     case 'high-five':
     case 'fist-bump': {
-      const [nearest] = findNearbyPlayers(player, spec.radius, ctx.players);
+      const nearest = findNearestPlayer(player, spec.radius, ctx.players);
       if (nearest) {
         partnerId = nearest.id;
         player.activeInteraction.partnerId = partnerId;
-        nearest.activeInteraction = {
-          id: interactionId,
-          startedAt: nowMs,
-          expiresAt: nowMs + spec.durationMs,
-          partnerId: playerId,
-        };
-        nearest.animState = 'action';
-        nearest.actionUntil = Math.max(nearest.actionUntil, nowMs + 1200);
+        applyPartnerInteractionState(nearest, playerId, spec, 1200, nowMs, false);
         ctx.bumpVibe(spec.vibeBonus + 2);
       } else {
         ctx.bumpVibe(spec.vibeBonus);
@@ -182,7 +233,7 @@ export function applySpiritInteraction(
     case 'marmot-scream':
     case 'grumpy-nope': {
       const knockbackConfig = TARGETED_KNOCKBACK_CONFIG[interactionId];
-      const [nearest] = findNearbyPlayers(player, spec.radius, ctx.players);
+      const nearest = findNearestPlayer(player, spec.radius, ctx.players);
       if (nearest && knockbackConfig) {
         applyTargetedKnockback(
           player,
@@ -221,27 +272,14 @@ export function applySpiritInteraction(
     case 'noot-noot':
     case 'slime-bounce':
     case 'stonks-pump': {
-      const nearby = findNearbyPlayers(player, spec.radius, ctx.players).slice(
-        0,
+      const nearby = findNearbyPlayers(
+        player,
+        spec.radius,
+        ctx.players,
         GROUP_INTERACTION_MAX_PARTNERS,
       );
       for (const other of nearby) {
-        other.activeInteraction = {
-          id: interactionId,
-          startedAt: nowMs,
-          expiresAt: nowMs + spec.durationMs,
-          partnerId: playerId,
-        };
-        other.animState = 'action';
-        other.actionUntil = Math.max(other.actionUntil, nowMs + 1100);
-        if (spec.autoEmote) {
-          other.activeEmote = {
-            id: spec.autoEmote,
-            magnified: false,
-            expiresAt: nowMs + DEFAULT_INTERACTION_EMOTE_TTL_MS,
-            contagious: false,
-          };
-        }
+        applyPartnerInteractionState(other, playerId, spec, 1100, nowMs, true);
       }
       ctx.bumpVibe(spec.vibeBonus + Math.min(4, nearby.length));
       break;
@@ -250,7 +288,7 @@ export function applySpiritInteraction(
     case 'wave-hi':
     case 'violin-cry':
     case 'borzoi-reach': {
-      const [nearest] = findNearbyPlayers(player, spec.radius, ctx.players);
+      const nearest = findNearestPlayer(player, spec.radius, ctx.players);
       if (nearest) {
         partnerId = nearest.id;
         player.activeInteraction.partnerId = partnerId;
@@ -259,7 +297,32 @@ export function applySpiritInteraction(
       break;
     }
 
+    case 'spin-twirl':
+    case 'backflip':
+    case 'sit-chill':
+    case 'zen-meditate':
+    case 'confetti-pop':
+    case 'tea-zen':
+    case 'rocket-launch':
+    case 'dab-pose':
+    case 'ocean-float':
+    case 'deal-shades':
+    case 'eureka-idea':
+    case 'moon-gaze':
+    case 'forest-nap':
+    case 'star-wish':
+    case 'victory-jump':
+    case 'moo-chomp':
+    case 'this-is-fine':
+    case 'maxwell-loop':
+    case 'im-fine-like':
+    case 'aqua-blush':
+      ctx.bumpVibe(spec.vibeBonus);
+      break;
+
     default: {
+      const _exhaustive: never = interactionId;
+      void _exhaustive;
       ctx.bumpVibe(spec.vibeBonus);
       break;
     }

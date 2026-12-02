@@ -341,6 +341,10 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     const ewMoonLotusRefl = threeScene.getObjectByName('EastWestMoonBridgeLotusDriftRefls') as THREE.InstancedMesh;
     const upperZenithVeil = threeScene.getObjectByName('UpperZenithAmberSilkVeil') as THREE.InstancedMesh;
     const upperZenithVeilRefl = threeScene.getObjectByName('UpperZenithAmberSilkVeilRefls') as THREE.InstancedMesh;
+    const ewViewingPlats = threeScene.getObjectByName('EastWestSanctuaryViewingPlatforms');
+    const ewMoonBridgeRipples = threeScene.getObjectByName('EastWestMoonBridgeRipples') as THREE.InstancedMesh;
+    const diagQuadGold = threeScene.getObjectByName('DiagonalQuadrantGoldLanterns') as THREE.InstancedMesh;
+    const diagQuadGoldRefl = threeScene.getObjectByName('DiagonalQuadrantGoldLanternRefls') as THREE.InstancedMesh;
 
     expect(skyLanterns?.count).toBe(420);
     expect(skyRefl?.count).toBe(420);
@@ -563,6 +567,10 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     expect(ewMoonLotusRefl?.count).toBe(28);
     expect(upperZenithVeil?.count).toBe(64);
     expect(upperZenithVeilRefl?.count).toBe(64);
+    expect(ewViewingPlats).toBeDefined();
+    expect(ewMoonBridgeRipples?.count).toBe(12);
+    expect(diagQuadGold?.count).toBe(64);
+    expect(diagQuadGoldRefl?.count).toBe(64);
     expect(spiralLanterns?.count).toBe(60);
     expect(spiralRefl?.count).toBe(60);
     expect(lanternAuras?.count).toBe(80);

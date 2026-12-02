@@ -41,8 +41,8 @@ describe('WindChimeSanctuaryScene ("Vườn Chuông Gió Thanh Tịnh")', () => 
     expect(threeScene.getObjectByName('HeroFurinSakuraBranch')).toBeUndefined();
     expect(threeScene.getObjectByName('AncientHeroSakuraSanctuaryGrounds')).toBeDefined();
 
-    // Real wind-chime audio configuration wired into SpaceConfig
-    expect(scene.config?.audio.sourceUrl).toBe('/music/wind-chime-sanctuary.mp3');
+    // Real Zen Koshi wind-chime audio configuration wired into SpaceConfig
+    expect(scene.config?.audio.sourceUrl).toBe('/music/wind-chime-zen-meditation.m4a');
     expect(scene.config?.audio.trackId).toBe(WIND_CHIME_AUDIO_CONFIG.trackId);
 
     // All 3 distinct wind chime styles matching the reference images

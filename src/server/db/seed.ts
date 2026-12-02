@@ -502,12 +502,12 @@ export const DEFAULT_WIND_CHIME_SANCTUARY_CONFIG: SpaceConfig = {
   shaders: {},
   audio: {
     trackId: 'wind-chime-sanctuary-ambient',
-    name: 'Vườn Chuông Gió Thanh Tịnh',
-    sourceUrl: '/music/forest-1.mp3',
+    name: 'Thiền Định Chuông Gió Koshi (Thanh Tịnh)',
+    sourceUrl: '/music/wind-chime-zen-meditation.m4a',
     defaultVolume: 0.68,
     loop: true,
     ambientType: 'audio_buffer',
-    reverb: { decay: 2.8, wet: 0.32 }
+    reverb: { decay: 3.4, wet: 0.38 }
   },
   camera: {
     spawnPosition: [0, 2.05, 56],

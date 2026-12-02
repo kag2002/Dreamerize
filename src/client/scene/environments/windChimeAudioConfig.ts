@@ -29,32 +29,32 @@ export interface WindChimeAudioConfig extends AudioConfig {
 }
 
 /**
- * Genuine Japanese wind-chime + gentle outdoor breeze ambient recording
- * (Tanabata Furin wind-chime installation at Miyajidake Shrine, Fukuoka, Japan),
- * sourced under Creative Commons Public Domain Mark 1.0.
+ * Meditative Zen Koshi wind-chime + whisper-quiet gentle breeze soundscape
+ * (sparse warm harmonic chimes spaced ~12–18s apart with peaceful silence
+ * between phrases, arranged from a CC0 Koshi harmonic wind chime recording).
  */
 export const WIND_CHIME_AUDIO_CONFIG: WindChimeAudioConfig = {
   trackId: 'wind-chime-sanctuary-ambient',
-  name: 'Vườn Chuông Gió Thanh Tịnh (Miyajidake Furin)',
-  sourceUrl: '/music/wind-chime-sanctuary.mp3',
-  defaultVolume: 0.78,
+  name: 'Thiền Định Chuông Gió Koshi (Thanh Tịnh)',
+  sourceUrl: '/music/wind-chime-zen-meditation.m4a',
+  defaultVolume: 0.68,
   loop: true,
   ambientType: 'audio_buffer',
   reverb: {
-    decay: 2.8,
-    wet: 0.32,
+    decay: 3.4,
+    wet: 0.38,
   },
   licenseMetadata: {
-    originalTitle: '7-1 Miyaji Motomachi, Fukutsu, Fukuoka 811-3309, Japan - Miyajidake Wind Chimes',
-    creator: 'thomasmartinnutt (Radio Aporee Maps)',
-    location: 'Miyajidake Shrine, Fukutsu, Fukuoka, Japan',
-    licenseName: 'Creative Commons Public Domain Mark 1.0 (CC-PDM / Royalty-Free)',
-    licenseUrl: 'https://creativecommons.org/publicdomain/mark/1.0/',
-    sourcePageUrl: 'https://archive.org/details/aporee_65280_75384',
-    sourceFileUrl: 'https://archive.org/download/aporee_65280_75384/LongwinfchimesMASTER.mp3',
-    durationSeconds: 605.33,
-    fileSizeBytes: 16333997,
-    formatSummary: 'MPEG Layer III (MP3), Stereo 2ch, 48000 Hz, VBR ~215.6 kbps',
+    originalTitle: 'Windglockenspiel.Koshi.ogg (Zen Meditation Arrangement)',
+    creator: 'Wikimedia Commons contributor (CC0 1.0) — meditative arrangement',
+    location: 'Studio Koshi harmonic wind chime recording',
+    licenseName: 'Creative Commons CC0 1.0 Universal (Public Domain Dedication)',
+    licenseUrl: 'https://creativecommons.org/publicdomain/zero/1.0/',
+    sourcePageUrl: 'https://commons.wikimedia.org/wiki/File:Windglockenspiel.Koshi.ogg',
+    sourceFileUrl: 'https://upload.wikimedia.org/wikipedia/commons/a/a6/Windglockenspiel.Koshi.ogg',
+    durationSeconds: 180,
+    fileSizeBytes: 3694006,
+    formatSummary: 'AAC (M4A), Stereo 2ch, 44100 Hz, ~162.5 kbps',
   },
 };
 

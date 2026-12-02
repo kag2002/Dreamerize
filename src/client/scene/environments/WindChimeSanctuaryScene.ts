@@ -303,8 +303,18 @@ export class WindChimeSanctuaryScene implements ISpace {
       shaders: config?.shaders ?? {},
       audio: {
         trackId: config?.audio?.trackId ?? WIND_CHIME_AUDIO_CONFIG.trackId,
-        name: config?.audio?.name ?? WIND_CHIME_AUDIO_CONFIG.name,
-        sourceUrl: config?.audio?.sourceUrl ?? WIND_CHIME_AUDIO_CONFIG.sourceUrl,
+        name:
+          !config?.audio?.sourceUrl ||
+          config.audio.sourceUrl === '/music/forest-1.mp3' ||
+          config.audio.sourceUrl === '/music/wind-chime-sanctuary.mp3'
+            ? WIND_CHIME_AUDIO_CONFIG.name
+            : (config.audio.name ?? WIND_CHIME_AUDIO_CONFIG.name),
+        sourceUrl:
+          !config?.audio?.sourceUrl ||
+          config.audio.sourceUrl === '/music/forest-1.mp3' ||
+          config.audio.sourceUrl === '/music/wind-chime-sanctuary.mp3'
+            ? WIND_CHIME_AUDIO_CONFIG.sourceUrl
+            : config.audio.sourceUrl,
         defaultVolume: config?.audio?.defaultVolume ?? WIND_CHIME_AUDIO_CONFIG.defaultVolume,
         loop: config?.audio?.loop ?? WIND_CHIME_AUDIO_CONFIG.loop,
         ambientType: config?.audio?.ambientType ?? WIND_CHIME_AUDIO_CONFIG.ambientType,

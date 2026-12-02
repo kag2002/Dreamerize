@@ -528,9 +528,10 @@ export function createSchwarzschildBlackHoleMaterial(bhScale = 6.8): THREE.Shade
       uTime: { value: 0.0 },
       uSwirlSpeed: { value: 1.0 },
       uBassEnergy: { value: 0.0 },
+      uEventFlash: { value: 0.0 },
       uBhScale: { value: bhScale },
       uCamLocalPos: { value: new THREE.Vector3(7.6, -7.6, 26.2) },
-      uDiskNormal: { value: new THREE.Vector3(-0.18, 0.86, 0.48).normalize() },
+      uDiskNormal: { value: new THREE.Vector3(-0.22, 0.92, 0.32).normalize() },
       uDiskTangent: { value: new THREE.Vector3(0.936, 0.0, 0.351).normalize() },
       uDiskBitangent: { value: new THREE.Vector3(0.302, -0.510, -0.805).normalize() }
     },
@@ -550,6 +551,7 @@ export function createSchwarzschildBlackHoleMaterial(bhScale = 6.8): THREE.Shade
       uniform float uTime;
       uniform float uSwirlSpeed;
       uniform float uBassEnergy;
+      uniform float uEventFlash;
       uniform vec3 uDiskNormal;
       uniform vec3 uDiskTangent;
       uniform vec3 uDiskBitangent;
@@ -605,31 +607,32 @@ export function createSchwarzschildBlackHoleMaterial(bhScale = 6.8): THREE.Shade
         float muCam = dot(vOrb, toCam);
         float approach = clamp(mix(muPhoton, muCam, 0.48), -1.0, 1.0);
 
-        float beta = 0.48;
-        float relFactor = 1.0 / (0.877 * (1.0 - beta * approach));
-        float doppler = clamp(pow(relFactor, 2.35), 0.28, 2.55);
+        float beta = 0.56;
+        float relFactor = 1.0 / (0.828 * (1.0 - beta * approach));
+        float doppler = clamp(pow(relFactor, 2.65), 0.20, 3.15);
 
-        float blueShift = smoothstep(0.05, 0.88, approach);
-        float redShift = smoothstep(0.05, 0.88, -approach);
+        float blueShift = smoothstep(0.02, 0.85, approach);
+        float redShift = smoothstep(0.02, 0.85, -approach);
 
-        vec3 hotBlueWhite = vec3(0.88, 0.96, 1.32);
-        vec3 hotGoldWhite = vec3(1.12, 0.95, 0.74);
-        vec3 solarAmber = vec3(1.04, 0.56, 0.14);
-        vec3 deepCrimson = vec3(0.80, 0.18, 0.05);
-        vec3 burntRuby = vec3(0.36, 0.06, 0.04);
+        vec3 hotBlueWhite = vec3(0.95, 1.02, 1.48);
+        vec3 hotGoldWhite = vec3(1.22, 0.98, 0.72);
+        vec3 solarAmber = vec3(1.12, 0.52, 0.12);
+        vec3 deepCrimson = vec3(0.76, 0.14, 0.04);
+        vec3 burntRuby = vec3(0.30, 0.04, 0.03);
 
-        vec3 innerCol = mix(hotGoldWhite, hotBlueWhite, blueShift * 0.92);
-        vec3 midCol = mix(solarAmber, vec3(0.95, 0.88, 1.08), blueShift * 0.65);
-        midCol = mix(midCol, deepCrimson, redShift * 0.68);
+        vec3 innerCol = mix(hotGoldWhite, hotBlueWhite, blueShift * 0.94);
+        vec3 midCol = mix(solarAmber, vec3(0.98, 0.90, 1.16), blueShift * 0.68);
+        midCol = mix(midCol, deepCrimson, redShift * 0.76);
         vec3 outerCol = mix(deepCrimson, burntRuby, smoothstep(6.2, R_DISK_OUT, r));
 
         float rNorm = clamp((r - R_DISK_IN) / (R_DISK_OUT - R_DISK_IN), 0.0, 1.0);
         vec3 col = mix(innerCol, midCol, smoothstep(0.02, 0.36, rNorm));
         col = mix(col, outerCol, smoothstep(0.36, 0.92, rNorm));
 
-        float brightness = (0.34 + filament * 0.86 + iscoCrest * 0.95) * doppler * (1.0 + uBassEnergy * 0.22);
+        float flashBoost = 1.0 + uEventFlash * 1.45;
+        float brightness = (0.36 + filament * 0.90 + iscoCrest * 1.05) * doppler * (1.0 + uBassEnergy * 0.24) * flashBoost;
         vec3 rgb = col * brightness * (0.40 + 0.70 * dustGap);
-        float alpha = clamp((radialEnv * mix(0.56, 0.95, filament) + iscoCrest * 0.45 * radialEnv), 0.0, 0.96);
+        float alpha = clamp((radialEnv * mix(0.56, 0.96, filament) + iscoCrest * 0.48 * radialEnv), 0.0, 0.98);
         return vec4(rgb, alpha);
       }
 
@@ -719,21 +722,21 @@ export function createSchwarzschildBlackHoleMaterial(bhScale = 6.8): THREE.Shade
         if (!hitHorizon && minR < 3.15) {
           float bExcess = max(bImpact - B_CRIT, 0.0);
           float photonProximity = smoothstep(3.15, 1.50, minR);
-          float razorRing = exp(-pow(bExcess / 0.048, 2.0)) * 2.35 * photonProximity;
-          float innerGlow = exp(-pow(bExcess / 0.19, 2.0)) * 0.48 * photonProximity;
+          float razorRing = exp(-pow(bExcess / 0.036, 2.0)) * 2.85 * photonProximity;
+          float innerGlow = exp(-pow(bExcess / 0.16, 2.0)) * 0.52 * photonProximity;
 
           // Smooth 360-degree relativistic Doppler beaming around the photon ring
           vec3 impactVec = ro - dot(ro, rd) * rd;
           float impLen = length(impactVec);
           vec3 orbDirRaw = impLen > 1e-4 ? cross(uDiskNormal, impactVec / impLen) : vec3(0.0);
           float ringApproach = clamp(dot(orbDirRaw, normalize(ro)), -1.0, 1.0);
-          float ringRel = 1.0 / (0.877 * (1.0 - 0.46 * ringApproach));
-          float ringDoppler = clamp(pow(ringRel, 2.15), 0.36, 2.40);
+          float ringRel = 1.0 / (0.84 * (1.0 - 0.52 * ringApproach));
+          float ringDoppler = clamp(pow(ringRel, 2.35), 0.30, 2.75);
 
-          vec3 ringCol = mix(vec3(1.10, 0.80, 0.46), vec3(0.88, 0.98, 1.38), smoothstep(-0.12, 0.85, ringApproach));
-          ringCol = mix(ringCol, vec3(0.95, 0.28, 0.07), smoothstep(0.12, 0.88, -ringApproach) * 0.72);
+          vec3 ringCol = mix(vec3(1.15, 0.80, 0.42), vec3(0.92, 1.02, 1.48), smoothstep(-0.10, 0.82, ringApproach));
+          ringCol = mix(ringCol, vec3(0.95, 0.24, 0.05), smoothstep(0.10, 0.86, -ringApproach) * 0.78);
 
-          float ringIntensity = (razorRing + innerGlow) * ringDoppler * (1.0 + uBassEnergy * 0.22);
+          float ringIntensity = (razorRing + innerGlow) * ringDoppler * (1.0 + uBassEnergy * 0.25 + uEventFlash * 1.6);
           float ringAlpha = clamp(razorRing * 0.86 + innerGlow * 0.44, 0.0, 0.98);
           accumCol += (1.0 - accumAlpha) * ringCol * ringIntensity;
           accumAlpha = clamp(accumAlpha + (1.0 - accumAlpha) * ringAlpha, 0.0, 1.0);
@@ -1777,10 +1780,11 @@ export function createShootingMeteorsMaterial(): THREE.ShaderMaterial {
 export function createObsidianTerrainMaterial(pbrSet?: BasaltPbrTextureSet): THREE.ShaderMaterial {
   const custom: Record<string, THREE.IUniform> = {
     uTime: { value: 0.0 },
-    uSunDirection: { value: new THREE.Vector3(88, 62, -175).normalize() },
-    uBlackHoleDirection: { value: new THREE.Vector3(-52, 54, -162).normalize() },
+    uSunDirection: { value: new THREE.Vector3(132, 42, -210).normalize() },
+    uBlackHoleDirection: { value: new THREE.Vector3(-24, 58, -155).normalize() },
     uPlanetDirection: { value: new THREE.Vector3(-58, 56, 194).normalize() },
-    uBassEnergy: { value: 0.0 }
+    uBassEnergy: { value: 0.0 },
+    uShockwavePhase: { value: 0.0 }
   };
   const uniforms = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, custom]);
   // Attach DataTextures AFTER UniformsUtils.merge so Texture references stay identical to renderer.initTexture()
@@ -1813,6 +1817,7 @@ export function createObsidianTerrainMaterial(pbrSet?: BasaltPbrTextureSet): THR
       uniform vec3 uBlackHoleDirection;
       uniform vec3 uPlanetDirection;
       uniform float uBassEnergy;
+      uniform float uShockwavePhase;
       #ifdef USE_BASALT_PBR
       uniform sampler2D uBasaltMap;
       uniform sampler2D uBasaltNormalMap;
@@ -1893,71 +1898,114 @@ export function createObsidianTerrainMaterial(pbrSet?: BasaltPbrTextureSet): THR
         float dustRipple = sin(p.x * 0.65 + p.y * 0.38 + dustFbm * 3.5) * 0.035 * nearDetail;
         float regolithSparkle = pow(max(noise2(p * 19.0 + vec2(3.1, 1.7)), 0.0001), 16.0) * nearDetail;
 
-        // Subtle PBR micro-normal detail reused safely as regolith stone grit
+        // Subtle PBR micro-normal detail reused safely as regolith stone grit with dual-angle anti-tiling
         vec3 pbrNormalOffset = vec3(-craterGrad.x + dustRipple, 0.0, -craterGrad.y + dustRipple * 0.6);
         float texDustMod = 1.0;
         #ifdef USE_BASALT_PBR
         vec2 pbrUv = p * 0.065;
+        vec2 pbrUvRot = vec2(p.x * 0.866 - p.y * 0.5, p.x * 0.5 + p.y * 0.866) * 0.145 + vec2(0.37, 0.61);
         vec2 pbrUvMacro = p * 0.022 + vec2(0.31, 0.17);
-        vec3 texN = texture2D(uBasaltNormalMap, pbrUv).xyz * 2.0 - 1.0;
+        vec3 texN1 = texture2D(uBasaltNormalMap, pbrUv).xyz * 2.0 - 1.0;
+        vec3 texN2 = texture2D(uBasaltNormalMap, pbrUvRot).xyz * 2.0 - 1.0;
+        vec3 texN = normalize(mix(texN1, texN2, 0.45 * nearDetail));
         float texR = mix(texture2D(uBasaltRoughnessMap, pbrUv).r, texture2D(uBasaltRoughnessMap, pbrUvMacro).r, 0.5);
-        float gritStrength = 0.24 * (0.30 + 0.70 * nearDetail);
+        float gritStrength = 0.28 * (0.30 + 0.70 * nearDetail);
         pbrNormalOffset += vec3(texN.x * gritStrength, 0.0, texN.y * gritStrength);
-        texDustMod = 0.88 + 0.24 * texR;
+        texDustMod = 0.84 + 0.32 * texR;
         #endif
 
         vec3 N = normalize(baseN + pbrNormalOffset);
 
-        // 3. Authentic Lunar Regolith Albedo (luminous silver-ash highlands & cool slate-grey maria)
-        vec3 highlandCol = vec3(0.46, 0.48, 0.53);
-        vec3 mariaCol = vec3(0.24, 0.27, 0.33);
-        vec3 craterFloorCol = vec3(0.18, 0.20, 0.26);
-        vec3 ejectaRimCol = vec3(0.62, 0.64, 0.69);
+        // 3. Deep Cosmic Obsidian & Lunar Regolith Albedo (dark slate-violet base for high contrast)
+        vec3 highlandCol = vec3(0.14, 0.15, 0.21);
+        vec3 mariaCol = vec3(0.06, 0.07, 0.11);
+        vec3 craterFloorCol = vec3(0.035, 0.04, 0.065);
+        vec3 ejectaRimCol = vec3(0.26, 0.27, 0.34);
 
-        vec3 moonAlbedo = mix(highlandCol, mariaCol, mariaMask * 0.72);
-        moonAlbedo *= mix(0.86, 1.12, dustFbm) * mix(0.92, 1.08, microGrain) * texDustMod;
-        moonAlbedo = mix(moonAlbedo, craterFloorCol, smoothstep(-0.15, -0.85, craterRelief) * 0.52);
-        moonAlbedo = mix(moonAlbedo, ejectaRimCol, craterRimBright * 0.45);
-        moonAlbedo *= 0.94 + 0.12 * fineDust;
+        // Radial ejecta streaks around crater rims
+        float ejectaRays = 0.5 + 0.5 * sin(atan(cMacro.z, cMacro.y) * 9.0 + fbm2(p * 0.25) * 3.0);
+        float ejectaMask = clamp(craterRimBright * (0.65 + 0.35 * ejectaRays), 0.0, 1.0);
 
-        // Subtle brighter lunar exploration path leading from spawn (0, 16) toward the Quantum Stargate (-2, -16) and Outpost (24, 14)
-        float pathToGate = exp(-pow((p.x + 1.0 - smoothstep(16.0, -16.0, p.y) * 1.0) * 0.35, 2.0)) *
-                           smoothstep(22.0, 14.0, p.y) * smoothstep(-22.0, -14.0, p.y);
-        moonAlbedo = mix(moonAlbedo, moonAlbedo * 1.12 + vec3(0.03, 0.035, 0.045), pathToGate * 0.35);
+        vec3 moonAlbedo = mix(highlandCol, mariaCol, mariaMask * 0.76);
+        moonAlbedo *= mix(0.84, 1.14, dustFbm) * mix(0.90, 1.10, microGrain) * texDustMod;
+        moonAlbedo = mix(moonAlbedo, craterFloorCol, smoothstep(-0.12, -0.85, craterRelief) * 0.65);
+        moonAlbedo = mix(moonAlbedo, ejectaRimCol, ejectaMask * 0.42);
+        moonAlbedo *= 0.92 + 0.14 * fineDust;
 
-        // 4. Crisp 3-Body Celestial Lighting + Lunar Opposition Surge (characteristic dusty lunar glow!)
+        // Storytelling surface tracks: Rover twin tire ruts between Outpost (24, 14) and Rover (14, 10)
+        vec2 rovA = vec2(24.0, 14.0);
+        vec2 rovB = vec2(14.0, 10.0);
+        vec2 ab = rovB - rovA;
+        float abLen = length(ab);
+        vec2 abDir = ab / max(abLen, 0.001);
+        vec2 abPerp = vec2(-abDir.y, abDir.x);
+        float proj = dot(p - rovA, abDir);
+        float perp = abs(dot(p - rovA, abPerp));
+        float trackMask = smoothstep(0.0, 1.5, proj) * smoothstep(abLen + 1.0, abLen - 1.0, proj) *
+                          (exp(-pow((perp - 0.85) * 5.2, 2.0)) + exp(-pow((perp + 0.85) * 5.2, 2.0)));
+        moonAlbedo = mix(moonAlbedo, craterFloorCol * 0.85, clamp(trackMask, 0.0, 1.0) * 0.65);
+
+        // Glowing Gravity Rift fissure veins running from Spawn/Portal (0, 12) -> (-4, -16) -> (-36, -130)
+        vec2 riftStart = vec2(0.0, 14.0);
+        vec2 riftEnd = vec2(-44.0, -145.0);
+        vec2 rDir = normalize(riftEnd - riftStart);
+        vec2 rPerp = vec2(-rDir.y, rDir.x);
+        float rAlong = dot(p - riftStart, rDir);
+        float rCross = dot(p - riftStart, rPerp) + fbm2(p * 0.07) * 5.2;
+        float riftBand = smoothstep(14.0, 0.0, abs(rCross)) * smoothstep(-4.0, 12.0, rAlong) * smoothstep(170.0, 125.0, rAlong);
+        float fissureNoise = 1.0 - abs(noise2(p * 0.42 + vec2(fbm2(p * 0.14) * 2.2)) * 2.0 - 1.0);
+        float fissureVein = pow(clamp(fissureNoise, 0.0, 1.0), 14.0) * riftBand;
+
+        // 4. Crisp Warm/Cold Celestial Lighting (Black Hole amber dominance vs cool outer cosmos)
         vec3 sunDir = normalize(uSunDirection);
         vec3 bhDir = normalize(uBlackHoleDirection);
         vec3 plDir = normalize(uPlanetDirection);
 
-        // Oren-Nayar-inspired soft dusty lunar wrap diffuse so shadows stay crisp yet readable
         float sunDiff = max(dot(N, sunDir), 0.0);
-        float sunWrap = clamp((dot(N, sunDir) + 0.24) / 1.24, 0.0, 1.0);
+        float sunWrap = clamp((dot(N, sunDir) + 0.18) / 1.18, 0.0, 1.0);
         float bhDiff = max(dot(N, bhDir), 0.0);
         float plDiff = max(dot(N, plDir), 0.0);
         float ndv = max(dot(N, V), 0.0);
-        float rimFresnel = pow(max(1.0 - ndv, 0.0001), 3.4);
+        float rimFresnel = pow(max(1.0 - ndv, 0.0001), 3.2);
+        float bhRimAlign = smoothstep(-0.1, 0.85, dot(N, bhDir));
 
-        // Lunar regolith backscatter / opposition surge (dust catches sunlight cleanly)
-        float backScatter = pow(max(dot(V, sunDir), 0.0), 4.0) * 0.14;
+        float backScatter = pow(max(dot(V, sunDir), 0.0), 4.0) * 0.08;
 
-        // Ambient starlight + Earthshine/Nebula sky fill so the moon surface is cleanly legible everywhere
-        vec3 ambientStarlight = vec3(0.20, 0.23, 0.31) * (0.72 + 0.28 * clamp(N.y, 0.0, 1.0));
-        vec3 sunLight = vec3(1.18, 1.08, 0.92) * (sunDiff * 0.82 + sunWrap * 0.24 + backScatter);
-        vec3 bhLight = vec3(0.62, 0.44, 0.96) * bhDiff * 0.32;
-        vec3 plLight = vec3(0.32, 0.72, 0.92) * plDiff * 0.28;
+        vec3 ambientStarlight = vec3(0.07, 0.09, 0.14) * (0.68 + 0.32 * clamp(N.y, 0.0, 1.0));
+        vec3 sunLight = vec3(0.95, 0.86, 0.72) * (sunDiff * 0.52 + sunWrap * 0.15 + backScatter);
+        vec3 bhLight = vec3(1.18, 0.52, 0.18) * (bhDiff * 0.68 + 0.12 * bhRimAlign);
+        vec3 plLight = vec3(0.18, 0.58, 0.92) * plDiff * 0.30;
 
         vec3 col = moonAlbedo * (ambientStarlight + sunLight + bhLight + plLight);
 
-        // Gentle silver-blue horizon dust rim + quartz dust sparkle
-        col += vec3(0.55, 0.66, 0.85) * rimFresnel * (0.14 + 0.16 * sunWrap);
-        col += vec3(0.95, 0.96, 1.02) * regolithSparkle * (0.18 + 0.55 * sunDiff);
+        // Warm amber Black Hole edge rim vs cool cyan zenith rim
+        col += vec3(1.05, 0.48, 0.16) * rimFresnel * bhRimAlign * 0.28;
+        col += vec3(0.28, 0.52, 0.88) * rimFresnel * (1.0 - bhRimAlign) * 0.12;
+        col += vec3(0.95, 0.92, 0.88) * regolithSparkle * (0.14 + 0.45 * bhDiff);
 
-        // Very subtle concentric gravity ripple aura near the central Quantum Stargate (-2, -16)
-        float gateDist = length(p - vec2(-2.0, -16.0));
+        // Molten amber-gold fissure glow along the Gravity Rift corridor
+        vec3 riftCol = mix(vec3(1.25, 0.42, 0.08), vec3(1.65, 0.95, 0.32), smoothstep(0.65, 0.96, fissureNoise));
+        col += riftCol * fissureVein * (0.95 + uBassEnergy * 0.85);
+
+        // Concentric gravity ripple aura near the Hero Quantum Stargate (-4, -16)
+        float gateDist = length(p - vec2(-4.0, -16.0));
         float gateRing = exp(-pow(abs(mod(gateDist - uTime * 1.4 + 4.5, 9.0) - 4.5) * 3.8, 2.0));
-        float gateFade = exp(-gateDist * 0.065) * smoothstep(1.5, 5.0, gateDist);
-        col += vec3(0.24, 0.78, 0.98) * gateRing * gateFade * (0.18 + uBassEnergy * 0.16);
+        float gateFade = exp(-gateDist * 0.055) * smoothstep(2.0, 6.0, gateDist);
+        col += vec3(0.22, 0.78, 1.02) * gateRing * gateFade * (0.24 + uBassEnergy * 0.20);
+
+        // Signature Event: Expanding luminous shockwave ring sweeping from beneath the Black Hole (-24, -155)
+        if (uShockwavePhase > 0.001 && uShockwavePhase < 0.999) {
+          float swRadius = uShockwavePhase * 340.0;
+          float bhGroundDist = length(p - vec2(-24.0, -155.0));
+          float swBand = exp(-pow((bhGroundDist - swRadius) * 0.16, 2.0));
+          float swFade = (1.0 - uShockwavePhase) * smoothstep(0.0, 0.06, uShockwavePhase);
+          vec3 swCol = mix(vec3(1.45, 0.62, 0.16), vec3(0.45, 0.88, 1.35), smoothstep(0.0, 0.8, uShockwavePhase));
+          col += swCol * swBand * swFade * 1.65;
+        }
+
+        // Seamless 360-degree horizon fade into deep space so terrain edge is never visible
+        float horizonBlend = smoothstep(200.0, 390.0, dist);
+        col = mix(col, vec3(0.027, 0.035, 0.086), horizonBlend);
 
         gl_FragColor = vec4(col, 1.0);
         #include <fog_fragment>

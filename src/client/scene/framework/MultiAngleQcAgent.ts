@@ -85,6 +85,29 @@ export const CITADEL_INTERIOR_QC_REQUIREMENTS: MultiAngleQcRequirements = {
   minVerticesPerQuadrant: 20
 };
 
+/**
+ * Cosmic sci-fi & deep-space landmark QC preset (Portals, Outposts, Observatories).
+ */
+export const COSMIC_LANDMARK_QC_REQUIREMENTS: MultiAngleQcRequirements = {
+  minSpanXZ: 10.0,
+  minSpanY: 7.0,
+  minNormalsPerAzimuth: 32,
+  minTopNormals: 50,
+  minLowHeroNormals: 20,
+  minMicroMotifTriangles: 260,
+  minUltraFineTriangles: 90,
+  minColorSwatches: 4,
+  minVerticesPerQuadrant: 20
+};
+
+export interface InstancedDiversityMetrics {
+  geometryVariants: number;
+  totalInstances: number;
+  duplicateTransforms: number;
+  nearestNeighborIndex: number;
+  positionsXZ: Array<[number, number]>;
+}
+
 const AZIMUTH_DIRS: ReadonlyArray<readonly [number, number]> = [
   [0, 1], // 0° Front (+Z)
   [Math.SQRT1_2, Math.SQRT1_2], // 45° NE
@@ -465,6 +488,102 @@ export class MultiAngleQcAgent {
       }
       return MultiAngleQcAgent.inspectLandmarkGroup(obj, name, reqs);
     });
+  }
+
+  /**
+   * Audits geometry diversity, duplicate-transform absence, and spatial clustering (Clark-Evans NNI)
+   * across all InstancedMesh descendants of a scene node or group.
+   */
+  public static auditInstancedDiversity(root: THREE.Object3D): InstancedDiversityMetrics {
+    root.updateMatrixWorld(true);
+    const geoSet = new Set<THREE.BufferGeometry>();
+    const samples: Array<{
+      x: number;
+      z: number;
+      sx: number;
+      sy: number;
+      sz: number;
+      yaw: number;
+    }> = [];
+
+    const mat = new THREE.Matrix4();
+    const pos = new THREE.Vector3();
+    const quat = new THREE.Quaternion();
+    const scale = new THREE.Vector3();
+    const euler = new THREE.Euler();
+
+    root.traverse((obj) => {
+      const inst = obj as THREE.InstancedMesh;
+      if (!inst.isInstancedMesh || inst.count <= 0) return;
+      if (inst.geometry) geoSet.add(inst.geometry);
+      for (let i = 0; i < inst.count; i++) {
+        inst.getMatrixAt(i, mat);
+        mat.premultiply(inst.matrixWorld);
+        mat.decompose(pos, quat, scale);
+        euler.setFromQuaternion(quat, 'YXZ');
+        samples.push({
+          x: pos.x,
+          z: pos.z,
+          sx: Math.abs(scale.x),
+          sy: Math.abs(scale.y),
+          sz: Math.abs(scale.z),
+          yaw: euler.y
+        });
+      }
+    });
+
+    let duplicateTransforms = 0;
+    for (let i = 0; i < samples.length; i++) {
+      const a = samples[i];
+      for (let j = i + 1; j < samples.length; j++) {
+        const b = samples[j];
+        const ds =
+          Math.abs(a.sx - b.sx) / Math.max(0.01, b.sx) < 0.05 &&
+          Math.abs(a.sy - b.sy) / Math.max(0.01, b.sy) < 0.05 &&
+          Math.abs(a.sz - b.sz) / Math.max(0.01, b.sz) < 0.05;
+        const dyaw = Math.abs(((a.yaw - b.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+        if (ds && dyaw < 0.05 * Math.PI * 2) {
+          duplicateTransforms++;
+        }
+      }
+    }
+
+    let nni = 1.0;
+    if (samples.length >= 4) {
+      let minX = Infinity;
+      let maxX = -Infinity;
+      let minZ = Infinity;
+      let maxZ = -Infinity;
+      let nnSum = 0;
+      for (let i = 0; i < samples.length; i++) {
+        const a = samples[i];
+        if (a.x < minX) minX = a.x;
+        if (a.x > maxX) maxX = a.x;
+        if (a.z < minZ) minZ = a.z;
+        if (a.z > maxZ) maxZ = a.z;
+        let minD2 = Infinity;
+        for (let j = 0; j < samples.length; j++) {
+          if (i === j) continue;
+          const dx = a.x - samples[j].x;
+          const dz = a.z - samples[j].z;
+          const d2 = dx * dx + dz * dz;
+          if (d2 < minD2) minD2 = d2;
+        }
+        nnSum += Math.sqrt(minD2);
+      }
+      const area = Math.max(1, (maxX - minX) * (maxZ - minZ));
+      const rObs = nnSum / samples.length;
+      const rExp = 0.5 / Math.sqrt(samples.length / area);
+      nni = rExp > 1e-6 ? rObs / rExp : 1.0;
+    }
+
+    return {
+      geometryVariants: geoSet.size,
+      totalInstances: samples.length,
+      duplicateTransforms,
+      nearestNeighborIndex: nni,
+      positionsXZ: samples.map((s) => [s.x, s.z])
+    };
   }
 }
 

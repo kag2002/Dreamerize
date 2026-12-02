@@ -132,8 +132,8 @@ export const DEFAULT_BREEZY_MEADOW_CONFIG: SpaceConfig = {
 export const DEFAULT_COSMIC_BLACKHOLE_CONFIG: SpaceConfig = {
   fog: {
     type: 'exp2',
-    color: '#0e1428',
-    density: 0.0022
+    color: '#070916',
+    density: 0.0028
   },
   sky: {
     type: 'cosmic_nebula',
@@ -150,11 +150,11 @@ export const DEFAULT_COSMIC_BLACKHOLE_CONFIG: SpaceConfig = {
     swayIntensity: 0.5
   },
   lighting: {
-    ambient: { color: '#6b7fa8', intensity: 0.8 },
+    ambient: { color: '#5b6f9a', intensity: 0.38 },
     directional: {
       color: '#ffebd0',
-      intensity: 1.65,
-      position: [88, 62, -175],
+      intensity: 1.35,
+      position: [132, 42, -210],
       castShadow: false
     },
     pointLights: []
@@ -172,8 +172,8 @@ export const DEFAULT_COSMIC_BLACKHOLE_CONFIG: SpaceConfig = {
     reverb: { decay: 3.5, wet: 0.4 }
   },
   camera: {
-    spawnPosition: [0, 1.7, 16],
-    lookAt: [6, 22, -85],
+    spawnPosition: [0, 2.2, 22],
+    lookAt: [-14, 24, -120],
     fov: 60,
     moveSpeed: 4.5,
     wanderSpeed: 1.2,

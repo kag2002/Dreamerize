@@ -3155,6 +3155,25 @@ function buildYenTuSacredMountainComplex(
     }
   }
 
+  // Round 5 Focal Upgrade: 4 Cast-Bronze Summit Lantern Stupas (*Tháp Đèn Đồng Yên Tử*) framing Chùa Đồng terrace corners + twin bronze pilgrimage stelae
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      const lx = ytX + sx * 6.8;
+      const lz = cdZ + sz * 4.6;
+      bronzeDetailPb.box(0.82, 0.42, 0.82, lx, ySummit + 0.21, lz);
+      bronzeDetailPb.cyl(0.16, 0.22, 1.45, 6, lx, ySummit + 1.12, lz);
+      goldPb.box(0.46, 0.52, 0.46, lx, ySummit + 2.08, lz);
+      chuaDongHeroBronzePb.cone(0.56, 0.58, 4, lx, ySummit + 2.62, lz, { ry: Math.PI * 0.25 });
+      goldPb.sphere(0.11, 5, 4, lx, ySummit + 2.98, lz);
+    }
+    // Twin cast-bronze pilgrimage boundary stelae flanking southern summit approach
+    const stX = ytX + sx * 3.8;
+    const stZ = cdZ + 6.4;
+    bronzeDetailPb.box(1.15, 0.36, 0.72, stX, ySummit + 0.18, stZ);
+    bronzeDetailPb.box(0.78, 1.75, 0.22, stX, ySummit + 1.22, stZ);
+    goldPb.box(0.58, 1.15, 0.26, stX, ySummit + 1.24, stZ);
+  }
+
   // Wave 29: Chùa Đồng cast-bronze bamboo-spindle veranda balustrade (*lan can chấn song trúc đồng*, castShadow = false)
   const w29BalH = 0.66;
   for (const w29FrontSide of [-1, 1]) {

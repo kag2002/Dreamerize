@@ -390,11 +390,11 @@ export class VietnamHeritageScene implements ISpace {
       lighting: {
         ambient: {
           color: config?.lighting?.ambient?.color ?? '#ffe9cf',
-          intensity: config?.lighting?.ambient?.intensity ?? 0.48
+          intensity: config?.lighting?.ambient?.intensity ?? 0.40
         },
         directional: {
           color: config?.lighting?.directional?.color ?? '#ffdfb0',
-          intensity: config?.lighting?.directional?.intensity ?? 2.45,
+          intensity: config?.lighting?.directional?.intensity ?? 2.65,
           position: config?.lighting?.directional?.position ?? [62, 34, -85],
           castShadow: config?.lighting?.directional?.castShadow ?? true
         },
@@ -439,7 +439,7 @@ export class VietnamHeritageScene implements ISpace {
     );
     this.scene.add(this.ambientLight);
 
-    this.hemiLight = new THREE.HemisphereLight('#ffe0b5', '#39522e', 0.78);
+    this.hemiLight = new THREE.HemisphereLight('#ffe0b5', '#2c4224', 0.72);
     this.scene.add(this.hemiLight);
 
     const qualitySettings = this.worldRuntime.getQualitySettings();
@@ -1418,11 +1418,10 @@ export class VietnamHeritageScene implements ISpace {
       return g;
     };
 
-    // 3 crossing angled rice blades (9 tris) + 1 lush drooping golden grain panicle (3 tris) = 12 tris/clump
+    // 2 crossing angled rice blades (6 tris) + 1 lush drooping golden grain panicle (3 tris) = 9 tris/clump
     stalkParts.push(
-      makeArchedBlade(0.17, 0.86, 0.28, 0.25, 0.16),
-      makeArchedBlade(0.16, 0.82, 0.25, 2.32, 0.22),
-      makeArchedBlade(0.16, 0.88, 0.30, 4.42, 0.18),
+      makeArchedBlade(0.18, 0.86, 0.28, 0.35, 0.18),
+      makeArchedBlade(0.17, 0.84, 0.27, 2.45, 0.20),
       makeDroopingPanicle(1.18)
     );
 

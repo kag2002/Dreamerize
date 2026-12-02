@@ -1012,6 +1012,35 @@ function buildLungCuFlagpole(
     makeBox(2.4, 2.85, 3.2, -440.0, wmrY - 0.85, -326.2),
     makeBox(1.65, 0.42, 0.52, -371.5, ctx.getHeight(-371.5, -340.5) + 0.21, -340.5)
   );
+  // Round 4 Focal Upgrade: Hà Giang Panoramic Stone Viewing Balcony & Compass Rose Plinth + Lô Lô Bronze Drum Pavilion
+  const r4BalX = llcX;
+  const r4BalZ = llcZ + 12.5;
+  const r4BalY = Math.max(
+    ctx.getHeight(r4BalX, r4BalZ),
+    ctx.getHeight(r4BalX - 4.5, r4BalZ),
+    ctx.getHeight(r4BalX + 4.5, r4BalZ)
+  );
+  // Deep hillside retaining skirt (-3.5m) sealing stone viewing terrace into slope
+  lcW3Stone.push(makeBox(10.8, 4.2, 5.6, r4BalX, r4BalY - 1.85, r4BalZ));
+  lcW3Bronze.push(makeCylinder(1.45, 1.55, 0.22, 8, r4BalX, r4BalY + 0.36, r4BalZ));
+  lcW3Gold.push(makeBox(2.4, 0.08, 0.16, r4BalX, r4BalY + 0.50, r4BalZ), makeBox(0.16, 0.08, 2.4, r4BalX, r4BalY + 0.50, r4BalZ));
+  for (let b = -2; b <= 2; b++) {
+    lcW3Stone.push(makeBox(0.45, 1.05, 0.45, r4BalX + b * 2.4, r4BalY + 0.78, r4BalZ + 2.55));
+  }
+  lcW3Stone.push(makeBox(10.2, 0.16, 0.28, r4BalX, r4BalY + 1.24, r4BalZ + 2.55));
+  // Ceremonial Lô Lô Bronze Drum Pavilion flanking Lô Lô Chải village square
+  const dpX = llcX + 11.5;
+  const dpZ = llcZ + 4.0;
+  const dpY = Math.max(ctx.getHeight(dpX, dpZ), ctx.getHeight(dpX - 2.0, dpZ - 2.0), ctx.getHeight(dpX + 2.0, dpZ + 2.0));
+  lcW3Stone.push(makeBox(4.8, 3.2, 4.8, dpX, dpY - 1.35, dpZ));
+  for (const dx of [-1.85, 1.85]) {
+    for (const dz of [-1.85, 1.85]) {
+      lcW3Crimson.push(makeCylinder(0.13, 0.15, 3.2, 6, dpX + dx, dpY + 1.85, dpZ + dz));
+    }
+  }
+  lcW3Roof.push(createVietnameseCurvedRoofGeometry(5.8, 5.8, 1.4, 1.4, 1.65, 0.34, 4, 3).translate(dpX, dpY + 3.45, dpZ));
+  lcW3Bronze.push(makeCylinder(0.75, 0.68, 0.92, 8, dpX, dpY + 0.72, dpZ));
+  lcW3Gold.push(makeCylinder(0.78, 0.78, 0.08, 8, dpX, dpY + 1.18, dpZ));
   for (let lp = 0; lp < 4; lp++) {
     const lx = llcX - 4.0 + lp * 4.0;
     const ly = ctx.getHeight(lx, llcZ + 6.0);

@@ -4217,6 +4217,19 @@ export function buildHoiAnAncientTownComplex(
     }
   }
   // 2 Rectangular Carved Stone Bonsai Troughs flanking inner Tam Quan gateway steps
+  // Round 7 Focal Upgrade: Hội Quán Phúc Kiến Forecourt Ceremonial Incense-Burner Plinth & Twin Red Silk Lantern Standards
+  const fkX = pkX - 10.6;
+  addBox(w22Stone, 1.45, 0.52, 1.45, fkX, pkY + 0.26, pkZ);
+  addCyl(w22Bronze, 0.42, 0.32, 0.72, 6, fkX, pkY + 0.88, pkZ);
+  addBox(w22Gold, 0.58, 0.12, 0.58, fkX, pkY + 1.28, pkZ);
+  for (const side of [-1, 1]) {
+    const lz = pkZ + side * 2.85;
+    addBox(w22Stone, 0.68, 0.44, 0.68, fkX, pkY + 0.22, lz);
+    addCyl(w22Wood, 0.08, 0.10, 3.6, 6, fkX, pkY + 2.02, lz);
+    addBox(w22Wood, 0.86, 0.10, 0.10, fkX + 0.36, pkY + 3.68, lz);
+    addCyl(w22Crimson, 0.24, 0.24, 0.46, 6, fkX + 0.72, pkY + 3.25, lz);
+    addBox(w22Core, 0.18, 0.24, 0.18, fkX + 0.72, pkY + 3.25, lz);
+  }
   for (const side of [-1, 1]) {
     const tx = pkX - 1.5;
     const tz = pkZ + side * 3.6;

@@ -50,24 +50,39 @@ describe('StarryNightScene', () => {
       expect(star).toBeDefined();
     }
 
-    // Verify Undulating Terrain Mesh
+    // Verify Undulating Terrain Mesh & 360° Horizon Skirt
     const terrain = threeScene.getObjectByName('UndulatingHillTerrain') as THREE.Mesh;
     expect(terrain).toBeDefined();
+    const horizonSkirt = threeScene.getObjectByName('TerrainHorizonSkirt') as THREE.Mesh;
+    expect(horizonSkirt).toBeDefined();
 
-    // Verify Monumental Cypress Tree
+    // Verify Monumental Cypress Tree, Foreground Framing Cypress & Sentinel Cypresses
     const cypress = threeScene.getObjectByName('MonumentalCypressTree') as THREE.Mesh;
     expect(cypress).toBeDefined();
     expect(cypress.position.x).toBeLessThan(0); // Left foreground
+    const fgCypress = threeScene.getObjectByName('ForegroundCypressFrame') as THREE.Mesh;
+    expect(fgCypress).toBeDefined();
+    expect(threeScene.getObjectByName('SentinelCypress_WestRidge')).toBeDefined();
+    expect(threeScene.getObjectByName('SentinelCypress_ChurchFlank')).toBeDefined();
 
-    // Verify Alpilles Ridges
+    // Verify Alpilles Ridges, Valley Mist Band (including top-down floor blanket) & Shooting Star
     for (let i = 1; i <= 3; i++) {
       const ridge = threeScene.getObjectByName(`AlpillesRidge_${i}`);
       expect(ridge).toBeDefined();
     }
+    expect(threeScene.getObjectByName('ValleyMistBand')).toBeDefined();
+    expect(threeScene.getObjectByName('ValleyMistFloorBlanket')).toBeDefined();
+    expect(threeScene.getObjectByName('ShootingStar')).toBeDefined();
 
-    // Verify Sleeping Village
+    // Verify Sleeping Village, Batched Moulin Sails & Props
     const village = threeScene.getObjectByName('SleepingVillage');
     expect(village).toBeDefined();
+    expect(threeScene.getObjectByName('MoulinRotorWoodwork')).toBeDefined();
+    expect(threeScene.getObjectByName('MoulinRotorCanvas')).toBeDefined();
+    expect(threeScene.getObjectByName('RhoneStreamReeds')).toBeDefined();
+    expect(threeScene.getObjectByName('CarriageLanternBeam')).toBeDefined();
+    expect(threeScene.getObjectByName('MooredRowboat')).toBeDefined();
+    expect(threeScene.getObjectByName('NightBirdsFlock')).toBeDefined();
 
     // Verify zero NaN vertices or bounding spheres across all geometries in the scene
     let nonFiniteVertices = 0;

@@ -6476,6 +6476,17 @@ export function buildHoanKiemComplex(ctx: VietnamBuilderContext): THREE.Group {
   const hkW21Glow: THREE.BufferGeometry[] = [];
 
   // 1. HỒ HOÀN KIẾM WATERFRONT STONE BENCHES — Contoured tilted stone backrests, scroll armrests & flagstone footing pads
+  // Round 7 Seam & Focal Upgrade: Lakebed-anchored stone embankment coping wall & 4 heritage cast-iron waterfront bollards along x=93.6
+  hkW21Atlas.push(
+    makeReliefBox(0.95, 2.2, 20.5, 'monolithicStoneDrum', 93.55, ctx.getHeight(93.55, 15.5) - 0.85, 15.5)
+  );
+  for (const bz of [7.5, 12.8, 18.2, 23.5]) {
+    const byB = ctx.getHeight(93.65, bz);
+    hkW21Bronze.push(
+      new THREE.CylinderGeometry(0.11, 0.15, 0.88, 6).translate(93.65, byB + 0.44, bz),
+      new THREE.SphereGeometry(0.13, 6, 4).translate(93.65, byB + 0.92, bz)
+    );
+  }
   for (const bz of [8.5, 13.5, 18.5, 23.5]) {
     const by = ctx.getHeight(95.4, bz);
     hkW21Atlas.push(

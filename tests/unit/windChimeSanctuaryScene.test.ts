@@ -24,8 +24,16 @@ describe('WindChimeSanctuaryScene ("Vườn Chuông Gió Thanh Tịnh")', () => 
 
     const threeScene = scene.getScene();
     expect(threeScene.getObjectByName('WindChimeSkyDome')).toBeDefined();
+    expect(threeScene.getObjectByName('WindChimeHorizonMountainRim')).toBeDefined();
     expect(threeScene.getObjectByName('WindChimeSanctuaryTerrain')).toBeDefined();
     expect(threeScene.getObjectByName('WindChimeSanctuaryWater')).toBeDefined();
+    expect(threeScene.getObjectByName('SpawnCeremonialForecourt')).toBeDefined();
+    expect(threeScene.getObjectByName('MirrorPondPetalDrifts')).toBeDefined();
+    expect(threeScene.getObjectByName('MirrorPondSteppingStones')).toBeDefined();
+    expect(threeScene.getObjectByName('MirrorPondLanternReflections')).toBeDefined();
+    expect(threeScene.getObjectByName('RidgeCeremonialToriiGates')).toBeDefined();
+    expect(threeScene.getObjectByName('WindChimeShimmerGlints')).toBeDefined();
+    expect(threeScene.getObjectByName('AmbientToroNagashi_1')).toBeDefined();
 
     // All 5 distinct thematic districts + integrated full-map, grounded hero landmarks, and canopy field
     expect(threeScene.getObjectByName('CentralWindChimePlaza')).toBeDefined();

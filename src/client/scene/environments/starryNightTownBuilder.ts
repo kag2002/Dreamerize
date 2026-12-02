@@ -74,6 +74,23 @@ export function getDistanceToCarriageLane(x: number, z: number): number {
   return Math.abs(epLen - 1.0) / epGradLen;
 }
 
+/**
+ * Exact metric distance to the curved cobblestone footpath linking the Rhone footbridge (19.6, 4.0)
+ * to the Eastern Moulin courtyard (32.5, -10.5), matching starryGroundShader.ts `moulinPathMask`.
+ */
+export function getDistanceToMoulinPath(x: number, z: number): number {
+  const sx = 19.6;
+  const sz = 4.0;
+  const bx = 32.5 - sx;
+  const bz = -10.5 - sz;
+  const denom = Math.max(bx * bx + bz * bz, 0.001);
+  const t = Math.max(0, Math.min(1, ((x - sx) * bx + (z - sz) * bz) / denom));
+  const curve = Math.sin(t * Math.PI) * 1.45;
+  const cx = sx + bx * t - 0.74 * curve;
+  const cz = sz + bz * t - 0.67 * curve;
+  return Math.hypot(x - cx, z - cz);
+}
+
 function mulberry32(seed: number): () => number {
   let a = seed >>> 0;
   return () => {
@@ -807,7 +824,10 @@ export function buildStarryNightTown(
         aoMapIntensity: 0.82,
         roughness: 0.32,
         metalness: 0.10,
-        envMapIntensity: 1.85
+        envMapIntensity: 1.85,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1
       }),
       { macroScale: 0.18, mossHeight: 2.2, mossColor: '#1f362a', dampRoughness: 0.09, dirtTint: '#1a253b' }
     ),
@@ -875,6 +895,14 @@ export function buildStarryNightTown(
       roughness: 0.14,
       metalness: 0.12,
       envMapIntensity: 1.55
+    }),
+    unlitWindow: new THREE.MeshStandardMaterial({
+      color: 0x162444,
+      emissive: new THREE.Color(0x0a1329),
+      emissiveIntensity: 0.25,
+      roughness: 0.14,
+      metalness: 0.15,
+      envMapIntensity: 1.85
     }),
     windowGlass: new THREE.MeshPhysicalMaterial({
       color: 0x16243d,
@@ -1052,7 +1080,8 @@ export function buildStarryNightTown(
     width: number,
     height: number,
     faceDir: 'front' | 'back' | 'left' | 'right',
-    withShutters = false
+    withShutters = false,
+    isLit = true
   ) => {
     const isZ = faceDir === 'front' || faceDir === 'back';
     const sign = faceDir === 'front' || faceDir === 'right' ? 1 : -1;
@@ -1110,8 +1139,8 @@ export function buildStarryNightTown(
       builder.addMatrix(bucket, proto, tempMat, 1, 1);
     };
 
-    // 1. Recessed warm glowing interior room plane (pushed cleanly ahead of solid masonry wall surface)
-    addWinBox('windowGlow', 0, 0, 0.024, width * 0.88, height * 0.88, 0.024);
+    // 1. Recessed warm glowing or dark nocturnal interior room plane (pushed cleanly ahead of solid masonry wall surface)
+    addWinBox(isLit ? 'windowGlow' : 'unlitWindow', 0, 0, 0.024, width * 0.88, height * 0.88, 0.024);
     // 2. Interior side curtains framing the warm room depth
     addWinBox('curtainTrim', -width * 0.34, 0, 0.042, width * 0.18, height * 0.86, 0.022);
     addWinBox('curtainTrim', width * 0.34, 0, 0.042, width * 0.18, height * 0.86, 0.022);
@@ -1551,18 +1580,27 @@ export function buildStarryNightTown(
         float fresnel = clamp(0.10 + 0.90 * pow(max(1.0 - max(dot(Nw, V), 0.0), 0.0001), 3.4), 0.0, 1.0);
         vec3 skyRefl = sampleStarryReflection(R, uTime);
 
-        // Crescent moon reflection column & audio-reactive shimmer glints
+        // Crescent moon reflection column, golden village lantern shimmer & audio-reactive glints
         vec3 L = normalize(uMoonDirection);
         vec3 H = normalize(L + V);
-        float moonSpec = pow(max(dot(Nw, H), 0.0001), 58.0);
-        float crestGlint = pow(max(waveA * 0.5 + 0.5, 0.0001), 6.0) * (0.4 + 0.6 * w2);
+        float moonSpec = pow(max(dot(Nw, H), 0.0001), 36.0);
+        float crestGlint = pow(max(waveA * 0.5 + 0.5, 0.0001), 5.0) * (0.45 + 0.55 * w2);
+        float villageBand = smoothstep(-58.0, -34.0, vWorldPosition.z) * (1.0 - smoothstep(-8.0, 12.0, vWorldPosition.z));
+        float lanternStreak = pow(max(waveB * 0.5 + 0.5, 0.0001), 4.0) * smoothstep(0.15, 0.85, w1) * villageBand;
+        // Localized shimmering golden reflection pools beneath the 3 lantern-lit stone bridges & moored rowboat jetty
+        float bridgePool1 = exp(-pow((vWorldPosition.z + 31.9) * 0.24, 2.0));
+        float bridgePool2 = exp(-pow((vWorldPosition.z + 39.1) * 0.24, 2.0));
+        float bridgePool3 = exp(-pow((vWorldPosition.z - 4.0) * 0.26, 2.0));
+        float jettyPool = exp(-pow((vWorldPosition.z + 17.5) * 0.34, 2.0)) * 0.65;
+        float bridgeShimmer = (bridgePool1 + bridgePool2 + bridgePool3 + jettyPool) * (0.45 + 0.55 * pow(max(waveA * 0.5 + 0.5, 0.0001), 2.5));
         float audioPulse = 1.0 + safeBass * 0.35 + safeTreble * 0.45;
 
         // Deep Prussian/viridian stream body + shoreline foam edge
         float bankEdge = 1.0 - smoothstep(0.0, 0.18, min(vUv.x, 1.0 - vUv.x));
-        vec3 waterBody = mix(vec3(0.015, 0.055, 0.165), vec3(0.022, 0.115, 0.145), w1);
-        vec3 col = mix(waterBody, skyRefl, fresnel * 0.88);
-        col += vec3(0.95, 0.82, 0.42) * (moonSpec * 1.15 + crestGlint * 0.24) * audioPulse;
+        vec3 waterBody = mix(vec3(0.010, 0.038, 0.132), vec3(0.016, 0.082, 0.115), w1);
+        vec3 col = mix(waterBody, skyRefl, fresnel * 0.90);
+        col += vec3(0.98, 0.84, 0.44) * (moonSpec * 1.45 + crestGlint * 0.36) * audioPulse;
+        col += vec3(0.96, 0.62, 0.18) * (lanternStreak * 0.42 + bridgeShimmer * 0.72);
         col += vec3(0.18, 0.36, 0.72) * bankEdge * (0.35 + 0.25 * (waveA * 0.5 + 0.5));
 
         gl_FragColor = vec4(col, 1.0);
@@ -1577,6 +1615,7 @@ export function buildStarryNightTown(
 
   // Build 3 Arched Provençal Stone Bridges spanning the winding stream
   // (2 for the carriage boulevard crossings at z = -31.9 & -39.1, plus 1 village promenade footbridge at z = 4.0)
+  const extraLampBlooms: Array<{ pos: THREE.Vector3; scale: number }> = [];
   const addStoneArchBridge = (bz: number, deckWidth: number) => {
     const bx = getStreamCenterX(bz);
     const waterY = Math.max(getHeight(bx - streamHalfW, bz), getHeight(bx, bz), getHeight(bx + streamHalfW, bz)) + 0.14;
@@ -1596,12 +1635,19 @@ export function buildStarryNightTown(
         addLocalMesh(bridgeBase, 0, 'stonePlinth', unitBeveledStone, [lx, archH + 0.78, pz], [spanLen / archSteps + 0.20, 0.14, 0.36], [0, 0, pitch], 0.8, 0.2);
       }
     }
-    // Bridge stone abutments & end piers sunk into riverbanks
+    // Bridge stone abutments, end piers & warm wrought-iron bridge pier lanterns
     for (const side of [-1, 1]) {
       addLocalBox(bridgeBase, 0, 'stonePlinth', [side * 2.85, -0.35, 0], [1.1, 1.4, deckWidth + 0.4], undefined, 1.2, 0.8);
       for (const pz of [-deckWidth * 0.46, deckWidth * 0.46]) {
         addLocalBox(bridgeBase, 0, 'stonePlinth', [side * 3.1, 0.62, pz], [0.55, 1.15, 0.55]);
         addLocalMesh(bridgeBase, 0, 'stonePlinth', unitCone, [side * 3.1, 1.32, pz], [0.58, 0.32, 0.58], [0, Math.PI / 4, 0]);
+        // Diagonal pier lanterns tracing the winding Rhone stream from eye-level & top-down
+        if ((side < 0 && pz < 0) || (side > 0 && pz > 0)) {
+          addLocalMesh(bridgeBase, 0, 'timberTrim', unitCyl16, [side * 3.1, 1.72, pz], [0.09, 0.72, 0.09]);
+          addLocalMesh(bridgeBase, 0, 'gildedAccent', unitSphere, [side * 3.1, 2.16, pz], [0.28, 0.32, 0.28]);
+          addLocalMesh(bridgeBase, 0, 'timberTrim', unitCone, [side * 3.1, 2.38, pz], [0.40, 0.18, 0.40]);
+          extraLampBlooms.push({ pos: new THREE.Vector3(bx + side * 3.1, waterY + 2.16, bz + pz), scale: 2.0 });
+        }
       }
     }
   };
@@ -1714,14 +1760,57 @@ export function buildStarryNightTown(
       }
     }
 
-    const churchLight = new THREE.PointLight(0xffca57, 3.0, 32.0);
+    const churchLight = new THREE.PointLight(0xffca57, 3.2, 34.0);
     churchLight.position.set(churchX - 0.6, churchY + 3.4, churchZ + 8.5);
     townRoot.add(churchLight);
-    flickerLights.push({ light: churchLight, baseIntensity: 3.0, phase: 1.7 });
+    flickerLights.push({ light: churchLight, baseIntensity: 3.2, phase: 1.7 });
 
-    const churchSpireMoon = new THREE.PointLight(0x7da4f8, 2.4, 30.0);
-    churchSpireMoon.position.set(churchX - 2.0, churchY + 14.0, churchZ + 8.5);
+    const churchBelfryGlow = new THREE.PointLight(0xffb703, 2.8, 26.0);
+    churchBelfryGlow.position.set(churchX, churchY + 12.2, churchZ + 6.5);
+    townRoot.add(churchBelfryGlow);
+    flickerLights.push({ light: churchBelfryGlow, baseIntensity: 2.8, phase: 2.9 });
+
+    const churchSpireMoon = new THREE.PointLight(0x8bb4ff, 3.8, 38.0);
+    churchSpireMoon.position.set(churchX - 2.2, churchY + 18.0, churchZ + 9.0);
     townRoot.add(churchSpireMoon);
+
+    // Contoured cobblestone churchyard forecourt apron + low stone entry walls & lantern gate piers
+    const churchForecourtGeo = createContouredPlazaGeometry(churchX, churchZ + 5.8, 9.6, 11.4, 6, 8, 0.03, getHeight);
+    builder.addMatrix('cobblePlaza', churchForecourtGeo, new THREE.Matrix4(), 3.2, 3.6);
+    churchForecourtGeo.dispose();
+
+    for (const side of [-1, 1]) {
+      const gx = churchX + side * 2.45;
+      const gz = churchZ + 10.6;
+      const gy = getHeight(gx, gz);
+      const gBase: [number, number, number] = [gx, gy, gz];
+      // Carved stone gate pier + wrought-iron churchyard lantern
+      addLocalBox(gBase, cRot, 'stonePlinth', [0, 0.65, 0], [0.76, 1.75, 0.76], undefined, 0.7, 1.1);
+      addLocalMesh(gBase, cRot, 'stonePlinth', unitBeveledStone, [0, 1.60, 0], [0.92, 0.18, 0.92]);
+      addLocalMesh(gBase, cRot, 'timberTrim', unitCyl16, [0, 1.98, 0], [0.10, 0.62, 0.10]);
+      addLocalMesh(gBase, cRot, 'gildedAccent', unitSphere, [0, 2.38, 0], [0.30, 0.34, 0.30]);
+      addLocalMesh(gBase, cRot, 'timberTrim', unitCone, [0, 2.62, 0], [0.44, 0.20, 0.44]);
+      extraLampBlooms.push({ pos: new THREE.Vector3(gx, gy + 2.38, gz), scale: 2.3 });
+      // Low flanking stone churchyard wing wall
+      const wx = gx + side * 1.95;
+      const wy = getHeight(wx, gz);
+      addLocalBox([wx, wy, gz], cRot, 'stonePlinth', [0, 0.42, 0], [3.2, 1.15, 0.46], undefined, 1.8, 0.6);
+      addLocalMesh([wx, wy, gz], cRot, 'stonePlinth', unitBeveledStone, [0, 1.04, 0], [3.35, 0.14, 0.58], undefined, 1.8, 0.2);
+    }
+
+    // Wrought-iron churchyard entry archway & gilded cross spanning the twin gate piers
+    const gateMidZ = churchZ + 10.6;
+    const gateMidY = getHeight(churchX, gateMidZ);
+    const gateBase: [number, number, number] = [churchX, gateMidY, gateMidZ];
+    addLocalMesh(gateBase, cRot, 'timberTrim', unitArchHalf, [0, 2.35, 0], [4.9, 2.2, 0.55]);
+    addLocalBox(gateBase, cRot, 'gildedAccent', [0, 3.85, 0], [0.09, 0.78, 0.09]);
+    addLocalBox(gateBase, cRot, 'gildedAccent', [0, 3.98, 0], [0.46, 0.09, 0.09]);
+
+    // Twin upper nave stained-glass rose medallions on east & west church walls for 360° & top-down glow
+    for (const side of [-1, 1]) {
+      addLocalMesh(cBase, cRot, 'roseWindow', unitCylinder, [side * 3.45, 5.15, -0.3], [1.45, 0.14, 1.45], [0, 0, Math.PI / 2]);
+      addLocalMesh(cBase, cRot, 'stonePlinth', unitArchHalf, [side * 3.48, 5.15, -0.3], [1.56, 1.56, 0.7], [0, Math.PI / 2, 0]);
+    }
   }
 
   // =========================================================================
@@ -1751,7 +1840,16 @@ export function buildStarryNightTown(
     { x: 28.5, z: -53.5, w: 5.0, h: 4.5, d: 4.4, rot: -0.35, wallStyle: 'cream', roofStyle: 'terracotta', roofType: 'gable', chimney: true, dormer: true, stories: 2 },
     // Southern Countryside Cottages behind spawn
     { x: -13.5, z: 25.0, w: 4.4, h: 3.8, d: 4.0, rot: 2.55, wallStyle: 'cream', roofStyle: 'terracotta', roofType: 'gable', chimney: true, flowerBox: true, stories: 2 },
-    { x: 27.5, z: 22.0, w: 4.6, h: 3.8, d: 4.2, rot: -2.15, wallStyle: 'ochre', roofStyle: 'terracotta', roofType: 'gable', chimney: true, stories: 1 }
+    { x: 27.5, z: 22.0, w: 4.6, h: 3.8, d: 4.2, rot: -2.15, wallStyle: 'ochre', roofStyle: 'terracotta', roofType: 'gable', chimney: true, stories: 1 },
+    // Mid-Ground Foothill Hamlet bridging village to viaduct and Alpilles foothills
+    { x: -24.0, z: -61.5, w: 4.6, h: 4.0, d: 4.2, rot: 0.14, wallStyle: 'ochre', roofStyle: 'terracotta', roofType: 'gable', chimney: true, stories: 2 },
+    { x: 22.0, z: -62.0, w: 4.5, h: 3.9, d: 4.0, rot: -0.18, wallStyle: 'cream', roofStyle: 'slate', roofType: 'hip', chimney: true, stories: 2 },
+    { x: -40.0, z: -60.5, w: 4.8, h: 4.2, d: 4.2, rot: 0.28, wallStyle: 'cobalt', roofStyle: 'terracotta', roofType: 'gable', chimney: true, flowerBox: true, stories: 2 },
+    { x: 40.5, z: -59.5, w: 4.6, h: 3.8, d: 4.2, rot: -0.24, wallStyle: 'ochre', roofStyle: 'slate', roofType: 'gable', chimney: true, stories: 1 },
+    { x: -34.0, z: -78.0, w: 5.0, h: 4.2, d: 4.4, rot: 0.22, wallStyle: 'cream', roofStyle: 'terracotta', roofType: 'gable', chimney: true, stories: 2 },
+    { x: -12.0, z: -80.5, w: 4.8, h: 4.4, d: 4.2, rot: 0.08, wallStyle: 'cobalt', roofStyle: 'slate', roofType: 'hip', chimney: true, dormer: true, stories: 2 },
+    { x: 14.0, z: -81.0, w: 5.2, h: 4.3, d: 4.4, rot: -0.10, wallStyle: 'ochre', roofStyle: 'terracotta', roofType: 'gable', chimney: true, stories: 2 },
+    { x: 36.0, z: -77.5, w: 4.6, h: 3.8, d: 4.0, rot: -0.26, wallStyle: 'cream', roofStyle: 'slate', roofType: 'gable', chimney: true, stories: 1 }
   ];
 
   townhouses.forEach((hSpec, idx) => {
@@ -1813,7 +1911,9 @@ export function buildStarryNightTown(
       const wy = row === 0 ? 1.45 : h * 0.72;
       for (const wx of winPositionsX) {
         if (row === 0 && Math.abs(wx) < 0.7) continue; // Don't overlap front door
-        addDetailedWindow(base, rot, [wx, wy, d * 0.5], 0.80, 0.95, 'front', true);
+        const winHash = Math.abs(idx * 7 + row * 3 + Math.round(wx * 5)) % 10;
+        const isLit = winHash >= 3;
+        addDetailedWindow(base, rot, [wx, wy, d * 0.5], 0.80, 0.95, 'front', true, isLit);
 
         if (hSpec.flowerBox && row === 1) {
           addLocalBox(base, rot, 'timberTrim', [wx, wy - 0.62, d * 0.5 + 0.14], [0.92, 0.2, 0.22]);
@@ -1824,10 +1924,10 @@ export function buildStarryNightTown(
     }
 
     // Side & rear recessed glass/muntin windows with beveled sills so 360° wandering around town stays rich on all sides
-    addDetailedWindow(base, rot, [-w * 0.5, h * 0.58, 0], 0.80, 0.90, 'left', false);
-    addDetailedWindow(base, rot, [w * 0.5, h * 0.58, 0], 0.80, 0.90, 'right', false);
+    addDetailedWindow(base, rot, [-w * 0.5, h * 0.58, 0], 0.80, 0.90, 'left', false, idx % 3 !== 0);
+    addDetailedWindow(base, rot, [w * 0.5, h * 0.58, 0], 0.80, 0.90, 'right', false, (idx + 1) % 3 !== 0);
     if (hSpec.stories === 2) {
-      addDetailedWindow(base, rot, [0, h * 0.72, -d * 0.5], 0.85, 0.90, 'back', false);
+      addDetailedWindow(base, rot, [0, h * 0.72, -d * 0.5], 0.85, 0.90, 'back', false, (idx + 2) % 3 !== 0);
     }
   });
 
@@ -1922,6 +2022,9 @@ export function buildStarryNightTown(
     transparent: true,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
     vertexShader: /* glsl */ `
       #include <fog_pars_vertex>
       varying vec2 vUv;
@@ -2041,12 +2144,44 @@ export function buildStarryNightTown(
     // Conical Provençal slate roof cap + brass finial
     addLocalMesh(mBase, moulinRot, 'slateRoof', unitCone, [0, 9.75, 0], [4.95, 3.2, 4.95], undefined, 2.6, 1.8);
     addLocalMesh(mBase, moulinRot, 'gildedAccent', unitSphere, [0, 11.45, 0], [0.32, 0.32, 0.32]);
-    // Recessed doorway & glowing windmill tower windows
+    // Recessed doorway, warm golden transom light & glowing windmill tower windows
     addLocalBox(mBase, moulinRot, 'timberTrim', [0, 1.85, 2.08], [1.1, 1.9, 0.14]);
+    addLocalBox(mBase, moulinRot, 'windowGlow', [0, 2.52, 2.16], [0.84, 0.32, 0.05]);
     addLocalMesh(mBase, moulinRot, 'stonePlinth', unitBeveledStone, [0, 2.86, 2.12], [1.34, 0.16, 0.22]);
     addDetailedWindow(mBase, moulinRot, [0, 4.8, 2.05], 0.85, 1.05, 'front', true);
     addDetailedWindow(mBase, moulinRot, [-2.05, 4.8, 0], 0.80, 0.95, 'left', false);
     addDetailedWindow(mBase, moulinRot, [2.05, 4.8, 0], 0.80, 0.95, 'right', false);
+    // Warm wrought-iron entrance lantern beside the Moulin door
+    addLocalBox(mBase, moulinRot, 'timberTrim', [0.85, 2.65, 2.24], [0.10, 0.10, 0.42]);
+    addLocalMesh(mBase, moulinRot, 'gildedAccent', unitSphere, [0.85, 2.46, 2.42], [0.24, 0.28, 0.24]);
+    addLocalMesh(mBase, moulinRot, 'timberTrim', unitCone, [0.85, 2.66, 2.42], [0.34, 0.16, 0.34]);
+    const moulinLanternWorld = new THREE.Vector3(0.85, 2.46, 2.42)
+      .applyAxisAngle(new THREE.Vector3(0, 1, 0), moulinRot)
+      .add(new THREE.Vector3(moulinX, moulinY, moulinZ));
+    extraLampBlooms.push({ pos: moulinLanternWorld, scale: 2.3 });
+
+    // Miller's wooden loading platform & stacked Provençal flour/grain sacks beside the Moulin entrance
+    addLocalBox(mBase, moulinRot, 'timberTrim', [-1.35, 1.02, 2.42], [1.45, 0.14, 1.05]);
+    addLocalBox(mBase, moulinRot, 'timberTrim', [-1.92, 0.52, 2.75], [0.14, 0.95, 0.14]);
+    addLocalBox(mBase, moulinRot, 'timberTrim', [-0.78, 0.52, 2.75], [0.14, 0.95, 0.14]);
+    addLocalMesh(mBase, moulinRot, 'creamWall', unitSphere, [-1.52, 1.40, 2.38], [0.58, 0.68, 0.48], [0.08, 0.3, -0.06]);
+    addLocalMesh(mBase, moulinRot, 'ochreWall', unitSphere, [-1.02, 1.36, 2.44], [0.54, 0.62, 0.46], [-0.06, -0.2, 0.08]);
+    addLocalMesh(mBase, moulinRot, 'creamWall', unitSphere, [-1.26, 1.84, 2.40], [0.52, 0.50, 0.44], [0.12, 0.6, 0.05]);
+
+    // 2 Hillside approach lantern posts framing the footpath from the Rhone footbridge up to the Moulin Hilltop POI
+    const moulinPathLamps: Array<[number, number]> = [
+      [27.8, -5.8],
+      [23.2, -0.4]
+    ];
+    for (const [plx, plz] of moulinPathLamps) {
+      const ply = getHeight(plx, plz);
+      const plBase: [number, number, number] = [plx, ply, plz];
+      addLocalMesh(plBase, 0, 'timberTrim', unitCyl16, [0, 0.25, 0], [0.30, 0.65, 0.30]);
+      addLocalMesh(plBase, 0, 'timberTrim', unitCyl16, [0, 1.48, 0], [0.11, 1.88, 0.11]);
+      addLocalMesh(plBase, 0, 'gildedAccent', unitSphere, [0, 2.46, 0], [0.28, 0.32, 0.28]);
+      addLocalMesh(plBase, 0, 'timberTrim', unitCone, [0, 2.68, 0], [0.42, 0.18, 0.42]);
+      extraLampBlooms.push({ pos: new THREE.Vector3(plx, ply + 2.46, plz), scale: 2.1 });
+    }
   }
 
   // Stone railway tunnel portals at west & east mountain flanks (x ~ -78 and +78)
@@ -2059,39 +2194,341 @@ export function buildStarryNightTown(
     addLocalBox([pt.x, pt.y + 3.6, pt.z], yaw, 'stonePlinth', [0, 0, 0], [6.0, 1.5, 3.0]);
   }
 
+  // =========================================================================
+  // 9b. Storytelling Props & Van Gogh Easter Eggs (merged into shared buckets)
+  // =========================================================================
+  // 1. Artist's Easel, Miniature Starry Canvas & Painter's Stool near Café Terrace overlook
+  {
+    const ex = -5.6;
+    const ez = -18.8;
+    const eBase: [number, number, number] = [ex, getHeight(ex, ez), ez];
+    const eRot = -0.55;
+    // Front A-frame legs & rear support leg
+    addLocalBox(eBase, eRot, 'timberTrim', [-0.28, 0.72, 0.08], [0.055, 1.52, 0.055], [-0.14, 0, -0.14]);
+    addLocalBox(eBase, eRot, 'timberTrim', [0.28, 0.72, 0.08], [0.055, 1.52, 0.055], [-0.14, 0, 0.14]);
+    addLocalBox(eBase, eRot, 'timberTrim', [0, 0.68, -0.34], [0.055, 1.48, 0.055], [0.32, 0, 0]);
+    // Canvas ledge & framed miniature starry night canvas
+    addLocalBox(eBase, eRot, 'timberTrim', [0, 0.88, 0.12], [0.88, 0.06, 0.12], [-0.14, 0, 0]);
+    addLocalBox(eBase, eRot, 'ochreWall', [0, 1.24, 0.06], [0.84, 0.68, 0.045], [-0.14, 0, 0]);
+    addLocalBox(eBase, eRot, 'cobaltWall', [0, 1.24, 0.086], [0.76, 0.60, 0.015], [-0.14, 0, 0]);
+    addLocalMesh(eBase, eRot, 'gildedAccent', unitSphere, [0.22, 1.38, 0.095], [0.11, 0.11, 0.03]);
+    addLocalMesh(eBase, eRot, 'gildedAccent', unitSphere, [-0.18, 1.34, 0.095], [0.08, 0.08, 0.03]);
+    // Painter's 3-legged wooden stool beside easel
+    addLocalMesh(eBase, eRot, 'timberTrim', unitCylinder, [0.68, 0.44, 0.35], [0.36, 0.05, 0.36]);
+    for (const [lx, lz] of [[-0.10, 0.08], [0.10, 0.08], [0, -0.11]]) {
+      addLocalMesh(eBase, eRot, 'timberTrim', unitCylinder, [0.68 + lx, 0.22, 0.35 + lz], [0.045, 0.44, 0.045]);
+    }
+  }
+
+  // 2. Golden Sunflowers in Terracotta Planters (Van Gogh Easter Egg)
+  const sunflowerSpots: Array<[number, number, number]> = [
+    [-8.8, -19.2, 0.2],
+    [3.2, -22.5, -0.5],
+    [-10.8, -14.2, 0.4],
+    [19.2, -18.5, -0.3]
+  ];
+  for (const [sx, sz, sRot] of sunflowerSpots) {
+    const sBase: [number, number, number] = [sx, getHeight(sx, sz), sz];
+    addLocalMesh(sBase, sRot, 'chimneyBrick', unitCylinder, [0, 0.24, 0], [0.46, 0.48, 0.46]);
+    addLocalMesh(sBase, sRot, 'stonePlinth', unitCylinder, [0, 0.48, 0], [0.52, 0.08, 0.52]);
+    for (const [ox, oz, h] of [[-0.08, 0.05, 0.62], [0.09, -0.04, 0.72], [0.0, 0.08, 0.54]]) {
+      addLocalMesh(sBase, sRot, 'flowerFoliage', unitCylinder, [ox, 0.48 + h * 0.5, oz], [0.04, h, 0.04]);
+      addLocalMesh(sBase, sRot, 'flowerFoliage', unitSphere, [ox * 1.4, 0.58, oz * 1.4], [0.22, 0.14, 0.22]);
+      addLocalMesh(sBase, sRot, 'gildedAccent', unitCylinder, [ox, 0.48 + h, oz + 0.03], [0.24, 0.05, 0.24], [Math.PI * 0.38, 0, 0]);
+      addLocalMesh(sBase, sRot, 'timberTrim', unitCylinder, [ox, 0.48 + h, oz + 0.05], [0.11, 0.06, 0.11], [Math.PI * 0.38, 0, 0]);
+    }
+  }
+
+  // 3. Stacked Golden Haystacks in Flanking Wheat Fields
+  const haystackSpots: Array<[number, number, number]> = [
+    [-28.0, -26.0, 1.15],
+    [33.0, -24.0, 1.25],
+    [-25.0, 28.0, 1.05],
+    [29.0, 26.0, 1.15]
+  ];
+  for (const [hx, hz, hs] of haystackSpots) {
+    const hBase: [number, number, number] = [hx, getHeight(hx, hz) - 0.1, hz];
+    addLocalMesh(hBase, hx * 0.2, 'ochreWall', unitCylinder, [0, 0.75 * hs, 0], [2.4 * hs, 1.5 * hs, 2.4 * hs]);
+    addLocalMesh(hBase, hx * 0.2, 'ochreWall', unitCone, [0, 2.05 * hs, 0], [2.5 * hs, 1.35 * hs, 2.5 * hs]);
+    addLocalMesh(hBase, hx * 0.2, 'flowerBlossoms', unitCylinder, [0, 1.45 * hs, 0], [2.44 * hs, 0.18 * hs, 2.44 * hs]);
+  }
+
+  // 4. Parked Wooden Farm Cart in Eastern Wheat Field
+  {
+    const cx = 25.5;
+    const cz = -5.5;
+    const cBase: [number, number, number] = [cx, getHeight(cx, cz), cz];
+    const cRot = -0.75;
+    addLocalBox(cBase, cRot, 'timberTrim', [0, 0.78, 0], [1.65, 0.14, 2.6]);
+    addLocalBox(cBase, cRot, 'timberTrim', [-0.78, 1.05, 0], [0.10, 0.48, 2.6]);
+    addLocalBox(cBase, cRot, 'timberTrim', [0.78, 1.05, 0], [0.10, 0.48, 2.6]);
+    addLocalBox(cBase, cRot, 'timberTrim', [0, 1.05, -1.25], [1.65, 0.48, 0.10]);
+    // Shafts resting gently downward + twin spoked wheels
+    addLocalBox(cBase, cRot, 'timberTrim', [-0.55, 0.54, 1.95], [0.09, 0.09, 1.55], [0.24, 0, 0]);
+    addLocalBox(cBase, cRot, 'timberTrim', [0.55, 0.54, 1.95], [0.09, 0.09, 1.55], [0.24, 0, 0]);
+    addLocalMesh(cBase, cRot, 'ochreWall', unitSphere, [0, 1.15, -0.15], [1.35, 0.72, 1.95]);
+    for (const side of [-0.92, 0.92]) {
+      addLocalMesh(cBase, cRot, 'timberTrim', unitCylinder, [side, 0.62, 0], [1.24, 0.12, 1.24], [0, 0, Math.PI / 2]);
+      addLocalMesh(cBase, cRot, 'stonePlinth', unitCylinder, [side, 0.62, 0], [0.32, 0.16, 0.32], [0, 0, Math.PI / 2]);
+    }
+  }
+
+  // 5. Roofed Stone Village Well near East Plaza
+  {
+    const wx = 5.2;
+    const wz = -21.8;
+    const wBase: [number, number, number] = [wx, getHeight(wx, wz), wz];
+    addLocalMesh(wBase, 0.2, 'stonePlinth', unitOctCyl, [0, 0.32, 0], [1.75, 0.95, 1.75], undefined, 2, 1);
+    addLocalMesh(wBase, 0.2, 'stonePlinth', unitBeveledStone, [0, 0.84, 0], [1.92, 0.14, 1.92]);
+    addLocalBox(wBase, 0.2, 'timberTrim', [-0.76, 1.55, 0], [0.12, 1.45, 0.12]);
+    addLocalBox(wBase, 0.2, 'timberTrim', [0.76, 1.55, 0], [0.12, 1.45, 0.12]);
+    addLocalMesh(wBase, 0.2, 'timberTrim', unitCylinder, [0, 1.68, 0], [0.10, 1.60, 0.10], [0, 0, Math.PI / 2]);
+    addLocalMesh(wBase, 0.2, 'terracottaRoof', unitCone, [0, 2.55, 0], [2.2, 0.95, 2.2], [0, Math.PI / 4, 0]);
+    addLocalMesh(wBase, 0.2, 'timberTrim', unitCylinder, [0, 1.18, 0], [0.32, 0.36, 0.32]);
+  }
+
+  // 6. Hanging Wrought-Iron Sign on Café Terrace Corner
+  {
+    const cBase: [number, number, number] = [cafeX, cafeY, cafeZ];
+    addLocalBox(cBase, cafeRotY, 'timberTrim', [3.25, 3.25, 2.05], [0.95, 0.08, 0.08]);
+    addLocalBox(cBase, cafeRotY, 'ochreWall', [3.42, 2.82, 2.05], [0.68, 0.48, 0.06]);
+    addLocalMesh(cBase, cafeRotY, 'gildedAccent', unitSphere, [3.42, 2.82, 2.10], [0.14, 0.14, 0.04]);
+  }
+
+  // 7. Rustic Wooden Fence Segments Framing the Foreground Approach Road
+  const fenceLines: Array<[number, number, number, number]> = [
+    [-6.4, 8.5, 5.4, 0.22],
+    [7.4, 15.5, 5.4, -0.18],
+    [-7.8, 22.0, 5.4, 0.15]
+  ];
+  for (const [fx, fz, flen, frot] of fenceLines) {
+    const fBase: [number, number, number] = [fx, getHeight(fx, fz), fz];
+    addLocalBox(fBase, frot, 'timberTrim', [0, 0.82, 0], [flen, 0.08, 0.07]);
+    addLocalBox(fBase, frot, 'timberTrim', [0, 0.44, 0], [flen, 0.08, 0.07]);
+    for (let p = -1; p <= 1; p++) {
+      addLocalBox(fBase, frot, 'timberTrim', [p * (flen * 0.46), 0.52, 0], [0.12, 1.18, 0.12]);
+    }
+  }
+
+  // 8. Wooden Stream Jetty Posts & Plank Landing near Moored Rowboat (z = -17.5)
+  const jettyZ = -17.5;
+  const jettyStreamX = getStreamCenterX(jettyZ);
+  const jettyWaterY = Math.max(
+    getHeight(jettyStreamX - streamHalfW, jettyZ),
+    getHeight(jettyStreamX, jettyZ),
+    getHeight(jettyStreamX + streamHalfW, jettyZ)
+  ) + 0.14;
+  {
+    const jBase: [number, number, number] = [jettyStreamX - 2.35, jettyWaterY, jettyZ];
+    addLocalBox(jBase, 0.08, 'timberTrim', [0.45, 0.24, 0], [1.65, 0.10, 1.25]);
+    addLocalMesh(jBase, 0.08, 'timberTrim', unitCylinder, [1.18, 0.22, -0.52], [0.14, 1.15, 0.14]);
+    addLocalMesh(jBase, 0.08, 'timberTrim', unitCylinder, [1.18, 0.22, 0.52], [0.14, 1.15, 0.14]);
+  }
+
+  // 9. Town Plaza Focal Polish: Radial Fountain Medallion, Wooden Benches, Oak Wine Barrels & Festooned Café String Lights
+  {
+    // Radial beveled stone compass-medallion paving ring around the central fountain (bold top-down centerpiece!)
+    const medSpokes = 12;
+    for (let i = 0; i < medSpokes; i++) {
+      const ang = (i / medSpokes) * Math.PI * 2;
+      const rx = fountainX + Math.cos(ang) * 3.55;
+      const rz = fountainZ + Math.sin(ang) * 3.55;
+      const ry = getHeight(rx, rz);
+      addLocalMesh([rx, ry + 0.04, rz], -ang, 'stonePlinth', unitBeveledStone, [0, 0, 0], [1.45, 0.08, 0.28]);
+      const ox = fountainX + Math.cos(ang + Math.PI / medSpokes) * 4.25;
+      const oz = fountainZ + Math.sin(ang + Math.PI / medSpokes) * 4.25;
+      const oy = getHeight(ox, oz);
+      addLocalMesh([ox, oy + 0.04, oz], -(ang + Math.PI / medSpokes) + Math.PI / 2, 'stonePlinth', unitBeveledStone, [0, 0, 0], [1.85, 0.08, 0.34]);
+    }
+
+    // 4 Provençal Wooden & Wrought-Iron Plaza Benches facing the central fountain
+    const benchAngles = [0.65, 2.35, 3.85, 5.45];
+    for (const ba of benchAngles) {
+      const bx = fountainX + Math.cos(ba) * 4.75;
+      const bz = fountainZ + Math.sin(ba) * 4.75;
+      const by = getHeight(bx, bz);
+      const bRot = -ba - Math.PI / 2;
+      const bBase: [number, number, number] = [bx, by, bz];
+      addLocalBox(bBase, bRot, 'timberTrim', [0, 0.46, 0], [1.65, 0.08, 0.46]);
+      addLocalBox(bBase, bRot, 'timberTrim', [0, 0.80, -0.20], [1.65, 0.32, 0.07], [-0.15, 0, 0]);
+      addLocalBox(bBase, bRot, 'stonePlinth', [-0.66, 0.24, 0], [0.14, 0.48, 0.42]);
+      addLocalBox(bBase, bRot, 'stonePlinth', [0.66, 0.24, 0], [0.14, 0.48, 0.42]);
+    }
+
+    // Oak Provençal wine-barrel clusters flanking Café Terrace & Village Well
+    const barrelSpots: Array<[number, number]> = [
+      [-9.4, -27.2],
+      [-8.7, -27.7],
+      [4.2, -23.0],
+      [4.8, -23.4]
+    ];
+    for (const [bx, bz] of barrelSpots) {
+      const by = getHeight(bx, bz);
+      addLocalMesh([bx, by, bz], 0, 'chimneyBrick', unitCylinder, [0, 0.42, 0], [0.58, 0.84, 0.58]);
+      addLocalMesh([bx, by, bz], 0, 'timberTrim', unitCylinder, [0, 0.22, 0], [0.62, 0.06, 0.62]);
+      addLocalMesh([bx, by, bz], 0, 'timberTrim', unitCylinder, [0, 0.62, 0], [0.62, 0.06, 0.62]);
+    }
+
+    // 3 Festooned Warm Café String-Light Garlands spanning overhead across the cobblestone plaza
+    const garlands: Array<{ a: [number, number, number]; b: [number, number, number]; sag: number; bulbs: number }> = [
+      { a: [-8.2, getHeight(-8.2, -20.2) + 4.3, -20.2], b: [4.6, getHeight(4.6, -19.2) + 4.5, -19.2], sag: 1.15, bulbs: 7 },
+      { a: [-8.2, getHeight(-8.2, -25.4) + 4.3, -25.4], b: [4.4, getHeight(4.4, -26.8) + 4.5, -26.8], sag: 1.20, bulbs: 7 },
+      { a: [-6.8, getHeight(-6.8, -18.8) + 4.2, -18.8], b: [-6.8, getHeight(-6.8, -28.2) + 4.2, -28.2], sag: 0.90, bulbs: 5 }
+    ];
+    for (const g of garlands) {
+      const segs = g.bulbs + 1;
+      for (let i = 0; i < segs; i++) {
+        const t0 = i / segs;
+        const t1 = (i + 1) / segs;
+        const p0x = THREE.MathUtils.lerp(g.a[0], g.b[0], t0);
+        const p0z = THREE.MathUtils.lerp(g.a[2], g.b[2], t0);
+        const p0y = THREE.MathUtils.lerp(g.a[1], g.b[1], t0) - Math.sin(t0 * Math.PI) * g.sag;
+        const p1x = THREE.MathUtils.lerp(g.a[0], g.b[0], t1);
+        const p1z = THREE.MathUtils.lerp(g.a[2], g.b[2], t1);
+        const p1y = THREE.MathUtils.lerp(g.a[1], g.b[1], t1) - Math.sin(t1 * Math.PI) * g.sag;
+        const mx = (p0x + p1x) * 0.5;
+        const my = (p0y + p1y) * 0.5;
+        const mz = (p0z + p1z) * 0.5;
+        const dx = p1x - p0x;
+        const dy = p1y - p0y;
+        const dz = p1z - p0z;
+        const segLen = Math.hypot(dx, dy, dz);
+        const yaw = Math.atan2(dx, dz);
+        const pitch = -Math.atan2(dy, Math.hypot(dx, dz));
+        addLocalBox([mx, my, mz], yaw, 'timberTrim', [0, 0, 0], [0.035, 0.035, segLen + 0.04], [pitch, 0, 0]);
+        if (i > 0) {
+          addLocalMesh([p0x, p0y - 0.10, p0z], 0, 'gildedAccent', unitSphere, [0, 0, 0], [0.17, 0.21, 0.17]);
+          extraLampBlooms.push({ pos: new THREE.Vector3(p0x, p0y - 0.10, p0z), scale: 1.25 });
+        }
+      }
+    }
+  }
+
+  // 10. Foreground Spawn Framing: Carved Stone Kilometer Milestone, 18 Sculpted Limestone Boulder Outcrops & 2 Provençal Bories
+  {
+    // Carved Provençal limestone kilometer milestone at the foreground road bend (visible immediately from spawn)
+    const msZ = 7.2;
+    const msX = getTownRoadCenterX(msZ) + 2.55;
+    const msBase: [number, number, number] = [msX, getHeight(msX, msZ), msZ];
+    addLocalMesh(msBase, -0.35, 'stonePlinth', unitBeveledStone, [0, 0.14, 0], [0.92, 0.34, 0.68]);
+    addLocalBox(msBase, -0.35, 'stonePlinth', [0, 0.68, 0], [0.64, 0.88, 0.40], undefined, 0.6, 0.8);
+    addLocalMesh(msBase, -0.35, 'stonePlinth', unitCylinder, [0, 1.12, 0], [0.64, 0.40, 0.64], [Math.PI / 2, 0, 0]);
+    addLocalBox(msBase, -0.35, 'creamWall', [0, 0.78, 0.21], [0.42, 0.36, 0.03]);
+
+    // 18 sculpted mossy limestone boulder outcrops (road shoulders, cypress hillock, stream banks, Moulin ridge)
+    const boulderClusters: Array<[number, number, number, number]> = [
+      [getTownRoadCenterX(9.5) - 3.6, 9.5, 1.25, 0.4],
+      [getTownRoadCenterX(5.5) + 3.8, 5.5, 1.10, 1.8],
+      [getTownRoadCenterX(-4.0) - 3.5, -4.0, 1.35, 2.5],
+      [getTownRoadCenterX(-9.0) + 3.4, -9.0, 1.05, 0.9],
+      [-15.2, -10.8, 1.55, 0.6],
+      [-20.6, -13.5, 1.65, 2.1],
+      [-14.2, 2.8, 1.30, 1.2],
+      [-24.2, -3.5, 1.45, 2.8],
+      [getStreamCenterX(12.0) - 3.4, 12.0, 1.20, 0.5],
+      [getStreamCenterX(-6.0) + 3.5, -6.0, 1.35, 1.7],
+      [getStreamCenterX(-22.0) - 3.3, -22.0, 1.15, 2.9],
+      [getStreamCenterX(-48.0) + 3.6, -48.0, 1.40, 0.8],
+      [27.8, -12.5, 1.45, 1.3],
+      [36.5, -7.2, 1.60, 2.4],
+      [29.5, -4.0, 1.25, 0.2],
+      [-28.0, 15.0, 1.50, 1.9],
+      [34.0, -32.0, 1.45, 0.7],
+      [14.5, -56.5, 1.35, 2.2]
+    ];
+    for (const [bx, bz, bs, brot] of boulderClusters) {
+      const by = getHeight(bx, bz);
+      const bBase: [number, number, number] = [bx, by, bz];
+      addLocalMesh(bBase, brot, 'stonePlinth', unitOctCyl, [0, 0.18 * bs, 0], [1.45 * bs, 0.82 * bs, 1.15 * bs], [0.14, 0, -0.09], 1.2, 0.7);
+      addLocalMesh(bBase, brot + 1.1, 'stonePlinth', unitBeveledStone, [0.52 * bs, 0.12 * bs, 0.32 * bs], [0.92 * bs, 0.56 * bs, 0.78 * bs], [-0.08, 0.4, 0.12], 0.9, 0.5);
+    }
+
+    // 2 Authentic Provençal Dry-Stone Domed Bories (Shepherd Stone Huts) anchoring sparse outer SW & NE hillsides
+    const bories: Array<[number, number, number]> = [
+      [-32.0, 12.0, 0.65],
+      [38.0, -36.0, -0.85]
+    ];
+    for (const [bx, bz, brot] of bories) {
+      const by = getHeight(bx, bz);
+      const bBase: [number, number, number] = [bx, by, bz];
+      // Stepped dry-stone plinth + corbeled beehive dome + stone cap + recessed timber door
+      addLocalMesh(bBase, brot, 'stonePlinth', unitOctCyl, [0, -0.35, 0], [4.3, 1.4, 4.3], undefined, 2.4, 0.8);
+      addLocalMesh(bBase, brot, 'stonePlinth', unitOctCyl, [0, 1.05, 0], [3.65, 1.75, 3.65], undefined, 2.6, 1.2);
+      addLocalMesh(bBase, brot, 'stonePlinth', unitCone, [0, 2.65, 0], [3.55, 1.65, 3.55], undefined, 2.2, 1.2);
+      addLocalMesh(bBase, brot, 'stonePlinth', unitBeveledStone, [0, 3.48, 0], [1.05, 0.22, 1.05]);
+      addLocalBox(bBase, brot, 'timberTrim', [0, 0.95, 1.78], [0.95, 1.45, 0.16]);
+      addLocalMesh(bBase, brot, 'stonePlinth', unitBeveledStone, [0, 1.74, 1.84], [1.28, 0.18, 0.34]);
+    }
+  }
+
   // Build all batched static town meshes into SleepingVillage (15 draw calls total!)
   builder.buildMeshes(townRoot, materials, 'TownArchitecture');
 
-  // Rotating 4-Sail Provençal Windmill Rotor attached to the Moulin tower
+  // Rotating 4-Sail Provençal Windmill Rotor attached to the Moulin tower (batched into 2 draw calls!)
   const moulinRotorGroup = new THREE.Group();
   moulinRotorGroup.name = 'ProvencalMoulinSails';
   const rotorHubLocal = new THREE.Vector3(0, 7.25, 2.25).applyAxisAngle(new THREE.Vector3(0, 1, 0), moulinRot);
   moulinRotorGroup.position.set(moulinX + rotorHubLocal.x, moulinY + rotorHubLocal.y, moulinZ + rotorHubLocal.z);
   moulinRotorGroup.rotation.y = moulinRot;
   {
-    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.38, 0.85, 12), materials.timberTrim);
-    hub.rotation.x = Math.PI / 2;
-    moulinRotorGroup.add(hub);
+    const timberParts: THREE.BufferGeometry[] = [];
+    const sailParts: THREE.BufferGeometry[] = [];
+    const hubGeo = new THREE.CylinderGeometry(0.32, 0.38, 0.85, 12);
+    hubGeo.rotateX(Math.PI / 2);
+    timberParts.push(prepareForMerge(hubGeo, new THREE.Matrix4()));
+    hubGeo.dispose();
 
-    const sailMat = materials.creamWall;
-    const sparGeo = new THREE.BoxGeometry(0.14, 5.2, 0.14);
-    const latticeGeo = new THREE.BoxGeometry(0.92, 3.8, 0.04);
+    const sparProto = new THREE.BoxGeometry(0.14, 5.4, 0.14);
+    const ribProto = new THREE.BoxGeometry(1.02, 0.06, 0.06);
+    const railProto = new THREE.BoxGeometry(0.06, 3.9, 0.06);
+    const canvasProto = new THREE.BoxGeometry(0.92, 3.85, 0.04);
+    const armMat = new THREE.Matrix4();
+    const partMat = new THREE.Matrix4();
+
     for (let s = 0; s < 4; s++) {
-      const arm = new THREE.Group();
-      arm.rotation.z = (s * Math.PI) / 2;
-      const spar = new THREE.Mesh(sparGeo, materials.timberTrim);
-      spar.position.set(0, 2.6, 0);
-      arm.add(spar);
-      const canvas = new THREE.Mesh(latticeGeo, sailMat);
-      canvas.position.set(0.50, 3.15, 0.04);
-      canvas.rotation.y = 0.18;
-      arm.add(canvas);
-      moulinRotorGroup.add(arm);
+      armMat.makeRotationZ((s * Math.PI) / 2);
+      // Main wooden windshaft spar
+      partMat.copy(armMat).multiply(new THREE.Matrix4().makeTranslation(0, 2.7, 0));
+      timberParts.push(prepareForMerge(sparProto, partMat));
+      // Outer lattice rail + 5 horizontal cross-ribs for authentic Provençal windmill woodwork
+      partMat.copy(armMat).multiply(new THREE.Matrix4().makeTranslation(0.96, 3.2, 0.06));
+      timberParts.push(prepareForMerge(railProto, partMat));
+      for (let r = 0; r < 5; r++) {
+        const ry = 1.45 + r * 0.88;
+        partMat.copy(armMat).multiply(new THREE.Matrix4().makeTranslation(0.48, ry, 0.06));
+        timberParts.push(prepareForMerge(ribProto, partMat));
+      }
+      // Angled cream sail cloth panel
+      partMat
+        .copy(armMat)
+        .multiply(new THREE.Matrix4().makeTranslation(0.50, 3.2, 0.04))
+        .multiply(new THREE.Matrix4().makeRotationY(0.16));
+      sailParts.push(prepareForMerge(canvasProto, partMat));
     }
-    const moulinLight = new THREE.PointLight(0xffca57, 2.2, 20.0);
+    sparProto.dispose();
+    ribProto.dispose();
+    railProto.dispose();
+    canvasProto.dispose();
+
+    const mergedTimber = mergeGeometries(timberParts, false);
+    timberParts.forEach((g) => g.dispose());
+    if (mergedTimber) {
+      const m = new THREE.Mesh(mergedTimber, materials.timberTrim);
+      m.name = 'MoulinRotorWoodwork';
+      moulinRotorGroup.add(m);
+    }
+    const mergedSails = mergeGeometries(sailParts, false);
+    sailParts.forEach((g) => g.dispose());
+    if (mergedSails) {
+      const m = new THREE.Mesh(mergedSails, materials.creamWall);
+      m.name = 'MoulinRotorCanvas';
+      moulinRotorGroup.add(m);
+    }
+
+    const moulinLight = new THREE.PointLight(0xffca57, 2.4, 22.0);
     moulinLight.position.set(0, -1.8, 1.8);
     moulinRotorGroup.add(moulinLight);
-    flickerLights.push({ light: moulinLight, baseIntensity: 2.2, phase: 2.4 });
+    flickerLights.push({ light: moulinLight, baseIntensity: 2.4, phase: 2.4 });
   }
   townRoot.add(moulinRotorGroup);
 
@@ -2135,6 +2572,9 @@ export function buildStarryNightTown(
   };
   for (const pos of lampBloomPos) {
     addCrossBloom(pos, 2.2);
+  }
+  for (const eb of extraLampBlooms) {
+    addCrossBloom(eb.pos, eb.scale);
   }
   // Café Terrace main lantern bloom & Church rose window bloom
   const cafeLanternWorld = new THREE.Vector3(0, 2.85, 5.4 * 0.5 + 1.5)
@@ -2189,6 +2629,7 @@ export function buildStarryNightTown(
       uniform vec2 uWindDirection;
       varying vec2 vUv;
       varying vec3 vInstanceColor;
+      varying float vWindWave;
 
       void main() {
         vUv = uv;
@@ -2207,6 +2648,7 @@ export function buildStarryNightTown(
         float flex = uv.y * uv.y;
         float wave = sin(dot(worldPos.xz, uWindDirection) * 0.25 - uTime * uWindSpeed * 1.45) * 0.7
                    + cos(worldPos.x * 0.4 - uTime * 2.1) * 0.3;
+        vWindWave = wave;
         worldPos.xz += uWindDirection * wave * 0.28 * flex;
         worldPos.y -= abs(wave) * 0.06 * flex;
 
@@ -2219,10 +2661,12 @@ export function buildStarryNightTown(
       #include <fog_pars_fragment>
       varying vec2 vUv;
       varying vec3 vInstanceColor;
+      varying float vWindWave;
       void main() {
         float rootAO = mix(0.32, 1.0, smoothstep(0.0, 0.48, vUv.y));
+        float windCrest = mix(0.88, 1.26, smoothstep(-0.5, 0.7, vWindWave));
         vec3 stalkBase = vInstanceColor * vec3(0.32, 0.34, 0.14);
-        vec3 stalkTip = vInstanceColor * vec3(1.15, 0.92, 0.44);
+        vec3 stalkTip = vInstanceColor * vec3(1.15, 0.92, 0.44) * windCrest;
         vec3 col = mix(stalkBase, stalkTip, smoothstep(0.1, 0.95, vUv.y)) * rootAO;
         gl_FragColor = vec4(col, 1.0);
         #include <fog_fragment>
@@ -2285,6 +2729,11 @@ export function buildStarryNightTown(
     if (Math.hypot(x - churchX, z - churchZ) < 8.5) return true;
     if (Math.hypot(x - cafeX, z - cafeZ) < 6.0) return true;
     if (Math.hypot(x - fountainX, z - fountainZ) < 4.5) return true;
+    // Eastern Moulin stone tower, courtyard & miller's platform clearance
+    if (Math.hypot(x - moulinX, z - moulinZ) < 6.0) return true;
+    // Provençal dry-stone bories clearance
+    if (Math.hypot(x + 32.0, z - 12.0) < 3.6) return true;
+    if (Math.hypot(x - 38.0, z + 36.0) < 3.6) return true;
     for (const h of townhouses) {
       if (Math.hypot(x - h.x, z - h.z) < Math.max(h.w, h.d) * 0.72 + 1.4) return true;
     }
@@ -2295,10 +2744,16 @@ export function buildStarryNightTown(
     if (Math.abs(x - getTownRoadCenterX(z)) < 3.4) return true;
     if (Math.abs(x - getStreamCenterX(z)) < 3.2) return true;
     if (x >= -16.5 && x <= 12.5 && z >= -32.8 && z <= -16.5) return true;
+    // Saint-Rémy Church cobblestone forecourt clearance
+    if (x >= 3.2 && x <= 14.8 && z >= -58.0 && z <= -38.5) return true;
+    // Curved Moulin cobblestone footpath clearance
+    if (getDistanceToMoulinPath(x, z) < 2.15) return true;
     // Exact metric carriage ellipse clearance
     if (getDistanceToCarriageLane(x, z) < 3.0) return true;
-    // Monumental cypress clearance
+    // Monumental & sentinel cypress clearances
     if (Math.hypot(x + 18, z + 12) < 5.5) return true;
+    if (Math.hypot(x + 26.5, z + 5.0) < 2.6) return true;
+    if (Math.hypot(x - 15.2, z + 54.5) < 2.6) return true;
     return isInsideBuilding(x, z);
   };
 
@@ -2365,8 +2820,8 @@ export function buildStarryNightTown(
   if (wheatMesh.instanceColor) wheatMesh.instanceColor.needsUpdate = true;
   townRoot.add(wheatMesh);
 
-  // Terraced Provençal Lavender Hillside Tufts flanking the foreground slopes
-  const maxLav = 1400;
+  // Terraced Provençal Lavender Hillside Tufts + Foreground Roadside Wildflower Border
+  const maxLav = 1850;
   const lavMesh = new THREE.InstancedMesh(wheatTuftGeo, wheatMat, maxLav);
   lavMesh.name = 'ProvencalLavenderHills';
   const lavZones: Array<{ xMin: number; xMax: number; zMin: number; zMax: number; count: number }> = [
@@ -2407,10 +2862,76 @@ export function buildStarryNightTown(
       zonePlaced++;
     }
   }
+  // Foreground cobblestone road-shoulder lavender & golden wildflower border tufts (z = -14..+22)
+  for (let i = 0; i < 450 && lIdx < maxLav; i++) {
+    const rz = -14.0 + wheatRand() * 36.0;
+    const side = i % 2 === 0 ? -1 : 1;
+    const roadX = getTownRoadCenterX(rz);
+    const rx = roadX + side * (2.65 + wheatRand() * 2.15);
+    if (Math.abs(rx - getStreamCenterX(rz)) < 3.0) continue;
+    if (isInsideBuilding(rx, rz)) continue;
+    const ry = getHeight(rx, rz);
+    wPos.set(rx, ry - 0.03, rz);
+    getNormal(rx, rz, wNorm);
+    wQuat.setFromUnitVectors(wUp, wNorm);
+    wYaw.setFromAxisAngle(wNorm, wheatRand() * Math.PI * 2);
+    wQuat.multiplyQuaternions(wYaw, wQuat);
+    const s = 0.54 + wheatRand() * 0.36;
+    wScale.set(s * 1.15, s * 0.82, s * 1.15);
+    wDummy.compose(wPos, wQuat, wScale);
+    lavMesh.setMatrixAt(lIdx, wDummy);
+    const tint = wheatRand();
+    if (tint < 0.48) {
+      wCol.set('#7a64c8'); // luminous twilight lavender
+    } else if (tint < 0.74) {
+      wCol.set('#d8b04a'); // wild golden Provençal chamomile glint
+    } else {
+      wCol.set('#4c7060'); // moonlit rosemary-sage
+    }
+    lavMesh.setColorAt(lIdx, wCol);
+    lIdx++;
+  }
   lavMesh.count = lIdx;
   lavMesh.instanceMatrix.needsUpdate = true;
   if (lavMesh.instanceColor) lavMesh.instanceColor.needsUpdate = true;
   townRoot.add(lavMesh);
+
+  // Wind-Swaying Rhone Riverbank Reeds & Cattail Clusters lining both banks (1 draw call)
+  const maxReeds = 420;
+  const reedMesh = new THREE.InstancedMesh(wheatTuftGeo, wheatMat, maxReeds);
+  reedMesh.name = 'RhoneStreamReeds';
+  let rIdx = 0;
+  for (let i = 0; i < maxReeds * 2 && rIdx < maxReeds; i++) {
+    const rz = -64.0 + wheatRand() * 114.0;
+    // Leave clearings around the 3 stone bridges and the moored rowboat jetty
+    if (Math.abs(rz + 31.9) < 3.6 || Math.abs(rz + 39.1) < 3.6 || Math.abs(rz - 4.0) < 3.2 || Math.abs(rz + 17.5) < 2.8) {
+      continue;
+    }
+    const side = i % 2 === 0 ? -1 : 1;
+    const cx = getStreamCenterX(rz);
+    const rx = cx + side * (2.35 + wheatRand() * 0.95);
+    const ry = getHeight(rx, rz);
+    wPos.set(rx, ry - 0.06, rz);
+    wQuat.setFromAxisAngle(wUp, wheatRand() * Math.PI * 2);
+    const s = 0.75 + wheatRand() * 0.58;
+    wScale.set(s * 0.95, s * 1.48, s * 0.95);
+    wDummy.compose(wPos, wQuat, wScale);
+    reedMesh.setMatrixAt(rIdx, wDummy);
+    const tint = wheatRand();
+    if (tint < 0.55) {
+      wCol.set('#306658'); // deep nocturnal viridian reed
+    } else if (tint < 0.82) {
+      wCol.set('#4a7c66'); // moonlit teal-sage sedge
+    } else {
+      wCol.set('#8a7242'); // dry golden-umber cattail plume
+    }
+    reedMesh.setColorAt(rIdx, wCol);
+    rIdx++;
+  }
+  reedMesh.count = rIdx;
+  reedMesh.instanceMatrix.needsUpdate = true;
+  if (reedMesh.instanceColor) reedMesh.instanceColor.needsUpdate = true;
+  townRoot.add(reedMesh);
 
   // =========================================================================
   // 11. Gnarled Sculpted Provençal Olive Orchard Trees + Alpha-Tested Leaf Cards
@@ -2433,7 +2954,18 @@ export function buildStarryNightTown(
     [-18, 29, 1.2],
     [24, 34, 1.25],
     [-11, 41, 1.1],
-    [25, 44, 1.15]
+    [25, 44, 1.15],
+    // Foothill & valley orchard clusters bridging village to Alpilles slopes
+    [-44, -66, 1.15],
+    [-32, -73, 1.25],
+    [-16, -75, 1.10],
+    [0, -77, 1.20],
+    [18, -75, 1.25],
+    [36, -72, 1.20],
+    [48, -64, 1.15],
+    [-48, -55, 1.20],
+    [46, -42, 1.15],
+    [-42, -32, 1.20]
   ];
 
   const createOliveBranchTube = (
@@ -3169,9 +3701,17 @@ export function buildStarryNightTown(
   const lanternBulb = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 8), materials.gildedAccent);
   lanternBulb.position.set(0.15, -0.14, 0);
   lanternPivot.add(lanternBulb);
-  const carriageLight = new THREE.PointLight(0xffb703, 1.85, 14.0);
+  const carriageLight = new THREE.PointLight(0xffb703, 2.35, 16.5);
   carriageLight.position.set(0.15, -0.14, 0);
   lanternPivot.add(carriageLight);
+  // Soft forward volumetric amber headlamp cone reusing trainBeamMat (0 new shaders)
+  const carriageBeamGeo = new THREE.ConeGeometry(1.15, 4.8, 14, 1, true);
+  carriageBeamGeo.translate(0, -2.4, 0);
+  carriageBeamGeo.rotateX(-Math.PI / 2);
+  const carriageBeamMesh = new THREE.Mesh(carriageBeamGeo, trainBeamMat);
+  carriageBeamMesh.name = 'CarriageLanternBeam';
+  carriageBeamMesh.position.set(0.15, -0.14, 0.18);
+  lanternPivot.add(carriageBeamMesh);
   carriageGroup.add(lanternPivot);
   townRoot.add(carriageGroup);
 
@@ -3273,6 +3813,62 @@ export function buildStarryNightTown(
   chimneySmokePoints.name = 'VillageChimneySmoke';
   chimneySmokePoints.frustumCulled = false;
   townRoot.add(chimneySmokePoints);
+
+  // =========================================================================
+  // 13c. Moored Wooden Rowboat & Night Birds Silhouette Flock
+  // =========================================================================
+  const rowboatGroup = new THREE.Group();
+  rowboatGroup.name = 'MooredRowboat';
+  rowboatGroup.position.set(jettyStreamX - 0.55, jettyWaterY + 0.08, jettyZ);
+  rowboatGroup.rotation.y = 0.14;
+  {
+    const hull = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.34, 2.35), materials.timberTrim);
+    hull.position.y = 0.04;
+    rowboatGroup.add(hull);
+    const bow = new THREE.Mesh(new THREE.ConeGeometry(0.48, 0.85, 4), materials.timberTrim);
+    bow.rotation.set(Math.PI / 2, Math.PI / 4, 0);
+    bow.position.set(0, 0.08, 1.52);
+    rowboatGroup.add(bow);
+    const thwart = new THREE.Mesh(new THREE.BoxGeometry(0.90, 0.06, 0.24), materials.ochreWall);
+    thwart.position.set(0, 0.22, 0.1);
+    rowboatGroup.add(thwart);
+    const oar = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 2.1), materials.ochreWall);
+    oar.position.set(0.32, 0.26, 0.15);
+    oar.rotation.y = 0.12;
+    rowboatGroup.add(oar);
+    // Warm amber bow lantern bobbing with the moored rowboat
+    const bowPost = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.035, 0.42, 8), materials.timberTrim);
+    bowPost.position.set(0, 0.34, 1.18);
+    rowboatGroup.add(bowPost);
+    const bowLantern = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), materials.gildedAccent);
+    bowLantern.position.set(0, 0.58, 1.18);
+    rowboatGroup.add(bowLantern);
+  }
+  townRoot.add(rowboatGroup);
+
+  const birdMat = new THREE.MeshBasicMaterial({ color: 0x0d1838, side: THREE.DoubleSide });
+  extraMaterials.push(birdMat);
+  const nightBirdsGroup = new THREE.Group();
+  nightBirdsGroup.name = 'NightBirdsFlock';
+  const birdWings: Array<{ group: THREE.Group; left: THREE.Mesh; right: THREE.Mesh; phase: number; offset: [number, number, number] }> = [];
+  const wingGeo = new THREE.PlaneGeometry(0.85, 0.26);
+  wingGeo.translate(0.42, 0, 0);
+
+  for (let b = 0; b < 6; b++) {
+    const bg = new THREE.Group();
+    const leftW = new THREE.Mesh(wingGeo, birdMat);
+    leftW.rotation.y = Math.PI;
+    const rightW = new THREE.Mesh(wingGeo, birdMat);
+    bg.add(leftW, rightW);
+    const offset: [number, number, number] = [
+      (b - 2.5) * 3.4,
+      (b % 3) * 1.4,
+      Math.abs(b - 2.5) * 2.2
+    ];
+    nightBirdsGroup.add(bg);
+    birdWings.push({ group: bg, left: leftW, right: rightW, phase: b * 0.9, offset });
+  }
+  townRoot.add(nightBirdsGroup);
 
   scene.add(townRoot);
 
@@ -3379,6 +3975,28 @@ export function buildStarryNightTown(
 
     // 3. Spin Old Provençal Windmill sails smoothly & flicker town warm lights subtly
     moulinRotorGroup.rotation.z = -elapsedTime * 0.42;
+    rowboatGroup.position.y = jettyWaterY + 0.08 + Math.sin(elapsedTime * 1.8) * 0.04;
+    rowboatGroup.rotation.z = Math.sin(elapsedTime * 1.4) * 0.045;
+    rowboatGroup.rotation.x = Math.cos(elapsedTime * 1.1) * 0.025;
+
+    // 4. Glide Night Birds silhouette flock slowly across the moonlit upper valley
+    const birdOrbit = elapsedTime * 0.085;
+    const flockCenterX = 14.0 + Math.cos(birdOrbit) * 34.0;
+    const flockCenterZ = -68.0 + Math.sin(birdOrbit) * 24.0;
+    const flockCenterY = 39.0 + Math.sin(elapsedTime * 0.32) * 2.5;
+    const flockYaw = -birdOrbit;
+    for (const bw of birdWings) {
+      const flap = Math.sin(elapsedTime * 5.2 + bw.phase) * 0.42;
+      bw.left.rotation.z = -flap;
+      bw.right.rotation.z = flap;
+      bw.group.position.set(
+        flockCenterX + bw.offset[0],
+        flockCenterY + bw.offset[1] + Math.sin(elapsedTime * 1.5 + bw.phase) * 0.35,
+        flockCenterZ + bw.offset[2]
+      );
+      bw.group.rotation.y = flockYaw;
+    }
+
     for (let i = 0; i < flickerLights.length; i++) {
       const fl = flickerLights[i];
       const f = 1.0 + 0.09 * Math.sin(elapsedTime * 4.5 + fl.phase) + 0.04 * Math.cos(elapsedTime * 9.8 + i);

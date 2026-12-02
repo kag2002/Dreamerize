@@ -877,10 +877,10 @@ function buildTrangAnGoldenRiceKarst(
   mossMesh.receiveShadow = true;
   group.add(mossMesh);
 
-  // 2. Backlit Ripening Golden Rice Clumps (2,400 instances, 10 tris/clump optimized) with drooping grain panicle
+  // 2. Backlit Ripening Golden Rice Clumps (2,400 instances, 8 tris/clump optimized) with drooping grain panicle
   const stalkParts: THREE.BufferGeometry[] = [];
-  for (let b = 0; b < 4; b++) {
-    const blade = new THREE.PlaneGeometry(0.14, 0.92, 1, 1);
+  for (let b = 0; b < 3; b++) {
+    const blade = new THREE.PlaneGeometry(0.15, 0.92, 1, 1);
     const bp = blade.attributes.position;
     for (let v = 0; v < bp.count; v++) {
       const yv = bp.getY(v) + 0.46;
@@ -890,7 +890,7 @@ function buildTrangAnGoldenRiceKarst(
       bp.setZ(v, t * t * 0.28);
     }
     blade.computeVertexNormals();
-    blade.rotateY((b / 4) * Math.PI * 2 + 0.25);
+    blade.rotateY((b / 3) * Math.PI * 2 + 0.25);
     stalkParts.push(blade);
   }
   const trPanicle = new THREE.PlaneGeometry(0.10, 0.36, 1, 1);
@@ -1168,7 +1168,10 @@ function buildHoiAnLanternUpgrades(
     const px = cx - 15.5;
     const py = ctx.getHeight(px, pz);
     for (const [ox, oz] of [[-2.4, -1.6], [2.4, -1.6], [-2.4, 1.6], [2.4, 1.6]]) {
-      addCylPart(colParts, 0.20, 0.22, 6.8, 10, px + ox, py + 3.4, pz + oz);
+      addCylPart(colParts, 0.20, 0.22, 6.8, 8, px + ox, py + 3.4, pz + oz);
+      // Carved stone/gold column plinth collars & hanging under-eave lanterns
+      addBoxPart(goldParts, 0.56, 0.42, 0.56, px + ox, py + 0.21, pz + oz);
+      addCylPart(goldParts, 0.20, 0.20, 0.42, 6, px + ox * 0.85, py + 3.15, pz + oz * 1.12);
     }
     const r1 = createVietnameseCurvedRoofGeometry(6.4, 4.6, 3.2, 2.0, 2.0, 0.65);
     r1.translate(px, py + 3.9, pz);
@@ -1176,17 +1179,31 @@ function buildHoiAnLanternUpgrades(
     const r2 = createVietnameseCurvedRoofGeometry(5.2, 3.6, 1.4, 0.7, 2.1, 0.78);
     r2.translate(px, py + 6.7, pz);
     roofParts.push(r2);
-    addBoxPart(goldParts, 3.4, 0.32, 0.22, px, py + 3.7, pz + 1.6);
+    // Ornamental golden ridge beam, dragon-scroll end finials & ceremonial lintel plaque
+    addBoxPart(goldParts, 3.4, 0.36, 0.24, px, py + 3.7, pz + 1.6);
+    addBoxPart(goldParts, 1.95, 0.22, 0.24, px, py + 8.85, pz);
+    for (const sx of [-1.05, 1.05]) {
+      const fin = new THREE.ConeGeometry(0.18, 0.62, 4);
+      fin.rotateZ(-sx * 0.35);
+      fin.translate(px + sx, py + 9.15, pz);
+      goldParts.push(fin);
+    }
   }
   // Stacked red/gold ceremonial lantern tower positioned cleanly on East embankment promenade (OUTSIDE river channel!)
   const towerX = cx + 12.2;
   const towerZ = cz + 28.0;
   const towerY = ctx.getHeight(towerX, towerZ);
+  // Stepped octagonal pedestal base + glowing crown finial
+  addCylPart(colParts, 1.45, 1.68, 0.58, 8, towerX, towerY + 0.29, towerZ);
+  addCylPart(goldParts, 1.22, 1.32, 0.24, 8, towerX, towerY + 0.68, towerZ);
   for (let tier = 0; tier < 6; tier++) {
     const rad = 0.82 - tier * 0.08;
-    addCylPart(colParts, rad * 0.92, rad, 0.85, 12, towerX, towerY + 0.9 + tier * 0.95, towerZ);
-    addCylPart(goldParts, rad * 1.05, rad * 1.05, 0.12, 12, towerX, towerY + 1.35 + tier * 0.95, towerZ);
+    addCylPart(colParts, rad * 0.92, rad, 0.85, 8, towerX, towerY + 0.9 + tier * 0.95, towerZ);
+    addCylPart(goldParts, rad * 1.05, rad * 1.05, 0.12, 8, towerX, towerY + 1.35 + tier * 0.95, towerZ);
   }
+  const crownSpire = new THREE.ConeGeometry(0.32, 1.15, 6);
+  crownSpire.translate(towerX, towerY + 6.95, towerZ);
+  goldParts.push(crownSpire);
 
   gatesGroup.add(new THREE.Mesh(mergeNormalized(colParts), ctx.materials.crimsonLacquer));
   gatesGroup.add(new THREE.Mesh(mergeNormalized(roofParts), ctx.materials.terracottaRoof));
@@ -1652,16 +1669,74 @@ function buildNorthernBanyanVillage(ctx: VietnamBuilderContext): THREE.MeshStand
   const houseRoofParts: THREE.BufferGeometry[] = [];
   const warmWinParts: THREE.BufferGeometry[] = [];
 
-  for (const side of [-1.6, 1.6]) {
-    addBoxPart(gateBodyParts, 0.85, 3.4, 0.85, cx + side, by + 1.7, cz + 8);
+  // Authentic Đường Lâm Village Gate (*Cổng Làng Cổ Mông Phụ*): arched laterite piers, 2-tier curved tiled roof,
+  // flanking stone trụ biểu bollards with lotus finials, twin hanging lanterns & inscribed village plaque
+  for (const side of [-1.75, 1.75]) {
+    addBoxPart(gateBodyParts, 1.05, 3.65, 1.05, cx + side, by + 1.82, cz + 8);
+    addBoxPart(gateBodyParts, 1.25, 0.36, 1.25, cx + side, by + 0.18, cz + 8);
+    // Flanking stone guard bollards (*trụ biểu*) with lotus finials
+    addBoxPart(gateBodyParts, 0.56, 2.35, 0.56, cx + side * 2.05, by + 1.18, cz + 8.35);
+    const finial = new THREE.ConeGeometry(0.28, 0.46, 4);
+    finial.rotateY(Math.PI * 0.25);
+    finial.translate(cx + side * 2.05, by + 2.58, cz + 8.35);
+    gateBodyParts.push(finial);
+    // Hanging glowing village gate lantern
+    const lantern = new THREE.CylinderGeometry(0.18, 0.18, 0.42, 6);
+    lantern.translate(cx + side * 0.88, by + 2.68, cz + 8.48);
+    warmWinParts.push(lantern);
   }
-  addBoxPart(gateBodyParts, 4.1, 0.65, 0.9, cx, by + 3.2, cz + 8);
-  const gRoof = createGableRoofGeometry(5.2, 2.4, 1.35, 0.14, 'x');
-  gRoof.translate(cx, by + 3.45, cz + 8);
-  houseRoofParts.push(gRoof);
+  addBoxPart(gateBodyParts, 4.55, 0.78, 1.08, cx, by + 3.42, cz + 8);
+  const gRoofLower = createVietnameseCurvedRoofGeometry(6.1, 2.9, 3.4, 0.7, 1.45, 0.36, 5, 4);
+  gRoofLower.translate(cx, by + 3.72, cz + 8);
+  houseRoofParts.push(gRoofLower);
+  addBoxPart(gateBodyParts, 2.55, 0.75, 1.25, cx, by + 5.15, cz + 8);
+  const gRoofUpper = createVietnameseCurvedRoofGeometry(3.8, 2.1, 1.9, 0.5, 1.05, 0.28, 4, 3);
+  gRoofUpper.translate(cx, by + 5.45, cz + 8);
+  houseRoofParts.push(gRoofUpper);
+
+  const villageGatePlaque = createSignagePlaqueMesh(
+    {
+      text: 'MÔNG PHỤ CỔ THÔN',
+      style: 'stone',
+      bgColor: '#5c3c2a',
+      textColor: '#f3d98b',
+      borderColor: '#c48d46',
+      width: 2.35,
+      height: 0.52,
+      depth: 0.10
+    },
+    ctx
+  );
+  villageGatePlaque.position.set(cx, by + 3.48, cz + 8.58);
+  gateGroup.add(villageGatePlaque);
+
+  // Ancient Village Well (*Giếng Làng Cổ*) beside the village gate at (cx + 5.2, cz + 6.4)
+  const wellX = cx + 5.2;
+  const wellZ = cz + 6.4;
+  const wellY = ctx.getHeight(wellX, wellZ);
+  const wellApron = new THREE.CylinderGeometry(2.35, 2.55, 0.24, 10);
+  wellApron.translate(wellX, wellY + 0.12, wellZ);
+  const wellCurb = new THREE.CylinderGeometry(1.22, 1.32, 0.86, 10, 1, true);
+  wellCurb.translate(wellX, wellY + 0.65, wellZ);
+  const wellRim = new THREE.TorusGeometry(1.22, 0.14, 5, 10);
+  wellRim.rotateX(Math.PI * 0.5);
+  wellRim.translate(wellX, wellY + 1.06, wellZ);
+  gateBodyParts.push(wellApron, wellCurb, wellRim);
 
   // FIX HV03-4: Upgrade 3 Core LangCoVillageGate ancient laterite houses with recessed 3-bay timber verandas, 4 wooden porch columns & wooden cửa bức bàn panels!
   const porchWoodParts: THREE.BufferGeometry[] = [];
+  // Village well timber winch frame & hanging bucket
+  for (const wxOff of [-1.25, 1.25]) {
+    const wPost = new THREE.CylinderGeometry(0.08, 0.10, 2.35, 5);
+    wPost.translate(wellX + wxOff, wellY + 1.35, wellZ);
+    porchWoodParts.push(wPost);
+  }
+  const wBar = new THREE.CylinderGeometry(0.065, 0.065, 2.7, 5);
+  wBar.rotateZ(Math.PI * 0.5);
+  wBar.translate(wellX, wellY + 2.38, wellZ);
+  const wBucket = new THREE.CylinderGeometry(0.18, 0.14, 0.34, 6);
+  wBucket.translate(wellX + 0.25, wellY + 1.55, wellZ);
+  porchWoodParts.push(wBar, wBucket);
   for (const [hx, hz, ry] of [[cx - 9.5, cz - 7, 0.35], [cx + 9.5, cz - 8, -0.35], [cx - 11.5, cz + 4, 1.2]] as Array<[number, number, number]>) {
     const hgy = ctx.getHeight(hx, hz);
     const body = new THREE.BoxGeometry(6.4, 2.8, 3.2);
@@ -1778,6 +1853,38 @@ function buildFestivalArtAndBrocade(
   };
   ctx.extraMaterials.push(lacquerPeakMat);
   lacGroup.add(new THREE.Mesh(mergeNormalized(peakParts), lacquerPeakMat));
+
+  // Round 3 Focal Upgrade: Terraced Crimson-Lacquer Viewing Promenade, Twin Stepped Bridges & Golden Lantern Pedestals framing LacquerKarstGarden
+  const lacPromWood: THREE.BufferGeometry[] = [];
+  const lacPromGold: THREE.BufferGeometry[] = [];
+  const lacPromStone: THREE.BufferGeometry[] = [];
+  const lacBaseY = Math.max(ctx.getHeight(335, 42), VIETNAM_WATER_LEVEL + 0.6);
+  // Grounded stone retaining terrace skirt plunging -2.4m into slope so zero terrain seam leaks
+  addBoxPart(lacPromStone, 34.0, 2.8, 7.6, 335, lacBaseY - 1.2, 42.0);
+  addBoxPart(lacPromWood, 33.2, 0.24, 6.8, 335, lacBaseY + 0.28, 42.0);
+  // Ceremonial crimson-gold balustrades & 6 golden lotus lantern bollards along the viewing deck
+  for (let lb = 0; lb < 6; lb++) {
+    const lx = 320.0 + lb * 6.0;
+    addBoxPart(lacPromStone, 0.65, 1.15, 0.65, lx, lacBaseY + 0.85, 38.8);
+    addBoxPart(lacPromGold, 0.42, 0.48, 0.42, lx, lacBaseY + 1.66, 38.8);
+    addBoxPart(lacPromStone, 0.65, 1.15, 0.65, lx, lacBaseY + 0.85, 45.2);
+  }
+  addBoxPart(lacPromGold, 30.8, 0.14, 0.16, 335, lacBaseY + 1.18, 38.8);
+  addBoxPart(lacPromGold, 30.8, 0.14, 0.16, 335, lacBaseY + 1.18, 45.2);
+  // Central Lacquer Viewing Gazebo (*Đình Sơn Mài*) overlooking the 7 karst peaks
+  for (const sx of [-2.4, 2.4]) {
+    for (const sz of [-2.0, 2.0]) {
+      addCylPart(lacPromWood, 0.14, 0.16, 3.6, 6, 335 + sx, lacBaseY + 2.1, 42.0 + sz);
+    }
+  }
+  const lacRoof = createVietnameseCurvedRoofGeometry(6.8, 5.8, 2.8, 1.4, 1.75, 0.36, 4, 3);
+  lacRoof.translate(335, lacBaseY + 3.9, 42.0);
+  lacPromGold.push(lacRoof);
+  lacGroup.add(
+    new THREE.Mesh(mergeNormalized(lacPromStone), ctx.materials.granite),
+    new THREE.Mesh(mergeNormalized(lacPromWood), ctx.materials.crimsonLacquer),
+    new THREE.Mesh(mergeNormalized(lacPromGold), ctx.materials.gold)
+  );
 
   const jadeCloudMat = new THREE.MeshStandardMaterial({
     color: '#5bbf6a',
@@ -2127,24 +2234,67 @@ function buildDongSonReplicaAndMekongGarden(ctx: VietnamBuilderContext): void {
   pavGroup.name = 'NipaThatchPavilion';
   const px = mx + 6;
   const pz = mz + 6;
-  const py = Math.max(ctx.getHeight(px, pz), VIETNAM_WATER_LEVEL + 0.2);
+  const py = Math.max(ctx.getHeight(px, pz), VIETNAM_WATER_LEVEL + 0.55);
   const pavPosts: THREE.BufferGeometry[] = [];
   const pavThatch: THREE.BufferGeometry[] = [];
+  const pavLanterns: THREE.BufferGeometry[] = [];
+  // Round 3 Seam & Focal Upgrade: Raised octagonal stilt deck with deep submerged pilings (sealing river/mudflat seam),
+  // bamboo perimeter railings, Mekong tea table & benches, timber jetty walkway & moored wooden sampan!
+  const deckGeo = new THREE.CylinderGeometry(4.35, 4.45, 0.28, 8);
+  deckGeo.translate(px, py + 0.05, pz);
+  pavPosts.push(deckGeo);
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2;
-    addCylPart(pavPosts, 0.10, 0.12, 3.0, 7, px + Math.cos(a) * 3.8, py + 1.5, pz + Math.sin(a) * 3.8);
+    const rx = px + Math.cos(a) * 3.8;
+    const rz = pz + Math.sin(a) * 3.8;
+    // Deep piling extending down to VIETNAM_WATER_LEVEL - 2.0 + upper pavilion column
+    addCylPart(pavPosts, 0.10, 0.14, 5.2, 6, rx, py + 0.5, rz);
+    // Bamboo railing post & hanging warm lantern on alternating columns
+    if (i % 2 === 0) {
+      addCylPart(pavLanterns, 0.15, 0.15, 0.34, 6, px + Math.cos(a) * 3.35, py + 2.55, pz + Math.sin(a) * 3.35);
+    }
   }
+  // Central bamboo tea table & 4 low benches inside pavilion
+  const teaTable = new THREE.CylinderGeometry(0.95, 0.85, 0.10, 8);
+  teaTable.translate(px, py + 0.88, pz);
+  pavPosts.push(teaTable);
+  addCylPart(pavPosts, 0.14, 0.22, 0.72, 6, px, py + 0.48, pz);
+  for (let b = 0; b < 4; b++) {
+    const ba = (b / 4) * Math.PI * 2 + 0.4;
+    addBoxPart(pavPosts, 1.35, 0.42, 0.45, px + Math.cos(ba) * 1.95, py + 0.38, pz + Math.sin(ba) * 1.95, 0, ba + Math.PI * 0.5);
+  }
+  // Riverside timber jetty extending +6.5m SE & moored Mekong sampan (*xuồng ba lá*)
+  addBoxPart(pavPosts, 1.9, 0.20, 6.8, px, py - 0.02, pz + 7.2);
+  for (const jz of [pz + 5.2, pz + 8.0, pz + 10.2]) {
+    for (const jx of [-0.75, 0.75]) {
+      addCylPart(pavPosts, 0.09, 0.11, 2.8, 5, px + jx, py - 1.35, jz);
+    }
+  }
+  const sampanHull = new THREE.BoxGeometry(1.35, 0.48, 5.2, 3, 1, 6);
+  const sp = sampanHull.attributes.position;
+  for (let vi = 0; vi < sp.count; vi++) {
+    const tz = sp.getZ(vi) / 2.6;
+    const pinch = Math.max(0.08, 1.0 - Math.pow(Math.abs(tz), 1.8));
+    sp.setX(vi, sp.getX(vi) * pinch);
+    sp.setY(vi, sp.getY(vi) + Math.pow(Math.abs(tz), 2.0) * 0.26);
+  }
+  sampanHull.computeVertexNormals();
+  sampanHull.rotateY(0.35);
+  sampanHull.translate(px + 2.4, VIETNAM_WATER_LEVEL + 0.18, pz + 9.4);
+  pavPosts.push(sampanHull);
+
   for (let r = 0; r < 14; r++) {
     const radOuter = 4.6 - r * 0.28;
     const radInner = Math.max(0.15, radOuter - 0.32);
     const ringY = py + 2.9 + r * 0.18;
-    const cone = new THREE.CylinderGeometry(radInner, radOuter, 0.22, 18, 1, true);
+    const cone = new THREE.CylinderGeometry(radInner, radOuter, 0.22, 14, 1, true);
     cone.translate(px, ringY, pz);
     pavThatch.push(cone);
   }
   const thatchMat = ctx.materials.thatchFiber ?? ctx.materials.darkWood;
   pavGroup.add(new THREE.Mesh(mergeNormalized(pavPosts), ctx.materials.darkWood));
   pavGroup.add(new THREE.Mesh(mergeNormalized(pavThatch), thatchMat));
+  pavGroup.add(new THREE.Mesh(mergeNormalized(pavLanterns), ctx.materials.lanternCore ?? ctx.materials.gold));
   ctx.scene.add(pavGroup);
 }
 
@@ -2506,13 +2656,60 @@ function buildDienBienAndBachDang(ctx: VietnamBuilderContext): THREE.MeshStandar
   ctx.extraMaterials.push(cragMat);
   dbGroup.add(new THREE.Mesh(mergeNormalized(cragParts), cragMat));
 
-  // 2 Timber log-crib command bunkers
+  // 2 Timber log-crib command bunkers + Round 2 Highland Observation Watchtower & Zig-Zag Trench Revetments
   for (const [bx, bz] of [[dbx - 7, dbz - 4], [dbx + 8, dbz - 6]]) {
     const by = ctx.getHeight(bx, bz);
     addBoxPart(timberParts, 5.2, 1.8, 3.8, bx, by + 0.9, bz);
     addBoxPart(timberParts, 5.8, 0.55, 4.4, bx, by + 2.05, bz);
   }
-  dbGroup.add(new THREE.Mesh(mergeNormalized(timberParts), ctx.materials.darkWood));
+  // Observation Watchtower behind central command bunker at (dbx + 1, dbz - 11)
+  const wtX = dbx + 1;
+  const wtZ = dbz - 11;
+  const wtY = ctx.getHeight(wtX, wtZ);
+  for (const sx of [-1.55, 1.55]) {
+    for (const sz of [-1.55, 1.55]) {
+      addCylPart(timberParts, 0.13, 0.17, 7.6, 5, wtX + sx, wtY + 3.8, wtZ + sz);
+    }
+  }
+  addBoxPart(timberParts, 3.8, 0.24, 3.8, wtX, wtY + 5.6, wtZ);
+  addBoxPart(timberParts, 4.2, 0.95, 0.16, wtX, wtY + 6.18, wtZ + 1.85);
+  addBoxPart(timberParts, 4.2, 0.95, 0.16, wtX, wtY + 6.18, wtZ - 1.85);
+  addBoxPart(timberParts, 4.6, 0.22, 4.6, wtX, wtY + 7.75, wtZ);
+  // Zig-zag timber-revetted communication trench walls & 2 dug-in field artillery emplacements
+  const artilleryStoneParts: THREE.BufferGeometry[] = [];
+  const artilleryBronzeParts: THREE.BufferGeometry[] = [];
+  for (const side of [-1, 1]) {
+    const gx = dbx + side * 16.5;
+    const gz = dbz + 2.5;
+    const gy = ctx.getHeight(gx, gz);
+    // Log-crib crescent revetment walls
+    addBoxPart(timberParts, 5.6, 1.55, 0.65, gx, gy + 0.78, gz + 2.4);
+    addBoxPart(timberParts, 0.65, 1.55, 4.2, gx - side * 2.5, gy + 0.78, gz + 0.4);
+    addBoxPart(timberParts, 0.65, 1.55, 4.2, gx + side * 2.5, gy + 0.78, gz + 0.4);
+    // Zig-zag connecting trench timber wall toward central bunkers
+    addBoxPart(timberParts, 7.2, 1.15, 0.32, dbx + side * 10.8, ctx.getHeight(dbx + side * 10.8, dbz - 1.0) + 0.58, dbz - 1.0, 0, side * 0.42);
+    // Field howitzer carriage, wheels, blast shield & elevated barrel
+    addBoxPart(artilleryStoneParts, 4.8, 0.32, 4.4, gx, gy + 0.16, gz);
+    addBoxPart(artilleryBronzeParts, 2.2, 1.45, 0.16, gx, gy + 1.15, gz + 0.9);
+    addCylPart(artilleryBronzeParts, 0.12, 0.18, 4.4, 6, gx, gy + 1.85, gz + 1.9, 1.18, 0);
+    for (const wx of [-1.05, 1.05]) {
+      addCylPart(artilleryBronzeParts, 0.56, 0.56, 0.20, 8, gx + wx, gy + 0.72, gz + 0.7, 0, Math.PI * 0.5);
+    }
+  }
+  // A1 Hill Victory Monument Obelisk (*Tượng Đài Chiến Thắng Điện Biên Phủ*) on central ridge at (dbx, dbz - 18)
+  const monX = dbx;
+  const monZ = dbz - 18;
+  const monY = ctx.getHeight(monX, monZ);
+  addBoxPart(artilleryStoneParts, 8.2, 2.4, 8.2, monX, monY + 0.8, monZ);
+  addBoxPart(artilleryStoneParts, 5.6, 1.4, 5.6, monX, monY + 2.7, monZ);
+  addBoxPart(artilleryStoneParts, 3.2, 1.2, 3.2, monX, monY + 4.0, monZ);
+  addCylPart(artilleryBronzeParts, 1.05, 1.55, 8.4, 6, monX, monY + 8.8, monZ);
+  addCylPart(artilleryBronzeParts, 0.10, 0.14, 6.2, 5, monX, monY + 15.8, monZ);
+  dbGroup.add(
+    new THREE.Mesh(mergeNormalized(timberParts), ctx.materials.darkWood),
+    new THREE.Mesh(mergeNormalized(artilleryStoneParts), ctx.materials.granite),
+    new THREE.Mesh(mergeNormalized(artilleryBronzeParts), ctx.materials.bronze)
+  );
 
   // FIX DBP-04: Rounded pillow-shaped burlap sandbags along core Điện Biên crescent parapet (replacing sharp bricks!)
   const bagGeo = new THREE.SphereGeometry(0.28, 5, 3);
@@ -2597,6 +2794,20 @@ function buildDienBienAndBachDang(ctx: VietnamBuilderContext): THREE.MeshStandar
     wHull.translate(0, 0.42 * scale, 0);
     hullParts.push(wHull);
     addBoxPart(hullParts, 5.2 * scale, 2.2 * scale, beam * 0.84, -hullLen * 0.28, 2.1 * scale, 0);
+    // Round 2 Focal Upgrade: Tiered Stern Command Tower & War Drum Platform on Flagship + Flanking War Shields
+    if (s === 0) {
+      addBoxPart(hullParts, 3.8 * scale, 1.85 * scale, beam * 0.72, -hullLen * 0.30, 4.05 * scale, 0);
+      const cmdRoof = createVietnameseCurvedRoofGeometry(4.8 * scale, beam * 0.92, 2.2 * scale, 0.6 * scale, 1.15 * scale, 0.26 * scale, 4, 3);
+      cmdRoof.translate(-hullLen * 0.30, 5.0 * scale, 0);
+      hullParts.push(cmdRoof);
+      // Iconic Bạch Đằng War Drum (*Trống Trận*) mounted on foredeck
+      addCylPart(hullParts, 0.62 * scale, 0.62 * scale, 1.15 * scale, 7, hullLen * 0.14, 2.25 * scale, 0, Math.PI * 0.5, 0);
+    }
+    for (const szSide of [-1, 1]) {
+      for (let sh = -2; sh <= 2; sh++) {
+        addBoxPart(hullParts, 0.72 * scale, 0.85 * scale, 0.12 * scale, sh * 2.2 * scale, 1.85 * scale, szSide * (beam * 0.44));
+      }
+    }
     // Curved dragon prow at bow (+X)
     const prowNeck = new THREE.CatmullRomCurve3([
       new THREE.Vector3(hullLen * 0.44, 1.1 * scale, 0),
@@ -2676,6 +2887,28 @@ function buildDienBienAndBachDang(ctx: VietnamBuilderContext): THREE.MeshStandar
   }
 
   // FIX BD-01: 140 Authentic Hand-Hewn Bạch Đằng Ironwood Stakes (*cọc gỗ lim đẽo vát nhọn 0.95m*, matte mud-stained bark, staggered zigzag heights & angles — ref 15!)
+  // Round 2 Focal Upgrade: Twin Bạch Đằng Estuary Timber Tide-Watchtowers (*Chòi Canh Thủy Triều*) flanking the ambush field
+  const bdWatchWood: THREE.BufferGeometry[] = [];
+  const bdWatchRoof: THREE.BufferGeometry[] = [];
+  for (const side of [-1, 1]) {
+    const tx = bdx + side * 62.0;
+    const tz = bdz + 18.0;
+    for (const sx of [-1.8, 1.8]) {
+      for (const sz of [-1.8, 1.8]) {
+        addCylPart(bdWatchWood, 0.16, 0.22, 11.5, 5, tx + sx, VIETNAM_WATER_LEVEL + 4.2, tz + sz);
+      }
+    }
+    addBoxPart(bdWatchWood, 4.6, 0.34, 4.6, tx, VIETNAM_WATER_LEVEL + 6.4, tz);
+    addBoxPart(bdWatchWood, 4.8, 0.92, 0.18, tx, VIETNAM_WATER_LEVEL + 7.02, tz + 2.2);
+    addBoxPart(bdWatchWood, 4.8, 0.92, 0.18, tx, VIETNAM_WATER_LEVEL + 7.02, tz - 2.2);
+    const twRoof = createVietnameseCurvedRoofGeometry(5.8, 5.8, 1.4, 1.4, 1.85, 0.36, 4, 3);
+    twRoof.translate(tx, VIETNAM_WATER_LEVEL + 9.95, tz);
+    bdWatchRoof.push(twRoof);
+  }
+  bdGroup.add(
+    new THREE.Mesh(mergeNormalized(bdWatchWood), ctx.materials.darkWood),
+    new THREE.Mesh(mergeNormalized(bdWatchRoof), ctx.materials.terracottaRoof)
+  );
   const logPart = new THREE.CylinderGeometry(0.145, 0.21, 3.6, 5, 1, true);
   const bevelTip = new THREE.ConeGeometry(0.145, 0.96, 5);
   // Asymmetrical hand-adzed spear bevel offset slightly off-center
@@ -2761,7 +2994,7 @@ function createTuongVanScrollGeometry(): THREE.BufferGeometry {
     [3.3, -0.25, 1.05, '#1b48b8']
   ];
   for (const [ox, oy, rad, colHex] of puffs) {
-    const puff = new THREE.SphereGeometry(rad, 7, 5);
+    const puff = new THREE.SphereGeometry(rad, 5, 4);
     puff.scale(1.45, 0.50, 0.38);
     puff.translate(ox, oy, 0);
     parts.push(paintGeometryVertexColor(puff, colHex));
@@ -2772,10 +3005,10 @@ function createTuongVanScrollGeometry(): THREE.BufferGeometry {
     [0.55, 0.92, 0.88, -0.2],
     [3.85, -0.35, 0.62, 2.4]
   ] as Array<[number, number, number, number]>) {
-    const spiralOuter = new THREE.TorusGeometry(sr, 0.14, 4, 9, Math.PI * 1.45);
+    const spiralOuter = new THREE.TorusGeometry(sr, 0.14, 3, 6, Math.PI * 1.45);
     spiralOuter.rotateZ(rot);
     spiralOuter.translate(sx, sy, 0.22);
-    const spiralInner = new THREE.TorusGeometry(sr * 0.52, 0.10, 4, 7, Math.PI * 1.35);
+    const spiralInner = new THREE.TorusGeometry(sr * 0.52, 0.10, 3, 5, Math.PI * 1.35);
     spiralInner.rotateZ(rot + 1.1);
     spiralInner.translate(sx, sy, 0.24);
     parts.push(
@@ -2788,7 +3021,7 @@ function createTuongVanScrollGeometry(): THREE.BufferGeometry {
     new THREE.Vector3(-4.8, -0.15, 0),
     new THREE.Vector3(-5.8, -0.52, 0)
   ]);
-  parts.push(paintGeometryVertexColor(new THREE.TubeGeometry(tailCurve, 5, 0.18, 4, false), '#ff6822'));
+  parts.push(paintGeometryVertexColor(new THREE.TubeGeometry(tailCurve, 4, 0.18, 3, false), '#ff6822'));
   return mergeNormalized(parts);
 }
 
@@ -2974,11 +3207,11 @@ function buildTamCocMacroValley(
 
   // 2. 3,400 Backlit Golden Rice Clumps - Lush Golden Clumps with 3 Arching Blades + 1 Drooping Grain Panicle & Botanical Vertex Gradient
   const bladeParts: THREE.BufferGeometry[] = [];
-  // 3 arching tapered rice blades arranged in a natural spreading clump (8 tris/clump budget-balanced)
-  for (let b = 0; b < 3; b++) {
-    const blade = new THREE.PlaneGeometry(0.24, 0.94, 1, 1);
+  // 2 arching tapered rice blades arranged in a natural spreading clump (6 tris/clump budget-balanced)
+  for (let b = 0; b < 2; b++) {
+    const blade = new THREE.PlaneGeometry(0.26, 0.94, 1, 1);
     const bp = blade.attributes.position;
-    const ang = (b / 3) * Math.PI * 2 + (b % 2) * 0.25;
+    const ang = (b / 2) * Math.PI + (b % 2) * 0.35;
     for (let v = 0; v < bp.count; v++) {
       const yv = bp.getY(v) + 0.47;
       const t = clamp01(yv / 0.94);
@@ -5065,13 +5298,13 @@ function buildHoiAnGrandLanternQuarterMacro(
   const silkMat = createHoiAnMacroSilkMat(uTimeObj);
   ctx.extraMaterials.push(silkMat);
 
-  // Street lantern shell optimized to 40 tris/instance (saves ~47k tris across canopy + lantern tower!)
-  const shellMain = createRibbedLanternShellGeometry(0.28, 0.48, 5, 2);
-  const topCap = new THREE.CylinderGeometry(0.11, 0.12, 0.07, 4, 1, true);
+  // Street lantern shell optimized to 26 tris/instance (saves ~55k tris across canopy + lantern tower!)
+  const shellMain = createRibbedLanternShellGeometry(0.28, 0.48, 4, 2);
+  const topCap = new THREE.CylinderGeometry(0.11, 0.12, 0.07, 3, 1, true);
   topCap.translate(0, 0.27, 0);
-  const botCap = new THREE.CylinderGeometry(0.10, 0.08, 0.06, 4, 1, true);
+  const botCap = new THREE.CylinderGeometry(0.10, 0.08, 0.06, 3, 1, true);
   botCap.translate(0, -0.26, 0);
-  const tassel = new THREE.ConeGeometry(0.055, 0.26, 4, 1, true);
+  const tassel = new THREE.ConeGeometry(0.055, 0.26, 3, 1, true);
   tassel.translate(0, -0.42, 0);
   const lanternGeo = mergeNormalized([shellMain, topCap, botCap, tassel]);
 
@@ -8747,13 +8980,13 @@ function buildDaiLienHoaLotusSanctuaryMacro(ctx: VietnamBuilderContext): {
   }
   tvInst.instanceMatrix.needsUpdate = true;
 
-  // 4. 600 Living Sacred Lotus Flowers (48 tris/flower optimized) + 720 Floating & Raised Lotus Pads (7-seg optimized)
+  // 4. 600 Living Sacred Lotus Flowers (36 tris/flower optimized) + 720 Floating & Raised Lotus Pads (7-seg optimized)
   const rand = mulberry32(55055);
   const instPetalParts: THREE.BufferGeometry[] = [];
   const fScale = 2.2;
-  for (let i = 0; i < 5; i++) {
-    const ang = (i / 5) * Math.PI * 2;
-    const petal = new THREE.ConeGeometry(0.076 * fScale, 0.22 * fScale, 3);
+  for (let i = 0; i < 4; i++) {
+    const ang = (i / 4) * Math.PI * 2;
+    const petal = new THREE.ConeGeometry(0.082 * fScale, 0.22 * fScale, 3);
     petal.scale(0.88, 1.0, 0.44);
     petal.translate(0, 0.068 * fScale, 0);
     petal.rotateX(0.86);
@@ -8761,9 +8994,9 @@ function buildDaiLienHoaLotusSanctuaryMacro(ctx: VietnamBuilderContext): {
     petal.translate(0, 0.4, 0);
     instPetalParts.push(petal);
   }
-  for (let i = 0; i < 3; i++) {
-    const ang = 0.35 + (i / 3) * Math.PI * 2;
-    const petal = new THREE.ConeGeometry(0.060 * fScale, 0.18 * fScale, 3);
+  for (let i = 0; i < 2; i++) {
+    const ang = 0.45 + (i / 2) * Math.PI * 2;
+    const petal = new THREE.ConeGeometry(0.064 * fScale, 0.18 * fScale, 3);
     petal.scale(0.84, 1.0, 0.44);
     petal.translate(0, 0.056 * fScale, 0);
     petal.rotateX(0.42);
@@ -11786,28 +12019,28 @@ function buildLongVanLacquerValleyMacro(
   });
   ctx.extraMaterials.push(lacquerPeakMat, jadeMat);
 
-  // 3. 48 Floating Kinh Bắc Nón Quai Thao Lantern Hats — FLAT drum crown, 24 glowing radial bamboo ribs & flowing 3.2m crimson silk ribbons (ref 07 — HV04-2!)
+  // 3. 48 Floating Kinh Bắc Nón Quai Thao Lantern Hats — FLAT drum crown, 16 glowing radial bamboo ribs & flowing 3.2m crimson silk ribbons (ref 07 — HV04-2!)
   const hatParts: THREE.BufferGeometry[] = [];
-  const hatTop = new THREE.CylinderGeometry(0.84, 0.88, 0.10, 10);
-  const hatFlatCrown = new THREE.CylinderGeometry(0.32, 0.34, 0.06, 8);
+  const hatTop = new THREE.CylinderGeometry(0.84, 0.88, 0.10, 7);
+  const hatFlatCrown = new THREE.CylinderGeometry(0.32, 0.34, 0.06, 6);
   hatFlatCrown.translate(0, 0.08, 0);
-  const hatRim = new THREE.CylinderGeometry(0.88, 0.84, 0.20, 10, 1, true);
+  const hatRim = new THREE.CylinderGeometry(0.88, 0.84, 0.20, 7, 1, true);
   hatRim.translate(0, -0.10, 0);
   hatParts.push(
     paintGeometryVertexColor(hatTop, '#f2d99b'),
     paintGeometryVertexColor(hatFlatCrown, '#e8c474'),
     paintGeometryVertexColor(hatRim, '#d9b568')
   );
-  // 24 Dense glowing radial bamboo ribs beneath brim (12 full-diameter spokes)
-  for (let rb = 0; rb < 12; rb++) {
-    const a = (rb / 12) * Math.PI;
-    const rib = new THREE.BoxGeometry(0.024, 0.022, 1.72);
+  // 16 glowing radial bamboo ribs beneath brim (8 full-diameter spokes)
+  for (let rb = 0; rb < 8; rb++) {
+    const a = (rb / 8) * Math.PI;
+    const rib = new THREE.BoxGeometry(0.026, 0.022, 1.72);
     rib.rotateY(a);
     rib.translate(0, -0.06, 0);
     hatParts.push(paintGeometryVertexColor(rib, '#f7d88a'));
   }
   // Curved red silk chin-sling + long 3.2m flowing twin crimson silk ribbons (*quai thao dải lụa đỏ*)
-  const slingLoop = new THREE.TorusGeometry(0.52, 0.036, 4, 10, Math.PI);
+  const slingLoop = new THREE.TorusGeometry(0.52, 0.036, 3, 7, Math.PI);
   slingLoop.rotateZ(Math.PI);
   slingLoop.translate(0, -0.10, 0);
   hatParts.push(paintGeometryVertexColor(slingLoop, '#e01828'));
@@ -11818,10 +12051,10 @@ function buildLongVanLacquerValleyMacro(
       new THREE.Vector3(side * 0.40, -2.05, -0.16),
       new THREE.Vector3(side * 0.56, -3.20, 0.14)
     ]);
-    const ribTube = new THREE.TubeGeometry(ribCurve, 7, 0.056, 4, false);
+    const ribTube = new THREE.TubeGeometry(ribCurve, 5, 0.056, 3, false);
     ribTube.scale(1.0, 1.0, 0.28);
     hatParts.push(paintGeometryVertexColor(ribTube, '#e01828'));
-    const knot = new THREE.SphereGeometry(0.08, 5, 4);
+    const knot = new THREE.SphereGeometry(0.08, 4, 3);
     knot.translate(side * 0.50, -0.12, 0);
     hatParts.push(paintGeometryVertexColor(knot, '#f0b840'));
   }

@@ -10,6 +10,7 @@ export interface StarHaloUniforms {
   uCoreSigma: { value: number };
   uHaloSigma: { value: number };
   uWaveFreq: { value: number };
+  uPhaseOffset: { value: number };
   uCoreColor: { value: THREE.Color };
   uHaloColor: { value: THREE.Color };
   uCoronaColor: { value: THREE.Color };
@@ -33,6 +34,7 @@ export const starHaloFragmentShader = /* glsl */ `
   uniform float uCoreSigma;
   uniform float uHaloSigma;
   uniform float uWaveFreq;
+  uniform float uPhaseOffset;
   uniform vec3 uCoreColor;
   uniform vec3 uHaloColor;
   uniform vec3 uCoronaColor;
@@ -53,20 +55,27 @@ export const starHaloFragmentShader = /* glsl */ `
     float safeCoreSigma = max(uCoreSigma * (1.0 + (pulseMod - 1.0) * 0.14), 0.02);
     float safeHaloSigma = max(uHaloSigma * (1.0 + (pulseMod - 1.0) * 0.18), 0.05);
 
-    // Radial exponential core + pulsating cosine wave equation
-    // I(r, t) = I_core * exp(-r^2 / sigma_core^2) + I_halo * cos^2(k_r * r - omega * t) * exp(-r / sigma_halo)
+    // Radial exponential core + pulsating Van Gogh impasto brushstroke halo rings
+    // I(r, t) = I_core * exp(-r^2 / sigma_core^2) + I_halo * cos^2(k_r * r - omega * t) * brushDash * exp(-r / sigma_halo)
     float core = exp(-(r * r) / (safeCoreSigma * safeCoreSigma));
 
-    float waveArg = uWaveFreq * r - uPulseSpeed * uTime;
-    float haloCos = cos(waveArg);
-    float halo = (haloCos * haloCos) * exp(-r / safeHaloSigma) * pulseMod;
+    float theta = atan(u.y, u.x);
+    float ringIdx = floor(r * 6.5);
+    float spinDir = mod(ringIdx, 2.0) < 0.5 ? 1.0 : -1.0;
+    float dashAngle = theta * (5.0 + ringIdx * 2.0) + uPhaseOffset * 1.7 + uTime * uPulseSpeed * 0.24 * spinDir;
+    float brushDash = 0.54 + 0.46 * smoothstep(-0.32, 0.76, sin(dashAngle) * 0.7 + cos(dashAngle * 0.5 + r * 11.0) * 0.3);
 
-    // Soft celestial teal corona at the outer boundary
-    float corona = exp(-r / (safeHaloSigma * 1.6)) * smoothstep(0.15, 0.65, r) * trebleMod;
+    float waveArg = uWaveFreq * r - uPulseSpeed * uTime + uPhaseOffset;
+    float haloCos = cos(waveArg);
+    float halo = (haloCos * haloCos) * brushDash * exp(-r / safeHaloSigma) * pulseMod;
+
+    // Soft celestial teal-cerulean impasto corona at the outer boundary
+    float coronaDash = 0.65 + 0.35 * sin(theta * 9.0 - uTime * uPulseSpeed * 0.18 + uPhaseOffset);
+    float corona = exp(-r / (safeHaloSigma * 1.65)) * smoothstep(0.15, 0.65, r) * coronaDash * trebleMod;
 
     // Van Gogh signature multi-layer color blending
-    vec3 color = uCoreColor * core * 1.45 * trebleMod + uHaloColor * halo * 1.25 + uCoronaColor * corona * 0.55;
-    float alpha = clamp(core * 1.4 + halo * 1.1 + corona * 0.4, 0.0, 1.0) * uIntensity;
+    vec3 color = uCoreColor * core * 1.50 * trebleMod + uHaloColor * halo * 1.32 + uCoronaColor * corona * 0.60;
+    float alpha = clamp(core * 1.4 + halo * 1.15 + corona * 0.42, 0.0, 1.0) * uIntensity;
 
     // Edge falloff to prevent harsh quad borders
     float edgeFade = smoothstep(1.0, 0.75, r);
@@ -86,6 +95,7 @@ export function createStarHaloMaterial(customUniforms?: Partial<{
   coreSigma: number;
   haloSigma: number;
   waveFreq: number;
+  phaseOffset: number;
   coreColor: string | THREE.Color;
   haloColor: string | THREE.Color;
   coronaColor: string | THREE.Color;
@@ -99,6 +109,7 @@ export function createStarHaloMaterial(customUniforms?: Partial<{
     uCoreSigma: { value: customUniforms?.coreSigma ?? 0.12 },
     uHaloSigma: { value: customUniforms?.haloSigma ?? 0.38 },
     uWaveFreq: { value: customUniforms?.waveFreq ?? 16.0 },
+    uPhaseOffset: { value: customUniforms?.phaseOffset ?? 0.0 },
     uCoreColor: {
       value: customUniforms?.coreColor instanceof THREE.Color
         ? customUniforms.coreColor

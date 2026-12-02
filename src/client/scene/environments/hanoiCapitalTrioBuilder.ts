@@ -2956,6 +2956,35 @@ function buildHanoiOperaLongBienComplex(
     const w24Rt = (w24Rung + 0.5) / 5;
     sandPb.box(0.06, 0.05, 0.54, w24HutX - 2.10 + w24Rt * 0.74, sandbarY + w24Rt * (w24HutDeckY - sandbarY), w24HutZ);
   }
+  // Round 5 Focal Upgrade: Opera Square Colonial Tiered Fountain Centerpiece + 6 Parisian Streetlamps + Red River Barge Mooring Pier
+  const fqX = 964.0;
+  const fqZ = -240.0;
+  const fqY = ctx.getHeight(fqX, fqZ);
+  granitePb.cyl(5.2, 5.6, 0.72, 10, fqX, fqY + 0.36, fqZ);
+  whitePb.cyl(3.8, 4.1, 0.45, 10, fqX, fqY + 0.92, fqZ);
+  granitePb.cyl(1.35, 1.65, 1.85, 8, fqX, fqY + 1.85, fqZ);
+  whitePb.cyl(2.15, 1.45, 0.36, 8, fqX, fqY + 2.88, fqZ);
+  goldPb.cyl(0.42, 0.65, 1.45, 6, fqX, fqY + 3.65, fqZ);
+  goldPb.sphere(0.36, 6, 4, fqX, fqY + 4.52, fqZ);
+  // 6 Parisian-style colonial streetlamp standards framing Cách Mạng Tháng Tám Square
+  for (let sl = 0; sl < 6; sl++) {
+    const a = (sl / 6) * Math.PI * 2 + 0.25;
+    const lx = fqX + Math.cos(a) * 11.5;
+    const lz = fqZ + Math.sin(a) * 11.5;
+    const ly = ctx.getHeight(lx, lz);
+    granitePb.cyl(0.28, 0.36, 0.65, 6, lx, ly + 0.32, lz);
+    darkRoofPb.cyl(0.08, 0.12, 4.2, 5, lx, ly + 2.65, lz);
+    glowPb.sphere(0.24, 6, 4, lx, ly + 4.92, lz);
+  }
+  // Red River timber-and-steel barge mooring pier extending beneath Long Biên Bridge
+  const rpX = 1070.0;
+  const rpZ = -212.0;
+  granitePb.box(16.0, 2.8, 4.2, rpX, sandbarY - 0.85, rpZ);
+  darkWoodPb.box(15.4, 0.22, 3.6, rpX, sandbarY + 0.62, rpZ);
+  for (const bx of [rpX - 5.5, rpX, rpX + 5.5]) {
+    bronzePb.cyl(0.15, 0.18, 0.55, 5, bx, sandbarY + 0.92, rpZ + 1.45);
+  }
+
   // Flush overhanging thatched gable roof seated on stilt cabin corner posts + bamboo ridge & warm guard lantern
   sandPb.add(createGableRoofGeometry(3.45, 3.45, 1.08, 0.16, 'x').translate(w24HutX, w24HutDeckY + 1.84, w24HutZ));
   sandPb.cyl(0.07, 0.07, 3.55, 5, w24HutX, w24HutDeckY + 2.94, w24HutZ, { rz: Math.PI * 0.5 });

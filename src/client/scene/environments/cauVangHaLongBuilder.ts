@@ -4232,6 +4232,29 @@ export function buildHaLongBayComplex(
     colorizeGeo(crown, 0x1e5628);
     w3HlLeaf.push(crown);
   }
+  // Round 5 Focal Upgrade: Floating Pearl-Farm Observation Raft & Lantern Archway + 2 Channel Sentinel Karst Pinnacles
+  const r5PfX = -46.0;
+  const r5PfZ = -352.0;
+  w3HlAtlas.push(
+    makeReliefBox(12.5, 0.34, 8.2, 'weatheredPierPlank', r5PfX, 0.28, r5PfZ),
+    makeReliefBox(5.2, 2.6, 4.4, 'cuaVanTurquoisePlank', r5PfX - 2.2, 1.72, r5PfZ - 0.8),
+    makeReliefBox(6.0, 0.24, 5.2, 'mahoganyJunkHull', r5PfX - 2.2, 3.15, r5PfZ - 0.8),
+    // Twin timber lantern archway posts on eastern boat-landing edge
+    makeReliefCyl(0.11, 0.13, 3.6, 5, 'weatheredPierPlank', r5PfX + 5.4, 2.08, r5PfZ - 2.2),
+    makeReliefCyl(0.11, 0.13, 3.6, 5, 'weatheredPierPlank', r5PfX + 5.4, 2.08, r5PfZ + 2.2),
+    makeReliefBox(0.32, 0.28, 5.2, 'weatheredPierPlank', r5PfX + 5.4, 3.88, r5PfZ)
+  );
+  w3HlGold.push(
+    new THREE.SphereGeometry(0.24, 6, 4).translate(r5PfX + 5.4, 3.35, r5PfZ - 1.4),
+    new THREE.SphereGeometry(0.24, 6, 4).translate(r5PfX + 5.4, 3.35, r5PfZ + 1.4),
+    new THREE.ConeGeometry(0.26, 0.52, 5).translate(r5PfX - 2.2, 3.55, r5PfZ - 0.8)
+  );
+  for (const [sx, sz, sh] of [[-58.0, -455.0, 22.0], [54.0, -462.0, 24.5]] as const) {
+    w3HlAtlas.push(makeReliefCyl(2.8, 5.8, sh, 6, 'haLongDiagonalKarst', sx, sh * 0.46, sz));
+    const sCrown = new THREE.ConeGeometry(4.2, 4.6, 5).translate(sx, sh * 0.92 + 1.8, sz);
+    colorizeGeo(sCrown, 0x1e5628);
+    w3HlLeaf.push(sCrown);
+  }
 
   const w3HlAtlasMesh = createMergedMesh('HaLongWave3Atlas', w3HlAtlas, pack.cauVangHaLongMasterAtlasMat, false, true);
   if (w3HlAtlasMesh) group.add(w3HlAtlasMesh);

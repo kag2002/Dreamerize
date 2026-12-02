@@ -2036,6 +2036,56 @@ export function buildMySonSanctuaryComplex(ctx: VietnamBuilderContext): THREE.Gr
     }
   }
 
+  // Round 2 Focal Upgrade: Sacred Valley Ruin Columns, Forecourt Yoni-Linga Ceremonial Altar & 2 Eastern Archaeological Exhibition Gazebos
+  // 1) 6 weathered Cham brick/sandstone ruin columns & fallen pediment blocks flanking processional approaches
+  for (const [rx, rz, rh] of [
+    [cx - 14.5, cz - 14.2, 4.6],
+    [cx - 11.2, cz - 15.8, 3.4],
+    [cx + 8.5, cz - 14.5, 4.2],
+    [cx - 13.8, cz + 14.6, 3.9],
+    [cx + 6.8, cz + 15.2, 4.8],
+    [cx + 12.4, cz + 14.2, 3.2]
+  ] as Array<[number, number, number]>) {
+    w27MsAtlas.push(
+      makeReliefBox(1.45, 0.55, 1.45, 'chamSandstoneMonolith', rx, courtY + 0.28, rz),
+      makeReliefBox(0.92, rh, 0.92, 'chamRubbedBrick', rx, courtY + 0.55 + rh * 0.5, rz),
+      makeReliefBox(1.18, 0.28, 1.18, 'chamSandstoneMonolith', rx, courtY + 0.55 + rh + 0.14, rz)
+    );
+  }
+  // 2) Forecourt Sandstone Yoni-Linga Ceremonial Altar & flanking inscribed Bia Ký Chăm stelae at (cx + 11.5, cz + 4.8)
+  const altX = cx + 11.5;
+  const altZ = cz + 4.8;
+  w27MsAtlas.push(
+    makeReliefBox(3.8, 0.42, 3.8, 'chamSandstoneMonolith', altX, courtY + 0.21, altZ),
+    makeReliefBox(2.4, 0.55, 2.4, 'chamSandstoneMonolith', altX, courtY + 0.69, altZ),
+    makeReliefBox(1.35, 0.36, 1.55, 'chamSandstoneMonolith', altX, courtY + 1.15, altZ),
+    makeReliefCyl(0.24, 0.28, 1.05, 8, 'chamSandstoneMonolith', altX, courtY + 1.85, altZ)
+  );
+  for (const sz of [-2.4, 2.4]) {
+    w27MsAtlas.push(
+      makeReliefBox(0.95, 0.35, 0.65, 'chamSandstoneMonolith', altX + 2.6, courtY + 0.18, altZ + sz),
+      makeReliefBox(0.76, 1.85, 0.24, 'chamSandstoneMonolith', altX + 2.6, courtY + 1.25, altZ + sz)
+    );
+  }
+  // 3) 2 Eastern Archaeological Exhibition Gazebos framing the visitor entry at (cx + 26.5, cz ± 9.5)
+  for (const gSide of [-1, 1]) {
+    const gx = cx + 26.5;
+    const gz = cz + gSide * 9.5;
+    const gy = Math.max(courtY - 0.15, ctx.getHeight(gx, gz));
+    w27MsAtlas.push(
+      makeReliefBox(4.8, 0.65, 4.0, 'chamSandstoneMonolith', gx, gy + 0.15, gz),
+      makeReliefBox(5.4, 0.18, 2.35, 'nhaRongGrassThatch', gx, gy + 3.42, gz - 0.98, 0, -0.28, 0),
+      makeReliefBox(5.4, 0.18, 2.35, 'nhaRongGrassThatch', gx, gy + 3.42, gz + 0.98, 0, 0.28, 0),
+      makeReliefBox(5.5, 0.16, 0.20, 'tayNguyenDarkHardwood', gx, gy + 3.74, gz),
+      makeReliefBox(1.85, 0.85, 1.15, 'chamSandstoneMonolith', gx, gy + 0.90, gz)
+    );
+    for (const px of [-1.95, 1.95]) {
+      for (const pz of [-1.55, 1.55]) {
+        w27MsAtlas.push(makeReliefCyl(0.11, 0.13, 2.85, 5, 'tayNguyenDarkHardwood', gx + px, gy + 1.90, gz + pz));
+      }
+    }
+  }
+
   const w27MsAtlasMesh = createMergedMesh('MySonWave27Atlas', w27MsAtlas, pack.mySonTayNguyenMasterAtlasMat, false, true);
   if (w27MsAtlasMesh) group.add(w27MsAtlasMesh);
 
@@ -4446,6 +4496,41 @@ export function buildBienHoTNungComplex(ctx: VietnamBuilderContext): THREE.Group
     const w27Pitch = Math.atan2(w27Dy, w27Dx);
     w27TnAtlas.push(
       makeReliefBox(w27Len + 0.06, 0.08, 0.08, 'tayNguyenDarkHardwood', (w27A.x + w27B.x) * 0.5, (w27A.y + w27B.y) * 0.5 + 0.84, w27A.z, 0, 0, w27Pitch)
+    );
+  }
+
+  // Round 4 Focal Upgrade: Nhà Rông Gong Festival Bonfire Circle & Carved Totem Pillars + 2 Moored Highland Dugout Canoes (*Thuyền Độc Mộc*)
+  const gfX = houseX;
+  const gfZ = houseZ + 12.2;
+  const gfY = ctx.getHeight(gfX, gfZ);
+  // Basalt stone fire-ring & 4 carved ceremonial totem pillars (*Cột Lễ Hội Cồng Chiêng*)
+  for (let s = 0; s < 8; s++) {
+    const a = (s / 8) * Math.PI * 2;
+    w27TnAtlas.push(
+      makeReliefBox(0.65, 0.36, 0.48, 'volcanicBasaltRock', gfX + Math.cos(a) * 1.85, gfY + 0.16, gfZ + Math.sin(a) * 1.85, a)
+    );
+  }
+  for (let t = 0; t < 4; t++) {
+    const ta = (t / 4) * Math.PI * 2 + Math.PI * 0.25;
+    const tx = gfX + Math.cos(ta) * 4.4;
+    const tz = gfZ + Math.sin(ta) * 4.4;
+    const ty = ctx.getHeight(tx, tz);
+    w27TnAtlas.push(
+      makeReliefBox(0.68, 0.42, 0.68, 'volcanicBasaltRock', tx, ty + 0.16, tz),
+      makeReliefCyl(0.14, 0.18, 4.6, 6, 'tayNguyenDarkHardwood', tx, ty + 2.45, tz),
+      makeReliefBox(0.56, 0.95, 0.22, 'thoCamBrocade', tx, ty + 3.85, tz, ta),
+      makeReliefCyl(0.04, 0.26, 0.58, 5, 'tayNguyenDarkHardwood', tx, ty + 4.95, tz)
+    );
+  }
+  // 2 Moored Highland Dugout Canoes (*Thuyền Độc Mộc*) alongside Biển Hồ T'Nưng lakeside viewing pier
+  for (const [cxOff, czOff, cyaw] of [[-11.2, -3.4, 0.18], [-9.8, 3.6, -0.22]] as Array<[number, number, number]>) {
+    const canoeX = pavX + cxOff;
+    const canoeZ = pavZ + czOff;
+    w27TnAtlas.push(
+      makeReliefBox(5.4, 0.44, 0.96, 'tayNguyenDarkHardwood', canoeX, lakeY + 0.22, canoeZ, cyaw),
+      makeReliefCyl(0.06, 0.44, 0.92, 4, 'tayNguyenDarkHardwood', canoeX + Math.cos(cyaw) * 3.05, lakeY + 0.36, canoeZ - Math.sin(cyaw) * 3.05, cyaw, 0, -Math.PI * 0.45),
+      makeReliefCyl(0.06, 0.44, 0.92, 4, 'tayNguyenDarkHardwood', canoeX - Math.cos(cyaw) * 3.05, lakeY + 0.36, canoeZ + Math.sin(cyaw) * 3.05, cyaw, 0, Math.PI * 0.45),
+      makeReliefBox(0.28, 0.08, 0.88, 'splitBambooDeck', canoeX, lakeY + 0.46, canoeZ, cyaw)
     );
   }
 

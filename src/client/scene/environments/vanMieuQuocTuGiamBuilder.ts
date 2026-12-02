@@ -4772,6 +4772,15 @@ export function buildVanMieuQuocTuGiamComplex(input: VanMieuBuilderInput): THREE
     for (const cz2 of [78.0, 84.0, 90.0]) {
       addCyl(vmW13Stone, 0.13, 0.16, 0.66, 4, side * 82.2, getVietnamHeritageHeight(side * 82.2, cz2) + 0.33, cz2);
     }
+    // Round 6 Focal Upgrade: Twin Trụ Biểu Văn Miếu scholar ceremonial pillars with gilded lotus finials framing Hồ Văn approach
+    const tbX = side * 74.5;
+    const tbZ = 72.0;
+    const tbY = getVietnamHeritageHeight(tbX, tbZ);
+    addBox(vmW13Stone, 1.15, 0.55, 1.15, tbX, tbY + 0.28, tbZ);
+    addBox(vmW13Brick, 0.68, 3.65, 0.68, tbX, tbY + 2.38, tbZ);
+    addBox(vmW13Crimson, 0.88, 0.28, 0.88, tbX, tbY + 4.25, tbZ);
+    addBox(vmW13Gold, 0.42, 0.58, 0.42, tbX, tbY + 4.68, tbZ);
+    addBox(vmW13Stone, 0.36, 0.45, 5.2, tbX, tbY + 0.22, tbZ + 3.2);
 
     // 4600. Far-North Outer-Rim Flank Lanterns & Benches #5 (±90.0, -56..-64)
     for (const lz of [-56.0, -64.0]) {

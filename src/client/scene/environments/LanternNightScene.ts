@@ -572,6 +572,10 @@ export class LanternNightScene implements ISpace {
   private outerQuadShimmerVeilMat: THREE.ShaderMaterial | null = null;
   private lowerHorizonGoldHaloMat: THREE.ShaderMaterial | null = null;
   private lowerHorizonGoldHaloReflMat: THREE.ShaderMaterial | null = null;
+  private eightDirLotusRingMat: THREE.ShaderMaterial | null = null;
+  private eightDirLotusRingReflMat: THREE.ShaderMaterial | null = null;
+  private milestoneOctagonCanopyMat: THREE.ShaderMaterial | null = null;
+  private milestoneOctagonCanopyReflMat: THREE.ShaderMaterial | null = null;
   private southCeremonialBargePair: Array<{ group: THREE.Group; baseX: number; baseZ: number; phase: number }> = [];
   private ceremonialBargePair: Array<{ group: THREE.Group; baseX: number; baseZ: number; phase: number }> = [];
   private crescentHoaDangMat: THREE.ShaderMaterial | null = null;
@@ -1013,6 +1017,9 @@ export class LanternNightScene implements ISpace {
     this.buildDiagonalToriiConcentricRipples();
     this.buildOuterQuadrantMirrorShimmerVeil();
     this.buildLowerHorizonWarmGoldHalo();
+    this.buildGrandOctagonalMirrorSkyLanternPagodas();
+    this.buildEightDirectionSacredLotusRing();
+    this.buildMilestoneCelestialOctagonCanopy();
     this.buildSubmergedCrescentReflection();
 
     // 3b. Upgrade any legacy placeholder flat-glow / dark materials across outer wave layers
@@ -15055,6 +15062,247 @@ export class LanternNightScene implements ISpace {
     baseGeo.dispose();
   }
 
+  /**
+   * Wave 80 Milestone: 4 Grand Octagonal Mirror Sky-Lantern Pagodas at (±74, 0, -68) and (±74, 0, 78),
+   * completing the sacred 8-Direction Octagonal Sanctuary Ring with triple-tiered golden-eaved roofs,
+   * glowing lotus cores, spires, and additive mirror-water reflections.
+   */
+  private buildGrandOctagonalMirrorSkyLanternPagodas(): void {
+    const root = new THREE.Group();
+    root.name = 'GrandOctagonalMirrorSkyLanternPagodas';
+
+    const obsidianMat = new THREE.MeshStandardMaterial({
+      color: 0x090706,
+      roughness: 0.78,
+      metalness: 0.18
+    });
+    const lacquerMat = new THREE.MeshStandardMaterial({
+      color: 0x160d07,
+      roughness: 0.58,
+      metalness: 0.3
+    });
+    const goldTrimMat = new THREE.MeshBasicMaterial({
+      color: 0xffb848
+    });
+    const coreGlowMat = new THREE.MeshBasicMaterial({
+      color: 0xffd480
+    });
+    const reflGlowMat = new THREE.MeshBasicMaterial({
+      color: 0xd98020,
+      transparent: true,
+      opacity: 0.34,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+
+    const plinthGeo = new THREE.CylinderGeometry(5.8, 6.4, 0.55, 8);
+    const pillarGeo = new THREE.CylinderGeometry(0.16, 0.2, 4.2, 8);
+    const tier1RoofGeo = new THREE.ConeGeometry(6.2, 2.0, 8);
+    const tier1RimGeo = new THREE.TorusGeometry(5.85, 0.09, 6, 8);
+    const tier2RoofGeo = new THREE.ConeGeometry(4.6, 1.9, 8);
+    const tier2RimGeo = new THREE.TorusGeometry(4.3, 0.08, 6, 8);
+    const tier3RoofGeo = new THREE.ConeGeometry(3.2, 1.9, 8);
+    const tier3RimGeo = new THREE.TorusGeometry(2.95, 0.07, 6, 8);
+    const spireGeo = new THREE.CylinderGeometry(0.05, 0.22, 2.2, 8);
+    const coreGeo = new THREE.OctahedronGeometry(1.05, 1);
+
+    const coords: Array<[number, number]> = [
+      [-74, -68],
+      [74, -68],
+      [-74, 78],
+      [74, 78]
+    ];
+
+    for (const [px, pz] of coords) {
+      const pagoda = new THREE.Group();
+      pagoda.position.set(px, 0, pz);
+
+      const plinth = new THREE.Mesh(plinthGeo, obsidianMat);
+      plinth.position.y = 0.26;
+      pagoda.add(plinth);
+
+      for (let k = 0; k < 8; k++) {
+        const ang = (k / 8) * Math.PI * 2 + Math.PI / 8;
+        const pillar = new THREE.Mesh(pillarGeo, lacquerMat);
+        pillar.position.set(Math.cos(ang) * 4.1, 2.6, Math.sin(ang) * 4.1);
+        pagoda.add(pillar);
+      }
+
+      const r1 = new THREE.Mesh(tier1RoofGeo, obsidianMat);
+      r1.position.y = 5.5;
+      pagoda.add(r1);
+      const rim1 = new THREE.Mesh(tier1RimGeo, goldTrimMat);
+      rim1.rotation.x = Math.PI / 2;
+      rim1.position.y = 4.55;
+      pagoda.add(rim1);
+
+      const r2 = new THREE.Mesh(tier2RoofGeo, obsidianMat);
+      r2.position.y = 7.6;
+      pagoda.add(r2);
+      const rim2 = new THREE.Mesh(tier2RimGeo, goldTrimMat);
+      rim2.rotation.x = Math.PI / 2;
+      rim2.position.y = 6.7;
+      pagoda.add(rim2);
+
+      const r3 = new THREE.Mesh(tier3RoofGeo, obsidianMat);
+      r3.position.y = 9.65;
+      pagoda.add(r3);
+      const rim3 = new THREE.Mesh(tier3RimGeo, goldTrimMat);
+      rim3.rotation.x = Math.PI / 2;
+      rim3.position.y = 8.75;
+      pagoda.add(rim3);
+
+      const spire = new THREE.Mesh(spireGeo, goldTrimMat);
+      spire.position.y = 11.65;
+      pagoda.add(spire);
+
+      const core = new THREE.Mesh(coreGeo, coreGlowMat);
+      core.position.y = 2.65;
+      pagoda.add(core);
+
+      const coreRefl = new THREE.Mesh(coreGeo, reflGlowMat);
+      coreRefl.position.y = -2.65;
+      coreRefl.scale.set(1.4, 2.3, 1.4);
+      pagoda.add(coreRefl);
+
+      const rimRefl = new THREE.Mesh(tier1RimGeo, reflGlowMat);
+      rimRefl.rotation.x = Math.PI / 2;
+      rimRefl.position.y = -4.55;
+      pagoda.add(rimRefl);
+
+      root.add(pagoda);
+    }
+
+    this.scene.add(root);
+  }
+
+  /**
+   * Wave 80 Milestone: 48 Sacred Drifting Lotus Hoa Đăng + 48 Underwater Reflections
+   * forming four 12-lotus luminous rings encircling the 4 Diagonal Milestone Pagodas.
+   */
+  private buildEightDirectionSacredLotusRing(): void {
+    const count = 48;
+    const rng = mulberry32(80482026);
+    const baseGeo = createHoaDangGeometry();
+
+    const basePosArr = new Float32Array(count * 4);
+    const paramsArr = new Float32Array(count * 4);
+
+    const centers: Array<[number, number]> = [
+      [-74, -68],
+      [74, -68],
+      [-74, 78],
+      [74, 78]
+    ];
+
+    for (let i = 0; i < count; i++) {
+      const cIdx = Math.floor(i / 12);
+      const k = i % 12;
+      const [cx, cz] = centers[cIdx];
+      const ang = (k / 12) * Math.PI * 2 + (rng() - 0.5) * 0.12;
+      const rad = 8.8 + (k % 2) * 3.2 + rng() * 1.2;
+      const x = cx + Math.cos(ang) * rad;
+      const z = cz + Math.sin(ang) * rad;
+      const scale = 0.9 + rng() * 0.44;
+
+      basePosArr[i * 4 + 0] = x;
+      basePosArr[i * 4 + 1] = 0.04;
+      basePosArr[i * 4 + 2] = z;
+      basePosArr[i * 4 + 3] = scale;
+
+      paramsArr[i * 4 + 0] = rng() * Math.PI * 2;
+      paramsArr[i * 4 + 1] = 0.14 + rng() * 0.16;
+      paramsArr[i * 4 + 2] = 0.34 + rng() * 0.34;
+      paramsArr[i * 4 + 3] = 0.68 + rng() * 0.48;
+    }
+
+    const identity = new THREE.Matrix4();
+    const makeEightDirLotus80 = (isReflection: boolean): THREE.InstancedMesh => {
+      const g = baseGeo.clone();
+      g.setAttribute('aBasePos', new THREE.InstancedBufferAttribute(basePosArr, 4));
+      g.setAttribute('aParams', new THREE.InstancedBufferAttribute(paramsArr, 4));
+      const mat = createHoaDangMaterial(isReflection);
+      if (isReflection) {
+        this.eightDirLotusRingReflMat = mat;
+      } else {
+        this.eightDirLotusRingMat = mat;
+      }
+      const inst = new THREE.InstancedMesh(g, mat, count);
+      inst.name = isReflection ? 'EightDirectionSacredLotusRingRefls' : 'EightDirectionSacredLotusRing';
+      for (let i = 0; i < count; i++) inst.setMatrixAt(i, identity);
+      inst.instanceMatrix.needsUpdate = true;
+      inst.frustumCulled = false;
+      inst.renderOrder = isReflection ? 1 : 4;
+      return inst;
+    };
+
+    this.scene.add(makeEightDirLotus80(true));
+    this.scene.add(makeEightDirLotus80(false));
+    baseGeo.dispose();
+  }
+
+  /**
+   * Wave 80 Milestone: 96 Celestial Octagon Canopy Sky Lanterns + 96 Rippled Vertical Reflections
+   * forming an 8-fold golden lantern dome crowning the pitch-black #010103 sky and mirror-black lake.
+   */
+  private buildMilestoneCelestialOctagonCanopy(): void {
+    const count = 96;
+    const rng = mulberry32(80962026);
+    const baseGeo = createSkyLanternGeometry();
+
+    const basePosArr = new Float32Array(count * 4);
+    const paramsArr = new Float32Array(count * 4);
+    const tintArr = new Float32Array(count);
+
+    for (let i = 0; i < count; i++) {
+      const sector = i % 8;
+      const step = Math.floor(i / 8) / 11;
+      const ang = (sector / 8) * Math.PI * 2 + (rng() - 0.5) * 0.28;
+      const rad = 36.0 + step * 76.0 + (rng() - 0.5) * 6.0;
+      const x = Math.cos(ang) * rad;
+      const z = 5.0 + Math.sin(ang) * rad;
+      const y = 28.0 + (1.0 - step * 0.45) * 44.0 + rng() * 20.0;
+      const scale = 0.94 + rng() * 0.72;
+
+      basePosArr[i * 4 + 0] = x;
+      basePosArr[i * 4 + 1] = y;
+      basePosArr[i * 4 + 2] = z;
+      basePosArr[i * 4 + 3] = scale;
+
+      paramsArr[i * 4 + 0] = rng() * Math.PI * 2;
+      paramsArr[i * 4 + 1] = 0.42 + rng() * 0.36;
+      paramsArr[i * 4 + 2] = 0.48 + rng() * 0.52;
+      paramsArr[i * 4 + 3] = 0.7 + rng() * 0.58;
+
+      tintArr[i] = 0.14 + rng() * 0.76;
+    }
+
+    const identity = new THREE.Matrix4();
+    const makeOctagonCanopy80 = (isReflection: boolean): THREE.InstancedMesh => {
+      const g = baseGeo.clone();
+      g.setAttribute('aBasePos', new THREE.InstancedBufferAttribute(basePosArr, 4));
+      g.setAttribute('aParams', new THREE.InstancedBufferAttribute(paramsArr, 4));
+      g.setAttribute('aTint', new THREE.InstancedBufferAttribute(tintArr, 1));
+      const mat = createSkyLanternMaterial(isReflection);
+      if (isReflection) {
+        this.milestoneOctagonCanopyReflMat = mat;
+      } else {
+        this.milestoneOctagonCanopyMat = mat;
+      }
+      const inst = new THREE.InstancedMesh(g, mat, count);
+      inst.name = isReflection ? 'MilestoneCelestialOctagonCanopyRefls' : 'MilestoneCelestialOctagonCanopy';
+      for (let i = 0; i < count; i++) inst.setMatrixAt(i, identity);
+      inst.instanceMatrix.needsUpdate = true;
+      inst.frustumCulled = false;
+      inst.renderOrder = isReflection ? 1 : 3;
+      return inst;
+    };
+
+    this.scene.add(makeOctagonCanopy80(true));
+    this.scene.add(makeOctagonCanopy80(false));
+    baseGeo.dispose();
+  }
+
   public update(deltaTime: number, elapsedTime: number): void {
     if (!this.isInitialized) return;
     this.lastDeltaTime = deltaTime;
@@ -15342,6 +15590,10 @@ export class LanternNightScene implements ISpace {
     if (this.outerQuadShimmerVeilMat) this.outerQuadShimmerVeilMat.uniforms.uTime.value = elapsedTime;
     if (this.lowerHorizonGoldHaloMat) this.lowerHorizonGoldHaloMat.uniforms.uTime.value = elapsedTime;
     if (this.lowerHorizonGoldHaloReflMat) this.lowerHorizonGoldHaloReflMat.uniforms.uTime.value = elapsedTime;
+    if (this.eightDirLotusRingMat) this.eightDirLotusRingMat.uniforms.uTime.value = elapsedTime;
+    if (this.eightDirLotusRingReflMat) this.eightDirLotusRingReflMat.uniforms.uTime.value = elapsedTime;
+    if (this.milestoneOctagonCanopyMat) this.milestoneOctagonCanopyMat.uniforms.uTime.value = elapsedTime;
+    if (this.milestoneOctagonCanopyReflMat) this.milestoneOctagonCanopyReflMat.uniforms.uTime.value = elapsedTime;
 
     for (const scb of this.southCeremonialBargePair) {
       const ang = elapsedTime * 0.042 + scb.phase;
@@ -16342,6 +16594,22 @@ export class LanternNightScene implements ISpace {
       this.lowerHorizonGoldHaloReflMat.uniforms.uBassEnergy.value = safeBass;
       this.lowerHorizonGoldHaloReflMat.uniforms.uMidEnergy.value = safeMid;
     }
+    if (this.eightDirLotusRingMat) {
+      this.eightDirLotusRingMat.uniforms.uBassEnergy.value = safeBass;
+      this.eightDirLotusRingMat.uniforms.uMidEnergy.value = safeMid;
+    }
+    if (this.eightDirLotusRingReflMat) {
+      this.eightDirLotusRingReflMat.uniforms.uBassEnergy.value = safeBass;
+      this.eightDirLotusRingReflMat.uniforms.uMidEnergy.value = safeMid;
+    }
+    if (this.milestoneOctagonCanopyMat) {
+      this.milestoneOctagonCanopyMat.uniforms.uBassEnergy.value = safeBass;
+      this.milestoneOctagonCanopyMat.uniforms.uMidEnergy.value = safeMid;
+    }
+    if (this.milestoneOctagonCanopyReflMat) {
+      this.milestoneOctagonCanopyReflMat.uniforms.uBassEnergy.value = safeBass;
+      this.milestoneOctagonCanopyReflMat.uniforms.uMidEnergy.value = safeMid;
+    }
   }
 
   public updateConfig(newConfig: Partial<SpaceConfig>): void {
@@ -16483,6 +16751,8 @@ export class LanternNightScene implements ISpace {
       if (this.midSkySpiralAmberReflMat) this.midSkySpiralAmberReflMat.uniforms.uWindStrength.value = wStr;
       if (this.lowerHorizonGoldHaloMat) this.lowerHorizonGoldHaloMat.uniforms.uWindStrength.value = wStr;
       if (this.lowerHorizonGoldHaloReflMat) this.lowerHorizonGoldHaloReflMat.uniforms.uWindStrength.value = wStr;
+      if (this.milestoneOctagonCanopyMat) this.milestoneOctagonCanopyMat.uniforms.uWindStrength.value = wStr;
+      if (this.milestoneOctagonCanopyReflMat) this.milestoneOctagonCanopyReflMat.uniforms.uWindStrength.value = wStr;
     }
 
     if (this.onConfigUpdate) {
@@ -16626,6 +16896,12 @@ export class LanternNightScene implements ISpace {
         name: 'Song Bảo Điện Hoa Sen Đông – Tây',
         position: new THREE.Vector3(44, 4.4, 22),
         lookAt: new THREE.Vector3(72, 5.8, 8),
+        dwellTime: 12.0
+      },
+      {
+        name: 'Bát Phương Liên Hoa Bảo Tháp',
+        position: new THREE.Vector3(36, 9.5, 42),
+        lookAt: new THREE.Vector3(74, 6.2, 78),
         dwellTime: 12.0
       },
       {
@@ -16925,6 +17201,10 @@ export class LanternNightScene implements ISpace {
     this.outerQuadShimmerVeilMat = null;
     this.lowerHorizonGoldHaloMat = null;
     this.lowerHorizonGoldHaloReflMat = null;
+    this.eightDirLotusRingMat = null;
+    this.eightDirLotusRingReflMat = null;
+    this.milestoneOctagonCanopyMat = null;
+    this.milestoneOctagonCanopyReflMat = null;
     this.southCeremonialBargePair = [];
     this.ceremonialBargePair = [];
     this.westCorridorHoaDangMat = null;

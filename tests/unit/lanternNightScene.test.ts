@@ -363,6 +363,11 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     const outerQuadShimmer = threeScene.getObjectByName('OuterQuadrantMirrorShimmerVeil') as THREE.InstancedMesh;
     const lowerHorizonHalo = threeScene.getObjectByName('LowerHorizonWarmGoldHalo') as THREE.InstancedMesh;
     const lowerHorizonHaloRefl = threeScene.getObjectByName('LowerHorizonWarmGoldHaloRefls') as THREE.InstancedMesh;
+    const octagonalPagodas = threeScene.getObjectByName('GrandOctagonalMirrorSkyLanternPagodas');
+    const eightDirLotus = threeScene.getObjectByName('EightDirectionSacredLotusRing') as THREE.InstancedMesh;
+    const eightDirLotusRefl = threeScene.getObjectByName('EightDirectionSacredLotusRingRefls') as THREE.InstancedMesh;
+    const octagonCanopy = threeScene.getObjectByName('MilestoneCelestialOctagonCanopy') as THREE.InstancedMesh;
+    const octagonCanopyRefl = threeScene.getObjectByName('MilestoneCelestialOctagonCanopyRefls') as THREE.InstancedMesh;
 
     expect(skyLanterns?.count).toBe(420);
     expect(skyRefl?.count).toBe(420);
@@ -607,6 +612,11 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     expect(outerQuadShimmer?.count).toBe(16);
     expect(lowerHorizonHalo?.count).toBe(64);
     expect(lowerHorizonHaloRefl?.count).toBe(64);
+    expect(octagonalPagodas).toBeDefined();
+    expect(eightDirLotus?.count).toBe(48);
+    expect(eightDirLotusRefl?.count).toBe(48);
+    expect(octagonCanopy?.count).toBe(96);
+    expect(octagonCanopyRefl?.count).toBe(96);
     expect(spiralLanterns?.count).toBe(60);
     expect(spiralRefl?.count).toBe(60);
     expect(lanternAuras?.count).toBe(80);
@@ -716,7 +726,7 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     expect(spawn.position.y).toBeCloseTo(getLanternNightHeight(0, 22) + 1.65, 2);
 
     const pois = scene.getPointsOfInterest();
-    expect(pois.length).toBeGreaterThanOrEqual(19);
+    expect(pois.length).toBeGreaterThanOrEqual(20);
     for (const poi of pois) {
       expect(Number.isFinite(poi.position.x)).toBe(true);
       expect(Number.isFinite(poi.position.y)).toBe(true);

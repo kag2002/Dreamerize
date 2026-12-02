@@ -13,6 +13,7 @@ import { MEME_SET5_HD_RENDERERS } from './memeSet5HdPack';
 import { ANIMAL_SET6_HD_RENDERERS } from './animalSet6HdPack';
 import { CREATURE_SET7_HD_RENDERERS } from './creatureSet7HdPack';
 import { MYTHIC_SPIRITS_HD_RENDERERS } from './mythicSpiritsHdPack';
+import { NATURE_SPIRITS_HD_RENDERERS } from './natureSpiritsHdPack';
 
 function clearLayer(buf: PixelBuffer): PixelBuffer {
   buf.clear();
@@ -920,4 +921,5 @@ export const HD_CHARACTER_RENDERERS: Partial<Record<CharacterId, CharacterRender
   ...ANIMAL_SET6_HD_RENDERERS,
   ...CREATURE_SET7_HD_RENDERERS,
   ...MYTHIC_SPIRITS_HD_RENDERERS,
+  ...NATURE_SPIRITS_HD_RENDERERS,
 };

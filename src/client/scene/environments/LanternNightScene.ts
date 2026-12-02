@@ -510,6 +510,10 @@ export class LanternNightScene implements ISpace {
   private ewPierLotusReflMat: THREE.ShaderMaterial | null = null;
   private ewApexGoldMat: THREE.ShaderMaterial | null = null;
   private ewApexGoldReflMat: THREE.ShaderMaterial | null = null;
+  private ewSanctuaryMandalaMat: THREE.ShaderMaterial | null = null;
+  private ewSanctuaryMandalaReflMat: THREE.ShaderMaterial | null = null;
+  private ewCelestialRiverMat: THREE.ShaderMaterial | null = null;
+  private ewCelestialRiverReflMat: THREE.ShaderMaterial | null = null;
   private southCeremonialBargePair: Array<{ group: THREE.Group; baseX: number; baseZ: number; phase: number }> = [];
   private ceremonialBargePair: Array<{ group: THREE.Group; baseX: number; baseZ: number; phase: number }> = [];
   private crescentHoaDangMat: THREE.ShaderMaterial | null = null;
@@ -876,6 +880,9 @@ export class LanternNightScene implements ISpace {
     this.buildEastWestSanctuaryLanternPiers();
     this.buildEastWestPierLotusStreams();
     this.buildEastWestApexGoldLanterns();
+    this.buildGrandEastWestTwinLotusSanctuaries();
+    this.buildEastWestSanctuaryLotusMandala();
+    this.buildMilestoneCelestialEastWestRiver();
     this.buildSubmergedCrescentReflection();
 
     // 4. HDR Cinematic Post-Processing (velvety golden lantern bloom on pitch-black ink void)
@@ -12611,6 +12618,234 @@ export class LanternNightScene implements ISpace {
     baseGeo.dispose();
   }
 
+  /**
+   * Wave 70 Milestone: Grand East–West Twin Golden Lotus Sanctuary Pavilions at (±72, 0, 8),
+   * completing the four-cardinal ceremonial water sanctuaries (North, South, East, West)
+   * with two-tiered dark-lacquered octagonal pagoda roofs, glowing amber lotus cores, and water reflections.
+   */
+  private buildGrandEastWestTwinLotusSanctuaries(): void {
+    const root = new THREE.Group();
+    root.name = 'GrandEastWestTwinLotusSanctuaries';
+
+    const obsidianMat = new THREE.MeshStandardMaterial({
+      color: 0x090706,
+      roughness: 0.78,
+      metalness: 0.18
+    });
+    const lacquerMat = new THREE.MeshStandardMaterial({
+      color: 0x160d07,
+      roughness: 0.58,
+      metalness: 0.3
+    });
+    const goldTrimMat = new THREE.MeshBasicMaterial({
+      color: 0xffb444
+    });
+    const coreGlowMat = new THREE.MeshBasicMaterial({
+      color: 0xffd27a
+    });
+    const reflGlowMat = new THREE.MeshBasicMaterial({
+      color: 0xd98020,
+      transparent: true,
+      opacity: 0.34,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+
+    const plinthBaseGeo = new THREE.CylinderGeometry(6.8, 7.4, 0.55, 8);
+    const plinthTopGeo = new THREE.CylinderGeometry(5.6, 6.2, 0.42, 8);
+    const pillarGeo = new THREE.CylinderGeometry(0.18, 0.22, 4.4, 8);
+    const lowerRoofGeo = new THREE.ConeGeometry(7.2, 2.2, 8);
+    const lowerRimGeo = new THREE.TorusGeometry(6.8, 0.1, 6, 8);
+    const upperRoofGeo = new THREE.ConeGeometry(4.8, 2.3, 8);
+    const upperRimGeo = new THREE.TorusGeometry(4.5, 0.09, 6, 8);
+    const spireGeo = new THREE.CylinderGeometry(0.06, 0.24, 2.1, 8);
+    const coreGeo = new THREE.OctahedronGeometry(1.15, 1);
+    const lanternGeo = new THREE.CylinderGeometry(0.26, 0.2, 0.62, 8);
+
+    for (const side of [-1, 1]) {
+      const pav = new THREE.Group();
+      pav.position.set(side * 72, 0, 8);
+
+      const pBase = new THREE.Mesh(plinthBaseGeo, obsidianMat);
+      pBase.position.y = 0.26;
+      pav.add(pBase);
+
+      const pTop = new THREE.Mesh(plinthTopGeo, lacquerMat);
+      pTop.position.y = 0.72;
+      pav.add(pTop);
+
+      for (let k = 0; k < 8; k++) {
+        const ang = (k / 8) * Math.PI * 2 + Math.PI / 8;
+        const px = Math.cos(ang) * 4.65;
+        const pz = Math.sin(ang) * 4.65;
+        const pillar = new THREE.Mesh(pillarGeo, lacquerMat);
+        pillar.position.set(px, 3.1, pz);
+        pav.add(pillar);
+
+        const eaveLantern = new THREE.Mesh(lanternGeo, goldTrimMat);
+        eaveLantern.position.set(Math.cos(ang) * 6.3, 4.7, Math.sin(ang) * 6.3);
+        pav.add(eaveLantern);
+
+        const eaveRefl = new THREE.Mesh(lanternGeo, reflGlowMat);
+        eaveRefl.position.set(Math.cos(ang) * 6.3, -4.7, Math.sin(ang) * 6.3);
+        eaveRefl.scale.set(1.2, 1.8, 1.2);
+        pav.add(eaveRefl);
+      }
+
+      const lowerRoof = new THREE.Mesh(lowerRoofGeo, obsidianMat);
+      lowerRoof.position.y = 6.2;
+      pav.add(lowerRoof);
+
+      const lowerRim = new THREE.Mesh(lowerRimGeo, goldTrimMat);
+      lowerRim.rotation.x = Math.PI / 2;
+      lowerRim.position.y = 5.15;
+      pav.add(lowerRim);
+
+      const upperRoof = new THREE.Mesh(upperRoofGeo, obsidianMat);
+      upperRoof.position.y = 8.35;
+      pav.add(upperRoof);
+
+      const upperRim = new THREE.Mesh(upperRimGeo, goldTrimMat);
+      upperRim.rotation.x = Math.PI / 2;
+      upperRim.position.y = 7.25;
+      pav.add(upperRim);
+
+      const spire = new THREE.Mesh(spireGeo, goldTrimMat);
+      spire.position.y = 10.4;
+      pav.add(spire);
+
+      const core = new THREE.Mesh(coreGeo, coreGlowMat);
+      core.position.y = 2.8;
+      pav.add(core);
+
+      const coreRefl = new THREE.Mesh(coreGeo, reflGlowMat);
+      coreRefl.position.y = -2.8;
+      coreRefl.scale.set(1.4, 2.2, 1.4);
+      pav.add(coreRefl);
+
+      root.add(pav);
+    }
+
+    this.scene.add(root);
+  }
+
+  /**
+   * Wave 70 Milestone: 40 Sacred Drifting Lotus Hoa Đăng + 40 Underwater Reflections
+   * forming twin 20-lotus luminous mandalas encircling the East and West Sanctuary Pavilions.
+   */
+  private buildEastWestSanctuaryLotusMandala(): void {
+    const count = 40;
+    const rng = mulberry32(70402026);
+    const baseGeo = createHoaDangGeometry();
+
+    const basePosArr = new Float32Array(count * 4);
+    const paramsArr = new Float32Array(count * 4);
+
+    for (let i = 0; i < count; i++) {
+      const side = i < 20 ? -1 : 1;
+      const k = i % 20;
+      const ang = (k / 20) * Math.PI * 2 + (rng() - 0.5) * 0.12;
+      const rad = 10.5 + (k % 2) * 3.8 + rng() * 1.4;
+      const x = side * 72.0 + Math.cos(ang) * rad;
+      const z = 8.0 + Math.sin(ang) * rad;
+      const scale = 0.92 + rng() * 0.42;
+
+      basePosArr[i * 4 + 0] = x;
+      basePosArr[i * 4 + 1] = 0.04;
+      basePosArr[i * 4 + 2] = z;
+      basePosArr[i * 4 + 3] = scale;
+
+      paramsArr[i * 4 + 0] = rng() * Math.PI * 2;
+      paramsArr[i * 4 + 1] = 0.14 + rng() * 0.16;
+      paramsArr[i * 4 + 2] = 0.34 + rng() * 0.32;
+      paramsArr[i * 4 + 3] = 0.68 + rng() * 0.48;
+    }
+
+    const identity = new THREE.Matrix4();
+    const makeEWMandala70 = (isReflection: boolean): THREE.InstancedMesh => {
+      const g = baseGeo.clone();
+      g.setAttribute('aBasePos', new THREE.InstancedBufferAttribute(basePosArr, 4));
+      g.setAttribute('aParams', new THREE.InstancedBufferAttribute(paramsArr, 4));
+      const mat = createHoaDangMaterial(isReflection);
+      if (isReflection) {
+        this.ewSanctuaryMandalaReflMat = mat;
+      } else {
+        this.ewSanctuaryMandalaMat = mat;
+      }
+      const inst = new THREE.InstancedMesh(g, mat, count);
+      inst.name = isReflection ? 'EastWestSanctuaryLotusMandalaRefls' : 'EastWestSanctuaryLotusMandala';
+      for (let i = 0; i < count; i++) inst.setMatrixAt(i, identity);
+      inst.instanceMatrix.needsUpdate = true;
+      inst.frustumCulled = false;
+      inst.renderOrder = isReflection ? 1 : 4;
+      return inst;
+    };
+
+    this.scene.add(makeEWMandala70(true));
+    this.scene.add(makeEWMandala70(false));
+    baseGeo.dispose();
+  }
+
+  /**
+   * Wave 70 Milestone: 80 Luminous Golden-Amber Rising Sky Lanterns + 80 Rippled Mirror-Water
+   * Reflections arching in a grand Celestial River along the East–West sanctuary axis.
+   */
+  private buildMilestoneCelestialEastWestRiver(): void {
+    const count = 80;
+    const rng = mulberry32(70802026);
+    const baseGeo = createSkyLanternGeometry();
+
+    const basePosArr = new Float32Array(count * 4);
+    const paramsArr = new Float32Array(count * 4);
+    const tintArr = new Float32Array(count);
+
+    for (let i = 0; i < count; i++) {
+      const t = i / (count - 1);
+      const x = -92.0 + t * 184.0 + (rng() - 0.5) * 6.0;
+      const arch = Math.sin(t * Math.PI);
+      const y = 18.0 + arch * 36.0 + rng() * 20.0;
+      const z = 8.0 + (rng() - 0.5) * 48.0;
+      const scale = 0.94 + rng() * 0.72;
+
+      basePosArr[i * 4 + 0] = x;
+      basePosArr[i * 4 + 1] = y;
+      basePosArr[i * 4 + 2] = z;
+      basePosArr[i * 4 + 3] = scale;
+
+      paramsArr[i * 4 + 0] = rng() * Math.PI * 2;
+      paramsArr[i * 4 + 1] = 0.42 + rng() * 0.36;
+      paramsArr[i * 4 + 2] = 0.48 + rng() * 0.52;
+      paramsArr[i * 4 + 3] = 0.7 + rng() * 0.58;
+
+      tintArr[i] = 0.14 + rng() * 0.76;
+    }
+
+    const identity = new THREE.Matrix4();
+    const makeEWCeRiver70 = (isReflection: boolean): THREE.InstancedMesh => {
+      const g = baseGeo.clone();
+      g.setAttribute('aBasePos', new THREE.InstancedBufferAttribute(basePosArr, 4));
+      g.setAttribute('aParams', new THREE.InstancedBufferAttribute(paramsArr, 4));
+      g.setAttribute('aTint', new THREE.InstancedBufferAttribute(tintArr, 1));
+      const mat = createSkyLanternMaterial(isReflection);
+      if (isReflection) {
+        this.ewCelestialRiverReflMat = mat;
+      } else {
+        this.ewCelestialRiverMat = mat;
+      }
+      const inst = new THREE.InstancedMesh(g, mat, count);
+      inst.name = isReflection ? 'MilestoneCelestialEastWestRiverRefls' : 'MilestoneCelestialEastWestRiver';
+      for (let i = 0; i < count; i++) inst.setMatrixAt(i, identity);
+      inst.instanceMatrix.needsUpdate = true;
+      inst.frustumCulled = false;
+      inst.renderOrder = isReflection ? 1 : 3;
+      return inst;
+    };
+
+    this.scene.add(makeEWCeRiver70(true));
+    this.scene.add(makeEWCeRiver70(false));
+    baseGeo.dispose();
+  }
+
   public update(deltaTime: number, elapsedTime: number): void {
     if (!this.isInitialized) return;
     this.lastDeltaTime = deltaTime;
@@ -12857,6 +13092,10 @@ export class LanternNightScene implements ISpace {
     if (this.ewPierLotusReflMat) this.ewPierLotusReflMat.uniforms.uTime.value = elapsedTime;
     if (this.ewApexGoldMat) this.ewApexGoldMat.uniforms.uTime.value = elapsedTime;
     if (this.ewApexGoldReflMat) this.ewApexGoldReflMat.uniforms.uTime.value = elapsedTime;
+    if (this.ewSanctuaryMandalaMat) this.ewSanctuaryMandalaMat.uniforms.uTime.value = elapsedTime;
+    if (this.ewSanctuaryMandalaReflMat) this.ewSanctuaryMandalaReflMat.uniforms.uTime.value = elapsedTime;
+    if (this.ewCelestialRiverMat) this.ewCelestialRiverMat.uniforms.uTime.value = elapsedTime;
+    if (this.ewCelestialRiverReflMat) this.ewCelestialRiverReflMat.uniforms.uTime.value = elapsedTime;
 
     for (const scb of this.southCeremonialBargePair) {
       const ang = elapsedTime * 0.042 + scb.phase;
@@ -13722,6 +13961,22 @@ export class LanternNightScene implements ISpace {
       this.ewApexGoldReflMat.uniforms.uBassEnergy.value = safeBass;
       this.ewApexGoldReflMat.uniforms.uMidEnergy.value = safeMid;
     }
+    if (this.ewSanctuaryMandalaMat) {
+      this.ewSanctuaryMandalaMat.uniforms.uBassEnergy.value = safeBass;
+      this.ewSanctuaryMandalaMat.uniforms.uMidEnergy.value = safeMid;
+    }
+    if (this.ewSanctuaryMandalaReflMat) {
+      this.ewSanctuaryMandalaReflMat.uniforms.uBassEnergy.value = safeBass;
+      this.ewSanctuaryMandalaReflMat.uniforms.uMidEnergy.value = safeMid;
+    }
+    if (this.ewCelestialRiverMat) {
+      this.ewCelestialRiverMat.uniforms.uBassEnergy.value = safeBass;
+      this.ewCelestialRiverMat.uniforms.uMidEnergy.value = safeMid;
+    }
+    if (this.ewCelestialRiverReflMat) {
+      this.ewCelestialRiverReflMat.uniforms.uBassEnergy.value = safeBass;
+      this.ewCelestialRiverReflMat.uniforms.uMidEnergy.value = safeMid;
+    }
   }
 
   public updateConfig(newConfig: Partial<SpaceConfig>): void {
@@ -13843,6 +14098,8 @@ export class LanternNightScene implements ISpace {
       if (this.nsAxisZenithReflMat) this.nsAxisZenithReflMat.uniforms.uWindStrength.value = wStr;
       if (this.ewApexGoldMat) this.ewApexGoldMat.uniforms.uWindStrength.value = wStr;
       if (this.ewApexGoldReflMat) this.ewApexGoldReflMat.uniforms.uWindStrength.value = wStr;
+      if (this.ewCelestialRiverMat) this.ewCelestialRiverMat.uniforms.uWindStrength.value = wStr;
+      if (this.ewCelestialRiverReflMat) this.ewCelestialRiverReflMat.uniforms.uWindStrength.value = wStr;
     }
 
     if (this.onConfigUpdate) {
@@ -13980,6 +14237,12 @@ export class LanternNightScene implements ISpace {
         name: 'Bảo Điện Hoa Sen Vàng Phương Nam',
         position: new THREE.Vector3(0, 4.4, 58),
         lookAt: new THREE.Vector3(0, 5.8, 88),
+        dwellTime: 12.0
+      },
+      {
+        name: 'Song Bảo Điện Hoa Sen Đông – Tây',
+        position: new THREE.Vector3(44, 4.4, 22),
+        lookAt: new THREE.Vector3(72, 5.8, 8),
         dwellTime: 12.0
       },
       {
@@ -14230,6 +14493,10 @@ export class LanternNightScene implements ISpace {
     this.ewPierLotusReflMat = null;
     this.ewApexGoldMat = null;
     this.ewApexGoldReflMat = null;
+    this.ewSanctuaryMandalaMat = null;
+    this.ewSanctuaryMandalaReflMat = null;
+    this.ewCelestialRiverMat = null;
+    this.ewCelestialRiverReflMat = null;
     this.southCeremonialBargePair = [];
     this.ceremonialBargePair = [];
     this.westCorridorHoaDangMat = null;

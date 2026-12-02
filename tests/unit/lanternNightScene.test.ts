@@ -359,6 +359,10 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     const diagGateLotusRefl = threeScene.getObjectByName('DiagonalGateLotusProcessionRefls') as THREE.InstancedMesh;
     const midSkySpiral = threeScene.getObjectByName('MidSkySpiralAmberLanterns') as THREE.InstancedMesh;
     const midSkySpiralRefl = threeScene.getObjectByName('MidSkySpiralAmberLanternRefls') as THREE.InstancedMesh;
+    const diagToriiRipples = threeScene.getObjectByName('DiagonalToriiConcentricRipples') as THREE.InstancedMesh;
+    const outerQuadShimmer = threeScene.getObjectByName('OuterQuadrantMirrorShimmerVeil') as THREE.InstancedMesh;
+    const lowerHorizonHalo = threeScene.getObjectByName('LowerHorizonWarmGoldHalo') as THREE.InstancedMesh;
+    const lowerHorizonHaloRefl = threeScene.getObjectByName('LowerHorizonWarmGoldHaloRefls') as THREE.InstancedMesh;
 
     expect(skyLanterns?.count).toBe(420);
     expect(skyRefl?.count).toBe(420);
@@ -599,6 +603,10 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     expect(diagGateLotusRefl?.count).toBe(32);
     expect(midSkySpiral?.count).toBe(64);
     expect(midSkySpiralRefl?.count).toBe(64);
+    expect(diagToriiRipples?.count).toBe(12);
+    expect(outerQuadShimmer?.count).toBe(16);
+    expect(lowerHorizonHalo?.count).toBe(64);
+    expect(lowerHorizonHaloRefl?.count).toBe(64);
     expect(spiralLanterns?.count).toBe(60);
     expect(spiralRefl?.count).toBe(60);
     expect(lanternAuras?.count).toBe(80);

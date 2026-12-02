@@ -568,6 +568,10 @@ export class LanternNightScene implements ISpace {
   private diagGateLotusReflMat: THREE.ShaderMaterial | null = null;
   private midSkySpiralAmberMat: THREE.ShaderMaterial | null = null;
   private midSkySpiralAmberReflMat: THREE.ShaderMaterial | null = null;
+  private diagToriiRippleMat: THREE.ShaderMaterial | null = null;
+  private outerQuadShimmerVeilMat: THREE.ShaderMaterial | null = null;
+  private lowerHorizonGoldHaloMat: THREE.ShaderMaterial | null = null;
+  private lowerHorizonGoldHaloReflMat: THREE.ShaderMaterial | null = null;
   private southCeremonialBargePair: Array<{ group: THREE.Group; baseX: number; baseZ: number; phase: number }> = [];
   private ceremonialBargePair: Array<{ group: THREE.Group; baseX: number; baseZ: number; phase: number }> = [];
   private crescentHoaDangMat: THREE.ShaderMaterial | null = null;
@@ -1006,6 +1010,9 @@ export class LanternNightScene implements ISpace {
     this.buildDiagonalMirrorWaterToriiGates();
     this.buildDiagonalGateLotusProcessions();
     this.buildMidSkySpiralAmberLanterns();
+    this.buildDiagonalToriiConcentricRipples();
+    this.buildOuterQuadrantMirrorShimmerVeil();
+    this.buildLowerHorizonWarmGoldHalo();
     this.buildSubmergedCrescentReflection();
 
     // 3b. Upgrade any legacy placeholder flat-glow / dark materials across outer wave layers
@@ -1074,11 +1081,11 @@ export class LanternNightScene implements ISpace {
       map: roofPbr.map,
       normalMap: roofPbr.normalMap,
       roughnessMap: roofPbr.roughnessMap,
-      roughness: 0.44,
-      metalness: 0.12,
+      roughness: 0.56,
+      metalness: 0.08,
       emissive: '#070f1e',
-      emissiveIntensity: 0.24,
-      envMapIntensity: 1.05,
+      emissiveIntensity: 0.22,
+      envMapIntensity: 0.65,
       side: THREE.DoubleSide
     });
 
@@ -3857,11 +3864,11 @@ export class LanternNightScene implements ISpace {
       censer.add(goldTrim);
     }
 
-    const glow = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.05, 10), mats.silkGold);
-    glow.position.y = 0.24 + tripodParts.smokeY;
+    const glow = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.04, 10), mats.silkGold);
+    glow.position.y = 0.68;
     censer.add(glow);
 
-    const halo = new THREE.Mesh(new THREE.SphereGeometry(0.75, 8, 6), mats.halo);
+    const halo = new THREE.Mesh(new THREE.SphereGeometry(0.68, 16, 12), mats.halo);
     halo.position.y = 0.72;
     halo.renderOrder = 4;
     censer.add(halo);
@@ -14892,6 +14899,162 @@ export class LanternNightScene implements ISpace {
     baseGeo.dispose();
   }
 
+  /**
+   * Wave 79: 12 Concentric Golden Ripples beneath the 4 Diagonal Mirror-Water Gates
+   * at (±56, 0, -52) and (±56, 0, 64), 3 expanding rings per gate on the mirror-black water.
+   */
+  private buildDiagonalToriiConcentricRipples(): void {
+    const anchors: Array<[number, number]> = [
+      [-56, -52],
+      [56, -52],
+      [-56, 64],
+      [56, 64]
+    ];
+    const ringsPerAnchor = 3;
+    const count = anchors.length * ringsPerAnchor;
+    const basePosArr = new Float32Array(count * 4);
+    const paramsArr = new Float32Array(count * 4);
+
+    let idx = 0;
+    for (let a = 0; a < anchors.length; a++) {
+      const [ax, az] = anchors[a];
+      for (let r = 0; r < ringsPerAnchor; r++) {
+        basePosArr[idx * 4 + 0] = ax;
+        basePosArr[idx * 4 + 1] = 0.015;
+        basePosArr[idx * 4 + 2] = az;
+        basePosArr[idx * 4 + 3] = 3.8 + r * 1.35;
+
+        paramsArr[idx * 4 + 0] = a * 1.5 + r * 2.08;
+        paramsArr[idx * 4 + 1] = 0.21 + r * 0.035;
+        paramsArr[idx * 4 + 2] = 0.08;
+        paramsArr[idx * 4 + 3] = 0.72 - r * 0.14;
+        idx++;
+      }
+    }
+
+    const geo = new THREE.PlaneGeometry(1, 1);
+    geo.rotateX(-Math.PI / 2);
+    geo.setAttribute('aBasePos', new THREE.InstancedBufferAttribute(basePosArr, 4));
+    geo.setAttribute('aParams', new THREE.InstancedBufferAttribute(paramsArr, 4));
+
+    this.diagToriiRippleMat = createHoaDangRippleMaterial();
+    const inst = new THREE.InstancedMesh(geo, this.diagToriiRippleMat, count);
+    inst.name = 'DiagonalToriiConcentricRipples';
+    const identity = new THREE.Matrix4();
+    for (let i = 0; i < count; i++) inst.setMatrixAt(i, identity);
+    inst.instanceMatrix.needsUpdate = true;
+    inst.frustumCulled = false;
+    inst.renderOrder = 3;
+    this.scene.add(inst);
+  }
+
+  /**
+   * Wave 79: 16 Undulating Outer Quadrant Water Shimmer Veil Ribbons framing the distant
+   * diagonal mirror-water approaches (r ∈ [64, 92]) in warm golden-amber reflections.
+   */
+  private buildOuterQuadrantMirrorShimmerVeil(): void {
+    const count = 16;
+    const rng = mulberry32(79162026);
+    const colSpecArr = new Float32Array(count * 4);
+    const colWidthArr = new Float32Array(count * 2);
+
+    const quadCenters = [Math.PI * 0.25, Math.PI * 0.75, Math.PI * 1.25, Math.PI * 1.75];
+
+    for (let i = 0; i < count; i++) {
+      const q = i % 4;
+      const lane = Math.floor(i / 4);
+      const ang = quadCenters[q] + (lane - 1.5) * 0.16 + (rng() - 0.5) * 0.08;
+      const rad = 64.0 + lane * 7.2 + rng() * 5.0;
+      const x = Math.cos(ang) * rad;
+      const z = 5.0 + Math.sin(ang) * rad;
+      const len = 14.0 + rng() * 12.0;
+      const phase = rng() * Math.PI * 2;
+
+      colSpecArr[i * 4 + 0] = x;
+      colSpecArr[i * 4 + 1] = z;
+      colSpecArr[i * 4 + 2] = len;
+      colSpecArr[i * 4 + 3] = phase;
+
+      colWidthArr[i * 2 + 0] = 0.74 + rng() * 0.64;
+      colWidthArr[i * 2 + 1] = 0.56 + rng() * 0.34;
+    }
+
+    const geo = new THREE.PlaneGeometry(1, 1);
+    geo.rotateX(-Math.PI / 2);
+    geo.setAttribute('aColSpec', new THREE.InstancedBufferAttribute(colSpecArr, 4));
+    geo.setAttribute('aColWidth', new THREE.InstancedBufferAttribute(colWidthArr, 2));
+
+    this.outerQuadShimmerVeilMat = createShimmerColumnMaterial();
+    const inst = new THREE.InstancedMesh(geo, this.outerQuadShimmerVeilMat, count);
+    inst.name = 'OuterQuadrantMirrorShimmerVeil';
+    const identity = new THREE.Matrix4();
+    for (let i = 0; i < count; i++) inst.setMatrixAt(i, identity);
+    inst.instanceMatrix.needsUpdate = true;
+    inst.frustumCulled = false;
+    inst.renderOrder = 2;
+    this.scene.add(inst);
+  }
+
+  /**
+   * Wave 79: 64 Lower Horizon Warm Gold Halo Sky Lanterns + 64 Rippled Vertical Reflections
+   * hovering low above the 360° perimeter, casting long liquid-gold trails onto the mirror-black lake.
+   */
+  private buildLowerHorizonWarmGoldHalo(): void {
+    const count = 64;
+    const rng = mulberry32(79642026);
+    const baseGeo = createSkyLanternGeometry();
+
+    const basePosArr = new Float32Array(count * 4);
+    const paramsArr = new Float32Array(count * 4);
+    const tintArr = new Float32Array(count);
+
+    for (let i = 0; i < count; i++) {
+      const ang = (i / count) * Math.PI * 2 + (rng() - 0.5) * 0.08;
+      const rad = 82.0 + rng() * 36.0;
+      const x = Math.cos(ang) * rad;
+      const z = 5.0 + Math.sin(ang) * rad;
+      const y = 8.0 + rng() * 22.0;
+      const scale = 0.88 + rng() * 0.64;
+
+      basePosArr[i * 4 + 0] = x;
+      basePosArr[i * 4 + 1] = y;
+      basePosArr[i * 4 + 2] = z;
+      basePosArr[i * 4 + 3] = scale;
+
+      paramsArr[i * 4 + 0] = rng() * Math.PI * 2;
+      paramsArr[i * 4 + 1] = 0.36 + rng() * 0.34;
+      paramsArr[i * 4 + 2] = 0.42 + rng() * 0.46;
+      paramsArr[i * 4 + 3] = 0.64 + rng() * 0.56;
+
+      tintArr[i] = 0.14 + rng() * 0.76;
+    }
+
+    const identity = new THREE.Matrix4();
+    const makeLowerHorizonHalo79 = (isReflection: boolean): THREE.InstancedMesh => {
+      const g = baseGeo.clone();
+      g.setAttribute('aBasePos', new THREE.InstancedBufferAttribute(basePosArr, 4));
+      g.setAttribute('aParams', new THREE.InstancedBufferAttribute(paramsArr, 4));
+      g.setAttribute('aTint', new THREE.InstancedBufferAttribute(tintArr, 1));
+      const mat = createSkyLanternMaterial(isReflection);
+      if (isReflection) {
+        this.lowerHorizonGoldHaloReflMat = mat;
+      } else {
+        this.lowerHorizonGoldHaloMat = mat;
+      }
+      const inst = new THREE.InstancedMesh(g, mat, count);
+      inst.name = isReflection ? 'LowerHorizonWarmGoldHaloRefls' : 'LowerHorizonWarmGoldHalo';
+      for (let i = 0; i < count; i++) inst.setMatrixAt(i, identity);
+      inst.instanceMatrix.needsUpdate = true;
+      inst.frustumCulled = false;
+      inst.renderOrder = isReflection ? 1 : 3;
+      return inst;
+    };
+
+    this.scene.add(makeLowerHorizonHalo79(true));
+    this.scene.add(makeLowerHorizonHalo79(false));
+    baseGeo.dispose();
+  }
+
   public update(deltaTime: number, elapsedTime: number): void {
     if (!this.isInitialized) return;
     this.lastDeltaTime = deltaTime;
@@ -15175,6 +15338,10 @@ export class LanternNightScene implements ISpace {
     if (this.diagGateLotusReflMat) this.diagGateLotusReflMat.uniforms.uTime.value = elapsedTime;
     if (this.midSkySpiralAmberMat) this.midSkySpiralAmberMat.uniforms.uTime.value = elapsedTime;
     if (this.midSkySpiralAmberReflMat) this.midSkySpiralAmberReflMat.uniforms.uTime.value = elapsedTime;
+    if (this.diagToriiRippleMat) this.diagToriiRippleMat.uniforms.uTime.value = elapsedTime;
+    if (this.outerQuadShimmerVeilMat) this.outerQuadShimmerVeilMat.uniforms.uTime.value = elapsedTime;
+    if (this.lowerHorizonGoldHaloMat) this.lowerHorizonGoldHaloMat.uniforms.uTime.value = elapsedTime;
+    if (this.lowerHorizonGoldHaloReflMat) this.lowerHorizonGoldHaloReflMat.uniforms.uTime.value = elapsedTime;
 
     for (const scb of this.southCeremonialBargePair) {
       const ang = elapsedTime * 0.042 + scb.phase;
@@ -16165,6 +16332,16 @@ export class LanternNightScene implements ISpace {
       this.midSkySpiralAmberReflMat.uniforms.uBassEnergy.value = safeBass;
       this.midSkySpiralAmberReflMat.uniforms.uMidEnergy.value = safeMid;
     }
+    if (this.diagToriiRippleMat) this.diagToriiRippleMat.uniforms.uBassEnergy.value = safeBass;
+    if (this.outerQuadShimmerVeilMat) this.outerQuadShimmerVeilMat.uniforms.uBassEnergy.value = safeBass;
+    if (this.lowerHorizonGoldHaloMat) {
+      this.lowerHorizonGoldHaloMat.uniforms.uBassEnergy.value = safeBass;
+      this.lowerHorizonGoldHaloMat.uniforms.uMidEnergy.value = safeMid;
+    }
+    if (this.lowerHorizonGoldHaloReflMat) {
+      this.lowerHorizonGoldHaloReflMat.uniforms.uBassEnergy.value = safeBass;
+      this.lowerHorizonGoldHaloReflMat.uniforms.uMidEnergy.value = safeMid;
+    }
   }
 
   public updateConfig(newConfig: Partial<SpaceConfig>): void {
@@ -16304,6 +16481,8 @@ export class LanternNightScene implements ISpace {
       if (this.highZenithBrassConstReflMat) this.highZenithBrassConstReflMat.uniforms.uWindStrength.value = wStr;
       if (this.midSkySpiralAmberMat) this.midSkySpiralAmberMat.uniforms.uWindStrength.value = wStr;
       if (this.midSkySpiralAmberReflMat) this.midSkySpiralAmberReflMat.uniforms.uWindStrength.value = wStr;
+      if (this.lowerHorizonGoldHaloMat) this.lowerHorizonGoldHaloMat.uniforms.uWindStrength.value = wStr;
+      if (this.lowerHorizonGoldHaloReflMat) this.lowerHorizonGoldHaloReflMat.uniforms.uWindStrength.value = wStr;
     }
 
     if (this.onConfigUpdate) {
@@ -16742,6 +16921,10 @@ export class LanternNightScene implements ISpace {
     this.diagGateLotusReflMat = null;
     this.midSkySpiralAmberMat = null;
     this.midSkySpiralAmberReflMat = null;
+    this.diagToriiRippleMat = null;
+    this.outerQuadShimmerVeilMat = null;
+    this.lowerHorizonGoldHaloMat = null;
+    this.lowerHorizonGoldHaloReflMat = null;
     this.southCeremonialBargePair = [];
     this.ceremonialBargePair = [];
     this.westCorridorHoaDangMat = null;

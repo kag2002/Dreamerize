@@ -354,6 +354,11 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     const diagQuadShimmer = threeScene.getObjectByName('DiagonalQuadrantShimmerRibbons') as THREE.InstancedMesh;
     const highZenithBrass = threeScene.getObjectByName('HighZenithBrassConstellation') as THREE.InstancedMesh;
     const highZenithBrassRefl = threeScene.getObjectByName('HighZenithBrassConstellationRefls') as THREE.InstancedMesh;
+    const diagToriiGates = threeScene.getObjectByName('DiagonalMirrorWaterToriiGates');
+    const diagGateLotus = threeScene.getObjectByName('DiagonalGateLotusProcessions') as THREE.InstancedMesh;
+    const diagGateLotusRefl = threeScene.getObjectByName('DiagonalGateLotusProcessionRefls') as THREE.InstancedMesh;
+    const midSkySpiral = threeScene.getObjectByName('MidSkySpiralAmberLanterns') as THREE.InstancedMesh;
+    const midSkySpiralRefl = threeScene.getObjectByName('MidSkySpiralAmberLanternRefls') as THREE.InstancedMesh;
 
     expect(skyLanterns?.count).toBe(420);
     expect(skyRefl?.count).toBe(420);
@@ -589,6 +594,11 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     expect(diagQuadShimmer?.count).toBe(16);
     expect(highZenithBrass?.count).toBe(64);
     expect(highZenithBrassRefl?.count).toBe(64);
+    expect(diagToriiGates).toBeDefined();
+    expect(diagGateLotus?.count).toBe(32);
+    expect(diagGateLotusRefl?.count).toBe(32);
+    expect(midSkySpiral?.count).toBe(64);
+    expect(midSkySpiralRefl?.count).toBe(64);
     expect(spiralLanterns?.count).toBe(60);
     expect(spiralRefl?.count).toBe(60);
     expect(lanternAuras?.count).toBe(80);

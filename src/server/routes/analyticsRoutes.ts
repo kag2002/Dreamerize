@@ -2,15 +2,26 @@ import express, { Router, Request, Response, NextFunction } from 'express';
 import { authMiddleware, requireRole } from '../middleware/auth';
 import { analyticsBatchSchema } from '../../shared/schemas/analyticsSchema';
 import { telemetryService } from '../services/telemetryService';
-import { listSpaces, updateSpace, deleteSpace, ForbiddenSpaceError } from '../services/spaceService';
+import { listSpaces, getSpaceByIdOrSlug, updateSpace, deleteSpace, ForbiddenSpaceError } from '../services/spaceService';
 import { NODE_ENV } from '../config';
 
 const analyticsRouter = Router();
 const adminRouter = Router();
 
-// Rate limiter for public client telemetry ingestion (120 batches / 15 min per IP)
+const BUILTIN_SPACE_SLUGS = new Set([
+  'starry-night',
+  'cosmic-blackhole',
+  'misty-forest',
+  'paradise-sanctuary',
+  'ghibli-valley',
+  'vietnam-heritage',
+  'lantern-night',
+]);
+
+// Rate limiter for public client telemetry ingestion (120 batches / 15 min per IP, hard-capped map)
 const INGEST_WINDOW_MS = 15 * 60 * 1000;
 const INGEST_MAX_BATCHES = 120;
+const MAX_INGEST_BUCKETS = 2000;
 const ingestBuckets = new Map<string, { count: number; resetAt: number }>();
 
 function ingestRateLimit(req: Request, res: Response, next: NextFunction): void {
@@ -22,18 +33,25 @@ function ingestRateLimit(req: Request, res: Response, next: NextFunction): void 
   const now = Date.now();
   let bucket = ingestBuckets.get(ip);
   if (!bucket || now >= bucket.resetAt) {
-    bucket = { count: 1, resetAt: now + INGEST_WINDOW_MS };
-    ingestBuckets.set(ip, bucket);
-    if (ingestBuckets.size > 2000) {
+    if (ingestBuckets.size >= MAX_INGEST_BUCKETS) {
       for (const [k, b] of ingestBuckets) {
         if (now >= b.resetAt) ingestBuckets.delete(k);
       }
+      while (ingestBuckets.size >= MAX_INGEST_BUCKETS) {
+        const oldestKey = ingestBuckets.keys().next().value;
+        if (oldestKey === undefined) break;
+        ingestBuckets.delete(oldestKey);
+      }
     }
+    bucket = { count: 1, resetAt: now + INGEST_WINDOW_MS };
+    ingestBuckets.set(ip, bucket);
     next();
     return;
   }
   bucket.count += 1;
   if (bucket.count > INGEST_MAX_BATCHES) {
+    const retryAfterSec = Math.max(1, Math.ceil((bucket.resetAt - now) / 1000));
+    res.setHeader('Retry-After', String(retryAfterSec));
     res.status(429).json({ error: 'TooManyRequests', message: 'Telemetry rate limit exceeded' });
     return;
   }
@@ -133,10 +151,22 @@ adminRouter.patch('/spaces/:id/publish', (req: Request, res: Response): void => 
   }
 });
 
-// DELETE /api/admin/spaces/:id — delete a space from admin console
+// DELETE /api/admin/spaces/:id — delete a custom space from admin console (built-in spaces protected)
 adminRouter.delete('/spaces/:id', (req: Request, res: Response): void => {
   try {
-    const ok = deleteSpace(req.params.id, req.user!.id);
+    const existing = getSpaceByIdOrSlug(req.params.id);
+    if (!existing) {
+      res.status(404).json({ error: 'NotFound', message: `Space "${req.params.id}" not found` });
+      return;
+    }
+    if (BUILTIN_SPACE_SLUGS.has(existing.slug)) {
+      res.status(400).json({
+        error: 'BadRequest',
+        message: 'Cannot delete built-in spaces; hide them via publish toggle instead',
+      });
+      return;
+    }
+    const ok = deleteSpace(existing.id, req.user!.id);
     if (!ok) {
       res.status(404).json({ error: 'NotFound', message: `Space "${req.params.id}" not found` });
       return;

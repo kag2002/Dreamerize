@@ -368,18 +368,29 @@ class TelemetryStore {
       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
     `);
 
-    for (const ev of events) {
-      const metaJson = ev.meta ? JSON.stringify(ev.meta).slice(0, 512) : null;
-      stmt.run(
-        ev.eventType,
-        ev.sessionId,
-        ev.spaceSlug ?? null,
-        ev.featureName ?? null,
-        Math.round(ev.durationMs ?? 0),
-        Number.isFinite(ev.valueNum) ? ev.valueNum : 0,
-        metaJson,
-        nowIso,
-      );
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      for (const ev of events) {
+        const metaJson = ev.meta ? JSON.stringify(ev.meta).slice(0, 512) : null;
+        stmt.run(
+          ev.eventType,
+          ev.sessionId,
+          ev.spaceSlug ?? null,
+          ev.featureName ?? null,
+          Math.round(ev.durationMs ?? 0),
+          Number.isFinite(ev.valueNum) ? ev.valueNum : 0,
+          metaJson,
+          nowIso,
+        );
+      }
+      db.exec('COMMIT');
+    } catch (err) {
+      try {
+        db.exec('ROLLBACK');
+      } catch {
+        // ignore rollback error
+      }
+      throw err;
     }
 
     // Periodic retention pruning (keep last 30 days)

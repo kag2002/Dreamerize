@@ -5,6 +5,7 @@ import { runMigrations } from './db/migrations';
 import { seedDatabase } from './db/seed';
 import { closeDatabase, getDatabase } from './db/connection';
 import { attachRoomWebSocketServer } from './realtime/wsServer';
+import { telemetryService } from './services/telemetryService';
 
 try {
   const db = getDatabase();
@@ -26,6 +27,7 @@ server.requestTimeout = 30_000;
 server.keepAliveTimeout = 65_000;
 
 const wsHandle = attachRoomWebSocketServer(server);
+telemetryService.attachRealtimeSources(wsHandle.roomManager, wsHandle.wss);
 
 server.listen(PORT, () => {
   console.log(`Dreamerize server running on http://localhost:${PORT}`);

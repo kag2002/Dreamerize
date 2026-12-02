@@ -36,5 +36,21 @@ export function runMigrations(dbInstance?: DatabaseSync): void {
     CREATE INDEX IF NOT EXISTS idx_spaces_slug ON spaces(slug);
     CREATE INDEX IF NOT EXISTS idx_spaces_creator ON spaces(creator_id);
     CREATE INDEX IF NOT EXISTS idx_spaces_published ON spaces(is_published);
+
+    CREATE TABLE IF NOT EXISTS analytics_events (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      event_type TEXT NOT NULL CHECK(event_type IN ('map_view', 'map_exit', 'map_load', 'feature_use', 'perf_sample', 'client_error')),
+      session_id TEXT NOT NULL,
+      space_slug TEXT,
+      feature_name TEXT,
+      duration_ms INTEGER NOT NULL DEFAULT 0,
+      value_num REAL NOT NULL DEFAULT 0,
+      meta TEXT,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_analytics_created ON analytics_events(created_at);
+    CREATE INDEX IF NOT EXISTS idx_analytics_type_space ON analytics_events(event_type, space_slug);
+    CREATE INDEX IF NOT EXISTS idx_analytics_type_feature ON analytics_events(event_type, feature_name);
   `);
 }

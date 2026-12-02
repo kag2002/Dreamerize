@@ -7,6 +7,7 @@ import {
   GraphicsCapabilities,
 } from './scene/capabilities/WebGPUCapability';
 import { getBuiltInSpaces } from './scene/framework/SpaceCatalog';
+import { telemetryClient } from './services/telemetryClient';
 
 const AuthModal = React.lazy(() =>
   import('./components/auth/AuthModal').then((m) => ({ default: m.AuthModal }))
@@ -16,6 +17,9 @@ const Import3DAssetForm = React.lazy(() =>
 );
 const GraphicsBackendBadge = React.lazy(() =>
   import('./components/admin/CreatorControlPanel').then((m) => ({ default: m.GraphicsBackendBadge }))
+);
+const AdminDashboard = React.lazy(() =>
+  import('./components/admin/AdminDashboard').then((m) => ({ default: m.AdminDashboard }))
 );
 
 interface SpaceCardItem {
@@ -149,6 +153,7 @@ const LandingPage: React.FC<{ onNavigate: (path: string, spaceEntity?: SpaceEnti
   }, []);
 
   useEffect(() => {
+    telemetryClient.trackLandingView();
     // Ensure any lingering WebGL canvas is removed when on landing page
     const staleCanvas = document.getElementById('space-canvas');
     if (staleCanvas && staleCanvas.parentElement) {
@@ -216,23 +221,42 @@ const LandingPage: React.FC<{ onNavigate: (path: string, spaceEntity?: SpaceEnti
           {user ? (
             <>
               {user.role === 'creator' && (
-                <button
-                  type="button"
-                  data-testid="import-3d-btn"
-                  onClick={() => setImportModalOpen(true)}
-                  style={{
-                    padding: '0.5rem 0.95rem',
-                    borderRadius: '10px',
-                    border: 'none',
-                    background: 'linear-gradient(135deg, #38bdf8, #818cf8)',
-                    color: '#020617',
-                    fontSize: '0.85rem',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                  }}
-                >
-                  ＋ Import 3DGS / GLB
-                </button>
+                <>
+                  <button
+                    type="button"
+                    data-testid="admin-dashboard-btn"
+                    onClick={() => onNavigate('/admin')}
+                    style={{
+                      padding: '0.5rem 0.95rem',
+                      borderRadius: '10px',
+                      border: '1px solid rgba(52, 211, 153, 0.45)',
+                      background: 'rgba(16, 185, 129, 0.16)',
+                      color: '#6ee7b7',
+                      fontSize: '0.85rem',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    📊 Admin
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="import-3d-btn"
+                    onClick={() => setImportModalOpen(true)}
+                    style={{
+                      padding: '0.5rem 0.95rem',
+                      borderRadius: '10px',
+                      border: 'none',
+                      background: 'linear-gradient(135deg, #38bdf8, #818cf8)',
+                      color: '#020617',
+                      fontSize: '0.85rem',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    ＋ Import 3DGS / GLB
+                  </button>
+                </>
               )}
               <span
                 style={{
@@ -541,12 +565,19 @@ export default function App() {
   const [selectedSpaceEntity, setSelectedSpaceEntity] = useState<SpaceEntity | null>(null);
 
   useEffect(() => {
+    telemetryClient.installGlobalErrorTracking();
+    const profileTimer = window.setTimeout(() => {
+      telemetryClient.trackDeviceProfile();
+    }, 1500);
     const handlePopState = () => {
       setPathname(window.location.pathname);
       setSelectedSpaceEntity(null);
     };
     window.addEventListener('popstate', handlePopState);
-    return () => window.removeEventListener('popstate', handlePopState);
+    return () => {
+      window.clearTimeout(profileTimer);
+      window.removeEventListener('popstate', handlePopState);
+    };
   }, []);
 
   const navigate = (nextPath: string, spaceEntity: SpaceEntity | null = null) => {
@@ -557,11 +588,31 @@ export default function App() {
     setPathname(nextPath);
   };
 
+  const [adminAuthOpen, setAdminAuthOpen] = useState(false);
+
   const spaceMatch = pathname.match(/^\/space\/([^/?#]+)/);
+  const isAdminRoute = pathname === '/admin' || pathname.startsWith('/admin/');
 
   return (
     <AuthProvider>
-      {spaceMatch ? (
+      {isAdminRoute ? (
+        <Suspense
+          fallback={
+            <div style={{ minHeight: '100vh', background: '#020617', color: '#94a3b8', padding: '3rem', textAlign: 'center' }}>
+              Đang tải giao diện Admin...
+            </div>
+          }
+        >
+          <AdminDashboard onNavigate={navigate} onOpenLogin={() => setAdminAuthOpen(true)} />
+          {adminAuthOpen && (
+            <AuthModal
+              isOpen={adminAuthOpen}
+              initialMode="login"
+              onClose={() => setAdminAuthOpen(false)}
+            />
+          )}
+        </Suspense>
+      ) : spaceMatch ? (
         <SpaceViewer
           slug={decodeURIComponent(spaceMatch[1])}
           initialSpaceEntity={selectedSpaceEntity}

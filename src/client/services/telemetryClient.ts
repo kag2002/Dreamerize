@@ -1,0 +1,379 @@
+import type { AnalyticsEventInput } from '../../shared/schemas/analyticsSchema';
+
+const SESSION_KEY = 'dreamerize_telemetry_sid_v1';
+const PROFILED_KEY = 'dreamerize_telemetry_profiled_v1';
+const FLUSH_INTERVAL_MS = 8_000;
+const FLUSH_BATCH_SIZE = 10;
+const MAX_QUEUE_SIZE = 50;
+const MAX_CLIENT_ERRORS_PER_SESSION = 5;
+
+export type TelemetryDeviceType = 'desktop' | 'mobile' | 'tablet';
+
+export interface PerfSampleStats {
+  drawCalls?: number;
+  triangles?: number;
+  geometries?: number;
+  textures?: number;
+  qualityTier?: string;
+}
+
+function detectDeviceType(): TelemetryDeviceType {
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') return 'desktop';
+  const ua = navigator.userAgent || '';
+  const width = window.innerWidth || 1280;
+  const isTouch = navigator.maxTouchPoints > 0;
+  if (/iPad|Tablet/i.test(ua) || (isTouch && width >= 768 && width <= 1180)) {
+    return 'tablet';
+  }
+  if (/Mobi|Android|iPhone|iPod/i.test(ua) || width < 768) {
+    return 'mobile';
+  }
+  return 'desktop';
+}
+
+function getViewportBucket(): string {
+  if (typeof window === 'undefined') return '1280-1919';
+  const w = window.innerWidth || 1280;
+  if (w < 768) return '<768';
+  if (w < 1280) return '768-1279';
+  if (w < 1920) return '1280-1919';
+  return '>=1920';
+}
+
+function detectWebGlRendererName(): string {
+  if (typeof document === 'undefined') return 'unknown';
+  try {
+    const canvas = document.createElement('canvas');
+    const gl =
+      (canvas.getContext('webgl2') as WebGL2RenderingContext | null) ||
+      (canvas.getContext('webgl') as WebGLRenderingContext | null);
+    if (!gl) return 'no-webgl';
+    let renderer = 'webgl';
+    const debugExt = gl.getExtension('WEBGL_debug_renderer_info');
+    if (debugExt) {
+      const raw = gl.getParameter(debugExt.UNMASKED_RENDERER_WEBGL);
+      if (typeof raw === 'string' && raw.trim()) {
+        renderer = raw.trim();
+      }
+    }
+    const loseExt = gl.getExtension('WEBGL_lose_context');
+    loseExt?.loseContext();
+    return renderer.replace(/[\r\n\t]+/g, ' ').slice(0, 72);
+  } catch {
+    return 'unknown';
+  }
+}
+
+function readJsHeapMb(): number | undefined {
+  if (typeof performance === 'undefined') return undefined;
+  const mem = (performance as unknown as { memory?: { usedJSHeapSize?: number } }).memory;
+  if (mem && typeof mem.usedJSHeapSize === 'number' && mem.usedJSHeapSize > 0) {
+    return Math.round((mem.usedJSHeapSize / (1024 * 1024)) * 10) / 10;
+  }
+  return undefined;
+}
+
+function getOrCreateSessionId(): string {
+  if (typeof window === 'undefined') return 'ssr_session';
+  try {
+    const existing = window.sessionStorage.getItem(SESSION_KEY);
+    if (existing && /^[a-zA-Z0-9_-]{4,64}$/.test(existing)) {
+      return existing;
+    }
+    const rand =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID().replace(/-/g, '').slice(0, 16)
+        : Math.random().toString(36).slice(2, 14) + Date.now().toString(36);
+    const sid = `ses_${rand}`;
+    window.sessionStorage.setItem(SESSION_KEY, sid);
+    return sid;
+  } catch {
+    return `ses_${Date.now().toString(36)}`;
+  }
+}
+
+class ClientTelemetry {
+  private queue: AnalyticsEventInput[] = [];
+  private flushTimer: ReturnType<typeof setTimeout> | null = null;
+  private activeMapSlug: string | null = null;
+  private activeMapEnteredAt = 0;
+  private lifecycleBound = false;
+  private errorHandlersBound = false;
+  private deviceProfileSent = false;
+  private cachedDeviceType: TelemetryDeviceType | null = null;
+  private sentErrorCount = 0;
+  private seenErrors = new Set<string>();
+
+  private getDeviceType(): TelemetryDeviceType {
+    if (!this.cachedDeviceType) {
+      this.cachedDeviceType = detectDeviceType();
+    }
+    return this.cachedDeviceType;
+  }
+
+  private ensureLifecycle(): void {
+    if (this.lifecycleBound || typeof window === 'undefined') return;
+    this.lifecycleBound = true;
+    window.addEventListener('pagehide', () => {
+      this.recordActiveMapExit();
+      this.flush(true);
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') {
+        this.flush(true);
+      }
+    });
+  }
+
+  private enqueue(event: Omit<AnalyticsEventInput, 'sessionId'>): void {
+    if (typeof window === 'undefined') return;
+    this.ensureLifecycle();
+    if (this.queue.length >= MAX_QUEUE_SIZE) {
+      this.queue.shift();
+    }
+    this.queue.push({
+      ...event,
+      sessionId: getOrCreateSessionId(),
+    });
+    if (this.queue.length >= FLUSH_BATCH_SIZE) {
+      this.flush(false);
+    } else if (this.flushTimer === null) {
+      this.flushTimer = setTimeout(() => {
+        this.flushTimer = null;
+        this.flush(false);
+      }, FLUSH_INTERVAL_MS);
+    }
+  }
+
+  public flush(useBeacon = false): void {
+    if (this.flushTimer !== null) {
+      clearTimeout(this.flushTimer);
+      this.flushTimer = null;
+    }
+    if (this.queue.length === 0 || typeof window === 'undefined') return;
+
+    const batch = this.queue.splice(0, 25);
+    const payload = JSON.stringify({ events: batch });
+
+    if (useBeacon && typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
+      try {
+        const blob = new Blob([payload], { type: 'text/plain;charset=UTF-8' });
+        if (navigator.sendBeacon('/api/analytics/events', blob)) {
+          return;
+        }
+      } catch {
+        // Fallback to keepalive fetch
+      }
+    }
+
+    if (typeof fetch === 'function') {
+      fetch('/api/analytics/events', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: payload,
+        keepalive: true,
+      }).catch(() => {});
+    }
+  }
+
+  public trackMapEnter(spaceSlug: string): void {
+    if (!spaceSlug) return;
+    if (this.activeMapSlug && this.activeMapSlug !== spaceSlug) {
+      this.recordActiveMapExit();
+    }
+    this.activeMapSlug = spaceSlug;
+    this.activeMapEnteredAt = Date.now();
+    this.enqueue({
+      eventType: 'map_view',
+      spaceSlug,
+      durationMs: 0,
+      valueNum: 1,
+    });
+  }
+
+  public recordActiveMapExit(): void {
+    if (!this.activeMapSlug || !this.activeMapEnteredAt) return;
+    const dwellMs = Math.max(0, Date.now() - this.activeMapEnteredAt);
+    const slug = this.activeMapSlug;
+    this.activeMapSlug = null;
+    this.activeMapEnteredAt = 0;
+    this.enqueue({
+      eventType: 'map_exit',
+      spaceSlug: slug,
+      durationMs: dwellMs,
+      valueNum: Math.round(dwellMs / 1000),
+    });
+  }
+
+  public trackMapLoad(spaceSlug: string, loadMs: number): void {
+    if (!spaceSlug || !Number.isFinite(loadMs) || loadMs <= 0) return;
+    this.enqueue({
+      eventType: 'map_load',
+      spaceSlug,
+      durationMs: Math.round(loadMs),
+      valueNum: Math.round(loadMs),
+    });
+  }
+
+  public trackPerfSample(
+    spaceSlug: string,
+    fps: number,
+    stats?: number | PerfSampleStats,
+  ): void {
+    if (!spaceSlug || !Number.isFinite(fps) || fps <= 0) return;
+    const normalized: PerfSampleStats =
+      typeof stats === 'number' ? { drawCalls: stats } : stats ?? {};
+    const meta: Record<string, string | number | boolean> = {
+      deviceType: this.getDeviceType(),
+    };
+    if (typeof normalized.drawCalls === 'number' && Number.isFinite(normalized.drawCalls)) {
+      meta.drawCalls = Math.round(normalized.drawCalls);
+    }
+    if (typeof normalized.triangles === 'number' && Number.isFinite(normalized.triangles)) {
+      meta.triangles = Math.round(normalized.triangles);
+    }
+    if (typeof normalized.geometries === 'number' && Number.isFinite(normalized.geometries)) {
+      meta.geometries = Math.round(normalized.geometries);
+    }
+    if (typeof normalized.textures === 'number' && Number.isFinite(normalized.textures)) {
+      meta.textures = Math.round(normalized.textures);
+    }
+    if (normalized.qualityTier) {
+      meta.qualityTier = normalized.qualityTier;
+    }
+    const heapMb = readJsHeapMb();
+    if (typeof heapMb === 'number') {
+      meta.heapMb = heapMb;
+    }
+    this.enqueue({
+      eventType: 'perf_sample',
+      spaceSlug,
+      durationMs: 0,
+      valueNum: Math.round(fps * 10) / 10,
+      meta,
+    });
+  }
+
+  public trackFeatureUse(
+    featureName: string,
+    spaceSlug?: string,
+    meta?: Record<string, string | number | boolean>,
+  ): void {
+    if (!featureName) return;
+    this.enqueue({
+      eventType: 'feature_use',
+      spaceSlug: spaceSlug || this.activeMapSlug || undefined,
+      featureName,
+      durationMs: 0,
+      valueNum: 1,
+      meta,
+    });
+  }
+
+  public trackLandingView(): void {
+    this.enqueue({
+      eventType: 'feature_use',
+      featureName: 'funnel:landing_view',
+      durationMs: 0,
+      valueNum: 1,
+      meta: { deviceType: this.getDeviceType() },
+    });
+  }
+
+  public trackMapTransition(fromSlug: string, toSlug: string): void {
+    if (!fromSlug || !toSlug || fromSlug === toSlug) return;
+    this.enqueue({
+      eventType: 'feature_use',
+      spaceSlug: fromSlug,
+      featureName: 'map_switch',
+      durationMs: 0,
+      valueNum: 1,
+      meta: { from: fromSlug, to: toSlug },
+    });
+  }
+
+  public trackDeviceProfile(): void {
+    if (this.deviceProfileSent || typeof window === 'undefined') return;
+    this.deviceProfileSent = true;
+    try {
+      if (window.sessionStorage.getItem(PROFILED_KEY) === '1') {
+        return;
+      }
+      window.sessionStorage.setItem(PROFILED_KEY, '1');
+    } catch {
+      // ignore storage errors
+    }
+
+    const nav = navigator as unknown as {
+      hardwareConcurrency?: number;
+      deviceMemory?: number;
+      gpu?: unknown;
+    };
+    const meta: Record<string, string | number | boolean> = {
+      deviceType: this.getDeviceType(),
+      viewport: getViewportBucket(),
+      dpr: Math.round((window.devicePixelRatio || 1) * 100) / 100,
+      cores: typeof nav.hardwareConcurrency === 'number' ? nav.hardwareConcurrency : 0,
+      memoryGb: typeof nav.deviceMemory === 'number' ? nav.deviceMemory : 0,
+      gpu: detectWebGlRendererName(),
+      webgpu: Boolean(nav.gpu),
+    };
+
+    this.enqueue({
+      eventType: 'feature_use',
+      featureName: 'session:device_profile',
+      durationMs: 0,
+      valueNum: 1,
+      meta,
+    });
+  }
+
+  public trackClientError(
+    kind: 'js_error' | 'unhandled_rejection' | 'webgl_context_lost',
+    rawMessage: string,
+    spaceSlug?: string,
+  ): void {
+    if (typeof window === 'undefined') return;
+    if (this.sentErrorCount >= MAX_CLIENT_ERRORS_PER_SESSION) return;
+    const message = (rawMessage || 'Unknown error').replace(/[\r\n\t]+/g, ' ').trim().slice(0, 140);
+    const dedupeKey = `${kind}:${message.slice(0, 60)}`;
+    if (this.seenErrors.has(dedupeKey)) return;
+    this.seenErrors.add(dedupeKey);
+    this.sentErrorCount += 1;
+
+    this.enqueue({
+      eventType: 'client_error',
+      spaceSlug: spaceSlug || this.activeMapSlug || undefined,
+      featureName: kind,
+      durationMs: 0,
+      valueNum: 1,
+      meta: {
+        message,
+        deviceType: this.getDeviceType(),
+      },
+    });
+  }
+
+  public installGlobalErrorTracking(): void {
+    if (this.errorHandlersBound || typeof window === 'undefined') return;
+    this.errorHandlersBound = true;
+
+    window.addEventListener('error', (event) => {
+      const msg = event.message || event.error?.message || 'Script error';
+      this.trackClientError('js_error', String(msg));
+    });
+
+    window.addEventListener('unhandledrejection', (event) => {
+      const reason = event.reason;
+      const msg =
+        typeof reason === 'string'
+          ? reason
+          : reason && typeof reason.message === 'string'
+            ? reason.message
+            : 'Unhandled promise rejection';
+      this.trackClientError('unhandled_rejection', msg);
+    });
+  }
+}
+
+export const telemetryClient = new ClientTelemetry();

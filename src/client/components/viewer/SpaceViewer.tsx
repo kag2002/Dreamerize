@@ -9,6 +9,7 @@ import {
   ViewerSettings,
   ViewerSettingsPopover,
 } from './ViewerSettingsPopover';
+import { telemetryClient } from '../../services/telemetryClient';
 import type { QualityTier } from '../../scene/framework/types';
 import {
   findBuiltInSpace,
@@ -857,6 +858,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
       ctrl.unlockPointer();
     } else {
       ctrl.lockPointer();
+      telemetryClient.trackFeatureUse('pointer_lock_360', activeSlug);
     }
   };
 
@@ -940,6 +942,9 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
     ) {
       return;
     }
+    if (activeSlug && targetSlug && targetSlug !== activeSlug) {
+      telemetryClient.trackMapTransition(activeSlug, targetSlug);
+    }
     if (latestRoomSnapRef.current || avatarMgrRef.current) {
       handleLeaveSpiritRoom();
     }
@@ -972,6 +977,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
       }
       engine?.setCinematicLetterbox(1.0);
       setIsCinematicTour(true);
+      telemetryClient.trackFeatureUse('cinematic_tour', activeSlug);
     } else {
       ctrl.setCinematicMode(false);
       engine?.setCinematicLetterbox(0.0);
@@ -988,12 +994,14 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
     audioMgrRef.current?.resume();
     setAtmosphereTime(hour);
     engineRef.current?.setAtmosphereState({ timeOfDay: hour, weather: atmosphereWeather });
+    telemetryClient.trackFeatureUse('atmosphere_time', activeSlug, { hour });
   };
 
   const handleSelectWeatherPreset = (nextWeather: AtmosphereWeather) => {
     audioMgrRef.current?.resume();
     setAtmosphereWeather(nextWeather);
     engineRef.current?.setAtmosphereState({ timeOfDay: atmosphereTime, weather: nextWeather });
+    telemetryClient.trackFeatureUse(`weather_${nextWeather}`, activeSlug);
   };
 
   const handleSelectQualityTier = (tier: QualityTier) => {
@@ -1003,6 +1011,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
       window.localStorage?.setItem(QUALITY_TIER_STORAGE_KEY, tier);
     } catch { }
     engineRef.current?.setQualityTier(tier);
+    telemetryClient.trackFeatureUse(`quality_${tier}`, activeSlug);
   };
 
   const handleToggleFullView = () => {
@@ -1011,6 +1020,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
     setIsFullView((prev) => {
       const next = !prev;
       if (next) {
+        telemetryClient.trackFeatureUse('full_view', activeSlug);
         setShowLandmarkPopover(false);
         setShowAtmospherePopover(false);
         setShowCreatorPanel(false);
@@ -1045,6 +1055,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
     );
     setCameraMode(cameraCtrl.mode);
     setElevationOffsetMeters(0);
+    telemetryClient.trackFeatureUse('poi_teleport', activeSlug, { poiIndex: index });
 
     setSelectedPoiIndex(index);
     if (typeof document !== 'undefined' && document.activeElement instanceof HTMLElement) {
@@ -1220,6 +1231,10 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
       characterId: payload.characterId,
       spawnPos: spawnTuple,
     });
+    telemetryClient.trackFeatureUse('room_join', activeSlug, {
+      mode: payload.mode,
+      role: payload.role,
+    });
 
     if (roomMoveTimerRef.current !== null) {
       window.clearInterval(roomMoveTimerRef.current);
@@ -1271,6 +1286,63 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
     }
   };
 
+  // Track map views, dwell time & gentle 30s FPS/draw-call health sampling for Admin analytics
+  useEffect(() => {
+    if (!activeSlug) return;
+    const enterTs = performance.now();
+    telemetryClient.trackMapEnter(activeSlug);
+
+    let frames = 0;
+    let rafId = 0;
+    let sampleStart = performance.now();
+    const countFrame = () => {
+      frames += 1;
+      rafId = window.requestAnimationFrame(countFrame);
+    };
+    rafId = window.requestAnimationFrame(countFrame);
+
+    const loadReportedTimer = window.setTimeout(() => {
+      const loadMs = Math.max(50, Math.round(performance.now() - enterTs));
+      telemetryClient.trackMapLoad(activeSlug, loadMs);
+    }, 1200);
+
+    const perfTimer = window.setInterval(() => {
+      if (document.hidden) {
+        frames = 0;
+        sampleStart = performance.now();
+        return;
+      }
+      const elapsedSec = (performance.now() - sampleStart) / 1000;
+      if (elapsedSec >= 2 && frames > 0) {
+        const fps = Math.min(144, frames / elapsedSec);
+        const rs = engineRef.current?.lastRenderStats;
+        telemetryClient.trackPerfSample(activeSlug, fps, {
+          drawCalls: rs?.calls,
+          triangles: rs?.triangles,
+          geometries: rs?.geometries,
+          textures: rs?.textures,
+          qualityTier,
+        });
+      }
+      frames = 0;
+      sampleStart = performance.now();
+    }, 30_000);
+
+    const canvasEl = document.getElementById('space-canvas');
+    const handleContextLost = () => {
+      telemetryClient.trackClientError('webgl_context_lost', 'WebGL context lost', activeSlug);
+    };
+    canvasEl?.addEventListener('webglcontextlost', handleContextLost);
+
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.clearTimeout(loadReportedTimer);
+      window.clearInterval(perfTimer);
+      canvasEl?.removeEventListener('webglcontextlost', handleContextLost);
+      telemetryClient.recordActiveMapExit();
+    };
+  }, [activeSlug]);
+
   const handleTogglePetAutoWander = () => {
     const mgr = avatarMgrRef.current;
     if (!mgr) return;
@@ -1280,6 +1352,9 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
       setCameraMode('third_person');
     }
     mgr.togglePetAutoWander();
+    if (willEnable) {
+      telemetryClient.trackFeatureUse('pet_auto_wander', activeSlug);
+    }
   };
 
   const handleToggleRoomCameraView = () => {
@@ -1288,6 +1363,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
     const nextMode: CameraMode = ctrl.mode === 'third_person' ? 'first_person' : 'third_person';
     ctrl.setMode(nextMode, 0.7);
     setCameraMode(nextMode);
+    telemetryClient.trackFeatureUse(`camera_${nextMode}`, activeSlug);
   };
 
   const handleEnterFocusWindow = () => {
@@ -2491,20 +2567,20 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
                   borderRadius: '10px',
                   border:
                     showAtmospherePopover ||
-                    atmosphereTime !== getDefaultAtmosphereHour(activeSlug) ||
-                    atmosphereWeather !== 'clear'
+                      atmosphereTime !== getDefaultAtmosphereHour(activeSlug) ||
+                      atmosphereWeather !== 'clear'
                       ? '1px solid rgba(56, 189, 248, 0.6)'
                       : '1px solid rgba(148, 163, 184, 0.2)',
                   background:
                     showAtmospherePopover ||
-                    atmosphereTime !== getDefaultAtmosphereHour(activeSlug) ||
-                    atmosphereWeather !== 'clear'
+                      atmosphereTime !== getDefaultAtmosphereHour(activeSlug) ||
+                      atmosphereWeather !== 'clear'
                       ? 'rgba(56, 189, 248, 0.18)'
                       : 'rgba(255, 255, 255, 0.06)',
                   color:
                     showAtmospherePopover ||
-                    atmosphereTime !== getDefaultAtmosphereHour(activeSlug) ||
-                    atmosphereWeather !== 'clear'
+                      atmosphereTime !== getDefaultAtmosphereHour(activeSlug) ||
+                      atmosphereWeather !== 'clear'
                       ? '#bae6fd'
                       : '#e2e8f0',
                   fontSize: '0.75rem',
@@ -2700,20 +2776,24 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
               onSendChat={(text) => {
                 roomClientRef.current?.sendChat(text);
                 roomAudioRef.current?.playChatBlip(0.8);
+                telemetryClient.trackFeatureUse('room_chat', activeSlug);
               }}
               onSendEmote={(emoteId) => {
                 roomClientRef.current?.sendEmote(emoteId);
                 roomAudioRef.current?.playChatBlip(0.9);
+                telemetryClient.trackFeatureUse('room_emote', activeSlug);
               }}
               onTriggerAction={() => avatarMgrRef.current?.triggerLocalAction()}
               onSelectCharacter={(charId) => {
                 roomClientRef.current?.changeCharacter(charId);
                 avatarMgrRef.current?.triggerCharacterSwapFx(charId);
                 roomAudioRef.current?.playActionSfx(charId, 0.9);
+                telemetryClient.trackFeatureUse('character_swap', activeSlug);
                 handleReturnMovementFocus();
               }}
               onTriggerInteraction={(interactionId) => {
                 avatarMgrRef.current?.triggerLocalInteraction(interactionId);
+                telemetryClient.trackFeatureUse('room_interaction', activeSlug);
               }}
               onTriggerVfx={(vfxType: SignatureVfxType) => {
                 avatarMgrRef.current?.triggerLocalVfx(vfxType);
@@ -2729,6 +2809,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
                     ? cameraCtrlRef.current.getThirdPersonYaw()
                     : (engineRef.current?.getCamera()?.rotation.y ?? 0);
                 roomClientRef.current?.placeSticker(stickerId, pos, yaw);
+                telemetryClient.trackFeatureUse('room_sticker', activeSlug);
               }}
               onSetLocomotion={(mode) => {
                 roomClientRef.current?.setLocomotion(mode);

@@ -6,6 +6,8 @@ import fs from 'node:fs';
 import authRoutes from './routes/authRoutes';
 import spaceRoutes from './routes/spaceRoutes';
 import healthRoutes from './routes/healthRoutes';
+import { analyticsRouter, adminRouter } from './routes/analyticsRoutes';
+import { telemetryService } from './services/telemetryService';
 import { errorHandler } from './middleware/errorHandler';
 import { createMusicStreamMiddleware } from './middleware/musicStream';
 
@@ -47,6 +49,7 @@ export function createApp(): Express {
   app.use(cors({ origin: buildCorsOriginOption(), credentials: true }));
   app.use(cookieParser());
   app.use(express.json({ limit: '100kb' }));
+  app.use(telemetryService.middleware());
 
   // Bounded HTTP 206 streaming for /music/* loops before generic static serving
   app.use(createMusicStreamMiddleware());
@@ -66,6 +69,8 @@ export function createApp(): Express {
   app.use('/api/auth', authRoutes);
   app.use('/api/spaces', spaceRoutes);
   app.use('/api/health', healthRoutes);
+  app.use('/api/analytics', analyticsRouter);
+  app.use('/api/admin', adminRouter);
 
   // Client SPA fallback if in production client build exists
   if (fs.existsSync(clientDistDir)) {

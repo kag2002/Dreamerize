@@ -502,9 +502,9 @@ export const DEFAULT_WIND_CHIME_SANCTUARY_CONFIG: SpaceConfig = {
   shaders: {},
   audio: {
     trackId: 'wind-chime-sanctuary-ambient',
-    name: 'Thiền Định Chuông Gió Koshi (Thanh Tịnh)',
+    name: 'Thiền Định Chuông Gió Koshi & Gió Rừng Thanh Tịnh',
     sourceUrl: '/music/wind-chime-zen-meditation.m4a',
-    defaultVolume: 0.68,
+    defaultVolume: 0.74,
     loop: true,
     ambientType: 'audio_buffer',
     reverb: { decay: 3.4, wet: 0.38 }

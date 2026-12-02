@@ -29,15 +29,15 @@ export interface WindChimeAudioConfig extends AudioConfig {
 }
 
 /**
- * Meditative Zen Koshi wind-chime + whisper-quiet gentle breeze soundscape
- * (sparse warm harmonic chimes spaced ~12–18s apart with peaceful silence
- * between phrases, arranged from a CC0 Koshi harmonic wind chime recording).
+ * Continuous meditative Zen Koshi wind-chime + real gentle forest wind soundscape
+ * (continuous CC0 Koshi harmonic chimes blended seamlessly with real CC BY 4.0
+ * forest breeze swells so both wind and chimes remain calmly present throughout).
  */
 export const WIND_CHIME_AUDIO_CONFIG: WindChimeAudioConfig = {
   trackId: 'wind-chime-sanctuary-ambient',
-  name: 'Thiền Định Chuông Gió Koshi (Thanh Tịnh)',
+  name: 'Thiền Định Chuông Gió Koshi & Gió Rừng Thanh Tịnh',
   sourceUrl: '/music/wind-chime-zen-meditation.m4a',
-  defaultVolume: 0.68,
+  defaultVolume: 0.74,
   loop: true,
   ambientType: 'audio_buffer',
   reverb: {
@@ -45,16 +45,20 @@ export const WIND_CHIME_AUDIO_CONFIG: WindChimeAudioConfig = {
     wet: 0.38,
   },
   licenseMetadata: {
-    originalTitle: 'Windglockenspiel.Koshi.ogg (Zen Meditation Arrangement)',
-    creator: 'Wikimedia Commons contributor (CC0 1.0) — meditative arrangement',
-    location: 'Studio Koshi harmonic wind chime recording',
-    licenseName: 'Creative Commons CC0 1.0 Universal (Public Domain Dedication)',
-    licenseUrl: 'https://creativecommons.org/publicdomain/zero/1.0/',
-    sourcePageUrl: 'https://commons.wikimedia.org/wiki/File:Windglockenspiel.Koshi.ogg',
-    sourceFileUrl: 'https://upload.wikimedia.org/wikipedia/commons/a/a6/Windglockenspiel.Koshi.ogg',
+    originalTitle:
+      'Windglockenspiel.Koshi.ogg (CC0) + Wind in forest (Gravity Sound).wav (CC BY 4.0)',
+    creator: 'Wikimedia Commons CC0 contributor + Gravity Sound (CC BY 4.0)',
+    location: 'Continuous Koshi harmonic wind chimes + natural forest breeze mix',
+    licenseName:
+      'Creative Commons CC0 1.0 (Koshi Chimes) & CC BY 4.0 (Gravity Sound Forest Wind)',
+    licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+    sourcePageUrl:
+      'https://commons.wikimedia.org/wiki/File:Wind_in_forest_(Gravity_Sound).wav',
+    sourceFileUrl:
+      'https://upload.wikimedia.org/wikipedia/commons/4/47/Wind_in_forest_%28Gravity_Sound%29.wav',
     durationSeconds: 180,
-    fileSizeBytes: 3694006,
-    formatSummary: 'AAC (M4A), Stereo 2ch, 44100 Hz, ~162.5 kbps',
+    fileSizeBytes: 4242199,
+    formatSummary: 'AAC (M4A), Stereo 2ch, 44100 Hz, ~186.8 kbps',
   },
 };
 

@@ -116,9 +116,28 @@ export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({
   const [query, setQuery] = useState<string>('');
   const [keepOpen, setKeepOpen] = useState<boolean>(false);
   const [hovered, setHovered] = useState<HoveredEntry | null>(null);
+  // Progressive frame-paced catalog rendering (prevents 58 synchronous 64x64 canvas bakes on open)
+  const [renderBudget, setRenderBudget] = useState<number>(20);
 
   const searchRef = useRef<HTMLInputElement | null>(null);
   const lastHoverKeyRef = useRef<string>('');
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setRenderBudget(20);
+    let rafId = 0;
+    const step = () => {
+      setRenderBudget((prev) => {
+        if (prev >= 120) return prev;
+        rafId = window.requestAnimationFrame(step);
+        return prev + 20;
+      });
+    };
+    rafId = window.requestAnimationFrame(step);
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
+  }, [isOpen, tab, filter, query]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -725,7 +744,7 @@ export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({
               </div>
             )}
             {tab === 'character' &&
-              filteredCharacters.map((char) => {
+              filteredCharacters.slice(0, renderBudget).map((char) => {
                 const fav = favoriteSet.has(makeDiscoveryKey('character', char.id));
                 const isEquipped = char.id === activeCharacterId;
                 const isPreviewed = activePreview?.kind === 'character' && activePreview.id === char.id;
@@ -798,7 +817,7 @@ export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({
               })}
 
             {tab === 'emote' &&
-              filteredEmotes.map((emId) => {
+              filteredEmotes.slice(0, renderBudget).map((emId) => {
                 const fav = favoriteSet.has(makeDiscoveryKey('emote', emId));
                 const pinned = pinnedKeySet.has(makeDiscoveryKey('emote', emId));
                 const isPreviewed = activePreview?.kind === 'emote' && activePreview.id === emId;

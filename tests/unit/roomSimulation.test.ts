@@ -5,7 +5,7 @@ import { PIXEL_CHARACTERS } from '../../src/shared/data/pixelCharacters';
 import { SPIRIT_INTERACTIONS } from '../../src/shared/data/spiritInteractions';
 import { ROOM_DICTIONARY } from '../../src/shared/i18n/roomI18n';
 import { stripDisguisingUnicode } from '../../src/server/realtime/RoomManager';
-import { resolveClientIp } from '../../src/server/realtime/wsServer';
+import { formatWsDiagnostic, resolveClientIp } from '../../src/server/realtime/wsServer';
 import {
   BOOP_COOLDOWN_MS,
   MICRO_EVENT_INTERVAL_MS,
@@ -674,5 +674,11 @@ describe('RoomSimulation', () => {
         true,
       ),
     ).toBe('198.51.100.4');
+  });
+
+  it('maps WebSocket diagnostic codes strictly to allowlisted static messages', () => {
+    expect(formatWsDiagnostic('RATE_LIMITED')).toBe('Too many WebSocket messages; slow down');
+    expect(formatWsDiagnostic('INVALID_MESSAGE')).toBe('Invalid client message payload');
+    expect(formatWsDiagnostic('UNTRUSTED_INTERNAL_LEAK')).toBe('Protocol error');
   });
 });

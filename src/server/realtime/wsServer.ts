@@ -21,7 +21,24 @@ export interface RoomWebSocketOptions {
 export interface RoomWebSocketHandle {
   wss: WebSocketServer;
   roomManager: RoomManager;
+  getDiagnostics: () => Readonly<Record<string, number>>;
   close: () => void;
+}
+
+const WS_DIAGNOSTIC_ALLOWLIST: Record<string, string> = {
+  RATE_LIMITED: 'Too many WebSocket messages; slow down',
+  INVALID_JSON: 'Payload must be valid JSON',
+  INVALID_MESSAGE: 'Invalid client message payload',
+  ORIGIN_DENIED: 'Origin not allowed',
+  IP_LIMIT: 'Too many concurrent WebSocket connections',
+};
+
+/**
+ * Maps internal protocol error codes to strictly allowlisted static messages
+ * so untrusted client payloads or internal schema details are never echoed or logged.
+ */
+export function formatWsDiagnostic(code: string): string {
+  return WS_DIAGNOSTIC_ALLOWLIST[code] ?? 'Protocol error';
 }
 
 function parseEnvAllowedOrigins(): Set<string> {
@@ -93,6 +110,16 @@ export function attachRoomWebSocketServer(
 
   const ipConnCounts = new Map<string, number>();
   const aliveSockets = new WeakMap<WebSocket, boolean>();
+  const diagnosticCounts: Record<string, number> = {
+    RATE_LIMITED: 0,
+    INVALID_JSON: 0,
+    INVALID_MESSAGE: 0,
+    ORIGIN_DENIED: 0,
+    IP_LIMIT: 0,
+  };
+  const recordDiagnostic = (code: keyof typeof diagnosticCounts) => {
+    diagnosticCounts[code] = (diagnosticCounts[code] ?? 0) + 1;
+  };
 
   const getClientIp = (req: http.IncomingMessage): string => resolveClientIp(req);
 
@@ -103,12 +130,14 @@ export function attachRoomWebSocketServer(
     verifyClient: (info, done) => {
       const origin = info.req.headers.origin;
       if (!isAllowedWsOrigin(origin, allowedOrigins, info.req.headers.host)) {
-        done(false, 403, 'Origin not allowed');
+        recordDiagnostic('ORIGIN_DENIED');
+        done(false, 403, formatWsDiagnostic('ORIGIN_DENIED'));
         return;
       }
       const ip = getClientIp(info.req);
       if ((ipConnCounts.get(ip) ?? 0) >= maxConnectionsPerIp) {
-        done(false, 429, 'Too many concurrent WebSocket connections');
+        recordDiagnostic('IP_LIMIT');
+        done(false, 429, formatWsDiagnostic('IP_LIMIT'));
         return;
       }
       done(true);
@@ -175,9 +204,10 @@ export function attachRoomWebSocketServer(
       }
       if (tokens < 1) {
         rateViolations += 1;
+        recordDiagnostic('RATE_LIMITED');
         if (nowMs - lastRateErrorAt >= 1000) {
           lastRateErrorAt = nowMs;
-          sendError(ws, 'RATE_LIMITED', 'Too many WebSocket messages; slow down');
+          sendError(ws, 'RATE_LIMITED', formatWsDiagnostic('RATE_LIMITED'));
         }
         if (rateViolations >= 40) {
           ws.close(1008, 'Sustained rate limit exceeded');
@@ -192,8 +222,9 @@ export function attachRoomWebSocketServer(
         parsed = JSON.parse(raw.toString());
       } catch {
         invalidFrames += 1;
+        recordDiagnostic('INVALID_JSON');
         tokens = Math.max(0, tokens - 4);
-        sendError(ws, 'INVALID_JSON', 'Payload must be valid JSON');
+        sendError(ws, 'INVALID_JSON', formatWsDiagnostic('INVALID_JSON'));
         if (invalidFrames >= 15) ws.close(1008, 'Too many malformed frames');
         return;
       }
@@ -201,12 +232,9 @@ export function attachRoomWebSocketServer(
       const validation = ClientMessageSchema.safeParse(parsed);
       if (!validation.success) {
         invalidFrames += 1;
+        recordDiagnostic('INVALID_MESSAGE');
         tokens = Math.max(0, tokens - 4);
-        sendError(
-          ws,
-          'INVALID_MESSAGE',
-          validation.error.issues[0]?.message ?? 'Invalid client message schema',
-        );
+        sendError(ws, 'INVALID_MESSAGE', formatWsDiagnostic('INVALID_MESSAGE'));
         if (invalidFrames >= 15) ws.close(1008, 'Too many malformed frames');
         return;
       }
@@ -240,6 +268,7 @@ export function attachRoomWebSocketServer(
   return {
     wss,
     roomManager,
+    getDiagnostics: () => ({ ...diagnosticCounts }),
     close: cleanup,
   };
 }

@@ -411,9 +411,10 @@ export class RoomManager implements IRoomRegistry {
         }
       }
       if (hasReadyClient) {
+        const monotonicTime = Math.max(nowMs, room.lastBroadcastAt + 1);
         const payload = JSON.stringify({
           type: 'room_snapshot',
-          snapshot: room.sim.getSnapshot(nowMs),
+          snapshot: room.sim.getSnapshot(monotonicTime),
           events,
         } satisfies ServerMessage);
 
@@ -425,10 +426,12 @@ export class RoomManager implements IRoomRegistry {
             session.socket.send(payload);
           }
         }
+        room.lastBroadcastAt = monotonicTime;
+      } else {
+        room.lastBroadcastAt = nowMs;
       }
 
       room.dirty = false;
-      room.lastBroadcastAt = nowMs;
     }
   }
 

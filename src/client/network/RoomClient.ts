@@ -52,6 +52,10 @@ type ErrorListener = (error: RoomErrorPayload) => void;
 const MOVE_THROTTLE_MS = 50; // ~20 Hz
 const SANDBOX_FALLBACK_TIMEOUT_MS = 1200;
 const SANDBOX_TICK_MS = 100; // 10 Hz local tick
+const MAX_EARLY_MOVES = 64;
+const MAX_EARLY_EVENTS = 64;
+const EARLY_BUFFER_TTL_MS = 2500;
+const RATE_LIMIT_PAUSE_MS = 900;
 
 export class RoomClient {
   private ws: WebSocket | null = null;
@@ -87,6 +91,13 @@ export class RoomClient {
   // Incremental server snapshot store (for thin-server Go room_delta frames)
   private serverSnapshot: RoomStateSnapshot | null = null;
   private serverPlayersById = new Map<string, SpiritPlayerState>();
+  // Monotonic serverTime guard (drops out-of-order stale snapshots/deltas)
+  private lastAppliedServerTime = 0;
+  // Bounded early-events & early-move buffers (zapfast early_events.rs pattern)
+  private pendingEarlyMoves = new Map<string, { tuple: CompactMoveTuple; queuedAt: number }>();
+  private pendingEarlyEvents: Array<{ event: RoomEvent; queuedAt: number }> = [];
+  // Client-side rate-limit yield timer (zapfast sticker_pace.rs pattern)
+  private rateLimitPauseUntil = 0;
 
   // Client-offloaded ambient bots overlay (zero CPU/RAM/network load on Go server)
   private localBotSim: RoomSimulation | null = null;
@@ -271,6 +282,10 @@ export class RoomClient {
     this.stopLocalBotSim();
     this.serverSnapshot = null;
     this.serverPlayersById.clear();
+    this.lastAppliedServerTime = 0;
+    this.pendingEarlyMoves.clear();
+    this.pendingEarlyEvents = [];
+    this.rateLimitPauseUntil = 0;
     if (this.ws) {
       try {
         this.ws.close();
@@ -337,6 +352,10 @@ export class RoomClient {
     this.stopLocalBotSim();
     this.serverSnapshot = null;
     this.serverPlayersById.clear();
+    this.lastAppliedServerTime = 0;
+    this.pendingEarlyMoves.clear();
+    this.pendingEarlyEvents = [];
+    this.rateLimitPauseUntil = 0;
     this.playerId = null;
     this.latestSnapshot = null;
     this.setStatus('disconnected');
@@ -623,7 +642,11 @@ export class RoomClient {
 
   private flushMoveInput(): void {
     this.hasPendingMove = false;
-    this.lastMoveSentAt = performance.now();
+    const now = performance.now();
+    if (now < this.rateLimitPauseUntil) {
+      return;
+    }
+    this.lastMoveSentAt = now;
     this.sendWsMessage(this.moveInputMsg);
   }
 
@@ -640,12 +663,18 @@ export class RoomClient {
         this.clearFallbackTimer();
         this.hasJoinedWs = true;
         this.playerId = msg.playerId;
+        this.lastAppliedServerTime = msg.snapshot.serverTime;
         this.replaceServerSnapshot(msg.snapshot);
         this.setStatus('connected');
         this.publishMergedServerSnapshot();
+        this.flushPendingEarlyEvents();
         break;
       }
       case 'room_snapshot': {
+        if (msg.snapshot.serverTime < this.lastAppliedServerTime) {
+          return;
+        }
+        this.lastAppliedServerTime = msg.snapshot.serverTime;
         this.replaceServerSnapshot(msg.snapshot);
         this.publishMergedServerSnapshot();
         if (msg.events.length > 0) {
@@ -654,6 +683,16 @@ export class RoomClient {
         break;
       }
       case 'room_delta': {
+        if (!this.serverSnapshot) {
+          if (msg.events && msg.events.length > 0) {
+            this.queueEarlyEvents(msg.events);
+          }
+          return;
+        }
+        if (msg.serverTime < this.lastAppliedServerTime) {
+          return;
+        }
+        this.lastAppliedServerTime = msg.serverTime;
         this.applyRoomDelta(
           msg.serverTime,
           msg.moved,
@@ -675,6 +714,9 @@ export class RoomClient {
         break;
       }
       case 'error': {
+        if (msg.code === 'RATE_LIMITED') {
+          this.rateLimitPauseUntil = performance.now() + RATE_LIMIT_PAUSE_MS;
+        }
         for (const listener of this.errorListeners) {
           listener({ code: msg.code, message: msg.message });
         }
@@ -683,6 +725,31 @@ export class RoomClient {
       case 'pong': {
         break;
       }
+    }
+  }
+
+  private queueEarlyEvents(events: RoomEvent[]): void {
+    const now = Date.now();
+    this.pendingEarlyEvents = this.pendingEarlyEvents.filter(
+      (e) => now - e.queuedAt <= EARLY_BUFFER_TTL_MS
+    );
+    for (let i = 0; i < events.length; i++) {
+      if (this.pendingEarlyEvents.length >= MAX_EARLY_EVENTS) {
+        this.pendingEarlyEvents.shift();
+      }
+      this.pendingEarlyEvents.push({ event: events[i], queuedAt: now });
+    }
+  }
+
+  private flushPendingEarlyEvents(): void {
+    if (this.pendingEarlyEvents.length === 0) return;
+    const now = Date.now();
+    const ready = this.pendingEarlyEvents
+      .filter((e) => now - e.queuedAt <= EARLY_BUFFER_TTL_MS)
+      .map((e) => e.event);
+    this.pendingEarlyEvents = [];
+    if (ready.length > 0) {
+      this.emitEvents(ready);
     }
   }
 
@@ -711,22 +778,42 @@ export class RoomClient {
       }
     }
 
+    const nowMs = Date.now();
     if (upsert) {
       for (let i = 0; i < upsert.length; i++) {
         const p = upsert[i];
         this.serverPlayersById.set(p.id, p);
+        // Replay any buffered early movement tuple that arrived before this player's upsert
+        const early = this.pendingEarlyMoves.get(p.id);
+        if (early) {
+          this.pendingEarlyMoves.delete(p.id);
+          if (nowMs - early.queuedAt <= EARLY_BUFFER_TTL_MS) {
+            const [, x, y, z, vx, vz, facing, animState] = early.tuple;
+            p.pos = [x, y, z];
+            p.vel = [vx, vz];
+            p.facing = facing;
+            p.animState = animState;
+          }
+        }
       }
     }
 
     if (moved) {
       for (let i = 0; i < moved.length; i++) {
-        const [id, x, y, z, vx, vz, facing, animState] = moved[i];
+        const tuple = moved[i];
+        const [id, x, y, z, vx, vz, facing, animState] = tuple;
         const existing = this.serverPlayersById.get(id);
         if (existing) {
           existing.pos = [x, y, z];
           existing.vel = [vx, vz];
           existing.facing = facing;
           existing.animState = animState;
+        } else {
+          if (this.pendingEarlyMoves.size >= MAX_EARLY_MOVES) {
+            const oldestKey = this.pendingEarlyMoves.keys().next().value;
+            if (oldestKey !== undefined) this.pendingEarlyMoves.delete(oldestKey);
+          }
+          this.pendingEarlyMoves.set(id, { tuple, queuedAt: nowMs });
         }
       }
     }
@@ -955,7 +1042,9 @@ export class RoomClient {
 
   private scheduleReconnect(): void {
     this.clearReconnectTimer();
-    const delayMs = Math.min(15_000, 1000 * Math.pow(2, this.reconnectAttempts));
+    const baseDelay = Math.min(15_000, 1000 * Math.pow(2, this.reconnectAttempts));
+    // Full jitter prevents thundering-herd reconnect storms when many users drop at once
+    const delayMs = Math.round(baseDelay * (0.65 + Math.random() * 0.7));
     this.reconnectAttempts += 1;
     this.setStatus('reconnecting');
 

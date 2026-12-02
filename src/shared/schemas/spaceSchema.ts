@@ -57,7 +57,7 @@ export const lightingConfigSchema = z.object({
     position: vector3Schema,
     castShadow: z.boolean()
   }),
-  pointLights: z.array(pointLightSchema)
+  pointLights: z.array(pointLightSchema).max(16)
 });
 
 export const shaderUniformsConfigSchema = z.object({
@@ -83,10 +83,49 @@ export const shaderUniformsConfigSchema = z.object({
     .optional()
 });
 
+export function isSafeMediaUrl(rawUrl: string): boolean {
+  if (rawUrl === '') return true;
+  const trimmed = rawUrl.trim();
+  if (trimmed !== rawUrl || trimmed.length > 1024 || trimmed.includes('\\') || /[\u0000-\u001f\u007f]/.test(trimmed)) {
+    return false;
+  }
+
+  let decoded = trimmed;
+  try {
+    decoded = decodeURIComponent(trimmed);
+  } catch {
+    return false;
+  }
+
+  const lower = decoded.toLowerCase();
+  if (lower.startsWith('javascript:') || lower.startsWith('data:') || lower.startsWith('vbscript:')) {
+    return false;
+  }
+
+  if (trimmed.includes('..') || decoded.includes('..')) {
+    return false;
+  }
+
+  if (trimmed.startsWith('/')) {
+    return !trimmed.startsWith('//');
+  }
+
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+export const safeMediaUrlSchema = z.string().refine(isSafeMediaUrl, {
+  message: 'URL must be a safe root-relative path or http(s):// URL without traversal or script schemes'
+});
+
 export const audioConfigSchema = z.object({
   trackId: z.string().min(1),
   name: z.string().min(1),
-  sourceUrl: z.string().min(1),
+  sourceUrl: safeMediaUrlSchema.refine((v) => v.length > 0, { message: 'sourceUrl is required' }),
   defaultVolume: z.number().min(0).max(1),
   loop: z.boolean(),
   ambientType: z.enum(['audio_buffer', 'procedural_synth']),
@@ -105,7 +144,7 @@ export const cameraConfigSchema = z.object({
   moveSpeed: z.number().positive(),
   wanderSpeed: z.number().positive(),
   wanderRadius: z.number().positive(),
-  wanderWaypoints: z.array(vector3Schema),
+  wanderWaypoints: z.array(vector3Schema).max(64),
   heightOffset: z.number()
 });
 
@@ -171,8 +210,8 @@ export const createSpaceSchema = z.object({
     .max(50)
     .regex(/^[a-z0-9-]+$/, 'Slug must only contain lowercase letters, numbers, and hyphens'),
   name: z.string().min(1).max(100),
-  description: z.string().optional().default(''),
-  thumbnailUrl: z.string().optional(),
+  description: z.string().max(1000).optional().default(''),
+  thumbnailUrl: safeMediaUrlSchema.optional(),
   isPublished: z.boolean().optional().default(true),
   config: spaceConfigSchema
 });
@@ -185,8 +224,8 @@ export const updateSpaceSchema = z.object({
     .regex(/^[a-z0-9-]+$/, 'Slug must only contain lowercase letters, numbers, and hyphens')
     .optional(),
   name: z.string().min(1).max(100).optional(),
-  description: z.string().optional(),
-  thumbnailUrl: z.string().optional(),
+  description: z.string().max(1000).optional(),
+  thumbnailUrl: safeMediaUrlSchema.optional(),
   isPublished: z.boolean().optional(),
   config: spaceConfigSchema.partial().optional()
 });

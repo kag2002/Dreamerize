@@ -10,7 +10,8 @@ import {
   getSpaceByIdOrSlug,
   createSpace,
   updateSpace,
-  deleteSpace
+  deleteSpace,
+  ForbiddenSpaceError
 } from '../services/spaceService';
 
 const router = Router();
@@ -104,7 +105,7 @@ router.post(
 );
 
 // GET /api/spaces/assets/:filename (Public static binary serving with strict path validation)
-router.get('/assets/:filename', (req: Request, res: Response): void => {
+router.get('/assets/:filename', async (req: Request, res: Response): Promise<void> => {
   const filename = req.params.filename;
   if (
     !filename ||
@@ -128,7 +129,9 @@ router.get('/assets/:filename', (req: Request, res: Response): void => {
     return;
   }
 
-  if (!fs.existsSync(resolvedPath)) {
+  try {
+    await fs.promises.access(resolvedPath, fs.constants.R_OK);
+  } catch {
     res.status(404).json({
       error: 'NotFound',
       message: `Asset "${filename}" not found`
@@ -138,6 +141,8 @@ router.get('/assets/:filename', (req: Request, res: Response): void => {
 
   const ext = path.extname(filename).toLowerCase();
   res.setHeader('Content-Type', ext === '.glb' ? 'model/gltf-binary' : 'application/octet-stream');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
   res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
   res.sendFile(resolvedPath);
 });
@@ -218,6 +223,13 @@ router.put(
         space
       });
     } catch (err: any) {
+      if (err instanceof ForbiddenSpaceError) {
+        res.status(403).json({
+          error: 'Forbidden',
+          message: err.message
+        });
+        return;
+      }
       res.status(400).json({
         error: 'BadRequest',
         message: err.message || 'Failed to update space'
@@ -232,19 +244,33 @@ router.delete(
   authMiddleware,
   requireRole(['creator']),
   (req: Request, res: Response): void => {
-    const deleted = deleteSpace(req.params.id);
-    if (!deleted) {
-      res.status(404).json({
-        error: 'NotFound',
-        message: `Space "${req.params.id}" not found`
-      });
-      return;
-    }
+    try {
+      const deleted = deleteSpace(req.params.id, req.user!.id);
+      if (!deleted) {
+        res.status(404).json({
+          error: 'NotFound',
+          message: `Space "${req.params.id}" not found`
+        });
+        return;
+      }
 
-    res.status(200).json({
-      success: true,
-      message: 'Space deleted successfully'
-    });
+      res.status(200).json({
+        success: true,
+        message: 'Space deleted successfully'
+      });
+    } catch (err: any) {
+      if (err instanceof ForbiddenSpaceError) {
+        res.status(403).json({
+          error: 'Forbidden',
+          message: err.message
+        });
+        return;
+      }
+      res.status(400).json({
+        error: 'BadRequest',
+        message: err.message || 'Failed to delete space'
+      });
+    }
   }
 );
 

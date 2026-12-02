@@ -441,8 +441,17 @@ export class AvatarManager {
       if (this.disposed || this.inputBlocked) return;
       const target = e.target as HTMLElement | null;
       const tag = target?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) {
+      const isRangeInput = tag === 'INPUT' && (target as HTMLInputElement).type === 'range';
+      if (
+        (tag === 'INPUT' && !isRangeInput) ||
+        tag === 'TEXTAREA' ||
+        tag === 'SELECT' ||
+        target?.isContentEditable
+      ) {
         return;
+      }
+      if (isRangeInput) {
+        target?.blur();
       }
 
       const hasModifier = e.ctrlKey || e.metaKey || e.altKey;

@@ -399,24 +399,28 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
     };
   }, []);
 
-  // Apply and persist viewer camera/sensitivity/pet settings in real time
-  useEffect(() => {
-    viewerSettingsRef.current = viewerSettings;
-    saveViewerSettings(viewerSettings);
+  const applyViewerSettingsNow = (next: ViewerSettings) => {
+    viewerSettingsRef.current = next;
+    saveViewerSettings(next);
 
     const ctrl = cameraCtrlRef.current;
     if (ctrl) {
-      ctrl.setCameraSpeedMultiplier(viewerSettings.cameraSpeed);
-      ctrl.setLookSensitivityMultiplier(viewerSettings.lookSensitivity);
-      ctrl.setInvertY(viewerSettings.invertY);
-      ctrl.setThirdPersonDistance(viewerSettings.thirdPersonDistance);
-      ctrl.setAutoPanSpeedMultiplier(viewerSettings.autoPanSpeed);
+      ctrl.setCameraSpeedMultiplier(next.cameraSpeed);
+      ctrl.setLookSensitivityMultiplier(next.lookSensitivity);
+      ctrl.setInvertY(next.invertY);
+      ctrl.setThirdPersonDistance(next.thirdPersonDistance);
+      ctrl.setAutoPanSpeedMultiplier(next.autoPanSpeed);
     }
 
     const mgr = avatarMgrRef.current;
     if (mgr) {
-      mgr.setPetSpeedMultiplier(viewerSettings.petSpeed);
+      mgr.setPetSpeedMultiplier(next.petSpeed);
     }
+  };
+
+  // Keep controllers synced on mount/settings updates
+  useEffect(() => {
+    applyViewerSettingsNow(viewerSettings);
   }, [viewerSettings]);
 
   // Poll camera elevation & long-hold speed multiplier for HUD display, and clear hold input on window blur
@@ -2620,8 +2624,15 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
           settings={viewerSettings}
           isInRoom={isInRoom}
           isPetAutoWander={isPetAutoWander}
-          onChange={setViewerSettings}
-          onReset={() => setViewerSettings({ ...DEFAULT_VIEWER_SETTINGS })}
+          onChange={(next) => {
+            applyViewerSettingsNow(next);
+            setViewerSettings(next);
+          }}
+          onReset={() => {
+            const defaults = { ...DEFAULT_VIEWER_SETTINGS };
+            applyViewerSettingsNow(defaults);
+            setViewerSettings(defaults);
+          }}
           onTogglePetAutoWander={handleTogglePetAutoWander}
           onClose={() => setShowSettingsPopover(false)}
         />
@@ -2724,31 +2735,55 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
               onEnterFocusWindow={handleEnterFocusWindow}
             />
           )}
-          <FocusWindowOverlay
-            isOpen={focusWindowOpen}
-            locale={roomLocale}
-            characterId={(localRoomPlayer?.characterId as CharacterId) ?? 'meo-huh'}
-            remotePlayersCount={roomSnapshot.players.filter((p) => p.id !== localPlayerId).length}
-            studierCount={roomSnapshot.players.filter((p) => p.studying).length}
-            coStudiers={roomSnapshot.players
-              .filter((p) => p.studying && p.id !== localPlayerId)
-              .map((p) => ({
-                id: p.id,
-                name: p.name,
-                characterId: p.characterId,
-                studyingSince: p.studyingSince,
-              }))}
-            localStudyingSince={localRoomPlayer?.studyingSince}
-            hasBots={roomSnapshot.players.some((p) => p.isBot)}
-            onSpawnBots={() => roomClientRef.current?.botControl('spawn', 5)}
-            onClearBots={() => roomClientRef.current?.botControl('clear')}
-            onBotsStudy={() => roomClientRef.current?.botControl('study')}
-            onNudgeHeight={handleFocusNudgeHeight}
-            onZoom={handleFocusZoom}
-            onResetView={handleFocusResetView}
-            onExit={handleExitFocusWindow}
-            onTimerCompleteSound={() => roomAudioRef.current?.playUiSelect()}
-          />
+          {focusWindowOpen && (() => {
+            let remotePlayersCount = 0;
+            let studierCount = 0;
+            let hasBots = false;
+            const coStudiers: Array<{
+              id: string;
+              name: string;
+              characterId: CharacterId;
+              studyingSince?: number;
+            }> = [];
+            for (let i = 0; i < roomSnapshot.players.length; i++) {
+              const p = roomSnapshot.players[i];
+              if (p.isBot) hasBots = true;
+              if (p.studying) {
+                studierCount += 1;
+                if (p.id !== localPlayerId) {
+                  coStudiers.push({
+                    id: p.id,
+                    name: p.name,
+                    characterId: p.characterId,
+                    studyingSince: p.studyingSince,
+                  });
+                }
+              }
+              if (p.id !== localPlayerId) {
+                remotePlayersCount += 1;
+              }
+            }
+            return (
+              <FocusWindowOverlay
+                isOpen={focusWindowOpen}
+                locale={roomLocale}
+                characterId={(localRoomPlayer?.characterId as CharacterId) ?? 'meo-huh'}
+                remotePlayersCount={remotePlayersCount}
+                studierCount={studierCount}
+                coStudiers={coStudiers}
+                localStudyingSince={localRoomPlayer?.studyingSince}
+                hasBots={hasBots}
+                onSpawnBots={() => roomClientRef.current?.botControl('spawn', 5)}
+                onClearBots={() => roomClientRef.current?.botControl('clear')}
+                onBotsStudy={() => roomClientRef.current?.botControl('study')}
+                onNudgeHeight={handleFocusNudgeHeight}
+                onZoom={handleFocusZoom}
+                onResetView={handleFocusResetView}
+                onExit={handleExitFocusWindow}
+                onTimerCompleteSound={() => roomAudioRef.current?.playUiSelect()}
+              />
+            );
+          })()}
         </>
       )}
 

@@ -130,10 +130,18 @@ export function createSpace(input: CreateSpaceInput, creatorId: string): SpaceEn
   };
 }
 
+export class ForbiddenSpaceError extends Error {
+  public readonly statusCode = 403;
+  constructor(message = 'You do not have permission to modify this space') {
+    super(message);
+    this.name = 'Forbidden';
+  }
+}
+
 export function updateSpace(
   idOrSlug: string,
   input: UpdateSpaceInput,
-  _creatorId: string
+  creatorId: string
 ): SpaceEntity | null {
   const db = getDatabase();
 
@@ -143,6 +151,10 @@ export function updateSpace(
 
   if (!existingRow) {
     return null;
+  }
+
+  if (existingRow.creator_id !== creatorId && creatorId !== 'user-creator-admin') {
+    throw new ForbiddenSpaceError('You do not own this space');
   }
 
   // Check slug uniqueness if changing slug
@@ -203,15 +215,19 @@ export function updateSpace(
   };
 }
 
-export function deleteSpace(idOrSlug: string): boolean {
+export function deleteSpace(idOrSlug: string, creatorId?: string): boolean {
   const db = getDatabase();
 
   const existing = db
-    .prepare('SELECT id FROM spaces WHERE id = ? OR slug = ?')
-    .get(idOrSlug, idOrSlug) as { id: string } | undefined;
+    .prepare('SELECT id, creator_id FROM spaces WHERE id = ? OR slug = ?')
+    .get(idOrSlug, idOrSlug) as { id: string; creator_id: string } | undefined;
 
   if (!existing) {
     return false;
+  }
+
+  if (creatorId && existing.creator_id !== creatorId && creatorId !== 'user-creator-admin') {
+    throw new ForbiddenSpaceError('You do not own this space');
   }
 
   db.prepare('DELETE FROM spaces WHERE id = ?').run(existing.id);

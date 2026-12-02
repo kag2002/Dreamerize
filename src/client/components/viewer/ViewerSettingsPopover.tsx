@@ -131,6 +131,9 @@ const SliderRow: React.FC<SliderRowProps> = ({
       step={step}
       value={value}
       onChange={(e) => onChange(parseFloat(e.target.value))}
+      onPointerUp={(e) => e.currentTarget.blur()}
+      onMouseUp={(e) => e.currentTarget.blur()}
+      onTouchEnd={(e) => e.currentTarget.blur()}
       style={{
         width: '100%',
         accentColor: '#38bdf8',
@@ -162,7 +165,6 @@ export const ViewerSettingsPopover: React.FC<ViewerSettingsPopoverProps> = ({
   return (
     <div
       data-testid="viewer-settings-popover"
-      onKeyDown={(e) => e.stopPropagation()}
       onMouseDown={(e) => e.stopPropagation()}
       onWheel={(e) => e.stopPropagation()}
       style={{
@@ -207,7 +209,10 @@ export const ViewerSettingsPopover: React.FC<ViewerSettingsPopoverProps> = ({
           <button
             type="button"
             data-testid="settings-reset-btn"
-            onClick={onReset}
+            onClick={(e) => {
+              e.currentTarget.blur();
+              onReset();
+            }}
             title={isVi ? 'Đặt lại mặc định' : 'Reset to defaults'}
             style={{
               display: 'inline-flex',
@@ -325,7 +330,10 @@ export const ViewerSettingsPopover: React.FC<ViewerSettingsPopoverProps> = ({
           type="button"
           data-testid="setting-pet-auto-wander"
           disabled={!isInRoom}
-          onClick={onTogglePetAutoWander}
+          onClick={(e) => {
+            e.currentTarget.blur();
+            onTogglePetAutoWander();
+          }}
           style={{
             display: 'flex',
             alignItems: 'center',
@@ -372,7 +380,10 @@ export const ViewerSettingsPopover: React.FC<ViewerSettingsPopoverProps> = ({
         <button
           type="button"
           data-testid="setting-invert-y"
-          onClick={() => updateField('invertY', !settings.invertY)}
+          onClick={(e) => {
+            e.currentTarget.blur();
+            updateField('invertY', !settings.invertY);
+          }}
           style={{
             display: 'flex',
             alignItems: 'center',

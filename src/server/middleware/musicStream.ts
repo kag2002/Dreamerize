@@ -57,89 +57,95 @@ export function createMusicStreamMiddleware(
       return;
     }
 
-    let stat: fs.Stats;
-    try {
-      stat = fs.statSync(filePath);
-    } catch {
-      next();
-      return;
-    }
+    fs.promises
+      .stat(filePath)
+      .then((stat) => {
+        if (!stat.isFile()) {
+          next();
+          return;
+        }
 
-    if (!stat.isFile()) {
-      next();
-      return;
-    }
+        const fileSize = stat.size;
+        const contentType = getAudioMimeType(filePath);
+        const rangeHeader = req.headers.range;
 
-    const fileSize = stat.size;
-    const contentType = getAudioMimeType(filePath);
-    const rangeHeader = req.headers.range;
+        res.setHeader('Accept-Ranges', 'bytes');
+        res.setHeader('Content-Type', contentType);
+        res.setHeader('Cache-Control', 'public, max-age=3600');
 
-    res.setHeader('Accept-Ranges', 'bytes');
-    res.setHeader('Content-Type', contentType);
-    res.setHeader('Cache-Control', 'public, max-age=3600');
+        const pipeWithCleanup = (stream: fs.ReadStream) => {
+          stream.on('error', () => {
+            if (!res.headersSent) {
+              res.statusCode = 500;
+            }
+            if (!res.writableEnded) {
+              res.end();
+            }
+          });
+          res.on('close', () => {
+            if (!stream.destroyed) stream.destroy();
+          });
+          stream.pipe(res);
+        };
 
-    if (rangeHeader) {
-      const match = /^bytes=(\d*)-(\d*)$/i.exec(rangeHeader.trim());
-      if (!match) {
-        res.statusCode = 416;
-        res.setHeader('Content-Range', `bytes */${fileSize}`);
-        res.end();
-        return;
-      }
+        if (rangeHeader) {
+          const match = /^bytes=(\d*)-(\d*)$/i.exec(rangeHeader.trim());
+          if (!match) {
+            res.statusCode = 416;
+            res.setHeader('Content-Range', `bytes */${fileSize}`);
+            res.end();
+            return;
+          }
 
-      const rawStart = match[1];
-      const rawEnd = match[2];
+          const rawStart = match[1];
+          const rawEnd = match[2];
 
-      let start: number;
-      let end: number;
+          let start: number;
+          let end: number;
 
-      if (rawStart === '' && rawEnd !== '') {
-        const suffixLen = parseInt(rawEnd, 10);
-        start = Math.max(0, fileSize - suffixLen);
-        end = fileSize - 1;
-      } else {
-        start = rawStart ? parseInt(rawStart, 10) : 0;
-        const parsedEnd = rawEnd ? parseInt(rawEnd, 10) : fileSize - 1;
-        end = Math.min(parsedEnd, fileSize - 1);
-      }
+          if (rawStart === '' && rawEnd !== '') {
+            const suffixLen = parseInt(rawEnd, 10);
+            start = Math.max(0, fileSize - suffixLen);
+            end = fileSize - 1;
+          } else {
+            start = rawStart ? parseInt(rawStart, 10) : 0;
+            const parsedEnd = rawEnd ? parseInt(rawEnd, 10) : fileSize - 1;
+            end = Math.min(parsedEnd, fileSize - 1);
+          }
 
-      if (!Number.isFinite(start) || !Number.isFinite(end) || start >= fileSize || start > end) {
-        res.statusCode = 416;
-        res.setHeader('Content-Range', `bytes */${fileSize}`);
-        res.end();
-        return;
-      }
+          if (!Number.isFinite(start) || !Number.isFinite(end) || start >= fileSize || start > end) {
+            res.statusCode = 416;
+            res.setHeader('Content-Range', `bytes */${fileSize}`);
+            res.end();
+            return;
+          }
 
-      const chunkLength = end - start + 1;
-      res.statusCode = 206;
-      res.setHeader('Content-Range', `bytes ${start}-${end}/${fileSize}`);
-      res.setHeader('Content-Length', String(chunkLength));
+          const chunkLength = end - start + 1;
+          res.statusCode = 206;
+          res.setHeader('Content-Range', `bytes ${start}-${end}/${fileSize}`);
+          res.setHeader('Content-Length', String(chunkLength));
 
-      if (method === 'HEAD') {
-        res.end();
-        return;
-      }
+          if (method === 'HEAD') {
+            res.end();
+            return;
+          }
 
-      const stream = fs.createReadStream(filePath, { start, end });
-      res.on('close', () => {
-        if (!stream.destroyed) stream.destroy();
+          pipeWithCleanup(fs.createReadStream(filePath, { start, end }));
+          return;
+        }
+
+        res.statusCode = 200;
+        res.setHeader('Content-Length', String(fileSize));
+
+        if (method === 'HEAD') {
+          res.end();
+          return;
+        }
+
+        pipeWithCleanup(fs.createReadStream(filePath));
+      })
+      .catch(() => {
+        next();
       });
-      stream.pipe(res);
-      return;
-    }
-
-    res.statusCode = 200;
-    res.setHeader('Content-Length', String(fileSize));
-
-    if (method === 'HEAD') {
-      res.end();
-      return;
-    }
-
-    const stream = fs.createReadStream(filePath);
-    res.on('close', () => {
-      if (!stream.destroyed) stream.destroy();
-    });
-    stream.pipe(res);
   };
 }

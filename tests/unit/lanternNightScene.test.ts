@@ -372,6 +372,11 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     const octCauseways = threeScene.getObjectByName('OctagonalPagodaSteppingStoneCauseways');
     const farOctSilk = threeScene.getObjectByName('FarOctagonalHorizonSilkCurtain') as THREE.InstancedMesh;
     const farOctSilkRefl = threeScene.getObjectByName('FarOctagonalHorizonSilkCurtainRefls') as THREE.InstancedMesh;
+    const innerArchways = threeScene.getObjectByName('InnerMirrorLakeLotusArchways');
+    const innerArchLotus = threeScene.getObjectByName('InnerArchwayLotusGarlands') as THREE.InstancedMesh;
+    const innerArchLotusRefl = threeScene.getObjectByName('InnerArchwayLotusGarlandRefls') as THREE.InstancedMesh;
+    const centralZenithCrown = threeScene.getObjectByName('CentralZenithGoldenCrown') as THREE.InstancedMesh;
+    const centralZenithCrownRefl = threeScene.getObjectByName('CentralZenithGoldenCrownRefls') as THREE.InstancedMesh;
 
     expect(skyLanterns?.count).toBe(420);
     expect(skyRefl?.count).toBe(420);
@@ -625,6 +630,11 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     expect(octCauseways).toBeDefined();
     expect(farOctSilk?.count).toBe(64);
     expect(farOctSilkRefl?.count).toBe(64);
+    expect(innerArchways).toBeDefined();
+    expect(innerArchLotus?.count).toBe(32);
+    expect(innerArchLotusRefl?.count).toBe(32);
+    expect(centralZenithCrown?.count).toBe(64);
+    expect(centralZenithCrownRefl?.count).toBe(64);
     expect(spiralLanterns?.count).toBe(60);
     expect(spiralRefl?.count).toBe(60);
     expect(lanternAuras?.count).toBe(80);

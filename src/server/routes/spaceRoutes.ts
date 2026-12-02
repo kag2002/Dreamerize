@@ -1,11 +1,11 @@
-import express, { Router, Request, Response, NextFunction } from 'express';
+import express, { Router, Request, Response } from 'express';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { authMiddleware, requireRole, optionalAuth } from '../middleware/auth';
+import { createRateLimitMiddleware, resolveHttpClientIp } from '../middleware/rateLimit';
 import { validateBody } from '../middleware/validate';
 import { createSpaceSchema, updateSpaceSchema } from '../../shared/schemas/spaceSchema';
-import { NODE_ENV } from '../config';
 import {
   listSpaces,
   getSpaceByIdOrSlug,
@@ -17,61 +17,53 @@ import {
 
 const router = Router();
 
-function createSlidingWindowRateLimit(
-  windowMs: number,
-  maxRequests: number,
-  message: string
-): (req: Request, res: Response, next: NextFunction) => void {
-  const buckets = new Map<string, { count: number; resetAt: number }>();
-  return (req: Request, res: Response, next: NextFunction): void => {
-    if (NODE_ENV === 'test') {
-      next();
-      return;
-    }
-    const key = req.user?.id || req.ip || req.socket.remoteAddress || 'unknown';
-    const now = Date.now();
-    let bucket = buckets.get(key);
-    if (!bucket || now >= bucket.resetAt) {
-      if (buckets.size >= 1000) {
-        for (const [k, b] of buckets) {
-          if (now >= b.resetAt) buckets.delete(k);
-        }
-        while (buckets.size >= 1000) {
-          const oldestKey = buckets.keys().next().value;
-          if (oldestKey === undefined) break;
-          buckets.delete(oldestKey);
-        }
-      }
-      bucket = { count: 1, resetAt: now + windowMs };
-      buckets.set(key, bucket);
-      next();
-      return;
-    }
-    bucket.count += 1;
-    if (bucket.count > maxRequests) {
-      const retryAfterSec = Math.max(1, Math.ceil((bucket.resetAt - now) / 1000));
-      res.setHeader('Retry-After', String(retryAfterSec));
-      res.status(429).json({ error: 'TooManyRequests', message });
-      return;
-    }
-    next();
-  };
-}
+const rateLimitByUserOrIp = (req: Request): string => req.user?.id || resolveHttpClientIp(req);
 
-const assetUploadRateLimit = createSlidingWindowRateLimit(
-  15 * 60 * 1000,
-  20,
-  'Too many 3D asset uploads. Please wait before uploading again.'
-);
-const spaceMutationRateLimit = createSlidingWindowRateLimit(
-  15 * 60 * 1000,
-  60,
-  'Too many space modification requests. Please slow down.'
-);
+const assetUploadRateLimit = createRateLimitMiddleware({
+  windowMs: 15 * 60 * 1000,
+  maxRequests: 20,
+  maxBuckets: 1000,
+  keyGenerator: rateLimitByUserOrIp,
+  message: 'Too many 3D asset uploads. Please wait before uploading again.',
+});
+const spaceMutationRateLimit = createRateLimitMiddleware({
+  windowMs: 15 * 60 * 1000,
+  maxRequests: 60,
+  maxBuckets: 1000,
+  keyGenerator: rateLimitByUserOrIp,
+  message: 'Too many space modification requests. Please slow down.',
+});
 
 export const ASSETS_UPLOAD_DIR = path.resolve(process.cwd(), 'uploads/3d-assets');
+const DEFAULT_MAX_ASSETS_STORAGE_BYTES = 1024 * 1024 * 1024; // 1 GiB cap
 const ALLOWED_ASSET_EXTENSIONS = new Set(['splat', 'ply', 'glb']);
 const SAFE_ASSET_FILENAME_RE = /^[a-zA-Z0-9._-]+\.(splat|ply|glb)$/;
+
+function getMaxAssetsStorageBytes(): number {
+  const raw = Number(process.env.MAX_ASSETS_STORAGE_BYTES);
+  return Number.isFinite(raw) && raw > 0 ? raw : DEFAULT_MAX_ASSETS_STORAGE_BYTES;
+}
+
+async function getDirectoryBytes(dirPath: string): Promise<number> {
+  let entries: fs.Dirent[];
+  try {
+    entries = await fs.promises.readdir(dirPath, { withFileTypes: true });
+  } catch {
+    return 0;
+  }
+  const sizes = await Promise.all(
+    entries.map(async (entry) => {
+      if (!entry.isFile()) return 0;
+      try {
+        const st = await fs.promises.stat(path.join(dirPath, entry.name));
+        return st.size;
+      } catch {
+        return 0;
+      }
+    }),
+  );
+  return sizes.reduce((sum, n) => sum + n, 0);
+}
 
 function isContainedPath(baseDir: string, targetPath: string): boolean {
   const normalizedBase = path.resolve(baseDir);
@@ -138,6 +130,16 @@ router.post(
 
       const safeName = `${crypto.randomUUID()}.${ext}`;
       await fs.promises.mkdir(ASSETS_UPLOAD_DIR, { recursive: true });
+      const currentStorageBytes = await getDirectoryBytes(ASSETS_UPLOAD_DIR);
+      const maxStorageBytes = getMaxAssetsStorageBytes();
+      if (currentStorageBytes + req.body.length > maxStorageBytes) {
+        res.status(507).json({
+          error: 'InsufficientStorage',
+          message: '3D asset storage quota exceeded.'
+        });
+        return;
+      }
+
       const targetPath = path.resolve(ASSETS_UPLOAD_DIR, safeName);
       if (!isContainedPath(ASSETS_UPLOAD_DIR, targetPath)) {
         res.status(400).json({ error: 'BadRequest', message: 'Invalid target asset path' });

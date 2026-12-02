@@ -1,0 +1,88 @@
+import type { NextFunction, Request, Response } from 'express';
+import { NODE_ENV } from '../config';
+
+export interface RateLimitOptions {
+  /** Sliding/fixed window duration in milliseconds. */
+  windowMs: number;
+  /** Maximum permitted requests per key within one window. */
+  maxRequests: number;
+  /** Maximum tracked buckets before evicting expired/oldest entries (OOM guard). */
+  maxBuckets?: number;
+  /** Error message returned with HTTP 429 Too Many Requests. */
+  message: string;
+  /** Optional key extraction function (defaults to client IP). */
+  keyGenerator?: (req: Request) => string;
+  /** Whether to bypass limiting when NODE_ENV === 'test' (default true). */
+  bypassInTest?: boolean;
+}
+
+/** Resolves client IP cleanly, honoring Cloudflare header when Express trust proxy is enabled. */
+export function resolveHttpClientIp(req: Request): string {
+  const trustProxy = Boolean(req.app?.get('trust proxy'));
+  if (trustProxy) {
+    const cfIp = req.headers['cf-connecting-ip'];
+    if (typeof cfIp === 'string' && cfIp.trim()) {
+      return cfIp.trim();
+    }
+  }
+  return req.ip || req.socket.remoteAddress || 'unknown';
+}
+
+/**
+ * Shared bounded-memory rate-limiting middleware factory used across server routes.
+ */
+export function createRateLimitMiddleware(
+  options: RateLimitOptions,
+): (req: Request, res: Response, next: NextFunction) => void {
+  const {
+    windowMs,
+    maxRequests,
+    maxBuckets = 2000,
+    message,
+    keyGenerator = resolveHttpClientIp,
+    bypassInTest = true,
+  } = options;
+
+  const buckets = new Map<string, { count: number; resetAt: number }>();
+
+  return (req: Request, res: Response, next: NextFunction): void => {
+    if (bypassInTest && NODE_ENV === 'test') {
+      next();
+      return;
+    }
+
+    const key = keyGenerator(req) || 'unknown';
+    const now = Date.now();
+    let bucket = buckets.get(key);
+
+    if (!bucket || now >= bucket.resetAt) {
+      if (buckets.size >= maxBuckets) {
+        for (const [k, b] of buckets) {
+          if (now >= b.resetAt) buckets.delete(k);
+        }
+        while (buckets.size >= maxBuckets) {
+          const oldestKey = buckets.keys().next().value;
+          if (oldestKey === undefined) break;
+          buckets.delete(oldestKey);
+        }
+      }
+      bucket = { count: 1, resetAt: now + windowMs };
+      buckets.set(key, bucket);
+      next();
+      return;
+    }
+
+    bucket.count += 1;
+    if (bucket.count > maxRequests) {
+      const retryAfterSec = Math.max(1, Math.ceil((bucket.resetAt - now) / 1000));
+      res.setHeader('Retry-After', String(retryAfterSec));
+      res.status(429).json({
+        error: 'TooManyRequests',
+        message,
+      });
+      return;
+    }
+
+    next();
+  };
+}

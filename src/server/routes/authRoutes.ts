@@ -9,6 +9,7 @@ import {
 } from '../services/authService';
 import { validateBody } from '../middleware/validate';
 import { authMiddleware } from '../middleware/auth';
+import { createRateLimitMiddleware } from '../middleware/rateLimit';
 import { registerSchema, loginSchema } from '../../shared/schemas/authSchema';
 import { NODE_ENV } from '../config';
 
@@ -25,51 +26,12 @@ router.use((_req: Request, res: Response, next: NextFunction): void => {
 // (mitigates timing side-channel username enumeration).
 const DUMMY_PASSWORD_HASH = hashPassword(crypto.randomBytes(24).toString('hex'));
 
-const AUTH_RATE_WINDOW_MS = 15 * 60 * 1000;
-const AUTH_RATE_MAX_ATTEMPTS = 25;
-const MAX_AUTH_BUCKETS = 2000;
-const authRateBuckets = new Map<string, { count: number; resetAt: number }>();
-
-function authRateLimit(req: Request, res: Response, next: NextFunction): void {
-  if (NODE_ENV === 'test') {
-    next();
-    return;
-  }
-
-  const ip = req.ip || req.socket.remoteAddress || 'unknown';
-  const now = Date.now();
-  let bucket = authRateBuckets.get(ip);
-
-  if (!bucket || now >= bucket.resetAt) {
-    if (authRateBuckets.size >= MAX_AUTH_BUCKETS) {
-      for (const [k, b] of authRateBuckets) {
-        if (now >= b.resetAt) authRateBuckets.delete(k);
-      }
-      while (authRateBuckets.size >= MAX_AUTH_BUCKETS) {
-        const oldestKey = authRateBuckets.keys().next().value;
-        if (oldestKey === undefined) break;
-        authRateBuckets.delete(oldestKey);
-      }
-    }
-    bucket = { count: 1, resetAt: now + AUTH_RATE_WINDOW_MS };
-    authRateBuckets.set(ip, bucket);
-    next();
-    return;
-  }
-
-  bucket.count += 1;
-  if (bucket.count > AUTH_RATE_MAX_ATTEMPTS) {
-    const retryAfterSec = Math.max(1, Math.ceil((bucket.resetAt - now) / 1000));
-    res.setHeader('Retry-After', String(retryAfterSec));
-    res.status(429).json({
-      error: 'TooManyRequests',
-      message: 'Too many authentication attempts. Please try again later.'
-    });
-    return;
-  }
-
-  next();
-}
+const authRateLimit = createRateLimitMiddleware({
+  windowMs: 15 * 60 * 1000,
+  maxRequests: 25,
+  maxBuckets: 2000,
+  message: 'Too many authentication attempts. Please try again later.',
+});
 
 const COOKIE_OPTIONS = {
   httpOnly: true,

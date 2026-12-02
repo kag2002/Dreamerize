@@ -1,9 +1,9 @@
-import express, { Router, Request, Response, NextFunction } from 'express';
+import express, { Router, Request, Response } from 'express';
 import { authMiddleware, requireRole } from '../middleware/auth';
+import { createRateLimitMiddleware } from '../middleware/rateLimit';
 import { analyticsBatchSchema } from '../../shared/schemas/analyticsSchema';
 import { telemetryService } from '../services/telemetryService';
 import { listSpaces, getSpaceByIdOrSlug, updateSpace, deleteSpace, ForbiddenSpaceError } from '../services/spaceService';
-import { NODE_ENV } from '../config';
 
 const analyticsRouter = Router();
 const adminRouter = Router();
@@ -20,44 +20,12 @@ const BUILTIN_SPACE_SLUGS = new Set([
 ]);
 
 // Rate limiter for public client telemetry ingestion (120 batches / 15 min per IP, hard-capped map)
-const INGEST_WINDOW_MS = 15 * 60 * 1000;
-const INGEST_MAX_BATCHES = 120;
-const MAX_INGEST_BUCKETS = 2000;
-const ingestBuckets = new Map<string, { count: number; resetAt: number }>();
-
-function ingestRateLimit(req: Request, res: Response, next: NextFunction): void {
-  if (NODE_ENV === 'test') {
-    next();
-    return;
-  }
-  const ip = req.ip || req.socket.remoteAddress || 'unknown';
-  const now = Date.now();
-  let bucket = ingestBuckets.get(ip);
-  if (!bucket || now >= bucket.resetAt) {
-    if (ingestBuckets.size >= MAX_INGEST_BUCKETS) {
-      for (const [k, b] of ingestBuckets) {
-        if (now >= b.resetAt) ingestBuckets.delete(k);
-      }
-      while (ingestBuckets.size >= MAX_INGEST_BUCKETS) {
-        const oldestKey = ingestBuckets.keys().next().value;
-        if (oldestKey === undefined) break;
-        ingestBuckets.delete(oldestKey);
-      }
-    }
-    bucket = { count: 1, resetAt: now + INGEST_WINDOW_MS };
-    ingestBuckets.set(ip, bucket);
-    next();
-    return;
-  }
-  bucket.count += 1;
-  if (bucket.count > INGEST_MAX_BATCHES) {
-    const retryAfterSec = Math.max(1, Math.ceil((bucket.resetAt - now) / 1000));
-    res.setHeader('Retry-After', String(retryAfterSec));
-    res.status(429).json({ error: 'TooManyRequests', message: 'Telemetry rate limit exceeded' });
-    return;
-  }
-  next();
-}
+const ingestRateLimit = createRateLimitMiddleware({
+  windowMs: 15 * 60 * 1000,
+  maxRequests: 120,
+  maxBuckets: 2000,
+  message: 'Telemetry rate limit exceeded',
+});
 
 // POST /api/analytics/events (supports both application/json and navigator.sendBeacon text/plain)
 analyticsRouter.post(

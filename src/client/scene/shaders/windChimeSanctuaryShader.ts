@@ -341,9 +341,10 @@ export function createWindChimeTerrainMaterial(): THREE.ShaderMaterial {
         float rockMask = clamp(smoothstep(0.16, 0.42, slope) + smoothstep(14.0, 38.0, vWorldPos.y) * 0.75, 0.0, 1.0);
         col = mix(col, vec3(0.36, 0.42, 0.44), rockMask * 0.72);
 
-        // Sandy shoreline around lakes/stream
-        float shoreMask = 1.0 - smoothstep(-0.3, 0.55, vWorldPos.y);
-        col = mix(col, vec3(0.62, 0.57, 0.46), shoreMask * 0.75);
+        // Smooth natural shoreline: damp mossy emerald-earth along bamboo stream, warm sand around open lakes
+        float shoreMask = 1.0 - smoothstep(-0.3, 0.72, vWorldPos.y);
+        vec3 shoreTint = mix(vec3(0.56, 0.52, 0.42), vec3(0.14, 0.30, 0.14) + grassVar * 0.4, bambooMask);
+        col = mix(col, shoreTint, shoreMask * 0.82);
 
         // Directional + Hemisphere lighting
         vec3 sunDir = normalize(uSunDir);
@@ -537,18 +538,19 @@ export function createWaterfallCascadeMaterial(): THREE.ShaderMaterial {
       varying vec2 vUv;
 
       void main() {
-        float flow = vUv.y * 10.0 + uTime * 4.2;
-        float chute1 = pow(0.5 + 0.5 * sin(vUv.x * 110.0 + sin(flow * 1.1) * 1.1), 1.6);
-        float chute2 = pow(0.5 + 0.5 * cos(vUv.x * 186.0 - flow * 1.8), 1.5);
-        float crestFoam = smoothstep(0.78, 1.0, vUv.y);
-        float splashFoam = 1.0 - smoothstep(0.0, 0.34, vUv.y);
-        float chuteFoam = clamp(chute1 * 0.62 + chute2 * 0.48, 0.0, 1.0);
-        float foam = clamp(chuteFoam * 0.78 + crestFoam * 0.85 + splashFoam * 0.88, 0.0, 1.0);
+        float flow = vUv.y * 12.0 + uTime * 4.5;
+        float chute1 = pow(0.5 + 0.5 * sin(vUv.x * 136.0 + sin(flow * 1.15) * 0.9), 2.8);
+        float chute2 = pow(0.5 + 0.5 * cos(vUv.x * 212.0 - flow * 2.1), 2.4);
+        float verticalThreads = clamp(chute1 * 0.85 + chute2 * 0.65, 0.0, 1.0);
+        float crestFoam = smoothstep(0.84, 0.98, vUv.y) * 0.68;
+        float splashFoam = (1.0 - smoothstep(0.0, 0.28, vUv.y)) * 0.72;
+        float foam = clamp(verticalThreads * 0.72 + crestFoam + splashFoam, 0.0, 1.0);
 
-        vec3 aqua = mix(vec3(0.05, 0.44, 0.48), vec3(0.06, 0.22, 0.30), uNightAmount);
-        vec3 whiteFoam = mix(vec3(0.95, 0.99, 1.0), vec3(0.45, 0.62, 0.72), uNightAmount);
+        vec3 wetLipShadow = mix(vec3(0.03, 0.28, 0.32), vec3(0.08, 0.50, 0.54), smoothstep(0.76, 1.0, vUv.y));
+        vec3 aqua = mix(wetLipShadow, vec3(0.06, 0.22, 0.30), uNightAmount);
+        vec3 whiteFoam = mix(vec3(0.94, 0.99, 1.0), vec3(0.45, 0.62, 0.72), uNightAmount);
         vec3 col = mix(aqua, whiteFoam, foam);
-        gl_FragColor = vec4(col, mix(0.86, 0.99, foam));
+        gl_FragColor = vec4(col, mix(0.88, 0.99, foam));
       }
     `,
   });

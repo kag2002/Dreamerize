@@ -327,6 +327,11 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     const ewCausewayStones = threeScene.getObjectByName('EastWestSanctuaryCausewaySteppingStones');
     const farEWSilkCurtain = threeScene.getObjectByName('FarEastWestSilkCurtainLanterns') as THREE.InstancedMesh;
     const farEWSilkCurtainRefl = threeScene.getObjectByName('FarEastWestSilkCurtainLanternRefls') as THREE.InstancedMesh;
+    const ewFlankBeacons = threeScene.getObjectByName('EastWestSanctuaryFlankBeacons');
+    const farEWGarland = threeScene.getObjectByName('FarEastWestLotusGarland') as THREE.InstancedMesh;
+    const farEWGarlandRefl = threeScene.getObjectByName('FarEastWestLotusGarlandRefls') as THREE.InstancedMesh;
+    const cardinalZenithHalo = threeScene.getObjectByName('CardinalZenithHaloLanterns') as THREE.InstancedMesh;
+    const cardinalZenithHaloRefl = threeScene.getObjectByName('CardinalZenithHaloLanternRefls') as THREE.InstancedMesh;
 
     expect(skyLanterns?.count).toBe(420);
     expect(skyRefl?.count).toBe(420);
@@ -535,6 +540,11 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     expect(ewCausewayStones).toBeDefined();
     expect(farEWSilkCurtain?.count).toBe(64);
     expect(farEWSilkCurtainRefl?.count).toBe(64);
+    expect(ewFlankBeacons).toBeDefined();
+    expect(farEWGarland?.count).toBe(32);
+    expect(farEWGarlandRefl?.count).toBe(32);
+    expect(cardinalZenithHalo?.count).toBe(64);
+    expect(cardinalZenithHaloRefl?.count).toBe(64);
     expect(spiralLanterns?.count).toBe(60);
     expect(spiralRefl?.count).toBe(60);
     expect(lanternAuras?.count).toBe(80);

@@ -26,14 +26,17 @@ function resolveMusicFile(reqUrl: string, musicDir: string): string | null {
   return candidate;
 }
 
-function getAudioMimeType(filePath: string): string {
+const AUDIO_MIME_BY_EXT: Record<string, string> = {
+  '.mp3': 'audio/mpeg',
+  '.ogg': 'audio/ogg',
+  '.wav': 'audio/wav',
+  '.m4a': 'audio/mp4',
+  '.flac': 'audio/flac',
+};
+
+function getAudioMimeType(filePath: string): string | null {
   const ext = path.extname(filePath).toLowerCase();
-  if (ext === '.mp3') return 'audio/mpeg';
-  if (ext === '.ogg') return 'audio/ogg';
-  if (ext === '.wav') return 'audio/wav';
-  if (ext === '.m4a') return 'audio/mp4';
-  if (ext === '.flac') return 'audio/flac';
-  return 'application/octet-stream';
+  return AUDIO_MIME_BY_EXT[ext] ?? null;
 }
 
 /**
@@ -57,21 +60,39 @@ export function createMusicStreamMiddleware(
       return;
     }
 
-    fs.promises
-      .stat(filePath)
-      .then((stat) => {
+    const contentType = getAudioMimeType(filePath);
+    if (!contentType) {
+      next();
+      return;
+    }
+
+    const normalizedRoot = path.resolve(musicDir);
+    Promise.all([fs.promises.realpath(normalizedRoot), fs.promises.realpath(filePath)])
+      .then(async ([realRoot, realFile]) => {
+        if (!realFile.startsWith(realRoot + path.sep)) {
+          next();
+          return;
+        }
+        const stat = await fs.promises.stat(realFile);
         if (!stat.isFile()) {
           next();
           return;
         }
 
         const fileSize = stat.size;
-        const contentType = getAudioMimeType(filePath);
+        const etag = `W/"${fileSize.toString(16)}-${Math.trunc(stat.mtimeMs).toString(16)}"`;
         const rangeHeader = req.headers.range;
 
         res.setHeader('Accept-Ranges', 'bytes');
         res.setHeader('Content-Type', contentType);
         res.setHeader('Cache-Control', 'public, max-age=3600');
+        res.setHeader('ETag', etag);
+
+        if (!rangeHeader && req.headers['if-none-match'] === etag) {
+          res.statusCode = 304;
+          res.end();
+          return;
+        }
 
         const pipeWithCleanup = (stream: fs.ReadStream) => {
           stream.on('error', () => {
@@ -90,7 +111,7 @@ export function createMusicStreamMiddleware(
 
         if (rangeHeader) {
           const match = /^bytes=(\d*)-(\d*)$/i.exec(rangeHeader.trim());
-          if (!match) {
+          if (!match || (match[1] === '' && match[2] === '')) {
             res.statusCode = 416;
             res.setHeader('Content-Range', `bytes */${fileSize}`);
             res.end();
@@ -105,6 +126,12 @@ export function createMusicStreamMiddleware(
 
           if (rawStart === '' && rawEnd !== '') {
             const suffixLen = parseInt(rawEnd, 10);
+            if (!Number.isFinite(suffixLen) || suffixLen <= 0) {
+              res.statusCode = 416;
+              res.setHeader('Content-Range', `bytes */${fileSize}`);
+              res.end();
+              return;
+            }
             start = Math.max(0, fileSize - suffixLen);
             end = fileSize - 1;
           } else {
@@ -113,7 +140,14 @@ export function createMusicStreamMiddleware(
             end = Math.min(parsedEnd, fileSize - 1);
           }
 
-          if (!Number.isFinite(start) || !Number.isFinite(end) || start >= fileSize || start > end) {
+          if (
+            fileSize === 0 ||
+            !Number.isFinite(start) ||
+            !Number.isFinite(end) ||
+            start < 0 ||
+            start >= fileSize ||
+            start > end
+          ) {
             res.statusCode = 416;
             res.setHeader('Content-Range', `bytes */${fileSize}`);
             res.end();
@@ -130,7 +164,7 @@ export function createMusicStreamMiddleware(
             return;
           }
 
-          pipeWithCleanup(fs.createReadStream(filePath, { start, end }));
+          pipeWithCleanup(fs.createReadStream(realFile, { start, end }));
           return;
         }
 
@@ -142,7 +176,7 @@ export function createMusicStreamMiddleware(
           return;
         }
 
-        pipeWithCleanup(fs.createReadStream(filePath));
+        pipeWithCleanup(fs.createReadStream(realFile));
       })
       .catch(() => {
         next();

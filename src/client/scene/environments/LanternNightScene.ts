@@ -492,6 +492,9 @@ export class LanternNightScene implements ISpace {
   private southMoonBridgeLotusReflMat: THREE.ShaderMaterial | null = null;
   private midSkyRibbonLanternMat: THREE.ShaderMaterial | null = null;
   private midSkyRibbonLanternReflMat: THREE.ShaderMaterial | null = null;
+  private southMoonBridgeRippleMat: THREE.ShaderMaterial | null = null;
+  private zenithConstellationMat: THREE.ShaderMaterial | null = null;
+  private zenithConstellationReflMat: THREE.ShaderMaterial | null = null;
   private ceremonialBargePair: Array<{ group: THREE.Group; baseX: number; baseZ: number; phase: number }> = [];
   private crescentHoaDangMat: THREE.ShaderMaterial | null = null;
   private crescentHoaDangReflMat: THREE.ShaderMaterial | null = null;
@@ -842,6 +845,9 @@ export class LanternNightScene implements ISpace {
     this.buildSouthSanctuaryMoonLanternBridges();
     this.buildSouthMoonBridgeLotusDrift();
     this.buildMidSkyGoldenRibbonLanterns();
+    this.buildSouthSanctuaryViewingPlatforms();
+    this.buildSouthMoonBridgeRipples();
+    this.buildZenithConstellationBrassLanterns();
     this.buildSubmergedCrescentReflection();
 
     // 4. HDR Cinematic Post-Processing (velvety golden lantern bloom on pitch-black ink void)
@@ -11340,6 +11346,193 @@ export class LanternNightScene implements ISpace {
   }
 
   /**
+   * Wave 65: Twin Octagonal Southern Sanctuary Viewing Platforms ("Đôi Đài Vọng Nguyệt Bảo Điện Nam")
+   * Anchored at (±15.2, 0, +88) at the tips of SouthSanctuaryMoonLanternBridges, each featuring
+   * 4 golden corner lantern posts + vertical water reflections and a central glowing lotus brazier.
+   */
+  private buildSouthSanctuaryViewingPlatforms(): void {
+    const group = new THREE.Group();
+    group.name = 'SouthSanctuaryViewingPlatforms';
+
+    const darkWoodMat = new THREE.MeshStandardMaterial({ color: '#0e0806', roughness: 0.92 });
+    const brassMat = new THREE.MeshStandardMaterial({ color: '#a86e22', roughness: 0.36, metalness: 0.8 });
+    const glowMat = new THREE.MeshBasicMaterial({ color: '#ffb644' });
+    const reflMat = new THREE.MeshBasicMaterial({
+      color: '#ff7d18',
+      transparent: true,
+      opacity: 0.44,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+
+    const deckGeo = new THREE.CylinderGeometry(2.6, 2.9, 0.36, 8);
+    const postGeo = new THREE.CylinderGeometry(0.075, 0.095, 1.85, 6);
+    const orbGeo = new THREE.CylinderGeometry(0.14, 0.11, 0.34, 7);
+    const capGeo = new THREE.ConeGeometry(0.20, 0.14, 7);
+    const brazierGeo = new THREE.CylinderGeometry(0.42, 0.30, 0.48, 8);
+    const flameGeo = new THREE.SphereGeometry(0.22, 8, 6);
+
+    for (const side of [-1, 1]) {
+      const plat = new THREE.Group();
+
+      const deck = new THREE.Mesh(deckGeo, darkWoodMat);
+      deck.position.y = 0.16;
+      plat.add(deck);
+
+      const brazier = new THREE.Mesh(brazierGeo, brassMat);
+      brazier.position.y = 0.56;
+      plat.add(brazier);
+
+      const flame = new THREE.Mesh(flameGeo, glowMat);
+      flame.position.y = 0.96;
+      plat.add(flame);
+
+      const flameRefl = new THREE.Mesh(flameGeo, reflMat);
+      flameRefl.position.y = -1.1;
+      flameRefl.scale.set(1.2, 2.2, 1.2);
+      flameRefl.renderOrder = 1;
+      plat.add(flameRefl);
+
+      const corners: Array<[number, number]> = [
+        [-1.85, -1.85],
+        [1.85, -1.85],
+        [-1.85, 1.85],
+        [1.85, 1.85]
+      ];
+      for (const [cx, cz] of corners) {
+        const post = new THREE.Mesh(postGeo, darkWoodMat);
+        post.position.set(cx, 1.15, cz);
+        plat.add(post);
+
+        const orb = new THREE.Mesh(orbGeo, glowMat);
+        orb.position.set(cx, 2.08, cz);
+        plat.add(orb);
+
+        const cap = new THREE.Mesh(capGeo, brassMat);
+        cap.position.set(cx, 2.32, cz);
+        plat.add(cap);
+
+        const refl = new THREE.Mesh(orbGeo, reflMat);
+        refl.position.set(cx, -2.18, cz);
+        refl.scale.set(1.16, 2.1, 1.16);
+        refl.renderOrder = 1;
+        plat.add(refl);
+      }
+
+      plat.position.set(side * 15.2, 0, 88.0);
+      group.add(plat);
+    }
+
+    this.scene.add(group);
+  }
+
+  /**
+   * Wave 65: 12 Concentric Golden Ripple Rings pulsing beneath SouthSanctuaryMoonLanternBridges
+   * and around SouthSanctuaryViewingPlatforms (±15.2, +88).
+   */
+  private buildSouthMoonBridgeRipples(): void {
+    const count = 12;
+    const rng = mulberry32(65651102);
+    const basePosArr = new Float32Array(count * 4);
+    const paramsArr = new Float32Array(count * 4);
+
+    const anchors: Array<[number, number, number]> = [
+      [-15.2, 88.0, 2.05],
+      [-19.2, 88.0, 1.4],
+      [-15.2, 84.0, 1.4],
+      [-15.2, 92.0, 1.4],
+      [-9.5, 88.0, 1.55],
+      [-9.5, 84.5, 1.25],
+      [15.2, 88.0, 2.05],
+      [19.2, 88.0, 1.4],
+      [15.2, 84.0, 1.4],
+      [15.2, 92.0, 1.4],
+      [9.5, 88.0, 1.55],
+      [9.5, 84.5, 1.25]
+    ];
+
+    for (let i = 0; i < count; i++) {
+      const [ax, az, sc] = anchors[i];
+      basePosArr[i * 4 + 0] = ax;
+      basePosArr[i * 4 + 1] = 0.04;
+      basePosArr[i * 4 + 2] = az;
+      basePosArr[i * 4 + 3] = 0.0;
+
+      paramsArr[i * 4 + 0] = rng() * Math.PI * 2;
+      paramsArr[i * 4 + 1] = sc;
+      paramsArr[i * 4 + 2] = rng();
+      paramsArr[i * 4 + 3] = rng() * Math.PI * 2;
+    }
+
+    const quad = new THREE.PlaneGeometry(1, 1);
+    quad.rotateX(-Math.PI / 2);
+    quad.setAttribute('aBasePos', new THREE.InstancedBufferAttribute(basePosArr, 4));
+    quad.setAttribute('aParams', new THREE.InstancedBufferAttribute(paramsArr, 4));
+    this.southMoonBridgeRippleMat = createHoaDangRippleMaterial();
+    const inst = new THREE.InstancedMesh(quad, this.southMoonBridgeRippleMat, count);
+    inst.name = 'SouthMoonBridgeRipples';
+    const identity = new THREE.Matrix4();
+    for (let i = 0; i < count; i++) inst.setMatrixAt(i, identity);
+    inst.instanceMatrix.needsUpdate = true;
+    inst.frustumCulled = false;
+    inst.renderOrder = 3;
+    this.scene.add(inst);
+  }
+
+  /**
+   * Wave 65: 64 High-Zenith Constellation Brass Sky Lanterns (y = 108..168m, radius = 12..118m) +
+   * 64 Rippled Vertical Mirror Reflections expanding the starry golden canopy overhead.
+   */
+  private buildZenithConstellationBrassLanterns(): void {
+    const count = 64;
+    const rng = mulberry32(65652026);
+    const baseGeo = createSkyLanternGeometry();
+    const basePosArr = new Float32Array(count * 4);
+    const paramsArr = new Float32Array(count * 4);
+    const tintArr = new Float32Array(count);
+
+    for (let i = 0; i < count; i++) {
+      const ang = rng() * Math.PI * 2;
+      const rad = 12 + rng() * 106;
+      basePosArr[i * 4 + 0] = Math.cos(ang) * rad;
+      basePosArr[i * 4 + 1] = 108 + rng() * 60;
+      basePosArr[i * 4 + 2] = Math.sin(ang) * rad - 8;
+      basePosArr[i * 4 + 3] = 162 + rng() * 34;
+
+      paramsArr[i * 4 + 0] = rng() * Math.PI * 2;
+      paramsArr[i * 4 + 1] = 0.36 + rng() * 0.44;
+      paramsArr[i * 4 + 2] = 0.85 + rng() * 1.45;
+      paramsArr[i * 4 + 3] = 0.62 + rng() * 0.44;
+      tintArr[i] = 0.1 + rng() * 0.9;
+    }
+
+    const identity = new THREE.Matrix4();
+    const makeZenithConst = (isReflection: boolean): THREE.InstancedMesh => {
+      const g = baseGeo.clone();
+      g.setAttribute('aBasePos', new THREE.InstancedBufferAttribute(basePosArr, 4));
+      g.setAttribute('aParams', new THREE.InstancedBufferAttribute(paramsArr, 4));
+      g.setAttribute('aTint', new THREE.InstancedBufferAttribute(tintArr, 1));
+      const mat = createSkyLanternMaterial(isReflection);
+      if (isReflection) {
+        this.zenithConstellationReflMat = mat;
+      } else {
+        this.zenithConstellationMat = mat;
+      }
+      const inst = new THREE.InstancedMesh(g, mat, count);
+      inst.name = isReflection ? 'ZenithConstellationBrassLanternRefls' : 'ZenithConstellationBrassLanterns';
+      for (let i = 0; i < count; i++) inst.setMatrixAt(i, identity);
+      inst.instanceMatrix.needsUpdate = true;
+      inst.frustumCulled = false;
+      inst.renderOrder = isReflection ? 1 : 3;
+      return inst;
+    };
+
+    this.scene.add(makeZenithConst(true));
+    this.scene.add(makeZenithConst(false));
+    baseGeo.dispose();
+  }
+
+  /**
    * Wave 41: Southern Ceremonial Wooden Lantern Bridge ("Cầu Gỗ Soi Đèn Phía Nam") at (0, 0, 40)
    * Low-arched dark-lacquer timber footbridge spanning the southern sanctuary channel,
    * lined with 8 warm amber rail lanterns + 8 stretched vertical water reflections.
@@ -11906,6 +12099,9 @@ export class LanternNightScene implements ISpace {
     if (this.southMoonBridgeLotusReflMat) this.southMoonBridgeLotusReflMat.uniforms.uTime.value = elapsedTime;
     if (this.midSkyRibbonLanternMat) this.midSkyRibbonLanternMat.uniforms.uTime.value = elapsedTime;
     if (this.midSkyRibbonLanternReflMat) this.midSkyRibbonLanternReflMat.uniforms.uTime.value = elapsedTime;
+    if (this.southMoonBridgeRippleMat) this.southMoonBridgeRippleMat.uniforms.uTime.value = elapsedTime;
+    if (this.zenithConstellationMat) this.zenithConstellationMat.uniforms.uTime.value = elapsedTime;
+    if (this.zenithConstellationReflMat) this.zenithConstellationReflMat.uniforms.uTime.value = elapsedTime;
 
     for (const cb of this.ceremonialBargePair) {
       const ang = elapsedTime * 0.042 + cb.phase;
@@ -12701,6 +12897,15 @@ export class LanternNightScene implements ISpace {
       this.midSkyRibbonLanternReflMat.uniforms.uBassEnergy.value = safeBass;
       this.midSkyRibbonLanternReflMat.uniforms.uMidEnergy.value = safeMid;
     }
+    if (this.southMoonBridgeRippleMat) this.southMoonBridgeRippleMat.uniforms.uBassEnergy.value = safeBass;
+    if (this.zenithConstellationMat) {
+      this.zenithConstellationMat.uniforms.uBassEnergy.value = safeBass;
+      this.zenithConstellationMat.uniforms.uMidEnergy.value = safeMid;
+    }
+    if (this.zenithConstellationReflMat) {
+      this.zenithConstellationReflMat.uniforms.uBassEnergy.value = safeBass;
+      this.zenithConstellationReflMat.uniforms.uMidEnergy.value = safeMid;
+    }
   }
 
   public updateConfig(newConfig: Partial<SpaceConfig>): void {
@@ -12812,6 +13017,8 @@ export class LanternNightScene implements ISpace {
       if (this.innerHorizonRingReflMat) this.innerHorizonRingReflMat.uniforms.uWindStrength.value = wStr;
       if (this.midSkyRibbonLanternMat) this.midSkyRibbonLanternMat.uniforms.uWindStrength.value = wStr;
       if (this.midSkyRibbonLanternReflMat) this.midSkyRibbonLanternReflMat.uniforms.uWindStrength.value = wStr;
+      if (this.zenithConstellationMat) this.zenithConstellationMat.uniforms.uWindStrength.value = wStr;
+      if (this.zenithConstellationReflMat) this.zenithConstellationReflMat.uniforms.uWindStrength.value = wStr;
     }
 
     if (this.onConfigUpdate) {
@@ -13181,6 +13388,9 @@ export class LanternNightScene implements ISpace {
     this.southMoonBridgeLotusReflMat = null;
     this.midSkyRibbonLanternMat = null;
     this.midSkyRibbonLanternReflMat = null;
+    this.southMoonBridgeRippleMat = null;
+    this.zenithConstellationMat = null;
+    this.zenithConstellationReflMat = null;
     this.ceremonialBargePair = [];
     this.westCorridorHoaDangMat = null;
     this.westCorridorHoaDangReflMat = null;

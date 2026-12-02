@@ -124,10 +124,10 @@ export function isPixelTextureDisposed(tex: THREE.Texture | null | undefined): b
   return !tex || disposedTextures.has(tex);
 }
 
-const avatarTextureCache = new LruCache<string, THREE.CanvasTexture>(640, disposeTrackedTexture);
+const avatarTextureCache = new LruCache<string, THREE.CanvasTexture>(768, disposeTrackedTexture);
 const stickerTextureCache = new LruCache<StickerId, THREE.CanvasTexture>(48, disposeTrackedTexture);
 const microEventTextureCache = new LruCache<string, THREE.CanvasTexture>(24, disposeTrackedTexture);
-const previewUrlCache = new LruCache<string, string>(512);
+const previewUrlCache = new LruCache<string, string>(768);
 const emoteUrlCache = new LruCache<string, string>(256);
 
 export function getSpriteCacheStats(): {
@@ -166,6 +166,16 @@ function makePixelCanvas(size = CANVAS_SIZE): {
 
 let scratchPreviewSurface: { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D } | null = null;
 let scratchEmoteSurface: { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D } | null = null;
+const scratchCompositeBuf = new PixelBuffer(GRID_SIZE, GRID_SIZE);
+const scratchCharBuf = new PixelBuffer(GRID_SIZE, GRID_SIZE);
+const scratchRiderAnchor: CharacterAnchor = {
+  headTopRow: 0,
+  eyeRow: 0,
+  eyeCenterCol: 0,
+  handCol: 0,
+  handRow: 0,
+  feetRow: 0,
+};
 
 function getScratchSurface(kind: 'preview' | 'emote'): {
   canvas: HTMLCanvasElement;
@@ -1721,22 +1731,26 @@ function renderAvatarToCanvas(
   ctx.clearRect(0, 0, CANVAS_SIZE, CANVAS_SIZE);
   ctx.imageSmoothingEnabled = false;
 
-  const buf = new PixelBuffer(GRID_SIZE, GRID_SIZE);
+  const buf = scratchCompositeBuf;
+  buf.clear();
   const flags = getFrameFlags(params.frame);
   const riderOffsetY = getRiderVerticalOffset(locomotion);
-  const riderAnchor: CharacterAnchor =
-    riderOffsetY === 0
-      ? anchor
-      : {
-          ...anchor,
-          headTopRow: anchor.headTopRow + riderOffsetY,
-          eyeRow: anchor.eyeRow + riderOffsetY,
-          handRow: anchor.handRow + riderOffsetY,
-          feetRow: anchor.feetRow + riderOffsetY,
-        };
+  let riderAnchor: CharacterAnchor;
+  if (riderOffsetY === 0) {
+    riderAnchor = anchor;
+  } else {
+    scratchRiderAnchor.headTopRow = anchor.headTopRow + riderOffsetY;
+    scratchRiderAnchor.eyeRow = anchor.eyeRow + riderOffsetY;
+    scratchRiderAnchor.eyeCenterCol = anchor.eyeCenterCol;
+    scratchRiderAnchor.handCol = anchor.handCol;
+    scratchRiderAnchor.handRow = anchor.handRow + riderOffsetY;
+    scratchRiderAnchor.feetRow = anchor.feetRow + riderOffsetY;
+    riderAnchor = scratchRiderAnchor;
+  }
 
   drawBackCombineAndLocomotion(buf, locomotion, combinedForm, anchor, flags);
-  const charBuf = new PixelBuffer(GRID_SIZE, GRID_SIZE);
+  const charBuf = scratchCharBuf;
+  charBuf.clear();
   const drawChar = CHARACTER_RENDERERS[spec.id] ?? drawMeoHuh;
   drawChar(charBuf, flags);
   buf.composite(charBuf, 0, riderOffsetY);

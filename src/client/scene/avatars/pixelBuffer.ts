@@ -28,13 +28,26 @@ export const EMOTE_GRID = 24;
 export const EMOTE_PX = 4;
 export const EMOTE_CANVAS = EMOTE_GRID * EMOTE_PX; // 96x96
 
-export function getFrameFlags(frame: PixelAnimFrame): FrameFlags {
+function buildFrameFlags(frame: PixelAnimFrame): FrameFlags {
   const isAlt = frame === 'idle1' || frame === 'walk1' || frame === 'action1';
   const isWalk = frame === 'walk0' || frame === 'walk1';
   const isAction = frame === 'action0' || frame === 'action1';
   const bobY = isWalk ? (isAlt ? -1 : 0) : isAction ? (isAlt ? -1 : 1) : isAlt ? -1 : 0;
   const stepShift = isWalk ? (isAlt ? 1 : -1) : 0;
   return { frame, isAlt, isWalk, isAction, bobY, stepShift };
+}
+
+const FRAME_FLAGS_TABLE: Record<PixelAnimFrame, FrameFlags> = {
+  idle0: buildFrameFlags('idle0'),
+  idle1: buildFrameFlags('idle1'),
+  walk0: buildFrameFlags('walk0'),
+  walk1: buildFrameFlags('walk1'),
+  action0: buildFrameFlags('action0'),
+  action1: buildFrameFlags('action1'),
+};
+
+export function getFrameFlags(frame: PixelAnimFrame): FrameFlags {
+  return FRAME_FLAGS_TABLE[frame];
 }
 
 export const SPARKLE_4PT: readonly string[] = [
@@ -90,6 +103,10 @@ export class PixelBuffer {
     this.width = width;
     this.height = height;
     this.data = new Array<string | null>(width * height).fill(null);
+  }
+
+  public clear(): void {
+    this.data.fill(null);
   }
 
   public pset(x: number, y: number, color: string | null): void {

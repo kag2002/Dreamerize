@@ -48,6 +48,10 @@ import {
   createWaterfallMistPoolMaterial,
   createWaterfallSprayMaterial
 } from '../shaders/paradiseShader';
+import {
+  buildParadiseCelestialUpgrades,
+  ParadiseCelestialHandles
+} from './paradiseCelestialBuilder';
 
 interface LanternTransform {
   x: number;
@@ -98,7 +102,7 @@ export function getParadiseHeight(x: number, z: number): number {
   const daisRise = 1.0 - smoothstepJS(6.4, 10.8, dTemple);
   const dais = 1.15 * daisRise;
 
-  const poolCarve = 1.0 - smoothstepJS(4.4, 5.5, dPool);
+  const poolCarve = 1.0 - smoothstepJS(7.6, 8.6, dPool);
   const poolBasin = -0.18 * poolCarve;
 
   const cos2Theta = r > 1e-4 ? (x * x - z * z) / (r * r) : 0.0;
@@ -466,11 +470,12 @@ export class ParadiseScene implements ISpace {
   private dovesSystem: LivingBoidsHandle | null = null;
   private swirlingPetalsSystem: LivingBoidsHandle | null = null;
   private weatherSystem: WeatherParticlesHandle | null = null;
+  private celestialHandles: ParadiseCelestialHandles | null = null;
   private atmosphereState: { timeOfDay: number; weather: WeatherMode } = {
     timeOfDay: 16.5,
     weather: 'clear'
   };
-  private readonly doveFocusCenter = new THREE.Vector3(0, 15.5, -8);
+  private readonly doveFocusCenter = new THREE.Vector3(0, 12.5, 2.0);
   private readonly petalFocusCenter = new THREE.Vector3(0, 3.0, 0);
   private readonly weatherFocusCenter = new THREE.Vector3(0, 2.0, 0);
   private readonly tmpSunColor = new THREE.Color();
@@ -517,16 +522,16 @@ export class ParadiseScene implements ISpace {
     this.currentConfig = {
       fog: {
         type: 'exp2',
-        color: config?.fog?.color ?? '#e6d8cc',
-        density: config?.fog?.density ?? 0.0021
+        color: config?.fog?.color ?? '#dfd4ec',
+        density: config?.fog?.density ?? 0.0020
       },
       sky: {
         type: config?.sky?.type ?? ('paradise_sky' as unknown as SkyConfig['type']),
-        topColor: config?.sky?.topColor ?? '#1e64c8',
-        bottomColor: config?.sky?.bottomColor ?? '#d495b8',
-        horizonColor: config?.sky?.horizonColor ?? '#f6d4a6',
+        topColor: config?.sky?.topColor ?? '#1d4ed8',
+        bottomColor: config?.sky?.bottomColor ?? '#b983d8',
+        horizonColor: config?.sky?.horizonColor ?? '#f7d6b5',
         swirlSpeed: config?.sky?.swirlSpeed ?? 0.5,
-        starDensity: config?.sky?.starDensity ?? 0,
+        starDensity: config?.sky?.starDensity ?? 0.75,
         cloudCoverage: config?.sky?.cloudCoverage ?? 0.65,
         cloudSpeed: config?.sky?.cloudSpeed ?? 0.45,
         moonGlow: config?.sky?.moonGlow ?? 0.85
@@ -566,8 +571,8 @@ export class ParadiseScene implements ISpace {
         reverb: config?.audio?.reverb ?? { decay: 3.4, wet: 0.38 }
       },
       camera: {
-        spawnPosition: config?.camera?.spawnPosition ?? [0, 1.7, 21],
-        lookAt: config?.camera?.lookAt ?? [0, 5.5, -14],
+        spawnPosition: config?.camera?.spawnPosition ?? [0, 3.8, 28.5],
+        lookAt: config?.camera?.lookAt ?? [0, 4.8, 2.0],
         fov: config?.camera?.fov ?? 60,
         moveSpeed: config?.camera?.moveSpeed ?? 4.0,
         wanderSpeed: config?.camera?.wanderSpeed ?? 1.1,
@@ -827,11 +832,21 @@ export class ParadiseScene implements ISpace {
     this.buildCrystalReflectingPool();
     this.buildHeavenlyWaterfalls();
 
-    // 8. Photorealistic Sakura Blossom Trees (Alpha-Tested Cluster Cards + Silver-Cherry Bark),
-    //    Dense 4-Blade Grass Tufts, Wildflowers, Drifting Petals, Motes & White Doves
-    this.buildSacredBlossomTrees(sakuraBarkPbr, sakuraAtlas);
-    this.buildGardenGrass();
-    this.buildGardenFlowers();
+    // 7b. Heavenly Cloud Floor, Grand European Fountain, Praying Angel Circle, Crystals, Halos & "Your Name" Shooting Stars
+    this.celestialHandles = buildParadiseCelestialUpgrades(
+      this.scene,
+      this.carraraMarbleMaterial!,
+      this.polishedGoldMaterial!,
+      this.waterMaterial!,
+      this.cloudBillowMaterial!,
+      getParadiseHeight,
+      this.extraMaterials
+    );
+
+    // 8. Celestial Stardust Motes & Rich Flock of Soaring White Doves
+    // (Full-cloud heavenly ground replaces grass, wildflowers & sakura trees)
+    void sakuraBarkPbr;
+    void sakuraAtlas;
     this.buildBlossomPetalsAndMotes();
     this.buildSoaringWhiteDoves();
 
@@ -2296,56 +2311,7 @@ export class ParadiseScene implements ISpace {
       prevPos = curPos;
     }
 
-    // 2. Sculpted Carrara Marble Stepped Coping Rim & 4 Molded Corner Pedestals around Crystal Reflecting Pool (0, 2.0)
-    const poolZ = 2.0;
-    const copingProfile = [
-      new THREE.Vector2(4.92, -0.18),
-      new THREE.Vector2(5.68, -0.18),
-      new THREE.Vector2(5.68, 0.04),
-      new THREE.Vector2(5.52, 0.12),
-      new THREE.Vector2(5.50, 0.28),
-      new THREE.Vector2(5.12, 0.34),
-      new THREE.Vector2(4.94, 0.24),
-      new THREE.Vector2(4.92, -0.18)
-    ];
-    const poolRim = scaleUVs(new THREE.LatheGeometry(copingProfile, 64), 16, 1.0);
-    poolRim.translate(0, 0.06, poolZ);
-    marbleParts.push(normalizeForMerge(poolRim));
-
-    const poolGoldTrim = new THREE.TorusGeometry(5.26, 0.045, 8, 56);
-    poolGoldTrim.rotateX(Math.PI / 2);
-    poolGoldTrim.translate(0, 0.38, poolZ);
-    goldParts.push(normalizeForMerge(poolGoldTrim));
-
-    const poolBronzeBand = new THREE.TorusGeometry(5.54, 0.032, 8, 56);
-    poolBronzeBand.rotateX(Math.PI / 2);
-    poolBronzeBand.translate(0, 0.14, poolZ);
-    bronzeParts.push(normalizeForMerge(poolBronzeBand));
-
-    for (let i = 0; i < 4; i++) {
-      const a = (i * Math.PI) / 2 + Math.PI / 4;
-      const px = Math.cos(a) * 6.0;
-      const pz = poolZ + Math.sin(a) * 6.0;
-      const py = getParadiseHeight(px, pz);
-
-      const pedPlinth = applyBoxPlanarUVs(new THREE.BoxGeometry(0.84, 0.18, 0.84), 0.55);
-      pedPlinth.rotateY(-a);
-      pedPlinth.translate(px, py + 0.09, pz);
-      marbleParts.push(normalizeForMerge(pedPlinth));
-
-      const pedestal = scaleUVs(new THREE.CylinderGeometry(0.28, 0.36, 0.94, 16), 1.0, 0.8);
-      pedestal.translate(px, py + 0.62, pz);
-      marbleParts.push(normalizeForMerge(pedestal));
-
-      const pedBand = new THREE.TorusGeometry(0.35, 0.03, 8, 18);
-      pedBand.rotateX(Math.PI / 2);
-      pedBand.translate(px, py + 0.22, pz);
-      bronzeParts.push(normalizeForMerge(pedBand));
-
-      const cup = new THREE.CylinderGeometry(0.34, 0.18, 0.22, 14);
-      cup.translate(px, py + 1.16, pz);
-      goldParts.push(normalizeForMerge(cup));
-    }
+    // 2. Central basin coping & pedestals are now built by buildParadiseCelestialUpgrades (Grand European Fountain at (0, 2.0))
 
     // 3. Classical South Gateway Arch & West Garden Arch with Sculpted Base Plinth Moldings & Gilded Bronze Filigree
     const archAtticProfile = [
@@ -2893,7 +2859,7 @@ export class ParadiseScene implements ISpace {
   }
 
   private buildCrystalReflectingPool(): void {
-    const geo = new THREE.CircleGeometry(5.15, 64);
+    const geo = new THREE.CircleGeometry(8.2, 64);
     geo.rotateX(-Math.PI / 2);
 
     this.waterMaterial = createCrystalWaterMaterial({
@@ -2904,7 +2870,7 @@ export class ParadiseScene implements ISpace {
 
     const poolMesh = new THREE.Mesh(geo, this.waterMaterial);
     poolMesh.name = 'CrystalReflectingPool';
-    poolMesh.position.set(0, 0.04, 2.0);
+    poolMesh.position.set(0, 0.08, 2.0);
     this.scene.add(poolMesh);
 
     // Outer Lotus Sanctuary Reflecting Pools + Floating Emerald Lotus Pads & Pink-Ivory Lotus Blossoms
@@ -2988,7 +2954,6 @@ export class ParadiseScene implements ISpace {
     waterPetalGeo.computeVertexNormals();
 
     const waterPetalPools: Array<{ cx: number; cz: number; y: number; maxR: number; count: number }> = [
-      { cx: 0.0, cz: 2.0, y: 0.056, maxR: 4.55, count: 130 },
       { cx: 0.0, cz: 74.0, y: 0.916, maxR: 4.45, count: 45 },
       { cx: 0.0, cz: -76.0, y: 1.516, maxR: 4.05, count: 45 }
     ];
@@ -4082,13 +4047,13 @@ export class ParadiseScene implements ISpace {
 
   private buildSoaringWhiteDoves(): void {
     this.dovesSystem = createLivingBoidsSystem({
-      count: 36,
-      boundsRadius: 62,
-      minY: 10.0,
-      maxY: 25.0,
+      count: 72,
+      boundsRadius: 54,
+      minY: 6.5,
+      maxY: 26.0,
       kind: 'bird',
-      colorA: 0xfbfcff,
-      colorB: 0xdce4f2
+      colorA: 0xffffff,
+      colorB: 0xe6eeff
     });
     this.dovesSystem.mesh.name = 'SoaringWhiteDoves';
     this.dovesSystem.update(0.016, 0.0, this.doveFocusCenter);
@@ -4151,6 +4116,7 @@ export class ParadiseScene implements ISpace {
     this.dovesSystem?.update(deltaTime, elapsedTime, this.doveFocusCenter);
     this.swirlingPetalsSystem?.update(deltaTime, elapsedTime, this.petalFocusCenter);
     this.weatherSystem?.update(deltaTime, elapsedTime, this.weatherFocusCenter);
+    this.celestialHandles?.update(elapsedTime);
 
     this.updateLanterns(elapsedTime);
     this.worldRuntime.update(this.boundCamera, elapsedTime);
@@ -4470,10 +4436,10 @@ export class ParadiseScene implements ISpace {
 
   public getSpawnPoint(): ISpawnPoint {
     const x = this.currentConfig?.camera?.spawnPosition?.[0] ?? 0;
-    const z = this.currentConfig?.camera?.spawnPosition?.[2] ?? 21;
+    const z = this.currentConfig?.camera?.spawnPosition?.[2] ?? 28.5;
     const groundY = this.getGroundHeight(x, z);
-    const heightOffset = this.currentConfig?.camera?.heightOffset ?? 1.7;
-    const lookAt = this.currentConfig?.camera?.lookAt ?? [0, 5.5, -14];
+    const heightOffset = this.currentConfig?.camera?.heightOffset ?? 3.4;
+    const lookAt = this.currentConfig?.camera?.lookAt ?? [0, 4.8, 2.0];
 
     return {
       position: new THREE.Vector3(x, groundY + heightOffset, z),
@@ -4616,6 +4582,7 @@ export class ParadiseScene implements ISpace {
     this.swirlingPetalsSystem = null;
     this.weatherSystem?.dispose();
     this.weatherSystem = null;
+    this.celestialHandles = null;
 
     ThreeResourceDisposer.disposeHierarchy(this.scene);
 

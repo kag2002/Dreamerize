@@ -10,6 +10,7 @@ import {
 import { MEME_HD_CHARACTER_RENDERERS } from './memeCharactersHdPack';
 import { ANIMAL_MEME_HD_RENDERERS } from './animalMemesHdPack';
 import { MEME_SET5_HD_RENDERERS } from './memeSet5HdPack';
+import { ANIMAL_SET6_HD_RENDERERS } from './animalSet6HdPack';
 
 function clearLayer(buf: PixelBuffer): PixelBuffer {
   buf.clear();
@@ -914,4 +915,5 @@ export const HD_CHARACTER_RENDERERS: Partial<Record<CharacterId, CharacterRender
   ...MEME_HD_CHARACTER_RENDERERS,
   ...ANIMAL_MEME_HD_RENDERERS,
   ...MEME_SET5_HD_RENDERERS,
+  ...ANIMAL_SET6_HD_RENDERERS,
 };

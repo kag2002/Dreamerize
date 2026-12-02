@@ -35,6 +35,8 @@ export class CameraController implements ICameraController<ISpace> {
   private thirdPersonYaw = 0;
   private thirdPersonPitch = 0.28;
   private thirdPersonDist = 9.5;
+  public readonly thirdPersonMinPitch = -0.55; // ~-31.5 deg (looking up from low angle)
+  public readonly thirdPersonMaxPitch = 1.52; // ~87.1 deg (full overhead top-down view above head)
   private thirdPersonAutoYawTarget: number | null = null;
   private thirdPersonLookIdleTimer = 10.0;
   private readonly thirdPersonDesiredPos = new THREE.Vector3();
@@ -94,8 +96,8 @@ export class CameraController implements ICameraController<ISpace> {
       if (this.currentMode === 'third_person') {
         this.thirdPersonYaw -= dx * sensitivity;
         this.thirdPersonPitch = Math.max(
-          -0.45,
-          Math.min(1.15, this.thirdPersonPitch + dy * sensitivity)
+          this.thirdPersonMinPitch,
+          Math.min(this.thirdPersonMaxPitch, this.thirdPersonPitch + dy * sensitivity)
         );
         this.thirdPersonLookIdleTimer = 0;
         return true;
@@ -479,9 +481,11 @@ export class CameraController implements ICameraController<ISpace> {
     const dz = target.z - this.camera.position.z;
     const h = Math.hypot(dx, dz);
     const lookYaw = h > 1e-4 ? Math.atan2(-dx, -dz) : this.thirdPersonYaw;
+    const maxLookPitch = Math.max(this.fpvController.maxPitch, 1.53);
+    const minLookPitch = Math.min(this.fpvController.minPitch, -1.53);
     const lookPitch = Math.max(
-      this.fpvController.minPitch,
-      Math.min(this.fpvController.maxPitch, h > 1e-4 ? Math.atan2(dy, h) : 0)
+      minLookPitch,
+      Math.min(maxLookPitch, h > 1e-4 ? Math.atan2(dy, h) : 0)
     );
 
     this.camera.rotation.set(lookPitch, lookYaw, 0, 'YXZ');
@@ -576,9 +580,10 @@ export class CameraController implements ICameraController<ISpace> {
     } else if (this.currentMode === 'third_person') {
       this.thirdPersonYaw -= dx * effSens;
       this.thirdPersonPitch = Math.max(
-        -0.45,
-        Math.min(1.15, this.thirdPersonPitch + dy * effSens)
+        this.thirdPersonMinPitch,
+        Math.min(this.thirdPersonMaxPitch, this.thirdPersonPitch + dy * effSens)
       );
+      this.thirdPersonLookIdleTimer = 0;
     } else {
       this.fpvController.applyMouseDelta(dx, rawDy);
     }
@@ -595,7 +600,10 @@ export class CameraController implements ICameraController<ISpace> {
       this.wanderController.resetLookOffset();
       this.wanderController.setState({ pitch: clamped });
     } else if (this.currentMode === 'third_person') {
-      this.thirdPersonPitch = Math.max(-0.45, Math.min(1.15, pitch));
+      this.thirdPersonPitch = Math.max(
+        this.thirdPersonMinPitch,
+        Math.min(this.thirdPersonMaxPitch, pitch)
+      );
     } else {
       this.fpvController.setOrientation(this.fpvController.getYaw(), pitch);
     }

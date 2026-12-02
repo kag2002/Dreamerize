@@ -23,6 +23,8 @@ import {
   FrameFlags,
   getFrameFlags,
   GRID_SIZE,
+  HD_GRID_SIZE,
+  HD_PX,
   MUSIC_NOTE_DOUBLE,
   MUSIC_NOTE_SINGLE,
   PixelAnimFrame,
@@ -68,6 +70,7 @@ import {
   CHARACTER_ANCHORS_BATCH_9,
   CHARACTER_RENDERERS_BATCH_9,
 } from './packs/charactersBatch9';
+import { HD_CHARACTER_RENDERERS } from './packs/catMemesHdPack';
 import { renderEmoteBatch1 } from './packs/emotesBatch1';
 import { renderEmoteBatch2 } from './packs/emotesBatch2';
 import { renderEmoteBatch3 } from './packs/emotesBatch3';
@@ -168,6 +171,7 @@ let scratchPreviewSurface: { canvas: HTMLCanvasElement; ctx: CanvasRenderingCont
 let scratchEmoteSurface: { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D } | null = null;
 const scratchCompositeBuf = new PixelBuffer(GRID_SIZE, GRID_SIZE);
 const scratchCharBuf = new PixelBuffer(GRID_SIZE, GRID_SIZE);
+const scratchHdCharBuf = new PixelBuffer(HD_GRID_SIZE, HD_GRID_SIZE);
 const scratchRiderAnchor: CharacterAnchor = {
   headTopRow: 0,
   eyeRow: 0,
@@ -1749,11 +1753,25 @@ function renderAvatarToCanvas(
   }
 
   drawBackCombineAndLocomotion(buf, locomotion, combinedForm, anchor, flags);
-  const charBuf = scratchCharBuf;
-  charBuf.clear();
-  const drawChar = CHARACTER_RENDERERS[spec.id] ?? drawMeoHuh;
-  drawChar(charBuf, flags);
-  buf.composite(charBuf, 0, riderOffsetY);
+  const drawHdChar = HD_CHARACTER_RENDERERS[spec.id];
+  if (drawHdChar) {
+    buf.blit(ctx, PX, pixelOffsetX, pixelOffsetY);
+    scratchHdCharBuf.clear();
+    drawHdChar(scratchHdCharBuf, flags);
+    scratchHdCharBuf.blit(
+      ctx,
+      HD_PX,
+      Math.round((pixelOffsetX * PX) / HD_PX),
+      Math.round(((pixelOffsetY + riderOffsetY) * PX) / HD_PX)
+    );
+    buf.clear();
+  } else {
+    const charBuf = scratchCharBuf;
+    charBuf.clear();
+    const drawChar = CHARACTER_RENDERERS[spec.id] ?? drawMeoHuh;
+    drawChar(charBuf, flags);
+    buf.composite(charBuf, 0, riderOffsetY);
+  }
   drawFrontCombineOverlay(buf, combinedForm, riderAnchor);
   drawFrontLocomotion(buf, locomotion, spec.id, anchor, flags);
   drawGlasses(buf, glasses, riderAnchor);

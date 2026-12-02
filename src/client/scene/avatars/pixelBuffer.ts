@@ -24,6 +24,9 @@ export const GRID_SIZE = 48;
 export const PX = 4;
 export const CANVAS_SIZE = GRID_SIZE * PX; // 192x192
 
+export const HD_GRID_SIZE = 64;
+export const HD_PX = 3; // 64 * 3 === 192 === CANVAS_SIZE (zero extra GPU memory)
+
 export const EMOTE_GRID = 24;
 export const EMOTE_PX = 4;
 export const EMOTE_CANVAS = EMOTE_GRID * EMOTE_PX; // 96x96

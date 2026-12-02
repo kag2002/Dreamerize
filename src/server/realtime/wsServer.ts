@@ -64,6 +64,24 @@ function sendError(ws: WebSocket, code: string, message: string): void {
   }
 }
 
+export function resolveClientIp(
+  req: Pick<http.IncomingMessage, 'headers' | 'socket'>,
+  trustProxy = process.env.TRUST_PROXY === '1' || process.env.TRUST_PROXY === 'true',
+): string {
+  if (trustProxy) {
+    const cfIp = req.headers['cf-connecting-ip'];
+    if (typeof cfIp === 'string' && cfIp.trim()) {
+      return cfIp.trim();
+    }
+    const xff = req.headers['x-forwarded-for'];
+    if (typeof xff === 'string' && xff.trim()) {
+      const firstHop = xff.split(',')[0]?.trim();
+      if (firstHop) return firstHop;
+    }
+  }
+  return req.socket?.remoteAddress || 'unknown';
+}
+
 export function attachRoomWebSocketServer(
   httpServer: http.Server,
   roomManager: RoomManager = new RoomManager(),
@@ -76,8 +94,7 @@ export function attachRoomWebSocketServer(
   const ipConnCounts = new Map<string, number>();
   const aliveSockets = new WeakMap<WebSocket, boolean>();
 
-  const getClientIp = (req: http.IncomingMessage): string =>
-    req.socket?.remoteAddress || 'unknown';
+  const getClientIp = (req: http.IncomingMessage): string => resolveClientIp(req);
 
   const wss = new WebSocketServer({
     server: httpServer,

@@ -46,6 +46,18 @@ export function normalizeRoomCode(code: string): string {
   return code.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
 }
 
+/**
+ * Strips invisible Bidi overrides (U+202A..U+202E), zero-width spoofing chars (U+200B, U+FEFF, U+2060..U+206F),
+ * and control characters from user-supplied display names & chat messages while preserving Vietnamese diacritics
+ * and emoji joiners (U+200C / U+200D).
+ */
+export function stripDisguisingUnicode(input: string): string {
+  return input
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\u0000-\u001F\u007F-\u009F\u00AD\u061C\u180E\u200B\u200E\u200F\u202A-\u202E\u2060-\u2064\u2066-\u206F\uFEFF\uFFF9-\uFFFB]/g, '')
+    .trim();
+}
+
 export class RoomManager implements IRoomRegistry {
   private rooms = new Map<string, RoomInstance>();
   private clientToRoom = new Map<string, string>();
@@ -143,9 +155,10 @@ export class RoomManager implements IRoomRegistry {
     }
 
     const spawnPos = this.pickNonOverlappingSpawn(room.sim, msg.spawnPos);
+    const safeName = stripDisguisingUnicode(msg.name) || 'Spirit';
     room.sim.addPlayer({
       id: clientId,
-      name: msg.name,
+      name: safeName,
       role: msg.role,
       characterId: msg.characterId,
       pos: spawnPos,
@@ -245,14 +258,17 @@ export class RoomManager implements IRoomRegistry {
         room.sim.changeCharacter(clientId, msg.characterId);
         room.dirty = true;
         break;
-      case 'send_chat':
+      case 'send_chat': {
         if (nowMs - session.lastChatAt < CHAT_RATE_LIMIT_MS) {
           return;
         }
+        const safeText = stripDisguisingUnicode(msg.text);
+        if (!safeText) return;
         session.lastChatAt = nowMs;
-        room.sim.sendChat(clientId, msg.text, nowMs);
+        room.sim.sendChat(clientId, safeText, nowMs);
         room.dirty = true;
         break;
+      }
       case 'send_emote':
         if (nowMs - session.lastEmoteAt < EMOTE_RATE_LIMIT_MS) {
           return;

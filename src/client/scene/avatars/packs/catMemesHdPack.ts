@@ -8,6 +8,7 @@ import {
   SPARKLE_4PT,
 } from '../pixelBuffer';
 import { MEME_HD_CHARACTER_RENDERERS } from './memeCharactersHdPack';
+import { ANIMAL_MEME_HD_RENDERERS } from './animalMemesHdPack';
 
 function clearLayer(buf: PixelBuffer): PixelBuffer {
   buf.clear();
@@ -910,4 +911,5 @@ export const HD_CHARACTER_RENDERERS: Partial<Record<CharacterId, CharacterRender
   'meo-xoay-maxwell': drawMeoXoayMaxwellHd,
   'meo-xoay-uiia': drawMeoXoayUiiaHd,
   ...MEME_HD_CHARACTER_RENDERERS,
+  ...ANIMAL_MEME_HD_RENDERERS,
 };

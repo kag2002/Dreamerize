@@ -35,6 +35,8 @@ export class CameraController implements ICameraController<ISpace> {
   private thirdPersonYaw = 0;
   private thirdPersonPitch = 0.28;
   private thirdPersonDist = 9.5;
+  private thirdPersonAutoYawTarget: number | null = null;
+  private thirdPersonLookIdleTimer = 10.0;
   private readonly thirdPersonDesiredPos = new THREE.Vector3();
   private focusReady = false;
   private readonly focusAnchor = new THREE.Vector3();
@@ -95,6 +97,7 @@ export class CameraController implements ICameraController<ISpace> {
           -0.45,
           Math.min(1.15, this.thirdPersonPitch + dy * sensitivity)
         );
+        this.thirdPersonLookIdleTimer = 0;
         return true;
       }
       return false;
@@ -254,6 +257,14 @@ export class CameraController implements ICameraController<ISpace> {
 
   public getThirdPersonYaw(): number {
     return this.thirdPersonYaw;
+  }
+
+  /**
+   * Sets a gentle flight-aligned yaw target for third-person Pet Auto-Wander.
+   * Pass null to disable automatic camera yaw alignment.
+   */
+  public setThirdPersonAutoYawTarget(yaw: number | null): void {
+    this.thirdPersonAutoYawTarget = yaw !== null && Number.isFinite(yaw) ? yaw : null;
   }
 
   public setCameraSpeedMultiplier(mult: number): void {
@@ -450,7 +461,8 @@ export class CameraController implements ICameraController<ISpace> {
     if (snap) {
       this.camera.position.copy(this.thirdPersonDesiredPos);
     } else {
-      const damp = 1 - Math.exp(-10.0 * Math.max(0.001, dt));
+      const followRate = this.thirdPersonAutoYawTarget !== null ? 5.2 : 10.0;
+      const damp = 1 - Math.exp(-followRate * Math.max(0.001, dt));
       this.camera.position.lerp(this.thirdPersonDesiredPos, damp);
     }
 
@@ -793,8 +805,35 @@ export class CameraController implements ICameraController<ISpace> {
       this.fpvController.update(deltaTime, space);
     } else if (this.currentMode === 'third_person') {
       this.fpvController.updateFov(deltaTime);
+      const userOrbiting =
+        this.fpvController.isDraggingLook() || this.fpvController.isPointerLocked();
+      if (userOrbiting) {
+        this.thirdPersonLookIdleTimer = 0;
+      } else if (dt > 0) {
+        this.thirdPersonLookIdleTimer += dt;
+      }
+
       if (this.autoPanActive && dt > 0) {
         this.thirdPersonYaw -= effectiveAutoPanSpeed * dt;
+      } else if (
+        this.thirdPersonAutoYawTarget !== null &&
+        !userOrbiting &&
+        this.thirdPersonLookIdleTimer >= 3.0 &&
+        dt > 0
+      ) {
+        // Ultra-smooth, rate-limited behind-pet bird-flight camera alignment (anti-dizziness)
+        let yawDiff = this.thirdPersonAutoYawTarget - this.thirdPersonYaw;
+        yawDiff = ((yawDiff + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+        const maxYawStep = 0.42 * dt; // <= ~24 deg/sec, never whips abruptly
+        const smoothYawStep = yawDiff * (1 - Math.exp(-1.1 * dt));
+        this.thirdPersonYaw += Math.max(-maxYawStep, Math.min(maxYawStep, smoothYawStep));
+
+        // Gently settle pitch to a comfortable scenic glide angle (0.20 rad)
+        const targetPitch = 0.2;
+        const pitchDiff = targetPitch - this.thirdPersonPitch;
+        const maxPitchStep = 0.22 * dt;
+        const smoothPitchStep = pitchDiff * (1 - Math.exp(-0.9 * dt));
+        this.thirdPersonPitch += Math.max(-maxPitchStep, Math.min(maxPitchStep, smoothPitchStep));
       }
       this.updateThirdPersonCamera(dt, space);
     } else {

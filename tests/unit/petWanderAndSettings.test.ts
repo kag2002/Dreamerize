@@ -125,7 +125,7 @@ describe('Pet Auto-Wander & Viewer Settings', () => {
     ctrl.dispose();
   });
 
-  it('autonomously wanders the local pet within bounds and scales with petSpeedMultiplier', () => {
+  it('soars smoothly like a bird (up & down, bounded turn rate, anti-dizziness camera follow)', () => {
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(60, 1.6, 0.1, 500);
     const space = createMockSpace();
@@ -136,13 +136,33 @@ describe('Pet Auto-Wander & Viewer Settings', () => {
     const toggleEvents: boolean[] = [];
     mgr.onPetAutoWanderChange = (v) => toggleEvents.push(v);
 
-    mgr.setPetSpeedMultiplier(1.5);
-    expect(mgr.getPetSpeedMultiplier()).toBe(1.5);
+    mgr.setPetSpeedMultiplier(1.2);
+    expect(mgr.getPetSpeedMultiplier()).toBe(1.2);
     expect(mgr.togglePetAutoWander()).toBe(true);
+    expect(mgr.isFlyingNow()).toBe(true);
     expect(toggleEvents).toEqual([true]);
 
-    for (let i = 0; i < 30; i++) {
-      mgr.update(0.05, i * 0.05, { skipProjection: true });
+    let minY = Infinity;
+    let maxY = -Infinity;
+    let maxCamYawRate = 0;
+    let prevCamYaw = ctrl.getThirdPersonYaw();
+
+    const dt = 0.05;
+    for (let i = 0; i < 160; i++) {
+      mgr.update(dt, i * dt, { skipProjection: true });
+      const p = mgr.getLocalPlayerPosition()!;
+      ctrl.setFollowTarget(p);
+      ctrl.update(dt, space);
+
+      if (i > 20) {
+        if (p.y < minY) minY = p.y;
+        if (p.y > maxY) maxY = p.y;
+      }
+
+      const nextCamYaw = ctrl.getThirdPersonYaw();
+      const yawRate = Math.abs(nextCamYaw - prevCamYaw) / dt;
+      if (yawRate > maxCamYawRate) maxCamYawRate = yawRate;
+      prevCamYaw = nextCamYaw;
     }
 
     const pos = mgr.getLocalPlayerPosition();
@@ -150,6 +170,11 @@ describe('Pet Auto-Wander & Viewer Settings', () => {
     const movedDist = Math.hypot(pos!.x, pos!.z);
     expect(movedDist).toBeGreaterThan(3.0);
     expect(movedDist).toBeLessThanOrEqual(40.0);
+    // Smooth bird soaring altitude above ground (never clips floor, rises & glides gently)
+    expect(minY).toBeGreaterThanOrEqual(2.0);
+    expect(maxY).toBeGreaterThan(minY + 0.5);
+    // Strict anti-dizziness camera yaw rate cap (<= 0.45 rad/s)
+    expect(maxCamYawRate).toBeLessThanOrEqual(0.45);
 
     mgr.setPetAutoWander(false);
     expect(mgr.isPetAutoWander()).toBe(false);

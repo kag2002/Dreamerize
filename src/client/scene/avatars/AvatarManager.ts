@@ -145,15 +145,15 @@ export class AvatarManager {
   public onLocalBoop?: (partnerId: string) => void;
   public onClaimMicroEvent?: (eventId: string) => void;
 
-  // Pet Auto-Wander & user-tunable movement speed
+  // Pet Bird-Flight Auto-Wander & user-tunable movement speed
   private petAutoWander = false;
   private petSpeedMultiplier = 1.0;
-  private petWanderTargetX = 0;
-  private petWanderTargetZ = 0;
-  private petWanderHasTarget = false;
-  private petWanderPauseUntil = 0;
-  private petWanderRetargetAt = 0;
-  private petWanderStep = 0;
+  private petWanderHeading = 0;
+  private petWanderHeadingInit = false;
+  private petWanderTime = 0;
+  private petWanderPoiIndex = 0;
+  private petWanderPoiDwell = 0;
+  private petWanderOrbitSign: -1 | 1 = 1;
 
   private readonly localBoopCooldowns = new Map<string, number>();
   private readonly tmpStudyEntities: PixelAvatarEntity[] = [];
@@ -248,9 +248,22 @@ export class AvatarManager {
     const next = Boolean(enabled);
     if (this.petAutoWander === next) return;
     this.petAutoWander = next;
-    this.petWanderHasTarget = false;
-    this.petWanderPauseUntil = 0;
-    this.petWanderRetargetAt = 0;
+    this.petWanderHeadingInit = false;
+    this.petWanderPoiDwell = 0;
+    if (next) {
+      // Launch seamlessly along current camera direction with gentle bird-flight takeoff
+      const camYaw =
+        this.cameraController?.mode === 'third_person'
+          ? this.cameraController.getThirdPersonYaw()
+          : this.camera.rotation.y;
+      this.petWanderHeading = Number.isFinite(camYaw) ? camYaw : 0;
+      this.petWanderHeadingInit = true;
+      this.manualFlightDisabledInAir = false;
+      this.setFlight(true);
+      this.cameraController?.setThirdPersonAutoYawTarget(this.petWanderHeading);
+    } else {
+      this.cameraController?.setThirdPersonAutoYawTarget(null);
+    }
     this.onPetAutoWanderChange?.(next);
   }
 
@@ -268,59 +281,101 @@ export class AvatarManager {
     return this.petSpeedMultiplier;
   }
 
-  private pickNextPetWanderTarget(nowMs: number): void {
-    this.petWanderStep += 1;
-    const bounds = this.space.getWanderBounds?.();
-    const centerX = bounds?.center?.x ?? this.localPos.x;
-    const centerZ = bounds?.center?.z ?? this.localPos.z;
-    const maxR = bounds ? Math.max(6, bounds.radius - 3.0) : 40;
+  /**
+   * Computes silky, rate-limited bird-flight horizontal steering:
+   * combines smooth harmonic drift, gentle orbital POI sightseeing, and wide soft-perimeter curves
+   * with a strict angular velocity cap (<= 0.36 rad/s) so the pet & camera never spin abruptly.
+   */
+  private stepPetBirdSteering(dt: number): { moveX: number; moveZ: number } {
+    this.petWanderTime += dt;
+    if (!this.petWanderHeadingInit) {
+      const camYaw =
+        this.cameraController?.mode === 'third_person'
+          ? this.cameraController.getThirdPersonYaw()
+          : this.camera.rotation.y;
+      this.petWanderHeading = Number.isFinite(camYaw) ? camYaw : 0;
+      this.petWanderHeadingInit = true;
+    }
 
-    let tx = this.localPos.x;
-    let tz = this.localPos.z;
-    let pickedPoi = false;
+    const fwdX = -Math.sin(this.petWanderHeading);
+    const fwdZ = -Math.cos(this.petWanderHeading);
+    const rightX = Math.cos(this.petWanderHeading);
+    const rightZ = -Math.sin(this.petWanderHeading);
 
-    // Every 2nd hop, try strolling toward a scenic Point of Interest within comfortable range
+    // 1. Smooth continuous bird-glide lateral drift (zero random jitter)
+    const driftWave =
+      Math.sin(this.petWanderTime * 0.24) * 0.42 + Math.cos(this.petWanderTime * 0.11) * 0.24;
+    let steerX = fwdX + rightX * driftWave;
+    let steerZ = fwdZ + rightZ * driftWave;
+
+    // 2. Scenic POI attraction with graceful wide orbital linger
     const pois = this.space.getPointsOfInterest?.();
-    if (pois && pois.length > 0 && this.petWanderStep % 2 === 0) {
-      for (let attempt = 0; attempt < pois.length; attempt++) {
-        const poi = pois[(this.petWanderStep + attempt) % pois.length];
-        const d = Math.hypot(poi.position.x - this.localPos.x, poi.position.z - this.localPos.z);
-        if (d >= 8 && d <= Math.min(65, maxR)) {
-          tx = poi.position.x;
-          tz = poi.position.z;
-          pickedPoi = true;
-          break;
+    if (pois && pois.length > 0) {
+      this.petWanderPoiDwell += dt;
+      const poi = pois[this.petWanderPoiIndex % pois.length];
+      const toPoiX = poi.position.x - this.localPos.x;
+      const toPoiZ = poi.position.z - this.localPos.z;
+      const distToPoi = Math.hypot(toPoiX, toPoiZ);
+
+      if (this.petWanderPoiDwell > 24.0 || (distToPoi < 15.0 && this.petWanderPoiDwell > 12.0)) {
+        this.petWanderPoiIndex = (this.petWanderPoiIndex + 1) % pois.length;
+        this.petWanderPoiDwell = 0;
+        this.petWanderOrbitSign = this.petWanderOrbitSign === 1 ? -1 : 1;
+      }
+
+      if (distToPoi > 0.5) {
+        const dirX = toPoiX / distToPoi;
+        const dirZ = toPoiZ / distToPoi;
+        if (distToPoi < 22.0) {
+          // Wide circular bird orbit around landmark
+          const tangX = -dirZ * this.petWanderOrbitSign;
+          const tangZ = dirX * this.petWanderOrbitSign;
+          const radialPull = ((distToPoi - 14.0) / 14.0) * 0.85;
+          steerX += dirX * radialPull + tangX * 1.35;
+          steerZ += dirZ * radialPull + tangZ * 1.35;
+        } else {
+          steerX += dirX * 1.3;
+          steerZ += dirZ * 1.3;
         }
       }
     }
 
-    if (!pickedPoi) {
-      const goldenAngle = this.petWanderStep * 2.39996 + (nowMs % 997) * 0.001;
-      const hopDist = Math.min(maxR * 0.45, 9 + (this.petWanderStep % 4) * 5.5);
-      tx = this.localPos.x + Math.cos(goldenAngle) * hopDist;
-      tz = this.localPos.z + Math.sin(goldenAngle) * hopDist;
-    }
-
-    // Clamp cleanly inside wander bounds
+    // 3. Wide soft-perimeter steering so bird curves gracefully well before map edge
+    const bounds = this.space.getWanderBounds?.();
     if (bounds) {
-      const dx = tx - centerX;
-      const dz = tz - centerZ;
+      const centerX = bounds.center?.x ?? 0;
+      const centerZ = bounds.center?.z ?? 0;
+      const maxR = Math.max(10, bounds.radius - 2.0);
+      const dx = this.localPos.x - centerX;
+      const dz = this.localPos.z - centerZ;
       const dist = Math.hypot(dx, dz);
-      if (dist > maxR && dist > 1e-5) {
-        const s = maxR / dist;
-        tx = centerX + dx * s;
-        tz = centerZ + dz * s;
+      const softStart = maxR * 0.68;
+      if (dist > softStart && dist > 1e-4) {
+        const pen = Math.min(1.5, (dist - softStart) / Math.max(4, maxR - softStart));
+        const toCenterX = -dx / dist;
+        const toCenterZ = -dz / dist;
+        steerX += toCenterX * (1.8 + pen * 3.2);
+        steerZ += toCenterZ * (1.8 + pen * 3.2);
       }
-      if (bounds.minX !== undefined) tx = Math.max(bounds.minX + 1, tx);
-      if (bounds.maxX !== undefined) tx = Math.min(bounds.maxX - 1, tx);
-      if (bounds.minZ !== undefined) tz = Math.max(bounds.minZ + 1, tz);
-      if (bounds.maxZ !== undefined) tz = Math.min(bounds.maxZ - 1, tz);
     }
 
-    this.petWanderTargetX = tx;
-    this.petWanderTargetZ = tz;
-    this.petWanderHasTarget = true;
-    this.petWanderRetargetAt = nowMs + 10_000 + (this.petWanderStep % 3) * 3500;
+    // 4. Rate-limited angular turn clamp (<= 0.36 rad/s ≈ 20°/s -> zero sudden turns, zero dizziness)
+    const steerMag = Math.hypot(steerX, steerZ);
+    if (steerMag > 1e-4) {
+      const desiredHeading = Math.atan2(-steerX, -steerZ);
+      let diff = desiredHeading - this.petWanderHeading;
+      diff = ((diff + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+      const smoothTurn = diff * (1 - Math.exp(-1.1 * dt));
+      const maxTurn = 0.36 * dt;
+      this.petWanderHeading += THREE.MathUtils.clamp(smoothTurn, -maxTurn, maxTurn);
+    }
+
+    this.cameraController?.setThirdPersonAutoYawTarget(this.petWanderHeading);
+
+    return {
+      moveX: -Math.sin(this.petWanderHeading),
+      moveZ: -Math.cos(this.petWanderHeading),
+    };
   }
 
   private setFlight(flying: boolean): void {
@@ -812,47 +867,34 @@ export class AvatarManager {
     let effectiveInputMag = inputMag;
     let wanderActiveMoving = false;
 
-    // Autonomous Pet Auto-Wander steering (cruises scenic waypoints/POIs when enabled)
+    // Autonomous Pet Bird-Flight Auto-Wander steering (smooth soaring curves + gentle POI orbits)
     if (this.petAutoWander && !localState?.studying && camMode !== 'auto_wander') {
-      if (nowMs >= this.petWanderPauseUntil) {
-        if (!this.petWanderHasTarget || nowMs >= this.petWanderRetargetAt) {
-          this.pickNextPetWanderTarget(nowMs);
-        }
-        const dx = this.petWanderTargetX - this.localPos.x;
-        const dz = this.petWanderTargetZ - this.localPos.z;
-        const dist = Math.hypot(dx, dz);
-        if (dist <= 1.25) {
-          this.petWanderHasTarget = false;
-          this.petWanderPauseUntil = nowMs + 1300 + (this.petWanderStep % 3) * 550;
-          localEntity?.triggerBounceImpulse();
-        } else {
-          moveX = dx / dist;
-          moveZ = dz / dist;
-          effectiveInputMag = 1;
-          wanderActiveMoving = true;
-          const screenRightProj = moveX * rightX + moveZ * rightZ;
-          if (Math.abs(screenRightProj) > 0.08) {
-            this.localFacing = screenRightProj >= 0 ? 1 : -1;
-          }
-        }
+      const bird = this.stepPetBirdSteering(dt);
+      moveX = bird.moveX;
+      moveZ = bird.moveZ;
+      effectiveInputMag = 1;
+      wanderActiveMoving = true;
+      const screenRightProj = moveX * rightX + moveZ * rightZ;
+      if (Math.abs(screenRightProj) > 0.14) {
+        this.localFacing = screenRightProj >= 0 ? 1 : -1;
       }
     }
 
     const activeMode: LocomotionMode = localState?.locomotion ?? 'walk';
     const mountSpec = getLocomotionMountSpec(activeMode);
 
-    let maxSpeed = wanderActiveMoving ? 6.8 : this.keySprint ? 14.5 : 9.5;
+    let maxSpeed = wanderActiveMoving ? 10.5 : this.keySprint ? 14.5 : 9.5;
     if (localState?.powerUp?.type === 'speed') {
       maxSpeed *= 1.45;
     }
     maxSpeed *= mountSpec.speedMultiplier * this.petSpeedMultiplier;
-    if (this.isFlying) {
+    if (this.isFlying && !wanderActiveMoving) {
       maxSpeed *= 1.28;
     }
 
     const targetVx = moveX * maxSpeed;
     const targetVz = moveZ * maxSpeed;
-    const accelLerp = 1 - Math.exp(-(effectiveInputMag > 0.01 ? 16.0 : 12.0) * dt);
+    const accelLerp = 1 - Math.exp(-(wanderActiveMoving ? 3.5 : effectiveInputMag > 0.01 ? 16.0 : 12.0) * dt);
     this.localVelX = THREE.MathUtils.lerp(this.localVelX, targetVx, accelLerp);
     this.localVelZ = THREE.MathUtils.lerp(this.localVelZ, targetVz, accelLerp);
 
@@ -910,25 +952,51 @@ export class AvatarManager {
       this.jumpQueued = false;
       const ascending = !this.inputBlocked && (this.spacePressed || this.keyAscend);
       const descending = !this.inputBlocked && this.keyDescend;
-      const targetVy = ascending ? 11.0 : descending ? -11.0 : 0;
-      const vertLerp = 1 - Math.exp(-10.0 * dt);
-      this.localVelY = THREE.MathUtils.lerp(this.localVelY, targetVy, vertLerp);
-      if (targetVy === 0 && Math.abs(this.localVelY) < 0.05) {
-        this.localVelY = 0;
-      }
 
-      this.localPos.y += this.localVelY * dt;
-      this.localPos.y = THREE.MathUtils.clamp(this.localPos.y, groundY, groundY + 60.0);
+      if (wanderActiveMoving && !ascending && !descending) {
+        // Silky bird-like soaring: look-ahead terrain clearance + dual-harmonic thermal climb/glide wave
+        const probeX = this.localPos.x + this.localVelX * 2.4;
+        const probeZ = this.localPos.z + this.localVelZ * 2.4;
+        const probeGroundY = this.safeGroundHeight(probeX, probeZ, groundY);
+        const effectiveGroundY = Math.max(groundY, probeGroundY);
+        const soarClearance =
+          6.8 +
+          Math.sin(this.petWanderTime * 0.26) * 3.8 +
+          Math.sin(this.petWanderTime * 0.12 + 1.1) * 1.6;
+        const targetY = effectiveGroundY + Math.max(2.2, soarClearance);
 
-      if (this.localPos.y >= groundY + 60.0 && this.localVelY > 0) {
-        this.localVelY = 0;
-      }
+        this.localVelY += (targetY - this.localPos.y) * 1.5 * dt;
+        this.localVelY *= Math.exp(-2.2 * dt);
+        this.localVelY = THREE.MathUtils.clamp(this.localVelY, -4.2, 4.2);
 
-      if (this.localPos.y <= groundY + 0.05 && descending) {
-        this.localPos.y = groundY;
-        this.localVelY = 0;
-        this.manualFlightDisabledInAir = false;
-        this.setFlight(false);
+        this.localPos.y += this.localVelY * dt;
+        const minBirdFloor = effectiveGroundY + 2.0;
+        if (this.localPos.y < minBirdFloor) {
+          this.localPos.y = minBirdFloor;
+          if (this.localVelY < 0) this.localVelY = 0;
+        }
+        this.localPos.y = Math.min(this.localPos.y, groundY + 60.0);
+      } else {
+        const targetVy = ascending ? 11.0 : descending ? -11.0 : 0;
+        const vertLerp = 1 - Math.exp(-10.0 * dt);
+        this.localVelY = THREE.MathUtils.lerp(this.localVelY, targetVy, vertLerp);
+        if (targetVy === 0 && Math.abs(this.localVelY) < 0.05) {
+          this.localVelY = 0;
+        }
+
+        this.localPos.y += this.localVelY * dt;
+        this.localPos.y = THREE.MathUtils.clamp(this.localPos.y, groundY, groundY + 60.0);
+
+        if (this.localPos.y >= groundY + 60.0 && this.localVelY > 0) {
+          this.localVelY = 0;
+        }
+
+        if (this.localPos.y <= groundY + 0.05 && descending) {
+          this.localPos.y = groundY;
+          this.localVelY = 0;
+          this.manualFlightDisabledInAir = false;
+          this.setFlight(false);
+        }
       }
     } else {
       const grounded = this.localPos.y <= groundY + 0.08 && this.localVelY <= 0.1;
@@ -1623,7 +1691,8 @@ export class AvatarManager {
     this.latestSnapshot = null;
     this.isFlying = false;
     this.petAutoWander = false;
-    this.petWanderHasTarget = false;
+    this.petWanderHeadingInit = false;
+    this.cameraController?.setThirdPersonAutoYawTarget(null);
     this.clearMovementKeys();
     this.onProjectBubbles = undefined;
     this.onLocalAction = undefined;

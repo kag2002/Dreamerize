@@ -481,9 +481,7 @@ export function evaluateInteractionChoreography(
       evalWindupLunge(p, t, 0.38, 0.16, 1.14, 'dance', out);
       return;
 
-    case 'marmot-scream':
-    case 'noot-noot':
-    case 'goose-honk': {
+    case 'marmot-scream': {
       if (p < 0.18) {
         const k = smoothstep01(p / 0.18);
         setPose(out, 'calm', 4, 0, -0.08 * k, 1 + 0.18 * k, 1 - 0.2 * k, 0, 0.12 * k);
@@ -505,6 +503,47 @@ export function evaluateInteractionChoreography(
         const rec = 1 - smoothstep01((p - 0.78) / 0.22);
         setPose(out, 'pose', 6, 0, 0.2 * rec, 1 - 0.06 * rec, 1 + 0.1 * rec, 0, -0.1 * rec);
       }
+      return;
+    }
+
+    case 'noot-noot': {
+      // Twin Pingu horn-puff bursts: rapid inhale squish then forward trumpet flare
+      const beat = (p * 2) % 1;
+      if (beat < 0.28) {
+        const inK = Math.sin((beat / 0.28) * Math.PI);
+        setPose(out, 'calm', 5, -0.06 * inK, -0.06 * inK, 1 + 0.16 * inK, 1 - 0.16 * inK, 0.1 * inK, -0.1 * inK);
+      } else {
+        const blast = Math.sin(((beat - 0.28) / 0.72) * Math.PI);
+        setPose(
+          out,
+          'frenzy',
+          10,
+          0.24 * blast,
+          0.22 * blast,
+          1 + 0.26 * blast,
+          1 + 0.12 * blast,
+          -0.22 * blast,
+          0.24 * blast
+        );
+      }
+      return;
+    }
+
+    case 'goose-honk': {
+      // Mischievous low neck-jab chase: forward horizontal dart & rapid peck flutter
+      const jab = Math.sin(clamp01(p / 0.65) * Math.PI);
+      const step = Math.sin(t * 22);
+      setPose(
+        out,
+        'frenzy',
+        11,
+        0.42 * jab + step * 0.05,
+        Math.abs(step) * 0.14 - 0.05 * (1 - jab),
+        1 + 0.18 * jab,
+        1 - 0.12 * jab,
+        -0.3 * jab + step * 0.08,
+        0.2 * jab
+      );
       return;
     }
 
@@ -532,8 +571,7 @@ export function evaluateInteractionChoreography(
       return;
     }
 
-    case 'slime-bounce':
-    case 'moo-chomp': {
+    case 'slime-bounce': {
       const cycle = (p * 3) % 1;
       if (cycle < 0.24) {
         const sq = Math.sin((cycle / 0.24) * Math.PI);
@@ -555,9 +593,27 @@ export function evaluateInteractionChoreography(
       return;
     }
 
+    case 'moo-chomp': {
+      // Rhythmic pasture grazing dip & sideways chew sway
+      const nibble = Math.abs(Math.sin(t * 11));
+      const chew = Math.sin(t * 5.5);
+      const graze = smoothstep01(p < 0.84 ? p / 0.2 : (1 - p) / 0.16);
+      setPose(
+        out,
+        'dance',
+        7,
+        chew * 0.2 * graze,
+        -0.08 * graze + nibble * 0.14 * graze,
+        1 + 0.12 * (1 - nibble) * graze,
+        1 - 0.18 * graze + nibble * 0.12 * graze,
+        chew * 0.14 * graze,
+        0.26 * graze * nibble
+      );
+      return;
+    }
+
     case 'rocket-launch':
-    case 'victory-jump':
-    case 'stonks-pump': {
+    case 'victory-jump': {
       if (p < 0.18) {
         const k = smoothstep01(p / 0.18);
         setPose(
@@ -577,7 +633,7 @@ export function evaluateInteractionChoreography(
           out,
           'hop',
           8,
-          interactionId === 'stonks-pump' ? air * 0.18 : 0,
+          0,
           air * 1.65,
           1 - 0.14 * air,
           1 + 0.22 * air,
@@ -589,6 +645,27 @@ export function evaluateInteractionChoreography(
         const sq = Math.sin(land * Math.PI);
         setPose(out, 'pose', 6, 0, -0.06 * sq, 1 + 0.22 * sq, 1 - 0.2 * sq, 0, 0);
       }
+      return;
+    }
+
+    case 'stonks-pump': {
+      // Ascending 3-tier candlestick step-hops finishing in a bullish skyward flex
+      const stepIdx = Math.min(2, Math.floor(p * 3));
+      const sub = (p * 3) % 1;
+      const hop = Math.sin(sub * Math.PI);
+      const tierY = (stepIdx + sub * 0.7) * 0.28;
+      const fadeOut = p > 0.82 ? 1 - smoothstep01((p - 0.82) / 0.18) : 1;
+      setPose(
+        out,
+        'hop',
+        8,
+        (stepIdx - 1) * 0.16 * fadeOut,
+        (tierY + hop * 0.36) * fadeOut,
+        1 - 0.08 * hop,
+        1 + 0.18 * fadeOut + 0.08 * hop,
+        -0.18 * fadeOut,
+        -0.1 * fadeOut
+      );
       return;
     }
 
@@ -683,10 +760,28 @@ export function evaluateInteractionChoreography(
       return;
     }
 
+    case 'pizza-party': {
+      // Playful pizza-chef toss & half-turn spin juggle
+      const toss = Math.abs(Math.sin(t * 7.5));
+      const flip = Math.cos(t * 7.5) >= 0 ? 1 : -1;
+      setPose(
+        out,
+        'dance',
+        9,
+        Math.sin(t * 5) * 0.24,
+        toss * 0.56,
+        0.92 + 0.16 * (1 - toss),
+        1 + 0.14 * toss,
+        Math.sin(t * 7.5) * 0.2,
+        -0.08 * toss,
+        flip
+      );
+      return;
+    }
+
     case 'group-cheer':
     case 'confetti-pop':
-    case 'party-popper':
-    case 'pizza-party': {
+    case 'party-popper': {
       const hop = Math.abs(Math.sin(t * 8.5));
       setPose(
         out,
@@ -704,8 +799,15 @@ export function evaluateInteractionChoreography(
 
     case 'wave-hi':
     case 'tea-toast':
-    case 'gg-salute':
+    case 'gg-salute': {
+      const spec = getInteractionById(interactionId);
+      evalMotionFallback(spec.visualMotion, p, t, out);
+      return;
+    }
+
     default: {
+      const _exhaustive: never = interactionId;
+      void _exhaustive;
       const spec = getInteractionById(interactionId);
       evalMotionFallback(spec.visualMotion, p, t, out);
       return;

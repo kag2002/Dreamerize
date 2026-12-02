@@ -75,8 +75,8 @@ export const starryGroundFragmentShader = /* glsl */ `
     vec3 V = normalize(cameraPosition - vWorldPosition);
 
     float camDist = length(vWorldPosition - cameraPosition);
-    float nearStroke = 1.0 - smoothstep(26.0, 82.0, camDist);
-    float cobbleFade = 1.0 - smoothstep(34.0, 86.0, camDist);
+    float nearStroke = 1.0 - smoothstep(42.0, 138.0, camDist);
+    float cobbleFade = 1.0 - smoothstep(46.0, 128.0, camDist);
 
     // Tactile canvas weave & impasto oil-knife texture modulation (centered around 1.0)
     float detailGrain = 1.0;
@@ -112,36 +112,36 @@ export const starryGroundFragmentShader = /* glsl */ `
     float brushCrest = mix(0.45, rawBrush, 0.38 + 0.62 * nearStroke);
     float brushGroove = mix(0.28, smoothstep(0.32, -0.78, ribbonWave), 0.35 + 0.65 * nearStroke);
 
-    // Calibrated linear-RGB Van Gogh nocturnal palette (rich cobalt, Prussian, indigo, dark teal-emerald)
-    vec3 indigoTrough = vec3(0.004, 0.009, 0.045);
-    vec3 prussianValley = vec3(0.006, 0.022, 0.078);
-    vec3 viridianHill = vec3(0.008, 0.048, 0.046);
-    vec3 cobaltMoon = vec3(0.014, 0.048, 0.155);
-    vec3 ochreHighlight = vec3(0.075, 0.058, 0.014);
-    vec3 moonFillTint = vec3(0.028, 0.068, 0.195); // Deep nocturnal cobalt moonlight
+    // Calibrated linear-RGB Van Gogh nocturnal palette (1-2 stops darker than sky so sky & warm village pop)
+    vec3 indigoTrough = vec3(0.0025, 0.006, 0.028);
+    vec3 prussianValley = vec3(0.004, 0.015, 0.052);
+    vec3 viridianHill = vec3(0.006, 0.036, 0.032);
+    vec3 cobaltMoon = vec3(0.009, 0.032, 0.102);
+    vec3 ochreHighlight = vec3(0.058, 0.045, 0.011);
+    vec3 moonFillTint = vec3(0.020, 0.050, 0.145); // Deep nocturnal cobalt moonlight
 
     // Directional moonlight + subtle sky-to-ground hemisphere bounce + controlled crest rim
     float moonDiff = clamp(dot(N, L) * 0.62 + 0.38, 0.0, 1.0);
     float hemiMix = clamp(N.y * 0.5 + 0.5, 0.0, 1.0);
-    vec3 hemiBounce = mix(vec3(0.004, 0.008, 0.028), vec3(0.010, 0.028, 0.088), hemiMix);
+    vec3 hemiBounce = mix(vec3(0.003, 0.006, 0.020), vec3(0.007, 0.020, 0.062), hemiMix);
     float crestRim = pow(max(1.0 - max(dot(N, V), 0.0), 0.0001), 3.0) * (0.35 + 0.65 * moonDiff);
     float elevBlend = clamp((vWorldPosition.y + 1.8) / 3.8, 0.0, 1.0);
 
-    vec3 meadowColor = mix(prussianValley, viridianHill, elevBlend * 0.42 + brushCrest * 0.44);
-    meadowColor = mix(meadowColor, indigoTrough, brushGroove * 0.65);
-    meadowColor = mix(meadowColor, cobaltMoon, (moonDiff * 0.44 + 0.18) * brushCrest * 0.52);
-    meadowColor = mix(meadowColor, ochreHighlight, smoothstep(0.70, 0.96, brushCrest * bristle) * (0.14 + 0.22 * elevBlend));
+    vec3 meadowColor = mix(prussianValley, viridianHill, elevBlend * 0.45 + brushCrest * 0.34);
+    meadowColor = mix(meadowColor, indigoTrough, brushGroove * 0.72);
+    meadowColor = mix(meadowColor, cobaltMoon, (moonDiff * 0.38 + 0.12) * brushCrest * 0.28);
+    meadowColor = mix(meadowColor, ochreHighlight, smoothstep(0.74, 0.97, brushCrest * bristle) * (0.12 + 0.18 * elevBlend));
 
-    // Fine dark-loam & teal-emerald micro-turf texture under foreground grass blades
+    // Fine dark-loam & viridian-emerald micro-turf texture under foreground grass blades
     float microTuft = gNoise(p * 6.2) * 0.45 + gNoise(p * 15.0 + vec2(3.7, 1.9)) * 0.35 + gNoise(p * 32.0 - vec2(5.1, 2.8)) * 0.20;
-    float rootStubble = smoothstep(0.28, 0.74, microTuft);
-    vec3 darkLoam = vec3(0.005, 0.012, 0.028);
-    vec3 emeraldClover = vec3(0.009, 0.044, 0.038) * (0.72 + 0.34 * moonDiff);
+    float rootStubble = smoothstep(0.26, 0.74, microTuft);
+    vec3 darkLoam = vec3(0.0035, 0.009, 0.018);
+    vec3 emeraldClover = vec3(0.007, 0.036, 0.028) * (0.72 + 0.34 * moonDiff);
     vec3 turfMicro = mix(darkLoam, emeraldClover, rootStubble);
-    meadowColor = mix(meadowColor, turfMicro, nearStroke * 0.48);
+    meadowColor = mix(meadowColor, turfMicro, 0.35 + nearStroke * 0.42);
 
-    meadowColor += hemiBounce * (0.14 + 0.12 * brushCrest);
-    meadowColor += moonFillTint * (moonDiff * 0.03 + crestRim * 0.045);
+    meadowColor += hemiBounce * (0.10 + 0.09 * brushCrest);
+    meadowColor += moonFillTint * (moonDiff * 0.022 + crestRim * 0.035);
     meadowColor *= detailGrain;
 
     // Furrowed golden-ochre & olive wheat-field zones flanking the town, right hillside, valley & rear hill
@@ -192,9 +192,15 @@ export const starryGroundFragmentShader = /* glsl */ `
     float bankMask = 1.0 - smoothstep(1.9, 3.8, distToStream);
     meadowColor = mix(meadowColor, vec3(0.010, 0.045, 0.058), bankMask * 0.58);
 
-    // Distant terraced olive-grove soil bands & eastern moulin cobblestone courtyard apron
+    // Distant terraced olive-grove soil bands, eastern moulin cobblestone courtyard apron & curved hillside footpath
     float dMoulin = length(p - vec2(32.5, -10.5));
     float moulinApron = 1.0 - smoothstep(3.8, 5.6, dMoulin);
+    vec2 mStart = vec2(19.6, 4.0);
+    vec2 mEnd = vec2(32.5, -10.5);
+    vec2 mBa = mEnd - mStart;
+    float mT = clamp(dot(p - mStart, mBa) / max(dot(mBa, mBa), 0.001), 0.0, 1.0);
+    vec2 mCurvePt = mStart + mBa * mT + vec2(-0.74, -0.67) * sin(mT * 3.14159) * 1.45;
+    float moulinPathMask = 1.0 - smoothstep(0.95, 1.75, length(p - mCurvePt));
     float outerTerrace = smoothstep(36.0, 52.0, length(p)) * (1.0 - smoothstep(95.0, 125.0, length(p)));
     float terraceStep = smoothstep(0.35, 0.72, sin(length(p) * 0.42 + gNoise(p * 0.14) * 1.4));
     meadowColor = mix(meadowColor, mix(vec3(0.012, 0.032, 0.072), vec3(0.026, 0.062, 0.088), terraceStep), outerTerrace * 0.44);
@@ -217,7 +223,12 @@ export const starryGroundFragmentShader = /* glsl */ `
     float plazaZ = (1.0 - smoothstep(-17.6, -16.4, p.y)) * smoothstep(-32.6, -30.8, p.y);
     float plazaMask = plazaX * plazaZ;
 
-    float roadMask = clamp(max(max(pathMask, laneMask), max(plazaMask, moulinApron)), 0.0, 1.0);
+    // Saint-Rémy Church cobblestone forecourt connecting the Gothic portal south to the carriage lane
+    float churchCourtX = smoothstep(3.2, 4.6, p.x) * (1.0 - smoothstep(13.4, 14.8, p.x));
+    float churchCourtZ = smoothstep(-58.2, -56.6, p.y) * (1.0 - smoothstep(-39.6, -38.0, p.y));
+    float churchCourtMask = churchCourtX * churchCourtZ;
+
+    float roadMask = clamp(max(max(pathMask, laneMask), max(max(plazaMask, churchCourtMask), max(moulinApron, moulinPathMask))), 0.0, 1.0);
     float curbEdge = clamp(
       smoothstep(pathWidth * 0.55, pathWidth, distToPath) * (1.0 - smoothstep(pathWidth, pathWidth + 0.75, distToPath)) +
       smoothstep(1.3, 1.9, distToCarriageLane) * (1.0 - smoothstep(1.9, 2.6, distToCarriageLane)) * 0.75,
@@ -321,9 +332,24 @@ export const starryGroundFragmentShader = /* glsl */ `
     float villagePools = (
       exp(-dCafe * 0.16) * 0.85 +
       exp(-dCafeT * 0.20) * 0.75 +
-      exp(-dFountain * 0.18) * 0.38 +
-      exp(-dChurch * 0.11) * 0.65
+      exp(-dFountain * 0.18) * 0.42 +
+      exp(-dChurch * 0.10) * 0.78 +
+      exp(-dMoulin * 0.15) * 0.68
     ) * flicker;
+
+    // Bridge pier & Moulin hillside approach lantern warm pools
+    float dBr1 = length(p - vec2(15.5 + 3.5 * sin(-31.9 * 0.065 + 0.5) + smoothstep(-20.0, -60.0, -31.9) * 5.0, -31.9));
+    float dBr2 = length(p - vec2(15.5 + 3.5 * sin(-39.1 * 0.065 + 0.5) + smoothstep(-20.0, -60.0, -39.1) * 5.0, -39.1));
+    float dBr3 = length(p - vec2(15.5 + 3.5 * sin(4.0 * 0.065 + 0.5), 4.0));
+    float dMp1 = length(p - vec2(27.8, -5.8));
+    float dMp2 = length(p - vec2(23.2, -0.4));
+    float bridgePools = (
+      exp(-dBr1 * dBr1 * 0.055) +
+      exp(-dBr2 * dBr2 * 0.055) +
+      exp(-dBr3 * dBr3 * 0.065) +
+      exp(-dMp1 * dMp1 * 0.095) +
+      exp(-dMp2 * dMp2 * 0.095)
+    ) * 0.58 * flicker;
 
     // Wet-cobblestone point specular glints
     float lanternSpec = 0.0;
@@ -340,9 +366,17 @@ export const starryGroundFragmentShader = /* glsl */ `
 
     // Warm golden ground glow directly in linear RGB on both grass and cobble
     vec3 warmGold = vec3(0.76, 0.40, 0.075);
-    groundCol += warmGold * lampPools * (0.28 + 0.18 * roadMask);
+    groundCol += warmGold * (lampPools + bridgePools) * (0.28 + 0.18 * roadMask);
     groundCol += warmGold * villagePools * (0.14 + 0.16 * roadMask * cobbleGloss);
+    // Subtle rose-window stained-glass amber-violet spill on the church forecourt
+    float roseSpill = exp(-dChurch * dChurch * 0.032) * churchCourtMask;
+    groundCol += vec3(0.46, 0.22, 0.28) * roseSpill * 0.35;
     groundCol += vec3(0.95, 0.62, 0.14) * lanternSpec * 0.65;
+
+    // Smooth radial horizon fade into deep nocturnal Prussian mist so terrain edges never expose sky underside
+    float horizonFade = smoothstep(96.0, 175.0, length(p));
+    vec3 horizonPrussian = vec3(0.007, 0.018, 0.062);
+    groundCol = mix(groundCol, horizonPrussian, horizonFade * 0.92);
 
     gl_FragColor = vec4(groundCol, 1.0);
 
@@ -457,27 +491,29 @@ export const alpillesRidgeFragmentShader = /* glsl */ `
     float crest = smoothstep(-0.30, 0.85, ribbon) * (0.42 + 0.58 * dash);
     float groove = smoothstep(0.32, -0.78, ribbon);
 
-    // Depth-layered Van Gogh nocturnal mountain palette (0.04..0.28 linear RGB)
-    vec3 indigo = vec3(0.008, 0.016, 0.072);
-    vec3 prussian = vec3(0.012, 0.042, 0.128);
-    vec3 cobalt = vec3(0.030, 0.092, 0.255);
-    vec3 viridian = vec3(0.014, 0.068, 0.074);
-    vec3 ochre = vec3(0.135, 0.105, 0.030);
-    vec3 moonRim = vec3(0.078, 0.165, 0.420); // Nocturnal cobalt crest rim
+    // Depth-layered Van Gogh nocturnal mountain palette (distinct atmospheric perspective per layer 0, 1, 2)
+    vec3 indigo = vec3(0.005, 0.012, 0.055);
+    vec3 prussian = vec3(0.009, 0.032, 0.105);
+    vec3 cobalt = vec3(0.028, 0.088, 0.245);
+    vec3 distantHaze = vec3(0.042, 0.110, 0.290);
+    vec3 viridian = vec3(0.010, 0.055, 0.058);
+    vec3 ochre = vec3(0.115, 0.088, 0.025);
+    vec3 moonRim = vec3(0.095, 0.195, 0.460); // Nocturnal cobalt crest rim
 
     float moonLit = clamp(dot(N, L) * 0.55 + 0.45, 0.0, 1.0);
-    float depthMist = clamp(uLayerIndex * 0.24, 0.0, 0.55);
+    float depthMist = clamp(uLayerIndex * 0.34, 0.0, 0.72);
 
-    vec3 ridgeCol = mix(prussian, viridian, (1.0 - depthMist) * 0.45 * crest);
-    ridgeCol = mix(ridgeCol, indigo, groove * 0.62);
-    ridgeCol = mix(ridgeCol, cobalt, (0.32 + 0.52 * moonLit) * crest * (0.45 + depthMist * 0.30));
-    ridgeCol = mix(ridgeCol, ochre, smoothstep(0.68, 0.96, crest) * (1.0 - depthMist) * 0.18);
+    vec3 ridgeCol = mix(prussian, viridian, (1.0 - depthMist) * 0.52 * crest);
+    ridgeCol = mix(ridgeCol, indigo, groove * (0.68 - depthMist * 0.26));
+    ridgeCol = mix(ridgeCol, cobalt, (0.28 + 0.48 * moonLit) * crest * (0.38 + depthMist * 0.45));
+    ridgeCol = mix(ridgeCol, ochre, smoothstep(0.70, 0.96, crest) * (1.0 - depthMist) * 0.16);
+    ridgeCol = mix(ridgeCol, distantHaze, depthMist * 0.42);
 
     // Subtle cobalt moonlit rim highlight along the upper mountain crest & atmospheric base mist
-    float crestHeight = smoothstep(0.62, 0.98, vUv.y);
-    float fresnelRim = pow(max(1.0 - max(dot(N, V), 0.0), 0.0001), 2.4);
-    ridgeCol += moonRim * crestHeight * (0.12 + 0.16 * fresnelRim + 0.10 * crest);
-    ridgeCol = mix(ridgeCol, vec3(0.018, 0.052, 0.155), (1.0 - smoothstep(0.0, 0.42, vUv.y)) * (0.32 + depthMist * 0.32));
+    float crestHeight = smoothstep(0.58, 0.98, vUv.y);
+    float fresnelRim = pow(max(1.0 - max(dot(N, V), 0.0), 0.0001), 2.3);
+    ridgeCol += moonRim * crestHeight * (0.14 + 0.18 * fresnelRim + 0.12 * crest) * (0.85 + 0.35 * depthMist);
+    ridgeCol = mix(ridgeCol, vec3(0.016, 0.045, 0.135), (1.0 - smoothstep(0.0, 0.40, vUv.y)) * (0.38 + depthMist * 0.36));
 
     gl_FragColor = vec4(ridgeCol, 1.0);
 

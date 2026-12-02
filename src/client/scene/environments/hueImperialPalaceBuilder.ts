@@ -4544,6 +4544,23 @@ export function buildHoangCungHueMasterCompound(ctx: VietnamBuilderContext): {
   }
   addBox(w11Porcelain, 0.42, 1.95, 3.4, dtdX + 24.5, y + 1.02, dtdZ - 10.5);
   addCyl(w11Bronze, 0.38, 0.46, 0.85, 5, dtdX + 20.5, y + 1.25, dtdZ + 8.8);
+  // Round 6 Focal Upgrade: Imperial Tán Lọng Hoàng Triều gilded canopy parasols & Bình Phong Khảm Sành Sứ spirit screens flanking Sân Đại Triều Nghi
+  for (const s of [-1, 1]) {
+    const tlX = cx + 46.5;
+    const tlZ = cz + s * 14.5;
+    addBox(w11Stone, 0.86, 0.42, 0.86, tlX, sanHaY + 0.21, tlZ);
+    addCyl(w11Crimson, 0.08, 0.10, 4.1, 6, tlX, sanHaY + 2.45, tlZ);
+    w11Gold.push(
+      new THREE.ConeGeometry(1.18, 0.72, 6).translate(tlX, sanHaY + 4.62, tlZ),
+      new THREE.ConeGeometry(0.22, 0.48, 5).translate(tlX, sanHaY + 5.18, tlZ)
+    );
+    // Flanking porcelain-mosaic imperial spirit screen (*Bình Phong Khảm Sành Sứ*)
+    const bpX = cx + 38.0;
+    const bpZ = cz + s * 22.5;
+    addBox(w11Stone, 0.72, 0.45, 4.2, bpX, y + 0.22, bpZ);
+    addBox(w11Porcelain, 0.46, 2.25, 3.6, bpX, y + 1.55, bpZ);
+    addBox(w11YellowRoof, 0.88, 0.38, 4.1, bpX, y + 2.82, bpZ);
+  }
   // 3749–3754: Quốc Tử Giám 4-post royal academy stele pavilion (cx - 64.0, seZ + 28.5)
   const qtg11X = cx - 64.0;
   const qtg11Z = seZ + 28.5;

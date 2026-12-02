@@ -52,7 +52,7 @@ export const DEFAULT_STARRY_NIGHT_CONFIG: SpaceConfig = {
   },
   camera: {
     spawnPosition: [0, 1.7, 12],
-    lookAt: [0, 6, -20],
+    lookAt: [0, 12.5, -26],
     fov: 60,
     moveSpeed: 3.8,
     wanderSpeed: 1.0,

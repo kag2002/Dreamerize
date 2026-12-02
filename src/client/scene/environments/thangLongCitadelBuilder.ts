@@ -4647,6 +4647,21 @@ export function buildThangLongCitadelComplex(
   }
   // Dressed stone threshold landing slab at foot of front 3-way staircase + outer stepped cheek curbs
   tlW17Relief.push(makeReliefBox(15.2, 0.18, 1.45, 'thanhHoaStone', cx, fBotGround + 0.05, fZBot + 0.95));
+  // Round 6 Focal Upgrade: Twin Ceremonial Thanh Hóa Stone Lantern Pillars & Processional Curbs flanking Điện Kính Thiên staircase
+  for (const side of [-1, 1]) {
+    const px = cx + side * 9.6;
+    const pz = fZBot + 1.85;
+    tlW17Relief.push(
+      makeReliefBox(1.18, 0.48, 1.18, 'thanhHoaStone', px, fBotGround + 0.24, pz),
+      makeReliefBox(0.68, 2.35, 0.68, 'thanhHoaStone', px, fBotGround + 1.62, pz),
+      makeReliefBox(1.06, 0.26, 1.06, 'thanhHoaStone', px, fBotGround + 2.92, pz),
+      makeReliefBox(0.42, 0.34, 4.8, 'thanhHoaStone', cx + side * 8.4, fBotGround + 0.17, fZBot + 3.4)
+    );
+    tlW17White.push(
+      makeBox(0.56, 0.56, 0.56, px, fBotGround + 3.32, pz),
+      new THREE.ConeGeometry(0.62, 0.52, 4).rotateY(Math.PI * 0.25).translate(px, fBotGround + 3.84, pz)
+    );
+  }
   for (const side of [-1, 1]) {
     for (let ck = 0; ck < 3; ck++) {
       const t = (ck + 0.5) / 3;

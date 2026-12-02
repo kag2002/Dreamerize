@@ -4373,8 +4373,9 @@ export class ParadiseScene implements ISpace {
 
     if (this.scene.fog instanceof THREE.FogExp2) {
       this.scene.fog.color.copy(this.tmpFogColor);
+      const baseFogDensity = this.currentConfig?.fog?.density ?? 0.00055;
       const weatherDensityBoost = weather === 'mist' ? 0.0014 : weather === 'rain' ? 0.0009 : 0;
-      this.scene.fog.density = 0.0021 + weatherDensityBoost;
+      this.scene.fog.density = baseFogDensity + weatherDensityBoost;
     }
 
     const sunDir = this.tmpPos.set(sx, sy, sz).normalize();

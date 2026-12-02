@@ -5539,6 +5539,30 @@ export function buildCaiRangFloatingMarketComplex(ctx: VietnamBuilderContext): J
     makeReliefCyl(0.02, 0.32, 0.20, 7, 'wovenBambooBasket', cx - 53.7, 1.05, 380.6), // guide's conical nón lá
     makeReliefBox(0.06, 0.06, 2.2, 'wharfWeatheredPlank', cx - 52.9, 0.58, 381.4, 0.55, 0.35, 0) // wooden rowing paddle
   );
+  // Round 6 Focal Upgrade: Iconic Cái Răng Cây Bẹo bamboo produce-display poles + moored Ghe Hủ Tiếu Nổi floating noodle-boat kiosk
+  const nkX = cx - 47.5;
+  const nkZ = 384.5;
+  crW16Atlas.push(
+    makeReliefBox(2.2, 0.52, 6.2, 'wharfWeatheredPlank', nkX, 0.24, nkZ, -0.15),
+    makeReliefBox(2.4, 0.18, 4.2, 'wovenBambooBasket', nkX, 2.38, nkZ, -0.15),
+    makeReliefBox(0.85, 0.65, 1.45, 'wharfWeatheredPlank', nkX, 0.82, nkZ - 0.8, -0.15)
+  );
+  for (const ox of [-0.95, 0.95]) {
+    for (const oz of [-1.75, 1.75]) {
+      crW16Bark.push(new THREE.CylinderGeometry(0.055, 0.065, 2.05, 5).translate(nkX + ox, 1.38, nkZ + oz));
+    }
+  }
+  // 3 Tall Cái Răng Cây Bẹo bamboo advertising poles with hung tropical fruit displays
+  for (const [bx, bz, tilt] of [[nkX + 0.6, nkZ + 2.6, 0.14], [cx - 57.8, 388.2, -0.12], [cx - 49.2, 388.6, 0.16]] as Array<[number, number, number]>) {
+    const pole = new THREE.CylinderGeometry(0.04, 0.065, 5.2, 5);
+    pole.rotateZ(tilt);
+    pole.translate(bx, 2.65, bz);
+    crW16Bark.push(pole);
+    const fruitCluster = new THREE.SphereGeometry(0.32, 6, 4);
+    fruitCluster.translate(bx - tilt * 2.2, 4.85, bz);
+    colorizeGeo(fruitCluster, 0xe8a825);
+    crW16Leaf.push(fruitCluster);
+  }
 
   // [W16-TS-04] Timber Cajuput Canopy Observation Tower (*Đài Quan Sát Rừng Tràm*) at (cx - 54.0, 391.5) — grounded cleanly!
   const twX = cx - 54.0;

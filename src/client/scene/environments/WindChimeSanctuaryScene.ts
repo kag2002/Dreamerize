@@ -193,11 +193,13 @@ export class WindChimeSanctuaryScene implements ISpace {
       'WindChimeSkyDome',
       'WindChimeSanctuaryWater',
       'WindChimeSanctuaryTerrain',
+      'WindChimeHorizonMountainRim',
     ],
     noDistanceCullNames: [
       'WindChimeSkyDome',
       'WindChimeSanctuaryWater',
       'WindChimeSanctuaryTerrain',
+      'WindChimeHorizonMountainRim',
       'WindChimeFullMapLandscape',
       'WindChimeHeroLandmarks',
       'WindChimeCanopyField',
@@ -222,6 +224,8 @@ export class WindChimeSanctuaryScene implements ISpace {
   private sunDirection = WIND_CHIME_DEFAULT_SUN_DIR.clone();
 
   private skyMaterial: THREE.ShaderMaterial | null = null;
+  private horizonMountainMaterial: THREE.ShaderMaterial | null = null;
+  private chimeShimmerMaterial: THREE.ShaderMaterial | null = null;
   private terrainMaterial: THREE.ShaderMaterial | null = null;
   private waterMaterial: THREE.ShaderMaterial | null = null;
   private sakuraPetalMaterial: THREE.ShaderMaterial | null = null;
@@ -241,6 +245,7 @@ export class WindChimeSanctuaryScene implements ISpace {
   private koiSwimPivots: KoiSwimPivot[] = [];
   private shishiOdoshiPivots: THREE.Object3D[] = [];
   private heroEmissiveLanternMaterials: THREE.MeshStandardMaterial[] = [];
+  private pondLanternReflMat: THREE.MeshBasicMaterial | null = null;
   private heroUplightGroup: THREE.Group | null = null;
   private heroSakuraWishAnchors: THREE.Vector3[] = [];
   private wishRibbonGroup: THREE.Group | null = null;
@@ -318,6 +323,7 @@ export class WindChimeSanctuaryScene implements ISpace {
     this.koiSwimPivots = [];
     this.shishiOdoshiPivots = [];
     this.heroEmissiveLanternMaterials = [];
+    this.pondLanternReflMat = null;
     this.heroUplightGroup = null;
     this.heroSakuraWishAnchors = [];
     this.wishRibbonGroup = null;
@@ -493,7 +499,9 @@ export class WindChimeSanctuaryScene implements ISpace {
     const lanternPositions: Array<[number, number, number]> = [
       [0, 5.5, -24],
       [0, 3.8, 2],
+      [0, 4.8, 12],
       [0, 4.4, 54],
+      [48, 4.5, 22],
       [0, 7.0, -405],
     ];
     for (const [px, py, pz] of lanternPositions) {
@@ -502,6 +510,11 @@ export class WindChimeSanctuaryScene implements ISpace {
       this.nightPointLights.push(pl);
       this.scene.add(pl);
     }
+    // Warm rose-gold under-canopy accent light boosting Hero Sakura silhouette contrast at dusk & night
+    const sakuraGlowLight = new THREE.PointLight('#ff9fc2', 1.65, 38, 1.6);
+    sakuraGlowLight.position.set(0, 8.2, -24);
+    this.nightPointLights.push(sakuraGlowLight);
+    this.scene.add(sakuraGlowLight);
 
     if (!headless && renderer) {
       this.buildSkyPmremEnvironment(renderer);
@@ -512,6 +525,7 @@ export class WindChimeSanctuaryScene implements ISpace {
 
     // 4. Five Richly Sculpted Sanctuary Districts & Three Hero Wind Chime Styles
     this.buildCentralWindChimePlaza(stonePbr, roofPbr, barkPbr, timberPbr);
+    this.buildSpawnForecourtAndPondReflections(stonePbr, timberPbr);
     this.buildZenTemplePagodaDistrict(stonePbr, roofPbr, timberPbr);
     this.buildCherryBlossomGardenDistrict(barkPbr, roofPbr, timberPbr, stonePbr);
     this.buildBambooForestStreamDistrict(stonePbr, timberPbr);
@@ -683,6 +697,8 @@ export class WindChimeSanctuaryScene implements ISpace {
       fallbackFocusPos: new THREE.Vector3(0, 4, 56),
       protectedMaterials: [
         this.skyMaterial,
+        this.horizonMountainMaterial,
+        this.chimeShimmerMaterial,
         this.terrainMaterial,
         this.waterMaterial,
         this.sakuraPetalMaterial,
@@ -782,6 +798,134 @@ export class WindChimeSanctuaryScene implements ISpace {
       receiveShadow: false,
     });
     this.scene.add(waterMesh);
+
+    // 360° Layered Kyoto Arashiyama Horizon Mountain Rim sealing the 3000×3000m terrain square from top-down views
+    this.buildHorizonMountainRim();
+  }
+
+  private buildHorizonMountainRim(): void {
+    const rings = [
+      { rInner: 1430, rCrest: 1690, rOuter: 1860, yBase: -32, basePeak: 148, amp: 58, segs: 160, seed: 1.4 },
+      { rInner: 1680, rCrest: 1980, rOuter: 2180, yBase: -58, basePeak: 228, amp: 76, segs: 144, seed: 4.1 },
+    ];
+    const parts: THREE.BufferGeometry[] = [];
+
+    for (const ring of rings) {
+      const cols = ring.segs + 1;
+      const rows = 5; // inner-foot -> mid-slope -> peak-crest -> outer-slope -> deep-skirt
+      const positions = new Float32Array(cols * rows * 3);
+      const uvs = new Float32Array(cols * rows * 2);
+      const indices: number[] = [];
+
+      for (let i = 0; i < cols; i++) {
+        const angle = ((i % ring.segs) / ring.segs) * Math.PI * 2;
+        const r1 = Math.pow(Math.max(0, 1.0 - Math.abs(Math.sin(angle * 3.0 + ring.seed))), 1.45);
+        const r2 = Math.pow(Math.max(0, 1.0 - Math.abs(Math.cos(angle * 7.0 - ring.seed * 1.3))), 1.5);
+        const r3 = Math.sin(angle * 13.0 + ring.seed * 2.1) * 0.5 + 0.5;
+        const peakY = ring.basePeak + (r1 * 0.52 + r2 * 0.30 + r3 * 0.18 - 0.32) * ring.amp;
+
+        const profile: Array<[number, number, number]> = [
+          [ring.rInner, ring.yBase, 0.0],
+          [(ring.rInner + ring.rCrest) * 0.5, ring.yBase * 0.25 + peakY * 0.54, 0.48],
+          [ring.rCrest, peakY, 1.0],
+          [(ring.rCrest + ring.rOuter) * 0.5, peakY * 0.42, 0.42],
+          [ring.rOuter, ring.yBase - 24, 0.0],
+        ];
+
+        for (let j = 0; j < rows; j++) {
+          const [rad, yVal, vNorm] = profile[j];
+          const idx = i * rows + j;
+          positions[idx * 3] = Math.cos(angle) * rad;
+          positions[idx * 3 + 1] = yVal;
+          positions[idx * 3 + 2] = Math.sin(angle) * rad;
+          uvs[idx * 2] = i / ring.segs;
+          uvs[idx * 2 + 1] = vNorm;
+        }
+      }
+
+      for (let i = 0; i < ring.segs; i++) {
+        for (let j = 0; j < rows - 1; j++) {
+          const a = i * rows + j;
+          const b = (i + 1) * rows + j;
+          const c = i * rows + (j + 1);
+          const d = (i + 1) * rows + (j + 1);
+          indices.push(a, b, c, b, d, c);
+        }
+      }
+
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      g.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+      g.setIndex(indices);
+      g.computeVertexNormals();
+      parts.push(g);
+    }
+
+    const merged = mergeNormalizedParts(parts, true);
+    this.horizonMountainMaterial = new THREE.ShaderMaterial({
+      uniforms: {
+        uSunDir: { value: this.sunDirection.clone() },
+        uFogColor: { value: new THREE.Color(this.currentConfig?.fog?.color ?? '#f2c6b6') },
+        uMood: { value: 1.0 },
+        uNightAmount: { value: 0.0 },
+        uDuskAmount: { value: 1.0 },
+      },
+      vertexShader: /* glsl */ `
+        varying vec3 vWorldPos;
+        varying vec3 vWorldNormal;
+        varying float vRidgeHeight;
+        void main() {
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldPos = wp.xyz;
+          vWorldNormal = normalize(mat3(modelMatrix) * normal);
+          vRidgeHeight = uv.y;
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform vec3 uSunDir;
+        uniform vec3 uFogColor;
+        uniform float uMood;
+        uniform float uNightAmount;
+        uniform float uDuskAmount;
+        varying vec3 vWorldPos;
+        varying vec3 vWorldNormal;
+        varying float vRidgeHeight;
+
+        void main() {
+          vec3 n = normalize(vWorldNormal);
+          float ndl = max(dot(n, normalize(uSunDir)), 0.0);
+
+          vec3 dayBase = vec3(0.24, 0.38, 0.36);
+          vec3 dayPeak = vec3(0.46, 0.58, 0.62);
+          vec3 duskBase = vec3(0.28, 0.23, 0.34);
+          vec3 duskPeak = vec3(0.68, 0.44, 0.46);
+          vec3 nightBase = vec3(0.05, 0.08, 0.16);
+          vec3 nightPeak = vec3(0.11, 0.16, 0.28);
+
+          vec3 baseCol = mix(dayBase, duskBase, uDuskAmount);
+          baseCol = mix(baseCol, nightBase, uNightAmount);
+          vec3 peakCol = mix(dayPeak, duskPeak, uDuskAmount);
+          peakCol = mix(peakCol, nightPeak, uNightAmount);
+
+          vec3 col = mix(baseCol, peakCol, smoothstep(0.15, 0.95, vRidgeHeight));
+          vec3 sunTint = mix(vec3(1.0, 0.96, 0.88), vec3(1.0, 0.72, 0.52), uDuskAmount);
+          sunTint = mix(sunTint, vec3(0.45, 0.62, 0.92), uNightAmount);
+          col += sunTint * ndl * (0.28 - 0.16 * uNightAmount) * smoothstep(0.2, 0.95, vRidgeHeight);
+
+          // Blend lower valley skirts smoothly into atmospheric mist fog
+          float mistBlend = smoothstep(0.55, 0.0, vRidgeHeight) * 0.78 + 0.22;
+          col = mix(col, uFogColor, clamp(mistBlend * 0.72, 0.0, 0.86));
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `,
+      side: THREE.DoubleSide,
+    });
+
+    const rimMesh = new THREE.Mesh(merged, this.horizonMountainMaterial);
+    rimMesh.name = 'WindChimeHorizonMountainRim';
+    rimMesh.frustumCulled = false;
+    this.scene.add(rimMesh);
   }
 
   /**
@@ -1509,6 +1653,373 @@ export class WindChimeSanctuaryScene implements ISpace {
     this.registerChimeSway(furinRibbonInst, furinBellMatrices, 0.22, 0.2, 0, 0);
 
     this.scene.add(group);
+  }
+
+  /**
+   * Builds the Spawn Ceremonial Forecourt (guardian stone Tōrō lanterns + stepped welcome threshold),
+   * an instanced ring of floating Sakura Petal Water Drifts around the Mirror Koi Pond shoreline,
+   * and pre-seeds 14 drifting glowing Tōrō Nagashi lotus lanterns circling the Hero Sakura Island.
+   */
+  private buildSpawnForecourtAndPondReflections(
+    stonePbr: PbrTextureSet,
+    timberPbr: PbrTextureSet,
+  ): void {
+    const tex = this.texPack!;
+    const rand = mulberry32(99123);
+
+    // 1. Spawn Ceremonial Forecourt guiding the eye down x=0 into the Furin Komichi tunnel & Mirror Koi Pond
+    const forecourt = new THREE.Group();
+    forecourt.name = 'SpawnCeremonialForecourt';
+
+    const stoneParts: THREE.BufferGeometry[] = [];
+    const bronzeParts: THREE.BufferGeometry[] = [];
+    const glowParts: THREE.BufferGeometry[] = [];
+
+    const pushG = (
+      arr: THREE.BufferGeometry[],
+      geo: THREE.BufferGeometry,
+      x: number,
+      y: number,
+      z: number,
+    ) => {
+      geo.translate(x, y, z);
+      arr.push(geo);
+    };
+
+    // Twin pairs of carved granite guardian Tōrō lanterns flanking spawn (z=39.5 & z=49.5)
+    const guardianSpots: Array<[number, number]> = [
+      [-5.2, 39.5],
+      [5.2, 39.5],
+      [-6.4, 49.5],
+      [6.4, 49.5],
+    ];
+    for (const [lx, lz] of guardianSpots) {
+      const ly = getWindChimeSanctuaryHeight(lx, lz);
+      pushG(stoneParts, new THREE.CylinderGeometry(0.56, 0.68, 0.28, 6), lx, ly + 0.14, lz);
+      pushG(stoneParts, new THREE.CylinderGeometry(0.20, 0.26, 1.38, 8), lx, ly + 0.96, lz);
+      pushG(stoneParts, new THREE.CylinderGeometry(0.46, 0.28, 0.22, 6), lx, ly + 1.74, lz);
+      for (let c = 0; c < 4; c++) {
+        const ang = (c / 4) * Math.PI * 2 + Math.PI * 0.25;
+        pushG(
+          stoneParts,
+          new THREE.BoxGeometry(0.07, 0.44, 0.07),
+          lx + Math.cos(ang) * 0.22,
+          ly + 2.08,
+          lz + Math.sin(ang) * 0.22,
+        );
+      }
+      pushG(glowParts, new THREE.BoxGeometry(0.32, 0.36, 0.32), lx, ly + 2.08, lz);
+      pushG(bronzeParts, new THREE.ConeGeometry(0.66, 0.36, 6), lx, ly + 2.48, lz);
+      pushG(bronzeParts, new THREE.SphereGeometry(0.10, 8, 6), lx, ly + 2.72, lz);
+    }
+
+    // Broad stepped granite welcome threshold paving stones at spawn (z = 41..48)
+    for (let s = 0; s < 5; s++) {
+      const sz = 41.2 + s * 1.65;
+      const sy = getWindChimeSanctuaryHeight(0, sz);
+      pushG(stoneParts, new THREE.BoxGeometry(4.6 + (s % 2) * 0.45, 0.14, 1.25), 0, sy + 0.04, sz);
+    }
+
+    const stoneMat = new THREE.MeshStandardMaterial({
+      color: '#cbc5b8',
+      map: stonePbr.map,
+      normalMap: stonePbr.normalMap,
+      roughnessMap: stonePbr.roughnessMap,
+      roughness: 0.86,
+    });
+    const bronzeMat = new THREE.MeshStandardMaterial({
+      color: '#48524a',
+      metalness: 0.45,
+      roughness: 0.48,
+    });
+    const lanternGlowMat = new THREE.MeshStandardMaterial({
+      color: '#fff2cc',
+      emissive: new THREE.Color('#ffaa44'),
+      emissiveIntensity: 1.85,
+      roughness: 0.42,
+    });
+    this.heroEmissiveLanternMaterials.push(lanternGlowMat);
+
+    const sMesh = new THREE.Mesh(mergeNormalizedParts(stoneParts, true), stoneMat);
+    sMesh.name = 'ForecourtStoneLanternsAndSteps';
+    const bMesh = new THREE.Mesh(mergeNormalizedParts(bronzeParts, true), bronzeMat);
+    bMesh.name = 'ForecourtLanternCaps';
+    const gMesh = new THREE.Mesh(mergeNormalizedParts(glowParts, true), lanternGlowMat);
+    gMesh.name = 'ForecourtLanternGlowCores';
+    forecourt.add(sMesh, bMesh, gMesh);
+    this.scene.add(forecourt);
+
+    // 2. Instanced Ring of 150 Floating Sakura Petal Drifts on the Mirror Koi Pond (1 draw call)
+    const petalDriftCount = 150;
+    const petalGeo = new THREE.PlaneGeometry(1.15, 1.15);
+    petalGeo.rotateX(-Math.PI / 2);
+    const petalDriftMat = new THREE.MeshStandardMaterial({
+      color: '#ffffff',
+      map: tex.sakuraBlossomSpray,
+      alphaTest: 0.25,
+      transparent: true,
+      opacity: 0.88,
+      emissive: '#5e283b',
+      emissiveIntensity: 0.22,
+      roughness: 0.55,
+      depthWrite: false,
+    });
+    const petalInst = new THREE.InstancedMesh(petalGeo, petalDriftMat, petalDriftCount);
+    petalInst.name = 'MirrorPondPetalDrifts';
+    const pDummy = new THREE.Object3D();
+    const petalCols = [
+      new THREE.Color('#fff1f5'),
+      new THREE.Color('#ffc4da'),
+      new THREE.Color('#f79ebc'),
+    ];
+    for (let i = 0; i < petalDriftCount; i++) {
+      const ang = (i / petalDriftCount) * Math.PI * 2 + (rand() - 0.5) * 0.22;
+      const rad = 15.2 + Math.pow(rand(), 0.75) * 18.0;
+      const px = Math.cos(ang) * rad;
+      const pz = -24 + Math.sin(ang) * rad;
+      pDummy.position.set(px, WIND_CHIME_WATER_LEVEL + 0.032 + (i % 3) * 0.004, pz);
+      pDummy.rotation.set(0, rand() * Math.PI * 2, 0);
+      const sc = 0.65 + rand() * 0.95;
+      pDummy.scale.set(sc, 1, sc);
+      pDummy.updateMatrix();
+      petalInst.setMatrixAt(i, pDummy.matrix);
+      petalInst.setColorAt(i, petalCols[i % petalCols.length]);
+    }
+    petalInst.instanceMatrix.needsUpdate = true;
+    if (petalInst.instanceColor) petalInst.instanceColor.needsUpdate = true;
+    petalInst.matrixAutoUpdate = false;
+    this.scene.add(petalInst);
+
+    // 3. Pre-seed 14 Drifting Glowing Tōrō Nagashi Floating Lotus Lanterns on the Mirror Koi Pond
+    const sharedBaseGeo = new THREE.BoxGeometry(0.58, 0.07, 0.58);
+    const sharedLotusGeo = new THREE.CylinderGeometry(0.46, 0.34, 0.09, 8);
+    const sharedShadeGeo = new THREE.BoxGeometry(0.38, 0.46, 0.38);
+    const sharedCapGeo = new THREE.BoxGeometry(0.46, 0.045, 0.46);
+    const sharedWoodMat = new THREE.MeshStandardMaterial({
+      color: '#5c3a24',
+      map: timberPbr.map,
+      roughness: 0.82,
+    });
+    const sharedLotusMat = new THREE.MeshStandardMaterial({
+      color: '#ffd1e0',
+      emissive: '#ff8cb4',
+      emissiveIntensity: 0.32,
+      roughness: 0.58,
+    });
+    const sharedCapMat = new THREE.MeshStandardMaterial({ color: '#46291a', roughness: 0.80 });
+    const sharedReflGeo = new THREE.CircleGeometry(1.35, 16);
+    sharedReflGeo.rotateX(-Math.PI / 2);
+    this.pondLanternReflMat = new THREE.MeshBasicMaterial({
+      color: new THREE.Color('#ffbe6a'),
+      transparent: true,
+      opacity: 0.24,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+
+    const preSeedCount = 14;
+    for (let i = 0; i < preSeedCount; i++) {
+      const angle = (i / preSeedCount) * Math.PI * 2 + 0.28;
+      const radius = 19.2 + (i % 4) * 3.3;
+      const lx = Math.cos(angle) * radius;
+      const lz = -24 + Math.sin(angle) * radius;
+      const ly = WIND_CHIME_WATER_LEVEL + 0.04;
+
+      const lantern = new THREE.Group();
+      lantern.name = `AmbientToroNagashi_${i + 1}`;
+      lantern.position.set(lx, ly, lz);
+
+      const baseMesh = new THREE.Mesh(sharedBaseGeo, sharedWoodMat);
+      baseMesh.position.y = 0.035;
+      lantern.add(baseMesh);
+
+      const lotusMesh = new THREE.Mesh(sharedLotusGeo, sharedLotusMat);
+      lotusMesh.position.y = 0.09;
+      lantern.add(lotusMesh);
+
+      const shadeMesh = new THREE.Mesh(sharedShadeGeo, lanternGlowMat);
+      shadeMesh.position.y = 0.33;
+      lantern.add(shadeMesh);
+
+      const capMesh = new THREE.Mesh(sharedCapGeo, sharedCapMat);
+      capMesh.position.y = 0.57;
+      lantern.add(capMesh);
+
+      // Orbit-locked water reflection shimmer disc directly beneath each floating lantern
+      const reflMesh = new THREE.Mesh(sharedReflGeo, this.pondLanternReflMat);
+      reflMesh.position.y = -0.016;
+      lantern.add(reflMesh);
+
+      this.scene.add(lantern);
+      this.pondLanterns.push({
+        group: lantern,
+        angle,
+        radius,
+        speed: 0.028 + (i % 3) * 0.006,
+        phase: i * 1.15,
+      });
+    }
+
+    // 4. Curved Pond Stepping-Stone (Sawatari-ishi) Water-Walk Arcs along West & East Mirror Koi Pond (1 merged mesh)
+    const stepStoneParts: THREE.BufferGeometry[] = [];
+    const arcAngles = [
+      // West stepping-stone arc
+      Math.PI * 0.72, Math.PI * 0.79, Math.PI * 0.86, Math.PI * 0.93, Math.PI * 1.00,
+      Math.PI * 1.07, Math.PI * 1.14, Math.PI * 1.21, Math.PI * 1.28,
+      // East stepping-stone arc
+      -Math.PI * 0.28, -Math.PI * 0.21, -Math.PI * 0.14, -Math.PI * 0.07, 0.0,
+      Math.PI * 0.07, Math.PI * 0.14, Math.PI * 0.21, Math.PI * 0.28,
+    ];
+    arcAngles.forEach((ang, idx) => {
+      const rad = 25.5 + Math.sin(idx * 1.15) * 1.35;
+      const sx = Math.cos(ang) * rad;
+      const sz = -24 + Math.sin(ang) * rad;
+      const slabR = 0.78 + (idx % 3) * 0.14;
+      const slab = new THREE.CylinderGeometry(slabR, slabR * 1.12, 0.72, 7);
+      slab.rotateY(idx * 0.85);
+      slab.translate(sx, WIND_CHIME_WATER_LEVEL - 0.26, sz);
+      stepStoneParts.push(slab);
+    });
+    const stepStoneMesh = new THREE.Mesh(mergeNormalizedParts(stepStoneParts, true), stoneMat);
+    stepStoneMesh.name = 'MirrorPondSteppingStones';
+    this.scene.add(stepStoneMesh);
+
+    // 5. Twinkling Furin Chime Sun-Shimmer & Blossom Glint Field (1 draw call)
+    const glintCount = 120;
+    const glintPos = new Float32Array(glintCount * 3);
+    const glintPhase = new Float32Array(glintCount);
+    for (let i = 0; i < glintCount; i++) {
+      if (i < 60) {
+        // Along Furin Komichi chime tunnel corridor (z = 12..52)
+        glintPos[i * 3] = (rand() - 0.5) * 7.6;
+        glintPos[i * 3 + 1] = 2.6 + rand() * 2.8;
+        glintPos[i * 3 + 2] = 12.0 + rand() * 40.0;
+      } else {
+        // Encircling Hero Sakura crown & branch furin bells at (0, -24)
+        const ang = rand() * Math.PI * 2;
+        const rad = 3.2 + rand() * 11.5;
+        glintPos[i * 3] = Math.cos(ang) * rad;
+        glintPos[i * 3 + 1] = 3.2 + rand() * 9.5;
+        glintPos[i * 3 + 2] = -24.0 + Math.sin(ang) * rad;
+      }
+      glintPhase[i] = rand() * Math.PI * 2;
+    }
+    const glintGeo = new THREE.BufferGeometry();
+    glintGeo.setAttribute('position', new THREE.BufferAttribute(glintPos, 3));
+    glintGeo.setAttribute('aPhase', new THREE.BufferAttribute(glintPhase, 1));
+    this.chimeShimmerMaterial = new THREE.ShaderMaterial({
+      uniforms: {
+        uTime: { value: 0.0 },
+        uMood: { value: 1.0 },
+        uNightAmount: { value: 0.0 },
+      },
+      vertexShader: /* glsl */ `
+        attribute float aPhase;
+        uniform float uTime;
+        varying float vTwinkle;
+        void main() {
+          vec3 p = position;
+          p.y += sin(uTime * 1.15 + aPhase) * 0.22;
+          p.x += cos(uTime * 0.85 + aPhase * 1.3) * 0.16;
+          vTwinkle = 0.5 + 0.5 * sin(uTime * 3.4 + aPhase * 2.7);
+          vec4 mv = modelViewMatrix * vec4(p, 1.0);
+          gl_PointSize = clamp((36.0 + 26.0 * vTwinkle) / max(1.0, -mv.z), 2.0, 14.0);
+          gl_Position = projectionMatrix * mv;
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform float uNightAmount;
+        varying float vTwinkle;
+        void main() {
+          vec2 c = gl_PointCoord - 0.5;
+          float d = length(c) * 2.0;
+          if (d > 1.0) discard;
+          float star = exp(-d * d * 4.5);
+          vec3 warmCol = mix(vec3(1.0, 0.90, 0.72), vec3(1.0, 0.78, 0.92), uNightAmount * 0.45);
+          gl_FragColor = vec4(warmCol, star * (0.35 + 0.55 * vTwinkle));
+        }
+      `,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const glintPts = new THREE.Points(glintGeo, this.chimeShimmerMaterial);
+    glintPts.name = 'WindChimeShimmerGlints';
+    this.scene.add(glintPts);
+
+    // 6. Instanced Golden Lakeside Stone-Lantern Reflection Shimmers on Mirror Koi Pond (1 draw call)
+    const reflCount = 8;
+    const reflInst = new THREE.InstancedMesh(sharedReflGeo, this.pondLanternReflMat, reflCount);
+    reflInst.name = 'MirrorPondLanternReflections';
+    const rDummy = new THREE.Object3D();
+    for (let i = 0; i < reflCount; i++) {
+      const ang = (i / reflCount) * Math.PI * 2 + 0.14;
+      const rad = 33.8 + (i % 3) * 1.4;
+      rDummy.position.set(
+        Math.cos(ang) * rad,
+        WIND_CHIME_WATER_LEVEL + 0.024,
+        -24 + Math.sin(ang) * rad,
+      );
+      const sc = 1.15 + (i % 2) * 0.25;
+      rDummy.scale.set(sc, 1, sc * 1.25);
+      rDummy.rotation.set(0, ang, 0);
+      rDummy.updateMatrix();
+      reflInst.setMatrixAt(i, rDummy.matrix);
+    }
+    reflInst.instanceMatrix.needsUpdate = true;
+    reflInst.matrixAutoUpdate = false;
+    this.scene.add(reflInst);
+
+    // 7. Twin Monumental East & West Ridge Ceremonial Torii Gates framing the central basin from +35m..+60m views
+    const toriiGroup = new THREE.Group();
+    toriiGroup.name = 'RidgeCeremonialToriiGates';
+    const toriiRedParts: THREE.BufferGeometry[] = [];
+    const toriiCapParts: THREE.BufferGeometry[] = [];
+    const toriiSpecs: Array<{ x: number; z: number; yaw: number }> = [
+      { x: 92, z: -24, yaw: Math.PI * 0.5 },
+      { x: -92, z: -24, yaw: -Math.PI * 0.5 },
+    ];
+    for (const ts of toriiSpecs) {
+      const ty = getWindChimeSanctuaryHeight(ts.x, ts.z);
+      const tMat = new THREE.Matrix4().compose(
+        new THREE.Vector3(ts.x, ty, ts.z),
+        new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ts.yaw, 0)),
+        new THREE.Vector3(1, 1, 1),
+      );
+      const pushTorii = (arr: THREE.BufferGeometry[], g: THREE.BufferGeometry, lx: number, ly: number, lz: number, rz = 0) => {
+        if (rz !== 0) g.rotateZ(rz);
+        g.translate(lx, ly, lz);
+        g.applyMatrix4(tMat);
+        arr.push(g);
+      };
+      // Tapered inward-battered vermilion pillars + tie-beam (nuki) + upper lintel (shimaki)
+      for (const side of [-1, 1]) {
+        pushTorii(toriiRedParts, new THREE.CylinderGeometry(0.32, 0.42, 7.6, 10), side * 3.1, 3.7, 0, side * 0.035);
+        pushTorii(toriiCapParts, new THREE.CylinderGeometry(0.52, 0.62, 0.72, 8), side * 3.22, 0.28, 0);
+      }
+      pushTorii(toriiRedParts, new THREE.BoxGeometry(8.2, 0.36, 0.38), 0, 6.1, 0);
+      pushTorii(toriiRedParts, new THREE.BoxGeometry(8.8, 0.42, 0.52), 0, 7.35, 0);
+      pushTorii(toriiRedParts, new THREE.BoxGeometry(0.62, 1.15, 0.34), 0, 6.72, 0);
+      // Curved upturned dark-slate kasagi roof cap
+      pushTorii(toriiCapParts, new THREE.BoxGeometry(9.6, 0.24, 0.72), 0, 7.72, 0);
+      pushTorii(toriiCapParts, new THREE.BoxGeometry(2.0, 0.22, 0.74), -4.65, 7.90, 0, -0.18);
+      pushTorii(toriiCapParts, new THREE.BoxGeometry(2.0, 0.22, 0.74), 4.65, 7.90, 0, 0.18);
+    }
+    const toriiVermilionMat = new THREE.MeshStandardMaterial({
+      color: '#b22c20',
+      normalMap: timberPbr.normalMap,
+      roughness: 0.52,
+    });
+    const toriiSlateMat = new THREE.MeshStandardMaterial({
+      color: '#2c343d',
+      roughness: 0.78,
+    });
+    const redMesh = new THREE.Mesh(mergeNormalizedParts(toriiRedParts, true), toriiVermilionMat);
+    redMesh.name = 'RidgeToriiVermilionFrames';
+    const capMesh = new THREE.Mesh(mergeNormalizedParts(toriiCapParts, true), toriiSlateMat);
+    capMesh.name = 'RidgeToriiSlateCaps';
+    toriiGroup.add(redMesh, capMesh);
+    this.scene.add(toriiGroup);
   }
 
   private buildZenTemplePagodaDistrict(
@@ -3347,7 +3858,12 @@ export class WindChimeSanctuaryScene implements ISpace {
     };
 
     syncUniforms(this.skyMaterial);
+    syncUniforms(this.horizonMountainMaterial);
+    syncUniforms(this.chimeShimmerMaterial);
     syncUniforms(this.terrainMaterial);
+    if (this.pondLanternReflMat) {
+      this.pondLanternReflMat.opacity = mood === 'night' ? 0.38 : mood === 'sunset' ? 0.24 : 0.08;
+    }
     syncUniforms(this.waterMaterial);
     syncUniforms(this.sakuraPetalMaterial);
     syncUniforms(this.doveMaterial);
@@ -3697,6 +4213,7 @@ export class WindChimeSanctuaryScene implements ISpace {
 
     if (this.skyMaterial) this.skyMaterial.uniforms.uTime.value = elapsedTime;
     if (this.waterMaterial) this.waterMaterial.uniforms.uTime.value = elapsedTime;
+    if (this.chimeShimmerMaterial) this.chimeShimmerMaterial.uniforms.uTime.value = elapsedTime;
     if (this.sakuraPetalMaterial) this.sakuraPetalMaterial.uniforms.uTime.value = elapsedTime;
     if (this.doveMaterial) this.doveMaterial.uniforms.uTime.value = elapsedTime;
     if (this.waterfallMaterial) this.waterfallMaterial.uniforms.uTime.value = elapsedTime;
@@ -3911,6 +4428,7 @@ export class WindChimeSanctuaryScene implements ISpace {
     this.koiSwimPivots = [];
     this.shishiOdoshiPivots = [];
     this.heroEmissiveLanternMaterials = [];
+    this.pondLanternReflMat = null;
     this.heroUplightGroup = null;
     this.heroSakuraWishAnchors = [];
     this.wishRibbonGroup = null;
@@ -3951,6 +4469,8 @@ export class WindChimeSanctuaryScene implements ISpace {
     }
     this.boundRenderer = null;
     this.skyMaterial = null;
+    this.horizonMountainMaterial = null;
+    this.chimeShimmerMaterial = null;
     this.terrainMaterial = null;
     this.waterMaterial = null;
     this.sakuraPetalMaterial = null;

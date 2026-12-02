@@ -3033,6 +3033,26 @@ function buildThanhNhaHoCitadelComplex(
     'HV-A03', 'HV-C01', 'HV-C02', 'HV-C07', 'HV-D01', 'HV-D14', 'HV-NEW-MB-10'
   ]);
 
+  // Round 5 Focal Upgrade: Twin Cyclopean-Stone Outer Moat Guard Bastions (*Đài Canh Hào Thành*) flanking southern approach
+  for (const side of [-1, 1]) {
+    const bx = cx + side * 26.0;
+    const bz = -278.0;
+    granitePb.box(6.8, skirtDepth + 2.6, 6.8, bx, yBase - skirtDepth * 0.5 + 1.3, bz);
+    stonePb.box(7.2, 0.45, 7.2, bx, yBase + 2.75, bz);
+    for (const px of [-2.2, 2.2]) {
+      for (const pz of [-2.2, 2.2]) {
+        woodPb.cyl(0.15, 0.18, 3.4, 6, bx + px, yBase + 4.65, bz + pz);
+      }
+    }
+    const gRoof = createHueImperialHipRoofGeometry(7.6, 7.6, 2.2, 2.2, 1.95, 0.36, 4, 3, true);
+    gRoof.translate(bx, yBase + 6.32, bz);
+    terraRoofPb.add(gRoof);
+    goldPb.cone(0.24, 0.65, 5, bx, yBase + 8.58, bz);
+    // Bronze signal brazier & carved marble heritage stele at bastion forecourt
+    bronzePb.cyl(0.42, 0.34, 0.85, 6, bx - side * 4.4, yBase + 0.42, bz + 2.2);
+    marblePb.box(1.15, 1.95, 0.26, bx - side * 4.4, yBase + 0.98, bz - 2.2);
+  }
+
   // STRICT SHADOW POLICY: castShadow = true ONLY on Nam Môn main stone arch (`NamMonMainArchMesh`)!
   const hoMeshes: Array<THREE.Mesh | null> = [
     finalizeMesh('NamMonMainArchMesh', namMonGranitePb, ctx.materials.granite, true, 2.8),

@@ -53,26 +53,34 @@ export const crescentMoonFragmentShader = /* glsl */ `
     // Sharp antialiased crescent silhouette
     float crescent = 1.0 - smoothstep(-0.02, 0.02, distCrescent);
 
-    // Subtle surface gradient across the crescent
+    // Subtle painterly impasto surface gradient across the crescent
+    float theta = atan(u.y, u.x);
+    float crescentStroke = 0.92 + 0.08 * sin(theta * 14.0 + r * 22.0);
     float crescentGradient = clamp((u.x + 0.3) * 1.5, 0.0, 1.0);
-    vec3 crescentBody = mix(uRimColor, uMoonColor, crescentGradient);
+    vec3 crescentBody = mix(uRimColor, uMoonColor, crescentGradient) * crescentStroke;
 
-    // Concentric radiating aureole waves
-    // aureole(r, t) = cos^2(k * r - omega * t) * exp(-r / sigma)
-    float waveArg = 14.0 * r - uTime * uAureoleSpeed;
+    // Concentric radiating Van Gogh impasto aureole brushwork waves
+    // aureole(r, t) = cos^2(k * r - omega * t) * brushDash * exp(-r / sigma)
+    float ringIdx = floor(r * 7.0);
+    float spinDir = mod(ringIdx, 2.0) < 0.5 ? 1.0 : -1.0;
+    float dashPhase = theta * (7.0 + ringIdx * 2.0) + uTime * uAureoleSpeed * 0.22 * spinDir;
+    float moonBrushDash = 0.58 + 0.42 * smoothstep(-0.28, 0.78, sin(dashPhase) * 0.72 + cos(dashPhase * 0.5 - r * 10.0) * 0.28);
+
+    float waveArg = 14.5 * r - uTime * uAureoleSpeed;
     float aureoleCos = cos(waveArg);
-    float aureoleWave = (aureoleCos * aureoleCos) * exp(-r / 0.42);
+    float aureoleWave = (aureoleCos * aureoleCos) * moonBrushDash * exp(-r / 0.44);
 
-    // Soft spherical aureole corona
-    float diffuseAureole = exp(-r / 0.35) * 0.75;
+    // Soft spherical aureole corona + warm saffron outer glow
+    float diffuseAureole = exp(-r / 0.36) * 0.78;
 
     // Edge falloff at quad boundary
-    float edgeFade = smoothstep(1.0, 0.72, r);
+    float edgeFade = smoothstep(1.0, 0.70, r);
 
     // Composite aureole with subtle audio breath
     float audioBreath = 1.0 + clamp(uBassEnergy, 0.0, 1.5) * 0.16;
-    float aureoleTotal = (aureoleWave * 0.65 + diffuseAureole) * edgeFade * uGlowIntensity * audioBreath;
-    vec3 finalColor = crescentBody * crescent * 1.15 + uAureoleColor * aureoleTotal;
+    float aureoleTotal = (aureoleWave * 0.76 + diffuseAureole) * edgeFade * uGlowIntensity * audioBreath;
+    vec3 aureoleTint = mix(uAureoleColor, uMoonColor, exp(-r * 3.8) * 0.42);
+    vec3 finalColor = crescentBody * crescent * 1.22 + aureoleTint * aureoleTotal;
 
     float finalAlpha = clamp(crescent + aureoleTotal * 0.85, 0.0, 1.0);
 

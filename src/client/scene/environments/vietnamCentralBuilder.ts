@@ -5314,6 +5314,35 @@ function buildPhongNhaGrotto(ctx: VietnamBuilderContext): THREE.Group {
   addBox(w3PnStone, 1.25, 2.45, 0.35, dockX - 8.5, 1.05, dockZ + 6.5);
   addCyl(w3PnGold, 0.08, 0.10, 2.8, 5, cx - 19.5, 2.2, cz + 11.5);
   addCone(w3PnGold, 0.28, 0.42, 5, cx - 19.5, 3.75, cz + 11.5);
+  // Round 2 Focal Upgrade: Twin Sông Son Karst Portal Buttresses, 10 Cavern Arch Calcite Stalactite Curtains & UNESCO Timber Welcome Archway
+  for (const side of [-1, 1]) {
+    const bx = cx + side * 23.5;
+    const bz = cz + 14.5;
+    w3PnStone.push(
+      createSculptedRockGeometry(3120 + side * 19, 6.2, 11.5, 5.8, 1).translate(bx, 8.8, bz),
+      createSculptedRockGeometry(3140 + side * 23, 4.4, 7.2, 4.2, 0).translate(bx - side * 2.2, 17.6, bz - 1.2)
+    );
+  }
+  for (let sc = 0; sc < 10; sc++) {
+    const t = sc / 9;
+    const sx = cx - 9.5 + t * 19.0;
+    const sz = cz + 6.5 - (sc % 3) * 7.8;
+    const archH = 11.8 - Math.abs(t - 0.5) * 4.2;
+    const len = 2.2 + (sc % 4) * 0.75;
+    w3PnStone.push(new THREE.ConeGeometry(0.42 + (sc % 3) * 0.12, len, 5).rotateX(Math.PI).translate(sx, archH, sz));
+  }
+  // UNESCO Timber Welcome Archway (*Cổng Chào Động Phong Nha*) spanning embarkation pier
+  const archX = dockX - 4.5;
+  const archZ = dockZ + 6.5;
+  for (const s of [-1, 1]) {
+    addCyl(w3PnWood, 0.16, 0.20, 4.6, 6, archX + s * 2.6, 2.55, archZ);
+    addBox(w3PnStone, 0.58, 0.45, 0.58, archX + s * 2.6, 0.45, archZ);
+    addBox(w3PnGold, 0.26, 0.36, 0.26, archX + s * 1.9, 3.85, archZ);
+  }
+  addBox(w3PnWood, 6.2, 0.34, 0.48, archX, 4.75, archZ);
+  addBox(w3PnWood, 6.9, 0.24, 1.35, archX, 5.22, archZ);
+  addBox(w3PnGold, 3.2, 0.56, 0.16, archX, 4.68, archZ + 0.26);
+
   const w3PnWoodM = new THREE.Mesh(mergeNormalized(w3PnWood), ctx.materials.darkWood);
   w3PnWoodM.castShadow = false;
   const w3PnStoneM = new THREE.Mesh(mergeNormalized(w3PnStone), ctx.materials.stone);
@@ -5986,6 +6015,48 @@ function buildPoshanuTowers(ctx: VietnamBuilderContext): THREE.Group {
   }
   addCyl(w2PsBrick, 0.24, 0.18, 0.55, 6, cx + 4.5, yBase + 0.28, cz - 8.5);
   addBox(w2PsStone, 12.0, 0.72, 0.55, cx - 12.0, yBase + 0.36, cz - 14.5);
+
+  // Round 1 Focal Polish: Hoa Lai sandstone corner flame acroteria (*tai lửa Chăm*) on Tower A & Tower B,
+  // West approach ceremonial Makara balustrades, and Katê Sacred Fire-Altar Pavilion (*Nhà Lễ Katê*)
+  for (const tw of [
+    { ox: -1.2, oz: 0.0, halfW: 2.35, baseY: podiumY + 8.6, tiers: 3 },
+    { ox: -2.4, oz: -8.6, halfW: 1.85, baseY: lowerPodiumY + 6.4, tiers: 2 }
+  ]) {
+    for (let t = 0; t < tw.tiers; t++) {
+      const r = tw.halfW * (1.0 - t * 0.22);
+      const ay = tw.baseY + t * 2.15;
+      for (const sx of [-1, 1]) {
+        for (const sz of [-1, 1]) {
+          addCone(w2PsStone, 0.34, 0.92, 4, cx + tw.ox + sx * r, ay, cz + tw.oz + sz * r, 0, Math.PI * 0.25);
+        }
+      }
+    }
+  }
+  // West approach sandstone colonnade & Makara stair balustrades framing Bà Nài Hill ascent
+  for (const side of [-1, 1]) {
+    const bz = cz + side * 3.05;
+    addBox(w2PsStone, 6.2, 0.68, 0.42, cx - 16.4, yBase + 0.45, bz);
+    for (let p = 0; p < 3; p++) {
+      const px = cx - 14.2 - p * 2.15;
+      const py = ctx.getHeight(px, bz);
+      addBox(w2PsBrick, 0.52, 2.25, 0.52, px, py + 1.12, bz);
+      addCone(w2PsStone, 0.38, 0.56, 4, px, py + 2.52, bz, 0, Math.PI * 0.25);
+    }
+  }
+  // Sacred Katê Open-Air Fire-Altar Pavilion (*Nhà Lễ Katê*) on East ceremonial terrace
+  const kateX = vx + 6.4;
+  const kateZ = cz - 5.2;
+  const kateY = Math.max(podiumY - 0.15, ctx.getHeight(kateX, kateZ));
+  addBox(w2PsStone, 4.6, 0.55, 4.6, kateX, kateY + 0.28, kateZ);
+  for (const sx of [-1.75, 1.75]) {
+    for (const sz of [-1.75, 1.75]) {
+      addBox(w2PsBrick, 0.42, 3.1, 0.42, kateX + sx, kateY + 2.05, kateZ + sz);
+    }
+  }
+  addBox(w2PsBrick, 4.8, 0.38, 4.8, kateX, kateY + 3.72, kateZ);
+  addCone(w2PsBrick, 3.35, 1.65, 4, kateX, kateY + 4.72, kateZ, 0, Math.PI * 0.25);
+  addBox(w2PsStone, 1.55, 0.85, 0.95, kateX, kateY + 0.98, kateZ);
+  addBox(w2PsCrim, 1.62, 0.14, 1.02, kateX, kateY + 1.46, kateZ);
 
   const w2PsBrickM = new THREE.Mesh(mergeNormalized(w2PsBrick), poshanuBrickMat);
   w2PsBrickM.castShadow = false;

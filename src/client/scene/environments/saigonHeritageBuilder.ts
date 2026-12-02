@@ -5092,6 +5092,23 @@ export function buildNotreDameSaigonComplex(ctx: VietnamBuilderContext): void {
       }
     }
   }
+  // Round 7 Focal & Seam Upgrade: 4 Colonial Cream-Limestone Corner Pedestal Planters & Low Retaining Curbs framing Mary Peace Square
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      const px = sx * 6.2;
+      const pz = maryZ + sz * 6.2;
+      ndW27Master.push(
+        makeReliefBox(1.18, 0.72, 1.18, 'creamLimestone', px, maryGroundRel + 0.24, pz),
+        makeReliefBox(1.32, 0.14, 1.32, 'creamLimestone', px, maryGroundRel + 0.64, pz)
+      );
+      for (let p = 0; p < 2; p++) {
+        const tuft = new THREE.PlaneGeometry(0.86, 0.56);
+        tuft.rotateY(p * Math.PI * 0.5 + 0.35);
+        tuft.translate(px, maryGroundRel + 0.96, pz);
+        ndW27Foliage.push(colorizeGeo(tuft, '#366e2d'));
+      }
+    }
+  }
 
   // Batched Merges (ZERO extra unique materials!)
   const folMat =

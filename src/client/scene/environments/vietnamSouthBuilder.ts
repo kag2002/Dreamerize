@@ -1183,6 +1183,39 @@ function buildCuChiTunnels(ctx: VietnamBuilderContext): void {
   tpRoof.translate(tpX, tpY + 2.75, tpZ);
   ccW3Nature.push(colorizeGeometry(tpRoof, '#b88c4a'));
   addCyl(ccW3Bronze, 0.36, 0.32, 0.55, 6, tpX - 1.4, tpY + 0.35, tpZ - 0.8); // cassava steaming cauldron
+  // Round 4 Focal Upgrade: Bến Dược Memorial Entrance Gate (*Cổng Đền Bến Dược*), 4 Termite-Mound Tunnel Vents & 2 Timber Jungle Lookout Posts
+  const gateX = bx;
+  const gateZ = bz - 16.5;
+  const gateY = by;
+  for (const s of [-1, 1]) {
+    addBox(ccW3Granite, 1.05, 4.6, 1.05, gateX + s * 3.4, gateY + 2.3, gateZ);
+    addBox(ccW3Granite, 1.35, 0.42, 1.35, gateX + s * 3.4, gateY + 0.21, gateZ);
+    addBox(ccW3Gold, 0.42, 0.65, 0.42, gateX + s * 3.4, gateY + 4.92, gateZ);
+  }
+  addBox(ccW3Granite, 8.2, 0.78, 1.15, gateX, gateY + 4.35, gateZ);
+  const bdGateRoof = createHippedRoofGeometry(9.4, 2.8, 5.2, 0.8, 1.65);
+  bdGateRoof.translate(gateX, gateY + 4.72, gateZ);
+  ccW3Roof.push(bdGateRoof);
+  addBox(ccW3Gold, 3.6, 0.52, 0.14, gateX, gateY + 4.35, gateZ - 0.62);
+  // 4 Camouflaged Termite-Mound Tunnel Ventilation Cones (*Lỗ Thông Hơi Ụ Mối*) along jungle trail
+  for (const [vx, vz] of [[-10.5, -3.5], [11.2, -5.0], [-14.2, 4.8], [9.5, 6.2]] as Array<[number, number]>) {
+    const vy = relY(vx, vz);
+    addColoredCone(ccW3Nature, '#7a4626', 0.85, 1.45, 6, vx, vy + 0.68, vz);
+    addColoredCone(ccW3Nature, '#63381d', 0.52, 0.95, 5, vx + 0.42, vy + 0.45, vz + 0.28);
+  }
+  // 2 Timber Jungle Lookout Watch-Posts framing the guerrilla compound perimeter
+  for (const [lx, lz] of [[-16.5, -13.5], [16.5, -13.5]] as Array<[number, number]>) {
+    const ly = relY(lx, lz);
+    for (const ox of [-1.15, 1.15]) {
+      for (const oz of [-1.15, 1.15]) {
+        addCyl(ccW3Wood, 0.09, 0.12, 5.8, 5, lx + ox, ly + 2.9, lz + oz);
+      }
+    }
+    addBox(ccW3Wood, 2.9, 0.18, 2.9, lx, ly + 4.1, lz);
+    const lpRoof = createHippedRoofGeometry(3.6, 3.6, 0.6, 0.6, 1.15);
+    lpRoof.translate(lx, ly + 5.75, lz);
+    ccW3Nature.push(colorizeGeometry(lpRoof, '#a88042'));
+  }
   addBox(ccW3Wood, 2.2, 0.74, 1.0, tpX + 0.6, tpY + 0.37, tpZ); // tasting picnic table
   addBox(ccW3Wood, 2.2, 0.42, 0.38, tpX + 0.6, tpY + 0.21, tpZ + 0.95); // visitor bench
   addColoredCylinder(ccW3Nature, '#d4c28e', 0.32, 0.24, 0.38, 6, tpX - 1.4, tpY + 0.20, tpZ + 1.0); // cassava basket
@@ -4203,21 +4236,21 @@ function buildTraSuMelaleucaForest(ctx: VietnamBuilderContext): JunkBoatMotion[]
     makeMergedMesh('TraSuPavilionThatchRoofs', pavThatchParts, ctx.materials.thatchFiber ?? bridgeMat)
   );
 
-  // 4. Dense Instanced 13–17m Tall Organic Melaleuca (*cây tràm*) Trunks & Crowns (openEnded 5-sided cylinders for high density within triangle budget!)
+  // 4. Dense Instanced 13–17m Tall Organic Melaleuca (*cây tràm*) Trunks & Crowns (openEnded 4-sided cylinders for high density within triangle budget!)
   const trunkParts: THREE.BufferGeometry[] = [];
-  const lowerStem = new THREE.CylinderGeometry(0.16, 0.24, 2.8, 5, 1, true);
+  const lowerStem = new THREE.CylinderGeometry(0.16, 0.24, 2.8, 4, 1, true);
   lowerStem.translate(0, 1.4, 0);
-  const midStem = new THREE.CylinderGeometry(0.13, 0.16, 5.4, 5, 1, true);
+  const midStem = new THREE.CylinderGeometry(0.13, 0.16, 5.4, 4, 1, true);
   midStem.rotateZ(0.065);
   midStem.translate(-0.18, 5.4, 0.06);
-  const upperStem = new THREE.CylinderGeometry(0.09, 0.13, 5.8, 5, 1, true);
+  const upperStem = new THREE.CylinderGeometry(0.09, 0.13, 5.8, 4, 1, true);
   upperStem.rotateZ(-0.07);
   upperStem.rotateX(0.04);
   upperStem.translate(-0.16, 10.7, 0.12);
-  const forkA = new THREE.CylinderGeometry(0.06, 0.11, 5.2, 4, 1, true);
+  const forkA = new THREE.CylinderGeometry(0.06, 0.11, 5.2, 3, 1, true);
   forkA.rotateZ(0.29);
   forkA.translate(-0.82, 10.6, 0.25);
-  const forkB = new THREE.CylinderGeometry(0.055, 0.105, 4.9, 4, 1, true);
+  const forkB = new THREE.CylinderGeometry(0.055, 0.105, 4.9, 3, 1, true);
   forkB.rotateZ(-0.26);
   forkB.rotateX(0.20);
   forkB.translate(0.58, 10.9, -0.32);

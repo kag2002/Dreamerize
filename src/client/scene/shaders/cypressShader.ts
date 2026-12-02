@@ -23,11 +23,10 @@ export const cypressVertexShader = /* glsl */ `
   varying vec3 vNormal;
   varying vec3 vWorldPosition;
   varying float vHeightRatio;
+  varying float vLobeCrest;
 
   void main() {
     vUv = uv;
-    // World-space normal so 360° camera rotation preserves moonlit brushstroke rim lighting
-    vNormal = normalize((modelMatrix * vec4(normal, 0.0)).xyz);
 
     // Height ratio from trunk base (0.0) to flame crown (1.0), normalized cleanly for any tree height
     float hRatio = clamp(uv.y, 0.0, 1.0);
@@ -36,17 +35,29 @@ export const cypressVertexShader = /* glsl */ `
     // Sculpt Van Gogh flame-like twisting cypress lobes safely without self-intersection
     float angle = atan(position.z, position.x);
     float flamePinch = sin(hRatio * 3.14159);
-    float lobe = max(0.38,
-      1.0 + 0.30 * sin(angle * 5.0 + hRatio * 9.0) * flamePinch
-          + 0.16 * cos(angle * 7.0 - hRatio * 12.0) * flamePinch
-          + 0.08 * sin(angle * 11.0 + hRatio * 18.0) * flamePinch
+    float lobe = max(0.32,
+      1.0 + 0.38 * sin(angle * 5.0 + hRatio * 10.5) * flamePinch
+          + 0.22 * cos(angle * 7.0 - hRatio * 13.5) * flamePinch
+          + 0.11 * sin(angle * 11.0 + hRatio * 19.0) * flamePinch
     );
+    vLobeCrest = clamp((lobe - 0.65) / 0.85, 0.0, 1.0);
+
+    // Perturb cylinder normal analytically by the flame lobe slope for crisp 3D moonlit relief
+    float dLobeDA = (
+      1.90 * cos(angle * 5.0 + hRatio * 10.5)
+      - 1.54 * sin(angle * 7.0 - hRatio * 13.5)
+      + 1.21 * cos(angle * 11.0 + hRatio * 19.0)
+    ) * flamePinch;
+    vec3 tangA = vec3(-sin(angle), 0.0, cos(angle));
+    vec3 sculptedNormal = normalize(normal - tangA * (dLobeDA / max(lobe, 0.35)) * 0.38);
+    // World-space normal so 360° camera rotation preserves moonlit brushstroke rim lighting
+    vNormal = normalize((modelMatrix * vec4(sculptedNormal, 0.0)).xyz);
 
     vec3 sculpted = position;
     sculpted.xz *= lobe;
     // Tip curves gracefully like a flickering candle flame without folding rings
-    sculpted.x += pow(hRatio, 1.8) * 1.15 * sin(hRatio * 3.1);
-    sculpted.z += pow(hRatio, 2.0) * 0.45 * cos(hRatio * 3.8);
+    sculpted.x += pow(hRatio, 1.7) * 1.65 * sin(hRatio * 3.4);
+    sculpted.z += pow(hRatio, 1.9) * 0.65 * cos(hRatio * 4.0);
 
     // Organic flame-shaped displacement undulating with (y / H)^1.5
     float flex = pow(hRatio, 1.5);
@@ -89,6 +100,7 @@ export const cypressFragmentShader = /* glsl */ `
   varying vec3 vNormal;
   varying vec3 vWorldPosition;
   varying float vHeightRatio;
+  varying float vLobeCrest;
 
   float hash(vec2 p) {
     p = fract(p * vec2(234.34, 435.34));
@@ -146,22 +158,24 @@ export const cypressFragmentShader = /* glsl */ `
     float siennaStreak = smoothstep(0.68, 0.94, strokeNoise(vec2(vUv.x * 36.0, vUv.y * 16.0)));
     col = mix(col, vec3(0.032, 0.014, 0.006), siennaStreak * (0.38 - 0.18 * vHeightRatio));
 
-    // Subtle nocturnal hemisphere bounce + directional cobalt moonlight
+    // Subtle nocturnal hemisphere bounce + directional cobalt moonlight + lobe cavity AO
+    float lobeAO = mix(0.62, 1.18, vLobeCrest);
+    col *= lobeAO;
     float hemiMix = N.y * 0.5 + 0.5;
-    vec3 hemiLight = mix(vec3(0.005, 0.009, 0.028), vec3(0.015, 0.036, 0.102), hemiMix);
+    vec3 hemiLight = mix(vec3(0.005, 0.009, 0.028), vec3(0.016, 0.040, 0.112), hemiMix);
     float moonFace = clamp(dot(N, moonDir) * 0.6 + 0.4, 0.0, 1.0);
-    col += hemiLight * (0.18 + 0.24 * brushCrest);
-    col = mix(col, cobaltHighlight, moonFace * brushCrest * (0.20 + 0.24 * vHeightRatio));
+    col += hemiLight * (0.18 + 0.26 * brushCrest) * lobeAO;
+    col = mix(col, cobaltHighlight, moonFace * brushCrest * (0.22 + 0.26 * vHeightRatio) * (0.65 + 0.35 * vLobeCrest));
 
     // Warm dark-ochre impasto highlights catching outer curling needle tufts
-    float ochreMask = smoothstep(0.68, 0.95, brushCrest) * (0.28 + 0.72 * vHeightRatio) * (0.35 + 0.65 * moonFace);
-    col = mix(col, ochreFlecks, ochreMask * 0.28);
+    float ochreMask = smoothstep(0.66, 0.94, brushCrest) * (0.28 + 0.72 * vHeightRatio) * (0.35 + 0.65 * moonFace) * (0.55 + 0.45 * vLobeCrest);
+    col = mix(col, ochreFlecks, ochreMask * 0.30);
 
     // Subtle cobalt moonlight rim light along outer flame silhouette (never pale ice-blue)
-    float fresnel = pow(max(1.0 - max(dot(N, V), 0.0), 0.0001), 2.85);
-    float rimAccent = smoothstep(0.26, 0.92, fresnel) * (0.32 + 0.68 * vHeightRatio) * (0.45 + 0.55 * moonFace);
-    vec3 moonRimCol = mix(uRimColor * 0.50, vec3(0.052, 0.122, 0.320), 0.55);
-    col += moonRimCol * rimAccent * (0.30 + 0.28 * brushCrest);
+    float fresnel = pow(max(1.0 - max(dot(N, V), 0.0), 0.0001), 2.75);
+    float rimAccent = smoothstep(0.24, 0.90, fresnel) * (0.32 + 0.68 * vHeightRatio) * (0.45 + 0.55 * moonFace);
+    vec3 moonRimCol = mix(uRimColor * 0.54, vec3(0.062, 0.140, 0.360), 0.55);
+    col += moonRimCol * rimAccent * (0.34 + 0.32 * brushCrest);
 
     gl_FragColor = vec4(col, 1.0);
 

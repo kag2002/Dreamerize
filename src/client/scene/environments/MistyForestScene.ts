@@ -331,6 +331,7 @@ export class MistyForestScene implements ISpace {
   private waterfallPlungeFoamMaterial: THREE.ShaderMaterial | null = null;
   private waterfallMistMaterial: THREE.ShaderMaterial | null = null;
   private waterfallMistParticlesMaterial: THREE.ShaderMaterial | null = null;
+  private waterfallRainbowMaterial: THREE.ShaderMaterial | null = null;
   private sunbeamMaterial: THREE.ShaderMaterial | null = null;
   private birdMaterial: THREE.ShaderMaterial | null = null;
   private mistMaterial: THREE.ShaderMaterial | null = null;
@@ -577,6 +578,7 @@ export class MistyForestScene implements ISpace {
     this.buildMountainStream(sunDir, streamBoulders);
     this.buildWaterfall(graniteCliff, sunDir);
     const islandFloraTargets = this.buildRiverIsland(graniteCliff, oakBark);
+    this.buildRiverIslandShrineAndSkiff(stoneMasonry, graniteCliff, timberBeam);
 
     // 6. Procedural Multi-Tier Pine Forest, Nurse Logs, Ferns, Varied Grass Tufts & Wild Forest Blossoms
     const treeRoots = this.buildPineForest(renderer, pineBark, sunDir, islandFloraTargets);
@@ -584,6 +586,7 @@ export class MistyForestScene implements ISpace {
     this.buildForestFerns(renderer, treeRoots, nurseLogs, sunDir, islandFloraTargets);
     this.buildForestGrass(sunDir);
     this.buildForestBlossoms(sunDir, treeRoots, nurseLogs);
+    this.buildForestMushrooms(treeRoots, nurseLogs);
 
     // 7. PBR Rustic Footbridge, Downstream Stone Viewing Bridge, Stepping-Stone & Lantern Trail, Forest Shrine & Watchtower
     this.buildFootbridge(timberBeam, stoneMasonry);
@@ -917,10 +920,10 @@ export class MistyForestScene implements ISpace {
       },
       {
         rFoot: 244,
-        rCrest: 312,
-        yFoot: 24,
-        basePeak: 106,
-        peakAmp: 38,
+        rCrest: 374,
+        yFoot: 18,
+        basePeak: 112,
+        peakAmp: 40,
         snowLine: 58,
         treeLine: 33,
         radialSegs: 160,
@@ -1313,6 +1316,70 @@ export class MistyForestScene implements ISpace {
     sideCascadeMesh.rotation.y = -0.18;
     group.add(sideCascadeMesh);
 
+    // 3d. Lower Rapids Cascade Tier bridging the upper plunge pool (y=24.1m) smoothly down into the stream basin (y=16.2m)
+    const lowerCascadeMesh = new THREE.Mesh(buildCascadeSheet(9.6, 10.6, 2.6), this.waterfallMaterial);
+    lowerCascadeMesh.name = 'LowerWaterfallCascade';
+    lowerCascadeMesh.position.set(wfX, 20.1, wfZ + 3.6);
+    lowerCascadeMesh.rotation.x = -0.26;
+    group.add(lowerCascadeMesh);
+
+    const lowerVeilMesh = new THREE.Mesh(buildCascadeSheet(10.2, 10.8, 2.9), this.waterfallSprayMaterial);
+    lowerVeilMesh.name = 'LowerWaterfallSprayVeil';
+    lowerVeilMesh.position.set(wfX, 20.0, wfZ + 4.05);
+    lowerVeilMesh.rotation.x = -0.26;
+    group.add(lowerVeilMesh);
+
+    // 3e. Grounded Granite Plunge-Pool Rim Boulders + Southern Stream Gorge Exit Rock Dam
+    const rimParts: THREE.BufferGeometry[] = [];
+    const rimSpecs: Array<{ x: number; y: number; z: number; rx: number; ry: number; rz: number; seed: number }> = [
+      // Upper plunge pool rim boulders cradling the drop at y ~ 23.8m
+      { x: wfX - 6.2, y: 23.6, z: wfZ + 3.2, rx: 3.4, ry: 2.2, rz: 2.8, seed: 21.3 },
+      { x: wfX + 6.4, y: 23.5, z: wfZ + 3.4, rx: 3.5, ry: 2.3, rz: 2.9, seed: 24.7 },
+      { x: wfX - 2.6, y: 22.8, z: wfZ + 4.4, rx: 2.1, ry: 1.4, rz: 1.8, seed: 27.1 },
+      { x: wfX + 2.9, y: 22.7, z: wfZ + 4.5, rx: 2.2, ry: 1.5, rz: 1.9, seed: 29.8 },
+      // Lower stream basin rim boulders anchoring the lower rapids at y ~ 16.2m
+      { x: wfX - 6.8, y: 16.4, z: wfZ + 7.2, rx: 3.2, ry: 2.1, rz: 2.8, seed: 31.4 },
+      { x: wfX + 7.0, y: 16.5, z: wfZ + 7.5, rx: 3.3, ry: 2.2, rz: 2.7, seed: 34.2 },
+      // Southern stream exit gorge boulders (z = 138..148m) sealing the downstream horizon edge
+      { x: getStreamCenterX(138.0) - 5.2, y: getMistyForestHeight(getStreamCenterX(138.0) - 5.2, 138.0) + 0.6, z: 138.0, rx: 4.4, ry: 3.2, rz: 3.8, seed: 41.2 },
+      { x: getStreamCenterX(141.0) + 5.4, y: getMistyForestHeight(getStreamCenterX(141.0) + 5.4, 141.0) + 0.7, z: 141.0, rx: 4.6, ry: 3.4, rz: 4.0, seed: 44.5 },
+      { x: getStreamCenterX(145.0) - 1.2, y: getMistyForestHeight(getStreamCenterX(145.0) - 1.2, 145.0) + 0.5, z: 145.0, rx: 5.2, ry: 2.9, rz: 4.2, seed: 47.8 },
+      { x: getStreamCenterX(149.0) + 2.0, y: getMistyForestHeight(getStreamCenterX(149.0) + 2.0, 149.0) + 0.8, z: 149.0, rx: 5.8, ry: 3.6, rz: 4.6, seed: 51.1 }
+    ];
+    for (const rs of rimSpecs) {
+      const bGeo = new THREE.IcosahedronGeometry(1.0, 2);
+      const bPos = bGeo.attributes.position;
+      const bUv = bGeo.attributes.uv;
+      for (let k = 0; k < bPos.count; k++) {
+        let px = bPos.getX(k);
+        let py = bPos.getY(k);
+        let pz = bPos.getZ(k);
+        const ridge = 1.0 - Math.abs(Math.sin(px * 3.1 + rs.seed) * Math.cos(pz * 2.9 - rs.seed));
+        const disp = 0.84 + ridge * 0.26 + Math.sin(py * 4.2 + px * 2.4) * 0.09;
+        px *= disp;
+        py = py * 0.78 + (Math.round(py * 3.0) / 3.0) * 0.22;
+        pz *= disp;
+        bPos.setXYZ(k, px, py, pz);
+        bUv.setXY(k, (px * rs.rx) / 4.2, (py * rs.ry) / 4.2);
+      }
+      bGeo.computeVertexNormals();
+      sPos.set(rs.x, rs.y, rs.z);
+      sQuat.setFromEuler(new THREE.Euler(0.06 * Math.sin(rs.seed), rs.seed * 0.55, 0.05 * Math.cos(rs.seed)));
+      sScale.set(rs.rx, rs.ry, rs.rz);
+      sMat.compose(sPos, sQuat, sScale);
+      rimParts.push(prepareForMerge(bGeo, sMat));
+      bGeo.dispose();
+    }
+    const mergedRim = mergeGeometries(rimParts, false);
+    rimParts.forEach((g) => g.dispose());
+    if (mergedRim) {
+      const rimMesh = new THREE.Mesh(mergedRim, cliffMat);
+      rimMesh.name = 'WaterfallPlungeAndGorgeBoulders';
+      rimMesh.castShadow = true;
+      rimMesh.receiveShadow = true;
+      group.add(rimMesh);
+    }
+
     // 4. Turbulent plunge-pool foam rings, multi-layered mist spray curtains & rising mist particles
     this.waterfallPlungeFoamMaterial = createWaterfallPlungeFoamMaterial({
       mistColor: '#f6eedb'
@@ -1378,6 +1445,49 @@ export class MistyForestScene implements ISpace {
     const mistPts = new THREE.Points(mistPtGeo, this.waterfallMistParticlesMaterial);
     mistPts.name = 'WaterfallMistParticles';
     group.add(mistPts);
+
+    // 4c. Upper Waterfall Crest Mist Halo & Sunlit Plunge-Spray Rainbow Arc for +35m..+60m panoramic drama
+    const crestMistGeo = new THREE.PlaneGeometry(24.0, 9.5);
+    const crestMist = new THREE.Mesh(crestMistGeo, this.waterfallMistMaterial!);
+    crestMist.name = 'WaterfallCrestMist';
+    crestMist.position.set(wfX - 1.5, 48.2, wfZ - 0.8);
+    group.add(crestMist);
+
+    this.waterfallRainbowMaterial = new THREE.ShaderMaterial({
+      uniforms: {
+        uOpacity: { value: 0.24 }
+      },
+      vertexShader: /* glsl */ `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform float uOpacity;
+        varying vec2 vUv;
+        void main() {
+          vec2 p = vec2((vUv.x - 0.5) * 2.0, vUv.y);
+          float r = length(p);
+          float band = smoothstep(0.68, 0.78, r) * (1.0 - smoothstep(0.86, 0.96, r));
+          float t = clamp((r - 0.70) / 0.24, 0.0, 1.0);
+          vec3 col = 0.5 + 0.5 * cos(6.28318 * (t * 0.78 + vec3(0.0, 0.33, 0.67)));
+          float arcFade = smoothstep(0.0, 0.22, p.y) * smoothstep(1.0, 0.72, abs(p.x));
+          gl_FragColor = vec4(col, band * arcFade * uOpacity);
+        }
+      `,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    });
+    const rainbowGeo = new THREE.PlaneGeometry(18.0, 9.5);
+    const rainbowMesh = new THREE.Mesh(rainbowGeo, this.waterfallRainbowMaterial);
+    rainbowMesh.name = 'WaterfallMistRainbow';
+    rainbowMesh.position.set(wfX + 2.4, 21.8, wfZ + 5.8);
+    rainbowMesh.rotation.y = -0.22;
+    group.add(rainbowMesh);
 
     this.scene.add(group);
   }
@@ -1472,6 +1582,225 @@ export class MistyForestScene implements ISpace {
       { x: isl.x - 0.35, y: getMistyForestHeight(isl.x - 0.35, isl.z - 0.6), z: isl.z - 0.6 },
       { x: isl.x + 0.55, y: getMistyForestHeight(isl.x + 0.55, isl.z + 1.4), z: isl.z + 1.4 }
     ];
+  }
+
+  /**
+   * Builds a carved mossy stone River-Lantern Shrine & stacked spirit cairn on the Rocky Island (z = -26)
+   * plus a weathered wooden river skiff moored along the foreground stream bank (z = 4.2)
+   * to give immediate hero storytelling from the spawn camera and top-down views.
+   */
+  private buildRiverIslandShrineAndSkiff(
+    stoneMasonry: PbrTextureSet,
+    graniteCliff: PbrTextureSet,
+    timberBeam: PbrTextureSet
+  ): void {
+    const group = new THREE.Group();
+    group.name = 'RiverIslandShrineAndSkiff';
+
+    const isl = getRiverIslandCenter();
+    const sx = isl.x + 0.18;
+    const sz = isl.z + 0.35;
+    const sy = getMistyForestHeight(sx, sz) - 0.04;
+
+    const stoneParts: THREE.BufferGeometry[] = [];
+    const bronzeParts: THREE.BufferGeometry[] = [];
+    const glowParts: THREE.BufferGeometry[] = [];
+    const woodParts: THREE.BufferGeometry[] = [];
+
+    const pushLocal = (
+      arr: THREE.BufferGeometry[],
+      geo: THREE.BufferGeometry,
+      x: number,
+      y: number,
+      z: number,
+      rx = 0,
+      ry = 0,
+      rz = 0,
+      uvU = 0.4,
+      uvV = 0.4
+    ) => {
+      scaleGeometryUvs(geo, uvU, uvV);
+      if (rx !== 0) geo.rotateX(rx);
+      if (ry !== 0) geo.rotateY(ry);
+      if (rz !== 0) geo.rotateZ(rz);
+      geo.translate(x, y, z);
+      arr.push(prepareForMerge(geo));
+      geo.dispose();
+    };
+
+    // 1. Rocky Island Stone River-Lantern Shrine (visible straight down the stream from spawn)
+    pushLocal(stoneParts, new THREE.CylinderGeometry(0.68, 0.82, 0.28, 8), sx, sy + 0.10, sz);
+    pushLocal(stoneParts, new THREE.CylinderGeometry(0.24, 0.30, 1.15, 8), sx, sy + 0.80, sz);
+    pushLocal(stoneParts, new THREE.CylinderGeometry(0.46, 0.30, 0.22, 6), sx, sy + 1.46, sz);
+    for (let c = 0; c < 4; c++) {
+      const ang = (c / 4) * Math.PI * 2 + Math.PI * 0.25;
+      pushLocal(stoneParts, new THREE.BoxGeometry(0.08, 0.42, 0.08), sx + Math.cos(ang) * 0.24, sy + 1.78, sz + Math.sin(ang) * 0.24);
+    }
+    pushLocal(glowParts, new THREE.BoxGeometry(0.32, 0.36, 0.32), sx, sy + 1.78, sz, 0, 0, 0, 1, 1);
+    pushLocal(bronzeParts, new THREE.ConeGeometry(0.68, 0.36, 6), sx, sy + 2.16, sz);
+    pushLocal(bronzeParts, new THREE.SphereGeometry(0.11, 8, 6), sx, sy + 2.40, sz);
+
+    // Stacked river-stone spirit cairn beside the lantern
+    const cairnX = isl.x - 0.88;
+    const cairnZ = isl.z + 1.10;
+    const cairnY = getMistyForestHeight(cairnX, cairnZ) - 0.05;
+    pushLocal(stoneParts, new THREE.CylinderGeometry(0.36, 0.44, 0.22, 7), cairnX, cairnY + 0.10, cairnZ, 0.04, 0.3, -0.03);
+    pushLocal(stoneParts, new THREE.CylinderGeometry(0.26, 0.32, 0.18, 7), cairnX + 0.02, cairnY + 0.29, cairnZ - 0.01, -0.03, 1.1, 0.04);
+    pushLocal(stoneParts, new THREE.CylinderGeometry(0.16, 0.21, 0.14, 7), cairnX - 0.01, cairnY + 0.44, cairnZ + 0.02, 0.02, 2.0, -0.02);
+
+    const islandLight = new THREE.PointLight('#ffba62', 2.0, 14.0, 1.9);
+    islandLight.position.set(sx, sy + 1.85, sz);
+    group.add(islandLight);
+    this.lanternPointLights.push(islandLight);
+
+    // 2. Moored Rustic Wooden River Skiff & Bank Mooring Post in foreground stream bend (z = 4.2)
+    const boatZ = 4.2;
+    const boatX = getStreamCenterX(boatZ) - 3.35;
+    const boatY = this.getStreamWaterY(boatZ) + 0.06;
+    const boatYaw = 0.34;
+    const boatMat4 = new THREE.Matrix4().compose(
+      new THREE.Vector3(boatX, boatY, boatZ),
+      new THREE.Quaternion().setFromEuler(new THREE.Euler(0.02, boatYaw, -0.03, 'YXZ')),
+      new THREE.Vector3(1, 1, 1)
+    );
+    const pushBoat = (arr: THREE.BufferGeometry[], g: THREE.BufferGeometry, lx: number, ly: number, lz: number, rx = 0, ry = 0, rz = 0) => {
+      if (rx !== 0) g.rotateX(rx);
+      if (ry !== 0) g.rotateY(ry);
+      if (rz !== 0) g.rotateZ(rz);
+      g.translate(lx, ly, lz);
+      arr.push(prepareForMerge(g, boatMat4));
+      g.dispose();
+    };
+
+    // Sculpted planked flat-bottom skiff hull (floor + angled gunwales + bow/stern transoms + thwart seats + oars)
+    pushBoat(woodParts, new THREE.BoxGeometry(1.16, 0.08, 3.15), 0, 0.04, 0);
+    pushBoat(woodParts, new THREE.BoxGeometry(0.09, 0.46, 3.35), -0.62, 0.26, 0, 0, 0, 0.22);
+    pushBoat(woodParts, new THREE.BoxGeometry(0.09, 0.46, 3.35), 0.62, 0.26, 0, 0, 0, -0.22);
+    pushBoat(woodParts, new THREE.BoxGeometry(1.06, 0.44, 0.10), 0, 0.26, -1.62, 0.28, 0, 0);
+    pushBoat(woodParts, new THREE.BoxGeometry(0.76, 0.46, 0.12), 0, 0.28, 1.66, -0.34, 0, 0);
+    // Two wooden thwart benches + resting wooden oar
+    pushBoat(woodParts, new THREE.BoxGeometry(1.18, 0.07, 0.32), 0, 0.36, -0.45);
+    pushBoat(woodParts, new THREE.BoxGeometry(1.12, 0.07, 0.30), 0, 0.36, 0.55);
+    pushBoat(woodParts, new THREE.CylinderGeometry(0.028, 0.032, 2.35, 6), 0.28, 0.44, 0.08, Math.PI * 0.5, 0.08, 0);
+    pushBoat(woodParts, new THREE.BoxGeometry(0.16, 0.03, 0.54), 0.37, 0.44, -1.08, 0, 0.08, 0);
+    // Warm bow lantern on skiff prow
+    pushBoat(bronzeParts, new THREE.CylinderGeometry(0.08, 0.10, 0.24, 6), 0, 0.62, 1.56);
+    pushBoat(glowParts, new THREE.BoxGeometry(0.11, 0.14, 0.11), 0, 0.60, 1.56);
+
+    // Weathered timber mooring post on the mossy western stream bank
+    const postX = boatX - 1.75;
+    const postZ = boatZ + 0.55;
+    const postY = getMistyForestHeight(postX, postZ);
+    pushLocal(woodParts, new THREE.CylinderGeometry(0.11, 0.14, 1.35, 8), postX, postY + 0.45, postZ, 0.06, 0, -0.05);
+
+    // 3. Foreground Spawn Trailhead Wooden Signpost & Mossy Cairn (-1.2, 10.2) framing the eye toward Footbridge & Waterfall
+    const signX = -1.2;
+    const signZ = 10.2;
+    const signY = getMistyForestHeight(signX, signZ);
+    pushLocal(woodParts, new THREE.CylinderGeometry(0.095, 0.125, 2.35, 8), signX, signY + 1.08, signZ, 0.02, 0, -0.03);
+    // Angled directional signboards pointing toward Footbridge/Waterfall & Forest Shrine
+    pushLocal(woodParts, new THREE.BoxGeometry(0.96, 0.24, 0.07), signX + 0.36, signY + 1.88, signZ - 0.04, 0, -0.35, 0.04);
+    pushLocal(woodParts, new THREE.BoxGeometry(0.88, 0.22, 0.07), signX - 0.34, signY + 1.54, signZ + 0.02, 0, 0.42, -0.03);
+    // Small gabled timber weather cap atop signpost
+    pushLocal(woodParts, new THREE.BoxGeometry(0.46, 0.07, 0.34), signX - 0.14, signY + 2.26, signZ, 0, 0, 0.36);
+    pushLocal(woodParts, new THREE.BoxGeometry(0.46, 0.07, 0.34), signX + 0.14, signY + 2.26, signZ, 0, 0, -0.36);
+    // Mossy stone trailhead cairn at signpost base
+    pushLocal(stoneParts, new THREE.CylinderGeometry(0.34, 0.44, 0.24, 7), signX + 0.52, signY + 0.08, signZ + 0.32, 0.02, 0.4, 0);
+    pushLocal(stoneParts, new THREE.CylinderGeometry(0.22, 0.29, 0.18, 7), signX + 0.50, signY + 0.27, signZ + 0.30, -0.03, 1.3, 0.02);
+    pushLocal(stoneParts, new THREE.CylinderGeometry(0.13, 0.18, 0.14, 7), signX + 0.52, signY + 0.42, signZ + 0.31, 0.01, 2.1, -0.02);
+
+    const stoneMat = new THREE.MeshStandardMaterial({
+      map: stoneMasonry.map,
+      normalMap: stoneMasonry.normalMap,
+      normalScale: new THREE.Vector2(1.5, 1.5),
+      roughnessMap: stoneMasonry.roughnessMap,
+      roughness: 1.0,
+      aoMap: stoneMasonry.aoMap
+    });
+    this.applyWorldMossAndDampness(stoneMat, {
+      mossAmount: 0.65,
+      dampYScale: 1.1,
+      wetStreamFactor: 0.85,
+      cacheKey: 'misty-island-shrine-stone-v1'
+    });
+
+    const bronzeMat = new THREE.MeshStandardMaterial({
+      map: graniteCliff.map,
+      color: '#465448',
+      roughness: 0.46,
+      metalness: 0.42
+    });
+
+    const woodMat = new THREE.MeshStandardMaterial({
+      map: timberBeam.map,
+      normalMap: timberBeam.normalMap,
+      normalScale: new THREE.Vector2(1.35, 1.35),
+      roughnessMap: timberBeam.roughnessMap,
+      roughness: 1.0,
+      aoMap: timberBeam.aoMap
+    });
+    this.applyWorldMossAndDampness(woodMat, {
+      mossAmount: 0.32,
+      dampYScale: 1.4,
+      wetStreamFactor: 0.9,
+      cacheKey: 'misty-river-skiff-wood-v1'
+    });
+
+    const glowMat = new THREE.MeshStandardMaterial({
+      color: '#ffe8a8',
+      emissive: new THREE.Color('#ffaa38'),
+      emissiveIntensity: 2.1,
+      roughness: 0.25
+    });
+
+    const attach = (list: THREE.BufferGeometry[], mat: THREE.Material, name: string, shadow = true) => {
+      if (list.length === 0) return;
+      const merged = mergeGeometries(list, false);
+      list.forEach((g) => g.dispose());
+      if (merged) {
+        const mesh = new THREE.Mesh(merged, mat);
+        mesh.name = name;
+        mesh.castShadow = shadow;
+        mesh.receiveShadow = shadow;
+        group.add(mesh);
+      }
+    };
+
+    attach(stoneParts, stoneMat, 'RiverIslandLanternStone');
+    attach(bronzeParts, bronzeMat, 'RiverIslandLanternBronze');
+    attach(woodParts, woodMat, 'MooredRiverSkiffTimber');
+    attach(glowParts, glowMat, 'RiverIslandAndSkiffGlow', false);
+
+    // 4. Warm Golden Lantern Water Glint Pools shimmering beneath the Island Shrine & Moored Skiff (1 draw call)
+    const glintParts: THREE.BufferGeometry[] = [];
+    const glintSpots: Array<[number, number, number]> = [
+      [isl.x + 1.9, this.getStreamWaterY(isl.z + 1.6) + 0.05, isl.z + 1.6],
+      [isl.x - 1.8, this.getStreamWaterY(isl.z - 1.4) + 0.05, isl.z - 1.4],
+      [boatX + 0.9, boatY - 0.01, boatZ + 1.4]
+    ];
+    for (const [gx, gy, gz] of glintSpots) {
+      const disc = new THREE.CircleGeometry(1.75, 16);
+      disc.rotateX(-Math.PI / 2);
+      disc.translate(gx, gy, gz);
+      glintParts.push(prepareForMerge(disc));
+      disc.dispose();
+    }
+    const mergedGlint = mergeGeometries(glintParts, false);
+    glintParts.forEach((g) => g.dispose());
+    if (mergedGlint) {
+      const glintMat = new THREE.MeshBasicMaterial({
+        color: new THREE.Color('#ffbe66'),
+        transparent: true,
+        opacity: 0.22,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+      const glintMesh = new THREE.Mesh(mergedGlint, glintMat);
+      glintMesh.name = 'LanternWaterGlintPools';
+      group.add(glintMesh);
+    }
+
+    this.scene.add(group);
   }
 
   /**
@@ -1616,7 +1945,9 @@ export class MistyForestScene implements ISpace {
     sunDir: THREE.Vector3,
     islandFloraTargets: Array<{ x: number; y: number; z: number }> = []
   ): Array<{ x: number; y: number; z: number }> {
-    const treeCount = 680;
+    const coreTreeCount = 680;
+    const foothillTreeCount = 110;
+    const treeCount = coreTreeCount + foothillTreeCount;
     const boughsPerTree = 22;
 
     const trunkGeo = this.createSculptedPineTrunkAndLimbsGeometry();
@@ -1833,8 +2164,8 @@ export class MistyForestScene implements ISpace {
       }
     });
 
-    for (let i = 0; placed < treeCount && i < treeCount * 3; i++) {
-      const rRatio = Math.pow((i + 14) / (treeCount * 2.1), 0.60);
+    for (let i = 0; placed < coreTreeCount && i < coreTreeCount * 3; i++) {
+      const rRatio = Math.pow((i + 14) / (coreTreeCount * 2.1), 0.60);
       const r = 10.2 + rRatio * 134.0;
       const theta = i * goldenAngle + (pseudoRand(i * 1.3) - 0.5) * 0.16;
       const x = r * Math.cos(theta);
@@ -1866,6 +2197,24 @@ export class MistyForestScene implements ISpace {
       const hScale = 0.80 + pseudoRand(i * 3.1) * 1.10;
       const wScale = 0.86 + pseudoRand(i * 5.7) * 0.42;
       placeSinglePine(x, z, i, hScale, wScale, 0.085);
+    }
+
+    // Outer foothill transition pine belt (r = 144..184m) closing the circular seam between forest & alpine ridges
+    for (let f = 0; placed < treeCount && f < foothillTreeCount * 3; f++) {
+      const seedIdx = 2200 + f;
+      const tRing = pseudoRand(seedIdx * 2.37);
+      const r = 144.0 + tRing * 40.0;
+      const theta = f * goldenAngle + (pseudoRand(seedIdx * 1.71) - 0.5) * 0.22;
+      const x = r * Math.cos(theta);
+      const z = r * Math.sin(theta);
+
+      // Keep waterfall amphitheater & stream corridor clear
+      if (Math.hypot(x - getStreamCenterX(-137.5), z + 138.0) < 28.0) continue;
+      if (Math.abs(x - getStreamCenterX(z)) < 9.5) continue;
+
+      const hScale = 1.05 + pseudoRand(seedIdx * 3.9) * 0.95;
+      const wScale = 0.95 + pseudoRand(seedIdx * 6.1) * 0.42;
+      placeSinglePine(x, z, seedIdx, hScale, wScale, 0.065);
     }
 
     trunkGeo.setAttribute('aTreeData', new THREE.InstancedBufferAttribute(trunkTreeData, 4));
@@ -4076,7 +4425,10 @@ export class MistyForestScene implements ISpace {
       { x: -46.0, z: 52.0, rTop: 1.7, rBot: 4.4, len: 40 },
       { x: 44.0, z: 48.0, rTop: 1.7, rBot: 4.4, len: 40 },
       { x: -42.0, z: -56.0, rTop: 1.8, rBot: 4.6, len: 42 },
-      { x: 2.0, z: 54.0, rTop: 1.5, rBot: 4.0, len: 38 }
+      { x: 2.0, z: 54.0, rTop: 1.5, rBot: 4.0, len: 38 },
+      // Hero focal shafts spotlighting Rocky Island River-Lantern Shrine & Ancient Forest Shrine
+      { x: getRiverIslandCenter().x, z: getRiverIslandCenter().z, rTop: 1.25, rBot: 3.6, len: 38 },
+      { x: -26.0, z: -12.0, rTop: 1.4, rBot: 3.8, len: 38 }
     ];
 
     beamSpecs.forEach((spec, idx) => {
@@ -4100,6 +4452,85 @@ export class MistyForestScene implements ISpace {
     });
 
     this.scene.add(group);
+  }
+
+  /**
+   * Instanced woodland toadstool & bracket-mushroom clusters (1 draw call) nestled along
+   * fallen mossy nurse logs and foreground pine buttress roots for close-up botanical detail.
+   */
+  private buildForestMushrooms(
+    treeRoots: Array<{ x: number; y: number; z: number }>,
+    nurseLogs: Array<{ x: number; y: number; z: number }>
+  ): void {
+    const parts: THREE.BufferGeometry[] = [];
+    const specs = [
+      { ox: 0.0, oz: 0.0, h: 0.22, r: 0.14 },
+      { ox: 0.14, oz: 0.08, h: 0.15, r: 0.10 },
+      { ox: -0.11, oz: 0.11, h: 0.12, r: 0.085 }
+    ];
+    for (const sp of specs) {
+      const stem = new THREE.CylinderGeometry(sp.r * 0.24, sp.r * 0.34, sp.h, 6);
+      stem.translate(sp.ox, sp.h * 0.5, sp.oz);
+      parts.push(prepareForMerge(stem));
+      stem.dispose();
+
+      const cap = new THREE.SphereGeometry(sp.r, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.58);
+      cap.scale(1.0, 0.58, 1.0);
+      cap.translate(sp.ox, sp.h * 0.92, sp.oz);
+      parts.push(prepareForMerge(cap));
+      cap.dispose();
+    }
+    const mergedGeo = mergeGeometries(parts, false)!;
+    parts.forEach((g) => g.dispose());
+
+    const mat = new THREE.MeshStandardMaterial({
+      color: '#f2e0c4',
+      emissive: new THREE.Color('#5a3b18'),
+      emissiveIntensity: 0.18,
+      roughness: 0.62
+    });
+
+    const maxCount = 120;
+    const mesh = new THREE.InstancedMesh(mergedGeo, mat, maxCount);
+    mesh.name = 'InstancedForestMushrooms';
+
+    const dummy = new THREE.Matrix4();
+    const pos = new THREE.Vector3();
+    const quat = new THREE.Quaternion();
+    const scl = new THREE.Vector3();
+    const col = new THREE.Color();
+    const palette = [
+      new THREE.Color('#f4dec0'),
+      new THREE.Color('#e2a264'),
+      new THREE.Color('#d8784a'),
+      new THREE.Color('#e8d6a8')
+    ];
+
+    const anchors = [...nurseLogs, ...treeRoots.filter((r) => Math.hypot(r.x, r.z) < 58)];
+    let placed = 0;
+    for (let i = 0; i < maxCount && anchors.length > 0; i++) {
+      const base = anchors[i % anchors.length];
+      const ang = pseudoRand(i * 5.71 + 1.2) * Math.PI * 2;
+      const dist = 0.55 + pseudoRand(i * 3.19 + 0.7) * 1.65;
+      const mx = base.x + Math.cos(ang) * dist;
+      const mz = base.z + Math.sin(ang) * dist;
+      if (Math.abs(mx - getStreamCenterX(mz)) < 4.5) continue;
+      const my = getMistyForestHeight(mx, mz) - 0.02;
+
+      pos.set(mx, my, mz);
+      quat.setFromEuler(new THREE.Euler(0, pseudoRand(i * 9.31) * Math.PI * 2, (pseudoRand(i * 4.13) - 0.5) * 0.14));
+      const sc = 0.75 + pseudoRand(i * 7.47) * 0.95;
+      scl.set(sc, sc, sc);
+      dummy.compose(pos, quat, scl);
+      mesh.setMatrixAt(placed, dummy);
+      col.copy(palette[placed % palette.length]);
+      mesh.setColorAt(placed, col);
+      placed++;
+    }
+    mesh.count = placed;
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    this.scene.add(mesh);
   }
 
   private createSoaringBirdGeometry(): THREE.BufferGeometry {
@@ -4430,20 +4861,24 @@ export class MistyForestScene implements ISpace {
       return geo;
     };
 
-    const ribbonLow = new THREE.Mesh(buildStreamRibbon(13.5, 0.42, -126, 98), this.streamFogMaterial);
+    const ribbonLow = new THREE.Mesh(buildStreamRibbon(13.5, 0.42, -128, 136), this.streamFogMaterial);
     ribbonLow.name = 'StreamFogRibbon_Low';
     this.scene.add(ribbonLow);
 
-    const ribbonHigh = new THREE.Mesh(buildStreamRibbon(18.5, 1.18, -126, 98), this.streamFogMaterial);
+    const ribbonHigh = new THREE.Mesh(buildStreamRibbon(18.5, 1.18, -128, 136), this.streamFogMaterial);
     ribbonHigh.name = 'StreamFogRibbon_High';
     this.scene.add(ribbonHigh);
 
-    // Ground-hugging clearing mist wisps
+    // Ground-hugging clearing mist wisps + broad terrain-draped valley blankets for top-down volumetric depth
     const clearingWisps = [
       { x: -16.0, z: -6.0, w: 24, d: 22, yOff: 0.72 },
       { x: 16.0, z: -12.0, w: 24, d: 22, yOff: 0.75 },
       { x: -38.0, z: 48.0, w: 28, d: 26, yOff: 0.85 },
-      { x: 38.0, z: 44.0, w: 28, d: 26, yOff: 0.85 }
+      { x: 38.0, z: 44.0, w: 28, d: 26, yOff: 0.85 },
+      { x: getStreamCenterX(-96.0), z: -96.0, w: 54, d: 44, yOff: 1.45 },
+      { x: -38.0, z: -22.0, w: 46, d: 40, yOff: 1.20 },
+      { x: 40.0, z: -24.0, w: 46, d: 40, yOff: 1.25 },
+      { x: 0.0, z: 86.0, w: 58, d: 46, yOff: 1.35 }
     ];
     clearingWisps.forEach((cw, idx) => {
       const geo = new THREE.PlaneGeometry(cw.w, cw.d, 10, 10);
@@ -4597,6 +5032,10 @@ export class MistyForestScene implements ISpace {
       }
       if (this.streamFogMaterial?.uniforms?.uIntensity) {
         this.streamFogMaterial.uniforms.uIntensity.value = this.mistBaseIntensity * (1.0 + this.audioMid * 0.22);
+      }
+      if (this.waterfallRainbowMaterial?.uniforms?.uOpacity) {
+        this.waterfallRainbowMaterial.uniforms.uOpacity.value =
+          w === 'rain' || w === 'storm' ? 0.03 : w === 'mist' || w === 'fog' ? 0.16 : 0.24;
       }
     }
 
@@ -4990,6 +5429,7 @@ export class MistyForestScene implements ISpace {
     this.waterfallPlungeFoamMaterial = null;
     this.waterfallMistMaterial = null;
     this.waterfallMistParticlesMaterial = null;
+    this.waterfallRainbowMaterial = null;
     this.sunbeamMaterial = null;
     this.birdMaterial = null;
     this.mistMaterial = null;

@@ -2435,8 +2435,8 @@ export function createMangroveTreeParts(
   const trunkH = (4.6 + rand() * 3.4) * s;
   const rootTopY = 1.8 * s;
 
-  // FIX CM-02: 10 branching stilt roots (*rễ nơm phân nhánh bậc 2*) + 8 upright breathing pneumatophores (*rễ thở*) in tidal mud (budget-tuned — ref 102!)
-  const rootCount = 10;
+  // FIX CM-02: 7 branching stilt roots (*rễ nơm phân nhánh bậc 2*) + 4 upright breathing pneumatophores (*rễ thở*) in tidal mud (budget-tuned — ref 102!)
+  const rootCount = 7;
   for (let i = 0; i < rootCount; i++) {
     const a = (i / rootCount) * Math.PI * 2 + rand() * 0.28;
     const reach = (1.35 + rand() * 0.95) * s;
@@ -2449,7 +2449,7 @@ export function createMangroveTreeParts(
       new THREE.Vector3(midX, midY, midZ),
       new THREE.Vector3(Math.cos(a) * reach, -0.75 * s, Math.sin(a) * reach)
     ]);
-    barkParts.push(new THREE.TubeGeometry(curve, 4, 0.048 * s, 4, false));
+    barkParts.push(new THREE.TubeGeometry(curve, 3, 0.048 * s, 3, false));
     // Secondary forked prop root branching outward from mid-arch down into mud
     if (i % 2 === 0) {
       const forkAng = a + (rand() > 0.5 ? 0.26 : -0.26);
@@ -2459,21 +2459,21 @@ export function createMangroveTreeParts(
         new THREE.Vector3(Math.cos(forkAng) * forkReach * 0.85, midY * 0.45, Math.sin(forkAng) * forkReach * 0.85),
         new THREE.Vector3(Math.cos(forkAng) * forkReach, -0.75 * s, Math.sin(forkAng) * forkReach)
       ]);
-      barkParts.push(new THREE.TubeGeometry(forkCurve, 3, 0.032 * s, 3, false));
+      barkParts.push(new THREE.TubeGeometry(forkCurve, 2, 0.032 * s, 3, false));
     }
   }
-  // 8 Dense upright breathing pneumatophore spikes (*rễ thở*) emerging from mudflat around base
-  for (let p = 0; p < 8; p++) {
-    const pa = (p / 8) * Math.PI * 2 + rand() * 0.4;
+  // 4 upright breathing pneumatophore spikes (*rễ thở*) emerging from mudflat around base
+  for (let p = 0; p < 4; p++) {
+    const pa = (p / 4) * Math.PI * 2 + rand() * 0.4;
     const pr = (0.75 + rand() * 1.65) * s;
     const ph = (0.28 + rand() * 0.26) * s;
-    const spike = new THREE.CylinderGeometry(0.014 * s, 0.022 * s, ph, 3);
+    const spike = new THREE.CylinderGeometry(0.014 * s, 0.022 * s, ph, 3, 1, true);
     spike.translate(Math.cos(pa) * pr, ph * 0.45 - 0.08 * s, Math.sin(pa) * pr);
     barkParts.push(spike);
   }
 
   // Main trunk + 3 spreading upper limbs
-  const trunk = new THREE.CylinderGeometry(0.11 * s, 0.18 * s, trunkH, 7);
+  const trunk = new THREE.CylinderGeometry(0.11 * s, 0.18 * s, trunkH, 5, 1, true);
   trunk.translate(0, rootTopY * 0.4 + trunkH * 0.5, 0);
   barkParts.push(trunk);
 
@@ -2481,11 +2481,11 @@ export function createMangroveTreeParts(
   for (let b = 0; b < 4; b++) {
     const a = (b / 4) * Math.PI * 2 + rand() * 0.6;
     const rOut = (1.1 + rand() * 0.9) * s;
-    const puff = createSculptedRockGeometry(seed + b * 17, (1.45 + rand() * 0.45) * s, (1.05 + rand() * 0.35) * s, (1.45 + rand() * 0.45) * s, 1);
+    const puff = createSculptedRockGeometry(seed + b * 17, (1.45 + rand() * 0.45) * s, (1.05 + rand() * 0.35) * s, (1.45 + rand() * 0.45) * s, 0);
     puff.translate(Math.cos(a) * rOut, crownY + (rand() - 0.3) * 0.8 * s, Math.sin(a) * rOut);
     leafParts.push(puff);
   }
-  const topCrown = createSculptedRockGeometry(seed + 99, 1.85 * s, 1.25 * s, 1.85 * s, 1);
+  const topCrown = createSculptedRockGeometry(seed + 99, 1.85 * s, 1.25 * s, 1.85 * s, 0);
   topCrown.translate(0, crownY + 0.95 * s, 0);
   leafParts.push(topCrown);
 

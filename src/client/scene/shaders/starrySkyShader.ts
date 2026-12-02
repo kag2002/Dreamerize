@@ -157,15 +157,25 @@ export const starrySkyFragmentShader = /* glsl */ `
 
     // Warm yellow-ochre luminous wind curls & moonlit cyan ribbons (kept below bloom threshold)
     float safeBass = clamp(uBassEnergy, 0.0, 1.5);
-    float goldMask = smoothstep(0.58, 0.88, flow + impasto * 0.34);
-    skyColor = mix(skyColor, uHighlightColor * 0.56, goldMask * (0.48 + safeBass * 0.14));
+    float goldMask = smoothstep(0.56, 0.86, flow + impasto * 0.36);
+    skyColor = mix(skyColor, uHighlightColor * 0.62, goldMask * (0.50 + safeBass * 0.14));
+
+    // Iconic Van Gogh Great Spiral Current arcing across the north hero sky toward the Crescent Moon
+    float northArc = smoothstep(0.15, -0.65, dir.z) * smoothstep(0.05, 0.22, dir.y) * smoothstep(0.82, 0.42, dir.y);
+    float spiralWaveY = 0.29 + 0.12 * sin(dir.x * 3.8 + 0.65) + 0.05 * cos(dir.x * 7.2 - t * 0.6);
+    float currentBand = exp(-pow((dir.y - spiralWaveY) * 6.8, 2.0)) * northArc;
+    float currentStroke = smoothstep(-0.22, 0.86, sin(ribbonPhase * 1.15 + dir.x * 8.0)) * (0.45 + 0.55 * dashEnvelope);
+    vec3 currentTint = mix(vec3(0.24, 0.56, 0.82), vec3(0.86, 0.78, 0.46), smoothstep(0.45, 0.88, flow + currentStroke * 0.25));
+    skyColor = mix(skyColor, currentTint, currentBand * (0.34 + 0.44 * currentStroke));
 
     // Thick impasto oil ridge sheen & dark Prussian groove contrast between brush strokes
-    skyColor += (impasto - 0.38) * 0.14 * mix(uStreamColor * 0.78, uHighlightColor * 0.58, goldMask);
+    float grooveMask = smoothstep(0.30, -0.78, ribbonWave);
+    skyColor = mix(skyColor, vec3(0.005, 0.014, 0.068), grooveMask * 0.28 * uImpastoStrength);
+    skyColor += (impasto - 0.36) * 0.17 * mix(uStreamColor * 0.82, uHighlightColor * 0.64, goldMask);
     // Subtle moonlit horizon lift so distant mountain silhouettes sit against luminous indigo-cobalt air
     float horizonGlow = exp(-abs(dir.y) * 7.5);
-    skyColor += vec3(0.032, 0.072, 0.18) * horizonGlow;
-    skyColor = clamp(skyColor, vec3(0.008), vec3(0.56));
+    skyColor += vec3(0.036, 0.080, 0.20) * horizonGlow;
+    skyColor = clamp(skyColor, vec3(0.008), vec3(0.66));
 
     // 360° Distant Painted Starry Halos & Twinkling Micro-Stars across side/rear/zenith skies
     // Uses 3x3x3 neighbor cell traversal so no star glow is ever clipped at cubic grid boundaries

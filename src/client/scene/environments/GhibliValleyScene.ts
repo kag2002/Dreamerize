@@ -505,6 +505,7 @@ export class GhibliValleyScene implements ISpace {
   private cloverMaterial: THREE.ShaderMaterial | null = null;
   private flowerMaterial: THREE.ShaderMaterial | null = null;
   private clothMaterial: THREE.ShaderMaterial | null = null;
+  private pierFoamMaterial: THREE.ShaderMaterial | null = null;
   private smokeMaterial: THREE.ShaderMaterial | null = null;
   private hillMaterials: THREE.ShaderMaterial[] = [];
   private foliageWindUniforms: Array<{ uTime: { value: number }; uWindSpeed: { value: number } }> = [];
@@ -515,6 +516,8 @@ export class GhibliValleyScene implements ISpace {
 
   private windmillSails: THREE.Group | null = null;
   private windmillAngularVel = 0.85;
+  private lighthouseBeaconRig: THREE.Group | null = null;
+  private lighthouseBeamMat: THREE.MeshBasicMaterial | null = null;
   private seaTrainCurve: THREE.CatmullRomCurve3 | null = null;
   private seaTrainCars: THREE.Group[] = [];
   private trainWindowGlowMat: THREE.MeshStandardMaterial | null = null;
@@ -651,6 +654,7 @@ export class GhibliValleyScene implements ISpace {
     this.boundCamera = camera ?? null;
     this.sceneElapsedTime = 0.0;
     this.windmillAngularVel = 0.85;
+    this.lighthouseBeaconRig = null;
     this.exclusionCircles = [];
     this.exclusionGrid.clear();
     this.exclusionGridIndexedCount = 0;
@@ -810,8 +814,9 @@ export class GhibliValleyScene implements ISpace {
     this.buildCobblestoneWalkway(pbr);
     this.buildCoastalShorelineBoulders(pbr);
 
-    // 6. Stone Seawall, Coastal Viaduct, Western Headland Lighthouse, Stone Arch Footbridge, Telegraph Poles, Sea Train & Sailboats
+    // 6. Stone Seawall, Coastal Viaduct, Timber Pier & Upper Archway, Western Headland Lighthouse, Stone Arch Footbridge, Telegraph Poles, Sea Train & Sailboats
     this.buildSeawallAndViaduct(pbr);
+    this.buildCoastalPierAndUpperMilestone(pbr);
     this.buildHeadlandLighthouseAndOverlook(pbr);
     this.buildHillsideRillAndStoneBridge(pbr, sunDir);
     this.buildTelegraphPolesAndWires(pbr);
@@ -1125,6 +1130,94 @@ export class GhibliValleyScene implements ISpace {
     rearMesh.name = 'DistantGhibliHills';
     rearMesh.position.set(0, 24.0, 0);
     this.scene.add(rearMesh);
+
+    // 2b. Secondary Outer Inland Alpine Ridge Tier enclosing the 760x760 terrain corners from high top-down views
+    const outerHillMat = createGhibliDistantHillMaterial('#3d6a42', '#709e64', '#c8e6ff', sunDir, 6.2, false);
+    this.hillMaterials.push(outerHillMat);
+    const outerHalfSpan = Math.PI * 0.66;
+    const outerGeo = new THREE.CylinderGeometry(364, 430, 114, 200, 22, true, -outerHalfSpan, outerHalfSpan * 2.0);
+    const oPos = outerGeo.attributes.position;
+    const oYRatios = new Float32Array(oPos.count);
+    for (let i = 0; i < oPos.count; i++) {
+      const vx = oPos.getX(i);
+      const vy = oPos.getY(i);
+      const vz = oPos.getZ(i);
+      const ratio = Math.max(0, Math.min(1, (vy + 57) / 114));
+      const theta = Math.atan2(vx, vz);
+      const edgeDist = Math.max(0, 1.0 - Math.abs(theta) / outerHalfSpan);
+      const tEdge = Math.min(1.0, edgeDist / 0.22);
+      const endTaper = tEdge * tEdge * (3.0 - 2.0 * tEdge);
+      oYRatios[i] = ratio * endTaper;
+      const peakA = Math.pow(1.0 - Math.abs(Math.sin(theta * 4.0 + 1.4)), 1.3) * 24.0;
+      const peakB = Math.pow(1.0 - Math.abs(Math.cos(theta * 9.0 - 0.8)), 1.45) * 11.5;
+      const yLocal = -36.0 + (vy + 36.0) * endTaper + (peakA + peakB) * Math.pow(ratio, 0.82) * endTaper;
+      oPos.setY(i, yLocal);
+    }
+    outerGeo.setAttribute('aYRatio', new THREE.BufferAttribute(oYRatios, 1));
+    outerGeo.computeVertexNormals();
+    const outerMesh = new THREE.Mesh(outerGeo, outerHillMat);
+    outerMesh.name = 'DistantGhibliOuterPeaks';
+    outerMesh.position.set(0, 32.0, 0);
+    this.scene.add(outerMesh);
+
+    // 3. Coastal Viaduct Sea-Cliff Tunnel Headlands at x = ±246 so the Sea Train emerges from & enters dramatic cliff tunnels
+    const tunnelCliffGeos: THREE.BufferGeometry[] = [];
+    const tunnelPortalGeos: THREE.BufferGeometry[] = [];
+    const tMat4 = new THREE.Matrix4();
+    const tQuat = new THREE.Quaternion();
+    for (const side of [-1, 1]) {
+      const tx = side * 248.0;
+      const tz = getCoastlineZ(tx) - 7.2;
+      const cragConfigs = [
+        { dx: side * 8.0, dy: 4.5, dz: 0.0, rx: 14.0, ry: 12.5, rz: 13.0, seed: side > 0 ? 11.2 : 21.4 },
+        { dx: side * 14.0, dy: 8.5, dz: 4.5, rx: 16.0, ry: 16.0, rz: 14.5, seed: side > 0 ? 14.8 : 25.1 },
+        { dx: side * 6.5, dy: 2.2, dz: -6.2, rx: 9.5, ry: 7.5, rz: 8.5, seed: side > 0 ? 17.6 : 28.9 }
+      ];
+      for (const cc of cragConfigs) {
+        const cGeo = createSculptedGraniteBoulderGeometry(cc.seed, cc.rx, cc.ry, cc.rz, 2);
+        tQuat.setFromEuler(new THREE.Euler(0, cc.seed * 0.4, 0));
+        tMat4.compose(new THREE.Vector3(tx + cc.dx, GHIBLI_SEA_LEVEL + cc.dy, tz + cc.dz), tQuat, new THREE.Vector3(1, 1, 1));
+        tunnelCliffGeos.push(prepareForMerge(cGeo, tMat4));
+        cGeo.dispose();
+      }
+      // Stone tunnel portal facade framing the viaduct mouth
+      const portalParts: Array<[number, number, number, number, number, number]> = [
+        [2.2, 5.4, 1.3, tx, 2.7, tz - 2.3],
+        [2.2, 5.4, 1.3, tx, 2.7, tz + 2.3],
+        [2.4, 1.5, 6.2, tx, 5.5, tz]
+      ];
+      for (const [w, h, d, px, py, pz] of portalParts) {
+        const g = scaleGeometryUvs(new THREE.BoxGeometry(w, h, d), 1.4, 1.4);
+        g.translate(px, py, pz);
+        tunnelPortalGeos.push(prepareForMerge(g));
+        g.dispose();
+      }
+    }
+    const mergedTunnelCliffs = mergeGeometries(tunnelCliffGeos, false);
+    tunnelCliffGeos.forEach((g) => g.dispose());
+    if (mergedTunnelCliffs) {
+      const m = new THREE.Mesh(mergedTunnelCliffs, seaStackMat);
+      m.name = 'ViaductTunnelHeadlands';
+      this.scene.add(m);
+    }
+    const mergedPortals = mergeGeometries(tunnelPortalGeos, false);
+    tunnelPortalGeos.forEach((g) => g.dispose());
+    if (mergedPortals) {
+      const portalMat = applyWorldSpaceWeathering(
+        new THREE.MeshStandardMaterial({
+          map: pbr.stoneMasonry.map,
+          normalMap: pbr.stoneMasonry.normalMap,
+          normalScale: new THREE.Vector2(1.4, 1.4),
+          roughnessMap: pbr.stoneMasonry.roughnessMap,
+          roughness: 1.0,
+          aoMap: pbr.stoneMasonry.aoMap
+        }),
+        { macroScale: 0.22, mossHeight: GHIBLI_SEA_LEVEL + 2.0, mossColor: '#365826', dampRoughness: 0.26, dirtTint: '#3d362c' }
+      );
+      const m = new THREE.Mesh(mergedPortals, portalMat);
+      m.name = 'ViaductTunnelPortals';
+      this.scene.add(m);
+    }
   }
 
   private buildOceanWater(sunDir: THREE.Vector3): void {
@@ -1801,6 +1894,406 @@ export class GhibliValleyScene implements ISpace {
   }
 
   /**
+   * Builds a weathered Coastal Timber Pier & Boathouse Jetty extending into the turquoise cove (x = 24)
+   * plus a Hillside Stone Milestone Archway terminating the upper cobblestone road cleanly at z = 96.
+   */
+  private buildCoastalPierAndUpperMilestone(pbr: PbrSceneAssets): void {
+    const group = new THREE.Group();
+    group.name = 'CoastalPierAndUpperMilestone';
+
+    const woodParts: THREE.BufferGeometry[] = [];
+    const stoneParts: THREE.BufferGeometry[] = [];
+    const ironParts: THREE.BufferGeometry[] = [];
+    const glowParts: THREE.BufferGeometry[] = [];
+
+    const pushBox = (
+      arr: THREE.BufferGeometry[],
+      w: number,
+      h: number,
+      d: number,
+      x: number,
+      y: number,
+      z: number,
+      ry = 0,
+      rx = 0,
+      rz = 0
+    ) => {
+      const g = new THREE.BoxGeometry(w, h, d);
+      scaleGeometryUvs(g, Math.max(0.3, Math.max(w, d) * 0.4), Math.max(0.25, h * 0.4));
+      if (rx !== 0) g.rotateX(rx);
+      if (ry !== 0) g.rotateY(ry);
+      if (rz !== 0) g.rotateZ(rz);
+      g.translate(x, y, z);
+      arr.push(prepareForMerge(g));
+      g.dispose();
+    };
+
+    const pushCyl = (
+      arr: THREE.BufferGeometry[],
+      rTop: number,
+      rBot: number,
+      h: number,
+      segs: number,
+      x: number,
+      y: number,
+      z: number,
+      rx = 0,
+      ry = 0,
+      rz = 0
+    ) => {
+      const g = new THREE.CylinderGeometry(rTop, rBot, h, segs);
+      if (rx !== 0) g.rotateX(rx);
+      if (ry !== 0) g.rotateY(ry);
+      if (rz !== 0) g.rotateZ(rz);
+      g.translate(x, y, z);
+      arr.push(prepareForMerge(g));
+      g.dispose();
+    };
+
+    // 1. Coastal Timber Pier extending north from the seawall at x = 24.0
+    const pierX = 24.0;
+    const pierStartZ = getCoastlineZ(pierX) + 0.6;
+    const pierLen = 13.8;
+    const pierW = 3.4;
+    const pierDeckY = GHIBLI_SEA_LEVEL + 1.05;
+    const pierEndZ = pierStartZ - pierLen;
+
+    // Stone abutment steps connecting seawall promenade down to the timber pier
+    const shoreY = getGhibliValleyHeight(pierX, pierStartZ + 1.2);
+    pushBox(stoneParts, pierW + 0.7, Math.max(1.2, shoreY - (GHIBLI_SEA_LEVEL - 1.2)), 2.2, pierX, (shoreY + GHIBLI_SEA_LEVEL - 1.2) * 0.5, pierStartZ + 0.5);
+
+    // Timber stringers, weathered deck planks & pilings
+    pushBox(woodParts, 0.22, 0.24, pierLen, pierX - pierW * 0.42, pierDeckY - 0.16, (pierStartZ + pierEndZ) * 0.5);
+    pushBox(woodParts, 0.22, 0.24, pierLen, pierX + pierW * 0.42, pierDeckY - 0.16, (pierStartZ + pierEndZ) * 0.5);
+    const plankCount = 26;
+    for (let p = 0; p < plankCount; p++) {
+      const pz = pierStartZ - (p + 0.5) * (pierLen / plankCount);
+      pushBox(woodParts, pierW, 0.09, 0.44, pierX, pierDeckY, pz);
+    }
+    for (let b = 0; b <= 4; b++) {
+      const bz = pierStartZ - 1.2 - b * 3.0;
+      for (const side of [-1, 1]) {
+        const px = pierX + side * (pierW * 0.46);
+        const isEndPost = b === 4;
+        const postH = isEndPost ? 3.55 : 2.95;
+        pushCyl(woodParts, 0.14, 0.16, postH, 8, px, pierDeckY - 0.55 + (isEndPost ? 0.35 : 0.0), bz);
+        // Iron mooring ring / bollard cap
+        pushCyl(ironParts, 0.16, 0.16, 0.08, 8, px, pierDeckY + (isEndPost ? 1.56 : 0.94), bz);
+      }
+    }
+
+    // Hanging warm harbor lantern on the outer east pier post + wooden fish crates & barrel
+    const lanX = pierX + pierW * 0.46;
+    const lanZ = pierEndZ + 0.6;
+    pushBox(ironParts, 0.07, 0.07, 0.68, lanX, pierDeckY + 2.38, lanZ - 0.25);
+    pushCyl(woodParts, 0.13, 0.15, 2.55, 8, lanX, pierDeckY + 1.15, lanZ);
+    pushBox(ironParts, 0.30, 0.08, 0.30, lanX, pierDeckY + 2.24, lanZ - 0.54);
+    pushBox(glowParts, 0.20, 0.26, 0.20, lanX, pierDeckY + 2.06, lanZ - 0.54);
+    pushBox(woodParts, 0.72, 0.52, 0.54, pierX - 0.95, pierDeckY + 0.30, pierEndZ + 2.4, 0.18);
+    pushBox(woodParts, 0.56, 0.44, 0.48, pierX - 0.85, pierDeckY + 0.78, pierEndZ + 2.32, -0.24);
+    pushCyl(woodParts, 0.30, 0.28, 0.74, 10, pierX - 1.12, pierDeckY + 0.41, pierEndZ + 1.55);
+
+    // Moored wooden coastal skiff gently floating beside the west side of the pier
+    const skX = pierX - pierW * 0.5 - 1.45;
+    const skZ = pierEndZ + 3.4;
+    const skY = GHIBLI_SEA_LEVEL + 0.10;
+    pushBox(woodParts, 1.18, 0.08, 3.3, skX, skY, skZ, 0.12);
+    pushBox(woodParts, 0.09, 0.44, 3.45, skX - 0.62, skY + 0.22, skZ, 0.12, 0, 0.22);
+    pushBox(woodParts, 0.09, 0.44, 3.45, skX + 0.62, skY + 0.22, skZ, 0.12, 0, -0.22);
+    pushBox(woodParts, 1.10, 0.42, 0.10, skX, skY + 0.22, skZ - 1.65, 0.12, 0.25, 0);
+    pushBox(woodParts, 0.88, 0.44, 0.10, skX, skY + 0.22, skZ + 1.65, 0.12, -0.28, 0);
+    pushBox(woodParts, 1.14, 0.07, 0.30, skX, skY + 0.32, skZ, 0.12);
+
+    // 2. Upper Hillside Road Stone Milestone Archway cleanly terminating the cobblestone road at z = 96.0
+    const archZ = 96.0;
+    const archX = getGhibliRoadCenterX(archZ);
+    const archY = getGhibliValleyHeight(archX, archZ);
+    this.exclusionCircles.push({ x: archX, z: archZ, r: 4.5 });
+    for (const side of [-1, 1]) {
+      const px = archX + side * 2.45;
+      pushBox(stoneParts, 0.92, 0.45, 0.92, px, archY + 0.16, archZ);
+      pushBox(stoneParts, 0.68, 3.25, 0.68, px, archY + 1.95, archZ);
+      pushBox(stoneParts, 0.84, 0.24, 0.84, px, archY + 3.68, archZ);
+    }
+    pushBox(woodParts, 6.2, 0.34, 0.42, archX, archY + 3.96, archZ);
+    pushBox(woodParts, 5.4, 0.22, 0.26, archX, archY + 3.32, archZ);
+    // Warm hanging trail lantern under the stone archway
+    pushBox(ironParts, 0.05, 0.46, 0.05, archX, archY + 3.04, archZ);
+    pushBox(glowParts, 0.24, 0.30, 0.24, archX, archY + 2.74, archZ);
+    // Carved roadside stone milestone beside the archway
+    const msX = archX + 3.55;
+    const msY = getGhibliValleyHeight(msX, archZ - 1.6);
+    pushBox(stoneParts, 0.46, 1.18, 0.32, msX, msY + 0.54, archZ - 1.6, -0.28);
+
+    const stoneMat = applyWorldSpaceWeathering(
+      new THREE.MeshStandardMaterial({
+        map: pbr.stoneMasonry.map,
+        normalMap: pbr.stoneMasonry.normalMap,
+        normalScale: new THREE.Vector2(1.45, 1.45),
+        roughnessMap: pbr.stoneMasonry.roughnessMap,
+        roughness: 1.0,
+        aoMap: pbr.stoneMasonry.aoMap
+      }),
+      { macroScale: 0.24, mossHeight: GHIBLI_SEA_LEVEL + 1.4, mossColor: '#365826', dampRoughness: 0.28, dirtTint: '#3d362c' }
+    );
+    const woodMat = applyWorldSpaceWeathering(
+      new THREE.MeshStandardMaterial({
+        map: pbr.timberWood.map,
+        normalMap: pbr.timberWood.normalMap,
+        normalScale: new THREE.Vector2(1.25, 1.25),
+        roughnessMap: pbr.timberWood.roughnessMap,
+        roughness: 1.0,
+        aoMap: pbr.timberWood.aoMap
+      }),
+      { macroScale: 0.28, mossHeight: GHIBLI_SEA_LEVEL + 0.9, mossColor: '#3a5926', dampRoughness: 0.34, dirtTint: '#3a2a1d' }
+    );
+    const ironMat = new THREE.MeshStandardMaterial({ color: '#2b343e', roughness: 0.46, metalness: 0.58 });
+    const glowMat = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffe6a0') });
+
+    const attach = (list: THREE.BufferGeometry[], mat: THREE.Material, name: string, shadow = true) => {
+      if (list.length === 0) return;
+      const merged = mergeGeometries(list, false);
+      list.forEach((g) => g.dispose());
+      if (merged) {
+        const m = new THREE.Mesh(merged, mat);
+        m.name = name;
+        m.castShadow = shadow;
+        m.receiveShadow = shadow;
+        group.add(m);
+      }
+    };
+
+    attach(stoneParts, stoneMat, 'PierAndMilestoneStone');
+    attach(woodParts, woodMat, 'PierAndMilestoneTimber');
+    attach(ironParts, ironMat, 'PierAndMilestoneIron');
+    attach(glowParts, glowMat, 'PierAndMilestoneLanternGlow', false);
+
+    // 3. Animated Harbor Pier & Moored Skiff Wave Foam Collar (1 draw call)
+    this.pierFoamMaterial = new THREE.ShaderMaterial({
+      uniforms: {
+        uTime: { value: 0.0 },
+      },
+      vertexShader: /* glsl */ `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform float uTime;
+        varying vec2 vUv;
+        void main() {
+          vec2 p = (vUv - 0.5) * 2.0;
+          float d = length(p);
+          float ring1 = sin(d * 18.0 - uTime * 2.6 + p.x * 3.0) * 0.5 + 0.5;
+          float ring2 = cos(d * 11.0 - uTime * 1.9 - p.y * 4.0) * 0.5 + 0.5;
+          float edgeMask = smoothstep(1.0, 0.42, d) * smoothstep(0.14, 0.36, d);
+          float foam = smoothstep(0.45, 0.88, ring1 * 0.62 + ring2 * 0.38) * edgeMask;
+          gl_FragColor = vec4(0.95, 0.99, 1.0, foam * 0.52);
+        }
+      `,
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const foamGeo = new THREE.PlaneGeometry(9.2, pierLen + 4.0);
+    foamGeo.rotateX(-Math.PI / 2);
+    const foamMesh = new THREE.Mesh(foamGeo, this.pierFoamMaterial);
+    foamMesh.name = 'CoastalPierWaveFoam';
+    foamMesh.position.set(pierX - 0.7, GHIBLI_SEA_LEVEL + 0.06, (pierStartZ + pierEndZ) * 0.5);
+    group.add(foamMesh);
+
+    // 4. Festive Miyazaki Bunting Pennant Garlands across the Coastal Pier & Bakery Terrace (1 draw call)
+    const pennantParts: THREE.BufferGeometry[] = [];
+    const pennantColors = [
+      new THREE.Color('#d9483b'),
+      new THREE.Color('#f4c852'),
+      new THREE.Color('#3b98a8'),
+      new THREE.Color('#f9f2e2'),
+      new THREE.Color('#e67b54'),
+    ];
+    const addPennantRun = (ax: number, ay: number, az: number, bx: number, by: number, bz: number, sag: number, flags: number) => {
+      for (let i = 0; i < flags; i++) {
+        const t = (i + 0.5) / flags;
+        const fx = ax + (bx - ax) * t;
+        const fz = az + (bz - az) * t;
+        const fy = ay + (by - ay) * t - Math.sin(t * Math.PI) * sag;
+        const yaw = -Math.atan2(bz - az, bx - ax);
+        const tri = new THREE.BufferGeometry();
+        const verts = new Float32Array([
+          -0.22, 0.0, 0.0,
+           0.22, 0.0, 0.0,
+           0.0, -0.44, 0.04,
+        ]);
+        const col = pennantColors[i % pennantColors.length];
+        const cols = new Float32Array([
+          col.r, col.g, col.b,
+          col.r, col.g, col.b,
+          col.r * 0.88, col.g * 0.88, col.b * 0.88,
+        ]);
+        tri.setAttribute('position', new THREE.BufferAttribute(verts, 3));
+        tri.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+        tri.computeVertexNormals();
+        const m = new THREE.Matrix4().compose(
+          new THREE.Vector3(fx, fy, fz),
+          new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yaw, 0)),
+          new THREE.Vector3(1, 1, 1),
+        );
+        pennantParts.push(prepareForMerge(tri, m, true));
+        tri.dispose();
+      }
+    };
+    // Pier gateway bunting + seaside promenade café terrace bunting
+    addPennantRun(pierX - pierW * 0.46, pierDeckY + 2.25, pierStartZ - 1.2, pierX + pierW * 0.46, pierDeckY + 2.25, pierStartZ - 1.2, 0.45, 7);
+    addPennantRun(pierX - pierW * 0.46, pierDeckY + 2.25, pierEndZ + 0.6, pierX + pierW * 0.46, pierDeckY + 2.25, pierEndZ + 0.6, 0.42, 7);
+    const bakY = getGhibliValleyHeight(9.0, -8.0);
+    addPennantRun(3.2, bakY + 4.2, -5.5, 11.8, bakY + 4.6, -12.5, 0.85, 13);
+    addPennantRun(-6.5, getGhibliValleyHeight(-6.5, -16.0) + 4.0, -16.0, 4.5, getGhibliValleyHeight(4.5, -18.0) + 4.1, -18.0, 0.92, 13);
+
+    const mergedPennants = mergeGeometries(pennantParts, false);
+    pennantParts.forEach((g) => g.dispose());
+    if (mergedPennants) {
+      const pennantMat = new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        roughness: 0.72,
+        side: THREE.DoubleSide,
+      });
+      const pennantMesh = new THREE.Mesh(mergedPennants, pennantMat);
+      pennantMesh.name = 'GhibliVillagePennantGarlands';
+      group.add(pennantMesh);
+    }
+
+    // 5. Blooming Coastal Hydrangea Shrubs framing Headland Lighthouse, Seaside Promenade & Upper Archway (1 draw call)
+    const bushParts: THREE.BufferGeometry[] = [];
+    const puffOffsets: Array<[number, number, number, number]> = [
+      [0.0, 0.34, 0.0, 0.44],
+      [0.34, 0.26, 0.20, 0.34],
+      [-0.32, 0.28, 0.16, 0.35],
+      [0.10, 0.28, -0.32, 0.34],
+      [-0.18, 0.46, -0.14, 0.30],
+    ];
+    for (const [ox, oy, oz, rad] of puffOffsets) {
+      const g = new THREE.IcosahedronGeometry(rad, 1);
+      g.translate(ox, oy, oz);
+      bushParts.push(prepareForMerge(g));
+      g.dispose();
+    }
+    const hydrangeaGeo = mergeGeometries(bushParts, false)!;
+    bushParts.forEach((g) => g.dispose());
+
+    const hydrangeaMat = new THREE.MeshStandardMaterial({
+      color: '#ffffff',
+      roughness: 0.76,
+    });
+    const hydrangeaSpecs: Array<[number, number, number]> = [];
+    const hRand = mulberry32(4177);
+    const hClusters: Array<{ cx: number; cz: number; rMin: number; rMax: number; count: number }> = [
+      { cx: -62.0, cz: -26.0, rMin: 5.8, rMax: 11.5, count: 24 }, // Headland Lighthouse bastion
+      { cx: 12.0, cz: -10.5, rMin: 5.5, rMax: 12.0, count: 22 },  // Windmill Bakery terrace
+      { cx: archX, cz: archZ, rMin: 3.4, rMax: 10.5, count: 20 }, // Upper hillside stone archway
+      { cx: 24.0, cz: pierStartZ + 3.2, rMin: 2.5, rMax: 8.5, count: 14 }, // Pier head & promenade
+      { cx: -7.5, cz: getCoastlineZ(-7.5) + 3.5, rMin: 1.8, rMax: 6.5, count: 10 }, // Seaside bench
+    ];
+    for (const cl of hClusters) {
+      for (let i = 0; i < cl.count; i++) {
+        const ang = (i / cl.count) * Math.PI * 2 + (hRand() - 0.5) * 0.5;
+        const rad = cl.rMin + hRand() * (cl.rMax - cl.rMin);
+        const hx = cl.cx + Math.cos(ang) * rad;
+        const hz = cl.cz + Math.sin(ang) * rad;
+        const hy = getGhibliValleyHeight(hx, hz);
+        if (hy < GHIBLI_SEA_LEVEL + 0.65) continue;
+        hydrangeaSpecs.push([hx, hz, 0.72 + hRand() * 0.68]);
+      }
+    }
+    const hydrangeaInst = new THREE.InstancedMesh(hydrangeaGeo, hydrangeaMat, Math.max(1, hydrangeaSpecs.length));
+    hydrangeaInst.name = 'CoastalOverlookHydrangeas';
+    const hPalette = [
+      new THREE.Color('#6aa8e8'), // Miyazaki coastal azure hydrangea
+      new THREE.Color('#8e9cf0'), // Periwinkle blue
+      new THREE.Color('#f2b6cc'), // Blossom rose pink
+      new THREE.Color('#f7f4e8'), // Sunlit cream hydrangea
+    ];
+    const hDummy = new THREE.Matrix4();
+    const hPos = new THREE.Vector3();
+    const hQuat = new THREE.Quaternion();
+    const hScale = new THREE.Vector3();
+    hydrangeaSpecs.forEach(([hx, hz, hs], idx) => {
+      hPos.set(hx, getGhibliValleyHeight(hx, hz) - 0.05, hz);
+      hQuat.setFromEuler(new THREE.Euler(0, idx * 1.9, 0));
+      hScale.set(hs, hs * 0.85, hs);
+      hDummy.compose(hPos, hQuat, hScale);
+      hydrangeaInst.setMatrixAt(idx, hDummy);
+      hydrangeaInst.setColorAt(idx, hPalette[idx % hPalette.length]);
+    });
+    hydrangeaInst.count = hydrangeaSpecs.length;
+    hydrangeaInst.instanceMatrix.needsUpdate = true;
+    if (hydrangeaInst.instanceColor) hydrangeaInst.instanceColor.needsUpdate = true;
+    group.add(hydrangeaInst);
+
+    // 6. Sculpted Mediterranean Coastal Cypress Trees punctuating Lighthouse, Bakery Ridge & Upper Archway (1 draw call)
+    const cypParts: THREE.BufferGeometry[] = [];
+    const cypTrunk = new THREE.CylinderGeometry(0.12, 0.22, 1.6, 6);
+    cypTrunk.translate(0, 0.7, 0);
+    cypParts.push(prepareForMerge(cypTrunk));
+    cypTrunk.dispose();
+    const cypTiers: Array<[number, number, number, number]> = [
+      [0.85, 0.42, 3.2, 2.6],
+      [0.72, 0.28, 3.0, 4.9],
+      [0.48, 0.06, 2.6, 7.1],
+    ];
+    for (const [rBot, rTop, h, cy] of cypTiers) {
+      const tier = new THREE.ConeGeometry(rBot, h, 8);
+      tier.scale(1.0, 1.0, rTop > 0.1 ? 0.94 : 1.0);
+      tier.translate(0, cy, 0);
+      cypParts.push(prepareForMerge(tier));
+      tier.dispose();
+    }
+    const cypGeo = mergeGeometries(cypParts, false)!;
+    cypParts.forEach((g) => g.dispose());
+    const cypMat = new THREE.MeshStandardMaterial({
+      color: '#2c5432',
+      roughness: 0.84,
+    });
+    const cypressSpots: Array<[number, number, number]> = [
+      // Framing Headland Lighthouse & Keeper's Garden (clear of stone steps & pergola)
+      [-54.5, -16.5, 1.05], [-50.5, -15.0, 1.20], [-69.5, -22.5, 1.15], [-66.0, -17.5, 0.95],
+      [-46.5, -19.0, 1.10], [-43.0, -15.5, 0.98],
+      // Framing Windmill Bakery & Coastal Promenade Ridge
+      [18.5, -13.5, 1.18], [21.0, -11.0, 0.96], [-18.5, -19.0, 1.12], [-21.5, -16.5, 1.02],
+      [34.0, -18.0, 1.22], [37.5, -15.5, 1.04],
+      // Lining the Upper Cobblestone Road & Milestone Archway (z = 60..102)
+      [getGhibliRoadCenterX(62) - 5.2, 62, 1.15], [getGhibliRoadCenterX(62) + 5.4, 62, 1.08],
+      [getGhibliRoadCenterX(74) - 5.5, 74, 1.22], [getGhibliRoadCenterX(74) + 5.2, 74, 1.12],
+      [getGhibliRoadCenterX(86) - 5.4, 86, 1.18], [getGhibliRoadCenterX(86) + 5.6, 86, 1.24],
+      [archX - 5.4, archZ + 1.5, 1.32], [archX + 5.6, archZ + 1.5, 1.28],
+      [archX - 8.2, archZ + 4.8, 1.16], [archX + 8.4, archZ + 4.2, 1.18],
+      // East & West Bell-Tower focal silhouettes
+      [66.0, -18.5, 1.15], [74.0, -19.0, 1.08], [-80.0, -16.5, 1.14], [-88.0, -17.0, 1.06],
+    ];
+    const cypInst = new THREE.InstancedMesh(cypGeo, cypMat, cypressSpots.length);
+    cypInst.name = 'CoastalHillsideCypresses';
+    const cypPalette = [
+      new THREE.Color('#284e2e'),
+      new THREE.Color('#346038'),
+      new THREE.Color('#23462a'),
+    ];
+    cypressSpots.forEach(([cx, cz, cs], idx) => {
+      hPos.set(cx, getGhibliValleyHeight(cx, cz) - 0.15, cz);
+      hQuat.setFromEuler(new THREE.Euler(0, idx * 1.4, 0));
+      hScale.set(cs, cs * (0.95 + (idx % 3) * 0.12), cs);
+      hDummy.compose(hPos, hQuat, hScale);
+      cypInst.setMatrixAt(idx, hDummy);
+      cypInst.setColorAt(idx, cypPalette[idx % cypPalette.length]);
+    });
+    cypInst.instanceMatrix.needsUpdate = true;
+    if (cypInst.instanceColor) cypInst.instanceColor.needsUpdate = true;
+    group.add(cypInst);
+
+    this.scene.add(group);
+  }
+
+  /**
    * Builds the Western Headland Lighthouse & Cliff Overlook at (x = -62, z = -26)
    * with stone bastion terrace, tapered masonry tower, iron gallery rail, glazed lantern room,
    * crimson cupola dome, and warm rotating-style Fresnel beacon light.
@@ -1950,6 +2443,24 @@ export class GhibliValleyScene implements ISpace {
       pushG(stoneGeos, new THREE.BoxGeometry(1.18, 0.28, 1.65), sx, sy, sz, 0, -0.35, 0);
     }
 
+    // Lighthouse Keeper's Stone Garden Terrace Wall & Sheltered Timber Pergola Bench (0 extra draw calls)
+    const gardenY = getGhibliValleyHeight(lx + 4.8, lz + 5.2) - baseY;
+    pushG(stoneGeos, new THREE.BoxGeometry(4.4, 0.72, 0.42), 4.6, gardenY + 0.32, 6.8, 0, -0.22, 0);
+    pushG(stoneGeos, new THREE.BoxGeometry(0.42, 0.72, 3.2), 2.5, gardenY + 0.32, 5.4, 0, -0.22, 0);
+    // Keeper's timber pergola posts, crossbeams & garden bench overlooking the bay
+    for (const px of [3.4, 5.8]) {
+      for (const pz of [4.2, 6.1]) {
+        pushG(woodGeos, new THREE.BoxGeometry(0.14, 2.45, 0.14), px, gardenY + 1.22, pz);
+      }
+    }
+    pushG(woodGeos, new THREE.BoxGeometry(2.85, 0.14, 0.16), 4.6, gardenY + 2.45, 4.2);
+    pushG(woodGeos, new THREE.BoxGeometry(2.85, 0.14, 0.16), 4.6, gardenY + 2.45, 6.1);
+    for (let b = 0; b < 5; b++) {
+      pushG(woodGeos, new THREE.BoxGeometry(0.10, 0.10, 2.35), 3.4 + b * 0.6, gardenY + 2.56, 5.15);
+    }
+    pushG(woodGeos, new THREE.BoxGeometry(1.85, 0.10, 0.48), 4.6, gardenY + 0.48, 5.3);
+    pushG(woodGeos, new THREE.BoxGeometry(1.85, 0.38, 0.08), 4.6, gardenY + 0.74, 5.52);
+
     // 2. Tapered Stone Masonry Lighthouse Tower
     pushG(stoneGeos, scaleGeometryUvs(new THREE.CylinderGeometry(2.35, 2.55, 1.45, 20), 2.8, 0.8), 0, 1.10, 0);
     pushG(stoneGeos, scaleGeometryUvs(new THREE.CylinderGeometry(1.42, 2.22, 9.8, 20, 4), 2.6, 2.6), 0, 6.65, 0);
@@ -2071,6 +2582,30 @@ export class GhibliValleyScene implements ISpace {
     const beaconLight = new THREE.PointLight('#ffe494', 2.4, 28.0);
     beaconLight.position.set(lx, baseY + galY + 1.5, lz);
     lhGroup.add(beaconLight);
+
+    // Gently rotating dual-cone volumetric Fresnel beacon sweep visible across the bay
+    const beaconRig = new THREE.Group();
+    beaconRig.name = 'LighthouseBeaconSweepRig';
+    beaconRig.position.set(lx, baseY + galY + 1.48, lz);
+    const coneMat = new THREE.MeshBasicMaterial({
+      color: new THREE.Color('#fff0b5'),
+      transparent: true,
+      opacity: 0.08,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    });
+    this.lighthouseBeamMat = coneMat;
+    for (const dirSign of [-1, 1]) {
+      const coneGeo = new THREE.ConeGeometry(4.4, 34.0, 18, 1, true);
+      coneGeo.translate(0, -17.0, 0);
+      coneGeo.rotateZ(dirSign * Math.PI * 0.5);
+      const coneMesh = new THREE.Mesh(coneGeo, coneMat);
+      coneMesh.name = dirSign > 0 ? 'LighthouseBeaconBeam_A' : 'LighthouseBeaconBeam_B';
+      beaconRig.add(coneMesh);
+    }
+    this.lighthouseBeaconRig = beaconRig;
+    lhGroup.add(beaconRig);
 
     this.scene.add(lhGroup);
   }
@@ -3024,7 +3559,11 @@ export class GhibliValleyScene implements ISpace {
     const boatSpecs = [
       { x: -34.0, z: -60.0, rotY: 0.48, scale: 1.22, phase: 0.4, speed: 0.22, radius: 3.4 },
       { x: 6.0, z: -72.0, rotY: -0.32, scale: 1.32, phase: 2.1, speed: 0.18, radius: 4.2 },
-      { x: 42.0, z: -58.0, rotY: -0.68, scale: 1.18, phase: 4.0, speed: 0.25, radius: 3.1 }
+      { x: 42.0, z: -58.0, rotY: -0.68, scale: 1.18, phase: 4.0, speed: 0.25, radius: 3.1 },
+      // Mid-distance western cove sloop & distant bay ketches for atmospheric maritime depth
+      { x: -78.0, z: -80.0, rotY: 0.84, scale: 1.16, phase: 1.3, speed: 0.20, radius: 3.8 },
+      { x: -18.0, z: -128.0, rotY: -0.52, scale: 1.48, phase: 3.2, speed: 0.15, radius: 4.8 },
+      { x: 68.0, z: -142.0, rotY: 0.62, scale: 1.54, phase: 5.1, speed: 0.14, radius: 5.0 }
     ];
 
     const fleetGroup = new THREE.Group();
@@ -4749,7 +5288,40 @@ export class GhibliValleyScene implements ISpace {
       [-108, -2, 1.16],
       [112, 10, 1.20],
       [106, 40, 1.26],
-      [-114, 40, 1.20]
+      [-114, 40, 1.20],
+      // Upper hillside woodland groves (z = 66..126m) & coastal headland flanks for rich top-down canopy hierarchy
+      [-86, 72, 1.28],
+      [-52, 92, 1.32],
+      [-22, 108, 1.30],
+      [14, 114, 1.34],
+      [48, 104, 1.28],
+      [78, 86, 1.30],
+      [104, 66, 1.26],
+      [-108, 64, 1.24],
+      [-74, 106, 1.32],
+      [-40, 118, 1.35],
+      [-6, 124, 1.38],
+      [32, 120, 1.34],
+      [66, 110, 1.32],
+      [94, 92, 1.28],
+      [122, 30, 1.24],
+      [126, 54, 1.26],
+      [-124, 22, 1.22],
+      [-126, 48, 1.26],
+      [-94, -14, 1.18],
+      [-118, -12, 1.16],
+      [84, -12, 1.18],
+      [118, -10, 1.20],
+      [-14, 96, 1.25],
+      [14, 98, 1.26],
+      [-64, 44, 1.22],
+      [62, 28, 1.20],
+      [-48, 72, 1.26],
+      [42, 82, 1.28],
+      [-24, 86, 1.24],
+      [26, 66, 1.22],
+      [-82, 26, 1.20],
+      [86, 32, 1.22]
     ];
 
     // Sculpted gnarled multi-limb skeletal trunk with root buttresses & interior forked branches (shared geometry)
@@ -5774,6 +6346,7 @@ export class GhibliValleyScene implements ISpace {
     if (this.cloverMaterial) this.cloverMaterial.uniforms.uTime.value = safeElapsed;
     if (this.flowerMaterial) this.flowerMaterial.uniforms.uTime.value = safeElapsed;
     if (this.clothMaterial) this.clothMaterial.uniforms.uTime.value = safeElapsed;
+    if (this.pierFoamMaterial) this.pierFoamMaterial.uniforms.uTime.value = safeElapsed;
     if (this.smokeMaterial) this.smokeMaterial.uniforms.uTime.value = safeElapsed;
     for (const hMat of this.hillMaterials) {
       hMat.uniforms.uTime.value = safeElapsed;
@@ -5792,6 +6365,9 @@ export class GhibliValleyScene implements ISpace {
         this.audioMid * 0.25;
       this.windmillAngularVel += (targetVel - this.windmillAngularVel) * Math.min(1, safeDelta * 3.5);
       this.windmillSails.rotation.z -= safeDelta * this.windmillAngularVel;
+    }
+    if (this.lighthouseBeaconRig) {
+      this.lighthouseBeaconRig.rotation.y += safeDelta * 0.42;
     }
 
     this.updateSeaTrain(this.sceneElapsedTime, safeDelta);
@@ -5904,6 +6480,12 @@ export class GhibliValleyScene implements ISpace {
     }
 
     this.weatherParticles?.setMode(nextWeather);
+    if (this.lighthouseBeamMat) {
+      const isNight = nextHour < 4.5 || nextHour >= 19.5;
+      const isDuskOrDawn = (nextHour >= 4.5 && nextHour < 8.5) || (nextHour >= 15.5 && nextHour < 19.5);
+      const baseOp = isNight ? 0.28 : isDuskOrDawn ? 0.16 : 0.07;
+      this.lighthouseBeamMat.opacity = nextWeather === 'rain' ? baseOp * 0.72 : baseOp;
+    }
 
     if (this.directionalLight) {
       this.directionalLight.position.copy(this.currentSunDir).multiplyScalar(88);
@@ -6322,6 +6904,7 @@ export class GhibliValleyScene implements ISpace {
     this.cloverMaterial = null;
     this.flowerMaterial = null;
     this.clothMaterial = null;
+    this.pierFoamMaterial = null;
     this.smokeMaterial = null;
     this.trainWindowGlowMat = null;
     this.trainSmokeMesh = null;
@@ -6331,6 +6914,8 @@ export class GhibliValleyScene implements ISpace {
     this.foliageWindUniforms = [];
 
     this.windmillSails = null;
+    this.lighthouseBeaconRig = null;
+    this.lighthouseBeamMat = null;
     this.seaTrainCurve = null;
     this.seaTrainCars = [];
     this.sailboats = [];

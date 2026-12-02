@@ -608,6 +608,57 @@ function buildHoangSaArchipelagoGroup(
   steleRoof.translate(steleX, crownY + 3.60, steleZ);
   roofParts.add(steleRoof);
 
+  // Round 1 Focal Upgrade: Hoàng Sa Harbor Stone Breakwater, Mooring Pier, Patrol Vessel, Maritime Radome & Coastal Bàng Vuông Trees
+  const pierX0 = cx + 27.0;
+  const pierZ = cz + 10.5;
+  graniteParts.box(19.5, 2.6, 4.6, pierX0 + 9.2, VIETNAM_WATER_LEVEL - 0.15, pierZ);
+  stoneParts.box(18.6, 0.28, 3.9, pierX0 + 9.2, VIETNAM_WATER_LEVEL + 1.24, pierZ);
+  // Harbor breakwater stone armor & glowing navigation beacon at pier head
+  for (let i = 0; i < 6; i++) {
+    const bx = pierX0 + 2.5 + i * 3.1;
+    graniteParts.cone(1.15, 1.45, 4, bx, VIETNAM_WATER_LEVEL + 0.35, pierZ - 2.95, { ry: i * 0.6 });
+    if (i % 2 === 0) {
+      bronzeParts.cyl(0.16, 0.20, 0.55, 5, bx, VIETNAM_WATER_LEVEL + 1.55, pierZ + 1.55);
+    }
+  }
+  const beaconX = pierX0 + 18.2;
+  whiteParts.cyl(0.34, 0.48, 4.4, 6, beaconX, VIETNAM_WATER_LEVEL + 3.55, pierZ);
+  crimsonParts.cyl(0.38, 0.42, 0.75, 6, beaconX, VIETNAM_WATER_LEVEL + 4.15, pierZ);
+  glowParts.sphere(0.34, 6, 4, beaconX, VIETNAM_WATER_LEVEL + 5.95, pierZ);
+  // Moored Vietnamese Coast Guard Patrol Vessel (*Tàu Cảnh Sát Biển*) beside pier
+  const pvX = pierX0 + 11.0;
+  const pvZ = pierZ + 6.4;
+  whiteParts.box(13.5, 1.85, 3.4, pvX, VIETNAM_WATER_LEVEL + 0.72, pvZ);
+  whiteParts.cone(1.95, 3.6, 4, pvX + 8.3, VIETNAM_WATER_LEVEL + 0.85, pvZ, { rz: -Math.PI * 0.5, ry: Math.PI * 0.25 });
+  crimsonParts.box(13.6, 0.28, 3.48, pvX, VIETNAM_WATER_LEVEL + 0.18, pvZ);
+  whiteParts.box(4.8, 2.25, 2.6, pvX - 0.8, VIETNAM_WATER_LEVEL + 2.65, pvZ);
+  voidParts.box(4.9, 0.68, 2.68, pvX - 0.8, VIETNAM_WATER_LEVEL + 3.05, pvZ);
+  whiteParts.cyl(0.08, 0.12, 4.2, 5, pvX - 1.2, VIETNAM_WATER_LEVEL + 5.65, pvZ);
+  goldParts.box(1.8, 0.12, 0.12, pvX - 1.2, VIETNAM_WATER_LEVEL + 6.85, pvZ);
+
+  // Maritime Radar Dome & Communications Outpost on NE headland (cx + 15, cz - 14)
+  const radX = cx + 15.0;
+  const radZ = cz - 14.0;
+  buildings.push({ x: radX, z: radZ, r: 5.5 });
+  graniteParts.cyl(3.2, 3.8, 1.4, 8, radX, crownY + 0.4, radZ);
+  whiteParts.cyl(2.2, 2.4, 3.6, 8, radX, crownY + 2.85, radZ);
+  whiteParts.sphere(2.55, 10, 7, radX, crownY + 6.45, radZ);
+  crimsonParts.cyl(2.45, 2.45, 0.28, 8, radX, crownY + 4.55, radZ);
+
+  // 6 Coastal Bàng Vuông & Phong Ba Island Trees framing central plateau
+  for (const [tx, tz, sc] of [
+    [cx - 14.5, cz - 7.5, 1.05],
+    [cx - 11.5, cz + 11.5, 0.95],
+    [cx + 4.5, cz - 13.5, 1.1],
+    [cx + 18.5, cz + 2.5, 1.0],
+    [cx - 2.5, cz + 15.5, 0.92],
+    [cx + 11.0, cz + 16.5, 1.0]
+  ] as Array<[number, number, number]>) {
+    barkParts.cyl(0.24 * sc, 0.38 * sc, 3.8 * sc, 5, tx, crownY + 1.8 * sc, tz);
+    turfJade.sphere(2.35 * sc, 7, 5, tx, crownY + 4.35 * sc, tz, [1.25, 0.72, 1.25]);
+    turfJade.sphere(1.65 * sc, 6, 4, tx + 1.1 * sc, crownY + 3.85 * sc, tz - 0.6 * sc, [1.15, 0.65, 1.15]);
+  }
+
   // 1F. Solar Panel Array powering the island station at (1066, 166)
   const spX = 1066.5;
   const spZ = 166.0;
@@ -1814,6 +1865,34 @@ function buildTruongSaAndDK1Complex(
     }
   }
 
+  // Round 3 Seam & Focal Upgrade: Trường Sa Harbor Breakwater & Finger Piers (deep -2.6m seabed seal) + DK1 Supply Tender & Rescue Crane
+  const tsPierX = tsX + 36.0;
+  const tsPierZ = tsZ + 22.0;
+  // Deep seabed-anchored breakwater mole + finger pier sealing island coastal seam
+  graniteParts.box(24.0, 4.2, 5.2, tsPierX, VIETNAM_WATER_LEVEL - 0.65, tsPierZ);
+  stoneParts.box(23.0, 0.30, 4.4, tsPierX, VIETNAM_WATER_LEVEL + 1.52, tsPierZ);
+  graniteParts.box(4.6, 4.0, 14.0, tsPierX + 10.2, VIETNAM_WATER_LEVEL - 0.65, tsPierZ - 8.2);
+  // Harbor entrance red/green navigation beacons
+  whiteParts.cyl(0.32, 0.44, 4.6, 6, tsPierX + 11.4, VIETNAM_WATER_LEVEL + 3.7, tsPierZ - 14.2);
+  crimsonParts.cyl(0.36, 0.40, 0.72, 6, tsPierX + 11.4, VIETNAM_WATER_LEVEL + 4.3, tsPierZ - 14.2);
+  glowParts.sphere(0.32, 6, 4, tsPierX + 11.4, VIETNAM_WATER_LEVEL + 6.15, tsPierZ - 14.2);
+  whiteParts.cyl(0.32, 0.44, 4.6, 6, tsPierX + 11.4, VIETNAM_WATER_LEVEL + 3.7, tsPierZ + 1.8);
+  turfJade.cyl(0.36, 0.40, 0.72, 6, tsPierX + 11.4, VIETNAM_WATER_LEVEL + 4.3, tsPierZ + 1.8);
+  glowParts.sphere(0.32, 6, 4, tsPierX + 11.4, VIETNAM_WATER_LEVEL + 6.15, tsPierZ + 1.8);
+  // DK1-14 Offshore Rescue Davit Crane & Supply Tender Vessel moored beside the steel jacket legs
+  const craneBaseX = 1041.2;
+  const craneBaseZ = 576.8;
+  dk1Gold.cyl(0.28, 0.34, 4.2, 6, craneBaseX, 13.4, craneBaseZ);
+  dk1Gold.strut(new THREE.Vector3(craneBaseX, 15.2, craneBaseZ), new THREE.Vector3(craneBaseX - 5.2, 18.6, craneBaseZ - 3.6), 0.14, 0.20, 4);
+  crimsonParts.box(2.4, 0.85, 1.35, craneBaseX - 4.8, 13.2, craneBaseZ - 3.2);
+  // Moored Naval Logistics Tender beside DK1 platform
+  const tendX = 1031.0;
+  const tendZ = 588.0;
+  whiteParts.box(14.5, 2.0, 3.8, tendX, VIETNAM_WATER_LEVEL + 0.75, tendZ, { ry: 0.42 });
+  crimsonParts.box(14.6, 0.30, 3.88, tendX, VIETNAM_WATER_LEVEL + 0.16, tendZ, { ry: 0.42 });
+  whiteParts.box(4.6, 2.4, 2.8, tendX - 1.2, VIETNAM_WATER_LEVEL + 2.75, tendZ - 0.8, { ry: 0.42 });
+  voidParts.box(4.7, 0.65, 2.88, tendX - 1.2, VIETNAM_WATER_LEVEL + 3.25, tendZ - 0.8, { ry: 0.42 });
+
   commitPartsMesh(group, reefMarble, 'TruongSaCoralReefAndStatues', ctx.materials.whiteMarble ?? ctx.materials.whitePlaster, false, true, 3.2);
   commitPartsMesh(group, sandParts, 'TruongSaCoralSandIsland', ctx.materials.ochreSand ?? ctx.materials.yellowOchrePlaster, false, true, 3.0);
   commitPartsMesh(group, turfJade, 'TruongSaGreenIslandAndSolar', ctx.materials.jadeRoof ?? ctx.materials.darkRoof, false, true, 2.6);
@@ -2240,6 +2319,54 @@ function buildSaigonModernSkylineComplex(
   }
   appendSleekYacht(marbleMullions, voidParts, woodParts, goldAccents, 585.5, riverWaterY, 294.2, 0.08, 11.2);
   appendSleekYacht(marbleMullions, voidParts, woodParts, goldAccents, 586.0, riverWaterY, 305.8, -0.10, 10.4);
+
+  // Round 1 Focal Upgrade: Bitexco-Inspired Lotus-Bud Flanking Tower (`SaigonLotusSkyTower` at (529, 336), ~62m tall)
+  // with iconic cantilevered circular sky-helipad disc at +46m & Saigon Riverfront Wave-Canopy Pergolas
+  const bxX = 529.0;
+  const bxZ = 336.0;
+  const bxBaseY = Math.max(1.35, ctx.getHeight(bxX, bxZ));
+  granitePlazas.box(22.0, 4.4, 22.0, bxX, bxBaseY - 1.9, bxZ);
+  silverBlueGlass.box(17.5, 5.2, 17.5, bxX, bxBaseY + 2.8, bxZ);
+  marbleMullions.box(18.2, 0.34, 18.2, bxX, bxBaseY + 5.45, bxZ);
+  // 5-tier tapering lotus-bud elliptical glass tower rising to +62m
+  const bxTiers: Array<[number, number, number, number]> = [
+    [5.6, 14.5, 7.6, 5.8],
+    [20.1, 14.0, 7.0, 5.3],
+    [34.1, 13.5, 6.2, 4.7],
+    [47.6, 11.0, 5.1, 3.9],
+    [58.6, 4.2, 3.4, 2.6]
+  ];
+  for (const [y0, h, rx, rz] of bxTiers) {
+    const tierGlass = new THREE.CylinderGeometry(rx * 0.92, rx, h, 8);
+    tierGlass.scale(1.0, 1.0, rz / rx);
+    tierGlass.translate(bxX, bxBaseY + y0 + h * 0.5, bxZ);
+    silverBlueGlass.add(tierGlass);
+    const tierRing = new THREE.CylinderGeometry(rx * 0.96, rx * 0.96, 0.28, 8);
+    tierRing.scale(1.0, 1.0, rz / rx);
+    tierRing.translate(bxX, bxBaseY + y0 + h, bxZ);
+    marbleMullions.add(tierRing);
+  }
+  // Iconic cantilevered circular sky-helipad extending East toward Sông Sài Gòn at +46m
+  const heliY = bxBaseY + 46.2;
+  granitePlazas.cyl(4.8, 4.5, 0.46, 10, bxX + 7.2, heliY, bxZ);
+  marbleMullions.box(5.6, 0.62, 2.8, bxX + 3.4, heliY - 0.12, bxZ);
+  marbleMullions.strut(new THREE.Vector3(bxX + 3.2, heliY - 4.4, bxZ - 1.2), new THREE.Vector3(bxX + 7.8, heliY - 0.2, bxZ - 0.8), 0.16, 0.22, 4);
+  marbleMullions.strut(new THREE.Vector3(bxX + 3.2, heliY - 4.4, bxZ + 1.2), new THREE.Vector3(bxX + 7.8, heliY - 0.2, bxZ + 0.8), 0.16, 0.22, 4);
+  spireBeaconGlow.cyl(4.92, 4.92, 0.16, 10, bxX + 7.2, heliY + 0.24, bxZ);
+  goldAccents.box(2.4, 0.08, 0.38, bxX + 7.2, heliY + 0.26, bxZ);
+  goldAccents.box(0.38, 0.08, 2.8, bxX + 6.1, heliY + 0.26, bxZ);
+  goldAccents.box(0.38, 0.08, 2.8, bxX + 8.3, heliY + 0.26, bxZ);
+  spireBeaconGlow.cyl(0.14, 0.28, 6.5, 5, bxX, bxBaseY + 65.8, bxZ);
+
+  // 3 Sculptural Riverfront Wave-Canopy Pergolas along Vinhomes / Saigon River Promenade
+  for (const pz of [284.0, 319.5, 333.0]) {
+    marbleMullions.box(3.8, 0.22, 7.6, 576.2, parkY + 3.65, pz, { rz: 0.12 });
+    silverBlueGlass.box(3.4, 0.10, 7.2, 576.2, parkY + 3.80, pz, { rz: 0.12 });
+    warmGlow.box(0.14, 0.12, 7.0, 577.4, parkY + 3.48, pz);
+    for (const dz of [-3.1, 3.1]) {
+      marbleMullions.cyl(0.14, 0.18, 3.55, 5, 574.8, parkY + 1.85, pz + dz);
+    }
+  }
 
   // ==========================================================================
   // 3C. CẦU BA SON (THỦ THIÊM 2) & CÔNG VIÊN BẾN BẠCH ĐẰNG ((580, 345))
@@ -3454,12 +3581,45 @@ function buildTayNinhSacredComplex(
   goldParts.sphere(0.65, 6, 5, bqr2X, bqr2Y + 2.8, bqr2Z);
   goldParts.cone(0.35, 1.5, 6, bqr2X, bqr2Y + 3.9, bqr2Z);
 
+  // Round 3 Focal Upgrade: Tòa Thánh Cao Đài Grand Entrance Gate (*Cổng Chánh Môn*) & Processional Lotus Lantern Colonnade
+  const [gmX, , gmZ] = cdWorld(0, 0, -34.5);
+  graniteParts.box(16.8, 1.8, 5.4, gmX, plainY - 0.4, gmZ, { ry: cdYaw });
+  for (const side of [-1, 1]) {
+    const [ptX, , ptZ] = cdWorld(side * 5.2, 0, -34.5);
+    ochreParts.box(3.6, 8.2, 3.6, ptX, plainY + 4.4, ptZ, { ry: cdYaw });
+    pinkBrickParts.box(3.85, 0.45, 3.85, ptX, plainY + 4.8, ptZ, { ry: cdYaw });
+    pinkBrickParts.box(3.85, 0.45, 3.85, ptX, plainY + 8.3, ptZ, { ry: cdYaw });
+    roofParts.cone(2.95, 2.4, 4, ptX, plainY + 9.75, ptZ, { ry: cdYaw + Math.PI * 0.25 });
+    goldParts.sphere(0.32, 6, 4, ptX, plainY + 11.1, ptZ);
+  }
+  // Central arched gate bridge & radiant golden Thiên Nhãn emblem over Cổng Chánh Môn
+  ochreParts.box(7.2, 2.6, 2.8, gmX, plainY + 6.9, gmZ, { ry: cdYaw });
+  pinkBrickParts.box(7.6, 0.36, 3.1, gmX, plainY + 8.35, gmZ, { ry: cdYaw });
+  roofParts.box(8.2, 0.55, 3.4, gmX, plainY + 8.8, gmZ, { ry: cdYaw });
+  goldParts.cyl(0.82, 0.82, 0.22, 8, gmX, plainY + 7.1, gmZ, { rx: Math.PI * 0.5, ry: cdYaw });
+  glowParts.sphere(0.42, 6, 4, gmX, plainY + 7.1, gmZ);
+  // 8 Paired Processional Lotus Lantern Posts flanking the avenue from Cổng Chánh Môn to Tòa Thánh
+  for (let lp = 0; lp < 4; lp++) {
+    const lz = -30.0 + lp * 4.2;
+    for (const side of [-1, 1]) {
+      const [lx, , lzw] = cdWorld(side * 6.8, 0, lz);
+      graniteParts.box(0.75, 0.55, 0.75, lx, plainY + 0.28, lzw, { ry: cdYaw });
+      ochreParts.cyl(0.14, 0.18, 2.65, 6, lx, plainY + 1.85, lzw);
+      goldParts.cone(0.32, 0.28, 6, lx, plainY + 3.25, lzw);
+      glowParts.sphere(0.24, 6, 4, lx, plainY + 3.55, lzw);
+    }
+  }
+
   // Ornamental sala / bodhi trees along outer sacred grounds (>= 6.5m clear of all buildings)
   const sacredTrees: Array<[number, number]> = [
     [-482.0, 692.0],
     [-486.0, 722.0],
     [-524.0, 728.0],
-    [-550.0, 706.0]
+    [-550.0, 706.0],
+    [-496.0, 678.0],
+    [-512.0, 674.0],
+    [-542.0, 686.0],
+    [-536.0, 718.0]
   ];
   for (let i = 0; i < sacredTrees.length; i++) {
     const [tx, tz] = sacredTrees[i];

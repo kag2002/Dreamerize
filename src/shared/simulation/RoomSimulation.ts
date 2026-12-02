@@ -1,6 +1,6 @@
 import { PIXEL_CHARACTERS } from '../data/pixelCharacters';
 import { detectComboKeyword, detectQuickVoteTag } from '../i18n/roomI18n';
-import { applySpiritInteraction } from './interactionLogic';
+import { applySpiritInteraction, InteractionExecutionContext } from './interactionLogic';
 import {
   ACCESSORY_OPTIONS,
   AccessoryState,
@@ -134,15 +134,15 @@ export function computeStudySlot(
   index: number,
   hub: [number, number, number],
   nowMs: number,
+  out: [number, number, number] = [0, 0, 0],
 ): [number, number, number] {
   const angle = index * 2.39996;
   const radius = index === 0 ? 0 : STUDY_SLOT_SPACING * Math.sqrt(index);
   const bob = Math.sin(nowMs * 0.0011 + index * 1.7) * 0.22;
-  return [
-    hub[0] + Math.cos(angle) * radius,
-    hub[1] + bob + (index % 2 === 0 ? 0 : 0.35),
-    hub[2] + Math.sin(angle) * radius,
-  ];
+  out[0] = hub[0] + Math.cos(angle) * radius;
+  out[1] = hub[1] + bob + (index % 2 === 0 ? 0 : 0.35);
+  out[2] = hub[2] + Math.sin(angle) * radius;
+  return out;
 }
 
 /** Aura power for the whole study crowd: grows with every extra studier (Super Saiyan style). */
@@ -180,7 +180,16 @@ export class RoomSimulation {
   private readonly spatialGrid = new Map<number, SpiritPlayerState[]>();
   private readonly tmpNewlyInfected: Array<{ player: SpiritPlayerState; emoteId: EmoteId }> = [];
   private readonly tmpComboPlayerIds = new Set<string>();
-  private pendingEvents: RoomEvent[] = [];
+  private readonly tmpStudiers: SpiritPlayerState[] = [];
+  private readonly tmpStudySlot: [number, number, number] = [0, 0, 0];
+  private readonly pendingEvents: RoomEvent[] = [];
+  private readonly interactionCtx: InteractionExecutionContext = {
+    players: this.players,
+    knockbackVel: this.knockbackVel,
+    pendingEvents: this.pendingEvents,
+    bumpVibe: (delta) => this.bumpVibe(delta),
+    sendEmote: (pid, emoteId, magnified, ts) => this.sendEmote(pid, emoteId, magnified, ts),
+  };
 
   private pruneExpiredInPlace<T extends { expiresAt: number }>(items: T[], nowMs: number): void {
     const len = items.length;
@@ -377,16 +386,23 @@ export class RoomSimulation {
     this.studyHub = null;
   }
 
-  public getStudiers(): SpiritPlayerState[] {
-    const list: SpiritPlayerState[] = [];
+  private fillStudiers(out: SpiritPlayerState[]): SpiritPlayerState[] {
+    out.length = 0;
     for (const p of this.players.values()) {
-      if (p.studying) list.push(p);
+      if (p.studying) out.push(p);
     }
-    list.sort(
-      (a, b) =>
-        (a.studyingSince ?? 0) - (b.studyingSince ?? 0) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
-    );
-    return list;
+    if (out.length > 1) {
+      out.sort(
+        (a, b) =>
+          (a.studyingSince ?? 0) - (b.studyingSince ?? 0) ||
+          (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+      );
+    }
+    return out;
+  }
+
+  public getStudiers(): SpiritPlayerState[] {
+    return this.fillStudiers([]);
   }
 
   public setStudying(id: string, studying: boolean, nowMs?: number): void {
@@ -437,7 +453,7 @@ export class RoomSimulation {
 
   private stepStudy(dtSec: number, nowMs: number): void {
     if (!this.studyHub) return;
-    const studiers = this.getStudiers();
+    const studiers = this.fillStudiers(this.tmpStudiers);
     if (studiers.length === 0) {
       this.studyHub = null;
       return;
@@ -445,13 +461,15 @@ export class RoomSimulation {
     const k = dtSec > 0 ? 1 - Math.exp(-STUDY_RISE_RATE * dtSec) : 1;
     for (let i = 0; i < studiers.length; i++) {
       const p = studiers[i];
-      const slot = computeStudySlot(i, this.studyHub, nowMs);
+      const slot = computeStudySlot(i, this.studyHub, nowMs, this.tmpStudySlot);
       p.pos[0] += (slot[0] - p.pos[0]) * k;
       p.pos[1] += (slot[1] - p.pos[1]) * k;
       p.pos[2] += (slot[2] - p.pos[2]) * k;
-      p.vel = [0, 0];
+      p.vel[0] = 0;
+      p.vel[1] = 0;
       if (nowMs >= p.actionUntil) p.animState = 'idle';
     }
+    studiers.length = 0;
   }
 
   public triggerAction(id: string, nowMs?: number): void {
@@ -465,13 +483,7 @@ export class RoomSimulation {
 
   public triggerInteraction(id: string, interactionId: InteractionId, nowMs?: number): void {
     const now = this.resolveNow(nowMs);
-    applySpiritInteraction(id, interactionId, now, {
-      players: this.players,
-      knockbackVel: this.knockbackVel,
-      pendingEvents: this.pendingEvents,
-      bumpVibe: (delta) => this.bumpVibe(delta),
-      sendEmote: (pid, emoteId, magnified, ts) => this.sendEmote(pid, emoteId, magnified, ts),
-    });
+    applySpiritInteraction(id, interactionId, now, this.interactionCtx);
   }
 
   public changeCharacter(id: string, charId: CharacterId): void {

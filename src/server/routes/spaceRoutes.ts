@@ -32,13 +32,18 @@ function createSlidingWindowRateLimit(
     const now = Date.now();
     let bucket = buckets.get(key);
     if (!bucket || now >= bucket.resetAt) {
-      bucket = { count: 1, resetAt: now + windowMs };
-      buckets.set(key, bucket);
-      if (buckets.size > 1000) {
+      if (buckets.size >= 1000) {
         for (const [k, b] of buckets) {
           if (now >= b.resetAt) buckets.delete(k);
         }
+        while (buckets.size >= 1000) {
+          const oldestKey = buckets.keys().next().value;
+          if (oldestKey === undefined) break;
+          buckets.delete(oldestKey);
+        }
       }
+      bucket = { count: 1, resetAt: now + windowMs };
+      buckets.set(key, bucket);
       next();
       return;
     }
@@ -178,8 +183,18 @@ router.get('/assets/:filename', async (req: Request, res: Response): Promise<voi
     return;
   }
 
+  let sendTarget = resolvedPath;
   try {
-    await fs.promises.access(resolvedPath, fs.constants.R_OK);
+    const [realRoot, realAsset] = await Promise.all([
+      fs.promises.realpath(ASSETS_UPLOAD_DIR),
+      fs.promises.realpath(resolvedPath),
+    ]);
+    if (!realAsset.startsWith(realRoot + path.sep)) {
+      res.status(400).json({ error: 'BadRequest', message: 'Invalid asset path' });
+      return;
+    }
+    await fs.promises.access(realAsset, fs.constants.R_OK);
+    sendTarget = realAsset;
   } catch {
     res.status(404).json({
       error: 'NotFound',
@@ -193,7 +208,7 @@ router.get('/assets/:filename', async (req: Request, res: Response): Promise<voi
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
   res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
-  res.sendFile(resolvedPath);
+  res.sendFile(sendTarget);
 });
 
 // GET /api/spaces (Public, optional auth)

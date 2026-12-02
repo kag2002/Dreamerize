@@ -149,6 +149,27 @@ const BUILT_IN_SPACE_LIST: WorldCatalogEntry[] = [
       const { LanternNightScene } = await import('../environments/LanternNightScene');
       return new LanternNightScene();
     }
+  },
+  {
+    id: 'space-wind-chime-sanctuary',
+    slug: 'wind-chime-sanctuary',
+    aliases: ['wind-chime-sanctuary', 'space-wind-chime-sanctuary', 'vuon-chuong-gio'],
+    keywordMatches: ['wind-chime', 'chime', 'chuong-gio'],
+    name: 'Vườn Chuông Gió Thanh Tịnh',
+    viewerTitle: 'Vườn Chuông Gió Thanh Tịnh',
+    viewerSubtitle: '3000m×3000m Đại Quần Thể • Chùa Cổ · Công Viên · Rừng Tre · Hoa Anh Đào',
+    gallerySubtitle: 'Wind Chime Sanctuary • 5 Phân Khu Văn Hóa & 3 Kiểu Chuông Gió',
+    description:
+      'Quần thể vườn chuông gió thanh tịnh rộng lớn (đủ sức chứa 100.000+ người) quy tụ 5 phân khu độc đáo: Quảng trường Chuông Gió Furin Nhật Bản, Chùa Cổ Ngũ Tầng với chuông đồng Rồng, Rừng Tre suối sen với chuông ống tre & bồ câu trắng, Vườn Hoa Anh Đào rợp bóng và Công Viên Đại Cảnh.',
+    accentColor: '#f472b6',
+    gradient: 'linear-gradient(135deg, #065f46 0%, #0ea5e9 52%, #f472b6 130%)',
+    tags: ['5 Phân Khu (3000m)', '3 Kiểu Chuông Gió', '100K+ Khách Tham Quan'],
+    tabLabel: 'Chuông Gió',
+    tabTestId: 'switch-space-wind-chime',
+    loadFactory: async () => {
+      const { WindChimeSanctuaryScene } = await import('../environments/WindChimeSanctuaryScene');
+      return new WindChimeSanctuaryScene();
+    }
   }
 ];
 

@@ -467,6 +467,66 @@ export const DEFAULT_VIETNAM_HERITAGE_CONFIG: SpaceConfig = {
   }
 };
 
+export const DEFAULT_WIND_CHIME_SANCTUARY_CONFIG: SpaceConfig = {
+  fog: {
+    type: 'exp2',
+    color: '#d8eef8',
+    density: 0.00042
+  },
+  sky: {
+    type: 'wind_chime_sky',
+    topColor: '#2473db',
+    bottomColor: '#73bff5',
+    horizonColor: '#d6ebf7',
+    swirlSpeed: 0.0,
+    starDensity: 0,
+    cloudCoverage: 0.48,
+    cloudSpeed: 0.5
+  },
+  wind: {
+    speed: 1.9,
+    direction: [0.85, 0.05, 0.45],
+    gustiness: 0.4,
+    swayIntensity: 0.75
+  },
+  lighting: {
+    ambient: { color: '#eef6ff', intensity: 0.78 },
+    directional: {
+      color: '#fff5df',
+      intensity: 1.45,
+      position: [220, 290, -340],
+      castShadow: false
+    },
+    pointLights: []
+  },
+  shaders: {},
+  audio: {
+    trackId: 'wind-chime-sanctuary-ambient',
+    name: 'Vườn Chuông Gió Thanh Tịnh',
+    sourceUrl: '/music/forest-1.mp3',
+    defaultVolume: 0.68,
+    loop: true,
+    ambientType: 'audio_buffer',
+    reverb: { decay: 2.8, wet: 0.32 }
+  },
+  camera: {
+    spawnPosition: [0, 2.05, 56],
+    lookAt: [0, 7.5, -24],
+    fov: 60,
+    moveSpeed: 18.0,
+    wanderSpeed: 4.8,
+    wanderRadius: 1150,
+    wanderWaypoints: [
+      [0, 6.0, 56],
+      [0, 10.0, -390],
+      [460, 8.0, -40],
+      [-460, 8.0, -40],
+      [0, 9.0, 460]
+    ],
+    heightOffset: 1.7
+  }
+};
+
 export const DEFAULT_3DGS_COASTAL_SANCTUARY_CONFIG: SpaceConfig = {
   fog: {
     type: 'exp2',
@@ -708,6 +768,19 @@ export function seedDatabase(dbInstance?: DatabaseSync): void {
         heightOffset: 1.65
       }
     }),
+    now,
+    now
+  );
+
+  spaceStmt.run(
+    'space-wind-chime-sanctuary',
+    'wind-chime-sanctuary',
+    'Vườn Chuông Gió Thanh Tịnh',
+    'Quần thể vườn chuông gió thanh tịnh rộng lớn (3000m×3000m, sức chứa 100.000+ người) quy tụ 5 phân khu độc đáo: Quảng trường Chuông Gió Furin Nhật Bản, Chùa Cổ Ngũ Tầng với chuông đồng Rồng, Rừng Tre suối sen với chuông ống tre & bồ câu trắng, Vườn Hoa Anh Đào rợp bóng và Công Viên Đại Cảnh.',
+    '/thumbnails/misty-forest.jpg',
+    'user-creator-admin',
+    1,
+    JSON.stringify(DEFAULT_WIND_CHIME_SANCTUARY_CONFIG),
     now,
     now
   );

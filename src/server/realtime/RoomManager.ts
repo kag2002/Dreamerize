@@ -11,6 +11,8 @@ import {
 export const MAX_PLAYERS_PER_ROOM = 32;
 export const MAX_ROOMS = 500;
 export const CHAT_RATE_LIMIT_MS = 500;
+export const EMOTE_RATE_LIMIT_MS = 350;
+export const STICKER_RATE_LIMIT_MS = 600;
 export const HEARTBEAT_INTERVAL_MS = 500;
 export const MAX_SOCKET_BUFFERED_BYTES = 256 * 1024;
 
@@ -27,6 +29,8 @@ interface ClientSession {
   id: string;
   socket: RealtimeSocket;
   lastChatAt: number;
+  lastEmoteAt: number;
+  lastStickerAt: number;
 }
 
 interface RoomInstance {
@@ -152,6 +156,8 @@ export class RoomManager implements IRoomRegistry {
       id: clientId,
       socket,
       lastChatAt: 0,
+      lastEmoteAt: 0,
+      lastStickerAt: 0,
     });
     this.clientToRoom.set(clientId, room.sim.roomCode);
     room.dirty = true;
@@ -248,6 +254,10 @@ export class RoomManager implements IRoomRegistry {
         room.dirty = true;
         break;
       case 'send_emote':
+        if (nowMs - session.lastEmoteAt < EMOTE_RATE_LIMIT_MS) {
+          return;
+        }
+        session.lastEmoteAt = nowMs;
         room.sim.sendEmote(clientId, msg.emoteId, msg.magnified, nowMs);
         room.dirty = true;
         break;
@@ -264,6 +274,10 @@ export class RoomManager implements IRoomRegistry {
         room.dirty = true;
         break;
       case 'place_sticker':
+        if (nowMs - session.lastStickerAt < STICKER_RATE_LIMIT_MS) {
+          return;
+        }
+        session.lastStickerAt = nowMs;
         room.sim.placeSticker(clientId, msg.stickerId, msg.pos, nowMs, msg.yaw);
         room.dirty = true;
         break;
@@ -503,7 +517,10 @@ export class RoomManager implements IRoomRegistry {
   }
 
   private sendToSocket(socket: RealtimeSocket, msg: ServerMessage): void {
-    if (socket.readyState === 1) {
+    if (
+      socket.readyState === 1 &&
+      (socket.bufferedAmount === undefined || socket.bufferedAmount <= MAX_SOCKET_BUFFERED_BYTES)
+    ) {
       socket.send(JSON.stringify(msg));
     }
   }

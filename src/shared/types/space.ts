@@ -7,6 +7,7 @@ export type SpaceSlug =
   | 'ghibli-valley'
   | 'vietnam-heritage'
   | 'lantern-night'
+  | 'wind-chime-sanctuary'
   | '3dgs-coastal-sanctuary'
   | string;
 export type SkyType =
@@ -19,6 +20,7 @@ export type SkyType =
   | 'ghibli_coastal'
   | 'vietnam_heritage'
   | 'lantern_ink_night'
+  | 'wind_chime_sky'
   | 'custom_asset';
 export type SpaceAssetFormat = 'procedural' | 'splat' | 'ply' | 'glb';
 export type RenderStyleMode = 'default' | 'impasto' | 'ghibli' | 'natural';

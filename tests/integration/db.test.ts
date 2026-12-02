@@ -95,9 +95,9 @@ describe('Database Integration Tests (node:sqlite)', () => {
     expect(visitor.role).toBe('visitor');
     expect(verifyPassword('VisitorPass123!', visitor.password_hash)).toBe(true);
 
-    // Check spaces (breezy-meadow merged into ghibli-valley)
+    // Check spaces (breezy-meadow merged into ghibli-valley + wind-chime-sanctuary added)
     const spaces = db.prepare('SELECT * FROM spaces ORDER BY slug').all() as any[];
-    expect(spaces.length).toBe(7);
+    expect(spaces.length).toBe(8);
 
     const starry = spaces.find((s) => s.slug === 'starry-night');
     const meadow = spaces.find((s) => s.slug === 'breezy-meadow');

@@ -19,6 +19,7 @@ const BUILTIN_SPACE_SLUGS = new Set([
   'ghibli-valley',
   'vietnam-heritage',
   'lantern-night',
+  'wind-chime-sanctuary',
 ]);
 
 function formatUptime(sec: number): string {

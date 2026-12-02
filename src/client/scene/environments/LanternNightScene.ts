@@ -532,6 +532,10 @@ export class LanternNightScene implements ISpace {
   private ewMoonBridgeRippleMat: THREE.ShaderMaterial | null = null;
   private diagQuadGoldMat: THREE.ShaderMaterial | null = null;
   private diagQuadGoldReflMat: THREE.ShaderMaterial | null = null;
+  private diagQuadLotusMat: THREE.ShaderMaterial | null = null;
+  private diagQuadLotusReflMat: THREE.ShaderMaterial | null = null;
+  private outerHorizonSilkRingMat: THREE.ShaderMaterial | null = null;
+  private outerHorizonSilkRingReflMat: THREE.ShaderMaterial | null = null;
   private southCeremonialBargePair: Array<{ group: THREE.Group; baseX: number; baseZ: number; phase: number }> = [];
   private ceremonialBargePair: Array<{ group: THREE.Group; baseX: number; baseZ: number; phase: number }> = [];
   private crescentHoaDangMat: THREE.ShaderMaterial | null = null;
@@ -916,6 +920,9 @@ export class LanternNightScene implements ISpace {
     this.buildEastWestSanctuaryViewingPlatforms();
     this.buildEastWestMoonBridgeRipples();
     this.buildDiagonalQuadrantGoldLanterns();
+    this.buildDiagonalQuadrantStoneLanterns();
+    this.buildDiagonalQuadrantLotusRings();
+    this.buildOuterHorizonAmberSilkRing();
     this.buildSubmergedCrescentReflection();
 
     // 4. HDR Cinematic Post-Processing (velvety golden lantern bloom on pitch-black ink void)
@@ -13768,6 +13775,208 @@ export class LanternNightScene implements ISpace {
     baseGeo.dispose();
   }
 
+  /**
+   * Wave 76: 4 Diagonal Quadrant Ceremonial Stone Lanterns at (±42, 0, -40) and (±42, 0, 52),
+   * anchoring the NE, NW, SE & SW mirror-water quadrants with warm amber fireboxes & reflections.
+   */
+  private buildDiagonalQuadrantStoneLanterns(): void {
+    const root = new THREE.Group();
+    root.name = 'DiagonalQuadrantStoneLanterns';
+
+    const stoneMat = new THREE.MeshStandardMaterial({
+      color: 0x0b0908,
+      roughness: 0.88,
+      metalness: 0.12
+    });
+    const trimMat = new THREE.MeshStandardMaterial({
+      color: 0x19110a,
+      roughness: 0.66,
+      metalness: 0.24
+    });
+    const glowMat = new THREE.MeshBasicMaterial({
+      color: 0xffc25c
+    });
+    const reflGlowMat = new THREE.MeshBasicMaterial({
+      color: 0xd98624,
+      transparent: true,
+      opacity: 0.36,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+
+    const plinthGeo = new THREE.CylinderGeometry(1.15, 1.45, 0.55, 8);
+    const shaftGeo = new THREE.CylinderGeometry(0.28, 0.36, 2.8, 8);
+    const fireboxGeo = new THREE.CylinderGeometry(0.54, 0.48, 0.92, 6);
+    const roofGeo = new THREE.ConeGeometry(1.12, 0.72, 6);
+    const finialGeo = new THREE.SphereGeometry(0.18, 8, 6);
+
+    const coords: Array<[number, number]> = [
+      [-42, -40],
+      [42, -40],
+      [-42, 52],
+      [42, 52]
+    ];
+
+    for (const [lx, lz] of coords) {
+      const sl = new THREE.Group();
+      sl.position.set(lx, 0, lz);
+
+      const plinth = new THREE.Mesh(plinthGeo, stoneMat);
+      plinth.position.y = 0.26;
+      sl.add(plinth);
+
+      const shaft = new THREE.Mesh(shaftGeo, trimMat);
+      shaft.position.y = 1.9;
+      sl.add(shaft);
+
+      const firebox = new THREE.Mesh(fireboxGeo, glowMat);
+      firebox.position.y = 3.72;
+      sl.add(firebox);
+
+      const roof = new THREE.Mesh(roofGeo, stoneMat);
+      roof.position.y = 4.52;
+      sl.add(roof);
+
+      const finial = new THREE.Mesh(finialGeo, glowMat);
+      finial.position.y = 4.98;
+      sl.add(finial);
+
+      const refl = new THREE.Mesh(fireboxGeo, reflGlowMat);
+      refl.position.y = -3.72;
+      refl.scale.set(1.3, 1.85, 1.3);
+      sl.add(refl);
+
+      root.add(sl);
+    }
+
+    this.scene.add(root);
+  }
+
+  /**
+   * Wave 76: 32 Luminous Drifting Lotus Hoa Đăng + 32 Underwater Reflections
+   * forming 4 sacred 8-lotus rings encircling the 4 Diagonal Quadrant Stone Lanterns.
+   */
+  private buildDiagonalQuadrantLotusRings(): void {
+    const count = 32;
+    const rng = mulberry32(76322026);
+    const baseGeo = createHoaDangGeometry();
+
+    const basePosArr = new Float32Array(count * 4);
+    const paramsArr = new Float32Array(count * 4);
+
+    const centers: Array<[number, number]> = [
+      [-42, -40],
+      [42, -40],
+      [-42, 52],
+      [42, 52]
+    ];
+
+    for (let i = 0; i < count; i++) {
+      const cIdx = Math.floor(i / 8);
+      const k = i % 8;
+      const [cx, cz] = centers[cIdx];
+      const ang = (k / 8) * Math.PI * 2 + (rng() - 0.5) * 0.16;
+      const rad = 4.6 + (k % 2) * 2.1 + rng() * 0.9;
+      const x = cx + Math.cos(ang) * rad;
+      const z = cz + Math.sin(ang) * rad;
+      const scale = 0.86 + rng() * 0.42;
+
+      basePosArr[i * 4 + 0] = x;
+      basePosArr[i * 4 + 1] = 0.04;
+      basePosArr[i * 4 + 2] = z;
+      basePosArr[i * 4 + 3] = scale;
+
+      paramsArr[i * 4 + 0] = rng() * Math.PI * 2;
+      paramsArr[i * 4 + 1] = 0.14 + rng() * 0.16;
+      paramsArr[i * 4 + 2] = 0.32 + rng() * 0.34;
+      paramsArr[i * 4 + 3] = 0.66 + rng() * 0.48;
+    }
+
+    const identity = new THREE.Matrix4();
+    const makeDiagQuadLotus76 = (isReflection: boolean): THREE.InstancedMesh => {
+      const g = baseGeo.clone();
+      g.setAttribute('aBasePos', new THREE.InstancedBufferAttribute(basePosArr, 4));
+      g.setAttribute('aParams', new THREE.InstancedBufferAttribute(paramsArr, 4));
+      const mat = createHoaDangMaterial(isReflection);
+      if (isReflection) {
+        this.diagQuadLotusReflMat = mat;
+      } else {
+        this.diagQuadLotusMat = mat;
+      }
+      const inst = new THREE.InstancedMesh(g, mat, count);
+      inst.name = isReflection ? 'DiagonalQuadrantLotusRingRefls' : 'DiagonalQuadrantLotusRings';
+      for (let i = 0; i < count; i++) inst.setMatrixAt(i, identity);
+      inst.instanceMatrix.needsUpdate = true;
+      inst.frustumCulled = false;
+      inst.renderOrder = isReflection ? 1 : 4;
+      return inst;
+    };
+
+    this.scene.add(makeDiagQuadLotus76(true));
+    this.scene.add(makeDiagQuadLotus76(false));
+    baseGeo.dispose();
+  }
+
+  /**
+   * Wave 76: 64 Outer Horizon Amber Silk Ring Sky Lanterns + 64 Rippled Vertical Reflections
+   * circling the distant 360° perimeter of the mirror-black lake against the #010103 void.
+   */
+  private buildOuterHorizonAmberSilkRing(): void {
+    const count = 64;
+    const rng = mulberry32(76642026);
+    const baseGeo = createSkyLanternGeometry();
+
+    const basePosArr = new Float32Array(count * 4);
+    const paramsArr = new Float32Array(count * 4);
+    const tintArr = new Float32Array(count);
+
+    for (let i = 0; i < count; i++) {
+      const ang = (i / count) * Math.PI * 2 + (rng() - 0.5) * 0.08;
+      const rad = 96.0 + rng() * 32.0;
+      const x = Math.cos(ang) * rad;
+      const z = 5.0 + Math.sin(ang) * rad;
+      const y = 14.0 + rng() * 38.0;
+      const scale = 0.9 + rng() * 0.68;
+
+      basePosArr[i * 4 + 0] = x;
+      basePosArr[i * 4 + 1] = y;
+      basePosArr[i * 4 + 2] = z;
+      basePosArr[i * 4 + 3] = scale;
+
+      paramsArr[i * 4 + 0] = rng() * Math.PI * 2;
+      paramsArr[i * 4 + 1] = 0.38 + rng() * 0.36;
+      paramsArr[i * 4 + 2] = 0.44 + rng() * 0.48;
+      paramsArr[i * 4 + 3] = 0.64 + rng() * 0.56;
+
+      tintArr[i] = 0.14 + rng() * 0.76;
+    }
+
+    const identity = new THREE.Matrix4();
+    const makeOuterHorizonRing76 = (isReflection: boolean): THREE.InstancedMesh => {
+      const g = baseGeo.clone();
+      g.setAttribute('aBasePos', new THREE.InstancedBufferAttribute(basePosArr, 4));
+      g.setAttribute('aParams', new THREE.InstancedBufferAttribute(paramsArr, 4));
+      g.setAttribute('aTint', new THREE.InstancedBufferAttribute(tintArr, 1));
+      const mat = createSkyLanternMaterial(isReflection);
+      if (isReflection) {
+        this.outerHorizonSilkRingReflMat = mat;
+      } else {
+        this.outerHorizonSilkRingMat = mat;
+      }
+      const inst = new THREE.InstancedMesh(g, mat, count);
+      inst.name = isReflection ? 'OuterHorizonAmberSilkRingRefls' : 'OuterHorizonAmberSilkRing';
+      for (let i = 0; i < count; i++) inst.setMatrixAt(i, identity);
+      inst.instanceMatrix.needsUpdate = true;
+      inst.frustumCulled = false;
+      inst.renderOrder = isReflection ? 1 : 3;
+      return inst;
+    };
+
+    this.scene.add(makeOuterHorizonRing76(true));
+    this.scene.add(makeOuterHorizonRing76(false));
+    baseGeo.dispose();
+  }
+
   public update(deltaTime: number, elapsedTime: number): void {
     if (!this.isInitialized) return;
     this.lastDeltaTime = deltaTime;
@@ -14036,6 +14245,10 @@ export class LanternNightScene implements ISpace {
     if (this.ewMoonBridgeRippleMat) this.ewMoonBridgeRippleMat.uniforms.uTime.value = elapsedTime;
     if (this.diagQuadGoldMat) this.diagQuadGoldMat.uniforms.uTime.value = elapsedTime;
     if (this.diagQuadGoldReflMat) this.diagQuadGoldReflMat.uniforms.uTime.value = elapsedTime;
+    if (this.diagQuadLotusMat) this.diagQuadLotusMat.uniforms.uTime.value = elapsedTime;
+    if (this.diagQuadLotusReflMat) this.diagQuadLotusReflMat.uniforms.uTime.value = elapsedTime;
+    if (this.outerHorizonSilkRingMat) this.outerHorizonSilkRingMat.uniforms.uTime.value = elapsedTime;
+    if (this.outerHorizonSilkRingReflMat) this.outerHorizonSilkRingReflMat.uniforms.uTime.value = elapsedTime;
 
     for (const scb of this.southCeremonialBargePair) {
       const ang = elapsedTime * 0.042 + scb.phase;
@@ -14977,6 +15190,22 @@ export class LanternNightScene implements ISpace {
       this.diagQuadGoldReflMat.uniforms.uBassEnergy.value = safeBass;
       this.diagQuadGoldReflMat.uniforms.uMidEnergy.value = safeMid;
     }
+    if (this.diagQuadLotusMat) {
+      this.diagQuadLotusMat.uniforms.uBassEnergy.value = safeBass;
+      this.diagQuadLotusMat.uniforms.uMidEnergy.value = safeMid;
+    }
+    if (this.diagQuadLotusReflMat) {
+      this.diagQuadLotusReflMat.uniforms.uBassEnergy.value = safeBass;
+      this.diagQuadLotusReflMat.uniforms.uMidEnergy.value = safeMid;
+    }
+    if (this.outerHorizonSilkRingMat) {
+      this.outerHorizonSilkRingMat.uniforms.uBassEnergy.value = safeBass;
+      this.outerHorizonSilkRingMat.uniforms.uMidEnergy.value = safeMid;
+    }
+    if (this.outerHorizonSilkRingReflMat) {
+      this.outerHorizonSilkRingReflMat.uniforms.uBassEnergy.value = safeBass;
+      this.outerHorizonSilkRingReflMat.uniforms.uMidEnergy.value = safeMid;
+    }
   }
 
   public updateConfig(newConfig: Partial<SpaceConfig>): void {
@@ -15110,6 +15339,8 @@ export class LanternNightScene implements ISpace {
       if (this.upperZenithAmberVeilReflMat) this.upperZenithAmberVeilReflMat.uniforms.uWindStrength.value = wStr;
       if (this.diagQuadGoldMat) this.diagQuadGoldMat.uniforms.uWindStrength.value = wStr;
       if (this.diagQuadGoldReflMat) this.diagQuadGoldReflMat.uniforms.uWindStrength.value = wStr;
+      if (this.outerHorizonSilkRingMat) this.outerHorizonSilkRingMat.uniforms.uWindStrength.value = wStr;
+      if (this.outerHorizonSilkRingReflMat) this.outerHorizonSilkRingReflMat.uniforms.uWindStrength.value = wStr;
     }
 
     if (this.onConfigUpdate) {
@@ -15525,6 +15756,10 @@ export class LanternNightScene implements ISpace {
     this.ewMoonBridgeRippleMat = null;
     this.diagQuadGoldMat = null;
     this.diagQuadGoldReflMat = null;
+    this.diagQuadLotusMat = null;
+    this.diagQuadLotusReflMat = null;
+    this.outerHorizonSilkRingMat = null;
+    this.outerHorizonSilkRingReflMat = null;
     this.southCeremonialBargePair = [];
     this.ceremonialBargePair = [];
     this.westCorridorHoaDangMat = null;

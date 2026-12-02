@@ -345,6 +345,11 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     const ewMoonBridgeRipples = threeScene.getObjectByName('EastWestMoonBridgeRipples') as THREE.InstancedMesh;
     const diagQuadGold = threeScene.getObjectByName('DiagonalQuadrantGoldLanterns') as THREE.InstancedMesh;
     const diagQuadGoldRefl = threeScene.getObjectByName('DiagonalQuadrantGoldLanternRefls') as THREE.InstancedMesh;
+    const diagQuadStones = threeScene.getObjectByName('DiagonalQuadrantStoneLanterns');
+    const diagQuadLotus = threeScene.getObjectByName('DiagonalQuadrantLotusRings') as THREE.InstancedMesh;
+    const diagQuadLotusRefl = threeScene.getObjectByName('DiagonalQuadrantLotusRingRefls') as THREE.InstancedMesh;
+    const outerHorizonRing = threeScene.getObjectByName('OuterHorizonAmberSilkRing') as THREE.InstancedMesh;
+    const outerHorizonRingRefl = threeScene.getObjectByName('OuterHorizonAmberSilkRingRefls') as THREE.InstancedMesh;
 
     expect(skyLanterns?.count).toBe(420);
     expect(skyRefl?.count).toBe(420);
@@ -571,6 +576,11 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     expect(ewMoonBridgeRipples?.count).toBe(12);
     expect(diagQuadGold?.count).toBe(64);
     expect(diagQuadGoldRefl?.count).toBe(64);
+    expect(diagQuadStones).toBeDefined();
+    expect(diagQuadLotus?.count).toBe(32);
+    expect(diagQuadLotusRefl?.count).toBe(32);
+    expect(outerHorizonRing?.count).toBe(64);
+    expect(outerHorizonRingRefl?.count).toBe(64);
     expect(spiralLanterns?.count).toBe(60);
     expect(spiralRefl?.count).toBe(60);
     expect(lanternAuras?.count).toBe(80);

@@ -38,6 +38,7 @@ import {
 } from '../shaders/livingNatureSystem';
 import {
   WIND_CHIME_WATER_LEVEL,
+  WIND_CHIME_DEFAULT_SUN_DIR,
   getWindChimeCanalInfo,
   getWindChimeSanctuaryHeight,
   createWindChimeSkyMaterial,
@@ -56,7 +57,36 @@ import type {
 } from './windChimeBuilderTypes';
 import { buildWindChimeFullMapLandscape } from './windChimeFullMapBuilder';
 import { buildWindChimeHeroLandmarks } from './windChimeHeroLandmarksBuilder';
-import { buildWindChimeCanopyField } from './windChimeCanopyFieldBuilder';
+import {
+  applyWindWavePhases,
+  buildWindChimeCanopyField,
+  updateWindChimeCanopyFx,
+} from './windChimeCanopyFieldBuilder';
+
+export type WindChimeAtmosphereMood = 'day' | 'sunset' | 'night';
+
+interface KoiSwimPivot {
+  pivot: THREE.Object3D;
+  tailPivot?: THREE.Object3D;
+  speed: number;
+  phase: number;
+  baseY: number;
+}
+
+interface FloatingPondLantern {
+  group: THREE.Group;
+  angle: number;
+  radius: number;
+  speed: number;
+  phase: number;
+}
+
+interface SparkleBurst {
+  points: THREE.Points;
+  velocities: Float32Array;
+  age: number;
+  maxAge: number;
+}
 
 export { WIND_CHIME_WATER_LEVEL, getWindChimeSanctuaryHeight };
 export type {
@@ -187,7 +217,9 @@ export class WindChimeSanctuaryScene implements ISpace {
   private ambientLight: THREE.AmbientLight | null = null;
   private hemiLight: THREE.HemisphereLight | null = null;
   private directionalLight: THREE.DirectionalLight | null = null;
-  private sunDirection = new THREE.Vector3(0.45, 0.58, -0.68).normalize();
+  private frontBounceLight: THREE.DirectionalLight | null = null;
+  private nightPointLights: THREE.PointLight[] = [];
+  private sunDirection = WIND_CHIME_DEFAULT_SUN_DIR.clone();
 
   private skyMaterial: THREE.ShaderMaterial | null = null;
   private terrainMaterial: THREE.ShaderMaterial | null = null;
@@ -203,16 +235,44 @@ export class WindChimeSanctuaryScene implements ISpace {
   private pbrSets: PbrTextureSet[] = [];
   private botanicalLeafTex: THREE.Texture | null = null;
 
+  private canopyFieldGroup: THREE.Group | null = null;
   private chimeSwayGroups: ChimeSwayInstance[] = [];
   private heroAnimatedPivots: HeroAnimatedPivot[] = [];
+  private koiSwimPivots: KoiSwimPivot[] = [];
+  private shishiOdoshiPivots: THREE.Object3D[] = [];
+  private heroEmissiveLanternMaterials: THREE.MeshStandardMaterial[] = [];
+  private heroUplightGroup: THREE.Group | null = null;
+  private heroSakuraWishAnchors: THREE.Vector3[] = [];
+  private wishRibbonGroup: THREE.Group | null = null;
+  private wishCount = 0;
+  private pondLanterns: FloatingPondLantern[] = [];
+  private sparkleBursts: SparkleBurst[] = [];
+  private chimeImpulseMap = new Map<THREE.Object3D, { amp: number; decayAt: number }>();
+
+  private atmosphereMood: WindChimeAtmosphereMood = 'sunset';
   private atmosphereState: { timeOfDay: number; weather: WeatherMode } = {
-    timeOfDay: 10.0,
+    timeOfDay: 17.5,
     weather: 'clear',
   };
+
+  // Phase 0: 6.5s Cinematic Intro Fly-In state
+  private introFlyInActive = false;
+  private introFlyInElapsed = 0;
+  private readonly introFlyInDuration = 6.5;
+  private introPosCurve: THREE.CatmullRomCurve3 | null = null;
+  private introLookCurve: THREE.CatmullRomCurve3 | null = null;
+
+  // Phase 6/7: Click-to-ring raycaster & WebAudio resonant bell synthesizer
+  private readonly raycaster = new THREE.Raycaster();
+  private readonly ndcVec = new THREE.Vector2();
+  private webAudioCtx: AudioContext | null = null;
+  private chimeNoteIndex = 0;
 
   private readonly scratchMat4 = new THREE.Matrix4();
   private readonly scratchRotMat = new THREE.Matrix4();
   private readonly scratchEuler = new THREE.Euler();
+  private readonly scratchVec3A = new THREE.Vector3();
+  private readonly scratchVec3B = new THREE.Vector3();
 
   constructor() {
     this.scene = new THREE.Scene();
@@ -255,6 +315,20 @@ export class WindChimeSanctuaryScene implements ISpace {
     this.lastChimeAnimTime = -1;
     this.chimeSwayGroups = [];
     this.heroAnimatedPivots = [];
+    this.koiSwimPivots = [];
+    this.shishiOdoshiPivots = [];
+    this.heroEmissiveLanternMaterials = [];
+    this.heroUplightGroup = null;
+    this.heroSakuraWishAnchors = [];
+    this.wishRibbonGroup = null;
+    this.wishCount = 0;
+    this.pondLanterns = [];
+    this.sparkleBursts = [];
+    this.chimeImpulseMap.clear();
+    this.nightPointLights = [];
+    this.canopyFieldGroup = null;
+    this.introFlyInActive = false;
+    this.introFlyInElapsed = 0;
     this.pbrSets = [];
 
     if (camera) {
@@ -265,38 +339,44 @@ export class WindChimeSanctuaryScene implements ISpace {
       }
     }
 
+    const defaultSunPos: [number, number, number] = [
+      WIND_CHIME_DEFAULT_SUN_DIR.x * 220,
+      WIND_CHIME_DEFAULT_SUN_DIR.y * 220,
+      WIND_CHIME_DEFAULT_SUN_DIR.z * 220,
+    ];
+
     this.currentConfig = {
       fog: {
         type: 'exp2',
-        color: config?.fog?.color ?? '#cce8f8',
-        density: config?.fog?.density ?? 0.00022,
+        color: config?.fog?.color ?? '#f2c6b6',
+        density: config?.fog?.density ?? 0.00052,
       },
       sky: {
         type: config?.sky?.type ?? 'wind_chime_sky',
-        topColor: config?.sky?.topColor ?? '#2473db',
-        bottomColor: config?.sky?.bottomColor ?? '#73bff5',
-        horizonColor: config?.sky?.horizonColor ?? '#d6ebf7',
+        topColor: config?.sky?.topColor ?? '#3a6fb0',
+        bottomColor: config?.sky?.bottomColor ?? '#ffb3c6',
+        horizonColor: config?.sky?.horizonColor ?? '#ff9e6d',
         swirlSpeed: config?.sky?.swirlSpeed ?? 0.0,
         starDensity: config?.sky?.starDensity ?? 0,
-        cloudCoverage: config?.sky?.cloudCoverage ?? 0.48,
+        cloudCoverage: config?.sky?.cloudCoverage ?? 0.52,
         cloudSpeed: config?.sky?.cloudSpeed ?? 0.5,
       },
       wind: {
         speed: config?.wind?.speed ?? 1.9,
         direction: config?.wind?.direction ?? [0.85, 0.05, 0.45],
         gustiness: config?.wind?.gustiness ?? 0.4,
-        swayIntensity: config?.wind?.swayIntensity ?? 0.75,
+        swayIntensity: config?.wind?.swayIntensity ?? 0.78,
       },
       lighting: {
         ambient: {
-          color: config?.lighting?.ambient?.color ?? '#f4f8ff',
-          intensity: config?.lighting?.ambient?.intensity ?? 0.85,
+          color: config?.lighting?.ambient?.color ?? '#ffe2cc',
+          intensity: config?.lighting?.ambient?.intensity ?? 0.36,
         },
         directional: {
-          color: config?.lighting?.directional?.color ?? '#fff3d6',
-          intensity: config?.lighting?.directional?.intensity ?? 1.85,
-          position: config?.lighting?.directional?.position ?? [220, 290, 320],
-          castShadow: false,
+          color: config?.lighting?.directional?.color ?? '#ffd9a0',
+          intensity: config?.lighting?.directional?.intensity ?? 2.55,
+          position: config?.lighting?.directional?.position ?? defaultSunPos,
+          castShadow: true,
         },
         pointLights: config?.lighting?.pointLights ?? [],
       },
@@ -323,28 +403,25 @@ export class WindChimeSanctuaryScene implements ISpace {
       camera: {
         spawnPosition: config?.camera?.spawnPosition ?? [
           0,
-          getWindChimeSanctuaryHeight(0, 56.5) + 1.75,
-          56.5,
+          getWindChimeSanctuaryHeight(0, 45) + 1.85,
+          45,
         ],
-        lookAt: config?.camera?.lookAt ?? [
-          -1.0,
-          getWindChimeSanctuaryHeight(-1.0, 44.8) + 5.2,
-          44.8,
-        ],
+        lookAt: config?.camera?.lookAt ?? [0, 9.5, -24],
         fov: config?.camera?.fov ?? 60,
         moveSpeed: config?.camera?.moveSpeed ?? 18.0,
         wanderSpeed: config?.camera?.wanderSpeed ?? 4.8,
         wanderRadius: config?.camera?.wanderRadius ?? 1150,
         wanderWaypoints: config?.camera?.wanderWaypoints ?? [
-          [0, 6.0, 56.5],
+          [0, 5.2, 45],
+          [0, 5.0, 20],
           [0, 5.2, -165],
-          [0, 10.0, -390],
+          [0, 10.0, -385],
           [460, 8.0, -40],
           [-460, 8.0, -40],
           [79, 5.5, 157],
           [0, 9.0, 460],
         ],
-        heightOffset: config?.camera?.heightOffset ?? 1.75,
+        heightOffset: config?.camera?.heightOffset ?? 1.85,
       },
     };
 
@@ -364,14 +441,14 @@ export class WindChimeSanctuaryScene implements ISpace {
     this.pbrSets.push(stonePbr, roofPbr, barkPbr, timberPbr);
     this.botanicalLeafTex = createBotanicalLeafAtlasTexture(renderer, headless ? 64 : 512);
 
-    // 2. Lighting & PMREM Sky Reflection Environment
+    // 2. Golden Hour Lighting, Real Soft Shadows & PMREM Sky Reflection Environment
     this.ambientLight = new THREE.AmbientLight(
       this.currentConfig.lighting.ambient.color,
       this.currentConfig.lighting.ambient.intensity,
     );
     this.scene.add(this.ambientLight);
 
-    this.hemiLight = new THREE.HemisphereLight('#cce8ff', '#4b6b45', 0.68);
+    this.hemiLight = new THREE.HemisphereLight('#ffd4b8', '#3f4f3c', 0.55);
     this.scene.add(this.hemiLight);
 
     const [lx, ly, lz] = this.currentConfig.lighting.directional.position;
@@ -381,17 +458,20 @@ export class WindChimeSanctuaryScene implements ISpace {
       this.currentConfig.lighting.directional.intensity,
     );
     this.directionalLight.position.set(lx, ly, lz);
+    this.directionalLight.target.position.set(0, 0, -24);
+    this.scene.add(this.directionalLight.target);
     this.directionalLight.castShadow = !headless;
     if (!headless) {
-      this.directionalLight.shadow.mapSize.set(1024, 1024);
-      this.directionalLight.shadow.camera.near = 2;
-      this.directionalLight.shadow.camera.far = 220;
-      const d = 55;
+      this.directionalLight.shadow.mapSize.set(2048, 2048);
+      this.directionalLight.shadow.camera.near = 10;
+      this.directionalLight.shadow.camera.far = 480;
+      const d = 120;
       this.directionalLight.shadow.camera.left = -d;
       this.directionalLight.shadow.camera.right = d;
       this.directionalLight.shadow.camera.top = d;
       this.directionalLight.shadow.camera.bottom = -d;
-      this.directionalLight.shadow.bias = -0.0005;
+      this.directionalLight.shadow.bias = -0.0004;
+      this.directionalLight.shadow.normalBias = 0.04;
       if (renderer) {
         renderer.shadowMap.enabled = true;
         renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -400,17 +480,31 @@ export class WindChimeSanctuaryScene implements ISpace {
     this.scene.add(this.directionalLight);
 
     // Warm frontal sun-bounce fill light so shadowed bell glazes, dragon reliefs, and sakura fronts gleam clearly
-    const frontBounceLight = new THREE.DirectionalLight('#fff5e0', 0.68);
-    frontBounceLight.position.set(-18, 22, 55);
-    frontBounceLight.castShadow = false;
-    this.scene.add(frontBounceLight);
+    this.frontBounceLight = new THREE.DirectionalLight('#ffcfab', 0.42);
+    this.frontBounceLight.position.set(22, 24, 68);
+    this.frontBounceLight.castShadow = false;
+    this.scene.add(this.frontBounceLight);
+
+    // Warm Golden Lantern PointLights for Sunset glow & Lantern Night ambiance
+    const lanternPositions: Array<[number, number, number]> = [
+      [0, 5.5, -24],
+      [0, 3.8, 2],
+      [0, 4.4, 54],
+      [0, 7.0, -405],
+    ];
+    for (const [px, py, pz] of lanternPositions) {
+      const pl = new THREE.PointLight('#ffb86c', 1.4, 52, 1.5);
+      pl.position.set(px, py, pz);
+      this.nightPointLights.push(pl);
+      this.scene.add(pl);
+    }
 
     if (!headless && renderer) {
       this.buildSkyPmremEnvironment(renderer);
     }
 
     // 3. Sky Dome, Colossal Chunked Terrain (3000m × 3000m) & Water Surface
-    this.buildSkyAndGround();
+    this.buildSkyAndGround(headless);
 
     // 4. Five Richly Sculpted Sanctuary Districts & Three Hero Wind Chime Styles
     this.buildCentralWindChimePlaza(stonePbr, roofPbr, barkPbr, timberPbr);
@@ -480,7 +574,37 @@ export class WindChimeSanctuaryScene implements ISpace {
     const heroLandmarks = buildWindChimeHeroLandmarks(builderCtx);
     this.scene.add(heroLandmarks.group);
 
+    // Capture Wave 1 animated & interactive hooks exported via heroLandmarks.group.userData
+    const heroData = heroLandmarks.group.userData as {
+      koiSwimPivots?: KoiSwimPivot[];
+      shishiOdoshiPivots?: THREE.Object3D[];
+      emissiveLanternMaterials?: THREE.MeshStandardMaterial[];
+      uplightGroup?: THREE.Group;
+      heroSakuraWishAnchors?: THREE.Vector3[];
+    };
+    if (Array.isArray(heroData.koiSwimPivots)) {
+      this.koiSwimPivots = heroData.koiSwimPivots;
+    }
+    if (Array.isArray(heroData.shishiOdoshiPivots)) {
+      this.shishiOdoshiPivots = heroData.shishiOdoshiPivots;
+    }
+    if (Array.isArray(heroData.emissiveLanternMaterials)) {
+      this.heroEmissiveLanternMaterials = heroData.emissiveLanternMaterials;
+    }
+    if (heroData.uplightGroup) {
+      this.heroUplightGroup = heroData.uplightGroup;
+    }
+    if (Array.isArray(heroData.heroSakuraWishAnchors)) {
+      this.heroSakuraWishAnchors = heroData.heroSakuraWishAnchors;
+    }
+
+    // Group holding user-hung Tanzaku wishes & floating pond lanterns
+    this.wishRibbonGroup = new THREE.Group();
+    this.wishRibbonGroup.name = 'UserTanzakuWishes';
+    this.scene.add(this.wishRibbonGroup);
+
     const canopyField = buildWindChimeCanopyField(builderCtx);
+    this.canopyFieldGroup = canopyField.group;
     this.scene.add(canopyField.group);
 
     const registeredChimeMeshes = new Set(this.chimeSwayGroups.map((entry) => entry.mesh));
@@ -489,6 +613,10 @@ export class WindChimeSanctuaryScene implements ISpace {
         registeredChimeMeshes.add(entry.mesh);
         this.chimeSwayGroups.push(entry);
       }
+    }
+    // Apply propagating spatial wind-wave phases across every instanced chime group
+    for (const entry of this.chimeSwayGroups) {
+      applyWindWavePhases(entry, 0.14, 0.19);
     }
 
     const registeredPivots = new Set(this.heroAnimatedPivots.map((entry) => entry.pivot));
@@ -499,20 +627,40 @@ export class WindChimeSanctuaryScene implements ISpace {
       }
     }
 
+    // Enable real directional shadows on key hero landmarks near the central sanctuary
+    if (!headless) {
+      for (const shadowObjName of [
+        'AncientHeroSakuraSanctuaryGrounds',
+        'TaikoBashiVermilionBridge',
+        'MainZenPagoda',
+        'TempleBellTowerShoro',
+        'PlazaWindChimeArches',
+      ]) {
+        const targetObj = this.scene.getObjectByName(shadowObjName);
+        targetObj?.traverse((child) => {
+          const m = child as THREE.Mesh;
+          if (m.isMesh && !m.name.includes('Uplight') && !m.name.includes('Glow')) {
+            m.castShadow = true;
+            m.receiveShadow = true;
+          }
+        });
+      }
+    }
+
     // 5. Camera-tracking Weather Particles
     this.weatherParticles = createWeatherParticlesSystem({ count: 1400, radius: 75 });
     this.weatherParticles.mesh.name = 'WindChimeWeatherParticles';
     this.weatherParticles.mesh.renderOrder = 4;
     this.scene.add(this.weatherParticles.mesh);
 
-    // 6. Post-processing Pipeline (skipped cleanly in headless mode)
+    // 6. Post-processing Pipeline (Golden Hour ACES + warm sunlit bloom; skipped cleanly in headless mode)
     if (!headless && renderer && camera) {
       try {
         this.pipeline = new CinematicPipeline(renderer, this.scene, camera, {
           defaultStyle: 'natural',
-          bloomStrength: 0.22,
-          bloomRadius: 0.38,
-          bloomThreshold: 0.88,
+          bloomStrength: 0.40,
+          bloomRadius: 0.52,
+          bloomThreshold: 0.72,
           kuwaharaEnabled: false,
         });
       } catch {
@@ -539,8 +687,8 @@ export class WindChimeSanctuaryScene implements ISpace {
       ],
     });
 
-    this.setAtmosphereState(this.atmosphereState);
     this.isInitialized = true;
+    this.setAtmosphereMood('sunset');
   }
 
   private buildSkyPmremEnvironment(renderer: THREE.WebGLRenderer): void {
@@ -596,7 +744,7 @@ export class WindChimeSanctuaryScene implements ISpace {
     }
   }
 
-  private buildSkyAndGround(): void {
+  private buildSkyAndGround(headless = false): void {
     const skyGeo = new THREE.SphereGeometry(2400, 36, 20);
     this.skyMaterial = createWindChimeSkyMaterial();
     const skyMesh = new THREE.Mesh(skyGeo, this.skyMaterial);
@@ -614,7 +762,7 @@ export class WindChimeSanctuaryScene implements ISpace {
       getHeight: getWindChimeSanctuaryHeight,
       warp: true,
       warpLinearWeight: 0.55,
-      receiveShadow: false,
+      receiveShadow: !headless,
     });
     this.scene.add(terrainGroup);
 
@@ -1200,10 +1348,10 @@ export class WindChimeSanctuaryScene implements ISpace {
       roughness: 0.2,
     });
 
-    // 1. Central Octagonal Meditation Pavilion overlooking lotus lake at (0, 12)
-    const pavY = Math.max(WIND_CHIME_WATER_LEVEL + 0.55, getWindChimeSanctuaryHeight(0, 12));
+    // 1. Octagonal Meditation Pavilion on scenic east lakeside terrace (48, 22), keeping center Furin Komichi -> Mirror Pond -> Hero Sakura vista 100% unobstructed!
+    const pavY = Math.max(WIND_CHIME_WATER_LEVEL + 0.55, getWindChimeSanctuaryHeight(48, 22));
     const pav = new THREE.Group();
-    pav.position.set(0, pavY, 12);
+    pav.position.set(48, pavY, 22);
 
     const baseDeck = new THREE.Mesh(new THREE.CylinderGeometry(8.5, 9.2, 0.9, 8), stoneMat);
     baseDeck.position.y = 0.45;
@@ -1238,22 +1386,16 @@ export class WindChimeSanctuaryScene implements ISpace {
     pav.add(new THREE.Mesh(mergeNormalizedParts(finialParts, true), goldMat));
     group.add(pav);
 
-    // 2. Curved Timber Bridge spanning the Central Lotus Lake (0, -18)
-    const bridgeGeo = new THREE.BoxGeometry(4.4, 0.34, 36);
-    const bridgeDeck = new THREE.Mesh(bridgeGeo, woodMat);
-    bridgeDeck.position.set(0, WIND_CHIME_WATER_LEVEL + 0.88, -18);
-    group.add(bridgeDeck);
-
-    // 3. Plaza Wind Chime Archways + Instanced Cast-Iron Furin Chimes & Printed Tanzaku Strips
+    // 2. Plaza Wind Chime Archways framing lakeside terraces (clear of Furin Komichi x=0, z=+32..+116 & Mirror Koi Pond)
     const archCoords: Array<[number, number, number]> = [
-      [0, 38, 0],
-      [-26, 0, Math.PI / 2],
-      [26, 0, Math.PI / 2],
-      [0, -48, 0],
+      [-48, 18, Math.PI / 4],
+      [48, -18, -Math.PI / 2],
+      [-48, -62, -Math.PI / 4],
+      [48, -62, Math.PI / 4],
       [-76, -40, Math.PI / 2],
       [76, -40, Math.PI / 2],
-      [0, 96, 0],
-      [0, -110, 0],
+      [-32, 34, 0.35],
+      [32, 34, -0.35],
     ];
 
     const archMatrices: THREE.Matrix4[] = [];
@@ -3092,6 +3234,139 @@ export class WindChimeSanctuaryScene implements ISpace {
     this.scene.add(group);
   }
 
+  public getAtmosphereMood(): WindChimeAtmosphereMood {
+    return this.atmosphereMood;
+  }
+
+  private getMoodValue(mood: WindChimeAtmosphereMood = this.atmosphereMood): number {
+    return mood === 'day' ? 0.0 : mood === 'night' ? 2.0 : 1.0;
+  }
+
+  public setAtmosphereMood(mood: WindChimeAtmosphereMood): void {
+    this.atmosphereMood = mood;
+    const moodValue = this.getMoodValue(mood);
+    const duskAmount = mood === 'sunset' ? 1.0 : 0.0;
+    const nightAmount = mood === 'night' ? 1.0 : 0.0;
+    this.atmosphereState.timeOfDay = mood === 'day' ? 13.0 : mood === 'night' ? 22.0 : 17.5;
+
+    if (mood === 'sunset') {
+      this.sunDirection.copy(WIND_CHIME_DEFAULT_SUN_DIR);
+    } else if (mood === 'day') {
+      this.sunDirection.set(-0.32, 0.72, -0.62).normalize();
+    } else {
+      this.sunDirection.set(0.28, 0.55, -0.78).normalize();
+    }
+
+    if (this.directionalLight) {
+      this.directionalLight.position.copy(this.sunDirection).multiplyScalar(220);
+      this.directionalLight.target.position.set(0, 0, -24);
+      this.directionalLight.target.updateMatrixWorld();
+      if (mood === 'sunset') {
+        this.directionalLight.color.set('#ffd9a0');
+        this.directionalLight.intensity = 2.55;
+      } else if (mood === 'day') {
+        this.directionalLight.color.set('#fff6e2');
+        this.directionalLight.intensity = 2.15;
+      } else {
+        this.directionalLight.color.set('#8ab4f8');
+        this.directionalLight.intensity = 0.52;
+      }
+    }
+
+    if (this.ambientLight) {
+      if (mood === 'sunset') {
+        this.ambientLight.color.set('#ffe2cc');
+        this.ambientLight.intensity = 0.36;
+      } else if (mood === 'day') {
+        this.ambientLight.color.set('#f4f8ff');
+        this.ambientLight.intensity = 0.58;
+      } else {
+        this.ambientLight.color.set('#28365c');
+        this.ambientLight.intensity = 0.24;
+      }
+    }
+
+    if (this.hemiLight) {
+      if (mood === 'sunset') {
+        this.hemiLight.color.set('#ffd4b8');
+        this.hemiLight.groundColor.set('#3f4f3c');
+        this.hemiLight.intensity = 0.55;
+      } else if (mood === 'day') {
+        this.hemiLight.color.set('#cce8ff');
+        this.hemiLight.groundColor.set('#4b6b45');
+        this.hemiLight.intensity = 0.68;
+      } else {
+        this.hemiLight.color.set('#2a3b68');
+        this.hemiLight.groundColor.set('#141c24');
+        this.hemiLight.intensity = 0.34;
+      }
+    }
+
+    if (this.frontBounceLight) {
+      if (mood === 'sunset') {
+        this.frontBounceLight.color.set('#ffcfab');
+        this.frontBounceLight.intensity = 0.42;
+      } else if (mood === 'day') {
+        this.frontBounceLight.color.set('#fff5e0');
+        this.frontBounceLight.intensity = 0.55;
+      } else {
+        this.frontBounceLight.color.set('#ffb870');
+        this.frontBounceLight.intensity = 0.22;
+      }
+    }
+
+    const fogColor = new THREE.Color(
+      mood === 'sunset' ? '#f2c6b6' : mood === 'day' ? '#d4ebf9' : '#0f162c',
+    );
+    const baseDensity = mood === 'sunset' ? 0.00052 : mood === 'day' ? 0.00028 : 0.00062;
+    const weather = this.atmosphereState.weather;
+    const fogDensity =
+      weather === 'mist' ? Math.max(baseDensity, 0.0013) : weather === 'rain' ? Math.max(baseDensity, 0.00095) : baseDensity;
+
+    if (this.scene.fog instanceof THREE.FogExp2) {
+      this.scene.fog.color.copy(fogColor);
+      this.scene.fog.density = fogDensity;
+    }
+    if (this.scene.background instanceof THREE.Color) {
+      this.scene.background.copy(fogColor);
+    }
+
+    const syncUniforms = (mat: THREE.ShaderMaterial | null) => {
+      if (!mat) return;
+      if (mat.uniforms.uMood) mat.uniforms.uMood.value = moodValue;
+      if (mat.uniforms.uSunDir) mat.uniforms.uSunDir.value.copy(this.sunDirection);
+      if (mat.uniforms.uSunDirection) mat.uniforms.uSunDirection.value.copy(this.sunDirection);
+      if (mat.uniforms.uNightAmount) mat.uniforms.uNightAmount.value = nightAmount;
+      if (mat.uniforms.uDuskAmount) mat.uniforms.uDuskAmount.value = duskAmount;
+      if (mat.uniforms.uFogColor) mat.uniforms.uFogColor.value.copy(fogColor);
+      if (mat.uniforms.uFogDensity) mat.uniforms.uFogDensity.value = fogDensity;
+    };
+
+    syncUniforms(this.skyMaterial);
+    syncUniforms(this.terrainMaterial);
+    syncUniforms(this.waterMaterial);
+    syncUniforms(this.sakuraPetalMaterial);
+    syncUniforms(this.doveMaterial);
+    syncUniforms(this.waterfallMaterial);
+
+    // Lantern point lights & emissive stone/paper lanterns glow warmly at sunset and brightly at night
+    const lanternLightIntensity = mood === 'night' ? 3.8 : mood === 'sunset' ? 1.4 : 0.0;
+    for (const pl of this.nightPointLights) {
+      pl.intensity = lanternLightIntensity;
+    }
+    const emissiveStrength = mood === 'night' ? 2.2 : mood === 'sunset' ? 1.15 : 0.35;
+    for (const mat of this.heroEmissiveLanternMaterials) {
+      mat.emissiveIntensity = emissiveStrength;
+    }
+    if (this.heroUplightGroup) {
+      this.heroUplightGroup.visible = mood === 'night';
+    }
+
+    if (this.canopyFieldGroup) {
+      updateWindChimeCanopyFx(this.canopyFieldGroup, this.lastElapsedTime, moodValue);
+    }
+  }
+
   public setAtmosphereState(state: Partial<{ timeOfDay: number; weather: WeatherMode }>): void {
     if (!this.isInitialized || !state || typeof state !== 'object') return;
 
@@ -3110,72 +3385,311 @@ export class WindChimeSanctuaryScene implements ISpace {
 
     this.atmosphereState = { timeOfDay: nextHour, weather: nextWeather };
 
-    const distFromNoon = Math.abs(nextHour - 12);
-    const duskAmount =
-      (nextHour >= 5 && nextHour <= 8) || (nextHour >= 16.5 && nextHour <= 19.5)
-        ? 1.0 - Math.min(1.0, Math.abs((nextHour < 12 ? 6.5 : 18.0) - nextHour) / 1.8)
-        : 0.0;
-    const nightAmount = distFromNoon > 6.5 ? Math.min(1.0, (distFromNoon - 6.5) / 2.2) : 0.0;
-
-    const sunElev = Math.max(0.14, Math.cos((distFromNoon / 12) * Math.PI) * 0.72 + 0.2);
-    const sunAzim = ((nextHour - 6) / 12) * Math.PI;
-    this.sunDirection.set(Math.cos(sunAzim) * 0.7, sunElev, -0.68).normalize();
-    this.directionalLight?.position.copy(this.sunDirection).multiplyScalar(360);
-
-    const dayFog = new THREE.Color('#cce8f8');
-    const duskFog = new THREE.Color('#ecc2a8');
-    const nightFog = new THREE.Color('#131b32');
-    const fogColor = dayFog.clone().lerp(duskFog, duskAmount).lerp(nightFog, nightAmount);
-    const fogDensity =
-      nextWeather === 'mist' ? 0.0014 : nextWeather === 'rain' ? 0.001 : 0.00022;
-
-    if (this.scene.fog instanceof THREE.FogExp2) {
-      this.scene.fog.color.copy(fogColor);
-      this.scene.fog.density = fogDensity;
-    }
-    if (this.scene.background instanceof THREE.Color) {
-      this.scene.background.copy(fogColor);
-    }
-
-    if (this.skyMaterial) {
-      this.skyMaterial.uniforms.uSunDir.value.copy(this.sunDirection);
-      this.skyMaterial.uniforms.uNightAmount.value = nightAmount;
-      this.skyMaterial.uniforms.uDuskAmount.value = duskAmount;
-    }
-    if (this.terrainMaterial) {
-      this.terrainMaterial.uniforms.uSunDir.value.copy(this.sunDirection);
-      this.terrainMaterial.uniforms.uNightAmount.value = nightAmount;
-      this.terrainMaterial.uniforms.uDuskAmount.value = duskAmount;
-      this.terrainMaterial.uniforms.uFogColor.value.copy(fogColor);
-      this.terrainMaterial.uniforms.uFogDensity.value = fogDensity;
-    }
-    if (this.waterMaterial) {
-      this.waterMaterial.uniforms.uNightAmount.value = nightAmount;
-      this.waterMaterial.uniforms.uDuskAmount.value = duskAmount;
-      this.waterMaterial.uniforms.uFogColor.value.copy(fogColor);
-      this.waterMaterial.uniforms.uFogDensity.value = fogDensity;
-    }
-    if (this.doveMaterial) {
-      this.doveMaterial.uniforms.uNightAmount.value = nightAmount;
-    }
-    if (this.waterfallMaterial) {
-      this.waterfallMaterial.uniforms.uNightAmount.value = nightAmount;
-    }
-
-    if (this.directionalLight) {
-      this.directionalLight.intensity = THREE.MathUtils.lerp(1.55, 0.48, nightAmount);
-    }
-    if (this.ambientLight) {
-      this.ambientLight.intensity = THREE.MathUtils.lerp(0.78, 0.28, nightAmount);
-    }
-
+    const inferredMood: WindChimeAtmosphereMood =
+      nextHour >= 20.0 || nextHour <= 5.0
+        ? 'night'
+        : nextHour >= 16.0 || nextHour <= 8.0
+          ? 'sunset'
+          : 'day';
+    this.setAtmosphereMood(inferredMood);
     this.weatherParticles?.setMode(nextWeather);
+  }
+
+  public startIntroFlyIn(): void {
+    const spawn = this.getSpawnPoint();
+    this.introPosCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(24, 24, -6),
+      new THREE.Vector3(10, 12.5, 22),
+      new THREE.Vector3(2.2, 5.2, 50),
+      spawn.position.clone(),
+    ]);
+    this.introLookCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 14.5, -24),
+      new THREE.Vector3(0, 11.5, -24),
+      new THREE.Vector3(0, 10.5, -24),
+      spawn.lookAt.clone(),
+    ]);
+    this.introFlyInElapsed = 0;
+    this.introFlyInActive = true;
+  }
+
+  public skipIntroFlyIn(): void {
+    if (!this.introFlyInActive) return;
+    this.introFlyInActive = false;
+    this.introFlyInElapsed = this.introFlyInDuration;
+    if (this.boundCamera) {
+      const spawn = this.getSpawnPoint();
+      this.boundCamera.position.copy(spawn.position);
+      this.boundCamera.lookAt(spawn.lookAt);
+    }
+  }
+
+  public isIntroFlyInActive(): boolean {
+    return this.introFlyInActive;
+  }
+
+  private playKoshiFurinNote(pan = 0): number {
+    // Japanese Hirajoshi / Koshi pentatonic chime frequencies (Hz)
+    const scale = [587.33, 659.25, 783.99, 880.0, 987.77, 1174.66, 1318.51];
+    const freq = scale[this.chimeNoteIndex % scale.length];
+    this.chimeNoteIndex++;
+
+    try {
+      if (typeof window === 'undefined') return freq;
+      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtx) return freq;
+      if (!this.webAudioCtx) {
+        this.webAudioCtx = new AudioCtx();
+      }
+      if (this.webAudioCtx.state === 'suspended') {
+        void this.webAudioCtx.resume();
+      }
+      const ctx = this.webAudioCtx;
+      const now = ctx.currentTime;
+
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(0.14, now + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 2.6);
+
+      const osc1 = ctx.createOscillator();
+      osc1.type = 'sine';
+      osc1.frequency.setValueAtTime(freq, now);
+
+      const osc2 = ctx.createOscillator();
+      osc2.type = 'triangle';
+      osc2.frequency.setValueAtTime(freq * 2.756, now); // glassy furin bell overtone
+      const overtoneGain = ctx.createGain();
+      overtoneGain.gain.setValueAtTime(0.045, now);
+      overtoneGain.gain.exponentialRampToValueAtTime(0.0001, now + 1.1);
+
+      let outputNode: AudioNode = gain;
+      if (typeof ctx.createStereoPanner === 'function') {
+        const panner = ctx.createStereoPanner();
+        panner.pan.setValueAtTime(Math.max(-0.85, Math.min(0.85, pan)), now);
+        gain.connect(panner);
+        panner.connect(ctx.destination);
+      } else {
+        outputNode.connect(ctx.destination);
+      }
+
+      osc1.connect(gain);
+      osc2.connect(overtoneGain);
+      overtoneGain.connect(gain);
+
+      osc1.start(now);
+      osc2.start(now);
+      osc1.stop(now + 2.7);
+      osc2.stop(now + 1.2);
+    } catch {
+      // Headless / WebAudio restricted environment
+    }
+    return freq;
+  }
+
+  private spawnChimeSparkleBurst(worldPos: THREE.Vector3): void {
+    const count = 24;
+    const positions = new Float32Array(count * 3);
+    const velocities = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      positions[i * 3] = worldPos.x + (Math.random() - 0.5) * 0.45;
+      positions[i * 3 + 1] = worldPos.y + (Math.random() - 0.5) * 0.35;
+      positions[i * 3 + 2] = worldPos.z + (Math.random() - 0.5) * 0.45;
+      velocities[i * 3] = (Math.random() - 0.5) * 1.4;
+      velocities[i * 3 + 1] = 0.5 + Math.random() * 1.3;
+      velocities[i * 3 + 2] = (Math.random() - 0.5) * 1.4;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    const mat = new THREE.PointsMaterial({
+      color: '#ffe2b8',
+      size: 0.24,
+      transparent: true,
+      opacity: 0.92,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const points = new THREE.Points(geo, mat);
+    points.name = 'ChimeSparkleBurst';
+    this.scene.add(points);
+    this.sparkleBursts.push({ points, velocities, age: 0, maxAge: 1.4 });
+  }
+
+  public ringChimeAtScreenPoint(
+    ndcX: number,
+    ndcY: number,
+  ): { hit: boolean; frequency?: number; chimeName?: string } {
+    if (!this.isInitialized || !this.boundCamera) return { hit: false };
+    this.ndcVec.set(ndcX, ndcY);
+    this.raycaster.setFromCamera(this.ndcVec, this.boundCamera);
+
+    const targets: THREE.Object3D[] = this.chimeSwayGroups.map((g) => g.mesh);
+    for (const p of this.heroAnimatedPivots) {
+      targets.push(p.pivot);
+    }
+
+    const hits = this.raycaster.intersectObjects(targets, true);
+    if (hits.length === 0) return { hit: false };
+
+    const hit = hits[0];
+    const hitObj = hit.object;
+    this.chimeImpulseMap.set(hitObj, { amp: 0.38, decayAt: this.lastElapsedTime + 3.2 });
+    if (hitObj.parent) {
+      this.chimeImpulseMap.set(hitObj.parent, { amp: 0.38, decayAt: this.lastElapsedTime + 3.2 });
+    }
+    this.spawnChimeSparkleBurst(hit.point);
+    const freq = this.playKoshiFurinNote(ndcX);
+    return { hit: true, frequency: freq, chimeName: hitObj.name || 'FurinChime' };
+  }
+
+  private createTanzakuWishTexture(text: string): THREE.Texture {
+    if (typeof document !== 'undefined') {
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = 128;
+        canvas.height = 384;
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          const grad = ctx.createLinearGradient(0, 0, 0, 384);
+          grad.addColorStop(0, '#fff4f7');
+          grad.addColorStop(0.55, '#ffd7e4');
+          grad.addColorStop(1, '#f9c2d6');
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, 128, 384);
+          ctx.strokeStyle = '#d49a52';
+          ctx.lineWidth = 4;
+          ctx.strokeRect(8, 8, 112, 368);
+          ctx.fillStyle = '#3b1e28';
+          ctx.font = 'bold 20px Georgia, serif';
+          ctx.textAlign = 'center';
+          const chars = Array.from(text.slice(0, 14));
+          chars.forEach((ch, idx) => {
+            ctx.fillText(ch, 64, 46 + idx * 23);
+          });
+          const tex = new THREE.CanvasTexture(canvas);
+          tex.colorSpace = THREE.SRGBColorSpace;
+          tex.needsUpdate = true;
+          return tex;
+        }
+      } catch {
+        // Fallback to procedural texture in headless Node
+      }
+    }
+    return this.texPack!.tanzakuPink;
+  }
+
+  public hangWishTanzaku(text: string): { id: string; position: THREE.Vector3 } {
+    const idx = this.wishCount++;
+    const anchor =
+      this.heroSakuraWishAnchors.length > 0
+        ? this.heroSakuraWishAnchors[idx % this.heroSakuraWishAnchors.length].clone()
+        : new THREE.Vector3(
+            Math.cos(idx * 1.1) * 5.2,
+            getWindChimeSanctuaryHeight(0, -24) + 3.6 + (idx % 3) * 0.35,
+            -24 + Math.sin(idx * 1.1) * 5.2,
+          );
+
+    const pivot = new THREE.Group();
+    const id = `wish-tanzaku-${idx + 1}`;
+    pivot.name = id;
+    pivot.position.copy(anchor);
+
+    const cord = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.005, 0.005, 0.36, 5),
+      new THREE.MeshStandardMaterial({ color: '#d8b46c', roughness: 0.7 }),
+    );
+    cord.position.y = -0.18;
+    pivot.add(cord);
+
+    const wishTex = this.createTanzakuWishTexture(text);
+    const ribbon = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.18, 0.56),
+      new THREE.MeshStandardMaterial({
+        map: wishTex,
+        emissive: '#ffb8cf',
+        emissiveIntensity: 0.55,
+        side: THREE.DoubleSide,
+        roughness: 0.55,
+      }),
+    );
+    ribbon.position.y = -0.62;
+    pivot.add(ribbon);
+
+    (this.wishRibbonGroup ?? this.scene).add(pivot);
+    this.heroAnimatedPivots.push({ pivot, phase: idx * 0.9, amp: 0.14 });
+    this.spawnChimeSparkleBurst(anchor);
+    this.playKoshiFurinNote(0);
+    return { id, position: anchor };
+  }
+
+  public releasePondLantern(): { id: string; position: THREE.Vector3 } {
+    const idx = this.pondLanterns.length;
+    const angle = 0.55 + idx * 0.48;
+    const radius = 19.5 + (idx % 4) * 2.8;
+    const lx = Math.cos(angle) * radius;
+    const lz = -24 + Math.sin(angle) * radius;
+    const ly = WIND_CHIME_WATER_LEVEL + 0.04;
+
+    const lantern = new THREE.Group();
+    const id = `pond-lantern-${idx + 1}`;
+    lantern.name = id;
+    lantern.position.set(lx, ly, lz);
+
+    const baseWood = new THREE.Mesh(
+      new THREE.BoxGeometry(0.56, 0.07, 0.56),
+      new THREE.MeshStandardMaterial({ color: '#5c3a24', roughness: 0.85 }),
+    );
+    baseWood.position.y = 0.035;
+    lantern.add(baseWood);
+
+    const paperShade = new THREE.Mesh(
+      new THREE.BoxGeometry(0.38, 0.46, 0.38),
+      new THREE.MeshStandardMaterial({
+        color: '#fff2cc',
+        emissive: '#ffaa44',
+        emissiveIntensity: 1.85,
+        roughness: 0.45,
+      }),
+    );
+    paperShade.position.y = 0.3;
+    lantern.add(paperShade);
+
+    const cap = new THREE.Mesh(
+      new THREE.BoxGeometry(0.44, 0.04, 0.44),
+      new THREE.MeshStandardMaterial({ color: '#46291a', roughness: 0.82 }),
+    );
+    cap.position.y = 0.54;
+    lantern.add(cap);
+
+    this.scene.add(lantern);
+    this.pondLanterns.push({
+      group: lantern,
+      angle,
+      radius,
+      speed: 0.035 + (idx % 3) * 0.008,
+      phase: idx * 1.3,
+    });
+    return { id, position: new THREE.Vector3(lx, ly, lz) };
   }
 
   public update(deltaTime: number, elapsedTime: number): void {
     if (!this.isInitialized) return;
     this.lastDeltaTime = deltaTime;
     this.lastElapsedTime = elapsedTime;
+
+    // Phase 0: 6.5s Cinematic Intro Fly-In camera spline
+    if (this.introFlyInActive && this.boundCamera && this.introPosCurve && this.introLookCurve) {
+      this.introFlyInElapsed += Math.min(deltaTime, 0.05);
+      const rawT = Math.min(1.0, this.introFlyInElapsed / this.introFlyInDuration);
+      const easedT = rawT < 0.5 ? 4 * rawT * rawT * rawT : 1 - Math.pow(-2 * rawT + 2, 3) / 2;
+      this.introPosCurve.getPoint(easedT, this.scratchVec3A);
+      this.introLookCurve.getPoint(easedT, this.scratchVec3B);
+      this.boundCamera.position.copy(this.scratchVec3A);
+      this.boundCamera.lookAt(this.scratchVec3B);
+      if (rawT >= 1.0) {
+        this.introFlyInActive = false;
+      }
+    }
 
     if (this.skyMaterial) this.skyMaterial.uniforms.uTime.value = elapsedTime;
     if (this.waterMaterial) this.waterMaterial.uniforms.uTime.value = elapsedTime;
@@ -3184,14 +3698,79 @@ export class WindChimeSanctuaryScene implements ISpace {
     if (this.waterfallMaterial) this.waterfallMaterial.uniforms.uTime.value = elapsedTime;
     if (this.incenseSmoke) this.incenseSmoke.uniforms.uTime.value = elapsedTime;
 
-    const windSway = this.currentConfig?.wind?.swayIntensity ?? 0.75;
-    for (let i = 0; i < this.heroAnimatedPivots.length; i++) {
-      const p = this.heroAnimatedPivots[i];
-      p.pivot.rotation.x = Math.sin(elapsedTime * 1.65 + p.phase) * p.amp * windSway;
-      p.pivot.rotation.z = Math.cos(elapsedTime * 1.28 + p.phase * 1.2) * p.amp * 1.3 * windSway;
+    if (this.canopyFieldGroup) {
+      updateWindChimeCanopyFx(this.canopyFieldGroup, elapsedTime, this.getMoodValue());
     }
 
-    // Distance-culled, 30 Hz throttled breeze sway across instanced wind chimes
+    const windSway = this.currentConfig?.wind?.swayIntensity ?? 0.78;
+    for (let i = 0; i < this.heroAnimatedPivots.length; i++) {
+      const p = this.heroAnimatedPivots[i];
+      let boost = 0;
+      const imp = this.chimeImpulseMap.get(p.pivot);
+      if (imp) {
+        const rem = imp.decayAt - elapsedTime;
+        if (rem > 0) {
+          boost = imp.amp * (rem / 3.2);
+        } else {
+          this.chimeImpulseMap.delete(p.pivot);
+        }
+      }
+      const amp = p.amp * windSway + boost;
+      p.pivot.rotation.x = Math.sin(elapsedTime * 1.65 + p.phase) * amp;
+      p.pivot.rotation.z = Math.cos(elapsedTime * 1.28 + p.phase * 1.2) * amp * 1.3;
+    }
+
+    // Living Motion: swimming Koi fish & gentle bamboo Shishi-odoshi water rockers
+    for (let i = 0; i < this.koiSwimPivots.length; i++) {
+      const k = this.koiSwimPivots[i];
+      k.pivot.rotation.y = elapsedTime * k.speed + k.phase;
+      k.pivot.position.y = k.baseY + Math.sin(elapsedTime * 1.6 + k.phase) * 0.025;
+      if (k.tailPivot) {
+        k.tailPivot.rotation.y = Math.sin(elapsedTime * 6.2 + k.phase) * 0.25;
+      }
+    }
+    for (let i = 0; i < this.shishiOdoshiPivots.length; i++) {
+      const rocker = this.shishiOdoshiPivots[i];
+      const cycle = (elapsedTime * 0.28 + i * 0.5) % 1.0;
+      const tip = cycle > 0.85 ? Math.sin(((cycle - 0.85) / 0.15) * Math.PI) * 0.52 : -0.12 + cycle * 0.14;
+      rocker.rotation.x = tip;
+    }
+
+    // Floating user Pond Lanterns drifting gently on Mirror Koi Pond
+    for (let i = 0; i < this.pondLanterns.length; i++) {
+      const l = this.pondLanterns[i];
+      const ang = l.angle + elapsedTime * l.speed;
+      l.group.position.x = Math.cos(ang) * l.radius;
+      l.group.position.z = -24 + Math.sin(ang) * l.radius;
+      l.group.position.y = WIND_CHIME_WATER_LEVEL + 0.04 + Math.sin(elapsedTime * 1.8 + l.phase) * 0.025;
+      l.group.rotation.y = -ang + Math.sin(elapsedTime * 0.7 + l.phase) * 0.12;
+    }
+
+    // Click-to-ring golden sparkle bursts
+    for (let i = this.sparkleBursts.length - 1; i >= 0; i--) {
+      const b = this.sparkleBursts[i];
+      b.age += deltaTime;
+      if (b.age >= b.maxAge) {
+        this.scene.remove(b.points);
+        b.points.geometry.dispose();
+        (b.points.material as THREE.Material).dispose();
+        this.sparkleBursts.splice(i, 1);
+        continue;
+      }
+      const posAttr = b.points.geometry.getAttribute('position') as THREE.BufferAttribute;
+      for (let k = 0; k < posAttr.count; k++) {
+        posAttr.setXYZ(
+          k,
+          posAttr.getX(k) + b.velocities[k * 3] * deltaTime,
+          posAttr.getY(k) + b.velocities[k * 3 + 1] * deltaTime,
+          posAttr.getZ(k) + b.velocities[k * 3 + 2] * deltaTime,
+        );
+      }
+      posAttr.needsUpdate = true;
+      (b.points.material as THREE.PointsMaterial).opacity = Math.max(0, 1 - b.age / b.maxAge);
+    }
+
+    // Distance-culled, 30 Hz throttled propagating wind-wave sway across instanced wind chimes
     if (this.lastChimeAnimTime < 0 || Math.abs(elapsedTime - this.lastChimeAnimTime) >= 0.032) {
       this.lastChimeAnimTime = elapsedTime;
       const camX = this.boundCamera ? this.boundCamera.position.x : 0;
@@ -3202,11 +3781,23 @@ export class WindChimeSanctuaryScene implements ISpace {
         const dz = camZ - grp.centerZ;
         if (dx * dx + dz * dz > grp.maxActiveDistSq) continue;
 
+        let meshBoost = 0;
+        const imp = this.chimeImpulseMap.get(grp.mesh);
+        if (imp) {
+          const rem = imp.decayAt - elapsedTime;
+          if (rem > 0) {
+            meshBoost = imp.amp * 0.45 * (rem / 3.2);
+          } else {
+            this.chimeImpulseMap.delete(grp.mesh);
+          }
+        }
+        const effAmp = grp.swayAmp * windSway + meshBoost;
+
         const count = grp.baseMatrices.length;
         for (let i = 0; i < count; i++) {
           const ph = grp.phases[i];
-          const rx = Math.sin(elapsedTime * 1.45 + ph) * grp.swayAmp * windSway;
-          const rz = Math.cos(elapsedTime * 1.18 + ph * 1.3) * grp.swayAmp * 1.25 * windSway;
+          const rx = Math.sin(elapsedTime * 1.55 + ph) * effAmp;
+          const rz = Math.cos(elapsedTime * 1.22 + ph * 1.25) * effAmp * 1.25;
           this.scratchEuler.set(rx, 0, rz);
           this.scratchRotMat.makeRotationFromEuler(this.scratchEuler);
           this.scratchMat4.multiplyMatrices(grp.baseMatrices[i], this.scratchRotMat);
@@ -3253,10 +3844,10 @@ export class WindChimeSanctuaryScene implements ISpace {
   }
 
   public getSpawnPoint(): ISpawnPoint {
-    const sy = getWindChimeSanctuaryHeight(0, 56.5) + 1.75;
+    const sy = getWindChimeSanctuaryHeight(0, 45) + 1.85;
     return {
-      position: new THREE.Vector3(0, sy, 56.5),
-      lookAt: new THREE.Vector3(-1.0, getWindChimeSanctuaryHeight(-1.0, 44.8) + 5.2, 44.8),
+      position: new THREE.Vector3(0, sy, 45),
+      lookAt: new THREE.Vector3(0, 9.5, -24),
     };
   }
 
@@ -3290,9 +3881,10 @@ export class WindChimeSanctuaryScene implements ISpace {
     });
 
     return [
-      poi('Quảng trường Chuông Gió & Đình Bát Giác', 'Trung tâm', 0, 42, 0, 12, 2.2, 6.0),
-      poi('Cây Anh Đào Cổ Thụ & 6 Chuông Furin Nhật Bản', 'Trung tâm', 0, 57.0, -1.0, 44.8, 2.2, 5.2),
+      poi('Đường Hầm Chuông Gió Furin Komichi & Hồ Gương', 'Trung tâm', 0, 45, 0, -24, 1.85, 9.5),
+      poi('Cây Anh Đào Cổ Thụ 30m & Cầu Gỗ Đỏ Taiko-bashi', 'Trung tâm', 0, 22, 0, -24, 2.2, 11.5),
       poi('Đường Hầm Chuông Gió Bắc (Furin Komichi)', 'Trung tâm', 0, -128, 0, -210, 2.2, 3.8),
+      poi('Đường Hầm Cổng Torii Fushimi Inari', 'Chùa Cổ', 0, -262, 0, -370, 2.2, 4.5),
       poi('Chùa Cổ Ngũ Tầng & Lầu Chuông Shōrō', 'Chùa Cổ', 0, -356, -8, -412, 2.4, 12.0),
       poi('Cổng Chuông Đồng Rồng Mái Chùa', 'Chùa Cổ', 0, -375.2, 0, -382, 3.65, 5.95),
       poi('Vườn Hoa Anh Đào & Trà Quán', 'Vườn Hoa Anh Đào', 438, -20, 460, -40, 3.0, 2.4),
@@ -3307,8 +3899,26 @@ export class WindChimeSanctuaryScene implements ISpace {
 
   public dispose(): void {
     this.isInitialized = false;
+    this.introFlyInActive = false;
+    this.introPosCurve = null;
+    this.introLookCurve = null;
     this.chimeSwayGroups = [];
     this.heroAnimatedPivots = [];
+    this.koiSwimPivots = [];
+    this.shishiOdoshiPivots = [];
+    this.heroEmissiveLanternMaterials = [];
+    this.heroUplightGroup = null;
+    this.heroSakuraWishAnchors = [];
+    this.wishRibbonGroup = null;
+    this.pondLanterns = [];
+    this.sparkleBursts = [];
+    this.chimeImpulseMap.clear();
+    this.nightPointLights = [];
+    this.canopyFieldGroup = null;
+    if (this.webAudioCtx) {
+      void this.webAudioCtx.close().catch(() => {});
+      this.webAudioCtx = null;
+    }
     this.weatherParticles?.dispose();
     this.weatherParticles = null;
     this.incenseSmoke?.dispose();
@@ -3345,6 +3955,7 @@ export class WindChimeSanctuaryScene implements ISpace {
     this.ambientLight = null;
     this.hemiLight = null;
     this.directionalLight = null;
+    this.frontBounceLight = null;
     this.scene.clear();
   }
 }

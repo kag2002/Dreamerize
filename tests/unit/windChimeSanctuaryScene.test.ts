@@ -64,7 +64,7 @@ describe('WindChimeSanctuaryScene ("Vườn Chuông Gió Thanh Tịnh")', () => 
     // Spawn & POIs covering all 5 regions + Furin Komichi tunnels & new landmarks
     const spawn = scene.getSpawnPoint();
     expect(Number.isFinite(spawn.position.y)).toBe(true);
-    expect(spawn.position.z).toBeGreaterThan(50);
+    expect(spawn.position.z).toBeGreaterThanOrEqual(40);
 
     const pois = scene.getPointsOfInterest();
     expect(pois.length).toBeGreaterThanOrEqual(12);
@@ -85,7 +85,41 @@ describe('WindChimeSanctuaryScene ("Vườn Chuông Gió Thanh Tịnh")', () => 
     }
     expect(getWindChimeSanctuaryHeight(0, -247.5)).toBeLessThan(WIND_CHIME_WATER_LEVEL);
 
-    // Atmosphere switching, update loop & clean disposal
+    // Atmosphere switching (Golden Hour default + day/sunset/night moods), intro fly-in, interactive wish & pond lantern
+    expect(scene.getAtmosphereMood()).toBe('sunset');
+    expect(threeScene.getObjectByName('SanctuaryGodRays')).toBeDefined();
+    expect(threeScene.getObjectByName('SanctuaryFireflies')).toBeDefined();
+    expect(threeScene.getObjectByName('TaikoBashiVermilionBridge')).toBeDefined();
+    expect(threeScene.getObjectByName('FushimiInariToriiTunnel')).toBeDefined();
+    expect(threeScene.getObjectByName('CentralPondKoiFish')).toBeDefined();
+
+    // Total chimes across the entire map >= 4,000
+    let totalChimeBells = 0;
+    threeScene.traverse((obj) => {
+      const inst = obj as THREE.InstancedMesh;
+      if (inst.isInstancedMesh && /Chime|Furin/i.test(inst.name) && !/Ribbon/i.test(inst.name)) {
+        totalChimeBells += inst.count;
+      }
+    });
+    expect(totalChimeBells).toBeGreaterThanOrEqual(4000);
+
+    scene.startIntroFlyIn();
+    expect(scene.isIntroFlyInActive()).toBe(true);
+    scene.update(0.016, 0.5);
+    scene.skipIntroFlyIn();
+    expect(scene.isIntroFlyInActive()).toBe(false);
+
+    const wish = scene.hangWishTanzaku('Bình an & Hạnh phúc');
+    expect(threeScene.getObjectByName(wish.id)).toBeDefined();
+    const lantern = scene.releasePondLantern();
+    expect(threeScene.getObjectByName(lantern.id)).toBeDefined();
+
+    scene.setAtmosphereMood('day');
+    expect(scene.getAtmosphereMood()).toBe('day');
+    scene.setAtmosphereMood('night');
+    expect(scene.getAtmosphereMood()).toBe('night');
+    scene.setAtmosphereMood('sunset');
+
     scene.setAtmosphereState({ timeOfDay: 18.0, weather: 'mist' });
     scene.setAtmosphereState({ timeOfDay: 22.0, weather: 'fireflies' });
     scene.update(0.016, 1.5);

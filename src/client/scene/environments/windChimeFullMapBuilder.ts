@@ -30,15 +30,11 @@ interface KaresansuiGardenSpec {
   depth: number;
 }
 
-type QuadrantKey = 'NE' | 'NW' | 'SE' | 'SW';
+type HalfKey = 'North' | 'South';
+const HALF_KEYS: readonly HalfKey[] = ['North', 'South'];
 
-const QUADRANT_KEYS: readonly QuadrantKey[] = ['NE', 'NW', 'SE', 'SW'];
-
-function getQuadrantKey(x: number, z: number): QuadrantKey {
-  if (x >= 0 && z < 0) return 'NE';
-  if (x < 0 && z < 0) return 'NW';
-  if (x >= 0 && z >= 0) return 'SE';
-  return 'SW';
+function getHalfKey(z: number): HalfKey {
+  return z < 0 ? 'North' : 'South';
 }
 
 function finalizeStaticTransform(obj: THREE.Object3D): void {
@@ -104,7 +100,6 @@ function solveDiagonalStreamCircleCrossing(
   const x = along * cosP - perp * sinP;
   const z = along * sinP + perp * cosP;
 
-  // Perpendicular to the local stream tangent so the bridge crosses cleanly square to the banks
   const dPerp = 28 * 0.014 * Math.cos(along * 0.014 + k * 1.57);
   const tx = cosP - dPerp * sinP;
   const tz = sinP + dPerp * cosP;
@@ -270,9 +265,9 @@ export function getWindChimeBridgeSpecs(): WindChimeBridgeSpec[] {
 }
 
 function isInsideExistingDistrictCore(x: number, z: number): boolean {
-  if (Math.hypot(x, z) < 76) return true; // Central Plaza flagstones & Octagonal Pavilion
-  if (Math.abs(x) < 16 && z > 20 && z < 78) return true; // Hero Sakura approach & spawn vista
-  if (Math.hypot(x, z + 420) < 112) return true; // Zen Temple Pagoda & Shoro Bell Tower
+  if (Math.hypot(x, z) < 76) return true; // Central Plaza, Lotus Pond & 30m Hero Sakura at (0,0,-24)
+  if (Math.abs(x) < 16 && z > 18 && z < 84) return true; // Spawn Furin Komichi entrance vista
+  if (Math.hypot(x, z + 420) < 112) return true; // Zen Temple 5-Story Pagoda & Shoro Bell Tower
   if (Math.hypot(x - 460, z + 40) < 138) return true; // Cherry Blossom Garden core
   if (Math.hypot(x + 460, z + 40) < 148) return true; // Bamboo Forest & Terraced Stream core
   if (Math.hypot(x, z - 460) < 152) return true; // Grand Serenity Park amphitheater
@@ -308,10 +303,10 @@ function isInBambooStreamOrSouthPond(x: number, z: number): boolean {
   return false;
 }
 
-/**
- * Builds a single arched Taiko-bashi bridge prototype (span = 36m along Z, width = 6.6m along X)
- * split into structural beams/railings, plank/stone deck, and brass giboshi finials.
- */
+// ============================================================================
+// ARCHITECTURAL GEOMETRY BUILDERS
+// ============================================================================
+
 function buildTaikoBashiBridgeParts(
   ctx: WindChimeBuilderContext,
   style: BridgeStyle,
@@ -336,7 +331,6 @@ function buildTaikoBashiBridgeParts(
     return archRise * (1 - u * u);
   };
 
-  // Curved planked deck & twin main arch girders + stone abutment skirts
   const segLen = span / segs;
   for (let i = 0; i < segs; i++) {
     const z0 = -halfSpan + i * segLen;
@@ -353,22 +347,19 @@ function buildTaikoBashiBridgeParts(
     deckSeg.translate(0, yMid, zMid);
     deckParts.push(deckSeg);
 
-    // Anti-slip cross cleats on steep vermilion wood decks, or coping blocks on granite
-    if (style === 'vermilion' && i % 1 === 0) {
+    if (style === 'vermilion') {
       const cleat = new THREE.BoxGeometry(width - 0.8, 0.06, 0.14);
       cleat.rotateX(-pitch);
       cleat.translate(0, yMid + 0.13, zMid);
       deckParts.push(cleat);
     }
 
-    // Twin side arch girders / stone parapet curbs
     for (const sx of [-1, 1]) {
       const girder = new THREE.BoxGeometry(0.42, style === 'granite' ? 0.85 : 0.62, chord + 0.04);
       girder.rotateX(-pitch);
       girder.translate(sx * (halfW - 0.22), yMid - 0.18, zMid);
       structParts.push(girder);
 
-      // Curved top & mid railing bars
       const topRail = new THREE.BoxGeometry(0.22, 0.16, chord + 0.05);
       topRail.rotateX(-pitch);
       topRail.translate(sx * (halfW - 0.22), yMid + 1.08, zMid);
@@ -381,7 +372,6 @@ function buildTaikoBashiBridgeParts(
     }
   }
 
-  // Deep underwater support pilings & vertical railing balusters
   for (let p = 0; p <= 8; p++) {
     const u = -1 + (p / 8) * 2;
     const pz = u * halfSpan;
@@ -396,7 +386,6 @@ function buildTaikoBashiBridgeParts(
       structParts.push(post);
 
       if (isEndPost || p === 4) {
-        // Brass Giboshi onion finial atop main newel posts
         const collar = new THREE.CylinderGeometry(0.16, 0.18, 0.1, 8);
         collar.translate(sx * (halfW - 0.22), py + postH + 0.05, pz);
         const bulb = new THREE.SphereGeometry(0.15, 10, 8);
@@ -407,7 +396,6 @@ function buildTaikoBashiBridgeParts(
       }
     }
 
-    // Underwater stone/timber piers for interior spans
     if (p >= 2 && p <= 6 && p % 2 === 0) {
       const pierH = py + 3.4;
       for (const px of [-halfW * 0.65, 0, halfW * 0.65]) {
@@ -421,7 +409,6 @@ function buildTaikoBashiBridgeParts(
     }
   }
 
-  // Grounded stone approach ramps at both ends (-halfSpan & +halfSpan) embedded deep into terrain
   for (const sz of [-1, 1]) {
     const abutment = new THREE.BoxGeometry(width + 0.6, 3.6, 3.2);
     abutment.translate(0, -1.75, sz * (halfSpan + 0.9));
@@ -440,11 +427,6 @@ function buildTaikoBashiBridgeParts(
   };
 }
 
-/**
- * Builds a soaring traditional curved-Kasagi Japanese Torii Gate (~6.2m clear portal height,
- * 11.2m clear span) with heavy Mikage-ishi stone Kamebara plinths so Furin Komichi tunnels
- * (4.35m height, 7.4m width) pass cleanly underneath with zero beam or post collisions.
- */
 function buildToriiGateParts(ctx: WindChimeBuilderContext): {
   frameGeo: THREE.BufferGeometry;
   plinthGeo: THREE.BufferGeometry;
@@ -454,7 +436,6 @@ function buildToriiGateParts(ctx: WindChimeBuilderContext): {
   const halfSpan = 5.65;
 
   for (const sx of [-1, 1]) {
-    // Stepped dark Mikage-ishi stone Kamebara column plinth grounded deep into flagstones
     const basePlinth = new THREE.CylinderGeometry(0.62, 0.76, 1.05, 10);
     basePlinth.translate(sx * halfSpan, 0.16, 0);
     const collarPlinth = new THREE.CylinderGeometry(0.46, 0.6, 0.36, 10);
@@ -466,18 +447,15 @@ function buildToriiGateParts(ctx: WindChimeBuilderContext): {
     pillar.translate(sx * (halfSpan - 0.1), 3.72, 0);
     frameParts.push(pillar);
 
-    // Kusabi wedge collars at elevated Nuki height
     const wedge = new THREE.BoxGeometry(1.05, 0.24, 0.4);
     wedge.translate(sx * (halfSpan - 0.16), 5.8, 0);
     frameParts.push(wedge);
   }
 
-  // Nuki lower tie beam (y = 5.75m, clearing 4.35m Furin tunnels by +1.4m!)
   const nuki = new THREE.BoxGeometry(13.8, 0.32, 0.28);
   nuki.translate(0, 5.75, 0);
   frameParts.push(nuki);
 
-  // Shimaki upper beam & curved upturned Kasagi lintel
   const shimaki = new THREE.BoxGeometry(14.4, 0.36, 0.36);
   shimaki.translate(0, 6.68, 0);
   frameParts.push(shimaki);
@@ -486,7 +464,6 @@ function buildToriiGateParts(ctx: WindChimeBuilderContext): {
   kasagi.translate(0, 6.88, 0);
   plinthParts.push(kasagi);
 
-  // Gakuzuka center plaque
   const strut = new THREE.BoxGeometry(0.62, 0.94, 0.32);
   strut.translate(0, 6.22, 0);
   frameParts.push(strut);
@@ -497,10 +474,6 @@ function buildToriiGateParts(ctx: WindChimeBuilderContext): {
   };
 }
 
-/**
- * Builds a single Cedar Wind-Chime Pergola Tunnel Bay (width ~11.0m, depth ~4.8m, height ~4.3m)
- * with grounded Mikage-ishi stone column plinths under every post.
- */
 function buildPergolaBayParts(ctx: WindChimeBuilderContext): {
   woodGeo: THREE.BufferGeometry;
   plinthGeo: THREE.BufferGeometry;
@@ -526,13 +499,11 @@ function buildPergolaBayParts(ctx: WindChimeBuilderContext): {
       parts.push(brace);
     }
 
-    // Longitudinal side plate
     const sidePlate = new THREE.BoxGeometry(0.28, 0.24, halfDepth * 2 + 0.9);
     sidePlate.translate(sx * halfSpan, 4.14, 0);
     parts.push(sidePlate);
   }
 
-  // Twin main crossbeams + 5 overhead slatted Furin-hanging rafters at y ~ 4.25..4.42m
   for (const sz of [-halfDepth, halfDepth]) {
     const beam = new THREE.BoxGeometry(halfSpan * 2 + 1.8, 0.28, 0.26);
     beam.translate(0, 4.22, sz);
@@ -550,16 +521,12 @@ function buildPergolaBayParts(ctx: WindChimeBuilderContext): {
   };
 }
 
-/**
- * Builds a traditional Mikage-ishi stone Tōrō lantern split into granite body and warm glowing core.
- */
 function buildStoneToroLanternParts(ctx: WindChimeBuilderContext): {
   stoneGeo: THREE.BufferGeometry;
   glowGeo: THREE.BufferGeometry;
 } {
   const stoneParts: THREE.BufferGeometry[] = [];
-
-  const plinth = new THREE.CylinderGeometry(0.42, 0.52, 0.48, 6);
+  const plinth = new THREE.CylinderGeometry(0.42, 0.54, 0.48, 6);
   plinth.translate(0, 0.04, 0);
   const shaft = new THREE.CylinderGeometry(0.17, 0.23, 1.25, 6);
   shaft.translate(0, 0.9, 0);
@@ -590,9 +557,280 @@ function buildStoneToroLanternParts(ctx: WindChimeBuilderContext): {
 }
 
 /**
- * Builds a multi-tiered Japanese Cedar (Sugi) geometry pair (fluted trunk + layered evergreen crown).
+ * Builds an Arashiyama Kenninji-gaki woven split-bamboo fence bay (5.0m along Z, 1.55m tall)
+ * with split staves, horizontal bamboo cross-rails, dark hemp lashings, and grounded posts.
  */
-function buildSugiCedarParts(ctx: WindChimeBuilderContext): {
+function buildArashiyamaBambooFenceParts(ctx: WindChimeBuilderContext): {
+  bambooGeo: THREE.BufferGeometry;
+  tieGeo: THREE.BufferGeometry;
+} {
+  const bambooParts: THREE.BufferGeometry[] = [];
+  const tieParts: THREE.BufferGeometry[] = [];
+  const bayLen = 5.0;
+  const h = 1.55;
+
+  // Vertical split-bamboo staves
+  const staveCount = 16;
+  for (let i = 0; i < staveCount; i++) {
+    const z = -bayLen * 0.5 + (i + 0.5) * (bayLen / staveCount);
+    const stave = new THREE.CylinderGeometry(0.055, 0.06, h + 0.25, 5);
+    stave.scale(0.55, 1, 1.1);
+    stave.translate(0, h * 0.5 - 0.12, z);
+    bambooParts.push(stave);
+  }
+
+  // Grounded corner/mid bamboo posts & 3 horizontal cross-rails + top coping bamboo
+  for (const pz of [-bayLen * 0.5, 0, bayLen * 0.5]) {
+    const post = new THREE.CylinderGeometry(0.08, 0.09, h + 0.5, 6);
+    post.translate(0, h * 0.5 - 0.2, pz);
+    bambooParts.push(post);
+  }
+  for (const ry of [0.35, 0.92, 1.48]) {
+    const rail = new THREE.CylinderGeometry(0.055, 0.055, bayLen + 0.12, 6);
+    rail.rotateX(Math.PI * 0.5);
+    rail.translate(0.05, ry, 0);
+    bambooParts.push(rail);
+
+    // Dark hemp rope lashing knots at each post junction
+    for (const pz of [-bayLen * 0.45, 0, bayLen * 0.45]) {
+      const knot = new THREE.TorusGeometry(0.085, 0.018, 5, 8);
+      knot.rotateY(Math.PI * 0.5);
+      knot.translate(0.03, ry, pz);
+      tieParts.push(knot);
+    }
+  }
+
+  return {
+    bambooGeo: ctx.mergeNormalizedParts(bambooParts, true),
+    tieGeo: ctx.mergeNormalizedParts(tieParts, true),
+  };
+}
+
+// ============================================================================
+// BOTANICAL GEOMETRY BUILDERS (4 SAKURA VARIANTS, BAMBOO CLUMPS, MAPLE, WILLOW,
+// NIWAKI, IRIS, TOP-MOSS BOULDERS & 10M-RULE PROPS)
+// ============================================================================
+
+/**
+ * Builds 4 genuinely distinct Sakura variants (0=Upright, 1=Leaning, 2=Weeping, 3=Sapling)
+ * with visible flared roots, multi-level dark cherry boughs, and airy asymmetric blossom clusters.
+ */
+function buildSakuraVariantParts(
+  ctx: WindChimeBuilderContext,
+  variant: 0 | 1 | 2 | 3,
+): {
+  trunkGeo: THREE.BufferGeometry;
+  crownGeo: THREE.BufferGeometry;
+} {
+  const trunkParts: THREE.BufferGeometry[] = [];
+  const crownParts: THREE.BufferGeometry[] = [];
+
+  if (variant === 0) {
+    // Variant 0: Stately Upright Yoshino Sakura (flared roots, 4 spreading limbs, airy layered umbrella)
+    const rootFlare = new THREE.CylinderGeometry(0.32, 0.58, 1.2, 7);
+    rootFlare.translate(0, 0.25, 0);
+    const trunkCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, -0.35, 0),
+      new THREE.Vector3(0.15, 1.8, -0.1),
+      new THREE.Vector3(-0.1, 3.6, 0.15),
+      new THREE.Vector3(0.05, 5.2, 0),
+    ]);
+    trunkParts.push(rootFlare, new THREE.TubeGeometry(trunkCurve, 10, 0.25, 7, false));
+
+    const limbs: Array<[number, number, number, number, number, number]> = [
+      [0.0, 3.7, 0.0, -2.6, 5.8, 1.2],
+      [0.0, 3.9, 0.0, 2.5, 6.0, -1.0],
+      [0.0, 4.2, 0.0, 1.1, 6.6, 2.4],
+      [0.0, 4.4, 0.0, -1.3, 6.4, -2.3],
+    ];
+    for (const [x0, y0, z0, x1, y1, z1] of limbs) {
+      const mid = new THREE.Vector3((x0 + x1) * 0.5, (y0 + y1) * 0.55, (z0 + z1) * 0.5);
+      const lCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(x0, y0, z0),
+        mid,
+        new THREE.Vector3(x1, y1, z1),
+      ]);
+      trunkParts.push(new THREE.TubeGeometry(lCurve, 7, 0.12, 6, false));
+
+      const cluster = ctx.createBotanicalCanopyCardClusterGeometry(4.2, 2.5, y1 + 0.5);
+      cluster.translate(x1 * 1.05, 0, z1 * 1.05);
+      crownParts.push(cluster);
+    }
+    const topCluster = ctx.createBotanicalCanopyCardClusterGeometry(5.0, 2.8, 7.2);
+    crownParts.push(topCluster);
+  } else if (variant === 1) {
+    // Variant 1: Romantic Leaning Lakeside Sakura (graceful S-curve overhang)
+    const rootFlare = new THREE.CylinderGeometry(0.3, 0.54, 1.1, 7);
+    rootFlare.translate(0, 0.2, 0);
+    const trunkCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, -0.35, 0),
+      new THREE.Vector3(0.55, 1.7, 0.1),
+      new THREE.Vector3(1.5, 3.6, 0.25),
+      new THREE.Vector3(2.45, 5.1, 0.15),
+    ]);
+    trunkParts.push(rootFlare, new THREE.TubeGeometry(trunkCurve, 10, 0.22, 7, false));
+
+    const boughs: Array<[THREE.Vector3, THREE.Vector3, number]> = [
+      [new THREE.Vector3(1.1, 3.0, 0.2), new THREE.Vector3(-1.4, 4.9, 1.4), 3.8],
+      [new THREE.Vector3(1.7, 4.0, 0.2), new THREE.Vector3(4.0, 5.3, -0.8), 4.4],
+      [new THREE.Vector3(2.2, 4.8, 0.15), new THREE.Vector3(2.9, 6.6, 1.9), 4.1],
+      [new THREE.Vector3(2.4, 5.0, 0.15), new THREE.Vector3(1.5, 6.7, -1.8), 3.9],
+    ];
+    for (const [p0, p1, cw] of boughs) {
+      const c = new THREE.CatmullRomCurve3([p0, p0.clone().lerp(p1, 0.5).add(new THREE.Vector3(0, 0.4, 0)), p1]);
+      trunkParts.push(new THREE.TubeGeometry(c, 7, 0.11, 6, false));
+      const cl = ctx.createBotanicalCanopyCardClusterGeometry(cw, 2.3, p1.y + 0.35);
+      cl.translate(p1.x, 0, p1.z);
+      crownParts.push(cl);
+    }
+  } else if (variant === 2) {
+    // Variant 2: Shidare-zakura (Weeping Sakura with cascading vertical blossom curtains)
+    const rootFlare = new THREE.CylinderGeometry(0.32, 0.56, 1.15, 7);
+    rootFlare.translate(0, 0.22, 0);
+    const trunkCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, -0.35, 0),
+      new THREE.Vector3(-0.2, 2.1, 0.12),
+      new THREE.Vector3(0.15, 4.4, -0.1),
+      new THREE.Vector3(0.0, 6.0, 0),
+    ]);
+    trunkParts.push(rootFlare, new THREE.TubeGeometry(trunkCurve, 10, 0.23, 7, false));
+
+    for (let k = 0; k < 5; k++) {
+      const ang = (k / 5) * Math.PI * 2 + 0.3;
+      const rx = Math.cos(ang) * 2.7;
+      const rz = Math.sin(ang) * 2.7;
+      const arch = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0, 4.8, 0),
+        new THREE.Vector3(rx * 0.65, 6.1, rz * 0.65),
+        new THREE.Vector3(rx * 1.1, 4.7, rz * 1.1),
+      ]);
+      trunkParts.push(new THREE.TubeGeometry(arch, 8, 0.095, 5, false));
+
+      // Long vertical weeping blossom drapes hanging gracefully down
+      const drape = ctx.createBotanicalCanopyCardClusterGeometry(2.8, 4.2, 3.8);
+      drape.translate(rx * 1.05, 0, rz * 1.05);
+      crownParts.push(drape);
+    }
+    const domeCap = ctx.createBotanicalCanopyCardClusterGeometry(4.4, 2.4, 6.5);
+    crownParts.push(domeCap);
+  } else {
+    // Variant 3: Young Slender Sakura Sapling (delicate forked branches, airy upper blossom tufts)
+    const trunkCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, -0.3, 0),
+      new THREE.Vector3(0.1, 1.4, -0.08),
+      new THREE.Vector3(-0.12, 2.8, 0.12),
+    ]);
+    trunkParts.push(new THREE.TubeGeometry(trunkCurve, 8, 0.12, 6, false));
+
+    const twigs: Array<[number, number, number]> = [
+      [-1.35, 4.3, 0.75],
+      [1.3, 4.5, -0.65],
+      [0.25, 4.9, 1.15],
+    ];
+    for (const [tx, ty, tz] of twigs) {
+      const tc = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-0.08, 2.5, 0.08),
+        new THREE.Vector3(tx * 0.55, (2.5 + ty) * 0.52, tz * 0.55),
+        new THREE.Vector3(tx, ty, tz),
+      ]);
+      trunkParts.push(new THREE.TubeGeometry(tc, 6, 0.065, 5, false));
+      const tuft = ctx.createBotanicalCanopyCardClusterGeometry(2.8, 1.8, ty + 0.25);
+      tuft.translate(tx, 0, tz);
+      crownParts.push(tuft);
+    }
+  }
+
+  return {
+    trunkGeo: ctx.mergeNormalizedParts(trunkParts, true),
+    crownGeo: ctx.mergeNormalizedParts(crownParts, true),
+  };
+}
+
+/**
+ * Builds a natural multi-culm Bamboo Clump (6 or 9 culms, NOT straight rows) with explicit
+ * protruding node rings (~35cm spacing) and curved feathery top leaf sprays.
+ */
+function buildBambooClumpParts(
+  ctx: WindChimeBuilderContext,
+  culmCount: number,
+  seed: number,
+): {
+  culmGeo: THREE.BufferGeometry;
+  crownGeo: THREE.BufferGeometry;
+} {
+  const rand = ctx.createRng(seed);
+  const culmParts: THREE.BufferGeometry[] = [];
+  const crownParts: THREE.BufferGeometry[] = [];
+
+  for (let c = 0; c < culmCount; c++) {
+    const ang = (c / culmCount) * Math.PI * 2 + (rand() - 0.5) * 0.45;
+    const rad = c === 0 ? 0.15 : 0.35 + rand() * 0.95;
+    const ox = Math.cos(ang) * rad;
+    const oz = Math.sin(ang) * rad;
+    const totalH = 9.5 + rand() * 4.5;
+    const segs = 14; // ~0.7..0.9m visual rings + texture nodes every ~35cm
+    const baseR = 0.09 + rand() * 0.04;
+
+    const profile: THREE.Vector2[] = [];
+    for (let s = 0; s <= segs; s++) {
+      const t = s / segs;
+      const y = t * totalH;
+      const r = baseR * (1.0 - t * 0.48);
+      profile.push(new THREE.Vector2(r, y));
+      if (s < segs) {
+        // Explicit raised bamboo node ring
+        profile.push(new THREE.Vector2(r * 1.18, y + 0.05));
+        profile.push(new THREE.Vector2(r * 0.98, y + 0.11));
+      }
+    }
+    const stalk = new THREE.LatheGeometry(profile, 7);
+    const lean = 0.04 + rand() * 0.09;
+    stalk.rotateZ(Math.cos(ang) * lean);
+    stalk.rotateX(Math.sin(ang) * lean);
+    stalk.translate(ox, -0.25, oz);
+    culmParts.push(stalk);
+
+    if (c % 2 === 0) {
+      const tipX = ox - Math.cos(ang) * lean * totalH * 0.7;
+      const tipZ = oz + Math.sin(ang) * lean * totalH * 0.7;
+      const topSpray = ctx.createBotanicalCanopyCardClusterGeometry(4.4, 2.9, totalH * 0.88);
+      topSpray.translate(tipX, 0, tipZ);
+      crownParts.push(topSpray);
+    }
+  }
+
+  const midSpray = ctx.createBotanicalCanopyCardClusterGeometry(4.2, 2.6, 6.4);
+  crownParts.push(midSpray);
+
+  return {
+    culmGeo: ctx.mergeNormalizedParts(culmParts, true),
+    crownGeo: ctx.mergeNormalizedParts(crownParts, true),
+  };
+}
+
+/**
+ * Builds clustered conical bamboo shoots (Takenoko) + cut bamboo stub for bamboo grove floors.
+ */
+function buildBambooShootClusterGeometry(ctx: WindChimeBuilderContext): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [];
+  const specs: Array<[number, number, number, number]> = [
+    [0, 0, 0.12, 0.65],
+    [0.32, 0.22, 0.09, 0.44],
+    [-0.28, 0.18, 0.1, 0.52],
+    [0.14, -0.34, 0.08, 0.36],
+  ];
+  for (const [x, z, r, h] of specs) {
+    const cone = new THREE.ConeGeometry(r, h, 6);
+    cone.translate(x, h * 0.5 - 0.05, z);
+    parts.push(cone);
+  }
+  return ctx.mergeNormalizedParts(parts, true);
+}
+
+/**
+ * Builds outer horizon-hill Japanese Sugi Cedar (ONLY placed at r > 650m perimeter hills!).
+ */
+function buildOuterSugiCedarParts(ctx: WindChimeBuilderContext): {
   trunkGeo: THREE.BufferGeometry;
   crownGeo: THREE.BufferGeometry;
 } {
@@ -619,37 +857,37 @@ function buildSugiCedarParts(ctx: WindChimeBuilderContext): {
 }
 
 /**
- * Builds a spreading multi-limbed Japanese Maple (Momiji) geometry pair.
+ * Builds a spreading multi-limbed Japanese Maple (Momiji) with layered horizontal foliage tiers.
  */
 function buildMomijiMapleParts(ctx: WindChimeBuilderContext): {
   trunkGeo: THREE.BufferGeometry;
   crownGeo: THREE.BufferGeometry;
 } {
-  const base = new THREE.CylinderGeometry(0.24, 0.44, 3.4, 7);
-  base.translate(0, 1.5, 0);
+  const base = new THREE.CylinderGeometry(0.24, 0.46, 3.3, 7);
+  base.translate(0, 1.45, 0);
   const limbA = new THREE.CylinderGeometry(0.11, 0.21, 3.2, 6);
-  limbA.rotateZ(0.55);
-  limbA.translate(-1.0, 3.7, 0.15);
+  limbA.rotateZ(0.58);
+  limbA.translate(-1.05, 3.6, 0.15);
   const limbB = new THREE.CylinderGeometry(0.11, 0.21, 3.2, 6);
-  limbB.rotateZ(-0.52);
-  limbB.rotateY(1.2);
-  limbB.translate(0.95, 3.8, -0.2);
+  limbB.rotateZ(-0.54);
+  limbB.rotateY(1.25);
+  limbB.translate(0.95, 3.7, -0.2);
   const limbC = new THREE.CylinderGeometry(0.09, 0.17, 2.6, 6);
   limbC.rotateX(0.48);
-  limbC.translate(0.1, 4.0, 0.85);
+  limbC.translate(0.1, 3.9, 0.85);
   const trunkGeo = ctx.mergeNormalizedParts([base, limbA, limbB, limbC], true);
 
-  const lowPad = ctx.createBotanicalCanopyCardClusterGeometry(7.6, 3.1, 4.9);
-  const midPad = ctx.createBotanicalCanopyCardClusterGeometry(6.2, 2.8, 6.3);
-  const sidePad = ctx.createBotanicalCanopyCardClusterGeometry(4.4, 2.3, 4.5);
-  sidePad.translate(1.4, 0, -0.8);
+  const lowPad = ctx.createBotanicalCanopyCardClusterGeometry(7.8, 2.8, 4.7);
+  const midPad = ctx.createBotanicalCanopyCardClusterGeometry(6.4, 2.5, 6.1);
+  const sidePad = ctx.createBotanicalCanopyCardClusterGeometry(4.6, 2.1, 4.3);
+  sidePad.translate(1.5, 0, -0.8);
   const crownGeo = ctx.mergeNormalizedParts([lowPad, midPad, sidePad], true);
 
   return { trunkGeo, crownGeo };
 }
 
 /**
- * Builds a graceful leaning Weeping Lakeside Willow (Yanagi) geometry pair.
+ * Builds a graceful leaning Weeping Lakeside Willow (Yanagi) with fronds draping down to water level.
  */
 function buildWeepingWillowParts(ctx: WindChimeBuilderContext): {
   trunkGeo: THREE.BufferGeometry;
@@ -657,22 +895,22 @@ function buildWeepingWillowParts(ctx: WindChimeBuilderContext): {
 } {
   const curve = new THREE.CatmullRomCurve3([
     new THREE.Vector3(0, -0.4, 0),
-    new THREE.Vector3(0.45, 2.2, 0.15),
-    new THREE.Vector3(1.35, 4.6, 0.3),
-    new THREE.Vector3(2.35, 6.2, 0.25),
+    new THREE.Vector3(0.55, 2.2, 0.15),
+    new THREE.Vector3(1.55, 4.7, 0.28),
+    new THREE.Vector3(2.65, 6.3, 0.22),
   ]);
   const trunkTube = new THREE.TubeGeometry(curve, 12, 0.28, 7, false);
-  const bough = new THREE.CylinderGeometry(0.12, 0.2, 3.1, 6);
-  bough.rotateZ(0.65);
-  bough.translate(0.6, 4.8, -0.5);
+  const bough = new THREE.CylinderGeometry(0.12, 0.2, 3.2, 6);
+  bough.rotateZ(0.68);
+  bough.translate(0.7, 4.9, -0.5);
   const trunkGeo = ctx.mergeNormalizedParts([trunkTube, bough], true);
 
   const frondParts: THREE.BufferGeometry[] = [];
   const offsets: Array<[number, number, number, number, number]> = [
-    [2.1, 4.5, 0.2, 5.4, 5.6],
-    [1.1, 4.2, -0.8, 4.6, 5.0],
-    [2.8, 3.8, 0.9, 4.4, 4.8],
-    [0.5, 5.2, 0.5, 4.2, 4.4],
+    [2.5, 3.6, 0.2, 5.4, 6.2],
+    [1.3, 3.5, -0.9, 4.8, 5.8],
+    [3.1, 3.1, 0.9, 4.4, 5.6],
+    [0.6, 4.8, 0.5, 4.4, 4.6],
   ];
   for (const [ox, oy, oz, w, h] of offsets) {
     const card = ctx.createBotanicalCanopyCardClusterGeometry(w, h, oy);
@@ -686,7 +924,7 @@ function buildWeepingWillowParts(ctx: WindChimeBuilderContext): {
 }
 
 /**
- * Builds a sculptural cloud-pruned Niwaki Japanese Black Pine for Karesansui rock gardens.
+ * Builds a sculptural cloud-pruned Niwaki Japanese Black Pine for Temple grounds & Karesansui gardens.
  */
 function buildNiwakiPineParts(ctx: WindChimeBuilderContext): {
   trunkGeo: THREE.BufferGeometry;
@@ -694,84 +932,208 @@ function buildNiwakiPineParts(ctx: WindChimeBuilderContext): {
 } {
   const curve = new THREE.CatmullRomCurve3([
     new THREE.Vector3(0, -0.35, 0),
-    new THREE.Vector3(-0.35, 1.3, 0.2),
-    new THREE.Vector3(0.55, 2.7, -0.15),
-    new THREE.Vector3(-0.15, 3.9, 0.1),
+    new THREE.Vector3(-0.42, 1.35, 0.22),
+    new THREE.Vector3(0.62, 2.75, -0.18),
+    new THREE.Vector3(-0.18, 4.05, 0.12),
   ]);
-  const stem = new THREE.TubeGeometry(curve, 10, 0.17, 7, false);
-  const armL = new THREE.CylinderGeometry(0.07, 0.12, 2.1, 6);
-  armL.rotateZ(1.05);
-  armL.translate(-1.1, 2.5, 0.15);
-  const armR = new THREE.CylinderGeometry(0.07, 0.12, 1.9, 6);
-  armR.rotateZ(-1.0);
-  armR.translate(1.1, 3.1, -0.15);
+  const stem = new THREE.TubeGeometry(curve, 10, 0.18, 7, false);
+  const armL = new THREE.CylinderGeometry(0.07, 0.13, 2.2, 6);
+  armL.rotateZ(1.08);
+  armL.translate(-1.15, 2.55, 0.18);
+  const armR = new THREE.CylinderGeometry(0.07, 0.13, 2.0, 6);
+  armR.rotateZ(-1.02);
+  armR.translate(1.18, 3.15, -0.18);
   const trunkGeo = ctx.mergeNormalizedParts([stem, armL, armR], true);
 
-  const pad1 = ctx.createBotanicalCanopyCardClusterGeometry(2.6, 1.0, 2.8);
-  pad1.translate(-1.6, 0, 0.2);
-  const pad2 = ctx.createBotanicalCanopyCardClusterGeometry(2.4, 0.95, 3.4);
-  pad2.translate(1.5, 0, -0.2);
-  const pad3 = ctx.createBotanicalCanopyCardClusterGeometry(2.9, 1.15, 4.3);
+  const pad1 = ctx.createBotanicalCanopyCardClusterGeometry(2.8, 0.95, 2.85);
+  pad1.translate(-1.7, 0, 0.2);
+  const pad2 = ctx.createBotanicalCanopyCardClusterGeometry(2.6, 0.9, 3.45);
+  pad2.translate(1.6, 0, -0.2);
+  const pad3 = ctx.createBotanicalCanopyCardClusterGeometry(3.1, 1.05, 4.4);
   const crownGeo = ctx.mergeNormalizedParts([pad1, pad2, pad3], true);
 
   return { trunkGeo, crownGeo };
 }
 
 /**
- * Builds a multi-culm emerald Japanese Bamboo cluster for inner & mid-quadrant bamboo groves.
+ * Builds an irregular faceted granite boulder with a dedicated upward-facing top moss cap
+ * (Detail Spec 2.6: irregular chiseled rock facets + moss ONLY on top upward-facing surfaces).
  */
-function buildGroveBambooClusterParts(ctx: WindChimeBuilderContext): {
-  culmGeo: THREE.BufferGeometry;
-  crownGeo: THREE.BufferGeometry;
+function buildTopMossBoulderParts(seedOffset: number): {
+  rockGeo: THREE.BufferGeometry;
+  mossGeo: THREE.BufferGeometry;
 } {
-  const culmParts: THREE.BufferGeometry[] = [];
-  const offsets: Array<[number, number, number, number]> = [
-    [0, 0, 11.5, 0.04],
-    [0.55, 0.35, 10.2, -0.06],
-    [-0.48, 0.42, 9.6, 0.05],
-    [0.2, -0.52, 10.8, 0.03],
-  ];
-  for (const [ox, oz, h, tilt] of offsets) {
-    const stalk = new THREE.CylinderGeometry(0.08, 0.14, h, 6);
-    stalk.rotateZ(tilt);
-    stalk.translate(ox, h * 0.5 - 0.3, oz);
-    culmParts.push(stalk);
+  const displace = (geo: THREE.BufferGeometry, yBias = 0) => {
+    const pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const vx = pos.getX(i);
+      const vy = pos.getY(i);
+      const vz = pos.getZ(i);
+      const len = Math.hypot(vx, vy, vz) || 1;
+      const nx = vx / len;
+      const ny = vy / len;
+      const nz = vz / len;
+      const disp =
+        1.0 +
+        0.24 * Math.sin(nx * 4.5 + seedOffset) * Math.cos(nz * 4.1 - seedOffset * 0.7) +
+        0.15 * Math.cos((ny + nx) * 6.8 + seedOffset);
+      pos.setXYZ(i, vx * disp * 1.28, vy * disp * 0.68 + yBias, vz * disp * 1.08);
+    }
+    geo.computeVertexNormals();
+  };
+
+  const rockGeo = new THREE.IcosahedronGeometry(1.0, 2);
+  displace(rockGeo, 0);
+
+  // Upward-facing moss cap hugging the top 36% of the boulder crown
+  const mossGeo = new THREE.SphereGeometry(1.025, 10, 5, 0, Math.PI * 2, 0, Math.PI * 0.36);
+  displace(mossGeo, 0.03);
+
+  return { rockGeo, mossGeo };
+}
+
+/**
+ * Builds waterfront Iris (Hanashōbu) clump: sword-shaped vertical emerald leaves + purple/white blooms.
+ */
+function buildWaterfrontIrisParts(ctx: WindChimeBuilderContext): {
+  bladeGeo: THREE.BufferGeometry;
+  bloomGeo: THREE.BufferGeometry;
+} {
+  const bladeParts: THREE.BufferGeometry[] = [];
+  const bloomParts: THREE.BufferGeometry[] = [];
+  for (let i = 0; i < 8; i++) {
+    const ang = (i / 8) * Math.PI * 2;
+    const h = 0.72 + (i % 3) * 0.16;
+    const blade = new THREE.PlaneGeometry(0.11, h);
+    blade.rotateX(0.14 + (i % 2) * 0.08);
+    blade.rotateY(ang);
+    blade.translate(Math.cos(ang) * 0.18, h * 0.45, Math.sin(ang) * 0.18);
+    bladeParts.push(blade);
+
+    if (i % 2 === 0) {
+      const bloom = new THREE.ConeGeometry(0.14, 0.18, 5);
+      bloom.rotateX(Math.PI);
+      bloom.translate(Math.cos(ang) * 0.24, h * 0.94, Math.sin(ang) * 0.24);
+      bloomParts.push(bloom);
+    }
   }
-  const topSpray = ctx.createBotanicalCanopyCardClusterGeometry(4.6, 3.2, 9.8);
-  const midSpray = ctx.createBotanicalCanopyCardClusterGeometry(3.4, 2.4, 6.8);
   return {
-    culmGeo: ctx.mergeNormalizedParts(culmParts, true),
-    crownGeo: ctx.mergeNormalizedParts([topSpray, midSpray], true),
+    bladeGeo: ctx.mergeNormalizedParts(bladeParts, true),
+    bloomGeo: ctx.mergeNormalizedParts(bloomParts, true),
   };
 }
 
 /**
- * Builds a displaced watertight mossy granite boulder geometry.
+ * Builds a staggered 3-stone irregular `tobi-ishi` stepping stone cluster (zero square grids!).
  */
-function buildSculptedGraniteBoulderGeometry(seedOffset: number): THREE.BufferGeometry {
-  const rock = new THREE.SphereGeometry(1.0, 12, 8);
-  const pos = rock.attributes.position;
-  for (let i = 0; i < pos.count; i++) {
-    const vx = pos.getX(i);
-    const vy = pos.getY(i);
-    const vz = pos.getZ(i);
-    const len = Math.hypot(vx, vy, vz) || 1;
-    const nx = vx / len;
-    const ny = vy / len;
-    const nz = vz / len;
-    const disp =
-      1.0 +
-      0.22 * Math.sin(nx * 4.8 + seedOffset) * Math.cos(nz * 4.3 - seedOffset * 0.7) +
-      0.13 * Math.cos((ny + nx) * 7.2 + seedOffset);
-    pos.setXYZ(i, vx * disp * 1.28, vy * disp * 0.68, vz * disp * 1.08);
+function buildTobiIshiClusterGeometry(ctx: WindChimeBuilderContext): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [];
+  const stones: Array<[number, number, number, number]> = [
+    [0, 0, 0.56, 0.1],
+    [0.85, 1.05, 0.46, 0.7],
+    [-0.55, 2.05, 0.52, 1.3],
+  ];
+  for (const [sx, sz, rad, rot] of stones) {
+    const slab = new THREE.CylinderGeometry(rad * 0.92, rad * 1.04, 0.16, 7);
+    const pos = slab.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const vx = pos.getX(i);
+      const vz = pos.getZ(i);
+      const a = Math.atan2(vz, vx);
+      const wobble = 1.0 + 0.16 * Math.sin(a * 3.0 + rot * 4.0) + 0.08 * Math.cos(a * 5.0);
+      pos.setX(i, vx * wobble * 1.15);
+      pos.setZ(i, vz * wobble * 0.88);
+    }
+    slab.computeVertexNormals();
+    slab.rotateY(rot);
+    slab.translate(sx, 0.03, sz);
+    parts.push(slab);
   }
-  rock.computeVertexNormals();
-  return rock;
+  return ctx.mergeNormalizedParts(parts, true);
 }
 
 /**
- * Builds the 8 Karesansui Zen rock garden locations safely tucked in dry quadrant pockets.
+ * Builds a lush 3D multi-blade grass tuft cluster for organic path borders & ground detail.
  */
+function build3DGrassTuftGeometry(ctx: WindChimeBuilderContext): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [];
+  for (let i = 0; i < 6; i++) {
+    const ang = (i / 6) * Math.PI * 2 + (i % 2) * 0.2;
+    const h = 0.34 + (i % 3) * 0.11;
+    const blade = new THREE.PlaneGeometry(0.28, h);
+    blade.rotateX(0.22);
+    blade.rotateY(ang);
+    blade.translate(Math.cos(ang) * 0.18, h * 0.42, Math.sin(ang) * 0.18);
+    parts.push(blade);
+  }
+  return ctx.mergeNormalizedParts(parts, true);
+}
+
+/**
+ * Builds a ground-hugging cluster of 14 delicate fallen sakura petals / maple leaves.
+ */
+function buildFallenPetalDriftGeometry(ctx: WindChimeBuilderContext): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [];
+  for (let i = 0; i < 14; i++) {
+    const ang = i * 2.39996;
+    const r = 0.3 + Math.sqrt(i / 14) * 2.5;
+    const petal = new THREE.PlaneGeometry(0.16, 0.12);
+    petal.rotateX(-Math.PI * 0.5 + ((i % 3) - 1) * 0.08);
+    petal.rotateY(ang);
+    petal.translate(Math.cos(ang) * r, 0.045, Math.sin(ang) * r);
+    parts.push(petal);
+  }
+  return ctx.mergeNormalizedParts(parts, true);
+}
+
+/**
+ * Builds a rustic Japanese slatted cedar garden bench with stone foot pads.
+ */
+function buildRusticBenchParts(ctx: WindChimeBuilderContext): {
+  woodGeo: THREE.BufferGeometry;
+  stoneGeo: THREE.BufferGeometry;
+} {
+  const woodParts: THREE.BufferGeometry[] = [];
+  const stoneParts: THREE.BufferGeometry[] = [];
+
+  for (const sz of [-0.18, 0, 0.18]) {
+    const slat = new THREE.BoxGeometry(2.35, 0.08, 0.14);
+    slat.translate(0, 0.52, sz);
+    woodParts.push(slat);
+  }
+  for (const sx of [-0.88, 0.88]) {
+    const leg = new THREE.BoxGeometry(0.14, 0.48, 0.48);
+    leg.translate(sx, 0.26, 0);
+    woodParts.push(leg);
+
+    const footPad = new THREE.BoxGeometry(0.28, 0.14, 0.6);
+    footPad.translate(sx, 0.02, 0);
+    stoneParts.push(footPad);
+  }
+  const stretcher = new THREE.BoxGeometry(1.75, 0.09, 0.09);
+  stretcher.translate(0, 0.24, 0);
+  woodParts.push(stretcher);
+
+  return {
+    woodGeo: ctx.mergeNormalizedParts(woodParts, true),
+    stoneGeo: ctx.mergeNormalizedParts(stoneParts, true),
+  };
+}
+
+/**
+ * Builds a carved granite Japanese Michishirube path guidepost / stone marker.
+ */
+function buildStoneMarkerGeometry(ctx: WindChimeBuilderContext): THREE.BufferGeometry {
+  const plinth = new THREE.BoxGeometry(0.56, 0.34, 0.56);
+  plinth.translate(0, 0.06, 0);
+  const shaft = new THREE.BoxGeometry(0.32, 1.25, 0.32);
+  shaft.translate(0, 0.82, 0);
+  const cap = new THREE.ConeGeometry(0.26, 0.22, 4);
+  cap.rotateY(Math.PI * 0.25);
+  cap.translate(0, 1.54, 0);
+  return ctx.mergeNormalizedParts([plinth, shaft, cap], true);
+}
+
 function getKaresansuiGardenSpecs(ctx: WindChimeBuilderContext): KaresansuiGardenSpec[] {
   const candidates: Array<[number, number, number]> = [
     [225, -245, 0.4],
@@ -785,7 +1147,6 @@ function getKaresansuiGardenSpecs(ctx: WindChimeBuilderContext): KaresansuiGarde
   ];
   const specs: KaresansuiGardenSpec[] = [];
   for (const [cx, cz, yaw] of candidates) {
-    // Shift slightly radially if touching a diagonal koi stream
     let gx = cx;
     let gz = cz;
     for (let step = 0; step < 4; step++) {
@@ -802,12 +1163,18 @@ function getKaresansuiGardenSpecs(ctx: WindChimeBuilderContext): KaresansuiGarde
   return specs;
 }
 
+// ============================================================================
+// MAIN FULL-MAP BUILDER
+// ============================================================================
+
 /**
- * Builds the complete interlocking 3000m × 3000m WindChimeSanctuary full-map environment:
- * - 18 arched Vermilion & Weathered Granite Taiko-bashi bridges + 4 stone causeways
- * - 4 grand Furin Komichi avenues + 3 circular ring promenades (r=280, 635, 855) with Torii & Pergola tunnels
- * - Dense quadrant-culled Japanese Cedar (Sugi), Maple (Momiji), Weeping Willow, Azalea/Hydrangea,
- *   8 Karesansui rock gardens, Tōrō lantern corridors, canal boulders, and lotus pads up to r=1120m.
+ * Builds the Wave 1 Golden Hour interlocking 3000m × 3000m WindChimeSanctuary landscape:
+ * - Authentic Japanese garden palette (35% Sakura pink, 30% bright moss & vibrant emerald bamboo,
+ *   10% crimson Momiji maple & vermilion, 10% warm gold/brass, 15% pale stone & mist;
+ *   dark Sugi pines pushed strictly to outer horizon hills r > 650m).
+ * - 4 distinct Sakura variants (upright, leaning, weeping, sapling), multi-culm Bamboo clumps
+ *   with node rings + shoots + Arashiyama woven fences, Maple/Willow/Niwaki pines, sweeping
+ *   Hydrangea/Azalea/Iris beds, 18 arched Taiko-bashi bridges, and 10m-rule pathside details.
  */
 export function buildWindChimeFullMapLandscape(ctx: WindChimeBuilderContext): THREE.Group {
   const root = new THREE.Group();
@@ -816,19 +1183,19 @@ export function buildWindChimeFullMapLandscape(ctx: WindChimeBuilderContext): TH
   const dummy = new THREE.Object3D();
   const tempColor = new THREE.Color();
 
-  // Shared PBR Materials (minimal unique materials for optimal batching & WorldRuntime dedupe)
+  // Shared PBR Materials
   const vermilionMat = new THREE.MeshStandardMaterial({
-    color: '#b83224',
+    color: '#c23526',
     normalMap: ctx.timberPbr.normalMap,
     roughnessMap: ctx.timberPbr.roughnessMap,
-    roughness: 0.48,
+    roughness: 0.46,
   });
   const graniteMat = new THREE.MeshStandardMaterial({
-    color: '#888a84',
+    color: '#9b9c95',
     map: ctx.stonePbr.map,
     normalMap: ctx.stonePbr.normalMap,
     roughnessMap: ctx.stonePbr.roughnessMap,
-    roughness: 0.86,
+    roughness: 0.85,
   });
   const darkSlateMat = new THREE.MeshStandardMaterial({
     color: '#2e3640',
@@ -837,37 +1204,46 @@ export function buildWindChimeFullMapLandscape(ctx: WindChimeBuilderContext): TH
     roughness: 0.72,
   });
   const cedarTimberMat = new THREE.MeshStandardMaterial({
-    color: '#764e32',
+    color: '#825739',
     map: ctx.timberPbr.map,
     normalMap: ctx.timberPbr.normalMap,
     roughnessMap: ctx.timberPbr.roughnessMap,
-    roughness: 0.7,
+    roughness: 0.68,
   });
   const weatheredDeckMat = new THREE.MeshStandardMaterial({
-    color: '#9c724c',
+    color: '#a67b52',
     map: ctx.timberPbr.map,
     normalMap: ctx.timberPbr.normalMap,
-    roughness: 0.76,
+    roughness: 0.74,
   });
   const brassMat = new THREE.MeshStandardMaterial({
-    color: '#d8b454',
+    color: '#e5c15c',
     map: ctx.texPack.bronzePagoda.map,
     bumpMap: ctx.texPack.bronzePagoda.bumpMap,
-    metalness: 0.84,
-    roughness: 0.22,
+    metalness: 0.86,
+    roughness: 0.2,
   });
   const toroGlowMat = new THREE.MeshStandardMaterial({
-    color: '#fff3d4',
-    emissive: '#ffaa40',
-    emissiveIntensity: 1.05,
-    roughness: 0.45,
+    color: '#fff4d6',
+    emissive: '#ffaa3c',
+    emissiveIntensity: 1.15,
+    roughness: 0.42,
   });
   const barkMat = new THREE.MeshStandardMaterial({
-    color: '#5c3d2c',
+    color: '#5a3b2c',
     map: ctx.barkPbr.map,
     normalMap: ctx.barkPbr.normalMap,
     roughnessMap: ctx.barkPbr.roughnessMap,
-    roughness: 0.9,
+    roughness: 0.88,
+  });
+  const sakuraBlossomMat = new THREE.MeshStandardMaterial({
+    color: '#ffffff',
+    map: ctx.texPack.sakuraBlossomSpray,
+    alphaTest: 0.26,
+    side: THREE.DoubleSide,
+    emissive: '#421e28',
+    emissiveIntensity: 0.14,
+    roughness: 0.68,
   });
   const sugiLeafMat = new THREE.MeshStandardMaterial({
     color: '#ffffff',
@@ -881,52 +1257,44 @@ export function buildWindChimeFullMapLandscape(ctx: WindChimeBuilderContext): TH
     map: ctx.botanicalLeafTex,
     alphaTest: 0.28,
     side: THREE.DoubleSide,
-    roughness: 0.74,
+    emissive: '#38120a',
+    emissiveIntensity: 0.12,
+    roughness: 0.72,
   });
   const willowFrondMat = new THREE.MeshStandardMaterial({
     color: '#ffffff',
     map: ctx.texPack.bambooLeafSpray,
-    alphaTest: 0.28,
+    alphaTest: 0.26,
     side: THREE.DoubleSide,
-    roughness: 0.75,
+    roughness: 0.72,
   });
   const shrubLeafMat = new THREE.MeshStandardMaterial({
-    color: '#3c6b36',
+    color: '#467d3d',
     map: ctx.botanicalLeafTex,
     alphaTest: 0.28,
     side: THREE.DoubleSide,
-    roughness: 0.8,
+    roughness: 0.78,
   });
   const shrubFlowerMat = new THREE.MeshStandardMaterial({
     color: '#ffffff',
     map: ctx.texPack.sakuraBlossomSpray,
-    alphaTest: 0.28,
+    alphaTest: 0.26,
     side: THREE.DoubleSide,
-    roughness: 0.7,
+    roughness: 0.68,
   });
   const fernGroundMat = new THREE.MeshStandardMaterial({
     color: '#ffffff',
     map: ctx.texPack.bambooLeafSpray,
-    alphaTest: 0.3,
+    alphaTest: 0.28,
     side: THREE.DoubleSide,
-    roughness: 0.82,
+    roughness: 0.8,
   });
-  const mossyBoulderMat = new THREE.MeshStandardMaterial({
-    color: '#5e6b56',
-    map: ctx.stonePbr.map,
-    normalMap: ctx.stonePbr.normalMap,
+  const mossCapMat = new THREE.MeshStandardMaterial({
+    color: '#427b3a',
     roughness: 0.92,
   });
-  const bambooCulmMat = new THREE.MeshStandardMaterial({
-    color: '#ffffff',
-    map: ctx.texPack.bambooCulm.map,
-    bumpMap: ctx.texPack.bambooCulm.bumpMap,
-    bumpScale: 0.025,
-    roughnessMap: ctx.texPack.bambooCulm.roughnessMap,
-    roughness: 0.36,
-  });
   const gravelBedMat = new THREE.MeshStandardMaterial({
-    color: '#dcdad2',
+    color: '#e2dfd7',
     bumpMap: ctx.texPack.furinIron.bumpMap,
     bumpScale: 0.025,
     roughness: 0.95,
@@ -936,8 +1304,51 @@ export function buildWindChimeFullMapLandscape(ctx: WindChimeBuilderContext): TH
     map: ctx.texPack.lotusPad.map,
     bumpMap: ctx.texPack.lotusPad.bumpMap,
     bumpScale: 0.02,
-    roughness: 0.52,
+    roughness: 0.5,
   });
+  const bambooCulmMat = new THREE.MeshStandardMaterial({
+    color: '#ffffff',
+    map: ctx.texPack.bambooCulm.map,
+    bumpMap: ctx.texPack.bambooCulm.bumpMap,
+    bumpScale: 0.03,
+    roughnessMap: ctx.texPack.bambooCulm.roughnessMap,
+    roughness: 0.36,
+  });
+  const bambooFenceMat = new THREE.MeshStandardMaterial({
+    color: '#c9b47a',
+    map: ctx.texPack.bambooCulm.map,
+    bumpMap: ctx.texPack.bambooCulm.bumpMap,
+    roughness: 0.56,
+  });
+  const hempTieMat = new THREE.MeshStandardMaterial({
+    color: '#231e18',
+    roughness: 0.9,
+  });
+  const irisBladeMat = new THREE.MeshStandardMaterial({
+    color: '#3f843a',
+    side: THREE.DoubleSide,
+    roughness: 0.7,
+  });
+  const irisBloomMat = new THREE.MeshStandardMaterial({
+    color: '#ffffff',
+    side: THREE.DoubleSide,
+    roughness: 0.55,
+  });
+  const grassTuftMat = new THREE.MeshStandardMaterial({
+    color: '#ffffff',
+    map: ctx.texPack.bambooLeafSpray,
+    alphaTest: 0.3,
+    side: THREE.DoubleSide,
+    roughness: 0.82,
+  });
+  const fallenPetalMat = new THREE.MeshStandardMaterial({
+    color: '#ffffff',
+    side: THREE.DoubleSide,
+    roughness: 0.72,
+  });
+
+  // Shared top-moss faceted boulder geometry pair
+  const boulderParts = buildTopMossBoulderParts(4.2);
 
   // -------------------------------------------------------------------------
   // 1. 18 Arched Vermilion & Weathered Granite Taiko-bashi Bridges + 4 Causeways
@@ -952,25 +1363,6 @@ export function buildWindChimeFullMapLandscape(ctx: WindChimeBuilderContext): TH
   const vermBridges = bridgeSpecs.filter((b) => b.style === 'vermilion');
   const granBridges = bridgeSpecs.filter((b) => b.style === 'granite');
 
-  const vermStructInst = new THREE.InstancedMesh(
-    vermBridgeParts.structureGeo,
-    vermilionMat,
-    vermBridges.length,
-  );
-  vermStructInst.name = 'VermilionTaikoBashiFrames';
-  const vermDeckInst = new THREE.InstancedMesh(
-    vermBridgeParts.deckGeo,
-    weatheredDeckMat,
-    vermBridges.length,
-  );
-  vermDeckInst.name = 'VermilionTaikoBashiDecks';
-  const vermFinialInst = new THREE.InstancedMesh(
-    vermBridgeParts.finialGeo,
-    brassMat,
-    vermBridges.length,
-  );
-  vermFinialInst.name = 'VermilionTaikoBashiFinials';
-
   const computeBridgeBankY = (b: WindChimeBridgeSpec): number => {
     const fwdX = Math.sin(b.yaw);
     const fwdZ = Math.cos(b.yaw);
@@ -980,9 +1372,15 @@ export function buildWindChimeFullMapLandscape(ctx: WindChimeBuilderContext): TH
     return Math.max(ctx.waterLevel + 0.72, Math.max(y1, y2) + 0.04);
   };
 
+  const vermStructInst = new THREE.InstancedMesh(vermBridgeParts.structureGeo, vermilionMat, vermBridges.length);
+  vermStructInst.name = 'VermilionTaikoBashiFrames';
+  const vermDeckInst = new THREE.InstancedMesh(vermBridgeParts.deckGeo, weatheredDeckMat, vermBridges.length);
+  vermDeckInst.name = 'VermilionTaikoBashiDecks';
+  const vermFinialInst = new THREE.InstancedMesh(vermBridgeParts.finialGeo, brassMat, vermBridges.length);
+  vermFinialInst.name = 'VermilionTaikoBashiFinials';
+
   vermBridges.forEach((b, idx) => {
-    const bankY = computeBridgeBankY(b);
-    dummy.position.set(b.x, bankY, b.z);
+    dummy.position.set(b.x, computeBridgeBankY(b), b.z);
     dummy.rotation.set(0, b.yaw, 0);
     dummy.scale.set(b.width / 6.6, b.archRise / 2.55, b.span / 36);
     dummy.updateMatrix();
@@ -996,28 +1394,15 @@ export function buildWindChimeFullMapLandscape(ctx: WindChimeBuilderContext): TH
     finalizeInstancedMesh(vermFinialInst, vermBridges.length),
   );
 
-  const granStructInst = new THREE.InstancedMesh(
-    granBridgeParts.structureGeo,
-    graniteMat,
-    granBridges.length,
-  );
+  const granStructInst = new THREE.InstancedMesh(granBridgeParts.structureGeo, graniteMat, granBridges.length);
   granStructInst.name = 'GraniteTaikoBashiFrames';
-  const granDeckInst = new THREE.InstancedMesh(
-    granBridgeParts.deckGeo,
-    graniteMat,
-    granBridges.length,
-  );
+  const granDeckInst = new THREE.InstancedMesh(granBridgeParts.deckGeo, graniteMat, granBridges.length);
   granDeckInst.name = 'GraniteTaikoBashiDecks';
-  const granFinialInst = new THREE.InstancedMesh(
-    granBridgeParts.finialGeo,
-    brassMat,
-    granBridges.length,
-  );
+  const granFinialInst = new THREE.InstancedMesh(granBridgeParts.finialGeo, brassMat, granBridges.length);
   granFinialInst.name = 'GraniteTaikoBashiFinials';
 
   granBridges.forEach((b, idx) => {
-    const bankY = computeBridgeBankY(b);
-    dummy.position.set(b.x, bankY, b.z);
+    dummy.position.set(b.x, computeBridgeBankY(b), b.z);
     dummy.rotation.set(0, b.yaw, 0);
     dummy.scale.set(b.width / 6.6, b.archRise / 2.55, b.span / 36);
     dummy.updateMatrix();
@@ -1031,7 +1416,7 @@ export function buildWindChimeFullMapLandscape(ctx: WindChimeBuilderContext): TH
     finalizeInstancedMesh(granFinialInst, granBridges.length),
   );
 
-  // 4 Granite Stone-Slab Footbridges where the r=280m Inner Ring Promenade crosses the 4 diagonal streams
+  // 4 Granite Stone-Slab Causeways where r=280m Inner Ring crosses 4 diagonal streams
   const causewayParts: THREE.BufferGeometry[] = [];
   for (let s = -4; s <= 4; s++) {
     const slab = new THREE.BoxGeometry(4.4, 0.36, 3.2);
@@ -1059,7 +1444,7 @@ export function buildWindChimeFullMapLandscape(ctx: WindChimeBuilderContext): TH
   root.add(bridgesGroup);
 
   // -------------------------------------------------------------------------
-  // 2. 4 Grand Wind-Chime Avenues + 3 Ring Promenades (Torii, Pergola Tunnels & Tōrō Corridors)
+  // 2. 4 Grand Wind-Chime Avenues + 3 Ring Promenades + Woven Arashiyama Fences
   // -------------------------------------------------------------------------
   const avenuesGroup = new THREE.Group();
   avenuesGroup.name = 'FullMapFurinAvenuesAndPromenades';
@@ -1067,6 +1452,7 @@ export function buildWindChimeFullMapLandscape(ctx: WindChimeBuilderContext): TH
   const toriiParts = buildToriiGateParts(ctx);
   const pergolaParts = buildPergolaBayParts(ctx);
   const lanternParts = buildStoneToroLanternParts(ctx);
+  const arashiyamaFenceParts = buildArashiyamaBambooFenceParts(ctx);
   const curbGeo = new THREE.BoxGeometry(0.55, 0.24, 5.4);
   curbGeo.translate(0, 0.06, 0);
 
@@ -1074,6 +1460,7 @@ export function buildWindChimeFullMapLandscape(ctx: WindChimeBuilderContext): TH
   const pergolaMats: THREE.Matrix4[] = [];
   const lanternMats: THREE.Matrix4[] = [];
   const curbMats: THREE.Matrix4[] = [];
+  const fenceMats: THREE.Matrix4[] = [];
 
   const isNearBridge = (x: number, z: number, pad: number): boolean => {
     for (let i = 0; i < bridgeSpecs.length; i++) {
@@ -1138,58 +1525,64 @@ export function buildWindChimeFullMapLandscape(ctx: WindChimeBuilderContext): TH
     }
   };
 
-  // (b1) 4 Cardinal Wind-Chime Avenues (N/S along x=0, E/W along z=-40, out to r=955m)
-  // Inner segments (<360m) use soaring Vermilion Torii portals (~6.2m clear) framing @sky-chime-fx's 4.35m tunnels;
-  // Outer segments (>560m) alternate Vermilion Torii & Cedar Pergola Tunnel bays with stone plinths out to r=955m.
   let stepCounter = 0;
   for (let d = 122; d <= 955; d += 12.5) {
     stepCounter++;
     const isInner = d < 360;
     const isOuter = d > 550;
     if (!isInner && !isOuter) continue;
-    // North Avenue (Temple approach)
-    if (!isInner || stepCounter % 2 === 0) {
+
+    // North Avenue: leave z = -268..-395 clear for @hero-craft's Fushimi Inari Torii Tunnel
+    if ((!isInner || stepCounter % 2 === 0) && (d < 268 || d > 395)) {
       tryPlaceArchOrPergola(0, -d, 0, isInner ? true : stepCounter % 3 !== 0, stepCounter % 2 === 0);
     }
-    // South Avenue (Grand Park approach)
+    // South Avenue
     if (!isInner || stepCounter % 2 === 0) {
       tryPlaceArchOrPergola(0, d, 0, isInner ? true : stepCounter % 4 === 0, stepCounter % 2 === 1);
     }
-    // East Avenue (Sakura approach)
+    // East Avenue
     if (!isInner || stepCounter % 2 === 0) {
       tryPlaceArchOrPergola(d, -40, Math.PI * 0.5, isInner ? true : stepCounter % 3 === 0, stepCounter % 2 === 0);
     }
-    // West Avenue (Bamboo approach)
+    // West Avenue (Bamboo path)
     if (!isInner || stepCounter % 2 === 0) {
       tryPlaceArchOrPergola(-d, -40, Math.PI * 0.5, isInner ? true : stepCounter % 5 === 0, stepCounter % 2 === 1);
     }
   }
 
-  // (b2) Inner Ring Promenade (r = 280m around (0, -20)): high-clear Vermilion Torii portals staggered between tunnel bays
-  const innerPromCount = 24;
-  for (let i = 0; i < innerPromCount; i++) {
-    const a = (i / innerPromCount) * Math.PI * 2 + 0.26;
-    const px = Math.cos(a) * 280;
-    const pz = -20 + Math.sin(a) * 280;
-    tryPlaceArchOrPergola(px, pz, -a, true, true);
+  // Woven Arashiyama Bamboo Fences lining both sides of the West Bamboo Avenue
+  for (let bx = -115; bx >= -720; bx -= 5.2) {
+    if (bx < -348 && bx > -575) continue;
+    if (isNearBridge(bx, -40, 8.0)) continue;
+    const cInfo = getWindChimeCanalInfo(bx, -40);
+    if (cInfo.canalMask > 0.02 || cInfo.bankMask > 0.4) continue;
+    for (const side of [-1, 1]) {
+      const fz = -40 + side * 7.6;
+      const fy = ctx.getHeight(bx, fz);
+      if (fy < ctx.waterLevel + 0.3) continue;
+      dummy.position.set(bx, fy - 0.04, fz);
+      dummy.rotation.set(0, Math.PI * 0.5, 0);
+      dummy.scale.setScalar(1);
+      dummy.updateMatrix();
+      fenceMats.push(dummy.matrix.clone());
+    }
   }
 
-  // (b3) Mid-Outer Ring Promenade (r = 635m around (0, 0)): high-clear Vermilion Torii portals staggered cleanly
-  const midPromCount = 32;
-  for (let i = 0; i < midPromCount; i++) {
-    const a = (i / midPromCount) * Math.PI * 2 + 0.19;
-    const px = Math.cos(a) * 635;
-    const pz = Math.sin(a) * 635;
-    tryPlaceArchOrPergola(px, pz, -a, true, true);
+  // Inner Ring Promenade (r = 280m around (0, -20))
+  for (let i = 0; i < 24; i++) {
+    const a = (i / 24) * Math.PI * 2 + 0.26;
+    tryPlaceArchOrPergola(Math.cos(a) * 280, -20 + Math.sin(a) * 280, -a, true, true);
   }
-
-  // (b4) Outer Grand Circular Ring Promenade (r = 855m around (0, 0)): alternating Torii & Cedar Pergola Tunnel bays
+  // Mid-Outer Ring Promenade (r = 635m around (0, 0))
+  for (let i = 0; i < 32; i++) {
+    const a = (i / 32) * Math.PI * 2 + 0.19;
+    tryPlaceArchOrPergola(Math.cos(a) * 635, Math.sin(a) * 635, -a, true, true);
+  }
+  // Outer Grand Circular Ring Promenade (r = 855m around (0, 0))
   const outerPromCount = Math.round((2 * Math.PI * 855) / 17.5);
   for (let i = 0; i < outerPromCount; i++) {
     const a = (i / outerPromCount) * Math.PI * 2;
-    const px = Math.cos(a) * 855;
-    const pz = Math.sin(a) * 855;
-    tryPlaceArchOrPergola(px, pz, -a, i % 2 === 0, i % 2 === 0);
+    tryPlaceArchOrPergola(Math.cos(a) * 855, Math.sin(a) * 855, -a, i % 2 === 0, i % 2 === 0);
   }
 
   // Bridge approach Stone Tōrō Lantern pairs on all 18 bridges
@@ -1203,7 +1596,7 @@ export function buildWindChimeFullMapLandscape(ctx: WindChimeBuilderContext): TH
         const lx = b.x + fwdX * endSign * (b.span * 0.5 + 3.2) + rightX * sideSign * (b.width * 0.5 + 1.4);
         const lz = b.z + fwdZ * endSign * (b.span * 0.5 + 3.2) + rightZ * sideSign * (b.width * 0.5 + 1.4);
         const ly = ctx.getHeight(lx, lz);
-        if (ly > ctx.waterLevel + 0.15) {
+        if (ly > ctx.waterLevel + 0.2) {
           dummy.position.set(lx, ly - 0.04, lz);
           dummy.rotation.set(0, b.yaw, 0);
           dummy.scale.setScalar(1.15);
@@ -1247,9 +1640,7 @@ export function buildWindChimeFullMapLandscape(ctx: WindChimeBuilderContext): TH
   if (curbMats.length > 0) {
     const curbInst = new THREE.InstancedMesh(curbGeo, graniteMat, curbMats.length);
     curbInst.name = 'FullMapPromenadeCurbs';
-    for (let i = 0; i < curbMats.length; i++) {
-      curbInst.setMatrixAt(i, curbMats[i]);
-    }
+    for (let i = 0; i < curbMats.length; i++) curbInst.setMatrixAt(i, curbMats[i]);
     avenuesGroup.add(finalizeInstancedMesh(curbInst, curbMats.length));
   }
 
@@ -1268,19 +1659,32 @@ export function buildWindChimeFullMapLandscape(ctx: WindChimeBuilderContext): TH
     );
   }
 
+  if (fenceMats.length > 0) {
+    const fenceBambooInst = new THREE.InstancedMesh(arashiyamaFenceParts.bambooGeo, bambooFenceMat, fenceMats.length);
+    fenceBambooInst.name = 'ArashiyamaBambooFences';
+    const fenceTieInst = new THREE.InstancedMesh(arashiyamaFenceParts.tieGeo, hempTieMat, fenceMats.length);
+    fenceTieInst.name = 'ArashiyamaFenceHempTies';
+    for (let i = 0; i < fenceMats.length; i++) {
+      fenceBambooInst.setMatrixAt(i, fenceMats[i]);
+      fenceTieInst.setMatrixAt(i, fenceMats[i]);
+    }
+    avenuesGroup.add(
+      finalizeInstancedMesh(fenceBambooInst, fenceMats.length),
+      finalizeInstancedMesh(fenceTieInst, fenceMats.length),
+    );
+  }
+
   finalizeStaticTransform(avenuesGroup);
   root.add(avenuesGroup);
 
   // -------------------------------------------------------------------------
-  // 3. 8 Mossy Karesansui Zen Rock Gardens
+  // 3. 8 Mossy Karesansui Zen Rock Gardens + Temple Perimeter Cloud-Pruned Niwaki Pines
   // -------------------------------------------------------------------------
   const karesansuiSpecs = getKaresansuiGardenSpecs(ctx);
   const karesansuiGroup = new THREE.Group();
   karesansuiGroup.name = 'FullMapKaresansuiRockGardens';
 
   const niwakiParts = buildNiwakiPineParts(ctx);
-  const karesansuiBouldersGeo = buildSculptedGraniteBoulderGeometry(4.2);
-
   const gravelParts: THREE.BufferGeometry[] = [];
   const frameCurbParts: THREE.BufferGeometry[] = [];
   const karesansuiBoulderMats: THREE.Matrix4[] = [];
@@ -1290,14 +1694,13 @@ export function buildWindChimeFullMapLandscape(ctx: WindChimeBuilderContext): TH
     const spec = karesansuiSpecs[g];
     const gy = ctx.getHeight(spec.x, spec.z);
 
-    // Raked gravel slab with subtle concentric sinusoidal wave ripples
     const bed = new THREE.PlaneGeometry(spec.width, spec.depth, 24, 16);
     bed.rotateX(-Math.PI / 2);
     const bPos = bed.attributes.position;
     for (let v = 0; v < bPos.count; v++) {
       const lx = bPos.getX(v);
       const lz = bPos.getZ(v);
-      const ripple = 0.04 * Math.sin(lx * 2.4) + 0.025 * Math.cos(Math.hypot(lx, lz) * 3.1);
+      const ripple = 0.04 * Math.sin(lx * 2.4) + 0.028 * Math.cos(Math.hypot(lx, lz) * 3.1);
       bPos.setY(v, 0.16 + ripple);
     }
     bed.computeVertexNormals();
@@ -1305,7 +1708,6 @@ export function buildWindChimeFullMapLandscape(ctx: WindChimeBuilderContext): TH
     bed.translate(spec.x, gy, spec.z);
     gravelParts.push(bed);
 
-    // Deep granite retaining skirt around gravel bed so hillside slopes never expose edges
     const skirtN = new THREE.BoxGeometry(spec.width + 1.2, 1.8, 0.75);
     skirtN.translate(0, -0.52, -spec.depth * 0.5 - 0.3);
     const skirtS = new THREE.BoxGeometry(spec.width + 1.2, 1.8, 0.75);
@@ -1324,7 +1726,6 @@ export function buildWindChimeFullMapLandscape(ctx: WindChimeBuilderContext): TH
     const cosY = Math.cos(spec.yaw);
     const sinY = Math.sin(spec.yaw);
 
-    // 7 Sculpted Mossy Triad Boulders per Karesansui garden
     for (let r = 0; r < 7; r++) {
       const localX = (rand() - 0.5) * (spec.width - 5.5);
       const localZ = (rand() - 0.5) * (spec.depth - 4.5);
@@ -1338,7 +1739,6 @@ export function buildWindChimeFullMapLandscape(ctx: WindChimeBuilderContext): TH
       karesansuiBoulderMats.push(dummy.matrix.clone());
     }
 
-    // 3 Cloud-Pruned Niwaki Black Pines framing the garden border
     const pineOffsets: Array<[number, number]> = [
       [-spec.width * 0.5 - 2.6, -spec.depth * 0.4],
       [spec.width * 0.5 + 2.6, spec.depth * 0.35],
@@ -1356,6 +1756,24 @@ export function buildWindChimeFullMapLandscape(ctx: WindChimeBuilderContext): TH
     }
   }
 
+  // Sculpted Cloud-Pruned Niwaki Bonsai Pines framing the Zen Temple Grounds (0, -420)
+  for (let i = 0; i < 24; i++) {
+    const ang = (i / 24) * Math.PI * 2 + 0.12;
+    const rad = 114 + (i % 3) * 12;
+    const tx = Math.cos(ang) * rad;
+    const tz = -420 + Math.sin(ang) * rad;
+    if (Math.abs(tx) < 15) continue;
+    const cInfo = getWindChimeCanalInfo(tx, tz);
+    if (cInfo.canalMask > 0.01) continue;
+    const ty = ctx.getHeight(tx, tz);
+    if (ty < ctx.waterLevel + 0.5) continue;
+    dummy.position.set(tx, ty - 0.08, tz);
+    dummy.rotation.set(0, rand() * Math.PI * 2, 0);
+    dummy.scale.setScalar(1.0 + rand() * 0.45);
+    dummy.updateMatrix();
+    niwakiMats.push(dummy.matrix.clone());
+  }
+
   const gravelMesh = new THREE.Mesh(ctx.mergeNormalizedParts(gravelParts, true), gravelBedMat);
   gravelMesh.name = 'KaresansuiRakedGravelBeds';
   finalizeStaticTransform(gravelMesh);
@@ -1366,26 +1784,28 @@ export function buildWindChimeFullMapLandscape(ctx: WindChimeBuilderContext): TH
   finalizeStaticTransform(frameMesh);
   karesansuiGroup.add(frameMesh);
 
-  const boulderInst = new THREE.InstancedMesh(
-    karesansuiBouldersGeo,
-    mossyBoulderMat,
-    karesansuiBoulderMats.length,
-  );
-  boulderInst.name = 'KaresansuiMossyBoulders';
+  const boulderRockInst = new THREE.InstancedMesh(boulderParts.rockGeo, graniteMat, karesansuiBoulderMats.length);
+  boulderRockInst.name = 'KaresansuiGraniteBoulders';
+  const boulderMossInst = new THREE.InstancedMesh(boulderParts.mossGeo, mossCapMat, karesansuiBoulderMats.length);
+  boulderMossInst.name = 'KaresansuiBoulderMossCaps';
   for (let i = 0; i < karesansuiBoulderMats.length; i++) {
-    boulderInst.setMatrixAt(i, karesansuiBoulderMats[i]);
+    boulderRockInst.setMatrixAt(i, karesansuiBoulderMats[i]);
+    boulderMossInst.setMatrixAt(i, karesansuiBoulderMats[i]);
   }
-  karesansuiGroup.add(finalizeInstancedMesh(boulderInst, karesansuiBoulderMats.length));
+  karesansuiGroup.add(
+    finalizeInstancedMesh(boulderRockInst, karesansuiBoulderMats.length),
+    finalizeInstancedMesh(boulderMossInst, karesansuiBoulderMats.length),
+  );
 
   const niwakiTrunkInst = new THREE.InstancedMesh(niwakiParts.trunkGeo, barkMat, niwakiMats.length);
-  niwakiTrunkInst.name = 'KaresansuiNiwakiTrunks';
+  niwakiTrunkInst.name = 'TempleAndKaresansuiNiwakiTrunks';
   const niwakiCrownInst = new THREE.InstancedMesh(niwakiParts.crownGeo, sugiLeafMat, niwakiMats.length);
-  niwakiCrownInst.name = 'KaresansuiNiwakiCrowns';
-  const pineGreen = new THREE.Color('#234c29');
+  niwakiCrownInst.name = 'TempleAndKaresansuiNiwakiCrowns';
+  const niwakiGreen = new THREE.Color('#346836');
   for (let i = 0; i < niwakiMats.length; i++) {
     niwakiTrunkInst.setMatrixAt(i, niwakiMats[i]);
     niwakiCrownInst.setMatrixAt(i, niwakiMats[i]);
-    niwakiCrownInst.setColorAt(i, pineGreen);
+    niwakiCrownInst.setColorAt(i, niwakiGreen);
   }
   karesansuiGroup.add(
     finalizeInstancedMesh(niwakiTrunkInst, niwakiMats.length),
@@ -1396,24 +1816,34 @@ export function buildWindChimeFullMapLandscape(ctx: WindChimeBuilderContext): TH
   root.add(karesansuiGroup);
 
   // -------------------------------------------------------------------------
-  // 4. Canal Shoreline Boulders, Weeping Lakeside Willows & Floating Lotus Pads
+  // 4. Canal Shoreline Top-Moss Boulders, Weeping Willows, Waterfront Iris & Lotus Pads
   // -------------------------------------------------------------------------
   const waterwaysGroup = new THREE.Group();
   waterwaysGroup.name = 'FullMapCanalEdgesAndWillows';
 
   const willowParts = buildWeepingWillowParts(ctx);
+  const irisParts = buildWaterfrontIrisParts(ctx);
+
   const canalBoulderMats: THREE.Matrix4[] = [];
   const lotusPadMats: THREE.Matrix4[] = [];
   const willowMats: THREE.Matrix4[] = [];
   const willowColors: THREE.Color[] = [];
+  const irisMats: THREE.Matrix4[] = [];
+  const irisColors: THREE.Color[] = [];
+
   const willowPalette = [
-    new THREE.Color('#6fa358'),
-    new THREE.Color('#80b266'),
-    new THREE.Color('#5d8e4a'),
+    new THREE.Color('#78b85e'),
+    new THREE.Color('#8ac46e'),
+    new THREE.Color('#64a24e'),
+  ];
+  const irisPalette = [
+    new THREE.Color('#6f52bc'), // Royal Japanese Iris purple
+    new THREE.Color('#977ce4'), // Soft violet-lavender
+    new THREE.Color('#f4f2fc'), // Pure white Hanashōbu
+    new THREE.Color('#5a68cc'), // Deep indigo iris
   ];
 
-  // Sample banks along Inner Ring Canal, Outer Ring Canal, and Diagonal Koi Streams
-  for (let i = 0; i < 2400; i++) {
+  for (let i = 0; i < 2800; i++) {
     const pick = rand();
     let cx = 0;
     let cz = 0;
@@ -1451,36 +1881,52 @@ export function buildWindChimeFullMapLandscape(ctx: WindChimeBuilderContext): TH
     const cInfo = getWindChimeCanalInfo(cx, cz);
     const cy = ctx.getHeight(cx, cz);
 
-    // Strictly dry-bank placement (>= waterLevel + 0.45m and canalMask < 0.01) so zero trunks ever stand in water
-    if (cInfo.canalMask < 0.01 && cInfo.bankMask < 0.44 && cy >= ctx.waterLevel + 0.45 && cy < 2.4) {
-      if (willowMats.length < 360 && rand() < 0.36) {
-        const s = 0.88 + rand() * 0.52;
+    // Strict Spec: canalMask === 0 (here < 0.005) and ty >= waterLevel + 0.5 for willows!
+    if (cInfo.canalMask < 0.005 && cInfo.bankMask < 0.42 && cy >= ctx.waterLevel + 0.5 && cy < 2.5) {
+      if (willowMats.length < 340 && rand() < 0.34) {
+        const s = 0.9 + rand() * 0.52;
         dummy.position.set(cx, cy - 0.14, cz);
-        dummy.rotation.set(0, -faceAngle + (rand() - 0.5) * 0.38, 0);
+        dummy.rotation.set(0, -faceAngle + (rand() - 0.5) * 0.35, 0);
         dummy.scale.setScalar(s);
         dummy.updateMatrix();
         willowMats.push(dummy.matrix.clone());
         willowColors.push(willowPalette[willowMats.length % willowPalette.length]);
-      } else if (canalBoulderMats.length < 1200) {
+      } else if (canalBoulderMats.length < 1100 && rand() < 0.55) {
         const rs = 0.65 + rand() * 1.15;
         dummy.position.set(cx, cy - 0.14, cz);
         dummy.rotation.set(0, rand() * Math.PI * 2, 0);
         dummy.scale.set(rs * 1.18, rs * 0.72, rs);
         dummy.updateMatrix();
         canalBoulderMats.push(dummy.matrix.clone());
+      } else if (irisMats.length < 950) {
+        // Broad sweeping waterfront Iris beds along moist banks
+        const s = 0.95 + rand() * 0.65;
+        dummy.position.set(cx, cy - 0.04, cz);
+        dummy.rotation.set(0, rand() * Math.PI * 2, 0);
+        dummy.scale.setScalar(s);
+        dummy.updateMatrix();
+        irisMats.push(dummy.matrix.clone());
+        irisColors.push(irisPalette[Math.floor(rand() * irisPalette.length)]);
       }
-    } else if (cInfo.canalMask < 0.04 && cy >= ctx.waterLevel + 0.16 && cy < 1.2 && canalBoulderMats.length < 1200) {
-      // Shoreline mossy stone coping along immediate water-edge slopes
-      const rs = 0.6 + rand() * 0.95;
-      dummy.position.set(cx, cy - 0.1, cz);
-      dummy.rotation.set(0, rand() * Math.PI * 2, 0);
-      dummy.scale.set(rs * 1.25, rs * 0.65, rs);
-      dummy.updateMatrix();
-      canalBoulderMats.push(dummy.matrix.clone());
+    } else if (cInfo.canalMask < 0.04 && cy >= ctx.waterLevel + 0.16 && cy < 1.2) {
+      if (irisMats.length < 950 && rand() < 0.52) {
+        dummy.position.set(cx, cy - 0.04, cz);
+        dummy.rotation.set(0, rand() * Math.PI * 2, 0);
+        dummy.scale.setScalar(0.95 + rand() * 0.55);
+        dummy.updateMatrix();
+        irisMats.push(dummy.matrix.clone());
+        irisColors.push(irisPalette[Math.floor(rand() * irisPalette.length)]);
+      } else if (canalBoulderMats.length < 1100) {
+        const rs = 0.6 + rand() * 0.95;
+        dummy.position.set(cx, cy - 0.1, cz);
+        dummy.rotation.set(0, rand() * Math.PI * 2, 0);
+        dummy.scale.set(rs * 1.25, rs * 0.65, rs);
+        dummy.updateMatrix();
+        canalBoulderMats.push(dummy.matrix.clone());
+      }
     }
   }
 
-  // Floating Lotus & Lily Pads inside calm canal pockets
   for (let i = 0; i < 900 && lotusPadMats.length < 520; i++) {
     const pick = rand();
     let lx = 0;
@@ -1532,14 +1978,34 @@ export function buildWindChimeFullMapLandscape(ctx: WindChimeBuilderContext): TH
   }
 
   if (canalBoulderMats.length > 0) {
-    const cbInst = new THREE.InstancedMesh(
-      karesansuiBouldersGeo,
-      mossyBoulderMat,
-      canalBoulderMats.length,
+    const cbRockInst = new THREE.InstancedMesh(boulderParts.rockGeo, graniteMat, canalBoulderMats.length);
+    cbRockInst.name = 'CanalBankGraniteBoulders';
+    const cbMossInst = new THREE.InstancedMesh(boulderParts.mossGeo, mossCapMat, canalBoulderMats.length);
+    cbMossInst.name = 'CanalBankBoulderMossCaps';
+    for (let i = 0; i < canalBoulderMats.length; i++) {
+      cbRockInst.setMatrixAt(i, canalBoulderMats[i]);
+      cbMossInst.setMatrixAt(i, canalBoulderMats[i]);
+    }
+    waterwaysGroup.add(
+      finalizeInstancedMesh(cbRockInst, canalBoulderMats.length),
+      finalizeInstancedMesh(cbMossInst, canalBoulderMats.length),
     );
-    cbInst.name = 'CanalBankMossyBoulders';
-    for (let i = 0; i < canalBoulderMats.length; i++) cbInst.setMatrixAt(i, canalBoulderMats[i]);
-    waterwaysGroup.add(finalizeInstancedMesh(cbInst, canalBoulderMats.length));
+  }
+
+  if (irisMats.length > 0) {
+    const irisBladeInst = new THREE.InstancedMesh(irisParts.bladeGeo, irisBladeMat, irisMats.length);
+    irisBladeInst.name = 'WaterfrontIrisBlades';
+    const irisBloomInst = new THREE.InstancedMesh(irisParts.bloomGeo, irisBloomMat, irisMats.length);
+    irisBloomInst.name = 'WaterfrontIrisBlooms';
+    for (let i = 0; i < irisMats.length; i++) {
+      irisBladeInst.setMatrixAt(i, irisMats[i]);
+      irisBloomInst.setMatrixAt(i, irisMats[i]);
+      irisBloomInst.setColorAt(i, irisColors[i]);
+    }
+    waterwaysGroup.add(
+      finalizeInstancedMesh(irisBladeInst, irisMats.length),
+      finalizeInstancedMesh(irisBloomInst, irisMats.length, true),
+    );
   }
 
   if (lotusPadMats.length > 0) {
@@ -1554,69 +2020,306 @@ export function buildWindChimeFullMapLandscape(ctx: WindChimeBuilderContext): TH
   root.add(waterwaysGroup);
 
   // -------------------------------------------------------------------------
-  // 5. Dense Interlocking Botanical Quadrants (r = 76m .. 1130m)
-  //    Multi-band stratified sampling so inner (76..200m), mid (235..520m), and
-  //    outer (520..1130m) quadrants are 100% lush with zero empty mint-green gaps!
+  // 5. 10-Meter Detail Rule Layer Along ALL Main Paths & Plaza Edges
+  //    (Tobi-ishi stepping stones, 3D grass tufts, fallen petal/leaf drifts,
+  //     rustic cedar benches, and carved granite stone markers)
   // -------------------------------------------------------------------------
-  const sugiParts = buildSugiCedarParts(ctx);
+  const pathDetailsGroup = new THREE.Group();
+  pathDetailsGroup.name = 'FullMapPathsideDetails10m';
+
+  const tobiIshiGeo = buildTobiIshiClusterGeometry(ctx);
+  const grassTuftGeo = build3DGrassTuftGeometry(ctx);
+  const fallenPetalGeo = buildFallenPetalDriftGeometry(ctx);
+  const benchParts = buildRusticBenchParts(ctx);
+  const stoneMarkerGeo = buildStoneMarkerGeometry(ctx);
+
+  const tobiMats: THREE.Matrix4[] = [];
+  const grassMats: THREE.Matrix4[] = [];
+  const grassCols: THREE.Color[] = [];
+  const petalDriftMats: THREE.Matrix4[] = [];
+  const petalDriftCols: THREE.Color[] = [];
+  const benchMats: THREE.Matrix4[] = [];
+  const markerMats: THREE.Matrix4[] = [];
+
+  const grassPalette = [
+    new THREE.Color('#4f8f3e'),
+    new THREE.Color('#66a64c'),
+    new THREE.Color('#3e7c36'),
+  ];
+  const sakuraDriftColor = new THREE.Color('#ffd4e4');
+  const mapleDriftColor = new THREE.Color('#cf4c2e');
+
+  const addPathsideAnchor = (x: number, z: number, yaw: number, idx: number, isSakuraBias: boolean) => {
+    if (isInsideExistingDistrictCore(x, z)) return;
+    if (isInBambooStreamOrSouthPond(x, z)) return;
+    if (isNearBridge(x, z, 7.0)) return;
+    const cInfo = getWindChimeCanalInfo(x, z);
+    if (cInfo.canalMask > 0.01 || cInfo.bankMask > 0.45) return;
+
+    const perpX = Math.cos(yaw);
+    const perpZ = -Math.sin(yaw);
+
+    for (const side of [-1, 1]) {
+      // 3D grass tufts hugging path edge organically (soft turf encroachment)
+      const gx = x + perpX * side * (6.2 + rand() * 1.4);
+      const gz = z + perpZ * side * (6.2 + rand() * 1.4);
+      const gy = ctx.getHeight(gx, gz);
+      if (gy >= ctx.waterLevel + 0.3 && grassMats.length < 2400) {
+        dummy.position.set(gx, gy - 0.04, gz);
+        dummy.rotation.set(0, rand() * Math.PI * 2, 0);
+        dummy.scale.setScalar(0.9 + rand() * 0.7);
+        dummy.updateMatrix();
+        grassMats.push(dummy.matrix.clone());
+        grassCols.push(grassPalette[grassMats.length % grassPalette.length]);
+      }
+
+      // Fallen sakura petal / maple leaf drift along verge
+      if ((idx + side) % 2 === 0 && petalDriftMats.length < 1800) {
+        const px = x + perpX * side * (5.4 + rand() * 3.2);
+        const pz = z + perpZ * side * (5.4 + rand() * 3.2);
+        const py = ctx.getHeight(px, pz);
+        if (py >= ctx.waterLevel + 0.3) {
+          dummy.position.set(px, py + 0.01, pz);
+          dummy.rotation.set(0, rand() * Math.PI * 2, 0);
+          dummy.scale.setScalar(0.85 + rand() * 0.55);
+          dummy.updateMatrix();
+          petalDriftMats.push(dummy.matrix.clone());
+          petalDriftCols.push(isSakuraBias || rand() < 0.72 ? sakuraDriftColor : mapleDriftColor);
+        }
+      }
+    }
+
+    // Alternating staggered tobi-ishi garden turnouts, rustic cedar benches & carved stone markers
+    const side = idx % 2 === 0 ? 1 : -1;
+    const ox = x + perpX * side * 8.4;
+    const oz = z + perpZ * side * 8.4;
+    const oy = ctx.getHeight(ox, oz);
+    if (oy < ctx.waterLevel + 0.45) return;
+
+    if (idx % 3 === 0 && tobiMats.length < 620) {
+      dummy.position.set(ox, oy, oz);
+      dummy.rotation.set(0, yaw + (rand() - 0.5) * 0.4, 0);
+      dummy.scale.setScalar(0.9 + rand() * 0.28);
+      dummy.updateMatrix();
+      tobiMats.push(dummy.matrix.clone());
+    } else if (idx % 5 === 1 && benchMats.length < 220) {
+      dummy.position.set(ox, oy, oz);
+      dummy.rotation.set(0, yaw + (side > 0 ? -Math.PI * 0.5 : Math.PI * 0.5), 0);
+      dummy.scale.setScalar(1.0);
+      dummy.updateMatrix();
+      benchMats.push(dummy.matrix.clone());
+    } else if (idx % 7 === 2 && markerMats.length < 180) {
+      dummy.position.set(ox, oy - 0.04, oz);
+      dummy.rotation.set(0, yaw, 0);
+      dummy.scale.setScalar(0.95 + rand() * 0.25);
+      dummy.updateMatrix();
+      markerMats.push(dummy.matrix.clone());
+    }
+  };
+
+  // Sample every ~9m along all 4 Cardinal Avenues + 3 Ring Promenades + Plaza perimeter
+  let pIdx = 0;
+  for (let d = 82; d <= 940; d += 9.5) {
+    pIdx++;
+    addPathsideAnchor(0, -d, 0, pIdx, false);
+    addPathsideAnchor(0, d, 0, pIdx + 1, true);
+    addPathsideAnchor(d, -40, Math.PI * 0.5, pIdx + 2, true);
+    addPathsideAnchor(-d, -40, Math.PI * 0.5, pIdx + 3, false);
+  }
+  for (let i = 0; i < 110; i++) {
+    const a = (i / 110) * Math.PI * 2;
+    addPathsideAnchor(Math.cos(a) * 280, -20 + Math.sin(a) * 280, -a, i, true);
+  }
+  for (let i = 0; i < 160; i++) {
+    const a = (i / 160) * Math.PI * 2;
+    addPathsideAnchor(Math.cos(a) * 635, Math.sin(a) * 635, -a, i, i % 3 !== 0);
+  }
+  for (let i = 0; i < 180; i++) {
+    const a = (i / 180) * Math.PI * 2;
+    addPathsideAnchor(Math.cos(a) * 855, Math.sin(a) * 855, -a, i, false);
+  }
+
+  // Central Plaza outer mossy border (r = 66..75m) to soften transition from plaza flagstones to gardens
+  for (let i = 0; i < 48; i++) {
+    const a = (i / 48) * Math.PI * 2;
+    const px = Math.cos(a) * (67 + (i % 3) * 2.5);
+    const pz = Math.sin(a) * (67 + (i % 3) * 2.5);
+    if (Math.abs(px) < 12 || Math.abs(pz + 40) < 12) continue;
+    const py = ctx.getHeight(px, pz);
+    if (py < ctx.waterLevel + 0.3) continue;
+    dummy.position.set(px, py - 0.03, pz);
+    dummy.rotation.set(0, rand() * Math.PI * 2, 0);
+    dummy.scale.setScalar(1.0 + rand() * 0.5);
+    dummy.updateMatrix();
+    if (grassMats.length < 2400) {
+      grassMats.push(dummy.matrix.clone());
+      grassCols.push(grassPalette[i % grassPalette.length]);
+    }
+    if (i % 2 === 0 && petalDriftMats.length < 1800) {
+      petalDriftMats.push(dummy.matrix.clone());
+      petalDriftCols.push(sakuraDriftColor);
+    }
+  }
+
+  if (tobiMats.length > 0) {
+    const inst = new THREE.InstancedMesh(tobiIshiGeo, graniteMat, tobiMats.length);
+    inst.name = 'PathsideTobiIshiStones';
+    for (let i = 0; i < tobiMats.length; i++) inst.setMatrixAt(i, tobiMats[i]);
+    pathDetailsGroup.add(finalizeInstancedMesh(inst, tobiMats.length));
+  }
+  if (grassMats.length > 0) {
+    const inst = new THREE.InstancedMesh(grassTuftGeo, grassTuftMat, grassMats.length);
+    inst.name = 'PathsideGrassTufts3D';
+    for (let i = 0; i < grassMats.length; i++) {
+      inst.setMatrixAt(i, grassMats[i]);
+      inst.setColorAt(i, grassCols[i]);
+    }
+    pathDetailsGroup.add(finalizeInstancedMesh(inst, grassMats.length, true));
+  }
+  if (petalDriftMats.length > 0) {
+    const inst = new THREE.InstancedMesh(fallenPetalGeo, fallenPetalMat, petalDriftMats.length);
+    inst.name = 'PathsideFallenPetalDrifts';
+    for (let i = 0; i < petalDriftMats.length; i++) {
+      inst.setMatrixAt(i, petalDriftMats[i]);
+      inst.setColorAt(i, petalDriftCols[i]);
+    }
+    pathDetailsGroup.add(finalizeInstancedMesh(inst, petalDriftMats.length, true));
+  }
+  if (benchMats.length > 0) {
+    const wInst = new THREE.InstancedMesh(benchParts.woodGeo, cedarTimberMat, benchMats.length);
+    wInst.name = 'PathsideRusticBenches';
+    const sInst = new THREE.InstancedMesh(benchParts.stoneGeo, graniteMat, benchMats.length);
+    sInst.name = 'PathsideBenchStonePads';
+    for (let i = 0; i < benchMats.length; i++) {
+      wInst.setMatrixAt(i, benchMats[i]);
+      sInst.setMatrixAt(i, benchMats[i]);
+    }
+    pathDetailsGroup.add(
+      finalizeInstancedMesh(wInst, benchMats.length),
+      finalizeInstancedMesh(sInst, benchMats.length),
+    );
+  }
+  if (markerMats.length > 0) {
+    const inst = new THREE.InstancedMesh(stoneMarkerGeo, graniteMat, markerMats.length);
+    inst.name = 'PathsideStoneMarkers';
+    for (let i = 0; i < markerMats.length; i++) inst.setMatrixAt(i, markerMats[i]);
+    pathDetailsGroup.add(finalizeInstancedMesh(inst, markerMats.length));
+  }
+
+  finalizeStaticTransform(pathDetailsGroup);
+  root.add(pathDetailsGroup);
+
+  // -------------------------------------------------------------------------
+  // 6. Rebalanced Japanese Garden Botanical Biomes (r = 76m .. 1130m)
+  //    - Foreground & Mid-Map (r <= 650m): ZERO dark Sugi pines!
+  //      35% Sakura (4 distinct variants), 30% bright moss & multi-culm Bamboo clumps,
+  //      10% Crimson-Amber Momiji Maples, plus sweeping Hydrangea/Azalea beds & top-moss boulders.
+  //    - Outer Perimeter Horizon Hills (r > 650m): Dark Sugi Cedars framing misty mountains.
+  // -------------------------------------------------------------------------
+  const sakuraVariants = [
+    buildSakuraVariantParts(ctx, 0),
+    buildSakuraVariantParts(ctx, 1),
+    buildSakuraVariantParts(ctx, 2),
+    buildSakuraVariantParts(ctx, 3),
+  ];
+  const bambooClumpVariants = [
+    buildBambooClumpParts(ctx, 6, ctx.seed + 3101),
+    buildBambooClumpParts(ctx, 9, ctx.seed + 3209),
+  ];
+  const bambooShootGeo = buildBambooShootClusterGeometry(ctx);
   const momijiParts = buildMomijiMapleParts(ctx);
-  const bambooGroveParts = buildGroveBambooClusterParts(ctx);
-  const shrubLeafGeo = ctx.createBotanicalCanopyCardClusterGeometry(2.7, 1.45, 0.6);
-  const shrubFlowerGeo = ctx.createBotanicalCanopyCardClusterGeometry(2.4, 1.28, 0.74);
+  const outerSugiParts = buildOuterSugiCedarParts(ctx);
+  const shrubLeafGeo = ctx.createBotanicalCanopyCardClusterGeometry(2.9, 1.45, 0.58);
+  const shrubFlowerGeo = ctx.createBotanicalCanopyCardClusterGeometry(2.6, 1.32, 0.72);
   const fernGeo = ctx.createBotanicalCanopyCardClusterGeometry(2.7, 1.25, 0.44);
 
-  const sugiPalette = [
-    new THREE.Color('#224d29'),
-    new THREE.Color('#2b5c30'),
-    new THREE.Color('#1c4223'),
-    new THREE.Color('#346835'),
-    new THREE.Color('#2d542d'),
+  const sakuraPalette = [
+    new THREE.Color('#fff6f9'), // Soft snow-blush
+    new THREE.Color('#ffd8e6'), // Classic sakura pink
+    new THREE.Color('#f7b4cd'), // Rich rose-blush
+    new THREE.Color('#ffe8f1'), // Warm sunlit petal
+  ];
+  const bambooCulmPalette = [
+    new THREE.Color('#58b44c'), // Fresh spring bamboo
+    new THREE.Color('#74bc54'), // Vibrant emerald culm
+    new THREE.Color('#b6b858'), // Sunlit golden-green culm
+    new THREE.Color('#c8a856'), // Mature golden bamboo
+  ];
+  const bambooLeafPalette = [
+    new THREE.Color('#ffffff'),
+    new THREE.Color('#e4f7dc'),
+    new THREE.Color('#d2f0c8'),
   ];
   const momijiPalette = [
-    new THREE.Color('#a63a2b'), // Deep Momiji crimson
-    new THREE.Color('#bd4b31'), // Warm coral-scarlet
-    new THREE.Color('#d68838'), // Golden amber maple
-    new THREE.Color('#8e2c32'), // Wine-plum maple
-    new THREE.Color('#c8682e'), // Burnt autumn russet
+    new THREE.Color('#b82e24'), // Crimson Momiji
+    new THREE.Color('#d4462c'), // Scarlet maple
+    new THREE.Color('#e27828'), // Fiery burnt amber
+    new THREE.Color('#e8a838'), // Golden autumn maple
   ];
-  const shrubFlowerPalette = [
-    new THREE.Color('#f4b4ca'), // Soft Azalea blush
-    new THREE.Color('#fff5f8'), // Ivory white Azalea
-    new THREE.Color('#e47c98'), // Tranquil coral-rose
-    new THREE.Color('#8fa8dc'), // Hydrangea periwinkle blue
-    new THREE.Color('#b6a2de'), // Hydrangea lavender
-    new THREE.Color('#9cc4e6'), // Misty sky hydrangea
+  const hydrangeaPalette = [
+    new THREE.Color('#8a78d8'), // Purple hydrangea
+    new THREE.Color('#7a9ce2'), // Periwinkle blue hydrangea
+    new THREE.Color('#a88ee8'), // Lavender hydrangea
+    new THREE.Color('#94bee8'), // Sky mist hydrangea
+  ];
+  const azaleaPalette = [
+    new THREE.Color('#e0588c'), // Vibrant magenta azalea
+    new THREE.Color('#f28cb4'), // Rose pink azalea
+    new THREE.Color('#ffd4e4'), // Soft blush azalea
+    new THREE.Color('#fff6f8'), // White azalea
+  ];
+  const sugiPalette = [
+    new THREE.Color('#25522c'),
+    new THREE.Color('#2e6032'),
+    new THREE.Color('#1f4826'),
+    new THREE.Color('#366b38'),
   ];
   const fernPalette = [
-    new THREE.Color('#2e562e'),
-    new THREE.Color('#3c6838'),
-    new THREE.Color('#244825'),
-    new THREE.Color('#4a7242'),
-  ];
-  const bambooPalette = [
-    new THREE.Color('#ffffff'),
-    new THREE.Color('#e3f4da'),
-    new THREE.Color('#cde9c8'),
+    new THREE.Color('#48843e'), // Bright Kyoto moss green
+    new THREE.Color('#5ca04c'), // Sunlit spring fern
+    new THREE.Color('#3a7236'), // Deep velvet moss
+    new THREE.Color('#6ab054'), // Vibrant moss-olive
   ];
 
-  interface QuadrantBuckets {
-    sugiM: THREE.Matrix4[];
-    sugiC: THREE.Color[];
+  interface HalfBuckets {
+    sakuraM: [THREE.Matrix4[], THREE.Matrix4[], THREE.Matrix4[], THREE.Matrix4[]];
+    sakuraC: [THREE.Color[], THREE.Color[], THREE.Color[], THREE.Color[]];
+    bambooM: [THREE.Matrix4[], THREE.Matrix4[]];
+    bambooCulmC: [THREE.Color[], THREE.Color[]];
+    bambooLeafC: [THREE.Color[], THREE.Color[]];
+    shootM: THREE.Matrix4[];
     momijiM: THREE.Matrix4[];
     momijiC: THREE.Color[];
-    bambooM: THREE.Matrix4[];
-    bambooC: THREE.Color[];
+    sugiM: THREE.Matrix4[];
+    sugiC: THREE.Color[];
     shrubM: THREE.Matrix4[];
     shrubC: THREE.Color[];
     fernM: THREE.Matrix4[];
     fernC: THREE.Color[];
     boulderM: THREE.Matrix4[];
   }
-  const buckets: Record<QuadrantKey, QuadrantBuckets> = {
-    NE: { sugiM: [], sugiC: [], momijiM: [], momijiC: [], bambooM: [], bambooC: [], shrubM: [], shrubC: [], fernM: [], fernC: [], boulderM: [] },
-    NW: { sugiM: [], sugiC: [], momijiM: [], momijiC: [], bambooM: [], bambooC: [], shrubM: [], shrubC: [], fernM: [], fernC: [], boulderM: [] },
-    SE: { sugiM: [], sugiC: [], momijiM: [], momijiC: [], bambooM: [], bambooC: [], shrubM: [], shrubC: [], fernM: [], fernC: [], boulderM: [] },
-    SW: { sugiM: [], sugiC: [], momijiM: [], momijiC: [], bambooM: [], bambooC: [], shrubM: [], shrubC: [], fernM: [], fernC: [], boulderM: [] },
+
+  const makeEmptyHalf = (): HalfBuckets => ({
+    sakuraM: [[], [], [], []],
+    sakuraC: [[], [], [], []],
+    bambooM: [[], []],
+    bambooCulmC: [[], []],
+    bambooLeafC: [[], []],
+    shootM: [],
+    momijiM: [],
+    momijiC: [],
+    sugiM: [],
+    sugiC: [],
+    shrubM: [],
+    shrubC: [],
+    fernM: [],
+    fernC: [],
+    boulderM: [],
+  });
+
+  const halves: Record<HalfKey, HalfBuckets> = {
+    North: makeEmptyHalf(),
+    South: makeEmptyHalf(),
   };
 
   const isNearKaresansui = (x: number, z: number): boolean => {
@@ -1640,12 +2343,12 @@ export function buildWindChimeFullMapLandscape(ctx: WindChimeBuilderContext): TH
     if (isNearKaresansui(x, z)) return { ok: false, y: 0 };
     const canalInfo = getWindChimeCanalInfo(x, z);
     if (isTree) {
-      if (canalInfo.canalMask > 0.01 || canalInfo.bankMask > 0.42) return { ok: false, y: 0 };
+      if (canalInfo.canalMask > 0.005 || canalInfo.bankMask > 0.42) return { ok: false, y: 0 };
     } else {
       if (canalInfo.canalMask > 0.02) return { ok: false, y: 0 };
     }
     const y = ctx.getHeight(x, z);
-    if (y < ctx.waterLevel + (isTree ? 0.38 : 0.24)) return { ok: false, y: 0 };
+    if (y < ctx.waterLevel + (isTree ? 0.5 : 0.25)) return { ok: false, y: 0 };
     return { ok: true, y };
   };
 
@@ -1657,200 +2360,304 @@ export function buildWindChimeFullMapLandscape(ctx: WindChimeBuilderContext): TH
       const px = Math.cos(ang) * rad;
       const pz = Math.sin(ang) * rad;
 
-      const q = getQuadrantKey(px, pz);
-      const b = buckets[q];
-
-      const biomeWave =
-        Math.sin(px * 0.011 + 0.6) * Math.cos(pz * 0.011 - 0.4) +
-        0.5 * Math.sin((px - pz) * 0.016);
       const check = canPlaceBotanical(px, pz, 2.6, true);
       if (!check.ok) continue;
 
       const py = check.y;
+      const h = halves[getHalfKey(pz)];
       const cInfo = getWindChimeCanalInfo(px, pz);
 
-      const preferBamboo =
-        (q === 'NW' || q === 'SW' || biomeWave < -0.35) && rand() < 0.24;
-      const preferMomiji =
-        !preferBamboo &&
-        ((cInfo.bankMask > 0.12 && rand() < 0.52) ||
-          (biomeWave > 0.32 && rand() < 0.42) ||
-          rand() < 0.24);
+      // Sweeping macro biome zones (gives big coherent flower/sakura/bamboo/maple drifts!)
+      const biomeWave =
+        Math.sin(px * 0.01 + 0.5) * Math.cos(pz * 0.01 - 0.35) +
+        0.45 * Math.sin((px - pz) * 0.014);
+      const flowerDriftWave = Math.sin(px * 0.015 - 0.7) * Math.cos(pz * 0.015 + 0.9);
 
-      if (preferBamboo && b.bambooM.length < 480) {
-        const s = (0.85 + rand() * 0.45) * sizeBias;
-        dummy.position.set(px, py - 0.12, pz);
-        dummy.rotation.set(0, rand() * Math.PI * 2, 0);
-        dummy.scale.setScalar(s);
-        dummy.updateMatrix();
-        b.bambooM.push(dummy.matrix.clone());
-        b.bambooC.push(bambooPalette[Math.floor(rand() * bambooPalette.length)]);
-      } else if (preferMomiji && b.momijiM.length < 950) {
-        const s = (0.92 + rand() * 0.65) * sizeBias;
-        dummy.position.set(px, py - 0.12, pz);
-        dummy.rotation.set((rand() - 0.5) * 0.08, rand() * Math.PI * 2, (rand() - 0.5) * 0.08);
-        dummy.scale.set(s * (1.0 + rand() * 0.24), s, s * (1.0 + rand() * 0.24));
-        dummy.updateMatrix();
-        b.momijiM.push(dummy.matrix.clone());
-        tempColor.copy(momijiPalette[Math.floor(rand() * momijiPalette.length)]);
-        b.momijiC.push(tempColor.clone());
-      } else if (b.sugiM.length < 2400) {
-        const rimBoost = (rad > 650 ? 1.2 + rand() * 0.48 : 0.96 + rand() * 0.58) * sizeBias;
-        dummy.position.set(px, py - 0.18, pz);
-        dummy.rotation.set((rand() - 0.5) * 0.05, rand() * Math.PI * 2, (rand() - 0.5) * 0.05);
-        dummy.scale.set(rimBoost * (0.95 + rand() * 0.22), rimBoost, rimBoost * (0.95 + rand() * 0.22));
-        dummy.updateMatrix();
-        b.sugiM.push(dummy.matrix.clone());
-        b.sugiC.push(sugiPalette[Math.floor(rand() * sugiPalette.length)]);
-      }
-
-      // Companion Azalea/Hydrangea shrubs, woodland ferns, and occasional mossy boulders
-      if (rand() < 0.55 && b.shrubM.length < 1800) {
-        const ox = px + (rand() - 0.5) * 8.5;
-        const oz = pz + (rand() - 0.5) * 8.5;
-        const sub = canPlaceBotanical(ox, oz, 1.4, false);
-        if (sub.ok) {
-          dummy.position.set(ox, sub.y - 0.06, oz);
-          dummy.rotation.set(0, rand() * Math.PI * 2, 0);
-          dummy.scale.setScalar((0.88 + rand() * 0.78) * sizeBias);
+      if (rad > 650) {
+        // OUTER PERIMETER HORIZON HILLS (r > 650m): Dark Sugi Cedars + outer Sakura & Maple glints
+        const roll = rand();
+        if (roll < 0.66 && h.sugiM.length < 3600) {
+          const s = (1.15 + rand() * 0.52) * sizeBias;
+          dummy.position.set(px, py - 0.18, pz);
+          dummy.rotation.set((rand() - 0.5) * 0.05, rand() * Math.PI * 2, (rand() - 0.5) * 0.05);
+          dummy.scale.set(s * (0.95 + rand() * 0.2), s, s * (0.95 + rand() * 0.2));
           dummy.updateMatrix();
-          b.shrubM.push(dummy.matrix.clone());
-          b.shrubC.push(shrubFlowerPalette[Math.floor(rand() * shrubFlowerPalette.length)]);
+          h.sugiM.push(dummy.matrix.clone());
+          h.sugiC.push(sugiPalette[Math.floor(rand() * sugiPalette.length)]);
+        } else if (roll < 0.86) {
+          const v = (i + Math.floor(rand() * 4)) % 4;
+          if (h.sakuraM[v].length < 1100) {
+            const s = (0.85 + rand() * 0.45) * sizeBias;
+            dummy.position.set(px, py - 0.12, pz);
+            dummy.rotation.set(0, rand() * Math.PI * 2, 0);
+            dummy.scale.setScalar(s);
+            dummy.updateMatrix();
+            h.sakuraM[v].push(dummy.matrix.clone());
+            h.sakuraC[v].push(sakuraPalette[Math.floor(rand() * sakuraPalette.length)]);
+          }
+        } else if (h.momijiM.length < 1600) {
+          const s = (0.95 + rand() * 0.55) * sizeBias;
+          dummy.position.set(px, py - 0.12, pz);
+          dummy.rotation.set(0, rand() * Math.PI * 2, 0);
+          dummy.scale.setScalar(s);
+          dummy.updateMatrix();
+          h.momijiM.push(dummy.matrix.clone());
+          h.momijiC.push(momijiPalette[Math.floor(rand() * momijiPalette.length)]);
+        }
+      } else {
+        // FOREGROUND & MID-MAP (r <= 650m): ZERO DARK PINES!
+        // Balanced: ~44% Sakura (4 variants), ~32% Vibrant Bamboo Clumps, ~24% Crimson/Amber Momiji
+        const preferBamboo =
+          (px < -140 && rand() < 0.48) ||
+          (biomeWave < -0.22 && rand() < 0.58) ||
+          rand() < 0.22;
+        const preferMomiji =
+          !preferBamboo &&
+          ((cInfo.bankMask > 0.12 && rand() < 0.45) ||
+            (biomeWave > 0.42 && rand() < 0.48) ||
+            rand() < 0.2);
+
+        if (preferBamboo) {
+          const bv = i % 2;
+          if (h.bambooM[bv].length < 1100) {
+            const s = (0.82 + rand() * 0.46) * sizeBias;
+            dummy.position.set(px, py - 0.12, pz);
+            dummy.rotation.set(0, rand() * Math.PI * 2, 0);
+            dummy.scale.setScalar(s);
+            dummy.updateMatrix();
+            h.bambooM[bv].push(dummy.matrix.clone());
+            h.bambooCulmC[bv].push(bambooCulmPalette[Math.floor(rand() * bambooCulmPalette.length)]);
+            h.bambooLeafC[bv].push(bambooLeafPalette[Math.floor(rand() * bambooLeafPalette.length)]);
+
+            // Bamboo shoots around clump base
+            if (rand() < 0.45 && h.shootM.length < 750) {
+              const sx = px + (rand() - 0.5) * 3.2;
+              const sz = pz + (rand() - 0.5) * 3.2;
+              const sy = ctx.getHeight(sx, sz);
+              if (sy >= ctx.waterLevel + 0.35) {
+                dummy.position.set(sx, sy - 0.04, sz);
+                dummy.rotation.set(0, rand() * Math.PI * 2, 0);
+                dummy.scale.setScalar(0.8 + rand() * 0.6);
+                dummy.updateMatrix();
+                h.shootM.push(dummy.matrix.clone());
+              }
+            }
+          }
+        } else if (preferMomiji && h.momijiM.length < 1600) {
+          const s = (0.85 + rand() * 0.52) * sizeBias;
+          dummy.position.set(px, py - 0.12, pz);
+          dummy.rotation.set((rand() - 0.5) * 0.08, rand() * Math.PI * 2, (rand() - 0.5) * 0.08);
+          dummy.scale.set(s * (0.95 + rand() * 0.25), s, s * (0.95 + rand() * 0.25));
+          dummy.updateMatrix();
+          h.momijiM.push(dummy.matrix.clone());
+          tempColor.copy(momijiPalette[Math.floor(rand() * momijiPalette.length)]);
+          h.momijiC.push(tempColor.clone());
+        } else {
+          // 4 Distinct Sakura Variants (anti-repetition cycling + random yaw/scale 0.72..1.28)
+          const v = (i + (px > 0 ? 1 : 0) + (pz > 0 ? 2 : 0)) % 4;
+          if (h.sakuraM[v].length < 1100) {
+            const s = (0.72 + rand() * 0.56) * sizeBias;
+            dummy.position.set(px, py - 0.12, pz);
+            dummy.rotation.set((rand() - 0.5) * 0.06, rand() * Math.PI * 2, (rand() - 0.5) * 0.06);
+            dummy.scale.set(s * (0.92 + rand() * 0.2), s, s * (0.92 + rand() * 0.2));
+            dummy.updateMatrix();
+            h.sakuraM[v].push(dummy.matrix.clone());
+            h.sakuraC[v].push(sakuraPalette[Math.floor(rand() * sakuraPalette.length)]);
+          }
         }
       }
 
-      if (rand() < 0.62 && b.fernM.length < 1900) {
-        const fx = px + (rand() - 0.5) * 10.5;
-        const fz = pz + (rand() - 0.5) * 10.5;
+      // Broad sweeping Flowering Beds (Purple Hydrangea vs Magenta Azalea drifts — NOT isolated dots!)
+      if (Math.abs(flowerDriftWave) > 0.22 && h.shrubM.length < 3400) {
+        const isHydrangeaBed = flowerDriftWave > 0;
+        const bedPalette = isHydrangeaBed ? hydrangeaPalette : azaleaPalette;
+        const clusterCount = rad < 520 ? 2 : 1;
+        for (let sc = 0; sc < clusterCount && h.shrubM.length < 3400; sc++) {
+          const ox = px + (rand() - 0.5) * 7.5;
+          const oz = pz + (rand() - 0.5) * 7.5;
+          const sub = canPlaceBotanical(ox, oz, 1.4, false);
+          if (sub.ok) {
+            dummy.position.set(ox, sub.y - 0.06, oz);
+            dummy.rotation.set(0, rand() * Math.PI * 2, 0);
+            dummy.scale.setScalar((0.92 + rand() * 0.78) * sizeBias);
+            dummy.updateMatrix();
+            h.shrubM.push(dummy.matrix.clone());
+            h.shrubC.push(bedPalette[Math.floor(rand() * bedPalette.length)]);
+          }
+        }
+      }
+
+      // Lush bright Kyoto moss ferns carpeting forest floors
+      if (rand() < 0.6 && h.fernM.length < 3600) {
+        const fx = px + (rand() - 0.5) * 10.0;
+        const fz = pz + (rand() - 0.5) * 10.0;
         const sub = canPlaceBotanical(fx, fz, 1.0, false);
         if (sub.ok) {
           dummy.position.set(fx, sub.y - 0.08, fz);
           dummy.rotation.set(0, rand() * Math.PI * 2, 0);
-          dummy.scale.setScalar((0.92 + rand() * 0.88) * sizeBias);
+          dummy.scale.setScalar((0.9 + rand() * 0.85) * sizeBias);
           dummy.updateMatrix();
-          b.fernM.push(dummy.matrix.clone());
-          b.fernC.push(fernPalette[Math.floor(rand() * fernPalette.length)]);
+          h.fernM.push(dummy.matrix.clone());
+          h.fernC.push(fernPalette[Math.floor(rand() * fernPalette.length)]);
         }
       }
 
-      if (rad < 560 && rand() < 0.14 && b.boulderM.length < 220) {
-        const rx = px + (rand() - 0.5) * 7.0;
-        const rz = pz + (rand() - 0.5) * 7.0;
+      // Top-moss irregular granite boulders scattered through inner & mid gardens
+      if (rad < 600 && rand() < 0.14 && h.boulderM.length < 480) {
+        const rx = px + (rand() - 0.5) * 7.5;
+        const rz = pz + (rand() - 0.5) * 7.5;
         const sub = canPlaceBotanical(rx, rz, 2.0, false);
         if (sub.ok) {
-          const rs = 0.7 + rand() * 1.1;
+          const rs = 0.72 + rand() * 1.15;
           dummy.position.set(rx, sub.y - 0.1, rz);
           dummy.rotation.set(0, rand() * Math.PI * 2, 0);
           dummy.scale.set(rs * 1.2, rs * 0.7, rs);
           dummy.updateMatrix();
-          b.boulderM.push(dummy.matrix.clone());
+          h.boulderM.push(dummy.matrix.clone());
         }
       }
     }
   };
 
-  // Band 1: High-density Inner Quadrants (r = 76..202m, right inside Shot 0 +220m aerial focal zone!)
+  // Band 1: High-density Inner Sanctuary Gardens (r = 76..202m)
   populateBand(2200, 76, 202, 0.96);
-  // Band 2: High-density Mid Quadrants (r = 232..540m, filling all inter-district gaps in Shot 0!)
-  populateBand(4600, 232, 540, 1.08);
-  // Band 3: Outer Sanctuary Forest & Mountain Foothills (r = 540..1130m)
-  populateBand(7800, 540, 1130, 1.15);
+  // Band 2: High-density Mid-Map Sakura, Bamboo & Maple Groves (r = 232..648m)
+  populateBand(5400, 232, 648, 1.05);
+  // Band 3: Outer Horizon Foothill Pines & Framing Groves (r = 655..1130m)
+  populateBand(6600, 655, 1130, 1.15);
 
-  // Emit 4 Quadrant Botanical Subgroups (fast frustum culling + matched trunk/crown counts)
-  for (const q of QUADRANT_KEYS) {
-    const b = buckets[q];
-    const qGroup = new THREE.Group();
-    qGroup.name = `FullMapBotanicalQuadrant_${q}`;
+  // Emit North & South Frustum-Culled Botanical Subgroups
+  for (const half of HALF_KEYS) {
+    const h = halves[half];
+    const hGroup = new THREE.Group();
+    hGroup.name = `FullMapBotanical_${half}`;
 
-    if (b.sugiM.length > 0) {
-      const trunkInst = new THREE.InstancedMesh(sugiParts.trunkGeo, barkMat, b.sugiM.length);
-      trunkInst.name = `SugiCedarTrunks_${q}`;
-      const crownInst = new THREE.InstancedMesh(sugiParts.crownGeo, sugiLeafMat, b.sugiM.length);
-      crownInst.name = `SugiCedarCrowns_${q}`;
-      for (let i = 0; i < b.sugiM.length; i++) {
-        trunkInst.setMatrixAt(i, b.sugiM[i]);
-        crownInst.setMatrixAt(i, b.sugiM[i]);
-        crownInst.setColorAt(i, b.sugiC[i]);
+    // 4 Distinct Sakura Variants
+    const variantNames = ['Upright', 'Leaning', 'Weeping', 'Sapling'];
+    for (let v = 0; v < 4; v++) {
+      const mats = h.sakuraM[v];
+      if (mats.length === 0) continue;
+      const trunkInst = new THREE.InstancedMesh(sakuraVariants[v].trunkGeo, barkMat, mats.length);
+      trunkInst.name = `Sakura${variantNames[v]}Trunks_${half}`;
+      const crownInst = new THREE.InstancedMesh(sakuraVariants[v].crownGeo, sakuraBlossomMat, mats.length);
+      crownInst.name = `Sakura${variantNames[v]}Crowns_${half}`;
+      for (let i = 0; i < mats.length; i++) {
+        trunkInst.setMatrixAt(i, mats[i]);
+        crownInst.setMatrixAt(i, mats[i]);
+        crownInst.setColorAt(i, h.sakuraC[v][i]);
       }
-      qGroup.add(
-        finalizeInstancedMesh(trunkInst, b.sugiM.length),
-        finalizeInstancedMesh(crownInst, b.sugiM.length, true),
+      hGroup.add(
+        finalizeInstancedMesh(trunkInst, mats.length),
+        finalizeInstancedMesh(crownInst, mats.length, true),
       );
     }
 
-    if (b.momijiM.length > 0) {
-      const trunkInst = new THREE.InstancedMesh(momijiParts.trunkGeo, barkMat, b.momijiM.length);
-      trunkInst.name = `MomijiMapleTrunks_${q}`;
-      const crownInst = new THREE.InstancedMesh(momijiParts.crownGeo, momijiLeafMat, b.momijiM.length);
-      crownInst.name = `MomijiMapleCrowns_${q}`;
-      for (let i = 0; i < b.momijiM.length; i++) {
-        trunkInst.setMatrixAt(i, b.momijiM[i]);
-        crownInst.setMatrixAt(i, b.momijiM[i]);
-        crownInst.setColorAt(i, b.momijiC[i]);
+    // 2 Multi-Culm Bamboo Clump Variants + Bamboo Shoots
+    for (let bv = 0; bv < 2; bv++) {
+      const mats = h.bambooM[bv];
+      if (mats.length === 0) continue;
+      const culmInst = new THREE.InstancedMesh(bambooClumpVariants[bv].culmGeo, bambooCulmMat, mats.length);
+      culmInst.name = `BambooClump${bv + 1}Culms_${half}`;
+      const crownInst = new THREE.InstancedMesh(bambooClumpVariants[bv].crownGeo, willowFrondMat, mats.length);
+      crownInst.name = `BambooClump${bv + 1}Crowns_${half}`;
+      for (let i = 0; i < mats.length; i++) {
+        culmInst.setMatrixAt(i, mats[i]);
+        culmInst.setColorAt(i, h.bambooCulmC[bv][i]);
+        crownInst.setMatrixAt(i, mats[i]);
+        crownInst.setColorAt(i, h.bambooLeafC[bv][i]);
       }
-      qGroup.add(
-        finalizeInstancedMesh(trunkInst, b.momijiM.length),
-        finalizeInstancedMesh(crownInst, b.momijiM.length, true),
+      hGroup.add(
+        finalizeInstancedMesh(culmInst, mats.length, true),
+        finalizeInstancedMesh(crownInst, mats.length, true),
+      );
+    }
+    if (h.shootM.length > 0) {
+      const shootInst = new THREE.InstancedMesh(bambooShootGeo, bambooFenceMat, h.shootM.length);
+      shootInst.name = `BambooGroveShoots_${half}`;
+      for (let i = 0; i < h.shootM.length; i++) shootInst.setMatrixAt(i, h.shootM[i]);
+      hGroup.add(finalizeInstancedMesh(shootInst, h.shootM.length));
+    }
+
+    // Crimson & Amber Momiji Japanese Maples
+    if (h.momijiM.length > 0) {
+      const trunkInst = new THREE.InstancedMesh(momijiParts.trunkGeo, barkMat, h.momijiM.length);
+      trunkInst.name = `MomijiMapleTrunks_${half}`;
+      const crownInst = new THREE.InstancedMesh(momijiParts.crownGeo, momijiLeafMat, h.momijiM.length);
+      crownInst.name = `MomijiMapleCrowns_${half}`;
+      for (let i = 0; i < h.momijiM.length; i++) {
+        trunkInst.setMatrixAt(i, h.momijiM[i]);
+        crownInst.setMatrixAt(i, h.momijiM[i]);
+        crownInst.setColorAt(i, h.momijiC[i]);
+      }
+      hGroup.add(
+        finalizeInstancedMesh(trunkInst, h.momijiM.length),
+        finalizeInstancedMesh(crownInst, h.momijiM.length, true),
       );
     }
 
-    if (b.bambooM.length > 0) {
-      const culmInst = new THREE.InstancedMesh(bambooGroveParts.culmGeo, bambooCulmMat, b.bambooM.length);
-      culmInst.name = `QuadrantBambooCulms_${q}`;
-      const bCrownInst = new THREE.InstancedMesh(bambooGroveParts.crownGeo, willowFrondMat, b.bambooM.length);
-      bCrownInst.name = `QuadrantBambooCrowns_${q}`;
-      for (let i = 0; i < b.bambooM.length; i++) {
-        culmInst.setMatrixAt(i, b.bambooM[i]);
-        bCrownInst.setMatrixAt(i, b.bambooM[i]);
-        bCrownInst.setColorAt(i, b.bambooC[i]);
+    // Outer Horizon Sugi Cedars (STRICTLY r > 650m)
+    if (h.sugiM.length > 0) {
+      const trunkInst = new THREE.InstancedMesh(outerSugiParts.trunkGeo, barkMat, h.sugiM.length);
+      trunkInst.name = `OuterHorizonSugiTrunks_${half}`;
+      const crownInst = new THREE.InstancedMesh(outerSugiParts.crownGeo, sugiLeafMat, h.sugiM.length);
+      crownInst.name = `OuterHorizonSugiCrowns_${half}`;
+      for (let i = 0; i < h.sugiM.length; i++) {
+        trunkInst.setMatrixAt(i, h.sugiM[i]);
+        crownInst.setMatrixAt(i, h.sugiM[i]);
+        crownInst.setColorAt(i, h.sugiC[i]);
       }
-      qGroup.add(
-        finalizeInstancedMesh(culmInst, b.bambooM.length),
-        finalizeInstancedMesh(bCrownInst, b.bambooM.length, true),
+      hGroup.add(
+        finalizeInstancedMesh(trunkInst, h.sugiM.length),
+        finalizeInstancedMesh(crownInst, h.sugiM.length, true),
       );
     }
 
-    if (b.shrubM.length > 0) {
-      const shrubLeafInst = new THREE.InstancedMesh(shrubLeafGeo, shrubLeafMat, b.shrubM.length);
-      shrubLeafInst.name = `AzaleaHydrangeaMounds_${q}`;
-      const shrubBloomInst = new THREE.InstancedMesh(shrubFlowerGeo, shrubFlowerMat, b.shrubM.length);
-      shrubBloomInst.name = `AzaleaHydrangeaClusters_${q}`;
-      for (let i = 0; i < b.shrubM.length; i++) {
-        shrubLeafInst.setMatrixAt(i, b.shrubM[i]);
-        shrubBloomInst.setMatrixAt(i, b.shrubM[i]);
-        shrubBloomInst.setColorAt(i, b.shrubC[i]);
+    // Sweeping Hydrangea & Azalea Flowering Beds
+    if (h.shrubM.length > 0) {
+      const leafInst = new THREE.InstancedMesh(shrubLeafGeo, shrubLeafMat, h.shrubM.length);
+      leafInst.name = `AzaleaHydrangeaMounds_${half}`;
+      const bloomInst = new THREE.InstancedMesh(shrubFlowerGeo, shrubFlowerMat, h.shrubM.length);
+      bloomInst.name = `AzaleaHydrangeaClusters_${half}`;
+      for (let i = 0; i < h.shrubM.length; i++) {
+        leafInst.setMatrixAt(i, h.shrubM[i]);
+        bloomInst.setMatrixAt(i, h.shrubM[i]);
+        bloomInst.setColorAt(i, h.shrubC[i]);
       }
-      qGroup.add(
-        finalizeInstancedMesh(shrubLeafInst, b.shrubM.length),
-        finalizeInstancedMesh(shrubBloomInst, b.shrubM.length, true),
+      hGroup.add(
+        finalizeInstancedMesh(leafInst, h.shrubM.length),
+        finalizeInstancedMesh(bloomInst, h.shrubM.length, true),
       );
     }
 
-    if (b.fernM.length > 0) {
-      const fernInst = new THREE.InstancedMesh(fernGeo, fernGroundMat, b.fernM.length);
-      fernInst.name = `WoodlandGroundFerns_${q}`;
-      for (let i = 0; i < b.fernM.length; i++) {
-        fernInst.setMatrixAt(i, b.fernM[i]);
-        fernInst.setColorAt(i, b.fernC[i]);
+    // Bright Kyoto Moss Woodland Ferns
+    if (h.fernM.length > 0) {
+      const fernInst = new THREE.InstancedMesh(fernGeo, fernGroundMat, h.fernM.length);
+      fernInst.name = `WoodlandGroundFerns_${half}`;
+      for (let i = 0; i < h.fernM.length; i++) {
+        fernInst.setMatrixAt(i, h.fernM[i]);
+        fernInst.setColorAt(i, h.fernC[i]);
       }
-      qGroup.add(finalizeInstancedMesh(fernInst, b.fernM.length, true));
+      hGroup.add(finalizeInstancedMesh(fernInst, h.fernM.length, true));
     }
 
-    if (b.boulderM.length > 0) {
-      const boulderQInst = new THREE.InstancedMesh(
-        karesansuiBouldersGeo,
-        mossyBoulderMat,
-        b.boulderM.length,
+    // Top-Moss Faceted Granite Boulders
+    if (h.boulderM.length > 0) {
+      const rockInst = new THREE.InstancedMesh(boulderParts.rockGeo, graniteMat, h.boulderM.length);
+      rockInst.name = `GardenGraniteBoulders_${half}`;
+      const mossInst = new THREE.InstancedMesh(boulderParts.mossGeo, mossCapMat, h.boulderM.length);
+      mossInst.name = `GardenBoulderMossCaps_${half}`;
+      for (let i = 0; i < h.boulderM.length; i++) {
+        rockInst.setMatrixAt(i, h.boulderM[i]);
+        mossInst.setMatrixAt(i, h.boulderM[i]);
+      }
+      hGroup.add(
+        finalizeInstancedMesh(rockInst, h.boulderM.length),
+        finalizeInstancedMesh(mossInst, h.boulderM.length),
       );
-      boulderQInst.name = `QuadrantMossyBoulders_${q}`;
-      for (let i = 0; i < b.boulderM.length; i++) {
-        boulderQInst.setMatrixAt(i, b.boulderM[i]);
-      }
-      qGroup.add(finalizeInstancedMesh(boulderQInst, b.boulderM.length));
     }
 
-    finalizeStaticTransform(qGroup);
-    root.add(qGroup);
+    finalizeStaticTransform(hGroup);
+    root.add(hGroup);
   }
 
   finalizeStaticTransform(root);

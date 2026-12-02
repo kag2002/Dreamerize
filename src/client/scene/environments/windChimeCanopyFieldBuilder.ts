@@ -5,6 +5,10 @@ import type {
   WindChimeCanopyFieldResult,
 } from './windChimeBuilderTypes';
 import {
+  WIND_CHIME_DEFAULT_SUN_DIR,
+  createFireflyMaterial,
+  createGodRayMaterial,
+  createSakuraPetalMaterial,
   getWindChimeCanalInfo,
   getWindChimeDiagonalStreamOffset,
   getWindChimeInnerRingRadius,
@@ -25,22 +29,22 @@ interface ZoneChimeBucket {
 }
 
 const EDO_GLASS_PALETTE = [
-  '#f8b6cf', // soft sakura blush
-  '#7ad8c9', // jade aqua
-  '#7bc2f5', // sky azurite
-  '#f5ca6c', // warm amber gold
-  '#f6f2ea', // pearl ivory
-  '#cbb2ee', // wisteria lavender
-  '#df594b', // vermilion accent
+  '#f9b0cc', // sakura blush glass
+  '#74dbc8', // jade aqua glass
+  '#7bc2f5', // sky azurite glass
+  '#f8cc68', // golden hour amber glass
+  '#faf5ec', // translucent pearl ivory
+  '#cdb4f2', // wisteria lavender glass
+  '#e85c4c', // shrine vermilion glass
 ];
 
 const TANZAKU_PALETTE = [
-  '#f7a6c8', // rich sakura washi
-  '#76cbb4', // jade celadon washi
-  '#f9df8e', // golden cream washi
-  '#7ba5d8', // indigo washi
-  '#f29384', // coral blossom washi
-  '#fbf0da', // warm ivory washi
+  '#f89fc5', // vibrant sakura washi
+  '#6cccb2', // celadon jade washi
+  '#fbe08a', // warm gold-leaf cream washi
+  '#7ca8e0', // indigo sky washi
+  '#f48f7e', // coral blossom washi
+  '#fdf4e2', // ivory calligraphy washi
 ];
 
 function createZoneBucket(
@@ -65,6 +69,61 @@ function createZoneBucket(
 }
 
 /**
+ * Overwrites per-instance sway phases using each chime's world (x, z) position
+ * so the scene's `sin(elapsedTime * speed + phase)` produces a true propagating
+ * spatial wind wave (`sin(time * speed - x * kx - z * kz)`).
+ */
+export function applyWindWavePhases(
+  entry: ChimeSwayInstance,
+  kx = 0.14,
+  kz = 0.19,
+  phaseOffset = 0,
+): ChimeSwayInstance {
+  const count = entry.baseMatrices.length;
+  for (let i = 0; i < count; i++) {
+    const e = entry.baseMatrices[i].elements;
+    const wx = e[12];
+    const wz = e[14];
+    const microJitter = ((i * 2654435761) >>> 0) / 4294967296 * 0.35;
+    entry.phases[i] = -(wx * kx + wz * kz) + phaseOffset + microJitter;
+  }
+  return entry;
+}
+
+/**
+ * Updates uTime and uMood across the atmospheric FX groups created by
+ * `buildWindChimeCanopyField` (SanctuaryGodRays, SanctuarySwirlingPetals, SanctuaryFireflies).
+ */
+export function updateWindChimeCanopyFx(
+  canopyGroup: THREE.Object3D | null | undefined,
+  elapsedTime: number,
+  moodValue: number,
+): void {
+  if (!canopyGroup) return;
+  const fxMats = canopyGroup.userData?.fxMaterials as
+    | {
+        godRayMat?: THREE.ShaderMaterial;
+        petalMat?: THREE.ShaderMaterial;
+        fireflyMat?: THREE.ShaderMaterial;
+      }
+    | undefined;
+  if (!fxMats) return;
+
+  if (fxMats.godRayMat) {
+    fxMats.godRayMat.uniforms.uTime.value = elapsedTime;
+    fxMats.godRayMat.uniforms.uMood.value = moodValue;
+  }
+  if (fxMats.petalMat) {
+    fxMats.petalMat.uniforms.uTime.value = elapsedTime;
+    fxMats.petalMat.uniforms.uMood.value = moodValue;
+  }
+  if (fxMats.fireflyMat) {
+    fxMats.fireflyMat.uniforms.uTime.value = elapsedTime;
+    fxMats.fireflyMat.uniforms.uMood.value = moodValue;
+  }
+}
+
+/**
  * Shifts a base chime geometry downward so the instance matrix origin sits right
  * at the overhead beam/cord suspension knot, and attaches a slender vertical cord.
  */
@@ -85,7 +144,69 @@ function buildPivotedChimeGeometry(
 }
 
 /**
- * Creates a cedar Furin Komichi inner tunnel bay frame (width 6.4m, height 3.92m)
+ * Builds a showpiece Kawagoe Hikawa style Furin Komichi Cathedral Tunnel Bay:
+ * - Clear 7.4m wide × 4.65m tall open center frame (frames Hero Sakura & Pagoda cleanly!)
+ * - 5 longitudinal overhead chime-hanging purlin rails + twin double-tier wooden side racks
+ *   so every single overhead and side-curtain bell hangs visibly from solid cedar rails.
+ */
+function createHeroFurinKomichiBayGeometry(
+  ctx: WindChimeBuilderContext,
+  spanWidth = 7.4,
+  height = 4.65,
+  bayDepth = 3.6,
+): THREE.BufferGeometry {
+  const halfW = spanWidth * 0.5;
+  const parts: THREE.BufferGeometry[] = [];
+
+  for (const sx of [-1, 1]) {
+    const px = sx * halfW;
+    // Grounded cedar post
+    const post = new THREE.CylinderGeometry(0.13, 0.16, height + 0.3, 8);
+    post.translate(px, (height - 0.25) * 0.5, 0);
+    parts.push(post);
+
+    // Stepped Mikage-ishi stone plinth collar
+    const plinth = new THREE.BoxGeometry(0.52, 0.34, 0.52);
+    plinth.translate(px, 0.17, 0);
+    parts.push(plinth);
+
+    // Knee braces framing the open tunnel arch
+    const brace = new THREE.BoxGeometry(0.11, 1.15, 0.11);
+    brace.rotateZ(sx * 0.72);
+    brace.translate(px - sx * 0.44, height - 0.55, 0);
+    parts.push(brace);
+
+    // Side-curtain wooden chime rack rails (two tiers at y=3.55m & y=2.68m, inset at +/-3.25m)
+    const rackX = sx * (halfW - 0.45);
+    for (const ry of [2.68, 3.55]) {
+      const sideRail = new THREE.BoxGeometry(0.08, 0.09, bayDepth + 0.2);
+      sideRail.translate(rackX, ry, 0);
+      parts.push(sideRail);
+
+      // Bracket tying side rail back to main post
+      const bracket = new THREE.BoxGeometry(0.52, 0.08, 0.08);
+      bracket.translate(px - sx * 0.24, ry, 0);
+      parts.push(bracket);
+    }
+  }
+
+  // Main transverse ridge beam
+  const topBeam = new THREE.BoxGeometry(spanWidth + 1.1, 0.2, 0.24);
+  topBeam.translate(0, height + 0.06, 0);
+  parts.push(topBeam);
+
+  // 5 longitudinal overhead purlin rails spanning bayDepth
+  for (const rx of [-2.4, -1.2, 0, 1.2, 2.4]) {
+    const purlin = new THREE.BoxGeometry(0.085, 0.095, bayDepth + 0.25);
+    purlin.translate(rx, height - 0.06, 0);
+    parts.push(purlin);
+  }
+
+  return ctx.mergeNormalizedParts(parts, true);
+}
+
+/**
+ * Creates a cedar Furin Komichi secondary tunnel bay frame (width 6.4m, height 3.92m)
  * sized cleanly inside the 10.8m-wide Torii portals and 4.55m-high Pergola beams.
  */
 function createTunnelBayGeometry(ctx: WindChimeBuilderContext, spanWidth = 6.4, height = 3.92): THREE.BufferGeometry {
@@ -109,7 +230,7 @@ function createTunnelBayGeometry(ctx: WindChimeBuilderContext, spanWidth = 6.4, 
 
   // 3 longitudinal chime-hanging purlin rails spanning +/- 2.35m toward adjacent bays
   for (const px of [-1.85, 0, 1.85]) {
-    const purlin = new THREE.BoxGeometry(0.09, 0.10, 4.7);
+    const purlin = new THREE.BoxGeometry(0.09, 0.1, 4.7);
     purlin.translate(px, height - 0.06, 0);
     parts.push(purlin);
   }
@@ -158,8 +279,9 @@ function createSkyRibbonPoleGeometry(ctx: WindChimeBuilderContext): THREE.Buffer
 /**
  * Builds dense overhead fields of gently swaying Edo glass Furin (with fluttering
  * colorful tanzaku ribbons), antique golden-brass pagoda bells, and charred bamboo
- * chimes across Wind-Chime Tunnels (Furin Komichi), bridges, canal arbors,
- * plaza sky-ribbons, and tree boughs.
+ * chimes across the showpiece Furin Komichi tunnels, bridges, canal arbors, plaza
+ * sky-ribbons, and tree boughs, plus volumetric God-Rays, swirling sakura petals,
+ * and twilight/nighttime fireflies.
  */
 export function buildWindChimeCanopyField(
   ctx: WindChimeBuilderContext,
@@ -187,7 +309,7 @@ export function buildWindChimeCanopyField(
   const rawBamboo = ctx.createBambooTubularChimeGeometry();
   const bambooChimeGeo = buildPivotedChimeGeometry(ctx, rawBamboo, 0.38, 0.12, 0.0055);
 
-  // Materials
+  // Materials (high-specular Edo glass catching Golden Hour sun + rich patterned tanzaku)
   const glassFurinMat = new THREE.MeshPhysicalMaterial({
     color: '#ffffff',
     roughness: 0.05,
@@ -195,10 +317,10 @@ export function buildWindChimeCanopyField(
     clearcoat: 1.0,
     clearcoatRoughness: 0.04,
     transparent: true,
-    opacity: 0.76,
-    envMapIntensity: 1.9,
-    emissive: '#3b6a7c',
-    emissiveIntensity: 0.22,
+    opacity: 0.78,
+    envMapIntensity: 2.0,
+    emissive: '#4d464a',
+    emissiveIntensity: 0.24,
     side: THREE.DoubleSide,
   });
 
@@ -206,20 +328,20 @@ export function buildWindChimeCanopyField(
     color: '#ffffff',
     map: ctx.texPack.tanzakuPink,
     side: THREE.DoubleSide,
-    roughness: 0.62,
-    emissive: '#3a222b',
-    emissiveIntensity: 0.16,
+    roughness: 0.6,
+    emissive: '#4a2a30',
+    emissiveIntensity: 0.18,
   });
 
   const brassBellMat = new THREE.MeshStandardMaterial({
-    color: '#f2d272',
+    color: '#f4d476',
     map: ctx.texPack.bronzePagoda.map,
     bumpMap: ctx.texPack.bronzePagoda.bumpMap,
-    bumpScale: 0.025,
+    bumpScale: 0.024,
     roughnessMap: ctx.texPack.bronzePagoda.roughnessMap,
-    metalness: 0.86,
-    roughness: 0.2,
-    envMapIntensity: 1.45,
+    metalness: 0.88,
+    roughness: 0.18,
+    envMapIntensity: 1.6,
     side: THREE.DoubleSide,
   });
 
@@ -238,21 +360,23 @@ export function buildWindChimeCanopyField(
     map: ctx.timberPbr.map,
     normalMap: ctx.timberPbr.normalMap,
     roughnessMap: ctx.timberPbr.roughnessMap,
-    roughness: 0.78,
+    roughness: 0.76,
   });
 
   const vermilionMat = new THREE.MeshStandardMaterial({
-    color: '#9e2b20',
+    color: '#a82c20',
     normalMap: ctx.timberPbr.normalMap,
-    roughness: 0.56,
+    roughness: 0.54,
   });
 
   const hempCordMat = new THREE.MeshStandardMaterial({
-    color: '#d2ba8e',
-    roughness: 0.86,
+    color: '#d8c298',
+    roughness: 0.84,
   });
 
   // Static suspension frame accumulators
+  const heroTunnelCedarMatrices: THREE.Matrix4[] = [];
+  const heroTunnelVermilionMatrices: THREE.Matrix4[] = [];
   const tunnelBayMatrices: THREE.Matrix4[] = [];
   const vermilionBayMatrices: THREE.Matrix4[] = [];
   const arborMatrices: THREE.Matrix4[] = [];
@@ -261,11 +385,12 @@ export function buildWindChimeCanopyField(
 
   // Spatial chime zones (each animates only within maxActiveDist of camera)
   const zones = {
+    heroTunnelSouth: createZoneBucket('HeroFurinKomichiSouth', 0, 74, 0.1, 310),
     centralPlaza: createZoneBucket('CentralPlaza', 0, 0, 0.4, 320),
-    northTunnel: createZoneBucket('NorthFurinKomichi', 0, -230, 1.3, 270),
-    southTunnel: createZoneBucket('SouthFurinKomichi', 0, 215, 2.2, 270),
-    eastTunnel: createZoneBucket('EastFurinKomichi', 235, -40, 3.1, 270),
-    westTunnel: createZoneBucket('WestFurinKomichi', -235, -40, 4.0, 270),
+    northTunnel: createZoneBucket('NorthFurinKomichi', 0, -210, 1.3, 290),
+    southTunnel: createZoneBucket('SouthFurinKomichi', 0, 215, 2.2, 280),
+    eastTunnel: createZoneBucket('EastFurinKomichi', 235, -40, 3.1, 280),
+    westTunnel: createZoneBucket('WestFurinKomichi', -235, -40, 4.0, 280),
     templeBells: createZoneBucket('TempleCourtyardBells', 0, -420, 4.9, 260),
     sakuraBoughs: createZoneBucket('SakuraGardenBoughs', 460, -40, 5.8, 260),
     bambooArbors: createZoneBucket('BambooStreamArbors', -460, -40, 6.7, 260),
@@ -367,29 +492,110 @@ export function buildWindChimeCanopyField(
     }
   };
 
-  // Helper to check if a point is on dry ground (outside canal beds)
   const isDryBank = (x: number, z: number): boolean => {
     return ctx.getHeight(x, z) > ctx.waterLevel + 0.15 && getWindChimeCanalInfo(x, z).canalMask < 0.22;
   };
 
   // ---------------------------------------------------------------------------
-  // 1. Central Plaza Sky-Ribbon Canopy & Lotus Lake Bough Chimes
-  //    (Keep spawn Hero Sakura vista x in [-14, 14], z in [28, 66] completely open!)
+  // 1. SHOWPIECE FURIN KOMICHI HERO TUNNEL (84m: z = +116 .. +32, framing spawn -> pond -> Hero Sakura)
+  //    + North Cathedral Extension (z = -74 .. -214): >= 1,800 translucent Edo glass Furin chimes!
+  // ---------------------------------------------------------------------------
+  const buildHeroTunnelSegment = (
+    bucket: ZoneChimeBucket,
+    zStart: number,
+    zEnd: number,
+    step = 3.6,
+    accentBrass = false,
+  ) => {
+    const dir = zEnd >= zStart ? 1 : -1;
+    const count = Math.floor(Math.abs(zEnd - zStart) / step);
+    const purlinsX = [-2.4, -1.2, 0, 1.2, 2.4];
+
+    for (let b = 0; b <= count; b++) {
+      const z = zStart + dir * b * step;
+      if (!isDryBank(0, z)) continue;
+      const y = ctx.getHeight(0, z);
+
+      dummy.position.set(0, y, z);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.setScalar(1.0);
+      dummy.updateMatrix();
+      if (b % 4 === 0) {
+        heroTunnelVermilionMatrices.push(dummy.matrix.clone());
+      } else {
+        heroTunnelCedarMatrices.push(dummy.matrix.clone());
+      }
+
+      // A. Overhead transverse beam row (9 chimes hanging cleanly from topBeam/purlins at y + 4.56m)
+      for (let slot = -4; slot <= 4; slot++) {
+        const across = slot * 0.72;
+        const archLift = (1 - Math.abs(slot) / 4.5) * 0.16;
+        if (accentBrass && b % 3 === 0 && Math.abs(slot) === 3) {
+          pushBrass(bucket, across, y + 4.58, z, 0, 1.22);
+        } else {
+          pushFurin(bucket, across, y + 4.46 + archLift, z, slot * 0.22, 1.32 + (b % 2) * 0.08, b * 3 + slot + 14);
+        }
+      }
+
+      // B. Mid-bay longitudinal purlin chimes (2 sub-rows along the 5 cedar purlins)
+      if (b < count) {
+        for (const subOff of [1.2, 2.4]) {
+          const nz = z + dir * subOff;
+          if (!isDryBank(0, nz)) continue;
+          const ny = ctx.getHeight(0, nz);
+          for (let pIdx = 0; pIdx < purlinsX.length; pIdx++) {
+            const px = purlinsX[pIdx];
+            pushFurin(bucket, px, ny + 4.56, nz, pIdx * 0.35, 1.26, b + pIdx * 2 + Math.round(subOff));
+          }
+        }
+      }
+
+      // C. Flanking Kawagoe-style double-tier side chime walls (2 tiers × 4 chimes per side = 16/bay)
+      for (const side of [-1, 1]) {
+        const rx = side * 3.25;
+        for (const ry of [2.66, 3.53]) {
+          for (const dz of [-1.35, -0.45, 0.45, 1.35]) {
+            const cz = z + dz;
+            pushFurin(
+              bucket,
+              rx,
+              y + ry,
+              cz,
+              side > 0 ? -Math.PI * 0.5 : Math.PI * 0.5,
+              1.18,
+              b * 5 + Math.round(dz * 2) + (ry > 3 ? 2 : 0),
+            );
+          }
+        }
+      }
+    }
+  };
+
+  // Hero Spawn -> Central Pond Furin Komichi (84m, ~1,000+ chimes framing Hero Sakura & Pagoda!)
+  buildHeroTunnelSegment(zones.heroTunnelSouth, 114, 34, 3.6, false);
+
+  // North Pond -> Inner Ring Canal Furin Komichi (138m, ~1,200+ chimes leading to Temple!)
+  buildHeroTunnelSegment(zones.northTunnel, -74, -210, 4.0, true);
+
+  // ---------------------------------------------------------------------------
+  // 2. Central Plaza Sky-Ribbon Canopy & Mirror Pond Bough Arbors
+  //    (Keep x in [-9, 9], z in [16, 120] open for the Hero Tunnel sightline!)
   // ---------------------------------------------------------------------------
   const plazaRibbonArcs: Array<[number, number, number, number, number]> = [
-    // Flanking sky-ribbons around Central Plaza promenades
-    [-34, 24, -18, 42, 5.7],
-    [34, 24, 18, 42, 5.7],
-    [-46, 12, -32, 34, 5.9],
-    [46, 12, 32, 34, 5.9],
-    [-44, -14, -30, -34, 5.8],
-    [44, -14, 30, -34, 5.8],
-    [-26, -54, -10, -76, 5.7],
-    [26, -54, 10, -76, 5.7],
+    [-34, 24, -14, 42, 5.7],
+    [34, 24, 14, 42, 5.7],
+    [-46, 12, -26, 36, 5.9],
+    [46, 12, 26, 36, 5.9],
+    [-46, -14, -32, -38, 5.8],
+    [46, -14, 32, -38, 5.8],
+    [-28, -56, -12, -78, 5.7],
+    [28, -56, 12, -78, 5.7],
     [-64, -18, -50, -48, 5.8],
     [64, -18, 50, -48, 5.8],
-    [-52, 48, -28, 72, 5.8],
-    [52, 48, 28, 72, 5.8],
+    [-52, 48, -24, 76, 5.8],
+    [52, 48, 24, 76, 5.8],
+    [-38, 72, -16, 98, 5.8],
+    [38, 72, 16, 98, 5.8],
   ];
 
   plazaRibbonArcs.forEach(([x0, z0, x1, z1, h], idx) => {
@@ -400,38 +606,38 @@ export function buildWindChimeCanopyField(
       new THREE.Vector3(x0, y0, z0),
       new THREE.Vector3(x1, y1, z1),
       0.85,
-      11,
+      13,
       1.32,
       idx * 2,
       true,
     );
   });
 
-  // Lotus Lake Perimeter Cantilevered Chime Arbors (leaning out over lotus pads)
-  for (let i = 0; i < 10; i++) {
-    const a = (i / 10) * Math.PI * 2 + 0.31;
-    const ax = Math.cos(a) * 37.5;
-    const az = -18 + Math.sin(a) * 37.5;
-    if (Math.abs(ax) < 8 && az > 8) continue;
+  // Mirror Koi Pond Perimeter Cantilevered Chime Arbors around (0, -24) (r = 41m)
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2 + 0.28;
+    const ax = Math.cos(a) * 42.0;
+    const az = -24 + Math.sin(a) * 42.0;
+    if (Math.abs(ax) < 9.5) continue; // Keep North/South hero axis clear
     const ay = ctx.getHeight(ax, az);
     if (ay < ctx.waterLevel + 0.1) continue;
-    const inwardYaw = Math.atan2(-az - 18, -ax);
+    const inwardYaw = Math.atan2(-24 - az, -ax);
     dummy.position.set(ax, ay, az);
     dummy.rotation.set(0, -inwardYaw, 0);
     dummy.scale.setScalar(1.0);
     dummy.updateMatrix();
     arborMatrices.push(dummy.matrix.clone());
 
-    for (let k = 0; k < 3; k++) {
-      const reach = 1.25 + k * 0.75;
+    for (let k = 0; k < 4; k++) {
+      const reach = 1.05 + k * 0.62;
       const fx = ax + Math.cos(inwardYaw) * reach;
       const fz = az + Math.sin(inwardYaw) * reach;
-      pushFurin(zones.centralPlaza, fx, ay + 3.92 - k * 0.04, fz, inwardYaw, 1.28, i + k);
+      pushFurin(zones.centralPlaza, fx, ay + 3.92 - k * 0.03, fz, inwardYaw, 1.28, i + k);
     }
   }
 
   // ---------------------------------------------------------------------------
-  // 2. Four Cardinal Wind-Chime Tunnels (Furin Komichi)
+  // 3. Cardinal Wind-Chime Tunnels (North outer, South outer, East Sakura, West Bamboo)
   // ---------------------------------------------------------------------------
   const buildTunnelSegment = (
     bucket: ZoneChimeBucket,
@@ -512,12 +718,8 @@ export function buildWindChimeCanopyField(
     }
   };
 
-  // North Furin Komichi (Central Plaza -> Inner Canal -> Temple Courtyard)
-  buildTunnelSegment(zones.northTunnel, 'ns', 0, -118, -214, 4.5, 'temple');
-  buildTunnelSegment(zones.northTunnel, 'ns', 0, -278, -342, 4.5, 'temple');
-
-  // South Furin Komichi (Central Plaza -> Inner Canal -> Grand Park)
-  buildTunnelSegment(zones.southTunnel, 'ns', 0, 108, 180, 4.5, 'park');
+  // South Furin Komichi (beyond Hero Tunnel z=120..180 & 236..304; North -264..-360 left 100% open for Fushimi Inari Torii Tunnel!)
+  buildTunnelSegment(zones.southTunnel, 'ns', 0, 120, 180, 4.5, 'park');
   buildTunnelSegment(zones.southTunnel, 'ns', 0, 236, 304, 4.5, 'park');
 
   // East Furin Komichi (Central Plaza -> Inner Canal -> Sakura Garden)
@@ -529,7 +731,7 @@ export function buildWindChimeCanopyField(
   buildTunnelSegment(zones.westTunnel, 'ew', -40, -256, -344, 4.5, 'bamboo');
 
   // ---------------------------------------------------------------------------
-  // 3. Bridge Canopy Arches & Waterside Canal Arbors (Inner Ring, Outer Ring, Diagonal Streams)
+  // 4. Bridge Canopy Arches & Waterside Canal Arbors (flanking bridge approaches off-center +/-5.5m so avenues stay 100% clear!)
   // ---------------------------------------------------------------------------
   const addCanalBridgePortalCluster = (
     bucket: ZoneChimeBucket,
@@ -540,31 +742,34 @@ export function buildWindChimeCanopyField(
   ) => {
     const cosA = Math.cos(angleRad);
     const sinA = Math.sin(angleRad);
-    // Two bridge-approach arbors sitting on opposite dry banks (+/- 19m across the canal)
+    const perpX = -sinA;
+    const perpZ = cosA;
     for (const side of [-19.5, 19.5]) {
-      const bx = cx + cosA * side;
-      const bz = cz + sinA * side;
-      if (!isDryBank(bx, bz)) continue;
-      const by = ctx.getHeight(bx, bz);
-      const yawToWater = Math.atan2(cz - bz, cx - bx);
-      dummy.position.set(bx, by, bz);
-      dummy.rotation.set(0, -yawToWater, 0);
-      dummy.scale.setScalar(1.08);
-      dummy.updateMatrix();
-      arborMatrices.push(dummy.matrix.clone());
+      for (const flank of [-5.6, 5.6]) {
+        const bx = cx + cosA * side + perpX * flank;
+        const bz = cz + sinA * side + perpZ * flank;
+        if (!isDryBank(bx, bz)) continue;
+        const by = ctx.getHeight(bx, bz);
+        const yawToWater = Math.atan2(cz - bz, cx - bx);
+        dummy.position.set(bx, by, bz);
+        dummy.rotation.set(0, -yawToWater, 0);
+        dummy.scale.setScalar(1.05);
+        dummy.updateMatrix();
+        arborMatrices.push(dummy.matrix.clone());
 
-      for (let k = 0; k < 3; k++) {
-        const reach = 1.2 + k * 0.8;
-        const fx = bx + Math.cos(yawToWater) * reach;
-        const fz = bz + Math.sin(yawToWater) * reach;
-        if (k === 1) {
-          if (useBamboo) {
-            pushBamboo(bucket, fx, by + 4.18, fz, yawToWater, 1.0);
+        for (let k = 0; k < 3; k++) {
+          const reach = 1.2 + k * 0.78;
+          const fx = bx + Math.cos(yawToWater) * reach;
+          const fz = bz + Math.sin(yawToWater) * reach;
+          if (k === 1) {
+            if (useBamboo) {
+              pushBamboo(bucket, fx, by + 4.18, fz, yawToWater, 1.0);
+            } else {
+              pushBrass(bucket, fx, by + 4.18, fz, yawToWater, 1.38);
+            }
           } else {
-            pushBrass(bucket, fx, by + 4.18, fz, yawToWater, 1.38);
+            pushFurin(bucket, fx, by + 4.15, fz, yawToWater, 1.36, Math.floor(Math.abs(bx + bz)) + k);
           }
-        } else {
-          pushFurin(bucket, fx, by + 4.15, fz, yawToWater, 1.36, Math.floor(Math.abs(bx + bz)) + k);
         }
       }
     }
@@ -577,13 +782,11 @@ export function buildWindChimeCanopyField(
     return zones.ringSW;
   };
 
-  // 4 Cardinal Inner Ring Bridge Portals
   addCanalBridgePortalCluster(zones.northTunnel, 0, -247.5, Math.PI / 2, false);
   addCanalBridgePortalCluster(zones.southTunnel, 0, 207.5, Math.PI / 2, false);
   addCanalBridgePortalCluster(zones.eastTunnel, 227, -40, 0, false);
   addCanalBridgePortalCluster(zones.westTunnel, -227, -40, 0, true);
 
-  // 24 Scenic Inner Ring Canal Arbors + 16 Mid-Inner Promenade Bays (r = 280m around (0, -20))
   for (let i = 0; i < 24; i++) {
     const theta = (i / 24) * Math.PI * 2 + 0.13;
     const rCanal = getWindChimeInnerRingRadius(theta);
@@ -615,7 +818,6 @@ export function buildWindChimeCanopyField(
       }
     }
 
-    // Mid-Inner Ring Promenade Pergola Bays at r = 280m (skip cardinal/diagonal overlaps)
     const promX = Math.cos(theta) * 280;
     const promZ = -20 + Math.sin(theta) * 280;
     if (Math.abs(promX) > 22 && Math.abs(promZ + 40) > 22 && isDryBank(promX, promZ)) {
@@ -637,7 +839,6 @@ export function buildWindChimeCanopyField(
     }
   }
 
-  // 4 Diagonal Koi Stream Banks & Crossings
   for (let k = 0; k < 4; k++) {
     const phi = Math.PI * 0.25 + k * Math.PI * 0.5;
     const cosP = Math.cos(phi);
@@ -691,7 +892,7 @@ export function buildWindChimeCanopyField(
   }
 
   // ---------------------------------------------------------------------------
-  // 4. Outer Circular Ring Promenade Canopy (r = 635m) & Outer Canal Arbors
+  // 5. Outer Circular Ring Promenade Canopy (r = 635m) & Outer Canal Arbors
   // ---------------------------------------------------------------------------
   for (let i = 0; i < 32; i++) {
     const theta = (i / 32) * Math.PI * 2 + 0.09;
@@ -699,7 +900,6 @@ export function buildWindChimeCanopyField(
     const pz = Math.sin(theta) * 635;
     if (!isDryBank(px, pz)) continue;
 
-    // Skip central cores of outer districts
     if (
       Math.hypot(px, pz + 420) < 110 ||
       Math.hypot(px, pz - 460) < 130 ||
@@ -742,7 +942,6 @@ export function buildWindChimeCanopyField(
       }
     }
 
-    // Matching Outer Ring Canal bank arbor every 2nd index
     if (i % 2 === 0) {
       const rCanalOut = getWindChimeOuterRingRadius(theta) - 22.0;
       const ox = Math.cos(theta) * rCanalOut;
@@ -772,11 +971,11 @@ export function buildWindChimeCanopyField(
   }
 
   // ---------------------------------------------------------------------------
-  // 5. Thematic District Tree-Bough Chimes & Sky-Ribbons
+  // 6. Thematic District Tree-Bough Chimes & Sky-Ribbons
   // ---------------------------------------------------------------------------
-  // 5A. Temple Courtyard Golden Brass Pagoda Bells (around 0, -420)
-  for (let i = 0; i < 16; i++) {
-    const a = (i / 16) * Math.PI * 2 + 0.19;
+  // 6A. Temple Courtyard Golden Brass Pagoda Bells (around 0, -420)
+  for (let i = 0; i < 20; i++) {
+    const a = (i / 20) * Math.PI * 2 + 0.19;
     const rad = i % 2 === 0 ? 44 : 62;
     const tx = Math.cos(a) * rad;
     const tz = -420 + Math.sin(a) * rad;
@@ -788,8 +987,8 @@ export function buildWindChimeCanopyField(
     dummy.scale.setScalar(1.05);
     dummy.updateMatrix();
     arborMatrices.push(dummy.matrix.clone());
-    for (let b = 0; b < 3; b++) {
-      const reach = 1.15 + b * 0.75;
+    for (let b = 0; b < 4; b++) {
+      const reach = 1.05 + b * 0.62;
       pushBrass(
         zones.templeBells,
         tx + Math.cos(inYaw) * reach,
@@ -801,16 +1000,15 @@ export function buildWindChimeCanopyField(
     }
   }
 
-  // 5B. Sakura Garden Bough Hangers & Petal Sky-Ribbons (around 460, -40)
-  // Keep SW approach corridor (434,-16)->(460,-40) unobstructed for Shot 5 Tea Pavilion sightline
+  // 6B. Sakura Garden Bough Hangers & Petal Sky-Ribbons (keep SW approach sightline clear!)
   const isNearSakuraApproachSightline = (px: number, pz: number): boolean => {
     const ax = 434, az = -16, bx = 460, bz = -40;
     const dx = bx - ax, dz = bz - az;
     const t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / (dx * dx + dz * dz)));
     return Math.hypot(px - (ax + t * dx), pz - (az + t * dz)) < 9.5;
   };
-  for (let i = 0; i < 18; i++) {
-    const a = (i / 18) * Math.PI * 2;
+  for (let i = 0; i < 20; i++) {
+    const a = (i / 20) * Math.PI * 2;
     const rad = i % 2 === 0 ? 32 : 56;
     const sx = 460 + Math.cos(a) * rad;
     const sz = -40 + Math.sin(a) * rad;
@@ -831,7 +1029,7 @@ export function buildWindChimeCanopyField(
         sz + Math.sin(yaw) * reach,
         yaw,
         1.32,
-        (i + k) % 2 === 0 ? 0 : 4, // bias sakura blush & ivory glass
+        (i + k) % 2 === 0 ? 0 : 4,
       );
     }
   }
@@ -848,16 +1046,16 @@ export function buildWindChimeCanopyField(
       new THREE.Vector3(x0, ctx.getHeight(x0, z0) + 5.6, z0),
       new THREE.Vector3(x1, ctx.getHeight(x1, z1) + 5.6, z1),
       0.7,
-      9,
+      11,
       1.26,
       i,
       true,
     );
   }
 
-  // 5C. Bamboo Forest Stream-Bank Chimes (around -460, -40; strictly clear of Hero Arbor -492.5,-34)
-  for (let i = 0; i < 20; i++) {
-    const bz = -155 + i * 13.5;
+  // 6C. Bamboo Forest Stream-Bank Chimes (clear of Hero Arbor -492.5,-34)
+  for (let i = 0; i < 24; i++) {
+    const bz = -160 + i * 12.5;
     const streamCenter = -460 + Math.sin(bz * 0.015) * 28;
     const side = i % 2 === 0 ? -18.5 : 18.5;
     const bx = streamCenter + side;
@@ -871,11 +1069,11 @@ export function buildWindChimeCanopyField(
     dummy.updateMatrix();
     arborMatrices.push(dummy.matrix.clone());
 
-    for (let k = 0; k < 3; k++) {
-      const reach = 1.15 + k * 0.72;
+    for (let k = 0; k < 4; k++) {
+      const reach = 1.0 + k * 0.62;
       const fx = bx + Math.cos(yawToStream) * reach;
       const fz = bz + Math.sin(yawToStream) * reach;
-      if (k === 1) {
+      if (k === 1 || k === 3) {
         pushBamboo(zones.bambooArbors, fx, by + 3.92, fz, yawToStream, 0.96);
       } else {
         pushFurin(zones.bambooArbors, fx, by + 3.92, fz, yawToStream, 1.28, (i + k) % 2 === 0 ? 1 : 4);
@@ -883,7 +1081,7 @@ export function buildWindChimeCanopyField(
     }
   }
 
-  // 5D. Grand Serenity Park Sky-Ribbons & South Pond Bough Chimes (around 0, +460 & 0, +535)
+  // 6D. Grand Serenity Park Sky-Ribbons & South Pond Bough Chimes (around 0, +460 & 0, +535)
   for (let i = 0; i < 12; i++) {
     const a0 = (i / 12) * Math.PI * 2;
     const a1 = a0 + 0.36;
@@ -898,7 +1096,7 @@ export function buildWindChimeCanopyField(
       new THREE.Vector3(x0, ctx.getHeight(x0, z0) + 5.7, z0),
       new THREE.Vector3(x1, ctx.getHeight(x1, z1) + 5.7, z1),
       0.8,
-      9,
+      11,
       1.32,
       i * 2,
       true,
@@ -916,20 +1114,20 @@ export function buildWindChimeCanopyField(
     dummy.scale.setScalar(1.0);
     dummy.updateMatrix();
     arborMatrices.push(dummy.matrix.clone());
-    for (let k = 0; k < 3; k++) {
-      const reach = 1.15 + k * 0.72;
+    for (let k = 0; k < 4; k++) {
+      const reach = 1.05 + k * 0.62;
       const fx = px + Math.cos(yawIn) * reach;
       const fz = pz + Math.sin(yawIn) * reach;
       if (k === 1 && i % 2 === 0) {
         pushBrass(zones.parkCanopy, fx, py + 3.95, fz, yawIn, 1.32);
       } else {
-        pushFurin(zones.parkCanopy, fx, py + 3.95, fz, yawIn, 1.3, i + k + rand() * 0.1);
+        pushFurin(zones.parkCanopy, fx, py + 3.95, fz, yawIn, 1.3, i + k);
       }
     }
   }
 
   // ---------------------------------------------------------------------------
-  // 6. Emit Static Instanced Support Frames & Catenary Cords
+  // 7. Emit Static Instanced Support Frames & Catenary Cords
   // ---------------------------------------------------------------------------
   const addStaticInstanced = (
     name: string,
@@ -949,6 +1147,18 @@ export function buildWindChimeCanopyField(
     group.add(inst);
   };
 
+  addStaticInstanced(
+    'HeroFurinKomichiCedarBays',
+    createHeroFurinKomichiBayGeometry(ctx, 7.4, 4.65, 3.6),
+    cedarMat,
+    heroTunnelCedarMatrices,
+  );
+  addStaticInstanced(
+    'HeroFurinKomichiVermilionBays',
+    createHeroFurinKomichiBayGeometry(ctx, 7.4, 4.65, 3.6),
+    vermilionMat,
+    heroTunnelVermilionMatrices,
+  );
   addStaticInstanced('FurinTunnelCedarFrames', createTunnelBayGeometry(ctx, 6.4, 3.92), cedarMat, tunnelBayMatrices);
   addStaticInstanced('FurinTunnelVermilionFrames', createTunnelBayGeometry(ctx, 6.4, 3.92), vermilionMat, vermilionBayMatrices);
   addStaticInstanced('WatersideCanalChimeArbors', createCantileverArborGeometry(ctx), cedarMat, arborMatrices);
@@ -963,7 +1173,7 @@ export function buildWindChimeCanopyField(
   }
 
   // ---------------------------------------------------------------------------
-  // 7. Emit Distance-Culled Animated InstancedMesh Fields Per Zone
+  // 8. Emit Distance-Culled Animated InstancedMesh Fields with Propagating Wind-Wave Sway
   // ---------------------------------------------------------------------------
   const whiteLerp = new THREE.Color('#ffffff');
   for (const zone of Object.values(zones)) {
@@ -977,7 +1187,7 @@ export function buildWindChimeCanopyField(
         bellInst.setMatrixAt(i, zone.furinMatrices[i]);
         bellInst.setColorAt(i, zone.furinColors[i]);
         ribInst.setMatrixAt(i, zone.furinMatrices[i]);
-        ribInst.setColorAt(i, zone.ribbonColors[i].clone().lerp(whiteLerp, 0.1));
+        ribInst.setColorAt(i, zone.ribbonColors[i].clone().lerp(whiteLerp, 0.08));
       }
       bellInst.instanceMatrix.needsUpdate = true;
       ribInst.instanceMatrix.needsUpdate = true;
@@ -986,23 +1196,33 @@ export function buildWindChimeCanopyField(
 
       group.add(bellInst, ribInst);
       createdEntries.push(
-        ctx.registerChimeSway(
-          bellInst,
-          zone.furinMatrices,
-          0.095,
-          zone.seedOffset,
-          zone.centerX,
-          zone.centerZ,
-          zone.maxActiveDist,
+        applyWindWavePhases(
+          ctx.registerChimeSway(
+            bellInst,
+            zone.furinMatrices,
+            0.105,
+            zone.seedOffset,
+            zone.centerX,
+            zone.centerZ,
+            zone.maxActiveDist,
+          ),
+          0.14,
+          0.19,
+          0,
         ),
-        ctx.registerChimeSway(
-          ribInst,
-          zone.furinMatrices,
-          0.23,
-          zone.seedOffset + 0.12,
-          zone.centerX,
-          zone.centerZ,
-          zone.maxActiveDist,
+        applyWindWavePhases(
+          ctx.registerChimeSway(
+            ribInst,
+            zone.furinMatrices,
+            0.25,
+            zone.seedOffset + 0.12,
+            zone.centerX,
+            zone.centerZ,
+            zone.maxActiveDist,
+          ),
+          0.14,
+          0.19,
+          0.22,
         ),
       );
     }
@@ -1016,14 +1236,19 @@ export function buildWindChimeCanopyField(
       brassInst.instanceMatrix.needsUpdate = true;
       group.add(brassInst);
       createdEntries.push(
-        ctx.registerChimeSway(
-          brassInst,
-          zone.brassMatrices,
-          0.07,
-          zone.seedOffset + 0.5,
-          zone.centerX,
-          zone.centerZ,
-          zone.maxActiveDist,
+        applyWindWavePhases(
+          ctx.registerChimeSway(
+            brassInst,
+            zone.brassMatrices,
+            0.075,
+            zone.seedOffset + 0.5,
+            zone.centerX,
+            zone.centerZ,
+            zone.maxActiveDist,
+          ),
+          0.12,
+          0.16,
+          0.4,
         ),
       );
     }
@@ -1037,18 +1262,167 @@ export function buildWindChimeCanopyField(
       bambooInst.instanceMatrix.needsUpdate = true;
       group.add(bambooInst);
       createdEntries.push(
-        ctx.registerChimeSway(
-          bambooInst,
-          zone.bambooMatrices,
-          0.085,
-          zone.seedOffset + 0.9,
-          zone.centerX,
-          zone.centerZ,
-          zone.maxActiveDist,
+        applyWindWavePhases(
+          ctx.registerChimeSway(
+            bambooInst,
+            zone.bambooMatrices,
+            0.09,
+            zone.seedOffset + 0.9,
+            zone.centerX,
+            zone.centerZ,
+            zone.maxActiveDist,
+          ),
+          0.13,
+          0.17,
+          0.7,
         ),
       );
     }
   }
+
+  // ---------------------------------------------------------------------------
+  // 9. Atmospheric Living FX: Volumetric God-Rays, Swirling Sakura Petals & Fireflies
+  // ---------------------------------------------------------------------------
+  const godRayMat = createGodRayMaterial();
+  const petalMat = createSakuraPetalMaterial();
+  const fireflyMat = createFireflyMaterial();
+
+  // 9A. Volumetric God-Ray Light Shafts (filtering through Hero Sakura, Furin Komichi & Bamboo Grove)
+  const godRaysGroup = new THREE.Group();
+  godRaysGroup.name = 'SanctuaryGodRays';
+  const raySpecs: Array<[number, number, number, number, number]> = [
+    // Hero Sakura Island (0, -24) sunbeams slanting toward Mirror Pond
+    [-6, 15, -18, 9.5, 34],
+    [4, 16, -20, 11.0, 36],
+    [13, 14, -14, 8.5, 30],
+    [-14, 14, -26, 9.0, 32],
+    [0, 18, -10, 10.5, 34],
+    // Furin Komichi Hero Tunnel warm slanting beams
+    [-2.5, 9, 52, 6.2, 22],
+    [2.5, 9, 76, 6.2, 22],
+    [0, 10, 98, 7.0, 24],
+    // Bamboo Forest Cathedral (-460, -40) shafts
+    [-465, 16, -32, 7.5, 32],
+    [-452, 17, -48, 8.0, 34],
+    [-472, 15, -58, 7.0, 30],
+    [-448, 16, -20, 7.5, 32],
+    // Sakura Garden (+460, -40)
+    [455, 14, -36, 9.0, 30],
+    [468, 15, -48, 8.5, 30],
+  ];
+
+  const sunPitch = Math.atan2(WIND_CHIME_DEFAULT_SUN_DIR.y, Math.hypot(WIND_CHIME_DEFAULT_SUN_DIR.x, WIND_CHIME_DEFAULT_SUN_DIR.z));
+  const sunYaw = Math.atan2(WIND_CHIME_DEFAULT_SUN_DIR.x, WIND_CHIME_DEFAULT_SUN_DIR.z);
+  const rayTiltZ = (Math.PI * 0.5 - sunPitch) * 0.42;
+
+  for (let i = 0; i < raySpecs.length; i++) {
+    const [rx, ry, rz, rw, rh] = raySpecs[i];
+    const baseH = ctx.getHeight(rx, rz);
+    const planeA = new THREE.Mesh(new THREE.PlaneGeometry(rw, rh), godRayMat);
+    planeA.position.set(rx, Math.max(baseH, ctx.waterLevel) + ry, rz);
+    planeA.rotation.set(0.28, sunYaw + (i % 3) * 0.35, rayTiltZ);
+    planeA.renderOrder = 3;
+    planeA.matrixAutoUpdate = false;
+    planeA.updateMatrix();
+    godRaysGroup.add(planeA);
+  }
+  group.add(godRaysGroup);
+
+  // 9B. Swirling Sakura Petals (2,400 GPU-animated instances around Hero Sakura, Tunnel & Garden)
+  const petalCount = ctx.headless ? 240 : 2400;
+  const petalGeo = new THREE.PlaneGeometry(0.22, 0.15);
+  const petalInst = new THREE.InstancedMesh(petalGeo, petalMat, petalCount);
+  petalInst.name = 'SanctuarySwirlingPetals';
+  petalInst.frustumCulled = false;
+  petalInst.renderOrder = 3;
+
+  for (let i = 0; i < petalCount; i++) {
+    let px: number;
+    let pz: number;
+    if (i < petalCount * 0.48) {
+      // Hero Sakura Island & Mirror Pond (0, -24)
+      const a = rand() * Math.PI * 2;
+      const rad = Math.sqrt(rand()) * 42;
+      px = Math.cos(a) * rad;
+      pz = -24 + Math.sin(a) * rad;
+    } else if (i < petalCount * 0.78) {
+      // Furin Komichi Hero Tunnel (0, +20..+120) so petals flutter past spawn!
+      px = (rand() - 0.5) * 26;
+      pz = 18 + rand() * 102;
+    } else {
+      // Sakura Garden (+460, -40)
+      const a = rand() * Math.PI * 2;
+      const rad = Math.sqrt(rand()) * 110;
+      px = 460 + Math.cos(a) * rad;
+      pz = -40 + Math.sin(a) * rad;
+    }
+    const py = Math.max(ctx.getHeight(px, pz), ctx.waterLevel) + 1.5 + rand() * 14.0;
+    dummy.position.set(px, py, pz);
+    dummy.rotation.set(rand() * Math.PI, rand() * Math.PI, rand() * Math.PI);
+    dummy.scale.setScalar(0.75 + rand() * 0.85);
+    dummy.updateMatrix();
+    petalInst.setMatrixAt(i, dummy.matrix);
+  }
+  petalInst.instanceMatrix.needsUpdate = true;
+  petalInst.matrixAutoUpdate = false;
+  group.add(petalInst);
+
+  // 9C. Twilight & Nighttime Fireflies (720 glowing orbs over Pond, Canals & Groves)
+  const fireflyCount = ctx.headless ? 80 : 720;
+  const fireflyGeo = new THREE.PlaneGeometry(1, 1);
+  const fireflyInst = new THREE.InstancedMesh(fireflyGeo, fireflyMat, fireflyCount);
+  fireflyInst.name = 'SanctuaryFireflies';
+  fireflyInst.frustumCulled = false;
+  fireflyInst.renderOrder = 4;
+
+  for (let i = 0; i < fireflyCount; i++) {
+    let fx: number;
+    let fz: number;
+    if (i < fireflyCount * 0.42) {
+      // Central Mirror Koi Pond & Hero Sakura Island (0, -24)
+      const a = rand() * Math.PI * 2;
+      const rad = 6 + rand() * 42;
+      fx = Math.cos(a) * rad;
+      fz = -24 + Math.sin(a) * rad;
+    } else if (i < fireflyCount * 0.65) {
+      // Furin Komichi Tunnel edges
+      fx = (rand() < 0.5 ? -1 : 1) * (3.2 + rand() * 9.0);
+      fz = 20 + rand() * 98;
+    } else if (i < fireflyCount * 0.85) {
+      // Inner Ring Canal
+      const th = rand() * Math.PI * 2;
+      const rCanal = getWindChimeInnerRingRadius(th) + (rand() - 0.5) * 18;
+      fx = Math.cos(th) * rCanal;
+      fz = -20 + Math.sin(th) * rCanal;
+    } else {
+      // Bamboo Stream & Grand Park South Pond
+      if (i % 2 === 0) {
+        fz = -140 + rand() * 200;
+        fx = -460 + Math.sin(fz * 0.015) * 28 + (rand() - 0.5) * 24;
+      } else {
+        const a = rand() * Math.PI * 2;
+        const rad = rand() * 38;
+        fx = Math.cos(a) * rad;
+        fz = 535 + Math.sin(a) * rad;
+      }
+    }
+    const fy = Math.max(ctx.getHeight(fx, fz), ctx.waterLevel) + 0.7 + rand() * 3.8;
+    dummy.position.set(fx, fy, fz);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.setScalar(1);
+    dummy.updateMatrix();
+    fireflyInst.setMatrixAt(i, dummy.matrix);
+  }
+  fireflyInst.instanceMatrix.needsUpdate = true;
+  fireflyInst.matrixAutoUpdate = false;
+  group.add(fireflyInst);
+
+  // Store shader material refs on group.userData for effortless 1-line animation in WindChimeSanctuaryScene
+  group.userData.fxMaterials = {
+    godRayMat,
+    petalMat,
+    fireflyMat,
+  };
 
   return {
     group,

@@ -2,6 +2,9 @@ import * as THREE from 'three';
 
 export const WIND_CHIME_WATER_LEVEL = -0.35;
 
+/** Default Golden Hour sun direction (~14.5 deg elevation behind Hero Sakura & Pagoda). */
+export const WIND_CHIME_DEFAULT_SUN_DIR = new THREE.Vector3(-0.42, 0.25, -0.87).normalize();
+
 function clamp01(v: number): number {
   return v < 0 ? 0 : v > 1 ? 1 : v;
 }
@@ -92,7 +95,8 @@ export function getWindChimeCanalMask(x: number, z: number): number {
 
 /**
  * Analytical walkable terrain height h(x, z) over the 3000m × 3000m (wanderRadius 1150m)
- * Wind Chime Sanctuary — sculpted garden topography with interlocking canals & 5 districts.
+ * Wind Chime Sanctuary — sculpted garden topography with central Hero Sakura island,
+ * mirror koi pond, interlocking canals & 5 districts.
  */
 export function getWindChimeSanctuaryHeight(x: number, z: number): number {
   const distCenter = Math.hypot(x, z);
@@ -112,14 +116,18 @@ export function getWindChimeSanctuaryHeight(x: number, z: number): number {
 
   let h = 1.45 + baseHills + tsukiyamaMounds;
 
-  // 1. Central Plaza & Lotus Lake at (0, 0)
+  // 1. Central Plaza & Mirror Koi Pond with Raised Hero Sakura Island at (0, -24)
   const plazaMask = 1.0 - smoothstep(105, 165, distCenter);
   h = mix(h, 0.35, plazaMask);
 
-  // Sunken Lotus Lake Basin centered at (0, -18)
-  const distLotusPool = Math.hypot(x, z + 18);
-  const poolMask = 1.0 - smoothstep(26, 38, distLotusPool);
-  h = mix(h, -1.15, poolMask);
+  // Mirror Koi Pond Basin centered around (0, -24) (outer radius ~36..43m)
+  const distHeroIsland = Math.hypot(x, z + 24);
+  const poolMask = 1.0 - smoothstep(32, 42, distHeroIsland);
+  h = mix(h, -1.18, poolMask);
+
+  // Dry Raised Hero Sakura Island at (0, -24) (r <= 11.5m at +0.55m, soft bank to 16.5m)
+  const islandMask = 1.0 - smoothstep(11.0, 16.5, distHeroIsland);
+  h = mix(h, 0.55, islandMask);
 
   // 2. Temple / Pagoda District (Chùa Cổ) at (0, -420)
   const distTemple = Math.hypot(x, z + 420);
@@ -236,16 +244,22 @@ export function getWindChimeSanctuaryHeight(x: number, z: number): number {
   return h;
 }
 
+/**
+ * Golden Hour / Spring Day / Lantern Night procedural sky dome.
+ * uMood: 0.0 = day, 1.0 = golden_sunset (default), 2.0 = lantern_night.
+ */
 export function createWindChimeSkyMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
     uniforms: {
       uTime: { value: 0 },
-      uSunDir: { value: new THREE.Vector3(0.45, 0.58, -0.68).normalize() },
+      uSunDir: { value: WIND_CHIME_DEFAULT_SUN_DIR.clone() },
+      uSunDirection: { value: WIND_CHIME_DEFAULT_SUN_DIR.clone() },
+      uMood: { value: 1.0 },
       uNightAmount: { value: 0 },
       uDuskAmount: { value: 0 },
-      uCloudCoverage: { value: 0.48 },
+      uCloudCoverage: { value: 0.46 },
     },
     vertexShader: /* glsl */ `
       varying vec3 vWorldDir;
@@ -258,6 +272,8 @@ export function createWindChimeSkyMaterial(): THREE.ShaderMaterial {
     fragmentShader: /* glsl */ `
       uniform float uTime;
       uniform vec3 uSunDir;
+      uniform vec3 uSunDirection;
+      uniform float uMood;
       uniform float uNightAmount;
       uniform float uDuskAmount;
       uniform float uCloudCoverage;
@@ -293,54 +309,74 @@ export function createWindChimeSkyMaterial(): THREE.ShaderMaterial {
 
       void main() {
         vec3 dir = normalize(vWorldDir);
+        vec3 sunDir = normalize(length(uSunDirection) > 0.01 ? uSunDirection : uSunDir);
         float y = clamp(dir.y, -0.2, 1.0);
-        float hBand = pow(1.0 - clamp(y, 0.0, 1.0), 4.2);
+        float yPos = clamp(y, 0.0, 1.0);
+        float hBand = pow(1.0 - yPos, 3.6);
 
-        // Crisp azure spring sky matching Reference Image 1
-        vec3 dayZenith = vec3(0.08, 0.35, 0.82);
-        vec3 dayMid = vec3(0.24, 0.59, 0.93);
-        vec3 dayHoriz = vec3(0.58, 0.81, 0.96);
-        vec3 dayCol = mix(dayZenith, dayMid, smoothstep(0.55, 0.08, y));
+        // Mood weights: 0.0 = day, 1.0 = golden sunset (default), 2.0 = lantern night
+        float nightW = clamp(max(uMood - 1.0, uNightAmount), 0.0, 1.0);
+        float sunsetW = clamp(max(1.0 - abs(uMood - 1.0), uDuskAmount) * (1.0 - nightW), 0.0, 1.0);
+        float dayW = clamp(1.0 - sunsetW - nightW, 0.0, 1.0);
+
+        // 1. Spring Day sky (crisp azure -> soft misty blue)
+        vec3 dayZenith = vec3(0.04, 0.24, 0.72);
+        vec3 dayMid = vec3(0.18, 0.48, 0.88);
+        vec3 dayHoriz = vec3(0.56, 0.78, 0.94);
+        vec3 dayCol = mix(dayZenith, dayMid, smoothstep(0.58, 0.12, yPos));
         dayCol = mix(dayCol, dayHoriz, hBand);
 
-        // Dusk palette: warm amber-rose twilight
-        vec3 duskZenith = vec3(0.14, 0.16, 0.42);
-        vec3 duskHoriz = vec3(0.95, 0.56, 0.36);
-        vec3 duskCol = mix(duskZenith, duskHoriz, pow(1.0 - clamp(y, 0.0, 1.0), 2.2));
+        // 2. Golden Hour sky (#ff9e6d peach-orange -> #ffb3c6 sakura pink -> #3a6fb0 soft azure)
+        vec3 goldenZenith = vec3(0.045, 0.165, 0.44);
+        vec3 goldenSakura = vec3(0.92, 0.44, 0.55);
+        vec3 goldenHoriz = vec3(0.99, 0.36, 0.16);
+        vec3 goldenCol = mix(goldenZenith, goldenSakura, smoothstep(0.52, 0.10, yPos));
+        goldenCol = mix(goldenCol, goldenHoriz, pow(1.0 - yPos, 4.4));
 
-        // Night palette: deep indigo sanctuary night
-        vec3 nightZenith = vec3(0.02, 0.04, 0.12);
-        vec3 nightHoriz = vec3(0.07, 0.12, 0.24);
-        vec3 nightCol = mix(nightZenith, nightHoriz, hBand);
+        // 3. Lantern Night sky (deep twilight indigo -> soft horizon glow)
+        vec3 nightZenith = vec3(0.012, 0.022, 0.075);
+        vec3 nightMid = vec3(0.028, 0.048, 0.135);
+        vec3 nightHoriz = vec3(0.068, 0.095, 0.215);
+        vec3 nightCol = mix(nightZenith, nightMid, smoothstep(0.50, 0.12, yPos));
+        nightCol = mix(nightCol, nightHoriz, pow(1.0 - yPos, 3.2));
 
-        vec3 skyCol = mix(dayCol, duskCol, uDuskAmount);
-        skyCol = mix(skyCol, nightCol, uNightAmount);
+        vec3 skyCol = dayCol * dayW + goldenCol * sunsetW + nightCol * nightW;
 
-        // Soft wispy spring clouds
-        if (y > 0.03) {
-          vec2 cloudUv = dir.xz / (y + 0.22) * 1.45 + vec2(uTime * 0.012, uTime * 0.005);
-          float c = fbmClouds(cloudUv);
-          float cloudMask = smoothstep(1.0 - uCloudCoverage * 0.62, 0.96, c) * smoothstep(0.03, 0.22, y);
-          vec3 cloudCol = mix(vec3(0.98, 0.99, 1.0), vec3(1.0, 0.76, 0.62), uDuskAmount);
-          cloudCol = mix(cloudCol, vec3(0.14, 0.19, 0.32), uNightAmount);
-          skyCol = mix(skyCol, cloudCol, cloudMask * 0.52);
+        // Sun / Moon disc & broad warm atmospheric scattering halo
+        float sunDot = max(dot(dir, sunDir), 0.0);
+        float sunDisc = smoothstep(0.9978, 0.9995, sunDot);
+        float innerHalo = pow(sunDot, 22.0) * 0.55;
+        float wideGlow = pow(sunDot, 3.6) * (0.16 * dayW + 0.42 * sunsetW + 0.08 * nightW);
+        vec3 sunColor =
+          vec3(1.0, 0.94, 0.78) * dayW +
+          vec3(1.0, 0.58, 0.26) * sunsetW +
+          vec3(0.66, 0.78, 1.0) * nightW;
+        skyCol += sunColor * (wideGlow + innerHalo * (1.0 - nightW * 0.65) + sunDisc * (1.55 - nightW * 0.4));
+
+        // Soft layered wispy clouds catching golden-pink sunset rim light
+        if (y > 0.02) {
+          vec2 cloudUv1 = dir.xz / (y + 0.20) * 1.35 + vec2(uTime * 0.010, uTime * 0.004);
+          vec2 cloudUv2 = dir.xz / (y + 0.28) * 2.15 - vec2(uTime * 0.007, uTime * 0.003);
+          float c1 = fbmClouds(cloudUv1);
+          float c2 = fbmClouds(cloudUv2);
+          float c = c1 * 0.65 + c2 * 0.35;
+          float cloudMask = smoothstep(1.0 - uCloudCoverage * 0.62, 0.94, c) * smoothstep(0.02, 0.18, y);
+
+          vec3 dayCloud = vec3(0.96, 0.98, 1.0);
+          vec3 sunsetCloudBase = mix(vec3(0.94, 0.58, 0.62), vec3(1.0, 0.80, 0.56), pow(sunDot, 2.5));
+          vec3 nightCloud = vec3(0.09, 0.12, 0.24);
+          vec3 cloudCol = dayCloud * dayW + sunsetCloudBase * sunsetW + nightCloud * nightW;
+          skyCol = mix(skyCol, cloudCol, cloudMask * mix(0.56, 0.28, nightW));
         }
 
-        // Sun / Moon disc & warm glow
-        float sunDot = max(dot(dir, normalize(uSunDir)), 0.0);
-        float sunDisc = smoothstep(0.9985, 0.9996, sunDot);
-        float sunHalo = pow(sunDot, 18.0) * 0.45 + pow(sunDot, 4.0) * 0.14;
-        vec3 sunColor = mix(vec3(1.0, 0.95, 0.82), vec3(1.0, 0.64, 0.32), uDuskAmount);
-        sunColor = mix(sunColor, vec3(0.75, 0.86, 1.0), uNightAmount);
-        skyCol += sunColor * (sunHalo * (1.0 - uNightAmount * 0.5) + sunDisc * 1.4);
-
-        // Soft starfield at night
-        if (uNightAmount > 0.05 && y > 0.04) {
-          vec2 starUv = floor(dir.xz / (y + 0.25) * 180.0);
+        // Crisp twinkling starfield in Lantern Night mode
+        if (nightW > 0.08 && y > 0.04) {
+          vec2 starUv = floor(dir.xz / (y + 0.25) * 195.0);
           float s = hash21(starUv);
-          if (s > 0.994) {
-            float twinkle = 0.6 + 0.4 * sin(uTime * 2.3 + s * 100.0);
-            skyCol += vec3(0.88, 0.93, 1.0) * twinkle * uNightAmount * smoothstep(0.04, 0.3, y);
+          if (s > 0.9925) {
+            float twinkle = 0.55 + 0.45 * sin(uTime * 2.6 + s * 130.0);
+            vec3 starTint = mix(vec3(0.84, 0.92, 1.0), vec3(1.0, 0.90, 0.76), fract(s * 71.3));
+            skyCol += starTint * twinkle * nightW * smoothstep(0.04, 0.28, y) * 1.15;
           }
         }
 
@@ -350,14 +386,23 @@ export function createWindChimeSkyMaterial(): THREE.ShaderMaterial {
   });
 }
 
+/**
+ * Rich organic Japanese sanctuary terrain shader:
+ * - Zero repeating square brick grids (uses irregular Voronoi tobi-ishi flagstones + mossy crevices)
+ * - Concentric raked Zen gravel ripples around stone features
+ * - Multi-tone sunlit moss, clover & meadow turf + fallen sakura petal carpets
+ * - Mood-aware Golden Hour lighting & warm peach-sakura height + distance fog
+ */
 export function createWindChimeTerrainMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     uniforms: {
-      uSunDir: { value: new THREE.Vector3(0.45, 0.58, -0.68).normalize() },
+      uSunDir: { value: WIND_CHIME_DEFAULT_SUN_DIR.clone() },
+      uSunDirection: { value: WIND_CHIME_DEFAULT_SUN_DIR.clone() },
+      uMood: { value: 1.0 },
       uNightAmount: { value: 0 },
       uDuskAmount: { value: 0 },
-      uFogColor: { value: new THREE.Color('#d8eef8') },
-      uFogDensity: { value: 0.00042 },
+      uFogColor: { value: new THREE.Color('#f2c6b6') },
+      uFogDensity: { value: 0.00046 },
     },
     vertexShader: /* glsl */ `
       varying vec3 vWorldPos;
@@ -371,6 +416,8 @@ export function createWindChimeTerrainMaterial(): THREE.ShaderMaterial {
     `,
     fragmentShader: /* glsl */ `
       uniform vec3 uSunDir;
+      uniform vec3 uSunDirection;
+      uniform float uMood;
       uniform float uNightAmount;
       uniform float uDuskAmount;
       uniform vec3 uFogColor;
@@ -382,6 +429,12 @@ export function createWindChimeTerrainMaterial(): THREE.ShaderMaterial {
         p = fract(p * vec2(127.1, 311.7));
         p += dot(p, p + 34.5);
         return fract(p.x * p.y);
+      }
+
+      vec2 hash22(vec2 p) {
+        vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
+        p3 += dot(p3, p3.yzx + 33.33);
+        return fract((p3.xx + p3.yz) * p3.zy);
       }
 
       float smoothNoise(vec2 p) {
@@ -399,9 +452,43 @@ export function createWindChimeTerrainMaterial(): THREE.ShaderMaterial {
         return smoothNoise(p) * 0.55 + smoothNoise(p * 2.13 + 7.1) * 0.30 + smoothNoise(p * 4.71 + 19.3) * 0.15;
       }
 
+      // Organic irregular Voronoi flagstones (tobi-ishi / natural ashlar — ZERO square grid!)
+      vec3 voronoiFlagstone(vec2 p) {
+        vec2 n = floor(p);
+        vec2 f = fract(p);
+        float d1 = 8.0;
+        float d2 = 8.0;
+        float id = 0.0;
+        for (int j = -1; j <= 1; j++) {
+          for (int i = -1; i <= 1; i++) {
+            vec2 g = vec2(float(i), float(j));
+            vec2 o = hash22(n + g);
+            vec2 r = g + (0.15 + 0.70 * o) - f;
+            float d = dot(r, r);
+            if (d < d1) {
+              d2 = d1;
+              d1 = d;
+              id = hash21(n + g);
+            } else if (d < d2) {
+              d2 = d;
+            }
+          }
+        }
+        return vec3(sqrt(d1), sqrt(d2) - sqrt(d1), id);
+      }
+
       void main() {
         vec2 xz = vWorldPos.xz;
         float r = length(xz);
+
+        // Mood weights: 0=day, 1=golden sunset, 2=lantern night
+        float nightW = clamp(max(uMood - 1.0, uNightAmount), 0.0, 1.0);
+        float sunsetW = clamp(max(1.0 - abs(uMood - 1.0), uDuskAmount) * (1.0 - nightW), 0.0, 1.0);
+        float dayW = clamp(1.0 - sunsetW - nightW, 0.0, 1.0);
+
+        // Domain warp for organic soft biome & path boundaries (zero straight polygon cuts)
+        vec2 warp = vec2(terrainFbm(xz * 0.045 + 1.7) - 0.5, terrainFbm(xz * 0.045 + 23.4) - 0.5) * 6.0;
+        vec2 wxz = xz + warp;
 
         // Analytical canal & koi-stream bank mask evaluated per-pixel (prevents road bleed across streams)
         float thetaInner = atan(xz.y + 20.0, xz.x);
@@ -430,135 +517,164 @@ export function createWindChimeTerrainMaterial(): THREE.ShaderMaterial {
         float bambooStreamBank = (1.0 - smoothstep(14.0, 30.0, abs(xz.x - bambooStreamX))) * (1.0 - smoothstep(170.0, 260.0, abs(xz.y + 40.0)));
         float glslCanalBank = max(max(innerBankMask, outerBankMask), max(diagBankMask, bambooStreamBank));
 
-        // Multi-scale botanical moss, cedar humus, and olive-sage meadow (calibrated linear values for rich Saiho-ji greens)
-        float nBiome = terrainFbm(xz * 0.014 + 3.1);
-        float nMacro = terrainFbm(xz * 0.068);
-        float nMid = terrainFbm(xz * 0.45);
-        float nMicro = (smoothNoise(xz * 3.8) - 0.5) * 0.032 + (smoothNoise(xz * 10.5) - 0.5) * 0.018;
-        float grassVar = (nMacro - 0.5) * 0.038 + (nMid - 0.5) * 0.026 + nMicro;
+        // Multi-scale sunlit Japanese moss, clover & vibrant meadow turf (never dark mud or flat mint)
+        float nBiome = terrainFbm(xz * 0.015 + 3.1);
+        float nMacro = terrainFbm(xz * 0.072);
+        float nMid = terrainFbm(xz * 0.48);
+        float nMicro = (smoothNoise(xz * 3.8) - 0.5) * 0.036 + (smoothNoise(xz * 11.2) - 0.5) * 0.020;
+        float grassVar = (nMacro - 0.5) * 0.042 + (nMid - 0.5) * 0.030 + nMicro;
 
-        // Deep Saiho-ji Kyoto moss (#2c4a30 -> #466842) + olive-sage meadow (#4e6e46)
-        vec3 deepMoss = vec3(0.021, 0.066, 0.025) + vec3(grassVar * 0.45, grassVar * 0.85, grassVar * 0.38);
-        vec3 kyotoMoss = vec3(0.048, 0.118, 0.044) + vec3(grassVar * 0.60, grassVar * 0.95, grassVar * 0.45);
-        vec3 oliveMeadow = vec3(0.074, 0.148, 0.056) + vec3(grassVar * 0.65, grassVar * 0.90, grassVar * 0.42);
+        vec3 richMoss = vec3(0.042, 0.118, 0.038) + vec3(grassVar * 0.55, grassVar * 0.90, grassVar * 0.40);
+        vec3 cloverTurf = vec3(0.075, 0.168, 0.052) + vec3(grassVar * 0.68, grassVar * 0.95, grassVar * 0.45);
+        vec3 sunlitMeadow = vec3(0.115, 0.195, 0.068) + vec3(grassVar * 0.72, grassVar * 0.85, grassVar * 0.40);
 
-        vec3 col = mix(deepMoss, kyotoMoss, smoothstep(0.22, 0.64, nBiome));
-        col = mix(col, oliveMeadow, smoothstep(0.56, 0.86, nMacro) * 0.52);
+        vec3 col = mix(richMoss, cloverTurf, smoothstep(0.22, 0.68, nBiome));
+        col = mix(col, sunlitMeadow, smoothstep(0.55, 0.86, nMacro) * 0.55);
 
-        // Serene autumn maple (Momiji) russet-amber leaf litter across elevated Tsukiyama garden hills
+        // Warm Momiji autumn maple leaf-litter glints across rolling Tsukiyama mounds
         float districtCoreSuppression =
-          smoothstep(130.0, 210.0, length(xz - vec2(460.0, -40.0))) *
-          smoothstep(140.0, 220.0, length(xz - vec2(-460.0, -40.0))) *
-          smoothstep(130.0, 200.0, length(xz - vec2(0.0, -420.0))) *
-          smoothstep(150.0, 230.0, length(xz - vec2(0.0, 460.0))) *
-          smoothstep(120.0, 190.0, r);
-        float maplePatch = smoothstep(0.52, 0.78, terrainFbm(xz * 0.020 + vec2(17.4, -9.2)));
-        float hillMask = smoothstep(1.85, 4.1, vWorldPos.y) * districtCoreSuppression;
-        vec3 mapleAmber = mix(vec3(0.22, 0.055, 0.024), vec3(0.32, 0.12, 0.032), nMid);
+          smoothstep(130.0, 210.0, length(wxz - vec2(460.0, -40.0))) *
+          smoothstep(140.0, 220.0, length(wxz - vec2(-460.0, -40.0))) *
+          smoothstep(130.0, 200.0, length(wxz - vec2(0.0, -420.0))) *
+          smoothstep(150.0, 230.0, length(wxz - vec2(0.0, 460.0))) *
+          smoothstep(120.0, 190.0, length(wxz));
+        float maplePatch = smoothstep(0.48, 0.76, terrainFbm(xz * 0.019 + vec2(17.4, -9.2)));
+        float hillMask = smoothstep(1.75, 3.9, vWorldPos.y) * districtCoreSuppression;
+        vec3 mapleAmber = mix(vec3(0.32, 0.085, 0.032), vec3(0.44, 0.18, 0.045), nMid);
         col = mix(col, mapleAmber + nMicro * 0.5, clamp(maplePatch * hillMask * 0.72, 0.0, 0.72));
 
-        // Bamboo Forest district (-460, -40): deep emerald moss & bamboo-sheath earth
-        float bambooDist = length(xz - vec2(-460.0, -40.0));
-        float bambooMask = 1.0 - smoothstep(180.0, 290.0, bambooDist);
-        vec3 bambooFloor = vec3(0.020, 0.068, 0.026) + vec3(grassVar * 0.45, grassVar * 0.85, grassVar * 0.35);
+        // Bamboo Forest district (-460, -40): serene jade moss & golden-bamboo leaf litter
+        float bambooDist = length(wxz - vec2(-460.0, -40.0));
+        float bambooMask = 1.0 - smoothstep(175.0, 290.0, bambooDist);
+        vec3 bambooFloor = mix(vec3(0.036, 0.112, 0.040), vec3(0.115, 0.142, 0.052), smoothstep(0.55, 0.85, nMid)) + grassVar * 0.65;
         col = mix(col, bambooFloor, bambooMask);
 
-        // Cherry Blossom Garden (+460, -40): deep mossy spring lawn dusted with organic sakura petal drifts
-        float sakuraDist = length(xz - vec2(460.0, -40.0));
+        // Cherry Blossom Garden (+460, -40): mossy spring lawn dusted with rich sakura petal carpets
+        float sakuraDist = length(wxz - vec2(460.0, -40.0));
         float sakuraMask = 1.0 - smoothstep(160.0, 285.0, sakuraDist);
-        float grassBlade = (smoothNoise(xz * 6.5) - 0.5) * 0.022 + (smoothNoise(xz * 17.0) - 0.5) * 0.014;
-        vec3 sakuraGrass = vec3(0.038, 0.105, 0.038) + vec3(grassVar * 0.55 + grassBlade, grassVar * 0.90 + grassBlade, grassVar * 0.40);
-        float petalDrift = smoothstep(0.42, 0.78, terrainFbm(xz * 0.065 + vec2(5.2, 11.8))) * smoothstep(0.30, 0.72, nMid);
-        vec3 sakuraPetalTint = mix(vec3(0.46, 0.24, 0.30), vec3(0.62, 0.38, 0.46), nMacro);
-        vec3 sakuraPetalFloor = mix(sakuraGrass, sakuraPetalTint, petalDrift * 0.58);
-        col = mix(col, sakuraPetalFloor, sakuraMask);
+        float petalDrift = smoothstep(0.36, 0.76, terrainFbm(xz * 0.068 + vec2(5.2, 11.8))) * smoothstep(0.24, 0.70, nMid);
+        vec3 sakuraPetalTint = mix(vec3(0.62, 0.30, 0.38), vec3(0.84, 0.52, 0.60), nMacro);
+        vec3 sakuraFloor = mix(cloverTurf, sakuraPetalTint, petalDrift * 0.68);
+        col = mix(col, sakuraFloor, sakuraMask);
 
-        // Soft sakura petal scatter along East Avenue & Central Hero Tree approach
-        float eastPathPetals = (1.0 - smoothstep(14.0, 34.0, abs(xz.y + 40.0))) * smoothstep(60.0, 260.0, xz.x) * (1.0 - smoothstep(420.0, 520.0, xz.x));
-        float heroPetalScatter = (1.0 - smoothstep(10.0, 24.0, length(xz - vec2(-3.0, 45.0)))) * smoothstep(0.46, 0.76, nMid);
-        col = mix(col, sakuraPetalTint, clamp(eastPathPetals * petalDrift * 0.38 + heroPetalScatter * 0.42, 0.0, 0.55));
-
-        // Grand Serenity Park (0, +460): lush deep Kyoto moss & garden lawn
-        float parkDist = length(xz - vec2(0.0, 460.0));
+        // Grand Serenity Park (0, +460): warm sunlit garden moss & maple accents
+        float parkDist = length(wxz - vec2(0.0, 460.0));
         float parkMask = 1.0 - smoothstep(180.0, 290.0, parkDist);
-        vec3 parkLawn = mix(vec3(0.036, 0.098, 0.036), vec3(0.058, 0.135, 0.050), nMacro) + grassVar * 0.75;
+        vec3 parkLawn = mix(cloverTurf, sunlitMeadow, nMacro) + grassVar * 0.65;
         col = mix(col, parkLawn, parkMask);
 
-        // Staggered running-bond Mikage-ishi granite flagstones with warm granite speckle & mossy joints
-        float rowIdx = floor(xz.y * 0.52);
-        vec2 paverCoord = vec2(xz.x * 0.28 + mod(rowIdx, 2.0) * 0.5, xz.y * 0.52);
-        vec2 paverId = floor(paverCoord);
-        vec2 tileUv = abs(fract(paverCoord) - 0.5);
-        float tileEdge = smoothstep(0.42, 0.485, max(tileUv.x, tileUv.y));
-        float slabTint = (hash21(paverId) - 0.5) * 0.045;
-        float graniteSpeckle = (smoothNoise(xz * 13.0) - 0.5) * 0.036 + (smoothNoise(xz * 29.0) - 0.5) * 0.022;
-        vec3 mossyJointCol = vec3(0.024, 0.058, 0.022);
+        // Dense fallen sakura petal carpet around Central Hero Sakura Island (0, -24) & Furin Komichi
+        float distHeroIsland = length(xz - vec2(0.0, -24.0));
+        float heroIslandPetals = (1.0 - smoothstep(4.5, 16.0, distHeroIsland)) * (0.45 + 0.55 * smoothstep(0.25, 0.75, nMid));
+        float heroPlazaPetals = (1.0 - smoothstep(28.0, 72.0, length(wxz - vec2(0.0, 45.0)))) * smoothstep(0.45, 0.80, terrainFbm(xz * 0.14));
+        float eastPathPetals = (1.0 - smoothstep(14.0, 34.0, abs(wxz.y + 40.0))) * smoothstep(60.0, 260.0, xz.x) * (1.0 - smoothstep(420.0, 520.0, xz.x));
 
-        // Temple / Pagoda District (0, -420): warm weathered sandstone & granite ashlar courtyard
-        float templeDist = length(xz - vec2(0.0, -420.0));
-        float templeFlagstone = 1.0 - smoothstep(75.0, 125.0, templeDist);
-        vec3 templeSlab = vec3(0.22, 0.19, 0.15) + slabTint + graniteSpeckle;
-        vec3 templeStone = mix(templeSlab, mossyJointCol, tileEdge * 0.72);
-        col = mix(col, templeStone, templeFlagstone);
+        // Organic irregular Voronoi tobi-ishi / natural flagstones (ZERO square brick grids!)
+        vec2 stoneWarp = vec2(smoothNoise(xz * 1.1) - 0.5, smoothNoise(xz * 1.1 + 9.4) - 0.5) * 0.16;
+        vec3 vStone = voronoiFlagstone(xz * 0.52 + stoneWarp);
+        float creviceMask = 1.0 - smoothstep(0.035, 0.13, vStone.y);
+        float stoneVar = (vStone.z - 0.5) * 0.065;
+        float graniteSpeckle = (smoothNoise(xz * 11.5) - 0.5) * 0.036 + (smoothNoise(xz * 26.0) - 0.5) * 0.022;
+        vec3 mossyCreviceCol = mix(vec3(0.036, 0.095, 0.032), vec3(0.068, 0.135, 0.048), nMid);
 
-        // Flagstone Promenades: Central Plaza, 4 Cardinal Furin Avenues (to r=960m), Ring Promenades (280m, 635m, 855m)
-        float plazaMask = 1.0 - smoothstep(46.0, 68.0, r);
-        float nsRoad = (1.0 - smoothstep(5.5, 9.5, abs(xz.x))) * smoothstep(32.0, 50.0, abs(xz.y)) * (1.0 - smoothstep(930.0, 975.0, abs(xz.y))) * smoothstep(65.0, 100.0, parkDist) * smoothstep(75.0, 110.0, templeDist);
-        float ewRoad = (1.0 - smoothstep(5.5, 9.5, abs(xz.y + 40.0))) * smoothstep(45.0, 75.0, abs(xz.x)) * (1.0 - smoothstep(930.0, 975.0, abs(xz.x))) * smoothstep(50.0, 85.0, sakuraDist) * smoothstep(55.0, 95.0, bambooDist);
-        float rInnerProm = length(xz - vec2(0.0, -20.0));
-        float innerRingRoad = (1.0 - smoothstep(3.4, 6.4, abs(rInnerProm - 280.0))) * districtCoreSuppression;
-        float midOuterRingRoad = (1.0 - smoothstep(4.0, 7.8, abs(r - 635.0))) * districtCoreSuppression;
-        float grandOuterRingRoad = (1.0 - smoothstep(4.0, 7.8, abs(r - 855.0))) * districtCoreSuppression;
+        // Concentric raked Zen Karesansui gravel around Temple courtyard & Hero Island edge
+        float templeDist = length(wxz - vec2(0.0, -420.0));
+        float templeZenMask = (1.0 - smoothstep(48.0, 118.0, templeDist)) * smoothstep(22.0, 38.0, templeDist);
+        float zenRipple = 0.5 + 0.5 * sin(templeDist * 5.8 + nMacro * 2.4);
+        vec3 zenGravel = mix(vec3(0.46, 0.42, 0.36), vec3(0.62, 0.57, 0.50), zenRipple) + graniteSpeckle * 0.7;
+        col = mix(col, zenGravel, templeZenMask * 0.85);
 
-        // Suppress flagstones cleanly across ALL analytical canals/streams & low water banks
+        // Temple inner sanctuary irregular warm ashlar stone
+        float templeInnerStone = 1.0 - smoothstep(24.0, 42.0, templeDist);
+        vec3 templeSlab = vec3(0.28, 0.24, 0.19) + stoneVar + graniteSpeckle;
+        col = mix(col, mix(templeSlab, mossyCreviceCol, creviceMask * 0.76), templeInnerStone);
+
+        // Organic Flagstone Promenades & Central Plaza (domain-warped edges, irregular tobi-ishi stones)
+        float plazaMask = (1.0 - smoothstep(42.0, 68.0, length(wxz))) * smoothstep(33.0, 41.0, distHeroIsland);
+        float nsRoad = (1.0 - smoothstep(4.8, 9.2, abs(wxz.x))) * smoothstep(32.0, 50.0, abs(xz.y)) * (1.0 - smoothstep(930.0, 975.0, abs(xz.y))) * smoothstep(65.0, 100.0, parkDist) * smoothstep(75.0, 110.0, templeDist);
+        float ewRoad = (1.0 - smoothstep(4.8, 9.2, abs(wxz.y + 40.0))) * smoothstep(45.0, 75.0, abs(xz.x)) * (1.0 - smoothstep(930.0, 975.0, abs(xz.x))) * smoothstep(50.0, 85.0, sakuraDist) * smoothstep(55.0, 95.0, bambooDist);
+        float rInnerProm = length(wxz - vec2(0.0, -20.0));
+        float innerRingRoad = (1.0 - smoothstep(3.2, 6.4, abs(rInnerProm - 280.0))) * districtCoreSuppression;
+        float midOuterRingRoad = (1.0 - smoothstep(3.8, 7.6, abs(length(wxz) - 635.0))) * districtCoreSuppression;
+        float grandOuterRingRoad = (1.0 - smoothstep(3.8, 7.6, abs(length(wxz) - 855.0))) * districtCoreSuppression;
+
+        // Suppress flagstones across ALL analytical canals/streams & low banks
         float dryCanalSuppress = (1.0 - smoothstep(0.02, 0.16, glslCanalBank)) * smoothstep(0.10, 0.45, vWorldPos.y);
         float ringRoads = max(innerRingRoad, max(midOuterRingRoad, grandOuterRingRoad));
         float stoneMask = clamp(max(max(plazaMask, max(nsRoad, ewRoad)), ringRoads), 0.0, 1.0) * dryCanalSuppress;
 
-        vec3 mikageSlab = vec3(0.185, 0.168, 0.145) + slabTint + graniteSpeckle;
-        // Subtle radial stone bands in Central Plaza for courtyard prestige
-        float radialBand = smoothstep(0.86, 0.96, abs(sin(r * 0.26))) * plazaMask * 0.35;
-        mikageSlab = mix(mikageSlab, vec3(0.125, 0.112, 0.098), radialBand);
-        vec3 stoneCol = mix(mikageSlab, mossyJointCol, tileEdge * 0.68);
-        // Dust plaza & avenue flagstones with light scattered sakura petals near plaza & east avenue
-        stoneCol = mix(stoneCol, sakuraPetalTint * 0.85, clamp((heroPetalScatter * 0.45 + eastPathPetals * petalDrift * 0.35), 0.0, 0.42));
-        col = mix(col, stoneCol, stoneMask);
+        // On outer plaza lawn edges, make stones look like spaced tobi-ishi stepping stones emerging from moss
+        float tobiIshiEdge = smoothstep(0.28, 0.72, stoneMask);
+        vec3 mikageSlab = vec3(0.25, 0.225, 0.195) + stoneVar + graniteSpeckle;
+        vec3 naturalStoneCol = mix(mikageSlab, mossyCreviceCol, clamp(creviceMask * 0.82 + (1.0 - tobiIshiEdge) * 0.55, 0.0, 1.0));
+        col = mix(col, naturalStoneCol, stoneMask * 0.90);
+
+        // Apply fallen sakura petal carpets over moss & flagstones alike
+        float totalPetals = clamp(heroIslandPetals * 0.82 + heroPlazaPetals * 0.42 + eastPathPetals * petalDrift * 0.36, 0.0, 0.82);
+        col = mix(col, sakuraPetalTint, totalPetals);
 
         // Outer mountain ridges & rocky steep slopes
         float slope = 1.0 - clamp(vWorldNormal.y, 0.0, 1.0);
-        float rockMask = clamp(smoothstep(0.16, 0.42, slope) + smoothstep(14.0, 38.0, vWorldPos.y) * 0.72, 0.0, 1.0);
-        vec3 graniteCol = vec3(0.09, 0.105, 0.108) + graniteSpeckle;
-        col = mix(col, graniteCol, rockMask * 0.76);
+        float rockMask = clamp(smoothstep(0.18, 0.44, slope) + smoothstep(14.0, 38.0, vWorldPos.y) * 0.72, 0.0, 1.0);
+        vec3 graniteCol = vec3(0.12, 0.135, 0.138) + graniteSpeckle;
+        col = mix(col, graniteCol, rockMask * 0.74);
 
         // Pebble riverbanks, damp mossy stones & deep jade-slate canal bed around water level (-0.35m)
         float pebbleTex = smoothNoise(xz * 3.2) * 0.5 + smoothNoise(xz * 7.6 + 4.3) * 0.5;
-        vec3 pebbleBank = mix(vec3(0.095, 0.088, 0.072), vec3(0.185, 0.168, 0.135), pebbleTex);
-        vec3 dampMossEdge = vec3(0.022, 0.068, 0.030) + grassVar * 0.45;
-        vec3 shoreCol = mix(pebbleBank, dampMossEdge, clamp(bambooMask * 0.72 + smoothstep(0.08, 0.65, vWorldPos.y) * 0.58, 0.0, 1.0));
+        vec3 pebbleBank = mix(vec3(0.11, 0.10, 0.082), vec3(0.22, 0.195, 0.155), pebbleTex);
+        vec3 dampMossEdge = vec3(0.032, 0.088, 0.038) + grassVar * 0.45;
+        vec3 shoreCol = mix(pebbleBank, dampMossEdge, clamp(bambooMask * 0.65 + smoothstep(0.05, 0.65, vWorldPos.y) * 0.55, 0.0, 1.0));
 
-        float shoreBand = clamp(max(1.0 - smoothstep(-0.15, 0.72, vWorldPos.y), glslCanalBank * (1.0 - smoothstep(0.3, 0.95, vWorldPos.y))), 0.0, 1.0);
-        col = mix(col, shoreCol, shoreBand * 0.86);
+        float shoreBand = clamp(max(1.0 - smoothstep(-0.15, 0.68, vWorldPos.y), glslCanalBank * (1.0 - smoothstep(0.25, 0.90, vWorldPos.y))), 0.0, 1.0);
+        col = mix(col, shoreCol, shoreBand * 0.84);
 
-        // Submerged riverbed beneath canals & ponds
+        // Submerged riverbed beneath canals & mirror pond (visible softly through shallow edges)
         float submergedMask = 1.0 - smoothstep(-0.95, -0.25, vWorldPos.y);
-        vec3 riverBed = mix(vec3(0.008, 0.038, 0.042), vec3(0.024, 0.068, 0.065), pebbleTex);
-        col = mix(col, riverBed, submergedMask * 0.94);
+        vec3 riverBed = mix(vec3(0.015, 0.052, 0.052), vec3(0.048, 0.095, 0.082), pebbleTex);
+        col = mix(col, riverBed, submergedMask * 0.92);
 
-        // Directional + Hemisphere lighting (balanced so linear albedo maps cleanly to rich sRGB)
-        vec3 sunDir = normalize(uSunDir);
+        // Mood-aware Directional + Hemisphere lighting
+        vec3 sunDir = normalize(length(uSunDirection) > 0.01 ? uSunDirection : uSunDir);
         float ndotl = max(dot(normalize(vWorldNormal), sunDir), 0.0);
-        vec3 sunLight = mix(vec3(0.82, 0.78, 0.70), vec3(0.90, 0.56, 0.34), uDuskAmount);
-        sunLight = mix(sunLight, vec3(0.24, 0.34, 0.56), uNightAmount);
 
-        vec3 ambient = mix(vec3(0.32, 0.38, 0.42), vec3(0.26, 0.20, 0.28), uDuskAmount);
-        ambient = mix(ambient, vec3(0.07, 0.10, 0.17), uNightAmount);
+        vec3 sunLight =
+          vec3(0.95, 0.92, 0.84) * dayW +
+          vec3(1.18, 0.72, 0.38) * sunsetW +
+          vec3(0.22, 0.30, 0.54) * nightW;
 
-        vec3 lit = col * (ambient + sunLight * ndotl * mix(0.84, 0.28, uNightAmount));
+        vec3 ambient =
+          vec3(0.36, 0.42, 0.46) * dayW +
+          vec3(0.38, 0.27, 0.30) * sunsetW +
+          vec3(0.06, 0.085, 0.16) * nightW;
 
-        // Exponential squared fog matching scene.fog
-        float viewDist = length(cameraPosition - vWorldPos);
-        float fogFactor = 1.0 - exp(-uFogDensity * uFogDensity * viewDist * viewDist);
-        lit = mix(lit, uFogColor, clamp(fogFactor, 0.0, 1.0));
+        vec3 lit = col * (ambient + sunLight * ndotl * mix(0.92, 0.32, nightW));
+
+        // Subtle warm golden lantern ground bounce around Central Plaza, Hero Island & Temple at Night
+        if (nightW > 0.05) {
+          float lanternGlow = (1.0 - smoothstep(10.0, 95.0, r)) * 0.45 + (1.0 - smoothstep(15.0, 85.0, templeDist)) * 0.55;
+          lit += col * vec3(1.1, 0.62, 0.22) * lanternGlow * nightW * 0.55;
+        }
+
+        // Warm pink-gold height + exponential distance fog (calibrated so +220m aerial stays crisp & lush!)
+        vec3 viewVec = vWorldPos - cameraPosition;
+        float viewDist = length(viewVec);
+        vec3 viewDirNorm = viewVec / max(viewDist, 0.0001);
+        float horizView = 1.0 - abs(viewDirNorm.y);
+        float aerialAtten = mix(0.32, 1.0, smoothstep(0.18, 0.78, horizView));
+
+        float expFog = (1.0 - exp(-uFogDensity * uFogDensity * viewDist * viewDist)) * aerialAtten;
+        float heightMist = exp(-max(vWorldPos.y + 0.8, 0.0) * 0.065) * smoothstep(75.0, 420.0, viewDist) * 0.32 * smoothstep(0.28, 0.85, horizView);
+        float fogFactor = clamp(max(expFog, heightMist), 0.0, 0.85);
+
+        vec3 moodFog =
+          vec3(0.46, 0.66, 0.82) * dayW +
+          vec3(0.56, 0.30, 0.25) * sunsetW +
+          vec3(0.04, 0.06, 0.14) * nightW;
+        vec3 finalFog = mix(moodFog, uFogColor * 0.52, 0.28);
+        float sunScatter = pow(max(dot(viewDirNorm, sunDir), 0.0), 6.0);
+        finalFog += vec3(0.75, 0.36, 0.16) * sunScatter * sunsetW * 0.28;
+
+        lit = mix(lit, finalFog, fogFactor);
 
         gl_FragColor = vec4(lit, 1.0);
       }
@@ -566,16 +682,24 @@ export function createWindChimeTerrainMaterial(): THREE.ShaderMaterial {
   });
 }
 
+/**
+ * Mirror-like Japanese garden pond & canal water shader:
+ * - Fresnel sky, Golden Hour sun-path, sakura & pagoda reflection tints
+ * - Depth-based emerald-jade translucency revealing shallow stones near banks
+ * - Animated organic ripples, drifting sakura petal shimmer & night lantern reflections
+ */
 export function createWindChimeWaterMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     transparent: true,
     uniforms: {
       uTime: { value: 0 },
-      uSunDir: { value: new THREE.Vector3(0.45, 0.58, -0.68).normalize() },
+      uSunDir: { value: WIND_CHIME_DEFAULT_SUN_DIR.clone() },
+      uSunDirection: { value: WIND_CHIME_DEFAULT_SUN_DIR.clone() },
+      uMood: { value: 1.0 },
       uNightAmount: { value: 0 },
       uDuskAmount: { value: 0 },
-      uFogColor: { value: new THREE.Color('#d8eef8') },
-      uFogDensity: { value: 0.00042 },
+      uFogColor: { value: new THREE.Color('#f2c6b6') },
+      uFogDensity: { value: 0.00046 },
     },
     vertexShader: /* glsl */ `
       varying vec3 vWorldPos;
@@ -588,62 +712,164 @@ export function createWindChimeWaterMaterial(): THREE.ShaderMaterial {
     fragmentShader: /* glsl */ `
       uniform float uTime;
       uniform vec3 uSunDir;
+      uniform vec3 uSunDirection;
+      uniform float uMood;
       uniform float uNightAmount;
       uniform float uDuskAmount;
       uniform vec3 uFogColor;
       uniform float uFogDensity;
       varying vec3 vWorldPos;
 
+      float hash21(vec2 p) {
+        p = fract(p * vec2(127.1, 311.7));
+        p += dot(p, p + 34.5);
+        return fract(p.x * p.y);
+      }
+
+      float noise2(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(
+          mix(hash21(i), hash21(i + vec2(1.0, 0.0)), f.x),
+          mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), f.x),
+          f.y
+        );
+      }
+
       void main() {
         vec2 p = vWorldPos.xz;
-        // Organic non-aligned wave interference (zero diagonal stripe artifacts)
-        float w1 = sin(p.x * 0.42 + p.y * 0.19 + uTime * 1.15) * cos(p.y * 0.38 - p.x * 0.16 - uTime * 0.95);
-        float w2 = sin(p.x * 0.85 - p.y * 0.62 + uTime * 1.65) * 0.6 + cos(p.x * 0.55 + p.y * 0.92 - uTime * 1.40) * 0.4;
-        float w3 = cos(p.x * 1.35 + p.y * 1.15 - uTime * 1.85) * sin(p.y * 1.25 - p.x * 0.88 + uTime * 1.3);
+        float nightW = clamp(max(uMood - 1.0, uNightAmount), 0.0, 1.0);
+        float sunsetW = clamp(max(1.0 - abs(uMood - 1.0), uDuskAmount) * (1.0 - nightW), 0.0, 1.0);
+        float dayW = clamp(1.0 - sunsetW - nightW, 0.0, 1.0);
+
+        // Organic multi-directional garden pond ripples (zero diagonal stripes)
+        float w1 = sin(p.x * 0.44 + p.y * 0.21 + uTime * 1.1) * cos(p.y * 0.40 - p.x * 0.17 - uTime * 0.9);
+        float w2 = sin(p.x * 0.88 - p.y * 0.64 + uTime * 1.55) * 0.6 + cos(p.x * 0.56 + p.y * 0.94 - uTime * 1.35) * 0.4;
+        float w3 = cos(p.x * 1.42 + p.y * 1.18 - uTime * 1.8) * sin(p.y * 1.28 - p.x * 0.92 + uTime * 1.25);
         float ripple = w1 * 0.45 + w2 * 0.35 + w3 * 0.20;
-        float shimmer = smoothstep(0.25, 0.88, ripple);
+        float shimmer = smoothstep(0.22, 0.88, ripple);
 
-        // Analytical surface normal from organic multi-wave derivatives
-        float dHx = 0.42 * cos(p.x * 0.42 + p.y * 0.19 + uTime * 1.15) * 0.45
-                  + 0.85 * cos(p.x * 0.85 - p.y * 0.62 + uTime * 1.65) * 0.21
-                  - 1.35 * sin(p.x * 1.35 + p.y * 1.15 - uTime * 1.85) * 0.12;
-        float dHz = -0.38 * sin(p.y * 0.38 - p.x * 0.16 - uTime * 0.95) * 0.45
-                  - 0.62 * cos(p.x * 0.85 - p.y * 0.62 + uTime * 1.65) * 0.21
-                  + 1.25 * cos(p.y * 1.25 - p.x * 0.88 + uTime * 1.3) * 0.12;
-        vec3 n = normalize(vec3(-dHx * 0.11, 1.0, -dHz * 0.11));
+        float dHx = 0.44 * cos(p.x * 0.44 + p.y * 0.21 + uTime * 1.1) * 0.42
+                  + 0.88 * cos(p.x * 0.88 - p.y * 0.64 + uTime * 1.55) * 0.20
+                  - 1.42 * sin(p.x * 1.42 + p.y * 1.18 - uTime * 1.8) * 0.10;
+        float dHz = -0.40 * sin(p.y * 0.40 - p.x * 0.17 - uTime * 0.9) * 0.42
+                  - 0.64 * cos(p.x * 0.88 - p.y * 0.64 + uTime * 1.55) * 0.20
+                  + 1.28 * cos(p.y * 1.28 - p.x * 0.92 + uTime * 1.25) * 0.10;
+        vec3 n = normalize(vec3(-dHx * 0.08, 1.0, -dHz * 0.08));
         vec3 viewDir = normalize(cameraPosition - vWorldPos);
-        float fresnel = pow(1.0 - max(dot(viewDir, n), 0.0), 3.2);
+        float fresnel = pow(1.0 - max(dot(viewDir, n), 0.0), 2.8);
 
-        // Deep emerald-jade water (#185450 -> #2c7c73 in sRGB, calibrated in linear space)
-        vec3 deepJade = mix(vec3(0.009, 0.082, 0.074), vec3(0.045, 0.092, 0.138), uDuskAmount);
-        deepJade = mix(deepJade, vec3(0.006, 0.022, 0.048), uNightAmount);
+        // Analytical water depth across Mirror Pond, Canals, Koi Streams & South Pond
+        // (feathers shoreline alpha to 0 so ZERO straight polygon cuts ever appear, and reveals Koi & pebbles!)
+        float edgeJitter = (noise2(p * 0.42) - 0.5) * 2.2;
+        float distIsland = length(p - vec2(0.0, -24.0)) + edgeJitter;
+        float pondDepth = smoothstep(13.2, 19.0, distIsland) * (1.0 - smoothstep(31.0, 38.5, distIsland));
 
-        vec3 jadeSheen = mix(vec3(0.024, 0.190, 0.162), vec3(0.18, 0.20, 0.24), uDuskAmount);
-        jadeSheen = mix(jadeSheen, vec3(0.018, 0.055, 0.095), uNightAmount);
+        float thetaInner = atan(p.y + 20.0, p.x);
+        float targetInner = 215.0 + 16.0 * sin(4.0 * thetaInner + 0.35) + 8.0 * cos(8.0 * thetaInner - 0.5);
+        float innerCanalDepth = 1.0 - smoothstep(9.5, 16.0, abs(length(p - vec2(0.0, -20.0)) - targetInner) + edgeJitter * 0.6);
 
-        vec3 skyReflect = mix(vec3(0.12, 0.36, 0.48), vec3(0.52, 0.26, 0.16), uDuskAmount);
-        skyReflect = mix(skyReflect, vec3(0.035, 0.068, 0.14), uNightAmount);
+        float thetaOuter = atan(p.y, p.x);
+        float targetOuter = 740.0 + 28.0 * sin(4.0 * thetaOuter - 0.3) + 14.0 * cos(8.0 * thetaOuter + 0.4);
+        float outerCanalDepth = 1.0 - smoothstep(12.5, 20.5, abs(length(p) - targetOuter) + edgeJitter * 0.6);
 
-        vec3 col = mix(deepJade, jadeSheen, shimmer * 0.56);
-        col = mix(col, skyReflect, clamp(fresnel * 0.58, 0.0, 0.58));
+        float diagDepth = 0.0;
+        for (int k = 0; k < 4; k++) {
+          float phi = 0.78539816 + float(k) * 1.5707963;
+          float cosP = cos(phi);
+          float sinP = sin(phi);
+          float along = p.x * cosP + p.y * sinP;
+          float perp = -p.x * sinP + p.y * cosP;
+          float meander = 28.0 * sin(along * 0.014 + float(k) * 1.57);
+          float lenMask = smoothstep(195.0, 222.0, along) * (1.0 - smoothstep(885.0, 945.0, along));
+          float dDiag = abs(perp - meander) + edgeJitter * 0.5;
+          diagDepth = max(diagDepth, (1.0 - smoothstep(8.5, 15.0, dDiag)) * lenMask);
+        }
 
-        // Soft sun specular sparkle across jade ripples
-        vec3 sunDir = normalize(uSunDir);
+        float bambooStreamX = -460.0 + sin(p.y * 0.015) * 28.0;
+        float bambooDepth = (1.0 - smoothstep(11.0, 22.0, abs(p.x - bambooStreamX) + edgeJitter * 0.6)) * (1.0 - smoothstep(170.0, 255.0, abs(p.y + 40.0)));
+        float southPondDepth = 1.0 - smoothstep(20.0, 31.0, length(p - vec2(0.0, 535.0)) + edgeJitter * 0.6);
+
+        // Keep elevated terraced bamboo waterfall pools opaque enough (y > -0.1)
+        float elevatedPool = smoothstep(-0.20, 0.05, vWorldPos.y);
+        float waterDepth = clamp(max(max(pondDepth, max(innerCanalDepth, outerCanalDepth)), max(max(diagDepth, bambooDepth), max(southPondDepth, elevatedPool))), 0.0, 1.0);
+        float shallowMask = 1.0 - smoothstep(0.08, 0.68, waterDepth);
+
+        // Deep emerald-jade (#0c4b47) -> translucent turquoise-jade shallows (#23786f) in linear space
+        vec3 deepJade =
+          vec3(0.005, 0.072, 0.064) * dayW +
+          vec3(0.006, 0.066, 0.062) * sunsetW +
+          vec3(0.004, 0.018, 0.042) * nightW;
+
+        vec3 shallowJade =
+          vec3(0.018, 0.185, 0.158) * dayW +
+          vec3(0.022, 0.168, 0.142) * sunsetW +
+          vec3(0.010, 0.044, 0.068) * nightW;
+
+        float pebbleCaustic = noise2(p * 2.6 + vec2(ripple * 0.35));
+        vec3 waterBase = mix(deepJade, shallowJade + pebbleCaustic * 0.028, clamp(shallowMask * 0.78 + shimmer * 0.22, 0.0, 1.0));
+
+        // Tasteful liquid Fresnel reflection clamped strictly to 0.14..0.44 (NEVER milky beige!)
+        vec3 skyReflect =
+          vec3(0.14, 0.34, 0.52) * dayW +
+          mix(vec3(0.32, 0.14, 0.14), vec3(0.54, 0.26, 0.12), fresnel) * sunsetW +
+          vec3(0.035, 0.060, 0.14) * nightW;
+
+        // Subtle sakura-blossom reflection tint around Hero Sakura Island (0, -24)
+        float sakuraReflMask = (1.0 - smoothstep(14.0, 34.0, distIsland)) * (0.4 + 0.6 * noise2(p * 0.55 + uTime * 0.18));
+        vec3 sakuraReflTint = mix(vec3(0.52, 0.24, 0.30), vec3(0.20, 0.10, 0.18), nightW);
+        skyReflect = mix(skyReflect, sakuraReflTint, sakuraReflMask * 0.32);
+
+        float reflWeight = clamp(0.12 + fresnel * 0.34, 0.12, 0.44);
+        vec3 col = mix(waterBase, skyReflect, reflWeight);
+
+        // Crisp sun specular sparkle path across jade ripples
+        vec3 sunDir = normalize(length(uSunDirection) > 0.01 ? uSunDirection : uSunDir);
         vec3 halfVec = normalize(sunDir + viewDir);
-        float spec = pow(max(dot(n, halfVec), 0.0), 110.0);
-        vec3 specCol = mix(vec3(0.85, 0.80, 0.65), vec3(0.90, 0.50, 0.26), uDuskAmount);
-        col += specCol * spec * mix(0.45, 0.12, uNightAmount);
+        float specTight = pow(max(dot(n, halfVec), 0.0), 120.0);
+        float specBroad = pow(max(dot(n, halfVec), 0.0), 22.0);
+        vec3 specCol =
+          vec3(0.85, 0.82, 0.72) * dayW +
+          vec3(0.95, 0.58, 0.26) * sunsetW +
+          vec3(0.45, 0.58, 0.85) * nightW;
+        col += specCol * (specTight * 0.72 + specBroad * 0.16 * sunsetW);
 
-        float viewDist = length(cameraPosition - vWorldPos);
-        float fogFactor = 1.0 - exp(-uFogDensity * uFogDensity * viewDist * viewDist);
-        col = mix(col, uFogColor, clamp(fogFactor, 0.0, 1.0));
+        // Subtle drifting sakura petals on water surface near Central Pond
+        vec2 petalUv = p * 1.15 + vec2(uTime * 0.18, -uTime * 0.12);
+        float petalSpot = smoothstep(0.86, 0.95, noise2(petalUv)) * smoothstep(0.68, 0.92, noise2(petalUv * 2.7 + 4.1));
+        float pondZone = 1.0 - smoothstep(32.0, 110.0, distIsland);
+        col = mix(col, mix(vec3(0.76, 0.44, 0.52), vec3(0.32, 0.22, 0.32), nightW), petalSpot * pondZone * 0.65);
 
-        gl_FragColor = vec4(col, 0.90);
+        // Nighttime golden lantern reflection pools dancing on glassy midnight jade water
+        if (nightW > 0.08) {
+          float lanternPool = smoothstep(0.56, 0.90, noise2(p * 0.16 + vec2(0.0, ripple * 0.45))) * (0.55 + 0.45 * shimmer);
+          col += vec3(0.92, 0.48, 0.14) * lanternPool * nightW * 0.52;
+        }
+
+        // Gentle distance fog (attenuated from high aerial views so canals stay vivid emerald-jade!)
+        vec3 viewVec = vWorldPos - cameraPosition;
+        float viewDist = length(viewVec);
+        float horizView = 1.0 - abs(viewVec.y / max(viewDist, 0.0001));
+        float fogFactor = (1.0 - exp(-uFogDensity * uFogDensity * viewDist * viewDist)) * mix(0.28, 0.9, smoothstep(0.18, 0.78, horizView));
+        vec3 waterFog =
+          vec3(0.46, 0.66, 0.82) * dayW +
+          vec3(0.56, 0.30, 0.25) * sunsetW +
+          vec3(0.04, 0.06, 0.14) * nightW;
+        col = mix(col, waterFog, clamp(fogFactor, 0.0, 0.78));
+
+        // Depth-feathered alpha: 0 at shore (zero polygon cut!), 0.56..0.80 across pond so 24 Koi & pebbles shine through!
+        float shoreFeather = smoothstep(0.0, 0.28, waterDepth);
+        float alpha = mix(0.54, 0.80, clamp(waterDepth * 0.70 + fresnel * 0.20, 0.0, 1.0)) * shoreFeather;
+        gl_FragColor = vec4(col, alpha);
       }
     `,
   });
 }
 
+/**
+ * Swirling sakura petals GPU particle shader (mood-aware Golden Hour backlighting).
+ */
 export function createSakuraPetalMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     side: THREE.DoubleSide,
@@ -652,43 +878,158 @@ export function createSakuraPetalMaterial(): THREE.ShaderMaterial {
     uniforms: {
       uTime: { value: 0 },
       uWindStrength: { value: 1.0 },
+      uMood: { value: 1.0 },
     },
     vertexShader: /* glsl */ `
       uniform float uTime;
       uniform float uWindStrength;
       varying float vShade;
+      varying float vTint;
 
       void main() {
         vec3 instPos = vec3(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2]);
         float seed = fract(sin(dot(instPos.xz, vec2(12.9898, 78.233))) * 43758.5453);
 
-        // Gentle falling loop inside Sakura district
-        float fallSpan = 16.0;
-        float t = uTime * (0.65 + seed * 0.45);
-        float yDrop = mod(t * 1.15 + seed * fallSpan, fallSpan);
+        // Gentle falling & swirling breeze loop
+        float fallSpan = 18.0;
+        float t = uTime * (0.58 + seed * 0.42);
+        float yDrop = mod(t * 1.05 + seed * fallSpan, fallSpan);
 
         // Flutter rotation
-        float ang = t * 2.2 + seed * 6.2831;
+        float ang = t * 2.4 + seed * 6.2831;
         vec3 local = position;
         float c = cos(ang);
         float s = sin(ang);
         local.xz = vec2(local.x * c - local.z * s, local.x * s + local.z * c);
-        local.xy = vec2(local.x * c - local.y * s * 0.5, local.x * s * 0.5 + local.y * c);
+        local.xy = vec2(local.x * c - local.y * s * 0.55, local.x * s * 0.55 + local.y * c);
 
         vec4 worldPos = instanceMatrix * vec4(local, 1.0);
         worldPos.y += (fallSpan * 0.5 - yDrop);
-        worldPos.x += sin(t * 1.4 + seed * 12.0) * 2.4 * uWindStrength;
-        worldPos.z += cos(t * 1.1 + seed * 8.0) * 1.8 * uWindStrength;
+        worldPos.x += sin(t * 1.35 + seed * 12.0) * 3.2 * uWindStrength;
+        worldPos.z += cos(t * 1.05 + seed * 8.0) * 2.4 * uWindStrength;
 
-        vShade = 0.78 + 0.22 * sin(ang);
+        vShade = 0.72 + 0.28 * sin(ang);
+        vTint = seed;
         gl_Position = projectionMatrix * viewMatrix * worldPos;
       }
     `,
     fragmentShader: /* glsl */ `
+      uniform float uMood;
       varying float vShade;
+      varying float vTint;
       void main() {
-        vec3 col = mix(vec3(1.0, 0.72, 0.82), vec3(1.0, 0.91, 0.95), vShade);
-        gl_FragColor = vec4(col, 0.88);
+        float nightW = clamp(uMood - 1.0, 0.0, 1.0);
+        float sunsetW = clamp(1.0 - abs(uMood - 1.0), 0.0, 1.0);
+        vec3 paleBlush = vec3(1.0, 0.90, 0.94);
+        vec3 sakuraPink = vec3(1.0, 0.66, 0.78);
+        vec3 deepRose = vec3(0.95, 0.45, 0.60);
+        vec3 baseCol = mix(mix(sakuraPink, paleBlush, vTint), deepRose, smoothstep(0.75, 1.0, vTint));
+        // Golden hour warm backlight rim
+        baseCol = mix(baseCol, baseCol * vec3(1.15, 0.96, 0.88), sunsetW * 0.7);
+        baseCol = mix(baseCol, baseCol * vec3(0.55, 0.60, 0.82), nightW);
+        gl_FragColor = vec4(baseCol * vShade, 0.90);
+      }
+    `,
+  });
+}
+
+/**
+ * Volumetric additive God-Ray sunbeam material filtering through Hero Sakura & Bamboo Grove.
+ */
+export function createGodRayMaterial(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    uniforms: {
+      uTime: { value: 0 },
+      uMood: { value: 1.0 },
+      uColor: { value: new THREE.Color('#ffd49a') },
+      uOpacity: { value: 0.22 },
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uTime;
+      uniform float uMood;
+      uniform vec3 uColor;
+      uniform float uOpacity;
+      varying vec2 vUv;
+
+      void main() {
+        float nightFade = 1.0 - smoothstep(1.25, 1.85, uMood);
+        float sunsetBoost = 0.68 + 0.52 * clamp(1.0 - abs(uMood - 1.0), 0.0, 1.0);
+
+        // Smooth cylindrical beam falloff + soft vertical fade
+        float horizFade = pow(sin(clamp(vUv.x, 0.0, 1.0) * 3.14159265), 2.4);
+        float vertFade = smoothstep(0.0, 0.28, vUv.y) * smoothstep(1.0, 0.12, vUv.y);
+        float streak = 0.72 + 0.28 * sin(vUv.x * 19.0 + uTime * 0.35) * cos(vUv.y * 7.0 - uTime * 0.45);
+
+        float alpha = horizFade * vertFade * streak * uOpacity * sunsetBoost * nightFade;
+        vec3 col = mix(vec3(1.0, 0.96, 0.86), uColor, clamp(uMood, 0.0, 1.0));
+        gl_FragColor = vec4(col, alpha);
+      }
+    `,
+  });
+}
+
+/**
+ * Glowing nighttime & twilight firefly orb shader (GPU instanced drift + asynchronous pulse).
+ */
+export function createFireflyMaterial(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    uniforms: {
+      uTime: { value: 0 },
+      uMood: { value: 1.0 },
+    },
+    vertexShader: /* glsl */ `
+      uniform float uTime;
+      varying vec2 vUv;
+      varying float vPulse;
+
+      void main() {
+        vUv = uv;
+        vec3 instPos = vec3(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2]);
+        float seed = fract(sin(dot(instPos.xz, vec2(41.3, 93.7))) * 14321.9);
+        float phase = seed * 6.28318;
+
+        // Organic hovering flight path
+        vec3 worldCenter = instPos;
+        worldCenter.x += sin(uTime * (0.45 + seed * 0.35) + phase) * 2.1;
+        worldCenter.y += sin(uTime * (0.85 + seed * 0.5) + phase * 1.7) * 0.75;
+        worldCenter.z += cos(uTime * (0.52 + seed * 0.3) + phase * 1.3) * 2.1;
+
+        // Camera-facing billboard quad
+        vec4 mvCenter = viewMatrix * vec4(worldCenter, 1.0);
+        float size = 0.24 + 0.14 * seed;
+        mvCenter.xy += position.xy * size;
+        gl_Position = projectionMatrix * mvCenter;
+
+        vPulse = 0.25 + 0.75 * pow(0.5 + 0.5 * sin(uTime * (2.2 + seed * 1.8) + phase * 3.0), 2.2);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uMood;
+      varying vec2 vUv;
+      varying float vPulse;
+
+      void main() {
+        // Subtle warm glow at Golden Hour twilight, radiant in Lantern Night (uMood = 2.0)
+        float moodVis = smoothstep(0.65, 1.85, uMood);
+        float dist = length(vUv - vec2(0.5)) * 2.0;
+        float glow = exp(-dist * dist * 4.5) * smoothstep(1.0, 0.2, dist);
+        vec3 col = mix(vec3(1.0, 0.88, 0.42), vec3(0.82, 1.0, 0.52), vPulse);
+        gl_FragColor = vec4(col, glow * vPulse * moodVis * 0.95);
       }
     `,
   });
@@ -739,8 +1080,8 @@ export function createWhiteDoveMaterial(): THREE.ShaderMaterial {
 }
 
 /**
- * Animated cascading terraced waterfall weir shader matching Reference Image 4
- * (jade-turquoise water with vertical white frothy ribbons & aerated splash).
+ * Animated cascading terraced waterfall weir shader
+ * (deep emerald-jade cascades with organic silky whitewater chutes & misty splash).
  */
 export function createWaterfallCascadeMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({

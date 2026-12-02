@@ -76,7 +76,24 @@ const ATMOSPHERE_TIME_PRESETS: Array<{ id: string; label: string; hour: number; 
 
 const NOCTURNAL_SPACE_SLUGS = new Set(['starry-night', 'lantern-night', 'cosmic-blackhole']);
 function getDefaultAtmosphereHour(slug: string): number {
-  return NOCTURNAL_SPACE_SLUGS.has(normalizeBuiltInSlug(slug)) ? 22 : 13;
+  const norm = normalizeBuiltInSlug(slug);
+  if (NOCTURNAL_SPACE_SLUGS.has(norm)) return 22;
+  if (norm === 'wind-chime-sanctuary') return 17.5;
+  return 13;
+}
+
+type WindChimeMood = 'day' | 'sunset' | 'night';
+type PhotoFilterMode = 'none' | 'warm' | 'film';
+
+interface WindChimeInteractiveSpace {
+  setAtmosphereMood?: (mood: WindChimeMood) => void;
+  getAtmosphereMood?: () => WindChimeMood;
+  ringChimeAtScreenPoint?: (ndcX: number, ndcY: number) => { hit: boolean; frequency?: number };
+  hangWishTanzaku?: (text: string) => { id: string; position: THREE.Vector3 };
+  releasePondLantern?: () => { id: string; position: THREE.Vector3 };
+  startIntroFlyIn?: () => void;
+  skipIntroFlyIn?: () => void;
+  isIntroFlyInActive?: () => boolean;
 }
 
 const ATMOSPHERE_WEATHER_PRESETS: Array<{ id: AtmosphereWeather; label: string; icon: string }> = [
@@ -200,6 +217,19 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
   const [focusWindowOpen, setFocusWindowOpen] = useState<boolean>(false);
   const savedFocusStatusRef = useRef<string | undefined>(undefined);
 
+  // Wind Chime Sanctuary interactive state (Golden Hour mood, Intro banner, Tanzaku wish, Pond Lantern, Photo Mode)
+  const [windChimeMood, setWindChimeMood] = useState<WindChimeMood>('sunset');
+  const [showWindChimeIntro, setShowWindChimeIntro] = useState<boolean>(false);
+  const [showWishModal, setShowWishModal] = useState<boolean>(false);
+  const [wishDraft, setWishDraft] = useState<string>('');
+  const [windChimeToast, setWindChimeToast] = useState<string | null>(null);
+  const [photoMode, setPhotoMode] = useState<boolean>(false);
+  const [photoFilter, setPhotoFilter] = useState<PhotoFilterMode>('none');
+  const [photoStamp, setPhotoStamp] = useState<boolean>(true);
+  const pointerDownPosRef = useRef<{ x: number; y: number } | null>(null);
+  const windChimeToastTimerRef = useRef<number | null>(null);
+  const isWindChimeSanctuary = normalizeBuiltInSlug(activeSlug) === 'wind-chime-sanctuary';
+
   const roomClientRef = useRef<RoomClient | null>(null);
   const roomAudioRef = useRef<ProximityAudioEngine | null>(null);
   const avatarMgrRef = useRef<AvatarManager | null>(null);
@@ -229,6 +259,14 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
         tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || Boolean(target?.isContentEditable);
 
       if (e.key === 'Escape') {
+        if (showWishModal) {
+          setShowWishModal(false);
+          return;
+        }
+        if (photoMode) {
+          setPhotoMode(false);
+          return;
+        }
         setIsFullView((prev) => {
           if (prev) {
             if (document.fullscreenElement) {
@@ -247,6 +285,8 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
         !showAuthModal &&
         !showCreatorPanel &&
         !showRoomLobby &&
+        !showWishModal &&
+        !photoMode &&
         !e.ctrlKey &&
         !e.metaKey &&
         !e.altKey &&
@@ -276,7 +316,62 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
       document.removeEventListener('fullscreenchange', handleFullscreenChange);
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [focusWindowOpen, showAuthModal, showCreatorPanel, showRoomLobby]);
+  }, [focusWindowOpen, showAuthModal, showCreatorPanel, showRoomLobby, showWishModal, photoMode]);
+
+  // Wind Chime Sanctuary: 6.5s Cinematic Intro Fly-In + Calligraphic Banner + instant skip on key/click
+  useEffect(() => {
+    if (!isWindChimeSanctuary || !activeSpace) {
+      setShowWindChimeIntro(false);
+      setShowWishModal(false);
+      setPhotoMode(false);
+      return;
+    }
+
+    const wcSpace = activeSpace as unknown as WindChimeInteractiveSpace;
+    const currentMood = wcSpace.getAtmosphereMood?.() ?? 'sunset';
+    setWindChimeMood(currentMood);
+
+    const search = typeof window !== 'undefined' ? window.location?.search ?? '' : '';
+    const skipFlag =
+      search.includes('skipIntro=1') ||
+      (typeof window !== 'undefined' && Boolean((window as any).__skipWindChimeIntro));
+
+    if (skipFlag) {
+      wcSpace.skipIntroFlyIn?.();
+      setShowWindChimeIntro(false);
+      return;
+    }
+
+    wcSpace.startIntroFlyIn?.();
+    setShowWindChimeIntro(true);
+
+    const dismissIntro = () => {
+      if (wcSpace.isIntroFlyInActive?.()) {
+        wcSpace.skipIntroFlyIn?.();
+      }
+      setShowWindChimeIntro(false);
+    };
+
+    const bannerTimer = window.setTimeout(() => {
+      setShowWindChimeIntro(false);
+    }, 6600);
+
+    window.addEventListener('keydown', dismissIntro, { once: true });
+    window.addEventListener('pointerdown', dismissIntro, { once: true });
+    return () => {
+      window.clearTimeout(bannerTimer);
+      window.removeEventListener('keydown', dismissIntro);
+      window.removeEventListener('pointerdown', dismissIntro);
+    };
+  }, [isWindChimeSanctuary, activeSpace]);
+
+  useEffect(() => {
+    return () => {
+      if (windChimeToastTimerRef.current !== null) {
+        window.clearTimeout(windChimeToastTimerRef.current);
+      }
+    };
+  }, []);
 
   // Manage RoomClient + ProximityAudioEngine lifecycle
   useEffect(() => {
@@ -1470,6 +1565,130 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
     } catch { }
   };
 
+  const showWindChimeNotification = (message: string) => {
+    setWindChimeToast(message);
+    if (windChimeToastTimerRef.current !== null) {
+      window.clearTimeout(windChimeToastTimerRef.current);
+    }
+    windChimeToastTimerRef.current = window.setTimeout(() => {
+      setWindChimeToast((prev) => (prev === message ? null : prev));
+    }, 3200);
+  };
+
+  const handleSelectWindChimeMood = (mood: WindChimeMood) => {
+    audioMgrRef.current?.resume();
+    setWindChimeMood(mood);
+    const hour = mood === 'day' ? 13 : mood === 'night' ? 22 : 17.5;
+    setAtmosphereTime(hour);
+    const wcSpace = activeSpace as unknown as WindChimeInteractiveSpace | null;
+    if (wcSpace?.setAtmosphereMood) {
+      wcSpace.setAtmosphereMood(mood);
+    } else {
+      engineRef.current?.setAtmosphereState({ timeOfDay: hour, weather: atmosphereWeather });
+    }
+    telemetryClient.trackFeatureUse(`wind_chime_mood_${mood}`, activeSlug);
+  };
+
+  const handleHangWishSubmit = () => {
+    const trimmed = wishDraft.trim();
+    if (!trimmed) return;
+    audioMgrRef.current?.resume();
+    const wcSpace = activeSpace as unknown as WindChimeInteractiveSpace | null;
+    wcSpace?.hangWishTanzaku?.(trimmed);
+    if (roomSnapshot && roomClientRef.current) {
+      try {
+        roomClientRef.current.sendChat(`🎋 Treo điều ước: "${trimmed}"`);
+      } catch { }
+    }
+    setWishDraft('');
+    setShowWishModal(false);
+    showWindChimeNotification(`🎋 Đã treo dải Tanzaku "${trimmed.slice(0, 32)}" lên cây Anh Đào`);
+    telemetryClient.trackFeatureUse('wind_chime_hang_wish', activeSlug);
+  };
+
+  const handleReleasePondLantern = () => {
+    audioMgrRef.current?.resume();
+    const wcSpace = activeSpace as unknown as WindChimeInteractiveSpace | null;
+    wcSpace?.releasePondLantern?.();
+    showWindChimeNotification('🏮 Hoa đăng đang trôi nhẹ trên mặt hồ sen...');
+    telemetryClient.trackFeatureUse('wind_chime_pond_lantern', activeSlug);
+  };
+
+  const handleCaptureSanctuaryPhoto = () => {
+    const engine = engineRef.current;
+    const renderer = engine?.getRenderer?.();
+    const srcCanvas = renderer?.domElement;
+    if (!srcCanvas) return;
+    try {
+      // Force fresh draw right before reading WebGL drawing buffer
+      const cam = engine?.getCamera?.();
+      if (activeSpace && renderer && cam) {
+        activeSpace.render(renderer, cam);
+      }
+      const w = srcCanvas.width || 1280;
+      const h = srcCanvas.height || 720;
+      const out = document.createElement('canvas');
+      out.width = w;
+      out.height = h;
+      const ctx2d = out.getContext('2d');
+      if (!ctx2d) return;
+      ctx2d.filter =
+        photoFilter === 'warm'
+          ? 'sepia(0.18) saturate(1.22) contrast(1.04) brightness(1.03)'
+          : photoFilter === 'film'
+            ? 'contrast(1.08) saturate(1.12) sepia(0.08) hue-rotate(-4deg)'
+            : 'none';
+      ctx2d.drawImage(srcCanvas, 0, 0, w, h);
+      ctx2d.filter = 'none';
+
+      if (photoStamp) {
+        const pad = Math.round(Math.min(w, h) * 0.04);
+        ctx2d.save();
+        ctx2d.fillStyle = 'rgba(15, 18, 28, 0.42)';
+        const boxW = Math.round(w * 0.28);
+        const boxH = Math.round(h * 0.085);
+        ctx2d.fillRect(pad, h - pad - boxH, boxW, boxH);
+        ctx2d.strokeStyle = 'rgba(255, 214, 170, 0.55)';
+        ctx2d.lineWidth = 1.5;
+        ctx2d.strokeRect(pad, h - pad - boxH, boxW, boxH);
+        ctx2d.fillStyle = '#fff3e2';
+        ctx2d.font = `600 ${Math.max(16, Math.round(h * 0.03))}px Georgia, serif`;
+        ctx2d.fillText('風鈴 · Vườn Chuông Gió', pad + 18, h - pad - Math.round(boxH * 0.36));
+        ctx2d.restore();
+      }
+
+      const dataUrl = out.toDataURL('image/png');
+      const link = document.createElement('a');
+      link.download = `vuon-chuong-gio-${Date.now()}.png`;
+      link.href = dataUrl;
+      link.click();
+      showWindChimeNotification('📸 Đã lưu ảnh Vườn Chuông Gió!');
+      telemetryClient.trackFeatureUse('wind_chime_photo_capture', activeSlug);
+    } catch {
+      showWindChimeNotification('Không thể chụp ảnh trên trình duyệt này.');
+    }
+  };
+
+  const handleCanvasPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    pointerDownPosRef.current = { x: e.clientX, y: e.clientY };
+  };
+
+  const handleCanvasPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    const start = pointerDownPosRef.current;
+    pointerDownPosRef.current = null;
+    if (!start || !isWindChimeSanctuary || !activeSpace) return;
+    if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > 6) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    const ndcX = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    const ndcY = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    const wcSpace = activeSpace as unknown as WindChimeInteractiveSpace;
+    const res = wcSpace.ringChimeAtScreenPoint?.(ndcX, ndcY);
+    if (res?.hit) {
+      showWindChimeNotification('🎐 Tiếng chuông gió vang ngân trong gió...');
+    }
+  };
+
   const localRoomPlayer = roomSnapshot?.players.find((p) => p.id === localPlayerId) ?? null;
 
   return (
@@ -1496,6 +1715,8 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
         ref={containerRef}
         tabIndex={-1}
         onDoubleClick={handleToggleFullView}
+        onPointerDown={handleCanvasPointerDown}
+        onPointerUp={handleCanvasPointerUp}
         onDragStart={(e) => e.preventDefault()}
         style={{
           position: 'absolute',
@@ -1506,14 +1727,66 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
           userSelect: 'none',
           WebkitUserSelect: 'none',
           cursor: isPointerLocked ? 'crosshair' : isDraggingView ? 'grabbing' : 'grab',
+          filter:
+            photoMode && photoFilter === 'warm'
+              ? 'sepia(0.18) saturate(1.22) contrast(1.04) brightness(1.03)'
+              : photoMode && photoFilter === 'film'
+                ? 'contrast(1.08) saturate(1.12) sepia(0.08) hue-rotate(-4deg)'
+                : 'none',
         }}
       />
 
       {/* Smooth Non-Blocking Map Transition Progress Overlay */}
       <MapTransitionOverlay progress={mapLoadProgress} locale={roomLocale} />
 
-      {/* Viewer HUD Overlay (hidden cleanly in YouTube-style Full View or Focus Window Mode) */}
-      {!isFullView && !focusWindowOpen && (
+      {/* Phase 0 Calligraphic Intro Title Banner for Wind Chime Sanctuary */}
+      {isWindChimeSanctuary && showWindChimeIntro && !photoMode && (
+        <div
+          data-testid="wind-chime-intro-banner"
+          style={{
+            position: 'fixed',
+            top: '16%',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            zIndex: 35,
+            pointerEvents: 'none',
+            textAlign: 'center',
+            padding: '1.1rem 2.2rem',
+            borderRadius: '18px',
+            background: 'linear-gradient(135deg, rgba(24, 16, 26, 0.56), rgba(44, 24, 34, 0.44))',
+            border: '1px solid rgba(255, 214, 178, 0.42)',
+            backdropFilter: 'blur(10px)',
+            boxShadow: '0 14px 40px rgba(0, 0, 0, 0.35)',
+            color: '#fff6ea',
+          }}
+        >
+          <div
+            style={{
+              fontFamily: 'Georgia, "Times New Roman", serif',
+              fontSize: 'clamp(1.5rem, 3.2vw, 2.35rem)',
+              fontWeight: 600,
+              letterSpacing: '0.14em',
+              textShadow: '0 2px 16px rgba(255, 176, 128, 0.55)',
+            }}
+          >
+            風鈴 · Vườn Chuông Gió
+          </div>
+          <div
+            style={{
+              marginTop: '0.35rem',
+              fontSize: '0.82rem',
+              letterSpacing: '0.18em',
+              color: '#ffd8c4',
+              textTransform: 'uppercase',
+            }}
+          >
+            Nhấn phím hoặc chạm để tự do khám phá
+          </div>
+        </div>
+      )}
+
+      {/* Viewer HUD Overlay (hidden cleanly in YouTube-style Full View, Focus Window Mode, or Photo Mode) */}
+      {!isFullView && !focusWindowOpen && !photoMode && (
         <div
           data-testid="viewer-hud-overlay"
           style={{
@@ -2950,6 +3223,353 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
             }}
           />
         </Suspense>
+      )}
+
+      {/* Wind Chime Sanctuary Interactive Toolbar: Mood Toggle + Hang Wish + Release Lantern + Photo Mode */}
+      {isWindChimeSanctuary && !isFullView && !focusWindowOpen && !photoMode && (
+        <div
+          data-testid="wind-chime-sanctuary-bar"
+          onClick={(e) => e.stopPropagation()}
+          style={{
+            position: 'fixed',
+            top: '5.1rem',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            zIndex: 26,
+            display: 'flex',
+            alignItems: 'center',
+            gap: '0.4rem',
+            flexWrap: 'wrap',
+            justifyContent: 'center',
+            padding: '0.38rem 0.65rem',
+            borderRadius: '999px',
+            background: 'rgba(18, 16, 28, 0.68)',
+            border: '1px solid rgba(255, 206, 178, 0.34)',
+            backdropFilter: 'blur(12px)',
+            boxShadow: '0 8px 26px rgba(0, 0, 0, 0.28)',
+          }}
+        >
+          {(
+            [
+              { id: 'day', label: '☀️ Ngày' },
+              { id: 'sunset', label: '🌇 Hoàng hôn' },
+              { id: 'night', label: '🏮 Đêm đèn lồng' },
+            ] as const
+          ).map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              onClick={() => handleSelectWindChimeMood(m.id)}
+              style={{
+                padding: '0.28rem 0.68rem',
+                borderRadius: '999px',
+                border:
+                  windChimeMood === m.id
+                    ? '1px solid rgba(255, 202, 158, 0.85)'
+                    : '1px solid transparent',
+                background:
+                  windChimeMood === m.id
+                    ? 'linear-gradient(135deg, rgba(244, 152, 108, 0.45), rgba(236, 118, 148, 0.38))'
+                    : 'rgba(255, 255, 255, 0.06)',
+                color: windChimeMood === m.id ? '#fff7ed' : '#e2d7d2',
+                fontSize: '0.74rem',
+                fontWeight: 600,
+                cursor: 'pointer',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {m.label}
+            </button>
+          ))}
+
+          <span style={{ width: '1px', height: '16px', background: 'rgba(255,255,255,0.2)', margin: '0 0.15rem' }} />
+
+          <button
+            type="button"
+            onClick={() => setShowWishModal(true)}
+            style={{
+              padding: '0.28rem 0.72rem',
+              borderRadius: '999px',
+              border: '1px solid rgba(255, 192, 208, 0.48)',
+              background: 'rgba(244, 114, 158, 0.22)',
+              color: '#ffe4ef',
+              fontSize: '0.74rem',
+              fontWeight: 600,
+              cursor: 'pointer',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            🎋 Treo điều ước
+          </button>
+
+          <button
+            type="button"
+            onClick={handleReleasePondLantern}
+            style={{
+              padding: '0.28rem 0.72rem',
+              borderRadius: '999px',
+              border: '1px solid rgba(253, 211, 128, 0.5)',
+              background: 'rgba(245, 158, 11, 0.22)',
+              color: '#fef3c7',
+              fontSize: '0.74rem',
+              fontWeight: 600,
+              cursor: 'pointer',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            🏮 Thả hoa đăng
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setPhotoMode(true)}
+            style={{
+              padding: '0.28rem 0.72rem',
+              borderRadius: '999px',
+              border: '1px solid rgba(186, 230, 253, 0.45)',
+              background: 'rgba(56, 189, 248, 0.18)',
+              color: '#e0f2fe',
+              fontSize: '0.74rem',
+              fontWeight: 600,
+              cursor: 'pointer',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            📸 Chụp ảnh
+          </button>
+        </div>
+      )}
+
+      {/* Tanzaku Wish Modal */}
+      {isWindChimeSanctuary && showWishModal && (
+        <div
+          onClick={() => setShowWishModal(false)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 60,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            background: 'rgba(10, 8, 18, 0.58)',
+            backdropFilter: 'blur(6px)',
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: 'min(92vw, 410px)',
+              padding: '1.35rem 1.45rem',
+              borderRadius: '18px',
+              background: 'linear-gradient(155deg, rgba(34, 22, 34, 0.96), rgba(20, 18, 30, 0.96))',
+              border: '1px solid rgba(255, 200, 182, 0.45)',
+              boxShadow: '0 20px 54px rgba(0, 0, 0, 0.48)',
+              color: '#fff5ec',
+            }}
+          >
+            <div style={{ fontSize: '1.05rem', fontWeight: 700, fontFamily: 'Georgia, serif' }}>
+              🎋 Viết điều ước lên dải Tanzaku
+            </div>
+            <p style={{ margin: '0.4rem 0 0.85rem', fontSize: '0.8rem', color: '#e2cfc8', lineHeight: 1.45 }}>
+              Dải giấy washi phát sáng sẽ được treo lên cành Anh Đào cổ thụ và đung đưa cùng tiếng chuông gió.
+            </p>
+            <input
+              type="text"
+              maxLength={48}
+              value={wishDraft}
+              onChange={(e) => setWishDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') handleHangWishSubmit();
+              }}
+              placeholder="Ví dụ: Bình an, hạnh phúc và thật nhiều nắng ấm..."
+              autoFocus
+              style={{
+                width: '100%',
+                boxSizing: 'border-box',
+                padding: '0.62rem 0.8rem',
+                borderRadius: '10px',
+                border: '1px solid rgba(255, 212, 188, 0.42)',
+                background: 'rgba(255, 255, 255, 0.08)',
+                color: '#fff8f0',
+                fontSize: '0.86rem',
+                outline: 'none',
+              }}
+            />
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.55rem', marginTop: '0.95rem' }}>
+              <button
+                type="button"
+                onClick={() => setShowWishModal(false)}
+                style={{
+                  padding: '0.42rem 0.9rem',
+                  borderRadius: '10px',
+                  border: '1px solid rgba(255,255,255,0.2)',
+                  background: 'transparent',
+                  color: '#d6cbc6',
+                  fontSize: '0.8rem',
+                  cursor: 'pointer',
+                }}
+              >
+                Đóng
+              </button>
+              <button
+                type="button"
+                onClick={handleHangWishSubmit}
+                style={{
+                  padding: '0.42rem 1.05rem',
+                  borderRadius: '10px',
+                  border: '1px solid rgba(255, 198, 214, 0.7)',
+                  background: 'linear-gradient(135deg, #ec6f99, #f59e6b)',
+                  color: '#fff',
+                  fontSize: '0.8rem',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                Treo điều ước
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Photo Mode Overlay (clean HUD-free framing + calligraphy stamp + PNG download) */}
+      {isWindChimeSanctuary && photoMode && (
+        <>
+          {photoStamp && (
+            <div
+              style={{
+                position: 'fixed',
+                left: '2rem',
+                bottom: '2rem',
+                zIndex: 45,
+                pointerEvents: 'none',
+                padding: '0.55rem 1.1rem',
+                borderRadius: '10px',
+                background: 'rgba(15, 18, 28, 0.42)',
+                border: '1px solid rgba(255, 214, 170, 0.55)',
+                color: '#fff3e2',
+                fontFamily: 'Georgia, serif',
+                fontSize: '1.05rem',
+                letterSpacing: '0.08em',
+              }}
+            >
+              風鈴 · Vườn Chuông Gió
+            </div>
+          )}
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              position: 'fixed',
+              bottom: '1.5rem',
+              left: '50%',
+              transform: 'translateX(-50%)',
+              zIndex: 50,
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.45rem',
+              padding: '0.45rem 0.75rem',
+              borderRadius: '999px',
+              background: 'rgba(16, 16, 26, 0.78)',
+              border: '1px solid rgba(255, 214, 180, 0.4)',
+              backdropFilter: 'blur(12px)',
+            }}
+          >
+            {(
+              [
+                { id: 'none', label: 'Gốc' },
+                { id: 'warm', label: 'Hoàng hôn ấm' },
+                { id: 'film', label: 'Phim Nhật' },
+              ] as const
+            ).map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => setPhotoFilter(f.id)}
+                style={{
+                  padding: '0.3rem 0.65rem',
+                  borderRadius: '999px',
+                  border: photoFilter === f.id ? '1px solid #ffd5b5' : '1px solid transparent',
+                  background: photoFilter === f.id ? 'rgba(255, 180, 140, 0.32)' : 'rgba(255,255,255,0.06)',
+                  color: '#fff5ec',
+                  fontSize: '0.75rem',
+                  cursor: 'pointer',
+                }}
+              >
+                {f.label}
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={() => setPhotoStamp((s) => !s)}
+              style={{
+                padding: '0.3rem 0.65rem',
+                borderRadius: '999px',
+                border: photoStamp ? '1px solid #ffd5b5' : '1px solid rgba(255,255,255,0.18)',
+                background: photoStamp ? 'rgba(255, 214, 170, 0.25)' : 'transparent',
+                color: '#fff5ec',
+                fontSize: '0.75rem',
+                cursor: 'pointer',
+              }}
+            >
+              Ấn triện
+            </button>
+            <button
+              type="button"
+              onClick={handleCaptureSanctuaryPhoto}
+              style={{
+                padding: '0.34rem 0.9rem',
+                borderRadius: '999px',
+                border: '1px solid rgba(255, 214, 170, 0.8)',
+                background: 'linear-gradient(135deg, #f59e6b, #ec6f99)',
+                color: '#fff',
+                fontSize: '0.76rem',
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              📸 Lưu ảnh PNG
+            </button>
+            <button
+              type="button"
+              onClick={() => setPhotoMode(false)}
+              style={{
+                padding: '0.3rem 0.7rem',
+                borderRadius: '999px',
+                border: '1px solid rgba(255,255,255,0.22)',
+                background: 'transparent',
+                color: '#e2d7d2',
+                fontSize: '0.75rem',
+                cursor: 'pointer',
+              }}
+            >
+              Thoát
+            </button>
+          </div>
+        </>
+      )}
+
+      {/* Wind Chime Sanctuary Poetic Toast */}
+      {windChimeToast && (
+        <div
+          style={{
+            position: 'fixed',
+            bottom: photoMode ? '5.2rem' : '5.5rem',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            zIndex: 55,
+            pointerEvents: 'none',
+            padding: '0.5rem 1.05rem',
+            borderRadius: '999px',
+            background: 'rgba(24, 18, 30, 0.82)',
+            border: '1px solid rgba(255, 206, 178, 0.48)',
+            color: '#fff4e6',
+            fontSize: '0.8rem',
+            fontWeight: 600,
+            backdropFilter: 'blur(8px)',
+          }}
+        >
+          {windChimeToast}
+        </div>
       )}
 
       {/* Auth Modal */}

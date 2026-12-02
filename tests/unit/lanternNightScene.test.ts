@@ -273,6 +273,11 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     const southGateTowers = threeScene.getObjectByName('SouthGateSideLanternTowers');
     const upperHaloSilk = threeScene.getObjectByName('UpperHaloGoldenSilkLanterns') as THREE.InstancedMesh;
     const upperHaloSilkRefl = threeScene.getObjectByName('UpperHaloGoldenSilkLanternRefls') as THREE.InstancedMesh;
+    const southGoldenSanctuary = threeScene.getObjectByName('GrandSouthLotusSanctuaryPavilion');
+    const southMandala = threeScene.getObjectByName('SouthSanctuaryLotusMandala') as THREE.InstancedMesh;
+    const southMandalaRefl = threeScene.getObjectByName('SouthSanctuaryLotusMandalaRefls') as THREE.InstancedMesh;
+    const southCelestialRiver = threeScene.getObjectByName('MilestoneCelestialSouthRiver') as THREE.InstancedMesh;
+    const southCelestialRiverRefl = threeScene.getObjectByName('MilestoneCelestialSouthRiverRefls') as THREE.InstancedMesh;
 
     expect(skyLanterns?.count).toBe(420);
     expect(skyRefl?.count).toBe(420);
@@ -427,6 +432,11 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     expect(southGateTowers).toBeDefined();
     expect(upperHaloSilk?.count).toBe(64);
     expect(upperHaloSilkRefl?.count).toBe(64);
+    expect(southGoldenSanctuary).toBeDefined();
+    expect(southMandala?.count).toBe(40);
+    expect(southMandalaRefl?.count).toBe(40);
+    expect(southCelestialRiver?.count).toBe(80);
+    expect(southCelestialRiverRefl?.count).toBe(80);
     expect(spiralLanterns?.count).toBe(60);
     expect(spiralRefl?.count).toBe(60);
     expect(lanternAuras?.count).toBe(80);
@@ -536,7 +546,7 @@ describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {
     expect(spawn.position.y).toBeCloseTo(getLanternNightHeight(0, 22) + 1.65, 2);
 
     const pois = scene.getPointsOfInterest();
-    expect(pois.length).toBeGreaterThanOrEqual(17);
+    expect(pois.length).toBeGreaterThanOrEqual(18);
     for (const poi of pois) {
       expect(Number.isFinite(poi.position.x)).toBe(true);
       expect(Number.isFinite(poi.position.y)).toBe(true);

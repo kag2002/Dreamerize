@@ -1264,25 +1264,33 @@ export function createForestWaterMaterial(customUniforms?: Partial<{
         boulderFoam = max(boulderFoam, islCollar * islChurn * 0.65);
 
         float foamNoise = wFbm(xz * 2.6 + vec2(0.0, -uTime * 1.25));
-        float plungeDist = smoothstep(-116.0, -136.0, vWorldPos.z);
-        float plungeRipples = sin(length(xz - vec2(sin(-137.5 * 0.055) * 8.0, -137.5)) * 2.6 - uTime * 3.8) * 0.5 + 0.5;
-        float plungeFoam = plungeDist * (0.55 + 0.45 * plungeRipples);
+        float foamNoise2 = wNoise(xz * 6.2 - vec2(uTime * 0.4, uTime * 2.1));
+        vec2 plungeOrigin = vec2(sin(-137.5 * 0.055) * 8.0, -135.2);
+        vec2 dpPlunge = xz - plungeOrigin;
+        float plungeR2 = dot(vec2(dpPlunge.x * 1.15, dpPlunge.y * 0.85), vec2(dpPlunge.x * 1.15, dpPlunge.y * 0.85));
+        float plungeZone = exp(-plungeR2 / 18.0) * smoothstep(0.58, 0.28, bankFactor);
+        float plungeEddy = smoothstep(0.46, 0.84, foamNoise * 0.58 + foamNoise2 * 0.42);
+        float plungeFoam = plungeZone * (0.28 + 0.72 * plungeEddy);
         float shoreWisp = smoothstep(0.68, 0.86, bankFactor) * (1.0 - smoothstep(0.86, 0.98, bankFactor)) * smoothstep(0.56, 0.84, foamNoise) * 0.36;
         float midRiffle = smoothstep(0.78, 0.94, hC * 0.55 + foamNoise * 0.45) * (1.0 - smoothstep(0.38, 0.74, bankFactor)) * 0.28;
         float foam = clamp(
           max(max(boulderFoam, shoreWisp), plungeFoam * 0.72 + midRiffle),
           0.0,
-          0.85
+          0.84
         );
-        col = mix(col, vec3(0.78, 0.88, 0.90), foam * 0.62);
+        col = mix(col, vec3(0.90, 0.96, 0.98), foam * 0.72);
 
-        // Pinpoint golden morning sun glints (eliminates broad white oval/crescent specular blobs)
+        // Pinpoint golden morning sun glints (smooth high-exponent Fresnel sparkle, zero blocky noise tiles)
         vec3 H = normalize(L + V);
-        float sunSpec = pow(max(dot(N, H), 0.0), 320.0) * 1.15;
-        float glintMask = smoothstep(0.86, 0.97, wNoise(xz * 5.4 + vec2(uTime * 0.55, -uTime * 0.95))) * nearAtten;
-        col += vec3(1.12, 0.94, 0.68) * (sunSpec + glintMask * 0.22) * (1.0 - foam * 0.7);
+        float sunSpec = pow(max(dot(N, H), 0.0), 420.0) * 1.25;
+        float glintFbm = wFbm(xz * 3.8 + vec2(uTime * 0.45, -uTime * 0.85));
+        float glintMask = smoothstep(0.68, 0.86, glintFbm) * pow(max(dot(N, H), 0.0), 36.0) * nearAtten;
+        col += vec3(1.12, 0.94, 0.68) * (sunSpec + glintMask * 0.55) * (1.0 - foam * 0.7);
 
-        float alpha = (0.86 + foam * 0.12) * (1.0 - smoothstep(0.62, 0.94, bankFactor));
+        float bankEdgeNoise = (foamNoise - 0.5) * 0.14;
+        float shoreAlpha = 1.0 - smoothstep(0.40, 0.64, bankFactor + bankEdgeNoise);
+        float northFade = smoothstep(-136.6, -133.2, vWorldPos.z + (foamNoise - 0.5) * 1.8);
+        float alpha = (0.86 + foam * 0.12) * shoreAlpha * northFade;
         if (alpha < 0.01) discard;
 
         gl_FragColor = vec4(col, alpha);
@@ -2592,29 +2600,32 @@ export function applyWaterfallCliffStrataShader(
         vec3 cw = vCliffWorldPos;
         vec3 cN = normalize(vCliffWorldNormal);
 
-        // Multi-octave organic craggy granite fractures & irregular gneiss veins (ZERO repetitive horizontal corrugated bands!)
-        float cragMacro = cfTriRidged(cw, cN, 0.075);
-        float cragMid = cfTriRidged(cw + vec3(5.3, -2.7, 3.1), cN, 0.19);
-        float triCrag = cfTriFbm(cw, cN, 0.16);
-        float triGrain = cfTriFbm(cw, cN, 0.62);
-        float crackMask = smoothstep(0.66, 0.94, cragMacro * 0.58 + cragMid * 0.42);
-        vec3 slateShade = mix(vec3(0.24, 0.27, 0.30), vec3(0.64, 0.60, 0.54), triCrag * 0.66 + triGrain * 0.34);
-        diffuseColor.rgb = diffuseColor.rgb * slateShade * (1.0 - crackMask * 0.42);
+        // 100% world-space triplanar alpine granite fractures & mineral grain (eliminates UV corrugated horizontal stripes)
+        float cragMacro = cfTriRidged(cw, cN, 0.085);
+        float cragMid = cfTriRidged(cw + vec3(5.3, -2.7, 3.1), cN, 0.21);
+        float triCrag = cfTriFbm(cw, cN, 0.18);
+        float triGrain = cfTriFbm(cw, cN, 0.72);
+        float triFine = cfTriFbm(cw + vec3(11.1, 4.7, -8.3), cN, 1.85);
+        float crackMask = smoothstep(0.62, 0.92, cragMacro * 0.56 + cragMid * 0.44);
+        vec3 baseTexSubtle = mix(vec3(0.46), diffuseColor.rgb, 0.14);
+        vec3 slateShade = mix(vec3(0.20, 0.23, 0.26), vec3(0.56, 0.54, 0.49), triCrag * 0.55 + triGrain * 0.28 + triFine * 0.17);
+        diffuseColor.rgb = baseTexSubtle * slateShade * 1.65 * (1.0 - crackMask * 0.52);
 
-        // Wet dark obsidian-slate vertical seepage streaks flanking the waterfall chute & splash shelves
+        // Wet dark obsidian-slate vertical seepage streaks inside & flanking the waterfall chute
         float dxWf = abs(cw.x - uWfCenter.x);
         float dzWf = abs(cw.z - uWfCenter.y);
-        float flankBand = (1.0 - smoothstep(uWfCenter.z * 0.55, uWfCenter.z * 3.1, dxWf)) * smoothstep(28.0, 1.5, dzWf);
+        float inChuteWet = (1.0 - smoothstep(uWfCenter.z * 0.65, uWfCenter.z * 1.45, dxWf)) * smoothstep(26.0, 2.0, dzWf);
+        float flankBand = (1.0 - smoothstep(uWfCenter.z * 0.55, uWfCenter.z * 2.8, dxWf)) * smoothstep(28.0, 1.5, dzWf);
         float streakField = cfFbm2(vec2(cw.x * 0.95, cw.y * 0.09)) * 0.65 + cfNoise2(vec2(cw.x * 2.4, cw.y * 0.18)) * 0.35;
         float seepageStreak = smoothstep(0.32, 0.66, streakField) * flankBand * smoothstep(48.0, 14.0, cw.y);
-        float lowerSplash = (1.0 - smoothstep(0.0, 12.0, dxWf - uWfCenter.z * 0.5)) * smoothstep(27.0, 17.5, cw.y) * smoothstep(24.0, 1.5, dzWf);
-        float cliffWetness = clamp(max(seepageStreak, lowerSplash * 0.94), 0.0, 1.0);
-        diffuseColor.rgb *= mix(1.0, 0.28, cliffWetness);
+        float lowerSplash = (1.0 - smoothstep(0.0, 10.5, dxWf - uWfCenter.z * 0.4)) * smoothstep(24.0, 15.0, cw.y) * smoothstep(22.0, 1.5, dzWf);
+        float cliffWetness = clamp(max(inChuteWet * 0.92, max(seepageStreak, lowerSplash * 0.92)), 0.0, 1.0);
+        diffuseColor.rgb *= mix(1.0, 0.26, cliffWetness);
 
         // Lush upward-facing shelf moss clinging to horizontal granite ledges (suppressed inside waterfall core)
-        float coreClear = smoothstep(uWfCenter.z * 0.70, uWfCenter.z * 1.45, dxWf);
+        float coreClear = smoothstep(uWfCenter.z * 0.85, uWfCenter.z * 1.65, dxWf);
         float shelfUp = smoothstep(0.26, 0.70, cN.y + (cfNoise2(cw.xz * 0.42) - 0.5) * 0.28);
-        float ledgeMossMask = clamp(shelfUp * smoothstep(0.34, 0.72, cfFbm2(cw.xz * 0.32)) * (0.40 + 0.60 * coreClear), 0.0, 0.88);
+        float ledgeMossMask = clamp(shelfUp * smoothstep(0.34, 0.72, cfFbm2(cw.xz * 0.32)) * (0.20 + 0.80 * coreClear), 0.0, 0.88);
         vec3 shelfMossCol = mix(vec3(0.020, 0.072, 0.018), vec3(0.052, 0.122, 0.028), cfNoise2(cw.xz * 1.4));
         diffuseColor.rgb = mix(diffuseColor.rgb, shelfMossCol, ledgeMossMask);`
       )
@@ -2624,11 +2635,11 @@ export function applyWaterfallCliffStrataShader(
         vec3 nCw = vCliffWorldPos;
         vec3 nCn = normalize(vCliffWorldNormal);
         float nEps = 0.22;
-        float nC0 = cfTriRidged(nCw, nCn, 0.24) * 0.58 + cfTriFbm(nCw, nCn, 0.62) * 0.42;
-        float nCx = cfTriRidged(nCw + vec3(nEps, 0.0, 0.0), nCn, 0.24) * 0.58 + cfTriFbm(nCw + vec3(nEps, 0.0, 0.0), nCn, 0.62) * 0.42;
-        float nCy = cfTriRidged(nCw + vec3(0.0, nEps, 0.0), nCn, 0.24) * 0.58 + cfTriFbm(nCw + vec3(0.0, nEps, 0.0), nCn, 0.62) * 0.42;
-        float nCz = cfTriRidged(nCw + vec3(0.0, 0.0, nEps), nCn, 0.24) * 0.58 + cfTriFbm(nCw + vec3(0.0, 0.0, nEps), nCn, 0.62) * 0.42;
-        vec3 triRockGrad = vec3(nC0 - nCx, nC0 - nCy, nC0 - nCz) * 2.15;
+        float nC0 = cfTriRidged(nCw, nCn, 0.22) * 0.62 + cfTriFbm(nCw, nCn, 0.55) * 0.38;
+        float nCx = cfTriRidged(nCw + vec3(nEps, 0.0, 0.0), nCn, 0.22) * 0.62 + cfTriFbm(nCw + vec3(nEps, 0.0, 0.0), nCn, 0.55) * 0.38;
+        float nCy = cfTriRidged(nCw + vec3(0.0, nEps, 0.0), nCn, 0.22) * 0.62 + cfTriFbm(nCw + vec3(0.0, nEps, 0.0), nCn, 0.55) * 0.38;
+        float nCz = cfTriRidged(nCw + vec3(0.0, 0.0, nEps), nCn, 0.22) * 0.62 + cfTriFbm(nCw + vec3(0.0, 0.0, nEps), nCn, 0.55) * 0.38;
+        vec3 triRockGrad = vec3(nC0 - nCx, nC0 - nCy, nC0 - nCz) * 2.0;
         normal = normalize(normal + (viewMatrix * vec4(triRockGrad, 0.0)).xyz);`
       )
       .replace(
@@ -2636,11 +2647,12 @@ export function applyWaterfallCliffStrataShader(
         `#include <roughnessmap_fragment>
         float rDxWf = abs(vCliffWorldPos.x - uWfCenter.x);
         float rDzWf = abs(vCliffWorldPos.z - uWfCenter.y);
+        float rChute = (1.0 - smoothstep(uWfCenter.z * 0.65, uWfCenter.z * 1.45, rDxWf)) * smoothstep(26.0, 2.0, rDzWf);
         float rFlank = (1.0 - smoothstep(uWfCenter.z * 0.85, uWfCenter.z * 2.65, rDxWf)) * smoothstep(26.0, 2.0, rDzWf);
-        float rStreak = smoothstep(0.42, 0.72, cfFbm2(vec2(vCliffWorldPos.x * 1.15, vCliffWorldPos.y * 0.09))) * rFlank;
-        float rSplash = (1.0 - smoothstep(0.0, 9.0, rDxWf - uWfCenter.z * 0.6)) * smoothstep(26.0, 17.5, vCliffWorldPos.y) * smoothstep(20.0, 2.0, rDzWf);
-        float rWet = clamp(max(rStreak, rSplash * 0.85), 0.0, 1.0);
-        roughnessFactor = mix(roughnessFactor, 0.16, rWet);`
+        float rStreak = smoothstep(0.40, 0.70, cfFbm2(vec2(vCliffWorldPos.x * 1.15, vCliffWorldPos.y * 0.09))) * rFlank;
+        float rSplash = (1.0 - smoothstep(0.0, 9.0, rDxWf - uWfCenter.z * 0.5)) * smoothstep(24.0, 15.0, vCliffWorldPos.y) * smoothstep(20.0, 2.0, rDzWf);
+        float rWet = clamp(max(rChute * 0.95, max(rStreak, rSplash * 0.85)), 0.0, 1.0);
+        roughnessFactor = mix(roughnessFactor, 0.14, rWet);`
       );
   };
 }
@@ -2663,11 +2675,13 @@ export function createWaterfallMaterial(customUniforms?: Partial<{
       #include <fog_pars_vertex>
       varying vec2 vUv;
       varying vec3 vWorldPos;
+      varying vec3 vWorldNormal;
 
       void main() {
         vUv = uv;
         vec4 worldPos = modelMatrix * vec4(position, 1.0);
         vWorldPos = worldPos.xyz;
+        vWorldNormal = normalize((modelMatrix * vec4(normal, 0.0)).xyz);
         vec4 mvPosition = viewMatrix * worldPos;
         gl_Position = projectionMatrix * mvPosition;
         #include <fog_vertex>
@@ -2682,6 +2696,7 @@ export function createWaterfallMaterial(customUniforms?: Partial<{
 
       varying vec2 vUv;
       varying vec3 vWorldPos;
+      varying vec3 vWorldNormal;
 
       float wfHash(vec2 p) {
         p = fract(p * vec2(127.1, 311.7));
@@ -2700,57 +2715,80 @@ export function createWaterfallMaterial(customUniforms?: Partial<{
         );
       }
 
+      float wfCascadeField(vec2 uvShifted, float tShift) {
+        vec2 flow1 = vec2(uvShifted.x * 11.0, uvShifted.y * 3.4 + tShift * 2.2);
+        vec2 flow2 = vec2(uvShifted.x * 23.0 + 3.1, uvShifted.y * 6.2 + tShift * 3.4);
+        vec2 flow3 = vec2(uvShifted.x * 44.0 - 1.7, uvShifted.y * 10.8 + tShift * 4.7);
+        return wfNoise(flow1) * 0.45 + wfNoise(flow2) * 0.34 + wfNoise(flow3) * 0.21;
+      }
+
       void main() {
-        float speedBoost = 1.0 + uBassEnergy * 0.28 + uLayerMode * 0.25;
-        float braidWave = sin(vUv.y * 8.5 + vUv.x * 5.2 + uLayerMode * 1.4) * 0.06;
+        float speedBoost = 1.0 + uBassEnergy * 0.28 + uLayerMode * 0.24;
+        float tShift = uTime * speedBoost;
+        float braidWave = sin(vUv.y * 7.5 + vUv.x * 6.0 + uLayerMode * 1.4) * 0.032;
         float xShifted = vUv.x + braidWave;
 
-        vec2 flow1 = vec2(xShifted * 13.0, vUv.y * 3.8 + uTime * 2.15 * speedBoost);
-        vec2 flow2 = vec2(xShifted * 26.0 + 3.1, vUv.y * 6.5 + uTime * 3.25 * speedBoost);
-        vec2 flowFine = vec2(xShifted * 46.0 - 1.7, vUv.y * 11.2 + uTime * 4.45 * speedBoost);
-        float streak1 = wfNoise(flow1);
-        float streak2 = wfNoise(flow2);
-        float streak3 = wfNoise(flowFine);
-        float cascade = streak1 * 0.44 + streak2 * 0.34 + streak3 * 0.22;
+        float cascade = wfCascadeField(vec2(xShifted, vUv.y), tShift);
+        float fineStreak = wfNoise(vec2(xShifted * 52.0 - 2.1, vUv.y * 13.0 + tShift * 5.2));
 
-        // Multi-tiered rocky cascade shelves breaking the water curtain into foaming leaps
-        float shelf1 = exp(-pow((vUv.y - 0.78) * 13.5, 2.0));
-        float shelf2 = exp(-pow((vUv.y - 0.52) * 11.5, 2.0));
-        float shelf3 = exp(-pow((vUv.y - 0.26) * 10.5, 2.0));
-        float shelfBurst = (shelf1 + shelf2 + shelf3) * (0.55 + 0.45 * streak2);
+        // Analytical water-streak normal perturbation for crisp sunlight & sky reflections
+        float eps = 0.012;
+        float cX = wfCascadeField(vec2(xShifted + eps, vUv.y), tShift);
+        float cY = wfCascadeField(vec2(xShifted, vUv.y + eps), tShift);
+        vec3 baseN = normalize(vWorldNormal);
+        vec3 waterN = normalize(baseN + vec3((cascade - cX) * 5.5, (cascade - cY) * 2.6, 0.25));
+        vec3 V = normalize(cameraPosition - vWorldPos);
+        vec3 L = normalize(uSunDirection);
+        float NdotL = clamp(dot(waterN, L), 0.0, 1.0);
+        float fresnel = pow(1.0 - max(dot(waterN, V), 0.0), 3.4);
 
-        // Exposed rock-outcrop notches splitting the fall into twin/triple braided plumes
-        float rockSplit1 = exp(-pow((xShifted - 0.36) * 10.5, 2.0)) * exp(-pow((vUv.y - 0.62) * 7.5, 2.0));
-        float rockSplit2 = exp(-pow((xShifted - 0.66) * 11.5, 2.0)) * exp(-pow((vUv.y - 0.38) * 7.0, 2.0));
-        float rockHole = clamp((rockSplit1 + rockSplit2) * 1.15, 0.0, 0.92);
+        // Two natural rock-ledge splash bursts matching the stepped cliff spillway (vUv.y ~ 0.64 and ~ 0.30)
+        float shelf1 = exp(-pow((vUv.y - 0.64) * 12.0, 2.0));
+        float shelf2 = exp(-pow((vUv.y - 0.30) * 11.0, 2.0));
+        float shelfBurst = (shelf1 + shelf2) * (0.48 + 0.52 * fineStreak);
 
-        // Feathered organic edge silhouette so waterfall borders are lacy braided water/mist ribbons, never a solid opaque white cone
-        float edgeJitter = (streak1 - 0.5) * 0.34 + (streak2 - 0.5) * 0.16 + (streak3 - 0.5) * 0.09;
+        // Braided water cores separated by dark rock glints (2 distinct braided channels)
+        float braid1 = exp(-pow((xShifted - 0.34) * 5.2, 2.0));
+        float braid2 = exp(-pow((xShifted - 0.64) * 5.2, 2.0));
+        float braidDensity = clamp(0.44 + (braid1 + braid2) * 0.66, 0.38, 1.15);
+
+        // Organic feathered edges (fully dissolved well before vUv.x = 0 or 1 so zero straight plane cuts show)
+        float edgeJitter = (cascade - 0.5) * 0.30 + (fineStreak - 0.5) * 0.12;
         float edgeDist = abs(vUv.x - 0.5) * 2.0 + edgeJitter;
-        float edgeFade = 1.0 - smoothstep(0.24, 0.88, edgeDist);
-        float topFade = smoothstep(1.0, 0.82 + 0.05 * streak1, vUv.y);
-        float bottomFade = smoothstep(0.0, 0.18 + 0.07 * streak2, vUv.y);
-        float crestFoam = smoothstep(0.74, 0.96, vUv.y);
-        float plungeSplash = 1.0 - smoothstep(0.0, 0.36, vUv.y);
+        float edgeFade = 1.0 - smoothstep(0.32, 0.86, edgeDist);
+        float topFade = smoothstep(1.0, 0.88 + 0.06 * cascade, vUv.y);
+        float bottomFade = smoothstep(0.0, 0.11 + 0.05 * fineStreak, vUv.y);
+        float crestFoam = smoothstep(0.84, 0.98, vUv.y);
+        float plungeSplash = 1.0 - smoothstep(0.0, 0.16, vUv.y);
 
-        vec3 aquaCore = vec3(0.09, 0.28, 0.36);
-        vec3 whiteFoam = vec3(0.90, 0.95, 0.97);
-        float foamMask = smoothstep(0.28 - uLayerMode * 0.08, 0.78, cascade + crestFoam * 0.36 + plungeSplash * 0.56 + shelfBurst * 0.58);
-        vec3 col = mix(aquaCore, whiteFoam, foamMask);
+        // Deep glacier-teal water core contrasting against bright sunlit aerated whitewater foam
+        vec3 tealShadow = vec3(0.03, 0.20, 0.27);
+        vec3 tealLit = vec3(0.11, 0.42, 0.49);
+        vec3 skyWater = mix(tealShadow, tealLit, 0.30 + 0.70 * NdotL);
+        skyWater += vec3(0.32, 0.52, 0.64) * fresnel * 0.52;
 
-        // Golden-hour sun rim & droplet sparkles
-        float sunRim = clamp(dot(normalize(cameraPosition - vWorldPos), -normalize(uSunDirection)) * 0.5 + 0.5, 0.0, 1.0);
-        float sparkle = pow(streak3, 3.8) * (0.85 + 0.40 * sunRim);
-        col += vec3(1.16, 1.00, 0.74) * sparkle;
+        vec3 foamShadow = vec3(0.58, 0.72, 0.78);
+        vec3 foamLit = vec3(0.95, 0.99, 1.00);
+        vec3 whiteFoam = mix(foamShadow, foamLit, 0.40 + 0.60 * NdotL);
 
-        float ribbonGap = mix(0.24, 1.0, smoothstep(0.28, 0.76, cascade));
-        float layerOpacity = uLayerMode > 0.5 ? 0.38 : 0.72;
+        float foamDriver = cascade * braidDensity + crestFoam * 0.42 + plungeSplash * 0.54 + shelfBurst * 0.58;
+        float foamMask = smoothstep(0.52 - uLayerMode * 0.05, 0.90, foamDriver);
+        vec3 col = mix(skyWater, whiteFoam, foamMask);
+
+        float sunRim = clamp(dot(V, -L) * 0.5 + 0.5, 0.0, 1.0);
+        float sparkle = pow(fineStreak, 4.4) * (0.55 + 0.65 * NdotL + 0.35 * sunRim);
+        col += vec3(1.10, 0.96, 0.76) * sparkle * 0.72;
+
+        float ribbonGap = mix(0.22, 1.0, smoothstep(0.28, 0.78, cascade * braidDensity + shelfBurst * 0.4));
+        float veilFocus = uLayerMode > 0.5
+          ? clamp(0.32 + shelfBurst * 0.72 + plungeSplash * 0.85, 0.22, 1.0) * 0.26
+          : 0.90;
         float alpha = clamp(
-          (0.32 + 0.54 * foamMask) * edgeFade * ribbonGap * (0.14 + 0.86 * topFade) * bottomFade * (1.0 - rockHole * 0.88) * layerOpacity,
+          (0.30 + 0.62 * foamMask) * edgeFade * ribbonGap * (0.28 + 0.72 * topFade) * bottomFade * veilFocus,
           0.0,
-          0.76
+          uLayerMode > 0.5 ? 0.28 : 0.84
         );
-        if (alpha < 0.02) discard;
+        if (alpha < 0.015) discard;
 
         gl_FragColor = vec4(col, alpha);
         #include <fog_fragment>
@@ -2777,7 +2815,7 @@ export function createWaterfallPlungeFoamMaterial(customUniforms?: Partial<{
       uMistColor: {
         value: customUniforms?.mistColor instanceof THREE.Color
           ? customUniforms.mistColor
-          : new THREE.Color(customUniforms?.mistColor ?? '#f2f7f4')
+          : new THREE.Color(customUniforms?.mistColor ?? '#eef6f8')
       }
     }
   ]);
@@ -2825,27 +2863,34 @@ export function createWaterfallPlungeFoamMaterial(customUniforms?: Partial<{
       void main() {
         vec2 centered = (vUv - 0.5) * 2.0;
         float r = length(centered);
-        if (r > 1.0) discard;
+        if (r > 0.98) discard;
 
         float angle = atan(centered.y, centered.x);
         float churnSpeed = 1.0 + uBassEnergy * 0.35;
-        float ring1 = sin(r * 18.0 - uTime * 4.5 * churnSpeed + pfNoise(centered * 3.5) * 2.4) * 0.5 + 0.5;
-        float ring2 = sin(r * 28.0 - uTime * 6.0 * churnSpeed - pfNoise(centered * 6.0) * 1.9) * 0.5 + 0.5;
-        float churn = pfNoise(vec2(r * 8.0 - uTime * 1.8 * churnSpeed, angle * 4.0 + uTime * 0.8)) * 0.55
-                    + pfNoise(vUv * 16.0 - vec2(0.0, uTime * 2.4 * churnSpeed)) * 0.45;
-        float froth = smoothstep(0.34, 0.82, churn + ring2 * 0.28);
-        float radialMask = (1.0 - smoothstep(0.24, 0.98, r)) * smoothstep(0.02, 0.14, r);
-        float coreFoam = exp(-r * r * 4.2);
-        float alpha = clamp((coreFoam * 0.84 + radialMask * (0.40 * ring1 + 0.65 * froth) * 0.78), 0.0, 0.94);
-        if (alpha < 0.01) discard;
+        vec2 radialUv = vec2(cos(angle) * 2.2, sin(angle) * 2.2) * (0.4 + r * 1.4);
+        float radialFlow = pfNoise(radialUv * 2.4 - vec2(cos(angle), sin(angle)) * uTime * 1.35 * churnSpeed) * 0.50
+                         + pfNoise(vUv * 7.5 + vec2(0.0, -uTime * 1.65 * churnSpeed)) * 0.32
+                         + pfNoise(vUv * 15.0 + vec2(sin(angle), -uTime * 2.6 * churnSpeed)) * 0.18;
 
-        vec3 col = mix(vec3(0.76, 0.90, 0.94), uMistColor, smoothstep(0.22, 0.80, froth + coreFoam * 0.48));
+        // Concentric outward boiling splash concentrated right under the cascade impact (no Dalmatian polka-dots)
+        float rWarped = r + (radialFlow - 0.5) * 0.28;
+        float outerFeather = 1.0 - smoothstep(0.22, 0.72, rWarped);
+        float coreFoam = exp(-rWarped * rWarped * 7.5);
+        float foamDensity = clamp(coreFoam * 0.90 + outerFeather * smoothstep(0.38, 0.80, radialFlow) * 0.45, 0.0, 0.95);
+        float alpha = clamp(foamDensity * outerFeather, 0.0, 0.84);
+        if (alpha < 0.015) discard;
+
+        vec3 aeratedAqua = vec3(0.08, 0.36, 0.44);
+        vec3 col = mix(aeratedAqua, uMistColor, smoothstep(0.24, 0.76, coreFoam + radialFlow * 0.36));
         gl_FragColor = vec4(col, alpha);
         #include <fog_fragment>
       }
     `,
     transparent: true,
     depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
     side: THREE.DoubleSide,
     fog: true
   });
@@ -2865,7 +2910,7 @@ export function createWaterfallMistParticlesMaterial(customUniforms?: Partial<{
       uMistColor: {
         value: customUniforms?.mistColor instanceof THREE.Color
           ? customUniforms.mistColor
-          : new THREE.Color(customUniforms?.mistColor ?? '#d6eaf0')
+          : new THREE.Color(customUniforms?.mistColor ?? '#e2f1f5')
       }
     }
   ]);
@@ -2878,22 +2923,26 @@ export function createWaterfallMistParticlesMaterial(customUniforms?: Partial<{
       uniform float uBassEnergy;
       attribute vec4 aParticleData;
       varying float vAlpha;
+      varying float vSeed;
 
       void main() {
+        vSeed = aParticleData.x;
         float life = fract(aParticleData.x + uTime * aParticleData.y * (1.0 + uBassEnergy * 0.25));
         vec3 p = position;
-        p.x += aParticleData.z * life + sin(uTime * 0.9 + aParticleData.x * 12.0) * 0.65 * life;
-        p.y += life * 10.5;
-        p.z += aParticleData.w * life + cos(uTime * 0.7 + aParticleData.x * 9.0) * 0.45 * life;
+        p.x += aParticleData.z * life + sin(uTime * 0.85 + aParticleData.x * 12.0) * 0.35 * life;
+        p.y += life * 6.8;
+        p.z += aParticleData.w * life + cos(uTime * 0.7 + aParticleData.x * 9.0) * 0.30 * life;
 
         vec4 mvPosition = modelViewMatrix * vec4(p, 1.0);
         gl_Position = projectionMatrix * mvPosition;
-        float sizeScale = (18.0 + life * 44.0) * (1.0 + uBassEnergy * 0.2);
-        gl_PointSize = clamp(sizeScale * 14.0 / max(-mvPosition.z, 2.0), 3.0, 96.0);
+        float sizeScale = (14.0 + life * 32.0) * (1.0 + uBassEnergy * 0.18);
+        float camDist = max(-mvPosition.z, 2.5);
+        gl_PointSize = clamp(sizeScale * 8.5 / camDist, 4.0, 58.0);
 
-        float fadeIn = smoothstep(0.0, 0.20, life);
-        float fadeOut = 1.0 - smoothstep(0.45, 1.0, life);
-        vAlpha = fadeIn * fadeOut * 0.34;
+        float distSoft = smoothstep(2.5, 9.5, camDist);
+        float fadeIn = smoothstep(0.0, 0.22, life);
+        float fadeOut = 1.0 - smoothstep(0.42, 1.0, life);
+        vAlpha = fadeIn * fadeOut * distSoft * 0.22;
         #include <fog_vertex>
       }
     `,
@@ -2901,12 +2950,37 @@ export function createWaterfallMistParticlesMaterial(customUniforms?: Partial<{
       #include <fog_pars_fragment>
       uniform vec3 uMistColor;
       varying float vAlpha;
+      varying float vSeed;
+
+      float mpHash(vec2 p) {
+        p = fract(p * vec2(127.1, 311.7));
+        p += dot(p, p + 19.31);
+        return fract(p.x * p.y);
+      }
+
+      float mpNoise(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        vec2 u = f * f * (3.0 - 2.0 * f);
+        return mix(
+          mix(mpHash(i), mpHash(i + vec2(1.0, 0.0)), u.x),
+          mix(mpHash(i + vec2(0.0, 1.0)), mpHash(i + vec2(1.0, 1.0)), u.x),
+          u.y
+        );
+      }
 
       void main() {
         vec2 d = gl_PointCoord - 0.5;
+        float ang = vSeed * 6.283185;
+        float c = cos(ang);
+        float s = sin(ang);
+        vec2 rd = vec2(d.x * c - d.y * s, d.x * s + d.y * c);
         float r = length(d) * 2.0;
         if (r > 1.0) discard;
-        float soft = pow(1.0 - r, 1.85);
+
+        float wisp = mpNoise(rd * 4.5 + vec2(vSeed * 11.3, vSeed * 5.7)) * 0.65
+                   + mpNoise(rd * 9.2 - vec2(vSeed * 4.1, vSeed * 8.9)) * 0.35;
+        float soft = pow(1.0 - r, 2.2) * smoothstep(0.22, 0.78, wisp);
         float alpha = soft * vAlpha;
         if (alpha < 0.004) discard;
         gl_FragColor = vec4(uMistColor, alpha);

@@ -629,9 +629,9 @@ export class MistyForestScene implements ISpace {
       size: 512,
       seed: 7319,
       renderer,
-      repeatX: 2,
-      repeatY: 2,
-      normalStrength: 3.6
+      repeatX: 1,
+      repeatY: 1,
+      normalStrength: 1.45
     });
     this.pbrSets.push(pineBark, oakBark, timberBeam, stoneMasonry, riverGranite, graniteCliff);
 
@@ -1210,10 +1210,6 @@ export class MistyForestScene implements ISpace {
       streamBoulders,
       riverIsland: new THREE.Vector4(isl.x, isl.z, isl.rx, isl.rz)
     });
-    this.waterMaterial.fragmentShader = this.waterMaterial.fragmentShader
-      .replace('smoothstep(-74.0, -94.0, vWorldPos.z)', 'smoothstep(-116.0, -136.0, vWorldPos.z)')
-      .replace('sin(-95.0 * 0.055) * 8.0, -95.0', 'sin(-137.5 * 0.055) * 8.0, -137.5');
-    this.waterMaterial.needsUpdate = true;
     const waterMesh = new THREE.Mesh(waterGeo, this.waterMaterial);
     waterMesh.name = 'MountainStream';
     this.scene.add(waterMesh);
@@ -1225,10 +1221,26 @@ export class MistyForestScene implements ISpace {
 
     const wfX = getStreamCenterX(-137.5);
     const wfZ = -138.5;
+    const cliffBaseY = 27.5;
+    const cliffBaseZ = wfZ - 1.4;
+    const poolY = this.getStreamWaterY(wfZ + 4.5);
+
+    const smoothBlend = (e0: number, e1: number, x: number): number => {
+      const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)));
+      return t * t * (3 - 2 * t);
+    };
+
+    // Unified stepped spillway Z profile (cliff-local Z): recessed crest -> 2 cascade ledges -> plunge wall
+    const evalSpillwayProfileZ = (worldY: number): number => {
+      const s1 = smoothBlend(47.8, 35.5, worldY);
+      const s2 = smoothBlend(34.2, 25.0, worldY);
+      const s3 = smoothBlend(24.0, poolY, worldY);
+      return -3.2 + s1 * 2.4 + s2 * 2.1 + s3 * 1.9;
+    };
 
     const cliffParts: THREE.BufferGeometry[] = [];
 
-    // 1. High-subdivision sculpted organic granite canyon amphitheater massif (tapered wings blending into valley ridge)
+    // 1. High-subdivision sculpted organic granite canyon amphitheater massif (U-chute matched to spillway profile)
     const cliffGeo = new THREE.PlaneGeometry(108, 48, 168, 84);
     const cPos = cliffGeo.attributes.position;
     const cUv = cliffGeo.attributes.uv;
@@ -1240,60 +1252,51 @@ export class MistyForestScene implements ISpace {
 
       // Natural twin-peak asymmetrical cliff skyline curving smoothly down into outer pine foothills
       const wingDrop = Math.pow(Math.abs(uNorm), 1.38) * 28.0 + Math.max(0, uNorm) * 2.0;
-      const notch = Math.exp(-Math.pow(vx / 5.4, 2.0)) * 5.2;
-      const upperNotch = Math.exp(-Math.pow((vx + 6.4) / 4.4, 2.0)) * 2.8;
+      const notch = Math.exp(-Math.pow(vx / 4.8, 2.0)) * 7.2;
+      const upperNotch = Math.exp(-Math.pow((vx + 6.4) / 4.4, 2.0)) * 2.4;
       const skyRidged =
         ridgedFbm2D(vx * 0.048 + 4.2, 1.3, 4, 711) * 9.5 +
         fbm2D(vx * 0.13 - 2.1, 0.7, 3, 819) * 3.8;
       const finalY = vy + (skyRidged - wingDrop - notch - upperNotch) * Math.pow(vNorm, 1.15);
+      const worldY = cliffBaseY + finalY;
 
-      // Deeply carved asymmetrical waterfall gorge & flanking amphitheater granite buttresses
-      const inChute = Math.exp(-(vx * vx) / 18.0);
-      const channelIndent = inChute * 5.2;
-      const canyonWalls = Math.exp(-Math.pow((Math.abs(vx) - 13.5) / 8.5, 2.0)) * 6.0 * (1.0 - vNorm * 0.30);
+      // Super-Gaussian U-shaped gorge channel so flanking granite walls never jab across the water stream
+      const inChute = Math.exp(-Math.pow(Math.abs(vx) / 4.6, 3.4));
+      const canyonWalls =
+        Math.exp(-Math.pow((Math.abs(vx) - 13.0) / 7.5, 2.0)) * 7.2 * (1.0 - vNorm * 0.28) * (1.0 - inChute * 0.94);
       const canyonWrap = Math.pow(Math.abs(uNorm), 1.42) * 19.0;
 
-      // Natural organic granite ledges inside the chute
-      const ledge1 = Math.exp(-Math.pow((vy - 6.5) * 0.42, 2.0)) * inChute * 1.95;
-      const ledge2 = Math.exp(-Math.pow((vy - 1.0) * 0.38, 2.0)) * inChute * 2.25;
-      const ledge3 = Math.exp(-Math.pow((vy + 5.2) * 0.36, 2.0)) * inChute * 2.45;
-
-      // Domain-warped multi-octave craggy granite ridges & fractured rock spurs
+      // Domain-warped multi-octave craggy granite ridges & fractured rock spurs (damped inside spillway chute)
       const warpX = (fbm2D(vx * 0.065, vy * 0.065, 3, 503) - 0.5) * 7.5;
       const warpY = (fbm2D(vx * 0.065 + 7.1, vy * 0.065 - 3.4, 3, 577) - 0.5) * 6.2;
       const cragMacro = ridgedFbm2D((vx + warpX) * 0.055, (vy + warpY) * 0.072, 4, 631) * 7.0;
       const cragMid = ridgedFbm2D((vx - warpX * 0.5) * 0.14, (vy + warpY * 0.5) * 0.16, 4, 673) * 3.2;
       const cragDetail = fbm2D((vx + warpX) * 0.24, (vy + warpY) * 0.28, 3, 709) * 2.0;
       const buttressRib = Math.exp(-Math.pow(((vx + warpX * 0.4) % 14.0) / 5.5, 2.0)) * 2.2;
+      const upperLedge = vy > 9.0 ? -2.0 * Math.min(1.0, (vy - 9.0) / 4.0) : 0.0;
 
-      const cragZ =
-        cragMacro +
-        cragMid +
-        cragDetail +
-        buttressRib -
-        channelIndent +
+      const cragZOuter =
+        (cragMacro + cragMid + cragDetail + buttressRib) * (1.0 - inChute * 0.84) +
         canyonWalls +
         canyonWrap +
-        ledge1 +
-        ledge2 +
-        ledge3;
-      const upperLedge = vy > 9.0 ? -2.0 * Math.min(1.0, (vy - 9.0) / 4.0) : 0.0;
-      cPos.setXYZ(i, vx, finalY, cragZ + upperLedge);
-      cUv.setXY(i, vx / 5.5, finalY / 5.5);
+        upperLedge;
+      const spillwayRockZ =
+        evalSpillwayProfileZ(worldY) - 0.72 + (fbm2D(vx * 0.32, worldY * 0.28, 2, 911) - 0.5) * 0.32;
+      const cragZ = cragZOuter * (1.0 - inChute) + spillwayRockZ * inChute;
+
+      cPos.setXYZ(i, vx, finalY, cragZ);
+      cUv.setXY(i, vx / 11.5, finalY / 11.5);
     }
     cliffGeo.computeVertexNormals();
     cliffParts.push(prepareForMerge(cliffGeo));
     cliffGeo.dispose();
 
-    // 2. Grounded angular granite cliff-base buttresses deeply embedded into the gorge & plunge-pool flanks
-    //    (using fractured angular cleavage rather than round boulders so zero spheres stick out)
+    // 2. Outer canyon-foot granite buttresses (well outside the plunge pool so no sharp facet tips enter the basin)
     const shelfSpecs: Array<{ x: number; y: number; z: number; rx: number; ry: number; rz: number; seed: number }> = [
-      { x: -11.4, y: -9.8, z: 2.4, rx: 7.8, ry: 4.4, rz: 5.4, seed: 7.3 },
-      { x: 11.8, y: -9.6, z: 2.6, rx: 8.0, ry: 4.6, rz: 5.5, seed: 8.9 },
-      { x: -19.5, y: -8.6, z: 5.2, rx: 8.6, ry: 5.2, rz: 5.8, seed: 10.4 },
-      { x: 19.8, y: -8.4, z: 5.4, rx: 8.8, ry: 5.4, rz: 6.0, seed: 11.8 },
-      { x: -9.2, y: 12.2, z: -3.2, rx: 6.4, ry: 5.2, rz: 4.8, seed: 14.2 },
-      { x: 8.8, y: 2.4, z: -1.4, rx: 5.2, ry: 4.0, rz: 4.2, seed: 18.7 }
+      { x: -16.5, y: -11.4, z: 2.2, rx: 7.2, ry: 4.0, rz: 4.8, seed: 7.3 },
+      { x: 16.8, y: -11.2, z: 2.4, rx: 7.4, ry: 4.2, rz: 5.0, seed: 8.9 },
+      { x: -24.5, y: -9.8, z: 5.2, rx: 8.2, ry: 4.8, rz: 5.6, seed: 10.4 },
+      { x: 24.8, y: -9.6, z: 5.4, rx: 8.4, ry: 5.0, rz: 5.8, seed: 11.8 }
     ];
 
     const sMat = new THREE.Matrix4();
@@ -1306,7 +1309,7 @@ export class MistyForestScene implements ISpace {
       const oUv = outcrop.attributes.uv;
       const oPos = outcrop.attributes.position;
       for (let k = 0; k < oPos.count; k++) {
-        oUv.setXY(k, (oPos.getX(k) * sh.rx) / 5.5, (oPos.getY(k) * sh.ry) / 5.5);
+        oUv.setXY(k, (oPos.getX(k) * sh.rx) / 11.5, (oPos.getY(k) * sh.ry) / 11.5);
       }
       sPos.set(sh.x, sh.y, sh.z);
       sQuat.setFromEuler(new THREE.Euler(0.08 * Math.sin(sh.seed), sh.seed * 0.4, 0.06 * Math.cos(sh.seed)));
@@ -1322,11 +1325,11 @@ export class MistyForestScene implements ISpace {
     const cliffMat = new THREE.MeshStandardMaterial({
       map: graniteCliff.map,
       normalMap: graniteCliff.normalMap,
-      normalScale: new THREE.Vector2(1.85, 1.85),
+      normalScale: new THREE.Vector2(0.18, 0.18),
       roughnessMap: graniteCliff.roughnessMap,
       roughness: 1.0,
       aoMap: graniteCliff.aoMap,
-      aoMapIntensity: 0.92
+      aoMapIntensity: 0.35
     });
     applyWaterfallCliffStrataShader(cliffMat, {
       waterfallCenterX: wfX,
@@ -1344,27 +1347,47 @@ export class MistyForestScene implements ISpace {
 
     const cliffMesh = new THREE.Mesh(mergedCliff, cliffMat);
     cliffMesh.name = 'WaterfallCliff';
-    cliffMesh.position.set(wfX, 27.5, wfZ - 1.4);
+    cliffMesh.position.set(wfX, cliffBaseY, cliffBaseZ);
     cliffMesh.receiveShadow = true;
     group.add(cliffMesh);
 
-    // 3. Main Multi-Tiered Rocky Cascade Sheet widening naturally over the granite ledges (braided water ribbons, no opaque cone)
-    const buildCascadeSheet = (w: number, h: number, arcOut: number): THREE.BufferGeometry => {
-      const geo = new THREE.PlaneGeometry(w, h, 30, 48);
+    // 3. Cliff-hugging continuous curved cascade sheets aligned strictly to evalSpillwayProfileZ(worldY)
+    const buildProfiledCascadeSheet = (
+      topY: number,
+      botY: number,
+      topW: number,
+      botW: number,
+      zOffset: number
+    ): THREE.BufferGeometry => {
+      const h = topY - botY;
+      const geo = new THREE.PlaneGeometry(botW, h, 28, 64);
       const wPos = geo.attributes.position;
       for (let i = 0; i < wPos.count; i++) {
-        const vx = wPos.getX(i);
-        const vy = wPos.getY(i);
-        const t = Math.max(0, Math.min(1, (vy + h * 0.5) / h));
-        const flareX = vx * (0.62 + 0.46 * (1.0 - t));
-        const baseArc = Math.sin((1.0 - t) * Math.PI * 0.52) * arcOut - t * t * 0.55;
-        const ledgeBounce =
-          Math.exp(-Math.pow((t - 0.76) * 9.0, 2.0)) * (arcOut * 0.24) +
-          Math.exp(-Math.pow((t - 0.50) * 8.5, 2.0)) * (arcOut * 0.28) +
-          Math.exp(-Math.pow((t - 0.25) * 8.0, 2.0)) * (arcOut * 0.30);
-        const curtainWave = (fbm2D(vx * 0.45 + 1.3, t * 3.8, 3, 211) - 0.5) * 0.70;
-        wPos.setX(i, flareX);
-        wPos.setZ(i, baseArc + ledgeBounce + curtainWave);
+        const uNorm = wPos.getX(i) / (botW * 0.5);
+        const t = Math.max(0, Math.min(1, (wPos.getY(i) + h * 0.5) / h)); // 0 at plunge bottom, 1 at crest top
+        const worldY = botY + t * h;
+        const curHalfW = (topW * t + botW * (1.0 - t)) * 0.5;
+        const wxLocal = uNorm * curHalfW;
+
+        // Parabolic outward water arcs leaping off the crest & two stepped rock ledges
+        const lipArc = Math.exp(-Math.pow((t - 0.88) * 7.5, 2.0)) * 0.52;
+        const bounce1 = Math.exp(-Math.pow((t - 0.62) * 8.2, 2.0)) * 0.78;
+        const bounce2 = Math.exp(-Math.pow((t - 0.29) * 7.5, 2.0)) * 0.85;
+        const plungeFlare = Math.exp(-Math.pow(t * 7.0, 2.0)) * 0.45;
+        const curtainWave = (fbm2D(wxLocal * 0.45 + 1.3, t * 4.2, 3, 211) - 0.5) * 0.28;
+        const canyonHug = -Math.pow(Math.abs(uNorm), 2.0) * 0.22;
+
+        const worldZ =
+          cliffBaseZ +
+          evalSpillwayProfileZ(worldY) +
+          zOffset +
+          lipArc +
+          bounce1 +
+          bounce2 +
+          plungeFlare +
+          curtainWave +
+          canyonHug;
+        wPos.setXYZ(i, wfX + wxLocal, worldY, worldZ);
       }
       geo.computeVertexNormals();
       return geo;
@@ -1379,66 +1402,24 @@ export class MistyForestScene implements ISpace {
       layerMode: 1.0
     });
 
-    const cascadeMesh = new THREE.Mesh(buildCascadeSheet(7.4, 24.5, 2.8), this.waterfallMaterial);
+    const cascadeMesh = new THREE.Mesh(
+      buildProfiledCascadeSheet(47.6, poolY - 0.55, 2.8, 7.0, 0.78),
+      this.waterfallMaterial
+    );
     cascadeMesh.name = 'WaterfallCascade';
-    cascadeMesh.position.set(wfX, 32.8, wfZ - 0.1);
     group.add(cascadeMesh);
 
-    // Dual outer frothy spray veil layers for deep cascading mist curtains
-    const cascadeVeilMesh = new THREE.Mesh(buildCascadeSheet(8.6, 24.8, 3.25), this.waterfallSprayMaterial);
+    // Light aerated outer spray veil hugging the main cascade arc (no oversized side planes)
+    const cascadeVeilMesh = new THREE.Mesh(
+      buildProfiledCascadeSheet(47.2, poolY - 0.40, 3.2, 7.6, 1.15),
+      this.waterfallSprayMaterial
+    );
     cascadeVeilMesh.name = 'WaterfallCascadeSprayVeil';
-    cascadeVeilMesh.position.set(wfX, 32.6, wfZ + 0.48);
     group.add(cascadeVeilMesh);
 
-    const cascadePlumeVeil = new THREE.Mesh(buildCascadeSheet(9.2, 22.8, 3.65), this.waterfallSprayMaterial);
-    cascadePlumeVeil.name = 'WaterfallCascadeOuterPlume';
-    cascadePlumeVeil.position.set(wfX, 31.6, wfZ + 0.96);
-    group.add(cascadePlumeVeil);
-
-    // 3b. Secondary Upper Cascade pouring down from the upper granite gorge into the headwall basin
-    const upperCascadeMesh = new THREE.Mesh(buildCascadeSheet(3.8, 12.2, 1.8), this.waterfallMaterial);
-    upperCascadeMesh.name = 'UpperWaterfallCascade';
-    upperCascadeMesh.position.set(wfX - 5.2, 43.2, wfZ - 3.6);
-    upperCascadeMesh.rotation.y = 0.22;
-    group.add(upperCascadeMesh);
-
-    const upperVeilMesh = new THREE.Mesh(buildCascadeSheet(4.2, 12.4, 2.0), this.waterfallSprayMaterial);
-    upperVeilMesh.name = 'UpperWaterfallSprayVeil';
-    upperVeilMesh.position.set(wfX - 5.1, 43.1, wfZ - 3.2);
-    upperVeilMesh.rotation.y = 0.22;
-    group.add(upperVeilMesh);
-
-    // 3c. Eastern Spring Side Cascade spilling from the eastern mossy rock cleft
-    const sideCascadeMesh = new THREE.Mesh(buildCascadeSheet(2.6, 11.4, 1.8), this.waterfallMaterial);
-    sideCascadeMesh.name = 'SideSpringCascade';
-    sideCascadeMesh.position.set(wfX + 7.2, 27.6, wfZ - 0.1);
-    sideCascadeMesh.rotation.y = -0.18;
-    group.add(sideCascadeMesh);
-
-    // 3d. Lower Rapids Cascade Tier bridging the upper plunge pool smoothly down into the stream basin
-    const lowerCascadeMesh = new THREE.Mesh(buildCascadeSheet(8.4, 10.6, 2.4), this.waterfallMaterial);
-    lowerCascadeMesh.name = 'LowerWaterfallCascade';
-    lowerCascadeMesh.position.set(wfX, 20.1, wfZ + 3.6);
-    lowerCascadeMesh.rotation.x = -0.26;
-    group.add(lowerCascadeMesh);
-
-    const lowerVeilMesh = new THREE.Mesh(buildCascadeSheet(9.0, 10.8, 2.7), this.waterfallSprayMaterial);
-    lowerVeilMesh.name = 'LowerWaterfallSprayVeil';
-    lowerVeilMesh.position.set(wfX, 20.0, wfZ + 4.05);
-    lowerVeilMesh.rotation.x = -0.26;
-    group.add(lowerVeilMesh);
-
-    // 3e. Grounded Granite Plunge-Pool Rim Boulders + Southern Stream Gorge Exit Rock Dam
+    // 3e. Southern Stream Gorge Exit Boulders (plunge-pool shoreline uses dark mossy riverGranite from buildRiverBoulders)
     const rimParts: THREE.BufferGeometry[] = [];
     const rimSpecs: Array<{ x: number; y: number; z: number; rx: number; ry: number; rz: number; seed: number }> = [
-      // Grounded upper plunge pool flanking & mid-pool angular granite ledges deeply seated into terrain
-      { x: wfX - 7.8, y: 21.8, z: wfZ + 2.8, rx: 4.8, ry: 2.6, rz: 3.8, seed: 21.3 },
-      { x: wfX + 8.0, y: 21.8, z: wfZ + 3.0, rx: 4.9, ry: 2.7, rz: 3.9, seed: 24.7 },
-      { x: wfX - 3.6, y: 22.8, z: wfZ + 3.4, rx: 2.8, ry: 1.6, rz: 2.4, seed: 27.4 },
-      { x: wfX + 4.1, y: 22.6, z: wfZ + 3.6, rx: 2.9, ry: 1.7, rz: 2.5, seed: 29.1 },
-      // Lower stream basin rim boulders anchoring the lower rapids firmly into terrain
-      { x: wfX - 7.4, y: 15.6, z: wfZ + 7.4, rx: 3.8, ry: 2.2, rz: 3.2, seed: 31.4 },
-      { x: wfX + 7.6, y: 15.7, z: wfZ + 7.6, rx: 3.9, ry: 2.3, rz: 3.1, seed: 34.2 },
       // Southern stream exit gorge boulders (z = 138..148m) sealing the downstream horizon edge
       { x: getStreamCenterX(138.0) - 5.2, y: getMistyForestHeight(getStreamCenterX(138.0) - 5.2, 138.0) + 0.5, z: 138.0, rx: 4.4, ry: 3.0, rz: 3.8, seed: 41.2 },
       { x: getStreamCenterX(141.0) + 5.4, y: getMistyForestHeight(getStreamCenterX(141.0) + 5.4, 141.0) + 0.6, z: 141.0, rx: 4.6, ry: 3.2, rz: 4.0, seed: 44.5 },
@@ -1450,7 +1431,7 @@ export class MistyForestScene implements ISpace {
       const bPos = bGeo.attributes.position;
       const bUv = bGeo.attributes.uv;
       for (let k = 0; k < bPos.count; k++) {
-        bUv.setXY(k, (bPos.getX(k) * rs.rx) / 4.2, (bPos.getY(k) * rs.ry) / 4.2);
+        bUv.setXY(k, (bPos.getX(k) * rs.rx) / 8.5, (bPos.getY(k) * rs.ry) / 8.5);
       }
       sPos.set(rs.x, rs.y, rs.z);
       sQuat.setFromEuler(new THREE.Euler(0.06 * Math.sin(rs.seed), rs.seed * 0.55, 0.05 * Math.cos(rs.seed)));
@@ -1469,42 +1450,26 @@ export class MistyForestScene implements ISpace {
       group.add(rimMesh);
     }
 
-    // 4. Turbulent plunge-pool foam rings, cool teal-white spray curtains & rising mist particles
+    // 4. Grounded Turbulent Plunge-Pool Foam flush with MountainStream surface (zero floating mid-air slabs)
     this.waterfallPlungeFoamMaterial = createWaterfallPlungeFoamMaterial({
-      mistColor: '#d9edf2'
+      mistColor: '#eef6f8'
     });
-    const plungeFoamGeo = new THREE.PlaneGeometry(19.5, 15.5);
+    const plungeFoamGeo = new THREE.PlaneGeometry(7.2, 6.0);
     plungeFoamGeo.rotateX(-Math.PI / 2);
     const plungeFoamMesh = new THREE.Mesh(plungeFoamGeo, this.waterfallPlungeFoamMaterial);
     plungeFoamMesh.name = 'WaterfallPlungeFoam';
-    plungeFoamMesh.position.set(wfX, 24.15, wfZ + 2.8);
+    plungeFoamMesh.position.set(wfX, poolY + 0.04, wfZ + 3.0);
     group.add(plungeFoamMesh);
-
-    const streamBasinY = getMistyForestHeight(wfX, wfZ + 4.8) + 0.18;
-    const basinFoamGeo = new THREE.PlaneGeometry(16.0, 14.0);
-    basinFoamGeo.rotateX(-Math.PI / 2);
-    const basinFoamMesh = new THREE.Mesh(basinFoamGeo, this.waterfallPlungeFoamMaterial);
-    basinFoamMesh.name = 'WaterfallStreamBasinFoam';
-    basinFoamMesh.position.set(wfX, Math.max(16.8, streamBasinY), wfZ + 5.2);
-    group.add(basinFoamMesh);
 
     this.waterfallMistMaterial = createValleyMistMaterial({
       mistColor: '#ddeef4'
     });
     const spraySpecs = [
-      { x: 0.0, y: 24.4, z: 3.1, w: 28, h: 12.5, rx: 0.0, ry: 0.0 },
-      { x: -4.2, y: 25.4, z: 4.0, w: 22, h: 11.0, rx: 0.0, ry: 0.34 },
-      { x: 4.4, y: 25.2, z: 3.9, w: 22, h: 11.0, rx: 0.0, ry: -0.32 },
-      { x: 0.0, y: 24.1, z: 4.4, w: 30, h: 20.0, rx: -Math.PI * 0.46, ry: 0.0 },
-      { x: 0.0, y: 25.6, z: 5.2, w: 26, h: 17.0, rx: -Math.PI * 0.48, ry: 0.25 },
-      { x: 0.0, y: 20.4, z: 6.2, w: 26, h: 11.0, rx: 0.0, ry: 0.05 },
-      { x: -3.5, y: 19.2, z: 7.5, w: 22, h: 16.0, rx: -Math.PI * 0.45, ry: 0.2 },
-      { x: 3.7, y: 19.3, z: 7.6, w: 22, h: 16.0, rx: -Math.PI * 0.45, ry: -0.2 },
-      { x: 0.0, y: 18.8, z: 9.0, w: 28, h: 18.0, rx: -Math.PI * 0.48, ry: 0.0 },
-      { x: -4.6, y: 38.2, z: -2.2, w: 14.5, h: 8.5, rx: 0.0, ry: 0.18 },
-      { x: 6.2, y: 23.4, z: 1.6, w: 13.0, h: 7.2, rx: 0.0, ry: -0.22 },
-      // Tall sunlit mist plume rising visibly above the gorge in entry spawn sightline
-      { x: 0.0, y: 29.8, z: 5.8, w: 32, h: 15.0, rx: 0.0, ry: 0.0 }
+      { x: 0.0, y: poolY + 2.4, z: 4.3, w: 14.0, h: 6.8, rx: 0.0, ry: 0.0 },
+      { x: -1.8, y: poolY + 2.6, z: 5.0, w: 11.5, h: 6.0, rx: 0.0, ry: 0.30 },
+      { x: 1.9, y: poolY + 2.6, z: 5.0, w: 11.5, h: 6.0, rx: 0.0, ry: -0.30 },
+      { x: 0.0, y: poolY + 2.8, z: 5.2, w: 11.0, h: 8.0, rx: -Math.PI * 0.44, ry: 0.0 },
+      { x: 0.0, y: 25.0, z: 1.8, w: 8.5, h: 4.6, rx: 0.0, ry: 0.0 }
     ];
     spraySpecs.forEach((sp, idx) => {
       const sprayGeo = new THREE.PlaneGeometry(sp.w, sp.h);
@@ -1515,40 +1480,32 @@ export class MistyForestScene implements ISpace {
       group.add(sprayMesh);
     });
 
-    // 4b. Rising Waterfall Mist & Spray Particles (THREE.Points)
-    const mistPtCount = 460;
+    // 4b. Rising Waterfall Mist & Spray Particles strictly confined to plunge impact & mid-ledge bounce
+    const mistPtCount = 240;
     const mistPos = new Float32Array(mistPtCount * 3);
     const mistData = new Float32Array(mistPtCount * 4);
     for (let i = 0; i < mistPtCount; i++) {
-      const isUpper = i >= 360;
-      const isBasin = i >= 190 && i < 360;
-      const baseX = wfX + (isUpper ? -4.8 : 0.0) + (pseudoRand(i * 1.73) - 0.5) * (isUpper ? 6.5 : 17.0);
-      const baseY = isUpper ? 37.5 : isBasin ? Math.max(16.8, streamBasinY) : 23.9;
-      const baseZ = wfZ + (isUpper ? -2.2 : isBasin ? 6.0 : 3.2) + (pseudoRand(i * 2.91) - 0.5) * 6.0;
+      const isLedge = i >= 180;
+      const baseX = wfX + (pseudoRand(i * 1.73) - 0.5) * (isLedge ? 4.8 : 6.8);
+      const baseY = isLedge ? 24.3 : poolY + 0.15;
+      const baseZ = wfZ + (isLedge ? 1.8 + (pseudoRand(i * 2.91) - 0.5) * 1.4 : 4.2 + (pseudoRand(i * 2.91) - 0.5) * 2.8);
       mistPos[i * 3] = baseX;
       mistPos[i * 3 + 1] = baseY;
       mistPos[i * 3 + 2] = baseZ;
       mistData[i * 4] = pseudoRand(i * 4.17);
-      mistData[i * 4 + 1] = 0.14 + pseudoRand(i * 5.33) * 0.14;
-      mistData[i * 4 + 2] = (pseudoRand(i * 6.49) - 0.5) * 5.4;
-      mistData[i * 4 + 3] = 1.2 + pseudoRand(i * 7.81) * 4.8;
+      mistData[i * 4 + 1] = 0.16 + pseudoRand(i * 5.33) * 0.14;
+      mistData[i * 4 + 2] = (pseudoRand(i * 6.49) - 0.5) * 2.0;
+      mistData[i * 4 + 3] = 0.6 + pseudoRand(i * 7.81) * 2.2;
     }
     const mistPtGeo = new THREE.BufferGeometry();
     mistPtGeo.setAttribute('position', new THREE.BufferAttribute(mistPos, 3));
     mistPtGeo.setAttribute('aParticleData', new THREE.BufferAttribute(mistData, 4));
     this.waterfallMistParticlesMaterial = createWaterfallMistParticlesMaterial({
-      mistColor: '#e0f0f5'
+      mistColor: '#e2f1f5'
     });
     const mistPts = new THREE.Points(mistPtGeo, this.waterfallMistParticlesMaterial);
     mistPts.name = 'WaterfallMistParticles';
     group.add(mistPts);
-
-    // 4c. Upper Waterfall Crest Mist Halo
-    const crestMistGeo = new THREE.PlaneGeometry(24.0, 9.0);
-    const crestMist = new THREE.Mesh(crestMistGeo, this.waterfallMistMaterial!);
-    crestMist.name = 'WaterfallCrestMist';
-    crestMist.position.set(wfX - 1.2, 43.4, wfZ - 0.8);
-    group.add(crestMist);
 
     this.waterfallRainbowMaterial = null;
 
@@ -3510,13 +3467,16 @@ export class MistyForestScene implements ISpace {
       placeFern(isl.x + Math.cos(ang) * rad * 0.85, isl.z + Math.sin(ang) * rad * 1.75, 5000 + i, 0.55, 0.55);
     }
 
-    // 1. ~1,850 lush ferns nestled along the extended mossy stream banks (z = -132..+154)
+    // 1. ~1,850 lush ferns nestled along the extended mossy stream banks (z = -126..+154, keeping plunge pool clear)
     const bankTarget = 1850;
+    const wfCenterX = getStreamCenterX(-137.5);
     for (let i = 0; placed < bankTarget && i < bankTarget * 4; i++) {
-      const z = -132.0 + pseudoRand(i * 1.91) * 286.0;
+      const z = -126.0 + pseudoRand(i * 1.91) * 280.0;
       const side = i % 2 === 0 ? -1 : 1;
       const offset = 3.85 + Math.pow(pseudoRand(i * 4.37), 0.75) * 6.2;
       const x = getStreamCenterX(z) + side * offset;
+
+      if (z < -126.0 && Math.abs(x - wfCenterX) < 9.0) continue;
 
       if (z > -8.5 && z < -3.5 && Math.abs(x - getStreamCenterX(-6)) < 6.0) continue;
       if (z > 50.0 && z < 58.0 && Math.abs(x - getStreamCenterX(54.0)) < 7.8) continue;
@@ -4075,7 +4035,7 @@ export class MistyForestScene implements ISpace {
         const wfX = getStreamCenterX(-137.5);
         const side = i % 2 === 0 ? -1 : 1;
         const tIdx = i - 240;
-        x = wfX + side * (5.8 + (tIdx % 6) * 2.2 + pseudoRand(i * 2.3) * 1.5);
+        x = wfX + side * (4.6 + (tIdx % 6) * 2.0 + pseudoRand(i * 2.3) * 1.4);
         z = -136.0 + (tIdx % 5) * 2.2 + pseudoRand(i * 3.7) * 1.4;
         baseScale = 1.55 + pseudoRand(i * 5.9) * 1.65;
       } else {

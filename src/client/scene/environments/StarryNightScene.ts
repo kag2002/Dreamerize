@@ -83,20 +83,161 @@ export function getStarryNightLandscapeNormal(x: number, z: number, target = new
   return target.set(hL - hR, 2.0 * eps, hD - hU).normalize();
 }
 
+interface FlameTongueSpec {
+  height: number;
+  baseRadius: number;
+  radialSegs: number;
+  heightSegs: number;
+  baseOffsetX?: number;
+  baseOffsetZ?: number;
+  bellyOutX?: number;
+  bellyOutZ?: number;
+  sCurveX: number;
+  sCurveZ: number;
+  sFreq: number;
+  sPhase: number;
+  tipWhipX?: number;
+  tipWhipZ?: number;
+  ribCount?: number;
+  ribDepth?: number;
+  twistTurns?: number;
+  bellyScale?: number;
+  ovalRatio?: number;
+  ovalAngle?: number;
+}
+
+function evaluateFlameSpine(
+  spec: FlameTongueSpec,
+  t: number
+): { x: number; y: number; z: number; radius: number } {
+  const clampedT = Math.max(0, Math.min(1, t));
+  const env = Math.pow(clampedT, 1.12);
+  const bellyArc = Math.sin(Math.pow(clampedT, 0.82) * Math.PI);
+  const whipMask = clampedT > 0.60 ? Math.pow((clampedT - 0.60) / 0.40, 1.65) : 0.0;
+
+  const x =
+    (spec.baseOffsetX ?? 0) +
+    (spec.bellyOutX ?? 0) * bellyArc +
+    spec.sCurveX * env * Math.sin(clampedT * Math.PI * 2 * spec.sFreq + spec.sPhase) +
+    (spec.tipWhipX ?? 0) * whipMask * Math.sin((clampedT - 0.60) * 9.5 + spec.sPhase);
+  const z =
+    (spec.baseOffsetZ ?? 0) +
+    (spec.bellyOutZ ?? 0) * bellyArc +
+    spec.sCurveZ * env * Math.cos(clampedT * Math.PI * 2 * spec.sFreq + spec.sPhase * 0.7) +
+    (spec.tipWhipZ ?? 0) * whipMask * Math.cos((clampedT - 0.60) * 8.5 + spec.sPhase);
+  const y = clampedT * spec.height;
+
+  const bellyScale = spec.bellyScale ?? 1.32;
+  const rootGround = Math.pow(Math.max(0, 1.0 - clampedT / 0.16), 2.0);
+  const flameBelly = Math.pow(Math.sin(Math.pow(clampedT, 0.68) * Math.PI * 0.94), 0.76);
+  const upperTaper = Math.pow(Math.max(0, 1.0 - clampedT), 0.62);
+  const whipPinch = clampedT > 0.48 ? 1.0 - 0.76 * Math.pow((clampedT - 0.48) / 0.52, 1.38) : 1.0;
+  const waveRipple = 1.0 + 0.075 * Math.sin(clampedT * Math.PI * 6.0 + spec.sPhase);
+
+  let rBase =
+    spec.baseRadius *
+    (0.24 * rootGround + bellyScale * flameBelly * upperTaper * whipPinch) *
+    waveRipple;
+  if (clampedT < 0.07) {
+    const blend = clampedT / 0.07;
+    const smooth = blend * blend * (3 - 2 * blend);
+    rBase = THREE.MathUtils.lerp(spec.baseRadius * 0.94, rBase, smooth);
+  }
+  const tipClose = clampedT > 0.90 ? Math.pow(Math.max(0, (1.0 - clampedT) / 0.10), 0.72) : 1.0;
+  const radius = Math.max(clampedT >= 0.999 ? 0.008 : 0.018, rBase * tipClose);
+
+  return { x, y, z, radius };
+}
+
+function createVanGoghFlameTongueGeometry(spec: FlameTongueSpec): THREE.BufferGeometry {
+  const radialSegs = Math.max(8, spec.radialSegs);
+  const heightSegs = Math.max(12, spec.heightSegs);
+  const cols = radialSegs + 1;
+  const rows = heightSegs + 1;
+
+  const ribCount = spec.ribCount ?? 5;
+  const ribDepth = spec.ribDepth ?? 0.25;
+  const twistTurns = spec.twistTurns ?? 4.8;
+  const ovalRatio = spec.ovalRatio ?? 0.16;
+  const ovalAngle = spec.ovalAngle ?? 0.0;
+
+  const positions = new Float32Array(cols * rows * 3);
+  const uvs = new Float32Array(cols * rows * 2);
+  const indices: number[] = [];
+
+  for (let iy = 0; iy <= heightSegs; iy++) {
+    const t = iy / heightSegs;
+    const spine = evaluateFlameSpine(spec, t);
+    const ribMask = Math.sin(t * Math.PI);
+
+    for (let ix = 0; ix <= radialSegs; ix++) {
+      const u = ix / radialSegs;
+      const theta = u * Math.PI * 2;
+      const ribSignal =
+        0.58 * Math.sin(theta * ribCount + t * twistTurns) +
+        0.28 * Math.cos(theta * (ribCount + 3) - t * (twistTurns * 1.45)) +
+        0.14 * Math.sin(theta * (ribCount + 6) + t * (twistTurns * 2.08));
+      const rib = 1.0 + ribDepth * ribMask * ribSignal;
+      const oval = 1.0 + ovalRatio * Math.cos(2.0 * (theta - ovalAngle));
+      const r = spine.radius * Math.max(0.45, rib) * oval;
+
+      const vIdx = iy * cols + ix;
+      positions[vIdx * 3] = spine.x + Math.cos(theta) * r;
+      positions[vIdx * 3 + 1] = spine.y;
+      positions[vIdx * 3 + 2] = spine.z + Math.sin(theta) * r;
+      uvs[vIdx * 2] = u;
+      uvs[vIdx * 2 + 1] = t;
+    }
+  }
+
+  for (let iy = 0; iy < heightSegs; iy++) {
+    for (let ix = 0; ix < radialSegs; ix++) {
+      const a = iy * cols + ix;
+      const b = a + 1;
+      const c = (iy + 1) * cols + ix;
+      const d = c + 1;
+      indices.push(a, c, b, b, c, d);
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+
+  // Average seam normals between ix = 0 and ix = radialSegs for seamless rim shading
+  const normAttr = geo.attributes.normal;
+  for (let iy = 0; iy <= heightSegs; iy++) {
+    const i0 = iy * cols;
+    const i1 = iy * cols + radialSegs;
+    const nx = normAttr.getX(i0) + normAttr.getX(i1);
+    const ny = normAttr.getY(i0) + normAttr.getY(i1);
+    const nz = normAttr.getZ(i0) + normAttr.getZ(i1);
+    const len = Math.hypot(nx, ny, nz) || 1.0;
+    normAttr.setXYZ(i0, nx / len, ny / len, nz / len);
+    normAttr.setXYZ(i1, nx / len, ny / len, nz / len);
+  }
+  normAttr.needsUpdate = true;
+  geo.computeBoundingSphere();
+  return geo;
+}
+
 function createCypressNeedleAtlasTexture(renderer?: THREE.WebGLRenderer): THREE.Texture {
   if (typeof document === 'undefined') {
     const sz = 64;
     const data = new Uint8Array(sz * sz * 4);
     for (let y = 0; y < sz; y++) {
       for (let x = 0; x < sz; x++) {
-        const u = (x / sz - 0.5) * 2.0;
         const v = y / sz;
-        const plume = Math.abs(u) < (1.0 - v * 0.72) * (0.45 + 0.35 * Math.sin(v * 24.0 + u * 12.0));
+        const center = Math.sin(v * Math.PI * 1.4) * 0.14;
+        const u = (x / sz - 0.5) * 2.0 - center;
+        const wisp = Math.abs(u) < (1.0 - v * 0.78) * (0.42 + 0.18 * Math.sin(v * 14.0));
         const idx = (y * sz + x) * 4;
-        data[idx] = 28;
-        data[idx + 1] = 68;
-        data[idx + 2] = 48;
-        data[idx + 3] = plume && v > 0.06 && v < 0.96 ? 255 : 0;
+        data[idx] = 110;
+        data[idx + 1] = 140;
+        data[idx + 2] = 95;
+        data[idx + 3] = wisp && v > 0.04 && v < 0.96 ? 255 : 0;
       }
     }
     const tex = new THREE.DataTexture(data, sz, sz, THREE.RGBAFormat);
@@ -121,62 +262,51 @@ function createCypressNeedleAtlasTexture(renderer?: THREE.WebGLRenderer): THREE.
     return s / 4294967296;
   };
 
-  // Draw lush overlapping botanical cypress scale-foliage clusters (dense velvety silhouettes, zero jagged 2D spikes!)
-  const drawBranchlet = (bx: number, by: number, angle: number, len: number, spread: number) => {
-    ctx.save();
-    ctx.translate(bx, by);
-    ctx.rotate(angle);
+  // Mid-to-bright luminance feathery upward-sweeping Van Gogh bristle wisps (no dark opaque blobs)
+  const palette = ['#6b8a5c', '#82a06b', '#967144', '#567b72', '#486342'];
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
 
-    // Inner velvety conifer foliage pad giving solid organic bough volume
-    const padCount = 7;
-    for (let p = 0; p < padCount; p++) {
-      const pt = (p + 0.5) / padCount;
-      const py = -pt * len * 0.92;
-      const prx = spread * (0.42 + 0.36 * Math.sin(pt * Math.PI)) * (0.85 + rand() * 0.3);
-      const pry = len * 0.16;
-      const g = Math.floor(62 + pt * 46 + rand() * 24);
-      const r = Math.floor(20 + pt * 22 + rand() * 14);
-      const b = Math.floor(42 + pt * 36 + rand() * 20);
-      ctx.fillStyle = `rgba(${r}, ${g}, ${b}, 0.88)`;
-      ctx.beginPath();
-      ctx.ellipse((rand() - 0.5) * prx * 0.35, py, prx, pry, (rand() - 0.5) * 0.3, 0, Math.PI * 2);
-      ctx.fill();
-    }
+  for (let i = 0; i < 40; i++) {
+    const tNorm = i / 39;
+    const baseX = size * (0.28 + tNorm * 0.44 + (rand() - 0.5) * 0.14);
+    const baseY = size * (0.88 + rand() * 0.08);
+    const tipY = size * (0.04 + rand() * 0.28);
+    const h = baseY - tipY;
+    const bend1 = (rand() - 0.5) * size * 0.28 + Math.sin(tNorm * Math.PI * 2) * size * 0.07;
+    const bend2 = -bend1 * (0.45 + rand() * 0.5) + (rand() - 0.5) * size * 0.16;
+    const tipX = size * 0.5 + (baseX - size * 0.5) * 0.30 + (rand() - 0.5) * size * 0.22;
 
-    // Feathery overlapping cypress scale-needle tufts along cluster edges
-    const tufts = Math.floor(len * 0.72);
-    for (let i = 0; i < tufts; i++) {
-      const t = i / Math.max(1, tufts);
-      const y = -t * len;
-      const side = i % 2 === 0 ? -1 : 1;
-      const twigAng = side * (0.20 + rand() * 0.32);
-      const twigLen = spread * (0.95 - t * 0.45) * (0.68 + rand() * 0.45);
-      const g = Math.floor(78 + t * 52 + rand() * 30);
-      const r = Math.floor(26 + t * 26 + rand() * 16);
-      const b = Math.floor(54 + t * 40 + rand() * 22);
-      ctx.strokeStyle = `rgba(${r}, ${g}, ${b}, 0.94)`;
-      ctx.lineWidth = 2.2 + rand() * 1.8;
-      ctx.lineCap = 'round';
+    const col = palette[i % palette.length];
+    const strokeW = 1.6 + (1.0 - Math.abs(tNorm - 0.5) * 1.2) * 1.9 + rand() * 1.2;
+
+    const steps = 18;
+    for (let k = 0; k < steps; k++) {
+      const p0 = k / steps;
+      const p1 = (k + 1) / steps;
+      const evalBezier = (p: number) => {
+        const inv = 1 - p;
+        const c1x = baseX + bend1;
+        const c1y = baseY - h * 0.36;
+        const c2x = baseX + bend2;
+        const c2y = baseY - h * 0.72;
+        const px = inv * inv * inv * baseX + 3 * inv * inv * p * c1x + 3 * inv * p * p * c2x + p * p * p * tipX;
+        const py = inv * inv * inv * baseY + 3 * inv * inv * p * c1y + 3 * inv * p * p * c2y + p * p * p * tipY;
+        return [px, py];
+      };
+      const [x0, y0] = evalBezier(p0);
+      const [x1, y1] = evalBezier(p1);
+      const taper = Math.sin(Math.pow(p0, 0.7) * Math.PI * 0.92);
+      ctx.strokeStyle = col;
+      ctx.globalAlpha = 0.68 + 0.28 * taper;
+      ctx.lineWidth = Math.max(0.75, strokeW * (0.25 + 0.85 * taper) * (1.0 - p0 * 0.65));
       ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.quadraticCurveTo(
-        Math.sin(twigAng) * twigLen * 0.5,
-        y - twigLen * 0.48,
-        Math.sin(twigAng) * twigLen,
-        y - twigLen * 0.92
-      );
+      ctx.moveTo(x0, y0);
+      ctx.lineTo(x1, y1);
       ctx.stroke();
     }
-    ctx.restore();
-  };
-
-  for (let i = 0; i < 20; i++) {
-    const cx = size * (0.24 + (i / 19) * 0.52) + (rand() - 0.5) * 16;
-    const cy = size * (0.80 + rand() * 0.14);
-    const ang = (cx / size - 0.5) * 0.65 + (rand() - 0.5) * 0.22;
-    const len = size * (0.50 + rand() * 0.32);
-    drawBranchlet(cx, cy, ang, len, 18 + rand() * 10);
   }
+  ctx.globalAlpha = 1.0;
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -964,9 +1094,24 @@ export class StarryNightScene implements ISpace {
   }
 
   private buildCypressTree(config?: SpaceConfig, renderer?: THREE.WebGLRenderer): void {
-    const treeHeight = 27.5;
-    const cypressGeo = new THREE.CylinderGeometry(0.035, 1.48, treeHeight, 22, 46, true);
-    cypressGeo.translate(0, treeHeight / 2, 0);
+    const treeHeight = 24.5;
+    const heroSpec: FlameTongueSpec = {
+      height: treeHeight,
+      baseRadius: 1.52,
+      radialSegs: 26,
+      heightSegs: 60,
+      sCurveX: -1.35,
+      sCurveZ: 0.62,
+      sFreq: 0.95,
+      sPhase: 0.35,
+      tipWhipX: 0.85,
+      tipWhipZ: -0.40,
+      ribCount: 5,
+      ribDepth: 0.30,
+      twistTurns: 5.0,
+      bellyScale: 1.34
+    };
+    const cypressGeo = createVanGoghFlameTongueGeometry(heroSpec);
 
     const windSpeed = config?.wind?.speed ?? 1.5;
     const sway = config?.wind?.swayIntensity ?? 0.4;
@@ -975,9 +1120,9 @@ export class StarryNightScene implements ISpace {
       treeHeight,
       windStrength: sway * (windSpeed / 1.5),
       windDirection: [0.85, 0.35],
-      baseColor: '#030a0a',
-      midColor: '#0a221b',
-      rimColor: '#2d5296'
+      baseColor: '#060d0a',
+      midColor: '#152f1b',
+      rimColor: '#3668a6'
     });
     this.cypressWindStrength.value = sway * (windSpeed / 1.5);
 
@@ -990,41 +1135,151 @@ export class StarryNightScene implements ISpace {
     const groundY = getStarryNightLandscapeHeight(treeX, treeZ);
     cypressMesh.position.set(treeX, groundY - 0.25, treeZ);
 
-    // 5 asymmetrical flame-tongue inner bough cores
-    const flameTongues: Array<{
-      name: string;
-      ox: number;
-      oz: number;
-      rBot: number;
-      h: number;
-      rotY: number;
-      leanX: number;
-      leanZ: number;
-    }> = [
-      { name: 'CypressTongue_1', ox: -1.05, oz: 0.70, rBot: 0.78, h: 21.8, rotY: 0.7, leanX: -0.05, leanZ: 0.04 },
-      { name: 'CypressTongue_2', ox: 0.95, oz: 0.62, rBot: 0.72, h: 19.5, rotY: 2.1, leanX: 0.06, leanZ: 0.02 },
-      { name: 'CypressTongue_3', ox: -0.72, oz: -0.88, rBot: 0.68, h: 17.2, rotY: 3.6, leanX: -0.04, leanZ: -0.05 },
-      { name: 'CypressTongue_4', ox: 0.82, oz: -0.74, rBot: 0.64, h: 14.4, rotY: 4.9, leanX: 0.05, leanZ: -0.03 },
-      { name: 'CypressTongue_5', ox: -1.35, oz: 0.12, rBot: 0.56, h: 11.6, rotY: 1.4, leanX: -0.07, leanZ: 0.02 }
+    // 6 asymmetric Van Gogh flame tongues forming the iconic undulating silhouette
+    const heroTongues: Array<{ name: string; spec: FlameTongueSpec }> = [
+      {
+        name: 'CypressTongue_1',
+        spec: {
+          height: 17.8,
+          baseRadius: 0.96,
+          radialSegs: 18,
+          heightSegs: 36,
+          baseOffsetX: -1.65,
+          baseOffsetZ: 0.40,
+          bellyOutX: -0.78,
+          sCurveX: 0.52,
+          sCurveZ: -0.32,
+          sFreq: 0.95,
+          sPhase: 1.2,
+          tipWhipX: -0.45,
+          ribDepth: 0.28,
+          bellyScale: 1.32
+        }
+      },
+      {
+        name: 'CypressTongue_2',
+        spec: {
+          height: 13.8,
+          baseRadius: 1.02,
+          radialSegs: 18,
+          heightSegs: 32,
+          baseOffsetX: 1.85,
+          baseOffsetZ: 0.55,
+          bellyOutX: 1.55,
+          bellyOutZ: 0.25,
+          sCurveX: -0.52,
+          sCurveZ: 0.32,
+          sFreq: 0.95,
+          sPhase: 2.3,
+          tipWhipX: -0.25,
+          ribDepth: 0.28,
+          bellyScale: 1.30
+        }
+      },
+      {
+        name: 'CypressTongue_3',
+        spec: {
+          height: 9.2,
+          baseRadius: 0.86,
+          radialSegs: 16,
+          heightSegs: 24,
+          baseOffsetX: 2.55,
+          baseOffsetZ: -0.20,
+          bellyOutX: 1.05,
+          bellyOutZ: -0.15,
+          sCurveX: -0.38,
+          sCurveZ: 0.28,
+          sFreq: 0.95,
+          sPhase: 3.7,
+          ribDepth: 0.26,
+          bellyScale: 1.28
+        }
+      },
+      {
+        name: 'CypressTongue_4',
+        spec: {
+          height: 15.6,
+          baseRadius: 0.94,
+          radialSegs: 16,
+          heightSegs: 30,
+          baseOffsetX: -1.15,
+          baseOffsetZ: -1.45,
+          bellyOutX: -0.45,
+          bellyOutZ: -0.82,
+          sCurveX: 0.65,
+          sCurveZ: 0.52,
+          sFreq: 0.95,
+          sPhase: 4.4,
+          tipWhipX: -0.35,
+          bellyScale: 1.30
+        }
+      },
+      {
+        name: 'CypressTongue_5',
+        spec: {
+          height: 10.6,
+          baseRadius: 0.88,
+          radialSegs: 16,
+          heightSegs: 26,
+          baseOffsetX: -2.05,
+          baseOffsetZ: -0.38,
+          bellyOutX: -0.85,
+          sCurveX: 0.55,
+          sCurveZ: -0.28,
+          sFreq: 0.95,
+          sPhase: 5.1,
+          bellyScale: 1.28
+        }
+      },
+      {
+        name: 'CypressTongue_6',
+        spec: {
+          height: 12.0,
+          baseRadius: 0.84,
+          radialSegs: 16,
+          heightSegs: 26,
+          baseOffsetX: 0.95,
+          baseOffsetZ: -1.48,
+          bellyOutX: 0.42,
+          bellyOutZ: -0.82,
+          sCurveX: -0.50,
+          sCurveZ: 0.45,
+          sFreq: 0.95,
+          sPhase: 0.8,
+          bellyScale: 1.28
+        }
+      }
     ];
 
-    for (const ft of flameTongues) {
-      const fGeo = new THREE.CylinderGeometry(0.03, ft.rBot, ft.h, 14, 24, true);
-      fGeo.translate(0, ft.h / 2, 0);
+    for (const ft of heroTongues) {
+      const fGeo = createVanGoghFlameTongueGeometry(ft.spec);
       const fMesh = new THREE.Mesh(fGeo, this.cypressMaterial);
       fMesh.name = ft.name;
       fMesh.castShadow = true;
-      fMesh.position.set(ft.ox, 0, ft.oz);
-      fMesh.rotation.set(ft.leanZ, ft.rotY, ft.leanX);
       cypressMesh.add(fMesh);
     }
 
     this.scene.add(cypressMesh);
 
     // Relocated western framing cypress (opens 03-entry-right-45 sightline cleanly across the stone wall!)
-    const fgHeight = 14.5;
-    const fgGeo = new THREE.CylinderGeometry(0.035, 0.96, fgHeight, 18, 32, true);
-    fgGeo.translate(0, fgHeight / 2, 0);
+    const fgHeight = 16.5;
+    const fgSpec: FlameTongueSpec = {
+      height: fgHeight,
+      baseRadius: 1.02,
+      radialSegs: 20,
+      heightSegs: 42,
+      sCurveX: -1.05,
+      sCurveZ: 0.48,
+      sFreq: 0.95,
+      sPhase: 0.9,
+      tipWhipX: 0.58,
+      tipWhipZ: -0.28,
+      ribCount: 5,
+      ribDepth: 0.27,
+      twistTurns: 4.8,
+      bellyScale: 1.34
+    };
+    const fgGeo = createVanGoghFlameTongueGeometry(fgSpec);
     const fgCypress = new THREE.Mesh(fgGeo, this.cypressMaterial);
     fgCypress.name = 'ForegroundCypressFrame';
     fgCypress.castShadow = true;
@@ -1032,51 +1287,235 @@ export class StarryNightScene implements ISpace {
     const fgZ = -5.5;
     fgCypress.position.set(fgX, getStarryNightLandscapeHeight(fgX, fgZ) - 0.25, fgZ);
 
-    const fgTongues: Array<{ ox: number; oz: number; rBot: number; h: number; rotY: number; leanZ: number }> = [
-      { ox: -0.62, oz: 0.40, rBot: 0.54, h: 11.8, rotY: 1.1, leanZ: 0.05 },
-      { ox: 0.58, oz: 0.34, rBot: 0.50, h: 10.2, rotY: 2.8, leanZ: -0.04 },
-      { ox: -0.26, oz: -0.54, rBot: 0.44, h: 8.6, rotY: 4.2, leanZ: 0.03 }
+    const fgTongues: FlameTongueSpec[] = [
+      {
+        height: 12.8,
+        baseRadius: 0.68,
+        radialSegs: 14,
+        heightSegs: 26,
+        baseOffsetX: -0.92,
+        baseOffsetZ: 0.34,
+        bellyOutX: -0.45,
+        sCurveX: 0.52,
+        sCurveZ: -0.28,
+        sFreq: 0.95,
+        sPhase: 1.8,
+        tipWhipX: -0.35,
+        bellyScale: 1.32
+      },
+      {
+        height: 9.8,
+        baseRadius: 0.72,
+        radialSegs: 14,
+        heightSegs: 24,
+        baseOffsetX: 1.02,
+        baseOffsetZ: 0.36,
+        bellyOutX: 0.82,
+        bellyOutZ: 0.22,
+        sCurveX: -0.48,
+        sCurveZ: 0.24,
+        sFreq: 0.95,
+        sPhase: 2.9,
+        bellyScale: 1.34
+      },
+      {
+        height: 7.4,
+        baseRadius: 0.62,
+        radialSegs: 12,
+        heightSegs: 20,
+        baseOffsetX: -1.18,
+        baseOffsetZ: -0.45,
+        bellyOutX: -0.52,
+        sCurveX: 0.44,
+        sCurveZ: -0.22,
+        sFreq: 0.95,
+        sPhase: 4.1,
+        bellyScale: 1.30
+      },
+      {
+        height: 11.2,
+        baseRadius: 0.64,
+        radialSegs: 12,
+        heightSegs: 22,
+        baseOffsetX: 0.48,
+        baseOffsetZ: -0.92,
+        bellyOutX: 0.28,
+        bellyOutZ: -0.52,
+        sCurveX: -0.44,
+        sCurveZ: 0.38,
+        sFreq: 0.95,
+        sPhase: 5.2,
+        bellyScale: 1.30
+      }
     ];
     const cypressMat = this.cypressMaterial;
-    fgTongues.forEach((ft, idx) => {
-      const tGeo = new THREE.CylinderGeometry(0.025, ft.rBot, ft.h, 12, 20, true);
-      tGeo.translate(0, ft.h / 2, 0);
+    fgTongues.forEach((spec, idx) => {
+      const tGeo = createVanGoghFlameTongueGeometry(spec);
       const tMesh = new THREE.Mesh(tGeo, cypressMat);
       tMesh.name = `ForegroundCypressTongue_${idx + 1}`;
       tMesh.castShadow = true;
-      tMesh.position.set(ft.ox, 0, ft.oz);
-      tMesh.rotation.set(0, ft.rotY, ft.leanZ);
       fgCypress.add(tMesh);
     });
 
     this.scene.add(fgCypress);
 
     // 2 slender Provençal sentinel flame cypresses + 16 outer flank & viaduct ridge cypresses
-    const sentinels: Array<{ name: string; x: number; z: number; h: number; rBot: number; rotY: number }> = [
-      { name: 'SentinelCypress_WestRidge', x: -45.0, z: -16.0, h: 13.8, rBot: 0.78, rotY: 1.2 },
-      { name: 'SentinelCypress_ChurchFlank', x: 15.2, z: -54.5, h: 13.6, rBot: 0.78, rotY: 2.9 }
+    const sentinels: Array<{
+      name: string;
+      x: number;
+      z: number;
+      h: number;
+      rBot: number;
+      rotY: number;
+      spire: FlameTongueSpec;
+      tongues: FlameTongueSpec[];
+    }> = [
+      {
+        name: 'SentinelCypress_WestRidge',
+        x: -45.0,
+        z: -16.0,
+        h: 15.2,
+        rBot: 0.88,
+        rotY: 1.2,
+        spire: {
+          height: 15.2,
+          baseRadius: 0.88,
+          radialSegs: 18,
+          heightSegs: 34,
+          sCurveX: -0.92,
+          sCurveZ: 0.42,
+          sFreq: 0.95,
+          sPhase: 1.4,
+          tipWhipX: 0.50,
+          tipWhipZ: -0.22,
+          bellyScale: 1.32
+        },
+        tongues: [
+          {
+            height: 11.6,
+            baseRadius: 0.60,
+            radialSegs: 12,
+            heightSegs: 22,
+            baseOffsetX: -0.78,
+            baseOffsetZ: 0.28,
+            bellyOutX: -0.40,
+            sCurveX: 0.48,
+            sCurveZ: -0.24,
+            sFreq: 0.95,
+            sPhase: 2.2,
+            bellyScale: 1.32
+          },
+          {
+            height: 8.8,
+            baseRadius: 0.64,
+            radialSegs: 12,
+            heightSegs: 20,
+            baseOffsetX: 0.86,
+            baseOffsetZ: 0.30,
+            bellyOutX: 0.68,
+            sCurveX: -0.46,
+            sCurveZ: 0.22,
+            sFreq: 0.95,
+            sPhase: 3.4,
+            bellyScale: 1.34
+          },
+          {
+            height: 9.8,
+            baseRadius: 0.54,
+            radialSegs: 12,
+            heightSegs: 20,
+            baseOffsetX: 0.32,
+            baseOffsetZ: -0.78,
+            bellyOutZ: -0.48,
+            sCurveX: -0.38,
+            sCurveZ: 0.32,
+            sFreq: 0.95,
+            sPhase: 4.8,
+            bellyScale: 1.30
+          }
+        ]
+      },
+      {
+        name: 'SentinelCypress_ChurchFlank',
+        x: 15.2,
+        z: -54.5,
+        h: 14.8,
+        rBot: 0.86,
+        rotY: 2.9,
+        spire: {
+          height: 14.8,
+          baseRadius: 0.86,
+          radialSegs: 18,
+          heightSegs: 34,
+          sCurveX: -0.88,
+          sCurveZ: 0.38,
+          sFreq: 0.95,
+          sPhase: 2.1,
+          tipWhipX: 0.48,
+          tipWhipZ: -0.20,
+          bellyScale: 1.32
+        },
+        tongues: [
+          {
+            height: 11.2,
+            baseRadius: 0.58,
+            radialSegs: 12,
+            heightSegs: 22,
+            baseOffsetX: -0.74,
+            baseOffsetZ: 0.25,
+            bellyOutX: -0.38,
+            sCurveX: 0.46,
+            sCurveZ: -0.22,
+            sFreq: 0.95,
+            sPhase: 3.0,
+            bellyScale: 1.32
+          },
+          {
+            height: 8.6,
+            baseRadius: 0.62,
+            radialSegs: 12,
+            heightSegs: 20,
+            baseOffsetX: 0.82,
+            baseOffsetZ: 0.26,
+            bellyOutX: 0.64,
+            sCurveX: -0.44,
+            sCurveZ: 0.22,
+            sFreq: 0.95,
+            sPhase: 4.2,
+            bellyScale: 1.34
+          },
+          {
+            height: 9.4,
+            baseRadius: 0.52,
+            radialSegs: 12,
+            heightSegs: 20,
+            baseOffsetX: 0.28,
+            baseOffsetZ: -0.74,
+            bellyOutZ: -0.44,
+            sCurveX: -0.36,
+            sCurveZ: 0.30,
+            sFreq: 0.95,
+            sPhase: 5.5,
+            bellyScale: 1.30
+          }
+        ]
+      }
     ];
     for (const st of sentinels) {
-      const sGeo = new THREE.CylinderGeometry(0.03, st.rBot, st.h, 14, 24, true);
-      sGeo.translate(0, st.h / 2, 0);
+      const sGeo = createVanGoghFlameTongueGeometry(st.spire);
       const sMesh = new THREE.Mesh(sGeo, cypressMat);
       sMesh.name = st.name;
       sMesh.castShadow = true;
       sMesh.position.set(st.x, getStarryNightLandscapeHeight(st.x, st.z) - 0.25, st.z);
       sMesh.rotation.y = st.rotY;
 
-      for (let ti = 0; ti < 2; ti++) {
-        const sign = ti === 0 ? -1 : 1;
-        const th = st.h * (ti === 0 ? 0.78 : 0.64);
-        const tGeo = new THREE.CylinderGeometry(0.025, st.rBot * 0.62, th, 10, 18, true);
-        tGeo.translate(0, th / 2, 0);
+      st.tongues.forEach((ts, ti) => {
+        const tGeo = createVanGoghFlameTongueGeometry(ts);
         const tMesh = new THREE.Mesh(tGeo, cypressMat);
         tMesh.name = `${st.name}_Tongue_${ti + 1}`;
         tMesh.castShadow = true;
-        tMesh.position.set(sign * 0.42, 0, sign * 0.28);
-        tMesh.rotation.set(0, ti * 2.1 + 0.5, sign * 0.045);
         sMesh.add(tMesh);
-      }
+      });
       this.scene.add(sMesh);
     }
 
@@ -1102,68 +1541,121 @@ export class StarryNightScene implements ISpace {
       { x: -42, z: -72, h: 13.2, rBot: 0.84 }
     ];
 
-    // Layered Botanical Conifer Cluster Geometry wrapping ALL cypresses (dense sculptural clusters, zero 2D strip look!)
+    // Slender, gently S-curved vertical flame-wisp ribbon pair hugging the cypress contours
     this.cypressLeafTex = createCypressNeedleAtlasTexture(renderer);
-    const frondParts: THREE.BufferGeometry[] = [];
-    for (const [ry, tiltX] of [
-      [0.0, 0.14],
-      [Math.PI * 0.5, -0.12],
-      [Math.PI, 0.14],
-      [Math.PI * 1.5, -0.12]
-    ]) {
-      const p = new THREE.PlaneGeometry(1.38, 1.72);
-      p.translate(0, 0.62, 0.14);
-      p.rotateX(tiltX);
-      p.rotateY(ry);
-      frondParts.push(p.index ? p.toNonIndexed() : p);
-      if (p.index) p.dispose();
-    }
+    const makeCurvedWispRibbon = (width: number, height: number, rotY: number, swayAmp: number): THREE.BufferGeometry => {
+      const segs = 4;
+      const pos = new Float32Array((segs + 1) * 2 * 3);
+      const nrm = new Float32Array((segs + 1) * 2 * 3);
+      const uvs = new Float32Array((segs + 1) * 2 * 2);
+      const idx: number[] = [];
+      for (let i = 0; i <= segs; i++) {
+        const v = i / segs;
+        const w = width * (1.0 - v * 0.42);
+        const cx = Math.sin(v * Math.PI * 1.45) * swayAmp;
+        const cz = -Math.pow(v, 1.35) * 0.14;
+        const cy = v * height;
+        const row = i * 2;
+        pos[row * 3] = cx - w * 0.5;
+        pos[row * 3 + 1] = cy;
+        pos[row * 3 + 2] = cz;
+        pos[(row + 1) * 3] = cx + w * 0.5;
+        pos[(row + 1) * 3 + 1] = cy;
+        pos[(row + 1) * 3 + 2] = cz;
+        nrm[row * 3] = 0;
+        nrm[row * 3 + 1] = 0.25;
+        nrm[row * 3 + 2] = 0.968;
+        nrm[(row + 1) * 3] = 0;
+        nrm[(row + 1) * 3 + 1] = 0.25;
+        nrm[(row + 1) * 3 + 2] = 0.968;
+        uvs[row * 2] = 0;
+        uvs[row * 2 + 1] = v;
+        uvs[(row + 1) * 2] = 1;
+        uvs[(row + 1) * 2 + 1] = v;
+        if (i < segs) {
+          const a = row;
+          const b = row + 1;
+          const c = row + 2;
+          const d = row + 3;
+          idx.push(a, b, d, a, d, c);
+        }
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
+      g.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+      g.setIndex(idx);
+      g.rotateY(rotY);
+      const nonIdx = g.toNonIndexed();
+      g.dispose();
+      return nonIdx;
+    };
+
+    const frondParts: THREE.BufferGeometry[] = [
+      makeCurvedWispRibbon(0.95, 2.25, 0.0, 0.11),
+      makeCurvedWispRibbon(0.95, 2.25, Math.PI * 0.48, -0.11)
+    ];
     const frondGeo = mergeGeometries(frondParts, false)!;
     frondParts.forEach((g) => g.dispose());
     frondGeo.computeBoundingSphere();
 
     const windTimeU = this.cypressWindTime;
     const windStrU = this.cypressWindStrength;
+    const windDirU = this.cypressMaterial.uniforms.uWindDirection;
     this.cypressFoliageMaterial = new THREE.MeshStandardMaterial({
       map: this.cypressLeafTex,
-      alphaTest: 0.36,
+      alphaTest: 0.30,
       side: THREE.DoubleSide,
-      roughness: 0.82,
+      emissive: new THREE.Color('#0c1b10'),
+      emissiveIntensity: 0.55,
+      roughness: 0.92,
       metalness: 0.0
     });
     this.cypressFoliageMaterial.onBeforeCompile = (shader) => {
       shader.uniforms.uTime = windTimeU;
       shader.uniforms.uWindStrength = windStrU;
+      shader.uniforms.uWindDirection = windDirU;
       shader.vertexShader = shader.vertexShader
         .replace(
           '#include <common>',
           `#include <common>
           uniform float uTime;
           uniform float uWindStrength;
+          uniform vec2 uWindDirection;
+          attribute vec3 aWindMeta;
           varying vec3 vCypressWorldPos;`
         )
         .replace(
           '#include <begin_vertex>',
           `#include <begin_vertex>
-          #ifdef USE_INSTANCING
-            vec3 instBase = vec3(instanceMatrix[3].xyz);
-          #else
-            vec3 instBase = vec3(0.0);
-          #endif
-          float cPhase = instBase.x * 0.45 + instBase.z * 0.45 + instBase.y * 0.35;
+          float cPhase = aWindMeta.x * 0.45 + aWindMeta.y * 0.45 + aWindMeta.z * 3.1;
           float cTip = clamp(uv.y, 0.0, 1.0);
-          float cSway = sin(uTime * 2.1 + cPhase) * 0.14 * uWindStrength * cTip;
-          transformed.x += cSway;
-          transformed.z += cos(uTime * 1.7 + cPhase) * 0.09 * uWindStrength * cTip;`
+          transformed.x += sin(uTime * 2.1 + cPhase) * 0.045 * uWindStrength * cTip;
+          transformed.z += cos(uTime * 1.7 + cPhase) * 0.030 * uWindStrength * cTip;`
         )
         .replace(
           '#include <project_vertex>',
-          `#include <project_vertex>
+          `vec4 mvPosition = vec4( transformed, 1.0 );
+          #ifdef USE_BATCHING
+            mvPosition = batchingMatrix * mvPosition;
+          #endif
           #ifdef USE_INSTANCING
-            vCypressWorldPos = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;
-          #else
-            vCypressWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
-          #endif`
+            mvPosition = instanceMatrix * mvPosition;
+          #endif
+          vec4 wPosCypress = modelMatrix * mvPosition;
+          float cHRatio = clamp(aWindMeta.z, 0.0, 1.0);
+          float cHeightMeters = max(0.0, wPosCypress.y - 0.35);
+          float cFlex = pow(cHRatio, 1.55) * clamp(cHeightMeters / 22.0, 0.28, 1.35);
+          vec2 cWindDir = normalize(uWindDirection);
+          float cWorldPhase = aWindMeta.x * 0.11 + aWindMeta.y * 0.09;
+          float cT = uTime * 1.85 + cWorldPhase;
+          float cTotalSway = (sin(cT + cHRatio * 4.2) + sin(cT * 1.7 + cHRatio * 9.5) * 0.34 + cos(cT * 2.5 + cHRatio * 15.0) * 0.16)
+                           * cFlex * uWindStrength * 0.72;
+          wPosCypress.x += cWindDir.x * cTotalSway;
+          wPosCypress.z += cWindDir.y * cTotalSway * 0.85;
+          vCypressWorldPos = wPosCypress.xyz;
+          mvPosition = viewMatrix * wPosCypress;
+          gl_Position = projectionMatrix * mvPosition;`
         );
       shader.fragmentShader = shader.fragmentShader
         .replace(
@@ -1180,32 +1672,138 @@ export class StarryNightScene implements ISpace {
           #include <opaque_fragment>`
         );
     };
-    this.cypressFoliageMaterial.customProgramCacheKey = () => 'starry-cypress-fronds-v1';
+    this.cypressFoliageMaterial.customProgramCacheKey = () => 'starry-cypress-fronds-v3';
 
     this.cypressDepthMaterial = new THREE.MeshDepthMaterial({
       depthPacking: THREE.RGBADepthPacking,
       map: this.cypressLeafTex,
-      alphaTest: 0.36,
+      alphaTest: 0.30,
       side: THREE.DoubleSide
     });
+
+    // Flank cypress merged 3-tongue unit-height flame geometry (single draw call for all 16 outer trees)
+    const flankSpireSpec: FlameTongueSpec = {
+      height: 1.0,
+      baseRadius: 0.64,
+      radialSegs: 14,
+      heightSegs: 22,
+      sCurveX: -0.58,
+      sCurveZ: 0.26,
+      sFreq: 0.95,
+      sPhase: 0.4,
+      tipWhipX: 0.32,
+      tipWhipZ: -0.14,
+      bellyScale: 1.32
+    };
+    const flankLeftSpec: FlameTongueSpec = {
+      height: 0.74,
+      baseRadius: 0.42,
+      radialSegs: 10,
+      heightSegs: 16,
+      baseOffsetX: -0.52,
+      baseOffsetZ: 0.18,
+      bellyOutX: -0.24,
+      sCurveX: 0.32,
+      sCurveZ: -0.14,
+      sFreq: 0.95,
+      sPhase: 1.4,
+      bellyScale: 1.32
+    };
+    const flankRightSpec: FlameTongueSpec = {
+      height: 0.54,
+      baseRadius: 0.44,
+      radialSegs: 10,
+      heightSegs: 14,
+      baseOffsetX: 0.58,
+      baseOffsetZ: 0.22,
+      bellyOutX: 0.42,
+      sCurveX: -0.30,
+      sCurveZ: 0.14,
+      sFreq: 0.95,
+      sPhase: 2.6,
+      bellyScale: 1.34
+    };
+    const flankParts = [flankSpireSpec, flankLeftSpec, flankRightSpec].map((sp) => {
+      const g = createVanGoghFlameTongueGeometry(sp);
+      const nonIdx = g.toNonIndexed();
+      g.dispose();
+      return nonIdx;
+    });
+    const flankUnitGeo = mergeGeometries(flankParts, false)!;
+    flankParts.forEach((g) => g.dispose());
+    flankUnitGeo.computeBoundingSphere();
+
+    const flankCoresMesh = new THREE.InstancedMesh(flankUnitGeo, this.cypressMaterial, flankCypresses.length);
+    flankCoresMesh.name = 'FlankCypressCores';
+    flankCoresMesh.castShadow = true;
 
     interface CypressTarget {
       x: number;
       z: number;
       h: number;
       rBot: number;
+      rotY: number;
       fronds: number;
       isFlank?: boolean;
+      spires: Array<{ spec: FlameTongueSpec; weight: number }>;
     }
     const allCypresses: CypressTarget[] = [
-      { x: treeX, z: treeZ, h: 27.5, rBot: 1.85, fronds: 245 },
-      { x: fgX, z: fgZ, h: 14.5, rBot: 1.18, fronds: 145 },
-      { x: -45.0, z: -16.0, h: 13.8, rBot: 0.95, fronds: 105 },
-      { x: 15.2, z: -54.5, h: 13.6, rBot: 0.95, fronds: 100 },
-      ...flankCypresses.map((fc) => ({ x: fc.x, z: fc.z, h: fc.h, rBot: fc.rBot * 1.05, fronds: 66, isFlank: true }))
+      {
+        x: treeX,
+        z: treeZ,
+        h: treeHeight,
+        rBot: heroSpec.baseRadius,
+        rotY: 0,
+        fronds: 165,
+        spires: [
+          { spec: heroSpec, weight: 0.52 },
+          { spec: heroTongues[0].spec, weight: 0.20 },
+          { spec: heroTongues[1].spec, weight: 0.16 },
+          { spec: heroTongues[3].spec, weight: 0.12 }
+        ]
+      },
+      {
+        x: fgX,
+        z: fgZ,
+        h: fgHeight,
+        rBot: fgSpec.baseRadius,
+        rotY: 0,
+        fronds: 105,
+        spires: [
+          { spec: fgSpec, weight: 0.56 },
+          { spec: fgTongues[0], weight: 0.24 },
+          { spec: fgTongues[1], weight: 0.20 }
+        ]
+      },
+      ...sentinels.map((st) => ({
+        x: st.x,
+        z: st.z,
+        h: st.h,
+        rBot: st.rBot,
+        rotY: st.rotY,
+        fronds: st.name === 'SentinelCypress_WestRidge' ? 75 : 70,
+        spires: [
+          { spec: st.spire, weight: 0.62 },
+          { spec: st.tongues[0], weight: 0.20 },
+          { spec: st.tongues[1], weight: 0.18 }
+        ]
+      })),
+      ...flankCypresses.map((fc, idx) => ({
+        x: fc.x,
+        z: fc.z,
+        h: fc.h,
+        rBot: fc.rBot,
+        rotY: (idx + 4) * 1.1,
+        fronds: 46,
+        isFlank: true,
+        spires: [{ spec: flankSpireSpec, weight: 1.0 }]
+      }))
     ];
 
     const totalFronds = allCypresses.reduce((sum, c) => sum + c.fronds, 0);
+    const windMetaArray = new Float32Array(totalFronds * 3);
+    frondGeo.setAttribute('aWindMeta', new THREE.InstancedBufferAttribute(windMetaArray, 3));
+
     const frondMesh = new THREE.InstancedMesh(frondGeo, this.cypressFoliageMaterial, totalFronds);
     frondMesh.name = 'CypressBotanicalFoliage';
     frondMesh.castShadow = true;
@@ -1218,65 +1816,78 @@ export class StarryNightScene implements ISpace {
     const cEuler = new THREE.Euler();
     const cScale = new THREE.Vector3();
     const frondPalette = [
-      new THREE.Color('#133024'),
-      new THREE.Color('#183d2c'),
-      new THREE.Color('#0e241f'),
-      new THREE.Color('#1c4238'),
-      new THREE.Color('#203e52')
+      new THREE.Color('#2c4826'),
+      new THREE.Color('#38562e'),
+      new THREE.Color('#233a24'),
+      new THREE.Color('#4e371d'),
+      new THREE.Color('#2b4744')
     ];
-
-    // Instanced unit-cylinder flank cores in LOCAL space (eliminates world-pos radial spike extrusion!)
-    const flankUnitGeo = new THREE.CylinderGeometry(0.035, 0.72, 1.0, 12, 20, true);
-    flankUnitGeo.translate(0, 0.5, 0);
-    flankUnitGeo.computeBoundingSphere();
-    const flankCoresMesh = new THREE.InstancedMesh(flankUnitGeo, this.cypressMaterial, flankCypresses.length);
-    flankCoresMesh.name = 'FlankCypressCores';
-    flankCoresMesh.castShadow = true;
 
     let fIdx = 0;
     let flankIdx = 0;
     for (let ci = 0; ci < allCypresses.length; ci++) {
       const cy = allCypresses[ci];
       const baseY = getStarryNightLandscapeHeight(cy.x, cy.z) - 0.25;
+      const cosR = Math.cos(cy.rotY);
+      const sinR = Math.sin(cy.rotY);
 
       if (cy.isFlank) {
         cPos.set(cy.x, baseY, cy.z);
-        cQuat.setFromAxisAngle(new THREE.Vector3(0, 1, 0), ci * 1.1);
+        cQuat.setFromAxisAngle(new THREE.Vector3(0, 1, 0), cy.rotY);
         cScale.set(cy.rBot, cy.h, cy.rBot);
         cDummy.compose(cPos, cQuat, cScale);
         flankCoresMesh.setMatrixAt(flankIdx++, cDummy);
       }
 
       for (let k = 0; k < cy.fronds; k++) {
-        const hRatio = 0.04 + (k / cy.fronds) * 0.93;
         const j1 = Math.abs(Math.sin((ci * 97 + k) * 12.9898) * 43758.5453) % 1.0;
         const j2 = Math.abs(Math.cos((ci * 53 + k) * 78.233) * 19341.123) % 1.0;
-        // True sinuous Van Gogh flame taper: lush lower/mid crown tapering cleanly to a sculpted flame tip
-        const tipPinch = 1.0 - Math.pow(Math.max(0, (hRatio - 0.38) / 0.62), 1.25) * 0.80;
-        const flameEnvelope = Math.pow(Math.sin(Math.min(1, hRatio * 1.03) * Math.PI * 0.94), 0.64) * tipPinch;
-        const radiusAtH = cy.rBot * (0.14 + 0.82 * flameEnvelope) * (0.64 + 0.38 * j1);
-        const ang = k * 2.3999632 + ci * 1.1;
-        const flameCurveX = Math.pow(hRatio, 1.38) * 0.95 * Math.sin(hRatio * 5.1) * (cy.h / 27.5);
-        const flameCurveZ = Math.pow(hRatio, 1.55) * 0.42 * Math.cos(hRatio * 4.8) * (cy.h / 27.5);
-        const fx = cy.x + Math.cos(ang) * radiusAtH + flameCurveX;
-        const fz = cy.z + Math.sin(ang) * radiusAtH + flameCurveZ;
-        const fy = baseY + hRatio * cy.h * 0.96;
+        const j3 = Math.abs(Math.sin((ci * 37 + k * 3) * 29.173) * 28411.713) % 1.0;
 
-        cPos.set(fx, fy, fz);
-        // Upward-curving flame bough cluster orientation (zero flat outward-jutting strip edges!)
-        cEuler.set(0.10 + j1 * 0.14, -ang + Math.PI * 0.5, (j2 - 0.5) * 0.22, 'YXZ');
+        // Pick main spire or major side tongue proportionally by weight
+        let targetSpec = cy.spires[0].spec;
+        let accum = 0;
+        for (const sp of cy.spires) {
+          accum += sp.weight;
+          if (j3 <= accum) {
+            targetSpec = sp.spec;
+            break;
+          }
+        }
+
+        const tLocal = 0.14 + Math.pow(k / cy.fronds, 0.88) * 0.82;
+        const spine = evaluateFlameSpine(targetSpec, tLocal);
+        const hRatio = Math.min(1.0, (spine.y * (cy.isFlank ? cy.h : 1.0)) / cy.h);
+
+        const ang = k * 2.3999632 + ci * 1.1;
+        const hugR = spine.radius * (0.94 + 0.14 * j1);
+        const lx = (spine.x + Math.cos(ang) * hugR) * (cy.isFlank ? cy.rBot : 1.0);
+        const lz = (spine.z + Math.sin(ang) * hugR) * (cy.isFlank ? cy.rBot : 1.0);
+        const rx = lx * cosR + lz * sinR;
+        const rz = -lx * sinR + lz * cosR;
+        const fy = baseY + spine.y * (cy.isFlank ? cy.h : 1.0);
+
+        cPos.set(cy.x + rx, fy, cy.z + rz);
+        // Gentle upward tangential tilt hugging the flame flow (zero spiky outward needles)
+        cEuler.set(0.06 + j1 * 0.08, -ang + Math.PI * 0.5 + cy.rotY, (j2 - 0.5) * 0.16, 'YXZ');
         cQuat.setFromEuler(cEuler);
-        const s = (0.36 + 0.66 * flameEnvelope) * (0.82 + 0.32 * j2) * Math.min(1.25, Math.max(0.70, cy.h / 18.0));
-        cScale.set(s * Math.max(0.32, tipPinch), s * (0.88 + 0.28 * (1 - hRatio * 0.35)), s * Math.max(0.32, tipPinch));
+
+        const taperScale = (0.48 + 0.62 * Math.sin(Math.pow(tLocal, 0.72) * Math.PI * 0.92)) * (1.0 - tLocal * 0.42);
+        const s = taperScale * (0.82 + 0.32 * j2) * Math.min(1.30, Math.max(0.70, cy.h / 19.0));
+        cScale.set(s, s * (0.95 + 0.25 * (1.0 - tLocal * 0.3)), s);
         cDummy.compose(cPos, cQuat, cScale);
         frondMesh.setMatrixAt(fIdx, cDummy);
         frondMesh.setColorAt(fIdx, frondPalette[(ci + k) % frondPalette.length]);
+        windMetaArray[fIdx * 3] = cy.x;
+        windMetaArray[fIdx * 3 + 1] = cy.z;
+        windMetaArray[fIdx * 3 + 2] = hRatio;
         fIdx++;
       }
     }
     frondMesh.count = fIdx;
     frondMesh.instanceMatrix.needsUpdate = true;
     if (frondMesh.instanceColor) frondMesh.instanceColor.needsUpdate = true;
+    (frondGeo.attributes.aWindMeta as THREE.InstancedBufferAttribute).needsUpdate = true;
     this.scene.add(frondMesh);
 
     if (flankIdx > 0) {
@@ -1417,7 +2028,7 @@ export class StarryNightScene implements ISpace {
       const rad = 0.8 + f2 * 2.0;
       const x = -19.0 + Math.cos(ang) * rad;
       const z = -14.5 + Math.sin(ang) * rad;
-      const y = treeBaseY + 3.0 + f3 * 18.0;
+      const y = treeBaseY + 3.5 + f3 * 22.0;
       pos.set(x, y, z);
       dummy.compose(pos, quat, scale);
       leafMesh.setMatrixAt(i, dummy);

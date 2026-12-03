@@ -35,40 +35,42 @@ export const cypressVertexShader = /* glsl */ `
     // Sculpt sinuous Van Gogh flame-like twisting cypress lobes in local tree space
     float angle = atan(position.z, position.x);
     float flamePinch = sin(hRatio * 3.14159);
-    float tipTaper = mix(1.0, 0.35, smoothstep(0.74, 1.0, hRatio));
-    float lobe = max(0.36,
-      (1.0 + 0.32 * sin(angle * 5.0 + hRatio * 9.5) * flamePinch
-           + 0.18 * cos(angle * 7.0 - hRatio * 12.5) * flamePinch
-           + 0.09 * sin(angle * 11.0 + hRatio * 17.0) * flamePinch) * tipTaper
+    // Taper smoothly above mid-height to a slender flickering candle-flame tip
+    float tipTaper = mix(1.0, 0.08, pow(smoothstep(0.46, 1.0, hRatio), 0.92));
+    float lobe = max(0.08,
+      (1.0 + 0.34 * sin(angle * 5.0 + hRatio * 9.5) * flamePinch
+           + 0.19 * cos(angle * 7.0 - hRatio * 12.5) * flamePinch
+           + 0.10 * sin(angle * 11.0 + hRatio * 17.0) * flamePinch) * tipTaper
     );
-    vLobeCrest = clamp((lobe - 0.62) / 0.80, 0.0, 1.0);
+    vLobeCrest = clamp((lobe / max(tipTaper, 0.15) - 0.62) / 0.72, 0.0, 1.0);
 
     // Perturb cylinder normal analytically by the flame lobe slope for crisp 3D moonlit relief
     float dLobeDA = (
-      1.60 * cos(angle * 5.0 + hRatio * 9.5)
-      - 1.26 * sin(angle * 7.0 - hRatio * 12.5)
-      + 0.99 * cos(angle * 11.0 + hRatio * 17.0)
+      1.70 * cos(angle * 5.0 + hRatio * 9.5)
+      - 1.33 * sin(angle * 7.0 - hRatio * 12.5)
+      + 1.10 * cos(angle * 11.0 + hRatio * 17.0)
     ) * flamePinch * tipTaper;
     vec3 tangA = vec3(-sin(angle), 0.0, cos(angle));
-    vec3 sculptedNormal = normalize(normal - tangA * (dLobeDA / max(lobe, 0.36)) * 0.36);
+    vec3 sculptedNormal = normalize(normal - tangA * (dLobeDA / max(lobe, 0.18)) * 0.36);
 
     vec3 sculpted = position;
     sculpted.xz *= lobe;
-    // Sinuous candle-flame S-curve bending gracefully toward the tip
-    sculpted.x += pow(hRatio, 1.45) * 1.42 * sin(hRatio * 4.4);
-    sculpted.z += pow(hRatio, 1.65) * 0.58 * cos(hRatio * 4.8);
+    // Sinuous candle-flame double-S curve bending gracefully toward the tip (scale-safe for instanced & hero trees)
+    float localCurveScale = clamp(length(position.xz) * 0.6 + 0.55, 0.45, 1.35);
+    sculpted.x += pow(hRatio, 1.38) * 0.95 * localCurveScale * sin(hRatio * 5.1);
+    sculpted.z += pow(hRatio, 1.55) * 0.42 * localCurveScale * cos(hRatio * 4.8);
 
-    // Organic flame-shaped displacement undulating with (y / H)^1.5
+    // Organic flame-shaped displacement undulating with (y / H)^1.5 (uses hRatio so instanced unit-height trees sway identically)
     float flex = pow(hRatio, 1.5);
 
     vec2 windDir = normalize(uWindDirection);
     float t = uTime * 2.2;
 
-    float swayPrimary = sin(t + position.y * 0.35);
-    float flutter1 = sin(t * 1.8 + position.y * 0.8 + position.x * 1.2) * 0.45;
-    float flutter2 = cos(t * 2.6 + position.y * 1.4 + position.z * 1.5) * 0.25;
+    float swayPrimary = sin(t + hRatio * 8.5);
+    float flutter1 = sin(t * 1.8 + hRatio * 16.0 + position.x * 1.2) * 0.45;
+    float flutter2 = cos(t * 2.6 + hRatio * 24.0 + position.z * 1.5) * 0.25;
 
-    float totalSway = (swayPrimary + flutter1 + flutter2) * flex * uWindStrength;
+    float totalSway = (swayPrimary + flutter1 + flutter2) * flex * uWindStrength * 0.85;
 
     vec3 displacedPosition = sculpted;
     displacedPosition.x += windDir.x * totalSway;

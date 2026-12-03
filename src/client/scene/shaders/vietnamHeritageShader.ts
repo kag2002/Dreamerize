@@ -1461,37 +1461,57 @@ export function createVietnamSkyMaterial(customUniforms?: Partial<{
         sky += mieGlowCol * horizonBand * (0.08 + 0.36 * sunAzimuth) * dayVis;
         sky += mieGlowCol * (mieTight * 0.14 + mieBroad * 0.26) * (0.85 + 0.18 * uBassEnergy) * dayVis;
 
-        // Multi-Layer Volumetric Cloud Banding & Forward-Scattering Silver Lining
-        if (h > 0.03 && uCloudCoverage > 0.01) {
-          float planeT = 1.0 / max(h, 0.08);
-          vec2 skyXZ = dir.xz * min(planeT, 10.0);
-          float drift = uTime * 0.006 * max(0.1, uCloudSpeed);
-          vec2 cloudUv = skyXZ * 0.42 + vec2(drift, -drift * 0.55);
+        // Layered Photographic Sunset Cirrus & Sculpted Cumulus Scattering
+        if (h > 0.02 && uCloudCoverage > 0.01) {
+          float planeT = 1.0 / max(h, 0.06);
+          vec2 skyXZ = dir.xz * min(planeT, 12.0);
+          float drift = uTime * 0.005 * max(0.1, uCloudSpeed);
+          vec2 baseUv = skyXZ * 0.34 + vec2(drift, -drift * 0.42);
 
-          // Octave 1: Low-altitude sweeping tropical sunset cumulus bands
-          float nBase = vhFbm3(vec3(cloudUv * 0.95, 1.7));
-          float nBillow = vhFbm3(vec3(cloudUv * 2.35 + vec2(3.1, 2.3), 3.2));
-          float density = nBase * 0.65 + nBillow * 0.35;
+          // Layer 1: High-altitude wispy sunset cirrus mares' tails (stretched domain-warped filaments)
+          vec2 warp = vec2(
+            vhFbm3(vec3(baseUv * 0.85, 2.1)),
+            vhFbm3(vec3(baseUv * 0.85 + vec2(4.7, 1.9), 5.3))
+          );
+          vec2 cirrusUv = baseUv * vec2(0.55, 2.25) + warp * 0.95;
+          float cirrusStreak = vhFbm3(vec3(cirrusUv * 1.65, 1.4));
+          float cirrusDetail = vhFbm3(vec3(cirrusUv * 4.4 + warp * 0.6, 3.8));
+          float cirrusDens = smoothstep(0.50, 0.80, cirrusStreak * 0.68 + cirrusDetail * 0.32);
+          float cirrusHorizon = smoothstep(0.03, 0.16, h) * (1.0 - smoothstep(0.60, 0.95, h));
+          vec3 cirrusWarm = mix(vec3(0.72, 0.50, 0.56), vec3(1.0, 0.78, 0.54), pow(sunCos, 1.4));
+          cirrusWarm = mix(cirrusWarm, vec3(0.22, 0.27, 0.42), uNightFactor);
+          sky = mix(sky, cirrusWarm, clamp(cirrusDens * cirrusHorizon * 0.42, 0.0, 0.65));
 
-          // Octave 2: Mid-altitude silky dragon-cloud streamers
-          float nStreamer = sin(cloudUv.x * 1.8 + cloudUv.y * 0.7 + nBase * 2.4) * 0.5 + 0.5;
-          density = mix(density, density * (0.8 + 0.4 * nStreamer), 0.5);
+          // Layer 2: Sculpted mid-altitude sunset cumulus / altocumulus banks with 2-tap sun self-shadowing
+          vec2 cumUv = baseUv * 1.05 + warp * 0.45;
+          float cMacro = vhFbm3(vec3(cumUv * 0.92, 7.1));
+          float cBillow = vhFbm3(vec3(cumUv * 2.45 + vec2(2.3, 6.1), 9.4));
+          float cMicro = vhNoise3(vec3(cumUv * 6.8, 4.2));
+          float density = cMacro * 0.58 + cBillow * 0.30 + cMicro * 0.12;
 
-          float threshold = mix(0.62, 0.45, clamp(uCloudCoverage, 0.0, 1.0));
-          float horizonFade = smoothstep(0.03, 0.14, h) * (1.0 - smoothstep(0.72, 0.96, h));
-          float cloudAlpha = smoothstep(threshold, threshold + 0.20, density) * horizonFade;
+          float threshold = mix(0.64, 0.46, clamp(uCloudCoverage, 0.0, 1.0));
+          float horizonFade = smoothstep(0.025, 0.13, h) * (1.0 - smoothstep(0.62, 0.92, h));
+          float cloudAlpha = smoothstep(threshold, threshold + 0.18, density) * horizonFade;
 
-          // Backlit silver lining rim glow around cloud edges when facing sun/dusk light
-          float silverLining = pow(sunCos, 5.0) * (1.0 - smoothstep(threshold, threshold + 0.12, density)) * dayVis;
+          vec2 sunOff = sunXZ * 0.18;
+          float sMacro = vhFbm3(vec3((cumUv + sunOff) * 0.92, 7.1));
+          float sBillow = vhFbm3(vec3((cumUv + sunOff) * 2.45 + vec2(2.3, 6.1), 9.4));
+          float shadowSamp = sMacro * 0.62 + sBillow * 0.38;
+          float directSun = clamp(1.0 - smoothstep(threshold - 0.05, threshold + 0.22, shadowSamp) * 0.78, 0.18, 1.0);
+          directSun = mix(directSun, 1.0, smoothstep(threshold + 0.10, threshold + 0.34, density) * 0.45);
+
+          float silverLining = pow(sunCos, 6.0) * (1.0 - smoothstep(threshold, threshold + 0.14, density)) * dayVis;
           float moonRim = pow(max(dot(dir, -sunDir), 0.0), 3.5) * (1.0 - smoothstep(threshold, threshold + 0.12, density)) * uNightFactor * 0.65;
 
-          vec3 cirrusShadow = mix(vec3(0.40, 0.38, 0.52), vec3(0.08, 0.10, 0.18), uNightFactor);
-          vec3 cirrusGold = mix(vec3(1.0, 0.78, 0.52), vec3(0.24, 0.28, 0.38), uNightFactor);
-          vec3 cirrusCol = mix(cirrusShadow, cirrusGold, smoothstep(0.35, 0.78, density) * 0.7 + 0.3 * pow(sunCos, 2.0));
-          cirrusCol += vec3(1.0, 0.88, 0.65) * silverLining * 1.6;
-          cirrusCol += vec3(0.75, 0.85, 1.0) * moonRim * 0.9;
+          vec3 cumBelly = mix(vec3(0.32, 0.33, 0.48), vec3(0.08, 0.10, 0.18), uNightFactor);
+          vec3 cumCoral = mix(vec3(0.92, 0.58, 0.44), vec3(0.18, 0.22, 0.34), uNightFactor);
+          vec3 cumSunlit = mix(vec3(1.0, 0.82, 0.58), vec3(0.28, 0.32, 0.44), uNightFactor);
+          vec3 cumCol = mix(cumBelly, cumCoral, smoothstep(0.18, 0.65, directSun) * (0.55 + 0.45 * uDuskFactor));
+          cumCol = mix(cumCol, cumSunlit, smoothstep(0.52, 0.96, directSun));
+          cumCol += vec3(1.0, 0.86, 0.62) * silverLining * 1.45;
+          cumCol += vec3(0.75, 0.85, 1.0) * moonRim * 0.85;
 
-          sky = mix(sky, cirrusCol, clamp(cloudAlpha * 0.46, 0.0, 1.0));
+          sky = mix(sky, cumCol, clamp(cloudAlpha * 0.72, 0.0, 0.82));
         }
 
         // Crisp solar disc & radiant amber corona
@@ -1626,12 +1646,14 @@ export function createVietnamTerrainMaterial(sunDir: THREE.Vector3): THREE.Shade
         vec3 dryEarth = vec3(0.24, 0.16, 0.10);
         vec3 limestoneRock = vec3(0.24, 0.23, 0.21);
 
-        vec3 albedo = mix(lushEmerald, sunlitChartreuse, smoothstep(0.30, 0.72, fbmLarge));
-        albedo = mix(albedo, deepJungleMoss, smoothstep(0.42, 0.78, vtFbm(xz * 0.055 + 3.1)) * 0.48);
-        albedo = mix(albedo, vec3(0.11, 0.21, 0.06), smoothstep(0.48, 0.76, vtFbm(xz * 0.085 + 6.7)) * 0.35);
-        albedo *= 0.86 + 0.28 * fbmFine;
-        float meadowFleck = smoothstep(0.80, 0.96, vtNoise(xz * 2.4 + 1.9)) * (1.0 - smoothstep(0.12, 0.28, slope));
-        albedo = mix(albedo, vec3(0.38, 0.42, 0.14), meadowFleck * 0.34);
+        vec3 albedo = mix(lushEmerald, sunlitChartreuse, smoothstep(0.26, 0.70, fbmLarge));
+        albedo = mix(albedo, deepJungleMoss, smoothstep(0.38, 0.76, vtFbm(xz * 0.055 + 3.1)) * 0.52);
+        albedo = mix(albedo, vec3(0.11, 0.22, 0.06), smoothstep(0.44, 0.74, vtFbm(xz * 0.095 + 6.7)) * 0.40);
+        // Subtle clover/fern dappled canopy shade variation on flat park lawns (closing bare olive expanse)
+        float lawnDapple = smoothstep(0.35, 0.78, vtFbm(xz * 0.19 + 2.4));
+        albedo *= mix(0.78, 1.14, lawnDapple) * (0.86 + 0.28 * fbmFine);
+        float meadowFleck = smoothstep(0.78, 0.95, vtNoise(xz * 2.4 + 1.9)) * (1.0 - smoothstep(0.12, 0.28, slope));
+        albedo = mix(albedo, vec3(0.38, 0.42, 0.14), meadowFleck * 0.36);
         float slopeScree = smoothstep(0.14, 0.36, slope) * smoothstep(0.62, 0.88, fbmFine);
         albedo = mix(albedo, vec3(0.28, 0.26, 0.20), slopeScree * 0.30);
         float lateritePatch = smoothstep(0.56, 0.84, fbmMid) * smoothstep(2.6, 18.0, y);
@@ -1832,19 +1854,31 @@ export function createVietnamTerrainMaterial(sunDir: THREE.Vector3): THREE.Shade
           float isVanMieu = (1.0 - smoothstep(28.0, 34.0, abs(xz.x))) * smoothstep(-58.0, -52.0, xz.y) * (1.0 - smoothstep(60.0, 66.0, xz.y));
           vec2 tileUv = xz / mix(1.5, 0.72, isVanMieu);
           vec2 tileF = fract(tileUv);
-          float joint = step(tileF.x, 0.05) + step(tileF.y, 0.05);
+          float jointX = 1.0 - smoothstep(0.0, 0.075, min(tileF.x, 1.0 - tileF.x));
+          float jointY = 1.0 - smoothstep(0.0, 0.075, min(tileF.y, 1.0 - tileF.y));
+          float joint = clamp(jointX + jointY, 0.0, 1.0);
           float slabVar = vtHash(floor(tileUv));
-          // Ceremonial warm sandstone runner along central axis (|x| < 3.6m)
+          // Ceremonial warm Thanh Hóa sandstone runner along central Thần Đạo axis (|x| < 3.6m)
           float runner = (1.0 - smoothstep(3.1, 3.6, abs(xz.x))) * causeMask;
-          vec3 stoneCol = mix(vec3(0.45, 0.41, 0.36), vec3(0.57, 0.52, 0.44), slabVar);
-          vec3 vmStoneCol = mix(vec3(0.36, 0.36, 0.34), vec3(0.47, 0.46, 0.42), slabVar);
+          vec3 stoneCol = mix(vec3(0.38, 0.34, 0.29), vec3(0.51, 0.46, 0.38), slabVar);
+          vec3 vmStoneCol = mix(vec3(0.29, 0.29, 0.28), vec3(0.42, 0.41, 0.37), slabVar);
           stoneCol = mix(stoneCol, vmStoneCol, isVanMieu * 0.85);
-          stoneCol = mix(stoneCol, vec3(0.56, 0.46, 0.34), runner * 0.42);
-          vec3 jointCol = mix(vec3(0.20, 0.20, 0.17), vec3(0.14, 0.24, 0.12), smoothstep(0.40, 0.78, fbmMid) * 0.65);
-          stoneCol = mix(stoneCol, jointCol, clamp(joint, 0.0, 1.0) * 0.72);
-          stoneCol *= 0.93 + 0.12 * fbmFine;
+          stoneCol = mix(stoneCol, vec3(0.50, 0.40, 0.29), runner * 0.48);
+
+          // Weathered dark mortar & creeping moss in slab joints & shaded paver corners
+          float mossCreep = smoothstep(0.38, 0.74, fbmMid) * (0.45 + 0.55 * smoothstep(2.8, 7.5, abs(xz.x)));
+          vec3 mortarCol = vec3(0.14, 0.14, 0.12);
+          vec3 mossJointCol = vec3(0.10, 0.21, 0.08);
+          vec3 jointCol = mix(mortarCol, mossJointCol, mossCreep * 0.75);
+          stoneCol = mix(stoneCol, jointCol, joint * 0.82);
+
+          // Subtle damp/wet-stone pockets across foreground pavers catching low golden-hour specular sheen
+          float wetPaver = smoothstep(0.54, 0.78, vtFbm(xz * 0.24 + vec2(3.7, 1.9))) * isVanMieu;
+          stoneCol = mix(stoneCol, stoneCol * vec3(0.68, 0.70, 0.72), wetPaver * 0.55);
+          stoneCol *= 0.88 + 0.18 * fbmFine;
           albedo = mix(albedo, stoneCol, stoneMask);
-          roughness = mix(roughness, mix(0.60, 0.76, isVanMieu), stoneMask);
+          float paverRough = mix(mix(0.58, 0.74, isVanMieu), 0.18, wetPaver * 0.85);
+          roughness = mix(roughness, paverRough, stoneMask);
         }
 
         // 5. Southern Sandy-Beach Tint (z > 440 on y > -0.25, Phú Quốc & Côn Đảo coasts, excluding Mũi Cà Mau mangrove cape)
@@ -1877,22 +1911,22 @@ export function createVietnamTerrainMaterial(sunDir: THREE.Vector3): THREE.Shade
         // Cloud shadow modulation synced with VolumetricCloudDome (crisp sunlight pools vs cool shadows)
         float cloudSun = mix(0.42, 1.0, sampleCloudShadowAtXZ(xz.x, xz.y, uTime, uCloudCoverage, 0.65));
 
-        // Golden-hour physically inspired lighting with cool sky shadow fill
+        // Golden-hour physically inspired lighting with cool twilight sky shadow fill
         float NdotL = max(dot(perturbN, L), 0.0) * cloudSun;
         vec3 sunColor = uSunColor;
-        vec3 skyAmbient = mix(vec3(0.11, 0.17, 0.28), vec3(0.24, 0.33, 0.46), clamp(N.y * 0.5 + 0.5, 0.0, 1.0)) * uAmbientScale;
-        vec3 bounceLight = vec3(0.10, 0.12, 0.09) * max(0.0, -N.y * 0.5 + 0.5) * uAmbientScale;
+        vec3 skyAmbient = mix(vec3(0.08, 0.13, 0.24), vec3(0.18, 0.26, 0.40), clamp(N.y * 0.5 + 0.5, 0.0, 1.0)) * uAmbientScale;
+        vec3 bounceLight = vec3(0.07, 0.08, 0.07) * max(0.0, -N.y * 0.5 + 0.5) * uAmbientScale;
 
         vec3 H = normalize(L + V);
         float shininess = mix(180.0, 12.0, roughness);
-        float spec = pow(max(dot(perturbN, H), 0.0), shininess) * mix(0.85, 0.04, roughness) * cloudSun;
+        float spec = pow(max(dot(perturbN, H), 0.0), shininess) * mix(0.95, 0.04, roughness) * cloudSun;
 
         // Specular golden sky reflection strictly on flooded Sapa water terraces (grazing Fresnel only)
         vec3 R = reflect(-V, perturbN);
         float skyFresnel = pow(1.0 - max(dot(perturbN, V), 0.0), 3.4);
         vec3 skyRefl = mix(vec3(0.95, 0.72, 0.42), vec3(0.26, 0.46, 0.74), clamp(R.y * 1.3, 0.0, 1.0));
 
-        vec3 color = albedo * (skyAmbient + bounceLight + sunColor * NdotL * 1.15);
+        vec3 color = albedo * (skyAmbient + bounceLight + sunColor * NdotL * 1.24);
         color += sunColor * spec * (1.0 + uBassEnergy * 0.15);
         color = mix(color, skyRefl * 0.78, clamp(sapaWaterMask * (0.14 + 0.72 * skyFresnel), 0.0, 0.80));
 
@@ -1990,22 +2024,25 @@ export function createVietnamBayWaterMaterial(sunDir: THREE.Vector3): THREE.Shad
         vec2 xz = vWorldPos.xz;
         float t = uTime;
 
-        // Multi-directional ripple normal
-        float r1 = vwNoise(xz * 0.45 + vec2(t * 0.32, -t * 0.24));
-        float r2 = vwNoise(xz * 1.15 + vec2(-t * 0.45, t * 0.36));
-        float r3 = vwNoise(xz * 2.50 + vec2(t * 0.55, t * 0.42));
-        float hC = r1 * 0.55 + r2 * 0.30 + r3 * 0.15;
+        // Dual-scroll multi-octave directional ripple normals (reads crisply up-close & top-down)
+        float r1 = vwNoise(xz * 0.42 + vec2(t * 0.28, -t * 0.22));
+        float r2 = vwNoise(xz * 1.25 + vec2(-t * 0.42, t * 0.34));
+        float r3 = vwNoise(xz * 2.95 + vec2(t * 0.54, t * 0.41));
+        float r4 = vwNoise(xz * 5.80 + vec2(-t * 0.65, -t * 0.48));
+        float hC = r1 * 0.42 + r2 * 0.30 + r3 * 0.18 + r4 * 0.10;
 
-        float eps = 0.25;
-        float hX = vwNoise((xz + vec2(eps, 0.0)) * 0.45 + vec2(t * 0.32, -t * 0.24)) * 0.55
-                 + vwNoise((xz + vec2(eps, 0.0)) * 1.15 + vec2(-t * 0.45, t * 0.36)) * 0.30;
-        float hZ = vwNoise((xz + vec2(0.0, eps)) * 0.45 + vec2(t * 0.32, -t * 0.24)) * 0.55
-                 + vwNoise((xz + vec2(0.0, eps)) * 1.15 + vec2(-t * 0.45, t * 0.36)) * 0.30;
+        float eps = 0.22;
+        float hX = vwNoise((xz + vec2(eps, 0.0)) * 0.42 + vec2(t * 0.28, -t * 0.22)) * 0.42
+                 + vwNoise((xz + vec2(eps, 0.0)) * 1.25 + vec2(-t * 0.42, t * 0.34)) * 0.30
+                 + vwNoise((xz + vec2(eps, 0.0)) * 2.95 + vec2(t * 0.54, t * 0.41)) * 0.18;
+        float hZ = vwNoise((xz + vec2(0.0, eps)) * 0.42 + vec2(t * 0.28, -t * 0.22)) * 0.42
+                 + vwNoise((xz + vec2(0.0, eps)) * 1.25 + vec2(-t * 0.42, t * 0.34)) * 0.30
+                 + vwNoise((xz + vec2(0.0, eps)) * 2.95 + vec2(t * 0.54, t * 0.41)) * 0.18;
 
         vec2 hkWDelta = abs(xz - vec2(62.0, 22.0)) / 40.0;
         float dHoanKiem = pow(pow(hkWDelta.x, 3.2) + pow(hkWDelta.y, 3.2), 1.0 / 3.2);
         float isHoanKiem = 1.0 - smoothstep(0.95, 1.06, dHoanKiem);
-        float rippleAmp = (0.24 + uBassEnergy * 0.08) * mix(1.0, 0.52, isHoanKiem);
+        float rippleAmp = (0.28 + uBassEnergy * 0.08) * mix(1.0, 0.82, isHoanKiem);
         vec3 N = normalize(vec3((hC - hX) * rippleAmp / eps, 1.0, (hC - hZ) * rippleAmp / eps));
         vec3 V = normalize(cameraPosition - vWorldPos);
         vec3 L = normalize(uSunDirection);
@@ -2059,34 +2096,69 @@ export function createVietnamBayWaterMaterial(sunDir: THREE.Vector3): THREE.Shad
         deepBody = mix(deepBody, craterColor, isCraterLake);
         deepBody = mix(deepBody, vec3(0.025, 0.21, 0.22), isEstuary * 0.65);
 
-        vec3 hoanKiemJade = vec3(0.014, 0.220, 0.148);
-        float hkRimDark = mix(0.68, 1.08, 1.0 - smoothstep(0.72, 0.98, dHoanKiem));
-        float hkIsletDark = min(smoothstep(7.0, 14.5, length(xz - vec2(52.0, 22.0))), smoothstep(6.8, 14.0, length(xz - vec2(78.0, 3.0))));
-        vec3 hoanKiemCol = hoanKiemJade * hkRimDark * mix(0.74, 1.0, hkIsletDark);
+        // Rich dark-jade Hoàn Kiếm water with turbidity patterns, shoreline wet-stone darkening & Fresnel tree/pagoda/sky reflections
+        float hkTurb = vwNoise(xz * 0.11 + vec2(1.3, 4.7)) * 0.65 + r1 * 0.35;
+        vec3 hkDeepJade = mix(vec3(0.010, 0.088, 0.068), vec3(0.022, 0.138, 0.098), hkTurb);
+        float hkRimDark = mix(0.54, 1.05, 1.0 - smoothstep(0.68, 0.99, dHoanKiem));
+        float dGoRua = length(xz - vec2(52.0, 22.0));
+        float dDaoNgoc = length(xz - vec2(78.0, 3.0));
+        float hkIsletDark = min(smoothstep(7.5, 15.0, dGoRua), smoothstep(7.0, 14.5, dDaoNgoc));
+        vec3 hoanKiemCol = hkDeepJade * hkRimDark * mix(0.62, 1.0, hkIsletDark);
         deepBody = mix(deepBody, hoanKiemCol, isHoanKiem);
 
-        // Balanced Fresnel sky reflection keeping rich emerald/sapphire water absorption even at low grazing angles
+        // Realistic Schlick Fresnel reflection (rich depth at steep angles, mirrored sky/trees/pagodas at grazing angles)
         float cosTheta = max(dot(N, V), 0.0);
-        float fresnel = 0.04 + 0.34 * pow(1.0 - cosTheta, 3.8);
+        float fresnel = 0.04 + 0.86 * pow(1.0 - cosTheta, 4.2);
 
         vec3 R = reflect(-V, N);
-        vec3 coolHoriz = mix(uHorizonColor, vec3(0.16, 0.44, 0.50), 0.72);
-        vec3 skyRefl = mix(mix(deepBody * 1.25, coolHoriz, 0.32), uSkyTopColor * 0.88, clamp(R.y * 2.2 + 0.30, 0.0, 1.0));
-        // Golden solar reflection ribbon
         float sunReflAngle = max(dot(R, L), 0.0);
-        vec3 sunGlint = uSunColor * pow(sunReflAngle, 160.0) * (1.45 + uTrebleEnergy * 0.45);
-        vec3 sunBroad = uSunColor * 0.65 * pow(sunReflAngle, 18.0) * 0.30;
+        vec3 horizReflCol = mix(uHorizonColor * 0.85, vec3(0.28, 0.36, 0.42), 0.42);
+        vec3 skyRefl = mix(horizReflCol, uSkyTopColor * 0.92, clamp(R.y * 2.4 + 0.15, 0.0, 1.0));
+        // Reflected sunset cloud bands in water
+        float reflCloud = vwNoise(R.xz / max(0.14, abs(R.y) + 0.14) * 0.85 + vec2(t * 0.02, -t * 0.015));
+        skyRefl = mix(skyRefl, mix(vec3(0.75, 0.48, 0.36), uHorizonColor, 0.55), smoothstep(0.48, 0.78, reflCloud) * 0.42 * (1.0 - smoothstep(0.15, 0.65, R.y)));
 
-        vec3 waterCol = mix(deepBody, skyRefl, clamp(fresnel, 0.04, 0.36)) + sunGlint + sunBroad;
+        // Reflected shoreline tree canopy & pagoda silhouettes around Hoàn Kiếm & Hồ Linh Chiểu
+        float pondMask = max(isHoanKiem, isLinhChieu);
+        if (pondMask > 0.01) {
+          float treeBand = smoothstep(0.0, 0.05, R.y) * (1.0 - smoothstep(0.12, 0.34, R.y));
+          float canopyRipple = vwNoise(vec2(atan(R.z, R.x) * 4.5 + xz.x * 0.08, R.y * 12.0 + r2 * 2.5));
+          float bankProximity = max(smoothstep(0.45, 0.96, dHoanKiem), 1.0 - hkIsletDark);
+          float canopyReflMask = treeBand * smoothstep(0.30, 0.68, canopyRipple) * mix(0.45, 0.92, bankProximity);
+          skyRefl = mix(skyRefl, vec3(0.025, 0.075, 0.038), canopyReflMask * pondMask);
+
+          // Subtle warm pagoda reflection column beneath Tháp Rùa & Đảo Ngọc & Chùa Một Cột
+          float trRefl = exp(-abs(xz.x - 52.0) * 0.16) * smoothstep(22.0, 38.0, xz.z) * (1.0 - smoothstep(38.0, 48.0, xz.z));
+          float dnRefl = exp(-abs(xz.x - 78.0) * 0.15) * smoothstep(3.0, 22.0, xz.z) * (1.0 - smoothstep(22.0, 34.0, xz.z));
+          float cmcRefl = exp(-abs(xz.x + 48.0) * 0.18) * smoothstep(22.0, 34.0, xz.z) * isLinhChieu;
+          float pagSil = clamp(trRefl + dnRefl + cmcRefl, 0.0, 1.0) * (0.55 + 0.45 * sin(r3 * 6.0));
+          skyRefl = mix(skyRefl, vec3(0.28, 0.22, 0.16), pagSil * 0.45);
+        }
+
+        // Crisp golden solar reflection ribbon + fine capillary sparkle
+        vec3 sunGlint = uSunColor * pow(sunReflAngle, 180.0) * (1.55 + uTrebleEnergy * 0.45);
+        vec3 sunBroad = uSunColor * 0.65 * pow(sunReflAngle, 20.0) * 0.32;
+
+        vec3 waterCol = mix(deepBody, skyRefl, clamp(fresnel, 0.05, 0.78)) + sunGlint + sunBroad;
+
+        // Shoreline wet-stone meniscus & delicate ripple highlight along Hoàn Kiếm bank + islets
+        if (isHoanKiem > 0.01) {
+          float bankEdge = smoothstep(0.92, 0.99, dHoanKiem);
+          float isletEdge = max(1.0 - smoothstep(9.2, 11.4, dGoRua), 1.0 - smoothstep(8.2, 10.6, dDaoNgoc));
+          float shoreLine = max(bankEdge, isletEdge);
+          waterCol = mix(waterCol, waterCol * 0.62, shoreLine * 0.65);
+          float meniscus = smoothstep(0.62, 0.88, r3) * shoreLine;
+          waterCol += vec3(0.18, 0.25, 0.22) * meniscus * 0.22;
+        }
 
         // Warm Cầu Thê Húc crimson-gold + Đảo Ngọc / Tháp Rùa glow reflection shimmer on Hồ Hoàn Kiếm
         if (isHoanKiem > 0.01) {
           float theHucMask = (1.0 - smoothstep(7.0, 14.5, abs(xz.x - 90.0))) * (1.0 - smoothstep(2.5, 6.2, abs(xz.y - 3.0)));
           float theHucRipple = pow(0.5 + 0.5 * sin(xz.x * 1.1 + r2 * 4.5 - t * 1.3), 2.5);
-          waterCol += vec3(0.95, 0.32, 0.14) * theHucMask * theHucRipple * 0.38;
-          float thapRuaGlow = exp(-length(xz - vec2(52.0, 22.0)) * 0.085) * 0.20;
-          float daoNgocGlow = exp(-length(xz - vec2(78.0, 3.0)) * 0.09) * 0.18;
-          waterCol += vec3(1.0, 0.72, 0.32) * (thapRuaGlow + daoNgocGlow);
+          waterCol += vec3(0.95, 0.32, 0.14) * theHucMask * theHucRipple * 0.40;
+          float thapRuaGlow = exp(-dGoRua * 0.095) * 0.16;
+          float daoNgocGlow = exp(-dDaoNgoc * 0.10) * 0.15;
+          waterCol += vec3(1.0, 0.72, 0.32) * (thapRuaGlow + daoNgocGlow) * (0.65 + 0.35 * r2);
         }
 
         // Warm silk lantern reflection shimmer on Hội An Hoài River canal
@@ -2225,4 +2297,95 @@ export function createVietnamGoldenMotesMaterial(): THREE.ShaderMaterial {
       }
     `
   });
+}
+
+/**
+ * Refined soft-curling incense smoke wisp shader replacing cotton-blob puffs
+ * with slender translucent helical fragrance filaments.
+ */
+export function createRefinedIncenseWispMaterial(): {
+  material: THREE.ShaderMaterial;
+  uniforms: {
+    uTime: { value: number };
+    uWindDir: { value: THREE.Vector2 };
+    uWindSpeed: { value: number };
+  };
+} {
+  const uniforms = {
+    uTime: { value: 0.0 },
+    uWindDir: { value: new THREE.Vector2(0.85, 0.45).normalize() },
+    uWindSpeed: { value: 2.0 }
+  };
+
+  const material = new THREE.ShaderMaterial({
+    uniforms,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    vertexShader: /* glsl */ `
+      attribute vec4 aOrigin;
+      attribute vec2 aSeed;
+
+      uniform float uTime;
+      uniform vec2 uWindDir;
+      uniform float uWindSpeed;
+
+      varying vec2 vUv;
+      varying float vAlpha;
+      varying float vPhase;
+      varying float vLife;
+
+      void main() {
+        vUv = uv;
+        float life = fract(aSeed.x + uTime * 0.12);
+        vLife = life;
+        vPhase = aSeed.y;
+        float riseH = (3.4 + 0.9 * sin(aSeed.y)) * aOrigin.w;
+        float y = aOrigin.y + life * riseH;
+
+        float driftAmt = pow(life, 1.4) * (0.70 + 0.28 * clamp(uWindSpeed, 0.2, 4.0)) * aOrigin.w;
+        float curlX = sin(life * 9.0 + uTime * 1.6 + aSeed.y) * 0.16 * (0.2 + life) * aOrigin.w;
+        float curlZ = cos(life * 7.8 + uTime * 1.3 + aSeed.y * 1.4) * 0.16 * (0.2 + life) * aOrigin.w;
+
+        vec3 center = vec3(
+          aOrigin.x + uWindDir.x * driftAmt + curlX,
+          y,
+          aOrigin.z + uWindDir.y * driftAmt + curlZ
+        );
+
+        float width = (0.09 + life * 0.30) * aOrigin.w;
+        float height = (0.22 + life * 0.56) * aOrigin.w;
+        vec3 camRight = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
+        vec3 camUp = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
+        vec3 worldPos = center + camRight * (position.x * width) + camUp * (position.y * height);
+
+        vAlpha = smoothstep(0.0, 0.18, life) * (1.0 - smoothstep(0.42, 1.0, life));
+        gl_Position = projectionMatrix * viewMatrix * vec4(worldPos, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      varying vec2 vUv;
+      varying float vAlpha;
+      varying float vPhase;
+      varying float vLife;
+
+      void main() {
+        vec2 c = (vUv - 0.5) * 2.0;
+        float r2 = dot(c, c);
+        if (r2 > 1.0) discard;
+        // Slender curling double-filament ribbon inside each wisp card
+        float ribbonCenter = sin(c.y * 3.4 + vPhase + vLife * 6.0) * 0.26;
+        float distRib = abs(c.x - ribbonCenter);
+        float filament = exp(-distRib * distRib * 12.0) * (1.0 - smoothstep(0.35, 1.0, r2));
+        float softHalo = exp(-r2 * 4.6) * 0.28;
+        float wisp = filament * 0.85 + softHalo;
+        vec3 smokeCol = mix(vec3(0.92, 0.90, 0.86), vec3(0.76, 0.80, 0.86), vLife * 0.45);
+        float a = wisp * vAlpha * 0.19;
+        if (a <= 0.002) discard;
+        gl_FragColor = vec4(smokeCol, a);
+      }
+    `
+  });
+
+  return { material, uniforms };
 }

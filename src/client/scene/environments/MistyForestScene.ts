@@ -931,9 +931,9 @@ export class MistyForestScene implements ISpace {
             col = mix(col, cloudCol, cirrus * altMask * 0.44);
           }
 
-          float sunDisc = smoothstep(0.9972, 0.9993, sunDot) * (2.6 + uBassEnergy * 0.4);
-          float sunGlow = pow(sunDot, 20.0) * 0.72 + pow(sunDot, 4.0) * 0.28;
-          col += vec3(1.24, 0.90, 0.50) * (sunDisc + sunGlow);
+          float sunDisc = smoothstep(0.9968, 0.9995, sunDot) * (1.85 + uBassEnergy * 0.35);
+          float sunGlow = exp(-(1.0 - sunDot) * 28.0) * 0.58 + exp(-(1.0 - sunDot) * 6.5) * 0.22;
+          col += vec3(1.20, 0.90, 0.54) * (sunDisc + sunGlow);
 
           gl_FragColor = vec4(col, 1.0);
         }
@@ -993,39 +993,39 @@ export class MistyForestScene implements ISpace {
   private buildMountainRanges(sunDir: THREE.Vector3): void {
     const rings = [
       {
-        rFoot: 150,
-        rCrest: 204,
-        yFoot: 11,
+        rFoot: 162,
+        rCrest: 244,
+        yFoot: 10,
         basePeak: 58,
         peakAmp: 34,
         snowLine: 44,
         treeLine: 29,
-        radialSegs: 280,
-        heightSegs: 32,
+        radialSegs: 360,
+        heightSegs: 52,
         seed: 101
       },
       {
-        rFoot: 194,
-        rCrest: 266,
-        yFoot: 16,
-        basePeak: 86,
-        peakAmp: 44,
+        rFoot: 222,
+        rCrest: 326,
+        yFoot: 15,
+        basePeak: 88,
+        peakAmp: 46,
         snowLine: 50,
         treeLine: 32,
-        radialSegs: 280,
-        heightSegs: 32,
+        radialSegs: 360,
+        heightSegs: 52,
         seed: 317
       },
       {
-        rFoot: 252,
-        rCrest: 390,
+        rFoot: 298,
+        rCrest: 432,
         yFoot: 18,
-        basePeak: 118,
-        peakAmp: 52,
+        basePeak: 122,
+        peakAmp: 54,
         snowLine: 56,
         treeLine: 35,
-        radialSegs: 220,
-        heightSegs: 24,
+        radialSegs: 280,
+        heightSegs: 36,
         seed: 613
       }
     ];
@@ -1047,14 +1047,16 @@ export class MistyForestScene implements ISpace {
         const ca = Math.cos(angle);
         const sa = Math.sin(angle);
 
-        // Multi-octave 2D ridged multifractal alpine skyline (zero periodic sine-wave repetition)
-        const nCrestA = ridgedFbm2D(ca * 2.4 + idx * 1.7, sa * 2.4 - idx * 1.1, 4, ring.seed);
-        const nCrestB = ridgedFbm2D(ca * 5.6 - 3.2, sa * 5.6 + 2.1, 4, ring.seed + 41);
-        const nSlopeMacro = fbm2D(ca * 1.8, sa * 1.8, 3, ring.seed + 83);
+        // Multi-octave 2D ridged multifractal alpine skyline with domain warp for sharp glacial horns & arêtes
+        const wCx = (fbm2D(ca * 1.6 + idx, sa * 1.6 - idx, 3, ring.seed + 19) - 0.5) * 0.35;
+        const wCz = (fbm2D(ca * 1.6 - 2.3, sa * 1.6 + 3.1, 3, ring.seed + 29) - 0.5) * 0.35;
+        const nCrestA = ridgedFbm2D((ca + wCx) * 2.5 + idx * 1.7, (sa + wCz) * 2.5 - idx * 1.1, 5, ring.seed);
+        const nCrestB = ridgedFbm2D((ca + wCx) * 6.2 - 3.2, (sa + wCz) * 6.2 + 2.1, 4, ring.seed + 41);
+        const nSlopeMacro = fbm2D(ca * 1.9, sa * 1.9, 3, ring.seed + 83);
 
         let peakH =
           ring.basePeak +
-          (nCrestA * 0.62 + nCrestB * 0.28 + nSlopeMacro * 0.10 - 0.36) * ring.peakAmp;
+          (nCrestA * 0.58 + nCrestB * 0.32 + nSlopeMacro * 0.10 - 0.35) * ring.peakAmp;
 
         if (idx === 0) {
           const dAng = Math.atan2(Math.sin(angle - waterfallAngle), Math.cos(angle - waterfallAngle));
@@ -1066,17 +1068,17 @@ export class MistyForestScene implements ISpace {
           const v = j / ring.heightSegs;
           const idxVert = i * rows + j;
 
-          const spurEnv = Math.sin(v * Math.PI * 0.90);
-          const spurRidged = ridgedFbm2D(ca * (3.5 + v * 1.4), sa * (3.5 + v * 1.4), 3, ring.seed + 157);
-          const gullyCarve = fbm2D(ca * 7.2 + v * 0.8, sa * 7.2 - v * 0.8, 3, ring.seed + 229);
+          const spurEnv = Math.sin(v * Math.PI * 0.92);
+          const spurRidged = ridgedFbm2D((ca + wCx * 0.6) * (4.0 + v * 1.8), (sa + wCz * 0.6) * (4.0 + v * 1.8), 4, ring.seed + 157);
+          const gullyCarve = ridgedFbm2D(ca * 8.6 + v * 1.1, sa * 8.6 - v * 1.1, 3, ring.seed + 229);
           const radius =
             ring.rFoot +
-            (ring.rCrest - ring.rFoot) * Math.pow(Math.max(0, v), 0.88) +
-            (spurRidged - 0.45) * 18.0 * spurEnv;
+            (ring.rCrest - ring.rFoot) * Math.pow(Math.max(0, v), 0.90) +
+            (spurRidged - 0.45) * 24.0 * spurEnv;
 
-          const cragMod = ((spurRidged - 0.5) * 6.5 + (gullyCarve - 0.5) * 4.2) * Math.sin(v * Math.PI);
+          const cragMod = ((spurRidged - 0.5) * 8.5 - (gullyCarve - 0.35) * 5.2) * Math.sin(v * Math.PI);
 
-          const y = ring.yFoot + (peakH - ring.yFoot) * Math.pow(Math.max(0, v), 1.04) + cragMod;
+          const y = ring.yFoot + (peakH - ring.yFoot) * Math.pow(Math.max(0, v), 1.06) + cragMod;
           const x = ca * radius;
           const z = sa * radius;
 
@@ -1215,52 +1217,56 @@ export class MistyForestScene implements ISpace {
 
     const cliffParts: THREE.BufferGeometry[] = [];
 
-    // 1. High-subdivision sculpted organic granite canyon amphitheater wall (multi-octave ridged FBM, zero corrugated ribs!)
-    const cliffGeo = new THREE.PlaneGeometry(92, 54, 144, 80);
+    // 1. High-subdivision sculpted organic granite canyon amphitheater massif (multi-octave ridged FBM, ZERO corrugated ribs or boxy plane edges!)
+    const cliffGeo = new THREE.PlaneGeometry(116, 62, 168, 92);
     const cPos = cliffGeo.attributes.position;
     const cUv = cliffGeo.attributes.uv;
     for (let i = 0; i < cPos.count; i++) {
       const vx = cPos.getX(i);
       const vy = cPos.getY(i);
-      const uNorm = vx / 46.0;
-      const vNorm = Math.max(0, Math.min(1, (vy + 27.0) / 54.0));
+      const uNorm = vx / 58.0;
+      const vNorm = Math.max(0, Math.min(1, (vy + 31.0) / 62.0));
 
-      // Asymmetrical organic craggy skyline dipping at the waterfall spill notch and outer wings
-      const wingDrop = Math.pow(Math.abs(uNorm), 1.65) * 19.5;
-      const notch = Math.exp(-Math.pow(vx / 5.2, 2.0)) * 5.2;
-      const upperNotch = Math.exp(-Math.pow((vx + 6.4) / 4.0, 2.0)) * 2.8;
-      const skyRidged = ridgedFbm2D(vx * 0.055 + 4.2, 1.3, 4, 711) * 9.5 + fbm2D(vx * 0.14 - 2.1, 0.7, 3, 819) * 3.5;
-      const finalY = vy + (skyRidged - wingDrop - notch - upperNotch) * Math.pow(vNorm, 1.32);
+      // Natural asymmetrical alpine cliff skyline curving smoothly down into outer pine foothills
+      const wingDrop = Math.pow(Math.abs(uNorm), 1.45) * 32.0 + Math.max(0, uNorm) * 2.6;
+      const notch = Math.exp(-Math.pow(vx / 5.4, 2.0)) * 5.8;
+      const upperNotch = Math.exp(-Math.pow((vx + 6.4) / 4.4, 2.0)) * 3.0;
+      const skyRidged =
+        ridgedFbm2D(vx * 0.048 + 4.2, 1.3, 4, 711) * 11.5 +
+        fbm2D(vx * 0.13 - 2.1, 0.7, 3, 819) * 4.2;
+      const finalY = vy + (skyRidged - wingDrop - notch - upperNotch) * Math.pow(vNorm, 1.18);
 
       // Deeply carved asymmetrical waterfall gorge & flanking amphitheater granite buttresses
-      const inChute = Math.exp(-(vx * vx) / 17.5);
-      const channelIndent = inChute * 4.8;
-      const canyonWalls = Math.exp(-Math.pow((Math.abs(vx) - 12.5) / 7.5, 2.0)) * 5.4 * (1.0 - vNorm * 0.35);
-      const canyonWrap = Math.pow(Math.abs(uNorm), 1.50) * 15.5;
+      const inChute = Math.exp(-(vx * vx) / 18.0);
+      const channelIndent = inChute * 5.2;
+      const canyonWalls = Math.exp(-Math.pow((Math.abs(vx) - 13.5) / 8.5, 2.0)) * 6.4 * (1.0 - vNorm * 0.30);
+      const canyonWrap = Math.pow(Math.abs(uNorm), 1.42) * 21.0;
 
-      // Stepped horizontal/tilted granite ledges inside the chute
-      const ledge1 = Math.exp(-Math.pow((vy - 8.5) * 0.42, 2.0)) * inChute * 1.85;
-      const ledge2 = Math.exp(-Math.pow((vy - 2.0) * 0.38, 2.0)) * inChute * 2.15;
-      const ledge3 = Math.exp(-Math.pow((vy + 4.8) * 0.36, 2.0)) * inChute * 2.40;
+      // Natural organic granite ledges inside the chute
+      const ledge1 = Math.exp(-Math.pow((vy - 8.5) * 0.42, 2.0)) * inChute * 1.95;
+      const ledge2 = Math.exp(-Math.pow((vy - 2.0) * 0.38, 2.0)) * inChute * 2.25;
+      const ledge3 = Math.exp(-Math.pow((vy + 4.8) * 0.36, 2.0)) * inChute * 2.45;
 
-      // Domain-warped multi-octave craggy granite fractures & stepped rock benches (zero periodic waves!)
-      const warpX = (fbm2D(vx * 0.08, vy * 0.08, 3, 503) - 0.5) * 5.5;
-      const warpY = (fbm2D(vx * 0.08 + 7.1, vy * 0.08 - 3.4, 3, 577) - 0.5) * 4.2;
-      const cragMacro = ridgedFbm2D((vx + warpX) * 0.065, (vy + warpY) * 0.085, 4, 631) * 4.6;
-      const cragDetail = fbm2D((vx + warpX) * 0.19, (vy + warpY) * 0.22, 3, 709) * 1.9;
-      const benchStep = Math.floor((vy + vx * 0.07 + warpY * 0.45) / 3.2) * 0.72;
+      // Domain-warped multi-octave craggy granite ridges & fractured rock spurs (NO floor/staircase stepping!)
+      const warpX = (fbm2D(vx * 0.065, vy * 0.065, 3, 503) - 0.5) * 7.5;
+      const warpY = (fbm2D(vx * 0.065 + 7.1, vy * 0.065 - 3.4, 3, 577) - 0.5) * 6.2;
+      const cragMacro = ridgedFbm2D((vx + warpX) * 0.055, (vy + warpY) * 0.072, 4, 631) * 7.2;
+      const cragMid = ridgedFbm2D((vx - warpX * 0.5) * 0.14, (vy + warpY * 0.5) * 0.16, 4, 673) * 3.4;
+      const cragDetail = fbm2D((vx + warpX) * 0.24, (vy + warpY) * 0.28, 3, 709) * 2.2;
+      const buttressRib = Math.exp(-Math.pow(((vx + warpX * 0.4) % 14.0) / 5.5, 2.0)) * 2.4;
 
       const cragZ =
-        benchStep +
         cragMacro +
-        cragDetail -
+        cragMid +
+        cragDetail +
+        buttressRib -
         channelIndent +
         canyonWalls +
         canyonWrap +
         ledge1 +
         ledge2 +
         ledge3;
-      const upperLedge = vy > 11.0 ? -2.4 : 0.0;
+      const upperLedge = vy > 11.0 ? -2.2 * Math.min(1.0, (vy - 11.0) / 4.0) : 0.0;
       cPos.setXYZ(i, vx, finalY, cragZ + upperLedge);
       cUv.setXY(i, vx / 5.5, finalY / 5.5);
     }
@@ -1268,16 +1274,15 @@ export class MistyForestScene implements ISpace {
     cliffParts.push(prepareForMerge(cliffGeo));
     cliffGeo.dispose();
 
-    // 2. Grounded angular granite strata outcrops & upper cascade terrace flanking the plunge pool
+    // 2. Grounded angular granite cliff-base buttresses deeply embedded into the gorge & plunge-pool flanks
+    //    (using fractured angular cleavage rather than round boulders so zero spheres stick out)
     const shelfSpecs: Array<{ x: number; y: number; z: number; rx: number; ry: number; rz: number; seed: number }> = [
-      { x: -9.2, y: -8.6, z: 3.2, rx: 6.8, ry: 3.8, rz: 4.8, seed: 7.3 },
-      { x: 9.6, y: -8.4, z: 3.4, rx: 7.0, ry: 4.0, rz: 4.9, seed: 8.9 },
-      { x: -16.8, y: -7.8, z: 5.8, rx: 7.2, ry: 4.4, rz: 5.0, seed: 10.4 },
-      { x: 17.2, y: -7.6, z: 6.0, rx: 7.4, ry: 4.6, rz: 5.2, seed: 11.8 },
-      // Secondary upper cascade granite buttress on upper west shelf
-      { x: -7.6, y: 12.6, z: -2.4, rx: 5.8, ry: 4.8, rz: 4.4, seed: 14.2 },
-      // Eastern spring-cleft granite shelf capping the side cascade
-      { x: 7.8, y: 2.6, z: -0.4, rx: 4.8, ry: 3.8, rz: 3.8, seed: 18.7 }
+      { x: -11.4, y: -9.8, z: 2.4, rx: 7.8, ry: 4.4, rz: 5.4, seed: 7.3 },
+      { x: 11.8, y: -9.6, z: 2.6, rx: 8.0, ry: 4.6, rz: 5.5, seed: 8.9 },
+      { x: -19.5, y: -8.6, z: 5.2, rx: 8.6, ry: 5.2, rz: 5.8, seed: 10.4 },
+      { x: 19.8, y: -8.4, z: 5.4, rx: 8.8, ry: 5.4, rz: 6.0, seed: 11.8 },
+      { x: -9.2, y: 12.2, z: -3.2, rx: 6.4, ry: 5.2, rz: 4.8, seed: 14.2 },
+      { x: 8.8, y: 2.4, z: -1.4, rx: 5.2, ry: 4.0, rz: 4.2, seed: 18.7 }
     ];
 
     const sMat = new THREE.Matrix4();
@@ -1286,23 +1291,12 @@ export class MistyForestScene implements ISpace {
     const sScale = new THREE.Vector3();
 
     for (const sh of shelfSpecs) {
-      const outcrop = new THREE.IcosahedronGeometry(1.0, 2);
-      const oPos = outcrop.attributes.position;
+      const outcrop = this.createSculptedBoulderGeometry();
       const oUv = outcrop.attributes.uv;
+      const oPos = outcrop.attributes.position;
       for (let k = 0; k < oPos.count; k++) {
-        let px = oPos.getX(k);
-        let py = oPos.getY(k);
-        let pz = oPos.getZ(k);
-        const ridge = 1.0 - Math.abs(Math.sin(px * 3.4 + sh.seed) * Math.cos(pz * 3.1 - sh.seed));
-        const stepY = Math.round(py * 3.0) / 3.0;
-        const disp = 0.85 + ridge * 0.25 + Math.sin(py * 4.5 + px * 2.2) * 0.10;
-        px *= disp;
-        py = py * 0.72 + stepY * 0.28;
-        pz *= disp;
-        oPos.setXYZ(k, px, py, pz);
-        oUv.setXY(k, (px * sh.rx) / 5.5, (py * sh.ry) / 5.5);
+        oUv.setXY(k, (oPos.getX(k) * sh.rx) / 5.5, (oPos.getY(k) * sh.ry) / 5.5);
       }
-      outcrop.computeVertexNormals();
       sPos.set(sh.x, sh.y, sh.z);
       sQuat.setFromEuler(new THREE.Euler(0.08 * Math.sin(sh.seed), sh.seed * 0.4, 0.06 * Math.cos(sh.seed)));
       sScale.set(sh.rx, sh.ry, sh.rz);
@@ -1428,35 +1422,25 @@ export class MistyForestScene implements ISpace {
     //     (deeply seated outside cascade core — zero floating grey balls!)
     const rimParts: THREE.BufferGeometry[] = [];
     const rimSpecs: Array<{ x: number; y: number; z: number; rx: number; ry: number; rz: number; seed: number }> = [
-      // Grounded upper plunge pool flanking rock buttresses at y ~ 22.8m
-      { x: wfX - 7.4, y: 22.8, z: wfZ + 3.4, rx: 4.2, ry: 2.8, rz: 3.4, seed: 21.3 },
-      { x: wfX + 7.6, y: 22.7, z: wfZ + 3.6, rx: 4.3, ry: 2.9, rz: 3.5, seed: 24.7 },
+      // Grounded upper plunge pool flanking angular granite ledges deeply seated into terrain (y ~ 22.0m)
+      { x: wfX - 8.4, y: 21.8, z: wfZ + 2.8, rx: 4.8, ry: 2.6, rz: 3.8, seed: 21.3 },
+      { x: wfX + 8.6, y: 21.8, z: wfZ + 3.0, rx: 4.9, ry: 2.7, rz: 3.9, seed: 24.7 },
       // Lower stream basin rim boulders anchoring the lower rapids firmly into terrain
-      { x: wfX - 7.2, y: 15.9, z: wfZ + 7.4, rx: 3.6, ry: 2.4, rz: 3.0, seed: 31.4 },
-      { x: wfX + 7.4, y: 16.0, z: wfZ + 7.6, rx: 3.7, ry: 2.5, rz: 2.9, seed: 34.2 },
+      { x: wfX - 7.8, y: 15.6, z: wfZ + 7.4, rx: 3.8, ry: 2.2, rz: 3.2, seed: 31.4 },
+      { x: wfX + 8.0, y: 15.7, z: wfZ + 7.6, rx: 3.9, ry: 2.3, rz: 3.1, seed: 34.2 },
       // Southern stream exit gorge boulders (z = 138..148m) sealing the downstream horizon edge
-      { x: getStreamCenterX(138.0) - 5.2, y: getMistyForestHeight(getStreamCenterX(138.0) - 5.2, 138.0) + 0.6, z: 138.0, rx: 4.4, ry: 3.2, rz: 3.8, seed: 41.2 },
-      { x: getStreamCenterX(141.0) + 5.4, y: getMistyForestHeight(getStreamCenterX(141.0) + 5.4, 141.0) + 0.7, z: 141.0, rx: 4.6, ry: 3.4, rz: 4.0, seed: 44.5 },
-      { x: getStreamCenterX(145.0) - 1.2, y: getMistyForestHeight(getStreamCenterX(145.0) - 1.2, 145.0) + 0.5, z: 145.0, rx: 5.2, ry: 2.9, rz: 4.2, seed: 47.8 },
-      { x: getStreamCenterX(149.0) + 2.0, y: getMistyForestHeight(getStreamCenterX(149.0) + 2.0, 149.0) + 0.8, z: 149.0, rx: 5.8, ry: 3.6, rz: 4.6, seed: 51.1 }
+      { x: getStreamCenterX(138.0) - 5.2, y: getMistyForestHeight(getStreamCenterX(138.0) - 5.2, 138.0) + 0.5, z: 138.0, rx: 4.4, ry: 3.0, rz: 3.8, seed: 41.2 },
+      { x: getStreamCenterX(141.0) + 5.4, y: getMistyForestHeight(getStreamCenterX(141.0) + 5.4, 141.0) + 0.6, z: 141.0, rx: 4.6, ry: 3.2, rz: 4.0, seed: 44.5 },
+      { x: getStreamCenterX(145.0) - 1.2, y: getMistyForestHeight(getStreamCenterX(145.0) - 1.2, 145.0) + 0.4, z: 145.0, rx: 5.2, ry: 2.8, rz: 4.2, seed: 47.8 },
+      { x: getStreamCenterX(149.0) + 2.0, y: getMistyForestHeight(getStreamCenterX(149.0) + 2.0, 149.0) + 0.7, z: 149.0, rx: 5.8, ry: 3.4, rz: 4.6, seed: 51.1 }
     ];
     for (const rs of rimSpecs) {
-      const bGeo = new THREE.IcosahedronGeometry(1.0, 2);
+      const bGeo = this.createSculptedBoulderGeometry();
       const bPos = bGeo.attributes.position;
       const bUv = bGeo.attributes.uv;
       for (let k = 0; k < bPos.count; k++) {
-        let px = bPos.getX(k);
-        let py = bPos.getY(k);
-        let pz = bPos.getZ(k);
-        const ridge = 1.0 - Math.abs(Math.sin(px * 3.1 + rs.seed) * Math.cos(pz * 2.9 - rs.seed));
-        const disp = 0.84 + ridge * 0.26 + Math.sin(py * 4.2 + px * 2.4) * 0.09;
-        px *= disp;
-        py = py * 0.78 + (Math.round(py * 3.0) / 3.0) * 0.22;
-        pz *= disp;
-        bPos.setXYZ(k, px, py, pz);
-        bUv.setXY(k, (px * rs.rx) / 4.2, (py * rs.ry) / 4.2);
+        bUv.setXY(k, (bPos.getX(k) * rs.rx) / 4.2, (bPos.getY(k) * rs.ry) / 4.2);
       }
-      bGeo.computeVertexNormals();
       sPos.set(rs.x, rs.y, rs.z);
       sQuat.setFromEuler(new THREE.Euler(0.06 * Math.sin(rs.seed), rs.seed * 0.55, 0.05 * Math.cos(rs.seed)));
       sScale.set(rs.rx, rs.ry, rs.rz);
@@ -1497,15 +1481,17 @@ export class MistyForestScene implements ISpace {
       mistColor: '#d4e8ee'
     });
     const spraySpecs = [
-      { x: 0.0, y: 24.4, z: 3.1, w: 20, h: 8.5, rx: 0.0, ry: 0.0 },
-      { x: -3.6, y: 25.0, z: 3.8, w: 15, h: 7.5, rx: 0.0, ry: 0.34 },
-      { x: 3.8, y: 24.8, z: 3.7, w: 15, h: 7.5, rx: 0.0, ry: -0.32 },
-      { x: 0.0, y: 23.8, z: 4.2, w: 24, h: 16.0, rx: -Math.PI * 0.44, ry: 0.0 },
-      { x: 0.0, y: 19.8, z: 5.8, w: 18, h: 7.0, rx: 0.0, ry: 0.05 },
-      { x: -3.2, y: 18.8, z: 7.5, w: 16, h: 12.0, rx: -Math.PI * 0.42, ry: 0.2 },
-      { x: 3.4, y: 18.9, z: 7.6, w: 16, h: 12.0, rx: -Math.PI * 0.42, ry: -0.2 },
-      { x: -4.8, y: 41.2, z: -2.2, w: 10.5, h: 5.4, rx: 0.0, ry: 0.18 },
-      { x: 6.2, y: 23.4, z: 1.6, w: 10.0, h: 5.2, rx: 0.0, ry: -0.22 }
+      { x: 0.0, y: 24.4, z: 3.1, w: 22, h: 9.5, rx: 0.0, ry: 0.0 },
+      { x: -4.2, y: 25.2, z: 4.0, w: 17, h: 8.5, rx: 0.0, ry: 0.34 },
+      { x: 4.4, y: 25.0, z: 3.9, w: 17, h: 8.5, rx: 0.0, ry: -0.32 },
+      { x: 0.0, y: 24.1, z: 4.4, w: 26, h: 18.0, rx: -Math.PI * 0.46, ry: 0.0 },
+      { x: 0.0, y: 24.9, z: 5.2, w: 22, h: 15.0, rx: -Math.PI * 0.48, ry: 0.25 },
+      { x: 0.0, y: 19.8, z: 5.8, w: 20, h: 7.8, rx: 0.0, ry: 0.05 },
+      { x: -3.5, y: 18.8, z: 7.5, w: 18, h: 14.0, rx: -Math.PI * 0.45, ry: 0.2 },
+      { x: 3.7, y: 18.9, z: 7.6, w: 18, h: 14.0, rx: -Math.PI * 0.45, ry: -0.2 },
+      { x: 0.0, y: 18.4, z: 8.8, w: 22, h: 16.0, rx: -Math.PI * 0.48, ry: 0.0 },
+      { x: -4.8, y: 41.2, z: -2.2, w: 11.5, h: 6.0, rx: 0.0, ry: 0.18 },
+      { x: 6.2, y: 23.4, z: 1.6, w: 10.5, h: 5.5, rx: 0.0, ry: -0.22 }
     ];
     spraySpecs.forEach((sp, idx) => {
       const sprayGeo = new THREE.PlaneGeometry(sp.w, sp.h);
@@ -2034,7 +2020,7 @@ export class MistyForestScene implements ISpace {
     const hw = cardWidth * 0.5;
 
     const makeFanPlane = (rollZ: number, pitchX: number, yOffset: number) => {
-      const p = new THREE.PlaneGeometry(cardWidth, cardLength, 2, 3);
+      const p = new THREE.PlaneGeometry(cardWidth, cardLength, 2, 2);
       p.translate(0, cardLength * 0.5, 0);
       p.rotateX(Math.PI * 0.5);
       const pos = p.attributes.position;
@@ -2082,10 +2068,10 @@ export class MistyForestScene implements ISpace {
     sunDir: THREE.Vector3,
     islandFloraTargets: Array<{ x: number; y: number; z: number }> = []
   ): Array<{ x: number; y: number; z: number }> {
-    const coreTreeCount = 650;
-    const foothillTreeCount = 165;
+    const coreTreeCount = 1280;
+    const foothillTreeCount = 360;
     const treeCount = coreTreeCount + foothillTreeCount;
-    const boughsPerTree = 32;
+    const boughsPerTree = 44;
 
     const trunkGeo = this.createSculptedPineTrunkAndLimbsGeometry();
     const trunkMat = new THREE.MeshStandardMaterial({
@@ -2132,11 +2118,11 @@ export class MistyForestScene implements ISpace {
       windStrength: this.currentConfig?.wind?.swayIntensity ?? 0.55,
       sunDirection: sunDir
     });
-    this.coniferBoughHandle.material.alphaTest = 0.40;
-    this.coniferBoughHandle.depthMaterial.alphaTest = 0.40;
+    this.coniferBoughHandle.material.alphaTest = 0.28;
+    this.coniferBoughHandle.depthMaterial.alphaTest = 0.28;
     this.extraMaterials.push(this.coniferBoughHandle.depthMaterial);
 
-    const boughGeo = this.createConiferBoughCardGeometry(1.36, 1.56);
+    const boughGeo = this.createConiferBoughCardGeometry(1.52, 1.72);
     const boughMesh = new THREE.InstancedMesh(
       boughGeo,
       this.coniferBoughHandle.material,
@@ -2147,7 +2133,7 @@ export class MistyForestScene implements ISpace {
     boughMesh.receiveShadow = true;
     boughMesh.customDepthMaterial = this.coniferBoughHandle.depthMaterial;
 
-    // 8 densely overlapping spiral conifer tiers + crown leader (32 volumetric bough clusters per tree)
+    // 11 densely overlapping spiral conifer tiers + full conical crown spire (44 volumetric bough clusters per tree — zero bottle-brush gaps!)
     const boughAnchors: Array<{
       y: number;
       rOff: number;
@@ -2159,45 +2145,61 @@ export class MistyForestScene implements ISpace {
       reachNorm: number;
       light: number;
     }> = [
-      // Tier 1 (lower sweeping skirt: 5 overlapping boughs)
-      { y: 2.05, rOff: 0.14, angOff: 0.00, scaleW: 1.38, scaleL: 1.44, pitch: 0.28, tier: 1, reachNorm: 1.00, light: 0.22 },
-      { y: 2.15, rOff: 0.14, angOff: 1.26, scaleW: 1.34, scaleL: 1.40, pitch: 0.26, tier: 1, reachNorm: 0.96, light: 0.24 },
-      { y: 2.10, rOff: 0.14, angOff: 2.51, scaleW: 1.36, scaleL: 1.42, pitch: 0.27, tier: 1, reachNorm: 0.98, light: 0.21 },
-      { y: 2.20, rOff: 0.14, angOff: 3.77, scaleW: 1.32, scaleL: 1.38, pitch: 0.25, tier: 1, reachNorm: 0.94, light: 0.25 },
-      { y: 2.12, rOff: 0.14, angOff: 5.03, scaleW: 1.34, scaleL: 1.40, pitch: 0.26, tier: 1, reachNorm: 0.96, light: 0.23 },
-      // Tier 2 (lower-mid whorl: 5 staggered boughs)
-      { y: 3.10, rOff: 0.13, angOff: 0.63, scaleW: 1.24, scaleL: 1.28, pitch: 0.20, tier: 2, reachNorm: 0.88, light: 0.36 },
-      { y: 3.18, rOff: 0.13, angOff: 1.88, scaleW: 1.20, scaleL: 1.24, pitch: 0.19, tier: 2, reachNorm: 0.85, light: 0.38 },
-      { y: 3.14, rOff: 0.13, angOff: 3.14, scaleW: 1.22, scaleL: 1.26, pitch: 0.20, tier: 2, reachNorm: 0.86, light: 0.35 },
-      { y: 3.22, rOff: 0.13, angOff: 4.40, scaleW: 1.18, scaleL: 1.22, pitch: 0.18, tier: 2, reachNorm: 0.83, light: 0.40 },
-      { y: 3.16, rOff: 0.13, angOff: 5.65, scaleW: 1.20, scaleL: 1.24, pitch: 0.19, tier: 2, reachNorm: 0.85, light: 0.37 },
-      // Tier 3 (mid-skirt whorl: 5 boughs)
-      { y: 4.18, rOff: 0.11, angOff: 0.22, scaleW: 1.08, scaleL: 1.12, pitch: 0.12, tier: 3, reachNorm: 0.74, light: 0.50 },
-      { y: 4.26, rOff: 0.11, angOff: 1.48, scaleW: 1.05, scaleL: 1.08, pitch: 0.11, tier: 3, reachNorm: 0.72, light: 0.52 },
-      { y: 4.22, rOff: 0.11, angOff: 2.74, scaleW: 1.07, scaleL: 1.10, pitch: 0.12, tier: 3, reachNorm: 0.73, light: 0.48 },
-      { y: 4.30, rOff: 0.11, angOff: 4.00, scaleW: 1.03, scaleL: 1.06, pitch: 0.10, tier: 3, reachNorm: 0.70, light: 0.54 },
-      { y: 4.24, rOff: 0.11, angOff: 5.26, scaleW: 1.06, scaleL: 1.09, pitch: 0.11, tier: 3, reachNorm: 0.72, light: 0.51 },
-      // Tier 4 (mid-crown whorl: 4 boughs)
-      { y: 5.28, rOff: 0.10, angOff: 0.85, scaleW: 0.92, scaleL: 0.94, pitch: 0.05, tier: 4, reachNorm: 0.60, light: 0.64 },
-      { y: 5.36, rOff: 0.10, angOff: 2.42, scaleW: 0.89, scaleL: 0.91, pitch: 0.04, tier: 4, reachNorm: 0.58, light: 0.66 },
-      { y: 5.32, rOff: 0.10, angOff: 3.99, scaleW: 0.91, scaleL: 0.93, pitch: 0.05, tier: 4, reachNorm: 0.59, light: 0.62 },
-      { y: 5.40, rOff: 0.10, angOff: 5.56, scaleW: 0.88, scaleL: 0.90, pitch: 0.03, tier: 4, reachNorm: 0.56, light: 0.68 },
-      // Tier 5 (upper-mid crown: 4 boughs)
-      { y: 6.38, rOff: 0.08, angOff: 0.35, scaleW: 0.76, scaleL: 0.78, pitch: -0.02, tier: 5, reachNorm: 0.48, light: 0.76 },
-      { y: 6.46, rOff: 0.08, angOff: 1.92, scaleW: 0.73, scaleL: 0.75, pitch: -0.03, tier: 5, reachNorm: 0.46, light: 0.78 },
-      { y: 6.42, rOff: 0.08, angOff: 3.49, scaleW: 0.75, scaleL: 0.77, pitch: -0.02, tier: 5, reachNorm: 0.47, light: 0.74 },
-      { y: 6.50, rOff: 0.08, angOff: 5.06, scaleW: 0.72, scaleL: 0.74, pitch: -0.04, tier: 5, reachNorm: 0.45, light: 0.80 },
-      // Tier 6 (upper crown: 4 ascending boughs)
-      { y: 7.48, rOff: 0.06, angOff: 1.15, scaleW: 0.60, scaleL: 0.62, pitch: -0.10, tier: 6, reachNorm: 0.36, light: 0.86 },
-      { y: 7.56, rOff: 0.06, angOff: 2.72, scaleW: 0.58, scaleL: 0.60, pitch: -0.11, tier: 6, reachNorm: 0.35, light: 0.88 },
-      { y: 7.52, rOff: 0.06, angOff: 4.29, scaleW: 0.59, scaleL: 0.61, pitch: -0.10, tier: 6, reachNorm: 0.36, light: 0.85 },
-      { y: 7.60, rOff: 0.06, angOff: 5.86, scaleW: 0.56, scaleL: 0.58, pitch: -0.12, tier: 6, reachNorm: 0.34, light: 0.89 },
-      // Tier 7 (sub-apex whorl: 3 ascending boughs + 2 spire leader clusters)
-      { y: 8.55, rOff: 0.04, angOff: 0.55, scaleW: 0.46, scaleL: 0.50, pitch: -0.22, tier: 7, reachNorm: 0.26, light: 0.94 },
-      { y: 8.62, rOff: 0.04, angOff: 2.65, scaleW: 0.44, scaleL: 0.48, pitch: -0.24, tier: 7, reachNorm: 0.24, light: 0.95 },
-      { y: 8.58, rOff: 0.04, angOff: 4.75, scaleW: 0.45, scaleL: 0.49, pitch: -0.23, tier: 7, reachNorm: 0.25, light: 0.94 },
-      { y: 9.42, rOff: 0.01, angOff: 1.50, scaleW: 0.38, scaleL: 0.54, pitch: -0.68, tier: 8, reachNorm: 0.18, light: 0.98 },
-      { y: 9.56, rOff: 0.01, angOff: 4.65, scaleW: 0.36, scaleL: 0.52, pitch: -0.76, tier: 8, reachNorm: 0.16, light: 1.00 }
+      // Tier 1 (low sweeping skirt: 5 overlapping boughs)
+      { y: 1.78, rOff: 0.14, angOff: 0.00, scaleW: 1.46, scaleL: 1.52, pitch: 0.30, tier: 1, reachNorm: 1.00, light: 0.20 },
+      { y: 1.88, rOff: 0.14, angOff: 1.26, scaleW: 1.42, scaleL: 1.48, pitch: 0.28, tier: 1, reachNorm: 0.96, light: 0.22 },
+      { y: 1.82, rOff: 0.14, angOff: 2.51, scaleW: 1.44, scaleL: 1.50, pitch: 0.29, tier: 1, reachNorm: 0.98, light: 0.19 },
+      { y: 1.92, rOff: 0.14, angOff: 3.77, scaleW: 1.40, scaleL: 1.46, pitch: 0.27, tier: 1, reachNorm: 0.94, light: 0.23 },
+      { y: 1.86, rOff: 0.14, angOff: 5.03, scaleW: 1.42, scaleL: 1.48, pitch: 0.28, tier: 1, reachNorm: 0.96, light: 0.21 },
+      // Tier 2 (lower whorl: 5 staggered boughs)
+      { y: 2.48, rOff: 0.13, angOff: 0.63, scaleW: 1.36, scaleL: 1.40, pitch: 0.25, tier: 2, reachNorm: 0.92, light: 0.29 },
+      { y: 2.56, rOff: 0.13, angOff: 1.88, scaleW: 1.32, scaleL: 1.36, pitch: 0.24, tier: 2, reachNorm: 0.89, light: 0.31 },
+      { y: 2.52, rOff: 0.13, angOff: 3.14, scaleW: 1.34, scaleL: 1.38, pitch: 0.25, tier: 2, reachNorm: 0.90, light: 0.28 },
+      { y: 2.60, rOff: 0.13, angOff: 4.40, scaleW: 1.30, scaleL: 1.34, pitch: 0.23, tier: 2, reachNorm: 0.87, light: 0.33 },
+      { y: 2.54, rOff: 0.13, angOff: 5.65, scaleW: 1.32, scaleL: 1.36, pitch: 0.24, tier: 2, reachNorm: 0.89, light: 0.30 },
+      // Tier 3 (lower-mid whorl: 5 boughs)
+      { y: 3.22, rOff: 0.12, angOff: 0.24, scaleW: 1.24, scaleL: 1.28, pitch: 0.20, tier: 3, reachNorm: 0.82, light: 0.39 },
+      { y: 3.30, rOff: 0.12, angOff: 1.50, scaleW: 1.20, scaleL: 1.24, pitch: 0.19, tier: 3, reachNorm: 0.80, light: 0.41 },
+      { y: 3.26, rOff: 0.12, angOff: 2.75, scaleW: 1.22, scaleL: 1.26, pitch: 0.20, tier: 3, reachNorm: 0.81, light: 0.38 },
+      { y: 3.34, rOff: 0.12, angOff: 4.01, scaleW: 1.18, scaleL: 1.22, pitch: 0.18, tier: 3, reachNorm: 0.78, light: 0.43 },
+      { y: 3.28, rOff: 0.12, angOff: 5.27, scaleW: 1.20, scaleL: 1.24, pitch: 0.19, tier: 3, reachNorm: 0.80, light: 0.40 },
+      // Tier 4 (mid-skirt whorl: 4 boughs)
+      { y: 4.00, rOff: 0.11, angOff: 0.88, scaleW: 1.12, scaleL: 1.14, pitch: 0.14, tier: 4, reachNorm: 0.72, light: 0.50 },
+      { y: 4.08, rOff: 0.11, angOff: 2.45, scaleW: 1.09, scaleL: 1.11, pitch: 0.13, tier: 4, reachNorm: 0.70, light: 0.52 },
+      { y: 4.04, rOff: 0.11, angOff: 4.02, scaleW: 1.11, scaleL: 1.13, pitch: 0.14, tier: 4, reachNorm: 0.71, light: 0.49 },
+      { y: 4.12, rOff: 0.11, angOff: 5.59, scaleW: 1.08, scaleL: 1.10, pitch: 0.12, tier: 4, reachNorm: 0.69, light: 0.54 },
+      // Tier 5 (mid-crown whorl: 4 boughs)
+      { y: 4.78, rOff: 0.10, angOff: 0.18, scaleW: 1.00, scaleL: 1.02, pitch: 0.08, tier: 5, reachNorm: 0.62, light: 0.60 },
+      { y: 4.86, rOff: 0.10, angOff: 1.75, scaleW: 0.97, scaleL: 0.99, pitch: 0.07, tier: 5, reachNorm: 0.60, light: 0.62 },
+      { y: 4.82, rOff: 0.10, angOff: 3.32, scaleW: 0.99, scaleL: 1.01, pitch: 0.08, tier: 5, reachNorm: 0.61, light: 0.59 },
+      { y: 4.90, rOff: 0.10, angOff: 4.89, scaleW: 0.96, scaleL: 0.98, pitch: 0.06, tier: 5, reachNorm: 0.58, light: 0.64 },
+      // Tier 6 (upper-mid crown: 4 boughs)
+      { y: 5.56, rOff: 0.09, angOff: 0.95, scaleW: 0.88, scaleL: 0.90, pitch: 0.02, tier: 6, reachNorm: 0.54, light: 0.68 },
+      { y: 5.64, rOff: 0.09, angOff: 2.52, scaleW: 0.85, scaleL: 0.87, pitch: 0.01, tier: 6, reachNorm: 0.52, light: 0.70 },
+      { y: 5.60, rOff: 0.09, angOff: 4.09, scaleW: 0.87, scaleL: 0.89, pitch: 0.02, tier: 6, reachNorm: 0.53, light: 0.67 },
+      { y: 5.68, rOff: 0.09, angOff: 5.66, scaleW: 0.84, scaleL: 0.86, pitch: 0.00, tier: 6, reachNorm: 0.50, light: 0.72 },
+      // Tier 7 (upper crown: 4 boughs)
+      { y: 6.34, rOff: 0.07, angOff: 0.40, scaleW: 0.76, scaleL: 0.78, pitch: -0.05, tier: 7, reachNorm: 0.44, light: 0.77 },
+      { y: 6.42, rOff: 0.07, angOff: 1.97, scaleW: 0.74, scaleL: 0.76, pitch: -0.06, tier: 7, reachNorm: 0.42, light: 0.79 },
+      { y: 6.38, rOff: 0.07, angOff: 3.54, scaleW: 0.75, scaleL: 0.77, pitch: -0.05, tier: 7, reachNorm: 0.43, light: 0.76 },
+      { y: 6.46, rOff: 0.07, angOff: 5.11, scaleW: 0.72, scaleL: 0.74, pitch: -0.07, tier: 7, reachNorm: 0.41, light: 0.81 },
+      // Tier 8 (high crown: 4 ascending boughs)
+      { y: 7.12, rOff: 0.06, angOff: 1.15, scaleW: 0.64, scaleL: 0.66, pitch: -0.12, tier: 8, reachNorm: 0.35, light: 0.85 },
+      { y: 7.20, rOff: 0.06, angOff: 2.72, scaleW: 0.62, scaleL: 0.64, pitch: -0.13, tier: 8, reachNorm: 0.34, light: 0.87 },
+      { y: 7.16, rOff: 0.06, angOff: 4.29, scaleW: 0.63, scaleL: 0.65, pitch: -0.12, tier: 8, reachNorm: 0.35, light: 0.84 },
+      { y: 7.24, rOff: 0.06, angOff: 5.86, scaleW: 0.60, scaleL: 0.62, pitch: -0.14, tier: 8, reachNorm: 0.33, light: 0.88 },
+      // Tier 9 (sub-apex whorl: 3 ascending boughs)
+      { y: 7.92, rOff: 0.04, angOff: 0.55, scaleW: 0.52, scaleL: 0.56, pitch: -0.22, tier: 9, reachNorm: 0.27, light: 0.91 },
+      { y: 8.00, rOff: 0.04, angOff: 2.65, scaleW: 0.50, scaleL: 0.54, pitch: -0.24, tier: 9, reachNorm: 0.25, light: 0.93 },
+      { y: 7.96, rOff: 0.04, angOff: 4.75, scaleW: 0.51, scaleL: 0.55, pitch: -0.23, tier: 9, reachNorm: 0.26, light: 0.92 },
+      // Tier 10 (upper leader whorl: 3 tight conical boughs)
+      { y: 8.70, rOff: 0.025, angOff: 1.55, scaleW: 0.42, scaleL: 0.48, pitch: -0.40, tier: 10, reachNorm: 0.20, light: 0.95 },
+      { y: 8.76, rOff: 0.025, angOff: 3.65, scaleW: 0.40, scaleL: 0.46, pitch: -0.42, tier: 10, reachNorm: 0.19, light: 0.96 },
+      { y: 8.73, rOff: 0.025, angOff: 5.75, scaleW: 0.41, scaleL: 0.47, pitch: -0.41, tier: 10, reachNorm: 0.19, light: 0.95 },
+      // Tier 11 (conical apex leader spire: 3 upright overlapping needle plumes enclosing trunk tip)
+      { y: 9.40, rOff: 0.01, angOff: 0.40, scaleW: 0.34, scaleL: 0.54, pitch: -0.78, tier: 11, reachNorm: 0.14, light: 0.98 },
+      { y: 9.48, rOff: 0.01, angOff: 2.50, scaleW: 0.34, scaleL: 0.54, pitch: -0.82, tier: 11, reachNorm: 0.14, light: 0.99 },
+      { y: 9.56, rOff: 0.01, angOff: 4.60, scaleW: 0.32, scaleL: 0.52, pitch: -0.86, tier: 11, reachNorm: 0.12, light: 1.00 }
     ];
 
     const trunkTreeData = new Float32Array(treeCount * 4);
@@ -2239,11 +2241,12 @@ export class MistyForestScene implements ISpace {
       if (z > -10.5 && z < -1.5 && x > -11.0 && x < 5.0) return false;
       if (z > 49.0 && z < 59.0 && Math.abs(x - getStreamCenterX(54.0)) < 11.5) return false;
       if (Math.hypot(x - wfX, z + 136.0) < 15.5) return false;
+      // Natural sunlit clearings around the Torii Shrine (-26, -12) and Ranger Cabin (28, -18)
       if (Math.hypot(x + 26.0, z + 12.0) < 10.5) return false;
       if (Math.hypot(x - 28.0, z + 18.0) < 10.5) return false;
-      if (Math.hypot(x + 46.0, z - 52.0) < 9.5) return false;
-      if (Math.hypot(x - 44.0, z - 48.0) < 9.5) return false;
-      if (Math.hypot(x + 42.0, z + 56.0) < 9.0) return false;
+      if (Math.hypot(x + 46.0, z - 52.0) < 7.5) return false;
+      if (Math.hypot(x - 44.0, z - 48.0) < 7.5) return false;
+      if (Math.hypot(x + 42.0, z + 56.0) < 7.5) return false;
 
       // Keep bridge-to-shrine and bridge-to-cabin trails & sightlines clear
       if (distToSegment2D(x, z, -8.2, -5.6, -26.0, -12.0) < 4.8) return false;
@@ -2254,10 +2257,18 @@ export class MistyForestScene implements ISpace {
       if (distToSegment2D(x, z, -4.0, 14.0, 28.0, -18.0) < 4.8) return false;
       if (distToSegment2D(x, z, -4.0, 14.0, -26.0, -12.0) < 4.5) return false;
 
-      // CRITICAL: Clear 04-mid-vista sightline corridor (bounds.center + (0.7, 0.7) * dist looking toward center)
+      // CRITICAL: Clear full 3D frustum cone around 04-mid-vista vantage ([30.68, y+16, 30.68] -> [0, y+6, 0])
+      // so zero foreground pine trunks or tips block the right 30% or bottom-left of the frame!
       if (!allowMidVista) {
-        if (Math.hypot(x - 30.7, z - 30.7) < 10.5) return false;
-        if (distToSegment2D(x, z, 36.5, 36.5, -3.5, -3.5) < 8.6) return false;
+        const mvDx = x - 30.68;
+        const mvDz = z - 30.68;
+        if (Math.hypot(mvDx, mvDz) < 15.0) return false;
+        const mvDistAlong = -(mvDx * 0.70710678 + mvDz * 0.70710678);
+        const mvLat = Math.abs(mvDx * 0.70710678 - mvDz * 0.70710678);
+        if (mvDistAlong >= -2.5 && mvDistAlong <= 32.0 && mvLat < 8.0 + Math.max(0.0, mvDistAlong) * 0.90) {
+          return false;
+        }
+        if (mvDistAlong > 32.0 && mvDistAlong <= 46.0 && mvLat < 11.5) return false;
       }
       return true;
     };
@@ -2365,19 +2376,8 @@ export class MistyForestScene implements ISpace {
       }
     });
 
-    // 3. Organic Multi-Age Conifer Groves (breaking the regular plantation grid into clustered groves & sunlit glades)
-    const groveCount = 44;
-    const groveCenters: Array<{ x: number; z: number; radius: number; treeTarget: number }> = [];
-    for (let g = 0; g < groveCount; g++) {
-      const ang = g * goldenAngle + (pseudoRand(g * 3.17 + 1.4) - 0.5) * 0.72;
-      const dist = 16.0 + Math.pow(pseudoRand(g * 5.91 + 0.8), 0.74) * 114.0;
-      const gx = Math.cos(ang) * dist + (pseudoRand(g * 8.13) - 0.5) * 8.0;
-      const gz = Math.sin(ang) * dist + (pseudoRand(g * 9.47) - 0.5) * 8.0;
-      const radius = 8.5 + pseudoRand(g * 11.3) * 9.5;
-      const treeTarget = 10 + Math.floor(pseudoRand(g * 13.7) * 11);
-      groveCenters.push({ x: gx, z: gz, radius, treeTarget });
-    }
-
+    // 3. Continuous Layered Conifer Forest Belts enclosing the entire NW/NE/SW/SE valley plains
+    //    modulated by multi-octave FBM so natural winding sunlit glades emerge inside lush forest (zero barren plains!)
     const placedTrees: Array<{ x: number; z: number; minSpace: number }> = [];
     const hasSpace = (x: number, z: number, minD: number): boolean => {
       for (let k = 0; k < placedTrees.length; k++) {
@@ -2387,83 +2387,69 @@ export class MistyForestScene implements ISpace {
       return true;
     };
 
-    for (let g = 0; g < groveCenters.length && placed < coreTreeCount; g++) {
-      const gr = groveCenters[g];
-      for (let t = 0; t < gr.treeTarget * 3 && placed < coreTreeCount; t++) {
-        const seedIdx = g * 71 + t + 100;
-        const r = Math.pow(pseudoRand(seedIdx * 2.31), 0.65) * gr.radius;
-        const theta = pseudoRand(seedIdx * 4.19) * Math.PI * 2;
-        const x = gr.x + Math.cos(theta) * r;
-        const z = gr.z + Math.sin(theta) * r;
+    for (let i = 0; placed < coreTreeCount && i < coreTreeCount * 6; i++) {
+      const seedIdx = 100 + i;
+      const r = 13.5 + Math.pow(pseudoRand(seedIdx * 1.93 + 0.3), 0.62) * 129.0;
+      const theta = i * goldenAngle + (pseudoRand(seedIdx * 3.17) - 0.5) * 0.44;
+      const x = Math.cos(theta) * r + (pseudoRand(seedIdx * 5.21) - 0.5) * 4.5;
+      const z = Math.sin(theta) * r + (pseudoRand(seedIdx * 6.83) - 0.5) * 4.5;
 
-        if (Math.hypot(x, z) > 138.0) continue;
-        if (!isTreeAllowed(x, z)) continue;
+      if (Math.hypot(x, z) > 144.0) continue;
+      if (!isTreeAllowed(x, z)) continue;
 
-        // 3 distinct age classes within every grove: Ancient Hero (18%), Mature (54%), Young Sapling (28%)
-        const ageRoll = pseudoRand(seedIdx * 6.73);
-        let hScale: number;
-        let wScale: number;
-        let minSep: number;
-        if (ageRoll > 0.82) {
-          hScale = 1.48 + pseudoRand(seedIdx * 3.1) * 0.58;
-          wScale = 1.24 + pseudoRand(seedIdx * 5.7) * 0.44;
-          minSep = 3.2;
-        } else if (ageRoll > 0.28) {
-          hScale = 0.92 + pseudoRand(seedIdx * 3.1) * 0.50;
-          wScale = 0.90 + pseudoRand(seedIdx * 5.7) * 0.34;
-          minSep = 2.4;
-        } else {
-          hScale = 0.42 + pseudoRand(seedIdx * 3.1) * 0.36;
-          wScale = 0.68 + pseudoRand(seedIdx * 5.7) * 0.26;
-          minSep = 1.8;
-        }
+      // Organic FBM forest-belt density creates winding natural sunlit clearings without leaving barren plains
+      const beltDensity = fbm2D(x * 0.028 + 3.1, z * 0.028 - 1.7, 3, 411);
+      const gladeOpen = beltDensity < 0.30 && pseudoRand(seedIdx * 7.11) > 0.22;
+      if (gladeOpen) continue;
 
-        if (!hasSpace(x, z, minSep)) continue;
-        placeSinglePine(x, z, seedIdx, hScale, wScale, 0.115);
-        placedTrees.push({ x, z, minSpace: minSep * 0.78 });
+      // 3 distinct age classes: Ancient Hero (20%), Mature (54%), Young Sapling (26%)
+      const ageRoll = pseudoRand(seedIdx * 6.73);
+      let hScale: number;
+      let wScale: number;
+      let minSep: number;
+      if (ageRoll > 0.80) {
+        hScale = 1.48 + pseudoRand(seedIdx * 3.1) * 0.58;
+        wScale = 1.24 + pseudoRand(seedIdx * 5.7) * 0.44;
+        minSep = 3.2;
+      } else if (ageRoll > 0.26) {
+        hScale = 0.94 + pseudoRand(seedIdx * 3.1) * 0.50;
+        wScale = 0.92 + pseudoRand(seedIdx * 5.7) * 0.34;
+        minSep = 2.4;
+      } else {
+        hScale = 0.44 + pseudoRand(seedIdx * 3.1) * 0.36;
+        wScale = 0.70 + pseudoRand(seedIdx * 5.7) * 0.26;
+        minSep = 1.85;
       }
+
+      if (!hasSpace(x, z, minSep)) continue;
+      placeSinglePine(x, z, seedIdx, hScale, wScale, 0.11);
+      placedTrees.push({ x, z, minSpace: minSep * 0.78 });
     }
 
-    // Backfill any remaining core slots in irregular clusters around mid/outer ridge groves
-    for (let i = 0; placed < coreTreeCount && i < coreTreeCount * 4; i++) {
-      const seedIdx = 4200 + i;
-      const gr = groveCenters[i % groveCenters.length];
-      const r = Math.pow(pseudoRand(seedIdx * 1.93), 0.55) * (gr.radius * 1.45);
-      const theta = pseudoRand(seedIdx * 3.71) * Math.PI * 2;
-      const x = gr.x + Math.cos(theta) * r;
-      const z = gr.z + Math.sin(theta) * r;
-      if (Math.hypot(x, z) > 140.0 || !isTreeAllowed(x, z)) continue;
-      if (!hasSpace(x, z, 2.2)) continue;
-      const hScale = 0.65 + pseudoRand(seedIdx * 3.1) * 1.15;
-      const wScale = 0.82 + pseudoRand(seedIdx * 5.7) * 0.44;
-      placeSinglePine(x, z, seedIdx, hScale, wScale, 0.105);
-      placedTrees.push({ x, z, minSpace: 1.9 });
-    }
-
-    // 4. Dense Waterfall-Flanking & Outer Foothill Conifer Belt (r = 136..184m)
-    //    framing the distant waterfall cliff foothills cleanly without blocking the cascade
-    for (let f = 0; placed < treeCount && f < foothillTreeCount * 3; f++) {
+    // 4. Dense Waterfall-Flanking & Outer Foothill Conifer Belt (r = 136..192m)
+    //    bridging the valley floor smoothly onto the mountain foothill ridges
+    for (let f = 0; placed < treeCount && f < foothillTreeCount * 4; f++) {
       const seedIdx = 6200 + f;
       let x = 0;
       let z = 0;
-      if (f < 55) {
-        // Dedicated forested foothills framing the left & right flanks of the waterfall cliff
+      if (f < 80) {
         const side = f % 2 === 0 ? -1 : 1;
-        x = wfX + side * (12.5 + pseudoRand(seedIdx * 2.13) * 34.0);
-        z = -106.0 - pseudoRand(seedIdx * 4.71) * 34.0;
+        x = wfX + side * (13.5 + pseudoRand(seedIdx * 2.13) * 44.0);
+        z = -102.0 - pseudoRand(seedIdx * 4.71) * 42.0;
       } else {
         const tRing = pseudoRand(seedIdx * 2.37);
-        const r = 138.0 + tRing * 44.0;
+        const r = 136.0 + tRing * 56.0;
         const theta = f * goldenAngle + (pseudoRand(seedIdx * 1.71) - 0.5) * 0.52;
         x = r * Math.cos(theta);
         z = r * Math.sin(theta);
       }
 
-      if (Math.hypot(x - wfX, z + 138.0) < 15.0) continue;
+      if (Math.hypot(x - wfX, z + 138.0) < 15.5) continue;
       if (Math.abs(x - getStreamCenterX(z)) < 8.5) continue;
+      if (!isTreeAllowed(x, z)) continue;
 
-      const hScale = 1.02 + pseudoRand(seedIdx * 3.9) * 0.98;
-      const wScale = 0.92 + pseudoRand(seedIdx * 6.1) * 0.44;
+      const hScale = 1.05 + pseudoRand(seedIdx * 3.9) * 1.02;
+      const wScale = 0.96 + pseudoRand(seedIdx * 6.1) * 0.44;
       placeSinglePine(x, z, seedIdx, hScale, wScale, 0.08);
     }
 
@@ -2558,12 +2544,20 @@ export class MistyForestScene implements ISpace {
       { x: 6.2, z: -12.8, len: 5.0, r0: 0.34, r1: 0.20, yaw: -0.75 },
       { x: 7.4, z: -26.5, len: 6.6, r0: 0.44, r1: 0.25, yaw: 2.45 },
       { x: -13.2, z: 18.2, len: 5.6, r0: 0.39, r1: 0.21, yaw: 0.92 },
-      // Outer glade mossy nurse logs across the doubled territory
+      // Outer glade mossy nurse logs across the expanded forest belts
       { x: -42.0, z: 48.0, len: 6.4, r0: 0.43, r1: 0.24, yaw: 0.64 },
       { x: 40.5, z: 44.0, len: 5.8, r0: 0.40, r1: 0.22, yaw: 2.18 },
       { x: -38.5, z: -52.0, len: 6.2, r0: 0.41, r1: 0.23, yaw: -0.88 },
       { x: 38.0, z: -58.0, len: 5.6, r0: 0.38, r1: 0.21, yaw: 1.45 },
-      { x: -14.0, z: 68.0, len: 6.0, r0: 0.42, r1: 0.23, yaw: 0.32 }
+      { x: -14.0, z: 68.0, len: 6.0, r0: 0.42, r1: 0.23, yaw: 0.32 },
+      { x: -58.0, z: -22.0, len: 6.5, r0: 0.44, r1: 0.25, yaw: 1.15 },
+      { x: 56.0, z: -28.0, len: 6.2, r0: 0.41, r1: 0.22, yaw: -0.55 },
+      { x: -64.0, z: 24.0, len: 6.8, r0: 0.45, r1: 0.24, yaw: 2.05 },
+      { x: 62.0, z: 22.0, len: 6.0, r0: 0.40, r1: 0.22, yaw: 0.42 },
+      { x: -52.0, z: -76.0, len: 6.4, r0: 0.43, r1: 0.24, yaw: -1.35 },
+      { x: 54.0, z: -72.0, len: 6.2, r0: 0.42, r1: 0.23, yaw: 0.85 },
+      { x: -24.0, z: -72.0, len: 5.6, r0: 0.38, r1: 0.20, yaw: 2.55 },
+      { x: 26.0, z: 66.0, len: 5.9, r0: 0.41, r1: 0.22, yaw: -1.05 }
     ];
 
     const logParts: THREE.BufferGeometry[] = [];
@@ -2693,7 +2687,15 @@ export class MistyForestScene implements ISpace {
       [-36.0, -48.0, 0.45],
       [36.0, -52.0, 0.40],
       [-12.0, 44.0, 0.43],
-      [14.0, 46.0, 0.39]
+      [14.0, 46.0, 0.39],
+      [-55.0, -18.0, 0.44],
+      [54.0, -24.0, 0.42],
+      [-60.0, 20.0, 0.46],
+      [58.0, 18.0, 0.41],
+      [-48.0, -72.0, 0.45],
+      [48.0, -68.0, 0.43],
+      [-26.0, -68.0, 0.40],
+      [24.0, -66.0, 0.38]
     ];
 
     const parts: THREE.BufferGeometry[] = [];
@@ -2779,7 +2781,7 @@ export class MistyForestScene implements ISpace {
     nurseLogs: Array<{ x: number; y: number; z: number }>,
     sunDir: THREE.Vector3
   ): void {
-    const count = 1800;
+    const count = 3200;
     const parts: THREE.BufferGeometry[] = [];
     const cards = [
       { ry: 0.0, rx: 0.22, ox: 0.0, oz: 0.0, w: 1.05, h: 0.88 },
@@ -2829,22 +2831,28 @@ export class MistyForestScene implements ISpace {
     for (let i = 0; placed < count && i < count * 3; i++) {
       let x = 0;
       let z = 0;
-      if (i < 1100 && treeRoots.length > 0) {
+      if (i < 120 && !this.isExcludedFromShrine(-26, -12)) {
+        // Organic shrub ring hugging the outer perimeter of the Torii Shrine terrace
+        const ang = (i / 120) * Math.PI * 2 + pseudoRand(i * 2.13) * 0.3;
+        const dist = 4.2 + pseudoRand(i * 4.51) * 3.8;
+        x = -26.0 + Math.cos(ang) * dist;
+        z = -12.0 + Math.sin(ang) * dist;
+      } else if (i < 2100 && treeRoots.length > 0) {
         const rt = treeRoots[i % treeRoots.length];
         const ang = pseudoRand(i * 3.71 + 2.0) * Math.PI * 2;
-        const dist = 1.15 + pseudoRand(i * 5.13) * 3.2;
+        const dist = 1.15 + pseudoRand(i * 5.13) * 3.6;
         x = rt.x + Math.cos(ang) * dist;
         z = rt.z + Math.sin(ang) * dist;
-      } else if (i < 1450 && nurseLogs.length > 0) {
+      } else if (i < 2600 && nurseLogs.length > 0) {
         const nl = nurseLogs[i % nurseLogs.length];
         const ang = pseudoRand(i * 4.33 + 5.0) * Math.PI * 2;
-        const dist = 0.9 + pseudoRand(i * 6.41) * 2.4;
+        const dist = 0.9 + pseudoRand(i * 6.41) * 2.6;
         x = nl.x + Math.cos(ang) * dist;
         z = nl.z + Math.sin(ang) * dist;
       } else {
-        z = -95.0 + pseudoRand(i * 1.91) * 195.0;
+        z = -105.0 + pseudoRand(i * 1.91) * 215.0;
         const side = i % 2 === 0 ? -1 : 1;
-        x = getStreamCenterX(z) + side * (5.0 + pseudoRand(i * 3.89) * 8.5);
+        x = getStreamCenterX(z) + side * (5.0 + pseudoRand(i * 3.89) * 14.5);
       }
 
       if (Math.abs(x - getStreamCenterX(z)) < 4.5) continue;
@@ -2890,7 +2898,7 @@ export class MistyForestScene implements ISpace {
     sunDir: THREE.Vector3,
     islandFloraTargets: Array<{ x: number; y: number; z: number }> = []
   ): void {
-    const count = 6400;
+    const count = 9200;
     const fernGeo = this.createSculptedFernGeometry();
     const fernAtlas = createFernFrondAtlasTexture(renderer, 512);
     this.extraTextures.push(fernAtlas);
@@ -2933,12 +2941,12 @@ export class MistyForestScene implements ISpace {
       dummy.compose(pos, quat, scale);
       fernMesh.setMatrixAt(placed, dummy);
 
-      const shade = 0.72 + pseudoRand(seedIdx * 9.7) * 0.48;
+      const shade = 0.66 + pseudoRand(seedIdx * 9.7) * 0.42;
       const goldTip = pseudoRand(seedIdx * 11.3);
       col.setRGB(
-        shade * (0.86 + goldTip * 0.26),
-        shade * (1.02 + goldTip * 0.14),
-        shade * (0.72 - goldTip * 0.14)
+        shade * (0.72 + goldTip * 0.16),
+        shade * (0.86 + goldTip * 0.08),
+        shade * (0.58 - goldTip * 0.10)
       );
       fernMesh.setColorAt(placed, col);
       placed++;
@@ -2988,21 +2996,24 @@ export class MistyForestScene implements ISpace {
       placeFern(x, z, 2000 + i, 0.72, 0.72);
     }
 
-    // 2b. ~900 lush ferns carpeting the 3 sunlit outer fern glades
-    const gladeCenters = [
-      { x: -46.0, z: 52.0, r: 9.0 },
-      { x: 44.0, z: 48.0, r: 9.0 },
-      { x: -42.0, z: -56.0, r: 8.5 }
-    ];
-    const gladeTarget = nurseTarget + 900;
-    for (let i = 0; placed < gladeTarget && i < 2200; i++) {
-      const gc = gladeCenters[i % gladeCenters.length];
-      const ang = pseudoRand(i * 5.11 + 3.0) * Math.PI * 2;
-      const dist = Math.sqrt(pseudoRand(i * 7.73)) * gc.r;
-      const x = gc.x + Math.cos(ang) * dist;
-      const z = gc.z + Math.sin(ang) * dist;
+    // 2b. ~1,400 lush ferns flowing in natural FBM woodland drifts across the expanded forest floor (zero circular patch stamps!)
+    const driftTarget = nurseTarget + 1400;
+    for (let i = 0; placed < driftTarget && i < 6500; i++) {
+      const r = 10.0 + Math.sqrt(pseudoRand(i * 3.13 + 1.7)) * 120.0;
+      const ang = i * 2.39996 + (pseudoRand(i * 5.77) - 0.5) * 0.4;
+      const x = Math.cos(ang) * r;
+      const z = Math.sin(ang) * r;
+      const driftNoise = fbm2D(x * 0.045 + 2.3, z * 0.045 - 1.9, 3, 619);
+      if (driftNoise < 0.44) continue;
+      if (Math.abs(x - getStreamCenterX(z)) < 3.8) continue;
+      if (z > -8.5 && z < -3.5 && Math.abs(x - getStreamCenterX(-6)) < 6.0) continue;
+      if (z > 50.0 && z < 58.0 && Math.abs(x - getStreamCenterX(54.0)) < 7.8) continue;
+      if (z > -22.0 && z < 48.0 && Math.abs(x - getMistyTrailCenterX(z)) < 1.35) continue;
+      if (distToSegment2D(x, z, -8.2, -5.6, -20.2, -9.2) < 1.35) continue;
+      if (distToSegment2D(x, z, 3.0, -6.5, 24.6, -14.8) < 1.35) continue;
       if (this.isExcludedFromShrine(x, z)) continue;
-      placeFern(x, z, 6500 + i, 0.74, 0.85);
+      if (Math.hypot(x - 28.0, z + 18.0) < 4.8) continue;
+      placeFern(x, z, 6500 + i, 0.66, 0.78);
     }
 
     // 3. Remaining ferns clustered around pine tree roots & shaded forest hollows across the doubled valley
@@ -3060,8 +3071,8 @@ export class MistyForestScene implements ISpace {
   }
 
   private buildForestGrass(sunDir: THREE.Vector3): void {
-    // 52,000 fine 9-blade natural woodland sedge/fescue tufts with darkened roots (zero plastic spikes)
-    const count = 52000;
+    // 68,000 fine 9-blade natural woodland sedge/fescue tufts with darkened roots (zero plastic spikes)
+    const count = 68000;
     const tPos: number[] = [];
     const tNorm: number[] = [];
     const tUv: number[] = [];
@@ -3169,7 +3180,7 @@ export class MistyForestScene implements ISpace {
       grassMesh.setMatrixAt(placed, dummy);
 
       // Rich deep forest emerald to muted olive-gold tips (no neon/pastel green)
-      col.setHSL(0.25 + (j1 - 0.5) * 0.06, 0.34 + j2 * 0.16, 0.48 + j3 * 0.22);
+      col.setHSL(0.24 + (j1 - 0.5) * 0.05, 0.28 + j2 * 0.14, 0.44 + j3 * 0.20);
       grassMesh.setColorAt(placed, col);
       placed++;
     }
@@ -4150,41 +4161,41 @@ export class MistyForestScene implements ISpace {
     graniteCliff: PbrTextureSet,
     timberBeam: PbrTextureSet
   ): void {
-    const stoneGeo = new THREE.CylinderGeometry(0.42, 0.52, 0.22, 7, 1);
+    const stoneGeo = new THREE.CylinderGeometry(0.42, 0.54, 0.16, 7, 1);
     const posAttr = stoneGeo.attributes.position;
     for (let i = 0; i < posAttr.count; i++) {
       const vx = posAttr.getX(i);
       const vy = posAttr.getY(i);
       const vz = posAttr.getZ(i);
       const ang = Math.atan2(vz, vx);
-      // Angular split-flagstone profile with chamfered top face
+      // Angular split-flagstone profile with gently weathered low-profile top face
       const edgeFacet = 0.92 + Math.sin(ang * 3.0 + 0.4) * 0.14 + Math.cos(ang * 5.0 - 0.2) * 0.09;
-      const topUndul = vy > 0 ? (Math.sin(vx * 4.5 + vz * 3.2) * 0.012) : 0.0;
+      const topUndul = vy > 0 ? (Math.sin(vx * 4.5 + vz * 3.2) * 0.010) : 0.0;
       posAttr.setXYZ(i, vx * edgeFacet, vy + topUndul, vz * edgeFacet);
     }
     stoneGeo.computeVertexNormals();
 
     const stoneMat = new THREE.MeshStandardMaterial({
-      color: '#aeb4ae',
+      color: '#727872',
       map: graniteCliff.map,
       normalMap: graniteCliff.normalMap,
-      normalScale: new THREE.Vector2(1.45, 1.45),
+      normalScale: new THREE.Vector2(1.55, 1.55),
       roughnessMap: graniteCliff.roughnessMap,
-      roughness: 0.94,
+      roughness: 0.78,
       aoMap: graniteCliff.aoMap
     });
     this.applyWorldMossAndDampness(stoneMat, {
-      mossAmount: 0.55,
-      dampYScale: 1.4,
-      wetStreamFactor: 0.45,
-      cacheKey: 'misty-trail-stones-pbr-v3'
+      mossAmount: 0.34,
+      dampYScale: 1.65,
+      wetStreamFactor: 0.72,
+      cacheKey: 'misty-trail-stones-pbr-v4'
     });
     applyWorldSpaceWeathering(stoneMat, {
       macroScale: 0.34,
-      mossHeight: 0.4,
-      mossColor: '#28561e',
-      dampRoughness: 0.30,
-      dirtTint: '#362c20'
+      mossHeight: 0.35,
+      mossColor: '#254e1b',
+      dampRoughness: 0.24,
+      dirtTint: '#2b2218'
     });
 
     const stones: Array<{ x: number; z: number; sx: number; sz: number; rot: number }> = [];
@@ -4286,11 +4297,17 @@ export class MistyForestScene implements ISpace {
     const q = new THREE.Quaternion();
     const sc = new THREE.Vector3();
 
+    const stepEuler = new THREE.Euler();
     stones.forEach((st, idx) => {
       const y = getMistyForestHeight(st.x, st.z);
-      // Embed flagstone base cleanly into sculpted dirt/moss pocket
-      p.set(st.x, y - 0.055, st.z);
-      q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), st.rot);
+      // Sink flagstone base deeply into damp trail mud with subtle organic tilt
+      p.set(st.x, y - 0.052, st.z);
+      stepEuler.set(
+        (pseudoRand(idx * 4.1) - 0.5) * 0.055,
+        st.rot,
+        (pseudoRand(idx * 6.3) - 0.5) * 0.055
+      );
+      q.setFromEuler(stepEuler);
       sc.set(st.sx, 1.0, st.sz);
       dummy.compose(p, q, sc);
       mesh.setMatrixAt(idx, dummy);
@@ -4554,27 +4571,56 @@ export class MistyForestScene implements ISpace {
     addPart(cedarParts, new THREE.CylinderGeometry(0.045, 0.055, 0.92, 6), -2.42, 0.62, 2.02, 0, 0, -0.06, 0.25);
     addPart(cedarParts, new THREE.CylinderGeometry(0.032, 0.036, 0.54, 6), -2.20, 0.92, 2.08, 0, 0.2, 1.38, 0.25);
 
+    // 6. Mossy granite shoulder boulders & low stone-bank outcrops blending the terrace slab organically into the knoll
+    const shoulderRocks: Array<[number, number, number, number, number, number]> = [
+      [-3.55, -0.18, 2.15, 1.25, 0.62, 1.15],
+      [3.55, -0.16, 2.05, 1.30, 0.64, 1.10],
+      [-3.70, -0.22, -0.45, 1.35, 0.68, 1.45],
+      [3.70, -0.20, -0.60, 1.32, 0.66, 1.40],
+      [-3.40, -0.18, -3.55, 1.45, 0.72, 1.25],
+      [3.35, -0.18, -3.50, 1.40, 0.70, 1.20],
+      [0.0, -0.22, -4.15, 2.10, 0.68, 1.05],
+      [-1.95, -0.58, 4.10, 0.95, 0.45, 1.45],
+      [1.95, -0.58, 4.10, 0.95, 0.45, 1.45],
+      [-2.15, -0.92, 6.20, 0.90, 0.42, 1.25],
+      [2.15, -0.92, 6.20, 0.90, 0.42, 1.25]
+    ];
+    const rMat4 = new THREE.Matrix4();
+    const rPos = new THREE.Vector3();
+    const rQuat = new THREE.Quaternion();
+    const rScl = new THREE.Vector3();
+    shoulderRocks.forEach(([rx, ry, rz, sxR, syR, szR], rIdx) => {
+      const rockGeo = this.createSculptedBoulderGeometry();
+      rPos.set(rx, ry, rz);
+      rQuat.setFromEuler(new THREE.Euler(0.08 * Math.sin(rIdx), rIdx * 1.1, 0.06 * Math.cos(rIdx)));
+      rScl.set(sxR, syR, szR);
+      rMat4.compose(rPos, rQuat, rScl);
+      graniteParts.push(prepareForMerge(rockGeo, rMat4, true));
+      rockGeo.dispose();
+    });
+
     const stoneMat = new THREE.MeshStandardMaterial({
+      color: '#9aa09a',
       map: stoneMasonry.map,
       normalMap: stoneMasonry.normalMap,
-      normalScale: new THREE.Vector2(1.45, 1.45),
+      normalScale: new THREE.Vector2(1.55, 1.55),
       roughnessMap: stoneMasonry.roughnessMap,
       roughness: 1.0,
       aoMap: stoneMasonry.aoMap,
-      aoMapIntensity: 0.9
+      aoMapIntensity: 0.92
     });
     this.applyWorldMossAndDampness(stoneMat, {
-      mossAmount: 0.72,
-      dampYScale: 0.45,
-      wetStreamFactor: 0.15,
-      cacheKey: 'misty-shrine-stone-v1'
+      mossAmount: 0.88,
+      dampYScale: 0.60,
+      wetStreamFactor: 0.22,
+      cacheKey: 'misty-shrine-stone-v2'
     });
     applyWorldSpaceWeathering(stoneMat, {
-      macroScale: 0.32,
-      mossHeight: sy + 1.2,
-      mossColor: '#2c6022',
-      dampRoughness: 0.38,
-      dirtTint: '#363026'
+      macroScale: 0.34,
+      mossHeight: sy + 1.35,
+      mossColor: '#285a1e',
+      dampRoughness: 0.36,
+      dirtTint: '#322b20'
     });
 
     const graniteMat = new THREE.MeshStandardMaterial({
@@ -4975,16 +5021,16 @@ export class MistyForestScene implements ISpace {
     group.name = 'MorningSunbeams';
 
     const beamSpecs = [
-      { x: -2.0, z: -6.0, rTop: 0.65, rBot: 2.0, len: 30 },
-      { x: 4.0, z: -16.0, rTop: 0.75, rBot: 2.3, len: 32 },
-      { x: -10.5, z: -18.0, rTop: 0.70, rBot: 2.2, len: 32 },
-      { x: -25.0, z: -12.0, rTop: 0.85, rBot: 2.5, len: 34 },
-      { x: 24.0, z: -16.0, rTop: 0.85, rBot: 2.5, len: 34 },
-      { x: getRiverIslandCenter().x, z: getRiverIslandCenter().z, rTop: 0.80, rBot: 2.4, len: 34 },
-      { x: -3.5, z: -44.0, rTop: 1.0, rBot: 2.8, len: 36 },
-      { x: -46.0, z: 52.0, rTop: 1.1, rBot: 2.9, len: 36 },
-      { x: 44.0, z: 48.0, rTop: 1.1, rBot: 2.9, len: 36 },
-      { x: 2.0, z: 54.0, rTop: 0.95, rBot: 2.6, len: 34 }
+      { x: -2.0, z: -6.0, rTop: 2.2, rBot: 5.4, len: 38 },
+      { x: 4.0, z: -16.0, rTop: 2.4, rBot: 5.8, len: 40 },
+      { x: -10.5, z: -18.0, rTop: 2.3, rBot: 5.6, len: 40 },
+      { x: -25.0, z: -12.0, rTop: 2.6, rBot: 6.2, len: 42 },
+      { x: 24.0, z: -16.0, rTop: 2.6, rBot: 6.2, len: 42 },
+      { x: getRiverIslandCenter().x, z: getRiverIslandCenter().z, rTop: 2.5, rBot: 6.0, len: 40 },
+      { x: -3.5, z: -44.0, rTop: 2.8, rBot: 6.8, len: 44 },
+      { x: -46.0, z: 52.0, rTop: 3.0, rBot: 7.0, len: 44 },
+      { x: 44.0, z: 48.0, rTop: 3.0, rBot: 7.0, len: 44 },
+      { x: 2.0, z: 54.0, rTop: 2.7, rBot: 6.4, len: 42 }
     ];
 
     beamSpecs.forEach((spec, idx) => {
@@ -5337,28 +5383,35 @@ export class MistyForestScene implements ISpace {
   }
 
   private buildValleyMist(sunDir: THREE.Vector3): void {
-    // Low-lying cool teal-blue valley ground mist (zero tall beige fog walls washing out midground)
+    // Low-lying cool teal-blue horizontal valley ground mist blankets (ZERO vertical planes that create top-down seam lines!)
     this.mistMaterial = createValleyMistMaterial({
       mistColor: '#6ea2b4'
     });
-    const mistConfigs = [
-      { x: -22, y: 3.6, z: -48, w: 64, h: 6.5, ry: 0.18 },
-      { x: 24, y: 4.4, z: -58, w: 72, h: 7.0, ry: -0.24 },
-      { x: 2, y: 8.2, z: -88, w: 94, h: 8.5, ry: 0.05 },
-      { x: 48, y: 5.5, z: 6, w: 68, h: 7.0, ry: -Math.PI * 0.45 },
-      { x: -46, y: 5.2, z: 12, w: 68, h: 7.0, ry: Math.PI * 0.42 },
-      { x: 6, y: 11.2, z: -116, w: 115, h: 9.5, ry: 0.04 },
-      { x: -80, y: 8.8, z: -38, w: 92, h: 8.5, ry: Math.PI * 0.38 },
-      { x: 82, y: 9.0, z: -32, w: 92, h: 8.5, ry: -Math.PI * 0.38 },
-      { x: -6, y: 8.8, z: 102, w: 110, h: 9.0, ry: Math.PI }
+    const mistBlankets = [
+      { x: -24, z: -46, w: 68, d: 58, yOff: 1.4 },
+      { x: 26, z: -56, w: 74, d: 62, yOff: 1.6 },
+      { x: 2, z: -88, w: 96, d: 68, yOff: 2.2 },
+      { x: 52, z: 10, w: 68, d: 72, yOff: 1.5 },
+      { x: -50, z: 14, w: 68, d: 72, yOff: 1.5 },
+      { x: 6, z: -116, w: 112, d: 66, yOff: 2.6 },
+      { x: -78, z: -36, w: 84, d: 78, yOff: 2.0 },
+      { x: 80, z: -30, w: 84, d: 78, yOff: 2.0 },
+      { x: -4, z: 92, w: 108, d: 72, yOff: 2.1 }
     ];
 
-    mistConfigs.forEach((cfg, idx) => {
-      const geo = new THREE.PlaneGeometry(cfg.w, cfg.h);
+    mistBlankets.forEach((cfg, idx) => {
+      const geo = new THREE.PlaneGeometry(cfg.w, cfg.d, 10, 10);
+      geo.rotateX(-Math.PI / 2);
+      const p = geo.attributes.position;
+      for (let k = 0; k < p.count; k++) {
+        const wx = cfg.x + p.getX(k);
+        const wz = cfg.z + p.getZ(k);
+        p.setY(k, getMistyForestHeight(wx, wz) + cfg.yOff);
+      }
+      geo.computeVertexNormals();
       const mesh = new THREE.Mesh(geo, this.mistMaterial!);
       mesh.name = `ValleyMist_${idx + 1}`;
-      mesh.position.set(cfg.x, cfg.y, cfg.z);
-      mesh.rotation.y = cfg.ry;
+      mesh.position.set(cfg.x, 0, cfg.z);
       this.scene.add(mesh);
     });
 

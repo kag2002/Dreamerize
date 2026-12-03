@@ -68,10 +68,10 @@ export const starHaloFragmentShader = /* glsl */ `
 
     float pulseMod = clamp(uPulseIntensity, 0.5, 2.2);
     float trebleMod = 1.0 + clamp(uTrebleEnergy, 0.0, 1.5) * 0.28;
-    float safeCoreSigma = max(uCoreSigma * 0.78 * (1.0 + (pulseMod - 1.0) * 0.14), 0.02);
-    float safeHaloSigma = max(uHaloSigma * 0.92 * (1.0 + (pulseMod - 1.0) * 0.16), 0.05);
+    float safeCoreSigma = max(uCoreSigma * 0.56 * (1.0 + (pulseMod - 1.0) * 0.10), 0.018);
+    float safeHaloSigma = max(uHaloSigma * 0.94 * (1.0 + (pulseMod - 1.0) * 0.12), 0.05);
 
-    // Crisp luminous stellar core + delicate rotated 4-point optical diffraction glint
+    // Crisp jewel-like stellar nucleus + delicate 4-point optical diffraction glint
     float core = exp(-(r * r) / (safeCoreSigma * safeCoreSigma));
 
     float theta = atan(u.y, u.x);
@@ -79,30 +79,34 @@ export const starHaloFragmentShader = /* glsl */ `
     float ca = cos(rotA);
     float sa = sin(rotA);
     vec2 ur = vec2(u.x * ca - u.y * sa, u.x * sa + u.y * ca);
-    float spikeA = exp(-abs(ur.x) * 34.0) * exp(-abs(ur.y) * 5.2);
-    float spikeB = exp(-abs(ur.y) * 34.0) * exp(-abs(ur.x) * 5.2);
-    float diffraction = (spikeA + spikeB) * 0.42 * smoothstep(0.52, 0.02, r);
+    float spikeA = exp(-abs(ur.x) * 42.0) * exp(-abs(ur.y) * 6.5);
+    float spikeB = exp(-abs(ur.y) * 42.0) * exp(-abs(ur.x) * 6.5);
+    float diffraction = (spikeA + spikeB) * 0.36 * smoothstep(0.42, 0.02, r);
 
-    // Crisp Van Gogh swirling broken impasto brushstroke halo arcs (replaces blurry airbrush!)
+    // Crisp concentric broken Van Gogh impasto brushstroke rings (individual curved oil dabs, zero blurry airbrush!)
     float breathe = 0.92 + 0.08 * sin(uPulseSpeed * uTime * 0.85 + uPhaseOffset);
-    float swirlAngle = theta + r * 3.8 - uTime * uPulseSpeed * 0.18 + uPhaseOffset;
-    float dabNoise = sNoise(vec2(cos(swirlAngle) * 3.4, sin(swirlAngle) * 3.4) + r * 5.2);
-    float arc1 = smoothstep(0.18, 0.88, 0.5 + 0.5 * sin(r * uWaveFreq * 1.15 - uTime * 0.45 + dabNoise * 2.2));
-    float arcDabs = smoothstep(0.28, 0.86, sNoise(vec2(swirlAngle * 3.2, r * 9.5 + uPhaseOffset)));
-    float haloEnvelope = exp(-(r * r) / (safeHaloSigma * safeHaloSigma * 0.72)) * smoothstep(0.04, 0.24, r);
-    float innerWarmGlow = exp(-(r * r) / (safeCoreSigma * safeCoreSigma * 4.2)) * 0.55;
-    float haloImpasto = haloEnvelope * mix(0.45, 1.35, arc1 * (0.45 + 0.55 * arcDabs)) * pulseMod * breathe;
+    float swirlAngle = theta + r * 3.4 - uTime * uPulseSpeed * 0.18 + uPhaseOffset;
+    float dabWarp = (sNoise(vec2(cos(swirlAngle) * 3.2, sin(swirlAngle) * 3.2) + r * 5.0) - 0.5) * 0.06;
+    float rWarped = r + dabWarp;
 
-    // Outer broken turquoise-cerulean brushstroke corona dabs
-    float outerSwirl = smoothstep(0.32, 0.88, sNoise(vec2((theta - r * 2.4) * 4.5 + uPhaseOffset, r * 11.0 - uTime * 0.2)));
-    float corona = exp(-r / (safeHaloSigma * 1.15)) * smoothstep(0.18, 0.52, r) * (0.35 + 0.95 * outerSwirl) * trebleMod;
+    // Distinct broken ring bands at r ~ 0.24, 0.44, 0.66
+    float ring1 = exp(-pow((rWarped - 0.24) / 0.065, 2.0));
+    float ring2 = exp(-pow((rWarped - 0.45) / 0.075, 2.0));
+    float ring3 = exp(-pow((rWarped - 0.67) / 0.085, 2.0));
 
-    vec3 color = uCoreColor * (core * 1.55 + diffraction * 0.95 + innerWarmGlow * 0.65) * trebleMod
-               + uHaloColor * haloImpasto * 1.05
-               + uCoronaColor * corona * 0.52;
-    float alpha = clamp((core * 1.35 + innerWarmGlow * 0.55 + diffraction * 0.45 + haloImpasto * 0.82 + corona * 0.36), 0.0, 1.0) * uIntensity;
+    float dabSeg1 = smoothstep(0.32, 0.72, sNoise(vec2(swirlAngle * 2.8 + uPhaseOffset, r * 14.0)));
+    float dabSeg2 = smoothstep(0.30, 0.70, sNoise(vec2((theta - r * 2.2) * 3.8 + uPhaseOffset * 1.7, r * 12.0)));
+    float dabSeg3 = smoothstep(0.34, 0.74, sNoise(vec2((theta + r * 1.8) * 4.6 - uTime * 0.16, r * 10.0)));
 
-    float edgeFade = smoothstep(1.0, 0.48, r);
+    float warmRings = (ring1 * (0.42 + 0.85 * dabSeg1) + ring2 * 0.72 * (0.35 + 0.85 * dabSeg2)) * pulseMod * breathe;
+    float outerCorona = ring3 * (0.28 + 0.92 * dabSeg3) * 0.58 * trebleMod;
+
+    vec3 color = uCoreColor * (core * 1.65 + diffraction * 0.95) * trebleMod
+               + uHaloColor * (warmRings * 1.15 + core * 0.25)
+               + uCoronaColor * outerCorona * 0.75;
+    float alpha = clamp((core * 1.35 + diffraction * 0.42 + warmRings * 0.88 + outerCorona * 0.52), 0.0, 1.0) * uIntensity;
+
+    float edgeFade = smoothstep(1.0, 0.55, r);
     alpha *= edgeFade;
 
     if (alpha < 0.004) {

@@ -101,27 +101,27 @@ export const starryGroundFragmentShader = /* glsl */ `
     vec3 V = normalize(cameraPosition - vWorldPosition);
 
     float camDist = length(vWorldPosition - cameraPosition);
-    float nearStroke = 1.0 - smoothstep(32.0, 135.0, camDist);
-    float microFade = 1.0 - smoothstep(22.0, 96.0, camDist);
-    float cobbleFade = 1.0 - smoothstep(46.0, 132.0, camDist);
+    float nearStroke = 1.0 - smoothstep(38.0, 150.0, camDist);
+    float microFade = 1.0 - smoothstep(45.0, 145.0, camDist);
+    float cobbleFade = 1.0 - smoothstep(54.0, 148.0, camDist);
     float radialDist = length(p);
 
     // Perturb terrain normal per-pixel so soil, turf, pebbles & rock strata catch moonlight crisply (zero plastic blur!)
-    float eps = 0.075;
+    float eps = 0.070;
     float hC = soilReliefHeight(p);
     float hX = soilReliefHeight(p + vec2(eps, 0.0));
     float hZ = soilReliefHeight(p + vec2(0.0, eps));
-    vec3 microN = normalize(geomN + vec3((hC - hX) * 2.2, 0.0, (hC - hZ) * 2.2) * (0.25 + 0.75 * microFade));
+    vec3 microN = normalize(geomN + vec3((hC - hX) * 3.4, 0.0, (hC - hZ) * 3.4) * (0.32 + 0.68 * microFade));
     vec3 N = microN;
 
-    // Tactile 256x256 micro-grain modulation
+    // Tactile 256x256 PBR soil/turf/straw micro-grain modulation
     float detailGrain = 1.0;
     #ifdef USE_DETAIL_TEX
-    vec3 d1 = texture2D(uDetailTex, p * 0.38).rgb;
-    vec3 d2 = texture2D(uDetailTex, p * 0.11 + vec2(0.31, 0.67)).rgb;
-    float texLum = dot(mix(d1, d2, 0.42), vec3(0.333));
-    float rawGrain = mix(0.76, 1.24, texLum);
-    detailGrain = mix(1.0, rawGrain, 0.32 + 0.68 * nearStroke);
+    vec3 d1 = texture2D(uDetailTex, p * 0.42).rgb;
+    vec3 d2 = texture2D(uDetailTex, p * 0.13 + vec2(0.31, 0.67)).rgb;
+    float texLum = dot(mix(d1, d2, 0.45), vec3(0.333));
+    float rawGrain = mix(0.66, 1.34, texLum);
+    detailGrain = mix(1.0, rawGrain, 0.40 + 0.60 * nearStroke);
     #endif
 
     // Multi-scale Provençal garrigue, loam, moss & straw/leaf litter
@@ -137,34 +137,34 @@ export const starryGroundFragmentShader = /* glsl */ `
     vec2 flowUv = vec2(dot(p, flowDir), dot(p, flowPerp));
     float subtleBrush = gNoise(vec2(flowUv.x * 0.65, flowUv.y * 1.45) + macroFbm * 2.2);
 
-    // Calibrated linear-RGB Provençal nocturnal meadow, rich loam & limestone palette
-    vec3 deepValleySoil = vec3(0.008, 0.014, 0.020);
-    vec3 prussianTurf = vec3(0.009, 0.028, 0.034);
-    vec3 viridianMeadow = vec3(0.012, 0.044, 0.030);
-    vec3 sageGarrigue = vec3(0.022, 0.046, 0.034);
-    vec3 leafStrawLitter = vec3(0.036, 0.032, 0.016);
-    vec3 limestoneRock = vec3(0.044, 0.068, 0.112);
-    vec3 moonFillTint = vec3(0.026, 0.062, 0.165);
+    // Calibrated linear-RGB Provençal nocturnal meadow, rich dark humus loam & limestone palette
+    vec3 deepValleySoil = vec3(0.005, 0.009, 0.012);
+    vec3 prussianTurf = vec3(0.007, 0.025, 0.024);
+    vec3 viridianMeadow = vec3(0.013, 0.048, 0.026);
+    vec3 sageGarrigue = vec3(0.024, 0.044, 0.028);
+    vec3 leafStrawLitter = vec3(0.044, 0.036, 0.014);
+    vec3 limestoneRock = vec3(0.052, 0.074, 0.115);
+    vec3 moonFillTint = vec3(0.024, 0.058, 0.155);
 
-    float moonDiff = clamp(dot(N, L) * 0.68 + 0.32, 0.0, 1.0);
+    float moonDiff = clamp(dot(N, L) * 0.72 + 0.28, 0.0, 1.0);
     float hemiMix = clamp(N.y * 0.5 + 0.5, 0.0, 1.0);
-    vec3 hemiBounce = mix(vec3(0.004, 0.008, 0.024), vec3(0.011, 0.028, 0.076), hemiMix);
+    vec3 hemiBounce = mix(vec3(0.004, 0.008, 0.022), vec3(0.010, 0.024, 0.068), hemiMix);
     float crestRim = pow(max(1.0 - max(dot(N, V), 0.0), 0.0001), 3.0) * (0.35 + 0.65 * moonDiff);
     float elevBlend = clamp((vWorldPosition.y + 1.5) / 5.5, 0.0, 1.0);
     float slopeSteepness = clamp(1.0 - geomN.y, 0.0, 1.0);
 
     vec3 meadowColor = mix(prussianTurf, viridianMeadow, smoothstep(0.22, 0.78, macroFbm * 0.65 + midFbm * 0.35));
-    meadowColor = mix(meadowColor, deepValleySoil, smoothstep(0.58, 0.16, fineFbm) * 0.55);
-    meadowColor = mix(meadowColor, sageGarrigue, smoothstep(0.45, 0.85, subtleBrush) * (0.28 + 0.24 * elevBlend));
+    meadowColor = mix(meadowColor, deepValleySoil, smoothstep(0.60, 0.14, fineFbm) * 0.62);
+    meadowColor = mix(meadowColor, sageGarrigue, smoothstep(0.45, 0.85, subtleBrush) * (0.32 + 0.24 * elevBlend));
 
-    // Fine dark-loam, clover turf, dry leaf/straw litter & limestone grit under foreground grass
-    float rootStubble = smoothstep(0.28, 0.74, microTuft);
-    vec3 darkLoam = vec3(0.006, 0.011, 0.016);
-    vec3 emeraldClover = vec3(0.011, 0.042, 0.026) * (0.76 + 0.34 * moonDiff);
+    // Fine dark-loam, clover turf, dry leaf/straw litter & limestone grit under foreground & mid-vista grass
+    float rootStubble = smoothstep(0.26, 0.76, microTuft);
+    vec3 darkLoam = vec3(0.004, 0.008, 0.011);
+    vec3 emeraldClover = vec3(0.010, 0.046, 0.022) * (0.72 + 0.42 * moonDiff);
     vec3 turfMicro = mix(darkLoam, emeraldClover, rootStubble);
-    turfMicro = mix(turfMicro, leafStrawLitter * (0.72 + 0.45 * moonDiff), litterSpeck * 0.48);
-    turfMicro = mix(turfMicro, limestoneRock * (0.65 + 0.50 * moonDiff), pebbleMask * 0.36);
-    meadowColor = mix(meadowColor, turfMicro, 0.36 + nearStroke * 0.48);
+    turfMicro = mix(turfMicro, leafStrawLitter * (0.68 + 0.52 * moonDiff), litterSpeck * 0.58);
+    turfMicro = mix(turfMicro, limestoneRock * (0.62 + 0.55 * moonDiff), pebbleMask * 0.44);
+    meadowColor = mix(meadowColor, turfMicro, 0.44 + nearStroke * 0.46);
 
     // Exposed Provençal limestone rock strata on steeper hillside slopes & outer ridges
     float rockStrata = gFbm(vec2(p.x * 0.09, p.y * 0.09 + vWorldPosition.y * 0.35));
@@ -172,29 +172,30 @@ export const starryGroundFragmentShader = /* glsl */ `
     vec3 rockLit = limestoneRock * (0.68 + 0.72 * moonDiff) * (0.76 + 0.48 * rockStrata);
     meadowColor = mix(meadowColor, rockLit, clamp(rockMask, 0.0, 0.90));
 
-    meadowColor += hemiBounce * (0.12 + 0.08 * subtleBrush);
-    meadowColor += moonFillTint * (moonDiff * 0.034 + crestRim * 0.042);
+    meadowColor += hemiBounce * (0.10 + 0.08 * subtleBrush);
+    meadowColor += moonFillTint * (moonDiff * 0.030 + crestRim * 0.040);
     meadowColor *= detailGrain;
 
-    // Noise-feathered Provençal golden-ochre wheat & warm garrigue patchwork extending smoothly to outer hedgerows (NO circular cutoff!)
-    float wWest = organicPatchMask(p, vec2(-33.0, -37.0), vec2(23.0, 24.0), 0.24, 0.34);
-    float wOuterWest = organicPatchMask(p, vec2(-68.0, -22.0), vec2(27.0, 29.0), -0.18, 0.38);
-    float wNW = organicPatchMask(p, vec2(-56.0, -54.0), vec2(24.0, 20.0), 0.36, 0.36);
-    float wSW = organicPatchMask(p, vec2(-64.0, 26.0), vec2(24.0, 22.0), -0.32, 0.36);
-    float wEast = organicPatchMask(p, vec2(34.0, -34.0), vec2(21.0, 23.0), -0.22, 0.34);
-    float wEastFront = organicPatchMask(p, vec2(34.0, -2.0), vec2(17.0, 16.0), 0.16, 0.32);
-    float wOuterEast = organicPatchMask(p, vec2(68.0, -18.0), vec2(26.0, 29.0), 0.20, 0.38);
-    float wNE = organicPatchMask(p, vec2(56.0, -52.0), vec2(24.0, 20.0), -0.34, 0.36);
-    float wSE = organicPatchMask(p, vec2(62.0, 26.0), vec2(24.0, 22.0), 0.30, 0.36);
-    float wSouthW = organicPatchMask(p, vec2(-25.0, 32.0), vec2(19.0, 17.0), 0.28, 0.34);
-    float wSouthE = organicPatchMask(p, vec2(26.0, 32.0), vec2(19.0, 17.0), -0.26, 0.34);
-    float wValley = organicPatchMask(p, vec2(0.0, -61.0), vec2(58.0, 11.0), 0.0, 0.30);
-    float fieldNoiseBreak = smoothstep(0.24, 0.72, gFbm(p * 0.048 + vec2(4.2, -3.1)));
+    // Noise-feathered Provençal golden-ochre wheat & warm garrigue patchwork extending organically across outer meadows to perimeter hedgerows (NO circular cutoff!)
+    float wWest = organicPatchMask(p, vec2(-33.0, -37.0), vec2(25.0, 26.0), 0.24, 0.38);
+    float wOuterWest = organicPatchMask(p, vec2(-74.0, -24.0), vec2(34.0, 36.0), -0.18, 0.44);
+    float wNW = organicPatchMask(p, vec2(-64.0, -58.0), vec2(32.0, 26.0), 0.36, 0.42);
+    float wSW = organicPatchMask(p, vec2(-70.0, 30.0), vec2(32.0, 28.0), -0.32, 0.42);
+    float wEast = organicPatchMask(p, vec2(34.0, -34.0), vec2(23.0, 25.0), -0.22, 0.38);
+    float wEastFront = organicPatchMask(p, vec2(34.0, -2.0), vec2(19.0, 18.0), 0.16, 0.36);
+    float wOuterEast = organicPatchMask(p, vec2(74.0, -18.0), vec2(34.0, 36.0), 0.20, 0.44);
+    float wNE = organicPatchMask(p, vec2(64.0, -56.0), vec2(32.0, 26.0), -0.34, 0.42);
+    float wSE = organicPatchMask(p, vec2(68.0, 30.0), vec2(32.0, 28.0), 0.30, 0.42);
+    float wSouthW = organicPatchMask(p, vec2(-28.0, 42.0), vec2(26.0, 24.0), 0.28, 0.40);
+    float wSouthE = organicPatchMask(p, vec2(28.0, 42.0), vec2(26.0, 24.0), -0.26, 0.40);
+    float wValley = organicPatchMask(p, vec2(0.0, -70.0), vec2(68.0, 20.0), 0.0, 0.38);
+    float outerHedgerowWarp = 1.0 - smoothstep(82.0, 118.0, radialDist + (gFbm(p * 0.025) - 0.5) * 34.0);
+    float fieldNoiseBreak = smoothstep(0.18, 0.74, gFbm(p * 0.044 + vec2(4.2, -3.1)));
     float fieldMask = clamp(
       max(
         max(max(wWest, wOuterWest), max(wNW, wSW)),
         max(max(max(wEast, wEastFront), max(wOuterEast, wNE)), max(max(wSE, wValley), max(wSouthW, wSouthE)))
-      ) * (0.62 + 0.55 * fieldNoiseBreak),
+      ) * (0.58 + 0.56 * fieldNoiseBreak) * (0.28 + 0.72 * outerHedgerowWarp),
       0.0,
       1.0
     );
@@ -244,7 +245,7 @@ export const starryGroundFragmentShader = /* glsl */ `
     vec2 mCurvePt = mStart + mBa * mT + vec2(-0.74, -0.67) * sin(mT * 3.14159) * 1.45;
     float moulinPathMask = 1.0 - smoothstep(0.95, 1.75, length(p - mCurvePt));
 
-    // Winding beaten dirt & stone-gravel footpaths linking outer W/NW/NE/E cottages to village & carriage lane
+    // Winding beaten dirt & stone-gravel footpaths linking outer W/NW/NE/E cottages & bories to village & carriage lane
     float outerDirtDist = min(
       min(
         min(distSeg(p, vec2(-27.0, -35.5), vec2(-56.0, -22.0)), distSeg(p, vec2(-56.0, -22.0), vec2(-64.0, -38.0))),
@@ -252,7 +253,10 @@ export const starryGroundFragmentShader = /* glsl */ `
       ),
       min(
         min(distSeg(p, vec2(-58.0, 12.0), vec2(-32.0, 12.0)), distSeg(p, vec2(-32.0, 12.0), vec2(-13.5, 25.0))),
-        min(distSeg(p, vec2(-13.5, 25.0), vec2(roadCenterAtZ(25.0), 25.0)), distSeg(p, vec2(-13.5, -45.2), vec2(-40.0, -60.5)))
+        min(
+          min(distSeg(p, vec2(-13.5, 25.0), vec2(roadCenterAtZ(25.0), 25.0)), distSeg(p, vec2(-13.5, -45.2), vec2(-40.0, -60.5))),
+          min(distSeg(p, vec2(-64.0, -38.0), vec2(-40.0, -60.5)), distSeg(p, vec2(-40.0, -60.5), vec2(-34.0, -78.0)))
+        )
       )
     );
     float outerEastDirt = min(
@@ -262,13 +266,16 @@ export const starryGroundFragmentShader = /* glsl */ `
       ),
       min(
         min(distSeg(p, vec2(56.0, 14.0), vec2(27.5, 22.0)), distSeg(p, vec2(27.5, 22.0), vec2(roadCenterAtZ(22.0), 22.0))),
-        distSeg(p, vec2(24.5, -46.0), vec2(40.5, -59.5))
+        min(
+          min(distSeg(p, vec2(24.5, -46.0), vec2(40.5, -59.5)), distSeg(p, vec2(64.0, -40.0), vec2(40.5, -59.5))),
+          min(distSeg(p, vec2(38.0, -36.0), vec2(56.0, -24.0)), distSeg(p, vec2(40.5, -59.5), vec2(36.0, -77.5)))
+        )
       )
     );
     float dirtLaneDist = min(outerDirtDist, outerEastDirt) + (gNoise(p * 0.22) - 0.5) * 0.55;
-    float dirtLaneMask = 1.0 - smoothstep(0.90, 1.85, dirtLaneDist);
-    vec3 dirtLaneCol = mix(vec3(0.024, 0.028, 0.036), vec3(0.048, 0.056, 0.082), moonDiff * (0.65 + 0.35 * pebbleMask)) * detailGrain;
-    meadowColor = mix(meadowColor, dirtLaneCol, dirtLaneMask * 0.86);
+    float dirtLaneMask = 1.0 - smoothstep(0.95, 1.95, dirtLaneDist);
+    vec3 dirtLaneCol = mix(vec3(0.032, 0.036, 0.044), vec3(0.068, 0.076, 0.105), (0.35 + 0.65 * moonDiff) * (0.75 + 0.25 * pebbleMask)) * detailGrain;
+    meadowColor = mix(meadowColor, dirtLaneCol, dirtLaneMask * 0.90);
 
     // Winding cobblestone country path extending gently toward the village (-Z) and behind spawn (+Z)
     float pathCenterX = roadCenterAtZ(p.y);
@@ -343,13 +350,15 @@ export const starryGroundFragmentShader = /* glsl */ `
 
     // Grounded Contact AO around cypress bases, stone walls, church, cafe, bories & village cottages
     float contactAO = 1.0;
-    contactAO *= mix(0.45, 1.0, smoothstep(1.2, 4.2, length(p - vec2(-12.0, -7.5))));
-    contactAO *= mix(0.52, 1.0, smoothstep(0.9, 3.0, length(p - vec2(-22.5, 4.5))));
-    contactAO *= mix(0.52, 1.0, smoothstep(3.2, 7.6, length(p - vec2(9.0, -51.0))));
-    contactAO *= mix(0.55, 1.0, smoothstep(2.4, 5.2, length(p - vec2(-12.6, -22.6))));
-    contactAO *= mix(0.55, 1.0, smoothstep(2.2, 4.8, length(p - vec2(32.5, -10.5))));
-    contactAO *= mix(0.62, 1.0, smoothstep(0.35, 1.45, distSeg(p, vec2(-7.1, 5.6), vec2(-2.1, 6.8))));
-    contactAO *= mix(0.62, 1.0, smoothstep(0.35, 1.45, distSeg(p, vec2(6.3, 8.2), vec2(10.5, 7.0))));
+    contactAO *= mix(0.42, 1.0, smoothstep(1.2, 4.4, length(p - vec2(-19.0, -14.5))));
+    contactAO *= mix(0.50, 1.0, smoothstep(0.9, 3.2, length(p - vec2(-34.5, -5.5))));
+    contactAO *= mix(0.50, 1.0, smoothstep(3.2, 8.2, length(p - vec2(9.0, -51.0))));
+    contactAO *= mix(0.52, 1.0, smoothstep(2.4, 5.6, length(p - vec2(-12.6, -22.6))));
+    contactAO *= mix(0.52, 1.0, smoothstep(2.2, 5.2, length(p - vec2(32.5, -10.5))));
+    contactAO *= mix(0.54, 1.0, smoothstep(1.6, 4.2, length(p - vec2(-32.0, 12.0))));
+    contactAO *= mix(0.54, 1.0, smoothstep(1.6, 4.2, length(p - vec2(38.0, -36.0))));
+    contactAO *= mix(0.58, 1.0, smoothstep(0.35, 1.55, distSeg(p, vec2(-7.1, 5.6), vec2(-2.1, 6.8))));
+    contactAO *= mix(0.58, 1.0, smoothstep(0.35, 1.55, distSeg(p, vec2(6.3, 8.2), vec2(10.5, 7.0))));
     groundCol *= contactAO;
 
     // Warm golden radial light pools on grass & cobbles around Café, Church, Fountain & all 14 Streetlamps
@@ -556,53 +565,57 @@ export const alpillesRidgeFragmentShader = /* glsl */ `
     vec3 V = normalize(cameraPosition - vWorldPosition);
 
     vec3 wp = vWorldPosition;
-    // Per-fragment normal perturbation for sculpted Provençal limestone cliff strata & gullies (zero black plastic!)
-    float e = 0.85;
+    // Per-fragment normal perturbation for sculpted Provençal limestone cliff strata, ridges & gullies (zero black plastic!)
+    float e = 0.65;
     float h0 = ridgeRockHeight(wp);
     float hx = ridgeRockHeight(wp + vec3(e, 0.0, 0.0));
     float hy = ridgeRockHeight(wp + vec3(0.0, e, 0.0));
     float hz = ridgeRockHeight(wp + vec3(0.0, 0.0, e));
     vec3 grad = vec3(hx - h0, hy - h0, hz - h0) / e;
-    vec3 N = normalize(geomN - grad * 1.85);
+    vec3 N = normalize(geomN - grad * 3.15);
 
     float strataNoise = rFbm(vec2(wp.x * 0.042, wp.z * 0.042));
-    float rockCrag = rFbm(vec2(wp.x * 0.12 + wp.z * 0.09, wp.y * 0.26 + strataNoise * 1.4));
-    float fineGrain = rNoise(vec2(wp.x * 0.42, wp.z * 0.42 + wp.y * 0.58));
+    float rockCrag = rFbm(vec2(wp.x * 0.14 + wp.z * 0.11, wp.y * 0.30 + strataNoise * 1.6));
+    float fineGrain = rNoise(vec2(wp.x * 0.48, wp.z * 0.48 + wp.y * 0.62));
+    float brushStreak = smoothstep(0.28, 0.84, rNoise(vec2(wp.x * 0.22 + wp.y * 0.35, wp.z * 0.22)));
 
     // Mediterranean pine/cypress scrub on gentler mid/lower slopes, moonlit pale limestone crags on steep upper faces
     float slope = clamp(1.0 - abs(N.y), 0.0, 1.0);
-    float treeline = clamp(1.0 - smoothstep(0.32, 0.78, vUv.y + (strataNoise - 0.5) * 0.24), 0.0, 1.0);
-    float canopyTufts = rFbm(wp.xz * 0.18 + vec2(3.1, 7.2));
-    float forestPatch = smoothstep(0.28, 0.68, canopyTufts) * treeline * (1.0 - smoothstep(0.38, 0.76, slope));
+    float treeline = clamp(1.0 - smoothstep(0.36, 0.84, vUv.y + (strataNoise - 0.5) * 0.28), 0.0, 1.0);
+    float canopyTufts = rFbm(wp.xz * 0.22 + vec2(3.1, 7.2));
+    float forestPatch = smoothstep(0.22, 0.65, canopyTufts) * treeline * (1.0 - smoothstep(0.42, 0.82, slope));
 
-    vec3 deepPine = vec3(0.014, 0.040, 0.052);
-    vec3 pineMoonCrown = vec3(0.032, 0.072, 0.095);
-    vec3 limestoneShadow = vec3(0.024, 0.046, 0.105);
-    vec3 limestoneMid = vec3(0.058, 0.092, 0.175);
-    vec3 limestoneLit = vec3(0.115, 0.175, 0.305);
-    vec3 atmosphericHaze = vec3(0.022, 0.052, 0.148);
+    vec3 deepPine = vec3(0.018, 0.048, 0.056);
+    vec3 pineMoonCrown = vec3(0.044, 0.095, 0.115);
+    vec3 limestoneShadow = vec3(0.036, 0.064, 0.135);
+    vec3 limestoneMid = vec3(0.076, 0.118, 0.215);
+    vec3 limestoneLit = vec3(0.148, 0.215, 0.355);
+    vec3 atmosphericHaze = vec3(0.028, 0.062, 0.168);
 
-    float moonLit = clamp(dot(N, L) * 0.72 + 0.28, 0.0, 1.0);
+    // Moonlit sky-bounce + wrap lighting so camera-facing northern slopes show crisp rocky crag relief instead of black shadow
+    float directMoon = clamp(dot(N, L), 0.0, 1.0);
+    float skyBounce = clamp(dot(N, normalize(vec3(-0.25, 0.72, 0.65))) * 0.65 + 0.35, 0.0, 1.0);
+    float moonLit = clamp(directMoon * 0.58 + skyBounce * 0.46, 0.0, 1.0);
     float hemi = clamp(N.y * 0.5 + 0.5, 0.0, 1.0);
-    float depthMist = clamp(uLayerIndex * 0.26, 0.0, 0.58);
+    float depthMist = clamp(uLayerIndex * 0.26, 0.0, 0.56);
 
-    vec3 rockCol = mix(limestoneShadow, limestoneMid, smoothstep(0.15, 0.65, moonLit));
-    rockCol = mix(rockCol, limestoneLit, smoothstep(0.55, 0.95, moonLit * (0.55 + 0.45 * rockCrag)));
-    rockCol *= (0.82 + 0.36 * fineGrain);
-    rockCol += vec3(0.015, 0.032, 0.075) * hemi;
+    vec3 rockCol = mix(limestoneShadow, limestoneMid, smoothstep(0.14, 0.62, moonLit));
+    rockCol = mix(rockCol, limestoneLit, smoothstep(0.50, 0.94, moonLit * (0.45 + 0.55 * rockCrag)));
+    rockCol *= (0.76 + 0.44 * fineGrain) * (0.86 + 0.26 * brushStreak);
+    rockCol += vec3(0.022, 0.044, 0.098) * hemi;
 
-    vec3 forestCol = mix(deepPine, pineMoonCrown, smoothstep(0.35, 0.85, canopyTufts) * (0.4 + 0.6 * moonLit));
-    vec3 ridgeCol = mix(rockCol, forestCol, forestPatch * 0.82);
+    vec3 forestCol = mix(deepPine, pineMoonCrown, smoothstep(0.28, 0.82, canopyTufts) * (0.35 + 0.65 * moonLit));
+    vec3 ridgeCol = mix(rockCol, forestCol, forestPatch * 0.80);
 
-    // Moonlit crest rim along upper Alpilles skyline so ridges stand out crisply against starry sky
-    float crestHeight = smoothstep(0.55, 0.98, vUv.y);
-    float fresnelRim = pow(max(1.0 - max(dot(N, V), 0.0), 0.0001), 2.4);
-    ridgeCol += vec3(0.075, 0.135, 0.310) * crestHeight * (0.28 + 0.45 * moonLit + 0.30 * fresnelRim);
+    // Moonlit crest rim along upper Alpilles skyline so craggy peaks stand out crisply against starry sky
+    float crestHeight = smoothstep(0.52, 0.98, vUv.y);
+    float fresnelRim = pow(max(1.0 - max(dot(N, V), 0.0), 0.0001), 2.2);
+    ridgeCol += vec3(0.095, 0.165, 0.345) * crestHeight * (0.32 + 0.48 * moonLit + 0.34 * fresnelRim);
 
     // Atmospheric perspective per layer + gentle valley mist at foothills
-    ridgeCol = mix(ridgeCol, atmosphericHaze, depthMist * 0.52);
-    float valleyFootMist = 1.0 - smoothstep(0.0, 0.28, vUv.y);
-    ridgeCol = mix(ridgeCol, atmosphericHaze, valleyFootMist * 0.55);
+    ridgeCol = mix(ridgeCol, atmosphericHaze, depthMist * 0.50);
+    float valleyFootMist = 1.0 - smoothstep(0.0, 0.30, vUv.y);
+    ridgeCol = mix(ridgeCol, atmosphericHaze, valleyFootMist * 0.56);
 
     gl_FragColor = vec4(ridgeCol, 1.0);
 

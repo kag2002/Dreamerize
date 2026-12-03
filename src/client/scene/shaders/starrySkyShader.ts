@@ -89,14 +89,13 @@ export const starrySkyFragmentShader = /* glsl */ `
     return v * c + cross(k, v) * s + k * dot(k, v) * (1.0 - c);
   }
 
-  // Smooth solid-body-core 3D vortex: avoids 1/sqrt(d2) singularity pinching at poles & vista tops
+  // Smooth solid-body-core 3D vortex: O(d^2) near center eliminates pole/zenith pinching completely
   vec3 applyVortex3D(vec3 p, vec3 axis, float strength, float falloff, float timeShift) {
     vec3 diff = p - axis;
     float d2 = dot(diff, diff);
-    float d = sqrt(d2);
     float influence = exp(-d2 * falloff);
-    float coreTaper = smoothstep(0.0, 0.28, d);
-    float angle = strength * influence * (0.55 + 0.45 * coreTaper) / (d + 0.34) + timeShift * influence;
+    float coreZero = 1.0 - exp(-d2 * 5.8);
+    float angle = strength * influence * coreZero + timeShift * influence * coreZero;
     return normalize(rotateAxis(p, axis, angle));
   }
 

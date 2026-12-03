@@ -2376,16 +2376,37 @@ export function buildHoanKiemComplex(ctx: VietnamBuilderContext): THREE.Group {
   const moundTop = makeReliefCyl(6.2, 7.6, 0.36, 10, 'lushIsletGrass', cx, isletY + 0.22, cz);
   atlasParts.push(moundBot, moundMid, moundTop);
 
-  // Natural mossy shoreline revetment rocks ringing Gò Rùa (NO floating pebbles, NO out-of-place lantern!)
-  for (let i = 0; i < 18; i++) {
-    const a = (i / 18) * Math.PI * 2;
-    const r = 9.4 + (i % 3) * 0.45;
-    const rock = remapRelief(
-      createSculptedRockGeometry(3100 + i * 17, 1.05 + (i % 2) * 0.35, 0.65, 0.95, 1),
-      'monolithicStoneDrum'
-    );
-    rock.translate(cx + Math.cos(a) * r, VIETNAM_WATER_LEVEL + 0.14, cz + Math.sin(a) * r);
+  // Natural varied mossy shoreline boulder clusters ringing Gò Rùa (asymmetric sizes, yaws & grassy gaps)
+  const grRand = mulberry32(31947);
+  for (let i = 0; i < 14; i++) {
+    const a = (i / 14) * Math.PI * 2 + (grRand() - 0.5) * 0.18;
+    const r = 9.2 + grRand() * 1.15;
+    const rx = cx + Math.cos(a) * r;
+    const rz = cz + Math.sin(a) * r;
+    const w = 0.72 + grRand() * 0.95;
+    const h = 0.42 + grRand() * 0.48;
+    const d = 0.68 + grRand() * 0.82;
+    const reliefKey = i % 3 === 0 ? 'lushIsletGrass' : i % 3 === 1 ? 'monolithicStoneDrum' : 'thapRuaMossyStucco';
+    const rock = remapRelief(createSculptedRockGeometry(3100 + i * 29, w, h, d, 1), reliefKey);
+    rock.rotateY(grRand() * Math.PI * 2);
+    rock.rotateX((grRand() - 0.5) * 0.22);
+    rock.translate(rx, VIETNAM_WATER_LEVEL + h * 0.24, rz);
     atlasParts.push(rock);
+    // Secondary mossy companion stone on alternating clusters
+    if (i % 2 === 0) {
+      const subA = a + (grRand() - 0.5) * 0.14;
+      const subR = r + 0.55 + grRand() * 0.45;
+      const sw = 0.45 + grRand() * 0.55;
+      const sh = 0.28 + grRand() * 0.28;
+      const sd = 0.42 + grRand() * 0.50;
+      const subRock = remapRelief(
+        createSculptedRockGeometry(3300 + i * 37, sw, sh, sd, 1),
+        i % 4 === 0 ? 'lushIsletGrass' : 'monolithicStoneDrum'
+      );
+      subRock.rotateY(grRand() * Math.PI * 2);
+      subRock.translate(cx + Math.cos(subA) * subR, VIETNAM_WATER_LEVEL + sh * 0.16, cz + Math.sin(subA) * subR);
+      atlasParts.push(subRock);
+    }
   }
 
   // --------------------------------------------------------------------------
@@ -2745,17 +2766,23 @@ export function buildHoanKiemComplex(ctx: VietnamBuilderContext): THREE.Group {
     atlasParts.push(makeReliefBox(8.4, 0.58, 0.22, 'monolithicStoneDrum', tbdX, ngocY + 0.62, ngocZ + sz));
   }
   atlasParts.push(makeReliefBox(0.22, 0.58, 8.4, 'monolithicStoneDrum', tbdX - 4.2, ngocY + 0.62, ngocZ));
-  // Natural mossy shoreline boulders around Đảo Ngọc
-  for (let i = 0; i < 14; i++) {
-    const a = (i / 14) * Math.PI * 2;
-    const rx = tbdX + Math.cos(a) * 6.4;
-    const rz = ngocZ + Math.sin(a) * 6.2;
+  // Natural varied mossy shoreline boulders around Đảo Ngọc
+  const dnRand = mulberry32(42917);
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2 + (dnRand() - 0.5) * 0.20;
+    const rad = 6.0 + dnRand() * 0.95;
+    const rx = tbdX + Math.cos(a) * rad;
+    const rz = ngocZ + Math.sin(a) * rad;
     if (rx > 79.0 && Math.abs(rz - ngocZ) < 2.5) continue;
+    const rw = 0.68 + dnRand() * 0.88;
+    const rh = 0.40 + dnRand() * 0.46;
+    const rd = 0.62 + dnRand() * 0.80;
     const rock = remapRelief(
-      createSculptedRockGeometry(4200 + i * 23, 1.15, 0.72, 1.05, 1),
-      'monolithicStoneDrum'
+      createSculptedRockGeometry(4200 + i * 31, rw, rh, rd, 1),
+      i % 2 === 0 ? 'lushIsletGrass' : 'monolithicStoneDrum'
     );
-    rock.translate(rx, VIETNAM_WATER_LEVEL + 0.15, rz);
+    rock.rotateY(dnRand() * Math.PI * 2);
+    rock.translate(rx, VIETNAM_WATER_LEVEL + rh * 0.22, rz);
     atlasParts.push(rock);
   }
 
@@ -3801,29 +3828,38 @@ export function buildHoanKiemComplex(ctx: VietnamBuilderContext): THREE.Group {
     }
   }
 
-  // 5. THÁP RÙA ISLET (GÒ RÙA) MOSSY EMBANKMENT BOULDERS — Multi-tier waterline riprap & mossy turf cushions
+  // 5. THÁP RÙA ISLET (GÒ RÙA) MOSSY EMBANKMENT BOULDERS — Varied multi-tier craggy riprap & mossy turf cushions
+  const w21Rand = mulberry32(21377);
   let boulderCount = 0;
-  for (let i = 0; i < 20 && boulderCount < 16; i++) {
-    const a = (i / 20) * Math.PI * 2 + 0.14;
+  for (let i = 0; i < 18 && boulderCount < 12; i++) {
+    const a = (i / 18) * Math.PI * 2 + (w21Rand() - 0.5) * 0.22;
     // Keep East & West boat-landing steps 100% clear!
     if (Math.abs(Math.sin(a)) < 0.24) continue;
-    const r = 10.65 + (boulderCount % 3) * 0.32;
+    const r = 10.25 + w21Rand() * 0.95;
+    const bw = 0.65 + w21Rand() * 0.85;
+    const bh = 0.36 + w21Rand() * 0.36;
+    const bd = 0.58 + w21Rand() * 0.75;
     const rock = remapRelief(
-      createSculptedRockGeometry(21300 + i * 31, 0.92 + (boulderCount % 2) * 0.32, 0.54 + (boulderCount % 3) * 0.08, 0.88, 1),
-      'thapButSandstone'
+      createSculptedRockGeometry(21300 + i * 31, bw, bh, bd, 1),
+      boulderCount % 2 === 0 ? 'lushIsletGrass' : 'monolithicStoneDrum'
     );
-    rock.translate(cx + Math.cos(a) * r, VIETNAM_WATER_LEVEL + 0.06, cz + Math.sin(a) * r);
+    rock.rotateY(w21Rand() * Math.PI * 2);
+    rock.translate(cx + Math.cos(a) * r, VIETNAM_WATER_LEVEL + bh * 0.18, cz + Math.sin(a) * r);
     hkW21Atlas.push(rock);
     boulderCount++;
   }
-  // Upper-tier mossy granite shelf cushions bridging boulders into the lush grassy Gò Rùa mound
-  for (let i = 0; i < 12; i++) {
-    const a = (i / 12) * Math.PI * 2 + 0.26;
+  // Organic mossy turf & stone shelf cushions bridging boulders into the grassy Gò Rùa mound
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2 + (w21Rand() - 0.5) * 0.24;
     if (Math.abs(Math.sin(a)) < 0.22) continue;
-    const r = 9.55 + (i % 2) * 0.42;
-    hkW21Atlas.push(
-      makeReliefCyl(0.58, 0.74, 0.28, 6, i % 2 === 0 ? 'lushIsletGrass' : 'monolithicStoneDrum', cx + Math.cos(a) * r, VIETNAM_WATER_LEVEL + 0.34, cz + Math.sin(a) * r)
+    const r = 9.25 + w21Rand() * 0.75;
+    const cushion = remapRelief(
+      createSculptedRockGeometry(21700 + i * 19, 0.85 + w21Rand() * 0.55, 0.32 + w21Rand() * 0.18, 0.75 + w21Rand() * 0.45, 1),
+      i % 3 === 0 ? 'monolithicStoneDrum' : 'lushIsletGrass'
     );
+    cushion.rotateY(w21Rand() * Math.PI * 2);
+    cushion.translate(cx + Math.cos(a) * r, VIETNAM_WATER_LEVEL + 0.28, cz + Math.sin(a) * r);
+    hkW21Atlas.push(cushion);
   }
 
   const hkW21AtlasMesh = createMergedMesh('HoanKiemWave21AtlasMesh', hkW21Atlas, pack.hanoiIconsMasterAtlasMat, false, true);

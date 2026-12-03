@@ -68,26 +68,30 @@ export const crescentMoonFragmentShader = /* glsl */ `
     // Crisp antialiased crescent silhouette
     float crescent = 1.0 - smoothstep(-0.015, 0.015, distCrescent);
 
-    // Painterly impasto surface relief across the glowing lunar crescent
-    float theta = atan(u.y, u.x);
+    // Swirling painterly Van Gogh lunar aureole centered on the illuminated crescent limb (no dark-notch pinwheel!)
+    vec2 litCenter = vec2(-0.16, -0.09);
+    float rLit = length(u - litCenter);
+    float theta = atan(u.y - litCenter.y, u.x - litCenter.x);
     float surfaceNoise = mNoise(u * 12.0 + vec2(3.1, 7.4));
-    float crescentStroke = 0.90 + 0.10 * sin(theta * 14.0 + r * 20.0 + surfaceNoise * 2.0);
+    float crescentStroke = 0.90 + 0.10 * sin(theta * 12.0 + rLit * 18.0 + surfaceNoise * 2.0);
     float crescentGradient = clamp((u.x + 0.32) * 1.45, 0.0, 1.0);
     vec3 crescentBody = mix(uRimColor, uMoonColor, crescentGradient) * crescentStroke;
 
-    // Swirling painterly Van Gogh lunar aureole with broken golden impasto brushstroke dabs
-    float swirlAngle = theta + r * 2.8 - uTime * uAureoleSpeed * 0.14;
-    float brushDab = smoothstep(0.24, 0.86, mNoise(vec2(cos(swirlAngle) * 4.2, sin(swirlAngle) * 4.2) + r * 6.5));
-    float ringWave = 0.5 + 0.5 * sin(r * 18.0 - uTime * uAureoleSpeed * 0.35 + brushDab * 2.0);
-    float innerCorona = exp(-(r * r) / 0.14) * 0.78 * mix(0.75, 1.25, brushDab);
-    float diffuseAureole = exp(-r / 0.32) * 0.56 * mix(0.55, 1.22, ringWave * brushDab);
+    // Broken golden impasto brushstroke dabs radiating outside the crescent silhouette
+    float outDist = max(distCrescent, 0.0);
+    float shadowCut = smoothstep(-0.04, 0.12, d2);
+    float swirlAngle = theta + rLit * 2.2 - uTime * uAureoleSpeed * 0.12;
+    float brushDab = smoothstep(0.28, 0.84, mNoise(vec2(cos(swirlAngle) * 3.8, sin(swirlAngle) * 3.8) + outDist * 8.5));
+    float ringWave = 0.55 + 0.45 * sin(outDist * 22.0 - uTime * uAureoleSpeed * 0.32 + brushDab * 1.8);
+    float innerCorona = exp(-(outDist * outDist) / 0.045) * 0.72 * mix(0.75, 1.20, brushDab) * shadowCut;
+    float diffuseAureole = exp(-outDist / 0.24) * 0.52 * mix(0.50, 1.22, ringWave * brushDab) * shadowCut;
 
-    float edgeFade = smoothstep(1.0, 0.48, r);
+    float edgeFade = smoothstep(1.0, 0.44, r);
 
     float audioBreath = 1.0 + clamp(uBassEnergy, 0.0, 1.5) * 0.16;
     float aureoleTotal = (innerCorona + diffuseAureole) * edgeFade * uGlowIntensity * audioBreath;
-    vec3 aureoleTint = mix(uAureoleColor, uMoonColor, exp(-r * 3.8) * 0.52);
-    vec3 finalColor = crescentBody * crescent * 1.26 + aureoleTint * aureoleTotal;
+    vec3 aureoleTint = mix(uAureoleColor, uMoonColor, exp(-outDist * 5.2) * 0.55);
+    vec3 finalColor = crescentBody * crescent * 1.28 + aureoleTint * aureoleTotal;
 
     float finalAlpha = clamp(crescent + aureoleTotal * 0.82, 0.0, 1.0);
 

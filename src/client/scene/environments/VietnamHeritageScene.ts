@@ -45,7 +45,8 @@ import {
   createVietnamTerrainMaterial,
   createVietnamBayWaterMaterial,
   createEgretMaterial,
-  createVietnamGoldenMotesMaterial
+  createVietnamGoldenMotesMaterial,
+  createRefinedIncenseWispMaterial
 } from '../shaders/vietnamHeritageShader';
 import {
   buildOnePillarPagodaComplex,
@@ -115,10 +116,6 @@ import {
   createAncientStoneLanternParts,
   tagMotifIds
 } from './vietnamMotifHelpers';
-import {
-  createVolumetricCloudDome,
-  VolumetricCloudDomeHandle
-} from '../shaders/volumetricCloudShader';
 import {
   createWeatherParticlesSystem,
   WeatherParticlesHandle,
@@ -231,7 +228,7 @@ export class VietnamHeritageScene implements ISpace {
 
   private readonly streamingMode: VietnamStreamingMode;
   private readonly worldRuntime: WorldRuntime;
-  private readonly sunDirection = new THREE.Vector3(60, 42, -84).normalize();
+  private readonly sunDirection = new THREE.Vector3(68, 34, -76).normalize();
   private lastPerfPublishTime = -1;
 
   private materialLib: MaterialLibrary<VietnamSharedMaterials> | null = null;
@@ -263,7 +260,7 @@ export class VietnamHeritageScene implements ISpace {
   private motesMaterial: THREE.ShaderMaterial | null = null;
   private lanternSilkMaterial: THREE.MeshStandardMaterial | null = null;
   private lanternCoreMaterial: THREE.MeshStandardMaterial | null = null;
-  private cloudDome: VolumetricCloudDomeHandle | null = null;
+  private canopyLeafMaterial: THREE.MeshStandardMaterial | null = null;
   private weatherParticles: WeatherParticlesHandle | null = null;
   private incenseSmoke: IncenseSmokeHandle | null = null;
   private sharedMaterials: VietnamSharedMaterials | null = null;
@@ -396,13 +393,13 @@ export class VietnamHeritageScene implements ISpace {
       },
       lighting: {
         ambient: {
-          color: config?.lighting?.ambient?.color ?? '#6e8cb8',
-          intensity: config?.lighting?.ambient?.intensity ?? 0.16
+          color: config?.lighting?.ambient?.color ?? '#5a78a8',
+          intensity: config?.lighting?.ambient?.intensity ?? 0.15
         },
         directional: {
-          color: config?.lighting?.directional?.color ?? '#ffca80',
-          intensity: config?.lighting?.directional?.intensity ?? 3.30,
-          position: config?.lighting?.directional?.position ?? [60, 42, -84],
+          color: config?.lighting?.directional?.color ?? '#ffc47a',
+          intensity: config?.lighting?.directional?.intensity ?? 3.45,
+          position: config?.lighting?.directional?.position ?? [68, 34, -76],
           castShadow: config?.lighting?.directional?.castShadow ?? true
         },
         pointLights: config?.lighting?.pointLights ?? []
@@ -446,7 +443,7 @@ export class VietnamHeritageScene implements ISpace {
     );
     this.scene.add(this.ambientLight);
 
-    this.hemiLight = new THREE.HemisphereLight('#ffd49e', '#1c322c', 0.36);
+    this.hemiLight = new THREE.HemisphereLight('#ffd096', '#182a34', 0.32);
     this.scene.add(this.hemiLight);
 
     const qualitySettings = this.worldRuntime.getQualitySettings();
@@ -1262,22 +1259,6 @@ export class VietnamHeritageScene implements ISpace {
     skyMesh.name = 'SkyDome';
     this.scene.add(skyMesh);
 
-    this.cloudDome = createVolumetricCloudDome({
-      radius: 2200,
-      baseY: 165,
-      topY: 222,
-      coverage: this.currentConfig?.sky?.cloudCoverage ?? 0.56,
-      tint: '#ffffff',
-      sunDirection: sunDir,
-      speed: this.currentConfig?.sky?.cloudSpeed ?? 0.55,
-      ghibliToon: false
-    });
-    (this.cloudDome.uniforms.uShadowColor.value as THREE.Color).set('#6b5a78');
-    (this.cloudDome.uniforms.uFogColor.value as THREE.Color).set(
-      this.currentConfig?.fog?.color ?? '#eab780'
-    );
-    this.scene.add(this.cloudDome.mesh);
-
     if (renderer && typeof renderer.getContext === 'function') {
       try {
         const pmrem = new THREE.PMREMGenerator(renderer);
@@ -1324,6 +1305,35 @@ export class VietnamHeritageScene implements ISpace {
       warp: true
     });
     this.scene.add(terrainGroup);
+
+    // Shadow-catcher overlay across Thần Đạo & Văn Miếu flagstones so PCFSoftShadowMap directional sun
+    // shadows from Tứ Trụ, Đại Trung Môn, Khuê Văn Các, and trees fall crisply onto the terrain pavers
+    const shadowCatchGeo = new THREE.PlaneGeometry(54, 114, 24, 48);
+    shadowCatchGeo.rotateX(-Math.PI * 0.5);
+    shadowCatchGeo.translate(0, 0, 7); // covers x in [-27, +27], z in [-50, +64]
+    const scPos = shadowCatchGeo.attributes.position;
+    for (let i = 0; i < scPos.count; i++) {
+      const sx = scPos.getX(i);
+      const sz = scPos.getZ(i);
+      scPos.setY(i, getVietnamHeritageHeight(sx, sz) + 0.02);
+    }
+    shadowCatchGeo.computeVertexNormals();
+    shadowCatchGeo.computeBoundingSphere();
+    const shadowCatchMat = new THREE.ShadowMaterial({
+      color: '#182438',
+      opacity: 0.44,
+      transparent: true,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1
+    });
+    this.extraMaterials.push(shadowCatchMat);
+    const shadowCatchMesh = new THREE.Mesh(shadowCatchGeo, shadowCatchMat);
+    shadowCatchMesh.name = 'ThanDaoShadowCatcher';
+    shadowCatchMesh.receiveShadow = true;
+    shadowCatchMesh.castShadow = false;
+    this.scene.add(shadowCatchMesh);
   }
 
   private buildBayAndLakeWater(sunDir: THREE.Vector3): void {
@@ -2027,6 +2037,15 @@ export class VietnamHeritageScene implements ISpace {
       [121, -8, 26],
       [94, 56, 24],
       [135, 10, 26],
+      [134, 38, 22],
+      [122, 54, 20],
+      // Outer NW & NE Văn Miếu park flanks (closing bare lawn voids in top-down)
+      [-58, -22, 20],
+      [-74, -46, 22],
+      [-88, 6, 20],
+      [54, -46, 20],
+      [76, -54, 22],
+      [104, -44, 20],
       [-78, 52, 22],
       [-86, 86, 24],
       [48, 84, 24],
@@ -2223,6 +2242,7 @@ export class VietnamHeritageScene implements ISpace {
       roughness: 0.78,
       side: THREE.DoubleSide
     });
+    this.canopyLeafMaterial = canopyMat;
     const blossomMat = new THREE.MeshStandardMaterial({
       color: '#df3822',
       map: pbr.leafAtlas,
@@ -2433,9 +2453,14 @@ export class VietnamHeritageScene implements ISpace {
         }
         leafAnchors.push({ x: tc.x, y: gy + trunkH + 1.8 * tc.scale, z: tc.z, s: 2.85 * tc.scale, species: 'banyan', castShadow: inHanoiCore });
       } else if (tc.species === 'pine') {
-        const trunk = new THREE.CylinderGeometry(0.14 * tc.scale, 0.34 * tc.scale, trunkH, 6);
-        trunk.translate(tc.x, gy + trunkH * 0.5 - 0.15, tc.z);
-        trunkParts.push(trunk);
+        const pCurve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(tc.x, gy - 0.25, tc.z),
+          new THREE.Vector3(tc.x + (rand() - 0.5) * 0.22 * tc.scale, gy + trunkH * 0.52, tc.z + (rand() - 0.5) * 0.22 * tc.scale),
+          new THREE.Vector3(tc.x + (rand() - 0.5) * 0.16 * tc.scale, gy + trunkH * 0.96, tc.z + (rand() - 0.5) * 0.16 * tc.scale)
+        ]);
+        trunkParts.push(
+          createSmoothTaperedTubeGeometry(pCurve, 4, 5, (t) => (0.04 + Math.pow(1.0 - t, 1.8) * 0.30) * tc.scale)
+        );
         for (let tier = 0; tier < 3; tier++) {
           const ty = gy + trunkH * (0.48 + tier * 0.24);
           const ts = (2.2 - tier * 0.45) * tc.scale;
@@ -2462,31 +2487,69 @@ export class VietnamHeritageScene implements ISpace {
           });
         }
       } else {
-        const trunk = new THREE.CylinderGeometry(0.24 * tc.scale, 0.44 * tc.scale, trunkH, 7);
-        trunk.translate(tc.x, gy + trunkH * 0.5 - 0.15, tc.z);
-        trunkParts.push(trunk);
+        // Tapered trunk with flared root buttresses & continuous central leader limb through the fork (ZERO flat-cut caps!)
+        const leanX = (rand() - 0.5) * 0.28 * tc.scale;
+        const leanZ = (rand() - 0.5) * 0.28 * tc.scale;
+        const forkY = gy + trunkH * 0.80;
+        const tCurve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(tc.x, gy - 0.30, tc.z),
+          new THREE.Vector3(tc.x + leanX * 0.45, gy + trunkH * 0.40, tc.z + leanZ * 0.45),
+          new THREE.Vector3(tc.x + leanX, forkY, tc.z + leanZ)
+        ]);
+        const fPhase = rand() * Math.PI * 2;
+        trunkParts.push(
+          createSmoothTaperedTubeGeometry(
+            tCurve,
+            4,
+            6,
+            (t) => (0.20 + Math.pow(1.0 - t, 2.2) * 0.28) * tc.scale,
+            (t, th) => 1.0 + Math.pow(1.0 - t, 2.0) * 0.24 * Math.sin((th + fPhase) * 5.0)
+          )
+        );
 
+        // Continuous tapered central leader limb extending smoothly through the fork into the upper canopy
+        const forkOrigin = tCurve.getPoint(0.88);
+        const leaderCurve = new THREE.CatmullRomCurve3([
+          forkOrigin.clone(),
+          new THREE.Vector3(tc.x + leanX * 1.15, forkY + 0.85 * tc.scale, tc.z + leanZ * 1.15),
+          new THREE.Vector3(tc.x + leanX * 1.35, gy + trunkH + 1.55 * tc.scale, tc.z + leanZ * 1.35)
+        ]);
+        trunkParts.push(
+          createSmoothTaperedTubeGeometry(leaderCurve, 3, 5, (t) => (0.19 * (1.0 - t * 0.82)) * tc.scale)
+        );
+
+        // 4 organic curved primary limbs emerging seamlessly from the fork into the foliage crown
         for (let b = 0; b < 4; b++) {
           const ang = (b / 4) * Math.PI * 2 + rand() * 0.5;
-          const br = new THREE.CylinderGeometry(0.10 * tc.scale, 0.20 * tc.scale, 2.5 * tc.scale, 5);
-          br.translate(0, 1.25 * tc.scale, 0);
-          br.rotateZ(0.66);
-          br.rotateY(ang);
-          br.translate(tc.x, gy + trunkH * 0.78, tc.z);
-          trunkParts.push(br);
+          const reach = (1.65 + rand() * 0.55) * tc.scale;
+          const tipX = tc.x + leanX + Math.cos(ang) * reach;
+          const tipZ = tc.z + leanZ + Math.sin(ang) * reach;
+          const tipY = gy + trunkH + (0.95 + rand() * 0.45) * tc.scale;
+          const bCurve = new THREE.CatmullRomCurve3([
+            forkOrigin.clone(),
+            new THREE.Vector3(
+              tc.x + leanX + Math.cos(ang) * reach * 0.52,
+              forkY + 0.65 * tc.scale,
+              tc.z + leanZ + Math.sin(ang) * reach * 0.52
+            ),
+            new THREE.Vector3(tipX, tipY, tipZ)
+          ]);
+          trunkParts.push(
+            createSmoothTaperedTubeGeometry(bCurve, 3, 4, (t) => (0.14 * (1.0 - t * 0.78)) * tc.scale)
+          );
           leafAnchors.push({
-            x: tc.x + Math.cos(ang) * 1.55 * tc.scale,
-            y: gy + trunkH + 1.05 * tc.scale,
-            z: tc.z + Math.sin(ang) * 1.55 * tc.scale,
+            x: tipX,
+            y: tipY + 0.15 * tc.scale,
+            z: tipZ,
             s: (2.25 + rand() * 0.7) * tc.scale,
             species: tc.species,
             castShadow: inHanoiCore
           });
         }
         leafAnchors.push({
-          x: tc.x,
+          x: tc.x + leanX * 1.2,
           y: gy + trunkH + 1.75 * tc.scale,
-          z: tc.z,
+          z: tc.z + leanZ * 1.2,
           s: 2.5 * tc.scale,
           species: tc.species,
           castShadow: inHanoiCore
@@ -2594,7 +2657,7 @@ export class VietnamHeritageScene implements ISpace {
    * across Hanoi Core and the 11 regional parklands while excluding walkways and water basins.
    */
   private buildMeadowGrass(sunDir: THREE.Vector3, windDir2D: THREE.Vector2): void {
-    const count = 20000;
+    const count = 25000;
     const bladeGeo = new THREE.BufferGeometry();
     bladeGeo.setAttribute(
       'position',
@@ -2643,6 +2706,9 @@ export class VietnamHeritageScene implements ISpace {
 
     const parkCenters: Array<[number, number, number]> = [
       [0, 12, 165],       // Hanoi Core parks & Văn Miếu outer lawns
+      [-64, -26, 42],     // NW Văn Miếu outer botanical flank
+      [68, -38, 42],      // NE Văn Miếu outer botanical flank
+      [130, 22, 36],      // East Hoàn Kiếm / Old Quarter park flank
       [-210, 52, 95],     // Huế Imperial gardens
       [175, 45, 85],      // Hội An outskirts
       [-340, 260, 125],   // Đà Lạt pine meadows
@@ -2705,15 +2771,49 @@ export class VietnamHeritageScene implements ISpace {
     if (grassMesh.instanceColor) grassMesh.instanceColor.needsUpdate = true;
     this.scene.add(grassMesh);
 
-    // 1,800 Shoreline Reeds along wet/dry transitions (reusing grassMaterial for 0 extra materials)
-    const reedTarget = 1800;
+    // 2,200 Shoreline Reeds along wet/dry transitions & Hoàn Kiếm / Gò Rùa / Đảo Ngọc banks (reusing grassMaterial for 0 extra materials)
+    const reedTarget = 2200;
     const reedMesh = new THREE.InstancedMesh(bladeGeo, this.grassMaterial, reedTarget);
     reedMesh.name = 'InstancedShorelineReeds';
     let reedPlaced = 0;
     const randReed = mulberry32(991144);
     for (let i = 0; i < reedTarget * 18 && reedPlaced < reedTarget; i++) {
-      const rx = (randReed() - 0.5) * 900;
-      const rz = -350 + randReed() * 880;
+      let rx: number;
+      let rz: number;
+      if (i % 4 === 0 && reedPlaced < 450) {
+        // Curated shoreline reed clusters ringing Hồ Hoàn Kiếm banks, Gò Rùa & Đảo Ngọc (strictly outside central water)
+        const ang = randReed() * Math.PI * 2;
+        if (i % 8 === 0) {
+          // Gò Rùa shallow rim
+          const rad = 10.6 + randReed() * 1.4;
+          rx = 52.0 + Math.cos(ang) * rad;
+          rz = 22.0 + Math.sin(ang) * rad;
+        } else {
+          // Hoàn Kiếm superellipse inner bank (r = 0.92..0.97)
+          const c = Math.cos(ang);
+          const s = Math.sin(ang);
+          const norm = Math.pow(Math.pow(Math.abs(c), 3.2) + Math.pow(Math.abs(s), 3.2), 1.0 / 3.2);
+          const rScale = 0.925 + randReed() * 0.045;
+          const rad = (40.0 * rScale) / Math.max(norm, 1e-4);
+          rx = 62.0 + c * rad;
+          rz = 22.0 + s * rad;
+        }
+        if (Math.hypot(rx, rz) < 25.5) continue;
+        if (rx > 79.0 && Math.abs(rz - 3.0) < 3.6) continue;
+        if (rx > 82.0 && rz >= 18.0 && rz <= 24.4) continue;
+        const rSc = 1.25 + randReed() * 0.85;
+        pos.set(rx, VIETNAM_WATER_LEVEL - 0.08, rz);
+        quat.setFromAxisAngle(upAxis, randReed() * Math.PI * 2);
+        scale.set(rSc * 0.85, rSc * 1.55, rSc * 0.85);
+        dummy.compose(pos, quat, scale);
+        reedMesh.setMatrixAt(reedPlaced, dummy);
+        col.setHSL(0.25 + randReed() * 0.06, 0.54, 0.26 + randReed() * 0.10);
+        reedMesh.setColorAt(reedPlaced, col);
+        reedPlaced++;
+        continue;
+      }
+      rx = (randReed() - 0.5) * 900;
+      rz = -350 + randReed() * 880;
       if (this.isExcluded(rx, rz, 1.5)) continue;
       const ry = getVietnamHeritageHeight(rx, rz);
       if (ry < 0.04 || ry > 0.58) continue;
@@ -2798,6 +2898,63 @@ export class VietnamHeritageScene implements ISpace {
     flowerMesh.instanceMatrix.needsUpdate = true;
     if (flowerMesh.instanceColor) flowerMesh.instanceColor.needsUpdate = true;
     this.scene.add(flowerMesh);
+
+    // 720 Instanced Botanical Fern & Shrub Tufts closing outer NW, NE & E lawn voids (0 extra materials!)
+    if (this.canopyLeafMaterial) {
+      const shrubParts: THREE.BufferGeometry[] = [];
+      for (let k = 0; k < 3; k++) {
+        const sp = new THREE.PlaneGeometry(1.15, 0.78);
+        sp.rotateX(0.32);
+        sp.rotateY((k / 3) * Math.PI);
+        sp.translate(0, 0.34, 0);
+        shrubParts.push(sp);
+      }
+      const shrubGeo = mergeNormalized(shrubParts);
+      const shrubTarget = 720;
+      const shrubMesh = new THREE.InstancedMesh(shrubGeo, this.canopyLeafMaterial, shrubTarget);
+      shrubMesh.name = 'InstancedParkShrubs';
+      shrubMesh.castShadow = false;
+      shrubMesh.receiveShadow = true;
+      const shrubZones: Array<[number, number, number]> = [
+        [-64, -24, 34],
+        [-78, -50, 28],
+        [-84, 8, 26],
+        [66, -42, 34],
+        [94, -36, 28],
+        [130, 24, 32],
+        [124, 52, 24]
+      ];
+      let shrubPlaced = 0;
+      const randShrub = mulberry32(448822);
+      for (let i = 0; i < shrubTarget * 10 && shrubPlaced < shrubTarget; i++) {
+        const z = shrubZones[i % shrubZones.length];
+        const rad = Math.sqrt(randShrub()) * z[2];
+        const ang = randShrub() * Math.PI * 2;
+        const sx = z[0] + Math.cos(ang) * rad;
+        const sz = z[1] + Math.sin(ang) * rad;
+        if (this.isInsideArchitecturalFootprint(sx, sz, 2.5)) continue;
+        const sy = getVietnamHeritageHeight(sx, sz);
+        if (sy <= 0.72 || sy >= 26.0) continue;
+        const sc = 0.65 + randShrub() * 0.68;
+        pos.set(sx, sy - 0.05, sz);
+        quat.setFromAxisAngle(upAxis, randShrub() * Math.PI * 2);
+        scale.set(sc, sc * (0.85 + randShrub() * 0.35), sc);
+        dummy.compose(pos, quat, scale);
+        shrubMesh.setMatrixAt(shrubPlaced, dummy);
+        col.setHSL(0.28 + (randShrub() - 0.5) * 0.05, 0.55, 0.38 + randShrub() * 0.16);
+        shrubMesh.setColorAt(shrubPlaced, col);
+        shrubPlaced++;
+      }
+      this.worldRuntime.registerScalableFoliage(shrubMesh, shrubPlaced);
+      shrubMesh.count = Math.max(
+        1,
+        Math.round(shrubPlaced * this.worldRuntime.getQualitySettings().foliageDensityScale)
+      );
+      shrubMesh.instanceMatrix.needsUpdate = true;
+      if (shrubMesh.instanceColor) shrubMesh.instanceColor.needsUpdate = true;
+      shrubMesh.computeBoundingSphere();
+      this.scene.add(shrubMesh);
+    }
   }
 
   private buildGoldenMotes(): void {
@@ -2845,7 +3002,9 @@ export class VietnamHeritageScene implements ISpace {
       { x: -344.0, y: 3.4, z: -155.0, scale: 1.0 }
     ];
 
-    this.incenseSmoke = createIncenseSmokeSystem(sources, this.sharedShaders?.incenseSmoke);
+    const refinedSmoke = createRefinedIncenseWispMaterial();
+    this.extraMaterials.push(refinedSmoke.material);
+    this.incenseSmoke = createIncenseSmokeSystem(sources, refinedSmoke);
     this.incenseSmoke.uniforms.uWindDir.value.copy(windDir2D);
     this.incenseSmoke.uniforms.uWindSpeed.value = this.currentConfig?.wind?.speed ?? 2.0;
     this.scene.add(this.incenseSmoke.mesh);
@@ -3052,33 +3211,12 @@ export class VietnamHeritageScene implements ISpace {
       this.skyMaterial.uniforms.uHorizonColor.value.copy(horizCol);
       this.skyMaterial.uniforms.uNightFactor.value = darkNight;
       this.skyMaterial.uniforms.uDuskFactor.value = duskAmount;
+      this.skyMaterial.uniforms.uCloudCoverage.value =
+        weather === 'rain' ? 0.84 : (this.currentConfig?.sky?.cloudCoverage ?? 0.62);
     }
     if (this.hueMoatUniforms) {
       this.hueMoatUniforms.uNightAmount.value = darkNight;
       this.hueMoatUniforms.uDuskAmount.value = duskAmount;
-    }
-
-    if (this.cloudDome) {
-      const cloudTint = new THREE.Color('#ffffff')
-        .lerp(new THREE.Color('#ffd7ad'), duskAmount)
-        .lerp(new THREE.Color('#445175'), darkNight);
-      if (weather === 'rain') {
-        cloudTint.lerp(new THREE.Color('#5e7599'), 0.72);
-      }
-      (this.cloudDome.uniforms.uTint.value as THREE.Color).copy(cloudTint);
-      const shadowTint = new THREE.Color('#6b7b99')
-        .lerp(new THREE.Color('#6b5a78'), duskAmount)
-        .lerp(new THREE.Color('#1a2238'), darkNight);
-      if (weather === 'rain') {
-        shadowTint.lerp(new THREE.Color('#182742'), 0.78);
-      }
-      (this.cloudDome.uniforms.uShadowColor.value as THREE.Color).copy(shadowTint);
-      this.cloudDome.update(
-        this.sceneElapsedTime,
-        sunDir,
-        fogCol,
-        weather === 'rain' ? 0.84 : undefined
-      );
     }
 
     if (this.directionalLight) {
@@ -3090,20 +3228,20 @@ export class VietnamHeritageScene implements ISpace {
           : this.getSpawnPoint().position;
       this.directionalLight.position.copy(focus).addScaledVector(sunDir, 150);
       const sunCol = new THREE.Color('#fff5e0')
-        .lerp(new THREE.Color('#ffca80'), duskAmount)
+        .lerp(new THREE.Color('#ffc47a'), duskAmount)
         .lerp(new THREE.Color('#7fa3e8'), nightAmount);
       this.directionalLight.color.copy(sunCol);
-      this.directionalLight.intensity = 3.30 * dayAmount + 0.65 * nightAmount;
+      this.directionalLight.intensity = 3.45 * dayAmount + 0.65 * nightAmount;
     }
 
     if (this.ambientLight) {
-      this.ambientLight.color.set('#6e8cb8');
-      this.ambientLight.intensity = 0.16 * dayAmount + 0.12 * nightAmount;
+      this.ambientLight.color.set('#5a78a8');
+      this.ambientLight.intensity = 0.15 * dayAmount + 0.12 * nightAmount;
     }
     if (this.hemiLight) {
-      this.hemiLight.color.set('#ffd49e');
-      this.hemiLight.groundColor.set('#1c322c');
-      this.hemiLight.intensity = 0.36 * dayAmount + 0.20 * nightAmount;
+      this.hemiLight.color.set('#ffd096');
+      this.hemiLight.groundColor.set('#182a34');
+      this.hemiLight.intensity = 0.32 * dayAmount + 0.20 * nightAmount;
     }
 
     const baseMist = weather === 'mist' ? 0.64 : weather === 'rain' ? 0.46 : 0.26;
@@ -3203,9 +3341,6 @@ export class VietnamHeritageScene implements ISpace {
     if (this.motesMaterial) this.motesMaterial.uniforms.uTime.value = elapsedTime;
     this.lanternAnimUniform.uTime.value = elapsedTime;
 
-    if (this.cloudDome) {
-      this.cloudDome.update(elapsedTime);
-    }
     if (this.incenseSmoke) {
       this.incenseSmoke.uniforms.uTime.value = elapsedTime;
     }
@@ -3242,12 +3377,12 @@ export class VietnamHeritageScene implements ISpace {
       } else if (this.ambientLight.intensity <= 0.15 && this.hemiLight.intensity <= 0.15) {
         const dayAmount = THREE.MathUtils.clamp((this.sunDirection.y + 0.08) / 0.55, 0, 1);
         const nightAmount = 1.0 - dayAmount;
-        this.ambientLight.color.set('#6e8cb8');
-        this.ambientLight.intensity = 0.16 * dayAmount + 0.12 * nightAmount;
-        this.hemiLight.color.set('#ffd49e');
-        this.hemiLight.groundColor.set('#1c322c');
-        this.hemiLight.intensity = 0.36 * dayAmount + 0.20 * nightAmount;
-        this.directionalLight.intensity = 3.30 * dayAmount + 0.65 * nightAmount;
+        this.ambientLight.color.set('#5a78a8');
+        this.ambientLight.intensity = 0.15 * dayAmount + 0.12 * nightAmount;
+        this.hemiLight.color.set('#ffd096');
+        this.hemiLight.groundColor.set('#182a34');
+        this.hemiLight.intensity = 0.32 * dayAmount + 0.20 * nightAmount;
+        this.directionalLight.intensity = 3.45 * dayAmount + 0.65 * nightAmount;
       }
     }
 
@@ -3379,9 +3514,6 @@ export class VietnamHeritageScene implements ISpace {
         if (this.terrainMaterial?.uniforms.uCloudCoverage) {
           this.terrainMaterial.uniforms.uCloudCoverage.value = newConfig.sky.cloudCoverage;
         }
-        if (this.cloudDome) {
-          this.cloudDome.update(this.sceneElapsedTime, undefined, undefined, newConfig.sky.cloudCoverage);
-        }
         if (this.currentConfig?.sky) this.currentConfig.sky.cloudCoverage = newConfig.sky.cloudCoverage;
       }
     }
@@ -3441,7 +3573,6 @@ export class VietnamHeritageScene implements ISpace {
           this.waterMaterial?.uniforms.uSunDirection.value.copy(sunDir);
           this.grassMaterial?.uniforms.uSunDirection.value.copy(sunDir);
           this.egretMaterial?.uniforms.uSunDirection.value.copy(sunDir);
-          this.cloudDome?.update(this.sceneElapsedTime, sunDir);
         }
       }
     }
@@ -3587,8 +3718,7 @@ export class VietnamHeritageScene implements ISpace {
       this.scene.environment = null;
     }
 
-    this.cloudDome?.dispose();
-    this.cloudDome = null;
+    this.canopyLeafMaterial = null;
     this.weatherParticles?.dispose();
     this.weatherParticles = null;
     this.incenseSmoke?.dispose();

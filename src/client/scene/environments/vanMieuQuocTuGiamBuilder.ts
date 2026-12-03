@@ -507,22 +507,52 @@ function addAncientHanoiTree(
 ): void {
   const rand = mulberry32(seed);
   const trunkH = height * 0.48;
-  // Flared buttressed banyan trunk
-  addCyl(woodParts, crownR * 0.075, crownR * 0.135, trunkH, 6, tx, ty + trunkH * 0.5, tz);
+  const forkY = ty + trunkH * 0.86;
+  const leanX = (rand() - 0.5) * 0.24 * crownR;
+  const leanZ = (rand() - 0.5) * 0.24 * crownR;
 
-  // 4 spreading primary boughs
-  const boughTips: Array<[number, number, number]> = [[tx, ty + height * 0.82, tz]];
+  // Flared root-buttressed tapered trunk rising smoothly to the fork
+  const trunkCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(tx, ty - 0.12, tz),
+    new THREE.Vector3(tx + leanX * 0.45, ty + trunkH * 0.42, tz + leanZ * 0.45),
+    new THREE.Vector3(tx + leanX, forkY, tz + leanZ)
+  ]);
+  const fPhase = rand() * Math.PI * 2;
+  woodParts.push(
+    createSmoothTaperedTubeGeometry(
+      trunkCurve,
+      5,
+      6,
+      (t) => crownR * (0.068 + Math.pow(1.0 - t, 2.2) * 0.088),
+      (t, th) => 1.0 + Math.pow(1.0 - t, 2.0) * 0.24 * Math.sin((th + fPhase) * 5.0)
+    )
+  );
+
+  // Tapered central leader limb continuing seamlessly through the fork into upper crown (ZERO flat-cut cap!)
+  const forkOrigin = trunkCurve.getPoint(0.86);
+  const leaderTip: [number, number, number] = [tx + leanX * 1.25, ty + height * 0.84, tz + leanZ * 1.25];
+  const leaderCurve = new THREE.CatmullRomCurve3([
+    forkOrigin.clone(),
+    new THREE.Vector3(tx + leanX * 1.1, ty + trunkH + height * 0.16, tz + leanZ * 1.1),
+    new THREE.Vector3(leaderTip[0], leaderTip[1], leaderTip[2])
+  ]);
+  woodParts.push(
+    createSmoothTaperedTubeGeometry(leaderCurve, 4, 5, (t) => crownR * (0.065 * (1.0 - t * 0.82)))
+  );
+
+  // 4 spreading curved primary boughs emerging smoothly from the fork
+  const boughTips: Array<[number, number, number]> = [leaderTip];
   for (let b = 0; b < 4; b++) {
     const ang = (b / 4) * Math.PI * 2 + rand() * 0.5;
-    const bx = tx + Math.cos(ang) * crownR * 0.58;
-    const bz = tz + Math.sin(ang) * crownR * 0.58;
-    const by = ty + trunkH + height * (0.20 + rand() * 0.14);
+    const bx = tx + leanX + Math.cos(ang) * crownR * 0.58;
+    const bz = tz + leanZ + Math.sin(ang) * crownR * 0.58;
+    const by = ty + trunkH + height * (0.22 + rand() * 0.14);
     const curve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(tx, ty + trunkH * 0.78, tz),
-      new THREE.Vector3((tx + bx) * 0.5, ty + trunkH + height * 0.10, (tz + bz) * 0.5),
+      forkOrigin.clone(),
+      new THREE.Vector3((tx + leanX + bx) * 0.5, ty + trunkH + height * 0.10, (tz + leanZ + bz) * 0.5),
       new THREE.Vector3(bx, by, bz)
     ]);
-    woodParts.push(createSmoothTaperedTubeGeometry(curve, 3, 4, (t) => crownR * (0.065 - t * 0.035)));
+    woodParts.push(createSmoothTaperedTubeGeometry(curve, 4, 4, (t) => crownR * (0.056 * (1.0 - t * 0.78))));
     boughTips.push([bx, by, bz]);
   }
 
@@ -1041,7 +1071,7 @@ export function buildVanMieuQuocTuGiamComplex(input: VanMieuBuilderInput): THREE
     }
   }
 
-  // Four Bronze Incense Tripods on weathered grey stone pedestals (GTQ-27: zero glowing white blobs, slender incense wisps!)
+  // Four Bronze Incense Tripods on crisp carved Thanh Hóa granite tiered plinths + contact AO
   for (const [ux, uz, uScale] of [
     [-5.8, 22.5, 1.05],
     [5.8, 22.5, 1.05],
@@ -1050,7 +1080,14 @@ export function buildVanMieuQuocTuGiamComplex(input: VanMieuBuilderInput): THREE
   ] as const) {
     const uy = getVietnamHeritageHeight(ux, uz);
     const tripod = createBronzeIncenseTripodParts(ux, uy, uz, uScale);
-    wellPlasterParts.push(...tripod.limestoneParts);
+    for (const lp of tripod.limestoneParts) lp.dispose();
+    // Crisp 3-tier carved Thanh Hóa granite octagonal/square plinth (total height = 0.44 * uScale) + dark contact AO pad
+    const aoPad = new THREE.CylinderGeometry(0.84 * uScale, 0.88 * uScale, 0.025, 8);
+    aoPad.translate(ux, uy + 0.012, uz);
+    solidColorParts.push(colorizeGeo(aoPad, '#222426'));
+    addBox(stoneParts, 1.54 * uScale, 0.14 * uScale, 1.54 * uScale, ux, uy + 0.07 * uScale, uz);
+    addCyl(stoneParts, 0.65 * uScale, 0.71 * uScale, 0.16 * uScale, 8, ux, uy + 0.22 * uScale, uz);
+    addCyl(stoneParts, 0.55 * uScale, 0.59 * uScale, 0.14 * uScale, 8, ux, uy + 0.37 * uScale, uz);
     bronzeParts.push(...tripod.bronzeParts, ...tripod.goldParts);
     incenseSources.push({ x: ux, y: tripod.smokeY, z: uz, scale: uScale * 0.44 });
   }
@@ -2215,22 +2252,19 @@ export function buildVanMieuQuocTuGiamComplex(input: VanMieuBuilderInput): THREE
   // Completely screens modern distant landmarks behind Khuê Văn Các (Ref 01 & Ref 71) & empty grass behind Nhà Bia!
   // =================================================================================================
   const treeSpecs: Array<[number, number, number, number, number]> = [
-    // South screening curtain right behind Khuê Văn Các brick wing walls (clear of oblique Ref 49 camera!)
+    // South screening curtain right behind Khuê Văn Các brick wing walls (East courtyard sightline cleared for mid-vista!)
     [-11.4, 8.6, 13.5, 5.0, 901],
-    [11.4, 8.6, 13.8, 5.0, 902],
     [-16.2, 6.5, 15.2, 5.2, 903],
-    [16.2, 6.5, 15.0, 5.2, 904],
     [-21.0, 8.5, 14.8, 4.8, 905],
-    [21.0, 8.5, 14.5, 4.8, 906],
+    [25.0, -4.0, 14.2, 4.4, 906],
     [-11.5, 16.5, 16.0, 5.0, 907],
-    [11.5, 16.5, 15.8, 5.0, 908],
     [-21.5, 18.0, 16.5, 5.0, 909],
-    [21.5, 18.0, 16.5, 5.0, 910],
-    // Relocated outside Courtyard 2 waiting pavilions (±16.5, 33.5) with >= 4.5m clearance!
+    [21.5, 2.0, 14.8, 4.4, 910],
+    // Relocated outside Courtyard 2 waiting pavilions with open SE courtyard sightline
     [-23.8, 28.5, 15.0, 4.6, 911],
-    [23.8, 28.5, 15.2, 4.6, 912],
+    [22.5, 39.5, 14.8, 4.4, 912],
     [-24.5, 38.0, 16.0, 4.6, 913],
-    [24.5, 38.0, 16.0, 4.6, 914],
+    [18.5, 42.5, 15.2, 4.4, 914],
     // East & West lush canopy wall strictly OUTSIDE ±25.2 brick enclosure & Nhà Bia Tiến Sĩ roofs!
     [-30.2, -12.0, 13.8, 3.8, 915],
     [30.2, -12.0, 14.0, 3.8, 916],
@@ -2249,6 +2283,23 @@ export function buildVanMieuQuocTuGiamComplex(input: VanMieuBuilderInput): THREE
   for (const [tx, tz, th, tr, sd] of treeSpecs) {
     const ty = getVietnamHeritageHeight(tx, tz);
     addAncientHanoiTree(ironwoodParts, foliageCardParts, tx, ty - 0.15, tz, th, tr, sd);
+    // Raised octagonal brick & granite tree well (`bồn cây`) with dark soil & ferns so trunks never poke nakedly out of pavers
+    if (Math.abs(tx) <= 29.0 && tz >= -5.0 && tz <= 40.0) {
+      addCyl(ancientBrickParts, 1.38, 1.44, 0.34, 8, tx, ty + 0.14, tz);
+      addCyl(stoneParts, 1.46, 1.48, 0.08, 8, tx, ty + 0.32, tz);
+      const soilDisc = new THREE.CircleGeometry(1.16, 8);
+      soilDisc.rotateX(-Math.PI * 0.5);
+      soilDisc.translate(tx, ty + 0.28, tz);
+      solidColorParts.push(colorizeGeo(soilDisc, '#34271c'));
+      for (let f = 0; f < 4; f++) {
+        const fa = (f / 4) * Math.PI * 2 + (sd % 7) * 0.4;
+        const fern = new THREE.PlaneGeometry(0.85, 0.52);
+        fern.rotateX(0.55);
+        fern.rotateY(fa);
+        fern.translate(tx + Math.cos(fa) * 0.72, ty + 0.40, tz + Math.sin(fa) * 0.72);
+        foliageCardParts.push(colorizeGeo(fern, f % 2 === 0 ? '#2b6120' : '#397528'));
+      }
+    }
   }
 
   // =================================================================================================
@@ -2439,10 +2490,11 @@ export function buildVanMieuQuocTuGiamComplex(input: VanMieuBuilderInput): THREE
   group.add(dtmSign);
   for (const side of [-1, 1]) {
     const sgX = side * 12.5;
-    const sgRoof = createVietnameseCurvedRoofGeometry(4.6, 3.8, 1.8, 1.0, 1.05, 0.24);
-    sgRoof.translate(sgX, dtmExpY + 2.78, dtmExpZ);
-    kvcRoofParts.push(sgRoof);
     addBox(ancientBrickParts, 4.2, 2.8, 0.62, sgX, dtmExpY + 1.4, dtmExpZ);
+    addBox(ironwoodParts, 4.35, 0.18, 1.05, sgX, dtmExpY + 2.74, dtmExpZ);
+    const sgRoof = createVietnameseCurvedRoofGeometry(4.6, 3.8, 1.8, 1.0, 1.05, 0.24);
+    sgRoof.translate(sgX, dtmExpY + 2.66, dtmExpZ);
+    kvcRoofParts.push(sgRoof);
     addBox(kvcCrimsonParts, 1.45, 2.1, 0.14, sgX, dtmExpY + 1.05, dtmExpZ + 0.34);
     addBox(ancientBrickParts, 6.2, 2.2, 0.48, side * 18.2, dtmExpY + 1.1, dtmExpZ);
     const sgSign = createSignagePlaqueMesh(
@@ -2460,8 +2512,12 @@ export function buildVanMieuQuocTuGiamComplex(input: VanMieuBuilderInput): THREE
     const bvArch = createArchedWallGeometry(3.4, 3.3, 0.72, 1.5, 2.3);
     bvArch.translate(bvX, bvY, 22.0);
     ancientBrickParts.push(bvArch);
+    // Solid brick cornice & dark-ironwood eave collar anchoring the curved roof flush onto the brick arch
+    addBox(ancientBrickParts, 3.64, 0.16, 0.88, bvX, bvY + 3.24, 22.0);
+    addBox(ironwoodParts, 3.86, 0.18, 1.24, bvX, bvY + 3.30, 22.0);
+    addBox(wellPlasterParts, 1.72, 0.14, 0.22, bvX, bvY + 4.02, 22.0);
     const bvRoof = createVietnameseCurvedRoofGeometry(4.1, 1.8, 1.6, 0.4, 0.85, 0.22);
-    bvRoof.translate(bvX, bvY + 3.3, 22.0);
+    bvRoof.translate(bvX, bvY + 3.16, 22.0);
     kvcRoofParts.push(bvRoof);
     // 064. Courtyard 1 terracotta lotus-pond planters
     addCyl(ancientBrickParts, 1.35, 1.25, 0.56, 8, side * 8.5, getVietnamHeritageHeight(side * 8.5, 52.0) + 0.28, 52.0);
@@ -2477,7 +2533,7 @@ export function buildVanMieuQuocTuGiamComplex(input: VanMieuBuilderInput): THREE
       }
     }
     const wvRoof = createVietnameseCurvedRoofGeometry(5.4, 8.6, 1.4, 4.8, 1.25, 0.25);
-    wvRoof.translate(wvX, wvY + 3.08, 33.5);
+    wvRoof.translate(wvX, wvY + 2.96, 33.5);
     kvcRoofParts.push(wvRoof);
     // 068. Stone scholars' benches in Courtyard 2
     addBox(stoneParts, 0.52, 0.44, 1.85, side * 14.0, wvY + 0.22, 28.0);
@@ -2490,8 +2546,9 @@ export function buildVanMieuQuocTuGiamComplex(input: VanMieuBuilderInput): THREE
     const bpY = getVietnamHeritageHeight(bpX, bpZ);
     addBox(stoneParts, 2.4, 0.32, 0.72, bpX, bpY + 0.16, bpZ);
     addBox(wellPlasterParts, 2.05, 1.85, 0.30, bpX, bpY + 1.24, bpZ);
+    addBox(ironwoodParts, 2.18, 0.12, 0.44, bpX, bpY + 2.12, bpZ);
     const bpRoof = createVietnameseCurvedRoofGeometry(2.35, 0.68, 1.2, 0.25, 0.42, 0.14);
-    bpRoof.translate(bpX, bpY + 2.16, bpZ);
+    bpRoof.translate(bpX, bpY + 2.04, bpZ);
     kvcRoofParts.push(bpRoof);
   }
   for (const side of [-1, 1]) {
@@ -2668,10 +2725,12 @@ export function buildVanMieuQuocTuGiamComplex(input: VanMieuBuilderInput): THREE
     const c2y = getVietnamHeritageHeight(side * 9.5, 31.0);
     addBox(vmW2Wood, 0.12, 1.95, 1.85, side * 9.5, c2y + 0.85, 31.0);
     addBox(vmW2Wood, 0.48, 0.44, 2.2, side * 15.8, getVietnamHeritageHeight(side * 15.8, 33.5) + 0.54, 33.5);
-    // 268-270. Miniature Hòn Non Bộ basins flanking KVC, drainage footbridges & Courtyard 3 bonsai plinths
+    // 268-270. Carved Thanh Hóa stone lanterns & incense stands flanking KVC (replaces cone/pyramid props), drainage footbridges & Courtyard 3 bonsai plinths
     const kvcSy = getVietnamHeritageHeight(side * 5.8, 25.5);
-    addCyl(vmW2Stone, 0.68, 0.56, 0.38, 6, side * 5.8, kvcSy + 0.19, 25.5);
-    vmW2Stone.push(new THREE.ConeGeometry(0.32, 0.58, 5).translate(side * 5.8, kvcSy + 0.62, 25.5));
+    stoneParts.push(...createAncientStoneLanternParts(side * 5.8, kvcSy, 25.5, 0.94));
+    const slCore = createLanternCoreGeometry(0.14, 0.24);
+    slCore.translate(side * 5.8, kvcSy + 1.12, 25.5);
+    lanternCoreParts.push(slCore);
     addBox(vmW2Stone, 1.45, 0.14, 0.85, side * 6.5, getVietnamHeritageHeight(side * 6.5, 36.5) + 0.10, 36.5);
     addBox(vmW2Stone, 1.15, 0.38, 1.15, side * 11.5, getVietnamHeritageHeight(side * 11.5, 2.5) + 0.19, 2.5);
   }
@@ -3450,7 +3509,29 @@ export function buildVanMieuQuocTuGiamComplex(input: VanMieuBuilderInput): THREE
     addBox(vmW20Crimson, 0.20, 0.22, 4.4, px, tieY, dtmExpZ);
   }
   for (const side of [-1, 1]) {
-    addBox(vmW20Plaster, 0.34, 3.38, 4.2, side * 4.72, dtmExpY + 2.06, dtmExpZ);
+    // Authentic Đại Trung Môn side walls: warm weathered lime-plaster dado (`ô hộc`) + carved *Song Tiện* ironwood lattice panels
+    const wallX = side * 4.72;
+    addBox(vmW20Stone, 0.44, 0.24, 4.24, wallX, dtmExpY + 0.46, dtmExpZ);
+    // Recessed weathered ochre/brick-trimmed lime-plaster dado (`y = 0.58..1.42`)
+    addBox(ancientBrickParts, 0.28, 0.84, 4.10, wallX, dtmExpY + 1.00, dtmExpZ);
+    for (const zBay of [-1.25, 0.0, 1.25]) {
+      addBox(vmW20Plaster, 0.32, 0.58, 0.96, wallX, dtmExpY + 1.00, dtmExpZ + zBay);
+      addBox(vmW20Wood, 0.36, 0.06, 1.04, wallX, dtmExpY + 1.30, dtmExpZ + zBay);
+      addBox(vmW20Wood, 0.36, 0.06, 1.04, wallX, dtmExpY + 0.70, dtmExpZ + zBay);
+    }
+    // Carved dark-ironwood dado sill & upper header rail + crimson outer jamb stiles
+    addBox(vmW20Wood, 0.42, 0.11, 4.24, wallX, dtmExpY + 1.46, dtmExpZ);
+    addBox(vmW20Wood, 0.40, 0.12, 4.24, wallX, dtmExpY + 3.60, dtmExpZ);
+    addBox(vmW20Wood, 0.34, 0.08, 4.14, wallX, dtmExpY + 2.74, dtmExpZ);
+    for (const zPost of [-2.02, -0.68, 0.68, 2.02]) {
+      addBox(vmW20Crimson, 0.34, 2.12, 0.14, wallX, dtmExpY + 2.52, dtmExpZ + zPost);
+    }
+    // Turned vertical *Song Tiện* ironwood lattice spindles leaving crisp see-through daylight gaps
+    for (let si = -7; si <= 7; si++) {
+      const sz = dtmExpZ + si * 0.25;
+      if (Math.abs(Math.abs(si * 0.25) - 0.68) < 0.08 || Math.abs(Math.abs(si * 0.25) - 2.02) < 0.08) continue;
+      addCyl(vmW20Wood, 0.032, 0.036, 2.06, 6, wallX, dtmExpY + 2.52, sz);
+    }
     // 2-riser South & North entry steps with carved stone cheek curbs (`thành bậc`)
     addBox(vmW20Stone, 4.0, 0.20, 0.56, 0, dtmExpY + 0.28, dtmExpZ + side * 3.16);
     for (const sx of [-2.12, 2.12]) {

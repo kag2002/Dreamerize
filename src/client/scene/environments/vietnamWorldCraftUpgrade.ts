@@ -2,16 +2,19 @@ import * as THREE from 'three';
 import {
   VietnamBuilderContext,
   createBronzeIncenseTripodParts,
+  createForegroundLotusFlowerParts,
   createGableRoofGeometry,
   createHueImperialHipRoofGeometry,
   createLanternCapGeometry,
   createLanternCoreGeometry,
   createLotusFinialParts,
   createRibbedLanternShellGeometry,
+  createSculptedRockGeometry,
   createVietnameseCurvedRoofGeometry,
   mergeNormalized,
   mulberry32
 } from './vietnamGeometryHelpers';
+import { createAncientStoneLanternParts } from './vietnamMotifHelpers';
 import {
   LivingBoidsHandle,
   createLivingBoidsSystem
@@ -154,6 +157,7 @@ export function buildVietnamWorldCraftUpgrades(
   const foliageBarkParts: THREE.BufferGeometry[] = [];
   const foliageLeafParts: THREE.BufferGeometry[] = [];
   const paintedFacadeParts: THREE.BufferGeometry[] = [];
+  const shoreLotusParts: THREE.BufferGeometry[] = [];
   const glowPoolParts: THREE.BufferGeometry[] = [];
 
   const coloredMat =
@@ -198,6 +202,21 @@ export function buildVietnamWorldCraftUpgrades(
     });
 
   const silkCoreMat = ctx.materials.lanternCore ?? ctx.materials.lanternSilk;
+  const silkLanternMat =
+    ctx.materialLib?.getOrCreateStandard({
+      vertexColors: true,
+      emissive: '#ff8a28',
+      emissiveIntensity: 0.78,
+      roughness: 0.36,
+      metalness: 0.04
+    }) ??
+    new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      emissive: '#ff8a28',
+      emissiveIntensity: 0.78,
+      roughness: 0.36,
+      metalness: 0.04
+    });
 
   // ==========================================================================
   // 1. SPAWN INSTANT-HIT WELCOME PORTAL, GARLAND, INCENSE & BOLLARDS (Thần Đạo)
@@ -265,39 +284,48 @@ export function buildVietnamWorldCraftUpgrades(
     goldParts.push(cap);
   }
 
-  // 6 Bronze Lotus Incense Tripods (`Đỉnh đồng`) flanking Thần Đạo
-  const tripodCoords: Array<[number, number]> = [
+  // 6 Bronze Lotus Incense Tripods (`Đỉnh đồng`) on crisp carved Thanh Hóa granite tiered plinths + contact AO
+  for (const [tx, tz] of [
     [-3.35, 55.8],
     [3.35, 55.8],
     [-3.35, 38.6],
     [3.35, 38.6],
     [-3.35, 29.2],
     [3.35, 29.2]
-  ];
-  for (const [tx, tz] of tripodCoords) {
+  ] as const) {
     const ty = getVietnamHeritageHeight(tx, tz);
-    const tripod = createBronzeIncenseTripodParts(tx, ty, tz, 0.92);
-    stoneParts.push(...tripod.limestoneParts);
-    bronzeParts.push(...tripod.bronzeParts);
-    goldParts.push(...tripod.goldParts);
-    incenseSources.push({ x: tx, y: tripod.smokeY, z: tz, scale: 0.75 });
+    const s = 0.92;
+    const tripod = createBronzeIncenseTripodParts(tx, ty, tz, s);
+    for (const lp of tripod.limestoneParts) lp.dispose();
+
+    // Recessed dark contact-AO base pad + 3-tier carved Thanh Hóa granite stepped plinth (total height = 0.44 * s)
+    addCylPart(foliageBarkParts, 0.84 * s, 0.88 * s, 0.025, 8, tx, ty + 0.012, tz, 0, 0, 0, '#1f2225');
+    addBoxPart(graniteParts, 1.54 * s, 0.14 * s, 1.54 * s, tx, ty + 0.07 * s, tz);
+    addCylPart(graniteParts, 0.65 * s, 0.71 * s, 0.16 * s, 8, tx, ty + 0.22 * s, tz);
+    addCylPart(graniteParts, 0.55 * s, 0.59 * s, 0.14 * s, 8, tx, ty + 0.37 * s, tz);
+    bronzeParts.push(...tripod.bronzeParts, ...tripod.goldParts);
+    incenseSources.push({ x: tx, y: tripod.smokeY, z: tz, scale: 0.56 });
   }
 
-  // 10 Stone & Silk Lantern Bollards guiding the eye from Spawn -> Đại Trung Môn -> Khuê Văn Các
+  // 10 Stone & Ribbed Silk Hội An Lantern Bollards guiding the eye from Spawn -> Đại Trung Môn -> Khuê Văn Các
   for (const bz of [53.6, 51.0, 39.2, 33.4, 26.8]) {
     for (const side of [-1, 1]) {
       const lx = side * 4.15;
       const ly = getVietnamHeritageHeight(lx, bz);
       addBoxPart(graniteParts, 0.56, 0.34, 0.56, lx, ly + 0.14, bz);
-      addCylPart(stoneParts, 0.15, 0.19, 1.15, 6, lx, ly + 0.85, bz);
-      addBoxPart(darkWoodParts, 0.36, 0.08, 0.36, lx, ly + 1.46, bz);
-      const bShell = createRibbedLanternShellGeometry(0.17, 0.32, 6, 4, 'diamond');
-      bShell.translate(lx, ly + 1.66, bz);
-      lanternSilkParts.push(colorizeGeo(bShell, '#ffb948'));
-      const bCore = createLanternCoreGeometry(0.17, 0.32);
-      bCore.translate(lx, ly + 1.66, bz);
+      addCylPart(graniteParts, 0.15, 0.19, 1.15, 6, lx, ly + 0.85, bz);
+      addBoxPart(darkWoodParts, 0.38, 0.08, 0.38, lx, ly + 1.46, bz);
+      const profile = bz > 40 ? 'pumpkin' : 'garlic';
+      const bShell = createRibbedLanternShellGeometry(0.19, 0.36, 8, 5, profile);
+      bShell.translate(lx, ly + 1.68, bz);
+      lanternSilkParts.push(colorizeGeo(bShell, '#ff9838'));
+      const bCore = createLanternCoreGeometry(0.19, 0.36);
+      bCore.translate(lx, ly + 1.68, bz);
       lanternCoreParts.push(bCore);
-      const bRoof = createVietnameseCurvedRoofGeometry(0.56, 0.56, 0.18, 0.18, 0.24, 0.08);
+      const bCap = createLanternCapGeometry(0.19, 0.36, true);
+      bCap.translate(lx, ly + 1.68, bz);
+      goldParts.push(bCap);
+      const bRoof = createVietnameseCurvedRoofGeometry(0.58, 0.58, 0.18, 0.18, 0.24, 0.08);
       bRoof.translate(lx, ly + 1.84, bz);
       roofParts.push(bRoof);
     }
@@ -803,6 +831,180 @@ export function buildVietnamWorldCraftUpgrades(
     lanternCoreParts.push(lanternPt);
   }
 
+  // ==========================================================================
+  // 6. HỒ HOÀN KIẾM BANKSIDE LOTUS CLUSTERS & NW / NE / E BOTANICAL GARDENS
+  // (Closes outer grass voids in top-down while keeping open central lake clean!)
+  // ==========================================================================
+  const randShore = mulberry32(661923);
+  const shoreLotusAngles = [0.55, 0.95, 1.38, 1.88, 2.38, 3.68, 4.18, 4.65, 5.20, 5.75];
+  for (let cIdx = 0; cIdx < shoreLotusAngles.length; cIdx++) {
+    const baseTheta = shoreLotusAngles[cIdx];
+    const centerPt = hoanKiemBoundaryPoint(baseTheta, 0.935);
+    if (Math.hypot(centerPt.x, centerPt.z) < 25.5) continue;
+    if (centerPt.x > 79.0 && Math.abs(centerPt.z - 3.0) < 4.5) continue;
+    if (centerPt.x > 80.0 && centerPt.z >= 17.0 && centerPt.z <= 25.5) continue;
+
+    for (let k = 0; k < 6; k++) {
+      const lx = centerPt.x + (randShore() - 0.5) * 3.4;
+      const lz = centerPt.z + (randShore() - 0.5) * 3.4;
+      const dl = getHoanKiemLakeR(lx, lz);
+      if (dl < 0.895 || dl > 0.968) continue;
+      const padR = 0.28 + randShore() * 0.18;
+      const pad = new THREE.CircleGeometry(padR, 7, 0.15, Math.PI * 1.85);
+      pad.rotateX(-Math.PI * 0.5);
+      pad.rotateY(randShore() * Math.PI * 2);
+      pad.translate(lx, WATER_Y + 0.025 + randShore() * 0.02, lz);
+      shoreLotusParts.push(colorizeGeo(pad, k % 2 === 0 ? '#2b6b33' : '#3b7e3c'));
+      if (k % 2 === 0) {
+        const fl = createForegroundLotusFlowerParts(
+          lx,
+          WATER_Y,
+          lz,
+          0.14 + randShore() * 0.16,
+          0.95 + randShore() * 0.3,
+          0.5 + randShore() * 0.4,
+          randShore() * Math.PI * 2
+        );
+        for (const g of fl.stemParts) shoreLotusParts.push(colorizeGeo(g, '#28602c'));
+        for (const g of fl.petalParts) shoreLotusParts.push(colorizeGeo(g, '#ee7ea6'));
+        for (const g of fl.coreParts) shoreLotusParts.push(colorizeGeo(g, '#f0c43c'));
+      }
+    }
+  }
+
+  // Outer NW, NE & E Hedged Garden Walkways, Mossy Rockeries & Carved Stone Lanterns (0 extra materials!)
+  const gardenWalkways: Array<{ pts: Array<[number, number]>; hedgeSide: number }> = [
+    // NW Botanical Walk linking Văn Miếu NW garden toward Chùa Một Cột / Sapa foothill
+    {
+      pts: [
+        [-38, -28],
+        [-52, -32],
+        [-68, -28],
+        [-84, -18],
+        [-92, -4]
+      ],
+      hedgeSide: 1
+    },
+    // NW Cross-walk north of Hồ Linh Chiểu
+    {
+      pts: [
+        [-40, -6],
+        [-54, -10],
+        [-68, -10],
+        [-80, -4]
+      ],
+      hedgeSide: -1
+    },
+    // NE Scholar's Garden Walk linking Văn Miếu NE flank toward Hoàn Kiếm North
+    {
+      pts: [
+        [38, -32],
+        [54, -36],
+        [72, -34],
+        [92, -26],
+        [108, -24]
+      ],
+      hedgeSide: -1
+    },
+    // East Parkland Walk east of Old Quarter
+    {
+      pts: [
+        [120, -4],
+        [128, 12],
+        [132, 28],
+        [128, 46]
+      ],
+      hedgeSide: 1
+    }
+  ];
+
+  const randPark = mulberry32(903412);
+  for (const walk of gardenWalkways) {
+    for (let s = 0; s < walk.pts.length - 1; s++) {
+      const [x0, z0] = walk.pts[s];
+      const [x1, z1] = walk.pts[s + 1];
+      const dx = x1 - x0;
+      const dz = z1 - z0;
+      const segDist = Math.hypot(dx, dz);
+      const yaw = Math.atan2(dx, dz);
+      const steps = Math.max(4, Math.round(segDist / 1.8));
+      for (let st = 0; st <= steps; st++) {
+        const u = st / steps;
+        const sx = THREE.MathUtils.lerp(x0, x1, u);
+        const sz = THREE.MathUtils.lerp(z0, z1, u);
+        const sy = getVietnamHeritageHeight(sx, sz);
+        if (sy < 0.45) continue;
+        // Carved stone stepping slab
+        addBoxPart(graniteParts, 1.55, 0.12, 1.15, sx, sy + 0.03, sz, yaw);
+        // Trimmed botanical hedge row alongside path
+        if (st % 2 === 0) {
+          const nx = Math.cos(yaw) * 1.45 * walk.hedgeSide;
+          const nz = -Math.sin(yaw) * 1.45 * walk.hedgeSide;
+          const hx = sx + nx;
+          const hz = sz + nz;
+          const hy = getVietnamHeritageHeight(hx, hz);
+          if (hy > 0.5) {
+            pushLeafCard(hx, hy + 0.42, hz, 1.65, 0.95, yaw, 0.25, '#2b6a24');
+            pushLeafCard(hx, hy + 0.42, hz, 1.65, 0.95, yaw + Math.PI * 0.5, -0.22, '#387e2e');
+          }
+        }
+      }
+      // Carved stone lantern at segment midpoint
+      const mx = (x0 + x1) * 0.5 - Math.cos(yaw) * 1.4 * walk.hedgeSide;
+      const mz = (z0 + z1) * 0.5 + Math.sin(yaw) * 1.4 * walk.hedgeSide;
+      const my = getVietnamHeritageHeight(mx, mz);
+      if (my > 0.55) {
+        graniteParts.push(...createAncientStoneLanternParts(mx, my, mz, 0.85));
+        const pCore = createLanternCoreGeometry(0.12, 0.20);
+        pCore.translate(mx, my + 1.02, mz);
+        lanternCoreParts.push(pCore);
+      }
+    }
+  }
+
+  // Curated Mossy Garden Rockeries (`Hòn Non Bộ`) & Ornamental Clusters in NW, NE & E lawns
+  const parkRockeries: Array<[number, number, number]> = [
+    [-58, -18, 1.15],
+    [-76, -34, 1.25],
+    [-86, 10, 1.10],
+    [-48, -44, 1.05],
+    [56, -42, 1.20],
+    [82, -44, 1.25],
+    [102, -32, 1.10],
+    [126, 6, 1.15],
+    [134, 34, 1.20],
+    [124, 52, 1.05]
+  ];
+  for (let ri = 0; ri < parkRockeries.length; ri++) {
+    const [rx, rz, rs] = parkRockeries[ri];
+    const ry = getVietnamHeritageHeight(rx, rz);
+    if (ry < 0.65) continue;
+    for (let k = 0; k < 4; k++) {
+      const ang = (k / 4) * Math.PI * 2 + randPark() * 0.6;
+      const rad = k === 0 ? 0.0 : (0.95 + randPark() * 0.7) * rs;
+      const ox = rx + Math.cos(ang) * rad;
+      const oz = rz + Math.sin(ang) * rad;
+      const oy = getVietnamHeritageHeight(ox, oz);
+      const rock = createSculptedRockGeometry(
+        7200 + ri * 17 + k,
+        (k === 0 ? 1.55 : 0.95) * rs,
+        (k === 0 ? 1.10 : 0.62) * rs,
+        (k === 0 ? 1.40 : 0.88) * rs,
+        1
+      );
+      rock.rotateY(randPark() * Math.PI * 2);
+      rock.translate(ox, oy + 0.16 * rs, oz);
+      graniteParts.push(rock);
+    }
+    for (let f = 0; f < 5; f++) {
+      const fa = (f / 5) * Math.PI * 2;
+      const fx = rx + Math.cos(fa) * 1.45 * rs;
+      const fz = rz + Math.sin(fa) * 1.45 * rs;
+      const fy = getVietnamHeritageHeight(fx, fz);
+      pushLeafCard(fx, fy + 0.42, fz, 1.45 * rs, 0.95 * rs, fa, 0.35, f % 2 === 0 ? '#2f7228' : '#438938');
+    }
+  }
+
   // Merge all batched World-Craft geometries (preserving tight draw-call budget!)
   const batches: Array<THREE.Mesh | null> = [
     makeMergedMesh('WorldCraftStone', stoneParts, ctx.materials.stone, true, true),
@@ -815,10 +1017,11 @@ export function buildVietnamWorldCraftUpgrades(
     makeMergedMesh('WorldCraftGold', goldParts, ctx.materials.gold, false, false),
     makeMergedMesh('WorldCraftTerracottaRoof', roofParts, ctx.materials.terracottaRoof, true, true),
     makeMergedMesh('WorldCraftDarkRoof', darkRoofParts, ctx.materials.darkRoof, true, true),
-    makeMergedMesh('WorldCraftSilkLanterns', lanternSilkParts, coloredMat, false, false),
+    makeMergedMesh('WorldCraftSilkLanterns', lanternSilkParts, silkLanternMat, false, false),
     makeMergedMesh('WorldCraftLanternCores', lanternCoreParts, silkCoreMat, false, false),
     makeMergedMesh('WorldCraftWillowBark', foliageBarkParts, coloredMat, false, true),
     makeMergedMesh('WorldCraftWillowLeaves', foliageLeafParts, leafAtlasMat, false, true),
+    makeMergedMesh('WorldCraftShoreLotus', shoreLotusParts, paintedMat, false, true),
     makeMergedMesh('WorldCraftOldQuarterFacades', paintedFacadeParts, paintedMat, true, true)
   ];
 

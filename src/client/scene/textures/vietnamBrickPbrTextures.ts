@@ -675,10 +675,10 @@ export function createBronzeVerdigrisPbrTextures(opts: PbrTextureOptions = {}): 
       const verdigris = smoothstep(0.54, 0.80, patinaNoise * 0.68 + streak * 0.32) * 0.72;
       const shade = 0.85 + (castGrain - 0.5) * 0.20;
 
-      // FIX CD-04: Dark burnished antique bronze (#3b352c) transitioning to powdery pale silver-sage verdigris patina (#86ae9c, ref 54 & 83)
-      const r = lerp(60 * shade, 134 * shade, verdigris);
-      const g = lerp(54 * shade, 174 * shade, verdigris);
-      const b = lerp(44 * shade, 156 * shade, verdigris);
+      // Warm burnished antique patinated bronze transitioning to powdery sage verdigris patina
+      const r = lerp(142 * shade, 112 * shade, verdigris);
+      const g = lerp(114 * shade, 152 * shade, verdigris);
+      const b = lerp(72 * shade, 128 * shade, verdigris);
 
       const i = y * size + x;
       const idx = i * 4;

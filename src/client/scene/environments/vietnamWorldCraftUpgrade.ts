@@ -8,6 +8,7 @@ import {
   createLanternCapGeometry,
   createLanternCoreGeometry,
   createLotusFinialParts,
+  createNotchedLotusPadGeometry,
   createRibbedLanternShellGeometry,
   createSculptedRockGeometry,
   createVietnameseCurvedRoofGeometry,
@@ -251,7 +252,15 @@ export function buildVietnamWorldCraftUpgrades(
     const lCap = createLanternCapGeometry(0.24, 0.46, true);
     lCap.translate(px - side * 0.96, py + 3.74, portalZ);
     goldParts.push(lCap);
+    const portalPool = new THREE.PlaneGeometry(7.2, 7.2);
+    portalPool.rotateX(-Math.PI * 0.5);
+    portalPool.translate(px - side * 0.96, py + 0.04, portalZ);
+    glowPoolParts.push(colorizeGeo(portalPool, '#ffae44'));
   }
+  const garlandPool = new THREE.PlaneGeometry(8.8, 8.8);
+  garlandPool.rotateX(-Math.PI * 0.5);
+  garlandPool.translate(0, getVietnamHeritageHeight(0, portalZ) + 0.045, portalZ);
+  glowPoolParts.push(colorizeGeo(garlandPool, '#ffba52'));
 
   // Overhead catenary crimson rope & 11-lantern garland cresting cleanly above ĐẠI TRUNG MÔN plaque
   const portalBaseY = getVietnamHeritageHeight(0, portalZ);
@@ -328,6 +337,10 @@ export function buildVietnamWorldCraftUpgrades(
       const bRoof = createVietnameseCurvedRoofGeometry(0.58, 0.58, 0.18, 0.18, 0.24, 0.08);
       bRoof.translate(lx, ly + 1.84, bz);
       roofParts.push(bRoof);
+      const bPool = new THREE.PlaneGeometry(6.2, 6.2);
+      bPool.rotateX(-Math.PI * 0.5);
+      bPool.translate(lx, ly + 0.035, bz);
+      glowPoolParts.push(colorizeGeo(bPool, '#ffaa42'));
     }
   }
 
@@ -343,6 +356,7 @@ export function buildVietnamWorldCraftUpgrades(
     colorA: 0xff5268,
     colorB: 0xb96cff
   });
+  petals.mesh.geometry.scale(0.68, 0.68, 0.68);
   petals.mesh.name = 'SpawnDriftingPetals';
   petals.mesh.position.set(0, 0, 30);
   petals.update(0.016, 0.0);
@@ -354,12 +368,13 @@ export function buildVietnamWorldCraftUpgrades(
   const fireflies = createLivingBoidsSystem({
     kind: 'firefly',
     count: 140,
-    boundsRadius: 56,
-    minY: 0.45,
-    maxY: 7.5,
+    boundsRadius: 26,
+    minY: 0.35,
+    maxY: 3.0,
     colorA: 0xffe57f,
     colorB: 0xffae38
   });
+  fireflies.mesh.geometry.scale(0.18, 0.18, 0.18);
   fireflies.mesh.name = 'HoanKiemGoldenFireflies';
   fireflies.mesh.position.set(62, 0, 22);
   fireflies.update(0.016, 0.0);
@@ -408,7 +423,7 @@ export function buildVietnamWorldCraftUpgrades(
     const apronGround = Math.max(0.18, getVietnamHeritageHeight(apronPt.x, apronPt.z));
     addBoxPart(graniteParts, 2.45, 0.16, segLen + 0.12, apronPt.x, Math.min(0.45, apronGround - 0.04), apronPt.z, tangentYaw);
 
-    // Shoreline stone bollard every 2nd segment (~8m spacing) + bronze swag chain to next bollard
+    // Shoreline stone bollard every 2nd segment (~8m spacing) + low carved pierced stone balustrade & bronze swag chain
     if (i % 2 === 0) {
       const bPt = hoanKiemBoundaryPoint(tMid, 0.994);
       addCylPart(graniteParts, 0.13, 0.16, 0.72, 6, bPt.x, 0.56, bPt.z);
@@ -419,6 +434,16 @@ export function buildVietnamWorldCraftUpgrades(
       if (!isEmbankmentGap(bNext.x, bNext.z)) {
         const midX = (bPt.x + bNext.x) * 0.5;
         const midZ = (bPt.z + bNext.z) * 0.5;
+        const railDx = bNext.x - bPt.x;
+        const railDz = bNext.z - bPt.z;
+        const railLen = Math.max(0.4, Math.hypot(railDx, railDz) - 0.18);
+        const railYaw = Math.atan2(railDx, railDz);
+        // Low carved stone shoreline balustrade curb + top stone rail (dLake >= 0.99)
+        addBoxPart(stoneParts, 0.14, 0.12, railLen, midX, 0.36, midZ, railYaw);
+        addBoxPart(stoneParts, 0.16, 0.10, railLen, midX, 0.78, midZ, railYaw);
+        for (const frac of [-0.3, 0.0, 0.3]) {
+          addCylPart(stoneParts, 0.045, 0.055, 0.36, 5, midX + railDx * frac, 0.56, midZ + railDz * frac);
+        }
         const cCurve = new THREE.CatmullRomCurve3([
           new THREE.Vector3(bPt.x, 0.80, bPt.z),
           new THREE.Vector3(midX, 0.54, midZ),
@@ -533,17 +558,43 @@ export function buildVietnamWorldCraftUpgrades(
     }
   }
 
-  // 140 Instanced Floating `Hoa Đăng` Lotus Lanterns + Water-Glow Discs in Hồ Hoàn Kiếm
-  const HOA_COUNT = 140;
-  const hoaGeo = new THREE.CylinderGeometry(0.32, 0.14, 0.15, 6, 1, false);
+  // 116 Instanced Sculpted 3D Curved Lotus `Hoa Đăng` Lanterns + Soft Water-Glow Pools in Hồ Hoàn Kiếm
+  const HOA_COUNT = 116;
+  const hoaPetalParts: THREE.BufferGeometry[] = [];
+  const hoaBasePad = new THREE.CylinderGeometry(0.24, 0.22, 0.03, 8);
+  hoaBasePad.translate(0, -0.02, 0);
+  hoaPetalParts.push(hoaBasePad);
+  for (let p = 0; p < 6; p++) {
+    const a = (p / 6) * Math.PI * 2;
+    const petal = new THREE.SphereGeometry(0.16, 3, 2, 0, Math.PI * 0.65, 0.35, Math.PI * 0.58);
+    petal.scale(0.95, 0.68, 1.35);
+    petal.rotateX(-0.46);
+    petal.rotateY(a);
+    petal.translate(Math.sin(a) * 0.12, 0.05, Math.cos(a) * 0.12);
+    hoaPetalParts.push(petal);
+  }
+  for (let p = 0; p < 4; p++) {
+    const a = (p / 4) * Math.PI * 2 + 0.35;
+    const petal = new THREE.SphereGeometry(0.12, 2, 2, 0, Math.PI * 0.65, 0.3, Math.PI * 0.55);
+    petal.scale(0.9, 0.82, 1.15);
+    petal.rotateX(-0.22);
+    petal.rotateY(a);
+    petal.translate(Math.sin(a) * 0.07, 0.09, Math.cos(a) * 0.07);
+    hoaPetalParts.push(petal);
+  }
+  const hoaBud = new THREE.SphereGeometry(0.065, 4, 2);
+  hoaBud.translate(0, 0.10, 0);
+  hoaPetalParts.push(hoaBud);
+  const hoaGeo = mergeNormalized(hoaPetalParts);
+  for (const hp of hoaPetalParts) hp.dispose();
   const hoaMat =
     ctx.materialLib?.getOrCreateStandard({
       vertexColors: false,
       color: '#ffffff',
       emissive: '#ff8a28',
-      emissiveIntensity: 0.95,
-      roughness: 0.42,
-      metalness: 0.05
+      emissiveIntensity: 0.48,
+      roughness: 0.46,
+      metalness: 0.04
     }) ?? silkCoreMat;
   const hoaInst = new THREE.InstancedMesh(hoaGeo, hoaMat, HOA_COUNT);
   hoaInst.name = 'HoanKiemHoaDang';
@@ -581,12 +632,12 @@ export function buildVietnamWorldCraftUpgrades(
     hoaInst.setMatrixAt(placedHoa, hoaDummy.matrix);
     hoaInst.setColorAt(placedHoa, hoaPalette[placedHoa % hoaPalette.length]);
 
-    // Warm water glow disc around every 2nd lantern for shimmering lake reflections
+    // Soft circular water glow pool around every 2nd lantern (radial UV shader falloff, zero octagon facets)
     if (placedHoa % 2 === 0) {
-      const pool = new THREE.CircleGeometry(1.18 * s, 8);
+      const pool = new THREE.PlaneGeometry(1.65 * s, 1.65 * s);
       pool.rotateX(-Math.PI * 0.5);
       pool.translate(x, WATER_Y + 0.028, z);
-      glowPoolParts.push(colorizeGeo(pool, placedHoa % 4 === 0 ? '#ff9d3b' : '#ff6b72'));
+      glowPoolParts.push(colorizeGeo(pool, placedHoa % 4 === 0 ? '#d8822e' : '#d65864'));
     }
     placedHoa++;
   }
@@ -849,12 +900,11 @@ export function buildVietnamWorldCraftUpgrades(
       const lz = centerPt.z + (randShore() - 0.5) * 3.4;
       const dl = getHoanKiemLakeR(lx, lz);
       if (dl < 0.895 || dl > 0.968) continue;
-      const padR = 0.28 + randShore() * 0.18;
-      const pad = new THREE.CircleGeometry(padR, 7, 0.15, Math.PI * 1.85);
-      pad.rotateX(-Math.PI * 0.5);
+      const padR = 0.30 + randShore() * 0.18;
+      const pad = createNotchedLotusPadGeometry(padR, 8);
       pad.rotateY(randShore() * Math.PI * 2);
       pad.translate(lx, WATER_Y + 0.025 + randShore() * 0.02, lz);
-      shoreLotusParts.push(colorizeGeo(pad, k % 2 === 0 ? '#2b6b33' : '#3b7e3c'));
+      shoreLotusParts.push(colorizeGeo(pad, k % 2 === 0 ? '#286430' : '#367838'));
       if (k % 2 === 0) {
         const fl = createForegroundLotusFlowerParts(
           lx,
@@ -872,16 +922,16 @@ export function buildVietnamWorldCraftUpgrades(
     }
   }
 
-  // Outer NW, NE & E Hedged Garden Walkways, Mossy Rockeries & Carved Stone Lanterns (0 extra materials!)
+  // Continuous Curved Brick Garden Walkways (replaces dotted stepping stones!), Mossy Rockeries, Gazebos & Blossoming Orchards in NW/NE/E Lawns
   const gardenWalkways: Array<{ pts: Array<[number, number]>; hedgeSide: number }> = [
     // NW Botanical Walk linking Văn Miếu NW garden toward Chùa Một Cột / Sapa foothill
     {
       pts: [
         [-38, -28],
-        [-52, -32],
+        [-52, -34],
         [-68, -28],
-        [-84, -18],
-        [-92, -4]
+        [-84, -16],
+        [-92, -2]
       ],
       hedgeSide: 1
     },
@@ -889,9 +939,9 @@ export function buildVietnamWorldCraftUpgrades(
     {
       pts: [
         [-40, -6],
-        [-54, -10],
+        [-54, -12],
         [-68, -10],
-        [-80, -4]
+        [-80, -3]
       ],
       hedgeSide: -1
     },
@@ -899,7 +949,7 @@ export function buildVietnamWorldCraftUpgrades(
     {
       pts: [
         [38, -32],
-        [54, -36],
+        [54, -38],
         [72, -34],
         [92, -26],
         [108, -24]
@@ -920,45 +970,139 @@ export function buildVietnamWorldCraftUpgrades(
 
   const randPark = mulberry32(903412);
   for (const walk of gardenWalkways) {
-    for (let s = 0; s < walk.pts.length - 1; s++) {
-      const [x0, z0] = walk.pts[s];
-      const [x1, z1] = walk.pts[s + 1];
-      const dx = x1 - x0;
-      const dz = z1 - z0;
-      const segDist = Math.hypot(dx, dz);
-      const yaw = Math.atan2(dx, dz);
-      const steps = Math.max(4, Math.round(segDist / 1.8));
-      for (let st = 0; st <= steps; st++) {
-        const u = st / steps;
-        const sx = THREE.MathUtils.lerp(x0, x1, u);
-        const sz = THREE.MathUtils.lerp(z0, z1, u);
-        const sy = getVietnamHeritageHeight(sx, sz);
-        if (sy < 0.45) continue;
-        // Carved stone stepping slab
-        addBoxPart(graniteParts, 1.55, 0.12, 1.15, sx, sy + 0.03, sz, yaw);
-        // Trimmed botanical hedge row alongside path
-        if (st % 2 === 0) {
-          const nx = Math.cos(yaw) * 1.45 * walk.hedgeSide;
-          const nz = -Math.sin(yaw) * 1.45 * walk.hedgeSide;
-          const hx = sx + nx;
-          const hz = sz + nz;
-          const hy = getVietnamHeritageHeight(hx, hz);
-          if (hy > 0.5) {
-            pushLeafCard(hx, hy + 0.42, hz, 1.65, 0.95, yaw, 0.25, '#2b6a24');
-            pushLeafCard(hx, hy + 0.42, hz, 1.65, 0.95, yaw + Math.PI * 0.5, -0.22, '#387e2e');
-          }
+    const curvePts = walk.pts.map(([wx, wz]) => new THREE.Vector3(wx, getVietnamHeritageHeight(wx, wz), wz));
+    const curve = new THREE.CatmullRomCurve3(curvePts);
+    const totalLen = curve.getLength();
+    const steps = Math.max(12, Math.round(totalLen / 1.65));
+    for (let st = 0; st <= steps; st++) {
+      const u = st / steps;
+      const pt = curve.getPoint(u);
+      const tan = curve.getTangent(u);
+      const sy = getVietnamHeritageHeight(pt.x, pt.z);
+      if (sy < 0.45) continue;
+      const yaw = Math.atan2(tan.x, tan.z);
+      // Overlapping continuous terracotta brick paver + left/right granite stone curbs
+      addBoxPart(roofParts, 1.48, 0.11, 1.88, pt.x, sy + 0.035, pt.z, yaw);
+      for (const side of [-1, 1]) {
+        const cx = pt.x + Math.cos(yaw) * 0.84 * side;
+        const cz = pt.z - Math.sin(yaw) * 0.84 * side;
+        const cy = getVietnamHeritageHeight(cx, cz);
+        addBoxPart(graniteParts, 0.18, 0.14, 1.90, cx, cy + 0.05, cz, yaw);
+      }
+      // Trimmed botanical hedge row alongside path
+      if (st % 2 === 0) {
+        const nx = Math.cos(yaw) * 1.55 * walk.hedgeSide;
+        const nz = -Math.sin(yaw) * 1.55 * walk.hedgeSide;
+        const hx = pt.x + nx;
+        const hz = pt.z + nz;
+        const hy = getVietnamHeritageHeight(hx, hz);
+        if (hy > 0.5) {
+          pushLeafCard(hx, hy + 0.42, hz, 1.65, 0.95, yaw, 0.25, '#2b6a24');
+          pushLeafCard(hx, hy + 0.42, hz, 1.65, 0.95, yaw + Math.PI * 0.5, -0.22, '#387e2e');
         }
       }
-      // Carved stone lantern at segment midpoint
-      const mx = (x0 + x1) * 0.5 - Math.cos(yaw) * 1.4 * walk.hedgeSide;
-      const mz = (z0 + z1) * 0.5 + Math.sin(yaw) * 1.4 * walk.hedgeSide;
-      const my = getVietnamHeritageHeight(mx, mz);
-      if (my > 0.55) {
-        graniteParts.push(...createAncientStoneLanternParts(mx, my, mz, 0.85));
-        const pCore = createLanternCoreGeometry(0.12, 0.20);
-        pCore.translate(mx, my + 1.02, mz);
-        lanternCoreParts.push(pCore);
+      // Carved stone lantern & ground warm light pool periodically along curved paths
+      if (st > 2 && st < steps - 2 && st % 10 === 0) {
+        const mx = pt.x - Math.cos(yaw) * 1.45 * walk.hedgeSide;
+        const mz = pt.z + Math.sin(yaw) * 1.45 * walk.hedgeSide;
+        const my = getVietnamHeritageHeight(mx, mz);
+        if (my > 0.55) {
+          graniteParts.push(...createAncientStoneLanternParts(mx, my, mz, 0.85));
+          const pCore = createLanternCoreGeometry(0.12, 0.20);
+          pCore.translate(mx, my + 1.02, mz);
+          lanternCoreParts.push(pCore);
+          const lPool = new THREE.PlaneGeometry(5.6, 5.6);
+          lPool.rotateX(-Math.PI * 0.5);
+          lPool.translate(mx, my + 0.04, mz);
+          glowPoolParts.push(colorizeGeo(lPool, '#ffaa44'));
+        }
       }
+    }
+  }
+
+  // 4 Carved Stone & Curved-Roof Garden Gazebos (*Đình Nghỉ Chân*) + Tea Tables across bare NW & NE Lawns
+  for (const [gx, gz, gyaw] of [
+    [-64, -38, 0.35],
+    [-80, 6, -0.45],
+    [64, -40, -0.35],
+    [92, -30, 0.45]
+  ] as const) {
+    const gy = getVietnamHeritageHeight(gx, gz);
+    if (gy < 0.65) continue;
+    addBoxPart(graniteParts, 4.4, 0.38, 4.4, gx, gy + 0.19, gz, gyaw);
+    addBoxPart(stoneParts, 3.8, 0.18, 3.8, gx, gy + 0.44, gz, gyaw);
+    for (const cx of [-1.45, 1.45]) {
+      for (const cz of [-1.45, 1.45]) {
+        const px = gx + cx * Math.cos(gyaw) - cz * Math.sin(gyaw);
+        const pz = gz + cx * Math.sin(gyaw) + cz * Math.cos(gyaw);
+        addCylPart(crimsonParts, 0.11, 0.13, 2.75, 7, px, gy + 1.90, pz);
+        addCylPart(stoneParts, 0.16, 0.18, 0.14, 6, px, gy + 0.58, pz);
+      }
+    }
+    const gRoof = createHueImperialHipRoofGeometry(5.1, 5.1, 1.65, 1.65, 1.45, 0.36, 6, 4, true);
+    gRoof.rotateY(gyaw);
+    gRoof.translate(gx, gy + 3.25, gz);
+    roofParts.push(gRoof);
+    addCylPart(stoneParts, 0.46, 0.36, 0.72, 8, gx, gy + 0.88, gz);
+    addBoxPart(stoneParts, 1.25, 0.36, 0.45, gx, gy + 0.70, gz + 1.05, gyaw);
+    addBoxPart(stoneParts, 1.25, 0.36, 0.45, gx, gy + 0.70, gz - 1.05, gyaw);
+    const gLan = createRibbedLanternShellGeometry(0.20, 0.44, 8, 5, 'pumpkin');
+    gLan.translate(gx, gy + 2.78, gz);
+    lanternSilkParts.push(colorizeGeo(gLan, '#ff9838'));
+    const gCore = createLanternCoreGeometry(0.20, 0.44);
+    gCore.translate(gx, gy + 2.78, gz);
+    lanternCoreParts.push(gCore);
+    const gPool = new THREE.PlaneGeometry(6.8, 6.8);
+    gPool.rotateX(-Math.PI * 0.5);
+    gPool.translate(gx, gy + 0.54, gz);
+    glowPoolParts.push(colorizeGeo(gPool, '#ffb248'));
+  }
+
+  // Blossoming Peach (*Hoa Đào*), Yellow Apricot (*Hoa Mai*) & Bonsai Garden Groves populating NW & NE Lawns
+  const orchardSpots: Array<[number, number, string, number]> = [
+    [-46, -24, '#f07898', 1.05], [-54, -46, '#f6c844', 1.12], [-70, -24, '#f07898', 1.08],
+    [-78, -46, '#f6c844', 1.15], [-86, -24, '#367d30', 1.18], [-50, -16, '#f07898', 0.96],
+    [-64, -18, '#367d30', 1.05], [-86, -8, '#f6c844', 1.10], [-44, -48, '#367d30', 1.12],
+    [-68, -52, '#f07898', 1.16], [-92, -38, '#367d30', 1.20], [-74, 16, '#f6c844', 1.04],
+    [46, -24, '#f6c844', 1.08], [52, -48, '#f07898', 1.14], [66, -26, '#367d30', 1.12],
+    [76, -48, '#f6c844', 1.16], [86, -22, '#f07898', 1.06], [96, -44, '#367d30', 1.18],
+    [42, -42, '#f07898', 1.02], [60, -54, '#367d30', 1.15], [84, -54, '#f07898', 1.12],
+    [104, -36, '#f6c844', 1.10], [48, -18, '#367d30', 0.98], [74, -22, '#f6c844', 1.05]
+  ];
+  for (let oi = 0; oi < orchardSpots.length; oi++) {
+    const [ox, oz, crownHex, os] = orchardSpots[oi];
+    const oy = getVietnamHeritageHeight(ox, oz);
+    if (oy < 0.65) continue;
+    const leanX = ((oi % 3) - 1) * 0.42 * os;
+    const tCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(ox, oy - 0.1, oz),
+      new THREE.Vector3(ox + leanX * 0.45, oy + 1.35 * os, oz + ((oi % 2) - 0.5) * 0.35),
+      new THREE.Vector3(ox + leanX, oy + 2.65 * os, oz)
+    ]);
+    foliageBarkParts.push(colorizeGeo(new THREE.TubeGeometry(tCurve, 5, 0.14 * os, 5, false), '#58412f'));
+    for (let k = 0; k < 5; k++) {
+      const ba = (k / 5) * Math.PI * 2 + oi * 0.7;
+      const dist = k === 4 ? 0 : 0.95 * os;
+      pushLeafCard(
+        ox + leanX + Math.cos(ba) * dist,
+        oy + (2.75 + (k % 2) * 0.35) * os,
+        oz + Math.sin(ba) * dist,
+        2.15 * os,
+        1.75 * os,
+        ba,
+        (k % 2 === 0 ? 1 : -1) * 0.32,
+        crownHex
+      );
+      pushLeafCard(
+        ox + leanX + Math.cos(ba) * dist,
+        oy + (2.65 + (k % 2) * 0.35) * os,
+        oz + Math.sin(ba) * dist,
+        1.95 * os,
+        1.55 * os,
+        ba + 1.1,
+        (k % 2 === 0 ? -1 : 1) * 0.28,
+        oi % 3 === 0 ? '#3a7e32' : crownHex
+      );
     }
   }
 

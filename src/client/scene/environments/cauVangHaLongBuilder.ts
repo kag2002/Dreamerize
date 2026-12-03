@@ -6,6 +6,7 @@ import {
   createGableRoofGeometry,
   createHaLongKarstGeometry,
   createSculptedRockGeometry,
+  createVietnameseCurvedRoofGeometry,
   createWavingSilkFlagMaterial
 } from './vietnamGeometryHelpers';
 import {
@@ -513,9 +514,9 @@ export function buildGoldenBridgeComplex(ctx: VietnamBuilderContext): THREE.Grou
   addSculptedGiantHand(28.0, 1);
 
   // --------------------------------------------------------------------------
-  // 4. MARSEILLE CABLE CAR STATION (WEST BLUFF -82, -145) & LE JARDIN D'AMOUR PAVILION (EAST BLUFF +82, -145) (CW-27..29)
+  // 4. VIETNAMESE TAM QUAN MOUNTAIN GATES AT GOLDEN BRIDGE ABUTMENTS (-82.5, -145 & +82.5, -145)
   // --------------------------------------------------------------------------
-  const buildFrenchChateauStation = (sx: number, sz: number, isWest: boolean) => {
+  const buildBaNaTamQuanGate = (sx: number, sz: number, isWest: boolean) => {
     const cEnd = getGoldenBridgeCurveAtX(isWest ? -75 : 75);
     const baseY = cEnd.y - 0.25;
     // Stone arrival terrace plinth
@@ -523,32 +524,41 @@ export function buildGoldenBridgeComplex(ctx: VietnamBuilderContext): THREE.Grou
       makeReliefBox(14.5, 9.5, 13.5, 'chateauAshlarStone', sx, baseY - 4.75, sz),
       makeReliefBox(14.8, 0.35, 13.8, 'baNaMosaicPaver', sx, baseY, sz)
     );
-    // Main French-château ashlar limestone facade with arched portal
+    // Authentic Vietnamese arched Tam Quan gateway facing bridge
     const archWall = remapRelief(
-      normalizeExtrudeUv(createArchedWallGeometry(9.6, 6.4, 8.2, 4.4, 4.8)),
+      normalizeExtrudeUv(createArchedWallGeometry(9.6, 5.4, 1.8, 4.2, 4.2)),
       'chateauAshlarStone'
     );
     archWall.rotateY(Math.PI * 0.5);
-    archWall.translate(sx + (isWest ? -2.2 : 2.2), baseY + 0.15, sz);
+    archWall.translate(sx + (isWest ? 1.8 : -1.8), baseY + 0.15, sz);
     atlasParts.push(archWall);
 
-    // Corner cylindrical stone turrets + charcoal-blue French slate mansard roofs
-    for (const tz of [-4.6, 4.6]) {
-      atlasParts.push(
-        makeReliefCyl(1.65, 1.75, 7.6, 8, 'chateauAshlarStone', sx + (isWest ? 2.4 : -2.4), baseY + 3.9, sz + tz),
-        makeReliefCyl(0.12, 1.95, 3.8, 8, 'slateMansardRoof', sx + (isWest ? 2.4 : -2.4), baseY + 9.6, sz + tz)
-      );
-    }
-    // Main French slate mansard roof crowning the station
+    // Timber pavilion hall behind gate + flanking Tam Quan side wings
     atlasParts.push(
-      makeReliefBox(9.2, 2.8, 10.6, 'slateMansardRoof', sx + (isWest ? -2.2 : 2.2), baseY + 7.9, sz),
-      makeReliefBox(7.2, 0.85, 8.4, 'slateMansardRoof', sx + (isWest ? -2.2 : 2.2), baseY + 9.6, sz),
-      // Gilded French colonial station plaque
-      makeReliefBox(0.18, 1.05, 4.6, 'champagneGoldCladding', sx + (isWest ? 2.1 : -2.1), baseY + 5.65, sz),
-      makeArtPlane(4.4, 0.92, 'marseilleStationSign', sx + (isWest ? 2.22 : -2.22), baseY + 5.65, sz, isWest ? Math.PI * 0.5 : -Math.PI * 0.5)
+      makeReliefBox(6.8, 4.4, 9.2, 'merbauTimberDeck', sx + (isWest ? -2.4 : 2.4), baseY + 2.35, sz),
+      makeReliefBox(1.25, 4.2, 1.25, 'chateauAshlarStone', sx + (isWest ? 2.0 : -2.0), baseY + 2.2, sz - 4.4),
+      makeReliefBox(1.25, 4.2, 1.25, 'chateauAshlarStone', sx + (isWest ? 2.0 : -2.0), baseY + 2.2, sz + 4.4)
+    );
+    // Double-tier upturned Vietnamese curved terracotta pagoda roofs (zero blue European cones!)
+    const lowerRoof = remapRelief(
+      createVietnameseCurvedRoofGeometry(11.4, 13.2, 6.8, 7.6, 1.85, 0.42),
+      'slateMansardRoof'
+    );
+    lowerRoof.translate(sx + (isWest ? -0.6 : 0.6), baseY + 4.85, sz);
+    const upperRoof = remapRelief(
+      createVietnameseCurvedRoofGeometry(7.2, 8.2, 1.4, 2.2, 1.55, 0.36),
+      'slateMansardRoof'
+    );
+    upperRoof.translate(sx + (isWest ? -0.6 : 0.6), baseY + 6.75, sz);
+    atlasParts.push(
+      lowerRoof,
+      upperRoof,
+      // Gilded Vietnamese temple signboard
+      makeReliefBox(0.18, 1.05, 4.6, 'champagneGoldCladding', sx + (isWest ? 2.75 : -2.75), baseY + 4.95, sz),
+      makeArtPlane(4.4, 0.92, 'marseilleStationSign', sx + (isWest ? 2.86 : -2.86), baseY + 4.95, sz, isWest ? Math.PI * 0.5 : -Math.PI * 0.5)
     );
 
-    // Item 006: Curved stainless-steel handrail end-scroll terminals flaring into station plazas
+    // Curved stainless-steel handrail end-scroll terminals flaring into station plazas
     const endX = isWest ? -75 : 75;
     for (const side of [-1, 1]) {
       const scroll = new THREE.TorusGeometry(0.45, 0.055, 4, 7, Math.PI * 0.75);
@@ -558,29 +568,19 @@ export function buildGoldenBridgeComplex(ctx: VietnamBuilderContext): THREE.Grou
       goldMetalParts.push(scroll);
     }
 
-    // Item 007 & 008: French-château ornamental dormer windows (lucarnes), arched dark-glass bays & stone quoins
-    for (const dz of [-2.8, 2.8]) {
-      const faceX = sx + (isWest ? 2.15 : -2.15);
-      atlasParts.push(
-        makeReliefBox(0.95, 1.35, 1.15, 'chateauAshlarStone', faceX, baseY + 7.55, sz + dz),
-        makeReliefCyl(0.08, 0.85, 0.95, 4, 'slateMansardRoof', faceX, baseY + 8.65, sz + dz, Math.PI * 0.25),
-        makeReliefBox(0.18, 2.15, 1.25, 'greenSteelPier', faceX, baseY + 2.45, sz + dz)
-      );
-    }
-    // Item 011: Classical French stone balustrades & twin ornamental urns flanking arrival terraces
+    // Carved stone balustrades, lotus urns & gilded ridge finials
     for (const side of [-1, 1]) {
       atlasParts.push(
         makeReliefBox(0.42, 0.95, 2.6, 'chateauAshlarStone', sx + (isWest ? 5.6 : -5.6), baseY + 0.65, sz + side * 4.8),
         makeReliefCyl(0.36, 0.24, 0.68, 8, 'chateauAshlarStone', sx + (isWest ? 5.6 : -5.6), baseY + 1.46, sz + side * 3.6)
       );
     }
-    // Item 017: Gilded French-château roof ridge cresting & weathervane finials atop turrets
-    for (const tz of [-4.6, 4.6]) {
-      const fin = new THREE.CylinderGeometry(0.03, 0.06, 1.35, 6);
-      fin.translate(sx + (isWest ? 2.4 : -2.4), baseY + 12.1, sz + tz);
+    for (const tz of [-1.2, 1.2]) {
+      const fin = new THREE.CylinderGeometry(0.04, 0.14, 0.95, 6);
+      fin.translate(sx + (isWest ? -0.6 : 0.6), baseY + 8.70, sz + tz);
       goldMetalParts.push(fin);
     }
-    // Item 018: Deeper granite cliffside buttress boulders anchoring bridge abutments (x = ±75)
+    // Deeper granite cliffside buttress boulders anchoring bridge abutments (x = ±75)
     const buttress = remapRelief(
       createSculptedRockGeometry(isWest ? 7501 : 7502, 5.5, 5.2, 5.8, 1),
       'giantHandMossyStone'
@@ -588,7 +588,6 @@ export function buildGoldenBridgeComplex(ctx: VietnamBuilderContext): THREE.Grou
     buttress.translate(endX, baseY - 6.2, cEnd.z + (isWest ? 4.5 : -4.5));
     handParts.push(buttress);
     if (isWest) {
-      // Item 016 & 020: Projecting stone viewing belvedere balcony & heritage directional plinth on West Marseille terrace
       atlasParts.push(
         makeReliefBox(6.2, 0.45, 3.8, 'baNaMosaicPaver', sx + 1.2, baseY + 0.05, sz + 8.4),
         makeReliefBox(6.4, 0.88, 0.35, 'chateauAshlarStone', sx + 1.2, baseY + 0.68, sz + 10.1),
@@ -596,8 +595,8 @@ export function buildGoldenBridgeComplex(ctx: VietnamBuilderContext): THREE.Grou
       );
     }
   };
-  buildFrenchChateauStation(-82.5, -145.5, true);
-  buildFrenchChateauStation(82.5, -145.5, false);
+  buildBaNaTamQuanGate(-82.5, -145.5, true);
+  buildBaNaTamQuanGate(82.5, -145.5, false);
 
   // Item 009 (Area Expansion): Bà Nà Hills overhead cable-car steel truss pylon, haul cables & 2 suspended gondola cabins
   const pylonX = -112.0;
@@ -730,7 +729,7 @@ export function buildGoldenBridgeComplex(ctx: VietnamBuilderContext): THREE.Grou
   const wEndY = getGoldenBridgeCurveAtX(-75).y - 0.25;
   const eEndY = getGoldenBridgeCurveAtX(75).y - 0.25;
 
-  // 201–202: Bà Nà French Village cobblestone plaza terrace & tiered stone fountain (-102, -158)
+  // 201–206: Chùa Linh Ứng Tây Sơn Mountain Pagoda Complex (-102, -158) — 3-Tier Curved-Roof Bảo Tháp & Meditation Court
   const fvX = -102.0;
   const fvZ = -158.0;
   const fvY = Math.max(
@@ -743,46 +742,43 @@ export function buildGoldenBridgeComplex(ctx: VietnamBuilderContext): THREE.Grou
   w2CvAtlas.push(
     makeReliefBox(18.0, 10.0, 15.0, 'chateauAshlarStone', fvX, fvY - 4.8, fvZ),
     makeReliefBox(18.4, 0.28, 15.4, 'baNaMosaicPaver', fvX, fvY + 0.32, fvZ),
-    // Tiered octagonal fountain basin + central pedestal + upper bowl
-    makeReliefCyl(2.4, 2.6, 0.58, 6, 'chateauAshlarStone', fvX, fvY + 0.72, fvZ),
-    makeReliefCyl(0.45, 0.58, 1.35, 6, 'chateauAshlarStone', fvX, fvY + 1.45, fvZ),
-    makeReliefCyl(1.15, 0.45, 0.32, 6, 'chateauAshlarStone', fvX, fvY + 2.15, fvZ),
-    makeReliefCyl(0.18, 0.24, 0.65, 5, 'chateauAshlarStone', fvX, fvY + 2.55, fvZ)
+    // Carved stone lotus pond basin in front of temple steps
+    makeReliefCyl(2.2, 2.4, 0.52, 8, 'chateauAshlarStone', fvX, fvY + 0.68, fvZ + 2.2),
+    makeReliefCyl(0.45, 0.58, 0.95, 8, 'chateauAshlarStone', fvX, fvY + 1.15, fvZ + 2.2)
   );
-  // 203–204: St. Denis Church Gothic bell tower, corner buttresses, rose window medallion & lancets
-  const stX = fvX - 6.8;
-  const stZ = fvZ - 4.8;
+  // 3-Tier Curved-Roof Imperial Mountain Pagoda (*Bảo Tháp Linh Ứng*) replacing St. Denis Gothic Spire
+  const stX = fvX - 5.6;
+  const stZ = fvZ - 3.8;
   w2CvAtlas.push(
-    makeReliefBox(4.4, 11.5, 4.4, 'chateauAshlarStone', stX, fvY + 6.0, stZ),
-    makeReliefCyl(0.18, 2.85, 5.2, 5, 'slateMansardRoof', stX, fvY + 14.3, stZ),
-    // Corner buttresses & tall lancet window reveals
-    makeReliefBox(0.65, 9.2, 0.65, 'chateauAshlarStone', stX + 2.1, fvY + 4.8, stZ + 2.1),
-    makeReliefBox(0.65, 9.2, 0.65, 'chateauAshlarStone', stX + 2.1, fvY + 4.8, stZ - 2.1),
-    makeReliefBox(0.18, 3.2, 1.15, 'greenSteelPier', stX + 2.24, fvY + 4.2, stZ),
-    makeReliefCyl(0.78, 0.78, 0.22, 6, 'champagneGoldCladding', stX + 2.24, fvY + 8.4, stZ, 0, 0, Math.PI * 0.5)
+    makeReliefBox(5.6, 0.55, 5.6, 'chateauAshlarStone', stX, fvY + 0.68, stZ),
+    // Tier 1 timber-and-stone sanctuary + curved terracotta pagoda roof
+    makeReliefBox(4.4, 3.4, 4.4, 'merbauTimberDeck', stX, fvY + 2.65, stZ),
+    remapRelief(createVietnameseCurvedRoofGeometry(6.6, 6.6, 4.4, 4.4, 1.35, 0.38), 'slateMansardRoof').translate(stX, fvY + 4.35, stZ),
+    // Tier 2 sanctuary + curved pagoda roof
+    makeReliefBox(3.4, 2.8, 3.4, 'merbauTimberDeck', stX, fvY + 6.75, stZ),
+    remapRelief(createVietnameseCurvedRoofGeometry(5.2, 5.2, 3.2, 3.2, 1.25, 0.34), 'slateMansardRoof').translate(stX, fvY + 8.10, stZ),
+    // Tier 3 crown lantern + curved top roof
+    makeReliefBox(2.2, 2.1, 2.2, 'merbauTimberDeck', stX, fvY + 10.15, stZ),
+    remapRelief(createVietnameseCurvedRoofGeometry(3.8, 3.8, 0.6, 0.6, 1.35, 0.32), 'slateMansardRoof').translate(stX, fvY + 11.20, stZ)
   );
-  const stCross = new THREE.BoxGeometry(0.16, 1.45, 0.16);
-  stCross.translate(stX, fvY + 17.5, stZ);
-  const stCrossArm = new THREE.BoxGeometry(0.16, 0.16, 0.85);
-  stCrossArm.translate(stX, fvY + 17.8, stZ);
-  w2CvGold.push(stCross, stCrossArm);
+  // Gilded Buddhist Hồ Lô lotus-gourd finial (replaces Gothic cross!)
+  w2CvGold.push(
+    new THREE.CylinderGeometry(0.24, 0.34, 0.45, 8).translate(stX, fvY + 12.65, stZ),
+    new THREE.SphereGeometry(0.28, 8, 6).translate(stX, fvY + 13.05, stZ),
+    new THREE.ConeGeometry(0.18, 0.85, 6).translate(stX, fvY + 13.65, stZ)
+  );
 
-  // 205–206: Twin Haussmann French Village café facades, chimneys, striped awnings & bistro tables
-  for (const czOff of [-5.2, 5.2]) {
-    const cfX = fvX + 6.6;
+  // Twin Traditional Timber Temple Meditation Cloisters (*Hành Lang Chùa*) with curved Vietnamese roofs
+  for (const czOff of [-4.6, 4.6]) {
+    const cfX = fvX + 6.2;
     const cfZ = fvZ + czOff;
     w2CvAtlas.push(
-      makeReliefBox(4.2, 5.8, 5.4, 'chateauAshlarStone', cfX, fvY + 3.2, cfZ),
-      makeReliefBox(4.4, 1.85, 5.6, 'slateMansardRoof', cfX, fvY + 7.0, cfZ),
-      makeReliefBox(0.62, 1.25, 0.62, 'chateauAshlarStone', cfX, fvY + 8.4, cfZ + 1.4),
-      makeReliefBox(1.45, 0.16, 4.6, 'lobeliaVioletBloom', cfX - 2.65, fvY + 2.95, cfZ, 0, 0, 0.26),
-      // Bistro round table & chairs
-      makeReliefCyl(0.45, 0.45, 0.08, 6, 'merbauTimberDeck', cfX - 3.2, fvY + 1.12, cfZ),
-      makeReliefCyl(0.06, 0.08, 0.72, 5, 'greenSteelPier', cfX - 3.2, fvY + 0.74, cfZ)
+      makeReliefBox(4.4, 3.6, 5.6, 'merbauTimberDeck', cfX, fvY + 2.1, cfZ),
+      remapRelief(createVietnameseCurvedRoofGeometry(5.8, 7.0, 2.2, 3.6, 1.45, 0.32), 'slateMansardRoof').translate(cfX, fvY + 3.9, cfZ)
     );
   }
 
-  // 207: Debay Wine Cellar arched stone tunnel portal & wooden wine barrels (96, -158)
+  // 207: Mountain Stone Shrine Grotto (*Am Thờ Núi*, 96, -158)
   const dbX = 96.0;
   const dbZ = -158.0;
   const dbY = Math.max(
@@ -794,10 +790,8 @@ export function buildGoldenBridgeComplex(ctx: VietnamBuilderContext): THREE.Grou
   );
   w2CvAtlas.push(
     makeReliefBox(6.2, 5.2, 5.4, 'chateauAshlarStone', dbX, dbY - 2.6, dbZ),
-    makeReliefBox(5.6, 3.6, 4.8, 'chateauAshlarStone', dbX, dbY + 1.8, dbZ),
-    makeReliefBox(2.2, 2.5, 0.35, 'greenSteelPier', dbX, dbY + 1.25, dbZ + 2.35),
-    makeReliefCyl(0.36, 0.36, 0.92, 6, 'merbauTimberDeck', dbX - 2.1, dbY + 0.48, dbZ + 2.95, 0, 0, Math.PI * 0.5),
-    makeReliefCyl(0.36, 0.36, 0.92, 6, 'merbauTimberDeck', dbX + 2.1, dbY + 0.48, dbZ + 2.95, 0, 0, Math.PI * 0.5)
+    makeReliefBox(5.2, 3.0, 4.4, 'merbauTimberDeck', dbX, dbY + 1.5, dbZ),
+    remapRelief(createVietnameseCurvedRoofGeometry(6.8, 5.8, 2.4, 1.6, 1.35, 0.32), 'slateMansardRoof').translate(dbX, dbY + 3.0, dbZ)
   );
 
   // 208–209: Le Jardin d'Amour Love Garden arched stone pergola & central sundial (101, -145.5)
@@ -929,7 +923,7 @@ export function buildGoldenBridgeComplex(ctx: VietnamBuilderContext): THREE.Grou
   const w3CvGold: THREE.BufferGeometry[] = [];
   const w3CvLeaf: THREE.BufferGeometry[] = [];
 
-  // 401–408: Lâu Đài Mặt Trăng (Luna Castle) raised medieval fortress north-west of French Village (-124, -172)
+  // 401–408: Misty Limestone Karst Peak & Mountain Meditation Pavilion (*Đỉnh Núi Chúa — Bà Nà*) replacing Luna Castle (-124, -172)
   const lcX = -124.0;
   const lcZ = -172.0;
   const lcY = Math.max(
@@ -939,39 +933,27 @@ export function buildGoldenBridgeComplex(ctx: VietnamBuilderContext): THREE.Grou
     ctx.getHeight(lcX - 8.5, lcZ + 7.0),
     ctx.getHeight(lcX + 8.5, lcZ + 7.0)
   );
+  const peakRock = remapRelief(
+    createSculptedRockGeometry(9201, 9.5, 11.2, 8.6, 1),
+    'giantHandMossyStone'
+  );
+  peakRock.translate(lcX - 2.5, lcY + 4.8, lcZ - 2.2);
   w3CvAtlas.push(
-    // 401: Deep retaining foundation skirt (-3.8m) & mosaic terrace deck
-    makeReliefBox(17.4, 7.8, 14.4, 'chateauAshlarStone', lcX, lcY - 3.8, lcZ),
-    makeReliefBox(17.8, 0.28, 14.8, 'baNaMosaicPaver', lcX, lcY + 0.14, lcZ),
-    // 402: Central Gothic stone keep & battlement parapet
-    makeReliefBox(11.6, 7.6, 8.8, 'chateauAshlarStone', lcX, lcY + 3.9, lcZ - 1.2),
-    makeReliefBox(12.0, 0.72, 9.2, 'chateauAshlarStone', lcX, lcY + 7.95, lcZ - 1.2),
-    // 403–404: Twin cylindrical corner defensive turrets & flush conical slate spires
-    makeReliefCyl(1.48, 1.58, 10.6, 6, 'chateauAshlarStone', lcX - 5.6, lcY + 5.2, lcZ + 2.8),
-    makeReliefCyl(1.48, 1.58, 10.6, 6, 'chateauAshlarStone', lcX + 5.6, lcY + 5.2, lcZ + 2.8),
-    makeReliefCyl(0.14, 1.82, 4.4, 6, 'slateMansardRoof', lcX - 5.6, lcY + 12.6, lcZ + 2.8),
-    makeReliefCyl(0.14, 1.82, 4.4, 6, 'slateMansardRoof', lcX + 5.6, lcY + 12.6, lcZ + 2.8),
-    // 405: Central tall Gothic spire lantern tower
-    makeReliefBox(3.4, 4.6, 3.4, 'chateauAshlarStone', lcX, lcY + 10.3, lcZ - 1.2),
-    makeReliefCyl(0.16, 2.35, 5.0, 6, 'slateMansardRoof', lcX, lcY + 15.0, lcZ - 1.2),
-    // 406: Pointed Gothic arched entry portal & dark-steel portcullis recess
-    makeReliefBox(3.4, 4.4, 1.15, 'chateauAshlarStone', lcX, lcY + 2.3, lcZ + 3.4),
-    makeReliefBox(2.0, 3.2, 0.35, 'greenSteelPier', lcX, lcY + 1.7, lcZ + 3.92),
-    // 407: Flanking medieval stone buttress piers
-    makeReliefBox(0.85, 6.2, 1.15, 'chateauAshlarStone', lcX - 2.6, lcY + 3.2, lcZ + 3.4),
-    makeReliefBox(0.85, 6.2, 1.15, 'chateauAshlarStone', lcX + 2.6, lcY + 3.2, lcZ + 3.4),
-    // 408: Stepped stone approach stairs & side parapet cheeks
-    makeReliefBox(4.2, 0.45, 2.8, 'chateauAshlarStone', lcX, lcY + 0.22, lcZ + 5.8),
-    makeReliefBox(0.38, 1.05, 2.8, 'chateauAshlarStone', lcX - 2.1, lcY + 0.65, lcZ + 5.8),
-    makeReliefBox(0.38, 1.05, 2.8, 'chateauAshlarStone', lcX + 2.1, lcY + 0.65, lcZ + 5.8)
+    makeReliefBox(16.4, 7.8, 13.4, 'chateauAshlarStone', lcX, lcY - 3.8, lcZ),
+    makeReliefBox(16.8, 0.28, 13.8, 'baNaMosaicPaver', lcX, lcY + 0.14, lcZ),
+    peakRock,
+    // Grounded 4-column Vietnamese Mountain Meditation Gazebo (*Đình Vọng Mây*)
+    makeReliefCyl(0.16, 0.19, 3.6, 6, 'merbauTimberDeck', lcX + 2.4, lcY + 1.9, lcZ + 1.2),
+    makeReliefCyl(0.16, 0.19, 3.6, 6, 'merbauTimberDeck', lcX + 6.0, lcY + 1.9, lcZ + 1.2),
+    makeReliefCyl(0.16, 0.19, 3.6, 6, 'merbauTimberDeck', lcX + 2.4, lcY + 1.9, lcZ + 4.4),
+    makeReliefCyl(0.16, 0.19, 3.6, 6, 'merbauTimberDeck', lcX + 6.0, lcY + 1.9, lcZ + 4.4),
+    remapRelief(createVietnameseCurvedRoofGeometry(5.6, 5.2, 1.4, 1.2, 1.65, 0.38), 'slateMansardRoof').translate(lcX + 4.2, lcY + 3.65, lcZ + 2.8)
   );
   w3CvGold.push(
-    new THREE.ConeGeometry(0.22, 1.15, 5).translate(lcX, lcY + 17.95, lcZ - 1.2),
-    new THREE.ConeGeometry(0.16, 0.72, 5).translate(lcX - 5.6, lcY + 15.05, lcZ + 2.8),
-    new THREE.ConeGeometry(0.16, 0.72, 5).translate(lcX + 5.6, lcY + 15.05, lcZ + 2.8)
+    new THREE.ConeGeometry(0.18, 0.72, 5).translate(lcX + 4.2, lcY + 5.65, lcZ + 2.8)
   );
 
-  // 409–415: Quảng Trường Nhật Thực (Eclipse Square) conical Nón Lá glass-steel tower & classical stone colonnades (-102, -182)
+  // 409–415: Sân Thiền Nhật Quang (Zen Courtyard & Octagonal Stone Pagoda Bell-Tower at -102, -182)
   const esX = -102.0;
   const esZ = -182.0;
   const esY = Math.max(
@@ -982,29 +964,28 @@ export function buildGoldenBridgeComplex(ctx: VietnamBuilderContext): THREE.Grou
     ctx.getHeight(esX + 10.0, esZ + 8.0)
   );
   w3CvAtlas.push(
-    // 409: Broad mosaic plaza terrace & deep retaining foundation skirt
     makeReliefBox(20.4, 7.6, 16.4, 'chateauAshlarStone', esX, esY - 3.7, esZ),
     makeReliefBox(20.8, 0.26, 16.8, 'baNaMosaicPaver', esX, esY + 0.13, esZ),
-    // 410–411: Stepped circular dance-floor dais & conical Louvre/Nón Lá tower
-    makeReliefCyl(4.6, 4.9, 0.48, 6, 'chateauAshlarStone', esX, esY + 0.36, esZ),
-    makeReliefCyl(0.24, 3.85, 7.6, 6, 'greenSteelPier', esX, esY + 4.35, esZ),
-    // 414: Continuous classical stone entablature lintel beams crowning west & east colonnades
-    makeReliefBox(1.15, 0.65, 13.6, 'chateauAshlarStone', esX - 8.4, esY + 4.85, esZ),
-    makeReliefBox(1.15, 0.65, 13.6, 'chateauAshlarStone', esX + 8.4, esY + 4.85, esZ)
+    makeReliefCyl(4.2, 4.6, 0.48, 8, 'chateauAshlarStone', esX, esY + 0.36, esZ),
+    // Open timber-and-stone meditation bell pavilion with curved Vietnamese terracotta roof
+    makeReliefCyl(0.16, 0.19, 3.6, 6, 'merbauTimberDeck', esX - 2.0, esY + 2.2, esZ - 2.0),
+    makeReliefCyl(0.16, 0.19, 3.6, 6, 'merbauTimberDeck', esX + 2.0, esY + 2.2, esZ - 2.0),
+    makeReliefCyl(0.16, 0.19, 3.6, 6, 'merbauTimberDeck', esX - 2.0, esY + 2.2, esZ + 2.0),
+    makeReliefCyl(0.16, 0.19, 3.6, 6, 'merbauTimberDeck', esX + 2.0, esY + 2.2, esZ + 2.0),
+    remapRelief(createVietnameseCurvedRoofGeometry(6.2, 6.2, 1.4, 1.4, 1.75, 0.38), 'slateMansardRoof').translate(esX, esY + 4.0, esZ),
+    // Flanking covered timber cloister roofs & pillars
+    makeReliefBox(1.6, 0.55, 13.6, 'slateMansardRoof', esX - 8.4, esY + 4.45, esZ),
+    makeReliefBox(1.6, 0.55, 13.6, 'slateMansardRoof', esX + 8.4, esY + 4.45, esZ)
   );
-  // 412–413: West & East classical stone colonnade pillars (6 per wing, embedded -0.15m into plaza top & connecting to entablature)
   for (let cp = 0; cp < 6; cp++) {
     const czPos = esZ - 6.0 + cp * 2.4;
     w3CvAtlas.push(
-      makeReliefCyl(0.26, 0.30, 4.72, 6, 'chateauAshlarStone', esX - 8.4, esY + 2.38, czPos),
-      makeReliefCyl(0.26, 0.30, 4.72, 6, 'chateauAshlarStone', esX + 8.4, esY + 2.38, czPos)
+      makeReliefCyl(0.22, 0.26, 4.25, 6, 'merbauTimberDeck', esX - 8.4, esY + 2.18, czPos),
+      makeReliefCyl(0.22, 0.26, 4.25, 6, 'merbauTimberDeck', esX + 8.4, esY + 2.18, czPos)
     );
   }
-  // 415: Gilded celestial sun-and-moon medallion emblems & tower apex spire
   w3CvGold.push(
-    new THREE.ConeGeometry(0.28, 1.05, 5).translate(esX, esY + 8.55, esZ),
-    new THREE.CylinderGeometry(0.65, 0.65, 0.14, 6).rotateZ(Math.PI * 0.5).translate(esX - 7.78, esY + 4.85, esZ),
-    new THREE.CylinderGeometry(0.65, 0.65, 0.14, 6).rotateZ(Math.PI * 0.5).translate(esX + 7.78, esY + 4.85, esZ)
+    new THREE.ConeGeometry(0.22, 0.85, 5).translate(esX, esY + 6.10, esZ)
   );
 
   // 416–423: Chùa Linh Ứng Bà Nà sanctuary terrace, 27m-motif Shakyamuni Buddha on octagonal lotus base & Chánh Điện (122, -168)
@@ -1059,27 +1040,17 @@ export function buildGoldenBridgeComplex(ctx: VietnamBuilderContext): THREE.Grou
     w3CvLeaf.push(bp);
   }
 
-  // 424–440: French Village connector ramp, café umbrellas, fountain bollards, St. Denis side-aisle & lantern posts,
-  // Marseille belvedere urns, cable-car canopy struts, Cầu Vàng pier collars & ribs, map lecterns, Le Jardin arches, Debay barrel rack & alpine pines
+  // 424–440: Temple stone pathway, stone lanterns, mountain pine grove & bridge collars
   const rampMidY = Math.max(fvY, esY, ctx.getHeight(fvX, -170.0));
   w3CvAtlas.push(
-    // 424: French Village to Eclipse Square cobbled connector ramp with deep stone retaining foundation skirt
     makeReliefBox(6.2, 7.6, 9.0, 'chateauAshlarStone', fvX, rampMidY - 3.7, -170.0),
     makeReliefBox(6.4, 0.45, 9.2, 'baNaMosaicPaver', fvX, rampMidY + 0.15, -170.0),
-    // 425: French Village north-edge café umbrella stands & bistro tables
-    makeReliefCyl(0.05, 0.06, 2.55, 5, 'greenSteelPier', fvX - 2.4, fvY + 1.55, fvZ - 5.6),
-    makeReliefCyl(0.05, 0.06, 2.55, 5, 'greenSteelPier', fvX + 2.4, fvY + 1.55, fvZ - 5.6),
-    makeReliefCyl(0.18, 1.45, 0.55, 6, 'lobeliaVioletBloom', fvX - 2.4, fvY + 2.85, fvZ - 5.6),
-    makeReliefCyl(0.18, 1.45, 0.55, 6, 'lobeliaVioletBloom', fvX + 2.4, fvY + 2.85, fvZ - 5.6),
-    // 427–428: St. Denis Church flanking side-aisle buttresses, slate lean-to roof & portal steps
-    makeReliefBox(2.2, 4.6, 5.2, 'chateauAshlarStone', stX - 3.2, fvY + 2.4, stZ),
-    makeReliefBox(2.4, 0.65, 5.4, 'slateMansardRoof', stX - 3.2, fvY + 4.95, stZ),
-    makeReliefBox(1.85, 0.45, 2.8, 'chateauAshlarStone', stX + 2.9, fvY + 0.35, stZ),
-    // 430: Marseille cable-car arrival canopy steel support struts & overhead signage beam
-    makeReliefCyl(0.10, 0.12, 3.6, 5, 'greenSteelPier', -84.2, wEndY + 1.75, -148.5),
-    makeReliefCyl(0.10, 0.12, 3.6, 5, 'greenSteelPier', -84.2, wEndY + 1.75, -142.5),
+    // Mountain shrine steps & tea pergola
+    makeReliefBox(1.85, 0.45, 2.8, 'chateauAshlarStone', stX + 3.2, fvY + 0.35, stZ),
+    makeReliefCyl(0.10, 0.12, 3.6, 5, 'merbauTimberDeck', -84.2, wEndY + 1.75, -148.5),
+    makeReliefCyl(0.10, 0.12, 3.6, 5, 'merbauTimberDeck', -84.2, wEndY + 1.75, -142.5),
     makeReliefBox(0.35, 0.42, 6.6, 'champagneGoldCladding', -84.2, wEndY + 3.55, -145.5),
-    // 436–437: Debay Wine Cellar 4-post timber barrel-rack awning & stacked oak casks (deep retaining foundation skirt on slope!)
+    // Mountain grotto shrine wooden altar table & retaining curb
     makeReliefBox(4.0, 5.6, 2.8, 'chateauAshlarStone', dbX + 4.8, dbY - 2.8, dbZ + 1.2),
     makeReliefBox(4.1, 0.22, 2.9, 'baNaMosaicPaver', dbX + 4.8, dbY + 0.11, dbZ + 1.2),
     makeReliefBox(3.8, 0.18, 2.6, 'merbauTimberDeck', dbX + 4.8, dbY + 2.55, dbZ + 1.2),
@@ -1087,28 +1058,19 @@ export function buildGoldenBridgeComplex(ctx: VietnamBuilderContext): THREE.Grou
     makeReliefCyl(0.08, 0.10, 2.75, 5, 'merbauTimberDeck', dbX + 6.5, dbY + 1.28, dbZ + 0.1),
     makeReliefCyl(0.08, 0.10, 2.75, 5, 'merbauTimberDeck', dbX + 3.1, dbY + 1.28, dbZ + 2.3),
     makeReliefCyl(0.08, 0.10, 2.75, 5, 'merbauTimberDeck', dbX + 6.5, dbY + 1.28, dbZ + 2.3),
-    makeReliefCyl(0.38, 0.38, 1.05, 6, 'merbauTimberDeck', dbX + 4.8, dbY + 0.55, dbZ + 1.2, 0, 0, Math.PI * 0.5),
-    makeReliefCyl(0.38, 0.38, 1.05, 6, 'merbauTimberDeck', dbX + 4.8, dbY + 1.22, dbZ + 1.2, 0, 0, Math.PI * 0.5),
-    // 438: Eastern Bà Nà pine-slope stone retaining curb wall
     makeReliefBox(0.55, 0.85, 10.5, 'chateauAshlarStone', 114.6, ctx.getHeight(114.6, -138.0) + 0.35, -138.0)
   );
-  // 426: Fountain corner lion-spout bollards & 428 St. Denis twin entry lantern posts
   for (const s of [-1, 1]) {
     w3CvAtlas.push(
       makeReliefCyl(0.16, 0.22, 0.92, 5, 'chateauAshlarStone', fvX + s * 3.1, fvY + 0.72, fvZ + s * 3.1),
-      makeReliefCyl(0.06, 0.08, 2.45, 5, 'greenSteelPier', stX + 3.4, fvY + 1.35, stZ + s * 1.6),
-      // 429: Marseille south belvedere stone parapet urns
+      makeReliefCyl(0.12, 0.16, 1.85, 5, 'chateauAshlarStone', stX + 3.6, fvY + 1.05, stZ + s * 2.0),
       makeReliefCyl(0.28, 0.20, 0.58, 6, 'chateauAshlarStone', -81.2 + s * 2.4, wEndY + 1.25, -135.4),
-      // 435: Le Jardin d'Amour stone garden benches beside pergola
       makeReliefBox(1.85, 0.46, 0.52, 'chateauAshlarStone', ljX + s * 5.2, ljY + 0.32, ljZ),
-      // 440: Vintage French double-arm plaza lamp-posts on Eclipse Square
-      makeReliefCyl(0.08, 0.11, 3.85, 5, 'greenSteelPier', esX + s * 5.8, esY + 2.0, esZ + 5.8)
+      makeReliefCyl(0.14, 0.18, 2.25, 5, 'chateauAshlarStone', esX + s * 5.8, esY + 1.25, esZ + 5.8)
     );
     w3CvGold.push(
-      new THREE.BoxGeometry(0.26, 0.34, 0.26).translate(stX + 3.4, fvY + 2.72, stZ + s * 1.6),
-      new THREE.BoxGeometry(0.95, 0.10, 0.10).translate(esX + s * 5.8, esY + 3.85, esZ + 5.8),
-      new THREE.BoxGeometry(0.26, 0.32, 0.26).translate(esX + s * 5.8 - 0.42, esY + 4.05, esZ + 5.8),
-      new THREE.BoxGeometry(0.26, 0.32, 0.26).translate(esX + s * 5.8 + 0.42, esY + 4.05, esZ + 5.8)
+      new THREE.BoxGeometry(0.26, 0.34, 0.26).translate(stX + 3.6, fvY + 2.15, stZ + s * 2.0),
+      new THREE.BoxGeometry(0.28, 0.34, 0.28).translate(esX + s * 5.8, esY + 2.55, esZ + 5.8)
     );
   }
   // 431–432: Cầu Vàng central pier granite rockery collars & champagne-gold under-deck structural rib brackets
@@ -1156,7 +1118,7 @@ export function buildGoldenBridgeComplex(ctx: VietnamBuilderContext): THREE.Grou
   const w4CvGold: THREE.BufferGeometry[] = [];
   const w4CvLeaf: THREE.BufferGeometry[] = [];
 
-  // 801–807: Quảng Trường Bia Thủ Công (Bà Nà Brew Plaza) west of French Village (-124, -152)
+  // 801–807: Quán Trà Thiền Bà Nà (Vietnamese Mountain Tea Pavilion & Bonsai Court at -124, -152)
   const bpX = -124.0;
   const bpZ = -152.0;
   const bpY = Math.max(
@@ -1169,23 +1131,20 @@ export function buildGoldenBridgeComplex(ctx: VietnamBuilderContext): THREE.Grou
   w4CvAtlas.push(
     makeReliefBox(13.2, 7.6, 11.2, 'chateauAshlarStone', bpX, bpY - 3.7, bpZ),
     makeReliefBox(13.6, 0.26, 11.6, 'baNaMosaicPaver', bpX, bpY + 0.13, bpZ),
-    // 802: Alpine Beer Hall facade & flush pitched slate roof
-    makeReliefBox(6.8, 4.4, 4.6, 'chateauAshlarStone', bpX - 2.6, bpY + 2.35, bpZ - 2.4),
-    makeReliefBox(7.4, 1.55, 5.2, 'slateMansardRoof', bpX - 2.6, bpY + 5.30, bpZ - 2.4),
-    // 805: 4-post timber sun-pergola shading tasting courtyard
+    // Traditional timber tea pavilion with curved Vietnamese terracotta roof
+    makeReliefBox(6.2, 3.4, 4.4, 'merbauTimberDeck', bpX - 2.6, bpY + 1.85, bpZ - 2.4),
+    remapRelief(createVietnameseCurvedRoofGeometry(7.6, 5.8, 2.8, 1.4, 1.45, 0.32), 'slateMansardRoof').translate(bpX - 2.6, bpY + 3.55, bpZ - 2.4),
+    // 4-post timber sun-pergola shading tea courtyard
     makeReliefBox(4.4, 0.18, 3.6, 'merbauTimberDeck', bpX + 3.2, bpY + 2.95, bpZ + 1.8),
     makeReliefCyl(0.09, 0.11, 3.05, 5, 'merbauTimberDeck', bpX + 1.2, bpY + 1.45, bpZ + 0.2),
     makeReliefCyl(0.09, 0.11, 3.05, 5, 'merbauTimberDeck', bpX + 5.2, bpY + 1.45, bpZ + 0.2),
     makeReliefCyl(0.09, 0.11, 3.05, 5, 'merbauTimberDeck', bpX + 1.2, bpY + 1.45, bpZ + 3.4),
     makeReliefCyl(0.09, 0.11, 3.05, 5, 'merbauTimberDeck', bpX + 5.2, bpY + 1.45, bpZ + 3.4),
-    // 807: Stepped stone staircase descending toward Marseille Station plaza
     makeReliefBox(3.2, 0.45, 2.4, 'chateauAshlarStone', bpX + 7.2, bpY - 0.15, bpZ + 1.8)
   );
-  // 803–804, 806: Copper-gold brewing kettle towers, oak-barrel high-top tables & wrought-iron sign gantry
   for (const s of [-1, 1]) {
     w4CvGold.push(
-      new THREE.CylinderGeometry(0.68, 0.72, 2.4, 6).translate(bpX - 2.6 + s * 4.2, bpY + 1.45, bpZ - 2.4),
-      new THREE.ConeGeometry(0.70, 0.85, 6).translate(bpX - 2.6 + s * 4.2, bpY + 3.05, bpZ - 2.4),
+      new THREE.CylinderGeometry(0.32, 0.42, 0.85, 6).translate(bpX - 2.6 + s * 4.0, bpY + 0.65, bpZ - 2.4),
       new THREE.CylinderGeometry(0.06, 0.08, 3.1, 5).translate(bpX + 5.8, bpY + 1.65, bpZ + 1.8 + s * 1.6)
     );
     w4CvAtlas.push(
@@ -1260,12 +1219,11 @@ export function buildGoldenBridgeComplex(ctx: VietnamBuilderContext): THREE.Grou
   // 818–840: Luna Castle curtain wall & obelisk, Eclipse Square balustrade/benches/compass, Chùa Linh Ứng Bell & Drum Pavilions,
   // French Village arcade & Morris kiosk, Debay tasting bar, Marseille tension pylon, Cầu Vàng markers, Mosaic viewing deck & outer pines
   w4CvAtlas.push(
-    // 818–819: Luna Castle western curtain-wall & sentry turret + courtyard obelisk
-    makeReliefBox(1.15, 5.2, 8.6, 'chateauAshlarStone', lcX - 8.2, lcY + 2.6, lcZ),
-    makeReliefCyl(1.15, 1.25, 6.8, 6, 'chateauAshlarStone', lcX - 8.2, lcY + 3.4, lcZ + 4.4),
-    makeReliefCyl(0.12, 1.38, 2.8, 6, 'slateMansardRoof', lcX - 8.2, lcY + 8.15, lcZ + 4.4),
+    // 818–819: Mountain karst shrine stone lantern & stone boundary wall
+    makeReliefBox(1.15, 2.6, 8.6, 'chateauAshlarStone', lcX - 8.2, lcY + 1.3, lcZ),
+    makeReliefCyl(0.45, 0.55, 2.2, 6, 'chateauAshlarStone', lcX - 8.2, lcY + 1.1, lcZ + 4.4),
     makeReliefCyl(0.28, 0.45, 3.2, 4, 'chateauAshlarStone', lcX, lcY + 1.75, lcZ + 5.2, Math.PI * 0.25),
-    // 821–822: Eclipse Square north stone balustrade & amphitheater benches
+    // 821–822: Zen courtyard north stone balustrade & benches
     makeReliefBox(16.0, 0.92, 0.36, 'chateauAshlarStone', esX, esY + 0.62, esZ - 7.8),
     makeReliefBox(5.2, 0.48, 0.58, 'chateauAshlarStone', esX - 4.2, esY + 0.42, esZ - 5.2),
     makeReliefBox(5.2, 0.48, 0.58, 'chateauAshlarStone', esX + 4.2, esY + 0.42, esZ - 5.2),
@@ -1276,19 +1234,17 @@ export function buildGoldenBridgeComplex(ctx: VietnamBuilderContext): THREE.Grou
     makeReliefCyl(0.14, 2.55, 1.45, 4, 'slateMansardRoof', luX - 7.2, luY + 4.15, luZ + 5.2, Math.PI * 0.25),
     // 827: Chùa Linh Ứng stone Bình Phong meditation screen
     makeReliefBox(3.6, 2.1, 0.42, 'chateauAshlarStone', luX, luY + 1.20, luZ + 7.4),
-    // 829–830: French Village south arcade colonnade & Parisian Colonne Morris kiosk
-    makeReliefBox(11.0, 0.48, 1.85, 'chateauAshlarStone', fvX, fvY + 3.85, fvZ + 6.4),
-    makeReliefCyl(0.62, 0.66, 3.1, 6, 'greenSteelPier', fvX - 5.8, fvY + 1.85, fvZ + 4.6),
-    makeReliefCyl(0.14, 0.82, 0.72, 6, 'slateMansardRoof', fvX - 5.8, fvY + 3.72, fvZ + 4.6),
-    // 832–833: Debay Wine Cellar stone tasting counter & vineyard trellis arch
+    // 829–830: Temple south timber cloister roof & stone lantern column
+    makeReliefBox(11.0, 0.48, 1.85, 'slateMansardRoof', fvX, fvY + 3.85, fvZ + 6.4),
+    makeReliefCyl(0.45, 0.52, 2.6, 6, 'chateauAshlarStone', fvX - 5.8, fvY + 1.65, fvZ + 4.6),
+    makeReliefCyl(0.14, 0.72, 0.62, 6, 'slateMansardRoof', fvX - 5.8, fvY + 3.22, fvZ + 4.6),
+    // 832–833: Mountain shrine stone incense counter & timber trellis arch
     makeReliefBox(2.4, 0.95, 0.72, 'chateauAshlarStone', dbX, dbY + 0.55, dbZ + 3.8),
-    makeReliefCyl(0.07, 0.08, 2.85, 5, 'greenSteelPier', dbX + 2.6, dbY + 1.42, dbZ + 3.2),
-    makeReliefCyl(0.07, 0.08, 2.85, 5, 'greenSteelPier', dbX + 7.0, dbY + 1.42, dbZ + 3.2),
-    makeReliefBox(4.6, 0.16, 0.18, 'greenSteelPier', dbX + 4.8, dbY + 2.85, dbZ + 3.2),
-    // 834–835: Marseille secondary tension pylon & arrival bench
+    makeReliefCyl(0.07, 0.08, 2.85, 5, 'merbauTimberDeck', dbX + 2.6, dbY + 1.42, dbZ + 3.2),
+    makeReliefCyl(0.07, 0.08, 2.85, 5, 'merbauTimberDeck', dbX + 7.0, dbY + 1.42, dbZ + 3.2),
+    makeReliefBox(4.6, 0.16, 0.18, 'merbauTimberDeck', dbX + 4.8, dbY + 2.85, dbZ + 3.2),
     makeReliefBox(1.85, 10.5, 1.85, 'greenSteelPier', pylonX, pylonBaseY + 5.2, pylonZ + 6.5),
     makeReliefBox(1.85, 0.48, 0.58, 'merbauTimberDeck', -78.2, wEndY + 0.42, -148.0),
-    // 838: Vườn Hoa Mosaic lower terrace curved viewing deck
     makeReliefBox(7.2, 0.32, 3.6, 'merbauTimberDeck', 0.0, ctx.getHeight(0, -131.0) + 0.35, -131.0)
   );
   // 824–826 grounded corner posts + suspended bell/drum
@@ -1341,7 +1297,7 @@ export function buildGoldenBridgeComplex(ctx: VietnamBuilderContext): THREE.Grou
   const w5CvGold: THREE.BufferGeometry[] = [];
   const w5CvLeaf: THREE.BufferGeometry[] = [];
 
-  // 1201–1208: Quảng Trường Đài Phun Nước Làng Pháp (French Village Fountain Square & Stone Arcade at -104, -158)
+  // 1201–1208: Chùa Linh Ứng Tây Sơn Courtyard & Timber Cloister (-104, -158)
   const fsX = -104.0;
   const fsZ = -158.0;
   const fsY = Math.max(
@@ -1354,19 +1310,16 @@ export function buildGoldenBridgeComplex(ctx: VietnamBuilderContext): THREE.Grou
   w5CvAtlas.push(
     makeReliefBox(11.4, 7.2, 9.4, 'chateauAshlarStone', fsX, fsY - 3.5, fsZ),
     makeReliefBox(11.8, 0.24, 9.8, 'baNaMosaicPaver', fsX, fsY + 0.12, fsZ),
-    // 1202: Tiered octagonal limestone fountain basin
-    makeReliefCyl(2.1, 2.35, 0.65, 6, 'chateauAshlarStone', fsX, fsY + 0.45, fsZ + 0.6),
-    makeReliefCyl(0.52, 0.72, 1.35, 6, 'chateauAshlarStone', fsX, fsY + 1.25, fsZ + 0.6),
-    // 1205–1206: North stone arcade portico (4 grounded columns embedded -0.15m + flush slate roof)
-    makeReliefBox(8.6, 0.42, 2.2, 'chateauAshlarStone', fsX, fsY + 3.45, fsZ - 3.4),
-    makeReliefBox(9.0, 0.95, 2.6, 'slateMansardRoof', fsX, fsY + 4.10, fsZ - 3.4),
-    // 1207–1208: Twin Parisian café tables & vintage four-faced street clock pillar
+    makeReliefCyl(2.1, 2.35, 0.65, 8, 'chateauAshlarStone', fsX, fsY + 0.45, fsZ + 0.6),
+    makeReliefCyl(0.52, 0.72, 1.35, 8, 'chateauAshlarStone', fsX, fsY + 1.25, fsZ + 0.6),
+    makeReliefBox(8.6, 0.42, 2.2, 'merbauTimberDeck', fsX, fsY + 3.45, fsZ - 3.4),
+    remapRelief(createVietnameseCurvedRoofGeometry(9.6, 3.2, 5.4, 0.6, 1.25, 0.26), 'slateMansardRoof').translate(fsX, fsY + 3.66, fsZ - 3.4),
     makeReliefCyl(0.45, 0.45, 0.85, 6, 'merbauTimberDeck', fsX - 3.8, fsY + 0.55, fsZ + 3.2),
     makeReliefCyl(0.45, 0.45, 0.85, 6, 'merbauTimberDeck', fsX + 3.8, fsY + 0.55, fsZ + 3.2),
-    makeReliefCyl(0.14, 0.22, 3.3, 6, 'greenSteelPier', fsX + 4.8, fsY + 1.75, fsZ - 0.6)
+    makeReliefCyl(0.14, 0.22, 2.4, 6, 'chateauAshlarStone', fsX + 4.8, fsY + 1.30, fsZ - 0.6)
   );
   for (let fc = -1.5; fc <= 1.5; fc += 1.0) {
-    w5CvAtlas.push(makeReliefCyl(0.16, 0.20, 3.45, 6, 'chateauAshlarStone', fsX + fc * 2.4, fsY + 1.70, fsZ - 3.4));
+    w5CvAtlas.push(makeReliefCyl(0.14, 0.18, 3.45, 6, 'merbauTimberDeck', fsX + fc * 2.4, fsY + 1.70, fsZ - 3.4));
   }
   // 1204: 4 limestone promenade benches ringing fountain
   for (const s of [-1, 1]) {
@@ -1447,24 +1400,16 @@ export function buildGoldenBridgeComplex(ctx: VietnamBuilderContext): THREE.Grou
     }
   }
 
-  // 1223–1240: Luna Castle east bastion turret & banners, Eclipse Square podium & solar bollards,
-  // Cầu Vàng welcome plinths & wind-vanes, Marseille clock gable, Debay cask pyramid, Chùa Linh Ứng incense canopy & outer pines
+  // 1223–1240: Mountain karst shrine, zen podium, Cầu Vàng welcome plinths & Chùa Linh Ứng details
   w5CvAtlas.push(
-    // 1223–1224: Luna Castle eastern bastion turret & flush conical slate spire
-    makeReliefCyl(1.25, 1.38, 7.2, 6, 'chateauAshlarStone', lcX + 8.5, lcY + 2.8, lcZ + 4.5),
-    makeReliefCyl(0.14, 1.52, 2.8, 6, 'slateMansardRoof', lcX + 8.5, lcY + 7.75, lcZ + 4.5),
-    // 1226–1227, 1229–1230: Luna approach curbs, Eclipse podium & directional signpost
+    makeReliefCyl(0.65, 0.85, 2.8, 6, 'chateauAshlarStone', lcX + 8.5, lcY + 1.4, lcZ + 4.5),
     makeReliefBox(0.45, 0.85, 4.2, 'chateauAshlarStone', lcX - 3.6, lcY + 0.55, lcZ + 7.2),
     makeReliefBox(0.45, 0.85, 4.2, 'chateauAshlarStone', lcX + 3.6, lcY + 0.55, lcZ + 7.2),
     makeReliefBox(5.2, 0.42, 3.6, 'merbauTimberDeck', esX + 6.8, esY + 0.32, esZ + 5.8),
     makeReliefCyl(0.10, 0.12, 2.6, 5, 'chateauAshlarStone', esX - 6.8, esY + 1.42, esZ + 5.8),
-    // 1231, 1233–1235: Cầu Vàng welcome plinths, Marseille clock pediment & info counter, Debay wine-cask pyramid
     makeReliefBox(1.15, 1.35, 0.52, 'chateauAshlarStone', -72.0, wEndY + 0.72, -142.5),
     makeReliefBox(1.15, 1.35, 0.52, 'chateauAshlarStone', 72.0, ctx.getHeight(72.0, -142.5) + 0.72, -142.5),
     makeReliefBox(2.4, 0.95, 0.85, 'merbauTimberDeck', -76.5, wEndY + 0.58, -145.5),
-    makeReliefCyl(0.36, 0.36, 0.82, 6, 'merbauTimberDeck', dbX - 2.6, dbY + 0.52, dbZ + 3.8, 0, 0, Math.PI * 0.5),
-    makeReliefCyl(0.36, 0.36, 0.82, 6, 'merbauTimberDeck', dbX - 2.6, dbY + 1.18, dbZ + 3.8, 0, 0, Math.PI * 0.5),
-    // 1237 & 1239: Chùa Linh Ứng 4-post incense-burner canopy & twin lotus stair pedestals
     makeReliefBox(2.8, 0.22, 2.8, 'slateMansardRoof', luX, luY + 3.10, luZ + 3.4),
     makeReliefCyl(0.12, 2.1, 1.15, 4, 'slateMansardRoof', luX, luY + 3.72, luZ + 3.4, Math.PI * 0.25),
     makeReliefBox(0.75, 0.85, 0.75, 'chateauAshlarStone', luX - 2.6, luY + 0.52, luZ + 9.2),
@@ -1476,7 +1421,6 @@ export function buildGoldenBridgeComplex(ctx: VietnamBuilderContext): THREE.Grou
     }
   }
   w5CvGold.push(
-    new THREE.ConeGeometry(0.18, 0.65, 5).translate(lcX + 8.5, lcY + 9.45, lcZ + 4.5),
     new THREE.CylinderGeometry(0.05, 0.06, 3.6, 5).translate(lcX - 3.6, lcY + 2.4, lcZ + 5.6),
     new THREE.CylinderGeometry(0.05, 0.06, 3.6, 5).translate(lcX + 3.6, lcY + 2.4, lcZ + 5.6),
     new THREE.CylinderGeometry(0.45, 0.36, 0.85, 6).translate(luX, luY + 0.58, luZ + 3.4),

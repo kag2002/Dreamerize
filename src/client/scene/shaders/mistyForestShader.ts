@@ -440,8 +440,8 @@ export function createWeatheredCedarPbrTextures(options: {
 }
 
 /**
- * Generates a seamless 512x512 organic weathered mountain granite / river-boulder PBR texture set
- * (natural mineral grain, hairline rock fractures, subtle lichen/moss flecks — zero rectangular masonry grid).
+ * Generates a seamless 512x512 crisp fractured mountain granite / river-boulder PBR texture set
+ * (angular mineral grain, dark diaclase cleavage fractures, quartz/biotite flecks, zero wavy horizontal stripes).
  */
 export function createRiverGranitePbrTextures(options: {
   size?: number;
@@ -460,7 +460,7 @@ export function createRiverGranitePbrTextures(options: {
   const seed = options.seed ?? 8123;
   const repeatX = options.repeatX ?? 4;
   const repeatY = options.repeatY ?? 4;
-  const normalStrength = options.normalStrength ?? 3.1;
+  const normalStrength = options.normalStrength ?? 4.2;
   const anisotropy = getSafeAnisotropy(options.renderer);
 
   const albedo = new Uint8Array(size * size * 4);
@@ -472,31 +472,37 @@ export function createRiverGranitePbrTextures(options: {
     const v = y / size;
     for (let x = 0; x < size; x++) {
       const u = x / size;
-      const macro = tileFbm(u, v, 6, 4, seed + 11);
-      const strata = tileFbm(u * 0.8 + macro * 0.06, v * 1.4, 12, 3, seed + 73);
-      const speck = tileFbm(u, v, 36, 3, seed + 193);
-      const micro = tileNoise(u, v, 96, seed + 317);
+      const warpU = (tileFbm(u, v, 5, 3, seed + 11) - 0.5) * 0.14;
+      const warpV = (tileFbm(u + 0.41, v + 0.23, 5, 3, seed + 47) - 0.5) * 0.14;
 
-      // Crisp hairline rock fractures
-      const fRaw = tileFbm(u + macro * 0.05, v - macro * 0.05, 10, 3, seed + 421);
-      const crack = Math.max(0, 1.0 - Math.abs(fRaw * 2.0 - 1.0) * 8.5);
+      const macro = tileFbm(u + warpU * 0.4, v + warpV * 0.4, 6, 4, seed + 19);
+      const midCrag = tileFbm(u * 1.3 + warpU, v * 1.3 - warpV, 10, 3, seed + 101);
+      const ridgeA = 1.0 - Math.abs(tileFbm(u + warpU, v + warpV, 8, 3, seed + 211) * 2.0 - 1.0);
+      const ridgeB = 1.0 - Math.abs(tileFbm(u + 0.5 - warpV, v + 0.3 + warpU, 14, 3, seed + 313) * 2.0 - 1.0);
+      const speck = tileFbm(u, v, 44, 3, seed + 193);
+      const crystal = tileNoise(u, v, 128, seed + 317);
 
-      const h = clamp01(0.36 + macro * 0.28 + strata * 0.18 + (speck - 0.5) * 0.18 + (micro - 0.5) * 0.08 - crack * 0.30);
+      // Organic irregular granite diaclase fractures (no uniform polygon cell grid!)
+      const crack = clamp01(Math.pow(ridgeA, 6.0) * 0.85 + Math.pow(ridgeB, 7.0) * 0.55);
+      const cleavage = ridgeA * ridgeA * 0.35 + midCrag * 0.35;
 
-      // Natural mountain granite: cool grey + quartz/feldspar crystals + dark biotite speckles
-      const quartz = speck > 0.60 ? (speck - 0.60) * 1.65 : 0;
-      const biotite = speck < 0.36 ? (0.36 - speck) * 1.65 : 0;
-      const tone = 0.74 + strata * 0.32 + (micro - 0.5) * 0.22 - crack * 0.42;
+      const h = clamp01(
+        0.38 +
+          macro * 0.24 +
+          cleavage * 0.22 +
+          (speck - 0.5) * 0.18 +
+          (crystal - 0.5) * 0.10 -
+          crack * 0.46
+      );
 
-      let r = 132 * tone + quartz * 56 - biotite * 52;
-      let g = 134 * tone + quartz * 54 - biotite * 50;
-      let b = 128 * tone + quartz * 46 - biotite * 46;
+      // Authentic weathered alpine granite: dark charcoal crevices, cool slate-grey faces, quartz/biotite speckle
+      const quartz = crystal > 0.74 ? (crystal - 0.74) * 2.2 : 0;
+      const biotite = crystal < 0.24 ? (0.24 - crystal) * 2.0 : 0;
+      const tone = 0.70 + macro * 0.26 + (midCrag - 0.5) * 0.18 + (speck - 0.5) * 0.20 - crack * 0.52;
 
-      // Subtle high-frequency moss/lichen flecks in cracks
-      const lichen = clamp01((tileFbm(u, v, 14, 3, seed + 613) - 0.58) * 2.8) * (0.35 + 0.65 * crack);
-      r = r * (1 - lichen * 0.48) + 72 * lichen * 0.48;
-      g = g * (1 - lichen * 0.48) + 94 * lichen * 0.48;
-      b = b * (1 - lichen * 0.48) + 50 * lichen * 0.48;
+      const r = clamp01((94 * tone + quartz * 42 - biotite * 34) / 255) * 255;
+      const g = clamp01((96 * tone + quartz * 41 - biotite * 33) / 255) * 255;
+      const b = clamp01((93 * tone + quartz * 38 - biotite * 30) / 255) * 255;
 
       const pIdx = y * size + x;
       const cIdx = pIdx * 4;
@@ -506,13 +512,13 @@ export function createRiverGranitePbrTextures(options: {
       albedo[cIdx + 3] = 255;
 
       height[pIdx] = h;
-      const rVal = clampByte(clamp01(0.68 + crack * 0.24 + (1.0 - speck) * 0.14) * 255);
+      const rVal = clampByte(clamp01(0.66 + crack * 0.26 + (1.0 - speck) * 0.16 - quartz * 0.14) * 255);
       roughData[cIdx] = rVal;
       roughData[cIdx + 1] = rVal;
       roughData[cIdx + 2] = rVal;
       roughData[cIdx + 3] = 255;
 
-      const aVal = clampByte(clamp01(0.45 + 0.55 * (1.0 - crack) * (0.7 + 0.3 * macro)) * 255);
+      const aVal = clampByte(clamp01((0.36 + 0.64 * (1.0 - crack * 0.85)) * (0.76 + 0.24 * macro)) * 255);
       aoData[cIdx] = aVal;
       aoData[cIdx + 1] = aVal;
       aoData[cIdx + 2] = aVal;
@@ -594,9 +600,9 @@ export function getMistyTrailCenterX(z: number): number {
 }
 
 /**
- * Generates a crisp 512x512 alpha-tested dense botanical conifer needle-cluster bough texture
- * with branching woody twigs, dense overlapping short spruce/cedar needles (zero palm-frond splay),
- * dark interior shadow core -> sunlit outer needle tips, and RGB alpha color-bleeding.
+ * Generates a crisp 512x512 alpha-cutout wispy botanical conifer needle-spray bough texture
+ * with slender woody branchlets, fine individual 1.5px spruce/cedar needles with natural sky-gap
+ * negative space (zero opaque spade polygons), dark interior core -> sunlit outer needle tips.
  */
 export function createConiferBoughAtlasTexture(
   renderer?: THREE.WebGLRenderer,
@@ -612,8 +618,8 @@ export function createConiferBoughAtlasTexture(
         const u = x / s - 0.5;
         const v = y / s;
         const width = Math.sin(Math.pow(v, 0.72) * Math.PI) * 0.44;
-        const notch = 0.85 + 0.15 * Math.sin(v * 24.0);
-        const inside = Math.abs(u) < width * notch && v > 0.04 && v < 0.96;
+        const needleGap = Math.sin(u * 48.0 + v * 16.0) * 0.5 + 0.5;
+        const inside = Math.abs(u) < width * (0.65 + 0.35 * needleGap) && v > 0.04 && v < 0.96 && needleGap > 0.28;
         const idx = (y * s + x) * 4;
         const tipT = clamp01(1.0 - v);
         data[idx] = clampByte(20 + tipT * 42);
@@ -644,7 +650,7 @@ export function createConiferBoughAtlasTexture(
     return seed / 4294967296;
   };
 
-  // Draw dense, overlapping conifer needle cluster along a branching woody twig
+  // Draw fine individual conifer needles radiating along slender woody twigs (leaving airy negative space)
   const drawNeedleShoot = (
     x0: number,
     y0: number,
@@ -659,38 +665,38 @@ export function createConiferBoughAtlasTexture(
     const dy = y1 - y0;
     const baseAngle = Math.atan2(dy, dx);
 
-    // Subtle dark woody twig spine
+    // Slender woody twig spine
     ctx.beginPath();
     ctx.moveTo(x0, y0);
     ctx.lineTo(x1, y1);
-    ctx.lineWidth = Math.max(1.4, size * 0.0068);
+    ctx.lineWidth = Math.max(1.1, size * 0.0044);
     ctx.lineCap = 'round';
-    ctx.strokeStyle = '#2d1c12';
+    ctx.strokeStyle = '#332014';
     ctx.stroke();
 
     for (let i = 0; i < needleCount; i++) {
       const t = i / Math.max(1, needleCount - 1);
-      const sx = x0 + dx * t;
-      const sy = y0 + dy * t;
-      // Full natural spruce/fir needle spray sweeping outward & slightly forward
+      const sx = x0 + dx * t + (rand() - 0.5) * size * 0.006;
+      const sy = y0 + dy * t + (rand() - 0.5) * size * 0.006;
       const side = i % 2 === 0 ? 1 : -1;
-      const splay = (0.20 + rand() * 0.56) * side;
-      const ang = baseAngle + splay + (rand() - 0.5) * 0.18;
-      const taper = 0.68 + 0.42 * Math.sin(t * Math.PI * 0.85 + 0.18);
-      const len = needleLen * taper * (0.78 + rand() * 0.54);
+      // Forward-swept Douglas fir / cedar needle spray angles
+      const splay = (0.24 + rand() * 0.54) * side;
+      const ang = baseAngle + splay + (rand() - 0.5) * 0.16;
+      const taper = 0.62 + 0.46 * Math.sin(t * Math.PI * 0.86 + 0.16);
+      const len = needleLen * taper * (0.72 + rand() * 0.56);
 
       const ex = sx + Math.cos(ang) * len;
       const ey = sy + Math.sin(ang) * len;
-      const mx = sx + Math.cos(ang) * len * 0.54;
-      const my = sy + Math.sin(ang) * len * 0.54 - len * 0.03;
+      const mx = sx + Math.cos(ang) * len * 0.55;
+      const my = sy + Math.sin(ang) * len * 0.55 - len * 0.035;
 
-      const outerT = clamp01(t * 0.66 + (1.0 - Math.abs(splay) * 0.28) * 0.34);
-      const rBase = clampByte((16 + rand() * 8) * coreDarkness);
-      const gBase = clampByte((44 + rand() * 12) * coreDarkness);
-      const bBase = clampByte((16 + rand() * 7) * coreDarkness);
-      const rTip = clampByte(48 + outerT * 52 * tipWarmth + rand() * 14);
-      const gTip = clampByte(96 + outerT * 50 * tipWarmth + rand() * 14);
-      const bTip = clampByte(25 + outerT * 14 + rand() * 8);
+      const outerT = clamp01(t * 0.68 + (1.0 - Math.abs(splay) * 0.28) * 0.32);
+      const rBase = clampByte((14 + rand() * 8) * coreDarkness);
+      const gBase = clampByte((38 + rand() * 12) * coreDarkness);
+      const bBase = clampByte((15 + rand() * 7) * coreDarkness);
+      const rTip = clampByte(44 + outerT * 56 * tipWarmth + rand() * 16);
+      const gTip = clampByte(88 + outerT * 52 * tipWarmth + rand() * 16);
+      const bTip = clampByte(24 + outerT * 14 + rand() * 8);
 
       const grad = ctx.createLinearGradient(sx, sy, ex, ey);
       grad.addColorStop(0.0, `rgb(${rBase}, ${gBase}, ${bBase})`);
@@ -703,44 +709,44 @@ export function createConiferBoughAtlasTexture(
       ctx.beginPath();
       ctx.moveTo(sx, sy);
       ctx.quadraticCurveTo(mx, my, ex, ey);
-      ctx.lineWidth = Math.max(2.2, size * (0.0074 + rand() * 0.0034));
+      ctx.lineWidth = Math.max(1.2, size * (0.0028 + rand() * 0.0018));
       ctx.strokeStyle = grad;
       ctx.stroke();
     }
   };
 
-  // Dense multi-layered conifer bough pad (full overlapping spruce/cedar sprays eliminating skeleton gaps)
+  // Wispy multi-branched conifer needle sprays with airy gaps between lateral twiglets
   const shoots: Array<[number, number, number, number, number, number, number, number]> = [
-    // Deep shadow under-spray & dense central cushion
-    [0.50, 0.99, 0.50, 0.08, 210, 0.096, 0.62, 0.76],
-    [0.50, 0.94, 0.12, 0.74, 150, 0.092, 0.60, 0.74],
-    [0.50, 0.93, 0.88, 0.72, 150, 0.092, 0.60, 0.74],
-    [0.50, 0.84, 0.06, 0.52, 145, 0.090, 0.66, 0.80],
-    [0.50, 0.83, 0.94, 0.51, 145, 0.090, 0.66, 0.80],
-    // Broad mid-density lateral sub-twigs filling the entire bough silhouette
-    [0.50, 0.86, 0.20, 0.60, 134, 0.088, 0.74, 0.88],
-    [0.50, 0.84, 0.80, 0.59, 134, 0.088, 0.74, 0.88],
-    [0.50, 0.68, 0.10, 0.30, 130, 0.086, 0.80, 0.94],
-    [0.50, 0.66, 0.90, 0.29, 130, 0.086, 0.80, 0.94],
-    [0.50, 0.50, 0.18, 0.15, 114, 0.080, 0.86, 0.98],
-    [0.50, 0.49, 0.82, 0.14, 114, 0.080, 0.86, 0.98],
-    [0.50, 0.34, 0.30, 0.07, 92, 0.072, 0.92, 1.04],
-    [0.50, 0.33, 0.70, 0.07, 92, 0.072, 0.92, 1.04],
-    // Secondary forked twiglets for organic dense conifer volume
-    [0.32, 0.82, 0.08, 0.88, 100, 0.076, 0.70, 0.84],
-    [0.68, 0.81, 0.92, 0.87, 100, 0.076, 0.70, 0.84],
-    [0.26, 0.64, 0.05, 0.64, 102, 0.074, 0.76, 0.90],
-    [0.74, 0.63, 0.95, 0.63, 102, 0.074, 0.76, 0.90],
-    [0.29, 0.46, 0.08, 0.38, 92, 0.070, 0.84, 0.98],
-    [0.71, 0.45, 0.92, 0.37, 92, 0.070, 0.84, 0.98],
-    [0.37, 0.28, 0.20, 0.15, 78, 0.064, 0.92, 1.04],
-    [0.63, 0.27, 0.80, 0.14, 78, 0.064, 0.92, 1.04],
-    // Lush sunlit upper crown needle sprays
-    [0.50, 0.90, 0.50, 0.02, 190, 0.088, 0.90, 1.12],
-    [0.50, 0.70, 0.22, 0.36, 112, 0.078, 0.92, 1.08],
-    [0.50, 0.68, 0.78, 0.35, 112, 0.078, 0.92, 1.08],
-    [0.50, 0.52, 0.32, 0.20, 98, 0.072, 0.96, 1.12],
-    [0.50, 0.51, 0.68, 0.19, 98, 0.072, 0.96, 1.12]
+    // Central spine & lower dark interior sprays
+    [0.50, 0.99, 0.50, 0.06, 155, 0.072, 0.62, 0.78],
+    [0.50, 0.92, 0.14, 0.78, 96, 0.068, 0.60, 0.76],
+    [0.50, 0.91, 0.86, 0.76, 96, 0.068, 0.60, 0.76],
+    [0.50, 0.80, 0.08, 0.54, 98, 0.068, 0.68, 0.84],
+    [0.50, 0.79, 0.92, 0.53, 98, 0.068, 0.68, 0.84],
+    // Mid-tier radiating conifer branchlets
+    [0.50, 0.84, 0.22, 0.62, 86, 0.066, 0.74, 0.90],
+    [0.50, 0.82, 0.78, 0.61, 86, 0.066, 0.74, 0.90],
+    [0.50, 0.65, 0.12, 0.34, 90, 0.065, 0.82, 0.96],
+    [0.50, 0.63, 0.88, 0.33, 90, 0.065, 0.82, 0.96],
+    [0.50, 0.47, 0.20, 0.17, 78, 0.060, 0.88, 1.00],
+    [0.50, 0.46, 0.80, 0.16, 78, 0.060, 0.88, 1.00],
+    [0.50, 0.31, 0.32, 0.08, 64, 0.054, 0.94, 1.06],
+    [0.50, 0.30, 0.68, 0.08, 64, 0.054, 0.94, 1.06],
+    // Secondary forked outer twiglets for delicate wispy silhouette against sky
+    [0.32, 0.83, 0.08, 0.90, 68, 0.060, 0.70, 0.86],
+    [0.68, 0.82, 0.92, 0.89, 68, 0.060, 0.70, 0.86],
+    [0.28, 0.65, 0.04, 0.66, 70, 0.058, 0.78, 0.92],
+    [0.72, 0.64, 0.96, 0.65, 70, 0.058, 0.78, 0.92],
+    [0.30, 0.47, 0.09, 0.41, 62, 0.056, 0.86, 1.00],
+    [0.70, 0.46, 0.91, 0.40, 62, 0.056, 0.86, 1.00],
+    [0.37, 0.27, 0.20, 0.17, 54, 0.050, 0.94, 1.08],
+    [0.63, 0.26, 0.80, 0.16, 54, 0.050, 0.94, 1.08],
+    // Sunlit upper leader & outer feather tips
+    [0.50, 0.88, 0.50, 0.02, 130, 0.068, 0.92, 1.15],
+    [0.50, 0.68, 0.24, 0.38, 74, 0.060, 0.92, 1.10],
+    [0.50, 0.66, 0.76, 0.37, 74, 0.060, 0.92, 1.10],
+    [0.50, 0.50, 0.34, 0.21, 66, 0.054, 0.96, 1.14],
+    [0.50, 0.49, 0.66, 0.20, 66, 0.054, 0.96, 1.14]
   ];
 
   for (const [x0, y0, x1, y1, cnt, len, coreDark, tipWarm] of shoots) {
@@ -751,7 +757,7 @@ export function createConiferBoughAtlasTexture(
   const imgData = ctx.getImageData(0, 0, size, size);
   const px = imgData.data;
   for (let i = 0; i < px.length; i += 4) {
-    if (px[i + 3] < 20) {
+    if (px[i + 3] < 24) {
       px[i] = 24;
       px[i + 1] = 58;
       px[i + 2] = 22;
@@ -1032,7 +1038,7 @@ export function createFernFrondAtlasTexture(
 
 /**
  * Generates a tileable 256x256 organic micro-detail DataTexture encoding pine needle litter,
- * damp earth grit, and moss tuft fibers (multi-octave tileable FBM with zero periodic striping).
+ * damp earth grit, splatted trail pebbles, and moss tuft fibers.
  */
 export function createForestFloorDetailTexture(
   renderer?: THREE.WebGLRenderer,
@@ -1046,17 +1052,19 @@ export function createForestFloorDetailTexture(
       const idx = (y * size + x) * 4;
       const fbmA = tileFbm(u, v, 8, 3, 1901);
       const fbmB = tileFbm(u + 0.31, v + 0.67, 16, 3, 2837);
-      const needleScatter = tileNoise(u + fbmA * 0.08, v * 0.6 + fbmB * 0.08, 32, 3917);
+      const needleScatter = tileNoise(u + fbmA * 0.08, v * 0.65 + fbmB * 0.08, 40, 3917);
       const mossTuft = tileFbm(u, v, 12, 3, 5113);
-      const grit = tileNoise(u, v, 64, 7211);
+      const pebbleSeed = tileNoise(u + fbmB * 0.05, v - fbmA * 0.05, 32, 6421);
+      const grit = tileNoise(u, v, 72, 7211);
 
-      const needleMask = clamp01(needleScatter * 0.55 + fbmB * 0.45);
+      const needleMask = clamp01(needleScatter * 0.58 + fbmB * 0.42);
       const mossMask = clamp01(mossTuft * 0.68 + grit * 0.32);
-      const bump = clamp01(0.28 + fbmA * 0.30 + fbmB * 0.24 + grit * 0.18);
+      const pebbleBump = clamp01((pebbleSeed - 0.56) * 2.4);
+      const bump = clamp01(0.24 + fbmA * 0.28 + fbmB * 0.22 + grit * 0.16 + pebbleBump * 0.22);
 
       data[idx] = clampByte(needleMask * 255);
       data[idx + 1] = clampByte(mossMask * 255);
-      data[idx + 2] = clampByte(grit * 255);
+      data[idx + 2] = clampByte(clamp01(grit * 0.65 + pebbleBump * 0.45) * 255);
       data[idx + 3] = clampByte(bump * 255);
     }
   }
@@ -1072,10 +1080,9 @@ export function createForestFloorDetailTexture(
 
 /**
  * Upgraded Mountain Brook & Waterfall Plunge Pool shader:
- * - Multi-octave animated wave normals flowing downstream
- * - Fresnel sky + pine-canopy reflection & crisp golden sun glints
- * - Refracted stony riverbed pebble tint in shallow margins
- * - Whitewater foam collars wrapping around in-stream river boulders & waterfall plunge pool
+ * - Smooth anisotropic downstream capillary ripples (zero repetitive oval specular blobs)
+ * - Authentic Beer-Lambert depth absorption over refracted stony riverbed cobbles
+ * - Realistic Fresnel alpine sky + dark pine canopy reflections & crisp shoreline wet-darkening/foam
  */
 export function createForestWaterMaterial(customUniforms?: Partial<{
   sunDirection: [number, number, number] | THREE.Vector3;
@@ -1098,12 +1105,12 @@ export function createForestWaterMaterial(customUniforms?: Partial<{
     uSkyTopColor: {
       value: customUniforms?.skyTopColor instanceof THREE.Color
         ? customUniforms.skyTopColor
-        : new THREE.Color(customUniforms?.skyTopColor ?? '#3b82b6')
+        : new THREE.Color(customUniforms?.skyTopColor ?? '#1b4f7d')
     },
     uHorizonColor: {
       value: customUniforms?.horizonColor instanceof THREE.Color
         ? customUniforms.horizonColor
-        : new THREE.Color(customUniforms?.horizonColor ?? '#e6f2ec')
+        : new THREE.Color(customUniforms?.horizonColor ?? '#d6c6a8')
     },
     uRiverIsland: {
       value: customUniforms?.riverIsland
@@ -1126,8 +1133,8 @@ export function createForestWaterMaterial(customUniforms?: Partial<{
         vUv = uv;
         vec3 p = position;
         float bankMask = 1.0 - smoothstep(0.52, 1.0, abs(uv.x - 0.5) * 2.0);
-        p.y += (sin(p.x * 1.1 + p.z * 0.4 + uTime * 2.4) * 0.024
-              + cos(p.z * 0.85 - uTime * 2.1) * 0.022) * (0.35 + 0.65 * bankMask);
+        p.y += (sin(p.x * 1.4 + p.z * 0.65 + uTime * 2.1) * 0.014
+              + cos(p.z * 1.05 - uTime * 1.85) * 0.012) * (0.30 + 0.70 * bankMask);
         vec4 worldPos = modelMatrix * vec4(p, 1.0);
         vWorldPos = worldPos.xyz;
         vec4 mvPosition = viewMatrix * worldPos;
@@ -1174,103 +1181,108 @@ export function createForestWaterMaterial(customUniforms?: Partial<{
         return v;
       }
 
+      // Smooth multi-directional capillary ripples stretched subtly along downstream flow (no blocky grid cells)
       float waterHeight(vec2 xz, float t) {
-        float w1 = wFbm(xz * 0.85 + vec2(0.0, -t * 1.05));
-        float w2 = wNoise(xz * 2.15 + vec2(t * 0.22, -t * 1.65));
-        float w3 = wNoise(xz * 4.4 - vec2(t * 0.31, t * 2.15));
-        return w1 * 0.52 + w2 * 0.32 + w3 * 0.16;
+        vec2 flowUv1 = vec2(xz.x * 1.65 + xz.y * 0.45, xz.y * 0.72 - t * 0.95);
+        vec2 flowUv2 = vec2(xz.x * 3.10 - xz.y * 0.85, xz.y * 1.45 - t * 1.45);
+        vec2 flowUv3 = vec2(xz.x * 6.40 + xz.y * 1.90, xz.y * 3.10 - t * 2.05);
+        float w1 = wFbm(flowUv1);
+        float w2 = wNoise(flowUv2);
+        float w3 = wNoise(flowUv3);
+        return w1 * 0.46 + w2 * 0.34 + w3 * 0.20;
       }
 
       void main() {
         vec2 xz = vWorldPos.xz;
         float camDist = length(cameraPosition - vWorldPos);
-        float nearAtten = 1.0 - smoothstep(22.0, 110.0, camDist);
+        float nearAtten = 1.0 - smoothstep(18.0, 95.0, camDist);
 
-        // Analytical finite-difference wave normal
-        float eps = 0.09;
+        // Smooth analytical capillary ripple normal (subtle tilt prevents white oval specular blobs)
+        float eps = 0.075;
         float hC = waterHeight(xz, uTime);
         float hX = waterHeight(xz + vec2(eps, 0.0), uTime);
         float hZ = waterHeight(xz + vec2(0.0, eps), uTime);
-        float nStrength = mix(0.28, 0.65, nearAtten);
+        float nStrength = mix(0.08, 0.22, nearAtten);
         vec3 N = normalize(vec3((hC - hX) / eps * nStrength, 1.0, (hC - hZ) / eps * nStrength));
 
         vec3 V = normalize(cameraPosition - vWorldPos);
         vec3 L = normalize(uSunDirection);
 
-        float NdotV = max(dot(N, V), 0.0);
-        float fresnel = 0.03 + 0.97 * pow(1.0 - NdotV, 4.2);
+        float NdotV = max(dot(N, V), 0.001);
+        float fresnel = 0.024 + 0.976 * pow(1.0 - NdotV, 4.8);
 
         float bankFactor = abs(vUv.x - 0.5) * 2.0;
 
-        // Stony riverbed refraction look-up perturbed by wave normal
-        vec2 refractXz = xz + N.xz * 0.38;
-        float bedStonesA = wNoise(refractXz * 3.4);
-        float bedStonesB = wNoise(refractXz * 7.8 + vec2(3.7, 1.9));
+        // Stony riverbed refraction look-up perturbed smoothly by ripple normal
+        vec2 refractXz = xz + N.xz * 0.24;
+        float bedStonesA = wNoise(refractXz * 3.8);
+        float bedStonesB = wNoise(refractXz * 8.4 + vec2(3.7, 1.9));
         float pebbleCells = smoothstep(0.32, 0.78, bedStonesA * 0.55 + bedStonesB * 0.45);
-        float bedCaustic = smoothstep(0.60, 0.90, wNoise(refractXz * 2.8 + vec2(uTime * 0.25, -uTime * 0.45)));
-        vec3 pebbleDark = vec3(0.016, 0.026, 0.024);
-        vec3 pebbleWarm = vec3(0.048, 0.046, 0.038);
+        float bedCaustic = smoothstep(0.64, 0.92, wNoise(refractXz * 3.2 + vec2(uTime * 0.18, -uTime * 0.36)));
+        vec3 pebbleDark = vec3(0.015, 0.024, 0.020);
+        vec3 pebbleWarm = vec3(0.056, 0.048, 0.036);
         vec3 stonyBed = mix(pebbleDark, pebbleWarm, pebbleCells);
-        stonyBed += vec3(0.08, 0.12, 0.08) * bedCaustic * nearAtten * 0.55;
+        stonyBed += vec3(0.05, 0.075, 0.048) * bedCaustic * nearAtten * 0.42;
 
-        // Deep emerald-pine core -> crystal-clear shallow margins revealing submerged dark cobbles
-        vec3 deepBrook = vec3(0.007, 0.048, 0.056);
-        vec3 shallowEmerald = vec3(0.020, 0.115, 0.106);
-        float shallowT = smoothstep(0.28, 0.88, bankFactor);
-        vec3 col = mix(deepBrook, shallowEmerald, hC * 0.45 + shallowT * 0.42);
-        float bedVis = shallowT * 0.82 + (1.0 - shallowT) * 0.28 * nearAtten;
-        col = mix(col, stonyBed, bedVis * 0.78);
+        // Beer-Lambert depth absorption: shallow clear amber-olive banks -> deep cool emerald-teal channel
+        float channelDepth = mix(1.38, 0.12, smoothstep(0.24, 0.88, bankFactor)) + (hC - 0.5) * 0.14;
+        vec3 absorb = exp(-max(channelDepth, 0.06) * vec3(2.35, 1.05, 0.92));
+        vec3 deepVolumeCol = vec3(0.010, 0.056, 0.062);
+        vec3 refractedCol = mix(deepVolumeCol, stonyBed, clamp(absorb, 0.0, 1.0));
+        vec3 col = refractedCol;
 
-        // Crisp Fresnel reflection of cool alpine sky, dark pine canopy silhouettes & dawn horizon
+        // Glassy Fresnel reflection of cool alpine sky, golden morning horizon & dark pine canopy silhouettes
         vec3 reflDir = reflect(-V, N);
-        float canopyMask = smoothstep(0.06, 0.40, reflDir.y);
-        vec3 pineCanopyRefl = vec3(0.010, 0.036, 0.020);
-        vec3 skyReflect = mix(uHorizonColor * 0.36, uSkyTopColor * 0.74, clamp(reflDir.y * 1.45, 0.0, 1.0));
-        vec3 envRefl = mix(pineCanopyRefl, skyReflect, canopyMask);
-        float bankReflDamp = 1.0 - smoothstep(0.42, 0.88, bankFactor) * 0.72;
-        col = mix(col, envRefl, clamp(fresnel * 0.78 * bankReflDamp, 0.0, 0.78));
+        float canopyAngle = clamp(reflDir.y, 0.0, 1.0);
+        float bankCanopyMask = smoothstep(0.04, 0.34, canopyAngle) * (1.0 - smoothstep(0.45, 0.90, bankFactor) * 0.45);
+        vec3 pineCanopyRefl = vec3(0.012, 0.034, 0.022);
+        vec3 horizonRefl = mix(vec3(0.38, 0.56, 0.64), uHorizonColor * 0.68, pow(max(dot(normalize(vec2(reflDir.x, reflDir.z)), normalize(vec2(L.x, L.z))), 0.0), 2.2));
+        vec3 skyReflect = mix(horizonRefl, uSkyTopColor * 0.68, clamp(canopyAngle * 1.45, 0.0, 1.0));
+        vec3 envRefl = mix(pineCanopyRefl, skyReflect, bankCanopyMask);
+        float bankReflDamp = 1.0 - smoothstep(0.48, 0.92, bankFactor) * 0.58;
+        col = mix(col, envRefl, clamp(fresnel * 0.82 * bankReflDamp, 0.0, 0.82));
 
-        // Boulder wake & whitewater foam streaks trailing downstream around in-stream boulders
+        // Subtle lacy whitewater foam collars around in-stream boulders & island (zero harsh white blotches)
         float boulderFoam = 0.0;
         for (int i = 0; i < 16; i++) {
           vec4 b = uStreamBoulders[i];
           if (b.w > 0.5) {
             vec2 diff = xz - b.xy;
-            float dsFactor = diff.y > 0.0 ? 0.34 : 1.25;
+            float dsFactor = diff.y > 0.0 ? 0.36 : 1.25;
             vec2 wDiff = vec2(diff.x * 1.15, diff.y * dsFactor);
             float d = length(wDiff);
-            float collar = (1.0 - smoothstep(b.z * 0.85, b.z * 1.65, d)) * smoothstep(b.z * 0.55, b.z * 0.88, d);
-            float churn = smoothstep(0.36, 0.78, wNoise(xz * 5.2 + vec2(0.0, -uTime * 2.5)));
-            boulderFoam = max(boulderFoam, collar * churn * 0.72);
+            float collar = (1.0 - smoothstep(b.z * 0.85, b.z * 1.55, d)) * smoothstep(b.z * 0.55, b.z * 0.86, d);
+            float churn = smoothstep(0.46, 0.82, wNoise(xz * 6.5 + vec2(0.0, -uTime * 2.2)));
+            boulderFoam = max(boulderFoam, collar * churn * 0.58);
           }
         }
 
-        // Rocky island shoreline whitewater collar & downstream wake
         vec2 islDiff = (xz - uRiverIsland.xy) / max(uRiverIsland.zw, vec2(0.5));
         float islDist = length(islDiff);
-        float islCollar = (1.0 - smoothstep(0.92, 1.38, islDist)) * smoothstep(0.75, 0.96, islDist);
-        float islChurn = smoothstep(0.34, 0.76, wNoise(xz * 4.2 + vec2(0.0, -uTime * 2.1)));
-        boulderFoam = max(boulderFoam, islCollar * islChurn * 0.82);
+        float islCollar = (1.0 - smoothstep(0.92, 1.32, islDist)) * smoothstep(0.76, 0.96, islDist);
+        float islChurn = smoothstep(0.44, 0.80, wNoise(xz * 5.2 + vec2(0.0, -uTime * 1.9)));
+        boulderFoam = max(boulderFoam, islCollar * islChurn * 0.65);
 
-        float foamNoise = wFbm(xz * 1.9 + vec2(0.0, -uTime * 1.4));
+        float foamNoise = wFbm(xz * 2.6 + vec2(0.0, -uTime * 1.25));
         float plungeDist = smoothstep(-116.0, -136.0, vWorldPos.z);
-        float plungeRipples = sin(length(xz - vec2(sin(-137.5 * 0.055) * 8.0, -137.5)) * 2.8 - uTime * 4.2) * 0.5 + 0.5;
-        float plungeFoam = plungeDist * (0.65 + 0.35 * plungeRipples);
-        float midRiffle = smoothstep(0.72, 0.92, hC * 0.62 + foamNoise * 0.38) * (1.0 - smoothstep(0.42, 0.78, bankFactor));
+        float plungeRipples = sin(length(xz - vec2(sin(-137.5 * 0.055) * 8.0, -137.5)) * 2.6 - uTime * 3.8) * 0.5 + 0.5;
+        float plungeFoam = plungeDist * (0.55 + 0.45 * plungeRipples);
+        float shoreWisp = smoothstep(0.68, 0.86, bankFactor) * (1.0 - smoothstep(0.86, 0.98, bankFactor)) * smoothstep(0.56, 0.84, foamNoise) * 0.36;
+        float midRiffle = smoothstep(0.78, 0.94, hC * 0.55 + foamNoise * 0.45) * (1.0 - smoothstep(0.38, 0.74, bankFactor)) * 0.28;
         float foam = clamp(
-          max(boulderFoam * 0.92, plungeFoam * (0.58 + 0.42 * midRiffle) + midRiffle * 0.42),
+          max(max(boulderFoam, shoreWisp), plungeFoam * 0.72 + midRiffle),
           0.0,
-          0.94
+          0.85
         );
-        col = mix(col, vec3(0.84, 0.92, 0.94), foam * 0.80);
+        col = mix(col, vec3(0.78, 0.88, 0.90), foam * 0.62);
 
-        // Golden morning sun specular & crisp water sparkles
+        // Pinpoint golden morning sun glints (eliminates broad white oval/crescent specular blobs)
         vec3 H = normalize(L + V);
-        float sunSpec = pow(max(dot(N, H), 0.0), 110.0) * 1.55 + pow(max(dot(N, H), 0.0), 20.0) * 0.16;
-        float glint = smoothstep(0.82, 0.96, wNoise(xz * 3.5 + vec2(uTime * 0.7, -uTime * 1.1))) * nearAtten;
-        col += vec3(1.15, 0.98, 0.72) * (sunSpec + glint * 0.32) * (1.0 - foam * 0.65);
+        float sunSpec = pow(max(dot(N, H), 0.0), 320.0) * 1.15;
+        float glintMask = smoothstep(0.86, 0.97, wNoise(xz * 5.4 + vec2(uTime * 0.55, -uTime * 0.95))) * nearAtten;
+        col += vec3(1.12, 0.94, 0.68) * (sunSpec + glintMask * 0.22) * (1.0 - foam * 0.7);
 
-        float alpha = (0.80 + foam * 0.18) * (1.0 - smoothstep(0.56, 0.90, bankFactor));
+        float alpha = (0.86 + foam * 0.12) * (1.0 - smoothstep(0.62, 0.94, bankFactor));
         if (alpha < 0.01) discard;
 
         gl_FragColor = vec4(col, alpha);
@@ -1391,9 +1403,9 @@ export function createConiferBoughMaterial(
 
   const material = new THREE.MeshStandardMaterial({
     map: coniferAtlas,
-    alphaTest: 0.26,
+    alphaTest: 0.42,
     side: THREE.DoubleSide,
-    roughness: 0.74,
+    roughness: 0.72,
     metalness: 0.0
   });
 
@@ -1507,30 +1519,32 @@ export function createConiferBoughMaterial(
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
-        // Rich shaded interior crown core -> spherical crown sun contrast -> warm sunlit green-amber needle tips
+        // Rich shaded interior crown core -> spherical crown sun contrast -> deep spruce-emerald sunlit needle tips
         float radialLit = clamp(vTipMask * 0.64 + vCoreReach * 0.36, 0.0, 1.0);
-        float coreOcc = mix(0.42, 1.16, smoothstep(0.04, 0.82, radialLit));
-        float sphereSun = clamp(dot(normalize(vBoughWorldNormal), normalize(uSunDirection)) * 0.50 + 0.50, 0.34, 1.15);
-        vec3 tipWarmth = mix(vec3(0.68, 0.86, 0.70), vec3(1.18, 1.06, 0.50), pow(vTipMask, 1.28));
+        float coreOcc = mix(0.42, 1.12, smoothstep(0.04, 0.82, radialLit));
+        float sphereSun = clamp(dot(normalize(vBoughWorldNormal), normalize(uSunDirection)) * 0.48 + 0.52, 0.34, 1.12);
+        vec3 tipWarmth = mix(vec3(0.58, 0.94, 0.68), vec3(0.70, 1.16, 0.54), pow(vTipMask, 1.35));
         diffuseColor.rgb *= coreOcc * sphereSun * tipWarmth;`
       )
       .replace(
         '#include <opaque_fragment>',
         `vec3 bViewDir = normalize(cameraPosition - vBoughWorldPos);
         vec3 bSunDir = normalize(uSunDirection);
-        float bBacklit = pow(clamp(dot(bViewDir, -bSunDir), 0.0, 1.0), 1.85);
+        float bBacklit = pow(clamp(dot(bViewDir, -bSunDir), 0.0, 1.0), 2.1);
         float bTopSun = clamp(dot(normalize(vBoughWorldNormal), bSunDir) * 0.5 + 0.5, 0.0, 1.0);
-        // Warm subsurface green-amber conifer needle translucency
-        outgoingLight += diffuseColor.rgb * (bBacklit * 0.78 + bTopSun * 0.32) * (0.30 + 0.70 * vTipMask) * vec3(1.14, 1.06, 0.36);
+        float bRim = pow(1.0 - abs(dot(normalize(vBoughWorldNormal), bViewDir)), 2.8) * clamp(dot(bSunDir, -bViewDir) * 0.5 + 0.5, 0.0, 1.0);
+        // Subtle green-emerald needle SSS translucency + crisp golden sun rim on sunlit tips (never washing trees beige)
+        outgoingLight += diffuseColor.rgb * (bBacklit * 0.55 + bTopSun * 0.22) * (0.28 + 0.72 * vTipMask) * vec3(0.46, 0.84, 0.32);
+        outgoingLight += vec3(0.92, 0.84, 0.44) * bRim * (0.25 + 0.75 * vTipMask) * 0.11;
         #include <opaque_fragment>`
       );
   };
-  material.customProgramCacheKey = () => 'misty-conifer-bough-v4';
+  material.customProgramCacheKey = () => 'misty-conifer-bough-v6';
 
   const depthMaterial = new THREE.MeshDepthMaterial({
     depthPacking: THREE.RGBADepthPacking,
     map: coniferAtlas,
-    alphaTest: 0.26,
+    alphaTest: 0.42,
     side: THREE.DoubleSide
   });
   depthMaterial.onBeforeCompile = (shader) => {
@@ -1965,13 +1979,18 @@ export function createAlpineRidgeMaterial(customUniforms?: Partial<{
 
         vec3 col = mix(litRock, litSnow, snowMask);
 
-        // Subtle cool alpine valley mist hugging ONLY lower foothill folds (zero blur over upper peaks)
+        // Soft atmospheric sky-haze blending over distant ridges + valley mist in foothill folds
+        // so distant mountain silhouettes recede gently into misty sky depth without harsh snow walls
+        float camDist = length(cameraPosition - vWorldPos);
+        float distAtmos = smoothstep(145.0, 395.0, camDist);
         float mistNoise = aFbm(vWorldPos.xz * 0.026);
-        float valleyMist = exp(-max(elev - 6.0, 0.0) * 0.22) * (0.55 + 0.45 * mistNoise);
-        vec3 mistHue = mix(uMistColor, uHorizonColor, 0.24);
-        col = mix(col, mistHue, clamp(valleyMist * 0.46, 0.0, 0.52));
+        float valleyMist = exp(-max(elev - 6.0, 0.0) * 0.14) * (0.55 + 0.45 * mistNoise);
+        vec3 mistHue = mix(uMistColor, uHorizonColor, 0.38);
+        vec3 skyHazeHue = mix(vec3(0.48, 0.66, 0.76), uHorizonColor * 0.92, 0.45);
+        col = mix(col, mistHue, clamp(valleyMist * 0.54, 0.0, 0.58));
+        col = mix(col, skyHazeHue, distAtmos * (0.42 + 0.36 * smoothstep(26.0, 68.0, elev)));
 
-        float horizonBlend = smoothstep(0.0, 0.05, vUv.y);
+        float horizonBlend = smoothstep(0.0, 0.06, vUv.y);
         col = mix(mistHue, col, horizonBlend);
 
         gl_FragColor = vec4(col, 1.0);
@@ -2097,6 +2116,20 @@ export function createValleyTerrainMaterial(customUniforms?: Partial<{
           vec2 ba = b - a;
           float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-4), 0.0, 1.0);
           return length(pa - ba * h);
+        }
+
+        float getTrailMaskAt(vec2 xz, float nMid) {
+          float trailX = mistyTrailX(xz.y);
+          float distTrail = abs(xz.x - trailX + (nMid - 0.5) * 0.45);
+          float mainTrailMask = (1.0 - smoothstep(0.45, 1.38, distTrail)) * smoothstep(-26.0, -21.0, xz.y) * smoothstep(22.0, 15.5, xz.y);
+          float dShrineTrail = distToSeg2D(xz, vec2(-8.2, -5.6), vec2(-14.6, -12.4)) + (nMid - 0.5) * 0.36;
+          float dCabinTrailA = distToSeg2D(xz, vec2(3.0, -6.5), vec2(14.5, -10.5)) + (nMid - 0.5) * 0.36;
+          float dCabinTrailB = distToSeg2D(xz, vec2(14.5, -10.5), vec2(24.6, -14.8)) + (nMid - 0.5) * 0.36;
+          float branchTrailMask = max(
+            1.0 - smoothstep(0.45, 1.32, dShrineTrail),
+            1.0 - smoothstep(0.45, 1.32, min(dCabinTrailA, dCabinTrailB))
+          );
+          return max(mainTrailMask, branchTrailMask);
         }`
       )
       .replace(
@@ -2111,60 +2144,64 @@ export function createValleyTerrainMaterial(customUniforms?: Partial<{
         float nMicro = tNoise(wp.xz * 2.4);
         float nFineSoil = tNoise(wp.xz * 7.2);
         float nFineClover = tNoise(wp.xz * 15.5);
+        float nRootlet = 1.0 - abs(tNoise(wp.xz * 4.8 + vec2(nMid * 1.4, -nMacro * 1.2)) * 2.0 - 1.0);
 
         vec2 warpUv = vec2(nMid * 0.28, -nMacro * 0.28);
-        vec4 detailA = texture2D(uDetailTex, wp.xz * 0.28 + warpUv);
-        vec4 detailB = texture2D(uDetailTex, wp.xz * 0.86 + vec2(0.37, 0.61) - warpUv * 0.5);
+        vec4 detailA = texture2D(uDetailTex, wp.xz * 0.32 + warpUv);
+        vec4 detailB = texture2D(uDetailTex, wp.xz * 0.96 + vec2(0.37, 0.61) - warpUv * 0.5);
         float needleStroke = detailA.r * 0.55 + detailB.r * 0.45;
         float mossTuft = detailA.g * 0.5 + detailB.g * 0.5;
-        float microGrit = detailB.b * 0.55 + nFineSoil * 0.45;
+        float microGrit = detailB.b * 0.58 + nFineSoil * 0.42;
 
         // 1. Deep woodland velvet moss beds & forest-floor clover/bryophyte micro-variation
-        vec3 deepMoss = vec3(0.010, 0.044, 0.015);
-        vec3 sunlitMoss = vec3(0.032, 0.086, 0.022);
-        vec3 mossCol = mix(deepMoss, sunlitMoss, clamp(nMacro * 0.48 + mossTuft * 0.36 + nFineClover * 0.26, 0.0, 1.0));
-        mossCol *= 0.78 + 0.42 * nFineSoil;
+        vec3 deepMoss = vec3(0.010, 0.042, 0.015);
+        vec3 sunlitMoss = vec3(0.028, 0.078, 0.020);
+        vec3 mossCol = mix(deepMoss, sunlitMoss, clamp(nMacro * 0.46 + mossTuft * 0.36 + nFineClover * 0.26, 0.0, 1.0));
+        mossCol *= 0.74 + 0.46 * nFineSoil;
 
         // 2. Layered pine-needle litter, damp forest humus, fallen twiglets & woodland pebble grit
-        vec3 dampHumus = vec3(0.022, 0.015, 0.009);
-        vec3 pineNeedles = vec3(0.068, 0.040, 0.018);
-        vec3 pebbleSplat = vec3(0.056, 0.054, 0.048);
+        vec3 dampHumus = vec3(0.020, 0.014, 0.008);
+        vec3 pineNeedles = vec3(0.064, 0.038, 0.017);
+        vec3 pebbleSplat = vec3(0.062, 0.058, 0.052);
         vec3 litterCol = mix(dampHumus, pineNeedles, clamp(needleStroke * 0.72 + nMid * 0.30, 0.0, 1.0));
-        float pebbleMask = smoothstep(0.60, 0.86, detailB.b * 0.6 + nMicro * 0.4) * smoothstep(0.42, 0.74, nMid);
-        litterCol = mix(litterCol, pebbleSplat, pebbleMask * 0.46);
-        litterCol *= 0.76 + 0.44 * nFineSoil;
+        float pebbleMask = smoothstep(0.56, 0.84, detailB.b * 0.62 + nMicro * 0.38) * smoothstep(0.36, 0.72, nMid);
+        litterCol = mix(litterCol, pebbleSplat, pebbleMask * 0.52);
+        litterCol *= 0.74 + 0.48 * nFineSoil;
 
-        // Mosaic woodland floor: rich moss beds interwoven with pine-needle duff even in outer plains (no flat mud flats!)
-        float forestRadial = smoothstep(4.8, 11.5, distStream);
-        float outerMosaic = tFbm(wp.xz * 0.22 + vec2(3.1, 7.4));
-        float litterPatch = smoothstep(0.36, 0.72, nMacro * 0.52 + outerMosaic * 0.32 + nMid * 0.16) * forestRadial;
-        vec3 groundCol = mix(mossCol, litterCol, litterPatch * 0.64);
+        // Mosaic woodland floor: rich moss beds interwoven with pine-needle duff even in outer plains
+        float forestRadial = smoothstep(4.6, 11.0, distStream);
+        float outerMosaic = tFbm(wp.xz * 0.24 + vec2(3.1, 7.4));
+        float litterPatch = smoothstep(0.34, 0.70, nMacro * 0.50 + outerMosaic * 0.34 + nMid * 0.16) * forestRadial;
+        vec3 groundCol = mix(mossCol, litterCol, litterPatch * 0.68);
 
-        // 3. Winding stepping-stone woodland trail + connecting trails to Shrine & Forest Cabin (damp sunken soil)
-        float trailX = mistyTrailX(wp.z);
-        float distTrail = abs(wp.x - trailX + (nMid - 0.5) * 0.45);
-        float mainTrailMask = (1.0 - smoothstep(0.45, 1.35, distTrail)) * smoothstep(-26.0, -21.0, wp.z) * smoothstep(22.0, 15.5, wp.z) * smoothstep(3.2, 4.6, distStream);
+        // 3. Tactile woodland trail with splatted river pebbles, scattered pine needles & exposed surface rootlets
+        float trailMask = getTrailMaskAt(wp.xz, nMid) * smoothstep(3.2, 4.6, distStream);
+        float trailPebble = smoothstep(0.58, 0.84, detailB.b * 0.65 + nFineSoil * 0.35);
+        float trailNeedle = smoothstep(0.52, 0.82, needleStroke) * smoothstep(0.25, 0.75, nMid);
+        float trailRoot = smoothstep(0.84, 0.96, nRootlet) * smoothstep(0.45, 0.80, nMacro);
+        vec3 wornEarth = mix(vec3(0.016, 0.012, 0.009), vec3(0.044, 0.036, 0.027), microGrit);
+        wornEarth = mix(wornEarth, vec3(0.072, 0.068, 0.060), trailPebble * 0.55);
+        wornEarth = mix(wornEarth, vec3(0.058, 0.036, 0.016), trailNeedle * 0.48);
+        wornEarth = mix(wornEarth, vec3(0.038, 0.025, 0.014), trailRoot * 0.55);
+        // Subtle mossy edge creep along path borders
+        float pathBorder = smoothstep(0.15, 0.55, trailMask) * (1.0 - smoothstep(0.55, 0.92, trailMask));
+        wornEarth = mix(wornEarth, deepMoss * 1.15, pathBorder * 0.45);
+        groundCol = mix(groundCol, wornEarth, trailMask * 0.92);
 
-        float dShrineTrail = distToSeg2D(wp.xz, vec2(-8.2, -5.6), vec2(-20.2, -9.2)) + (nMid - 0.5) * 0.38;
-        float dCabinTrailA = distToSeg2D(wp.xz, vec2(3.0, -6.5), vec2(14.5, -10.5)) + (nMid - 0.5) * 0.38;
-        float dCabinTrailB = distToSeg2D(wp.xz, vec2(14.5, -10.5), vec2(24.6, -14.8)) + (nMid - 0.5) * 0.38;
-        float branchTrailMask = max(
-          1.0 - smoothstep(0.45, 1.30, dShrineTrail),
-          1.0 - smoothstep(0.45, 1.30, min(dCabinTrailA, dCabinTrailB))
-        ) * smoothstep(3.2, 4.5, distStream);
-
-        float trailMask = max(mainTrailMask, branchTrailMask);
-        vec3 wornEarth = mix(vec3(0.018, 0.014, 0.010), vec3(0.042, 0.036, 0.028), microGrit);
-        groundCol = mix(groundCol, wornEarth, trailMask * 0.86);
+        // Gravel/stone rest pad around the entry lantern & wooden viewing bench (-1.75, 11.45)
+        float dEntryPad = length((wp.xz - vec2(-1.75, 11.45)) * vec2(0.84, 1.02));
+        float entryPadMask = 1.0 - smoothstep(1.35, 2.05, dEntryPad + (nMicro - 0.5) * 0.25);
+        vec3 gravelPad = mix(vec3(0.048, 0.046, 0.042), vec3(0.082, 0.078, 0.070), trailPebble);
+        groundCol = mix(groundCol, gravelPad, entryPadMask * 0.88);
 
         // Deep moss & dark humus contact skirt blending the Torii Shrine terrace & Cabin piers into the knoll
-        float dShrinePad = length((wp.xz - vec2(-26.0, -12.0)) * vec2(0.85, 1.0));
+        float dShrinePad = length((wp.xz - vec2(-18.0, -15.0)) * vec2(0.85, 1.0));
         float shrineSkirt = (1.0 - smoothstep(2.8, 6.8, dShrinePad)) * smoothstep(1.4, 3.6, dShrinePad);
         groundCol = mix(groundCol, mix(deepMoss, dampHumus, 0.35), shrineSkirt * 0.78);
 
-        // 4. Darkened damp riverbank mud & wet slate pebbles (zero pale white shoreline stripe!)
+        // 4. Darkened damp riverbank mud & wet slate pebbles
         float bankMix = 1.0 - smoothstep(2.2, 5.8, distStream + (nMid - 0.5) * 1.5);
-        vec3 dampPebble = mix(vec3(0.016, 0.018, 0.016), vec3(0.034, 0.032, 0.026), microGrit);
+        vec3 dampPebble = mix(vec3(0.015, 0.017, 0.015), vec3(0.032, 0.030, 0.025), microGrit);
         vec3 wetBankMud = vec3(0.009, 0.012, 0.010);
         float wetness = 1.0 - smoothstep(2.0, 5.0, distStream + (nMicro - 0.5) * 0.8);
         vec3 shoreCol = mix(dampPebble, wetBankMud, wetness * 0.92);
@@ -2173,7 +2210,7 @@ export function createValleyTerrainMaterial(customUniforms?: Partial<{
         // Subtle animated canopy dapple highlights complementing real PCFSoftShadowMap
         vec2 dappleUv = wp.xz * 0.085 + vec2(uTime * 0.025 * uWindSpeed, uTime * 0.015 * uWindSpeed);
         float sunDapple = smoothstep(0.42, 0.72, tFbm(dappleUv));
-        groundCol *= (0.80 + 0.38 * detailA.a) * (0.90 + 0.20 * sunDapple);
+        groundCol *= (0.78 + 0.42 * detailA.a) * (0.90 + 0.20 * sunDapple);
 
         diffuseColor.rgb = groundCol;`
       )
@@ -2184,22 +2221,24 @@ export function createValleyTerrainMaterial(customUniforms?: Partial<{
         float rDistStream = abs(vTerrainWorldPos.x - rStreamX);
         float rWet = 1.0 - smoothstep(2.2, 5.4, rDistStream);
         float rTrail = 1.0 - smoothstep(0.6, 1.6, abs(vTerrainWorldPos.x - mistyTrailX(vTerrainWorldPos.z)));
-        roughnessFactor = mix(0.92, 0.36, max(rWet * 0.90, rTrail * 0.35));`
+        roughnessFactor = mix(0.92, 0.38, max(rWet * 0.90, rTrail * 0.32));`
       )
       .replace(
         '#include <normal_fragment_maps>',
         `#include <normal_fragment_maps>
-        vec4 dNormA = texture2D(uDetailTex, vTerrainWorldPos.xz * 0.42);
-        vec4 dNormB = texture2D(uDetailTex, vTerrainWorldPos.xz * 1.15);
+        vec4 dNormA = texture2D(uDetailTex, vTerrainWorldPos.xz * 0.48);
+        vec4 dNormB = texture2D(uDetailTex, vTerrainWorldPos.xz * 1.45);
+        float nMidNorm = tFbm(vTerrainWorldPos.xz * 0.34);
+        float trailReliefBoost = 1.0 + getTrailMaskAt(vTerrainWorldPos.xz, nMidNorm) * 1.15;
         vec3 worldPerturb = vec3(
-          (dNormA.r - 0.5) * 0.34 + (dNormB.b - 0.5) * 0.26,
+          (dNormA.r - 0.5) * 0.46 + (dNormB.b - 0.5) * 0.38,
           0.0,
-          (dNormA.g - 0.5) * 0.34 + (dNormB.a - 0.5) * 0.26
-        );
+          (dNormA.g - 0.5) * 0.46 + (dNormB.a - 0.5) * 0.38
+        ) * trailReliefBoost;
         normal = normalize(normal + (viewMatrix * vec4(worldPerturb, 0.0)).xyz);`
       );
   };
-  material.customProgramCacheKey = () => 'misty-forest-terrain-pbr-v2';
+  material.customProgramCacheKey = () => 'misty-forest-terrain-pbr-v3';
 
   return { material, uniforms };
 }
@@ -2685,18 +2724,18 @@ export function createWaterfallMaterial(customUniforms?: Partial<{
         float rockSplit2 = exp(-pow((xShifted - 0.66) * 11.5, 2.0)) * exp(-pow((vUv.y - 0.38) * 7.0, 2.0));
         float rockHole = clamp((rockSplit1 + rockSplit2) * 1.15, 0.0, 0.92);
 
-        // Feathered organic edge silhouette so waterfall borders are lacy spray, never rigid straight bands
-        float edgeJitter = (streak1 - 0.5) * 0.28 + (streak2 - 0.5) * 0.14 + (streak3 - 0.5) * 0.08;
+        // Feathered organic edge silhouette so waterfall borders are lacy braided water/mist ribbons, never a solid opaque white cone
+        float edgeJitter = (streak1 - 0.5) * 0.34 + (streak2 - 0.5) * 0.16 + (streak3 - 0.5) * 0.09;
         float edgeDist = abs(vUv.x - 0.5) * 2.0 + edgeJitter;
-        float edgeFade = 1.0 - smoothstep(0.32, 0.94, edgeDist);
+        float edgeFade = 1.0 - smoothstep(0.24, 0.88, edgeDist);
         float topFade = smoothstep(1.0, 0.82 + 0.05 * streak1, vUv.y);
         float bottomFade = smoothstep(0.0, 0.18 + 0.07 * streak2, vUv.y);
         float crestFoam = smoothstep(0.74, 0.96, vUv.y);
-        float plungeSplash = 1.0 - smoothstep(0.0, 0.38, vUv.y);
+        float plungeSplash = 1.0 - smoothstep(0.0, 0.36, vUv.y);
 
-        vec3 aquaCore = vec3(0.06, 0.24, 0.32);
-        vec3 whiteFoam = vec3(0.92, 0.96, 0.98);
-        float foamMask = smoothstep(0.22 - uLayerMode * 0.10, 0.72, cascade + crestFoam * 0.44 + plungeSplash * 0.68 + shelfBurst * 0.65);
+        vec3 aquaCore = vec3(0.09, 0.28, 0.36);
+        vec3 whiteFoam = vec3(0.90, 0.95, 0.97);
+        float foamMask = smoothstep(0.28 - uLayerMode * 0.08, 0.78, cascade + crestFoam * 0.36 + plungeSplash * 0.56 + shelfBurst * 0.58);
         vec3 col = mix(aquaCore, whiteFoam, foamMask);
 
         // Golden-hour sun rim & droplet sparkles
@@ -2704,12 +2743,12 @@ export function createWaterfallMaterial(customUniforms?: Partial<{
         float sparkle = pow(streak3, 3.8) * (0.85 + 0.40 * sunRim);
         col += vec3(1.16, 1.00, 0.74) * sparkle;
 
-        float ribbonGap = mix(0.46, 1.0, smoothstep(0.22, 0.72, cascade));
-        float layerOpacity = uLayerMode > 0.5 ? 0.58 : 0.92;
+        float ribbonGap = mix(0.24, 1.0, smoothstep(0.28, 0.76, cascade));
+        float layerOpacity = uLayerMode > 0.5 ? 0.38 : 0.72;
         float alpha = clamp(
-          (0.42 + 0.54 * foamMask) * edgeFade * ribbonGap * (0.14 + 0.86 * topFade) * bottomFade * (1.0 - rockHole * 0.86) * layerOpacity,
+          (0.32 + 0.54 * foamMask) * edgeFade * ribbonGap * (0.14 + 0.86 * topFade) * bottomFade * (1.0 - rockHole * 0.88) * layerOpacity,
           0.0,
-          0.92
+          0.76
         );
         if (alpha < 0.02) discard;
 
@@ -2913,21 +2952,22 @@ export function createSunbeamMaterial(): THREE.ShaderMaterial {
         vec3 V = normalize(cameraPosition - vWorldPos);
         float camDist = length(cameraPosition - vWorldPos);
 
-        // Soft grazing Fresnel + wide exponentially-faded crepuscular mist glow (zero sharp tan diagonal bars or top-down seams!)
-        float facing = pow(abs(dot(N, V)), 5.2);
-        float vertFade = smoothstep(0.0, 0.45, vUv.y) * exp(-vUv.y * 2.55) * 1.65;
-        float ray1 = 0.72 + 0.28 * sin(vUv.x * 6.283185 + uTime * 0.22 + vWorldPos.x * 0.14);
-        float ray2 = 0.76 + 0.24 * cos(vUv.x * 12.56637 - uTime * 0.34 + vWorldPos.z * 0.18);
-        float rays = clamp(ray1 * ray2, 0.0, 1.0);
+        // Soft volumetric crepuscular light shafts slanting through the canopy (smooth edge falloff, zero top-down seams)
+        float facing = pow(abs(dot(N, V)), 2.25);
+        float vertFade = smoothstep(0.0, 0.28, vUv.y) * exp(-vUv.y * 1.45) * 1.55;
+        float ray1 = 0.62 + 0.38 * sin(vUv.x * 6.283185 + uTime * 0.20 + vWorldPos.x * 0.16);
+        float ray2 = 0.68 + 0.32 * cos(vUv.x * 12.56637 - uTime * 0.30 + vWorldPos.z * 0.20);
+        float ray3 = 0.78 + 0.22 * sin(vUv.x * 18.84955 + uTime * 0.15);
+        float rays = clamp(ray1 * ray2 * ray3, 0.0, 1.0);
 
-        float nearFade = smoothstep(8.0, 20.0, camDist);
-        float distFade = smoothstep(135.0, 32.0, camDist);
-        float topDownFade = smoothstep(0.64, 0.24, abs(V.y));
+        float nearFade = smoothstep(4.5, 13.0, camDist);
+        float distFade = smoothstep(145.0, 30.0, camDist);
+        float topDownFade = smoothstep(0.58, 0.18, abs(V.y));
 
-        float alpha = facing * vertFade * rays * nearFade * distFade * topDownFade * 0.018 * uIntensity * (1.0 + uBassEnergy * 0.20);
+        float alpha = facing * vertFade * rays * nearFade * distFade * topDownFade * 0.165 * uIntensity * (1.0 + uBassEnergy * 0.22);
         if (alpha < 0.001) discard;
 
-        vec3 beamCol = vec3(1.10, 0.96, 0.74);
+        vec3 beamCol = vec3(1.18, 0.94, 0.56);
         gl_FragColor = vec4(beamCol, alpha);
       }
     `,
@@ -3083,14 +3123,14 @@ export function createValleyMistMaterial(customUniforms?: Partial<{
         if (r > 1.0) discard;
         float radialFade = exp(-r * r * 3.2) * (1.0 - smoothstep(0.42, 0.98, r));
 
-        // Fade out vertical mist cards when viewed near edge-on or from top-down; keep horizontal blankets soft via radialFade
         vec3 V = normalize(cameraPosition - vWorldPos);
         vec3 N = normalize(vWorldNormal);
         float isHoriz = smoothstep(0.55, 0.80, abs(N.y));
         float vertViewFade = smoothstep(0.22, 0.65, abs(dot(N, V))) * smoothstep(0.76, 0.42, abs(V.y));
-        float viewFade = mix(vertViewFade, 1.0, isHoriz);
+        float topDownSoften = mix(1.0, 0.42, smoothstep(0.52, 0.88, abs(V.y)));
+        float viewFade = mix(vertViewFade, topDownSoften, isHoriz);
 
-        float alpha = smoothstep(0.30, 0.82, n) * radialFade * viewFade * 0.22 * uIntensity;
+        float alpha = smoothstep(0.26, 0.82, n) * radialFade * viewFade * 0.25 * uIntensity;
         if (alpha < 0.004) discard;
 
         gl_FragColor = vec4(uMistColor, alpha);
@@ -3186,17 +3226,18 @@ export function createStreamFogRibbonMaterial(customUniforms?: Partial<{
         vec2 flowB = vec2(vWorldPos.x * 0.34 - uTime * 0.06, vWorldPos.z * 0.19 - uTime * 0.36);
         float wisp = sfFbm(flowA) * 0.62 + sfFbm(flowB) * 0.38;
 
-        float acrossFade = 1.0 - smoothstep(0.14, 0.96, abs(vUv.x - 0.5) * 2.0);
+        float acrossFade = 1.0 - smoothstep(0.08, 0.92, abs(vUv.x - 0.5) * 2.0);
         float lengthFade = smoothstep(0.0, 0.20, vUv.y) * smoothstep(1.0, 0.80, vUv.y);
         float camDist = length(cameraPosition - vWorldPos);
-        float nearFade = smoothstep(3.8, 11.0, camDist);
-
-        float alpha = smoothstep(0.38, 0.82, wisp) * acrossFade * lengthFade * nearFade * 0.24 * uIntensity;
-        if (alpha < 0.004) discard;
+        float nearFade = smoothstep(3.2, 9.5, camDist);
 
         vec3 V = normalize(vWorldPos - cameraPosition);
-        float sunForward = pow(max(dot(V, normalize(uSunDirection)), 0.0), 3.6);
-        vec3 col = mix(uMistColor, vec3(0.92, 0.86, 0.72), sunForward * 0.34);
+        float topDownSoften = mix(1.0, 0.40, smoothstep(0.54, 0.88, abs(V.y)));
+        float alpha = smoothstep(0.32, 0.82, wisp) * acrossFade * lengthFade * nearFade * topDownSoften * 0.26 * uIntensity;
+        if (alpha < 0.004) discard;
+
+        float sunForward = pow(max(dot(V, normalize(uSunDirection)), 0.0), 3.2);
+        vec3 col = mix(uMistColor, vec3(0.96, 0.90, 0.76), sunForward * 0.42);
 
         gl_FragColor = vec4(col, alpha);
         #include <fog_fragment>
@@ -3377,9 +3418,9 @@ export function createTroutMaterial(customUniforms?: Partial<{
         vec3 L = normalize(uSunDirection);
         vec3 V = normalize(cameraPosition - vWorldPos);
         vec3 H = normalize(L + V);
-        float NdotL = clamp(dot(N, L) * 0.65 + 0.35, 0.0, 1.0);
-        float wetSpec = pow(max(dot(N, H), 0.0), 42.0) * 0.95;
-        vec3 col = vColor * (0.45 + 0.75 * NdotL) + vec3(1.05, 0.96, 0.76) * wetSpec;
+        float NdotL = clamp(dot(N, L) * 0.60 + 0.35, 0.0, 1.0);
+        float wetSpec = pow(max(dot(N, H), 0.0), 64.0) * 0.45;
+        vec3 col = vColor * (0.32 + 0.55 * NdotL) + vec3(0.96, 0.90, 0.74) * wetSpec;
         gl_FragColor = vec4(col, 1.0);
         #include <fog_fragment>
       }
@@ -3435,11 +3476,11 @@ export function createTroutRippleMaterial(): THREE.ShaderMaterial {
         float ringRadius = 0.14 + vAge * 0.78;
         float ring1 = exp(-pow((r - ringRadius) * 18.0, 2.0));
         float ring2 = exp(-pow((r - max(0.05, ringRadius - 0.18)) * 22.0, 2.0)) * 0.65;
-        float fade = (1.0 - smoothstep(0.35, 1.0, vAge)) * smoothstep(0.0, 0.08, vAge);
-        float alpha = (ring1 + ring2) * fade * 0.72;
+        float fade = (1.0 - smoothstep(0.32, 1.0, vAge)) * smoothstep(0.0, 0.10, vAge);
+        float alpha = (ring1 + ring2) * fade * 0.28;
         if (alpha < 0.01) discard;
 
-        vec3 col = vec3(0.88, 0.96, 0.96);
+        vec3 col = vec3(0.76, 0.86, 0.88);
         gl_FragColor = vec4(col, alpha);
         #include <fog_fragment>
       }

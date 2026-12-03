@@ -564,8 +564,8 @@ function addAncientHanoiTree(
   const golden = Math.PI * (3 - Math.sqrt(5));
   for (let bi = 0; bi < boughTips.length; bi++) {
     const [cx, cy, cz] = boughTips[bi];
-    const subR = bi === 0 ? crownR * 0.76 : crownR * 0.60;
-    const cards = bi === 0 ? 14 : 9;
+    const subR = bi === 0 ? crownR * 0.80 : crownR * 0.64;
+    const cards = bi === 0 ? 18 : 12;
     for (let k = 0; k < cards; k++) {
       const f = (k + 0.5) / cards;
       const ny = (f - 0.15) * 1.15;
@@ -573,8 +573,8 @@ function addAncientHanoiTree(
       const th = k * golden + rand() * 0.4;
       const nx = Math.cos(th) * rRing;
       const nz = Math.sin(th) * rRing;
-      const dist = subR * (0.52 + rand() * 0.52);
-      const cw = subR * (0.82 + rand() * 0.40);
+      const dist = subR * (0.50 + rand() * 0.52);
+      const cw = subR * (0.95 + rand() * 0.44);
       const card = new THREE.PlaneGeometry(cw, cw * 0.84);
       card.rotateX((rand() - 0.5) * 1.1);
       card.rotateY(th + (rand() - 0.5) * 1.2);
@@ -2362,6 +2362,22 @@ export function buildVanMieuQuocTuGiamComplex(input: VanMieuBuilderInput): THREE
   // Courtyard Silk Lanterns strictly along south spawn promenade (`z >= 28` — zero blocking of Khuê Văn Các brick walls!)
   const lanternSilkParts: THREE.BufferGeometry[] = [];
   const lanternCoreParts: THREE.BufferGeometry[] = [];
+  const lanternGlowPools: THREE.BufferGeometry[] = [];
+  const addGroundLightPool = (px: number, py: number, pz: number, radius: number, hex = '#ffb048') => {
+    const g = new THREE.PlaneGeometry(radius * 2, radius * 2);
+    g.rotateX(-Math.PI * 0.5);
+    const c = new THREE.Color(hex);
+    const cnt = g.attributes.position.count;
+    const cols = new Float32Array(cnt * 3);
+    for (let ci = 0; ci < cnt; ci++) {
+      cols[ci * 3] = c.r;
+      cols[ci * 3 + 1] = c.g;
+      cols[ci * 3 + 2] = c.b;
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+    g.translate(px, py, pz);
+    lanternGlowPools.push(g);
+  };
   for (const lp of lanternPositions) {
     addCyl(kvcCrimsonParts, 0.045, 0.055, 1.72, 8, lp.x, lp.y + 0.85, lp.z);
     const armDir = lp.x < 0 ? 1 : -1;
@@ -2377,7 +2393,10 @@ export function buildVanMieuQuocTuGiamComplex(input: VanMieuBuilderInput): THREE
     const core = createLanternCoreGeometry(0.24, 0.58);
     core.translate(lx, ly, lp.z);
     lanternCoreParts.push(core);
+    addGroundLightPool(lx, lp.y + 0.035, lp.z, 3.6, '#ffac46');
   }
+  addGroundLightPool(0, getVietnamHeritageHeight(0, 44.5) + 0.05, 44.5, 5.4, '#ffb658');
+  addGroundLightPool(0, courtY + 0.05, 0, 5.8, '#ffc064');
 
   // Waving Silk Ceremonial Festival Banners wider at `x = ±11.8m` (`GTQ-29` — graceful framing of spawn vista!)
   const plazaFlagHandle = sharedShaders
@@ -2686,6 +2705,7 @@ export function buildVanMieuQuocTuGiamComplex(input: VanMieuBuilderInput): THREE
       const lCore = createLanternCoreGeometry(0.22, 0.52);
       lCore.translate(lx - side * 0.42, ly + 2.42, lz);
       lanternCoreParts.push(lCore);
+      addGroundLightPool(lx - side * 0.42, ly + 0.035, lz, 3.4, '#ffac46');
     }
   }
 
@@ -2721,9 +2741,17 @@ export function buildVanMieuQuocTuGiamComplex(input: VanMieuBuilderInput): THREE
       addCyl(vmW2Stone, 0.16, 0.22, 1.25, 6, side * 7.2, ly + 0.62, lz);
       addBox(vmW2Stone, 0.44, 0.16, 0.44, side * 7.2, ly + 1.32, lz);
     }
-    // 266-267. Courtyard 2 heritage exhibition boards & scholar benches
+    // 266-267. Courtyard 2 heritage exhibition boards (carved plinth, timber posts, gold plaque & tiled eaves cap!) & scholar benches
     const c2y = getVietnamHeritageHeight(side * 9.5, 31.0);
-    addBox(vmW2Wood, 0.12, 1.95, 1.85, side * 9.5, c2y + 0.85, 31.0);
+    addBox(vmW2Stone, 0.42, 0.28, 2.15, side * 9.5, c2y + 0.14, 31.0);
+    addBox(vmW2Wood, 0.10, 1.65, 1.75, side * 9.5, c2y + 1.10, 31.0);
+    addBox(vmW2Gold, 0.14, 1.25, 1.42, side * 9.5, c2y + 1.12, 31.0);
+    for (const pz of [-0.95, 0.95]) {
+      addCyl(vmW2Crimson, 0.06, 0.07, 1.95, 6, side * 9.5, c2y + 1.18, 31.0 + pz);
+    }
+    const c2Cap = createHueImperialHipRoofGeometry(0.85, 2.35, 0.22, 1.45, 0.42, 0.12, 4, 3, true);
+    c2Cap.translate(side * 9.5, c2y + 2.10, 31.0);
+    vmW2Roof.push(c2Cap);
     addBox(vmW2Wood, 0.48, 0.44, 2.2, side * 15.8, getVietnamHeritageHeight(side * 15.8, 33.5) + 0.54, 33.5);
     // 268-270. Carved Thanh Hóa stone lanterns & incense stands flanking KVC (replaces cone/pyramid props), drainage footbridges & Courtyard 3 bonsai plinths
     const kvcSy = getVietnamHeritageHeight(side * 5.8, 25.5);
@@ -2731,6 +2759,7 @@ export function buildVanMieuQuocTuGiamComplex(input: VanMieuBuilderInput): THREE
     const slCore = createLanternCoreGeometry(0.14, 0.24);
     slCore.translate(side * 5.8, kvcSy + 1.12, 25.5);
     lanternCoreParts.push(slCore);
+    addGroundLightPool(side * 5.8, kvcSy + 0.035, 25.5, 3.2, '#ffae48');
     addBox(vmW2Stone, 1.45, 0.14, 0.85, side * 6.5, getVietnamHeritageHeight(side * 6.5, 36.5) + 0.10, 36.5);
     addBox(vmW2Stone, 1.15, 0.38, 1.15, side * 11.5, getVietnamHeritageHeight(side * 11.5, 2.5) + 0.19, 2.5);
   }
@@ -2845,11 +2874,31 @@ export function buildVanMieuQuocTuGiamComplex(input: VanMieuBuilderInput): THREE
     // 525. Bát Tràng rainwater jars tucked at Văn Miếu Môn corners
     addCyl(vmW3Brick, 0.24, 0.28, 0.54, 6, side * 6.2, vmmY + 0.27, vmmZ - 1.6);
   }
-  addBox(vmW3Wood, 1.35, 0.95, 0.58, 6.8, getVietnamHeritageHeight(6.8, 59.5) + 0.48, 59.5);
+  // Carved stone-plinthed welcome inscription pedestal & scholar reception table (replaces flat dark boxes!)
+  const deskY = getVietnamHeritageHeight(6.8, 59.5);
+  addBox(vmW3Stone, 1.55, 0.18, 0.78, 6.8, deskY + 0.09, 59.5);
+  for (const lx of [-0.55, 0.55]) {
+    for (const lz of [-0.22, 0.22]) {
+      addCyl(vmW3Wood, 0.05, 0.06, 0.72, 6, 6.8 + lx, deskY + 0.48, 59.5 + lz);
+    }
+  }
+  addBox(vmW3Wood, 1.38, 0.12, 0.64, 6.8, deskY + 0.88, 59.5);
+  addBox(vmW3Gold, 0.48, 0.06, 0.36, 6.8, deskY + 0.96, 59.5);
   for (const side of [-1, 1]) {
     addBox(vmW3Stone, 2.6, 0.14, 0.85, side * 5.8, getVietnamHeritageHeight(side * 5.8, 55.6) + 0.34, 55.6);
   }
-  addBox(vmW3Wood, 1.45, 1.65, 0.95, 13.8, getVietnamHeritageHeight(13.8, 58.2) + 0.82, 58.2);
+  const kioskY = getVietnamHeritageHeight(13.8, 58.2);
+  addBox(vmW3Stone, 1.75, 0.28, 1.25, 13.8, kioskY + 0.14, 58.2);
+  for (const ox of [-0.68, 0.68]) {
+    for (const oz of [-0.42, 0.42]) {
+      addCyl(vmW3Crimson, 0.06, 0.075, 1.75, 6, 13.8 + ox, kioskY + 1.15, 58.2 + oz);
+    }
+  }
+  addBox(vmW3Wood, 1.25, 0.95, 0.16, 13.8, kioskY + 1.22, 58.2);
+  addBox(vmW3Gold, 0.96, 0.72, 0.20, 13.8, kioskY + 1.24, 58.2);
+  const kioskRoof = createHueImperialHipRoofGeometry(2.15, 1.65, 1.05, 0.55, 0.65, 0.18, 4, 3, true);
+  kioskRoof.translate(13.8, kioskY + 1.98, 58.2);
+  vmW3Roof.push(kioskRoof);
   addBox(vmW3Stone, 0.92, 1.45, 0.24, 9.2, getVietnamHeritageHeight(9.2, 54.5) + 0.72, 54.5);
 
   // 526-550. Đại Trung Môn, Khuê Văn Các (at z = 0!) & Courtyard 2 details (đấu củng, wooden shutters, ladder, poetry desk, lanterns, vitrines, chess/poetry tables)
@@ -2947,7 +2996,13 @@ export function buildVanMieuQuocTuGiamComplex(input: VanMieuBuilderInput): THREE
     addCyl(vmW3Bronze, 0.26, 0.18, 0.52, 6, side * 4.8, getVietnamHeritageHeight(side * 4.8, -35.8) + 0.26, -35.8);
     addCyl(vmW3Stone, 0.22, 0.28, 0.85, 6, side * 2.8, getVietnamHeritageHeight(side * 2.8, -35.6) + 0.42, -35.6);
     addBox(vmW3Brick, 2.2, 0.32, 1.15, side * 8.2, getVietnamHeritageHeight(side * 8.2, -10.5) + 0.16, -10.5);
-    addBox(vmW3Wood, 0.12, 1.55, 1.65, side * 10.2, getVietnamHeritageHeight(side * 10.2, 6.2) + 0.78, 6.2);
+    const eb6Y = getVietnamHeritageHeight(side * 10.2, 6.2);
+    addBox(vmW3Stone, 0.40, 0.26, 1.95, side * 10.2, eb6Y + 0.13, 6.2);
+    addBox(vmW3Wood, 0.10, 1.45, 1.62, side * 10.2, eb6Y + 0.96, 6.2);
+    addBox(vmW3Gold, 0.14, 1.10, 1.32, side * 10.2, eb6Y + 0.98, 6.2);
+    const eb6Cap = createHueImperialHipRoofGeometry(0.75, 2.15, 0.20, 1.35, 0.38, 0.12, 4, 3, true);
+    eb6Cap.translate(side * 10.2, eb6Y + 1.72, 6.2);
+    vmW3Roof.push(eb6Cap);
     addBox(vmW3Brick, 0.28, 0.10, 18.0, side * 24.0, nbY + 0.05, wellCz);
     addBox(vmW3Wood, 0.10, 1.65, 0.10, side * 14.5, wellCenterY + 0.82, -12.0);
   }
@@ -3137,7 +3192,13 @@ export function buildVanMieuQuocTuGiamComplex(input: VanMieuBuilderInput): THREE
     addCyl(vmW4Crimson, 0.04, 0.05, 3.8, 5, side * 15.5, bpY + 1.82, 52.5);
     addCyl(vmW4Bronze, 0.22, 0.16, 0.42, 6, side * 12.5, dtmExpY + 0.21, 46.8);
     addCyl(vmW4Brick, 0.24, 0.28, 0.52, 6, side * 18.5, getVietnamHeritageHeight(side * 18.5, 30.0) + 0.26, 30.0);
-    addBox(vmW4Wood, 0.12, 1.55, 1.65, side * 9.5, getVietnamHeritageHeight(side * 9.5, 16.5) + 0.78, 16.5);
+    const eb16Y = getVietnamHeritageHeight(side * 9.5, 16.5);
+    addBox(vmW4Stone, 0.40, 0.26, 1.95, side * 9.5, eb16Y + 0.13, 16.5);
+    addBox(vmW4Wood, 0.10, 1.45, 1.62, side * 9.5, eb16Y + 0.96, 16.5);
+    addBox(vmW4Gold, 0.14, 1.10, 1.32, side * 9.5, eb16Y + 0.98, 16.5);
+    const eb16Cap = createHueImperialHipRoofGeometry(0.75, 2.15, 0.20, 1.35, 0.38, 0.12, 4, 3, true);
+    eb16Cap.translate(side * 9.5, eb16Y + 1.72, 16.5);
+    vmW4Roof.push(eb16Cap);
     addCyl(vmW4Stone, 0.14, 0.18, 0.68, 5, side * 13.5, wellCenterY + 0.34, -12.5);
     addCyl(vmW4Stone, 0.14, 0.18, 0.68, 5, side * 13.5, wellCenterY + 0.34, -35.5);
     addBox(vmW4Stone, 1.65, 0.42, 0.48, side * 6.8, getVietnamHeritageHeight(side * 6.8, -34.8) + 0.21, -34.8);
@@ -3146,9 +3207,32 @@ export function buildVanMieuQuocTuGiamComplex(input: VanMieuBuilderInput): THREE
   }
   addCyl(vmW4Stone, 0.38, 0.30, 0.72, 6, 0, getVietnamHeritageHeight(0, -7.8) + 0.36, -7.8);
   addBox(vmW4Wood, 0.10, 1.65, 0.10, -6.2, wellCenterY + 0.82, -10.5);
+  // Open-sided 4-pillar Vietnamese heritage welcome pavilion (*Trạm Tiếp Đón Văn Miếu*) replacing charred dark box!
   const gbY = getVietnamHeritageHeight(15.8, 57.5);
-  addBox(vmW4Wood, 2.4, 2.15, 2.0, 15.8, gbY + 1.08, 57.5);
-  addBox(vmW4Roof, 2.9, 0.30, 2.5, 15.8, gbY + 2.30, 57.5);
+  addBox(vmW4Stone, 3.1, 0.34, 2.6, 15.8, gbY + 0.17, 57.5);
+  addBox(vmW4Brick, 2.6, 0.56, 0.16, 15.8, gbY + 0.62, 57.5 - 1.05);
+  for (const gx of [-1.25, 1.25]) {
+    for (const gz of [-1.02, 1.02]) {
+      addCyl(vmW4Crimson, 0.095, 0.115, 2.35, 7, 15.8 + gx, gbY + 1.50, 57.5 + gz);
+      addCyl(vmW4Stone, 0.14, 0.16, 0.14, 6, 15.8 + gx, gbY + 0.40, 57.5 + gz);
+    }
+  }
+  addBox(vmW4Crimson, 2.75, 0.16, 0.16, 15.8, gbY + 2.62, 57.5 - 1.02);
+  addBox(vmW4Crimson, 2.75, 0.16, 0.16, 15.8, gbY + 2.62, 57.5 + 1.02);
+  addBox(vmW4Crimson, 0.16, 0.16, 2.25, 15.8 - 1.25, gbY + 2.62, 57.5);
+  addBox(vmW4Crimson, 0.16, 0.16, 2.25, 15.8 + 1.25, gbY + 2.62, 57.5);
+  addBox(vmW4Wood, 1.35, 0.78, 0.68, 15.8, gbY + 0.72, 57.5 - 0.15);
+  addBox(vmW4Gold, 1.15, 0.34, 0.08, 15.8, gbY + 2.38, 57.5 + 1.06);
+  const gbRoof = createHueImperialHipRoofGeometry(3.65, 3.15, 1.55, 0.95, 1.08, 0.28, 6, 4, true);
+  gbRoof.translate(15.8, gbY + 2.64, 57.5);
+  vmW4Roof.push(gbRoof);
+  const gbLantern = createRibbedLanternShellGeometry(0.18, 0.42, 8, 6);
+  gbLantern.translate(15.8, gbY + 2.15, 57.5);
+  lanternSilkParts.push(gbLantern);
+  const gbCore = createLanternCoreGeometry(0.18, 0.42);
+  gbCore.translate(15.8, gbY + 2.15, 57.5);
+  lanternCoreParts.push(gbCore);
+  addGroundLightPool(15.8, gbY + 0.36, 57.5, 3.5, '#ffb454');
 
   // 969-1000. North Imperial Academy Expansion (z = -55..-65): Tiền Đường Hall, 4 Imperial Exam Tents (Lều Chõng), Proctor Tower, Chu Văn An Pavilion & North Wall
   const naY = getVietnamHeritageHeight(0, -61.5);
@@ -3499,11 +3583,18 @@ export function buildVanMieuQuocTuGiamComplex(input: VanMieuBuilderInput): THREE
       addBox(vmW20Crimson, 3.0, 0.24, 0.22, side * 3.2, dtmExpY + 3.68, dtmExpZ + pz);
     }
     addBox(vmW20Wood, 3.0, 0.12, 4.4, side * 3.2, dtmExpY + 3.76, dtmExpZ);
+    for (const rZ of [-1.4, 0.0, 1.4]) {
+      addBox(vmW20Crimson, 2.85, 0.12, 0.14, side * 3.2, dtmExpY + 3.69, dtmExpZ + rZ);
+    }
   }
   for (const pz of [-2.1, 2.1]) {
     addBox(vmW20Crimson, 3.8, 0.24, 0.22, 0, dtmExpY + 5.18, dtmExpZ + pz);
   }
   addBox(vmW20Wood, 3.8, 0.12, 4.4, 0, dtmExpY + 5.24, dtmExpZ);
+  for (const rZ of [-1.45, -0.48, 0.48, 1.45]) {
+    addBox(vmW20Crimson, 3.65, 0.14, 0.15, 0, dtmExpY + 5.16, dtmExpZ + rZ);
+    addBox(vmW20Gold, 1.65, 0.06, 0.08, 0, dtmExpY + 5.12, dtmExpZ + rZ);
+  }
   for (const px of [-4.6, -1.8, 1.8, 4.6]) {
     const tieY = Math.abs(px) < 2.5 ? dtmExpY + 5.18 : dtmExpY + 3.68;
     addBox(vmW20Crimson, 0.20, 0.22, 4.4, px, tieY, dtmExpZ);
@@ -3858,6 +3949,12 @@ export function buildVanMieuQuocTuGiamComplex(input: VanMieuBuilderInput): THREE
     const lanternCoreMesh = new THREE.Mesh(mergeNormalized(lanternCoreParts), lanternCoreMaterial);
     lanternCoreMesh.name = 'VietnameseLanternCores';
     group.add(lanternCoreMesh);
+  }
+  if (lanternGlowPools.length > 0 && sharedShaders?.warmLightPool) {
+    const lanternPoolMesh = new THREE.Mesh(mergeNormalized(lanternGlowPools), sharedShaders.warmLightPool.material);
+    lanternPoolMesh.name = 'VanMieuLanternWarmGroundPools';
+    lanternPoolMesh.renderOrder = 2;
+    group.add(lanternPoolMesh);
   }
 
   tagMotifIds(group, [

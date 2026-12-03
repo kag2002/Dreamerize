@@ -341,9 +341,10 @@ function drawTile3LobeliaVioletBloom(ctx: CanvasRenderingContext2D, hCtx: Canvas
 }
 
 function drawTile4ChateauAshlarStone(ctx: CanvasRenderingContext2D, hCtx: CanvasRenderingContext2D, ox: number, oy: number, s: number): void {
-  ctx.fillStyle = '#9c9384';
+  // Warm weathered Vietnamese mountain sandstone & granite masonry (replaces bright European white limestone)
+  ctx.fillStyle = '#6e604f';
   ctx.fillRect(ox, oy, s, s);
-  hCtx.fillStyle = '#505050';
+  hCtx.fillStyle = '#4c4c4c';
   hCtx.fillRect(ox, oy, s, s);
 
   const rows = 8;
@@ -354,20 +355,21 @@ function drawTile4ChateauAshlarStone(ctx: CanvasRenderingContext2D, hCtx: Canvas
     const off = (r % 2) * (cw * 0.5);
     for (let c = -1; c <= cols; c++) {
       const k = hash2i(c + 3, r + 3, 501);
-      const base = Math.floor(148 + k * 26);
-      ctx.fillStyle = `rgb(${base}, ${base - 8}, ${base - 18})`;
+      const base = Math.floor(136 + k * 24);
+      ctx.fillStyle = `rgb(${base + 8}, ${base - 6}, ${base - 24})`;
       ctx.fillRect(ox + c * cw + off + 3, oy + r * rh + 3, cw - 6, rh - 6);
-      hCtx.fillStyle = '#d2d2d2';
+      hCtx.fillStyle = '#d0d0d0';
       hCtx.fillRect(ox + c * cw + off + 3, oy + r * rh + 3, cw - 6, rh - 6);
     }
   }
-  drawSpeckles(ctx, hCtx, ox, oy, s, 260, 502, 'rgba(105,96,82,0.16)', 'rgba(245,240,228,0.16)', 1, 5);
+  drawSpeckles(ctx, hCtx, ox, oy, s, 320, 502, 'rgba(66,78,48,0.22)', 'rgba(195,174,146,0.18)', 1, 5);
 }
 
 function drawTile5SlateMansardRoof(ctx: CanvasRenderingContext2D, hCtx: CanvasRenderingContext2D, ox: number, oy: number, s: number): void {
-  ctx.fillStyle = '#1e2c3d';
+  // Authentic Vietnamese weathered imperial terracotta & mossy ridge roof tiles (replaces European blue mansard slate)
+  ctx.fillStyle = '#5c2818';
   ctx.fillRect(ox, oy, s, s);
-  hCtx.fillStyle = '#555555';
+  hCtx.fillStyle = '#4e4e4e';
   hCtx.fillRect(ox, oy, s, s);
 
   const rows = 12;
@@ -378,9 +380,14 @@ function drawTile5SlateMansardRoof(ctx: CanvasRenderingContext2D, hCtx: CanvasRe
     const off = (r % 2) * (cw * 0.5);
     for (let c = -1; c <= cols; c++) {
       const k = hash2i(c + 5, r + 5, 601);
-      ctx.fillStyle = `rgb(${38 + Math.floor(k * 20)}, ${54 + Math.floor(k * 24)}, ${74 + Math.floor(k * 28)})`;
+      const moss = hash2i(c + 11, r + 17, 607) > 0.82;
+      if (moss) {
+        ctx.fillStyle = `rgb(${102 + Math.floor(k * 20)}, ${84 + Math.floor(k * 18)}, ${48 + Math.floor(k * 14)})`;
+      } else {
+        ctx.fillStyle = `rgb(${144 + Math.floor(k * 26)}, ${66 + Math.floor(k * 18)}, ${42 + Math.floor(k * 14)})`;
+      }
       ctx.fillRect(ox + c * cw + off + 2, oy + r * rh + 2, cw - 4, rh - 4);
-      hCtx.fillStyle = '#c4c4c4';
+      hCtx.fillStyle = '#c8c8c8';
       hCtx.fillRect(ox + c * cw + off + 2, oy + r * rh + 2, cw - 4, rh - 4);
     }
   }
@@ -768,7 +775,7 @@ export function createCauVangHaLongMaterialPack(renderer?: THREE.WebGLRenderer):
 
   // Bottom 1/3 Artworks & Sails
   drawBatWingSailArt(ctx, 0, 2048, 1024, 512);
-  drawSignBoard(ctx, 1024, 2048, 1024, 512, '#1f2c3d', '#e5c158', '#f8e090', 'GARE DE MARSEILLE', "BÀ NÀ HILLS — LE JARDIN D'AMOUR");
+  drawSignBoard(ctx, 1024, 2048, 1024, 512, '#6b1915', '#e5c158', '#f8e090', 'CHÙA LINH ỨNG', 'BÀ NÀ HILLS — ĐÀ NẴNG');
   drawSignBoard(ctx, 0, 2560, 1024, 512, '#18546e', '#e8f4f8', '#ffffff', 'LÀNG CHÀI CỬA VẠN', 'VỊNH HẠ LONG — DI SẢN THẾ GIỚI');
   drawSignBoard(ctx, 1024, 2560, 1024, 512, '#4d2b18', '#e5b842', '#fae08c', 'ĐẢO TI TỐP', 'LẦU VỌNG CẢNH — HẠ LONG');
 

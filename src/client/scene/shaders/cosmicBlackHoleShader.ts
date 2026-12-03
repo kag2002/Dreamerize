@@ -167,22 +167,23 @@ export function createBasaltObsidianPbrTextures(
         porePit * 0.16;
       const h = clamp01(lerpJS(plateHeight, 0.12 + microGrain * 0.08, crackMask));
 
-      // Dry matte charcoal basalt with subtle slate mineral flecks + pale settled lunar ash in crevices
-      const tone = 0.80 + flowBand * 0.32 + (ripple - 0.5) * 0.22 + (fineSpeck - 0.5) * 0.14;
-      let rCol = 34 * tone;
-      let gCol = 37 * tone;
-      let bCol = 44 * tone;
+      // Dry matte charcoal volcanic basalt with crisp mineral grain + settled pale-cool lunar dust in crevices
+      // Calibrated for sRGB->linear conversion so rocks read with rich sculptural facets (zero crushed #000000!)
+      const tone = 0.82 + flowBand * 0.30 + (ripple - 0.5) * 0.20 + (fineSpeck - 0.5) * 0.14;
+      let rCol = 88 * tone;
+      let gCol = 94 * tone;
+      let bCol = 108 * tone;
 
-      const fractureEdge = smoothstepJS(0.58, 0.90, flowBand * 0.55 + ripple * 0.45) * (1.0 - porePit);
-      rCol = lerpJS(rCol, 50 + ripple * 16, fractureEdge * 0.34);
-      gCol = lerpJS(gCol, 53 + ripple * 16, fractureEdge * 0.34);
-      bCol = lerpJS(bCol, 64 + ripple * 18, fractureEdge * 0.36);
+      const fractureEdge = smoothstepJS(0.56, 0.90, flowBand * 0.55 + ripple * 0.45) * (1.0 - porePit);
+      rCol = lerpJS(rCol, 126 + ripple * 24, fractureEdge * 0.42);
+      gCol = lerpJS(gCol, 132 + ripple * 24, fractureEdge * 0.42);
+      bCol = lerpJS(bCol, 148 + ripple * 26, fractureEdge * 0.44);
 
       // Settled fine pale-cool lunar dust inside cracks & vesicular pits
       const dustPocket = clamp01(crackMask * 0.85 + porePit * 0.55);
-      rCol = lerpJS(rCol, 62 + microGrain * 14, dustPocket * 0.46);
-      gCol = lerpJS(gCol, 65 + microGrain * 14, dustPocket * 0.46);
-      bCol = lerpJS(bCol, 74 + microGrain * 15, dustPocket * 0.48);
+      rCol = lerpJS(rCol, 144 + microGrain * 20, dustPocket * 0.50);
+      gCol = lerpJS(gCol, 150 + microGrain * 20, dustPocket * 0.50);
+      bCol = lerpJS(bCol, 164 + microGrain * 22, dustPocket * 0.52);
 
       const pIdx = y * size + x;
       const cIdx = pIdx * 4;
@@ -192,9 +193,9 @@ export function createBasaltObsidianPbrTextures(
       albedo[cIdx + 3] = 255;
 
       height[pIdx] = h;
-      // Strictly dry matte mineral roughness (0.72 - 0.95) to eliminate plastic/trash-bag shine
-      rough[pIdx] = clamp01(lerpJS(0.73 + ripple * 0.13 + porePit * 0.08 + (1.0 - fractureEdge) * 0.05, 0.95, dustPocket));
-      ao[pIdx] = clamp01(lerpJS(0.88 + (ripple - 0.5) * 0.10 - porePit * 0.22, 0.24, crackMask));
+      // Strictly dry matte mineral roughness (0.78 - 0.96) to eliminate plastic/trash-bag shine
+      rough[pIdx] = clamp01(lerpJS(0.78 + ripple * 0.12 + porePit * 0.06 + (1.0 - fractureEdge) * 0.04, 0.96, dustPocket));
+      ao[pIdx] = clamp01(lerpJS(0.92 + (ripple - 0.5) * 0.08 - porePit * 0.16, 0.42, crackMask));
     }
   }
 
@@ -227,7 +228,7 @@ export function createBasaltObsidianPbrTextures(
     const wy = isPow2 ? sy & mask : ((sy % size) + size) % size;
     return height[wy * size + wx];
   };
-  const strength = 4.2;
+  const strength = 3.1;
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       const tl = sampleH(x - 1, y - 1);
@@ -1948,49 +1949,56 @@ export function createObsidianTerrainMaterial(pbrSet?: BasaltPbrTextureSet): THR
         vec3 texN = normalize(mix(texN1, texN2, 0.48 * nearDetail));
         vec3 texCol = mix(texture2D(uBasaltMap, pbrUv).rgb, texture2D(uBasaltMap, pbrUvRot).rgb, 0.45);
         float texR = mix(texture2D(uBasaltRoughnessMap, pbrUv).r, texture2D(uBasaltRoughnessMap, pbrUvMacro).r, 0.5);
-        float gritStrength = 0.42 * (0.35 + 0.65 * nearDetail);
+        float gritStrength = 0.36 * (0.35 + 0.65 * nearDetail);
         pbrNormalOffset += vec3(texN.x * gritStrength, 0.0, texN.y * gritStrength);
-        texDustMod = (0.76 + 0.36 * texR) * (0.72 + 1.85 * dot(texCol, vec3(0.333)));
+        float texLuma = dot(texCol, vec3(0.333));
+        texDustMod = (0.84 + 0.20 * texR) * (0.76 + 1.15 * texLuma);
         #endif
 
         vec3 N = normalize(baseN + pbrNormalOffset);
 
-        // 3. Dramatic dark basalt & charcoal lunar regolith palette (never bright beige sandbox dirt)
-        vec3 highlandCol = vec3(0.040, 0.044, 0.056);
-        vec3 mariaCol = vec3(0.016, 0.018, 0.025);
-        vec3 craterFloorCol = vec3(0.008, 0.010, 0.015);
-        vec3 ejectaRimCol = vec3(0.072, 0.076, 0.092);
-        vec3 calderaWallCol = vec3(0.026, 0.029, 0.040);
+        // 3. Photoreal ultra-matte lunar regolith & dark basalt maria palette (roughness 0.88-0.96)
+        vec3 highlandCol = vec3(0.082, 0.085, 0.098);
+        vec3 mariaCol = vec3(0.044, 0.048, 0.060);
+        vec3 craterFloorCol = vec3(0.026, 0.030, 0.040);
+        vec3 ejectaRimCol = vec3(0.135, 0.138, 0.152);
+        vec3 calderaWallCol = vec3(0.052, 0.058, 0.074);
 
         float ejectaRays = 0.5 + 0.5 * sin(atan(cMacro.z, cMacro.y) * 9.0 + fbm2(p * 0.25) * 3.0);
         float ejectaMask = clamp(craterRimBright * (0.62 + 0.38 * ejectaRays), 0.0, 1.0);
 
         vec3 moonAlbedo = mix(highlandCol, mariaCol, mariaMask * 0.78);
-        moonAlbedo *= mix(0.80, 1.15, dustFbm) * mix(0.88, 1.12, microGrain) * texDustMod;
+        moonAlbedo *= mix(0.84, 1.14, dustFbm) * mix(0.90, 1.10, microGrain) * texDustMod;
         moonAlbedo = mix(moonAlbedo, craterFloorCol, smoothstep(-0.10, -0.85, craterRelief) * 0.72);
         moonAlbedo = mix(moonAlbedo, ejectaRimCol, ejectaMask * 0.44);
         moonAlbedo = mix(moonAlbedo, calderaWallCol, smoothstep(138.0, 235.0, dist) * 0.65);
-        moonAlbedo *= 0.90 + 0.16 * fineDust + 0.10 * dustDrift;
+        moonAlbedo *= 0.90 + 0.14 * fineDust + 0.10 * dustDrift;
 
-        // Ground contact AO beneath landmarks & talus bases
+        // Ground contact AO beneath landmarks, rigs & talus bases
         float contactAo = 1.0;
-        contactAo *= contactShadowBlob(p, vec2(-4.0, -16.0), 11.5);
+        contactAo *= contactShadowBlob(p, vec2(1.5, -17.5), 11.5);
         contactAo *= contactShadowBlob(p, vec2(24.0, 14.0), 10.5);
         contactAo *= contactShadowBlob(p, vec2(34.0, 24.0), 8.2);
         contactAo *= contactShadowBlob(p, vec2(-46.0, -24.0), 11.0);
-        contactAo *= contactShadowBlob(p, vec2(-15.5, 23.5), 7.5);
+        contactAo *= contactShadowBlob(p, vec2(-15.5, 23.5), 7.8);
+        contactAo *= contactShadowBlob(p, vec2(54.0, -40.0), 9.0);
+        contactAo *= contactShadowBlob(p, vec2(58.0, 56.0), 8.5);
+        contactAo *= contactShadowBlob(p, vec2(-56.0, 54.0), 8.5);
+        contactAo *= contactShadowBlob(p, vec2(62.0, -6.0), 7.5);
         contactAo *= contactShadowBlob(p, vec2(-10.0, 11.0), 2.4);
         contactAo *= contactShadowBlob(p, vec2(14.0, 10.0), 3.0);
         moonAlbedo *= contactAo;
 
-        // Storytelling Rover twin tire ruts spanning Outpost, Spawn, NE/NW/W/SW cratered plains
+        // Storytelling Rover twin tire ruts spanning Outpost, Spawn, East, NE, SE, NW/W/SW cratered plains
         float trackMask = 0.0;
         trackMask = max(trackMask, roverTrackSegment(p, vec2(24.0, 14.0), vec2(14.0, 10.0), 2.0, 8.5));
-        trackMask = max(trackMask, roverTrackSegment(p, vec2(26.0, 11.0), vec2(54.0, -34.0), 1.5, 4.0));
-        trackMask = max(trackMask, roverTrackSegment(p, vec2(54.0, -34.0), vec2(84.0, -48.0), 1.5, 3.0));
+        trackMask = max(trackMask, roverTrackSegment(p, vec2(26.0, 11.0), vec2(44.0, -22.0), 1.5, 3.0));
+        trackMask = max(trackMask, roverTrackSegment(p, vec2(44.0, -22.0), vec2(54.0, -40.0), 1.5, 3.5));
+        trackMask = max(trackMask, roverTrackSegment(p, vec2(44.0, -22.0), vec2(62.0, -6.0), 1.5, 3.0));
+        trackMask = max(trackMask, roverTrackSegment(p, vec2(34.0, 24.0), vec2(58.0, 56.0), 2.0, 4.0));
         trackMask = max(trackMask, roverTrackSegment(p, vec2(-46.0, -24.0), vec2(-68.0, -52.0), 2.0, 4.0));
         trackMask = max(trackMask, roverTrackSegment(p, vec2(-52.0, -22.0), vec2(-88.0, -4.0), 2.0, 4.0));
-        trackMask = max(trackMask, roverTrackSegment(p, vec2(-19.0, 26.0), vec2(-62.0, 56.0), 2.0, 4.0));
+        trackMask = max(trackMask, roverTrackSegment(p, vec2(-19.0, 26.0), vec2(-56.0, 54.0), 2.0, 4.0));
         moonAlbedo = mix(moonAlbedo, craterFloorCol * 0.65, clamp(trackMask, 0.0, 1.0) * 0.82);
 
         // Subtle recessed tectonic fault glow ONLY deep inside the Gravity Rift canyon (z < -34)
@@ -2004,7 +2012,7 @@ export function createObsidianTerrainMaterial(pbrSet?: BasaltPbrTextureSet): THR
         float fissureNoise = 1.0 - abs(noise2(p * 0.48 + vec2(fbm2(p * 0.14) * 2.2)) * 2.0 - 1.0);
         float fissureVein = pow(clamp(fissureNoise, 0.0, 1.0), 38.0) * riftBand;
 
-        // 4. Dramatic low-angle Golden-Amber Accretion Key Light + Crisp Cast Shadows + Cool Cyan Quantum Rim
+        // 4. Matte Oren-Nayar / Lommel-Seeliger Regolith Lighting (roughness 0.88-0.96, zero glossy blue sheen!)
         vec3 sunDir = normalize(uSunDirection);
         vec3 bhDir = normalize(uBlackHoleDirection);
         vec3 plDir = normalize(uPlanetDirection);
@@ -2019,39 +2027,43 @@ export function createObsidianTerrainMaterial(pbrSet?: BasaltPbrTextureSet): THR
         float sunDiff = max(dot(N, sunDir), 0.0);
         float plDiff = max(dot(N, plDir), 0.0);
         float ndv = max(dot(N, V), 0.0);
-        float rimFresnel = pow(max(1.0 - ndv, 0.0001), 3.4);
-        float bhRimAlign = smoothstep(-0.1, 0.85, dot(N, bhDir));
 
-        // Cool dark indigo starlight fill in shadow craters + warm golden-amber accretion key
-        vec3 ambientStarlight = vec3(0.036, 0.054, 0.108) * (0.55 + 0.45 * clamp(N.y, 0.0, 1.0));
-        vec3 bhKeyLight = vec3(1.42, 0.76, 0.28) * bhDiff * 0.92 * keyVisibility;
-        vec3 sunFillLight = vec3(0.92, 0.68, 0.38) * sunDiff * 0.28 * mix(0.28, 1.0, castShadow);
-        vec3 quantumCyanFill = vec3(0.10, 0.42, 0.78) * (plDiff * 0.24 + (1.0 - bhRimAlign) * 0.14);
+        // True lunar regolith roughness (0.90-0.96): Lommel-Seeliger backscatter + matte diffuse (NO glossy Fresnel)
+        float regolithRough = 0.90 + 0.06 * dustFbm;
+        float lommelSeeliger = (bhDiff / max(bhDiff + ndv * 0.55, 0.22)) * smoothstep(0.0, 0.15, bhDiff);
+        float matteBhTerm = mix(bhDiff, lommelSeeliger * 0.85, regolithRough * 0.45);
+        float oppositionSurge = pow(max(dot(V, bhDir), 0.0), 4.0) * 0.12 * keyVisibility;
 
-        vec3 col = moonAlbedo * (ambientStarlight + bhKeyLight + sunFillLight + quantumCyanFill);
+        // Cool slate-indigo starlight fill in shadow craters + warm golden-amber accretion key (zero glossy cyan chrome!)
+        vec3 ambientStarlight = vec3(0.048, 0.056, 0.082) * (0.58 + 0.42 * clamp(N.y, 0.0, 1.0));
+        vec3 bhKeyLight = vec3(1.22, 0.68, 0.28) * matteBhTerm * 0.88 * keyVisibility;
+        vec3 sunFillLight = vec3(0.88, 0.64, 0.36) * sunDiff * 0.26 * mix(0.28, 1.0, castShadow);
+        vec3 spaceBounceFill = vec3(0.055, 0.075, 0.115) * (plDiff * 0.26 + 0.12);
 
-        // Warm golden rim grazing ridges facing Gargantua vs cool cyan rim bounce on shadow edges
-        col += vec3(0.95, 0.46, 0.14) * rimFresnel * bhRimAlign * 0.18 * keyVisibility;
-        col += vec3(0.14, 0.48, 0.88) * rimFresnel * (1.0 - bhRimAlign) * 0.14;
-        col += vec3(0.92, 0.86, 0.78) * regolithSparkle * (0.08 + 0.32 * bhDiff * keyVisibility);
+        vec3 col = moonAlbedo * (ambientStarlight + bhKeyLight + sunFillLight + spaceBounceFill + oppositionSurge);
 
-        // Subtle cool cosmic rim/haze separation on distant caldera mountain slopes (r > 135m)
-        float calderaAtmos = smoothstep(135.0, 260.0, dist);
-        col = mix(col, col + vec3(0.018, 0.042, 0.095) * (0.35 + 0.65 * rimFresnel), calderaAtmos * 0.65);
+        // Subtle dry mineral grain glint strictly on sunlit slopes
+        col += vec3(0.86, 0.78, 0.68) * regolithSparkle * (0.04 + 0.14 * bhDiff * keyVisibility);
+
+        // Atmospheric cosmic dust & nebula haze over distant caldera mountain slopes (r > 135m)
+        float calderaAtmos = smoothstep(135.0, 290.0, dist);
+        float bhHazeWarm = pow(max(dot(normalize(vec3(p.x, 0.0, p.y)), normalize(vec2(-46.0, -182.0))), 0.0), 2.5);
+        vec3 atmosHazeCol = mix(vec3(0.018, 0.028, 0.058), vec3(0.055, 0.036, 0.045), bhHazeWarm * 0.55);
+        col = mix(col, atmosHazeCol, calderaAtmos * 0.56);
 
         // Subtle molten hairline glow strictly in deep Gravity Rift canyon
         vec3 riftCol = mix(vec3(0.95, 0.30, 0.05), vec3(1.25, 0.65, 0.18), smoothstep(0.65, 0.96, fissureNoise));
         col += riftCol * fissureVein * (0.38 + uBassEnergy * 0.45);
 
-        // Subtle localized quantum ground tint immediately around Stargate plinth (-4, -16)
-        float gateDist = length(p - vec2(-4.0, -16.0));
-        float gateAura = exp(-pow(max(gateDist - 6.5, 0.0) * 0.28, 2.0)) * smoothstep(3.5, 6.2, gateDist);
-        col += vec3(0.10, 0.48, 0.76) * gateAura * (0.14 + uBassEnergy * 0.14);
+        // Subtle localized quantum ground tint immediately around Stargate plinth (1.5, -17.5)
+        float gateDist = length(p - vec2(1.5, -17.5));
+        float gateAura = exp(-pow(max(gateDist - 6.2, 0.0) * 0.28, 2.0)) * smoothstep(3.5, 6.0, gateDist);
+        col += vec3(0.08, 0.42, 0.68) * gateAura * (0.12 + uBassEnergy * 0.12);
 
-        // Signature Event: Expanding luminous shockwave ring sweeping from beneath the Black Hole (-36, -152)
+        // Signature Event: Expanding luminous shockwave ring sweeping from beneath the Black Hole (-46, -182)
         if (uShockwavePhase > 0.001 && uShockwavePhase < 0.999) {
           float swRadius = uShockwavePhase * 340.0;
-          float bhGroundDist = length(p - vec2(-36.0, -152.0));
+          float bhGroundDist = length(p - vec2(-46.0, -182.0));
           float swBand = exp(-pow((bhGroundDist - swRadius) * 0.16, 2.0));
           float swFade = (1.0 - uShockwavePhase) * smoothstep(0.0, 0.06, uShockwavePhase);
           vec3 swCol = mix(vec3(1.45, 0.62, 0.16), vec3(0.45, 0.88, 1.35), smoothstep(0.0, 0.8, uShockwavePhase));
@@ -2217,45 +2229,64 @@ export function createPortalAbyssalVortexMaterial(): THREE.ShaderMaterial {
       ${GLSL_NOISE_2D}
 
       void main() {
+        // Crisp multi-layered gravitational distortion & liquid-caustic event horizon vortex
         vec2 p = vUv * 2.0 - 1.0;
         float r = length(p);
         if (r > 1.0) discard;
 
+        vec3 N = normalize(vWorldNormal);
+        vec3 V = normalize(cameraPosition - vWorldPos);
+        float ndv = abs(dot(N, V));
+
         float ang = atan(p.y, p.x);
         float flow = uTime * 1.15;
-        float logR = log(max(r, 0.03));
+        float safeR = max(r, 0.025);
+        float logR = log(safeR);
 
-        // Logarithmic wormhole spiral coordinates with organic fluid domain warping
-        float warp = fbm2(vec2(r * 3.8 - flow * 0.35, ang * 2.0 + logR * 1.8));
-        float spiralA = 0.5 + 0.5 * sin(ang * 3.0 + logR * 6.5 + flow * 1.7 + warp * 3.6);
-        float spiralB = 0.5 + 0.5 * cos(ang * 5.0 - logR * 9.5 + flow * 2.3 - warp * 2.8);
-        float nebulaCurtain = fbm2(vec2(cos(ang + logR * 2.2) * (1.8 + r * 2.4) + flow * 0.25,
-                                        sin(ang + logR * 2.2) * (1.8 + r * 2.4) - flow * 0.22));
-        float ripple = 0.5 + 0.5 * sin(r * 22.0 - flow * 2.4 + warp * 4.0);
+        // 1. Ray-bent cosmic throat: gravitational distortion bending background starlight & nebula streaks
+        float bend = 0.24 / (safeR + 0.16);
+        vec2 lensedUv = p * (1.0 + bend * 0.85) + vec2(cos(ang + bend * 2.4), sin(ang + bend * 2.4)) * (0.04 * (1.0 - r));
+        float starCell = floor(lensedUv.x * 26.0) * 19.7 + floor(lensedUv.y * 26.0) * 43.3;
+        vec2 starGrid = fract(lensedUv * 26.0) - 0.5;
+        float starRnd = fract(sin(starCell) * 43758.5453);
+        float warpedStar = step(0.935, starRnd) * pow(smoothstep(0.24, 0.02, length(starGrid)), 3.2);
 
-        // Deep wormhole throat + energetic iridescent teal-violet containment plasma
-        float coreThroat = smoothstep(0.02, 0.55, r);
-        float midRing = exp(-pow((r - 0.58 + (warp - 0.5) * 0.08) * 4.8, 2.0));
-        float rimBand = smoothstep(0.58, 0.94, r) * (1.0 - smoothstep(0.95, 1.0, r));
-        float outerArc = exp(-pow((r - 0.90) * 14.0, 2.0));
+        // 2. Crisp concentric liquid-quicksilver caustic ripples + sharp sheared plasma filaments (zero blurry blobs!)
+        float fbmWarp = fbm2(vec2(r * 4.2 - flow * 0.32, ang * 2.0 + logR * 1.4));
+        float wave1 = 1.0 - abs(sin(r * 34.0 - flow * 3.1 + fbmWarp * 2.8));
+        float wave2 = 1.0 - abs(cos(r * 58.0 + flow * 2.4 - fbmWarp * 3.4));
+        float causticSharp = pow(clamp(wave1, 0.0, 1.0), 5.0) * 0.68 + pow(clamp(wave2, 0.0, 1.0), 7.0) * 0.52;
 
-        vec3 deepThroat = vec3(0.015, 0.008, 0.055);
-        vec3 deepViolet = vec3(0.24, 0.06, 0.56);
-        vec3 royalTeal = vec3(0.04, 0.42, 0.52);
-        vec3 aquaCyan = vec3(0.18, 0.88, 0.92);
-        vec3 iridescentMagenta = vec3(0.74, 0.28, 0.96);
+        float filamentNoise = fbm2(vec2(cos(ang * 2.0 + logR * 3.2 - flow * 0.45) * (2.6 + r * 3.0),
+                                        sin(ang * 2.0 + logR * 3.2 - flow * 0.45) * (2.6 + r * 3.0)));
+        float arcRidge = 1.0 - abs(fbm2(vec2(ang * 3.0 + logR * 5.2 + flow * 0.9, r * 6.5 - flow * 0.7)) * 2.0 - 1.0);
+        float energyArc = pow(clamp(arcRidge, 0.0, 1.0), 4.2);
 
-        float filament = smoothstep(0.22, 0.88, spiralA * 0.52 + spiralB * 0.28 + nebulaCurtain * 0.20);
-        vec3 swirlCol = mix(deepViolet, royalTeal, smoothstep(0.18, 0.78, nebulaCurtain * 0.65 + spiralB * 0.35));
-        swirlCol = mix(swirlCol, aquaCyan, pow(filament, 2.0) * (0.48 + 0.52 * ripple));
-        swirlCol = mix(swirlCol, iridescentMagenta, pow(spiralB * (1.0 - spiralA * 0.4), 2.2) * 0.62);
+        // Deep obsidian-sapphire singularity throat -> electric cyan-teal caustic rings -> warm accretion rim glint
+        float coreThroat = smoothstep(0.08, 0.72, r);
+        float innerEinstein = exp(-pow((r - 0.30 + (fbmWarp - 0.5) * 0.03) * 18.0, 2.0));
+        float outerContainment = exp(-pow((r - 0.92) * 20.0, 2.0));
+        float rimBand = smoothstep(0.68, 0.96, r) * (1.0 - smoothstep(0.97, 1.0, r));
 
-        vec3 col = mix(deepThroat, swirlCol, clamp(coreThroat * (0.42 + 0.68 * filament) + midRing * 0.55, 0.0, 1.0));
-        col += mix(aquaCyan, iridescentMagenta, 0.45) * (rimBand * 0.55 + outerArc * 0.72) * (0.55 + 0.45 * ripple);
+        vec3 deepVoid = vec3(0.005, 0.010, 0.028);
+        vec3 abyssIndigo = vec3(0.035, 0.085, 0.240);
+        vec3 deepTeal = vec3(0.025, 0.340, 0.480);
+        vec3 electricCyan = vec3(0.24, 0.88, 1.08);
+        vec3 quicksilverWhite = vec3(0.84, 0.96, 1.18);
+        vec3 amberLensing = vec3(1.05, 0.62, 0.24);
 
-        float alpha = clamp(0.86 + 0.11 * filament + outerArc * 0.10, 0.0, 0.97) * (1.0 - smoothstep(0.96, 1.0, r));
+        vec3 bodyCol = mix(deepVoid, abyssIndigo, coreThroat * (0.45 + 0.55 * filamentNoise));
+        bodyCol = mix(bodyCol, deepTeal, smoothstep(0.32, 0.88, r) * (0.35 + 0.65 * filamentNoise));
+        bodyCol += electricCyan * (causticSharp * (0.38 + 0.62 * coreThroat) + energyArc * 0.52);
+        bodyCol += quicksilverWhite * (innerEinstein * 0.55 + pow(causticSharp, 2.0) * 0.45 + warpedStar * 0.85 * (1.0 - r * 0.5));
+        bodyCol += mix(electricCyan, amberLensing, 0.35 + 0.35 * sin(ang * 2.0 + flow)) * (outerContainment * 0.85 + rimBand * 0.38);
 
-        gl_FragColor = vec4(col * (1.0 + uBassEnergy * 0.30), alpha);
+        // Subtle Fresnel grazing shimmer across the liquid event horizon surface
+        float fresnel = pow(max(1.0 - ndv, 0.0001), 2.4);
+        bodyCol += vec3(0.18, 0.68, 0.95) * fresnel * 0.28;
+
+        float alpha = clamp(0.88 + 0.10 * causticSharp + outerContainment * 0.10, 0.0, 0.98) * (1.0 - smoothstep(0.97, 1.0, r));
+        gl_FragColor = vec4(bodyCol * (1.0 + uBassEnergy * 0.28), alpha);
       }
     `,
     transparent: true,

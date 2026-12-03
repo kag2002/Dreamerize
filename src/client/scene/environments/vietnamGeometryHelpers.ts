@@ -1337,6 +1337,7 @@ export function createWarmLightPoolMaterial(): {
     uniforms,
     transparent: true,
     depthWrite: false,
+    vertexColors: true,
     blending: THREE.AdditiveBlending,
     polygonOffset: true,
     polygonOffsetFactor: -2,
@@ -1362,9 +1363,9 @@ export function createWarmLightPoolMaterial(): {
         vec2 d = (vUv - 0.5) * 2.0;
         float r2 = dot(d, d);
         if (r2 > 1.0) discard;
-        float falloff = exp(-r2 * 4.2) * (1.0 - smoothstep(0.55, 1.0, r2));
+        float falloff = exp(-r2 * 4.0) * (1.0 - smoothstep(0.52, 1.0, r2));
         float flicker = 0.90 + 0.10 * sin(uTime * 3.1 + vColor.r * 9.0);
-        gl_FragColor = vec4(vColor * uIntensity * flicker * 0.42, falloff * 0.55 * min(uIntensity, 1.8));
+        gl_FragColor = vec4(vColor * uIntensity * flicker * 0.68, falloff * 0.72 * min(uIntensity, 1.8));
       }
     `
   });

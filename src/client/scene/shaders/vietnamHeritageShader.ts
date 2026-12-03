@@ -144,13 +144,13 @@ export function getVietnamHeritageHeight(x: number, z: number): number {
   }
 
   // 5. Spawn Promenade & Hanoi Core
-  // Spawn Terrace (0, 58) [y = 0.50m, r = 16m], Central Causeway (|x| < 10.5, z in [-36, +52]), Khuê Văn Các Courtyard (0, 0) [r = 26m, y = 1.45m]
-  if (absX < 34.0 && z > -48.0 && z < 82.0) {
+  // Spawn Terrace (0, 58) [y = 0.50m, r = 16m], Central Causeway & Courtyard 1 Apron (|x| < 18, z in [-44, +56]), Khuê Văn Các Courtyard (0, 0) [r = 26m / |x| < 24.5, y = 1.45m]
+  if (absX < 34.0 && z > -50.0 && z < 82.0) {
     const dSpawn = Math.hypot(x, z - 58.0);
     const spawnMask = dSpawn < 24.0 ? 1.0 - smoothstepJS(16.0, 24.0, dSpawn) : 0.0;
 
-    const causewayXMask = 1.0 - smoothstepJS(9.0, 12.0, absX);
-    const causewayZMask = smoothstepJS(-44.0, -35.0, z) * (1.0 - smoothstepJS(48.0, 58.0, z));
+    const causewayXMask = 1.0 - smoothstepJS(17.5, 22.5, absX);
+    const causewayZMask = smoothstepJS(-46.0, -35.0, z) * (1.0 - smoothstepJS(50.0, 60.0, z));
     const causewayMask = causewayXMask * causewayZMask;
     const causewayElev =
       z > 24.0
@@ -158,7 +158,12 @@ export function getVietnamHeritageHeight(x: number, z: number): number {
         : 1.45 + 0.20 * (1.0 - smoothstepJS(-42.0, -24.0, z));
 
     const dCourtyard = Math.hypot(x, z);
-    const courtyardMask = dCourtyard < 33.0 ? 1.0 - smoothstepJS(26.0, 33.0, dCourtyard) : 0.0;
+    const radialCourtMask = dCourtyard < 33.0 ? 1.0 - smoothstepJS(26.0, 33.0, dCourtyard) : 0.0;
+    const rectCourtMask =
+      (1.0 - smoothstepJS(23.5, 28.0, absX)) *
+      smoothstepJS(-48.0, -42.0, z) *
+      (1.0 - smoothstepJS(24.0, 29.0, z));
+    const courtyardMask = Math.max(radialCourtMask, rectCourtMask);
 
     const promenadeMask = Math.max(spawnMask, Math.max(causewayMask, courtyardMask));
     if (promenadeMask > 0.0001) {
@@ -212,15 +217,25 @@ export function getVietnamHeritageHeight(x: number, z: number): number {
   }
 
   // Hoàn Kiếm & Tháp Rùa (52, 22): expanded lake (x in [22, 102], z in [-18, 62], bed y = -1.25m) with Gò Rùa Islet (52, 22) & Đảo Ngọc / Đền Ngọc Sơn (78, 3)
-  if (x > 18.0 && x < 108.0 && z > -24.0 && z < 68.0) {
+  if (x > 16.0 && x < 112.0 && z > -26.0 && z < 70.0) {
     const dxL = Math.abs(x - 62.0) / 40.0;
     const dzL = Math.abs(z - 22.0) / 40.0;
     const dLake = Math.pow(Math.pow(dxL, 3.2) + Math.pow(dzL, 3.2), 1.0 / 3.2);
+    const dCourt = Math.hypot(x, z);
+    const courtProtect = dCourt < 25.0 ? 1.0 - smoothstepJS(21.5, 25.0, dCourt) : 0.0;
+    // Level the lakeside stone promenade collar cleanly above water (y = 0.42m) so no green terrain humps poke into tiles
+    if (dLake >= 0.96 && dLake <= 1.18) {
+      const promRing =
+        smoothstepJS(0.96, 1.00, dLake) *
+        (1.0 - smoothstepJS(1.12, 1.18, dLake)) *
+        (1.0 - courtProtect);
+      if (promRing > 0.0001) {
+        h = h * (1.0 - promRing) + 0.42 * promRing;
+      }
+    }
     if (dLake < 1.05) {
       const lakeMask = 1.0 - smoothstepJS(0.84, 1.04, dLake);
       // Keep Khuê Văn Các Courtyard core (r < 22) & Central Causeway cleanly dry
-      const dCourt = Math.hypot(x, z);
-      const courtProtect = dCourt < 25.0 ? 1.0 - smoothstepJS(21.5, 25.0, dCourt) : 0.0;
       const effectiveLake = lakeMask * (1.0 - courtProtect);
       if (effectiveLake > 0.0001) {
         h = h * (1.0 - effectiveLake) + (-1.25) * effectiveLake;
@@ -1692,11 +1707,11 @@ export function createVietnamTerrainMaterial(sunDir: THREE.Vector3): THREE.Shade
           float wetMudInner = smoothstep(0.56, 0.64, frac) * (1.0 - smoothstep(0.66, 0.72, frac));
           float cropRows = 0.87 + 0.13 * sin(distUp * 8.2 + fbmMid * 3.1);
 
-          vec3 youngEmerald = vec3(0.095, 0.34, 0.068);
-          vec3 lushJade = vec3(0.058, 0.245, 0.062);
-          vec3 chartreuseRipe = vec3(0.27, 0.39, 0.082);
-          vec3 goldenAmber = vec3(0.55, 0.41, 0.092);
-          vec3 harvestGold = vec3(0.65, 0.46, 0.11);
+          vec3 youngEmerald = vec3(0.068, 0.255, 0.052);
+          vec3 lushJade = vec3(0.044, 0.195, 0.048);
+          vec3 chartreuseRipe = vec3(0.20, 0.30, 0.068);
+          vec3 goldenAmber = vec3(0.44, 0.33, 0.078);
+          vec3 harvestGold = vec3(0.54, 0.38, 0.090);
 
           vec3 paddyCol = mix(youngEmerald, lushJade, smoothstep(0.0, 0.28, ripeness));
           paddyCol = mix(paddyCol, chartreuseRipe, smoothstep(0.26, 0.56, ripeness));
@@ -1757,10 +1772,12 @@ export function createVietnamTerrainMaterial(sunDir: THREE.Vector3): THREE.Shade
         }
 
         // 4. Ceremonial Thanh Hóa Sandstone Promenade, Heritage Courtyards & Saigon Plazas (~1.5m paving slabs)
-        float spawnMask = 1.0 - smoothstep(14.5, 19.0, length(xz - vec2(0.0, 58.0)));
-        float causeMask = (1.0 - smoothstep(9.0, 11.5, abs(xz.x))) *
-                          smoothstep(-42.0, -34.0, xz.y) * (1.0 - smoothstep(48.0, 56.0, xz.y));
-        float courtMask = (1.0 - smoothstep(23.5, 28.0, length(xz))) * smoothstep(0.15, 0.55, y);
+        float spawnMask = 1.0 - smoothstep(15.5, 20.5, length(xz - vec2(0.0, 58.0)));
+        float causeMask = (1.0 - smoothstep(17.5, 21.0, abs(xz.x))) *
+                          smoothstep(-46.0, -36.0, xz.y) * (1.0 - smoothstep(50.0, 58.0, xz.y));
+        float rectCourt = (1.0 - smoothstep(23.5, 26.8, abs(xz.x))) *
+                          smoothstep(-48.0, -44.0, xz.y) * (1.0 - smoothstep(24.0, 28.0, xz.y));
+        float courtMask = max(1.0 - smoothstep(24.0, 28.5, length(xz)), rectCourt) * smoothstep(0.15, 0.55, y);
         float lotusRimMask = (1.0 - smoothstep(19.5, 22.5, abs(xz.x + 48.0))) *
                              (1.0 - smoothstep(19.5, 22.5, abs(xz.y - 22.0))) * smoothstep(0.15, 0.55, y);
         float hoangThanhMask = (1.0 - smoothstep(40.0, 46.0, abs(xz.x))) *
@@ -1801,13 +1818,14 @@ export function createVietnamTerrainMaterial(sunDir: THREE.Vector3): THREE.Shade
         float lakeLinksMask = max(max(max(hoanKiemPromenadeMask, vmOnePillarPath), max(vmHoanKiemPath, spawnHoanKiemPath)), westValleyPath);
 
         float giengCut = 1.0 - smoothstep(9.8, 11.1, max(abs(xz.x), abs(xz.y + 24.0)));
-        float stoneMask = max(
+        float rawStoneMask = max(
           max(
             max(max(spawnMask, causeMask), max(courtMask, lotusRimMask)),
             max(max(hoangThanhMask, hueCourtMask), max(max(hoiAnMask, cauRongBankMask), saigonPlazaMask))
           ),
           lakeLinksMask
-        ) * (1.0 - smoothstep(0.18, 0.36, slope)) * (1.0 - giengCut);
+        );
+        float stoneMask = rawStoneMask * (1.0 - smoothstep(0.55, 0.84, slope)) * (1.0 - giengCut);
 
         // 4b. Outer Macro Cultural Sanctuary Ground & Paving Masks
         if (abs(xz.x) > 450.0 || xz.y < -268.0 || xz.y > 270.0) {
@@ -1854,30 +1872,38 @@ export function createVietnamTerrainMaterial(sunDir: THREE.Vector3): THREE.Shade
           float isVanMieu = (1.0 - smoothstep(28.0, 34.0, abs(xz.x))) * smoothstep(-58.0, -52.0, xz.y) * (1.0 - smoothstep(60.0, 66.0, xz.y));
           vec2 tileUv = xz / mix(1.5, 0.72, isVanMieu);
           vec2 tileF = fract(tileUv);
-          float jointX = 1.0 - smoothstep(0.0, 0.075, min(tileF.x, 1.0 - tileF.x));
-          float jointY = 1.0 - smoothstep(0.0, 0.075, min(tileF.y, 1.0 - tileF.y));
+          float edgeDist = min(min(tileF.x, 1.0 - tileF.x), min(tileF.y, 1.0 - tileF.y));
+          float jointX = 1.0 - smoothstep(0.0, 0.088, min(tileF.x, 1.0 - tileF.x));
+          float jointY = 1.0 - smoothstep(0.0, 0.088, min(tileF.y, 1.0 - tileF.y));
           float joint = clamp(jointX + jointY, 0.0, 1.0);
+          float bevelAO = mix(0.76, 1.03, smoothstep(0.04, 0.22, edgeDist));
           float slabVar = vtHash(floor(tileUv));
+          float warmVar = vtHash(floor(tileUv) + vec2(17.3, 9.1));
           // Ceremonial warm Thanh Hóa sandstone runner along central Thần Đạo axis (|x| < 3.6m)
           float runner = (1.0 - smoothstep(3.1, 3.6, abs(xz.x))) * causeMask;
-          vec3 stoneCol = mix(vec3(0.38, 0.34, 0.29), vec3(0.51, 0.46, 0.38), slabVar);
-          vec3 vmStoneCol = mix(vec3(0.29, 0.29, 0.28), vec3(0.42, 0.41, 0.37), slabVar);
-          stoneCol = mix(stoneCol, vmStoneCol, isVanMieu * 0.85);
-          stoneCol = mix(stoneCol, vec3(0.50, 0.40, 0.29), runner * 0.48);
+          float runnerBorder = smoothstep(3.25, 3.45, abs(xz.x)) * (1.0 - smoothstep(3.70, 3.90, abs(xz.x))) * causeMask;
+          vec3 stoneCol = mix(vec3(0.34, 0.30, 0.25), vec3(0.48, 0.42, 0.35), slabVar);
+          vec3 vmCoolGranite = mix(vec3(0.21, 0.205, 0.20), vec3(0.34, 0.325, 0.30), slabVar);
+          vec3 vmWarmBuff = mix(vec3(0.28, 0.24, 0.195), vec3(0.41, 0.36, 0.295), slabVar);
+          vec3 vmStoneCol = mix(vmCoolGranite, vmWarmBuff, warmVar * 0.72);
+          stoneCol = mix(stoneCol, vmStoneCol, isVanMieu * 0.92);
+          stoneCol = mix(stoneCol, vec3(0.46, 0.35, 0.24), runner * 0.56);
+          stoneCol = mix(stoneCol, vec3(0.18, 0.16, 0.15), runnerBorder * 0.52);
 
-          // Weathered dark mortar & creeping moss in slab joints & shaded paver corners
-          float mossCreep = smoothstep(0.38, 0.74, fbmMid) * (0.45 + 0.55 * smoothstep(2.8, 7.5, abs(xz.x)));
-          vec3 mortarCol = vec3(0.14, 0.14, 0.12);
-          vec3 mossJointCol = vec3(0.10, 0.21, 0.08);
-          vec3 jointCol = mix(mortarCol, mossJointCol, mossCreep * 0.75);
-          stoneCol = mix(stoneCol, jointCol, joint * 0.82);
+          // Recessed dark mortar grout AO & subtle moss in outer shaded joints
+          float mossCreep = smoothstep(0.44, 0.78, fbmMid) * smoothstep(5.5, 13.0, abs(xz.x));
+          vec3 mortarCol = vec3(0.065, 0.060, 0.055);
+          vec3 mossJointCol = vec3(0.08, 0.16, 0.065);
+          vec3 jointCol = mix(mortarCol, mossJointCol, mossCreep * 0.65);
+          stoneCol *= bevelAO;
+          stoneCol = mix(stoneCol, jointCol, joint * 0.90);
 
           // Subtle damp/wet-stone pockets across foreground pavers catching low golden-hour specular sheen
           float wetPaver = smoothstep(0.54, 0.78, vtFbm(xz * 0.24 + vec2(3.7, 1.9))) * isVanMieu;
-          stoneCol = mix(stoneCol, stoneCol * vec3(0.68, 0.70, 0.72), wetPaver * 0.55);
+          stoneCol = mix(stoneCol, stoneCol * vec3(0.68, 0.70, 0.72), wetPaver * 0.52);
           stoneCol *= 0.88 + 0.18 * fbmFine;
           albedo = mix(albedo, stoneCol, stoneMask);
-          float paverRough = mix(mix(0.58, 0.74, isVanMieu), 0.18, wetPaver * 0.85);
+          float paverRough = mix(mix(0.58, 0.72, isVanMieu), 0.18, wetPaver * 0.85);
           roughness = mix(roughness, paverRough, stoneMask);
         }
 
@@ -1930,14 +1956,24 @@ export function createVietnamTerrainMaterial(sunDir: THREE.Vector3): THREE.Shade
         color += sunColor * spec * (1.0 + uBassEnergy * 0.15);
         color = mix(color, skyRefl * 0.78, clamp(sapaWaterMask * (0.14 + 0.72 * skyFresnel), 0.0, 0.80));
 
-        // Low translucent valley mist hugging distant low basins + delicate aerial perspective haze separating Foreground/Mid/Far ridges
+        // Warm golden lantern & pavilion bounce spill across Thần Đạo & Khuê Văn Các courtyard stones
+        if (stoneMask > 0.01) {
+          float portalGlow = exp(-dot(xz - vec2(0.0, 50.2), xz - vec2(0.0, 50.2)) * 0.018);
+          float dtmGlow = exp(-dot(xz - vec2(0.0, 44.5), xz - vec2(0.0, 44.5)) * 0.020);
+          float kvcGlow = exp(-dot(xz - vec2(0.0, 0.0), xz - vec2(0.0, 0.0)) * 0.014);
+          float lanternSpill = (portalGlow * 0.42 + dtmGlow * 0.36 + kvcGlow * 0.40) * stoneMask;
+          color += vec3(1.0, 0.64, 0.24) * albedo * lanternSpill;
+        }
+
+        // Low translucent valley mist hugging distant low basins + warm sunset aerial perspective haze separating Foreground/Mid/Far ridges
         float camDist = length(cameraPosition - vWorldPos);
         float basinHeight = exp(-max(0.0, y - 1.5) * 0.095);
         float mistWisp = 0.72 + 0.28 * vtFbm(xz * 0.025 + vec2(uTime * 0.02, -uTime * 0.015));
         float valleyMist = smoothstep(65.0, 290.0, camDist) * basinHeight * mistWisp * (uMistIntensity * 1.15);
         color = mix(color, uMistColor, clamp(valleyMist, 0.0, 0.66));
-        float aerialVeil = smoothstep(145.0, 480.0, camDist) * 0.24;
-        color = mix(color, vec3(0.76, 0.74, 0.72), aerialVeil);
+        float aerialVeil = smoothstep(115.0, 420.0, camDist) * 0.34;
+        vec3 sunsetHaze = mix(vec3(0.84, 0.66, 0.49), uMistColor, 0.55);
+        color = mix(color, sunsetHaze, aerialVeil);
 
         gl_FragColor = vec4(color, 1.0);
         #include <fog_fragment>
@@ -2066,7 +2102,7 @@ export function createVietnamBayWaterMaterial(sunDir: THREE.Vector3): THREE.Shad
                          (1.0 - smoothstep(75.0, 115.0, abs(xz.y + 308.0)));
         float isSuoiYen = (1.0 - smoothstep(16.0, 28.0, abs(xz.x - 186.0))) *
                           (1.0 - smoothstep(45.0, 62.0, abs(xz.y + 175.0)));
-        float isLinhChieu = 1.0 - smoothstep(14.0, 22.0, length(xz - vec2(-48.0, 22.0)));
+        float isLinhChieu = 1.0 - smoothstep(14.5, 18.5, max(abs(xz.x + 48.0), abs(xz.y - 22.0)));
         float isOpenSea = max(max(isNorthBay, isSouthSea), isEastSea);
 
         // FIX HK-05, HL-05, TA-04, CH-06 & CMC-04: Rich saturated emerald/sapphire/jade regional waters across Vietnam!
@@ -2080,13 +2116,13 @@ export function createVietnamBayWaterMaterial(sunDir: THREE.Vector3): THREE.Shad
         vec3 caMauAlluvial = vec3(0.14, 0.22, 0.18);
         vec3 tamCocOlive = vec3(0.18, 0.26, 0.14);
         vec3 suoiYenMoss = vec3(0.08, 0.22, 0.15);
-        vec3 linhChieuOlive = vec3(0.08, 0.16, 0.10);
+        vec3 linhChieuOlive = vec3(0.012, 0.082, 0.054);
         vec3 craterColor = vec3(0.015, 0.17, 0.24);
 
         vec3 deepBody = mix(lakeColor, bayColor, isNorthBay);
         deepBody = mix(deepBody, tamCocOlive, isTamCoc * 0.90);
         deepBody = mix(deepBody, suoiYenMoss, isSuoiYen * 0.86);
-        deepBody = mix(deepBody, linhChieuOlive, isLinhChieu * 0.92);
+        deepBody = mix(deepBody, linhChieuOlive, isLinhChieu * 0.95);
         deepBody = mix(deepBody, mekongColor, isMekong * 0.88);
         deepBody = mix(deepBody, caiRangAlluvial, isCaiRang * 0.92);
         deepBody = mix(deepBody, traSuTeaPeat, isTraSu * 0.94);
@@ -2098,48 +2134,48 @@ export function createVietnamBayWaterMaterial(sunDir: THREE.Vector3): THREE.Shad
 
         // Rich dark-jade Hoàn Kiếm water with turbidity patterns, shoreline wet-stone darkening & Fresnel tree/pagoda/sky reflections
         float hkTurb = vwNoise(xz * 0.11 + vec2(1.3, 4.7)) * 0.65 + r1 * 0.35;
-        vec3 hkDeepJade = mix(vec3(0.010, 0.088, 0.068), vec3(0.022, 0.138, 0.098), hkTurb);
-        float hkRimDark = mix(0.54, 1.05, 1.0 - smoothstep(0.68, 0.99, dHoanKiem));
+        vec3 hkDeepJade = mix(vec3(0.006, 0.056, 0.042), vec3(0.014, 0.095, 0.068), hkTurb);
+        float hkRimDark = mix(0.50, 1.04, 1.0 - smoothstep(0.68, 0.99, dHoanKiem));
         float dGoRua = length(xz - vec2(52.0, 22.0));
         float dDaoNgoc = length(xz - vec2(78.0, 3.0));
         float hkIsletDark = min(smoothstep(7.5, 15.0, dGoRua), smoothstep(7.0, 14.5, dDaoNgoc));
-        vec3 hoanKiemCol = hkDeepJade * hkRimDark * mix(0.62, 1.0, hkIsletDark);
+        vec3 hoanKiemCol = hkDeepJade * hkRimDark * mix(0.58, 1.0, hkIsletDark);
         deepBody = mix(deepBody, hoanKiemCol, isHoanKiem);
 
-        // Realistic Schlick Fresnel reflection (rich depth at steep angles, mirrored sky/trees/pagodas at grazing angles)
+        // Realistic Schlick Fresnel reflection (rich dark mirror depth at steep angles, crisp reflections at grazing angles)
         float cosTheta = max(dot(N, V), 0.0);
-        float fresnel = 0.04 + 0.86 * pow(1.0 - cosTheta, 4.2);
+        float fresnel = 0.03 + 0.74 * pow(1.0 - cosTheta, 4.6);
 
         vec3 R = reflect(-V, N);
         float sunReflAngle = max(dot(R, L), 0.0);
-        vec3 horizReflCol = mix(uHorizonColor * 0.85, vec3(0.28, 0.36, 0.42), 0.42);
-        vec3 skyRefl = mix(horizReflCol, uSkyTopColor * 0.92, clamp(R.y * 2.4 + 0.15, 0.0, 1.0));
+        vec3 horizReflCol = mix(uHorizonColor * 0.50, vec3(0.10, 0.17, 0.21), 0.52);
+        vec3 skyRefl = mix(horizReflCol, uSkyTopColor * 0.72, clamp(R.y * 2.4 + 0.15, 0.0, 1.0));
         // Reflected sunset cloud bands in water
         float reflCloud = vwNoise(R.xz / max(0.14, abs(R.y) + 0.14) * 0.85 + vec2(t * 0.02, -t * 0.015));
-        skyRefl = mix(skyRefl, mix(vec3(0.75, 0.48, 0.36), uHorizonColor, 0.55), smoothstep(0.48, 0.78, reflCloud) * 0.42 * (1.0 - smoothstep(0.15, 0.65, R.y)));
+        skyRefl = mix(skyRefl, mix(vec3(0.52, 0.34, 0.26), uHorizonColor * 0.65, 0.55), smoothstep(0.52, 0.80, reflCloud) * 0.34 * (1.0 - smoothstep(0.15, 0.65, R.y)));
 
         // Reflected shoreline tree canopy & pagoda silhouettes around Hoàn Kiếm & Hồ Linh Chiểu
         float pondMask = max(isHoanKiem, isLinhChieu);
         if (pondMask > 0.01) {
-          float treeBand = smoothstep(0.0, 0.05, R.y) * (1.0 - smoothstep(0.12, 0.34, R.y));
+          float treeBand = smoothstep(0.0, 0.05, R.y) * (1.0 - smoothstep(0.12, 0.36, R.y));
           float canopyRipple = vwNoise(vec2(atan(R.z, R.x) * 4.5 + xz.x * 0.08, R.y * 12.0 + r2 * 2.5));
           float bankProximity = max(smoothstep(0.45, 0.96, dHoanKiem), 1.0 - hkIsletDark);
-          float canopyReflMask = treeBand * smoothstep(0.30, 0.68, canopyRipple) * mix(0.45, 0.92, bankProximity);
-          skyRefl = mix(skyRefl, vec3(0.025, 0.075, 0.038), canopyReflMask * pondMask);
+          float canopyReflMask = treeBand * smoothstep(0.28, 0.66, canopyRipple) * mix(0.52, 0.94, bankProximity);
+          skyRefl = mix(skyRefl, vec3(0.015, 0.055, 0.026), canopyReflMask * pondMask);
 
           // Subtle warm pagoda reflection column beneath Tháp Rùa & Đảo Ngọc & Chùa Một Cột
           float trRefl = exp(-abs(xz.x - 52.0) * 0.16) * smoothstep(22.0, 38.0, xz.z) * (1.0 - smoothstep(38.0, 48.0, xz.z));
           float dnRefl = exp(-abs(xz.x - 78.0) * 0.15) * smoothstep(3.0, 22.0, xz.z) * (1.0 - smoothstep(22.0, 34.0, xz.z));
           float cmcRefl = exp(-abs(xz.x + 48.0) * 0.18) * smoothstep(22.0, 34.0, xz.z) * isLinhChieu;
           float pagSil = clamp(trRefl + dnRefl + cmcRefl, 0.0, 1.0) * (0.55 + 0.45 * sin(r3 * 6.0));
-          skyRefl = mix(skyRefl, vec3(0.28, 0.22, 0.16), pagSil * 0.45);
+          skyRefl = mix(skyRefl, vec3(0.22, 0.17, 0.12), pagSil * 0.45);
         }
 
         // Crisp golden solar reflection ribbon + fine capillary sparkle
         vec3 sunGlint = uSunColor * pow(sunReflAngle, 180.0) * (1.55 + uTrebleEnergy * 0.45);
         vec3 sunBroad = uSunColor * 0.65 * pow(sunReflAngle, 20.0) * 0.32;
 
-        vec3 waterCol = mix(deepBody, skyRefl, clamp(fresnel, 0.05, 0.78)) + sunGlint + sunBroad;
+        vec3 waterCol = mix(deepBody, skyRefl, clamp(fresnel, 0.04, 0.72)) + sunGlint + sunBroad;
 
         // Shoreline wet-stone meniscus & delicate ripple highlight along Hoàn Kiếm bank + islets
         if (isHoanKiem > 0.01) {

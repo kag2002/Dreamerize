@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import {
   VietnamBuilderContext,
-  mergeNormalized,
   createArchedWallGeometry,
-  createVietnameseCurvedRoofGeometry,
+  createBronzeIncenseTripodParts,
+  createNotchedLotusPadGeometry,
   createSculptedRockGeometry,
-  createBronzeIncenseTripodParts
+  createVietnameseCurvedRoofGeometry,
+  mergeNormalized
 } from './vietnamGeometryHelpers';
 import {
   createRoofFinialSetParts,
@@ -1111,29 +1112,64 @@ export function buildOnePillarPagodaComplex(
     makeReliefBox(0.36, 0.32, 14.4, 'ngoiMuiHaiMossy', cx + (halfBasin + 0.05), 1.48, cz - 9.8),
     makeReliefBox(0.36, 0.32, 14.4, 'ngoiMuiHaiMossy', cx + (halfBasin + 0.05), 1.48, cz + 9.8)
   );
+  // 026. One-Pillar Pond outer rim carved corner stone lanterns & lush courtyard trees framing Hồ Linh Chiểu
+  for (const [rx, rz, fSeed, palette] of [
+    [cx - 19.2, cz - 18.4, 941, [0x2a6626, 0x3d7f35, 0x4b8a42]],
+    [cx + 18.8, cz - 18.6, 942, [0x2d6d28, 0x428838, 0x529648]],
+    [cx - 19.4, cz + 18.2, 943, [0x2a6626, 0x3b7a32, 0xf2e4c8]],
+    [cx - 20.5, cz, 944, [0x276224, 0x3d7c34, 0x4f9044]],
+    [cx, cz - 19.8, 945, [0x2a6626, 0x3b7f35, 0x4d8e42]]
+  ] as const) {
+    const ry = ctx.getHeight(rx, rz);
+    addFoliageCanopy(barkParts, leafParts, rx, ry, rz, 0.85, fSeed, [...palette]);
+  }
+  for (const [lx, lz] of [
+    [cx - 16.8, cz - 16.8],
+    [cx + 16.8, cz - 16.8],
+    [cx - 16.8, cz + 16.8],
+    [cx + 16.8, cz + 16.8]
+  ] as const) {
+    const ly = ctx.getHeight(lx, lz);
+    atlasParts.push(
+      makeReliefBox(0.42, 0.72, 0.42, 'monolithicStoneDrum', lx, ly + 0.36, lz),
+      makeReliefBox(0.32, 0.34, 0.32, 'weatheredLimeStucco', lx, ly + 0.88, lz),
+      makeReliefBox(0.48, 0.14, 0.48, 'ngoiMuiHaiMossy', lx, ly + 1.12, lz)
+    );
+    warmGlowParts.push(new THREE.BoxGeometry(0.18, 0.20, 0.18).translate(lx, ly + 0.88, lz));
+  }
 
   // --------------------------------------------------------------------------
   // 9. CLUSTERED ORGANIC LOTUS PADS & BLOOMS IN HỒ LINH CHIỂU (MC-29..MC-30)
   // --------------------------------------------------------------------------
   const rand = mulberry32(482201);
-  const leafCount = 380;
-  const flowerCount = 120;
-  // Notched organic lily pad geometry (open cleft wedge) + sculpted multi-petal lotus blossom
-  const leafGeo = new THREE.CylinderGeometry(0.42, 0.38, 0.04, 6, 1, false, 0.28, Math.PI * 2 - 0.56);
+  const leafCount = 340;
+  const flowerCount = 108;
+  // Curved ruffled notched lily pad geometry + sculpted 3D multi-petal curved lotus blossom
+  const leafGeo = createNotchedLotusPadGeometry(0.42, 8);
   const petalParts: THREE.BufferGeometry[] = [];
-  for (let p = 0; p < 8; p++) {
-    const a = (p / 8) * Math.PI * 2;
-    const petal = new THREE.ConeGeometry(0.085, 0.24, 4);
-    petal.scale(1.0, 1.0, 0.42);
-    petal.rotateX(0.68);
+  for (let p = 0; p < 6; p++) {
+    const a = (p / 6) * Math.PI * 2;
+    const petal = new THREE.SphereGeometry(0.125, 3, 2, 0, Math.PI * 0.65, 0.32, Math.PI * 0.58);
+    petal.scale(0.92, 0.72, 1.32);
+    petal.rotateX(-0.44);
     petal.rotateY(a);
-    petal.translate(Math.sin(a) * 0.08, 0.08, Math.cos(a) * 0.08);
+    petal.translate(Math.sin(a) * 0.085, 0.05, Math.cos(a) * 0.085);
+    petalParts.push(petal);
+  }
+  for (let p = 0; p < 4; p++) {
+    const a = (p / 4) * Math.PI * 2 + 0.35;
+    const petal = new THREE.SphereGeometry(0.095, 2, 2, 0, Math.PI * 0.65, 0.28, Math.PI * 0.55);
+    petal.scale(0.88, 0.86, 1.15);
+    petal.rotateX(-0.20);
+    petal.rotateY(a);
+    petal.translate(Math.sin(a) * 0.045, 0.085, Math.cos(a) * 0.045);
     petalParts.push(petal);
   }
   const petalGeo = mergeNormalized(petalParts);
-  const coreGeo = new THREE.SphereGeometry(0.06, 6, 4);
+  for (const pp of petalParts) pp.dispose();
+  const coreGeo = new THREE.SphereGeometry(0.06, 4, 3);
   coreGeo.translate(0, 0.09, 0);
-  const stemGeo = new THREE.CylinderGeometry(0.016, 0.022, 0.42, 5);
+  const stemGeo = new THREE.CylinderGeometry(0.016, 0.022, 0.42, 4);
   stemGeo.translate(0, -0.21, 0);
 
   const leafMat = ctx.materialLib
@@ -1184,7 +1220,7 @@ export function buildOnePillarPagodaComplex(
     pos.set(lx, VIETNAM_WATER_LEVEL + 0.04 + rand() * 0.03, lz);
     euler.set((rand() - 0.5) * 0.05, rand() * Math.PI * 2, (rand() - 0.5) * 0.05);
     quat.setFromEuler(euler);
-    scale.set(sc, 0.16, sc);
+    scale.set(sc, sc, sc);
     dummy.compose(pos, quat, scale);
     lotusLeaves.setMatrixAt(placedLeaves, dummy);
     col.setHSL(0.30 + (rand() - 0.5) * 0.05, 0.46, 0.24 + rand() * 0.10);

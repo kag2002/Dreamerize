@@ -1,11 +1,15 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bot,
+  Cloud,
   Flame,
+  Footprints,
   Gift,
   Glasses,
   Hand,
   Layers,
+  Lock,
+  Rocket,
   Smile,
   Sparkles,
   Sticker,
@@ -24,6 +28,7 @@ import {
   type HeldId,
   type Locale,
   type LocomotionMode,
+  type MountCategory,
   type RoomStateSnapshot,
   type SpiritPlayerState,
   type StickerId,
@@ -67,22 +72,48 @@ export interface QuickDockPopoversProps {
   onEnterFocusWindow?: () => void;
 }
 
-const STICKER_BADGE: Record<StickerId, string> = {
-  huh: '❓ Huh?!',
-  bonk: '🔨 BONK!',
-  chill: '🍊 Chill',
-  stonks: '📈 Stonks',
-  fire: '🔥 Fine',
-  heart10: '💖 10/10',
-  sadge: '🌧️ Sadge',
-  smudge: '🥗 WTF?!',
-  doge: '🐕 Wow',
-  pedro: '🦝 Pedro!',
+const FONT_STACK = 'Inter, system-ui, -apple-system, sans-serif';
+
+const GLASS_POPOVER_SURFACE: React.CSSProperties = {
+  background: 'rgba(14, 16, 22, 0.88)',
+  backdropFilter: 'blur(20px) saturate(140%)',
+  WebkitBackdropFilter: 'blur(20px) saturate(140%)',
+  border: '1px solid rgba(255, 255, 255, 0.09)',
+  boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 12px 36px rgba(0, 0, 0, 0.42)',
+  fontFamily: FONT_STACK,
+  color: '#f3f4f6',
+};
+
+const INPUT_SURFACE: React.CSSProperties = {
+  borderRadius: '9px',
+  border: '1px solid rgba(255, 255, 255, 0.09)',
+  background: 'rgba(255, 255, 255, 0.04)',
+  color: '#f3f4f6',
+  fontFamily: FONT_STACK,
+  outline: 'none',
+};
+
+const SECTION_LABEL_STYLE: React.CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  gap: '5px',
+  fontSize: '0.67rem',
+  fontWeight: 600,
+  color: '#9ca3af',
+  textTransform: 'uppercase',
+  letterSpacing: '0.05em',
+  marginBottom: '6px',
 };
 
 const preventSpaceClick = (e: React.KeyboardEvent<HTMLButtonElement>) => {
   if (e.key === ' ') e.preventDefault();
 };
+
+function MountCategoryVectorIcon({ category }: { category: MountCategory }) {
+  if (category === 'flight') return <Cloud size={14} />;
+  if (category === 'meme') return <Rocket size={14} />;
+  return <Footprints size={14} />;
+}
 
 /** Memoized 50-emote grid so live room snapshot updates do not re-render emote cards. */
 const QuickEmotesGrid = React.memo<{
@@ -105,7 +136,7 @@ const QuickEmotesGrid = React.memo<{
       style={{
         display: 'grid',
         gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
-        gap: '0.42rem',
+        gap: '6px',
       }}
     >
       {emoteEntries.map((entry) => (
@@ -113,22 +144,23 @@ const QuickEmotesGrid = React.memo<{
           key={entry.id}
           type="button"
           data-testid={`popover-emote-${entry.id}`}
+          className="spirit-hud-btn"
           onKeyDown={preventSpaceClick}
           onClick={() => onPickEmote(entry.id)}
           style={{
-            padding: '0.46rem 0.32rem',
-            borderRadius: '11px',
-            border: '1px solid rgba(148, 163, 184, 0.22)',
-            background: 'rgba(255, 255, 255, 0.05)',
-            color: '#f8fafc',
+            padding: '7px 5px',
+            borderRadius: '10px',
+            border: '1px solid rgba(255, 255, 255, 0.08)',
+            background: 'rgba(255, 255, 255, 0.04)',
+            color: '#f3f4f6',
             fontSize: '0.67rem',
-            fontWeight: 600,
+            fontWeight: 500,
             cursor: 'pointer',
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
             justifyContent: 'center',
-            gap: '0.26rem',
+            gap: '4px',
             textAlign: 'center',
             lineHeight: 1.15,
           }}
@@ -253,10 +285,12 @@ export const QuickDockPopovers: React.FC<QuickDockPopoversProps> = ({
   const currentGlasses = localPlayer?.accessories.glasses ?? 'none';
   const currentHeld = localPlayer?.accessories.held ?? 'none';
   const currentLocomotion = localPlayer?.locomotion ?? 'walk';
+  const focusLockTitle = t.focusWindow.scamperTitle.replace(/^\S+\s+(?=Focus|Tự)/, '');
 
   return (
     <div
       data-testid={`dock-popover-${activeTab}`}
+      data-hud-chrome="true"
       onKeyDown={(e) => {
         e.stopPropagation();
         if (e.key === 'Escape') {
@@ -267,23 +301,19 @@ export const QuickDockPopovers: React.FC<QuickDockPopoversProps> = ({
       }}
       style={{
         position: 'fixed',
-        bottom: '116px',
-        right: '1rem',
-        width: 'min(340px, calc(100vw - 2rem))',
-        maxHeight: 'min(58vh, calc(100vh - 196px))',
+        bottom: '76px',
+        right: '16px',
+        width: 'min(352px, calc(100vw - 32px))',
+        maxHeight: 'min(60vh, calc(100vh - 150px))',
         overflowY: 'auto',
         zIndex: 55,
         pointerEvents: 'auto',
-        borderRadius: '18px',
-        background: 'linear-gradient(160deg, rgba(15, 23, 42, 0.92), rgba(7, 11, 24, 0.95))',
-        border: '1px solid rgba(148, 163, 184, 0.24)',
-        backdropFilter: 'blur(16px)',
-        boxShadow: '0 22px 54px rgba(0, 0, 0, 0.6)',
-        color: '#f8fafc',
-        padding: '0.85rem 0.95rem',
+        borderRadius: '16px',
+        padding: '14px',
         display: 'flex',
         flexDirection: 'column',
-        gap: '0.78rem',
+        gap: '12px',
+        ...GLASS_POPOVER_SURFACE,
       }}
     >
       {/* Header */}
@@ -292,38 +322,44 @@ export const QuickDockPopovers: React.FC<QuickDockPopoversProps> = ({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          borderBottom: '1px solid rgba(148, 163, 184, 0.14)',
-          paddingBottom: '0.45rem',
+          borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
+          paddingBottom: '8px',
         }}
       >
         <div
           style={{
             display: 'flex',
             alignItems: 'center',
-            gap: '0.45rem',
+            gap: '7px',
             fontSize: '0.84rem',
-            fontWeight: 700,
-            color: '#bae6fd',
+            fontWeight: 600,
+            color: '#f3f4f6',
           }}
         >
-          <HeaderIcon size={15} />
+          <HeaderIcon size={15} color="#9ca3af" />
           <span>{title}</span>
         </div>
         <button
           type="button"
           aria-label="Close popover"
+          className="spirit-hud-btn"
           onKeyDown={preventSpaceClick}
           onClick={() => finishAction(true)}
           style={{
-            background: 'transparent',
-            border: 'none',
-            color: '#94a3b8',
+            width: '26px',
+            height: '26px',
+            borderRadius: '8px',
+            background: 'rgba(255, 255, 255, 0.04)',
+            border: '1px solid rgba(255, 255, 255, 0.08)',
+            color: '#9ca3af',
             cursor: 'pointer',
-            padding: '0.15rem',
+            padding: 0,
             display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
           }}
         >
-          <X size={15} />
+          <X size={14} />
         </button>
       </div>
 
@@ -334,7 +370,7 @@ export const QuickDockPopovers: React.FC<QuickDockPopoversProps> = ({
 
       {/* ACCESSORIES / GEAR */}
       {activeTab === 'accessories' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.7rem' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
           <OptionGroup
             label={t.docks.hats}
             options={ACCESSORY_OPTIONS.hats}
@@ -376,20 +412,10 @@ export const QuickDockPopovers: React.FC<QuickDockPopoversProps> = ({
               onTypingChange?.(false);
               finishAction(false);
             }}
-            style={{ display: 'flex', flexDirection: 'column', gap: '0.32rem' }}
+            style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}
           >
-            <span
-              style={{
-                fontSize: '0.68rem',
-                fontWeight: 700,
-                color: '#94a3b8',
-                textTransform: 'uppercase',
-                letterSpacing: '0.05em',
-              }}
-            >
-              {t.docks.statusSign}
-            </span>
-            <div style={{ display: 'flex', gap: '0.35rem' }}>
+            <span style={{ ...SECTION_LABEL_STYLE, marginBottom: 0 }}>{t.docks.statusSign}</span>
+            <div style={{ display: 'flex', gap: '6px' }}>
               <input
                 ref={statusInputRef}
                 type="text"
@@ -411,26 +437,23 @@ export const QuickDockPopovers: React.FC<QuickDockPopoversProps> = ({
                 style={{
                   flex: 1,
                   minWidth: 0,
-                  padding: '0.38rem 0.55rem',
-                  borderRadius: '8px',
-                  border: '1px solid rgba(148, 163, 184, 0.24)',
-                  background: 'rgba(2, 6, 23, 0.65)',
-                  color: '#f8fafc',
-                  fontSize: '0.76rem',
-                  outline: 'none',
+                  padding: '6px 9px',
+                  fontSize: '0.75rem',
+                  ...INPUT_SURFACE,
                 }}
               />
               <button
                 type="submit"
+                className="spirit-hud-btn"
                 onKeyDown={preventSpaceClick}
                 style={{
-                  padding: '0.38rem 0.68rem',
-                  borderRadius: '8px',
-                  border: '1px solid rgba(56, 189, 248, 0.5)',
-                  background: 'rgba(56, 189, 248, 0.22)',
-                  color: '#bae6fd',
+                  padding: '6px 12px',
+                  borderRadius: '9px',
+                  border: '1px solid rgba(255, 255, 255, 0.16)',
+                  background: 'rgba(255, 255, 255, 0.12)',
+                  color: '#f3f4f6',
                   fontSize: '0.74rem',
-                  fontWeight: 700,
+                  fontWeight: 600,
                   cursor: 'pointer',
                 }}
               >
@@ -443,18 +466,16 @@ export const QuickDockPopovers: React.FC<QuickDockPopoversProps> = ({
 
       {/* STICKERS */}
       {activeTab === 'stickers' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
-          <div style={{ fontSize: '0.72rem', color: '#94a3b8' }}>
-            {t.docks.stickerHint}
-          </div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          <div style={{ fontSize: '0.72rem', color: '#9ca3af' }}>{t.docks.stickerHint}</div>
           <div
             style={{
               display: 'grid',
               gridTemplateColumns: '1fr 1fr',
-              gap: '0.45rem',
+              gap: '7px',
               maxHeight: '300px',
               overflowY: 'auto',
-              paddingRight: '0.18rem',
+              paddingRight: '2px',
             }}
           >
             {ACCESSORY_OPTIONS.stickers.map((stickerId) => (
@@ -462,39 +483,40 @@ export const QuickDockPopovers: React.FC<QuickDockPopoversProps> = ({
                 key={stickerId}
                 type="button"
                 data-testid={`place-sticker-${stickerId}`}
+                className="spirit-hud-btn"
                 onKeyDown={preventSpaceClick}
                 onClick={() => {
                   onPlaceSticker(stickerId);
                   finishAction(true);
                 }}
                 style={{
-                  padding: '0.42rem',
+                  padding: '8px',
                   borderRadius: '11px',
-                  border: '1px solid rgba(251, 191, 36, 0.3)',
-                  background: 'rgba(255, 255, 255, 0.05)',
-                  color: '#f8fafc',
+                  border: '1px solid rgba(255, 255, 255, 0.08)',
+                  background: 'rgba(255, 255, 255, 0.04)',
+                  color: '#f3f4f6',
                   fontSize: '0.72rem',
-                  fontWeight: 700,
+                  fontWeight: 600,
                   cursor: 'pointer',
                   display: 'flex',
                   flexDirection: 'column',
                   alignItems: 'center',
-                  gap: '0.32rem',
+                  gap: '6px',
                   textAlign: 'center',
                 }}
               >
                 <img
                   src={getStickerImageUrl(stickerId)}
                   alt={t.options.stickers[stickerId]}
-                  width={64}
-                  height={64}
+                  width={60}
+                  height={60}
                   style={{
-                    width: '64px',
-                    height: '64px',
+                    width: '60px',
+                    height: '60px',
                     borderRadius: '10px',
                     objectFit: 'cover',
-                    border: '2px solid #ffffff',
-                    boxShadow: '0 4px 12px rgba(0, 0, 0, 0.4)',
+                    border: '1px solid rgba(255, 255, 255, 0.16)',
+                    boxShadow: '0 4px 12px rgba(0, 0, 0, 0.35)',
                     display: 'block',
                   }}
                 />
@@ -507,29 +529,18 @@ export const QuickDockPopovers: React.FC<QuickDockPopoversProps> = ({
 
       {/* SCAMPER LAB */}
       {activeTab === 'scamper' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.72rem' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
           {/* Substitute Locomotion */}
           <div>
-            <div
-              style={{
-                fontSize: '0.68rem',
-                fontWeight: 700,
-                color: '#94a3b8',
-                textTransform: 'uppercase',
-                letterSpacing: '0.05em',
-                marginBottom: '0.35rem',
-              }}
-            >
-              {t.docks.locomotionTitle}
-            </div>
+            <div style={SECTION_LABEL_STYLE}>{t.docks.locomotionTitle}</div>
             <div
               style={{
                 display: 'grid',
                 gridTemplateColumns: '1fr 1fr',
-                gap: '0.35rem',
-                maxHeight: '220px',
+                gap: '6px',
+                maxHeight: '210px',
                 overflowY: 'auto',
-                paddingRight: '0.18rem',
+                paddingRight: '2px',
               }}
             >
               {ACCESSORY_OPTIONS.locomotion.map((mode) => {
@@ -539,30 +550,55 @@ export const QuickDockPopovers: React.FC<QuickDockPopoversProps> = ({
                   <button
                     key={mode}
                     type="button"
+                    className="spirit-hud-btn"
                     onKeyDown={preventSpaceClick}
                     onClick={() => {
                       onSetLocomotion(mode);
                       finishAction(false);
                     }}
                     style={{
-                      padding: '0.4rem 0.5rem',
+                      padding: '7px 9px',
                       borderRadius: '9px',
                       border: active
-                        ? `1px solid ${spec.accentColor}`
-                        : '1px solid rgba(148, 163, 184, 0.18)',
-                      background: active ? `${spec.accentColor}26` : 'rgba(255, 255, 255, 0.04)',
-                      color: active ? '#f8fafc' : '#e2e8f0',
+                        ? '1px solid rgba(255, 255, 255, 0.22)'
+                        : '1px solid rgba(255, 255, 255, 0.08)',
+                      background: active ? 'rgba(255, 255, 255, 0.14)' : 'rgba(255, 255, 255, 0.04)',
+                      color: active ? '#f3f4f6' : '#d1d5db',
                       fontSize: '0.73rem',
-                      fontWeight: active ? 700 : 500,
+                      fontWeight: active ? 600 : 500,
                       cursor: 'pointer',
                       display: 'flex',
                       alignItems: 'center',
-                      gap: '0.32rem',
+                      gap: '6px',
                       textAlign: 'left',
                     }}
                   >
-                    <span>{spec.icon}</span>
-                    <span>{t.options.locomotion[mode]}</span>
+                    <span style={{ color: active ? '#f3f4f6' : '#9ca3af', display: 'inline-flex' }}>
+                      <MountCategoryVectorIcon category={spec.category} />
+                    </span>
+                    <span
+                      style={{
+                        flex: 1,
+                        minWidth: 0,
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {t.options.locomotion[mode]}
+                    </span>
+                    {active && (
+                      <span
+                        aria-hidden="true"
+                        style={{
+                          width: '5px',
+                          height: '5px',
+                          borderRadius: '999px',
+                          background: '#38bdf8',
+                          flexShrink: 0,
+                        }}
+                      />
+                    )}
                   </button>
                 );
               })}
@@ -571,19 +607,8 @@ export const QuickDockPopovers: React.FC<QuickDockPopoversProps> = ({
 
           {/* Combine Morph */}
           <div>
-            <div
-              style={{
-                fontSize: '0.68rem',
-                fontWeight: 700,
-                color: '#94a3b8',
-                textTransform: 'uppercase',
-                letterSpacing: '0.05em',
-                marginBottom: '0.35rem',
-              }}
-            >
-              {t.docks.combineTitle}
-            </div>
-            <div style={{ display: 'flex', gap: '0.35rem' }}>
+            <div style={SECTION_LABEL_STYLE}>{t.docks.combineTitle}</div>
+            <div style={{ display: 'flex', gap: '6px' }}>
               <select
                 value={selectedCombineForm}
                 onChange={(e) => {
@@ -594,36 +619,34 @@ export const QuickDockPopovers: React.FC<QuickDockPopoversProps> = ({
                 style={{
                   flex: 1,
                   minWidth: 0,
-                  padding: '0.38rem 0.5rem',
-                  borderRadius: '9px',
-                  border: '1px solid rgba(192, 132, 252, 0.35)',
-                  background: 'rgba(15, 23, 42, 0.92)',
-                  color: '#f8fafc',
+                  padding: '6px 8px',
                   fontSize: '0.74rem',
-                  outline: 'none',
+                  backgroundColor: '#12151c',
+                  ...INPUT_SURFACE,
                 }}
               >
                 {ACCESSORY_OPTIONS.combineForms.map((formId) => (
-                  <option key={formId} value={formId}>
+                  <option key={formId} value={formId} style={{ background: '#12151c', color: '#f3f4f6' }}>
                     {t.options.combineForms[formId]}
                   </option>
                 ))}
               </select>
               <button
                 type="button"
+                className="spirit-hud-btn"
                 onKeyDown={preventSpaceClick}
                 onClick={() => {
                   onOfferCombine(selectedCombineForm);
                   finishAction(false);
                 }}
                 style={{
-                  padding: '0.38rem 0.65rem',
+                  padding: '6px 10px',
                   borderRadius: '9px',
-                  border: '1px solid rgba(192, 132, 252, 0.6)',
-                  background: 'rgba(168, 85, 247, 0.26)',
-                  color: '#f3e8ff',
+                  border: '1px solid rgba(255, 255, 255, 0.16)',
+                  background: 'rgba(255, 255, 255, 0.12)',
+                  color: '#f3f4f6',
                   fontSize: '0.72rem',
-                  fontWeight: 700,
+                  fontWeight: 600,
                   cursor: 'pointer',
                   whiteSpace: 'nowrap',
                 }}
@@ -635,23 +658,12 @@ export const QuickDockPopovers: React.FC<QuickDockPopoversProps> = ({
 
           {/* Creative Mode Toggles */}
           <div>
-            <div
-              style={{
-                fontSize: '0.68rem',
-                fontWeight: 700,
-                color: '#94a3b8',
-                textTransform: 'uppercase',
-                letterSpacing: '0.05em',
-                marginBottom: '0.35rem',
-              }}
-            >
-              {t.docks.togglesTitle}
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+            <div style={SECTION_LABEL_STYLE}>{t.docks.togglesTitle}</div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
               <ToggleRow
                 label={t.docks.magnifyEmotes}
                 active={snapshot.magnifyEmotes}
-                accent="rgba(251, 191, 36, 0.7)"
+                dotColor="#fbbf24"
                 onToggle={() => {
                   onToggleMagnifyEmotes(!snapshot.magnifyEmotes);
                   finishAction(false);
@@ -660,7 +672,7 @@ export const QuickDockPopovers: React.FC<QuickDockPopoversProps> = ({
               <ToggleRow
                 label={t.docks.silentMode}
                 active={snapshot.silentMode}
-                accent="rgba(244, 63, 94, 0.7)"
+                dotColor="#f87171"
                 onToggle={() => {
                   onToggleSilentMode(!snapshot.silentMode);
                   finishAction(false);
@@ -669,7 +681,7 @@ export const QuickDockPopovers: React.FC<QuickDockPopoversProps> = ({
               <ToggleRow
                 label={t.docks.roleSwapMode}
                 active={snapshot.roleSwapMode}
-                accent="rgba(168, 85, 247, 0.7)"
+                dotColor="#38bdf8"
                 onToggle={() => {
                   onToggleRoleSwap(!snapshot.roleSwapMode);
                   finishAction(false);
@@ -678,7 +690,7 @@ export const QuickDockPopovers: React.FC<QuickDockPopoversProps> = ({
               <ToggleRow
                 label={t.docks.spatialVoteMode}
                 active={snapshot.votingZone.active}
-                accent="rgba(34, 197, 94, 0.7)"
+                dotColor="#34d399"
                 onToggle={() => {
                   onToggleVotingZone(!snapshot.votingZone.active, {
                     question: pollQuestion,
@@ -692,29 +704,33 @@ export const QuickDockPopovers: React.FC<QuickDockPopoversProps> = ({
                 <button
                   type="button"
                   data-testid="scamper-focus-lock-btn"
+                  className="spirit-hud-btn"
                   onKeyDown={preventSpaceClick}
                   onClick={() => {
                     onEnterFocusWindow();
                     finishAction(true);
                   }}
                   style={{
-                    marginTop: '0.12rem',
-                    padding: '0.45rem 0.62rem',
-                    borderRadius: '9px',
-                    border: '1px solid rgba(129, 140, 248, 0.5)',
-                    background: 'rgba(99, 102, 241, 0.2)',
-                    color: '#e0e7ff',
+                    marginTop: '2px',
+                    padding: '8px 10px',
+                    borderRadius: '10px',
+                    border: '1px solid rgba(255, 255, 255, 0.1)',
+                    background: 'rgba(255, 255, 255, 0.06)',
+                    color: '#f3f4f6',
                     fontSize: '0.74rem',
-                    fontWeight: 700,
+                    fontWeight: 600,
                     cursor: 'pointer',
                     textAlign: 'left',
                     display: 'flex',
                     flexDirection: 'column',
-                    gap: '0.14rem',
+                    gap: '3px',
                   }}
                 >
-                  <span>{t.focusWindow.scamperTitle}</span>
-                  <span style={{ fontSize: '0.64rem', fontWeight: 500, color: '#c7d2fe', lineHeight: 1.3 }}>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                    <Lock size={14} color="#9ca3af" />
+                    <span>{focusLockTitle}</span>
+                  </span>
+                  <span style={{ fontSize: '0.65rem', fontWeight: 400, color: '#9ca3af', lineHeight: 1.35 }}>
                     {t.focusWindow.scamperDesc}
                   </span>
                 </button>
@@ -735,17 +751,17 @@ export const QuickDockPopovers: React.FC<QuickDockPopoversProps> = ({
                 finishAction(false);
               }}
               style={{
-                marginTop: '0.52rem',
-                padding: '0.52rem',
-                borderRadius: '10px',
-                background: 'rgba(2, 6, 23, 0.55)',
-                border: '1px solid rgba(56, 189, 248, 0.24)',
+                marginTop: '8px',
+                padding: '9px',
+                borderRadius: '11px',
+                background: 'rgba(255, 255, 255, 0.03)',
+                border: '1px solid rgba(255, 255, 255, 0.08)',
                 display: 'flex',
                 flexDirection: 'column',
-                gap: '0.38rem',
+                gap: '6px',
               }}
             >
-              <div style={{ fontSize: '0.66rem', fontWeight: 700, color: '#7dd3fc' }}>
+              <div style={{ fontSize: '0.67rem', fontWeight: 600, color: '#9ca3af' }}>
                 {t.docks.votingQuestionLabel}
               </div>
               <input
@@ -768,16 +784,12 @@ export const QuickDockPopovers: React.FC<QuickDockPopoversProps> = ({
                 style={{
                   width: '100%',
                   boxSizing: 'border-box',
-                  padding: '0.36rem 0.52rem',
-                  borderRadius: '8px',
-                  border: '1px solid rgba(148, 163, 184, 0.28)',
-                  background: 'rgba(15, 23, 42, 0.85)',
-                  color: '#f8fafc',
+                  padding: '6px 9px',
                   fontSize: '0.74rem',
-                  outline: 'none',
+                  ...INPUT_SURFACE,
                 }}
               />
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.34rem' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
                 <input
                   type="text"
                   data-testid="voting-agree-input"
@@ -798,13 +810,10 @@ export const QuickDockPopovers: React.FC<QuickDockPopoversProps> = ({
                   style={{
                     width: '100%',
                     boxSizing: 'border-box',
-                    padding: '0.32rem 0.48rem',
-                    borderRadius: '8px',
-                    border: '1px solid rgba(34, 197, 94, 0.45)',
-                    background: 'rgba(20, 83, 45, 0.28)',
-                    color: '#bbf7d0',
+                    padding: '5px 8px',
                     fontSize: '0.71rem',
-                    outline: 'none',
+                    ...INPUT_SURFACE,
+                    borderColor: 'rgba(74, 222, 128, 0.25)',
                   }}
                 />
                 <input
@@ -827,21 +836,19 @@ export const QuickDockPopovers: React.FC<QuickDockPopoversProps> = ({
                   style={{
                     width: '100%',
                     boxSizing: 'border-box',
-                    padding: '0.32rem 0.48rem',
-                    borderRadius: '8px',
-                    border: '1px solid rgba(239, 68, 68, 0.45)',
-                    background: 'rgba(127, 29, 29, 0.28)',
-                    color: '#fecaca',
+                    padding: '5px 8px',
                     fontSize: '0.71rem',
-                    outline: 'none',
+                    ...INPUT_SURFACE,
+                    borderColor: 'rgba(248, 113, 113, 0.25)',
                   }}
                 />
               </div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.26rem' }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
                 {t.docks.votingPresets.map((preset) => (
                   <button
                     key={preset.question}
                     type="button"
+                    className="spirit-hud-btn"
                     onKeyDown={preventSpaceClick}
                     onClick={() => {
                       setPollQuestion(preset.question);
@@ -849,13 +856,13 @@ export const QuickDockPopovers: React.FC<QuickDockPopoversProps> = ({
                       setPollDisagreeLabel(preset.disagree);
                     }}
                     style={{
-                      padding: '0.2rem 0.44rem',
+                      padding: '3px 8px',
                       borderRadius: '999px',
-                      border: '1px solid rgba(148, 163, 184, 0.22)',
-                      background: 'rgba(255, 255, 255, 0.05)',
-                      color: '#cbd5e1',
+                      border: '1px solid rgba(255, 255, 255, 0.09)',
+                      background: 'rgba(255, 255, 255, 0.04)',
+                      color: '#d1d5db',
                       fontSize: '0.64rem',
-                      fontWeight: 600,
+                      fontWeight: 500,
                       cursor: 'pointer',
                     }}
                   >
@@ -866,15 +873,16 @@ export const QuickDockPopovers: React.FC<QuickDockPopoversProps> = ({
               <button
                 type="submit"
                 data-testid="voting-apply-btn"
+                className="spirit-hud-btn"
                 onKeyDown={preventSpaceClick}
                 style={{
-                  padding: '0.38rem 0.6rem',
-                  borderRadius: '8px',
-                  border: '1px solid rgba(34, 197, 94, 0.72)',
-                  background: 'rgba(34, 197, 94, 0.22)',
-                  color: '#dcfce7',
+                  padding: '6px 10px',
+                  borderRadius: '9px',
+                  border: '1px solid rgba(255, 255, 255, 0.18)',
+                  background: 'rgba(255, 255, 255, 0.14)',
+                  color: '#f3f4f6',
                   fontSize: '0.73rem',
-                  fontWeight: 700,
+                  fontWeight: 600,
                   cursor: 'pointer',
                 }}
               >
@@ -887,32 +895,34 @@ export const QuickDockPopovers: React.FC<QuickDockPopoversProps> = ({
 
       {/* BOT TEST LAB */}
       {activeTab === 'botLab' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.4rem' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '7px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '7px' }}>
             <button
               type="button"
               data-testid="bot-spawn-5"
+              className="spirit-hud-btn"
               onKeyDown={preventSpaceClick}
               onClick={() => {
                 onBotControl('spawn', 5);
                 finishAction(false);
               }}
-              style={botActionBtnStyle('rgba(56, 189, 248, 0.2)', 'rgba(56, 189, 248, 0.5)', '#bae6fd')}
+              style={botActionBtnStyle()}
             >
-              <Users size={13} />
+              <Users size={14} color="#9ca3af" />
               <span>{t.docks.spawnBots}</span>
             </button>
             <button
               type="button"
               data-testid="bot-clear"
+              className="spirit-hud-leave"
               onKeyDown={preventSpaceClick}
               onClick={() => {
                 onBotControl('clear');
                 finishAction(false);
               }}
-              style={botActionBtnStyle('rgba(239, 68, 68, 0.16)', 'rgba(239, 68, 68, 0.45)', '#fecaca')}
+              style={botActionBtnStyle(true)}
             >
-              <X size={13} />
+              <X size={14} />
               <span>{t.docks.clearBots}</span>
             </button>
           </div>
@@ -920,42 +930,45 @@ export const QuickDockPopovers: React.FC<QuickDockPopoversProps> = ({
           <button
             type="button"
             data-testid="bot-test-domino"
+            className="spirit-hud-btn"
             onKeyDown={preventSpaceClick}
             onClick={() => {
               onBotControl('domino');
               finishAction(false);
             }}
-            style={botActionBtnStyle('rgba(168, 85, 247, 0.2)', 'rgba(192, 132, 252, 0.5)', '#e9d5ff')}
+            style={botActionBtnStyle()}
           >
-            <Sparkles size={13} />
+            <Sparkles size={14} color="#9ca3af" />
             <span>{t.docks.testDomino}</span>
           </button>
 
           <button
             type="button"
             data-testid="bot-test-combo"
+            className="spirit-hud-btn"
             onKeyDown={preventSpaceClick}
             onClick={() => {
               onBotControl('combo');
               finishAction(false);
             }}
-            style={botActionBtnStyle('rgba(249, 115, 22, 0.2)', 'rgba(251, 146, 60, 0.5)', '#fed7aa')}
+            style={botActionBtnStyle()}
           >
-            <Flame size={13} />
+            <Flame size={14} color="#9ca3af" />
             <span>{t.docks.testCombo}</span>
           </button>
 
           <button
             type="button"
             data-testid="spawn-micro-event"
+            className="spirit-hud-btn"
             onKeyDown={preventSpaceClick}
             onClick={() => {
               onSpawnMicroEvent();
               finishAction(false);
             }}
-            style={botActionBtnStyle('rgba(16, 185, 129, 0.2)', 'rgba(52, 211, 153, 0.5)', '#a7f3d0')}
+            style={botActionBtnStyle()}
           >
-            <Gift size={13} />
+            <Gift size={14} color="#9ca3af" />
             <span>{t.docks.spawnMicroEvent}</span>
           </button>
         </div>
@@ -964,24 +977,20 @@ export const QuickDockPopovers: React.FC<QuickDockPopoversProps> = ({
   );
 };
 
-function botActionBtnStyle(
-  bg: string,
-  border: string,
-  color: string
-): React.CSSProperties {
+function botActionBtnStyle(mutedDanger = false): React.CSSProperties {
   return {
-    padding: '0.48rem 0.62rem',
+    padding: '8px 10px',
     borderRadius: '10px',
-    border: `1px solid ${border}`,
-    background: bg,
-    color,
+    border: '1px solid rgba(255, 255, 255, 0.09)',
+    background: 'rgba(255, 255, 255, 0.05)',
+    color: mutedDanger ? '#d1d5db' : '#f3f4f6',
     fontSize: '0.75rem',
-    fontWeight: 700,
+    fontWeight: 600,
     cursor: 'pointer',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: '0.35rem',
+    gap: '6px',
   };
 }
 
@@ -1004,45 +1013,48 @@ function OptionGroup<T extends string>({
 }: OptionGroupProps<T>) {
   return (
     <div>
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: '0.3rem',
-          fontSize: '0.68rem',
-          fontWeight: 700,
-          color: '#94a3b8',
-          textTransform: 'uppercase',
-          letterSpacing: '0.05em',
-          marginBottom: '0.3rem',
-        }}
-      >
+      <div style={SECTION_LABEL_STYLE}>
         {icon}
         <span>{label}</span>
       </div>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.3rem' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px' }}>
         {options.map((opt) => {
           const isSelected = opt === active;
           return (
             <button
               key={opt}
               type="button"
+              className="spirit-hud-btn"
               onKeyDown={preventSpaceClick}
               onClick={() => onSelect(opt)}
               style={{
-                padding: '0.28rem 0.52rem',
+                padding: '5px 9px',
                 borderRadius: '8px',
                 border: isSelected
-                  ? '1px solid rgba(56, 189, 248, 0.7)'
-                  : '1px solid rgba(148, 163, 184, 0.18)',
-                background: isSelected ? 'rgba(56, 189, 248, 0.22)' : 'rgba(255, 255, 255, 0.04)',
-                color: isSelected ? '#bae6fd' : '#cbd5e1',
+                  ? '1px solid rgba(255, 255, 255, 0.22)'
+                  : '1px solid rgba(255, 255, 255, 0.08)',
+                background: isSelected ? 'rgba(255, 255, 255, 0.14)' : 'rgba(255, 255, 255, 0.04)',
+                color: isSelected ? '#f3f4f6' : '#d1d5db',
                 fontSize: '0.72rem',
-                fontWeight: isSelected ? 700 : 500,
+                fontWeight: isSelected ? 600 : 500,
                 cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '5px',
               }}
             >
-              {getLabel(opt)}
+              {isSelected && (
+                <span
+                  aria-hidden="true"
+                  style={{
+                    width: '5px',
+                    height: '5px',
+                    borderRadius: '999px',
+                    background: '#38bdf8',
+                  }}
+                />
+              )}
+              <span>{getLabel(opt)}</span>
             </button>
           );
         })}
@@ -1054,27 +1066,30 @@ function OptionGroup<T extends string>({
 const ToggleRow: React.FC<{
   label: string;
   active: boolean;
-  accent: string;
+  dotColor: string;
   onToggle: () => void;
-}> = ({ label, active, accent, onToggle }) => (
+}> = ({ label, active, dotColor, onToggle }) => (
   <button
     type="button"
+    className="spirit-hud-btn"
     onKeyDown={preventSpaceClick}
     onClick={onToggle}
     style={{
       width: '100%',
-      padding: '0.42rem 0.58rem',
+      padding: '7px 10px',
       borderRadius: '10px',
-      border: active ? `1px solid ${accent}` : '1px solid rgba(148, 163, 184, 0.18)',
-      background: active ? 'rgba(255, 255, 255, 0.09)' : 'rgba(255, 255, 255, 0.03)',
-      color: active ? '#f8fafc' : '#cbd5e1',
+      border: active
+        ? '1px solid rgba(255, 255, 255, 0.2)'
+        : '1px solid rgba(255, 255, 255, 0.08)',
+      background: active ? 'rgba(255, 255, 255, 0.12)' : 'rgba(255, 255, 255, 0.04)',
+      color: active ? '#f3f4f6' : '#d1d5db',
       fontSize: '0.73rem',
-      fontWeight: 600,
+      fontWeight: 500,
       cursor: 'pointer',
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'space-between',
-      gap: '0.5rem',
+      gap: '8px',
       textAlign: 'left',
     }}
   >
@@ -1082,15 +1097,29 @@ const ToggleRow: React.FC<{
     <span
       style={{
         flexShrink: 0,
-        padding: '0.12rem 0.42rem',
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: '5px',
+        padding: '2px 7px',
         borderRadius: '999px',
-        background: active ? accent : 'rgba(148, 163, 184, 0.2)',
-        color: '#ffffff',
-        fontSize: '0.64rem',
-        fontWeight: 800,
+        background: active ? 'rgba(255, 255, 255, 0.14)' : 'rgba(255, 255, 255, 0.05)',
+        color: active ? '#f3f4f6' : '#9ca3af',
+        fontSize: '0.63rem',
+        fontWeight: 600,
       }}
     >
-      {active ? 'ON' : 'OFF'}
+      {active && (
+        <span
+          aria-hidden="true"
+          style={{
+            width: '5px',
+            height: '5px',
+            borderRadius: '999px',
+            background: dotColor,
+          }}
+        />
+      )}
+      <span>{active ? 'ON' : 'OFF'}</span>
     </span>
   </button>
 );

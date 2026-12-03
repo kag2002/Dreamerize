@@ -41,6 +41,8 @@ import {
 } from 'lucide-react';
 import { AtmosphereWeather, SpaceEngine, SpaceLoadProgress } from '../../scene/SpaceEngine';
 import { MapTransitionOverlay } from './MapTransitionOverlay';
+import { MapIntroBanner } from './MapIntroBanner';
+import type { MapIntroSpec } from '../../scene/camera/MapIntroDirector';
 import {
   DEFAULT_VIEWER_SETTINGS,
   loadViewerSettings,
@@ -101,6 +103,7 @@ import {
   FloatingSpiritBubbles,
   FloatingSpiritBubblesHandle,
 } from '../multiplayer/FloatingSpiritBubbles';
+import { CommunityRulesModal } from '../rules/CommunityRulesModal';
 
 const CreatorControlPanel = React.lazy(() =>
   import('../admin/CreatorControlPanel').then((m) => ({ default: m.CreatorControlPanel }))
@@ -322,9 +325,14 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
   const [focusWindowOpen, setFocusWindowOpen] = useState<boolean>(false);
   const savedFocusStatusRef = useRef<string | undefined>(undefined);
 
-  // Wind Chime Sanctuary interactive state (Golden Hour mood, Intro banner, Tanzaku wish, Pond Lantern, Photo Mode)
+  // Universal Map Intro & Community Rules modal state
+  const [showMapIntro, setShowMapIntro] = useState<boolean>(false);
+  const [activeIntroSpec, setActiveIntroSpec] = useState<MapIntroSpec | null>(null);
+  const [showRulesModal, setShowRulesModal] = useState<boolean>(false);
+  const introCleanupRef = useRef<(() => void) | null>(null);
+
+  // Wind Chime Sanctuary interactive state (Golden Hour mood, Tanzaku wish, Pond Lantern, Photo Mode)
   const [windChimeMood, setWindChimeMood] = useState<WindChimeMood>('sunset');
-  const [showWindChimeIntro, setShowWindChimeIntro] = useState<boolean>(false);
   const [showWishModal, setShowWishModal] = useState<boolean>(false);
   const [wishDraft, setWishDraft] = useState<string>('');
   const [windChimeToast, setWindChimeToast] = useState<string | null>(null);
@@ -364,6 +372,10 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
         tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || Boolean(target?.isContentEditable);
 
       if (e.key === 'Escape') {
+        if (showRulesModal) {
+          setShowRulesModal(false);
+          return;
+        }
         if (showWishModal) {
           setShowWishModal(false);
           return;
@@ -391,6 +403,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
         !showAuthModal &&
         !showCreatorPanel &&
         !showRoomLobby &&
+        !showRulesModal &&
         !showWishModal &&
         !photoMode &&
         !e.ctrlKey &&
@@ -420,54 +433,109 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
       document.removeEventListener('fullscreenchange', handleFullscreenChange);
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [focusWindowOpen, showAuthModal, showCreatorPanel, showRoomLobby, showWishModal, photoMode]);
+  }, [focusWindowOpen, showAuthModal, showCreatorPanel, showRoomLobby, showRulesModal, showWishModal, photoMode]);
 
-  // Wind Chime Sanctuary: 6.5s Cinematic Intro Fly-In + Calligraphic Banner + instant skip on key/click
+  const clearIntroBannerLifecycle = () => {
+    introCleanupRef.current?.();
+    introCleanupRef.current = null;
+  };
+
+  const handleSkipIntro = () => {
+    clearIntroBannerLifecycle();
+    engineRef.current?.skipActiveSpaceIntro?.();
+    setShowMapIntro(false);
+  };
+
+  const startMapIntro = () => {
+    clearIntroBannerLifecycle();
+    const engine = engineRef.current;
+    if (!engine || !activeSpace) {
+      setShowMapIntro(false);
+      setActiveIntroSpec(null);
+      return;
+    }
+
+    const spec = engine.startActiveSpaceIntro?.() ?? null;
+    if (!spec) {
+      setShowMapIntro(false);
+      setActiveIntroSpec(null);
+      return;
+    }
+
+    setActiveIntroSpec(spec);
+    setShowMapIntro(true);
+
+    const dismissIntro = () => {
+      clearIntroBannerLifecycle();
+      if (engineRef.current?.isIntroActive?.()) {
+        engineRef.current.skipActiveSpaceIntro?.();
+      }
+      setShowMapIntro(false);
+    };
+
+    const handleIntroKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) {
+        return;
+      }
+      if (e.key === 'Shift' || e.key === 'Control' || e.key === 'Alt' || e.key === 'Meta') {
+        return;
+      }
+      dismissIntro();
+    };
+
+    const handleIntroPointerDown = () => {
+      dismissIntro();
+    };
+
+    const hideDelayMs = Math.max(500, Math.round(spec.durationSec * 1000) + 150);
+    const bannerTimer = window.setTimeout(() => {
+      clearIntroBannerLifecycle();
+      setShowMapIntro(false);
+    }, hideDelayMs);
+
+    window.addEventListener('keydown', handleIntroKeyDown);
+    window.addEventListener('pointerdown', handleIntroPointerDown);
+
+    introCleanupRef.current = () => {
+      window.clearTimeout(bannerTimer);
+      window.removeEventListener('keydown', handleIntroKeyDown);
+      window.removeEventListener('pointerdown', handleIntroPointerDown);
+    };
+  };
+
+  // Universal Map Intro: Cinematic Fly-In + Editorial Glass Banner for all spaces
   useEffect(() => {
-    if (!isWindChimeSanctuary || !activeSpace) {
-      setShowWindChimeIntro(false);
+    if (!activeSpace) {
+      clearIntroBannerLifecycle();
+      setShowMapIntro(false);
+      setActiveIntroSpec(null);
       setShowWishModal(false);
       setPhotoMode(false);
       return;
     }
 
-    const wcSpace = activeSpace as unknown as WindChimeInteractiveSpace;
-    const currentMood = wcSpace.getAtmosphereMood?.() ?? 'sunset';
-    setWindChimeMood(currentMood);
+    if (normalizeBuiltInSlug(activeSpace.slug) === 'wind-chime-sanctuary') {
+      const wcSpace = activeSpace as unknown as WindChimeInteractiveSpace;
+      const currentMood = wcSpace.getAtmosphereMood?.() ?? 'sunset';
+      setWindChimeMood(currentMood);
+    } else {
+      setShowWishModal(false);
+      setPhotoMode(false);
+    }
 
-    const search = typeof window !== 'undefined' ? window.location?.search ?? '' : '';
-    const skipFlag =
-      search.includes('skipIntro=1') ||
-      (typeof window !== 'undefined' && Boolean((window as any).__skipWindChimeIntro));
-
-    if (skipFlag) {
-      wcSpace.skipIntroFlyIn?.();
-      setShowWindChimeIntro(false);
+    if (latestRoomSnapRef.current) {
+      clearIntroBannerLifecycle();
+      setShowMapIntro(false);
       return;
     }
 
-    wcSpace.startIntroFlyIn?.();
-    setShowWindChimeIntro(true);
-
-    const dismissIntro = () => {
-      if (wcSpace.isIntroFlyInActive?.()) {
-        wcSpace.skipIntroFlyIn?.();
-      }
-      setShowWindChimeIntro(false);
-    };
-
-    const bannerTimer = window.setTimeout(() => {
-      setShowWindChimeIntro(false);
-    }, 6600);
-
-    window.addEventListener('keydown', dismissIntro, { once: true });
-    window.addEventListener('pointerdown', dismissIntro, { once: true });
+    startMapIntro();
     return () => {
-      window.clearTimeout(bannerTimer);
-      window.removeEventListener('keydown', dismissIntro);
-      window.removeEventListener('pointerdown', dismissIntro);
+      clearIntroBannerLifecycle();
     };
-  }, [isWindChimeSanctuary, activeSpace]);
+  }, [activeSpace]);
 
   useEffect(() => {
     return () => {
@@ -1411,6 +1479,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
     const client = roomClientRef.current;
     if (!client) return;
 
+    handleSkipIntro();
     roomAudioRef.current?.unlock();
     const mgr = ensureAvatarManagerAttached();
     const ctrl = cameraCtrlRef.current;
@@ -1855,51 +1924,13 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
       {/* Smooth Non-Blocking Map Transition Progress Overlay */}
       <MapTransitionOverlay progress={mapLoadProgress} locale={roomLocale} />
 
-      {/* Phase 0 Calligraphic Intro Title Banner for Wind Chime Sanctuary */}
-      {isWindChimeSanctuary && showWindChimeIntro && !photoMode && !isFullView && (
-        <div
-          data-testid="wind-chime-intro-banner"
-          style={{
-            position: 'fixed',
-            top: '16%',
-            left: '50%',
-            transform: 'translateX(-50%)',
-            zIndex: 35,
-            pointerEvents: 'none',
-            textAlign: 'center',
-            padding: '1.1rem 2.2rem',
-            borderRadius: '18px',
-            background: 'linear-gradient(135deg, rgba(24, 16, 26, 0.56), rgba(44, 24, 34, 0.44))',
-            border: '1px solid rgba(255, 214, 178, 0.42)',
-            backdropFilter: 'blur(10px)',
-            boxShadow: '0 14px 40px rgba(0, 0, 0, 0.35)',
-            color: '#fff6ea',
-          }}
-        >
-          <div
-            style={{
-              fontFamily: 'Georgia, "Times New Roman", serif',
-              fontSize: 'clamp(1.5rem, 3.2vw, 2.35rem)',
-              fontWeight: 600,
-              letterSpacing: '0.14em',
-              textShadow: '0 2px 16px rgba(255, 176, 128, 0.55)',
-            }}
-          >
-            風鈴 · Vườn Chuông Gió
-          </div>
-          <div
-            style={{
-              marginTop: '0.35rem',
-              fontSize: '0.82rem',
-              letterSpacing: '0.18em',
-              color: '#ffd8c4',
-              textTransform: 'uppercase',
-            }}
-          >
-            Nhấn phím hoặc chạm để tự do khám phá
-          </div>
-        </div>
-      )}
+      {/* Universal Cinematic Map Intro Banner */}
+      <MapIntroBanner
+        spec={activeIntroSpec}
+        visible={showMapIntro && !photoMode && !isFullView}
+        locale={roomLocale}
+        onSkip={handleSkipIntro}
+      />
 
       {/* Viewer HUD Overlay (hidden cleanly in YouTube-style Full View, Focus Window Mode, or Photo Mode) */}
       {!isFullView && !focusWindowOpen && !photoMode && (
@@ -3891,6 +3922,14 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
           }}
           onTogglePetAutoWander={handleTogglePetAutoWander}
           onClose={() => setShowSettingsPopover(false)}
+          onReplayIntro={() => {
+            setShowSettingsPopover(false);
+            startMapIntro();
+          }}
+          onOpenRules={() => {
+            setShowSettingsPopover(false);
+            setShowRulesModal(true);
+          }}
         />
       )}
 
@@ -4393,6 +4432,14 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
           />
         </Suspense>
       )}
+
+      {/* Community Rules & Terms Modal (View Mode) */}
+      <CommunityRulesModal
+        isOpen={showRulesModal}
+        mode="view"
+        locale={roomLocale}
+        onClose={() => setShowRulesModal(false)}
+      />
     </div>
   );
 };

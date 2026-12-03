@@ -19,7 +19,7 @@ import {
   PinnedWheelSlot,
   startVisibilityAwareInterval,
 } from './discoveryPrefs';
-import { LiveVfxInteractionPreview, VFX_ACCENTS } from './LiveVfxInteractionPreview';
+import { LiveVfxInteractionPreview } from './LiveVfxInteractionPreview';
 import { PinnedSlotBar } from './PinnedSlotBar';
 
 export interface QuickActionTrayProps {
@@ -40,6 +40,18 @@ export interface QuickActionTrayProps {
   onUiHover?: () => void;
   onUiSelect?: () => void;
 }
+
+const FONT_STACK = 'Inter, system-ui, -apple-system, sans-serif';
+
+const GLASS_TRAY_SURFACE: React.CSSProperties = {
+  background: 'rgba(14, 16, 22, 0.88)',
+  backdropFilter: 'blur(20px) saturate(140%)',
+  WebkitBackdropFilter: 'blur(20px) saturate(140%)',
+  border: '1px solid rgba(255, 255, 255, 0.09)',
+  boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 12px 36px rgba(0, 0, 0, 0.42)',
+  fontFamily: FONT_STACK,
+  color: '#f3f4f6',
+};
 
 const preventSpaceClick = (e: React.KeyboardEvent<HTMLButtonElement>) => {
   if (e.key === ' ') e.preventDefault();
@@ -175,6 +187,7 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
   return (
     <div
       data-testid="quick-action-tray"
+      data-hud-chrome="true"
       onKeyDown={(e) => {
         e.stopPropagation();
         if (e.key === 'Escape') {
@@ -186,28 +199,33 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
       }}
       style={{
         position: 'fixed',
-        bottom: '116px',
-        right: '1rem',
-        width: 'min(420px, calc(100vw - 2rem))',
-        maxHeight: 'min(520px, calc(100vh - 196px))',
+        bottom: '76px',
+        right: '16px',
+        width: 'min(420px, calc(100vw - 32px))',
+        maxHeight: 'min(520px, calc(100vh - 150px))',
         zIndex: 58,
         pointerEvents: 'auto',
-        borderRadius: '18px',
-        background: 'rgba(10, 15, 29, 0.94)',
-        border: '1px solid rgba(56, 189, 248, 0.32)',
-        backdropFilter: 'blur(16px)',
-        boxShadow: '0 22px 60px rgba(0, 0, 0, 0.68)',
-        color: '#f8fafc',
-        padding: '0.72rem 0.8rem',
+        borderRadius: '16px',
+        padding: '12px 13px',
         display: 'flex',
         flexDirection: 'column',
-        gap: '0.52rem',
+        gap: '9px',
         overflow: 'hidden',
+        ...GLASS_TRAY_SURFACE,
       }}
     >
-      {/* Top Bar: Tabs + Search + Close */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.26rem' }}>
+      {/* Top Bar: Tabs + Search + Favorites + Close */}
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: '6px',
+          flexWrap: 'wrap',
+          paddingBottom: '6px',
+          borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
           {(
             [
               {
@@ -237,6 +255,7 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
                 key={item.key}
                 type="button"
                 data-testid={`quick-tray-tab-${item.key}`}
+                className="spirit-hud-btn"
                 onKeyDown={preventSpaceClick}
                 onClick={(e) => {
                   e.currentTarget.blur();
@@ -245,16 +264,16 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
                   onUiSelect?.();
                 }}
                 style={{
-                  padding: '0.28rem 0.56rem',
+                  padding: '5px 9px',
                   borderRadius: '9px',
                   border: active
-                    ? '1px solid rgba(56, 189, 248, 0.78)'
-                    : '1px solid rgba(148, 163, 184, 0.2)',
-                  background: active ? 'rgba(56, 189, 248, 0.2)' : 'rgba(255, 255, 255, 0.04)',
-                  color: active ? '#e0f2fe' : '#94a3b8',
-                  opacity: hasQuery && !active && item.matchCount === 0 ? 0.55 : 1,
+                    ? '1px solid rgba(255, 255, 255, 0.22)'
+                    : '1px solid rgba(255, 255, 255, 0.08)',
+                  background: active ? 'rgba(255, 255, 255, 0.14)' : 'rgba(255, 255, 255, 0.04)',
+                  color: active ? '#f3f4f6' : '#9ca3af',
+                  opacity: hasQuery && !active && item.matchCount === 0 ? 0.5 : 1,
                   fontSize: '0.7rem',
-                  fontWeight: 700,
+                  fontWeight: 600,
                   cursor: 'pointer',
                 }}
               >
@@ -266,17 +285,17 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
 
         <div
           style={{
-            flex: '1 1 140px',
+            flex: '1 1 130px',
             display: 'flex',
             alignItems: 'center',
-            gap: '0.32rem',
-            padding: '0.24rem 0.5rem',
+            gap: '5px',
+            padding: '4px 8px',
             borderRadius: '9px',
-            background: 'rgba(2, 6, 23, 0.75)',
-            border: '1px solid rgba(148, 163, 184, 0.25)',
+            background: 'rgba(255, 255, 255, 0.04)',
+            border: '1px solid rgba(255, 255, 255, 0.09)',
           }}
         >
-          <Search size={12} color="#7dd3fc" />
+          <Search size={13} color="#9ca3af" />
           <input
             type="text"
             data-testid="quick-tray-search"
@@ -298,8 +317,9 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
               background: 'transparent',
               border: 'none',
               outline: 'none',
-              color: '#f8fafc',
+              color: '#f3f4f6',
               fontSize: '0.72rem',
+              fontFamily: FONT_STACK,
             }}
           />
           {query && (
@@ -313,19 +333,20 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
               style={{
                 border: 'none',
                 background: 'transparent',
-                color: '#94a3b8',
+                color: '#9ca3af',
                 cursor: 'pointer',
                 padding: 0,
                 display: 'inline-flex',
               }}
             >
-              <X size={11} />
+              <X size={12} />
             </button>
           )}
         </div>
 
         <button
           type="button"
+          className="spirit-hud-btn"
           onKeyDown={preventSpaceClick}
           onClick={(e) => {
             e.currentTarget.blur();
@@ -334,27 +355,29 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
           }}
           title={t.discovery.filters.favorites}
           style={{
-            padding: '0.28rem 0.48rem',
-            borderRadius: '9px',
+            height: '26px',
+            padding: '0 8px',
+            borderRadius: '8px',
             border: onlyFavorites
-              ? '1px solid rgba(251, 191, 36, 0.75)'
-              : '1px solid rgba(148, 163, 184, 0.2)',
-            background: onlyFavorites ? 'rgba(251, 191, 36, 0.18)' : 'rgba(255, 255, 255, 0.04)',
-            color: onlyFavorites ? '#fde68a' : '#94a3b8',
+              ? '1px solid rgba(255, 255, 255, 0.22)'
+              : '1px solid rgba(255, 255, 255, 0.08)',
+            background: onlyFavorites ? 'rgba(255, 255, 255, 0.14)' : 'rgba(255, 255, 255, 0.04)',
+            color: onlyFavorites ? '#fbbf24' : '#9ca3af',
             cursor: 'pointer',
             display: 'inline-flex',
             alignItems: 'center',
-            gap: '0.2rem',
+            gap: '4px',
             fontSize: '0.68rem',
-            fontWeight: 700,
+            fontWeight: 600,
           }}
         >
-          <Star size={11} fill={onlyFavorites ? '#fbbf24' : 'none'} />
+          <Star size={12} fill={onlyFavorites ? '#fbbf24' : 'none'} />
         </button>
 
         <button
           type="button"
           data-testid="quick-tray-close"
+          className="spirit-hud-btn"
           onKeyDown={preventSpaceClick}
           onClick={(e) => {
             e.currentTarget.blur();
@@ -365,13 +388,14 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
             width: '26px',
             height: '26px',
             borderRadius: '8px',
-            border: '1px solid rgba(148, 163, 184, 0.24)',
-            background: 'rgba(255, 255, 255, 0.05)',
-            color: '#cbd5e1',
+            border: '1px solid rgba(255, 255, 255, 0.08)',
+            background: 'rgba(255, 255, 255, 0.04)',
+            color: '#9ca3af',
             display: 'inline-flex',
             alignItems: 'center',
             justifyContent: 'center',
             cursor: 'pointer',
+            padding: 0,
           }}
         >
           <X size={13} />
@@ -397,7 +421,7 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
           flexDirection: 'column',
           flex: 1,
           minHeight: 0,
-          gap: '0.5rem',
+          gap: '8px',
         }}
       >
         {/* Top Live Preview Bar */}
@@ -406,12 +430,12 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
           style={{
             boxSizing: 'border-box',
             borderRadius: '12px',
-            background: 'rgba(2, 6, 23, 0.72)',
-            border: '1px solid rgba(148, 163, 184, 0.18)',
-            padding: '0.45rem 0.55rem',
+            background: 'rgba(255, 255, 255, 0.03)',
+            border: '1px solid rgba(255, 255, 255, 0.08)',
+            padding: '7px 9px',
             display: 'flex',
             alignItems: 'center',
-            gap: '0.55rem',
+            gap: '9px',
             flexShrink: 0,
           }}
         >
@@ -419,11 +443,11 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
             <>
               <div
                 style={{
-                  width: '68px',
-                  height: '68px',
-                  borderRadius: '12px',
-                  background: 'rgba(15, 23, 42, 0.92)',
-                  border: '1px solid rgba(56, 189, 248, 0.38)',
+                  width: '66px',
+                  height: '66px',
+                  borderRadius: '11px',
+                  background: 'rgba(12, 14, 18, 0.72)',
+                  border: '1px solid rgba(255, 255, 255, 0.1)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -436,7 +460,7 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
                     mode="vfx"
                     vfxId={activePreview.id as SignatureVfxType}
                     characterId={activeCharacterId}
-                    size={62}
+                    size={60}
                   />
                 ) : activePreview.kind === 'interaction' ? (
                   <LiveVfxInteractionPreview
@@ -444,7 +468,7 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
                     vfxId={getInteractionById(activePreview.id as InteractionId).defaultVfx}
                     interactionId={activePreview.id as InteractionId}
                     characterId={activeCharacterId}
-                    size={62}
+                    size={60}
                   />
                 ) : (
                   <AnimatedEmotePreview
@@ -454,12 +478,12 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
                 )}
               </div>
 
-              <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '0.16rem' }}>
+              <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '3px' }}>
                 <div
                   style={{
-                    fontSize: '0.76rem',
-                    fontWeight: 800,
-                    color: '#f8fafc',
+                    fontSize: '0.78rem',
+                    fontWeight: 600,
+                    color: '#f3f4f6',
                     lineHeight: 1.2,
                     overflow: 'hidden',
                     textOverflow: 'ellipsis',
@@ -475,8 +499,8 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
                 <div
                   style={{
                     fontSize: '0.66rem',
-                    color: '#94a3b8',
-                    lineHeight: 1.25,
+                    color: '#9ca3af',
+                    lineHeight: 1.28,
                     display: '-webkit-box',
                     WebkitLineClamp: 2,
                     WebkitBoxOrient: 'vertical',
@@ -491,32 +515,39 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
                 </div>
               </div>
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.28rem', flexShrink: 0 }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', flexShrink: 0 }}>
                 <button
                   type="button"
+                  className="spirit-hud-btn"
                   onKeyDown={preventSpaceClick}
                   onClick={() => activateItem(activePreview.kind, activePreview.id)}
                   style={{
-                    padding: '0.34rem 0.56rem',
+                    padding: '5px 9px',
                     borderRadius: '8px',
-                    border: '1px solid rgba(56, 189, 248, 0.7)',
-                    background: 'rgba(56, 189, 248, 0.24)',
-                    color: '#e0f2fe',
+                    border: '1px solid rgba(255, 255, 255, 0.2)',
+                    background: 'rgba(255, 255, 255, 0.14)',
+                    color: '#f3f4f6',
                     fontSize: '0.68rem',
-                    fontWeight: 700,
+                    fontWeight: 600,
                     cursor: 'pointer',
                     whiteSpace: 'nowrap',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '4px',
                   }}
                 >
-                  <Sparkles size={10} style={{ marginRight: 3, verticalAlign: '-1px' }} />
-                  {activePreview.kind === 'vfx'
-                    ? t.discovery.triggerVfx
-                    : activePreview.kind === 'interaction'
-                      ? t.discovery.triggerAction
-                      : t.discovery.triggerEmote}
+                  <Sparkles size={11} color="#38bdf8" />
+                  <span>
+                    {activePreview.kind === 'vfx'
+                      ? t.discovery.triggerVfx
+                      : activePreview.kind === 'interaction'
+                        ? t.discovery.triggerAction
+                        : t.discovery.triggerEmote}
+                  </span>
                 </button>
                 <button
                   type="button"
+                  className="spirit-hud-btn"
                   onKeyDown={preventSpaceClick}
                   onClick={(e) => {
                     e.currentTarget.blur();
@@ -528,18 +559,18 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
                   }}
                   title={t.discovery.pinBtn}
                   style={{
-                    padding: '0.24rem 0.45rem',
+                    padding: '4px 8px',
                     borderRadius: '8px',
-                    border: '1px solid rgba(251, 191, 36, 0.5)',
-                    background: 'rgba(251, 191, 36, 0.16)',
-                    color: '#fde68a',
+                    border: '1px solid rgba(255, 255, 255, 0.09)',
+                    background: 'rgba(255, 255, 255, 0.05)',
+                    color: '#d1d5db',
                     fontSize: '0.64rem',
-                    fontWeight: 700,
+                    fontWeight: 600,
                     cursor: 'pointer',
                     display: 'inline-flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    gap: '0.22rem',
+                    gap: '4px',
                   }}
                 >
                   <Pin size={10} />
@@ -548,7 +579,7 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
               </div>
             </>
           ) : (
-            <div style={{ fontSize: '0.7rem', color: '#64748b', padding: '0.4rem' }}>
+            <div style={{ fontSize: '0.7rem', color: '#6b7280', padding: '6px' }}>
               {t.discovery.emptyState}
             </div>
           )}
@@ -562,9 +593,9 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
             overflowY: 'auto',
             display: 'grid',
             gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
-            gap: '0.38rem',
+            gap: '6px',
             alignContent: 'start',
-            paddingRight: '0.2rem',
+            paddingRight: '3px',
           }}
         >
           {tab === 'interaction' &&
@@ -584,23 +615,25 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
                   onClick={() => activateItem('interaction', spec.id)}
                   style={{
                     position: 'relative',
-                    padding: '0.45rem 0.45rem',
+                    padding: '7px 8px',
                     borderRadius: '10px',
                     border: isPreviewed
-                      ? '1.5px solid rgba(56, 189, 248, 0.82)'
-                      : `1px solid ${pinned ? spec.accentColor : `${spec.accentColor}44`}`,
-                    background: isPreviewed
-                      ? 'rgba(30, 41, 59, 0.88)'
+                      ? '1px solid rgba(255, 255, 255, 0.24)'
                       : pinned
-                        ? `${spec.accentColor}1c`
-                        : 'rgba(15, 23, 42, 0.72)',
+                        ? '1px solid rgba(255, 255, 255, 0.16)'
+                        : '1px solid rgba(255, 255, 255, 0.08)',
+                    background: isPreviewed
+                      ? 'rgba(255, 255, 255, 0.14)'
+                      : pinned
+                        ? 'rgba(255, 255, 255, 0.08)'
+                        : 'rgba(255, 255, 255, 0.04)',
                     cursor: 'pointer',
                     display: 'flex',
                     flexDirection: 'column',
-                    gap: '0.2rem',
+                    gap: '4px',
                   }}
                 >
-                  <div style={{ position: 'absolute', top: 4, right: 4, display: 'flex', gap: '0.15rem' }}>
+                  <div style={{ position: 'absolute', top: 5, right: 5, display: 'flex', gap: '3px' }}>
                     <button
                       type="button"
                       data-testid={`quick-pin-interaction-${spec.id}`}
@@ -615,7 +648,7 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
                       style={{
                         border: 'none',
                         background: 'transparent',
-                        color: pinned ? '#38bdf8' : '#64748b',
+                        color: pinned ? '#38bdf8' : '#6b7280',
                         cursor: 'pointer',
                         padding: 0,
                       }}
@@ -634,7 +667,7 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
                       style={{
                         border: 'none',
                         background: 'transparent',
-                        color: fav ? '#fbbf24' : '#64748b',
+                        color: fav ? '#fbbf24' : '#6b7280',
                         cursor: 'pointer',
                         padding: 0,
                       }}
@@ -642,12 +675,12 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
                       <Star size={11} fill={fav ? '#fbbf24' : 'none'} />
                     </button>
                   </div>
-                  <Zap size={13} color={spec.accentColor} />
+                  <Zap size={13} color={isPreviewed ? '#f3f4f6' : '#9ca3af'} />
                   <div
                     style={{
                       fontSize: '0.68rem',
-                      fontWeight: 700,
-                      color: '#f8fafc',
+                      fontWeight: 600,
+                      color: '#f3f4f6',
                       overflow: 'hidden',
                       textOverflow: 'ellipsis',
                       whiteSpace: 'nowrap',
@@ -661,7 +694,6 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
 
           {tab === 'vfx' &&
             filteredVfx.map((vfxId) => {
-              const accent = VFX_ACCENTS[vfxId] ?? '#38bdf8';
               const pinned = pinnedKeySet.has(makeDiscoveryKey('vfx', vfxId));
               const fav = favoriteSet.has(makeDiscoveryKey('vfx', vfxId));
               const isPreviewed = activePreview?.kind === 'vfx' && activePreview.id === vfxId;
@@ -676,23 +708,25 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
                   onClick={() => activateItem('vfx', vfxId)}
                   style={{
                     position: 'relative',
-                    padding: '0.45rem 0.45rem',
+                    padding: '7px 8px',
                     borderRadius: '10px',
                     border: isPreviewed
-                      ? '1.5px solid rgba(56, 189, 248, 0.82)'
-                      : `1px solid ${pinned ? accent : `${accent}44`}`,
-                    background: isPreviewed
-                      ? 'rgba(30, 41, 59, 0.88)'
+                      ? '1px solid rgba(255, 255, 255, 0.24)'
                       : pinned
-                        ? `${accent}1c`
-                        : 'rgba(15, 23, 42, 0.72)',
+                        ? '1px solid rgba(255, 255, 255, 0.16)'
+                        : '1px solid rgba(255, 255, 255, 0.08)',
+                    background: isPreviewed
+                      ? 'rgba(255, 255, 255, 0.14)'
+                      : pinned
+                        ? 'rgba(255, 255, 255, 0.08)'
+                        : 'rgba(255, 255, 255, 0.04)',
                     cursor: 'pointer',
                     display: 'flex',
                     flexDirection: 'column',
-                    gap: '0.2rem',
+                    gap: '4px',
                   }}
                 >
-                  <div style={{ position: 'absolute', top: 4, right: 4, display: 'flex', gap: '0.15rem' }}>
+                  <div style={{ position: 'absolute', top: 5, right: 5, display: 'flex', gap: '3px' }}>
                     <button
                       type="button"
                       data-testid={`quick-pin-vfx-${vfxId}`}
@@ -707,7 +741,7 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
                       style={{
                         border: 'none',
                         background: 'transparent',
-                        color: pinned ? '#38bdf8' : '#64748b',
+                        color: pinned ? '#38bdf8' : '#6b7280',
                         cursor: 'pointer',
                         padding: 0,
                       }}
@@ -726,7 +760,7 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
                       style={{
                         border: 'none',
                         background: 'transparent',
-                        color: fav ? '#fbbf24' : '#64748b',
+                        color: fav ? '#fbbf24' : '#6b7280',
                         cursor: 'pointer',
                         padding: 0,
                       }}
@@ -734,12 +768,12 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
                       <Star size={11} fill={fav ? '#fbbf24' : 'none'} />
                     </button>
                   </div>
-                  <Wand2 size={13} color={accent} />
+                  <Wand2 size={13} color={isPreviewed ? '#f3f4f6' : '#9ca3af'} />
                   <div
                     style={{
                       fontSize: '0.68rem',
-                      fontWeight: 700,
-                      color: '#f8fafc',
+                      fontWeight: 600,
+                      color: '#f3f4f6',
                       overflow: 'hidden',
                       textOverflow: 'ellipsis',
                       whiteSpace: 'nowrap',
@@ -767,23 +801,27 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
                   onClick={() => activateItem('emote', emId)}
                   style={{
                     position: 'relative',
-                    padding: '0.45rem 0.4rem',
+                    padding: '7px 6px',
                     borderRadius: '10px',
                     border: isPreviewed
-                      ? '1.5px solid rgba(56, 189, 248, 0.82)'
+                      ? '1px solid rgba(255, 255, 255, 0.24)'
                       : pinned
-                        ? '1px solid rgba(56, 189, 248, 0.7)'
-                        : '1px solid rgba(148, 163, 184, 0.22)',
-                    background: isPreviewed ? 'rgba(30, 41, 59, 0.88)' : 'rgba(15, 23, 42, 0.72)',
+                        ? '1px solid rgba(255, 255, 255, 0.16)'
+                        : '1px solid rgba(255, 255, 255, 0.08)',
+                    background: isPreviewed
+                      ? 'rgba(255, 255, 255, 0.14)'
+                      : pinned
+                        ? 'rgba(255, 255, 255, 0.08)'
+                        : 'rgba(255, 255, 255, 0.04)',
                     cursor: 'pointer',
                     display: 'flex',
                     flexDirection: 'column',
                     alignItems: 'center',
-                    gap: '0.2rem',
+                    gap: '4px',
                     textAlign: 'center',
                   }}
                 >
-                  <div style={{ position: 'absolute', top: 4, right: 4, display: 'flex', gap: '0.15rem' }}>
+                  <div style={{ position: 'absolute', top: 5, right: 5, display: 'flex', gap: '3px' }}>
                     <button
                       type="button"
                       data-testid={`quick-pin-emote-${emId}`}
@@ -798,7 +836,7 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
                       style={{
                         border: 'none',
                         background: 'transparent',
-                        color: pinned ? '#38bdf8' : '#64748b',
+                        color: pinned ? '#38bdf8' : '#6b7280',
                         cursor: 'pointer',
                         padding: 0,
                       }}
@@ -817,7 +855,7 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
                       style={{
                         border: 'none',
                         background: 'transparent',
-                        color: fav ? '#fbbf24' : '#64748b',
+                        color: fav ? '#fbbf24' : '#6b7280',
                         cursor: 'pointer',
                         padding: 0,
                       }}
@@ -835,8 +873,8 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
                   <div
                     style={{
                       fontSize: '0.66rem',
-                      fontWeight: 700,
-                      color: '#f8fafc',
+                      fontWeight: 600,
+                      color: '#f3f4f6',
                       maxWidth: '100%',
                       overflow: 'hidden',
                       textOverflow: 'ellipsis',

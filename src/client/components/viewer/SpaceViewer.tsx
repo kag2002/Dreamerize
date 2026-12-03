@@ -1,5 +1,44 @@
 import React, { Suspense, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Bug,
+  Camera,
+  Check,
+  ChevronDown,
+  ChevronUp,
+  CloudFog,
+  CloudRain,
+  CloudSun,
+  Compass,
+  Crosshair,
+  Film,
+  Flame,
+  HelpCircle,
+  Lock,
+  LogOut,
+  MapPin,
+  Maximize2,
+  Minus,
+  Moon,
+  Plus,
+  Repeat,
+  SlidersHorizontal,
+  Sparkles,
+  Sun,
+  Sunrise,
+  Sunset,
+  Unlock,
+  User,
+  Users,
+  Volume2,
+  VolumeX,
+  Wind,
+  Wrench,
+  X,
+  Zap,
+} from 'lucide-react';
 import { AtmosphereWeather, SpaceEngine, SpaceLoadProgress } from '../../scene/SpaceEngine';
 import { MapTransitionOverlay } from './MapTransitionOverlay';
 import {
@@ -9,6 +48,15 @@ import {
   ViewerSettings,
   ViewerSettingsPopover,
 } from './ViewerSettingsPopover';
+import {
+  getSliderProgressStyle,
+  HUD_COLORS,
+  HUD_FONT_FAMILY,
+  HUD_GLASS_PILL_STYLE,
+  HUD_GLASS_POPOVER_STYLE,
+  HUD_HAIRLINE_VERTICAL,
+  useViewerHudStyles,
+} from './viewerHudTokens';
 import { telemetryClient } from '../../services/telemetryClient';
 import type { QualityTier } from '../../scene/framework/types';
 import {
@@ -67,11 +115,11 @@ interface SpaceViewerProps {
   onNavigate: (path: string, spaceEntity?: SpaceEntity | null) => void;
 }
 
-const ATMOSPHERE_TIME_PRESETS: Array<{ id: string; label: string; hour: number; icon: string }> = [
-  { id: 'dawn', label: 'Bình minh 6h', hour: 6, icon: '🌅' },
-  { id: 'day', label: 'Ban ngày 13h', hour: 13, icon: '☀️' },
-  { id: 'sunset', label: 'Hoàng hôn 17.5h', hour: 17.5, icon: '🌇' },
-  { id: 'night', label: 'Đêm 22h', hour: 22, icon: '🌙' },
+const ATMOSPHERE_TIME_PRESETS: Array<{ id: string; label: string; hour: number }> = [
+  { id: 'dawn', label: 'Bình minh 6h', hour: 6 },
+  { id: 'day', label: 'Ban ngày 13h', hour: 13 },
+  { id: 'sunset', label: 'Hoàng hôn 17.5h', hour: 17.5 },
+  { id: 'night', label: 'Đêm 22h', hour: 22 },
 ];
 
 const NOCTURNAL_SPACE_SLUGS = new Set(['starry-night', 'lantern-night', 'cosmic-blackhole']);
@@ -80,6 +128,49 @@ function getDefaultAtmosphereHour(slug: string): number {
   if (NOCTURNAL_SPACE_SLUGS.has(norm)) return 22;
   if (norm === 'wind-chime-sanctuary') return 17.5;
   return 13;
+}
+
+function formatWorldSubtitle(
+  spaceSlug: string,
+  rawSubtitle: string,
+  livePoiCount: number | null
+): string {
+  const norm = normalizeBuiltInSlug(spaceSlug);
+  if (norm === 'vietnam-heritage') {
+    if (livePoiCount !== null && livePoiCount > 0) {
+      return `${livePoiCount} Địa Danh Bắc · Trung · Nam & Hải Đảo`;
+    }
+    return 'Hành Trình Di Sản Bắc · Trung · Nam & Hải Đảo';
+  }
+  return rawSubtitle.replace(/\s*•\s*[^•]*Loop$/i, '').trim();
+}
+
+function renderTimePresetIcon(id: string): React.ReactNode {
+  switch (id) {
+    case 'dawn':
+      return <Sunrise size={14} />;
+    case 'day':
+      return <Sun size={14} />;
+    case 'sunset':
+      return <Sunset size={14} />;
+    case 'night':
+    default:
+      return <Moon size={14} />;
+  }
+}
+
+function renderWeatherPresetIcon(id: AtmosphereWeather): React.ReactNode {
+  switch (id) {
+    case 'mist':
+      return <CloudFog size={14} />;
+    case 'rain':
+      return <CloudRain size={14} />;
+    case 'fireflies':
+      return <Bug size={14} />;
+    case 'clear':
+    default:
+      return <Sparkles size={14} />;
+  }
 }
 
 type WindChimeMood = 'day' | 'sunset' | 'night';
@@ -96,11 +187,11 @@ interface WindChimeInteractiveSpace {
   isIntroFlyInActive?: () => boolean;
 }
 
-const ATMOSPHERE_WEATHER_PRESETS: Array<{ id: AtmosphereWeather; label: string; icon: string }> = [
-  { id: 'clear', label: 'Trong xanh', icon: '✨' },
-  { id: 'mist', label: 'Sương sớm', icon: '🌫️' },
-  { id: 'rain', label: 'Mưa nhẹ', icon: '🌧️' },
-  { id: 'fireflies', label: 'Đom đóm', icon: '🪲' },
+const ATMOSPHERE_WEATHER_PRESETS: Array<{ id: AtmosphereWeather; label: string }> = [
+  { id: 'clear', label: 'Trong xanh' },
+  { id: 'mist', label: 'Sương sớm' },
+  { id: 'rain', label: 'Mưa nhẹ' },
+  { id: 'fireflies', label: 'Đom đóm' },
 ];
 
 const QUALITY_TIER_STORAGE_KEY = 'dreamerize_quality_tier';
@@ -211,7 +302,21 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
   const [isAvatarFlying, setIsAvatarFlying] = useState<boolean>(false);
   const [isPetAutoWander, setIsPetAutoWander] = useState<boolean>(false);
   const [showSettingsPopover, setShowSettingsPopover] = useState<boolean>(false);
+  const [showWorldSwitcher, setShowWorldSwitcher] = useState<boolean>(false);
+  const [showControlsHelp, setShowControlsHelp] = useState<boolean>(false);
+  const [showSanctuaryPopover, setShowSanctuaryPopover] = useState<boolean>(false);
   const [viewerSettings, setViewerSettings] = useState<ViewerSettings>(() => loadViewerSettings());
+
+  useViewerHudStyles();
+
+  const closeAllViewerPopovers = () => {
+    setShowWorldSwitcher(false);
+    setShowControlsHelp(false);
+    setShowAtmospherePopover(false);
+    setShowLandmarkPopover(false);
+    setShowSanctuaryPopover(false);
+    setShowSettingsPopover(false);
+  };
   const viewerSettingsRef = useRef<ViewerSettings>(viewerSettings);
   const [roomErrorToast, setRoomErrorToast] = useState<string | null>(null);
   const [focusWindowOpen, setFocusWindowOpen] = useState<boolean>(false);
@@ -267,6 +372,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
           setPhotoMode(false);
           return;
         }
+        closeAllViewerPopovers();
         setIsFullView((prev) => {
           if (prev) {
             if (document.fullscreenElement) {
@@ -296,9 +402,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
         setIsFullView((prev) => {
           const next = !prev;
           if (next) {
-            setShowLandmarkPopover(false);
-            setShowAtmospherePopover(false);
-            setShowSettingsPopover(false);
+            closeAllViewerPopovers();
             if (!document.fullscreenElement) {
               void viewerRootRef.current?.requestFullscreen?.().catch(() => { });
             }
@@ -710,14 +814,13 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
           setActiveElevateDir(0);
           setElevationOffsetMeters(0);
           setCameraSpeedMultiplier(1);
-          setShowAtmospherePopover(false);
+          closeAllViewerPopovers();
           setAtmosphereTime(getDefaultAtmosphereHour(nextSlug));
           setAtmosphereWeather('clear');
           setActiveSlug(nextSlug);
           setActiveSpace(nextSpace);
           setActivePois(nextSpace.getPointsOfInterest());
           setSelectedPoiIndex(null);
-          setShowLandmarkPopover(false);
           if (!findBuiltInSpace(nextSlug)) {
             const nextCfg = (nextSpace as any).config as SpaceConfig | null;
             const fmtLabel = nextCfg?.assetFormat ? nextCfg.assetFormat.toUpperCase() : '3D';
@@ -1116,8 +1219,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
       const next = !prev;
       if (next) {
         telemetryClient.trackFeatureUse('full_view', activeSlug);
-        setShowLandmarkPopover(false);
-        setShowAtmospherePopover(false);
+        closeAllViewerPopovers();
         setShowCreatorPanel(false);
         setShowAuthModal(false);
         if (typeof document !== 'undefined' && !document.fullscreenElement) {
@@ -1189,7 +1291,11 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
     (builtInMeta
       ? {
         title: builtInMeta.viewerTitle,
-        subtitle: builtInMeta.viewerSubtitle,
+        subtitle: formatWorldSubtitle(
+          builtInMeta.slug,
+          builtInMeta.viewerSubtitle,
+          activePois.length > 0 ? activePois.length : null
+        ),
         accent: builtInMeta.accentColor,
       }
       : null) ??
@@ -1202,11 +1308,18 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
   const spaceTabs = getBuiltInSpaces().map((entry) => ({
     slug: entry.slug,
     label: entry.tabLabel,
+    title: entry.viewerTitle,
+    subtitle: formatWorldSubtitle(
+      entry.slug,
+      entry.viewerSubtitle,
+      entry.slug === activeSlug && activePois.length > 0 ? activePois.length : null
+    ),
     testId: entry.tabTestId,
     color: entry.accentColor,
   }));
 
   const isInRoom = Boolean(roomSnapshot);
+  const isVi = roomLocale === 'vi';
   const roomDict = ROOM_DICTIONARY[roomLocale];
 
   const handleRoomLocaleChange = (nextLocale: Locale) => {
@@ -1351,6 +1464,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
     if (mgr && latestRoomSnapRef.current) {
       mgr.syncSnapshot(latestRoomSnapRef.current, latestLocalIdRef.current);
     }
+    closeAllViewerPopovers();
     setShowRoomLobby(false);
     handleReturnMovementFocus();
   };
@@ -1515,8 +1629,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
     client.updateAccessories({ statusSign: roomDict.focusWindow.statusSign });
     client.setStudying(true);
 
-    setShowAtmospherePopover(false);
-    setShowLandmarkPopover(false);
+    closeAllViewerPopovers();
     setFocusWindowOpen(true);
     roomAudioRef.current?.playUiSelect();
   };
@@ -1702,7 +1815,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
         height: '100vh',
         overflow: 'hidden',
         backgroundColor: '#040711',
-        fontFamily: 'system-ui, -apple-system, sans-serif',
+        fontFamily: HUD_FONT_FAMILY,
         userSelect: 'none',
       }}
       onClick={() => {
@@ -1714,6 +1827,9 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
       <div
         ref={containerRef}
         tabIndex={-1}
+        onClick={() => {
+          closeAllViewerPopovers();
+        }}
         onDoubleClick={handleToggleFullView}
         onPointerDown={handleCanvasPointerDown}
         onPointerUp={handleCanvasPointerUp}
@@ -1740,7 +1856,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
       <MapTransitionOverlay progress={mapLoadProgress} locale={roomLocale} />
 
       {/* Phase 0 Calligraphic Intro Title Banner for Wind Chime Sanctuary */}
-      {isWindChimeSanctuary && showWindChimeIntro && !photoMode && (
+      {isWindChimeSanctuary && showWindChimeIntro && !photoMode && !isFullView && (
         <div
           data-testid="wind-chime-intro-banner"
           style={{
@@ -1793,11 +1909,9 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
             position: 'fixed',
             inset: 0,
             pointerEvents: 'none',
-            display: 'flex',
-            flexDirection: 'column',
-            justifyContent: 'space-between',
-            padding: '1.15rem 1.4rem',
+            padding: '16px 18px',
             zIndex: 20,
+            fontFamily: HUD_FONT_FAMILY,
           }}
         >
           {/* Top Bar */}
@@ -1806,57 +1920,194 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
               display: 'flex',
               justifyContent: 'space-between',
               alignItems: 'flex-start',
-              gap: '1rem',
-              flexWrap: 'wrap',
+              gap: '12px',
             }}
           >
-            {/* Left: Exit + Space Title + 4-Space Switcher */}
+            {/* Top-Left: Compact Exit + World Switcher Pill & Popover */}
             <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.75rem',
-                flexWrap: 'wrap',
-                pointerEvents: 'auto',
-                background: 'rgba(10, 15, 29, 0.72)',
-                backdropFilter: 'blur(12px)',
-                border: '1px solid rgba(148, 163, 184, 0.2)',
-                padding: '0.5rem 0.85rem',
-                borderRadius: '14px',
-                color: '#f8fafc',
-              }}
+              style={{ position: 'relative', pointerEvents: 'auto' }}
+              onClick={(e) => e.stopPropagation()}
             >
-              <a
-                href="/"
-                data-testid="back-button"
-                onClick={(e) => {
-                  e.preventDefault();
-                  onNavigate('/');
-                }}
+              <div
                 style={{
-                  color: '#cbd5e1',
-                  textDecoration: 'none',
-                  fontSize: '0.85rem',
-                  fontWeight: 500,
-                  padding: '0.35rem 0.65rem',
-                  borderRadius: '8px',
-                  background: 'rgba(255, 255, 255, 0.08)',
+                  ...HUD_GLASS_PILL_STYLE,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  padding: '4px 8px 4px 5px',
+                  borderRadius: '14px',
+                  height: '38px',
+                  boxSizing: 'border-box',
                 }}
               >
-                ← Exit
-              </a>
+                <a
+                  href="/"
+                  data-testid="exit-space-btn"
+                  id="back-button"
+                  className="hud-ctrl-btn"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onNavigate('/');
+                  }}
+                  title={isVi ? 'Quay lại thư viện' : 'Exit to Gallery'}
+                  aria-label="Exit"
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    width: '28px',
+                    height: '28px',
+                    borderRadius: '9px',
+                    color: HUD_COLORS.textSecondary,
+                    textDecoration: 'none',
+                    flexShrink: 0,
+                  }}
+                >
+                  <ArrowLeft size={16} />
+                  <span className="hud-sr-only">Exit</span>
+                </a>
 
-              <div style={{ paddingRight: '0.4rem' }}>
-                <div style={{ fontSize: '0.95rem', fontWeight: 600 }}>
-                  {currentMeta.title}
-                </div>
-                <div style={{ fontSize: '0.72rem', color: '#94a3b8' }}>
-                  {currentMeta.subtitle}
-                </div>
+                <span style={HUD_HAIRLINE_VERTICAL} />
+
+                {!isInRoom ? (
+                  <button
+                    type="button"
+                    data-testid="world-switcher-btn"
+                    className="hud-ctrl-btn"
+                    aria-expanded={showWorldSwitcher}
+                    title={currentMeta.subtitle}
+                    onClick={() => {
+                      const next = !showWorldSwitcher;
+                      closeAllViewerPopovers();
+                      setShowWorldSwitcher(next);
+                    }}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '8px',
+                      padding: '4px 8px',
+                      height: '28px',
+                      borderRadius: '9px',
+                      border: '1px solid transparent',
+                      background: showWorldSwitcher ? HUD_COLORS.controlActive : 'transparent',
+                      color: HUD_COLORS.textPrimary,
+                      cursor: 'pointer',
+                      maxWidth: '280px',
+                    }}
+                  >
+                    <span
+                      style={{
+                        width: '7px',
+                        height: '7px',
+                        borderRadius: '999px',
+                        background: currentMeta.accent,
+                        flexShrink: 0,
+                      }}
+                    />
+                    <span
+                      style={{
+                        fontSize: '0.82rem',
+                        fontWeight: 600,
+                        whiteSpace: 'nowrap',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                      }}
+                    >
+                      {currentMeta.title}
+                    </span>
+                    <ChevronDown
+                      size={14}
+                      color={HUD_COLORS.textSecondary}
+                      style={{
+                        flexShrink: 0,
+                        transform: showWorldSwitcher ? 'rotate(180deg)' : 'rotate(0deg)',
+                        transition: 'transform 0.16s ease',
+                      }}
+                    />
+                  </button>
+                ) : (
+                  <div
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '8px',
+                      padding: '0 6px',
+                      maxWidth: '220px',
+                    }}
+                  >
+                    <span
+                      style={{
+                        width: '7px',
+                        height: '7px',
+                        borderRadius: '999px',
+                        background: currentMeta.accent,
+                        flexShrink: 0,
+                      }}
+                    />
+                    <span
+                      style={{
+                        fontSize: '0.82rem',
+                        fontWeight: 600,
+                        color: HUD_COLORS.textPrimary,
+                        whiteSpace: 'nowrap',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                      }}
+                    >
+                      {currentMeta.title}
+                    </span>
+                  </div>
+                )}
               </div>
 
-              {!isInRoom && (
-                <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
+              {/* World Switcher Popover */}
+              {!isInRoom && showWorldSwitcher && (
+                <div
+                  data-testid="world-switcher-popover"
+                  className="hud-scroll"
+                  style={{
+                    ...HUD_GLASS_POPOVER_STYLE,
+                    position: 'absolute',
+                    top: 'calc(100% + 8px)',
+                    left: 0,
+                    width: '332px',
+                    maxWidth: 'calc(100vw - 2rem)',
+                    maxHeight: '68vh',
+                    overflowY: 'auto',
+                    borderRadius: '14px',
+                    padding: '8px',
+                    zIndex: 45,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '4px',
+                  }}
+                >
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      padding: '4px 8px 6px',
+                      borderBottom: `1px solid ${HUD_COLORS.hairline}`,
+                      marginBottom: '2px',
+                    }}
+                  >
+                    <span
+                      style={{
+                        fontSize: '0.68rem',
+                        fontWeight: 600,
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.06em',
+                        color: HUD_COLORS.textMuted,
+                      }}
+                    >
+                      {isVi ? 'Chuyển không gian 3D' : 'Switch 3D World'}
+                    </span>
+                    <span style={{ fontSize: '0.68rem', color: HUD_COLORS.textMuted }}>
+                      {spaceTabs.length} {isVi ? 'thế giới' : 'worlds'}
+                    </span>
+                  </div>
+
                   {spaceTabs.map((tab) => {
                     const isActive = activeSlug === tab.slug;
                     const isPendingTarget = Boolean(
@@ -1869,42 +2120,90 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
                         key={tab.slug}
                         type="button"
                         data-testid={tab.testId}
-                        onClick={() => handleSwitchSpace(tab.slug)}
+                        className="hud-ctrl-btn"
+                        onClick={() => {
+                          handleSwitchSpace(tab.slug);
+                          setShowWorldSwitcher(false);
+                        }}
                         style={{
-                          padding: '0.35rem 0.65rem',
-                          borderRadius: '8px',
-                          border: isPendingTarget
-                            ? `1px solid ${tab.color}`
-                            : isActive
-                              ? `1px solid ${tab.color}`
-                              : '1px solid transparent',
-                          background: isPendingTarget
-                            ? `${tab.color}48`
-                            : isActive
-                              ? `${tab.color}30`
-                              : 'rgba(255, 255, 255, 0.06)',
-                          color: isActive || isPendingTarget ? '#f8fafc' : '#cbd5e1',
-                          fontSize: '0.78rem',
-                          fontWeight: isActive || isPendingTarget ? 600 : 400,
-                          cursor: 'pointer',
-                          display: 'inline-flex',
+                          display: 'flex',
                           alignItems: 'center',
-                          gap: '0.32rem',
+                          justifyContent: 'space-between',
+                          gap: '10px',
+                          width: '100%',
+                          textAlign: 'left',
+                          padding: '8px 10px',
+                          borderRadius: '10px',
+                          border: isActive || isPendingTarget
+                            ? `1px solid ${HUD_COLORS.controlActiveBorder}`
+                            : '1px solid transparent',
+                          background: isActive || isPendingTarget
+                            ? HUD_COLORS.controlActive
+                            : 'transparent',
+                          color: isActive ? HUD_COLORS.textPrimary : HUD_COLORS.textSecondary,
+                          cursor: 'pointer',
                         }}
                       >
-                        <span>{tab.label}</span>
-                        {isPendingTarget && (
+                        <div
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '10px',
+                            minWidth: 0,
+                          }}
+                        >
+                          <span
+                            style={{
+                              width: '8px',
+                              height: '8px',
+                              borderRadius: '999px',
+                              background: tab.color,
+                              flexShrink: 0,
+                            }}
+                          />
+                          <div style={{ minWidth: 0 }}>
+                            <div
+                              style={{
+                                fontSize: '0.8rem',
+                                fontWeight: isActive ? 600 : 500,
+                                color: HUD_COLORS.textPrimary,
+                                whiteSpace: 'nowrap',
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis',
+                              }}
+                            >
+                              {tab.title}
+                            </div>
+                            <div
+                              style={{
+                                fontSize: '0.69rem',
+                                color: HUD_COLORS.textMuted,
+                                whiteSpace: 'nowrap',
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis',
+                                marginTop: '1px',
+                              }}
+                            >
+                              {tab.subtitle}
+                            </div>
+                          </div>
+                        </div>
+
+                        {isPendingTarget ? (
                           <span
                             style={{
                               fontSize: '0.68rem',
-                              fontWeight: 700,
-                              color: tab.color,
+                              fontWeight: 600,
+                              color: HUD_COLORS.textPrimary,
                               fontVariantNumeric: 'tabular-nums',
+                              flexShrink: 0,
                             }}
                           >
                             {Math.round(mapLoadProgress?.percent ?? 0)}%
                           </span>
-                        )}
+                        ) : isActive ? (
+                          <Check size={14} color={HUD_COLORS.textPrimary} style={{ flexShrink: 0 }} />
+                        ) : null}
                       </button>
                     );
                   })}
@@ -1912,114 +2211,127 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
               )}
             </div>
 
-            {/* Right: Spirit Room Entry, Creator Panel Trigger & User Session (hidden inside room so RoomOverlayHUD owns top-right) */}
+            {/* Top-Right: Minimal Actions (hidden in Spirit Room so RoomOverlayHUD owns top-right) */}
             {!isInRoom && (
               <div
                 style={{
+                  position: 'relative',
                   display: 'flex',
                   alignItems: 'center',
-                  gap: '0.6rem',
+                  gap: '8px',
                   pointerEvents: 'auto',
                 }}
+                onClick={(e) => e.stopPropagation()}
               >
-                <button
-                  type="button"
-                  data-testid="open-spirit-room-btn"
-                  onClick={handleOpenRoomLobby}
-                  style={{
-                    padding: '0.52rem 0.92rem',
-                    borderRadius: '12px',
-                    border: '1px solid rgba(56, 189, 248, 0.55)',
-                    background: 'linear-gradient(135deg, rgba(14, 165, 233, 0.25), rgba(168, 85, 247, 0.22))',
-                    backdropFilter: 'blur(12px)',
-                    color: '#e0f2fe',
-                    fontSize: '0.82rem',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '0.38rem',
-                    boxShadow: '0 6px 20px rgba(14, 165, 233, 0.25)',
-                  }}
-                >
-                  <span>🐾</span>
-                  <span>{roomDict.hud.joinRoomBtn}</span>
-                </button>
-
                 {audioSuspended && (
                   <button
                     type="button"
+                    className="hud-ctrl-btn"
                     onClick={() => {
                       audioMgrRef.current?.resume();
                       setAudioSuspended(false);
                     }}
                     style={{
-                      padding: '0.5rem 0.85rem',
-                      borderRadius: '12px',
-                      border: '1px solid rgba(56, 189, 248, 0.6)',
-                      background: 'rgba(10, 15, 29, 0.86)',
-                      backdropFilter: 'blur(12px)',
-                      color: '#bae6fd',
-                      fontSize: '0.78rem',
-                      fontWeight: 600,
+                      ...HUD_GLASS_PILL_STYLE,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      height: '36px',
+                      padding: '0 12px',
+                      borderRadius: '999px',
+                      color: HUD_COLORS.textPrimary,
+                      fontSize: '0.76rem',
+                      fontWeight: 500,
                       cursor: 'pointer',
-                      boxShadow: '0 4px 16px rgba(0, 0, 0, 0.35)',
                     }}
                   >
-                    🔊 Bật âm thanh & nhạc học tập
+                    <Volume2 size={15} color={HUD_COLORS.textSecondary} />
+                    <span>{isVi ? 'Bật âm thanh' : 'Enable Audio'}</span>
                   </button>
                 )}
+
+                <button
+                  type="button"
+                  data-testid="open-spirit-room-btn"
+                  className="hud-ctrl-btn"
+                  onClick={handleOpenRoomLobby}
+                  style={{
+                    ...HUD_GLASS_PILL_STYLE,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '7px',
+                    height: '36px',
+                    padding: '0 13px',
+                    borderRadius: '999px',
+                    background: 'rgba(18, 24, 34, 0.72)',
+                    border: '1px solid rgba(147, 197, 253, 0.22)',
+                    color: HUD_COLORS.textPrimary,
+                    fontSize: '0.78rem',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <Users size={15} color="#93c5fd" />
+                  <span>{roomDict.hud.joinRoomBtn}</span>
+                </button>
 
                 {user?.role === 'creator' && (
                   <button
                     type="button"
                     data-testid="creator-panel-btn"
-                    onClick={() => setShowCreatorPanel((prev) => !prev)}
+                    className="hud-ctrl-btn"
+                    onClick={() => {
+                      closeAllViewerPopovers();
+                      setShowCreatorPanel((prev) => !prev);
+                    }}
                     style={{
-                      padding: '0.55rem 0.9rem',
-                      borderRadius: '12px',
-                      border: '1px solid rgba(251, 191, 36, 0.45)',
+                      ...HUD_GLASS_PILL_STYLE,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      height: '36px',
+                      padding: '0 12px',
+                      borderRadius: '999px',
                       background: showCreatorPanel
-                        ? 'rgba(251, 191, 36, 0.25)'
-                        : 'rgba(10, 15, 29, 0.78)',
-                      backdropFilter: 'blur(12px)',
-                      color: '#fde68a',
-                      fontSize: '0.82rem',
-                      fontWeight: 600,
+                        ? HUD_COLORS.controlActive
+                        : HUD_GLASS_PILL_STYLE.background,
+                      color: HUD_COLORS.textPrimary,
+                      fontSize: '0.78rem',
+                      fontWeight: 500,
                       cursor: 'pointer',
                     }}
                   >
-                    Creator Settings
+                    <Wrench size={14} color="#fbbf24" />
+                    <span>Creator</span>
                   </button>
                 )}
 
                 {user ? (
                   <div
                     style={{
-                      display: 'flex',
+                      ...HUD_GLASS_PILL_STYLE,
+                      display: 'inline-flex',
                       alignItems: 'center',
-                      gap: '0.5rem',
-                      background: 'rgba(10, 15, 29, 0.72)',
-                      backdropFilter: 'blur(12px)',
-                      border: '1px solid rgba(148, 163, 184, 0.2)',
-                      padding: '0.45rem 0.75rem',
-                      borderRadius: '12px',
-                      color: '#f8fafc',
-                      fontSize: '0.82rem',
+                      gap: '7px',
+                      height: '36px',
+                      padding: '0 6px 0 11px',
+                      borderRadius: '999px',
+                      fontSize: '0.78rem',
                     }}
                   >
-                    <span>{user.username}</span>
+                    <User size={14} color={HUD_COLORS.textSecondary} />
+                    <span style={{ fontWeight: 500, color: HUD_COLORS.textPrimary }}>
+                      {user.username}
+                    </span>
                     <span
                       style={{
-                        fontSize: '0.68rem',
+                        fontSize: '0.64rem',
                         textTransform: 'uppercase',
-                        padding: '0.15rem 0.4rem',
-                        borderRadius: '6px',
-                        background:
-                          user.role === 'creator'
-                            ? 'rgba(251, 191, 36, 0.2)'
-                            : 'rgba(56, 189, 248, 0.2)',
-                        color: user.role === 'creator' ? '#fde68a' : '#bae6fd',
+                        letterSpacing: '0.04em',
+                        padding: '2px 6px',
+                        borderRadius: '999px',
+                        background: 'rgba(255, 255, 255, 0.08)',
+                        color: HUD_COLORS.textSecondary,
                       }}
                     >
                       {user.role}
@@ -2027,955 +2339,1534 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
                     <button
                       type="button"
                       data-testid="logout-btn"
+                      className="hud-ctrl-btn"
                       onClick={() => logout()}
+                      title={isVi ? 'Đăng xuất' : 'Log out'}
+                      aria-label="Log out"
                       style={{
-                        background: 'rgba(255, 255, 255, 0.08)',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        width: '26px',
+                        height: '26px',
+                        borderRadius: '999px',
                         border: 'none',
-                        color: '#cbd5e1',
-                        padding: '0.25rem 0.55rem',
-                        borderRadius: '6px',
-                        fontSize: '0.75rem',
+                        background: 'rgba(255, 255, 255, 0.06)',
+                        color: HUD_COLORS.textSecondary,
                         cursor: 'pointer',
                       }}
                     >
-                      Log out
+                      <LogOut size={13} />
+                      <span className="hud-sr-only">Log out</span>
                     </button>
                   </div>
                 ) : (
                   <button
                     type="button"
                     data-testid="login-btn"
+                    className="hud-ctrl-btn"
                     onClick={() => setShowAuthModal(true)}
                     style={{
-                      padding: '0.55rem 0.9rem',
-                      borderRadius: '12px',
-                      border: '1px solid rgba(148, 163, 184, 0.25)',
-                      background: 'rgba(10, 15, 29, 0.72)',
-                      backdropFilter: 'blur(12px)',
-                      color: '#f8fafc',
-                      fontSize: '0.82rem',
+                      ...HUD_GLASS_PILL_STYLE,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      height: '36px',
+                      padding: '0 12px',
+                      borderRadius: '999px',
+                      color: HUD_COLORS.textPrimary,
+                      fontSize: '0.78rem',
+                      fontWeight: 500,
                       cursor: 'pointer',
                     }}
                   >
-                    Log in
+                    <User size={14} color={HUD_COLORS.textSecondary} />
+                    <span>Log in</span>
                   </button>
+                )}
+
+                <button
+                  type="button"
+                  data-testid="controls-help-btn"
+                  className="hud-ctrl-btn"
+                  aria-label={isVi ? 'Hướng dẫn điều khiển' : 'Controls & Shortcuts'}
+                  title={isVi ? 'Điều khiển & Phím tắt' : 'Controls & Shortcuts'}
+                  onClick={() => {
+                    const next = !showControlsHelp;
+                    closeAllViewerPopovers();
+                    setShowControlsHelp(next);
+                  }}
+                  style={{
+                    ...HUD_GLASS_PILL_STYLE,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    width: '36px',
+                    height: '36px',
+                    borderRadius: '999px',
+                    background: showControlsHelp
+                      ? HUD_COLORS.controlActive
+                      : HUD_GLASS_PILL_STYLE.background,
+                    color: showControlsHelp ? HUD_COLORS.textPrimary : HUD_COLORS.textSecondary,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <HelpCircle size={16} />
+                </button>
+
+                {/* Controls & Shortcuts Popover */}
+                {showControlsHelp && (
+                  <div
+                    data-testid="controls-help-popover"
+                    style={{
+                      ...HUD_GLASS_POPOVER_STYLE,
+                      position: 'absolute',
+                      top: 'calc(100% + 8px)',
+                      right: 0,
+                      width: '286px',
+                      maxWidth: 'calc(100vw - 2rem)',
+                      borderRadius: '14px',
+                      padding: '12px',
+                      zIndex: 45,
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '8px',
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        paddingBottom: '6px',
+                        borderBottom: `1px solid ${HUD_COLORS.hairline}`,
+                      }}
+                    >
+                      <span style={{ fontSize: '0.8rem', fontWeight: 600 }}>
+                        {isVi ? 'Điều khiển & Phím tắt' : 'Controls & Shortcuts'}
+                      </span>
+                      <button
+                        type="button"
+                        className="hud-ctrl-btn"
+                        aria-label={isVi ? 'Đóng' : 'Close'}
+                        onClick={() => setShowControlsHelp(false)}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          width: '24px',
+                          height: '24px',
+                          borderRadius: '7px',
+                          border: `1px solid ${HUD_COLORS.hairline}`,
+                          background: HUD_COLORS.controlSubtle,
+                          color: HUD_COLORS.textSecondary,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <X size={13} />
+                      </button>
+                    </div>
+
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '0.74rem' }}>
+                      {[
+                        {
+                          keys: 'WASD',
+                          desc: isVi ? 'Di chuyển tự do (FPV)' : 'Move around (FPV)',
+                        },
+                        {
+                          keys: isVi ? 'Kéo chuột' : 'Drag',
+                          desc: isVi ? 'Xoay góc nhìn 360°' : 'Look around 360°',
+                        },
+                        {
+                          keys: 'Q / E',
+                          desc: isVi ? 'Xoay trái / phải êm' : 'Smooth yaw left / right',
+                        },
+                        {
+                          keys: 'Space / R · C',
+                          desc: isVi ? 'Nâng / hạ độ cao góc máy' : 'Elevate / lower camera',
+                        },
+                        {
+                          keys: isVi ? 'Cuộn / + −' : 'Scroll / + −',
+                          desc: isVi ? 'Phóng to / thu nhỏ (0 đặt lại)' : 'Zoom in / out (0 resets)',
+                        },
+                        {
+                          keys: 'F',
+                          desc: isVi ? 'Toàn màn hình sạch (Full View)' : 'Clean Full View toggle',
+                        },
+                        {
+                          keys: 'ESC',
+                          desc: isVi ? 'Thoát khóa chuột / Full View' : 'Exit pointer lock / Full View',
+                        },
+                      ].map((row) => (
+                        <div
+                          key={row.keys}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: '10px',
+                          }}
+                        >
+                          <span style={{ color: HUD_COLORS.textSecondary }}>{row.desc}</span>
+                          <kbd
+                            style={{
+                              padding: '2px 6px',
+                              borderRadius: '6px',
+                              background: 'rgba(255, 255, 255, 0.08)',
+                              border: `1px solid ${HUD_COLORS.hairline}`,
+                              color: HUD_COLORS.textPrimary,
+                              fontSize: '0.68rem',
+                              fontWeight: 600,
+                              fontFamily: HUD_FONT_FAMILY,
+                              whiteSpace: 'nowrap',
+                            }}
+                          >
+                            {row.keys}
+                          </kbd>
+                        </div>
+                      ))}
+                      {isWindChimeSanctuary && (
+                        <div
+                          style={{
+                            marginTop: '2px',
+                            paddingTop: '6px',
+                            borderTop: `1px solid ${HUD_COLORS.hairline}`,
+                            color: HUD_COLORS.textMuted,
+                            fontSize: '0.71rem',
+                          }}
+                        >
+                          {isVi
+                            ? 'Chạm trực tiếp vào chuông gió 3D để ngân vang.'
+                            : 'Click any 3D wind chime to ring it.'}
+                        </div>
+                      )}
+                    </div>
+                  </div>
                 )}
               </div>
             )}
           </div>
 
-          {/* Bottom Bar: Camera Mode HUD, Subtle Hint & Audio Loop Controls (hidden when inside Spirit Room to keep map clean) */}
+          {/* Right-Center Ultra-Slim Vertical Camera Rail */}
           {!isInRoom && (
             <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'flex-end',
-                gap: '1rem',
-                flexWrap: 'wrap',
-              }}
-            >
-              {/* Bottom-Left: Camera Mode Indicator, 360° Look & Pointer Lock */}
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.6rem',
-                  flexWrap: 'wrap',
-                  pointerEvents: 'auto',
-                  background: 'rgba(10, 15, 29, 0.75)',
-                  backdropFilter: 'blur(12px)',
-                  border: '1px solid rgba(148, 163, 184, 0.2)',
-                  padding: '0.55rem 0.85rem',
-                  borderRadius: '14px',
-                  color: '#f8fafc',
-                }}
-              >
-                <div>
-                  <div style={{ fontSize: '0.66rem', textTransform: 'uppercase', letterSpacing: '0.06em', color: '#94a3b8' }}>
-                    Navigation Mode
-                  </div>
-                  <div style={{ fontSize: '0.86rem', fontWeight: 600 }}>
-                    {cameraMode === 'auto_wander' ? 'Auto Wander' : 'First Person View'}
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  id="mode-toggle"
-                  data-testid="mode-toggle"
-                  onClick={handleToggleMode}
-                  style={{
-                    padding: '0.42rem 0.78rem',
-                    borderRadius: '10px',
-                    border: '1px solid rgba(251, 191, 36, 0.4)',
-                    background:
-                      cameraMode === 'auto_wander'
-                        ? 'rgba(251, 191, 36, 0.24)'
-                        : 'rgba(255, 255, 255, 0.08)',
-                    color: cameraMode === 'auto_wander' ? '#fde68a' : '#f8fafc',
-                    fontSize: '0.8rem',
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                  }}
-                >
-                  {cameraMode === 'auto_wander' ? 'Auto Wander: ON' : 'Auto Wander'}
-                </button>
-
-                <button
-                  type="button"
-                  data-testid="cinematic-tour-btn"
-                  onClick={handleToggleCinematicTour}
-                  title="Cinematic Tour: du ngoạn mượt quanh các địa danh với khung hình điện ảnh 2.39:1"
-                  style={{
-                    padding: '0.42rem 0.78rem',
-                    borderRadius: '10px',
-                    border: isCinematicTour
-                      ? '1px solid rgba(244, 63, 94, 0.7)'
-                      : '1px solid rgba(148, 163, 184, 0.25)',
-                    background: isCinematicTour
-                      ? 'rgba(244, 63, 94, 0.24)'
-                      : 'rgba(255, 255, 255, 0.06)',
-                    color: isCinematicTour ? '#fecdd3' : '#e2e8f0',
-                    fontSize: '0.78rem',
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                  }}
-                >
-                  {isCinematicTour ? '🎬 Cinematic Tour: ON' : '🎬 Cinematic Tour'}
-                </button>
-
-                <button
-                  type="button"
-                  data-testid="look-360-btn"
-                  onClick={handleToggleAutoPan}
-                  title="Tự động xoay nhìn toàn cảnh 360° (hoặc kéo chuột / nhấn Q-E)"
-                  style={{
-                    padding: '0.42rem 0.72rem',
-                    borderRadius: '10px',
-                    border: isAutoPan360
-                      ? '1px solid rgba(56, 189, 248, 0.65)'
-                      : '1px solid rgba(148, 163, 184, 0.25)',
-                    background: isAutoPan360
-                      ? 'rgba(56, 189, 248, 0.22)'
-                      : 'rgba(255, 255, 255, 0.06)',
-                    color: isAutoPan360 ? '#bae6fd' : '#e2e8f0',
-                    fontSize: '0.78rem',
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                  }}
-                >
-                  {isAutoPan360 ? '🧭 360° Look: ON' : '🧭 360° Look'}
-                </button>
-
-                <button
-                  type="button"
-                  data-testid="pointer-lock-btn"
-                  onClick={handleTogglePointerLock}
-                  title="Khóa chuột để xoay tự do 360° không chạm mép màn hình (ESC để thoát)"
-                  style={{
-                    padding: '0.42rem 0.72rem',
-                    borderRadius: '10px',
-                    border: isPointerLocked
-                      ? '1px solid rgba(74, 222, 128, 0.6)'
-                      : '1px solid rgba(148, 163, 184, 0.25)',
-                    background: isPointerLocked
-                      ? 'rgba(74, 222, 128, 0.2)'
-                      : 'rgba(255, 255, 255, 0.06)',
-                    color: isPointerLocked ? '#bbf7d0' : '#cbd5e1',
-                    fontSize: '0.76rem',
-                    fontWeight: 500,
-                    cursor: 'pointer',
-                  }}
-                >
-                  {isPointerLocked ? '🔓 Đang khóa 360° (ESC)' : '🔒 Khóa chuột 360°'}
-                </button>
-              </div>
-
-              {/* Bottom-Center Subtle Hint */}
-              <div
-                style={{
-                  fontSize: '0.73rem',
-                  color: 'rgba(226, 232, 240, 0.85)',
-                  background: 'rgba(10, 15, 29, 0.5)',
-                  backdropFilter: 'blur(8px)',
-                  padding: '0.4rem 0.85rem',
-                  borderRadius: '999px',
-                  border: '1px solid rgba(148, 163, 184, 0.16)',
-                }}
-              >
-                {isPointerLocked
-                  ? 'Đã khóa chuột 360° • Cuộn/+/- Zoom • Space/R nâng & C hạ góc máy • Nhấn ESC để thoát'
-                  : cameraMode === 'auto_wander'
-                    ? 'Kéo chuột nhìn 360° • Cuộn/+/- Zoom • Q/E xoay • Space/R nâng, C hạ góc máy • F: Full View'
-                    : 'Kéo chuột xoay 360° • WASD đi • Cuộn/+/- Zoom • Space/R nâng, C hạ góc máy • Q/E xoay • F: Full View'}
-              </div>
-
-              {/* Bottom-Right: Audio Loop, Landmarks & Full View Controls */}
-              <div style={{ position: 'relative', pointerEvents: 'auto' }}>
-                {showLandmarkPopover && activePois.length >= 4 && (
-                  <div
-                    data-testid="landmark-library-popover"
-                    style={{
-                      position: 'absolute',
-                      bottom: '3.6rem',
-                      right: 0,
-                      width: '340px',
-                      maxHeight: '64vh',
-                      overflowY: 'auto',
-                      background: 'rgba(10, 15, 29, 0.94)',
-                      backdropFilter: 'blur(16px)',
-                      border: '1px solid rgba(148, 163, 184, 0.25)',
-                      borderRadius: '16px',
-                      padding: '0.95rem',
-                      color: '#f8fafc',
-                      boxShadow: '0 20px 50px rgba(0, 0, 0, 0.6)',
-                      fontSize: '0.8rem',
-                    }}
-                  >
-                    <div
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        marginBottom: '0.7rem',
-                        paddingBottom: '0.5rem',
-                        borderBottom: '1px solid rgba(148, 163, 184, 0.16)',
-                      }}
-                    >
-                      <div style={{ fontWeight: 700, color: '#fda4af', fontSize: '0.86rem' }}>
-                        📍 Danh thắng &amp; Địa danh ({activePois.length})
-                      </div>
-                      <button
-                        type="button"
-                        aria-label="Đóng danh sách địa danh"
-                        onClick={() => setShowLandmarkPopover(false)}
-                        style={{
-                          background: 'transparent',
-                          border: 'none',
-                          color: '#94a3b8',
-                          fontSize: '1rem',
-                          cursor: 'pointer',
-                          lineHeight: 1,
-                        }}
-                      >
-                        ×
-                      </button>
-                    </div>
-
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-                      {poiSections.map((section) => (
-                        <div key={section.region ?? 'all-pois'}>
-                          {section.region && (
-                            <div
-                              style={{
-                                fontSize: '0.68rem',
-                                fontWeight: 700,
-                                textTransform: 'uppercase',
-                                letterSpacing: '0.07em',
-                                color: '#94a3b8',
-                                marginBottom: '0.35rem',
-                              }}
-                            >
-                              {section.region} ({section.items.length})
-                            </div>
-                          )}
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
-                            {section.items.map(({ poi, index }) => {
-                              const isSelected = selectedPoiIndex === index;
-                              return (
-                                <button
-                                  key={`${index}-${poi.name}`}
-                                  type="button"
-                                  data-testid={`landmark-poi-${index}`}
-                                  onClick={() => handleSelectLandmark(poi, index)}
-                                  style={{
-                                    textAlign: 'left',
-                                    width: '100%',
-                                    padding: '0.5rem 0.65rem',
-                                    borderRadius: '10px',
-                                    border: isSelected
-                                      ? `1px solid ${currentMeta.accent}`
-                                      : '1px solid rgba(148, 163, 184, 0.16)',
-                                    background: isSelected
-                                      ? 'rgba(244, 63, 94, 0.18)'
-                                      : 'rgba(255, 255, 255, 0.04)',
-                                    color: '#f8fafc',
-                                    cursor: 'pointer',
-                                    transition: 'background 0.15s ease, border-color 0.15s ease',
-                                  }}
-                                >
-                                  <div
-                                    style={{
-                                      display: 'flex',
-                                      justifyContent: 'space-between',
-                                      alignItems: 'center',
-                                      gap: '0.4rem',
-                                      fontWeight: isSelected ? 700 : 600,
-                                      fontSize: '0.8rem',
-                                      color: isSelected ? '#fda4af' : '#f8fafc',
-                                    }}
-                                  >
-                                    <span>
-                                      {index + 1}. {poi.name}
-                                    </span>
-                                    <span style={{ fontSize: '0.67rem', color: '#94a3b8', flexShrink: 0 }}>
-                                      Di chuyển →
-                                    </span>
-                                  </div>
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {showAtmospherePopover && (
-                  <div
-                    data-testid="atmosphere-popover"
-                    style={{
-                      position: 'absolute',
-                      bottom: '3.6rem',
-                      right: 0,
-                      width: '296px',
-                      background: 'rgba(10, 15, 29, 0.94)',
-                      backdropFilter: 'blur(16px)',
-                      border: '1px solid rgba(148, 163, 184, 0.25)',
-                      borderRadius: '16px',
-                      padding: '0.9rem',
-                      color: '#f8fafc',
-                      boxShadow: '0 20px 50px rgba(0, 0, 0, 0.6)',
-                      fontSize: '0.78rem',
-                    }}
-                  >
-                    <div
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        marginBottom: '0.65rem',
-                        paddingBottom: '0.45rem',
-                        borderBottom: '1px solid rgba(148, 163, 184, 0.16)',
-                      }}
-                    >
-                      <div style={{ fontWeight: 700, color: '#bae6fd', fontSize: '0.84rem' }}>
-                        🌤️ Thời gian &amp; Thời tiết
-                      </div>
-                      <button
-                        type="button"
-                        aria-label="Đóng bảng không khí"
-                        onClick={() => setShowAtmospherePopover(false)}
-                        style={{
-                          background: 'transparent',
-                          border: 'none',
-                          color: '#94a3b8',
-                          fontSize: '1rem',
-                          cursor: 'pointer',
-                          lineHeight: 1,
-                        }}
-                      >
-                        ×
-                      </button>
-                    </div>
-
-                    <div style={{ marginBottom: '0.75rem' }}>
-                      <div
-                        style={{
-                          fontSize: '0.68rem',
-                          fontWeight: 700,
-                          textTransform: 'uppercase',
-                          letterSpacing: '0.06em',
-                          color: '#94a3b8',
-                          marginBottom: '0.35rem',
-                        }}
-                      >
-                        Thời gian
-                      </div>
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.35rem' }}>
-                        {ATMOSPHERE_TIME_PRESETS.map((preset) => {
-                          const active = Math.abs(atmosphereTime - preset.hour) < 0.1;
-                          return (
-                            <button
-                              key={preset.id}
-                              type="button"
-                              data-testid={`atmosphere-time-${preset.id}`}
-                              onClick={() => handleSelectTimePreset(preset.hour)}
-                              style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '0.35rem',
-                                padding: '0.42rem 0.55rem',
-                                borderRadius: '9px',
-                                border: active
-                                  ? '1px solid rgba(251, 191, 36, 0.65)'
-                                  : '1px solid rgba(148, 163, 184, 0.18)',
-                                background: active
-                                  ? 'rgba(251, 191, 36, 0.2)'
-                                  : 'rgba(255, 255, 255, 0.04)',
-                                color: active ? '#fde68a' : '#e2e8f0',
-                                fontSize: '0.74rem',
-                                fontWeight: active ? 600 : 500,
-                                cursor: 'pointer',
-                              }}
-                            >
-                              <span>{preset.icon}</span>
-                              <span>{preset.label}</span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    <div>
-                      <div
-                        style={{
-                          fontSize: '0.68rem',
-                          fontWeight: 700,
-                          textTransform: 'uppercase',
-                          letterSpacing: '0.06em',
-                          color: '#94a3b8',
-                          marginBottom: '0.35rem',
-                        }}
-                      >
-                        Thời tiết
-                      </div>
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.35rem' }}>
-                        {ATMOSPHERE_WEATHER_PRESETS.map((preset) => {
-                          const active = atmosphereWeather === preset.id;
-                          return (
-                            <button
-                              key={preset.id}
-                              type="button"
-                              data-testid={`atmosphere-weather-${preset.id}`}
-                              onClick={() => handleSelectWeatherPreset(preset.id)}
-                              style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '0.35rem',
-                                padding: '0.42rem 0.55rem',
-                                borderRadius: '9px',
-                                border: active
-                                  ? '1px solid rgba(56, 189, 248, 0.65)'
-                                  : '1px solid rgba(148, 163, 184, 0.18)',
-                                background: active
-                                  ? 'rgba(56, 189, 248, 0.2)'
-                                  : 'rgba(255, 255, 255, 0.04)',
-                                color: active ? '#bae6fd' : '#e2e8f0',
-                                fontSize: '0.74rem',
-                                fontWeight: active ? 600 : 500,
-                                cursor: 'pointer',
-                              }}
-                            >
-                              <span>{preset.icon}</span>
-                              <span>{preset.label}</span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    <div>
-                      <div
-                        style={{
-                          fontSize: '0.68rem',
-                          fontWeight: 700,
-                          textTransform: 'uppercase',
-                          letterSpacing: '0.06em',
-                          color: '#94a3b8',
-                          marginBottom: '0.35rem',
-                        }}
-                      >
-                        Chất lượng đồ họa
-                      </div>
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.35rem' }}>
-                        {QUALITY_TIER_OPTIONS.map((opt) => {
-                          const active = qualityTier === opt.id;
-                          return (
-                            <button
-                              key={opt.id}
-                              type="button"
-                              data-testid={`quality-tier-${opt.id}`}
-                              onClick={() => handleSelectQualityTier(opt.id)}
-                              style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                padding: '0.4rem 0.55rem',
-                                borderRadius: '9px',
-                                border: active
-                                  ? '1px solid rgba(52, 211, 153, 0.7)'
-                                  : '1px solid rgba(148, 163, 184, 0.18)',
-                                background: active
-                                  ? 'rgba(52, 211, 153, 0.2)'
-                                  : 'rgba(255, 255, 255, 0.04)',
-                                color: active ? '#a7f3d0' : '#e2e8f0',
-                                fontSize: '0.74rem',
-                                fontWeight: active ? 600 : 500,
-                                cursor: 'pointer',
-                              }}
-                            >
-                              <span>{opt.label}</span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.65rem',
-                    background: 'rgba(10, 15, 29, 0.75)',
-                    backdropFilter: 'blur(12px)',
-                    border: '1px solid rgba(148, 163, 184, 0.2)',
-                    padding: '0.6rem 0.9rem',
-                    borderRadius: '14px',
-                    color: '#f8fafc',
-                  }}
-                >
-                  <button
-                    type="button"
-                    id="mute-btn"
-                    data-testid="mute-btn"
-                    onClick={handleToggleMute}
-                    style={{
-                      padding: '0.4rem 0.75rem',
-                      borderRadius: '8px',
-                      border: '1px solid rgba(148, 163, 184, 0.25)',
-                      background: isMuted ? 'rgba(239, 68, 68, 0.2)' : 'rgba(255, 255, 255, 0.08)',
-                      color: isMuted ? '#fca5a5' : '#f8fafc',
-                      fontSize: '0.82rem',
-                      fontWeight: 500,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    {isMuted ? 'Unmute' : 'Mute'}
-                  </button>
-
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-                    <label htmlFor="volume-slider" style={{ fontSize: '0.75rem', color: '#94a3b8' }}>
-                      Vol
-                    </label>
-                    <input
-                      id="volume-slider"
-                      name="volume"
-                      data-testid="volume-slider"
-                      type="range"
-                      min="0"
-                      max="1"
-                      step="0.01"
-                      value={volume}
-                      onChange={handleVolumeChange}
-                      style={{ width: '85px', cursor: 'pointer' }}
-                    />
-                  </div>
-
-                  <button
-                    type="button"
-                    data-testid="loop-btn"
-                    onClick={handleToggleLoop}
-                    title="Bật/tắt phát lặp vô tận (Loop nhạc nền)"
-                    style={{
-                      padding: '0.35rem 0.65rem',
-                      borderRadius: '8px',
-                      border: isLooping
-                        ? '1px solid rgba(74, 222, 128, 0.55)'
-                        : '1px solid rgba(148, 163, 184, 0.25)',
-                      background: isLooping
-                        ? 'rgba(74, 222, 128, 0.18)'
-                        : 'rgba(255, 255, 255, 0.06)',
-                      color: isLooping ? '#bbf7d0' : '#94a3b8',
-                      fontSize: '0.75rem',
-                      fontWeight: 600,
-                      whiteSpace: 'nowrap',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    {isLooping ? '🔁 Loop: ON' : '🔁 Loop: OFF'}
-                  </button>
-
-                  <button
-                    type="button"
-                    data-testid="atmosphere-btn"
-                    onClick={() => {
-                      audioMgrRef.current?.resume();
-                      setShowLandmarkPopover(false);
-                      setShowSettingsPopover(false);
-                      setShowAtmospherePopover((prev) => !prev);
-                    }}
-                    title="Chọn thời gian & thời tiết (Bình minh / Ban ngày / Hoàng hôn / Đêm)"
-                    style={{
-                      padding: '0.35rem 0.65rem',
-                      borderRadius: '8px',
-                      border:
-                        showAtmospherePopover || atmosphereTime !== 13 || atmosphereWeather !== 'clear'
-                          ? '1px solid rgba(56, 189, 248, 0.6)'
-                          : '1px solid rgba(148, 163, 184, 0.2)',
-                      background:
-                        showAtmospherePopover || atmosphereTime !== 13 || atmosphereWeather !== 'clear'
-                          ? 'rgba(56, 189, 248, 0.18)'
-                          : 'rgba(255, 255, 255, 0.06)',
-                      color:
-                        showAtmospherePopover || atmosphereTime !== 13 || atmosphereWeather !== 'clear'
-                          ? '#bae6fd'
-                          : '#e2e8f0',
-                      fontSize: '0.75rem',
-                      fontWeight: 600,
-                      whiteSpace: 'nowrap',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    🌤️ Không khí
-                  </button>
-
-                  {activePois.length >= 4 && (
-                    <button
-                      type="button"
-                      data-testid="landmark-picker-btn"
-                      onClick={() => {
-                        setShowAtmospherePopover(false);
-                        setShowSettingsPopover(false);
-                        setShowLandmarkPopover((prev) => !prev);
-                      }}
-                      title="Chọn địa danh tham quan ngay"
-                      style={{
-                        padding: '0.35rem 0.65rem',
-                        borderRadius: '8px',
-                        border:
-                          showLandmarkPopover || selectedPoiIndex !== null
-                            ? `1px solid ${currentMeta.accent}`
-                            : '1px solid rgba(148,163,184,0.2)',
-                        background:
-                          showLandmarkPopover || selectedPoiIndex !== null
-                            ? 'rgba(244, 63, 94, 0.18)'
-                            : 'rgba(255,255,255,0.06)',
-                        color: selectedPoiIndex !== null ? '#fda4af' : '#e2e8f0',
-                        fontSize: '0.75rem',
-                        fontWeight: 600,
-                        whiteSpace: 'nowrap',
-                        cursor: 'pointer',
-                      }}
-                    >
-                      {activePois.length >= 30 ? `📍 ${activePois.length} Địa Danh` : '📍 Địa danh'}
-                    </button>
-                  )}
-
-                  <button
-                    type="button"
-                    data-testid="viewer-settings-btn"
-                    onClick={() => {
-                      setShowAtmospherePopover(false);
-                      setShowLandmarkPopover(false);
-                      setShowSettingsPopover((prev) => !prev);
-                    }}
-                    title="Cài đặt tốc độ camera, độ nhạy chuột, tốc độ pet & tự dạo chơi"
-                    style={{
-                      padding: '0.35rem 0.65rem',
-                      borderRadius: '8px',
-                      border: showSettingsPopover
-                        ? '1px solid rgba(56, 189, 248, 0.7)'
-                        : '1px solid rgba(148, 163, 184, 0.25)',
-                      background: showSettingsPopover
-                        ? 'rgba(56, 189, 248, 0.2)'
-                        : 'rgba(255, 255, 255, 0.06)',
-                      color: showSettingsPopover ? '#bae6fd' : '#e2e8f0',
-                      fontSize: '0.75rem',
-                      fontWeight: 600,
-                      whiteSpace: 'nowrap',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    ⚙️ Cài đặt
-                  </button>
-
-                  <button
-                    type="button"
-                    data-testid="full-view-btn"
-                    onClick={handleToggleFullView}
-                    title="Xem toàn màn hình kiểu YouTube không chữ & nút đè lên (Phím F hoặc nhấp đúp chuột, Esc để thoát)"
-                    aria-label="Full View (YouTube clean fullscreen mode)"
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '0.35rem',
-                      padding: '0.35rem 0.65rem',
-                      borderRadius: '8px',
-                      border: '1px solid rgba(148, 163, 184, 0.25)',
-                      background: 'rgba(255, 255, 255, 0.08)',
-                      color: '#f8fafc',
-                      fontSize: '0.75rem',
-                      fontWeight: 600,
-                      whiteSpace: 'nowrap',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <path d="M8 3H5a2 2 0 0 0-2 2v3" />
-                      <path d="M16 3h3a2 2 0 0 1 2 2v3" />
-                      <path d="M8 21H5a2 2 0 0 1-2-2v-3" />
-                      <path d="M16 21h3a2 2 0 0 0 2-2v-3" />
-                    </svg>
-                    <span>Full View</span>
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* Middle-Right: Camera Elevation Controls (Nâng / Hạ góc máy) & Long-Hold Speed Boost Indicator */}
-          {!isInRoom && (
-            <div
-              data-testid="camera-elevation-controls"
               style={{
                 position: 'fixed',
-                right: '1.4rem',
+                right: '16px',
                 top: '50%',
                 transform: 'translateY(-50%)',
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
-                gap: '0.35rem',
+                gap: '6px',
                 pointerEvents: 'auto',
-                touchAction: 'none',
-                background: 'rgba(10, 15, 29, 0.78)',
-                backdropFilter: 'blur(12px)',
-                border: '1px solid rgba(148, 163, 184, 0.22)',
-                padding: '0.55rem 0.5rem',
-                borderRadius: '14px',
-                color: '#f8fafc',
-                boxShadow: '0 12px 32px rgba(0, 0, 0, 0.38)',
+                zIndex: 25,
               }}
+              onClick={(e) => e.stopPropagation()}
             >
               <div
+                data-testid="camera-elevation-controls"
                 style={{
-                  fontSize: '0.6rem',
-                  fontWeight: 700,
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.07em',
-                  color: '#94a3b8',
-                }}
-              >
-                Góc máy
-              </div>
-
-              <button
-                type="button"
-                data-testid="camera-elevate-up"
-                aria-label="Nâng góc máy"
-                title="Giữ để nâng góc máy lên cao — giữ lâu tăng tốc (Space / R / PageUp)"
-                onPointerDown={(e) => handleElevateStart(1, e)}
-                onPointerUp={handleElevateStop}
-                onPointerCancel={handleElevateStop}
-                onLostPointerCapture={handleElevateStop}
-                onContextMenu={(e) => e.preventDefault()}
-                style={{
-                  width: '54px',
-                  padding: '0.45rem 0.25rem',
-                  borderRadius: '10px',
-                  border:
-                    activeElevateDir === 1
-                      ? '1px solid rgba(56, 189, 248, 0.85)'
-                      : '1px solid rgba(148, 163, 184, 0.24)',
-                  background:
-                    activeElevateDir === 1
-                      ? 'rgba(56, 189, 248, 0.28)'
-                      : 'rgba(255, 255, 255, 0.08)',
-                  color: activeElevateDir === 1 ? '#bae6fd' : '#f8fafc',
-                  fontSize: '0.72rem',
-                  fontWeight: 600,
+                  ...HUD_GLASS_PILL_STYLE,
+                  width: '38px',
+                  padding: '5px 4px',
+                  borderRadius: '999px',
                   display: 'flex',
                   flexDirection: 'column',
                   alignItems: 'center',
-                  gap: '0.1rem',
-                  cursor: 'pointer',
-                  userSelect: 'none',
+                  gap: '2px',
+                  touchAction: 'none',
                 }}
               >
-                <span style={{ fontSize: '0.85rem', lineHeight: 1 }}>▲</span>
-                <span>Nâng</span>
-              </button>
+                <button
+                  type="button"
+                  data-testid="camera-elevate-up"
+                  className="hud-ctrl-btn"
+                  aria-label="Nâng góc máy"
+                  title={isVi ? 'Giữ để nâng góc máy (Space / R)' : 'Hold to elevate camera (Space / R)'}
+                  onPointerDown={(e) => handleElevateStart(1, e)}
+                  onPointerUp={handleElevateStop}
+                  onPointerCancel={handleElevateStop}
+                  onLostPointerCapture={handleElevateStop}
+                  onContextMenu={(e) => e.preventDefault()}
+                  style={{
+                    width: '28px',
+                    height: '26px',
+                    borderRadius: '999px',
+                    border: 'none',
+                    background: activeElevateDir === 1 ? HUD_COLORS.controlActive : 'transparent',
+                    color: activeElevateDir === 1 ? HUD_COLORS.textPrimary : HUD_COLORS.textSecondary,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    cursor: 'pointer',
+                    userSelect: 'none',
+                  }}
+                >
+                  <ChevronUp size={15} />
+                </button>
 
-              <button
-                type="button"
-                data-testid="camera-elevation-reset"
-                title="Nhấn để đưa góc máy về độ cao mặc định"
-                onClick={handleResetElevation}
-                style={{
-                  width: '54px',
-                  padding: '0.22rem 0.2rem',
-                  borderRadius: '7px',
-                  border: '1px solid rgba(148, 163, 184, 0.16)',
-                  background: 'rgba(255, 255, 255, 0.04)',
-                  color: Math.abs(elevationOffsetMeters) < 0.2 ? '#94a3b8' : '#fde68a',
-                  fontSize: '0.66rem',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                {Math.abs(elevationOffsetMeters) < 0.2
-                  ? 'Mặt đất'
-                  : `${elevationOffsetMeters > 0 ? '+' : ''}${Math.round(elevationOffsetMeters)}m`}
-              </button>
+                <button
+                  type="button"
+                  data-testid="camera-elevation-reset"
+                  className="hud-ctrl-btn"
+                  title={isVi ? 'Đưa góc máy về mặt đất' : 'Reset elevation to ground'}
+                  onClick={handleResetElevation}
+                  style={{
+                    width: '30px',
+                    height: '22px',
+                    borderRadius: '999px',
+                    border: 'none',
+                    background: 'transparent',
+                    color:
+                      Math.abs(elevationOffsetMeters) < 0.2
+                        ? HUD_COLORS.textMuted
+                        : HUD_COLORS.textPrimary,
+                    fontSize: '0.62rem',
+                    fontWeight: 600,
+                    fontVariantNumeric: 'tabular-nums',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    cursor: 'pointer',
+                  }}
+                >
+                  {Math.abs(elevationOffsetMeters) < 0.2 ? (
+                    <Crosshair size={12} />
+                  ) : (
+                    `${elevationOffsetMeters > 0 ? '+' : ''}${Math.round(elevationOffsetMeters)}m`
+                  )}
+                </button>
 
-              <button
-                type="button"
-                data-testid="camera-elevate-down"
-                aria-label="Hạ góc máy"
-                title="Giữ để hạ góc máy xuống thấp — giữ lâu tăng tốc (C / PageDown)"
-                onPointerDown={(e) => handleElevateStart(-1, e)}
-                onPointerUp={handleElevateStop}
-                onPointerCancel={handleElevateStop}
-                onLostPointerCapture={handleElevateStop}
-                onContextMenu={(e) => e.preventDefault()}
-                style={{
-                  width: '54px',
-                  padding: '0.45rem 0.25rem',
-                  borderRadius: '10px',
-                  border:
-                    showAtmospherePopover ||
-                      atmosphereTime !== getDefaultAtmosphereHour(activeSlug) ||
-                      atmosphereWeather !== 'clear'
-                      ? '1px solid rgba(56, 189, 248, 0.6)'
-                      : '1px solid rgba(148, 163, 184, 0.2)',
-                  background:
-                    showAtmospherePopover ||
-                      atmosphereTime !== getDefaultAtmosphereHour(activeSlug) ||
-                      atmosphereWeather !== 'clear'
-                      ? 'rgba(56, 189, 248, 0.18)'
-                      : 'rgba(255, 255, 255, 0.06)',
-                  color:
-                    showAtmospherePopover ||
-                      atmosphereTime !== getDefaultAtmosphereHour(activeSlug) ||
-                      atmosphereWeather !== 'clear'
-                      ? '#bae6fd'
-                      : '#e2e8f0',
-                  fontSize: '0.75rem',
-                  fontWeight: 600,
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  gap: '0.1rem',
-                  cursor: 'pointer',
-                  userSelect: 'none',
-                }}
-              >
-                <span>Hạ</span>
-                <span style={{ fontSize: '0.85rem', lineHeight: 1 }}>▼</span>
-              </button>
+                <button
+                  type="button"
+                  data-testid="camera-elevate-down"
+                  className="hud-ctrl-btn"
+                  aria-label="Hạ góc máy"
+                  title={isVi ? 'Giữ để hạ góc máy (C)' : 'Hold to lower camera (C)'}
+                  onPointerDown={(e) => handleElevateStart(-1, e)}
+                  onPointerUp={handleElevateStop}
+                  onPointerCancel={handleElevateStop}
+                  onLostPointerCapture={handleElevateStop}
+                  onContextMenu={(e) => e.preventDefault()}
+                  style={{
+                    width: '28px',
+                    height: '26px',
+                    borderRadius: '999px',
+                    border: 'none',
+                    background: activeElevateDir === -1 ? HUD_COLORS.controlActive : 'transparent',
+                    color: activeElevateDir === -1 ? HUD_COLORS.textPrimary : HUD_COLORS.textSecondary,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    cursor: 'pointer',
+                    userSelect: 'none',
+                  }}
+                >
+                  <ChevronDown size={15} />
+                </button>
 
-              <div
-                style={{
-                  width: '44px',
-                  height: '1px',
-                  background: 'rgba(148, 163, 184, 0.22)',
-                  margin: '0.15rem 0',
-                }}
-              />
+                <div
+                  style={{
+                    width: '18px',
+                    height: '1px',
+                    background: HUD_COLORS.hairline,
+                    margin: '3px 0',
+                  }}
+                />
 
-              <div
-                style={{
-                  fontSize: '0.6rem',
-                  fontWeight: 700,
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.07em',
-                  color: '#94a3b8',
-                }}
-              >
-                Zoom
+                <button
+                  type="button"
+                  data-testid="camera-zoom-in"
+                  className="hud-ctrl-btn"
+                  aria-label="Phóng to (Zoom in)"
+                  title={isVi ? 'Phóng to (+)' : 'Zoom in (+)'}
+                  onClick={() => handleZoomBy(-8)}
+                  style={{
+                    width: '28px',
+                    height: '26px',
+                    borderRadius: '999px',
+                    border: 'none',
+                    background: 'transparent',
+                    color: HUD_COLORS.textSecondary,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    cursor: 'pointer',
+                    userSelect: 'none',
+                  }}
+                >
+                  <Plus size={14} />
+                </button>
+
+                <button
+                  type="button"
+                  data-testid="camera-zoom-reset"
+                  className="hud-ctrl-btn"
+                  title={isVi ? 'Đặt lại Zoom 100% (0)' : 'Reset zoom to 100% (0)'}
+                  onClick={handleResetZoom}
+                  style={{
+                    width: '30px',
+                    height: '20px',
+                    borderRadius: '999px',
+                    border: 'none',
+                    background: 'transparent',
+                    color: zoomPercent === 100 ? HUD_COLORS.textMuted : HUD_COLORS.textPrimary,
+                    fontSize: '0.6rem',
+                    fontWeight: 600,
+                    fontVariantNumeric: 'tabular-nums',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    cursor: 'pointer',
+                  }}
+                >
+                  {zoomPercent}%
+                </button>
+
+                <button
+                  type="button"
+                  data-testid="camera-zoom-out"
+                  className="hud-ctrl-btn"
+                  aria-label="Thu nhỏ (Zoom out)"
+                  title={isVi ? 'Thu nhỏ (-)' : 'Zoom out (-)'}
+                  onClick={() => handleZoomBy(8)}
+                  style={{
+                    width: '28px',
+                    height: '26px',
+                    borderRadius: '999px',
+                    border: 'none',
+                    background: 'transparent',
+                    color: HUD_COLORS.textSecondary,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    cursor: 'pointer',
+                    userSelect: 'none',
+                  }}
+                >
+                  <Minus size={14} />
+                </button>
               </div>
-
-              <button
-                type="button"
-                data-testid="camera-zoom-in"
-                aria-label="Phóng to (Zoom in)"
-                title="Phóng to — Cuộn chuột lên hoặc phím +"
-                onClick={() => handleZoomBy(-8)}
-                style={{
-                  width: '54px',
-                  padding: '0.32rem 0.25rem',
-                  borderRadius: '9px',
-                  border: '1px solid rgba(148, 163, 184, 0.24)',
-                  background: 'rgba(255, 255, 255, 0.08)',
-                  color: '#f8fafc',
-                  fontSize: '0.95rem',
-                  fontWeight: 700,
-                  lineHeight: 1.1,
-                  cursor: 'pointer',
-                  userSelect: 'none',
-                }}
-              >
-                +
-              </button>
-
-              <button
-                type="button"
-                data-testid="camera-zoom-reset"
-                title="Nhấn để đặt lại Zoom về 100% (phím 0)"
-                onClick={handleResetZoom}
-                style={{
-                  width: '54px',
-                  padding: '0.2rem 0.2rem',
-                  borderRadius: '7px',
-                  border: '1px solid rgba(148, 163, 184, 0.16)',
-                  background: 'rgba(255, 255, 255, 0.04)',
-                  color: zoomPercent === 100 ? '#94a3b8' : '#7dd3fc',
-                  fontSize: '0.66rem',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                {zoomPercent}%
-              </button>
-
-              <button
-                type="button"
-                data-testid="camera-zoom-out"
-                aria-label="Thu nhỏ (Zoom out)"
-                title="Thu nhỏ — Cuộn chuột xuống hoặc phím -"
-                onClick={() => handleZoomBy(8)}
-                style={{
-                  width: '54px',
-                  padding: '0.32rem 0.25rem',
-                  borderRadius: '9px',
-                  border: '1px solid rgba(148, 163, 184, 0.24)',
-                  background: 'rgba(255, 255, 255, 0.08)',
-                  color: '#f8fafc',
-                  fontSize: '0.95rem',
-                  fontWeight: 700,
-                  lineHeight: 1.1,
-                  cursor: 'pointer',
-                  userSelect: 'none',
-                }}
-              >
-                −
-              </button>
 
               {cameraSpeedMultiplier >= 1.2 && (
                 <div
                   data-testid="camera-speed-badge"
                   style={{
-                    marginTop: '0.15rem',
-                    padding: '0.2rem 0.45rem',
+                    ...HUD_GLASS_PILL_STYLE,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '3px',
+                    padding: '3px 7px',
                     borderRadius: '999px',
-                    background: 'rgba(56, 189, 248, 0.22)',
-                    border: '1px solid rgba(56, 189, 248, 0.5)',
-                    color: '#bae6fd',
-                    fontSize: '0.68rem',
-                    fontWeight: 700,
+                    color: HUD_COLORS.textPrimary,
+                    fontSize: '0.64rem',
+                    fontWeight: 600,
+                    fontVariantNumeric: 'tabular-nums',
                     whiteSpace: 'nowrap',
                   }}
                 >
-                  ⚡ ×{cameraSpeedMultiplier.toFixed(1)}
+                  <Zap size={10} color="#38bdf8" />
+                  <span>×{cameraSpeedMultiplier.toFixed(1)}</span>
                 </div>
               )}
+            </div>
+          )}
+
+          {/* Bottom-Center ONE Unified Single-Row Floating Dock (hidden inside Spirit Room) */}
+          {!isInRoom && (
+            <div
+              style={{
+                position: 'fixed',
+                bottom: '18px',
+                left: '50%',
+                transform: 'translateX(-50%)',
+                zIndex: 30,
+                pointerEvents: 'auto',
+                maxWidth: 'calc(100vw - 24px)',
+              }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* Landmarks Popover */}
+              {showLandmarkPopover && activePois.length >= 4 && (
+                <div
+                  data-testid="landmark-library-popover"
+                  className="hud-scroll"
+                  style={{
+                    ...HUD_GLASS_POPOVER_STYLE,
+                    position: 'absolute',
+                    bottom: 'calc(100% + 12px)',
+                    left: '50%',
+                    transform: 'translateX(-50%)',
+                    width: '340px',
+                    maxWidth: 'calc(100vw - 24px)',
+                    maxHeight: '60vh',
+                    overflowY: 'auto',
+                    borderRadius: '16px',
+                    padding: '12px',
+                    fontSize: '0.8rem',
+                  }}
+                >
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      marginBottom: '10px',
+                      paddingBottom: '8px',
+                      borderBottom: `1px solid ${HUD_COLORS.hairline}`,
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '7px',
+                        fontWeight: 600,
+                        color: HUD_COLORS.textPrimary,
+                        fontSize: '0.84rem',
+                      }}
+                    >
+                      <MapPin size={15} color={currentMeta.accent} />
+                      <span>
+                        {isVi ? 'Danh thắng & Địa danh' : 'Landmarks'} ({activePois.length})
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      className="hud-ctrl-btn"
+                      aria-label="Đóng danh sách địa danh"
+                      onClick={() => setShowLandmarkPopover(false)}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        width: '26px',
+                        height: '26px',
+                        borderRadius: '8px',
+                        border: `1px solid ${HUD_COLORS.hairline}`,
+                        background: HUD_COLORS.controlSubtle,
+                        color: HUD_COLORS.textSecondary,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <X size={14} />
+                    </button>
+                  </div>
+
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                    {poiSections.map((section) => (
+                      <div key={section.region ?? 'all-pois'}>
+                        {section.region && (
+                          <div
+                            style={{
+                              fontSize: '0.67rem',
+                              fontWeight: 600,
+                              textTransform: 'uppercase',
+                              letterSpacing: '0.07em',
+                              color: HUD_COLORS.textMuted,
+                              marginBottom: '5px',
+                            }}
+                          >
+                            {section.region} ({section.items.length})
+                          </div>
+                        )}
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                          {section.items.map(({ poi, index }) => {
+                            const isSelected = selectedPoiIndex === index;
+                            return (
+                              <button
+                                key={`${index}-${poi.name}`}
+                                type="button"
+                                data-testid={`landmark-poi-${index}`}
+                                className="hud-ctrl-btn"
+                                onClick={() => handleSelectLandmark(poi, index)}
+                                style={{
+                                  textAlign: 'left',
+                                  width: '100%',
+                                  padding: '7px 10px',
+                                  borderRadius: '10px',
+                                  border: isSelected
+                                    ? `1px solid ${HUD_COLORS.controlActiveBorder}`
+                                    : '1px solid transparent',
+                                  background: isSelected
+                                    ? HUD_COLORS.controlActive
+                                    : HUD_COLORS.controlSubtle,
+                                  color: HUD_COLORS.textPrimary,
+                                  cursor: 'pointer',
+                                }}
+                              >
+                                <div
+                                  style={{
+                                    display: 'flex',
+                                    justifyContent: 'space-between',
+                                    alignItems: 'center',
+                                    gap: '8px',
+                                    fontWeight: isSelected ? 600 : 500,
+                                    fontSize: '0.79rem',
+                                    color: isSelected
+                                      ? HUD_COLORS.textPrimary
+                                      : HUD_COLORS.textSecondary,
+                                  }}
+                                >
+                                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                                    {isSelected && (
+                                      <span
+                                        style={{
+                                          width: '5px',
+                                          height: '5px',
+                                          borderRadius: '999px',
+                                          background: currentMeta.accent,
+                                          flexShrink: 0,
+                                        }}
+                                      />
+                                    )}
+                                    <span>
+                                      {index + 1}. {poi.name}
+                                    </span>
+                                  </span>
+                                  <ArrowRight
+                                    size={13}
+                                    color={HUD_COLORS.textMuted}
+                                    style={{ flexShrink: 0 }}
+                                  />
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Atmosphere Popover */}
+              {showAtmospherePopover && (
+                <div
+                  data-testid="atmosphere-popover"
+                  style={{
+                    ...HUD_GLASS_POPOVER_STYLE,
+                    position: 'absolute',
+                    bottom: 'calc(100% + 12px)',
+                    left: '50%',
+                    transform: 'translateX(-50%)',
+                    width: '304px',
+                    maxWidth: 'calc(100vw - 24px)',
+                    borderRadius: '16px',
+                    padding: '12px',
+                    fontSize: '0.78rem',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '10px',
+                  }}
+                >
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      paddingBottom: '7px',
+                      borderBottom: `1px solid ${HUD_COLORS.hairline}`,
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '7px',
+                        fontWeight: 600,
+                        color: HUD_COLORS.textPrimary,
+                        fontSize: '0.83rem',
+                      }}
+                    >
+                      <CloudSun size={15} color={HUD_COLORS.textSecondary} />
+                      <span>{isVi ? 'Thời gian & Thời tiết' : 'Atmosphere & Quality'}</span>
+                    </div>
+                    <button
+                      type="button"
+                      className="hud-ctrl-btn"
+                      aria-label="Đóng bảng không khí"
+                      onClick={() => setShowAtmospherePopover(false)}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        width: '26px',
+                        height: '26px',
+                        borderRadius: '8px',
+                        border: `1px solid ${HUD_COLORS.hairline}`,
+                        background: HUD_COLORS.controlSubtle,
+                        color: HUD_COLORS.textSecondary,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <X size={14} />
+                    </button>
+                  </div>
+
+                  <div>
+                    <div
+                      style={{
+                        fontSize: '0.66rem',
+                        fontWeight: 600,
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.06em',
+                        color: HUD_COLORS.textMuted,
+                        marginBottom: '6px',
+                      }}
+                    >
+                      {isVi ? 'Thời gian' : 'Time of Day'}
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '5px' }}>
+                      {ATMOSPHERE_TIME_PRESETS.map((preset) => {
+                        const active = Math.abs(atmosphereTime - preset.hour) < 0.1;
+                        return (
+                          <button
+                            key={preset.id}
+                            type="button"
+                            data-testid={`atmosphere-time-${preset.id}`}
+                            className="hud-ctrl-btn"
+                            onClick={() => handleSelectTimePreset(preset.hour)}
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: '6px',
+                              padding: '6px 9px',
+                              borderRadius: '9px',
+                              border: active
+                                ? `1px solid ${HUD_COLORS.controlActiveBorder}`
+                                : `1px solid ${HUD_COLORS.hairline}`,
+                              background: active
+                                ? HUD_COLORS.controlActive
+                                : HUD_COLORS.controlSubtle,
+                              color: active ? HUD_COLORS.textPrimary : HUD_COLORS.textSecondary,
+                              fontSize: '0.73rem',
+                              fontWeight: active ? 600 : 500,
+                              cursor: 'pointer',
+                            }}
+                          >
+                            <span style={{ color: active ? '#fbbf24' : HUD_COLORS.textSecondary, display: 'inline-flex' }}>
+                              {renderTimePresetIcon(preset.id)}
+                            </span>
+                            <span>{preset.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div>
+                    <div
+                      style={{
+                        fontSize: '0.66rem',
+                        fontWeight: 600,
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.06em',
+                        color: HUD_COLORS.textMuted,
+                        marginBottom: '6px',
+                      }}
+                    >
+                      {isVi ? 'Thời tiết' : 'Weather'}
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '5px' }}>
+                      {ATMOSPHERE_WEATHER_PRESETS.map((preset) => {
+                        const active = atmosphereWeather === preset.id;
+                        return (
+                          <button
+                            key={preset.id}
+                            type="button"
+                            data-testid={`atmosphere-weather-${preset.id}`}
+                            className="hud-ctrl-btn"
+                            onClick={() => handleSelectWeatherPreset(preset.id)}
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: '6px',
+                              padding: '6px 9px',
+                              borderRadius: '9px',
+                              border: active
+                                ? `1px solid ${HUD_COLORS.controlActiveBorder}`
+                                : `1px solid ${HUD_COLORS.hairline}`,
+                              background: active
+                                ? HUD_COLORS.controlActive
+                                : HUD_COLORS.controlSubtle,
+                              color: active ? HUD_COLORS.textPrimary : HUD_COLORS.textSecondary,
+                              fontSize: '0.73rem',
+                              fontWeight: active ? 600 : 500,
+                              cursor: 'pointer',
+                            }}
+                          >
+                            <span style={{ color: active ? '#38bdf8' : HUD_COLORS.textSecondary, display: 'inline-flex' }}>
+                              {renderWeatherPresetIcon(preset.id)}
+                            </span>
+                            <span>{preset.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div>
+                    <div
+                      style={{
+                        fontSize: '0.66rem',
+                        fontWeight: 600,
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.06em',
+                        color: HUD_COLORS.textMuted,
+                        marginBottom: '6px',
+                      }}
+                    >
+                      {isVi ? 'Chất lượng đồ họa' : 'Graphics Quality'}
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '5px' }}>
+                      {QUALITY_TIER_OPTIONS.map((opt) => {
+                        const active = qualityTier === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            data-testid={`quality-tier-${opt.id}`}
+                            className="hud-ctrl-btn"
+                            onClick={() => handleSelectQualityTier(opt.id)}
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              gap: '6px',
+                              padding: '6px 9px',
+                              borderRadius: '9px',
+                              border: active
+                                ? `1px solid ${HUD_COLORS.controlActiveBorder}`
+                                : `1px solid ${HUD_COLORS.hairline}`,
+                              background: active
+                                ? HUD_COLORS.controlActive
+                                : HUD_COLORS.controlSubtle,
+                              color: active ? HUD_COLORS.textPrimary : HUD_COLORS.textSecondary,
+                              fontSize: '0.73rem',
+                              fontWeight: active ? 600 : 500,
+                              cursor: 'pointer',
+                            }}
+                          >
+                            {active && (
+                              <span
+                                style={{
+                                  width: '5px',
+                                  height: '5px',
+                                  borderRadius: '999px',
+                                  background: '#34d399',
+                                }}
+                              />
+                            )}
+                            <span>{opt.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Wind Chime Sanctuary Popover (Mood + Wish + Pond Lantern + Photo Mode) */}
+              {isWindChimeSanctuary && showSanctuaryPopover && (
+                <div
+                  data-testid="wind-chime-sanctuary-bar"
+                  style={{
+                    ...HUD_GLASS_POPOVER_STYLE,
+                    position: 'absolute',
+                    bottom: 'calc(100% + 12px)',
+                    left: '50%',
+                    transform: 'translateX(-50%)',
+                    width: '286px',
+                    maxWidth: 'calc(100vw - 24px)',
+                    borderRadius: '16px',
+                    padding: '12px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '10px',
+                    zIndex: 45,
+                  }}
+                >
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      paddingBottom: '7px',
+                      borderBottom: `1px solid ${HUD_COLORS.hairline}`,
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '7px',
+                        fontSize: '0.82rem',
+                        fontWeight: 600,
+                      }}
+                    >
+                      <Wind size={15} color="#f472b6" />
+                      <span>{isVi ? 'Vườn Chuông Gió' : 'Sanctuary'}</span>
+                    </div>
+                    <button
+                      type="button"
+                      className="hud-ctrl-btn"
+                      aria-label="Đóng"
+                      onClick={() => setShowSanctuaryPopover(false)}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        width: '24px',
+                        height: '24px',
+                        borderRadius: '7px',
+                        border: `1px solid ${HUD_COLORS.hairline}`,
+                        background: HUD_COLORS.controlSubtle,
+                        color: HUD_COLORS.textSecondary,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <X size={13} />
+                    </button>
+                  </div>
+
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '5px' }}>
+                    {(
+                      [
+                        { id: 'day', label: isVi ? 'Ngày' : 'Day', icon: <Sun size={13} /> },
+                        { id: 'sunset', label: isVi ? 'Hoàng hôn' : 'Sunset', icon: <Sunset size={13} /> },
+                        { id: 'night', label: isVi ? 'Đêm' : 'Night', icon: <Moon size={13} /> },
+                      ] as const
+                    ).map((m) => {
+                      const active = windChimeMood === m.id;
+                      return (
+                        <button
+                          key={m.id}
+                          type="button"
+                          className="hud-ctrl-btn"
+                          onClick={() => handleSelectWindChimeMood(m.id)}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: '5px',
+                            padding: '6px 8px',
+                            borderRadius: '9px',
+                            border: active
+                              ? `1px solid ${HUD_COLORS.controlActiveBorder}`
+                              : `1px solid ${HUD_COLORS.hairline}`,
+                            background: active
+                              ? HUD_COLORS.controlActive
+                              : HUD_COLORS.controlSubtle,
+                            color: active ? HUD_COLORS.textPrimary : HUD_COLORS.textSecondary,
+                            fontSize: '0.73rem',
+                            fontWeight: active ? 600 : 500,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          {m.icon}
+                          <span>{m.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
+                    <button
+                      type="button"
+                      className="hud-ctrl-btn"
+                      onClick={() => {
+                        setShowSanctuaryPopover(false);
+                        setShowWishModal(true);
+                      }}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '8px',
+                        padding: '7px 10px',
+                        borderRadius: '9px',
+                        border: `1px solid ${HUD_COLORS.hairline}`,
+                        background: HUD_COLORS.controlSubtle,
+                        color: HUD_COLORS.textPrimary,
+                        fontSize: '0.75rem',
+                        fontWeight: 500,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <Sparkles size={14} color="#f472b6" />
+                      <span>{isVi ? 'Treo điều ước Tanzaku' : 'Hang Tanzaku Wish'}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      className="hud-ctrl-btn"
+                      onClick={() => {
+                        handleReleasePondLantern();
+                      }}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '8px',
+                        padding: '7px 10px',
+                        borderRadius: '9px',
+                        border: `1px solid ${HUD_COLORS.hairline}`,
+                        background: HUD_COLORS.controlSubtle,
+                        color: HUD_COLORS.textPrimary,
+                        fontSize: '0.75rem',
+                        fontWeight: 500,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <Flame size={14} color="#fbbf24" />
+                      <span>{isVi ? 'Thả hoa đăng hồ sen' : 'Release Pond Lantern'}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      className="hud-ctrl-btn"
+                      onClick={() => {
+                        setShowSanctuaryPopover(false);
+                        setPhotoMode(true);
+                      }}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '8px',
+                        padding: '7px 10px',
+                        borderRadius: '9px',
+                        border: `1px solid ${HUD_COLORS.hairline}`,
+                        background: HUD_COLORS.controlSubtle,
+                        color: HUD_COLORS.textPrimary,
+                        fontSize: '0.75rem',
+                        fontWeight: 500,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <Camera size={14} color="#93c5fd" />
+                      <span>{isVi ? 'Chế độ chụp ảnh' : 'Photo Mode'}</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* Unified Single-Row Floating Dock */}
+              <div
+                data-testid="viewer-bottom-dock"
+                className="hud-scroll"
+                style={{
+                  ...HUD_GLASS_PILL_STYLE,
+                  display: 'flex',
+                  alignItems: 'center',
+                  flexWrap: 'nowrap',
+                  gap: '6px',
+                  padding: '5px 8px',
+                  borderRadius: '16px',
+                  overflowX: 'auto',
+                }}
+              >
+                {/* Segment 1: Navigation */}
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', flexShrink: 0 }}>
+                  <button
+                    type="button"
+                    id="mode-toggle"
+                    data-testid="mode-toggle"
+                    onClick={handleToggleMode}
+                    title={
+                      cameraMode === 'auto_wander'
+                        ? 'Switch to First Person'
+                        : 'Switch to Auto Wander'
+                    }
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '2px',
+                      padding: '2px',
+                      borderRadius: '10px',
+                      border: `1px solid ${HUD_COLORS.hairline}`,
+                      background: 'rgba(255, 255, 255, 0.04)',
+                      cursor: 'pointer',
+                      flexShrink: 0,
+                    }}
+                  >
+                    <span
+                      style={{
+                        padding: '4px 8px',
+                        borderRadius: '8px',
+                        fontSize: '0.72rem',
+                        fontWeight: cameraMode === 'first_person' ? 600 : 500,
+                        background:
+                          cameraMode === 'first_person'
+                            ? HUD_COLORS.controlActive
+                            : 'transparent',
+                        color:
+                          cameraMode === 'first_person'
+                            ? HUD_COLORS.textPrimary
+                            : HUD_COLORS.textMuted,
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      First Person
+                    </span>
+                    <span
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '5px',
+                        padding: '4px 8px',
+                        borderRadius: '8px',
+                        fontSize: '0.72rem',
+                        fontWeight: cameraMode === 'auto_wander' ? 600 : 500,
+                        background:
+                          cameraMode === 'auto_wander'
+                            ? HUD_COLORS.controlActive
+                            : 'transparent',
+                        color:
+                          cameraMode === 'auto_wander'
+                            ? HUD_COLORS.textPrimary
+                            : HUD_COLORS.textMuted,
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {cameraMode === 'auto_wander' && (
+                        <span
+                          style={{
+                            width: '5px',
+                            height: '5px',
+                            borderRadius: '999px',
+                            background: '#fbbf24',
+                          }}
+                        />
+                      )}
+                      <span>Auto Wander</span>
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    data-testid="cinematic-tour-btn"
+                    className="hud-ctrl-btn"
+                    onClick={handleToggleCinematicTour}
+                    aria-label="Cinematic Tour"
+                    title={isVi ? 'Cinematic Tour (2.39:1)' : 'Cinematic Tour (2.39:1)'}
+                    style={{
+                      position: 'relative',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      width: '32px',
+                      height: '32px',
+                      borderRadius: '10px',
+                      border: isCinematicTour
+                        ? `1px solid ${HUD_COLORS.controlActiveBorder}`
+                        : '1px solid transparent',
+                      background: isCinematicTour ? HUD_COLORS.controlActive : 'transparent',
+                      color: isCinematicTour ? HUD_COLORS.textPrimary : HUD_COLORS.textSecondary,
+                      cursor: 'pointer',
+                      flexShrink: 0,
+                    }}
+                  >
+                    <Film size={15} />
+                    {isCinematicTour && (
+                      <span
+                        style={{
+                          position: 'absolute',
+                          bottom: '3px',
+                          width: '4px',
+                          height: '4px',
+                          borderRadius: '999px',
+                          background: '#fb7185',
+                        }}
+                      />
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    data-testid="look-360-btn"
+                    className="hud-ctrl-btn"
+                    onClick={handleToggleAutoPan}
+                    aria-label="360° Auto-Pan"
+                    title={isVi ? 'Tự động xoay nhìn 360°' : '360° Auto-Pan'}
+                    style={{
+                      position: 'relative',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      width: '32px',
+                      height: '32px',
+                      borderRadius: '10px',
+                      border: isAutoPan360
+                        ? `1px solid ${HUD_COLORS.controlActiveBorder}`
+                        : '1px solid transparent',
+                      background: isAutoPan360 ? HUD_COLORS.controlActive : 'transparent',
+                      color: isAutoPan360 ? HUD_COLORS.textPrimary : HUD_COLORS.textSecondary,
+                      cursor: 'pointer',
+                      flexShrink: 0,
+                    }}
+                  >
+                    <Compass size={15} />
+                    {isAutoPan360 && (
+                      <span
+                        style={{
+                          position: 'absolute',
+                          bottom: '3px',
+                          width: '4px',
+                          height: '4px',
+                          borderRadius: '999px',
+                          background: '#38bdf8',
+                        }}
+                      />
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    data-testid="pointer-lock-btn"
+                    className="hud-ctrl-btn"
+                    onClick={handleTogglePointerLock}
+                    aria-label={isPointerLocked ? 'Unlock Pointer' : 'Lock Pointer 360°'}
+                    title={
+                      isPointerLocked
+                        ? isVi
+                          ? 'Đang khóa chuột 360° (ESC để thoát)'
+                          : 'Pointer locked 360° (ESC to exit)'
+                        : isVi
+                          ? 'Khóa chuột để xoay tự do 360°'
+                          : 'Lock pointer for free 360° look'
+                    }
+                    style={{
+                      position: 'relative',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      width: '32px',
+                      height: '32px',
+                      borderRadius: '10px',
+                      border: isPointerLocked
+                        ? `1px solid ${HUD_COLORS.controlActiveBorder}`
+                        : '1px solid transparent',
+                      background: isPointerLocked ? HUD_COLORS.controlActive : 'transparent',
+                      color: isPointerLocked ? HUD_COLORS.textPrimary : HUD_COLORS.textSecondary,
+                      cursor: 'pointer',
+                      flexShrink: 0,
+                    }}
+                  >
+                    {isPointerLocked ? <Unlock size={15} /> : <Lock size={15} />}
+                    {isPointerLocked && (
+                      <span
+                        style={{
+                          position: 'absolute',
+                          bottom: '3px',
+                          width: '4px',
+                          height: '4px',
+                          borderRadius: '999px',
+                          background: '#4ade80',
+                        }}
+                      />
+                    )}
+                  </button>
+                </div>
+
+                <span style={HUD_HAIRLINE_VERTICAL} />
+
+                {/* Segment 2: World */}
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', flexShrink: 0 }}>
+                  {(() => {
+                    const isAtmoModified =
+                      showAtmospherePopover ||
+                      Math.abs(atmosphereTime - getDefaultAtmosphereHour(activeSlug)) > 0.1 ||
+                      atmosphereWeather !== 'clear';
+                    return (
+                      <button
+                        type="button"
+                        data-testid="atmosphere-btn"
+                        className="hud-ctrl-btn"
+                        aria-label={isVi ? 'Thời gian & Thời tiết' : 'Atmosphere'}
+                        title={isVi ? 'Thời gian, thời tiết & đồ họa' : 'Atmosphere & graphics'}
+                        onClick={() => {
+                          audioMgrRef.current?.resume();
+                          const next = !showAtmospherePopover;
+                          closeAllViewerPopovers();
+                          setShowAtmospherePopover(next);
+                        }}
+                        style={{
+                          position: 'relative',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          width: '32px',
+                          height: '32px',
+                          borderRadius: '10px',
+                          border: isAtmoModified
+                            ? `1px solid ${HUD_COLORS.controlActiveBorder}`
+                            : '1px solid transparent',
+                          background: isAtmoModified ? HUD_COLORS.controlActive : 'transparent',
+                          color: isAtmoModified ? HUD_COLORS.textPrimary : HUD_COLORS.textSecondary,
+                          cursor: 'pointer',
+                          flexShrink: 0,
+                        }}
+                      >
+                        <CloudSun size={15} />
+                      </button>
+                    );
+                  })()}
+
+                  {activePois.length >= 4 && (
+                    <button
+                      type="button"
+                      data-testid="landmark-picker-btn"
+                      className="hud-ctrl-btn"
+                      aria-label={isVi ? `Địa danh (${activePois.length})` : `Landmarks (${activePois.length})`}
+                      title={
+                        isVi
+                          ? `Danh thắng & Địa danh (${activePois.length})`
+                          : `Landmarks (${activePois.length})`
+                      }
+                      onClick={() => {
+                        const next = !showLandmarkPopover;
+                        closeAllViewerPopovers();
+                        setShowLandmarkPopover(next);
+                      }}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '5px',
+                        height: '32px',
+                        padding: '0 9px',
+                        borderRadius: '10px',
+                        border:
+                          showLandmarkPopover || selectedPoiIndex !== null
+                            ? `1px solid ${HUD_COLORS.controlActiveBorder}`
+                            : '1px solid transparent',
+                        background:
+                          showLandmarkPopover || selectedPoiIndex !== null
+                            ? HUD_COLORS.controlActive
+                            : 'transparent',
+                        color:
+                          showLandmarkPopover || selectedPoiIndex !== null
+                            ? HUD_COLORS.textPrimary
+                            : HUD_COLORS.textSecondary,
+                        fontSize: '0.73rem',
+                        fontWeight: 600,
+                        fontVariantNumeric: 'tabular-nums',
+                        whiteSpace: 'nowrap',
+                        cursor: 'pointer',
+                        flexShrink: 0,
+                      }}
+                    >
+                      <MapPin
+                        size={14}
+                        color={
+                          selectedPoiIndex !== null ? currentMeta.accent : HUD_COLORS.textSecondary
+                        }
+                      />
+                      <span>{activePois.length}</span>
+                    </button>
+                  )}
+
+                  {isWindChimeSanctuary && (
+                    <button
+                      type="button"
+                      data-testid="sanctuary-tools-btn"
+                      className="hud-ctrl-btn"
+                      aria-label={isVi ? 'Công cụ Vườn Chuông Gió' : 'Sanctuary Tools'}
+                      title={isVi ? 'Bầu không khí, điều ước, hoa đăng & chụp ảnh' : 'Mood, wish, lantern & photo'}
+                      onClick={() => {
+                        const next = !showSanctuaryPopover;
+                        closeAllViewerPopovers();
+                        setShowSanctuaryPopover(next);
+                      }}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '5px',
+                        height: '32px',
+                        padding: '0 9px',
+                        borderRadius: '10px',
+                        border: showSanctuaryPopover
+                          ? `1px solid ${HUD_COLORS.controlActiveBorder}`
+                          : '1px solid transparent',
+                        background: showSanctuaryPopover
+                          ? HUD_COLORS.controlActive
+                          : 'transparent',
+                        color: showSanctuaryPopover
+                          ? HUD_COLORS.textPrimary
+                          : HUD_COLORS.textSecondary,
+                        fontSize: '0.73rem',
+                        fontWeight: 600,
+                        whiteSpace: 'nowrap',
+                        cursor: 'pointer',
+                        flexShrink: 0,
+                      }}
+                    >
+                      <Wind size={14} color="#f472b6" />
+                      <span>{isVi ? 'Vườn chuông' : 'Sanctuary'}</span>
+                    </button>
+                  )}
+                </div>
+
+                <span style={HUD_HAIRLINE_VERTICAL} />
+
+                {/* Segment 3: Audio & View */}
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', flexShrink: 0 }}>
+                  <button
+                    type="button"
+                    id="mute-btn"
+                    data-testid="mute-toggle"
+                    className="hud-ctrl-btn"
+                    onClick={handleToggleMute}
+                    aria-label={isMuted ? 'Unmute' : 'Mute'}
+                    title={isMuted ? (isVi ? 'Bật tiếng' : 'Unmute') : isVi ? 'Tắt tiếng' : 'Mute'}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      width: '32px',
+                      height: '32px',
+                      borderRadius: '10px',
+                      border: isMuted
+                        ? '1px solid rgba(239, 68, 68, 0.35)'
+                        : '1px solid transparent',
+                      background: isMuted ? HUD_COLORS.dangerTint : 'transparent',
+                      color: isMuted ? HUD_COLORS.dangerText : HUD_COLORS.textSecondary,
+                      cursor: 'pointer',
+                      flexShrink: 0,
+                    }}
+                  >
+                    {isMuted ? <VolumeX size={15} /> : <Volume2 size={15} />}
+                    <span className="hud-sr-only">{isMuted ? 'Unmute' : 'Mute'}</span>
+                  </button>
+
+                  <input
+                    id="volume-slider"
+                    name="volume"
+                    data-testid="volume-slider"
+                    type="range"
+                    min="0"
+                    max="1"
+                    step="0.01"
+                    value={volume}
+                    aria-label="Volume"
+                    className="hud-slim-slider"
+                    onChange={handleVolumeChange}
+                    onPointerUp={(e) => e.currentTarget.blur()}
+                    style={{
+                      width: '64px',
+                      flexShrink: 0,
+                      ...getSliderProgressStyle(volume, 0, 1),
+                    }}
+                  />
+
+                  <button
+                    type="button"
+                    data-testid="loop-btn"
+                    className="hud-ctrl-btn"
+                    onClick={handleToggleLoop}
+                    aria-label={isLooping ? 'Loop: ON' : 'Loop: OFF'}
+                    title={
+                      isLooping
+                        ? isVi
+                          ? 'Lặp nhạc nền: BẬT'
+                          : 'Ambient Loop: ON'
+                        : isVi
+                          ? 'Lặp nhạc nền: TẮT'
+                          : 'Ambient Loop: OFF'
+                    }
+                    style={{
+                      position: 'relative',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      width: '32px',
+                      height: '32px',
+                      borderRadius: '10px',
+                      border: isLooping
+                        ? `1px solid ${HUD_COLORS.controlActiveBorder}`
+                        : '1px solid transparent',
+                      background: isLooping ? HUD_COLORS.controlActive : 'transparent',
+                      color: isLooping ? HUD_COLORS.textPrimary : HUD_COLORS.textMuted,
+                      cursor: 'pointer',
+                      flexShrink: 0,
+                    }}
+                  >
+                    <Repeat size={15} />
+                    <span className="hud-sr-only">{isLooping ? 'Loop: ON' : 'Loop: OFF'}</span>
+                    {isLooping && (
+                      <span
+                        style={{
+                          position: 'absolute',
+                          bottom: '3px',
+                          width: '4px',
+                          height: '4px',
+                          borderRadius: '999px',
+                          background: '#4ade80',
+                        }}
+                      />
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    data-testid="viewer-settings-btn"
+                    className="hud-ctrl-btn"
+                    aria-label={isVi ? 'Cài đặt' : 'Settings'}
+                    title={isVi ? 'Cài đặt camera & điều khiển' : 'Camera & control settings'}
+                    onClick={() => {
+                      const next = !showSettingsPopover;
+                      closeAllViewerPopovers();
+                      setShowSettingsPopover(next);
+                    }}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      width: '32px',
+                      height: '32px',
+                      borderRadius: '10px',
+                      border: showSettingsPopover
+                        ? `1px solid ${HUD_COLORS.controlActiveBorder}`
+                        : '1px solid transparent',
+                      background: showSettingsPopover ? HUD_COLORS.controlActive : 'transparent',
+                      color: showSettingsPopover
+                        ? HUD_COLORS.textPrimary
+                        : HUD_COLORS.textSecondary,
+                      cursor: 'pointer',
+                      flexShrink: 0,
+                    }}
+                  >
+                    <SlidersHorizontal size={15} />
+                  </button>
+
+                  <button
+                    type="button"
+                    data-testid="full-view-btn"
+                    className="hud-ctrl-btn"
+                    onClick={handleToggleFullView}
+                    title={
+                      isVi
+                        ? 'Xem toàn màn hình sạch (Phím F hoặc nhấp đúp, Esc để thoát)'
+                        : 'Full View (F or double-click, Esc to exit)'
+                    }
+                    aria-label="Full View (YouTube clean fullscreen mode)"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      width: '32px',
+                      height: '32px',
+                      borderRadius: '10px',
+                      border: '1px solid transparent',
+                      background: 'transparent',
+                      color: HUD_COLORS.textSecondary,
+                      cursor: 'pointer',
+                      flexShrink: 0,
+                    }}
+                  >
+                    <Maximize2 size={15} />
+                  </button>
+                </div>
+              </div>
             </div>
           )}
         </div>
@@ -3225,121 +4116,6 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
         </Suspense>
       )}
 
-      {/* Wind Chime Sanctuary Interactive Toolbar: Mood Toggle + Hang Wish + Release Lantern + Photo Mode */}
-      {isWindChimeSanctuary && !isFullView && !focusWindowOpen && !photoMode && (
-        <div
-          data-testid="wind-chime-sanctuary-bar"
-          onClick={(e) => e.stopPropagation()}
-          style={{
-            position: 'fixed',
-            top: '5.1rem',
-            left: '50%',
-            transform: 'translateX(-50%)',
-            zIndex: 26,
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.4rem',
-            flexWrap: 'wrap',
-            justifyContent: 'center',
-            padding: '0.38rem 0.65rem',
-            borderRadius: '999px',
-            background: 'rgba(18, 16, 28, 0.68)',
-            border: '1px solid rgba(255, 206, 178, 0.34)',
-            backdropFilter: 'blur(12px)',
-            boxShadow: '0 8px 26px rgba(0, 0, 0, 0.28)',
-          }}
-        >
-          {(
-            [
-              { id: 'day', label: '☀️ Ngày' },
-              { id: 'sunset', label: '🌇 Hoàng hôn' },
-              { id: 'night', label: '🏮 Đêm đèn lồng' },
-            ] as const
-          ).map((m) => (
-            <button
-              key={m.id}
-              type="button"
-              onClick={() => handleSelectWindChimeMood(m.id)}
-              style={{
-                padding: '0.28rem 0.68rem',
-                borderRadius: '999px',
-                border:
-                  windChimeMood === m.id
-                    ? '1px solid rgba(255, 202, 158, 0.85)'
-                    : '1px solid transparent',
-                background:
-                  windChimeMood === m.id
-                    ? 'linear-gradient(135deg, rgba(244, 152, 108, 0.45), rgba(236, 118, 148, 0.38))'
-                    : 'rgba(255, 255, 255, 0.06)',
-                color: windChimeMood === m.id ? '#fff7ed' : '#e2d7d2',
-                fontSize: '0.74rem',
-                fontWeight: 600,
-                cursor: 'pointer',
-                whiteSpace: 'nowrap',
-              }}
-            >
-              {m.label}
-            </button>
-          ))}
-
-          <span style={{ width: '1px', height: '16px', background: 'rgba(255,255,255,0.2)', margin: '0 0.15rem' }} />
-
-          <button
-            type="button"
-            onClick={() => setShowWishModal(true)}
-            style={{
-              padding: '0.28rem 0.72rem',
-              borderRadius: '999px',
-              border: '1px solid rgba(255, 192, 208, 0.48)',
-              background: 'rgba(244, 114, 158, 0.22)',
-              color: '#ffe4ef',
-              fontSize: '0.74rem',
-              fontWeight: 600,
-              cursor: 'pointer',
-              whiteSpace: 'nowrap',
-            }}
-          >
-            🎋 Treo điều ước
-          </button>
-
-          <button
-            type="button"
-            onClick={handleReleasePondLantern}
-            style={{
-              padding: '0.28rem 0.72rem',
-              borderRadius: '999px',
-              border: '1px solid rgba(253, 211, 128, 0.5)',
-              background: 'rgba(245, 158, 11, 0.22)',
-              color: '#fef3c7',
-              fontSize: '0.74rem',
-              fontWeight: 600,
-              cursor: 'pointer',
-              whiteSpace: 'nowrap',
-            }}
-          >
-            🏮 Thả hoa đăng
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setPhotoMode(true)}
-            style={{
-              padding: '0.28rem 0.72rem',
-              borderRadius: '999px',
-              border: '1px solid rgba(186, 230, 253, 0.45)',
-              background: 'rgba(56, 189, 248, 0.18)',
-              color: '#e0f2fe',
-              fontSize: '0.74rem',
-              fontWeight: 600,
-              cursor: 'pointer',
-              whiteSpace: 'nowrap',
-            }}
-          >
-            📸 Chụp ảnh
-          </button>
-        </div>
-      )}
-
       {/* Tanzaku Wish Modal */}
       {isWindChimeSanctuary && showWishModal && (
         <div
@@ -3351,26 +4127,39 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            background: 'rgba(10, 8, 18, 0.58)',
+            background: 'rgba(8, 10, 14, 0.6)',
             backdropFilter: 'blur(6px)',
           }}
         >
           <div
             onClick={(e) => e.stopPropagation()}
             style={{
+              ...HUD_GLASS_POPOVER_STYLE,
               width: 'min(92vw, 410px)',
-              padding: '1.35rem 1.45rem',
+              padding: '1.25rem 1.35rem',
               borderRadius: '18px',
-              background: 'linear-gradient(155deg, rgba(34, 22, 34, 0.96), rgba(20, 18, 30, 0.96))',
-              border: '1px solid rgba(255, 200, 182, 0.45)',
-              boxShadow: '0 20px 54px rgba(0, 0, 0, 0.48)',
-              color: '#fff5ec',
             }}
           >
-            <div style={{ fontSize: '1.05rem', fontWeight: 700, fontFamily: 'Georgia, serif' }}>
-              🎋 Viết điều ước lên dải Tanzaku
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                fontSize: '1rem',
+                fontWeight: 600,
+              }}
+            >
+              <Sparkles size={17} color="#f472b6" />
+              <span>Viết điều ước lên dải Tanzaku</span>
             </div>
-            <p style={{ margin: '0.4rem 0 0.85rem', fontSize: '0.8rem', color: '#e2cfc8', lineHeight: 1.45 }}>
+            <p
+              style={{
+                margin: '0.45rem 0 0.85rem',
+                fontSize: '0.78rem',
+                color: HUD_COLORS.textSecondary,
+                lineHeight: 1.5,
+              }}
+            >
               Dải giấy washi phát sáng sẽ được treo lên cành Anh Đào cổ thụ và đung đưa cùng tiếng chuông gió.
             </p>
             <input
@@ -3386,26 +4175,28 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
               style={{
                 width: '100%',
                 boxSizing: 'border-box',
-                padding: '0.62rem 0.8rem',
+                padding: '0.6rem 0.8rem',
                 borderRadius: '10px',
-                border: '1px solid rgba(255, 212, 188, 0.42)',
-                background: 'rgba(255, 255, 255, 0.08)',
-                color: '#fff8f0',
-                fontSize: '0.86rem',
+                border: `1px solid ${HUD_COLORS.hairline}`,
+                background: 'rgba(255, 255, 255, 0.06)',
+                color: HUD_COLORS.textPrimary,
+                fontSize: '0.84rem',
+                fontFamily: HUD_FONT_FAMILY,
                 outline: 'none',
               }}
             />
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.55rem', marginTop: '0.95rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', marginTop: '0.95rem' }}>
               <button
                 type="button"
+                className="hud-ctrl-btn"
                 onClick={() => setShowWishModal(false)}
                 style={{
-                  padding: '0.42rem 0.9rem',
+                  padding: '0.42rem 0.85rem',
                   borderRadius: '10px',
-                  border: '1px solid rgba(255,255,255,0.2)',
+                  border: `1px solid ${HUD_COLORS.hairline}`,
                   background: 'transparent',
-                  color: '#d6cbc6',
-                  fontSize: '0.8rem',
+                  color: HUD_COLORS.textSecondary,
+                  fontSize: '0.78rem',
                   cursor: 'pointer',
                 }}
               >
@@ -3413,15 +4204,16 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
               </button>
               <button
                 type="button"
+                className="hud-ctrl-btn"
                 onClick={handleHangWishSubmit}
                 style={{
-                  padding: '0.42rem 1.05rem',
+                  padding: '0.42rem 1rem',
                   borderRadius: '10px',
-                  border: '1px solid rgba(255, 198, 214, 0.7)',
-                  background: 'linear-gradient(135deg, #ec6f99, #f59e6b)',
-                  color: '#fff',
-                  fontSize: '0.8rem',
-                  fontWeight: 700,
+                  border: `1px solid ${HUD_COLORS.controlActiveBorder}`,
+                  background: HUD_COLORS.controlActive,
+                  color: HUD_COLORS.textPrimary,
+                  fontSize: '0.78rem',
+                  fontWeight: 600,
                   cursor: 'pointer',
                 }}
               >
@@ -3459,19 +4251,17 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
           <div
             onClick={(e) => e.stopPropagation()}
             style={{
+              ...HUD_GLASS_PILL_STYLE,
               position: 'fixed',
-              bottom: '1.5rem',
+              bottom: '18px',
               left: '50%',
               transform: 'translateX(-50%)',
               zIndex: 50,
               display: 'flex',
               alignItems: 'center',
-              gap: '0.45rem',
-              padding: '0.45rem 0.75rem',
+              gap: '5px',
+              padding: '5px 8px',
               borderRadius: '999px',
-              background: 'rgba(16, 16, 26, 0.78)',
-              border: '1px solid rgba(255, 214, 180, 0.4)',
-              backdropFilter: 'blur(12px)',
             }}
           >
             {(
@@ -3484,14 +4274,21 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
               <button
                 key={f.id}
                 type="button"
+                className="hud-ctrl-btn"
                 onClick={() => setPhotoFilter(f.id)}
                 style={{
-                  padding: '0.3rem 0.65rem',
+                  padding: '5px 10px',
                   borderRadius: '999px',
-                  border: photoFilter === f.id ? '1px solid #ffd5b5' : '1px solid transparent',
-                  background: photoFilter === f.id ? 'rgba(255, 180, 140, 0.32)' : 'rgba(255,255,255,0.06)',
-                  color: '#fff5ec',
-                  fontSize: '0.75rem',
+                  border:
+                    photoFilter === f.id
+                      ? `1px solid ${HUD_COLORS.controlActiveBorder}`
+                      : '1px solid transparent',
+                  background:
+                    photoFilter === f.id ? HUD_COLORS.controlActive : 'transparent',
+                  color:
+                    photoFilter === f.id ? HUD_COLORS.textPrimary : HUD_COLORS.textSecondary,
+                  fontSize: '0.74rem',
+                  fontWeight: 500,
                   cursor: 'pointer',
                 }}
               >
@@ -3500,14 +4297,18 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
             ))}
             <button
               type="button"
+              className="hud-ctrl-btn"
               onClick={() => setPhotoStamp((s) => !s)}
               style={{
-                padding: '0.3rem 0.65rem',
+                padding: '5px 10px',
                 borderRadius: '999px',
-                border: photoStamp ? '1px solid #ffd5b5' : '1px solid rgba(255,255,255,0.18)',
-                background: photoStamp ? 'rgba(255, 214, 170, 0.25)' : 'transparent',
-                color: '#fff5ec',
-                fontSize: '0.75rem',
+                border: photoStamp
+                  ? `1px solid ${HUD_COLORS.controlActiveBorder}`
+                  : `1px solid ${HUD_COLORS.hairline}`,
+                background: photoStamp ? HUD_COLORS.controlActive : 'transparent',
+                color: photoStamp ? HUD_COLORS.textPrimary : HUD_COLORS.textSecondary,
+                fontSize: '0.74rem',
+                fontWeight: 500,
                 cursor: 'pointer',
               }}
             >
@@ -3515,34 +4316,45 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
             </button>
             <button
               type="button"
+              className="hud-ctrl-btn"
               onClick={handleCaptureSanctuaryPhoto}
               style={{
-                padding: '0.34rem 0.9rem',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '5px 12px',
                 borderRadius: '999px',
-                border: '1px solid rgba(255, 214, 170, 0.8)',
-                background: 'linear-gradient(135deg, #f59e6b, #ec6f99)',
-                color: '#fff',
-                fontSize: '0.76rem',
-                fontWeight: 700,
+                border: `1px solid ${HUD_COLORS.controlActiveBorder}`,
+                background: HUD_COLORS.controlActive,
+                color: HUD_COLORS.textPrimary,
+                fontSize: '0.74rem',
+                fontWeight: 600,
                 cursor: 'pointer',
               }}
             >
-              📸 Lưu ảnh PNG
+              <Camera size={14} />
+              <span>Lưu ảnh PNG</span>
             </button>
             <button
               type="button"
+              className="hud-ctrl-btn"
               onClick={() => setPhotoMode(false)}
               style={{
-                padding: '0.3rem 0.7rem',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                width: '28px',
+                height: '28px',
                 borderRadius: '999px',
-                border: '1px solid rgba(255,255,255,0.22)',
+                border: `1px solid ${HUD_COLORS.hairline}`,
                 background: 'transparent',
-                color: '#e2d7d2',
-                fontSize: '0.75rem',
+                color: HUD_COLORS.textSecondary,
                 cursor: 'pointer',
               }}
+              aria-label="Thoát chế độ chụp ảnh"
+              title="Thoát"
             >
-              Thoát
+              <X size={14} />
             </button>
           </div>
         </>

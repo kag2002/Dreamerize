@@ -477,9 +477,9 @@ export class CinematicPipeline {
       defaultStyle: 'natural',
       renderStyle: 'natural',
       kuwaharaEnabled: false,
-      bloomStrength: 0.28,
-      bloomRadius: 0.4,
-      bloomThreshold: 0.9
+      bloomStrength: options?.bloomStrength ?? DEFAULT_OPTIONS.bloomStrength,
+      bloomRadius: options?.bloomRadius ?? DEFAULT_OPTIONS.bloomRadius,
+      bloomThreshold: options?.bloomThreshold ?? DEFAULT_OPTIONS.bloomThreshold
     };
 
     if (this.scene) {
@@ -625,9 +625,9 @@ export class CinematicPipeline {
 
     this.bloomPass = new UnrealBloomPass(
       new THREE.Vector2(pixelWidth, pixelHeight),
-      0.28,
-      0.4,
-      0.9
+      this.options.bloomStrength,
+      this.options.bloomRadius,
+      this.options.bloomThreshold
     );
     this.bloomPass.enabled = true;
     this.composer.addPass(this.bloomPass);
@@ -802,7 +802,7 @@ export class CinematicPipeline {
 
     if (this.renderer) {
       this.renderer.toneMapping = THREE.AgXToneMapping;
-      this.renderer.toneMappingExposure = 1.05;
+      this.renderer.toneMappingExposure = 1.02;
     }
 
     if (this.naturalPass) {
@@ -830,14 +830,14 @@ export class CinematicPipeline {
       if (this.qualityTier === 'low') {
         this.bloomPass.enabled = false;
       } else if (this.qualityTier === 'medium') {
-        this.bloomPass.strength = 0.22;
-        this.bloomPass.threshold = 0.92;
-        this.bloomPass.radius = 0.35;
+        this.bloomPass.strength = this.options.bloomStrength * 0.85;
+        this.bloomPass.threshold = Math.max(1.2, this.options.bloomThreshold);
+        this.bloomPass.radius = this.options.bloomRadius * 0.9;
         this.bloomPass.enabled = true;
       } else {
-        this.bloomPass.strength = 0.28;
-        this.bloomPass.threshold = 0.9;
-        this.bloomPass.radius = 0.4;
+        this.bloomPass.strength = this.options.bloomStrength;
+        this.bloomPass.threshold = this.options.bloomThreshold;
+        this.bloomPass.radius = this.options.bloomRadius;
         this.bloomPass.enabled = true;
       }
     }

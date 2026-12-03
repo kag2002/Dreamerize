@@ -194,17 +194,17 @@ function drawSpeckles(
 }
 
 function drawTile0GiantHandMossyStone(ctx: CanvasRenderingContext2D, hCtx: CanvasRenderingContext2D, ox: number, oy: number, s: number): void {
-  // Natural weathered pale-grey granite with subtle organic moss washes, fine pitting & hairline cracks (CV-11..16)
+  // Natural weathered mountain granite with subtle organic moss washes, fine pitting & hairline cracks (CV-11..16)
   const g = ctx.createLinearGradient(ox, oy, ox, oy + s);
-  g.addColorStop(0, '#cfd2ce');
-  g.addColorStop(0.5, '#bfc4be');
-  g.addColorStop(1, '#9ca298');
+  g.addColorStop(0, '#858b80');
+  g.addColorStop(0.5, '#6e7569');
+  g.addColorStop(1, '#525a4b');
   ctx.fillStyle = g;
   ctx.fillRect(ox, oy, s, s);
   hCtx.fillStyle = '#848484';
   hCtx.fillRect(ox, oy, s, s);
 
-  // Soft low-opacity organic moss & weathered rainwater patina washes (NO polka dots!)
+  // Soft low-opacity organic moss & weathered rainwater patina washes (NO dark holes or polka dots!)
   for (let i = 0; i < 42; i++) {
     const px = ox + hash2i(i, 1, 101) * s;
     const py = oy + hash2i(i, 2, 101) * s;
@@ -212,14 +212,14 @@ function drawTile0GiantHandMossyStone(ctx: CanvasRenderingContext2D, hCtx: Canva
     const mode = i % 3;
     const rg = ctx.createRadialGradient(px, py, 2, px, py, r);
     if (mode === 0) {
-      rg.addColorStop(0, 'rgba(62, 82, 42, 0.24)');
-      rg.addColorStop(1, 'rgba(62, 82, 42, 0)');
+      rg.addColorStop(0, 'rgba(54, 78, 36, 0.30)');
+      rg.addColorStop(1, 'rgba(54, 78, 36, 0)');
     } else if (mode === 1) {
-      rg.addColorStop(0, 'rgba(58, 60, 58, 0.20)');
-      rg.addColorStop(1, 'rgba(58, 60, 58, 0)');
+      rg.addColorStop(0, 'rgba(48, 52, 46, 0.20)');
+      rg.addColorStop(1, 'rgba(48, 52, 46, 0)');
     } else {
-      rg.addColorStop(0, 'rgba(232, 234, 230, 0.22)');
-      rg.addColorStop(1, 'rgba(232, 234, 230, 0)');
+      rg.addColorStop(0, 'rgba(156, 160, 150, 0.22)');
+      rg.addColorStop(1, 'rgba(156, 160, 150, 0)');
     }
     ctx.fillStyle = rg;
     ctx.beginPath();
@@ -228,7 +228,7 @@ function drawTile0GiantHandMossyStone(ctx: CanvasRenderingContext2D, hCtx: Canva
   }
 
   // Subtle vertical weathered stone striations & delicate natural hairline fractures
-  ctx.strokeStyle = 'rgba(48, 52, 46, 0.32)';
+  ctx.strokeStyle = 'rgba(44, 48, 42, 0.28)';
   hCtx.strokeStyle = '#505050';
   for (let c = 0; c < 14; c++) {
     let cx = ox + hash2i(c, 10, 102) * s;
@@ -279,31 +279,31 @@ function drawTile1ChampagneGold(ctx: CanvasRenderingContext2D, hCtx: CanvasRende
 }
 
 function drawTile2MerbauTimberDeck(ctx: CanvasRenderingContext2D, hCtx: CanvasRenderingContext2D, ox: number, oy: number, s: number): void {
-  // Warm reddish-brown Merbau hardwood planks laid transversely with dark expansion gaps (CW-01..05)
-  ctx.fillStyle = '#24120a';
+  // Warm sunlit golden-chestnut Merbau hardwood planks laid transversely with warm brown seams (CW-01..05)
+  ctx.fillStyle = '#5c3216';
   ctx.fillRect(ox, oy, s, s);
-  hCtx.fillStyle = '#303030';
+  hCtx.fillStyle = '#404040';
   hCtx.fillRect(ox, oy, s, s);
 
   const planks = 14;
   const ph = s / planks;
   for (let i = 0; i < planks; i++) {
     const v = hash2i(i, 1, 301);
-    const r = Math.floor(114 + v * 36);
-    const g = Math.floor(58 + v * 22);
-    const b = Math.floor(34 + v * 14);
+    const r = Math.floor(174 + v * 36);
+    const g = Math.floor(112 + v * 28);
+    const b = Math.floor(62 + v * 20);
     ctx.fillStyle = `rgb(${r},${g},${b})`;
-    ctx.fillRect(ox, oy + i * ph + 3, s, ph - 5);
+    ctx.fillRect(ox, oy + i * ph + 2, s, ph - 3);
     hCtx.fillStyle = `rgb(${135 + Math.floor(v * 25)},${135 + Math.floor(v * 25)},${135 + Math.floor(v * 25)})`;
-    hCtx.fillRect(ox, oy + i * ph + 3, s, ph - 5);
+    hCtx.fillRect(ox, oy + i * ph + 2, s, ph - 3);
 
     // Fine wood grain lines & staggered butt joint
-    ctx.strokeStyle = 'rgba(42, 20, 10, 0.30)';
+    ctx.strokeStyle = 'rgba(72, 36, 14, 0.32)';
     ctx.lineWidth = 1.2;
     const jointX = ox + (0.2 + hash2i(i, 2, 301) * 0.6) * s;
     ctx.beginPath();
-    ctx.moveTo(jointX, oy + i * ph + 3);
-    ctx.lineTo(jointX, oy + (i + 1) * ph - 2);
+    ctx.moveTo(jointX, oy + i * ph + 2);
+    ctx.lineTo(jointX, oy + (i + 1) * ph - 1);
     ctx.stroke();
   }
 }
@@ -354,8 +354,8 @@ function drawTile4ChateauAshlarStone(ctx: CanvasRenderingContext2D, hCtx: Canvas
     const off = (r % 2) * (cw * 0.5);
     for (let c = -1; c <= cols; c++) {
       const k = hash2i(c + 3, r + 3, 501);
-      const base = Math.floor(204 + k * 24);
-      ctx.fillStyle = `rgb(${base}, ${base - 8}, ${base - 20})`;
+      const base = Math.floor(148 + k * 26);
+      ctx.fillStyle = `rgb(${base}, ${base - 8}, ${base - 18})`;
       ctx.fillRect(ox + c * cw + off + 3, oy + r * rh + 3, cw - 6, rh - 6);
       hCtx.fillStyle = '#d2d2d2';
       hCtx.fillRect(ox + c * cw + off + 3, oy + r * rh + 3, cw - 6, rh - 6);

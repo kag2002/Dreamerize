@@ -2359,13 +2359,27 @@ export function buildVanMieuQuocTuGiamComplex(input: VanMieuBuilderInput): THREE
   // =================================================================================================
   // SECTION 7B: VĂN MIẾU – QUỐC TỬ GIÁM QC & AREA EXPANSION (Items 051..100)
   // =================================================================================================
-  // 051-054. South Approach Avenue (z = 64..78), twin Hạ Mã stelae (±11.2, 68.5), Hồ Văn terrace (0, 77.5), Tứ Trụ lotus collars
-  for (let pz = 64.5; pz <= 76.5; pz += 3.0) {
-    const py = getVietnamHeritageHeight(0, pz);
-    addBox(stoneParts, 11.4, 0.14, 2.85, 0, py + 0.04, pz);
-    addBox(batTrangParts, 7.6, 0.06, 2.75, 0, py + 0.12, pz);
-  }
+  // 051-054. Continuous Framed South Ceremonial Esplanade (z = 63.2..76.4), twin Hạ Mã stelae (±11.2, 68.5), Hồ Văn terrace, Tứ Trụ lotus collars
+  exclusionCircles.push(
+    { x: 0, z: 78.5, r: 21.0 },
+    { x: -18.5, z: 84.5, r: 4.8 },
+    { x: 18.5, z: 84.5, r: 4.8 }
+  );
+  const esplY = Math.max(
+    getVietnamHeritageHeight(0, 65.0),
+    getVietnamHeritageHeight(0, 71.0),
+    getVietnamHeritageHeight(0, 76.0),
+    getVietnamHeritageHeight(-10.0, 70.0),
+    getVietnamHeritageHeight(10.0, 70.0)
+  );
+  addBox(stoneParts, 21.6, 0.56, 13.4, 0, esplY - 0.16, 69.8);
+  addBox(batTrangParts, 8.2, 0.06, 13.0, 0, esplY + 0.15, 69.8);
   for (const side of [-1, 1]) {
+    // Crisp continuous granite perimeter curbs & central Thần Đạo kerb borders
+    addBox(stoneParts, 0.34, 0.24, 13.4, side * 10.65, esplY + 0.20, 69.8);
+    addBox(stoneParts, 0.22, 0.12, 13.2, side * 4.22, esplY + 0.16, 69.8);
+    addBox(stoneParts, 6.2, 0.22, 0.32, side * 7.5, esplY + 0.18, 63.26);
+
     const hmX = side * 11.2;
     const hmZ = 68.5;
     const hmY = getVietnamHeritageHeight(hmX, hmZ);
@@ -2375,33 +2389,53 @@ export function buildVanMieuQuocTuGiamComplex(input: VanMieuBuilderInput): THREE
     // 054. Tứ Trụ lotus-petal plinth collars
     addBox(stoneParts, 1.72, 0.18, 1.72, side * 4.6, vmmY + 0.64, vmmZ);
   }
-  const hvY = getVietnamHeritageHeight(0, 77.5);
-  addBox(stoneParts, 18.0, 0.36, 3.2, 0, hvY + 0.18, 77.5);
-  stoneParts.push(...createPiercedBalustradeParts(-8.8, 78.9, 8.8, 78.9, hvY + 0.36, 0.78, 'chu_van'));
+  const hvY = Math.max(
+    getVietnamHeritageHeight(0, 77.5),
+    getVietnamHeritageHeight(0, 84.5),
+    getVietnamHeritageHeight(-13.0, 84.5),
+    getVietnamHeritageHeight(13.0, 84.5)
+  );
 
   // 055-059. Đại Trung Môn (Great Middle Gate at z = 44.5) + Thành Đức & Đạt Tài side gates (±12.5, 44.5) + dividing brick wall
+  // Center portico bay elevated so spawn ray (0, 2.2, 58) cleanly frames Khuê Văn Các through the open archway!
   const dtmExpZ = 44.5;
   const dtmExpY = getVietnamHeritageHeight(0, dtmExpZ);
   addBox(stoneParts, 11.2, 0.38, 6.2, 0, dtmExpY + 0.19, dtmExpZ);
-  for (const px of [-4.6, -1.8, 1.8, 4.6]) {
+  for (const px of [-4.6, 4.6]) {
     for (const pz of [-2.1, 2.1]) {
       addCyl(kvcCrimsonParts, 0.14, 0.16, 3.4, 8, px, dtmExpY + 2.08, dtmExpZ + pz);
     }
   }
-  const dtmExpRoof1 = createHueImperialHipRoofGeometry(12.6, 7.6, 8.4, 3.8, 1.45, 0.28, 8, 5, false);
-  dtmExpRoof1.translate(0, dtmExpY + 3.78, dtmExpZ);
+  for (const px of [-1.8, 1.8]) {
+    for (const pz of [-2.1, 2.1]) {
+      addCyl(kvcCrimsonParts, 0.16, 0.18, 4.90, 8, px, dtmExpY + 0.38 + 2.45, dtmExpZ + pz);
+    }
+  }
+  // Center portico scarlet-and-gold lintel beams framing Khuê Văn Các above y = 4.99
+  for (const pz of [-2.1, 2.1]) {
+    addBox(kvcCrimsonParts, 4.0, 0.32, 0.30, 0, dtmExpY + 5.15, dtmExpZ + pz);
+    addBox(goldParts, 3.85, 0.08, 0.34, 0, dtmExpY + 4.99, dtmExpZ + pz);
+  }
+  // Flanking lower bay roofs over x = ±3.4, leaving the center portal clear below y = 5.25
+  for (const side of [-1, 1]) {
+    const sideBayRoof = createHueImperialHipRoofGeometry(4.4, 7.2, 1.8, 4.0, 1.15, 0.24, 6, 4, false);
+    sideBayRoof.translate(side * 3.4, dtmExpY + 3.78, dtmExpZ);
+    kvcRoofParts.push(sideBayRoof);
+  }
+  const dtmExpRoof1 = createHueImperialHipRoofGeometry(6.2, 7.6, 4.4, 3.8, 1.25, 0.28, 8, 5, false);
+  dtmExpRoof1.translate(0, dtmExpY + 5.25, dtmExpZ);
   kvcRoofParts.push(dtmExpRoof1);
-  const dtmExpRoof2 = createHueImperialHipRoofGeometry(8.8, 4.2, 5.2, 0.28, 1.25, 0.24, 8, 5, false);
-  dtmExpRoof2.translate(0, dtmExpY + 5.12, dtmExpZ);
+  const dtmExpRoof2 = createHueImperialHipRoofGeometry(5.2, 4.2, 3.0, 0.28, 1.15, 0.24, 8, 5, false);
+  dtmExpRoof2.translate(0, dtmExpY + 6.45, dtmExpZ);
   kvcRoofParts.push(dtmExpRoof2);
-  addBox(wellPlasterParts, 5.36, 0.20, 0.28, 0, dtmExpY + 6.42, dtmExpZ);
-  const dtmExpFinials = createRoofFinialSetParts(0, dtmExpY + 6.47, dtmExpZ, 4.9, 0, 0.54, false);
+  addBox(wellPlasterParts, 3.4, 0.20, 0.28, 0, dtmExpY + 7.65, dtmExpZ);
+  const dtmExpFinials = createRoofFinialSetParts(0, dtmExpY + 7.70, dtmExpZ, 3.0, 0, 0.54, false);
   wellPlasterParts.push(...dtmExpFinials.mainParts, ...dtmExpFinials.goldParts);
   const dtmSign = createSignagePlaqueMesh(
     { text: 'ĐẠI TRUNG MÔN', subText: '大 中 門', width: 2.35, height: 0.62, depth: 0.10, style: 'royal', motifSeed: 141 },
     signageCtx
   );
-  dtmSign.position.set(0, dtmExpY + 3.42, dtmExpZ + 2.35);
+  dtmSign.position.set(0, dtmExpY + 5.55, dtmExpZ + 2.35);
   group.add(dtmSign);
   for (const side of [-1, 1]) {
     const sgX = side * 12.5;
@@ -2448,10 +2482,18 @@ export function buildVanMieuQuocTuGiamComplex(input: VanMieuBuilderInput): THREE
     // 068. Stone scholars' benches in Courtyard 2
     addBox(stoneParts, 0.52, 0.44, 1.85, side * 14.0, wvY + 0.22, 28.0);
   }
-  // 062-063. Stone Bình Phong spirit screen (0, 52.5) & Thần Đạo Bát Tràng curb (z = 26..62)
+  // 062-063. Twin flanking carved Bình Phong spirit screens (±5.8, 55.6) keeping Thần Đạo central vista clear + Bát Tràng curb (z = 26..62)
   const bpY = getVietnamHeritageHeight(0, 52.5);
-  addBox(stoneParts, 3.4, 0.32, 0.95, 0, bpY + 0.16, 52.5);
-  addBox(wellPlasterParts, 2.85, 1.95, 0.34, 0, bpY + 1.28, 52.5);
+  for (const side of [-1, 1]) {
+    const bpX = side * 5.8;
+    const bpZ = 55.6;
+    const bpY = getVietnamHeritageHeight(bpX, bpZ);
+    addBox(stoneParts, 2.4, 0.32, 0.72, bpX, bpY + 0.16, bpZ);
+    addBox(wellPlasterParts, 2.05, 1.85, 0.30, bpX, bpY + 1.24, bpZ);
+    const bpRoof = createVietnameseCurvedRoofGeometry(2.35, 0.68, 1.2, 0.25, 0.42, 0.14);
+    bpRoof.translate(bpX, bpY + 2.16, bpZ);
+    kvcRoofParts.push(bpRoof);
+  }
   for (const side of [-1, 1]) {
     addBox(stoneParts, 0.22, 0.12, 34.0, side * 3.85, getVietnamHeritageHeight(0, 44.0) + 0.08, 44.0);
   }
@@ -2602,56 +2644,16 @@ export function buildVanMieuQuocTuGiamComplex(input: VanMieuBuilderInput): THREE
   const vmW2Bronze: THREE.BufferGeometry[] = [];
   const vmW2Brick: THREE.BufferGeometry[] = [];
 
-  // 251-259. Phố Ông Đồ (6 calligraphy stalls lining South Avenue ±10.5, z = 66..75), writing tables, red liễn scrolls, scholar mats, Hội Chữ Xuân arch, Tet planters, seal desk, giấy dó rack & lanterns
+  // 260-262. Văn Miếu Môn sculpted stone Nghê guardians & flanking tiled brick wing screens
+  // (Flat-box Phố Ông Đồ stalls & blocking red Hội Chữ Xuân U-arch removed for dignified imperial sightline)
   for (const side of [-1, 1]) {
-    for (const sz of [66.5, 70.5, 74.5]) {
-      const sx = side * 10.2;
-      const sy = getVietnamHeritageHeight(sx, sz);
-      // 251. Timber booth frame + tiled awning
-      for (const dx of [-1.15, 1.15]) {
-        for (const dz of [-1.15, 1.15]) {
-          addBox(vmW2Wood, 0.10, 2.35, 0.10, sx + dx, sy + 1.18, sz + dz);
-        }
-      }
-      addBox(vmW2Roof, 2.75, 0.22, 2.75, sx, sy + 2.42, sz);
-      // 252. Low dark-wood writing table + inkstone
-      addBox(vmW2Wood, 1.35, 0.56, 0.65, sx - side * 0.25, sy + 0.28, sz);
-      addBox(vmW2Stone, 0.22, 0.06, 0.16, sx - side * 0.25, sy + 0.59, sz);
-      // 253. Hanging crimson-gold liễn đỏ scrolls
-      addBox(vmW2Crimson, 0.06, 1.15, 0.28, sx - side * 1.08, sy + 1.55, sz - 0.65);
-      addBox(vmW2Crimson, 0.06, 1.15, 0.28, sx - side * 1.08, sy + 1.55, sz + 0.65);
-      // 254. Raised wooden scholar mat
-      addBox(vmW2Wood, 1.15, 0.14, 1.55, sx + side * 0.45, sy + 0.07, sz);
-      // 259. Crimson festival lantern hanging at booth corner
-      addCyl(vmW2Crimson, 0.13, 0.13, 0.28, 6, sx - side * 1.15, sy + 2.15, sz);
-    }
-    // 256. Potted Tet kumquat/peach planters flanking Ông Đồ stalls
-    const py = getVietnamHeritageHeight(side * 7.8, 72.5);
-    addCyl(vmW2Brick, 0.34, 0.24, 0.42, 6, side * 7.8, py + 0.21, 72.5);
-    addCyl(vmW2Gold, 0.28, 0.16, 0.68, 5, side * 7.8, py + 0.72, 72.5);
-  }
-  // 255. Cổng Chào Hội Chữ Xuân festival arch spanning South Avenue (0, 74.0)
-  const hcY = getVietnamHeritageHeight(0, 74.0);
-  for (const side of [-1, 1]) {
-    addBox(vmW2Crimson, 0.32, 3.85, 0.32, side * 4.8, hcY + 1.92, 74.0);
-  }
-  addBox(vmW2Crimson, 10.4, 0.52, 0.36, 0, hcY + 3.92, 74.0);
-  addBox(vmW2Gold, 3.6, 0.38, 0.42, 0, hcY + 3.92, 74.0);
-  // 257-258. Red-seal carving desk (West) & rolled giấy dó paper display rack (East)
-  addBox(vmW2Wood, 0.95, 0.72, 0.55, -8.2, getVietnamHeritageHeight(-8.2, 68.5) + 0.36, 68.5);
-  addBox(vmW2Crimson, 0.24, 0.12, 0.24, -8.2, getVietnamHeritageHeight(-8.2, 68.5) + 0.78, 68.5);
-  addBox(vmW2Wood, 0.95, 0.82, 0.55, 8.2, getVietnamHeritageHeight(8.2, 68.5) + 0.41, 68.5);
-  addCyl(vmW2Gold, 0.08, 0.08, 0.75, 5, 8.2, getVietnamHeritageHeight(8.2, 68.5) + 0.90, 68.5, Math.PI * 0.5);
-
-  // 260-262. Hồ Văn commemorative stele, Văn Miếu Môn seated stone guardian lions & flanking brick wing screens
-  addBox(vmW2Stone, 1.05, 0.28, 0.58, 4.5, hvY + 0.50, 77.5);
-  addBox(vmW2Stone, 0.76, 1.38, 0.20, 4.5, hvY + 1.32, 77.5);
-  for (const side of [-1, 1]) {
-    const ly = getVietnamHeritageHeight(side * 3.2, 63.8);
-    addBox(vmW2Stone, 0.62, 0.48, 0.78, side * 3.2, ly + 0.24, 63.8);
-    addBox(vmW2Stone, 0.42, 0.62, 0.54, side * 3.2, ly + 0.78, 63.8);
+    const ly = esplY + 0.12;
+    addBox(vmW2Stone, 0.72, 0.36, 0.88, side * 3.2, ly + 0.18, 63.8);
+    vmW2Stone.push(...createGuardianBeastParts(side * 3.2, ly + 0.36, 63.8, 0, 0.72, 'nghe'));
     addBox(vmW2Brick, 2.8, 1.98, 0.36, side * 12.2, vmmY + 0.99, vmmZ);
-    addBox(vmW2Roof, 3.0, 0.24, 0.58, side * 12.2, vmmY + 2.08, vmmZ);
+    const wingScreenCap = createHueImperialHipRoofGeometry(3.2, 0.76, 2.4, 0.14, 0.36, 0.08, 4, 2, false);
+    wingScreenCap.translate(side * 12.2, vmmY + 1.98, vmmZ);
+    vmW2Roof.push(wingScreenCap);
   }
 
   // 263-270. Side-gate incense tables, 4 Courtyard 1 stone lanterns, Courtyard 2 exhibition boards, benches, Hòn Non Bộ basins, drainage footbridges & bonsai plinths
@@ -2765,58 +2767,15 @@ export function buildVanMieuQuocTuGiamComplex(input: VanMieuBuilderInput): THREE
   const vmW3Bronze: THREE.BufferGeometry[] = [];
   const vmW3Brick: THREE.BufferGeometry[] = [];
 
-  // 501-509. Hồ Văn pavilion, altar, lanterns, benches, calligraphy drying racks, ink/fan booths, Tet planters & South Ave banners
-  const hvpY = hvY + 0.36;
-  for (const dx of [-1.2, 1.2]) {
-    for (const dz of [-1.0, 1.0]) {
-      addCyl(vmW3Crimson, 0.09, 0.11, 2.55, 6, -6.2 + dx, hvpY + 1.15, 77.5 + dz);
-    }
-  }
-  addBox(vmW3Roof, 3.2, 0.32, 2.8, -6.2, hvpY + 2.52, 77.5);
-  addBox(vmW3Roof, 1.8, 0.34, 1.5, -6.2, hvpY + 2.82, 77.5);
-  addBox(vmW3Stone, 1.15, 0.72, 0.62, -6.2, hvpY + 0.36, 77.5);
-  addCyl(vmW3Bronze, 0.16, 0.12, 0.30, 6, -6.2, hvpY + 0.86, 77.5);
-  for (const side of [-1, 1]) {
-    addBox(vmW3Stone, 0.42, 1.05, 0.42, side * 7.8, hvpY + 0.52, 78.2);
-    addBox(vmW3Roof, 0.58, 0.18, 0.58, side * 7.8, hvpY + 1.14, 78.2);
-    addBox(vmW3Stone, 1.65, 0.42, 0.48, side * 3.5, hvpY + 0.21, 76.8);
-    // 505. Calligraphy scroll-drying racks behind Phố Ông Đồ
-    for (const rz of [68.0, 73.0]) {
-      const ry = getVietnamHeritageHeight(side * 12.4, rz);
-      addBox(vmW3Wood, 0.08, 1.85, 0.08, side * 12.4, ry + 0.85, rz - 0.85);
-      addBox(vmW3Wood, 0.08, 1.85, 0.08, side * 12.4, ry + 0.85, rz + 0.85);
-      addBox(vmW3Wood, 0.08, 0.08, 1.85, side * 12.4, ry + 1.72, rz);
-      addBox(vmW3Crimson, 0.04, 0.95, 1.45, side * 12.4, ry + 1.22, rz);
-    }
-    // 506-507. Ink-and-brush booth (West) & folk-art fan booth (East)
-    const mbY = getVietnamHeritageHeight(side * 10.2, 62.8);
-    for (const dx of [-1.0, 1.0]) {
-      for (const dz of [-0.9, 0.9]) {
-        addBox(vmW3Wood, 0.10, 2.35, 0.10, side * 10.2 + dx, mbY + 1.05, 62.8 + dz);
-      }
-    }
-    addBox(vmW3Roof, 2.45, 0.24, 2.25, side * 10.2, mbY + 2.30, 62.8);
-    addBox(vmW3Wood, 1.45, 0.68, 0.65, side * 10.2, mbY + 0.34, 62.8);
-    // 508-509. Tet blossom planters & South Avenue festival banners
-    addCyl(vmW3Brick, 0.32, 0.22, 0.38, 6, side * 6.4, hcY + 0.19, 74.0);
-    addCyl(vmW3Gold, 0.26, 0.16, 0.62, 5, side * 6.4, hcY + 0.68, 74.0);
-    for (const bz of [66.5, 72.5]) {
-      const by = getVietnamHeritageHeight(side * 6.4, bz);
-      addCyl(vmW3Crimson, 0.04, 0.05, 3.8, 5, side * 6.4, by + 1.82, bz);
-      addBox(vmW3Gold, 0.05, 1.25, 0.55, side * 6.4, by + 3.15, bz + 0.32);
-    }
-  }
-
-  // 510-525. Văn Miếu Môn brackets, open doors, pivot curbs, Tứ Trụ lanterns, ticket kiosk, turnstiles, map lectern & Courtyard 1 details
+  // 510-525. Văn Miếu Môn brackets, Tứ Trụ hanging lanterns & Courtyard 1 perimeter details
+  // (Off-center Hồ Văn pavilion, cluttering racks/booths, boxy yellow flags, stray door planks inside Tứ Trụ, and blocky ticket kiosk removed)
   for (const side of [-1, 1]) {
     addBox(vmW3Crimson, 0.28, 0.28, 0.52, side * 2.6, vmmY + 3.45, vmmZ + 1.45);
-    addBox(vmW3Wood, 0.14, 2.65, 1.15, side * 1.45, vmmY + 1.32, vmmZ - 0.65);
-    addBox(vmW3Stone, 0.34, 0.32, 0.42, side * 1.55, vmmY + 0.16, vmmZ + 0.65);
     addBox(vmW3Crimson, 0.48, 0.08, 0.08, side * 4.6, vmmY + 4.15, vmmZ + 0.45);
     addCyl(vmW3Gold, 0.16, 0.16, 0.36, 6, side * 4.6, vmmY + 3.85, vmmZ + 0.68);
-    // 517, 519-522. Courtyard 1 lawn edging, Bình Phong bonsai, drainage curbs, benches & corner stone lanterns
+    // 517, 519-522. Courtyard 1 lawn edging, twin Bình Phong bonsai, drainage curbs, benches & corner stone lanterns
     addBox(vmW3Brick, 0.22, 0.42, 9.2, side * 5.8, bpY + 0.21, 53.5);
-    addCyl(vmW3Stone, 0.42, 0.32, 0.42, 6, side * 2.8, bpY + 0.21, 52.5);
+    addCyl(vmW3Stone, 0.42, 0.32, 0.42, 6, side * 4.4, bpY + 0.21, 55.6);
     addBox(vmW3Stone, 0.26, 0.08, 12.5, side * 4.2, bpY + 0.04, 53.5);
     for (const cz1 of [50.0, 56.0]) {
       const c1y = getVietnamHeritageHeight(side * 12.8, cz1);
@@ -2827,21 +2786,18 @@ export function buildVanMieuQuocTuGiamComplex(input: VanMieuBuilderInput): THREE
     // 525. Bát Tràng rainwater jars tucked at Văn Miếu Môn corners
     addCyl(vmW3Brick, 0.24, 0.28, 0.54, 6, side * 6.2, vmmY + 0.27, vmmZ - 1.6);
   }
-  const tkVmY = getVietnamHeritageHeight(-16.2, 62.5);
-  addBox(vmW3Brick, 3.2, 2.45, 2.6, -16.2, tkVmY + 1.22, 62.5);
-  addBox(vmW3Roof, 3.8, 0.36, 3.2, -16.2, tkVmY + 2.60, 62.5);
-  for (let t = 0; t < 3; t++) {
-    addCyl(vmW3Bronze, 0.08, 0.10, 0.92, 5, -14.6 + t * 1.1, tkVmY + 0.46, 60.5);
-  }
   addBox(vmW3Wood, 1.35, 0.95, 0.58, 6.8, getVietnamHeritageHeight(6.8, 59.5) + 0.48, 59.5);
-  addBox(vmW3Stone, 3.65, 0.18, 1.12, 0, bpY + 0.36, 52.5);
+  for (const side of [-1, 1]) {
+    addBox(vmW3Stone, 2.6, 0.14, 0.85, side * 5.8, getVietnamHeritageHeight(side * 5.8, 55.6) + 0.34, 55.6);
+  }
   addBox(vmW3Wood, 1.45, 1.65, 0.95, 13.8, getVietnamHeritageHeight(13.8, 58.2) + 0.82, 58.2);
   addBox(vmW3Stone, 0.92, 1.45, 0.24, 9.2, getVietnamHeritageHeight(9.2, 54.5) + 0.72, 54.5);
 
   // 526-550. Đại Trung Môn, Khuê Văn Các (at z = 0!) & Courtyard 2 details (đấu củng, wooden shutters, ladder, poetry desk, lanterns, vitrines, chess/poetry tables)
   for (const px of [-4.6, -1.8, 1.8, 4.6]) {
+    const dtmColTop = Math.abs(px) < 2.5 ? dtmExpY + 4.92 : dtmExpY + 3.62;
     for (const pz of [-2.1, 2.1]) {
-      addBox(vmW3Crimson, 0.28, 0.24, 0.48, px, dtmExpY + 3.62, dtmExpZ + pz);
+      addBox(vmW3Crimson, 0.28, 0.24, 0.48, px, dtmColTop, dtmExpZ + pz);
       addCyl(vmW3Stone, 0.22, 0.26, 0.20, 6, px, dtmExpY + 0.44, dtmExpZ + pz);
     }
   }
@@ -3006,101 +2962,103 @@ export function buildVanMieuQuocTuGiamComplex(input: VanMieuBuilderInput): THREE
   const vmW4Bronze: THREE.BufferGeometry[] = [];
   const vmW4Brick: THREE.BufferGeometry[] = [];
 
-  // 901-909, 915, 918-920, 922, 929-934. Phương Đình Hồ Văn (0, 84.5), bridge, altar, cranes, lanterns, balustrade, benches, stele, chess, inkslab monument & flags
+  // 901-935. Unified Symmetric Hồ Văn Reflecting Lake, Kim Châu Islet & 2-Tier Curved-Roof Phương Đình (0, 84.5)
   const pdZ = 84.5;
-  const pdY = getVietnamHeritageHeight(0, pdZ);
-  addBox(vmW4Stone, 15.0, 0.42, 8.2, 0, pdY + 0.21, pdZ);
-  addBox(vmW4Stone, 3.6, 0.34, 3.8, 0, pdY + 0.28, 80.6);
-  addBox(vmW4Stone, 4.2, 0.24, 1.35, 0, pdY + 0.12, 88.6);
-  for (const dx of [-1.45, 1.45]) {
-    for (const dz of [-1.45, 1.45]) {
-      addCyl(vmW4Crimson, 0.11, 0.13, 2.85, 6, dx, pdY + 1.72, pdZ + dz);
-    }
-  }
-  addBox(vmW4Roof, 4.4, 0.36, 4.4, 0, pdY + 3.22, pdZ);
-  addBox(vmW4Roof, 2.4, 0.42, 2.4, 0, pdY + 3.62, pdZ);
-  addBox(vmW4Crimson, 1.35, 0.82, 0.68, 0, pdY + 0.82, pdZ - 0.35);
-  addCyl(vmW4Bronze, 0.16, 0.12, 0.28, 6, 0, pdY + 1.36, pdZ - 0.35);
-  addCyl(vmW4Bronze, 0.18, 0.14, 0.38, 6, 0, pdY + 0.62, 79.4);
-  // 915. Monumental stone inkslab & calligraphy brush sculpture (0, 89.6)
-  addBox(vmW4Stone, 1.85, 0.42, 1.25, 0, pdY + 0.21, 89.6);
-  addCyl(vmW4Wood, 0.08, 0.10, 1.45, 6, 0, pdY + 0.62, 89.6, 0, 0, Math.PI * 0.45);
-  // 908-909, 918, 922, 934. Kim Châu stele, chess table, ink-grinding table, exam lectern & Hồ Văn plaque
-  addBox(vmW4Stone, 0.92, 1.45, 0.24, 5.8, pdY + 1.14, pdZ);
-  addBox(vmW4Roof, 1.25, 0.22, 0.65, 5.8, pdY + 1.96, pdZ);
-  addCyl(vmW4Stone, 0.55, 0.34, 0.66, 6, -5.8, pdY + 0.74, pdZ);
-  addCyl(vmW4Stone, 0.22, 0.22, 0.38, 5, -6.7, pdY + 0.60, pdZ);
-  addCyl(vmW4Stone, 0.22, 0.22, 0.38, 5, -4.9, pdY + 0.60, pdZ);
-  addBox(vmW4Wood, 1.25, 0.72, 0.62, -5.5, getVietnamHeritageHeight(-5.5, 76.0) + 0.36, 76.0);
-  addBox(vmW4Wood, 1.15, 0.88, 0.58, 5.5, getVietnamHeritageHeight(5.5, 76.0) + 0.44, 76.0);
-  addBox(vmW4Stone, 0.95, 1.25, 0.20, -4.2, hvY + 0.82, 78.2);
+  // Solid submerged granite lake floor (`26.8m × 15.4m`) + North lakeside promenade apron joining South Esplanade seamlessly
+  addBox(vmW4Stone, 26.8, 0.50, 15.4, 0, hvY - 0.08, pdZ);
+  addBox(vmW4Stone, 26.8, 0.44, 2.6, 0, hvY - 0.06, 77.1);
+  // Calm emerald-jade Hồ Văn water plane seated cleanly inside raised granite basin
+  const hoVanWaterMat = new THREE.MeshStandardMaterial({
+    color: '#1b5a52',
+    roughness: 0.14,
+    metalness: 0.24
+  });
+  extraMaterials.push(hoVanWaterMat);
+  const hoVanWaterGeo = new THREE.PlaneGeometry(25.2, 13.8);
+  hoVanWaterGeo.rotateX(-Math.PI * 0.5);
+  const hoVanWaterMesh = new THREE.Mesh(hoVanWaterGeo, hoVanWaterMat);
+  hoVanWaterMesh.position.set(0, hvY + 0.24, pdZ);
+  hoVanWaterMesh.name = 'HoVanReflectingWater';
+  hoVanWaterMesh.receiveShadow = true;
+  group.add(hoVanWaterMesh);
+
+  // Raised granite perimeter embankment walls enclosing all 4 sides of Hồ Văn (top at hvY + 0.48)
+  addBox(vmW4Stone, 26.8, 0.62, 0.68, 0, hvY + 0.17, 91.8);
+  addBox(vmW4Stone, 11.4, 0.62, 0.68, -7.7, hvY + 0.17, 77.2);
+  addBox(vmW4Stone, 11.4, 0.62, 0.68, 7.7, hvY + 0.17, 77.2);
+  // North lakeside Chu Văn stone balustrades framing bridge entrance + 4 sculpted corner stone lanterns
+  vmW4Stone.push(
+    ...createPiercedBalustradeParts(-12.6, 77.2, -2.1, 77.2, hvY + 0.48, 0.72, 'chu_van'),
+    ...createPiercedBalustradeParts(2.1, 77.2, 12.6, 77.2, hvY + 0.48, 0.72, 'chu_van')
+  );
   for (const side of [-1, 1]) {
-    addCyl(vmW4Bronze, 0.04, 0.08, 0.78, 5, side * 0.85, pdY + 0.82, pdZ - 0.35);
-    addBox(vmW4Stone, 0.22, 0.65, 8.0, side * 7.4, pdY + 0.72, pdZ);
-    addBox(vmW4Stone, 0.22, 0.58, 3.6, side * 1.75, pdY + 0.65, 80.6);
-    addBox(vmW4Wood, 0.08, 1.75, 0.95, side * 2.8, hvY + 0.88, 79.2);
-    addBox(vmW4Brick, 2.0, 0.36, 1.15, side * 5.2, hvY + 0.52, 79.5);
-    addCyl(vmW4Brick, 0.24, 0.28, 0.52, 6, side * 2.1, pdY + 0.62, 82.2);
-    addCyl(vmW4Crimson, 0.04, 0.05, 3.8, 5, side * 7.2, pdY + 2.25, 88.0);
-    addBox(vmW4Gold, 0.05, 1.25, 0.55, side * 7.2, pdY + 3.45, 88.35);
-    for (const lz of [82.0, 87.0]) {
-      addBox(vmW4Stone, 0.42, 1.05, 0.42, side * 4.2, pdY + 0.92, lz);
-      addBox(vmW4Roof, 0.56, 0.16, 0.56, side * 4.2, pdY + 1.52, lz);
-      addBox(vmW4Stone, 0.48, 0.42, 1.65, side * 6.2, pdY + 0.62, lz);
-    }
-    // 910-914, 916-917, 921, 923-928, 933, 935. Outer artisan booths (±14.8, 67.5/72.5), walls, side arches, lamps, bollards & benches
-    for (const az of [67.5, 72.5]) {
-      const ay = getVietnamHeritageHeight(side * 14.8, az);
-      for (const dx of [-1.05, 1.05]) {
-        for (const dz of [-1.05, 1.05]) {
-          addBox(vmW4Wood, 0.10, 2.35, 0.10, side * 14.8 + dx, ay + 1.05, az + dz);
-        }
-      }
-      addBox(vmW4Roof, 2.55, 0.24, 2.55, side * 14.8, ay + 2.30, az);
-      addBox(vmW4Wood, 1.35, 0.68, 0.62, side * 14.8, ay + 0.34, az);
-      addCyl(vmW4Crimson, 0.12, 0.12, 0.26, 6, side * 14.8 - side * 1.05, ay + 2.02, az);
-    }
-    addBox(vmW4Brick, 0.36, 1.55, 12.0, side * 17.2, getVietnamHeritageHeight(side * 17.2, 70.0) + 0.78, 70.0);
-    addBox(vmW4Roof, 0.56, 0.22, 12.2, side * 17.2, getVietnamHeritageHeight(side * 17.2, 70.0) + 1.66, 70.0);
-    const saY = getVietnamHeritageHeight(side * 17.2, 64.0);
-    addBox(vmW4Brick, 0.48, 2.65, 0.48, side * 17.2, saY + 1.25, 63.0);
-    addBox(vmW4Brick, 0.48, 2.65, 0.48, side * 17.2, saY + 1.25, 65.0);
-    addBox(vmW4Roof, 0.95, 0.32, 2.8, side * 17.2, saY + 2.72, 64.0);
-    addBox(vmW4Wood, 1.05, 0.62, 0.65, side * 13.2, getVietnamHeritageHeight(side * 13.2, 75.5) + 0.31, 75.5);
-    addBox(vmW4Stone, 0.26, 0.08, 12.0, side * 5.8, getVietnamHeritageHeight(side * 5.8, 70.5) + 0.04, 70.5);
-    addBox(vmW4Stone, 0.48, 0.42, 1.65, side * 12.8, getVietnamHeritageHeight(side * 12.8, 68.5) + 0.21, 68.5);
-    for (const bz of [65.5, 70.5, 75.5]) {
-      addCyl(vmW4Stone, 0.14, 0.18, 0.72, 5, side * 13.5, getVietnamHeritageHeight(side * 13.5, bz) + 0.36, bz);
-    }
-    for (const uz of [66.5, 74.5]) {
-      const uy = getVietnamHeritageHeight(side * 9.0, uz);
-      addCyl(vmW4Bronze, 0.05, 0.09, 2.95, 5, side * 9.0, uy + 1.48, uz);
-      addCyl(vmW4Brick, 0.30, 0.22, 0.38, 6, side * 12.8, uy + 0.19, uz);
-      addCyl(vmW4Gold, 0.24, 0.16, 0.56, 5, side * 12.8, uy + 0.62, uz);
-    }
+    addBox(vmW4Stone, 0.68, 0.62, 15.2, side * 13.0, hvY + 0.17, pdZ);
+    vmW4Stone.push(
+      ...createAncientStoneLanternParts(side * 12.6, hvY + 0.48, 77.5, 0.85),
+      ...createAncientStoneLanternParts(side * 12.6, hvY + 0.48, 91.5, 0.85)
+    );
   }
 
-  // 936-968. Courtyards 1–3 Outer Cloister Gardens (±28.5, 48.0), Six Arts plinths, literary stelae, Nhà Bia troughs & inner courtyard refinements
+  // Kim Châu Islet (8.8m × 8.8m granite & Bát Tràng island centered at (0, 84.5)) + Stone Footbridge (z = 77.2..80.6)
+  addBox(vmW4Stone, 8.8, 0.62, 8.8, 0, hvY + 0.25, pdZ);
+  addBox(batTrangParts, 8.0, 0.06, 8.0, 0, hvY + 0.58, pdZ);
+  addBox(vmW4Stone, 3.6, 0.42, 3.8, 0, hvY + 0.36, 78.9);
   for (const side of [-1, 1]) {
-    const ogX = side * 28.5;
-    const ogY = getVietnamHeritageHeight(ogX, 48.0);
-    addBox(vmW4Stone, 4.2, 0.36, 4.2, ogX, ogY + 0.18, 48.0);
-    for (const dx of [-1.6, 1.6]) {
-      for (const dz of [-1.6, 1.6]) {
-        addCyl(vmW4Crimson, 0.10, 0.12, 2.75, 6, ogX + dx, ogY + 1.58, 48.0 + dz);
+    addBox(vmW4Stone, 0.24, 0.56, 3.8, side * 1.72, hvY + 0.72, 78.9);
+    addBox(vmW4Stone, 0.22, 0.20, 8.8, side * 4.28, hvY + 0.66, pdZ);
+  }
+  addBox(vmW4Stone, 8.8, 0.20, 0.22, 0, hvY + 0.66, pdZ + 4.28);
+
+  // Hero 2-Tier Curved-Roof Phương Đình Hồ Văn centered symmetrically on Kim Châu Islet (0, 84.5)
+  for (const dx of [-2.0, 2.0]) {
+    for (const dz of [-2.0, 2.0]) {
+      addBox(vmW4Stone, 0.54, 0.18, 0.54, dx, hvY + 0.65, pdZ + dz);
+      addCyl(vmW4Crimson, 0.14, 0.16, 3.2, 8, dx, hvY + 2.28, pdZ + dz);
+    }
+  }
+  for (const dz of [-2.0, 2.0]) {
+    addBox(vmW4Crimson, 4.3, 0.28, 0.24, 0, hvY + 3.65, pdZ + dz);
+    addBox(vmW4Gold, 4.1, 0.07, 0.28, 0, hvY + 3.52, pdZ + dz);
+  }
+  for (const dx of [-2.0, 2.0]) {
+    addBox(vmW4Crimson, 0.24, 0.28, 4.3, dx, hvY + 3.65, pdZ);
+  }
+  const pdRoof1 = createHueImperialHipRoofGeometry(6.2, 6.2, 3.4, 3.4, 1.15, 0.26, 7, 5, false);
+  pdRoof1.translate(0, hvY + 3.72, pdZ);
+  kvcRoofParts.push(pdRoof1);
+  addBox(wellPlasterParts, 3.1, 0.45, 3.1, 0, hvY + 4.90, pdZ);
+  const pdRoof2 = createHueImperialHipRoofGeometry(3.9, 3.9, 0.35, 0.35, 1.05, 0.22, 6, 4, false);
+  pdRoof2.translate(0, hvY + 5.10, pdZ);
+  kvcRoofParts.push(pdRoof2);
+  wellPlasterParts.push(...createLotusFinialParts(0, hvY + 6.20, pdZ, 0.72));
+
+  // Dignified central offering altar & bronze incense cauldron inside Phương Đình
+  addBox(vmW4Stone, 1.35, 0.76, 0.68, 0, hvY + 0.96, pdZ - 0.35);
+  addCyl(vmW4Bronze, 0.18, 0.14, 0.32, 6, 0, hvY + 1.48, pdZ - 0.35);
+
+  // 936-968. Courtyards 1–3 Outer Cloister Gardens (West-only `-28.5, 48.0` to keep East Hồ Hoàn Kiếm clear!), Six Arts plinths, literary stelae, Nhà Bia troughs & inner courtyard refinements
+  for (const side of [-1, 1]) {
+    if (side < 0) {
+      const ogX = side * 28.5;
+      const ogY = getVietnamHeritageHeight(ogX, 48.0);
+      addBox(vmW4Stone, 4.2, 0.36, 4.2, ogX, ogY + 0.18, 48.0);
+      for (const dx of [-1.6, 1.6]) {
+        for (const dz of [-1.6, 1.6]) {
+          addCyl(vmW4Crimson, 0.10, 0.12, 2.75, 6, ogX + dx, ogY + 1.58, 48.0 + dz);
+        }
       }
+      addBox(vmW4Roof, 4.9, 0.34, 4.9, ogX, ogY + 3.06, 48.0);
+      addCyl(vmW4Stone, 0.55, 0.34, 0.65, 6, ogX, ogY + 0.68, 48.0);
+      // 939, 952-954, 958-960. Outer poetry stelae, brick screens, stepping slabs, garden tables & lanterns
+      for (const pz of [42.0, 54.0]) {
+        const py = getVietnamHeritageHeight(ogX, pz);
+        addBox(vmW4Stone, 0.85, 1.38, 0.22, ogX, py + 0.69, pz);
+        addBox(vmW4Stone, 0.42, 0.98, 0.42, side * 27.5, py + 0.49, pz + (pz < 48 ? 2.0 : -2.0));
+      }
+      addBox(vmW4Brick, 2.6, 1.55, 0.32, ogX, ogY + 0.78, 52.5);
+      addBox(vmW4Stone, 1.85, 0.18, 1.15, side * 25.2, ogY + 0.10, 48.0);
+      addCyl(vmW4Stone, 0.52, 0.32, 0.62, 6, ogX, getVietnamHeritageHeight(ogX, 38.0) + 0.31, 38.0);
     }
-    addBox(vmW4Roof, 4.9, 0.34, 4.9, ogX, ogY + 3.06, 48.0);
-    addCyl(vmW4Stone, 0.55, 0.34, 0.65, 6, ogX, ogY + 0.68, 48.0);
-    // 939, 952-954, 958-960. Outer poetry stelae, brick screens, stepping slabs, garden tables & lanterns
-    for (const pz of [42.0, 54.0]) {
-      const py = getVietnamHeritageHeight(ogX, pz);
-      addBox(vmW4Stone, 0.85, 1.38, 0.22, ogX, py + 0.69, pz);
-      addBox(vmW4Stone, 0.42, 0.98, 0.42, side * 27.5, py + 0.49, pz + (pz < 48 ? 2.0 : -2.0));
-    }
-    addBox(vmW4Brick, 2.6, 1.55, 0.32, ogX, ogY + 0.78, 52.5);
-    addBox(vmW4Stone, 1.85, 0.18, 1.15, side * 25.2, ogY + 0.10, 48.0);
-    addCyl(vmW4Stone, 0.52, 0.32, 0.62, 6, ogX, getVietnamHeritageHeight(ogX, 38.0) + 0.31, 38.0);
     // 940. Confucian Six Arts (Lục Nghệ) stone display plinths
     for (const sz of [48.5, 52.0, 55.5]) {
       addBox(vmW4Stone, 0.72, 0.95, 0.72, side * 18.5, getVietnamHeritageHeight(side * 18.5, sz) + 0.48, sz);
@@ -3257,57 +3215,59 @@ export function buildVanMieuQuocTuGiamComplex(input: VanMieuBuilderInput): THREE
     }
   }
 
-  // 1331-1365. Courtyards 1–3 Outer Scholar Gardens (±28.5, z = -22..44), Tea Pavilions, Moon Gates, Stelae & Inner Accents
+  // 1331-1365. Courtyards 1–3 Outer Scholar Gardens (West-only `-28.5, z = -22..44` to keep East Hồ Hoàn Kiếm clear!), Tea Pavilions, Moon Gates, Stelae & Inner Accents
   for (const side of [-1, 1]) {
-    const ox = side * 28.5;
-    const tpY = getVietnamHeritageHeight(ox, 24.0);
-    addBox(vmW5Stone, 4.2, 0.38, 4.2, ox, tpY + 0.19, 24.0);
-    for (const dx of [-1.55, 1.55]) {
-      for (const dz of [-1.55, 1.55]) {
-        addCyl(vmW5Crimson, 0.10, 0.12, 2.75, 6, ox + dx, tpY + 1.58, 24.0 + dz);
+    if (side < 0) {
+      const ox = side * 28.5;
+      const tpY = getVietnamHeritageHeight(ox, 24.0);
+      addBox(vmW5Stone, 4.2, 0.38, 4.2, ox, tpY + 0.19, 24.0);
+      for (const dx of [-1.55, 1.55]) {
+        for (const dz of [-1.55, 1.55]) {
+          addCyl(vmW5Crimson, 0.10, 0.12, 2.75, 6, ox + dx, tpY + 1.58, 24.0 + dz);
+        }
+      }
+      addBox(vmW5Roof, 4.8, 0.34, 4.8, ox, tpY + 3.04, 24.0);
+      addCyl(vmW5Stone, 0.54, 0.34, 0.64, 6, ox, tpY + 0.68, 24.0);
+      addCyl(vmW5Crimson, 0.14, 0.14, 0.28, 6, ox, tpY + 2.70, 24.0);
+      // 1335-1338, 1341-1343, 1346-1350, 1353, 1355-1365. Moon gates, rockeries, chess, lotus basins, woodblock kiosks, screens, pergola & accents
+      const mgY = getVietnamHeritageHeight(ox, 36.0);
+      addBox(vmW5Brick, 0.42, 2.65, 0.48, ox - 1.25, mgY + 1.32, 36.0);
+      addBox(vmW5Brick, 0.42, 2.65, 0.48, ox + 1.25, mgY + 1.32, 36.0);
+      addBox(vmW5Roof, 3.4, 0.32, 0.95, ox, mgY + 2.78, 36.0);
+      addBox(vmW5Stone, 2.2, 0.45, 2.2, ox, getVietnamHeritageHeight(ox, 16.0) + 0.22, 16.0);
+      addBox(vmW5Stone, 0.95, 1.15, 0.85, ox, getVietnamHeritageHeight(ox, 16.0) + 0.95, 16.0);
+      addCyl(vmW5Stone, 0.54, 0.34, 0.64, 6, ox, getVietnamHeritageHeight(ox, 31.5) + 0.32, 31.5);
+      addCyl(vmW5Stone, 0.72, 0.58, 0.55, 6, ox, getVietnamHeritageHeight(ox, 10.0) + 0.28, 10.0);
+      const wkY = getVietnamHeritageHeight(ox, -18.0);
+      addBox(vmW5Wood, 1.85, 1.85, 0.95, ox, wkY + 0.92, -18.0);
+      addBox(vmW5Roof, 2.35, 0.26, 1.45, ox, wkY + 1.96, -18.0);
+      addBox(vmW5Brick, 2.6, 1.55, 0.32, ox, getVietnamHeritageHeight(ox, -22.5) + 0.78, -22.5);
+      addBox(vmW5Stone, 1.85, 0.18, 1.15, side * 25.5, tpY + 0.10, 24.0);
+      const pgY = getVietnamHeritageHeight(ox, 42.5);
+      addBox(vmW5Wood, 2.4, 0.16, 3.2, ox, pgY + 2.42, 42.5);
+      addBox(vmW5Wood, 0.12, 2.45, 0.12, ox - 1.0, pgY + 1.18, 41.2);
+      addBox(vmW5Wood, 0.12, 2.45, 0.12, ox + 1.0, pgY + 1.18, 41.2);
+      addBox(vmW5Wood, 0.12, 2.45, 0.12, ox - 1.0, pgY + 1.18, 43.8);
+      addBox(vmW5Wood, 0.12, 2.45, 0.12, ox + 1.0, pgY + 1.18, 43.8);
+      addCyl(vmW5Stone, 0.32, 0.26, 0.64, 6, ox, getVietnamHeritageHeight(ox, -15.0) + 0.32, -15.0);
+      addBox(vmW5Stone, 0.26, 0.08, 28.0, side * 31.2, getVietnamHeritageHeight(side * 31.2, 12.0) + 0.04, 12.0);
+      addBox(vmW5Wood, 0.12, 2.05, 0.12, side * 26.5, getVietnamHeritageHeight(side * 26.5, 44.5) + 1.02, 44.5);
+      for (const pz of [4.0, -4.0, -12.0]) {
+        addBox(vmW5Stone, 0.85, 1.38, 0.22, ox, getVietnamHeritageHeight(ox, pz) + 0.69, pz);
+      }
+      for (const lz of [20.0, 12.0, 0.0, -8.0]) {
+        const ly = getVietnamHeritageHeight(side * 27.0, lz);
+        addBox(vmW5Stone, 0.40, 0.98, 0.40, side * 27.0, ly + 0.49, lz);
+        addBox(vmW5Roof, 0.54, 0.16, 0.54, side * 27.0, ly + 1.06, lz);
+      }
+      for (const bz of [28.0, 14.0, -2.0]) {
+        addBox(vmW5Stone, 0.48, 0.42, 1.65, side * 29.8, getVietnamHeritageHeight(side * 29.8, bz) + 0.21, bz);
       }
     }
-    addBox(vmW5Roof, 4.8, 0.34, 4.8, ox, tpY + 3.04, 24.0);
-    addCyl(vmW5Stone, 0.54, 0.34, 0.64, 6, ox, tpY + 0.68, 24.0);
-    addCyl(vmW5Crimson, 0.14, 0.14, 0.28, 6, ox, tpY + 2.70, 24.0);
-    // 1335-1338, 1341-1343, 1346-1350, 1353, 1355-1365. Moon gates, rockeries, chess, lotus basins, woodblock kiosks, screens, pergola & accents
-    const mgY = getVietnamHeritageHeight(ox, 36.0);
-    addBox(vmW5Brick, 0.42, 2.65, 0.48, ox - 1.25, mgY + 1.32, 36.0);
-    addBox(vmW5Brick, 0.42, 2.65, 0.48, ox + 1.25, mgY + 1.32, 36.0);
-    addBox(vmW5Roof, 3.4, 0.32, 0.95, ox, mgY + 2.78, 36.0);
-    addBox(vmW5Stone, 2.2, 0.45, 2.2, ox, getVietnamHeritageHeight(ox, 16.0) + 0.22, 16.0);
-    addBox(vmW5Stone, 0.95, 1.15, 0.85, ox, getVietnamHeritageHeight(ox, 16.0) + 0.95, 16.0);
-    addCyl(vmW5Stone, 0.54, 0.34, 0.64, 6, ox, getVietnamHeritageHeight(ox, 31.5) + 0.32, 31.5);
-    addCyl(vmW5Stone, 0.72, 0.58, 0.55, 6, ox, getVietnamHeritageHeight(ox, 10.0) + 0.28, 10.0);
-    const wkY = getVietnamHeritageHeight(ox, -18.0);
-    addBox(vmW5Wood, 1.85, 1.85, 0.95, ox, wkY + 0.92, -18.0);
-    addBox(vmW5Roof, 2.35, 0.26, 1.45, ox, wkY + 1.96, -18.0);
-    addBox(vmW5Brick, 2.6, 1.55, 0.32, ox, getVietnamHeritageHeight(ox, -22.5) + 0.78, -22.5);
     addBox(vmW5Stone, 0.82, 1.35, 0.24, side * 16.5, getVietnamHeritageHeight(side * 16.5, 8.5) + 0.68, 8.5);
     addBox(vmW5Wood, 1.15, 0.85, 0.58, side * 16.5, getVietnamHeritageHeight(side * 16.5, -4.0) + 0.42, -4.0);
-    addBox(vmW5Stone, 1.85, 0.18, 1.15, side * 25.5, tpY + 0.10, 24.0);
-    const pgY = getVietnamHeritageHeight(ox, 42.5);
-    addBox(vmW5Wood, 2.4, 0.16, 3.2, ox, pgY + 2.42, 42.5);
-    addBox(vmW5Wood, 0.12, 2.45, 0.12, ox - 1.0, pgY + 1.18, 41.2);
-    addBox(vmW5Wood, 0.12, 2.45, 0.12, ox + 1.0, pgY + 1.18, 41.2);
-    addBox(vmW5Wood, 0.12, 2.45, 0.12, ox - 1.0, pgY + 1.18, 43.8);
-    addBox(vmW5Wood, 0.12, 2.45, 0.12, ox + 1.0, pgY + 1.18, 43.8);
-    addCyl(vmW5Stone, 0.32, 0.26, 0.64, 6, ox, getVietnamHeritageHeight(ox, -15.0) + 0.32, -15.0);
     addBox(vmW5Wood, 0.14, 1.48, 1.65, side * 10.5, getVietnamHeritageHeight(side * 10.5, 50.0) + 0.74, 50.0);
     addBox(vmW5Wood, 0.55, 0.95, 0.95, side * 8.5, getVietnamHeritageHeight(side * 8.5, 54.5) + 0.48, 54.5);
-    addBox(vmW5Stone, 0.26, 0.08, 28.0, side * 31.2, getVietnamHeritageHeight(side * 31.2, 12.0) + 0.04, 12.0);
-    addBox(vmW5Wood, 0.12, 2.05, 0.12, side * 26.5, getVietnamHeritageHeight(side * 26.5, 44.5) + 1.02, 44.5);
-    for (const pz of [4.0, -4.0, -12.0]) {
-      addBox(vmW5Stone, 0.85, 1.38, 0.22, ox, getVietnamHeritageHeight(ox, pz) + 0.69, pz);
-    }
-    for (const lz of [20.0, 12.0, 0.0, -8.0]) {
-      const ly = getVietnamHeritageHeight(side * 27.0, lz);
-      addBox(vmW5Stone, 0.40, 0.98, 0.40, side * 27.0, ly + 0.49, lz);
-      addBox(vmW5Roof, 0.54, 0.16, 0.54, side * 27.0, ly + 1.06, lz);
-    }
-    for (const bz of [28.0, 14.0, -2.0]) {
-      addBox(vmW5Stone, 0.48, 0.42, 1.65, side * 29.8, getVietnamHeritageHeight(side * 29.8, bz) + 0.21, bz);
-    }
     for (const tz of [6.5, -14.5]) {
       const ty = getVietnamHeritageHeight(side * 12.8, tz);
       addBox(vmW5Stone, 0.38, 0.92, 0.38, side * 12.8, ty + 0.46, tz);
@@ -3316,65 +3276,35 @@ export function buildVanMieuQuocTuGiamComplex(input: VanMieuBuilderInput): THREE
     for (const kz of [6.5, 16.5]) {
       addCyl(vmW5Brick, 0.28, 0.22, 0.40, 6, side * 5.2, getVietnamHeritageHeight(side * 5.2, kz) + 0.20, kz);
     }
-    for (const bz of [36.0, 24.0, 12.0, 0.0]) {
-      addCyl(vmW5Stone, 0.14, 0.18, 0.68, 5, side * 31.5, getVietnamHeritageHeight(side * 31.5, bz) + 0.34, bz);
-    }
-    for (const jz of [34.5, 37.5]) {
-      addCyl(vmW5Brick, 0.24, 0.28, 0.52, 6, side * 27.2, getVietnamHeritageHeight(side * 27.2, jz) + 0.26, jz);
-    }
-    for (const rz of [20.5, 27.5]) {
-      addBox(vmW5Brick, 2.0, 0.34, 1.15, ox, getVietnamHeritageHeight(ox, rz) + 0.17, rz);
-    }
-    for (const fz of [30.0, 6.0]) {
-      const fy = getVietnamHeritageHeight(side * 30.5, fz);
-      addCyl(vmW5Crimson, 0.04, 0.05, 3.6, 5, side * 30.5, fy + 1.75, fz);
-      addBox(vmW5Gold, 0.05, 1.15, 0.50, side * 30.5, fy + 2.95, fz + 0.30);
+    if (side < 0) {
+      const ox = side * 28.5;
+      for (const bz of [36.0, 24.0, 12.0, 0.0]) {
+        addCyl(vmW5Stone, 0.14, 0.18, 0.68, 5, side * 31.5, getVietnamHeritageHeight(side * 31.5, bz) + 0.34, bz);
+      }
+      for (const jz of [34.5, 37.5]) {
+        addCyl(vmW5Brick, 0.24, 0.28, 0.52, 6, side * 27.2, getVietnamHeritageHeight(side * 27.2, jz) + 0.26, jz);
+      }
+      for (const rz of [20.5, 27.5]) {
+        addBox(vmW5Brick, 2.0, 0.34, 1.15, ox, getVietnamHeritageHeight(ox, rz) + 0.17, rz);
+      }
+      for (const fz of [30.0, 6.0]) {
+        const fy = getVietnamHeritageHeight(side * 30.5, fz);
+        addCyl(vmW5Crimson, 0.04, 0.05, 3.6, 5, side * 30.5, fy + 1.75, fz);
+        addBox(vmW5Gold, 0.05, 1.15, 0.50, side * 30.5, fy + 2.95, fz + 0.30);
+      }
     }
     for (const cz2 of [20.0, 30.0]) {
       addCyl(vmW5Bronze, 0.05, 0.08, 2.65, 5, side * 4.8, getVietnamHeritageHeight(side * 4.8, cz2) + 1.32, cz2);
     }
   }
 
-  // 1366-1385. Hồ Văn Southern Heritage Promenade & Calligraphy Square (z = 77..92.8)
-  const spY = getVietnamHeritageHeight(0, 91.5);
-  addBox(vmW5Stone, 28.0, 0.65, 0.26, 0, spY + 0.32, 91.5);
-  addBox(vmW5Stone, 0.92, 1.45, 0.22, 9.5, getVietnamHeritageHeight(9.5, 89.5) + 0.72, 89.5);
-  addBox(vmW5Wood, 1.35, 1.55, 0.62, -9.5, getVietnamHeritageHeight(-9.5, 89.5) + 0.78, 89.5);
-  addBox(vmW5Wood, 0.95, 1.25, 0.42, -12.8, getVietnamHeritageHeight(-12.8, 82.5) + 0.62, 82.5);
-  addBox(vmW5Wood, 0.12, 2.05, 0.12, -15.5, getVietnamHeritageHeight(-15.5, 90.5) + 1.02, 90.5);
+  // 1366-1385. Hồ Văn Southern Perimeter Bollards & Symmetric North Lakeside Stone Benches
   for (let i = 0; i < 6; i++) {
-    const bx = -15.0 + i * 6.0;
-    addCyl(vmW5Stone, 0.14, 0.18, 0.68, 5, bx, getVietnamHeritageHeight(bx, 92.8) + 0.34, 92.8);
+    const bx = -12.0 + i * 4.8;
+    addCyl(vmW5Stone, 0.14, 0.18, 0.68, 5, bx, hvY + 0.34, 92.6);
   }
   for (const side of [-1, 1]) {
-    const cpY = getVietnamHeritageHeight(side * 14.8, 82.5);
-    for (const dx of [-1.25, 1.25]) {
-      for (const dz of [-1.25, 1.25]) {
-        addBox(vmW5Wood, 0.10, 2.45, 0.10, side * 14.8 + dx, cpY + 1.12, 82.5 + dz);
-      }
-    }
-    addBox(vmW5Roof, 3.0, 0.26, 3.0, side * 14.8, cpY + 2.42, 82.5);
-    addBox(vmW5Wood, 1.45, 0.72, 0.62, side * 14.8, cpY + 0.36, 82.5);
-    // 1369. Spring calligraphy stall (±14.8, 77.5)
-    const stY = getVietnamHeritageHeight(side * 14.8, 77.5);
-    addBox(vmW5Wood, 0.10, 2.20, 0.10, side * 14.8 - 0.9, stY + 1.02, 77.5);
-    addBox(vmW5Wood, 0.10, 2.20, 0.10, side * 14.8 + 0.9, stY + 1.02, 77.5);
-    addBox(vmW5Roof, 2.2, 0.22, 1.8, side * 14.8, stY + 2.18, 77.5);
-    // 1370, 1372-1374, 1376-1377, 1379, 1381-1382, 1384. Bridges, inkslab pedestals, lanterns, benches, planters, lamps, tea tables, flags & jars
-    addBox(vmW5Stone, 1.65, 0.24, 3.2, side * 10.5, getVietnamHeritageHeight(side * 10.5, 86.5) + 0.16, 86.5);
-    addBox(vmW5Stone, 0.85, 0.92, 0.65, side * 6.5, getVietnamHeritageHeight(side * 6.5, 90.2) + 0.46, 90.2);
-    addCyl(vmW5Crimson, 0.05, 0.07, 2.65, 5, side * 11.5, getVietnamHeritageHeight(side * 11.5, 89.5) + 1.28, 89.5);
-    addCyl(vmW5Crimson, 0.05, 0.07, 2.65, 5, side * 4.5, getVietnamHeritageHeight(side * 4.5, 90.8) + 1.28, 90.8);
-    addBox(vmW5Stone, 1.65, 0.42, 0.48, side * 8.5, getVietnamHeritageHeight(side * 8.5, 90.8) + 0.21, 90.8);
-    addBox(vmW5Stone, 0.48, 0.42, 1.65, side * 13.5, getVietnamHeritageHeight(side * 13.5, 88.5) + 0.21, 88.5);
-    addBox(vmW5Brick, 2.0, 0.34, 1.15, side * 3.5, getVietnamHeritageHeight(side * 3.5, 89.5) + 0.17, 89.5);
-    addCyl(vmW5Bronze, 0.05, 0.08, 2.85, 5, side * 12.5, getVietnamHeritageHeight(side * 12.5, 80.0) + 1.42, 80.0);
-    addCyl(vmW5Bronze, 0.05, 0.08, 2.85, 5, side * 12.5, getVietnamHeritageHeight(side * 12.5, 85.0) + 1.42, 85.0);
-    addCyl(vmW5Stone, 0.52, 0.32, 0.62, 6, side * 13.2, getVietnamHeritageHeight(side * 13.2, 85.5) + 0.31, 85.5);
-    addCyl(vmW5Crimson, 0.04, 0.05, 3.6, 5, side * 16.5, getVietnamHeritageHeight(side * 16.5, 80.0) + 1.75, 80.0);
-    addCyl(vmW5Crimson, 0.04, 0.05, 3.6, 5, side * 16.5, getVietnamHeritageHeight(side * 16.5, 86.0) + 1.75, 86.0);
-    addCyl(vmW5Brick, 0.24, 0.28, 0.52, 6, side * 2.2, getVietnamHeritageHeight(side * 2.2, 89.6) + 0.26, 89.6);
-    addBox(vmW5Stone, 0.42, 1.02, 0.42, side * 10.5, getVietnamHeritageHeight(side * 10.5, 89.0) + 0.51, 89.0);
+    addBox(vmW5Stone, 1.65, 0.42, 0.48, side * 7.2, hvY + 0.36, 76.2);
   }
 
   // 1386-1400. North Imperial Academy Outer Scholar Cloister (±24.5, -60.0)
@@ -3409,1429 +3339,6 @@ export function buildVanMieuQuocTuGiamComplex(input: VanMieuBuilderInput): THREE
   addBox(vmW5Stone, 1.45, 0.85, 0.95, 24.5, getVietnamHeritageHeight(24.5, -60.0) + 0.82, -60.0);
   addCyl(vmW5Stone, 0.52, 0.32, 0.62, 6, -24.5, getVietnamHeritageHeight(-24.5, -51.5) + 0.31, -51.5);
   addCyl(vmW5Bronze, 0.20, 0.15, 0.38, 6, 21.2, getVietnamHeritageHeight(21.2, -57.5) + 0.19, -57.5);
-
-  // =================================================================================================
-  // WAVE 6 REAL-PHOTO VISUAL QC UPGRADE (Items 1701..1800 — castShadow = false, 0 new materials)
-  // =================================================================================================
-  const vmW6Stone: THREE.BufferGeometry[] = [];
-  const vmW6Crimson: THREE.BufferGeometry[] = [];
-  const vmW6Wood: THREE.BufferGeometry[] = [];
-  const vmW6Roof: THREE.BufferGeometry[] = [];
-  const vmW6Brick: THREE.BufferGeometry[] = [];
-  const vmW6Bronze: THREE.BufferGeometry[] = [];
-  const vmW6Gold: THREE.BufferGeometry[] = [];
-
-  // 1701-1730. Outer Brick Perimeter Gates (±34.5, 24.0 & -12.0) & Scholar Reading Pavilions (±35.5, 6.0)
-  for (const side of [-1, 1]) {
-    const gx = side * 34.5;
-    const px = side * 35.5;
-    const pY = getVietnamHeritageHeight(px, 6.0);
-    // 1701-1706, 1717-1720. South & North Outer Brick Perimeter Gates
-    for (const gz of [24.0, -12.0]) {
-      const gy = getVietnamHeritageHeight(gx, gz);
-      addBox(vmW6Brick, 0.58, 2.75, 0.58, gx, gy + 1.38, gz - 1.35);
-      addBox(vmW6Brick, 0.58, 2.75, 0.58, gx, gy + 1.38, gz + 1.35);
-      addBox(vmW6Stone, 0.90, 0.20, 3.2, gx, gy + 0.10, gz);
-      addBox(vmW6Roof, 1.65, 0.30, 3.8, gx, gy + 2.86, gz);
-      addBox(vmW6Gold, 0.12, 0.42, 1.45, gx - side * 0.32, gy + 2.52, gz);
-      for (const lz of [gz - 2.5, gz + 2.5]) {
-        const ly = getVietnamHeritageHeight(gx, lz);
-        addBox(vmW6Stone, 0.38, 0.96, 0.38, gx, ly + 0.48, lz);
-        addBox(vmW6Roof, 0.52, 0.16, 0.52, gx, ly + 1.04, lz);
-      }
-    }
-    // 1707-1710, 1715-1716, 1723-1727. Scholar Reading Pavilions (±35.5, 6.0)
-    addBox(vmW6Stone, 4.0, 0.36, 4.0, px, pY + 0.18, 6.0);
-    for (const dx of [-1.50, 1.50]) {
-      for (const dz of [-1.50, 1.50]) {
-        addCyl(vmW6Crimson, 0.09, 0.11, 2.70, 4, px + dx, pY + 1.50, 6.0 + dz);
-      }
-    }
-    addBox(vmW6Roof, 4.6, 0.30, 4.6, px, pY + 2.94, 6.0);
-    addBox(vmW6Stone, 1.35, 0.66, 0.72, px, pY + 0.68, 6.0);
-    addCyl(vmW6Crimson, 0.13, 0.13, 0.24, 4, px, pY + 2.66, 6.0);
-    addCyl(vmW6Brick, 0.26, 0.20, 0.56, 4, side * 32.8, getVietnamHeritageHeight(side * 32.8, 6.0) + 0.28, 6.0);
-    addBox(vmW6Stone, 1.05, 0.22, 1.95, side * 33.0, pY + 0.11, 6.0);
-    addBox(vmW6Stone, 0.24, 0.08, 22.0, side * 33.5, pY + 0.04, 6.0);
-    addBox(vmW6Brick, 1.45, 0.34, 1.10, px, getVietnamHeritageHeight(px, 2.5) + 0.17, 2.5);
-    addBox(vmW6Brick, 1.45, 0.34, 1.10, px, getVietnamHeritageHeight(px, 9.5) + 0.17, 9.5);
-    // 1711-1714, 1721-1722, 1728-1730. Perimeter brick walls, benches, bollards & plaques
-    addBox(vmW6Brick, 0.44, 1.95, 9.2, px, getVietnamHeritageHeight(px, 15.0) + 0.98, 15.0);
-    addBox(vmW6Brick, 0.44, 1.95, 9.2, px, getVietnamHeritageHeight(px, -3.0) + 0.98, -3.0);
-    addBox(vmW6Stone, 0.48, 0.42, 1.55, side * 33.2, getVietnamHeritageHeight(side * 33.2, 12.0) + 0.21, 12.0);
-    addBox(vmW6Stone, 0.48, 0.42, 1.55, side * 33.2, getVietnamHeritageHeight(side * 33.2, 0.0) + 0.21, 0.0);
-    addBox(vmW6Stone, 0.85, 1.38, 0.22, side * 33.2, getVietnamHeritageHeight(side * 33.2, 27.5) + 0.69, 27.5);
-    for (const bz of [24.0, 12.0, 0.0, -12.0]) {
-      addCyl(vmW6Stone, 0.13, 0.16, 0.66, 4, side * 37.2, getVietnamHeritageHeight(side * 37.2, bz) + 0.33, bz);
-    }
-
-    // 1731-1760. Woodblock Printing & Calligraphy Artisan Court (±34.5, -20.5..-42.5)
-    for (const wz of [-24.0, -28.0]) {
-      const wy = getVietnamHeritageHeight(gx, wz);
-      addBox(vmW6Wood, 1.55, 0.78, 0.85, gx, wy + 0.39, wz);
-      addBox(vmW6Stone, 0.38, 0.12, 0.28, gx, wy + 0.84, wz);
-    }
-    const drY = getVietnamHeritageHeight(side * 36.5, -26.0);
-    addBox(vmW6Wood, 0.12, 2.05, 0.12, side * 36.5, drY + 0.95, -24.8);
-    addBox(vmW6Wood, 0.12, 2.05, 0.12, side * 36.5, drY + 0.95, -27.2);
-    addBox(vmW6Gold, 0.06, 1.05, 2.15, side * 36.5, drY + 1.45, -26.0);
-    addBox(vmW6Stone, 1.65, 0.62, 1.15, gx, getVietnamHeritageHeight(gx, -32.5) + 0.31, -32.5);
-    const wkY = getVietnamHeritageHeight(gx, -37.5);
-    addBox(vmW6Stone, 3.0, 0.28, 2.8, gx, wkY + 0.14, -37.5);
-    for (const dx of [-1.15, 1.15]) {
-      for (const dz of [-1.05, 1.05]) {
-        addCyl(vmW6Wood, 0.08, 0.09, 2.40, 4, gx + dx, wkY + 1.25, -37.5 + dz);
-      }
-    }
-    addBox(vmW6Roof, 3.5, 0.24, 3.3, gx, wkY + 2.52, -37.5);
-    addBox(vmW6Wood, 0.85, 0.78, 0.52, side * 32.5, getVietnamHeritageHeight(side * 32.5, -24.0) + 0.39, -24.0);
-    addCyl(vmW6Brick, 0.22, 0.26, 0.48, 4, side * 32.5, getVietnamHeritageHeight(side * 32.5, -27.0) + 0.24, -27.0);
-    addCyl(vmW6Brick, 0.22, 0.26, 0.48, 4, side * 32.5, getVietnamHeritageHeight(side * 32.5, -29.0) + 0.24, -29.0);
-    addCyl(vmW6Brick, 0.26, 0.20, 0.56, 4, side * 32.5, getVietnamHeritageHeight(side * 32.5, -32.5) + 0.28, -32.5);
-    addBox(vmW6Brick, 0.36, 1.60, 2.6, gx, getVietnamHeritageHeight(gx, -42.5) + 0.80, -42.5);
-    addBox(vmW6Brick, 1.85, 0.34, 1.15, gx, getVietnamHeritageHeight(gx, -20.5) + 0.17, -20.5);
-    addBox(vmW6Wood, 0.12, 1.25, 0.88, side * 32.5, getVietnamHeritageHeight(side * 32.5, -37.5) + 0.62, -37.5);
-    for (const fz of [-22.0, -34.0]) {
-      const fy = getVietnamHeritageHeight(side * 36.5, fz);
-      addCyl(vmW6Crimson, 0.04, 0.05, 3.5, 4, side * 36.5, fy + 1.68, fz);
-      addBox(vmW6Gold, 0.05, 1.05, 0.46, side * 36.5, fy + 2.90, fz + 0.28);
-    }
-    for (const lz of [-22.0, -30.0, -38.0]) {
-      addCyl(vmW6Bronze, 0.05, 0.08, 2.65, 4, side * 32.2, getVietnamHeritageHeight(side * 32.2, lz) + 1.32, lz);
-    }
-    for (const bz of [-30.5, -40.5]) {
-      addBox(vmW6Stone, 0.48, 0.42, 1.55, side * 36.2, getVietnamHeritageHeight(side * 36.2, bz) + 0.21, bz);
-    }
-    for (const cz2 of [-24.0, -32.0, -40.0]) {
-      addCyl(vmW6Stone, 0.13, 0.16, 0.66, 4, side * 37.5, getVietnamHeritageHeight(side * 37.5, cz2) + 0.33, cz2);
-    }
-
-    // 1761-1780. Hồ Văn Outer East & West Lakeside Promenades (±20.5, 76.5..92.0)
-    const hx = side * 20.5;
-    const hy = getVietnamHeritageHeight(hx, 84.0);
-    addBox(vmW6Stone, 3.6, 0.34, 3.6, hx, hy + 0.17, 84.0);
-    for (const dx of [-1.35, 1.35]) {
-      for (const dz of [-1.35, 1.35]) {
-        addCyl(vmW6Crimson, 0.09, 0.11, 2.55, 4, hx + dx, hy + 1.40, 84.0 + dz);
-      }
-    }
-    addBox(vmW6Roof, 4.2, 0.28, 4.2, hx, hy + 2.76, 84.0);
-    addCyl(vmW6Crimson, 0.13, 0.13, 0.24, 4, hx, hy + 2.48, 84.0);
-    addCyl(vmW6Stone, 0.48, 0.30, 0.60, 4, hx, hy + 0.64, 84.0);
-    addBox(vmW6Stone, 0.26, 0.62, 6.2, side * 18.8, getVietnamHeritageHeight(side * 18.8, 78.5) + 0.31, 78.5);
-    addBox(vmW6Wood, 0.12, 1.35, 0.85, side * 22.0, getVietnamHeritageHeight(side * 22.0, 76.5) + 0.68, 76.5);
-    addBox(vmW6Stone, 0.86, 1.38, 0.22, side * 22.2, getVietnamHeritageHeight(side * 22.2, 91.5) + 0.69, 91.5);
-    for (const bz of [77.5, 90.0]) {
-      addBox(vmW6Stone, 0.48, 0.42, 1.55, hx, getVietnamHeritageHeight(hx, bz) + 0.21, bz);
-    }
-    for (const lz of [80.5, 87.5]) {
-      const ly = getVietnamHeritageHeight(side * 22.2, lz);
-      addCyl(vmW6Crimson, 0.05, 0.07, 2.75, 4, side * 22.2, ly + 1.30, lz);
-      addBox(vmW6Gold, 0.22, 0.26, 0.22, side * 22.2, ly + 2.72, lz);
-    }
-    for (const uz of [81.0, 87.0]) {
-      addCyl(vmW6Brick, 0.24, 0.28, 0.50, 4, hx, getVietnamHeritageHeight(hx, uz) + 0.25, uz);
-    }
-    for (const lz of [88.5, 92.0]) {
-      addCyl(vmW6Bronze, 0.05, 0.08, 2.65, 4, side * 19.2, getVietnamHeritageHeight(side * 19.2, lz) + 1.32, lz);
-    }
-    for (const cz2 of [78.0, 84.0, 90.0]) {
-      addCyl(vmW6Stone, 0.13, 0.16, 0.66, 4, side * 23.2, getVietnamHeritageHeight(side * 23.2, cz2) + 0.33, cz2);
-    }
-
-    // 1795-1798. Far-North Flank Lanterns & Benches (±31.5, -56..-64)
-    for (const lz of [-56.0, -64.0]) {
-      const ly = getVietnamHeritageHeight(side * 31.5, lz);
-      addBox(vmW6Stone, 0.38, 0.96, 0.38, side * 31.5, ly + 0.48, lz);
-      addBox(vmW6Roof, 0.52, 0.16, 0.52, side * 31.5, ly + 1.04, lz);
-    }
-    addBox(vmW6Stone, 0.48, 0.42, 1.55, side * 31.5, getVietnamHeritageHeight(side * 31.5, -60.0) + 0.21, -60.0);
-  }
-
-  // 1781-1794, 1799-1800. North Thái Học Outer Heritage Terrace (0, -68.5)
-  const ng6Y = getVietnamHeritageHeight(0, -68.5);
-  addBox(vmW6Brick, 0.68, 3.05, 0.68, -2.0, ng6Y + 1.52, -68.5);
-  addBox(vmW6Brick, 0.68, 3.05, 0.68, 2.0, ng6Y + 1.52, -68.5);
-  addBox(vmW6Roof, 5.4, 0.34, 1.85, 0, ng6Y + 3.16, -68.5);
-  addBox(vmW6Gold, 1.85, 0.46, 0.14, 0, ng6Y + 2.75, -68.15);
-  addBox(vmW6Stone, 28.0, 0.08, 0.26, 0, ng6Y + 0.04, -70.2);
-  // 1789-1790. Outer North Drum & Bell Stands
-  const dY = getVietnamHeritageHeight(-17.5, -67.5);
-  addBox(vmW6Wood, 1.45, 0.95, 0.85, -17.5, dY + 0.48, -67.5);
-  addCyl(vmW6Crimson, 0.42, 0.42, 0.78, 5, -17.5, dY + 1.25, -67.5);
-  const bY = getVietnamHeritageHeight(17.5, -67.5);
-  addBox(vmW6Wood, 0.14, 2.15, 0.14, 16.8, bY + 1.00, -67.5);
-  addBox(vmW6Wood, 0.14, 2.15, 0.14, 18.2, bY + 1.00, -67.5);
-  addBox(vmW6Wood, 1.75, 0.16, 0.16, 17.5, bY + 2.12, -67.5);
-  addCyl(vmW6Bronze, 0.24, 0.34, 0.62, 5, 17.5, bY + 1.48, -67.5);
-  // 1799-1800. Reading Table & 1076 Milestone
-  addCyl(vmW6Stone, 0.50, 0.32, 0.62, 4, 31.5, getVietnamHeritageHeight(31.5, -52.5) + 0.31, -52.5);
-  addBox(vmW6Stone, 0.95, 1.55, 0.24, -19.5, getVietnamHeritageHeight(-19.5, -66.8) + 0.78, -66.8);
-  addBox(vmW6Gold, 0.65, 0.36, 0.08, -19.5, getVietnamHeritageHeight(-19.5, -66.8) + 1.15, -66.65);
-  for (const side of [-1, 1]) {
-    addCyl(vmW6Bronze, 0.32, 0.24, 0.68, 4, side * 3.8, getVietnamHeritageHeight(side * 3.8, -67.5) + 0.34, -67.5);
-    addBox(vmW6Stone, 0.88, 1.45, 0.22, side * 8.5, getVietnamHeritageHeight(side * 8.5, -67.8) + 0.72, -67.8);
-    addBox(vmW6Brick, 2.0, 0.34, 1.15, side * 14.0, getVietnamHeritageHeight(side * 14.0, -67.2) + 0.17, -67.2);
-    addCyl(vmW6Brick, 0.24, 0.28, 0.50, 4, side * 2.4, getVietnamHeritageHeight(side * 2.4, -67.0) + 0.25, -67.0);
-    for (const lx of [5.5, 11.5]) {
-      const ly = getVietnamHeritageHeight(side * lx, -67.5);
-      addBox(vmW6Stone, 0.38, 0.96, 0.38, side * lx, ly + 0.48, -67.5);
-      addBox(vmW6Roof, 0.52, 0.16, 0.52, side * lx, ly + 1.04, -67.5);
-    }
-    for (const bx of [7.0, 14.0]) {
-      addBox(vmW6Stone, 1.55, 0.42, 0.48, side * bx, getVietnamHeritageHeight(side * bx, -69.5) + 0.21, -69.5);
-    }
-    for (const fx of [11.5, 19.5]) {
-      const fy = getVietnamHeritageHeight(side * fx, -69.5);
-      addCyl(vmW6Crimson, 0.04, 0.05, 3.6, 4, side * fx, fy + 1.72, -69.5);
-      addBox(vmW6Gold, 0.05, 1.05, 0.46, side * fx, fy + 2.95, -69.15);
-    }
-  }
-  for (let i = 0; i < 6; i++) {
-    const bx = -18.0 + i * 7.2;
-    addCyl(vmW6Stone, 0.13, 0.16, 0.66, 4, bx, getVietnamHeritageHeight(bx, -70.8) + 0.33, -70.8);
-  }
-
-  // =================================================================================================
-  // WAVE 7 REAL-PHOTO VISUAL QC UPGRADE (Items 2101..2200 — castShadow = false, 0 new materials)
-  // =================================================================================================
-  const vmW7Stone: THREE.BufferGeometry[] = [];
-  const vmW7Crimson: THREE.BufferGeometry[] = [];
-  const vmW7Wood: THREE.BufferGeometry[] = [];
-  const vmW7Roof: THREE.BufferGeometry[] = [];
-  const vmW7Brick: THREE.BufferGeometry[] = [];
-  const vmW7Bronze: THREE.BufferGeometry[] = [];
-  const vmW7Gold: THREE.BufferGeometry[] = [];
-
-  // 2101-2130. Outer East & West Imperial Exam Galleries (±41.5, 24.0..-12.0)
-  for (const side of [-1, 1]) {
-    const gx7 = side * 41.5;
-    const p7Y = getVietnamHeritageHeight(gx7, 6.0);
-    for (const gz of [24.0, -12.0]) {
-      const gy7 = getVietnamHeritageHeight(gx7, gz);
-      addBox(vmW7Brick, 0.58, 2.75, 0.58, gx7, gy7 + 1.38, gz - 1.35);
-      addBox(vmW7Brick, 0.58, 2.75, 0.58, gx7, gy7 + 1.38, gz + 1.35);
-      addBox(vmW7Stone, 0.90, 0.20, 3.2, gx7, gy7 + 0.10, gz);
-      addBox(vmW7Roof, 1.65, 0.30, 3.8, gx7, gy7 + 2.86, gz);
-      addBox(vmW7Gold, 0.12, 0.42, 1.45, gx7 - side * 0.32, gy7 + 2.52, gz);
-      for (const lz of [gz - 2.5, gz + 2.5]) {
-        const ly7 = getVietnamHeritageHeight(gx7, lz);
-        addBox(vmW7Stone, 0.38, 0.96, 0.38, gx7, ly7 + 0.48, lz);
-        addBox(vmW7Roof, 0.52, 0.16, 0.52, gx7, ly7 + 1.04, lz);
-      }
-    }
-    addBox(vmW7Stone, 4.0, 0.36, 4.0, gx7, p7Y + 0.18, 6.0);
-    for (const dx of [-1.50, 1.50]) {
-      for (const dz of [-1.50, 1.50]) {
-        addCyl(vmW7Crimson, 0.09, 0.11, 2.70, 4, gx7 + dx, p7Y + 1.50, 6.0 + dz);
-      }
-    }
-    addBox(vmW7Roof, 4.6, 0.30, 4.6, gx7, p7Y + 2.94, 6.0);
-    addBox(vmW7Stone, 1.35, 0.66, 0.72, gx7, p7Y + 0.68, 6.0);
-    addCyl(vmW7Crimson, 0.13, 0.13, 0.24, 4, gx7, p7Y + 2.66, 6.0);
-    addCyl(vmW7Brick, 0.26, 0.20, 0.56, 4, side * 38.8, getVietnamHeritageHeight(side * 38.8, 6.0) + 0.28, 6.0);
-    addBox(vmW7Stone, 1.05, 0.22, 1.95, side * 39.0, p7Y + 0.11, 6.0);
-    addBox(vmW7Stone, 0.24, 0.08, 22.0, side * 39.5, p7Y + 0.04, 6.0);
-    addBox(vmW7Brick, 1.45, 0.34, 1.10, gx7, getVietnamHeritageHeight(gx7, 2.5) + 0.17, 2.5);
-    addBox(vmW7Brick, 1.45, 0.34, 1.10, gx7, getVietnamHeritageHeight(gx7, 9.5) + 0.17, 9.5);
-    addBox(vmW7Brick, 0.44, 1.95, 9.2, gx7, getVietnamHeritageHeight(gx7, 15.0) + 0.98, 15.0);
-    addBox(vmW7Brick, 0.44, 1.95, 9.2, gx7, getVietnamHeritageHeight(gx7, -3.0) + 0.98, -3.0);
-    addBox(vmW7Stone, 0.48, 0.42, 1.55, side * 39.2, getVietnamHeritageHeight(side * 39.2, 12.0) + 0.21, 12.0);
-    addBox(vmW7Stone, 0.48, 0.42, 1.55, side * 39.2, getVietnamHeritageHeight(side * 39.2, 0.0) + 0.21, 0.0);
-    addBox(vmW7Stone, 0.85, 1.38, 0.22, side * 39.2, getVietnamHeritageHeight(side * 39.2, 27.5) + 0.69, 27.5);
-    for (const bz of [24.0, 12.0, 0.0, -12.0]) {
-      addCyl(vmW7Stone, 0.13, 0.16, 0.66, 4, side * 44.2, getVietnamHeritageHeight(side * 44.2, bz) + 0.33, bz);
-    }
-
-    // 2131-2160. Outer Calligraphy & Stele-Rubbing Gardens (±41.5, -20.5..-42.5)
-    for (const wz of [-24.0, -28.0]) {
-      const wy7 = getVietnamHeritageHeight(gx7, wz);
-      addBox(vmW7Wood, 1.55, 0.78, 0.85, gx7, wy7 + 0.39, wz);
-      addBox(vmW7Stone, 0.38, 0.12, 0.28, gx7, wy7 + 0.84, wz);
-    }
-    const dr7Y = getVietnamHeritageHeight(side * 43.5, -26.0);
-    addBox(vmW7Wood, 0.12, 2.05, 0.12, side * 43.5, dr7Y + 0.95, -24.8);
-    addBox(vmW7Wood, 0.12, 2.05, 0.12, side * 43.5, dr7Y + 0.95, -27.2);
-    addBox(vmW7Gold, 0.06, 1.05, 2.15, side * 43.5, dr7Y + 1.45, -26.0);
-    addBox(vmW7Stone, 1.65, 0.62, 1.15, gx7, getVietnamHeritageHeight(gx7, -32.5) + 0.31, -32.5);
-    const wk7Y = getVietnamHeritageHeight(gx7, -37.5);
-    addBox(vmW7Stone, 3.0, 0.28, 2.8, gx7, wk7Y + 0.14, -37.5);
-    for (const dx of [-1.15, 1.15]) {
-      for (const dz of [-1.05, 1.05]) {
-        addCyl(vmW7Wood, 0.08, 0.09, 2.40, 4, gx7 + dx, wk7Y + 1.25, -37.5 + dz);
-      }
-    }
-    addBox(vmW7Roof, 3.5, 0.24, 3.3, gx7, wk7Y + 2.52, -37.5);
-    addBox(vmW7Wood, 0.85, 0.78, 0.52, side * 38.5, getVietnamHeritageHeight(side * 38.5, -24.0) + 0.39, -24.0);
-    addCyl(vmW7Brick, 0.22, 0.26, 0.48, 4, side * 38.5, getVietnamHeritageHeight(side * 38.5, -27.0) + 0.24, -27.0);
-    addCyl(vmW7Brick, 0.22, 0.26, 0.48, 4, side * 38.5, getVietnamHeritageHeight(side * 38.5, -29.0) + 0.24, -29.0);
-    addCyl(vmW7Brick, 0.26, 0.20, 0.56, 4, side * 38.5, getVietnamHeritageHeight(side * 38.5, -32.5) + 0.28, -32.5);
-    addBox(vmW7Brick, 0.36, 1.60, 2.6, gx7, getVietnamHeritageHeight(gx7, -42.5) + 0.80, -42.5);
-    addBox(vmW7Brick, 1.85, 0.34, 1.15, gx7, getVietnamHeritageHeight(gx7, -20.5) + 0.17, -20.5);
-    addBox(vmW7Wood, 0.12, 1.25, 0.88, side * 38.5, getVietnamHeritageHeight(side * 38.5, -37.5) + 0.62, -37.5);
-    for (const fz of [-22.0, -34.0]) {
-      const fy7 = getVietnamHeritageHeight(side * 43.5, fz);
-      addCyl(vmW7Crimson, 0.04, 0.05, 3.5, 4, side * 43.5, fy7 + 1.68, fz);
-      addBox(vmW7Gold, 0.05, 1.05, 0.46, side * 43.5, fy7 + 2.90, fz + 0.28);
-    }
-    for (const lz of [-22.0, -30.0, -38.0]) {
-      addCyl(vmW7Bronze, 0.05, 0.08, 2.65, 4, side * 38.2, getVietnamHeritageHeight(side * 38.2, lz) + 1.32, lz);
-    }
-    for (const bz of [-30.5, -40.5]) {
-      addBox(vmW7Stone, 0.48, 0.42, 1.55, side * 42.2, getVietnamHeritageHeight(side * 42.2, bz) + 0.21, bz);
-    }
-    for (const cz2 of [-24.0, -32.0, -40.0]) {
-      addCyl(vmW7Stone, 0.13, 0.16, 0.66, 4, side * 44.5, getVietnamHeritageHeight(side * 44.5, cz2) + 0.33, cz2);
-    }
-
-    // 2161-2180. Hồ Văn Outer Far-East & Far-West Heritage Cloisters (±27.5, 76.5..92.0)
-    const hx7 = side * 27.5;
-    const h7Y = getVietnamHeritageHeight(hx7, 84.0);
-    addBox(vmW7Stone, 3.6, 0.34, 3.6, hx7, h7Y + 0.17, 84.0);
-    for (const dx of [-1.35, 1.35]) {
-      for (const dz of [-1.35, 1.35]) {
-        addCyl(vmW7Crimson, 0.09, 0.11, 2.55, 4, hx7 + dx, h7Y + 1.40, 84.0 + dz);
-      }
-    }
-    addBox(vmW7Roof, 4.2, 0.28, 4.2, hx7, h7Y + 2.76, 84.0);
-    addCyl(vmW7Crimson, 0.13, 0.13, 0.24, 4, hx7, h7Y + 2.48, 84.0);
-    addCyl(vmW7Stone, 0.48, 0.30, 0.60, 4, hx7, h7Y + 0.64, 84.0);
-    addBox(vmW7Stone, 0.26, 0.62, 6.2, side * 25.8, getVietnamHeritageHeight(side * 25.8, 78.5) + 0.31, 78.5);
-    addBox(vmW7Wood, 0.12, 1.35, 0.85, side * 29.0, getVietnamHeritageHeight(side * 29.0, 76.5) + 0.68, 76.5);
-    addBox(vmW7Stone, 0.86, 1.38, 0.22, side * 29.2, getVietnamHeritageHeight(side * 29.2, 91.5) + 0.69, 91.5);
-    for (const bz of [77.5, 90.0]) {
-      addBox(vmW7Stone, 0.48, 0.42, 1.55, hx7, getVietnamHeritageHeight(hx7, bz) + 0.21, bz);
-    }
-    for (const lz of [80.5, 87.5]) {
-      const ly7 = getVietnamHeritageHeight(side * 29.2, lz);
-      addCyl(vmW7Crimson, 0.05, 0.07, 2.75, 4, side * 29.2, ly7 + 1.30, lz);
-      addBox(vmW7Gold, 0.22, 0.26, 0.22, side * 29.2, ly7 + 2.72, lz);
-    }
-    for (const uz of [81.0, 87.0]) {
-      addCyl(vmW7Brick, 0.24, 0.28, 0.50, 4, hx7, getVietnamHeritageHeight(hx7, uz) + 0.25, uz);
-    }
-    for (const lz of [88.5, 92.0]) {
-      addCyl(vmW7Bronze, 0.05, 0.08, 2.65, 4, side * 26.2, getVietnamHeritageHeight(side * 26.2, lz) + 1.32, lz);
-    }
-    for (const cz2 of [78.0, 84.0, 90.0]) {
-      addCyl(vmW7Stone, 0.13, 0.16, 0.66, 4, side * 30.2, getVietnamHeritageHeight(side * 30.2, cz2) + 0.33, cz2);
-    }
-
-    // 2195-2198. Far-North Outer Flank Lanterns & Benches (±38.0, -56..-64)
-    for (const lz of [-56.0, -64.0]) {
-      const ly7 = getVietnamHeritageHeight(side * 38.0, lz);
-      addBox(vmW7Stone, 0.38, 0.96, 0.38, side * 38.0, ly7 + 0.48, lz);
-      addBox(vmW7Roof, 0.52, 0.16, 0.52, side * 38.0, ly7 + 1.04, lz);
-    }
-    addBox(vmW7Stone, 0.48, 0.42, 1.55, side * 38.0, getVietnamHeritageHeight(side * 38.0, -60.0) + 0.21, -60.0);
-  }
-
-  // 2181-2194, 2199-2200. Far-North Quốc Tử Giám Imperial Academy Outer Court (0, -75.5)
-  const ng7Y = getVietnamHeritageHeight(0, -75.5);
-  addBox(vmW7Brick, 0.68, 3.05, 0.68, -2.0, ng7Y + 1.52, -75.5);
-  addBox(vmW7Brick, 0.68, 3.05, 0.68, 2.0, ng7Y + 1.52, -75.5);
-  addBox(vmW7Roof, 5.4, 0.34, 1.85, 0, ng7Y + 3.16, -75.5);
-  addBox(vmW7Gold, 1.85, 0.46, 0.14, 0, ng7Y + 2.75, -75.15);
-  addBox(vmW7Stone, 28.0, 0.08, 0.26, 0, ng7Y + 0.04, -77.2);
-  const d7Y = getVietnamHeritageHeight(-17.5, -74.5);
-  addBox(vmW7Wood, 1.45, 0.95, 0.85, -17.5, d7Y + 0.48, -74.5);
-  addCyl(vmW7Crimson, 0.42, 0.42, 0.78, 5, -17.5, d7Y + 1.25, -74.5);
-  const b7Y = getVietnamHeritageHeight(17.5, -74.5);
-  addBox(vmW7Wood, 0.14, 2.15, 0.14, 16.8, b7Y + 1.00, -74.5);
-  addBox(vmW7Wood, 0.14, 2.15, 0.14, 18.2, b7Y + 1.00, -74.5);
-  addBox(vmW7Wood, 1.75, 0.16, 0.16, 17.5, b7Y + 2.12, -74.5);
-  addCyl(vmW7Bronze, 0.24, 0.34, 0.62, 5, 17.5, b7Y + 1.48, -74.5);
-  addCyl(vmW7Stone, 0.50, 0.32, 0.62, 4, 38.0, getVietnamHeritageHeight(38.0, -52.5) + 0.31, -52.5);
-  addBox(vmW7Stone, 0.95, 1.55, 0.24, -19.5, getVietnamHeritageHeight(-19.5, -73.8) + 0.78, -73.8);
-  addBox(vmW7Gold, 0.65, 0.36, 0.08, -19.5, getVietnamHeritageHeight(-19.5, -73.8) + 1.15, -73.65);
-  for (const side of [-1, 1]) {
-    addCyl(vmW7Bronze, 0.32, 0.24, 0.68, 4, side * 3.8, getVietnamHeritageHeight(side * 3.8, -74.5) + 0.34, -74.5);
-    addBox(vmW7Stone, 0.88, 1.45, 0.22, side * 8.5, getVietnamHeritageHeight(side * 8.5, -74.8) + 0.72, -74.8);
-    addBox(vmW7Brick, 2.0, 0.34, 1.15, side * 14.0, getVietnamHeritageHeight(side * 14.0, -74.2) + 0.17, -74.2);
-    addCyl(vmW7Brick, 0.24, 0.28, 0.50, 4, side * 2.4, getVietnamHeritageHeight(side * 2.4, -74.0) + 0.25, -74.0);
-    for (const lx of [5.5, 11.5]) {
-      const ly7 = getVietnamHeritageHeight(side * lx, -74.5);
-      addBox(vmW7Stone, 0.38, 0.96, 0.38, side * lx, ly7 + 0.48, -74.5);
-      addBox(vmW7Roof, 0.52, 0.16, 0.52, side * lx, ly7 + 1.04, -74.5);
-    }
-    for (const bx of [7.0, 14.0]) {
-      addBox(vmW7Stone, 1.55, 0.42, 0.48, side * bx, getVietnamHeritageHeight(side * bx, -76.5) + 0.21, -76.5);
-    }
-    for (const fx of [11.5, 19.5]) {
-      const fy7 = getVietnamHeritageHeight(side * fx, -76.5);
-      addCyl(vmW7Crimson, 0.04, 0.05, 3.6, 4, side * fx, fy7 + 1.72, -76.5);
-      addBox(vmW7Gold, 0.05, 1.05, 0.46, side * fx, fy7 + 2.95, -76.15);
-    }
-  }
-  for (let i = 0; i < 6; i++) {
-    const bx = -18.0 + i * 7.2;
-    addCyl(vmW7Stone, 0.13, 0.16, 0.66, 4, bx, getVietnamHeritageHeight(bx, -77.8) + 0.33, -77.8);
-  }
-
-  // =================================================================================================
-  // WAVE 8 REAL-PHOTO VISUAL QC UPGRADE (Items 2501..2600 — castShadow = false, 0 new materials)
-  // =================================================================================================
-  const vmW8Stone: THREE.BufferGeometry[] = [];
-  const vmW8Crimson: THREE.BufferGeometry[] = [];
-  const vmW8Wood: THREE.BufferGeometry[] = [];
-  const vmW8Roof: THREE.BufferGeometry[] = [];
-  const vmW8Brick: THREE.BufferGeometry[] = [];
-  const vmW8Bronze: THREE.BufferGeometry[] = [];
-  const vmW8Gold: THREE.BufferGeometry[] = [];
-
-  // 2501-2530. Outer East & West Imperial Scholar Garden Pavilions & Stele Courtyards (±48.5, 22.0..-12.0)
-  for (const side of [-1, 1]) {
-    const gx8 = side * 48.5;
-    const p8Y = getVietnamHeritageHeight(gx8, 5.0);
-    for (const gz of [22.0, -12.0]) {
-      const gy8 = getVietnamHeritageHeight(gx8, gz);
-      addBox(vmW8Brick, 0.58, 2.75, 0.58, gx8, gy8 + 1.38, gz - 1.35);
-      addBox(vmW8Brick, 0.58, 2.75, 0.58, gx8, gy8 + 1.38, gz + 1.35);
-      addBox(vmW8Stone, 0.90, 0.20, 3.2, gx8, gy8 + 0.10, gz);
-      addBox(vmW8Roof, 1.65, 0.30, 3.8, gx8, gy8 + 2.86, gz);
-      addBox(vmW8Gold, 0.12, 0.42, 1.45, gx8 - side * 0.32, gy8 + 2.52, gz);
-      for (const lz of [gz - 2.5, gz + 2.5]) {
-        const ly8 = getVietnamHeritageHeight(gx8, lz);
-        addBox(vmW8Stone, 0.38, 0.96, 0.38, gx8, ly8 + 0.48, lz);
-        addBox(vmW8Roof, 0.52, 0.16, 0.52, gx8, ly8 + 1.04, lz);
-      }
-    }
-    addBox(vmW8Stone, 4.0, 0.36, 4.0, gx8, p8Y + 0.18, 5.0);
-    for (const dx of [-1.50, 1.50]) {
-      for (const dz of [-1.50, 1.50]) {
-        addCyl(vmW8Crimson, 0.09, 0.11, 2.70, 4, gx8 + dx, p8Y + 1.50, 5.0 + dz);
-      }
-    }
-    addBox(vmW8Roof, 4.6, 0.30, 4.6, gx8, p8Y + 2.94, 5.0);
-    addBox(vmW8Stone, 1.35, 0.66, 0.72, gx8, p8Y + 0.68, 5.0);
-    addCyl(vmW8Crimson, 0.13, 0.13, 0.24, 4, gx8, p8Y + 2.66, 5.0);
-    addCyl(vmW8Bronze, 0.26, 0.20, 0.56, 4, side * 45.8, getVietnamHeritageHeight(side * 45.8, 5.0) + 0.28, 5.0);
-    addBox(vmW8Stone, 1.05, 0.22, 1.95, side * 46.0, p8Y + 0.11, 5.0);
-    addBox(vmW8Stone, 0.24, 0.08, 22.0, side * 46.5, p8Y + 0.04, 5.0);
-    addBox(vmW8Brick, 1.45, 0.34, 1.10, gx8, getVietnamHeritageHeight(gx8, 1.5) + 0.17, 1.5);
-    addBox(vmW8Brick, 1.45, 0.34, 1.10, gx8, getVietnamHeritageHeight(gx8, 8.5) + 0.17, 8.5);
-    addBox(vmW8Brick, 0.44, 1.95, 8.2, gx8, getVietnamHeritageHeight(gx8, 14.0) + 0.98, 14.0);
-    addBox(vmW8Brick, 0.44, 1.95, 8.2, gx8, getVietnamHeritageHeight(gx8, -3.5) + 0.98, -3.5);
-    addBox(vmW8Stone, 0.48, 0.42, 1.55, side * 46.2, getVietnamHeritageHeight(side * 46.2, 11.5) + 0.21, 11.5);
-    addBox(vmW8Stone, 0.48, 0.42, 1.55, side * 46.2, getVietnamHeritageHeight(side * 46.2, -1.0) + 0.21, -1.0);
-    addBox(vmW8Stone, 0.85, 1.38, 0.22, side * 46.2, getVietnamHeritageHeight(side * 46.2, 25.5) + 0.69, 25.5);
-    for (const bz of [22.0, 11.0, 0.0, -12.0]) {
-      addCyl(vmW8Stone, 0.13, 0.16, 0.66, 4, side * 51.2, getVietnamHeritageHeight(side * 51.2, bz) + 0.33, bz);
-    }
-
-    // 2531-2560. Outer Stele-Rubbing & Imperial Library Cloisters (±48.5, -20.5..-42.5)
-    for (const wz of [-24.0, -28.0]) {
-      const wy8 = getVietnamHeritageHeight(gx8, wz);
-      addBox(vmW8Wood, 1.55, 0.78, 0.85, gx8, wy8 + 0.39, wz);
-      addBox(vmW8Stone, 0.38, 0.12, 0.28, gx8, wy8 + 0.84, wz);
-    }
-    const dr8Y = getVietnamHeritageHeight(side * 50.5, -26.0);
-    addBox(vmW8Wood, 0.12, 2.05, 0.12, side * 50.5, dr8Y + 0.95, -24.8);
-    addBox(vmW8Wood, 0.12, 2.05, 0.12, side * 50.5, dr8Y + 0.95, -27.2);
-    addBox(vmW8Gold, 0.06, 1.05, 2.15, side * 50.5, dr8Y + 1.45, -26.0);
-    addBox(vmW8Stone, 1.65, 0.62, 1.15, gx8, getVietnamHeritageHeight(gx8, -32.5) + 0.31, -32.5);
-    const wk8Y = getVietnamHeritageHeight(gx8, -37.5);
-    addBox(vmW8Stone, 3.0, 0.28, 2.8, gx8, wk8Y + 0.14, -37.5);
-    for (const dx of [-1.15, 1.15]) {
-      for (const dz of [-1.05, 1.05]) {
-        addCyl(vmW8Wood, 0.08, 0.09, 2.40, 4, gx8 + dx, wk8Y + 1.25, -37.5 + dz);
-      }
-    }
-    addBox(vmW8Roof, 3.5, 0.24, 3.3, gx8, wk8Y + 2.52, -37.5);
-    addBox(vmW8Wood, 0.85, 0.78, 0.52, side * 45.5, getVietnamHeritageHeight(side * 45.5, -24.0) + 0.39, -24.0);
-    addCyl(vmW8Brick, 0.22, 0.26, 0.48, 4, side * 45.5, getVietnamHeritageHeight(side * 45.5, -27.0) + 0.24, -27.0);
-    addCyl(vmW8Brick, 0.22, 0.26, 0.48, 4, side * 45.5, getVietnamHeritageHeight(side * 45.5, -29.0) + 0.24, -29.0);
-    addCyl(vmW8Brick, 0.26, 0.20, 0.56, 4, side * 45.5, getVietnamHeritageHeight(side * 45.5, -32.5) + 0.28, -32.5);
-    addBox(vmW8Brick, 0.36, 1.60, 2.6, gx8, getVietnamHeritageHeight(gx8, -42.5) + 0.80, -42.5);
-    addBox(vmW8Brick, 1.85, 0.34, 1.15, gx8, getVietnamHeritageHeight(gx8, -20.5) + 0.17, -20.5);
-    addBox(vmW8Wood, 0.12, 1.25, 0.88, side * 45.5, getVietnamHeritageHeight(side * 45.5, -37.5) + 0.62, -37.5);
-    for (const fz of [-22.0, -34.0]) {
-      const fy8 = getVietnamHeritageHeight(side * 50.5, fz);
-      addCyl(vmW8Crimson, 0.04, 0.05, 3.5, 4, side * 50.5, fy8 + 1.68, fz);
-      addBox(vmW8Gold, 0.05, 1.05, 0.46, side * 50.5, fy8 + 2.90, fz + 0.28);
-    }
-    for (const lz of [-22.0, -30.0, -38.0]) {
-      addCyl(vmW8Bronze, 0.05, 0.08, 2.65, 4, side * 45.2, getVietnamHeritageHeight(side * 45.2, lz) + 1.32, lz);
-    }
-    for (const bz of [-30.5, -40.5]) {
-      addBox(vmW8Stone, 0.48, 0.42, 1.55, side * 49.2, getVietnamHeritageHeight(side * 49.2, bz) + 0.21, bz);
-    }
-    for (const cz2 of [-24.0, -32.0, -40.0]) {
-      addCyl(vmW8Stone, 0.13, 0.16, 0.66, 4, side * 51.5, getVietnamHeritageHeight(side * 51.5, cz2) + 0.33, cz2);
-    }
-
-    // 2561-2580. Hồ Văn Outer Scholar Garden Terraces (±34.5, 76.5..92.0)
-    const hx8 = side * 34.5;
-    const h8Y = getVietnamHeritageHeight(hx8, 84.0);
-    addBox(vmW8Stone, 3.6, 0.34, 3.6, hx8, h8Y + 0.17, 84.0);
-    for (const dx of [-1.35, 1.35]) {
-      for (const dz of [-1.35, 1.35]) {
-        addCyl(vmW8Crimson, 0.09, 0.11, 2.55, 4, hx8 + dx, h8Y + 1.40, 84.0 + dz);
-      }
-    }
-    addBox(vmW8Roof, 4.2, 0.28, 4.2, hx8, h8Y + 2.76, 84.0);
-    addCyl(vmW8Crimson, 0.13, 0.13, 0.24, 4, hx8, h8Y + 2.48, 84.0);
-    addCyl(vmW8Stone, 0.48, 0.30, 0.60, 4, hx8, h8Y + 0.64, 84.0);
-    addBox(vmW8Stone, 0.26, 0.62, 6.2, side * 32.8, getVietnamHeritageHeight(side * 32.8, 78.5) + 0.31, 78.5);
-    addBox(vmW8Wood, 0.12, 1.35, 0.85, side * 36.0, getVietnamHeritageHeight(side * 36.0, 76.5) + 0.68, 76.5);
-    addBox(vmW8Stone, 0.86, 1.38, 0.22, side * 36.2, getVietnamHeritageHeight(side * 36.2, 91.5) + 0.69, 91.5);
-    for (const bz of [77.5, 90.0]) {
-      addBox(vmW8Stone, 0.48, 0.42, 1.55, hx8, getVietnamHeritageHeight(hx8, bz) + 0.21, bz);
-    }
-    for (const lz of [80.5, 87.5]) {
-      const ly8 = getVietnamHeritageHeight(side * 36.2, lz);
-      addCyl(vmW8Crimson, 0.05, 0.07, 2.75, 4, side * 36.2, ly8 + 1.30, lz);
-      addBox(vmW8Gold, 0.22, 0.26, 0.22, side * 36.2, ly8 + 2.72, lz);
-    }
-    for (const uz of [81.0, 87.0]) {
-      addCyl(vmW8Brick, 0.24, 0.28, 0.50, 4, hx8, getVietnamHeritageHeight(hx8, uz) + 0.25, uz);
-    }
-    for (const lz of [88.5, 92.0]) {
-      addCyl(vmW8Bronze, 0.05, 0.08, 2.65, 4, side * 33.2, getVietnamHeritageHeight(side * 33.2, lz) + 1.32, lz);
-    }
-    for (const cz2 of [78.0, 84.0, 90.0]) {
-      addCyl(vmW8Stone, 0.13, 0.16, 0.66, 4, side * 37.2, getVietnamHeritageHeight(side * 37.2, cz2) + 0.33, cz2);
-    }
-
-    // 2600. Far-North Outer Flank Lanterns & Benches (±45.0, -56..-64)
-    for (const lz of [-56.0, -64.0]) {
-      const ly8 = getVietnamHeritageHeight(side * 45.0, lz);
-      addBox(vmW8Stone, 0.38, 0.96, 0.38, side * 45.0, ly8 + 0.48, lz);
-      addBox(vmW8Roof, 0.52, 0.16, 0.52, side * 45.0, ly8 + 1.04, lz);
-    }
-    addBox(vmW8Stone, 0.48, 0.42, 1.55, side * 45.0, getVietnamHeritageHeight(side * 45.0, -60.0) + 0.21, -60.0);
-  }
-
-  // 2581-2599. Far-North Quốc Tử Giám Imperial Academy Ceremonial Forecourt (0, -83.5)
-  const ng8Y = getVietnamHeritageHeight(0, -83.5);
-  addBox(vmW8Brick, 0.68, 3.05, 0.68, -2.0, ng8Y + 1.52, -83.5);
-  addBox(vmW8Brick, 0.68, 3.05, 0.68, 2.0, ng8Y + 1.52, -83.5);
-  addBox(vmW8Roof, 5.4, 0.34, 1.85, 0, ng8Y + 3.16, -83.5);
-  addBox(vmW8Gold, 1.85, 0.46, 0.14, 0, ng8Y + 2.75, -83.15);
-  addBox(vmW8Stone, 28.0, 0.08, 0.26, 0, ng8Y + 0.04, -85.2);
-  const d8Y = getVietnamHeritageHeight(-17.5, -82.5);
-  addBox(vmW8Wood, 1.45, 0.95, 0.85, -17.5, d8Y + 0.48, -82.5);
-  addCyl(vmW8Crimson, 0.42, 0.42, 0.78, 5, -17.5, d8Y + 1.25, -82.5);
-  const b8Y = getVietnamHeritageHeight(17.5, -82.5);
-  addBox(vmW8Wood, 0.14, 2.15, 0.14, 16.8, b8Y + 1.00, -82.5);
-  addBox(vmW8Wood, 0.14, 2.15, 0.14, 18.2, b8Y + 1.00, -82.5);
-  addBox(vmW8Wood, 1.75, 0.16, 0.16, 17.5, b8Y + 2.12, -82.5);
-  addCyl(vmW8Bronze, 0.24, 0.34, 0.62, 5, 17.5, b8Y + 1.48, -82.5);
-  addCyl(vmW8Stone, 0.50, 0.32, 0.62, 4, 45.0, getVietnamHeritageHeight(45.0, -52.5) + 0.31, -52.5);
-  addBox(vmW8Stone, 0.95, 1.55, 0.24, -19.5, getVietnamHeritageHeight(-19.5, -81.8) + 0.78, -81.8);
-  addBox(vmW8Gold, 0.65, 0.36, 0.08, -19.5, getVietnamHeritageHeight(-19.5, -81.8) + 1.15, -81.65);
-  for (const side of [-1, 1]) {
-    addCyl(vmW8Bronze, 0.32, 0.24, 0.68, 4, side * 3.8, getVietnamHeritageHeight(side * 3.8, -82.5) + 0.34, -82.5);
-    addBox(vmW8Stone, 0.88, 1.45, 0.22, side * 8.5, getVietnamHeritageHeight(side * 8.5, -82.8) + 0.72, -82.8);
-    addBox(vmW8Brick, 2.0, 0.34, 1.15, side * 14.0, getVietnamHeritageHeight(side * 14.0, -82.2) + 0.17, -82.2);
-    addCyl(vmW8Brick, 0.24, 0.28, 0.50, 4, side * 2.4, getVietnamHeritageHeight(side * 2.4, -82.0) + 0.25, -82.0);
-    for (const lx of [5.5, 11.5]) {
-      const ly8 = getVietnamHeritageHeight(side * lx, -82.5);
-      addBox(vmW8Stone, 0.38, 0.96, 0.38, side * lx, ly8 + 0.48, -82.5);
-      addBox(vmW8Roof, 0.52, 0.16, 0.52, side * lx, ly8 + 1.04, -82.5);
-    }
-    for (const bx of [7.0, 14.0]) {
-      addBox(vmW8Stone, 1.55, 0.42, 0.48, side * bx, getVietnamHeritageHeight(side * bx, -84.5) + 0.21, -84.5);
-    }
-    for (const fx of [11.5, 19.5]) {
-      const fy8 = getVietnamHeritageHeight(side * fx, -84.5);
-      addCyl(vmW8Crimson, 0.04, 0.05, 3.6, 4, side * fx, fy8 + 1.72, -84.5);
-      addBox(vmW8Gold, 0.05, 1.05, 0.46, side * fx, fy8 + 2.95, -84.15);
-    }
-  }
-  for (let i = 0; i < 6; i++) {
-    const bx = -18.0 + i * 7.2;
-    addCyl(vmW8Stone, 0.13, 0.16, 0.66, 4, bx, getVietnamHeritageHeight(bx, -85.8) + 0.33, -85.8);
-  }
-
-  // =================================================================================================
-  // WAVE 9 REAL-PHOTO VISUAL QC UPGRADE (Items 2901..3000 — castShadow = false, 0 new materials)
-  // =================================================================================================
-  const vmW9Stone: THREE.BufferGeometry[] = [];
-  const vmW9Crimson: THREE.BufferGeometry[] = [];
-  const vmW9Wood: THREE.BufferGeometry[] = [];
-  const vmW9Roof: THREE.BufferGeometry[] = [];
-  const vmW9Brick: THREE.BufferGeometry[] = [];
-  const vmW9Bronze: THREE.BufferGeometry[] = [];
-  const vmW9Gold: THREE.BufferGeometry[] = [];
-
-  // 2901-2930. Far-Outer East & West Imperial Stele Terraces & Scholar Gardens (±56.5, 22.0..-12.0)
-  for (const side of [-1, 1]) {
-    const gx9 = side * 56.5;
-    const p9Y = getVietnamHeritageHeight(gx9, 5.0);
-    for (const gz of [22.0, -12.0]) {
-      const gy9 = getVietnamHeritageHeight(gx9, gz);
-      addBox(vmW9Brick, 0.58, 2.75, 0.58, gx9, gy9 + 1.38, gz - 1.35);
-      addBox(vmW9Brick, 0.58, 2.75, 0.58, gx9, gy9 + 1.38, gz + 1.35);
-      addBox(vmW9Stone, 0.90, 0.20, 3.2, gx9, gy9 + 0.10, gz);
-      addBox(vmW9Roof, 1.65, 0.30, 3.8, gx9, gy9 + 2.86, gz);
-      addBox(vmW9Gold, 0.12, 0.42, 1.45, gx9 - side * 0.32, gy9 + 2.52, gz);
-      for (const lz of [gz - 2.5, gz + 2.5]) {
-        const ly9 = getVietnamHeritageHeight(gx9, lz);
-        addBox(vmW9Stone, 0.38, 0.96, 0.38, gx9, ly9 + 0.48, lz);
-        addBox(vmW9Roof, 0.52, 0.16, 0.52, gx9, ly9 + 1.04, lz);
-      }
-    }
-    addBox(vmW9Stone, 4.0, 0.36, 4.0, gx9, p9Y + 0.18, 5.0);
-    for (const dx of [-1.50, 1.50]) {
-      for (const dz of [-1.50, 1.50]) {
-        addCyl(vmW9Crimson, 0.09, 0.11, 2.70, 4, gx9 + dx, p9Y + 1.48, 5.0 + dz);
-      }
-    }
-    addBox(vmW9Roof, 4.6, 0.30, 4.6, gx9, p9Y + 2.94, 5.0);
-    addBox(vmW9Stone, 1.35, 0.66, 0.72, gx9, p9Y + 0.68, 5.0);
-    addCyl(vmW9Crimson, 0.13, 0.13, 0.24, 4, gx9, p9Y + 2.66, 5.0);
-    addCyl(vmW9Bronze, 0.26, 0.20, 0.56, 4, side * 53.8, getVietnamHeritageHeight(side * 53.8, 5.0) + 0.28, 5.0);
-    addBox(vmW9Stone, 1.05, 0.22, 1.95, side * 54.0, p9Y + 0.11, 5.0);
-    addBox(vmW9Stone, 0.24, 0.08, 22.0, side * 54.5, p9Y + 0.04, 5.0);
-    addBox(vmW9Brick, 1.45, 0.34, 1.10, gx9, getVietnamHeritageHeight(gx9, 1.5) + 0.17, 1.5);
-    addBox(vmW9Brick, 1.45, 0.34, 1.10, gx9, getVietnamHeritageHeight(gx9, 8.5) + 0.17, 8.5);
-    addBox(vmW9Brick, 0.44, 1.95, 8.2, gx9, getVietnamHeritageHeight(gx9, 14.0) + 0.98, 14.0);
-    addBox(vmW9Brick, 0.44, 1.95, 8.2, gx9, getVietnamHeritageHeight(gx9, -3.5) + 0.98, -3.5);
-    addBox(vmW9Stone, 0.48, 0.42, 1.55, side * 54.2, getVietnamHeritageHeight(side * 54.2, 11.5) + 0.21, 11.5);
-    addBox(vmW9Stone, 0.48, 0.42, 1.55, side * 54.2, getVietnamHeritageHeight(side * 54.2, -1.0) + 0.21, -1.0);
-    addBox(vmW9Stone, 0.85, 1.38, 0.22, side * 54.2, getVietnamHeritageHeight(side * 54.2, 25.5) + 0.69, 25.5);
-    for (const bz of [22.0, 11.0, 0.0, -12.0]) {
-      addCyl(vmW9Stone, 0.13, 0.16, 0.66, 4, side * 59.2, getVietnamHeritageHeight(side * 59.2, bz) + 0.33, bz);
-    }
-
-    // 2931-2960. Far-Outer Imperial Library Cloisters & Woodblock Scriptoria (±56.5, -20.5..-42.5)
-    for (const wz of [-24.0, -28.0]) {
-      const wy9 = getVietnamHeritageHeight(gx9, wz);
-      addBox(vmW9Wood, 1.55, 0.78, 0.85, gx9, wy9 + 0.39, wz);
-      addBox(vmW9Stone, 0.38, 0.12, 0.28, gx9, wy9 + 0.84, wz);
-    }
-    const dr9Y = getVietnamHeritageHeight(side * 58.5, -26.0);
-    addBox(vmW9Wood, 0.12, 2.05, 0.12, side * 58.5, dr9Y + 0.90, -24.8);
-    addBox(vmW9Wood, 0.12, 2.05, 0.12, side * 58.5, dr9Y + 0.90, -27.2);
-    addBox(vmW9Gold, 0.06, 1.05, 2.15, side * 58.5, dr9Y + 1.45, -26.0);
-    addBox(vmW9Stone, 1.65, 0.62, 1.15, gx9, getVietnamHeritageHeight(gx9, -32.5) + 0.31, -32.5);
-    const wk9Y = getVietnamHeritageHeight(gx9, -37.5);
-    addBox(vmW9Stone, 3.0, 0.28, 2.8, gx9, wk9Y + 0.14, -37.5);
-    for (const dx of [-1.15, 1.15]) {
-      for (const dz of [-1.05, 1.05]) {
-        addCyl(vmW9Wood, 0.08, 0.09, 2.40, 4, gx9 + dx, wk9Y + 1.22, -37.5 + dz);
-      }
-    }
-    addBox(vmW9Roof, 3.5, 0.24, 3.3, gx9, wk9Y + 2.52, -37.5);
-    addBox(vmW9Wood, 0.85, 0.78, 0.52, side * 53.5, getVietnamHeritageHeight(side * 53.5, -24.0) + 0.39, -24.0);
-    addCyl(vmW9Brick, 0.22, 0.26, 0.48, 4, side * 53.5, getVietnamHeritageHeight(side * 53.5, -27.0) + 0.24, -27.0);
-    addCyl(vmW9Brick, 0.22, 0.26, 0.48, 4, side * 53.5, getVietnamHeritageHeight(side * 53.5, -29.0) + 0.24, -29.0);
-    addCyl(vmW9Brick, 0.26, 0.20, 0.56, 4, side * 53.5, getVietnamHeritageHeight(side * 53.5, -32.5) + 0.28, -32.5);
-    addBox(vmW9Brick, 0.36, 1.60, 2.6, gx9, getVietnamHeritageHeight(gx9, -42.5) + 0.80, -42.5);
-    addBox(vmW9Brick, 1.85, 0.34, 1.15, gx9, getVietnamHeritageHeight(gx9, -20.5) + 0.17, -20.5);
-    addBox(vmW9Wood, 0.12, 1.25, 0.88, side * 53.5, getVietnamHeritageHeight(side * 53.5, -37.5) + 0.62, -37.5);
-    for (const fz of [-22.0, -34.0]) {
-      const fy9 = getVietnamHeritageHeight(side * 58.5, fz);
-      addCyl(vmW9Crimson, 0.04, 0.05, 3.5, 4, side * 58.5, fy9 + 1.62, fz);
-      addBox(vmW9Gold, 0.05, 1.05, 0.46, side * 58.5, fy9 + 2.90, fz + 0.28);
-    }
-    for (const lz of [-22.0, -30.0, -38.0]) {
-      addCyl(vmW9Bronze, 0.05, 0.08, 2.65, 4, side * 53.2, getVietnamHeritageHeight(side * 53.2, lz) + 1.20, lz);
-    }
-    for (const bz of [-30.5, -40.5]) {
-      addBox(vmW9Stone, 0.48, 0.42, 1.55, side * 57.2, getVietnamHeritageHeight(side * 57.2, bz) + 0.21, bz);
-    }
-    for (const cz2 of [-24.0, -32.0, -40.0]) {
-      addCyl(vmW9Stone, 0.13, 0.16, 0.66, 4, side * 59.5, getVietnamHeritageHeight(side * 59.5, cz2) + 0.33, cz2);
-    }
-
-    // 2961-2980. Hồ Văn Far-Outer Literary Pavilion Terraces (±42.5, 76.5..92.0)
-    const hx9 = side * 42.5;
-    const h9Y = getVietnamHeritageHeight(hx9, 84.0);
-    addBox(vmW9Stone, 3.6, 0.34, 3.6, hx9, h9Y + 0.17, 84.0);
-    for (const dx of [-1.35, 1.35]) {
-      for (const dz of [-1.35, 1.35]) {
-        addCyl(vmW9Crimson, 0.09, 0.11, 2.55, 4, hx9 + dx, h9Y + 1.38, 84.0 + dz);
-      }
-    }
-    addBox(vmW9Roof, 4.2, 0.28, 4.2, hx9, h9Y + 2.76, 84.0);
-    addCyl(vmW9Crimson, 0.13, 0.13, 0.24, 4, hx9, h9Y + 2.48, 84.0);
-    addCyl(vmW9Stone, 0.48, 0.30, 0.60, 4, hx9, h9Y + 0.64, 84.0);
-    addBox(vmW9Stone, 0.26, 0.62, 6.2, side * 40.8, getVietnamHeritageHeight(side * 40.8, 78.5) + 0.31, 78.5);
-    addBox(vmW9Wood, 0.12, 1.35, 0.85, side * 44.0, getVietnamHeritageHeight(side * 44.0, 76.5) + 0.68, 76.5);
-    addBox(vmW9Stone, 0.86, 1.38, 0.22, side * 44.2, getVietnamHeritageHeight(side * 44.2, 91.5) + 0.69, 91.5);
-    for (const bz of [77.5, 90.0]) {
-      addBox(vmW9Stone, 0.48, 0.42, 1.55, hx9, getVietnamHeritageHeight(hx9, bz) + 0.21, bz);
-    }
-    for (const lz of [80.5, 87.5]) {
-      const ly9 = getVietnamHeritageHeight(side * 44.2, lz);
-      addCyl(vmW9Crimson, 0.05, 0.07, 2.75, 4, side * 44.2, ly9 + 1.25, lz);
-      addBox(vmW9Gold, 0.22, 0.26, 0.22, side * 44.2, ly9 + 2.72, lz);
-    }
-    for (const uz of [81.0, 87.0]) {
-      addCyl(vmW9Brick, 0.24, 0.28, 0.50, 4, hx9, getVietnamHeritageHeight(hx9, uz) + 0.25, uz);
-    }
-    for (const lz of [88.5, 92.0]) {
-      addCyl(vmW9Bronze, 0.05, 0.08, 2.65, 4, side * 41.2, getVietnamHeritageHeight(side * 41.2, lz) + 1.20, lz);
-    }
-    for (const cz2 of [78.0, 84.0, 90.0]) {
-      addCyl(vmW9Stone, 0.13, 0.16, 0.66, 4, side * 45.2, getVietnamHeritageHeight(side * 45.2, cz2) + 0.33, cz2);
-    }
-
-    // 3000. Far-North Outer Flank Lanterns & Benches (±53.0, -56..-64)
-    for (const lz of [-56.0, -64.0]) {
-      const ly9 = getVietnamHeritageHeight(side * 53.0, lz);
-      addBox(vmW9Stone, 0.38, 0.96, 0.38, side * 53.0, ly9 + 0.48, lz);
-      addBox(vmW9Roof, 0.52, 0.16, 0.52, side * 53.0, ly9 + 1.04, lz);
-    }
-    addBox(vmW9Stone, 0.48, 0.42, 1.55, side * 53.0, getVietnamHeritageHeight(side * 53.0, -60.0) + 0.21, -60.0);
-  }
-
-  // 2981-2999. Far-North Quốc Tử Giám Imperial Academy Outer Ceremonial Esplanade (0, -91.5)
-  const ng9Y = getVietnamHeritageHeight(0, -91.5);
-  addBox(vmW9Brick, 0.68, 3.05, 0.68, -2.0, ng9Y + 1.52, -91.5);
-  addBox(vmW9Brick, 0.68, 3.05, 0.68, 2.0, ng9Y + 1.52, -91.5);
-  addBox(vmW9Roof, 5.4, 0.34, 1.85, 0, ng9Y + 3.16, -91.5);
-  addBox(vmW9Gold, 1.85, 0.46, 0.14, 0, ng9Y + 2.75, -91.15);
-  addBox(vmW9Stone, 28.0, 0.08, 0.26, 0, ng9Y + 0.04, -93.2);
-  const d9Y = getVietnamHeritageHeight(-17.5, -90.5);
-  addBox(vmW9Wood, 1.45, 0.95, 0.85, -17.5, d9Y + 0.48, -90.5);
-  addCyl(vmW9Crimson, 0.42, 0.42, 0.78, 5, -17.5, d9Y + 1.25, -90.5);
-  const b9Y = getVietnamHeritageHeight(17.5, -90.5);
-  addBox(vmW9Wood, 0.14, 2.15, 0.14, 16.8, b9Y + 0.95, -90.5);
-  addBox(vmW9Wood, 0.14, 2.15, 0.14, 18.2, b9Y + 0.95, -90.5);
-  addBox(vmW9Wood, 1.75, 0.16, 0.16, 17.5, b9Y + 2.08, -90.5);
-  addCyl(vmW9Bronze, 0.24, 0.34, 0.62, 5, 17.5, b9Y + 1.48, -90.5);
-  addCyl(vmW9Stone, 0.50, 0.32, 0.62, 4, 53.0, getVietnamHeritageHeight(53.0, -52.5) + 0.31, -52.5);
-  addBox(vmW9Stone, 0.95, 1.55, 0.24, -19.5, getVietnamHeritageHeight(-19.5, -89.8) + 0.78, -89.8);
-  addBox(vmW9Gold, 0.65, 0.36, 0.08, -19.5, getVietnamHeritageHeight(-19.5, -89.8) + 1.15, -89.65);
-  for (const side of [-1, 1]) {
-    addCyl(vmW9Bronze, 0.32, 0.24, 0.68, 4, side * 3.8, getVietnamHeritageHeight(side * 3.8, -90.5) + 0.34, -90.5);
-    addBox(vmW9Stone, 0.88, 1.45, 0.22, side * 8.5, getVietnamHeritageHeight(side * 8.5, -90.8) + 0.72, -90.8);
-    addBox(vmW9Brick, 2.0, 0.34, 1.15, side * 14.0, getVietnamHeritageHeight(side * 14.0, -90.2) + 0.17, -90.2);
-    addCyl(vmW9Brick, 0.24, 0.28, 0.50, 4, side * 2.4, getVietnamHeritageHeight(side * 2.4, -90.0) + 0.25, -90.0);
-    for (const lx of [5.5, 11.5]) {
-      const ly9 = getVietnamHeritageHeight(side * lx, -90.5);
-      addBox(vmW9Stone, 0.38, 0.96, 0.38, side * lx, ly9 + 0.48, -90.5);
-      addBox(vmW9Roof, 0.52, 0.16, 0.52, side * lx, ly9 + 1.04, -90.5);
-    }
-    for (const bx of [7.0, 14.0]) {
-      addBox(vmW9Stone, 1.55, 0.42, 0.48, side * bx, getVietnamHeritageHeight(side * bx, -92.5) + 0.21, -92.5);
-    }
-    for (const fx of [11.5, 19.5]) {
-      const fy9 = getVietnamHeritageHeight(side * fx, -92.5);
-      addCyl(vmW9Crimson, 0.04, 0.05, 3.6, 4, side * fx, fy9 + 1.65, -92.5);
-      addBox(vmW9Gold, 0.05, 1.05, 0.46, side * fx, fy9 + 2.95, -92.15);
-    }
-  }
-  for (let i = 0; i < 6; i++) {
-    const bx = -18.0 + i * 7.2;
-    addCyl(vmW9Stone, 0.13, 0.16, 0.66, 4, bx, getVietnamHeritageHeight(bx, -93.8) + 0.33, -93.8);
-  }
-
-  // =================================================================================================
-  // WAVE 10 REAL-PHOTO VISUAL QC UPGRADE (Items 3301..3400 — castShadow = false, 0 new materials)
-  // =================================================================================================
-  const vmW10Stone: THREE.BufferGeometry[] = [];
-  const vmW10Crimson: THREE.BufferGeometry[] = [];
-  const vmW10Wood: THREE.BufferGeometry[] = [];
-  const vmW10Roof: THREE.BufferGeometry[] = [];
-  const vmW10Brick: THREE.BufferGeometry[] = [];
-  const vmW10Bronze: THREE.BufferGeometry[] = [];
-  const vmW10Gold: THREE.BufferGeometry[] = [];
-
-  // 3301-3330. Outer-Rim East & West Imperial Stele Terraces & Scholar Gardens (±65.5, 22.0..-12.0)
-  for (const side of [-1, 1]) {
-    const gx10 = side * 65.5;
-    const p10Y = getVietnamHeritageHeight(gx10, 5.0);
-    for (const gz of [22.0, -12.0]) {
-      const gy10 = getVietnamHeritageHeight(gx10, gz);
-      addBox(vmW10Brick, 0.58, 2.75, 0.58, gx10, gy10 + 1.38, gz - 1.35);
-      addBox(vmW10Brick, 0.58, 2.75, 0.58, gx10, gy10 + 1.38, gz + 1.35);
-      addBox(vmW10Stone, 0.90, 0.20, 3.2, gx10, gy10 + 0.10, gz);
-      addBox(vmW10Roof, 1.65, 0.30, 3.8, gx10, gy10 + 2.86, gz);
-      addBox(vmW10Gold, 0.12, 0.42, 1.45, gx10 - side * 0.32, gy10 + 2.52, gz);
-      for (const lz of [gz - 2.5, gz + 2.5]) {
-        const ly10 = getVietnamHeritageHeight(gx10, lz);
-        addBox(vmW10Stone, 0.38, 0.96, 0.38, gx10, ly10 + 0.48, lz);
-        addBox(vmW10Roof, 0.52, 0.16, 0.52, gx10, ly10 + 1.04, lz);
-      }
-    }
-    addBox(vmW10Stone, 4.0, 0.36, 4.0, gx10, p10Y + 0.18, 5.0);
-    for (const dx of [-1.50, 1.50]) {
-      for (const dz of [-1.50, 1.50]) {
-        addCyl(vmW10Crimson, 0.09, 0.11, 2.70, 4, gx10 + dx, p10Y + 1.48, 5.0 + dz);
-      }
-    }
-    addBox(vmW10Roof, 4.6, 0.30, 4.6, gx10, p10Y + 2.94, 5.0);
-    addBox(vmW10Stone, 1.35, 0.66, 0.72, gx10, p10Y + 0.68, 5.0);
-    addCyl(vmW10Crimson, 0.13, 0.13, 0.24, 4, gx10, p10Y + 2.66, 5.0);
-    addCyl(vmW10Bronze, 0.26, 0.20, 0.56, 4, side * 62.8, getVietnamHeritageHeight(side * 62.8, 5.0) + 0.28, 5.0);
-    addBox(vmW10Stone, 1.05, 0.22, 1.95, side * 63.0, p10Y + 0.11, 5.0);
-    addBox(vmW10Stone, 0.24, 0.08, 22.0, side * 63.5, p10Y + 0.04, 5.0);
-    addBox(vmW10Brick, 1.45, 0.34, 1.10, gx10, getVietnamHeritageHeight(gx10, 1.5) + 0.17, 1.5);
-    addBox(vmW10Brick, 1.45, 0.34, 1.10, gx10, getVietnamHeritageHeight(gx10, 8.5) + 0.17, 8.5);
-    addBox(vmW10Brick, 0.44, 1.95, 8.2, gx10, getVietnamHeritageHeight(gx10, 14.0) + 0.98, 14.0);
-    addBox(vmW10Brick, 0.44, 1.95, 8.2, gx10, getVietnamHeritageHeight(gx10, -3.5) + 0.98, -3.5);
-    addBox(vmW10Stone, 0.48, 0.42, 1.55, side * 63.2, getVietnamHeritageHeight(side * 63.2, 11.5) + 0.21, 11.5);
-    addBox(vmW10Stone, 0.48, 0.42, 1.55, side * 63.2, getVietnamHeritageHeight(side * 63.2, -1.0) + 0.21, -1.0);
-    addBox(vmW10Stone, 0.85, 1.38, 0.22, side * 63.2, getVietnamHeritageHeight(side * 63.2, 25.5) + 0.69, 25.5);
-    for (const bz of [22.0, 11.0, 0.0, -12.0]) {
-      addCyl(vmW10Stone, 0.13, 0.16, 0.66, 4, side * 68.2, getVietnamHeritageHeight(side * 68.2, bz) + 0.33, bz);
-    }
-
-    // 3331-3360. Outer-Rim Imperial Woodblock Scriptoria & Sutra Cloisters (±65.5, -20.5..-42.5)
-    for (const wz of [-24.0, -28.0]) {
-      const wy10 = getVietnamHeritageHeight(gx10, wz);
-      addBox(vmW10Wood, 1.55, 0.78, 0.85, gx10, wy10 + 0.39, wz);
-      addBox(vmW10Stone, 0.38, 0.12, 0.28, gx10, wy10 + 0.84, wz);
-    }
-    const dr10Y = getVietnamHeritageHeight(side * 67.5, -26.0);
-    addBox(vmW10Wood, 0.12, 2.05, 0.12, side * 67.5, dr10Y + 0.90, -24.8);
-    addBox(vmW10Wood, 0.12, 2.05, 0.12, side * 67.5, dr10Y + 0.90, -27.2);
-    addBox(vmW10Gold, 0.06, 1.05, 2.15, side * 67.5, dr10Y + 1.45, -26.0);
-    addBox(vmW10Stone, 1.65, 0.62, 1.15, gx10, getVietnamHeritageHeight(gx10, -32.5) + 0.31, -32.5);
-    const wk10Y = getVietnamHeritageHeight(gx10, -37.5);
-    addBox(vmW10Stone, 3.0, 0.28, 2.8, gx10, wk10Y + 0.14, -37.5);
-    for (const dx of [-1.15, 1.15]) {
-      for (const dz of [-1.05, 1.05]) {
-        addCyl(vmW10Wood, 0.08, 0.09, 2.40, 4, gx10 + dx, wk10Y + 1.22, -37.5 + dz);
-      }
-    }
-    addBox(vmW10Roof, 3.5, 0.24, 3.3, gx10, wk10Y + 2.52, -37.5);
-    addBox(vmW10Wood, 0.85, 0.78, 0.52, side * 62.5, getVietnamHeritageHeight(side * 62.5, -24.0) + 0.39, -24.0);
-    addCyl(vmW10Brick, 0.22, 0.26, 0.48, 4, side * 62.5, getVietnamHeritageHeight(side * 62.5, -27.0) + 0.24, -27.0);
-    addCyl(vmW10Brick, 0.22, 0.26, 0.48, 4, side * 62.5, getVietnamHeritageHeight(side * 62.5, -29.0) + 0.24, -29.0);
-    addCyl(vmW10Brick, 0.26, 0.20, 0.56, 4, side * 62.5, getVietnamHeritageHeight(side * 62.5, -32.5) + 0.28, -32.5);
-    addBox(vmW10Brick, 0.36, 1.60, 2.6, gx10, getVietnamHeritageHeight(gx10, -42.5) + 0.80, -42.5);
-    addBox(vmW10Brick, 1.85, 0.34, 1.15, gx10, getVietnamHeritageHeight(gx10, -20.5) + 0.17, -20.5);
-    addBox(vmW10Wood, 0.12, 1.25, 0.88, side * 62.5, getVietnamHeritageHeight(side * 62.5, -37.5) + 0.62, -37.5);
-    for (const fz of [-22.0, -34.0]) {
-      const fy10 = getVietnamHeritageHeight(side * 67.5, fz);
-      addCyl(vmW10Crimson, 0.04, 0.05, 3.5, 4, side * 67.5, fy10 + 1.62, fz);
-      addBox(vmW10Gold, 0.05, 1.05, 0.46, side * 67.5, fy10 + 2.90, fz + 0.28);
-    }
-    for (const lz of [-22.0, -30.0, -38.0]) {
-      addCyl(vmW10Bronze, 0.05, 0.08, 2.65, 4, side * 62.2, getVietnamHeritageHeight(side * 62.2, lz) + 1.20, lz);
-    }
-    for (const bz of [-30.5, -40.5]) {
-      addBox(vmW10Stone, 0.48, 0.42, 1.55, side * 66.2, getVietnamHeritageHeight(side * 66.2, bz) + 0.21, bz);
-    }
-    for (const cz2 of [-24.0, -32.0, -40.0]) {
-      addCyl(vmW10Stone, 0.13, 0.16, 0.66, 4, side * 68.5, getVietnamHeritageHeight(side * 68.5, cz2) + 0.33, cz2);
-    }
-
-    // 3361-3380. Hồ Văn Outer-Rim Literary Pavilion Terraces (±51.5, 76.5..92.0)
-    const hx10 = side * 51.5;
-    const h10Y = getVietnamHeritageHeight(hx10, 84.0);
-    addBox(vmW10Stone, 3.6, 0.34, 3.6, hx10, h10Y + 0.17, 84.0);
-    for (const dx of [-1.35, 1.35]) {
-      for (const dz of [-1.35, 1.35]) {
-        addCyl(vmW10Crimson, 0.09, 0.11, 2.55, 4, hx10 + dx, h10Y + 1.38, 84.0 + dz);
-      }
-    }
-    addBox(vmW10Roof, 4.2, 0.28, 4.2, hx10, h10Y + 2.76, 84.0);
-    addCyl(vmW10Crimson, 0.13, 0.13, 0.24, 4, hx10, h10Y + 2.48, 84.0);
-    addCyl(vmW10Stone, 0.48, 0.30, 0.60, 4, hx10, h10Y + 0.64, 84.0);
-    addBox(vmW10Stone, 0.26, 0.62, 6.2, side * 49.8, getVietnamHeritageHeight(side * 49.8, 78.5) + 0.31, 78.5);
-    addBox(vmW10Wood, 0.12, 1.35, 0.85, side * 53.0, getVietnamHeritageHeight(side * 53.0, 76.5) + 0.68, 76.5);
-    addBox(vmW10Stone, 0.86, 1.38, 0.22, side * 53.2, getVietnamHeritageHeight(side * 53.2, 91.5) + 0.69, 91.5);
-    for (const bz of [77.5, 90.0]) {
-      addBox(vmW10Stone, 0.48, 0.42, 1.55, hx10, getVietnamHeritageHeight(hx10, bz) + 0.21, bz);
-    }
-    for (const lz of [80.5, 87.5]) {
-      const ly10 = getVietnamHeritageHeight(side * 53.2, lz);
-      addCyl(vmW10Crimson, 0.05, 0.07, 2.75, 4, side * 53.2, ly10 + 1.25, lz);
-      addBox(vmW10Gold, 0.22, 0.26, 0.22, side * 53.2, ly10 + 2.72, lz);
-    }
-    for (const uz of [81.0, 87.0]) {
-      addCyl(vmW10Brick, 0.24, 0.28, 0.50, 4, hx10, getVietnamHeritageHeight(hx10, uz) + 0.25, uz);
-    }
-    for (const lz of [88.5, 92.0]) {
-      addCyl(vmW10Bronze, 0.05, 0.08, 2.65, 4, side * 50.2, getVietnamHeritageHeight(side * 50.2, lz) + 1.20, lz);
-    }
-    for (const cz2 of [78.0, 84.0, 90.0]) {
-      addCyl(vmW10Stone, 0.13, 0.16, 0.66, 4, side * 54.2, getVietnamHeritageHeight(side * 54.2, cz2) + 0.33, cz2);
-    }
-
-    // 3400. Far-North Outer-Rim Flank Lanterns & Benches (±62.0, -56..-64)
-    for (const lz of [-56.0, -64.0]) {
-      const ly10 = getVietnamHeritageHeight(side * 62.0, lz);
-      addBox(vmW10Stone, 0.38, 0.96, 0.38, side * 62.0, ly10 + 0.48, lz);
-      addBox(vmW10Roof, 0.52, 0.16, 0.52, side * 62.0, ly10 + 1.04, lz);
-    }
-    addBox(vmW10Stone, 0.48, 0.42, 1.55, side * 62.0, getVietnamHeritageHeight(side * 62.0, -60.0) + 0.21, -60.0);
-  }
-
-  // 3381-3399. Far-North Quốc Tử Giám Imperial Academy Outer Ceremonial Esplanade #2 (0, -100.5)
-  const ng10Y = getVietnamHeritageHeight(0, -100.5);
-  addBox(vmW10Brick, 0.68, 3.05, 0.68, -2.0, ng10Y + 1.52, -100.5);
-  addBox(vmW10Brick, 0.68, 3.05, 0.68, 2.0, ng10Y + 1.52, -100.5);
-  addBox(vmW10Roof, 5.4, 0.34, 1.85, 0, ng10Y + 3.16, -100.5);
-  addBox(vmW10Gold, 1.85, 0.46, 0.14, 0, ng10Y + 2.75, -100.15);
-  addBox(vmW10Stone, 28.0, 0.08, 0.26, 0, ng10Y + 0.04, -102.2);
-  const d10Y = getVietnamHeritageHeight(-17.5, -99.5);
-  addBox(vmW10Wood, 1.45, 0.95, 0.85, -17.5, d10Y + 0.48, -99.5);
-  addCyl(vmW10Crimson, 0.42, 0.42, 0.78, 5, -17.5, d10Y + 1.25, -99.5);
-  const b10Y = getVietnamHeritageHeight(17.5, -99.5);
-  addBox(vmW10Wood, 0.14, 2.15, 0.14, 16.8, b10Y + 0.95, -99.5);
-  addBox(vmW10Wood, 0.14, 2.15, 0.14, 18.2, b10Y + 0.95, -99.5);
-  addBox(vmW10Wood, 1.75, 0.16, 0.16, 17.5, b10Y + 2.08, -99.5);
-  addCyl(vmW10Bronze, 0.24, 0.34, 0.62, 5, 17.5, b10Y + 1.48, -99.5);
-  addCyl(vmW10Stone, 0.50, 0.32, 0.62, 4, 62.0, getVietnamHeritageHeight(62.0, -52.5) + 0.31, -52.5);
-  addBox(vmW10Stone, 0.95, 1.55, 0.24, -19.5, getVietnamHeritageHeight(-19.5, -98.8) + 0.78, -98.8);
-  addBox(vmW10Gold, 0.65, 0.36, 0.08, -19.5, getVietnamHeritageHeight(-19.5, -98.8) + 1.15, -98.65);
-  for (const side of [-1, 1]) {
-    addCyl(vmW10Bronze, 0.32, 0.24, 0.68, 4, side * 3.8, getVietnamHeritageHeight(side * 3.8, -99.5) + 0.34, -99.5);
-    addBox(vmW10Stone, 0.88, 1.45, 0.22, side * 8.5, getVietnamHeritageHeight(side * 8.5, -99.8) + 0.72, -99.8);
-    addBox(vmW10Brick, 2.0, 0.34, 1.15, side * 14.0, getVietnamHeritageHeight(side * 14.0, -99.2) + 0.17, -99.2);
-    addCyl(vmW10Brick, 0.24, 0.28, 0.50, 4, side * 2.4, getVietnamHeritageHeight(side * 2.4, -99.0) + 0.25, -99.0);
-    for (const lx of [5.5, 11.5]) {
-      const ly10 = getVietnamHeritageHeight(side * lx, -99.5);
-      addBox(vmW10Stone, 0.38, 0.96, 0.38, side * lx, ly10 + 0.48, -99.5);
-      addBox(vmW10Roof, 0.52, 0.16, 0.52, side * lx, ly10 + 1.04, -99.5);
-    }
-    for (const bx of [7.0, 14.0]) {
-      addBox(vmW10Stone, 1.55, 0.42, 0.48, side * bx, getVietnamHeritageHeight(side * bx, -101.5) + 0.21, -101.5);
-    }
-    for (const fx of [11.5, 19.5]) {
-      const fy10 = getVietnamHeritageHeight(side * fx, -101.5);
-      addCyl(vmW10Crimson, 0.04, 0.05, 3.6, 4, side * fx, fy10 + 1.65, -101.5);
-      addBox(vmW10Gold, 0.05, 1.05, 0.46, side * fx, fy10 + 2.95, -101.15);
-    }
-  }
-  for (let i = 0; i < 6; i++) {
-    const bx = -18.0 + i * 7.2;
-    addCyl(vmW10Stone, 0.13, 0.16, 0.66, 4, bx, getVietnamHeritageHeight(bx, -102.8) + 0.33, -102.8);
-  }
-
-  // =================================================================================================
-  // WAVE 11 REAL-PHOTO VISUAL QC UPGRADE (Items 3701..3800 — castShadow = false, 0 new materials)
-  // =================================================================================================
-  const vmW11Stone: THREE.BufferGeometry[] = [];
-  const vmW11Crimson: THREE.BufferGeometry[] = [];
-  const vmW11Wood: THREE.BufferGeometry[] = [];
-  const vmW11Roof: THREE.BufferGeometry[] = [];
-  const vmW11Brick: THREE.BufferGeometry[] = [];
-  const vmW11Bronze: THREE.BufferGeometry[] = [];
-  const vmW11Gold: THREE.BufferGeometry[] = [];
-
-  // 3701-3730. Outer-Rim East & West Imperial Stele Terraces & Scholar Gardens #3 (±74.5, 22.0..-12.0)
-  for (const side of [-1, 1]) {
-    const gx11 = side * 74.5;
-    const p11Y = getVietnamHeritageHeight(gx11, 5.0);
-    for (const gz of [22.0, -12.0]) {
-      const gy11 = getVietnamHeritageHeight(gx11, gz);
-      addBox(vmW11Brick, 0.58, 2.75, 0.58, gx11, gy11 + 1.38, gz - 1.35);
-      addBox(vmW11Brick, 0.58, 2.75, 0.58, gx11, gy11 + 1.38, gz + 1.35);
-      addBox(vmW11Stone, 0.90, 0.20, 3.2, gx11, gy11 + 0.10, gz);
-      addBox(vmW11Roof, 1.65, 0.30, 3.8, gx11, gy11 + 2.86, gz);
-      addBox(vmW11Gold, 0.12, 0.42, 1.45, gx11 - side * 0.32, gy11 + 2.52, gz);
-      for (const lz of [gz - 2.5, gz + 2.5]) {
-        const ly11 = getVietnamHeritageHeight(gx11, lz);
-        addBox(vmW11Stone, 0.38, 0.96, 0.38, gx11, ly11 + 0.48, lz);
-        addBox(vmW11Roof, 0.52, 0.16, 0.52, gx11, ly11 + 1.04, lz);
-      }
-    }
-    addBox(vmW11Stone, 4.0, 0.36, 4.0, gx11, p11Y + 0.18, 5.0);
-    for (const dx of [-1.50, 1.50]) {
-      for (const dz of [-1.50, 1.50]) {
-        addCyl(vmW11Crimson, 0.09, 0.11, 2.70, 4, gx11 + dx, p11Y + 1.48, 5.0 + dz);
-      }
-    }
-    addBox(vmW11Roof, 4.6, 0.30, 4.6, gx11, p11Y + 2.94, 5.0);
-    addBox(vmW11Stone, 1.35, 0.66, 0.72, gx11, p11Y + 0.68, 5.0);
-    addCyl(vmW11Crimson, 0.13, 0.13, 0.24, 4, gx11, p11Y + 2.66, 5.0);
-    addCyl(vmW11Bronze, 0.26, 0.20, 0.56, 4, side * 71.8, getVietnamHeritageHeight(side * 71.8, 5.0) + 0.28, 5.0);
-    addBox(vmW11Stone, 1.05, 0.22, 1.95, side * 72.0, p11Y + 0.11, 5.0);
-    addBox(vmW11Stone, 0.24, 0.08, 22.0, side * 72.5, p11Y + 0.04, 5.0);
-    addBox(vmW11Brick, 1.45, 0.34, 1.10, gx11, getVietnamHeritageHeight(gx11, 1.5) + 0.17, 1.5);
-    addBox(vmW11Brick, 1.45, 0.34, 1.10, gx11, getVietnamHeritageHeight(gx11, 8.5) + 0.17, 8.5);
-    addBox(vmW11Brick, 0.44, 1.95, 8.2, gx11, getVietnamHeritageHeight(gx11, 14.0) + 0.98, 14.0);
-    addBox(vmW11Brick, 0.44, 1.95, 8.2, gx11, getVietnamHeritageHeight(gx11, -3.5) + 0.98, -3.5);
-    addBox(vmW11Stone, 0.48, 0.42, 1.55, side * 72.2, getVietnamHeritageHeight(side * 72.2, 11.5) + 0.21, 11.5);
-    addBox(vmW11Stone, 0.48, 0.42, 1.55, side * 72.2, getVietnamHeritageHeight(side * 72.2, -1.0) + 0.21, -1.0);
-    addBox(vmW11Stone, 0.85, 1.38, 0.22, side * 72.2, getVietnamHeritageHeight(side * 72.2, 25.5) + 0.69, 25.5);
-    for (const bz of [22.0, 11.0, 0.0, -12.0]) {
-      addCyl(vmW11Stone, 0.13, 0.16, 0.66, 4, side * 77.2, getVietnamHeritageHeight(side * 77.2, bz) + 0.33, bz);
-    }
-
-    // 3731-3760. Outer-Rim Imperial Woodblock Scriptoria & Sutra Cloisters #3 (±74.5, -20.5..-42.5)
-    for (const wz of [-24.0, -28.0]) {
-      const wy11 = getVietnamHeritageHeight(gx11, wz);
-      addBox(vmW11Wood, 1.55, 0.78, 0.85, gx11, wy11 + 0.39, wz);
-      addBox(vmW11Stone, 0.38, 0.12, 0.28, gx11, wy11 + 0.84, wz);
-    }
-    const dr11Y = getVietnamHeritageHeight(side * 76.5, -26.0);
-    addBox(vmW11Wood, 0.12, 2.05, 0.12, side * 76.5, dr11Y + 0.90, -24.8);
-    addBox(vmW11Wood, 0.12, 2.05, 0.12, side * 76.5, dr11Y + 0.90, -27.2);
-    addBox(vmW11Gold, 0.06, 1.05, 2.15, side * 76.5, dr11Y + 1.45, -26.0);
-    addBox(vmW11Stone, 1.65, 0.62, 1.15, gx11, getVietnamHeritageHeight(gx11, -32.5) + 0.31, -32.5);
-    const wk11Y = getVietnamHeritageHeight(gx11, -37.5);
-    addBox(vmW11Stone, 3.0, 0.28, 2.8, gx11, wk11Y + 0.14, -37.5);
-    for (const dx of [-1.15, 1.15]) {
-      for (const dz of [-1.05, 1.05]) {
-        addCyl(vmW11Wood, 0.08, 0.09, 2.40, 4, gx11 + dx, wk11Y + 1.22, -37.5 + dz);
-      }
-    }
-    addBox(vmW11Roof, 3.5, 0.24, 3.3, gx11, wk11Y + 2.52, -37.5);
-    addBox(vmW11Wood, 0.85, 0.78, 0.52, side * 71.5, getVietnamHeritageHeight(side * 71.5, -24.0) + 0.39, -24.0);
-    addCyl(vmW11Brick, 0.22, 0.26, 0.48, 4, side * 71.5, getVietnamHeritageHeight(side * 71.5, -27.0) + 0.24, -27.0);
-    addCyl(vmW11Brick, 0.22, 0.26, 0.48, 4, side * 71.5, getVietnamHeritageHeight(side * 71.5, -29.0) + 0.24, -29.0);
-    addCyl(vmW11Brick, 0.26, 0.20, 0.56, 4, side * 71.5, getVietnamHeritageHeight(side * 71.5, -32.5) + 0.28, -32.5);
-    addBox(vmW11Brick, 0.36, 1.60, 2.6, gx11, getVietnamHeritageHeight(gx11, -42.5) + 0.80, -42.5);
-    addBox(vmW11Brick, 1.85, 0.34, 1.15, gx11, getVietnamHeritageHeight(gx11, -20.5) + 0.17, -20.5);
-    addBox(vmW11Wood, 0.12, 1.25, 0.88, side * 71.5, getVietnamHeritageHeight(side * 71.5, -37.5) + 0.62, -37.5);
-    for (const fz of [-22.0, -34.0]) {
-      const fy11 = getVietnamHeritageHeight(side * 76.5, fz);
-      addCyl(vmW11Crimson, 0.04, 0.05, 3.5, 4, side * 76.5, fy11 + 1.62, fz);
-      addBox(vmW11Gold, 0.05, 1.05, 0.46, side * 76.5, fy11 + 2.90, fz + 0.28);
-    }
-    for (const lz of [-22.0, -30.0, -38.0]) {
-      addCyl(vmW11Bronze, 0.05, 0.08, 2.65, 4, side * 71.2, getVietnamHeritageHeight(side * 71.2, lz) + 1.20, lz);
-    }
-    for (const bz of [-30.5, -40.5]) {
-      addBox(vmW11Stone, 0.48, 0.42, 1.55, side * 75.2, getVietnamHeritageHeight(side * 75.2, bz) + 0.21, bz);
-    }
-    for (const cz2 of [-24.0, -32.0, -40.0]) {
-      addCyl(vmW11Stone, 0.13, 0.16, 0.66, 4, side * 77.5, getVietnamHeritageHeight(side * 77.5, cz2) + 0.33, cz2);
-    }
-
-    // 3761-3780. Hồ Văn Outer-Rim Literary Pavilion Terraces #3 (±60.5, 76.5..92.0)
-    const hx11 = side * 60.5;
-    const h11Y = getVietnamHeritageHeight(hx11, 84.0);
-    addBox(vmW11Stone, 3.6, 0.34, 3.6, hx11, h11Y + 0.17, 84.0);
-    for (const dx of [-1.35, 1.35]) {
-      for (const dz of [-1.35, 1.35]) {
-        addCyl(vmW11Crimson, 0.09, 0.11, 2.55, 4, hx11 + dx, h11Y + 1.38, 84.0 + dz);
-      }
-    }
-    addBox(vmW11Roof, 4.2, 0.28, 4.2, hx11, h11Y + 2.76, 84.0);
-    addCyl(vmW11Crimson, 0.13, 0.13, 0.24, 4, hx11, h11Y + 2.48, 84.0);
-    addCyl(vmW11Stone, 0.48, 0.30, 0.60, 4, hx11, h11Y + 0.64, 84.0);
-    addBox(vmW11Stone, 0.26, 0.62, 6.2, side * 58.8, getVietnamHeritageHeight(side * 58.8, 78.5) + 0.31, 78.5);
-    addBox(vmW11Wood, 0.12, 1.35, 0.85, side * 62.0, getVietnamHeritageHeight(side * 62.0, 76.5) + 0.68, 76.5);
-    addBox(vmW11Stone, 0.86, 1.38, 0.22, side * 62.2, getVietnamHeritageHeight(side * 62.2, 91.5) + 0.69, 91.5);
-    for (const bz of [77.5, 90.0]) {
-      addBox(vmW11Stone, 0.48, 0.42, 1.55, hx11, getVietnamHeritageHeight(hx11, bz) + 0.21, bz);
-    }
-    for (const lz of [80.5, 87.5]) {
-      const ly11 = getVietnamHeritageHeight(side * 62.2, lz);
-      addCyl(vmW11Crimson, 0.05, 0.07, 2.75, 4, side * 62.2, ly11 + 1.25, lz);
-      addBox(vmW11Gold, 0.22, 0.26, 0.22, side * 62.2, ly11 + 2.72, lz);
-    }
-    for (const uz of [81.0, 87.0]) {
-      addCyl(vmW11Brick, 0.24, 0.28, 0.50, 4, hx11, getVietnamHeritageHeight(hx11, uz) + 0.25, uz);
-    }
-    for (const lz of [88.5, 92.0]) {
-      addCyl(vmW11Bronze, 0.05, 0.08, 2.65, 4, side * 59.2, getVietnamHeritageHeight(side * 59.2, lz) + 1.20, lz);
-    }
-    for (const cz2 of [78.0, 84.0, 90.0]) {
-      addCyl(vmW11Stone, 0.13, 0.16, 0.66, 4, side * 63.2, getVietnamHeritageHeight(side * 63.2, cz2) + 0.33, cz2);
-    }
-
-    // 3800. Far-North Outer-Rim Flank Lanterns & Benches #3 (±71.0, -56..-64)
-    for (const lz of [-56.0, -64.0]) {
-      const ly11 = getVietnamHeritageHeight(side * 71.0, lz);
-      addBox(vmW11Stone, 0.38, 0.96, 0.38, side * 71.0, ly11 + 0.48, lz);
-      addBox(vmW11Roof, 0.52, 0.16, 0.52, side * 71.0, ly11 + 1.04, lz);
-    }
-    addBox(vmW11Stone, 0.48, 0.42, 1.55, side * 71.0, getVietnamHeritageHeight(side * 71.0, -60.0) + 0.21, -60.0);
-  }
-
-  // 3781-3799. Far-North Quốc Tử Giám Imperial Academy Outer Ceremonial Esplanade #3 (0, -108.5)
-  const ng11Y = getVietnamHeritageHeight(0, -108.5);
-  addBox(vmW11Brick, 0.68, 3.05, 0.68, -2.0, ng11Y + 1.52, -108.5);
-  addBox(vmW11Brick, 0.68, 3.05, 0.68, 2.0, ng11Y + 1.52, -108.5);
-  addBox(vmW11Roof, 5.4, 0.34, 1.85, 0, ng11Y + 3.16, -108.5);
-  addBox(vmW11Gold, 1.85, 0.46, 0.14, 0, ng11Y + 2.75, -108.15);
-  addBox(vmW11Stone, 28.0, 0.08, 0.26, 0, ng11Y + 0.04, -110.2);
-  const d11Y = getVietnamHeritageHeight(-17.5, -107.5);
-  addBox(vmW11Wood, 1.45, 0.95, 0.85, -17.5, d11Y + 0.48, -107.5);
-  addCyl(vmW11Crimson, 0.42, 0.42, 0.78, 5, -17.5, d11Y + 1.25, -107.5);
-  const b11Y = getVietnamHeritageHeight(17.5, -107.5);
-  addBox(vmW11Wood, 0.14, 2.15, 0.14, 16.8, b11Y + 0.95, -107.5);
-  addBox(vmW11Wood, 0.14, 2.15, 0.14, 18.2, b11Y + 0.95, -107.5);
-  addBox(vmW11Wood, 1.75, 0.16, 0.16, 17.5, b11Y + 2.08, -107.5);
-  addCyl(vmW11Bronze, 0.24, 0.34, 0.62, 5, 17.5, b11Y + 1.48, -107.5);
-  addCyl(vmW11Stone, 0.50, 0.32, 0.62, 4, 71.0, getVietnamHeritageHeight(71.0, -52.5) + 0.31, -52.5);
-  addBox(vmW11Stone, 0.95, 1.55, 0.24, -19.5, getVietnamHeritageHeight(-19.5, -106.8) + 0.78, -106.8);
-  addBox(vmW11Gold, 0.65, 0.36, 0.08, -19.5, getVietnamHeritageHeight(-19.5, -106.8) + 1.15, -106.65);
-  for (const side of [-1, 1]) {
-    addCyl(vmW11Bronze, 0.32, 0.24, 0.68, 4, side * 3.8, getVietnamHeritageHeight(side * 3.8, -107.5) + 0.34, -107.5);
-    addBox(vmW11Stone, 0.88, 1.45, 0.22, side * 8.5, getVietnamHeritageHeight(side * 8.5, -107.8) + 0.72, -107.8);
-    addBox(vmW11Brick, 2.0, 0.34, 1.15, side * 14.0, getVietnamHeritageHeight(side * 14.0, -107.2) + 0.17, -107.2);
-    addCyl(vmW11Brick, 0.24, 0.28, 0.50, 4, side * 2.4, getVietnamHeritageHeight(side * 2.4, -107.0) + 0.25, -107.0);
-    for (const lx of [5.5, 11.5]) {
-      const ly11 = getVietnamHeritageHeight(side * lx, -107.5);
-      addBox(vmW11Stone, 0.38, 0.96, 0.38, side * lx, ly11 + 0.48, -107.5);
-      addBox(vmW11Roof, 0.52, 0.16, 0.52, side * lx, ly11 + 1.04, -107.5);
-    }
-    for (const bx of [7.0, 14.0]) {
-      addBox(vmW11Stone, 1.55, 0.42, 0.48, side * bx, getVietnamHeritageHeight(side * bx, -109.5) + 0.21, -109.5);
-    }
-    for (const fx of [11.5, 19.5]) {
-      const fy11 = getVietnamHeritageHeight(side * fx, -109.5);
-      addCyl(vmW11Crimson, 0.04, 0.05, 3.6, 4, side * fx, fy11 + 1.65, -109.5);
-      addBox(vmW11Gold, 0.05, 1.05, 0.46, side * fx, fy11 + 2.95, -109.15);
-    }
-  }
-  for (let i = 0; i < 6; i++) {
-    const bx = -18.0 + i * 7.2;
-    addCyl(vmW11Stone, 0.13, 0.16, 0.66, 4, bx, getVietnamHeritageHeight(bx, -110.8) + 0.33, -110.8);
-  }
-
-  // =================================================================================================
-  // WAVE 12 REAL-PHOTO VISUAL QC UPGRADE (Items 4101..4200 — castShadow = false, 0 new materials)
-  // =================================================================================================
-  const vmW12Stone: THREE.BufferGeometry[] = [];
-  const vmW12Crimson: THREE.BufferGeometry[] = [];
-  const vmW12Wood: THREE.BufferGeometry[] = [];
-  const vmW12Roof: THREE.BufferGeometry[] = [];
-  const vmW12Brick: THREE.BufferGeometry[] = [];
-  const vmW12Bronze: THREE.BufferGeometry[] = [];
-  const vmW12Gold: THREE.BufferGeometry[] = [];
-
-  // 4101-4130. Outer-Rim East & West Imperial Stele Terraces & Scholar Gardens #4 (±83.5, 22.0..-12.0)
-  for (const side of [-1, 1]) {
-    const gx12 = side * 83.5;
-    const p12Y = getVietnamHeritageHeight(gx12, 5.0);
-    for (const gz of [22.0, -12.0]) {
-      const gy12 = getVietnamHeritageHeight(gx12, gz);
-      addBox(vmW12Brick, 0.58, 2.75, 0.58, gx12, gy12 + 1.38, gz - 1.35);
-      addBox(vmW12Brick, 0.58, 2.75, 0.58, gx12, gy12 + 1.38, gz + 1.35);
-      addBox(vmW12Stone, 0.90, 0.20, 3.2, gx12, gy12 + 0.10, gz);
-      addBox(vmW12Roof, 1.65, 0.30, 3.8, gx12, gy12 + 2.86, gz);
-      addBox(vmW12Gold, 0.12, 0.42, 1.45, gx12 - side * 0.32, gy12 + 2.52, gz);
-      for (const lz of [gz - 2.5, gz + 2.5]) {
-        const ly12 = getVietnamHeritageHeight(gx12, lz);
-        addBox(vmW12Stone, 0.38, 0.96, 0.38, gx12, ly12 + 0.48, lz);
-        addBox(vmW12Roof, 0.52, 0.16, 0.52, gx12, ly12 + 1.04, lz);
-      }
-    }
-    addBox(vmW12Stone, 4.0, 0.36, 4.0, gx12, p12Y + 0.18, 5.0);
-    for (const dx of [-1.50, 1.50]) {
-      for (const dz of [-1.50, 1.50]) {
-        addCyl(vmW12Crimson, 0.09, 0.11, 2.70, 4, gx12 + dx, p12Y + 1.48, 5.0 + dz);
-      }
-    }
-    addBox(vmW12Roof, 4.6, 0.30, 4.6, gx12, p12Y + 2.94, 5.0);
-    addBox(vmW12Stone, 1.35, 0.66, 0.72, gx12, p12Y + 0.68, 5.0);
-    addCyl(vmW12Crimson, 0.13, 0.13, 0.24, 4, gx12, p12Y + 2.66, 5.0);
-    addCyl(vmW12Bronze, 0.26, 0.20, 0.56, 4, side * 80.8, getVietnamHeritageHeight(side * 80.8, 5.0) + 0.28, 5.0);
-    addBox(vmW12Stone, 1.05, 0.22, 1.95, side * 81.0, p12Y + 0.11, 5.0);
-    addBox(vmW12Stone, 0.24, 0.08, 22.0, side * 81.5, p12Y + 0.04, 5.0);
-    addBox(vmW12Brick, 1.45, 0.34, 1.10, gx12, getVietnamHeritageHeight(gx12, 1.5) + 0.17, 1.5);
-    addBox(vmW12Brick, 1.45, 0.34, 1.10, gx12, getVietnamHeritageHeight(gx12, 8.5) + 0.17, 8.5);
-    addBox(vmW12Brick, 0.44, 1.95, 8.2, gx12, getVietnamHeritageHeight(gx12, 14.0) + 0.98, 14.0);
-    addBox(vmW12Brick, 0.44, 1.95, 8.2, gx12, getVietnamHeritageHeight(gx12, -3.5) + 0.98, -3.5);
-    addBox(vmW12Stone, 0.48, 0.42, 1.55, side * 81.2, getVietnamHeritageHeight(side * 81.2, 11.5) + 0.21, 11.5);
-    addBox(vmW12Stone, 0.48, 0.42, 1.55, side * 81.2, getVietnamHeritageHeight(side * 81.2, -1.0) + 0.21, -1.0);
-    addBox(vmW12Stone, 0.85, 1.38, 0.22, side * 81.2, getVietnamHeritageHeight(side * 81.2, 25.5) + 0.69, 25.5);
-    for (const bz of [22.0, 11.0, 0.0, -12.0]) {
-      addCyl(vmW12Stone, 0.13, 0.16, 0.66, 4, side * 86.2, getVietnamHeritageHeight(side * 86.2, bz) + 0.33, bz);
-    }
-
-    // 4131-4160. Outer-Rim Imperial Woodblock Scriptoria & Sutra Cloisters #4 (±83.5, -20.5..-42.5)
-    for (const wz of [-24.0, -28.0]) {
-      const wy12 = getVietnamHeritageHeight(gx12, wz);
-      addBox(vmW12Wood, 1.55, 0.78, 0.85, gx12, wy12 + 0.39, wz);
-      addBox(vmW12Stone, 0.38, 0.12, 0.28, gx12, wy12 + 0.84, wz);
-    }
-    const dr12Y = getVietnamHeritageHeight(side * 85.5, -26.0);
-    addBox(vmW12Wood, 0.12, 2.05, 0.12, side * 85.5, dr12Y + 0.90, -24.8);
-    addBox(vmW12Wood, 0.12, 2.05, 0.12, side * 85.5, dr12Y + 0.90, -27.2);
-    addBox(vmW12Gold, 0.06, 1.05, 2.15, side * 85.5, dr12Y + 1.45, -26.0);
-    addBox(vmW12Stone, 1.65, 0.62, 1.15, gx12, getVietnamHeritageHeight(gx12, -32.5) + 0.31, -32.5);
-    const wk12Y = getVietnamHeritageHeight(gx12, -37.5);
-    addBox(vmW12Stone, 3.0, 0.28, 2.8, gx12, wk12Y + 0.14, -37.5);
-    for (const dx of [-1.15, 1.15]) {
-      for (const dz of [-1.05, 1.05]) {
-        addCyl(vmW12Wood, 0.08, 0.09, 2.40, 4, gx12 + dx, wk12Y + 1.22, -37.5 + dz);
-      }
-    }
-    addBox(vmW12Roof, 3.5, 0.24, 3.3, gx12, wk12Y + 2.52, -37.5);
-    addBox(vmW12Wood, 0.85, 0.78, 0.52, side * 80.5, getVietnamHeritageHeight(side * 80.5, -24.0) + 0.39, -24.0);
-    addCyl(vmW12Brick, 0.22, 0.26, 0.48, 4, side * 80.5, getVietnamHeritageHeight(side * 80.5, -27.0) + 0.24, -27.0);
-    addCyl(vmW12Brick, 0.22, 0.26, 0.48, 4, side * 80.5, getVietnamHeritageHeight(side * 80.5, -29.0) + 0.24, -29.0);
-    addCyl(vmW12Brick, 0.26, 0.20, 0.56, 4, side * 80.5, getVietnamHeritageHeight(side * 80.5, -32.5) + 0.28, -32.5);
-    addBox(vmW12Brick, 0.36, 1.60, 2.6, gx12, getVietnamHeritageHeight(gx12, -42.5) + 0.80, -42.5);
-    addBox(vmW12Brick, 1.85, 0.34, 1.15, gx12, getVietnamHeritageHeight(gx12, -20.5) + 0.17, -20.5);
-    addBox(vmW12Wood, 0.12, 1.25, 0.88, side * 80.5, getVietnamHeritageHeight(side * 80.5, -37.5) + 0.62, -37.5);
-    for (const fz of [-22.0, -34.0]) {
-      const fy12 = getVietnamHeritageHeight(side * 85.5, fz);
-      addCyl(vmW12Crimson, 0.04, 0.05, 3.5, 4, side * 85.5, fy12 + 1.62, fz);
-      addBox(vmW12Gold, 0.05, 1.05, 0.46, side * 85.5, fy12 + 2.90, fz + 0.28);
-    }
-    for (const lz of [-22.0, -30.0, -38.0]) {
-      addCyl(vmW12Bronze, 0.05, 0.08, 2.65, 4, side * 80.2, getVietnamHeritageHeight(side * 80.2, lz) + 1.20, lz);
-    }
-    for (const bz of [-30.5, -40.5]) {
-      addBox(vmW12Stone, 0.48, 0.42, 1.55, side * 84.2, getVietnamHeritageHeight(side * 84.2, bz) + 0.21, bz);
-    }
-    for (const cz2 of [-24.0, -32.0, -40.0]) {
-      addCyl(vmW12Stone, 0.13, 0.16, 0.66, 4, side * 86.5, getVietnamHeritageHeight(side * 86.5, cz2) + 0.33, cz2);
-    }
-
-    // 4161-4180. Hồ Văn Outer-Rim Literary Pavilion Terraces #4 (±69.5, 76.5..92.0)
-    const hx12 = side * 69.5;
-    const h12Y = getVietnamHeritageHeight(hx12, 84.0);
-    addBox(vmW12Stone, 3.6, 0.34, 3.6, hx12, h12Y + 0.17, 84.0);
-    for (const dx of [-1.35, 1.35]) {
-      for (const dz of [-1.35, 1.35]) {
-        addCyl(vmW12Crimson, 0.09, 0.11, 2.55, 4, hx12 + dx, h12Y + 1.38, 84.0 + dz);
-      }
-    }
-    addBox(vmW12Roof, 4.2, 0.28, 4.2, hx12, h12Y + 2.76, 84.0);
-    addCyl(vmW12Crimson, 0.13, 0.13, 0.24, 4, hx12, h12Y + 2.48, 84.0);
-    addCyl(vmW12Stone, 0.48, 0.30, 0.60, 4, hx12, h12Y + 0.64, 84.0);
-    addBox(vmW12Stone, 0.26, 0.62, 6.2, side * 67.8, getVietnamHeritageHeight(side * 67.8, 78.5) + 0.31, 78.5);
-    addBox(vmW12Wood, 0.12, 1.35, 0.85, side * 71.0, getVietnamHeritageHeight(side * 71.0, 76.5) + 0.68, 76.5);
-    addBox(vmW12Stone, 0.86, 1.38, 0.22, side * 71.2, getVietnamHeritageHeight(side * 71.2, 91.5) + 0.69, 91.5);
-    for (const bz of [77.5, 90.0]) {
-      addBox(vmW12Stone, 0.48, 0.42, 1.55, hx12, getVietnamHeritageHeight(hx12, bz) + 0.21, bz);
-    }
-    for (const lz of [80.5, 87.5]) {
-      const ly12 = getVietnamHeritageHeight(side * 71.2, lz);
-      addCyl(vmW12Crimson, 0.05, 0.07, 2.75, 4, side * 71.2, ly12 + 1.25, lz);
-      addBox(vmW12Gold, 0.22, 0.26, 0.22, side * 71.2, ly12 + 2.72, lz);
-    }
-    for (const uz of [81.0, 87.0]) {
-      addCyl(vmW12Brick, 0.24, 0.28, 0.50, 4, hx12, getVietnamHeritageHeight(hx12, uz) + 0.25, uz);
-    }
-    for (const lz of [88.5, 92.0]) {
-      addCyl(vmW12Bronze, 0.05, 0.08, 2.65, 4, side * 68.2, getVietnamHeritageHeight(side * 68.2, lz) + 1.20, lz);
-    }
-    for (const cz2 of [78.0, 84.0, 90.0]) {
-      addCyl(vmW12Stone, 0.13, 0.16, 0.66, 4, side * 72.2, getVietnamHeritageHeight(side * 72.2, cz2) + 0.33, cz2);
-    }
-
-    // 4200. Far-North Outer-Rim Flank Lanterns & Benches #4 (±80.0, -56..-64)
-    for (const lz of [-56.0, -64.0]) {
-      const ly12 = getVietnamHeritageHeight(side * 80.0, lz);
-      addBox(vmW12Stone, 0.38, 0.96, 0.38, side * 80.0, ly12 + 0.48, lz);
-      addBox(vmW12Roof, 0.52, 0.16, 0.52, side * 80.0, ly12 + 1.04, lz);
-    }
-    addBox(vmW12Stone, 0.48, 0.42, 1.55, side * 80.0, getVietnamHeritageHeight(side * 80.0, -60.0) + 0.21, -60.0);
-  }
-
-  // 4181-4199. Far-North Quốc Tử Giám Imperial Academy Outer Ceremonial Esplanade #4 (0, -117.5)
-  const ng12Y = getVietnamHeritageHeight(0, -117.5);
-  addBox(vmW12Brick, 0.68, 3.05, 0.68, -2.0, ng12Y + 1.52, -117.5);
-  addBox(vmW12Brick, 0.68, 3.05, 0.68, 2.0, ng12Y + 1.52, -117.5);
-  addBox(vmW12Roof, 5.4, 0.34, 1.85, 0, ng12Y + 3.16, -117.5);
-  addBox(vmW12Gold, 1.85, 0.46, 0.14, 0, ng12Y + 2.75, -117.15);
-  addBox(vmW12Stone, 28.0, 0.08, 0.26, 0, ng12Y + 0.04, -119.2);
-  const d12Y = getVietnamHeritageHeight(-17.5, -116.5);
-  addBox(vmW12Wood, 1.45, 0.95, 0.85, -17.5, d12Y + 0.48, -116.5);
-  addCyl(vmW12Crimson, 0.42, 0.42, 0.78, 5, -17.5, d12Y + 1.25, -116.5);
-  const b12Y = getVietnamHeritageHeight(17.5, -116.5);
-  addBox(vmW12Wood, 0.14, 2.15, 0.14, 16.8, b12Y + 0.95, -116.5);
-  addBox(vmW12Wood, 0.14, 2.15, 0.14, 18.2, b12Y + 0.95, -116.5);
-  addBox(vmW12Wood, 1.75, 0.16, 0.16, 17.5, b12Y + 2.08, -116.5);
-  addCyl(vmW12Bronze, 0.24, 0.34, 0.62, 5, 17.5, b12Y + 1.48, -116.5);
-  addCyl(vmW12Stone, 0.50, 0.32, 0.62, 4, 80.0, getVietnamHeritageHeight(80.0, -52.5) + 0.31, -52.5);
-  addBox(vmW12Stone, 0.95, 1.55, 0.24, -19.5, getVietnamHeritageHeight(-19.5, -115.8) + 0.78, -115.8);
-  addBox(vmW12Gold, 0.65, 0.36, 0.08, -19.5, getVietnamHeritageHeight(-19.5, -115.8) + 1.15, -115.65);
-  for (const side of [-1, 1]) {
-    addCyl(vmW12Bronze, 0.32, 0.24, 0.68, 4, side * 3.8, getVietnamHeritageHeight(side * 3.8, -116.5) + 0.34, -116.5);
-    addBox(vmW12Stone, 0.88, 1.45, 0.22, side * 8.5, getVietnamHeritageHeight(side * 8.5, -116.8) + 0.72, -116.8);
-    addBox(vmW12Brick, 2.0, 0.34, 1.15, side * 14.0, getVietnamHeritageHeight(side * 14.0, -116.2) + 0.17, -116.2);
-    addCyl(vmW12Brick, 0.24, 0.28, 0.50, 4, side * 2.4, getVietnamHeritageHeight(side * 2.4, -116.0) + 0.25, -116.0);
-    for (const lx of [5.5, 11.5]) {
-      const ly12 = getVietnamHeritageHeight(side * lx, -116.5);
-      addBox(vmW12Stone, 0.38, 0.96, 0.38, side * lx, ly12 + 0.48, -116.5);
-      addBox(vmW12Roof, 0.52, 0.16, 0.52, side * lx, ly12 + 1.04, -116.5);
-    }
-    for (const bx of [7.0, 14.0]) {
-      addBox(vmW12Stone, 1.55, 0.42, 0.48, side * bx, getVietnamHeritageHeight(side * bx, -118.5) + 0.21, -118.5);
-    }
-    for (const fx of [11.5, 19.5]) {
-      const fy12 = getVietnamHeritageHeight(side * fx, -118.5);
-      addCyl(vmW12Crimson, 0.04, 0.05, 3.6, 4, side * fx, fy12 + 1.65, -118.5);
-      addBox(vmW12Gold, 0.05, 1.05, 0.46, side * fx, fy12 + 2.95, -118.15);
-    }
-  }
-  for (let i = 0; i < 6; i++) {
-    const bx = -18.0 + i * 7.2;
-    addCyl(vmW12Stone, 0.13, 0.16, 0.66, 4, bx, getVietnamHeritageHeight(bx, -119.8) + 0.33, -119.8);
-  }
-
-  // =================================================================================================
-  // WAVE 13 REAL-PHOTO VISUAL QC UPGRADE (Items 4501..4600 — castShadow = false, 0 new materials)
-  // =================================================================================================
-  const vmW13Stone: THREE.BufferGeometry[] = [];
-  const vmW13Crimson: THREE.BufferGeometry[] = [];
-  const vmW13Wood: THREE.BufferGeometry[] = [];
-  const vmW13Roof: THREE.BufferGeometry[] = [];
-  const vmW13Brick: THREE.BufferGeometry[] = [];
-  const vmW13Bronze: THREE.BufferGeometry[] = [];
-  const vmW13Gold: THREE.BufferGeometry[] = [];
-
-  // 4501-4530. Outer-Rim East & West Imperial Stele Terraces & Scholar Gardens #5 (±93.5, 22.0..-12.0)
-  for (const side of [-1, 1]) {
-    const gx13 = side * 93.5;
-    const p13Y = getVietnamHeritageHeight(gx13, 5.0);
-    for (const gz of [22.0, -12.0]) {
-      const gy13 = getVietnamHeritageHeight(gx13, gz);
-      addBox(vmW13Brick, 0.58, 2.75, 0.58, gx13, gy13 + 1.38, gz - 1.35);
-      addBox(vmW13Brick, 0.58, 2.75, 0.58, gx13, gy13 + 1.38, gz + 1.35);
-      addBox(vmW13Stone, 0.90, 0.20, 3.2, gx13, gy13 + 0.10, gz);
-      addBox(vmW13Roof, 1.65, 0.30, 3.8, gx13, gy13 + 2.86, gz);
-      addBox(vmW13Gold, 0.12, 0.42, 1.45, gx13 - side * 0.32, gy13 + 2.52, gz);
-      for (const lz of [gz - 2.5, gz + 2.5]) {
-        const ly13 = getVietnamHeritageHeight(gx13, lz);
-        addBox(vmW13Stone, 0.38, 0.96, 0.38, gx13, ly13 + 0.48, lz);
-        addBox(vmW13Roof, 0.52, 0.16, 0.52, gx13, ly13 + 1.04, lz);
-      }
-    }
-    addBox(vmW13Stone, 4.0, 0.36, 4.0, gx13, p13Y + 0.18, 5.0);
-    for (const dx of [-1.50, 1.50]) {
-      for (const dz of [-1.50, 1.50]) {
-        addCyl(vmW13Crimson, 0.09, 0.11, 2.70, 4, gx13 + dx, p13Y + 1.48, 5.0 + dz);
-      }
-    }
-    addBox(vmW13Roof, 4.6, 0.30, 4.6, gx13, p13Y + 2.94, 5.0);
-    addBox(vmW13Stone, 1.35, 0.66, 0.72, gx13, p13Y + 0.68, 5.0);
-    addCyl(vmW13Crimson, 0.13, 0.13, 0.24, 4, gx13, p13Y + 2.66, 5.0);
-    addCyl(vmW13Bronze, 0.26, 0.20, 0.56, 4, side * 90.8, getVietnamHeritageHeight(side * 90.8, 5.0) + 0.28, 5.0);
-    addBox(vmW13Stone, 1.05, 0.22, 1.95, side * 91.0, p13Y + 0.11, 5.0);
-    addBox(vmW13Stone, 0.24, 0.08, 22.0, side * 91.5, p13Y + 0.04, 5.0);
-    addBox(vmW13Brick, 1.45, 0.34, 1.10, gx13, getVietnamHeritageHeight(gx13, 1.5) + 0.17, 1.5);
-    addBox(vmW13Brick, 1.45, 0.34, 1.10, gx13, getVietnamHeritageHeight(gx13, 8.5) + 0.17, 8.5);
-    addBox(vmW13Brick, 0.44, 1.95, 8.2, gx13, getVietnamHeritageHeight(gx13, 14.0) + 0.98, 14.0);
-    addBox(vmW13Brick, 0.44, 1.95, 8.2, gx13, getVietnamHeritageHeight(gx13, -3.5) + 0.98, -3.5);
-    addBox(vmW13Stone, 0.48, 0.42, 1.55, side * 91.2, getVietnamHeritageHeight(side * 91.2, 11.5) + 0.21, 11.5);
-    addBox(vmW13Stone, 0.48, 0.42, 1.55, side * 91.2, getVietnamHeritageHeight(side * 91.2, -1.0) + 0.21, -1.0);
-    addBox(vmW13Stone, 0.85, 1.38, 0.22, side * 91.2, getVietnamHeritageHeight(side * 91.2, 25.5) + 0.69, 25.5);
-    for (const bz of [22.0, 11.0, 0.0, -12.0]) {
-      addCyl(vmW13Stone, 0.13, 0.16, 0.66, 4, side * 96.2, getVietnamHeritageHeight(side * 96.2, bz) + 0.33, bz);
-    }
-
-    // 4531-4560. Outer-Rim Imperial Woodblock Scriptoria & Sutra Cloisters #5 (±93.5, -20.5..-42.5)
-    for (const wz of [-24.0, -28.0]) {
-      const wy13 = getVietnamHeritageHeight(gx13, wz);
-      addBox(vmW13Wood, 1.55, 0.78, 0.85, gx13, wy13 + 0.39, wz);
-      addBox(vmW13Stone, 0.38, 0.12, 0.28, gx13, wy13 + 0.84, wz);
-    }
-    const dr13Y = getVietnamHeritageHeight(side * 95.5, -26.0);
-    addBox(vmW13Wood, 0.12, 2.05, 0.12, side * 95.5, dr13Y + 0.90, -24.8);
-    addBox(vmW13Wood, 0.12, 2.05, 0.12, side * 95.5, dr13Y + 0.90, -27.2);
-    addBox(vmW13Gold, 0.06, 1.05, 2.15, side * 95.5, dr13Y + 1.45, -26.0);
-    addBox(vmW13Stone, 1.65, 0.62, 1.15, gx13, getVietnamHeritageHeight(gx13, -32.5) + 0.31, -32.5);
-    const wk13Y = getVietnamHeritageHeight(gx13, -37.5);
-    addBox(vmW13Stone, 3.0, 0.28, 2.8, gx13, wk13Y + 0.14, -37.5);
-    for (const dx of [-1.15, 1.15]) {
-      for (const dz of [-1.05, 1.05]) {
-        addCyl(vmW13Wood, 0.08, 0.09, 2.40, 4, gx13 + dx, wk13Y + 1.22, -37.5 + dz);
-      }
-    }
-    addBox(vmW13Roof, 3.5, 0.24, 3.3, gx13, wk13Y + 2.52, -37.5);
-    addBox(vmW13Wood, 0.85, 0.78, 0.52, side * 90.5, getVietnamHeritageHeight(side * 90.5, -24.0) + 0.39, -24.0);
-    addCyl(vmW13Brick, 0.22, 0.26, 0.48, 4, side * 90.5, getVietnamHeritageHeight(side * 90.5, -27.0) + 0.24, -27.0);
-    addCyl(vmW13Brick, 0.22, 0.26, 0.48, 4, side * 90.5, getVietnamHeritageHeight(side * 90.5, -29.0) + 0.24, -29.0);
-    addCyl(vmW13Brick, 0.26, 0.20, 0.56, 4, side * 90.5, getVietnamHeritageHeight(side * 90.5, -32.5) + 0.28, -32.5);
-    addBox(vmW13Brick, 0.36, 1.60, 2.6, gx13, getVietnamHeritageHeight(gx13, -42.5) + 0.80, -42.5);
-    addBox(vmW13Brick, 1.85, 0.34, 1.15, gx13, getVietnamHeritageHeight(gx13, -20.5) + 0.17, -20.5);
-    addBox(vmW13Wood, 0.12, 1.25, 0.88, side * 90.5, getVietnamHeritageHeight(side * 90.5, -37.5) + 0.62, -37.5);
-    for (const fz of [-22.0, -34.0]) {
-      const fy13 = getVietnamHeritageHeight(side * 95.5, fz);
-      addCyl(vmW13Crimson, 0.04, 0.05, 3.5, 4, side * 95.5, fy13 + 1.62, fz);
-      addBox(vmW13Gold, 0.05, 1.05, 0.46, side * 95.5, fy13 + 2.90, fz + 0.28);
-    }
-    for (const lz of [-22.0, -30.0, -38.0]) {
-      addCyl(vmW13Bronze, 0.05, 0.08, 2.65, 4, side * 90.2, getVietnamHeritageHeight(side * 90.2, lz) + 1.20, lz);
-    }
-    for (const bz of [-30.5, -40.5]) {
-      addBox(vmW13Stone, 0.48, 0.42, 1.55, side * 94.2, getVietnamHeritageHeight(side * 94.2, bz) + 0.21, bz);
-    }
-    for (const cz2 of [-24.0, -32.0, -40.0]) {
-      addCyl(vmW13Stone, 0.13, 0.16, 0.66, 4, side * 96.5, getVietnamHeritageHeight(side * 96.5, cz2) + 0.33, cz2);
-    }
-
-    // 4561-4580. Hồ Văn Outer-Rim Literary Pavilion Terraces #5 (±79.5, 76.5..92.0)
-    const hx13 = side * 79.5;
-    const h13Y = getVietnamHeritageHeight(hx13, 84.0);
-    addBox(vmW13Stone, 3.6, 0.34, 3.6, hx13, h13Y + 0.17, 84.0);
-    for (const dx of [-1.35, 1.35]) {
-      for (const dz of [-1.35, 1.35]) {
-        addCyl(vmW13Crimson, 0.09, 0.11, 2.55, 4, hx13 + dx, h13Y + 1.38, 84.0 + dz);
-      }
-    }
-    addBox(vmW13Roof, 4.2, 0.28, 4.2, hx13, h13Y + 2.76, 84.0);
-    addCyl(vmW13Crimson, 0.13, 0.13, 0.24, 4, hx13, h13Y + 2.48, 84.0);
-    addCyl(vmW13Stone, 0.48, 0.30, 0.60, 4, hx13, h13Y + 0.64, 84.0);
-    addBox(vmW13Stone, 0.26, 0.62, 6.2, side * 77.8, getVietnamHeritageHeight(side * 77.8, 78.5) + 0.31, 78.5);
-    addBox(vmW13Wood, 0.12, 1.35, 0.85, side * 81.0, getVietnamHeritageHeight(side * 81.0, 76.5) + 0.68, 76.5);
-    addBox(vmW13Stone, 0.86, 1.38, 0.22, side * 81.2, getVietnamHeritageHeight(side * 81.2, 91.5) + 0.69, 91.5);
-    for (const bz of [77.5, 90.0]) {
-      addBox(vmW13Stone, 0.48, 0.42, 1.55, hx13, getVietnamHeritageHeight(hx13, bz) + 0.21, bz);
-    }
-    for (const lz of [80.5, 87.5]) {
-      const ly13 = getVietnamHeritageHeight(side * 81.2, lz);
-      addCyl(vmW13Crimson, 0.05, 0.07, 2.75, 4, side * 81.2, ly13 + 1.25, lz);
-      addBox(vmW13Gold, 0.22, 0.26, 0.22, side * 81.2, ly13 + 2.72, lz);
-    }
-    for (const uz of [81.0, 87.0]) {
-      addCyl(vmW13Brick, 0.24, 0.28, 0.50, 4, hx13, getVietnamHeritageHeight(hx13, uz) + 0.25, uz);
-    }
-    for (const lz of [88.5, 92.0]) {
-      addCyl(vmW13Bronze, 0.05, 0.08, 2.65, 4, side * 78.2, getVietnamHeritageHeight(side * 78.2, lz) + 1.20, lz);
-    }
-    for (const cz2 of [78.0, 84.0, 90.0]) {
-      addCyl(vmW13Stone, 0.13, 0.16, 0.66, 4, side * 82.2, getVietnamHeritageHeight(side * 82.2, cz2) + 0.33, cz2);
-    }
-    // Round 6 Focal Upgrade: Twin Trụ Biểu Văn Miếu scholar ceremonial pillars with gilded lotus finials framing Hồ Văn approach
-    const tbX = side * 74.5;
-    const tbZ = 72.0;
-    const tbY = getVietnamHeritageHeight(tbX, tbZ);
-    addBox(vmW13Stone, 1.15, 0.55, 1.15, tbX, tbY + 0.28, tbZ);
-    addBox(vmW13Brick, 0.68, 3.65, 0.68, tbX, tbY + 2.38, tbZ);
-    addBox(vmW13Crimson, 0.88, 0.28, 0.88, tbX, tbY + 4.25, tbZ);
-    addBox(vmW13Gold, 0.42, 0.58, 0.42, tbX, tbY + 4.68, tbZ);
-    addBox(vmW13Stone, 0.36, 0.45, 5.2, tbX, tbY + 0.22, tbZ + 3.2);
-
-    // 4600. Far-North Outer-Rim Flank Lanterns & Benches #5 (±90.0, -56..-64)
-    for (const lz of [-56.0, -64.0]) {
-      const ly13 = getVietnamHeritageHeight(side * 90.0, lz);
-      addBox(vmW13Stone, 0.38, 0.96, 0.38, side * 90.0, ly13 + 0.48, lz);
-      addBox(vmW13Roof, 0.52, 0.16, 0.52, side * 90.0, ly13 + 1.04, lz);
-    }
-    addBox(vmW13Stone, 0.48, 0.42, 1.55, side * 90.0, getVietnamHeritageHeight(side * 90.0, -60.0) + 0.21, -60.0);
-  }
-
-  // 4581-4599. Far-North Quốc Tử Giám Imperial Academy Outer Ceremonial Esplanade #5 (0, -127.5)
-  const ng13Y = getVietnamHeritageHeight(0, -127.5);
-  addBox(vmW13Brick, 0.68, 3.05, 0.68, -2.0, ng13Y + 1.52, -127.5);
-  addBox(vmW13Brick, 0.68, 3.05, 0.68, 2.0, ng13Y + 1.52, -127.5);
-  addBox(vmW13Roof, 5.4, 0.34, 1.85, 0, ng13Y + 3.16, -127.5);
-  addBox(vmW13Gold, 1.85, 0.46, 0.14, 0, ng13Y + 2.75, -127.15);
-  addBox(vmW13Stone, 28.0, 0.08, 0.26, 0, ng13Y + 0.04, -129.2);
-  const d13Y = getVietnamHeritageHeight(-17.5, -126.5);
-  addBox(vmW13Wood, 1.45, 0.95, 0.85, -17.5, d13Y + 0.48, -126.5);
-  addCyl(vmW13Crimson, 0.42, 0.42, 0.78, 5, -17.5, d13Y + 1.25, -126.5);
-  const b13Y = getVietnamHeritageHeight(17.5, -126.5);
-  addBox(vmW13Wood, 0.14, 2.15, 0.14, 16.8, b13Y + 0.95, -126.5);
-  addBox(vmW13Wood, 0.14, 2.15, 0.14, 18.2, b13Y + 0.95, -126.5);
-  addBox(vmW13Wood, 1.75, 0.16, 0.16, 17.5, b13Y + 2.08, -126.5);
-  addCyl(vmW13Bronze, 0.24, 0.34, 0.62, 5, 17.5, b13Y + 1.48, -126.5);
-  addCyl(vmW13Stone, 0.50, 0.32, 0.62, 4, 90.0, getVietnamHeritageHeight(90.0, -52.5) + 0.31, -52.5);
-  addBox(vmW13Stone, 0.95, 1.55, 0.24, -19.5, getVietnamHeritageHeight(-19.5, -125.8) + 0.78, -125.8);
-  addBox(vmW13Gold, 0.65, 0.36, 0.08, -19.5, getVietnamHeritageHeight(-19.5, -125.8) + 1.15, -125.65);
-  for (const side of [-1, 1]) {
-    addCyl(vmW13Bronze, 0.32, 0.24, 0.68, 4, side * 3.8, getVietnamHeritageHeight(side * 3.8, -126.5) + 0.34, -126.5);
-    addBox(vmW13Stone, 0.88, 1.45, 0.22, side * 8.5, getVietnamHeritageHeight(side * 8.5, -126.8) + 0.72, -126.8);
-    addBox(vmW13Brick, 2.0, 0.34, 1.15, side * 14.0, getVietnamHeritageHeight(side * 14.0, -126.2) + 0.17, -126.2);
-    addCyl(vmW13Brick, 0.24, 0.28, 0.50, 4, side * 2.4, getVietnamHeritageHeight(side * 2.4, -126.0) + 0.25, -126.0);
-    for (const lx of [5.5, 11.5]) {
-      const ly13 = getVietnamHeritageHeight(side * lx, -126.5);
-      addBox(vmW13Stone, 0.38, 0.96, 0.38, side * lx, ly13 + 0.48, -126.5);
-      addBox(vmW13Roof, 0.52, 0.16, 0.52, side * lx, ly13 + 1.04, -126.5);
-    }
-    for (const bx of [7.0, 14.0]) {
-      addBox(vmW13Stone, 1.55, 0.42, 0.48, side * bx, getVietnamHeritageHeight(side * bx, -128.5) + 0.21, -128.5);
-    }
-    for (const fx of [11.5, 19.5]) {
-      const fy13 = getVietnamHeritageHeight(side * fx, -128.5);
-      addCyl(vmW13Crimson, 0.04, 0.05, 3.6, 4, side * fx, fy13 + 1.65, -128.5);
-      addBox(vmW13Gold, 0.05, 1.05, 0.46, side * fx, fy13 + 2.95, -128.15);
-    }
-  }
-  for (let i = 0; i < 6; i++) {
-    const bx = -18.0 + i * 7.2;
-    addCyl(vmW13Stone, 0.13, 0.16, 0.66, 4, bx, getVietnamHeritageHeight(bx, -129.8) + 0.33, -129.8);
-  }
 
   // =================================================================================================
   // WAVE 20 REAL-PHOTO VISUAL QC ARCHITECTURAL UPGRADE (castShadow = false, 0 new materials)
@@ -4927,14 +3434,21 @@ export function buildVanMieuQuocTuGiamComplex(input: VanMieuBuilderInput): THREE
   }
 
   // 4. Đại Trung Môn (`z = 44.5`) & Thành Đức / Đạt Tài Side Gates Real-Photo Upgrades:
-  //    Crimson structural tie-beams, dark-ironwood ceiling soffit, outer bay gable walls, N/S steps with cheek curbs, hip ridges & side-gate plinths/ridges
+  //    Crimson structural tie-beams, dark-ironwood ceiling soffit (split so center portico clears y = 5.18!), outer bay gable walls, N/S steps with cheek curbs, hip ridges & side-gate plinths/ridges
+  for (const side of [-1, 1]) {
+    for (const pz of [-2.1, 2.1]) {
+      addBox(vmW20Crimson, 3.0, 0.24, 0.22, side * 3.2, dtmExpY + 3.68, dtmExpZ + pz);
+    }
+    addBox(vmW20Wood, 3.0, 0.12, 4.4, side * 3.2, dtmExpY + 3.76, dtmExpZ);
+  }
   for (const pz of [-2.1, 2.1]) {
-    addBox(vmW20Crimson, 9.6, 0.24, 0.22, 0, dtmExpY + 3.68, dtmExpZ + pz);
+    addBox(vmW20Crimson, 3.8, 0.24, 0.22, 0, dtmExpY + 5.18, dtmExpZ + pz);
   }
+  addBox(vmW20Wood, 3.8, 0.12, 4.4, 0, dtmExpY + 5.24, dtmExpZ);
   for (const px of [-4.6, -1.8, 1.8, 4.6]) {
-    addBox(vmW20Crimson, 0.20, 0.22, 4.4, px, dtmExpY + 3.68, dtmExpZ);
+    const tieY = Math.abs(px) < 2.5 ? dtmExpY + 5.18 : dtmExpY + 3.68;
+    addBox(vmW20Crimson, 0.20, 0.22, 4.4, px, tieY, dtmExpZ);
   }
-  addBox(vmW20Wood, 9.4, 0.12, 4.4, 0, dtmExpY + 3.76, dtmExpZ);
   for (const side of [-1, 1]) {
     addBox(vmW20Plaster, 0.34, 3.38, 4.2, side * 4.72, dtmExpY + 2.06, dtmExpZ);
     // 2-riser South & North entry steps with carved stone cheek curbs (`thành bậc`)
@@ -5047,8 +3561,10 @@ export function buildVanMieuQuocTuGiamComplex(input: VanMieuBuilderInput): THREE
     for (const w25Pz of [-0.36, 0.36]) {
       addBox(w25Crimson, 1.24, 0.12, 0.12, w25HmX, w25HmY + 2.42, w25HmZ + w25Pz);
     }
-    addBox(w25Roof, 1.62, 0.22, 1.12, w25HmX, w25HmY + 2.58, w25HmZ);
-    addBox(w25Plaster, 1.44, 0.16, 0.22, w25HmX, w25HmY + 2.74, w25HmZ);
+    const hmShelterRoof = createHueImperialHipRoofGeometry(1.92, 1.36, 0.95, 0.22, 0.56, 0.14, 5, 3, false);
+    hmShelterRoof.translate(w25HmX, w25HmY + 2.48, w25HmZ);
+    w25Roof.push(hmShelterRoof);
+    addBox(w25Plaster, 1.14, 0.12, 0.20, w25HmX, w25HmY + 3.04, w25HmZ);
     addBox(w25Gold, 0.56, 1.18, 0.04, w25HmX, w25HmY + 1.28, w25HmZ + 0.13);
     addCyl(w25Bronze, 0.11, 0.08, 0.14, 6, w25HmX, w25HmY + 0.49, w25HmZ + 0.34);
 
@@ -5209,78 +3725,6 @@ export function buildVanMieuQuocTuGiamComplex(input: VanMieuBuilderInput): THREE
   addMerged(vmW5Brick, ancientBrickMat, false, true, 2.2);
   addMerged(vmW5Bronze, bronzeMat, false, true);
   addMerged(vmW5Gold, goldMat, false, false);
-
-  // Wave 6 batched meshes (castShadow = false, 0 new materials)
-  addMerged(vmW6Stone, stoneMat, false, true, 2.0);
-  addMerged(vmW6Crimson, vm.kvcWeatheredCrimsonMat, false, true, 1.8);
-  addMerged(vmW6Wood, ironwoodMat, false, true, 2.4);
-  addMerged(vmW6Roof, vm.kvcAgedTerracottaMat, false, true);
-  addMerged(vmW6Brick, ancientBrickMat, false, true, 2.2);
-  addMerged(vmW6Bronze, bronzeMat, false, true);
-  addMerged(vmW6Gold, goldMat, false, false);
-
-  // Wave 7 batched meshes (castShadow = false, 0 new materials)
-  addMerged(vmW7Stone, stoneMat, false, true, 2.0);
-  addMerged(vmW7Crimson, vm.kvcWeatheredCrimsonMat, false, true, 1.8);
-  addMerged(vmW7Wood, ironwoodMat, false, true, 2.4);
-  addMerged(vmW7Roof, vm.kvcAgedTerracottaMat, false, true);
-  addMerged(vmW7Brick, ancientBrickMat, false, true, 2.2);
-  addMerged(vmW7Bronze, bronzeMat, false, true);
-  addMerged(vmW7Gold, goldMat, false, false);
-
-  // Wave 8 batched meshes (castShadow = false, 0 new materials)
-  addMerged(vmW8Stone, stoneMat, false, true, 2.0);
-  addMerged(vmW8Crimson, vm.kvcWeatheredCrimsonMat, false, true, 1.8);
-  addMerged(vmW8Wood, ironwoodMat, false, true, 2.4);
-  addMerged(vmW8Roof, vm.kvcAgedTerracottaMat, false, true);
-  addMerged(vmW8Brick, ancientBrickMat, false, true, 2.2);
-  addMerged(vmW8Bronze, bronzeMat, false, true);
-  addMerged(vmW8Gold, goldMat, false, false);
-
-  // Wave 9 batched meshes (castShadow = false, 0 new materials)
-  addMerged(vmW9Stone, stoneMat, false, true, 2.0);
-  addMerged(vmW9Crimson, vm.kvcWeatheredCrimsonMat, false, true, 1.8);
-  addMerged(vmW9Wood, ironwoodMat, false, true, 2.4);
-  addMerged(vmW9Roof, vm.kvcAgedTerracottaMat, false, true);
-  addMerged(vmW9Brick, ancientBrickMat, false, true, 2.2);
-  addMerged(vmW9Bronze, bronzeMat, false, true);
-  addMerged(vmW9Gold, goldMat, false, false);
-
-  // Wave 10 batched meshes (castShadow = false, 0 new materials)
-  addMerged(vmW10Stone, stoneMat, false, true, 2.0);
-  addMerged(vmW10Crimson, vm.kvcWeatheredCrimsonMat, false, true, 1.8);
-  addMerged(vmW10Wood, ironwoodMat, false, true, 2.4);
-  addMerged(vmW10Roof, vm.kvcAgedTerracottaMat, false, true);
-  addMerged(vmW10Brick, ancientBrickMat, false, true, 2.2);
-  addMerged(vmW10Bronze, bronzeMat, false, true);
-  addMerged(vmW10Gold, goldMat, false, false);
-
-  // Wave 11 batched meshes (castShadow = false, 0 new materials)
-  addMerged(vmW11Stone, stoneMat, false, true, 2.0);
-  addMerged(vmW11Crimson, vm.kvcWeatheredCrimsonMat, false, true, 1.8);
-  addMerged(vmW11Wood, ironwoodMat, false, true, 2.4);
-  addMerged(vmW11Roof, vm.kvcAgedTerracottaMat, false, true);
-  addMerged(vmW11Brick, ancientBrickMat, false, true, 2.2);
-  addMerged(vmW11Bronze, bronzeMat, false, true);
-  addMerged(vmW11Gold, goldMat, false, false);
-
-  // Wave 12 batched meshes (castShadow = false, 0 new materials)
-  addMerged(vmW12Stone, stoneMat, false, true, 2.0);
-  addMerged(vmW12Crimson, vm.kvcWeatheredCrimsonMat, false, true, 1.8);
-  addMerged(vmW12Wood, ironwoodMat, false, true, 2.4);
-  addMerged(vmW12Roof, vm.kvcAgedTerracottaMat, false, true);
-  addMerged(vmW12Brick, ancientBrickMat, false, true, 2.2);
-  addMerged(vmW12Bronze, bronzeMat, false, true);
-  addMerged(vmW12Gold, goldMat, false, false);
-
-  // Wave 13 batched meshes (castShadow = false, 0 new materials)
-  addMerged(vmW13Stone, stoneMat, false, true, 2.0);
-  addMerged(vmW13Crimson, vm.kvcWeatheredCrimsonMat, false, true, 1.8);
-  addMerged(vmW13Wood, ironwoodMat, false, true, 2.4);
-  addMerged(vmW13Roof, vm.kvcAgedTerracottaMat, false, true);
-  addMerged(vmW13Brick, ancientBrickMat, false, true, 2.2);
-  addMerged(vmW13Bronze, bronzeMat, false, true);
-  addMerged(vmW13Gold, goldMat, false, false);
 
   // Wave 20 Real-Photo QC batched meshes (castShadow = false, 0 new materials)
   addMerged(vmW20Stone, stoneMat, false, true, 2.0);

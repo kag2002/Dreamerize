@@ -78,12 +78,13 @@ export function getVietnamHeritageHeight(x: number, z: number): number {
     }
   }
 
-  // 3. Ruộng bậc thang Mù Cang Chải: sweeping mountainous terraced slopes (x in [-320, -110], z in [-115, -8])
+  // 3. Ruộng bậc thang Mù Cang Chải: sweeping organic mountain terraced slopes (x in [-320, -110], z in [-115, -8])
   let sapaMask = 0.0;
   let sapaHeight = 0.0;
-  if (x > -345.0 && x < -102.0 && z > -128.0 && z < 8.0) {
-    const sapaMaskX = smoothstepJS(-104.0, -122.0, x) * (1.0 - smoothstepJS(-305.0, -342.0, x));
-    const sapaMaskZ = smoothstepJS(-124.0, -100.0, z) * (1.0 - smoothstepJS(-24.0, -6.0, z));
+  if (x > -348.0 && x < -100.0 && z > -140.0 && z < 16.0) {
+    const zWarp = 10.0 * Math.sin(x * 0.022 + 0.6);
+    const sapaMaskX = smoothstepJS(-104.0, -124.0, x) * (1.0 - smoothstepJS(-302.0, -346.0, x));
+    const sapaMaskZ = smoothstepJS(-128.0, -96.0, z + zWarp) * (1.0 - smoothstepJS(-26.0, -2.0, z + zWarp));
     const hueExcl = z > -24.0 ? smoothstepJS(50.0, 70.0, Math.hypot(x + 185.0, z - 52.0)) : 1.0;
     const mySonExcl = z < -86.0 && x < -268.0 ? smoothstepJS(42.0, 60.0, Math.hypot(x + 350.0, z + 155.0)) : 1.0;
     sapaMask = sapaMaskX * sapaMaskZ * hueExcl * mySonExcl;
@@ -105,11 +106,12 @@ export function getVietnamHeritageHeight(x: number, z: number): number {
           ? 0.22 * Math.sin(((frac - 0.62) / 0.16) * Math.PI)
           : 0.0;
       const rimVar = 0.14 * Math.sin(stepIdx * 1.7 + z * 0.045);
-      sapaHeight = (stepIdx + smoothFrac) * stepRise + 1.4 + bundLip + rimVar;
+      const crownWave = x < -270.0 ? smoothstepJS(-270.0, -320.0, x) * (2.6 * Math.sin(z * 0.038) + 1.4 * Math.cos(z * 0.072)) : 0.0;
+      sapaHeight = (stepIdx + smoothFrac) * stepRise + 1.4 + bundLip + rimVar + crownWave;
     }
   }
   if (sapaMask > 0.0001) {
-    h = h * (1.0 - sapaMask) + (sapaHeight + baseRoll * 0.14) * sapaMask;
+    h = h * (1.0 - sapaMask) + (sapaHeight + baseRoll * 0.16) * sapaMask;
   }
 
   // 4. Cầu Vàng (Bà Nà Hills Gorge) (z ~ -145, x in [-95, +95])
@@ -253,12 +255,16 @@ export function getVietnamHeritageHeight(x: number, z: number): number {
   }
 
   // 7. Remaining Miền Bắc Peaks & Valleys (applied after Hạ Long so border peaks & cliffs rise cleanly)
-  // Đền Hùng — Núi Nghĩa Lĩnh (-195, -210): forested hill y = 26.0m (expanded flat crown r = 32m, skirt to r = 60m for anti-burial)
+  // Đền Hùng — Núi Nghĩa Lĩnh (-195, -210): forested hill y = 26.0m (flat inner summit r <= 20m + organic shoulder ridges r in [22..60m])
   if (x > -258.0 && x < -132.0 && z > -273.0 && z < -147.0) {
     const dDenHung = Math.hypot(x + 195.0, z + 210.0);
     if (dDenHung < 60.0) {
-      const m = 1.0 - smoothstepJS(32.0, 60.0, dDenHung);
-      h = h * (1.0 - m) + 26.0 * m;
+      const m = 1.0 - smoothstepJS(20.0, 60.0, dDenHung);
+      const shoulderMask = smoothstepJS(22.0, 32.0, dDenHung) * (1.0 - smoothstepJS(48.0, 60.0, dDenHung));
+      const dhAng = Math.atan2(z + 210.0, x + 195.0);
+      const shoulderNoise =
+        shoulderMask * (2.6 * Math.sin(dhAng * 3.0 + dDenHung * 0.09) + 1.5 * Math.cos(dhAng * 5.0 - dDenHung * 0.12));
+      h = h * (1.0 - m) + 26.0 * m + shoulderNoise;
     }
   }
 
@@ -288,12 +294,16 @@ export function getVietnamHeritageHeight(x: number, z: number): number {
     }
   }
 
-  // Cột cờ Lũng Cú (-410, -360): Dragon Mountain peak y = 44.0m (expanded flat summit r = 32m, skirt r = 62m)
+  // Cột cờ Lũng Cú (-410, -360): Dragon Mountain peak y = 44.0m (flat inner summit r <= 18m + organic outer ridge undulation)
   if (x > -476.0 && x < -344.0 && z > -426.0 && z < -294.0) {
     const dLungCu = Math.hypot(x + 410.0, z + 360.0);
     if (dLungCu < 62.0) {
-      const m = 1.0 - smoothstepJS(32.0, 62.0, dLungCu);
-      h = h * (1.0 - m) + 44.0 * m;
+      const m = 1.0 - smoothstepJS(18.0, 62.0, dLungCu);
+      const shoulderMask = smoothstepJS(20.0, 32.0, dLungCu) * (1.0 - smoothstepJS(48.0, 62.0, dLungCu));
+      const lcAng = Math.atan2(z + 360.0, x + 410.0);
+      const shoulderNoise =
+        shoulderMask * (3.6 * Math.sin(lcAng * 3.0 + dLungCu * 0.08) + 2.0 * Math.cos(lcAng * 5.0 - dLungCu * 0.11));
+      h = h * (1.0 - m) + 44.0 * m + shoulderNoise;
     }
   }
 
@@ -302,11 +312,7 @@ export function getVietnamHeritageHeight(x: number, z: number): number {
     const dFansipan = Math.hypot(x - 412.0, z + 360.0);
     if (dFansipan < 70.0) {
       const m = 1.0 - smoothstepJS(38.0, 70.0, dFansipan);
-      const ridgeVar =
-        dFansipan > 38.0
-          ? 2.8 * Math.sin(x * 0.14 + z * 0.12) * smoothstepJS(38.0, 50.0, dFansipan) * (1.0 - smoothstepJS(60.0, 70.0, dFansipan))
-          : 0.0;
-      h = h * (1.0 - m) + (74.0 + ridgeVar) * m;
+      h = h * (1.0 - m) + 74.0 * m;
     }
   }
 
@@ -713,7 +719,8 @@ export function getVietnamHeritageHeight(x: number, z: number): number {
         const dRimX = smoothstepJS(88.0, 130.0, Math.abs(x + 560.0));
         const dRimZ = 1.0 - smoothstepJS(-748.0, -712.0, z);
         const rimFactor = Math.max(dRimX, dRimZ);
-        const canyonElev = 18.0 + 24.0 * rimFactor;
+        const rimCrag = rimFactor * (6.5 * Math.sin(x * 0.028 + z * 0.022) + 3.8 * Math.cos(x * 0.055 - z * 0.044));
+        const canyonElev = 18.0 + 24.0 * rimFactor + rimCrag;
         h = h * (1.0 - mCanyon) + canyonElev * mCanyon;
       }
     }
@@ -741,7 +748,7 @@ export function getVietnamHeritageHeight(x: number, z: number): number {
       }
     }
 
-    // M14: DienBienHighlandCitadelMacro (-820, -520) — bastion hill (28m) & sweeping highland crag arc (60m)
+    // M14: DienBienHighlandCitadelMacro (-820, -520) — bastion hill (28m) & sweeping organic jagged mountain crag arc
     if (x > -1025.0 && x < -615.0 && z > -695.0 && z < -345.0) {
       const mx = smoothstepJS(-1025.0, -990.0, x) * (1.0 - smoothstepJS(-650.0, -615.0, x));
       const mz = smoothstepJS(-695.0, -660.0, z) * (1.0 - smoothstepJS(-380.0, -345.0, z));
@@ -752,7 +759,9 @@ export function getVietnamHeritageHeight(x: number, z: number): number {
         // FIX HV10-3: Carve genuine -4.5m deep A1 Hill explosive crater depression at (-798, -504, r=16m)
         const dCrater = Math.hypot(x + 798.0, z + 504.0);
         const craterDip = (1.0 - smoothstepJS(2.0, 16.0, dCrater)) * 4.5;
-        const dbElev = 28.0 + 32.0 * Math.max(ridgeBack, ridgeSide) - craterDip;
+        const ridgeArc = Math.max(ridgeBack, ridgeSide);
+        const dbCrag = ridgeArc * (9.5 * Math.sin(x * 0.022 + z * 0.019) + 5.2 * Math.cos(x * 0.048 - z * 0.037));
+        const dbElev = 28.0 + 32.0 * ridgeArc + dbCrag - craterDip;
         h = h * (1.0 - mDB) + dbElev * mDB;
       }
     }
@@ -1329,7 +1338,7 @@ export function createVietnamSkyMaterial(customUniforms?: Partial<{
       customUniforms.sunDirection[2]
     ).normalize();
   } else {
-    sunDir = new THREE.Vector3(62, 34, -85).normalize();
+    sunDir = new THREE.Vector3(60, 42, -84).normalize();
   }
 
   return new THREE.ShaderMaterial({
@@ -1338,7 +1347,7 @@ export function createVietnamSkyMaterial(customUniforms?: Partial<{
       uTopColor: {
         value: customUniforms?.topColor instanceof THREE.Color
           ? customUniforms.topColor
-          : new THREE.Color(customUniforms?.topColor ?? '#134294')
+          : new THREE.Color(customUniforms?.topColor ?? '#0d3278')
       },
       uBottomColor: {
         value: customUniforms?.bottomColor instanceof THREE.Color
@@ -1348,7 +1357,7 @@ export function createVietnamSkyMaterial(customUniforms?: Partial<{
       uHorizonColor: {
         value: customUniforms?.horizonColor instanceof THREE.Color
           ? customUniforms.horizonColor
-          : new THREE.Color(customUniforms?.horizonColor ?? '#f2be7e')
+          : new THREE.Color(customUniforms?.horizonColor ?? '#f5b56c')
       },
       uSunDirection: { value: sunDir },
       uCloudSpeed: { value: customUniforms?.cloudSpeed ?? 0.55 },
@@ -1529,10 +1538,10 @@ export function createVietnamTerrainMaterial(sunDir: THREE.Vector3): THREE.Shade
       uWindDirection: { value: new THREE.Vector2(0.85, 0.45).normalize() },
       uBassEnergy: { value: 0.0 },
       uCloudCoverage: { value: 0.48 },
-      uMistIntensity: { value: 0.46 },
-      uMistColor: { value: new THREE.Color('#f4c792') },
-      fogColor: { value: new THREE.Color('#eab780') },
-      fogDensity: { value: 0.000085 }
+      uMistIntensity: { value: 0.40 },
+      uMistColor: { value: new THREE.Color('#e2ba91') },
+      fogColor: { value: new THREE.Color('#d9ae89') },
+      fogDensity: { value: 0.00024 }
     },
     fog: true,
     vertexShader: /* glsl */ `
@@ -1609,32 +1618,39 @@ export function createVietnamTerrainMaterial(sunDir: THREE.Vector3): THREE.Shade
         float fbmMid = vtFbm(xz * 0.14);
         float fbmFine = vtNoise(xz * 1.4);
 
-        // 1. Base tropical emerald, lush velvet moss & warm red-ochre highland laterite
-        vec3 lushEmerald = vec3(0.085, 0.245, 0.080);
-        vec3 sunlitChartreuse = vec3(0.21, 0.35, 0.105);
-        vec3 deepJungleMoss = vec3(0.055, 0.175, 0.070);
-        vec3 tropicalLaterite = vec3(0.32, 0.16, 0.09);
-        vec3 dryEarth = vec3(0.24, 0.17, 0.11);
-        vec3 limestoneRock = vec3(0.33, 0.31, 0.28);
+        // 1. Deep saturated tropical emerald, sunlit meadow jade, deep jungle moss & warm highland laterite
+        vec3 lushEmerald = vec3(0.055, 0.235, 0.068);
+        vec3 sunlitChartreuse = vec3(0.145, 0.335, 0.088);
+        vec3 deepJungleMoss = vec3(0.032, 0.148, 0.055);
+        vec3 tropicalLaterite = vec3(0.34, 0.155, 0.085);
+        vec3 dryEarth = vec3(0.24, 0.16, 0.10);
+        vec3 limestoneRock = vec3(0.24, 0.23, 0.21);
 
         vec3 albedo = mix(lushEmerald, sunlitChartreuse, smoothstep(0.30, 0.72, fbmLarge));
-        albedo = mix(albedo, deepJungleMoss, smoothstep(0.42, 0.78, vtFbm(xz * 0.055 + 3.1)) * 0.45);
-        float lateritePatch = smoothstep(0.56, 0.84, fbmMid) * smoothstep(2.5, 18.0, y);
-        albedo = mix(albedo, mix(dryEarth, tropicalLaterite, fbmLarge), lateritePatch * 0.42);
+        albedo = mix(albedo, deepJungleMoss, smoothstep(0.42, 0.78, vtFbm(xz * 0.055 + 3.1)) * 0.48);
+        albedo = mix(albedo, vec3(0.11, 0.21, 0.06), smoothstep(0.48, 0.76, vtFbm(xz * 0.085 + 6.7)) * 0.35);
+        albedo *= 0.86 + 0.28 * fbmFine;
+        float meadowFleck = smoothstep(0.80, 0.96, vtNoise(xz * 2.4 + 1.9)) * (1.0 - smoothstep(0.12, 0.28, slope));
+        albedo = mix(albedo, vec3(0.38, 0.42, 0.14), meadowFleck * 0.34);
+        float slopeScree = smoothstep(0.14, 0.36, slope) * smoothstep(0.62, 0.88, fbmFine);
+        albedo = mix(albedo, vec3(0.28, 0.26, 0.20), slopeScree * 0.30);
+        float lateritePatch = smoothstep(0.56, 0.84, fbmMid) * smoothstep(2.6, 18.0, y);
+        albedo = mix(albedo, mix(dryEarth, tropicalLaterite, fbmLarge), lateritePatch * 0.44);
         float roughness = 0.86;
 
-        // 2. Stratified limestone cliff faces with lush tropical moss ledges on steep slopes & Bà Nà gorge
-        float cliffMask = smoothstep(0.22, 0.50, slope);
-        float strata = sin(y * 1.8 + fbmMid * 3.8 + fbmLarge * 2.2) * 0.5 + 0.5;
-        vec3 rockCol = mix(limestoneRock * 0.68, limestoneRock * 1.18, strata);
-        float mossCatch = smoothstep(0.48, 0.82, N.y + fbmFine * 0.24 + (fbmMid - 0.5) * 0.18);
-        rockCol = mix(rockCol, vec3(0.09, 0.21, 0.075), mossCatch * 0.65);
+        // 2. Stratified limestone cliff faces with subtle natural rock variation & lush tropical moss ledges
+        float cliffMask = smoothstep(0.42, 0.78, slope);
+        float strata = sin(y * 0.45 + fbmMid * 2.6 + fbmLarge * 1.8) * 0.5 + 0.5;
+        vec3 rockCol = mix(limestoneRock * 0.90, limestoneRock * 1.04, strata) * (0.90 + 0.20 * fbmFine);
+        float mossCatch = smoothstep(0.42, 0.78, N.y + fbmFine * 0.26 + (fbmMid - 0.5) * 0.18);
+        rockCol = mix(rockCol, vec3(0.08, 0.21, 0.068), mossCatch * 0.74);
         albedo = mix(albedo, rockCol, cliffMask);
         roughness = mix(roughness, 0.90, cliffMask);
 
-        // 3. Mù Cang Chải / Hoàng Su Phì Terraced Rice Fields (x in [-320, -110], z in [-115, +12])
-        float sapaX = smoothstep(-104.0, -122.0, xz.x) * (1.0 - smoothstep(-305.0, -342.0, xz.x));
-        float sapaZ = smoothstep(-124.0, -100.0, xz.y) * (1.0 - smoothstep(-24.0, -6.0, xz.y));
+        // 3. Mù Cang Chải / Hoàng Su Phì Terraced Rice Fields (x in [-320, -110], curved organic slopes)
+        float zWarpSapa = 10.0 * sin(xz.x * 0.022 + 0.6);
+        float sapaX = smoothstep(-104.0, -124.0, xz.x) * (1.0 - smoothstep(-302.0, -346.0, xz.x));
+        float sapaZ = smoothstep(-128.0, -96.0, xz.y + zWarpSapa) * (1.0 - smoothstep(-26.0, -2.0, xz.y + zWarpSapa));
         float hueExcl = smoothstep(50.0, 70.0, length(xz - vec2(-185.0, 52.0)));
         float mySonExcl = smoothstep(42.0, 60.0, length(xz - vec2(-350.0, -155.0)));
         float sapaMask = sapaX * sapaZ * hueExcl * mySonExcl;
@@ -1749,10 +1765,26 @@ export function createVietnamTerrainMaterial(sunDir: THREE.Vector3): THREE.Shade
           )
         );
 
+        // Hồ Hoàn Kiếm sandstone lakeside promenade ring & 3 connecting ceremonial footpaths
+        vec2 hkDelta = abs(xz - vec2(62.0, 22.0)) / 40.0;
+        float dLakeTerrain = pow(pow(hkDelta.x, 3.2) + pow(hkDelta.y, 3.2), 1.0 / 3.2);
+        float hoanKiemPromenadeMask = smoothstep(0.975, 1.01, dLakeTerrain) * (1.0 - smoothstep(1.11, 1.155, dLakeTerrain)) * smoothstep(0.08, 0.35, y);
+        float vmOnePillarPath = (1.0 - smoothstep(2.4, 3.8, abs(xz.y - 22.0))) * smoothstep(-32.0, -28.0, xz.x) * (1.0 - smoothstep(-16.0, -12.0, xz.x));
+        float vmHoanKiemPath = (1.0 - smoothstep(2.4, 3.8, abs(xz.y - 22.0))) * smoothstep(12.0, 16.0, xz.x) * (1.0 - smoothstep(26.0, 30.0, xz.x));
+        float spawnHoanKiemPath = (1.0 - smoothstep(2.2, 3.5, abs(xz.y - 58.0))) * smoothstep(12.0, 16.0, xz.x) * (1.0 - smoothstep(42.0, 48.0, xz.x));
+        // Winding West Valley cobblestone footpath from 18 Hoàng Diệu (-56, -68) -> Memory Gallery (-84, -44) -> Sapa foothill stream (-124, -42)
+        float westPathCenterZ = mix(-68.0, -44.0, clamp((-56.0 - xz.x) / 28.0, 0.0, 1.0)) + 2.6 * sin(xz.x * 0.09);
+        float westValleyPath = (1.0 - smoothstep(1.25, 2.35, abs(xz.y - westPathCenterZ))) *
+                               smoothstep(-126.0, -120.0, xz.x) * (1.0 - smoothstep(-58.0, -52.0, xz.x));
+        float lakeLinksMask = max(max(max(hoanKiemPromenadeMask, vmOnePillarPath), max(vmHoanKiemPath, spawnHoanKiemPath)), westValleyPath);
+
         float giengCut = 1.0 - smoothstep(9.8, 11.1, max(abs(xz.x), abs(xz.y + 24.0)));
         float stoneMask = max(
-          max(max(spawnMask, causeMask), max(courtMask, lotusRimMask)),
-          max(max(hoangThanhMask, hueCourtMask), max(max(hoiAnMask, cauRongBankMask), saigonPlazaMask))
+          max(
+            max(max(spawnMask, causeMask), max(courtMask, lotusRimMask)),
+            max(max(hoangThanhMask, hueCourtMask), max(max(hoiAnMask, cauRongBankMask), saigonPlazaMask))
+          ),
+          lakeLinksMask
         ) * (1.0 - smoothstep(0.18, 0.36, slope)) * (1.0 - giengCut);
 
         // 4b. Outer Macro Cultural Sanctuary Ground & Paving Masks
@@ -1842,14 +1874,14 @@ export function createVietnamTerrainMaterial(sunDir: THREE.Vector3): THREE.Shade
         // Micro-bump perturbation
         vec3 perturbN = normalize(N + vec3((fbmFine - 0.5) * 0.16, 0.0, (vtNoise(xz * 1.6 + 7.3) - 0.5) * 0.16));
 
-        // Cloud shadow modulation synced with VolumetricCloudDome
-        float cloudSun = mix(0.66, 1.0, sampleCloudShadowAtXZ(xz.x, xz.y, uTime, uCloudCoverage, 0.65));
+        // Cloud shadow modulation synced with VolumetricCloudDome (crisp sunlight pools vs cool shadows)
+        float cloudSun = mix(0.42, 1.0, sampleCloudShadowAtXZ(xz.x, xz.y, uTime, uCloudCoverage, 0.65));
 
-        // Golden-hour physically inspired lighting
+        // Golden-hour physically inspired lighting with cool sky shadow fill
         float NdotL = max(dot(perturbN, L), 0.0) * cloudSun;
         vec3 sunColor = uSunColor;
-        vec3 skyAmbient = mix(vec3(0.16, 0.21, 0.27), vec3(0.30, 0.37, 0.48), clamp(N.y * 0.5 + 0.5, 0.0, 1.0)) * uAmbientScale;
-        vec3 bounceLight = vec3(0.12, 0.13, 0.09) * max(0.0, -N.y * 0.5 + 0.5) * uAmbientScale;
+        vec3 skyAmbient = mix(vec3(0.11, 0.17, 0.28), vec3(0.24, 0.33, 0.46), clamp(N.y * 0.5 + 0.5, 0.0, 1.0)) * uAmbientScale;
+        vec3 bounceLight = vec3(0.10, 0.12, 0.09) * max(0.0, -N.y * 0.5 + 0.5) * uAmbientScale;
 
         vec3 H = normalize(L + V);
         float shininess = mix(180.0, 12.0, roughness);
@@ -1864,13 +1896,14 @@ export function createVietnamTerrainMaterial(sunDir: THREE.Vector3): THREE.Shade
         color += sunColor * spec * (1.0 + uBassEnergy * 0.15);
         color = mix(color, skyRefl * 0.78, clamp(sapaWaterMask * (0.14 + 0.72 * skyFresnel), 0.0, 0.80));
 
-        // Low translucent valley mist hugging low basins (Hạ Long, Sapa lower valleys, Mekong)
-        // without flattening tall mountains or foreground courtyard monuments!
+        // Low translucent valley mist hugging distant low basins + delicate aerial perspective haze separating Foreground/Mid/Far ridges
         float camDist = length(cameraPosition - vWorldPos);
-        float basinHeight = exp(-max(0.0, y - 1.2) * 0.14);
+        float basinHeight = exp(-max(0.0, y - 1.5) * 0.095);
         float mistWisp = 0.72 + 0.28 * vtFbm(xz * 0.025 + vec2(uTime * 0.02, -uTime * 0.015));
-        float valleyMist = smoothstep(42.0, 260.0, camDist) * basinHeight * mistWisp * uMistIntensity;
-        color = mix(color, uMistColor, clamp(valleyMist, 0.0, 0.62));
+        float valleyMist = smoothstep(65.0, 290.0, camDist) * basinHeight * mistWisp * (uMistIntensity * 1.15);
+        color = mix(color, uMistColor, clamp(valleyMist, 0.0, 0.66));
+        float aerialVeil = smoothstep(145.0, 480.0, camDist) * 0.24;
+        color = mix(color, vec3(0.76, 0.74, 0.72), aerialVeil);
 
         gl_FragColor = vec4(color, 1.0);
         #include <fog_fragment>
@@ -1890,14 +1923,14 @@ export function createVietnamBayWaterMaterial(sunDir: THREE.Vector3): THREE.Shad
       uTime: { value: 0.0 },
       uSunDirection: { value: sunDir.clone().normalize() },
       uSunColor: { value: new THREE.Color(1.4, 0.96, 0.54) },
-      uHorizonColor: { value: new THREE.Color('#f2be7e') },
-      uSkyTopColor: { value: new THREE.Color('#134294') },
+      uHorizonColor: { value: new THREE.Color('#f5b56c') },
+      uSkyTopColor: { value: new THREE.Color('#0d3278') },
       uMistIntensity: { value: 0.36 },
-      uMistColor: { value: new THREE.Color('#f4c792') },
+      uMistColor: { value: new THREE.Color('#e2ba91') },
       uBassEnergy: { value: 0.0 },
       uTrebleEnergy: { value: 0.0 },
-      fogColor: { value: new THREE.Color('#eab780') },
-      fogDensity: { value: 0.000085 }
+      fogColor: { value: new THREE.Color('#d9ae89') },
+      fogDensity: { value: 0.00024 }
     },
     transparent: true,
     depthWrite: true,
@@ -1969,7 +2002,10 @@ export function createVietnamBayWaterMaterial(sunDir: THREE.Vector3): THREE.Shad
         float hZ = vwNoise((xz + vec2(0.0, eps)) * 0.45 + vec2(t * 0.32, -t * 0.24)) * 0.55
                  + vwNoise((xz + vec2(0.0, eps)) * 1.15 + vec2(-t * 0.45, t * 0.36)) * 0.30;
 
-        float rippleAmp = 0.24 + uBassEnergy * 0.08;
+        vec2 hkWDelta = abs(xz - vec2(62.0, 22.0)) / 40.0;
+        float dHoanKiem = pow(pow(hkWDelta.x, 3.2) + pow(hkWDelta.y, 3.2), 1.0 / 3.2);
+        float isHoanKiem = 1.0 - smoothstep(0.95, 1.06, dHoanKiem);
+        float rippleAmp = (0.24 + uBassEnergy * 0.08) * mix(1.0, 0.52, isHoanKiem);
         vec3 N = normalize(vec3((hC - hX) * rippleAmp / eps, 1.0, (hC - hZ) * rippleAmp / eps));
         vec3 V = normalize(cameraPosition - vWorldPos);
         vec3 L = normalize(uSunDirection);
@@ -1996,19 +2032,19 @@ export function createVietnamBayWaterMaterial(sunDir: THREE.Vector3): THREE.Shad
         float isLinhChieu = 1.0 - smoothstep(14.0, 22.0, length(xz - vec2(-48.0, 22.0)));
         float isOpenSea = max(max(isNorthBay, isSouthSea), isEastSea);
 
-        // FIX HK-05, HL-05, TA-04, CH-06 & CMC-04: Authentic regional water palette across Vietnam!
-        vec3 lakeColor = vec3(0.068, 0.26, 0.17);
-        vec3 bayColor = vec3(0.055, 0.28, 0.24);
-        vec3 southSeaColor = vec3(0.024, 0.23, 0.27);
-        vec3 pqTurquoise = vec3(0.18, 0.64, 0.60);
-        vec3 mekongColor = vec3(0.085, 0.21, 0.155);
-        vec3 caiRangAlluvial = vec3(0.38, 0.27, 0.17);
-        vec3 traSuTeaPeat = vec3(0.10, 0.085, 0.055);
-        vec3 caMauAlluvial = vec3(0.32, 0.27, 0.19);
-        vec3 tamCocOlive = vec3(0.32, 0.30, 0.17);
-        vec3 suoiYenMoss = vec3(0.15, 0.24, 0.16);
-        vec3 linhChieuOlive = vec3(0.14, 0.145, 0.085);
-        vec3 craterColor = vec3(0.020, 0.17, 0.23);
+        // FIX HK-05, HL-05, TA-04, CH-06 & CMC-04: Rich saturated emerald/sapphire/jade regional waters across Vietnam!
+        vec3 lakeColor = vec3(0.020, 0.215, 0.145);
+        vec3 bayColor = vec3(0.014, 0.250, 0.220);
+        vec3 southSeaColor = vec3(0.012, 0.210, 0.295);
+        vec3 pqTurquoise = vec3(0.12, 0.56, 0.54);
+        vec3 mekongColor = vec3(0.032, 0.215, 0.185);
+        vec3 caiRangAlluvial = vec3(0.11, 0.23, 0.17);
+        vec3 traSuTeaPeat = vec3(0.06, 0.12, 0.08);
+        vec3 caMauAlluvial = vec3(0.14, 0.22, 0.18);
+        vec3 tamCocOlive = vec3(0.18, 0.26, 0.14);
+        vec3 suoiYenMoss = vec3(0.08, 0.22, 0.15);
+        vec3 linhChieuOlive = vec3(0.08, 0.16, 0.10);
+        vec3 craterColor = vec3(0.015, 0.17, 0.24);
 
         vec3 deepBody = mix(lakeColor, bayColor, isNorthBay);
         deepBody = mix(deepBody, tamCocOlive, isTamCoc * 0.90);
@@ -2021,20 +2057,37 @@ export function createVietnamBayWaterMaterial(sunDir: THREE.Vector3): THREE.Shad
         deepBody = mix(deepBody, caMauAlluvial, isCaMau * 0.88);
         deepBody = mix(deepBody, pqTurquoise, isPQBay * 0.86);
         deepBody = mix(deepBody, craterColor, isCraterLake);
-        deepBody = mix(deepBody, vec3(0.035, 0.21, 0.21), isEstuary * 0.65);
+        deepBody = mix(deepBody, vec3(0.025, 0.21, 0.22), isEstuary * 0.65);
 
-        // Schlick Fresnel reflection of golden-hour sky
+        vec3 hoanKiemJade = vec3(0.014, 0.220, 0.148);
+        float hkRimDark = mix(0.68, 1.08, 1.0 - smoothstep(0.72, 0.98, dHoanKiem));
+        float hkIsletDark = min(smoothstep(7.0, 14.5, length(xz - vec2(52.0, 22.0))), smoothstep(6.8, 14.0, length(xz - vec2(78.0, 3.0))));
+        vec3 hoanKiemCol = hoanKiemJade * hkRimDark * mix(0.74, 1.0, hkIsletDark);
+        deepBody = mix(deepBody, hoanKiemCol, isHoanKiem);
+
+        // Balanced Fresnel sky reflection keeping rich emerald/sapphire water absorption even at low grazing angles
         float cosTheta = max(dot(N, V), 0.0);
-        float fresnel = 0.03 + 0.97 * pow(1.0 - cosTheta, 4.2);
+        float fresnel = 0.04 + 0.34 * pow(1.0 - cosTheta, 3.8);
 
         vec3 R = reflect(-V, N);
-        vec3 skyRefl = mix(uHorizonColor * 0.90, uSkyTopColor * 0.85, clamp(R.y * 1.6, 0.0, 1.0));
+        vec3 coolHoriz = mix(uHorizonColor, vec3(0.16, 0.44, 0.50), 0.72);
+        vec3 skyRefl = mix(mix(deepBody * 1.25, coolHoriz, 0.32), uSkyTopColor * 0.88, clamp(R.y * 2.2 + 0.30, 0.0, 1.0));
         // Golden solar reflection ribbon
         float sunReflAngle = max(dot(R, L), 0.0);
-        vec3 sunGlint = uSunColor * pow(sunReflAngle, 140.0) * (1.35 + uTrebleEnergy * 0.4);
-        vec3 sunBroad = uSunColor * 0.65 * pow(sunReflAngle, 18.0) * 0.28;
+        vec3 sunGlint = uSunColor * pow(sunReflAngle, 160.0) * (1.45 + uTrebleEnergy * 0.45);
+        vec3 sunBroad = uSunColor * 0.65 * pow(sunReflAngle, 18.0) * 0.30;
 
-        vec3 waterCol = mix(deepBody, skyRefl, clamp(fresnel * 0.88, 0.0, 0.92)) + sunGlint + sunBroad;
+        vec3 waterCol = mix(deepBody, skyRefl, clamp(fresnel, 0.04, 0.36)) + sunGlint + sunBroad;
+
+        // Warm Cầu Thê Húc crimson-gold + Đảo Ngọc / Tháp Rùa glow reflection shimmer on Hồ Hoàn Kiếm
+        if (isHoanKiem > 0.01) {
+          float theHucMask = (1.0 - smoothstep(7.0, 14.5, abs(xz.x - 90.0))) * (1.0 - smoothstep(2.5, 6.2, abs(xz.y - 3.0)));
+          float theHucRipple = pow(0.5 + 0.5 * sin(xz.x * 1.1 + r2 * 4.5 - t * 1.3), 2.5);
+          waterCol += vec3(0.95, 0.32, 0.14) * theHucMask * theHucRipple * 0.38;
+          float thapRuaGlow = exp(-length(xz - vec2(52.0, 22.0)) * 0.085) * 0.20;
+          float daoNgocGlow = exp(-length(xz - vec2(78.0, 3.0)) * 0.09) * 0.18;
+          waterCol += vec3(1.0, 0.72, 0.32) * (thapRuaGlow + daoNgocGlow);
+        }
 
         // Warm silk lantern reflection shimmer on Hội An Hoài River canal
         if (isHoiAnCanal > 0.01) {
@@ -2046,14 +2099,19 @@ export function createVietnamBayWaterMaterial(sunDir: THREE.Vector3): THREE.Shad
         float foamNoise = smoothstep(0.68, 0.84, r2 * 0.6 + r3 * 0.4);
         waterCol += vec3(0.28, 0.32, 0.30) * foamNoise * 0.14 * isOpenSea;
 
-        // Low sea/lake mist over distant waters
+        // Subtle cool teal sea-mist haze so distant water keeps vivid marine depth instead of beige washout
         float camDist = length(cameraPosition - vWorldPos);
-        float seaMist = smoothstep(70.0, 320.0, camDist) * (0.7 + 0.3 * r1) * uMistIntensity;
-        waterCol = mix(waterCol, uMistColor, clamp(seaMist, 0.0, 0.45));
+        float seaMist = smoothstep(90.0, 360.0, camDist) * (0.7 + 0.3 * r1) * uMistIntensity;
+        vec3 waterMistTint = mix(uMistColor, vec3(0.24, 0.44, 0.50), 0.74);
+        waterCol = mix(waterCol, waterMistTint, clamp(seaMist * 0.24, 0.0, 0.12));
 
-        float alpha = mix(0.84, 0.95, clamp(fresnel + isOpenSea * 0.25, 0.0, 1.0));
+        float alpha = mix(0.92, 0.99, clamp(fresnel + isOpenSea * 0.45, 0.0, 1.0));
         gl_FragColor = vec4(waterCol, alpha);
-        #include <fog_fragment>
+        #ifdef USE_FOG
+          float wFogFactor = 1.0 - exp(-fogDensity * fogDensity * vFogDepth * vFogDepth * 0.32);
+          vec3 waterFogCol = mix(fogColor, vec3(0.30, 0.48, 0.54), 0.60);
+          gl_FragColor.rgb = mix(gl_FragColor.rgb, waterFogCol, clamp(wFogFactor, 0.0, 0.42));
+        #endif
       }
     `
   });
@@ -2149,7 +2207,7 @@ export function createVietnamGoldenMotesMaterial(): THREE.ShaderMaterial {
         vAlpha = twinkle;
 
         vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
-        gl_PointSize = aSize * (220.0 / max(1.0, -mvPosition.z));
+        gl_PointSize = clamp(aSize * (165.0 / max(1.0, -mvPosition.z)), 1.5, 8.5);
         gl_Position = projectionMatrix * mvPosition;
       }
     `,
@@ -2163,7 +2221,7 @@ export function createVietnamGoldenMotesMaterial(): THREE.ShaderMaterial {
         if (d > 0.5) discard;
         float glow = exp(-d * d * 18.0);
         vec3 col = vec3(1.0, 0.78, 0.34) * uRadiance;
-        gl_FragColor = vec4(col, glow * vAlpha * 0.82);
+        gl_FragColor = vec4(col, glow * vAlpha * 0.44);
       }
     `
   });

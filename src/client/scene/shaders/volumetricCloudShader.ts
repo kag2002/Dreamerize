@@ -495,8 +495,8 @@ export const volumetricCloudFragmentShader = /* glsl */ `
     vec3 litBase = max(uTint * warmSun, uTint * mix(1.0, 1.06, dayActivity));
     vec3 cleanShadowLift = mix(
       uShadowColor,
-      max(uShadowColor * 1.42, vec3(0.24, 0.35, 0.62) * mix(vec3(1.0), normalize(uShadowColor + vec3(0.01)) * 1.55, 0.4)),
-      dayActivity * 0.55
+      max(uShadowColor * 1.32, vec3(0.20, 0.32, 0.58) * mix(vec3(1.0), normalize(uShadowColor + vec3(0.01)) * 1.48, 0.45)),
+      dayActivity * 0.62
     );
 
     vec3 accumColor = vec3(0.0);
@@ -559,9 +559,9 @@ export const volumetricCloudFragmentShader = /* glsl */ `
         directEnergy = mix(directEnergy, celEnergy, 0.68);
       }
 
-      float silverLining = clamp(phase * beer * (1.35 - density * 0.48), 0.0, 1.6);
-      vec3 litShade = litBase * (1.02 + 0.34 * silverLining);
-      vec3 bellyShade = mix(cleanShadowLift * 0.94, cleanShadowLift * 1.12, 0.45 * h);
+      float silverLining = clamp(phase * beer * (1.52 - density * 0.42), 0.0, 1.85);
+      vec3 litShade = litBase * (1.04 + 0.42 * silverLining);
+      vec3 bellyShade = mix(cleanShadowLift * 0.88, cleanShadowLift * 1.08, 0.42 * h);
       vec3 sampleColor = mix(bellyShade, litShade, directEnergy);
 
       if (uGhibliToon > 0.5) {

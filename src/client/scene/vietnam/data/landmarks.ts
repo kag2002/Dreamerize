@@ -124,29 +124,29 @@ export const VIETNAM_POI_SPECS: ReadonlyArray<PoiSpec> = [
   {
     name: 'Khue Van Cac Courtyard',
     region: 'I. Miền Bắc',
-    x: 0.0,
-    z: 14.0,
-    elevationOffset: 2.4,
-    lookAt: [0.0, 5.8, 0.0],
+    x: 4.5,
+    z: 18.0,
+    elevationOffset: 2.8,
+    lookAt: [0.0, 6.4, 0.0],
     dwellTime: 9.0
   },
   {
     name: 'One Pillar Pagoda & Lotus Lake',
     region: 'I. Miền Bắc',
-    x: -32.0,
-    z: 22.0,
-    elevationOffset: 3.2,
-    lookAt: [-48.0, 4.2, 22.0],
+    x: -29.0,
+    z: 27.5,
+    elevationOffset: 3.4,
+    lookAt: [-48.0, 4.6, 22.0],
     dwellTime: 10.0
   },
   {
     name: 'Turtle Tower Islet',
     region: 'I. Miền Bắc',
-    x: 35.0,
-    z: 22.0,
-    elevationOffset: 3.2,
-    lookAt: [52.0, 4.8, 22.0],
-    dwellTime: 9.0
+    x: 29.0,
+    z: 28.0,
+    elevationOffset: 3.6,
+    lookAt: [52.0, 5.2, 22.0],
+    dwellTime: 9.5
   },
   {
     name: 'Ha Long Bay & Rice Terraces Overlook',
@@ -297,28 +297,28 @@ export const VIETNAM_POI_SPECS: ReadonlyArray<PoiSpec> = [
   {
     name: 'Golden Bridge & Giant Hands Vista',
     region: 'II. Miền Trung & Tây Nguyên',
-    x: 0.0,
-    z: -96.0,
-    elevationOffset: 20.0,
-    minY: 22.0,
-    lookAt: [0.0, 22.0, -155.0],
+    x: 18.0,
+    z: -102.0,
+    elevationOffset: 21.0,
+    minY: 23.0,
+    lookAt: [0.0, 22.5, -155.0],
     dwellTime: 11.0
   },
   {
     name: 'Cố đô Huế — Ngọ Môn',
     region: 'II. Miền Trung & Tây Nguyên',
-    x: -108.0,
-    z: 52.0,
-    elevationOffset: 12.0,
+    x: -106.0,
+    z: 44.0,
+    elevationOffset: 12.5,
     lookAt: [-178.0, 13.5, 52.0],
     dwellTime: 9.5
   },
   {
     name: 'Phố cổ Hội An & Chùa Cầu',
     region: 'II. Miền Trung & Tây Nguyên',
-    x: 175.0,
-    z: 88.0,
-    elevationOffset: 6.5,
+    x: 169.5,
+    z: 86.0,
+    elevationOffset: 5.8,
     lookAt: [175.0, 4.5, 45.0],
     dwellTime: 9.5
   },
@@ -483,9 +483,9 @@ export const VIETNAM_POI_SPECS: ReadonlyArray<PoiSpec> = [
   {
     name: 'Dinh Độc Lập — TP. Hồ Chí Minh',
     region: 'III. Miền Nam & Hải Đảo',
-    x: 0.0,
-    z: 145.0,
-    elevationOffset: 9.0,
+    x: 16.0,
+    z: 148.0,
+    elevationOffset: 9.5,
     lookAt: [0.0, 12.5, 225.0],
     dwellTime: 9.5
   },

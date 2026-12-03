@@ -26,6 +26,13 @@ test.describe('Tier 4 - Scenario 1: The Complete Visitor Journey', () => {
     const starryCard = page.locator('a[href*="starry-night"], button:has-text("Starry Night"), [data-testid="space-card-starry-night"]');
     if (await starryCard.isVisible({ timeout: 2000 }).catch(() => false)) {
       await starryCard.click();
+
+      // Accept the Community Rules & Terms gate if shown for first-time visitors
+      const rulesModal = page.locator('[data-testid="community-rules-modal"]');
+      if (await rulesModal.isVisible({ timeout: 1500 }).catch(() => false)) {
+        await page.locator('[data-testid="community-rules-checkbox"]').check();
+        await page.locator('[data-testid="community-rules-accept-btn"]').click();
+      }
     } else {
       await page.goto('/space/starry-night');
     }

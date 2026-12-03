@@ -1,6 +1,13 @@
 import React, { Suspense, useState, useEffect, useCallback } from 'react';
+import { ShieldCheck } from 'lucide-react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { SpaceViewer } from './components/viewer/SpaceViewer';
+import { CommunityRulesModal } from './components/rules/CommunityRulesModal';
+import {
+  COMMUNITY_RULES_VERSION,
+  getCommunityRulesConsent,
+  hasAcceptedCommunityRules,
+} from '../shared/data/communityRules';
 import { SpaceConfig, SpaceEntity } from '../shared/types/space';
 import {
   detectGraphicsCapabilities,
@@ -92,8 +99,33 @@ const LandingPage: React.FC<{ onNavigate: (path: string, spaceEntity?: SpaceEnti
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
   const [importModalOpen, setImportModalOpen] = useState(false);
+  const [rulesModalOpen, setRulesModalOpen] = useState(false);
+  const [rulesModalMode, setRulesModalMode] = useState<'gate' | 'view'>('view');
+  const [pendingSpace, setPendingSpace] = useState<{
+    path: string;
+    entity: SpaceEntity | null;
+    name: string;
+  } | null>(null);
   const [spaces, setSpaces] = useState<SpaceCardItem[]>(DEFAULT_SPACES);
   const [graphicsCaps, setGraphicsCaps] = useState<GraphicsCapabilities | null>(null);
+
+  const openRulesView = () => {
+    setPendingSpace(null);
+    setRulesModalMode('view');
+    setRulesModalOpen(true);
+  };
+
+  const handleEnterSpace = (space: SpaceCardItem) => {
+    const nextPath = `/space/${space.slug}`;
+    const entity = space.entity ?? null;
+    if (!hasAcceptedCommunityRules()) {
+      setPendingSpace({ path: nextPath, entity, name: space.name });
+      setRulesModalMode('gate');
+      setRulesModalOpen(true);
+      return;
+    }
+    onNavigate(nextPath, entity);
+  };
 
   const fetchSpaces = useCallback(() => {
     fetch('/api/spaces', { credentials: 'include' })
@@ -218,6 +250,29 @@ const LandingPage: React.FC<{ onNavigate: (path: string, spaceEntity?: SpaceEnti
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            data-testid="landing-rules-btn"
+            onClick={openRulesView}
+            style={{
+              padding: '0.48rem 0.85rem',
+              borderRadius: '10px',
+              border: '1px solid rgba(255, 255, 255, 0.09)',
+              background: 'rgba(12, 14, 18, 0.66)',
+              backdropFilter: 'blur(20px) saturate(140%)',
+              boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.07)',
+              color: '#f3f4f6',
+              fontSize: '0.82rem',
+              fontWeight: 500,
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.42rem',
+            }}
+          >
+            <ShieldCheck size={15} style={{ color: '#9ca3af' }} />
+            <span>Quy tắc &amp; Điều khoản</span>
+          </button>
           {user ? (
             <>
               {user.role === 'creator' && (
@@ -447,7 +502,7 @@ const LandingPage: React.FC<{ onNavigate: (path: string, spaceEntity?: SpaceEnti
                   data-testid={`space-card-${space.slug}`}
                   onClick={(e) => {
                     e.preventDefault();
-                    onNavigate(`/space/${space.slug}`, space.entity ?? null);
+                    handleEnterSpace(space);
                   }}
                   style={{
                     display: 'inline-flex',
@@ -469,6 +524,63 @@ const LandingPage: React.FC<{ onNavigate: (path: string, spaceEntity?: SpaceEnti
           ))}
         </div>
       </main>
+
+      <footer
+        style={{
+          maxWidth: '1160px',
+          margin: '0 auto',
+          padding: '1.5rem 2rem 2.5rem',
+          borderTop: '1px solid rgba(255, 255, 255, 0.08)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '1rem',
+          flexWrap: 'wrap',
+          color: '#6b7280',
+          fontSize: '0.8rem',
+        }}
+      >
+        <span>Dreamerize Sanctuaries · v{COMMUNITY_RULES_VERSION}</span>
+        <button
+          type="button"
+          onClick={openRulesView}
+          style={{
+            padding: '0.4rem 0.78rem',
+            borderRadius: '9px',
+            border: '1px solid rgba(255, 255, 255, 0.09)',
+            background: 'rgba(12, 14, 18, 0.66)',
+            color: '#9ca3af',
+            fontSize: '0.78rem',
+            fontWeight: 500,
+            cursor: 'pointer',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '0.4rem',
+          }}
+        >
+          <ShieldCheck size={15} />
+          <span>Quy tắc &amp; Điều khoản</span>
+        </button>
+      </footer>
+
+      <CommunityRulesModal
+        isOpen={rulesModalOpen}
+        mode={rulesModalMode}
+        locale={getCommunityRulesConsent()?.locale}
+        targetSpaceName={pendingSpace?.name}
+        onAccept={() => {
+          const target = pendingSpace;
+          setRulesModalOpen(false);
+          setPendingSpace(null);
+          if (target) {
+            onNavigate(target.path, target.entity);
+          }
+        }}
+        onClose={() => {
+          setRulesModalOpen(false);
+          setPendingSpace(null);
+        }}
+      />
 
       {authModalOpen && (
         <Suspense fallback={null}>

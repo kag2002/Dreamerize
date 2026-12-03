@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  CheckCircle2,
   Globe,
   KeyRound,
   Lock,
@@ -7,10 +8,16 @@ import {
   Plus,
   RefreshCw,
   Search,
+  ShieldCheck,
   Sparkles,
   Users,
   X,
 } from 'lucide-react';
+import {
+  acceptCommunityRules,
+  hasAcceptedCommunityRules,
+} from '../../../shared/data/communityRules';
+import { CommunityRulesModal } from '../rules/CommunityRulesModal';
 import {
   getCharacterById,
   PIXEL_CHARACTERS,
@@ -146,6 +153,24 @@ export const RoomLobbyModal: React.FC<RoomLobbyModalProps> = ({
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>('all');
   const [spiritQuery, setSpiritQuery] = useState<string>('');
   const [previewAction, setPreviewAction] = useState<boolean>(false);
+  const [rulesAccepted, setRulesAccepted] = useState<boolean>(() => hasAcceptedCommunityRules());
+  const [lobbyRulesChecked, setLobbyRulesChecked] = useState<boolean>(() =>
+    hasAcceptedCommunityRules()
+  );
+  const [rulesWarning, setRulesWarning] = useState<boolean>(false);
+  const [rulesModalOpen, setRulesModalOpen] = useState<boolean>(false);
+  const [rulesModalMode, setRulesModalMode] = useState<'gate' | 'view'>('view');
+  const [pendingJoinPayload, setPendingJoinPayload] = useState<RoomLobbyJoinPayload | null>(null);
+
+  useEffect(() => {
+    if (isOpen) {
+      const accepted = hasAcceptedCommunityRules();
+      setRulesAccepted(accepted);
+      setLobbyRulesChecked(accepted);
+      setRulesWarning(false);
+      setPendingJoinPayload(null);
+    }
+  }, [isOpen]);
 
   useEffect(() => {
     if (initialName) setName(initialName);
@@ -195,8 +220,26 @@ export const RoomLobbyModal: React.FC<RoomLobbyModalProps> = ({
   const selectedText = t.characters[selectedCharId];
   const resolvedName = name.trim() || 'Spirit_Guest';
 
+  const attemptJoinWithRules = (payload: RoomLobbyJoinPayload) => {
+    if (!hasAcceptedCommunityRules()) {
+      if (lobbyRulesChecked) {
+        acceptCommunityRules(locale);
+        setRulesAccepted(true);
+        setRulesWarning(false);
+        onJoinRoom(payload);
+        return;
+      }
+      setRulesWarning(true);
+      setPendingJoinPayload(payload);
+      setRulesModalMode('gate');
+      setRulesModalOpen(true);
+      return;
+    }
+    onJoinRoom(payload);
+  };
+
   const handleJoinPublic = (roomCode?: string) => {
-    onJoinRoom({
+    attemptJoinWithRules({
       mode: 'public',
       roomCode,
       name: resolvedName,
@@ -206,7 +249,7 @@ export const RoomLobbyModal: React.FC<RoomLobbyModalProps> = ({
   };
 
   const handleCreatePrivate = () => {
-    onJoinRoom({
+    attemptJoinWithRules({
       mode: 'private_create',
       name: resolvedName,
       role,
@@ -221,7 +264,7 @@ export const RoomLobbyModal: React.FC<RoomLobbyModalProps> = ({
       handleCreatePrivate();
       return;
     }
-    onJoinRoom({
+    attemptJoinWithRules({
       mode: 'private_join',
       roomCode: cleaned,
       name: resolvedName,
@@ -231,14 +274,15 @@ export const RoomLobbyModal: React.FC<RoomLobbyModalProps> = ({
   };
 
   return (
-    <div
-      role="dialog"
+    <>
+      <div
+        role="dialog"
       aria-modal="true"
       aria-label={t.lobby.title}
       onClick={onClose}
       onKeyDown={(e) => {
         e.stopPropagation();
-        if (e.key === 'Escape') {
+        if (e.key === 'Escape' && !rulesModalOpen) {
           e.preventDefault();
           (document.activeElement as HTMLElement | null)?.blur();
           onClose();
@@ -836,6 +880,140 @@ export const RoomLobbyModal: React.FC<RoomLobbyModalProps> = ({
                 </form>
               )}
             </div>
+
+            {/* Community Rules Consent / Verified Review Link */}
+            {!rulesAccepted ? (
+              <div
+                data-testid="lobby-rules-consent-box"
+                style={{
+                  borderRadius: '14px',
+                  background: 'rgba(12, 14, 18, 0.66)',
+                  backdropFilter: 'blur(20px) saturate(140%)',
+                  border: rulesWarning
+                    ? '1px solid rgba(248, 113, 113, 0.55)'
+                    : '1px solid rgba(255, 255, 255, 0.09)',
+                  boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.07)',
+                  padding: '0.72rem 0.85rem',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '0.48rem',
+                }}
+              >
+                <label
+                  style={{
+                    display: 'flex',
+                    alignItems: 'flex-start',
+                    gap: '0.55rem',
+                    cursor: 'pointer',
+                    fontSize: '0.76rem',
+                    color: '#f3f4f6',
+                    lineHeight: 1.45,
+                    userSelect: 'none',
+                  }}
+                >
+                  <input
+                    type="checkbox"
+                    data-testid="lobby-rules-checkbox"
+                    checked={lobbyRulesChecked}
+                    onChange={(e) => {
+                      setLobbyRulesChecked(e.target.checked);
+                      if (e.target.checked) setRulesWarning(false);
+                    }}
+                    style={{
+                      marginTop: '0.15rem',
+                      width: '15px',
+                      height: '15px',
+                      accentColor: '#93c5fd',
+                      cursor: 'pointer',
+                      flexShrink: 0,
+                    }}
+                  />
+                  <span>
+                    {locale === 'vi'
+                      ? 'Tôi đã đọc và đồng ý với Quy tắc Cộng đồng & Điều khoản Sử dụng'
+                      : 'I have read and agree to the Community Rules & Terms of Use'}
+                  </span>
+                </label>
+
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '0.5rem',
+                    paddingLeft: '1.45rem',
+                    flexWrap: 'wrap',
+                  }}
+                >
+                  <button
+                    type="button"
+                    data-testid="lobby-view-rules-btn"
+                    onClick={() => {
+                      setPendingJoinPayload(null);
+                      setRulesModalMode('gate');
+                      setRulesModalOpen(true);
+                    }}
+                    style={{
+                      background: 'transparent',
+                      border: 'none',
+                      padding: 0,
+                      color: '#93c5fd',
+                      fontSize: '0.74rem',
+                      fontWeight: 500,
+                      cursor: 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '0.32rem',
+                      textDecoration: 'underline',
+                      textUnderlineOffset: '3px',
+                    }}
+                  >
+                    <ShieldCheck size={14} />
+                    <span>
+                      {locale === 'vi' ? 'Xem Quy tắc & Điều khoản' : 'View Rules & Terms'}
+                    </span>
+                  </button>
+
+                  {rulesWarning && (
+                    <span style={{ fontSize: '0.71rem', color: '#fca5a5' }}>
+                      {locale === 'vi'
+                        ? 'Cần đồng ý trước khi vào phòng'
+                        : 'Acceptance required before joining'}
+                    </span>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <div style={{ display: 'flex', justifyContent: 'flex-start' }}>
+                <button
+                  type="button"
+                  data-testid="lobby-verified-rules-btn"
+                  onClick={() => {
+                    setPendingJoinPayload(null);
+                    setRulesModalMode('view');
+                    setRulesModalOpen(true);
+                  }}
+                  style={{
+                    padding: '0.36rem 0.68rem',
+                    borderRadius: '999px',
+                    border: '1px solid rgba(255, 255, 255, 0.09)',
+                    background: 'rgba(12, 14, 18, 0.66)',
+                    boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.07)',
+                    color: '#9ca3af',
+                    fontSize: '0.73rem',
+                    fontWeight: 500,
+                    cursor: 'pointer',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.38rem',
+                  }}
+                >
+                  <ShieldCheck size={14} style={{ color: '#9ca3af' }} />
+                  <span>{locale === 'vi' ? 'Quy tắc cộng đồng' : 'Community Rules'}</span>
+                  <CheckCircle2 size={13} style={{ color: '#93c5fd' }} />
+                </button>
+              </div>
+            )}
           </div>
 
           {/* Right Column: 58-Character Pixel Grid + Search + Category Filter */}
@@ -1015,5 +1193,27 @@ export const RoomLobbyModal: React.FC<RoomLobbyModalProps> = ({
         </div>
       </div>
     </div>
+
+      <CommunityRulesModal
+        isOpen={rulesModalOpen}
+        mode={rulesModalMode}
+        locale={locale}
+        onAccept={() => {
+          setRulesAccepted(true);
+          setLobbyRulesChecked(true);
+          setRulesWarning(false);
+          setRulesModalOpen(false);
+          const pending = pendingJoinPayload;
+          setPendingJoinPayload(null);
+          if (pending) {
+            onJoinRoom(pending);
+          }
+        }}
+        onClose={() => {
+          setRulesModalOpen(false);
+          setPendingJoinPayload(null);
+        }}
+      />
+    </>
   );
 };

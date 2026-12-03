@@ -41,6 +41,7 @@ import {
 } from './discoveryPrefs';
 import { LiveVfxInteractionPreview, VFX_ACCENTS } from './LiveVfxInteractionPreview';
 import { PinnedSlotBar } from './PinnedSlotBar';
+import { useViewportProfile } from '../../../hooks/useViewportProfile';
 
 export interface DiscoveryDrawerProps {
   isOpen: boolean;
@@ -108,6 +109,10 @@ export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({
   onUiSelect,
 }) => {
   const t = ROOM_DICTIONARY[locale];
+  const { width, isMobile, isMobilePortrait, isMobileLandscape, isCoarsePointer, keyboardInsetPx } =
+    useViewportProfile();
+  const isTouch = isMobile || isCoarsePointer;
+  const isStacked = width < 768 && !isMobileLandscape;
   const enDict = ROOM_DICTIONARY.en;
   const viDict = ROOM_DICTIONARY.vi;
 
@@ -145,13 +150,15 @@ export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({
       setTab(initialTab);
       setFilter('all');
     }
+    // Avoid auto-popping the virtual keyboard on touch/mobile devices
+    if (isTouch) return;
     const focusTimer = window.setTimeout(() => {
       searchRef.current?.focus();
     }, 20);
     return () => {
       window.clearTimeout(focusTimer);
     };
-  }, [isOpen, initialTab]);
+  }, [isOpen, initialTab, isTouch]);
 
   const closeAndReturnFocus = () => {
     (document.activeElement as HTMLElement | null)?.blur();
@@ -181,6 +188,14 @@ export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({
       onClose();
     }
     onReturnFocus();
+  };
+
+  const handleCardSelect = (kind: DiscoveryItemKind, id: string) => {
+    if (isTouch && (!hovered || hovered.kind !== kind || hovered.id !== id)) {
+      handleHoverItem(kind, id);
+      return;
+    }
+    handleActivateItem(kind, id);
   };
 
   const favoriteSet = useMemo(() => new Set(prefs.favorites), [prefs.favorites]);
@@ -391,6 +406,8 @@ export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({
   return (
     <div
       data-testid="discovery-drawer-backdrop"
+      onPointerDown={(e) => e.stopPropagation()}
+      onTouchStart={(e) => e.stopPropagation()}
       onClick={(e) => {
         if (e.target === e.currentTarget) {
           closeAndReturnFocus();
@@ -415,7 +432,15 @@ export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        padding: '1rem',
+        paddingTop: isMobile ? 'max(0.4rem, env(safe-area-inset-top))' : '1rem',
+        paddingBottom:
+          keyboardInsetPx > 0
+            ? `${keyboardInsetPx + 6}px`
+            : isMobile
+              ? 'max(0.4rem, env(safe-area-inset-bottom))'
+              : '1rem',
+        paddingLeft: isMobile ? 'max(0.4rem, env(safe-area-inset-left))' : '1rem',
+        paddingRight: isMobile ? 'max(0.4rem, env(safe-area-inset-right))' : '1rem',
         pointerEvents: 'auto',
       }}
     >
@@ -424,9 +449,13 @@ export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({
         role="dialog"
         aria-label={t.discovery.title}
         style={{
-          width: 'min(940px, 96vw)',
-          maxHeight: 'min(640px, 88vh)',
-          borderRadius: '20px',
+          width: isMobile ? '100%' : 'min(940px, 96vw)',
+          maxHeight: isMobile
+            ? keyboardInsetPx > 0
+              ? `calc(100dvh - ${keyboardInsetPx + 14}px)`
+              : '94dvh'
+            : 'min(640px, 88dvh)',
+          borderRadius: isMobile ? '16px' : '20px',
           background: 'rgba(10, 15, 29, 0.94)',
           border: '1px solid rgba(148, 163, 184, 0.28)',
           boxShadow: '0 28px 70px rgba(0, 0, 0, 0.65)',
@@ -439,45 +468,61 @@ export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({
         {/* Header + Search Bar */}
         <div
           style={{
-            padding: '0.85rem 1.1rem',
+            padding: isMobile ? '0.6rem 0.8rem' : '0.85rem 1.1rem',
             borderBottom: '1px solid rgba(148, 163, 184, 0.16)',
             display: 'flex',
             flexWrap: 'wrap',
             alignItems: 'center',
             justifyContent: 'space-between',
-            gap: '0.65rem',
+            gap: isMobile ? '0.45rem' : '0.65rem',
           }}
         >
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
               <Sparkles size={16} color="#38bdf8" />
-              <span style={{ fontSize: '0.98rem', fontWeight: 800 }}>{t.discovery.title}</span>
-              <span
-                style={{
-                  fontSize: '0.66rem',
-                  fontWeight: 700,
-                  padding: '0.12rem 0.42rem',
-                  borderRadius: '999px',
-                  background: 'rgba(56, 189, 248, 0.18)',
-                  color: '#bae6fd',
-                }}
-              >
-                Tab
+              <span style={{ fontSize: isMobile ? '0.9rem' : '0.98rem', fontWeight: 800 }}>
+                {t.discovery.title}
               </span>
+              {!isTouch && (
+                <span
+                  style={{
+                    fontSize: '0.66rem',
+                    fontWeight: 700,
+                    padding: '0.12rem 0.42rem',
+                    borderRadius: '999px',
+                    background: 'rgba(56, 189, 248, 0.18)',
+                    color: '#bae6fd',
+                  }}
+                >
+                  Tab
+                </span>
+              )}
             </div>
-            <div style={{ fontSize: '0.72rem', color: '#94a3b8', marginTop: '0.12rem' }}>
-              {t.discovery.subtitle}
-            </div>
+            {!isMobileLandscape && (
+              <div style={{ fontSize: '0.72rem', color: '#94a3b8', marginTop: '0.12rem' }}>
+                {t.discovery.subtitle}
+              </div>
+            )}
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flex: '1 1 260px', maxWidth: '390px' }}>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.5rem',
+              flex: isMobilePortrait ? '1 1 100%' : '1 1 260px',
+              maxWidth: isMobilePortrait ? 'none' : '390px',
+            }}
+          >
             <div
               style={{
                 flex: 1,
                 display: 'flex',
                 alignItems: 'center',
                 gap: '0.42rem',
-                padding: '0.38rem 0.65rem',
+                padding: isTouch ? '0.45rem 0.68rem' : '0.38rem 0.65rem',
+                minHeight: isTouch ? '44px' : undefined,
+                boxSizing: 'border-box',
                 borderRadius: '11px',
                 background: 'rgba(2, 6, 23, 0.78)',
                 border: '1px solid rgba(56, 189, 248, 0.38)',
@@ -511,7 +556,7 @@ export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({
                   border: 'none',
                   outline: 'none',
                   color: '#f8fafc',
-                  fontSize: '0.8rem',
+                  fontSize: isTouch ? '16px' : '0.8rem',
                 }}
               />
               {query && (
@@ -521,18 +566,18 @@ export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({
                   onClick={() => {
                     setQuery('');
                     setHovered(null);
-                    searchRef.current?.focus();
+                    if (!isTouch) searchRef.current?.focus();
                   }}
                   style={{
                     border: 'none',
                     background: 'transparent',
                     color: '#94a3b8',
                     cursor: 'pointer',
-                    padding: 0,
+                    padding: isTouch ? '6px' : 0,
                     display: 'inline-flex',
                   }}
                 >
-                  <X size={13} />
+                  <X size={14} />
                 </button>
               )}
             </div>
@@ -543,8 +588,9 @@ export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({
               onKeyDown={preventSpaceClick}
               onClick={closeAndReturnFocus}
               style={{
-                width: '32px',
-                height: '32px',
+                width: isTouch ? '44px' : '32px',
+                height: isTouch ? '44px' : '32px',
+                flexShrink: 0,
                 borderRadius: '10px',
                 border: '1px solid rgba(148, 163, 184, 0.24)',
                 background: 'rgba(255, 255, 255, 0.06)',
@@ -555,7 +601,7 @@ export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({
                 justifyContent: 'center',
               }}
             >
-              <X size={15} />
+              <X size={16} />
             </button>
           </div>
         </div>
@@ -563,13 +609,13 @@ export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({
         {/* Category Tabs & Quick Filters */}
         <div
           style={{
-            padding: '0.55rem 1.1rem',
+            padding: isMobile ? '0.45rem 0.8rem' : '0.55rem 1.1rem',
             borderBottom: '1px solid rgba(148, 163, 184, 0.14)',
             display: 'flex',
             flexWrap: 'wrap',
             alignItems: 'center',
             justifyContent: 'space-between',
-            gap: '0.5rem',
+            gap: '0.45rem',
             background: 'rgba(15, 23, 42, 0.45)',
           }}
         >
@@ -703,23 +749,33 @@ export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({
           </div>
         </div>
 
-        {/* Main Content: Scrollable Item Grid + Live Pixel Preview */}
+        {/* Main Content: Scrollable Item Grid + Live Pixel Preview (stacks cleanly on < 768px portrait) */}
         <div
           style={{
-            display: 'grid',
-            gridTemplateColumns: 'minmax(0, 1fr) 248px',
+            display: isStacked ? 'flex' : 'grid',
+            flexDirection: isStacked ? 'column-reverse' : undefined,
+            gridTemplateColumns: isStacked
+              ? undefined
+              : isMobileLandscape
+                ? 'minmax(0, 1fr) 210px'
+                : 'minmax(0, 1fr) 248px',
             flex: 1,
-            minHeight: '300px',
+            minHeight: isMobile ? 0 : '300px',
             overflow: 'hidden',
           }}
         >
           {/* Left: Item Grid + Draggable Pinned Strip */}
           <div
             style={{
-              padding: '0.85rem 1rem',
+              flex: isStacked ? 1 : undefined,
+              minHeight: 0,
+              padding: isMobile ? '0.65rem 0.75rem' : '0.85rem 1rem',
               overflowY: 'auto',
+              WebkitOverflowScrolling: 'touch',
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fill, minmax(144px, 1fr))',
+              gridTemplateColumns: isMobilePortrait
+                ? 'repeat(2, minmax(0, 1fr))'
+                : 'repeat(auto-fill, minmax(144px, 1fr))',
               gap: '0.58rem',
               alignContent: 'start',
             }}
@@ -754,7 +810,7 @@ export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({
                     key={char.id}
                     data-testid={`discovery-item-character-${char.id}`}
                     onMouseEnter={() => handleHoverItem('character', char.id)}
-                    onClick={() => handleActivateItem('character', char.id)}
+                    onClick={() => handleCardSelect('character', char.id)}
                     style={{
                       position: 'relative',
                       padding: '0.58rem 0.5rem',
@@ -788,13 +844,13 @@ export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({
                       }}
                       style={{
                         position: 'absolute',
-                        top: '0.35rem',
-                        right: '0.35rem',
+                        top: '0.2rem',
+                        right: '0.2rem',
                         border: 'none',
                         background: 'transparent',
                         color: fav ? '#fbbf24' : '#64748b',
                         cursor: 'pointer',
-                        padding: '0.1rem',
+                        padding: isTouch ? '0.45rem' : '0.1rem',
                       }}
                     >
                       <Star size={13} fill={fav ? '#fbbf24' : 'none'} />
@@ -826,7 +882,7 @@ export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({
                     key={emId}
                     data-testid={`discovery-item-emote-${emId}`}
                     onMouseEnter={() => handleHoverItem('emote', emId)}
-                    onClick={() => handleActivateItem('emote', emId)}
+                    onClick={() => handleCardSelect('emote', emId)}
                     style={{
                       position: 'relative',
                       padding: '0.65rem 0.5rem',
@@ -911,7 +967,7 @@ export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({
                     key={vfxId}
                     data-testid={`discovery-item-vfx-${vfxId}`}
                     onMouseEnter={() => handleHoverItem('vfx', vfxId)}
-                    onClick={() => handleActivateItem('vfx', vfxId)}
+                    onClick={() => handleCardSelect('vfx', vfxId)}
                     style={{
                       position: 'relative',
                       padding: '0.72rem 0.6rem',
@@ -1005,7 +1061,7 @@ export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({
                     key={spec.id}
                     data-testid={`discovery-item-interaction-${spec.id}`}
                     onMouseEnter={() => handleHoverItem('interaction', spec.id)}
-                    onClick={() => handleActivateItem('interaction', spec.id)}
+                    onClick={() => handleCardSelect('interaction', spec.id)}
                     style={{
                       position: 'relative',
                       padding: '0.72rem 0.6rem',
@@ -1096,7 +1152,7 @@ export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({
                     key={spec.id}
                     data-testid={`discovery-item-mount-${spec.id}`}
                     onMouseEnter={() => handleHoverItem('mount', spec.id)}
-                    onClick={() => handleActivateItem('mount', spec.id)}
+                    onClick={() => handleCardSelect('mount', spec.id)}
                     style={{
                       position: 'relative',
                       padding: '0.58rem 0.5rem',
@@ -1130,13 +1186,13 @@ export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({
                       }}
                       style={{
                         position: 'absolute',
-                        top: '0.35rem',
-                        right: '0.35rem',
+                        top: '0.2rem',
+                        right: '0.2rem',
                         border: 'none',
                         background: 'transparent',
                         color: fav ? '#fbbf24' : '#64748b',
                         cursor: 'pointer',
-                        padding: '0.1rem',
+                        padding: isTouch ? '0.45rem' : '0.1rem',
                       }}
                     >
                       <Star size={13} fill={fav ? '#fbbf24' : 'none'} />
@@ -1188,30 +1244,36 @@ export const DiscoveryDrawer: React.FC<DiscoveryDrawerProps> = ({
             )}
           </div>
 
-          {/* Right: Live Pixel Preview Pane */}
+          {/* Right (or Top Compact Strip on Mobile Portrait): Live Pixel Preview Pane */}
           <div
             data-testid="discovery-live-preview"
             style={{
-              borderLeft: '1px solid rgba(148, 163, 184, 0.16)',
+              borderLeft: isStacked ? 'none' : '1px solid rgba(148, 163, 184, 0.16)',
+              borderBottom: isStacked ? '1px solid rgba(148, 163, 184, 0.16)' : 'none',
               background: 'rgba(2, 6, 23, 0.5)',
-              padding: '0.9rem',
+              padding: isStacked ? '0.55rem 0.75rem' : isMobileLandscape ? '0.55rem 0.65rem' : '0.9rem',
               display: 'flex',
-              flexDirection: 'column',
+              flexDirection: isStacked ? 'row' : 'column',
               alignItems: 'center',
               justifyContent: 'space-between',
-              gap: '0.65rem',
-              textAlign: 'center',
+              gap: isStacked ? '0.65rem' : '0.55rem',
+              textAlign: isStacked ? 'left' : 'center',
+              flexShrink: 0,
+              overflowY: isMobileLandscape ? 'auto' : undefined,
             }}
           >
-            <div style={{ fontSize: '0.68rem', fontWeight: 700, color: '#7dd3fc', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-              {t.discovery.previewTitle}
-            </div>
+            {!isStacked && (
+              <div style={{ fontSize: '0.68rem', fontWeight: 700, color: '#7dd3fc', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                {t.discovery.previewTitle}
+              </div>
+            )}
 
             {activePreview ? (
               <LivePreviewContent
                 entry={activePreview}
                 activeCharacterId={activeCharacterId}
                 locale={locale}
+                compactHorizontal={isStacked}
                 onActivate={() => handleActivateItem(activePreview.kind, activePreview.id)}
               />
             ) : (
@@ -1230,8 +1292,9 @@ const LivePreviewContent: React.FC<{
   entry: HoveredEntry;
   activeCharacterId: CharacterId;
   locale: Locale;
+  compactHorizontal?: boolean;
   onActivate: () => void;
-}> = ({ entry, activeCharacterId, locale, onActivate }) => {
+}> = ({ entry, activeCharacterId, locale, compactHorizontal = false, onActivate }) => {
   const t = ROOM_DICTIONARY[locale];
   const [animStep, setAnimStep] = useState<number>(0);
   const needsFrameTicker =
@@ -1244,6 +1307,23 @@ const LivePreviewContent: React.FC<{
     }, 260);
   }, [needsFrameTicker]);
 
+  const boxSize = compactHorizontal ? 62 : 132;
+  const spriteSize = compactHorizontal ? 50 : 108;
+  const ctaStyle = (borderColor: string, bg: string): React.CSSProperties => ({
+    width: compactHorizontal ? 'auto' : '100%',
+    flexShrink: 0,
+    padding: compactHorizontal ? '0.5rem 0.78rem' : '0.5rem',
+    minHeight: compactHorizontal ? '40px' : undefined,
+    borderRadius: '11px',
+    border: `1px solid ${borderColor}`,
+    background: bg,
+    color: '#f8fafc',
+    fontSize: '0.76rem',
+    fontWeight: 700,
+    cursor: 'pointer',
+    whiteSpace: 'nowrap',
+  });
+
   if (entry.kind === 'character') {
     const charId = entry.id as CharacterId;
     const spec = getCharacterById(charId);
@@ -1252,9 +1332,10 @@ const LivePreviewContent: React.FC<{
       <>
         <div
           style={{
-            width: '132px',
-            height: '132px',
-            borderRadius: '18px',
+            width: `${boxSize}px`,
+            height: `${boxSize}px`,
+            flexShrink: 0,
+            borderRadius: compactHorizontal ? '12px' : '18px',
             background: 'radial-gradient(circle, rgba(56, 189, 248, 0.16), rgba(15, 23, 42, 0.9))',
             border: `1.5px solid ${spec.accentColor}77`,
             display: 'flex',
@@ -1265,35 +1346,27 @@ const LivePreviewContent: React.FC<{
           <img
             src={createCharacterPreviewDataUrl(charId, animStep === 1, animStep)}
             alt={info.name}
-            width={108}
-            height={108}
-            style={{ width: 108, height: 108, imageRendering: 'pixelated', objectFit: 'contain' }}
+            width={spriteSize}
+            height={spriteSize}
+            style={{ width: spriteSize, height: spriteSize, imageRendering: 'pixelated', objectFit: 'contain' }}
           />
         </div>
-        <div>
-          <div style={{ fontSize: '0.92rem', fontWeight: 800, color: '#f8fafc' }}>{info.name}</div>
-          <div style={{ fontSize: '0.72rem', fontWeight: 700, color: spec.accentColor, marginTop: '0.15rem' }}>
+        <div style={{ flex: compactHorizontal ? 1 : undefined, minWidth: 0 }}>
+          <div style={{ fontSize: compactHorizontal ? '0.84rem' : '0.92rem', fontWeight: 800, color: '#f8fafc' }}>{info.name}</div>
+          <div style={{ fontSize: '0.7rem', fontWeight: 700, color: spec.accentColor, marginTop: '0.1rem' }}>
             {info.actionName}
           </div>
-          <div style={{ fontSize: '0.7rem', color: '#94a3b8', marginTop: '0.28rem', lineHeight: 1.4 }}>
-            {info.tagline}
-          </div>
+          {!compactHorizontal && (
+            <div style={{ fontSize: '0.7rem', color: '#94a3b8', marginTop: '0.28rem', lineHeight: 1.4 }}>
+              {info.tagline}
+            </div>
+          )}
         </div>
         <button
           type="button"
           onKeyDown={preventSpaceClick}
           onClick={onActivate}
-          style={{
-            width: '100%',
-            padding: '0.5rem',
-            borderRadius: '11px',
-            border: `1px solid ${spec.accentColor}`,
-            background: `${spec.accentColor}30`,
-            color: '#f8fafc',
-            fontSize: '0.78rem',
-            fontWeight: 700,
-            cursor: 'pointer',
-          }}
+          style={ctaStyle(spec.accentColor, `${spec.accentColor}30`)}
         >
           {t.discovery.applyCharacter}
         </button>
@@ -1303,13 +1376,16 @@ const LivePreviewContent: React.FC<{
 
   if (entry.kind === 'emote') {
     const emoteId = entry.id as EmoteId;
+    const emoteBox = compactHorizontal ? 58 : 118;
+    const emoteImg = compactHorizontal ? 44 : 84;
     return (
       <>
         <div
           style={{
-            width: '118px',
-            height: '118px',
-            borderRadius: '18px',
+            width: `${emoteBox}px`,
+            height: `${emoteBox}px`,
+            flexShrink: 0,
+            borderRadius: compactHorizontal ? '12px' : '18px',
             background: 'rgba(15, 23, 42, 0.9)',
             border: '1.5px solid rgba(56, 189, 248, 0.45)',
             display: 'flex',
@@ -1320,34 +1396,26 @@ const LivePreviewContent: React.FC<{
           <img
             src={createPixelEmoteDataUrl(emoteId, animStep)}
             alt={t.options.emotes[emoteId]}
-            width={84}
-            height={84}
-            style={{ width: 84, height: 84, imageRendering: 'pixelated', objectFit: 'contain' }}
+            width={emoteImg}
+            height={emoteImg}
+            style={{ width: emoteImg, height: emoteImg, imageRendering: 'pixelated', objectFit: 'contain' }}
           />
         </div>
-        <div>
-          <div style={{ fontSize: '0.92rem', fontWeight: 800, color: '#f8fafc' }}>
+        <div style={{ flex: compactHorizontal ? 1 : undefined, minWidth: 0 }}>
+          <div style={{ fontSize: compactHorizontal ? '0.84rem' : '0.92rem', fontWeight: 800, color: '#f8fafc' }}>
             {t.options.emotes[emoteId]}
           </div>
-          <div style={{ fontSize: '0.68rem', color: '#94a3b8', marginTop: '0.2rem' }}>
-            24×24 Pixel Art • 2-Frame
-          </div>
+          {!compactHorizontal && (
+            <div style={{ fontSize: '0.68rem', color: '#94a3b8', marginTop: '0.2rem' }}>
+              24×24 Pixel Art • 2-Frame
+            </div>
+          )}
         </div>
         <button
           type="button"
           onKeyDown={preventSpaceClick}
           onClick={onActivate}
-          style={{
-            width: '100%',
-            padding: '0.5rem',
-            borderRadius: '11px',
-            border: '1px solid rgba(56, 189, 248, 0.7)',
-            background: 'rgba(56, 189, 248, 0.24)',
-            color: '#e0f2fe',
-            fontSize: '0.78rem',
-            fontWeight: 700,
-            cursor: 'pointer',
-          }}
+          style={ctaStyle('rgba(56, 189, 248, 0.7)', 'rgba(56, 189, 248, 0.24)')}
         >
           {t.discovery.triggerEmote}
         </button>
@@ -1359,13 +1427,15 @@ const LivePreviewContent: React.FC<{
     const vfxId = entry.id as SignatureVfxType;
     const accent = VFX_ACCENTS[vfxId] ?? '#38bdf8';
     const info = t.vfx[vfxId];
+    const vfxBox = compactHorizontal ? 60 : 126;
     return (
       <>
         <div
           style={{
-            width: '126px',
-            height: '126px',
-            borderRadius: '18px',
+            width: `${vfxBox}px`,
+            height: `${vfxBox}px`,
+            flexShrink: 0,
+            borderRadius: compactHorizontal ? '12px' : '18px',
             background: `radial-gradient(circle, ${accent}26, rgba(15, 23, 42, 0.94))`,
             border: `1.5px solid ${accent}`,
             display: 'flex',
@@ -1378,30 +1448,22 @@ const LivePreviewContent: React.FC<{
             mode="vfx"
             vfxId={vfxId}
             characterId={activeCharacterId}
-            size={116}
+            size={compactHorizontal ? 54 : 116}
           />
         </div>
-        <div>
-          <div style={{ fontSize: '0.92rem', fontWeight: 800, color: '#f8fafc' }}>{info.name}</div>
-          <div style={{ fontSize: '0.7rem', color: '#94a3b8', marginTop: '0.24rem', lineHeight: 1.4 }}>
-            {info.desc}
-          </div>
+        <div style={{ flex: compactHorizontal ? 1 : undefined, minWidth: 0 }}>
+          <div style={{ fontSize: compactHorizontal ? '0.84rem' : '0.92rem', fontWeight: 800, color: '#f8fafc' }}>{info.name}</div>
+          {!compactHorizontal && (
+            <div style={{ fontSize: '0.7rem', color: '#94a3b8', marginTop: '0.24rem', lineHeight: 1.4 }}>
+              {info.desc}
+            </div>
+          )}
         </div>
         <button
           type="button"
           onKeyDown={preventSpaceClick}
           onClick={onActivate}
-          style={{
-            width: '100%',
-            padding: '0.5rem',
-            borderRadius: '11px',
-            border: `1px solid ${accent}`,
-            background: `${accent}2c`,
-            color: '#f8fafc',
-            fontSize: '0.78rem',
-            fontWeight: 700,
-            cursor: 'pointer',
-          }}
+          style={ctaStyle(accent, `${accent}2c`)}
         >
           {t.discovery.triggerVfx}
         </button>
@@ -1417,9 +1479,10 @@ const LivePreviewContent: React.FC<{
       <>
         <div
           style={{
-            width: '132px',
-            height: '132px',
-            borderRadius: '18px',
+            width: `${boxSize}px`,
+            height: `${boxSize}px`,
+            flexShrink: 0,
+            borderRadius: compactHorizontal ? '12px' : '18px',
             background: `radial-gradient(circle, ${spec.accentColor}2e, rgba(15, 23, 42, 0.92))`,
             border: `1.5px solid ${spec.accentColor}88`,
             display: 'flex',
@@ -1430,38 +1493,30 @@ const LivePreviewContent: React.FC<{
           <img
             src={createMountPreviewDataUrl(activeCharacterId, mountId, animStep)}
             alt={info.name}
-            width={108}
-            height={108}
-            style={{ width: 108, height: 108, imageRendering: 'pixelated', objectFit: 'contain' }}
+            width={spriteSize}
+            height={spriteSize}
+            style={{ width: spriteSize, height: spriteSize, imageRendering: 'pixelated', objectFit: 'contain' }}
           />
         </div>
-        <div>
-          <div style={{ fontSize: '0.92rem', fontWeight: 800, color: '#f8fafc' }}>
+        <div style={{ flex: compactHorizontal ? 1 : undefined, minWidth: 0 }}>
+          <div style={{ fontSize: compactHorizontal ? '0.84rem' : '0.92rem', fontWeight: 800, color: '#f8fafc' }}>
             {spec.icon} {info.name}
           </div>
-          <div style={{ fontSize: '0.7rem', fontWeight: 700, color: spec.accentColor, marginTop: '0.15rem' }}>
+          <div style={{ fontSize: '0.68rem', fontWeight: 700, color: spec.accentColor, marginTop: '0.1rem' }}>
             {spec.autoFloat ? t.discovery.mountFlightBadge : t.discovery.mountGroundBadge} • ×
             {spec.speedMultiplier.toFixed(2)}
           </div>
-          <div style={{ fontSize: '0.7rem', color: '#94a3b8', marginTop: '0.26rem', lineHeight: 1.4 }}>
-            {info.desc}
-          </div>
+          {!compactHorizontal && (
+            <div style={{ fontSize: '0.7rem', color: '#94a3b8', marginTop: '0.26rem', lineHeight: 1.4 }}>
+              {info.desc}
+            </div>
+          )}
         </div>
         <button
           type="button"
           onKeyDown={preventSpaceClick}
           onClick={onActivate}
-          style={{
-            width: '100%',
-            padding: '0.5rem',
-            borderRadius: '11px',
-            border: `1px solid ${spec.accentColor}`,
-            background: `${spec.accentColor}30`,
-            color: '#f8fafc',
-            fontSize: '0.78rem',
-            fontWeight: 700,
-            cursor: 'pointer',
-          }}
+          style={ctaStyle(spec.accentColor, `${spec.accentColor}30`)}
         >
           {t.discovery.applyMount}
         </button>
@@ -1472,13 +1527,15 @@ const LivePreviewContent: React.FC<{
   const interId = entry.id as InteractionId;
   const spec = getInteractionById(interId);
   const info = t.interactions[interId];
+  const interBox = compactHorizontal ? 60 : 126;
   return (
     <>
       <div
         style={{
-          width: '126px',
-          height: '126px',
-          borderRadius: '18px',
+          width: `${interBox}px`,
+          height: `${interBox}px`,
+          flexShrink: 0,
+          borderRadius: compactHorizontal ? '12px' : '18px',
           background: `radial-gradient(circle, ${spec.accentColor}26, rgba(15, 23, 42, 0.94))`,
           border: `1.5px solid ${spec.accentColor}`,
           display: 'flex',
@@ -1492,33 +1549,25 @@ const LivePreviewContent: React.FC<{
           vfxId={spec.defaultVfx}
           interactionId={interId}
           characterId={activeCharacterId}
-          size={116}
+          size={compactHorizontal ? 54 : 116}
         />
       </div>
-      <div>
-        <div style={{ fontSize: '0.92rem', fontWeight: 800, color: '#f8fafc' }}>{info.name}</div>
-        <div style={{ fontSize: '0.68rem', color: spec.accentColor, fontWeight: 700, marginTop: '0.15rem' }}>
+      <div style={{ flex: compactHorizontal ? 1 : undefined, minWidth: 0 }}>
+        <div style={{ fontSize: compactHorizontal ? '0.84rem' : '0.92rem', fontWeight: 800, color: '#f8fafc' }}>{info.name}</div>
+        <div style={{ fontSize: '0.66rem', color: spec.accentColor, fontWeight: 700, marginTop: '0.1rem' }}>
           +{spec.vibeBonus} Vibe {spec.radius > 0 ? `• ${spec.radius}m` : ''}
         </div>
-        <div style={{ fontSize: '0.7rem', color: '#94a3b8', marginTop: '0.24rem', lineHeight: 1.4 }}>
-          {info.desc}
-        </div>
+        {!compactHorizontal && (
+          <div style={{ fontSize: '0.7rem', color: '#94a3b8', marginTop: '0.24rem', lineHeight: 1.4 }}>
+            {info.desc}
+          </div>
+        )}
       </div>
       <button
         type="button"
         onKeyDown={preventSpaceClick}
         onClick={onActivate}
-        style={{
-          width: '100%',
-          padding: '0.5rem',
-          borderRadius: '11px',
-          border: `1px solid ${spec.accentColor}`,
-          background: `${spec.accentColor}2c`,
-          color: '#f8fafc',
-          fontSize: '0.78rem',
-          fontWeight: 700,
-          cursor: 'pointer',
-        }}
+        style={ctaStyle(spec.accentColor, `${spec.accentColor}2c`)}
       >
         {t.discovery.triggerAction}
       </button>

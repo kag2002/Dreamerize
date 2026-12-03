@@ -20,8 +20,10 @@ import {
   LogOut,
   MapPin,
   Maximize2,
+  Minimize2,
   Minus,
   Moon,
+  MoreHorizontal,
   Plus,
   Repeat,
   SlidersHorizontal,
@@ -59,6 +61,8 @@ import {
   HUD_HAIRLINE_VERTICAL,
   useViewerHudStyles,
 } from './viewerHudTokens';
+import { useViewportProfile } from '../../hooks/useViewportProfile';
+import { MobileTouchControls } from './MobileTouchControls';
 import { telemetryClient } from '../../services/telemetryClient';
 import type { QualityTier } from '../../scene/framework/types';
 import {
@@ -255,6 +259,8 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
       : null;
 
   const [resolvedSpaceEntity, setResolvedSpaceEntity] = useState<SpaceEntity | null>(matchingInitial);
+  const resolvedSpaceEntityRef = useRef<SpaceEntity | null>(resolvedSpaceEntity);
+  resolvedSpaceEntityRef.current = resolvedSpaceEntity;
   const [notFound, setNotFound] = useState<boolean>(false);
   const [checkingSlug, setCheckingSlug] = useState<boolean>(!isBuiltIn && !matchingInitial);
   const [activeSlug, setActiveSlug] = useState<string>(() => normalizeBuiltInSlug(normalizedSlug));
@@ -308,9 +314,18 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
   const [showWorldSwitcher, setShowWorldSwitcher] = useState<boolean>(false);
   const [showControlsHelp, setShowControlsHelp] = useState<boolean>(false);
   const [showSanctuaryPopover, setShowSanctuaryPopover] = useState<boolean>(false);
+  const [showMobileTopMenu, setShowMobileTopMenu] = useState<boolean>(false);
+  const [showMobileDockMore, setShowMobileDockMore] = useState<boolean>(false);
   const [viewerSettings, setViewerSettings] = useState<ViewerSettings>(() => loadViewerSettings());
 
   useViewerHudStyles();
+  const vp = useViewportProfile();
+  const isTouchUi = vp.isCoarsePointer || vp.isMobile;
+  const supportsNativeFullscreen =
+    typeof document !== 'undefined' &&
+    Boolean(document.fullscreenEnabled) &&
+    typeof HTMLElement !== 'undefined' &&
+    typeof HTMLElement.prototype.requestFullscreen === 'function';
 
   const closeAllViewerPopovers = () => {
     setShowWorldSwitcher(false);
@@ -319,6 +334,8 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
     setShowLandmarkPopover(false);
     setShowSanctuaryPopover(false);
     setShowSettingsPopover(false);
+    setShowMobileTopMenu(false);
+    setShowMobileDockMore(false);
   };
   const viewerSettingsRef = useRef<ViewerSettings>(viewerSettings);
   const [roomErrorToast, setRoomErrorToast] = useState<string | null>(null);
@@ -330,6 +347,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
   const [activeIntroSpec, setActiveIntroSpec] = useState<MapIntroSpec | null>(null);
   const [showRulesModal, setShowRulesModal] = useState<boolean>(false);
   const introCleanupRef = useRef<(() => void) | null>(null);
+  const lastStartedIntroSpaceRef = useRef<ISpace | null>(null);
 
   // Wind Chime Sanctuary interactive state (Golden Hour mood, Tanzaku wish, Pond Lantern, Photo Mode)
   const [windChimeMood, setWindChimeMood] = useState<WindChimeMood>('sunset');
@@ -339,7 +357,8 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
   const [photoMode, setPhotoMode] = useState<boolean>(false);
   const [photoFilter, setPhotoFilter] = useState<PhotoFilterMode>('none');
   const [photoStamp, setPhotoStamp] = useState<boolean>(true);
-  const pointerDownPosRef = useRef<{ x: number; y: number } | null>(null);
+  const pointerDownPosRef = useRef<{ x: number; y: number; pointerId: number; pointerType: string } | null>(null);
+  const introDismissedAtRef = useRef<number>(0);
   const windChimeToastTimerRef = useRef<number | null>(null);
   const isWindChimeSanctuary = normalizeBuiltInSlug(activeSlug) === 'wind-chime-sanctuary';
 
@@ -441,20 +460,23 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
   };
 
   const handleSkipIntro = () => {
+    introDismissedAtRef.current = performance.now();
     clearIntroBannerLifecycle();
     engineRef.current?.skipActiveSpaceIntro?.();
     setShowMapIntro(false);
   };
 
-  const startMapIntro = () => {
+  const startMapIntro = (spaceOverride?: ISpace) => {
     clearIntroBannerLifecycle();
     const engine = engineRef.current;
-    if (!engine || !activeSpace) {
+    const targetSpace = spaceOverride ?? activeSpace;
+    if (!engine || !targetSpace || latestRoomSnapRef.current) {
       setShowMapIntro(false);
       setActiveIntroSpec(null);
       return;
     }
 
+    lastStartedIntroSpaceRef.current = targetSpace;
     const spec = engine.startActiveSpaceIntro?.() ?? null;
     if (!spec) {
       setShowMapIntro(false);
@@ -486,6 +508,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
     };
 
     const handleIntroPointerDown = () => {
+      introDismissedAtRef.current = performance.now();
       dismissIntro();
     };
 
@@ -508,6 +531,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
   // Universal Map Intro: Cinematic Fly-In + Editorial Glass Banner for all spaces
   useEffect(() => {
     if (!activeSpace) {
+      lastStartedIntroSpaceRef.current = null;
       clearIntroBannerLifecycle();
       setShowMapIntro(false);
       setActiveIntroSpec(null);
@@ -531,9 +555,14 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
       return;
     }
 
-    startMapIntro();
+    const mountedSpace = activeSpace;
+    if (lastStartedIntroSpaceRef.current !== mountedSpace) {
+      startMapIntro(mountedSpace);
+    }
     return () => {
-      clearIntroBannerLifecycle();
+      if (lastStartedIntroSpaceRef.current === mountedSpace) {
+        clearIntroBannerLifecycle();
+      }
     };
   }, [activeSpace]);
 
@@ -732,7 +761,11 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
       initialSpaceEntity.slug.toLowerCase() === normalizedSlug
     ) {
       const parsedCfg = parseSpaceConfig(initialSpaceEntity.config) ?? initialSpaceEntity.config;
-      setResolvedSpaceEntity({ ...initialSpaceEntity, config: parsedCfg });
+      setResolvedSpaceEntity((prev) =>
+        prev && prev.id === initialSpaceEntity.id && prev.slug === initialSpaceEntity.slug
+          ? prev
+          : { ...initialSpaceEntity, config: parsedCfg }
+      );
       setNotFound(false);
       setCheckingSlug(false);
       return;
@@ -787,7 +820,8 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
     let cameraController: CameraController | null = null;
     let audioManager: AudioManager | null = null;
 
-    const targetConfig = parseSpaceConfig(resolvedSpaceEntity?.config);
+    const currentSpaceEntity = resolvedSpaceEntityRef.current;
+    const targetConfig = parseSpaceConfig(currentSpaceEntity?.config);
 
     const mountWithSpace = (initialSpace: ISpace) => {
       if (disposed) return;
@@ -887,6 +921,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
           setAtmosphereWeather('clear');
           setActiveSlug(nextSlug);
           setActiveSpace(nextSpace);
+          startMapIntro(nextSpace);
           setActivePois(nextSpace.getPointsOfInterest());
           setSelectedPoiIndex(null);
           if (!findBuiltInSpace(nextSlug)) {
@@ -941,15 +976,22 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
         setActivePois(initialSpace.getPointsOfInterest());
         setSelectedPoiIndex(null);
         setShowLandmarkPopover(false);
-        if (!findBuiltInSpace(initialSpace.slug) && resolvedSpaceEntity) {
+        if (!findBuiltInSpace(initialSpace.slug) && currentSpaceEntity) {
           const fmtLabel = targetConfig?.assetFormat ? targetConfig.assetFormat.toUpperCase() : '3D';
           setCustomSpaceMeta({
-            title: resolvedSpaceEntity.name || initialSpace.name,
+            title: currentSpaceEntity.name || initialSpace.name,
             subtitle: `Custom ${fmtLabel} Space • WebGL2 ACES`,
             accent: fmtLabel === 'GLB' ? '#fbbf24' : '#60a5fa',
           });
         } else {
           setCustomSpaceMeta(null);
+        }
+
+        startMapIntro(initialSpace);
+        if (activeEngine.isIntroActive()) {
+          try {
+            initialSpace.render(activeEngine.getRenderer(), activeEngine.getCamera());
+          } catch { }
         }
         activeEngine.start();
 
@@ -960,7 +1002,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
           setAudioSuspended(activeAudio.isSuspended());
         }
 
-        if (isBuiltIn) {
+        if (isBuiltIn && !targetConfig) {
           fetch(`/api/spaces/${encodeURIComponent(initialSpace.id)}`, { credentials: 'include' })
             .then((res) => (res.ok ? res.json() : null))
             .then((data) => {
@@ -968,7 +1010,13 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
               const remoteConfig = parseSpaceConfig(data.space.config);
               if (!remoteConfig) return;
               if (activeEngine.getActiveSpace() === initialSpace) {
-                (initialSpace as any).updateConfig(remoteConfig, true);
+                const currentCfg = (initialSpace as any).config as SpaceConfig | null;
+                const isSameConfig =
+                  currentCfg != null &&
+                  JSON.stringify(remoteConfig) === JSON.stringify(currentCfg);
+                if (!isSameConfig) {
+                  (initialSpace as any).updateConfig(remoteConfig, true);
+                }
                 if (remoteConfig?.audio?.defaultVolume !== undefined) {
                   activeAudio.setVolume(remoteConfig.audio.defaultVolume);
                   setVolume(remoteConfig.audio.defaultVolume);
@@ -988,7 +1036,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
       setMapLoadProgress({
         active: true,
         slug: normalizedSlug,
-        name: resolvedSpaceEntity?.name || catalog?.viewerTitle || catalog?.name || normalizedSlug,
+        name: currentSpaceEntity?.name || catalog?.viewerTitle || catalog?.name || normalizedSlug,
         subtitle: catalog?.viewerSubtitle,
         accentColor: catalog?.accentColor,
         gradient: catalog?.gradient,
@@ -996,11 +1044,11 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
         percent: 14,
         requestId: 0,
       });
-      const spaceArg = resolvedSpaceEntity
+      const spaceArg = currentSpaceEntity
         ? {
-          id: resolvedSpaceEntity.id,
-          slug: resolvedSpaceEntity.slug,
-          name: resolvedSpaceEntity.name,
+          id: currentSpaceEntity.id,
+          slug: currentSpaceEntity.slug,
+          name: currentSpaceEntity.name,
           config: targetConfig,
         }
         : normalizedSlug;
@@ -1041,31 +1089,72 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
       setElevationOffsetMeters(0);
       setCameraSpeedMultiplier(1);
     };
-  }, [checkingSlug, notFound, normalizedSlug, isBuiltIn, resolvedSpaceEntity]);
+  }, [checkingSlug, notFound, normalizedSlug, isBuiltIn, resolvedSpaceEntity?.id ?? null]);
+
+  const hasBlockingMobileOverlay =
+    showRoomLobby ||
+    showCreatorPanel ||
+    showAuthModal ||
+    showRulesModal ||
+    showWishModal ||
+    showWorldSwitcher ||
+    showControlsHelp ||
+    showAtmospherePopover ||
+    showLandmarkPopover ||
+    showSanctuaryPopover ||
+    showSettingsPopover ||
+    showMobileTopMenu ||
+    showMobileDockMore;
+
+  const showMobileTouchControls =
+    !notFound &&
+    !checkingSlug &&
+    vp.isCoarsePointer &&
+    !isFullView &&
+    !photoMode &&
+    !focusWindowOpen &&
+    !hasBlockingMobileOverlay &&
+    (cameraMode === 'first_person' || cameraMode === 'third_person');
+
+  useEffect(() => {
+    const engine = engineRef.current;
+    if (!engine) return;
+    engine.setExternalTouchMoveOnly?.(showMobileTouchControls);
+    if (!showMobileTouchControls) {
+      engine.setTouchMoveVector?.(0, 0, false);
+      engine.setTouchVertical?.(0);
+    }
+    return () => {
+      engine.setExternalTouchMoveOnly?.(false);
+      engine.setTouchMoveVector?.(0, 0, false);
+      engine.setTouchVertical?.(0);
+    };
+  }, [showMobileTouchControls, activeSpace]);
 
   if (notFound) {
     return (
       <div
         style={{
-          minHeight: '100vh',
+          minHeight: '100dvh',
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
           justifyContent: 'center',
           background: 'radial-gradient(circle at 50% 30%, #1e293b 0%, #020617 100%)',
           color: '#f8fafc',
-          padding: '2rem',
+          padding: vp.isMobile ? '1.25rem' : '2rem',
           textAlign: 'center',
           fontFamily: 'system-ui, -apple-system, sans-serif',
         }}
       >
         <div
           style={{
+            width: '100%',
             maxWidth: '460px',
             background: 'rgba(15, 23, 42, 0.85)',
             border: '1px solid rgba(148, 163, 184, 0.2)',
             borderRadius: '20px',
-            padding: '2.5rem 2rem',
+            padding: vp.isMobile ? '1.75rem 1.25rem' : '2.5rem 2rem',
             boxShadow: '0 24px 60px rgba(0, 0, 0, 0.5)',
           }}
         >
@@ -1852,14 +1941,32 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
   };
 
   const handleCanvasPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    pointerDownPosRef.current = { x: e.clientX, y: e.clientY };
+    if (pointerDownPosRef.current && pointerDownPosRef.current.pointerId !== e.pointerId) {
+      return;
+    }
+    pointerDownPosRef.current = {
+      x: e.clientX,
+      y: e.clientY,
+      pointerId: e.pointerId,
+      pointerType: e.pointerType,
+    };
+  };
+
+  const handleCanvasPointerCancel = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (pointerDownPosRef.current?.pointerId === e.pointerId) {
+      pointerDownPosRef.current = null;
+    }
   };
 
   const handleCanvasPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
     const start = pointerDownPosRef.current;
+    if (!start || start.pointerId !== e.pointerId) return;
     pointerDownPosRef.current = null;
-    if (!start || !isWindChimeSanctuary || !activeSpace) return;
-    if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > 6) return;
+    if (!isWindChimeSanctuary || !activeSpace) return;
+    // Suppress accidental chime tap when the same tap just dismissed the intro banner
+    if (performance.now() - introDismissedAtRef.current < 350) return;
+    const tapSlop = start.pointerType === 'touch' ? 12 : 6;
+    if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > tapSlop) return;
     const rect = e.currentTarget.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return;
     const ndcX = ((e.clientX - rect.left) / rect.width) * 2 - 1;
@@ -1880,8 +1987,8 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
       style={{
         position: 'fixed',
         inset: 0,
-        width: '100vw',
-        height: '100vh',
+        width: '100%',
+        height: '100dvh',
         overflow: 'hidden',
         backgroundColor: '#040711',
         fontFamily: HUD_FONT_FAMILY,
@@ -1899,9 +2006,10 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
         onClick={() => {
           closeAllViewerPopovers();
         }}
-        onDoubleClick={handleToggleFullView}
+        onDoubleClick={vp.isCoarsePointer ? undefined : handleToggleFullView}
         onPointerDown={handleCanvasPointerDown}
         onPointerUp={handleCanvasPointerUp}
+        onPointerCancel={handleCanvasPointerCancel}
         onDragStart={(e) => e.preventDefault()}
         style={{
           position: 'absolute',
@@ -1932,6 +2040,77 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
         onSkip={handleSkipIntro}
       />
 
+      {/* Floating Exit Button in Full View (critical for iOS Safari / mobile touch without ESC/F) */}
+      {isFullView && !focusWindowOpen && !photoMode && (
+        <button
+          type="button"
+          data-testid="exit-full-view-btn"
+          className="hud-ctrl-btn hud-touch-btn"
+          onPointerDown={(e) => e.stopPropagation()}
+          onTouchStart={(e) => e.stopPropagation()}
+          onClick={(e) => {
+            e.stopPropagation();
+            handleToggleFullView();
+          }}
+          aria-label={isVi ? 'Thoát toàn màn hình' : 'Exit Full View'}
+          title={isVi ? 'Thoát toàn màn hình (ESC)' : 'Exit Full View (ESC)'}
+          style={{
+            ...HUD_GLASS_PILL_STYLE,
+            position: 'fixed',
+            top: 'var(--hud-gap-top, 12px)',
+            right: 'max(12px, calc(var(--sar, 0px) + 8px))',
+            zIndex: 65,
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '6px',
+            minWidth: '44px',
+            minHeight: '44px',
+            padding: vp.isMobilePortrait ? '0' : '0 12px',
+            borderRadius: '999px',
+            opacity: 0.72,
+            color: HUD_COLORS.textPrimary,
+            fontSize: '0.76rem',
+            fontWeight: 600,
+            cursor: 'pointer',
+          }}
+        >
+          <Minimize2 size={17} />
+          {!vp.isMobilePortrait && <span>{isVi ? 'Thoát' : 'Exit'}</span>}
+        </button>
+      )}
+
+      {/* Mobile Touch Controls (virtual joystick + vertical/jump/action controls on coarse pointer) */}
+      {showMobileTouchControls && (
+        <MobileTouchControls
+          cameraMode={cameraMode}
+          inSpiritRoom={isInRoom}
+          isFlying={isAvatarFlying}
+          locale={roomLocale}
+          bottomOffsetPx={isInRoom ? 86 : vp.isMobileLandscape ? 66 : 82}
+          onMoveVector={(right, forward, sprint) => {
+            audioMgrRef.current?.resume();
+            engineRef.current?.setTouchMoveVector?.(right, forward, sprint);
+          }}
+          onVerticalHold={(dir) => {
+            audioMgrRef.current?.resume();
+            engineRef.current?.setTouchVertical?.(dir);
+          }}
+          onJumpOrFlyTap={() => {
+            audioMgrRef.current?.resume();
+            engineRef.current?.triggerTouchJump?.();
+          }}
+          onToggleFlight={() => {
+            audioMgrRef.current?.resume();
+            engineRef.current?.triggerTouchFlightToggle?.();
+          }}
+          onAvatarAction={() => {
+            audioMgrRef.current?.resume();
+            engineRef.current?.triggerTouchAvatarAction?.();
+          }}
+        />
+      )}
+
       {/* Viewer HUD Overlay (hidden cleanly in YouTube-style Full View, Focus Window Mode, or Photo Mode) */}
       {!isFullView && !focusWindowOpen && !photoMode && (
         <div
@@ -1940,34 +2119,85 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
             position: 'fixed',
             inset: 0,
             pointerEvents: 'none',
-            padding: '16px 18px',
+            paddingTop: vp.isMobile ? 'var(--hud-gap-top, 12px)' : 'max(16px, var(--sat, 0px))',
+            paddingRight: vp.isMobile
+              ? 'max(10px, calc(var(--sar, 0px) + 6px))'
+              : 'max(18px, var(--sar, 0px))',
+            paddingBottom: vp.isMobile
+              ? 'var(--hud-gap-bottom, 12px)'
+              : 'max(16px, var(--sab, 0px))',
+            paddingLeft: vp.isMobile
+              ? 'max(10px, calc(var(--sal, 0px) + 6px))'
+              : 'max(18px, var(--sal, 0px))',
             zIndex: 20,
             fontFamily: HUD_FONT_FAMILY,
           }}
         >
+          {/* Mobile Portrait Bottom-Sheet Dismiss Backdrop (inside viewer-hud-overlay so zIndex: 35 sits below sheets at zIndex: 40-46) */}
+          {vp.isMobilePortrait &&
+            (showWorldSwitcher ||
+              showControlsHelp ||
+              showAtmospherePopover ||
+              showLandmarkPopover ||
+              showSanctuaryPopover ||
+              showMobileTopMenu ||
+              showMobileDockMore) && (
+              <div
+                aria-hidden="true"
+                onPointerDown={(e) => e.stopPropagation()}
+                onTouchStart={(e) => e.stopPropagation()}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  closeAllViewerPopovers();
+                }}
+                style={{
+                  position: 'fixed',
+                  inset: 0,
+                  zIndex: 35,
+                  background: 'rgba(4, 7, 14, 0.42)',
+                  pointerEvents: 'auto',
+                }}
+              />
+            )}
+
           {/* Top Bar */}
           <div
             style={{
               display: 'flex',
               justifyContent: 'space-between',
               alignItems: 'flex-start',
-              gap: '12px',
+              gap: vp.isMobile ? '8px' : '12px',
             }}
           >
             {/* Top-Left: Compact Exit + World Switcher Pill & Popover */}
             <div
-              style={{ position: 'relative', pointerEvents: 'auto' }}
+              style={{
+                position: 'relative',
+                pointerEvents: 'auto',
+                minWidth: 0,
+                flex: vp.isMobilePortrait && !isInRoom ? '1 1 auto' : '0 1 auto',
+              }}
               onClick={(e) => e.stopPropagation()}
+              onPointerDown={(e) => e.stopPropagation()}
+              onTouchStart={(e) => e.stopPropagation()}
             >
               <div
                 style={{
                   ...HUD_GLASS_PILL_STYLE,
                   display: 'inline-flex',
                   alignItems: 'center',
-                  gap: '6px',
-                  padding: '4px 8px 4px 5px',
+                  justifyContent: isInRoom && vp.isMobilePortrait ? 'center' : undefined,
+                  gap: isInRoom && vp.isMobilePortrait ? '0px' : vp.isMobilePortrait ? '4px' : '6px',
+                  padding:
+                    isInRoom && vp.isMobilePortrait
+                      ? '4px'
+                      : vp.isMobilePortrait
+                        ? '3px 6px 3px 4px'
+                        : '4px 8px 4px 5px',
                   borderRadius: '14px',
-                  height: '38px',
+                  width: isInRoom && vp.isMobilePortrait ? '44px' : undefined,
+                  height: isTouchUi ? (vp.isMobileLandscape ? '38px' : '44px') : '38px',
+                  maxWidth: '100%',
                   boxSizing: 'border-box',
                 }}
               >
@@ -1986,108 +2216,114 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
                     display: 'inline-flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    width: '28px',
-                    height: '28px',
+                    width: isTouchUi ? (vp.isMobileLandscape ? '32px' : '36px') : '28px',
+                    height: isTouchUi ? (vp.isMobileLandscape ? '32px' : '36px') : '28px',
                     borderRadius: '9px',
                     color: HUD_COLORS.textSecondary,
                     textDecoration: 'none',
                     flexShrink: 0,
                   }}
                 >
-                  <ArrowLeft size={16} />
+                  <ArrowLeft size={isTouchUi ? 17 : 16} />
                   <span className="hud-sr-only">Exit</span>
                 </a>
 
-                <span style={HUD_HAIRLINE_VERTICAL} />
+                {!(isInRoom && vp.isMobilePortrait) && (
+                  <>
+                    <span style={HUD_HAIRLINE_VERTICAL} />
 
-                {!isInRoom ? (
-                  <button
-                    type="button"
-                    data-testid="world-switcher-btn"
-                    className="hud-ctrl-btn"
-                    aria-expanded={showWorldSwitcher}
-                    title={currentMeta.subtitle}
-                    onClick={() => {
-                      const next = !showWorldSwitcher;
-                      closeAllViewerPopovers();
-                      setShowWorldSwitcher(next);
-                    }}
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '8px',
-                      padding: '4px 8px',
-                      height: '28px',
-                      borderRadius: '9px',
-                      border: '1px solid transparent',
-                      background: showWorldSwitcher ? HUD_COLORS.controlActive : 'transparent',
-                      color: HUD_COLORS.textPrimary,
-                      cursor: 'pointer',
-                      maxWidth: '280px',
-                    }}
-                  >
-                    <span
-                      style={{
-                        width: '7px',
-                        height: '7px',
-                        borderRadius: '999px',
-                        background: currentMeta.accent,
-                        flexShrink: 0,
-                      }}
-                    />
-                    <span
-                      style={{
-                        fontSize: '0.82rem',
-                        fontWeight: 600,
-                        whiteSpace: 'nowrap',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                      }}
-                    >
-                      {currentMeta.title}
-                    </span>
-                    <ChevronDown
-                      size={14}
-                      color={HUD_COLORS.textSecondary}
-                      style={{
-                        flexShrink: 0,
-                        transform: showWorldSwitcher ? 'rotate(180deg)' : 'rotate(0deg)',
-                        transition: 'transform 0.16s ease',
-                      }}
-                    />
-                  </button>
-                ) : (
-                  <div
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '8px',
-                      padding: '0 6px',
-                      maxWidth: '220px',
-                    }}
-                  >
-                    <span
-                      style={{
-                        width: '7px',
-                        height: '7px',
-                        borderRadius: '999px',
-                        background: currentMeta.accent,
-                        flexShrink: 0,
-                      }}
-                    />
-                    <span
-                      style={{
-                        fontSize: '0.82rem',
-                        fontWeight: 600,
-                        color: HUD_COLORS.textPrimary,
-                        whiteSpace: 'nowrap',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                      }}
-                    >
-                      {currentMeta.title}
-                    </span>
-                  </div>
+                    {!isInRoom ? (
+                      <button
+                        type="button"
+                        data-testid="world-switcher-btn"
+                        className="hud-ctrl-btn"
+                        aria-expanded={showWorldSwitcher}
+                        title={currentMeta.subtitle}
+                        onClick={() => {
+                          const next = !showWorldSwitcher;
+                          closeAllViewerPopovers();
+                          setShowWorldSwitcher(next);
+                        }}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: vp.isMobilePortrait ? '6px' : '8px',
+                          padding: vp.isMobilePortrait ? '4px 6px' : '4px 8px',
+                          height: isTouchUi ? (vp.isMobileLandscape ? '32px' : '36px') : '28px',
+                          borderRadius: '9px',
+                          border: '1px solid transparent',
+                          background: showWorldSwitcher ? HUD_COLORS.controlActive : 'transparent',
+                          color: HUD_COLORS.textPrimary,
+                          cursor: 'pointer',
+                          minWidth: 0,
+                          maxWidth: vp.isMobilePortrait ? 'calc(100vw - 175px)' : '280px',
+                        }}
+                      >
+                        <span
+                          style={{
+                            width: '7px',
+                            height: '7px',
+                            borderRadius: '999px',
+                            background: currentMeta.accent,
+                            flexShrink: 0,
+                          }}
+                        />
+                        <span
+                          style={{
+                            fontSize: vp.isMobilePortrait ? '0.78rem' : '0.82rem',
+                            fontWeight: 600,
+                            whiteSpace: 'nowrap',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                          }}
+                        >
+                          {currentMeta.title}
+                        </span>
+                        <ChevronDown
+                          size={14}
+                          color={HUD_COLORS.textSecondary}
+                          style={{
+                            flexShrink: 0,
+                            transform: showWorldSwitcher ? 'rotate(180deg)' : 'rotate(0deg)',
+                            transition: 'transform 0.16s ease',
+                          }}
+                        />
+                      </button>
+                    ) : (
+                      <div
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '8px',
+                          padding: '0 6px',
+                          minWidth: 0,
+                          maxWidth: '220px',
+                        }}
+                      >
+                        <span
+                          style={{
+                            width: '7px',
+                            height: '7px',
+                            borderRadius: '999px',
+                            background: currentMeta.accent,
+                            flexShrink: 0,
+                          }}
+                        />
+                        <span
+                          style={{
+                            fontSize: '0.82rem',
+                            fontWeight: 600,
+                            color: HUD_COLORS.textPrimary,
+                            whiteSpace: 'nowrap',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                          }}
+                        >
+                          {currentMeta.title}
+                        </span>
+                      </div>
+                    )}
+                  </>
                 )}
               </div>
 
@@ -2095,24 +2331,40 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
               {!isInRoom && showWorldSwitcher && (
                 <div
                   data-testid="world-switcher-popover"
-                  className="hud-scroll"
+                  className="hud-scroll hud-mobile-sheet"
+                  onWheel={(e) => e.stopPropagation()}
                   style={{
                     ...HUD_GLASS_POPOVER_STYLE,
                     position: 'absolute',
                     top: 'calc(100% + 8px)',
                     left: 0,
                     width: '332px',
-                    maxWidth: 'calc(100vw - 2rem)',
-                    maxHeight: '68vh',
+                    maxWidth: 'calc(100vw - var(--sal, 0px) - var(--sar, 0px) - 2rem)',
+                    maxHeight: vp.isMobileLandscape
+                      ? 'calc(100dvh - var(--sat, 0px) - var(--sab, 0px) - 82px)'
+                      : '68dvh',
                     overflowY: 'auto',
                     borderRadius: '14px',
-                    padding: '8px',
+                    padding: vp.isMobilePortrait ? '10px' : '8px',
                     zIndex: 45,
                     display: 'flex',
                     flexDirection: 'column',
                     gap: '4px',
                   }}
                 >
+                  {vp.isMobilePortrait && (
+                    <div
+                      aria-hidden="true"
+                      style={{
+                        width: '36px',
+                        height: '4px',
+                        borderRadius: '999px',
+                        background: 'rgba(255, 255, 255, 0.22)',
+                        margin: '0 auto 4px',
+                        flexShrink: 0,
+                      }}
+                    />
+                  )}
                   <div
                     style={{
                       display: 'flex',
@@ -2134,9 +2386,33 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
                     >
                       {isVi ? 'Chuyển không gian 3D' : 'Switch 3D World'}
                     </span>
-                    <span style={{ fontSize: '0.68rem', color: HUD_COLORS.textMuted }}>
-                      {spaceTabs.length} {isVi ? 'thế giới' : 'worlds'}
-                    </span>
+                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+                      <span style={{ fontSize: '0.68rem', color: HUD_COLORS.textMuted }}>
+                        {spaceTabs.length} {isVi ? 'thế giới' : 'worlds'}
+                      </span>
+                      {vp.isMobilePortrait && (
+                        <button
+                          type="button"
+                          className="hud-ctrl-btn hud-touch-btn"
+                          aria-label={isVi ? 'Đóng' : 'Close'}
+                          onClick={() => setShowWorldSwitcher(false)}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            width: '36px',
+                            height: '36px',
+                            borderRadius: '8px',
+                            border: `1px solid ${HUD_COLORS.hairline}`,
+                            background: HUD_COLORS.controlSubtle,
+                            color: HUD_COLORS.textSecondary,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          <X size={15} />
+                        </button>
+                      )}
+                    </div>
                   </div>
 
                   {spaceTabs.map((tab) => {
@@ -2162,8 +2438,9 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
                           justifyContent: 'space-between',
                           gap: '10px',
                           width: '100%',
+                          minHeight: isTouchUi ? '44px' : undefined,
                           textAlign: 'left',
-                          padding: '8px 10px',
+                          padding: isTouchUi ? '10px 10px' : '8px 10px',
                           borderRadius: '10px',
                           border: isActive || isPendingTarget
                             ? `1px solid ${HUD_COLORS.controlActiveBorder}`
@@ -2249,15 +2526,20 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
                   position: 'relative',
                   display: 'flex',
                   alignItems: 'center',
-                  gap: '8px',
+                  gap: vp.isMobilePortrait ? '6px' : '8px',
                   pointerEvents: 'auto',
+                  flexShrink: 0,
                 }}
                 onClick={(e) => e.stopPropagation()}
+                onPointerDown={(e) => e.stopPropagation()}
+                onTouchStart={(e) => e.stopPropagation()}
               >
                 {audioSuspended && (
                   <button
                     type="button"
                     className="hud-ctrl-btn"
+                    aria-label={isVi ? 'Bật âm thanh' : 'Enable Audio'}
+                    title={isVi ? 'Bật âm thanh' : 'Enable Audio'}
                     onClick={() => {
                       audioMgrRef.current?.resume();
                       setAudioSuspended(false);
@@ -2266,9 +2548,11 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
                       ...HUD_GLASS_PILL_STYLE,
                       display: 'inline-flex',
                       alignItems: 'center',
+                      justifyContent: 'center',
                       gap: '6px',
-                      height: '36px',
-                      padding: '0 12px',
+                      height: isTouchUi ? (vp.isMobileLandscape ? '38px' : '44px') : '36px',
+                      minWidth: vp.isMobilePortrait ? '44px' : undefined,
+                      padding: vp.isMobilePortrait ? '0' : '0 12px',
                       borderRadius: '999px',
                       color: HUD_COLORS.textPrimary,
                       fontSize: '0.76rem',
@@ -2276,8 +2560,8 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
                       cursor: 'pointer',
                     }}
                   >
-                    <Volume2 size={15} color={HUD_COLORS.textSecondary} />
-                    <span>{isVi ? 'Bật âm thanh' : 'Enable Audio'}</span>
+                    <Volume2 size={16} color="#fbbf24" />
+                    {!vp.isMobilePortrait && <span>{isVi ? 'Bật âm thanh' : 'Enable Audio'}</span>}
                   </button>
                 )}
 
@@ -2286,13 +2570,21 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
                   data-testid="open-spirit-room-btn"
                   className="hud-ctrl-btn"
                   onClick={handleOpenRoomLobby}
+                  aria-label={roomDict.hud.joinRoomBtn}
+                  title={roomDict.hud.joinRoomBtn}
                   style={{
                     ...HUD_GLASS_PILL_STYLE,
                     display: 'inline-flex',
                     alignItems: 'center',
-                    gap: '7px',
-                    height: '36px',
-                    padding: '0 13px',
+                    justifyContent: 'center',
+                    gap: vp.isMobilePortrait ? '5px' : '7px',
+                    height: isTouchUi ? (vp.isMobileLandscape ? '38px' : '44px') : '36px',
+                    minWidth: vp.isMobilePortrait ? '44px' : undefined,
+                    padding: vp.isMobilePortrait
+                      ? vp.width < 400
+                        ? '0'
+                        : '0 10px'
+                      : '0 13px',
                     borderRadius: '999px',
                     background: 'rgba(18, 24, 34, 0.72)',
                     border: '1px solid rgba(147, 197, 253, 0.22)',
@@ -2302,160 +2594,410 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
                     cursor: 'pointer',
                   }}
                 >
-                  <Users size={15} color="#93c5fd" />
-                  <span>{roomDict.hud.joinRoomBtn}</span>
+                  <Users size={16} color="#93c5fd" />
+                  {vp.isMobilePortrait ? (
+                    vp.width >= 400 ? (
+                      <span>{isVi ? 'Phòng' : 'Room'}</span>
+                    ) : null
+                  ) : (
+                    <span>{roomDict.hud.joinRoomBtn}</span>
+                  )}
                 </button>
 
-                {user?.role === 'creator' && (
-                  <button
-                    type="button"
-                    data-testid="creator-panel-btn"
-                    className="hud-ctrl-btn"
-                    onClick={() => {
-                      closeAllViewerPopovers();
-                      setShowCreatorPanel((prev) => !prev);
-                    }}
-                    style={{
-                      ...HUD_GLASS_PILL_STYLE,
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '6px',
-                      height: '36px',
-                      padding: '0 12px',
-                      borderRadius: '999px',
-                      background: showCreatorPanel
-                        ? HUD_COLORS.controlActive
-                        : HUD_GLASS_PILL_STYLE.background,
-                      color: HUD_COLORS.textPrimary,
-                      fontSize: '0.78rem',
-                      fontWeight: 500,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    <Wrench size={14} color="#fbbf24" />
-                    <span>Creator</span>
-                  </button>
-                )}
+                {!vp.isMobilePortrait ? (
+                  <>
+                    {user?.role === 'creator' && (
+                      <button
+                        type="button"
+                        data-testid="creator-panel-btn"
+                        className="hud-ctrl-btn"
+                        onClick={() => {
+                          closeAllViewerPopovers();
+                          setShowCreatorPanel((prev) => !prev);
+                        }}
+                        style={{
+                          ...HUD_GLASS_PILL_STYLE,
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '6px',
+                          height: isTouchUi ? (vp.isMobileLandscape ? '38px' : '44px') : '36px',
+                          padding: '0 12px',
+                          borderRadius: '999px',
+                          background: showCreatorPanel
+                            ? HUD_COLORS.controlActive
+                            : HUD_GLASS_PILL_STYLE.background,
+                          color: HUD_COLORS.textPrimary,
+                          fontSize: '0.78rem',
+                          fontWeight: 500,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <Wrench size={14} color="#fbbf24" />
+                        <span>Creator</span>
+                      </button>
+                    )}
 
-                {user ? (
-                  <div
-                    style={{
-                      ...HUD_GLASS_PILL_STYLE,
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '7px',
-                      height: '36px',
-                      padding: '0 6px 0 11px',
-                      borderRadius: '999px',
-                      fontSize: '0.78rem',
-                    }}
-                  >
-                    <User size={14} color={HUD_COLORS.textSecondary} />
-                    <span style={{ fontWeight: 500, color: HUD_COLORS.textPrimary }}>
-                      {user.username}
-                    </span>
-                    <span
-                      style={{
-                        fontSize: '0.64rem',
-                        textTransform: 'uppercase',
-                        letterSpacing: '0.04em',
-                        padding: '2px 6px',
-                        borderRadius: '999px',
-                        background: 'rgba(255, 255, 255, 0.08)',
-                        color: HUD_COLORS.textSecondary,
-                      }}
-                    >
-                      {user.role}
-                    </span>
+                    {user ? (
+                      <div
+                        style={{
+                          ...HUD_GLASS_PILL_STYLE,
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '7px',
+                          height: isTouchUi ? (vp.isMobileLandscape ? '38px' : '44px') : '36px',
+                          padding: '0 6px 0 11px',
+                          borderRadius: '999px',
+                          fontSize: '0.78rem',
+                        }}
+                      >
+                        <User size={14} color={HUD_COLORS.textSecondary} />
+                        <span style={{ fontWeight: 500, color: HUD_COLORS.textPrimary }}>
+                          {user.username}
+                        </span>
+                        <span
+                          style={{
+                            fontSize: '0.64rem',
+                            textTransform: 'uppercase',
+                            letterSpacing: '0.04em',
+                            padding: '2px 6px',
+                            borderRadius: '999px',
+                            background: 'rgba(255, 255, 255, 0.08)',
+                            color: HUD_COLORS.textSecondary,
+                          }}
+                        >
+                          {user.role}
+                        </span>
+                        <button
+                          type="button"
+                          data-testid="logout-btn"
+                          className="hud-ctrl-btn"
+                          onClick={() => logout()}
+                          title={isVi ? 'Đăng xuất' : 'Log out'}
+                          aria-label="Log out"
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            width: isTouchUi ? '32px' : '26px',
+                            height: isTouchUi ? '32px' : '26px',
+                            borderRadius: '999px',
+                            border: 'none',
+                            background: 'rgba(255, 255, 255, 0.06)',
+                            color: HUD_COLORS.textSecondary,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          <LogOut size={13} />
+                          <span className="hud-sr-only">Log out</span>
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        data-testid="login-btn"
+                        className="hud-ctrl-btn"
+                        onClick={() => setShowAuthModal(true)}
+                        style={{
+                          ...HUD_GLASS_PILL_STYLE,
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '6px',
+                          height: isTouchUi ? (vp.isMobileLandscape ? '38px' : '44px') : '36px',
+                          padding: '0 12px',
+                          borderRadius: '999px',
+                          color: HUD_COLORS.textPrimary,
+                          fontSize: '0.78rem',
+                          fontWeight: 500,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <User size={14} color={HUD_COLORS.textSecondary} />
+                        <span>Log in</span>
+                      </button>
+                    )}
+
                     <button
                       type="button"
-                      data-testid="logout-btn"
+                      data-testid="controls-help-btn"
                       className="hud-ctrl-btn"
-                      onClick={() => logout()}
-                      title={isVi ? 'Đăng xuất' : 'Log out'}
-                      aria-label="Log out"
+                      aria-label={isVi ? 'Hướng dẫn điều khiển' : 'Controls & Shortcuts'}
+                      title={isVi ? 'Điều khiển & Phím tắt' : 'Controls & Shortcuts'}
+                      onClick={() => {
+                        const next = !showControlsHelp;
+                        closeAllViewerPopovers();
+                        setShowControlsHelp(next);
+                      }}
                       style={{
+                        ...HUD_GLASS_PILL_STYLE,
                         display: 'inline-flex',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        width: '26px',
-                        height: '26px',
+                        width: isTouchUi ? (vp.isMobileLandscape ? '38px' : '44px') : '36px',
+                        height: isTouchUi ? (vp.isMobileLandscape ? '38px' : '44px') : '36px',
                         borderRadius: '999px',
-                        border: 'none',
-                        background: 'rgba(255, 255, 255, 0.06)',
-                        color: HUD_COLORS.textSecondary,
+                        background: showControlsHelp
+                          ? HUD_COLORS.controlActive
+                          : HUD_GLASS_PILL_STYLE.background,
+                        color: showControlsHelp ? HUD_COLORS.textPrimary : HUD_COLORS.textSecondary,
                         cursor: 'pointer',
                       }}
                     >
-                      <LogOut size={13} />
-                      <span className="hud-sr-only">Log out</span>
+                      <HelpCircle size={16} />
                     </button>
-                  </div>
+                  </>
                 ) : (
                   <button
                     type="button"
-                    data-testid="login-btn"
-                    className="hud-ctrl-btn"
-                    onClick={() => setShowAuthModal(true)}
+                    data-testid="mobile-top-menu-btn"
+                    className="hud-ctrl-btn hud-touch-btn"
+                    aria-label={isVi ? 'Menu tài khoản & trợ giúp' : 'Account & Help Menu'}
+                    aria-expanded={showMobileTopMenu}
+                    onClick={() => {
+                      const next = !showMobileTopMenu;
+                      closeAllViewerPopovers();
+                      setShowMobileTopMenu(next);
+                    }}
                     style={{
                       ...HUD_GLASS_PILL_STYLE,
                       display: 'inline-flex',
                       alignItems: 'center',
-                      gap: '6px',
-                      height: '36px',
-                      padding: '0 12px',
+                      justifyContent: 'center',
+                      width: '44px',
+                      height: '44px',
                       borderRadius: '999px',
-                      color: HUD_COLORS.textPrimary,
-                      fontSize: '0.78rem',
-                      fontWeight: 500,
+                      background: showMobileTopMenu
+                        ? HUD_COLORS.controlActive
+                        : HUD_GLASS_PILL_STYLE.background,
+                      color: showMobileTopMenu ? HUD_COLORS.textPrimary : HUD_COLORS.textSecondary,
                       cursor: 'pointer',
                     }}
                   >
-                    <User size={14} color={HUD_COLORS.textSecondary} />
-                    <span>Log in</span>
+                    <MoreHorizontal size={18} />
                   </button>
                 )}
 
-                <button
-                  type="button"
-                  data-testid="controls-help-btn"
-                  className="hud-ctrl-btn"
-                  aria-label={isVi ? 'Hướng dẫn điều khiển' : 'Controls & Shortcuts'}
-                  title={isVi ? 'Điều khiển & Phím tắt' : 'Controls & Shortcuts'}
-                  onClick={() => {
-                    const next = !showControlsHelp;
-                    closeAllViewerPopovers();
-                    setShowControlsHelp(next);
-                  }}
-                  style={{
-                    ...HUD_GLASS_PILL_STYLE,
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    width: '36px',
-                    height: '36px',
-                    borderRadius: '999px',
-                    background: showControlsHelp
-                      ? HUD_COLORS.controlActive
-                      : HUD_GLASS_PILL_STYLE.background,
-                    color: showControlsHelp ? HUD_COLORS.textPrimary : HUD_COLORS.textSecondary,
-                    cursor: 'pointer',
-                  }}
-                >
-                  <HelpCircle size={16} />
-                </button>
+                {/* Mobile Portrait Top Overflow Menu Sheet */}
+                {vp.isMobilePortrait && showMobileTopMenu && (
+                  <div
+                    data-testid="mobile-top-menu-sheet"
+                    className="hud-scroll hud-mobile-sheet"
+                    onWheel={(e) => e.stopPropagation()}
+                    style={{
+                      ...HUD_GLASS_POPOVER_STYLE,
+                      padding: '12px',
+                      zIndex: 45,
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '8px',
+                    }}
+                  >
+                    <div
+                      aria-hidden="true"
+                      style={{
+                        width: '36px',
+                        height: '4px',
+                        borderRadius: '999px',
+                        background: 'rgba(255, 255, 255, 0.22)',
+                        margin: '0 auto 2px',
+                      }}
+                    />
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        paddingBottom: '6px',
+                        borderBottom: `1px solid ${HUD_COLORS.hairline}`,
+                      }}
+                    >
+                      <span style={{ fontSize: '0.84rem', fontWeight: 600 }}>
+                        {isVi ? 'Tài khoản & Hỗ trợ' : 'Account & Help'}
+                      </span>
+                      <button
+                        type="button"
+                        className="hud-ctrl-btn hud-touch-btn"
+                        aria-label={isVi ? 'Đóng' : 'Close'}
+                        onClick={() => setShowMobileTopMenu(false)}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          width: '38px',
+                          height: '38px',
+                          borderRadius: '8px',
+                          border: `1px solid ${HUD_COLORS.hairline}`,
+                          background: HUD_COLORS.controlSubtle,
+                          color: HUD_COLORS.textSecondary,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <X size={15} />
+                      </button>
+                    </div>
+
+                    {user?.role === 'creator' && (
+                      <button
+                        type="button"
+                        data-testid="creator-panel-btn"
+                        className="hud-ctrl-btn"
+                        onClick={() => {
+                          closeAllViewerPopovers();
+                          setShowCreatorPanel((prev) => !prev);
+                        }}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '10px',
+                          width: '100%',
+                          minHeight: '44px',
+                          padding: '8px 12px',
+                          borderRadius: '10px',
+                          border: `1px solid ${HUD_COLORS.hairline}`,
+                          background: showCreatorPanel ? HUD_COLORS.controlActive : HUD_COLORS.controlSubtle,
+                          color: HUD_COLORS.textPrimary,
+                          fontSize: '0.82rem',
+                          fontWeight: 500,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <Wrench size={16} color="#fbbf24" />
+                        <span>Creator Studio</span>
+                      </button>
+                    )}
+
+                    {user ? (
+                      <div
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: '8px',
+                          padding: '8px 12px',
+                          minHeight: '44px',
+                          borderRadius: '10px',
+                          border: `1px solid ${HUD_COLORS.hairline}`,
+                          background: HUD_COLORS.controlSubtle,
+                        }}
+                      >
+                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+                          <User size={16} color={HUD_COLORS.textSecondary} />
+                          <span style={{ fontSize: '0.82rem', fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                            {user.username}
+                          </span>
+                          <span
+                            style={{
+                              fontSize: '0.66rem',
+                              textTransform: 'uppercase',
+                              padding: '2px 6px',
+                              borderRadius: '999px',
+                              background: 'rgba(255, 255, 255, 0.08)',
+                              color: HUD_COLORS.textSecondary,
+                            }}
+                          >
+                            {user.role}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          data-testid="logout-btn"
+                          className="hud-ctrl-btn"
+                          onClick={() => {
+                            setShowMobileTopMenu(false);
+                            logout();
+                          }}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '5px',
+                            minHeight: '38px',
+                            padding: '0 10px',
+                            borderRadius: '8px',
+                            border: `1px solid ${HUD_COLORS.hairline}`,
+                            background: 'rgba(255, 255, 255, 0.06)',
+                            color: HUD_COLORS.textPrimary,
+                            fontSize: '0.76rem',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          <LogOut size={14} />
+                          <span>{isVi ? 'Đăng xuất' : 'Log out'}</span>
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        data-testid="login-btn"
+                        className="hud-ctrl-btn"
+                        onClick={() => {
+                          setShowMobileTopMenu(false);
+                          setShowAuthModal(true);
+                        }}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '10px',
+                          width: '100%',
+                          minHeight: '44px',
+                          padding: '8px 12px',
+                          borderRadius: '10px',
+                          border: `1px solid ${HUD_COLORS.hairline}`,
+                          background: HUD_COLORS.controlSubtle,
+                          color: HUD_COLORS.textPrimary,
+                          fontSize: '0.82rem',
+                          fontWeight: 500,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <User size={16} color={HUD_COLORS.textSecondary} />
+                        <span>{isVi ? 'Đăng nhập / Tài khoản' : 'Log in'}</span>
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      data-testid="controls-help-btn"
+                      className="hud-ctrl-btn"
+                      onClick={() => {
+                        closeAllViewerPopovers();
+                        setShowControlsHelp(true);
+                      }}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '10px',
+                        width: '100%',
+                        minHeight: '44px',
+                        padding: '8px 12px',
+                        borderRadius: '10px',
+                        border: `1px solid ${HUD_COLORS.hairline}`,
+                        background: HUD_COLORS.controlSubtle,
+                        color: HUD_COLORS.textPrimary,
+                        fontSize: '0.82rem',
+                        fontWeight: 500,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <HelpCircle size={16} color={HUD_COLORS.textSecondary} />
+                      <span>{isVi ? 'Hướng dẫn điều khiển cảm ứng' : 'Touch & Controls Guide'}</span>
+                    </button>
+                  </div>
+                )}
 
                 {/* Controls & Shortcuts Popover */}
                 {showControlsHelp && (
                   <div
                     data-testid="controls-help-popover"
+                    className="hud-scroll hud-mobile-sheet"
+                    onWheel={(e) => e.stopPropagation()}
                     style={{
                       ...HUD_GLASS_POPOVER_STYLE,
                       position: 'absolute',
                       top: 'calc(100% + 8px)',
                       right: 0,
-                      width: '286px',
-                      maxWidth: 'calc(100vw - 2rem)',
+                      width: '296px',
+                      maxWidth: 'calc(100vw - var(--sal, 0px) - var(--sar, 0px) - 2rem)',
+                      maxHeight: 'calc(100dvh - var(--sat, 0px) - var(--sab, 0px) - 86px)',
+                      overflowY: 'auto',
                       borderRadius: '14px',
                       padding: '12px',
                       zIndex: 45,
@@ -2464,6 +3006,19 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
                       gap: '8px',
                     }}
                   >
+                    {vp.isMobilePortrait && (
+                      <div
+                        aria-hidden="true"
+                        style={{
+                          width: '36px',
+                          height: '4px',
+                          borderRadius: '999px',
+                          background: 'rgba(255, 255, 255, 0.22)',
+                          margin: '0 auto 2px',
+                          flexShrink: 0,
+                        }}
+                      />
+                    )}
                     <div
                       style={{
                         display: 'flex',
@@ -2474,19 +3029,25 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
                       }}
                     >
                       <span style={{ fontSize: '0.8rem', fontWeight: 600 }}>
-                        {isVi ? 'Điều khiển & Phím tắt' : 'Controls & Shortcuts'}
+                        {isTouchUi
+                          ? isVi
+                            ? 'Điều khiển cảm ứng & Phím tắt'
+                            : 'Touch & Controls Guide'
+                          : isVi
+                            ? 'Điều khiển & Phím tắt'
+                            : 'Controls & Shortcuts'}
                       </span>
                       <button
                         type="button"
-                        className="hud-ctrl-btn"
+                        className="hud-ctrl-btn hud-touch-btn"
                         aria-label={isVi ? 'Đóng' : 'Close'}
                         onClick={() => setShowControlsHelp(false)}
                         style={{
                           display: 'inline-flex',
                           alignItems: 'center',
                           justifyContent: 'center',
-                          width: '24px',
-                          height: '24px',
+                          width: isTouchUi ? (vp.isMobileLandscape ? '36px' : '40px') : '24px',
+                          height: isTouchUi ? (vp.isMobileLandscape ? '36px' : '40px') : '24px',
                           borderRadius: '7px',
                           border: `1px solid ${HUD_COLORS.hairline}`,
                           background: HUD_COLORS.controlSubtle,
@@ -2494,11 +3055,61 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
                           cursor: 'pointer',
                         }}
                       >
-                        <X size={13} />
+                        <X size={isTouchUi ? 15 : 13} />
                       </button>
                     </div>
 
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '0.74rem' }}>
+                      {isTouchUi && (
+                        <>
+                          {[
+                            {
+                              keys: isVi ? 'Cần trái' : 'Left Stick',
+                              desc: isVi ? 'Di chuyển (kéo xa để chạy nhanh)' : 'Move (push outer ring to sprint)',
+                            },
+                            {
+                              keys: isVi ? 'Vuốt phải' : 'Right Drag',
+                              desc: isVi ? 'Xoay góc nhìn 360°' : 'Look around 360°',
+                            },
+                            {
+                              keys: isVi ? 'Chụm 2 ngón' : 'Pinch 2 Fingers',
+                              desc: isVi ? 'Phóng to / thu nhỏ (Zoom)' : 'Zoom camera in / out',
+                            },
+                            {
+                              keys: isVi ? 'Giữ ↑ / ↓' : 'Hold ↑ / ↓',
+                              desc: isVi ? 'Nâng / hạ độ cao góc máy' : 'Elevate / lower camera',
+                            },
+                          ].map((row) => (
+                            <div
+                              key={row.keys}
+                              style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                gap: '10px',
+                              }}
+                            >
+                              <span style={{ color: HUD_COLORS.textSecondary }}>{row.desc}</span>
+                              <kbd
+                                style={{
+                                  padding: '2px 6px',
+                                  borderRadius: '6px',
+                                  background: 'rgba(56, 189, 248, 0.14)',
+                                  border: '1px solid rgba(56, 189, 248, 0.28)',
+                                  color: '#e0f2fe',
+                                  fontSize: '0.68rem',
+                                  fontWeight: 600,
+                                  fontFamily: HUD_FONT_FAMILY,
+                                  whiteSpace: 'nowrap',
+                                }}
+                              >
+                                {row.keys}
+                              </kbd>
+                            </div>
+                          ))}
+                          <div style={{ borderTop: `1px solid ${HUD_COLORS.hairline}`, margin: '2px 0' }} />
+                        </>
+                      )}
                       {[
                         {
                           keys: 'WASD',
@@ -2568,7 +3179,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
                         >
                           {isVi
                             ? 'Chạm trực tiếp vào chuông gió 3D để ngân vang.'
-                            : 'Click any 3D wind chime to ring it.'}
+                            : 'Tap or click any 3D wind chime to ring it.'}
                         </div>
                       )}
                     </div>
@@ -2578,14 +3189,23 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
             )}
           </div>
 
-          {/* Right-Center Ultra-Slim Vertical Camera Rail */}
+          {/* Right-Center Camera Rail (2-column compact cluster in landscape, touch-sized in portrait, ultra-slim on desktop) */}
           {!isInRoom && (
             <div
               style={{
                 position: 'fixed',
-                right: '16px',
-                top: '50%',
-                transform: 'translateY(-50%)',
+                right: vp.isMobile
+                  ? 'max(10px, calc(var(--sar, 0px) + 6px))'
+                  : 'max(16px, calc(var(--sar, 0px) + 10px))',
+                top: vp.isMobileLandscape && showMobileTouchControls
+                  ? 'calc(var(--hud-gap-top, 12px) + 46px)'
+                  : vp.isMobilePortrait
+                    ? '38%'
+                    : '50%',
+                transform:
+                  vp.isMobileLandscape && showMobileTouchControls
+                    ? 'none'
+                    : 'translateY(-50%)',
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
@@ -2594,20 +3214,36 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
                 zIndex: 25,
               }}
               onClick={(e) => e.stopPropagation()}
+              onPointerDown={(e) => e.stopPropagation()}
+              onTouchStart={(e) => e.stopPropagation()}
             >
               <div
                 data-testid="camera-elevation-controls"
-                style={{
-                  ...HUD_GLASS_PILL_STYLE,
-                  width: '38px',
-                  padding: '5px 4px',
-                  borderRadius: '999px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  gap: '2px',
-                  touchAction: 'none',
-                }}
+                style={
+                  vp.isMobileLandscape
+                    ? {
+                        ...HUD_GLASS_PILL_STYLE,
+                        padding: '5px',
+                        borderRadius: '18px',
+                        display: 'grid',
+                        gridTemplateColumns: '1fr 1fr',
+                        alignItems: 'center',
+                        justifyItems: 'center',
+                        gap: '3px',
+                        touchAction: 'none',
+                      }
+                    : {
+                        ...HUD_GLASS_PILL_STYLE,
+                        width: isTouchUi ? '46px' : '38px',
+                        padding: isTouchUi ? '6px 4px' : '5px 4px',
+                        borderRadius: '999px',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        gap: isTouchUi ? '4px' : '2px',
+                        touchAction: 'none',
+                      }
+                }
               >
                 <button
                   type="button"
@@ -2621,8 +3257,8 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
                   onLostPointerCapture={handleElevateStop}
                   onContextMenu={(e) => e.preventDefault()}
                   style={{
-                    width: '28px',
-                    height: '26px',
+                    width: vp.isMobileLandscape ? '36px' : isTouchUi ? '38px' : '28px',
+                    height: vp.isMobileLandscape ? '34px' : isTouchUi ? '36px' : '26px',
                     borderRadius: '999px',
                     border: 'none',
                     background: activeElevateDir === 1 ? HUD_COLORS.controlActive : 'transparent',
@@ -2634,8 +3270,34 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
                     userSelect: 'none',
                   }}
                 >
-                  <ChevronUp size={15} />
+                  <ChevronUp size={isTouchUi ? 17 : 15} />
                 </button>
+
+                {vp.isMobileLandscape && (
+                  <button
+                    type="button"
+                    data-testid="camera-zoom-in"
+                    className="hud-ctrl-btn"
+                    aria-label="Phóng to (Zoom in)"
+                    title={isVi ? 'Phóng to (+)' : 'Zoom in (+)'}
+                    onClick={() => handleZoomBy(-8)}
+                    style={{
+                      width: '36px',
+                      height: '34px',
+                      borderRadius: '999px',
+                      border: 'none',
+                      background: 'transparent',
+                      color: HUD_COLORS.textSecondary,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      cursor: 'pointer',
+                      userSelect: 'none',
+                    }}
+                  >
+                    <Plus size={16} />
+                  </button>
+                )}
 
                 <button
                   type="button"
@@ -2644,8 +3306,8 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
                   title={isVi ? 'Đưa góc máy về mặt đất' : 'Reset elevation to ground'}
                   onClick={handleResetElevation}
                   style={{
-                    width: '30px',
-                    height: '22px',
+                    width: vp.isMobileLandscape ? '36px' : isTouchUi ? '38px' : '30px',
+                    height: vp.isMobileLandscape ? '28px' : isTouchUi ? '30px' : '22px',
                     borderRadius: '999px',
                     border: 'none',
                     background: 'transparent',
@@ -2663,11 +3325,38 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
                   }}
                 >
                   {Math.abs(elevationOffsetMeters) < 0.2 ? (
-                    <Crosshair size={12} />
+                    <Crosshair size={13} />
                   ) : (
                     `${elevationOffsetMeters > 0 ? '+' : ''}${Math.round(elevationOffsetMeters)}m`
                   )}
                 </button>
+
+                {vp.isMobileLandscape && (
+                  <button
+                    type="button"
+                    data-testid="camera-zoom-reset"
+                    className="hud-ctrl-btn"
+                    title={isVi ? 'Đặt lại Zoom 100% (0)' : 'Reset zoom to 100% (0)'}
+                    onClick={handleResetZoom}
+                    style={{
+                      width: '36px',
+                      height: '28px',
+                      borderRadius: '999px',
+                      border: 'none',
+                      background: 'transparent',
+                      color: zoomPercent === 100 ? HUD_COLORS.textMuted : HUD_COLORS.textPrimary,
+                      fontSize: '0.6rem',
+                      fontWeight: 600,
+                      fontVariantNumeric: 'tabular-nums',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {zoomPercent}%
+                  </button>
+                )}
 
                 <button
                   type="button"
@@ -2681,8 +3370,8 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
                   onLostPointerCapture={handleElevateStop}
                   onContextMenu={(e) => e.preventDefault()}
                   style={{
-                    width: '28px',
-                    height: '26px',
+                    width: vp.isMobileLandscape ? '36px' : isTouchUi ? '38px' : '28px',
+                    height: vp.isMobileLandscape ? '34px' : isTouchUi ? '36px' : '26px',
                     borderRadius: '999px',
                     border: 'none',
                     background: activeElevateDir === -1 ? HUD_COLORS.controlActive : 'transparent',
@@ -2694,90 +3383,118 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
                     userSelect: 'none',
                   }}
                 >
-                  <ChevronDown size={15} />
+                  <ChevronDown size={isTouchUi ? 17 : 15} />
                 </button>
 
-                <div
-                  style={{
-                    width: '18px',
-                    height: '1px',
-                    background: HUD_COLORS.hairline,
-                    margin: '3px 0',
-                  }}
-                />
+                {vp.isMobileLandscape ? (
+                  <button
+                    type="button"
+                    data-testid="camera-zoom-out"
+                    className="hud-ctrl-btn"
+                    aria-label="Thu nhỏ (Zoom out)"
+                    title={isVi ? 'Thu nhỏ (-)' : 'Zoom out (-)'}
+                    onClick={() => handleZoomBy(8)}
+                    style={{
+                      width: '36px',
+                      height: '34px',
+                      borderRadius: '999px',
+                      border: 'none',
+                      background: 'transparent',
+                      color: HUD_COLORS.textSecondary,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      cursor: 'pointer',
+                      userSelect: 'none',
+                    }}
+                  >
+                    <Minus size={16} />
+                  </button>
+                ) : (
+                  <>
+                    <div
+                      style={{
+                        width: '18px',
+                        height: '1px',
+                        background: HUD_COLORS.hairline,
+                        margin: '3px 0',
+                      }}
+                    />
 
-                <button
-                  type="button"
-                  data-testid="camera-zoom-in"
-                  className="hud-ctrl-btn"
-                  aria-label="Phóng to (Zoom in)"
-                  title={isVi ? 'Phóng to (+)' : 'Zoom in (+)'}
-                  onClick={() => handleZoomBy(-8)}
-                  style={{
-                    width: '28px',
-                    height: '26px',
-                    borderRadius: '999px',
-                    border: 'none',
-                    background: 'transparent',
-                    color: HUD_COLORS.textSecondary,
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    cursor: 'pointer',
-                    userSelect: 'none',
-                  }}
-                >
-                  <Plus size={14} />
-                </button>
+                    <button
+                      type="button"
+                      data-testid="camera-zoom-in"
+                      className="hud-ctrl-btn"
+                      aria-label="Phóng to (Zoom in)"
+                      title={isVi ? 'Phóng to (+)' : 'Zoom in (+)'}
+                      onClick={() => handleZoomBy(-8)}
+                      style={{
+                        width: isTouchUi ? '38px' : '28px',
+                        height: isTouchUi ? '36px' : '26px',
+                        borderRadius: '999px',
+                        border: 'none',
+                        background: 'transparent',
+                        color: HUD_COLORS.textSecondary,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        cursor: 'pointer',
+                        userSelect: 'none',
+                      }}
+                    >
+                      <Plus size={isTouchUi ? 16 : 14} />
+                    </button>
 
-                <button
-                  type="button"
-                  data-testid="camera-zoom-reset"
-                  className="hud-ctrl-btn"
-                  title={isVi ? 'Đặt lại Zoom 100% (0)' : 'Reset zoom to 100% (0)'}
-                  onClick={handleResetZoom}
-                  style={{
-                    width: '30px',
-                    height: '20px',
-                    borderRadius: '999px',
-                    border: 'none',
-                    background: 'transparent',
-                    color: zoomPercent === 100 ? HUD_COLORS.textMuted : HUD_COLORS.textPrimary,
-                    fontSize: '0.6rem',
-                    fontWeight: 600,
-                    fontVariantNumeric: 'tabular-nums',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    cursor: 'pointer',
-                  }}
-                >
-                  {zoomPercent}%
-                </button>
+                    <button
+                      type="button"
+                      data-testid="camera-zoom-reset"
+                      className="hud-ctrl-btn"
+                      title={isVi ? 'Đặt lại Zoom 100% (0)' : 'Reset zoom to 100% (0)'}
+                      onClick={handleResetZoom}
+                      style={{
+                        width: isTouchUi ? '38px' : '30px',
+                        height: isTouchUi ? '28px' : '20px',
+                        borderRadius: '999px',
+                        border: 'none',
+                        background: 'transparent',
+                        color: zoomPercent === 100 ? HUD_COLORS.textMuted : HUD_COLORS.textPrimary,
+                        fontSize: '0.6rem',
+                        fontWeight: 600,
+                        fontVariantNumeric: 'tabular-nums',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {zoomPercent}%
+                    </button>
 
-                <button
-                  type="button"
-                  data-testid="camera-zoom-out"
-                  className="hud-ctrl-btn"
-                  aria-label="Thu nhỏ (Zoom out)"
-                  title={isVi ? 'Thu nhỏ (-)' : 'Zoom out (-)'}
-                  onClick={() => handleZoomBy(8)}
-                  style={{
-                    width: '28px',
-                    height: '26px',
-                    borderRadius: '999px',
-                    border: 'none',
-                    background: 'transparent',
-                    color: HUD_COLORS.textSecondary,
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    cursor: 'pointer',
-                    userSelect: 'none',
-                  }}
-                >
-                  <Minus size={14} />
-                </button>
+                    <button
+                      type="button"
+                      data-testid="camera-zoom-out"
+                      className="hud-ctrl-btn"
+                      aria-label="Thu nhỏ (Zoom out)"
+                      title={isVi ? 'Thu nhỏ (-)' : 'Zoom out (-)'}
+                      onClick={() => handleZoomBy(8)}
+                      style={{
+                        width: isTouchUi ? '38px' : '28px',
+                        height: isTouchUi ? '36px' : '26px',
+                        borderRadius: '999px',
+                        border: 'none',
+                        background: 'transparent',
+                        color: HUD_COLORS.textSecondary,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        cursor: 'pointer',
+                        userSelect: 'none',
+                      }}
+                    >
+                      <Minus size={isTouchUi ? 16 : 14} />
+                    </button>
+                  </>
+                )}
               </div>
 
               {cameraSpeedMultiplier >= 1.2 && (
@@ -2809,20 +3526,37 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
             <div
               style={{
                 position: 'fixed',
-                bottom: '18px',
-                left: '50%',
-                transform: 'translateX(-50%)',
-                zIndex: 30,
-                pointerEvents: 'auto',
-                maxWidth: 'calc(100vw - 24px)',
+                bottom: vp.isMobile
+                  ? 'var(--hud-gap-bottom, 12px)'
+                  : 'max(18px, var(--hud-gap-bottom, 18px))',
+                left: vp.isMobilePortrait ? 0 : '50%',
+                right: vp.isMobilePortrait ? 0 : undefined,
+                transform: vp.isMobilePortrait ? undefined : 'translateX(-50%)',
+                display: vp.isMobilePortrait ? 'flex' : undefined,
+                justifyContent: vp.isMobilePortrait ? 'center' : undefined,
+                zIndex:
+                  vp.isMobilePortrait &&
+                  (showLandmarkPopover ||
+                    showAtmospherePopover ||
+                    showSanctuaryPopover ||
+                    showMobileDockMore)
+                    ? 40
+                    : 30,
+                pointerEvents: vp.isMobilePortrait ? 'none' : 'auto',
+                maxWidth: vp.isMobilePortrait
+                  ? undefined
+                  : 'calc(100vw - var(--sal, 0px) - var(--sar, 0px) - 16px)',
               }}
               onClick={(e) => e.stopPropagation()}
+              onPointerDown={(e) => e.stopPropagation()}
+              onTouchStart={(e) => e.stopPropagation()}
             >
               {/* Landmarks Popover */}
               {showLandmarkPopover && activePois.length >= 4 && (
                 <div
                   data-testid="landmark-library-popover"
-                  className="hud-scroll"
+                  className="hud-scroll hud-mobile-sheet"
+                  onWheel={(e) => e.stopPropagation()}
                   style={{
                     ...HUD_GLASS_POPOVER_STYLE,
                     position: 'absolute',
@@ -2830,14 +3564,30 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
                     left: '50%',
                     transform: 'translateX(-50%)',
                     width: '340px',
-                    maxWidth: 'calc(100vw - 24px)',
-                    maxHeight: '60vh',
+                    maxWidth: 'calc(100vw - var(--sal, 0px) - var(--sar, 0px) - 24px)',
+                    maxHeight: vp.isMobileLandscape
+                      ? 'calc(100dvh - var(--sat, 0px) - var(--sab, 0px) - 82px)'
+                      : '60dvh',
                     overflowY: 'auto',
                     borderRadius: '16px',
                     padding: '12px',
                     fontSize: '0.8rem',
+                    zIndex: 45,
+                    pointerEvents: 'auto',
                   }}
                 >
+                  {vp.isMobilePortrait && (
+                    <div
+                      aria-hidden="true"
+                      style={{
+                        width: '36px',
+                        height: '4px',
+                        borderRadius: '999px',
+                        background: 'rgba(255, 255, 255, 0.22)',
+                        margin: '0 auto 8px',
+                      }}
+                    />
+                  )}
                   <div
                     style={{
                       display: 'flex',
@@ -2865,15 +3615,15 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
                     </div>
                     <button
                       type="button"
-                      className="hud-ctrl-btn"
+                      className="hud-ctrl-btn hud-touch-btn"
                       aria-label="Đóng danh sách địa danh"
                       onClick={() => setShowLandmarkPopover(false)}
                       style={{
                         display: 'inline-flex',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        width: '26px',
-                        height: '26px',
+                        width: isTouchUi ? (vp.isMobileLandscape ? '36px' : '40px') : '26px',
+                        height: isTouchUi ? (vp.isMobileLandscape ? '36px' : '40px') : '26px',
                         borderRadius: '8px',
                         border: `1px solid ${HUD_COLORS.hairline}`,
                         background: HUD_COLORS.controlSubtle,
@@ -2881,7 +3631,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
                         cursor: 'pointer',
                       }}
                     >
-                      <X size={14} />
+                      <X size={isTouchUi ? 16 : 14} />
                     </button>
                   </div>
 
@@ -2915,7 +3665,8 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
                                 style={{
                                   textAlign: 'left',
                                   width: '100%',
-                                  padding: '7px 10px',
+                                  minHeight: isTouchUi ? (vp.isMobileLandscape ? '38px' : '44px') : undefined,
+                                  padding: isTouchUi ? '9px 10px' : '7px 10px',
                                   borderRadius: '10px',
                                   border: isSelected
                                     ? `1px solid ${HUD_COLORS.controlActiveBorder}`
@@ -2976,6 +3727,8 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
               {showAtmospherePopover && (
                 <div
                   data-testid="atmosphere-popover"
+                  className="hud-scroll hud-mobile-sheet"
+                  onWheel={(e) => e.stopPropagation()}
                   style={{
                     ...HUD_GLASS_POPOVER_STYLE,
                     position: 'absolute',
@@ -2983,15 +3736,32 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
                     left: '50%',
                     transform: 'translateX(-50%)',
                     width: '304px',
-                    maxWidth: 'calc(100vw - 24px)',
+                    maxWidth: 'calc(100vw - var(--sal, 0px) - var(--sar, 0px) - 24px)',
+                    maxHeight: 'calc(100dvh - var(--sat, 0px) - var(--sab, 0px) - 82px)',
+                    overflowY: 'auto',
                     borderRadius: '16px',
                     padding: '12px',
                     fontSize: '0.78rem',
                     display: 'flex',
                     flexDirection: 'column',
                     gap: '10px',
+                    zIndex: 45,
+                    pointerEvents: 'auto',
                   }}
                 >
+                  {vp.isMobilePortrait && (
+                    <div
+                      aria-hidden="true"
+                      style={{
+                        width: '36px',
+                        height: '4px',
+                        borderRadius: '999px',
+                        background: 'rgba(255, 255, 255, 0.22)',
+                        margin: '0 auto 2px',
+                        flexShrink: 0,
+                      }}
+                    />
+                  )}
                   <div
                     style={{
                       display: 'flex',
@@ -3016,15 +3786,15 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
                     </div>
                     <button
                       type="button"
-                      className="hud-ctrl-btn"
+                      className="hud-ctrl-btn hud-touch-btn"
                       aria-label="Đóng bảng không khí"
                       onClick={() => setShowAtmospherePopover(false)}
                       style={{
                         display: 'inline-flex',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        width: '26px',
-                        height: '26px',
+                        width: isTouchUi ? (vp.isMobileLandscape ? '36px' : '40px') : '26px',
+                        height: isTouchUi ? (vp.isMobileLandscape ? '36px' : '40px') : '26px',
                         borderRadius: '8px',
                         border: `1px solid ${HUD_COLORS.hairline}`,
                         background: HUD_COLORS.controlSubtle,
@@ -3032,7 +3802,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
                         cursor: 'pointer',
                       }}
                     >
-                      <X size={14} />
+                      <X size={isTouchUi ? 16 : 14} />
                     </button>
                   </div>
 
@@ -3063,7 +3833,8 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
                               display: 'flex',
                               alignItems: 'center',
                               gap: '6px',
-                              padding: '6px 9px',
+                              minHeight: isTouchUi ? (vp.isMobileLandscape ? '36px' : '42px') : undefined,
+                              padding: isTouchUi ? '8px 9px' : '6px 9px',
                               borderRadius: '9px',
                               border: active
                                 ? `1px solid ${HUD_COLORS.controlActiveBorder}`
@@ -3114,7 +3885,8 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
                               display: 'flex',
                               alignItems: 'center',
                               gap: '6px',
-                              padding: '6px 9px',
+                              minHeight: isTouchUi ? (vp.isMobileLandscape ? '36px' : '42px') : undefined,
+                              padding: isTouchUi ? '8px 9px' : '6px 9px',
                               borderRadius: '9px',
                               border: active
                                 ? `1px solid ${HUD_COLORS.controlActiveBorder}`
@@ -3166,7 +3938,8 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
                               alignItems: 'center',
                               justifyContent: 'center',
                               gap: '6px',
-                              padding: '6px 9px',
+                              minHeight: isTouchUi ? (vp.isMobileLandscape ? '36px' : '42px') : undefined,
+                              padding: isTouchUi ? '8px 9px' : '6px 9px',
                               borderRadius: '9px',
                               border: active
                                 ? `1px solid ${HUD_COLORS.controlActiveBorder}`
@@ -3203,6 +3976,8 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
               {isWindChimeSanctuary && showSanctuaryPopover && (
                 <div
                   data-testid="wind-chime-sanctuary-bar"
+                  className="hud-scroll hud-mobile-sheet"
+                  onWheel={(e) => e.stopPropagation()}
                   style={{
                     ...HUD_GLASS_POPOVER_STYLE,
                     position: 'absolute',
@@ -3210,15 +3985,31 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
                     left: '50%',
                     transform: 'translateX(-50%)',
                     width: '286px',
-                    maxWidth: 'calc(100vw - 24px)',
+                    maxWidth: 'calc(100vw - var(--sal, 0px) - var(--sar, 0px) - 24px)',
+                    maxHeight: 'calc(100dvh - var(--sat, 0px) - var(--sab, 0px) - 82px)',
+                    overflowY: 'auto',
                     borderRadius: '16px',
                     padding: '12px',
                     display: 'flex',
                     flexDirection: 'column',
                     gap: '10px',
                     zIndex: 45,
+                    pointerEvents: 'auto',
                   }}
                 >
+                  {vp.isMobilePortrait && (
+                    <div
+                      aria-hidden="true"
+                      style={{
+                        width: '36px',
+                        height: '4px',
+                        borderRadius: '999px',
+                        background: 'rgba(255, 255, 255, 0.22)',
+                        margin: '0 auto 2px',
+                        flexShrink: 0,
+                      }}
+                    />
+                  )}
                   <div
                     style={{
                       display: 'flex',
@@ -3242,15 +4033,15 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
                     </div>
                     <button
                       type="button"
-                      className="hud-ctrl-btn"
+                      className="hud-ctrl-btn hud-touch-btn"
                       aria-label="Đóng"
                       onClick={() => setShowSanctuaryPopover(false)}
                       style={{
                         display: 'inline-flex',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        width: '24px',
-                        height: '24px',
+                        width: isTouchUi ? (vp.isMobileLandscape ? '36px' : '40px') : '24px',
+                        height: isTouchUi ? (vp.isMobileLandscape ? '36px' : '40px') : '24px',
                         borderRadius: '7px',
                         border: `1px solid ${HUD_COLORS.hairline}`,
                         background: HUD_COLORS.controlSubtle,
@@ -3258,7 +4049,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
                         cursor: 'pointer',
                       }}
                     >
-                      <X size={13} />
+                      <X size={isTouchUi ? 15 : 13} />
                     </button>
                   </div>
 
@@ -3282,7 +4073,8 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
                             alignItems: 'center',
                             justifyContent: 'center',
                             gap: '5px',
-                            padding: '6px 8px',
+                            minHeight: isTouchUi ? (vp.isMobileLandscape ? '36px' : '42px') : undefined,
+                            padding: isTouchUi ? '8px 6px' : '6px 8px',
                             borderRadius: '9px',
                             border: active
                               ? `1px solid ${HUD_COLORS.controlActiveBorder}`
@@ -3315,7 +4107,8 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
                         display: 'flex',
                         alignItems: 'center',
                         gap: '8px',
-                        padding: '7px 10px',
+                        minHeight: isTouchUi ? (vp.isMobileLandscape ? '38px' : '44px') : undefined,
+                        padding: isTouchUi ? '9px 10px' : '7px 10px',
                         borderRadius: '9px',
                         border: `1px solid ${HUD_COLORS.hairline}`,
                         background: HUD_COLORS.controlSubtle,
@@ -3339,7 +4132,8 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
                         display: 'flex',
                         alignItems: 'center',
                         gap: '8px',
-                        padding: '7px 10px',
+                        minHeight: isTouchUi ? (vp.isMobileLandscape ? '38px' : '44px') : undefined,
+                        padding: isTouchUi ? '9px 10px' : '7px 10px',
                         borderRadius: '9px',
                         border: `1px solid ${HUD_COLORS.hairline}`,
                         background: HUD_COLORS.controlSubtle,
@@ -3364,7 +4158,8 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
                         display: 'flex',
                         alignItems: 'center',
                         gap: '8px',
-                        padding: '7px 10px',
+                        minHeight: isTouchUi ? (vp.isMobileLandscape ? '38px' : '44px') : undefined,
+                        padding: isTouchUi ? '9px 10px' : '7px 10px',
                         borderRadius: '9px',
                         border: `1px solid ${HUD_COLORS.hairline}`,
                         background: HUD_COLORS.controlSubtle,
@@ -3381,19 +4176,193 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
                 </div>
               )}
 
-              {/* Unified Single-Row Floating Dock */}
+              {/* Mobile Portrait Dock Overflow Sheet (Cinematic, 360° Auto-Pan, Full View) */}
+              {vp.isMobilePortrait && showMobileDockMore && (
+                <div
+                  data-testid="mobile-dock-more-sheet"
+                  className="hud-scroll hud-mobile-sheet"
+                  onWheel={(e) => e.stopPropagation()}
+                  style={{
+                    ...HUD_GLASS_POPOVER_STYLE,
+                    padding: '12px',
+                    zIndex: 45,
+                    pointerEvents: 'auto',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '8px',
+                  }}
+                >
+                  <div
+                    aria-hidden="true"
+                    style={{
+                      width: '36px',
+                      height: '4px',
+                      borderRadius: '999px',
+                      background: 'rgba(255, 255, 255, 0.22)',
+                      margin: '0 auto 2px',
+                    }}
+                  />
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      paddingBottom: '6px',
+                      borderBottom: `1px solid ${HUD_COLORS.hairline}`,
+                    }}
+                  >
+                    <span style={{ fontSize: '0.84rem', fontWeight: 600 }}>
+                      {isVi ? 'Chế độ camera & hiển thị' : 'Camera & View Modes'}
+                    </span>
+                    <button
+                      type="button"
+                      className="hud-ctrl-btn hud-touch-btn"
+                      aria-label={isVi ? 'Đóng' : 'Close'}
+                      onClick={() => setShowMobileDockMore(false)}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        width: '38px',
+                        height: '38px',
+                        borderRadius: '8px',
+                        border: `1px solid ${HUD_COLORS.hairline}`,
+                        background: HUD_COLORS.controlSubtle,
+                        color: HUD_COLORS.textSecondary,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <X size={15} />
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    data-testid="cinematic-tour-btn"
+                    className="hud-ctrl-btn"
+                    onClick={() => {
+                      handleToggleCinematicTour();
+                      setShowMobileDockMore(false);
+                    }}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      width: '100%',
+                      minHeight: '44px',
+                      padding: '8px 12px',
+                      borderRadius: '10px',
+                      border: isCinematicTour
+                        ? `1px solid ${HUD_COLORS.controlActiveBorder}`
+                        : `1px solid ${HUD_COLORS.hairline}`,
+                      background: isCinematicTour ? HUD_COLORS.controlActive : HUD_COLORS.controlSubtle,
+                      color: HUD_COLORS.textPrimary,
+                      fontSize: '0.8rem',
+                      fontWeight: 500,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '9px' }}>
+                      <Film size={16} color={isCinematicTour ? '#fb7185' : HUD_COLORS.textSecondary} />
+                      <span>Cinematic Tour (2.39:1)</span>
+                    </span>
+                    <span style={{ fontSize: '0.7rem', color: isCinematicTour ? '#fb7185' : HUD_COLORS.textMuted }}>
+                      {isCinematicTour ? 'ON' : 'OFF'}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    data-testid="look-360-btn"
+                    className="hud-ctrl-btn"
+                    onClick={() => {
+                      handleToggleAutoPan();
+                      setShowMobileDockMore(false);
+                    }}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      width: '100%',
+                      minHeight: '44px',
+                      padding: '8px 12px',
+                      borderRadius: '10px',
+                      border: isAutoPan360
+                        ? `1px solid ${HUD_COLORS.controlActiveBorder}`
+                        : `1px solid ${HUD_COLORS.hairline}`,
+                      background: isAutoPan360 ? HUD_COLORS.controlActive : HUD_COLORS.controlSubtle,
+                      color: HUD_COLORS.textPrimary,
+                      fontSize: '0.8rem',
+                      fontWeight: 500,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '9px' }}>
+                      <Compass size={16} color={isAutoPan360 ? '#38bdf8' : HUD_COLORS.textSecondary} />
+                      <span>{isVi ? 'Tự động xoay nhìn 360°' : '360° Auto-Pan'}</span>
+                    </span>
+                    <span style={{ fontSize: '0.7rem', color: isAutoPan360 ? '#38bdf8' : HUD_COLORS.textMuted }}>
+                      {isAutoPan360 ? 'ON' : 'OFF'}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    data-testid="full-view-btn"
+                    className="hud-ctrl-btn"
+                    onClick={() => {
+                      setShowMobileDockMore(false);
+                      handleToggleFullView();
+                    }}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      width: '100%',
+                      minHeight: '44px',
+                      padding: '8px 12px',
+                      borderRadius: '10px',
+                      border: `1px solid ${HUD_COLORS.hairline}`,
+                      background: HUD_COLORS.controlSubtle,
+                      color: HUD_COLORS.textPrimary,
+                      fontSize: '0.8rem',
+                      fontWeight: 500,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '9px' }}>
+                      <Maximize2 size={16} color={HUD_COLORS.textSecondary} />
+                      <span>
+                        {supportsNativeFullscreen
+                          ? isVi
+                            ? 'Xem toàn màn hình sạch'
+                            : 'Full View'
+                          : isVi
+                            ? 'Ẩn giao diện (Clean View)'
+                            : 'Clean View (Hide HUD)'}
+                      </span>
+                    </span>
+                  </button>
+                </div>
+              )}
+
+              {/* Unified Single-Row Floating Dock (Compact 0-overflow dock on mobile portrait, full dock on landscape/tablet/desktop) */}
               <div
                 data-testid="viewer-bottom-dock"
-                className="hud-scroll"
+                className="hud-scroll hud-no-scrollbar"
                 style={{
                   ...HUD_GLASS_PILL_STYLE,
                   display: 'flex',
                   alignItems: 'center',
                   flexWrap: 'nowrap',
-                  gap: '6px',
-                  padding: '5px 8px',
+                  gap: vp.isMobilePortrait ? '4px' : '6px',
+                  padding: vp.isMobilePortrait ? '4px 6px' : '5px 8px',
                   borderRadius: '16px',
                   overflowX: 'auto',
+                  pointerEvents: 'auto',
+                  maxWidth: vp.isMobilePortrait
+                    ? 'calc(100vw - var(--sal, 0px) - var(--sar, 0px) - 16px)'
+                    : undefined,
                 }}
               >
                 {/* Segment 1: Navigation */}
@@ -3413,6 +4382,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
                       alignItems: 'center',
                       gap: '2px',
                       padding: '2px',
+                      minHeight: isTouchUi ? (vp.isMobileLandscape ? '36px' : '40px') : undefined,
                       borderRadius: '10px',
                       border: `1px solid ${HUD_COLORS.hairline}`,
                       background: 'rgba(255, 255, 255, 0.04)',
@@ -3422,7 +4392,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
                   >
                     <span
                       style={{
-                        padding: '4px 8px',
+                        padding: vp.isMobilePortrait ? '6px 7px' : '4px 8px',
                         borderRadius: '8px',
                         fontSize: '0.72rem',
                         fontWeight: cameraMode === 'first_person' ? 600 : 500,
@@ -3437,14 +4407,14 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
                         whiteSpace: 'nowrap',
                       }}
                     >
-                      First Person
+                      {vp.isMobilePortrait ? 'FPV' : 'First Person'}
                     </span>
                     <span
                       style={{
                         display: 'inline-flex',
                         alignItems: 'center',
-                        gap: '5px',
-                        padding: '4px 8px',
+                        gap: '4px',
+                        padding: vp.isMobilePortrait ? '6px 7px' : '4px 8px',
                         borderRadius: '8px',
                         fontSize: '0.72rem',
                         fontWeight: cameraMode === 'auto_wander' ? 600 : 500,
@@ -3469,140 +4439,146 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
                           }}
                         />
                       )}
-                      <span>Auto Wander</span>
+                      <span>{vp.isMobilePortrait ? 'Glide' : 'Auto Wander'}</span>
                     </span>
                   </button>
 
-                  <button
-                    type="button"
-                    data-testid="cinematic-tour-btn"
-                    className="hud-ctrl-btn"
-                    onClick={handleToggleCinematicTour}
-                    aria-label="Cinematic Tour"
-                    title={isVi ? 'Cinematic Tour (2.39:1)' : 'Cinematic Tour (2.39:1)'}
-                    style={{
-                      position: 'relative',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      width: '32px',
-                      height: '32px',
-                      borderRadius: '10px',
-                      border: isCinematicTour
-                        ? `1px solid ${HUD_COLORS.controlActiveBorder}`
-                        : '1px solid transparent',
-                      background: isCinematicTour ? HUD_COLORS.controlActive : 'transparent',
-                      color: isCinematicTour ? HUD_COLORS.textPrimary : HUD_COLORS.textSecondary,
-                      cursor: 'pointer',
-                      flexShrink: 0,
-                    }}
-                  >
-                    <Film size={15} />
-                    {isCinematicTour && (
-                      <span
+                  {!vp.isMobilePortrait && (
+                    <>
+                      <button
+                        type="button"
+                        data-testid="cinematic-tour-btn"
+                        className="hud-ctrl-btn"
+                        onClick={handleToggleCinematicTour}
+                        aria-label="Cinematic Tour"
+                        title={isVi ? 'Cinematic Tour (2.39:1)' : 'Cinematic Tour (2.39:1)'}
                         style={{
-                          position: 'absolute',
-                          bottom: '3px',
-                          width: '4px',
-                          height: '4px',
-                          borderRadius: '999px',
-                          background: '#fb7185',
+                          position: 'relative',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          width: isTouchUi ? '38px' : '32px',
+                          height: isTouchUi ? '38px' : '32px',
+                          borderRadius: '10px',
+                          border: isCinematicTour
+                            ? `1px solid ${HUD_COLORS.controlActiveBorder}`
+                            : '1px solid transparent',
+                          background: isCinematicTour ? HUD_COLORS.controlActive : 'transparent',
+                          color: isCinematicTour ? HUD_COLORS.textPrimary : HUD_COLORS.textSecondary,
+                          cursor: 'pointer',
+                          flexShrink: 0,
                         }}
-                      />
-                    )}
-                  </button>
+                      >
+                        <Film size={15} />
+                        {isCinematicTour && (
+                          <span
+                            style={{
+                              position: 'absolute',
+                              bottom: '3px',
+                              width: '4px',
+                              height: '4px',
+                              borderRadius: '999px',
+                              background: '#fb7185',
+                            }}
+                          />
+                        )}
+                      </button>
 
-                  <button
-                    type="button"
-                    data-testid="look-360-btn"
-                    className="hud-ctrl-btn"
-                    onClick={handleToggleAutoPan}
-                    aria-label="360° Auto-Pan"
-                    title={isVi ? 'Tự động xoay nhìn 360°' : '360° Auto-Pan'}
-                    style={{
-                      position: 'relative',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      width: '32px',
-                      height: '32px',
-                      borderRadius: '10px',
-                      border: isAutoPan360
-                        ? `1px solid ${HUD_COLORS.controlActiveBorder}`
-                        : '1px solid transparent',
-                      background: isAutoPan360 ? HUD_COLORS.controlActive : 'transparent',
-                      color: isAutoPan360 ? HUD_COLORS.textPrimary : HUD_COLORS.textSecondary,
-                      cursor: 'pointer',
-                      flexShrink: 0,
-                    }}
-                  >
-                    <Compass size={15} />
-                    {isAutoPan360 && (
-                      <span
+                      <button
+                        type="button"
+                        data-testid="look-360-btn"
+                        className="hud-ctrl-btn"
+                        onClick={handleToggleAutoPan}
+                        aria-label="360° Auto-Pan"
+                        title={isVi ? 'Tự động xoay nhìn 360°' : '360° Auto-Pan'}
                         style={{
-                          position: 'absolute',
-                          bottom: '3px',
-                          width: '4px',
-                          height: '4px',
-                          borderRadius: '999px',
-                          background: '#38bdf8',
+                          position: 'relative',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          width: isTouchUi ? '38px' : '32px',
+                          height: isTouchUi ? '38px' : '32px',
+                          borderRadius: '10px',
+                          border: isAutoPan360
+                            ? `1px solid ${HUD_COLORS.controlActiveBorder}`
+                            : '1px solid transparent',
+                          background: isAutoPan360 ? HUD_COLORS.controlActive : 'transparent',
+                          color: isAutoPan360 ? HUD_COLORS.textPrimary : HUD_COLORS.textSecondary,
+                          cursor: 'pointer',
+                          flexShrink: 0,
                         }}
-                      />
-                    )}
-                  </button>
+                      >
+                        <Compass size={15} />
+                        {isAutoPan360 && (
+                          <span
+                            style={{
+                              position: 'absolute',
+                              bottom: '3px',
+                              width: '4px',
+                              height: '4px',
+                              borderRadius: '999px',
+                              background: '#38bdf8',
+                            }}
+                          />
+                        )}
+                      </button>
 
-                  <button
-                    type="button"
-                    data-testid="pointer-lock-btn"
-                    className="hud-ctrl-btn"
-                    onClick={handleTogglePointerLock}
-                    aria-label={isPointerLocked ? 'Unlock Pointer' : 'Lock Pointer 360°'}
-                    title={
-                      isPointerLocked
-                        ? isVi
-                          ? 'Đang khóa chuột 360° (ESC để thoát)'
-                          : 'Pointer locked 360° (ESC to exit)'
-                        : isVi
-                          ? 'Khóa chuột để xoay tự do 360°'
-                          : 'Lock pointer for free 360° look'
-                    }
-                    style={{
-                      position: 'relative',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      width: '32px',
-                      height: '32px',
-                      borderRadius: '10px',
-                      border: isPointerLocked
-                        ? `1px solid ${HUD_COLORS.controlActiveBorder}`
-                        : '1px solid transparent',
-                      background: isPointerLocked ? HUD_COLORS.controlActive : 'transparent',
-                      color: isPointerLocked ? HUD_COLORS.textPrimary : HUD_COLORS.textSecondary,
-                      cursor: 'pointer',
-                      flexShrink: 0,
-                    }}
-                  >
-                    {isPointerLocked ? <Unlock size={15} /> : <Lock size={15} />}
-                    {isPointerLocked && (
-                      <span
-                        style={{
-                          position: 'absolute',
-                          bottom: '3px',
-                          width: '4px',
-                          height: '4px',
-                          borderRadius: '999px',
-                          background: '#4ade80',
-                        }}
-                      />
-                    )}
-                  </button>
+                      {!vp.isCoarsePointer && (
+                        <button
+                          type="button"
+                          data-testid="pointer-lock-btn"
+                          className="hud-ctrl-btn"
+                          onClick={handleTogglePointerLock}
+                          aria-label={isPointerLocked ? 'Unlock Pointer' : 'Lock Pointer 360°'}
+                          title={
+                            isPointerLocked
+                              ? isVi
+                                ? 'Đang khóa chuột 360° (ESC để thoát)'
+                                : 'Pointer locked 360° (ESC to exit)'
+                              : isVi
+                                ? 'Khóa chuột để xoay tự do 360°'
+                                : 'Lock pointer for free 360° look'
+                          }
+                          style={{
+                            position: 'relative',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            width: '32px',
+                            height: '32px',
+                            borderRadius: '10px',
+                            border: isPointerLocked
+                              ? `1px solid ${HUD_COLORS.controlActiveBorder}`
+                              : '1px solid transparent',
+                            background: isPointerLocked ? HUD_COLORS.controlActive : 'transparent',
+                            color: isPointerLocked ? HUD_COLORS.textPrimary : HUD_COLORS.textSecondary,
+                            cursor: 'pointer',
+                            flexShrink: 0,
+                          }}
+                        >
+                          {isPointerLocked ? <Unlock size={15} /> : <Lock size={15} />}
+                          {isPointerLocked && (
+                            <span
+                              style={{
+                                position: 'absolute',
+                                bottom: '3px',
+                                width: '4px',
+                                height: '4px',
+                                borderRadius: '999px',
+                                background: '#4ade80',
+                              }}
+                            />
+                          )}
+                        </button>
+                      )}
+                    </>
+                  )}
                 </div>
 
                 <span style={HUD_HAIRLINE_VERTICAL} />
 
                 {/* Segment 2: World */}
-                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', flexShrink: 0 }}>
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: vp.isMobilePortrait ? '2px' : '4px', flexShrink: 0 }}>
                   {(() => {
                     const isAtmoModified =
                       showAtmospherePopover ||
@@ -3626,8 +4602,8 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
                           display: 'inline-flex',
                           alignItems: 'center',
                           justifyContent: 'center',
-                          width: '32px',
-                          height: '32px',
+                          width: vp.isMobilePortrait ? '40px' : isTouchUi ? '38px' : '32px',
+                          height: vp.isMobilePortrait ? '40px' : isTouchUi ? '38px' : '32px',
                           borderRadius: '10px',
                           border: isAtmoModified
                             ? `1px solid ${HUD_COLORS.controlActiveBorder}`
@@ -3638,7 +4614,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
                           flexShrink: 0,
                         }}
                       >
-                        <CloudSun size={15} />
+                        <CloudSun size={isTouchUi ? 17 : 15} />
                       </button>
                     );
                   })()}
@@ -3662,9 +4638,10 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
                       style={{
                         display: 'inline-flex',
                         alignItems: 'center',
-                        gap: '5px',
-                        height: '32px',
-                        padding: '0 9px',
+                        justifyContent: 'center',
+                        gap: '4px',
+                        height: vp.isMobilePortrait ? '40px' : isTouchUi ? '38px' : '32px',
+                        padding: vp.isMobilePortrait ? '0 7px' : '0 9px',
                         borderRadius: '10px',
                         border:
                           showLandmarkPopover || selectedPoiIndex !== null
@@ -3687,7 +4664,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
                       }}
                     >
                       <MapPin
-                        size={14}
+                        size={isTouchUi ? 16 : 14}
                         color={
                           selectedPoiIndex !== null ? currentMeta.accent : HUD_COLORS.textSecondary
                         }
@@ -3711,9 +4688,11 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
                       style={{
                         display: 'inline-flex',
                         alignItems: 'center',
+                        justifyContent: 'center',
                         gap: '5px',
-                        height: '32px',
-                        padding: '0 9px',
+                        minWidth: vp.isMobilePortrait ? '40px' : undefined,
+                        height: vp.isMobilePortrait ? '40px' : isTouchUi ? '38px' : '32px',
+                        padding: vp.isMobilePortrait ? '0 7px' : '0 9px',
                         borderRadius: '10px',
                         border: showSanctuaryPopover
                           ? `1px solid ${HUD_COLORS.controlActiveBorder}`
@@ -3731,8 +4710,8 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
                         flexShrink: 0,
                       }}
                     >
-                      <Wind size={14} color="#f472b6" />
-                      <span>{isVi ? 'Vườn chuông' : 'Sanctuary'}</span>
+                      <Wind size={isTouchUi ? 16 : 14} color="#f472b6" />
+                      {!vp.isMobilePortrait && <span>{isVi ? 'Vườn chuông' : 'Sanctuary'}</span>}
                     </button>
                   )}
                 </div>
@@ -3740,7 +4719,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
                 <span style={HUD_HAIRLINE_VERTICAL} />
 
                 {/* Segment 3: Audio & View */}
-                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', flexShrink: 0 }}>
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: vp.isMobilePortrait ? '2px' : '5px', flexShrink: 0 }}>
                   <button
                     type="button"
                     id="mute-btn"
@@ -3753,8 +4732,8 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
                       display: 'inline-flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      width: '32px',
-                      height: '32px',
+                      width: vp.isMobilePortrait ? '40px' : isTouchUi ? '38px' : '32px',
+                      height: vp.isMobilePortrait ? '40px' : isTouchUi ? '38px' : '32px',
                       borderRadius: '10px',
                       border: isMuted
                         ? '1px solid rgba(239, 68, 68, 0.35)'
@@ -3765,77 +4744,81 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
                       flexShrink: 0,
                     }}
                   >
-                    {isMuted ? <VolumeX size={15} /> : <Volume2 size={15} />}
+                    {isMuted ? <VolumeX size={isTouchUi ? 17 : 15} /> : <Volume2 size={isTouchUi ? 17 : 15} />}
                     <span className="hud-sr-only">{isMuted ? 'Unmute' : 'Mute'}</span>
                   </button>
 
-                  <input
-                    id="volume-slider"
-                    name="volume"
-                    data-testid="volume-slider"
-                    type="range"
-                    min="0"
-                    max="1"
-                    step="0.01"
-                    value={volume}
-                    aria-label="Volume"
-                    className="hud-slim-slider"
-                    onChange={handleVolumeChange}
-                    onPointerUp={(e) => e.currentTarget.blur()}
-                    style={{
-                      width: '64px',
-                      flexShrink: 0,
-                      ...getSliderProgressStyle(volume, 0, 1),
-                    }}
-                  />
-
-                  <button
-                    type="button"
-                    data-testid="loop-btn"
-                    className="hud-ctrl-btn"
-                    onClick={handleToggleLoop}
-                    aria-label={isLooping ? 'Loop: ON' : 'Loop: OFF'}
-                    title={
-                      isLooping
-                        ? isVi
-                          ? 'Lặp nhạc nền: BẬT'
-                          : 'Ambient Loop: ON'
-                        : isVi
-                          ? 'Lặp nhạc nền: TẮT'
-                          : 'Ambient Loop: OFF'
-                    }
-                    style={{
-                      position: 'relative',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      width: '32px',
-                      height: '32px',
-                      borderRadius: '10px',
-                      border: isLooping
-                        ? `1px solid ${HUD_COLORS.controlActiveBorder}`
-                        : '1px solid transparent',
-                      background: isLooping ? HUD_COLORS.controlActive : 'transparent',
-                      color: isLooping ? HUD_COLORS.textPrimary : HUD_COLORS.textMuted,
-                      cursor: 'pointer',
-                      flexShrink: 0,
-                    }}
-                  >
-                    <Repeat size={15} />
-                    <span className="hud-sr-only">{isLooping ? 'Loop: ON' : 'Loop: OFF'}</span>
-                    {isLooping && (
-                      <span
+                  {!vp.isMobilePortrait && (
+                    <>
+                      <input
+                        id="volume-slider"
+                        name="volume"
+                        data-testid="volume-slider"
+                        type="range"
+                        min="0"
+                        max="1"
+                        step="0.01"
+                        value={volume}
+                        aria-label="Volume"
+                        className="hud-slim-slider"
+                        onChange={handleVolumeChange}
+                        onPointerUp={(e) => e.currentTarget.blur()}
                         style={{
-                          position: 'absolute',
-                          bottom: '3px',
-                          width: '4px',
-                          height: '4px',
-                          borderRadius: '999px',
-                          background: '#4ade80',
+                          width: '64px',
+                          flexShrink: 0,
+                          ...getSliderProgressStyle(volume, 0, 1),
                         }}
                       />
-                    )}
-                  </button>
+
+                      <button
+                        type="button"
+                        data-testid="loop-btn"
+                        className="hud-ctrl-btn"
+                        onClick={handleToggleLoop}
+                        aria-label={isLooping ? 'Loop: ON' : 'Loop: OFF'}
+                        title={
+                          isLooping
+                            ? isVi
+                              ? 'Lặp nhạc nền: BẬT'
+                              : 'Ambient Loop: ON'
+                            : isVi
+                              ? 'Lặp nhạc nền: TẮT'
+                              : 'Ambient Loop: OFF'
+                        }
+                        style={{
+                          position: 'relative',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          width: isTouchUi ? '38px' : '32px',
+                          height: isTouchUi ? '38px' : '32px',
+                          borderRadius: '10px',
+                          border: isLooping
+                            ? `1px solid ${HUD_COLORS.controlActiveBorder}`
+                            : '1px solid transparent',
+                          background: isLooping ? HUD_COLORS.controlActive : 'transparent',
+                          color: isLooping ? HUD_COLORS.textPrimary : HUD_COLORS.textMuted,
+                          cursor: 'pointer',
+                          flexShrink: 0,
+                        }}
+                      >
+                        <Repeat size={15} />
+                        <span className="hud-sr-only">{isLooping ? 'Loop: ON' : 'Loop: OFF'}</span>
+                        {isLooping && (
+                          <span
+                            style={{
+                              position: 'absolute',
+                              bottom: '3px',
+                              width: '4px',
+                              height: '4px',
+                              borderRadius: '999px',
+                              background: '#4ade80',
+                            }}
+                          />
+                        )}
+                      </button>
+                    </>
+                  )}
 
                   <button
                     type="button"
@@ -3852,8 +4835,8 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
                       display: 'inline-flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      width: '32px',
-                      height: '32px',
+                      width: vp.isMobilePortrait ? '40px' : isTouchUi ? '38px' : '32px',
+                      height: vp.isMobilePortrait ? '40px' : isTouchUi ? '38px' : '32px',
                       borderRadius: '10px',
                       border: showSettingsPopover
                         ? `1px solid ${HUD_COLORS.controlActiveBorder}`
@@ -3866,36 +4849,92 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
                       flexShrink: 0,
                     }}
                   >
-                    <SlidersHorizontal size={15} />
+                    <SlidersHorizontal size={isTouchUi ? 17 : 15} />
                   </button>
 
-                  <button
-                    type="button"
-                    data-testid="full-view-btn"
-                    className="hud-ctrl-btn"
-                    onClick={handleToggleFullView}
-                    title={
-                      isVi
-                        ? 'Xem toàn màn hình sạch (Phím F hoặc nhấp đúp, Esc để thoát)'
-                        : 'Full View (F or double-click, Esc to exit)'
-                    }
-                    aria-label="Full View (YouTube clean fullscreen mode)"
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      width: '32px',
-                      height: '32px',
-                      borderRadius: '10px',
-                      border: '1px solid transparent',
-                      background: 'transparent',
-                      color: HUD_COLORS.textSecondary,
-                      cursor: 'pointer',
-                      flexShrink: 0,
-                    }}
-                  >
-                    <Maximize2 size={15} />
-                  </button>
+                  {vp.isMobilePortrait ? (
+                    <button
+                      type="button"
+                      data-testid="mobile-dock-more-btn"
+                      className="hud-ctrl-btn"
+                      aria-label={isVi ? 'Thêm chế độ xem' : 'More view modes'}
+                      aria-expanded={showMobileDockMore}
+                      onClick={() => {
+                        const next = !showMobileDockMore;
+                        closeAllViewerPopovers();
+                        setShowMobileDockMore(next);
+                      }}
+                      style={{
+                        position: 'relative',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        width: '40px',
+                        height: '40px',
+                        borderRadius: '10px',
+                        border:
+                          showMobileDockMore || isCinematicTour || isAutoPan360
+                            ? `1px solid ${HUD_COLORS.controlActiveBorder}`
+                            : '1px solid transparent',
+                        background:
+                          showMobileDockMore || isCinematicTour || isAutoPan360
+                            ? HUD_COLORS.controlActive
+                            : 'transparent',
+                        color:
+                          showMobileDockMore || isCinematicTour || isAutoPan360
+                            ? HUD_COLORS.textPrimary
+                            : HUD_COLORS.textSecondary,
+                        cursor: 'pointer',
+                        flexShrink: 0,
+                      }}
+                    >
+                      <MoreHorizontal size={17} />
+                      {(isCinematicTour || isAutoPan360) && (
+                        <span
+                          style={{
+                            position: 'absolute',
+                            bottom: '4px',
+                            width: '4px',
+                            height: '4px',
+                            borderRadius: '999px',
+                            background: isCinematicTour ? '#fb7185' : '#38bdf8',
+                          }}
+                        />
+                      )}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      data-testid="full-view-btn"
+                      className="hud-ctrl-btn"
+                      onClick={handleToggleFullView}
+                      title={
+                        supportsNativeFullscreen
+                          ? isVi
+                            ? 'Xem toàn màn hình sạch (Phím F hoặc nhấp đúp, Esc để thoát)'
+                            : 'Full View (F or double-click, Esc to exit)'
+                          : isVi
+                            ? 'Ẩn giao diện (Clean View)'
+                            : 'Clean View (Hide HUD)'
+                      }
+                      aria-label="Full View (YouTube clean fullscreen mode)"
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        width: isTouchUi ? '38px' : '32px',
+                        height: isTouchUi ? '38px' : '32px',
+                        borderRadius: '10px',
+                        border: '1px solid transparent',
+                        background: 'transparent',
+                        color: HUD_COLORS.textSecondary,
+                        cursor: 'pointer',
+                        flexShrink: 0,
+                      }}
+                    >
+                      <Maximize2 size={15} />
+                    </button>
+                  )}
                 </div>
               </div>
             </div>
@@ -3930,6 +4969,20 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
             setShowSettingsPopover(false);
             setShowRulesModal(true);
           }}
+          volume={volume}
+          isMuted={isMuted}
+          isLooping={isLooping}
+          onVolumeChange={(val) => {
+            setVolume(val);
+            const mgr = audioMgrRef.current;
+            if (mgr) {
+              mgr.resume();
+              mgr.setVolume(val);
+              setAudioSuspended(mgr.isSuspended());
+            }
+          }}
+          onToggleMute={handleToggleMute}
+          onToggleLoop={handleToggleLoop}
         />
       )}
 
@@ -4092,8 +5145,9 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
         <div
           style={{
             position: 'fixed',
-            top: '4.5rem',
-            right: '1.4rem',
+            top: 'calc(var(--hud-gap-top, 12px) + 3.4rem)',
+            right: 'max(12px, calc(var(--sar, 0px) + 12px))',
+            maxWidth: 'calc(100vw - var(--sal, 0px) - var(--sar, 0px) - 24px)',
             zIndex: 95,
             padding: '0.55rem 0.9rem',
             borderRadius: '10px',
@@ -4159,23 +5213,34 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
       {isWindChimeSanctuary && showWishModal && (
         <div
           onClick={() => setShowWishModal(false)}
+          onPointerDown={(e) => e.stopPropagation()}
+          onTouchStart={(e) => e.stopPropagation()}
           style={{
             position: 'fixed',
             inset: 0,
             zIndex: 60,
             display: 'flex',
-            alignItems: 'center',
+            alignItems: vp.isMobileLandscape || vp.keyboardInsetPx > 60 ? 'flex-start' : 'center',
             justifyContent: 'center',
+            overflowY: 'auto',
+            paddingTop: 'max(0.85rem, env(safe-area-inset-top, 0px))',
+            paddingRight: 'max(0.85rem, env(safe-area-inset-right, 0px))',
+            paddingBottom: `max(0.85rem, calc(env(safe-area-inset-bottom, 0px) + ${vp.keyboardInsetPx}px))`,
+            paddingLeft: 'max(0.85rem, env(safe-area-inset-left, 0px))',
             background: 'rgba(8, 10, 14, 0.6)',
             backdropFilter: 'blur(6px)',
+            WebkitBackdropFilter: 'blur(6px)',
           }}
         >
           <div
+            className="hud-scroll"
             onClick={(e) => e.stopPropagation()}
             style={{
               ...HUD_GLASS_POPOVER_STYLE,
               width: 'min(92vw, 410px)',
-              padding: '1.25rem 1.35rem',
+              maxHeight: 'calc(100dvh - 1.7rem)',
+              overflowY: 'auto',
+              padding: vp.isMobile ? '1.1rem 1.15rem' : '1.25rem 1.35rem',
               borderRadius: '18px',
             }}
           >
@@ -4203,6 +5268,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
             </p>
             <input
               type="text"
+              className="hud-mobile-input"
               maxLength={48}
               value={wishDraft}
               onChange={(e) => setWishDraft(e.target.value)}
@@ -4210,16 +5276,16 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
                 if (e.key === 'Enter') handleHangWishSubmit();
               }}
               placeholder="Ví dụ: Bình an, hạnh phúc và thật nhiều nắng ấm..."
-              autoFocus
+              autoFocus={!vp.isCoarsePointer}
               style={{
                 width: '100%',
                 boxSizing: 'border-box',
-                padding: '0.6rem 0.8rem',
+                padding: isTouchUi ? '0.7rem 0.85rem' : '0.6rem 0.8rem',
                 borderRadius: '10px',
                 border: `1px solid ${HUD_COLORS.hairline}`,
                 background: 'rgba(255, 255, 255, 0.06)',
                 color: HUD_COLORS.textPrimary,
-                fontSize: '0.84rem',
+                fontSize: isTouchUi ? '16px' : '0.84rem',
                 fontFamily: HUD_FONT_FAMILY,
                 outline: 'none',
               }}
@@ -4230,12 +5296,13 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
                 className="hud-ctrl-btn"
                 onClick={() => setShowWishModal(false)}
                 style={{
-                  padding: '0.42rem 0.85rem',
+                  minHeight: isTouchUi ? '44px' : undefined,
+                  padding: isTouchUi ? '0.55rem 1rem' : '0.42rem 0.85rem',
                   borderRadius: '10px',
                   border: `1px solid ${HUD_COLORS.hairline}`,
                   background: 'transparent',
                   color: HUD_COLORS.textSecondary,
-                  fontSize: '0.78rem',
+                  fontSize: '0.8rem',
                   cursor: 'pointer',
                 }}
               >
@@ -4246,12 +5313,13 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
                 className="hud-ctrl-btn"
                 onClick={handleHangWishSubmit}
                 style={{
-                  padding: '0.42rem 1rem',
+                  minHeight: isTouchUi ? '44px' : undefined,
+                  padding: isTouchUi ? '0.55rem 1.15rem' : '0.42rem 1rem',
                   borderRadius: '10px',
                   border: `1px solid ${HUD_COLORS.controlActiveBorder}`,
                   background: HUD_COLORS.controlActive,
                   color: HUD_COLORS.textPrimary,
-                  fontSize: '0.78rem',
+                  fontSize: '0.8rem',
                   fontWeight: 600,
                   cursor: 'pointer',
                 }}
@@ -4270,17 +5338,24 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
             <div
               style={{
                 position: 'fixed',
-                left: '2rem',
-                bottom: '2rem',
+                top: vp.isMobilePortrait ? 'var(--hud-gap-top, 12px)' : 'auto',
+                left: vp.isMobilePortrait
+                  ? 'max(12px, var(--sal, 0px))'
+                  : 'max(2rem, var(--sal, 0px))',
+                bottom: vp.isMobilePortrait
+                  ? 'auto'
+                  : vp.isMobileLandscape
+                    ? 'calc(var(--hud-gap-bottom, 12px) + 4.1rem)'
+                    : 'max(2rem, calc(var(--sab, 0px) + 1.5rem))',
                 zIndex: 45,
                 pointerEvents: 'none',
-                padding: '0.55rem 1.1rem',
+                padding: vp.isMobile ? '0.42rem 0.82rem' : '0.55rem 1.1rem',
                 borderRadius: '10px',
                 background: 'rgba(15, 18, 28, 0.42)',
                 border: '1px solid rgba(255, 214, 170, 0.55)',
                 color: '#fff3e2',
                 fontFamily: 'Georgia, serif',
-                fontSize: '1.05rem',
+                fontSize: vp.isMobile ? '0.88rem' : '1.05rem',
                 letterSpacing: '0.08em',
               }}
             >
@@ -4289,18 +5364,24 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
           )}
           <div
             onClick={(e) => e.stopPropagation()}
+            onPointerDown={(e) => e.stopPropagation()}
+            onTouchStart={(e) => e.stopPropagation()}
             style={{
               ...HUD_GLASS_PILL_STYLE,
               position: 'fixed',
-              bottom: '18px',
+              bottom: 'var(--hud-gap-bottom, 18px)',
               left: '50%',
               transform: 'translateX(-50%)',
               zIndex: 50,
+              maxWidth: 'calc(100vw - var(--sal, 0px) - var(--sar, 0px) - 16px)',
+              width: vp.isMobilePortrait ? 'calc(100vw - var(--sal, 0px) - var(--sar, 0px) - 16px)' : 'auto',
               display: 'flex',
               alignItems: 'center',
-              gap: '5px',
-              padding: '5px 8px',
-              borderRadius: '999px',
+              justifyContent: 'center',
+              flexWrap: vp.isMobilePortrait ? 'wrap' : 'nowrap',
+              gap: vp.isMobile ? '6px' : '5px',
+              padding: vp.isMobilePortrait ? '8px' : '5px 8px',
+              borderRadius: vp.isMobilePortrait ? '18px' : '999px',
             }}
           >
             {(
@@ -4316,7 +5397,8 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
                 className="hud-ctrl-btn"
                 onClick={() => setPhotoFilter(f.id)}
                 style={{
-                  padding: '5px 10px',
+                  minHeight: isTouchUi ? (vp.isMobileLandscape ? '36px' : '40px') : undefined,
+                  padding: isTouchUi ? '6px 11px' : '5px 10px',
                   borderRadius: '999px',
                   border:
                     photoFilter === f.id
@@ -4329,6 +5411,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
                   fontSize: '0.74rem',
                   fontWeight: 500,
                   cursor: 'pointer',
+                  whiteSpace: 'nowrap',
                 }}
               >
                 {f.label}
@@ -4339,7 +5422,8 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
               className="hud-ctrl-btn"
               onClick={() => setPhotoStamp((s) => !s)}
               style={{
-                padding: '5px 10px',
+                minHeight: isTouchUi ? (vp.isMobileLandscape ? '36px' : '40px') : undefined,
+                padding: isTouchUi ? '6px 11px' : '5px 10px',
                 borderRadius: '999px',
                 border: photoStamp
                   ? `1px solid ${HUD_COLORS.controlActiveBorder}`
@@ -4349,6 +5433,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
                 fontSize: '0.74rem',
                 fontWeight: 500,
                 cursor: 'pointer',
+                whiteSpace: 'nowrap',
               }}
             >
               Ấn triện
@@ -4361,7 +5446,8 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '6px',
-                padding: '5px 12px',
+                minHeight: isTouchUi ? (vp.isMobileLandscape ? '36px' : '40px') : undefined,
+                padding: isTouchUi ? '6px 13px' : '5px 12px',
                 borderRadius: '999px',
                 border: `1px solid ${HUD_COLORS.controlActiveBorder}`,
                 background: HUD_COLORS.controlActive,
@@ -4369,6 +5455,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
                 fontSize: '0.74rem',
                 fontWeight: 600,
                 cursor: 'pointer',
+                whiteSpace: 'nowrap',
               }}
             >
               <Camera size={14} />
@@ -4376,24 +5463,25 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
             </button>
             <button
               type="button"
-              className="hud-ctrl-btn"
+              className="hud-ctrl-btn hud-touch-btn"
               onClick={() => setPhotoMode(false)}
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                width: '28px',
-                height: '28px',
+                width: isTouchUi ? (vp.isMobileLandscape ? '36px' : '42px') : '28px',
+                height: isTouchUi ? (vp.isMobileLandscape ? '36px' : '42px') : '28px',
                 borderRadius: '999px',
                 border: `1px solid ${HUD_COLORS.hairline}`,
-                background: 'transparent',
-                color: HUD_COLORS.textSecondary,
+                background: 'rgba(255, 255, 255, 0.05)',
+                color: HUD_COLORS.textPrimary,
                 cursor: 'pointer',
+                flexShrink: 0,
               }}
               aria-label="Thoát chế độ chụp ảnh"
               title="Thoát"
             >
-              <X size={14} />
+              <X size={isTouchUi ? 16 : 14} />
             </button>
           </div>
         </>
@@ -4404,11 +5492,17 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
         <div
           style={{
             position: 'fixed',
-            bottom: photoMode ? '5.2rem' : '5.5rem',
+            bottom: photoMode
+              ? vp.isMobilePortrait
+                ? 'calc(var(--hud-gap-bottom, 12px) + 7.2rem)'
+                : 'calc(var(--hud-gap-bottom, 12px) + 4.4rem)'
+              : 'calc(var(--hud-gap-bottom, 12px) + 4.8rem)',
             left: '50%',
             transform: 'translateX(-50%)',
             zIndex: 55,
             pointerEvents: 'none',
+            maxWidth: 'calc(100vw - var(--sal, 0px) - var(--sar, 0px) - 24px)',
+            textAlign: 'center',
             padding: '0.5rem 1.05rem',
             borderRadius: '999px',
             background: 'rgba(24, 18, 30, 0.82)',
@@ -4417,6 +5511,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
             fontSize: '0.8rem',
             fontWeight: 600,
             backdropFilter: 'blur(8px)',
+            WebkitBackdropFilter: 'blur(8px)',
           }}
         >
           {windChimeToast}

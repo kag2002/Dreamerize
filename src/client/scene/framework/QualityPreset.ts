@@ -68,6 +68,29 @@ export const QUALITY_PRESETS: Record<QualityTier, QualitySettings> = {
 };
 
 /**
+ * Returns true if the runtime looks like a mobile/tablet touch device (including iPadOS 13+
+ * which reports a desktop Macintosh userAgent alongside maxTouchPoints > 1).
+ */
+export function isMobileOrTabletDevice(): boolean {
+  if (typeof navigator === 'undefined') {
+    return false;
+  }
+  const ua = navigator.userAgent ?? '';
+  if (!ua || /Node\.js/i.test(ua)) {
+    return false;
+  }
+  if (/Mobi|Android|iPhone|iPad|iPod/i.test(ua)) {
+    return true;
+  }
+  const maxTouchPoints =
+    typeof navigator.maxTouchPoints === 'number' ? navigator.maxTouchPoints : 0;
+  if (maxTouchPoints > 1 && /Macintosh/i.test(ua)) {
+    return true;
+  }
+  return false;
+}
+
+/**
  * Selects a sensible default quality tier based on runtime environment and hardware hints.
  * Returns 'high' in headless/SSR Node contexts so automated tests verify full fidelity unless overridden.
  */
@@ -76,13 +99,22 @@ export function detectDefaultQualityTier(): QualityTier {
     return 'high';
   }
   const ua = navigator.userAgent ?? '';
-  const isMobile = /Mobi|Android|iPhone|iPad|iPod/i.test(ua);
+  if (!ua || /Node\.js/i.test(ua)) {
+    return 'high';
+  }
+  const isMobile = isMobileOrTabletDevice();
   const cores =
     typeof navigator.hardwareConcurrency === 'number' ? navigator.hardwareConcurrency : 8;
-  if (isMobile && cores <= 4) {
+  const navWithMemory = navigator as Navigator & { deviceMemory?: number };
+  const deviceMemory =
+    typeof navWithMemory.deviceMemory === 'number' && Number.isFinite(navWithMemory.deviceMemory)
+      ? navWithMemory.deviceMemory
+      : null;
+
+  if (isMobile && (cores <= 4 || (deviceMemory !== null && deviceMemory <= 4))) {
     return 'low';
   }
-  if (isMobile || cores <= 4) {
+  if (isMobile || cores <= 4 || (deviceMemory !== null && deviceMemory <= 4)) {
     return 'medium';
   }
   return 'high';

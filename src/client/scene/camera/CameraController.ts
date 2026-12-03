@@ -814,7 +814,9 @@ export class CameraController implements ICameraController<ISpace> {
     } else if (this.currentMode === 'third_person') {
       this.fpvController.updateFov(deltaTime);
       const userOrbiting =
-        this.fpvController.isDraggingLook() || this.fpvController.isPointerLocked();
+        this.fpvController.isDraggingLook() ||
+        this.fpvController.isPointerLocked() ||
+        this.fpvController.isTouchLooking();
       if (userOrbiting) {
         this.thirdPersonLookIdleTimer = 0;
       } else if (dt > 0) {
@@ -883,6 +885,7 @@ export class CameraController implements ICameraController<ISpace> {
       const userLooking =
         this.fpvController.isDraggingLook() ||
         this.fpvController.isPointerLocked() ||
+        this.fpvController.isTouchLooking() ||
         yawKeyInput !== 0 ||
         this.autoPanActive;
       this.wanderController.setUserLooking(userLooking);

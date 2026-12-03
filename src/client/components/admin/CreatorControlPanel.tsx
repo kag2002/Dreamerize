@@ -6,6 +6,7 @@ import {
   detectGraphicsCapabilities,
   GraphicsCapabilities,
 } from '../../scene/capabilities/WebGPUCapability';
+import { useViewportProfile } from '../../hooks/useViewportProfile';
 
 export function slugifySpaceName(name: string): string {
   const base = name
@@ -167,6 +168,8 @@ export const Import3DAssetForm: React.FC<Import3DAssetFormProps> = ({
   onCancel,
   compact = false,
 }) => {
+  const { width, isMobile, isCoarsePointer } = useViewportProfile();
+  const isTouch = isMobile || isCoarsePointer;
   const [name, setName] = useState('');
   const [slug, setSlug] = useState('');
   const [slugEdited, setSlugEdited] = useState(false);
@@ -312,16 +315,24 @@ export const Import3DAssetForm: React.FC<Import3DAssetFormProps> = ({
   const inputStyle: React.CSSProperties = {
     width: '100%',
     boxSizing: 'border-box',
-    padding: compact ? '0.48rem 0.65rem' : '0.62rem 0.8rem',
+    padding: isTouch ? '0.62rem 0.78rem' : compact ? '0.48rem 0.65rem' : '0.62rem 0.8rem',
+    minHeight: isTouch ? '44px' : undefined,
     borderRadius: '9px',
     border: '1px solid rgba(148, 163, 184, 0.25)',
     background: 'rgba(15, 23, 42, 0.85)',
     color: '#f8fafc',
-    fontSize: compact ? '0.8rem' : '0.88rem',
+    fontSize: isTouch ? '16px' : compact ? '0.8rem' : '0.88rem',
   };
 
+  const stackSlugRow = width < 440 || (compact && isMobile);
+
   return (
-    <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: compact ? '0.65rem' : '0.9rem' }}>
+    <form
+      onSubmit={handleSubmit}
+      onPointerDown={(e) => e.stopPropagation()}
+      onTouchStart={(e) => e.stopPropagation()}
+      style={{ display: 'flex', flexDirection: 'column', gap: compact ? '0.65rem' : '0.9rem' }}
+    >
       {error && (
         <div
           role="alert"
@@ -353,7 +364,14 @@ export const Import3DAssetForm: React.FC<Import3DAssetFormProps> = ({
         />
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: '0.5rem', alignItems: 'end' }}>
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: stackSlugRow ? '1fr' : '1fr auto',
+          gap: '0.5rem',
+          alignItems: 'end',
+        }}
+      >
         <div>
           <label style={{ display: 'block', fontSize: '0.76rem', color: '#cbd5e1', marginBottom: '0.25rem' }}>
             URL Slug
@@ -378,7 +396,7 @@ export const Import3DAssetForm: React.FC<Import3DAssetFormProps> = ({
             data-testid="import-asset-format"
             value={assetFormat}
             onChange={(e) => setAssetFormat(e.target.value as Exclude<SpaceAssetFormat, 'procedural'>)}
-            style={{ ...inputStyle, width: 'auto' }}
+            style={{ ...inputStyle, width: stackSlugRow ? '100%' : 'auto' }}
           >
             <option value="splat">.splat (3DGS)</option>
             <option value="ply">.ply (3DGS)</option>
@@ -399,7 +417,9 @@ export const Import3DAssetForm: React.FC<Import3DAssetFormProps> = ({
           style={{
             width: '100%',
             boxSizing: 'border-box',
-            fontSize: '0.76rem',
+            fontSize: isTouch ? '0.84rem' : '0.76rem',
+            minHeight: isTouch ? '44px' : undefined,
+            padding: isTouch ? '0.45rem 0' : undefined,
             color: '#cbd5e1',
           }}
         />
@@ -411,21 +431,31 @@ export const Import3DAssetForm: React.FC<Import3DAssetFormProps> = ({
       </div>
 
       <div>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.25rem' }}>
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '0.35rem',
+            marginBottom: '0.3rem',
+          }}
+        >
           <label style={{ fontSize: '0.76rem', color: '#cbd5e1' }}>
             Or Paste Asset URL (/samples/... or https://...)
           </label>
-          <div style={{ display: 'flex', gap: '0.35rem' }}>
+          <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
             <button
               type="button"
               onClick={() => handleUrlChange('/samples/coastal-garden.splat')}
               style={{
-                padding: '0.15rem 0.4rem',
+                padding: isTouch ? '0.38rem 0.65rem' : '0.15rem 0.4rem',
+                minHeight: isTouch ? '36px' : undefined,
                 borderRadius: '6px',
                 border: '1px solid rgba(56, 189, 248, 0.35)',
                 background: 'rgba(56, 189, 248, 0.12)',
                 color: '#bae6fd',
-                fontSize: '0.68rem',
+                fontSize: isTouch ? '0.74rem' : '0.68rem',
                 cursor: 'pointer',
               }}
             >
@@ -435,12 +465,13 @@ export const Import3DAssetForm: React.FC<Import3DAssetFormProps> = ({
               type="button"
               onClick={() => handleUrlChange('/samples/stone-lantern.glb')}
               style={{
-                padding: '0.15rem 0.4rem',
+                padding: isTouch ? '0.38rem 0.65rem' : '0.15rem 0.4rem',
+                minHeight: isTouch ? '36px' : undefined,
                 borderRadius: '6px',
                 border: '1px solid rgba(251, 191, 36, 0.35)',
                 background: 'rgba(251, 191, 36, 0.12)',
                 color: '#fde68a',
-                fontSize: '0.68rem',
+                fontSize: isTouch ? '0.74rem' : '0.68rem',
                 cursor: 'pointer',
               }}
             >
@@ -473,13 +504,14 @@ export const Import3DAssetForm: React.FC<Import3DAssetFormProps> = ({
         </div>
       )}
 
-      <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.2rem' }}>
+      <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.2rem', flexWrap: 'wrap' }}>
         {onCancel && (
           <button
             type="button"
             onClick={onCancel}
             style={{
               padding: '0.6rem 0.9rem',
+              minHeight: isTouch ? '44px' : undefined,
               borderRadius: '10px',
               border: '1px solid rgba(148, 163, 184, 0.25)',
               background: 'rgba(15, 23, 42, 0.8)',
@@ -498,6 +530,7 @@ export const Import3DAssetForm: React.FC<Import3DAssetFormProps> = ({
           style={{
             flex: 1,
             padding: '0.65rem 1rem',
+            minHeight: isTouch ? '44px' : undefined,
             borderRadius: '10px',
             border: 'none',
             background: 'linear-gradient(135deg, #38bdf8, #818cf8)',
@@ -527,6 +560,9 @@ export const CreatorControlPanel: React.FC<CreatorControlPanelProps> = ({
   onClose,
   onSpaceCreated,
 }) => {
+  const { isMobile, isMobilePortrait, isMobileLandscape, isCoarsePointer, keyboardInsetPx } =
+    useViewportProfile();
+  const isTouch = isMobile || isCoarsePointer;
   const initialConfig = (space as any)?.config as SpaceConfig | null;
 
   const [swirlSpeed, setSwirlSpeed] = useState<number>(initialConfig?.sky?.swirlSpeed ?? 1.2);
@@ -622,27 +658,74 @@ export const CreatorControlPanel: React.FC<CreatorControlPanelProps> = ({
     }
   };
 
+  const sliderStyle: React.CSSProperties = {
+    width: '100%',
+    minHeight: isTouch ? '36px' : undefined,
+    touchAction: 'pan-x',
+    accentColor: '#fbbf24',
+  };
+
+  const panelPositionStyle: React.CSSProperties = isMobilePortrait
+    ? {
+        position: 'fixed',
+        left: 'max(8px, env(safe-area-inset-left))',
+        right: 'max(8px, env(safe-area-inset-right))',
+        bottom:
+          keyboardInsetPx > 0
+            ? `${keyboardInsetPx + 8}px`
+            : 'max(8px, env(safe-area-inset-bottom))',
+        top: 'auto',
+        width: 'auto',
+        maxHeight:
+          keyboardInsetPx > 0
+            ? `calc(100dvh - ${keyboardInsetPx + 24}px)`
+            : '82dvh',
+        borderRadius: '18px',
+        padding: '1rem',
+      }
+    : isMobileLandscape
+      ? {
+          position: 'fixed',
+          top: 'max(8px, env(safe-area-inset-top))',
+          right: 'max(8px, env(safe-area-inset-right))',
+          bottom:
+            keyboardInsetPx > 0
+              ? `${keyboardInsetPx + 8}px`
+              : 'max(8px, env(safe-area-inset-bottom))',
+          width: 'min(340px, 52vw)',
+          maxHeight: 'calc(100dvh - 16px)',
+          borderRadius: '16px',
+          padding: '0.9rem 1rem',
+        }
+      : {
+          position: 'fixed',
+          top: '4.5rem',
+          right: '1.25rem',
+          width: '320px',
+          maxHeight: 'calc(100dvh - 6rem)',
+          borderRadius: '16px',
+          padding: '1.25rem',
+        };
+
   return (
     <aside
       data-testid="creator-panel"
+      onPointerDown={(e) => e.stopPropagation()}
+      onTouchStart={(e) => e.stopPropagation()}
       style={{
-        position: 'fixed',
-        top: '4.5rem',
-        right: '1.25rem',
-        zIndex: 40,
-        width: '320px',
-        maxHeight: 'calc(100vh - 6rem)',
+        ...panelPositionStyle,
+        zIndex: 60,
         overflowY: 'auto',
-        background: 'rgba(10, 15, 29, 0.88)',
+        WebkitOverflowScrolling: 'touch',
+        boxSizing: 'border-box',
+        background: 'rgba(10, 15, 29, 0.92)',
         backdropFilter: 'blur(16px)',
         border: '1px solid rgba(251, 191, 36, 0.3)',
-        borderRadius: '16px',
-        padding: '1.25rem',
         color: '#f8fafc',
         boxShadow: '0 20px 50px rgba(0, 0, 0, 0.6)',
       }}
     >
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.85rem' }}>
         <div>
           <span style={{ fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: '0.08em', color: '#fbbf24', fontWeight: 600 }}>
             Creator Studio
@@ -653,13 +736,20 @@ export const CreatorControlPanel: React.FC<CreatorControlPanelProps> = ({
         </div>
         <button
           type="button"
+          aria-label="Close Creator Studio"
           onClick={onClose}
           style={{
             background: 'transparent',
             border: 'none',
             color: '#94a3b8',
-            fontSize: '1.25rem',
+            fontSize: '1.35rem',
             cursor: 'pointer',
+            minWidth: isTouch ? '44px' : undefined,
+            minHeight: isTouch ? '44px' : undefined,
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            borderRadius: '10px',
           }}
         >
           ×
@@ -684,7 +774,7 @@ export const CreatorControlPanel: React.FC<CreatorControlPanelProps> = ({
               setSwirlSpeed(val);
               applyLiveUpdate({ sky: { swirlSpeed: val } as any });
             }}
-            style={{ width: '100%' }}
+            style={sliderStyle}
           />
         </div>
 
@@ -705,12 +795,12 @@ export const CreatorControlPanel: React.FC<CreatorControlPanelProps> = ({
               setFogDensity(val);
               applyLiveUpdate({ fog: { density: val } as any });
             }}
-            style={{ width: '100%' }}
+            style={sliderStyle}
           />
         </div>
 
         <div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.25rem' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.25rem' }}>
             <label htmlFor="fog-color-input">Atmosphere Tint</label>
             <input
               id="fog-color-input"
@@ -721,7 +811,13 @@ export const CreatorControlPanel: React.FC<CreatorControlPanelProps> = ({
                 setFogColor(val);
                 applyLiveUpdate({ fog: { color: val } as any });
               }}
-              style={{ width: '28px', height: '22px', border: 'none', background: 'none', cursor: 'pointer' }}
+              style={{
+                width: isTouch ? '44px' : '28px',
+                height: isTouch ? '36px' : '22px',
+                border: 'none',
+                background: 'none',
+                cursor: 'pointer',
+              }}
             />
           </div>
         </div>
@@ -743,7 +839,7 @@ export const CreatorControlPanel: React.FC<CreatorControlPanelProps> = ({
               setWindSpeed(val);
               applyLiveUpdate({ wind: { speed: val } as any });
             }}
-            style={{ width: '100%' }}
+            style={sliderStyle}
           />
         </div>
 
@@ -764,7 +860,7 @@ export const CreatorControlPanel: React.FC<CreatorControlPanelProps> = ({
               setSwayIntensity(val);
               applyLiveUpdate({ wind: { swayIntensity: val } as any });
             }}
-            style={{ width: '100%' }}
+            style={sliderStyle}
           />
         </div>
 
@@ -785,7 +881,7 @@ export const CreatorControlPanel: React.FC<CreatorControlPanelProps> = ({
               setDefaultVolume(val);
               applyLiveUpdate({ audio: { defaultVolume: val } as any });
             }}
-            style={{ width: '100%' }}
+            style={sliderStyle}
           />
         </div>
 
@@ -811,6 +907,7 @@ export const CreatorControlPanel: React.FC<CreatorControlPanelProps> = ({
           style={{
             marginTop: '0.35rem',
             padding: '0.65rem 1rem',
+            minHeight: isTouch ? '44px' : undefined,
             borderRadius: '10px',
             border: 'none',
             background: 'linear-gradient(135deg, #fbbf24, #f59e0b)',
@@ -830,6 +927,7 @@ export const CreatorControlPanel: React.FC<CreatorControlPanelProps> = ({
             style={{
               width: '100%',
               padding: '0.52rem 0.75rem',
+              minHeight: isTouch ? '44px' : undefined,
               borderRadius: '9px',
               border: '1px solid rgba(56, 189, 248, 0.35)',
               background: showImportDrawer ? 'rgba(56, 189, 248, 0.2)' : 'rgba(56, 189, 248, 0.08)',

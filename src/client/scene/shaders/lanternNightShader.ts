@@ -933,28 +933,20 @@ export function createSkyLanternMaterial(isReflection = false): THREE.ShaderMate
         float riverMask = exp(-(distFromRiver * distFromRiver) / (680.0 + cycY * 14.0)) * inForwardHalf;
         vRiverWeight = clamp(0.28 + 0.72 * riverMask, 0.25, 1.0);
 
-        // Keep foreground spawn camera corridor & dynamic camera proximity corridor clear
+        // Subtle pier-spawn clearance & near-lens push without carving a visible hole in the sky
         vec3 centerWorld = vec3(aBasePos.x + dx, cycY, aBasePos.z + dz);
         float camClear = length(centerWorld.xz - vec2(0.0, 22.0));
-        if (camClear < 17.0 && centerWorld.y < 15.0) {
-          centerWorld.y += (17.0 - camClear) * 0.90;
+        if (camClear < 7.5 && centerWorld.y < 7.0) {
+          centerWorld.y += (7.5 - camClear) * 0.55;
           cycY = centerWorld.y;
         }
         ${!isReflection ? `
         vec3 camDiff = centerWorld - cameraPosition;
         float camDist = length(camDiff);
-        if (camDist < 20.0) {
-          vec3 pushDir = camDist > 0.01 ? normalize(vec3(camDiff.x, max(camDiff.y, 0.35), camDiff.z)) : vec3(0.0, 1.0, 0.0);
-          centerWorld += pushDir * (20.0 - camDist) * 1.18;
+        if (camDist < 3.6) {
+          vec3 pushDir = camDist > 0.01 ? normalize(vec3(camDiff.x, max(camDiff.y, 0.45), camDiff.z)) : vec3(0.0, 1.0, 0.0);
+          centerWorld += pushDir * (3.6 - camDist) * 1.05;
           cycY = centerWorld.y;
-        }
-        // Keep a clear corridor around the Moon disc ray so rising lanterns frame the moon rather than smudging across its face
-        vec3 moonDirEx = normalize(vec3(0.04, 0.185, -0.982));
-        vec3 toCamMoon = normalize(centerWorld - cameraPosition);
-        float moonCorridor = dot(toCamMoon, moonDirEx);
-        if (moonCorridor > 0.987 && centerWorld.z < -8.0) {
-          float pushSign = (centerWorld.x - (cameraPosition.x + (centerWorld.z - cameraPosition.z) * (moonDirEx.x / moonDirEx.z))) >= 0.0 ? 1.0 : -1.0;
-          centerWorld.x += pushSign * smoothstep(0.987, 0.9985, moonCorridor) * 16.0;
         }
         ` : ''}
 
@@ -1070,8 +1062,6 @@ export function createSkyLanternMaterial(isReflection = false): THREE.ShaderMate
         if (alpha < 0.008) discard;
         gl_FragColor = vec4(finalCol, alpha);
         ` : `
-        float moonFaceDot = dot(normalize(vWorldPos - cameraPosition), normalize(vec3(0.04, 0.185, -0.982)));
-        if (moonFaceDot > 0.9948) discard;
         float spawnFade = smoothstep(3.2, 6.2, vAltitude);
         float topFade = smoothstep(104.0, 72.0, vAltitude);
         float lifeVis = spawnFade * topFade;
@@ -1426,23 +1416,17 @@ export function createBrassLanternMaterial(isReflection = false): THREE.ShaderMa
 
         vec3 center = vec3(aBasePos.x + dx, cycY, aBasePos.z + dz);
         float camClear = length(center.xz - vec2(0.0, 22.0));
-        if (camClear < 17.0 && center.y < 15.0) {
-          center.y += (17.0 - camClear) * 0.90;
+        if (camClear < 7.5 && center.y < 7.0) {
+          center.y += (7.5 - camClear) * 0.55;
           cycY = center.y;
         }
         ${!isReflection ? `
         vec3 camDiffB = center - cameraPosition;
         float camDistB = length(camDiffB);
-        if (camDistB < 20.0) {
-          vec3 pushDirB = camDistB > 0.01 ? normalize(vec3(camDiffB.x, max(camDiffB.y, 0.35), camDiffB.z)) : vec3(0.0, 1.0, 0.0);
-          center += pushDirB * (20.0 - camDistB) * 1.18;
+        if (camDistB < 3.6) {
+          vec3 pushDirB = camDistB > 0.01 ? normalize(vec3(camDiffB.x, max(camDiffB.y, 0.45), camDiffB.z)) : vec3(0.0, 1.0, 0.0);
+          center += pushDirB * (3.6 - camDistB) * 1.05;
           cycY = center.y;
-        }
-        vec3 moonDirEx = normalize(vec3(0.04, 0.185, -0.982));
-        float moonCorridor = dot(normalize(center - cameraPosition), moonDirEx);
-        if (moonCorridor > 0.987 && center.z < -8.0) {
-          float pushSign = (center.x - (cameraPosition.x + (center.z - cameraPosition.z) * (moonDirEx.x / moonDirEx.z))) >= 0.0 ? 1.0 : -1.0;
-          center.x += pushSign * smoothstep(0.987, 0.9985, moonCorridor) * 16.0;
         }
         ` : ''}
 
@@ -1511,8 +1495,6 @@ export function createBrassLanternMaterial(isReflection = false): THREE.ShaderMa
         if (alpha < 0.008) discard;
         gl_FragColor = vec4(col * reflIntensity, alpha);
         ` : `
-        float moonFaceDot = dot(normalize(vWorldPos - cameraPosition), normalize(vec3(0.04, 0.185, -0.982)));
-        if (moonFaceDot > 0.9948) discard;
         float spawnFade = smoothstep(3.5, 6.5, vAltitude);
         float topFade = smoothstep(86.0, 62.0, vAltitude);
         float lifeVis = spawnFade * topFade;
@@ -1849,8 +1831,6 @@ export function createHorizonLanternMaterial(isReflection = false): THREE.Shader
         if (alpha < 0.01) discard;
         gl_FragColor = vec4(col * 0.44 * distFade * waveSlice, alpha);
         ` : `
-        float moonFaceDot = dot(normalize(vWorldPos - cameraPosition), normalize(vec3(0.04, 0.185, -0.982)));
-        if (moonFaceDot > 0.9960) discard;
         gl_FragColor = vec4(col * distFade, 0.92);
         `}
       }
@@ -1955,23 +1935,17 @@ export function createLanternAuraMaterial(isReflection = false): THREE.ShaderMat
         );
 
         float camClear = length(center.xz - vec2(0.0, 22.0));
-        if (camClear < 17.0 && center.y < 15.0) {
-          center.y += (17.0 - camClear) * 0.90;
+        if (camClear < 7.5 && center.y < 7.0) {
+          center.y += (7.5 - camClear) * 0.55;
           cycY = center.y;
         }
         ${!isReflection ? `
         vec3 camDiffA = center - cameraPosition;
         float camDistA = length(camDiffA);
-        if (camDistA < 20.0) {
-          vec3 pushDirA = camDistA > 0.01 ? normalize(vec3(camDiffA.x, max(camDiffA.y, 0.35), camDiffA.z)) : vec3(0.0, 1.0, 0.0);
-          center += pushDirA * (20.0 - camDistA) * 1.18;
+        if (camDistA < 3.6) {
+          vec3 pushDirA = camDistA > 0.01 ? normalize(vec3(camDiffA.x, max(camDiffA.y, 0.45), camDiffA.z)) : vec3(0.0, 1.0, 0.0);
+          center += pushDirA * (3.6 - camDistA) * 1.05;
           cycY = center.y;
-        }
-        vec3 moonDirEx = normalize(vec3(0.04, 0.185, -0.982));
-        float moonCorridor = dot(normalize(center - cameraPosition), moonDirEx);
-        if (moonCorridor > 0.987 && center.z < -8.0) {
-          float pushSign = (center.x - (cameraPosition.x + (center.z - cameraPosition.z) * (moonDirEx.x / moonDirEx.z))) >= 0.0 ? 1.0 : -1.0;
-          center.x += pushSign * smoothstep(0.987, 0.9985, moonCorridor) * 16.0;
         }
         ` : ''}
 
@@ -2208,13 +2182,8 @@ export function createDeepSkyLanternMaterial(isReflection = false): THREE.Shader
         ` : `
         vec3 deepDiff = pos - cameraPosition;
         float deepDist = length(deepDiff);
-        if (deepDist < 17.0) {
-          pos += normalize(vec3(deepDiff.x, max(deepDiff.y, 0.4), deepDiff.z)) * (17.0 - deepDist);
-        }
-        vec3 toDeepMoon = normalize(pos - cameraPosition);
-        float deepMoonDot = dot(toDeepMoon, normalize(vec3(0.04, 0.185, -0.982)));
-        if (deepMoonDot > 0.992) {
-          pos.x += (pos.x >= 0.0 ? 1.0 : -1.0) * smoothstep(0.992, 0.999, deepMoonDot) * 16.0;
+        if (deepDist < 4.0) {
+          pos += normalize(vec3(deepDiff.x, max(deepDiff.y, 0.4), deepDiff.z)) * (4.0 - deepDist);
         }
         `}
 
@@ -2502,23 +2471,17 @@ export function createWishRibbonLanternMaterial(isReflection = false): THREE.Sha
         );
 
         float camClear = length(center.xz - vec2(0.0, 22.0));
-        if (camClear < 17.0 && center.y < 15.0) {
-          center.y += (17.0 - camClear) * 0.90;
+        if (camClear < 7.5 && center.y < 7.0) {
+          center.y += (7.5 - camClear) * 0.55;
           cycY = center.y;
         }
         ${!isReflection ? `
         vec3 camDiffW = center - cameraPosition;
         float camDistW = length(camDiffW);
-        if (camDistW < 20.0) {
-          vec3 pushDirW = camDistW > 0.01 ? normalize(vec3(camDiffW.x, max(camDiffW.y, 0.35), camDiffW.z)) : vec3(0.0, 1.0, 0.0);
-          center += pushDirW * (20.0 - camDistW) * 1.18;
+        if (camDistW < 3.6) {
+          vec3 pushDirW = camDistW > 0.01 ? normalize(vec3(camDiffW.x, max(camDiffW.y, 0.45), camDiffW.z)) : vec3(0.0, 1.0, 0.0);
+          center += pushDirW * (3.6 - camDistW) * 1.05;
           cycY = center.y;
-        }
-        vec3 moonDirEx = normalize(vec3(0.04, 0.185, -0.982));
-        float moonCorridor = dot(normalize(center - cameraPosition), moonDirEx);
-        if (moonCorridor > 0.987 && center.z < -8.0) {
-          float pushSign = (center.x - (cameraPosition.x + (center.z - cameraPosition.z) * (moonDirEx.x / moonDirEx.z))) >= 0.0 ? 1.0 : -1.0;
-          center.x += pushSign * smoothstep(0.987, 0.9985, moonCorridor) * 16.0;
         }
         ` : ''}
 
@@ -2582,8 +2545,6 @@ export function createWishRibbonLanternMaterial(isReflection = false): THREE.Sha
         if (alpha < 0.01) discard;
         gl_FragColor = vec4(col * 0.42 * altFade * distFade * waveSlice, alpha);
         ` : `
-        float moonFaceDot = dot(normalize(vWorldPos - cameraPosition), normalize(vec3(0.04, 0.185, -0.982)));
-        if (moonFaceDot > 0.9948) discard;
         float spawnFade = smoothstep(3.5, 6.5, vAlt);
         float topFade = smoothstep(88.0, 62.0, vAlt);
         float lifeVis = spawnFade * topFade;

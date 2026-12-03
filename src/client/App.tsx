@@ -15,6 +15,8 @@ import {
 } from './scene/capabilities/WebGPUCapability';
 import { getBuiltInSpaces } from './scene/framework/SpaceCatalog';
 import { telemetryClient } from './services/telemetryClient';
+import { useViewportProfile } from './hooks/useViewportProfile';
+import { useViewerHudStyles } from './components/viewer/viewerHudTokens';
 
 const AuthModal = React.lazy(() =>
   import('./components/auth/AuthModal').then((m) => ({ default: m.AuthModal }))
@@ -95,6 +97,9 @@ function buildCustomCardFromEntity(space: SpaceEntity): SpaceCardItem {
 const LandingPage: React.FC<{ onNavigate: (path: string, spaceEntity?: SpaceEntity | null) => void }> = ({
   onNavigate,
 }) => {
+  useViewerHudStyles();
+  const vp = useViewportProfile();
+  const isTouchUi = vp.isCoarsePointer || vp.isMobile;
   const { user, logout } = useAuth();
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
@@ -201,7 +206,8 @@ const LandingPage: React.FC<{ onNavigate: (path: string, spaceEntity?: SpaceEnti
   return (
     <div
       style={{
-        minHeight: '100vh',
+        minHeight: '100dvh',
+        overflowX: 'hidden',
         background: 'radial-gradient(circle at 50% 0%, #0f172a 0%, #020617 75%)',
         color: '#f8fafc',
         fontFamily: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
@@ -212,14 +218,25 @@ const LandingPage: React.FC<{ onNavigate: (path: string, spaceEntity?: SpaceEnti
         style={{
           maxWidth: '1160px',
           margin: '0 auto',
-          padding: '1.5rem 2rem',
+          paddingTop: vp.isMobile
+            ? 'max(0.85rem, env(safe-area-inset-top, 0px))'
+            : '1.5rem',
+          paddingRight: vp.isMobile
+            ? 'max(1rem, env(safe-area-inset-right, 0px))'
+            : '2rem',
+          paddingBottom: vp.isMobile ? '0.85rem' : '1.5rem',
+          paddingLeft: vp.isMobile
+            ? 'max(1rem, env(safe-area-inset-left, 0px))'
+            : '2rem',
           display: 'flex',
+          flexWrap: 'wrap',
           justifyContent: 'space-between',
           alignItems: 'center',
+          gap: vp.isMobile ? '0.75rem' : '1rem',
           borderBottom: '1px solid rgba(148, 163, 184, 0.12)',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.7rem', minWidth: 0 }}>
           <div
             style={{
               width: '36px',
@@ -232,37 +249,65 @@ const LandingPage: React.FC<{ onNavigate: (path: string, spaceEntity?: SpaceEnti
               color: '#020617',
               fontWeight: 800,
               fontSize: '1.1rem',
+              flexShrink: 0,
             }}
           >
             D
           </div>
-          <div>
+          <div style={{ minWidth: 0 }}>
             <h1
               data-testid="app-title"
-              style={{ margin: 0, fontSize: '1.35rem', fontWeight: 700, letterSpacing: '-0.02em' }}
+              style={{
+                margin: 0,
+                fontSize: vp.isMobile ? '1.18rem' : '1.35rem',
+                fontWeight: 700,
+                letterSpacing: '-0.02em',
+              }}
             >
               Dreamerize
             </h1>
-            <span style={{ fontSize: '0.75rem', color: '#94a3b8' }}>
-              Surreal 3D Art Spaces for Study & Relaxation
-            </span>
+            {(!vp.isMobilePortrait || vp.width >= 430) && (
+              <span
+                style={{
+                  display: 'block',
+                  fontSize: '0.74rem',
+                  color: '#94a3b8',
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                }}
+              >
+                Surreal 3D Art Spaces for Study &amp; Relaxation
+              </span>
+            )}
           </div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: vp.isMobile ? '0.5rem' : '0.75rem',
+            flexWrap: 'wrap',
+            width: vp.isMobilePortrait ? '100%' : 'auto',
+          }}
+        >
           <button
             type="button"
             data-testid="landing-rules-btn"
+            className="hud-ctrl-btn"
             onClick={openRulesView}
             style={{
-              padding: '0.48rem 0.85rem',
+              padding: isTouchUi ? '0.55rem 0.85rem' : '0.48rem 0.85rem',
+              minHeight: isTouchUi ? (vp.isMobileLandscape ? '38px' : '44px') : undefined,
               borderRadius: '10px',
               border: '1px solid rgba(255, 255, 255, 0.09)',
               background: 'rgba(12, 14, 18, 0.66)',
               backdropFilter: 'blur(20px) saturate(140%)',
+              WebkitBackdropFilter: 'blur(20px) saturate(140%)',
               boxShadow: 'inset 0 1px 0 rgba(255, 255, 255, 0.07)',
               color: '#f3f4f6',
-              fontSize: '0.82rem',
+              fontSize: vp.isMobile ? '0.78rem' : '0.82rem',
               fontWeight: 500,
               cursor: 'pointer',
               display: 'inline-flex',
@@ -270,7 +315,7 @@ const LandingPage: React.FC<{ onNavigate: (path: string, spaceEntity?: SpaceEnti
               gap: '0.42rem',
             }}
           >
-            <ShieldCheck size={15} style={{ color: '#9ca3af' }} />
+            <ShieldCheck size={15} style={{ color: '#9ca3af', flexShrink: 0 }} />
             <span>Quy tắc &amp; Điều khoản</span>
           </button>
           {user ? (
@@ -280,14 +325,16 @@ const LandingPage: React.FC<{ onNavigate: (path: string, spaceEntity?: SpaceEnti
                   <button
                     type="button"
                     data-testid="admin-dashboard-btn"
+                    className="hud-ctrl-btn"
                     onClick={() => onNavigate('/admin')}
                     style={{
-                      padding: '0.5rem 0.95rem',
+                      padding: isTouchUi ? '0.55rem 0.9rem' : '0.5rem 0.95rem',
+                      minHeight: isTouchUi ? (vp.isMobileLandscape ? '38px' : '44px') : undefined,
                       borderRadius: '10px',
                       border: '1px solid rgba(52, 211, 153, 0.45)',
                       background: 'rgba(16, 185, 129, 0.16)',
                       color: '#6ee7b7',
-                      fontSize: '0.85rem',
+                      fontSize: vp.isMobile ? '0.8rem' : '0.85rem',
                       fontWeight: 700,
                       cursor: 'pointer',
                     }}
@@ -297,14 +344,16 @@ const LandingPage: React.FC<{ onNavigate: (path: string, spaceEntity?: SpaceEnti
                   <button
                     type="button"
                     data-testid="import-3d-btn"
+                    className="hud-ctrl-btn"
                     onClick={() => setImportModalOpen(true)}
                     style={{
-                      padding: '0.5rem 0.95rem',
+                      padding: isTouchUi ? '0.55rem 0.9rem' : '0.5rem 0.95rem',
+                      minHeight: isTouchUi ? (vp.isMobileLandscape ? '38px' : '44px') : undefined,
                       borderRadius: '10px',
                       border: 'none',
                       background: 'linear-gradient(135deg, #38bdf8, #818cf8)',
                       color: '#020617',
-                      fontSize: '0.85rem',
+                      fontSize: vp.isMobile ? '0.8rem' : '0.85rem',
                       fontWeight: 700,
                       cursor: 'pointer',
                     }}
@@ -315,11 +364,15 @@ const LandingPage: React.FC<{ onNavigate: (path: string, spaceEntity?: SpaceEnti
               )}
               <span
                 style={{
-                  fontSize: '0.85rem',
+                  fontSize: '0.82rem',
                   color: '#e2e8f0',
                   padding: '0.4rem 0.75rem',
                   borderRadius: '10px',
                   background: 'rgba(255, 255, 255, 0.06)',
+                  maxWidth: '100%',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
                 }}
               >
                 {user.username} ({user.role})
@@ -327,14 +380,16 @@ const LandingPage: React.FC<{ onNavigate: (path: string, spaceEntity?: SpaceEnti
               <button
                 type="button"
                 data-testid="logout-btn"
+                className="hud-ctrl-btn"
                 onClick={() => logout()}
                 style={{
-                  padding: '0.5rem 0.95rem',
+                  padding: isTouchUi ? '0.55rem 0.9rem' : '0.5rem 0.95rem',
+                  minHeight: isTouchUi ? (vp.isMobileLandscape ? '38px' : '44px') : undefined,
                   borderRadius: '10px',
                   border: '1px solid rgba(148, 163, 184, 0.25)',
                   background: 'rgba(15, 23, 42, 0.8)',
                   color: '#f8fafc',
-                  fontSize: '0.85rem',
+                  fontSize: vp.isMobile ? '0.8rem' : '0.85rem',
                   cursor: 'pointer',
                 }}
               >
@@ -346,17 +401,19 @@ const LandingPage: React.FC<{ onNavigate: (path: string, spaceEntity?: SpaceEnti
               <button
                 type="button"
                 data-testid="login-btn"
+                className="hud-ctrl-btn"
                 onClick={() => {
                   setAuthMode('login');
                   setAuthModalOpen(true);
                 }}
                 style={{
-                  padding: '0.5rem 1rem',
+                  padding: isTouchUi ? '0.55rem 0.95rem' : '0.5rem 1rem',
+                  minHeight: isTouchUi ? (vp.isMobileLandscape ? '38px' : '44px') : undefined,
                   borderRadius: '10px',
                   border: '1px solid rgba(148, 163, 184, 0.25)',
                   background: 'rgba(15, 23, 42, 0.8)',
                   color: '#f8fafc',
-                  fontSize: '0.85rem',
+                  fontSize: vp.isMobile ? '0.8rem' : '0.85rem',
                   fontWeight: 500,
                   cursor: 'pointer',
                 }}
@@ -366,17 +423,19 @@ const LandingPage: React.FC<{ onNavigate: (path: string, spaceEntity?: SpaceEnti
               <button
                 type="button"
                 data-testid="register-btn"
+                className="hud-ctrl-btn"
                 onClick={() => {
                   setAuthMode('register');
                   setAuthModalOpen(true);
                 }}
                 style={{
-                  padding: '0.5rem 1rem',
+                  padding: isTouchUi ? '0.55rem 0.95rem' : '0.5rem 1rem',
+                  minHeight: isTouchUi ? (vp.isMobileLandscape ? '38px' : '44px') : undefined,
                   borderRadius: '10px',
                   border: 'none',
                   background: 'linear-gradient(135deg, #fbbf24, #f59e0b)',
                   color: '#0f172a',
-                  fontSize: '0.85rem',
+                  fontSize: vp.isMobile ? '0.8rem' : '0.85rem',
                   fontWeight: 600,
                   cursor: 'pointer',
                 }}
@@ -389,8 +448,21 @@ const LandingPage: React.FC<{ onNavigate: (path: string, spaceEntity?: SpaceEnti
       </header>
 
       {/* Hero Section */}
-      <main style={{ maxWidth: '1160px', margin: '0 auto', padding: '3.5rem 2rem 5rem' }}>
-        <div style={{ maxWidth: '720px', marginBottom: '3rem' }}>
+      <main
+        style={{
+          maxWidth: '1160px',
+          margin: '0 auto',
+          paddingTop: vp.isMobile ? '1.6rem' : '3.5rem',
+          paddingRight: vp.isMobile
+            ? 'max(1rem, env(safe-area-inset-right, 0px))'
+            : '2rem',
+          paddingBottom: vp.isMobile ? '3rem' : '5rem',
+          paddingLeft: vp.isMobile
+            ? 'max(1rem, env(safe-area-inset-left, 0px))'
+            : '2rem',
+        }}
+      >
+        <div style={{ maxWidth: '720px', marginBottom: vp.isMobile ? '1.6rem' : '3rem' }}>
           <div
             style={{
               display: 'inline-block',
@@ -399,27 +471,34 @@ const LandingPage: React.FC<{ onNavigate: (path: string, spaceEntity?: SpaceEnti
               background: 'rgba(251, 191, 36, 0.12)',
               border: '1px solid rgba(251, 191, 36, 0.3)',
               color: '#fde68a',
-              fontSize: '0.75rem',
+              fontSize: '0.72rem',
               fontWeight: 600,
               letterSpacing: '0.06em',
               textTransform: 'uppercase',
-              marginBottom: '1rem',
+              marginBottom: vp.isMobile ? '0.75rem' : '1rem',
             }}
           >
             WebGL 2.0 Procedural Sanctuaries
           </div>
           <div
             style={{
-              margin: '0 0 1rem',
-              fontSize: '2.6rem',
+              margin: '0 0 0.85rem',
+              fontSize: 'clamp(1.6rem, 5.2vw, 2.6rem)',
               fontWeight: 700,
               lineHeight: 1.15,
               letterSpacing: '-0.03em',
             }}
           >
-            Step inside living paintings for deep focus & tranquility.
+            Step inside living paintings for deep focus &amp; tranquility.
           </div>
-          <p style={{ margin: 0, fontSize: '1.05rem', color: '#94a3b8', lineHeight: 1.65 }}>
+          <p
+            style={{
+              margin: 0,
+              fontSize: 'clamp(0.92rem, 2.4vw, 1.05rem)',
+              color: '#94a3b8',
+              lineHeight: 1.6,
+            }}
+          >
             Explore non-pixel surreal 3D environments in first-person or let the autonomous glider camera
             carry you across swirling skies and windswept hills with gapless ambient soundscapes.
           </p>
@@ -429,15 +508,15 @@ const LandingPage: React.FC<{ onNavigate: (path: string, spaceEntity?: SpaceEnti
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))',
-            gap: '2rem',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))',
+            gap: vp.isMobile ? '1.15rem' : '2rem',
           }}
         >
           {spaces.map((space) => (
             <div
               key={space.id}
               style={{
-                borderRadius: '20px',
+                borderRadius: vp.isMobile ? '16px' : '20px',
                 border: '1px solid rgba(148, 163, 184, 0.18)',
                 background: 'rgba(15, 23, 42, 0.7)',
                 overflow: 'hidden',
@@ -449,15 +528,16 @@ const LandingPage: React.FC<{ onNavigate: (path: string, spaceEntity?: SpaceEnti
               {/* Artwork Preview Banner */}
               <div
                 style={{
-                  height: '190px',
+                  minHeight: vp.isMobile ? '156px' : '190px',
                   background: space.gradient,
-                  padding: '1.5rem',
+                  padding: vp.isMobile ? '1.1rem' : '1.5rem',
                   display: 'flex',
                   flexDirection: 'column',
                   justifyContent: 'space-between',
+                  gap: '0.75rem',
                 }}
               >
-                <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
+                <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
                   {space.tags.map((tag) => (
                     <span
                       key={tag}
@@ -466,8 +546,9 @@ const LandingPage: React.FC<{ onNavigate: (path: string, spaceEntity?: SpaceEnti
                         borderRadius: '999px',
                         background: 'rgba(2, 6, 23, 0.55)',
                         backdropFilter: 'blur(8px)',
+                        WebkitBackdropFilter: 'blur(8px)',
                         color: '#f8fafc',
-                        fontSize: '0.72rem',
+                        fontSize: '0.71rem',
                         fontWeight: 500,
                       }}
                     >
@@ -481,14 +562,27 @@ const LandingPage: React.FC<{ onNavigate: (path: string, spaceEntity?: SpaceEnti
               </div>
 
               {/* Card Body */}
-              <div style={{ padding: '1.75rem', flex: 1, display: 'flex', flexDirection: 'column' }}>
-                <h3 style={{ margin: '0 0 0.65rem', fontSize: '1.4rem', fontWeight: 700 }}>
+              <div
+                style={{
+                  padding: vp.isMobile ? '1.25rem' : '1.75rem',
+                  flex: 1,
+                  display: 'flex',
+                  flexDirection: 'column',
+                }}
+              >
+                <h3
+                  style={{
+                    margin: '0 0 0.55rem',
+                    fontSize: vp.isMobile ? '1.2rem' : '1.4rem',
+                    fontWeight: 700,
+                  }}
+                >
                   {space.name}
                 </h3>
                 <p
                   style={{
-                    margin: '0 0 1.5rem',
-                    fontSize: '0.92rem',
+                    margin: '0 0 1.25rem',
+                    fontSize: vp.isMobile ? '0.88rem' : '0.92rem',
                     color: '#94a3b8',
                     lineHeight: 1.6,
                     flex: 1,
@@ -508,7 +602,8 @@ const LandingPage: React.FC<{ onNavigate: (path: string, spaceEntity?: SpaceEnti
                     display: 'inline-flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    padding: '0.8rem 1.25rem',
+                    minHeight: '44px',
+                    padding: '0.75rem 1.25rem',
                     borderRadius: '12px',
                     background: space.accentColor,
                     color: '#020617',
@@ -529,12 +624,21 @@ const LandingPage: React.FC<{ onNavigate: (path: string, spaceEntity?: SpaceEnti
         style={{
           maxWidth: '1160px',
           margin: '0 auto',
-          padding: '1.5rem 2rem 2.5rem',
+          paddingTop: vp.isMobile ? '1.2rem' : '1.5rem',
+          paddingRight: vp.isMobile
+            ? 'max(1rem, env(safe-area-inset-right, 0px))'
+            : '2rem',
+          paddingBottom: vp.isMobile
+            ? 'max(1.75rem, calc(env(safe-area-inset-bottom, 0px) + 1rem))'
+            : '2.5rem',
+          paddingLeft: vp.isMobile
+            ? 'max(1rem, env(safe-area-inset-left, 0px))'
+            : '2rem',
           borderTop: '1px solid rgba(255, 255, 255, 0.08)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          gap: '1rem',
+          gap: '0.85rem',
           flexWrap: 'wrap',
           color: '#6b7280',
           fontSize: '0.8rem',
@@ -543,9 +647,11 @@ const LandingPage: React.FC<{ onNavigate: (path: string, spaceEntity?: SpaceEnti
         <span>Dreamerize Sanctuaries · v{COMMUNITY_RULES_VERSION}</span>
         <button
           type="button"
+          className="hud-ctrl-btn"
           onClick={openRulesView}
           style={{
-            padding: '0.4rem 0.78rem',
+            padding: isTouchUi ? '0.55rem 0.9rem' : '0.4rem 0.78rem',
+            minHeight: isTouchUi ? '44px' : undefined,
             borderRadius: '9px',
             border: '1px solid rgba(255, 255, 255, 0.09)',
             background: 'rgba(12, 14, 18, 0.66)',
@@ -604,20 +710,23 @@ const LandingPage: React.FC<{ onNavigate: (path: string, spaceEntity?: SpaceEnti
             justifyContent: 'center',
             backgroundColor: 'rgba(4, 7, 17, 0.78)',
             backdropFilter: 'blur(12px)',
-            padding: '1rem',
+            WebkitBackdropFilter: 'blur(12px)',
+            padding:
+              'max(0.75rem, env(safe-area-inset-top, 0px)) max(0.75rem, env(safe-area-inset-right, 0px)) max(0.75rem, env(safe-area-inset-bottom, 0px)) max(0.75rem, env(safe-area-inset-left, 0px))',
           }}
           onClick={() => setImportModalOpen(false)}
         >
           <div
+            className="hud-scroll"
             style={{
               width: '100%',
               maxWidth: '480px',
-              maxHeight: '90vh',
+              maxHeight: '90dvh',
               overflowY: 'auto',
               background: 'linear-gradient(145deg, rgba(15, 23, 42, 0.96), rgba(8, 13, 26, 0.98))',
               border: '1px solid rgba(56, 189, 248, 0.28)',
               borderRadius: '18px',
-              padding: '1.75rem',
+              padding: vp.isMobile ? '1.15rem' : '1.75rem',
               color: '#f8fafc',
               boxShadow: '0 24px 60px rgba(0, 0, 0, 0.65)',
               display: 'flex',
@@ -626,25 +735,33 @@ const LandingPage: React.FC<{ onNavigate: (path: string, spaceEntity?: SpaceEnti
             }}
             onClick={(e) => e.stopPropagation()}
           >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
               <div>
                 <div style={{ fontSize: '0.72rem', textTransform: 'uppercase', letterSpacing: '0.08em', color: '#38bdf8', fontWeight: 700 }}>
                   Creator Studio Import
                 </div>
-                <h2 style={{ margin: '0.15rem 0 0', fontSize: '1.3rem', fontWeight: 700 }}>
+                <h2 style={{ margin: '0.15rem 0 0', fontSize: vp.isMobile ? '1.12rem' : '1.3rem', fontWeight: 700 }}>
                   Import 3DGS / GLB Space
                 </h2>
               </div>
               <button
                 type="button"
                 aria-label="Close"
+                className="hud-ctrl-btn hud-touch-btn"
                 onClick={() => setImportModalOpen(false)}
                 style={{
-                  background: 'transparent',
-                  border: 'none',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  width: isTouchUi ? '44px' : '32px',
+                  height: isTouchUi ? '44px' : '32px',
+                  borderRadius: '10px',
+                  background: 'rgba(255, 255, 255, 0.05)',
+                  border: '1px solid rgba(255, 255, 255, 0.09)',
                   color: '#94a3b8',
                   fontSize: '1.35rem',
                   cursor: 'pointer',
+                  flexShrink: 0,
                 }}
               >
                 ×
@@ -710,7 +827,7 @@ export default function App() {
       {isAdminRoute ? (
         <Suspense
           fallback={
-            <div style={{ minHeight: '100vh', background: '#020617', color: '#94a3b8', padding: '3rem', textAlign: 'center' }}>
+            <div style={{ minHeight: '100dvh', background: '#020617', color: '#94a3b8', padding: '3rem', textAlign: 'center' }}>
               Đang tải giao diện Admin...
             </div>
           }

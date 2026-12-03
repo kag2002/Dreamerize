@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { UserRole } from '../../../shared/types/auth';
+import { useViewportProfile } from '../../hooks/useViewportProfile';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -14,6 +15,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   onClose,
 }) => {
   const { login, register } = useAuth();
+  const { isMobile, isCoarsePointer, keyboardInsetPx } = useViewportProfile();
+  const isTouch = isMobile || isCoarsePointer;
   const [mode, setMode] = useState<'login' | 'register'>(initialMode);
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
@@ -22,7 +25,31 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
+
+  const inputStyle: React.CSSProperties = {
+    width: '100%',
+    boxSizing: 'border-box',
+    padding: isTouch ? '0.7rem 0.85rem' : '0.65rem 0.85rem',
+    minHeight: isTouch ? '44px' : undefined,
+    borderRadius: '10px',
+    border: '1px solid rgba(148, 163, 184, 0.25)',
+    background: 'rgba(15, 23, 42, 0.8)',
+    color: '#f8fafc',
+    fontSize: isTouch ? '16px' : '0.95rem',
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -52,6 +79,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
   return (
     <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={mode === 'login' ? 'Sign In to Dreamerize' : 'Create Account'}
+      onPointerDown={(e) => e.stopPropagation()}
+      onTouchStart={(e) => e.stopPropagation()}
       style={{
         position: 'fixed',
         inset: 0,
@@ -61,7 +93,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         justifyContent: 'center',
         backgroundColor: 'rgba(4, 7, 17, 0.78)',
         backdropFilter: 'blur(12px)',
-        padding: '1rem',
+        paddingTop: 'max(0.75rem, env(safe-area-inset-top))',
+        paddingLeft: 'max(0.75rem, env(safe-area-inset-left))',
+        paddingRight: 'max(0.75rem, env(safe-area-inset-right))',
+        paddingBottom:
+          keyboardInsetPx > 0
+            ? `${keyboardInsetPx + 12}px`
+            : 'max(0.75rem, env(safe-area-inset-bottom))',
       }}
       onClick={onClose}
     >
@@ -69,17 +107,21 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         style={{
           width: '100%',
           maxWidth: '420px',
+          maxHeight: keyboardInsetPx > 0 ? `calc(100dvh - ${keyboardInsetPx + 24}px)` : '90dvh',
+          overflowY: 'auto',
+          WebkitOverflowScrolling: 'touch',
           background: 'linear-gradient(145deg, rgba(15, 23, 42, 0.96), rgba(8, 13, 26, 0.98))',
           border: '1px solid rgba(148, 163, 184, 0.2)',
           borderRadius: '18px',
-          padding: '2rem',
+          padding: isMobile ? '1.25rem' : '2rem',
           color: '#f8fafc',
           boxShadow: '0 24px 60px rgba(0, 0, 0, 0.65)',
+          boxSizing: 'border-box',
         }}
         onClick={(e) => e.stopPropagation()}
       >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
-          <h2 style={{ margin: 0, fontSize: '1.4rem', fontWeight: 600, letterSpacing: '-0.02em' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', marginBottom: isMobile ? '1rem' : '1.25rem' }}>
+          <h2 style={{ margin: 0, fontSize: isMobile ? '1.2rem' : '1.4rem', fontWeight: 600, letterSpacing: '-0.02em' }}>
             {mode === 'login' ? 'Sign In to Dreamerize' : 'Create Account'}
           </h2>
           <button
@@ -92,6 +134,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               color: '#94a3b8',
               fontSize: '1.35rem',
               cursor: 'pointer',
+              minWidth: isTouch ? '44px' : undefined,
+              minHeight: isTouch ? '44px' : undefined,
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              borderRadius: '10px',
+              flexShrink: 0,
             }}
           >
             ×
@@ -115,7 +164,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           </div>
         )}
 
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: isMobile ? '0.85rem' : '1rem' }}>
           <div>
             <label htmlFor="username" style={{ display: 'block', fontSize: '0.82rem', color: '#cbd5e1', marginBottom: '0.35rem' }}>
               Username
@@ -129,16 +178,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               placeholder="Enter username"
-              style={{
-                width: '100%',
-                boxSizing: 'border-box',
-                padding: '0.65rem 0.85rem',
-                borderRadius: '10px',
-                border: '1px solid rgba(148, 163, 184, 0.25)',
-                background: 'rgba(15, 23, 42, 0.8)',
-                color: '#f8fafc',
-                fontSize: '0.95rem',
-              }}
+              style={inputStyle}
             />
           </div>
 
@@ -156,16 +196,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@dreamerize.local"
-                style={{
-                  width: '100%',
-                  boxSizing: 'border-box',
-                  padding: '0.65rem 0.85rem',
-                  borderRadius: '10px',
-                  border: '1px solid rgba(148, 163, 184, 0.25)',
-                  background: 'rgba(15, 23, 42, 0.8)',
-                  color: '#f8fafc',
-                  fontSize: '0.95rem',
-                }}
+                style={inputStyle}
               />
             </div>
           )}
@@ -183,16 +214,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
-              style={{
-                width: '100%',
-                boxSizing: 'border-box',
-                padding: '0.65rem 0.85rem',
-                borderRadius: '10px',
-                border: '1px solid rgba(148, 163, 184, 0.25)',
-                background: 'rgba(15, 23, 42, 0.8)',
-                color: '#f8fafc',
-                fontSize: '0.95rem',
-              }}
+              style={inputStyle}
             />
           </div>
 
@@ -208,14 +230,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 value={role}
                 onChange={(e) => setRole(e.target.value as UserRole)}
                 style={{
-                  width: '100%',
-                  boxSizing: 'border-box',
-                  padding: '0.65rem 0.85rem',
-                  borderRadius: '10px',
-                  border: '1px solid rgba(148, 163, 184, 0.25)',
+                  ...inputStyle,
                   background: 'rgba(15, 23, 42, 0.9)',
-                  color: '#f8fafc',
-                  fontSize: '0.95rem',
                 }}
               >
                 <option value="visitor">Visitor (Explore & Relax)</option>
@@ -231,6 +247,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             style={{
               marginTop: '0.5rem',
               padding: '0.75rem 1rem',
+              minHeight: isTouch ? '44px' : undefined,
               borderRadius: '10px',
               border: 'none',
               background: 'linear-gradient(135deg, #fbbf24, #f59e0b)',
@@ -244,7 +261,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           </button>
         </form>
 
-        <div style={{ marginTop: '1.25rem', textAlign: 'center', fontSize: '0.85rem', color: '#94a3b8' }}>
+        <div style={{ marginTop: '1.1rem', textAlign: 'center', fontSize: '0.85rem', color: '#94a3b8' }}>
           {mode === 'login' ? (
             <>
               New to Dreamerize?{' '}
@@ -260,6 +277,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   color: '#fbbf24',
                   cursor: 'pointer',
                   fontWeight: 500,
+                  padding: isTouch ? '0.5rem 0.35rem' : undefined,
+                  minHeight: isTouch ? '44px' : undefined,
                 }}
               >
                 Create an account
@@ -280,6 +299,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   color: '#fbbf24',
                   cursor: 'pointer',
                   fontWeight: 500,
+                  padding: isTouch ? '0.5rem 0.35rem' : undefined,
+                  minHeight: isTouch ? '44px' : undefined,
                 }}
               >
                 Log in

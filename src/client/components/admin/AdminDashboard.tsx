@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import type { AdminOverviewPayload } from '../../../server/services/telemetryService';
 import type { SpaceEntity } from '../../../shared/types/space';
+import { useViewportProfile } from '../../hooks/useViewportProfile';
 
 interface AdminDashboardProps {
   onNavigate: (path: string) => void;
@@ -39,6 +40,8 @@ function scoreColor(score: number): string {
 
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate, onOpenLogin }) => {
   const { user, logout } = useAuth();
+  const { isMobile, isCoarsePointer } = useViewportProfile();
+  const isTouch = isMobile || isCoarsePointer;
   const [tab, setTab] = useState<AdminTab>('overview');
   const [range, setRange] = useState<TimeRange>('24h');
   const [autoRefresh, setAutoRefresh] = useState<boolean>(true);
@@ -148,13 +151,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate, onOp
       <div
         data-testid="admin-access-gate"
         style={{
-          minHeight: '100vh',
+          minHeight: '100dvh',
           background: 'radial-gradient(circle at 50% 0%, #0f172a 0%, #020617 75%)',
           color: '#f8fafc',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          padding: '2rem',
+          padding: isMobile ? '1rem' : '2rem',
           fontFamily: 'system-ui, -apple-system, sans-serif',
         }}
       >
@@ -162,7 +165,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate, onOp
           style={{
             maxWidth: '440px',
             width: '100%',
-            padding: '2rem',
+            padding: isMobile ? '1.35rem' : '2rem',
             borderRadius: '18px',
             background: 'rgba(15, 23, 42, 0.9)',
             border: '1px solid rgba(148, 163, 184, 0.2)',
@@ -175,12 +178,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate, onOp
             Vui lòng đăng nhập bằng tài khoản <strong>Creator / Admin</strong> để xem bảng giám sát
             tải hệ thống, lưu lượng truy cập và hiệu quả bản đồ / tính năng.
           </p>
-          <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'center' }}>
+          <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'center', flexWrap: 'wrap' }}>
             <button
               type="button"
               onClick={onOpenLogin}
               style={{
                 padding: '0.6rem 1.25rem',
+                minHeight: isTouch ? '44px' : undefined,
                 borderRadius: '10px',
                 border: 'none',
                 background: 'linear-gradient(135deg, #38bdf8, #818cf8)',
@@ -196,6 +200,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate, onOp
               onClick={() => onNavigate('/')}
               style={{
                 padding: '0.6rem 1.15rem',
+                minHeight: isTouch ? '44px' : undefined,
                 borderRadius: '10px',
                 border: '1px solid rgba(148, 163, 184, 0.3)',
                 background: 'transparent',
@@ -225,11 +230,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate, onOp
     <div
       data-testid="admin-dashboard"
       style={{
-        minHeight: '100vh',
+        minHeight: '100dvh',
         background: 'radial-gradient(circle at 20% 0%, #0f172a 0%, #020617 75%)',
         color: '#f8fafc',
         fontFamily: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-        paddingBottom: '3rem',
+        paddingTop: 'env(safe-area-inset-top)',
+        paddingBottom: 'max(3rem, env(safe-area-inset-bottom))',
+        overflowX: 'hidden',
       }}
     >
       {/* Top Header */}
@@ -237,21 +244,22 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate, onOp
         style={{
           maxWidth: '1240px',
           margin: '0 auto',
-          padding: '1.25rem 1.75rem',
+          padding: isMobile ? '0.9rem 0.9rem' : '1.25rem 1.75rem',
           display: 'flex',
           flexWrap: 'wrap',
           alignItems: 'center',
           justifyContent: 'space-between',
-          gap: '1rem',
+          gap: isMobile ? '0.75rem' : '1rem',
           borderBottom: '1px solid rgba(148, 163, 184, 0.14)',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: isMobile ? '0.6rem' : '0.85rem', flexWrap: 'wrap' }}>
           <button
             type="button"
             onClick={() => onNavigate('/')}
             style={{
               padding: '0.45rem 0.8rem',
+              minHeight: isTouch ? '44px' : undefined,
               borderRadius: '10px',
               border: '1px solid rgba(148, 163, 184, 0.25)',
               background: 'rgba(15, 23, 42, 0.7)',
@@ -263,7 +271,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate, onOp
             ← Trang chủ
           </button>
           <div>
-            <h1 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 700 }}>
+            <h1 style={{ margin: 0, fontSize: isMobile ? '1.05rem' : '1.25rem', fontWeight: 700 }}>
               📊 Dreamerize Admin & Observability
             </h1>
             <div style={{ fontSize: '0.75rem', color: '#94a3b8' }}>
@@ -287,18 +295,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate, onOp
           )}
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
           <select
             aria-label="Khoảng thời gian thống kê"
             value={range}
             onChange={(e) => setRange(e.target.value as TimeRange)}
             style={{
               padding: '0.42rem 0.65rem',
+              minHeight: isTouch ? '44px' : undefined,
               borderRadius: '8px',
               border: '1px solid rgba(148, 163, 184, 0.25)',
               background: '#0f172a',
               color: '#f8fafc',
-              fontSize: '0.8rem',
+              fontSize: isTouch ? '16px' : '0.8rem',
             }}
           >
             <option value="1h">1 giờ qua</option>
@@ -313,6 +322,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate, onOp
             onClick={() => setAutoRefresh((v) => !v)}
             style={{
               padding: '0.42rem 0.75rem',
+              minHeight: isTouch ? '44px' : undefined,
               borderRadius: '8px',
               border: autoRefresh
                 ? '1px solid rgba(52, 211, 153, 0.5)'
@@ -332,6 +342,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate, onOp
             onClick={() => fetchDashboard()}
             style={{
               padding: '0.42rem 0.75rem',
+              minHeight: isTouch ? '44px' : undefined,
               borderRadius: '8px',
               border: '1px solid rgba(56, 189, 248, 0.35)',
               background: 'rgba(56, 189, 248, 0.14)',
@@ -349,6 +360,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate, onOp
             onClick={() => logout()}
             style={{
               padding: '0.42rem 0.75rem',
+              minHeight: isTouch ? '44px' : undefined,
               borderRadius: '8px',
               border: '1px solid rgba(148, 163, 184, 0.22)',
               background: 'transparent',
@@ -362,9 +374,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate, onOp
         </div>
       </header>
 
-      <main style={{ maxWidth: '1240px', margin: '0 auto', padding: '1.5rem 1.75rem' }}>
+      <main style={{ maxWidth: '1240px', margin: '0 auto', padding: isMobile ? '1rem 0.9rem' : '1.5rem 1.75rem' }}>
         {/* Navigation Tabs */}
-        <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1.5rem', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1.25rem', flexWrap: 'wrap' }}>
           {(
             [
               { id: 'overview', label: '⚡ Tải & Lưu lượng' },
@@ -385,14 +397,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate, onOp
                 data-testid={`admin-tab-${item.id}`}
                 onClick={() => setTab(item.id)}
                 style={{
-                  padding: '0.55rem 1rem',
+                  padding: isMobile ? '0.55rem 0.85rem' : '0.55rem 1rem',
+                  minHeight: isTouch ? '44px' : undefined,
                   borderRadius: '10px',
                   border: active
                     ? '1px solid rgba(56, 189, 248, 0.65)'
                     : '1px solid rgba(148, 163, 184, 0.18)',
                   background: active ? 'rgba(56, 189, 248, 0.18)' : 'rgba(15, 23, 42, 0.65)',
                   color: active ? '#e0f2fe' : '#94a3b8',
-                  fontSize: '0.85rem',
+                  fontSize: isMobile ? '0.8rem' : '0.85rem',
                   fontWeight: 600,
                   cursor: 'pointer',
                 }}
@@ -510,6 +523,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate, onOp
                   display: 'flex',
                   justifyContent: 'space-between',
                   alignItems: 'center',
+                  flexWrap: 'wrap',
+                  gap: '0.5rem',
                   marginBottom: '0.85rem',
                 }}
               >
@@ -579,17 +594,25 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate, onOp
             {/* Top Endpoints Table */}
             <div
               style={{
-                padding: '1.25rem',
+                padding: isMobile ? '1rem' : '1.25rem',
                 borderRadius: '14px',
                 background: 'rgba(15, 23, 42, 0.78)',
                 border: '1px solid rgba(148, 163, 184, 0.16)',
                 overflowX: 'auto',
+                WebkitOverflowScrolling: 'touch',
               }}
             >
               <h3 style={{ margin: '0 0 0.85rem', fontSize: '1rem' }}>
                 Top Endpoints theo lưu lượng & độ trễ
               </h3>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.83rem' }}>
+              <table
+                style={{
+                  width: '100%',
+                  minWidth: isMobile ? '540px' : undefined,
+                  borderCollapse: 'collapse',
+                  fontSize: '0.83rem',
+                }}
+              >
                 <thead>
                   <tr style={{ textAlign: 'left', color: '#94a3b8', borderBottom: '1px solid rgba(148,163,184,0.18)' }}>
                     <th style={{ padding: '0.55rem' }}>Endpoint</th>
@@ -733,14 +756,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate, onOp
             <div
               style={{
                 display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))',
                 gap: '1.1rem',
               }}
             >
               {/* Conversion Funnel */}
               <div
                 style={{
-                  padding: '1.25rem',
+                  padding: isMobile ? '1rem' : '1.25rem',
                   borderRadius: '14px',
                   background: 'rgba(15, 23, 42, 0.78)',
                   border: '1px solid rgba(148, 163, 184, 0.16)',
@@ -759,6 +782,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate, onOp
                         style={{
                           display: 'flex',
                           justifyContent: 'space-between',
+                          flexWrap: 'wrap',
+                          gap: '0.25rem 0.5rem',
                           fontSize: '0.8rem',
                           marginBottom: '0.25rem',
                         }}
@@ -864,20 +889,20 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate, onOp
             <div
               style={{
                 display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))',
                 gap: '1.1rem',
               }}
             >
               {/* Devices & GPU Profile */}
               <div
                 style={{
-                  padding: '1.25rem',
+                  padding: isMobile ? '1rem' : '1.25rem',
                   borderRadius: '14px',
                   background: 'rgba(15, 23, 42, 0.78)',
                   border: '1px solid rgba(148, 163, 184, 0.16)',
                 }}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.8rem' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.4rem', marginBottom: '0.8rem' }}>
                   <h3 style={{ margin: 0, fontSize: '1rem' }}>💻 Thiết bị, GPU & Chất lượng WebGL</h3>
                   <span style={{ fontSize: '0.76rem', color: '#38bdf8', fontWeight: 600 }}>
                     WebGPU: {overview.devices.webgpuSupportPct}%
@@ -1028,7 +1053,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate, onOp
                 Độ mượt FPS (25%) · Tốc độ tải (15%) − Tỷ lệ thoát nhanh.
               </span>
             </div>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.84rem' }}>
+            <table
+              style={{
+                width: '100%',
+                minWidth: isMobile ? '780px' : undefined,
+                borderCollapse: 'collapse',
+                fontSize: '0.84rem',
+              }}
+            >
               <thead>
                 <tr style={{ textAlign: 'left', color: '#94a3b8', borderBottom: '1px solid rgba(148,163,184,0.18)' }}>
                   <th style={{ padding: '0.6rem' }}>Bản đồ</th>
@@ -1145,7 +1177,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate, onOp
                 trên mỗi phiên (40%).
               </span>
             </div>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.84rem' }}>
+            <table
+              style={{
+                width: '100%',
+                minWidth: isMobile ? '780px' : undefined,
+                borderCollapse: 'collapse',
+                fontSize: '0.84rem',
+              }}
+            >
               <thead>
                 <tr style={{ textAlign: 'left', color: '#94a3b8', borderBottom: '1px solid rgba(148,163,184,0.18)' }}>
                   <th style={{ padding: '0.6rem' }}>Tính năng</th>
@@ -1240,6 +1279,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate, onOp
                   onClick={handleResetAnalytics}
                   style={{
                     padding: '0.45rem 0.85rem',
+                    minHeight: isTouch ? '44px' : undefined,
                     borderRadius: '8px',
                     border: '1px solid rgba(244, 63, 94, 0.45)',
                     background: 'rgba(244, 63, 94, 0.12)',
@@ -1253,7 +1293,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate, onOp
                 </button>
               </div>
 
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.84rem' }}>
+              <table
+              style={{
+                width: '100%',
+                minWidth: isMobile ? '780px' : undefined,
+                borderCollapse: 'collapse',
+                fontSize: '0.84rem',
+              }}
+            >
                 <thead>
                   <tr style={{ textAlign: 'left', color: '#94a3b8', borderBottom: '1px solid rgba(148,163,184,0.18)' }}>
                     <th style={{ padding: '0.6rem' }}>Tên không gian</th>
@@ -1293,6 +1340,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate, onOp
                             onClick={() => onNavigate(`/space/${sp.slug}`)}
                             style={{
                               padding: '0.32rem 0.65rem',
+                              minHeight: isTouch ? '40px' : undefined,
                               borderRadius: '7px',
                               border: '1px solid rgba(56, 189, 248, 0.35)',
                               background: 'rgba(56, 189, 248, 0.12)',
@@ -1309,6 +1357,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate, onOp
                             onClick={() => handleTogglePublish(sp)}
                             style={{
                               padding: '0.32rem 0.65rem',
+                              minHeight: isTouch ? '40px' : undefined,
                               borderRadius: '7px',
                               border: '1px solid rgba(251, 191, 36, 0.35)',
                               background: 'rgba(251, 191, 36, 0.12)',
@@ -1326,6 +1375,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate, onOp
                               onClick={() => handleDeleteSpace(sp)}
                               style={{
                                 padding: '0.32rem 0.65rem',
+                                minHeight: isTouch ? '40px' : undefined,
                                 borderRadius: '7px',
                                 border: '1px solid rgba(244, 63, 94, 0.4)',
                                 background: 'rgba(244, 63, 94, 0.12)',

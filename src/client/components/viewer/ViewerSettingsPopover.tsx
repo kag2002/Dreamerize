@@ -6,14 +6,18 @@ import {
   Footprints,
   MousePointer,
   Play,
+  Repeat,
   RotateCcw,
   ShieldCheck,
   SlidersHorizontal,
   Sparkles,
   Video,
+  Volume2,
+  VolumeX,
   X,
 } from 'lucide-react';
 import type { Locale } from '../../../shared/types/multiplayer';
+import { useViewportProfile } from '../../hooks/useViewportProfile';
 import {
   getSliderProgressStyle,
   HUD_COLORS,
@@ -95,6 +99,13 @@ export interface ViewerSettingsPopoverProps {
   onClose: () => void;
   onReplayIntro?: () => void;
   onOpenRules?: () => void;
+  // Optional embedded audio controls for compact mobile portrait HUD
+  volume?: number;
+  isMuted?: boolean;
+  isLooping?: boolean;
+  onVolumeChange?: (val: number) => void;
+  onToggleMute?: () => void;
+  onToggleLoop?: () => void;
 }
 
 interface SliderRowProps {
@@ -188,107 +199,244 @@ export const ViewerSettingsPopover: React.FC<ViewerSettingsPopoverProps> = ({
   onClose,
   onReplayIntro,
   onOpenRules,
+  volume,
+  isMuted,
+  isLooping,
+  onVolumeChange,
+  onToggleMute,
+  onToggleLoop,
 }) => {
   useViewerHudStyles();
+  const vp = useViewportProfile();
 
   if (!open) return null;
 
   const isVi = locale === 'vi';
+  const isTouchUi = vp.isCoarsePointer || vp.isMobile;
+  const rowMinHeight = isTouchUi ? (vp.isMobileLandscape ? '38px' : '44px') : undefined;
+  const showMobileAudio =
+    vp.isMobilePortrait &&
+    !isInRoom &&
+    typeof volume === 'number' &&
+    typeof onVolumeChange === 'function';
 
   const updateField = <K extends keyof ViewerSettings>(key: K, value: ViewerSettings[K]) => {
     onChange({ ...settings, [key]: value });
   };
 
   return (
-    <div
-      data-testid="viewer-settings-popover"
-      className="hud-scroll"
-      onMouseDown={(e) => e.stopPropagation()}
-      onWheel={(e) => e.stopPropagation()}
-      style={{
-        ...HUD_GLASS_POPOVER_STYLE,
-        position: 'fixed',
-        right: '1.25rem',
-        bottom: isInRoom ? '5.4rem' : '4.9rem',
-        zIndex: 75,
-        width: '320px',
-        maxWidth: 'calc(100vw - 2rem)',
-        maxHeight: 'calc(100vh - 8rem)',
-        overflowY: 'auto',
-        borderRadius: '16px',
-        padding: '0.9rem 1rem',
-        pointerEvents: 'auto',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '0.75rem',
-      }}
-    >
-      {/* Header */}
+    <>
+      {vp.isMobilePortrait && (
+        <div
+          aria-hidden="true"
+          onClick={onClose}
+          onPointerDown={(e) => e.stopPropagation()}
+          onTouchStart={(e) => e.stopPropagation()}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 74,
+            background: 'rgba(4, 7, 14, 0.42)',
+            pointerEvents: 'auto',
+          }}
+        />
+      )}
       <div
+        data-testid="viewer-settings-popover"
+        className="hud-scroll hud-mobile-sheet"
+        onMouseDown={(e) => e.stopPropagation()}
+        onPointerDown={(e) => e.stopPropagation()}
+        onTouchStart={(e) => e.stopPropagation()}
+        onWheel={(e) => e.stopPropagation()}
         style={{
+          ...HUD_GLASS_POPOVER_STYLE,
+          position: 'fixed',
+          right: 'max(1.25rem, calc(var(--sar, 0px) + 12px))',
+          bottom: isInRoom
+            ? 'calc(var(--hud-gap-bottom, 12px) + 4.4rem)'
+            : 'calc(var(--hud-gap-bottom, 12px) + 3.9rem)',
+          zIndex: 75,
+          width: '320px',
+          maxWidth: 'calc(100vw - var(--sal, 0px) - var(--sar, 0px) - 2rem)',
+          maxHeight: vp.isMobileLandscape
+            ? 'calc(100dvh - var(--sat, 0px) - var(--sab, 0px) - 78px)'
+            : 'calc(100dvh - var(--sat, 0px) - var(--sab, 0px) - 7.5rem)',
+          overflowY: 'auto',
+          borderRadius: '16px',
+          padding: vp.isMobilePortrait ? '0.75rem 1rem 1rem' : '0.9rem 1rem',
+          pointerEvents: 'auto',
           display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          borderBottom: `1px solid ${HUD_COLORS.hairline}`,
-          paddingBottom: '0.55rem',
+          flexDirection: 'column',
+          gap: '0.75rem',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-          <SlidersHorizontal size={15} color={HUD_COLORS.textSecondary} />
-          <span style={{ fontSize: '0.84rem', fontWeight: 600, letterSpacing: '0.01em' }}>
-            {isVi ? 'Cài đặt điều khiển' : 'Control Settings'}
-          </span>
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-          <button
-            type="button"
-            data-testid="settings-reset-btn"
-            className="hud-ctrl-btn"
-            onClick={(e) => {
-              e.currentTarget.blur();
-              onReset();
-            }}
-            title={isVi ? 'Đặt lại mặc định' : 'Reset to defaults'}
+        {vp.isMobilePortrait && (
+          <div
+            aria-hidden="true"
             style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '0.25rem',
-              padding: '0.24rem 0.5rem',
-              borderRadius: '8px',
-              border: `1px solid ${HUD_COLORS.hairline}`,
-              background: HUD_COLORS.controlSubtle,
-              color: HUD_COLORS.textSecondary,
-              fontSize: '0.68rem',
-              fontWeight: 600,
-              cursor: 'pointer',
+              width: '36px',
+              height: '4px',
+              borderRadius: '999px',
+              background: 'rgba(255, 255, 255, 0.22)',
+              margin: '0 auto 2px',
+              flexShrink: 0,
+            }}
+          />
+        )}
+
+        {/* Header */}
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            borderBottom: `1px solid ${HUD_COLORS.hairline}`,
+            paddingBottom: '0.55rem',
+            gap: '0.5rem',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', minWidth: 0 }}>
+            <SlidersHorizontal size={15} color={HUD_COLORS.textSecondary} style={{ flexShrink: 0 }} />
+            <span style={{ fontSize: '0.84rem', fontWeight: 600, letterSpacing: '0.01em' }}>
+              {isVi ? 'Cài đặt điều khiển' : 'Control Settings'}
+            </span>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexShrink: 0 }}>
+            <button
+              type="button"
+              data-testid="settings-reset-btn"
+              className="hud-ctrl-btn"
+              onClick={(e) => {
+                e.currentTarget.blur();
+                onReset();
+              }}
+              title={isVi ? 'Đặt lại mặc định' : 'Reset to defaults'}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.25rem',
+                padding: isTouchUi ? '0.4rem 0.65rem' : '0.24rem 0.5rem',
+                minHeight: isTouchUi ? (vp.isMobileLandscape ? '36px' : '40px') : undefined,
+                borderRadius: '8px',
+                border: `1px solid ${HUD_COLORS.hairline}`,
+                background: HUD_COLORS.controlSubtle,
+                color: HUD_COLORS.textSecondary,
+                fontSize: '0.72rem',
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
+              <RotateCcw size={12} />
+              <span>{isVi ? 'Mặc định' : 'Reset'}</span>
+            </button>
+            <button
+              type="button"
+              data-testid="settings-close-btn"
+              className="hud-ctrl-btn hud-touch-btn"
+              onClick={onClose}
+              aria-label={isVi ? 'Đóng cài đặt' : 'Close settings'}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                width: isTouchUi ? (vp.isMobileLandscape ? '38px' : '44px') : '26px',
+                height: isTouchUi ? (vp.isMobileLandscape ? '38px' : '44px') : '26px',
+                borderRadius: '8px',
+                border: `1px solid ${HUD_COLORS.hairline}`,
+                background: HUD_COLORS.controlSubtle,
+                color: HUD_COLORS.textSecondary,
+                cursor: 'pointer',
+              }}
+            >
+              <X size={isTouchUi ? 16 : 14} />
+            </button>
+          </div>
+        </div>
+
+        {/* Mobile Portrait Audio Controls (when compact bottom dock hides the volume slider & loop button) */}
+        {showMobileAudio && (
+          <div
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '0.55rem',
+              paddingBottom: '0.65rem',
+              borderBottom: `1px solid ${HUD_COLORS.hairline}`,
             }}
           >
-            <RotateCcw size={12} />
-            <span>{isVi ? 'Mặc định' : 'Reset'}</span>
-          </button>
-          <button
-            type="button"
-            data-testid="settings-close-btn"
-            className="hud-ctrl-btn"
-            onClick={onClose}
-            aria-label={isVi ? 'Đóng cài đặt' : 'Close settings'}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              width: '26px',
-              height: '26px',
-              borderRadius: '8px',
-              border: `1px solid ${HUD_COLORS.hairline}`,
-              background: HUD_COLORS.controlSubtle,
-              color: HUD_COLORS.textSecondary,
-              cursor: 'pointer',
-            }}
-          >
-            <X size={14} />
-          </button>
-        </div>
-      </div>
+            <SliderRow
+              id="volume-slider"
+              testId="volume-slider"
+              icon={isMuted ? <VolumeX size={14} /> : <Volume2 size={14} />}
+              label={isVi ? 'Âm lượng nền' : 'Ambient Volume'}
+              valueLabel={`${Math.round(volume * 100)}%`}
+              min={0}
+              max={1}
+              step={0.01}
+              value={volume}
+              onChange={onVolumeChange}
+            />
+            <div style={{ display: 'flex', gap: '0.45rem' }}>
+              {onToggleMute && (
+                <button
+                  type="button"
+                  className="hud-ctrl-btn"
+                  onClick={onToggleMute}
+                  style={{
+                    flex: 1,
+                    minHeight: rowMinHeight,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '6px',
+                    padding: '0.45rem 0.65rem',
+                    borderRadius: '10px',
+                    border: isMuted
+                      ? '1px solid rgba(239, 68, 68, 0.35)'
+                      : `1px solid ${HUD_COLORS.hairline}`,
+                    background: isMuted ? HUD_COLORS.dangerTint : HUD_COLORS.controlSubtle,
+                    color: isMuted ? HUD_COLORS.dangerText : HUD_COLORS.textPrimary,
+                    fontSize: '0.76rem',
+                    fontWeight: 500,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {isMuted ? <VolumeX size={14} /> : <Volume2 size={14} />}
+                  <span>{isMuted ? (isVi ? 'Đang tắt tiếng' : 'Muted') : isVi ? 'Âm thanh: BẬT' : 'Audio: ON'}</span>
+                </button>
+              )}
+              {onToggleLoop && (
+                <button
+                  type="button"
+                  data-testid="loop-btn"
+                  className="hud-ctrl-btn"
+                  onClick={onToggleLoop}
+                  style={{
+                    flex: 1,
+                    minHeight: rowMinHeight,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '6px',
+                    padding: '0.45rem 0.65rem',
+                    borderRadius: '10px',
+                    border: isLooping
+                      ? `1px solid ${HUD_COLORS.controlActiveBorder}`
+                      : `1px solid ${HUD_COLORS.hairline}`,
+                    background: isLooping ? HUD_COLORS.controlActive : HUD_COLORS.controlSubtle,
+                    color: isLooping ? HUD_COLORS.textPrimary : HUD_COLORS.textSecondary,
+                    fontSize: '0.76rem',
+                    fontWeight: 500,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <Repeat size={14} />
+                  <span>{isLooping ? (isVi ? 'Lặp: BẬT' : 'Loop: ON') : isVi ? 'Lặp: TẮT' : 'Loop: OFF'}</span>
+                </button>
+              )}
+            </div>
+          </div>
+        )}
 
       {/* Camera & Movement Sliders */}
       <SliderRow
@@ -381,6 +529,7 @@ export const ViewerSettingsPopover: React.FC<ViewerSettingsPopoverProps> = ({
             alignItems: 'center',
             justifyContent: 'space-between',
             width: '100%',
+            minHeight: rowMinHeight,
             padding: '0.48rem 0.65rem',
             borderRadius: '10px',
             border: isPetAutoWander
@@ -451,6 +600,7 @@ export const ViewerSettingsPopover: React.FC<ViewerSettingsPopoverProps> = ({
             alignItems: 'center',
             justifyContent: 'space-between',
             width: '100%',
+            minHeight: rowMinHeight,
             padding: '0.48rem 0.65rem',
             borderRadius: '10px',
             border: settings.invertY
@@ -523,6 +673,7 @@ export const ViewerSettingsPopover: React.FC<ViewerSettingsPopoverProps> = ({
                 alignItems: 'center',
                 gap: '8px',
                 width: '100%',
+                minHeight: rowMinHeight,
                 padding: '0.46rem 0.65rem',
                 borderRadius: '10px',
                 border: `1px solid ${HUD_COLORS.hairline}`,
@@ -552,6 +703,7 @@ export const ViewerSettingsPopover: React.FC<ViewerSettingsPopoverProps> = ({
                 alignItems: 'center',
                 gap: '8px',
                 width: '100%',
+                minHeight: rowMinHeight,
                 padding: '0.46rem 0.65rem',
                 borderRadius: '10px',
                 border: `1px solid ${HUD_COLORS.hairline}`,
@@ -568,6 +720,7 @@ export const ViewerSettingsPopover: React.FC<ViewerSettingsPopoverProps> = ({
           )}
         </div>
       )}
-    </div>
+      </div>
+    </>
   );
 };

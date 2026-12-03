@@ -13,7 +13,9 @@ import {
   LayoutGrid,
   Lock,
   LogOut,
+  MessageCircle,
   MicOff,
+  MoreHorizontal,
   Rocket,
   Send,
   Settings,
@@ -67,6 +69,7 @@ import { PinnedSlotIcon, resolvePinnedSlotMeta } from './discovery/PinnedSlotBar
 import { QuickActionTray } from './discovery/QuickActionTray';
 import { QuickRadialWheel } from './discovery/QuickRadialWheel';
 import { DockPopoverTab, QuickDockPopovers } from './QuickDockPopovers';
+import { useViewportProfile } from '../../hooks/useViewportProfile';
 
 export interface RoomOverlayHUDProps {
   snapshot: RoomStateSnapshot;
@@ -342,9 +345,14 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
 }) => {
   const t = ROOM_DICTIONARY[locale];
   const isVi = locale === 'vi';
+  const { width, isMobile, isMobilePortrait, isMobileLandscape, isCoarsePointer, keyboardInsetPx } =
+    useViewportProfile();
+  const isTouch = isMobile || isCoarsePointer;
   const [copiedCode, setCopiedCode] = useState<boolean>(false);
   const [chatText, setChatText] = useState<string>('');
   const [chatFocused, setChatFocused] = useState<boolean>(false);
+  const [mobileChatOpen, setMobileChatOpen] = useState<boolean>(false);
+  const [mobileUtilityOpen, setMobileUtilityOpen] = useState<boolean>(false);
   const [activeDockTab, setActiveDockTab] = useState<DockPopoverTab>(null);
   const [toast, setToast] = useState<ActiveToast | null>(null);
   const [discoveryOpen, setDiscoveryOpen] = useState<boolean>(false);
@@ -366,6 +374,8 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
   const lastSeenEventTsRef = useRef<number>(0);
   const radialIndexRef = useRef<number | null>(null);
   const radialSlotsRef = useRef(discoveryPrefs.pinnedWheel);
+  const reactionsHoldTimerRef = useRef<number | null>(null);
+  const reactionsLongPressedRef = useRef<boolean>(false);
   const dockSlotRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const dockDragRef = useRef<{ idx: number; startX: number; startY: number; moved: boolean } | null>(
     null
@@ -378,6 +388,7 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
     setMountsPopoverOpen(false);
     setReactionsOpen(false);
     setToolsMenuOpen(false);
+    setMobileUtilityOpen(false);
   }, []);
 
   const updatePrefs = useCallback((updater: (prev: DiscoveryPrefs) => DiscoveryPrefs) => {
@@ -414,7 +425,14 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
 
   // Dismiss lightweight HUD popovers when clicking outside into the 3D scene
   useEffect(() => {
-    if (!controlsHelpOpen && !mountsPopoverOpen && !reactionsOpen && !toolsMenuOpen) return;
+    if (
+      !controlsHelpOpen &&
+      !mountsPopoverOpen &&
+      !reactionsOpen &&
+      !toolsMenuOpen &&
+      !mobileUtilityOpen
+    )
+      return;
     const handleOutsidePointerDown = (e: PointerEvent) => {
       const target = e.target as HTMLElement | null;
       if (target?.closest('[data-hud-chrome="true"]')) return;
@@ -422,15 +440,23 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
     };
     window.addEventListener('pointerdown', handleOutsidePointerDown);
     return () => window.removeEventListener('pointerdown', handleOutsidePointerDown);
-  }, [controlsHelpOpen, mountsPopoverOpen, reactionsOpen, toolsMenuOpen, closeTransientMenus]);
+  }, [
+    controlsHelpOpen,
+    mountsPopoverOpen,
+    reactionsOpen,
+    toolsMenuOpen,
+    mobileUtilityOpen,
+    closeTransientMenus,
+  ]);
 
   // Mobile-app-style pointer drag-and-drop on the 6 quick slots inside the Reactions strip
   useEffect(() => {
+    const dragThreshold = isTouch ? 12 : 5;
     const handlePointerMove = (e: PointerEvent) => {
       const ds = dockDragRef.current;
       if (!ds) return;
       const dist = Math.hypot(e.clientX - ds.startX, e.clientY - ds.startY);
-      if (!ds.moved && dist > 5) {
+      if (!ds.moved && dist > dragThreshold) {
         ds.moved = true;
         setDockDragIdx(ds.idx);
         onUiHover?.();
@@ -481,7 +507,7 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
       window.removeEventListener('pointerup', handlePointerUp);
       window.removeEventListener('pointercancel', handlePointerUp);
     };
-  }, [handleReorderPinned, onReturnFocus, onUiHover, triggerPinnedSlot]);
+  }, [handleReorderPinned, isTouch, onReturnFocus, onUiHover, triggerPinnedSlot]);
 
   // Global Tab (Discovery Catalog), Hold-Q (Quick Radial Wheel), G (Quick Tray), Enter (Chat), Escape
   useEffect(() => {
@@ -519,7 +545,9 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
         controlsHelpOpen ||
         mountsPopoverOpen ||
         reactionsOpen ||
-        toolsMenuOpen;
+        toolsMenuOpen ||
+        mobileUtilityOpen ||
+        mobileChatOpen;
 
       if (e.key === 'Escape' && !discoveryOpen && anyMenuOpen) {
         e.preventDefault();
@@ -527,6 +555,7 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
         setRadialSelectedIndex(null);
         setQuickTrayOpen(false);
         setActiveDockTab(null);
+        setMobileChatOpen(false);
         closeTransientMenus();
         onReturnFocus();
         return;
@@ -603,6 +632,8 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
     mountsPopoverOpen,
     reactionsOpen,
     toolsMenuOpen,
+    mobileUtilityOpen,
+    mobileChatOpen,
     closeTransientMenus,
     onReturnFocus,
     triggerPinnedSlot,
@@ -687,6 +718,7 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
     }
     chatInputRef.current?.blur();
     (document.activeElement as HTMLElement | null)?.blur();
+    setMobileChatOpen(false);
     onTypingChange(false);
     onReturnFocus();
   };
@@ -696,6 +728,13 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
     setDiscoveryOpen(false);
     closeTransientMenus();
     setActiveDockTab((prev) => (prev === tab ? null : tab));
+  };
+
+  const clearReactionsHold = () => {
+    if (reactionsHoldTimerRef.current !== null) {
+      window.clearTimeout(reactionsHoldTimerRef.current);
+      reactionsHoldTimerRef.current = null;
+    }
   };
 
   const currentLocomotion: LocomotionMode = localPlayer?.locomotion ?? 'walk';
@@ -727,19 +766,29 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
       <div
         data-testid="room-top-right-hud"
         data-hud-chrome="true"
+        onPointerDown={(e) => e.stopPropagation()}
+        onTouchStart={(e) => e.stopPropagation()}
         style={{
           position: 'fixed',
-          top: '14px',
-          right: '16px',
+          top: isMobile ? 'max(10px, env(safe-area-inset-top))' : '14px',
+          right: isMobile ? 'max(10px, env(safe-area-inset-right))' : '16px',
           zIndex: 50,
           pointerEvents: 'auto',
-          maxWidth: 'calc(100vw - 32px)',
-          height: '38px',
+          maxWidth: isMobilePortrait
+            ? 'calc(100vw - 80px)'
+            : isMobile
+              ? 'calc(100vw - 20px)'
+              : 'calc(100vw - 32px)',
+          height: isMobile ? '44px' : '38px',
           borderRadius: '999px',
-          padding: '0 6px 0 10px',
+          padding: isMobilePortrait
+            ? '0 4px 0 6px'
+            : isMobile
+              ? '0 5px 0 8px'
+              : '0 6px 0 10px',
           display: 'flex',
           alignItems: 'center',
-          gap: '8px',
+          gap: isMobilePortrait && width < 420 ? '4px' : isMobile ? '6px' : '8px',
           ...GLASS_BAR_STYLE,
         }}
       >
@@ -756,8 +805,8 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
             onReturnFocus();
           }}
           style={{
-            height: '26px',
-            padding: '0 8px',
+            height: isTouch ? '34px' : '26px',
+            padding: isMobilePortrait && width < 420 ? '0 6px' : '0 8px',
             borderRadius: '999px',
             border: '1px solid rgba(255, 255, 255, 0.08)',
             background: copiedCode ? 'rgba(52, 211, 153, 0.14)' : 'rgba(255, 255, 255, 0.05)',
@@ -769,8 +818,9 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
             cursor: 'pointer',
             display: 'inline-flex',
             alignItems: 'center',
-            gap: '6px',
-            flexShrink: 0,
+            gap: isMobilePortrait && width < 420 ? '4px' : '6px',
+            minWidth: 0,
+            flexShrink: isMobilePortrait ? 1 : 0,
           }}
         >
           <span
@@ -781,28 +831,39 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
               borderRadius: '999px',
               background: '#34d399',
               boxShadow: '0 0 8px rgba(52, 211, 153, 0.55)',
+              flexShrink: 0,
             }}
           />
-          <span>#{snapshot.roomCode}</span>
+          <span
+            style={{
+              minWidth: 0,
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            #{snapshot.roomCode}
+          </span>
           {copiedCode ? (
-            <Check size={12} color="#34d399" />
+            <Check size={12} color="#34d399" style={{ flexShrink: 0 }} />
           ) : (
-            <Copy size={12} color="#9ca3af" />
+            <Copy size={12} color="#9ca3af" style={{ flexShrink: 0 }} />
           )}
         </button>
 
         <HairlineDivider height={16} />
 
-        {/* Online count + Vibe pill */}
+        {/* Online count + Vibe pill (Vibe pill folds into overflow menu on narrow portrait) */}
         <div
           style={{
             display: 'inline-flex',
             alignItems: 'center',
-            gap: '8px',
+            gap: isMobile ? '6px' : '8px',
             fontSize: '0.73rem',
             color: '#9ca3af',
             fontVariantNumeric: 'tabular-nums',
             whiteSpace: 'nowrap',
+            flexShrink: 0,
           }}
         >
           <span
@@ -813,26 +874,28 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
             <span style={{ color: '#f3f4f6', fontWeight: 600 }}>{snapshot.players.length}</span>
           </span>
 
-          <span
-            style={{
-              height: '22px',
-              padding: '0 7px',
-              borderRadius: '999px',
-              background: 'rgba(255, 255, 255, 0.05)',
-              border: '1px solid rgba(255, 255, 255, 0.07)',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '4px',
-              fontSize: '0.71rem',
-              color: '#9ca3af',
-            }}
-          >
-            <Sparkles size={11} color="#9ca3af" />
-            <span>{t.hud.vibeLabel}</span>
-            <span style={{ color: '#f3f4f6', fontWeight: 600 }}>
-              {snapshot.vibeMetrics.vibeScore}
+          {!isMobilePortrait && (
+            <span
+              style={{
+                height: '22px',
+                padding: '0 7px',
+                borderRadius: '999px',
+                background: 'rgba(255, 255, 255, 0.05)',
+                border: '1px solid rgba(255, 255, 255, 0.07)',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px',
+                fontSize: '0.71rem',
+                color: '#9ca3af',
+              }}
+            >
+              <Sparkles size={11} color="#9ca3af" />
+              {!isMobileLandscape && <span>{t.hud.vibeLabel}</span>}
+              <span style={{ color: '#f3f4f6', fontWeight: 600 }}>
+                {snapshot.vibeMetrics.vibeScore}
+              </span>
             </span>
-          </span>
+          )}
 
           {snapshot.silentMode && (
             <span
@@ -848,25 +911,96 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
           )}
         </div>
 
+        {/* Wall clock & session timer (desktop / wider tablet only) */}
+        {!isMobile && width >= 760 && (
+          <>
+            <HairlineDivider height={16} />
+            <div
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '5px',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              <HudWallClock />
+              <span style={{ color: '#6b7280', fontSize: '0.7rem' }}>/</span>
+              <HudSessionTimer roomCode={snapshot.roomCode} />
+            </div>
+          </>
+        )}
+
         <HairlineDivider height={16} />
 
-        {/* Wall clock & session timer */}
-        <div
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '5px',
-            whiteSpace: 'nowrap',
-          }}
-        >
-          <HudWallClock />
-          <span style={{ color: '#6b7280', fontSize: '0.7rem' }}>/</span>
-          <HudSessionTimer roomCode={snapshot.roomCode} />
-        </div>
+        {/* Utility Icon Cluster */}
+        {isMobilePortrait ? (
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', flexShrink: 0 }}>
+            <button
+              type="button"
+              data-testid="room-mobile-utility-btn"
+              className="spirit-hud-btn"
+              aria-label={isVi ? 'Tiện ích phòng' : 'Room utilities'}
+              title={isVi ? 'Tiện ích phòng' : 'Room utilities'}
+              onKeyDown={preventSpaceClick}
+              onClick={(e) => {
+                e.currentTarget.blur();
+                setControlsHelpOpen(false);
+                setMountsPopoverOpen(false);
+                setReactionsOpen(false);
+                setToolsMenuOpen(false);
+                setMobileUtilityOpen((prev) => !prev);
+                onReturnFocus();
+              }}
+              style={{
+                width: '36px',
+                height: '36px',
+                borderRadius: '999px',
+                border: mobileUtilityOpen
+                  ? '1px solid rgba(255, 255, 255, 0.22)'
+                  : '1px solid rgba(255, 255, 255, 0.08)',
+                background: mobileUtilityOpen ? 'rgba(255, 255, 255, 0.14)' : 'rgba(255, 255, 255, 0.05)',
+                color: '#f3f4f6',
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                padding: 0,
+              }}
+            >
+              <MoreHorizontal size={16} />
+            </button>
 
-        <HairlineDivider height={16} />
-
-        {/* Utility Icon Cluster: Audio Mute, Settings, Language, Controls (?), Leave */}
+            <button
+              type="button"
+              data-testid="dock-leave-btn"
+              className="spirit-hud-leave"
+              title={t.hud.leaveRoom}
+              aria-label={t.hud.leaveRoom}
+              onKeyDown={preventSpaceClick}
+              onClick={(e) => {
+                e.currentTarget.blur();
+                onLeaveRoom();
+                onReturnFocus();
+              }}
+              style={{
+                width: '36px',
+                height: '36px',
+                padding: 0,
+                borderRadius: '999px',
+                border: '1px solid rgba(255, 255, 255, 0.08)',
+                background: 'rgba(255, 255, 255, 0.05)',
+                color: '#d1d5db',
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0,
+              }}
+            >
+              <LogOut size={15} />
+            </button>
+          </div>
+        ) : (
         <div style={{ display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
           {onToggleAudioMute && (
             <button
@@ -881,8 +1015,8 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
                 onReturnFocus();
               }}
               style={{
-                width: '28px',
-                height: '28px',
+                width: isTouch ? '36px' : '28px',
+                height: isTouch ? '36px' : '28px',
                 borderRadius: '999px',
                 border: '1px solid transparent',
                 background: audioMuted ? 'rgba(239, 68, 68, 0.14)' : 'transparent',
@@ -912,8 +1046,8 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
                 onToggleSettings();
               }}
               style={{
-                width: '28px',
-                height: '28px',
+                width: isTouch ? '36px' : '28px',
+                height: isTouch ? '36px' : '28px',
                 borderRadius: '999px',
                 border: settingsOpen
                   ? '1px solid rgba(255, 255, 255, 0.18)'
@@ -943,7 +1077,7 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
               onReturnFocus();
             }}
             style={{
-              height: '26px',
+              height: isTouch ? '34px' : '26px',
               padding: '0 7px',
               borderRadius: '999px',
               border: '1px solid rgba(255, 255, 255, 0.08)',
@@ -977,8 +1111,8 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
               onReturnFocus();
             }}
             style={{
-              width: '28px',
-              height: '28px',
+              width: isTouch ? '36px' : '28px',
+              height: isTouch ? '36px' : '28px',
               borderRadius: '999px',
               border: controlsHelpOpen
                 ? '1px solid rgba(255, 255, 255, 0.18)'
@@ -1008,8 +1142,8 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
               onReturnFocus();
             }}
             style={{
-              height: '28px',
-              padding: '0 9px',
+              height: isTouch ? '36px' : '28px',
+              padding: isMobileLandscape ? '0 8px' : '0 9px',
               borderRadius: '999px',
               border: '1px solid rgba(255, 255, 255, 0.08)',
               background: 'rgba(255, 255, 255, 0.05)',
@@ -1024,21 +1158,183 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
             }}
           >
             <LogOut size={14} />
-            <span>{t.hud.leaveRoom}</span>
+            {!isMobileLandscape && <span>{t.hud.leaveRoom}</span>}
           </button>
         </div>
+        )}
       </div>
+
+      {/* Mobile Portrait Top-Right Utility Overflow Popover */}
+      {isMobilePortrait && mobileUtilityOpen && (
+        <div
+          data-testid="room-mobile-utility-popover"
+          data-hud-chrome="true"
+          onPointerDown={(e) => e.stopPropagation()}
+          onTouchStart={(e) => e.stopPropagation()}
+          style={{
+            position: 'fixed',
+            top: 'calc(max(10px, env(safe-area-inset-top)) + 50px)',
+            right: 'max(10px, env(safe-area-inset-right))',
+            width: 'min(268px, calc(100vw - 20px))',
+            maxHeight: 'calc(100dvh - 120px)',
+            overflowY: 'auto',
+            zIndex: 56,
+            pointerEvents: 'auto',
+            borderRadius: '14px',
+            padding: '10px 12px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '8px',
+            animation: 'hudPopoverReveal 140ms ease-out',
+            ...GLASS_POPOVER_STYLE,
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '0.74rem', color: '#9ca3af' }}>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+              <Sparkles size={13} color="#38bdf8" />
+              <span>{t.hud.vibeLabel}: <strong style={{ color: '#f3f4f6' }}>{snapshot.vibeMetrics.vibeScore}</strong></span>
+            </span>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+              <HudWallClock />
+              <span>/</span>
+              <HudSessionTimer roomCode={snapshot.roomCode} />
+            </span>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
+            {onToggleAudioMute && (
+              <button
+                type="button"
+                className="spirit-hud-btn"
+                onClick={(e) => {
+                  e.currentTarget.blur();
+                  onToggleAudioMute();
+                  onReturnFocus();
+                }}
+                style={{
+                  minHeight: '44px',
+                  padding: '0 10px',
+                  borderRadius: '10px',
+                  border: '1px solid rgba(255, 255, 255, 0.1)',
+                  background: audioMuted ? 'rgba(239, 68, 68, 0.14)' : 'rgba(255, 255, 255, 0.05)',
+                  color: audioMuted ? '#fca5a5' : '#f3f4f6',
+                  fontSize: '0.73rem',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '6px',
+                }}
+              >
+                {audioMuted ? <VolumeX size={15} /> : <Volume2 size={15} />}
+                <span>{audioMuted ? (isVi ? 'Bật âm' : 'Unmute') : (isVi ? 'Tắt âm' : 'Mute')}</span>
+              </button>
+            )}
+
+            {onToggleSettings && (
+              <button
+                type="button"
+                data-testid="room-settings-btn"
+                className="spirit-hud-btn"
+                onClick={(e) => {
+                  e.currentTarget.blur();
+                  setMobileUtilityOpen(false);
+                  onToggleSettings();
+                }}
+                style={{
+                  minHeight: '44px',
+                  padding: '0 10px',
+                  borderRadius: '10px',
+                  border: '1px solid rgba(255, 255, 255, 0.1)',
+                  background: settingsOpen ? 'rgba(255, 255, 255, 0.14)' : 'rgba(255, 255, 255, 0.05)',
+                  color: '#f3f4f6',
+                  fontSize: '0.73rem',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '6px',
+                }}
+              >
+                <Settings size={15} />
+                <span>{isVi ? 'Cài đặt' : 'Settings'}</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              data-testid="hud-locale-toggle"
+              className="spirit-hud-btn"
+              onClick={(e) => {
+                e.currentTarget.blur();
+                onLocaleChange(locale === 'en' ? 'vi' : 'en');
+                onReturnFocus();
+              }}
+              style={{
+                minHeight: '44px',
+                padding: '0 10px',
+                borderRadius: '10px',
+                border: '1px solid rgba(255, 255, 255, 0.1)',
+                background: 'rgba(255, 255, 255, 0.05)',
+                color: '#f3f4f6',
+                fontSize: '0.73rem',
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
+              {locale === 'en' ? 'Lang: EN' : 'Ngôn ngữ: VI'}
+            </button>
+
+            <button
+              type="button"
+              data-testid="room-controls-help-btn"
+              className="spirit-hud-btn"
+              onClick={(e) => {
+                e.currentTarget.blur();
+                setMobileUtilityOpen(false);
+                setControlsHelpOpen(true);
+                onReturnFocus();
+              }}
+              style={{
+                minHeight: '44px',
+                padding: '0 10px',
+                borderRadius: '10px',
+                border: '1px solid rgba(255, 255, 255, 0.1)',
+                background: 'rgba(255, 255, 255, 0.05)',
+                color: '#f3f4f6',
+                fontSize: '0.73rem',
+                fontWeight: 600,
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '6px',
+              }}
+            >
+              <HelpCircle size={15} />
+              <span>{isVi ? 'Hướng dẫn' : 'Controls'}</span>
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Controls & Shortcuts Popover (folded from bottom strip into Top-Right ? button) */}
       {controlsHelpOpen && (
         <div
           data-testid="room-controls-popover"
           data-hud-chrome="true"
+          onPointerDown={(e) => e.stopPropagation()}
+          onTouchStart={(e) => e.stopPropagation()}
           style={{
             position: 'fixed',
-            top: '60px',
-            right: '16px',
-            width: 'min(300px, calc(100vw - 32px))',
+            top: isMobile ? 'calc(max(10px, env(safe-area-inset-top)) + 52px)' : '60px',
+            right: isMobile ? 'max(10px, env(safe-area-inset-right))' : '16px',
+            width: 'min(300px, calc(100vw - 24px))',
+            maxHeight: isMobile ? 'calc(100dvh - 120px)' : undefined,
+            overflowY: isMobile ? 'auto' : undefined,
+            WebkitOverflowScrolling: 'touch',
             zIndex: 56,
             pointerEvents: 'auto',
             borderRadius: '14px',
@@ -1070,7 +1366,7 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
               }}
             >
               <HelpCircle size={14} color="#9ca3af" />
-              <span>{isVi ? 'Phím tắt & Điều khiển' : 'Controls & Shortcuts'}</span>
+              <span>{isTouch ? (isVi ? 'Điều khiển cảm ứng' : 'Touch Controls') : (isVi ? 'Phím tắt & Điều khiển' : 'Controls & Shortcuts')}</span>
             </span>
             <button
               type="button"
@@ -1085,25 +1381,39 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
                 background: 'transparent',
                 color: '#9ca3af',
                 cursor: 'pointer',
+                width: isTouch ? '36px' : undefined,
+                height: isTouch ? '36px' : undefined,
                 padding: '2px',
                 display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
               }}
             >
-              <X size={14} />
+              <X size={15} />
             </button>
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '5px', fontSize: '0.72rem' }}>
-            {[
-              { k: 'WASD', v: isVi ? 'Di chuyển linh thú' : 'Move spirit' },
-              { k: 'Space', v: isVi ? 'Nhảy / Bay lên' : 'Jump / Fly up' },
-              { k: 'E', v: isVi ? 'Tuyệt chiêu nhân vật' : 'Signature skill' },
-              { k: 'Hold Q', v: isVi ? 'Vòng xoay hành động nhanh' : 'Quick action wheel' },
-              { k: 'G', v: isVi ? 'Bảng VFX & Tương tác' : 'Quick VFX & Actions tray' },
-              { k: 'Tab', v: isVi ? 'Kho Khám Phá Linh Thú' : 'Spirit Discovery Catalog' },
-              { k: 'Enter', v: isVi ? 'Mở ô chat nhanh' : 'Focus chat input' },
-              { k: 'Esc', v: isVi ? 'Đóng bảng / trả chuột' : 'Close menu / return focus' },
-            ].map((row) => (
+            {(isTouch
+              ? [
+                  { k: isVi ? 'Cần trái' : 'Left Stick', v: isVi ? 'Di chuyển linh thú' : 'Move spirit' },
+                  { k: isVi ? 'Vuốt phải' : 'Right Drag', v: isVi ? 'Xoay góc nhìn' : 'Look around' },
+                  { k: isVi ? 'Chụm 2 ngón' : 'Pinch', v: isVi ? 'Phóng to / Thu nhỏ' : 'Zoom camera' },
+                  { k: isVi ? 'Giữ 🙂' : 'Hold 🙂', v: isVi ? 'Vòng xoay nhanh' : 'Quick radial wheel' },
+                  { k: '⚡', v: isVi ? 'Tuyệt chiêu nhân vật' : 'Signature skill' },
+                  { k: '💬', v: isVi ? 'Nhắn tin trong phòng' : 'Room chat' },
+                ]
+              : [
+                  { k: 'WASD', v: isVi ? 'Di chuyển linh thú' : 'Move spirit' },
+                  { k: 'Space', v: isVi ? 'Nhảy / Bay lên' : 'Jump / Fly up' },
+                  { k: 'E', v: isVi ? 'Tuyệt chiêu nhân vật' : 'Signature skill' },
+                  { k: 'Hold Q', v: isVi ? 'Vòng xoay hành động nhanh' : 'Quick action wheel' },
+                  { k: 'G', v: isVi ? 'Bảng VFX & Tương tác' : 'Quick VFX & Actions tray' },
+                  { k: 'Tab', v: isVi ? 'Kho Khám Phá Linh Thú' : 'Spirit Discovery Catalog' },
+                  { k: 'Enter', v: isVi ? 'Mở ô chat nhanh' : 'Focus chat input' },
+                  { k: 'Esc', v: isVi ? 'Đóng bảng / trả chuột' : 'Close menu / return focus' },
+                ]
+            ).map((row) => (
               <div
                 key={row.k}
                 style={{
@@ -1152,15 +1462,17 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
       {showVotingPill && (
         <div
           data-testid="spatial-voting-pill"
+          onPointerDown={(e) => e.stopPropagation()}
+          onTouchStart={(e) => e.stopPropagation()}
           style={{
             position: 'fixed',
-            top: '62px',
+            top: isMobile ? 'calc(max(10px, env(safe-area-inset-top)) + 52px)' : '62px',
             left: '50%',
             transform: 'translateX(-50%)',
             zIndex: 48,
             pointerEvents: 'auto',
-            minWidth: '280px',
-            maxWidth: 'min(420px, 86vw)',
+            minWidth: isMobile ? 'min(260px, calc(100vw - 24px))' : '280px',
+            maxWidth: isMobile ? 'calc(100vw - 24px)' : 'min(420px, 86vw)',
             padding: '8px 14px',
             borderRadius: '14px',
             display: 'flex',
@@ -1201,7 +1513,8 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
                 onReturnFocus();
               }}
               style={{
-                padding: '2px 8px',
+                padding: isTouch ? '5px 10px' : '2px 8px',
+                minHeight: isTouch ? '32px' : undefined,
                 borderRadius: '999px',
                 border: '1px solid rgba(255, 255, 255, 0.12)',
                 background: 'rgba(255, 255, 255, 0.06)',
@@ -1261,20 +1574,29 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
           data-testid="room-event-toast"
           style={{
             position: 'fixed',
-            top: showVotingPill ? '132px' : '64px',
+            top: isMobile
+              ? showVotingPill
+                ? 'calc(max(10px, env(safe-area-inset-top)) + 126px)'
+                : 'calc(max(10px, env(safe-area-inset-top)) + 54px)'
+              : showVotingPill
+                ? '132px'
+                : '64px',
             left: '50%',
             transform: 'translateX(-50%)',
             zIndex: 52,
             pointerEvents: 'none',
             padding: '7px 14px',
-            borderRadius: '999px',
+            borderRadius: isMobile ? '16px' : '999px',
             fontSize: '0.78rem',
             fontWeight: 600,
             letterSpacing: '0.01em',
             animation: 'hudBannerSlideIn 200ms ease-out forwards',
-            whiteSpace: 'nowrap',
+            maxWidth: 'calc(100vw - 24px)',
+            whiteSpace: isMobile ? 'normal' : 'nowrap',
+            textAlign: 'center',
             display: 'flex',
             alignItems: 'center',
+            justifyContent: 'center',
             gap: '7px',
             ...GLASS_POPOVER_STYLE,
             border: '1px solid rgba(255, 255, 255, 0.14)',
@@ -1285,11 +1607,13 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
         </div>
       )}
 
-      {/* Mounts Quick Picker Popover (anchored above Zone 1) */}
+      {/* Mounts Quick Picker Popover (anchored above Zone 1, bottom-sheet on mobile) */}
       {mountsPopoverOpen && (
         <div
           data-testid="dock-mounts-popover"
           data-hud-chrome="true"
+          onPointerDown={(e) => e.stopPropagation()}
+          onTouchStart={(e) => e.stopPropagation()}
           onKeyDown={(e) => {
             e.stopPropagation();
             if (e.key === 'Escape') {
@@ -1300,10 +1624,31 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
           }}
           style={{
             position: 'fixed',
-            bottom: '76px',
-            left: 'max(16px, calc(50vw - 360px))',
-            width: 'min(320px, calc(100vw - 32px))',
-            maxHeight: 'min(52vh, 360px)',
+            ...(isMobilePortrait
+              ? {
+                  bottom: 'calc(max(10px, env(safe-area-inset-bottom)) + 64px)',
+                  left: 'max(8px, env(safe-area-inset-left))',
+                  right: 'max(8px, env(safe-area-inset-right))',
+                  width: 'auto',
+                  maxHeight: 'min(62dvh, calc(100dvh - 120px))',
+                }
+              : isMobileLandscape
+                ? {
+                    bottom: 'calc(max(8px, env(safe-area-inset-bottom)) + 56px)',
+                    left: 'max(10px, env(safe-area-inset-left))',
+                    right: 'max(10px, env(safe-area-inset-right))',
+                    width: 'auto',
+                    maxWidth: '460px',
+                    margin: '0 auto',
+                    maxHeight: 'calc(100dvh - 76px)',
+                  }
+                : {
+                    bottom: '76px',
+                    left: 'max(16px, calc(50vw - 360px))',
+                    width: 'min(320px, calc(100vw - 32px))',
+                    maxHeight: 'min(52dvh, 360px)',
+                  }),
+            boxSizing: 'border-box',
             zIndex: 55,
             pointerEvents: 'auto',
             borderRadius: '16px',
@@ -1350,11 +1695,15 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
                 background: 'transparent',
                 color: '#9ca3af',
                 cursor: 'pointer',
+                width: isTouch ? '36px' : undefined,
+                height: isTouch ? '36px' : undefined,
                 padding: '2px',
                 display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
               }}
             >
-              <X size={14} />
+              <X size={15} />
             </button>
           </div>
 
@@ -1364,6 +1713,7 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
               gridTemplateColumns: '1fr 1fr',
               gap: '5px',
               overflowY: 'auto',
+              WebkitOverflowScrolling: 'touch',
               paddingRight: '2px',
             }}
           >
@@ -1385,7 +1735,8 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
                     onReturnFocus();
                   }}
                   style={{
-                    padding: '7px 9px',
+                    padding: isTouch ? '9px 10px' : '7px 9px',
+                    minHeight: isTouch ? '42px' : undefined,
                     borderRadius: '10px',
                     border: active
                       ? '1px solid rgba(255, 255, 255, 0.22)'
@@ -1435,7 +1786,8 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
               onUiSelect?.();
             }}
             style={{
-              padding: '6px 10px',
+              padding: isTouch ? '9px 12px' : '6px 10px',
+              minHeight: isTouch ? '42px' : undefined,
               borderRadius: '9px',
               border: '1px solid rgba(255, 255, 255, 0.08)',
               background: 'rgba(255, 255, 255, 0.04)',
@@ -1457,11 +1809,13 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
         </div>
       )}
 
-      {/* Floating Quick-Reactions Strip (anchored above Zone 2 Smile button) */}
+      {/* Floating Quick-Reactions Strip (anchored above Zone 2 Smile button, bottom sheet on mobile) */}
       {reactionsOpen && (
         <div
           data-testid="dock-reactions-popover"
           data-hud-chrome="true"
+          onPointerDown={(e) => e.stopPropagation()}
+          onTouchStart={(e) => e.stopPropagation()}
           onKeyDown={(e) => {
             e.stopPropagation();
             if (e.key === 'Escape') {
@@ -1472,10 +1826,30 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
           }}
           style={{
             position: 'fixed',
-            bottom: '76px',
-            left: '50%',
-            transform: 'translateX(-50%)',
-            maxWidth: 'min(92vw, 420px)',
+            ...(isMobilePortrait
+              ? {
+                  bottom: 'calc(max(10px, env(safe-area-inset-bottom)) + 64px)',
+                  left: 'max(8px, env(safe-area-inset-left))',
+                  right: 'max(8px, env(safe-area-inset-right))',
+                  maxHeight: 'min(52dvh, calc(100dvh - 120px))',
+                  overflowY: 'auto',
+                }
+              : isMobileLandscape
+                ? {
+                    bottom: 'calc(max(8px, env(safe-area-inset-bottom)) + 56px)',
+                    left: '50%',
+                    transform: 'translateX(-50%)',
+                    maxWidth: 'min(94vw, 480px)',
+                    maxHeight: 'calc(100dvh - 76px)',
+                    overflowY: 'auto',
+                  }
+                : {
+                    bottom: '76px',
+                    left: '50%',
+                    transform: 'translateX(-50%)',
+                    maxWidth: 'min(92vw, 420px)',
+                  }),
+            boxSizing: 'border-box',
             zIndex: 55,
             pointerEvents: 'auto',
             borderRadius: '16px',
@@ -1508,9 +1882,36 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
               <Smile size={14} color="#9ca3af" />
               <span>{isVi ? 'Biểu cảm nhanh' : 'Quick Reactions'}</span>
             </span>
-            <span style={{ fontSize: '0.65rem', color: '#6b7280' }}>
-              {isVi ? 'Giữ Q: Vòng xoay' : 'Hold Q: Wheel'}
-            </span>
+            {isTouch ? (
+              <button
+                type="button"
+                data-testid="dock-open-radial-wheel-btn"
+                className="spirit-hud-btn"
+                onClick={(e) => {
+                  e.currentTarget.blur();
+                  setReactionsOpen(false);
+                  setRadialSelectedIndex(null);
+                  setRadialOpen(true);
+                }}
+                style={{
+                  padding: '4px 10px',
+                  minHeight: '32px',
+                  borderRadius: '999px',
+                  border: '1px solid rgba(56, 189, 248, 0.45)',
+                  background: 'rgba(56, 189, 248, 0.16)',
+                  color: '#bae6fd',
+                  fontSize: '0.68rem',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                {isVi ? 'Mở vòng xoay' : 'Radial Wheel'}
+              </button>
+            ) : (
+              <span style={{ fontSize: '0.65rem', color: '#6b7280' }}>
+                {isVi ? 'Giữ Q: Vòng xoay' : 'Hold Q: Wheel'}
+              </span>
+            )}
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '5px', flexWrap: 'wrap' }}>
@@ -1551,8 +1952,8 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
                     }
                   }}
                   style={{
-                    width: '38px',
-                    height: '38px',
+                    width: isTouch ? '44px' : '38px',
+                    height: isTouch ? '44px' : '38px',
                     padding: 0,
                     borderRadius: '10px',
                     border: isDragging
@@ -1575,7 +1976,7 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
               );
             })}
 
-            <HairlineDivider height={24} />
+            {!isMobilePortrait && <HairlineDivider height={24} />}
 
             <button
               type="button"
@@ -1589,7 +1990,7 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
                 onReturnFocus();
               }}
               style={{
-                height: '38px',
+                height: isTouch ? '44px' : '38px',
                 padding: '0 10px',
                 borderRadius: '10px',
                 border: '1px solid rgba(255, 255, 255, 0.09)',
@@ -1624,7 +2025,7 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
                 onReturnFocus();
               }}
               style={{
-                height: '38px',
+                height: isTouch ? '44px' : '38px',
                 padding: '0 9px',
                 borderRadius: '10px',
                 border: '1px solid rgba(255, 255, 255, 0.09)',
@@ -1639,17 +2040,19 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
               }}
             >
               <Sparkles size={14} />
-              <span>[G]</span>
+              <span>{isTouch ? (isVi ? 'Kho VFX' : 'VFX Tray') : '[G]'}</span>
             </button>
           </div>
         </div>
       )}
 
-      {/* Tools / Studio Popover (anchored above Zone 3) */}
+      {/* Tools / Studio Popover (anchored above Zone 3, bottom-sheet on mobile) */}
       {toolsMenuOpen && (
         <div
           data-testid="dock-tools-popover"
           data-hud-chrome="true"
+          onPointerDown={(e) => e.stopPropagation()}
+          onTouchStart={(e) => e.stopPropagation()}
           onKeyDown={(e) => {
             e.stopPropagation();
             if (e.key === 'Escape') {
@@ -1660,9 +2063,29 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
           }}
           style={{
             position: 'fixed',
-            bottom: '76px',
-            right: 'max(16px, calc(50vw - 375px))',
-            width: 'min(312px, calc(100vw - 32px))',
+            ...(isMobilePortrait
+              ? {
+                  bottom: 'calc(max(10px, env(safe-area-inset-bottom)) + 64px)',
+                  left: 'max(8px, env(safe-area-inset-left))',
+                  right: 'max(8px, env(safe-area-inset-right))',
+                  width: 'auto',
+                  maxHeight: 'min(68dvh, calc(100dvh - 120px))',
+                }
+              : isMobileLandscape
+                ? {
+                    bottom: 'calc(max(8px, env(safe-area-inset-bottom)) + 56px)',
+                    right: 'max(10px, env(safe-area-inset-right))',
+                    width: 'min(340px, calc(100vw - 20px))',
+                    maxHeight: 'calc(100dvh - 76px)',
+                  }
+                : {
+                    bottom: '76px',
+                    right: 'max(16px, calc(50vw - 375px))',
+                    width: 'min(312px, calc(100vw - 32px))',
+                  }),
+            overflowY: isMobile ? 'auto' : undefined,
+            WebkitOverflowScrolling: 'touch',
+            boxSizing: 'border-box',
             zIndex: 55,
             pointerEvents: 'auto',
             borderRadius: '16px',
@@ -1709,13 +2132,110 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
                 background: 'transparent',
                 color: '#9ca3af',
                 cursor: 'pointer',
+                width: isTouch ? '36px' : undefined,
+                height: isTouch ? '36px' : undefined,
                 padding: '2px',
                 display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
               }}
             >
-              <X size={14} />
+              <X size={15} />
             </button>
           </div>
+
+          {/* Mobile Portrait Movement & Camera Shortcuts (folded from 3-zone dock) */}
+          {isMobilePortrait && (
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: '6px' }}>
+              <button
+                type="button"
+                data-testid="dock-camera-toggle"
+                className="spirit-hud-btn"
+                onClick={(e) => {
+                  e.currentTarget.blur();
+                  onToggleCameraView();
+                  onReturnFocus();
+                }}
+                style={{
+                  minHeight: '42px',
+                  padding: '0 6px',
+                  borderRadius: '10px',
+                  border: '1px solid rgba(255, 255, 255, 0.1)',
+                  background: 'rgba(255, 255, 255, 0.05)',
+                  color: '#f3f4f6',
+                  fontSize: '0.71rem',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '4px',
+                }}
+              >
+                <Eye size={13} />
+                <span>{cameraViewMode === 'third_person' ? '3rd' : '1st'}</span>
+              </button>
+
+              <button
+                type="button"
+                data-testid="dock-fly-toggle"
+                className="spirit-hud-btn"
+                onClick={(e) => {
+                  e.currentTarget.blur();
+                  onToggleFlight?.();
+                  onReturnFocus();
+                }}
+                style={{
+                  minHeight: '42px',
+                  padding: '0 6px',
+                  borderRadius: '10px',
+                  border: isFlying ? '1px solid rgba(56, 189, 248, 0.45)' : '1px solid rgba(255, 255, 255, 0.1)',
+                  background: isFlying ? 'rgba(56, 189, 248, 0.16)' : 'rgba(255, 255, 255, 0.05)',
+                  color: '#f3f4f6',
+                  fontSize: '0.71rem',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '4px',
+                }}
+              >
+                <Wind size={13} color={isFlying ? '#38bdf8' : '#9ca3af'} />
+                <span>{t.hud.flyBtn}</span>
+              </button>
+
+              <button
+                type="button"
+                data-testid="dock-mounts-btn"
+                className="spirit-hud-btn"
+                onClick={(e) => {
+                  e.currentTarget.blur();
+                  setToolsMenuOpen(false);
+                  setMountsPopoverOpen(true);
+                  onUiSelect?.();
+                }}
+                style={{
+                  minHeight: '42px',
+                  padding: '0 6px',
+                  borderRadius: '10px',
+                  border: currentLocomotion !== 'walk' ? '1px solid rgba(56, 189, 248, 0.45)' : '1px solid rgba(255, 255, 255, 0.1)',
+                  background: currentLocomotion !== 'walk' ? 'rgba(56, 189, 248, 0.16)' : 'rgba(255, 255, 255, 0.05)',
+                  color: '#f3f4f6',
+                  fontSize: '0.71rem',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '4px',
+                }}
+              >
+                <MountCategoryIcon category={currentMountSpec.category} size={13} />
+                <span>{t.hud.mountsBtn}</span>
+              </button>
+            </div>
+          )}
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
             <ToolMenuCard
@@ -1806,6 +2326,7 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
                   }}
                   style={{
                     width: '100%',
+                    minHeight: isTouch ? '44px' : undefined,
                     padding: '8px 10px',
                     borderRadius: '10px',
                     border: '1px solid rgba(255, 255, 255, 0.08)',
@@ -1848,6 +2369,7 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
                   }
                   style={{
                     width: '100%',
+                    minHeight: isTouch ? '44px' : undefined,
                     padding: '8px 10px',
                     borderRadius: '10px',
                     border: isPetAutoWander
@@ -1918,32 +2440,441 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
         onEnterFocusWindow={onEnterFocusWindow}
       />
 
-      {/* 2. Decluttered 3-Zone Centered Bottom Dock */}
+      {/* Mobile Portrait Keyboard-Pinned Chat Composer */}
+      {isMobilePortrait && (mobileChatOpen || chatFocused) && (
+        <form
+          data-testid="room-mobile-chat-bar"
+          data-hud-chrome="true"
+          onPointerDown={(e) => e.stopPropagation()}
+          onTouchStart={(e) => e.stopPropagation()}
+          onSubmit={handleSubmitChat}
+          style={{
+            position: 'fixed',
+            left: 'max(8px, env(safe-area-inset-left))',
+            right: 'max(8px, env(safe-area-inset-right))',
+            bottom:
+              keyboardInsetPx > 0
+                ? `${keyboardInsetPx + 8}px`
+                : 'calc(max(10px, env(safe-area-inset-bottom)) + 64px)',
+            zIndex: 60,
+            pointerEvents: 'auto',
+            borderRadius: '999px',
+            padding: '4px 6px 4px 14px',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '6px',
+            ...GLASS_POPOVER_STYLE,
+          }}
+        >
+          <input
+            ref={chatInputRef}
+            type="text"
+            data-testid="room-chat-input"
+            maxLength={140}
+            value={chatText}
+            placeholder={
+              snapshot.silentMode
+                ? t.hud.chatMutedHint
+                : isVi
+                  ? 'Nhắn gì đó...'
+                  : 'Say something...'
+            }
+            onFocus={() => {
+              setChatFocused(true);
+              onTypingChange(true);
+            }}
+            onBlur={() => {
+              setChatFocused(false);
+              onTypingChange(false);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') {
+                e.currentTarget.blur();
+                setChatFocused(false);
+                setMobileChatOpen(false);
+                onTypingChange(false);
+                onReturnFocus();
+              }
+            }}
+            onChange={(e) => setChatText(e.target.value)}
+            style={{
+              flex: 1,
+              minWidth: 0,
+              minHeight: '40px',
+              background: 'transparent',
+              border: 'none',
+              color: '#f3f4f6',
+              fontSize: '16px',
+              fontFamily: FONT_STACK,
+              outline: 'none',
+            }}
+          />
+          <button
+            type="submit"
+            aria-label={t.hud.send}
+            className="spirit-hud-btn"
+            onKeyDown={preventSpaceClick}
+            style={{
+              width: '40px',
+              height: '40px',
+              borderRadius: '999px',
+              border: 'none',
+              background: chatText.trim()
+                ? 'rgba(56, 189, 248, 0.28)'
+                : 'rgba(255, 255, 255, 0.08)',
+              color: chatText.trim() ? '#e0f2fe' : '#9ca3af',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              cursor: 'pointer',
+              padding: 0,
+              flexShrink: 0,
+            }}
+          >
+            <Send size={15} />
+          </button>
+          <button
+            type="button"
+            aria-label="Close chat"
+            className="spirit-hud-btn"
+            onClick={() => {
+              chatInputRef.current?.blur();
+              setChatFocused(false);
+              setMobileChatOpen(false);
+              onTypingChange(false);
+              onReturnFocus();
+            }}
+            style={{
+              width: '38px',
+              height: '38px',
+              borderRadius: '999px',
+              border: '1px solid rgba(255, 255, 255, 0.1)',
+              background: 'rgba(255, 255, 255, 0.05)',
+              color: '#9ca3af',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              cursor: 'pointer',
+              padding: 0,
+              flexShrink: 0,
+            }}
+          >
+            <X size={15} />
+          </button>
+        </form>
+      )}
+
+      {/* 2. Decluttered 3-Zone Centered Bottom Dock (single-screen compact bar on mobile portrait) */}
       <div
         data-testid="room-bottom-dock"
         data-hud-chrome="true"
+        onPointerDown={(e) => e.stopPropagation()}
+        onTouchStart={(e) => e.stopPropagation()}
         onKeyDown={(e) => e.stopPropagation()}
         style={{
           position: 'fixed',
-          bottom: '16px',
+          bottom:
+            keyboardInsetPx > 0 && !isMobilePortrait
+              ? `${keyboardInsetPx + 6}px`
+              : isMobile
+                ? 'max(10px, env(safe-area-inset-bottom))'
+                : '16px',
           left: '50%',
           transform: 'translateX(-50%)',
           zIndex: 50,
           pointerEvents: 'auto',
-          width: 'max-content',
-          maxWidth: 'min(92vw, 780px)',
-          minHeight: '46px',
+          width: isMobilePortrait ? 'min(344px, calc(100vw - 20px))' : 'max-content',
+          maxWidth: isMobile ? 'calc(100vw - 20px)' : 'min(92vw, 780px)',
+          minHeight: isMobile ? '50px' : '46px',
           borderRadius: '999px',
-          padding: '4px 6px',
+          padding: isMobilePortrait ? '4px 6px' : '4px 6px',
           display: 'flex',
           alignItems: 'center',
-          gap: '5px',
+          justifyContent: isMobilePortrait ? 'space-between' : undefined,
+          gap: isMobilePortrait ? '4px' : '5px',
           flexWrap: 'nowrap',
-          overflowX: 'auto',
+          overflowX: isMobilePortrait ? 'hidden' : 'auto',
           scrollbarWidth: 'none',
           ...GLASS_BAR_STYLE,
         }}
       >
+        {isMobilePortrait ? (
+          <>
+            <button
+              type="button"
+              data-testid="dock-avatar-btn"
+              className="spirit-hud-btn"
+              onKeyDown={preventSpaceClick}
+              onClick={(e) => {
+                e.currentTarget.blur();
+                closeTransientMenus();
+                onOpenLobby();
+                onReturnFocus();
+              }}
+              title={`${t.hud.switchSpirit}: ${avatarName}`}
+              aria-label={`${t.hud.switchSpirit}: ${avatarName}`}
+              style={{
+                height: '42px',
+                padding: '0 8px 0 5px',
+                borderRadius: '999px',
+                border: '1px solid rgba(255, 255, 255, 0.09)',
+                background: 'rgba(255, 255, 255, 0.05)',
+                color: '#f3f4f6',
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px',
+                flexShrink: 0,
+              }}
+            >
+              <img
+                src={avatarThumb}
+                alt={avatarName}
+                width={26}
+                height={26}
+                style={{
+                  width: '26px',
+                  height: '26px',
+                  borderRadius: '999px',
+                  background: 'rgba(255, 255, 255, 0.06)',
+                  imageRendering: 'pixelated',
+                  objectFit: 'contain',
+                }}
+              />
+              <ChevronDown size={12} color="#9ca3af" />
+            </button>
+
+            <button
+              type="button"
+              data-testid="dock-mobile-chat-btn"
+              className="spirit-hud-btn"
+              aria-label={isVi ? 'Mở chat' : 'Open chat'}
+              title={isVi ? 'Mở chat' : 'Open chat'}
+              onClick={() => {
+                closeTransientMenus();
+                setActiveDockTab(null);
+                setQuickTrayOpen(false);
+                setMobileChatOpen((prev) => {
+                  const next = !prev;
+                  if (next) {
+                    window.setTimeout(() => chatInputRef.current?.focus(), 20);
+                  }
+                  return next;
+                });
+              }}
+              style={{
+                width: '42px',
+                height: '42px',
+                padding: 0,
+                borderRadius: '999px',
+                border: mobileChatOpen || chatFocused
+                  ? '1px solid rgba(56, 189, 248, 0.45)'
+                  : '1px solid rgba(255, 255, 255, 0.08)',
+                background: mobileChatOpen || chatFocused
+                  ? 'rgba(56, 189, 248, 0.16)'
+                  : 'rgba(255, 255, 255, 0.05)',
+                color: '#f3f4f6',
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0,
+              }}
+            >
+              <MessageCircle size={17} />
+            </button>
+
+            <button
+              type="button"
+              data-testid="dock-reactions-btn"
+              className="spirit-hud-btn"
+              title={isVi ? 'Biểu cảm (Nhấn giữ: Vòng xoay)' : 'Reactions (Hold: Wheel)'}
+              aria-label={isVi ? 'Biểu cảm nhanh & VFX' : 'Quick Reactions & Emotes'}
+              onPointerDown={() => {
+                clearReactionsHold();
+                reactionsLongPressedRef.current = false;
+                reactionsHoldTimerRef.current = window.setTimeout(() => {
+                  reactionsLongPressedRef.current = true;
+                  closeTransientMenus();
+                  setActiveDockTab(null);
+                  setQuickTrayOpen(false);
+                  setRadialSelectedIndex(null);
+                  setRadialOpen(true);
+                }, 300);
+              }}
+              onPointerUp={clearReactionsHold}
+              onPointerCancel={clearReactionsHold}
+              onPointerLeave={clearReactionsHold}
+              onClick={(e) => {
+                e.currentTarget.blur();
+                clearReactionsHold();
+                if (reactionsLongPressedRef.current) {
+                  reactionsLongPressedRef.current = false;
+                  return;
+                }
+                setActiveDockTab(null);
+                setDiscoveryOpen(false);
+                setControlsHelpOpen(false);
+                setMountsPopoverOpen(false);
+                setToolsMenuOpen(false);
+                setMobileUtilityOpen(false);
+                setReactionsOpen((prev) => !prev);
+                onUiSelect?.();
+                onReturnFocus();
+              }}
+              style={{
+                width: '42px',
+                height: '42px',
+                padding: 0,
+                borderRadius: '999px',
+                border:
+                  reactionsOpen || quickTrayOpen || activeDockTab === 'emotes'
+                    ? '1px solid rgba(255, 255, 255, 0.22)'
+                    : '1px solid rgba(255, 255, 255, 0.08)',
+                background:
+                  reactionsOpen || quickTrayOpen || activeDockTab === 'emotes'
+                    ? 'rgba(255, 255, 255, 0.14)'
+                    : 'rgba(255, 255, 255, 0.05)',
+                color:
+                  reactionsOpen || quickTrayOpen || activeDockTab === 'emotes'
+                    ? '#f3f4f6'
+                    : '#d1d5db',
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0,
+              }}
+            >
+              <Smile size={17} />
+            </button>
+
+            <button
+              type="button"
+              data-testid="dock-skill-btn"
+              className="spirit-hud-btn"
+              aria-label={t.hud.actionKeyHint}
+              title={t.hud.actionKeyHint}
+              onClick={(e) => {
+                e.currentTarget.blur();
+                onTriggerAction();
+                onReturnFocus();
+              }}
+              style={{
+                width: '42px',
+                height: '42px',
+                padding: 0,
+                borderRadius: '999px',
+                border: '1px solid rgba(255, 255, 255, 0.14)',
+                background: 'rgba(251, 191, 36, 0.14)',
+                color: '#f3f4f6',
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0,
+              }}
+            >
+              <Zap size={17} color="#fbbf24" />
+            </button>
+
+            <button
+              type="button"
+              data-testid="dock-discovery-btn"
+              className="spirit-hud-btn"
+              title={t.hud.discoveryHint}
+              aria-label={t.hud.discoveryHint}
+              onClick={(e) => {
+                e.currentTarget.blur();
+                setActiveDockTab(null);
+                setQuickTrayOpen(false);
+                closeTransientMenus();
+                setDiscoveryInitialTab('character');
+                setDiscoveryOpen((prev) => !prev);
+                onUiSelect?.();
+              }}
+              style={{
+                width: '42px',
+                height: '42px',
+                padding: 0,
+                borderRadius: '999px',
+                border: discoveryOpen
+                  ? '1px solid rgba(255, 255, 255, 0.22)'
+                  : '1px solid rgba(255, 255, 255, 0.08)',
+                background: discoveryOpen
+                  ? 'rgba(255, 255, 255, 0.14)'
+                  : 'rgba(255, 255, 255, 0.05)',
+                color: discoveryOpen ? '#f3f4f6' : '#d1d5db',
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0,
+              }}
+            >
+              <Compass size={17} color={discoveryOpen ? '#38bdf8' : '#9ca3af'} />
+            </button>
+
+            <button
+              type="button"
+              data-testid="dock-tools-btn"
+              className="spirit-hud-btn"
+              title={isVi ? 'Công cụ Studio' : 'Studio Tools'}
+              aria-label={isVi ? 'Công cụ Studio' : 'Studio Tools'}
+              onClick={(e) => {
+                e.currentTarget.blur();
+                setDiscoveryOpen(false);
+                setQuickTrayOpen(false);
+                setControlsHelpOpen(false);
+                setMountsPopoverOpen(false);
+                setReactionsOpen(false);
+                setMobileUtilityOpen(false);
+                setToolsMenuOpen((prev) => !prev);
+                onUiSelect?.();
+                onReturnFocus();
+              }}
+              style={{
+                position: 'relative',
+                width: '42px',
+                height: '42px',
+                padding: 0,
+                borderRadius: '999px',
+                border:
+                  toolsMenuOpen || hasActiveStudioMode
+                    ? '1px solid rgba(255, 255, 255, 0.22)'
+                    : '1px solid rgba(255, 255, 255, 0.08)',
+                background:
+                  toolsMenuOpen || hasActiveStudioMode
+                    ? 'rgba(255, 255, 255, 0.14)'
+                    : 'rgba(255, 255, 255, 0.05)',
+                color: toolsMenuOpen || hasActiveStudioMode ? '#f3f4f6' : '#d1d5db',
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0,
+              }}
+            >
+              <LayoutGrid size={17} />
+              {hasActiveStudioMode && (
+                <span
+                  aria-hidden="true"
+                  style={{
+                    position: 'absolute',
+                    top: '6px',
+                    right: '6px',
+                    width: '6px',
+                    height: '6px',
+                    borderRadius: '999px',
+                    background: isPetAutoWander ? '#34d399' : '#38bdf8',
+                    boxShadow: `0 0 6px ${isPetAutoWander ? '#34d399' : '#38bdf8'}`,
+                  }}
+                />
+              )}
+            </button>
+          </>
+        ) : (
+          <>
         {/* Zone 1 - Presence & Move */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '3px', flexShrink: 0 }}>
           <button
@@ -1960,7 +2891,7 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
             title={`${t.hud.switchSpirit}: ${avatarName}`}
             aria-label={`${t.hud.switchSpirit}: ${avatarName}`}
             style={{
-              height: '34px',
+              height: isTouch ? '38px' : '34px',
               padding: '0 6px 0 4px',
               borderRadius: '999px',
               border: '1px solid rgba(255, 255, 255, 0.09)',
@@ -2008,7 +2939,7 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
               onReturnFocus();
             }}
             style={{
-              height: '34px',
+              height: isTouch ? '38px' : '34px',
               padding: '2px',
               borderRadius: '999px',
               border: '1px solid rgba(255, 255, 255, 0.09)',
@@ -2022,7 +2953,7 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
           >
             <span
               style={{
-                height: '28px',
+                height: isTouch ? '32px' : '28px',
                 padding: '0 7px',
                 borderRadius: '999px',
                 background:
@@ -2040,7 +2971,7 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
             </span>
             <span
               style={{
-                height: '28px',
+                height: isTouch ? '32px' : '28px',
                 padding: '0 7px',
                 borderRadius: '999px',
                 background:
@@ -2069,7 +3000,7 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
             }}
             title={isFlying ? t.hud.landingBtn : t.hud.flyBtn}
             style={{
-              height: '34px',
+              height: isTouch ? '38px' : '34px',
               padding: '0 8px',
               borderRadius: '999px',
               border: isFlying
@@ -2109,7 +3040,7 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
             }}
             title={`${t.hud.mountsBtn}: ${t.options.locomotion[currentLocomotion]}`}
             style={{
-              height: '34px',
+              height: isTouch ? '38px' : '34px',
               padding: '0 8px',
               borderRadius: '999px',
               border:
@@ -2144,7 +3075,7 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
           <form
             onSubmit={handleSubmitChat}
             style={{
-              height: '34px',
+              height: isTouch ? '38px' : '34px',
               display: 'flex',
               alignItems: 'center',
               gap: '3px',
@@ -2188,12 +3119,12 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
               }}
               onChange={(e) => setChatText(e.target.value)}
               style={{
-                width: chatFocused || chatText.length > 0 ? '156px' : '102px',
+                width: chatFocused || chatText.length > 0 ? '156px' : isMobileLandscape ? '92px' : '102px',
                 transition: 'width 180ms ease',
                 background: 'transparent',
                 border: 'none',
                 color: '#f3f4f6',
-                fontSize: '0.73rem',
+                fontSize: isTouch ? '16px' : '0.73rem',
                 fontFamily: FONT_STACK,
                 outline: 'none',
               }}
@@ -2210,8 +3141,8 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
                 }
               }}
               style={{
-                width: '26px',
-                height: '26px',
+                width: isTouch ? '32px' : '26px',
+                height: isTouch ? '32px' : '26px',
                 borderRadius: '999px',
                 border: 'none',
                 background: chatText.trim()
@@ -2237,8 +3168,29 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
             title={isVi ? 'Biểu cảm nhanh & VFX' : 'Quick Reactions & Emotes'}
             aria-label={isVi ? 'Biểu cảm nhanh & VFX' : 'Quick Reactions & Emotes'}
             onKeyDown={preventSpaceClick}
+            onPointerDown={() => {
+              if (!isTouch) return;
+              clearReactionsHold();
+              reactionsLongPressedRef.current = false;
+              reactionsHoldTimerRef.current = window.setTimeout(() => {
+                reactionsLongPressedRef.current = true;
+                closeTransientMenus();
+                setActiveDockTab(null);
+                setQuickTrayOpen(false);
+                setRadialSelectedIndex(null);
+                setRadialOpen(true);
+              }, 300);
+            }}
+            onPointerUp={clearReactionsHold}
+            onPointerCancel={clearReactionsHold}
+            onPointerLeave={clearReactionsHold}
             onClick={(e) => {
               e.currentTarget.blur();
+              clearReactionsHold();
+              if (reactionsLongPressedRef.current) {
+                reactionsLongPressedRef.current = false;
+                return;
+              }
               setActiveDockTab(null);
               setDiscoveryOpen(false);
               setControlsHelpOpen(false);
@@ -2249,8 +3201,8 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
               onReturnFocus();
             }}
             style={{
-              width: '34px',
-              height: '34px',
+              width: isTouch ? '38px' : '34px',
+              height: isTouch ? '38px' : '34px',
               padding: 0,
               borderRadius: '999px',
               border:
@@ -2287,7 +3239,7 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
               onReturnFocus();
             }}
             style={{
-              height: '34px',
+              height: isTouch ? '38px' : '34px',
               padding: '0 9px',
               borderRadius: '999px',
               border: '1px solid rgba(255, 255, 255, 0.12)',
@@ -2303,7 +3255,7 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
             }}
           >
             <Zap size={14} color="#fbbf24" />
-            <span>{t.hud.actionKeyHint}</span>
+            <span>{isTouch ? (isVi ? 'Chiêu' : 'Skill') : t.hud.actionKeyHint}</span>
           </button>
         </div>
 
@@ -2328,7 +3280,7 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
               onUiSelect?.();
             }}
             style={{
-              height: '34px',
+              height: isTouch ? '38px' : '34px',
               padding: '0 8px',
               borderRadius: '999px',
               border: discoveryOpen
@@ -2349,15 +3301,17 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
           >
             <Compass size={14} color={discoveryOpen ? '#38bdf8' : '#9ca3af'} />
             <span>{t.discovery.buttonLabel}</span>
-            <span
-              style={{
-                fontSize: '0.6rem',
-                color: '#6b7280',
-                fontWeight: 600,
-              }}
-            >
-              [Tab]
-            </span>
+            {!isTouch && (
+              <span
+                style={{
+                  fontSize: '0.6rem',
+                  color: '#6b7280',
+                  fontWeight: 600,
+                }}
+              >
+                [Tab]
+              </span>
+            )}
           </button>
 
           <button
@@ -2380,8 +3334,8 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
             }}
             style={{
               position: 'relative',
-              width: '34px',
-              height: '34px',
+              width: isTouch ? '38px' : '34px',
+              height: isTouch ? '38px' : '34px',
               padding: 0,
               borderRadius: '999px',
               border:
@@ -2418,15 +3372,32 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
             )}
           </button>
         </div>
+          </>
+        )}
       </div>
 
-      {/* Hold-Q Quick Radial Wheel */}
+      {/* Hold-Q / Touch Quick Radial Wheel */}
       <QuickRadialWheel
         isOpen={radialOpen}
         locale={locale}
         slots={discoveryPrefs.pinnedWheel}
         selectedIndex={radialSelectedIndex}
+        touchMode={isTouch}
         onSelectIndex={setRadialSelectedIndex}
+        onCommitSlot={(idx) => {
+          const slot = discoveryPrefs.pinnedWheel[idx];
+          setRadialOpen(false);
+          setRadialSelectedIndex(null);
+          if (slot) {
+            triggerPinnedSlot(slot);
+          }
+          onReturnFocus();
+        }}
+        onCancel={() => {
+          setRadialOpen(false);
+          setRadialSelectedIndex(null);
+          onReturnFocus();
+        }}
         onUiHover={onUiHover}
       />
 

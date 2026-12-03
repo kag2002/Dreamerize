@@ -169,11 +169,13 @@ export const MapTransitionOverlay: React.FC<MapTransitionOverlayProps> = ({ prog
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        padding: '1.25rem',
-        background: `radial-gradient(circle at 50% 45%, ${accent}1f 0%, rgba(4, 8, 20, 0.58) 70%)`,
+        padding:
+          'max(1rem, env(safe-area-inset-top, 0px)) max(1rem, env(safe-area-inset-right, 0px)) max(1rem, env(safe-area-inset-bottom, 0px)) max(1rem, env(safe-area-inset-left, 0px))',
+        background: `radial-gradient(circle at 50% 45%, ${accent}24 0%, rgba(4, 8, 20, 0.94) 72%)`,
         backdropFilter: 'blur(10px)',
+        WebkitBackdropFilter: 'blur(10px)',
         opacity: fadingOut ? 0 : 1,
-        transition: 'opacity 260ms ease',
+        transition: 'opacity 300ms ease',
       }}
     >
       <style>{OVERLAY_STYLES}</style>
@@ -298,12 +300,20 @@ export const MapTransitionOverlay: React.FC<MapTransitionOverlayProps> = ({ prog
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
+            gap: '0.5rem',
             fontSize: '0.73rem',
             color: '#cbd5e1',
           }}
         >
-          <span>{stageLabel}</span>
-          <span style={{ color: '#64748b', fontSize: '0.66rem', textTransform: 'uppercase' }}>
+          <span style={{ minWidth: 0 }}>{stageLabel}</span>
+          <span
+            style={{
+              color: '#64748b',
+              fontSize: '0.66rem',
+              textTransform: 'uppercase',
+              flexShrink: 0,
+            }}
+          >
             {activeProg.phase}
           </span>
         </div>

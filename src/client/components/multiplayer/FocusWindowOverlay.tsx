@@ -22,6 +22,7 @@ import { ROOM_DICTIONARY } from '../../../shared/i18n/roomI18n';
 import type { CharacterId, Locale } from '../../../shared/types/multiplayer';
 import { createCharacterPreviewDataUrl } from '../../scene/avatars/PixelSpriteBakery';
 import { startVisibilityAwareInterval } from './discovery/discoveryPrefs';
+import { useViewportProfile } from '../../hooks/useViewportProfile';
 
 export interface FocusCoStudier {
   id: string;
@@ -56,6 +57,15 @@ const CO_STUDIER_ROOM_SLOTS = [
   { left: '13.5%', top: '1.5vh', size: 'min(13.5vw, 155px)', z: 62, dim: 0.34 },
   { left: '26.5%', top: '19.5vh', size: 'min(13.5vw, 155px)', z: 62, dim: 0.36 },
   { left: '0.5%', top: '25vh', size: 'min(13vw, 150px)', z: 62, dim: 0.32 },
+];
+
+const CO_STUDIER_PORTRAIT_SLOTS = [
+  { left: '4%', top: '3vh', size: 'min(22vw, 96px)', z: 63, dim: 0.46 },
+  { left: '28%', top: '2vh', size: 'min(18vw, 82px)', z: 62, dim: 0.38 },
+  { left: '54%', top: '2.5vh', size: 'min(18vw, 82px)', z: 62, dim: 0.42 },
+  { left: '2%', top: '18vh', size: 'min(18vw, 80px)', z: 62, dim: 0.36 },
+  { left: '74%', top: '4vh', size: 'min(18vw, 80px)', z: 62, dim: 0.34 },
+  { left: '76%', top: '18vh', size: 'min(17vw, 76px)', z: 62, dim: 0.32 },
 ];
 
 const FOCUS_AURA_KEYFRAMES = `
@@ -117,9 +127,10 @@ function formatClockSeconds(totalSeconds: number): string {
 const HoldButton: React.FC<{
   testId: string;
   label: string;
+  isTouch?: boolean;
   onStep: () => void;
   children: React.ReactNode;
-}> = ({ testId, label, onStep, children }) => {
+}> = ({ testId, label, isTouch = false, onStep, children }) => {
   const timerRef = useRef<number | null>(null);
   const stop = () => {
     if (timerRef.current !== null) {
@@ -147,8 +158,8 @@ const HoldButton: React.FC<{
       onPointerCancel={stop}
       onContextMenu={(e) => e.preventDefault()}
       style={{
-        width: '34px',
-        height: '34px',
+        width: isTouch ? '44px' : '34px',
+        height: isTouch ? '44px' : '34px',
         borderRadius: '10px',
         border: '1px solid rgba(165, 180, 252, 0.34)',
         background: 'rgba(13, 10, 18, 0.82)',
@@ -166,19 +177,132 @@ const HoldButton: React.FC<{
 };
 
 /** Static bedroom wall, oval window cutout, and Venetian blinds memoized against 1s countdown ticks. */
-const FocusWindowBackdropSvg = React.memo<{ blindsOpacity: number }>(({ blindsOpacity }) => (
-  <svg
-    viewBox="0 0 1600 900"
-    preserveAspectRatio="none"
-    aria-hidden="true"
-    style={{
-      position: 'absolute',
-      inset: 0,
-      width: '100%',
-      height: '100%',
-      pointerEvents: 'none',
-    }}
-  >
+const FocusWindowBackdropSvg = React.memo<{ blindsOpacity: number; isMobilePortrait: boolean }>(
+  ({ blindsOpacity, isMobilePortrait }) => {
+    if (isMobilePortrait) {
+      return (
+        <svg
+          viewBox="0 0 900 1600"
+          preserveAspectRatio="xMidYMid slice"
+          aria-hidden="true"
+          style={{
+            position: 'absolute',
+            inset: 0,
+            width: '100%',
+            height: '100%',
+            pointerEvents: 'none',
+          }}
+        >
+          <defs>
+            <radialGradient id="focusRoomWallGradP" cx="30%" cy="68%" r="78%">
+              <stop offset="0%" stopColor="#3b1c22" />
+              <stop offset="55%" stopColor="#261015" />
+              <stop offset="100%" stopColor="#14070a" />
+            </radialGradient>
+            <radialGradient id="focusWindowGlowP" cx="55%" cy="35%" r="45%">
+              <stop offset="68%" stopColor="rgba(186, 230, 253, 0)" />
+              <stop offset="95%" stopColor="rgba(224, 242, 254, 0.14)" />
+              <stop offset="100%" stopColor="rgba(224, 242, 254, 0)" />
+            </radialGradient>
+            <mask id="focusWindowCutoutMaskP">
+              <rect x="0" y="0" width="900" height="1600" fill="white" />
+              <ellipse cx="520" cy="540" rx="360" ry="420" transform="rotate(-6 520 540)" fill="black" />
+            </mask>
+            <clipPath id="focusWindowClipP">
+              <ellipse cx="520" cy="540" rx="356" ry="416" transform="rotate(-6 520 540)" />
+            </clipPath>
+            <linearGradient id="focusBlindSlatGradP" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stopColor="#8577b3" />
+              <stop offset="32%" stopColor="#655693" />
+              <stop offset="82%" stopColor="#46396b" />
+              <stop offset="100%" stopColor="#261e3e" />
+            </linearGradient>
+          </defs>
+
+          <ellipse
+            cx="520"
+            cy="540"
+            rx="356"
+            ry="416"
+            transform="rotate(-6 520 540)"
+            fill="url(#focusWindowGlowP)"
+          />
+
+          <g clipPath="url(#focusWindowClipP)" opacity={blindsOpacity}>
+            <g transform="rotate(7 520 540)">
+              {[80, 195, 310, 425, 540, 655, 770, 885, 1000].map((yPos, idx) => (
+                <g key={yPos}>
+                  <rect x="80" y={yPos + 14} width="900" height="11" rx="2" fill="rgba(22, 16, 40, 0.28)" />
+                  <rect
+                    x="80"
+                    y={yPos}
+                    width="900"
+                    height="22"
+                    rx="2"
+                    fill="url(#focusBlindSlatGradP)"
+                    stroke="#201836"
+                    strokeWidth="3"
+                  />
+                  <line
+                    x1="85"
+                    y1={yPos + 3}
+                    x2="975"
+                    y2={yPos + 3}
+                    stroke={idx % 2 === 0 ? 'rgba(226, 232, 240, 0.34)' : 'rgba(199, 210, 254, 0.24)'}
+                    strokeWidth="2"
+                  />
+                </g>
+              ))}
+              <line x1="340" y1="0" x2="340" y2="1080" stroke="rgba(32, 23, 56, 0.5)" strokeWidth="3" />
+              <line x1="700" y1="0" x2="700" y2="1080" stroke="rgba(32, 23, 56, 0.45)" strokeWidth="3" />
+            </g>
+          </g>
+
+          <rect
+            x="0"
+            y="0"
+            width="900"
+            height="1600"
+            fill="url(#focusRoomWallGradP)"
+            mask="url(#focusWindowCutoutMaskP)"
+          />
+          <ellipse
+            cx="520"
+            cy="540"
+            rx="368"
+            ry="428"
+            transform="rotate(-6 520 540)"
+            fill="none"
+            stroke="#4b292e"
+            strokeWidth="24"
+          />
+          <ellipse
+            cx="520"
+            cy="540"
+            rx="358"
+            ry="418"
+            transform="rotate(-6 520 540)"
+            fill="none"
+            stroke="#19090c"
+            strokeWidth="8"
+          />
+        </svg>
+      );
+    }
+
+    return (
+      <svg
+        viewBox="0 0 1600 900"
+        preserveAspectRatio="none"
+        aria-hidden="true"
+        style={{
+          position: 'absolute',
+          inset: 0,
+          width: '100%',
+          height: '100%',
+          pointerEvents: 'none',
+        }}
+      >
     <defs>
       {/* Bedroom interior dark maroon wall gradient */}
       <radialGradient id="focusRoomWallGrad" cx="22%" cy="46%" r="72%">
@@ -334,7 +458,9 @@ const FocusWindowBackdropSvg = React.memo<{ blindsOpacity: number }>(({ blindsOp
       strokeWidth="8"
     />
   </svg>
-));
+    );
+  }
+);
 
 export const FocusWindowOverlay: React.FC<FocusWindowOverlayProps> = ({
   isOpen,
@@ -355,6 +481,8 @@ export const FocusWindowOverlay: React.FC<FocusWindowOverlayProps> = ({
   onTimerCompleteSound,
 }) => {
   const t = ROOM_DICTIONARY[locale];
+  const { isMobile, isMobilePortrait, isMobileLandscape, isCoarsePointer } = useViewportProfile();
+  const isTouch = isMobile || isCoarsePointer;
   const [silhouetteMode, setSilhouetteMode] = useState<SilhouetteStyle>('spirit');
   const [denseBlinds, setDenseBlinds] = useState<boolean>(true);
   const [presetMinutes, setPresetMinutes] = useState<TimerPresetMinutes>(25);
@@ -363,6 +491,7 @@ export const FocusWindowOverlay: React.FC<FocusWindowOverlayProps> = ({
   const [isRunning, setIsRunning] = useState<boolean>(true);
   const [completedSession, setCompletedSession] = useState<boolean>(false);
   const [camControlsCollapsed, setCamControlsCollapsed] = useState<boolean>(false);
+  const [cardCollapsed, setCardCollapsed] = useState<boolean>(false);
   const [studyElapsedSec, setStudyElapsedSec] = useState<number>(0);
 
   const spiritPreviewUrl = useMemo(
@@ -427,6 +556,9 @@ export const FocusWindowOverlay: React.FC<FocusWindowOverlayProps> = ({
     setIsRunning(true);
   }, [isOpen]);
 
+  const onTimerCompleteSoundRef = useRef(onTimerCompleteSound);
+  onTimerCompleteSoundRef.current = onTimerCompleteSound;
+
   // 1s Focus timer tick
   useEffect(() => {
     if (!isOpen || !isRunning) return;
@@ -438,7 +570,7 @@ export const FocusWindowOverlay: React.FC<FocusWindowOverlayProps> = ({
           if (prev <= 1) {
             setIsRunning(false);
             setCompletedSession(true);
-            onTimerCompleteSound?.();
+            onTimerCompleteSoundRef.current?.();
             return 0;
           }
           return prev - 1;
@@ -446,7 +578,7 @@ export const FocusWindowOverlay: React.FC<FocusWindowOverlayProps> = ({
       }
     }, 1000);
     return () => window.clearInterval(id);
-  }, [isOpen, isRunning, presetMinutes, onTimerCompleteSound]);
+  }, [isOpen, isRunning, presetMinutes]);
 
   if (!isOpen) return null;
 
@@ -491,11 +623,11 @@ export const FocusWindowOverlay: React.FC<FocusWindowOverlayProps> = ({
     >
       <style>{FOCUS_AURA_KEYFRAMES}</style>
       {/* LAYER 1 & 2: Full-Viewport Maroon Bedroom Wall + Tilted Oval Window Cutout + Slanted Blinds */}
-      <FocusWindowBackdropSvg blindsOpacity={blindsOpacity} />
+      <FocusWindowBackdropSvg blindsOpacity={blindsOpacity} isMobilePortrait={isMobilePortrait} />
 
       {/* LAYER 2.8: Co-Studiers inside the room behind you (layered depth, you stay on front layer) */}
       {visibleCoStudiers.map((buddy, idx) => {
-        const slot = CO_STUDIER_ROOM_SLOTS[idx];
+        const slot = (isMobilePortrait ? CO_STUDIER_PORTRAIT_SLOTS : CO_STUDIER_ROOM_SLOTS)[idx];
         const buddySec = buddy.studyingSince
           ? Math.max(0, (Date.now() - buddy.studyingSince) / 1000)
           : studyElapsedSec;
@@ -595,11 +727,11 @@ export const FocusWindowOverlay: React.FC<FocusWindowOverlayProps> = ({
           aria-hidden="true"
           style={{
             position: 'absolute',
-            left: '2%',
-            top: '-1%',
-            height: '72vh',
+            left: isMobilePortrait ? '1%' : '2%',
+            top: isMobilePortrait ? '2vh' : '-1%',
+            height: isMobilePortrait ? '36vh' : isMobileLandscape ? '56vh' : '72vh',
             width: 'auto',
-            maxWidth: '40vw',
+            maxWidth: isMobilePortrait ? '42vw' : isMobileLandscape ? '26vw' : '40vw',
             zIndex: 64,
             pointerEvents: 'none',
             filter: `drop-shadow(8px 0 12px ${localAuraStyle.rimColor}) drop-shadow(10px 14px 24px rgba(0, 0, 0, 0.55))`,
@@ -687,10 +819,18 @@ export const FocusWindowOverlay: React.FC<FocusWindowOverlayProps> = ({
           aria-hidden="true"
           style={{
             position: 'absolute',
-            left: '3.2%',
-            top: '8vh',
-            width: 'min(28vw, 330px)',
-            height: 'min(44vh, 330px)',
+            left: isMobilePortrait ? '2%' : '3.2%',
+            top: isMobilePortrait ? '6vh' : isMobileLandscape ? '4vh' : '8vh',
+            width: isMobilePortrait
+              ? 'min(36vw, 150px)'
+              : isMobileLandscape
+                ? 'min(20vw, 160px)'
+                : 'min(28vw, 330px)',
+            height: isMobilePortrait
+              ? 'min(24vh, 150px)'
+              : isMobileLandscape
+                ? 'min(38vh, 160px)'
+                : 'min(44vh, 330px)',
             zIndex: 64,
             pointerEvents: 'none',
             display: 'flex',
@@ -740,12 +880,14 @@ export const FocusWindowOverlay: React.FC<FocusWindowOverlayProps> = ({
       <div
         data-testid="focus-camera-controls"
         data-expanded={camControlsCollapsed ? 'false' : 'true'}
+        onPointerDown={(e) => e.stopPropagation()}
+        onTouchStart={(e) => e.stopPropagation()}
         style={{
           position: 'fixed',
-          right: 0,
-          top: '50%',
+          right: 'env(safe-area-inset-right)',
+          top: isMobilePortrait ? '34%' : '50%',
           transform: camControlsCollapsed
-            ? 'translateY(-50%) translateX(calc(100% - 22px))'
+            ? `translateY(-50%) translateX(calc(100% - ${isTouch ? 34 : 22}px))`
             : 'translateY(-50%) translateX(0)',
           transition: 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
           zIndex: 66,
@@ -768,7 +910,7 @@ export const FocusWindowOverlay: React.FC<FocusWindowOverlayProps> = ({
             setCamControlsCollapsed((prev) => !prev);
           }}
           style={{
-            width: '22px',
+            width: isTouch ? '34px' : '22px',
             height: '56px',
             borderRadius: '10px 0 0 10px',
             border: '1px solid rgba(165, 180, 252, 0.34)',
@@ -782,7 +924,7 @@ export const FocusWindowOverlay: React.FC<FocusWindowOverlayProps> = ({
             boxShadow: '-6px 0 18px rgba(0, 0, 0, 0.4)',
           }}
         >
-          {camControlsCollapsed ? <ChevronLeft size={14} /> : <ChevronRight size={14} />}
+          {camControlsCollapsed ? <ChevronLeft size={16} /> : <ChevronRight size={16} />}
         </button>
 
         <div
@@ -804,16 +946,16 @@ export const FocusWindowOverlay: React.FC<FocusWindowOverlayProps> = ({
             transition: 'opacity 180ms ease',
           }}
         >
-          <HoldButton testId="focus-height-up" label={t.focusWindow.heightUp} onStep={() => onNudgeHeight(0.45)}>
+          <HoldButton testId="focus-height-up" label={t.focusWindow.heightUp} isTouch={isTouch} onStep={() => onNudgeHeight(0.45)}>
             <ChevronUp size={16} />
           </HoldButton>
-          <HoldButton testId="focus-height-down" label={t.focusWindow.heightDown} onStep={() => onNudgeHeight(-0.45)}>
+          <HoldButton testId="focus-height-down" label={t.focusWindow.heightDown} isTouch={isTouch} onStep={() => onNudgeHeight(-0.45)}>
             <ChevronDown size={16} />
           </HoldButton>
-          <HoldButton testId="focus-zoom-in" label={t.focusWindow.zoomIn} onStep={() => onZoom(-1.6)}>
+          <HoldButton testId="focus-zoom-in" label={t.focusWindow.zoomIn} isTouch={isTouch} onStep={() => onZoom(-1.6)}>
             <ZoomIn size={15} />
           </HoldButton>
-          <HoldButton testId="focus-zoom-out" label={t.focusWindow.zoomOut} onStep={() => onZoom(1.6)}>
+          <HoldButton testId="focus-zoom-out" label={t.focusWindow.zoomOut} isTouch={isTouch} onStep={() => onZoom(1.6)}>
             <ZoomOut size={15} />
           </HoldButton>
           <button
@@ -827,8 +969,8 @@ export const FocusWindowOverlay: React.FC<FocusWindowOverlayProps> = ({
               onResetView();
             }}
             style={{
-              width: '34px',
-              height: '34px',
+              width: isTouch ? '44px' : '34px',
+              height: isTouch ? '44px' : '34px',
               borderRadius: '10px',
               border: '1px solid rgba(148, 163, 184, 0.3)',
               background: 'rgba(13, 10, 18, 0.82)',
@@ -848,8 +990,15 @@ export const FocusWindowOverlay: React.FC<FocusWindowOverlayProps> = ({
         data-testid="focus-look-hint"
         style={{
           position: 'fixed',
-          bottom: '1rem',
-          right: '1rem',
+          ...(isMobilePortrait
+            ? {
+                top: 'max(10px, env(safe-area-inset-top))',
+                right: 'max(10px, env(safe-area-inset-right))',
+              }
+            : {
+                bottom: 'max(1rem, env(safe-area-inset-bottom))',
+                right: 'max(1rem, env(safe-area-inset-right))',
+              }),
           zIndex: 65,
           pointerEvents: 'none',
           padding: '0.22rem 0.62rem',
@@ -859,35 +1008,51 @@ export const FocusWindowOverlay: React.FC<FocusWindowOverlayProps> = ({
           color: '#a5b4fc',
           fontSize: '0.66rem',
           fontWeight: 600,
+          maxWidth: 'calc(100vw - 24px)',
         }}
       >
-        {t.focusWindow.freeLookHint}
+        {isTouch
+          ? locale === 'vi'
+            ? 'Kéo để nhìn quanh'
+            : 'Drag to look around'
+          : t.focusWindow.freeLookHint}
       </div>
 
-      {/* LAYER 4: Compact Bottom-Left Focus Control Card (tucked in dark indoor wall, zero window overlap) */}
+      {/* LAYER 4: Compact Bottom-Left Focus Control Card (bottom sheet on mobile portrait, compact scrollable on landscape) */}
       <div
         data-testid="focus-control-card"
+        onPointerDown={(e) => e.stopPropagation()}
+        onTouchStart={(e) => e.stopPropagation()}
         style={{
           position: 'fixed',
-          left: '1rem',
-          bottom: '1rem',
+          left: isMobile ? 'max(10px, env(safe-area-inset-left))' : '1rem',
+          right: isMobilePortrait ? 'max(10px, env(safe-area-inset-right))' : undefined,
+          bottom: isMobile ? 'max(10px, env(safe-area-inset-bottom))' : '1rem',
           zIndex: 66,
-          width: '306px',
-          maxWidth: 'calc(100vw - 2rem)',
+          width: isMobilePortrait ? 'auto' : isMobileLandscape ? 'min(296px, 46vw)' : '306px',
+          maxWidth: isMobilePortrait ? 'none' : 'calc(100vw - 2rem)',
+          maxHeight: isMobilePortrait
+            ? '48dvh'
+            : isMobileLandscape
+              ? 'calc(100dvh - 18px)'
+              : undefined,
+          overflowY: isMobile ? 'auto' : undefined,
+          WebkitOverflowScrolling: 'touch',
+          boxSizing: 'border-box',
           pointerEvents: 'auto',
           borderRadius: '16px',
           background: 'rgba(13, 10, 18, 0.86)',
           border: '1px solid rgba(165, 180, 252, 0.28)',
           backdropFilter: 'blur(16px)',
           boxShadow: '0 18px 46px rgba(0, 0, 0, 0.65)',
-          padding: '0.78rem 0.88rem',
+          padding: isMobileLandscape ? '0.58rem 0.68rem' : '0.78rem 0.88rem',
           color: '#f8fafc',
           display: 'flex',
           flexDirection: 'column',
-          gap: '0.58rem',
+          gap: isMobileLandscape ? '0.42rem' : '0.58rem',
         }}
       >
-        {/* Title + 1 Fixed Angle Badge */}
+        {/* Title + 1 Fixed Angle Badge + Mobile Collapse Toggle */}
         <div
           style={{
             display: 'flex',
@@ -909,33 +1074,68 @@ export const FocusWindowOverlay: React.FC<FocusWindowOverlayProps> = ({
             >
               <BookOpen size={15} color="#a5b4fc" />
               <span>{t.focusWindow.title}</span>
+              {isMobile && cardCollapsed && (
+                <span style={{ fontVariantNumeric: 'tabular-nums', color: '#86efac', marginLeft: '0.25rem' }}>
+                  {displayTime}
+                </span>
+              )}
             </div>
-            <div style={{ fontSize: '0.67rem', color: '#94a3b8', lineHeight: 1.3 }}>
-              {t.focusWindow.subtitle}
-            </div>
+            {!cardCollapsed && (
+              <div style={{ fontSize: '0.67rem', color: '#94a3b8', lineHeight: 1.3 }}>
+                {t.focusWindow.subtitle}
+              </div>
+            )}
           </div>
 
-          <span
-            data-testid="focus-locked-cam-badge"
-            style={{
-              flexShrink: 0,
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '0.22rem',
-              padding: '0.16rem 0.44rem',
-              borderRadius: '999px',
-              background: 'rgba(99, 102, 241, 0.2)',
-              border: '1px solid rgba(129, 140, 248, 0.42)',
-              color: '#c7d2fe',
-              fontSize: '0.61rem',
-              fontWeight: 700,
-              whiteSpace: 'nowrap',
-            }}
-          >
-            <Lock size={10} />
-            <span>{t.focusWindow.lockedCamBadge}</span>
-          </span>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', flexShrink: 0 }}>
+            {!cardCollapsed && (
+              <span
+                data-testid="focus-locked-cam-badge"
+                style={{
+                  flexShrink: 0,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.22rem',
+                  padding: '0.16rem 0.44rem',
+                  borderRadius: '999px',
+                  background: 'rgba(99, 102, 241, 0.2)',
+                  border: '1px solid rgba(129, 140, 248, 0.42)',
+                  color: '#c7d2fe',
+                  fontSize: '0.61rem',
+                  fontWeight: 700,
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                <Lock size={10} />
+                <span>{t.focusWindow.lockedCamBadge}</span>
+              </span>
+            )}
+            {isMobile && (
+              <button
+                type="button"
+                aria-label={cardCollapsed ? 'Expand focus controls' : 'Minimize focus controls'}
+                onClick={() => setCardCollapsed((prev) => !prev)}
+                style={{
+                  width: '36px',
+                  height: '32px',
+                  borderRadius: '8px',
+                  border: '1px solid rgba(165, 180, 252, 0.3)',
+                  background: 'rgba(255, 255, 255, 0.08)',
+                  color: '#e0e7ff',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: 'pointer',
+                }}
+              >
+                {cardCollapsed ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+              </button>
+            )}
+          </div>
         </div>
+
+        {!cardCollapsed && (
+          <>
 
         {/* Pomodoro Timer Display + Progress Bar */}
         <div
@@ -985,7 +1185,8 @@ export const FocusWindowOverlay: React.FC<FocusWindowOverlayProps> = ({
                   }
                 }}
                 style={{
-                  padding: '0.32rem 0.56rem',
+                  padding: isTouch ? '0.45rem 0.65rem' : '0.32rem 0.56rem',
+                  minHeight: isTouch ? '40px' : undefined,
                   borderRadius: '8px',
                   border: isRunning
                     ? '1px solid rgba(251, 191, 36, 0.52)'
@@ -1017,8 +1218,8 @@ export const FocusWindowOverlay: React.FC<FocusWindowOverlayProps> = ({
                   handleResetTimer();
                 }}
                 style={{
-                  width: '28px',
-                  height: '28px',
+                  width: isTouch ? '40px' : '28px',
+                  height: isTouch ? '40px' : '28px',
                   borderRadius: '8px',
                   border: '1px solid rgba(148, 163, 184, 0.26)',
                   background: 'rgba(255, 255, 255, 0.06)',
@@ -1072,7 +1273,8 @@ export const FocusWindowOverlay: React.FC<FocusWindowOverlayProps> = ({
                   }}
                   style={{
                     flex: 1,
-                    padding: '0.22rem 0.25rem',
+                    padding: isTouch ? '0.38rem 0.25rem' : '0.22rem 0.25rem',
+                    minHeight: isTouch ? '36px' : undefined,
                     borderRadius: '7px',
                     border: active
                       ? '1px solid rgba(129, 140, 248, 0.72)'
@@ -1300,6 +1502,7 @@ export const FocusWindowOverlay: React.FC<FocusWindowOverlayProps> = ({
           style={{
             width: '100%',
             padding: '0.48rem 0.72rem',
+            minHeight: isTouch ? '44px' : undefined,
             borderRadius: '10px',
             border: '1px solid rgba(74, 222, 128, 0.65)',
             background: 'linear-gradient(135deg, rgba(34, 197, 94, 0.28), rgba(16, 185, 129, 0.22))',
@@ -1316,6 +1519,8 @@ export const FocusWindowOverlay: React.FC<FocusWindowOverlayProps> = ({
           <Unlock size={14} />
           <span>{t.focusWindow.unlockBtn}</span>
         </button>
+          </>
+        )}
       </div>
     </div>
   );

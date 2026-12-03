@@ -34,6 +34,7 @@ import {
   type StickerId,
 } from '../../../shared/types/multiplayer';
 import { createPixelEmoteDataUrl, getStickerImageUrl } from '../../scene/avatars/PixelSpriteBakery';
+import { useViewportProfile } from '../../hooks/useViewportProfile';
 
 export type DockPopoverTab = 'emotes' | 'accessories' | 'stickers' | 'scamper' | 'botLab' | null;
 
@@ -118,8 +119,9 @@ function MountCategoryVectorIcon({ category }: { category: MountCategory }) {
 /** Memoized 50-emote grid so live room snapshot updates do not re-render emote cards. */
 const QuickEmotesGrid = React.memo<{
   locale: Locale;
+  isTouch?: boolean;
   onPickEmote: (em: EmoteId) => void;
-}>(({ locale, onPickEmote }) => {
+}>(({ locale, isTouch = false, onPickEmote }) => {
   const t = ROOM_DICTIONARY[locale];
   const emoteEntries = useMemo(
     () =>
@@ -148,7 +150,8 @@ const QuickEmotesGrid = React.memo<{
           onKeyDown={preventSpaceClick}
           onClick={() => onPickEmote(entry.id)}
           style={{
-            padding: '7px 5px',
+            padding: isTouch ? '9px 6px' : '7px 5px',
+            minHeight: isTouch ? '58px' : undefined,
             borderRadius: '10px',
             border: '1px solid rgba(255, 255, 255, 0.08)',
             background: 'rgba(255, 255, 255, 0.04)',
@@ -214,6 +217,9 @@ export const QuickDockPopovers: React.FC<QuickDockPopoversProps> = ({
   onEnterFocusWindow,
 }) => {
   const t = ROOM_DICTIONARY[locale];
+  const { isMobile, isMobilePortrait, isMobileLandscape, isCoarsePointer, keyboardInsetPx } =
+    useViewportProfile();
+  const isTouch = isMobile || isCoarsePointer;
   const statusInputRef = useRef<HTMLInputElement | null>(null);
   const [statusInput, setStatusInput] = useState<string>(
     localPlayer?.accessories.statusSign ?? ''
@@ -287,10 +293,52 @@ export const QuickDockPopovers: React.FC<QuickDockPopoversProps> = ({
   const currentLocomotion = localPlayer?.locomotion ?? 'walk';
   const focusLockTitle = t.focusWindow.scamperTitle.replace(/^\S+\s+(?=Focus|Tự)/, '');
 
+  const popoverPositionStyle: React.CSSProperties = isMobilePortrait
+    ? {
+        position: 'fixed',
+        left: 'max(8px, env(safe-area-inset-left))',
+        right: 'max(8px, env(safe-area-inset-right))',
+        bottom:
+          keyboardInsetPx > 0
+            ? `${keyboardInsetPx + 8}px`
+            : 'calc(max(10px, env(safe-area-inset-bottom)) + 64px)',
+        width: 'auto',
+        maxHeight:
+          keyboardInsetPx > 0
+            ? `calc(100dvh - ${keyboardInsetPx + 20}px)`
+            : 'min(72dvh, calc(100dvh - 118px))',
+      }
+    : isMobileLandscape
+      ? {
+          position: 'fixed',
+          left: 'max(10px, env(safe-area-inset-left))',
+          right: 'max(10px, env(safe-area-inset-right))',
+          bottom:
+            keyboardInsetPx > 0
+              ? `${keyboardInsetPx + 6}px`
+              : 'calc(max(8px, env(safe-area-inset-bottom)) + 56px)',
+          width: 'auto',
+          maxWidth: '520px',
+          margin: '0 auto',
+          maxHeight:
+            keyboardInsetPx > 0
+              ? `calc(100dvh - ${keyboardInsetPx + 14}px)`
+              : 'calc(100dvh - 76px)',
+        }
+      : {
+          position: 'fixed',
+          bottom: '76px',
+          right: '16px',
+          width: 'min(352px, calc(100vw - 32px))',
+          maxHeight: 'min(60dvh, calc(100dvh - 150px))',
+        };
+
   return (
     <div
       data-testid={`dock-popover-${activeTab}`}
       data-hud-chrome="true"
+      onPointerDown={(e) => e.stopPropagation()}
+      onTouchStart={(e) => e.stopPropagation()}
       onKeyDown={(e) => {
         e.stopPropagation();
         if (e.key === 'Escape') {
@@ -300,16 +348,14 @@ export const QuickDockPopovers: React.FC<QuickDockPopoversProps> = ({
         }
       }}
       style={{
-        position: 'fixed',
-        bottom: '76px',
-        right: '16px',
-        width: 'min(352px, calc(100vw - 32px))',
-        maxHeight: 'min(60vh, calc(100vh - 150px))',
+        ...popoverPositionStyle,
         overflowY: 'auto',
+        WebkitOverflowScrolling: 'touch',
+        boxSizing: 'border-box',
         zIndex: 55,
         pointerEvents: 'auto',
         borderRadius: '16px',
-        padding: '14px',
+        padding: isMobile ? '12px' : '14px',
         display: 'flex',
         flexDirection: 'column',
         gap: '12px',
@@ -346,8 +392,8 @@ export const QuickDockPopovers: React.FC<QuickDockPopoversProps> = ({
           onKeyDown={preventSpaceClick}
           onClick={() => finishAction(true)}
           style={{
-            width: '26px',
-            height: '26px',
+            width: isTouch ? '40px' : '26px',
+            height: isTouch ? '40px' : '26px',
             borderRadius: '8px',
             background: 'rgba(255, 255, 255, 0.04)',
             border: '1px solid rgba(255, 255, 255, 0.08)',
@@ -359,13 +405,13 @@ export const QuickDockPopovers: React.FC<QuickDockPopoversProps> = ({
             justifyContent: 'center',
           }}
         >
-          <X size={14} />
+          <X size={isTouch ? 16 : 14} />
         </button>
       </div>
 
       {/* EMOTES (50 Custom Pixel Art Emotes Grid) */}
       {activeTab === 'emotes' && (
-        <QuickEmotesGrid locale={locale} onPickEmote={handlePickEmote} />
+        <QuickEmotesGrid locale={locale} isTouch={isTouch} onPickEmote={handlePickEmote} />
       )}
 
       {/* ACCESSORIES / GEAR */}
@@ -375,6 +421,7 @@ export const QuickDockPopovers: React.FC<QuickDockPopoversProps> = ({
             label={t.docks.hats}
             options={ACCESSORY_OPTIONS.hats}
             active={currentHat}
+            isTouch={isTouch}
             getLabel={(id) => t.options.hats[id]}
             onSelect={(hat) => {
               onUpdateAccessories({ hat });
@@ -386,6 +433,7 @@ export const QuickDockPopovers: React.FC<QuickDockPopoversProps> = ({
             label={t.docks.glasses}
             options={ACCESSORY_OPTIONS.glasses}
             active={currentGlasses}
+            isTouch={isTouch}
             getLabel={(id) => t.options.glasses[id]}
             onSelect={(glasses) => {
               onUpdateAccessories({ glasses });
@@ -397,6 +445,7 @@ export const QuickDockPopovers: React.FC<QuickDockPopoversProps> = ({
             label={t.docks.heldItem}
             options={ACCESSORY_OPTIONS.held}
             active={currentHeld}
+            isTouch={isTouch}
             getLabel={(id) => t.options.held[id]}
             onSelect={(held) => {
               onUpdateAccessories({ held });
@@ -437,8 +486,10 @@ export const QuickDockPopovers: React.FC<QuickDockPopoversProps> = ({
                 style={{
                   flex: 1,
                   minWidth: 0,
-                  padding: '6px 9px',
-                  fontSize: '0.75rem',
+                  padding: isTouch ? '9px 11px' : '6px 9px',
+                  minHeight: isTouch ? '42px' : undefined,
+                  boxSizing: 'border-box',
+                  fontSize: isTouch ? '16px' : '0.75rem',
                   ...INPUT_SURFACE,
                 }}
               />
@@ -447,7 +498,8 @@ export const QuickDockPopovers: React.FC<QuickDockPopoversProps> = ({
                 className="spirit-hud-btn"
                 onKeyDown={preventSpaceClick}
                 style={{
-                  padding: '6px 12px',
+                  padding: isTouch ? '9px 14px' : '6px 12px',
+                  minHeight: isTouch ? '42px' : undefined,
                   borderRadius: '9px',
                   border: '1px solid rgba(255, 255, 255, 0.16)',
                   background: 'rgba(255, 255, 255, 0.12)',
@@ -473,8 +525,8 @@ export const QuickDockPopovers: React.FC<QuickDockPopoversProps> = ({
               display: 'grid',
               gridTemplateColumns: '1fr 1fr',
               gap: '7px',
-              maxHeight: '300px',
-              overflowY: 'auto',
+              maxHeight: isMobile ? 'none' : '300px',
+              overflowY: isMobile ? 'visible' : 'auto',
               paddingRight: '2px',
             }}
           >
@@ -538,8 +590,8 @@ export const QuickDockPopovers: React.FC<QuickDockPopoversProps> = ({
                 display: 'grid',
                 gridTemplateColumns: '1fr 1fr',
                 gap: '6px',
-                maxHeight: '210px',
-                overflowY: 'auto',
+                maxHeight: isMobile ? 'none' : '210px',
+                overflowY: isMobile ? 'visible' : 'auto',
                 paddingRight: '2px',
               }}
             >
@@ -557,7 +609,8 @@ export const QuickDockPopovers: React.FC<QuickDockPopoversProps> = ({
                       finishAction(false);
                     }}
                     style={{
-                      padding: '7px 9px',
+                      padding: isTouch ? '9px 10px' : '7px 9px',
+                      minHeight: isTouch ? '42px' : undefined,
                       borderRadius: '9px',
                       border: active
                         ? '1px solid rgba(255, 255, 255, 0.22)'
@@ -619,8 +672,9 @@ export const QuickDockPopovers: React.FC<QuickDockPopoversProps> = ({
                 style={{
                   flex: 1,
                   minWidth: 0,
-                  padding: '6px 8px',
-                  fontSize: '0.74rem',
+                  padding: isTouch ? '9px 10px' : '6px 8px',
+                  minHeight: isTouch ? '42px' : undefined,
+                  fontSize: isTouch ? '16px' : '0.74rem',
                   backgroundColor: '#12151c',
                   ...INPUT_SURFACE,
                 }}
@@ -640,7 +694,8 @@ export const QuickDockPopovers: React.FC<QuickDockPopoversProps> = ({
                   finishAction(false);
                 }}
                 style={{
-                  padding: '6px 10px',
+                  padding: isTouch ? '9px 12px' : '6px 10px',
+                  minHeight: isTouch ? '42px' : undefined,
                   borderRadius: '9px',
                   border: '1px solid rgba(255, 255, 255, 0.16)',
                   background: 'rgba(255, 255, 255, 0.12)',
@@ -664,6 +719,7 @@ export const QuickDockPopovers: React.FC<QuickDockPopoversProps> = ({
                 label={t.docks.magnifyEmotes}
                 active={snapshot.magnifyEmotes}
                 dotColor="#fbbf24"
+                isTouch={isTouch}
                 onToggle={() => {
                   onToggleMagnifyEmotes(!snapshot.magnifyEmotes);
                   finishAction(false);
@@ -673,6 +729,7 @@ export const QuickDockPopovers: React.FC<QuickDockPopoversProps> = ({
                 label={t.docks.silentMode}
                 active={snapshot.silentMode}
                 dotColor="#f87171"
+                isTouch={isTouch}
                 onToggle={() => {
                   onToggleSilentMode(!snapshot.silentMode);
                   finishAction(false);
@@ -682,6 +739,7 @@ export const QuickDockPopovers: React.FC<QuickDockPopoversProps> = ({
                 label={t.docks.roleSwapMode}
                 active={snapshot.roleSwapMode}
                 dotColor="#38bdf8"
+                isTouch={isTouch}
                 onToggle={() => {
                   onToggleRoleSwap(!snapshot.roleSwapMode);
                   finishAction(false);
@@ -691,6 +749,7 @@ export const QuickDockPopovers: React.FC<QuickDockPopoversProps> = ({
                 label={t.docks.spatialVoteMode}
                 active={snapshot.votingZone.active}
                 dotColor="#34d399"
+                isTouch={isTouch}
                 onToggle={() => {
                   onToggleVotingZone(!snapshot.votingZone.active, {
                     question: pollQuestion,
@@ -784,12 +843,13 @@ export const QuickDockPopovers: React.FC<QuickDockPopoversProps> = ({
                 style={{
                   width: '100%',
                   boxSizing: 'border-box',
-                  padding: '6px 9px',
-                  fontSize: '0.74rem',
+                  padding: isTouch ? '9px 10px' : '6px 9px',
+                  minHeight: isTouch ? '42px' : undefined,
+                  fontSize: isTouch ? '16px' : '0.74rem',
                   ...INPUT_SURFACE,
                 }}
               />
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: isMobilePortrait ? '1fr' : '1fr 1fr', gap: '6px' }}>
                 <input
                   type="text"
                   data-testid="voting-agree-input"
@@ -810,8 +870,9 @@ export const QuickDockPopovers: React.FC<QuickDockPopoversProps> = ({
                   style={{
                     width: '100%',
                     boxSizing: 'border-box',
-                    padding: '5px 8px',
-                    fontSize: '0.71rem',
+                    padding: isTouch ? '8px 10px' : '5px 8px',
+                    minHeight: isTouch ? '42px' : undefined,
+                    fontSize: isTouch ? '16px' : '0.71rem',
                     ...INPUT_SURFACE,
                     borderColor: 'rgba(74, 222, 128, 0.25)',
                   }}
@@ -836,8 +897,9 @@ export const QuickDockPopovers: React.FC<QuickDockPopoversProps> = ({
                   style={{
                     width: '100%',
                     boxSizing: 'border-box',
-                    padding: '5px 8px',
-                    fontSize: '0.71rem',
+                    padding: isTouch ? '8px 10px' : '5px 8px',
+                    minHeight: isTouch ? '42px' : undefined,
+                    fontSize: isTouch ? '16px' : '0.71rem',
                     ...INPUT_SURFACE,
                     borderColor: 'rgba(248, 113, 113, 0.25)',
                   }}
@@ -856,7 +918,8 @@ export const QuickDockPopovers: React.FC<QuickDockPopoversProps> = ({
                       setPollDisagreeLabel(preset.disagree);
                     }}
                     style={{
-                      padding: '3px 8px',
+                      padding: isTouch ? '6px 10px' : '3px 8px',
+                      minHeight: isTouch ? '32px' : undefined,
                       borderRadius: '999px',
                       border: '1px solid rgba(255, 255, 255, 0.09)',
                       background: 'rgba(255, 255, 255, 0.04)',
@@ -876,7 +939,8 @@ export const QuickDockPopovers: React.FC<QuickDockPopoversProps> = ({
                 className="spirit-hud-btn"
                 onKeyDown={preventSpaceClick}
                 style={{
-                  padding: '6px 10px',
+                  padding: isTouch ? '9px 12px' : '6px 10px',
+                  minHeight: isTouch ? '42px' : undefined,
                   borderRadius: '9px',
                   border: '1px solid rgba(255, 255, 255, 0.18)',
                   background: 'rgba(255, 255, 255, 0.14)',
@@ -906,7 +970,7 @@ export const QuickDockPopovers: React.FC<QuickDockPopoversProps> = ({
                 onBotControl('spawn', 5);
                 finishAction(false);
               }}
-              style={botActionBtnStyle()}
+              style={botActionBtnStyle(false, isTouch)}
             >
               <Users size={14} color="#9ca3af" />
               <span>{t.docks.spawnBots}</span>
@@ -920,7 +984,7 @@ export const QuickDockPopovers: React.FC<QuickDockPopoversProps> = ({
                 onBotControl('clear');
                 finishAction(false);
               }}
-              style={botActionBtnStyle(true)}
+              style={botActionBtnStyle(true, isTouch)}
             >
               <X size={14} />
               <span>{t.docks.clearBots}</span>
@@ -936,7 +1000,7 @@ export const QuickDockPopovers: React.FC<QuickDockPopoversProps> = ({
               onBotControl('domino');
               finishAction(false);
             }}
-            style={botActionBtnStyle()}
+            style={botActionBtnStyle(false, isTouch)}
           >
             <Sparkles size={14} color="#9ca3af" />
             <span>{t.docks.testDomino}</span>
@@ -951,7 +1015,7 @@ export const QuickDockPopovers: React.FC<QuickDockPopoversProps> = ({
               onBotControl('combo');
               finishAction(false);
             }}
-            style={botActionBtnStyle()}
+            style={botActionBtnStyle(false, isTouch)}
           >
             <Flame size={14} color="#9ca3af" />
             <span>{t.docks.testCombo}</span>
@@ -966,7 +1030,7 @@ export const QuickDockPopovers: React.FC<QuickDockPopoversProps> = ({
               onSpawnMicroEvent();
               finishAction(false);
             }}
-            style={botActionBtnStyle()}
+            style={botActionBtnStyle(false, isTouch)}
           >
             <Gift size={14} color="#9ca3af" />
             <span>{t.docks.spawnMicroEvent}</span>
@@ -977,9 +1041,10 @@ export const QuickDockPopovers: React.FC<QuickDockPopoversProps> = ({
   );
 };
 
-function botActionBtnStyle(mutedDanger = false): React.CSSProperties {
+function botActionBtnStyle(mutedDanger = false, isTouch = false): React.CSSProperties {
   return {
-    padding: '8px 10px',
+    padding: isTouch ? '10px 12px' : '8px 10px',
+    minHeight: isTouch ? '44px' : undefined,
     borderRadius: '10px',
     border: '1px solid rgba(255, 255, 255, 0.09)',
     background: 'rgba(255, 255, 255, 0.05)',
@@ -999,6 +1064,7 @@ interface OptionGroupProps<T extends string> {
   icon?: React.ReactNode;
   options: readonly T[];
   active: T;
+  isTouch?: boolean;
   getLabel: (id: T) => string;
   onSelect: (id: T) => void;
 }
@@ -1008,6 +1074,7 @@ function OptionGroup<T extends string>({
   icon,
   options,
   active,
+  isTouch = false,
   getLabel,
   onSelect,
 }: OptionGroupProps<T>) {
@@ -1028,7 +1095,8 @@ function OptionGroup<T extends string>({
               onKeyDown={preventSpaceClick}
               onClick={() => onSelect(opt)}
               style={{
-                padding: '5px 9px',
+                padding: isTouch ? '7px 11px' : '5px 9px',
+                minHeight: isTouch ? '36px' : undefined,
                 borderRadius: '8px',
                 border: isSelected
                   ? '1px solid rgba(255, 255, 255, 0.22)'
@@ -1067,8 +1135,9 @@ const ToggleRow: React.FC<{
   label: string;
   active: boolean;
   dotColor: string;
+  isTouch?: boolean;
   onToggle: () => void;
-}> = ({ label, active, dotColor, onToggle }) => (
+}> = ({ label, active, dotColor, isTouch = false, onToggle }) => (
   <button
     type="button"
     className="spirit-hud-btn"
@@ -1076,7 +1145,8 @@ const ToggleRow: React.FC<{
     onClick={onToggle}
     style={{
       width: '100%',
-      padding: '7px 10px',
+      padding: isTouch ? '10px 12px' : '7px 10px',
+      minHeight: isTouch ? '44px' : undefined,
       borderRadius: '10px',
       border: active
         ? '1px solid rgba(255, 255, 255, 0.2)'

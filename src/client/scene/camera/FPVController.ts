@@ -126,9 +126,15 @@ export class FPVController {
   private moveTouchId: number | null = null;
   private moveTouchOrigin: { x: number; y: number } | null = null;
   private moveTouchDelta: { x: number; y: number } = { x: 0, y: 0 };
+  private touchMoveVector: { right: number; forward: number } = { right: 0, forward: 0 };
+  private touchSprinting: boolean = false;
+  private externalTouchMoveOnly: boolean = false;
 
   private lookTouchId: number | null = null;
   private lookTouchPrevious: { x: number; y: number } | null = null;
+  private isPinching: boolean = false;
+  private pinchTouchIds: [number, number] | null = null;
+  private lastTouchTimestamp: number = 0;
 
   // Bound event listeners for cleanup
   private onKeyDownBound: ((e: KeyboardEvent) => void) | null = null;
@@ -144,6 +150,8 @@ export class FPVController {
   private onTouchStartBound: ((e: TouchEvent) => void) | null = null;
   private onTouchMoveBound: ((e: TouchEvent) => void) | null = null;
   private onTouchEndBound: ((e: TouchEvent) => void) | null = null;
+  private onGesturePreventBound: ((e: Event) => void) | null = null;
+  private touchStartTarget: EventTarget | null = null;
   private onDomClickBound: ((e: MouseEvent) => void) | null = null;
   private onDomDblClickBound: ((e: MouseEvent) => void) | null = null;
 
@@ -249,6 +257,54 @@ export class FPVController {
 
   public isDraggingLook(): boolean {
     return this.isDragging;
+  }
+
+  public isTouchLooking(): boolean {
+    return this.lookTouchId !== null || this.isPinching;
+  }
+
+  public isTouchMoving(): boolean {
+    return (
+      this.moveTouchId !== null ||
+      Math.hypot(this.touchMoveVector.right, this.touchMoveVector.forward) > 0.05
+    );
+  }
+
+  public setTouchMoveVector(right: number, forward: number): void {
+    const r = Number.isFinite(right) ? right : 0;
+    const f = Number.isFinite(forward) ? forward : 0;
+    const mag = Math.hypot(r, f);
+    if (mag > 1.0) {
+      this.touchMoveVector = { right: r / mag, forward: f / mag };
+    } else {
+      this.touchMoveVector = { right: r, forward: f };
+    }
+  }
+
+  public setTouchSprint(active: boolean): void {
+    this.touchSprinting = Boolean(active);
+  }
+
+  public setExternalTouchMoveOnly(enabled: boolean): void {
+    this.externalTouchMoveOnly = Boolean(enabled);
+    if (this.externalTouchMoveOnly && this.moveTouchId !== null) {
+      this.moveTouchId = null;
+      this.moveTouchOrigin = null;
+      this.moveTouchDelta = { x: 0, y: 0 };
+    }
+  }
+
+  public clearTouchState(): void {
+    this.moveTouchId = null;
+    this.moveTouchOrigin = null;
+    this.moveTouchDelta = { x: 0, y: 0 };
+    this.touchMoveVector = { right: 0, forward: 0 };
+    this.touchSprinting = false;
+    this.lookTouchId = null;
+    this.lookTouchPrevious = null;
+    this.lastPinchDistance = null;
+    this.isPinching = false;
+    this.pinchTouchIds = null;
   }
 
   public isEngaged(): boolean {
@@ -523,7 +579,14 @@ export class FPVController {
     this.dragStartPos = null;
     this.isCanvasEngaged = false;
     this.lastMousePos = null;
+    this.moveTouchId = null;
+    this.moveTouchOrigin = null;
+    this.moveTouchDelta = { x: 0, y: 0 };
+    this.touchMoveVector = { right: 0, forward: 0 };
+    this.touchSprinting = false;
     this.lastPinchDistance = null;
+    this.isPinching = false;
+    this.pinchTouchIds = null;
     if (wasDragging) this.onDragChange?.(false);
   }
 
@@ -600,6 +663,7 @@ export class FPVController {
     this.verticalHoldTime = 0;
     this.currentSpeedMultiplier = 1.0;
     this.currentVerticalSpeedMultiplier = 1.0;
+    this.clearTouchState();
     const wasDragging = this.isDragging;
     this.isDragging = false;
     this.dragMoved = false;
@@ -775,6 +839,8 @@ export class FPVController {
     // Camera only rotates on mouse move when actively holding left-click (drag) or explicitly pointer-locked.
     this.onMouseDownBound = (e: MouseEvent) => {
       if (this.isLocked || e.button !== 0) return;
+      // Guard against synthetic mouse events emitted after touch gestures on mobile browsers
+      if (Date.now() - this.lastTouchTimestamp < 500) return;
       this.isDragging = true;
       this.dragMoved = false;
       this.suppressNextClick = false;
@@ -899,39 +965,56 @@ export class FPVController {
 
     // 3. Mobile Touch listeners
     const targetElement = this.domElement || window;
+    this.touchStartTarget = targetElement;
 
     this.onTouchStartBound = (e: TouchEvent) => {
-      if (e.touches.length === 2) {
-        const dx = e.touches[0].clientX - e.touches[1].clientX;
-        const dy = e.touches[0].clientY - e.touches[1].clientY;
-        this.lastPinchDistance = Math.hypot(dx, dy);
-        this.moveTouchId = null;
-        this.moveTouchOrigin = null;
-        this.moveTouchDelta = { x: 0, y: 0 };
-        this.lookTouchId = null;
-        this.lookTouchPrevious = null;
-        return;
-      }
-
+      this.lastTouchTimestamp = Date.now();
       const rect = this.domElement
         ? this.domElement.getBoundingClientRect()
         : { left: 0, width: window.innerWidth };
       const halfWidth = rect.width / 2;
+      const isFullZoneLook = this.touchFullZoneLook || this.externalTouchMoveOnly;
+      // Use targetTouches when bound to domElement so an active touch on an external joystick
+      // overlay never counts toward canvas pinch-zoom. Fall back to e.touches in mock events.
+      const surfaceTouches =
+        this.domElement && e.targetTouches && e.targetTouches.length > 0
+          ? e.targetTouches
+          : e.touches;
+
+      // Only enter pinch-zoom when no move thumbstick touch is active and both fingers are in look space
+      if (surfaceTouches.length === 2 && this.moveTouchId === null) {
+        const t0 = surfaceTouches[0];
+        const t1 = surfaceTouches[1];
+        const t0LocalX = t0.clientX - rect.left;
+        const t1LocalX = t1.clientX - rect.left;
+        const bothInLookZone = isFullZoneLook || (t0LocalX >= halfWidth && t1LocalX >= halfWidth);
+        if (bothInLookZone) {
+          const dx = t0.clientX - t1.clientX;
+          const dy = t0.clientY - t1.clientY;
+          this.lastPinchDistance = Math.hypot(dx, dy);
+          this.isPinching = true;
+          this.pinchTouchIds = [t0.identifier, t1.identifier];
+          this.lookTouchId = null;
+          this.lookTouchPrevious = null;
+          if (e.cancelable) e.preventDefault();
+          return;
+        }
+      }
 
       for (let i = 0; i < e.changedTouches.length; i++) {
         const touch = e.changedTouches[i];
         const localX = touch.clientX - rect.left;
 
-        if (!this.touchFullZoneLook && localX < halfWidth) {
-          // Left half in FPV: movement thumbstick
+        if (!isFullZoneLook && localX < halfWidth) {
+          // Left half in FPV (when internal stick is active): movement thumbstick
           if (this.moveTouchId === null) {
             this.moveTouchId = touch.identifier;
             this.moveTouchOrigin = { x: touch.clientX, y: touch.clientY };
             this.moveTouchDelta = { x: 0, y: 0 };
           }
         } else {
-          // Right half (or anywhere in Auto Wander): 360° swipe look
-          if (this.lookTouchId === null) {
+          // Right half (or full canvas when Auto Wander / 3P / external joystick): 360° swipe look
+          if (this.lookTouchId === null && !this.isPinching) {
             this.lookTouchId = touch.identifier;
             this.lookTouchPrevious = { x: touch.clientX, y: touch.clientY };
           }
@@ -940,20 +1023,36 @@ export class FPVController {
     };
 
     this.onTouchMoveBound = (e: TouchEvent) => {
-      if (e.touches.length === 2) {
-        const dx = e.touches[0].clientX - e.touches[1].clientX;
-        const dy = e.touches[0].clientY - e.touches[1].clientY;
-        const dist = Math.hypot(dx, dy);
-        if (this.lastPinchDistance !== null) {
-          const deltaDist = dist - this.lastPinchDistance;
-          if (Math.abs(deltaDist) > 0.5) {
-            this.zoomBy(-deltaDist * 0.12);
+      if (this.isPinching && e.touches.length >= 2) {
+        let t0: Touch | undefined;
+        let t1: Touch | undefined;
+        if (this.pinchTouchIds) {
+          for (let i = 0; i < e.touches.length; i++) {
+            const t = e.touches[i];
+            if (t.identifier === this.pinchTouchIds[0]) t0 = t;
+            else if (t.identifier === this.pinchTouchIds[1]) t1 = t;
           }
+        } else {
+          t0 = e.touches[0];
+          t1 = e.touches[1];
         }
-        this.lastPinchDistance = dist;
-        return;
+        if (t0 && t1) {
+          if (e.cancelable) e.preventDefault();
+          const dx = t0.clientX - t1.clientX;
+          const dy = t0.clientY - t1.clientY;
+          const dist = Math.hypot(dx, dy);
+          if (this.lastPinchDistance !== null) {
+            const deltaDist = dist - this.lastPinchDistance;
+            if (Math.abs(deltaDist) > 0.5) {
+              this.zoomBy(-deltaDist * 0.12);
+            }
+          }
+          this.lastPinchDistance = dist;
+          return;
+        }
       }
 
+      let handled = false;
       for (let i = 0; i < e.changedTouches.length; i++) {
         const touch = e.changedTouches[i];
 
@@ -961,18 +1060,49 @@ export class FPVController {
           const dx = touch.clientX - this.moveTouchOrigin.x;
           const dy = touch.clientY - this.moveTouchOrigin.y;
           this.setTouchThumbstick(dx, dy);
+          handled = true;
         } else if (touch.identifier === this.lookTouchId && this.lookTouchPrevious) {
           const dx = touch.clientX - this.lookTouchPrevious.x;
           const dy = touch.clientY - this.lookTouchPrevious.y;
           this.emitLookDelta(dx, dy, 'touch', this.touchLookSensitivity);
           this.lookTouchPrevious = { x: touch.clientX, y: touch.clientY };
+          handled = true;
         }
+      }
+
+      if (handled && e.cancelable) {
+        e.preventDefault();
       }
     };
 
     this.onTouchEndBound = (e: TouchEvent) => {
-      if (e.touches.length < 2) {
-        this.lastPinchDistance = null;
+      this.lastTouchTimestamp = Date.now();
+      if (this.isPinching) {
+        let p0: Touch | null = null;
+        let p1: Touch | null = null;
+        if (this.pinchTouchIds) {
+          for (let i = 0; i < e.touches.length; i++) {
+            const t = e.touches[i];
+            if (t.identifier === this.pinchTouchIds[0]) p0 = t;
+            else if (t.identifier === this.pinchTouchIds[1]) p1 = t;
+          }
+        } else if (e.touches.length >= 2) {
+          p0 = e.touches[0];
+          p1 = e.touches[1];
+        } else if (e.touches.length === 1) {
+          p0 = e.touches[0];
+        }
+        if (!p0 || !p1) {
+          this.isPinching = false;
+          this.lastPinchDistance = null;
+          this.pinchTouchIds = null;
+          const rem = p0 || p1;
+          // Cleanly hand off remaining pinch finger to look without jumping
+          if (rem && this.moveTouchId === null) {
+            this.lookTouchId = rem.identifier;
+            this.lookTouchPrevious = { x: rem.clientX, y: rem.clientY };
+          }
+        }
       }
       for (let i = 0; i < e.changedTouches.length; i++) {
         const touch = e.changedTouches[i];
@@ -987,10 +1117,19 @@ export class FPVController {
       }
     };
 
-    targetElement.addEventListener('touchstart', this.onTouchStartBound as EventListener, { passive: true });
-    window.addEventListener('touchmove', this.onTouchMoveBound as EventListener, { passive: true });
+    targetElement.addEventListener('touchstart', this.onTouchStartBound as EventListener, { passive: false });
+    window.addEventListener('touchmove', this.onTouchMoveBound as EventListener, { passive: false });
     window.addEventListener('touchend', this.onTouchEndBound as EventListener, { passive: true });
     window.addEventListener('touchcancel', this.onTouchEndBound as EventListener, { passive: true });
+
+    // Prevent iOS Safari proprietary page pinch-zoom on the 3D canvas
+    if (this.domElement) {
+      this.onGesturePreventBound = (e: Event) => {
+        if (e.cancelable) e.preventDefault();
+      };
+      this.domElement.addEventListener('gesturestart', this.onGesturePreventBound, { passive: false });
+      this.domElement.addEventListener('gesturechange', this.onGesturePreventBound, { passive: false });
+    }
   }
 
   /**
@@ -1014,10 +1153,14 @@ export class FPVController {
     let inputForward = (this.moveForward ? 1 : 0) - (this.moveBackward ? 1 : 0);
     let inputRight = (this.moveRight ? 1 : 0) - (this.moveLeft ? 1 : 0);
 
-    // Merge mobile virtual thumbstick input
+    // Merge mobile virtual thumbstick input (internal canvas stick + external MobileTouchControls joystick)
     if (this.moveTouchId !== null && this.thumbstickRadius > 0) {
       inputRight += this.moveTouchDelta.x / this.thumbstickRadius;
       inputForward += -this.moveTouchDelta.y / this.thumbstickRadius; // Negative Y on screen is up (forward)
+    }
+    if (this.touchMoveVector.right !== 0 || this.touchMoveVector.forward !== 0) {
+      inputRight += this.touchMoveVector.right;
+      inputForward += this.touchMoveVector.forward;
     }
 
     // Normalize input vector if magnitude > 1.0
@@ -1043,7 +1186,8 @@ export class FPVController {
     const moveDirZ = worldForwardZ * inputForward + worldRightZ * inputRight;
 
     // 3. Damped Kinematic Motion Model with progressive long-hold acceleration
-    const baseMaxSpeed = (this.isSprinting ? this.sprintSpeed : this.walkSpeed) * this.speedScale;
+    const baseMaxSpeed =
+      (this.isSprinting || this.touchSprinting ? this.sprintSpeed : this.walkSpeed) * this.speedScale;
 
     if (inputMagnitude > 0.05) {
       this.elevatedPerchY = null;
@@ -1175,6 +1319,7 @@ export class FPVController {
    */
   public dispose(): void {
     this.unlock();
+    this.clearTouchState();
     if (this.suppressClickTimer !== null) {
       clearTimeout(this.suppressClickTimer);
       this.suppressClickTimer = null;
@@ -1197,12 +1342,20 @@ export class FPVController {
       if (this.onMouseMoveBound) document.removeEventListener('mousemove', this.onMouseMoveBound);
     }
 
+    if (this.touchStartTarget && this.onTouchStartBound) {
+      this.touchStartTarget.removeEventListener('touchstart', this.onTouchStartBound as EventListener);
+    }
+    this.touchStartTarget = null;
+
     if (this.domElement) {
       if (this.onMouseDownBound) this.domElement.removeEventListener('mousedown', this.onMouseDownBound);
       if (this.onDomClickBound) this.domElement.removeEventListener('click', this.onDomClickBound);
       if (this.onDomDblClickBound) this.domElement.removeEventListener('dblclick', this.onDomDblClickBound);
       if (this.onWheelBound) this.domElement.removeEventListener('wheel', this.onWheelBound);
-      if (this.onTouchStartBound) this.domElement.removeEventListener('touchstart', this.onTouchStartBound as EventListener);
+      if (this.onGesturePreventBound) {
+        this.domElement.removeEventListener('gesturestart', this.onGesturePreventBound);
+        this.domElement.removeEventListener('gesturechange', this.onGesturePreventBound);
+      }
     }
 
     this.onKeyDownBound = null;
@@ -1218,9 +1371,11 @@ export class FPVController {
     this.onTouchStartBound = null;
     this.onTouchMoveBound = null;
     this.onTouchEndBound = null;
+    this.onGesturePreventBound = null;
     this.onDomClickBound = null;
     this.onDomDblClickBound = null;
     this.touchFullZoneLook = false;
+    this.externalTouchMoveOnly = false;
     this.onLookInput = undefined;
     this.onManualLookStart = undefined;
     this.onLockChange = undefined;

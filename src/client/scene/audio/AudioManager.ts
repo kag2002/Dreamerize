@@ -243,18 +243,31 @@ export class AudioManager implements IAudioManager {
     }
   }
 
+  private isContextBlocked(): boolean {
+    if (!this.ctx) return false;
+    const state = this.ctx.state as string;
+    return state === 'suspended' || state === 'interrupted';
+  }
+
   /**
-   * Sets up user gesture listeners to resume suspended AudioContext.
+   * Sets up user gesture listeners to resume suspended or iOS-interrupted AudioContext.
    */
   private setupAutoplayUnlock(): void {
     if (!this.ctx) return;
     const target = typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : null);
     if (!target || typeof (target as any).addEventListener !== 'function') return;
 
-    const unlockEvents = ['click', 'keydown', 'touchstart', 'mousedown', 'pointerdown'];
+    const unlockEvents = ['click', 'keydown', 'touchstart', 'touchend', 'mousedown', 'pointerdown'];
     const resumeAudio = () => {
+      const needsResume = this.isContextBlocked();
+      const needsMediaActivate = Boolean(
+        this.activeMediaElement &&
+          ((this.pendingMediaUrl && !this.activeMediaElement.src) || this.activeMediaElement.paused)
+      );
       this.markUserGesture();
-      void this.resume();
+      if (needsResume || needsMediaActivate) {
+        void this.resume();
+      }
     };
 
     for (const eventName of unlockEvents) {
@@ -295,15 +308,15 @@ export class AudioManager implements IAudioManager {
     this.markUserGesture();
     this.activatePendingMediaPlayback();
 
-    if (!this.ctx || this.ctx.state !== 'suspended') {
+    if (!this.ctx || !this.isContextBlocked()) {
       this.onStateChange?.();
       return;
     }
 
-    const wasSuspended = this.ctx.state === 'suspended';
+    const wasBlocked = this.isContextBlocked();
     try {
       await this.ctx.resume();
-      if (wasSuspended && (this.ctx?.state as string) === 'running' && this.synth?.playing) {
+      if (wasBlocked && (this.ctx?.state as string) === 'running' && this.synth?.playing) {
         this.synth.setMusicTrack(this.currentMusicTrack);
       }
       this.activatePendingMediaPlayback();
@@ -314,7 +327,7 @@ export class AudioManager implements IAudioManager {
   }
 
   public isSuspended(): boolean {
-    return this.ctx?.state === 'suspended';
+    return this.isContextBlocked();
   }
 
   public setSoundscapeMix(musicLevel: number, natureLevel: number): void {
@@ -383,7 +396,10 @@ export class AudioManager implements IAudioManager {
           this.masterGain.gain.value = 0;
         }
       } else {
-        // Tab restored: fade master gain back to current volume
+        // Tab restored: resume iOS-interrupted/suspended AudioContext and fade master gain back
+        if (this.hasUserGesture && this.isContextBlocked()) {
+          void this.resume();
+        }
         const targetGain = this.muted ? 0 : calculateLogarithmicGain(this.currentVolume);
         try {
           this.masterGain.gain.setTargetAtTime(targetGain, now, 0.08);
@@ -512,6 +528,11 @@ export class AudioManager implements IAudioManager {
         audioEl.loop = elementLoop;
         audioEl.preload = 'auto';
         audioEl.volume = 1.0;
+        try {
+          (audioEl as unknown as { playsInline?: boolean }).playsInline = true;
+          audioEl.setAttribute?.('playsinline', '');
+          audioEl.setAttribute?.('webkit-playsinline', '');
+        } catch {}
 
         const mediaNode = this.ctx.createMediaElementSource(audioEl);
         mediaNode.connect(this.sourceGain!);

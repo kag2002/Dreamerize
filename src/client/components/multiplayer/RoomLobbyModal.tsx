@@ -32,6 +32,7 @@ import type {
 } from '../../../shared/types/multiplayer';
 import { createCharacterPreviewDataUrl } from '../../scene/avatars/PixelSpriteBakery';
 import { matchesDiscoveryQuery } from './discovery/discoveryPrefs';
+import { useViewportProfile } from '../../hooks/useViewportProfile';
 
 export interface RoomLobbyJoinPayload {
   mode: 'public' | 'private_create' | 'private_join';
@@ -142,6 +143,10 @@ export const RoomLobbyModal: React.FC<RoomLobbyModalProps> = ({
   onSwitchCharacterOnly,
   onRefreshRooms,
 }) => {
+  const { width, isMobile, isMobilePortrait, isMobileLandscape, isCoarsePointer, keyboardInsetPx } =
+    useViewportProfile();
+  const isTouch = isMobile || isCoarsePointer;
+  const isStacked = width < 768;
   const t = ROOM_DICTIONARY[locale];
   const enDict = ROOM_DICTIONARY.en;
   const viDict = ROOM_DICTIONARY.vi;
@@ -277,64 +282,83 @@ export const RoomLobbyModal: React.FC<RoomLobbyModalProps> = ({
     <>
       <div
         role="dialog"
-      aria-modal="true"
-      aria-label={t.lobby.title}
-      onClick={onClose}
-      onKeyDown={(e) => {
-        e.stopPropagation();
-        if (e.key === 'Escape' && !rulesModalOpen) {
-          e.preventDefault();
-          (document.activeElement as HTMLElement | null)?.blur();
-          onClose();
-        }
-      }}
-      style={{
-        position: 'fixed',
-        inset: 0,
-        zIndex: 120,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: '1rem',
-        background: 'rgba(2, 6, 23, 0.78)',
-        backdropFilter: 'blur(14px)',
-      }}
-    >
-      <div
-        onClick={(e) => e.stopPropagation()}
+        aria-modal="true"
+        aria-label={t.lobby.title}
+        onClick={onClose}
+        onPointerDown={(e) => e.stopPropagation()}
+        onTouchStart={(e) => e.stopPropagation()}
+        onKeyDown={(e) => {
+          e.stopPropagation();
+          if (e.key === 'Escape' && !rulesModalOpen) {
+            e.preventDefault();
+            (document.activeElement as HTMLElement | null)?.blur();
+            onClose();
+          }
+        }}
         style={{
-          width: '100%',
-          maxWidth: '940px',
-          maxHeight: '92vh',
-          overflowY: 'auto',
-          borderRadius: '22px',
-          background: 'linear-gradient(155deg, rgba(15, 23, 42, 0.94), rgba(6, 10, 24, 0.96))',
-          border: '1px solid rgba(148, 163, 184, 0.24)',
-          boxShadow: '0 28px 80px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255,255,255,0.08)',
-          color: '#f8fafc',
-          padding: '1.35rem 1.5rem',
+          position: 'fixed',
+          inset: 0,
+          zIndex: 120,
           display: 'flex',
-          flexDirection: 'column',
-          gap: '1.1rem',
+          alignItems: 'center',
+          justifyContent: 'center',
+          paddingTop: isMobile ? 'max(0.5rem, env(safe-area-inset-top))' : '1rem',
+          paddingLeft: isMobile ? 'max(0.5rem, env(safe-area-inset-left))' : '1rem',
+          paddingRight: isMobile ? 'max(0.5rem, env(safe-area-inset-right))' : '1rem',
+          paddingBottom:
+            keyboardInsetPx > 0
+              ? `${keyboardInsetPx + 8}px`
+              : isMobile
+                ? 'max(0.5rem, env(safe-area-inset-bottom))'
+                : '1rem',
+          background: 'rgba(2, 6, 23, 0.78)',
+          backdropFilter: 'blur(14px)',
         }}
       >
+        <div
+          onClick={(e) => e.stopPropagation()}
+          style={{
+            width: '100%',
+            maxWidth: '940px',
+            maxHeight:
+              keyboardInsetPx > 0
+                ? `calc(100dvh - ${keyboardInsetPx + 16}px)`
+                : isMobile
+                  ? '94dvh'
+                  : '92dvh',
+            overflowY: 'auto',
+            WebkitOverflowScrolling: 'touch',
+            borderRadius: isMobile ? '18px' : '22px',
+            background: 'linear-gradient(155deg, rgba(15, 23, 42, 0.94), rgba(6, 10, 24, 0.96))',
+            border: '1px solid rgba(148, 163, 184, 0.24)',
+            boxShadow: '0 28px 80px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255,255,255,0.08)',
+            color: '#f8fafc',
+            padding: isMobile ? '0.95rem 1rem' : '1.35rem 1.5rem',
+            boxSizing: 'border-box',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: isMobile ? '0.85rem' : '1.1rem',
+          }}
+        >
         {/* Top Bar */}
         <div
           style={{
             display: 'flex',
             alignItems: 'flex-start',
             justifyContent: 'space-between',
-            gap: '1rem',
+            flexWrap: isMobilePortrait ? 'wrap' : 'nowrap',
+            gap: isMobile ? '0.6rem' : '1rem',
             borderBottom: '1px solid rgba(148, 163, 184, 0.14)',
-            paddingBottom: '0.9rem',
+            paddingBottom: isMobile ? '0.7rem' : '0.9rem',
           }}
         >
-          <div>
+          <div style={{ minWidth: 0, flex: '1 1 200px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
               <span
                 style={{
                   width: '30px',
                   height: '30px',
+                  flexShrink: 0,
                   borderRadius: '10px',
                   background: 'linear-gradient(135deg, rgba(56, 189, 248, 0.25), rgba(168, 85, 247, 0.28))',
                   border: '1px solid rgba(125, 211, 252, 0.35)',
@@ -346,22 +370,23 @@ export const RoomLobbyModal: React.FC<RoomLobbyModalProps> = ({
               >
                 <Sparkles size={16} />
               </span>
-              <h2 style={{ margin: 0, fontSize: '1.22rem', fontWeight: 700, letterSpacing: '-0.02em' }}>
+              <h2 style={{ margin: 0, fontSize: isMobile ? '1.08rem' : '1.22rem', fontWeight: 700, letterSpacing: '-0.02em' }}>
                 {t.lobby.title}
               </h2>
             </div>
-            <p style={{ margin: '0.32rem 0 0', fontSize: '0.82rem', color: '#94a3b8' }}>
+            <p style={{ margin: '0.32rem 0 0', fontSize: isMobile ? '0.76rem' : '0.82rem', color: '#94a3b8' }}>
               {t.lobby.subtitle}
             </p>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexShrink: 0, marginLeft: 'auto' }}>
             <button
               type="button"
               data-testid="lobby-locale-toggle"
               onClick={() => onLocaleChange(locale === 'en' ? 'vi' : 'en')}
               style={{
-                padding: '0.38rem 0.68rem',
+                padding: isTouch ? '0.45rem 0.78rem' : '0.38rem 0.68rem',
+                minHeight: isTouch ? '44px' : undefined,
                 borderRadius: '999px',
                 border: '1px solid rgba(148, 163, 184, 0.28)',
                 background: 'rgba(255, 255, 255, 0.06)',
@@ -379,8 +404,8 @@ export const RoomLobbyModal: React.FC<RoomLobbyModalProps> = ({
               aria-label={t.lobby.close}
               onClick={onClose}
               style={{
-                width: '32px',
-                height: '32px',
+                width: isTouch ? '44px' : '32px',
+                height: isTouch ? '44px' : '32px',
                 borderRadius: '10px',
                 border: '1px solid rgba(148, 163, 184, 0.22)',
                 background: 'rgba(255, 255, 255, 0.05)',
@@ -396,22 +421,26 @@ export const RoomLobbyModal: React.FC<RoomLobbyModalProps> = ({
           </div>
         </div>
 
-        {/* Main 2-column grid */}
+        {/* Main 2-column grid (stacks cleanly to 1 column below 768px) */}
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'minmax(290px, 1fr) minmax(320px, 1.35fr)',
-            gap: '1.2rem',
+            gridTemplateColumns: isStacked
+              ? '1fr'
+              : isMobileLandscape
+                ? 'minmax(260px, 1fr) minmax(280px, 1.25fr)'
+                : 'minmax(290px, 1fr) minmax(320px, 1.35fr)',
+            gap: isMobile ? '0.95rem' : '1.2rem',
             alignItems: 'start',
           }}
         >
           {/* Left Column: Identity, Tabs & Preview Card */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', minWidth: 0 }}>
             {/* Name & Role */}
             <div
               style={{
                 display: 'grid',
-                gridTemplateColumns: '1.15fr 1fr',
+                gridTemplateColumns: width < 400 ? '1fr' : '1.15fr 1fr',
                 gap: '0.6rem',
               }}
             >
@@ -437,12 +466,14 @@ export const RoomLobbyModal: React.FC<RoomLobbyModalProps> = ({
                   onChange={(e) => setName(e.target.value)}
                   style={{
                     width: '100%',
-                    padding: '0.52rem 0.72rem',
+                    boxSizing: 'border-box',
+                    padding: isTouch ? '0.6rem 0.72rem' : '0.52rem 0.72rem',
+                    minHeight: isTouch ? '44px' : undefined,
                     borderRadius: '10px',
                     border: '1px solid rgba(148, 163, 184, 0.25)',
                     background: 'rgba(15, 23, 42, 0.85)',
                     color: '#f8fafc',
-                    fontSize: '0.84rem',
+                    fontSize: isTouch ? '16px' : '0.84rem',
                     outline: 'none',
                   }}
                 />
@@ -467,12 +498,14 @@ export const RoomLobbyModal: React.FC<RoomLobbyModalProps> = ({
                   onChange={(e) => setRole(e.target.value as PlayerRole)}
                   style={{
                     width: '100%',
-                    padding: '0.52rem 0.6rem',
+                    boxSizing: 'border-box',
+                    padding: isTouch ? '0.6rem 0.65rem' : '0.52rem 0.6rem',
+                    minHeight: isTouch ? '44px' : undefined,
                     borderRadius: '10px',
                     border: '1px solid rgba(148, 163, 184, 0.25)',
                     background: 'rgba(15, 23, 42, 0.92)',
                     color: '#f8fafc',
-                    fontSize: '0.82rem',
+                    fontSize: isTouch ? '16px' : '0.82rem',
                     outline: 'none',
                     cursor: 'pointer',
                   }}
@@ -547,7 +580,8 @@ export const RoomLobbyModal: React.FC<RoomLobbyModalProps> = ({
                     type="button"
                     onClick={() => setPreviewAction(false)}
                     style={{
-                      padding: '0.26rem 0.56rem',
+                      padding: isTouch ? '0.45rem 0.7rem' : '0.26rem 0.56rem',
+                      minHeight: isTouch ? '36px' : undefined,
                       borderRadius: '8px',
                       border: !previewAction
                         ? '1px solid rgba(125, 211, 252, 0.7)'
@@ -565,7 +599,8 @@ export const RoomLobbyModal: React.FC<RoomLobbyModalProps> = ({
                     type="button"
                     onClick={() => setPreviewAction(true)}
                     style={{
-                      padding: '0.26rem 0.56rem',
+                      padding: isTouch ? '0.45rem 0.7rem' : '0.26rem 0.56rem',
+                      minHeight: isTouch ? '36px' : undefined,
                       borderRadius: '8px',
                       border: previewAction
                         ? '1px solid rgba(251, 191, 36, 0.75)'
@@ -594,7 +629,8 @@ export const RoomLobbyModal: React.FC<RoomLobbyModalProps> = ({
                       }}
                       style={{
                         marginLeft: 'auto',
-                        padding: '0.28rem 0.65rem',
+                        padding: isTouch ? '0.45rem 0.75rem' : '0.28rem 0.65rem',
+                        minHeight: isTouch ? '36px' : undefined,
                         borderRadius: '8px',
                         border: '1px solid rgba(52, 211, 153, 0.65)',
                         background: 'rgba(16, 185, 129, 0.24)',
@@ -790,6 +826,7 @@ export const RoomLobbyModal: React.FC<RoomLobbyModalProps> = ({
                     style={{
                       width: '100%',
                       padding: '0.66rem 0.9rem',
+                      minHeight: isTouch ? '44px' : undefined,
                       borderRadius: '12px',
                       border: '1px solid rgba(56, 189, 248, 0.6)',
                       background: 'linear-gradient(135deg, rgba(14, 165, 233, 0.85), rgba(99, 102, 241, 0.85))',
@@ -823,12 +860,14 @@ export const RoomLobbyModal: React.FC<RoomLobbyModalProps> = ({
                     onChange={(e) => setRoomCodeInput(e.target.value.toUpperCase())}
                     style={{
                       width: '100%',
-                      padding: '0.56rem 0.75rem',
+                      boxSizing: 'border-box',
+                      padding: isTouch ? '0.62rem 0.75rem' : '0.56rem 0.75rem',
+                      minHeight: isTouch ? '44px' : undefined,
                       borderRadius: '10px',
                       border: '1px solid rgba(192, 132, 252, 0.35)',
                       background: 'rgba(2, 6, 23, 0.72)',
                       color: '#f8fafc',
-                      fontSize: '0.88rem',
+                      fontSize: isTouch ? '16px' : '0.88rem',
                       fontWeight: 700,
                       letterSpacing: '0.08em',
                       outline: 'none',
@@ -839,6 +878,7 @@ export const RoomLobbyModal: React.FC<RoomLobbyModalProps> = ({
                       type="submit"
                       style={{
                         padding: '0.58rem 0.7rem',
+                        minHeight: isTouch ? '44px' : undefined,
                         borderRadius: '10px',
                         border: '1px solid rgba(192, 132, 252, 0.6)',
                         background: 'rgba(168, 85, 247, 0.3)',
@@ -860,6 +900,7 @@ export const RoomLobbyModal: React.FC<RoomLobbyModalProps> = ({
                       onClick={handleCreatePrivate}
                       style={{
                         padding: '0.58rem 0.7rem',
+                        minHeight: isTouch ? '44px' : undefined,
                         borderRadius: '10px',
                         border: '1px solid rgba(52, 211, 153, 0.55)',
                         background: 'rgba(16, 185, 129, 0.24)',
@@ -921,8 +962,8 @@ export const RoomLobbyModal: React.FC<RoomLobbyModalProps> = ({
                     }}
                     style={{
                       marginTop: '0.15rem',
-                      width: '15px',
-                      height: '15px',
+                      width: isTouch ? '20px' : '15px',
+                      height: isTouch ? '20px' : '15px',
                       accentColor: '#93c5fd',
                       cursor: 'pointer',
                       flexShrink: 0,
@@ -1017,7 +1058,7 @@ export const RoomLobbyModal: React.FC<RoomLobbyModalProps> = ({
           </div>
 
           {/* Right Column: 58-Character Pixel Grid + Search + Category Filter */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.62rem' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.62rem', minWidth: 0 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.45rem' }}>
               <span style={{ fontSize: '0.82rem', fontWeight: 700, color: '#e2e8f0' }}>
                 {t.lobby.chooseSpirit} ({filteredCharacters.length})
@@ -1031,7 +1072,8 @@ export const RoomLobbyModal: React.FC<RoomLobbyModalProps> = ({
                       type="button"
                       onClick={() => setCategoryFilter(cat)}
                       style={{
-                        padding: '0.26rem 0.55rem',
+                        padding: isTouch ? '0.42rem 0.65rem' : '0.26rem 0.55rem',
+                        minHeight: isTouch ? '36px' : undefined,
                         borderRadius: '999px',
                         border: active
                           ? '1px solid rgba(56, 189, 248, 0.65)'
@@ -1055,7 +1097,9 @@ export const RoomLobbyModal: React.FC<RoomLobbyModalProps> = ({
                 display: 'flex',
                 alignItems: 'center',
                 gap: '0.4rem',
-                padding: '0.36rem 0.62rem',
+                padding: isTouch ? '0.48rem 0.72rem' : '0.36rem 0.62rem',
+                minHeight: isTouch ? '44px' : undefined,
+                boxSizing: 'border-box',
                 borderRadius: '10px',
                 background: 'rgba(2, 6, 23, 0.65)',
                 border: '1px solid rgba(148, 163, 184, 0.22)',
@@ -1074,7 +1118,7 @@ export const RoomLobbyModal: React.FC<RoomLobbyModalProps> = ({
                   border: 'none',
                   outline: 'none',
                   color: '#f8fafc',
-                  fontSize: '0.76rem',
+                  fontSize: isTouch ? '16px' : '0.76rem',
                 }}
               />
               {spiritQuery && (
@@ -1087,7 +1131,7 @@ export const RoomLobbyModal: React.FC<RoomLobbyModalProps> = ({
                     background: 'transparent',
                     color: '#94a3b8',
                     cursor: 'pointer',
-                    padding: 0,
+                    padding: isTouch ? '0.35rem' : 0,
                     display: 'inline-flex',
                   }}
                 >
@@ -1099,11 +1143,13 @@ export const RoomLobbyModal: React.FC<RoomLobbyModalProps> = ({
             <div
               style={{
                 display: 'grid',
-                gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+                gridTemplateColumns:
+                  width < 360 ? 'repeat(2, minmax(0, 1fr))' : 'repeat(3, minmax(0, 1fr))',
                 gap: '0.52rem',
-                maxHeight: '480px',
-                overflowY: 'auto',
-                paddingRight: '0.25rem',
+                maxHeight: isStacked ? 'none' : isMobileLandscape ? '240px' : '480px',
+                overflowY: isStacked ? 'visible' : 'auto',
+                WebkitOverflowScrolling: 'touch',
+                paddingRight: isStacked ? 0 : '0.25rem',
                 alignContent: 'start',
               }}
             >

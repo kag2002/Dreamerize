@@ -22,6 +22,7 @@ import {
   CommunityRulesTab,
   hasAcceptedCommunityRules,
 } from '../../../shared/data/communityRules';
+import { useViewportProfile } from '../../hooks/useViewportProfile';
 
 export interface CommunityRulesModalProps {
   isOpen: boolean;
@@ -67,6 +68,8 @@ export const CommunityRulesModal: React.FC<CommunityRulesModalProps> = ({
   onAccept,
   onClose,
 }) => {
+  const { isMobile, isMobilePortrait, isMobileLandscape, isCoarsePointer } = useViewportProfile();
+  const isTouch = isMobile || isCoarsePointer;
   const [activeLocale, setActiveLocale] = useState<CommunityRulesLocale>(locale ?? 'vi');
   const [activeTab, setActiveTab] = useState<CommunityRulesTab>('guidelines');
   const [agreed, setAgreed] = useState<boolean>(false);
@@ -101,6 +104,8 @@ export const CommunityRulesModal: React.FC<CommunityRulesModalProps> = ({
         e.stopPropagation();
         onClose();
       }}
+      onPointerDown={(e) => e.stopPropagation()}
+      onTouchStart={(e) => e.stopPropagation()}
       onKeyDown={(e) => {
         e.stopPropagation();
         if (e.key === 'Escape') {
@@ -115,7 +120,10 @@ export const CommunityRulesModal: React.FC<CommunityRulesModalProps> = ({
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        padding: '1rem',
+        paddingTop: isMobile ? 'max(0.5rem, env(safe-area-inset-top))' : '1rem',
+        paddingBottom: isMobile ? 'max(0.5rem, env(safe-area-inset-bottom))' : '1rem',
+        paddingLeft: isMobile ? 'max(0.5rem, env(safe-area-inset-left))' : '1rem',
+        paddingRight: isMobile ? 'max(0.5rem, env(safe-area-inset-right))' : '1rem',
         background: 'rgba(6, 8, 12, 0.72)',
         backdropFilter: 'blur(12px)',
         WebkitBackdropFilter: 'blur(12px)',
@@ -128,30 +136,32 @@ export const CommunityRulesModal: React.FC<CommunityRulesModalProps> = ({
           ...MODAL_SURFACE_STYLE,
           width: '100%',
           maxWidth: '680px',
-          maxHeight: '88vh',
-          borderRadius: '20px',
+          maxHeight: isMobile ? '92dvh' : '88dvh',
+          borderRadius: isMobile ? '16px' : '20px',
           color: '#f3f4f6',
           display: 'flex',
           flexDirection: 'column',
-          overflow: 'hidden',
+          overflow: isMobileLandscape ? 'auto' : 'hidden',
+          WebkitOverflowScrolling: 'touch',
         }}
       >
         {/* Modal Header */}
         <div
           style={{
-            padding: '1.15rem 1.35rem 1rem',
+            padding: isMobile ? '0.85rem 1rem 0.75rem' : '1.15rem 1.35rem 1rem',
             borderBottom: '1px solid rgba(255, 255, 255, 0.09)',
             display: 'flex',
             alignItems: 'flex-start',
             justifyContent: 'space-between',
-            gap: '1rem',
+            flexWrap: isMobilePortrait ? 'wrap' : 'nowrap',
+            gap: isMobile ? '0.6rem' : '1rem',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.8rem', minWidth: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.65rem', minWidth: 0, flex: '1 1 200px' }}>
             <div
               style={{
-                width: '36px',
-                height: '36px',
+                width: isMobile ? '32px' : '36px',
+                height: isMobile ? '32px' : '36px',
                 flexShrink: 0,
                 borderRadius: '11px',
                 background: 'rgba(255, 255, 255, 0.06)',
@@ -171,7 +181,7 @@ export const CommunityRulesModal: React.FC<CommunityRulesModalProps> = ({
                   id="community-rules-modal-title"
                   style={{
                     margin: 0,
-                    fontSize: '1.08rem',
+                    fontSize: isMobile ? '0.98rem' : '1.08rem',
                     fontWeight: 650,
                     letterSpacing: '-0.015em',
                     color: '#f3f4f6',
@@ -197,7 +207,7 @@ export const CommunityRulesModal: React.FC<CommunityRulesModalProps> = ({
               <p
                 style={{
                   margin: '0.28rem 0 0',
-                  fontSize: '0.81rem',
+                  fontSize: isMobile ? '0.76rem' : '0.81rem',
                   color: '#9ca3af',
                   lineHeight: 1.45,
                 }}
@@ -217,7 +227,7 @@ export const CommunityRulesModal: React.FC<CommunityRulesModalProps> = ({
             </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexShrink: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexShrink: 0, marginLeft: 'auto' }}>
             {/* VI / EN Segmented Locale Toggle */}
             <div
               role="group"
@@ -241,7 +251,8 @@ export const CommunityRulesModal: React.FC<CommunityRulesModalProps> = ({
                     data-testid={`community-rules-locale-${loc}`}
                     onClick={() => setActiveLocale(loc)}
                     style={{
-                      padding: '0.24rem 0.52rem',
+                      padding: isTouch ? '0.42rem 0.62rem' : '0.24rem 0.52rem',
+                      minHeight: isTouch ? '36px' : undefined,
                       borderRadius: '7px',
                       border: 'none',
                       background: isSelected ? 'rgba(255, 255, 255, 0.14)' : 'transparent',
@@ -264,12 +275,12 @@ export const CommunityRulesModal: React.FC<CommunityRulesModalProps> = ({
               data-testid="community-rules-close-btn"
               aria-label={content.closeBtn}
               onClick={(e) => {
-        e.stopPropagation();
-        onClose();
-      }}
+                e.stopPropagation();
+                onClose();
+              }}
               style={{
-                width: '32px',
-                height: '32px',
+                width: isTouch ? '44px' : '32px',
+                height: isTouch ? '44px' : '32px',
                 borderRadius: '10px',
                 border: '1px solid rgba(255, 255, 255, 0.09)',
                 background: 'rgba(255, 255, 255, 0.04)',
@@ -288,7 +299,7 @@ export const CommunityRulesModal: React.FC<CommunityRulesModalProps> = ({
         {/* Tab Bar */}
         <div
           style={{
-            padding: '0.75rem 1.35rem 0',
+            padding: isMobile ? '0.6rem 1rem 0' : '0.75rem 1.35rem 0',
             display: 'flex',
             alignItems: 'center',
             gap: '0.5rem',
@@ -322,20 +333,21 @@ export const CommunityRulesModal: React.FC<CommunityRulesModalProps> = ({
                   data-testid={`community-rules-tab-${tab.id}`}
                   onClick={() => setActiveTab(tab.id)}
                   style={{
-                    padding: '0.52rem 0.85rem',
+                    padding: isMobile ? '0.5rem 0.5rem' : '0.52rem 0.85rem',
+                    minHeight: isTouch ? '44px' : undefined,
                     borderRadius: '9px',
                     border: selected
                       ? '1px solid rgba(255, 255, 255, 0.12)'
                       : '1px solid transparent',
                     background: selected ? 'rgba(255, 255, 255, 0.14)' : 'transparent',
                     color: selected ? '#f3f4f6' : '#9ca3af',
-                    fontSize: '0.82rem',
+                    fontSize: isMobile ? '0.76rem' : '0.82rem',
                     fontWeight: selected ? 600 : 500,
                     cursor: 'pointer',
                     display: 'inline-flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    gap: '0.48rem',
+                    gap: isMobile ? '0.35rem' : '0.48rem',
                     transition: 'background 140ms ease, color 140ms ease',
                   }}
                 >
@@ -361,9 +373,10 @@ export const CommunityRulesModal: React.FC<CommunityRulesModalProps> = ({
         {/* Scrollable Reading Area */}
         <div
           style={{
-            flex: 1,
-            overflowY: 'auto',
-            padding: '0.9rem 1.35rem 1.1rem',
+            flex: isMobileLandscape ? '0 0 auto' : 1,
+            overflowY: isMobileLandscape ? 'visible' : 'auto',
+            WebkitOverflowScrolling: 'touch',
+            padding: isMobile ? '0.75rem 1rem 0.9rem' : '0.9rem 1.35rem 1.1rem',
             display: 'flex',
             flexDirection: 'column',
             gap: '0.72rem',
@@ -507,12 +520,12 @@ export const CommunityRulesModal: React.FC<CommunityRulesModalProps> = ({
         {/* Footer / Consent Action Bar */}
         <div
           style={{
-            padding: '0.95rem 1.35rem 1.1rem',
+            padding: isMobile ? '0.8rem 1rem 0.95rem' : '0.95rem 1.35rem 1.1rem',
             borderTop: '1px solid rgba(255, 255, 255, 0.09)',
             background: 'rgba(12, 14, 18, 0.66)',
             display: 'flex',
             flexDirection: 'column',
-            gap: '0.85rem',
+            gap: isMobile ? '0.65rem' : '0.85rem',
           }}
         >
           {mode === 'gate' ? (
@@ -527,6 +540,8 @@ export const CommunityRulesModal: React.FC<CommunityRulesModalProps> = ({
                   fontSize: '0.82rem',
                   color: '#e5e7eb',
                   lineHeight: 1.45,
+                  minHeight: isTouch ? '44px' : undefined,
+                  padding: isTouch ? '0.2rem 0' : undefined,
                 }}
               >
                 <input
@@ -536,8 +551,8 @@ export const CommunityRulesModal: React.FC<CommunityRulesModalProps> = ({
                   onChange={(e) => setAgreed(e.target.checked)}
                   style={{
                     marginTop: '0.16rem',
-                    width: '16px',
-                    height: '16px',
+                    width: isTouch ? '20px' : '16px',
+                    height: isTouch ? '20px' : '16px',
                     accentColor: '#93c5fd',
                     cursor: 'pointer',
                     flexShrink: 0,
@@ -558,11 +573,12 @@ export const CommunityRulesModal: React.FC<CommunityRulesModalProps> = ({
                 <button
                   type="button"
                   onClick={(e) => {
-        e.stopPropagation();
-        onClose();
-      }}
+                    e.stopPropagation();
+                    onClose();
+                  }}
                   style={{
                     padding: '0.54rem 0.95rem',
+                    minHeight: isTouch ? '44px' : undefined,
                     borderRadius: '10px',
                     border: '1px solid rgba(255, 255, 255, 0.09)',
                     background: 'rgba(255, 255, 255, 0.04)',
@@ -581,6 +597,7 @@ export const CommunityRulesModal: React.FC<CommunityRulesModalProps> = ({
                   onClick={handleConfirmAccept}
                   style={{
                     padding: '0.56rem 1.15rem',
+                    minHeight: isTouch ? '44px' : undefined,
                     borderRadius: '10px',
                     border: agreed
                       ? '1px solid rgba(255, 255, 255, 0.22)'
@@ -631,11 +648,12 @@ export const CommunityRulesModal: React.FC<CommunityRulesModalProps> = ({
               <button
                 type="button"
                 onClick={(e) => {
-        e.stopPropagation();
-        onClose();
-      }}
+                  e.stopPropagation();
+                  onClose();
+                }}
                 style={{
                   padding: '0.52rem 1.05rem',
+                  minHeight: isTouch ? '44px' : undefined,
                   borderRadius: '10px',
                   border: '1px solid rgba(255, 255, 255, 0.12)',
                   background: 'rgba(255, 255, 255, 0.14)',

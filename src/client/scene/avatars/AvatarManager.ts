@@ -113,6 +113,12 @@ export class AvatarManager {
   private keySprint = false;
   private jumpQueued = false;
 
+  // Mobile touch input state
+  private touchMoveRight = 0;
+  private touchMoveForward = 0;
+  private touchSprint = false;
+  private touchVerticalDir: -1 | 0 | 1 = 0;
+
   // Reusable math scratch
   private readonly tmpHead = new THREE.Vector3();
   private readonly tmpProjected = new THREE.Vector3();
@@ -470,6 +476,56 @@ export class AvatarManager {
     this.spaceHoldDuration = 0;
     this.keyDescend = false;
     this.keyAscend = false;
+    this.touchMoveRight = 0;
+    this.touchMoveForward = 0;
+    this.touchSprint = false;
+    this.touchVerticalDir = 0;
+  }
+
+  public setTouchMoveVector(right: number, forward: number): void {
+    const r = Number.isFinite(right) ? right : 0;
+    const f = Number.isFinite(forward) ? forward : 0;
+    const mag = Math.hypot(r, f);
+    if (mag > 1.0) {
+      this.touchMoveRight = r / mag;
+      this.touchMoveForward = f / mag;
+    } else {
+      this.touchMoveRight = r;
+      this.touchMoveForward = f;
+    }
+  }
+
+  public setTouchSprint(active: boolean): void {
+    this.touchSprint = Boolean(active);
+  }
+
+  public setTouchVertical(dir: -1 | 0 | 1): void {
+    this.touchVerticalDir = dir > 0 ? 1 : dir < 0 ? -1 : 0;
+  }
+
+  public triggerTouchJump(): void {
+    if (this.disposed || this.inputBlocked) return;
+    if (this.cameraController?.mode === 'first_person') return;
+    const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const isDoubleTap = nowMs - this.lastSpaceTapAt <= 340;
+    this.lastSpaceTapAt = nowMs;
+    if (isDoubleTap && !this.isFlying) {
+      this.manualFlightDisabledInAir = false;
+      this.setFlight(true);
+      const gy = this.safeGroundHeight(this.localPos.x, this.localPos.z, this.localPos.y);
+      if (this.localPos.y <= gy + 0.3) {
+        this.localPos.y = gy + 0.6;
+      }
+      this.localVelY = Math.max(this.localVelY, 8.5);
+    } else if (!this.isFlying) {
+      this.jumpQueued = true;
+    }
+  }
+
+  public triggerTouchFlightToggle(): void {
+    if (this.disposed || this.inputBlocked) return;
+    if (this.cameraController?.mode === 'first_person') return;
+    this.toggleFlight();
   }
 
   private attachInputListeners(): void {
@@ -878,16 +934,16 @@ export class AvatarManager {
       this.spaceHoldDuration = 0;
     }
 
-    let forwardInput = (this.keyForward ? 1 : 0) - (this.keyBackward ? 1 : 0);
-    let rightInput = (this.keyRight ? 1 : 0) - (this.keyLeft ? 1 : 0);
+    let forwardInput = (this.keyForward ? 1 : 0) - (this.keyBackward ? 1 : 0) + this.touchMoveForward;
+    let rightInput = (this.keyRight ? 1 : 0) - (this.keyLeft ? 1 : 0) + this.touchMoveRight;
 
     if (this.inputBlocked || camMode === 'auto_wander') {
       forwardInput = 0;
       rightInput = 0;
     }
 
-    // Manual WASD/Arrow movement cancels Pet Auto-Wander seamlessly
-    if (this.petAutoWander && (forwardInput !== 0 || rightInput !== 0)) {
+    // Manual WASD/Arrow/Touch movement cancels Pet Auto-Wander seamlessly
+    if (this.petAutoWander && (Math.abs(forwardInput) > 0.05 || Math.abs(rightInput) > 0.05)) {
       this.setPetAutoWander(false);
     }
 
@@ -930,7 +986,7 @@ export class AvatarManager {
     const activeMode: LocomotionMode = localState?.locomotion ?? 'walk';
     const mountSpec = getLocomotionMountSpec(activeMode);
 
-    let maxSpeed = wanderActiveMoving ? 10.5 : this.keySprint ? 14.5 : 9.5;
+    let maxSpeed = wanderActiveMoving ? 10.5 : (this.keySprint || this.touchSprint) ? 14.5 : 9.5;
     if (localState?.powerUp?.type === 'speed') {
       maxSpeed *= 1.45;
     }
@@ -978,7 +1034,7 @@ export class AvatarManager {
       this.tmpEventPos.set(this.localPos.x, this.localPos.y, this.localPos.z);
       this.vfxSystem.triggerMountEquipVfx(currentLocomotion, this.tmpEventPos, this.localFacing);
       localEntity?.triggerBounceImpulse();
-      if (mountSpec.autoFloat && !this.keyDescend) {
+      if (mountSpec.autoFloat && !this.keyDescend && this.touchVerticalDir >= 0) {
         this.manualFlightDisabledInAir = false;
         this.setFlight(true);
         this.localPos.y = Math.max(this.localPos.y, groundY + mountSpec.autoTakeoffAltitude);
@@ -988,6 +1044,7 @@ export class AvatarManager {
       mountSpec.autoFloat &&
       !this.isFlying &&
       !this.keyDescend &&
+      this.touchVerticalDir >= 0 &&
       !this.manualFlightDisabledInAir &&
       this.localPos.y > groundY + 0.35
     ) {
@@ -997,8 +1054,8 @@ export class AvatarManager {
 
     if (this.isFlying) {
       this.jumpQueued = false;
-      const ascending = !this.inputBlocked && (this.spacePressed || this.keyAscend);
-      const descending = !this.inputBlocked && this.keyDescend;
+      const ascending = !this.inputBlocked && (this.spacePressed || this.keyAscend || this.touchVerticalDir > 0);
+      const descending = !this.inputBlocked && (this.keyDescend || this.touchVerticalDir < 0);
 
       if (wanderActiveMoving && !ascending && !descending) {
         // Silky bird-like soaring: look-ahead terrain clearance + dual-harmonic thermal climb/glide wave

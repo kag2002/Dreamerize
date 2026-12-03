@@ -69,9 +69,40 @@ export function getSliderProgressStyle(
   };
 }
 
+export const HUD_SAFE_AREAS = {
+  top: 'var(--sat, env(safe-area-inset-top, 0px))',
+  right: 'var(--sar, env(safe-area-inset-right, 0px))',
+  bottom: 'var(--sab, env(safe-area-inset-bottom, 0px))',
+  left: 'var(--sal, env(safe-area-inset-left, 0px))',
+  gapTop: 'var(--hud-gap-top, max(12px, calc(env(safe-area-inset-top, 0px) + 8px)))',
+  gapBottom: 'var(--hud-gap-bottom, max(12px, calc(env(safe-area-inset-bottom, 0px) + 10px)))',
+  gapX: 'var(--hud-gap-x, max(12px, env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)))',
+} as const;
+
 export const VIEWER_HUD_STYLE_ID = 'dreamerize-viewer-hud-styles';
 
 export const VIEWER_HUD_CSS = `
+:root {
+  --sat: env(safe-area-inset-top, 0px);
+  --sar: env(safe-area-inset-right, 0px);
+  --sab: env(safe-area-inset-bottom, 0px);
+  --sal: env(safe-area-inset-left, 0px);
+  --hud-gap-top: max(12px, calc(var(--sat) + 8px));
+  --hud-gap-bottom: max(12px, calc(var(--sab) + 10px));
+  --hud-gap-x: max(12px, var(--sal), var(--sar));
+}
+
+@keyframes dreamerizeIntroFadeIn {
+  from {
+    opacity: 0;
+    transform: translate3d(-50%, -10px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(-50%, 0, 0) scale(1);
+  }
+}
+
 .hud-slim-slider {
   -webkit-appearance: none;
   appearance: none;
@@ -81,6 +112,7 @@ export const VIEWER_HUD_CSS = `
   margin: 0;
   padding: 0;
   outline: none;
+  touch-action: none;
 }
 
 .hud-slim-slider::-webkit-slider-runnable-track {
@@ -138,12 +170,21 @@ export const VIEWER_HUD_CSS = `
 }
 
 .hud-ctrl-btn {
-  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease, opacity 0.14s ease;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease, opacity 0.14s ease, transform 0.1s ease;
 }
 
-.hud-ctrl-btn:hover:not(:disabled) {
-  background-color: rgba(255, 255, 255, 0.1) !important;
+@media (hover: hover) and (pointer: fine) {
+  .hud-ctrl-btn:hover:not(:disabled) {
+    background-color: rgba(255, 255, 255, 0.1) !important;
+    color: #f3f4f6 !important;
+  }
+}
+
+.hud-ctrl-btn:active:not(:disabled) {
+  background-color: rgba(255, 255, 255, 0.14) !important;
   color: #f3f4f6 !important;
+  transform: scale(0.97);
 }
 
 .hud-ctrl-btn:focus-visible {
@@ -151,8 +192,14 @@ export const VIEWER_HUD_CSS = `
   outline-offset: 1px;
 }
 
+.hud-scroll {
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
 .hud-scroll::-webkit-scrollbar {
   width: 5px;
+  height: 5px;
 }
 
 .hud-scroll::-webkit-scrollbar-track {
@@ -168,6 +215,15 @@ export const VIEWER_HUD_CSS = `
   background: rgba(255, 255, 255, 0.24);
 }
 
+.hud-no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.hud-no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 .hud-sr-only {
   position: absolute;
   width: 1px;
@@ -179,12 +235,86 @@ export const VIEWER_HUD_CSS = `
   white-space: nowrap;
   border: 0;
 }
+
+@media (pointer: coarse), (max-width: 767px) {
+  .hud-slim-slider {
+    height: 36px;
+    touch-action: none;
+  }
+
+  .hud-slim-slider::-webkit-slider-runnable-track {
+    height: 6px;
+  }
+
+  .hud-slim-slider::-webkit-slider-thumb {
+    width: 22px;
+    height: 22px;
+    margin-top: -8px;
+  }
+
+  .hud-slim-slider::-moz-range-track,
+  .hud-slim-slider::-moz-range-progress {
+    height: 6px;
+  }
+
+  .hud-slim-slider::-moz-range-thumb {
+    width: 22px;
+    height: 22px;
+  }
+
+  .hud-touch-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .hud-mobile-input {
+    font-size: 16px !important;
+  }
+}
+
+@media (max-width: 639px) {
+  .hud-mobile-sheet {
+    position: fixed !important;
+    left: max(8px, var(--sal)) !important;
+    right: max(8px, var(--sar)) !important;
+    bottom: var(--hud-gap-bottom) !important;
+    top: auto !important;
+    transform: none !important;
+    width: auto !important;
+    max-width: none !important;
+    max-height: min(72dvh, calc(100dvh - var(--sat) - 72px)) !important;
+    overflow-y: auto !important;
+    border-radius: 18px !important;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+@media (max-height: 500px) and (orientation: landscape) {
+  .hud-touch-btn {
+    min-width: 38px;
+    min-height: 38px;
+  }
+
+  .hud-mobile-sheet {
+    max-height: calc(100dvh - var(--sat) - var(--sab) - 78px) !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+}
 `;
 
 export function useViewerHudStyles(): void {
   useEffect(() => {
     if (typeof document === 'undefined' || !document.head) return;
-    if (document.getElementById(VIEWER_HUD_STYLE_ID)) return;
+    const existing = document.getElementById(VIEWER_HUD_STYLE_ID);
+    if (existing) {
+      if (existing.textContent !== VIEWER_HUD_CSS) {
+        existing.textContent = VIEWER_HUD_CSS;
+      }
+      return;
+    }
     const styleEl = document.createElement('style');
     styleEl.id = VIEWER_HUD_STYLE_ID;
     styleEl.textContent = VIEWER_HUD_CSS;

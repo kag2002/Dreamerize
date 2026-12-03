@@ -400,12 +400,27 @@ export const LiveVfxInteractionPreview = React.memo<LiveVfxInteractionPreviewPro
     const choreo = createInteractionPoseDelta();
     const startMs = performance.now();
     let prevMs = startMs;
+    let lastDrawMs = 0;
     let nextBurstSec = 0;
+    const isCoarsePointer =
+      typeof window !== 'undefined' &&
+      (Boolean(window.matchMedia?.('(pointer: coarse)')?.matches) ||
+        (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0));
+    const minFrameIntervalMs = isCoarsePointer ? 34 : 0;
 
     let rafId = 0;
 
     const renderFrame = (nowMs: number) => {
       if (cancelled) return;
+      if (minFrameIntervalMs > 0 && nowMs - lastDrawMs < minFrameIntervalMs) {
+        if (typeof document === 'undefined' || !document.hidden) {
+          rafId = window.requestAnimationFrame(renderFrame);
+        } else {
+          rafId = 0;
+        }
+        return;
+      }
+      lastDrawMs = nowMs;
       const dt = Math.min(0.05, Math.max(0, (nowMs - prevMs) / 1000));
       prevMs = nowMs;
       const elapsedSec = (nowMs - startMs) / 1000;

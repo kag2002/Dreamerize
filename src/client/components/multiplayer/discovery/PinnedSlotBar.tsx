@@ -11,6 +11,7 @@ import type {
 import { createPixelEmoteDataUrl } from '../../../scene/avatars/PixelSpriteBakery';
 import { PinnedWheelSlot } from './discoveryPrefs';
 import { VFX_ACCENTS } from './LiveVfxInteractionPreview';
+import { useViewportProfile } from '../../../hooks/useViewportProfile';
 
 export function resolvePinnedSlotMeta(
   slot: PinnedWheelSlot,
@@ -187,10 +188,13 @@ export const PinnedSlotBar = React.memo<PinnedSlotBarProps>(({
   onReturnFocus,
 }) => {
   const t = ROOM_DICTIONARY[locale];
+  const { isMobile, isCoarsePointer } = useViewportProfile();
+  const isTouch = isMobile || isCoarsePointer;
   const [dragIdx, setDragIdx] = useState<number | null>(null);
   const [dragPos, setDragPos] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
   const [isPointerActive, setIsPointerActive] = useState<boolean>(false);
+  const [touchEditMode, setTouchEditMode] = useState<boolean>(false);
 
   const slotRefs = useRef<Array<HTMLDivElement | null>>([]);
   const dragStateRef = useRef<{
@@ -199,6 +203,7 @@ export const PinnedSlotBar = React.memo<PinnedSlotBarProps>(({
     startX: number;
     startY: number;
     moved: boolean;
+    allowDrag: boolean;
   } | null>(null);
   const slotsRef = useRef(slots);
   slotsRef.current = slots;
@@ -206,12 +211,22 @@ export const PinnedSlotBar = React.memo<PinnedSlotBarProps>(({
   useEffect(() => {
     if (!isPointerActive) return;
 
+    const dragThreshold = isTouch ? 12 : 5;
+
     const handlePointerMove = (e: PointerEvent) => {
       const ds = dragStateRef.current;
       if (!ds) return;
 
       const dist = Math.hypot(e.clientX - ds.startX, e.clientY - ds.startY);
-      if (!ds.moved && dist > 5) {
+      if (!ds.allowDrag) {
+        if (dist > dragThreshold) {
+          // On touch outside edit mode, treat movement as a scroll gesture rather than tap
+          ds.moved = true;
+        }
+        return;
+      }
+
+      if (!ds.moved && dist > dragThreshold) {
         ds.moved = true;
         ds.active = true;
         setDragIdx(ds.idx);
@@ -267,7 +282,7 @@ export const PinnedSlotBar = React.memo<PinnedSlotBarProps>(({
       window.removeEventListener('pointerup', handlePointerUp);
       window.removeEventListener('pointercancel', handlePointerUp);
     };
-  }, [isPointerActive, onReorder, onReturnFocus, onTriggerSlot, onUiHover]);
+  }, [isPointerActive, isTouch, onReorder, onReturnFocus, onTriggerSlot, onUiHover]);
 
   const draggedSlot = dragIdx !== null ? slots[dragIdx] : null;
   const draggedMeta = draggedSlot ? resolvePinnedSlotMeta(draggedSlot, locale) : null;
@@ -300,13 +315,47 @@ export const PinnedSlotBar = React.memo<PinnedSlotBarProps>(({
           <GripVertical size={12} color="#38bdf8" />
           {t.discovery.pinnedBarTitle}
         </span>
-        <span style={{ color: '#94a3b8' }}>{t.discovery.dragReorderHint}</span>
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
+          {!isTouch && <span style={{ color: '#94a3b8' }}>{t.discovery.dragReorderHint}</span>}
+          {isTouch && (
+            <button
+              type="button"
+              data-testid="pinned-slot-edit-toggle"
+              onClick={(e) => {
+                e.stopPropagation();
+                setTouchEditMode((prev) => !prev);
+              }}
+              style={{
+                padding: '0.2rem 0.6rem',
+                minHeight: '30px',
+                borderRadius: '999px',
+                border: touchEditMode
+                  ? '1px solid rgba(56, 189, 248, 0.7)'
+                  : '1px solid rgba(148, 163, 184, 0.3)',
+                background: touchEditMode ? 'rgba(56, 189, 248, 0.22)' : 'rgba(255, 255, 255, 0.06)',
+                color: touchEditMode ? '#e0f2fe' : '#cbd5e1',
+                fontSize: '0.68rem',
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              {touchEditMode
+                ? locale === 'vi'
+                  ? 'Xong'
+                  : 'Done'
+                : locale === 'vi'
+                  ? 'Sửa / Gỡ'
+                  : 'Edit / Unpin'}
+            </button>
+          )}
+        </div>
       </div>
 
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: compact ? 'repeat(4, minmax(0, 1fr))' : 'repeat(8, minmax(0, 1fr))',
+          gridTemplateColumns:
+            compact || isMobile ? 'repeat(4, minmax(0, 1fr))' : 'repeat(8, minmax(0, 1fr))',
           gap: '0.32rem',
         }}
       >
@@ -315,6 +364,10 @@ export const PinnedSlotBar = React.memo<PinnedSlotBarProps>(({
           const isBeingDragged = dragIdx === idx;
           const isOtherDuringDrag = dragIdx !== null && dragIdx !== idx;
           const isDockSlot = idx < 6;
+          const canDragNow = !isTouch || touchEditMode;
+          const showUnpin = Boolean(
+            onUnpin && dragIdx === null && (isTouch ? touchEditMode : hoveredIdx === idx)
+          );
 
           return (
             <div
@@ -329,20 +382,25 @@ export const PinnedSlotBar = React.memo<PinnedSlotBarProps>(({
                 if (e.button !== 0) return;
                 // Ignore unpin button click
                 if ((e.target as HTMLElement | null)?.closest('[data-unpin-btn="true"]')) return;
-                e.preventDefault();
+                if (canDragNow) {
+                  e.preventDefault();
+                }
                 dragStateRef.current = {
                   active: false,
                   idx,
                   startX: e.clientX,
                   startY: e.clientY,
                   moved: false,
+                  allowDrag: canDragNow,
                 };
                 setIsPointerActive(true);
                 setDragPos({ x: e.clientX, y: e.clientY });
               }}
               onMouseEnter={() => {
-                setHoveredIdx(idx);
-                onUiHover?.();
+                if (!isTouch) {
+                  setHoveredIdx(idx);
+                  onUiHover?.();
+                }
               }}
               onMouseLeave={() => setHoveredIdx((prev) => (prev === idx ? null : prev))}
               style={{
@@ -360,9 +418,9 @@ export const PinnedSlotBar = React.memo<PinnedSlotBarProps>(({
                     ? 'rgba(15, 23, 42, 0.85)'
                     : 'rgba(15, 23, 42, 0.52)',
                 opacity: isBeingDragged ? 0.35 : 1,
-                cursor: dragIdx !== null ? 'grabbing' : 'grab',
+                cursor: dragIdx !== null ? 'grabbing' : canDragNow ? 'grab' : 'pointer',
                 userSelect: 'none',
-                touchAction: 'none',
+                touchAction: canDragNow ? 'none' : 'pan-y',
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
@@ -385,7 +443,7 @@ export const PinnedSlotBar = React.memo<PinnedSlotBarProps>(({
                 {idx + 1}
               </span>
 
-              {onUnpin && hoveredIdx === idx && dragIdx === null && (
+              {showUnpin && (
                 <button
                   type="button"
                   data-unpin-btn="true"
@@ -394,18 +452,18 @@ export const PinnedSlotBar = React.memo<PinnedSlotBarProps>(({
                   onClick={(e) => {
                     e.stopPropagation();
                     e.currentTarget.blur();
-                    onUnpin(idx);
+                    onUnpin?.(idx);
                   }}
                   style={{
                     position: 'absolute',
-                    top: -4,
-                    right: -4,
-                    width: '15px',
-                    height: '15px',
+                    top: isTouch ? -6 : -4,
+                    right: isTouch ? -6 : -4,
+                    width: isTouch ? '24px' : '15px',
+                    height: isTouch ? '24px' : '15px',
                     borderRadius: '999px',
-                    border: '1px solid rgba(148, 163, 184, 0.4)',
+                    border: '1px solid rgba(148, 163, 184, 0.45)',
                     background: '#0f172a',
-                    color: '#cbd5e1',
+                    color: '#f8fafc',
                     display: 'inline-flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -414,7 +472,7 @@ export const PinnedSlotBar = React.memo<PinnedSlotBarProps>(({
                     zIndex: 3,
                   }}
                 >
-                  <X size={9} />
+                  <X size={isTouch ? 12 : 9} />
                 </button>
               )}
 
@@ -445,7 +503,9 @@ export const PinnedSlotBar = React.memo<PinnedSlotBarProps>(({
             position: 'fixed',
             left: dragPos.x,
             top: dragPos.y,
-            transform: 'translate(-50%, -50%) scale(1.16)',
+            transform: isTouch
+              ? 'translate(-50%, -125%) scale(1.16)'
+              : 'translate(-50%, -50%) scale(1.16)',
             zIndex: 120,
             pointerEvents: 'none',
             width: '54px',

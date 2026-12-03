@@ -296,6 +296,7 @@ export class WindChimeSanctuaryScene implements ISpace {
   private readonly raycaster = new THREE.Raycaster();
   private readonly ndcVec = new THREE.Vector2();
   private webAudioCtx: AudioContext | null = null;
+  private ownsWebAudioCtx = false;
   private chimeNoteIndex = 0;
 
   private readonly scratchMat4 = new THREE.Matrix4();
@@ -4089,6 +4090,16 @@ export class WindChimeSanctuaryScene implements ISpace {
     return this.introFlyInActive;
   }
 
+  public setSharedAudioContext(ctx: AudioContext | null): void {
+    if (ctx && ctx !== this.webAudioCtx) {
+      if (this.webAudioCtx && this.ownsWebAudioCtx) {
+        void this.webAudioCtx.close().catch(() => {});
+      }
+      this.webAudioCtx = ctx;
+      this.ownsWebAudioCtx = false;
+    }
+  }
+
   private playKoshiFurinNote(pan = 0): number {
     // Japanese Hirajoshi / Koshi pentatonic chime frequencies (Hz)
     const scale = [587.33, 659.25, 783.99, 880.0, 987.77, 1174.66, 1318.51];
@@ -4097,13 +4108,21 @@ export class WindChimeSanctuaryScene implements ISpace {
 
     try {
       if (typeof window === 'undefined') return freq;
-      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-      if (!AudioCtx) return freq;
-      if (!this.webAudioCtx) {
-        this.webAudioCtx = new AudioCtx();
+      const sharedCtx = (window as unknown as { __audioContext?: AudioContext | null }).__audioContext ?? null;
+      if (!this.webAudioCtx || (this.webAudioCtx.state as string) === 'closed') {
+        if (sharedCtx && (sharedCtx.state as string) !== 'closed') {
+          this.webAudioCtx = sharedCtx;
+          this.ownsWebAudioCtx = false;
+        } else {
+          const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+          if (!AudioCtx) return freq;
+          this.webAudioCtx = new AudioCtx();
+          this.ownsWebAudioCtx = true;
+        }
       }
-      if (this.webAudioCtx.state === 'suspended') {
-        void this.webAudioCtx.resume();
+      const ctxState = this.webAudioCtx.state as string;
+      if (ctxState === 'suspended' || ctxState === 'interrupted') {
+        void this.webAudioCtx.resume().catch(() => {});
       }
       const ctx = this.webAudioCtx;
       const now = ctx.currentTime;
@@ -4604,8 +4623,11 @@ export class WindChimeSanctuaryScene implements ISpace {
     this.nightPointLights = [];
     this.canopyFieldGroup = null;
     if (this.webAudioCtx) {
-      void this.webAudioCtx.close().catch(() => {});
+      if (this.ownsWebAudioCtx) {
+        void this.webAudioCtx.close().catch(() => {});
+      }
       this.webAudioCtx = null;
+      this.ownsWebAudioCtx = false;
     }
     this.weatherParticles?.dispose();
     this.weatherParticles = null;

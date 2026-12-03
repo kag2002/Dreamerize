@@ -21,6 +21,7 @@ import {
 } from './discoveryPrefs';
 import { LiveVfxInteractionPreview } from './LiveVfxInteractionPreview';
 import { PinnedSlotBar } from './PinnedSlotBar';
+import { useViewportProfile } from '../../../hooks/useViewportProfile';
 
 export interface QuickActionTrayProps {
   isOpen: boolean;
@@ -95,6 +96,9 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
   onUiSelect,
 }) => {
   const t = ROOM_DICTIONARY[locale];
+  const { isMobile, isMobilePortrait, isMobileLandscape, isCoarsePointer, keyboardInsetPx } =
+    useViewportProfile();
+  const isTouch = isMobile || isCoarsePointer;
   const enDict = ROOM_DICTIONARY.en;
   const viDict = ROOM_DICTIONARY.vi;
 
@@ -102,6 +106,7 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
   const [onlyFavorites, setOnlyFavorites] = useState<boolean>(false);
   const [query, setQuery] = useState<string>('');
   const [hovered, setHovered] = useState<{ kind: PinnedSlotKind; id: string } | null>(null);
+  const [showLandscapeExtras, setShowLandscapeExtras] = useState<boolean>(false);
 
   const favoriteSet = useMemo(() => new Set(prefs.favorites), [prefs.favorites]);
   const pinnedKeySet = useMemo(
@@ -184,10 +189,58 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
     onReturnFocus();
   };
 
+  const handleCardTap = (kind: PinnedSlotKind, id: string) => {
+    if (isTouch && (!hovered || hovered.kind !== kind || hovered.id !== id)) {
+      setHovered({ kind, id });
+      onUiHover?.();
+      return;
+    }
+    activateItem(kind, id);
+  };
+
+  const trayPositionStyle: React.CSSProperties = isMobilePortrait
+    ? {
+        position: 'fixed',
+        left: 'max(8px, env(safe-area-inset-left))',
+        right: 'max(8px, env(safe-area-inset-right))',
+        bottom:
+          keyboardInsetPx > 0
+            ? `${keyboardInsetPx + 8}px`
+            : 'calc(max(10px, env(safe-area-inset-bottom)) + 68px)',
+        width: 'auto',
+        maxHeight:
+          keyboardInsetPx > 0
+            ? `calc(100dvh - ${keyboardInsetPx + 24}px)`
+            : 'min(70dvh, calc(100dvh - 120px))',
+      }
+    : isMobileLandscape
+      ? {
+          position: 'fixed',
+          left: 'max(10px, env(safe-area-inset-left))',
+          right: 'max(10px, env(safe-area-inset-right))',
+          bottom:
+            keyboardInsetPx > 0
+              ? `${keyboardInsetPx + 6}px`
+              : 'calc(max(8px, env(safe-area-inset-bottom)) + 58px)',
+          width: 'auto',
+          maxWidth: '580px',
+          margin: '0 auto',
+          maxHeight: 'calc(100dvh - 76px)',
+        }
+      : {
+          position: 'fixed',
+          bottom: '76px',
+          right: '16px',
+          width: 'min(420px, calc(100vw - 32px))',
+          maxHeight: 'min(520px, calc(100dvh - 150px))',
+        };
+
   return (
     <div
       data-testid="quick-action-tray"
       data-hud-chrome="true"
+      onPointerDown={(e) => e.stopPropagation()}
+      onTouchStart={(e) => e.stopPropagation()}
       onKeyDown={(e) => {
         e.stopPropagation();
         if (e.key === 'Escape') {
@@ -198,19 +251,16 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
         }
       }}
       style={{
-        position: 'fixed',
-        bottom: '76px',
-        right: '16px',
-        width: 'min(420px, calc(100vw - 32px))',
-        maxHeight: 'min(520px, calc(100vh - 150px))',
+        ...trayPositionStyle,
         zIndex: 58,
         pointerEvents: 'auto',
         borderRadius: '16px',
-        padding: '12px 13px',
+        padding: isMobile ? '10px 11px' : '12px 13px',
         display: 'flex',
         flexDirection: 'column',
-        gap: '9px',
+        gap: isMobileLandscape ? '6px' : '9px',
         overflow: 'hidden',
+        boxSizing: 'border-box',
         ...GLASS_TRAY_SURFACE,
       }}
     >
@@ -264,7 +314,8 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
                   onUiSelect?.();
                 }}
                 style={{
-                  padding: '5px 9px',
+                  padding: isTouch ? '6px 10px' : '5px 9px',
+                  minHeight: isTouch ? '36px' : undefined,
                   borderRadius: '9px',
                   border: active
                     ? '1px solid rgba(255, 255, 255, 0.22)'
@@ -318,7 +369,7 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
               border: 'none',
               outline: 'none',
               color: '#f3f4f6',
-              fontSize: '0.72rem',
+              fontSize: isTouch ? '16px' : '0.72rem',
               fontFamily: FONT_STACK,
             }}
           />
@@ -355,7 +406,8 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
           }}
           title={t.discovery.filters.favorites}
           style={{
-            height: '26px',
+            height: isTouch ? '36px' : '26px',
+            minWidth: isTouch ? '36px' : undefined,
             padding: '0 8px',
             borderRadius: '8px',
             border: onlyFavorites
@@ -366,6 +418,7 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
             cursor: 'pointer',
             display: 'inline-flex',
             alignItems: 'center',
+            justifyContent: 'center',
             gap: '4px',
             fontSize: '0.68rem',
             fontWeight: 600,
@@ -373,6 +426,27 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
         >
           <Star size={12} fill={onlyFavorites ? '#fbbf24' : 'none'} />
         </button>
+
+        {isMobileLandscape && (
+          <button
+            type="button"
+            className="spirit-hud-btn"
+            onClick={() => setShowLandscapeExtras((prev) => !prev)}
+            style={{
+              height: '36px',
+              padding: '0 8px',
+              borderRadius: '8px',
+              border: '1px solid rgba(255, 255, 255, 0.12)',
+              background: showLandscapeExtras ? 'rgba(56, 189, 248, 0.2)' : 'rgba(255, 255, 255, 0.04)',
+              color: '#e0f2fe',
+              fontSize: '0.68rem',
+              fontWeight: 600,
+              cursor: 'pointer',
+            }}
+          >
+            {showLandscapeExtras ? (locale === 'vi' ? 'Ẩn ghim' : 'Hide Pins') : (locale === 'vi' ? 'Ghim' : 'Pins')}
+          </button>
+        )}
 
         <button
           type="button"
@@ -385,8 +459,8 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
             onReturnFocus();
           }}
           style={{
-            width: '26px',
-            height: '26px',
+            width: isTouch ? '36px' : '26px',
+            height: isTouch ? '36px' : '26px',
             borderRadius: '8px',
             border: '1px solid rgba(255, 255, 255, 0.08)',
             background: 'rgba(255, 255, 255, 0.04)',
@@ -403,16 +477,18 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
       </div>
 
       {/* Pinned Mobile-App Drag-and-Drop Bar (Slots 1..8) */}
-      <PinnedSlotBar
-        slots={prefs.pinnedWheel}
-        locale={locale}
-        compact
-        onTriggerSlot={onTriggerSlot}
-        onReorder={onReorderPinned}
-        onUnpin={onUnpinSlot}
-        onUiHover={onUiHover}
-        onReturnFocus={onReturnFocus}
-      />
+      {(!isMobileLandscape || showLandscapeExtras) && (
+        <PinnedSlotBar
+          slots={prefs.pinnedWheel}
+          locale={locale}
+          compact
+          onTriggerSlot={onTriggerSlot}
+          onReorder={onReorderPinned}
+          onUnpin={onUnpinSlot}
+          onUiHover={onUiHover}
+          onReturnFocus={onReturnFocus}
+        />
+      )}
 
       {/* Body: Live Animated Pixel Preview Bar + Compact 3-Column Grid */}
       <div
@@ -589,10 +665,13 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
         <div
           style={{
             flex: 1,
-            minHeight: '160px',
+            minHeight: isMobileLandscape ? 0 : '160px',
             overflowY: 'auto',
+            WebkitOverflowScrolling: 'touch',
             display: 'grid',
-            gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+            gridTemplateColumns: isMobilePortrait
+              ? 'repeat(2, minmax(0, 1fr))'
+              : 'repeat(3, minmax(0, 1fr))',
             gap: '6px',
             alignContent: 'start',
             paddingRight: '3px',
@@ -612,10 +691,11 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
                     setHovered({ kind: 'interaction', id: spec.id });
                     onUiHover?.();
                   }}
-                  onClick={() => activateItem('interaction', spec.id)}
+                  onClick={() => handleCardTap('interaction', spec.id)}
                   style={{
                     position: 'relative',
-                    padding: '7px 8px',
+                    padding: isTouch ? '10px 8px' : '7px 8px',
+                    minHeight: isTouch ? '44px' : undefined,
                     borderRadius: '10px',
                     border: isPreviewed
                       ? '1px solid rgba(255, 255, 255, 0.24)'
@@ -633,7 +713,7 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
                     gap: '4px',
                   }}
                 >
-                  <div style={{ position: 'absolute', top: 5, right: 5, display: 'flex', gap: '3px' }}>
+                  <div style={{ position: 'absolute', top: 2, right: 2, display: 'flex', gap: '2px' }}>
                     <button
                       type="button"
                       data-testid={`quick-pin-interaction-${spec.id}`}
@@ -650,10 +730,10 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
                         background: 'transparent',
                         color: pinned ? '#38bdf8' : '#6b7280',
                         cursor: 'pointer',
-                        padding: 0,
+                        padding: isTouch ? '6px' : 0,
                       }}
                     >
-                      <Pin size={11} />
+                      <Pin size={isTouch ? 13 : 11} />
                     </button>
                     <button
                       type="button"
@@ -669,10 +749,10 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
                         background: 'transparent',
                         color: fav ? '#fbbf24' : '#6b7280',
                         cursor: 'pointer',
-                        padding: 0,
+                        padding: isTouch ? '6px' : 0,
                       }}
                     >
-                      <Star size={11} fill={fav ? '#fbbf24' : 'none'} />
+                      <Star size={isTouch ? 13 : 11} fill={fav ? '#fbbf24' : 'none'} />
                     </button>
                   </div>
                   <Zap size={13} color={isPreviewed ? '#f3f4f6' : '#9ca3af'} />
@@ -705,10 +785,11 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
                     setHovered({ kind: 'vfx', id: vfxId });
                     onUiHover?.();
                   }}
-                  onClick={() => activateItem('vfx', vfxId)}
+                  onClick={() => handleCardTap('vfx', vfxId)}
                   style={{
                     position: 'relative',
-                    padding: '7px 8px',
+                    padding: isTouch ? '10px 8px' : '7px 8px',
+                    minHeight: isTouch ? '44px' : undefined,
                     borderRadius: '10px',
                     border: isPreviewed
                       ? '1px solid rgba(255, 255, 255, 0.24)'
@@ -726,7 +807,7 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
                     gap: '4px',
                   }}
                 >
-                  <div style={{ position: 'absolute', top: 5, right: 5, display: 'flex', gap: '3px' }}>
+                  <div style={{ position: 'absolute', top: 2, right: 2, display: 'flex', gap: '2px' }}>
                     <button
                       type="button"
                       data-testid={`quick-pin-vfx-${vfxId}`}
@@ -743,10 +824,10 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
                         background: 'transparent',
                         color: pinned ? '#38bdf8' : '#6b7280',
                         cursor: 'pointer',
-                        padding: 0,
+                        padding: isTouch ? '6px' : 0,
                       }}
                     >
-                      <Pin size={11} />
+                      <Pin size={isTouch ? 13 : 11} />
                     </button>
                     <button
                       type="button"
@@ -762,10 +843,10 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
                         background: 'transparent',
                         color: fav ? '#fbbf24' : '#6b7280',
                         cursor: 'pointer',
-                        padding: 0,
+                        padding: isTouch ? '6px' : 0,
                       }}
                     >
-                      <Star size={11} fill={fav ? '#fbbf24' : 'none'} />
+                      <Star size={isTouch ? 13 : 11} fill={fav ? '#fbbf24' : 'none'} />
                     </button>
                   </div>
                   <Wand2 size={13} color={isPreviewed ? '#f3f4f6' : '#9ca3af'} />
@@ -798,10 +879,11 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
                     setHovered({ kind: 'emote', id: emId });
                     onUiHover?.();
                   }}
-                  onClick={() => activateItem('emote', emId)}
+                  onClick={() => handleCardTap('emote', emId)}
                   style={{
                     position: 'relative',
-                    padding: '7px 6px',
+                    padding: isTouch ? '10px 6px' : '7px 6px',
+                    minHeight: isTouch ? '44px' : undefined,
                     borderRadius: '10px',
                     border: isPreviewed
                       ? '1px solid rgba(255, 255, 255, 0.24)'
@@ -821,7 +903,7 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
                     textAlign: 'center',
                   }}
                 >
-                  <div style={{ position: 'absolute', top: 5, right: 5, display: 'flex', gap: '3px' }}>
+                  <div style={{ position: 'absolute', top: 2, right: 2, display: 'flex', gap: '2px' }}>
                     <button
                       type="button"
                       data-testid={`quick-pin-emote-${emId}`}
@@ -838,10 +920,10 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
                         background: 'transparent',
                         color: pinned ? '#38bdf8' : '#6b7280',
                         cursor: 'pointer',
-                        padding: 0,
+                        padding: isTouch ? '6px' : 0,
                       }}
                     >
-                      <Pin size={11} />
+                      <Pin size={isTouch ? 13 : 11} />
                     </button>
                     <button
                       type="button"
@@ -857,10 +939,10 @@ export const QuickActionTray: React.FC<QuickActionTrayProps> = ({
                         background: 'transparent',
                         color: fav ? '#fbbf24' : '#6b7280',
                         cursor: 'pointer',
-                        padding: 0,
+                        padding: isTouch ? '6px' : 0,
                       }}
                     >
-                      <Star size={11} fill={fav ? '#fbbf24' : 'none'} />
+                      <Star size={isTouch ? 13 : 11} fill={fav ? '#fbbf24' : 'none'} />
                     </button>
                   </div>
                   <img

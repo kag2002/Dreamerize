@@ -7,6 +7,7 @@ import type {
 } from '../../../shared/types/multiplayer';
 import type { ProjectedSpiritBubble } from '../../scene/avatars/AvatarManager';
 import { createPixelEmoteDataUrl } from '../../scene/avatars/PixelSpriteBakery';
+import { useViewportProfile } from '../../hooks/useViewportProfile';
 
 const MAX_MOUNTED_BUBBLES = 36;
 const MAX_BUBBLE_DIST_SQ = 45 * 45;
@@ -60,6 +61,7 @@ interface PlayerBubbleItemProps {
   emoteMagnified: boolean;
   emoteFrame: number;
   statusSign: string;
+  compactMobile: boolean;
   nodeRef: (el: HTMLDivElement | null) => void;
 }
 
@@ -76,6 +78,7 @@ const PlayerBubbleItem = React.memo(function PlayerBubbleItem({
   emoteMagnified,
   emoteFrame,
   statusSign,
+  compactMobile,
   nodeRef,
 }: PlayerBubbleItemProps) {
   const roleBadge = role === 'host' ? 'HOST' : role === 'intern' ? 'INTERN' : null;
@@ -136,8 +139,8 @@ const PlayerBubbleItem = React.memo(function PlayerBubbleItem({
             src={createPixelEmoteDataUrl(emoteId, emoteFrame)}
             alt={emoteId}
             style={{
-              width: emoteMagnified ? 46 : 30,
-              height: emoteMagnified ? 46 : 30,
+              width: emoteMagnified ? (compactMobile ? 36 : 46) : compactMobile ? 26 : 30,
+              height: emoteMagnified ? (compactMobile ? 36 : 46) : compactMobile ? 26 : 30,
               imageRendering: 'pixelated',
               objectFit: 'contain',
               display: 'block',
@@ -151,13 +154,13 @@ const PlayerBubbleItem = React.memo(function PlayerBubbleItem({
         <div
           key={`${playerId}-${chatExpiresAt}-${chatText}`}
           style={{
-            maxWidth: '210px',
-            padding: '0.34rem 0.62rem',
+            maxWidth: compactMobile ? 'min(170px, 46vw)' : '210px',
+            padding: compactMobile ? '0.28rem 0.5rem' : '0.34rem 0.62rem',
             borderRadius: '12px',
             background: chatBg,
             border: chatBorder,
             color: '#f8fafc',
-            fontSize: '0.76rem',
+            fontSize: compactMobile ? '0.72rem' : '0.76rem',
             fontWeight: 500,
             lineHeight: 1.32,
             textAlign: 'center',
@@ -174,7 +177,7 @@ const PlayerBubbleItem = React.memo(function PlayerBubbleItem({
       {statusSign && (
         <div
           style={{
-            maxWidth: '170px',
+            maxWidth: compactMobile ? 'min(140px, 40vw)' : '170px',
             padding: '0.14rem 0.45rem',
             borderRadius: '999px',
             background: 'rgba(30, 41, 59, 0.9)',
@@ -250,6 +253,12 @@ export const FloatingSpiritBubbles = React.forwardRef<
   { snapshot, localPlayerId, locale, onDeclineContagion, onAcceptCombine },
   ref
 ) {
+  const viewport = useViewportProfile();
+  const { isMobile, isMobileLandscape, isCoarsePointer, keyboardInsetPx } = viewport;
+  const isTouch = isMobile || isCoarsePointer;
+  const viewportRef = useRef(viewport);
+  viewportRef.current = viewport;
+
   const nodeRefs = useRef<Map<string, HTMLDivElement>>(new Map());
   const lastStyleRef = useRef<Map<string, { x: number; y: number; op: number; vis: boolean }>>(
     new Map()
@@ -324,8 +333,16 @@ export const FloatingSpiritBubbles = React.forwardRef<
             continue;
           }
 
-          const sx = Math.round(b.screenX);
-          const sy = Math.round(b.screenY);
+          let sx = Math.round(b.screenX);
+          let sy = Math.round(b.screenY);
+          const vp = viewportRef.current;
+          if (vp.isMobile && vp.width > 0 && vp.height > 0) {
+            const halfPadX = Math.min(86, Math.round(vp.width * 0.24));
+            const minY = vp.isMobileLandscape ? 54 : 68;
+            const maxY = vp.height - (vp.isMobileLandscape ? 54 : 84);
+            sx = Math.max(halfPadX, Math.min(vp.width - halfPadX, sx));
+            sy = Math.max(minY, Math.min(maxY, sy));
+          }
           const op = Math.round(Math.max(0.18, Math.min(1, b.proximityFactor)) * 50) / 50;
 
           if (!prev) {
@@ -378,12 +395,14 @@ export const FloatingSpiritBubbles = React.forwardRef<
     [snapshot, localPlayerId]
   );
 
+  const maxMountedBubbles = isMobile ? 14 : MAX_MOUNTED_BUBBLES;
+
   // Cap mounted DOM bubbles so 500+ players never flood the DOM or GPU compositor.
   // Always keeps local player, players with active chat/emote/statusSign, and nearest neighbors.
   const mountedPlayers = useMemo(() => {
     if (!snapshot) return [];
     const players = snapshot.players;
-    if (players.length <= MAX_MOUNTED_BUBBLES) return players;
+    if (players.length <= maxMountedBubbles) return players;
 
     const lx = localPlayer ? localPlayer.pos[0] : 0;
     const lz = localPlayer ? localPlayer.pos[2] : 0;
@@ -406,13 +425,13 @@ export const FloatingSpiritBubbles = React.forwardRef<
     }
 
     scored.sort((a, b) => (a.priority !== b.priority ? a.priority - b.priority : a.distSq - b.distSq));
-    const limit = Math.min(scored.length, MAX_MOUNTED_BUBBLES);
+    const limit = Math.min(scored.length, maxMountedBubbles);
     const result: SpiritPlayerState[] = new Array(limit);
     for (let i = 0; i < limit; i++) {
       result[i] = scored[i].player;
     }
     return result;
-  }, [snapshot, localPlayer, localPlayerId]);
+  }, [snapshot, localPlayer, localPlayerId, maxMountedBubbles]);
 
   if (!snapshot) return null;
 
@@ -453,6 +472,7 @@ export const FloatingSpiritBubbles = React.forwardRef<
             emoteMagnified={Boolean(emote?.magnified)}
             emoteFrame={emote ? emoteFrame : 0}
             statusSign={statusSign}
+            compactMobile={isMobile}
             nodeRef={getPlayerNodeRef(player.id)}
           />
         );
@@ -461,11 +481,23 @@ export const FloatingSpiritBubbles = React.forwardRef<
       {/* Floating Click-to-Decline Contagion Pill for Local Player */}
       {localPlayer?.pendingContagion && (
         <div
+          onPointerDown={(e) => e.stopPropagation()}
+          onTouchStart={(e) => e.stopPropagation()}
           style={{
             position: 'fixed',
-            bottom: '122px',
+            ...(isMobileLandscape
+              ? { top: 'max(54px, calc(env(safe-area-inset-top) + 46px))' }
+              : {
+                  bottom:
+                    keyboardInsetPx > 0
+                      ? `${keyboardInsetPx + 66}px`
+                      : isMobile
+                        ? 'max(78px, calc(env(safe-area-inset-bottom) + 70px))'
+                        : '122px',
+                }),
             left: '50%',
             transform: 'translateX(-50%)',
+            maxWidth: 'calc(100vw - 24px)',
             pointerEvents: 'auto',
             zIndex: 35,
             animation: 'spiritBubblePopIn 180ms ease-out forwards',
@@ -482,9 +514,13 @@ export const FloatingSpiritBubbles = React.forwardRef<
             style={{
               display: 'inline-flex',
               alignItems: 'center',
+              justifyContent: 'center',
+              flexWrap: isMobile ? 'wrap' : 'nowrap',
               gap: '0.5rem',
-              padding: '0.48rem 0.95rem',
-              borderRadius: '999px',
+              padding: isTouch ? '0.58rem 0.95rem' : '0.48rem 0.95rem',
+              minHeight: isTouch ? '44px' : undefined,
+              maxWidth: '100%',
+              borderRadius: isMobile ? '16px' : '999px',
               background: 'linear-gradient(135deg, rgba(220, 38, 38, 0.9), rgba(234, 88, 12, 0.9))',
               border: '1px solid rgba(254, 202, 202, 0.7)',
               color: '#ffffff',
@@ -523,11 +559,31 @@ export const FloatingSpiritBubbles = React.forwardRef<
       {/* Non-intrusive Combine Offer Toast(s) targeting Local Player */}
       {incomingCombineOffers.length > 0 && (
         <div
+          onPointerDown={(e) => e.stopPropagation()}
+          onTouchStart={(e) => e.stopPropagation()}
           style={{
             position: 'fixed',
-            bottom: localPlayer?.pendingContagion ? '172px' : '122px',
+            ...(isMobileLandscape
+              ? {
+                  top: localPlayer?.pendingContagion
+                    ? 'max(108px, calc(env(safe-area-inset-top) + 100px))'
+                    : 'max(54px, calc(env(safe-area-inset-top) + 46px))',
+                }
+              : {
+                  bottom:
+                    keyboardInsetPx > 0
+                      ? `${keyboardInsetPx + (localPlayer?.pendingContagion ? 124 : 66)}px`
+                      : isMobile
+                        ? localPlayer?.pendingContagion
+                          ? 'max(134px, calc(env(safe-area-inset-bottom) + 126px))'
+                          : 'max(78px, calc(env(safe-area-inset-bottom) + 70px))'
+                        : localPlayer?.pendingContagion
+                          ? '172px'
+                          : '122px',
+                }),
             left: '50%',
             transform: 'translateX(-50%)',
+            maxWidth: 'calc(100vw - 24px)',
             display: 'flex',
             flexDirection: 'column',
             gap: '0.4rem',
@@ -541,14 +597,17 @@ export const FloatingSpiritBubbles = React.forwardRef<
               style={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: '0.6rem',
-                padding: '0.48rem 0.85rem',
-                borderRadius: '999px',
+                justifyContent: 'center',
+                flexWrap: isMobile ? 'wrap' : 'nowrap',
+                gap: '0.5rem 0.6rem',
+                padding: isMobile ? '0.55rem 0.85rem' : '0.48rem 0.85rem',
+                borderRadius: isMobile ? '16px' : '999px',
                 background: 'rgba(15, 23, 42, 0.9)',
                 border: '1px solid rgba(192, 132, 252, 0.65)',
                 backdropFilter: 'blur(12px)',
                 color: '#f8fafc',
                 fontSize: '0.78rem',
+                textAlign: isMobile ? 'center' : 'left',
                 boxShadow: '0 10px 28px rgba(88, 28, 135, 0.45)',
                 animation: 'spiritBubblePopIn 180ms ease-out forwards',
               }}
@@ -568,7 +627,8 @@ export const FloatingSpiritBubbles = React.forwardRef<
                   onAcceptCombine(offer.id);
                 }}
                 style={{
-                  padding: '0.26rem 0.68rem',
+                  padding: isTouch ? '0.45rem 0.85rem' : '0.26rem 0.68rem',
+                  minHeight: isTouch ? '40px' : undefined,
                   borderRadius: '999px',
                   border: '1px solid rgba(216, 180, 254, 0.8)',
                   background: 'linear-gradient(135deg, #9333ea, #ec4899)',

@@ -11,7 +11,11 @@ import {
   EffectiveRenderStyle,
   RenderStatsSnapshot
 } from './postprocessing/CinematicPipeline';
-import { QUALITY_PRESETS } from './framework/QualityPreset';
+import {
+  QUALITY_PRESETS,
+  detectDefaultQualityTier,
+  isMobileOrTabletDevice
+} from './framework/QualityPreset';
 import {
   createBuiltInSpaceBySlug,
   createBuiltInSpaceSyncIfFast,
@@ -96,6 +100,13 @@ export class SpaceEngine {
   private disposed = false;
   private resizeObserver: ResizeObserver | null = null;
   private boundResizeHandler: (() => void) | null = null;
+  private boundOrientationHandler: (() => void) | null = null;
+  private orientationResizeTimer: ReturnType<typeof setTimeout> | null = null;
+  private boundVisualViewportHandler: (() => void) | null = null;
+  private boundContextLostHandler: ((e: Event) => void) | null = null;
+  private boundContextRestoredHandler: (() => void) | null = null;
+  private wasRunningBeforeContextLoss = false;
+  private externalTouchMoveOnly = false;
   private boundUnloadHandler: (() => void) | null = null;
   private switchChain: Promise<void> = Promise.resolve();
   private switchRequestId = 0;
@@ -107,8 +118,13 @@ export class SpaceEngine {
   private qualityTier: QualityTier = 'high';
   private qualityDprCap: number | null = null;
   private adaptiveDprScale = 1.0;
+  private adaptiveDprCooldownSec = 0;
   private slowFrameAccumSec = 0;
   private fastFrameAccumSec = 0;
+  private lastResizeWidth = 0;
+  private lastResizeHeight = 0;
+  private lastResizeDpr = 0;
+  private isLoadingSpace = false;
   private userSelectedQuality = false;
   private readonly baselineAtmosphere = new WeakMap<ISpace, BaselineSceneMood>();
   public lastRenderStats: RenderStatsSnapshot | null = null;
@@ -156,6 +172,7 @@ export class SpaceEngine {
   public set cameraController(controller: CameraController | null) {
     this._cameraController = controller;
     if (controller) {
+      controller.getFPVController?.().setExternalTouchMoveOnly(this.externalTouchMoveOnly);
       this.hookCameraControllerForIntroAutoSkip(controller);
     }
   }
@@ -195,7 +212,11 @@ export class SpaceEngine {
 
   constructor(container: HTMLElement, options: SpaceEngineOptions = {}) {
     this.container = container;
-    this.maxPixelRatio = options.maxPixelRatio ?? 2.0;
+    const detectedTier = detectDefaultQualityTier();
+    this.qualityTier = detectedTier;
+    this.qualityDprCap = QUALITY_PRESETS[detectedTier].dprCap;
+    const defaultMaxDpr = isMobileOrTabletDevice() ? 1.5 : 1.75;
+    this.maxPixelRatio = options.maxPixelRatio ?? defaultMaxDpr;
     this.clock = options.clock ?? new THREE.Clock();
 
     // 1. Setup Camera
@@ -222,14 +243,20 @@ export class SpaceEngine {
       try {
         (this.renderer.domElement as any).id = 'space-canvas';
         if ((this.renderer.domElement as any).style) {
-          (this.renderer.domElement as any).style.imageRendering = 'auto';
-          (this.renderer.domElement as any).style.display = 'block';
-          (this.renderer.domElement as any).style.width = '100%';
-          (this.renderer.domElement as any).style.height = '100%';
+          const st = (this.renderer.domElement as any).style;
+          st.imageRendering = 'auto';
+          st.display = 'block';
+          st.width = '100%';
+          st.height = '100%';
+          st.touchAction = 'none';
+          st.userSelect = 'none';
+          st.webkitUserSelect = 'none';
+          st.webkitTouchCallout = 'none';
         }
       } catch {
         // Ignore read-only mock properties in unit tests
       }
+      this.setupWebGLContextListeners();
     }
 
     // Mount canvas to container if not already attached
@@ -259,7 +286,7 @@ export class SpaceEngine {
   private createDefaultRenderer(options: SpaceEngineOptions): THREE.WebGLRenderer {
     try {
       const renderer = new THREE.WebGLRenderer({
-        antialias: options.antialias ?? true,
+        antialias: options.antialias ?? this.qualityTier !== 'low',
         alpha: options.alpha ?? false,
         powerPreference: options.powerPreference ?? 'high-performance'
       });
@@ -300,7 +327,7 @@ export class SpaceEngine {
     }
   }
 
-  private applyPixelRatio(): void {
+  private applyPixelRatio(): number {
     const dpr = typeof window !== 'undefined' ? window.devicePixelRatio : 1;
     const effectiveCap =
       this.qualityDprCap !== null
@@ -312,9 +339,14 @@ export class SpaceEngine {
         ? Math.max(0.75, Math.round(baseDpr * this.adaptiveDprScale * 100) / 100)
         : baseDpr;
     this.renderer.setPixelRatio(scaledDpr);
+    return scaledDpr;
   }
 
   private updateAdaptiveDpr(deltaSec: number): void {
+    if (this.adaptiveDprCooldownSec > 0) {
+      this.adaptiveDprCooldownSec = Math.max(0, this.adaptiveDprCooldownSec - Math.max(0, deltaSec));
+      return;
+    }
     if (deltaSec <= 0 || deltaSec >= 0.095) return; // ignore tab-switch spikes
     if (deltaSec > 0.032) {
       // Sustained < 31 FPS
@@ -361,9 +393,49 @@ export class SpaceEngine {
     this.getActivePipeline()?.setQualityTier(tier);
   }
 
+  private setupWebGLContextListeners(): void {
+    const domEl = this.renderer?.domElement as unknown as {
+      addEventListener?: (type: string, listener: EventListener) => void;
+    } | null;
+    if (!domEl || typeof domEl.addEventListener !== 'function') return;
+
+    this.boundContextLostHandler = (e: Event) => {
+      if (e.cancelable) e.preventDefault();
+      this.wasRunningBeforeContextLoss = this.isLoopRunning;
+      this.stop();
+    };
+    this.boundContextRestoredHandler = () => {
+      if (this.disposed) return;
+      this.lastResizeWidth = 0;
+      this.lastResizeHeight = 0;
+      this.resize();
+      if (this.wasRunningBeforeContextLoss) {
+        this.wasRunningBeforeContextLoss = false;
+        this.start();
+      }
+    };
+    domEl.addEventListener('webglcontextlost', this.boundContextLostHandler as EventListener);
+    domEl.addEventListener('webglcontextrestored', this.boundContextRestoredHandler as EventListener);
+  }
+
   private setupResizeListeners(): void {
     this.boundResizeHandler = () => {
       this.resize();
+    };
+
+    this.boundOrientationHandler = () => {
+      this.resize();
+      if (this.orientationResizeTimer !== null) {
+        clearTimeout(this.orientationResizeTimer);
+      }
+      this.orientationResizeTimer = setTimeout(() => {
+        this.orientationResizeTimer = null;
+        if (!this.disposed) this.resize();
+      }, 180);
+    };
+
+    this.boundVisualViewportHandler = () => {
+      if (!this.disposed) this.resize();
     };
 
     if (typeof ResizeObserver !== 'undefined' && this.container) {
@@ -375,6 +447,10 @@ export class SpaceEngine {
 
     if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
       window.addEventListener('resize', this.boundResizeHandler);
+      window.addEventListener('orientationchange', this.boundOrientationHandler);
+      if (window.visualViewport && typeof window.visualViewport.addEventListener === 'function') {
+        window.visualViewport.addEventListener('resize', this.boundVisualViewportHandler);
+      }
       this.boundUnloadHandler = () => {
         if (this.activeSpace) {
           try {
@@ -401,11 +477,35 @@ export class SpaceEngine {
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
 
-    this.applyPixelRatio();
+    const dpr = this.applyPixelRatio();
+    if (
+      width === this.lastResizeWidth &&
+      height === this.lastResizeHeight &&
+      Math.abs(dpr - this.lastResizeDpr) < 1e-4
+    ) {
+      return;
+    }
+
+    this.lastResizeWidth = width;
+    this.lastResizeHeight = height;
+    this.lastResizeDpr = dpr;
+
     this.renderer.setSize(width, height);
     if (this.overridePipeline) {
-      const pr = typeof this.renderer.getPixelRatio === 'function' ? this.renderer.getPixelRatio() : 1;
+      const pr = typeof this.renderer.getPixelRatio === 'function' ? this.renderer.getPixelRatio() : dpr;
       this.overridePipeline.setSize(width, height, pr);
+    }
+
+    if (this.activeSpace && !this.isLoadingSpace && this.isLoopRunning) {
+      try {
+        if (this.overridePipeline && this.renderStyle !== 'default') {
+          this.overridePipeline.renderFrame(this.renderer, this.camera, 0, this.clock.getElapsedTime());
+        } else {
+          this.activeSpace.render(this.renderer, this.camera);
+        }
+      } catch {
+        // Ignore re-render errors in mock/minimal renderers
+      }
     }
   }
 
@@ -809,120 +909,145 @@ export class SpaceEngine {
       return;
     }
 
-    const reqId = expectedSwitchId ?? loadId;
-    const meta = {
-      slug: progressMeta?.slug ?? space.slug,
-      name: progressMeta?.name ?? space.name,
-      subtitle: progressMeta?.subtitle,
-      accentColor: progressMeta?.accentColor,
-      gradient: progressMeta?.gradient
-    };
-
-    // 1. Yield to paint overlay before disposing previous GPU resources
-    this.emitLoadProgress(meta, 'cleaning', 32, reqId, true);
-    await this.yieldForPaint();
-    if (isStale()) {
-      return;
-    }
-
-    this.detachAvatarManager();
-    this.cancelActiveIntroWithoutTeleport();
-    disposeCachedTextures();
-
-    if (this.overridePipeline) {
-      this.overridePipeline.dispose();
-      this.overridePipeline = null;
-    }
-
-    if (this.activeSpace) {
-      try {
-        this.activeSpace.dispose();
-        this.disposerInvoked = true;
-        if (typeof window !== 'undefined') {
-          (window as any).__threeResourceDisposerInvoked = true;
-          try {
-            window.sessionStorage?.setItem('__threeResourceDisposerInvoked', 'true');
-          } catch {}
-        }
-      } catch (err) {
-        console.warn('Error disposing previous space:', err);
-      }
-      this.activeSpace = null;
-    }
-
-    // 2. Yield before heavy synchronous scene graph construction & asset setup
-    this.emitLoadProgress(meta, 'building', 50, reqId, true);
-    await this.yieldForPaint();
-    if (isStale()) {
-      return;
-    }
-
-    await space.init(this.renderer, this.camera, config);
-    if (isStale()) {
-      try {
-        space.dispose();
-      } catch {}
-      return;
-    }
-
-    this.atmosphereState = null;
-    this.cinematicLetterbox = 0;
-    this.activeSpace = space;
-
-    // 3. Align camera to spawn point with exact YXZ orientation and synced controllers
-    const spawn = space.getSpawnPoint();
-    if (spawn) {
-      if (this.cameraController) {
-        this.cameraController.teleportTo(spawn.position, spawn.lookAt, { preservePerch: false });
-      } else {
-        this.camera.position.copy(spawn.position);
-        this.camera.rotation.order = 'YXZ';
-        this.camera.lookAt(spawn.lookAt);
-        this.camera.updateMatrixWorld(true);
-      }
-    } else if (this.cameraController) {
-      this.cameraController.resetElevation();
-      this.cameraController.getFPVController().syncFromCamera();
-      this.cameraController.getWanderController().syncFromCamera();
-    }
-
-    if (typeof window !== 'undefined') {
-      const w = window as any;
-      w.currentSpace = space;
-      w.__currentSpace = space;
-      w.__threeScene = this.scene;
-      w.__threeRenderer = this.renderer;
-      w.__threeCamera = this.camera;
-    }
-
-    this.applyRenderStyleToActiveSpace();
-    if (this.userSelectedQuality) {
-      space.setQualityTier?.(this.qualityTier);
-      this.getActivePipeline()?.setQualityTier(this.qualityTier);
-    }
-
-    // 4. Pre-compile GPU shaders & render 1 warm-up frame behind overlay to avoid first-frame stutter
-    this.emitLoadProgress(meta, 'warming', 78, reqId, true);
-    await this.yieldForPaint();
-    if (isStale()) {
-      return;
-    }
+    this.isLoadingSpace = true;
+    this.adaptiveDprCooldownSec = 4.5;
+    this.slowFrameAccumSec = 0;
+    this.fastFrameAccumSec = 0;
 
     try {
-      const rendererAny = this.renderer as unknown as {
-        compile?: (scene: THREE.Scene, camera: THREE.Camera) => void;
+      const reqId = expectedSwitchId ?? loadId;
+      const meta = {
+        slug: progressMeta?.slug ?? space.slug,
+        name: progressMeta?.name ?? space.name,
+        subtitle: progressMeta?.subtitle,
+        accentColor: progressMeta?.accentColor,
+        gradient: progressMeta?.gradient
       };
-      if (typeof rendererAny.compile === 'function' && this.scene) {
-        rendererAny.compile(this.scene, this.camera);
-      }
-      space.update(0.016, 0);
-      space.render(this.renderer, this.camera);
-    } catch {
-      // Ignore warm-up errors in mock/minimal renderers
-    }
 
-    if (expectedSwitchId === undefined && !isStale()) {
-      this.emitLoadProgress(meta, 'ready', 100, reqId, true);
+      // 1. Yield to paint overlay before disposing previous GPU resources
+      this.emitLoadProgress(meta, 'cleaning', 32, reqId, true);
+      await this.yieldForPaint();
+      if (isStale()) {
+        return;
+      }
+
+      this.detachAvatarManager();
+      this.cancelActiveIntroWithoutTeleport();
+      disposeCachedTextures();
+
+      if (this.overridePipeline) {
+        this.overridePipeline.dispose();
+        this.overridePipeline = null;
+      }
+
+      if (this.activeSpace) {
+        try {
+          this.activeSpace.dispose();
+          this.disposerInvoked = true;
+          if (typeof window !== 'undefined') {
+            (window as any).__threeResourceDisposerInvoked = true;
+            try {
+              window.sessionStorage?.setItem('__threeResourceDisposerInvoked', 'true');
+            } catch {}
+          }
+        } catch (err) {
+          console.warn('Error disposing previous space:', err);
+        }
+        this.activeSpace = null;
+      }
+
+      // 2. Yield before heavy synchronous scene graph construction & asset setup
+      this.emitLoadProgress(meta, 'building', 50, reqId, true);
+      await this.yieldForPaint();
+      if (isStale()) {
+        return;
+      }
+
+      await space.init(this.renderer, this.camera, config);
+      if (isStale()) {
+        try {
+          space.dispose();
+        } catch {}
+        return;
+      }
+
+      this.atmosphereState = null;
+      this.cinematicLetterbox = 0;
+      this.activeSpace = space;
+
+      // 3. Align camera to spawn point with exact YXZ orientation and synced controllers
+      const spawn = space.getSpawnPoint();
+      if (spawn) {
+        if (this.cameraController) {
+          this.cameraController.teleportTo(spawn.position, spawn.lookAt, { preservePerch: false });
+        } else {
+          this.camera.position.copy(spawn.position);
+          this.camera.rotation.order = 'YXZ';
+          this.camera.lookAt(spawn.lookAt);
+          this.camera.updateMatrixWorld(true);
+        }
+      } else if (this.cameraController) {
+        this.cameraController.resetElevation();
+        this.cameraController.getFPVController().syncFromCamera();
+        this.cameraController.getWanderController().syncFromCamera();
+      }
+
+      if (typeof window !== 'undefined') {
+        const w = window as any;
+        w.currentSpace = space;
+        w.__currentSpace = space;
+        w.__threeScene = this.scene;
+        w.__threeRenderer = this.renderer;
+        w.__threeCamera = this.camera;
+      }
+
+      this.applyRenderStyleToActiveSpace();
+      const sharedAudioCtx = this.audioManager?.getAudioContext?.() ?? null;
+      if (sharedAudioCtx) {
+        const spaceWithSharedAudio = space as unknown as {
+          setSharedAudioContext?: (ctx: AudioContext | null) => void;
+        };
+        spaceWithSharedAudio.setSharedAudioContext?.(sharedAudioCtx);
+      }
+      if (this.userSelectedQuality) {
+        space.setQualityTier?.(this.qualityTier);
+        this.getActivePipeline()?.setQualityTier(this.qualityTier);
+      } else {
+        const spaceTier = space.getQualityTier?.();
+        if (spaceTier && QUALITY_PRESETS[spaceTier]) {
+          this.qualityTier = spaceTier;
+          this.qualityDprCap = QUALITY_PRESETS[spaceTier].dprCap;
+          this.applyPixelRatio();
+        }
+      }
+
+      // 4. Pre-compile GPU shaders & render 1 warm-up frame behind overlay to avoid first-frame stutter
+      this.emitLoadProgress(meta, 'warming', 78, reqId, true);
+      await this.yieldForPaint();
+      if (isStale()) {
+        return;
+      }
+
+      try {
+        const rendererAny = this.renderer as unknown as {
+          compile?: (scene: THREE.Scene, camera: THREE.Camera) => void;
+        };
+        if (typeof rendererAny.compile === 'function' && this.scene) {
+          rendererAny.compile(this.scene, this.camera);
+        }
+        space.update(0.016, 0);
+        space.render(this.renderer, this.camera);
+      } catch {
+        // Ignore warm-up errors in mock/minimal renderers
+      }
+
+      if (expectedSwitchId === undefined && !isStale()) {
+        this.emitLoadProgress(meta, 'ready', 100, reqId, true);
+      }
+    } finally {
+      if (expectedSwitchId === undefined) {
+        this.isLoadingSpace = false;
+      }
     }
   }
 
@@ -1020,6 +1145,7 @@ export class SpaceEngine {
       .then(async () => {
         if (this.disposed || requestId !== this.switchRequestId) return;
 
+        this.isLoadingSpace = true;
         try {
           await this.yieldForPaint();
           if (this.disposed || requestId !== this.switchRequestId) return;
@@ -1066,6 +1192,19 @@ export class SpaceEngine {
           }
 
           this.onSpaceSwitched?.(nextSpace.slug, nextSpace);
+
+          if (this.activeSpace && !this.disposed && requestId === this.switchRequestId) {
+            try {
+              if (this.overridePipeline && this.renderStyle !== 'default') {
+                this.overridePipeline.renderFrame(this.renderer, this.camera, 0, this.clock.getElapsedTime());
+              } else {
+                this.activeSpace.render(this.renderer, this.camera);
+              }
+            } catch {
+              // Ignore pre-reveal render errors in mock renderers
+            }
+          }
+
           if (!this.disposed && requestId === this.switchRequestId) {
             this.emitLoadProgress(resolvedMeta, 'ready', 100, requestId, true);
           }
@@ -1073,6 +1212,10 @@ export class SpaceEngine {
           console.error('Error switching space:', err);
           if (!this.disposed && requestId === this.switchRequestId) {
             this.emitLoadProgress(meta, 'ready', 100, requestId, false);
+          }
+        } finally {
+          if (requestId === this.switchRequestId || this.disposed) {
+            this.isLoadingSpace = false;
           }
         }
       });
@@ -1098,7 +1241,7 @@ export class SpaceEngine {
       const delta = Math.min(this.clock.getDelta(), 0.1);
       const elapsed = this.clock.getElapsedTime();
 
-      if (this.activeSpace && (typeof document === 'undefined' || !document.hidden)) {
+      if (this.activeSpace && !this.isLoadingSpace && (typeof document === 'undefined' || !document.hidden)) {
         try {
           if (this.avatarManager) {
             this.avatarManager.update(delta, elapsed, { skipProjection: true });
@@ -1204,15 +1347,46 @@ export class SpaceEngine {
     this.lastRenderStats = null;
     this.stop();
 
+    if (this.orientationResizeTimer !== null) {
+      clearTimeout(this.orientationResizeTimer);
+      this.orientationResizeTimer = null;
+    }
+
     if (this.resizeObserver) {
       this.resizeObserver.disconnect();
       this.resizeObserver = null;
+    }
+
+    const domEl = this.renderer?.domElement as unknown as {
+      removeEventListener?: (type: string, listener: EventListener) => void;
+    } | null;
+    if (domEl && typeof domEl.removeEventListener === 'function') {
+      if (this.boundContextLostHandler) {
+        domEl.removeEventListener('webglcontextlost', this.boundContextLostHandler as EventListener);
+        this.boundContextLostHandler = null;
+      }
+      if (this.boundContextRestoredHandler) {
+        domEl.removeEventListener('webglcontextrestored', this.boundContextRestoredHandler as EventListener);
+        this.boundContextRestoredHandler = null;
+      }
     }
 
     if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
       if (this.boundResizeHandler) {
         window.removeEventListener('resize', this.boundResizeHandler);
         this.boundResizeHandler = null;
+      }
+      if (this.boundOrientationHandler) {
+        window.removeEventListener('orientationchange', this.boundOrientationHandler);
+        this.boundOrientationHandler = null;
+      }
+      if (
+        this.boundVisualViewportHandler &&
+        window.visualViewport &&
+        typeof window.visualViewport.removeEventListener === 'function'
+      ) {
+        window.visualViewport.removeEventListener('resize', this.boundVisualViewportHandler);
+        this.boundVisualViewportHandler = null;
       }
       if (this.boundUnloadHandler) {
         window.removeEventListener('pagehide', this.boundUnloadHandler);
@@ -1252,6 +1426,57 @@ export class SpaceEngine {
       w.__currentSpace = null;
       w.__threeScene = null;
     }
+  }
+
+  // Mobile Touch Controls facade (Contract B)
+  public setTouchMoveVector(right: number, forward: number, sprint: boolean): void {
+    const mode = this.cameraController?.mode;
+    if (mode === 'third_person' && this.avatarManager) {
+      this.avatarManager.setTouchMoveVector(right, forward);
+      this.avatarManager.setTouchSprint(sprint);
+      this.cameraController?.getFPVController().setTouchMoveVector(0, 0);
+      this.cameraController?.getFPVController().setTouchSprint(false);
+    } else if (this.cameraController) {
+      const fpv = this.cameraController.getFPVController();
+      fpv.setTouchMoveVector(right, forward);
+      fpv.setTouchSprint(sprint);
+      this.avatarManager?.setTouchMoveVector(0, 0);
+      this.avatarManager?.setTouchSprint(false);
+    }
+    if ((Math.abs(right) > 0.05 || Math.abs(forward) > 0.05) && !this.isSkippingIntro && this.isIntroActive()) {
+      this.skipActiveSpaceIntro();
+    }
+  }
+
+  public setTouchVertical(dir: -1 | 0 | 1): void {
+    const mode = this.cameraController?.mode;
+    if (mode === 'third_person' && this.avatarManager) {
+      this.avatarManager.setTouchVertical(dir);
+      this.cameraController?.setVerticalControl(0);
+    } else {
+      this.cameraController?.setVerticalControl(dir);
+      this.avatarManager?.setTouchVertical(0);
+    }
+    if (dir !== 0 && !this.isSkippingIntro && this.isIntroActive()) {
+      this.skipActiveSpaceIntro();
+    }
+  }
+
+  public setExternalTouchMoveOnly(enabled: boolean): void {
+    this.externalTouchMoveOnly = Boolean(enabled);
+    this.cameraController?.getFPVController().setExternalTouchMoveOnly(this.externalTouchMoveOnly);
+  }
+
+  public triggerTouchJump(): void {
+    this.avatarManager?.triggerTouchJump();
+  }
+
+  public triggerTouchFlightToggle(): void {
+    this.avatarManager?.triggerTouchFlightToggle();
+  }
+
+  public triggerTouchAvatarAction(): void {
+    this.avatarManager?.triggerLocalAction();
   }
 
   // Camera zoom & teleport convenience helpers
@@ -1391,6 +1616,8 @@ export class SpaceEngine {
     return (
       fpv.isDraggingLook() ||
       fpv.isPointerLocked() ||
+      fpv.isTouchLooking() ||
+      fpv.isTouchMoving() ||
       fpv.isYawLeftPressed() ||
       fpv.isYawRightPressed() ||
       fpv.getVerticalDirection() !== 0

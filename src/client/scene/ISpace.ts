@@ -90,4 +90,7 @@ export interface ISpace {
   setQualityTier?(tier: QualityTier): void;
   getQualityTier?(): QualityTier;
   getPerfMetrics?(): WorldPerfMetrics;
+  startIntroFlyIn?(): void;
+  skipIntroFlyIn?(): void;
+  isIntroFlyInActive?(): boolean;
 }

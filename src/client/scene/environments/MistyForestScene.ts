@@ -547,7 +547,7 @@ export class MistyForestScene implements ISpace {
       },
       camera: {
         spawnPosition: config?.camera?.spawnPosition ?? [-4, 1.7, 14],
-        lookAt: config?.camera?.lookAt ?? [2, 6, -45],
+        lookAt: config?.camera?.lookAt ?? [-1.5, 5.5, -45],
         fov: config?.camera?.fov ?? 60,
         moveSpeed: config?.camera?.moveSpeed ?? 4.0,
         wanderSpeed: config?.camera?.wanderSpeed ?? 1.15,
@@ -6468,7 +6468,7 @@ export class MistyForestScene implements ISpace {
     const z = this.currentConfig?.camera?.spawnPosition?.[2] ?? 14;
     const groundY = this.getGroundHeight(x, z);
     const heightOffset = this.currentConfig?.camera?.heightOffset ?? 1.7;
-    const lookAt = this.currentConfig?.camera?.lookAt ?? [2, 6, -45];
+    const lookAt = this.currentConfig?.camera?.lookAt ?? [-1.5, 5.5, -45];
     return {
       position: new THREE.Vector3(x, groundY + heightOffset, z),
       lookAt: new THREE.Vector3(lookAt[0], lookAt[1], lookAt[2])

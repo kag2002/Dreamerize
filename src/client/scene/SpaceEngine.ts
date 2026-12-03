@@ -3,6 +3,7 @@ import { ISpace } from './ISpace';
 import { RenderStyleMode, SpaceConfig } from '../../shared/types/space';
 import { ThreeResourceDisposer } from './ThreeResourceDisposer';
 import { CameraController } from './camera/CameraController';
+import { getMapIntroSpec, MapIntroDirector, MapIntroSpec } from './camera/MapIntroDirector';
 import { AudioManager } from './audio/AudioManager';
 import {
   AtmosphereOverrides,
@@ -132,13 +133,32 @@ export class SpaceEngine {
     timestamp: 0,
   };
 
-  public cameraController: CameraController | null = null;
+  private _cameraController: CameraController | null = null;
+  private readonly hookedControllers = new WeakSet<CameraController>();
+  private readonly mapIntroDirector = new MapIntroDirector();
+  private delegatedIntroActive = false;
+  private delegatedIntroSpec: MapIntroSpec | null = null;
+  private isSkippingIntro = false;
+  private introKeyDownHandler: ((e: KeyboardEvent) => void) | null = null;
+  private introPointerDownHandler: ((e: Event) => void) | null = null;
+  private introWheelHandler: ((e: Event) => void) | null = null;
   public audioManager: AudioManager | null = null;
   private avatarManager: AvatarManager | null = null;
   public disposerInvoked = false;
   public onSpaceSwitched?: (slug: string, space: ISpace) => void;
   public onRenderStyleChange?: (style: RenderStyleMode) => void;
   public onLoadProgress?: (progress: SpaceLoadProgress) => void;
+
+  public get cameraController(): CameraController | null {
+    return this._cameraController;
+  }
+
+  public set cameraController(controller: CameraController | null) {
+    this._cameraController = controller;
+    if (controller) {
+      this.hookCameraControllerForIntroAutoSkip(controller);
+    }
+  }
 
   public attachAvatarManager(mgr: AvatarManager): void {
     if (this.avatarManager && this.avatarManager !== mgr) {
@@ -806,6 +826,7 @@ export class SpaceEngine {
     }
 
     this.detachAvatarManager();
+    this.cancelActiveIntroWithoutTeleport();
     disposeCachedTextures();
 
     if (this.overridePipeline) {
@@ -1089,7 +1110,9 @@ export class SpaceEngine {
             }
           }
 
-          if (this.cameraController) {
+          this.stepActiveIntroBeforeController(delta);
+
+          if (this.cameraController && !this.isIntroActive()) {
             this.cameraController.update(delta, this.activeSpace);
           }
 
@@ -1119,6 +1142,9 @@ export class SpaceEngine {
           }
 
           this.activeSpace.update(delta, elapsed);
+          if (this.delegatedIntroActive && !this.activeSpace.isIntroFlyInActive?.()) {
+            this.finishDelegatedIntro(false);
+          }
           if (this.overridePipeline && this.renderStyle !== 'default') {
             this.overridePipeline.renderFrame(this.renderer, this.camera, delta, elapsed);
           } else {
@@ -1196,6 +1222,7 @@ export class SpaceEngine {
     }
 
     this.detachAvatarManager();
+    this.cancelActiveIntroWithoutTeleport();
     disposeCachedTextures();
 
     if (this.overridePipeline) {
@@ -1259,6 +1286,9 @@ export class SpaceEngine {
     lookAt?: THREE.Vector3 | null,
     options?: { preservePerch?: boolean; poiIndex?: number; switchToFirstPerson?: boolean }
   ): void {
+    if (!this.isSkippingIntro && this.isIntroActive()) {
+      this.cancelActiveIntroWithoutTeleport();
+    }
     if (this.cameraController) {
       this.cameraController.teleportTo(position, lookAt, options);
       return;
@@ -1269,6 +1299,298 @@ export class SpaceEngine {
       this.camera.lookAt(lookAt);
     }
     this.camera.updateMatrixWorld(true);
+  }
+
+  private shouldSkipIntroByEnvironment(): boolean {
+    if (typeof window === 'undefined') return false;
+    const w = window as unknown as {
+      __skipMapIntro?: unknown;
+      __skipWindChimeIntro?: unknown;
+    };
+    if (w.__skipMapIntro || w.__skipWindChimeIntro) {
+      return true;
+    }
+    const search = window.location?.search ?? '';
+    return search.includes('skipIntro=1');
+  }
+
+  private hookCameraControllerForIntroAutoSkip(controller: CameraController): void {
+    if (this.hookedControllers.has(controller)) return;
+    this.hookedControllers.add(controller);
+
+    const origSetMode = controller.setMode.bind(controller);
+    controller.setMode = ((targetMode, duration) => {
+      if (!this.isSkippingIntro && this.isIntroActive()) {
+        this.skipActiveSpaceIntro();
+      }
+      origSetMode(targetMode, duration);
+    }) as typeof controller.setMode;
+
+    const origTeleportTo = controller.teleportTo.bind(controller);
+    controller.teleportTo = ((position, lookAt, options) => {
+      if (!this.isSkippingIntro && this.isIntroActive()) {
+        this.cancelActiveIntroWithoutTeleport();
+      }
+      origTeleportTo(position, lookAt, options);
+    }) as typeof controller.teleportTo;
+
+    const origOnMouseMove = controller.onMouseMove.bind(controller);
+    controller.onMouseMove = ((e) => {
+      if (!this.isSkippingIntro && this.isIntroActive()) {
+        const dx = e.movementX ?? 0;
+        const dy = e.movementY ?? 0;
+        if (dx !== 0 || dy !== 0) {
+          this.skipActiveSpaceIntro();
+        }
+      }
+      origOnMouseMove(e);
+    }) as typeof controller.onMouseMove;
+
+    const fpv = controller.getFPVController?.();
+    if (fpv) {
+      const origSetInputs = fpv.setInputs.bind(fpv);
+      fpv.setInputs = ((inputs) => {
+        if (
+          !this.isSkippingIntro &&
+          this.isIntroActive() &&
+          (inputs.forward ||
+            inputs.backward ||
+            inputs.left ||
+            inputs.right ||
+            inputs.moveUp ||
+            inputs.moveDown ||
+            inputs.yawLeft ||
+            inputs.yawRight)
+        ) {
+          this.skipActiveSpaceIntro();
+        }
+        origSetInputs(inputs);
+      }) as typeof fpv.setInputs;
+
+      const origApplyMouseDelta = fpv.applyMouseDelta.bind(fpv);
+      fpv.applyMouseDelta = ((dx, dy) => {
+        if (!this.isSkippingIntro && this.isIntroActive() && (dx !== 0 || dy !== 0)) {
+          this.skipActiveSpaceIntro();
+        }
+        origApplyMouseDelta(dx, dy);
+      }) as typeof fpv.applyMouseDelta;
+
+      const prevManualLookStart = fpv.onManualLookStart;
+      fpv.onManualLookStart = () => {
+        if (!this.isSkippingIntro && this.isIntroActive()) {
+          this.skipActiveSpaceIntro();
+        }
+        prevManualLookStart?.();
+      };
+    }
+  }
+
+  private hasFpvUserInput(): boolean {
+    const fpv = this.cameraController?.getFPVController?.();
+    if (!fpv) return false;
+    return (
+      fpv.isDraggingLook() ||
+      fpv.isPointerLocked() ||
+      fpv.isYawLeftPressed() ||
+      fpv.isYawRightPressed() ||
+      fpv.getVerticalDirection() !== 0
+    );
+  }
+
+  private attachIntroDomListeners(): void {
+    this.detachIntroDomListeners();
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      this.introKeyDownHandler = (e: KeyboardEvent) => {
+        if (!this.isIntroActive()) return;
+        const target = e.target as HTMLElement | null;
+        if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) {
+          return;
+        }
+        if (e.key === 'Shift' || e.key === 'Control' || e.key === 'Alt' || e.key === 'Meta') {
+          return;
+        }
+        this.skipActiveSpaceIntro();
+      };
+      window.addEventListener('keydown', this.introKeyDownHandler);
+    }
+
+    const domEl = this.renderer?.domElement as unknown as {
+      addEventListener?: (type: string, listener: EventListener) => void;
+    } | null;
+    if (domEl && typeof domEl.addEventListener === 'function') {
+      this.introPointerDownHandler = () => {
+        if (this.isIntroActive()) {
+          this.skipActiveSpaceIntro();
+        }
+      };
+      this.introWheelHandler = () => {
+        if (this.isIntroActive()) {
+          this.skipActiveSpaceIntro();
+        }
+      };
+      domEl.addEventListener('pointerdown', this.introPointerDownHandler);
+      domEl.addEventListener('wheel', this.introWheelHandler);
+    }
+  }
+
+  private detachIntroDomListeners(): void {
+    if (
+      this.introKeyDownHandler &&
+      typeof window !== 'undefined' &&
+      typeof window.removeEventListener === 'function'
+    ) {
+      window.removeEventListener('keydown', this.introKeyDownHandler);
+    }
+    this.introKeyDownHandler = null;
+
+    const domEl = this.renderer?.domElement as unknown as {
+      removeEventListener?: (type: string, listener: EventListener) => void;
+    } | null;
+    if (domEl && typeof domEl.removeEventListener === 'function') {
+      if (this.introPointerDownHandler) {
+        domEl.removeEventListener('pointerdown', this.introPointerDownHandler);
+      }
+      if (this.introWheelHandler) {
+        domEl.removeEventListener('wheel', this.introWheelHandler);
+      }
+    }
+    this.introPointerDownHandler = null;
+    this.introWheelHandler = null;
+  }
+
+  private syncControllerToActiveSpawn(): void {
+    if (!this.activeSpace) return;
+    const spawn = this.activeSpace.getSpawnPoint();
+    if (!spawn) return;
+
+    this.isSkippingIntro = true;
+    try {
+      if (this.cameraController) {
+        this.cameraController.teleportTo(spawn.position, spawn.lookAt, { preservePerch: false });
+      } else {
+        this.camera.position.copy(spawn.position);
+        this.camera.rotation.order = 'YXZ';
+        this.camera.lookAt(spawn.lookAt);
+        this.camera.updateMatrixWorld(true);
+      }
+    } finally {
+      this.isSkippingIntro = false;
+    }
+  }
+
+  private finishDelegatedIntro(skipTeleport: boolean): void {
+    this.delegatedIntroActive = false;
+    this.delegatedIntroSpec = null;
+    this.detachIntroDomListeners();
+    if (!skipTeleport) {
+      this.syncControllerToActiveSpawn();
+    }
+  }
+
+  private cancelActiveIntroWithoutTeleport(): void {
+    if (this.delegatedIntroActive) {
+      this.activeSpace?.skipIntroFlyIn?.();
+      this.delegatedIntroActive = false;
+      this.delegatedIntroSpec = null;
+    }
+    if (this.mapIntroDirector.isActive()) {
+      this.mapIntroDirector.skip({ skipTeleport: true });
+    }
+    this.detachIntroDomListeners();
+  }
+
+  private stepActiveIntroBeforeController(deltaTime: number): void {
+    if (!this.isIntroActive()) return;
+
+    if (this.shouldSkipIntroByEnvironment() || this.hasFpvUserInput()) {
+      this.skipActiveSpaceIntro();
+      return;
+    }
+
+    if (this.delegatedIntroActive) {
+      if (!this.activeSpace?.isIntroFlyInActive?.()) {
+        this.finishDelegatedIntro(false);
+      }
+      return;
+    }
+
+    this.isSkippingIntro = true;
+    try {
+      const stillActive = this.mapIntroDirector.update(deltaTime);
+      if (!stillActive) {
+        this.detachIntroDomListeners();
+      }
+    } finally {
+      this.isSkippingIntro = false;
+    }
+  }
+
+  /**
+   * Starts the cinematic camera fly-in intro for the currently active space.
+   * Delegates to WindChimeSanctuaryScene.startIntroFlyIn() when available, otherwise drives
+   * a curated cubic-eased spline via MapIntroDirector. Returns null if skipped by env flags.
+   */
+  public startActiveSpaceIntro(): MapIntroSpec | null {
+    if (!this.activeSpace || this.disposed) return null;
+
+    this.cancelActiveIntroWithoutTeleport();
+
+    if (this.shouldSkipIntroByEnvironment()) {
+      this.syncControllerToActiveSpawn();
+      return null;
+    }
+
+    const spec = getMapIntroSpec(this.activeSpace.slug, this.activeSpace.name);
+    if (typeof this.activeSpace.startIntroFlyIn === 'function') {
+      this.activeSpace.startIntroFlyIn();
+      this.delegatedIntroActive = Boolean(this.activeSpace.isIntroFlyInActive?.() ?? true);
+      this.delegatedIntroSpec = this.delegatedIntroActive ? spec : null;
+      if (this.delegatedIntroActive) {
+        this.attachIntroDomListeners();
+      }
+      return this.delegatedIntroSpec;
+    }
+
+    this.mapIntroDirector.start(this.activeSpace, this.camera, this.cameraController);
+    this.attachIntroDomListeners();
+    return spec;
+  }
+
+  /**
+   * Immediately skips any active intro fly-in and syncs CameraController to exact spawn pose.
+   */
+  public skipActiveSpaceIntro(): void {
+    if (this.isSkippingIntro) return;
+    if (!this.isIntroActive()) return;
+
+    this.isSkippingIntro = true;
+    try {
+      if (this.delegatedIntroActive) {
+        this.activeSpace?.skipIntroFlyIn?.();
+        this.delegatedIntroActive = false;
+        this.delegatedIntroSpec = null;
+        this.syncControllerToActiveSpawn();
+      } else if (this.mapIntroDirector.isActive()) {
+        this.mapIntroDirector.skip();
+      }
+      this.detachIntroDomListeners();
+    } finally {
+      this.isSkippingIntro = false;
+    }
+  }
+
+  public isIntroActive(): boolean {
+    if (this.delegatedIntroActive) {
+      return Boolean(this.activeSpace?.isIntroFlyInActive?.());
+    }
+    return this.mapIntroDirector.isActive();
+  }
+
+  public getActiveIntroSpec(): MapIntroSpec | null {
+    if (this.delegatedIntroActive && this.activeSpace?.isIntroFlyInActive?.()) {
+      return this.delegatedIntroSpec;
+    }
+    return this.mapIntroDirector.getActiveSpec();
   }
 
   // Getters

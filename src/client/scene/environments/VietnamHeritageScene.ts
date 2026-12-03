@@ -3727,7 +3727,7 @@ export class VietnamHeritageScene implements ISpace {
     const groundY = this.getGroundHeight(x, z);
     const heightOffset = this.currentConfig?.camera?.heightOffset ?? 1.7;
 
-    const lookAt = this.currentConfig?.camera?.lookAt ?? [0, 5.2, -12];
+    const lookAt = this.currentConfig?.camera?.lookAt ?? [0, 6.2, -12];
     return {
       position: new THREE.Vector3(x, groundY + heightOffset, z),
       lookAt: new THREE.Vector3(lookAt[0], lookAt[1], lookAt[2])

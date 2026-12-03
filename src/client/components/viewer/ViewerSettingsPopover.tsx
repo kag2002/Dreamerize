@@ -1,6 +1,25 @@
 import React from 'react';
-import { RotateCcw, Settings, X } from 'lucide-react';
+import {
+  ArrowUpDown,
+  Compass,
+  Eye,
+  Footprints,
+  MousePointer,
+  Play,
+  RotateCcw,
+  ShieldCheck,
+  SlidersHorizontal,
+  Sparkles,
+  Video,
+  X,
+} from 'lucide-react';
 import type { Locale } from '../../../shared/types/multiplayer';
+import {
+  getSliderProgressStyle,
+  HUD_COLORS,
+  HUD_GLASS_POPOVER_STYLE,
+  useViewerHudStyles,
+} from './viewerHudTokens';
 
 export const VIEWER_SETTINGS_STORAGE_KEY = 'dreamerize_viewer_settings_v1';
 
@@ -74,11 +93,14 @@ export interface ViewerSettingsPopoverProps {
   onReset: () => void;
   onTogglePetAutoWander: () => void;
   onClose: () => void;
+  onReplayIntro?: () => void;
+  onOpenRules?: () => void;
 }
 
 interface SliderRowProps {
   id: string;
   testId: string;
+  icon: React.ReactNode;
   label: string;
   valueLabel: string;
   min: number;
@@ -91,6 +113,7 @@ interface SliderRowProps {
 const SliderRow: React.FC<SliderRowProps> = ({
   id,
   testId,
+  icon,
   label,
   valueLabel,
   min,
@@ -99,7 +122,7 @@ const SliderRow: React.FC<SliderRowProps> = ({
   value,
   onChange,
 }) => (
-  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.28rem' }}>
+  <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
     <div
       style={{
         display: 'flex',
@@ -108,15 +131,25 @@ const SliderRow: React.FC<SliderRowProps> = ({
         fontSize: '0.76rem',
       }}
     >
-      <label htmlFor={id} style={{ color: '#e2e8f0', fontWeight: 600 }}>
-        {label}
+      <label
+        htmlFor={id}
+        style={{
+          color: HUD_COLORS.textPrimary,
+          fontWeight: 500,
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: '7px',
+        }}
+      >
+        <span style={{ color: HUD_COLORS.textSecondary, display: 'inline-flex' }}>{icon}</span>
+        <span>{label}</span>
       </label>
       <span
         style={{
-          color: '#7dd3fc',
-          fontWeight: 700,
+          color: HUD_COLORS.textSecondary,
+          fontWeight: 600,
           fontVariantNumeric: 'tabular-nums',
-          fontSize: '0.74rem',
+          fontSize: '0.73rem',
         }}
       >
         {valueLabel}
@@ -130,14 +163,14 @@ const SliderRow: React.FC<SliderRowProps> = ({
       max={max}
       step={step}
       value={value}
+      className="hud-slim-slider"
       onChange={(e) => onChange(parseFloat(e.target.value))}
       onPointerUp={(e) => e.currentTarget.blur()}
       onMouseUp={(e) => e.currentTarget.blur()}
       onTouchEnd={(e) => e.currentTarget.blur()}
       style={{
         width: '100%',
-        accentColor: '#38bdf8',
-        cursor: 'pointer',
+        ...getSliderProgressStyle(value, min, max),
       }}
     />
   </div>
@@ -153,7 +186,11 @@ export const ViewerSettingsPopover: React.FC<ViewerSettingsPopoverProps> = ({
   onReset,
   onTogglePetAutoWander,
   onClose,
+  onReplayIntro,
+  onOpenRules,
 }) => {
+  useViewerHudStyles();
+
   if (!open) return null;
 
   const isVi = locale === 'vi';
@@ -165,11 +202,13 @@ export const ViewerSettingsPopover: React.FC<ViewerSettingsPopoverProps> = ({
   return (
     <div
       data-testid="viewer-settings-popover"
+      className="hud-scroll"
       onMouseDown={(e) => e.stopPropagation()}
       onWheel={(e) => e.stopPropagation()}
       style={{
+        ...HUD_GLASS_POPOVER_STYLE,
         position: 'fixed',
-        right: '1.35rem',
+        right: '1.25rem',
         bottom: isInRoom ? '5.4rem' : '4.9rem',
         zIndex: 75,
         width: '320px',
@@ -177,16 +216,11 @@ export const ViewerSettingsPopover: React.FC<ViewerSettingsPopoverProps> = ({
         maxHeight: 'calc(100vh - 8rem)',
         overflowY: 'auto',
         borderRadius: '16px',
-        background: 'rgba(10, 15, 29, 0.94)',
-        border: '1px solid rgba(56, 189, 248, 0.32)',
-        backdropFilter: 'blur(16px)',
-        boxShadow: '0 20px 50px rgba(0, 0, 0, 0.6)',
-        padding: '0.95rem 1.05rem',
-        color: '#f8fafc',
+        padding: '0.9rem 1rem',
         pointerEvents: 'auto',
         display: 'flex',
         flexDirection: 'column',
-        gap: '0.78rem',
+        gap: '0.75rem',
       }}
     >
       {/* Header */}
@@ -195,13 +229,13 @@ export const ViewerSettingsPopover: React.FC<ViewerSettingsPopoverProps> = ({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          borderBottom: '1px solid rgba(148, 163, 184, 0.18)',
+          borderBottom: `1px solid ${HUD_COLORS.hairline}`,
           paddingBottom: '0.55rem',
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-          <Settings size={16} color="#38bdf8" />
-          <span style={{ fontSize: '0.88rem', fontWeight: 700, letterSpacing: '0.01em' }}>
+          <SlidersHorizontal size={15} color={HUD_COLORS.textSecondary} />
+          <span style={{ fontSize: '0.84rem', fontWeight: 600, letterSpacing: '0.01em' }}>
             {isVi ? 'Cài đặt điều khiển' : 'Control Settings'}
           </span>
         </div>
@@ -209,6 +243,7 @@ export const ViewerSettingsPopover: React.FC<ViewerSettingsPopoverProps> = ({
           <button
             type="button"
             data-testid="settings-reset-btn"
+            className="hud-ctrl-btn"
             onClick={(e) => {
               e.currentTarget.blur();
               onReset();
@@ -220,9 +255,9 @@ export const ViewerSettingsPopover: React.FC<ViewerSettingsPopoverProps> = ({
               gap: '0.25rem',
               padding: '0.24rem 0.5rem',
               borderRadius: '8px',
-              border: '1px solid rgba(148, 163, 184, 0.28)',
-              background: 'rgba(255, 255, 255, 0.06)',
-              color: '#cbd5e1',
+              border: `1px solid ${HUD_COLORS.hairline}`,
+              background: HUD_COLORS.controlSubtle,
+              color: HUD_COLORS.textSecondary,
               fontSize: '0.68rem',
               fontWeight: 600,
               cursor: 'pointer',
@@ -234,6 +269,7 @@ export const ViewerSettingsPopover: React.FC<ViewerSettingsPopoverProps> = ({
           <button
             type="button"
             data-testid="settings-close-btn"
+            className="hud-ctrl-btn"
             onClick={onClose}
             aria-label={isVi ? 'Đóng cài đặt' : 'Close settings'}
             style={{
@@ -243,9 +279,9 @@ export const ViewerSettingsPopover: React.FC<ViewerSettingsPopoverProps> = ({
               width: '26px',
               height: '26px',
               borderRadius: '8px',
-              border: '1px solid rgba(148, 163, 184, 0.25)',
-              background: 'rgba(255, 255, 255, 0.06)',
-              color: '#cbd5e1',
+              border: `1px solid ${HUD_COLORS.hairline}`,
+              background: HUD_COLORS.controlSubtle,
+              color: HUD_COLORS.textSecondary,
               cursor: 'pointer',
             }}
           >
@@ -258,7 +294,8 @@ export const ViewerSettingsPopover: React.FC<ViewerSettingsPopoverProps> = ({
       <SliderRow
         id="setting-camera-speed"
         testId="setting-camera-speed"
-        label={isVi ? '🎥 Tốc độ Camera (FPV & Bay)' : '🎥 Camera Speed (FPV & Cruise)'}
+        icon={<Video size={14} />}
+        label={isVi ? 'Tốc độ Camera (FPV & Bay)' : 'Camera Speed (FPV & Cruise)'}
         valueLabel={`${settings.cameraSpeed.toFixed(2)}×`}
         min={0.25}
         max={3.0}
@@ -270,7 +307,8 @@ export const ViewerSettingsPopover: React.FC<ViewerSettingsPopoverProps> = ({
       <SliderRow
         id="setting-look-sensitivity"
         testId="setting-look-sensitivity"
-        label={isVi ? '🖱️ Độ nhạy chuột / xoay góc nhìn' : '🖱️ Look Sensitivity'}
+        icon={<MousePointer size={14} />}
+        label={isVi ? 'Độ nhạy xoay góc nhìn' : 'Look Sensitivity'}
         valueLabel={`${settings.lookSensitivity.toFixed(2)}×`}
         min={0.25}
         max={3.0}
@@ -282,7 +320,8 @@ export const ViewerSettingsPopover: React.FC<ViewerSettingsPopoverProps> = ({
       <SliderRow
         id="setting-pet-speed"
         testId="setting-pet-speed"
-        label={isVi ? '🐾 Tốc độ di chuyển Pet' : '🐾 Pet Move Speed'}
+        icon={<Footprints size={14} />}
+        label={isVi ? 'Tốc độ di chuyển Pet' : 'Pet Move Speed'}
         valueLabel={`${settings.petSpeed.toFixed(2)}×`}
         min={0.4}
         max={2.5}
@@ -294,7 +333,8 @@ export const ViewerSettingsPopover: React.FC<ViewerSettingsPopoverProps> = ({
       <SliderRow
         id="setting-tp-distance"
         testId="setting-tp-distance"
-        label={isVi ? '🔭 Khoảng cách Camera góc thứ 3' : '🔭 3rd-Person Camera Distance'}
+        icon={<Eye size={14} />}
+        label={isVi ? 'Khoảng cách Camera góc thứ 3' : '3rd-Person Camera Distance'}
         valueLabel={`${settings.thirdPersonDistance.toFixed(1)}m`}
         min={4.5}
         max={20.0}
@@ -306,7 +346,8 @@ export const ViewerSettingsPopover: React.FC<ViewerSettingsPopoverProps> = ({
       <SliderRow
         id="setting-autopan-speed"
         testId="setting-autopan-speed"
-        label={isVi ? '🧭 Tốc độ xoay 360°' : '🧭 360° Auto-Pan Speed'}
+        icon={<Compass size={14} />}
+        label={isVi ? 'Tốc độ xoay 360°' : '360° Auto-Pan Speed'}
         valueLabel={`${settings.autoPanSpeed.toFixed(1)}×`}
         min={0.2}
         max={3.0}
@@ -321,7 +362,7 @@ export const ViewerSettingsPopover: React.FC<ViewerSettingsPopoverProps> = ({
           display: 'flex',
           flexDirection: 'column',
           gap: '0.45rem',
-          borderTop: '1px solid rgba(148, 163, 184, 0.16)',
+          borderTop: `1px solid ${HUD_COLORS.hairline}`,
           paddingTop: '0.6rem',
         }}
       >
@@ -329,6 +370,7 @@ export const ViewerSettingsPopover: React.FC<ViewerSettingsPopoverProps> = ({
         <button
           type="button"
           data-testid="setting-pet-auto-wander"
+          className="hud-ctrl-btn"
           disabled={!isInRoom}
           onClick={(e) => {
             e.currentTarget.blur();
@@ -342,30 +384,49 @@ export const ViewerSettingsPopover: React.FC<ViewerSettingsPopoverProps> = ({
             padding: '0.48rem 0.65rem',
             borderRadius: '10px',
             border: isPetAutoWander
-              ? '1px solid rgba(52, 211, 153, 0.65)'
-              : '1px solid rgba(148, 163, 184, 0.24)',
-            background: isPetAutoWander
-              ? 'rgba(16, 185, 129, 0.2)'
-              : 'rgba(255, 255, 255, 0.05)',
-            color: !isInRoom ? '#64748b' : isPetAutoWander ? '#a7f3d0' : '#e2e8f0',
+              ? `1px solid ${HUD_COLORS.controlActiveBorder}`
+              : `1px solid ${HUD_COLORS.hairline}`,
+            background: isPetAutoWander ? HUD_COLORS.controlActive : HUD_COLORS.controlSubtle,
+            color: !isInRoom
+              ? HUD_COLORS.textMuted
+              : isPetAutoWander
+                ? HUD_COLORS.textPrimary
+                : HUD_COLORS.textSecondary,
             fontSize: '0.76rem',
-            fontWeight: 600,
+            fontWeight: 500,
             cursor: isInRoom ? 'pointer' : 'not-allowed',
-            opacity: isInRoom ? 1 : 0.65,
+            opacity: isInRoom ? 1 : 0.6,
           }}
         >
-          <span>
-            {isVi ? '🐾 Tự dạo chơi cho Pet (Auto Wander)' : '🐾 Pet Auto-Wander'}
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '7px' }}>
+            <Sparkles size={14} color={isPetAutoWander ? '#34d399' : HUD_COLORS.textSecondary} />
+            <span>{isVi ? 'Tự dạo chơi cho Pet' : 'Pet Auto-Wander'}</span>
           </span>
           <span
             style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '5px',
               padding: '0.12rem 0.45rem',
               borderRadius: '999px',
-              fontSize: '0.68rem',
-              fontWeight: 800,
-              background: isPetAutoWander ? 'rgba(16, 185, 129, 0.35)' : 'rgba(148, 163, 184, 0.2)',
+              fontSize: '0.66rem',
+              fontWeight: 700,
+              background: isPetAutoWander
+                ? 'rgba(255, 255, 255, 0.14)'
+                : 'rgba(255, 255, 255, 0.06)',
+              color: isPetAutoWander ? HUD_COLORS.textPrimary : HUD_COLORS.textMuted,
             }}
           >
+            {isInRoom && isPetAutoWander && (
+              <span
+                style={{
+                  width: '5px',
+                  height: '5px',
+                  borderRadius: '999px',
+                  background: '#34d399',
+                }}
+              />
+            )}
             {!isInRoom
               ? isVi
                 ? 'Vào phòng'
@@ -380,6 +441,7 @@ export const ViewerSettingsPopover: React.FC<ViewerSettingsPopoverProps> = ({
         <button
           type="button"
           data-testid="setting-invert-y"
+          className="hud-ctrl-btn"
           onClick={(e) => {
             e.currentTarget.blur();
             updateField('invertY', !settings.invertY);
@@ -392,31 +454,120 @@ export const ViewerSettingsPopover: React.FC<ViewerSettingsPopoverProps> = ({
             padding: '0.48rem 0.65rem',
             borderRadius: '10px',
             border: settings.invertY
-              ? '1px solid rgba(56, 189, 248, 0.65)'
-              : '1px solid rgba(148, 163, 184, 0.24)',
-            background: settings.invertY
-              ? 'rgba(56, 189, 248, 0.18)'
-              : 'rgba(255, 255, 255, 0.05)',
-            color: settings.invertY ? '#bae6fd' : '#e2e8f0',
+              ? `1px solid ${HUD_COLORS.controlActiveBorder}`
+              : `1px solid ${HUD_COLORS.hairline}`,
+            background: settings.invertY ? HUD_COLORS.controlActive : HUD_COLORS.controlSubtle,
+            color: settings.invertY ? HUD_COLORS.textPrimary : HUD_COLORS.textSecondary,
             fontSize: '0.76rem',
-            fontWeight: 600,
+            fontWeight: 500,
             cursor: 'pointer',
           }}
         >
-          <span>{isVi ? '↕️ Đảo trục dọc chuột (Invert Y)' : '↕️ Invert Y-Axis'}</span>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '7px' }}>
+            <ArrowUpDown size={14} color={HUD_COLORS.textSecondary} />
+            <span>{isVi ? 'Đảo trục dọc chuột (Invert Y)' : 'Invert Y-Axis'}</span>
+          </span>
           <span
             style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '5px',
               padding: '0.12rem 0.45rem',
               borderRadius: '999px',
-              fontSize: '0.68rem',
-              fontWeight: 800,
-              background: settings.invertY ? 'rgba(56, 189, 248, 0.35)' : 'rgba(148, 163, 184, 0.2)',
+              fontSize: '0.66rem',
+              fontWeight: 700,
+              background: settings.invertY
+                ? 'rgba(255, 255, 255, 0.14)'
+                : 'rgba(255, 255, 255, 0.06)',
+              color: settings.invertY ? HUD_COLORS.textPrimary : HUD_COLORS.textMuted,
             }}
           >
+            {settings.invertY && (
+              <span
+                style={{
+                  width: '5px',
+                  height: '5px',
+                  borderRadius: '999px',
+                  background: '#38bdf8',
+                }}
+              />
+            )}
             {settings.invertY ? 'ON' : 'OFF'}
           </span>
         </button>
       </div>
+
+      {/* Optional Post-Merge Integration Actions (Replay Intro / Community Rules) */}
+      {(onReplayIntro || onOpenRules) && (
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '0.4rem',
+            borderTop: `1px solid ${HUD_COLORS.hairline}`,
+            paddingTop: '0.6rem',
+          }}
+        >
+          {onReplayIntro && (
+            <button
+              type="button"
+              data-testid="settings-replay-intro-btn"
+              className="hud-ctrl-btn"
+              onClick={(e) => {
+                e.currentTarget.blur();
+                onReplayIntro();
+                onClose();
+              }}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                width: '100%',
+                padding: '0.46rem 0.65rem',
+                borderRadius: '10px',
+                border: `1px solid ${HUD_COLORS.hairline}`,
+                background: HUD_COLORS.controlSubtle,
+                color: HUD_COLORS.textPrimary,
+                fontSize: '0.75rem',
+                fontWeight: 500,
+                cursor: 'pointer',
+              }}
+            >
+              <Play size={14} color={HUD_COLORS.textSecondary} />
+              <span>{isVi ? 'Xem lại giới thiệu không gian' : 'Replay Space Intro'}</span>
+            </button>
+          )}
+          {onOpenRules && (
+            <button
+              type="button"
+              data-testid="settings-open-rules-btn"
+              className="hud-ctrl-btn"
+              onClick={(e) => {
+                e.currentTarget.blur();
+                onOpenRules();
+                onClose();
+              }}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                width: '100%',
+                padding: '0.46rem 0.65rem',
+                borderRadius: '10px',
+                border: `1px solid ${HUD_COLORS.hairline}`,
+                background: HUD_COLORS.controlSubtle,
+                color: HUD_COLORS.textPrimary,
+                fontSize: '0.75rem',
+                fontWeight: 500,
+                cursor: 'pointer',
+              }}
+            >
+              <ShieldCheck size={14} color={HUD_COLORS.textSecondary} />
+              <span>{isVi ? 'Quy tắc cộng đồng & Điều khoản' : 'Community Rules & Terms'}</span>
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 };

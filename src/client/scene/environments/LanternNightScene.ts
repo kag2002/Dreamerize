@@ -596,6 +596,10 @@ export class LanternNightScene implements ISpace {
   private outerRingLotusConstReflMat: THREE.ShaderMaterial | null = null;
   private midHorizonAmberCascadeMat: THREE.ShaderMaterial | null = null;
   private midHorizonAmberCascadeReflMat: THREE.ShaderMaterial | null = null;
+  private outerBuoyRippleMat: THREE.ShaderMaterial | null = null;
+  private farHorizonShimmerMat: THREE.ShaderMaterial | null = null;
+  private upperCelestialArchMat: THREE.ShaderMaterial | null = null;
+  private upperCelestialArchReflMat: THREE.ShaderMaterial | null = null;
   private southCeremonialBargePair: Array<{ group: THREE.Group; baseX: number; baseZ: number; phase: number }> = [];
   private ceremonialBargePair: Array<{ group: THREE.Group; baseX: number; baseZ: number; phase: number }> = [];
   private crescentHoaDangMat: THREE.ShaderMaterial | null = null;
@@ -635,7 +639,10 @@ export class LanternNightScene implements ISpace {
   private sharedMats: {
     wetPierWood: THREE.MeshStandardMaterial;
     carvedTimber: THREE.MeshStandardMaterial;
+    soffitTimber: THREE.MeshStandardMaterial;
     pagodaRoof: THREE.MeshStandardMaterial;
+    pagodaRoofOuter: THREE.MeshStandardMaterial;
+    darkRidgeTile: THREE.MeshStandardMaterial;
     stoneMasonry: THREE.MeshStandardMaterial;
     mossyRock: THREE.MeshStandardMaterial;
     burnishedBrass: THREE.MeshStandardMaterial;
@@ -647,6 +654,7 @@ export class LanternNightScene implements ISpace {
     silkGold: THREE.ShaderMaterial;
     halo: THREE.ShaderMaterial;
     recessedWindow: THREE.ShaderMaterial;
+    sanctuaryWindow: THREE.ShaderMaterial;
     waterReflColumn: THREE.ShaderMaterial;
     parasol: THREE.ShaderMaterial;
     horizonMountain: THREE.ShaderMaterial;
@@ -714,20 +722,21 @@ export class LanternNightScene implements ISpace {
         },
         directional: {
           color: config?.lighting?.directional?.color ?? '#8cb6ff',
-          intensity: config?.lighting?.directional?.intensity ?? 1.28,
-          position: config?.lighting?.directional?.position ?? [18, 44, -96],
+          intensity: config?.lighting?.directional?.intensity ?? 0.94,
+          position: config?.lighting?.directional?.position ?? [28, 56, -86],
           castShadow: false
         },
         pointLights: config?.lighting?.pointLights ?? [
-          { color: '#ff9c42', intensity: 7.0, distance: 24, position: [0, 3.6, 15.2] },
-          { color: '#ff983c', intensity: 6.0, distance: 22, position: [0, 2.4, 24.0] },
+          { color: '#ff9c42', intensity: 7.2, distance: 24, position: [0, 3.6, 15.2] },
+          { color: '#ff983c', intensity: 6.2, distance: 22, position: [0, 2.4, 24.0] },
           { color: '#ff9434', intensity: 4.8, distance: 18, position: [-22, 2.4, 18.0] },
           { color: '#ff9434', intensity: 4.8, distance: 18, position: [22, 2.4, 18.0] },
           { color: '#ff9a38', intensity: 5.2, distance: 24, position: [-24, 4.0, -18.0] },
           { color: '#ff9a38', intensity: 5.5, distance: 24, position: [28, 4.5, -22.0] },
-          { color: '#ff9c42', intensity: 6.0, distance: 28, position: [0, 5.2, -56.0] },
-          { color: '#ffa440', intensity: 8.5, distance: 38, position: [0, 5.5, -78.0] },
-          { color: '#ffa648', intensity: 6.5, distance: 34, position: [0, 12.0, -78.0] }
+          { color: '#ff9c42', intensity: 6.2, distance: 28, position: [0, 5.2, -56.0] },
+          { color: '#ffa844', intensity: 16.0, distance: 46, position: [0, 6.0, -76.0] },
+          { color: '#ffad4c', intensity: 14.5, distance: 44, position: [0, 14.0, -76.0] },
+          { color: '#ffb85a', intensity: 12.0, distance: 40, position: [0, 21.5, -76.0] }
         ]
       },
       shaders: config?.shaders ?? {},
@@ -1055,6 +1064,9 @@ export class LanternNightScene implements ISpace {
     this.buildOuterCardinalMirrorBellBuoys();
     this.buildOuterRingLotusConstellation();
     this.buildMidHorizonAmberCascade();
+    this.buildOuterBellBuoyConcentricRipples();
+    this.buildFarHorizonMirrorShimmerBands();
+    this.buildUpperCelestialGoldArchLanterns();
     this.buildSubmergedCrescentReflection();
 
     // 3b. Upgrade any legacy placeholder flat-glow / dark materials across outer wave layers
@@ -1099,12 +1111,41 @@ export class LanternNightScene implements ISpace {
       normalMap: timberPbr.normalMap,
       roughnessMap: timberPbr.roughnessMap,
       aoMap: timberPbr.aoMap,
-      roughness: 0.42,
-      metalness: 0.08,
-      emissive: '#281205',
-      emissiveIntensity: 0.44,
-      envMapIntensity: 1.1
+      roughness: 0.72,
+      metalness: 0.05,
+      emissive: '#261104',
+      emissiveIntensity: 0.36,
+      envMapIntensity: 0.42
     });
+    wetPierWood.onBeforeCompile = (shader) => {
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vPierWorldPos;')
+        .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvPierWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vPierWorldPos;')
+        .replace(
+          '#include <color_fragment>',
+          `#include <color_fragment>
+          // Bevelled plank seam AO + subtle per-plank tone variation + deck prop contact AO
+          float plankPhase = fract((vPierWorldPos.z - 14.57) / 0.46);
+          float seamAO = smoothstep(0.0, 0.09, plankPhase) * smoothstep(1.0, 0.91, plankPhase);
+          float edgeAO = smoothstep(4.2, 3.3, abs(vPierWorldPos.x));
+          float censerAO = 1.0 - 0.52 * exp(-dot(vPierWorldPos.xz - vec2(0.0, 28.4), vPierWorldPos.xz - vec2(0.0, 28.4)) * 2.2);
+          float tableAO = 1.0 - 0.44 * exp(-dot((vPierWorldPos.xz - vec2(-2.2, 25.8)) * vec2(0.95, 1.5), (vPierWorldPos.xz - vec2(-2.2, 25.8)) * vec2(0.95, 1.5)) * 1.8);
+          float boardAO = 1.0 - 0.38 * exp(-dot(vPierWorldPos.xz - vec2(2.35, 25.4), vPierWorldPos.xz - vec2(2.35, 25.4)) * 2.1);
+          float bowlL = 1.0 - 0.42 * exp(-dot(vPierWorldPos.xz - vec2(-2.25, 16.2), vPierWorldPos.xz - vec2(-2.25, 16.2)) * 2.4);
+          float bowlR = 1.0 - 0.42 * exp(-dot(vPierWorldPos.xz - vec2(2.25, 16.2), vPierWorldPos.xz - vec2(2.25, 16.2)) * 2.4);
+          float bowlM = 1.0 - 0.42 * exp(-dot(vPierWorldPos.xz - vec2(1.45, 15.65), vPierWorldPos.xz - vec2(1.45, 15.65)) * 2.4);
+          diffuseColor.rgb *= (0.62 + 0.38 * seamAO) * (0.78 + 0.22 * edgeAO) * censerAO * tableAO * boardAO * bowlL * bowlR * bowlM;`
+        )
+        .replace(
+          '#include <roughnessmap_fragment>',
+          `#include <roughnessmap_fragment>
+          // Wet-wood dampness patch roughness variation (eliminates flat mirror smear)
+          float wetPatch = 0.5 + 0.5 * sin(vPierWorldPos.x * 1.15 + vPierWorldPos.z * 0.72) * cos(vPierWorldPos.x * 0.65 - vPierWorldPos.z * 1.35);
+          roughnessFactor = clamp(roughnessFactor * mix(0.68, 1.18, wetPatch), 0.46, 0.94);`
+        );
+    };
 
     const carvedTimber = new THREE.MeshStandardMaterial({
       color: '#7c4b2c',
@@ -1118,6 +1159,17 @@ export class LanternNightScene implements ISpace {
       envMapIntensity: 0.95
     });
 
+    const soffitTimber = new THREE.MeshStandardMaterial({
+      color: '#5a351e',
+      map: timberPbr.map,
+      roughness: 0.80,
+      metalness: 0.04,
+      emissive: '#381806',
+      emissiveIntensity: 0.46,
+      envMapIntensity: 0.35,
+      side: THREE.DoubleSide
+    });
+
     const pagodaRoof = new THREE.MeshStandardMaterial({
       color: '#2b364a',
       map: roofPbr.map,
@@ -1129,6 +1181,18 @@ export class LanternNightScene implements ISpace {
       emissiveIntensity: 0.22,
       envMapIntensity: 0.65,
       side: THREE.DoubleSide
+    });
+
+    const pagodaRoofOuter = pagodaRoof.clone();
+    pagodaRoofOuter.side = THREE.FrontSide;
+
+    const darkRidgeTile = new THREE.MeshStandardMaterial({
+      color: '#1b2230',
+      roughness: 0.78,
+      metalness: 0.12,
+      emissive: '#080e1a',
+      emissiveIntensity: 0.20,
+      envMapIntensity: 0.35
     });
 
     const stoneMasonry = new THREE.MeshStandardMaterial({
@@ -1186,6 +1250,7 @@ export class LanternNightScene implements ISpace {
     const silkGold = createSilkLanternGlowMaterial({ hue: 'gold', ribCount: 8 });
     const halo = createSoftLanternHaloMaterial({ color: '#ff8a2b', intensity: 0.34 });
     const recessedWindow = createRecessedLatticeWindowMaterial({ warmth: 1.0 });
+    const sanctuaryWindow = createRecessedLatticeWindowMaterial({ warmth: 1.95 });
     const waterReflColumn = createWaterColumnReflectionMaterial({ color: '#ff8822', opacity: 0.38 });
     const parasol = createOiledPaperParasolMaterial();
     const horizonMountain = createHorizonMountainMaterial();
@@ -1197,6 +1262,7 @@ export class LanternNightScene implements ISpace {
       silkGold,
       halo,
       recessedWindow,
+      sanctuaryWindow,
       waterReflColumn,
       parasol,
       horizonMountain
@@ -1205,7 +1271,10 @@ export class LanternNightScene implements ISpace {
     this.sharedMats = {
       wetPierWood,
       carvedTimber,
+      soffitTimber,
       pagodaRoof,
+      pagodaRoofOuter,
+      darkRidgeTile,
       stoneMasonry,
       mossyRock,
       burnishedBrass,
@@ -1217,6 +1286,7 @@ export class LanternNightScene implements ISpace {
       silkGold,
       halo,
       recessedWindow,
+      sanctuaryWindow,
       waterReflColumn,
       parasol,
       horizonMountain
@@ -1236,7 +1306,7 @@ export class LanternNightScene implements ISpace {
       envScene.add(new THREE.Mesh(envGeo, envMat));
 
       const moonProxyGeo = new THREE.SphereGeometry(3.2, 12, 8);
-      const moonProxyMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 2.5, 3.4) });
+      const moonProxyMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.25, 1.45, 2.0) });
       const moonProxy = new THREE.Mesh(moonProxyGeo, moonProxyMat);
       moonProxy.position.copy(LANTERN_MOON_DIR).multiplyScalar(28);
       envScene.add(moonProxy);
@@ -1249,7 +1319,7 @@ export class LanternNightScene implements ISpace {
 
       this.envRenderTarget = pmrem.fromScene(envScene, 0.04);
       this.scene.environment = this.envRenderTarget.texture;
-      this.scene.environmentIntensity = 0.95;
+      this.scene.environmentIntensity = 0.68;
 
       envGeo.dispose();
       envMat.dispose();
@@ -1288,10 +1358,16 @@ export class LanternNightScene implements ISpace {
     return g;
   }
 
-  private createRecessedLatticeWindowGroup(width: number, height: number, cols = 4, rows = 3): THREE.Group {
+  private createRecessedLatticeWindowGroup(
+    width: number,
+    height: number,
+    cols = 4,
+    rows = 3,
+    winMatOverride?: THREE.Material
+  ): THREE.Group {
     const g = new THREE.Group();
     const timberMat = this.sharedMats?.carvedTimber ?? new THREE.MeshStandardMaterial({ color: '#7c4b2c' });
-    const winMat = this.sharedMats?.recessedWindow ?? new THREE.MeshBasicMaterial({ color: '#ffae44' });
+    const winMat = winMatOverride ?? this.sharedMats?.recessedWindow ?? new THREE.MeshBasicMaterial({ color: '#ffae44' });
 
     // Dark recessed interior backing + glowing translucent paper pane
     const pane = new THREE.Mesh(new THREE.PlaneGeometry(width, height), winMat);
@@ -1330,6 +1406,70 @@ export class LanternNightScene implements ISpace {
       g.add(m);
     }
     return g;
+  }
+
+  private addGatewayRoofWithTimberSoffit(
+    parent: THREE.Group,
+    baseW: number,
+    baseD: number,
+    topW: number,
+    topD: number,
+    roofH: number,
+    flare: number,
+    yBase: number,
+    zPos: number,
+    rafterCount = 11
+  ): void {
+    const mats = this.sharedMats!;
+    // Outer tiled roof shell (FrontSide only so grazing underside views never suffer barrel-tile moiré)
+    const outerGeo = createHueImperialHipRoofGeometry(baseW, baseD, topW, topD, roofH, flare, 8, 6, true);
+    const outerRoof = new THREE.Mesh(outerGeo, mats.pagodaRoofOuter);
+    outerRoof.position.set(0, yBase, zPos);
+    parent.add(outerRoof);
+
+    // Solid dark-timber soffit boards tucked cleanly beneath the outer roof catching warm amber bounce light
+    const soffitGeo = createHueImperialHipRoofGeometry(
+      baseW - 0.14,
+      baseD - 0.14,
+      topW - 0.12,
+      topD - 0.12,
+      roofH - 0.06,
+      flare * 0.94,
+      8,
+      5,
+      false
+    );
+    const soffit = new THREE.Mesh(soffitGeo, mats.soffitTimber);
+    soffit.position.set(0, yBase - 0.055, zPos);
+    parent.add(soffit);
+
+    // Solid 3D carved timber rafters sloping cleanly from upper lintel to front & back eaves
+    const halfSpanZ = baseD * 0.45;
+    const rafterLen = Math.hypot(halfSpanZ, roofH * 0.65);
+    const rafterAngle = Math.atan2(roofH * 0.55, halfSpanZ);
+    const rafterGeo = new THREE.BoxGeometry(0.085, 0.11, rafterLen);
+    for (let i = 0; i < rafterCount; i++) {
+      const rx = -baseW * 0.42 + (i / (rafterCount - 1)) * (baseW * 0.84);
+      for (const side of [-1, 1]) {
+        const rafter = new THREE.Mesh(rafterGeo, mats.carvedTimber);
+        rafter.position.set(rx, yBase + 0.10, zPos + side * (halfSpanZ * 0.48));
+        rafter.rotation.x = side * rafterAngle;
+        parent.add(rafter);
+      }
+    }
+
+    // Front & back solid dark-timber eaves fascia beams framing the overhang
+    const fasciaGeo = new THREE.BoxGeometry(baseW - 0.48, 0.10, 0.10);
+    for (const side of [-1, 1]) {
+      const fascia = new THREE.Mesh(fasciaGeo, mats.carvedTimber);
+      fascia.position.set(0, yBase + 0.02, zPos + side * (baseD * 0.475));
+      parent.add(fascia);
+    }
+
+    // Matte dark-ceramic ridge beam (eliminates bright specular orange ridge glare)
+    const ridge = new THREE.Mesh(new THREE.BoxGeometry(topW + 0.14, 0.16, 0.24), mats.darkRidgeTile);
+    ridge.position.set(0, yBase + roofH, zPos);
+    parent.add(ridge);
   }
 
   private addMossyRockFoundation(parent: THREE.Group, x: number, z: number, radius: number, count = 6, seed = 42): void {
@@ -2373,25 +2513,38 @@ export class LanternNightScene implements ISpace {
     const shoreGroup = new THREE.Group();
     shoreGroup.name = 'FestivalHorizonShore';
 
-    // 1. 360-degree 3-ring layered mountain ridges & limestone karsts veiled in lake mist
+    // 1. 360-degree 3-ring layered rugged FBM mountain ridges & limestone karsts veiled in valley mist
     const mountainPositions: number[] = [];
     const mountainUvs: number[] = [];
     const mountainIndices: number[] = [];
     let vOffset = 0;
 
+    const mountainFbm1D = (theta: number, seedOff: number): number => {
+      let val = 0;
+      let amp = 0.52;
+      let freq = 4.0;
+      for (let oct = 0; oct < 5; oct++) {
+        const s1 = Math.sin(theta * freq + seedOff * (oct + 1.3));
+        const c1 = Math.cos(theta * (freq * 1.37) - seedOff * (oct * 0.8 + 0.7));
+        const ridged = 1.0 - Math.abs(s1 * 0.65 + c1 * 0.35);
+        val += amp * ridged;
+        freq *= 2.05;
+        amp *= 0.5;
+      }
+      return val;
+    };
+
     const addMountainRing = (
       rInner: number,
-      rShoulder: number,
       rCrest: number,
       rOuter: number,
       basePeakH: number,
       ampH: number,
-      freqA: number,
-      freqB: number,
-      phase: number
+      seedOff: number
     ): void => {
-      const segs = 128;
-      const stride = 4;
+      const segs = 256;
+      const radialSteps = 6; // 7 vertices from inner foothill to craggy crest to outer slope
+      const stride = radialSteps + 1;
       for (let s = 0; s <= segs; s++) {
         const theta = ((s % segs) / segs) * Math.PI * 2;
         const cosT = Math.cos(theta);
@@ -2399,25 +2552,30 @@ export class LanternNightScene implements ISpace {
 
         // Scenic saddle directly north (-Z, theta ≈ -PI/2) behind the Grand Moon Pagoda so the full moon frames cleanly
         const northAlign = Math.max(0, -sinT);
-        const moonValleySaddle = 1.0 - 0.52 * Math.pow(northAlign, 6.0);
+        const moonValleySaddle = 1.0 - 0.50 * Math.pow(northAlign, 6.0);
 
-        const wave1 = Math.sin(theta * freqA + phase) * 0.5 + 0.5;
-        const wave2 = Math.sin(theta * freqB - phase * 1.7) * 0.5 + 0.5;
-        const karstSpire = Math.pow(Math.sin(theta * (freqA + freqB) + phase * 0.6) * 0.5 + 0.5, 2.2);
-        const peakH = (basePeakH + ampH * (0.48 * wave1 + 0.34 * wave2 + 0.42 * karstSpire)) * moonValleySaddle;
+        const cragVal = mountainFbm1D(theta, seedOff);
+        const spire = Math.pow(Math.max(0, Math.sin(theta * 7.0 + seedOff * 1.4) * 0.5 + 0.5), 2.4) * 0.45;
+        const peakH = (basePeakH + ampH * (cragVal * 0.85 + spire)) * moonValleySaddle;
+        const rCrestVar = rCrest + (cragVal - 0.5) * 18.0 + Math.sin(theta * 6.0 + seedOff) * 7.5;
 
-        const crestWobble = Math.sin(theta * 5.0 + phase) * 9.0;
-        const rC = rCrest + crestWobble;
-        const rS = rShoulder + crestWobble * 0.55;
-
-        const pts: [number, number, number][] = [
-          [rInner, -5.0, 0.0],
-          [rS, peakH * 0.52, 0.48],
-          [rC, peakH, 1.0],
-          [rOuter, -11.0, 0.12]
-        ];
-        for (let k = 0; k < pts.length; k++) {
-          const [rr, yy, vv] = pts[k];
+        for (let k = 0; k < stride; k++) {
+          const t = k / radialSteps; // 0 = inner base, 0.6 = crest, 1.0 = outer base
+          let rr: number;
+          let yy: number;
+          let vv: number;
+          if (t <= 0.6) {
+            const u = t / 0.6; // 0..1 ascending inner slope
+            rr = THREE.MathUtils.lerp(rInner, rCrestVar, u);
+            const shoulderJut = Math.sin(u * Math.PI) * (mountainFbm1D(theta + u * 0.14, seedOff + 4.1) - 0.5) * 4.5;
+            yy = THREE.MathUtils.lerp(-4.5, peakH, Math.pow(u, 1.18)) + shoulderJut * u;
+            vv = u;
+          } else {
+            const u = (t - 0.6) / 0.4; // 0..1 descending backslope
+            rr = THREE.MathUtils.lerp(rCrestVar, rOuter, u);
+            yy = THREE.MathUtils.lerp(peakH, -11.5, Math.pow(u, 0.92));
+            vv = 1.0 - u * 0.85;
+          }
           mountainPositions.push(cosT * rr, yy, sinT * rr);
           mountainUvs.push(s / segs, vv);
         }
@@ -2437,9 +2595,9 @@ export class LanternNightScene implements ISpace {
       vOffset += (segs + 1) * stride;
     };
 
-    addMountainRing(142, 165, 192, 245, 16, 22, 6, 11, 0.4);
-    addMountainRing(215, 248, 286, 355, 28, 34, 5, 9, 1.85);
-    addMountainRing(295, 340, 385, 455, 44, 42, 4, 7, 3.15);
+    addMountainRing(140, 190, 246, 15, 26, 0.9);
+    addMountainRing(212, 282, 355, 26, 38, 2.7);
+    addMountainRing(292, 382, 458, 42, 46, 5.1);
 
     const mountainGeo = new THREE.BufferGeometry();
     mountainGeo.setAttribute('position', new THREE.Float32BufferAttribute(mountainPositions, 3));
@@ -2469,9 +2627,35 @@ export class LanternNightScene implements ISpace {
     bankMesh.name = 'FestivalHorizonRiverbank';
     shoreGroup.add(bankMesh);
 
-    // 3. 360-degree distant wooded treeline silhouettes around riverbanks
+    // 3. 360-degree distant sculpted multi-tier pine/cypress treeline silhouettes (replaces lollipop blobs)
     const treeCount = 210;
-    const treeGeo = new THREE.IcosahedronGeometry(3.2, 1);
+    const tierParts: THREE.BufferGeometry[] = [];
+    const tierSpecs: Array<[number, number, number]> = [
+      [2.6, 3.8, 1.9],
+      [2.0, 3.4, 3.8],
+      [1.3, 2.8, 5.4]
+    ];
+    for (let ti = 0; ti < tierSpecs.length; ti++) {
+      const [rad, h, cy] = tierSpecs[ti];
+      const cone = new THREE.ConeGeometry(rad, h, 7, 2);
+      const cPos = cone.attributes.position as THREE.BufferAttribute;
+      for (let vi = 0; vi < cPos.count; vi++) {
+        const vx = cPos.getX(vi);
+        const vy = cPos.getY(vi);
+        const vz = cPos.getZ(vi);
+        const ang = Math.atan2(vz, vx);
+        const jit = 1.0 + Math.sin(ang * 3.0 + ti * 1.7) * 0.18 + Math.cos(ang * 5.0 - ti) * 0.12;
+        cPos.setXYZ(vi, vx * jit, vy + cy, vz * jit);
+      }
+      cone.computeVertexNormals();
+      tierParts.push(cone);
+    }
+    const trunkPart = new THREE.CylinderGeometry(0.28, 0.45, 2.2, 6);
+    trunkPart.translate(0, 1.0, 0);
+    tierParts.push(trunkPart);
+    const treeGeo = mergeNormalized(tierParts);
+    for (const tp of tierParts) tp.dispose();
+
     const treeInst = new THREE.InstancedMesh(treeGeo, mats.foliageNight, treeCount);
     treeInst.name = 'FestivalHorizonTreeline';
     const treeDummy = new THREE.Object3D();
@@ -2481,11 +2665,11 @@ export class LanternNightScene implements ISpace {
       const tx = Math.cos(theta) * rad;
       const tz = Math.sin(theta) * rad;
       const nearNorthAxis = Math.abs(tx) < 18 && tz < -85;
-      const scaleY = nearNorthAxis ? 0.45 : 0.72 + rng() * 0.85;
-      const scaleXZ = 1.05 + rng() * 0.95;
-      treeDummy.position.set(tx, 1.35 * scaleY + rng() * 0.65, tz);
-      treeDummy.scale.set(scaleXZ, scaleY, scaleXZ * (0.8 + rng() * 0.35));
-      treeDummy.rotation.set((rng() - 0.5) * 0.14, rng() * Math.PI * 2, (rng() - 0.5) * 0.14);
+      const scaleY = nearNorthAxis ? 0.45 : 0.78 + rng() * 0.92;
+      const scaleXZ = 0.85 + rng() * 0.72;
+      treeDummy.position.set(tx, -0.15 + rng() * 0.55, tz);
+      treeDummy.scale.set(scaleXZ, scaleY, scaleXZ * (0.85 + rng() * 0.30));
+      treeDummy.rotation.set((rng() - 0.5) * 0.10, rng() * Math.PI * 2, (rng() - 0.5) * 0.10);
       treeDummy.updateMatrix();
       treeInst.setMatrixAt(i, treeDummy.matrix);
     }
@@ -3491,15 +3675,8 @@ export class LanternNightScene implements ISpace {
     upperLintel.position.set(0, 4.92, gwZ);
     pierGroup.add(upperLintel);
 
-    // Sweeping upturned Vietnamese curved pagoda gateway roof (wide-ridge Hip Roof = 0.0m gap!)
-    const gwRoofGeo = createHueImperialHipRoofGeometry(10.6, 2.35, 7.9, 0.34, 1.32, 0.44, 8, 6);
-    const gwRoof = new THREE.Mesh(gwRoofGeo, mats.pagodaRoof);
-    gwRoof.position.set(0, 5.00, gwZ);
-    pierGroup.add(gwRoof);
-
-    const gwRidge = new THREE.Mesh(new THREE.BoxGeometry(8.05, 0.16, 0.24), mats.burnishedBrass);
-    gwRidge.position.set(0, 6.32, gwZ);
-    pierGroup.add(gwRidge);
+    // Sweeping upturned Vietnamese curved pagoda gateway roof with solid dark-timber soffit & rafters
+    this.addGatewayRoofWithTimberSoffit(pierGroup, 10.6, 2.35, 7.9, 0.34, 1.32, 0.44, 5.00, gwZ, 13);
 
     // 6 Glowing 3D Hoi An Silk Lanterns framing top-left & top-right under the gateway eaves (center stays open!)
     const gwLanternSpecs: Array<{ x: number; y: number; r: number; h: number; profile: 'pumpkin' | 'garlic' | 'diamond'; mat: THREE.Material }> = [
@@ -3556,11 +3733,11 @@ export class LanternNightScene implements ISpace {
     this.addMossyRockFoundation(pierGroup, -4.4, 14.4, 0.8, 4, 101);
     this.addMossyRockFoundation(pierGroup, 4.4, 14.4, 0.8, 4, 202);
 
-    // 7. Woven Bamboo Lotus-Release Baskets overflowing with glowing hoa đăng on the pier deck & step
+    // 7. Woven Bamboo Lotus-Release Baskets overflowing with glowing hoa đăng cleanly on the pier deck
     const basketSpots: Array<[number, number, number]> = [
-      [2.15, 0.36, 14.15],
-      [-2.75, 0.52, 16.0],
-      [2.75, 0.52, 16.2]
+      [1.45, 0.52, 15.65],
+      [-2.25, 0.52, 16.2],
+      [2.25, 0.52, 16.2]
     ];
     const spareLotusGeo = createHoaDangGeometry();
     for (const [bx, by, bz] of basketSpots) {
@@ -3782,14 +3959,7 @@ export class LanternNightScene implements ISpace {
     lintel.position.set(0, 4.25, 27.6);
     shrine.add(lintel);
 
-    const shrineRoofGeo = createHueImperialHipRoofGeometry(9.8, 2.05, 7.5, 0.32, 1.24, 0.38, 8, 6);
-    const roofCap = new THREE.Mesh(shrineRoofGeo, mats.pagodaRoof);
-    roofCap.position.set(0, 4.35, 27.6);
-    shrine.add(roofCap);
-
-    const ridge = new THREE.Mesh(new THREE.BoxGeometry(7.7, 0.16, 0.24), mats.burnishedBrass);
-    ridge.position.set(0, 5.59, 27.6);
-    shrine.add(ridge);
+    this.addGatewayRoofWithTimberSoffit(shrine, 9.8, 2.05, 7.5, 0.32, 1.24, 0.38, 4.35, 27.6, 11);
 
     const bellCord = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.48, 5), mats.burnishedBrass);
     bellCord.position.set(0, 3.92, 27.6);
@@ -4024,12 +4194,12 @@ export class LanternNightScene implements ISpace {
     const lanternFireGeo = new THREE.CylinderGeometry(0.12, 0.12, 0.22, 6);
     const lanternCapGeo = new THREE.ConeGeometry(0.28, 0.22, 6);
 
-    const stoneCount = 14;
+    const stoneCount = 16;
     for (let i = 0; i < stoneCount; i++) {
       const t = i / (stoneCount - 1);
-      // Graceful S-curve from (-4.8, 13.5) to (-16.2, -14.5)
-      const x = -4.8 - t * 11.4 + Math.sin(t * Math.PI) * -2.2;
-      const z = 13.5 - t * 28.0;
+      // Graceful S-curve from (-4.6, 13.8) seamlessly onto the Moon Bridge East abutment (-17.0, -17.8)
+      const x = -4.6 - t * 12.4 + Math.sin(t * Math.PI) * -2.2;
+      const z = 13.8 - t * 31.6;
 
       const stone = new THREE.Mesh(stoneGeo, basaltMat);
       stone.position.set(x, -0.02, z);
@@ -4037,8 +4207,8 @@ export class LanternNightScene implements ISpace {
       stone.rotation.y = i * 0.85;
       pathGroup.add(stone);
 
-      // Place 6 miniature stone water-lanterns alternating along the stepping-stone edge
-      if (i % 2 === 1 && i < 12) {
+      // Place miniature stone water-lanterns alternating along the stepping-stone edge
+      if (i % 2 === 1 && i < 14) {
         const side = i % 4 === 1 ? -1.35 : 1.35;
         const lx = x + side;
         const lz = z;
@@ -4060,6 +4230,44 @@ export class LanternNightScene implements ISpace {
         fireRefl.scale.set(1.15, 1.8, 1.15);
         fireRefl.renderOrder = 1;
         pathGroup.add(fireRefl);
+      }
+    }
+
+    // Curved basalt stepping-stone & timber footbridge spurs connecting Release Pier (±4.5, 18)
+    // seamlessly to LanternWorkshopRaft (-19.0, 18) and TeaHouseBoatRaft (+19.0, 18)
+    for (const side of [-1, 1]) {
+      const spurCount = 11;
+      for (let i = 0; i < spurCount; i++) {
+        const t = i / (spurCount - 1);
+        const sx = side * (4.6 + t * 14.4);
+        const sz = 18.0 + Math.sin(t * Math.PI) * 1.15;
+        const stone = new THREE.Mesh(stoneGeo, basaltMat);
+        stone.position.set(sx, 0.0, sz);
+        stone.scale.set(1.08, 1.0, 0.96);
+        stone.rotation.y = i * 0.72;
+        pathGroup.add(stone);
+
+        if (i === 3 || i === 7) {
+          const lx = sx;
+          const lz = sz - 1.05;
+          const post = new THREE.Mesh(lanternPostGeo, basaltMat);
+          post.position.set(lx, 0.18, lz);
+          pathGroup.add(post);
+
+          const fire = new THREE.Mesh(lanternFireGeo, glowMat);
+          fire.position.set(lx, 0.68, lz);
+          pathGroup.add(fire);
+
+          const cap = new THREE.Mesh(lanternCapGeo, brassMat);
+          cap.position.set(lx, 0.90, lz);
+          pathGroup.add(cap);
+
+          const fireRefl = new THREE.Mesh(lanternFireGeo, reflMat);
+          fireRefl.position.set(lx, -0.76, lz);
+          fireRefl.scale.set(1.15, 1.8, 1.15);
+          fireRefl.renderOrder = 1;
+          pathGroup.add(fireRefl);
+        }
       }
     }
 
@@ -4090,11 +4298,11 @@ export class LanternNightScene implements ISpace {
     const fireGeo = new THREE.CylinderGeometry(0.10, 0.10, 0.20, 6);
     const capGeo = new THREE.ConeGeometry(0.24, 0.20, 6);
 
-    const stoneCount = 8;
+    const stoneCount = 10;
     for (let i = 0; i < stoneCount; i++) {
       const t = i / (stoneCount - 1);
-      const x = 4.6 + t * 7.4 + Math.sin(t * Math.PI) * 1.6;
-      const z = 12.6 - t * 14.0;
+      const x = 4.6 + t * 8.1 + Math.sin(t * Math.PI) * 1.4;
+      const z = 13.2 - t * 15.6;
 
       const stone = new THREE.Mesh(stoneGeo, basaltMat);
       stone.position.set(x, -0.02, z);
@@ -4143,30 +4351,51 @@ export class LanternNightScene implements ISpace {
       [18, -16, 3.2]
     ];
 
-    const baseGeo = new THREE.CylinderGeometry(0.88, 0.98, 0.18, 8);
-    const poleGeo = new THREE.CylinderGeometry(0.03, 0.038, 1.85, 6);
-    const canopyGeo = new THREE.ConeGeometry(1.15, 0.38, 12, 1, true);
+    const stoneShoalGeo = new THREE.CylinderGeometry(1.45, 1.82, 0.42, 9);
+    const baseGeo = new THREE.CylinderGeometry(1.26, 1.38, 0.20, 10);
+    const standGeo = new THREE.CylinderGeometry(0.14, 0.22, 0.28, 8);
+    const poleGeo = new THREE.CylinderGeometry(0.032, 0.04, 1.62, 6);
+    const canopyGeo = new THREE.ConeGeometry(1.18, 0.38, 12, 1, true);
+    const lotusGeo = createHoaDangGeometry();
 
     for (const [ux, uz, phase] of specs) {
       const g = new THREE.Group();
 
+      // Grounded mossy stone & timber pontoon platform so parasol never floats above water
+      const shoal = new THREE.Mesh(stoneShoalGeo, mats.mossyRock);
+      shoal.position.y = -0.06;
+      g.add(shoal);
+      this.addMossyRockFoundation(g, 0, 0, 1.38, 5, Math.round((ux + 40) * 17 + phase * 10));
+
       const base = new THREE.Mesh(baseGeo, mats.wetPierWood);
-      base.position.y = 0.04;
+      base.position.y = 0.14;
       g.add(base);
 
+      const stand = new THREE.Mesh(standGeo, mats.stoneMasonry);
+      stand.position.y = 0.34;
+      g.add(stand);
+
       const pole = new THREE.Mesh(poleGeo, mats.carvedTimber);
-      pole.position.set(0, 0.92, 0);
-      pole.rotation.z = 0.16;
+      pole.position.set(-0.06, 1.06, 0);
+      pole.rotation.z = 0.14;
       g.add(pole);
 
       const canopy = new THREE.Mesh(canopyGeo, mats.parasol);
-      canopy.position.set(-0.14, 1.82, 0);
-      canopy.rotation.z = 0.16;
+      canopy.position.set(-0.17, 1.86, 0);
+      canopy.rotation.z = 0.14;
       g.add(canopy);
 
       const core = this.createSilkLanternUnit(0.14, 0.28, 'pumpkin', mats.silkAmber, true);
-      core.position.set(-0.08, 1.44, 0);
+      core.position.set(-0.12, 1.48, 0);
       g.add(core);
+
+      for (let li = 0; li < 3; li++) {
+        const ang = (li / 3) * Math.PI * 2 + 0.4;
+        const l = new THREE.Mesh(lotusGeo, li === 1 ? mats.silkCrimson : mats.silkIvory);
+        l.position.set(Math.cos(ang) * 0.78, 0.25, Math.sin(ang) * 0.78);
+        l.scale.setScalar(0.55);
+        g.add(l);
+      }
 
       const refl = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.18, 0.95, 8), mats.waterReflColumn);
       refl.position.set(-0.12, -1.35, 0);
@@ -5092,54 +5321,66 @@ export class LanternNightScene implements ISpace {
   }
 
   /**
-   * Wave 16: 2 Slender Silhouetted Bamboo Lantern Arches ("Vòm Tre Hoa Đăng") rising cleanly
-   * out of the pitch-black mirror water at [-18, -4] & [+20, -10], each strung with 5 glowing
-   * silk lanterns + 5 elongated vertical water reflections.
+   * Wave 16 (Rebuilt): 2 Grounded Mossy-Rock & Carved-Timber Lantern Shrine Platforms
+   * at [-18, -4] & [+20, -10] replacing thin floating half-arch hoops with substantial
+   * stone/timber plinths, twin lantern pillars, curved timber eaves, 3D silk lanterns & reflections.
    */
   private buildWaterBambooArches(): void {
     const arches = new THREE.Group();
     arches.name = 'WaterBambooArches';
-
-    const bambooMat = new THREE.MeshStandardMaterial({ color: '#140e0a', roughness: 0.88 });
-    const glowMat = new THREE.MeshBasicMaterial({ color: '#ffa534' });
-    const reflMat = new THREE.MeshBasicMaterial({
-      color: '#ff7d18',
-      transparent: true,
-      opacity: 0.44,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false
-    });
+    const mats = this.sharedMats!;
 
     const archSpecs: Array<{ x: number; z: number; rotY: number }> = [
       { x: -18, z: -4, rotY: 0.52 },
       { x: 20, z: -10, rotY: -0.48 }
     ];
 
-    const orbGeo = new THREE.SphereGeometry(0.18, 8, 6);
+    const plinthGeo = new THREE.CylinderGeometry(2.15, 2.65, 0.72, 8);
+    const deckGeo = new THREE.BoxGeometry(3.4, 0.20, 2.4);
+    const postGeo = new THREE.CylinderGeometry(0.11, 0.14, 3.25, 8);
+    const lintelGeo = new THREE.BoxGeometry(3.5, 0.22, 0.28);
 
-    for (const spec of archSpecs) {
+    for (let idx = 0; idx < archSpecs.length; idx++) {
+      const spec = archSpecs[idx];
       const g = new THREE.Group();
-      const curve = new THREE.QuadraticBezierCurve3(
-        new THREE.Vector3(-3.4, -0.4, 0),
-        new THREE.Vector3(0, 6.2, 0),
-        new THREE.Vector3(3.4, -0.4, 0)
+
+      // Grounded stone & mossy boulder islet foundation
+      this.addMossyRockFoundation(g, 0, 0, 2.1, 6, 1601 + idx * 97);
+      const plinth = new THREE.Mesh(plinthGeo, mats.stoneMasonry);
+      plinth.position.y = -0.05;
+      g.add(plinth);
+
+      const deck = new THREE.Mesh(deckGeo, mats.wetPierWood);
+      deck.position.y = 0.36;
+      g.add(deck);
+
+      for (const sx of [-1.25, 1.25]) {
+        const post = new THREE.Mesh(postGeo, mats.carvedTimber);
+        post.position.set(sx, 1.98, 0);
+        g.add(post);
+      }
+
+      const lintel = new THREE.Mesh(lintelGeo, mats.carvedTimber);
+      lintel.position.set(0, 3.45, 0);
+      g.add(lintel);
+
+      const capRoof = new THREE.Mesh(
+        createVietnameseCurvedRoofGeometry(4.4, 2.1, 2.6, 0.4, 0.78, 0.24, 6, 4),
+        mats.pagodaRoof
       );
-      g.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 18, 0.09, 6, false), bambooMat));
+      capRoof.position.set(0, 3.58, 0);
+      g.add(capRoof);
 
-      // 5 suspended silk lanterns along the upper arch + mirrored water reflections
-      for (let i = 1; i <= 5; i++) {
-        const pt = curve.getPoint(0.2 + (i - 1) * 0.15);
-        const ly = pt.y - 0.35;
-        const orb = new THREE.Mesh(orbGeo, glowMat);
-        orb.position.set(pt.x, ly, 0);
-        orb.scale.set(0.95, 1.3, 0.95);
-        g.add(orb);
+      // 3 suspended 3D Hoi An silk lanterns + mirrored reflections
+      for (const [li, lx] of ([-0.95, 0.0, 0.95] as const).entries()) {
+        const l = this.createSilkLanternUnit(0.17, 0.36, li === 1 ? 'garlic' : 'pumpkin', li === 1 ? mats.silkCrimson : mats.silkAmber, true);
+        l.position.set(lx, 2.86, 0);
+        g.add(l);
 
-        const refl = new THREE.Mesh(orbGeo, reflMat);
-        refl.position.set(pt.x, -ly * 1.08, 0);
-        refl.scale.set(1.1, 1.9, 1.1);
-        refl.renderOrder = 1;
-        g.add(refl);
+        const lr = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.11, 1.25, 6), mats.waterReflColumn);
+        lr.position.set(lx, -2.86, 0);
+        lr.renderOrder = 1;
+        g.add(lr);
       }
 
       g.position.set(spec.x, 0, spec.z);
@@ -5302,42 +5543,46 @@ export class LanternNightScene implements ISpace {
   private buildBellShrineFloatingDock(): void {
     const dock = new THREE.Group();
     dock.name = 'BellShrineFloatingDock';
-    dock.position.set(34, 0, -1.8);
+    dock.position.set(34, 0, -2.0);
+    const mats = this.sharedMats!;
 
-    const woodMat = new THREE.MeshStandardMaterial({ color: '#17100b', roughness: 0.88 });
-    const brassMat = new THREE.MeshStandardMaterial({ color: '#9c6622', roughness: 0.42, metalness: 0.76 });
-    const glowMat = new THREE.MeshBasicMaterial({ color: '#ffab38' });
-    const reflMat = new THREE.MeshBasicMaterial({
-      color: '#ff7d18',
-      transparent: true,
-      opacity: 0.42,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false
-    });
+    const brassMat = mats.burnishedBrass;
+    const glowMat = mats.silkGold;
+    const reflMat = mats.waterReflColumn;
 
-    const deck = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.14, 4.6), woodMat);
-    deck.position.y = 0.32;
+    // Grounded timber dock deck spanning seamlessly from WaterBellShrine (z = -6) to z = +0.3
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.18, 4.6), mats.wetPierWood);
+    deck.position.set(0, 0.46, 0);
     dock.add(deck);
+
+    const pilingGeo = new THREE.CylinderGeometry(0.10, 0.13, 1.55, 6);
+    for (const dx of [-1.1, 1.1]) {
+      for (const dz of [-1.8, 0.2, 1.95]) {
+        const piling = new THREE.Mesh(pilingGeo, mats.carvedTimber);
+        piling.position.set(dx, -0.25, dz);
+        dock.add(piling);
+      }
+    }
 
     const postGeo = new THREE.CylinderGeometry(0.08, 0.10, 1.35, 6);
     const capGeo = new THREE.SphereGeometry(0.10, 7, 5);
     for (const dx of [-1.05, 1.05]) {
-      const p = new THREE.Mesh(postGeo, woodMat);
-      p.position.set(dx, 0.35, 2.05);
+      const p = new THREE.Mesh(postGeo, mats.carvedTimber);
+      p.position.set(dx, 0.72, 2.05);
       dock.add(p);
 
       const cap = new THREE.Mesh(capGeo, brassMat);
-      cap.position.set(dx, 1.05, 2.05);
+      cap.position.set(dx, 1.42, 2.05);
       dock.add(cap);
     }
 
     // Low water-edge dock lantern + mirrored reflection
     const orb = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 6), glowMat);
-    orb.position.set(-1.05, 1.24, 2.05);
+    orb.position.set(-1.05, 1.62, 2.05);
     dock.add(orb);
 
     const orbRefl = new THREE.Mesh(new THREE.SphereGeometry(0.15, 7, 5), reflMat);
-    orbRefl.position.set(-1.05, -1.34, 2.05);
+    orbRefl.position.set(-1.05, -1.62, 2.05);
     orbRefl.scale.set(1.1, 1.85, 1.1);
     orbRefl.renderOrder = 1;
     dock.add(orbRefl);
@@ -5346,7 +5591,7 @@ export class LanternNightScene implements ISpace {
     const spareGeo = createHoaDangGeometry();
     for (const [lx, lz] of [[0.35, 1.4], [0.65, 1.65], [0.22, 1.78]]) {
       const s = new THREE.Mesh(spareGeo, glowMat);
-      s.position.set(lx, 0.40, lz);
+      s.position.set(lx, 0.56, lz);
       s.scale.setScalar(0.5);
       dock.add(s);
     }
@@ -5363,41 +5608,33 @@ export class LanternNightScene implements ISpace {
     islet.name = 'QuietLotusShrineIslet';
     islet.position.set(-46, 0, -12);
 
-    const rockMat = new THREE.MeshStandardMaterial({ color: '#0d0c10', roughness: 0.94 });
-    const brassMat = new THREE.MeshStandardMaterial({ color: '#a36b24', roughness: 0.4, metalness: 0.78 });
-    const glowMat = new THREE.MeshBasicMaterial({ color: '#ffae3c' });
-    const reflMat = new THREE.MeshBasicMaterial({
-      color: '#ff7d18',
-      transparent: true,
-      opacity: 0.42,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false
-    });
+    const mats = this.sharedMats!;
+    this.addMossyRockFoundation(islet, 0, 0, 3.1, 7, 2201);
 
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 3.6, 0.72, 8), rockMat);
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 3.6, 0.72, 8), mats.stoneMasonry);
     base.position.y = 0.16;
     islet.add(base);
 
-    const lotusBase = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.25, 0.42, 8), brassMat);
+    const lotusBase = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.25, 0.42, 8), mats.burnishedBrass);
     lotusBase.position.y = 0.68;
     islet.add(lotusBase);
 
-    const halo = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.06, 6, 16), glowMat);
+    const halo = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.06, 6, 16), mats.silkGold);
     halo.position.y = 1.65;
     islet.add(halo);
 
-    const coreOrb = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 6), glowMat);
+    const coreOrb = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 6), mats.silkAmber);
     coreOrb.position.y = 1.48;
     islet.add(coreOrb);
 
     const pillarGeo = new THREE.CylinderGeometry(0.14, 0.18, 1.35, 6);
     for (const dx of [-1.65, 1.65]) {
-      const p = new THREE.Mesh(pillarGeo, rockMat);
+      const p = new THREE.Mesh(pillarGeo, mats.stoneMasonry);
       p.position.set(dx, 0.85, 0.85);
       islet.add(p);
     }
 
-    const refl = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.55, 1.85, 8), reflMat);
+    const refl = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.55, 1.85, 8), mats.waterReflColumn);
     refl.position.y = -1.25;
     refl.renderOrder = 1;
     islet.add(refl);
@@ -5486,14 +5723,17 @@ export class LanternNightScene implements ISpace {
   }
 
   /**
-   * Wave 17: 6 Silhouetted Nocturnal Water-Reed Clusters & 2 Perched Night Cranes ("Hạc Đêm")
-   * tucked quietly along the outer flanks near the Water Pavilion & Water Gate.
+   * Wave 17 + Outer Bay Shoals: Nocturnal Water-Reed & Lily-Pad Shoals, 2 Perched Night Cranes,
+   * Outer-Bay Mossy Rock Islets with Stone Lanterns, and Anchored Outer-Bay Sampan Boats
+   * enriching the NW, NE, SW, and SE bays.
    */
   private buildNightReedClusters(): void {
     const group = new THREE.Group();
     group.name = 'NightReedClusters';
+    const mats = this.sharedMats!;
 
-    const reedMat = new THREE.MeshStandardMaterial({ color: '#0c100d', roughness: 0.94 });
+    const reedMat = new THREE.MeshStandardMaterial({ color: '#0c1610', roughness: 0.94 });
+    const lilyPadMat = new THREE.MeshStandardMaterial({ color: '#0e2217', roughness: 0.88, side: THREE.DoubleSide });
     const rockMat = new THREE.MeshStandardMaterial({ color: '#111014', roughness: 0.95 });
     const craneMat = new THREE.MeshStandardMaterial({
       color: '#524432',
@@ -5504,17 +5744,24 @@ export class LanternNightScene implements ISpace {
 
     const clusterCoords: Array<[number, number]> = [
       [-30, -24], [-42, -26], [-44, -12],
-      [34, -26], [40, -18], [38, -32]
+      [34, -26], [40, -18], [38, -32],
+      // Outer NW / NE / SW / SE bay reed shoals
+      [-58, -38], [-70, -24], [-48, -64],
+      [58, -38], [70, -24], [48, -64],
+      [-54, 38], [-68, 22], [-42, 54],
+      [54, 38], [68, 22], [42, 54]
     ];
 
     const stalkGeo = new THREE.CylinderGeometry(0.022, 0.038, 2.1, 4);
     const tipGeo = new THREE.CylinderGeometry(0.045, 0.045, 0.28, 5);
+    const padGeo = new THREE.CircleGeometry(0.58, 9, 0.22, Math.PI * 1.86);
+    padGeo.rotateX(-Math.PI / 2);
 
     for (let c = 0; c < clusterCoords.length; c++) {
       const [rx, rz] = clusterCoords[c];
-      for (let i = 0; i < 7; i++) {
-        const ang = (i / 7) * Math.PI * 2 + c;
-        const rad = 0.25 + (i % 3) * 0.42;
+      for (let i = 0; i < 8; i++) {
+        const ang = (i / 8) * Math.PI * 2 + c;
+        const rad = 0.28 + (i % 3) * 0.48;
         const sx = rx + Math.cos(ang) * rad;
         const sz = rz + Math.sin(ang) * rad;
         const hScale = 0.72 + (i % 4) * 0.16;
@@ -5531,7 +5778,105 @@ export class LanternNightScene implements ISpace {
           tip.position.set(sx + Math.cos(ang) * 0.15, 1.52 * hScale, sz + Math.sin(ang) * 0.12);
           group.add(tip);
         }
+
+        // Surrounding floating lily-pad shoal discs
+        const pad = new THREE.Mesh(padGeo, lilyPadMat);
+        pad.position.set(sx + Math.cos(ang) * 0.85, 0.015, sz + Math.sin(ang) * 0.85);
+        pad.rotation.y = ang + c;
+        pad.scale.setScalar(0.75 + (i % 3) * 0.28);
+        group.add(pad);
       }
+    }
+
+    // Outer NW / NE / SW / SE bay mossy rock islets with carved stone lanterns
+    const isletSpecs: Array<[number, number, number]> = [
+      [-60, -34, 1.15],
+      [-74, -14, 1.05],
+      [60, -34, 1.15],
+      [74, -14, 1.05],
+      [-52, 42, 1.10],
+      [-70, 26, 1.00],
+      [52, 42, 1.10],
+      [70, 26, 1.00],
+      [-38, 52, 1.05],
+      [38, 52, 1.05]
+    ];
+    const isletBaseGeo = new THREE.CylinderGeometry(2.1, 2.8, 0.65, 8);
+    const stonePedGeo = new THREE.CylinderGeometry(0.24, 0.34, 1.25, 6);
+    const stoneCapGeo = new THREE.ConeGeometry(0.52, 0.36, 6);
+    for (let ii = 0; ii < isletSpecs.length; ii++) {
+      const [ix, iz, sc] = isletSpecs[ii];
+      const islet = new THREE.Group();
+      islet.position.set(ix, 0, iz);
+      islet.scale.setScalar(sc);
+
+      this.addMossyRockFoundation(islet, 0, 0, 2.0, 6, 8100 + ii * 31);
+      const base = new THREE.Mesh(isletBaseGeo, mats.mossyRock);
+      base.position.y = -0.04;
+      islet.add(base);
+
+      const ped = new THREE.Mesh(stonePedGeo, mats.stoneMasonry);
+      ped.position.y = 0.72;
+      islet.add(ped);
+
+      const chamber = this.createSilkLanternUnit(0.18, 0.34, 'cylinder', mats.silkGold, true);
+      chamber.position.y = 1.48;
+      islet.add(chamber);
+
+      const cap = new THREE.Mesh(stoneCapGeo, mats.pagodaRoof);
+      cap.position.y = 1.82;
+      islet.add(cap);
+
+      const refl = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.12, 1.2, 6), mats.waterReflColumn);
+      refl.position.y = -1.48;
+      refl.renderOrder = 1;
+      islet.add(refl);
+
+      group.add(islet);
+    }
+
+    // Anchored outer-bay sampan boats moored in NW, NE, SW, SE coves beside mooring posts
+    const anchoredSampans: Array<[number, number, number]> = [
+      [-64, -26, 0.45],
+      [64, -26, -0.45],
+      [-58, 34, -0.35],
+      [58, 34, 0.35],
+      [-44, 46, 0.78],
+      [44, 46, -0.78]
+    ];
+    const hullGeo = new THREE.CylinderGeometry(0.68, 0.38, 5.4, 8, 1, false, 0, Math.PI);
+    hullGeo.rotateZ(Math.PI / 2);
+    hullGeo.rotateX(Math.PI);
+    const canopyGeo = new THREE.CylinderGeometry(0.60, 0.60, 1.9, 8, 1, true, -Math.PI * 0.5, Math.PI);
+    canopyGeo.rotateZ(Math.PI / 2);
+    const moorGeo = new THREE.CylinderGeometry(0.08, 0.10, 1.65, 6);
+    for (const [bx, bz, yaw] of anchoredSampans) {
+      const boat = new THREE.Group();
+      boat.position.set(bx, 0.02, bz);
+      boat.rotation.y = yaw;
+
+      const hull = new THREE.Mesh(hullGeo, mats.wetPierWood);
+      hull.position.y = 0.24;
+      boat.add(hull);
+
+      const canopy = new THREE.Mesh(canopyGeo, mats.pagodaRoof);
+      canopy.position.set(-0.2, 0.38, 0);
+      boat.add(canopy);
+
+      const post = new THREE.Mesh(moorGeo, mats.carvedTimber);
+      post.position.set(2.9, 0.25, 0.9);
+      boat.add(post);
+
+      const bowLantern = this.createSilkLanternUnit(0.15, 0.30, 'garlic', mats.silkAmber, true);
+      bowLantern.position.set(2.35, 1.15, 0);
+      boat.add(bowLantern);
+
+      const bowRefl = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.10, 0.9, 6), mats.waterReflColumn);
+      bowRefl.position.set(2.35, -1.25, 0);
+      bowRefl.renderOrder = 1;
+      boat.add(bowRefl);
+
+      group.add(boat);
     }
 
     // 2 serene night cranes perched on low dark basalt rocks near Water Pavilion & Water Gate
@@ -5649,6 +5994,11 @@ export class LanternNightScene implements ISpace {
 
     for (const px of [-34, 34]) {
       const g = new THREE.Group();
+      this.addMossyRockFoundation(g, 0, 0, 1.25, 5, px > 0 ? 1801 : 1802);
+      const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 1.15, 0.55, 7), this.sharedMats!.stoneMasonry);
+      plinth.position.y = 0.05;
+      g.add(plinth);
+
       const mast = new THREE.Mesh(mastGeo, woodMat);
       mast.position.y = 2.6;
       g.add(mast);
@@ -5699,6 +6049,11 @@ export class LanternNightScene implements ISpace {
 
     for (const kx of [-28, 28]) {
       const g = new THREE.Group();
+      this.addMossyRockFoundation(g, 0, 0, 1.45, 5, kx > 0 ? 2301 : 2302);
+      const plinth = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.45, 0.55, 7), this.sharedMats!.stoneMasonry);
+      plinth.position.y = 0.05;
+      g.add(plinth);
+
       const post = new THREE.Mesh(postGeo, woodMat);
       post.position.y = 2.0;
       g.add(post);
@@ -7153,48 +7508,47 @@ export class LanternNightScene implements ISpace {
   private buildWestPavilionMooringDock(): void {
     const dock = new THREE.Group();
     dock.name = 'WestPavilionMooringDock';
+    const mats = this.sharedMats!;
 
-    const darkWoodMat = new THREE.MeshStandardMaterial({ color: '#100906', roughness: 0.9 });
-    const brassMat = new THREE.MeshStandardMaterial({ color: '#a86e22', roughness: 0.4, metalness: 0.76 });
-    const glowMat = new THREE.MeshBasicMaterial({ color: '#ffae3b' });
-    const reflMat = new THREE.MeshBasicMaterial({
-      color: '#ff7d18',
-      transparent: true,
-      opacity: 0.42,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false
-    });
-
-    const walkway = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.16, 1.45), darkWoodMat);
-    walkway.position.set(0, 0.12, 0);
+    const walkway = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.18, 1.65), mats.wetPierWood);
+    walkway.position.set(0, 0.14, 0);
     dock.add(walkway);
+
+    const pilingGeo = new THREE.CylinderGeometry(0.08, 0.11, 1.35, 6);
+    for (const px of [-2.2, 0, 2.2]) {
+      for (const pz of [-0.66, 0.66]) {
+        const piling = new THREE.Mesh(pilingGeo, mats.carvedTimber);
+        piling.position.set(px, -0.42, pz);
+        dock.add(piling);
+      }
+    }
 
     const postGeo = new THREE.CylinderGeometry(0.075, 0.095, 1.9, 6);
     const orbGeo = new THREE.CylinderGeometry(0.14, 0.11, 0.34, 7);
     const capGeo = new THREE.ConeGeometry(0.20, 0.14, 7);
 
-    for (const pz of [-0.62, 0.62]) {
-      const post = new THREE.Mesh(postGeo, darkWoodMat);
-      post.position.set(1.65, 1.05, pz);
+    for (const pz of [-0.66, 0.66]) {
+      const post = new THREE.Mesh(postGeo, mats.carvedTimber);
+      post.position.set(2.35, 1.05, pz);
       dock.add(post);
 
-      const orb = new THREE.Mesh(orbGeo, glowMat);
-      orb.position.set(1.65, 1.88, pz);
+      const orb = new THREE.Mesh(orbGeo, mats.silkAmber);
+      orb.position.set(2.35, 1.88, pz);
       dock.add(orb);
 
-      const cap = new THREE.Mesh(capGeo, brassMat);
-      cap.position.set(1.65, 2.12, pz);
+      const cap = new THREE.Mesh(capGeo, mats.burnishedBrass);
+      cap.position.set(2.35, 2.12, pz);
       dock.add(cap);
 
-      const refl = new THREE.Mesh(orbGeo, reflMat);
-      refl.position.set(1.65, -2.02, pz);
+      const refl = new THREE.Mesh(orbGeo, mats.waterReflColumn);
+      refl.position.set(2.35, -2.02, pz);
       refl.scale.set(1.16, 2.05, 1.16);
       refl.renderOrder = 1;
       dock.add(refl);
     }
 
-    dock.position.set(-29.2, 0.02, -23.6);
-    dock.rotation.y = 0.28;
+    dock.position.set(-29.8, 0.02, -22.5);
+    dock.rotation.y = 0.32;
     this.scene.add(dock);
   }
 
@@ -7406,22 +7760,21 @@ export class LanternNightScene implements ISpace {
   private buildEastPavilionMooringDock(): void {
     const dock = new THREE.Group();
     dock.name = 'EastPavilionMooringDock';
+    const mats = this.sharedMats!;
 
-    const darkWoodMat = new THREE.MeshStandardMaterial({ color: '#100906', roughness: 0.9 });
-    const brassMat = new THREE.MeshStandardMaterial({ color: '#a86e22', roughness: 0.4, metalness: 0.76 });
-    const glowMat = new THREE.MeshBasicMaterial({ color: '#ffae3b' });
-    const reflMat = new THREE.MeshBasicMaterial({
-      color: '#ff7d18',
-      transparent: true,
-      opacity: 0.42,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false
-    });
-
-    // Dark timber plank gangway extending toward the inner lagoon
-    const walkway = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.16, 1.45), darkWoodMat);
-    walkway.position.set(0, 0.12, 0);
+    // Grounded timber plank gangway extending seamlessly from EastViewingPavilionRaft toward WaterArchwayGate
+    const walkway = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.18, 1.65), mats.wetPierWood);
+    walkway.position.set(0, 0.14, 0);
     dock.add(walkway);
+
+    const pilingGeo = new THREE.CylinderGeometry(0.08, 0.11, 1.35, 6);
+    for (const px of [-2.2, 0, 2.2]) {
+      for (const pz of [-0.66, 0.66]) {
+        const piling = new THREE.Mesh(pilingGeo, mats.carvedTimber);
+        piling.position.set(px, -0.42, pz);
+        dock.add(piling);
+      }
+    }
 
     // Twin bronze mooring lantern posts + mirror water reflections
     const postGeo = new THREE.CylinderGeometry(0.075, 0.095, 1.9, 6);
@@ -7429,26 +7782,26 @@ export class LanternNightScene implements ISpace {
     const capGeo = new THREE.ConeGeometry(0.20, 0.14, 7);
 
     for (const pz of [-0.66, 0.66]) {
-      const post = new THREE.Mesh(postGeo, darkWoodMat);
-      post.position.set(-1.75, 0.98, pz);
+      const post = new THREE.Mesh(postGeo, mats.carvedTimber);
+      post.position.set(-2.35, 0.98, pz);
       dock.add(post);
 
-      const orb = new THREE.Mesh(orbGeo, glowMat);
-      orb.position.set(-1.75, 1.88, pz);
+      const orb = new THREE.Mesh(orbGeo, mats.silkAmber);
+      orb.position.set(-2.35, 1.88, pz);
       dock.add(orb);
 
-      const cap = new THREE.Mesh(capGeo, brassMat);
-      cap.position.set(-1.75, 2.12, pz);
+      const cap = new THREE.Mesh(capGeo, mats.burnishedBrass);
+      cap.position.set(-2.35, 2.12, pz);
       dock.add(cap);
 
-      const refl = new THREE.Mesh(orbGeo, reflMat);
-      refl.position.set(-1.75, -2.02, pz);
+      const refl = new THREE.Mesh(orbGeo, mats.waterReflColumn);
+      refl.position.set(-2.35, -2.02, pz);
       refl.scale.set(1.15, 2.0, 1.15);
       refl.renderOrder = 1;
       dock.add(refl);
     }
 
-    dock.position.set(29.5, 0.0, -21.5);
+    dock.position.set(29.8, 0.02, -22.5);
     dock.rotation.y = -0.32;
     this.scene.add(dock);
   }
@@ -7546,7 +7899,7 @@ export class LanternNightScene implements ISpace {
     centerRoof.position.set(0, 6.55, 0);
     gate.add(centerRoof);
 
-    const centerRidge = new THREE.Mesh(new THREE.BoxGeometry(7.0, 0.20, 0.26), mats.burnishedBrass);
+    const centerRidge = new THREE.Mesh(new THREE.BoxGeometry(7.0, 0.20, 0.26), mats.darkRidgeTile);
     centerRidge.position.set(0, 7.82, 0);
     gate.add(centerRidge);
 
@@ -9566,17 +9919,29 @@ export class LanternNightScene implements ISpace {
       coreWall.position.y = t.yBase + t.height * 0.5;
       pav.add(coreWall);
 
-      // Recessed glowing golden lattice sanctum screens on 4 cardinal faces
+      // Recessed glowing golden lattice sanctum screens on 4 cardinal faces (high-warmth luminous gold)
       for (let f = 0; f < 4; f++) {
         const ang = (f / 4) * Math.PI * 2;
-        const win = this.createRecessedLatticeWindowGroup(t.winW, t.winH, 4, 3);
+        const win = this.createRecessedLatticeWindowGroup(
+          t.winW * 1.12,
+          t.winH * 1.08,
+          4,
+          3,
+          mats.sanctuaryWindow
+        );
         const wDist = t.radius * 0.76;
         win.position.set(Math.sin(ang) * wDist, t.yBase + t.height * 0.52, Math.cos(ang) * wDist);
         win.rotation.y = ang;
         pav.add(win);
       }
 
-      // 8 perimeter carved timber columns + 8 glowing 3D silk eave lanterns
+      // Warm golden inner sanctum ambient halo illuminating each tier gallery
+      const tierHalo = new THREE.Mesh(new THREE.SphereGeometry(t.radius * 0.92, 12, 8), mats.halo);
+      tierHalo.position.y = t.yBase + t.height * 0.55;
+      tierHalo.renderOrder = 4;
+      pav.add(tierHalo);
+
+      // 8 perimeter carved timber columns + 8 glowing 3D golden eaves lanterns on EVERY tier
       const pillarGeo = new THREE.CylinderGeometry(0.14 - tIdx * 0.02, 0.18 - tIdx * 0.02, t.height, 8);
       for (let i = 0; i < 8; i++) {
         const ang = (i / 8) * Math.PI * 2 + Math.PI / 8;
@@ -9587,42 +9952,68 @@ export class LanternNightScene implements ISpace {
         pillar.position.set(px, t.yBase + t.height * 0.5, pz);
         pav.add(pillar);
 
-        const lx = Math.cos(ang) * (t.roofW * 0.44);
-        const lz = Math.sin(ang) * (t.roofW * 0.44);
-        const orb = this.createSilkLanternUnit(0.22 - tIdx * 0.03, 0.46 - tIdx * 0.06, 'garlic', i % 2 === 0 ? mats.silkAmber : mats.silkCrimson, tIdx < 2);
-        orb.position.set(lx, t.yBase + t.height - 0.15, lz);
+        const lx = Math.cos(ang) * (t.roofW * 0.45);
+        const lz = Math.sin(ang) * (t.roofW * 0.45);
+        const orb = this.createSilkLanternUnit(
+          0.26 - tIdx * 0.025,
+          0.54 - tIdx * 0.05,
+          'garlic',
+          i % 2 === 0 ? mats.silkGold : mats.silkAmber,
+          true
+        );
+        orb.position.set(lx, t.yBase + t.height - 0.12, lz);
         pav.add(orb);
 
         if (tIdx === 0) {
-          const orbRefl = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.14, 2.2, 6), mats.waterReflColumn);
+          const orbRefl = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.14, 2.5, 6), mats.waterReflColumn);
           orbRefl.position.set(lx, -3.8, lz);
           orbRefl.renderOrder = 1;
           pav.add(orbRefl);
         }
       }
 
-      // Sweeping upturned curved Vietnamese pagoda roof
+      // Warm amber soffit under-eaves + sweeping upturned curved Vietnamese pagoda roof
+      const soffit = new THREE.Mesh(
+        createVietnameseCurvedRoofGeometry(t.roofW * 0.96, t.roofW * 0.96, t.roofTop * 0.96, t.roofTop * 0.96, t.roofH * 0.94, t.flare * 0.94, 8, 6),
+        mats.soffitTimber
+      );
+      soffit.position.y = t.yBase + t.height - 0.22;
+      pav.add(soffit);
+
       const roof = new THREE.Mesh(
         createVietnameseCurvedRoofGeometry(t.roofW, t.roofW, t.roofTop, t.roofTop, t.roofH, t.flare, 8, 8),
-        mats.pagodaRoof
+        mats.pagodaRoofOuter
       );
       roof.position.y = t.yBase + t.height - 0.15;
       pav.add(roof);
+
+      // Subtle gilded eaves collar rim catching golden amber light around each tier
+      const eaveRim = new THREE.Mesh(new THREE.TorusGeometry(t.roofW * 0.47, 0.075, 6, 8), mats.burnishedBrass);
+      eaveRim.rotation.x = Math.PI / 2;
+      eaveRim.rotation.z = Math.PI / 8;
+      eaveRim.position.y = t.yBase + t.height - 0.18;
+      pav.add(eaveRim);
     }
 
-    // 3. Monumental gilded bronze lotus finial spire crowning the 3rd tier (reaching y ~ 19.2m)
-    const finialGeo = mergeNormalized(createLotusFinialParts(0, 0, 0, 3.2));
+    // 3. Monumental gilded bronze lotus finial spire crowning the 3rd tier (reaching ~28m when scaled 1.45x)
+    const finialGeo = mergeNormalized(createLotusFinialParts(0, 0, 0, 3.4));
     const spire = new THREE.Mesh(finialGeo, mats.burnishedBrass);
     spire.position.y = 15.35;
     pav.add(spire);
 
+    const spireHalo = new THREE.Mesh(new THREE.SphereGeometry(2.4, 12, 8), mats.halo);
+    spireHalo.position.y = 16.9;
+    spireHalo.renderOrder = 4;
+    pav.add(spireHalo);
+
     // Tall shimmering golden reflection column on the mirror lake
-    const sanctRefl = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 12.0), mats.waterReflColumn);
-    sanctRefl.position.set(0, -5.8, 5.2);
+    const sanctRefl = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 14.5), mats.waterReflColumn);
+    sanctRefl.position.set(0, -6.2, 5.2);
     sanctRefl.renderOrder = 1;
     pav.add(sanctRefl);
 
-    pav.position.set(0, 0, -78);
+    pav.scale.setScalar(1.45);
+    pav.position.set(0, 0, -76);
     this.scene.add(pav);
   }
 
@@ -14732,38 +15123,23 @@ export class LanternNightScene implements ISpace {
   }
 
   /**
-   * Wave 78: 4 Silhouetted Diagonal Mirror-Water Gates at (±56, 0, -52) and (±56, 0, 64),
-   * facing the central lagoon with dark-lacquered twin columns, warm hanging lanterns & water reflections.
+   * Wave 78 (Grounded): 4 Diagonal Mirror-Water Torii Gates at (±56, 0, -52) and (±56, 0, 64),
+   * each anchored cleanly onto a mossy rock islet, stepped stone masonry plinth, timber landing deck,
+   * guardian stone lanterns, 3D warm hanging lanterns & water reflections.
    */
   private buildDiagonalMirrorWaterToriiGates(): void {
     const root = new THREE.Group();
     root.name = 'DiagonalMirrorWaterToriiGates';
-
-    const colMat = new THREE.MeshStandardMaterial({
-      color: 0x0b0706,
-      roughness: 0.82,
-      metalness: 0.16
-    });
-    const beamMat = new THREE.MeshStandardMaterial({
-      color: 0x180e08,
-      roughness: 0.62,
-      metalness: 0.28
-    });
-    const glowMat = new THREE.MeshBasicMaterial({
-      color: 0xffbc50
-    });
-    const reflGlowMat = new THREE.MeshBasicMaterial({
-      color: 0xd98424,
-      transparent: true,
-      opacity: 0.35,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false
-    });
+    const mats = this.sharedMats!;
 
     const colGeo = new THREE.CylinderGeometry(0.24, 0.3, 6.4, 8);
-    const topBeamGeo = new THREE.BoxGeometry(7.2, 0.36, 0.44);
-    const subBeamGeo = new THREE.BoxGeometry(5.8, 0.24, 0.32);
-    const lanternGeo = new THREE.CylinderGeometry(0.28, 0.22, 0.64, 8);
+    const collarGeo = new THREE.CylinderGeometry(0.54, 0.68, 0.72, 8);
+    const topBeamGeo = new THREE.BoxGeometry(7.6, 0.38, 0.48);
+    const subBeamGeo = new THREE.BoxGeometry(5.8, 0.26, 0.34);
+    const isletPlinthGeo = new THREE.CylinderGeometry(4.6, 5.8, 0.95, 10);
+    const deckGeo = new THREE.BoxGeometry(7.2, 0.22, 3.6);
+    const pedGeo = new THREE.CylinderGeometry(0.24, 0.34, 1.15, 6);
+    const capGeo = new THREE.ConeGeometry(0.48, 0.32, 6);
 
     const gates: Array<[number, number]> = [
       [-56, -52],
@@ -14772,33 +15148,62 @@ export class LanternNightScene implements ISpace {
       [56, 64]
     ];
 
-    for (const [gx, gz] of gates) {
+    for (let gi = 0; gi < gates.length; gi++) {
+      const [gx, gz] = gates[gi];
       const gate = new THREE.Group();
       gate.position.set(gx, 0, gz);
       gate.rotation.y = Math.atan2(-gx, -gz);
 
+      // Grounded mossy rock islet + stone plinth + timber landing deck
+      this.addMossyRockFoundation(gate, 0, 0, 4.3, 8, 7801 + gi * 43);
+      const plinth = new THREE.Mesh(isletPlinthGeo, mats.stoneMasonry);
+      plinth.position.y = -0.05;
+      gate.add(plinth);
+
+      const deck = new THREE.Mesh(deckGeo, mats.wetPierWood);
+      deck.position.y = 0.46;
+      gate.add(deck);
+
       for (const dx of [-2.4, 2.4]) {
-        const col = new THREE.Mesh(colGeo, colMat);
-        col.position.set(dx, 3.1, 0);
+        const collar = new THREE.Mesh(collarGeo, mats.stoneMasonry);
+        collar.position.set(dx, 0.72, 0);
+        gate.add(collar);
+
+        const col = new THREE.Mesh(colGeo, mats.carvedTimber);
+        col.position.set(dx, 3.4, 0);
         gate.add(col);
       }
 
-      const topBeam = new THREE.Mesh(topBeamGeo, beamMat);
-      topBeam.position.y = 6.2;
+      const topBeam = new THREE.Mesh(topBeamGeo, mats.carvedTimber);
+      topBeam.position.y = 6.45;
       gate.add(topBeam);
 
-      const subBeam = new THREE.Mesh(subBeamGeo, colMat);
-      subBeam.position.y = 5.15;
+      const subBeam = new THREE.Mesh(subBeamGeo, mats.carvedTimber);
+      subBeam.position.y = 5.35;
       gate.add(subBeam);
 
-      for (const lx of [-1.45, 0, 1.45]) {
-        const lantern = new THREE.Mesh(lanternGeo, glowMat);
-        lantern.position.set(lx, 4.58, 0);
+      // Flanking stone guardian lanterns on the islet edge
+      for (const fx of [-3.4, 3.4]) {
+        const ped = new THREE.Mesh(pedGeo, mats.stoneMasonry);
+        ped.position.set(fx, 0.96, 1.35);
+        gate.add(ped);
+
+        const fire = this.createSilkLanternUnit(0.16, 0.30, 'cylinder', mats.silkGold, true);
+        fire.position.set(fx, 1.66, 1.35);
+        gate.add(fire);
+
+        const cap = new THREE.Mesh(capGeo, mats.pagodaRoof);
+        cap.position.set(fx, 1.94, 1.35);
+        gate.add(cap);
+      }
+
+      for (const [li, lx] of ([-1.45, 0, 1.45] as const).entries()) {
+        const lantern = this.createSilkLanternUnit(0.26, 0.52, 'garlic', li === 1 ? mats.silkCrimson : mats.silkAmber, true);
+        lantern.position.set(lx, 4.68, 0);
         gate.add(lantern);
 
-        const refl = new THREE.Mesh(lanternGeo, reflGlowMat);
-        refl.position.set(lx, -4.58, 0);
-        refl.scale.set(1.2, 1.8, 1.2);
+        const refl = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.16, 1.45, 7), mats.waterReflColumn);
+        refl.position.set(lx, -4.68, 0);
         gate.add(refl);
       }
 
@@ -16260,6 +16665,158 @@ export class LanternNightScene implements ISpace {
     baseGeo.dispose();
   }
 
+  /**
+   * Wave 86: 16 Concentric Golden Ripples encircling the 8 Outer Cardinal Mirror Bell Buoys
+   * (r = 62), 2 expanding rings per buoy across the mirror-black lake.
+   */
+  private buildOuterBellBuoyConcentricRipples(): void {
+    const buoyCount = 8;
+    const ringsPerBuoy = 2;
+    const count = buoyCount * ringsPerBuoy;
+    const basePosArr = new Float32Array(count * 4);
+    const paramsArr = new Float32Array(count * 4);
+
+    let idx = 0;
+    for (let b = 0; b < buoyCount; b++) {
+      const ang = (b / buoyCount) * Math.PI * 2 + Math.PI / 8;
+      const bx = Math.cos(ang) * 62.0;
+      const bz = 5.0 + Math.sin(ang) * 62.0;
+      for (let r = 0; r < ringsPerBuoy; r++) {
+        basePosArr[idx * 4 + 0] = bx;
+        basePosArr[idx * 4 + 1] = 0.015;
+        basePosArr[idx * 4 + 2] = bz;
+        basePosArr[idx * 4 + 3] = 2.6 + r * 1.3;
+
+        paramsArr[idx * 4 + 0] = b * 0.9 + r * 2.5;
+        paramsArr[idx * 4 + 1] = 0.22 + r * 0.04;
+        paramsArr[idx * 4 + 2] = 0.08;
+        paramsArr[idx * 4 + 3] = 0.72 - r * 0.16;
+        idx++;
+      }
+    }
+
+    const geo = new THREE.PlaneGeometry(1, 1);
+    geo.rotateX(-Math.PI / 2);
+    geo.setAttribute('aBasePos', new THREE.InstancedBufferAttribute(basePosArr, 4));
+    geo.setAttribute('aParams', new THREE.InstancedBufferAttribute(paramsArr, 4));
+
+    this.outerBuoyRippleMat = createHoaDangRippleMaterial();
+    const inst = new THREE.InstancedMesh(geo, this.outerBuoyRippleMat, count);
+    inst.name = 'OuterBellBuoyConcentricRipples';
+    const identity = new THREE.Matrix4();
+    for (let i = 0; i < count; i++) inst.setMatrixAt(i, identity);
+    inst.instanceMatrix.needsUpdate = true;
+    inst.frustumCulled = false;
+    inst.renderOrder = 3;
+    this.scene.add(inst);
+  }
+
+  /**
+   * Wave 86: 18 Undulating Far Horizon Mirror Shimmer Bands spanning the distant 360° perimeter
+   * (r ∈ [78, 108]), echoing golden lantern reflections across the pitch-black water.
+   */
+  private buildFarHorizonMirrorShimmerBands(): void {
+    const count = 18;
+    const rng = mulberry32(86182026);
+    const colSpecArr = new Float32Array(count * 4);
+    const colWidthArr = new Float32Array(count * 2);
+
+    for (let i = 0; i < count; i++) {
+      const ang = (i / count) * Math.PI * 2 + (rng() - 0.5) * 0.12;
+      const rad = 78.0 + rng() * 30.0;
+      const x = Math.cos(ang) * rad;
+      const z = 5.0 + Math.sin(ang) * rad;
+      const len = 15.0 + rng() * 13.0;
+      const phase = rng() * Math.PI * 2;
+
+      colSpecArr[i * 4 + 0] = x;
+      colSpecArr[i * 4 + 1] = z;
+      colSpecArr[i * 4 + 2] = len;
+      colSpecArr[i * 4 + 3] = phase;
+
+      colWidthArr[i * 2 + 0] = 0.78 + rng() * 0.66;
+      colWidthArr[i * 2 + 1] = 0.56 + rng() * 0.34;
+    }
+
+    const geo = new THREE.PlaneGeometry(1, 1);
+    geo.rotateX(-Math.PI / 2);
+    geo.setAttribute('aColSpec', new THREE.InstancedBufferAttribute(colSpecArr, 4));
+    geo.setAttribute('aColWidth', new THREE.InstancedBufferAttribute(colWidthArr, 2));
+
+    this.farHorizonShimmerMat = createShimmerColumnMaterial();
+    const inst = new THREE.InstancedMesh(geo, this.farHorizonShimmerMat, count);
+    inst.name = 'FarHorizonMirrorShimmerBands';
+    const identity = new THREE.Matrix4();
+    for (let i = 0; i < count; i++) inst.setMatrixAt(i, identity);
+    inst.instanceMatrix.needsUpdate = true;
+    inst.frustumCulled = false;
+    inst.renderOrder = 2;
+    this.scene.add(inst);
+  }
+
+  /**
+   * Wave 86: 64 Upper Celestial Gold Arch Sky Lanterns + 64 Rippled Vertical Reflections
+   * sweeping in two crossing high-altitude golden arches above the mirror-black lake.
+   */
+  private buildUpperCelestialGoldArchLanterns(): void {
+    const count = 64;
+    const rng = mulberry32(86642026);
+    const baseGeo = createSkyLanternGeometry();
+
+    const basePosArr = new Float32Array(count * 4);
+    const paramsArr = new Float32Array(count * 4);
+    const tintArr = new Float32Array(count);
+
+    for (let i = 0; i < count; i++) {
+      const archIdx = i % 2;
+      const t = Math.floor(i / 2) / (count / 2 - 1);
+      const span = -86.0 + t * 172.0;
+      const archLift = Math.sin(t * Math.PI) * 38.0;
+      const jitter = (rng() - 0.5) * 14.0;
+      const x = archIdx === 0 ? span : jitter;
+      const z = 5.0 + (archIdx === 0 ? jitter : span);
+      const y = 42.0 + archLift + rng() * 14.0;
+      const scale = 0.94 + rng() * 0.72;
+
+      basePosArr[i * 4 + 0] = x;
+      basePosArr[i * 4 + 1] = y;
+      basePosArr[i * 4 + 2] = z;
+      basePosArr[i * 4 + 3] = scale;
+
+      paramsArr[i * 4 + 0] = rng() * Math.PI * 2;
+      paramsArr[i * 4 + 1] = 0.42 + rng() * 0.36;
+      paramsArr[i * 4 + 2] = 0.48 + rng() * 0.52;
+      paramsArr[i * 4 + 3] = 0.68 + rng() * 0.58;
+
+      tintArr[i] = 0.14 + rng() * 0.76;
+    }
+
+    const identity = new THREE.Matrix4();
+    const makeUpperCelestialArch86 = (isReflection: boolean): THREE.InstancedMesh => {
+      const g = baseGeo.clone();
+      g.setAttribute('aBasePos', new THREE.InstancedBufferAttribute(basePosArr, 4));
+      g.setAttribute('aParams', new THREE.InstancedBufferAttribute(paramsArr, 4));
+      g.setAttribute('aTint', new THREE.InstancedBufferAttribute(tintArr, 1));
+      const mat = createSkyLanternMaterial(isReflection);
+      if (isReflection) {
+        this.upperCelestialArchReflMat = mat;
+      } else {
+        this.upperCelestialArchMat = mat;
+      }
+      const inst = new THREE.InstancedMesh(g, mat, count);
+      inst.name = isReflection ? 'UpperCelestialGoldArchLanternRefls' : 'UpperCelestialGoldArchLanterns';
+      for (let i = 0; i < count; i++) inst.setMatrixAt(i, identity);
+      inst.instanceMatrix.needsUpdate = true;
+      inst.frustumCulled = false;
+      inst.renderOrder = isReflection ? 1 : 3;
+      return inst;
+    };
+
+    this.scene.add(makeUpperCelestialArch86(true));
+    this.scene.add(makeUpperCelestialArch86(false));
+    baseGeo.dispose();
+  }
+
   public update(deltaTime: number, elapsedTime: number): void {
     if (!this.isInitialized) return;
     this.lastDeltaTime = deltaTime;
@@ -16569,6 +17126,10 @@ export class LanternNightScene implements ISpace {
     if (this.outerRingLotusConstReflMat) this.outerRingLotusConstReflMat.uniforms.uTime.value = elapsedTime;
     if (this.midHorizonAmberCascadeMat) this.midHorizonAmberCascadeMat.uniforms.uTime.value = elapsedTime;
     if (this.midHorizonAmberCascadeReflMat) this.midHorizonAmberCascadeReflMat.uniforms.uTime.value = elapsedTime;
+    if (this.outerBuoyRippleMat) this.outerBuoyRippleMat.uniforms.uTime.value = elapsedTime;
+    if (this.farHorizonShimmerMat) this.farHorizonShimmerMat.uniforms.uTime.value = elapsedTime;
+    if (this.upperCelestialArchMat) this.upperCelestialArchMat.uniforms.uTime.value = elapsedTime;
+    if (this.upperCelestialArchReflMat) this.upperCelestialArchReflMat.uniforms.uTime.value = elapsedTime;
 
     for (const ob of this.outerMirrorBellBuoys) {
       ob.group.position.y = 0.02 + Math.sin(elapsedTime * 1.15 + ob.phase) * 0.036;
@@ -17660,6 +18221,16 @@ export class LanternNightScene implements ISpace {
       this.midHorizonAmberCascadeReflMat.uniforms.uBassEnergy.value = safeBass;
       this.midHorizonAmberCascadeReflMat.uniforms.uMidEnergy.value = safeMid;
     }
+    if (this.outerBuoyRippleMat) this.outerBuoyRippleMat.uniforms.uBassEnergy.value = safeBass;
+    if (this.farHorizonShimmerMat) this.farHorizonShimmerMat.uniforms.uBassEnergy.value = safeBass;
+    if (this.upperCelestialArchMat) {
+      this.upperCelestialArchMat.uniforms.uBassEnergy.value = safeBass;
+      this.upperCelestialArchMat.uniforms.uMidEnergy.value = safeMid;
+    }
+    if (this.upperCelestialArchReflMat) {
+      this.upperCelestialArchReflMat.uniforms.uBassEnergy.value = safeBass;
+      this.upperCelestialArchReflMat.uniforms.uMidEnergy.value = safeMid;
+    }
   }
 
   public updateConfig(newConfig: Partial<SpaceConfig>): void {
@@ -17813,6 +18384,8 @@ export class LanternNightScene implements ISpace {
       if (this.deepZenithSilkConstReflMat) this.deepZenithSilkConstReflMat.uniforms.uWindStrength.value = wStr;
       if (this.midHorizonAmberCascadeMat) this.midHorizonAmberCascadeMat.uniforms.uWindStrength.value = wStr;
       if (this.midHorizonAmberCascadeReflMat) this.midHorizonAmberCascadeReflMat.uniforms.uWindStrength.value = wStr;
+      if (this.upperCelestialArchMat) this.upperCelestialArchMat.uniforms.uWindStrength.value = wStr;
+      if (this.upperCelestialArchReflMat) this.upperCelestialArchReflMat.uniforms.uWindStrength.value = wStr;
     }
 
     if (this.onConfigUpdate) {
@@ -18285,6 +18858,10 @@ export class LanternNightScene implements ISpace {
     this.outerRingLotusConstReflMat = null;
     this.midHorizonAmberCascadeMat = null;
     this.midHorizonAmberCascadeReflMat = null;
+    this.outerBuoyRippleMat = null;
+    this.farHorizonShimmerMat = null;
+    this.upperCelestialArchMat = null;
+    this.upperCelestialArchReflMat = null;
     this.southCeremonialBargePair = [];
     this.ceremonialBargePair = [];
     this.westCorridorHoaDangMat = null;

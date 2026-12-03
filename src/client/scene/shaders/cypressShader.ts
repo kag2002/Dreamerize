@@ -35,12 +35,12 @@ export const cypressVertexShader = /* glsl */ `
     // Sculpt sinuous Van Gogh flame-like twisting cypress lobes in local tree space
     float angle = atan(position.z, position.x);
     float flamePinch = sin(hRatio * 3.14159);
-    // Taper smoothly above mid-height to a slender flickering candle-flame tip
-    float tipTaper = mix(1.0, 0.08, pow(smoothstep(0.46, 1.0, hRatio), 0.92));
-    float lobe = max(0.08,
-      (1.0 + 0.34 * sin(angle * 5.0 + hRatio * 9.5) * flamePinch
-           + 0.19 * cos(angle * 7.0 - hRatio * 12.5) * flamePinch
-           + 0.10 * sin(angle * 11.0 + hRatio * 17.0) * flamePinch) * tipTaper
+    // Taper smoothly above mid-height to a lush flame-shaped crown tip (avoid needle-thin flat strip look)
+    float tipTaper = mix(1.0, 0.14, pow(smoothstep(0.42, 1.0, hRatio), 0.95));
+    float lobe = max(0.12,
+      (1.0 + 0.28 * sin(angle * 5.0 + hRatio * 9.5) * flamePinch
+           + 0.16 * cos(angle * 7.0 - hRatio * 12.5) * flamePinch
+           + 0.09 * sin(angle * 11.0 + hRatio * 17.0) * flamePinch) * tipTaper
     );
     vLobeCrest = clamp((lobe / max(tipTaper, 0.15) - 0.62) / 0.72, 0.0, 1.0);
 

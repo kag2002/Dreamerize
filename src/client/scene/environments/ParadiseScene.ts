@@ -26,6 +26,8 @@ import {
   disposePbrTextureSet
 } from '../textures/pbrTextures';
 import {
+  createBrazierBouncePoolMaterial,
+  createBrazierEmberSparksMaterial,
   applyLimestoneCanyonStrata,
   createBlossomPetalsMaterial,
   createCarraraMarblePbrTextures,
@@ -56,6 +58,7 @@ import {
   buildParadiseCelestialUpgrades,
   ParadiseCelestialHandles
 } from './paradiseCelestialBuilder';
+import { OUTER_ANGEL_ISLAND_CENTERS } from './paradiseAngelBuilder';
 
 interface LanternTransform {
   x: number;
@@ -490,6 +493,20 @@ export class ParadiseScene implements ISpace {
   private waterMaterial: THREE.ShaderMaterial | null = null;
   private canalWaterMaterial: THREE.ShaderMaterial | null = null;
   private brazierFlameMaterial: THREE.ShaderMaterial | null = null;
+  private brazierEmberMaterial: THREE.ShaderMaterial | null = null;
+  private brazierBounceMaterial: THREE.ShaderMaterial | null = null;
+  private waterReflectRenderTarget: THREE.WebGLRenderTarget | null = null;
+  private waterReflectCamera: THREE.PerspectiveCamera = new THREE.PerspectiveCamera();
+  private readonly waterTextureMatrix = new THREE.Matrix4();
+  private readonly reflEye = new THREE.Vector3();
+  private readonly reflTarget = new THREE.Vector3();
+  private readonly reflUp = new THREE.Vector3();
+  private readonly reflNormal = new THREE.Vector3(0, 1, 0);
+  private readonly reflPlanePos = new THREE.Vector3(0, 0.06, 0);
+  private readonly reflRotMatrix = new THREE.Matrix4();
+  private reflectionWaterMeshes: THREE.Object3D[] = [];
+  private reflectionHideMeshes: THREE.Object3D[] = [];
+  private treePitLocations: Array<[number, number, number]> = [];
   private horizonSilhouetteMaterial: THREE.ShaderMaterial | null = null;
   private armillaryPivot: THREE.Object3D | null = null;
   private waterfallMaterial: THREE.ShaderMaterial | null = null;
@@ -614,11 +631,11 @@ export class ParadiseScene implements ISpace {
       lighting: {
         ambient: {
           color: '#6e82ba',
-          intensity: 0.13
+          intensity: 0.11
         },
         directional: {
           color: '#ffe4a8',
-          intensity: 2.25,
+          intensity: 2.60,
           position: [52, 33, -78],
           castShadow: true
         },
@@ -681,7 +698,7 @@ export class ParadiseScene implements ISpace {
     this.ambientLight.name = 'ParadiseAmbientLight';
     this.scene.add(this.ambientLight);
 
-    this.hemiLight = new THREE.HemisphereLight('#78a2f0', '#6c5e52', 0.36);
+    this.hemiLight = new THREE.HemisphereLight('#78a2f0', '#6c5e52', 0.30);
     this.hemiLight.name = 'ParadiseHemiLight';
     this.scene.add(this.hemiLight);
 
@@ -698,12 +715,12 @@ export class ParadiseScene implements ISpace {
     this.directionalLight.shadow.mapSize.set(2048, 2048);
     this.directionalLight.shadow.camera.near = 10;
     this.directionalLight.shadow.camera.far = 260;
-    this.directionalLight.shadow.camera.left = -82;
-    this.directionalLight.shadow.camera.right = 82;
-    this.directionalLight.shadow.camera.top = 82;
-    this.directionalLight.shadow.camera.bottom = -82;
-    this.directionalLight.shadow.bias = -0.00025;
-    this.directionalLight.shadow.normalBias = 0.025;
+    this.directionalLight.shadow.camera.left = -70;
+    this.directionalLight.shadow.camera.right = 70;
+    this.directionalLight.shadow.camera.top = 70;
+    this.directionalLight.shadow.camera.bottom = -70;
+    this.directionalLight.shadow.bias = -0.0002;
+    this.directionalLight.shadow.normalBias = 0.018;
     this.scene.add(this.directionalLight);
 
     this.sanctuaryPointLight = new THREE.PointLight('#ffd47a', 2.4, 22, 1.4);
@@ -714,15 +731,17 @@ export class ParadiseScene implements ISpace {
 
     this.brazierPointLights = [];
     const brazierLightCoords: Array<[number, number]> = [
-      [-3.65, 24.0],
-      [3.65, 24.0],
-      [-3.65, 16.0],
-      [3.65, 16.0]
+      [-3.65, 28.0],
+      [3.65, 28.0],
+      [-3.65, 20.0],
+      [3.65, 20.0],
+      [-3.65, 12.0],
+      [3.65, 12.0]
     ];
     for (let bi = 0; bi < brazierLightCoords.length; bi++) {
       const [bx, bz] = brazierLightCoords[bi];
       const by = getParadiseHeight(bx, bz) + 1.65;
-      const bLight = new THREE.PointLight('#ff9234', 1.85, 13, 1.6);
+      const bLight = new THREE.PointLight('#ff8f2c', 2.55, 14.5, 1.55);
       bLight.name = `CanalBrazierFireLight_${bi + 1}`;
       bLight.position.set(bx, by, bz);
       bLight.castShadow = false;
@@ -812,7 +831,7 @@ export class ParadiseScene implements ISpace {
           roughnessMap: carraraPbr.roughnessMap,
           roughness: 0.94,
           aoMap: carraraPbr.aoMap,
-          aoMapIntensity: 0.88,
+          aoMapIntensity: 1.0,
           metalness: 0.03,
           envMapIntensity: 0.56
         }),
@@ -918,6 +937,17 @@ export class ParadiseScene implements ISpace {
       0.38
     );
 
+    this.reflectionWaterMeshes = [];
+    this.reflectionHideMeshes = [];
+    this.treePitLocations = [];
+    if (!isHeadless && renderer && typeof renderer.render === 'function') {
+      this.waterReflectRenderTarget = new THREE.WebGLRenderTarget(768, 512, {
+        minFilter: THREE.LinearFilter,
+        magFilter: THREE.LinearFilter,
+        type: THREE.HalfFloatType
+      });
+    }
+
     // 4. Sky Dome, PMREMGenerator Celestial Sky IBL, Aurora Rainbow Arches & Volumetric God-Rays
     this.buildSkyDomeAndIBL(renderer);
     this.buildRainbowAuroraArches();
@@ -946,17 +976,42 @@ export class ParadiseScene implements ISpace {
       this.cloudBillowMaterial!,
       getParadiseHeight,
       this.extraMaterials,
-      this.gildedBronzeMaterial!
+      this.gildedBronzeMaterial!,
+      this.graniteCliffMaterial!
     );
 
-    // 8. Lush Botanical Sakura & Cypress/Olive Trees, Flowering Shrubs, Pergola Vines, Grass & Wildflowers
+    // 7c. Luminous Crystal/Marble Stepping-Stone Sky-Bridges Connecting Outer Floating Angel Islands
+    this.buildAngelIslandSkyBridges();
+
+    // 8. Lush Botanical Sakura & Cypress/Olive Trees, Tree-Pits, Flowering Shrubs, Pergola Vines, Grass & Wildflowers
     this.buildSacredBlossomTrees(sakuraBarkPbr, sakuraAtlas);
     this.buildOliveCypressTrees(sakuraBarkPbr, medAtlas);
+    this.buildTreePits(turfPbr);
     this.buildFloweringGardenShrubs(sakuraAtlas, medAtlas);
     this.buildGardenGrass();
     this.buildGardenFlowers();
     this.buildBlossomPetalsAndMotes();
     this.buildSoaringWhiteDoves();
+
+    for (const objName of [
+      'CrystalReflectingPool',
+      'MirrorReflectingCanal',
+      'SouthLotusReflectingPool',
+      'NorthLotusReflectingPool'
+    ]) {
+      const m = this.scene.getObjectByName(objName);
+      if (m) this.reflectionWaterMeshes.push(m);
+    }
+    for (const objName of [
+      'IslandCliffBody',
+      'WaterfallSpillwayCliffs',
+      'CloudSea',
+      'CloudSeaDeep',
+      'FloatingSatelliteIslets'
+    ]) {
+      const m = this.scene.getObjectByName(objName);
+      if (m) this.reflectionHideMeshes.push(m);
+    }
 
     // 8b. Seamless Single-Draw-Call Weather Particle System (for clear / mist / rain / fireflies)
     this.weatherSystem = createWeatherParticlesSystem({ count: 800, radius: 64 });
@@ -2059,6 +2114,23 @@ export class ParadiseScene implements ISpace {
         });
       }
     }
+    // Trailing ivy & wisteria blossom vines hanging underneath all 6 outer floating angel islands
+    for (let ai = 0; ai < OUTER_ANGEL_ISLAND_CENTERS.length; ai++) {
+      const ac = OUTER_ANGEL_ISLAND_CENTERS[ai];
+      const perAngelVines = 14;
+      for (let vi = 0; vi < perAngelVines; vi++) {
+        const ang = (vi / perAngelVines) * Math.PI * 2 + pseudoRand(ai * 41 + vi) * 0.35;
+        const rimR = 4.6 + pseudoRand(ai * 53 + vi) * 0.9;
+        vinePlacements.push({
+          x: ac.x + Math.cos(ang) * rimR,
+          y: ac.y - 0.15,
+          z: ac.z + Math.sin(ang) * rimR,
+          yaw: ang + Math.PI * 0.5,
+          sx: 1.05 + pseudoRand(vi * 6.3 + ai) * 0.5,
+          sy: 3.6 + pseudoRand(vi * 4.1 + ai) * 4.0
+        });
+      }
+    }
     for (let mi = 0; mi < 68; mi++) {
       const ang = (mi / 68) * Math.PI * 2 + 0.04;
       let skip = false;
@@ -2637,15 +2709,6 @@ export class ParadiseScene implements ISpace {
       fog: true
     });
 
-    const poolCenterZ = 2.0;
-    for (let i = 0; i < 4; i++) {
-      const a = (i * Math.PI) / 2 + Math.PI / 4;
-      const px = Math.cos(a) * 6.0;
-      const pz = poolCenterZ + Math.sin(a) * 6.0;
-      const py = getParadiseHeight(px, pz) + 1.35;
-      this.lanternTransforms.push({ x: px, y: py, z: pz, phase: 4.0 + i * 1.1 });
-    }
-
     this.lanternOrbsMesh = new THREE.InstancedMesh(orbGeo, this.lanternOrbMaterial, this.lanternTransforms.length);
     this.lanternOrbsMesh.name = 'SanctuaryLanterns';
     for (let i = 0; i < this.lanternTransforms.length; i++) {
@@ -3049,20 +3112,62 @@ export class ParadiseScene implements ISpace {
       addMarbleBrazier(exX + 1.65, exZ + 2.25, 0.84);
     }
 
-    // 4c. Outer SE, SW & North Meadow Marble Benches, Ornamental Flower Urns & Garden Lantern Posts
+    // 4c. Asymmetrical SE, SW & North Meadow Marble Benches, Ornamental Flower Urns, Garden Lantern Posts & Reading Alcoves
     this.flowerUrnLocations = [];
     const meadowBenches: Array<[number, number, number]> = [
       [-16.2, -24.5, 0.45],
-      [16.2, -24.5, -0.45],
-      [-26.5, -17.8, 0.95],
-      [26.5, -17.8, -0.95],
+      [18.4, -22.8, -0.58],
+      [-26.8, -17.4, 0.98],
+      [25.2, -19.2, -0.82],
       [-28.2, 16.4, Math.PI * 0.65],
-      [28.2, 16.4, -Math.PI * 0.65],
+      [27.0, 14.8, -Math.PI * 0.58],
       [-14.5, 29.5, Math.PI - 0.3],
-      [14.5, 29.5, Math.PI + 0.3]
+      [16.2, 27.8, Math.PI + 0.42],
+      // Asymmetrical East Canal Reading Bench overlooking the fountain
+      [9.4, 15.8, -Math.PI * 0.62]
     ];
     for (const [bx, bz, yaw] of meadowBenches) {
       this.addCurvedMarbleBench(marbleParts, bronzeParts, bx, getParadiseHeight(bx, bz), bz, yaw);
+    }
+
+    // Asymmetrical East Canal Contemplation Tea Table & Weathered Amphora Vignette (breaks L/R symmetry)
+    {
+      const tx = 10.6;
+      const tz = 14.6;
+      const ty = getParadiseHeight(tx, tz);
+      const tCol = applyBoxPlanarUVs(new THREE.CylinderGeometry(0.16, 0.22, 0.62, 24), 0.72);
+      tCol.translate(tx, ty + 0.31, tz);
+      marbleParts.push(normalizeForMerge(tCol));
+
+      const tTop = applyBoxPlanarUVs(new THREE.CylinderGeometry(0.56, 0.52, 0.09, 32), 0.72);
+      tTop.translate(tx, ty + 0.66, tz);
+      marbleParts.push(normalizeForMerge(tTop));
+
+      const teapot = new THREE.SphereGeometry(0.12, 14, 10);
+      teapot.scale(1.1, 0.85, 1.1);
+      teapot.translate(tx - 0.08, ty + 0.80, tz + 0.05);
+      bronzeParts.push(normalizeForMerge(teapot));
+
+      const scroll = new THREE.CylinderGeometry(0.035, 0.035, 0.32, 10);
+      scroll.rotateZ(Math.PI * 0.5);
+      scroll.rotateY(0.5);
+      scroll.translate(tx + 0.16, ty + 0.74, tz - 0.12);
+      goldParts.push(normalizeForMerge(scroll));
+    }
+
+    // Asymmetrical West Blossom Garden Stone Amphora Cluster & Carved Basin
+    {
+      const wx = -9.8;
+      const wz = 22.8;
+      const wy = getParadiseHeight(wx, wz);
+      const bPed = applyBoxPlanarUVs(new THREE.CylinderGeometry(0.42, 0.52, 0.55, 24), 0.7);
+      bPed.translate(wx, wy + 0.275, wz);
+      marbleParts.push(normalizeForMerge(bPed));
+
+      const bBowl = applyBoxPlanarUVs(new THREE.CylinderGeometry(0.86, 0.44, 0.26, 32), 0.7);
+      bBowl.translate(wx, wy + 0.68, wz);
+      marbleParts.push(normalizeForMerge(bBowl));
+      pavilionWaterDiscs.push({ x: wx, y: wy + 0.78, z: wz, r: 0.74 });
     }
 
     const urnBaseProfile = [
@@ -3075,13 +3180,13 @@ export class ParadiseScene implements ISpace {
       new THREE.Vector2(0.0, 0.52)
     ];
     const meadowUrnCoords: Array<[number, number]> = [
-      [-21.2, 3.2], [ -21.2, 8.8],
-      [-12.2, 23.2], [12.2, 23.2],
-      [-25.5, 23.5], [25.5, 23.5],
-      [-17.2, 27.6], [17.2, 27.6],
-      [-12.5, -26.5], [12.5, -26.5],
-      [-22.5, -22.5], [22.5, -22.5],
-      [-29.0, 11.5], [29.0, 11.5]
+      [-21.2, 3.2], [-21.2, 8.8],
+      [-12.2, 23.2], [13.4, 21.8],
+      [-25.5, 23.5], [24.2, 24.8],
+      [-17.2, 27.6], [18.8, 26.2],
+      [-12.5, -26.5], [14.2, -25.4],
+      [-22.5, -22.5], [21.0, -23.8],
+      [-29.0, 11.5], [27.8, 9.8]
     ];
     for (const [ux, uz] of meadowUrnCoords) {
       const uy = getParadiseHeight(ux, uz);
@@ -3105,13 +3210,16 @@ export class ParadiseScene implements ISpace {
     }
 
     const meadowLanternCoords: Array<[number, number]> = [
-      [-10.8, 27.8], [10.8, 27.8],
-      [-27.5, 21.5], [27.5, 21.5],
-      [-16.5, 13.8], [16.5, 13.8],
-      [-25.2, 1.5], [25.2, 1.5],
-      [-14.8, -28.5], [14.8, -28.5],
-      [-25.8, -21.0], [25.8, -21.0],
-      [-5.2, -33.5], [5.2, -33.5]
+      [-10.8, 27.8], [11.6, 26.4],
+      [-27.5, 21.5], [26.4, 22.8],
+      [-16.5, 13.8], [15.4, 12.6],
+      [-25.2, 1.5], [26.8, 2.8],
+      [-14.8, -28.5], [16.2, -27.2],
+      [-25.8, -21.0], [24.2, -22.4],
+      [-5.2, -33.5], [5.8, -33.0],
+      // Grounded fountain-plaza perimeter lantern posts (replacing ungrounded mid-water orbs!)
+      [-7.5, -5.5], [7.5, -5.5],
+      [-7.5, 9.5], [7.5, 9.5]
     ];
     for (const [lx, lz] of meadowLanternCoords) {
       const ly = getParadiseHeight(lx, lz);
@@ -3224,8 +3332,8 @@ export class ParadiseScene implements ISpace {
       }
     };
 
-    // Build SW & SE Southern Garden Belvedere Gazebos + E/W & Far E/W Populated Pavilions
-    buildBelvedereGazebo(-20.5, 18.0, 3.25, 3.55, 'sundial', false);
+    // Build SW & SE Southern Garden Belvedere Gazebos (asymmetrical: SW = Celestial Harp Alcove, SE = Sundial)
+    buildBelvedereGazebo(-20.5, 18.0, 3.25, 3.55, 'harp', false);
     buildBelvedereGazebo(20.5, 18.0, 3.25, 3.55, 'sundial', false);
 
     // 7. Two Inner Arched Golden-Marble Footbridges + East/West Outer Pavilions (±48, -10)
@@ -3487,14 +3595,24 @@ export class ParadiseScene implements ISpace {
       }
     }
 
-    // Animated Turbulent Golden-Flame Brazier Fire
+    // Animated Layered Curved Brazier Fire Plumes + Rising Ember Sparks + Warm Golden Tile Bounce Pools
     if (brazierFlameTransforms.length > 0) {
       this.brazierFlameMaterial = createGoldenBrazierFlameMaterial();
       const flameParts: THREE.BufferGeometry[] = [];
-      for (let k = 0; k < 4; k++) {
-        const p = new THREE.PlaneGeometry(0.56, 0.88, 2, 6);
-        p.translate(0, 0.42, 0);
-        p.rotateY((k * Math.PI) / 4);
+      for (let k = 0; k < 6; k++) {
+        const p = new THREE.PlaneGeometry(0.54, 0.92, 4, 8);
+        const pos = p.attributes.position;
+        for (let vi = 0; vi < pos.count; vi++) {
+          const lx = pos.getX(vi);
+          const ly = pos.getY(vi);
+          const t = Math.max(0, Math.min(1, (ly + 0.46) / 0.92));
+          // Sculpt curved inward-tapering teardrop plume shell (eliminates sharp planar corners)
+          const taper = Math.sin(Math.pow(t, 0.65) * Math.PI * 0.92);
+          const bowZ = (0.10 - lx * lx * 0.45) * Math.sin(t * Math.PI);
+          pos.setXYZ(vi, lx * (0.45 + 0.65 * taper), t * 0.92, bowZ);
+        }
+        p.computeVertexNormals();
+        p.rotateY((k * Math.PI) / 3);
         flameParts.push(normalizeForMerge(p));
       }
       const flameGeo = mergeNormalizedParts(flameParts);
@@ -3511,6 +3629,55 @@ export class ParadiseScene implements ISpace {
       }
       flameMesh.instanceMatrix.needsUpdate = true;
       this.scene.add(flameMesh);
+
+      // Rising glowing ember sparks from every brazier bowl
+      const sparksPerBrazier = 14;
+      const totalSparks = brazierFlameTransforms.length * sparksPerBrazier;
+      const sparkPos = new Float32Array(totalSparks * 3);
+      const sparkPhase = new Float32Array(totalSparks);
+      const sparkSize = new Float32Array(totalSparks);
+      let spIdx = 0;
+      for (let i = 0; i < brazierFlameTransforms.length; i++) {
+        const bf = brazierFlameTransforms[i];
+        for (let s = 0; s < sparksPerBrazier; s++) {
+          const r1 = pseudoRand(i * 31 + s * 4.7);
+          const r2 = pseudoRand(i * 31 + s * 8.3);
+          const ang = r1 * Math.PI * 2;
+          const rad = r2 * 0.16 * bf.scale;
+          sparkPos[spIdx * 3] = bf.x + Math.cos(ang) * rad;
+          sparkPos[spIdx * 3 + 1] = bf.y + 0.12 * bf.scale;
+          sparkPos[spIdx * 3 + 2] = bf.z + Math.sin(ang) * rad;
+          sparkPhase[spIdx] = pseudoRand(i * 19 + s * 3.1);
+          sparkSize[spIdx] = 0.24 + r1 * 0.26;
+          spIdx++;
+        }
+      }
+      const sparkGeo = new THREE.BufferGeometry();
+      sparkGeo.setAttribute('position', new THREE.BufferAttribute(sparkPos, 3));
+      sparkGeo.setAttribute('aPhase', new THREE.BufferAttribute(sparkPhase, 1));
+      sparkGeo.setAttribute('aSize', new THREE.BufferAttribute(sparkSize, 1));
+      this.brazierEmberMaterial = createBrazierEmberSparksMaterial();
+      const sparkPoints = new THREE.Points(sparkGeo, this.brazierEmberMaterial);
+      sparkPoints.name = 'BrazierEmberSparks';
+      this.scene.add(sparkPoints);
+
+      // Warm golden firelight bounce pools onto nearby marble tiles
+      const bounceGeo = new THREE.PlaneGeometry(3.8, 3.8);
+      bounceGeo.rotateX(-Math.PI * 0.5);
+      this.brazierBounceMaterial = createBrazierBouncePoolMaterial();
+      const bounceMesh = new THREE.InstancedMesh(bounceGeo, this.brazierBounceMaterial, brazierFlameTransforms.length);
+      bounceMesh.name = 'BrazierWarmBouncePools';
+      for (let i = 0; i < brazierFlameTransforms.length; i++) {
+        const bf = brazierFlameTransforms[i];
+        const groundY = getParadiseHeight(bf.x, bf.z);
+        this.tmpPos.set(bf.x, groundY + 0.03, bf.z);
+        this.tmpQuat.identity();
+        this.tmpScale.setScalar(bf.scale);
+        this.tmpMatrix.compose(this.tmpPos, this.tmpQuat, this.tmpScale);
+        bounceMesh.setMatrixAt(i, this.tmpMatrix);
+      }
+      bounceMesh.instanceMatrix.needsUpdate = true;
+      this.scene.add(bounceMesh);
     }
 
     if (this.lanternOrbMaterial && outerLanternPositions.length > 0) {
@@ -3560,7 +3727,8 @@ export class ParadiseScene implements ISpace {
       sunDirection: this.currentConfig!.lighting.directional.position,
       skyTopColor: this.currentConfig!.sky.topColor,
       horizonColor: this.currentConfig!.sky.horizonColor,
-      rectMode: false
+      rectMode: false,
+      reflectionTexture: this.waterReflectRenderTarget?.texture ?? null
     });
 
     const poolMesh = new THREE.Mesh(geo, this.waterMaterial);
@@ -3573,7 +3741,8 @@ export class ParadiseScene implements ISpace {
       sunDirection: this.currentConfig!.lighting.directional.position,
       skyTopColor: this.currentConfig!.sky.topColor,
       horizonColor: this.currentConfig!.sky.horizonColor,
-      rectMode: true
+      rectMode: true,
+      reflectionTexture: this.waterReflectRenderTarget?.texture ?? null
     });
     const canalGeo = new THREE.PlaneGeometry(5.8, 24.4, 24, 64);
     canalGeo.rotateX(-Math.PI / 2);
@@ -3947,6 +4116,268 @@ export class ParadiseScene implements ISpace {
     }
   }
 
+  private buildAngelIslandSkyBridges(): void {
+    const marbleMat = this.carraraMarbleMaterial!;
+    const bronzeMat = this.gildedBronzeMaterial!;
+
+    const stoneParts: THREE.BufferGeometry[] = [];
+    const crystalParts: THREE.BufferGeometry[] = [];
+    const goldParts: THREE.BufferGeometry[] = [];
+    const cloudSpots: Array<{ x: number; y: number; z: number; sx: number; sy: number; seed: number }> = [];
+
+    // Connect all 6 outer floating angel islands across empty sky gaps with delicate stepping-stone sky-bridges
+    const spans: Array<{ a: [number, number, number]; b: [number, number, number]; steps: number }> = [
+      {
+        a: [-36.0, getParadiseHeight(-36.0, -31.0), -31.0],
+        b: [OUTER_ANGEL_ISLAND_CENTERS[0].x + 3.8, OUTER_ANGEL_ISLAND_CENTERS[0].y + 0.15, OUTER_ANGEL_ISLAND_CENTERS[0].z + 3.4],
+        steps: 13
+      },
+      {
+        a: [OUTER_ANGEL_ISLAND_CENTERS[0].x + 3.4, OUTER_ANGEL_ISLAND_CENTERS[0].y + 0.15, OUTER_ANGEL_ISLAND_CENTERS[0].z - 3.8],
+        b: [OUTER_ANGEL_ISLAND_CENTERS[1].x - 3.6, OUTER_ANGEL_ISLAND_CENTERS[1].y + 0.15, OUTER_ANGEL_ISLAND_CENTERS[1].z + 3.8],
+        steps: 14
+      },
+      {
+        a: [OUTER_ANGEL_ISLAND_CENTERS[1].x + 4.4, OUTER_ANGEL_ISLAND_CENTERS[1].y + 0.15, OUTER_ANGEL_ISLAND_CENTERS[1].z + 2.2],
+        b: [-12.5, getParadiseHeight(-12.5, -76.0), -76.0],
+        steps: 11
+      },
+      {
+        a: [12.5, getParadiseHeight(12.5, -76.0), -76.0],
+        b: [OUTER_ANGEL_ISLAND_CENTERS[2].x - 4.2, OUTER_ANGEL_ISLAND_CENTERS[2].y + 0.15, OUTER_ANGEL_ISLAND_CENTERS[2].z + 2.4],
+        steps: 11
+      },
+      {
+        a: [OUTER_ANGEL_ISLAND_CENTERS[2].x + 3.6, OUTER_ANGEL_ISLAND_CENTERS[2].y + 0.15, OUTER_ANGEL_ISLAND_CENTERS[2].z + 3.8],
+        b: [OUTER_ANGEL_ISLAND_CENTERS[3].x - 3.2, OUTER_ANGEL_ISLAND_CENTERS[3].y + 0.15, OUTER_ANGEL_ISLAND_CENTERS[3].z - 3.8],
+        steps: 15
+      },
+      {
+        a: [OUTER_ANGEL_ISLAND_CENTERS[3].x - 2.6, OUTER_ANGEL_ISLAND_CENTERS[3].y + 0.15, OUTER_ANGEL_ISLAND_CENTERS[3].z + 4.4],
+        b: [52.0, getParadiseHeight(52.0, -19.5), -19.5],
+        steps: 13
+      },
+      {
+        a: [-89.5, getParadiseHeight(-89.5, 4.0), 4.0],
+        b: [OUTER_ANGEL_ISLAND_CENTERS[4].x + 3.4, OUTER_ANGEL_ISLAND_CENTERS[4].y + 0.15, OUTER_ANGEL_ISLAND_CENTERS[4].z - 4.0],
+        steps: 10
+      },
+      {
+        a: [89.5, getParadiseHeight(89.5, 4.0), 4.0],
+        b: [OUTER_ANGEL_ISLAND_CENTERS[5].x - 2.8, OUTER_ANGEL_ISLAND_CENTERS[5].y + 0.15, OUTER_ANGEL_ISLAND_CENTERS[5].z - 4.4],
+        steps: 11
+      }
+    ];
+
+    for (let si = 0; si < spans.length; si++) {
+      const sp = spans[si];
+      const dx = sp.b[0] - sp.a[0];
+      const dy = sp.b[1] - sp.a[1];
+      const dz = sp.b[2] - sp.a[2];
+      const yaw = Math.atan2(dx, dz);
+      const archCurvePts: THREE.Vector3[] = [];
+
+      for (let k = 0; k <= sp.steps; k++) {
+        const t = k / sp.steps;
+        const arcLift = Math.sin(t * Math.PI) * 1.45;
+        const lateralSway = Math.sin(t * Math.PI * 2.0 + si) * 0.45;
+        const perpX = -Math.cos(yaw);
+        const perpZ = Math.sin(yaw);
+        const sx = sp.a[0] + dx * t + perpX * lateralSway;
+        const sy = sp.a[1] + dy * t + arcLift;
+        const sz = sp.a[2] + dz * t + perpZ * lateralSway;
+        archCurvePts.push(new THREE.Vector3(sx, sy, sz));
+
+        if (k > 0 && k < sp.steps) {
+          const w = 1.65 + (k % 2) * 0.25;
+          const slab = applyBoxPlanarUVs(new THREE.CylinderGeometry(w * 0.62, w * 0.56, 0.24, 8), 0.7);
+          slab.rotateY(yaw + (k % 2) * 0.22);
+          slab.translate(sx, sy - 0.10, sz);
+          stoneParts.push(normalizeForMerge(slab));
+
+          const crystalRim = new THREE.TorusGeometry(w * 0.58, 0.045, 8, 16);
+          crystalRim.rotateX(Math.PI * 0.5);
+          crystalRim.translate(sx, sy - 0.12, sz);
+          crystalParts.push(normalizeForMerge(crystalRim));
+
+          if (k % 3 === 0) {
+            // Delicate golden light arch framing every 3rd stepping-stone
+            const archPts: THREE.Vector3[] = [];
+            for (let a = 0; a <= 12; a++) {
+              const theta = (a / 12) * Math.PI;
+              const rx = Math.cos(theta) * (w * 0.85);
+              const ry = Math.sin(theta) * 2.15;
+              archPts.push(
+                new THREE.Vector3(
+                  sx + Math.cos(yaw) * rx,
+                  sy + ry,
+                  sz - Math.sin(yaw) * rx
+                )
+              );
+            }
+            goldParts.push(normalizeForMerge(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(archPts), 14, 0.042, 8, false)));
+
+            const gem = new THREE.OctahedronGeometry(0.16, 0);
+            gem.translate(sx, sy + 2.28, sz);
+            crystalParts.push(normalizeForMerge(gem));
+          }
+
+          if (k % 4 === 2) {
+            cloudSpots.push({
+              x: sx,
+              y: sy - 2.6,
+              z: sz,
+              sx: 6.8 + (k % 3) * 1.4,
+              sy: 3.1,
+              seed: si * 23.7 + k * 5.3
+            });
+          }
+        }
+      }
+
+      // Continuous luminous golden light filament beneath stepping-stones
+      const filamentCurve = new THREE.CatmullRomCurve3(
+        archCurvePts.map((p) => new THREE.Vector3(p.x, p.y - 0.34, p.z))
+      );
+      goldParts.push(normalizeForMerge(new THREE.TubeGeometry(filamentCurve, 28, 0.055, 8, false)));
+    }
+
+    if (stoneParts.length > 0) {
+      const bridgeStoneMesh = new THREE.Mesh(mergeNormalizedParts(stoneParts), marbleMat);
+      bridgeStoneMesh.name = 'AngelIslandSkyBridgeStones';
+      bridgeStoneMesh.castShadow = true;
+      bridgeStoneMesh.receiveShadow = true;
+      this.scene.add(bridgeStoneMesh);
+    }
+    if (goldParts.length > 0) {
+      const bridgeGoldMesh = new THREE.Mesh(mergeNormalizedParts(goldParts), bronzeMat);
+      bridgeGoldMesh.name = 'AngelIslandSkyBridgeArches';
+      bridgeGoldMesh.castShadow = true;
+      this.scene.add(bridgeGoldMesh);
+    }
+    if (crystalParts.length > 0) {
+      const skyCrystalMat = new THREE.MeshPhysicalMaterial({
+        color: new THREE.Color('#cffafe'),
+        emissive: new THREE.Color('#fde68a'),
+        emissiveIntensity: 0.72,
+        roughness: 0.10,
+        metalness: 0.15,
+        transparent: true,
+        opacity: 0.88,
+        clearcoat: 1.0,
+        iridescence: 0.65
+      });
+      this.extraMaterials.push(skyCrystalMat);
+      const bridgeCrystalMesh = new THREE.Mesh(mergeNormalizedParts(crystalParts), skyCrystalMat);
+      bridgeCrystalMesh.name = 'AngelIslandSkyBridgeCrystals';
+      this.scene.add(bridgeCrystalMesh);
+    }
+    if (cloudSpots.length > 0 && this.celestialHandles?.photorealCloudMat) {
+      const quad = new THREE.PlaneGeometry(1.0, 1.0, 1, 1);
+      const seeds = new Float32Array(cloudSpots.length);
+      const bridgeClouds = new THREE.InstancedMesh(quad, this.celestialHandles.photorealCloudMat, cloudSpots.length);
+      bridgeClouds.name = 'SkyBridgeTrailingClouds';
+      bridgeClouds.frustumCulled = false;
+      const cCol = new THREE.Color('#faf6f2');
+      for (let i = 0; i < cloudSpots.length; i++) {
+        const cs = cloudSpots[i];
+        this.tmpPos.set(cs.x, cs.y, cs.z);
+        this.tmpQuat.identity();
+        this.tmpScale.set(cs.sx, cs.sy, 1.0);
+        this.tmpMatrix.compose(this.tmpPos, this.tmpQuat, this.tmpScale);
+        bridgeClouds.setMatrixAt(i, this.tmpMatrix);
+        bridgeClouds.setColorAt(i, cCol);
+        seeds[i] = cs.seed;
+      }
+      quad.setAttribute('aSeed', new THREE.InstancedBufferAttribute(seeds, 1));
+      bridgeClouds.instanceMatrix.needsUpdate = true;
+      if (bridgeClouds.instanceColor) bridgeClouds.instanceColor.needsUpdate = true;
+      this.scene.add(bridgeClouds);
+    }
+  }
+
+  private buildTreePits(turfPbr: PbrTextureSet): void {
+    if (this.treePitLocations.length === 0 || !this.carraraMarbleMaterial) return;
+
+    // Carved octagonal Carrara marble/limestone tree-pit curb ring (hollow rim around trunk)
+    const curbOuter = new THREE.CylinderGeometry(0.96, 1.06, 0.24, 8, 1, true);
+    const curbInner = new THREE.CylinderGeometry(0.76, 0.76, 0.24, 8, 1, true);
+    curbInner.scale(-1, 1, 1);
+    curbInner.computeVertexNormals();
+    const curbTop = new THREE.RingGeometry(0.75, 0.98, 8);
+    curbTop.rotateX(-Math.PI * 0.5);
+    curbTop.translate(0, 0.12, 0);
+
+    const curbGeo = mergeNormalizedParts([
+      normalizeForMerge(applyBoxPlanarUVs(curbOuter, 0.72)),
+      normalizeForMerge(applyBoxPlanarUVs(curbInner, 0.72)),
+      normalizeForMerge(applyBoxPlanarUVs(curbTop, 0.72))
+    ]);
+
+    const curbsMesh = new THREE.InstancedMesh(curbGeo, this.carraraMarbleMaterial, this.treePitLocations.length);
+    curbsMesh.name = 'CarvedStoneTreePitCurbs';
+    curbsMesh.castShadow = true;
+    curbsMesh.receiveShadow = true;
+
+    // Rich dark mossy garden soil bed seated inside every stone tree-pit
+    const soilGeo = new THREE.CylinderGeometry(0.78, 0.84, 0.16, 12);
+    const soilPos = soilGeo.attributes.position;
+    for (let i = 0; i < soilPos.count; i++) {
+      const vx = soilPos.getX(i);
+      const vy = soilPos.getY(i);
+      const vz = soilPos.getZ(i);
+      if (vy > 0) {
+        const r = Math.hypot(vx, vz);
+        const mound = (1.0 - Math.min(1, r / 0.8)) * 0.06;
+        soilPos.setY(i, vy + mound);
+      }
+    }
+    soilGeo.computeVertexNormals();
+
+    const soilMat = applyWorldSpaceWeathering(
+      new THREE.MeshStandardMaterial({
+        color: new THREE.Color('#352c22'),
+        map: turfPbr.map,
+        normalMap: turfPbr.normalMap,
+        normalScale: new THREE.Vector2(1.2, 1.2),
+        roughness: 0.94,
+        metalness: 0.02
+      }),
+      {
+        macroScale: 0.65,
+        mossHeight: 8.0,
+        mossColor: '#36582a',
+        dampRoughness: 0.75,
+        dirtTint: '#2b221a'
+      }
+    );
+    this.extraMaterials.push(soilMat);
+
+    const soilsMesh = new THREE.InstancedMesh(soilGeo, soilMat, this.treePitLocations.length);
+    soilsMesh.name = 'TreePitMossySoilBeds';
+    soilsMesh.receiveShadow = true;
+
+    for (let i = 0; i < this.treePitLocations.length; i++) {
+      const [tx, tz, sc] = this.treePitLocations[i];
+      const ty = getParadiseHeight(tx, tz) - 0.02;
+      const pitScale = Math.max(0.82, Math.min(1.22, sc));
+      this.tmpPos.set(tx, ty, tz);
+      this.tmpEuler.set(0, pseudoRand(i * 4.7) * Math.PI, 0);
+      this.tmpQuat.setFromEuler(this.tmpEuler);
+      this.tmpScale.set(pitScale, 1.0, pitScale);
+      this.tmpMatrix.compose(this.tmpPos, this.tmpQuat, this.tmpScale);
+      curbsMesh.setMatrixAt(i, this.tmpMatrix);
+
+      this.tmpPos.set(tx, ty + 0.02, tz);
+      this.tmpMatrix.compose(this.tmpPos, this.tmpQuat, this.tmpScale);
+      soilsMesh.setMatrixAt(i, this.tmpMatrix);
+    }
+    curbsMesh.instanceMatrix.needsUpdate = true;
+    soilsMesh.instanceMatrix.needsUpdate = true;
+    this.scene.add(curbsMesh);
+    this.scene.add(soilsMesh);
+  }
+
   private createCrossedBlossomCardGeometry(size = 1.15): THREE.BufferGeometry {
     const parts: THREE.BufferGeometry[] = [];
     const rotations = [0, Math.PI / 3, (2 * Math.PI) / 3];
@@ -4091,20 +4522,20 @@ export class ParadiseScene implements ISpace {
       [-23.5, -8.5, 1.02],
       [-28.0, 1.0, 1.18],
       [-26.5, 13.5, 1.08],
-      [-11.8, 14.2, 0.98],
-      [-13.5, 27.5, 1.06],
+      [-12.2, 14.0, 1.02],
+      [-14.2, 26.8, 1.12],
       [-27.5, 22.8, 1.08],
-      [-9.5, 29.5, 1.0],
-      [15.5, -14.5, 1.14],
-      [21.0, -23.0, 1.05],
-      [25.0, -5.0, 1.08],
+      [-9.8, 30.2, 1.05],
+      [16.2, -13.8, 1.12],
+      [21.8, -22.2, 1.02],
+      [25.5, -4.6, 1.10],
       [28.5, 5.5, 1.16],
-      [11.8, 14.2, 0.98],
-      [13.5, 27.5, 1.06],
-      [27.5, 22.8, 1.08],
-      [9.5, 29.5, 1.04],
+      [13.4, 12.6, 1.06],
+      [12.8, 28.4, 0.95],
+      [29.0, 21.2, 1.14],
+      [10.8, 28.2, 0.92],
       [-11.0, -28.0, 1.12],
-      [11.5, -28.5, 1.10],
+      [12.4, -27.6, 1.04],
       [-27.5, -20.5, 1.06],
       [29.5, -24.5, 1.02],
       [-31.5, 7.5, 0.98],
@@ -4132,6 +4563,9 @@ export class ParadiseScene implements ISpace {
       [9.4, -73.5, 1.10],
       [0.0, -86.5, 1.16]
     ];
+    for (const tp of treePlacements) {
+      this.treePitLocations.push([tp[0], tp[1], tp[2] * 0.96]);
+    }
 
     const trunksMesh = new THREE.InstancedMesh(trunkGeo, this.sakuraBarkMaterial, treePlacements.length);
     trunksMesh.name = 'SacredBlossomTrunks';
@@ -4460,18 +4894,18 @@ export class ParadiseScene implements ISpace {
     const oliveTrunkGeo = mergeNormalizedParts(oliveTrunkParts);
 
     const cypressPlacements: Array<[number, number, number]> = [
-      [-7.8, 12.2, 1.02],
-      [7.8, 12.2, 1.00],
-      [-8.2, 26.8, 1.06],
-      [8.2, 26.8, 1.04],
-      [-14.5, 21.0, 1.12],
-      [14.5, 21.0, 1.10],
+      [-7.9, 12.2, 1.08],
+      [8.8, 13.6, 0.94],
+      [-8.4, 26.6, 1.10],
+      [9.4, 25.2, 0.96],
+      [-14.8, 21.6, 1.16],
+      [15.8, 19.6, 1.02],
       [-29.5, 15.5, 1.15],
-      [29.5, 15.5, 1.14],
+      [28.2, 16.8, 1.08],
       [-19.5, -18.5, 1.10],
-      [19.5, -18.5, 1.08],
+      [20.8, -17.2, 1.04],
       [-31.5, -13.0, 1.16],
-      [31.5, -13.0, 1.14],
+      [30.8, -14.2, 1.10],
       [-52.0, -14.5, 1.05],
       [52.0, -14.5, 1.05],
       [-8.5, -83.0, 1.12],
@@ -4479,19 +4913,25 @@ export class ParadiseScene implements ISpace {
     ];
 
     const olivePlacements: Array<[number, number, number]> = [
-      [-12.2, 18.2, 0.96],
-      [12.2, 18.2, 0.98],
-      [-15.5, 26.2, 1.04],
-      [15.5, 26.2, 1.02],
+      [-12.4, 18.4, 0.95],
+      [11.6, 17.0, 1.06],
+      [-15.2, 26.5, 1.08],
+      [16.8, 25.0, 0.92],
       [-25.5, 9.8, 1.06],
-      [25.5, 9.8, 1.05],
+      [26.4, 8.6, 1.02],
       [-26.5, 26.0, 1.00],
-      [26.5, 26.0, 1.02],
+      [25.2, 27.2, 1.04],
       [-14.5, -24.5, 1.04],
-      [14.5, -24.5, 1.02],
+      [15.8, -23.2, 0.98],
       [-6.8, 69.5, 0.98],
       [6.8, 69.5, 1.00]
     ];
+    for (const cp of cypressPlacements) {
+      this.treePitLocations.push([cp[0], cp[1], cp[2] * 0.88]);
+    }
+    for (const op of olivePlacements) {
+      this.treePitLocations.push([op[0], op[1], op[2] * 0.92]);
+    }
 
     const cypressTrunks = new THREE.InstancedMesh(cypressTrunkGeo, this.sakuraBarkMaterial, cypressPlacements.length);
     cypressTrunks.name = 'MediterraneanCypressTrunks';
@@ -5172,59 +5612,92 @@ export class ParadiseScene implements ISpace {
   }
 
   private buildGardenFlowers(): void {
-    const stem = new THREE.CylinderGeometry(0.015, 0.02, 0.36, 5);
-    stem.translate(0, 0.18, 0);
-
-    const posAttr = stem.attributes.position;
-    const stemColors = new Float32Array(posAttr.count * 3);
-    for (let i = 0; i < posAttr.count; i++) {
-      stemColors[i * 3] = 0.25;
-      stemColors[i * 3 + 1] = 0.62;
-      stemColors[i * 3 + 2] = 0.34;
-    }
-    stem.setAttribute('color', new THREE.BufferAttribute(stemColors, 3));
-
-    const parts: THREE.BufferGeometry[] = [stem.toNonIndexed()];
-    stem.dispose();
-
-    const eye = new THREE.SphereGeometry(0.055, 8, 6);
-    eye.scale(1, 0.55, 1);
-    eye.translate(0, 0.37, 0);
-    const eyeNI = eye.toNonIndexed();
-    eye.dispose();
-    const eyePos = eyeNI.attributes.position;
-    const eyeCols = new Float32Array(eyePos.count * 3);
-    const eyeUv = eyeNI.attributes.uv;
-    for (let i = 0; i < eyePos.count; i++) {
-      eyeCols[i * 3] = 1.0;
-      eyeCols[i * 3 + 1] = 0.82;
-      eyeCols[i * 3 + 2] = 0.28;
-      if (eyeUv) eyeUv.setY(i, 0.96);
-    }
-    eyeNI.setAttribute('color', new THREE.BufferAttribute(eyeCols, 3));
-    parts.push(eyeNI);
-
-    for (let p = 0; p < 5; p++) {
-      const a = (p / 5) * Math.PI * 2;
-      const petal = new THREE.SphereGeometry(0.068, 6, 5);
-      petal.scale(0.65, 0.24, 1.35);
-      petal.translate(0, 0, 0.095);
-      petal.rotateY(a);
-      petal.translate(0, 0.37, 0);
-
-      const pNI = petal.toNonIndexed();
-      petal.dispose();
-      const pPos = pNI.attributes.position;
-      const pCols = new Float32Array(pPos.count * 3);
-      const pUv = pNI.attributes.uv;
-      for (let i = 0; i < pPos.count; i++) {
-        pCols[i * 3] = 1.0;
-        pCols[i * 3 + 1] = 1.0;
-        pCols[i * 3 + 2] = 1.0;
-        if (pUv) pUv.setY(i, 0.999);
+    // Botanical multi-petal curved 3D blossom clusters with basal leaf foliage (NO 2D star discs!)
+    const parts: THREE.BufferGeometry[] = [];
+    const paintAndPush = (geo: THREE.BufferGeometry, r: number, g: number, b: number, uvY: number) => {
+      const ni = geo.index ? geo.toNonIndexed() : geo.clone();
+      geo.dispose();
+      const pos = ni.attributes.position;
+      const cols = new Float32Array(pos.count * 3);
+      if (!ni.attributes.uv) {
+        ni.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(pos.count * 2), 2));
       }
-      pNI.setAttribute('color', new THREE.BufferAttribute(pCols, 3));
-      parts.push(pNI);
+      const uv = ni.attributes.uv;
+      for (let i = 0; i < pos.count; i++) {
+        cols[i * 3] = r;
+        cols[i * 3 + 1] = g;
+        cols[i * 3 + 2] = b;
+        uv.setY(i, uvY);
+      }
+      ni.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+      parts.push(ni);
+    };
+
+    // 1. Basal curved 3D lanceolate foliage leaves around cluster root
+    for (let l = 0; l < 5; l++) {
+      const la = (l / 5) * Math.PI * 2 + 0.35;
+      const leaf = new THREE.PlaneGeometry(0.055, 0.22, 2, 4);
+      const lPos = leaf.attributes.position;
+      for (let i = 0; i < lPos.count; i++) {
+        const lx = lPos.getX(i);
+        const ly = lPos.getY(i);
+        const t = Math.max(0, Math.min(1, (ly + 0.11) / 0.22));
+        const taper = Math.sin(t * Math.PI);
+        const archZ = t * t * 0.08;
+        lPos.setXYZ(i, lx * taper, t * 0.19, archZ);
+      }
+      leaf.computeVertexNormals();
+      leaf.rotateX(0.45);
+      leaf.rotateY(la);
+      paintAndPush(leaf, 0.24, 0.50, 0.26, 0.22);
+    }
+
+    // 2. Three clustered botanical stems & cupped multi-petal 3D flower heads
+    const clusterHeads: Array<{ ox: number; oz: number; h: number; tiltX: number; tiltZ: number; scale: number }> = [
+      { ox: 0.0, oz: 0.0, h: 0.34, tiltX: 0.08, tiltZ: -0.05, scale: 1.0 },
+      { ox: 0.09, oz: 0.05, h: 0.27, tiltX: 0.24, tiltZ: 0.18, scale: 0.82 },
+      { ox: -0.08, oz: -0.06, h: 0.24, tiltX: -0.20, tiltZ: 0.22, scale: 0.76 }
+    ];
+
+    for (let hi = 0; hi < clusterHeads.length; hi++) {
+      const ch = clusterHeads[hi];
+      const stemCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(ch.ox * 0.2, 0.0, ch.oz * 0.2),
+        new THREE.Vector3(ch.ox * 0.6, ch.h * 0.55, ch.oz * 0.6),
+        new THREE.Vector3(ch.ox, ch.h, ch.oz)
+      ]);
+      const stem = new THREE.TubeGeometry(stemCurve, 5, 0.011, 5, false);
+      paintAndPush(stem, 0.22, 0.52, 0.26, 0.45);
+
+      const headEuler = new THREE.Euler(ch.tiltX, hi * 1.1, ch.tiltZ);
+      // Golden stamen center dome
+      const eye = new THREE.SphereGeometry(0.032 * ch.scale, 7, 5);
+      eye.scale(1.0, 0.65, 1.0);
+      eye.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(headEuler));
+      eye.translate(ch.ox, ch.h + 0.012, ch.oz);
+      paintAndPush(eye, 1.0, 0.80, 0.24, 0.96);
+
+      // 6 Curved cupped 3D petals rising in a natural floral corolla cup (zero flat discs!)
+      const petalCount = 6;
+      for (let p = 0; p < petalCount; p++) {
+        const pa = (p / petalCount) * Math.PI * 2 + hi * 0.4;
+        const pGeo = new THREE.PlaneGeometry(0.058 * ch.scale, 0.105 * ch.scale, 2, 4);
+        const pPos = pGeo.attributes.position;
+        for (let vi = 0; vi < pPos.count; vi++) {
+          const px = pPos.getX(vi);
+          const py = pPos.getY(vi);
+          const t = Math.max(0, Math.min(1, (py + 0.0525 * ch.scale) / (0.105 * ch.scale)));
+          const widthEnv = Math.sin(Math.pow(t, 0.65) * Math.PI * 0.92);
+          const cupZ = Math.sin(t * Math.PI) * 0.018 * ch.scale - (px * px) * 3.5;
+          pPos.setXYZ(vi, px * widthEnv, t * 0.098 * ch.scale, cupZ);
+        }
+        pGeo.computeVertexNormals();
+        pGeo.rotateX(0.92 + (p % 2) * 0.14); // natural 3D upward-cupped petal angle
+        pGeo.rotateY(pa);
+        pGeo.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(headEuler));
+        pGeo.translate(ch.ox, ch.h, ch.oz);
+        paintAndPush(pGeo, 1.0, 1.0, 1.0, 0.999);
+      }
     }
 
     const flowerGeo = mergeGeometries(parts, false) ?? new THREE.BufferGeometry();
@@ -5237,6 +5710,7 @@ export class ParadiseScene implements ISpace {
       gustiness: this.currentConfig!.wind.gustiness,
       sunDirection: this.currentConfig!.lighting.directional.position
     });
+    this.flowerMaterial.side = THREE.DoubleSide;
 
     const maxFlowers = 2400;
     const innerFlowers = 1400;
@@ -5470,6 +5944,8 @@ export class ParadiseScene implements ISpace {
     if (this.waterMaterial) this.waterMaterial.uniforms.uTime.value = elapsedTime;
     if (this.canalWaterMaterial) this.canalWaterMaterial.uniforms.uTime.value = elapsedTime;
     if (this.brazierFlameMaterial) this.brazierFlameMaterial.uniforms.uTime.value = elapsedTime;
+    if (this.brazierEmberMaterial) this.brazierEmberMaterial.uniforms.uTime.value = elapsedTime;
+    if (this.brazierBounceMaterial) this.brazierBounceMaterial.uniforms.uTime.value = elapsedTime;
     if (this.waterfallMaterial) this.waterfallMaterial.uniforms.uTime.value = elapsedTime;
     if (this.sprayMaterial) this.sprayMaterial.uniforms.uTime.value = elapsedTime;
     if (this.mistPoolMaterial) this.mistPoolMaterial.uniforms.uTime.value = elapsedTime;
@@ -5505,13 +5981,90 @@ export class ParadiseScene implements ISpace {
     this.updateLanterns(elapsedTime);
     for (let i = 0; i < this.brazierPointLights.length; i++) {
       const flicker = 0.86 + 0.14 * Math.sin(elapsedTime * 7.8 + i * 2.1) * Math.cos(elapsedTime * 5.1 + i * 1.4);
-      this.brazierPointLights[i].intensity = 1.85 * flicker;
+      this.brazierPointLights[i].intensity = 2.55 * flicker;
     }
     this.worldRuntime.update(this.boundCamera, elapsedTime);
   }
 
+  private updateWaterReflection(renderer: THREE.WebGLRenderer, camera: THREE.PerspectiveCamera): void {
+    if (
+      !this.waterReflectRenderTarget ||
+      !this.waterMaterial ||
+      !this.canalWaterMaterial ||
+      !renderer ||
+      typeof renderer.render !== 'function' ||
+      typeof renderer.setRenderTarget !== 'function'
+    ) {
+      return;
+    }
+
+    const waterY = this.reflPlanePos.y;
+    if (camera.position.y <= waterY + 0.05) return;
+
+    camera.updateMatrixWorld();
+    this.reflRotMatrix.extractRotation(camera.matrixWorld);
+
+    this.reflEye.copy(camera.position);
+    this.reflEye.y = 2.0 * waterY - this.reflEye.y;
+
+    this.reflTarget.set(0, 0, -1).applyMatrix4(this.reflRotMatrix).add(camera.position);
+    this.reflTarget.y = 2.0 * waterY - this.reflTarget.y;
+
+    this.reflUp.set(0, 1, 0).applyMatrix4(this.reflRotMatrix);
+    this.reflUp.reflect(this.reflNormal);
+
+    this.waterReflectCamera.fov = camera.fov;
+    this.waterReflectCamera.aspect = camera.aspect;
+    this.waterReflectCamera.near = camera.near;
+    this.waterReflectCamera.far = camera.far;
+    this.waterReflectCamera.position.copy(this.reflEye);
+    this.waterReflectCamera.up.copy(this.reflUp);
+    this.waterReflectCamera.lookAt(this.reflTarget);
+    this.waterReflectCamera.updateProjectionMatrix();
+    this.waterReflectCamera.updateMatrixWorld();
+    this.waterReflectCamera.matrixWorldInverse.copy(this.waterReflectCamera.matrixWorld).invert();
+
+    this.waterTextureMatrix.set(
+      0.5, 0.0, 0.0, 0.5,
+      0.0, 0.5, 0.0, 0.5,
+      0.0, 0.0, 0.5, 0.5,
+      0.0, 0.0, 0.0, 1.0
+    );
+    this.waterTextureMatrix.multiply(this.waterReflectCamera.projectionMatrix);
+    this.waterTextureMatrix.multiply(this.waterReflectCamera.matrixWorldInverse);
+
+    this.waterMaterial.uniforms.uTextureMatrix.value.copy(this.waterTextureMatrix);
+    this.canalWaterMaterial.uniforms.uTextureMatrix.value.copy(this.waterTextureMatrix);
+    this.waterMaterial.uniforms.tReflection.value = this.waterReflectRenderTarget.texture;
+    this.canalWaterMaterial.uniforms.tReflection.value = this.waterReflectRenderTarget.texture;
+    this.waterMaterial.uniforms.uHasReflection.value = 1.0;
+    this.canalWaterMaterial.uniforms.uHasReflection.value = 1.0;
+
+    for (const m of this.reflectionWaterMeshes) m.visible = false;
+    for (const m of this.reflectionHideMeshes) m.visible = false;
+
+    const prevTarget = renderer.getRenderTarget();
+    const prevXrEnabled = renderer.xr?.enabled ?? false;
+    const prevShadowAuto = renderer.shadowMap ? renderer.shadowMap.autoUpdate : false;
+    if (renderer.xr) renderer.xr.enabled = false;
+    if (renderer.shadowMap) renderer.shadowMap.autoUpdate = false;
+
+    try {
+      renderer.setRenderTarget(this.waterReflectRenderTarget);
+      renderer.clear();
+      renderer.render(this.scene, this.waterReflectCamera);
+    } finally {
+      if (renderer.xr) renderer.xr.enabled = prevXrEnabled;
+      if (renderer.shadowMap) renderer.shadowMap.autoUpdate = prevShadowAuto;
+      renderer.setRenderTarget(prevTarget);
+      for (const m of this.reflectionWaterMeshes) m.visible = true;
+      for (const m of this.reflectionHideMeshes) m.visible = true;
+    }
+  }
+
   public render(renderer: THREE.WebGLRenderer, camera: THREE.PerspectiveCamera): void {
     if (!this.isInitialized) return;
+    this.updateWaterReflection(renderer, camera);
     if (this.pipeline) {
       this.pipeline.renderFrame(renderer, camera, this.lastDeltaTime, this.lastElapsedTime);
       return;
@@ -5996,6 +6549,13 @@ export class ParadiseScene implements ISpace {
       this.envRenderTarget.dispose();
       this.envRenderTarget = null;
     }
+    if (this.waterReflectRenderTarget) {
+      this.waterReflectRenderTarget.dispose();
+      this.waterReflectRenderTarget = null;
+    }
+    this.reflectionWaterMeshes = [];
+    this.reflectionHideMeshes = [];
+    this.treePitLocations = [];
     if (this.scene) {
       this.scene.environment = null;
       this.scene.background = null;
@@ -6045,6 +6605,8 @@ export class ParadiseScene implements ISpace {
     this.waterMaterial = null;
     this.canalWaterMaterial = null;
     this.brazierFlameMaterial = null;
+    this.brazierEmberMaterial = null;
+    this.brazierBounceMaterial = null;
     this.horizonSilhouetteMaterial = null;
     this.armillaryPivot = null;
     this.waterfallMaterial = null;

@@ -230,6 +230,40 @@ export const DRY_STONE_WALL_RUNS: Array<{
       [44.5, -61.0]
     ],
     height: 0.74
+  },
+  // 9. SW Pasture & Lavender Terrace Enclosure (populates bare SW foreground lawn!)
+  {
+    points: [
+      [-10.0, 22.0],
+      [-17.0, 13.0],
+      [-22.0, 3.0],
+      [-24.0, -8.0]
+    ],
+    height: 0.72,
+    endLanterns: true,
+    gateIndices: [2]
+  },
+  // 10. SE Meadow & Vineyard Terrace Wall (populates bare SE lawn east of canal!)
+  {
+    points: [
+      [23.0, 18.0],
+      [30.0, 12.0],
+      [38.0, 16.0],
+      [46.0, 10.0]
+    ],
+    height: 0.72,
+    endLanterns: true,
+    gateIndices: [2]
+  },
+  // 11. Spawn Approach West Roadside Low Terrace Wall
+  {
+    points: [
+      [-3.5, 22.0],
+      [-1.5, 13.0],
+      [0.5, 4.0]
+    ],
+    height: 0.68,
+    endLanterns: true
   }
 ];
 
@@ -1068,6 +1102,46 @@ export function buildStarryNightTown(
       }),
       { macroScale: 0.24, mossHeight: 0.2, mossColor: '#243c32', dampRoughness: 0.40, dirtTint: '#253244' }
     ),
+    shutterSage: applyWorldSpaceWeathering(
+      new THREE.MeshStandardMaterial({
+        color: 0x4b745d,
+        map: timberPbr.map,
+        normalMap: timberPbr.normalMap,
+        normalScale: new THREE.Vector2(1.25, 1.25),
+        roughnessMap: timberPbr.roughnessMap,
+        aoMap: timberPbr.aoMap,
+        aoMapIntensity: 0.75,
+        roughness: 0.70,
+        envMapIntensity: 1.15
+      }),
+      { macroScale: 0.24, mossHeight: 0.2, mossColor: '#243c32', dampRoughness: 0.40, dirtTint: '#253238' }
+    ),
+    shutterCedar: applyWorldSpaceWeathering(
+      new THREE.MeshStandardMaterial({
+        color: 0x734e38,
+        map: timberPbr.map,
+        normalMap: timberPbr.normalMap,
+        normalScale: new THREE.Vector2(1.25, 1.25),
+        roughnessMap: timberPbr.roughnessMap,
+        aoMap: timberPbr.aoMap,
+        aoMapIntensity: 0.75,
+        roughness: 0.72,
+        envMapIntensity: 1.10
+      }),
+      { macroScale: 0.24, mossHeight: 0.2, mossColor: '#243c32', dampRoughness: 0.40, dirtTint: '#322620' }
+    ),
+    wetCanalStone: new THREE.MeshStandardMaterial({
+      color: 0x3b4d6b,
+      map: stonePbr.map,
+      normalMap: stonePbr.normalMap,
+      normalScale: new THREE.Vector2(1.65, 1.65),
+      roughnessMap: stonePbr.roughnessMap,
+      aoMap: stonePbr.aoMap,
+      aoMapIntensity: 0.92,
+      roughness: 0.26,
+      metalness: 0.10,
+      envMapIntensity: 1.60
+    }),
     chimneyBrick: applyWorldSpaceWeathering(
       new THREE.MeshStandardMaterial({
         color: 0xc46b4b,
@@ -1277,7 +1351,8 @@ export function buildStarryNightTown(
     height: number,
     faceDir: 'front' | 'back' | 'left' | 'right',
     withShutters = false,
-    isLit = true
+    isLit = true,
+    shutterBucket = 'shutterBlue'
   ) => {
     const isZ = faceDir === 'front' || faceDir === 'back';
     const sign = faceDir === 'front' || faceDir === 'right' ? 1 : -1;
@@ -1358,8 +1433,8 @@ export function buildStarryNightTown(
     addWinMesh('stonePlinth', unitBeveledStone, 0, height * 0.55, 0.10, width + 0.20, 0.11, 0.18);
 
     if (withShutters) {
-      addWinMesh('shutterBlue', unitLouverShutter, -width * 0.69, 0, 0.10, width * 0.36, height, 0.08);
-      addWinMesh('shutterBlue', unitLouverShutter, width * 0.69, 0, 0.10, width * 0.36, height, 0.08);
+      addWinMesh(shutterBucket, unitLouverShutter, -width * 0.69, 0, 0.10, width * 0.36, height, 0.08);
+      addWinMesh(shutterBucket, unitLouverShutter, width * 0.69, 0, 0.10, width * 0.36, height, 0.08);
     }
   };
 
@@ -1611,13 +1686,13 @@ export function buildStarryNightTown(
   townRoot.add(fountainWaterMesh);
 
   // =========================================================================
-  // 5b. Winding Starry-Sky Reflective Rhone/Village Stream + Embankments + Bridges
+  // 5b. Winding Starry-Sky Reflective Rhone/Village Stream + Low Quay Walls + Bridges
   // =========================================================================
   const streamSteps = 136;
   const streamZMin = -68.0;
   const streamZMax = 54.0;
-  const streamHalfW = 2.15;
-  const streamCols = 6;
+  const streamHalfW = 2.38;
+  const streamCols = 8;
   const streamPositions: number[] = [];
   const streamNormals: number[] = [];
   const streamUvs: number[] = [];
@@ -1639,7 +1714,7 @@ export function buildStarryNightTown(
       getHeight(cx, wz),
       getHeight(cx + streamHalfW * 0.5, wz),
       getHeight(cx + streamHalfW, wz)
-    ) + 0.24;
+    ) + 0.30;
 
     for (let ix = 0; ix <= streamCols; ix++) {
       const tx = ix / streamCols;
@@ -1651,7 +1726,7 @@ export function buildStarryNightTown(
       streamUvs.push(tx, tz * 22.0);
     }
 
-    // Grounded rough-hewn stone embankment walls + beveled coping stones flanking both riverbanks
+    // Grounded low Provençal stone quay walls + wet-stone waterline course + beveled coping stones
     if (iz < streamSteps) {
       const ntz = (iz + 1) / streamSteps;
       const nwz = THREE.MathUtils.lerp(streamZMax, streamZMin, ntz);
@@ -1662,17 +1737,18 @@ export function buildStarryNightTown(
       const segLen = Math.hypot(ncx - cx, nwz - wz) + 0.28;
       const bankY = waterY;
       for (const side of [-1, 1]) {
-        const bx = midX + side * (streamHalfW + 0.30) * Math.cos(segAngle);
-        const bz = midZ - side * (streamHalfW + 0.30) * Math.sin(segAngle);
-        addLocalBox([bx, bankY - 0.44, bz], segAngle, 'stonePlinth', [0, 0, 0], [0.64, 1.56, segLen], undefined, 0.5, 0.9);
+        const bx = midX + side * (streamHalfW + 0.28) * Math.cos(segAngle);
+        const bz = midZ - side * (streamHalfW + 0.28) * Math.sin(segAngle);
+        // Darkened damp stone waterline band + low quay stone wall (top ~0.20m above water so reflections read from spawn!)
+        addLocalBox([bx, bankY - 0.52, bz], segAngle, 'wetCanalStone', [0, 0, 0], [0.64, 1.24, segLen], undefined, 0.5, 0.7);
         if (iz % 2 === 0) {
           addLocalMesh(
-            [bx, bankY + 0.34, bz],
+            [bx, bankY + 0.14, bz],
             segAngle,
             'stonePlinth',
             unitBeveledStone,
             [0, 0, 0],
-            [0.76, 0.15, segLen * 1.92],
+            [0.74, 0.13, segLen * 1.92],
             undefined,
             0.8,
             0.25
@@ -1689,7 +1765,8 @@ export function buildStarryNightTown(
       const b = (iz + 1) * streamStride + ix;
       const c = (iz + 1) * streamStride + (ix + 1);
       const d = iz * streamStride + (ix + 1);
-      streamIndices.push(a, b, d, b, c, d);
+      // CCW winding looking from +Y downward so surface normal points straight UP (+Y)
+      streamIndices.push(a, d, b, d, c, b);
     }
   }
 
@@ -1755,34 +1832,38 @@ export function buildStarryNightTown(
       }
 
       // Sky-sampled Van Gogh Starry Night Over the Rhone celestial reflection along reflected ray R
-      vec3 sampleStarryReflection(vec3 R, float t) {
-        vec3 d = normalize(vec3(R.x, max(R.y, 0.03), R.z));
-        float swirlA = sin(d.x * 6.2 + d.z * 4.4 + t * 0.24) * cos(d.z * 4.8 - d.x * 3.4 - t * 0.18);
-        float swirlB = wNoise(d.xz * 6.5 + vec2(t * 0.12, -t * 0.09));
-        float swirlC = wNoise(d.xz * 14.0 - vec2(t * 0.20, t * 0.14));
-        float ribbon = smoothstep(0.18, 0.86, swirlA * 0.45 + 0.45 + swirlB * 0.48);
+      vec3 sampleStarryReflection(vec3 R, vec3 wp, float t) {
+        vec3 d = normalize(vec3(R.x, max(abs(R.y), 0.06), R.z));
+        // Combine reflected ray direction with gentle world-space projection so steep top-down & mid-vista views mirror swirling sky ribbons cleanly
+        vec2 skyCoord = d.xz / (d.y + 0.36) + wp.xz * 0.032;
+        float swirlA = sin(skyCoord.x * 2.4 + skyCoord.y * 1.8 + t * 0.22) * cos(skyCoord.y * 2.1 - skyCoord.x * 1.5 - t * 0.16);
+        float swirlB = wNoise(skyCoord * 2.8 + vec2(t * 0.10, -t * 0.08));
+        float swirlC = wNoise(skyCoord * 6.4 - vec2(t * 0.18, t * 0.12));
+        float ribbon = smoothstep(0.16, 0.84, swirlA * 0.42 + 0.45 + swirlB * 0.48);
 
-        // Deep luminous cobalt-Prussian night sky mirrored in water (zero muddy olive!)
-        vec3 midnightCobalt = vec3(0.012, 0.048, 0.215);
-        vec3 ultramarineSwirl = vec3(0.042, 0.145, 0.460);
-        vec3 ceruleanBrush = vec3(0.115, 0.340, 0.680);
-        vec3 skyCol = mix(midnightCobalt, ultramarineSwirl, ribbon);
-        skyCol = mix(skyCol, ceruleanBrush, smoothstep(0.55, 0.92, swirlB * 0.7 + swirlC * 0.3) * 0.72);
+        // Deep luminous Prussian/ultramarine night sky mirrored in water
+        vec3 midnightPrussian = vec3(0.008, 0.028, 0.145);
+        vec3 ultramarineSwirl = vec3(0.028, 0.105, 0.365);
+        vec3 ceruleanBrush = vec3(0.095, 0.295, 0.620);
+        vec3 skyCol = mix(midnightPrussian, ultramarineSwirl, ribbon);
+        skyCol = mix(skyCol, ceruleanBrush, smoothstep(0.52, 0.90, swirlB * 0.65 + swirlC * 0.35) * 0.68);
 
-        // Shimmering star reflections & crescent moon aureole sky-wash
-        float starCell = wNoise(d.xz * 22.0 + vec2(sin(t * 0.25) * 0.08, cos(t * 0.22) * 0.08));
-        float starSpark = smoothstep(0.76, 0.95, starCell) * (0.65 + 0.35 * sin(t * 3.0 + d.x * 21.0 + d.z * 13.0));
-        skyCol += vec3(1.0, 0.88, 0.48) * starSpark * 1.15;
+        // Shimmering reflected stars & crescent moon sky-wash
+        float starCell = wNoise(skyCoord * 8.5 + vec2(sin(t * 0.25) * 0.10, cos(t * 0.22) * 0.10));
+        float starSpark = smoothstep(0.75, 0.95, starCell) * (0.65 + 0.35 * sin(t * 3.0 + skyCoord.x * 9.0 + skyCoord.y * 7.0));
+        skyCol += vec3(1.0, 0.90, 0.52) * starSpark * 0.95;
         return skyCol;
       }
 
       float waterRippleHeight(vec2 uv, vec3 wp, float t) {
-        vec2 fUv = vec2(uv.x * 3.8, uv.y * 2.4 - t * 0.48);
-        float h = wNoise(fUv * 3.4 + vec2(0.0, -t * 0.36)) * 0.44;
-        h += wNoise(fUv * 8.2 - vec2(t * 0.24, t * 0.72)) * 0.28;
-        // Painterly horizontal/diagonal canal ripples breaking reflections into shimmering bars
-        h += sin(wp.z * 4.4 - t * 2.8 + sin(wp.x * 2.2) * 1.4) * 0.18;
-        h += cos(wp.x * 6.5 + wp.z * 3.2 - t * 2.1) * 0.10;
+        // Dual-layer animated capillary ripples flowing gently downstream (+Z) & cross-canal wind wavelets
+        vec2 flowA = vec2(wp.x * 2.1 + sin(wp.z * 0.8) * 0.5, wp.z * 1.6 - t * 0.55);
+        vec2 flowB = vec2(wp.x * 4.2 - cos(wp.z * 1.4) * 0.4, wp.z * 3.4 - t * 0.92);
+        float h = wNoise(flowA * 1.6) * 0.42;
+        h += wNoise(flowB * 2.2) * 0.28;
+        // Painterly horizontal/diagonal canal wavelets breaking reflections into shimmering bars
+        h += sin(wp.z * 5.6 - t * 2.6 + sin(wp.x * 2.8) * 1.3) * 0.16;
+        h += cos(wp.x * 7.2 + wp.z * 3.8 - t * 2.0) * 0.10;
         // Concentric ripples around moored rowboat & stone bridge piers
         float dBoat = length(wp.xz - vec2(14.5, -17.5));
         h += sin(dBoat * 7.5 - t * 3.8) * exp(-dBoat * 0.35) * 0.22;
@@ -1794,54 +1875,57 @@ export function buildStarryNightTown(
         float safeTreble = clamp(uTrebleEnergy, 0.0, 1.5);
 
         // Multi-octave finite-difference normal perturbation for luminous nocturnal water ripples
-        float eps = 0.032;
+        float eps = 0.045;
         float hC = waterRippleHeight(vUv, vWorldPosition, uTime);
-        float hX = waterRippleHeight(vUv + vec2(eps, 0.0), vWorldPosition + vec3(eps, 0.0, 0.0), uTime);
-        float hZ = waterRippleHeight(vUv + vec2(0.0, eps * 0.25), vWorldPosition + vec3(0.0, 0.0, eps), uTime);
-        float rippleStrength = 1.25 + safeBass * 0.28;
+        float hX = waterRippleHeight(vUv + vec2(eps * 0.2, 0.0), vWorldPosition + vec3(eps, 0.0, 0.0), uTime);
+        float hZ = waterRippleHeight(vUv + vec2(0.0, eps * 0.2), vWorldPosition + vec3(0.0, 0.0, eps), uTime);
+        float rippleStrength = 1.35 + safeBass * 0.28;
         vec3 flatUp = vec3(0.0, 1.0, 0.0);
-        vec3 Nw = normalize(mix(vWorldNormal, flatUp, 0.72) + vec3((hC - hX) / eps * 0.24 * rippleStrength, 0.0, (hC - hZ) / eps * 0.34 * rippleStrength));
+        vec3 Nw = normalize(mix(vWorldNormal, flatUp, 0.80) + vec3((hC - hX) / eps * 0.22 * rippleStrength, 0.0, (hC - hZ) / eps * 0.32 * rippleStrength));
         vec3 V = normalize(cameraPosition - vWorldPosition);
         vec3 R = reflect(-V, Nw);
 
-        // Schlick Fresnel with rich cobalt reflection floor so grazing, mid-vista & top-down angles stay deeply luminous
+        // Schlick Fresnel with deep Prussian-ultramarine reflection floor across grazing & top-down views
         float NdotV = max(dot(Nw, V), 0.0);
-        float fresnel = clamp(0.38 + 0.62 * pow(max(1.0 - NdotV, 0.0001), 2.1), 0.0, 1.0);
-        vec3 skyRefl = sampleStarryReflection(R, uTime);
+        float fresnel = clamp(0.42 + 0.58 * pow(max(1.0 - NdotV, 0.0001), 2.0), 0.0, 1.0);
+        vec3 skyRefl = sampleStarryReflection(R, vWorldPosition, uTime);
 
         // Crescent moon reflection column & crisp star-ripple glints
         vec3 L = normalize(uMoonDirection);
         vec3 H = normalize(L + V);
-        float moonSpec = pow(max(dot(Nw, H), 0.0001), 36.0);
-        float moonColumn = exp(-pow((vUv.x - 0.62 + (hC - 0.5) * 0.35) * 3.2, 2.0)) * (0.45 + 0.55 * smoothstep(0.38, 0.85, hC));
-        float rippleWave = smoothstep(0.38, 0.90, hC);
-        float crestGlint = pow(rippleWave, 2.0) * (0.55 + 0.45 * sin(vWorldPosition.z * 5.2 + vWorldPosition.x * 3.0 - uTime * 2.6));
+        float moonSpec = pow(max(dot(Nw, H), 0.0001), 42.0);
+        float moonColumn = exp(-pow((vUv.x - 0.62 + (hC - 0.5) * 0.32) * 3.4, 2.0)) * (0.45 + 0.55 * smoothstep(0.38, 0.85, hC));
+        float rippleWave = smoothstep(0.36, 0.88, hC);
+        float crestGlint = pow(rippleWave, 2.0) * (0.55 + 0.45 * sin(vWorldPosition.z * 5.6 + vWorldPosition.x * 3.2 - uTime * 2.6));
 
-        // Vertical golden reflection bars beneath waterside cottages, church, bridges, streetlamps & moored boat lantern
-        float rippleShift = (hC - 0.5) * 2.8;
-        float barWave = smoothstep(0.28, 0.82, sin(vWorldPosition.z * 4.8 + hC * 4.2 - uTime * 2.2) * 0.5 + 0.5);
-        float c1 = exp(-pow((vWorldPosition.z + 19.5 + rippleShift) * 0.28, 2.0)) * 0.95;
-        float c2 = exp(-pow((vWorldPosition.z + 27.0 + rippleShift) * 0.28, 2.0)) * 0.90;
-        float c3 = exp(-pow((vWorldPosition.z + 46.0 + rippleShift) * 0.24, 2.0)) * 0.85;
-        float bridgePool1 = exp(-pow((vWorldPosition.z + 31.9 + rippleShift * 0.6) * 0.26, 2.0)) * 1.15;
-        float bridgePool2 = exp(-pow((vWorldPosition.z + 39.1 + rippleShift * 0.6) * 0.26, 2.0)) * 1.15;
-        float bridgePool3 = exp(-pow((vWorldPosition.z - 4.0 + rippleShift * 0.6) * 0.24, 2.0)) * 1.15;
-        float jettyPool = exp(-pow((vWorldPosition.z + 17.5 + rippleShift * 0.5) * 0.36, 2.0)) * 1.10;
-        float frontLampPool = exp(-pow((vWorldPosition.z - 14.0 + rippleShift * 0.6) * 0.22, 2.0)) * 0.72;
-        float plazaSpill = exp(-pow((vWorldPosition.z + 23.0 + rippleShift * 0.5) * 0.16, 2.0)) * (1.0 - smoothstep(0.0, 0.75, vUv.x)) * 0.85;
-        float goldenRefl = (c1 + c2 + c3 + bridgePool1 + bridgePool2 + bridgePool3 + jettyPool + frontLampPool + plazaSpill)
-                         * (0.28 + 0.92 * barWave * rippleWave);
+        // Vertical golden Starry Night Over the Rhone reflection columns beneath streetlamps, bridges & jetty
+        float rippleShift = (hC - 0.5) * 2.2;
+        float barWave = smoothstep(0.24, 0.84, sin(vWorldPosition.z * 5.4 + hC * 4.8 - uTime * 2.2) * 0.5 + 0.5);
+        float colMaskW = exp(-pow((vUv.x - 0.32 + (hC - 0.5) * 0.16) * 2.8, 2.0));
+        float colMaskE = exp(-pow((vUv.x - 0.72 + (hC - 0.5) * 0.16) * 2.8, 2.0));
+        float c1 = exp(-pow((vWorldPosition.z + 19.5 + rippleShift) * 0.24, 2.0)) * 0.90 * colMaskW;
+        float c2 = exp(-pow((vWorldPosition.z + 27.0 + rippleShift) * 0.24, 2.0)) * 0.85 * colMaskE;
+        float c3 = exp(-pow((vWorldPosition.z + 46.0 + rippleShift) * 0.20, 2.0)) * 0.80;
+        float bridgePool1 = exp(-pow((vWorldPosition.z + 31.9 + rippleShift * 0.6) * 0.24, 2.0)) * 1.15;
+        float bridgePool2 = exp(-pow((vWorldPosition.z + 39.1 + rippleShift * 0.6) * 0.24, 2.0)) * 1.15;
+        float bridgePool3 = exp(-pow((vWorldPosition.z - 4.0 + rippleShift * 0.6) * 0.22, 2.0)) * 1.25;
+        float jettyPool = exp(-pow((vWorldPosition.z + 17.5 + rippleShift * 0.5) * 0.32, 2.0)) * 1.15 * colMaskW;
+        float spawnLamp1 = exp(-pow((vWorldPosition.z - 14.0 + rippleShift * 0.6) * 0.18, 2.0)) * 0.92 * colMaskW;
+        float spawnLamp2 = exp(-pow((vWorldPosition.z - 28.0 + rippleShift * 0.6) * 0.18, 2.0)) * 0.85 * colMaskE;
+        float spawnLamp3 = exp(-pow((vWorldPosition.z - 38.0 + rippleShift * 0.6) * 0.18, 2.0)) * 0.80 * colMaskW;
+        float goldenRefl = (c1 + c2 + c3 + bridgePool1 + bridgePool2 + bridgePool3 + jettyPool + spawnLamp1 + spawnLamp2 + spawnLamp3)
+                         * (0.22 + 0.95 * barWave * rippleWave);
         float audioPulse = 1.0 + safeBass * 0.35 + safeTreble * 0.45;
 
-        // Deep luminous sapphire-cobalt canal body + darkened stone-edge AO + crisp Fresnel starry reflection
+        // Deep luminous Prussian-ultramarine canal body + wet stone wall contact AO + crisp shoreline meniscus
         float bankDist = min(vUv.x, 1.0 - vUv.x);
-        float bankAO = mix(0.32, 1.0, smoothstep(0.0, 0.22, bankDist));
-        float bankMeniscus = (1.0 - smoothstep(0.0, 0.12, bankDist)) * (0.45 + 0.55 * rippleWave);
-        vec3 waterBody = mix(vec3(0.008, 0.024, 0.095), vec3(0.018, 0.056, 0.185), hC) * bankAO;
-        vec3 col = mix(waterBody, skyRefl, fresnel * 0.90 * mix(0.58, 1.0, bankAO));
-        col += vec3(0.95, 0.84, 0.44) * (moonSpec * 2.1 + moonColumn * 0.36 + crestGlint * 0.34) * audioPulse * bankAO;
-        col += vec3(1.00, 0.64, 0.14) * goldenRefl * 0.78 * mix(0.60, 1.0, bankAO);
-        col += vec3(0.18, 0.42, 0.82) * bankMeniscus * 0.34;
+        float bankAO = mix(0.24, 1.0, smoothstep(0.0, 0.18, bankDist));
+        float bankMeniscus = (1.0 - smoothstep(0.0, 0.08, bankDist)) * (0.45 + 0.55 * rippleWave);
+        vec3 waterBody = mix(vec3(0.005, 0.016, 0.072), vec3(0.014, 0.044, 0.155), hC) * bankAO;
+        vec3 col = mix(waterBody, skyRefl, fresnel * 0.88 * mix(0.54, 1.0, bankAO));
+        col += vec3(0.96, 0.86, 0.48) * (moonSpec * 2.2 + moonColumn * 0.38 + crestGlint * 0.38) * audioPulse * bankAO;
+        col += vec3(1.00, 0.66, 0.16) * goldenRefl * 0.72 * mix(0.55, 1.0, bankAO);
+        col += vec3(0.24, 0.52, 0.92) * bankMeniscus * 0.42;
 
         gl_FragColor = vec4(col, 1.0);
         #include <fog_fragment>
@@ -2231,13 +2315,14 @@ export function buildStarryNightTown(
 
     const winRowCount = hSpec.stories === 2 ? 2 : 1;
     const winPositionsX = w >= 4.7 ? [-w * 0.28, w * 0.28] : [idx % 2 === 0 ? -w * 0.25 : w * 0.25];
+    const shutterStyle = idx % 3 === 0 ? 'shutterBlue' : idx % 3 === 1 ? 'shutterSage' : 'shutterCedar';
     for (let row = 0; row < winRowCount; row++) {
       const wy = row === 0 ? 1.45 : h * 0.72;
       for (const wx of winPositionsX) {
         if (row === 0 && Math.abs(wx) < 0.7) continue; // Don't overlap front door
         const winHash = Math.abs(idx * 7 + row * 3 + Math.round(wx * 5)) % 10;
         const isLit = winHash >= 3;
-        addDetailedWindow(base, rot, [wx, wy, d * 0.5], 0.80, 0.95, 'front', true, isLit);
+        addDetailedWindow(base, rot, [wx, wy, d * 0.5], 0.80, 0.95, 'front', true, isLit, shutterStyle);
 
         if (hSpec.flowerBox && row === 1) {
           addLocalBox(base, rot, 'timberTrim', [wx, wy - 0.62, d * 0.5 + 0.14], [0.92, 0.2, 0.22]);
@@ -2428,7 +2513,7 @@ export function buildStarryNightTown(
         float pulse = 0.94 + 0.06 * sin(uTime * 3.6);
         float falloff = exp(-r * r * 3.6) * smoothstep(1.0, 0.35, r) * pulse;
         vec3 col = mix(vec3(0.88, 0.42, 0.06), vec3(1.0, 0.78, 0.28), exp(-r * r * 6.0));
-        gl_FragColor = vec4(col * falloff * 0.48, falloff * 0.48);
+        gl_FragColor = vec4(col * falloff * 0.15, falloff * 0.15);
         #include <fog_fragment>
       }
     `
@@ -2681,10 +2766,12 @@ export function buildStarryNightTown(
     addLocalMesh(hBase, hx * 0.2, 'flowerBlossoms', unitCylinder, [0, 1.45 * hs, 0], [2.44 * hs, 0.18 * hs, 2.44 * hs]);
   }
 
-  // 4. Parked Wooden Farm Carts in Eastern & Outer-Western Wheat Fields
+  // 4. Parked Wooden Farm Carts in Eastern, Outer-Western, SW & SE Meadows
   const cartSpots: Array<[number, number, number]> = [
     [25.5, -5.5, -0.75],
-    [-52.5, -18.5, 0.92]
+    [-52.5, -18.5, 0.92],
+    [-16.0, 14.0, 0.45],
+    [29.0, 14.0, -0.55]
   ];
   for (const [cx, cz, cRot] of cartSpots) {
     const cBase: [number, number, number] = [cx, getHeight(cx, cz), cz];
@@ -2738,17 +2825,52 @@ export function buildStarryNightTown(
     addLocalMesh(cBase, cafeRotY, 'gildedAccent', unitSphere, [3.42, 2.82, 2.10], [0.14, 0.14, 0.04]);
   }
 
-  // 7. Foreground Roadside Lanterns at North Hamlet Courtyard Gate (eliminates isolated wall-stub piers near spawn)
+  // 7. Roadside Lantern PointLights at North Hamlet Gate & SW/SE Terrace Walls
   const gateLanternSpots: Array<[number, number]> = [
     [-6.8, -41.4],
-    [-4.2, -41.4]
+    [-4.2, -41.4],
+    [-10.0, 22.0],
+    [-22.0, 3.0],
+    [23.0, 18.0],
+    [38.0, 16.0],
+    [-3.5, 22.0]
   ];
   for (const [px, pz] of gateLanternSpots) {
     const py = getHeight(px, pz);
-    const fgPoint = new THREE.PointLight(0xffb845, 1.9, 14.0, 1.5);
+    const fgPoint = new THREE.PointLight(0xffb845, 1.85, 14.0, 1.5);
     fgPoint.position.set(px, py + 2.1, pz);
     townRoot.add(fgPoint);
-    flickerLights.push({ light: fgPoint, baseIntensity: 1.9, phase: px * 0.4 });
+    flickerLights.push({ light: fgPoint, baseIntensity: 1.85, phase: px * 0.4 });
+  }
+
+  // 7b. Rustic Wooden Benches & Oak Wine-Barrel Vignettes along SW/SE Terrace Walls & Spawn Approach
+  const roadsideBenchSpecs: Array<[number, number, number]> = [
+    [-13.5, 18.0, -0.62],
+    [-19.2, 8.2, -0.45],
+    [26.5, 15.2, 0.68],
+    [-2.5, 16.5, 1.25]
+  ];
+  for (const [bx, bz, brot] of roadsideBenchSpecs) {
+    const by = getHeight(bx, bz);
+    const bBase: [number, number, number] = [bx, by, bz];
+    addLocalBox(bBase, brot, 'timberTrim', [0, 0.46, 0], [1.65, 0.08, 0.46]);
+    addLocalBox(bBase, brot, 'timberTrim', [0, 0.80, -0.20], [1.65, 0.32, 0.07], [-0.15, 0, 0]);
+    addLocalBox(bBase, brot, 'stonePlinth', [-0.66, 0.24, 0], [0.14, 0.48, 0.42]);
+    addLocalBox(bBase, brot, 'stonePlinth', [0.66, 0.24, 0], [0.14, 0.48, 0.42]);
+  }
+  const roadsideBarrelSpots: Array<[number, number]> = [
+    [-11.4, 20.6],
+    [-12.1, 20.1],
+    [24.4, 17.2],
+    [25.1, 16.7],
+    [-3.1, 20.4],
+    [-14.2, 13.4]
+  ];
+  for (const [bx, bz] of roadsideBarrelSpots) {
+    const by = getHeight(bx, bz);
+    addLocalMesh([bx, by, bz], 0, 'chimneyBrick', unitCylinder, [0, 0.42, 0], [0.58, 0.84, 0.58]);
+    addLocalMesh([bx, by, bz], 0, 'timberTrim', unitCylinder, [0, 0.22, 0], [0.62, 0.06, 0.62]);
+    addLocalMesh([bx, by, bz], 0, 'timberTrim', unitCylinder, [0, 0.62, 0], [0.62, 0.06, 0.62]);
   }
 
   // 8. Wooden Stream Jetty Posts & Plank Landing near Moored Rowboat (z = -17.5)
@@ -3198,11 +3320,15 @@ export function buildStarryNightTown(
     // Railway viaduct corridor clearance
     const viaductZ = -66.5 - 3.5 * Math.cos(x * 0.025);
     if (Math.abs(z - viaductZ) < 2.6) return true;
-    // Monumental & sentinel cypress clearances
+    // Monumental, sentinel & SW/SE cypress clearances + new farm carts
     if (Math.hypot(x + 19.0, z + 14.5) < 4.5) return true;
     if (Math.hypot(x + 34.5, z + 5.5) < 2.8) return true;
     if (Math.hypot(x + 45.0, z + 16.0) < 2.5) return true;
     if (Math.hypot(x - 15.2, z + 54.5) < 2.5) return true;
+    if (Math.hypot(x + 24.5, z - 21.5) < 2.6) return true;
+    if (Math.hypot(x - 37.5, z - 22.0) < 2.6) return true;
+    if (Math.hypot(x + 16.0, z - 14.0) < 2.5) return true;
+    if (Math.hypot(x - 29.0, z - 14.0) < 2.5) return true;
     return isInsideBuilding(x, z);
   };
 
@@ -3216,7 +3342,7 @@ export function buildStarryNightTown(
   const wScale = new THREE.Vector3();
   const wCol = new THREE.Color();
 
-  // Organic domain-warped Provençal wheat patchwork extending smoothly across flanks & beyond viaduct (NO circular cutoff!)
+  // Irregular polygonal/rectilinear Provençal agricultural wheat parcels (ZERO concentric circular rings!)
   const fieldZones: Array<{
     cx: number;
     cz: number;
@@ -3226,21 +3352,21 @@ export function buildStarryNightTown(
     furrowAngle: number;
     count: number;
   }> = [
-    { cx: 33.0, cz: -2.0, rx: 16.0, rz: 15.0, rot: 0.16, furrowAngle: 1.12, count: 1450 },
-    { cx: -33.0, cz: -37.0, rx: 22.0, rz: 23.0, rot: 0.24, furrowAngle: 0.85, count: 1900 },
-    { cx: 34.0, cz: -34.0, rx: 20.0, rz: 22.0, rot: -0.22, furrowAngle: 1.42, count: 1700 },
-    { cx: 0.0, cz: -62.0, rx: 56.0, rz: 14.0, rot: 0.04, furrowAngle: 0.18, count: 1450 },
-    { cx: -25.0, cz: 32.0, rx: 18.0, rz: 16.0, rot: 0.28, furrowAngle: 0.95, count: 950 },
-    { cx: 26.0, cz: 32.0, rx: 18.0, rz: 16.0, rot: -0.26, furrowAngle: 1.25, count: 950 },
-    // Outer W/NW/SW/E/NE/SE & far-north valley wheat drifts with varied furrow angles & irregular edges
-    { cx: -74.0, cz: -20.0, rx: 32.0, rz: 34.0, rot: -0.18, furrowAngle: 0.42, count: 2250 },
-    { cx: 74.0, cz: -18.0, rx: 32.0, rz: 34.0, rot: 0.20, furrowAngle: 1.65, count: 2250 },
-    { cx: -64.0, cz: -56.0, rx: 30.0, rz: 24.0, rot: 0.34, furrowAngle: 0.62, count: 1300 },
-    { cx: 64.0, cz: -54.0, rx: 30.0, rz: 24.0, rot: -0.34, furrowAngle: 1.92, count: 1300 },
-    { cx: -66.0, cz: 28.0, rx: 30.0, rz: 26.0, rot: -0.28, furrowAngle: 1.38, count: 1200 },
-    { cx: 66.0, cz: 28.0, rx: 30.0, rz: 26.0, rot: 0.28, furrowAngle: 0.52, count: 1200 },
-    { cx: -32.0, cz: -84.0, rx: 36.0, rz: 18.0, rot: 0.12, furrowAngle: 0.28, count: 800 },
-    { cx: 34.0, cz: -84.0, rx: 36.0, rz: 18.0, rot: -0.12, furrowAngle: 1.48, count: 800 }
+    { cx: 36.0, cz: -2.0, rx: 14.0, rz: 13.0, rot: 0.22, furrowAngle: 1.12, count: 1400 },
+    { cx: -34.0, cz: -36.0, rx: 20.0, rz: 20.0, rot: 0.34, furrowAngle: 0.85, count: 1850 },
+    { cx: 35.0, cz: -34.0, rx: 18.0, rz: 20.0, rot: -0.30, furrowAngle: 1.42, count: 1650 },
+    { cx: 0.0, cz: -62.0, rx: 52.0, rz: 13.0, rot: 0.08, furrowAngle: 0.18, count: 1400 },
+    { cx: -32.0, cz: 34.0, rx: 16.0, rz: 14.0, rot: 0.40, furrowAngle: 0.95, count: 900 },
+    { cx: 34.0, cz: 34.0, rx: 16.0, rz: 14.0, rot: -0.34, furrowAngle: 1.25, count: 900 },
+    // Outer W/NW/SW/E/NE/SE & far-north valley rectilinear parcels with varied furrow angles
+    { cx: -74.0, cz: -20.0, rx: 28.0, rz: 30.0, rot: -0.24, furrowAngle: 0.42, count: 2250 },
+    { cx: 74.0, cz: -18.0, rx: 28.0, rz: 30.0, rot: 0.28, furrowAngle: 1.65, count: 2250 },
+    { cx: -64.0, cz: -56.0, rx: 26.0, rz: 22.0, rot: 0.48, furrowAngle: 0.62, count: 1300 },
+    { cx: 64.0, cz: -54.0, rx: 26.0, rz: 22.0, rot: -0.44, furrowAngle: 1.92, count: 1300 },
+    { cx: -66.0, cz: 28.0, rx: 26.0, rz: 24.0, rot: -0.38, furrowAngle: 1.38, count: 1200 },
+    { cx: 66.0, cz: 28.0, rx: 26.0, rz: 24.0, rot: 0.36, furrowAngle: 0.52, count: 1200 },
+    { cx: -32.0, cz: -84.0, rx: 32.0, rz: 16.0, rot: 0.28, furrowAngle: 0.28, count: 800 },
+    { cx: 34.0, cz: -84.0, rx: 32.0, rz: 16.0, rot: -0.26, furrowAngle: 1.48, count: 800 }
   ];
 
   let wIdx = 0;
@@ -3253,20 +3379,22 @@ export function buildStarryNightTown(
     const fSin = Math.sin(zone.furrowAngle);
     while (zonePlaced < zone.count && wIdx < maxWheat && attempts < zone.count * 5) {
       attempts++;
-      const ang = wheatRand() * Math.PI * 2;
-      const rad = Math.sqrt(wheatRand());
-      const lx = Math.cos(ang) * rad * zone.rx;
-      const lz = Math.sin(ang) * rad * zone.rz;
+      // Sample rotated rectilinear parcel instead of circular disc
+      const nx = wheatRand() * 2.0 - 1.0;
+      const nz = wheatRand() * 2.0 - 1.0;
+      const boxDist = Math.max(Math.abs(nx), Math.abs(nz));
+      const lx = nx * zone.rx;
+      const lz = nz * zone.rz;
       const rx = zone.cx + lx * cosR - lz * sinR;
       const rz = zone.cz + lx * sinR + lz * cosR;
-      // Multi-frequency domain-warped organic border (completely eliminates circular/elliptical cutoffs!)
+      // Multi-frequency organic hedge border (zero circular/elliptical cutoffs!)
       const edgeNoise =
-        0.54 +
-        0.26 * Math.sin(rx * 0.065 + rz * 0.055) +
-        0.18 * Math.cos(rx * 0.11 - rz * 0.095) +
-        0.14 * Math.sin(rx * 0.17 + rz * 0.15);
-      if (rad > edgeNoise) continue;
-      if (rad > 0.50 && wheatRand() > 1.0 - (rad - 0.50) * 1.65) continue;
+        0.72 +
+        0.18 * Math.sin(rx * 0.065 + rz * 0.055) +
+        0.14 * Math.cos(rx * 0.11 - rz * 0.095) +
+        0.10 * Math.sin(rx * 0.17 + rz * 0.15);
+      if (boxDist > edgeNoise) continue;
+      if (boxDist > 0.62 && wheatRand() > 1.0 - (boxDist - 0.62) * 1.9) continue;
 
       // Curved parcel-specific Van Gogh furrow waves
       const furrowVal = Math.sin((rx * fCos + rz * fSin) * 2.8 + Math.sin(rx * 0.08 + rz * 0.07) * 1.9);
@@ -3378,15 +3506,17 @@ export function buildStarryNightTown(
   const lavenderBushGeo = mergeGeometries(lavParts, false)!;
   lavParts.forEach((g) => g.dispose());
 
-  // Organic Clustered Undulating Provençal Lavender Hillside Drifts + Foreground Roadside Border
-  const maxLav = 2900;
+  // Irregular Painterly Provençal Lavender Field Pockets + Roadside Border Tufts (zero crescent ribbons!)
+  const maxLav = 2700;
   const lavMesh = new THREE.InstancedMesh(lavenderBushGeo, lavenderMat, maxLav);
   lavMesh.name = 'ProvencalLavenderHills';
   const lavZones: Array<{ cx: number; cz: number; rx: number; rz: number; rot: number; count: number }> = [
-    { cx: 15.5, cz: 24.0, rx: 12.0, rz: 15.0, rot: -0.28, count: 720 },
-    { cx: -21.0, cz: 6.0, rx: 14.5, rz: 13.5, rot: 0.32, count: 760 },
-    { cx: -56.0, cz: 18.0, rx: 18.0, rz: 17.0, rot: -0.22, count: 480 },
-    { cx: 58.0, cz: 18.0, rx: 18.0, rz: 17.0, rot: 0.24, count: 480 }
+    { cx: 10.5, cz: 22.0, rx: 7.5, rz: 9.0, rot: -0.42, count: 380 },
+    { cx: -18.5, cz: 7.5, rx: 9.5, rz: 8.5, rot: 0.48, count: 440 },
+    { cx: -29.0, cz: 19.0, rx: 8.5, rz: 7.5, rot: -0.35, count: 360 },
+    { cx: 31.0, cz: 16.0, rx: 8.5, rz: 7.5, rot: 0.32, count: 340 },
+    { cx: -56.0, cz: 18.0, rx: 14.0, rz: 12.0, rot: -0.22, count: 420 },
+    { cx: 58.0, cz: 18.0, rx: 14.0, rz: 12.0, rot: 0.24, count: 420 }
   ];
   let lIdx = 0;
   for (const lz of lavZones) {
@@ -3402,12 +3532,14 @@ export function buildStarryNightTown(
       const lzp = Math.sin(ang) * rad * lz.rz;
       const rx = lz.cx + lx * cosR - lzp * sinR;
       const rz = lz.cz + lx * sinR + lzp * cosR;
-      const borderWarp = 0.62 + 0.32 * Math.cos(rx * 0.14 - rz * 0.11) + 0.16 * Math.sin(rx * 0.23 + rz * 0.19);
+      const borderWarp = 0.56 + 0.34 * Math.cos(rx * 0.16 - rz * 0.13) + 0.18 * Math.sin(rx * 0.27 + rz * 0.21);
       if (rad > borderWarp) continue;
-      // Organic undulating Provençal hillside clusters (curved contour drift + meadow clearings, zero rigid stripes!)
-      const contour = Math.sin((rx * 0.24 + rz * 0.96) * 1.35 + 2.2 * Math.sin(rx * 0.085) + 1.4 * Math.cos(rz * 0.095));
-      const clump = Math.sin(rx * 0.34 + 0.7) * Math.cos(rz * 0.31 - 0.5) + 0.55 * Math.sin((rx - rz) * 0.22);
-      if (contour * 0.45 + clump * 0.55 < -0.18) continue;
+      // Organic painterly shrub-pocket clustering (broken irregular clumps, zero crescent ribbons!)
+      const pocketNoise =
+        Math.sin(rx * 0.32 + 0.7) * Math.cos(rz * 0.29 - 0.5) +
+        0.55 * Math.sin((rx + rz * 0.7) * 0.42) +
+        0.35 * Math.cos((rx - rz) * 0.58);
+      if (pocketNoise < -0.14) continue;
       if (isOnRoadOrObstacle(rx, rz)) continue;
       const ry = getHeight(rx, rz);
       wPos.set(rx, ry - 0.03, rz);
@@ -3415,30 +3547,32 @@ export function buildStarryNightTown(
       wQuat.setFromUnitVectors(wUp, wNorm);
       wYaw.setFromAxisAngle(wNorm, wheatRand() * Math.PI * 2);
       wQuat.multiplyQuaternions(wYaw, wQuat);
-      const s = 0.68 + wheatRand() * 0.52;
-      wScale.set(s * 1.32, s * (0.82 + 0.22 * wheatRand()), s * 1.32);
+      const s = 0.64 + wheatRand() * 0.48;
+      wScale.set(s * 1.28, s * (0.80 + 0.22 * wheatRand()), s * 1.28);
       wDummy.compose(wPos, wQuat, wScale);
       lavMesh.setMatrixAt(lIdx, wDummy);
       const tint = wheatRand();
-      if (tint < 0.52) {
-        wCol.set('#7b62cc'); // twilight Provençal lavender bloom
+      if (tint < 0.50) {
+        wCol.set('#5e46b8'); // deep twilight Provençal lavender bloom
       } else if (tint < 0.80) {
-        wCol.set('#5e4ba8'); // deep violet-indigo lavender
+        wCol.set('#493598'); // rich violet-indigo lavender
       } else {
-        wCol.set('#4c7262'); // moonlit sage foliage
+        wCol.set('#3b5d4f'); // moonlit sage foliage
       }
       lavMesh.setColorAt(lIdx, wCol);
       lIdx++;
       zonePlaced++;
     }
   }
-  // Foreground cobblestone road-shoulder lavender & wildflower border tufts (z = -14..+22)
-  for (let i = 0; i < 460 && lIdx < maxLav; i++) {
-    const rz = -14.0 + wheatRand() * 36.0;
+  // Broken irregular cobblestone road-shoulder lavender & rosemary pockets (z = -12..+20)
+  for (let i = 0; i < 320 && lIdx < maxLav; i++) {
+    const rz = -12.0 + wheatRand() * 32.0;
+    const clumpMask = Math.sin(rz * 0.36 + 1.1) + 0.5 * Math.cos(rz * 0.72);
+    if (clumpMask < -0.25) continue;
     const side = i % 2 === 0 ? -1 : 1;
     const roadX = getTownRoadCenterX(rz);
-    const rx = roadX + side * (2.65 + wheatRand() * 2.25);
-    if (Math.abs(rx - getStreamCenterX(rz)) < 3.35) continue;
+    const rx = roadX + side * (2.65 + wheatRand() * 2.15);
+    if (Math.abs(rx - getStreamCenterX(rz)) < 3.45) continue;
     if (getDistanceToDryStoneWalls(rx, rz) < 1.05) continue;
     if (isInsideBuilding(rx, rz)) continue;
     const ry = getHeight(rx, rz);
@@ -3447,17 +3581,17 @@ export function buildStarryNightTown(
     wQuat.setFromUnitVectors(wUp, wNorm);
     wYaw.setFromAxisAngle(wNorm, wheatRand() * Math.PI * 2);
     wQuat.multiplyQuaternions(wYaw, wQuat);
-    const s = 0.62 + wheatRand() * 0.38;
-    wScale.set(s * 1.18, s * 0.88, s * 1.18);
+    const s = 0.58 + wheatRand() * 0.36;
+    wScale.set(s * 1.16, s * 0.86, s * 1.16);
     wDummy.compose(wPos, wQuat, wScale);
     lavMesh.setMatrixAt(lIdx, wDummy);
     const tint = wheatRand();
-    if (tint < 0.52) {
-      wCol.set('#846cd4'); // luminous twilight lavender
+    if (tint < 0.50) {
+      wCol.set('#6850c2'); // luminous twilight lavender
     } else if (tint < 0.78) {
-      wCol.set('#624eb0'); // deep violet lavender
+      wCol.set('#4e3aa0'); // deep violet lavender
     } else {
-      wCol.set('#4c7060'); // moonlit rosemary-sage
+      wCol.set('#3b5d4f'); // moonlit rosemary-sage
     }
     lavMesh.setColorAt(lIdx, wCol);
     lIdx++;
@@ -3467,42 +3601,40 @@ export function buildStarryNightTown(
   if (lavMesh.instanceColor) lavMesh.instanceColor.needsUpdate = true;
   townRoot.add(lavMesh);
 
-  // Wind-Swaying Rhone Riverbank Reeds & Cattail Clusters tucked cleanly outside stone coping (never poking through masonry!)
-  const maxReeds = 420;
+  // Sparse Organic Sedge Tufts tucked strictly OUTSIDE canal stone walls (zero rigid evenly-spaced tufts inside canal!)
+  const maxReeds = 110;
   const reedMesh = new THREE.InstancedMesh(wheatTuftGeo, wheatMat, maxReeds);
   reedMesh.name = 'RhoneStreamReeds';
   let rIdx = 0;
-  for (let i = 0; i < maxReeds * 3 && rIdx < maxReeds; i++) {
-    const rz = -64.0 + wheatRand() * 114.0;
-    // Leave clearings around the 3 stone bridges, church yard, and moored rowboat jetty
-    if (Math.abs(rz + 31.9) < 3.8 || Math.abs(rz + 39.1) < 3.8 || Math.abs(rz - 4.0) < 3.4 || Math.abs(rz + 17.5) < 3.0) {
+  for (let i = 0; i < maxReeds * 5 && rIdx < maxReeds; i++) {
+    const rz = -62.0 + wheatRand() * 110.0;
+    // Leave clearings around bridges, church yard, and rowboat jetty, and cluster organically (not uniform spacing)
+    if (Math.abs(rz + 31.9) < 4.2 || Math.abs(rz + 39.1) < 4.2 || Math.abs(rz - 4.0) < 3.8 || Math.abs(rz + 17.5) < 3.2) {
       continue;
     }
-    const side = i % 2 === 0 ? -1 : 1;
+    const clumpWave = Math.sin(rz * 0.24 + 0.8) * Math.cos(rz * 0.41 - 0.5);
+    if (clumpWave < 0.08) continue;
+    const side = wheatRand() < 0.5 ? -1 : 1;
     const cx = getStreamCenterX(rz);
-    // Place either in shallow inner water edge (1.55..1.85m) OR cleanly outside stone coping (3.00..3.65m)
-    const inWater = i % 3 === 0;
-    const offset = inWater ? 1.55 + wheatRand() * 0.25 : 3.02 + wheatRand() * 0.65;
+    // Strictly OUTSIDE the outer stone quay wall (never inside canal walls!)
+    const offset = 3.28 + wheatRand() * 0.95;
     const rx = cx + side * offset;
-    if (getDistanceToDryStoneWalls(rx, rz) < 0.95) continue;
-    if (getDistanceToMoulinPath(rx, rz) < 2.0) continue;
+    if (Math.abs(rx - getTownRoadCenterX(rz)) < 2.8) continue;
+    if (getDistanceToDryStoneWalls(rx, rz) < 1.05) continue;
+    if (getDistanceToMoulinPath(rx, rz) < 2.2) continue;
     if (isInsideBuilding(rx, rz)) continue;
-    const ry = inWater
-      ? Math.max(getHeight(cx - streamHalfW, rz), getHeight(cx, rz), getHeight(cx + streamHalfW, rz)) + 0.10
-      : getHeight(rx, rz) - 0.04;
+    const ry = getHeight(rx, rz) - 0.04;
     wPos.set(rx, ry, rz);
     wQuat.setFromAxisAngle(wUp, wheatRand() * Math.PI * 2);
-    const s = 0.72 + wheatRand() * 0.52;
-    wScale.set(s * 0.92, s * (inWater ? 1.25 : 1.38), s * 0.92);
+    const s = 0.58 + wheatRand() * 0.42;
+    wScale.set(s * 0.95, s * 1.12, s * 0.95);
     wDummy.compose(wPos, wQuat, wScale);
     reedMesh.setMatrixAt(rIdx, wDummy);
     const tint = wheatRand();
-    if (tint < 0.55) {
-      wCol.set('#306658'); // deep nocturnal viridian reed
-    } else if (tint < 0.82) {
-      wCol.set('#4a7c66'); // moonlit teal-sage sedge
+    if (tint < 0.65) {
+      wCol.set('#265245'); // deep nocturnal viridian sedge
     } else {
-      wCol.set('#8a7242'); // dry golden-umber cattail plume
+      wCol.set('#386652'); // moonlit teal-sage turf
     }
     reedMesh.setColorAt(rIdx, wCol);
     rIdx++;
@@ -3514,22 +3646,29 @@ export function buildStarryNightTown(
 
   // =========================================================================
   // 11. Gnarled Sculpted Provençal Olive Orchard Trees + Alpha-Tested Leaf Cards
-  //     (ZERO sphere-blobs: twisted CatmullRom trunks/limbs + botanical cards!)
+  //     (ZERO sphere-blobs & strictly >= 3.5m clear of all cottage walls/windows!)
   // =========================================================================
-  const treeCoords: Array<[number, number, number]> = [
+  const rawTreeCoords: Array<[number, number, number]> = [
     [-25, -20, 1.15],
     [-29, -32, 1.3],
     [-29, -39, 1.1],
     [-38, -48, 1.25],
-    [8.5, -13.5, 1.05],
-    [22, -18, 1.2],
+    [9.8, -11.5, 1.00],
+    [27.5, -17.0, 1.15],
     [26, -30, 1.25],
     [29, -42, 1.15],
     [28, -59, 1.3],
     [-15, -60, 1.2],
-    [-4, -39, 0.95],
-    [7, -38, 0.95],
-    [10, -39, 1.0],
+    [-20.5, -39.0, 1.0],
+    [16.5, -42.5, 1.0],
+    [18.5, -52.5, 1.05],
+    // SW & SE foreground/midground orchard olive trees populating lawn voids
+    [-15.5, 2.5, 1.10],
+    [-26.5, 11.5, 1.15],
+    [-11.5, 17.5, 1.05],
+    [25.5, 8.5, 1.10],
+    [35.5, 18.5, 1.15],
+    [22.5, 27.5, 1.05],
     [-18, 29, 1.2],
     [24, 34, 1.25],
     [-11, 41, 1.1],
@@ -3575,6 +3714,20 @@ export function buildStarryNightTown(
     [-34, 52, 1.20],
     [34, 52, 1.20]
   ];
+
+  // Enforce strict >= 3.5m clearance from every cottage/building footprint so no branch ever clips a house window or wall
+  const treeCoords = rawTreeCoords.filter(([tx, tz]) => {
+    if (Math.hypot(tx - churchX, tz - churchZ) < 9.0) return false;
+    if (Math.hypot(tx - cafeX, tz - cafeZ) < 6.8) return false;
+    if (Math.hypot(tx - moulinX, tz - moulinZ) < 6.2) return false;
+    if (Math.abs(tx - getStreamCenterX(tz)) < 3.4) return false;
+    if (Math.abs(tx - getTownRoadCenterX(tz)) < 3.0) return false;
+    for (const h of townhouses) {
+      const footprintR = Math.hypot(h.w, h.d) * 0.5;
+      if (Math.hypot(tx - h.x, tz - h.z) < footprintR + 3.5) return false;
+    }
+    return true;
+  });
 
   const createOliveBranchTube = (
     points: THREE.Vector3[],
@@ -4339,24 +4492,25 @@ export function buildStarryNightTown(
   townRoot.add(carriageGroup);
 
   // =========================================================================
-  // 13b. Animated Soft Curl-Noise Cottage Chimney Smoke Plumes (Overlapping Volumetric Wisps)
+  // 13b. Animated Soft Curl-Noise Cottage Chimney Smoke Plumes (Delicate Staggered Wisps)
   // =========================================================================
-  const puffsPerChimney = 46;
-  const smokeTotal = Math.max(1, chimneyPositions.length * puffsPerChimney);
+  const activeChimneys = chimneyPositions.filter((_, idx) => idx % 5 !== 1 && idx % 5 !== 3);
+  const puffsPerChimney = 24;
+  const smokeTotal = Math.max(1, activeChimneys.length * puffsPerChimney);
   const smokeOrigins = new Float32Array(smokeTotal * 3);
   const smokePhases = new Float32Array(smokeTotal);
   const smokeSeeds = new Float32Array(smokeTotal);
 
-  if (chimneyPositions.length > 0) {
+  if (activeChimneys.length > 0) {
     let idx = 0;
-    for (let c = 0; c < chimneyPositions.length; c++) {
-      const ch = chimneyPositions[c];
+    for (let c = 0; c < activeChimneys.length; c++) {
+      const ch = activeChimneys[c];
       for (let p = 0; p < puffsPerChimney; p++) {
         smokeOrigins[idx * 3] = ch.x;
         smokeOrigins[idx * 3 + 1] = ch.y;
         smokeOrigins[idx * 3 + 2] = ch.z;
-        const jitter = ((c * 31 + p * 17) % 100) / 100 * 0.025;
-        smokePhases[idx] = (p / puffsPerChimney + c * 0.17 + jitter) % 1.0;
+        const jitter = ((c * 31 + p * 17) % 100) / 100 * 0.04;
+        smokePhases[idx] = (p / puffsPerChimney + c * 0.23 + jitter) % 1.0;
         smokeSeeds[idx] = ((c * 13 + p * 23) % 97) / 97;
         idx++;
       }
@@ -4412,9 +4566,9 @@ export function buildStarryNightTown(
 
         vec4 mvPosition = modelViewMatrix * vec4(p, 1.0);
         gl_Position = projectionMatrix * mvPosition;
-        float randScale = 0.78 + 1.15 * fract(aSeed * 7.31);
-        float grow = mix(0.65, 2.85, pow(life, 0.65));
-        gl_PointSize = clamp((780.0 * grow * randScale) / max(-mvPosition.z, 1.0), 18.0, 128.0);
+        float randScale = 0.72 + 0.95 * fract(aSeed * 7.31);
+        float grow = mix(0.55, 2.25, pow(life, 0.65));
+        gl_PointSize = clamp((480.0 * grow * randScale) / max(-mvPosition.z, 1.0), 12.0, 72.0);
         #include <fog_vertex>
       }
     `,
@@ -4452,10 +4606,10 @@ export function buildStarryNightTown(
         float radialFalloff = pow(clamp(1.0 - d * 2.0, 0.0001, 1.0), 1.9);
         float wispBody = smoothstep(0.18, 0.85, fbm * 0.72 + radialFalloff * 0.58) * radialFalloff;
         float fade = smoothstep(0.0, 0.14, vLife) * (1.0 - smoothstep(0.55, 1.0, vLife));
-        vec3 warmBase = vec3(0.52, 0.40, 0.28);
-        vec3 coolWisp = vec3(0.28, 0.44, 0.72);
-        vec3 col = mix(warmBase, coolWisp, smoothstep(0.0, 0.30, vLife));
-        float alpha = wispBody * fade * (0.072 + 0.042 * vSeed);
+        vec3 warmBase = vec3(0.46, 0.36, 0.28);
+        vec3 coolWisp = vec3(0.22, 0.38, 0.68);
+        vec3 col = mix(warmBase, coolWisp, smoothstep(0.0, 0.28, vLife));
+        float alpha = wispBody * fade * (0.024 + 0.015 * vSeed);
         if (alpha < 0.003) discard;
         gl_FragColor = vec4(col, alpha);
         #include <fog_fragment>

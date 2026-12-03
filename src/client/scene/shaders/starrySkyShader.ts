@@ -167,12 +167,17 @@ export const starrySkyFragmentShader = /* glsl */ `
     skyColor = mix(skyColor, uHighlightColor * 0.62, goldMask * (0.50 + safeBass * 0.14));
 
     // Iconic Van Gogh Great Spiral Current arcing across the north hero sky toward the Crescent Moon
-    float northArc = smoothstep(0.15, -0.65, dir.z) * smoothstep(0.06, 0.24, dir.y) * smoothstep(0.82, 0.42, dir.y);
-    float spiralWaveY = 0.29 + 0.12 * sin(dir.x * 3.8 + 0.65) + 0.05 * cos(dir.x * 7.2 - t * 0.6);
-    float currentBand = exp(-pow((dir.y - spiralWaveY) * 6.8, 2.0)) * northArc;
+    float northArc = smoothstep(0.15, -0.65, dir.z) * smoothstep(0.05, 0.22, dir.y) * smoothstep(0.84, 0.40, dir.y);
+    float spiralWaveY = 0.26 + 0.12 * sin(dir.x * 3.8 + 0.65) + 0.05 * cos(dir.x * 7.2 - t * 0.6);
+    float currentBand = exp(-pow((dir.y - spiralWaveY) * 6.2, 2.0)) * northArc;
     float currentStroke = smoothstep(-0.22, 0.86, sin(ribbonPhase * 1.15 + dir.x * 8.0)) * (0.45 + 0.55 * dashEnvelope);
     vec3 currentTint = mix(vec3(0.24, 0.56, 0.82), vec3(0.86, 0.78, 0.46), smoothstep(0.45, 0.88, flow + currentStroke * 0.25));
-    skyColor = mix(skyColor, currentTint, currentBand * (0.34 + 0.44 * currentStroke));
+    skyColor = mix(skyColor, currentTint, currentBand * (0.36 + 0.46 * currentStroke));
+
+    // Secondary lower northern horizon luminous wind ribbon visible behind the Alpilles in mid-vista & spawn
+    float lowerNorthArc = smoothstep(0.25, -0.55, dir.z) * smoothstep(0.03, 0.14, dir.y) * smoothstep(0.32, 0.16, dir.y);
+    float lowerWave = smoothstep(-0.18, 0.82, sin(ribbonPhase * 0.95 - dir.x * 6.5)) * (0.42 + 0.58 * dashEnvelope);
+    skyColor = mix(skyColor, vec3(0.20, 0.48, 0.78), lowerNorthArc * (0.24 + 0.34 * lowerWave));
 
     // Thick impasto oil ridge sheen & dark Prussian groove contrast between brush strokes
     float grooveMask = smoothstep(0.30, -0.78, ribbonWave);

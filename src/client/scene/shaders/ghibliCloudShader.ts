@@ -43,9 +43,9 @@ export const ghibliCloudVertexShader = /* glsl */ `
 
     // Multi-frequency organic cauliflower cumulus puffs breaking up spherical symmetry
     float billowLobe =
-      sin(position.x * 0.10 + position.y * 0.09) * cos(position.z * 0.10 - position.x * 0.06) * 3.2 +
-      sin(position.y * 0.22 + position.z * 0.17 - position.x * 0.13) * 1.65 +
-      cos(position.x * 0.34 - position.y * 0.28 + position.z * 0.25) * 0.75;
+      sin(position.x * 0.09 + position.y * 0.08) * cos(position.z * 0.09 - position.x * 0.05) * 3.6 +
+      sin(position.y * 0.21 + position.z * 0.16 - position.x * 0.12) * 1.85 +
+      cos(position.x * 0.34 - position.y * 0.27 + position.z * 0.24) * 0.90;
 
     float undulation = (wave1 + wave2) * 0.5 * uUndulationAmplitude + billowLobe;
 
@@ -121,20 +121,29 @@ export const ghibliCloudFragmentShader = /* glsl */ `
 
     // Blend surface normals softly toward a unified cloud-dome upward vector so intersecting
     // billows merge seamlessly without round ball-intersection creases
-    vec3 N = normalize(mix(rawN, normalize(vec3(0.0, 0.7, 0.3)), 0.56));
+    vec3 baseN = normalize(mix(rawN, normalize(vec3(0.05, 0.85, 0.25)), 0.72));
 
-    // Multi-octave domain-warped 3D FBM for painterly Studio Ghibli cloud puffs & wispy ridges
-    vec3 samplePos = vWorldPosition * 0.025 + vec3(uTime * 0.008, 0.0, -uTime * 0.005);
-    float warp = cloudFbm(samplePos * 0.80);
-    float puffMacro = cloudFbm(samplePos + vec3(warp * 1.45, warp * 0.75, -warp * 0.95));
-    float puffMicro = cloudFbm(vWorldPosition * 0.082 - vec3(uTime * 0.014, 0.0, 0.0));
-    float puffDetail = (puffMacro - 0.48) * 0.62 + (puffMicro - 0.50) * 0.24;
+    // Multi-octave domain-warped 3D FBM + ridged cauliflower puffs for feathered volumetric Ghibli cumuli
+    vec3 samplePos = vWorldPosition * 0.024 + vec3(uTime * 0.008, 0.0, -uTime * 0.005);
+    float warp = cloudFbm(samplePos * 0.82);
+    vec3 warpedPos = samplePos + vec3(warp * 1.65, warp * 0.90, -warp * 1.15);
+    float puffMacro = cloudFbm(warpedPos);
+    float puffRidge = 1.0 - abs(cloudNoise(warpedPos * 2.15) * 2.0 - 1.0);
+    float puffMicro = cloudFbm(vWorldPosition * 0.092 - vec3(uTime * 0.014, 0.0, 0.0));
+    float puffDetail = (puffMacro - 0.48) * 0.56 + (puffRidge - 0.50) * 0.24 + (puffMicro - 0.50) * 0.24;
 
-    // Combine soft dome-normal sunlight with global altitude light so overlapping spheres merge completely
+    // Finite-difference volumetric FBM normal sculpting breaks up smooth dome shading
+    float eps = 0.038;
+    float dX = cloudFbm(warpedPos + vec3(eps, 0.0, 0.0)) - puffMacro;
+    float dY = cloudFbm(warpedPos + vec3(0.0, eps, 0.0)) - puffMacro;
+    float dZ = cloudFbm(warpedPos + vec3(0.0, 0.0, eps)) - puffMacro;
+    vec3 N = normalize(baseN + vec3(-dX, -dY, -dZ) * 2.4);
+
+    // Combine volumetric dome-normal sunlight with global altitude light so overlapping spheres merge completely
     float altitudeLight = clamp((vWorldPosition.y - 16.0) / 76.0, 0.0, 1.0);
     // Half-Lambertian diffuse wrap: smooth remap of dot(N, L)
     float NdotL = dot(N, L) * 0.5 + 0.5;
-    float cloudShade = mix(NdotL, 0.38 + altitudeLight * 0.62, 0.54) + puffDetail;
+    float cloudShade = mix(NdotL, 0.36 + altitudeLight * 0.64, 0.52) + puffDetail;
 
     // 3-tone stepped cel banding via smoothstep transitions
     float band1 = smoothstep(uShadowThreshold - uBandSoftness, uShadowThreshold + uBandSoftness, cloudShade);
@@ -144,26 +153,31 @@ export const ghibliCloudFragmentShader = /* glsl */ `
     color = mix(color, uTopColor, band2);
 
     // Rich cool azure atmospheric bounce inside deep cloud shadow bellies
-    color = mix(color, vec3(0.24, 0.46, 0.82), (1.0 - band1) * (1.0 - altitudeLight) * 0.52);
+    color = mix(color, vec3(0.28, 0.48, 0.80), (1.0 - band1) * (1.0 - altitudeLight) * 0.46);
 
     // Warm golden-cream subsurface scattering & luminous crest highlights where sunlight penetrates billow edges
     float NdotV = max(dot(N, V), 0.0);
-    float sunForward = pow(clamp(dot(L, -V) * 0.5 + 0.5, 0.0, 1.0), 2.8);
-    float subsurface = (1.0 - NdotV * 0.65) * sunForward * (0.35 + 0.65 * puffMacro);
-    color = mix(color, vec3(1.04, 0.95, 0.80), clamp(altitudeLight * band2 * 0.48 + subsurface * 0.40, 0.0, 0.72));
+    float rawEdge = max(dot(rawN, V), 0.0);
+    float sunForward = pow(clamp(dot(L, -V) * 0.5 + 0.5, 0.0, 1.0), 3.0);
+    float subsurface = (1.0 - NdotV * 0.60) * sunForward * (0.35 + 0.65 * puffMacro);
+    color = mix(color, vec3(1.06, 0.94, 0.76), clamp(altitudeLight * band2 * 0.48 + subsurface * 0.46, 0.0, 0.76));
 
     // Silver lining rim lighting along grazing viewing angles
     float rimFresnel = pow(1.0 - NdotV, uRimPower);
     float sunFacing = clamp(dot(L, -V) * 0.5 + 0.5, 0.28, 1.0);
-    float rimWeight = rimFresnel * sunFacing * uRimIntensity * 0.68;
+    float rimWeight = rimFresnel * sunFacing * uRimIntensity * 0.72;
 
     color = mix(color, uRimColor, rimWeight);
 
-    // Gentle atmospheric base softening near the lower horizon edge
-    float baseHaze = smoothstep(28.0, 12.0, vWorldPosition.y);
-    color = mix(color, vec3(0.84, 0.93, 0.99), baseHaze * 0.42);
+    // Gentle atmospheric base softening near the lower horizon edge + feathered wisp silhouette alpha
+    float baseHaze = smoothstep(28.0, 10.0, vWorldPosition.y);
+    color = mix(color, vec3(0.84, 0.93, 0.99), baseHaze * 0.44);
 
-    gl_FragColor = vec4(color, 1.0);
+    float wispMask = smoothstep(0.14, 0.58, puffMacro * 0.65 + puffMicro * 0.35 + rawEdge * 0.48);
+    float edgeFeather = smoothstep(0.02, 0.38, rawEdge);
+    float cloudAlpha = clamp(mix(wispMask, 1.0, smoothstep(0.35, 0.78, rawEdge)) * edgeFeather, 0.0, 1.0);
+
+    gl_FragColor = vec4(color, cloudAlpha);
 
     #include <fog_fragment>
   }
@@ -248,6 +262,7 @@ export function createGhibliCloudMaterial(customUniforms?: Partial<{
     vertexShader: ghibliCloudVertexShader,
     fragmentShader: ghibliCloudFragmentShader,
     fog: true,
+    transparent: true,
     side: THREE.FrontSide
   });
 }

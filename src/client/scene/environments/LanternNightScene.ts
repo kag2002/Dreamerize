@@ -1072,6 +1072,10 @@ export class LanternNightScene implements ISpace {
     // 3b. Upgrade any legacy placeholder flat-glow / dark materials across outer wave layers
     this.upgradeLegacyMaterials();
 
+    // 3c. Wave 6 Upgrade: 360° Shoreline Connectivity, Bay Enrichments, Moored Boats & Draw-Call Batching
+    this.buildShorelineConnectivityAndBays();
+    this.batchStaticGroupsForDrawCallHygiene();
+
     // 4. HDR Cinematic Post-Processing (photographic nocturnal lantern bloom without blowing out details)
     if (renderer && typeof renderer.getSize === 'function') {
       this.pipeline = new CinematicPipeline(renderer, this.scene, camera, {
@@ -1117,6 +1121,7 @@ export class LanternNightScene implements ISpace {
       emissiveIntensity: 0.36,
       envMapIntensity: 0.42
     });
+    wetPierWood.customProgramCacheKey = () => 'lantern_wet_pier_v2';
     wetPierWood.onBeforeCompile = (shader) => {
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vPierWorldPos;')
@@ -1126,25 +1131,62 @@ export class LanternNightScene implements ISpace {
         .replace(
           '#include <color_fragment>',
           `#include <color_fragment>
-          // Bevelled plank seam AO + subtle per-plank tone variation + deck prop contact AO
+          // Bevelled plank seam AO + wood-grain plank variation + deck prop & pillar contact AO
           float plankPhase = fract((vPierWorldPos.z - 14.57) / 0.46);
-          float seamAO = smoothstep(0.0, 0.09, plankPhase) * smoothstep(1.0, 0.91, plankPhase);
-          float edgeAO = smoothstep(4.2, 3.3, abs(vPierWorldPos.x));
-          float censerAO = 1.0 - 0.52 * exp(-dot(vPierWorldPos.xz - vec2(0.0, 28.4), vPierWorldPos.xz - vec2(0.0, 28.4)) * 2.2);
-          float tableAO = 1.0 - 0.44 * exp(-dot((vPierWorldPos.xz - vec2(-2.2, 25.8)) * vec2(0.95, 1.5), (vPierWorldPos.xz - vec2(-2.2, 25.8)) * vec2(0.95, 1.5)) * 1.8);
-          float boardAO = 1.0 - 0.38 * exp(-dot(vPierWorldPos.xz - vec2(2.35, 25.4), vPierWorldPos.xz - vec2(2.35, 25.4)) * 2.1);
-          float bowlL = 1.0 - 0.42 * exp(-dot(vPierWorldPos.xz - vec2(-2.25, 16.2), vPierWorldPos.xz - vec2(-2.25, 16.2)) * 2.4);
-          float bowlR = 1.0 - 0.42 * exp(-dot(vPierWorldPos.xz - vec2(2.25, 16.2), vPierWorldPos.xz - vec2(2.25, 16.2)) * 2.4);
-          float bowlM = 1.0 - 0.42 * exp(-dot(vPierWorldPos.xz - vec2(1.45, 15.65), vPierWorldPos.xz - vec2(1.45, 15.65)) * 2.4);
-          diffuseColor.rgb *= (0.62 + 0.38 * seamAO) * (0.78 + 0.22 * edgeAO) * censerAO * tableAO * boardAO * bowlL * bowlR * bowlM;`
+          float plankIdx = floor((vPierWorldPos.z - 14.57) / 0.46);
+          float plankTone = 0.90 + 0.14 * sin(plankIdx * 2.37 + vPierWorldPos.x * 0.28);
+          float seamAO = smoothstep(0.0, 0.11, plankPhase) * smoothstep(1.0, 0.89, plankPhase);
+          float edgeAO = smoothstep(4.25, 3.15, abs(vPierWorldPos.x));
+          float waterStepDamp = 1.0 - 0.24 * exp(-max(0.0, vPierWorldPos.z - 14.3) * 0.72);
+          float censerAO = 1.0 - 0.56 * exp(-dot(vPierWorldPos.xz - vec2(0.0, 28.4), vPierWorldPos.xz - vec2(0.0, 28.4)) * 2.2);
+          float tableAO = 1.0 - 0.46 * exp(-dot((vPierWorldPos.xz - vec2(-2.2, 25.8)) * vec2(0.95, 1.5), (vPierWorldPos.xz - vec2(-2.2, 25.8)) * vec2(0.95, 1.5)) * 1.8);
+          float boardAO = 1.0 - 0.42 * exp(-dot(vPierWorldPos.xz - vec2(2.35, 25.4), vPierWorldPos.xz - vec2(2.35, 25.4)) * 2.1);
+          float bowlL = 1.0 - 0.50 * exp(-dot(vPierWorldPos.xz - vec2(-2.25, 16.2), vPierWorldPos.xz - vec2(-2.25, 16.2)) * 2.6);
+          float bowlR = 1.0 - 0.50 * exp(-dot(vPierWorldPos.xz - vec2(2.35, 16.1), vPierWorldPos.xz - vec2(2.35, 16.1)) * 2.6);
+          float bowlM = 1.0 - 0.50 * exp(-dot(vPierWorldPos.xz - vec2(1.10, 17.65), vPierWorldPos.xz - vec2(1.10, 17.65)) * 2.6);
+          float gwColL = 1.0 - 0.52 * exp(-dot(vPierWorldPos.xz - vec2(-4.05, 15.2), vPierWorldPos.xz - vec2(-4.05, 15.2)) * 2.4);
+          float gwColR = 1.0 - 0.52 * exp(-dot(vPierWorldPos.xz - vec2(4.05, 15.2), vPierWorldPos.xz - vec2(4.05, 15.2)) * 2.4);
+          float shColL = 1.0 - 0.48 * exp(-dot(vPierWorldPos.xz - vec2(-3.65, 27.6), vPierWorldPos.xz - vec2(-3.65, 27.6)) * 2.5);
+          float shColR = 1.0 - 0.48 * exp(-dot(vPierWorldPos.xz - vec2(3.65, 27.6), vPierWorldPos.xz - vec2(3.65, 27.6)) * 2.5);
+          float flLant =
+            (1.0 - 0.46 * exp(-dot(vPierWorldPos.xz - vec2(-3.35, 16.5), vPierWorldPos.xz - vec2(-3.35, 16.5)) * 4.5)) *
+            (1.0 - 0.46 * exp(-dot(vPierWorldPos.xz - vec2(3.35, 16.5), vPierWorldPos.xz - vec2(3.35, 16.5)) * 4.5)) *
+            (1.0 - 0.46 * exp(-dot(vPierWorldPos.xz - vec2(-3.35, 19.6), vPierWorldPos.xz - vec2(-3.35, 19.6)) * 4.5)) *
+            (1.0 - 0.46 * exp(-dot(vPierWorldPos.xz - vec2(3.35, 19.6), vPierWorldPos.xz - vec2(3.35, 19.6)) * 4.5));
+          diffuseColor.rgb *= plankTone * (0.58 + 0.42 * seamAO) * (0.76 + 0.24 * edgeAO) * waterStepDamp *
+            censerAO * tableAO * boardAO * bowlL * bowlR * bowlM * gwColL * gwColR * shColL * shColR * flLant;`
         )
         .replace(
           '#include <roughnessmap_fragment>',
           `#include <roughnessmap_fragment>
           // Wet-wood dampness patch roughness variation (eliminates flat mirror smear)
           float wetPatch = 0.5 + 0.5 * sin(vPierWorldPos.x * 1.15 + vPierWorldPos.z * 0.72) * cos(vPierWorldPos.x * 0.65 - vPierWorldPos.z * 1.35);
-          roughnessFactor = clamp(roughnessFactor * mix(0.68, 1.18, wetPatch), 0.46, 0.94);`
+          float frontWet = exp(-max(0.0, vPierWorldPos.z - 14.3) * 0.35);
+          roughnessFactor = clamp(roughnessFactor * mix(0.62, 1.16, wetPatch) * (1.0 - frontWet * 0.22), 0.40, 0.94);`
         );
+    };
+
+    const applyWetShoreline = (mat: THREE.MeshStandardMaterial, cacheKey: string): void => {
+      mat.customProgramCacheKey = () => cacheKey;
+      mat.onBeforeCompile = (shader) => {
+        shader.vertexShader = shader.vertexShader
+          .replace('#include <common>', '#include <common>\nvarying vec3 vShoreWorldPos;')
+          .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvShoreWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+        shader.fragmentShader = shader.fragmentShader
+          .replace('#include <common>', '#include <common>\nvarying vec3 vShoreWorldPos;')
+          .replace(
+            '#include <color_fragment>',
+            `#include <color_fragment>
+            float dampBand = smoothstep(0.54, -0.04, vShoreWorldPos.y) * smoothstep(-0.85, -0.02, vShoreWorldPos.y);
+            diffuseColor.rgb *= (1.0 - dampBand * 0.44);`
+          )
+          .replace(
+            '#include <roughnessmap_fragment>',
+            `#include <roughnessmap_fragment>
+            float dampBandR = smoothstep(0.50, 0.0, vShoreWorldPos.y);
+            roughnessFactor = clamp(mix(roughnessFactor, 0.34, dampBandR * 0.65), 0.30, 0.96);`
+          );
+      };
     };
 
     const carvedTimber = new THREE.MeshStandardMaterial({
@@ -1152,47 +1194,67 @@ export class LanternNightScene implements ISpace {
       map: timberPbr.map,
       normalMap: timberPbr.normalMap,
       roughnessMap: timberPbr.roughnessMap,
-      roughness: 0.56,
-      metalness: 0.08,
+      roughness: 0.58,
+      metalness: 0.06,
       emissive: '#1e0c03',
-      emissiveIntensity: 0.38,
-      envMapIntensity: 0.95
+      emissiveIntensity: 0.36,
+      envMapIntensity: 0.85
     });
+    applyWetShoreline(carvedTimber, 'lantern_wet_shore_timber_v1');
 
     const soffitTimber = new THREE.MeshStandardMaterial({
       color: '#5a351e',
       map: timberPbr.map,
-      roughness: 0.80,
-      metalness: 0.04,
+      roughness: 0.82,
+      metalness: 0.03,
       emissive: '#381806',
-      emissiveIntensity: 0.46,
-      envMapIntensity: 0.35,
+      emissiveIntensity: 0.44,
+      envMapIntensity: 0.32,
       side: THREE.DoubleSide
     });
 
+    const applyRoofSpecularAA = (mat: THREE.MeshStandardMaterial, cacheKey: string): void => {
+      mat.customProgramCacheKey = () => cacheKey;
+      mat.onBeforeCompile = (shader) => {
+        shader.fragmentShader = shader.fragmentShader.replace(
+          '#include <lights_physical_fragment>',
+          `// Toksvig / derivative specular anti-aliasing + roughness clamping along distant roof eaves
+          vec3 dNdx = dFdx(normal);
+          vec3 dNdy = dFdy(normal);
+          float aaVar = max(dot(dNdx, dNdx), dot(dNdy, dNdy));
+          float aaRough = min(2.6 * aaVar, 0.45);
+          roughnessFactor = clamp(sqrt(roughnessFactor * roughnessFactor + aaRough), 0.60, 0.98);
+          #include <lights_physical_fragment>`
+        );
+      };
+    };
+
     const pagodaRoof = new THREE.MeshStandardMaterial({
-      color: '#2b364a',
+      color: '#253042',
       map: roofPbr.map,
       normalMap: roofPbr.normalMap,
+      normalScale: new THREE.Vector2(0.36, 0.36),
       roughnessMap: roofPbr.roughnessMap,
-      roughness: 0.56,
-      metalness: 0.08,
-      emissive: '#070f1e',
-      emissiveIntensity: 0.22,
-      envMapIntensity: 0.65,
+      roughness: 0.78,
+      metalness: 0.02,
+      emissive: '#060c18',
+      emissiveIntensity: 0.16,
+      envMapIntensity: 0.24,
       side: THREE.DoubleSide
     });
+    applyRoofSpecularAA(pagodaRoof, 'lantern_roof_aa_ds_v1');
 
     const pagodaRoofOuter = pagodaRoof.clone();
     pagodaRoofOuter.side = THREE.FrontSide;
+    applyRoofSpecularAA(pagodaRoofOuter, 'lantern_roof_aa_fs_v1');
 
     const darkRidgeTile = new THREE.MeshStandardMaterial({
       color: '#1b2230',
-      roughness: 0.78,
-      metalness: 0.12,
+      roughness: 0.88,
+      metalness: 0.04,
       emissive: '#080e1a',
-      emissiveIntensity: 0.20,
-      envMapIntensity: 0.35
+      emissiveIntensity: 0.16,
+      envMapIntensity: 0.18
     });
 
     const stoneMasonry = new THREE.MeshStandardMaterial({
@@ -1200,12 +1262,13 @@ export class LanternNightScene implements ISpace {
       map: stonePbr.map,
       normalMap: stonePbr.normalMap,
       roughnessMap: stonePbr.roughnessMap,
-      roughness: 0.74,
-      metalness: 0.06,
+      roughness: 0.76,
+      metalness: 0.05,
       emissive: '#0c1220',
-      emissiveIntensity: 0.34,
-      envMapIntensity: 0.85
+      emissiveIntensity: 0.32,
+      envMapIntensity: 0.75
     });
+    applyWetShoreline(stoneMasonry, 'lantern_wet_shore_stone_v1');
 
     const mossyRock = new THREE.MeshStandardMaterial({
       color: '#465448',
@@ -1215,9 +1278,10 @@ export class LanternNightScene implements ISpace {
       roughness: 0.84,
       metalness: 0.04,
       emissive: '#09120e',
-      emissiveIntensity: 0.28,
-      envMapIntensity: 0.75
+      emissiveIntensity: 0.26,
+      envMapIntensity: 0.65
     });
+    applyWetShoreline(mossyRock, 'lantern_wet_shore_rock_v1');
 
     const burnishedBrass = new THREE.MeshStandardMaterial({
       color: '#d99c3c',
@@ -1248,7 +1312,7 @@ export class LanternNightScene implements ISpace {
     const silkCrimson = createSilkLanternGlowMaterial({ hue: 'crimson', ribCount: 10 });
     const silkIvory = createSilkLanternGlowMaterial({ hue: 'ivory', ribCount: 9 });
     const silkGold = createSilkLanternGlowMaterial({ hue: 'gold', ribCount: 8 });
-    const halo = createSoftLanternHaloMaterial({ color: '#ff8a2b', intensity: 0.34 });
+    const halo = createSoftLanternHaloMaterial({ color: '#ff8a2b', intensity: 0.22 });
     const recessedWindow = createRecessedLatticeWindowMaterial({ warmth: 1.0 });
     const sanctuaryWindow = createRecessedLatticeWindowMaterial({ warmth: 1.95 });
     const waterReflColumn = createWaterColumnReflectionMaterial({ color: '#ff8822', opacity: 0.38 });
@@ -2627,55 +2691,134 @@ export class LanternNightScene implements ISpace {
     bankMesh.name = 'FestivalHorizonRiverbank';
     shoreGroup.add(bankMesh);
 
-    // 3. 360-degree distant sculpted multi-tier pine/cypress treeline silhouettes (replaces lollipop blobs)
-    const treeCount = 210;
-    const tierParts: THREE.BufferGeometry[] = [];
-    const tierSpecs: Array<[number, number, number]> = [
-      [2.6, 3.8, 1.9],
-      [2.0, 3.4, 3.8],
-      [1.3, 2.8, 5.4]
+    // 3. 360-degree multi-scale organic mountain cloud pines, drooping shoreline willows & ridge cypresses
+    // 3a. Gnarled asymmetric Mountain Cloud Pines (FestivalHorizonTreeline)
+    const pineParts: THREE.BufferGeometry[] = [];
+    const pineCanopySpecs: Array<[number, number, number, number, number]> = [
+      // [radius, height, cx, cy, cz] - asymmetric layered boughs instead of uniform triangles
+      [2.35, 1.35, -0.55, 3.6, 0.35],
+      [1.95, 1.25, 0.75, 4.7, -0.30],
+      [1.55, 1.15, -0.15, 5.8, 0.25],
+      [2.10, 1.20, 0.25, 2.7, -0.55]
     ];
-    for (let ti = 0; ti < tierSpecs.length; ti++) {
-      const [rad, h, cy] = tierSpecs[ti];
-      const cone = new THREE.ConeGeometry(rad, h, 7, 2);
-      const cPos = cone.attributes.position as THREE.BufferAttribute;
-      for (let vi = 0; vi < cPos.count; vi++) {
-        const vx = cPos.getX(vi);
-        const vy = cPos.getY(vi);
-        const vz = cPos.getZ(vi);
+    for (let pi = 0; pi < pineCanopySpecs.length; pi++) {
+      const [rad, h, cx, cy, cz] = pineCanopySpecs[pi];
+      const bough = new THREE.IcosahedronGeometry(rad, 1);
+      const bPos = bough.attributes.position as THREE.BufferAttribute;
+      for (let vi = 0; vi < bPos.count; vi++) {
+        const vx = bPos.getX(vi);
+        const vy = bPos.getY(vi);
+        const vz = bPos.getZ(vi);
         const ang = Math.atan2(vz, vx);
-        const jit = 1.0 + Math.sin(ang * 3.0 + ti * 1.7) * 0.18 + Math.cos(ang * 5.0 - ti) * 0.12;
-        cPos.setXYZ(vi, vx * jit, vy + cy, vz * jit);
+        const wave = 1.0 + Math.sin(ang * 3.0 + pi * 1.9) * 0.22 + Math.cos(ang * 5.0 - pi) * 0.14;
+        bPos.setXYZ(vi, vx * wave + cx, vy * (h / rad) * 0.58 + cy, vz * wave + cz);
       }
-      cone.computeVertexNormals();
-      tierParts.push(cone);
+      bough.computeVertexNormals();
+      pineParts.push(bough);
     }
-    const trunkPart = new THREE.CylinderGeometry(0.28, 0.45, 2.2, 6);
-    trunkPart.translate(0, 1.0, 0);
-    tierParts.push(trunkPart);
-    const treeGeo = mergeNormalized(tierParts);
-    for (const tp of tierParts) tp.dispose();
+    const pineTrunk = new THREE.CylinderGeometry(0.22, 0.42, 3.8, 6);
+    pineTrunk.rotateZ(0.08);
+    pineTrunk.translate(0, 1.8, 0);
+    pineParts.push(pineTrunk);
+    const treeGeo = mergeNormalized(pineParts);
+    for (const tp of pineParts) tp.dispose();
 
+    const treeCount = 135;
     const treeInst = new THREE.InstancedMesh(treeGeo, mats.foliageNight, treeCount);
     treeInst.name = 'FestivalHorizonTreeline';
     const treeDummy = new THREE.Object3D();
     for (let i = 0; i < treeCount; i++) {
-      const theta = (i / treeCount) * Math.PI * 2 + (rng() - 0.5) * 0.04;
-      const rad = 100 + rng() * 26;
-      const tx = Math.cos(theta) * rad;
-      const tz = Math.sin(theta) * rad;
+      const clumpAngle = Math.floor(i / 3) * ((Math.PI * 2) / 45) + (rng() - 0.5) * 0.08;
+      const rad = 99 + rng() * 28;
+      const tx = Math.cos(clumpAngle) * rad + (rng() - 0.5) * 3.5;
+      const tz = Math.sin(clumpAngle) * rad + (rng() - 0.5) * 3.5;
       const nearNorthAxis = Math.abs(tx) < 18 && tz < -85;
-      const scaleY = nearNorthAxis ? 0.45 : 0.78 + rng() * 0.92;
-      const scaleXZ = 0.85 + rng() * 0.72;
-      treeDummy.position.set(tx, -0.15 + rng() * 0.55, tz);
-      treeDummy.scale.set(scaleXZ, scaleY, scaleXZ * (0.85 + rng() * 0.30));
-      treeDummy.rotation.set((rng() - 0.5) * 0.10, rng() * Math.PI * 2, (rng() - 0.5) * 0.10);
+      const scaleY = nearNorthAxis ? 0.45 : 0.65 + rng() * 1.15;
+      const scaleXZ = 0.78 + rng() * 0.95;
+      treeDummy.position.set(tx, -0.15 + rng() * 0.65, tz);
+      treeDummy.scale.set(scaleXZ, scaleY, scaleXZ * (0.80 + rng() * 0.40));
+      treeDummy.rotation.set((rng() - 0.5) * 0.14, rng() * Math.PI * 2, (rng() - 0.5) * 0.14);
       treeDummy.updateMatrix();
       treeInst.setMatrixAt(i, treeDummy.matrix);
     }
     treeInst.instanceMatrix.needsUpdate = true;
     treeInst.computeBoundingSphere();
     shoreGroup.add(treeInst);
+
+    // 3b. Lakeside Weeping Willow Silhouettes along low coves & promontories
+    const willowParts: THREE.BufferGeometry[] = [];
+    const wTrunk = new THREE.CylinderGeometry(0.18, 0.34, 3.2, 6);
+    wTrunk.rotateZ(0.16);
+    wTrunk.translate(0, 1.5, 0);
+    willowParts.push(wTrunk);
+    const wCrown = new THREE.DodecahedronGeometry(2.15, 1);
+    wCrown.scale(1.18, 0.68, 1.12);
+    wCrown.translate(0.32, 3.65, 0);
+    willowParts.push(wCrown);
+    for (let fi = 0; fi < 7; fi++) {
+      const fang = (fi / 7) * Math.PI * 2;
+      const frond = new THREE.CylinderGeometry(0.16, 0.05, 3.2, 4);
+      frond.translate(0.32 + Math.cos(fang) * 1.55, 2.15, Math.sin(fang) * 1.55);
+      willowParts.push(frond);
+    }
+    const willowGeo = mergeNormalized(willowParts);
+    for (const wp of willowParts) wp.dispose();
+
+    const willowCount = 60;
+    const willowInst = new THREE.InstancedMesh(willowGeo, mats.foliageNight, willowCount);
+    willowInst.name = 'FestivalShoreWillows';
+    for (let i = 0; i < willowCount; i++) {
+      const theta = (i / willowCount) * Math.PI * 2 + (rng() - 0.5) * 0.12;
+      const rad = 94 + rng() * 14;
+      const wx = Math.cos(theta) * rad;
+      const wz = Math.sin(theta) * rad;
+      const nearNorth = Math.abs(wx) < 18 && wz < -84;
+      const sc = nearNorth ? 0.5 : 0.78 + rng() * 0.65;
+      treeDummy.position.set(wx, -0.15 + rng() * 0.35, wz);
+      treeDummy.scale.set(sc * (0.9 + rng() * 0.25), sc, sc * (0.9 + rng() * 0.25));
+      treeDummy.rotation.set(0, rng() * Math.PI * 2, (rng() - 0.5) * 0.12);
+      treeDummy.updateMatrix();
+      willowInst.setMatrixAt(i, treeDummy.matrix);
+    }
+    willowInst.instanceMatrix.needsUpdate = true;
+    willowInst.computeBoundingSphere();
+    shoreGroup.add(willowInst);
+
+    // 3c. Asymmetric Ridge Cypress / Crag Pines on upper rocky foothills
+    const cyParts: THREE.BufferGeometry[] = [];
+    const cyBoughs: Array<[number, number, number, number]> = [
+      [1.35, 3.2, -0.22, 2.2],
+      [1.10, 3.0, 0.25, 4.1],
+      [0.75, 2.6, -0.12, 5.8]
+    ];
+    for (let ci = 0; ci < cyBoughs.length; ci++) {
+      const [r, h, ox, cy] = cyBoughs[ci];
+      const cg = new THREE.ConeGeometry(r, h, 6, 1);
+      cg.translate(ox, cy, (ci % 2 === 0 ? 1 : -1) * 0.14);
+      cyParts.push(cg);
+    }
+    const cyGeo = mergeNormalized(cyParts);
+    for (const cp of cyParts) cp.dispose();
+
+    const cyCount = 65;
+    const cyInst = new THREE.InstancedMesh(cyGeo, mats.foliageNight, cyCount);
+    cyInst.name = 'FestivalRidgeCypress';
+    for (let i = 0; i < cyCount; i++) {
+      const theta = (i / cyCount) * Math.PI * 2 + (rng() - 0.5) * 0.1;
+      const rad = 110 + rng() * 26;
+      const cx = Math.cos(theta) * rad;
+      const cz = Math.sin(theta) * rad;
+      const nearNorth = Math.abs(cx) < 20 && cz < -90;
+      const sy = nearNorth ? 0.45 : 0.8 + rng() * 0.95;
+      treeDummy.position.set(cx, 0.55 + rng() * 1.9, cz);
+      treeDummy.scale.set(0.85 + rng() * 0.45, sy, 0.85 + rng() * 0.45);
+      treeDummy.rotation.set((rng() - 0.5) * 0.10, rng() * Math.PI * 2, (rng() - 0.5) * 0.10);
+      treeDummy.updateMatrix();
+      cyInst.setMatrixAt(i, treeDummy.matrix);
+    }
+    cyInst.instanceMatrix.needsUpdate = true;
+    cyInst.computeBoundingSphere();
+    shoreGroup.add(cyInst);
 
     // 4. Far-off warm-lit riverside shophouses & small shoreline pagodas across NE/NW/E/W/S banks
     const riversideGroup = new THREE.Group();
@@ -3733,11 +3876,11 @@ export class LanternNightScene implements ISpace {
     this.addMossyRockFoundation(pierGroup, -4.4, 14.4, 0.8, 4, 101);
     this.addMossyRockFoundation(pierGroup, 4.4, 14.4, 0.8, 4, 202);
 
-    // 7. Woven Bamboo Lotus-Release Baskets overflowing with glowing hoa đăng cleanly on the pier deck
+    // 7. Woven Bamboo Lotus-Release Baskets cleanly spaced on the pier deck (zero overlap!)
     const basketSpots: Array<[number, number, number]> = [
-      [1.45, 0.52, 15.65],
       [-2.25, 0.52, 16.2],
-      [2.25, 0.52, 16.2]
+      [2.35, 0.52, 16.1],
+      [1.10, 0.52, 17.65]
     ];
     const spareLotusGeo = createHoaDangGeometry();
     for (const [bx, by, bz] of basketSpots) {
@@ -16815,6 +16958,559 @@ export class LanternNightScene implements ISpace {
     this.scene.add(makeUpperCelestialArch86(true));
     this.scene.add(makeUpperCelestialArch86(false));
     baseGeo.dispose();
+  }
+
+  /**
+   * Wave 6 Upgrade: Connects isolated NW/NE/SW/SE Torii pads, mid-right archway/bridge,
+   * and outer bays with grounded timber boardwalks, stepping stones, coastal rocky promontories,
+   * reed/lotus islets, moored fisherman skiffs with bow lanterns, and bay hoa đăng drifts.
+   */
+  private buildShorelineConnectivityAndBays(): void {
+    const mats = this.sharedMats!;
+    const rng = mulberry32(6062026);
+
+    const timberGeos: THREE.BufferGeometry[] = [];
+    const deckGeos: THREE.BufferGeometry[] = [];
+    const stoneGeos: THREE.BufferGeometry[] = [];
+    const rockGeos: THREE.BufferGeometry[] = [];
+    const brassGeos: THREE.BufferGeometry[] = [];
+    const reedGeos: THREE.BufferGeometry[] = [];
+    const padGeos: THREE.BufferGeometry[] = [];
+    const lanternAnchors: Array<{ x: number; y: number; z: number; scale: number; tint: number }> = [];
+
+    const pushTransformed = (
+      target: THREE.BufferGeometry[],
+      src: THREE.BufferGeometry,
+      px: number,
+      py: number,
+      pz: number,
+      ry = 0,
+      rx = 0,
+      rz = 0,
+      sx = 1,
+      sy = 1,
+      sz = 1
+    ): void => {
+      const g = src.clone();
+      const m = new THREE.Matrix4();
+      const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz));
+      m.compose(new THREE.Vector3(px, py, pz), q, new THREE.Vector3(sx, sy, sz));
+      g.applyMatrix4(m);
+      target.push(g);
+    };
+
+    // 1. Grounded Timber Boardwalks & Curved Stepping-Stone Causeways
+    const plankUnit = new THREE.BoxGeometry(1.75, 0.12, 0.56);
+    const stringerUnit = new THREE.BoxGeometry(0.18, 0.20, 1.0);
+    const pilingUnit = new THREE.CylinderGeometry(0.09, 0.12, 1.9, 6);
+    const collarUnit = new THREE.CylinderGeometry(0.20, 0.26, 0.36, 7);
+    const postUnit = new THREE.CylinderGeometry(0.06, 0.075, 1.05, 6);
+    const railUnit = new THREE.BoxGeometry(0.07, 0.06, 1.0);
+    const stepStoneUnit = new THREE.CylinderGeometry(0.66, 0.78, 0.24, 7);
+    const lanternPedUnit = new THREE.CylinderGeometry(0.14, 0.20, 0.85, 6);
+    const lanternCapUnit = new THREE.ConeGeometry(0.28, 0.20, 6);
+
+    const addBoardwalkSpan = (
+      x0: number,
+      z0: number,
+      x1: number,
+      z1: number,
+      archHeight = 0.0,
+      curveBulge = 0.0,
+      withLanterns = true
+    ): void => {
+      const dx = x1 - x0;
+      const dz = z1 - z0;
+      const len = Math.hypot(dx, dz);
+      if (len < 1.0) return;
+      const dirX = dx / len;
+      const dirZ = dz / len;
+      const perpX = -dirZ;
+      const perpZ = dirX;
+      const yaw = Math.atan2(dx, dz);
+
+      const plankStep = 0.68;
+      const steps = Math.max(4, Math.round(len / plankStep));
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const arcOff = Math.sin(t * Math.PI) * curveBulge;
+        const px = x0 + dx * t + perpX * arcOff;
+        const pz = z0 + dz * t + perpZ * arcOff;
+        const py = 0.42 + Math.sin(t * Math.PI) * archHeight;
+
+        const nextT = Math.min(1, t + 1 / steps);
+        const prevT = Math.max(0, t - 1 / steps);
+        const tangentBulge = Math.cos(t * Math.PI) * Math.PI * curveBulge / len;
+        const localYaw = yaw + Math.atan(tangentBulge);
+        const dySlope = (Math.sin(nextT * Math.PI) - Math.sin(prevT * Math.PI)) * archHeight;
+        const pitch = -Math.atan2(dySlope, (nextT - prevT) * len);
+
+        pushTransformed(deckGeos, plankUnit, px, py, pz, localYaw, pitch, 0);
+
+        if (i % 4 === 0 || i === steps) {
+          for (const side of [-0.78, 0.78]) {
+            const ox = px + Math.cos(localYaw) * side;
+            const oz = pz - Math.sin(localYaw) * side;
+            pushTransformed(timberGeos, pilingUnit, ox, py - 0.95, oz, localYaw);
+            pushTransformed(stoneGeos, collarUnit, ox, 0.04, oz, localYaw);
+            pushTransformed(timberGeos, postUnit, ox, py + 0.50, oz, localYaw);
+          }
+          if (withLanterns && i > 0 && i < steps && i % 8 === 0) {
+            const side = (i / 8) % 2 === 0 ? -0.82 : 0.82;
+            const lx = px + Math.cos(localYaw) * side;
+            const lz = pz - Math.sin(localYaw) * side;
+            lanternAnchors.push({ x: lx, y: py + 1.18, z: lz, scale: 0.42, tint: (i / 8) % 2 });
+          }
+        }
+      }
+
+      // Continuous side stringers & top handrails
+      const segLen = Math.hypot(dx, dz) / 6;
+      for (let s = 0; s < 6; s++) {
+        const tA = s / 6;
+        const tB = (s + 1) / 6;
+        const tM = (tA + tB) * 0.5;
+        const pAx = x0 + dx * tA + perpX * Math.sin(tA * Math.PI) * curveBulge;
+        const pAz = z0 + dz * tA + perpZ * Math.sin(tA * Math.PI) * curveBulge;
+        const pBx = x0 + dx * tB + perpX * Math.sin(tB * Math.PI) * curveBulge;
+        const pBz = z0 + dz * tB + perpZ * Math.sin(tB * Math.PI) * curveBulge;
+        const yA = 0.42 + Math.sin(tA * Math.PI) * archHeight;
+        const yB = 0.42 + Math.sin(tB * Math.PI) * archHeight;
+        const mx = (pAx + pBx) * 0.5;
+        const mz = (pAz + pBz) * 0.5;
+        const my = (yA + yB) * 0.5;
+        const sYaw = Math.atan2(pBx - pAx, pBz - pAz);
+        const sPitch = -Math.atan2(yB - yA, Math.hypot(pBx - pAx, pBz - pAz));
+        const actualLen = Math.hypot(pBx - pAx, yB - yA, pBz - pAz);
+
+        for (const side of [-0.78, 0.78]) {
+          const ox = mx + Math.cos(sYaw) * side;
+          const oz = mz - Math.sin(sYaw) * side;
+          pushTransformed(timberGeos, stringerUnit, ox, my - 0.14, oz, sYaw, sPitch, 0, 1, 1, actualLen);
+          pushTransformed(timberGeos, railUnit, ox, my + 0.92, oz, sYaw, sPitch, 0, 1, 1, actualLen);
+        }
+        void segLen;
+      }
+    };
+
+    const addSteppingCauseway = (
+      x0: number,
+      z0: number,
+      x1: number,
+      z1: number,
+      curveBulge = 0.0
+    ): void => {
+      const dx = x1 - x0;
+      const dz = z1 - z0;
+      const len = Math.hypot(dx, dz);
+      const perpX = -dz / len;
+      const perpZ = dx / len;
+      const count = Math.max(5, Math.round(len / 1.75));
+      for (let i = 1; i < count; i++) {
+        const t = i / count;
+        const arc = Math.sin(t * Math.PI) * curveBulge;
+        const sx = x0 + dx * t + perpX * arc;
+        const sz = z0 + dz * t + perpZ * arc;
+        pushTransformed(
+          stoneGeos,
+          stepStoneUnit,
+          sx,
+          -0.01,
+          sz,
+          i * 0.65,
+          0,
+          0,
+          0.95 + (i % 3) * 0.12,
+          1,
+          0.88 + ((i + 1) % 2) * 0.16
+        );
+        if (i % 3 === 1) {
+          const side = i % 6 === 1 ? -1.2 : 1.2;
+          const lx = sx + perpX * side;
+          const lz = sz + perpZ * side;
+          pushTransformed(stoneGeos, lanternPedUnit, lx, 0.22, lz);
+          pushTransformed(brassGeos, lanternCapUnit, lx, 0.98, lz);
+          lanternAnchors.push({ x: lx, y: 0.76, z: lz, scale: 0.34, tint: i % 2 });
+        }
+      }
+    };
+
+    // Connect NW Torii (-56,-52) <-> Willow Islet (-48,-34) <-> Quiet Lotus Shrine (-46,-12) <-> Pavilion (-36,-18)
+    addBoardwalkSpan(-38.5, -19.5, -45.5, -13.5, 0.35, 1.4);
+    addBoardwalkSpan(-46.5, -14.5, -48.0, -32.0, 0.45, -1.8);
+    addBoardwalkSpan(-49.0, -36.5, -55.0, -49.5, 0.40, 1.2);
+    addSteppingCauseway(-58.0, -54.5, -78.0, -68.0, 2.5);
+
+    // Connect NE Torii (+56,-52) <-> Willow Islet (+46,-38) <-> WaterArchwayGate (+28,-22) <-> BellShrine (+34,-6) <-> BambooArch (+20,-10) <-> LotusAltar (+14,-4)
+    addBoardwalkSpan(15.5, -5.2, 19.2, -9.2, 0.25, 0.8);
+    addBoardwalkSpan(21.4, -10.8, 26.8, -20.5, 0.55, -1.5);
+    addBoardwalkSpan(21.5, -9.5, 32.2, -6.5, 0.35, 1.1);
+    addBoardwalkSpan(29.8, -20.2, 33.6, -8.2, 0.45, 1.4);
+    addBoardwalkSpan(30.2, -23.8, 44.5, -36.5, 0.55, -1.8);
+    addBoardwalkSpan(47.2, -39.8, 54.8, -49.8, 0.40, 1.2);
+    addSteppingCauseway(58.0, -54.5, 78.0, -68.0, -2.5);
+
+    // Connect SW & SE bays: WorkshopRaft (-19,18) / TeaHouse (-19..+19) outward to SW/SE Torii & E/W Viewing Pavilions
+    addBoardwalkSpan(-22.0, 18.0, -41.0, 29.0, 0.45, 2.2);
+    addSteppingCauseway(-43.0, 31.5, -55.0, 61.5, -3.2);
+    addSteppingCauseway(-22.5, 16.5, -69.0, 9.0, -3.5);
+
+    addBoardwalkSpan(22.0, 18.0, 41.0, 29.0, 0.45, -2.2);
+    addSteppingCauseway(43.0, 31.5, 55.0, 61.5, 3.2);
+    addSteppingCauseway(22.5, 16.5, 69.0, 9.0, 3.5);
+
+    // 2. 8 Rocky Coastal Promontories breaking the circular shoreline silhouette into organic coves
+    const promontoryAngles = [0.28, 0.92, 2.22, 2.86, 3.48, 4.10, 5.32, 5.96];
+    for (let pi = 0; pi < promontoryAngles.length; pi++) {
+      const ang = promontoryAngles[pi];
+      const baseR = 92.0 - (pi % 2) * 5.5;
+      const px = Math.cos(ang) * baseR;
+      const pz = Math.sin(ang) * baseR;
+      const rockClusterCount = 7;
+      for (let ri = 0; ri < rockClusterCount; ri++) {
+        const subAng = ang + (rng() - 0.5) * 0.24;
+        const subR = baseR - ri * 1.45 + (rng() - 0.5) * 3.0;
+        const rx = Math.cos(subAng) * subR;
+        const rz = Math.sin(subAng) * subR;
+        const sx = 1.6 + rng() * 2.2;
+        const sy = 0.75 + rng() * 1.35;
+        const sz = 1.5 + rng() * 2.1;
+        const rGeo = createSculptedRockGeometry(9100 + pi * 37 + ri, sx, sy, sz, 1);
+        rGeo.translate(rx, sy * 0.16 - 0.15, rz);
+        rockGeos.push(rGeo);
+      }
+    }
+
+    // 3. 12 Bay Lotus & Reed Islets in SW, SE, NW, NE bays
+    const bayIslets: Array<[number, number]> = [
+      [-42, 30], [-60, 14], [-34, 44],
+      [42, 30], [60, 14], [34, 44],
+      [-66, -20], [66, -20], [-38, -60],
+      [38, -60], [-72, -38], [72, -38]
+    ];
+    const stalkUnit = new THREE.CylinderGeometry(0.022, 0.04, 1.95, 4);
+    const padUnit = new THREE.CircleGeometry(0.62, 8, 0.22, Math.PI * 1.86);
+    padUnit.rotateX(-Math.PI / 2);
+
+    for (let bi = 0; bi < bayIslets.length; bi++) {
+      const [bx, bz] = bayIslets[bi];
+      const mound = createSculptedRockGeometry(7200 + bi * 19, 2.6 + rng() * 1.1, 0.55 + rng() * 0.35, 2.4 + rng() * 1.1, 1);
+      mound.translate(bx, 0.06, bz);
+      rockGeos.push(mound);
+
+      for (let si = 0; si < 10; si++) {
+        const ang = (si / 10) * Math.PI * 2 + bi;
+        const r = 1.1 + rng() * 1.7;
+        const sx = bx + Math.cos(ang) * r;
+        const sz = bz + Math.sin(ang) * r;
+        const hScale = 0.72 + rng() * 0.45;
+        pushTransformed(reedGeos, stalkUnit, sx, 0.7 * hScale, sz, 0, Math.sin(ang) * 0.14, Math.cos(ang) * 0.15, 1, hScale, 1);
+
+        if (si % 2 === 0) {
+          pushTransformed(
+            padGeos,
+            padUnit,
+            bx + Math.cos(ang) * (r + 1.25),
+            0.015,
+            bz + Math.sin(ang) * (r + 1.25),
+            ang + bi,
+            0,
+            0,
+            0.8 + rng() * 0.4,
+            1,
+            0.8 + rng() * 0.4
+          );
+        }
+      }
+      if (bi % 2 === 0) {
+        pushTransformed(stoneGeos, lanternPedUnit, bx, 0.48, bz);
+        pushTransformed(brassGeos, lanternCapUnit, bx, 1.25, bz);
+        lanternAnchors.push({ x: bx, y: 1.02, z: bz, scale: 0.36, tint: bi % 2 });
+      }
+    }
+
+    // 4. 10 Moored Wooden Lantern Sampan Skiffs with Bow Lanterns
+    const skiffSpots: Array<[number, number, number]> = [
+      [-51.5, -47.0, 0.72],
+      [51.5, -47.0, -0.72],
+      [35.8, -1.5, 0.35],
+      [25.2, -18.5, -0.45],
+      [-39.5, -14.2, 0.92],
+      [-39.0, 27.5, -0.58],
+      [39.0, 27.5, 0.58],
+      [-57.0, 16.5, 1.12],
+      [57.0, 16.5, -1.12],
+      [-51.0, 59.0, 0.64]
+    ];
+    const skiffHull = new THREE.CylinderGeometry(0.68, 0.38, 5.2, 8, 1, false, 0, Math.PI);
+    skiffHull.rotateZ(Math.PI / 2);
+    skiffHull.rotateX(Math.PI);
+    const skiffCanopy = new THREE.CylinderGeometry(0.60, 0.60, 1.9, 8, 1, true, -Math.PI * 0.5, Math.PI);
+    skiffCanopy.rotateZ(Math.PI / 2);
+    const skiffProw = new THREE.ConeGeometry(0.20, 0.95, 6);
+    const skiffPole = new THREE.CylinderGeometry(0.025, 0.03, 1.35, 5);
+
+    for (let si = 0; si < skiffSpots.length; si++) {
+      const [sx, sz, syaw] = skiffSpots[si];
+      pushTransformed(timberGeos, skiffHull, sx, 0.24, sz, syaw);
+      pushTransformed(deckGeos, skiffCanopy, sx - Math.cos(syaw) * 0.3, 0.42, sz + Math.sin(syaw) * 0.3, syaw);
+      pushTransformed(timberGeos, skiffProw, sx + Math.cos(syaw) * 2.8, 0.52, sz - Math.sin(syaw) * 2.8, syaw, 0, -0.95);
+      const bowX = sx + Math.cos(syaw) * 2.45;
+      const bowZ = sz - Math.sin(syaw) * 2.45;
+      pushTransformed(timberGeos, skiffPole, bowX, 0.92, bowZ, syaw, 0, -0.22);
+      lanternAnchors.push({ x: bowX + Math.cos(syaw) * 0.18, y: 1.48, z: bowZ - Math.sin(syaw) * 0.18, scale: 0.44, tint: si % 2 });
+    }
+
+    // Build ShorelineConnectivityPiers group
+    const connGroup = new THREE.Group();
+    connGroup.name = 'ShorelineConnectivityPiers';
+    if (deckGeos.length) connGroup.add(new THREE.Mesh(mergeNormalized(deckGeos), mats.wetPierWood));
+    if (timberGeos.length) connGroup.add(new THREE.Mesh(mergeNormalized(timberGeos), mats.carvedTimber));
+    if (stoneGeos.length) connGroup.add(new THREE.Mesh(mergeNormalized(stoneGeos), mats.stoneMasonry));
+    if (rockGeos.length) connGroup.add(new THREE.Mesh(mergeNormalized(rockGeos), mats.mossyRock));
+    if (brassGeos.length) connGroup.add(new THREE.Mesh(mergeNormalized(brassGeos), mats.burnishedBrass));
+    if (reedGeos.length) {
+      const reedMat = new THREE.MeshStandardMaterial({ color: '#0c1610', roughness: 0.94 });
+      connGroup.add(new THREE.Mesh(mergeNormalized(reedGeos), reedMat));
+    }
+    if (padGeos.length) {
+      const lilyMat = new THREE.MeshStandardMaterial({ color: '#0e2217', roughness: 0.88, side: THREE.DoubleSide });
+      connGroup.add(new THREE.Mesh(mergeNormalized(padGeos), lilyMat));
+    }
+    this.scene.add(connGroup);
+
+    // Disposables cleanup for temp unit geometries
+    plankUnit.dispose();
+    stringerUnit.dispose();
+    pilingUnit.dispose();
+    collarUnit.dispose();
+    postUnit.dispose();
+    railUnit.dispose();
+    stepStoneUnit.dispose();
+    lanternPedUnit.dispose();
+    lanternCapUnit.dispose();
+    stalkUnit.dispose();
+    padUnit.dispose();
+    skiffHull.dispose();
+    skiffCanopy.dispose();
+    skiffProw.dispose();
+    skiffPole.dispose();
+
+    // 5. Instanced Boardwalk & Skiff Bow Lanterns + Reflections (2 draw calls total!)
+    if (lanternAnchors.length > 0) {
+      const lCount = lanternAnchors.length;
+      const baseGeo = createRibbedLanternShellGeometry(0.32, 0.68, 8, 5, 'garlic');
+      const aAnchorArr = new Float32Array(lCount * 4);
+      const aSizeTintArr = new Float32Array(lCount * 2);
+      for (let i = 0; i < lCount; i++) {
+        const a = lanternAnchors[i];
+        aAnchorArr[i * 4 + 0] = a.x;
+        aAnchorArr[i * 4 + 1] = a.y;
+        aAnchorArr[i * 4 + 2] = a.z;
+        aAnchorArr[i * 4 + 3] = rng() * Math.PI * 2;
+        aSizeTintArr[i * 2 + 0] = a.scale;
+        aSizeTintArr[i * 2 + 1] = a.tint;
+      }
+      const identity = new THREE.Matrix4();
+      const makeConnLanterns = (isReflection: boolean): THREE.InstancedMesh => {
+        const g = baseGeo.clone();
+        g.setAttribute('aAnchor', new THREE.InstancedBufferAttribute(aAnchorArr, 4));
+        g.setAttribute('aSizeTint', new THREE.InstancedBufferAttribute(aSizeTintArr, 2));
+        const mat = createHangingLanternMaterial(isReflection);
+        this.sharedShaderMats.push(mat);
+        const inst = new THREE.InstancedMesh(g, mat, lCount);
+        inst.name = isReflection ? 'ShorelineBoardwalkLanternRefls' : 'ShorelineBoardwalkLanterns';
+        for (let i = 0; i < lCount; i++) inst.setMatrixAt(i, identity);
+        inst.instanceMatrix.needsUpdate = true;
+        inst.frustumCulled = false;
+        inst.renderOrder = isReflection ? 1 : 3;
+        return inst;
+      };
+      this.scene.add(makeConnLanterns(true));
+      this.scene.add(makeConnLanterns(false));
+      baseGeo.dispose();
+    }
+
+    // 6. 120 Outer-Bay Floating Lotus Hoa Đăng Drifts + 120 Underwater Reflections (SW/SE/NW/NE bays)
+    const bayCount = 120;
+    const lotusBaseGeo = createHoaDangGeometry();
+    const bPosArr = new Float32Array(bayCount * 4);
+    const bParamsArr = new Float32Array(bayCount * 4);
+    const bayCenters: Array<[number, number]> = [
+      [-48, 32], [-64, 14], [-36, 52],
+      [48, 32], [64, 14], [36, 52],
+      [-60, -34], [60, -34], [-42, -62],
+      [42, -62], [-72, -12], [72, -12]
+    ];
+    for (let i = 0; i < bayCount; i++) {
+      const [cx, cz] = bayCenters[i % bayCenters.length];
+      const ang = rng() * Math.PI * 2;
+      const rad = 2.5 + rng() * 14.5;
+      bPosArr[i * 4 + 0] = cx + Math.cos(ang) * rad;
+      bPosArr[i * 4 + 1] = 0.25 + rng() * 0.85;
+      bPosArr[i * 4 + 2] = cz + Math.sin(ang) * rad;
+      bPosArr[i * 4 + 3] = 0.05 + rng() * 0.08;
+
+      bParamsArr[i * 4 + 0] = rng() * Math.PI * 2;
+      bParamsArr[i * 4 + 1] = 0.65 + rng() * 0.42;
+      bParamsArr[i * 4 + 2] = rng();
+      bParamsArr[i * 4 + 3] = rng() * Math.PI * 2;
+    }
+    const idMat = new THREE.Matrix4();
+    const makeBayHoaDang = (isReflection: boolean): THREE.InstancedMesh => {
+      const g = lotusBaseGeo.clone();
+      g.setAttribute('aBasePos', new THREE.InstancedBufferAttribute(bPosArr, 4));
+      g.setAttribute('aParams', new THREE.InstancedBufferAttribute(bParamsArr, 4));
+      const mat = createHoaDangMaterial(isReflection);
+      this.sharedShaderMats.push(mat);
+      const inst = new THREE.InstancedMesh(g, mat, bayCount);
+      inst.name = isReflection ? 'BayLotusHoaDangRefls' : 'BayLotusHoaDang';
+      for (let i = 0; i < bayCount; i++) inst.setMatrixAt(i, idMat);
+      inst.instanceMatrix.needsUpdate = true;
+      inst.frustumCulled = false;
+      inst.renderOrder = isReflection ? 1 : 4;
+      return inst;
+    };
+    this.scene.add(makeBayHoaDang(true));
+    this.scene.add(makeBayHoaDang(false));
+    lotusBaseGeo.dispose();
+  }
+
+  /**
+   * Batches repetitive static meshes sharing identical materials within each static top-level Group
+   * via mergeNormalized, drastically reducing WebGL draw calls while preserving every named object,
+   * InstancedMesh, animation group, and local-space silk lantern shader.
+   */
+  private batchStaticGroupsForDrawCallHygiene(): void {
+    const animatedRoots = new Set<THREE.Object3D>();
+    const addAnim = (obj: THREE.Object3D | null | undefined) => {
+      if (obj) animatedRoots.add(obj);
+    };
+    addAnim(this.dragonBarge);
+    addAnim(this.lotusAltar);
+    addAnim(this.mooredRaft);
+    addAnim(this.workshopRaft);
+    addAnim(this.teaHouseRaft);
+    addAnim(this.eastPavilionRaft);
+    addAnim(this.westPavilionRaft);
+    addAnim(this.crescentRefl);
+    for (const b of this.boatGroups) addAnim(b.group);
+    for (const b of this.bellBuoys) addAnim(b.group);
+    for (const u of this.umbrellaRafts) addAnim(u.group);
+    for (const l of this.lotusClusters) addAnim(l.group);
+    for (const t of this.quietTeaRafts) addAnim(t.group);
+    for (const p of this.phoenixBoats) addAnim(p.group);
+    for (const c of this.ceremonialBargePair) addAnim(c.group);
+    for (const s of this.southCeremonialBargePair) addAnim(s.group);
+    for (const e of this.ewCeremonialBargePair) addAnim(e.group);
+    for (const g of this.grandLagoonBuoys) addAnim(g.group);
+    for (const o of this.outerMirrorBellBuoys) addAnim(o.group);
+
+    const eligibleShaderMats = new Set<THREE.Material>();
+    if (this.sharedMats) {
+      eligibleShaderMats.add(this.sharedMats.halo);
+      eligibleShaderMats.add(this.sharedMats.waterReflColumn);
+      eligibleShaderMats.add(this.sharedMats.recessedWindow);
+      eligibleShaderMats.add(this.sharedMats.sanctuaryWindow);
+    }
+
+    // Track geometries still used by InstancedMeshes or unmerged meshes so we never dispose a shared geo
+    const protectedGeos = new Set<THREE.BufferGeometry>();
+    this.scene.traverse((obj) => {
+      if ((obj as THREE.InstancedMesh).isInstancedMesh) {
+        protectedGeos.add((obj as THREE.InstancedMesh).geometry);
+      }
+    });
+
+    const invGroupWorld = new THREE.Matrix4();
+    const relMatrix = new THREE.Matrix4();
+    const disposeCandidates = new Set<THREE.BufferGeometry>();
+
+    for (const topChild of [...this.scene.children]) {
+      if (!(topChild instanceof THREE.Group) || animatedRoots.has(topChild)) continue;
+      topChild.updateMatrixWorld(true);
+      invGroupWorld.copy(topChild.matrixWorld).invert();
+
+      type Bucket = {
+        mat: THREE.Material;
+        renderOrder: number;
+        items: Array<{ mesh: THREE.Mesh; relMatrix: THREE.Matrix4 }>;
+      };
+      const buckets = new Map<string, Bucket>();
+      const matIds = new Map<THREE.Material, number>();
+      let nextMatId = 1;
+
+      const visit = (node: THREE.Object3D): void => {
+        if (animatedRoots.has(node)) return;
+        if ((node as THREE.Mesh).isMesh && !(node as THREE.InstancedMesh).isInstancedMesh) {
+          const mesh = node as THREE.Mesh;
+          if (!mesh.name && !Array.isArray(mesh.material) && mesh.material) {
+            const mat = mesh.material;
+            const isStd = (mat as THREE.MeshStandardMaterial).isMeshStandardMaterial;
+            const isEligibleShader = eligibleShaderMats.has(mat);
+            if ((isStd || isEligibleShader) && mesh.geometry?.attributes?.position) {
+              const rm = relMatrix.clone().multiplyMatrices(invGroupWorld, mesh.matrixWorld);
+              if (rm.determinant() > 0.0001) {
+                let id = matIds.get(mat);
+                if (!id) {
+                  id = nextMatId++;
+                  matIds.set(mat, id);
+                }
+                const key = `${id}:${mesh.renderOrder}`;
+                let bucket = buckets.get(key);
+                if (!bucket) {
+                  bucket = { mat, renderOrder: mesh.renderOrder, items: [] };
+                  buckets.set(key, bucket);
+                }
+                bucket.items.push({ mesh, relMatrix: rm });
+                return;
+              }
+            }
+          }
+          if (mesh.geometry) protectedGeos.add(mesh.geometry);
+        }
+        for (const ch of [...node.children]) {
+          visit(ch);
+        }
+      };
+
+      for (const ch of [...topChild.children]) {
+        visit(ch);
+      }
+
+      for (const bucket of buckets.values()) {
+        if (bucket.items.length < 2) {
+          for (const it of bucket.items) {
+            if (it.mesh.geometry) protectedGeos.add(it.mesh.geometry);
+          }
+          continue;
+        }
+        const geos: THREE.BufferGeometry[] = [];
+        for (const it of bucket.items) {
+          const g = it.mesh.geometry.clone();
+          g.applyMatrix4(it.relMatrix);
+          geos.push(g);
+          if (it.mesh.parent) it.mesh.parent.remove(it.mesh);
+          disposeCandidates.add(it.mesh.geometry);
+        }
+        const mergedGeo = mergeNormalized(geos);
+        const mergedMesh = new THREE.Mesh(mergedGeo, bucket.mat);
+        mergedMesh.renderOrder = bucket.renderOrder;
+        topChild.add(mergedMesh);
+        protectedGeos.add(mergedGeo);
+      }
+    }
+
+    this.scene.traverse((obj) => {
+      if ((obj as THREE.Mesh).isMesh && (obj as THREE.Mesh).geometry) {
+        protectedGeos.add((obj as THREE.Mesh).geometry);
+      }
+    });
+    for (const g of disposeCandidates) {
+      if (!protectedGeos.has(g)) {
+        g.dispose();
+      }
+    }
   }
 
   public update(deltaTime: number, elapsedTime: number): void {

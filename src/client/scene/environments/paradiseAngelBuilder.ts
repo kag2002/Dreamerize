@@ -13,6 +13,15 @@ export interface AngelInstanceEntry {
   isMonument: boolean;
 }
 
+export const OUTER_ANGEL_ISLAND_CENTERS: ReadonlyArray<{ x: number; y: number; z: number }> = [
+  { x: -64.0, y: 4.2, z: -58.0 },
+  { x: -34.0, y: 5.8, z: -94.0 },
+  { x: 32.0, y: 6.4, z: -96.0 },
+  { x: 68.0, y: 4.5, z: -56.0 },
+  { x: -98.0, y: 4.8, z: 16.0 },
+  { x: 96.0, y: 4.6, z: 22.0 }
+];
+
 export interface LifelikeAngelCircleHandle {
   group: THREE.Group;
   entries: AngelInstanceEntry[];
@@ -590,6 +599,8 @@ export function buildLifelikePrayingAngelCircle(
   islandOptions?: {
     cliffMat?: THREE.Material;
     cloudPuffMat?: THREE.ShaderMaterial;
+    goldenCrystalMat?: THREE.Material;
+    hangingVineMat?: THREE.ShaderMaterial;
   }
 ): LifelikeAngelCircleHandle {
   // Classical carved Parian alabaster / Carrara marble (fog: true for natural aerial perspective!)
@@ -679,44 +690,125 @@ export function buildLifelikePrayingAngelCircle(
   const lowPedestalGeo = buildPedestalGeo(false);
   const tallMonumentPillarGeo = buildPedestalGeo(false);
 
-  // Sculpted floating marble-terrace sanctuary island geometry for each outer monument angel
-  // (grounded craggy rock keel descending into the cloud sea + stepped marble plaza — ZERO floating pegs!)
+  // Sculpted floating craggy limestone-strata sanctuary island geometry for each outer monument angel
+  // (layered horizontal rock strata shelves, fractured cliff buttresses, craggy underside roots — ZERO raw cones!)
+  const createCraggyRockChunk = (
+    rx: number,
+    ry: number,
+    rz: number,
+    seed: number,
+    taperBottom = 0.0
+  ): THREE.BufferGeometry => {
+    const geo = new THREE.SphereGeometry(1.0, 26, 20);
+    const pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      let vx = pos.getX(i);
+      let vy = pos.getY(i);
+      let vz = pos.getZ(i);
+      const ang = Math.atan2(vz, vx);
+
+      // Stepped horizontal sedimentary strata shelves + angular cleavage fractures
+      const strata = Math.sin(vy * 9.5 + seed) * 0.085 + Math.cos(vy * 18.5 - seed * 1.3) * 0.045;
+      const ledge = Math.sin(vy * 13.0 + Math.cos(ang * 2.0 + seed) * 0.45) * 0.065;
+      const cleftA = 1.0 - Math.abs(Math.sin(ang * 3.0 + vy * 1.15 + seed));
+      const cleftB = 1.0 - Math.abs(Math.cos(ang * 5.0 - vy * 1.75 + seed * 1.7));
+      const crag = 0.80 + 0.20 * Math.pow(cleftA, 1.3) + 0.08 * (cleftB * 2.0 - 1.0) + strata + ledge;
+
+      let pinch = 1.0;
+      if (taperBottom > 0 && vy < 0) {
+        const dt = Math.min(1, Math.abs(vy));
+        pinch = Math.max(0.14, 1.0 - Math.pow(dt, 0.95) * taperBottom);
+        vy -= dt * taperBottom * 0.35;
+      }
+
+      vx *= rx * crag * pinch;
+      vz *= rz * crag * pinch;
+      vy = vy > 0.12 ? (0.12 + (vy - 0.12) * 0.42) * ry : vy * ry;
+      pos.setXYZ(i, vx, vy, vz);
+    }
+    geo.computeVertexNormals();
+    return applyPlanarUVs(geo, 0.22);
+  };
+
   const buildAngelIslandKeelGeo = (): THREE.BufferGeometry => {
     const parts: THREE.BufferGeometry[] = [];
-    const rock = new THREE.SphereGeometry(5.8, 22, 16);
-    const rPos = rock.attributes.position;
-    for (let i = 0; i < rPos.count; i++) {
-      let rx = rPos.getX(i);
-      let ry = rPos.getY(i);
-      let rz = rPos.getZ(i);
-      const ang = Math.atan2(rz, rx);
-      const crag = 0.86 + 0.14 * Math.sin(ang * 5.0 + ry * 0.4) + 0.08 * Math.cos(ang * 9.0 - ry * 0.6);
-      if (ry > 0) {
-        ry = Math.min(0.25, ry * 0.12);
-        rx *= 0.96 * crag;
-        rz *= 0.96 * crag;
-      } else {
-        const depthT = Math.min(1, Math.abs(ry) / 5.8);
-        const taper = Math.max(0.18, 1.0 - Math.pow(depthT, 1.15) * 0.78);
-        rx *= taper * crag;
-        rz *= taper * crag;
-        ry = -depthT * 14.5;
-      }
-      rPos.setXYZ(i, rx, ry, rz);
-    }
-    rock.computeVertexNormals();
-    applyPlanarUVs(rock, 0.25);
-    parts.push(normalizeForMerge(rock));
 
-    for (let sp = 0; sp < 3; sp++) {
-      const sa = sp * 2.094 + 0.4;
-      const fang = new THREE.ConeGeometry(1.85, 8.5, 10);
-      fang.rotateX(Math.PI);
-      fang.translate(Math.cos(sa) * 2.8, -5.2 - sp * 0.6, Math.sin(sa) * 2.8);
-      applyPlanarUVs(fang, 0.25);
-      parts.push(normalizeForMerge(fang));
+    // Main sculpted multi-tiered craggy limestone canyon core (NO smooth cone!)
+    const mainBody = new THREE.SphereGeometry(5.9, 36, 28);
+    const mPos = mainBody.attributes.position;
+    for (let i = 0; i < mPos.count; i++) {
+      let rx = mPos.getX(i);
+      let ry = mPos.getY(i);
+      let rz = mPos.getZ(i);
+      const ang = Math.atan2(rz, rx);
+
+      if (ry > 0) {
+        const rimCrag = 0.94 + 0.10 * Math.sin(ang * 6.0) + 0.06 * Math.cos(ang * 11.0);
+        ry = Math.min(0.18, ry * 0.08);
+        rx *= rimCrag;
+        rz *= rimCrag;
+      } else {
+        const depthT = Math.min(1, Math.abs(ry) / 5.9);
+        const strataTier = Math.sin(depthT * Math.PI * 7.5) * 0.11 + Math.sin(depthT * Math.PI * 15.0) * 0.045;
+        const buttress = 0.84 + 0.16 * Math.sin(ang * 5.0 + depthT * 2.4) + 0.09 * Math.cos(ang * 9.0 - depthT * 3.1) + strataTier;
+        const taper = Math.max(0.16, Math.pow(1.0 - depthT * 0.84, 0.72));
+        rx *= taper * buttress;
+        rz *= taper * buttress;
+        ry = -Math.pow(depthT, 1.04) * 14.2 + Math.sin(ang * 4.0 + depthT * 4.0) * 0.35 * depthT;
+      }
+      mPos.setXYZ(i, rx, ry, rz);
     }
+    mainBody.computeVertexNormals();
+    applyPlanarUVs(mainBody, 0.20);
+    parts.push(normalizeForMerge(mainBody));
+
+    // Overlapping fractured limestone overhang shelves & buttresses around the upper cliff rim
+    for (let b = 0; b < 7; b++) {
+      const ba = (b / 7) * Math.PI * 2 + 0.22;
+      const shelf = createCraggyRockChunk(2.35 + (b % 2) * 0.45, 2.4 + (b % 3) * 0.6, 2.15, b * 4.7 + 1.1, 0.52);
+      shelf.rotateY(-ba + 0.25);
+      shelf.translate(Math.cos(ba) * 4.15, -1.6 - (b % 3) * 0.75, Math.sin(ba) * 4.15);
+      parts.push(normalizeForMerge(shelf));
+    }
+
+    // Asymmetric gnarled craggy root spires plunging deep beneath the cliff strata
+    for (let sp = 0; sp < 4; sp++) {
+      const sa = (sp / 4) * Math.PI * 2 + 0.55;
+      const dist = sp === 0 ? 0.6 : 2.35 + (sp % 2) * 0.65;
+      const rootSpire = createCraggyRockChunk(
+        1.45 - sp * 0.12,
+        4.6 - sp * 0.35,
+        1.35 - sp * 0.10,
+        sp * 9.3 + 3.1,
+        0.84
+      );
+      rootSpire.rotateZ((sp % 2 === 0 ? 1 : -1) * 0.08);
+      rootSpire.translate(Math.cos(sa) * dist, -8.2 - (sp % 2) * 1.4, Math.sin(sa) * dist);
+      parts.push(normalizeForMerge(rootSpire));
+    }
+
     return mergeParts(parts);
+  };
+
+  // Sculpted glowing golden quartz crystal cluster for outer angel island undersides
+  const buildGoldCrystalClusterGeo = (): THREE.BufferGeometry => {
+    const cParts: THREE.BufferGeometry[] = [];
+    for (let k = 0; k < 5; k++) {
+      const a = (k / 5) * Math.PI * 2 + 0.3;
+      const h = k === 0 ? 1.85 : 1.05 + (k % 3) * 0.32;
+      const r = k === 0 ? 0.28 : 0.18 + (k % 2) * 0.05;
+      const shaft = applyPlanarUVs(new THREE.CylinderGeometry(r * 0.62, r, h, 6, 1), 0.5);
+      shaft.translate(0, h * 0.5, 0);
+      const tip = applyPlanarUVs(new THREE.ConeGeometry(r * 0.62, h * 0.35, 6, 1), 0.5);
+      tip.translate(0, h + h * 0.175, 0);
+      const shard = mergeParts([normalizeForMerge(shaft), normalizeForMerge(tip)]);
+      const tilt = k === 0 ? 0.05 : 0.34 + (k % 2) * 0.18;
+      shard.rotateX(Math.PI + Math.cos(a) * tilt);
+      shard.rotateZ(Math.sin(a) * tilt);
+      shard.translate(Math.cos(a) * (k === 0 ? 0 : 0.36), -0.1, Math.sin(a) * (k === 0 ? 0 : 0.36));
+      cParts.push(normalizeForMerge(shard));
+    }
+    return mergeParts(cParts);
   };
 
   const buildAngelIslandDeckGeo = (): THREE.BufferGeometry => {
@@ -747,6 +839,22 @@ export function buildLifelikePrayingAngelCircle(
   const angelIslandKeelGeo = buildAngelIslandKeelGeo();
   const angelIslandDeckGeo = buildAngelIslandDeckGeo();
   const islandCliffMat = islandOptions?.cliffMat ?? pedestalMat;
+  const goldCrystalGeo = buildGoldCrystalClusterGeo();
+  const goldCrystalMat =
+    islandOptions?.goldenCrystalMat ??
+    new THREE.MeshPhysicalMaterial({
+      color: new THREE.Color('#fde68a'),
+      emissive: new THREE.Color('#f59e0b'),
+      emissiveIntensity: 0.62,
+      roughness: 0.12,
+      metalness: 0.15,
+      transparent: true,
+      opacity: 0.88,
+      clearcoat: 1.0,
+      iridescence: 0.45,
+      flatShading: true
+    });
+  if (!islandOptions?.goldenCrystalMat) extraMaterials.push(goldCrystalMat);
 
   const angelCircleGroup = new THREE.Group();
   angelCircleGroup.name = 'ClassicalCelestialStatues';
@@ -812,16 +920,29 @@ export function buildLifelikePrayingAngelCircle(
       deckMesh.receiveShadow = true;
       pedGroup.add(deckMesh);
 
-      // Ring of soft cumulus cloud cushions wreathing strictly below the island deck
-      for (let c = 0; c < 8; c++) {
-        const ca = (c / 8) * Math.PI * 2 + i * 0.45;
-        const rad = 5.4 + (c % 2) * 1.8;
+      // Glowing golden crystal clusters anchored beneath the craggy cliff ledges
+      for (let gc = 0; gc < 3; gc++) {
+        const ga = (gc / 3) * Math.PI * 2 + i * 0.85;
+        const gDist = 3.2 + (gc % 2) * 0.9;
+        const crystalCluster = new THREE.Mesh(goldCrystalGeo, goldCrystalMat);
+        crystalCluster.name = `AngelIslandGoldCrystal_${i + 1}_${gc + 1}`;
+        crystalCluster.position.set(Math.cos(ga) * gDist, -2.6 - gc * 0.85, Math.sin(ga) * gDist);
+        crystalCluster.rotation.y = ga;
+        crystalCluster.scale.setScalar(0.85 + (gc % 2) * 0.3);
+        pedGroup.add(crystalCluster);
+      }
+
+      // Lush trailing cloud wisps wreathing the craggy limestone cliff strata
+      for (let c = 0; c < 12; c++) {
+        const ca = (c / 12) * Math.PI * 2 + i * 0.45;
+        const isLower = c >= 8;
+        const rad = isLower ? 2.4 + (c % 2) * 1.4 : 4.8 + (c % 3) * 1.5;
         cloudWreathPositions.push({
           x: p.x + Math.cos(ca) * rad,
-          y: pedestalY - 4.4 - (c % 3) * 1.1,
+          y: pedestalY - (isLower ? 8.2 + (c % 2) * 1.6 : 3.2 + (c % 3) * 1.4),
           z: p.z + Math.sin(ca) * rad,
-          sx: 8.5 + (c % 3) * 2.2,
-          sy: 4.2 + (c % 2) * 1.6,
+          sx: isLower ? 10.5 + (c % 2) * 2.5 : 8.2 + (c % 3) * 2.0,
+          sy: isLower ? 4.8 : 3.8 + (c % 2) * 1.4,
           seed: i * 19.3 + c * 3.7
         });
       }

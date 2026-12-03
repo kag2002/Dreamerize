@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
+  createFountainDropletSprayMaterial,
   createFountainSplashRingMaterial,
   createFountainWaterJetMaterial,
   createPhotorealCloudPuffMaterial,
@@ -187,7 +188,8 @@ export function buildParadiseCelestialUpgrades(
   cloudBillowMat: THREE.ShaderMaterial,
   getHeight: (x: number, z: number) => number,
   extraMaterials: THREE.Material[],
-  gildedBronzeMat?: THREE.MeshStandardMaterial
+  gildedBronzeMat?: THREE.MeshStandardMaterial,
+  angelIslandCliffMat?: THREE.Material
 ): ParadiseCelestialHandles {
   const tmpMat = new THREE.Matrix4();
   const tmpPos = new THREE.Vector3();
@@ -902,102 +904,139 @@ export function buildParadiseCelestialUpgrades(
     }
   };
 
-  // Delicate outer basin inward-arching mist ribbons -> Tier 1
+  // Delicate outer basin inward-arching droplet streams -> Tier 1
   for (let i = 0; i < 16; i++) {
     const a = (i / 16) * Math.PI * 2;
-    const p0 = new THREE.Vector3(fCx + Math.cos(a) * 7.65, 0.25, fCz + Math.sin(a) * 7.65);
-    const pMid = new THREE.Vector3(fCx + Math.cos(a) * 5.65, 3.65, fCz + Math.sin(a) * 5.65);
+    const p0 = new THREE.Vector3(fCx + Math.cos(a) * 7.65, 0.22, fCz + Math.sin(a) * 7.65);
+    const pMid = new THREE.Vector3(fCx + Math.cos(a) * 5.65, 3.55, fCz + Math.sin(a) * 5.65);
     const p1 = new THREE.Vector3(fCx + Math.cos(a) * 3.65, 2.15, fCz + Math.sin(a) * 3.65);
-    addWaterArcRibbon(p0, pMid, p1, 0.09, 0.34);
+    addWaterArcRibbon(p0, pMid, p1, 0.045, 0.16);
   }
 
-  // Tier 1 rim -> Main Basin cascading misty ribbon arcs
+  // Tier 1 bronze spout -> Main Basin parabolic droplet streams
   for (let i = 0; i < 12; i++) {
     const a = (i / 12) * Math.PI * 2;
-    const p0 = new THREE.Vector3(fCx + Math.cos(a) * 4.55, 2.16, fCz + Math.sin(a) * 4.55);
-    const pMid = new THREE.Vector3(fCx + Math.cos(a) * 5.70, 2.75, fCz + Math.sin(a) * 5.70);
-    const p1 = new THREE.Vector3(fCx + Math.cos(a) * 6.50, 0.08, fCz + Math.sin(a) * 6.50);
-    addWaterArcRibbon(p0, pMid, p1, 0.14, 0.44);
+    const p0 = new THREE.Vector3(fCx + Math.cos(a) * 4.58, 2.12, fCz + Math.sin(a) * 4.58);
+    const pMid = new THREE.Vector3(fCx + Math.cos(a) * 5.75, 2.68, fCz + Math.sin(a) * 5.75);
+    const p1 = new THREE.Vector3(fCx + Math.cos(a) * 6.52, 0.08, fCz + Math.sin(a) * 6.52);
+    addWaterArcRibbon(p0, pMid, p1, 0.06, 0.22);
   }
 
-  // Tier 2 rim -> Tier 1 cascading misty ribbon arcs
+  // Tier 2 rim -> Tier 1 parabolic droplet streams
   for (let i = 0; i < 10; i++) {
     const a = (i / 10) * Math.PI * 2 + 0.15;
-    const p0 = new THREE.Vector3(fCx + Math.cos(a) * 3.04, 4.86, fCz + Math.sin(a) * 3.04);
-    const pMid = new THREE.Vector3(fCx + Math.cos(a) * 3.72, 5.36, fCz + Math.sin(a) * 3.72);
+    const p0 = new THREE.Vector3(fCx + Math.cos(a) * 3.06, 4.86, fCz + Math.sin(a) * 3.06);
+    const pMid = new THREE.Vector3(fCx + Math.cos(a) * 3.74, 5.28, fCz + Math.sin(a) * 3.74);
     const p1 = new THREE.Vector3(fCx + Math.cos(a) * 4.08, 2.14, fCz + Math.sin(a) * 4.08);
-    addWaterArcRibbon(p0, pMid, p1, 0.13, 0.42);
+    addWaterArcRibbon(p0, pMid, p1, 0.055, 0.20);
   }
 
-  // Crown spire -> Tier 2 parabolic misty veil arcs
+  // Crown spire -> Tier 2 parabolic misty streams
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2;
     const p0 = new THREE.Vector3(fCx + Math.cos(a) * 0.45, 9.85, fCz + Math.sin(a) * 0.45);
-    const pMid = new THREE.Vector3(fCx + Math.cos(a) * 1.85, 11.25, fCz + Math.sin(a) * 1.85);
+    const pMid = new THREE.Vector3(fCx + Math.cos(a) * 1.85, 11.15, fCz + Math.sin(a) * 1.85);
     const p1 = new THREE.Vector3(fCx + Math.cos(a) * 2.55, 4.85, fCz + Math.sin(a) * 2.55);
-    addWaterArcRibbon(p0, pMid, p1, 0.12, 0.40);
+    addWaterArcRibbon(p0, pMid, p1, 0.05, 0.19);
   }
 
-  // Soft translucent scalloped waterfall curtains spilling over Tier 3, Tier 2, and Tier 1 rims
-  const addBowlWaterfallCurtain = (rTop: number, rBot: number, yTop: number, yBot: number, segs = 48) => {
-    const curtain = new THREE.CylinderGeometry(rTop, rBot, yTop - yBot, segs, 6, true);
-    const cPos = curtain.attributes.position;
-    const cUv = curtain.attributes.uv;
-    for (let i = 0; i < cPos.count; i++) {
-      const vx = cPos.getX(i);
-      const vy = cPos.getY(i);
-      const vz = cPos.getZ(i);
-      const vNorm = (vy + (yTop - yBot) * 0.5) / (yTop - yBot);
-      const ang = Math.atan2(vz, vx);
-      const scallop = Math.sin(ang * 12.0) * 0.08 * (1.0 - vNorm);
-      const rad = Math.hypot(vx, vz) || 1;
-      cPos.setX(i, vx + (vx / rad) * scallop);
-      cPos.setZ(i, vz + (vz / rad) * scallop);
-      // Map u to [0..1] per lobe & v to [0..1] downward flow
-      if (cUv) cUv.setXY(i, (Math.sin(ang * 12.0) * 0.5 + 0.5), 1.0 - vNorm);
-    }
-    curtain.computeVertexNormals();
-    curtain.translate(fCx, (yTop + yBot) * 0.5, fCz);
-    jetParts.push(normalizeForMerge(curtain));
-  };
-
-  addBowlWaterfallCurtain(1.88, 2.38, 7.22, 4.88, 48);
-  addBowlWaterfallCurtain(3.10, 3.72, 4.88, 2.18, 56);
-  addBowlWaterfallCurtain(4.62, 5.45, 2.18, 0.12, 64);
-
-  // Layered crossed misty crown spray plumes (NO rigid solid pipes!)
-  const addMistyPlume = (px: number, pyBase: number, pz: number, wBase: number, wTop: number, height: number) => {
-    for (let k = 0; k < 3; k++) {
-      const pGeo = new THREE.PlaneGeometry(1.0, height, 2, 10);
-      const pos = pGeo.attributes.position;
-      const uv = pGeo.attributes.uv;
-      for (let i = 0; i < pos.count; i++) {
-        const lx = pos.getX(i);
-        const ly = pos.getY(i);
-        const t = Math.max(0, Math.min(1, (ly + height * 0.5) / Math.max(height, 0.001)));
-        const w = wBase + (wTop - wBase) * Math.pow(t, 0.72);
-        pos.setX(i, lx * w);
-        pos.setY(i, t * height);
-        if (uv) uv.setY(i, 1.0 - t);
-      }
-      pGeo.computeVertexNormals();
-      pGeo.rotateY((k * Math.PI) / 3);
-      pGeo.translate(px, pyBase, pz);
-      jetParts.push(normalizeForMerge(pGeo));
+  // Discrete translucent curved cascade spout veils (NO closed opaque cylinder curtain skirts!)
+  const addSpoutCascadeVeils = (
+    count: number,
+    rTop: number,
+    rBot: number,
+    yTop: number,
+    yBot: number,
+    wTop: number,
+    wBot: number,
+    angleOffset: number
+  ) => {
+    for (let i = 0; i < count; i++) {
+      const a = (i / count) * Math.PI * 2 + angleOffset;
+      const p0 = new THREE.Vector3(fCx + Math.cos(a) * rTop, yTop, fCz + Math.sin(a) * rTop);
+      const pMid = new THREE.Vector3(
+        fCx + Math.cos(a) * (rTop + (rBot - rTop) * 0.42),
+        yTop - (yTop - yBot) * 0.28,
+        fCz + Math.sin(a) * (rTop + (rBot - rTop) * 0.42)
+      );
+      const p1 = new THREE.Vector3(fCx + Math.cos(a) * rBot, yBot, fCz + Math.sin(a) * rBot);
+      addWaterArcRibbon(p0, pMid, p1, wTop, wBot, 14);
     }
   };
 
-  addMistyPlume(fCx, 11.05, fCz, 0.32, 1.45, 3.55);
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2 + Math.PI / 6;
-    addMistyPlume(fCx + Math.cos(a) * 6.95, 0.10, fCz + Math.sin(a) * 6.95, 0.24, 0.96, 3.9);
-  }
+  addSpoutCascadeVeils(10, 1.90, 2.38, 7.22, 4.86, 0.14, 0.34, 0.0);
+  addSpoutCascadeVeils(14, 3.12, 3.78, 4.88, 2.16, 0.16, 0.40, 0.22);
+  addSpoutCascadeVeils(18, 4.64, 5.42, 2.18, 0.10, 0.18, 0.44, 0.12);
 
   const fountainJetMat = createFountainWaterJetMaterial();
   extraMaterials.push(fountainJetMat);
   const fountainJetsMesh = new THREE.Mesh(mergeParts(jetParts), fountainJetMat);
   fountainJetsMesh.name = 'GrandEuropeanFountainWaterJets';
   scene.add(fountainJetsMesh);
+
+  // Parabolic cascading water droplet spray jets (crown plume + 6 outer basin jets + tier splash droplets!)
+  const dropCount = 560;
+  const dropPos = new Float32Array(dropCount * 3);
+  const dropVel = new Float32Array(dropCount * 3);
+  const dropPhase = new Float32Array(dropCount);
+  const dropSize = new Float32Array(dropCount);
+  for (let i = 0; i < dropCount; i++) {
+    const r1 = pseudoRand(i * 3.17 + 0.5);
+    const r2 = pseudoRand(i * 6.41 + 1.3);
+    const r3 = pseudoRand(i * 9.83 + 2.1);
+    dropPhase[i] = r1;
+
+    if (i < 160) {
+      // Crown spire vertical aerated fountain plume arcing out and falling into Tier 3 & Tier 2
+      const a = r2 * Math.PI * 2;
+      const spread = 0.25 + r3 * 1.15;
+      dropPos[i * 3] = fCx + Math.cos(a) * 0.14;
+      dropPos[i * 3 + 1] = 11.15;
+      dropPos[i * 3 + 2] = fCz + Math.sin(a) * 0.14;
+      dropVel[i * 3] = Math.cos(a) * spread;
+      dropVel[i * 3 + 1] = 4.2 + r3 * 2.4;
+      dropVel[i * 3 + 2] = Math.sin(a) * spread;
+      dropSize[i] = 0.22 + r2 * 0.22;
+    } else if (i < 340) {
+      // 6 Outer basin upward-arcing droplet jets
+      const jetIdx = (i - 160) % 6;
+      const ja = (jetIdx / 6) * Math.PI * 2 + Math.PI / 6;
+      const jx = fCx + Math.cos(ja) * 6.95;
+      const jz = fCz + Math.sin(ja) * 6.95;
+      const scatterA = r2 * Math.PI * 2;
+      const scatterR = 0.18 + r3 * 0.65;
+      dropPos[i * 3] = jx;
+      dropPos[i * 3 + 1] = 0.18;
+      dropPos[i * 3 + 2] = jz;
+      dropVel[i * 3] = Math.cos(scatterA) * scatterR - Math.cos(ja) * 0.75;
+      dropVel[i * 3 + 1] = 4.6 + r3 * 2.1;
+      dropVel[i * 3 + 2] = Math.sin(scatterA) * scatterR - Math.sin(ja) * 0.75;
+      dropSize[i] = 0.20 + r2 * 0.20;
+    } else {
+      // Tier 1, Tier 2, Tier 3 & Main Basin impact splash droplets
+      const ringChoice = i % 3;
+      const rRing = ringChoice === 0 ? 6.25 : ringChoice === 1 ? 5.30 : 3.95;
+      const yRing = ringChoice === 2 ? 2.18 : 0.14;
+      const a = r2 * Math.PI * 2;
+      dropPos[i * 3] = fCx + Math.cos(a) * rRing;
+      dropPos[i * 3 + 1] = yRing;
+      dropPos[i * 3 + 2] = fCz + Math.sin(a) * rRing;
+      dropVel[i * 3] = Math.cos(a) * (0.45 + r3 * 0.85);
+      dropVel[i * 3 + 1] = 1.6 + r3 * 1.4;
+      dropVel[i * 3 + 2] = Math.sin(a) * (0.45 + r3 * 0.85);
+      dropSize[i] = 0.18 + r1 * 0.18;
+    }
+  }
+  const dropletGeo = new THREE.BufferGeometry();
+  dropletGeo.setAttribute('position', new THREE.BufferAttribute(dropPos, 3));
+  dropletGeo.setAttribute('aVel', new THREE.BufferAttribute(dropVel, 3));
+  dropletGeo.setAttribute('aPhase', new THREE.BufferAttribute(dropPhase, 1));
+  dropletGeo.setAttribute('aSize', new THREE.BufferAttribute(dropSize, 1));
+  const dropletMat = createFountainDropletSprayMaterial();
+  extraMaterials.push(dropletMat);
+  const dropletMesh = new THREE.Points(dropletGeo, dropletMat);
+  dropletMesh.name = 'FountainDropletSprayJets';
+  scene.add(dropletMesh);
 
   // Concentric misty splash rings where water curtains & arcs meet each tier basin
   const splashRingParts: THREE.BufferGeometry[] = [];
@@ -1032,14 +1071,14 @@ export function buildParadiseCelestialUpgrades(
   const fSprayPos: number[] = [];
   const fSprayPhase: number[] = [];
   const fSpraySize: number[] = [];
-  for (let i = 0; i < 140; i++) {
-    const a = (i / 140) * Math.PI * 2 + pseudoRand(i * 1.9) * 0.12;
+  for (let i = 0; i < 220; i++) {
+    const a = (i / 220) * Math.PI * 2 + pseudoRand(i * 1.9) * 0.12;
     const tierPick = i % 3;
     const ringR = tierPick === 0 ? 6.35 : tierPick === 1 ? 5.35 : 3.95;
     const ringY = tierPick === 2 ? 2.18 : 0.14;
     fSprayPos.push(fCx + Math.cos(a) * ringR, ringY, fCz + Math.sin(a) * ringR);
     fSprayPhase.push(pseudoRand(i * 4.7 + 0.9));
-    fSpraySize.push(0.26 + pseudoRand(i * 3.1) * 0.24);
+    fSpraySize.push(0.28 + pseudoRand(i * 3.1) * 0.28);
   }
   const fSprayGeo = new THREE.BufferGeometry();
   fSprayGeo.setAttribute('position', new THREE.Float32BufferAttribute(fSprayPos, 3));
@@ -1063,7 +1102,7 @@ export function buildParadiseCelestialUpgrades(
     carraraMarbleMat,
     bronzeMat,
     getHeight,
-    { cliffMat: mossyOutcropMat, cloudPuffMat: photorealCloudMat }
+    { cliffMat: angelIslandCliffMat ?? mossyOutcropMat, cloudPuffMat: photorealCloudMat }
   );
 
   // =========================================================================
@@ -1073,6 +1112,7 @@ export function buildParadiseCelestialUpgrades(
     photorealCloudMat.uniforms.uTime.value = elapsedTime;
     shootingStarsMat.uniforms.uTime.value = elapsedTime;
     fountainJetMat.uniforms.uTime.value = elapsedTime;
+    dropletMat.uniforms.uTime.value = elapsedTime;
     splashRingMat.uniforms.uTime.value = elapsedTime;
     fSprayMat.uniforms.uTime.value = elapsedTime;
     angelCircle.update(elapsedTime);

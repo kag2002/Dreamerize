@@ -190,29 +190,28 @@ export function createGhibliSkyMaterial(customUniforms?: Partial<{
         return v;
       }
 
-      // Towering horizon Ghibli cumulus density field along view azimuth & elevation (crisp volumetric edges, zero outer halo ring)
-      float evalHorizonCumulus(float az, float elev, float t) {
-        // Distinct giant sculpted cumulus tower clusters separated by deep cerulean sky windows
-        float drift = t * 0.0045;
-        float towerBank = sin(az * 3.0 + 0.85 - drift * 0.4) * 0.46
-                        + cos(az * 4.0 - 1.15 - drift * 0.6) * 0.38
-                        + sin(az * 7.0 + 2.35 - drift * 0.9) * 0.26;
-        // Sharp tower tops with deep clear-sky valleys between clusters (no monotonous flat wall)
-        float clusterMask = smoothstep(-0.14, 0.54, towerBank);
-        float topProfile = 0.042 + 0.28 * clusterMask;
-        float baseProfile = 0.020 + 0.012 * sin(az * 5.0 + 0.4);
+      // Towering horizon Ghibli cumulus density field in seamless 3D sky space (soft feathered volumetric wisps, zero cardboard arches)
+      float evalHorizonCumulus(vec3 dir, float t) {
+        float elev = clamp(dir.y, 0.0, 1.0);
+        float drift = t * 0.0038;
+        vec3 p = vec3(dir.x * 2.65 - drift, elev * 5.8, dir.z * 2.65 + drift * 0.35);
 
-        vec3 p = vec3(az * 3.1 - drift, elev * 7.8, cos(az) * 2.2);
-        float warp = sFbm3(p * 1.35 + vec3(0.0, 1.3, 0.0));
-        float billows = sFbm3(p * 2.85 + vec3(warp * 1.55, warp * 1.15, -warp * 0.85));
-        float cauliRidge = 1.0 - abs(sNoise3(p * 5.4 + vec3(warp * 0.8)) * 2.0 - 1.0);
-        float microPuff = sFbm3(p * 7.6 - vec3(drift * 1.5, 0.0, 0.0));
+        float macroCluster = sFbm3(vec3(dir.x * 1.45 - drift * 0.5, 0.45, dir.z * 1.45 + 1.2));
+        float warp = sFbm3(p * 1.18 + vec3(0.0, 1.3, 0.0));
+        vec3 wp = p * 2.35 + vec3(warp * 1.85, warp * 1.35, -warp * 1.25);
+        float billows = sFbm3(wp);
+        float cauliRidge = 1.0 - abs(sNoise3(wp * 2.15) * 2.0 - 1.0);
+        float microWisp = sFbm3(p * 8.6 - vec3(drift * 1.8, 0.0, 0.0));
 
-        float domeShape = billows * 0.56 + cauliRidge * 0.28 + microPuff * 0.16;
-        float envTop = 1.0 - smoothstep(topProfile - 0.075, topProfile + 0.015, elev + (domeShape - 0.5) * 0.14);
-        float envBot = smoothstep(baseProfile - 0.008, baseProfile + 0.028, elev);
-        float shape = domeShape * envTop * envBot;
-        return smoothstep(0.24, 0.38, shape);
+        float domeShape = billows * 0.52 + cauliRidge * 0.30 + microWisp * 0.18;
+        float topCeiling = 0.08 + smoothstep(0.32, 0.72, macroCluster) * 0.24 + (warp - 0.5) * 0.10;
+        float envTop = 1.0 - smoothstep(topCeiling - 0.14, topCeiling + 0.05, elev + (0.5 - domeShape) * 0.09);
+        float envBot = smoothstep(0.012, 0.068, elev);
+        float rawDensity = domeShape * envTop * envBot;
+
+        // Soft volumetric optical feathering so edges dissolve into gossamer wisps
+        float softVol = clamp((rawDensity - 0.22) / 0.46, 0.0, 1.0);
+        return pow(softVol, 1.35);
       }
 
       void main() {
@@ -237,36 +236,33 @@ export function createGhibliSkyMaterial(customUniforms?: Partial<{
         float sunAzimuth = pow(max(dot(dirXZ, sunXZ) * 0.5 + 0.5, 0.0), 2.4);
         sky += vec3(1.0, 0.72, 0.34) * horizonBand * (0.05 + 0.28 * sunAzimuth);
 
-        // Towering sunlit Ghibli cumulus banks rising along the distant coastal horizon (warm gold-cream tops, soft azure depth)
-        if (h > 0.015 && h < 0.44) {
-          float az = atan(dir.x, -dir.z);
-          float cDensity = evalHorizonCumulus(az, h, uTime);
-          if (cDensity > 0.005) {
-            float sunAz = atan(sunDir.x, -sunDir.z);
-            float dAz = clamp(sin(sunAz - az), -1.0, 1.0) * 0.055;
-            float dEl = clamp(sunDir.y, 0.1, 0.8) * 0.036;
-            float cShadowTap = evalHorizonCumulus(az + dAz, h + dEl, uTime);
-            float billowTex = sFbm3(vec3(az * 6.5, h * 18.0, cos(az) * 3.0));
-            // Keep outer cloud edges luminous (no dark-blue outer ring artifact) while shading dense lower bellies
-            float interiorWeight = smoothstep(0.18, 0.78, cDensity);
-            float selfOcclusion = max(0.0, cShadowTap - cDensity) * interiorWeight;
+        // Soft feathered volumetric Ghibli cumulus banks along the distant coastal horizon
+        if (h > 0.012 && h < 0.46) {
+          float cDensity = evalHorizonCumulus(dir, uTime);
+          if (cDensity > 0.004) {
+            vec3 shadowDir = normalize(dir + sunDir * 0.065);
+            float cShadowTap = evalHorizonCumulus(shadowDir, uTime);
+            float billowTex = sFbm3(vec3(dir.x * 7.5, h * 16.0, dir.z * 7.5));
+            float interiorWeight = smoothstep(0.08, 0.72, cDensity);
+            float selfOcclusion = max(0.0, cShadowTap - cDensity * 0.88) * interiorWeight;
             float billowShade = clamp(
-              0.38 + 0.58 * smoothstep(0.03, 0.23, h) + (billowTex - 0.5) * 0.34 - selfOcclusion * 1.25,
+              0.36 + 0.58 * smoothstep(0.03, 0.24, h) + (billowTex - 0.5) * 0.32 - selfOcclusion * 1.15,
               0.0,
               1.0
             );
-            float sunForward = pow(clamp(sunDot, 0.0, 1.0), 3.0);
+            float sunForward = pow(clamp(sunDot, 0.0, 1.0), 3.2);
+            float silverRim = (1.0 - smoothstep(0.22, 0.84, cDensity)) * (0.35 + 0.65 * sunForward);
 
-            vec3 cloudBelly = mix(vec3(0.40, 0.56, 0.80), vec3(0.54, 0.64, 0.82), sunAzimuth * 0.5);
-            vec3 cloudMid = mix(vec3(0.74, 0.84, 0.94), vec3(0.92, 0.88, 0.84), sunAzimuth * 0.45);
-            vec3 cloudLit = mix(vec3(1.04, 0.95, 0.80), vec3(1.12, 0.94, 0.70), sunAzimuth * 0.55);
-            vec3 cloudCol = mix(cloudBelly, cloudMid, smoothstep(0.18, 0.54, billowShade));
-            cloudCol = mix(cloudCol, cloudLit, smoothstep(0.50, 0.84, billowShade));
-            cloudCol += vec3(1.0, 0.84, 0.52) * sunForward * (1.0 - cDensity * 0.45) * 0.38;
+            vec3 cloudBelly = mix(vec3(0.42, 0.56, 0.78), vec3(0.58, 0.65, 0.80), sunAzimuth * 0.52);
+            vec3 cloudMid = mix(vec3(0.78, 0.86, 0.94), vec3(0.95, 0.89, 0.82), sunAzimuth * 0.48);
+            vec3 cloudLit = mix(vec3(1.04, 0.96, 0.84), vec3(1.14, 0.94, 0.68), sunAzimuth * 0.60);
+            vec3 cloudCol = mix(cloudBelly, cloudMid, smoothstep(0.16, 0.52, billowShade));
+            cloudCol = mix(cloudCol, cloudLit, smoothstep(0.48, 0.84, billowShade));
+            cloudCol += vec3(1.05, 0.82, 0.48) * (sunForward * 0.42 + silverRim * 0.28);
 
-            float distHorizonBlend = smoothstep(0.015, 0.058, h);
-            float cleanAlpha = smoothstep(0.08, 0.72, cDensity) * distHorizonBlend;
-            sky = mix(sky, cloudCol, cleanAlpha * 0.96);
+            float distHorizonBlend = smoothstep(0.012, 0.072, h);
+            float cleanAlpha = smoothstep(0.02, 0.82, cDensity) * distHorizonBlend;
+            sky = mix(sky, cloudCol, cleanAlpha * 0.88);
           }
         }
 
@@ -1041,43 +1037,43 @@ export function createGhibliValleyTerrainMaterial(
         float windShadow = clamp(gustFront * 0.78 + (crossRipple * 0.5 + 0.5) * 0.22 * uGustiness, 0.0, 1.0);
 
         float NdotL = clamp(dot(N, L), 0.0, 1.0);
-        float cloudSun = mix(1.0, sampleCloudShadowAtXZ(p.x, p.y, uTime, uCloudCoverage, 0.65), 0.36);
+        float cloudSun = mix(1.0, sampleCloudShadowAtXZ(p.x, p.y, uTime, uCloudCoverage, 0.65), 0.32);
         float castShadow = getShadowMask();
-        float sunVis = cloudSun * mix(0.22, 1.0, castShadow);
-        float diffuse = NdotL * 0.92 * sunVis + 0.22;
+        float sunVis = cloudSun * mix(0.14, 1.0, castShadow);
+        float diffuse = NdotL * 0.98 * sunVis + 0.16;
 
-        // Natural olive-sage varied meadow carpets, wild-thyme hollows, and organic earth/loam mottling (no neon-lime)
+        // Natural olive-sage varied meadow carpets, wild-thyme hollows, and organic earth/loam mottling (no neon-lime or tan blotches)
         vec3 baseMeadow = vVertexColor * detailMod;
-        float farMottle = tFbm(p * 0.075 + vec2(3.7, 1.9));
-        float cloverMacro = tFbm(p * 0.20 + vec2(5.1, 11.3));
+        float farMottle = tFbm(p * 0.065 + vec2(3.7, 1.9));
+        float cloverMacro = tFbm(p * 0.22 + vec2(5.1, 11.3));
         float cloverMicro = tNoise(p * 18.5 + vec2(2.4, 9.8));
-        float earthMottle = smoothstep(0.64, 0.88, tFbm(p * 0.16 + vec2(19.7, 3.4)));
-        float wheatPatch = smoothstep(0.54, 0.82, tNoise(p * 0.12 + vec2(8.3, 4.1)));
+        float earthMottle = smoothstep(0.70, 0.92, tFbm(p * 0.18 + vec2(19.7, 3.4)));
+        float wheatPatch = smoothstep(0.58, 0.86, tNoise(p * 0.11 + vec2(8.3, 4.1)));
 
-        vec3 cloverDark = vec3(0.036, 0.115, 0.032);
-        vec3 cloverLush = vec3(0.088, 0.195, 0.052);
+        vec3 cloverDark = vec3(0.032, 0.105, 0.030);
+        vec3 cloverLush = vec3(0.078, 0.185, 0.048);
         vec3 cloverCol = mix(cloverDark, cloverLush, smoothstep(0.25, 0.78, cloverMicro));
-        vec3 wheatOlive = vec3(0.28, 0.27, 0.088);
-        vec3 organicLoam = mix(vec3(0.14, 0.11, 0.068), vec3(0.22, 0.17, 0.105), fiberMed);
+        vec3 wheatOlive = vec3(0.16, 0.21, 0.062);
+        vec3 organicLoam = mix(vec3(0.09, 0.10, 0.052), vec3(0.16, 0.14, 0.080), fiberMed);
 
         vec3 naturalMeadow = mix(
-          baseMeadow * vec3(0.72, 0.82, 0.66),
-          baseMeadow * vec3(1.06, 0.98, 0.74),
+          baseMeadow * vec3(0.70, 0.84, 0.64),
+          baseMeadow * vec3(0.98, 0.98, 0.72),
           smoothstep(0.20, 0.80, farMottle)
         );
-        naturalMeadow = mix(naturalMeadow, cloverCol, smoothstep(0.38, 0.76, cloverMacro) * 0.48);
-        naturalMeadow = mix(naturalMeadow, wheatOlive, wheatPatch * 0.26);
-        naturalMeadow = mix(naturalMeadow, organicLoam, earthMottle * (0.26 + 0.18 * (1.0 - N.y)));
+        naturalMeadow = mix(naturalMeadow, cloverCol, smoothstep(0.32, 0.74, cloverMacro) * 0.56);
+        naturalMeadow = mix(naturalMeadow, wheatOlive, wheatPatch * 0.18);
+        naturalMeadow = mix(naturalMeadow, organicLoam, earthMottle * (0.20 + 0.16 * (1.0 - N.y)));
 
-        // Subtle rocky scree / hillside texture on steeper outer slopes so distant plateaus look rich & natural
-        float slopeMask = smoothstep(0.12, 0.36, 1.0 - N.y);
+        // Subtle rocky scree / hillside texture strictly on steep coastal dropoff cliffs (not gentle meadow rolls)
+        float slopeMask = smoothstep(0.24, 0.44, 1.0 - N.y);
         float screeNoise = tFbm(p * 0.42 + vec2(7.1, 2.3));
-        vec3 slopeStone = mix(vec3(0.16, 0.17, 0.13), vec3(0.28, 0.26, 0.21), screeNoise);
-        naturalMeadow = mix(naturalMeadow, slopeStone, slopeMask * 0.48);
+        vec3 slopeStone = mix(vec3(0.14, 0.16, 0.12), vec3(0.24, 0.23, 0.18), screeNoise);
+        naturalMeadow = mix(naturalMeadow, slopeStone, slopeMask * 0.46);
 
         vec3 shadedMeadow = mix(naturalMeadow * vec3(0.76, 0.85, 0.82), naturalMeadow * vec3(1.18, 1.04, 0.76), windShadow);
-        vec3 goldenSun = mix(vec3(0.78, 0.90, 1.08), vec3(1.30, 0.95, 0.58), clamp(NdotL * 1.25 * mix(0.20, 1.0, castShadow), 0.0, 1.0));
-        vec3 skyBounce = vec3(0.034, 0.082, 0.172) * (1.0 - NdotL * mix(0.18, 1.0, castShadow)) * 0.74;
+        vec3 goldenSun = mix(vec3(0.72, 0.88, 1.10), vec3(1.36, 0.96, 0.56), clamp(NdotL * 1.25 * mix(0.14, 1.0, castShadow), 0.0, 1.0));
+        vec3 skyBounce = vec3(0.032, 0.080, 0.178) * (1.0 - NdotL * mix(0.14, 1.0, castShadow)) * 0.76;
         vec3 V = normalize(cameraPosition - vWorldPosition);
         float grassRim = pow(1.0 - max(dot(N, V), 0.0), 2.2) * windShadow * clamp(NdotL + 0.35, 0.0, 1.0) * sunVis;
         vec3 grassCol = shadedMeadow * diffuse * goldenSun + skyBounce + vec3(0.32, 0.23, 0.06) * grassRim;
@@ -1115,8 +1111,8 @@ export function createGhibliValleyTerrainMaterial(
         vec3 loamBase = mix(vec3(0.20, 0.17, 0.13), vec3(0.31, 0.27, 0.22), gravelMacro);
         vec3 crushedGravel = mix(loamBase, vec3(0.38, 0.35, 0.30), smoothstep(0.35, 0.78, pebbleGrain));
         crushedGravel = mix(crushedGravel, vec3(0.46, 0.43, 0.38), pebbleSpeck * 0.35);
-        float pathShadow = mix(0.38, 1.0, castShadow);
-        vec3 roadBedCol = crushedGravel * (0.36 + 0.68 * NdotL * pathShadow);
+        float pathShadow = mix(0.22, 1.0, castShadow);
+        vec3 roadBedCol = crushedGravel * (0.28 + 0.78 * NdotL * pathShadow);
 
         // Wide, irregular gravel / clover / fallen oak-leaf / sandy-loam road-verge transition
         float innerVerge = smoothstep(roadHalfW - 0.95, roadHalfW - 0.12, distToRoad)

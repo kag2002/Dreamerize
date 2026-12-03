@@ -1845,22 +1845,54 @@ export function createParadiseGroundPbrMaterial(
         float outerCliffLip = smoothstep(38.0, 41.2, rOuter) * step(rOuter, 43.2);
         vec3 rimLimestone = marbleTex * vec3(0.76, 0.72, 0.64);
 
+        // Natural moss patches in mortar seams, architectural contact AO, and wet-marble shoreline darkening
+        float seamMossNoise = pgNoise(gxz * 0.48 + vec2(3.7, 8.2));
+        float seamMossPatch = smoothstep(0.64, 0.86, seamMossNoise) * gStoneMask * (1.0 - gPoolBedMask) * (0.28 + 0.72 * gBorderBand);
+        stoneAlbedo = mix(stoneAlbedo, vec3(0.16, 0.28, 0.14), seamMossPatch * 0.52);
+
+        // Wet-marble shoreline band around central pool, reflecting canal, and N/S lotus pools
+        float dSouthPoolW = length(gxz - vec2(0.0, 74.0));
+        float dNorthPoolW = length(gxz - vec2(0.0, -76.0));
+        float canalWet = smoothstep(2.70, 3.05, abs(gxz.x)) * (1.0 - smoothstep(3.35, 3.95, abs(gxz.x)))
+                       * smoothstep(9.4, 10.2, gxz.y) * (1.0 - smoothstep(34.2, 35.0, gxz.y));
+        float mainPoolWet = smoothstep(7.85, 8.25, gDPool) * (1.0 - smoothstep(8.75, 9.45, gDPool));
+        float outerPoolWet = max(
+          smoothstep(4.65, 5.05, dSouthPoolW) * (1.0 - smoothstep(5.45, 6.05, dSouthPoolW)),
+          smoothstep(4.25, 4.65, dNorthPoolW) * (1.0 - smoothstep(5.05, 5.65, dNorthPoolW))
+        );
+        float wetMarbleMask = clamp(max(canalWet, max(mainPoolWet, outerPoolWet)), 0.0, 1.0);
+
+        // Architectural contact AO around fountain coping, rotunda plinth, gazebos, canal curbs & colonnade bases
+        float aoFountain = 1.0 - smoothstep(0.0, 0.95, abs(gDPool - 8.65));
+        float aoTemple = 1.0 - smoothstep(0.0, 0.85, abs(gDTemple - 6.85));
+        float aoCanalCurb = (1.0 - smoothstep(0.0, 0.55, abs(abs(gxz.x) - 3.22)))
+                          * smoothstep(9.5, 10.2, gxz.y) * (1.0 - smoothstep(34.2, 35.0, gxz.y));
+        float dSwGaz = length(gxz - vec2(-20.5, 18.0));
+        float dSeGaz = length(gxz - vec2(20.5, 18.0));
+        float aoGazebo = max(
+          1.0 - smoothstep(0.0, 0.72, abs(dSwGaz - 3.85)),
+          1.0 - smoothstep(0.0, 0.72, abs(dSeGaz - 3.85))
+        );
+        float contactAo = clamp(max(max(aoFountain, aoTemple), max(aoCanalCurb, aoGazebo)), 0.0, 1.0);
+
         vec3 landAlbedo = mix(turfAlbedo, stoneAlbedo, gStoneMask);
         landAlbedo = mix(landAlbedo, rimLimestone, outerCliffLip * 0.72);
+        landAlbedo *= 1.0 - wetMarbleMask * 0.34;
+        landAlbedo *= 1.0 - contactAo * 0.28;
 
         // Brushed gilded-bronze geometric mosaic rings & compass inlays
         vec3 bronzeInlay = vec3(0.84, 0.62, 0.24);
         landAlbedo = mix(landAlbedo, bronzeInlay, gFiligreeMask * 0.88);
 
-        // Jewel sapphire-aquamarine mosaic floor inside reflecting canal, central fountain & lotus pools
+        // Deep jewel sapphire-teal mosaic floor inside reflecting canal, central fountain & lotus pools
         float poolTile = smoothstep(0.88, 0.98, abs(sin(gxz.x * 3.14159)) * abs(sin(gxz.y * 3.14159)));
         float poolRings = smoothstep(0.92, 0.99, cos(gDPool * 3.8));
         vec3 poolMosaic = mix(
-          vec3(0.06, 0.28, 0.44),
-          vec3(0.16, 0.48, 0.64),
+          vec3(0.025, 0.13, 0.22),
+          vec3(0.065, 0.24, 0.34),
           0.5 + 0.5 * sin(gDPool * 4.2 - uTime * 1.2)
         );
-        poolMosaic = mix(poolMosaic, vec3(0.82, 0.64, 0.26), max(poolRings * 0.52, (1.0 - poolTile) * 0.14));
+        poolMosaic = mix(poolMosaic, vec3(0.58, 0.44, 0.18), max(poolRings * 0.42, (1.0 - poolTile) * 0.12));
 
         vec3 gAlbedo = mix(landAlbedo, poolMosaic, gPoolBedMask * 0.96);
         diffuseColor.rgb = gAlbedo;`
@@ -1876,7 +1908,8 @@ export function createParadiseGroundPbrMaterial(
         float mRough = texture2D(uMarbleRoughness, gxz * 0.36).r;
         float tRough = texture2D(uTurfRoughness, gxz * 0.44).r;
         float baseRough = mix(tRough, mRough, gStoneMask);
-        roughnessFactor = clamp(mix(baseRough, 0.24, gFiligreeMask), 0.18, 0.96);`
+        baseRough = mix(baseRough, 0.15, wetMarbleMask * 0.82);
+        roughnessFactor = clamp(mix(baseRough, 0.24, gFiligreeMask), 0.14, 0.96);`
       )
       .replace(
         '#include <normal_fragment_maps>',
@@ -1905,7 +1938,7 @@ export function createParadiseGroundPbrMaterial(
         #include <opaque_fragment>`
       );
   };
-  material.customProgramCacheKey = () => 'paradise-plaza-pbr-v7';
+  material.customProgramCacheKey = () => 'paradise-plaza-pbr-v8';
 
   return { material, uniforms };
 }
@@ -2390,13 +2423,17 @@ export function createCrystalWaterMaterial(customUniforms?: Partial<{
   skyTopColor: string | THREE.Color;
   horizonColor: string | THREE.Color;
   rectMode: boolean;
+  reflectionTexture: THREE.Texture | null;
 }>): THREE.ShaderMaterial {
   const custom = {
     uTime: { value: 0.0 },
     uSunDirection: { value: resolveSunDir(customUniforms?.sunDirection) },
     uSkyTopColor: { value: toColor(customUniforms?.skyTopColor, '#1e64c8') },
     uHorizonColor: { value: toColor(customUniforms?.horizonColor, '#b8cbe8') },
-    uRectMode: { value: customUniforms?.rectMode ? 1.0 : 0.0 }
+    uRectMode: { value: customUniforms?.rectMode ? 1.0 : 0.0 },
+    tReflection: { value: customUniforms?.reflectionTexture ?? null },
+    uHasReflection: { value: customUniforms?.reflectionTexture ? 1.0 : 0.0 },
+    uTextureMatrix: { value: new THREE.Matrix4() }
   };
   const uniforms = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, custom]);
 
@@ -2406,8 +2443,10 @@ export function createCrystalWaterMaterial(customUniforms?: Partial<{
       #include <fog_pars_vertex>
       uniform float uTime;
       uniform float uRectMode;
+      uniform mat4 uTextureMatrix;
       varying vec3 vWorldPos;
       varying vec2 vUv;
+      varying vec4 vReflCoord;
 
       void main() {
         vUv = uv;
@@ -2415,11 +2454,12 @@ export function createCrystalWaterMaterial(customUniforms?: Partial<{
         float distCenter = uRectMode > 0.5
           ? max(abs(uv.x - 0.5), abs(uv.y - 0.5))
           : length(uv - 0.5);
-        float ripple = sin(distCenter * 24.0 - uTime * 2.1) * 0.008 * (1.0 - smoothstep(0.28, 0.5, distCenter));
-        float edgeWave = sin(distCenter * 44.0 + uTime * 1.7) * 0.004 * smoothstep(0.35, 0.49, distCenter);
+        float ripple = sin(distCenter * 24.0 - uTime * 2.1) * 0.006 * (1.0 - smoothstep(0.28, 0.5, distCenter));
+        float edgeWave = sin(distCenter * 44.0 + uTime * 1.7) * 0.003 * smoothstep(0.35, 0.49, distCenter);
         p.y += ripple + edgeWave;
         vec4 worldPos = modelMatrix * vec4(p, 1.0);
         vWorldPos = worldPos.xyz;
+        vReflCoord = uTextureMatrix * worldPos;
         vec4 mvPosition = viewMatrix * worldPos;
         gl_Position = projectionMatrix * mvPosition;
         #include <fog_vertex>
@@ -2432,9 +2472,12 @@ export function createCrystalWaterMaterial(customUniforms?: Partial<{
       uniform vec3 uSkyTopColor;
       uniform vec3 uHorizonColor;
       uniform float uRectMode;
+      uniform sampler2D tReflection;
+      uniform float uHasReflection;
 
       varying vec3 vWorldPos;
       varying vec2 vUv;
+      varying vec4 vReflCoord;
 
       float cwHash(vec2 p) {
         p = fract(p * vec2(127.1, 311.7));
@@ -2453,17 +2496,18 @@ export function createCrystalWaterMaterial(customUniforms?: Partial<{
         );
       }
 
-      // Multi-octave micro-ripple heightfield for tangent-space normal perturbation
+      // Multi-scale wind capillary ripples + concentric basin ripples
       float rippleHeight(vec2 xz, float r, vec2 centerDir) {
-        float w1 = cwNoise(xz * 1.6 + vec2(uTime * 0.24, -uTime * 0.16));
-        float w2 = cwNoise(xz * 3.8 - vec2(uTime * 0.18, uTime * 0.26));
-        float w3 = cwNoise(xz * 8.6 + vec2(-uTime * 0.30, uTime * 0.14));
-        float copingRipple = sin((1.0 - r) * 52.0 - uTime * 2.2) * smoothstep(0.72, 0.98, r) * 0.20;
-        float centerRing = sin(r * 22.0 - uTime * 1.8) * (1.0 - smoothstep(0.0, 0.85, r)) * 0.12;
-        return w1 * 0.45 + w2 * 0.35 + w3 * 0.20 + copingRipple + centerRing;
+        float w1 = cwNoise(xz * 1.45 + vec2(uTime * 0.22, -uTime * 0.14));
+        float w2 = cwNoise(xz * 3.4 - vec2(uTime * 0.16, uTime * 0.24));
+        float w3 = cwNoise(xz * 7.8 + vec2(-uTime * 0.28, uTime * 0.16));
+        float w4 = cwNoise(xz * 16.5 + vec2(uTime * 0.34, uTime * 0.22));
+        float copingRipple = sin((1.0 - r) * 48.0 - uTime * 2.0) * smoothstep(0.78, 0.98, r) * 0.12;
+        float centerRing = sin(r * 24.0 - uTime * 2.1) * (1.0 - smoothstep(0.0, 0.85, r)) * 0.10;
+        return w1 * 0.38 + w2 * 0.30 + w3 * 0.20 + w4 * 0.12 + copingRipple + centerRing;
       }
 
-      // Organic dappled FBM refracted light shimmer (replaces artificial sine-grid lines)
+      // Organic dappled FBM refracted light shimmer
       float diamondCaustic(vec2 uv) {
         vec2 p1 = uv * 1.45 + vec2(uTime * 0.14, -uTime * 0.10);
         vec2 p2 = uv * 2.65 + vec2(-uTime * 0.12, uTime * 0.15);
@@ -2483,34 +2527,34 @@ export function createCrystalWaterMaterial(customUniforms?: Partial<{
         if (uRectMode < 0.5 && r > 1.0) discard;
 
         vec2 cDir = normalize(uvCentered + vec2(0.0001));
-        float eps = 0.045;
+        float eps = 0.04;
         float hC = rippleHeight(p, r, cDir);
         float hX = rippleHeight(p + vec2(eps, 0.0), r, cDir);
         float hZ = rippleHeight(p + vec2(0.0, eps), r, cDir);
 
-        // Mirror-calm reflecting canal gets gentler normal slope so reflections stay razor-sharp
-        float normalAmp = uRectMode > 0.5 ? 0.55 : 1.15;
+        // Mirror-calm reflecting canal & pool preserve sharp recognizable reflections while shimmering gently
+        float normalAmp = uRectMode > 0.5 ? 0.36 : 0.78;
         vec3 N = normalize(vec3((hC - hX) * normalAmp, 1.0, (hC - hZ) * normalAmp));
         vec3 V = normalize(cameraPosition - vWorldPos);
         vec3 L = normalize(uSunDirection);
         vec3 R = reflect(-V, N);
 
-        // True Schlick Fresnel for clear mirror water (F0 = 0.025, crisp reflections at grazing view angles!)
+        // True Schlick Fresnel for deep luminous mirror water (F0 = 0.025)
         float NdotV = max(dot(N, V), 0.0);
-        float fresnel = 0.025 + 0.975 * pow(max(1.0 - NdotV, 0.0), 4.2);
+        float fresnel = 0.025 + 0.975 * pow(max(1.0 - NdotV, 0.0), 4.0);
         float reflMix = uRectMode > 0.5
-          ? clamp(0.32 + fresnel * 0.64, 0.32, 0.94)
-          : clamp(0.18 + fresnel * 0.74, 0.18, 0.88);
+          ? clamp(0.46 + fresnel * 0.50, 0.46, 0.96)
+          : clamp(0.28 + fresnel * 0.66, 0.28, 0.93);
 
-        // Celestial sky reflection + golden-hour horizon gradient + rainbow shimmer
+        // Rich procedural fallback reflection (golden sky, rainbow arc, marble dome, sakura & braziers)
         float skyH = clamp(R.y, 0.0, 1.0);
-        vec3 skyRefl = mix(uHorizonColor * 0.68, uSkyTopColor * 0.95, smoothstep(0.0, 0.46, skyH));
+        vec3 skyRefl = mix(uHorizonColor * 0.62, uSkyTopColor * 0.92, smoothstep(0.0, 0.44, skyH));
         float sunReflAlign = pow(max(dot(R, L), 0.0), 6.0);
         skyRefl += vec3(0.96, 0.66, 0.34) * sunReflAlign * 0.38;
-        float rainbowTint = smoothstep(0.16, 0.48, R.y) * smoothstep(0.82, 0.44, R.y);
-        skyRefl += vec3(0.32, 0.36, 0.54) * rainbowTint * 0.24;
+        float rainbowBand = exp(-pow((R.y - 0.32) / 0.14, 2.0));
+        vec3 rainbowSpectral = mix(vec3(0.48, 0.32, 0.86), vec3(0.92, 0.56, 0.24), clamp((R.y - 0.20) * 3.5, 0.0, 1.0));
+        skyRefl += rainbowSpectral * rainbowBand * 0.28;
 
-        // Analytical reflection of the Grand Fountain, Golden Rotunda & Colonnade Pergola
         vec3 toTemple = vec3(0.0, 4.5, -14.0) - vWorldPos;
         float templeDist = length(toTemple.xz);
         vec2 templeDirXZ = normalize(toTemple.xz);
@@ -2519,22 +2563,16 @@ export function createCrystalWaterMaterial(customUniforms?: Partial<{
         float elevTemple = clamp(R.y, 0.0, 1.0);
         float inDomeProfile = smoothstep(0.84, 0.96, alignXZ) * smoothstep(0.01, 0.12, elevTemple) * smoothstep(0.58, 0.20, elevTemple);
         float columnStripes = 0.5 + 0.5 * cos((atan(reflXZ.x, -reflXZ.y) * 32.0));
-        float domeRib = smoothstep(0.34, 0.50, elevTemple) * (0.55 + 0.45 * cos(atan(reflXZ.x, -reflXZ.y) * 16.0));
-        vec3 marbleReflCol = mix(vec3(0.92, 0.88, 0.82), vec3(1.05, 0.84, 0.40), smoothstep(0.18, 0.36, elevTemple));
+        vec3 marbleReflCol = mix(vec3(0.86, 0.80, 0.74), vec3(1.0, 0.80, 0.36), smoothstep(0.18, 0.36, elevTemple));
         marbleReflCol *= 0.62 + 0.38 * columnStripes;
-        marbleReflCol += vec3(1.05, 0.78, 0.28) * domeRib * 0.32;
-        float lanternWarmRefl = exp(-pow((elevTemple - 0.16) * 14.0, 2.0)) * smoothstep(0.90, 0.98, alignXZ);
-        marbleReflCol += vec3(1.15, 0.76, 0.26) * lanternWarmRefl * 0.48;
         float templeMask = inDomeProfile * clamp(22.0 / max(templeDist, 10.0), 0.35, 1.0);
-        vec3 envRefl = mix(skyRefl, marbleReflCol, templeMask * 0.82);
+        vec3 envRefl = mix(skyRefl, marbleReflCol, templeMask * 0.80);
 
-        // Natural sakura canopy & warm brazier firelight reflections along canal edges (NO white edge blowout!)
         if (uRectMode > 0.5) {
           float borderBand = smoothstep(0.32, 0.86, abs(uvCentered.x) * 2.0);
           float sakuraDapple = 0.55 + 0.45 * cwNoise(vec2(p.x * 0.8, p.y * 0.6 + uTime * 0.12));
-          envRefl = mix(envRefl, vec3(0.76, 0.52, 0.62), borderBand * sakuraDapple * 0.34);
+          envRefl = mix(envRefl, vec3(0.76, 0.46, 0.58), borderBand * sakuraDapple * 0.36);
 
-          // Warm golden fire reflections aligned with the 5 pairs of canal braziers (z = 12, 16, 20, 24, 28)
           float brazierZ = abs(fract((p.y - 12.0) * 0.25 + 0.5) - 0.5) * 4.0;
           float fireCone = exp(-brazierZ * brazierZ * 2.6) * smoothstep(0.35, 0.94, abs(uvCentered.x) * 2.0);
           float fireFlicker = 0.78 + 0.22 * sin(uTime * 8.5 + p.y * 3.1) * cos(uTime * 5.3 + p.x * 4.0);
@@ -2542,16 +2580,27 @@ export function createCrystalWaterMaterial(customUniforms?: Partial<{
           envRefl += vec3(1.18, 0.58, 0.14) * fireCone * fireFlicker * inCanalSpan * 0.52;
         } else {
           float sakuraFlank = smoothstep(0.35, 0.85, abs(reflXZ.x)) * smoothstep(0.02, 0.16, R.y) * smoothstep(0.42, 0.16, R.y);
-          envRefl = mix(envRefl, vec3(0.84, 0.58, 0.68), sakuraFlank * 0.32);
+          envRefl = mix(envRefl, vec3(0.84, 0.52, 0.64), sakuraFlank * 0.34);
+        }
+
+        // Live planar mirror reflection sampling (reflects sky, rainbow, marble colonnade, fountain & sakura!)
+        if (uHasReflection > 0.5 && vReflCoord.w > 0.001) {
+          vec2 distort = N.xz * (uRectMode > 0.5 ? 0.018 : 0.032);
+          vec2 reflUv = (vReflCoord.xy / vReflCoord.w) + distort;
+          vec2 clampedUv = clamp(reflUv, vec2(0.003), vec2(0.997));
+          vec3 liveRefl = texture2D(tReflection, clampedUv).rgb;
+          float uvValid = smoothstep(0.0, 0.04, reflUv.x) * smoothstep(1.0, 0.96, reflUv.x)
+                        * smoothstep(0.0, 0.04, reflUv.y) * smoothstep(1.0, 0.96, reflUv.y);
+          envRefl = mix(envRefl, liveRefl, 0.92 * uvValid);
         }
 
         // Crisp HDR sun specular glints + micro-sparkle
-        float sunSpec = pow(max(dot(R, L), 0.0001), 160.0) * 1.75;
-        float sunSoft = pow(max(dot(R, L), 0.0001), 24.0) * 0.22;
+        float sunSpec = pow(max(dot(R, L), 0.0001), 180.0) * 1.85;
+        float sunSoft = pow(max(dot(R, L), 0.0001), 28.0) * 0.18;
 
-        // Subtle refracted underwater sunlight shimmer on submerged Carrara-mosaic pool/canal floor
+        // Deep luminous jewel-sapphire water absorption + underwater marble floor caustics
         vec3 refracted = refract(-V, N, 0.75);
-        float depth = mix(0.46, 0.18, smoothstep(0.35, 0.98, r));
+        float depth = mix(0.52, 0.20, smoothstep(0.35, 0.98, r));
         vec2 floorXZ = p + refracted.xz * depth;
         float causticR = diamondCaustic(floorXZ + vec2(0.02, 0.0));
         float causticG = diamondCaustic(floorXZ);
@@ -2562,27 +2611,27 @@ export function createCrystalWaterMaterial(customUniforms?: Partial<{
         float mosaicRing = uRectMode > 0.5
           ? smoothstep(0.90, 0.99, abs(sin(floorXZ.x * 2.2)) * abs(sin(floorXZ.y * 2.2)))
           : smoothstep(0.90, 0.99, cos(floorR * 4.2)) * (1.0 - smoothstep(4.2, 5.2, floorR));
-        vec3 deepAqua = vec3(0.04, 0.22, 0.34);
-        vec3 shallowPearl = vec3(0.14, 0.40, 0.50);
-        vec3 waterBody = mix(deepAqua, shallowPearl, smoothstep(0.36, 0.96, r) * 0.55 + hC * 0.14);
-        waterBody = mix(waterBody, vec3(0.46, 0.38, 0.22), mosaicRing * 0.24 * (1.0 - r * 0.35));
-        vec3 goldenCaustic = vec3(0.92, 0.74, 0.38) * (causticsRgb.r * 0.45 + causticsRgb.g * 0.55);
-        vec3 aquaCaustic = vec3(0.32, 0.72, 0.86) * causticsRgb;
-        waterBody += mix(aquaCaustic, goldenCaustic, 0.55) * 0.34;
+        vec3 deepAqua = vec3(0.014, 0.085, 0.155);
+        vec3 shallowPearl = vec3(0.045, 0.19, 0.27);
+        vec3 waterBody = mix(deepAqua, shallowPearl, smoothstep(0.42, 0.96, r) * 0.50 + hC * 0.12);
+        waterBody = mix(waterBody, vec3(0.38, 0.30, 0.16), mosaicRing * 0.22 * (1.0 - r * 0.35));
+        vec3 goldenCaustic = vec3(0.96, 0.76, 0.36) * (causticsRgb.r * 0.45 + causticsRgb.g * 0.55);
+        vec3 aquaCaustic = vec3(0.28, 0.68, 0.84) * causticsRgb;
+        waterBody += mix(aquaCaustic, goldenCaustic, 0.55) * 0.32;
 
         vec3 col = mix(waterBody, envRefl, reflMix);
         col += vec3(1.0, 0.88, 0.62) * (sunSpec + sunSoft);
 
-        // Soft wet-stone meniscus darkening & gentle coping ripple (ZERO harsh white border glow!)
-        float meniscus = smoothstep(0.84, 0.99, r);
-        col = mix(col, col * 0.70, meniscus * 0.55);
-        float copingRipple = smoothstep(0.90, 0.99, r) * (0.06 + 0.04 * sin((1.0 - r) * 48.0 - uTime * 2.2));
-        col = mix(col, vec3(0.76, 0.84, 0.90), clamp(copingRipple, 0.0, 0.12));
+        // Wet-marble shoreline meniscus darkening (clean natural contact shadow at water edge, zero milky rim!)
+        float meniscus = smoothstep(0.88, 0.995, r);
+        col = mix(col, col * 0.50, meniscus * 0.68);
+        float edgeSparkle = smoothstep(0.94, 0.99, r) * pow(max(hC, 0.0), 3.0) * 0.14;
+        col += vec3(0.72, 0.84, 0.94) * edgeSparkle;
 
         float edgeAlpha = uRectMode > 0.5
-          ? (1.0 - smoothstep(0.935, 1.0, abs(uvCentered.x) * 2.0)) * (1.0 - smoothstep(0.96, 1.0, abs(uvCentered.y) * 2.0))
-          : (1.0 - smoothstep(0.965, 1.0, r));
-        float alpha = mix(0.78, 0.95, reflMix) * edgeAlpha;
+          ? (1.0 - smoothstep(0.94, 1.0, abs(uvCentered.x) * 2.0)) * (1.0 - smoothstep(0.96, 1.0, abs(uvCentered.y) * 2.0))
+          : (1.0 - smoothstep(0.968, 1.0, r));
+        float alpha = mix(0.84, 0.98, reflMix) * edgeAlpha;
         gl_FragColor = vec4(col, alpha);
         #include <fog_fragment>
       }
@@ -3750,31 +3799,33 @@ export function createFountainWaterJetMaterial(): THREE.ShaderMaterial {
       }
 
       void main() {
-        // vUv.x across ribbon/sheet width [0..1], vUv.y along water stream [0..1]
+        // vUv.x across droplet stream width [0..1], vUv.y along water trajectory [0..1]
         float flowT = vUv.y;
         float latCenter = sin(clamp(vUv.x, 0.0, 1.0) * 3.14159265);
-        float latFeather = pow(max(latCenter, 0.0), 1.35);
+        float latFeather = pow(max(latCenter, 0.0), 1.85);
 
-        float warp = (fwNoise(vec2(vUv.x * 6.0, flowT * 4.0 - uTime * 1.4)) - 0.5) * 0.16;
-        float streamA = fwFbm(vec2(vUv.x * 11.0 + warp, flowT * 5.0 - uTime * 2.8));
-        float streamB = fwFbm(vec2(vUv.x * 24.0 - warp * 1.5, flowT * 9.0 - uTime * 4.4));
-        float foamMix = streamA * 0.58 + streamB * 0.42;
+        float warp = (fwNoise(vec2(vUv.x * 7.0, flowT * 5.0 - uTime * 1.6)) - 0.5) * 0.18;
+        // High-frequency vertical water filament breakup so streams read as cascading droplets & mist, not flat ribbons
+        float filaments = 0.5 + 0.5 * sin((vUv.x + warp * 0.35) * 34.0 + sin(flowT * 8.0 - uTime * 3.6) * 1.4);
+        float filamentMask = pow(filaments, 1.45);
+        float streamA = fwFbm(vec2(vUv.x * 13.0 + warp, flowT * 6.0 - uTime * 3.1));
+        float streamB = fwFbm(vec2(vUv.x * 28.0 - warp * 1.4, flowT * 11.0 - uTime * 4.8));
+        float dropletBreakup = smoothstep(0.32, 0.80, streamA * 0.52 + streamB * 0.48) * (0.35 + 0.65 * filamentMask);
 
-        float mistBreakup = smoothstep(0.28, 0.78, foamMix + (1.0 - flowT) * 0.14);
-        float endDissolve = smoothstep(0.0, 0.08, flowT) * smoothstep(1.0, 0.80, flowT - (foamMix - 0.5) * 0.14);
-        float sparkle = pow(max(streamA * streamB, 0.0001), 2.8) * 1.25;
+        float endDissolve = smoothstep(0.0, 0.10, flowT) * smoothstep(1.0, 0.72, flowT - (streamA - 0.5) * 0.18);
+        float sparkle = pow(max(streamA * streamB * filamentMask, 0.0001), 2.4) * 1.65;
 
         vec3 N = normalize(vWorldNormal);
         vec3 V = normalize(cameraPosition - vWorldPos);
-        float fresnel = 0.05 + 0.95 * pow(max(1.0 - abs(dot(N, V)), 0.0), 3.2);
-        vec3 skyWater = mix(vec3(0.32, 0.66, 0.82), vec3(0.84, 0.93, 1.0), fresnel * 0.72);
+        float fresnel = 0.04 + 0.96 * pow(max(1.0 - abs(dot(N, V)), 0.0), 3.0);
+        vec3 skyWater = mix(vec3(0.24, 0.56, 0.74), vec3(0.84, 0.93, 1.0), fresnel * 0.72);
 
-        vec3 waterCol = mix(skyWater, vec3(0.96, 0.99, 1.02), mistBreakup * 0.74);
-        waterCol += vec3(1.0, 0.95, 0.84) * sparkle * 0.55;
+        vec3 waterCol = mix(skyWater, vec3(0.95, 0.98, 1.02), dropletBreakup * 0.72);
+        waterCol += vec3(1.0, 0.94, 0.80) * sparkle * 0.65;
 
-        float alpha = (0.18 + mistBreakup * 0.46 + sparkle * 0.14) * latFeather * endDissolve;
+        float alpha = (0.06 + dropletBreakup * 0.42 + sparkle * 0.16) * latFeather * endDissolve;
         if (alpha < 0.015) discard;
-        gl_FragColor = vec4(waterCol, clamp(alpha, 0.0, 0.76));
+        gl_FragColor = vec4(waterCol, clamp(alpha, 0.0, 0.62));
         #include <fog_fragment>
       }
     `,
@@ -3832,12 +3883,14 @@ export function createFountainSplashRingMaterial(): THREE.ShaderMaterial {
       void main() {
         // vUv.y is radial across ring [0..1], vUv.x is angular around ring [0..1]
         float radial = sin(clamp(vUv.y, 0.0, 1.0) * 3.14159265);
-        float ripple = 0.5 + 0.5 * sin(vUv.y * 18.0 - uTime * 5.2);
-        float foam = srNoise(vec2(vUv.x * 32.0 + uTime * 0.35, vUv.y * 6.0 - uTime * 1.8));
-        float mask = pow(max(radial, 0.0), 1.4) * smoothstep(0.28, 0.78, foam * 0.68 + ripple * 0.32);
+        float ripple = 0.5 + 0.5 * sin(vUv.y * 24.0 - uTime * 5.6);
+        float foamA = srNoise(vec2(vUv.x * 42.0 + uTime * 0.35, vUv.y * 8.0 - uTime * 2.1));
+        float foamB = srNoise(vec2(vUv.x * 84.0 - uTime * 0.25, vUv.y * 14.0 - uTime * 3.2));
+        float foam = foamA * 0.6 + foamB * 0.4;
+        float mask = pow(max(radial, 0.0), 1.7) * smoothstep(0.34, 0.82, foam * 0.64 + ripple * 0.36);
         if (mask < 0.015) discard;
-        vec3 col = mix(vec3(0.76, 0.90, 0.98), vec3(0.98, 0.99, 1.0), foam);
-        gl_FragColor = vec4(col, mask * 0.42);
+        vec3 col = mix(vec3(0.66, 0.86, 0.96), vec3(0.98, 0.99, 1.0), foam);
+        gl_FragColor = vec4(col, mask * 0.50);
         #include <fog_fragment>
       }
     `,
@@ -4123,35 +4176,37 @@ export function createGoldenBrazierFlameMaterial(): THREE.ShaderMaterial {
 
       void main() {
         float h = clamp(vUv.y, 0.0, 1.0);
-        float radialX = abs(vUv.x - 0.5) * 2.0;
+        // Smooth radial-safe UV envelope across curved/crossed flame plumes (zero sharp quad corners)
+        float radX = abs(vUv.x - 0.5) * 2.0;
+        float edgeMask = pow(max(1.0 - radX * radX, 0.0), 1.6);
 
-        vec2 fCoord = vec2((vUv.x - 0.5) * 3.8 + vSeed, h * 3.2 - uTime * 3.6);
+        vec2 fCoord = vec2((vUv.x - 0.5) * 3.4 + vSeed, h * 3.0 - uTime * 3.8);
         float turbA = bfFbm(fCoord);
-        float turbB = bfFbm(fCoord * 2.1 - vec2(0.0, uTime * 2.8));
-        float fireNoise = turbA * 0.65 + turbB * 0.35;
+        float turbB = bfFbm(fCoord * 2.3 - vec2(sin(uTime * 1.5) * 0.3, uTime * 3.1));
+        float fireNoise = turbA * 0.62 + turbB * 0.38;
 
-        float flicker = 0.84 + 0.16 * sin(uTime * 11.0 + vSeed * 4.0 + h * 6.0);
-        float widthEnv = (0.86 - h * 0.68) * (0.72 + fireNoise * 0.55);
-        float flameBody = smoothstep(widthEnv, widthEnv * 0.12, radialX);
-        float baseFade = smoothstep(0.0, 0.12, h);
-        float tipCarve = smoothstep(1.0, 0.25 + fireNoise * 0.38, h);
+        float flicker = 0.85 + 0.15 * sin(uTime * 11.0 + vSeed * 4.0 + h * 6.0);
+        float widthEnv = (0.90 - pow(h, 0.78) * 0.72) * (0.68 + fireNoise * 0.58);
+        float flameBody = smoothstep(widthEnv, widthEnv * 0.08, radX) * edgeMask;
+        float baseFade = smoothstep(0.0, 0.14, h);
+        float tipCarve = smoothstep(1.0, 0.24 + fireNoise * 0.42, h);
         float tongue = flameBody * baseFade * tipCarve;
 
-        // Rising glowing ember sparks
-        float spark = pow(max(bfNoise(vec2(vUv.x * 16.0 + vSeed, h * 14.0 - uTime * 5.8)), 0.0), 8.0)
-                    * smoothstep(0.15, 0.65, h) * smoothstep(1.0, 0.72, h) * 1.4;
+        // Rising glowing ember sparks inside flame plume
+        float spark = pow(max(bfNoise(vec2(vUv.x * 18.0 + vSeed, h * 15.0 - uTime * 6.2)), 0.0), 9.0)
+                    * smoothstep(0.18, 0.65, h) * smoothstep(1.0, 0.72, h) * edgeMask * 1.6;
 
-        // Rich saturated ember-crimson -> fiery amber-orange -> luminous golden heart (NO soapy beige!)
-        float heat = clamp((1.0 - radialX * 0.9) * (1.0 - h * 0.58) * (0.62 + fireNoise * 0.55), 0.0, 1.0);
-        vec3 outerCrimson = vec3(0.98, 0.16, 0.02);
-        vec3 midAmber = vec3(1.38, 0.52, 0.05);
-        vec3 innerGold = vec3(1.68, 1.08, 0.24);
-        vec3 col = mix(outerCrimson, midAmber, smoothstep(0.15, 0.55, heat));
-        col = mix(col, innerGold, smoothstep(0.55, 0.95, heat));
+        // Incandescent white-gold core -> fiery amber-orange -> deep ember-crimson outer wisps
+        float heat = clamp((1.0 - radX * 0.85) * (1.0 - h * 0.62) * (0.58 + fireNoise * 0.58), 0.0, 1.0);
+        vec3 outerCrimson = vec3(0.96, 0.16, 0.02);
+        vec3 midAmber = vec3(1.36, 0.52, 0.06);
+        vec3 innerGold = vec3(1.85, 1.24, 0.36);
+        vec3 col = mix(outerCrimson, midAmber, smoothstep(0.12, 0.52, heat));
+        col = mix(col, innerGold, smoothstep(0.52, 0.94, heat));
         col *= flicker;
-        col += vec3(1.5, 0.85, 0.18) * spark;
+        col += vec3(1.65, 0.90, 0.22) * spark;
 
-        float alpha = clamp(tongue * 0.58 + spark * 0.45, 0.0, 0.78);
+        float alpha = clamp(tongue * 0.68 + spark * 0.45, 0.0, 0.84);
         if (alpha < 0.02) discard;
         gl_FragColor = vec4(col, alpha);
         #include <fog_fragment>
@@ -4224,5 +4279,172 @@ export function createDistantHorizonSilhouetteMaterial(customUniforms?: Partial<
     transparent: true,
     depthWrite: true,
     side: THREE.DoubleSide
+  });
+}
+
+/**
+ * 23. Rising Glowing Brazier Ember Sparks (`THREE.Points` with AdditiveBlending)
+ */
+export function createBrazierEmberSparksMaterial(): THREE.ShaderMaterial {
+  const custom = {
+    uTime: { value: 0.0 }
+  };
+  const uniforms = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, custom]);
+
+  return new THREE.ShaderMaterial({
+    uniforms,
+    vertexShader: /* glsl */ `
+      #include <fog_pars_vertex>
+      uniform float uTime;
+      attribute float aPhase;
+      attribute float aSize;
+      varying float vLife;
+      varying float vPhase;
+
+      void main() {
+        vPhase = aPhase;
+        float life = fract(aPhase + uTime * 0.45);
+        vLife = life;
+        vec3 p = position;
+        p.y += life * 1.85;
+        p.x += sin(life * 9.0 + aPhase * 18.0) * (0.08 + life * 0.24);
+        p.z += cos(life * 8.0 + aPhase * 14.0) * (0.08 + life * 0.24);
+
+        vec4 mvPosition = modelViewMatrix * vec4(p, 1.0);
+        gl_Position = projectionMatrix * mvPosition;
+        gl_PointSize = clamp(aSize * (1.0 - life * 0.55) * (135.0 / max(-mvPosition.z, 1.2)), 1.5, 9.0);
+        #include <fog_vertex>
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      #include <fog_pars_fragment>
+      uniform float uTime;
+      varying float vLife;
+      varying float vPhase;
+
+      void main() {
+        vec2 c = gl_PointCoord - 0.5;
+        float d = length(c);
+        if (d > 0.5) discard;
+        float core = exp(-d * d * 18.0);
+        float fade = smoothstep(0.0, 0.14, vLife) * smoothstep(1.0, 0.35, vLife);
+        float twinkle = 0.65 + 0.35 * sin(uTime * 14.0 + vPhase * 42.0);
+        vec3 col = mix(vec3(1.4, 0.42, 0.06), vec3(1.85, 1.22, 0.32), core);
+        gl_FragColor = vec4(col, core * fade * twinkle * 0.92);
+        #include <fog_fragment>
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    fog: true
+  });
+}
+
+/**
+ * 24. Warm Golden Brazier Firelight Bounce Pools on Nearby Marble Tiles
+ */
+export function createBrazierBouncePoolMaterial(): THREE.ShaderMaterial {
+  const custom = {
+    uTime: { value: 0.0 }
+  };
+  const uniforms = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, custom]);
+
+  return new THREE.ShaderMaterial({
+    uniforms,
+    vertexShader: /* glsl */ `
+      #include <fog_pars_vertex>
+      varying vec2 vUv;
+      varying float vSeed;
+      void main() {
+        vUv = uv;
+        #ifdef USE_INSTANCING
+        vSeed = instanceMatrix[3].x * 0.71 + instanceMatrix[3].z * 0.43;
+        vec4 worldPos = modelMatrix * instanceMatrix * vec4(position, 1.0);
+        #else
+        vSeed = 0.0;
+        vec4 worldPos = modelMatrix * vec4(position, 1.0);
+        #endif
+        vec4 mvPosition = viewMatrix * worldPos;
+        gl_Position = projectionMatrix * mvPosition;
+        #include <fog_vertex>
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      #include <fog_pars_fragment>
+      uniform float uTime;
+      varying vec2 vUv;
+      varying float vSeed;
+
+      void main() {
+        float r = length(vUv - 0.5) * 2.0;
+        if (r > 1.0) discard;
+        float falloff = exp(-r * r * 3.8) * (1.0 - smoothstep(0.55, 1.0, r));
+        float flicker = 0.86 + 0.14 * sin(uTime * 8.4 + vSeed * 5.0) * cos(uTime * 5.2 + vSeed * 3.1);
+        vec3 bounceCol = mix(vec3(1.0, 0.46, 0.10), vec3(1.25, 0.78, 0.24), exp(-r * r * 6.0));
+        gl_FragColor = vec4(bounceCol * flicker, falloff * 0.34);
+        #include <fog_fragment>
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    fog: true
+  });
+}
+
+/**
+ * 25. Parabolic Fountain Droplet Spray & Aerated Splash Particles (`THREE.Points`)
+ */
+export function createFountainDropletSprayMaterial(): THREE.ShaderMaterial {
+  const custom = {
+    uTime: { value: 0.0 }
+  };
+  const uniforms = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, custom]);
+
+  return new THREE.ShaderMaterial({
+    uniforms,
+    vertexShader: /* glsl */ `
+      #include <fog_pars_vertex>
+      uniform float uTime;
+      attribute float aPhase;
+      attribute float aSize;
+      attribute vec3 aVel;
+      varying float vLife;
+      varying float vPhase;
+
+      void main() {
+        vPhase = aPhase;
+        float life = fract(aPhase + uTime * 0.62);
+        vLife = life;
+        vec3 p = position + aVel * life + vec3(0.0, -4.4 * life * life, 0.0);
+
+        vec4 mvPosition = modelViewMatrix * vec4(p, 1.0);
+        gl_Position = projectionMatrix * mvPosition;
+        gl_PointSize = clamp(aSize * (0.85 + life * 0.65) * (140.0 / max(-mvPosition.z, 1.5)), 2.2, 16.0);
+        #include <fog_vertex>
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      #include <fog_pars_fragment>
+      uniform float uTime;
+      varying float vLife;
+      varying float vPhase;
+
+      void main() {
+        vec2 c = gl_PointCoord - 0.5;
+        float d = length(c);
+        if (d > 0.5) discard;
+        float droplet = exp(-d * d * 12.0) * smoothstep(0.5, 0.14, d);
+        float glint = 0.75 + 0.25 * sin(uTime * 10.0 + vPhase * 32.0);
+        float fade = smoothstep(0.0, 0.10, vLife) * smoothstep(1.0, 0.68, vLife);
+        vec3 col = mix(vec3(0.74, 0.90, 0.98), vec3(1.0, 0.98, 0.92), droplet * glint);
+        gl_FragColor = vec4(col, droplet * fade * 0.62);
+        #include <fog_fragment>
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+    fog: true
   });
 }

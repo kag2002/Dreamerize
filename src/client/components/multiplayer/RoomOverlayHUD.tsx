@@ -1301,8 +1301,7 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
           style={{
             position: 'fixed',
             bottom: '76px',
-            left: '50%',
-            transform: 'translateX(-220px)',
+            left: 'max(16px, calc(50vw - 360px))',
             width: 'min(320px, calc(100vw - 32px))',
             maxHeight: 'min(52vh, 360px)',
             zIndex: 55,
@@ -1662,8 +1661,7 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
           style={{
             position: 'fixed',
             bottom: '76px',
-            left: '50%',
-            transform: 'translateX(60px)',
+            right: 'max(16px, calc(50vw - 375px))',
             width: 'min(312px, calc(100vw - 32px))',
             zIndex: 55,
             pointerEvents: 'auto',
@@ -1934,12 +1932,12 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
           pointerEvents: 'auto',
           width: 'max-content',
           maxWidth: 'min(92vw, 780px)',
-          minHeight: '48px',
+          minHeight: '46px',
           borderRadius: '999px',
-          padding: '5px 8px',
+          padding: '4px 6px',
           display: 'flex',
           alignItems: 'center',
-          gap: '6px',
+          gap: '5px',
           flexWrap: 'nowrap',
           overflowX: 'auto',
           scrollbarWidth: 'none',
@@ -1947,7 +1945,7 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
         }}
       >
         {/* Zone 1 - Presence & Move */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexShrink: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '3px', flexShrink: 0 }}>
           <button
             type="button"
             data-testid="dock-avatar-btn"
@@ -1962,8 +1960,8 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
             title={`${t.hud.switchSpirit}: ${avatarName}`}
             aria-label={`${t.hud.switchSpirit}: ${avatarName}`}
             style={{
-              height: '36px',
-              padding: '0 8px 0 5px',
+              height: '34px',
+              padding: '0 6px 0 4px',
               borderRadius: '999px',
               border: '1px solid rgba(255, 255, 255, 0.09)',
               background: 'rgba(255, 255, 255, 0.05)',
@@ -1971,7 +1969,7 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
               cursor: 'pointer',
               display: 'inline-flex',
               alignItems: 'center',
-              gap: '5px',
+              gap: '4px',
               flexShrink: 0,
             }}
           >
@@ -1989,7 +1987,7 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
                 objectFit: 'contain',
               }}
             />
-            <ChevronDown size={13} color="#9ca3af" />
+            <ChevronDown size={12} color="#9ca3af" />
           </button>
 
           {/* Segmented 3rd / 1st View Toggle */}
@@ -2010,8 +2008,8 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
               onReturnFocus();
             }}
             style={{
-              height: '36px',
-              padding: '3px',
+              height: '34px',
+              padding: '2px',
               borderRadius: '999px',
               border: '1px solid rgba(255, 255, 255, 0.09)',
               background: 'rgba(255, 255, 255, 0.04)',
@@ -2025,30 +2023,30 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
             <span
               style={{
                 height: '28px',
-                padding: '0 8px',
+                padding: '0 7px',
                 borderRadius: '999px',
                 background:
                   cameraViewMode === 'third_person' ? 'rgba(255, 255, 255, 0.14)' : 'transparent',
                 color: cameraViewMode === 'third_person' ? '#f3f4f6' : '#9ca3af',
-                fontSize: '0.7rem',
+                fontSize: '0.69rem',
                 fontWeight: 600,
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: '4px',
+                gap: '3px',
               }}
             >
-              <Eye size={13} />
+              <Eye size={12} />
               <span>3rd</span>
             </span>
             <span
               style={{
                 height: '28px',
-                padding: '0 8px',
+                padding: '0 7px',
                 borderRadius: '999px',
                 background:
                   cameraViewMode === 'first_person' ? 'rgba(255, 255, 255, 0.14)' : 'transparent',
                 color: cameraViewMode === 'first_person' ? '#f3f4f6' : '#9ca3af',
-                fontSize: '0.7rem',
+                fontSize: '0.69rem',
                 fontWeight: 600,
                 display: 'inline-flex',
                 alignItems: 'center',
@@ -2071,24 +2069,24 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
             }}
             title={isFlying ? t.hud.landingBtn : t.hud.flyBtn}
             style={{
-              height: '36px',
-              padding: '0 10px',
+              height: '34px',
+              padding: '0 8px',
               borderRadius: '999px',
               border: isFlying
                 ? '1px solid rgba(255, 255, 255, 0.2)'
                 : '1px solid rgba(255, 255, 255, 0.08)',
               background: isFlying ? 'rgba(255, 255, 255, 0.14)' : 'rgba(255, 255, 255, 0.05)',
               color: isFlying ? '#f3f4f6' : '#d1d5db',
-              fontSize: '0.74rem',
+              fontSize: '0.72rem',
               fontWeight: 600,
               cursor: 'pointer',
               display: 'inline-flex',
               alignItems: 'center',
-              gap: '6px',
+              gap: '5px',
               whiteSpace: 'nowrap',
             }}
           >
-            <Wind size={15} color={isFlying ? '#38bdf8' : '#9ca3af'} />
+            <Wind size={14} color={isFlying ? '#38bdf8' : '#9ca3af'} />
             <span>{t.hud.flyBtn}</span>
             {isFlying && <ActiveDot color="#38bdf8" />}
           </button>
@@ -2111,8 +2109,8 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
             }}
             title={`${t.hud.mountsBtn}: ${t.options.locomotion[currentLocomotion]}`}
             style={{
-              height: '36px',
-              padding: '0 10px',
+              height: '34px',
+              padding: '0 8px',
               borderRadius: '999px',
               border:
                 mountsPopoverOpen || currentLocomotion !== 'walk'
@@ -2124,38 +2122,38 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
                   : 'rgba(255, 255, 255, 0.05)',
               color:
                 mountsPopoverOpen || currentLocomotion !== 'walk' ? '#f3f4f6' : '#d1d5db',
-              fontSize: '0.74rem',
+              fontSize: '0.72rem',
               fontWeight: 600,
               cursor: 'pointer',
               display: 'inline-flex',
               alignItems: 'center',
-              gap: '6px',
+              gap: '5px',
               whiteSpace: 'nowrap',
             }}
           >
-            <MountCategoryIcon category={currentMountSpec.category} size={15} />
+            <MountCategoryIcon category={currentMountSpec.category} size={14} />
             <span>{t.hud.mountsBtn}</span>
             {currentLocomotion !== 'walk' && <ActiveDot color="#38bdf8" />}
           </button>
         </div>
 
-        <HairlineDivider height={20} />
+        <HairlineDivider height={18} />
 
         {/* Zone 2 - Chat & Express */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexShrink: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '3px', flexShrink: 0 }}>
           <form
             onSubmit={handleSubmitChat}
             style={{
-              height: '36px',
+              height: '34px',
               display: 'flex',
               alignItems: 'center',
-              gap: '4px',
+              gap: '3px',
               background: chatFocused ? 'rgba(255, 255, 255, 0.09)' : 'rgba(255, 255, 255, 0.05)',
               border: chatFocused
                 ? '1px solid rgba(255, 255, 255, 0.22)'
                 : '1px solid rgba(255, 255, 255, 0.08)',
               borderRadius: '999px',
-              padding: '0 4px 0 11px',
+              padding: '0 3px 0 10px',
               transition: 'background-color 150ms ease, border-color 150ms ease',
             }}
           >
@@ -2190,12 +2188,12 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
               }}
               onChange={(e) => setChatText(e.target.value)}
               style={{
-                width: chatFocused || chatText.length > 0 ? '185px' : '128px',
+                width: chatFocused || chatText.length > 0 ? '156px' : '102px',
                 transition: 'width 180ms ease',
                 background: 'transparent',
                 border: 'none',
                 color: '#f3f4f6',
-                fontSize: '0.75rem',
+                fontSize: '0.73rem',
                 fontFamily: FONT_STACK,
                 outline: 'none',
               }}
@@ -2212,8 +2210,8 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
                 }
               }}
               style={{
-                width: '28px',
-                height: '28px',
+                width: '26px',
+                height: '26px',
                 borderRadius: '999px',
                 border: 'none',
                 background: chatText.trim()
@@ -2227,7 +2225,7 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
                 padding: 0,
               }}
             >
-              <Send size={13} />
+              <Send size={12} />
             </button>
           </form>
 
@@ -2251,8 +2249,8 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
               onReturnFocus();
             }}
             style={{
-              width: '36px',
-              height: '36px',
+              width: '34px',
+              height: '34px',
               padding: 0,
               borderRadius: '999px',
               border:
@@ -2274,7 +2272,7 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
               flexShrink: 0,
             }}
           >
-            <Smile size={16} />
+            <Smile size={15} />
           </button>
 
           {/* Signature Skill [E] */}
@@ -2289,30 +2287,30 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
               onReturnFocus();
             }}
             style={{
-              height: '36px',
-              padding: '0 11px',
+              height: '34px',
+              padding: '0 9px',
               borderRadius: '999px',
               border: '1px solid rgba(255, 255, 255, 0.12)',
               background: 'rgba(255, 255, 255, 0.08)',
               color: '#f3f4f6',
-              fontSize: '0.74rem',
+              fontSize: '0.72rem',
               fontWeight: 600,
               cursor: 'pointer',
               display: 'inline-flex',
               alignItems: 'center',
-              gap: '5px',
+              gap: '4px',
               whiteSpace: 'nowrap',
             }}
           >
-            <Zap size={15} color="#fbbf24" />
+            <Zap size={14} color="#fbbf24" />
             <span>{t.hud.actionKeyHint}</span>
           </button>
         </div>
 
-        <HairlineDivider height={20} />
+        <HairlineDivider height={18} />
 
         {/* Zone 3 - Catalog & Studio Tools */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexShrink: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '3px', flexShrink: 0 }}>
           <button
             type="button"
             data-testid="dock-discovery-btn"
@@ -2330,8 +2328,8 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
               onUiSelect?.();
             }}
             style={{
-              height: '36px',
-              padding: '0 10px',
+              height: '34px',
+              padding: '0 8px',
               borderRadius: '999px',
               border: discoveryOpen
                 ? '1px solid rgba(255, 255, 255, 0.22)'
@@ -2340,20 +2338,20 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
                 ? 'rgba(255, 255, 255, 0.14)'
                 : 'rgba(255, 255, 255, 0.05)',
               color: discoveryOpen ? '#f3f4f6' : '#d1d5db',
-              fontSize: '0.74rem',
+              fontSize: '0.72rem',
               fontWeight: 600,
               cursor: 'pointer',
               display: 'inline-flex',
               alignItems: 'center',
-              gap: '6px',
+              gap: '4px',
               whiteSpace: 'nowrap',
             }}
           >
-            <Compass size={15} color={discoveryOpen ? '#38bdf8' : '#9ca3af'} />
+            <Compass size={14} color={discoveryOpen ? '#38bdf8' : '#9ca3af'} />
             <span>{t.discovery.buttonLabel}</span>
             <span
               style={{
-                fontSize: '0.63rem',
+                fontSize: '0.6rem',
                 color: '#6b7280',
                 fontWeight: 600,
               }}
@@ -2382,8 +2380,8 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
             }}
             style={{
               position: 'relative',
-              width: '36px',
-              height: '36px',
+              width: '34px',
+              height: '34px',
               padding: 0,
               borderRadius: '999px',
               border:
@@ -2408,8 +2406,8 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
                 aria-hidden="true"
                 style={{
                   position: 'absolute',
-                  top: '5px',
-                  right: '5px',
+                  top: '4px',
+                  right: '4px',
                   width: '5px',
                   height: '5px',
                   borderRadius: '999px',

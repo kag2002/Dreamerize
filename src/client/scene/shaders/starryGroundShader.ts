@@ -176,64 +176,74 @@ export const starryGroundFragmentShader = /* glsl */ `
     meadowColor += moonFillTint * (moonDiff * 0.030 + crestRim * 0.040);
     meadowColor *= detailGrain;
 
-    // Noise-feathered Provençal golden-ochre wheat & warm garrigue patchwork extending organically across outer meadows to perimeter hedgerows (NO circular cutoff!)
-    float wWest = organicPatchMask(p, vec2(-33.0, -37.0), vec2(25.0, 26.0), 0.24, 0.38);
-    float wOuterWest = organicPatchMask(p, vec2(-74.0, -24.0), vec2(34.0, 36.0), -0.18, 0.44);
-    float wNW = organicPatchMask(p, vec2(-64.0, -58.0), vec2(32.0, 26.0), 0.36, 0.42);
-    float wSW = organicPatchMask(p, vec2(-70.0, 30.0), vec2(32.0, 28.0), -0.32, 0.42);
-    float wEast = organicPatchMask(p, vec2(34.0, -34.0), vec2(23.0, 25.0), -0.22, 0.38);
-    float wEastFront = organicPatchMask(p, vec2(34.0, -2.0), vec2(19.0, 18.0), 0.16, 0.36);
-    float wOuterEast = organicPatchMask(p, vec2(74.0, -18.0), vec2(34.0, 36.0), 0.20, 0.44);
-    float wNE = organicPatchMask(p, vec2(64.0, -56.0), vec2(32.0, 26.0), -0.34, 0.42);
-    float wSE = organicPatchMask(p, vec2(68.0, 30.0), vec2(32.0, 28.0), 0.30, 0.42);
-    float wSouthW = organicPatchMask(p, vec2(-28.0, 42.0), vec2(26.0, 24.0), 0.28, 0.40);
-    float wSouthE = organicPatchMask(p, vec2(28.0, 42.0), vec2(26.0, 24.0), -0.26, 0.40);
-    float wValley = organicPatchMask(p, vec2(0.0, -70.0), vec2(68.0, 20.0), 0.0, 0.38);
-    float outerHedgerowWarp = 1.0 - smoothstep(82.0, 118.0, radialDist + (gFbm(p * 0.025) - 0.5) * 34.0);
-    float fieldNoiseBreak = smoothstep(0.18, 0.74, gFbm(p * 0.044 + vec2(4.2, -3.1)));
+    // Noise-feathered Provençal golden-ochre wheat & warm garrigue patchwork extending organically across outer meadows & beyond viaduct (NO circular cutoff!)
+    float wWest = organicPatchMask(p, vec2(-33.0, -37.0), vec2(25.0, 26.0), 0.24, 0.44);
+    float wOuterWest = organicPatchMask(p, vec2(-76.0, -24.0), vec2(38.0, 40.0), -0.18, 0.48);
+    float wNW = organicPatchMask(p, vec2(-66.0, -64.0), vec2(36.0, 32.0), 0.36, 0.48);
+    float wSW = organicPatchMask(p, vec2(-72.0, 32.0), vec2(36.0, 34.0), -0.32, 0.48);
+    float wEast = organicPatchMask(p, vec2(34.0, -34.0), vec2(23.0, 25.0), -0.22, 0.44);
+    float wEastFront = organicPatchMask(p, vec2(34.0, -2.0), vec2(19.0, 18.0), 0.16, 0.42);
+    float wOuterEast = organicPatchMask(p, vec2(76.0, -18.0), vec2(38.0, 40.0), 0.20, 0.48);
+    float wNE = organicPatchMask(p, vec2(66.0, -62.0), vec2(36.0, 32.0), -0.34, 0.48);
+    float wSE = organicPatchMask(p, vec2(70.0, 32.0), vec2(36.0, 34.0), 0.30, 0.48);
+    float wSouthW = organicPatchMask(p, vec2(-28.0, 46.0), vec2(30.0, 28.0), 0.28, 0.46);
+    float wSouthE = organicPatchMask(p, vec2(28.0, 46.0), vec2(30.0, 28.0), -0.26, 0.46);
+    float wValley = organicPatchMask(p, vec2(0.0, -76.0), vec2(74.0, 28.0), 0.04, 0.48);
+    float wFarNorthW = organicPatchMask(p, vec2(-42.0, -96.0), vec2(34.0, 24.0), 0.22, 0.50);
+    float wFarNorthE = organicPatchMask(p, vec2(42.0, -96.0), vec2(34.0, 24.0), -0.20, 0.50);
+    float slopeFade = 1.0 - smoothstep(0.08, 0.28, slopeSteepness);
+    float fieldNoiseBreak = smoothstep(0.16, 0.72, gFbm(p * 0.036 + vec2(4.2, -3.1)));
     float fieldMask = clamp(
       max(
         max(max(wWest, wOuterWest), max(wNW, wSW)),
-        max(max(max(wEast, wEastFront), max(wOuterEast, wNE)), max(max(wSE, wValley), max(wSouthW, wSouthE)))
-      ) * (0.58 + 0.56 * fieldNoiseBreak) * (0.28 + 0.72 * outerHedgerowWarp),
+        max(
+          max(max(wEast, wEastFront), max(wOuterEast, wNE)),
+          max(max(wSE, wValley), max(max(wSouthW, wSouthE), max(wFarNorthW, wFarNorthE)))
+        )
+      ) * (0.52 + 0.62 * fieldNoiseBreak) * (0.25 + 0.75 * slopeFade),
       0.0,
       1.0
     );
 
     if (fieldMask > 0.01) {
-      vec2 furrowDir = normalize(vec2(0.45, 0.89));
-      float furrowWave = sin(dot(p, furrowDir) * 2.1 + sin(p.x * 0.09) * 1.4 + gNoise(p * 0.20) * 1.3);
+      float parcelAngle = floor(gFbm(p * 0.018 + vec2(1.7, 5.3)) * 4.0) * 0.58 + 0.35;
+      vec2 furrowDir = vec2(cos(parcelAngle), sin(parcelAngle));
+      float furrowWave = sin(dot(p, furrowDir) * 2.0 + sin(p.x * 0.08 + p.y * 0.06) * 1.5 + gNoise(p * 0.18) * 1.4);
       float rawRidge = smoothstep(-0.65, 0.75, furrowWave);
       float furrowRidge = mix(0.55, rawRidge, nearStroke);
       float strawStroke = smoothstep(0.2, 0.85, gNoise(vec2(dot(p, furrowDir) * 1.8, dot(p, vec2(-furrowDir.y, furrowDir.x)) * 0.7)));
       vec3 furrowShadow = vec3(0.012, 0.018, 0.020);
-      vec3 furrowGold = vec3(0.096, 0.068, 0.018);
-      vec3 furrowOlive = vec3(0.024, 0.046, 0.024);
-      vec3 fieldCol = mix(furrowShadow, mix(furrowOlive, furrowGold, strawStroke * 0.68 + 0.22), furrowRidge);
+      vec3 furrowGold = vec3(0.088, 0.062, 0.016);
+      vec3 furrowOlive = vec3(0.022, 0.044, 0.024);
+      vec3 fieldCol = mix(furrowShadow, mix(furrowOlive, furrowGold, strawStroke * 0.66 + 0.22), furrowRidge);
       fieldCol *= detailGrain * (0.78 + 0.38 * moonDiff);
       fieldCol += moonFillTint * crestRim * 0.04;
-      meadowColor = mix(meadowColor, fieldCol, fieldMask * 0.76 * (1.0 - rockMask * 0.7));
+      meadowColor = mix(meadowColor, fieldCol, fieldMask * 0.72 * (1.0 - rockMask * 0.7));
     }
 
-    // Organic contoured Provençal lavender & sage hillside drifts
-    float lavBand1 = organicPatchMask(p, vec2(15.5, 24.0), vec2(12.0, 15.0), -0.28, 0.32);
-    float lavBand2 = organicPatchMask(p, vec2(-22.0, 6.0), vec2(14.5, 13.5), 0.32, 0.32);
-    float lavBand3 = organicPatchMask(p, vec2(-56.0, 18.0), vec2(18.0, 17.0), -0.22, 0.34);
-    float lavBand4 = organicPatchMask(p, vec2(58.0, 18.0), vec2(18.0, 17.0), 0.24, 0.34);
-    float lavMask = clamp(max(max(lavBand1, lavBand2), max(lavBand3, lavBand4)) * (1.0 - fieldMask * 0.72), 0.0, 1.0);
+    // Organic contoured Provençal lavender & sage hillside drifts (curved undulating drifts, no rigid grid lines)
+    float lavBand1 = organicPatchMask(p, vec2(15.5, 24.0), vec2(12.5, 15.0), -0.28, 0.46);
+    float lavBand2 = organicPatchMask(p, vec2(-22.0, 6.0), vec2(15.0, 14.0), 0.32, 0.48);
+    float lavBand3 = organicPatchMask(p, vec2(-56.0, 18.0), vec2(18.0, 17.0), -0.22, 0.46);
+    float lavBand4 = organicPatchMask(p, vec2(58.0, 18.0), vec2(18.0, 17.0), 0.24, 0.46);
+    float lavClumpNoise = smoothstep(0.24, 0.76, gFbm(p * 0.095 + vec2(3.4, -2.1)));
+    float lavMask = clamp(max(max(lavBand1, lavBand2), max(lavBand3, lavBand4)) * (0.42 + 0.68 * lavClumpNoise) * (1.0 - fieldMask * 0.72), 0.0, 1.0);
     if (lavMask > 0.01) {
-      float lavRow = smoothstep(-0.4, 0.75, sin((p.x * 0.32 + p.y * 0.94) * 2.6 + gNoise(p * 0.25) * 1.2));
-      vec3 lavSoil = vec3(0.009, 0.014, 0.028);
-      vec3 lavBloom = mix(vec3(0.020, 0.018, 0.070), vec3(0.032, 0.026, 0.092), subtleBrush);
+      float contourWave = sin((p.x * 0.24 + p.y * 0.96) * 1.35 + sin(p.x * 0.09) * 2.1 + gFbm(p * 0.12) * 2.8);
+      float lavRow = smoothstep(-0.35, 0.68, contourWave * 0.55 + (gNoise(p * 0.42) - 0.5) * 0.85);
+      vec3 lavSoil = vec3(0.010, 0.018, 0.024);
+      vec3 lavBloom = mix(vec3(0.022, 0.018, 0.072), vec3(0.036, 0.028, 0.098), subtleBrush);
       vec3 lavCol = mix(lavSoil, lavBloom, lavRow) * detailGrain * (0.82 + 0.32 * moonDiff);
-      meadowColor = mix(meadowColor, lavCol, lavMask * 0.72 * (1.0 - rockMask * 0.6));
+      meadowColor = mix(meadowColor, lavCol, lavMask * 0.70 * (1.0 - rockMask * 0.6));
     }
 
-    // Damp mossy riverbank darkening & wet stone border along the winding Rhone/village stream
+    // Wet slate canal bed & damp mossy stone border along the winding Rhone/village stream
     float streamCenterX = 15.5 + 3.5 * sin(p.y * 0.065 + 0.5) + smoothstep(-20.0, -60.0, p.y) * 5.0;
     float distToStream = abs(p.x - streamCenterX);
-    float bankMask = 1.0 - smoothstep(1.9, 4.1, distToStream);
-    meadowColor = mix(meadowColor, vec3(0.008, 0.036, 0.048), bankMask * 0.65);
+    float canalBedMask = 1.0 - smoothstep(1.9, 2.55, distToStream);
+    float bankMask = (1.0 - smoothstep(2.4, 4.2, distToStream)) * (1.0 - canalBedMask);
+    meadowColor = mix(meadowColor, vec3(0.004, 0.010, 0.024), canalBedMask * 0.92);
+    meadowColor = mix(meadowColor, vec3(0.008, 0.030, 0.044), bankMask * 0.68);
 
     // Eastern moulin cobblestone courtyard apron & curved hillside footpath
     float dMoulin = length(p - vec2(32.5, -10.5));
@@ -348,17 +358,21 @@ export const starryGroundFragmentShader = /* glsl */ `
     vec3 groundCol = mix(meadowColor, pathStone, roadMask * 0.94);
     groundCol = mix(groundCol, borderMoss, curbEdge * (1.0 - roadMask * 0.72) * 0.58);
 
-    // Grounded Contact AO around cypress bases, stone walls, church, cafe, bories & village cottages
+    // Grounded Contact AO around cypress bases, stone walls, church, cafe, fountain, well, carts, bories & village cottages
     float contactAO = 1.0;
-    contactAO *= mix(0.42, 1.0, smoothstep(1.2, 4.4, length(p - vec2(-19.0, -14.5))));
-    contactAO *= mix(0.50, 1.0, smoothstep(0.9, 3.2, length(p - vec2(-34.5, -5.5))));
-    contactAO *= mix(0.50, 1.0, smoothstep(3.2, 8.2, length(p - vec2(9.0, -51.0))));
-    contactAO *= mix(0.52, 1.0, smoothstep(2.4, 5.6, length(p - vec2(-12.6, -22.6))));
-    contactAO *= mix(0.52, 1.0, smoothstep(2.2, 5.2, length(p - vec2(32.5, -10.5))));
-    contactAO *= mix(0.54, 1.0, smoothstep(1.6, 4.2, length(p - vec2(-32.0, 12.0))));
-    contactAO *= mix(0.54, 1.0, smoothstep(1.6, 4.2, length(p - vec2(38.0, -36.0))));
-    contactAO *= mix(0.58, 1.0, smoothstep(0.35, 1.55, distSeg(p, vec2(-7.1, 5.6), vec2(-2.1, 6.8))));
-    contactAO *= mix(0.58, 1.0, smoothstep(0.35, 1.55, distSeg(p, vec2(6.3, 8.2), vec2(10.5, 7.0))));
+    contactAO *= mix(0.38, 1.0, smoothstep(1.2, 4.4, length(p - vec2(-19.0, -14.5))));
+    contactAO *= mix(0.46, 1.0, smoothstep(0.9, 3.2, length(p - vec2(-34.5, -5.5))));
+    contactAO *= mix(0.44, 1.0, smoothstep(3.2, 8.2, length(p - vec2(9.0, -51.0))));
+    contactAO *= mix(0.45, 1.0, smoothstep(2.4, 5.8, length(p - vec2(-12.6, -22.6))));
+    contactAO *= mix(0.48, 1.0, smoothstep(2.0, 4.2, length(p - vec2(1.2, -24.5))));
+    contactAO *= mix(0.50, 1.0, smoothstep(1.1, 2.8, length(p - vec2(5.2, -21.8))));
+    contactAO *= mix(0.48, 1.0, smoothstep(2.2, 5.2, length(p - vec2(32.5, -10.5))));
+    contactAO *= mix(0.50, 1.0, smoothstep(1.6, 4.2, length(p - vec2(-32.0, 12.0))));
+    contactAO *= mix(0.50, 1.0, smoothstep(1.6, 4.2, length(p - vec2(38.0, -36.0))));
+    contactAO *= mix(0.52, 1.0, smoothstep(0.9, 2.8, length(p - vec2(25.5, -5.5))));
+    contactAO *= mix(0.52, 1.0, smoothstep(0.9, 2.8, length(p - vec2(-52.5, -18.5))));
+    contactAO *= mix(0.54, 1.0, smoothstep(0.35, 1.35, distSeg(p, vec2(-22.0, -14.5), vec2(-16.0, -28.0))));
+    contactAO *= mix(0.54, 1.0, smoothstep(0.35, 1.35, distSeg(p, vec2(-16.5, -43.5), vec2(2.5, -44.2))));
     groundCol *= contactAO;
 
     // Warm golden radial light pools on grass & cobbles around Café, Church, Fountain & all 14 Streetlamps
@@ -447,12 +461,15 @@ export const starryGroundFragmentShader = /* glsl */ `
     lanternSpec += pow(max(dot(cobbleNormal, normalize(normalize(vec3(pChurch.x - p.x, 3.2, pChurch.y - p.y)) + V)), 0.0001), specExp) * exp(-dChurch * 0.12) * 1.15;
     lanternSpec *= roadMask * (0.48 + 1.15 * wetPuddle + 0.55 * cobbleGloss) * flicker;
 
-    vec3 warmGold = vec3(0.76, 0.40, 0.075);
-    groundCol += warmGold * (lampPools + bridgePools) * (0.28 + 0.18 * roadMask);
-    groundCol += warmGold * villagePools * (0.14 + 0.16 * roadMask * cobbleGloss);
+    vec3 warmGold = vec3(0.84, 0.44, 0.082);
+    vec3 warmTerrace = vec3(0.92, 0.50, 0.10);
+    groundCol += warmGold * (lampPools + bridgePools) * (0.32 + 0.24 * roadMask);
+    groundCol += warmTerrace * villagePools * (0.18 + 0.24 * roadMask * cobbleGloss);
+    float cafePlazaSpill = exp(-dCafeT * dCafeT * 0.018) * plazaMask;
+    groundCol += vec3(0.75, 0.36, 0.06) * cafePlazaSpill * 0.45 * flicker;
     float roseSpill = exp(-dChurch * dChurch * 0.032) * churchCourtMask;
     groundCol += vec3(0.46, 0.22, 0.28) * roseSpill * 0.35;
-    groundCol += vec3(0.95, 0.62, 0.14) * lanternSpec * 0.65;
+    groundCol += vec3(0.95, 0.62, 0.14) * lanternSpec * 0.72;
 
     // Smooth radial horizon fade into moonlit indigo valley mist matching SkyDome & Alpilles foothills
     float horizonFade = smoothstep(135.0, 265.0, radialDist);
@@ -579,43 +596,44 @@ export const alpillesRidgeFragmentShader = /* glsl */ `
     float fineGrain = rNoise(vec2(wp.x * 0.48, wp.z * 0.48 + wp.y * 0.62));
     float brushStreak = smoothstep(0.28, 0.84, rNoise(vec2(wp.x * 0.22 + wp.y * 0.35, wp.z * 0.22)));
 
-    // Mediterranean pine/cypress scrub on gentler mid/lower slopes, moonlit pale limestone crags on steep upper faces
+    // Mediterranean pine/cypress scrub on gentler mid/lower slopes, moonlit sculpted limestone crags on upper faces
     float slope = clamp(1.0 - abs(N.y), 0.0, 1.0);
-    float treeline = clamp(1.0 - smoothstep(0.36, 0.84, vUv.y + (strataNoise - 0.5) * 0.28), 0.0, 1.0);
-    float canopyTufts = rFbm(wp.xz * 0.22 + vec2(3.1, 7.2));
-    float forestPatch = smoothstep(0.22, 0.65, canopyTufts) * treeline * (1.0 - smoothstep(0.42, 0.82, slope));
+    float treeline = clamp(1.0 - smoothstep(0.32, 0.78, vUv.y + (strataNoise - 0.5) * 0.30), 0.0, 1.0);
+    float canopyTufts = rFbm(wp.xz * 0.26 + vec2(3.1, 7.2));
+    float forestPatch = smoothstep(0.18, 0.62, canopyTufts) * treeline * (1.0 - smoothstep(0.38, 0.78, slope));
 
-    vec3 deepPine = vec3(0.018, 0.048, 0.056);
-    vec3 pineMoonCrown = vec3(0.044, 0.095, 0.115);
-    vec3 limestoneShadow = vec3(0.036, 0.064, 0.135);
-    vec3 limestoneMid = vec3(0.076, 0.118, 0.215);
-    vec3 limestoneLit = vec3(0.148, 0.215, 0.355);
-    vec3 atmosphericHaze = vec3(0.028, 0.062, 0.168);
+    vec3 deepPine = vec3(0.008, 0.024, 0.036);
+    vec3 pineMoonCrown = vec3(0.022, 0.058, 0.078);
+    vec3 limestoneShadow = vec3(0.010, 0.020, 0.062);
+    vec3 limestoneMid = vec3(0.028, 0.052, 0.125);
+    vec3 limestoneLit = vec3(0.088, 0.145, 0.285);
+    vec3 atmosphericHaze = vec3(0.014, 0.036, 0.118);
 
-    // Moonlit sky-bounce + wrap lighting so camera-facing northern slopes show crisp rocky crag relief instead of black shadow
+    // Crisp moonlit crag relief + atmospheric cobalt depth (eliminates flat grey mountains)
     float directMoon = clamp(dot(N, L), 0.0, 1.0);
-    float skyBounce = clamp(dot(N, normalize(vec3(-0.25, 0.72, 0.65))) * 0.65 + 0.35, 0.0, 1.0);
-    float moonLit = clamp(directMoon * 0.58 + skyBounce * 0.46, 0.0, 1.0);
+    float skyBounce = clamp(dot(N, normalize(vec3(-0.25, 0.72, 0.65))) * 0.52 + 0.28, 0.0, 1.0);
+    float moonLit = clamp(directMoon * 0.68 + skyBounce * 0.32, 0.0, 1.0);
+    float strataRib = smoothstep(0.35, 0.85, sin(wp.y * 0.85 + strataNoise * 6.0) * 0.5 + 0.5);
     float hemi = clamp(N.y * 0.5 + 0.5, 0.0, 1.0);
-    float depthMist = clamp(uLayerIndex * 0.26, 0.0, 0.56);
+    float depthMist = clamp(uLayerIndex * 0.28, 0.0, 0.58);
 
-    vec3 rockCol = mix(limestoneShadow, limestoneMid, smoothstep(0.14, 0.62, moonLit));
-    rockCol = mix(rockCol, limestoneLit, smoothstep(0.50, 0.94, moonLit * (0.45 + 0.55 * rockCrag)));
-    rockCol *= (0.76 + 0.44 * fineGrain) * (0.86 + 0.26 * brushStreak);
-    rockCol += vec3(0.022, 0.044, 0.098) * hemi;
+    vec3 rockCol = mix(limestoneShadow, limestoneMid, smoothstep(0.12, 0.62, moonLit));
+    rockCol = mix(rockCol, limestoneLit, smoothstep(0.46, 0.94, moonLit * (0.42 + 0.58 * rockCrag)) * (0.72 + 0.28 * strataRib));
+    rockCol *= (0.72 + 0.48 * fineGrain) * (0.84 + 0.28 * brushStreak);
+    rockCol += vec3(0.010, 0.024, 0.068) * hemi;
 
-    vec3 forestCol = mix(deepPine, pineMoonCrown, smoothstep(0.28, 0.82, canopyTufts) * (0.35 + 0.65 * moonLit));
-    vec3 ridgeCol = mix(rockCol, forestCol, forestPatch * 0.80);
+    vec3 forestCol = mix(deepPine, pineMoonCrown, smoothstep(0.24, 0.80, canopyTufts) * (0.28 + 0.72 * moonLit));
+    vec3 ridgeCol = mix(rockCol, forestCol, forestPatch * 0.84);
 
-    // Moonlit crest rim along upper Alpilles skyline so craggy peaks stand out crisply against starry sky
-    float crestHeight = smoothstep(0.52, 0.98, vUv.y);
-    float fresnelRim = pow(max(1.0 - max(dot(N, V), 0.0), 0.0001), 2.2);
-    ridgeCol += vec3(0.095, 0.165, 0.345) * crestHeight * (0.32 + 0.48 * moonLit + 0.34 * fresnelRim);
+    // Crisp cobalt moonlight rim-shading along upper Alpilles serrated crag ridges
+    float crestHeight = smoothstep(0.48, 0.98, vUv.y);
+    float fresnelRim = pow(max(1.0 - max(dot(N, V), 0.0), 0.0001), 2.4);
+    ridgeCol += vec3(0.062, 0.128, 0.305) * crestHeight * (0.26 + 0.52 * moonLit + 0.42 * fresnelRim);
 
-    // Atmospheric perspective per layer + gentle valley mist at foothills
-    ridgeCol = mix(ridgeCol, atmosphericHaze, depthMist * 0.50);
-    float valleyFootMist = 1.0 - smoothstep(0.0, 0.30, vUv.y);
-    ridgeCol = mix(ridgeCol, atmosphericHaze, valleyFootMist * 0.56);
+    // Subtle atmospheric cobalt perspective per layer + gentle valley foot blend (no muddy grey band!)
+    ridgeCol = mix(ridgeCol, atmosphericHaze, depthMist * 0.44);
+    float valleyFootMist = 1.0 - smoothstep(0.0, 0.22, vUv.y);
+    ridgeCol = mix(ridgeCol, atmosphericHaze, valleyFootMist * 0.38);
 
     gl_FragColor = vec4(ridgeCol, 1.0);
 

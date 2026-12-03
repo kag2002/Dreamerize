@@ -372,8 +372,8 @@ export class VietnamHeritageScene implements ISpace {
     this.currentConfig = {
       fog: {
         type: 'exp2',
-        color: config?.fog?.color ?? '#d9ae89',
-        density: config?.fog?.density ?? 0.00014
+        color: config?.fog?.color ?? '#d49b6c',
+        density: config?.fog?.density ?? 0.00016
       },
       sky: {
         type: config?.sky?.type ?? 'vietnam_heritage',
@@ -393,13 +393,13 @@ export class VietnamHeritageScene implements ISpace {
       },
       lighting: {
         ambient: {
-          color: config?.lighting?.ambient?.color ?? '#5a78a8',
-          intensity: config?.lighting?.ambient?.intensity ?? 0.15
+          color: config?.lighting?.ambient?.color ?? '#2f446b',
+          intensity: config?.lighting?.ambient?.intensity ?? 0.09
         },
         directional: {
-          color: config?.lighting?.directional?.color ?? '#ffc47a',
-          intensity: config?.lighting?.directional?.intensity ?? 3.45,
-          position: config?.lighting?.directional?.position ?? [68, 34, -76],
+          color: config?.lighting?.directional?.color ?? '#ffb156',
+          intensity: config?.lighting?.directional?.intensity ?? 3.85,
+          position: config?.lighting?.directional?.position ?? [76, 26, -54],
           castShadow: config?.lighting?.directional?.castShadow ?? true
         },
         pointLights: config?.lighting?.pointLights ?? []
@@ -443,7 +443,7 @@ export class VietnamHeritageScene implements ISpace {
     );
     this.scene.add(this.ambientLight);
 
-    this.hemiLight = new THREE.HemisphereLight('#ffd096', '#182a34', 0.32);
+    this.hemiLight = new THREE.HemisphereLight('#ffb060', '#141e2c', 0.24);
     this.scene.add(this.hemiLight);
 
     const qualitySettings = this.worldRuntime.getQualitySettings();
@@ -964,13 +964,13 @@ export class VietnamHeritageScene implements ISpace {
       side: THREE.DoubleSide
     });
     const bronzePatina = new THREE.MeshStandardMaterial({
-      color: '#ebe2cf',
+      color: '#c2924c',
       map: pbr.bronzePatina.map,
       normalMap: pbr.bronzePatina.normalMap,
       roughnessMap: pbr.bronzePatina.roughnessMap,
-      roughness: 0.44,
-      metalness: 0.44,
-      envMapIntensity: 1.65
+      roughness: 0.34,
+      metalness: 0.82,
+      envMapIntensity: 1.85
     });
     const stainedGlass = new THREE.MeshStandardMaterial({
       color: '#f2cf8d',
@@ -995,12 +995,12 @@ export class VietnamHeritageScene implements ISpace {
       metalness: 0.86
     });
     const bronze = new THREE.MeshStandardMaterial({
-      color: '#b88d54',
+      color: '#b07f3e',
       normalMap: pbr.bronzePatina.normalMap,
       roughnessMap: pbr.bronzePatina.roughnessMap,
-      roughness: 0.40,
-      metalness: 0.50,
-      envMapIntensity: 1.5
+      roughness: 0.30,
+      metalness: 0.86,
+      envMapIntensity: 1.90
     });
     const darkVoid = new THREE.MeshStandardMaterial({
       color: '#1b110f',
@@ -1009,7 +1009,7 @@ export class VietnamHeritageScene implements ISpace {
     const lanternSilk = new THREE.MeshStandardMaterial({
       color: '#e6301f',
       emissive: '#ff5218',
-      emissiveIntensity: 1.95,
+      emissiveIntensity: 1.75,
       roughness: 0.36
     });
     lanternSilk.onBeforeCompile = (shader) => {
@@ -1038,9 +1038,11 @@ export class VietnamHeritageScene implements ISpace {
         .replace(
           '#include <emissivemap_fragment>',
           `#include <emissivemap_fragment>
-           float ribShade = 0.78 + 0.26 * abs(sin(atan(vLanternWorld.z, vLanternWorld.x) * 8.0));
-           float coreWarm = 0.92 + 0.28 * sin(vLanternWorld.y * 6.0);
-           totalEmissiveRadiance *= ribShade * coreWarm;`
+           float ribShade = 0.72 + 0.28 * abs(sin(atan(vLanternWorld.z, vLanternWorld.x) * 8.0));
+           float ringShade = 0.78 + 0.22 * pow(abs(sin(vLanternWorld.y * 24.0)), 0.7);
+           float viewFacing = pow(clamp(abs(dot(normalize(vNormal), normalize(vViewPosition))), 0.0, 1.0), 1.35);
+           vec3 innerFilament = vec3(1.15, 0.76, 0.24) * viewFacing * 0.90;
+           totalEmissiveRadiance = totalEmissiveRadiance * ribShade * ringShade + innerFilament;`
         );
     };
     const lanternCore = new THREE.MeshStandardMaterial({
@@ -1054,9 +1056,10 @@ export class VietnamHeritageScene implements ISpace {
     this.lanternSilkMaterial = lanternSilk;
     this.lanternCoreMaterial = lanternCore;
     const bark = new THREE.MeshStandardMaterial({
-      color: '#5f4938',
+      color: '#6a523e',
       map: pbr.bark.map,
       normalMap: pbr.bark.normalMap,
+      normalScale: new THREE.Vector2(2.4, 2.4),
       roughnessMap: pbr.bark.roughnessMap,
       roughness: 0.90
     });
@@ -1278,7 +1281,7 @@ export class VietnamHeritageScene implements ISpace {
 
         this.envRenderTarget = pmrem.fromScene(envScene, 0.04);
         this.scene.environment = this.envRenderTarget.texture;
-        this.scene.environmentIntensity = 0.62;
+        this.scene.environmentIntensity = 0.42;
 
         envSky.geometry.dispose();
         envSky.material.dispose();
@@ -1322,8 +1325,8 @@ export class VietnamHeritageScene implements ISpace {
     shadowCatchGeo.computeVertexNormals();
     shadowCatchGeo.computeBoundingSphere();
     const shadowCatchMat = new THREE.ShadowMaterial({
-      color: '#182438',
-      opacity: 0.44,
+      color: '#0e1729',
+      opacity: 0.56,
       transparent: true,
       depthWrite: false,
       polygonOffset: true,
@@ -1385,10 +1388,11 @@ export class VietnamHeritageScene implements ISpace {
 
     // Warm golden courtyard PointLights (harvested automatically by WorldRuntime LightBudgetManager <= 4 active)
     const courtLights: Array<[number, number, number, string, number, number]> = [
-      [0, 4.4, 50.2, '#ffb65c', 3.8, 30],
-      [0, 4.9, 44.2, '#ffad4c', 4.4, 34],
-      [0, 5.4, 0.0, '#ffc46a', 4.6, 36],
-      [0, 4.6, -37.2, '#ffae50', 3.8, 32]
+      [0, 4.4, 50.2, '#ffb65c', 4.2, 30],
+      [0, 4.9, 44.2, '#ffad4c', 4.8, 34],
+      [0, 5.4, 0.0, '#ffc46a', 6.8, 42],
+      [0, 4.6, -37.2, '#ffae50', 3.8, 32],
+      [0, 6.6, 0.0, '#ffaa42', 5.5, 18]
     ];
     for (let i = 0; i < courtLights.length; i++) {
       const [lx, ly, lz, hex, intensity, dist] = courtLights[i];
@@ -1411,9 +1415,9 @@ export class VietnamHeritageScene implements ISpace {
       const cols = new Float32Array(count * 3);
       for (let vi = 0; vi < count; vi++) {
         // Subtle warm golden tint for additive shaft glow
-        cols[vi * 3] = 0.26;
-        cols[vi * 3 + 1] = 0.17;
-        cols[vi * 3 + 2] = 0.06;
+        cols[vi * 3] = 0.32;
+        cols[vi * 3 + 1] = 0.21;
+        cols[vi * 3 + 2] = 0.08;
       }
       g.setAttribute('color', new THREE.BufferAttribute(cols, 3));
       g.rotateX(s.rx);
@@ -2296,39 +2300,44 @@ export class VietnamHeritageScene implements ISpace {
 
     const barkMat = this.sharedMaterials!.bark;
     const canopyMat = new THREE.MeshStandardMaterial({
-      color: '#2c6b27',
+      color: '#346a28',
       map: pbr.leafAtlas,
-      alphaTest: 0.42,
-      roughness: 0.78,
+      alphaTest: 0.44,
+      roughness: 0.84,
+      metalness: 0.01,
       side: THREE.DoubleSide
     });
     this.canopyLeafMaterial = canopyMat;
     const blossomMat = new THREE.MeshStandardMaterial({
-      color: '#df3822',
+      color: '#4d782c',
       map: pbr.leafAtlas,
       alphaTest: 0.45,
-      roughness: 0.72,
+      roughness: 0.82,
+      metalness: 0.01,
       side: THREE.DoubleSide
     });
     const banglangMat = new THREE.MeshStandardMaterial({
-      color: '#884ec2',
+      color: '#6b5096',
       map: pbr.leafAtlas,
       alphaTest: 0.45,
-      roughness: 0.74,
+      roughness: 0.82,
+      metalness: 0.01,
       side: THREE.DoubleSide
     });
     const pineMat = new THREE.MeshStandardMaterial({
-      color: '#1e4a28',
+      color: '#244d2a',
       map: pbr.leafAtlas,
-      alphaTest: 0.42,
-      roughness: 0.80,
+      alphaTest: 0.44,
+      roughness: 0.86,
+      metalness: 0.01,
       side: THREE.DoubleSide
     });
     const palmMat = new THREE.MeshStandardMaterial({
-      color: '#3f7d2b',
+      color: '#3d782b',
       map: pbr.leafAtlas,
-      alphaTest: 0.42,
-      roughness: 0.74,
+      alphaTest: 0.44,
+      roughness: 0.82,
+      metalness: 0.01,
       side: THREE.DoubleSide
     });
     this.extraMaterials.push(canopyMat, blossomMat, banglangMat, pineMat, palmMat);
@@ -2671,21 +2680,22 @@ export class VietnamHeritageScene implements ISpace {
 
     const clusterParts: THREE.BufferGeometry[] = [];
     for (let i = 0; i < 7; i++) {
-      const p = new THREE.PlaneGeometry(2.0, 1.75);
+      // Compact botanical-scale leaf cluster quads (prevents oversized pointed-oval cards!)
+      const p = new THREE.PlaneGeometry(0.98, 0.86);
       p.rotateY((i / 7) * Math.PI * 2);
-      p.rotateX((i % 2 === 0 ? 1 : -1) * (0.28 + (i % 3) * 0.14));
-      if (i >= 4) {
-        p.translate(Math.cos(i * 2.1) * 0.25, 0.22 * (i - 4), Math.sin(i * 2.1) * 0.25);
-      }
+      p.rotateX((i % 2 === 0 ? 1 : -1) * (0.34 + (i % 3) * 0.16));
+      p.translate(Math.cos(i * 2.1) * 0.36, 0.18 * ((i % 3) - 1), Math.sin(i * 2.1) * 0.36);
       clusterParts.push(p);
     }
     const clusterGeo = mergeNormalized(clusterParts);
 
+    const leafTint = new THREE.Color();
     const populateLeaves = (
       anchors: typeof leafAnchors,
       mat: THREE.MeshStandardMaterial,
       name: string,
-      allowShadow: boolean
+      allowShadow: boolean,
+      paletteHexes: string[]
     ) => {
       if (anchors.length === 0) return;
       const im = new THREE.InstancedMesh(clusterGeo, mat, anchors.length);
@@ -2699,11 +2709,14 @@ export class VietnamHeritageScene implements ISpace {
       anchors.forEach((a, i) => {
         pos.set(a.x, a.y, a.z);
         quat.setFromAxisAngle(upAxis, rand() * Math.PI * 2);
-        scale.set(a.s, a.s * 0.8, a.s);
+        scale.set(a.s, a.s * 0.78, a.s);
         dummy.compose(pos, quat, scale);
         im.setMatrixAt(i, dummy);
+        leafTint.set(paletteHexes[i % paletteHexes.length]);
+        im.setColorAt(i, leafTint);
       });
       im.instanceMatrix.needsUpdate = true;
+      if (im.instanceColor) im.instanceColor.needsUpdate = true;
       group.add(im);
     };
 
@@ -2711,31 +2724,36 @@ export class VietnamHeritageScene implements ISpace {
       leafAnchors.filter((a) => a.species === 'banyan' || a.species === 'xacu'),
       canopyMat,
       'BanyanTreeCanopies',
-      true
+      true,
+      ['#789868', '#98b478', '#5e7e52', '#a8bc7a']
     );
     populateLeaves(
       leafAnchors.filter((a) => a.species === 'flame'),
       blossomMat,
       'RoyalPoincianaFlameCanopies',
-      true
+      true,
+      ['#829c64', '#9eb470', '#c86a42', '#708c58']
     );
     populateLeaves(
       leafAnchors.filter((a) => a.species === 'banglang'),
       banglangMat,
       'BangLangVioletCanopies',
-      false
+      false,
+      ['#9888b2', '#7a8a78', '#ad9ac8', '#688068']
     );
     populateLeaves(
       leafAnchors.filter((a) => a.species === 'pine'),
       pineMat,
       'HighlandPineCanopies',
-      false
+      false,
+      ['#7a9678', '#94b08c', '#627c62']
     );
     populateLeaves(
       leafAnchors.filter((a) => a.species === 'palm'),
       palmMat,
       'SouthernPalmCanopies',
-      false
+      false,
+      ['#86a870', '#a4be7c', '#6e905a']
     );
     this.scene.add(group);
   }
@@ -3101,24 +3119,29 @@ export class VietnamHeritageScene implements ISpace {
   private buildWhiteEgrets(sunDir: THREE.Vector3): void {
     const count = 24;
     const positions = new Float32Array([
+      // Sleek elongated egret neck/body/tail spine
+      0.0, 0.01, 0.44, -0.05, 0.0, 0.08, 0.05, 0.0, 0.08,
+      -0.05, 0.0, 0.08, 0.0, 0.0, -0.34, 0.05, 0.0, 0.08,
       // Left inner wing
-      0.0, 0.0, 0.18, -0.45, 0.06, 0.06, -0.45, 0.04, -0.14,
-      0.0, 0.0, 0.18, -0.45, 0.04, -0.14, 0.0, 0.0, -0.24,
-      // Left outer wing
-      -0.45, 0.06, 0.06, -0.96, 0.02, -0.12, -0.45, 0.04, -0.14,
+      -0.04, 0.0, 0.14, -0.44, 0.05, 0.06, -0.42, 0.03, -0.10,
+      -0.04, 0.0, 0.14, -0.42, 0.03, -0.10, -0.04, 0.0, -0.18,
+      // Left tapered outer wingtip
+      -0.44, 0.05, 0.06, -0.92, 0.02, -0.12, -0.42, 0.03, -0.10,
       // Right inner wing
-      0.0, 0.0, 0.18, 0.45, 0.04, -0.14, 0.45, 0.06, 0.06,
-      0.0, 0.0, 0.18, 0.0, 0.0, -0.24, 0.45, 0.04, -0.14,
-      // Right outer wing
-      0.45, 0.06, 0.06, 0.45, 0.04, -0.14, 0.96, 0.02, -0.12
+      0.04, 0.0, 0.14, 0.42, 0.03, -0.10, 0.44, 0.05, 0.06,
+      0.04, 0.0, 0.14, 0.04, 0.0, -0.18, 0.42, 0.03, -0.10,
+      // Right tapered outer wingtip
+      0.44, 0.05, 0.06, 0.42, 0.03, -0.10, 0.92, 0.02, -0.12
     ]);
     const uvs = new Float32Array([
-      0.5, 0.8, 0.25, 0.6, 0.25, 0.2,
-      0.5, 0.8, 0.25, 0.2, 0.5, 0.1,
-      0.25, 0.6, 0.0, 0.3, 0.25, 0.2,
-      0.5, 0.8, 0.75, 0.2, 0.75, 0.6,
-      0.5, 0.8, 0.5, 0.1, 0.75, 0.2,
-      0.75, 0.6, 0.75, 0.2, 1.0, 0.3
+      0.5, 0.95, 0.48, 0.6, 0.52, 0.6,
+      0.48, 0.6, 0.5, 0.05, 0.52, 0.6,
+      0.48, 0.78, 0.25, 0.6, 0.25, 0.2,
+      0.48, 0.78, 0.25, 0.2, 0.48, 0.14,
+      0.25, 0.6, 0.0, 0.28, 0.25, 0.2,
+      0.52, 0.78, 0.75, 0.2, 0.75, 0.6,
+      0.52, 0.78, 0.52, 0.14, 0.75, 0.2,
+      0.75, 0.6, 0.75, 0.2, 1.0, 0.28
     ]);
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
@@ -3145,7 +3168,7 @@ export class VietnamHeritageScene implements ISpace {
         altitude: isHanoiGlide ? 14.5 + rand() * 13.0 : 24 + rand() * 30,
         angularSpeed: (0.06 + rand() * 0.08) * (i % 2 === 0 ? 1 : -1),
         phase: rand() * Math.PI * 2,
-        scale: 1.15 + rand() * 0.55
+        scale: 0.42 + rand() * 0.18
       });
     }
 
@@ -3316,24 +3339,24 @@ export class VietnamHeritageScene implements ISpace {
           : this.getSpawnPoint().position;
       this.directionalLight.position.copy(focus).addScaledVector(sunDir, 150);
       const sunCol = new THREE.Color('#fff5e0')
-        .lerp(new THREE.Color('#ffc47a'), duskAmount)
+        .lerp(new THREE.Color('#ffb156'), duskAmount)
         .lerp(new THREE.Color('#7fa3e8'), nightAmount);
       this.directionalLight.color.copy(sunCol);
-      this.directionalLight.intensity = 3.45 * dayAmount + 0.65 * nightAmount;
+      this.directionalLight.intensity = 3.85 * dayAmount + 0.65 * nightAmount;
     }
 
     if (this.ambientLight) {
-      this.ambientLight.color.set('#5a78a8');
-      this.ambientLight.intensity = 0.15 * dayAmount + 0.12 * nightAmount;
+      this.ambientLight.color.set('#2f446b');
+      this.ambientLight.intensity = 0.09 * dayAmount + 0.10 * nightAmount;
     }
     if (this.hemiLight) {
-      this.hemiLight.color.set('#ffd096');
-      this.hemiLight.groundColor.set('#182a34');
-      this.hemiLight.intensity = 0.32 * dayAmount + 0.20 * nightAmount;
+      this.hemiLight.color.set('#ffb060');
+      this.hemiLight.groundColor.set('#141e2c');
+      this.hemiLight.intensity = 0.24 * dayAmount + 0.18 * nightAmount;
     }
 
-    const baseMist = weather === 'mist' ? 0.64 : weather === 'rain' ? 0.46 : 0.26;
-    const fogDens = weather === 'mist' ? 0.00028 : weather === 'rain' ? 0.00022 : 0.00014;
+    const baseMist = weather === 'mist' ? 0.64 : weather === 'rain' ? 0.46 : 0.28;
+    const fogDens = weather === 'mist' ? 0.00028 : weather === 'rain' ? 0.00022 : 0.00016;
     if (this.scene.fog instanceof THREE.FogExp2) {
       this.scene.fog.color.copy(fogCol);
       this.scene.fog.density = fogDens;
@@ -3465,12 +3488,12 @@ export class VietnamHeritageScene implements ISpace {
       } else if (this.ambientLight.intensity <= 0.15 && this.hemiLight.intensity <= 0.15) {
         const dayAmount = THREE.MathUtils.clamp((this.sunDirection.y + 0.08) / 0.55, 0, 1);
         const nightAmount = 1.0 - dayAmount;
-        this.ambientLight.color.set('#5a78a8');
-        this.ambientLight.intensity = 0.15 * dayAmount + 0.12 * nightAmount;
-        this.hemiLight.color.set('#ffd096');
-        this.hemiLight.groundColor.set('#182a34');
-        this.hemiLight.intensity = 0.32 * dayAmount + 0.20 * nightAmount;
-        this.directionalLight.intensity = 3.45 * dayAmount + 0.65 * nightAmount;
+        this.ambientLight.color.set('#2f446b');
+        this.ambientLight.intensity = 0.09 * dayAmount + 0.10 * nightAmount;
+        this.hemiLight.color.set('#ffb060');
+        this.hemiLight.groundColor.set('#141e2c');
+        this.hemiLight.intensity = 0.24 * dayAmount + 0.18 * nightAmount;
+        this.directionalLight.intensity = 3.85 * dayAmount + 0.65 * nightAmount;
       }
     }
 

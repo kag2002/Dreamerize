@@ -672,13 +672,13 @@ export function createBronzeVerdigrisPbrTextures(opts: PbrTextureOptions = {}): 
       const patinaNoise = tileFbm(u, v, 6, 6, 3, seed + 59);
       const streak = tileFbm(u, v, 10, 3, 2, seed + 97);
 
-      const verdigris = smoothstep(0.54, 0.80, patinaNoise * 0.68 + streak * 0.32) * 0.72;
-      const shade = 0.85 + (castGrain - 0.5) * 0.20;
+      const verdigris = smoothstep(0.56, 0.82, patinaNoise * 0.68 + streak * 0.32) * 0.62;
+      const shade = 0.82 + (castGrain - 0.5) * 0.22;
 
-      // Warm burnished antique patinated bronze transitioning to powdery sage verdigris patina
-      const r = lerp(142 * shade, 112 * shade, verdigris);
-      const g = lerp(114 * shade, 152 * shade, verdigris);
-      const b = lerp(72 * shade, 128 * shade, verdigris);
+      // Rich burnished antique cast bronze-gold transitioning to subtle sage verdigris patina in crevices
+      const r = lerp(176 * shade, 94 * shade, verdigris);
+      const g = lerp(132 * shade, 134 * shade, verdigris);
+      const b = lerp(66 * shade, 106 * shade, verdigris);
 
       const i = y * size + x;
       const idx = i * 4;
@@ -688,7 +688,7 @@ export function createBronzeVerdigrisPbrTextures(opts: PbrTextureOptions = {}): 
       albedo[idx + 3] = 255;
 
       height[i] = clamp01(0.50 + (castGrain - 0.5) * 0.24 - verdigris * 0.08);
-      rough[i] = clamp01(lerp(0.38, 0.78, verdigris) + (castGrain - 0.5) * 0.08);
+      rough[i] = clamp01(lerp(0.28, 0.72, verdigris) + (castGrain - 0.5) * 0.08);
       ao[i] = clamp01(0.82 + (castGrain - 0.5) * 0.16 - verdigris * 0.12);
     }
   }

@@ -1039,7 +1039,8 @@ export function createLensingHaloMaterial(): THREE.ShaderMaterial {
 
 /**
  * Creates the boiling surreal sun sphere material with animated multi-scale
- * churning solar granulation, erupting magnetic flare hotspots, and chromospheric rim.
+ * churning solar granulation, erupting magnetic flare hotspots, realistic solar limb darkening,
+ * and incandescent HDR core so it reads as a 3D burning star rather than a flat sticker.
  */
 export function createSurrealSunMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
@@ -1076,39 +1077,40 @@ export function createSurrealSunMaterial(): THREE.ShaderMaterial {
         // Churning multi-scale convective solar granulation (advecting & boiling photosphere cells)
         vec3 driftA = vec3(uTime * 0.14, -uTime * 0.11, uTime * 0.12);
         vec3 driftB = vec3(-uTime * 0.19, uTime * 0.15, -uTime * 0.13);
-        vec3 pMacro = vLocalPos * 5.6 + driftA;
-        vec3 pMicro = vLocalPos * 14.8 + driftB;
+        vec3 pMacro = vLocalPos * 5.8 + driftA;
+        vec3 pMicro = vLocalPos * 15.2 + driftB;
         float warp = fbm3(pMacro * 0.85 + vec3(0.0, uTime * 0.08, 0.0));
         float cellsMacro = fbm3(pMacro + vec3(warp * 2.35));
-        float cellsBoil = fbm3(vLocalPos * 9.2 - driftA * 1.4 + vec3(cellsMacro * 1.6));
-        float ridgeMacro = 1.0 - abs(noise3(pMacro * 2.9 + vec3(warp * 2.5)) * 2.0 - 1.0);
+        float cellsBoil = fbm3(vLocalPos * 9.6 - driftA * 1.4 + vec3(cellsMacro * 1.6));
+        float ridgeMacro = 1.0 - abs(noise3(pMacro * 3.1 + vec3(warp * 2.5)) * 2.0 - 1.0);
         float ridgeMicro = 1.0 - abs(noise3(pMicro + vec3(cellsMacro * 1.7)) * 2.0 - 1.0);
-        float granules = smoothstep(0.16, 0.88, cellsMacro * 0.36 + cellsBoil * 0.24 + ridgeMacro * 0.24 + ridgeMicro * 0.16);
+        float granules = smoothstep(0.14, 0.86, cellsMacro * 0.34 + cellsBoil * 0.24 + ridgeMacro * 0.24 + ridgeMicro * 0.18);
 
         // Active magnetic sunspot clusters surrounded by churning white-hot flare faculae
-        float spotField = fbm3(vLocalPos * 3.0 - driftA * 0.72);
-        float sunspotMask = smoothstep(0.24, 0.13, spotField);
-        float faculaeField = fbm3(vLocalPos * 3.8 + driftB * 1.15);
+        float spotField = fbm3(vLocalPos * 3.4 - driftA * 0.72);
+        float sunspotMask = smoothstep(0.25, 0.12, spotField);
+        float faculaeField = fbm3(vLocalPos * 4.2 + driftB * 1.15);
         float flarePulse = 0.75 + 0.25 * sin(uTime * 2.4 + spotField * 14.0);
-        float faculaeMask = smoothstep(0.64, 0.90, faculaeField) * flarePulse;
+        float faculaeMask = smoothstep(0.62, 0.90, faculaeField) * flarePulse;
 
-        vec3 umbraCol = vec3(0.18, 0.025, 0.004);
-        vec3 darkLane = vec3(0.56, 0.10, 0.012);
-        vec3 moltenOrange = vec3(1.06, 0.38, 0.04);
-        vec3 goldenDome = vec3(1.26, 0.78, 0.20);
-        vec3 whiteHot = vec3(1.48, 1.16, 0.78);
-        vec3 chromoRed = vec3(1.12, 0.24, 0.06);
+        vec3 umbraCol = vec3(0.14, 0.015, 0.002);
+        vec3 darkLane = vec3(0.62, 0.11, 0.014);
+        vec3 moltenOrange = vec3(1.24, 0.44, 0.05);
+        vec3 goldenDome = vec3(1.65, 1.04, 0.32);
+        vec3 whiteHot = vec3(2.25, 1.78, 1.18);
+        vec3 chromoRed = vec3(1.18, 0.20, 0.04);
 
-        vec3 col = mix(darkLane, moltenOrange, smoothstep(0.16, 0.48, granules));
-        col = mix(col, goldenDome, smoothstep(0.46, 0.78, granules));
-        col = mix(col, whiteHot, smoothstep(0.76, 0.96, granules));
-        col = mix(col, umbraCol, sunspotMask * 0.86);
-        col += vec3(1.28, 0.88, 0.40) * faculaeMask * (0.64 + uBassEnergy * 0.36);
+        vec3 col = mix(darkLane, moltenOrange, smoothstep(0.14, 0.44, granules));
+        col = mix(col, goldenDome, smoothstep(0.42, 0.74, granules));
+        col = mix(col, whiteHot, smoothstep(0.72, 0.96, granules));
+        col = mix(col, umbraCol, sunspotMask * 0.88);
+        col += vec3(1.65, 1.12, 0.52) * faculaeMask * (0.72 + uBassEnergy * 0.36);
 
-        // Authentic solar limb darkening paired with living H-alpha chromospheric rim
-        float limbDark = mix(0.32, 1.12, pow(max(ndv, 0.0001), 0.62));
-        float chromoRim = pow(max(1.0 - ndv, 0.0001), 3.4);
-        col = col * limbDark + mix(vec3(1.20, 0.56, 0.14), chromoRed, 0.52) * chromoRim * (1.05 + uBassEnergy * 0.30);
+        // Strong physical Eddington limb darkening so center blazes white-gold while limb drops to deep crimson-amber
+        float limbDark = mix(0.22, 1.42, pow(max(ndv, 0.0001), 0.78));
+        float coreIncandescence = pow(max(ndv, 0.0001), 2.4) * 0.55;
+        float chromoRim = pow(max(1.0 - ndv, 0.0001), 4.2);
+        col = col * limbDark + vec3(1.8, 1.35, 0.85) * coreIncandescence + chromoRed * chromoRim * (0.85 + uBassEnergy * 0.25);
 
         gl_FragColor = vec4(col, 1.0);
       }
@@ -1164,38 +1166,39 @@ export function createSolarCoronaMaterial(): THREE.ShaderMaterial {
         float angle = atan(p.y, p.x);
         float radialDist = max(r - limbR, 0.0);
 
-        // Smooth exponential radial solar corona with gentle non-periodic plasma wisps (ZERO uniform spikes!)
-        float polarWarp = fbm2(p * 3.8 + vec2(uTime * 0.12, -uTime * 0.09)) * 0.45;
+        // Broad atmospheric solar corona + asymmetric helmet streamers blending the star smoothly into deep space
+        float polarWarp = fbm2(p * 3.4 + vec2(uTime * 0.10, -uTime * 0.08)) * 0.48;
         vec2 dir = vec2(cos(angle + polarWarp), sin(angle + polarWarp));
-        float rayNoise1 = fbm2(dir * 3.6 + vec2(r * 1.4 - uTime * 0.18, uTime * 0.07));
-        float rayNoise2 = fbm2(p * 7.5 - vec2(uTime * 0.14, -uTime * 0.10));
-        float smoothCoronaMod = mix(0.74, 1.16, rayNoise1 * 0.62 + rayNoise2 * 0.38);
+        float rayNoise1 = fbm2(dir * 3.4 + vec2(r * 1.6 - uTime * 0.16, uTime * 0.07));
+        float rayNoise2 = fbm2(p * 6.8 - vec2(uTime * 0.12, -uTime * 0.09));
+        float smoothCoronaMod = mix(0.68, 1.24, rayNoise1 * 0.62 + rayNoise2 * 0.38);
+        float equatorialStreamer = 0.65 + 0.55 * pow(max(abs(cos(angle + 0.25)), 0.0), 1.6);
 
-        float innerCorona = exp(-radialDist * 16.0) * 0.92;
-        float midCorona = exp(-radialDist * 5.4) * smoothCoronaMod * 0.42;
-        float outerAura = exp(-radialDist * 2.2) * 0.16;
+        float innerCorona = exp(-radialDist * 13.5) * 1.28;
+        float midCorona = exp(-radialDist * 4.2) * smoothCoronaMod * equatorialStreamer * 0.52;
+        float outerAura = exp(-radialDist * 1.9) * smoothCoronaMod * 0.24;
 
         // Subtle asymmetric organic magnetic prominence wisps hugging the chromosphere
         float wisps = 0.0;
-        wisps += organicProminenceWisp(p, r, angle, limbR, 0.62, 0.34, 0.10, 0.4);
-        wisps += organicProminenceWisp(p, r, angle, limbR, -1.94, 0.38, 0.11, 2.7);
-        wisps += organicProminenceWisp(p, r, angle, limbR, 2.48, 0.30, 0.09, 4.9);
+        wisps += organicProminenceWisp(p, r, angle, limbR, 0.62, 0.34, 0.12, 0.4);
+        wisps += organicProminenceWisp(p, r, angle, limbR, -1.94, 0.38, 0.13, 2.7);
+        wisps += organicProminenceWisp(p, r, angle, limbR, 2.48, 0.30, 0.10, 4.9);
 
-        float edgeFade = smoothstep(0.99, 0.45, r) * smoothstep(limbR - 0.012, limbR + 0.008, r);
+        float edgeFade = smoothstep(0.99, 0.42, r) * smoothstep(limbR - 0.012, limbR + 0.010, r);
         float bassBoost = 1.0 + uBassEnergy * 0.24;
 
-        vec3 whiteGold = vec3(1.22, 0.94, 0.56);
-        vec3 fieryAmber = vec3(1.06, 0.42, 0.08);
-        vec3 chromoRose = vec3(1.02, 0.22, 0.05);
-        vec3 outerEmber = vec3(0.38, 0.09, 0.05);
+        vec3 whiteGold = vec3(1.65, 1.22, 0.68);
+        vec3 fieryAmber = vec3(1.18, 0.48, 0.10);
+        vec3 chromoRose = vec3(1.06, 0.24, 0.06);
+        vec3 outerEmber = vec3(0.42, 0.12, 0.06);
 
-        vec3 coronaCol = mix(whiteGold, fieryAmber, smoothstep(0.0, 0.14, radialDist));
-        coronaCol = mix(coronaCol, outerEmber, smoothstep(0.18, 0.58, radialDist) * 0.68);
+        vec3 coronaCol = mix(whiteGold, fieryAmber, smoothstep(0.0, 0.16, radialDist));
+        coronaCol = mix(coronaCol, outerEmber, smoothstep(0.18, 0.58, radialDist) * 0.72);
 
         vec3 col = coronaCol * (innerCorona + midCorona + outerAura) * bassBoost;
-        col += mix(chromoRose, vec3(1.25, 0.72, 0.22), clamp(wisps * 0.85, 0.0, 1.0)) * wisps * 0.92 * bassBoost;
+        col += mix(chromoRose, vec3(1.38, 0.82, 0.28), clamp(wisps * 0.85, 0.0, 1.0)) * wisps * 1.05 * bassBoost;
 
-        float alpha = clamp(((innerCorona + midCorona + outerAura) * 0.74 + wisps * 0.68) * edgeFade, 0.0, 1.0);
+        float alpha = clamp(((innerCorona + midCorona + outerAura) * 0.78 + wisps * 0.72) * edgeFade, 0.0, 1.0);
         if (alpha < 0.005) discard;
 
         gl_FragColor = vec4(col, alpha);
@@ -1957,22 +1960,23 @@ export function createObsidianTerrainMaterial(pbrSet?: BasaltPbrTextureSet): THR
 
         vec3 N = normalize(baseN + pbrNormalOffset);
 
-        // 3. Photoreal ultra-matte lunar regolith & dark basalt maria palette (roughness 0.88-0.96)
-        vec3 highlandCol = vec3(0.082, 0.085, 0.098);
-        vec3 mariaCol = vec3(0.044, 0.048, 0.060);
-        vec3 craterFloorCol = vec3(0.026, 0.030, 0.040);
-        vec3 ejectaRimCol = vec3(0.135, 0.138, 0.152);
-        vec3 calderaWallCol = vec3(0.052, 0.058, 0.074);
+        // 3. Photoreal ultra-matte lunar regolith & dark basalt maria palette (calibrated so craters & ridges sculpt cleanly without crushing to black void)
+        vec3 highlandCol = vec3(0.118, 0.124, 0.142);
+        vec3 mariaCol = vec3(0.062, 0.068, 0.086);
+        vec3 craterFloorCol = vec3(0.036, 0.042, 0.056);
+        vec3 ejectaRimCol = vec3(0.188, 0.194, 0.214);
+        vec3 calderaWallCol = vec3(0.068, 0.076, 0.096);
 
         float ejectaRays = 0.5 + 0.5 * sin(atan(cMacro.z, cMacro.y) * 9.0 + fbm2(p * 0.25) * 3.0);
         float ejectaMask = clamp(craterRimBright * (0.62 + 0.38 * ejectaRays), 0.0, 1.0);
+        float ridgeStrata = fbm2(p * 0.032 + vec2(3.1, -4.4));
 
-        vec3 moonAlbedo = mix(highlandCol, mariaCol, mariaMask * 0.78);
-        moonAlbedo *= mix(0.84, 1.14, dustFbm) * mix(0.90, 1.10, microGrain) * texDustMod;
+        vec3 moonAlbedo = mix(highlandCol, mariaCol, mariaMask * 0.74);
+        moonAlbedo *= mix(0.84, 1.18, dustFbm) * mix(0.88, 1.12, microGrain) * mix(0.86, 1.14, ridgeStrata) * texDustMod;
         moonAlbedo = mix(moonAlbedo, craterFloorCol, smoothstep(-0.10, -0.85, craterRelief) * 0.72);
-        moonAlbedo = mix(moonAlbedo, ejectaRimCol, ejectaMask * 0.44);
-        moonAlbedo = mix(moonAlbedo, calderaWallCol, smoothstep(138.0, 235.0, dist) * 0.65);
-        moonAlbedo *= 0.90 + 0.14 * fineDust + 0.10 * dustDrift;
+        moonAlbedo = mix(moonAlbedo, ejectaRimCol, ejectaMask * 0.48);
+        moonAlbedo = mix(moonAlbedo, calderaWallCol, smoothstep(138.0, 235.0, dist) * 0.62);
+        moonAlbedo *= 0.92 + 0.14 * fineDust + 0.10 * dustDrift;
 
         // Ground contact AO beneath landmarks, rigs & talus bases
         float contactAo = 1.0;
@@ -2035,10 +2039,10 @@ export function createObsidianTerrainMaterial(pbrSet?: BasaltPbrTextureSet): THR
         float oppositionSurge = pow(max(dot(V, bhDir), 0.0), 4.0) * 0.12 * keyVisibility;
 
         // Cool slate-indigo starlight fill in shadow craters + warm golden-amber accretion key (zero glossy cyan chrome!)
-        vec3 ambientStarlight = vec3(0.048, 0.056, 0.082) * (0.58 + 0.42 * clamp(N.y, 0.0, 1.0));
-        vec3 bhKeyLight = vec3(1.22, 0.68, 0.28) * matteBhTerm * 0.88 * keyVisibility;
-        vec3 sunFillLight = vec3(0.88, 0.64, 0.36) * sunDiff * 0.26 * mix(0.28, 1.0, castShadow);
-        vec3 spaceBounceFill = vec3(0.055, 0.075, 0.115) * (plDiff * 0.26 + 0.12);
+        vec3 ambientStarlight = vec3(0.068, 0.078, 0.112) * (0.58 + 0.42 * clamp(N.y, 0.0, 1.0));
+        vec3 bhKeyLight = vec3(1.36, 0.76, 0.32) * matteBhTerm * 0.94 * keyVisibility;
+        vec3 sunFillLight = vec3(0.96, 0.70, 0.38) * sunDiff * 0.30 * mix(0.28, 1.0, castShadow);
+        vec3 spaceBounceFill = vec3(0.072, 0.098, 0.148) * (plDiff * 0.30 + 0.15);
 
         vec3 col = moonAlbedo * (ambientStarlight + bhKeyLight + sunFillLight + spaceBounceFill + oppositionSurge);
 
@@ -2047,7 +2051,7 @@ export function createObsidianTerrainMaterial(pbrSet?: BasaltPbrTextureSet): THR
 
         // Atmospheric cosmic dust & nebula haze over distant caldera mountain slopes (r > 135m)
         float calderaAtmos = smoothstep(135.0, 290.0, dist);
-        float bhHazeWarm = pow(max(dot(normalize(vec3(p.x, 0.0, p.y)), normalize(vec2(-46.0, -182.0))), 0.0), 2.5);
+        float bhHazeWarm = pow(max(dot(normalize(p), normalize(vec2(-46.0, -182.0))), 0.0), 2.5);
         vec3 atmosHazeCol = mix(vec3(0.018, 0.028, 0.058), vec3(0.055, 0.036, 0.045), bhHazeWarm * 0.55);
         col = mix(col, atmosHazeCol, calderaAtmos * 0.56);
 
@@ -2071,7 +2075,7 @@ export function createObsidianTerrainMaterial(pbrSet?: BasaltPbrTextureSet): THR
         }
 
         // Seamless 360-degree horizon dust/nebula fade behind the outer caldera mountain rim
-        float horizonBlend = smoothstep(265.0, 415.0, dist);
+        float horizonBlend = smoothstep(295.0, 420.0, dist);
         col = mix(col, vec3(0.010, 0.020, 0.052), horizonBlend);
 
         gl_FragColor = vec4(col, 1.0);
@@ -2568,16 +2572,16 @@ export function createRipplingMissionBannerMaterial(renderer?: THREE.WebGLRender
       void main() {
         vUv = uv;
         float pin = smoothstep(0.02, 0.95, uv.x);
-        float w1 = sin(uv.x * 8.2 - uTime * 2.6 + uv.y * 2.1);
-        float w2 = cos(uv.x * 13.5 - uTime * 3.8 - uv.y * 3.4);
-        float disp = (w1 * 0.085 + w2 * 0.028) * pin;
-        float dDispDx = (cos(uv.x * 8.2 - uTime * 2.6 + uv.y * 2.1) * 0.69 -
-                         sin(uv.x * 13.5 - uTime * 3.8 - uv.y * 3.4) * 0.38) * pin;
+        float w1 = sin(uv.x * 8.6 - uTime * 2.9 + uv.y * 2.2);
+        float w2 = cos(uv.x * 14.2 - uTime * 4.1 - uv.y * 3.5);
+        float disp = (w1 * 0.11 + w2 * 0.036) * pin;
+        float dDispDx = (cos(uv.x * 8.6 - uTime * 2.9 + uv.y * 2.2) * 0.95 -
+                         sin(uv.x * 14.2 - uTime * 4.1 - uv.y * 3.5) * 0.51) * pin;
 
         vec3 pos = position;
         pos.z += disp;
         // Slight gravity drape along outer tip
-        pos.y -= 0.035 * pin * pin;
+        pos.y -= 0.042 * pin * pin;
 
         vec3 bentNormal = normalize(vec3(-dDispDx * 0.45, 0.0, 1.0));
         vec4 worldPos = modelMatrix * vec4(pos, 1.0);
@@ -2616,5 +2620,91 @@ export function createRipplingMissionBannerMaterial(renderer?: THREE.WebGLRender
   });
 
   return { material, texture };
+}
+
+/**
+ * Creates a physically plausible dark volcanic obsidian glass & frozen dark liquid basalt
+ * crater-mirror material reflecting the warm Gargantua accretion disk and cool cyan Stargate/nebula,
+ * supporting both standard Meshes and InstancedMeshes (zero bright white flower-ripple decals!).
+ */
+export function createObsidianCraterMirrorMaterial(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: { value: 0.0 },
+      uBassEnergy: { value: 0.0 },
+      uBlackHoleCenter: { value: new THREE.Vector3(-46, 50, -182) },
+      uPortalCenter: { value: new THREE.Vector3(1.5, 8.6, -17.5) }
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      varying vec3 vWorldPos;
+      void main() {
+        vUv = uv;
+        vec4 localPos = vec4(position, 1.0);
+        #ifdef USE_INSTANCING
+        vec4 wp = modelMatrix * instanceMatrix * localPos;
+        #else
+        vec4 wp = modelMatrix * localPos;
+        #endif
+        vWorldPos = wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uTime;
+      uniform float uBassEnergy;
+      uniform vec3 uBlackHoleCenter;
+      uniform vec3 uPortalCenter;
+      varying vec2 vUv;
+      varying vec3 vWorldPos;
+
+      ${GLSL_NOISE_2D}
+
+      void main() {
+        vec2 p = vUv * 2.0 - 1.0;
+        float r = length(p);
+        if (r > 1.0) discard;
+
+        // Organic shoreline feathering so obsidian glass pools blend naturally into crater dust
+        float shoreNoise = fbm2(vWorldPos.xz * 0.42) * 0.22;
+        float edgeMask = 1.0 - smoothstep(0.62 - shoreNoise, 0.98, r);
+        if (edgeMask < 0.01) discard;
+
+        // Subtle conchoidal obsidian ripple & wind-micro-wave normal perturbation
+        vec2 np = vWorldPos.xz * 0.72;
+        float h0 = fbm2(np + vec2(uTime * 0.03, -uTime * 0.02));
+        float hx = fbm2(np + vec2(0.08, 0.0) + vec2(uTime * 0.03, -uTime * 0.02));
+        float hz = fbm2(np + vec2(0.0, 0.08) + vec2(uTime * 0.03, -uTime * 0.02));
+        vec3 N = normalize(vec3((h0 - hx) * 1.4, 1.0, (h0 - hz) * 1.4));
+        vec3 V = normalize(cameraPosition - vWorldPos);
+        vec3 R = reflect(-V, N);
+
+        float ndv = max(dot(N, V), 0.0);
+        float fresnel = 0.06 + 0.94 * pow(max(1.0 - ndv, 0.0001), 4.0);
+
+        // Specular reflection of the warm amber Gargantua accretion disk & cool cyan Stargate aperture
+        vec3 toBh = normalize(uBlackHoleCenter - vWorldPos);
+        vec3 toPortal = normalize(uPortalCenter - vWorldPos);
+        float bhSpec = pow(max(dot(R, toBh), 0.0), 18.0);
+        float bhBroad = pow(max(dot(R, toBh), 0.0), 4.5);
+        float portalDist = length(uPortalCenter.xz - vWorldPos.xz);
+        float portalProx = exp(-portalDist * 0.042);
+        float portalSpec = pow(max(dot(R, toPortal), 0.0), 14.0) * portalProx;
+
+        // Deep volcanic obsidian glass base + subtle nebula sky bounce
+        vec3 obsidianBase = vec3(0.012, 0.015, 0.024);
+        vec3 skyRefl = vec3(0.028, 0.044, 0.088) * fresnel;
+        vec3 accretionRefl = vec3(1.08, 0.50, 0.16) * (bhSpec * 0.65 + bhBroad * 0.18) * (0.55 + 0.45 * fresnel);
+        vec3 portalRefl = vec3(0.18, 0.72, 0.98) * (portalSpec * 0.58 + 0.08 * portalProx) * (1.0 + uBassEnergy * 0.18);
+
+        vec3 col = obsidianBase + skyRefl + accretionRefl + portalRefl;
+        float alpha = clamp(edgeMask * (0.82 + 0.16 * fresnel), 0.0, 0.96);
+        gl_FragColor = vec4(col, alpha);
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.NormalBlending
+  });
 }
 

@@ -203,21 +203,45 @@ export function buildVietnamWorldCraftUpgrades(
     });
 
   const silkCoreMat = ctx.materials.lanternCore ?? ctx.materials.lanternSilk;
-  const silkLanternMat =
-    ctx.materialLib?.getOrCreateStandard({
-      vertexColors: true,
-      emissive: '#ff8a28',
-      emissiveIntensity: 0.78,
-      roughness: 0.36,
-      metalness: 0.04
-    }) ??
-    new THREE.MeshStandardMaterial({
-      vertexColors: true,
-      emissive: '#ff8a28',
-      emissiveIntensity: 0.78,
-      roughness: 0.36,
-      metalness: 0.04
-    });
+  const silkLanternMat = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    emissive: '#ff6418',
+    emissiveIntensity: 1.08,
+    roughness: 0.34,
+    metalness: 0.04
+  });
+  silkLanternMat.userData.noDedupe = true;
+  silkLanternMat.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+         varying vec3 vSilkLocalPos;`
+      )
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+         vSilkLocalPos = position;`
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+         varying vec3 vSilkLocalPos;`
+      )
+      .replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>
+         float ribAngle = abs(sin(atan(vSilkLocalPos.z, vSilkLocalPos.x) * 8.0));
+         float ribRing = abs(sin(vSilkLocalPos.y * 24.0));
+         float ribMask = (0.70 + 0.30 * ribAngle) * (0.76 + 0.24 * pow(ribRing, 0.7));
+         float viewFacing = pow(clamp(abs(dot(normalize(vNormal), normalize(vViewPosition))), 0.0, 1.0), 1.35);
+         vec3 filamentCore = vec3(1.15, 0.78, 0.28) * viewFacing * 0.85;
+         totalEmissiveRadiance = totalEmissiveRadiance * ribMask + filamentCore;`
+      );
+  };
+  ctx.extraMaterials.push(silkLanternMat);
+  protectedMaterials.add(silkLanternMat);
 
   // ==========================================================================
   // 1. SPAWN INSTANT-HIT WELCOME PORTAL, GARLAND, INCENSE & BOLLARDS (Thần Đạo)
@@ -321,6 +345,7 @@ export function buildVietnamWorldCraftUpgrades(
     for (const side of [-1, 1]) {
       const lx = side * 4.15;
       const ly = getVietnamHeritageHeight(lx, bz);
+      addBoxPart(graniteParts, 0.68, 0.022, 0.68, lx, ly + 0.011, bz);
       addBoxPart(graniteParts, 0.56, 0.34, 0.56, lx, ly + 0.14, bz);
       addCylPart(graniteParts, 0.15, 0.19, 1.15, 6, lx, ly + 0.85, bz);
       addBoxPart(darkWoodParts, 0.38, 0.08, 0.38, lx, ly + 1.46, bz);
@@ -349,14 +374,14 @@ export function buildVietnamWorldCraftUpgrades(
   // ==========================================================================
   const petals = createLivingBoidsSystem({
     kind: 'petal',
-    count: 160,
-    boundsRadius: 68,
-    minY: 1.2,
-    maxY: 14.0,
-    colorA: 0xff5268,
-    colorB: 0xb96cff
+    count: 140,
+    boundsRadius: 58,
+    minY: 0.9,
+    maxY: 8.5,
+    colorA: 0xf47a94,
+    colorB: 0xfac2d0
   });
-  petals.mesh.geometry.scale(0.68, 0.68, 0.68);
+  petals.mesh.geometry.scale(0.46, 0.46, 0.46);
   petals.mesh.name = 'SpawnDriftingPetals';
   petals.mesh.position.set(0, 0, 30);
   petals.update(0.016, 0.0);
@@ -516,15 +541,15 @@ export function buildVietnamWorldCraftUpgrades(
     const crownY = ty + 4.5 * t.scale;
     const crownZ = t.z + leanZ;
     if (t.willow) {
-      // Organic alpha-tested leafAtlas weeping willow frond curtains & layered crown cards
-      const greens = ['#4b8f3a', '#3d7a32', '#5da346', '#336a2a'];
+      // Organic alpha-tested leafAtlas weeping willow frond curtains & layered crown cards (botanical leaf scale)
+      const greens = ['#488938', '#3a742f', '#579a42', '#306427'];
       for (let k = 0; k < 5; k++) {
         pushLeafCard(
           crownX,
-          crownY + 0.45 * t.scale,
+          crownY + 0.42 * t.scale,
           crownZ,
-          3.4 * t.scale,
-          2.6 * t.scale,
+          2.05 * t.scale,
+          1.60 * t.scale,
           (k / 5) * Math.PI,
           (k % 2 === 0 ? 1 : -1) * 0.25,
           greens[k % greens.length]
@@ -532,16 +557,16 @@ export function buildVietnamWorldCraftUpgrades(
       }
       for (let s = 0; s < 10; s++) {
         const ang = (s / 10) * Math.PI * 2 + randTree() * 0.35;
-        const rad = (1.15 + randTree() * 0.65) * t.scale;
+        const rad = (1.10 + randTree() * 0.62) * t.scale;
         const fx = crownX + Math.cos(ang) * rad;
         const fz = crownZ + Math.sin(ang) * rad;
-        const frondH = (2.4 + randTree() * 1.0) * t.scale;
-        pushLeafCard(fx, crownY - frondH * 0.36, fz, 1.35 * t.scale, frondH, ang, 0.14, greens[s % greens.length]);
-        pushLeafCard(fx, crownY - frondH * 0.36, fz, 1.25 * t.scale, frondH, ang + Math.PI * 0.5, -0.14, greens[(s + 1) % greens.length]);
+        const frondH = (2.1 + randTree() * 0.85) * t.scale;
+        pushLeafCard(fx, crownY - frondH * 0.36, fz, 0.92 * t.scale, frondH, ang, 0.14, greens[s % greens.length]);
+        pushLeafCard(fx, crownY - frondH * 0.36, fz, 0.86 * t.scale, frondH, ang + Math.PI * 0.5, -0.14, greens[(s + 1) % greens.length]);
       }
     } else {
       // Lộc Vừng spreading alpha-tested broadleaf clusters + crimson blossom accents
-      const lushGreens = ['#296b27', '#357e32', '#225820'];
+      const lushGreens = ['#286826', '#337930', '#21541f'];
       for (let b = 0; b < 5; b++) {
         const ba = (b / 5) * Math.PI * 2 + randTree() * 0.45;
         const dist = (b === 4 ? 0 : 1.15) * t.scale;
@@ -549,10 +574,10 @@ export function buildVietnamWorldCraftUpgrades(
         const bz = crownZ + Math.sin(ba) * dist;
         const by = crownY + (b === 4 ? 0.65 : (b % 2) * 0.32) * t.scale;
         for (let k = 0; k < 3; k++) {
-          pushLeafCard(bx, by, bz, 2.75 * t.scale, 2.15 * t.scale, ba + (k / 3) * Math.PI, (k % 2 === 0 ? 1 : -1) * 0.32, lushGreens[(b + k) % lushGreens.length]);
+          pushLeafCard(bx, by, bz, 1.65 * t.scale, 1.32 * t.scale, ba + (k / 3) * Math.PI, (k % 2 === 0 ? 1 : -1) * 0.32, lushGreens[(b + k) % lushGreens.length]);
         }
         if (b < 4) {
-          pushLeafCard(bx, by - 0.65 * t.scale, bz, 0.65 * t.scale, 0.95 * t.scale, ba, 0.1, '#d63348');
+          pushLeafCard(bx, by - 0.55 * t.scale, bz, 0.48 * t.scale, 0.72 * t.scale, ba, 0.1, '#d63348');
         }
       }
     }
@@ -797,7 +822,7 @@ export function buildVietnamWorldCraftUpgrades(
     addCylPart(foliageBarkParts, 0.14, 0.21, 3.2, 5, tx, ty + 1.68, tz, 0, 0, 0, '#4d3929');
     // Multi-layered alpha-tested leafAtlas foliage clusters instead of solid sphere blobs
     for (let k = 0; k < 5; k++) {
-      pushLeafCard(tx, ty + 3.65 + (k % 2) * 0.32, tz, 3.3, 2.5, (k / 5) * Math.PI, (k % 2 === 0 ? 1 : -1) * 0.34, leafHex);
+      pushLeafCard(tx, ty + 3.65 + (k % 2) * 0.32, tz, 1.98, 1.54, (k / 5) * Math.PI, (k % 2 === 0 ? 1 : -1) * 0.34, leafHex);
     }
 
     // Heritage curved-bracket streetlamp with ribbed silk lantern + bronze cap
@@ -851,8 +876,8 @@ export function buildVietnamWorldCraftUpgrades(
         tx,
         ty + tH + 0.35 + (k % 2) * 0.45,
         tz,
-        3.8,
-        2.6,
+        2.25,
+        1.58,
         (k / 6) * Math.PI * 2 + i * 0.4,
         (k % 2 === 0 ? 1 : -1) * 0.38,
         leafHex
@@ -1064,10 +1089,12 @@ export function buildVietnamWorldCraftUpgrades(
     [-78, -46, '#f6c844', 1.15], [-86, -24, '#367d30', 1.18], [-50, -16, '#f07898', 0.96],
     [-64, -18, '#367d30', 1.05], [-86, -8, '#f6c844', 1.10], [-44, -48, '#367d30', 1.12],
     [-68, -52, '#f07898', 1.16], [-92, -38, '#367d30', 1.20], [-74, 16, '#f6c844', 1.04],
+    [-58, -52, '#367d30', 1.14], [-82, -52, '#f07898', 1.08], [-94, -18, '#3a7f32', 1.16],
     [46, -24, '#f6c844', 1.08], [52, -48, '#f07898', 1.14], [66, -26, '#367d30', 1.12],
     [76, -48, '#f6c844', 1.16], [86, -22, '#f07898', 1.06], [96, -44, '#367d30', 1.18],
     [42, -42, '#f07898', 1.02], [60, -54, '#367d30', 1.15], [84, -54, '#f07898', 1.12],
-    [104, -36, '#f6c844', 1.10], [48, -18, '#367d30', 0.98], [74, -22, '#f6c844', 1.05]
+    [104, -36, '#f6c844', 1.10], [48, -18, '#367d30', 0.98], [74, -22, '#f6c844', 1.05],
+    [54, -34, '#3a7f32', 1.10], [72, -38, '#f07898', 1.06], [96, -18, '#367d30', 1.14]
   ];
   for (let oi = 0; oi < orchardSpots.length; oi++) {
     const [ox, oz, crownHex, os] = orchardSpots[oi];
@@ -1082,13 +1109,13 @@ export function buildVietnamWorldCraftUpgrades(
     foliageBarkParts.push(colorizeGeo(new THREE.TubeGeometry(tCurve, 5, 0.14 * os, 5, false), '#58412f'));
     for (let k = 0; k < 5; k++) {
       const ba = (k / 5) * Math.PI * 2 + oi * 0.7;
-      const dist = k === 4 ? 0 : 0.95 * os;
+      const dist = k === 4 ? 0 : 0.85 * os;
       pushLeafCard(
         ox + leanX + Math.cos(ba) * dist,
         oy + (2.75 + (k % 2) * 0.35) * os,
         oz + Math.sin(ba) * dist,
-        2.15 * os,
-        1.75 * os,
+        1.38 * os,
+        1.14 * os,
         ba,
         (k % 2 === 0 ? 1 : -1) * 0.32,
         crownHex
@@ -1097,8 +1124,8 @@ export function buildVietnamWorldCraftUpgrades(
         ox + leanX + Math.cos(ba) * dist,
         oy + (2.65 + (k % 2) * 0.35) * os,
         oz + Math.sin(ba) * dist,
-        1.95 * os,
-        1.55 * os,
+        1.26 * os,
+        1.04 * os,
         ba + 1.1,
         (k % 2 === 0 ? -1 : 1) * 0.28,
         oi % 3 === 0 ? '#3a7e32' : crownHex
@@ -1163,7 +1190,7 @@ export function buildVietnamWorldCraftUpgrades(
     makeMergedMesh('WorldCraftDarkRoof', darkRoofParts, ctx.materials.darkRoof, true, true),
     makeMergedMesh('WorldCraftSilkLanterns', lanternSilkParts, silkLanternMat, false, false),
     makeMergedMesh('WorldCraftLanternCores', lanternCoreParts, silkCoreMat, false, false),
-    makeMergedMesh('WorldCraftWillowBark', foliageBarkParts, coloredMat, false, true),
+    makeMergedMesh('WorldCraftWillowBark', foliageBarkParts, ctx.materials.bark, false, true),
     makeMergedMesh('WorldCraftWillowLeaves', foliageLeafParts, leafAtlasMat, false, true),
     makeMergedMesh('WorldCraftShoreLotus', shoreLotusParts, paintedMat, false, true),
     makeMergedMesh('WorldCraftOldQuarterFacades', paintedFacadeParts, paintedMat, true, true)

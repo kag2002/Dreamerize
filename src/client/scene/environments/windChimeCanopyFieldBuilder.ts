@@ -314,18 +314,18 @@ export function buildWindChimeCanopyField(
   const rawBamboo = ctx.createBambooTubularChimeGeometry();
   const bambooChimeGeo = buildPivotedChimeGeometry(ctx, rawBamboo, 0.38, 0.12, 0.0055);
 
-  // Materials (high-specular Edo glass catching Golden Hour sun + rich patterned tanzaku)
+  // Materials (high-specular Edo glass catching Golden Hour sun + warm twilight translucency)
   const glassFurinMat = new THREE.MeshPhysicalMaterial({
     color: '#ffffff',
-    roughness: 0.05,
-    metalness: 0.16,
+    roughness: 0.04,
+    metalness: 0.14,
     clearcoat: 1.0,
     clearcoatRoughness: 0.04,
     transparent: true,
-    opacity: 0.78,
-    envMapIntensity: 2.0,
-    emissive: '#4d464a',
-    emissiveIntensity: 0.24,
+    opacity: 0.80,
+    envMapIntensity: 2.1,
+    emissive: '#6e525c',
+    emissiveIntensity: 0.30,
     side: THREE.DoubleSide,
   });
 
@@ -333,9 +333,9 @@ export function buildWindChimeCanopyField(
     color: '#ffffff',
     map: ctx.texPack.tanzakuPink,
     side: THREE.DoubleSide,
-    roughness: 0.6,
-    emissive: '#4a2a30',
-    emissiveIntensity: 0.18,
+    roughness: 0.56,
+    emissive: '#683b44',
+    emissiveIntensity: 0.24,
   });
 
   const brassBellMat = new THREE.MeshStandardMaterial({
@@ -580,16 +580,16 @@ export function buildWindChimeCanopyField(
   // so spawn (0, y, 42) opens straight onto the bridge, Mirror Pond & Hero Sakura!
   buildHeroTunnelSegment(zones.heroTunnelSouth, 118, 46, 3.6, false);
 
-  // Wide 9.4m Spawn Framing Arch (z = 35.5) with overhanging top-left/top-right sakura
-  // boughs & 3 near-lens Edo glass furin chimes — leaving the central 70% crystal clear!
+  // Wide 10.4m Spawn Framing Arch (z = 32.0) keeping the kasagi cleanly inside top frame,
+  // with trimmed outer corner sakura boughs well below the nuki crossbeam (zero beam clipping!)
   {
-    const archZ = 35.5;
+    const archZ = 32.0;
     const archBaseY = ctx.getHeight(0, archZ);
     const framingGroup = new THREE.Group();
     framingGroup.name = 'HeroSpawnFramingArch';
 
-    const spanW = 9.4;
-    const postH = 6.05;
+    const spanW = 10.4;
+    const postH = 6.15;
     for (const side of [-1, 1]) {
       const px = side * (spanW * 0.5);
       const py = ctx.getHeight(px, archZ);
@@ -598,7 +598,7 @@ export function buildWindChimeCanopyField(
         cedarMat,
       );
       post.position.set(px, (py + archBaseY + postH) * 0.5, archZ);
-      post.castShadow = true;
+      post.castShadow = !ctx.headless;
       framingGroup.add(post);
 
       const stoneShoe = new THREE.Mesh(
@@ -606,106 +606,36 @@ export function buildWindChimeCanopyField(
         new THREE.MeshStandardMaterial({ color: '#6b6862', roughness: 0.9 }),
       );
       stoneShoe.position.set(px, py + 0.18, archZ);
+      stoneShoe.castShadow = !ctx.headless;
       framingGroup.add(stoneShoe);
     }
 
     const kasagiCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(-5.5, archBaseY + postH - 0.08, archZ),
-      new THREE.Vector3(-2.4, archBaseY + postH + 0.22, archZ),
+      new THREE.Vector3(-6.0, archBaseY + postH - 0.08, archZ),
+      new THREE.Vector3(-2.6, archBaseY + postH + 0.22, archZ),
       new THREE.Vector3(0, archBaseY + postH + 0.34, archZ),
-      new THREE.Vector3(2.4, archBaseY + postH + 0.22, archZ),
-      new THREE.Vector3(5.5, archBaseY + postH - 0.08, archZ),
+      new THREE.Vector3(2.6, archBaseY + postH + 0.22, archZ),
+      new THREE.Vector3(6.0, archBaseY + postH - 0.08, archZ),
     ]);
     const kasagiGeo = new THREE.TubeGeometry(kasagiCurve, 22, 0.14, 8, false);
     const kasagi = new THREE.Mesh(kasagiGeo, vermilionMat);
-    kasagi.castShadow = true;
+    kasagi.castShadow = !ctx.headless;
     framingGroup.add(kasagi);
 
     const nukiBeam = new THREE.Mesh(
-      new THREE.BoxGeometry(spanW + 0.8, 0.14, 0.14),
+      new THREE.BoxGeometry(spanW + 0.9, 0.14, 0.14),
       cedarMat,
     );
     nukiBeam.position.set(0, archBaseY + postH - 0.62, archZ);
+    nukiBeam.castShadow = !ctx.headless;
     framingGroup.add(nukiBeam);
 
-    // Overhanging corner sakura boughs framing top-left & top-right lens edges only
-    const cornerBarkMat = new THREE.MeshStandardMaterial({
-      color: '#6e5850',
-      map: ctx.texPack.sakuraBark.map,
-      normalMap: ctx.texPack.sakuraBark.normalMap,
-      normalScale: new THREE.Vector2(1.15, 1.15),
-      roughnessMap: ctx.texPack.sakuraBark.roughnessMap,
-      roughness: 0.88,
-    });
-    const cornerBlossomMat = new THREE.MeshStandardMaterial({
-      color: '#ffffff',
-      map: ctx.texPack.sakuraBlossomSpray,
-      alphaTest: 0.34,
-      side: THREE.DoubleSide,
-      emissive: '#4d1f2b',
-      emissiveIntensity: 0.16,
-      roughness: 0.65,
-    });
-
-    const boughSpecs: Array<{ side: -1 | 1; pts: Array<[number, number, number]>; clusters: Array<[number, number, number, number]> }> = [
-      {
-        side: -1,
-        pts: [
-          [-5.6, archBaseY + 4.45, archZ + 0.2],
-          [-4.2, archBaseY + 4.85, archZ - 0.15],
-          [-2.85, archBaseY + 4.72, archZ - 0.4],
-          [-2.25, archBaseY + 4.95, archZ - 0.55],
-        ],
-        clusters: [
-          [-4.4, archBaseY + 5.15, archZ - 0.1, 1.35],
-          [-3.45, archBaseY + 4.98, archZ - 0.32, 1.18],
-          [-2.65, archBaseY + 5.12, archZ - 0.5, 0.96],
-        ],
-      },
-      {
-        side: 1,
-        pts: [
-          [5.6, archBaseY + 4.55, archZ + 0.15],
-          [4.15, archBaseY + 4.95, archZ - 0.2],
-          [2.75, archBaseY + 4.82, archZ - 0.45],
-          [2.15, archBaseY + 5.05, archZ - 0.6],
-        ],
-        clusters: [
-          [4.35, archBaseY + 5.22, archZ - 0.15, 1.35],
-          [3.35, archBaseY + 5.05, archZ - 0.35, 1.18],
-          [2.55, archBaseY + 5.18, archZ - 0.52, 0.94],
-        ],
-      },
-    ];
-
-    for (const bough of boughSpecs) {
-      const bCurve = new THREE.CatmullRomCurve3(
-        bough.pts.map(([bx, by, bz]) => new THREE.Vector3(bx, by, bz)),
-      );
-      const bMesh = new THREE.Mesh(
-        new THREE.TubeGeometry(bCurve, 12, 0.085, 7, false),
-        cornerBarkMat,
-      );
-      framingGroup.add(bMesh);
-
-      for (const [cx, cy, cz, cs] of bough.clusters) {
-        const cardGeo = new THREE.PlaneGeometry(1.7 * cs, 1.35 * cs, 2, 2);
-        const cardB = cardGeo.clone();
-        cardB.rotateY(Math.PI * 0.42 * bough.side);
-        const cardMeshA = new THREE.Mesh(cardGeo, cornerBlossomMat);
-        cardMeshA.position.set(cx, cy, cz);
-        cardMeshA.rotation.set(0.28, bough.side * 0.32, 0);
-        const cardMeshB = new THREE.Mesh(cardB, cornerBlossomMat);
-        cardMeshB.position.set(cx, cy + 0.08, cz);
-        cardMeshB.rotation.set(-0.22, -bough.side * 0.28, 0);
-        framingGroup.add(cardMeshA, cardMeshB);
-      }
-    }
-
-    // 3 near-lens Edo glass furin chimes hanging cleanly at the top-left / top-right corners
-    pushFurin(zones.centralPlaza, -3.2, archBaseY + 4.65, archZ - 0.25, 0.25, 1.38, 1);
-    pushFurin(zones.centralPlaza, -2.5, archBaseY + 4.78, archZ - 0.42, -0.18, 1.32, 3);
-    pushFurin(zones.centralPlaza, 3.1, archBaseY + 4.68, archZ - 0.28, -0.22, 1.38, 0);
+    // Keep the framing Torii pillars & horizontal crossbeams crisp and unclipped;
+    // 4 near-lens Edo glass furin chimes hang cleanly from the nuki crossbeam
+    pushFurin(zones.centralPlaza, -3.55, archBaseY + postH - 0.68, archZ - 0.06, 0.25, 1.38, 1);
+    pushFurin(zones.centralPlaza, -2.55, archBaseY + postH - 0.68, archZ - 0.06, -0.18, 1.32, 3);
+    pushFurin(zones.centralPlaza, 2.55, archBaseY + postH - 0.68, archZ - 0.06, 0.18, 1.32, 4);
+    pushFurin(zones.centralPlaza, 3.55, archBaseY + postH - 0.68, archZ - 0.06, -0.22, 1.38, 0);
 
     group.add(framingGroup);
   }

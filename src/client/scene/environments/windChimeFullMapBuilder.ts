@@ -275,7 +275,8 @@ function isInsideExistingDistrictCore(x: number, z: number): boolean {
   if (Math.hypot(x - 84, z - 166) < 38) return true;
   if (Math.hypot(x + 97, z - 191) < 38) return true;
   // Hero Ema Wish Arbors & Bamboo Tea House clearance
-  if (Math.hypot(x - 21.5, z - 27.5) < 12) return true;
+  if (Math.hypot(x + 25.5, z - 15.5) < 12) return true;
+  if (Math.hypot(x - 56, z - 16) < 13) return true;
   if (Math.hypot(x - 24.5, z + 402) < 12) return true;
   if (Math.hypot(x - 437.5, z + 16.5) < 12) return true;
   if (Math.hypot(x + 32, z - 434) < 12) return true;
@@ -764,12 +765,12 @@ function buildBambooClumpParts(
 
   for (let c = 0; c < culmCount; c++) {
     const ang = (c / culmCount) * Math.PI * 2 + (rand() - 0.5) * 0.45;
-    const rad = c === 0 ? 0.15 : 0.35 + rand() * 0.95;
+    const rad = c === 0 ? 0.15 : 0.35 + rand() * 1.15;
     const ox = Math.cos(ang) * rad;
     const oz = Math.sin(ang) * rad;
-    const totalH = 9.5 + rand() * 4.5;
+    const totalH = 7.2 + rand() * 8.0;
     const segs = 14; // ~0.7..0.9m visual rings + texture nodes every ~35cm
-    const baseR = 0.09 + rand() * 0.04;
+    const baseR = 0.08 + rand() * 0.045;
 
     const profile: THREE.Vector2[] = [];
     for (let s = 0; s <= segs; s++) {
@@ -784,22 +785,22 @@ function buildBambooClumpParts(
       }
     }
     const stalk = new THREE.LatheGeometry(profile, 7);
-    const lean = 0.04 + rand() * 0.09;
+    const lean = 0.04 + rand() * 0.10;
     stalk.rotateZ(Math.cos(ang) * lean);
     stalk.rotateX(Math.sin(ang) * lean);
     stalk.translate(ox, -0.25, oz);
     culmParts.push(stalk);
 
-    if (c % 2 === 0) {
+    if (c % 3 === 0) {
       const tipX = ox - Math.cos(ang) * lean * totalH * 0.7;
       const tipZ = oz + Math.sin(ang) * lean * totalH * 0.7;
-      const topSpray = ctx.createBotanicalCanopyCardClusterGeometry(4.4, 2.9, totalH * 0.88);
+      const topSpray = ctx.createBotanicalCanopyCardClusterGeometry(3.4, 2.3, totalH * 0.85);
       topSpray.translate(tipX, 0, tipZ);
       crownParts.push(topSpray);
     }
   }
 
-  const midSpray = ctx.createBotanicalCanopyCardClusterGeometry(4.2, 2.6, 6.4);
+  const midSpray = ctx.createBotanicalCanopyCardClusterGeometry(3.2, 2.0, 5.2 + rand() * 2.6);
   crownParts.push(midSpray);
 
   return {
@@ -2264,9 +2265,10 @@ export function buildWindChimeFullMapLandscape(ctx: WindChimeBuilderContext): TH
     new THREE.Color('#c8a856'), // Mature golden bamboo
   ];
   const bambooLeafPalette = [
-    new THREE.Color('#ffffff'),
-    new THREE.Color('#e4f7dc'),
-    new THREE.Color('#d2f0c8'),
+    new THREE.Color('#346a36'),
+    new THREE.Color('#4f8b42'),
+    new THREE.Color('#77aa4c'),
+    new THREE.Color('#a4ba56'),
   ];
   const momijiPalette = [
     new THREE.Color('#b82e24'), // Crimson Momiji
@@ -2392,17 +2394,17 @@ export function buildWindChimeFullMapLandscape(ctx: WindChimeBuilderContext): TH
       const flowerDriftWave = Math.sin(px * 0.015 - 0.7) * Math.cos(pz * 0.015 + 0.9);
 
       if (rad > 650) {
-        // OUTER PERIMETER HORIZON HILLS (r > 650m): Dark Sugi Cedars + outer Sakura & Maple glints
+        // OUTER PERIMETER HORIZON HILLS (r > 650m): Tall Sugi Cedars + outer Sakura & Maple glints sealing horizon
         const roll = rand();
-        if (roll < 0.66 && h.sugiM.length < 3600) {
-          const s = (1.15 + rand() * 0.52) * sizeBias;
-          dummy.position.set(px, py - 0.18, pz);
+        if (roll < 0.72 && h.sugiM.length < 4200) {
+          const s = (1.28 + rand() * 0.62) * sizeBias;
+          dummy.position.set(px, py - 0.20, pz);
           dummy.rotation.set((rand() - 0.5) * 0.05, rand() * Math.PI * 2, (rand() - 0.5) * 0.05);
-          dummy.scale.set(s * (0.95 + rand() * 0.2), s, s * (0.95 + rand() * 0.2));
+          dummy.scale.set(s * (0.95 + rand() * 0.2), s * (1.0 + rand() * 0.25), s * (0.95 + rand() * 0.2));
           dummy.updateMatrix();
           h.sugiM.push(dummy.matrix.clone());
           h.sugiC.push(sugiPalette[Math.floor(rand() * sugiPalette.length)]);
-        } else if (roll < 0.86) {
+        } else if (roll < 0.88) {
           const v = (i + Math.floor(rand() * 4)) % 4;
           if (h.sakuraM[v].length < 1100) {
             const s = (0.85 + rand() * 0.45) * sizeBias;
@@ -2423,16 +2425,17 @@ export function buildWindChimeFullMapLandscape(ctx: WindChimeBuilderContext): TH
           h.momijiC.push(momijiPalette[Math.floor(rand() * momijiPalette.length)]);
         }
       } else {
-        // FOREGROUND & MID-MAP (r <= 650m): ZERO DARK PINES!
-        // Balanced: ~44% Sakura (4 variants), ~32% Vibrant Bamboo Clumps, ~24% Crimson/Amber Momiji
+        // FOREGROUND & MID-MAP (r <= 650m): Layered Sakura, Bamboo, & Momiji (organic transition, no solid wall!)
         const preferBamboo =
-          (px < -140 && rand() < 0.48) ||
-          (biomeWave < -0.22 && rand() < 0.58) ||
-          rand() < 0.22;
+          (px < -195 && rand() < 0.36) ||
+          (px < -120 && biomeWave < -0.25 && rand() < 0.42) ||
+          (biomeWave < -0.35 && rand() < 0.42) ||
+          rand() < 0.16;
         const preferMomiji =
           !preferBamboo &&
           ((cInfo.bankMask > 0.12 && rand() < 0.45) ||
-            (biomeWave > 0.42 && rand() < 0.48) ||
+            (biomeWave > 0.36 && rand() < 0.48) ||
+            (px < -110 && rand() < 0.26) ||
             rand() < 0.2);
 
         if (preferBamboo) {
@@ -2542,7 +2545,7 @@ export function buildWindChimeFullMapLandscape(ctx: WindChimeBuilderContext): TH
   // Band 2: High-density Mid-Map Sakura, Bamboo & Maple Groves (r = 232..648m)
   populateBand(5400, 232, 648, 1.05);
   // Band 3: Outer Horizon Foothill Pines & Framing Groves (r = 655..1130m)
-  populateBand(6600, 655, 1130, 1.15);
+  populateBand(7400, 655, 1130, 1.22);
 
   // North Vista Framing & Valley Foothill Groves (closes center-back horizon gap in 04 & 05)
   {

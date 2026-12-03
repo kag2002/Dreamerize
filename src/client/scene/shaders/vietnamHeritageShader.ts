@@ -1673,6 +1673,10 @@ export function createVietnamTerrainMaterial(sunDir: THREE.Vector3): THREE.Shade
         albedo = mix(albedo, vec3(0.28, 0.26, 0.20), slopeScree * 0.30);
         float lateritePatch = smoothstep(0.56, 0.84, fbmMid) * smoothstep(2.6, 18.0, y);
         albedo = mix(albedo, mix(dryEarth, tropicalLaterite, fbmLarge), lateritePatch * 0.44);
+        // Organic forested canopy mottling across elevated hills (softens distant bare clay slopes)
+        float hillCanopy = smoothstep(4.2, 14.0, y) * (1.0 - smoothstep(0.45, 0.72, slope));
+        vec3 hillForest = mix(vec3(0.065, 0.165, 0.055), vec3(0.145, 0.245, 0.082), vtFbm(xz * 0.075 + 4.2));
+        albedo = mix(albedo, hillForest * (0.85 + 0.30 * fbmMid), hillCanopy * 0.58);
         float roughness = 0.86;
 
         // 2. Stratified limestone cliff faces with subtle natural rock variation & lush tropical moss ledges
@@ -1883,27 +1887,43 @@ export function createVietnamTerrainMaterial(sunDir: THREE.Vector3): THREE.Shade
           float runner = (1.0 - smoothstep(3.1, 3.6, abs(xz.x))) * causeMask;
           float runnerBorder = smoothstep(3.25, 3.45, abs(xz.x)) * (1.0 - smoothstep(3.70, 3.90, abs(xz.x))) * causeMask;
           vec3 stoneCol = mix(vec3(0.34, 0.30, 0.25), vec3(0.48, 0.42, 0.35), slabVar);
-          vec3 vmCoolGranite = mix(vec3(0.21, 0.205, 0.20), vec3(0.34, 0.325, 0.30), slabVar);
-          vec3 vmWarmBuff = mix(vec3(0.28, 0.24, 0.195), vec3(0.41, 0.36, 0.295), slabVar);
-          vec3 vmStoneCol = mix(vmCoolGranite, vmWarmBuff, warmVar * 0.72);
-          stoneCol = mix(stoneCol, vmStoneCol, isVanMieu * 0.92);
-          stoneCol = mix(stoneCol, vec3(0.46, 0.35, 0.24), runner * 0.56);
-          stoneCol = mix(stoneCol, vec3(0.18, 0.16, 0.15), runnerBorder * 0.52);
+          // Multi-scale weathered granite & moss patina breaking up uniform repeating tiles in Văn Miếu
+          float macroWeather = vtFbm(xz * 0.11 + vec2(5.2, -3.4));
+          float microStain = vtFbm(xz * 0.38 + vec2(-2.1, 7.8));
+          vec3 vmCoolGranite = mix(vec3(0.18, 0.18, 0.18), vec3(0.32, 0.305, 0.28), slabVar);
+          vec3 vmWarmBuff = mix(vec3(0.28, 0.23, 0.175), vec3(0.42, 0.355, 0.275), slabVar);
+          vec3 vmAgedMossTint = vec3(0.16, 0.21, 0.14);
+          vec3 vmStoneCol = mix(vmCoolGranite, vmWarmBuff, warmVar * 0.68 + macroWeather * 0.28);
+          vmStoneCol = mix(vmStoneCol, vmAgedMossTint, smoothstep(0.56, 0.82, microStain) * smoothstep(3.5, 14.0, abs(xz.x)) * 0.34);
+          vmStoneCol *= mix(0.84, 1.12, macroWeather);
+
+          // Ceremonial carved concentric stone apron & radial inlay around Trống Đồng Đông Sơn (0, 16)
+          float drumDist = length(xz - vec2(0.0, 16.0));
+          float drumApron = smoothstep(6.9, 7.3, drumDist) * (1.0 - smoothstep(10.8, 11.4, drumDist)) * isVanMieu;
+          float drumRingGroove = smoothstep(0.14, 0.0, abs(fract(drumDist * 0.65) - 0.5)) * drumApron;
+          float drumAngle = atan(xz.y - 16.0, xz.x);
+          float drumRay = smoothstep(0.10, 0.0, abs(fract(drumAngle / 0.392699) - 0.5)) * drumApron;
+          vmStoneCol = mix(vmStoneCol, vec3(0.34, 0.28, 0.21), drumApron * 0.52);
+          vmStoneCol = mix(vmStoneCol, vec3(0.14, 0.13, 0.12), clamp(drumRingGroove + drumRay * 0.7, 0.0, 1.0) * 0.55);
+
+          stoneCol = mix(stoneCol, vmStoneCol, isVanMieu * 0.94);
+          stoneCol = mix(stoneCol, vec3(0.48, 0.36, 0.24), runner * 0.58);
+          stoneCol = mix(stoneCol, vec3(0.18, 0.16, 0.15), runnerBorder * 0.54);
 
           // Recessed dark mortar grout AO & subtle moss in outer shaded joints
-          float mossCreep = smoothstep(0.44, 0.78, fbmMid) * smoothstep(5.5, 13.0, abs(xz.x));
-          vec3 mortarCol = vec3(0.065, 0.060, 0.055);
-          vec3 mossJointCol = vec3(0.08, 0.16, 0.065);
-          vec3 jointCol = mix(mortarCol, mossJointCol, mossCreep * 0.65);
+          float mossCreep = smoothstep(0.42, 0.76, fbmMid) * smoothstep(5.0, 12.5, abs(xz.x));
+          vec3 mortarCol = vec3(0.055, 0.052, 0.048);
+          vec3 mossJointCol = vec3(0.075, 0.165, 0.060);
+          vec3 jointCol = mix(mortarCol, mossJointCol, mossCreep * 0.70);
           stoneCol *= bevelAO;
-          stoneCol = mix(stoneCol, jointCol, joint * 0.90);
+          stoneCol = mix(stoneCol, jointCol, joint * 0.92);
 
           // Subtle damp/wet-stone pockets across foreground pavers catching low golden-hour specular sheen
-          float wetPaver = smoothstep(0.54, 0.78, vtFbm(xz * 0.24 + vec2(3.7, 1.9))) * isVanMieu;
-          stoneCol = mix(stoneCol, stoneCol * vec3(0.68, 0.70, 0.72), wetPaver * 0.52);
+          float wetPaver = smoothstep(0.50, 0.76, vtFbm(xz * 0.24 + vec2(3.7, 1.9))) * isVanMieu;
+          stoneCol = mix(stoneCol, stoneCol * vec3(0.66, 0.68, 0.70), wetPaver * 0.54);
           stoneCol *= 0.88 + 0.18 * fbmFine;
           albedo = mix(albedo, stoneCol, stoneMask);
-          float paverRough = mix(mix(0.58, 0.72, isVanMieu), 0.18, wetPaver * 0.85);
+          float paverRough = mix(mix(0.58, 0.72, isVanMieu), 0.16, wetPaver * 0.88);
           roughness = mix(roughness, paverRough, stoneMask);
         }
 
@@ -1939,9 +1959,9 @@ export function createVietnamTerrainMaterial(sunDir: THREE.Vector3): THREE.Shade
 
         // Golden-hour physically inspired lighting with cool twilight sky shadow fill
         float NdotL = max(dot(perturbN, L), 0.0) * cloudSun;
-        vec3 sunColor = uSunColor;
-        vec3 skyAmbient = mix(vec3(0.08, 0.13, 0.24), vec3(0.18, 0.26, 0.40), clamp(N.y * 0.5 + 0.5, 0.0, 1.0)) * uAmbientScale;
-        vec3 bounceLight = vec3(0.07, 0.08, 0.07) * max(0.0, -N.y * 0.5 + 0.5) * uAmbientScale;
+        vec3 sunColor = uSunColor * 1.08;
+        vec3 skyAmbient = mix(vec3(0.05, 0.09, 0.19), vec3(0.13, 0.20, 0.34), clamp(N.y * 0.5 + 0.5, 0.0, 1.0)) * uAmbientScale;
+        vec3 bounceLight = vec3(0.05, 0.06, 0.05) * max(0.0, -N.y * 0.5 + 0.5) * uAmbientScale;
 
         vec3 H = normalize(L + V);
         float shininess = mix(180.0, 12.0, roughness);
@@ -1958,11 +1978,12 @@ export function createVietnamTerrainMaterial(sunDir: THREE.Vector3): THREE.Shade
 
         // Warm golden lantern & pavilion bounce spill across Thần Đạo & Khuê Văn Các courtyard stones
         if (stoneMask > 0.01) {
-          float portalGlow = exp(-dot(xz - vec2(0.0, 50.2), xz - vec2(0.0, 50.2)) * 0.018);
+          float portalGlow = exp(-dot(xz - vec2(0.0, 50.2), xz - vec2(0.0, 50.2)) * 0.020);
           float dtmGlow = exp(-dot(xz - vec2(0.0, 44.5), xz - vec2(0.0, 44.5)) * 0.020);
-          float kvcGlow = exp(-dot(xz - vec2(0.0, 0.0), xz - vec2(0.0, 0.0)) * 0.014);
-          float lanternSpill = (portalGlow * 0.42 + dtmGlow * 0.36 + kvcGlow * 0.40) * stoneMask;
-          color += vec3(1.0, 0.64, 0.24) * albedo * lanternSpill;
+          float kvcGlow = exp(-dot(xz - vec2(0.0, 0.0), xz - vec2(0.0, 0.0)) * 0.012);
+          float drumLanternGlow = exp(-dot(xz - vec2(0.0, 16.0), xz - vec2(0.0, 16.0)) * 0.016);
+          float lanternSpill = (portalGlow * 0.48 + dtmGlow * 0.42 + kvcGlow * 0.65 + drumLanternGlow * 0.24) * stoneMask;
+          color += vec3(1.0, 0.65, 0.25) * albedo * lanternSpill;
         }
 
         // Low translucent valley mist hugging distant low basins + warm sunset aerial perspective haze separating Foreground/Mid/Far ridges
@@ -2164,9 +2185,9 @@ export function createVietnamBayWaterMaterial(sunDir: THREE.Vector3): THREE.Shad
           skyRefl = mix(skyRefl, vec3(0.015, 0.055, 0.026), canopyReflMask * pondMask);
 
           // Subtle warm pagoda reflection column beneath Tháp Rùa & Đảo Ngọc & Chùa Một Cột
-          float trRefl = exp(-abs(xz.x - 52.0) * 0.16) * smoothstep(22.0, 38.0, xz.z) * (1.0 - smoothstep(38.0, 48.0, xz.z));
-          float dnRefl = exp(-abs(xz.x - 78.0) * 0.15) * smoothstep(3.0, 22.0, xz.z) * (1.0 - smoothstep(22.0, 34.0, xz.z));
-          float cmcRefl = exp(-abs(xz.x + 48.0) * 0.18) * smoothstep(22.0, 34.0, xz.z) * isLinhChieu;
+          float trRefl = exp(-abs(xz.x - 52.0) * 0.16) * smoothstep(22.0, 38.0, xz.y) * (1.0 - smoothstep(38.0, 48.0, xz.y));
+          float dnRefl = exp(-abs(xz.x - 78.0) * 0.15) * smoothstep(3.0, 22.0, xz.y) * (1.0 - smoothstep(22.0, 34.0, xz.y));
+          float cmcRefl = exp(-abs(xz.x + 48.0) * 0.18) * smoothstep(22.0, 34.0, xz.y) * isLinhChieu;
           float pagSil = clamp(trRefl + dnRefl + cmcRefl, 0.0, 1.0) * (0.55 + 0.45 * sin(r3 * 6.0));
           skyRefl = mix(skyRefl, vec3(0.22, 0.17, 0.12), pagSil * 0.45);
         }
@@ -2279,7 +2300,10 @@ export function createEgretMaterial(sunDir: THREE.Vector3): THREE.ShaderMaterial
       void main() {
         vec3 N = normalize(vNormal);
         float NdotL = dot(N, normalize(uSunDirection)) * 0.5 + 0.5;
-        vec3 plumage = mix(vec3(0.76, 0.78, 0.82), vec3(1.0, 0.97, 0.90), NdotL);
+        float span = abs(vUv.x - 0.5) * 2.0;
+        vec3 plumage = mix(vec3(0.56, 0.50, 0.48), vec3(0.94, 0.85, 0.72), NdotL);
+        // Subtle slate-charcoal primary wingtip feather tone so birds blend organically in golden-hour skies
+        plumage = mix(plumage, vec3(0.38, 0.37, 0.38), smoothstep(0.66, 1.0, span) * 0.62);
         gl_FragColor = vec4(plumage, 1.0);
         #include <fog_fragment>
       }

@@ -201,7 +201,7 @@ function addForestTree(
     const count = 4;
     for (let k = 0; k < count; k++) {
       const a = (k / count) * Math.PI * 2 + tier * 0.6 + rand() * 0.4;
-      const card = new THREE.PlaneGeometry(rad * 1.45, rad * 1.15);
+      const card = new THREE.PlaneGeometry(rad * 0.85, rad * 0.68);
       card.rotateY(a);
       card.rotateX((k % 2 === 0 ? 1 : -1) * 0.25);
       card.translate(x + Math.cos(a) * rad * 0.35, ty, z + Math.sin(a) * rad * 0.35);
@@ -682,7 +682,9 @@ export function buildGoldenBridgeComplex(ctx: VietnamBuilderContext): THREE.Grou
     [-64, -138, 1.42, 910], [64, -138, 1.42, 911], [-22, -152, 1.55, 912],
     [22, -152, 1.55, 913], [0, -155, 1.62, 914],
     [88, -166, 1.45, 915], [108, -165, 1.48, 916], [96, -130, 1.38, 917],
-    [46, -134, 1.40, 918], [56, -138, 1.36, 919], [34, -130, 1.32, 920], [-48, -132, 1.38, 921]
+    [46, -134, 1.40, 918], [56, -138, 1.36, 919], [34, -130, 1.32, 920], [-48, -132, 1.38, 921],
+    [-68, -158, 1.55, 922], [68, -158, 1.55, 923], [-36, -162, 1.60, 924],
+    [36, -162, 1.60, 925], [-12, -166, 1.58, 926], [12, -166, 1.58, 927]
   ];
   for (const [fx, fz, fs, fSeed] of forestSpots) {
     const fy = ctx.getHeight(fx, fz);
@@ -692,9 +694,10 @@ export function buildGoldenBridgeComplex(ctx: VietnamBuilderContext): THREE.Grou
   // Merge all batches using 1 Master Atlas + shared materials!
   const brushedGoldMat = ctx.materialLib
     ? ctx.materialLib.getOrCreateStandard({
-        color: '#d8ba68',
-        metalness: 0.84,
-        roughness: 0.28
+        color: '#bfa158',
+        metalness: 0.78,
+        roughness: 0.34,
+        envMapIntensity: 1.45
       })
     : ctx.materials.gold;
   const foliageMat = ctx.materialLib

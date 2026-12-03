@@ -28,6 +28,7 @@ import {
   getTownRoadCenterX,
   getDistanceToCarriageLane,
   getDistanceToMoulinPath,
+  getDistanceToDryStoneWalls,
   getStreamCenterX
 } from './starryNightTownBuilder';
 
@@ -893,15 +894,21 @@ export class StarryNightScene implements ISpace {
       const x = r * Math.cos(theta) + (j1 - 0.5) * 1.1;
       const z = r * Math.sin(theta) + (j2 - 0.5) * 1.1;
 
-      // Clear cobblestone path, plaza, church forecourt, Moulin courtyard/path, carriage boulevard, cypresses, bories & stream
+      // Clear cobblestone path, plaza, church forecourt, Moulin courtyard/path, carriage boulevard, dry-stone walls, cypresses, bories & stream
       if (Math.abs(x - getTownRoadCenterX(z)) < 2.45) continue;
-      if (Math.abs(x - getStreamCenterX(z)) < 2.95) continue;
+      if (Math.abs(x - getStreamCenterX(z)) < 3.35) continue;
+      if (getDistanceToDryStoneWalls(x, z) < 0.95) continue;
       if (getDistanceToCarriageLane(x, z) < 2.50) continue;
       if (getDistanceToMoulinPath(x, z) < 1.85) continue;
+      const viaductZ = -66.5 - 3.5 * Math.cos(x * 0.025);
+      if (Math.abs(z - viaductZ) < 2.4) continue;
       if (x >= -17.0 && x <= 11.5 && z >= -32.8 && z <= -16.4) continue;
       if (x >= 3.4 && x <= 14.6 && z >= -57.8 && z <= -38.8) continue;
       if (Math.hypot(x - 32.5, z + 10.5) < 5.5) continue;
       if (Math.hypot(x + 32.0, z - 12.0) < 3.4) continue;
+      if (Math.hypot(x - 38.0, z + 36.0) < 3.4) continue;
+      if (Math.hypot(x + 62.0, z - 26.0) < 3.4) continue;
+      if (Math.hypot(x - 64.0, z + 52.0) < 3.4) continue;
       if (Math.hypot(x - (getTownRoadCenterX(7.2) + 2.55), z - 7.2) < 1.2) continue;
       if (Math.hypot(x + 19.0, z + 14.5) < 2.6) continue;
       if (Math.hypot(x + 34.5, z + 5.5) < 2.1) continue;
@@ -1529,17 +1536,16 @@ export class StarryNightScene implements ISpace {
     this.ridgeMaterials = [];
     const moonDir = new THREE.Vector3(115, 125, -165);
 
-    // 3 true 3D sloped 360° Alpilles mountain rings strictly outside the r=114 village basin
-    // (zero vertical open-cylinder cutoffs or upturned square corner intersections!)
+    // 3 true 3D sloped 360° craggy Provençal Alpilles limestone mountain rings outside r=114m
     const ridgeConfigs = [
-      { rInner: 117, rCrest: 148, rOuter: 182, basePeak: 22.0, amp: 13.0, seed: 0.9 },
-      { rInner: 162, rCrest: 200, rOuter: 238, basePeak: 32.0, amp: 17.0, seed: 2.3 },
-      { rInner: 212, rCrest: 252, rOuter: 292, basePeak: 42.0, amp: 21.0, seed: 4.1 }
+      { rInner: 117, rCrest: 148, rOuter: 184, basePeak: 24.0, amp: 16.0, seed: 0.9 },
+      { rInner: 160, rCrest: 200, rOuter: 240, basePeak: 35.0, amp: 20.0, seed: 2.3 },
+      { rInner: 210, rCrest: 252, rOuter: 294, basePeak: 46.0, amp: 24.0, seed: 4.1 }
     ];
 
     ridgeConfigs.forEach((cfg, idx) => {
-      const angSegs = 220;
-      const rows = 11; // high-res craggy limestone slopes, spurs & serrated forested ridges
+      const angSegs = 256;
+      const rows = 15; // high-res serrated limestone crags, rocky buttresses & forested foothill spurs
       const cols = angSegs + 1;
       const positions = new Float32Array(cols * rows * 3);
       const uvs = new Float32Array(cols * rows * 2);
@@ -1550,29 +1556,39 @@ export class StarryNightScene implements ISpace {
         const cosT = Math.cos(theta);
         const sinT = Math.sin(theta);
         // theta=0 corresponds to North (-Z)
-        const northMask = 0.38 + 0.62 * (0.5 + 0.5 * cosT);
-        const h1 = Math.sin(theta * 2.0 + cfg.seed) * 0.42;
-        const h2 = Math.cos(theta * 3.0 - cfg.seed * 0.7) * 0.34;
-        const crag1 = (1.0 - Math.abs(Math.sin(theta * 6.0 + cfg.seed * 1.5))) * 0.34;
-        const crag2 = (1.0 - Math.abs(Math.cos(theta * 11.0 - idx * 1.1))) * 0.18;
-        const crag3 = Math.sin(theta * 23.0 + idx * 2.3) * 0.08 + Math.cos(theta * 37.0 - cfg.seed) * 0.04;
+        const northMask = 0.36 + 0.64 * (0.5 + 0.5 * cosT);
+        // Multi-octave ridged multifractal skyline for jagged Provençal Alpilles limestone peaks (Les Baux / Mont Gaussier)
+        const h1 = Math.sin(theta * 2.0 + cfg.seed) * 0.36;
+        const h2 = Math.cos(theta * 3.0 - cfg.seed * 0.7) * 0.30;
+        const ridge1 = Math.pow(1.0 - Math.abs(Math.sin(theta * 5.0 + cfg.seed * 1.4)), 1.6) * 0.42;
+        const ridge2 = Math.pow(1.0 - Math.abs(Math.cos(theta * 9.0 - idx * 1.2 + cfg.seed)), 1.8) * 0.28;
+        const ridge3 = (1.0 - Math.abs(Math.sin(theta * 17.0 + idx * 2.1))) * 0.16;
+        const cragDetail = Math.sin(theta * 29.0 + idx * 2.7) * 0.08 + Math.cos(theta * 43.0 - cfg.seed) * 0.05;
         const peakY =
-          (cfg.basePeak + (h1 + h2 + crag1 + crag2 + crag3) * cfg.amp) * northMask +
-          (1.0 - northMask) * (10.5 + idx * 4.2);
+          (cfg.basePeak + (h1 + h2 + ridge1 + ridge2 + ridge3 + cragDetail) * cfg.amp) * northMask +
+          (1.0 - northMask) * (11.5 + idx * 4.5);
 
-        const spur = Math.sin(theta * 9.0 + cfg.seed * 2.1) * 5.2 + Math.cos(theta * 17.0 - idx) * 2.6;
-        const benchStep = (j: number) => Math.sin(theta * 14.0 + j * 1.8) * 1.45;
+        const spur =
+          Math.sin(theta * 8.0 + cfg.seed * 2.1) * 6.5 +
+          Math.cos(theta * 15.0 - idx) * 3.8 +
+          Math.sin(theta * 27.0 + cfg.seed) * 1.8;
+        const benchStep = (j: number) =>
+          Math.sin(theta * 14.0 + j * 1.9) * 1.65 + (1.0 - Math.abs(Math.cos(theta * 22.0 - j))) * 1.1;
         const profile: Array<[number, number, number]> = [
           [cfg.rInner, -8.0, 0.0],
-          [THREE.MathUtils.lerp(cfg.rInner, cfg.rCrest, 0.16) + spur * 0.45, peakY * 0.14 + benchStep(1) * 0.4, 0.14],
-          [THREE.MathUtils.lerp(cfg.rInner, cfg.rCrest, 0.32) + spur * 0.70, peakY * 0.32 + benchStep(2) * 0.7, 0.32],
-          [THREE.MathUtils.lerp(cfg.rInner, cfg.rCrest, 0.52) + spur * 0.55, peakY * 0.54 + benchStep(3) * 0.9, 0.54],
-          [THREE.MathUtils.lerp(cfg.rInner, cfg.rCrest, 0.76) + spur * 0.35, peakY * 0.80 + benchStep(4) * 0.6, 0.80],
-          [cfg.rCrest + spur * 0.20, peakY, 1.0],
-          [THREE.MathUtils.lerp(cfg.rCrest, cfg.rOuter, 0.24) + spur * 0.30, peakY * 0.76 + benchStep(6) * 0.5, 0.76],
-          [THREE.MathUtils.lerp(cfg.rCrest, cfg.rOuter, 0.48) + spur * 0.45, peakY * 0.50 + benchStep(7) * 0.7, 0.50],
-          [THREE.MathUtils.lerp(cfg.rCrest, cfg.rOuter, 0.72) + spur * 0.40, peakY * 0.26 + benchStep(8) * 0.5, 0.26],
-          [THREE.MathUtils.lerp(cfg.rCrest, cfg.rOuter, 0.88), peakY * 0.10, 0.10],
+          [THREE.MathUtils.lerp(cfg.rInner, cfg.rCrest, 0.12) + spur * 0.40, peakY * 0.10 + benchStep(1) * 0.4, 0.10],
+          [THREE.MathUtils.lerp(cfg.rInner, cfg.rCrest, 0.24) + spur * 0.65, peakY * 0.22 + benchStep(2) * 0.6, 0.22],
+          [THREE.MathUtils.lerp(cfg.rInner, cfg.rCrest, 0.36) + spur * 0.78, peakY * 0.36 + benchStep(3) * 0.9, 0.36],
+          [THREE.MathUtils.lerp(cfg.rInner, cfg.rCrest, 0.50) + spur * 0.62, peakY * 0.52 + benchStep(4) * 1.0, 0.52],
+          [THREE.MathUtils.lerp(cfg.rInner, cfg.rCrest, 0.66) + spur * 0.45, peakY * 0.70 + benchStep(5) * 0.8, 0.70],
+          [THREE.MathUtils.lerp(cfg.rInner, cfg.rCrest, 0.84) + spur * 0.28, peakY * 0.88 + benchStep(6) * 0.5, 0.88],
+          [cfg.rCrest + spur * 0.16, peakY, 1.0],
+          [THREE.MathUtils.lerp(cfg.rCrest, cfg.rOuter, 0.18) + spur * 0.25, peakY * 0.82 + benchStep(8) * 0.5, 0.82],
+          [THREE.MathUtils.lerp(cfg.rCrest, cfg.rOuter, 0.36) + spur * 0.40, peakY * 0.62 + benchStep(9) * 0.7, 0.62],
+          [THREE.MathUtils.lerp(cfg.rCrest, cfg.rOuter, 0.54) + spur * 0.45, peakY * 0.42 + benchStep(10) * 0.7, 0.42],
+          [THREE.MathUtils.lerp(cfg.rCrest, cfg.rOuter, 0.70) + spur * 0.36, peakY * 0.24 + benchStep(11) * 0.5, 0.24],
+          [THREE.MathUtils.lerp(cfg.rCrest, cfg.rOuter, 0.84), peakY * 0.12, 0.12],
+          [THREE.MathUtils.lerp(cfg.rCrest, cfg.rOuter, 0.94), peakY * 0.04, 0.04],
           [cfg.rOuter, -12.0, 0.0]
         ];
 
@@ -1612,6 +1628,43 @@ export class StarryNightScene implements ISpace {
       ridgeMesh.receiveShadow = true;
       this.scene.add(ridgeMesh);
     });
+
+    // Distant Provençal Foothill Cypress & Pine Silhouette Groves dotting the lower Alpilles slopes
+    if (this.cypressMaterial) {
+      const groveGeo = new THREE.CylinderGeometry(0.05, 0.95, 1.0, 7, 4, true);
+      groveGeo.translate(0, 0.5, 0);
+      groveGeo.computeBoundingSphere();
+      const groveCount = 68;
+      const groveMesh = new THREE.InstancedMesh(groveGeo, this.cypressMaterial, groveCount);
+      groveMesh.name = 'AlpillesFoothillCypressGroves';
+      const gDummy = new THREE.Matrix4();
+      const gPos = new THREE.Vector3();
+      const gQuat = new THREE.Quaternion();
+      const gScale = new THREE.Vector3();
+      const upVec = new THREE.Vector3(0, 1, 0);
+      for (let i = 0; i < groveCount; i++) {
+        const j1 = Math.abs(Math.sin(i * 23.17 + 0.5) * 43758.5453) % 1.0;
+        const j2 = Math.abs(Math.cos(i * 41.89 + 1.1) * 19341.123) % 1.0;
+        const az = (i / groveCount) * Math.PI * 2 + (j1 - 0.5) * 0.14;
+        const r = 104.0 + j2 * 26.0;
+        const gx = Math.sin(az) * r;
+        let gz = -Math.cos(az) * r;
+        const viaductZ = -66.5 - 3.5 * Math.cos(gx * 0.025);
+        if (Math.abs(gz - viaductZ) < 6.5) {
+          gz -= 7.5;
+        }
+        const gy = getStarryNightLandscapeHeight(gx, gz) - 0.4;
+        const h = 8.5 + j1 * 7.5;
+        const w = 1.1 + j2 * 1.25;
+        gPos.set(gx, gy, gz);
+        gQuat.setFromAxisAngle(upVec, j1 * Math.PI * 2);
+        gScale.set(w, h, w);
+        gDummy.compose(gPos, gQuat, gScale);
+        groveMesh.setMatrixAt(i, gDummy);
+      }
+      groveMesh.instanceMatrix.needsUpdate = true;
+      this.scene.add(groveMesh);
+    }
   }
 
   private buildValleyMist(): void {
@@ -1662,11 +1715,11 @@ export class StarryNightScene implements ISpace {
 
           float edgeX = smoothstep(0.0, 0.34, vUv.x) * (1.0 - smoothstep(0.66, 1.0, vUv.x));
           float edgeY = smoothstep(0.0, 0.38, vUv.y) * (1.0 - smoothstep(0.42, 0.94, vUv.y));
-          float alpha = wisps * edgeX * edgeY * 0.34;
+          float alpha = wisps * edgeX * edgeY * 0.18;
           if (alpha < 0.005) discard;
 
-          vec3 mistCol = mix(vec3(0.042, 0.098, 0.255), vec3(0.135, 0.240, 0.475), n2 * 0.65 + vUv.y * 0.35);
-          mistCol += vec3(0.16, 0.14, 0.08) * smoothstep(0.62, 0.94, n1 * n2) * 0.45;
+          vec3 mistCol = mix(vec3(0.016, 0.045, 0.135), vec3(0.048, 0.110, 0.275), n2 * 0.65 + vUv.y * 0.35);
+          mistCol += vec3(0.04, 0.06, 0.14) * smoothstep(0.62, 0.94, n1 * n2) * 0.35;
           gl_FragColor = vec4(mistCol, alpha);
         }
       `

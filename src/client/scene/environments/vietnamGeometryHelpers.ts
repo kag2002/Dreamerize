@@ -1273,8 +1273,8 @@ export function createRibbedLanternShellGeometry(
     } else {
       bell = Math.sin(Math.PI * (0.12 + t * 0.76));
     }
-    const rib = 1.0 - 0.065 * Math.pow(Math.abs(Math.sin(t * Math.PI * 5.0)), 1.4);
-    const collarTaper = t < 0.08 || t > 0.92 ? 0.52 : 1.0;
+    const rib = 1.0 - 0.095 * Math.pow(Math.abs(Math.sin(t * Math.PI * 5.0)), 1.35);
+    const collarTaper = t < 0.08 || t > 0.92 ? 0.48 : 1.0;
     const rad = Math.max(0.02, r * Math.max(0.14, bell) * rib * collarTaper);
     pts.push(new THREE.Vector2(rad, y));
   }
@@ -1411,13 +1411,14 @@ export function createWavingSilkFlagMaterial(options?: {
         float hoist = clamp(uv.x, 0.0, 1.0);
         float windMul = 0.75 + 0.25 * clamp(uWindSpeed, 0.2, 4.0);
         float amp = pow(hoist, 0.85) * uWaveScale * windMul;
-        float t = uTime * (0.85 + 0.22 * clamp(uWindSpeed, 0.2, 4.0));
+        float t = (uTime + 1.45) * (0.85 + 0.22 * clamp(uWindSpeed, 0.2, 4.0));
         float phase = hoist * 7.2 - t * 3.6 + uv.y * 1.6;
-        float wave1 = sin(phase) * 0.30;
-        float wave2 = sin(hoist * 13.5 - t * 6.2 - uv.y * 2.4) * 0.10;
+        float wave1 = sin(phase) * 0.34;
+        float wave2 = sin(hoist * 13.5 - t * 6.2 - uv.y * 2.4) * 0.12;
         pos.z += (wave1 + wave2) * amp;
-        pos.y -= 0.14 * hoist * hoist * uWaveScale * (0.72 + 0.28 * sin(t * 1.7 + hoist * 2.6));
-        pos.x -= 0.08 * hoist * hoist * uWaveScale;
+        float rippleY = sin(hoist * 5.6 - t * 3.1 + uv.y * 1.2) * 0.085 * pow(hoist, 0.85) * uWaveScale;
+        pos.y += rippleY - 0.20 * pow(hoist, 1.35) * uWaveScale * (0.76 + 0.24 * sin(t * 1.7 + hoist * 2.6));
+        pos.x -= 0.09 * hoist * hoist * uWaveScale;
 
         vWaveSlope = cos(phase) * 0.85 * pow(hoist, 0.85);
         gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
@@ -1451,7 +1452,7 @@ export function createWavingSilkFlagMaterial(options?: {
           vec3 goldStar = vec3(0.995, 0.845, 0.125);
           baseCol = mix(baseCol, goldStar, starMask);
         }
-        float sheen = 0.86 + 0.22 * vWaveSlope + 0.03 * sin(vUv.y * 80.0);
+        float sheen = 0.78 + 0.28 * vWaveSlope + 0.03 * sin(vUv.y * 80.0);
         gl_FragColor = vec4(baseCol * sheen, 1.0);
       }
     `

@@ -385,8 +385,8 @@ export class WindChimeSanctuaryScene implements ISpace {
     this.currentConfig = {
       fog: {
         type: 'exp2',
-        color: config?.fog?.color ?? '#f2c6b6',
-        density: config?.fog?.density ?? 0.00052,
+        color: config?.fog?.color ?? '#e0aca0',
+        density: config?.fog?.density ?? 0.00038,
       },
       sky: {
         type: config?.sky?.type ?? 'wind_chime_sky',
@@ -406,12 +406,12 @@ export class WindChimeSanctuaryScene implements ISpace {
       },
       lighting: {
         ambient: {
-          color: config?.lighting?.ambient?.color ?? '#ffe2cc',
-          intensity: config?.lighting?.ambient?.intensity ?? 0.36,
+          color: config?.lighting?.ambient?.color ?? '#ffd8be',
+          intensity: config?.lighting?.ambient?.intensity ?? 0.30,
         },
         directional: {
-          color: config?.lighting?.directional?.color ?? '#ffd9a0',
-          intensity: config?.lighting?.directional?.intensity ?? 2.55,
+          color: config?.lighting?.directional?.color ?? '#ffd28e',
+          intensity: config?.lighting?.directional?.intensity ?? 2.75,
           position: config?.lighting?.directional?.position ?? defaultSunPos,
           castShadow: true,
         },
@@ -444,10 +444,10 @@ export class WindChimeSanctuaryScene implements ISpace {
       camera: {
         spawnPosition: config?.camera?.spawnPosition ?? [
           0,
-          getWindChimeSanctuaryHeight(0, 42) + 2.05,
+          getWindChimeSanctuaryHeight(0, 42) + 3.55,
           42,
         ],
-        lookAt: config?.camera?.lookAt ?? [0, 6.2, -24],
+        lookAt: config?.camera?.lookAt ?? [0, 3.85, -24],
         fov: config?.camera?.fov ?? 60,
         moveSpeed: config?.camera?.moveSpeed ?? 18.0,
         wanderSpeed: config?.camera?.wanderSpeed ?? 4.8,
@@ -462,7 +462,7 @@ export class WindChimeSanctuaryScene implements ISpace {
           [79, 5.5, 157],
           [0, 9.0, 460],
         ],
-        heightOffset: config?.camera?.heightOffset ?? 2.05,
+        heightOffset: config?.camera?.heightOffset ?? 3.55,
       },
     };
 
@@ -489,7 +489,7 @@ export class WindChimeSanctuaryScene implements ISpace {
     );
     this.scene.add(this.ambientLight);
 
-    this.hemiLight = new THREE.HemisphereLight('#ffd4b8', '#3f4f3c', 0.55);
+    this.hemiLight = new THREE.HemisphereLight('#ffc9a8', '#344233', 0.48);
     this.scene.add(this.hemiLight);
 
     const [lx, ly, lz] = this.currentConfig.lighting.directional.position;
@@ -499,20 +499,20 @@ export class WindChimeSanctuaryScene implements ISpace {
       this.currentConfig.lighting.directional.intensity,
     );
     this.directionalLight.position.set(lx, ly, lz);
-    this.directionalLight.target.position.set(0, 0, -24);
+    this.directionalLight.target.position.set(0, 0, -6);
     this.scene.add(this.directionalLight.target);
     this.directionalLight.castShadow = !headless;
     if (!headless) {
       this.directionalLight.shadow.mapSize.set(2048, 2048);
       this.directionalLight.shadow.camera.near = 10;
-      this.directionalLight.shadow.camera.far = 480;
-      const d = 120;
+      this.directionalLight.shadow.camera.far = 420;
+      const d = 96;
       this.directionalLight.shadow.camera.left = -d;
       this.directionalLight.shadow.camera.right = d;
       this.directionalLight.shadow.camera.top = d;
       this.directionalLight.shadow.camera.bottom = -d;
-      this.directionalLight.shadow.bias = -0.0004;
-      this.directionalLight.shadow.normalBias = 0.04;
+      this.directionalLight.shadow.bias = -0.00035;
+      this.directionalLight.shadow.normalBias = 0.035;
       if (renderer) {
         renderer.shadowMap.enabled = true;
         renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -521,7 +521,7 @@ export class WindChimeSanctuaryScene implements ISpace {
     this.scene.add(this.directionalLight);
 
     // Warm frontal sun-bounce fill light so shadowed bell glazes, dragon reliefs, and sakura fronts gleam clearly
-    this.frontBounceLight = new THREE.DirectionalLight('#ffcfab', 0.42);
+    this.frontBounceLight = new THREE.DirectionalLight('#ffcfab', 0.36);
     this.frontBounceLight.position.set(22, 24, 68);
     this.frontBounceLight.castShadow = false;
     this.scene.add(this.frontBounceLight);
@@ -531,8 +531,10 @@ export class WindChimeSanctuaryScene implements ISpace {
       [0, 5.5, -24],
       [0, 3.8, 2],
       [0, 4.8, 12],
+      [-4.2, 2.5, 20.2],
+      [4.2, 2.5, 20.2],
       [0, 4.4, 54],
-      [48, 4.5, 22],
+      [56, 4.5, 16],
       [0, 7.0, -405],
     ];
     for (const [px, py, pz] of lanternPositions) {
@@ -676,11 +678,19 @@ export class WindChimeSanctuaryScene implements ISpace {
       }
     }
 
-    // Enable real directional shadows on key hero landmarks near the central sanctuary
+    // Enable real directional shadows on key hero & forecourt landmarks near the central sanctuary
     if (!headless) {
       for (const shadowObjName of [
+        'SpawnCeremonialForecourt',
+        'HeroSpawnFramingArch',
+        'CentralWindChimePlaza',
         'AncientHeroSakuraSanctuaryGrounds',
         'TaikoBashiVermilionBridge',
+        'CentralPondLifeAndNaturalism',
+        'SanctuaryJizoAndWagasaProps',
+        'SanctuaryEmaWishArbors',
+        'HeroFurinKomichiCedarBays',
+        'HeroFurinKomichiVermilionBays',
         'MainZenPagoda',
         'TempleBellTowerShoro',
         'PlazaWindChimeArches',
@@ -688,7 +698,13 @@ export class WindChimeSanctuaryScene implements ISpace {
         const targetObj = this.scene.getObjectByName(shadowObjName);
         targetObj?.traverse((child) => {
           const m = child as THREE.Mesh;
-          if (m.isMesh && !m.name.includes('Uplight') && !m.name.includes('Glow')) {
+          if (
+            m.isMesh &&
+            !m.name.includes('Uplight') &&
+            !m.name.includes('Glow') &&
+            !m.name.includes('ContactAO') &&
+            !m.name.includes('Petals')
+          ) {
             m.castShadow = true;
             m.receiveShadow = true;
           }
@@ -836,9 +852,10 @@ export class WindChimeSanctuaryScene implements ISpace {
 
   private buildHorizonMountainRim(): void {
     const rings = [
-      { rInner: 1090, rCrest: 1280, rOuter: 1460, yBase: -18, basePeak: 68, amp: 32, segs: 160, seed: 2.7 },
-      { rInner: 1430, rCrest: 1690, rOuter: 1860, yBase: -32, basePeak: 148, amp: 58, segs: 160, seed: 1.4 },
-      { rInner: 1680, rCrest: 1980, rOuter: 2180, yBase: -58, basePeak: 228, amp: 76, segs: 144, seed: 4.1 },
+      { rInner: 890, rCrest: 1050, rOuter: 1240, yBase: -14, basePeak: 82, amp: 38, segs: 168, layer: 0.0, seed: 3.4 },
+      { rInner: 1120, rCrest: 1320, rOuter: 1520, yBase: -18, basePeak: 118, amp: 46, segs: 168, layer: 0.34, seed: 2.7 },
+      { rInner: 1430, rCrest: 1690, rOuter: 1880, yBase: -34, basePeak: 198, amp: 68, segs: 160, layer: 0.68, seed: 1.4 },
+      { rInner: 1680, rCrest: 1980, rOuter: 2220, yBase: -58, basePeak: 295, amp: 86, segs: 144, layer: 1.0, seed: 4.1 },
     ];
     const parts: THREE.BufferGeometry[] = [];
 
@@ -854,7 +871,7 @@ export class WindChimeSanctuaryScene implements ISpace {
         const r1 = Math.pow(Math.max(0, 1.0 - Math.abs(Math.sin(angle * 3.0 + ring.seed))), 1.45);
         const r2 = Math.pow(Math.max(0, 1.0 - Math.abs(Math.cos(angle * 7.0 - ring.seed * 1.3))), 1.5);
         const r3 = Math.sin(angle * 13.0 + ring.seed * 2.1) * 0.5 + 0.5;
-        const peakY = ring.basePeak + (r1 * 0.52 + r2 * 0.30 + r3 * 0.18 - 0.32) * ring.amp;
+        const peakY = ring.basePeak + (r1 * 0.52 + r2 * 0.30 + r3 * 0.18 - 0.30) * ring.amp;
 
         const profile: Array<[number, number, number]> = [
           [ring.rInner, ring.yBase, 0.0],
@@ -870,7 +887,7 @@ export class WindChimeSanctuaryScene implements ISpace {
           positions[idx * 3] = Math.cos(angle) * rad;
           positions[idx * 3 + 1] = yVal;
           positions[idx * 3 + 2] = Math.sin(angle) * rad;
-          uvs[idx * 2] = i / ring.segs;
+          uvs[idx * 2] = ring.layer;
           uvs[idx * 2 + 1] = vNorm;
         }
       }
@@ -897,7 +914,7 @@ export class WindChimeSanctuaryScene implements ISpace {
     this.horizonMountainMaterial = new THREE.ShaderMaterial({
       uniforms: {
         uSunDir: { value: this.sunDirection.clone() },
-        uFogColor: { value: new THREE.Color(this.currentConfig?.fog?.color ?? '#f2c6b6') },
+        uFogColor: { value: new THREE.Color(this.currentConfig?.fog?.color ?? '#e0aca0') },
         uMood: { value: 1.0 },
         uNightAmount: { value: 0.0 },
         uDuskAmount: { value: 1.0 },
@@ -906,10 +923,12 @@ export class WindChimeSanctuaryScene implements ISpace {
         varying vec3 vWorldPos;
         varying vec3 vWorldNormal;
         varying float vRidgeHeight;
+        varying float vLayerDepth;
         void main() {
           vec4 wp = modelMatrix * vec4(position, 1.0);
           vWorldPos = wp.xyz;
           vWorldNormal = normalize(mat3(modelMatrix) * normal);
+          vLayerDepth = uv.x;
           vRidgeHeight = uv.y;
           gl_Position = projectionMatrix * viewMatrix * wp;
         }
@@ -923,17 +942,18 @@ export class WindChimeSanctuaryScene implements ISpace {
         varying vec3 vWorldPos;
         varying vec3 vWorldNormal;
         varying float vRidgeHeight;
+        varying float vLayerDepth;
 
         void main() {
           vec3 n = normalize(vWorldNormal);
           float ndl = max(dot(n, normalize(uSunDir)), 0.0);
 
-          vec3 dayBase = vec3(0.24, 0.38, 0.36);
-          vec3 dayPeak = vec3(0.46, 0.58, 0.62);
-          vec3 duskBase = vec3(0.28, 0.23, 0.34);
-          vec3 duskPeak = vec3(0.68, 0.44, 0.46);
-          vec3 nightBase = vec3(0.05, 0.08, 0.16);
-          vec3 nightPeak = vec3(0.11, 0.16, 0.28);
+          vec3 dayBase = mix(vec3(0.14, 0.28, 0.24), vec3(0.32, 0.46, 0.54), vLayerDepth);
+          vec3 dayPeak = mix(vec3(0.24, 0.38, 0.36), vec3(0.52, 0.64, 0.72), vLayerDepth);
+          vec3 duskBase = mix(vec3(0.14, 0.18, 0.19), vec3(0.26, 0.22, 0.34), vLayerDepth);
+          vec3 duskPeak = mix(vec3(0.22, 0.24, 0.30), vec3(0.58, 0.40, 0.46), vLayerDepth);
+          vec3 nightBase = vec3(0.04, 0.06, 0.13);
+          vec3 nightPeak = vec3(0.09, 0.14, 0.25);
 
           vec3 baseCol = mix(dayBase, duskBase, uDuskAmount);
           baseCol = mix(baseCol, nightBase, uNightAmount);
@@ -941,13 +961,13 @@ export class WindChimeSanctuaryScene implements ISpace {
           peakCol = mix(peakCol, nightPeak, uNightAmount);
 
           vec3 col = mix(baseCol, peakCol, smoothstep(0.15, 0.95, vRidgeHeight));
-          vec3 sunTint = mix(vec3(1.0, 0.96, 0.88), vec3(1.0, 0.72, 0.52), uDuskAmount);
+          vec3 sunTint = mix(vec3(1.0, 0.96, 0.88), vec3(1.0, 0.68, 0.46), uDuskAmount);
           sunTint = mix(sunTint, vec3(0.45, 0.62, 0.92), uNightAmount);
-          col += sunTint * ndl * (0.28 - 0.16 * uNightAmount) * smoothstep(0.2, 0.95, vRidgeHeight);
+          col += sunTint * ndl * (0.24 - 0.14 * uNightAmount) * smoothstep(0.25, 0.95, vRidgeHeight);
 
-          // Blend lower valley skirts smoothly into atmospheric mist fog
-          float mistBlend = smoothstep(0.55, 0.0, vRidgeHeight) * 0.78 + 0.22;
-          col = mix(col, uFogColor, clamp(mistBlend * 0.72, 0.0, 0.86));
+          // Atmospheric valley mist fading gently at foothill bases while keeping upper ridge silhouettes crisp
+          float valleyMist = smoothstep(0.48, 0.0, vRidgeHeight) * 0.62 + vLayerDepth * 0.28;
+          col = mix(col, uFogColor * 0.82, clamp(valleyMist, 0.0, 0.72));
           gl_FragColor = vec4(col, 1.0);
         }
       `,
@@ -1528,10 +1548,10 @@ export class WindChimeSanctuaryScene implements ISpace {
       roughness: 0.2,
     });
 
-    // 1. Octagonal Meditation Pavilion on scenic east lakeside terrace (48, 22), keeping center Furin Komichi -> Mirror Pond -> Hero Sakura vista 100% unobstructed!
-    const pavY = Math.max(WIND_CHIME_WATER_LEVEL + 0.55, getWindChimeSanctuaryHeight(48, 22));
+    // 1. Octagonal Meditation Pavilion on scenic east lakeside terrace (56, 16), keeping center vista & frame edges 100% unobstructed!
+    const pavY = Math.max(WIND_CHIME_WATER_LEVEL + 0.55, getWindChimeSanctuaryHeight(56, 16));
     const pav = new THREE.Group();
-    pav.position.set(48, pavY, 22);
+    pav.position.set(56, pavY, 16);
 
     const baseDeck = new THREE.Mesh(new THREE.CylinderGeometry(8.5, 9.2, 0.9, 8), stoneMat);
     baseDeck.position.y = 0.45;
@@ -1774,11 +1794,33 @@ export class WindChimeSanctuaryScene implements ISpace {
 
     const sMesh = new THREE.Mesh(mergeNormalizedParts(stoneParts, true), stoneMat);
     sMesh.name = 'ForecourtStoneLanternsAndSteps';
+    sMesh.castShadow = true;
+    sMesh.receiveShadow = true;
     const bMesh = new THREE.Mesh(mergeNormalizedParts(bronzeParts, true), bronzeMat);
     bMesh.name = 'ForecourtLanternCaps';
+    bMesh.castShadow = true;
     const gMesh = new THREE.Mesh(mergeNormalizedParts(glowParts, true), lanternGlowMat);
     gMesh.name = 'ForecourtLanternGlowCores';
     forecourt.add(sMesh, bMesh, gMesh);
+
+    // Grounded dark contact AO discs under the 4 guardian forecourt Tōrō lanterns
+    const guardianAoGeo = new THREE.PlaneGeometry(2.6, 2.6);
+    guardianAoGeo.rotateX(-Math.PI / 2);
+    const guardianAoMat = new THREE.MeshBasicMaterial({
+      map: tex.contactShadowDisc,
+      transparent: true,
+      depthWrite: false,
+      opacity: 0.85,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+    });
+    for (const [lx, lz] of guardianSpots) {
+      const ly = getWindChimeSanctuaryHeight(lx, lz);
+      const ao = new THREE.Mesh(guardianAoGeo, guardianAoMat);
+      ao.name = 'ForecourtGuardianContactAO';
+      ao.position.set(lx, ly + 0.02, lz);
+      forecourt.add(ao);
+    }
     this.scene.add(forecourt);
 
     // 2. Instanced Ring of 150 Floating Sakura Petal Drifts on the Mirror Koi Pond (1 draw call)
@@ -1836,20 +1878,32 @@ export class WindChimeSanctuaryScene implements ISpace {
       roughness: 0.58,
     });
     const sharedCapMat = new THREE.MeshStandardMaterial({ color: '#46291a', roughness: 0.80 });
-    const sharedReflGeo = new THREE.CircleGeometry(1.35, 16);
+    const sharedReflGeo = new THREE.CircleGeometry(1.55, 16);
     sharedReflGeo.rotateX(-Math.PI / 2);
     this.pondLanternReflMat = new THREE.MeshBasicMaterial({
       color: new THREE.Color('#ffbe6a'),
       transparent: true,
-      opacity: 0.24,
+      opacity: 0.30,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
 
-    const preSeedCount = 14;
+    // Front-left & front-right mirror pond coves biased first so warm floating lanterns glow beside the bridge arch on frame 1!
+    const preSeedAngles = [
+      Math.PI * 0.24,
+      Math.PI * 0.32,
+      Math.PI * 0.39,
+      Math.PI * 0.61,
+      Math.PI * 0.68,
+      Math.PI * 0.76,
+    ];
+    const preSeedCount = 18;
     for (let i = 0; i < preSeedCount; i++) {
-      const angle = (i / preSeedCount) * Math.PI * 2 + 0.28;
-      const radius = 19.2 + (i % 4) * 3.3;
+      const angle =
+        i < preSeedAngles.length
+          ? preSeedAngles[i]
+          : (i / preSeedCount) * Math.PI * 2 + 0.28;
+      const radius = i < preSeedAngles.length ? 21.0 + (i % 3) * 3.1 : 19.2 + (i % 4) * 3.3;
       const lx = Math.cos(angle) * radius;
       const lz = -24 + Math.sin(angle) * radius;
       const ly = WIND_CHIME_WATER_LEVEL + 0.04;
@@ -3002,8 +3056,10 @@ export class WindChimeSanctuaryScene implements ISpace {
 
     const greenTint = [
       new THREE.Color('#ffffff'),
-      new THREE.Color('#e6f8e2'),
-      new THREE.Color('#d2f0d4'),
+      new THREE.Color('#d2e8ba'),
+      new THREE.Color('#a4c672'),
+      new THREE.Color('#7ca45c'),
+      new THREE.Color('#cadc7e'),
     ];
 
     let bPlaced = 0;
@@ -3025,16 +3081,18 @@ export class WindChimeSanctuaryScene implements ISpace {
       const by = getWindChimeSanctuaryHeight(bx, bz);
       if (by < WIND_CHIME_WATER_LEVEL + 0.08) continue;
 
-      const hScale = 0.88 + rand() * 0.56;
+      const hScale = 0.54 + rand() * 0.82;
       const nearBankLean = Math.abs(dxStream) < 26 ? 0.14 : 0.07;
       const leanSign = dxStream > 0 ? nearBankLean : -nearBankLean;
       dummy.position.set(bx, by - 0.12, bz);
       dummy.rotation.set((rand() - 0.5) * 0.05, rand() * Math.PI * 2, leanSign + (rand() - 0.5) * 0.04);
-      dummy.scale.set(0.95 + rand() * 0.32, hScale, 0.95 + rand() * 0.32);
+      dummy.scale.set(0.88 + rand() * 0.36, hScale, 0.88 + rand() * 0.36);
       dummy.updateMatrix();
       culmInst.setMatrixAt(bPlaced, dummy.matrix);
       culmInst.setColorAt(bPlaced, greenTint[bPlaced % greenTint.length]);
-      if (bPlaced % 2 === 0 && cPlaced < canopyInst.count) {
+      if (bPlaced % 3 === 0 && cPlaced < canopyInst.count) {
+        dummy.scale.setScalar(0.68 + rand() * 0.62);
+        dummy.updateMatrix();
         canopyInst.setMatrixAt(cPlaced, dummy.matrix);
         cPlaced++;
       }
@@ -3048,6 +3106,43 @@ export class WindChimeSanctuaryScene implements ISpace {
     if (culmInst.instanceColor) culmInst.instanceColor.needsUpdate = true;
     canopyInst.instanceMatrix.needsUpdate = true;
     group.add(culmInst, canopyInst);
+
+    // Warm paper lantern accents peeking between bamboo stalks along the eastern/front grove edge (04-mid-vista depth!)
+    const groveLanternPosts: THREE.BufferGeometry[] = [];
+    const groveLanternCores: THREE.BufferGeometry[] = [];
+    const groveLanternCaps: THREE.BufferGeometry[] = [];
+    for (let gl = 0; gl < 18; gl++) {
+      const gx = -265 - (gl % 4) * 26 - rand() * 14;
+      const gz = -145 + gl * 11.5;
+      const gy = getWindChimeSanctuaryHeight(gx, gz);
+      if (gy < WIND_CHIME_WATER_LEVEL + 0.25) continue;
+      const postH = 2.6 + (gl % 3) * 0.65;
+      const post = new THREE.CylinderGeometry(0.055, 0.07, postH, 6);
+      post.translate(gx, gy + postH * 0.5, gz);
+      const arm = new THREE.CylinderGeometry(0.035, 0.04, 0.65, 6);
+      arm.rotateZ(Math.PI / 2);
+      arm.translate(gx + 0.28, gy + postH - 0.1, gz);
+      groveLanternPosts.push(post, arm);
+      const core = new THREE.CylinderGeometry(0.20, 0.18, 0.48, 8);
+      core.translate(gx + 0.55, gy + postH - 0.36, gz);
+      groveLanternCores.push(core);
+      const cap = new THREE.ConeGeometry(0.28, 0.16, 8);
+      cap.translate(gx + 0.55, gy + postH - 0.06, gz);
+      groveLanternCaps.push(cap);
+    }
+    if (groveLanternPosts.length > 0) {
+      const postMat = new THREE.MeshStandardMaterial({ color: '#422c1b', roughness: 0.72 });
+      const glowMat = new THREE.MeshStandardMaterial({
+        color: '#fff0c2',
+        emissive: '#ffa63a',
+        emissiveIntensity: 1.45,
+        roughness: 0.38,
+      });
+      this.heroEmissiveLanternMaterials.push(glowMat);
+      group.add(new THREE.Mesh(mergeNormalizedParts(groveLanternPosts, true), postMat));
+      group.add(new THREE.Mesh(mergeNormalizedParts(groveLanternCaps, true), postMat));
+      group.add(new THREE.Mesh(mergeNormalizedParts(groveLanternCores, true), glowMat));
+    }
 
     // Terrace geometry helpers & sweeping S-curve boardwalk (defined first so ferns strictly avoid water!)
     const stepZs = [cz + 14, cz + 1, cz - 14, cz - 30]; // -26, -39, -54, -70
@@ -3816,11 +3911,11 @@ export class WindChimeSanctuaryScene implements ISpace {
 
     if (this.directionalLight) {
       this.directionalLight.position.copy(this.sunDirection).multiplyScalar(220);
-      this.directionalLight.target.position.set(0, 0, -24);
+      this.directionalLight.target.position.set(0, 0, -6);
       this.directionalLight.target.updateMatrixWorld();
       if (mood === 'sunset') {
-        this.directionalLight.color.set('#ffd9a0');
-        this.directionalLight.intensity = 2.55;
+        this.directionalLight.color.set('#ffd28e');
+        this.directionalLight.intensity = 2.75;
       } else if (mood === 'day') {
         this.directionalLight.color.set('#fff6e2');
         this.directionalLight.intensity = 2.15;
@@ -3832,8 +3927,8 @@ export class WindChimeSanctuaryScene implements ISpace {
 
     if (this.ambientLight) {
       if (mood === 'sunset') {
-        this.ambientLight.color.set('#ffe2cc');
-        this.ambientLight.intensity = 0.36;
+        this.ambientLight.color.set('#ffd8be');
+        this.ambientLight.intensity = 0.30;
       } else if (mood === 'day') {
         this.ambientLight.color.set('#f4f8ff');
         this.ambientLight.intensity = 0.58;
@@ -3845,9 +3940,9 @@ export class WindChimeSanctuaryScene implements ISpace {
 
     if (this.hemiLight) {
       if (mood === 'sunset') {
-        this.hemiLight.color.set('#ffd4b8');
-        this.hemiLight.groundColor.set('#3f4f3c');
-        this.hemiLight.intensity = 0.55;
+        this.hemiLight.color.set('#ffc9a8');
+        this.hemiLight.groundColor.set('#344233');
+        this.hemiLight.intensity = 0.48;
       } else if (mood === 'day') {
         this.hemiLight.color.set('#cce8ff');
         this.hemiLight.groundColor.set('#4b6b45');
@@ -3862,7 +3957,7 @@ export class WindChimeSanctuaryScene implements ISpace {
     if (this.frontBounceLight) {
       if (mood === 'sunset') {
         this.frontBounceLight.color.set('#ffcfab');
-        this.frontBounceLight.intensity = 0.42;
+        this.frontBounceLight.intensity = 0.36;
       } else if (mood === 'day') {
         this.frontBounceLight.color.set('#fff5e0');
         this.frontBounceLight.intensity = 0.55;
@@ -3873,9 +3968,9 @@ export class WindChimeSanctuaryScene implements ISpace {
     }
 
     const fogColor = new THREE.Color(
-      mood === 'sunset' ? '#f2c6b6' : mood === 'day' ? '#d4ebf9' : '#0f162c',
+      mood === 'sunset' ? '#e0aca0' : mood === 'day' ? '#d4ebf9' : '#0f162c',
     );
-    const baseDensity = mood === 'sunset' ? 0.00052 : mood === 'day' ? 0.00028 : 0.00062;
+    const baseDensity = mood === 'sunset' ? 0.00038 : mood === 'day' ? 0.00028 : 0.00062;
     const weather = this.atmosphereState.weather;
     const fogDensity =
       weather === 'mist' ? Math.max(baseDensity, 0.0013) : weather === 'rain' ? Math.max(baseDensity, 0.00095) : baseDensity;
@@ -3904,7 +3999,7 @@ export class WindChimeSanctuaryScene implements ISpace {
     syncUniforms(this.chimeShimmerMaterial);
     syncUniforms(this.terrainMaterial);
     if (this.pondLanternReflMat) {
-      this.pondLanternReflMat.opacity = mood === 'night' ? 0.38 : mood === 'sunset' ? 0.24 : 0.08;
+      this.pondLanternReflMat.opacity = mood === 'night' ? 0.42 : mood === 'sunset' ? 0.30 : 0.08;
     }
     syncUniforms(this.waterMaterial);
     syncUniforms(this.sakuraPetalMaterial);
@@ -4428,10 +4523,10 @@ export class WindChimeSanctuaryScene implements ISpace {
   }
 
   public getSpawnPoint(): ISpawnPoint {
-    const sy = getWindChimeSanctuaryHeight(0, 42) + 2.05;
+    const sy = getWindChimeSanctuaryHeight(0, 42) + 2.95;
     return {
       position: new THREE.Vector3(0, sy, 42),
-      lookAt: new THREE.Vector3(0, 6.2, -24),
+      lookAt: new THREE.Vector3(0, 5.2, -24),
     };
   }
 

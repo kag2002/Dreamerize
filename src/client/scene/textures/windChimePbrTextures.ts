@@ -414,10 +414,11 @@ function createBambooLeafSprayTexture(size: number): THREE.DataTexture {
         const halfW = bl.wid * Math.sin(t * Math.PI) * (1.0 - t * 0.25);
         if (Math.abs(ly) <= halfW) {
           const midRib = 1.0 - smoothstep(0, halfW * 0.28, Math.abs(ly));
-          const sunTip = smoothstep(0.4, 1.0, t) * bl.hue;
-          r = lerp(32, 118, sunTip) + midRib * 18;
-          g = lerp(96, 178, sunTip) + midRib * 24;
-          b = lerp(38, 52, sunTip) + midRib * 8;
+          const sunTip = smoothstep(0.32, 1.0, t) * bl.hue;
+          const depthShade = 0.72 + 0.34 * bl.hue;
+          r = (lerp(24, 128, sunTip) + midRib * 18) * depthShade;
+          g = (lerp(82, 174, sunTip) + midRib * 24) * depthShade;
+          b = (lerp(30, 50, sunTip) + midRib * 8) * depthShade;
           alpha = 255;
         }
       }
@@ -590,12 +591,12 @@ export function createWindChimeTexturePack(size = 256): WindChimeTexturePack {
     for (let px = 0; px < aoSize; px++) {
       const dx = (px / aoSize - 0.5) * 2.0;
       const dist = Math.hypot(dx, dy);
-      const falloff = Math.exp(-dist * dist * 3.4) * smoothstep(1.0, 0.18, dist);
+      const falloff = Math.exp(-dist * dist * 3.6) * smoothstep(1.0, 0.14, dist);
       const idx = (py * aoSize + px) * 4;
-      aoBuf[idx] = 12;
-      aoBuf[idx + 1] = 10;
-      aoBuf[idx + 2] = 8;
-      aoBuf[idx + 3] = clampByte(falloff * 145);
+      aoBuf[idx] = 10;
+      aoBuf[idx + 1] = 8;
+      aoBuf[idx + 2] = 7;
+      aoBuf[idx + 3] = clampByte(falloff * 188);
     }
   }
   const contactShadowDisc = makeDataTexture(aoBuf, aoSize, aoSize, THREE.SRGBColorSpace, 1, 1, true);

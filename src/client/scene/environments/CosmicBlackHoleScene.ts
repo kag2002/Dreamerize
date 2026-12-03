@@ -889,7 +889,7 @@ export class CosmicBlackHoleScene implements ISpace {
       ? [-15.5, 2.4, 23.5]
       : config!.camera!.spawnPosition!;
     const resolvedLookAt: [number, number, number] = isLegacyLookAt
-      ? [-15.5, 22.0, -120]
+      ? [-6.0, 20.0, -115.0]
       : config!.camera!.lookAt!;
 
     this.currentConfig = {
@@ -5446,7 +5446,7 @@ export class CosmicBlackHoleScene implements ISpace {
     const z = this.currentConfig?.camera?.spawnPosition?.[2] ?? 23.5;
     const groundY = this.getGroundHeight(x, z);
     const heightOffset = this.currentConfig?.camera?.heightOffset ?? 2.2;
-    const lookAt = this.currentConfig?.camera?.lookAt ?? [-15.5, 22.0, -120];
+    const lookAt = this.currentConfig?.camera?.lookAt ?? [-6.0, 20.0, -115.0];
     return {
       position: new THREE.Vector3(x, groundY + heightOffset, z),
       lookAt: new THREE.Vector3(lookAt[0], lookAt[1], lookAt[2])

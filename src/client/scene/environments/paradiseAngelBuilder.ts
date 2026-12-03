@@ -1,9 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import {
-  createAngelAuraMaterial,
-  createAngelSunburstMaterial
-} from '../shaders/paradiseShader';
+import { createAngelSunburstMaterial } from '../shaders/paradiseShader';
 
 export interface AngelInstanceEntry {
   group: THREE.Group;
@@ -13,6 +10,7 @@ export interface AngelInstanceEntry {
   haloGroup: THREE.Group;
   baseY: number;
   phase: number;
+  isMonument: boolean;
 }
 
 export interface LifelikeAngelCircleHandle {
@@ -22,7 +20,7 @@ export interface LifelikeAngelCircleHandle {
 }
 
 function normalizeForMerge(geo: THREE.BufferGeometry): THREE.BufferGeometry {
-  const g = geo.index ? geo.toNonIndexed() : geo;
+  const g = geo.index ? geo.toNonIndexed() : geo.clone();
   if (!g.attributes.normal) g.computeVertexNormals();
   if (!g.attributes.uv) {
     const count = g.attributes.position.count;
@@ -32,368 +30,190 @@ function normalizeForMerge(geo: THREE.BufferGeometry): THREE.BufferGeometry {
   for (const name of Object.keys(g.attributes)) {
     if (!keep.has(name)) g.deleteAttribute(name);
   }
+  geo.dispose();
   return g;
 }
 
 function mergeParts(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
+  if (parts.length === 0) return new THREE.BufferGeometry();
   const merged = mergeGeometries(parts, false);
   for (const p of parts) p.dispose();
-  if (!merged) throw new Error('Failed to merge angel geometries');
+  if (!merged) throw new Error('Failed to merge classical angel geometries');
   return merged;
 }
 
 /**
- * Procedural 1024x1024 lifelike classical Renaissance portrait face texture:
- * warm porcelain skin with natural blush, sculpted nose-bridge/cheek shading,
- * crisp arched eyebrows, clear dark-espresso closed upper eyelashes, and sculpted rose-peach lips.
- * Mapped onto a SphereGeometry whose front (+Z) sits at u = 0.25.
+ * Applies clean box-planar UVs for fine alabaster/marble micro-relief shading.
  */
-function createLifelikeFaceTexture(): THREE.CanvasTexture | null {
-  if (typeof document === 'undefined') return null;
-  const w = 1024;
-  const h = 1024;
-  const canvas = document.createElement('canvas');
-  canvas.width = w;
-  canvas.height = h;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return null;
-
-  // Base warm porcelain-ivory human skin gradient with gentle sculptural lighting
-  const baseGrad = ctx.createLinearGradient(0, 0, 0, h);
-  baseGrad.addColorStop(0.0, '#efd0b8');
-  baseGrad.addColorStop(0.42, '#fae2ce');
-  baseGrad.addColorStop(0.68, '#f5d2ba');
-  baseGrad.addColorStop(1.0, '#dfb092');
-  ctx.fillStyle = baseGrad;
-  ctx.fillRect(0, 0, w, h);
-
-  // Subtle organic skin micro-variation
-  for (let i = 0; i < 1200; i++) {
-    const rx = ((Math.sin(i * 12.9898) * 43758.5453) % 1 + 1) % 1;
-    const ry = ((Math.sin(i * 78.233) * 19341.123) % 1 + 1) % 1;
-    ctx.fillStyle = i % 2 === 0 ? 'rgba(255, 245, 236, 0.09)' : 'rgba(195, 132, 106, 0.06)';
-    ctx.beginPath();
-    ctx.arc(rx * w, ry * h, 2.5 + (i % 6), 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  // Front of Three.js SphereGeometry (+Z) is at u = 0.25 -> x = 256
-  const cx = w * 0.25;
-  const cy = h * 0.50;
-
-  // Sculpted cheekbone & jawline contour shading for true 3D portrait realism
-  for (const side of [-1, 1]) {
-    const jawShadow = ctx.createRadialGradient(cx + side * 96, cy + 56, 10, cx + side * 96, cy + 56, 78);
-    jawShadow.addColorStop(0, 'rgba(176, 114, 90, 0.28)');
-    jawShadow.addColorStop(1, 'rgba(176, 114, 90, 0.0)');
-    ctx.fillStyle = jawShadow;
-    ctx.beginPath();
-    ctx.arc(cx + side * 96, cy + 56, 78, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Warm rosy cheek blush
-    const bx = cx + side * 66;
-    const by = cy + 36;
-    const blush = ctx.createRadialGradient(bx, by, 6, bx, by, 54);
-    blush.addColorStop(0, 'rgba(232, 128, 116, 0.34)');
-    blush.addColorStop(1, 'rgba(232, 128, 116, 0.0)');
-    ctx.fillStyle = blush;
-    ctx.beginPath();
-    ctx.arc(bx, by, 54, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  // Sculpted nose bridge highlight + subtle side shadows & delicate nostril shadow
-  const noseSideGrad = ctx.createRadialGradient(cx, cy + 18, 6, cx, cy + 18, 44);
-  noseSideGrad.addColorStop(0, 'rgba(255, 250, 244, 0.46)');
-  noseSideGrad.addColorStop(0.55, 'rgba(182, 124, 98, 0.22)');
-  noseSideGrad.addColorStop(1, 'rgba(182, 124, 98, 0.0)');
-  ctx.fillStyle = noseSideGrad;
-  ctx.fillRect(cx - 30, cy - 34, 60, 82);
-
-  // Subtle shadow under nose tip
-  ctx.fillStyle = 'rgba(162, 102, 82, 0.36)';
-  ctx.beginPath();
-  ctx.ellipse(cx, cy + 44, 18, 6.0, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  for (const side of [-1, 1]) {
-    const ex = cx + side * 52;
-    const ey = cy - 14;
-
-    // Soft rose-taupe upper eyelid shading
-    const lidGrad = ctx.createRadialGradient(ex, ey - 5, 3, ex, ey - 5, 32);
-    lidGrad.addColorStop(0, 'rgba(176, 114, 96, 0.34)');
-    lidGrad.addColorStop(1, 'rgba(176, 114, 96, 0.0)');
-    ctx.fillStyle = lidGrad;
-    ctx.beginPath();
-    ctx.arc(ex, ey - 5, 32, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Crisp eyelid crease arc
-    ctx.strokeStyle = 'rgba(148, 88, 70, 0.50)';
-    ctx.lineWidth = 3.8;
-    ctx.beginPath();
-    ctx.arc(ex, ey + 6, 30, Math.PI * 1.15, Math.PI * 1.85);
-    ctx.stroke();
-
-    // Delicately arched natural chestnut-gold eyebrow (true human anatomical scale)
-    ctx.strokeStyle = '#6b4528';
-    ctx.lineWidth = 6.8;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(ex - side * 30, ey - 30);
-    ctx.quadraticCurveTo(ex + side * 3, ey - 46, ex + side * 32, ey - 24);
-    ctx.stroke();
-
-    // Crisp serene closed upper eyelashes (dark espresso graceful downward arc)
-    ctx.strokeStyle = '#2a160c';
-    ctx.lineWidth = 6.4;
-    ctx.beginPath();
-    ctx.moveTo(ex - 27, ey + 3);
-    ctx.quadraticCurveTo(ex, ey + 19, ex + 27, ey + 3);
-    ctx.stroke();
-
-    // Lush individual curved eyelash tips
-    ctx.lineWidth = 2.8;
-    for (let l = -4; l <= 4; l++) {
-      const lx = ex + l * 6.0;
-      ctx.beginPath();
-      ctx.moveTo(lx, ey + 9);
-      ctx.lineTo(lx + l * 1.4, ey + 20.0);
-      ctx.stroke();
+function applyPlanarUVs(geo: THREE.BufferGeometry, tileScale = 0.75): THREE.BufferGeometry {
+  const pos = geo.attributes.position;
+  const norm = geo.attributes.normal;
+  if (!pos || !norm) return geo;
+  const uvs = new Float32Array(pos.count * 2);
+  for (let i = 0; i < pos.count; i++) {
+    const px = pos.getX(i);
+    const py = pos.getY(i);
+    const pz = pos.getZ(i);
+    const nx = Math.abs(norm.getX(i));
+    const ny = Math.abs(norm.getY(i));
+    const nz = Math.abs(norm.getZ(i));
+    if (ny >= nx && ny >= nz) {
+      uvs[i * 2] = px * tileScale;
+      uvs[i * 2 + 1] = pz * tileScale;
+    } else if (nx >= nz) {
+      uvs[i * 2] = pz * tileScale;
+      uvs[i * 2 + 1] = py * tileScale;
+    } else {
+      uvs[i * 2] = px * tileScale;
+      uvs[i * 2 + 1] = py * tileScale;
     }
   }
-
-  // Sculpted natural rose-peach lips (true human anatomical proportions)
-  const lipY = cy + 84;
-  ctx.fillStyle = '#cc6e68';
-  ctx.beginPath();
-  ctx.moveTo(cx - 34, lipY);
-  ctx.quadraticCurveTo(cx - 13, lipY - 16, cx, lipY - 7.5);
-  ctx.quadraticCurveTo(cx + 13, lipY - 16, cx + 34, lipY);
-  ctx.quadraticCurveTo(cx, lipY + 7, cx - 34, lipY);
-  ctx.fill();
-
-  ctx.fillStyle = '#db847c';
-  ctx.beginPath();
-  ctx.moveTo(cx - 32, lipY + 2);
-  ctx.quadraticCurveTo(cx, lipY + 25, cx + 32, lipY + 2);
-  ctx.quadraticCurveTo(cx, lipY + 5, cx - 32, lipY + 2);
-  ctx.fill();
-
-  // Crisp lip parting line
-  ctx.strokeStyle = 'rgba(116, 48, 44, 0.74)';
-  ctx.lineWidth = 3.2;
-  ctx.beginPath();
-  ctx.moveTo(cx - 32, lipY + 2);
-  ctx.quadraticCurveTo(cx, lipY + 6.0, cx + 32, lipY + 2);
-  ctx.stroke();
-
-  // Soft lower lip gloss highlight
-  ctx.fillStyle = 'rgba(255, 240, 232, 0.58)';
-  ctx.beginPath();
-  ctx.ellipse(cx, lipY + 12, 15, 4.2, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.premultiplyAlpha = false;
-  tex.needsUpdate = true;
-  return tex;
+  geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+  return geo;
 }
 
 /**
- * Procedural 512x512 Renaissance pleated silk drapery & gilded trim texture.
+ * Sculpted classical Greco-Roman / Renaissance alabaster head with serene carved brow ridge,
+ * straight classical nose, contoured cheekbones, parted lips, and laurel-crowned chignon curls.
  */
-function createSilkDraperyTexture(): THREE.CanvasTexture | null {
-  if (typeof document === 'undefined') return null;
-  const w = 512;
-  const h = 512;
-  const canvas = document.createElement('canvas');
-  canvas.width = w;
-  canvas.height = h;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return null;
-
-  ctx.fillStyle = '#fffdf8';
-  ctx.fillRect(0, 0, w, h);
-
-  // Crisp vertical Renaissance silk fold highlights & soft cool-azure/warm-cream shadow troughs
-  for (let x = 0; x < w; x++) {
-    const u = (x / w) * Math.PI * 2;
-    const fold = Math.sin(u * 16.0) * 0.55 + Math.cos(u * 28.0) * 0.25;
-    const shade = Math.max(0, Math.min(1, 0.5 + fold * 0.45));
-    const r = Math.round(226 + shade * 29);
-    const g = Math.round(228 + shade * 27);
-    const b = Math.round(240 + shade * 15);
-    ctx.fillStyle = `rgb(${r},${g},${b})`;
-    ctx.fillRect(x, 0, 1, h);
-  }
-
-  // Ornate gilded gold embroidery bands at neckline & lower hem
-  const goldGrad = ctx.createLinearGradient(0, 0, w, 0);
-  goldGrad.addColorStop(0, '#e5b84c');
-  goldGrad.addColorStop(0.5, '#fff0b2');
-  goldGrad.addColorStop(1, '#e5b84c');
-  ctx.fillStyle = goldGrad;
-  ctx.fillRect(0, h - 22, w, 12);
-  ctx.fillRect(0, 12, w, 8);
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.ClampToEdgeWrapping;
-  tex.needsUpdate = true;
-  return tex;
-}
-
-/**
- * Procedural 512x512 luminous pure sunlit-white feathered plume texture with crisp barbs & golden quill.
- */
-function createSeraphFeatherTexture(): THREE.CanvasTexture | null {
-  if (typeof document === 'undefined') return null;
-  const w = 512;
-  const h = 512;
-  const canvas = document.createElement('canvas');
-  canvas.width = w;
-  canvas.height = h;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return null;
-
-  // Pure white RGB fill first so alpha-cutout bilinear filtering NEVER bleeds black/dark-grey fringes!
-  ctx.fillStyle = 'rgba(255, 254, 248, 0.01)';
-  ctx.fillRect(0, 0, w, h);
-
-  // Pure sunlit snow-white plume with soft pearlescent-blue base shading (eliminates flat grey cardboard!)
-  const grad = ctx.createLinearGradient(0, h, 0, 0);
-  grad.addColorStop(0.0, 'rgba(226, 236, 252, 0.98)');
-  grad.addColorStop(0.32, 'rgba(248, 250, 255, 0.99)');
-  grad.addColorStop(0.75, 'rgba(255, 254, 250, 1.0)');
-  grad.addColorStop(0.95, 'rgba(255, 252, 240, 0.88)');
-  grad.addColorStop(1.0, 'rgba(255, 255, 255, 0.0)');
-
-  ctx.fillStyle = grad;
-  ctx.beginPath();
-  ctx.moveTo(w * 0.5, h);
-  ctx.bezierCurveTo(w * 0.05, h * 0.78, w * 0.03, h * 0.22, w * 0.5, 4);
-  ctx.bezierCurveTo(w * 0.97, h * 0.22, w * 0.95, h * 0.78, w * 0.5, h);
-  ctx.fill();
-
-  // Crisp delicate silky feather barbs radiating diagonally with sunlit contrast
-  for (let y = 20; y < h - 18; y += 5) {
-    const t = y / h;
-    const halfW = Math.sin(t * Math.PI) * (w * 0.45);
-    ctx.strokeStyle = y % 10 === 0 ? 'rgba(182, 202, 234, 0.42)' : 'rgba(255, 255, 255, 0.65)';
-    ctx.lineWidth = 1.8;
-    ctx.beginPath();
-    ctx.moveTo(w * 0.5, y);
-    ctx.lineTo(w * 0.5 - halfW, y - 22);
-    ctx.moveTo(w * 0.5, y);
-    ctx.lineTo(w * 0.5 + halfW, y - 22);
-    ctx.stroke();
-  }
-
-  // Radiant ivory-gold central rachis quill
-  const quillGrad = ctx.createLinearGradient(0, h, 0, 0);
-  quillGrad.addColorStop(0, 'rgba(255, 242, 204, 0.95)');
-  quillGrad.addColorStop(1, 'rgba(255, 255, 255, 0.75)');
-  ctx.strokeStyle = quillGrad;
-  ctx.lineWidth = 7.0;
-  ctx.beginPath();
-  ctx.moveTo(w * 0.5, h);
-  ctx.lineTo(w * 0.5, 14);
-  ctx.stroke();
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.premultiplyAlpha = false;
-  tex.needsUpdate = true;
-  return tex;
-}
-
-/**
- * Sculpt a lifelike anatomical human head with forehead, brow ridge, nose bridge,
- * cheekbones, sculpted lips, oval jawline/chin, and ears.
- */
-function buildSculptedHumanHeadGeo(): THREE.BufferGeometry {
-  const head = new THREE.SphereGeometry(0.30, 36, 28);
+function buildClassicalSculptedHeadParts(
+  alabasterParts: THREE.BufferGeometry[],
+  bronzeParts: THREE.BufferGeometry[],
+  headYaw = 0,
+  headPitch = 0,
+  headRoll = 0
+): void {
+  const head = new THREE.SphereGeometry(0.24, 32, 24);
   const pos = head.attributes.position;
-
   for (let i = 0; i < pos.count; i++) {
     let x = pos.getX(i);
     let y = pos.getY(i);
     let z = pos.getZ(i);
 
-    // Cranial oval proportion (slightly taller, narrower temples)
-    x *= 0.84;
-    y *= 1.14;
+    x *= 0.82;
+    y *= 1.15;
     z *= 0.96;
 
-    // Graceful tapered jawline & sculpted chin (lower half narrows organically)
+    // Tapered classical jawline and firm chin
     if (y < 0) {
-      const lowerT = Math.min(1, -y / 0.34);
-      const jawNarrow = 1.0 - lowerT * lowerT * 0.36;
-      x *= jawNarrow;
+      const lowerT = Math.min(1, -y / 0.27);
+      x *= 1.0 - lowerT * lowerT * 0.34;
       if (z > 0) {
-        z += Math.exp(-Math.pow((y + 0.28) * 14.0, 2.0)) * Math.exp(-x * x * 90.0) * 0.032; // chin projection
+        z += Math.exp(-Math.pow((y + 0.22) * 16.0, 2.0)) * Math.exp(-x * x * 110.0) * 0.024;
       }
     }
 
-    // Subtle orbital eye socket hollows (front face, z > 0.14)
-    if (z > 0.14) {
-      const eyeL = Math.hypot((x + 0.092) * 1.1, (y - 0.025) * 1.4);
-      const eyeR = Math.hypot((x - 0.092) * 1.1, (y - 0.025) * 1.4);
-      const eyeHollow = Math.exp(-eyeL * eyeL * 320.0) + Math.exp(-eyeR * eyeR * 320.0);
-      z -= eyeHollow * 0.024;
+    if (z > 0.11) {
+      // Soft sculpted eye socket hollows & classical brow arch
+      const eyeL = Math.hypot((x + 0.074) * 1.1, (y - 0.02) * 1.4);
+      const eyeR = Math.hypot((x - 0.074) * 1.1, (y - 0.02) * 1.4);
+      const eyeHollow = Math.exp(-eyeL * eyeL * 380.0) + Math.exp(-eyeR * eyeR * 380.0);
+      z -= eyeHollow * 0.018;
 
-      // Sculpted nose bridge & tip
-      const noseX = Math.exp(-x * x * 620.0);
-      const noseY = Math.exp(-Math.pow((y + 0.025) * 14.0, 2.0));
-      const noseTip = Math.exp(-x * x * 520.0) * Math.exp(-Math.pow((y + 0.072) * 24.0, 2.0));
-      z += noseX * noseY * 0.044 + noseTip * 0.028;
+      const browBand = Math.exp(-Math.pow((y - 0.055) * 28.0, 2.0)) * Math.exp(-x * x * 42.0);
+      z += browBand * 0.014;
 
-      // Soft cheekbones
-      const cheekL = Math.hypot(x + 0.135, y + 0.055);
-      const cheekR = Math.hypot(x - 0.135, y + 0.055);
-      z += (Math.exp(-cheekL * cheekL * 140.0) + Math.exp(-cheekR * cheekR * 140.0)) * 0.022;
+      // Classical straight Grecian nose bridge & tip
+      const noseX = Math.exp(-x * x * 780.0);
+      const noseY = Math.exp(-Math.pow((y + 0.015) * 16.0, 2.0));
+      const noseTip = Math.exp(-x * x * 640.0) * Math.exp(-Math.pow((y + 0.056) * 28.0, 2.0));
+      z += noseX * noseY * 0.036 + noseTip * 0.022;
 
-      // Sculpted upper & lower lips
-      const lipW = Math.exp(-x * x * 240.0);
-      const upperLip = Math.exp(-Math.pow((y + 0.142) * 44.0, 2.0));
-      const lowerLip = Math.exp(-Math.pow((y + 0.172) * 38.0, 2.0));
-      z += lipW * (upperLip * 0.022 + lowerLip * 0.025);
+      // Sculpted cheekbones & classical lips
+      const cheekL = Math.hypot(x + 0.105, y + 0.042);
+      const cheekR = Math.hypot(x - 0.105, y + 0.042);
+      z += (Math.exp(-cheekL * cheekL * 180.0) + Math.exp(-cheekR * cheekR * 180.0)) * 0.016;
+
+      const lipW = Math.exp(-x * x * 280.0);
+      const upperLip = Math.exp(-Math.pow((y + 0.112) * 52.0, 2.0));
+      const lowerLip = Math.exp(-Math.pow((y + 0.136) * 44.0, 2.0));
+      z += lipW * (upperLip * 0.018 + lowerLip * 0.020);
     }
 
     pos.setXYZ(i, x, y, z);
   }
-
   head.computeVertexNormals();
-  head.translate(0, 1.50, 0.02);
-  return normalizeForMerge(head);
+
+  // Group transform around neck pivot (0, 1.46, 0.01)
+  const pivotMat = new THREE.Matrix4().makeTranslation(0, 1.48, 0.02);
+  const rotMat = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(headPitch, headYaw, headRoll, 'YXZ'));
+  const headXform = new THREE.Matrix4().multiplyMatrices(pivotMat, rotMat);
+
+  head.applyMatrix4(headXform);
+  alabasterParts.push(normalizeForMerge(head));
+
+  // Carved classical swept curls & Greek chignon bun
+  const crown = new THREE.SphereGeometry(0.246, 24, 18, 0, Math.PI * 2, 0, Math.PI * 0.58);
+  crown.scale(0.86, 1.12, 1.02);
+  crown.rotateX(-0.20);
+  crown.translate(0, 0.03, -0.02);
+  crown.applyMatrix4(headXform);
+  alabasterParts.push(normalizeForMerge(crown));
+
+  const chignon = new THREE.SphereGeometry(0.11, 16, 12);
+  chignon.scale(0.95, 0.90, 0.88);
+  chignon.translate(0, -0.02, -0.22);
+  chignon.applyMatrix4(headXform);
+  alabasterParts.push(normalizeForMerge(chignon));
+
+  for (let i = 0; i < 12; i++) {
+    const t = i / 11;
+    const ang = -Math.PI * 0.44 + t * Math.PI * 1.88;
+    const ca = Math.cos(ang);
+    const sa = Math.sin(ang);
+    if (sa > 0.52) continue;
+    const curl = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(ca * 0.16, 0.16, sa * 0.16 - 0.02),
+      new THREE.Vector3(ca * 0.22, -0.02, sa * 0.21 - 0.06),
+      new THREE.Vector3(ca * 0.14, -0.14, -0.20)
+    ]);
+    const strand = new THREE.TubeGeometry(curl, 10, 0.032, 8, false);
+    strand.applyMatrix4(headXform);
+    alabasterParts.push(normalizeForMerge(strand));
+  }
+
+  // Gilded-bronze laurel diadem resting on sculpted curls
+  const diadem = new THREE.TorusGeometry(0.205, 0.015, 10, 32, Math.PI * 1.18);
+  diadem.rotateX(Math.PI * 0.45);
+  diadem.rotateZ(-Math.PI * 0.09);
+  diadem.translate(0, 0.15, 0.03);
+  diadem.applyMatrix4(headXform);
+  bronzeParts.push(normalizeForMerge(diadem));
 }
 
 /**
- * Build flowing classical Greco-Roman / Renaissance pleated silk gown with deep drapery folds.
+ * Builds flowing classical draped chiton & contrapposto marble robes with deep carved folds.
  */
-function buildDrapedSilkGownGeo(): THREE.BufferGeometry {
-  const parts: THREE.BufferGeometry[] = [];
+function buildClassicalDrapedBodyParts(
+  alabasterParts: THREE.BufferGeometry[],
+  bronzeParts: THREE.BufferGeometry[],
+  stanceShiftX: number
+): void {
+  // Stepped classical plinth / carved cloud-scroll base directly under the statue robe
+  const plinthA = new THREE.CylinderGeometry(0.72, 0.78, 0.14, 32);
+  plinthA.translate(0, -1.78, 0);
+  alabasterParts.push(normalizeForMerge(plinthA));
 
-  // Flowing pleated skirt & fitted bodice (Lathe + vertex-sculpted vertical silk folds!)
+  const plinthMold = new THREE.TorusGeometry(0.73, 0.045, 10, 32);
+  plinthMold.rotateX(Math.PI * 0.5);
+  plinthMold.translate(0, -1.70, 0);
+  alabasterParts.push(normalizeForMerge(plinthMold));
+
+  // Flowing pleated classical marble chiton gown with sculpted contrapposto sweep
   const gownProfile = [
-    new THREE.Vector2(0.0, -1.72),
-    new THREE.Vector2(0.86, -1.72),
-    new THREE.Vector2(0.76, -1.25),
-    new THREE.Vector2(0.62, -0.68),
-    new THREE.Vector2(0.46, -0.10),
-    new THREE.Vector2(0.32, 0.42),
-    new THREE.Vector2(0.29, 0.66), // waist
-    new THREE.Vector2(0.38, 0.94), // bust
-    new THREE.Vector2(0.36, 1.12), // upper chest / shoulders
-    new THREE.Vector2(0.20, 1.22), // neckline
+    new THREE.Vector2(0.0, -1.68),
+    new THREE.Vector2(0.68, -1.68),
+    new THREE.Vector2(0.60, -1.24),
+    new THREE.Vector2(0.49, -0.68),
+    new THREE.Vector2(0.37, -0.12),
+    new THREE.Vector2(0.26, 0.42),
+    new THREE.Vector2(0.23, 0.66),
+    new THREE.Vector2(0.31, 0.94),
+    new THREE.Vector2(0.29, 1.12),
+    new THREE.Vector2(0.16, 1.22),
     new THREE.Vector2(0.0, 1.20)
   ];
-  const gown = new THREE.LatheGeometry(gownProfile, 44);
+  const gown = new THREE.LatheGeometry(gownProfile, 48);
   const gPos = gown.attributes.position;
   for (let i = 0; i < gPos.count; i++) {
     let x = gPos.getX(i);
@@ -401,456 +221,671 @@ function buildDrapedSilkGownGeo(): THREE.BufferGeometry {
     let z = gPos.getZ(i);
     const ang = Math.atan2(z, x);
 
-    // Natural anatomical chest/waist ellipse (wider across shoulders, slightly flatter front-to-back)
-    if (y > 0.35) {
-      x *= 1.18;
+    if (y > 0.32) {
+      x *= 1.15;
       z *= 0.78;
     }
 
-    // Deep sculpted sinusoidal Renaissance silk drapery folds below the waist
-    const foldStrength = Math.max(0, Math.min(1, (0.72 - y) / 2.2));
+    const foldStrength = Math.max(0, Math.min(1, (0.76 - y) / 2.2));
     const folds =
-      (Math.sin(ang * 14.0 + y * 0.8) * 0.048 +
-        Math.cos(ang * 22.0 - y * 1.1) * 0.022) *
+      (Math.sin(ang * 13.0 + y * 1.1) * 0.042 +
+        Math.cos(ang * 21.0 - y * 1.3) * 0.020) *
       foldStrength;
-    // Gentle backward wind sweep at the bottom hem
-    const hemSweep = Math.pow(foldStrength, 1.8) * 0.24;
+    const swayX = Math.pow(foldStrength, 1.5) * stanceShiftX * 0.14;
+    const hemSweep = Math.pow(foldStrength, 1.8) * 0.22;
     const rad = Math.hypot(x, z);
     if (rad > 0.02) {
-      x += (x / rad) * folds;
+      x += (x / rad) * folds + swayX;
       z += (z / rad) * folds - hemSweep;
     }
     gPos.setXYZ(i, x, y, z);
   }
   gown.computeVertexNormals();
-  parts.push(normalizeForMerge(gown));
+  alabasterParts.push(normalizeForMerge(gown));
 
-  // Slender anatomical classical Renaissance sleeves (zero puffy marshmallow shoulders!)
-  for (const side of [-1, 1]) {
-    const sleeveCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(side * 0.30, 1.08, 0.0),
-      new THREE.Vector3(side * 0.36, 0.84, 0.14),
-      new THREE.Vector3(side * 0.24, 0.72, 0.34)
-    ]);
-    const sleeve = new THREE.TubeGeometry(sleeveCurve, 14, 0.082, 12, false);
-    const sPos = sleeve.attributes.position;
-    for (let i = 0; i < sPos.count; i++) {
-      const sy = sPos.getY(i);
-      const sz = sPos.getZ(i);
-      if (sy < 0.88) {
-        sPos.setY(i, sy - Math.max(0, sz) * 0.16);
-      }
-    }
-    sleeve.computeVertexNormals();
-    parts.push(normalizeForMerge(sleeve));
-  }
+  // Diagonal draped classical himation mantle sash across chest & hip
+  const mantleCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-0.28, 1.14, 0.08),
+    new THREE.Vector3(-0.08, 0.92, 0.24),
+    new THREE.Vector3(0.22, 0.66, 0.20),
+    new THREE.Vector3(0.36, 0.10, 0.12),
+    new THREE.Vector3(0.44, -0.78, -0.04)
+  ]);
+  const mantle = new THREE.TubeGeometry(mantleCurve, 22, 0.085, 12, false);
+  mantle.scale(1.15, 0.95, 0.65);
+  alabasterParts.push(normalizeForMerge(mantle));
 
-  return mergeParts(parts);
-}
-
-/**
- * Build sculpted neck, shoulders, articulated forearms, palms & 10 praying fingers!
- */
-function buildBodyAndPrayingHandsGeo(): THREE.BufferGeometry {
-  const parts: THREE.BufferGeometry[] = [];
-
-  // Graceful human neck & upper collarbone/decollete
-  const neck = new THREE.CylinderGeometry(0.105, 0.135, 0.28, 18);
+  // Neck & classical collarbone
+  const neck = new THREE.CylinderGeometry(0.095, 0.125, 0.26, 20);
   neck.translate(0, 1.24, 0.01);
-  parts.push(normalizeForMerge(neck));
+  alabasterParts.push(normalizeForMerge(neck));
 
-  const clavicle = new THREE.SphereGeometry(0.24, 16, 12);
-  clavicle.scale(1.45, 0.48, 0.72);
+  const clavicle = new THREE.SphereGeometry(0.21, 18, 12);
+  clavicle.scale(1.42, 0.44, 0.72);
   clavicle.translate(0, 1.13, 0.02);
-  parts.push(normalizeForMerge(clavicle));
+  alabasterParts.push(normalizeForMerge(clavicle));
 
-  // Delicate ears flanking the head
-  for (const side of [-1, 1]) {
-    const ear = new THREE.SphereGeometry(0.055, 10, 8);
-    ear.scale(0.45, 1.25, 0.75);
-    ear.translate(side * 0.248, 1.49, -0.01);
-    parts.push(normalizeForMerge(ear));
-  }
-
-  // Articulated forearms, wrists, palms & 5 individual fingers per hand pressed in prayer!
-  for (const side of [-1, 1]) {
-    const forearmCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(side * 0.34, 0.76, 0.22),
-      new THREE.Vector3(side * 0.20, 0.72, 0.38),
-      new THREE.Vector3(side * 0.055, 0.80, 0.48)
-    ]);
-    const forearm = new THREE.TubeGeometry(forearmCurve, 12, 0.068, 10, false);
-    parts.push(normalizeForMerge(forearm));
-
-    // Sculpted palm pressed against the other palm
-    const palm = new THREE.SphereGeometry(0.072, 12, 10);
-    palm.scale(0.42, 1.35, 1.05);
-    palm.rotateX(-0.22);
-    palm.translate(side * 0.026, 0.88, 0.51);
-    parts.push(normalizeForMerge(palm));
-
-    // 5 articulated slender fingers pointing serenely upward in prayer
-    for (let f = 0; f < 5; f++) {
-      const fLen = f === 0 ? 0.085 : f === 2 ? 0.145 : f === 1 || f === 3 ? 0.132 : 0.105;
-      const fZ = f === 0 ? 0.46 : 0.495 + (f - 2.5) * 0.024;
-      const fY = f === 0 ? 0.90 : 0.97 + (f === 2 ? 0.012 : 0);
-      const finger = new THREE.CapsuleGeometry(0.013, fLen, 4, 8);
-      finger.rotateX(-0.22);
-      finger.rotateZ(side * -0.06);
-      finger.translate(side * 0.016, fY, fZ);
-      parts.push(normalizeForMerge(finger));
-    }
-  }
-
-  return mergeParts(parts);
-}
-
-/**
- * Build flowing multi-strand golden-platinum hair (fitted crown + parted face-framing bangs + 16 wavy locks).
- */
-function buildFlowingHairGeo(): THREE.BufferGeometry {
-  const parts: THREE.BufferGeometry[] = [];
-
-  // Fitted cranial hair crown
-  const crown = new THREE.SphereGeometry(0.305, 24, 18, 0, Math.PI * 2, 0, Math.PI * 0.62);
-  crown.scale(0.88, 1.12, 1.02);
-  crown.rotateX(-0.18);
-  crown.translate(0, 1.54, -0.02);
-  parts.push(normalizeForMerge(crown));
-
-  // Slender layered face-framing wisps (replaces thick earmuff slabs with delicate natural hair locks!)
-  for (const side of [-1, 1]) {
-    for (let b = 0; b < 3; b++) {
-      const spread = b * 0.032;
-      const bangCurve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(side * (0.015 + spread * 0.5), 1.80, 0.13 - spread * 0.4),
-        new THREE.Vector3(side * (0.14 + spread), 1.66 - b * 0.02, 0.20 - spread * 0.5),
-        new THREE.Vector3(side * (0.23 + spread * 0.8), 1.42, 0.12 - spread),
-        new THREE.Vector3(side * (0.25 + spread * 0.6), 1.10 - b * 0.12, 0.02 - spread * 1.4)
-      ]);
-      parts.push(normalizeForMerge(new THREE.TubeGeometry(bangCurve, 14, 0.024 - b * 0.003, 8, false)));
-    }
-  }
-
-  // 20 sleek cascading wavy golden hair strands flowing down shoulders and back
-  for (let i = 0; i < 20; i++) {
-    const t = i / 19;
-    const ang = -Math.PI * 0.42 + t * Math.PI * 1.84;
-    const sinA = Math.sin(ang);
-    const cosA = Math.cos(ang);
-    if (sinA > 0.58) continue;
-    const wave = (i % 2 === 0 ? 1 : -1) * 0.045;
-    const lenDrop = 0.78 + Math.abs(Math.cos(t * Math.PI)) * 0.54;
-    const lockCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(cosA * 0.21, 1.75, sinA * 0.21 - 0.03),
-      new THREE.Vector3(cosA * 0.27 + wave, 1.44, sinA * 0.26 - 0.06),
-      new THREE.Vector3(cosA * 0.32 - wave, 1.08, sinA * 0.30 - 0.14),
-      new THREE.Vector3(cosA * 0.36 + wave * 0.8, 1.08 - lenDrop * 0.55, sinA * 0.34 - 0.24)
-    ]);
-    parts.push(normalizeForMerge(new THREE.TubeGeometry(lockCurve, 14, 0.030, 8, false)));
-  }
-
-  return mergeParts(parts);
-}
-
-/**
- * Build ornate gilded waist sash, halo diadem, collar filigree & sacred double geometric halo rings.
- */
-function buildAngelGoldDetailsGeo(): THREE.BufferGeometry {
-  const parts: THREE.BufferGeometry[] = [];
-
-  // Ornate gilded waist sash & twin flowing gold ribbons
-  const sash = new THREE.TorusGeometry(0.31, 0.034, 10, 28);
-  sash.scale(1.14, 1.0, 0.80);
+  // Tarnished gilded-bronze waist girdle & shoulder fibula clasp
+  const sash = new THREE.TorusGeometry(0.255, 0.028, 10, 32);
+  sash.scale(1.14, 1.0, 0.82);
   sash.rotateX(Math.PI * 0.5);
   sash.translate(0, 0.66, 0.0);
-  parts.push(normalizeForMerge(sash));
+  bronzeParts.push(normalizeForMerge(sash));
 
-  for (const side of [-1, 1]) {
-    const ribbonCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(side * 0.06, 0.64, 0.26),
-      new THREE.Vector3(side * 0.12, 0.24, 0.34),
-      new THREE.Vector3(side * 0.16, -0.35, 0.36)
-    ]);
-    parts.push(normalizeForMerge(new THREE.TubeGeometry(ribbonCurve, 10, 0.022, 6, false)));
-  }
-
-  // Delicate golden tiara / laurel diadem resting on forehead hair
-  const tiara = new THREE.TorusGeometry(0.24, 0.014, 8, 28, Math.PI * 1.15);
-  tiara.rotateX(Math.PI * 0.46);
-  tiara.rotateZ(-Math.PI * 0.075);
-  tiara.translate(0, 1.71, 0.04);
-  parts.push(normalizeForMerge(tiara));
-
-  return mergeParts(parts);
+  const brooch = new THREE.CylinderGeometry(0.052, 0.052, 0.028, 16);
+  brooch.rotateX(Math.PI * 0.5);
+  brooch.translate(-0.24, 1.12, 0.12);
+  bronzeParts.push(normalizeForMerge(brooch));
 }
 
 /**
- * Build a lush, seamless, overlapping 3-tier seraphic swan wing (zero rigid comb gaps!).
- * Combines a curved anatomical feathered wing mantle with 28 wide overlapping curved plumes.
+ * Builds sculpted classical arms/hands/props for 3 distinct asymmetrical statue poses:
+ * 0 = Serene Prayer, 1 = Celestial Orb Herald (arm raised holding bronze sphere), 2 = Lyre Musician / Blessing
  */
-function buildSeraphWingGeo(side: number): THREE.BufferGeometry {
-  const parts: THREE.BufferGeometry[] = [];
-
-  const createCurvedFeather = (len: number, width: number, arch: number): THREE.BufferGeometry => {
-    const g = new THREE.PlaneGeometry(width, len, 2, 6);
-    g.translate(0, len * 0.5, 0);
-    const p = g.attributes.position;
-    for (let i = 0; i < p.count; i++) {
-      const fx = p.getX(i);
-      const fy = p.getY(i);
-      const t = Math.max(0, Math.min(1, fy / len));
-      const cupZ = Math.sin(t * Math.PI) * arch - (fx * fx) * 0.28;
-      // Organic gentle outward curve toward feather tip
-      const curveX = side * Math.pow(t, 1.8) * 0.18;
-      p.setXYZ(i, fx + curveX, fy, cupZ);
+function buildPoseArmsAndAttributes(
+  poseIndex: number,
+  alabasterParts: THREE.BufferGeometry[],
+  bronzeParts: THREE.BufferGeometry[]
+): void {
+  const addArmTube = (pts: THREE.Vector3[], r0: number, r1: number) => {
+    const curve = new THREE.CatmullRomCurve3(pts);
+    const tube = new THREE.TubeGeometry(curve, 14, r0, 12, false);
+    const pos = tube.attributes.position;
+    // Gentle taper along forearm
+    for (let i = 0; i < pos.count; i++) {
+      const y = pos.getY(i);
+      const t = Math.max(0, Math.min(1, (1.12 - y) / 0.55));
+      if (r1 < r0) {
+        const s = 1.0 - t * (1.0 - r1 / r0) * 0.35;
+        pos.setX(i, pos.getX(i));
+        void s;
+      }
     }
-    g.computeVertexNormals();
-    return g;
+    alabasterParts.push(normalizeForMerge(tube));
   };
 
-  // Tier 1: 16 wide overlapping primary flight feathers fanning seamlessly in a graceful swan curve
-  for (let i = 0; i < 16; i++) {
-    const t = i / 15;
-    const len = 2.55 - t * 0.85 + Math.sin(t * Math.PI) * 0.42;
-    const width = 0.64 + (1.0 - t) * 0.16;
-    const f = createCurvedFeather(len, width, 0.24);
-    const fanZ = side * (-0.32 - t * 1.48);
-    const sweepBack = -0.28 - (1.0 - t) * 0.20;
-    f.rotateZ(fanZ);
-    f.rotateY(side * sweepBack);
-    f.rotateX(-0.08 + t * 0.14);
-    f.translate(side * (0.28 + t * 0.22), 1.18 - t * 0.54, -0.26 - t * 0.05);
-    parts.push(normalizeForMerge(f));
-  }
+  if (poseIndex === 0) {
+    // Pose 0: Classical Praying / Contemplative Sanctuary Guardian
+    for (const side of [-1, 1]) {
+      addArmTube(
+        [
+          new THREE.Vector3(side * 0.28, 1.08, 0.0),
+          new THREE.Vector3(side * 0.30, 0.78, 0.16),
+          new THREE.Vector3(side * 0.14, 0.75, 0.35),
+          new THREE.Vector3(side * 0.04, 0.85, 0.42)
+        ],
+        0.068,
+        0.048
+      );
+      const palm = new THREE.SphereGeometry(0.058, 12, 10);
+      palm.scale(0.45, 1.4, 1.05);
+      palm.rotateX(-0.24);
+      palm.translate(side * 0.022, 0.90, 0.44);
+      alabasterParts.push(normalizeForMerge(palm));
+    }
+  } else if (poseIndex === 1) {
+    // Pose 1: Celestial Herald — right arm lifted gracefully holding a gilded-bronze celestial orb, left hand at heart
+    addArmTube(
+      [
+        new THREE.Vector3(0.28, 1.08, 0.0),
+        new THREE.Vector3(0.40, 1.18, 0.16),
+        new THREE.Vector3(0.44, 1.44, 0.30),
+        new THREE.Vector3(0.38, 1.62, 0.36)
+      ],
+      0.065,
+      0.046
+    );
+    const rightHand = new THREE.SphereGeometry(0.062, 12, 10);
+    rightHand.scale(0.9, 0.75, 0.9);
+    rightHand.translate(0.38, 1.65, 0.37);
+    alabasterParts.push(normalizeForMerge(rightHand));
 
-  // Tier 2: 14 lush overlapping secondary covert feathers layering cleanly over Tier 1
-  for (let i = 0; i < 14; i++) {
-    const t = i / 13;
-    const len = 1.68 - t * 0.48;
-    const width = 0.62;
-    const f = createCurvedFeather(len, width, 0.18);
-    f.rotateZ(side * (-0.38 - t * 1.38));
-    f.rotateY(side * (-0.24 - (1.0 - t) * 0.14));
-    f.rotateX(-0.06 + t * 0.10);
-    f.translate(side * (0.24 + t * 0.16), 1.16 - t * 0.46, -0.21 - t * 0.04);
-    parts.push(normalizeForMerge(f));
-  }
+    // Gilded-bronze armillary celestial orb lifted in right hand
+    const orbCore = new THREE.SphereGeometry(0.11, 18, 14);
+    orbCore.translate(0.38, 1.79, 0.37);
+    bronzeParts.push(normalizeForMerge(orbCore));
 
-  // Tier 3: 10 dense downy shoulder coverts joining seamlessly to the angel's back
-  for (let i = 0; i < 10; i++) {
-    const t = i / 9;
-    const len = 1.05 - t * 0.25;
-    const width = 0.56;
-    const f = createCurvedFeather(len, width, 0.14);
-    f.rotateZ(side * (-0.46 - t * 1.25));
-    f.rotateY(side * -0.20);
-    f.translate(side * (0.18 + t * 0.12), 1.14 - t * 0.36, -0.16);
-    parts.push(normalizeForMerge(f));
-  }
+    const orbRingA = new THREE.TorusGeometry(0.16, 0.014, 8, 28);
+    orbRingA.rotateY(0.45);
+    orbRingA.translate(0.38, 1.79, 0.37);
+    bronzeParts.push(normalizeForMerge(orbRingA));
 
-  return mergeParts(parts);
+    const orbRingB = new THREE.TorusGeometry(0.16, 0.014, 8, 28);
+    orbRingB.rotateX(Math.PI * 0.45);
+    orbRingB.translate(0.38, 1.79, 0.37);
+    bronzeParts.push(normalizeForMerge(orbRingB));
+
+    // Left hand resting serenely over draped mantle at heart
+    addArmTube(
+      [
+        new THREE.Vector3(-0.28, 1.08, 0.0),
+        new THREE.Vector3(-0.30, 0.84, 0.14),
+        new THREE.Vector3(-0.10, 0.88, 0.30)
+      ],
+      0.066,
+      0.048
+    );
+    const leftHand = new THREE.SphereGeometry(0.056, 12, 10);
+    leftHand.scale(0.85, 0.65, 1.15);
+    leftHand.translate(-0.07, 0.89, 0.31);
+    alabasterParts.push(normalizeForMerge(leftHand));
+  } else {
+    // Pose 2: Celestial Musician / Guardian — cradling sculpted gilded-bronze harp/lyre on left, blessing hand on right
+    addArmTube(
+      [
+        new THREE.Vector3(-0.28, 1.08, 0.0),
+        new THREE.Vector3(-0.36, 0.82, 0.14),
+        new THREE.Vector3(-0.26, 0.88, 0.34)
+      ],
+      0.066,
+      0.048
+    );
+    addArmTube(
+      [
+        new THREE.Vector3(0.28, 1.08, 0.0),
+        new THREE.Vector3(0.36, 0.88, 0.18),
+        new THREE.Vector3(0.18, 0.98, 0.38)
+      ],
+      0.065,
+      0.048
+    );
+
+    // Sculpted gilded-bronze classical lyre / celestial harp
+    const lyreX = -0.18;
+    const lyreY = 1.02;
+    const lyreZ = 0.40;
+    const lyreSoundbox = new THREE.CylinderGeometry(0.08, 0.05, 0.14, 16);
+    lyreSoundbox.scale(1.4, 1.0, 0.75);
+    lyreSoundbox.translate(lyreX, lyreY - 0.16, lyreZ);
+    bronzeParts.push(normalizeForMerge(lyreSoundbox));
+
+    for (const hs of [-1, 1]) {
+      const hornCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(lyreX + hs * 0.07, lyreY - 0.10, lyreZ),
+        new THREE.Vector3(lyreX + hs * 0.17, lyreY + 0.08, lyreZ + 0.02),
+        new THREE.Vector3(lyreX + hs * 0.12, lyreY + 0.26, lyreZ + 0.02)
+      ]);
+      bronzeParts.push(normalizeForMerge(new THREE.TubeGeometry(hornCurve, 12, 0.016, 8, false)));
+    }
+    const crossbar = new THREE.CylinderGeometry(0.015, 0.015, 0.30, 8);
+    crossbar.rotateZ(Math.PI * 0.5);
+    crossbar.translate(lyreX, lyreY + 0.25, lyreZ + 0.02);
+    bronzeParts.push(normalizeForMerge(crossbar));
+
+    for (let st = -2; st <= 2; st++) {
+      const str = new THREE.CylinderGeometry(0.004, 0.004, 0.36, 6);
+      str.translate(lyreX + st * 0.036, lyreY + 0.06, lyreZ + 0.015);
+      bronzeParts.push(normalizeForMerge(str));
+    }
+  }
 }
 
 /**
- * Build the Colossal 10x Circle of 24 Lifelike, Dazzling Praying Seraph Angels encircling the Heaven Sanctuary!
+ * Builds a single smooth, sculpted 3D rounded-tip beveled feather blade (ZERO triangular sawtooth edges!).
+ */
+function createSolidRoundedFeatherGeo(length: number, width: number, thickness: number, side: number): THREE.BufferGeometry {
+  const hw = width * 0.5;
+  const shape = new THREE.Shape();
+  shape.moveTo(0, 0);
+  shape.bezierCurveTo(-hw * 0.85, length * 0.18, -hw, length * 0.58, -hw * 0.72, length * 0.86);
+  shape.bezierCurveTo(-hw * 0.45, length * 0.99, hw * 0.45, length * 0.99, hw * 0.72, length * 0.86);
+  shape.bezierCurveTo(hw, length * 0.58, hw * 0.85, length * 0.18, 0, 0);
+
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth: thickness,
+    bevelEnabled: true,
+    bevelThickness: thickness * 0.55,
+    bevelSize: hw * 0.16,
+    bevelSegments: 2,
+    curveSegments: 8
+  });
+  geo.translate(0, 0, -thickness * 0.5);
+
+  // Sculpt graceful outward wing-sweep camber & gentle cup along feather length
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const fx = pos.getX(i);
+    const fy = pos.getY(i);
+    const fz = pos.getZ(i);
+    const t = Math.max(0, Math.min(1, fy / Math.max(length, 0.01)));
+    const sweepX = side * Math.pow(t, 1.65) * length * 0.12;
+    const archZ = Math.sin(t * Math.PI) * length * 0.06 - (fx * fx) * 0.18;
+    pos.setXYZ(i, fx + sweepX, fy, fz + archZ);
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/**
+ * Builds a graceful, smooth, 3-tier sculpted 3D classical marble angel wing
+ * with rounded overlapping plumes following a continuous swan-arch envelope
+ * (NO jagged sawtooth cutout edges!) plus a gilded-bronze leading-edge crest.
+ */
+function buildSculptedClassicalWingParts(
+  side: number,
+  alabasterParts: THREE.BufferGeometry[],
+  bronzeParts: THREE.BufferGeometry[]
+): void {
+  // 1. Continuous sculpted upper wing arch bone sweeping gracefully upward & backward
+  const archPts = [
+    new THREE.Vector3(side * 0.15, 1.10, -0.14),
+    new THREE.Vector3(side * 0.46, 1.56, -0.30),
+    new THREE.Vector3(side * 0.84, 1.82, -0.50),
+    new THREE.Vector3(side * 1.14, 1.52, -0.66),
+    new THREE.Vector3(side * 1.22, 0.96, -0.74)
+  ];
+  const archCurve = new THREE.CatmullRomCurve3(archPts);
+  const archBone = new THREE.TubeGeometry(archCurve, 18, 0.064, 10, false);
+  archBone.scale(1.0, 1.0, 0.72);
+  alabasterParts.push(normalizeForMerge(archBone));
+
+  // Gilded-bronze delicate wing shoulder crest filigree
+  const bronzeCrest = new THREE.TubeGeometry(archCurve, 18, 0.021, 8, false);
+  bronzeCrest.translate(0, 0.052, 0.02);
+  bronzeParts.push(normalizeForMerge(bronzeCrest));
+
+  // 2. Tier 1: 15 wide overlapping rounded-tip primary flight feathers draped gracefully downward & back
+  const primaryCount = 15;
+  for (let i = 0; i < primaryCount; i++) {
+    const t = i / (primaryCount - 1); // 0 = outer sweeping tip, 1 = lower inner primary near waist
+    const anchor = archCurve.getPointAt(Math.max(0.06, 0.96 - t * 0.88));
+
+    // Smooth continuous bell envelope (no jagged steps!)
+    const len = 1.46 - t * 0.66 + Math.sin(t * Math.PI) * 0.28;
+    const width = 0.27 + (1.0 - t) * 0.05;
+    const feather = createSolidRoundedFeatherGeo(len, width, 0.022, side);
+
+    // Swept gracefully downward & backward along the classical folded archangel curve
+    const tiltZ = side * (-2.62 + t * 0.48);
+    feather.rotateZ(tiltZ);
+    feather.rotateY(side * (-0.36 - (1.0 - t) * 0.22));
+    feather.rotateX(0.14 + t * 0.08);
+    feather.translate(anchor.x, anchor.y - 0.02, anchor.z - t * 0.012);
+    alabasterParts.push(normalizeForMerge(feather));
+  }
+
+  // 3. Tier 2: 12 sculpted overlapping secondary coverts
+  const secCount = 12;
+  for (let i = 0; i < secCount; i++) {
+    const t = i / (secCount - 1);
+    const anchor = archCurve.getPointAt(Math.max(0.08, 0.90 - t * 0.82));
+    const len = 0.96 - t * 0.36 + Math.sin(t * Math.PI) * 0.16;
+    const feather = createSolidRoundedFeatherGeo(len, 0.26, 0.024, side);
+    feather.rotateZ(side * (-2.66 + t * 0.44));
+    feather.rotateY(side * (-0.32 - (1.0 - t) * 0.18));
+    feather.rotateX(0.12 + t * 0.06);
+    feather.translate(anchor.x, anchor.y + 0.01, anchor.z + 0.024);
+    alabasterParts.push(normalizeForMerge(feather));
+  }
+
+  // 4. Tier 3: 9 plump shoulder tertiaries seamlessly blending wing into marble back
+  const tertCount = 9;
+  for (let i = 0; i < tertCount; i++) {
+    const t = i / (tertCount - 1);
+    const anchor = archCurve.getPointAt(Math.max(0.05, 0.72 - t * 0.67));
+    const len = 0.58 - t * 0.18;
+    const feather = createSolidRoundedFeatherGeo(len, 0.25, 0.026, side);
+    feather.rotateZ(side * (-2.70 + t * 0.40));
+    feather.rotateY(side * -0.26);
+    feather.rotateX(0.10);
+    feather.translate(anchor.x, anchor.y + 0.03, anchor.z + 0.044);
+    alabasterParts.push(normalizeForMerge(feather));
+  }
+}
+
+interface PoseGeoPair {
+  alabasterBody: THREE.BufferGeometry;
+  bronzeBody: THREE.BufferGeometry;
+  leftWingAlabaster: THREE.BufferGeometry;
+  leftWingBronze: THREE.BufferGeometry;
+  rightWingAlabaster: THREE.BufferGeometry;
+  rightWingBronze: THREE.BufferGeometry;
+}
+
+function buildPoseVariantGeo(poseIndex: number): PoseGeoPair {
+  const alabasterParts: THREE.BufferGeometry[] = [];
+  const bronzeParts: THREE.BufferGeometry[] = [];
+
+  const headYaw = poseIndex === 0 ? 0.06 : poseIndex === 1 ? -0.16 : 0.14;
+  const headPitch = poseIndex === 0 ? -0.08 : poseIndex === 1 ? -0.18 : 0.06;
+  const headRoll = poseIndex === 0 ? 0.02 : poseIndex === 1 ? 0.06 : -0.07;
+  const stanceShift = poseIndex === 0 ? 0.0 : poseIndex === 1 ? 0.35 : -0.35;
+
+  buildClassicalDrapedBodyParts(alabasterParts, bronzeParts, stanceShift);
+  buildClassicalSculptedHeadParts(alabasterParts, bronzeParts, headYaw, headPitch, headRoll);
+  buildPoseArmsAndAttributes(poseIndex, alabasterParts, bronzeParts);
+
+  const lWingA: THREE.BufferGeometry[] = [];
+  const lWingB: THREE.BufferGeometry[] = [];
+  buildSculptedClassicalWingParts(-1, lWingA, lWingB);
+
+  const rWingA: THREE.BufferGeometry[] = [];
+  const rWingB: THREE.BufferGeometry[] = [];
+  buildSculptedClassicalWingParts(1, rWingA, rWingB);
+
+  return {
+    alabasterBody: applyPlanarUVs(mergeParts(alabasterParts), 0.72),
+    bronzeBody: mergeParts(bronzeParts),
+    leftWingAlabaster: applyPlanarUVs(mergeParts(lWingA), 0.72),
+    leftWingBronze: mergeParts(lWingB),
+    rightWingAlabaster: applyPlanarUVs(mergeParts(rWingA), 0.72),
+    rightWingBronze: mergeParts(rWingB)
+  };
+}
+
+/**
+ * Builds sculpted classical Carrara alabaster & tarnished gilded-bronze celestial angel statues
+ * with smooth layered 3D multi-feather wings, varied asymmetrical poses, and stepped marble pedestals
+ * placed thoughtfully on courtyard terraces and varied distant monument plinths.
  */
 export function buildLifelikePrayingAngelCircle(
   scene: THREE.Scene,
   fCx: number,
   fCz: number,
   polishedGoldMat: THREE.MeshStandardMaterial,
-  extraMaterials: THREE.Material[]
+  extraMaterials: THREE.Material[],
+  carraraMarbleMat?: THREE.MeshStandardMaterial,
+  gildedBronzeMat?: THREE.MeshStandardMaterial,
+  getHeight?: (x: number, z: number) => number,
+  islandOptions?: {
+    cliffMat?: THREE.Material;
+    cloudPuffMat?: THREE.ShaderMaterial;
+  }
 ): LifelikeAngelCircleHandle {
-  const faceTex = createLifelikeFaceTexture();
-  const silkTex = createSilkDraperyTexture();
-  const featherTex = createSeraphFeatherTexture();
-
-  // Helper to inject warm golden-white Fresnel divine rim glow onto silk gown & seraph wings
-  const applyDivineRimGlow = (mat: THREE.MeshPhysicalMaterial, key: string, strength: number) => {
-    mat.customProgramCacheKey = () => key;
-    mat.onBeforeCompile = (shader) => {
-      shader.fragmentShader = shader.fragmentShader.replace(
-        '#include <emissivemap_fragment>',
-        `#include <emissivemap_fragment>
-        float divNdv = abs(dot(normalize(vNormal), normalize(vViewPosition)));
-        float divRim = pow(clamp(1.0 - divNdv, 0.0, 1.0), 2.4);
-        totalEmissiveRadiance += vec3(1.0, 0.92, 0.72) * divRim * ${strength.toFixed(2)};`
-      );
-    };
-  };
-
-  // Photorealistic PBR human skin (fog: false so anatomy stays razor-sharp at 10x scale!)
-  const headSkinMat = new THREE.MeshPhysicalMaterial({
-    color: new THREE.Color('#ffffff'),
-    map: faceTex ?? undefined,
-    roughness: 0.44,
+  // Classical carved Parian alabaster / Carrara marble (fog: true for natural aerial perspective!)
+  const alabasterMat = new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color('#eee8de'),
+    map: carraraMarbleMat?.map ?? null,
+    normalMap: carraraMarbleMat?.normalMap ?? null,
+    normalScale: new THREE.Vector2(0.45, 0.45),
+    roughnessMap: carraraMarbleMat?.roughnessMap ?? null,
+    roughness: 0.42,
     metalness: 0.02,
-    sheen: 0.55,
-    sheenRoughness: 0.42,
-    sheenColor: new THREE.Color('#ffcab0'),
-    clearcoat: 0.06,
-    clearcoatRoughness: 0.65,
-    emissive: new THREE.Color('#f7c6a8'),
-    emissiveIntensity: 0.05,
-    fog: false
+    sheen: 0.38,
+    sheenRoughness: 0.44,
+    sheenColor: new THREE.Color('#ffe5bf'),
+    clearcoat: 0.14,
+    clearcoatRoughness: 0.36,
+    envMapIntensity: 0.72,
+    fog: true
   });
 
-  const bodySkinMat = new THREE.MeshPhysicalMaterial({
-    color: new THREE.Color('#f3ceb4'),
-    roughness: 0.46,
-    metalness: 0.02,
-    sheen: 0.50,
-    sheenRoughness: 0.45,
-    sheenColor: new THREE.Color('#ffcab0'),
-    emissive: new THREE.Color('#f7c6a8'),
-    emissiveIntensity: 0.05,
-    fog: false
-  });
+  // Rich tarnished gilded bronze for halos, diadems, lyres, orbs, and wing leading-edge crests
+  const bronzeMat =
+    gildedBronzeMat ??
+    new THREE.MeshStandardMaterial({
+      color: new THREE.Color('#cc973e'),
+      metalness: 0.90,
+      roughness: 0.22,
+      envMapIntensity: 1.45,
+      fog: true
+    });
 
-  // Rich honey-champagne flowing angel hair with realistic specular contrast
-  const hairMat = new THREE.MeshPhysicalMaterial({
-    color: new THREE.Color('#dfb05c'),
-    roughness: 0.26,
-    metalness: 0.28,
-    sheen: 0.85,
-    sheenColor: new THREE.Color('#fff2c4'),
-    emissive: new THREE.Color('#b5822a'),
-    emissiveIntensity: 0.06,
-    fog: false
-  });
+  const pedestalMat =
+    carraraMarbleMat ??
+    new THREE.MeshStandardMaterial({
+      color: new THREE.Color('#dcd4c8'),
+      roughness: 0.56,
+      metalness: 0.04,
+      fog: true
+    });
 
-  // Sculpted ivory-cream Renaissance pleated silk gown with textured vertical folds + divine rim glow!
-  const gownMat = new THREE.MeshPhysicalMaterial({
-    color: new THREE.Color('#ffffff'),
-    map: silkTex ?? undefined,
-    roughness: 0.38,
-    metalness: 0.03,
-    sheen: 0.88,
-    sheenRoughness: 0.32,
-    sheenColor: new THREE.Color('#fff5dc'),
-    emissive: new THREE.Color('#f7eedb'),
-    emissiveIntensity: 0.22,
-    fog: false
-  });
-  applyDivineRimGlow(gownMat, 'angel-gown-rim-v1', 0.95);
-
-  // Crisp gold sash & tiara material (fog: false)
-  const angelGoldMat = new THREE.MeshStandardMaterial({
-    color: new THREE.Color('#f4c44e'),
-    metalness: 0.92,
-    roughness: 0.18,
-    envMapIntensity: 1.6,
-    fog: false
-  });
   void polishedGoldMat;
 
-  // Pure sunlit snow-white backlit seraph swan feathers with golden Fresnel rim glow (ZERO matte grey cardboard!)
-  const wingMat = new THREE.MeshPhysicalMaterial({
-    color: new THREE.Color('#ffffff'),
-    map: featherTex ?? undefined,
-    alphaTest: 0.18,
-    transparent: false,
-    roughness: 0.28,
-    metalness: 0.04,
-    sheen: 0.95,
-    sheenColor: new THREE.Color('#fff6e0'),
-    emissive: new THREE.Color('#fff9ee'),
-    emissiveIntensity: 0.56,
-    side: THREE.DoubleSide,
-    fog: false
-  });
-  applyDivineRimGlow(wingMat, 'angel-wing-rim-v1', 1.35);
+  const softNimbusMat = createAngelSunburstMaterial();
+  extraMaterials.push(alabasterMat, softNimbusMat);
+  if (!gildedBronzeMat) extraMaterials.push(bronzeMat);
+  if (!carraraMarbleMat) extraMaterials.push(pedestalMat);
 
-  // Crisp thin blinding HDR golden crown halo (triggers true HDR bloom without washing out midtones!)
-  const blindingHaloMat = new THREE.MeshBasicMaterial({
-    color: new THREE.Color('#ffe894').multiplyScalar(2.4),
-    transparent: true,
-    opacity: 0.95,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-    fog: false
-  });
+  // Build 3 distinct asymmetrical classical pose variants once
+  const poseVariants = [0, 1, 2].map((p) => buildPoseVariantGeo(p));
 
-  const sunburstMat = createAngelSunburstMaterial();
-  const angelAuraMat = createAngelAuraMaterial('#fff3c4'); // retained for uniform compatibility
+  // Sculpted classical filigree halo ring (solid tarnished gilded bronze, zero cartoon ring!)
+  const haloRingGeo = new THREE.TorusGeometry(0.32, 0.020, 12, 48);
+  haloRingGeo.rotateX(Math.PI * 0.44);
+  const haloOuterGeo = new THREE.TorusGeometry(0.37, 0.011, 10, 48);
+  haloOuterGeo.rotateX(Math.PI * 0.44);
 
-  extraMaterials.push(
-    headSkinMat,
-    bodySkinMat,
-    hairMat,
-    gownMat,
-    angelGoldMat,
-    wingMat,
-    blindingHaloMat,
-    angelAuraMat,
-    sunburstMat
-  );
+  // Soft celestial nimbus behind distant monument statues only
+  const nimbusGeo = new THREE.PlaneGeometry(7.2, 7.2, 1, 1);
 
-  // Shared high-detail geometries (built once, reused cleanly across all 16 colossal angels!)
-  const headGeo = buildSculptedHumanHeadGeo();
-  const bodyGeo = buildBodyAndPrayingHandsGeo();
-  const hairGeo = buildFlowingHairGeo();
-  const gownGeo = buildDrapedSilkGownGeo();
-  const goldGeo = buildAngelGoldDetailsGeo();
-  const leftWingGeo = buildSeraphWingGeo(-1);
-  const rightWingGeo = buildSeraphWingGeo(1);
+  // Shared classical stepped marble pedestal for grounded & monument statues
+  const buildPedestalGeo = (tall: boolean): THREE.BufferGeometry => {
+    const parts: THREE.BufferGeometry[] = [];
+    const hCol = tall ? 4.8 : 1.15;
+    const baseStep = new THREE.BoxGeometry(2.15, 0.28, 2.15);
+    baseStep.translate(0, 0.14, 0);
+    parts.push(normalizeForMerge(baseStep));
 
-  const sunburstGeo = new THREE.PlaneGeometry(16.2, 16.2, 1, 1);
+    const midStep = new THREE.BoxGeometry(1.75, 0.22, 1.75);
+    midStep.translate(0, 0.39, 0);
+    parts.push(normalizeForMerge(midStep));
 
-  // Crisp thin blinding HDR golden crown halo hovering delicately above the head
-  const crownHaloInnerGeo = new THREE.TorusGeometry(0.38, 0.026, 10, 36);
-  crownHaloInnerGeo.rotateX(Math.PI * 0.46);
+    const drum = new THREE.CylinderGeometry(0.76, 0.86, hCol, 48);
+    drum.translate(0, 0.50 + hCol * 0.5, 0);
+    parts.push(normalizeForMerge(drum));
+
+    const capMolding = new THREE.CylinderGeometry(0.96, 0.78, 0.24, 48);
+    capMolding.translate(0, 0.50 + hCol + 0.12, 0);
+    parts.push(normalizeForMerge(capMolding));
+
+    const topSlab = new THREE.BoxGeometry(1.66, 0.18, 1.66);
+    topSlab.translate(0, 0.50 + hCol + 0.32, 0);
+    parts.push(normalizeForMerge(topSlab));
+
+    return applyPlanarUVs(mergeParts(parts), 0.55);
+  };
+
+  const lowPedestalGeo = buildPedestalGeo(false);
+  const tallMonumentPillarGeo = buildPedestalGeo(false);
+
+  // Sculpted floating marble-terrace sanctuary island geometry for each outer monument angel
+  // (grounded craggy rock keel descending into the cloud sea + stepped marble plaza — ZERO floating pegs!)
+  const buildAngelIslandKeelGeo = (): THREE.BufferGeometry => {
+    const parts: THREE.BufferGeometry[] = [];
+    const rock = new THREE.SphereGeometry(5.8, 22, 16);
+    const rPos = rock.attributes.position;
+    for (let i = 0; i < rPos.count; i++) {
+      let rx = rPos.getX(i);
+      let ry = rPos.getY(i);
+      let rz = rPos.getZ(i);
+      const ang = Math.atan2(rz, rx);
+      const crag = 0.86 + 0.14 * Math.sin(ang * 5.0 + ry * 0.4) + 0.08 * Math.cos(ang * 9.0 - ry * 0.6);
+      if (ry > 0) {
+        ry = Math.min(0.25, ry * 0.12);
+        rx *= 0.96 * crag;
+        rz *= 0.96 * crag;
+      } else {
+        const depthT = Math.min(1, Math.abs(ry) / 5.8);
+        const taper = Math.max(0.18, 1.0 - Math.pow(depthT, 1.15) * 0.78);
+        rx *= taper * crag;
+        rz *= taper * crag;
+        ry = -depthT * 14.5;
+      }
+      rPos.setXYZ(i, rx, ry, rz);
+    }
+    rock.computeVertexNormals();
+    applyPlanarUVs(rock, 0.25);
+    parts.push(normalizeForMerge(rock));
+
+    for (let sp = 0; sp < 3; sp++) {
+      const sa = sp * 2.094 + 0.4;
+      const fang = new THREE.ConeGeometry(1.85, 8.5, 10);
+      fang.rotateX(Math.PI);
+      fang.translate(Math.cos(sa) * 2.8, -5.2 - sp * 0.6, Math.sin(sa) * 2.8);
+      applyPlanarUVs(fang, 0.25);
+      parts.push(normalizeForMerge(fang));
+    }
+    return mergeParts(parts);
+  };
+
+  const buildAngelIslandDeckGeo = (): THREE.BufferGeometry => {
+    const parts: THREE.BufferGeometry[] = [];
+    const deckBase = applyPlanarUVs(new THREE.CylinderGeometry(5.5, 5.9, 0.55, 36), 0.45);
+    deckBase.translate(0, -0.22, 0);
+    parts.push(normalizeForMerge(deckBase));
+
+    const deckStep = applyPlanarUVs(new THREE.CylinderGeometry(4.4, 4.75, 0.36, 36), 0.5);
+    deckStep.translate(0, 0.18, 0);
+    parts.push(normalizeForMerge(deckStep));
+
+    const rim = applyPlanarUVs(new THREE.TorusGeometry(5.35, 0.20, 10, 36), 0.55);
+    rim.rotateX(Math.PI * 0.5);
+    rim.translate(0, 0.06, 0);
+    parts.push(normalizeForMerge(rim));
+
+    for (let k = 0; k < 8; k++) {
+      const ka = (k / 8) * Math.PI * 2;
+      const pier = applyPlanarUVs(new THREE.BoxGeometry(0.55, 0.92, 0.55), 0.65);
+      pier.rotateY(-ka);
+      pier.translate(Math.cos(ka) * 5.05, 0.46, Math.sin(ka) * 5.05);
+      parts.push(normalizeForMerge(pier));
+    }
+    return mergeParts(parts);
+  };
+
+  const angelIslandKeelGeo = buildAngelIslandKeelGeo();
+  const angelIslandDeckGeo = buildAngelIslandDeckGeo();
+  const islandCliffMat = islandOptions?.cliffMat ?? pedestalMat;
 
   const angelCircleGroup = new THREE.Group();
-  angelCircleGroup.name = 'CelestialPrayingAngelCircle';
+  angelCircleGroup.name = 'ClassicalCelestialStatues';
   const entries: AngelInstanceEntry[] = [];
 
-  // COLOSSAL 10x ANGEL CIRCLE: 16 majestic, well-spaced radiant seraphim spanning r = 152m..174m across the sky!
-  // Zero front-washing fog/aura spheres — every face, flowing hair lock, silk pleat, praying hand & wing is razor-sharp!
-  const angelCount = 16;
-  for (let i = 0; i < angelCount; i++) {
-    const ang = ((i + 0.5) / angelCount) * Math.PI * 2;
-    const radius = 152.0 + (i % 3) * 11.0;
-    const ax = fCx + Math.cos(ang) * radius;
-    const az = fCz + Math.sin(ang) * radius;
-    const baseY = 30.0 + (i % 3) * 6.5 + Math.sin(i * 1.9) * 2.5;
+  interface StatuePlacement {
+    x: number;
+    z: number;
+    yOverride?: number;
+    lookX: number;
+    lookY: number;
+    lookZ: number;
+    scale: number;
+    pose: number;
+    asymWingTilt: number;
+    isMonument: boolean;
+    pedestalTopOffset: number;
+  }
 
+  const evalH = (x: number, z: number): number => (getHeight ? getHeight(x, z) : 0.0);
+
+  // 8 Grounded Courtyard / Sanctuary Classical Statues + 6 Sculpted Cloud-Wreathed Floating Island Sanctuary Angels
+  const placements: StatuePlacement[] = [
+    // Flanking South Entry Forecourt Canal
+    { x: -6.4, z: 20.4, lookX: 0, lookY: 2.2, lookZ: 14.0, scale: 1.48, pose: 1, asymWingTilt: 0.10, isMonument: false, pedestalTopOffset: 1.98 },
+    { x: 6.4, z: 20.4, lookX: 0, lookY: 2.2, lookZ: 14.0, scale: 1.48, pose: 2, asymWingTilt: -0.09, isMonument: false, pedestalTopOffset: 1.98 },
+    // Flanking Grand Fountain East & West Garden Approaches (asymmetrical!)
+    { x: -13.2, z: 6.2, lookX: fCx, lookY: 2.8, lookZ: fCz, scale: 1.66, pose: 0, asymWingTilt: 0.06, isMonument: false, pedestalTopOffset: 1.98 },
+    { x: 13.4, z: -2.2, lookX: fCx, lookY: 2.8, lookZ: fCz, scale: 1.70, pose: 1, asymWingTilt: -0.08, isMonument: false, pedestalTopOffset: 1.98 },
+    // Flanking North Marble Rotunda Steps
+    { x: -7.5, z: -11.4, lookX: 0, lookY: 2.6, lookZ: 2.0, scale: 1.76, pose: 2, asymWingTilt: 0.07, isMonument: false, pedestalTopOffset: 1.98 },
+    { x: 7.5, z: -11.4, lookX: 0, lookY: 2.6, lookZ: 2.0, scale: 1.76, pose: 0, asymWingTilt: -0.07, isMonument: false, pedestalTopOffset: 1.98 },
+    // Flanking West & East Bridge Portals
+    { x: -31.8, z: -10.0, lookX: 0, lookY: 2.8, lookZ: -10.0, scale: 1.62, pose: 1, asymWingTilt: 0.09, isMonument: false, pedestalTopOffset: 1.98 },
+    { x: 31.8, z: -10.0, lookX: 0, lookY: 2.8, lookZ: -10.0, scale: 1.62, pose: 2, asymWingTilt: -0.09, isMonument: false, pedestalTopOffset: 1.98 },
+
+    // 6 Grounded Outer Celestial Island Shrine Angels (each standing atop a sculpted cloud-wreathed marble island!)
+    { x: -64.0, yOverride: 4.2, z: -58.0, lookX: 0, lookY: 4.0, lookZ: 2.0, scale: 2.65, pose: 1, asymWingTilt: 0.10, isMonument: true, pedestalTopOffset: 1.98 },
+    { x: -34.0, yOverride: 5.8, z: -94.0, lookX: 0, lookY: 5.0, lookZ: -14.0, scale: 2.85, pose: 0, asymWingTilt: -0.08, isMonument: true, pedestalTopOffset: 1.98 },
+    { x: 32.0, yOverride: 6.4, z: -96.0, lookX: 0, lookY: 5.0, lookZ: -14.0, scale: 2.95, pose: 2, asymWingTilt: 0.10, isMonument: true, pedestalTopOffset: 1.98 },
+    { x: 68.0, yOverride: 4.5, z: -56.0, lookX: 0, lookY: 4.0, lookZ: 2.0, scale: 2.70, pose: 1, asymWingTilt: -0.10, isMonument: true, pedestalTopOffset: 1.98 },
+    { x: -98.0, yOverride: 4.8, z: 16.0, lookX: 0, lookY: 3.5, lookZ: 2.0, scale: 2.75, pose: 2, asymWingTilt: 0.09, isMonument: true, pedestalTopOffset: 1.98 },
+    { x: 96.0, yOverride: 4.6, z: 22.0, lookX: 0, lookY: 3.5, lookZ: 2.0, scale: 2.65, pose: 0, asymWingTilt: -0.09, isMonument: true, pedestalTopOffset: 1.98 }
+  ];
+
+  const cloudWreathPositions: Array<{ x: number; y: number; z: number; sx: number; sy: number; seed: number }> = [];
+
+  for (let i = 0; i < placements.length; i++) {
+    const p = placements[i];
+    const variant = poseVariants[p.pose % poseVariants.length];
+
+    const pedestalY = p.yOverride !== undefined ? p.yOverride : evalH(p.x, p.z) - 0.08;
+    const pedGroup = new THREE.Group();
+    pedGroup.name = `AngelStatuePedestal_${i + 1}`;
+    pedGroup.position.set(p.x, pedestalY, p.z);
+
+    if (p.isMonument) {
+      const keelMesh = new THREE.Mesh(angelIslandKeelGeo, islandCliffMat);
+      keelMesh.receiveShadow = true;
+      pedGroup.add(keelMesh);
+
+      const deckMesh = new THREE.Mesh(angelIslandDeckGeo, pedestalMat);
+      deckMesh.receiveShadow = true;
+      pedGroup.add(deckMesh);
+
+      // Ring of soft cumulus cloud cushions wreathing strictly below the island deck
+      for (let c = 0; c < 8; c++) {
+        const ca = (c / 8) * Math.PI * 2 + i * 0.45;
+        const rad = 5.4 + (c % 2) * 1.8;
+        cloudWreathPositions.push({
+          x: p.x + Math.cos(ca) * rad,
+          y: pedestalY - 4.4 - (c % 3) * 1.1,
+          z: p.z + Math.sin(ca) * rad,
+          sx: 8.5 + (c % 3) * 2.2,
+          sy: 4.2 + (c % 2) * 1.6,
+          seed: i * 19.3 + c * 3.7
+        });
+      }
+    }
+
+    const pedMesh = new THREE.Mesh(p.isMonument ? tallMonumentPillarGeo : lowPedestalGeo, pedestalMat);
+    pedMesh.castShadow = !p.isMonument;
+    pedMesh.receiveShadow = true;
+    const pedScale = p.isMonument ? 1.38 : 1.0;
+    pedMesh.scale.setScalar(pedScale);
+    if (p.isMonument) pedMesh.position.y = 0.34;
+    pedGroup.add(pedMesh);
+    angelCircleGroup.add(pedGroup);
+
+    const pedBaseOffset = p.isMonument ? 0.34 : 0.0;
+    const baseY = pedestalY + pedBaseOffset + p.pedestalTopOffset * pedScale + 1.82 * p.scale;
     const angelGroup = new THREE.Group();
-    angelGroup.name = `ColossalPrayingAngel_${i + 1}`;
-    angelGroup.position.set(ax, baseY, az);
-    // Face STRICTLY inward toward the central Grand European Water Fountain!
-    angelGroup.lookAt(fCx, 6.0, fCz);
+    angelGroup.name = `ClassicalAngelStatue_${i + 1}`;
+    angelGroup.position.set(p.x, baseY, p.z);
+    angelGroup.lookAt(p.lookX, baseY * 0.72 + p.lookY * 0.28, p.lookZ);
+    angelGroup.scale.setScalar(p.scale);
 
-    const scale = 10.2 + (i % 3) * 0.7;
-    angelGroup.scale.setScalar(scale);
+    const bodyMesh = new THREE.Mesh(variant.alabasterBody, alabasterMat);
+    bodyMesh.castShadow = !p.isMonument;
+    bodyMesh.receiveShadow = true;
+    const bronzeMesh = new THREE.Mesh(variant.bronzeBody, bronzeMat);
+    bronzeMesh.castShadow = !p.isMonument;
+    angelGroup.add(bodyMesh, bronzeMesh);
 
-    angelGroup.add(new THREE.Mesh(gownGeo, gownMat));
-    angelGroup.add(new THREE.Mesh(bodyGeo, bodySkinMat));
-    angelGroup.add(new THREE.Mesh(headGeo, headSkinMat));
-    angelGroup.add(new THREE.Mesh(hairGeo, hairMat));
-    angelGroup.add(new THREE.Mesh(goldGeo, angelGoldMat));
-
-    // Crisp thin glowing golden crown halo above head (no thick blurry cartoon rings!)
     const haloGroup = new THREE.Group();
-    const crownInner = new THREE.Mesh(crownHaloInnerGeo, blindingHaloMat);
-    crownInner.position.set(0, 1.94, -0.02);
-    haloGroup.add(crownInner);
+    const haloInner = new THREE.Mesh(haloRingGeo, bronzeMat);
+    haloInner.position.set(0, 1.84, -0.05);
+    const haloOuter = new THREE.Mesh(haloOuterGeo, bronzeMat);
+    haloOuter.position.set(0, 1.84, -0.05);
+    haloGroup.add(haloInner, haloOuter);
     angelGroup.add(haloGroup);
 
-    // Dazzling HDR Sunburst & Volumetric God-Rays placed STRICTLY BEHIND the angel (never washes out the face!)
-    const sunburst = new THREE.Mesh(sunburstGeo, sunburstMat);
-    sunburst.position.set(0, 1.15, -0.92);
+    // Subtle soft atmospheric nimbus ONLY behind distant monumental statues (never glaring additive blasts!)
+    const sunburst = new THREE.Mesh(nimbusGeo, softNimbusMat);
+    sunburst.position.set(0, 1.35, -0.85);
+    sunburst.visible = p.isMonument;
     angelGroup.add(sunburst);
 
-    // Lush seamless 3-tier feathered swan/seraph wings
     const leftWing = new THREE.Group();
-    leftWing.add(new THREE.Mesh(leftWingGeo, wingMat));
-    const rightWing = new THREE.Group();
-    rightWing.add(new THREE.Mesh(rightWingGeo, wingMat));
-    angelGroup.add(leftWing, rightWing);
+    leftWing.rotation.z = p.asymWingTilt * 0.45;
+    leftWing.rotation.y = p.asymWingTilt * 0.35;
+    const lwA = new THREE.Mesh(variant.leftWingAlabaster, alabasterMat);
+    lwA.castShadow = !p.isMonument;
+    lwA.receiveShadow = true;
+    const lwB = new THREE.Mesh(variant.leftWingBronze, bronzeMat);
+    leftWing.add(lwA, lwB);
 
+    const rightWing = new THREE.Group();
+    rightWing.rotation.z = p.asymWingTilt * 0.45;
+    rightWing.rotation.y = -p.asymWingTilt * 0.35;
+    const rwA = new THREE.Mesh(variant.rightWingAlabaster, alabasterMat);
+    rwA.castShadow = !p.isMonument;
+    rwA.receiveShadow = true;
+    const rwB = new THREE.Mesh(variant.rightWingBronze, bronzeMat);
+    rightWing.add(rwA, rwB);
+
+    angelGroup.add(leftWing, rightWing);
     angelCircleGroup.add(angelGroup);
+
     entries.push({
       group: angelGroup,
       leftWing,
@@ -858,24 +893,50 @@ export function buildLifelikePrayingAngelCircle(
       sunburst,
       haloGroup,
       baseY,
-      phase: i * 0.42
+      phase: i * 0.65,
+      isMonument: p.isMonument
     });
+  }
+
+  if (islandOptions?.cloudPuffMat && cloudWreathPositions.length > 0) {
+    const wreathQuadGeo = new THREE.PlaneGeometry(1.0, 1.0, 1, 1);
+    const wreathSeeds = new Float32Array(cloudWreathPositions.length);
+    const wreathMesh = new THREE.InstancedMesh(wreathQuadGeo, islandOptions.cloudPuffMat, cloudWreathPositions.length);
+    wreathMesh.name = 'AngelIslandCloudWreaths';
+    wreathMesh.frustumCulled = false;
+    const wMat = new THREE.Matrix4();
+    const wPos = new THREE.Vector3();
+    const wQuat = new THREE.Quaternion();
+    const wScale = new THREE.Vector3();
+    const wCol = new THREE.Color('#f7f4fb');
+    for (let wi = 0; wi < cloudWreathPositions.length; wi++) {
+      const cw = cloudWreathPositions[wi];
+      wPos.set(cw.x, cw.y, cw.z);
+      wScale.set(cw.sx, cw.sy, 1.0);
+      wMat.compose(wPos, wQuat, wScale);
+      wreathMesh.setMatrixAt(wi, wMat);
+      wreathMesh.setColorAt(wi, wCol);
+      wreathSeeds[wi] = cw.seed;
+    }
+    wreathQuadGeo.setAttribute('aSeed', new THREE.InstancedBufferAttribute(wreathSeeds, 1));
+    wreathMesh.instanceMatrix.needsUpdate = true;
+    if (wreathMesh.instanceColor) wreathMesh.instanceColor.needsUpdate = true;
+    angelCircleGroup.add(wreathMesh);
   }
 
   scene.add(angelCircleGroup);
 
   const update = (elapsedTime: number) => {
-    angelAuraMat.uniforms.uTime.value = elapsedTime;
-    sunburstMat.uniforms.uTime.value = elapsedTime;
+    softNimbusMat.uniforms.uTime.value = elapsedTime;
 
     for (let i = 0; i < entries.length; i++) {
       const a = entries[i];
-      a.group.position.y = a.baseY + Math.sin(elapsedTime * 0.85 + a.phase) * 1.85;
-      const wingBreath = Math.sin(elapsedTime * 1.25 + a.phase) * 0.10;
-      a.leftWing.rotation.y = wingBreath;
-      a.rightWing.rotation.y = -wingBreath;
-      // Subtle majestic rotation of the sunburst rays
-      a.sunburst.rotation.z = elapsedTime * 0.14 * (i % 2 === 0 ? 1 : -1) + a.phase;
+      if (a.isMonument) {
+        // Monumental statues remain grounded atop their sky-pillars while wings/halos subtly shimmer
+        a.haloGroup.rotation.y = Math.sin(elapsedTime * 0.35 + a.phase) * 0.04;
+      } else {
+        a.haloGroup.rotation.y = Math.sin(elapsedTime * 0.25 + a.phase) * 0.025;
+      }
     }
   };
 

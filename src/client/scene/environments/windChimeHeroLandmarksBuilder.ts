@@ -44,7 +44,10 @@ interface HeroMaterials {
   hempRope: THREE.MeshStandardMaterial;
   shidePaper: THREE.MeshStandardMaterial;
   cushionRed: THREE.MeshStandardMaterial;
+  wagasaRed: THREE.MeshStandardMaterial;
   wagasaGold: THREE.MeshStandardMaterial;
+  wisteriaBlossom: THREE.MeshStandardMaterial;
+  contactShadow: THREE.MeshBasicMaterial;
   tatami: THREE.MeshStandardMaterial;
   cord: THREE.MeshStandardMaterial;
   reedGreen: THREE.MeshStandardMaterial;
@@ -202,30 +205,57 @@ function createMossyEarthTexture(size = 256): THREE.DataTexture {
   return tex;
 }
 
+function applyBacklitSubsurface(mat: THREE.MeshStandardMaterial, sssHex = '#ffc4d8', strength = 0.42): void {
+  mat.customProgramCacheKey = () => `sakura-sss-${sssHex}-${strength}`;
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uSssColor = { value: new THREE.Color(sssHex) };
+    shader.uniforms.uSssSunDir = { value: new THREE.Vector3(-0.42, 0.25, -0.87).normalize() };
+    shader.uniforms.uSssStrength = { value: strength };
+    shader.fragmentShader =
+      `uniform vec3 uSssColor;\nuniform vec3 uSssSunDir;\nuniform float uSssStrength;\n` +
+      shader.fragmentShader.replace(
+        '#include <dithering_fragment>',
+        `
+        vec3 sssView = normalize(vViewPosition);
+        vec3 sssSun = normalize((viewMatrix * vec4(uSssSunDir, 0.0)).xyz);
+        float sssBack = pow(clamp(dot(sssView, -sssSun), 0.0, 1.0), 2.4);
+        float sssWrap = clamp(dot(normal, sssSun) * 0.5 + 0.5, 0.0, 1.0);
+        gl_FragColor.rgb += diffuseColor.rgb * uSssColor * (sssBack * 0.72 + sssWrap * 0.28) * uSssStrength;
+        #include <dithering_fragment>
+        `,
+      );
+  };
+}
+
 function createHeroMaterials(ctx: WindChimeBuilderContext): HeroMaterials {
-  const { texPack, stonePbr, roofPbr, barkPbr, timberPbr } = ctx;
+  const { texPack, stonePbr, roofPbr, timberPbr } = ctx;
   const texDim = ctx.headless ? 64 : 256;
   const steleTex = createInscribedSteleTexture(texDim);
   const naturalBoulderTex = createNaturalMossyGraniteTexture(texDim);
   const mossyEarthTex = createMossyEarthTexture(texDim);
 
+  const sakuraBlossom = new THREE.MeshStandardMaterial({
+    color: '#ffffff',
+    map: texPack.sakuraBlossomSpray,
+    alphaTest: 0.34,
+    side: THREE.DoubleSide,
+    emissive: '#3e1a26',
+    emissiveIntensity: 0.14,
+    roughness: 0.62,
+  });
+  applyBacklitSubsurface(sakuraBlossom, '#ffccd9', 0.48);
+
   return {
     sakuraBark: new THREE.MeshStandardMaterial({
-      color: '#52362a',
-      map: barkPbr.map,
-      normalMap: barkPbr.normalMap,
-      roughnessMap: barkPbr.roughnessMap,
-      roughness: 0.9,
-    }),
-    sakuraBlossom: new THREE.MeshStandardMaterial({
       color: '#ffffff',
-      map: texPack.sakuraBlossomSpray,
-      alphaTest: 0.28,
-      side: THREE.DoubleSide,
-      emissive: '#4a202e',
-      emissiveIntensity: 0.16,
-      roughness: 0.66,
+      map: texPack.sakuraBark.map,
+      normalMap: texPack.sakuraBark.normalMap,
+      normalScale: new THREE.Vector2(1.45, 1.45),
+      roughnessMap: texPack.sakuraBark.roughnessMap,
+      roughness: 0.92,
+      vertexColors: true,
     }),
+    sakuraBlossom,
     granite: new THREE.MeshStandardMaterial({
       color: '#ccc6bc',
       map: stonePbr.map,
@@ -252,22 +282,23 @@ function createHeroMaterials(ctx: WindChimeBuilderContext): HeroMaterials {
       roughness: 0.72,
     }),
     cedarWood: new THREE.MeshStandardMaterial({
-      color: '#825232',
-      map: timberPbr.map,
-      normalMap: timberPbr.normalMap,
-      roughnessMap: timberPbr.roughnessMap,
-      roughness: 0.72,
+      color: '#a87c5a',
+      map: texPack.lacquerWood.map,
+      normalMap: texPack.lacquerWood.normalMap,
+      normalScale: new THREE.Vector2(0.85, 0.85),
+      roughnessMap: texPack.lacquerWood.roughnessMap,
+      roughness: 0.44,
     }),
     darkTimber: new THREE.MeshStandardMaterial({
       color: '#3c2316',
-      map: timberPbr.map,
-      normalMap: timberPbr.normalMap,
-      roughness: 0.78,
+      map: texPack.lacquerWood.map,
+      normalMap: texPack.lacquerWood.normalMap,
+      roughness: 0.56,
     }),
     vermilion: new THREE.MeshStandardMaterial({
       color: '#b82c20',
       normalMap: timberPbr.normalMap,
-      roughness: 0.48,
+      roughness: 0.44,
     }),
     darkRoof: new THREE.MeshStandardMaterial({
       color: '#2f3b4a',
@@ -360,13 +391,50 @@ function createHeroMaterials(ctx: WindChimeBuilderContext): HeroMaterials {
       roughness: 0.6,
       side: THREE.DoubleSide,
     }),
-    cushionRed: new THREE.MeshStandardMaterial({ color: '#b82c26', roughness: 0.82 }),
-    wagasaGold: new THREE.MeshStandardMaterial({
-      color: '#e4b242',
-      emissive: '#6e450c',
-      emissiveIntensity: 0.14,
-      roughness: 0.52,
+    cushionRed: new THREE.MeshStandardMaterial({
+      color: '#b82c26',
+      bumpMap: texPack.wagasaRed.bumpMap,
+      bumpScale: 0.018,
+      roughness: 0.80,
+    }),
+    wagasaRed: new THREE.MeshStandardMaterial({
+      color: '#ffffff',
+      map: texPack.wagasaRed.map,
+      bumpMap: texPack.wagasaRed.bumpMap,
+      bumpScale: 0.036,
+      roughnessMap: texPack.wagasaRed.roughnessMap,
+      emissive: '#58120c',
+      emissiveIntensity: 0.16,
+      roughness: 0.48,
       side: THREE.DoubleSide,
+    }),
+    wagasaGold: new THREE.MeshStandardMaterial({
+      color: '#ffffff',
+      map: texPack.wagasaGold.map,
+      bumpMap: texPack.wagasaGold.bumpMap,
+      bumpScale: 0.036,
+      roughnessMap: texPack.wagasaGold.roughnessMap,
+      emissive: '#6e450c',
+      emissiveIntensity: 0.16,
+      roughness: 0.48,
+      side: THREE.DoubleSide,
+    }),
+    wisteriaBlossom: new THREE.MeshStandardMaterial({
+      color: '#e6ccf8',
+      map: texPack.sakuraBlossomSpray,
+      alphaTest: 0.24,
+      emissive: '#4d2b66',
+      emissiveIntensity: 0.20,
+      roughness: 0.60,
+      side: THREE.DoubleSide,
+    }),
+    contactShadow: new THREE.MeshBasicMaterial({
+      map: texPack.contactShadowDisc,
+      transparent: true,
+      depthWrite: false,
+      opacity: 0.72,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
     }),
     tatami: new THREE.MeshStandardMaterial({ color: '#c4ba84', roughness: 0.88 }),
     cord: new THREE.MeshStandardMaterial({ color: '#1b1d22', roughness: 0.68 }),
@@ -711,35 +779,74 @@ function buildMonumentalHeroSakuraIsland(
   const treeZ = -24;
   const islandTopY = ctx.waterLevel + 1.32;
 
-  // 1. Sculpted Central Pond Island (grounded down to waterLevel - 1.8) + Textured Mossy Earth Mound
+  const applyBarkMossVertexColors = (geo: THREE.BufferGeometry, minY: number, maxY: number): void => {
+    const pos = geo.attributes.position;
+    const colors = new Float32Array(pos.count * 3);
+    for (let i = 0; i < pos.count; i++) {
+      const vx = pos.getX(i);
+      const vy = pos.getY(i);
+      const vz = pos.getZ(i);
+      const hT = Math.max(0, Math.min(1, (vy - minY) / Math.max(0.1, maxY - minY)));
+      const mossNoise = 0.5 + 0.5 * Math.sin(vx * 2.4 + vz * 2.1 + vy * 1.3);
+      const mossWeight = (1.0 - hT) * (0.55 + 0.45 * mossNoise);
+      colors[i * 3] = 1.0 * (1.0 - mossWeight) + 0.34 * mossWeight;
+      colors[i * 3 + 1] = 1.0 * (1.0 - mossWeight) + 0.52 * mossWeight;
+      colors[i * 3 + 2] = 1.0 * (1.0 - mossWeight) + 0.28 * mossWeight;
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  };
+
+  // 1. Sculpted Organic-Contour Central Pond Island (dissolves circular disc edge!)
   const islandGroup = new THREE.Group();
   islandGroup.name = 'HeroSakuraCentralIsland';
 
-  // Exact analytical island mound surface height as a function of radial distance from (treeX, treeZ)
-  const getIslandSurfaceY = (r: number): number => {
-    const t = Math.min(1, r / 9.8);
-    return islandTopY + (1.0 - t * t) * 0.42;
+  const getIslandContourR = (ang: number): number =>
+    10.4 + 0.95 * Math.sin(ang * 3.0 + 0.4) + 0.55 * Math.cos(ang * 5.0 - 1.1);
+
+  const getIslandSurfaceY = (r: number, ang = 0): number => {
+    const edgeR = getIslandContourR(ang);
+    const t = Math.min(1, r / edgeR);
+    return islandTopY + (1.0 - t * t) * 0.44 - Math.pow(t, 4.0) * 0.32;
   };
 
-  const islandBase = new THREE.Mesh(
-    new THREE.CylinderGeometry(9.6, 12.6, 3.1, 24),
-    mats.mossyStone,
-  );
-  islandBase.position.set(treeX, islandTopY - 1.62, treeZ);
+  // Submerged & shoreline irregular rocky base
+  const baseGeo = new THREE.CylinderGeometry(10.0, 12.8, 3.2, 36, 3);
+  const bPos = baseGeo.attributes.position;
+  for (let i = 0; i < bPos.count; i++) {
+    const vx = bPos.getX(i);
+    const vy = bPos.getY(i);
+    const vz = bPos.getZ(i);
+    const ang = Math.atan2(vz, vx);
+    const contourScale = getIslandContourR(ang) / 10.4;
+    const rockNoise = 1.0 + 0.08 * Math.sin(ang * 7.0 + vy * 1.4);
+    bPos.setX(i, vx * contourScale * rockNoise);
+    bPos.setZ(i, vz * contourScale * rockNoise);
+  }
+  baseGeo.computeVertexNormals();
+  const islandBase = new THREE.Mesh(baseGeo, mats.mossyStone);
+  islandBase.position.set(treeX, islandTopY - 1.68, treeZ);
   islandBase.receiveShadow = !ctx.headless;
   islandGroup.add(islandBase);
 
-  // Organic vertex-displaced mossy earth island surface (NO smooth plastic sphere!)
-  const moundGeo = new THREE.CylinderGeometry(9.8, 10.6, 0.35, 32, 4);
+  // Organic lobed mossy earth mound tapering gracefully down into boulder ledges
+  const moundGeo = new THREE.CylinderGeometry(10.2, 11.4, 0.55, 42, 6);
   const mPos = moundGeo.attributes.position;
   for (let i = 0; i < mPos.count; i++) {
     const vx = mPos.getX(i);
     const vy = mPos.getY(i);
     const vz = mPos.getZ(i);
-    const r = Math.hypot(vx, vz);
+    const ang = Math.atan2(vz, vx);
+    const contourScale = getIslandContourR(ang) / 10.4;
+    const sx = vx * contourScale;
+    const sz = vz * contourScale;
+    const r = Math.hypot(sx, sz);
+    mPos.setX(i, sx);
+    mPos.setZ(i, sz);
     if (vy > 0) {
-      const bump = Math.sin(vx * 0.9 + vz * 0.7) * 0.06 + Math.cos(vx * 1.6 - vz * 1.3) * 0.04;
-      mPos.setY(i, (getIslandSurfaceY(r) - islandTopY) + bump);
+      const bump = Math.sin(sx * 0.85 + sz * 0.65) * 0.07 + Math.cos(sx * 1.5 - sz * 1.2) * 0.045;
+      mPos.setY(i, getIslandSurfaceY(r, ang) - islandTopY + bump);
+    } else {
+      mPos.setY(i, -0.58);
     }
   }
   moundGeo.computeVertexNormals();
@@ -748,23 +855,26 @@ function buildMonumentalHeroSakuraIsland(
   islandCrown.receiveShadow = !ctx.headless;
   islandGroup.add(islandCrown);
 
-  // Irregular mossy boulders lining the island perimeter & gripping roots
+  // 42 Sculpted mossy boulder ledges dissolving the shoreline & cradling roots
   const islandBoulderParts: THREE.BufferGeometry[] = [];
-  for (let b = 0; b < 28; b++) {
-    const a = (b / 28) * Math.PI * 2 + (rand() - 0.5) * 0.12;
-    const isInner = b % 3 === 0;
-    const r = isInner ? 2.6 + rand() * 1.4 : 8.8 + rand() * 2.0;
+  for (let b = 0; b < 42; b++) {
+    const a = (b / 42) * Math.PI * 2 + (rand() - 0.5) * 0.14;
+    const isInner = b % 4 === 0;
+    const contourR = getIslandContourR(a);
+    const r = isInner ? 2.6 + rand() * 1.6 : contourR - 0.9 + rand() * 1.85;
     const bx = treeX + Math.cos(a) * r;
     const bz = treeZ + Math.sin(a) * r;
+    // Leave south bridge landing clear
+    if (!isInner && bz > treeZ + 6.8 && Math.abs(bx - treeX) < 3.4) continue;
     const rock = createSculptedRockGeometry(
       700 + b * 23,
-      isInner ? 0.85 + rand() * 0.5 : 1.25 + rand() * 0.85,
-      isInner ? 0.55 + rand() * 0.35 : 0.72 + rand() * 0.55,
-      isInner ? 0.8 + rand() * 0.45 : 1.15 + rand() * 0.75,
+      isInner ? 0.85 + rand() * 0.5 : 1.15 + rand() * 1.05,
+      isInner ? 0.55 + rand() * 0.35 : 0.62 + rand() * 0.58,
+      isInner ? 0.8 + rand() * 0.45 : 1.05 + rand() * 0.95,
       2,
     );
     rock.rotateY(rand() * Math.PI * 2);
-    rock.translate(bx, isInner ? islandTopY + 0.25 : ctx.waterLevel + 0.18, bz);
+    rock.translate(bx, isInner ? islandTopY + 0.24 : ctx.waterLevel + 0.34 + (b % 3) * 0.16, bz);
     islandBoulderParts.push(rock);
   }
   const islandBouldersMesh = new THREE.Mesh(
@@ -773,6 +883,37 @@ function buildMonumentalHeroSakuraIsland(
   );
   islandBouldersMesh.receiveShadow = !ctx.headless;
   islandGroup.add(islandBouldersMesh);
+
+  // Overhanging island edge grass & fern tufts spilling softly over the boulder ledges
+  const islandTuftGeo = ctx.createBotanicalCanopyCardClusterGeometry(1.55, 0.72, 0.24);
+  const islandTuftMat = new THREE.MeshStandardMaterial({
+    color: '#4f853c',
+    map: texPack.bambooLeafSpray,
+    alphaTest: 0.28,
+    side: THREE.DoubleSide,
+    roughness: 0.82,
+  });
+  const islandTuftInst = new THREE.InstancedMesh(islandTuftGeo, islandTuftMat, 56);
+  islandTuftInst.name = 'HeroIslandEdgeGrassTufts';
+  const tuftDummy = new THREE.Object3D();
+  let tPlaced = 0;
+  for (let t = 0; t < 72 && tPlaced < 56; t++) {
+    const a = (t / 72) * Math.PI * 2 + (rand() - 0.5) * 0.1;
+    const contourR = getIslandContourR(a);
+    const rad = contourR - 1.3 + rand() * 1.25;
+    const tx = treeX + Math.cos(a) * rad;
+    const tz = treeZ + Math.sin(a) * rad;
+    if (tz > treeZ + 6.5 && Math.abs(tx - treeX) < 3.6) continue;
+    tuftDummy.position.set(tx, getIslandSurfaceY(rad, a) - 0.06, tz);
+    tuftDummy.rotation.set((rand() - 0.5) * 0.25, rand() * Math.PI * 2, (rand() - 0.5) * 0.25);
+    tuftDummy.scale.setScalar(0.75 + rand() * 0.55);
+    tuftDummy.updateMatrix();
+    islandTuftInst.setMatrixAt(tPlaced++, tuftDummy.matrix);
+  }
+  islandTuftInst.count = tPlaced;
+  islandTuftInst.matrixAutoUpdate = false;
+  islandTuftInst.instanceMatrix.needsUpdate = true;
+  islandGroup.add(islandTuftInst);
 
   // Low woven Kyoto bamboo border fence (Takegaki) around root zone (leaving South bridge entry open)
   const fenceParts: THREE.BufferGeometry[] = [];
@@ -909,33 +1050,41 @@ function buildMonumentalHeroSakuraIsland(
     const pCurve = new THREE.CatmullRomCurve3(pPts);
     woodParts.push(createTaperedBarkTubeGeometry(pCurve, 18, 0.58, 0.22, 10, 0.04, 5));
 
-    // Wooden Tsue prop crutches supporting the 4 long low weeping boughs (firmly grounded in stone pads!)
+    // Angled wooden Tsue prop crutches strictly grounded on dry island boulders (never dropping vertical rods into water!)
     if (isLowWeeping) {
-      const propPt = pCurve.getPointAt(0.52);
+      const propPt = pCurve.getPointAt(0.42);
       const distFromTree = Math.hypot(propPt.x - treeX, propPt.z - treeZ);
-      const onIsland = distFromTree < 9.0;
-      const groundAtProp = onIsland ? getIslandSurfaceY(distFromTree) : ctx.waterLevel - 1.6;
-      const spreadX = -Math.sin(az) * 0.52;
-      const spreadZ = Math.cos(az) * 0.52;
+      if (distFromTree < 8.4) {
+        const angProp = Math.atan2(propPt.z - treeZ, propPt.x - treeX);
+        const groundAtProp = getIslandSurfaceY(distFromTree, angProp);
+        const spreadX = -Math.sin(az) * 0.44;
+        const spreadZ = Math.cos(az) * 0.44;
+        const radialOutX = Math.cos(angProp) * 0.65;
+        const radialOutZ = Math.sin(angProp) * 0.65;
 
-      for (const sgn of [-1, 1]) {
-        const fx = propPt.x + spreadX * sgn;
-        const fz = propPt.z + spreadZ * sgn;
-        const legCurve = new THREE.CatmullRomCurve3([
-          new THREE.Vector3(fx, groundAtProp - 0.42, fz),
-          new THREE.Vector3(propPt.x + spreadX * sgn * 0.18, propPt.y + 0.22, propPt.z + spreadZ * sgn * 0.18),
-        ]);
-        tsueParts.push(createTaperedBarkTubeGeometry(legCurve, 4, 0.11, 0.09, 7));
+        for (const sgn of [-1, 1]) {
+          const fx = propPt.x + spreadX * sgn + radialOutX;
+          const fz = propPt.z + spreadZ * sgn + radialOutZ;
+          const legCurve = new THREE.CatmullRomCurve3([
+            new THREE.Vector3(fx, groundAtProp - 0.18, fz),
+            new THREE.Vector3(
+              propPt.x + spreadX * sgn * 0.35 + radialOutX * 0.45,
+              (groundAtProp + propPt.y) * 0.5,
+              propPt.z + spreadZ * sgn * 0.35 + radialOutZ * 0.45,
+            ),
+            new THREE.Vector3(propPt.x + spreadX * sgn * 0.14, propPt.y + 0.12, propPt.z + spreadZ * sgn * 0.14),
+          ]);
+          tsueParts.push(createTaperedBarkTubeGeometry(legCurve, 6, 0.10, 0.08, 7));
 
-        // Dedicated grounded stone foot pad directly beneath each crutch leg
-        const pad = new THREE.CylinderGeometry(0.28, 0.36, onIsland ? 0.38 : 1.8, 7);
-        pad.translate(fx, onIsland ? groundAtProp - 0.04 : ctx.waterLevel - 0.75, fz);
-        tsueStoneParts.push(pad);
+          const pad = new THREE.CylinderGeometry(0.24, 0.32, 0.32, 7);
+          pad.translate(fx, groundAtProp - 0.02, fz);
+          tsueStoneParts.push(pad);
+        }
+        const cradleBar = new THREE.BoxGeometry(0.16, 0.12, 0.92);
+        cradleBar.rotateY(-az);
+        cradleBar.translate(propPt.x, propPt.y - 0.10, propPt.z);
+        tsueParts.push(cradleBar);
       }
-      const cradleBar = new THREE.BoxGeometry(0.18, 0.14, 1.05);
-      cradleBar.rotateY(-az);
-      cradleBar.translate(propPt.x, propPt.y - 0.12, propPt.z);
-      tsueParts.push(cradleBar);
 
       // Add low-hanging Furin chimes along the weeping primary limb
       for (let c = 0; c < 6; c++) {
@@ -954,15 +1103,15 @@ function buildMonumentalHeroSakuraIsland(
       const sStart = pCurve.getPointAt(sBaseT);
       const sAz = az + (s - 1) * 0.52 + (rand() - 0.5) * 0.18;
       const sLen = isLowWeeping ? 5.6 + rand() * 2.4 : 6.4 + rand() * 2.8;
-      const sRise = isLowWeeping ? (s === 2 ? -2.2 : 2.6) : 3.2 + (s === 1 ? 2.8 : 0.8);
+      const sRise = isLowWeeping ? (s === 2 ? -1.4 : 2.8) : 3.2 + (s === 1 ? 2.8 : 0.8);
 
       const sEnd = new THREE.Vector3(
         sStart.x + Math.cos(sAz) * sLen,
-        Math.max(rootY + 3.4, sStart.y + sRise),
+        Math.max(rootY + 4.4, sStart.y + sRise),
         sStart.z + Math.sin(sAz) * sLen,
       );
       const sMid = sStart.clone().lerp(sEnd, 0.52);
-      sMid.y += isLowWeeping ? 0.95 : 1.35;
+      sMid.y += isLowWeeping ? 1.15 : 1.35;
 
       const sCurve = new THREE.CatmullRomCurve3([sStart, sMid, sEnd]);
       woodParts.push(createTaperedBarkTubeGeometry(sCurve, 10, 0.22, 0.09, 7));
@@ -981,7 +1130,7 @@ function buildMonumentalHeroSakuraIsland(
         const tLen = 3.2 + rand() * 1.9;
         const tEnd = new THREE.Vector3(
           tStart.x + Math.cos(tAz) * tLen,
-          Math.max(rootY + 3.1, tStart.y + (isLowWeeping && t === 0 ? -0.9 : 1.4 + rand() * 1.5)),
+          Math.max(rootY + 4.1, tStart.y + (isLowWeeping && t === 0 ? -0.4 : 1.4 + rand() * 1.5)),
           tStart.z + Math.sin(tAz) * tLen,
         );
         const tCurve = new THREE.CatmullRomCurve3([
@@ -1003,14 +1152,26 @@ function buildMonumentalHeroSakuraIsland(
           const twCurve = new THREE.CatmullRomCurve3([twStart, twEnd]);
           woodParts.push(createTaperedBarkTubeGeometry(twCurve, 4, 0.035, 0.015, 5));
 
+          const pushCanopyAnchor = (pPos: THREE.Vector3, scale: number, tone: number) => {
+            // Trim/raise lower frontal canopy cards along the South spawn-to-island sightline
+            if (pPos.z > treeZ + 0.5 && Math.abs(pPos.x - treeX) < 10.8 && pPos.y < rootY + 9.2) {
+              const lifted = pPos.clone();
+              lifted.y = rootY + 9.4 + rand() * 2.2;
+              lifted.x += (pPos.x >= treeX ? 1 : -1) * (2.6 + rand() * 1.8);
+              blossomAnchors.push({ pos: lifted, scale: scale * 0.92, tone });
+              return;
+            }
+            blossomAnchors.push({ pos: pPos, scale, tone });
+          };
+
           // 3-tone blossom clusters: deep rose heart near branch interior, classic sakura pink mid, snow-white outer tips
-          blossomAnchors.push({ pos: twStart.clone(), scale: 1.65 + rand() * 0.55, tone: 2 });
-          blossomAnchors.push({ pos: twEnd.clone(), scale: 1.95 + rand() * 0.75, tone: tw % 2 });
-          blossomAnchors.push({
-            pos: twEnd.clone().add(new THREE.Vector3((rand() - 0.5) * 1.6, 0.65 + rand() * 0.7, (rand() - 0.5) * 1.6)),
-            scale: 1.75 + rand() * 0.65,
-            tone: 0,
-          });
+          pushCanopyAnchor(twStart.clone(), 1.60 + rand() * 0.50, 2);
+          pushCanopyAnchor(twEnd.clone(), 1.85 + rand() * 0.70, tw % 2);
+          pushCanopyAnchor(
+            twEnd.clone().add(new THREE.Vector3((rand() - 0.5) * 1.6, 0.65 + rand() * 0.7, (rand() - 0.5) * 1.6)),
+            1.70 + rand() * 0.60,
+            0,
+          );
 
           if (branchChimeAnchors.length < 156 && tw === 1) {
             branchChimeAnchors.push({ pos: twStart.clone(), dropLen: 0.38 + rand() * 0.22 });
@@ -1044,7 +1205,9 @@ function buildMonumentalHeroSakuraIsland(
     }
   }
 
-  const barkMesh = new THREE.Mesh(ctx.mergeNormalizedParts(woodParts, true), mats.sakuraBark);
+  const barkGeo = ctx.mergeNormalizedParts(woodParts, true);
+  applyBarkMossVertexColors(barkGeo, rootY - 0.25, rootY + 2.75);
+  const barkMesh = new THREE.Mesh(barkGeo, mats.sakuraBark);
   barkMesh.castShadow = !ctx.headless;
   barkMesh.receiveShadow = !ctx.headless;
   treeGroup.add(barkMesh);
@@ -1056,6 +1219,68 @@ function buildMonumentalHeroSakuraIsland(
   }
   if (tsueStoneParts.length) {
     treeGroup.add(new THREE.Mesh(ctx.mergeNormalizedParts(tsueStoneParts, true), mats.granite));
+  }
+
+  // Organic curved/tapered Wisteria (Fuji) blossom raceme clusters draping from outer lateral boughs
+  const wisteriaVines: THREE.BufferGeometry[] = [];
+  const wisteriaClusterProtoParts: THREE.BufferGeometry[] = [];
+  for (let f = 0; f < 5; f++) {
+    const fy = -0.25 - f * 0.24;
+    const fRad = 0.28 * (1.0 - f * 0.17);
+    const tier = new THREE.ConeGeometry(fRad, 0.42, 7);
+    tier.rotateX(Math.PI);
+    tier.translate(Math.sin(f * 1.7) * 0.03, fy, Math.cos(f * 1.3) * 0.03);
+    wisteriaClusterProtoParts.push(tier);
+  }
+  const wisteriaRacemeGeo = ctx.mergeNormalizedParts(wisteriaClusterProtoParts, true);
+  const wisteriaMats: THREE.Matrix4[] = [];
+  const wisteriaColors: THREE.Color[] = [];
+  const wisteriaPalette = [
+    new THREE.Color('#d8b8f4'),
+    new THREE.Color('#f0c8ea'),
+    new THREE.Color('#c49ef0'),
+  ];
+  const wDummy = new THREE.Object3D();
+  for (let w = 0; w < 18; w++) {
+    const ang = (w / 18) * Math.PI * 2 + 0.25;
+    // Keep south center bridge sightline (x near 0, z > treeZ + 2) open
+    if (Math.sin(ang) > 0.35 && Math.abs(Math.cos(ang)) < 0.55) continue;
+    const rad = 8.2 + (w % 3) * 2.1;
+    const wx = treeX + Math.cos(ang) * rad;
+    const wz = treeZ + Math.sin(ang) * rad;
+    const wy = rootY + 6.4 + (w % 4) * 1.1;
+    const vineCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(wx - Math.cos(ang) * 0.8, wy + 0.85, wz - Math.sin(ang) * 0.8),
+      new THREE.Vector3(wx, wy + 0.15, wz),
+      new THREE.Vector3(wx + Math.cos(ang) * 0.25, wy - 0.95, wz + Math.sin(ang) * 0.25),
+    ]);
+    wisteriaVines.push(createTaperedBarkTubeGeometry(vineCurve, 6, 0.045, 0.014, 5));
+
+    for (let r = 0; r < 2; r++) {
+      wDummy.position.set(wx + (r - 0.5) * 0.42, wy - 0.2 - r * 0.25, wz + (r - 0.5) * 0.35);
+      wDummy.rotation.set((rand() - 0.5) * 0.14, rand() * Math.PI * 2, (rand() - 0.5) * 0.14);
+      wDummy.scale.set(0.85 + rand() * 0.35, 1.05 + rand() * 0.45, 0.85 + rand() * 0.35);
+      wDummy.updateMatrix();
+      wisteriaMats.push(wDummy.matrix.clone());
+      wisteriaColors.push(wisteriaPalette[(w + r) % wisteriaPalette.length]);
+    }
+  }
+  if (wisteriaVines.length > 0) {
+    const vineGeo = ctx.mergeNormalizedParts(wisteriaVines, true);
+    applyBarkMossVertexColors(vineGeo, 999, 1000);
+    treeGroup.add(new THREE.Mesh(vineGeo, mats.sakuraBark));
+  }
+  if (wisteriaMats.length > 0) {
+    const wisteriaInst = new THREE.InstancedMesh(wisteriaRacemeGeo, mats.wisteriaBlossom, wisteriaMats.length);
+    wisteriaInst.name = 'HeroSakuraWisteriaClusters';
+    for (let i = 0; i < wisteriaMats.length; i++) {
+      wisteriaInst.setMatrixAt(i, wisteriaMats[i]);
+      wisteriaInst.setColorAt(i, wisteriaColors[i]);
+    }
+    wisteriaInst.matrixAutoUpdate = false;
+    wisteriaInst.instanceMatrix.needsUpdate = true;
+    if (wisteriaInst.instanceColor) wisteriaInst.instanceColor.needsUpdate = true;
+    treeGroup.add(wisteriaInst);
   }
 
   // 3. Layered 3-Tone Sakura Blossom Canopy (InstancedMesh — ZERO solid spheres!)
@@ -1153,17 +1378,16 @@ function buildMonumentalHeroSakuraIsland(
   ctx.registerChimeSway(branchFurinBellInst, chimeBellMatrices, 0.09, 0.4, treeX, treeZ, 360);
   ctx.registerChimeSway(branchFurinRibbonInst, chimeBellMatrices, 0.22, 0.4, treeX, treeZ, 360);
 
-  // 6 Signature Hero Showcase Cast-Iron & Ceramic Furin Bells hanging at eye level on the South entrance weeping bough
+  // 6 Signature Hero Showcase Cast-Iron & Ceramic Furin Bells on right-front weeping bough (keeps shimenawa view clear!)
   const showcaseBoughCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(treeX - 0.8, rootY + 5.8, treeZ + 2.2),
-    new THREE.Vector3(treeX - 2.6, rootY + 4.4, treeZ + 6.2),
-    new THREE.Vector3(treeX - 0.6, rootY + 3.9, treeZ + 9.4),
-    new THREE.Vector3(treeX + 2.4, rootY + 4.3, treeZ + 9.8),
+    new THREE.Vector3(treeX + 0.6, rootY + 5.9, treeZ + 1.8),
+    new THREE.Vector3(treeX + 2.8, rootY + 5.1, treeZ + 5.2),
+    new THREE.Vector3(treeX + 4.9, rootY + 4.7, treeZ + 7.6),
+    new THREE.Vector3(treeX + 7.1, rootY + 4.9, treeZ + 8.4),
   ]);
-  const showcaseBark = new THREE.Mesh(
-    createTaperedBarkTubeGeometry(showcaseBoughCurve, 18, 0.24, 0.045, 9),
-    mats.sakuraBark,
-  );
+  const showcaseBarkGeo = createTaperedBarkTubeGeometry(showcaseBoughCurve, 18, 0.22, 0.045, 9);
+  applyBarkMossVertexColors(showcaseBarkGeo, 999, 1000);
+  const showcaseBark = new THREE.Mesh(showcaseBarkGeo, mats.sakuraBark);
   showcaseBark.castShadow = !ctx.headless;
   treeGroup.add(showcaseBark);
 
@@ -1230,9 +1454,9 @@ function buildMonumentalHeroSakuraIsland(
 
   group.add(treeGroup);
 
-  // 5. Radial Fallen-Petal Carpet underneath the 39m Crown (dense at roots, drifting across pond water!)
+  // 5. Radial Fallen-Petal Carpet underneath the 39m Crown (delicate scale, dense at roots, drifting across pond)
   const petalCount = 650;
-  const petalGeo = new THREE.PlaneGeometry(0.14, 0.10);
+  const petalGeo = new THREE.PlaneGeometry(0.095, 0.068);
   petalGeo.rotateX(-Math.PI / 2);
   const petalInst = new THREE.InstancedMesh(
     petalGeo,
@@ -1248,14 +1472,13 @@ function buildMonumentalHeroSakuraIsland(
   petalInst.name = 'HeroSakuraFallenPetals';
   for (let i = 0; i < petalCount; i++) {
     const a = rand() * Math.PI * 2;
-    // Dense near trunk (r=1.5..9m) ON TOP of mossy island mound, sparser floating out on water (r=10..21m)
     const rad = i < 450 ? 1.5 + Math.pow(rand(), 1.35) * 7.8 : 10.2 + rand() * 11.5;
     const px = treeX + Math.cos(a) * rad;
     const pz = treeZ + Math.sin(a) * rad;
-    const py = rad < 9.5 ? getIslandSurfaceY(rad) + 0.08 : ctx.waterLevel + 0.04;
+    const py = rad < 9.5 ? getIslandSurfaceY(rad, a) + 0.08 : ctx.waterLevel + 0.04;
     dummy.position.set(px, py, pz);
     dummy.rotation.set(0, rand() * Math.PI * 2, 0);
-    dummy.scale.setScalar(0.95 + rand() * 0.9);
+    dummy.scale.setScalar(0.72 + rand() * 0.65);
     dummy.updateMatrix();
     petalInst.setMatrixAt(i, dummy.matrix);
   }
@@ -1281,7 +1504,7 @@ function buildMonumentalHeroSakuraIsland(
     const a = (u / 6) * Math.PI * 2 + 0.4;
     const ux = treeX + Math.cos(a) * 5.2;
     const uz = treeZ + Math.sin(a) * 5.2;
-    const uy = getIslandSurfaceY(5.2);
+    const uy = getIslandSurfaceY(5.2, a);
     const housing = new THREE.CylinderGeometry(0.20, 0.26, 0.32, 8);
     housing.translate(ux, uy + 0.14, uz);
     lampHousingParts.push(housing);
@@ -1301,11 +1524,35 @@ function buildMonumentalHeroSakuraIsland(
   uplightGroup.visible = false;
   group.add(uplightGroup);
 
-  // 7. Carved Japanese Granite Pillars, Inscribed Steles, 5-Part Stone Tōrō Lanterns & Tsukubai around Pond/Plaza
+  // 7. Carved Japanese Granite Pillars, Inscribed Steles, 5-Part Stone Tōrō Lanterns, Bridge Approach & Contact AO
   const graniteParts: THREE.BufferGeometry[] = [];
   const goldParts: THREE.BufferGeometry[] = [];
   const mossParts: THREE.BufferGeometry[] = [];
   const toroGlows: Array<{ x: number; y: number; z: number; sx: number; sy: number; sz: number }> = [];
+  const aoDiscGeo = new THREE.PlaneGeometry(1, 1);
+  aoDiscGeo.rotateX(-Math.PI / 2);
+  const aoMatrices: THREE.Matrix4[] = [];
+  const pushAo = (ax: number, ay: number, az: number, radius: number) => {
+    dummy.position.set(ax, ay + 0.018, az);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(radius * 2, 1, radius * 2);
+    dummy.updateMatrix();
+    aoMatrices.push(dummy.matrix.clone());
+  };
+
+  // Stone-paved stepped bridge approach apron & flanking granite curbs on the near bank (z = 16.5..27)
+  for (let st = 0; st < 4; st++) {
+    const az = 16.8 + st * 2.1;
+    const ay = ctx.getHeight(0, az);
+    const slab = new THREE.BoxGeometry(5.6 + st * 0.35, 0.14, 1.75);
+    slab.translate(0, ay + 0.04, az);
+    graniteParts.push(slab);
+  }
+  for (const sx of [-3.3, 3.3]) {
+    const curb = new THREE.BoxGeometry(0.42, 0.24, 11.5);
+    curb.translate(sx, ctx.getHeight(sx, 22.0) + 0.10, 22.0);
+    graniteParts.push(curb);
+  }
 
   // Flanking carved granite pillars framing the South Pond Bridge Entrance & Tunnel Exit
   const pillarCoords: Array<[number, number, number]> = [
@@ -1315,13 +1562,17 @@ function buildMonumentalHeroSakuraIsland(
     [5.8, 28.5, 4.4],
   ];
   for (const [px, pz, ph] of pillarCoords) {
-    appendCarvedGranitePillarParts(graniteParts, goldParts, px, ctx.getHeight(px, pz), pz, ph, 0.36);
+    const py = ctx.getHeight(px, pz);
+    appendCarvedGranitePillarParts(graniteParts, goldParts, px, py, pz, ph, 0.36);
+    pushAo(px, py, pz, 1.45);
   }
 
-  // 10 Five-part stone Tōrō lanterns along bridge approach, island shore & pond promenade
+  // 12 Five-part stone Tōrō lanterns along near bridge bank, approach, island shore & pond promenade
   const toroCoords: Array<[number, number, number, number?]> = [
-    [-4.2, 18.2, 0.98],
-    [4.2, 18.2, 0.98],
+    [-3.8, 16.8, 1.02],
+    [3.8, 16.8, 1.02],
+    [-4.2, 20.2, 0.96],
+    [4.2, 20.2, 0.96],
     [-4.6, 30.0, 0.95],
     [4.6, 30.0, 0.95],
     [-16.5, 13.5, 0.95],
@@ -1334,6 +1585,7 @@ function buildMonumentalHeroSakuraIsland(
   for (const [lx, lz, ls, yOverride] of toroCoords) {
     const ly = yOverride ?? ctx.getHeight(lx, lz);
     appendToroLanternParts(graniteParts, mossParts, toroGlows, lx, ly, lz, ls);
+    pushAo(lx, ly, lz, 1.15 * ls);
   }
 
   group.add(new THREE.Mesh(ctx.mergeNormalizedParts(graniteParts, true), mats.granite));
@@ -1349,9 +1601,24 @@ function buildMonumentalHeroSakuraIsland(
   }
   group.add(toroGlowGroup);
 
-  // Two Inscribed Memorial Steles
-  group.add(buildInscribedStele(ctx, mats, 9.2, ctx.getHeight(9.2, 22.5), 22.5, -0.45));
-  group.add(buildInscribedStele(ctx, mats, -9.2, ctx.getHeight(-9.2, 22.5), 22.5, 0.45));
+  // Two Inscribed Memorial Steles + contact AO
+  for (const [sx, sz, sRot] of [
+    [9.2, 22.5, -0.45],
+    [-9.2, 22.5, 0.45],
+  ] as Array<[number, number, number]>) {
+    const sy = ctx.getHeight(sx, sz);
+    group.add(buildInscribedStele(ctx, mats, sx, sy, sz, sRot));
+    pushAo(sx, sy, sz, 1.45);
+  }
+
+  if (aoMatrices.length > 0) {
+    const aoInst = new THREE.InstancedMesh(aoDiscGeo, mats.contactShadow, aoMatrices.length);
+    aoInst.name = 'HeroForecourtContactAO';
+    for (let i = 0; i < aoMatrices.length; i++) aoInst.setMatrixAt(i, aoMatrices[i]);
+    aoInst.matrixAutoUpdate = false;
+    aoInst.instanceMatrix.needsUpdate = true;
+    group.add(aoInst);
+  }
 
   // Two Tsukubai Water Basins + Shishi-odoshi (one on pond shore, one on Hero Sakura island)
   group.add(buildTsukubaiWithShishiOdoshi(ctx, mats, -8.5, ctx.getHeight(-8.5, 16.5), 16.5, 0.5, shishiPivots));
@@ -1697,6 +1964,7 @@ function buildCentralPondLifeAndWaterfall(
   ctx: WindChimeBuilderContext,
   mats: HeroMaterials,
   koiSwimPivots: KoiSwimPivot[],
+  shishiPivots: THREE.Object3D[],
 ): THREE.Group {
   const group = new THREE.Group();
   group.name = 'CentralPondLifeAndNaturalism';
@@ -1849,30 +2117,61 @@ function buildCentralPondLifeAndWaterfall(
   coreInst.instanceMatrix.needsUpdate = true;
   group.add(padInst, stemInst, bloomInst, coreInst);
 
-  // 3. Natural Mossy Shoreline Boulders & Reeds/Irises breaking up the pond edge
+  // 3. Asymmetric Shoreline Boulder Promontories, Reed/Iris Coves & Outer Shore Landscaping
   const shoreGroup = new THREE.Group();
   shoreGroup.name = 'CentralPondShorelineNaturalism';
   const shoreRocks: THREE.BufferGeometry[] = [];
-  for (let b = 0; b < 64; b++) {
-    const a = (b / 64) * Math.PI * 2 + (rand() - 0.5) * 0.08;
-    const r = 36.2 + Math.sin(a * 5.0) * 2.4 + (rand() - 0.5) * 2.2;
+
+  // 8 asymmetric boulder outcrops around pond rim (varying heights & clusters, leaving open mossy/reed coves!)
+  const promontoryAngles = [0.58, 1.08, 2.02, 2.58, 3.38, 4.02, 4.92, 5.72];
+  for (let p = 0; p < promontoryAngles.length; p++) {
+    const baseA = promontoryAngles[p];
+    const clusterCount = 4 + (p % 3) * 2;
+    for (let k = 0; k < clusterCount; k++) {
+      const a = baseA + (rand() - 0.5) * 0.24;
+      const r = 34.4 + rand() * 4.4;
+      const bx = pondX + Math.cos(a) * r;
+      const bz = pondZ + Math.sin(a) * r;
+      if (Math.abs(bx) < 6.0 && bz > 4) continue;
+      if (bx > 36 && bz > -14 && bz < 4) continue; // Leave room for right-shore viewing deck
+      const isHero = k === 0;
+      const rock = createSculptedRockGeometry(
+        910 + p * 71 + k * 19,
+        isHero ? 1.85 + rand() * 0.95 : 0.75 + rand() * 0.85,
+        isHero ? 0.95 + rand() * 0.65 : 0.42 + rand() * 0.48,
+        isHero ? 1.65 + rand() * 0.85 : 0.70 + rand() * 0.80,
+        2,
+      );
+      rock.rotateY(rand() * Math.PI * 2);
+      rock.translate(bx, ctx.waterLevel + (isHero ? 0.34 : 0.16), bz);
+      shoreRocks.push(rock);
+    }
+  }
+
+  // Additional scattered outer left & right shore boulder outcrops (r = 41..64m, filling bare shore terrain!)
+  for (let ob = 0; ob < 36; ob++) {
+    const a = (ob / 36) * Math.PI * 2 + (rand() - 0.5) * 0.16;
+    const r = 42.5 + rand() * 21.0;
     const bx = pondX + Math.cos(a) * r;
     const bz = pondZ + Math.sin(a) * r;
-    if (Math.abs(bx) < 5.0 && bz > 6) continue; // Keep south bridge landing clear
+    if (Math.abs(bx) < 12.0) continue; // Keep N/S ceremonial avenues clear
+    if (Math.hypot(bx - 48, bz - 22) < 12.0) continue; // Keep East Pavilion clear
+    const by = ctx.getHeight(bx, bz);
+    if (by < ctx.waterLevel + 0.15) continue;
     const rock = createSculptedRockGeometry(
-      910 + b * 19,
-      1.15 + rand() * 1.15,
-      0.62 + rand() * 0.55,
-      1.05 + rand() * 1.05,
+      1950 + ob * 29,
+      1.10 + rand() * 1.35,
+      0.55 + rand() * 0.65,
+      0.95 + rand() * 1.25,
       2,
     );
     rock.rotateY(rand() * Math.PI * 2);
-    rock.translate(bx, ctx.waterLevel + 0.22, bz);
+    rock.translate(bx, by + 0.08, bz);
     shoreRocks.push(rock);
   }
   shoreGroup.add(new THREE.Mesh(ctx.mergeNormalizedParts(shoreRocks, true), mats.mossyStone));
 
-  // Reeds & Purple Japanese Irises nestled among the shoreline boulders
+  // Reeds & Purple Japanese Irises nestled in natural coves between rock promontories
   const reedBladeParts: THREE.BufferGeometry[] = [];
   for (let r = 0; r < 5; r++) {
     const blade = new THREE.ConeGeometry(0.035, 1.35 + (r % 2) * 0.35, 4);
@@ -1882,28 +2181,30 @@ function buildCentralPondLifeAndWaterfall(
     reedBladeParts.push(blade);
   }
   const reedGeo = ctx.mergeNormalizedParts(reedBladeParts, true);
-  const irisGeo = new THREE.ConeGeometry(0.09, 0.18, 5);
+  const irisGeo = new THREE.ConeGeometry(0.095, 0.20, 5);
   irisGeo.translate(0, 1.15, 0);
 
-  const reedCount = 140;
+  const coveAngles = [0.32, 0.84, 1.80, 2.32, 2.94, 3.68, 4.46, 5.34, 6.02];
+  const reedCount = 190;
   const reedInst = new THREE.InstancedMesh(reedGeo, mats.reedGreen, reedCount);
   reedInst.name = 'CentralPondReeds';
-  const irisInst = new THREE.InstancedMesh(irisGeo, mats.irisPurple, 60);
+  const irisInst = new THREE.InstancedMesh(irisGeo, mats.irisPurple, 85);
   irisInst.name = 'CentralPondIrises';
 
   let irisIdx = 0;
   for (let i = 0; i < reedCount; i++) {
-    const a = (i / reedCount) * Math.PI * 2 + (rand() - 0.5) * 0.1;
-    const r = 34.8 + Math.sin(a * 5.0) * 2.2 + rand() * 3.2;
+    const baseA = coveAngles[i % coveAngles.length];
+    const a = baseA + (rand() - 0.5) * 0.28;
+    const r = 33.4 + rand() * 4.5;
     const rx = pondX + Math.cos(a) * r;
     const rz = pondZ + Math.sin(a) * r;
-    if (Math.abs(rx) < 5.0 && rz > 6) continue;
+    if (Math.abs(rx) < 5.5 && rz > 4) continue;
     dummy.position.set(rx, ctx.waterLevel + 0.05, rz);
     dummy.rotation.set(0, rand() * Math.PI * 2, 0);
-    dummy.scale.setScalar(0.8 + rand() * 0.6);
+    dummy.scale.setScalar(0.85 + rand() * 0.65);
     dummy.updateMatrix();
     reedInst.setMatrixAt(i, dummy.matrix);
-    if (irisIdx < 60 && i % 2 === 0) {
+    if (irisIdx < 85 && i % 2 === 0) {
       irisInst.setMatrixAt(irisIdx++, dummy.matrix);
     }
   }
@@ -1912,6 +2213,279 @@ function buildCentralPondLifeAndWaterfall(
   reedInst.instanceMatrix.needsUpdate = true;
   irisInst.instanceMatrix.needsUpdate = true;
   shoreGroup.add(reedInst, irisInst);
+
+  // Outer Left & Right Pond Shore Botanical Fill (azaleas, woodland ferns, accent maples/sakura — eliminates bare olive-green shores!)
+  const shoreLeafGeo = ctx.createBotanicalCanopyCardClusterGeometry(2.1, 1.1, 0.45);
+  const shoreBloomGeo = ctx.createBotanicalCanopyCardClusterGeometry(1.85, 0.98, 0.56);
+  const shoreFernGeo = ctx.createBotanicalCanopyCardClusterGeometry(1.75, 0.78, 0.28);
+  const shoreLeafMat = new THREE.MeshStandardMaterial({
+    color: '#3f7634',
+    map: ctx.botanicalLeafTex,
+    alphaTest: 0.28,
+    side: THREE.DoubleSide,
+    roughness: 0.78,
+  });
+  const shoreAzaleaMat = new THREE.MeshStandardMaterial({
+    color: '#ffffff',
+    map: ctx.texPack.sakuraBlossomSpray,
+    alphaTest: 0.28,
+    side: THREE.DoubleSide,
+    roughness: 0.68,
+  });
+  const shoreFernMat = new THREE.MeshStandardMaterial({
+    color: '#528e42',
+    map: ctx.texPack.bambooLeafSpray,
+    alphaTest: 0.28,
+    side: THREE.DoubleSide,
+    roughness: 0.80,
+  });
+
+  const shoreShrubCount = 150;
+  const shoreFernCount = 210;
+  const shoreShrubLeafInst = new THREE.InstancedMesh(shoreLeafGeo, shoreLeafMat, shoreShrubCount);
+  shoreShrubLeafInst.name = 'OuterPondShoreShrubLeaves';
+  const shoreShrubBloomInst = new THREE.InstancedMesh(shoreBloomGeo, shoreAzaleaMat, shoreShrubCount);
+  shoreShrubBloomInst.name = 'OuterPondShoreAzaleas';
+  const shoreFernInst = new THREE.InstancedMesh(shoreFernGeo, shoreFernMat, shoreFernCount);
+  shoreFernInst.name = 'OuterPondShoreFerns';
+
+  const shoreAzaleaColors = [
+    new THREE.Color('#f48eb8'),
+    new THREE.Color('#ffd6e6'),
+    new THREE.Color('#d85a8e'),
+    new THREE.Color('#c8b4f4'),
+    new THREE.Color('#fff4f8'),
+  ];
+
+  let ssPlaced = 0;
+  for (let i = 0; i < 420 && ssPlaced < shoreShrubCount; i++) {
+    const a = rand() * Math.PI * 2;
+    const rad = 40.5 + rand() * 26.0;
+    const sx = pondX + Math.cos(a) * rad;
+    const sz = pondZ + Math.sin(a) * rad;
+    if (Math.abs(sx) < 13.5) continue;
+    if (Math.abs(sz + 40) < 9.0 && Math.abs(sx) > 55) continue;
+    if (Math.hypot(sx - 48, sz - 22) < 12.5) continue;
+    if (Math.hypot(sx + 46, sz + 14) < 5.5 || Math.hypot(sx - 42, sz + 6) < 6.5) continue;
+    const sy = ctx.getHeight(sx, sz);
+    if (sy < ctx.waterLevel + 0.25) continue;
+    dummy.position.set(sx, sy - 0.06, sz);
+    dummy.rotation.set(0, rand() * Math.PI * 2, 0);
+    dummy.scale.setScalar(0.75 + rand() * 0.65);
+    dummy.updateMatrix();
+    shoreShrubLeafInst.setMatrixAt(ssPlaced, dummy.matrix);
+    shoreShrubBloomInst.setMatrixAt(ssPlaced, dummy.matrix);
+    shoreShrubBloomInst.setColorAt(ssPlaced, shoreAzaleaColors[ssPlaced % shoreAzaleaColors.length]);
+    ssPlaced++;
+  }
+  shoreShrubLeafInst.count = ssPlaced;
+  shoreShrubBloomInst.count = ssPlaced;
+
+  let sfPlaced = 0;
+  for (let i = 0; i < 480 && sfPlaced < shoreFernCount; i++) {
+    const a = rand() * Math.PI * 2;
+    const rad = 37.5 + rand() * 29.0;
+    const fx = pondX + Math.cos(a) * rad;
+    const fz = pondZ + Math.sin(a) * rad;
+    if (Math.abs(fx) < 12.5) continue;
+    if (Math.hypot(fx - 48, fz - 22) < 11.5) continue;
+    const fy = ctx.getHeight(fx, fz);
+    if (fy < ctx.waterLevel + 0.12) continue;
+    dummy.position.set(fx, fy - 0.05, fz);
+    dummy.rotation.set(0, rand() * Math.PI * 2, 0);
+    dummy.scale.setScalar(0.7 + rand() * 0.7);
+    dummy.updateMatrix();
+    shoreFernInst.setMatrixAt(sfPlaced++, dummy.matrix);
+  }
+  shoreFernInst.count = sfPlaced;
+  for (const inst of [shoreShrubLeafInst, shoreShrubBloomInst, shoreFernInst]) {
+    inst.matrixAutoUpdate = false;
+    inst.instanceMatrix.needsUpdate = true;
+  }
+  if (shoreShrubBloomInst.instanceColor) shoreShrubBloomInst.instanceColor.needsUpdate = true;
+  shoreGroup.add(shoreShrubLeafInst, shoreShrubBloomInst, shoreFernInst);
+
+  // Outer Shore Accent Leaning Sakura & Momiji Maple Trees framing left & right banks in 04 & 05
+  const outerTreeWood: THREE.BufferGeometry[] = [];
+  const outerTreeCanopy: Array<{ x: number; y: number; z: number; scale: number; isMaple: boolean }> = [];
+  const accentSpots: Array<[number, number, boolean]> = [
+    [-49, -36, false],
+    [-54, -8, true],
+    [-47, 14, false],
+    [-58, -22, false],
+    [49, -34, false],
+    [56, -16, true],
+    [54, 4, false],
+    [-38, -56, true],
+    [36, -54, false],
+    [-56, 28, true],
+    [60, -32, false],
+    [-32, 34, false],
+  ];
+  for (let i = 0; i < accentSpots.length; i++) {
+    const [tx, tz, isMaple] = accentSpots[i];
+    const ty = ctx.getHeight(tx, tz);
+    if (ty < ctx.waterLevel + 0.2) continue;
+    const leanX = tx > 0 ? -1.4 : 1.4;
+    const tCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(tx, ty - 0.2, tz),
+      new THREE.Vector3(tx + leanX * 0.4, ty + 2.2, tz + 0.2),
+      new THREE.Vector3(tx + leanX, ty + 4.4, tz - 0.15),
+    ]);
+    outerTreeWood.push(createTaperedBarkTubeGeometry(tCurve, 8, 0.26, 0.10, 7));
+    const limb = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(tx + leanX * 0.65, ty + 3.1, tz),
+      new THREE.Vector3(tx + leanX * 1.4, ty + 4.8, tz + (i % 2 === 0 ? 1.2 : -1.2)),
+    ]);
+    outerTreeWood.push(createTaperedBarkTubeGeometry(limb, 5, 0.13, 0.05, 6));
+    outerTreeCanopy.push({ x: tx + leanX, y: ty + 5.1, z: tz, scale: 1.55, isMaple });
+    outerTreeCanopy.push({
+      x: tx + leanX * 1.35,
+      y: ty + 4.9,
+      z: tz + (i % 2 === 0 ? 1.2 : -1.2),
+      scale: 1.25,
+      isMaple,
+    });
+  }
+  if (outerTreeWood.length > 0) {
+    const owGeo = ctx.mergeNormalizedParts(outerTreeWood, true);
+    const owPos = owGeo.attributes.position;
+    const owCol = new Float32Array(owPos.count * 3).fill(1.0);
+    owGeo.setAttribute('color', new THREE.BufferAttribute(owCol, 3));
+    shoreGroup.add(new THREE.Mesh(owGeo, mats.sakuraBark));
+  }
+  const sakuraAccents = outerTreeCanopy.filter((c) => !c.isMaple);
+  if (sakuraAccents.length > 0) {
+    const accGeo = ctx.createBotanicalCanopyCardClusterGeometry(4.2, 2.6, 0);
+    const accInst = new THREE.InstancedMesh(accGeo, mats.sakuraBlossom, sakuraAccents.length);
+    accInst.name = 'OuterPondShoreSakuraCanopies';
+    sakuraAccents.forEach((c, idx) => {
+      dummy.position.set(c.x, c.y, c.z);
+      dummy.rotation.set(0, idx * 1.1, 0);
+      dummy.scale.setScalar(c.scale);
+      dummy.updateMatrix();
+      accInst.setMatrixAt(idx, dummy.matrix);
+      accInst.setColorAt(idx, new THREE.Color(idx % 2 === 0 ? '#ffd8e8' : '#fff2f6'));
+    });
+    accInst.matrixAutoUpdate = false;
+    accInst.instanceMatrix.needsUpdate = true;
+    if (accInst.instanceColor) accInst.instanceColor.needsUpdate = true;
+    shoreGroup.add(accInst);
+  }
+  const mapleAccents = outerTreeCanopy.filter((c) => c.isMaple);
+  if (mapleAccents.length > 0) {
+    const mapGeo = ctx.createBotanicalCanopyCardClusterGeometry(4.4, 2.5, 0);
+    const mapMat = new THREE.MeshStandardMaterial({
+      color: '#ffffff',
+      map: ctx.botanicalLeafTex,
+      alphaTest: 0.28,
+      side: THREE.DoubleSide,
+      roughness: 0.74,
+    });
+    const mapInst = new THREE.InstancedMesh(mapGeo, mapMat, mapleAccents.length);
+    mapInst.name = 'OuterPondShoreMapleCanopies';
+    mapleAccents.forEach((c, idx) => {
+      dummy.position.set(c.x, c.y, c.z);
+      dummy.rotation.set(0, idx * 1.4, 0);
+      dummy.scale.setScalar(c.scale);
+      dummy.updateMatrix();
+      mapInst.setMatrixAt(idx, dummy.matrix);
+      mapInst.setColorAt(idx, new THREE.Color(idx % 2 === 0 ? '#c84226' : '#e07a2c'));
+    });
+    mapInst.matrixAutoUpdate = false;
+    mapInst.instanceMatrix.needsUpdate = true;
+    if (mapInst.instanceColor) mapInst.instanceColor.needsUpdate = true;
+    shoreGroup.add(mapInst);
+  }
+
+  // Left Pond Shore Vignette: Sheltered Tsukubai Stone Basin + Cedar Bench + Stone Tōrō Lantern
+  const leftTsukubaiX = -45.5;
+  const leftTsukubaiZ = -13.5;
+  const leftTsukubaiY = ctx.getHeight(leftTsukubaiX, leftTsukubaiZ);
+  shoreGroup.add(
+    buildTsukubaiWithShishiOdoshi(ctx, mats, leftTsukubaiX, leftTsukubaiY, leftTsukubaiZ, 0.9, shishiPivots),
+  );
+  const leftBenchParts: THREE.BufferGeometry[] = [];
+  const lbx = -46.8;
+  const lbz = -8.5;
+  const lby = ctx.getHeight(lbx, lbz);
+  const lbTop = new THREE.BoxGeometry(2.4, 0.12, 0.78);
+  lbTop.rotateY(1.35);
+  lbTop.translate(lbx, lby + 0.50, lbz);
+  leftBenchParts.push(lbTop);
+  for (const sOff of [-0.75, 0.75]) {
+    const leg = new THREE.BoxGeometry(0.14, 0.48, 0.64);
+    leg.translate(sOff, 0.24, 0);
+    leg.rotateY(1.35);
+    leg.translate(lbx, lby, lbz);
+    leftBenchParts.push(leg);
+  }
+  shoreGroup.add(new THREE.Mesh(ctx.mergeNormalizedParts(leftBenchParts, true), mats.cedarWood));
+
+  // Right Pond Shore Vignette: Waterside Cedar Viewing Deck (Kawa-doko) + Stepping-Stone Curve to Torii Promenade
+  const deckX = 41.2;
+  const deckZ = -6.0;
+  const deckY = ctx.waterLevel + 0.95;
+  const deckWoodParts: THREE.BufferGeometry[] = [];
+  const deckStoneParts: THREE.BufferGeometry[] = [];
+  const deckBambooParts: THREE.BufferGeometry[] = [];
+  const deckGlows: Array<{ x: number; y: number; z: number; sx: number; sy: number; sz: number }> = [];
+  const deckMossParts: THREE.BufferGeometry[] = [];
+
+  for (let p = 0; p < 10; p++) {
+    const plank = new THREE.BoxGeometry(5.8, 0.14, 0.82);
+    plank.translate(deckX, deckY, deckZ - 4.0 + p * 0.92);
+    deckWoodParts.push(plank);
+  }
+  for (const px of [deckX - 2.4, deckX + 2.4]) {
+    for (const pz of [deckZ - 3.8, deckZ + 4.0]) {
+      const pile = new THREE.CylinderGeometry(0.15, 0.19, 2.2, 8);
+      pile.translate(px, deckY - 1.1, pz);
+      deckStoneParts.push(pile);
+    }
+  }
+  // Low rustic bamboo rail along back/sides leaving pond edge & stepping stones open
+  const railSide = new THREE.CylinderGeometry(0.05, 0.05, 8.6, 7);
+  railSide.rotateX(Math.PI / 2);
+  railSide.translate(deckX - 2.7, deckY + 0.78, deckZ + 0.15);
+  deckBambooParts.push(railSide);
+  for (const rz of [deckZ - 4.0, deckZ, deckZ + 4.2]) {
+    const post = new THREE.CylinderGeometry(0.06, 0.07, 0.92, 7);
+    post.translate(deckX - 2.7, deckY + 0.42, rz);
+    deckBambooParts.push(post);
+  }
+  // Curved granite stepping-stone path (Tobi-ishi) from viewing deck toward East Torii promenade
+  for (let s = 0; s < 12; s++) {
+    const t = s / 11;
+    const sx = 45.2 + t * 24.0 + Math.sin(t * Math.PI) * 3.2;
+    const sz = -6.0 - t * 26.0;
+    const sy = ctx.getHeight(sx, sz);
+    const slab = new THREE.CylinderGeometry(0.54 + (s % 2) * 0.12, 0.62 + (s % 2) * 0.12, 0.18, 7);
+    slab.scale(1.15, 1.0, 0.88);
+    slab.rotateY(s * 0.7);
+    slab.translate(sx, sy + 0.03, sz);
+    deckStoneParts.push(slab);
+  }
+  // Outer shore stone Tōrō lanterns flanking left & right pond shore vignettes
+  for (const [lx, lz] of [
+    [-44.5, -17.5],
+    [-43.0, 5.5],
+    [43.8, -13.5],
+    [44.5, 4.5],
+  ] as Array<[number, number]>) {
+    appendToroLanternParts(deckStoneParts, deckMossParts, deckGlows, lx, ctx.getHeight(lx, lz), lz, 0.94);
+  }
+  shoreGroup.add(new THREE.Mesh(ctx.mergeNormalizedParts(deckWoodParts, true), mats.cedarWood));
+  shoreGroup.add(new THREE.Mesh(ctx.mergeNormalizedParts(deckStoneParts, true), mats.granite));
+  shoreGroup.add(new THREE.Mesh(ctx.mergeNormalizedParts(deckBambooParts, true), mats.bambooCulm));
+  if (deckMossParts.length) {
+    shoreGroup.add(new THREE.Mesh(ctx.mergeNormalizedParts(deckMossParts, true), mats.moss));
+  }
+  for (const g of deckGlows) {
+    const glow = new THREE.Mesh(new THREE.BoxGeometry(g.sx, g.sy, g.sz), mats.lanternGlow);
+    glow.position.set(g.x, g.y, g.z);
+    shoreGroup.add(glow);
+  }
   group.add(shoreGroup);
 
   // 4. Cascading Rocky Waterfall with Whitewater Plunge on the NW Pond Bank (-29, -50)
@@ -2047,7 +2621,7 @@ function buildJizoAndWagasaTeaSeating(
   jizoGroup.add(new THREE.Mesh(ctx.mergeNormalizedParts(jizoRedParts, true), mats.cushionRed));
   group.add(jizoGroup);
 
-  // 2. 6 Traditional Crimson & Gold Wagasa Paper Umbrellas + Red-Draped Tea Viewing Benches
+  // 2. 6 Traditional Crimson & Gold Wagasa Paper Umbrellas + Lacquered Red-Draped Tea Viewing Benches + Contact AO
   const wagasaGroup = new THREE.Group();
   wagasaGroup.name = 'TeaSeatingWagasaUmbrellas';
   const wagasaCoords: Array<[number, number, number, boolean]> = [
@@ -2060,38 +2634,72 @@ function buildJizoAndWagasaTeaSeating(
   ];
   const poleParts: THREE.BufferGeometry[] = [];
   const benchWoodParts: THREE.BufferGeometry[] = [];
+  const benchClothParts: THREE.BufferGeometry[] = [];
   const redCanopyParts: THREE.BufferGeometry[] = [];
   const goldCanopyParts: THREE.BufferGeometry[] = [];
+  const darkCapParts: THREE.BufferGeometry[] = [];
+  const aoDiscGeo = new THREE.PlaneGeometry(1, 1);
+  aoDiscGeo.rotateX(-Math.PI / 2);
+  const aoMats: THREE.Matrix4[] = [];
+  const aoDummy = new THREE.Object3D();
 
   for (const [wx, wz, wRot, isRed] of wagasaCoords) {
     const wy = ctx.getHeight(wx, wz);
 
-    // Bamboo shaft & cedar tea bench
+    // Grounded stone umbrella base collar + bamboo shaft + top wooden finial cap
+    const baseCollar = new THREE.CylinderGeometry(0.16, 0.22, 0.14, 10);
+    baseCollar.translate(wx, wy + 0.07, wz);
+    darkCapParts.push(baseCollar);
+
     const shaft = new THREE.CylinderGeometry(0.036, 0.044, 2.75, 8);
     shaft.translate(wx, wy + 1.38, wz);
     poleParts.push(shaft);
 
-    const benchTop = new THREE.BoxGeometry(2.1, 0.10, 0.82);
+    const apexCap = new THREE.CylinderGeometry(0.06, 0.14, 0.10, 12);
+    apexCap.translate(wx, wy + 2.84, wz);
+    darkCapParts.push(apexCap);
+
+    // 12 radial inner bamboo strut ribs under the parasol canopy
+    for (let r = 0; r < 12; r++) {
+      const ra = (r / 12) * Math.PI * 2;
+      const rib = new THREE.CylinderGeometry(0.011, 0.014, 1.54, 4);
+      rib.rotateZ(Math.PI / 2 + 0.28);
+      rib.rotateY(ra);
+      rib.translate(wx + Math.cos(ra) * 0.72, wy + 2.52, wz - Math.sin(ra) * 0.72);
+      poleParts.push(rib);
+    }
+
+    const bx = wx + Math.cos(wRot) * 0.35;
+    const bz = wz - Math.sin(wRot) * 0.35;
+    // Lacquered slatted cedar tea bench + cross-stretchers
+    const benchTop = new THREE.BoxGeometry(2.15, 0.11, 0.84);
     benchTop.rotateY(wRot);
-    benchTop.translate(wx + Math.cos(wRot) * 0.35, wy + 0.48, wz - Math.sin(wRot) * 0.35);
+    benchTop.translate(bx, wy + 0.48, bz);
     benchWoodParts.push(benchTop);
 
-    for (const lx of [-0.75, 0.75]) {
-      const leg = new THREE.BoxGeometry(0.10, 0.46, 0.68);
+    for (const lx of [-0.76, 0.76]) {
+      const leg = new THREE.BoxGeometry(0.12, 0.46, 0.70);
       leg.translate(lx, 0.23, 0);
       leg.rotateY(wRot);
-      leg.translate(wx + Math.cos(wRot) * 0.35, wy, wz - Math.sin(wRot) * 0.35);
+      leg.translate(bx, wy, bz);
       benchWoodParts.push(leg);
     }
 
-    // Crimson mōsen felt drape over tea bench
-    const cloth = new THREE.BoxGeometry(1.96, 0.14, 0.88);
+    // Woven crimson mōsen felt drape over tea bench
+    const cloth = new THREE.BoxGeometry(1.98, 0.15, 0.90);
     cloth.rotateY(wRot);
-    cloth.translate(wx + Math.cos(wRot) * 0.35, wy + 0.51, wz - Math.sin(wRot) * 0.35);
-    redCanopyParts.push(cloth);
+    cloth.translate(bx, wy + 0.51, bz);
+    benchClothParts.push(cloth);
 
-    // Open 18-ribbed conical Wagasa parasol
-    const umbrella = new THREE.ConeGeometry(1.55, 0.48, 18, 1, true);
+    // Soft contact AO shadow beneath umbrella & bench
+    aoDummy.position.set(bx, wy + 0.02, bz);
+    aoDummy.rotation.set(0, wRot, 0);
+    aoDummy.scale.set(3.2, 1, 2.6);
+    aoDummy.updateMatrix();
+    aoMats.push(aoDummy.matrix.clone());
+
+    // Open 24-ribbed conical Wagasa parasol with radial fabric PBR
+    const umbrella = new THREE.ConeGeometry(1.58, 0.50, 24, 1, true);
     umbrella.translate(wx, wy + 2.58, wz);
     if (isRed) {
       redCanopyParts.push(umbrella);
@@ -2100,16 +2708,36 @@ function buildJizoAndWagasaTeaSeating(
     }
   }
 
-  const redMesh = new THREE.Mesh(ctx.mergeNormalizedParts(redCanopyParts, true), mats.cushionRed);
+  for (const [jx, jz] of jizoCoords) {
+    aoDummy.position.set(jx, ctx.getHeight(jx, jz) + 0.02, jz);
+    aoDummy.rotation.set(0, 0, 0);
+    aoDummy.scale.set(1.25, 1, 1.25);
+    aoDummy.updateMatrix();
+    aoMats.push(aoDummy.matrix.clone());
+  }
+
+  const redMesh = new THREE.Mesh(ctx.mergeNormalizedParts(redCanopyParts, true), mats.wagasaRed);
   const goldMesh = new THREE.Mesh(ctx.mergeNormalizedParts(goldCanopyParts, true), mats.wagasaGold);
+  const clothMesh = new THREE.Mesh(ctx.mergeNormalizedParts(benchClothParts, true), mats.cushionRed);
   redMesh.castShadow = !ctx.headless;
   goldMesh.castShadow = !ctx.headless;
+  clothMesh.castShadow = !ctx.headless;
   wagasaGroup.add(
     new THREE.Mesh(ctx.mergeNormalizedParts(poleParts, true), mats.bambooCulm),
     new THREE.Mesh(ctx.mergeNormalizedParts(benchWoodParts, true), mats.cedarWood),
+    new THREE.Mesh(ctx.mergeNormalizedParts(darkCapParts, true), mats.darkTimber),
+    clothMesh,
     redMesh,
     goldMesh,
   );
+  if (aoMats.length > 0) {
+    const aoInst = new THREE.InstancedMesh(aoDiscGeo, mats.contactShadow, aoMats.length);
+    aoInst.name = 'WagasaBenchContactAO';
+    for (let i = 0; i < aoMats.length; i++) aoInst.setMatrixAt(i, aoMats[i]);
+    aoInst.matrixAutoUpdate = false;
+    aoInst.instanceMatrix.needsUpdate = true;
+    wagasaGroup.add(aoInst);
+  }
   group.add(wagasaGroup);
 
   return group;
@@ -2842,7 +3470,7 @@ export function buildWindChimeHeroLandmarks(
   group.add(buildTaikoBashiVermilionBridge(ctx, mats));
   group.add(buildFushimiInariToriiTunnel(ctx, mats));
   group.add(buildPagodaArchitecturalEnrichment(ctx, mats));
-  group.add(buildCentralPondLifeAndWaterfall(ctx, mats, koiSwimPivots));
+  group.add(buildCentralPondLifeAndWaterfall(ctx, mats, koiSwimPivots, shishiPivots));
   group.add(buildJizoAndWagasaTeaSeating(ctx, mats));
   group.add(buildTempleBellTowerShoro(ctx, mats, heroAnimatedPivots));
   group.add(buildKomainuGuardianPillars(ctx, mats));

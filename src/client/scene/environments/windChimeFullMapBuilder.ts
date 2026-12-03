@@ -1236,15 +1236,33 @@ export function buildWindChimeFullMapLandscape(ctx: WindChimeBuilderContext): TH
     roughnessMap: ctx.barkPbr.roughnessMap,
     roughness: 0.88,
   });
+  const sakuraBarkMat = new THREE.MeshStandardMaterial({
+    color: '#735b52',
+    map: ctx.texPack.sakuraBark.map,
+    normalMap: ctx.texPack.sakuraBark.normalMap,
+    normalScale: new THREE.Vector2(1.3, 1.3),
+    roughnessMap: ctx.texPack.sakuraBark.roughnessMap,
+    roughness: 0.9,
+  });
   const sakuraBlossomMat = new THREE.MeshStandardMaterial({
     color: '#ffffff',
     map: ctx.texPack.sakuraBlossomSpray,
-    alphaTest: 0.26,
+    alphaTest: 0.33,
     side: THREE.DoubleSide,
-    emissive: '#421e28',
-    emissiveIntensity: 0.14,
-    roughness: 0.68,
+    emissive: '#4d1f2b',
+    emissiveIntensity: 0.16,
+    roughness: 0.64,
   });
+  sakuraBlossomMat.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <dithering_fragment>',
+      `
+      float sssMask = smoothstep(0.18, 0.82, gl_FragColor.r);
+      gl_FragColor.rgb += vec3(0.28, 0.12, 0.14) * sssMask;
+      #include <dithering_fragment>
+      `,
+    );
+  };
   const sugiLeafMat = new THREE.MeshStandardMaterial({
     color: '#ffffff',
     map: ctx.botanicalLeafTex,
@@ -2526,6 +2544,56 @@ export function buildWindChimeFullMapLandscape(ctx: WindChimeBuilderContext): TH
   // Band 3: Outer Horizon Foothill Pines & Framing Groves (r = 655..1130m)
   populateBand(6600, 655, 1130, 1.15);
 
+  // North Vista Framing & Valley Foothill Groves (closes center-back horizon gap in 04 & 05)
+  {
+    const northHalf = halves.North;
+    for (let i = 0; i < 420; i++) {
+      const side = i % 2 === 0 ? -1 : 1;
+      const inInnerCorridor = i < 160;
+      const px = inInnerCorridor
+        ? side * (16 + rand() * 58)
+        : (rand() - 0.5) * 620;
+      const pz = inInnerCorridor
+        ? -(78 + rand() * 145)
+        : -(485 + rand() * 440);
+      if (inInnerCorridor && Math.abs(px) < 13.5) continue;
+      const check = canPlaceBotanical(px, pz, 2.4, true);
+      if (!check.ok) continue;
+
+      const py = check.y;
+      const roll = rand();
+      if (!inInnerCorridor && roll < 0.62 && northHalf.sugiM.length < 3600) {
+        const s = 1.25 + rand() * 0.72;
+        dummy.position.set(px, py - 0.2, pz);
+        dummy.rotation.set((rand() - 0.5) * 0.04, rand() * Math.PI * 2, (rand() - 0.5) * 0.04);
+        dummy.scale.set(s, s * (1.0 + rand() * 0.18), s);
+        dummy.updateMatrix();
+        northHalf.sugiM.push(dummy.matrix.clone());
+        northHalf.sugiC.push(sugiPalette[Math.floor(rand() * sugiPalette.length)]);
+      } else if (roll < 0.84) {
+        const v = i % 4;
+        if (northHalf.sakuraM[v].length < 1100) {
+          const s = (inInnerCorridor ? 0.84 : 1.12) + rand() * 0.45;
+          dummy.position.set(px, py - 0.12, pz);
+          dummy.rotation.set(0, rand() * Math.PI * 2, 0);
+          dummy.scale.setScalar(s);
+          dummy.updateMatrix();
+          northHalf.sakuraM[v].push(dummy.matrix.clone());
+          northHalf.sakuraC[v].push(sakuraPalette[Math.floor(rand() * sakuraPalette.length)]);
+        }
+      } else if (northHalf.momijiM.length < 1600) {
+        const s = (inInnerCorridor ? 0.88 : 1.1) + rand() * 0.42;
+        dummy.position.set(px, py - 0.12, pz);
+        dummy.rotation.set(0, rand() * Math.PI * 2, 0);
+        dummy.scale.setScalar(s);
+        dummy.updateMatrix();
+        northHalf.momijiM.push(dummy.matrix.clone());
+        tempColor.copy(momijiPalette[Math.floor(rand() * momijiPalette.length)]);
+        northHalf.momijiC.push(tempColor.clone());
+      }
+    }
+  }
+
   // Emit North & South Frustum-Culled Botanical Subgroups
   for (const half of HALF_KEYS) {
     const h = halves[half];
@@ -2537,7 +2605,7 @@ export function buildWindChimeFullMapLandscape(ctx: WindChimeBuilderContext): TH
     for (let v = 0; v < 4; v++) {
       const mats = h.sakuraM[v];
       if (mats.length === 0) continue;
-      const trunkInst = new THREE.InstancedMesh(sakuraVariants[v].trunkGeo, barkMat, mats.length);
+      const trunkInst = new THREE.InstancedMesh(sakuraVariants[v].trunkGeo, sakuraBarkMat, mats.length);
       trunkInst.name = `Sakura${variantNames[v]}Trunks_${half}`;
       const crownInst = new THREE.InstancedMesh(sakuraVariants[v].crownGeo, sakuraBlossomMat, mats.length);
       crownInst.name = `Sakura${variantNames[v]}Crowns_${half}`;
@@ -2658,6 +2726,62 @@ export function buildWindChimeFullMapLandscape(ctx: WindChimeBuilderContext): TH
 
     finalizeStaticTransform(hGroup);
     root.add(hGroup);
+  }
+
+  // Distant Hillside Shrine & Multi-Tier Pavilion Silhouettes framing the north horizon
+  {
+    const horizonShrines = new THREE.Group();
+    horizonShrines.name = 'HorizonHillsideShrines';
+    const shrineSpecs: Array<[number, number, number, number, number]> = [
+      [-148, -595, 0.28, 1.25, 2],
+      [165, -640, -0.32, 1.35, 3],
+      [-28, -790, 0.08, 1.48, 3],
+    ];
+    for (const [sx, sz, sYaw, sScale, tiers] of shrineSpecs) {
+      const sy = Math.max(ctx.getHeight(sx, sz), ctx.waterLevel + 4.0);
+      const shrine = new THREE.Group();
+      shrine.position.set(sx, sy - 0.5, sz);
+      shrine.rotation.y = sYaw;
+      shrine.scale.setScalar(sScale);
+
+      const podium = new THREE.Mesh(new THREE.BoxGeometry(16, 4.2, 14), graniteMat);
+      podium.position.y = 2.1;
+      shrine.add(podium);
+
+      let curY = 4.2;
+      for (let t = 0; t < tiers; t++) {
+        const w = 11.8 - t * 2.2;
+        const h = 4.4 - t * 0.45;
+        const core = new THREE.Mesh(
+          new THREE.BoxGeometry(w, h, w),
+          t % 2 === 0 ? vermilionMat : cedarTimberMat,
+        );
+        core.position.y = curY + h * 0.5;
+        shrine.add(core);
+
+        const eave = new THREE.Mesh(
+          new THREE.ConeGeometry((w + 4.4) * 0.78, 2.5, 4),
+          darkSlateMat,
+        );
+        eave.rotation.y = Math.PI * 0.25;
+        eave.position.y = curY + h + 1.05;
+        shrine.add(eave);
+
+        if (t === 0) {
+          const glow = new THREE.Mesh(new THREE.BoxGeometry(w * 0.46, 1.2, w + 0.2), toroGlowMat);
+          glow.position.y = curY + h * 0.48;
+          shrine.add(glow);
+        }
+        curY += h + 0.8;
+      }
+
+      const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.32, 4.2, 8), brassMat);
+      spire.position.y = curY + 2.4;
+      shrine.add(spire);
+      horizonShrines.add(shrine);
+    }
+    finalizeStaticTransform(horizonShrines);
+    root.add(horizonShrines);
   }
 
   finalizeStaticTransform(root);

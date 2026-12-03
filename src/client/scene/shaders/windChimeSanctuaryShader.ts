@@ -120,14 +120,19 @@ export function getWindChimeSanctuaryHeight(x: number, z: number): number {
   const plazaMask = 1.0 - smoothstep(105, 165, distCenter);
   h = mix(h, 0.35, plazaMask);
 
-  // Mirror Koi Pond Basin centered around (0, -24) (outer radius ~36..43m)
+  // Mirror Koi Pond Basin centered around (0, -24) (outer radius ~35..41m)
   const distHeroIsland = Math.hypot(x, z + 24);
-  const poolMask = 1.0 - smoothstep(32, 42, distHeroIsland);
-  h = mix(h, -1.18, poolMask);
+  const islandAngle = Math.atan2(z + 24, x);
+  const islandContour =
+    10.4 +
+    0.95 * Math.sin(islandAngle * 3.0 + 0.4) +
+    0.55 * Math.cos(islandAngle * 5.0 - 1.1);
+  const poolMask = 1.0 - smoothstep(32, 41, distHeroIsland);
+  h = mix(h, -1.28, poolMask);
 
-  // Dry Raised Hero Sakura Island at (0, -24) (r <= 11.5m at +0.55m, soft bank to 16.5m)
-  const islandMask = 1.0 - smoothstep(11.0, 16.5, distHeroIsland);
-  h = mix(h, 0.55, islandMask);
+  // Dry Raised Hero Sakura Island at (0, -24) with steep bank into deep pond (no flat exposed mud shelf)
+  const islandMask = 1.0 - smoothstep(islandContour - 0.8, islandContour + 2.1, distHeroIsland);
+  h = mix(h, 0.82, islandMask);
 
   // 2. Temple / Pagoda District (Chùa Cổ) at (0, -420)
   const distTemple = Math.hypot(x, z + 420);
@@ -569,13 +574,24 @@ export function createWindChimeTerrainMaterial(): THREE.ShaderMaterial {
         float heroPlazaPetals = (1.0 - smoothstep(28.0, 72.0, length(wxz - vec2(0.0, 45.0)))) * smoothstep(0.45, 0.80, terrainFbm(xz * 0.14));
         float eastPathPetals = (1.0 - smoothstep(14.0, 34.0, abs(wxz.y + 40.0))) * smoothstep(60.0, 260.0, xz.x) * (1.0 - smoothstep(420.0, 520.0, xz.x));
 
-        // Organic irregular Voronoi tobi-ishi / natural flagstones (ZERO square brick grids!)
-        vec2 stoneWarp = vec2(smoothNoise(xz * 1.1) - 0.5, smoothNoise(xz * 1.1 + 9.4) - 0.5) * 0.16;
-        vec3 vStone = voronoiFlagstone(xz * 0.52 + stoneWarp);
-        float creviceMask = 1.0 - smoothstep(0.035, 0.13, vStone.y);
-        float stoneVar = (vStone.z - 0.5) * 0.065;
-        float graniteSpeckle = (smoothNoise(xz * 11.5) - 0.5) * 0.036 + (smoothNoise(xz * 26.0) - 0.5) * 0.022;
-        vec3 mossyCreviceCol = mix(vec3(0.036, 0.095, 0.032), vec3(0.068, 0.135, 0.048), nMid);
+        // Organic irregular Voronoi flagstones (tobi-ishi / crisp normal-mapped Mikage granite slabs + moss seams!)
+        vec2 stoneUv = xz * 0.54;
+        vec2 stoneWarp = vec2(smoothNoise(xz * 1.15) - 0.5, smoothNoise(xz * 1.15 + 9.4) - 0.5) * 0.14;
+        vec2 stoneSampleP = stoneUv + stoneWarp;
+        vec3 vStone = voronoiFlagstone(stoneSampleP);
+        // Finite-difference bevel height for crisp flagstone edge normal perturbation
+        float eps = 0.045;
+        float hC = smoothstep(0.025, 0.11, vStone.y) + (smoothNoise(xz * 9.5) - 0.5) * 0.08;
+        float hX = smoothstep(0.025, 0.11, voronoiFlagstone(stoneSampleP + vec2(eps, 0.0)).y) + (smoothNoise((xz + vec2(eps, 0.0)) * 9.5) - 0.5) * 0.08;
+        float hZ = smoothstep(0.025, 0.11, voronoiFlagstone(stoneSampleP + vec2(0.0, eps)).y) + (smoothNoise((xz + vec2(0.0, eps)) * 9.5) - 0.5) * 0.08;
+        vec2 stoneGrad = vec2(hC - hX, hC - hZ) / eps;
+
+        float creviceMask = 1.0 - smoothstep(0.028, 0.115, vStone.y);
+        float bevelAO = smoothstep(0.015, 0.095, vStone.y);
+        float stoneVar = (vStone.z - 0.5) * 0.075;
+        float graniteSpeckle = (smoothNoise(xz * 12.5) - 0.5) * 0.042 + (smoothNoise(xz * 29.0) - 0.5) * 0.028;
+        float biotiteFleck = smoothstep(0.76, 0.92, smoothNoise(xz * 22.0 + 3.1)) * 0.045;
+        vec3 mossyCreviceCol = mix(vec3(0.026, 0.078, 0.026), vec3(0.062, 0.132, 0.044), smoothNoise(xz * 3.4));
 
         // Concentric raked Zen Karesansui gravel around Temple courtyard & Hero Island edge
         float templeDist = length(wxz - vec2(0.0, -420.0));
@@ -589,8 +605,9 @@ export function createWindChimeTerrainMaterial(): THREE.ShaderMaterial {
         vec3 templeSlab = vec3(0.28, 0.24, 0.19) + stoneVar + graniteSpeckle;
         col = mix(col, mix(templeSlab, mossyCreviceCol, creviceMask * 0.76), templeInnerStone);
 
-        // Organic Flagstone Promenades & Central Plaza (domain-warped edges, irregular tobi-ishi stones)
-        float plazaMask = (1.0 - smoothstep(42.0, 68.0, length(wxz))) * smoothstep(33.0, 41.0, distHeroIsland);
+        // Organic Flagstone Promenades, Bridge Approach Flare & Central Plaza
+        float plazaMask = (1.0 - smoothstep(46.0, 72.0, length(wxz))) * smoothstep(33.0, 41.0, distHeroIsland);
+        float bridgeApproach = (1.0 - smoothstep(7.5, 13.5, abs(wxz.x))) * smoothstep(14.5, 19.0, xz.y) * (1.0 - smoothstep(48.0, 56.0, xz.y));
         float nsRoad = (1.0 - smoothstep(4.8, 9.2, abs(wxz.x))) * smoothstep(32.0, 50.0, abs(xz.y)) * (1.0 - smoothstep(930.0, 975.0, abs(xz.y))) * smoothstep(65.0, 100.0, parkDist) * smoothstep(75.0, 110.0, templeDist);
         float ewRoad = (1.0 - smoothstep(4.8, 9.2, abs(wxz.y + 40.0))) * smoothstep(45.0, 75.0, abs(xz.x)) * (1.0 - smoothstep(930.0, 975.0, abs(xz.x))) * smoothstep(50.0, 85.0, sakuraDist) * smoothstep(55.0, 95.0, bambooDist);
         float rInnerProm = length(wxz - vec2(0.0, -20.0));
@@ -599,15 +616,15 @@ export function createWindChimeTerrainMaterial(): THREE.ShaderMaterial {
         float grandOuterRingRoad = (1.0 - smoothstep(3.8, 7.6, abs(length(wxz) - 855.0))) * districtCoreSuppression;
 
         // Suppress flagstones across ALL analytical canals/streams & low banks
-        float dryCanalSuppress = (1.0 - smoothstep(0.02, 0.16, glslCanalBank)) * smoothstep(0.10, 0.45, vWorldPos.y);
+        float dryCanalSuppress = (1.0 - smoothstep(0.02, 0.16, glslCanalBank)) * smoothstep(0.08, 0.40, vWorldPos.y);
         float ringRoads = max(innerRingRoad, max(midOuterRingRoad, grandOuterRingRoad));
-        float stoneMask = clamp(max(max(plazaMask, max(nsRoad, ewRoad)), ringRoads), 0.0, 1.0) * dryCanalSuppress;
+        float stoneMask = clamp(max(max(max(plazaMask, bridgeApproach), max(nsRoad, ewRoad)), ringRoads), 0.0, 1.0) * dryCanalSuppress;
 
-        // On outer plaza lawn edges, make stones look like spaced tobi-ishi stepping stones emerging from moss
-        float tobiIshiEdge = smoothstep(0.28, 0.72, stoneMask);
-        vec3 mikageSlab = vec3(0.25, 0.225, 0.195) + stoneVar + graniteSpeckle;
-        vec3 naturalStoneCol = mix(mikageSlab, mossyCreviceCol, clamp(creviceMask * 0.82 + (1.0 - tobiIshiEdge) * 0.55, 0.0, 1.0));
-        col = mix(col, naturalStoneCol, stoneMask * 0.90);
+        // Crisp Mikage granite slabs with recessed AO bevels and velvety moss-filled seams
+        float tobiIshiEdge = smoothstep(0.24, 0.72, stoneMask);
+        vec3 mikageSlab = (vec3(0.32, 0.295, 0.265) + stoneVar + graniteSpeckle - biotiteFleck) * (0.76 + 0.24 * bevelAO);
+        vec3 naturalStoneCol = mix(mikageSlab, mossyCreviceCol, clamp(creviceMask * 0.88 + (1.0 - tobiIshiEdge) * 0.52, 0.0, 1.0));
+        col = mix(col, naturalStoneCol, stoneMask * 0.94);
 
         // Apply fallen sakura petal carpets over moss & flagstones alike
         float totalPetals = clamp(heroIslandPetals * 0.82 + heroPlazaPetals * 0.42 + eastPathPetals * petalDrift * 0.36, 0.0, 0.82);
@@ -619,23 +636,30 @@ export function createWindChimeTerrainMaterial(): THREE.ShaderMaterial {
         vec3 graniteCol = vec3(0.12, 0.135, 0.138) + graniteSpeckle;
         col = mix(col, graniteCol, rockMask * 0.74);
 
-        // Pebble riverbanks, damp mossy stones & deep jade-slate canal bed around water level (-0.35m)
+        // Pebble riverbanks, damp mossy stones & shoreline wet-stone darkening near water level (-0.35m)
         float pebbleTex = smoothNoise(xz * 3.2) * 0.5 + smoothNoise(xz * 7.6 + 4.3) * 0.5;
-        vec3 pebbleBank = mix(vec3(0.11, 0.10, 0.082), vec3(0.22, 0.195, 0.155), pebbleTex);
-        vec3 dampMossEdge = vec3(0.032, 0.088, 0.038) + grassVar * 0.45;
+        vec3 pebbleBank = mix(vec3(0.10, 0.092, 0.076), vec3(0.20, 0.18, 0.145), pebbleTex);
+        vec3 dampMossEdge = vec3(0.028, 0.082, 0.032) + grassVar * 0.45;
         vec3 shoreCol = mix(pebbleBank, dampMossEdge, clamp(bambooMask * 0.65 + smoothstep(0.05, 0.65, vWorldPos.y) * 0.55, 0.0, 1.0));
 
         float shoreBand = clamp(max(1.0 - smoothstep(-0.15, 0.68, vWorldPos.y), glslCanalBank * (1.0 - smoothstep(0.25, 0.90, vWorldPos.y))), 0.0, 1.0);
         col = mix(col, shoreCol, shoreBand * 0.84);
 
+        // Wet-stone darkening band right along waterline (-0.42m .. +0.18m)
+        float wetBand = (1.0 - smoothstep(-0.08, 0.22, vWorldPos.y)) * smoothstep(-0.65, -0.30, vWorldPos.y);
+        col *= mix(1.0, 0.56, wetBand * 0.88);
+
         // Submerged riverbed beneath canals & mirror pond (visible softly through shallow edges)
         float submergedMask = 1.0 - smoothstep(-0.95, -0.25, vWorldPos.y);
-        vec3 riverBed = mix(vec3(0.015, 0.052, 0.052), vec3(0.048, 0.095, 0.082), pebbleTex);
+        vec3 riverBed = mix(vec3(0.012, 0.044, 0.044), vec3(0.040, 0.082, 0.072), pebbleTex);
         col = mix(col, riverBed, submergedMask * 0.92);
 
-        // Mood-aware Directional + Hemisphere lighting
+        // Mood-aware Directional + Hemisphere lighting with Voronoi flagstone normal perturbation
+        vec3 baseN = normalize(vWorldNormal);
+        float flagstoneWeight = stoneMask * (1.0 - creviceMask * 0.5) * 0.24;
+        vec3 surfNormal = normalize(baseN + vec3(stoneGrad.x, 0.0, stoneGrad.y) * flagstoneWeight);
         vec3 sunDir = normalize(length(uSunDirection) > 0.01 ? uSunDirection : uSunDir);
-        float ndotl = max(dot(normalize(vWorldNormal), sunDir), 0.0);
+        float ndotl = max(dot(surfNormal, sunDir), 0.0);
 
         vec3 sunLight =
           vec3(0.95, 0.92, 0.84) * dayW +
@@ -648,6 +672,13 @@ export function createWindChimeTerrainMaterial(): THREE.ShaderMaterial {
           vec3(0.06, 0.085, 0.16) * nightW;
 
         vec3 lit = col * (ambient + sunLight * ndotl * mix(0.92, 0.32, nightW));
+
+        // Subtle granite specular & wet-stone shoreline glint
+        vec3 viewDirSurf = normalize(cameraPosition - vWorldPos);
+        vec3 halfSurf = normalize(sunDir + viewDirSurf);
+        float stoneSpec = pow(max(dot(surfNormal, halfSurf), 0.0), 28.0) * stoneMask * (1.0 - creviceMask) * 0.14;
+        float wetSpec = pow(max(dot(baseN, halfSurf), 0.0), 42.0) * wetBand * 0.28;
+        lit += sunLight * (stoneSpec + wetSpec) * (1.0 - nightW * 0.75);
 
         // Subtle warm golden lantern ground bounce around Central Plaza, Hero Island & Temple at Night
         if (nightW > 0.05) {
@@ -737,34 +768,40 @@ export function createWindChimeWaterMaterial(): THREE.ShaderMaterial {
         );
       }
 
+      float capillaryHeight(vec2 p, float t) {
+        // Dual-scroll multi-octave capillary wave heightfield
+        vec2 s1 = p * 0.72 + vec2(t * 0.28, t * 0.16);
+        vec2 s2 = p * 1.65 + vec2(-t * 0.36, t * 0.24);
+        vec2 s3 = p * 3.10 + vec2(t * 0.19, -t * 0.42);
+        float swell = sin(p.x * 0.38 + p.y * 0.19 + t * 0.95) * cos(p.y * 0.34 - p.x * 0.15 - t * 0.78);
+        return swell * 0.28 + (noise2(s1) - 0.5) * 0.42 + (noise2(s2) - 0.5) * 0.26 + (noise2(s3) - 0.5) * 0.14;
+      }
+
       void main() {
         vec2 p = vWorldPos.xz;
         float nightW = clamp(max(uMood - 1.0, uNightAmount), 0.0, 1.0);
         float sunsetW = clamp(max(1.0 - abs(uMood - 1.0), uDuskAmount) * (1.0 - nightW), 0.0, 1.0);
         float dayW = clamp(1.0 - sunsetW - nightW, 0.0, 1.0);
 
-        // Organic multi-directional garden pond ripples (zero diagonal stripes)
-        float w1 = sin(p.x * 0.44 + p.y * 0.21 + uTime * 1.1) * cos(p.y * 0.40 - p.x * 0.17 - uTime * 0.9);
-        float w2 = sin(p.x * 0.88 - p.y * 0.64 + uTime * 1.55) * 0.6 + cos(p.x * 0.56 + p.y * 0.94 - uTime * 1.35) * 0.4;
-        float w3 = cos(p.x * 1.42 + p.y * 1.18 - uTime * 1.8) * sin(p.y * 1.28 - p.x * 0.92 + uTime * 1.25);
-        float ripple = w1 * 0.45 + w2 * 0.35 + w3 * 0.20;
-        float shimmer = smoothstep(0.22, 0.88, ripple);
+        // Dual-scroll capillary wave normals
+        float eps = 0.085;
+        float hC = capillaryHeight(p, uTime);
+        float hX = capillaryHeight(p + vec2(eps, 0.0), uTime);
+        float hZ = capillaryHeight(p + vec2(0.0, eps), uTime);
+        vec3 n = normalize(vec3((hC - hX) / eps * 0.085, 1.0, (hC - hZ) / eps * 0.085));
+        float shimmer = smoothstep(0.05, 0.48, hC);
 
-        float dHx = 0.44 * cos(p.x * 0.44 + p.y * 0.21 + uTime * 1.1) * 0.42
-                  + 0.88 * cos(p.x * 0.88 - p.y * 0.64 + uTime * 1.55) * 0.20
-                  - 1.42 * sin(p.x * 1.42 + p.y * 1.18 - uTime * 1.8) * 0.10;
-        float dHz = -0.40 * sin(p.y * 0.40 - p.x * 0.17 - uTime * 0.9) * 0.42
-                  - 0.64 * cos(p.x * 0.88 - p.y * 0.64 + uTime * 1.55) * 0.20
-                  + 1.28 * cos(p.y * 1.28 - p.x * 0.92 + uTime * 1.25) * 0.10;
-        vec3 n = normalize(vec3(-dHx * 0.08, 1.0, -dHz * 0.08));
         vec3 viewDir = normalize(cameraPosition - vWorldPos);
-        float fresnel = pow(1.0 - max(dot(viewDir, n), 0.0), 2.8);
+        float ndotv = max(dot(viewDir, n), 0.0);
+        float fresnel = clamp(0.10 + 0.86 * pow(1.0 - ndotv, 3.6), 0.10, 0.92);
 
         // Analytical water depth across Mirror Pond, Canals, Koi Streams & South Pond
-        // (feathers shoreline alpha to 0 so ZERO straight polygon cuts ever appear, and reveals Koi & pebbles!)
-        float edgeJitter = (noise2(p * 0.42) - 0.5) * 2.2;
-        float distIsland = length(p - vec2(0.0, -24.0)) + edgeJitter;
-        float pondDepth = smoothstep(13.2, 19.0, distIsland) * (1.0 - smoothstep(31.0, 38.5, distIsland));
+        float edgeJitter = (noise2(p * 0.44) - 0.5) * 1.8;
+        vec2 islandRel = p - vec2(0.0, -24.0);
+        float distIsland = length(islandRel) + edgeJitter * 0.65;
+        float islandAng = atan(islandRel.y, islandRel.x);
+        float islandContour = 10.4 + 0.95 * sin(islandAng * 3.0 + 0.4) + 0.55 * cos(islandAng * 5.0 - 1.1);
+        float pondDepth = smoothstep(islandContour - 0.4, islandContour + 3.2, distIsland) * (1.0 - smoothstep(31.5, 39.0, distIsland));
 
         float thetaInner = atan(p.y + 20.0, p.x);
         float targetInner = 215.0 + 16.0 * sin(4.0 * thetaInner + 0.35) + 8.0 * cos(8.0 * thetaInner - 0.5);
@@ -794,56 +831,78 @@ export function createWindChimeWaterMaterial(): THREE.ShaderMaterial {
         // Keep elevated terraced bamboo waterfall pools opaque enough (y > -0.1)
         float elevatedPool = smoothstep(-0.20, 0.05, vWorldPos.y);
         float waterDepth = clamp(max(max(pondDepth, max(innerCanalDepth, outerCanalDepth)), max(max(diagDepth, bambooDepth), max(southPondDepth, elevatedPool))), 0.0, 1.0);
-        float shallowMask = 1.0 - smoothstep(0.08, 0.68, waterDepth);
+        float shallowMask = 1.0 - smoothstep(0.08, 0.65, waterDepth);
 
-        // Deep emerald-jade (#0c4b47) -> translucent turquoise-jade shallows (#23786f) in linear space
+        // Deep emerald-jade -> translucent turquoise-jade shallows
         vec3 deepJade =
-          vec3(0.005, 0.072, 0.064) * dayW +
-          vec3(0.006, 0.066, 0.062) * sunsetW +
-          vec3(0.004, 0.018, 0.042) * nightW;
+          vec3(0.004, 0.058, 0.054) * dayW +
+          vec3(0.005, 0.052, 0.052) * sunsetW +
+          vec3(0.003, 0.015, 0.038) * nightW;
 
         vec3 shallowJade =
-          vec3(0.018, 0.185, 0.158) * dayW +
-          vec3(0.022, 0.168, 0.142) * sunsetW +
-          vec3(0.010, 0.044, 0.068) * nightW;
+          vec3(0.016, 0.165, 0.142) * dayW +
+          vec3(0.020, 0.145, 0.125) * sunsetW +
+          vec3(0.008, 0.038, 0.062) * nightW;
 
-        float pebbleCaustic = noise2(p * 2.6 + vec2(ripple * 0.35));
-        vec3 waterBase = mix(deepJade, shallowJade + pebbleCaustic * 0.028, clamp(shallowMask * 0.78 + shimmer * 0.22, 0.0, 1.0));
+        float pebbleCaustic = noise2(p * 2.8 + vec2(hC * 0.45));
+        vec3 waterBase = mix(deepJade, shallowJade + pebbleCaustic * 0.024, clamp(shallowMask * 0.78 + shimmer * 0.22, 0.0, 1.0));
 
-        // Tasteful liquid Fresnel reflection clamped strictly to 0.14..0.44 (NEVER milky beige!)
-        vec3 skyReflect =
-          vec3(0.14, 0.34, 0.52) * dayW +
-          mix(vec3(0.32, 0.14, 0.14), vec3(0.54, 0.26, 0.12), fresnel) * sunsetW +
-          vec3(0.035, 0.060, 0.14) * nightW;
+        // Crisp Reflected Sky Dome + Sun Halo along reflected ray R
+        vec3 sunDir = normalize(length(uSunDirection) > 0.01 ? uSunDirection : uSunDir);
+        vec3 reflDir = reflect(-viewDir, n);
+        reflDir.y = max(abs(reflDir.y), 0.02);
+        float ry = clamp(reflDir.y, 0.0, 1.0);
+        float rSunDot = max(dot(normalize(reflDir), sunDir), 0.0);
 
-        // Subtle sakura-blossom reflection tint around Hero Sakura Island (0, -24)
-        float sakuraReflMask = (1.0 - smoothstep(14.0, 34.0, distIsland)) * (0.4 + 0.6 * noise2(p * 0.55 + uTime * 0.18));
-        vec3 sakuraReflTint = mix(vec3(0.52, 0.24, 0.30), vec3(0.20, 0.10, 0.18), nightW);
-        skyReflect = mix(skyReflect, sakuraReflTint, sakuraReflMask * 0.32);
+        vec3 reflDay = mix(vec3(0.16, 0.42, 0.72), vec3(0.56, 0.76, 0.92), pow(1.0 - ry, 2.4));
+        vec3 reflSunset = mix(vec3(0.12, 0.22, 0.48), vec3(0.88, 0.48, 0.56), smoothstep(0.45, 0.08, ry));
+        reflSunset = mix(reflSunset, vec3(0.98, 0.58, 0.34), pow(1.0 - ry, 3.5));
+        vec3 reflNight = mix(vec3(0.02, 0.035, 0.095), vec3(0.075, 0.105, 0.22), pow(1.0 - ry, 2.6));
+        vec3 skyReflect = reflDay * dayW + reflSunset * sunsetW + reflNight * nightW;
+        skyReflect += mix(vec3(1.0, 0.94, 0.78), vec3(1.0, 0.66, 0.36), sunsetW) * pow(rSunDot, 12.0) * (1.0 - nightW * 0.75) * 0.65;
 
-        float reflWeight = clamp(0.12 + fresnel * 0.34, 0.12, 0.44);
+        // Hero Sakura blossom canopy & Vermilion Taiko-bashi bridge mirror reflections on pond surface
+        float sakuraReflBand = (1.0 - smoothstep(10.5, 29.0, length(islandRel + n.xz * 2.5))) * (0.45 + 0.55 * noise2(p * 0.52 + uTime * 0.14));
+        vec3 sakuraReflTint = mix(vec3(0.88, 0.52, 0.64), vec3(0.24, 0.12, 0.22), nightW);
+        skyReflect = mix(skyReflect, sakuraReflTint, sakuraReflBand * 0.54);
+
+        float bridgeReflMask = (1.0 - smoothstep(2.4, 5.2, abs(p.x + n.x * 2.2))) * smoothstep(-15.0, -9.0, p.y) * (1.0 - smoothstep(12.0, 18.0, p.y));
+        vec3 bridgeReflTint = mix(vec3(0.68, 0.16, 0.12), vec3(0.22, 0.06, 0.05), nightW);
+        skyReflect = mix(skyReflect, bridgeReflTint, bridgeReflMask * 0.46);
+
+        // Warm golden lantern reflection ribbons dancing on pond ripples (sunset & night)
+        float lanternGlowPond = (1.0 - smoothstep(32.0, 44.0, distIsland)) * smoothstep(0.48, 0.88, noise2(p * 0.32 + vec2(0.0, hC * 0.8)));
+        skyReflect += vec3(1.0, 0.66, 0.24) * lanternGlowPond * (sunsetW * 0.42 + nightW * 0.95);
+
+        float reflWeight = clamp(0.18 + fresnel * 0.68, 0.18, 0.82);
         vec3 col = mix(waterBase, skyReflect, reflWeight);
 
-        // Crisp sun specular sparkle path across jade ripples
-        vec3 sunDir = normalize(length(uSunDirection) > 0.01 ? uSunDirection : uSunDir);
+        // Crisp sun specular sparkle path across capillary ripples
         vec3 halfVec = normalize(sunDir + viewDir);
-        float specTight = pow(max(dot(n, halfVec), 0.0), 120.0);
-        float specBroad = pow(max(dot(n, halfVec), 0.0), 22.0);
+        float specTight = pow(max(dot(n, halfVec), 0.0), 180.0);
+        float specBroad = pow(max(dot(n, halfVec), 0.0), 28.0);
         vec3 specCol =
-          vec3(0.85, 0.82, 0.72) * dayW +
-          vec3(0.95, 0.58, 0.26) * sunsetW +
-          vec3(0.45, 0.58, 0.85) * nightW;
-        col += specCol * (specTight * 0.72 + specBroad * 0.16 * sunsetW);
+          vec3(0.95, 0.92, 0.82) * dayW +
+          vec3(1.0, 0.64, 0.30) * sunsetW +
+          vec3(0.55, 0.68, 0.95) * nightW;
+        col += specCol * (specTight * 0.95 + specBroad * 0.18 * sunsetW);
+
+        // Subtle shoreline & stepping-stone meniscus foam shimmer
+        float meniscusBand = smoothstep(0.015, 0.065, waterDepth) * (1.0 - smoothstep(0.065, 0.18, waterDepth));
+        float meniscusNoise = smoothstep(0.32, 0.78, noise2(p * 3.8 + vec2(uTime * 0.22, -uTime * 0.16)));
+        float stepStoneRing = smoothstep(23.8, 25.2, distIsland) * (1.0 - smoothstep(26.2, 27.6, distIsland)) * smoothstep(0.55, 0.88, sin(islandAng * 24.0)) * 0.5;
+        vec3 foamTint = mix(vec3(0.84, 0.90, 0.88), vec3(0.28, 0.34, 0.44), nightW);
+        col = mix(col, foamTint, clamp((meniscusBand * meniscusNoise * 0.42 + stepStoneRing * 0.25) * pondDepth, 0.0, 0.48));
 
         // Subtle drifting sakura petals on water surface near Central Pond
-        vec2 petalUv = p * 1.15 + vec2(uTime * 0.18, -uTime * 0.12);
-        float petalSpot = smoothstep(0.86, 0.95, noise2(petalUv)) * smoothstep(0.68, 0.92, noise2(petalUv * 2.7 + 4.1));
+        vec2 petalUv = p * 1.45 + vec2(uTime * 0.18, -uTime * 0.12);
+        float petalSpot = smoothstep(0.88, 0.96, noise2(petalUv)) * smoothstep(0.72, 0.94, noise2(petalUv * 2.9 + 4.1));
         float pondZone = 1.0 - smoothstep(32.0, 110.0, distIsland);
-        col = mix(col, mix(vec3(0.76, 0.44, 0.52), vec3(0.32, 0.22, 0.32), nightW), petalSpot * pondZone * 0.65);
+        col = mix(col, mix(vec3(0.82, 0.50, 0.58), vec3(0.32, 0.22, 0.32), nightW), petalSpot * pondZone * 0.55);
 
         // Nighttime golden lantern reflection pools dancing on glassy midnight jade water
         if (nightW > 0.08) {
-          float lanternPool = smoothstep(0.56, 0.90, noise2(p * 0.16 + vec2(0.0, ripple * 0.45))) * (0.55 + 0.45 * shimmer);
+          float lanternPool = smoothstep(0.56, 0.90, noise2(p * 0.16 + vec2(0.0, hC * 0.65))) * (0.55 + 0.45 * shimmer);
           col += vec3(0.92, 0.48, 0.14) * lanternPool * nightW * 0.52;
         }
 
@@ -858,9 +917,9 @@ export function createWindChimeWaterMaterial(): THREE.ShaderMaterial {
           vec3(0.04, 0.06, 0.14) * nightW;
         col = mix(col, waterFog, clamp(fogFactor, 0.0, 0.78));
 
-        // Depth-feathered alpha: 0 at shore (zero polygon cut!), 0.56..0.80 across pond so 24 Koi & pebbles shine through!
-        float shoreFeather = smoothstep(0.0, 0.28, waterDepth);
-        float alpha = mix(0.54, 0.80, clamp(waterDepth * 0.70 + fresnel * 0.20, 0.0, 1.0)) * shoreFeather;
+        // Depth-feathered alpha: 0 at shore (zero polygon cut!), 0.62..0.88 across pond so mirror sky & Koi both read!
+        float shoreFeather = smoothstep(0.0, 0.24, waterDepth);
+        float alpha = mix(0.58, 0.88, clamp(waterDepth * 0.65 + fresnel * 0.35, 0.0, 1.0)) * shoreFeather;
         gl_FragColor = vec4(col, alpha);
       }
     `,
@@ -868,7 +927,7 @@ export function createWindChimeWaterMaterial(): THREE.ShaderMaterial {
 }
 
 /**
- * Swirling sakura petals GPU particle shader (mood-aware Golden Hour backlighting).
+ * Swirling sakura petals GPU particle shader (notched petal alpha cutout + Golden Hour backlighting).
  */
 export function createSakuraPetalMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
@@ -885,8 +944,10 @@ export function createSakuraPetalMaterial(): THREE.ShaderMaterial {
       uniform float uWindStrength;
       varying float vShade;
       varying float vTint;
+      varying vec2 vUv;
 
       void main() {
+        vUv = uv;
         vec3 instPos = vec3(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2]);
         float seed = fract(sin(dot(instPos.xz, vec2(12.9898, 78.233))) * 43758.5453);
 
@@ -908,7 +969,7 @@ export function createSakuraPetalMaterial(): THREE.ShaderMaterial {
         worldPos.x += sin(t * 1.35 + seed * 12.0) * 3.2 * uWindStrength;
         worldPos.z += cos(t * 1.05 + seed * 8.0) * 2.4 * uWindStrength;
 
-        vShade = 0.72 + 0.28 * sin(ang);
+        vShade = 0.76 + 0.24 * sin(ang);
         vTint = seed;
         gl_Position = projectionMatrix * viewMatrix * worldPos;
       }
@@ -917,17 +978,27 @@ export function createSakuraPetalMaterial(): THREE.ShaderMaterial {
       uniform float uMood;
       varying float vShade;
       varying float vTint;
+      varying vec2 vUv;
       void main() {
+        // Carve crisp notched sakura petal silhouette (eliminates white rectangle quads!)
+        vec2 p = vUv * 2.0 - 1.0;
+        float y = p.y * 1.05;
+        float widthCurve = 0.85 * sqrt(max(0.0, 1.0 - y * y)) * smoothstep(-1.02, -0.35, y);
+        float notch = 1.0 - 0.36 * exp(-p.x * p.x * 14.0) * smoothstep(0.25, 0.92, y);
+        if (abs(p.x) > widthCurve * notch || y > 0.92 || y < -0.95) discard;
+
         float nightW = clamp(uMood - 1.0, 0.0, 1.0);
         float sunsetW = clamp(1.0 - abs(uMood - 1.0), 0.0, 1.0);
         vec3 paleBlush = vec3(1.0, 0.90, 0.94);
         vec3 sakuraPink = vec3(1.0, 0.66, 0.78);
         vec3 deepRose = vec3(0.95, 0.45, 0.60);
         vec3 baseCol = mix(mix(sakuraPink, paleBlush, vTint), deepRose, smoothstep(0.75, 1.0, vTint));
+        // Soft rose gradient at petal base
+        baseCol = mix(baseCol * vec3(0.95, 0.72, 0.80), baseCol, smoothstep(-0.85, 0.25, y));
         // Golden hour warm backlight rim
-        baseCol = mix(baseCol, baseCol * vec3(1.15, 0.96, 0.88), sunsetW * 0.7);
+        baseCol = mix(baseCol, baseCol * vec3(1.12, 0.95, 0.88), sunsetW * 0.65);
         baseCol = mix(baseCol, baseCol * vec3(0.55, 0.60, 0.82), nightW);
-        gl_FragColor = vec4(baseCol * vShade, 0.90);
+        gl_FragColor = vec4(baseCol * vShade, 0.88);
       }
     `,
   });

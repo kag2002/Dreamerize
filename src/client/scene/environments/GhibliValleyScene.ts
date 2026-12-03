@@ -45,7 +45,10 @@ import {
   createGhibliValleyTerrainMaterial,
   createGhibliDistantHillMaterial,
   createGhibliClothMaterial,
-  createGhibliChimneySmokeMaterial
+  createGhibliChimneySmokeMaterial,
+  createGhibliHotSpringSteamMaterial,
+  createGhibliTrainSteamMaterial,
+  createGhibliLighthouseBeamMaterial
 } from '../shaders/ghibliValleyShader';
 
 export { getGhibliValleyHeight, getGhibliValleyNormal, getCoastlineZ, getGhibliRoadCenterX, getGhibliRillCenterX };
@@ -507,6 +510,7 @@ export class GhibliValleyScene implements ISpace {
   private clothMaterial: THREE.ShaderMaterial | null = null;
   private pierFoamMaterial: THREE.ShaderMaterial | null = null;
   private smokeMaterial: THREE.ShaderMaterial | null = null;
+  private hotSpringSteamMaterial: THREE.ShaderMaterial | null = null;
   private hillMaterials: THREE.ShaderMaterial[] = [];
   private foliageWindUniforms: Array<{ uTime: { value: number }; uWindSpeed: { value: number } }> = [];
 
@@ -517,12 +521,13 @@ export class GhibliValleyScene implements ISpace {
   private windmillSails: THREE.Group | null = null;
   private windmillAngularVel = 0.85;
   private lighthouseBeaconRig: THREE.Group | null = null;
-  private lighthouseBeamMat: THREE.MeshBasicMaterial | null = null;
+  private lighthouseBeamMat: THREE.ShaderMaterial | null = null;
   private seaTrainCurve: THREE.CatmullRomCurve3 | null = null;
   private seaTrainCars: THREE.Group[] = [];
   private trainWindowGlowMat: THREE.MeshStandardMaterial | null = null;
   private trainSmokeMesh: THREE.InstancedMesh | null = null;
-  private trainSmokeMaterial: THREE.MeshStandardMaterial | null = null;
+  private trainSmokeMaterial: THREE.ShaderMaterial | null = null;
+  private trainSmokeLifeAttr: THREE.InstancedBufferAttribute | null = null;
   private trainSmokePuffs: Array<{
     x: number;
     y: number;
@@ -580,20 +585,20 @@ export class GhibliValleyScene implements ISpace {
   }> = [];
 
   private atmosphereState: { timeOfDay: number; weather: WeatherMode } = {
-    timeOfDay: 13,
+    timeOfDay: 16.5,
     weather: 'clear'
   };
   private audioBass = 0;
   private audioMid = 0;
   private audioTreble = 0;
-  private readonly baseSunDir = new THREE.Vector3(48, 66, 36).normalize();
-  private readonly currentSunDir = new THREE.Vector3(48, 66, 36).normalize();
-  private readonly baseSunColor = new THREE.Color('#fff4dc');
-  private readonly baseAmbientColor = new THREE.Color('#f4f6ee');
-  private readonly baseHemiSkyColor = new THREE.Color('#bfe4ff');
-  private readonly baseHemiGroundColor = new THREE.Color('#4b6b36');
-  private readonly baseFogColor = new THREE.Color('#c8e6ff');
-  private baseFogDensity = 0.00055;
+  private readonly baseSunDir = new THREE.Vector3(14, 42, 62).normalize();
+  private readonly currentSunDir = new THREE.Vector3(14, 42, 62).normalize();
+  private readonly baseSunColor = new THREE.Color('#ffe0b0');
+  private readonly baseAmbientColor = new THREE.Color('#e8dcc8');
+  private readonly baseHemiSkyColor = new THREE.Color('#80b8f0');
+  private readonly baseHemiGroundColor = new THREE.Color('#354820');
+  private readonly baseFogColor = new THREE.Color('#cde0f2');
+  private baseFogDensity = 0.00044;
 
   // Reusable scratch math for per-frame updates (zero GC allocations)
   private readonly tmpTrainPos = new THREE.Vector3();
@@ -607,6 +612,7 @@ export class GhibliValleyScene implements ISpace {
 
   private ambientLight: THREE.AmbientLight | null = null;
   private directionalLight: THREE.DirectionalLight | null = null;
+  private frontBounceLight: THREE.DirectionalLight | null = null;
   private hemiLight: THREE.HemisphereLight | null = null;
 
   private boundRenderer: THREE.WebGLRenderer | null = null;
@@ -617,6 +623,15 @@ export class GhibliValleyScene implements ISpace {
 
   // Footprints excluded from grass/wildflower placement & Contact AO spots
   private exclusionCircles: ExclusionCircle[] = [];
+  private cottageExclusions: Array<{
+    x: number;
+    z: number;
+    hw: number;
+    hd: number;
+    cosR: number;
+    sinR: number;
+    porchDepth: number;
+  }> = [];
   private readonly exclusionGrid = new SpatialHashGrid2D<ExclusionCircle>(32);
   private exclusionGridIndexedCount = 0;
   private contactAoSpots: ContactAoSpot[] = [];
@@ -656,6 +671,7 @@ export class GhibliValleyScene implements ISpace {
     this.windmillAngularVel = 0.85;
     this.lighthouseBeaconRig = null;
     this.exclusionCircles = [];
+    this.cottageExclusions = [];
     this.exclusionGrid.clear();
     this.exclusionGridIndexedCount = 0;
     this.contactAoSpots = [];
@@ -671,7 +687,7 @@ export class GhibliValleyScene implements ISpace {
     this.pbrSets = [];
     this.extraTextures = [];
     this.extraMaterials = [];
-    this.atmosphereState = { timeOfDay: 13, weather: 'clear' };
+    this.atmosphereState = { timeOfDay: 16.5, weather: 'clear' };
     this.audioBass = 0;
     this.audioMid = 0;
     this.audioTreble = 0;
@@ -684,20 +700,28 @@ export class GhibliValleyScene implements ISpace {
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     }
 
+    const legacyPos = config?.lighting?.directional?.position;
+    const isLegacyNoonPos =
+      !legacyPos ||
+      (legacyPos[0] === 48 && legacyPos[1] === 66 && legacyPos[2] === 36) ||
+      (legacyPos[0] === -76 && legacyPos[1] === 28 && legacyPos[2] === -36);
+    const isLegacySkyTop = !config?.sky?.topColor || config.sky.topColor === '#1256cc' || config.sky.topColor === '#1559c4' || config.sky.topColor === '#0b3c91';
+    const isLegacyFog = !config?.fog?.density || Math.abs(config.fog.density - 0.0019) < 0.0002 || Math.abs(config.fog.density - 0.00052) < 0.00005;
+
     this.currentConfig = {
       fog: {
         type: 'exp2',
-        color: config?.fog?.color ?? '#c8e6ff',
-        density: config?.fog?.density ?? 0.00055
+        color: isLegacyFog ? '#cde0f2' : (config?.fog?.color ?? '#cde0f2'),
+        density: isLegacyFog ? 0.00044 : (config?.fog?.density ?? 0.00044)
       },
       sky: {
         type: config?.sky?.type ?? 'ghibli_coastal',
-        topColor: config?.sky?.topColor ?? '#1559c4',
-        bottomColor: config?.sky?.bottomColor ?? '#4da3f0',
-        horizonColor: config?.sky?.horizonColor ?? '#c2e6fa',
+        topColor: isLegacySkyTop ? '#09388c' : (config?.sky?.topColor ?? '#09388c'),
+        bottomColor: isLegacySkyTop ? '#2576d4' : (config?.sky?.bottomColor ?? '#2576d4'),
+        horizonColor: isLegacySkyTop ? '#e8c494' : (config?.sky?.horizonColor ?? '#e8c494'),
         swirlSpeed: config?.sky?.swirlSpeed ?? 0.0,
         starDensity: config?.sky?.starDensity ?? 0,
-        cloudCoverage: config?.sky?.cloudCoverage ?? 0.65,
+        cloudCoverage: isLegacySkyTop ? 0.44 : Math.min(Math.max(config?.sky?.cloudCoverage ?? 0.44, 0.34), 0.52),
         cloudSpeed: config?.sky?.cloudSpeed ?? 0.65
       },
       wind: {
@@ -708,14 +732,14 @@ export class GhibliValleyScene implements ISpace {
       },
       lighting: {
         ambient: {
-          color: config?.lighting?.ambient?.color ?? '#f4f6ee',
-          intensity: config?.lighting?.ambient?.intensity ?? 0.46
+          color: isLegacyNoonPos ? '#e8dcc8' : (config?.lighting?.ambient?.color ?? '#e8dcc8'),
+          intensity: isLegacyNoonPos ? 0.25 : (config?.lighting?.ambient?.intensity ?? 0.25)
         },
         directional: {
-          color: config?.lighting?.directional?.color ?? '#fff4dc',
-          intensity: config?.lighting?.directional?.intensity ?? 2.05,
-          position: config?.lighting?.directional?.position ?? [48, 66, 36],
-          castShadow: config?.lighting?.directional?.castShadow ?? true
+          color: isLegacyNoonPos ? '#ffe0b0' : (config?.lighting?.directional?.color ?? '#ffe0b0'),
+          intensity: isLegacyNoonPos ? 2.68 : (config?.lighting?.directional?.intensity ?? 2.68),
+          position: isLegacyNoonPos ? [14, 42, 62] : legacyPos!,
+          castShadow: true
         },
         pointLights: config?.lighting?.pointLights ?? []
       },
@@ -762,7 +786,7 @@ export class GhibliValleyScene implements ISpace {
     this.baseFogColor.copy(this.scene.fog.color);
     this.baseFogDensity = this.scene.fog.density;
 
-    // 2. Crisp Photorealistic Sunlight & Sky/Grass Bounce Lighting + Soft Shadows
+    // 2. Crisp Golden Late-Afternoon Sunlight & Sky/Grass Bounce Lighting + Soft Shadows
     this.ambientLight = new THREE.AmbientLight(
       this.currentConfig.lighting.ambient.color,
       this.currentConfig.lighting.ambient.intensity
@@ -770,7 +794,7 @@ export class GhibliValleyScene implements ISpace {
     this.baseAmbientColor.copy(this.ambientLight.color);
     this.scene.add(this.ambientLight);
 
-    this.hemiLight = new THREE.HemisphereLight('#bfe4ff', '#4b6b36', 0.82);
+    this.hemiLight = new THREE.HemisphereLight('#80b8f0', '#354820', 0.46);
     this.baseHemiSkyColor.copy(this.hemiLight.color);
     this.baseHemiGroundColor.copy(this.hemiLight.groundColor);
     this.scene.add(this.hemiLight);
@@ -781,18 +805,26 @@ export class GhibliValleyScene implements ISpace {
       this.currentConfig.lighting.directional.intensity
     );
     this.directionalLight.position.set(dirPos[0], dirPos[1], dirPos[2]);
+    this.directionalLight.target.position.set(0, 2, -4);
+    this.scene.add(this.directionalLight.target);
     this.baseSunColor.copy(this.directionalLight.color);
-    this.directionalLight.castShadow = this.currentConfig.lighting.directional.castShadow ?? true;
+    this.directionalLight.castShadow = true;
     this.directionalLight.shadow.mapSize.set(2048, 2048);
     this.directionalLight.shadow.camera.near = 10;
-    this.directionalLight.shadow.camera.far = 250;
-    this.directionalLight.shadow.camera.left = -96;
-    this.directionalLight.shadow.camera.right = 96;
-    this.directionalLight.shadow.camera.top = 96;
-    this.directionalLight.shadow.camera.bottom = -96;
-    this.directionalLight.shadow.bias = -0.0003;
-    this.directionalLight.shadow.normalBias = 0.02;
+    this.directionalLight.shadow.camera.far = 290;
+    this.directionalLight.shadow.camera.left = -115;
+    this.directionalLight.shadow.camera.right = 115;
+    this.directionalLight.shadow.camera.top = 115;
+    this.directionalLight.shadow.camera.bottom = -115;
+    this.directionalLight.shadow.bias = -0.00035;
+    this.directionalLight.shadow.normalBias = 0.025;
     this.scene.add(this.directionalLight);
+
+    // Subtle cool-warm sky-bounce fill light preserving dramatic sunlit/shadow contrast
+    this.frontBounceLight = new THREE.DirectionalLight('#b8d6f4', 0.24);
+    this.frontBounceLight.position.set(-45, 24, -55);
+    this.frontBounceLight.castShadow = false;
+    this.scene.add(this.frontBounceLight);
 
     const sunDir = new THREE.Vector3(dirPos[0], dirPos[1], dirPos[2]).normalize();
     this.baseSunDir.copy(sunDir);
@@ -827,11 +859,14 @@ export class GhibliValleyScene implements ISpace {
     const chimneyPositions = this.buildVillageAndBakery(pbr, windDir2D);
     this.buildChimneySmoke(chimneyPositions, windDir2D);
 
-    // 8. Gnarled Mossy Ancient Spirit Camphor Tree & Hillside Broadleaf Trees (Airy Sub-Crowns & Forked Branches)
+    // 8. Gnarled Mossy Ancient Spirit Camphor Tree, Hillside Broadleaf Trees, Multi-Branching Conifers & Botanical Flowering Shrubs
     this.buildSpiritCamphorTree(pbr, sunDir, windDir2D);
     this.buildHillsideTrees(pbr, sunDir, windDir2D);
+    this.buildBotanicalConifers(pbr, sunDir);
+    this.buildFloweringShrubs(pbr, sunDir);
+    this.buildSpawnOverlookAndPergola(pbr, sunDir);
 
-    // 9. Soft Contact AO Grounding Skirts under Buildings, Trees, Lantern & Walls
+    // 9. Soft Contact AO Grounding Skirts under Buildings, Trees, Cafe Props, Cart, Lanterns & Walls
     this.buildContactAoSkirts();
 
     // 10. Living Gust-Wind Hillside Grass, Clovers, Wildflowers, Boids Seagulls & Butterflies, Kites & Paper Planes, Weather Particles
@@ -963,20 +998,20 @@ export class GhibliValleyScene implements ISpace {
   }
 
   private buildVolumetricClouds(sunDir: THREE.Vector3): void {
-    const coverage = Math.max(this.currentConfig?.sky?.cloudCoverage ?? 0.65, 0.65);
+    const coverage = Math.min(Math.max(this.currentConfig?.sky?.cloudCoverage ?? 0.44, 0.34), 0.52);
     const speed = this.currentConfig?.sky?.cloudSpeed ?? 0.65;
     this.volumetricCloudDome = createVolumetricCloudDome({
       radius: 340,
-      baseY: 38,
-      topY: 120,
+      baseY: 36,
+      topY: 132,
       coverage,
-      tint: '#fffaf0',
+      tint: '#fff6e0',
       sunDirection: sunDir,
       ghibliToon: true,
       speed
     });
-    // Cool cerulean-slate underbellies contrasted with sunlit Ghibli cream rims
-    (this.volumetricCloudDome.uniforms.uShadowColor.value as THREE.Color).set('#5b7ab4');
+    // Cool cerulean-azure underbellies contrasted with warm sunlit Ghibli cream crowns
+    (this.volumetricCloudDome.uniforms.uShadowColor.value as THREE.Color).set('#4068b2');
     const fogColor = this.scene.fog instanceof THREE.FogExp2 ? this.scene.fog.color : undefined;
     if (fogColor) {
       (this.volumetricCloudDome.uniforms.uFogColor.value as THREE.Color).copy(fogColor);
@@ -1088,19 +1123,19 @@ export class GhibliValleyScene implements ISpace {
     this.scene.add(seaStacks);
 
     // 2. Dramatic ridged Alpine mountain ridge ring sealing the inland horizon (tapered smoothly into sea at both flanks)
-    const rearHillMat = createGhibliDistantHillMaterial('#335e28', '#68a834', '#c8e6ff', sunDir, 4.4, false);
+    const rearHillMat = createGhibliDistantHillMaterial('#24451f', '#547b33', '#d4e4f2', sunDir, 4.4, false);
     this.hillMaterials.push(rearHillMat);
-    const arcHalfSpan = Math.PI * 0.62;
-    const arcGeo = new THREE.CylinderGeometry(290, 345, 84, 240, 30, true, -arcHalfSpan, arcHalfSpan * 2.0);
+    const arcHalfSpan = Math.PI * 0.64;
+    const arcGeo = new THREE.CylinderGeometry(235, 315, 92, 240, 32, true, -arcHalfSpan, arcHalfSpan * 2.0);
     const pos = arcGeo.attributes.position;
     const yRatios = new Float32Array(pos.count);
     for (let i = 0; i < pos.count; i++) {
       const vx = pos.getX(i);
       const vy = pos.getY(i);
       const vz = pos.getZ(i);
-      const ratio = Math.max(0, Math.min(1, (vy + 42) / 84));
+      const ratio = Math.max(0, Math.min(1, (vy + 46) / 92));
 
-      // Signed angle around +Z (0 = south ridge, ±0.62*PI = coastal flanks dropping into the bay)
+      // Signed angle around +Z (0 = south ridge, ±0.64*PI = coastal flanks dropping into the bay)
       const theta = Math.atan2(vx, vz);
       const edgeDist = Math.max(0, 1.0 - Math.abs(theta) / arcHalfSpan);
       const tEdge = Math.min(1.0, edgeDist / 0.24);
@@ -1109,30 +1144,30 @@ export class GhibliValleyScene implements ISpace {
       yRatios[i] = ratio * endTaper;
 
       // Sharp ridged-multifractal Alpine peaks + V-shaped couloirs & radial granite spurs
-      const peakA = Math.pow(1.0 - Math.abs(Math.sin(theta * 5.0 + 0.6)), 1.35) * 18.5;
-      const peakB = Math.pow(1.0 - Math.abs(Math.cos(theta * 11.0 - 0.5)), 1.45) * 8.8;
-      const ridgeC = Math.pow(1.0 - Math.abs(Math.sin(theta * 21.0 + 1.1)), 1.5) * 4.8;
-      const crag = cragNoise2d(vx * 0.032, vz * 0.032, 9.2 + ratio * 2.1) * 3.2;
+      const peakA = Math.pow(1.0 - Math.abs(Math.sin(theta * 5.0 + 0.6)), 1.35) * 19.5;
+      const peakB = Math.pow(1.0 - Math.abs(Math.cos(theta * 11.0 - 0.5)), 1.45) * 9.5;
+      const ridgeC = Math.pow(1.0 - Math.abs(Math.sin(theta * 21.0 + 1.1)), 1.5) * 5.2;
+      const crag = cragNoise2d(vx * 0.036, vz * 0.036, 9.2 + ratio * 2.1) * 3.8;
       const crest = peakA + peakB + ridgeC + crag;
 
-      const spurInward = (Math.sin(theta * 17.0 + ratio * 2.2) * 5.2 + (1.0 - Math.abs(Math.sin(theta * 27.0))) * 3.2) * Math.sin(ratio * Math.PI) * endTaper;
+      const spurInward = (Math.sin(theta * 17.0 + ratio * 2.2) * 5.6 + (1.0 - Math.abs(Math.sin(theta * 27.0))) * 3.5) * Math.sin(ratio * Math.PI) * endTaper;
       const radialLen = Math.hypot(vx, vz) || 1;
       pos.setX(i, vx + (vx / radialLen) * spurInward);
       pos.setZ(i, vz + (vz / radialLen) * spurInward);
 
       // Taper both coastal ends smoothly down to world y = -4.0 (below GHIBLI_SEA_LEVEL) -> zero 90° cliff cutoff
-      const yLocal = -28.0 + (vy + 28.0) * endTaper + crest * Math.pow(ratio, 0.85) * endTaper;
+      const yLocal = -32.0 + (vy + 32.0) * endTaper + crest * Math.pow(ratio, 0.85) * endTaper;
       pos.setY(i, yLocal);
     }
     arcGeo.setAttribute('aYRatio', new THREE.BufferAttribute(yRatios, 1));
     arcGeo.computeVertexNormals();
     const rearMesh = new THREE.Mesh(arcGeo, rearHillMat);
     rearMesh.name = 'DistantGhibliHills';
-    rearMesh.position.set(0, 24.0, 0);
+    rearMesh.position.set(0, 25.0, 0);
     this.scene.add(rearMesh);
 
     // 2b. Secondary Outer Inland Alpine Ridge Tier enclosing the 760x760 terrain corners from high top-down views
-    const outerHillMat = createGhibliDistantHillMaterial('#3d6a42', '#709e64', '#c8e6ff', sunDir, 6.2, false);
+    const outerHillMat = createGhibliDistantHillMaterial('#2c4f2a', '#5b7f44', '#d4e4f2', sunDir, 6.2, false);
     this.hillMaterials.push(outerHillMat);
     const outerHalfSpan = Math.PI * 0.66;
     const outerGeo = new THREE.CylinderGeometry(364, 430, 114, 200, 22, true, -outerHalfSpan, outerHalfSpan * 2.0);
@@ -1243,8 +1278,8 @@ export class GhibliValleyScene implements ISpace {
 
     const posAttr = geo.attributes.position;
     const colors = new Float32Array(posAttr.count * 3);
-    const sunlitGreen = new THREE.Color('#5ea030');
-    const hollowGreen = new THREE.Color('#2d5e1e');
+    const sunlitGreen = new THREE.Color('#4e732b');
+    const hollowGreen = new THREE.Color('#243d18');
     const tmpCol = new THREE.Color();
 
     for (let i = 0; i < posAttr.count; i++) {
@@ -1274,10 +1309,10 @@ export class GhibliValleyScene implements ISpace {
         const speckle = Math.abs(Math.sin(x * 12.9898 + y * 78.233) * 43758.5453) % 1.0;
         const clover = Math.sin(x * 0.18 + 1.2) * Math.sin(y * 0.19 - 0.7);
         const grain = 0.86 + 0.10 * macro + 0.08 * bladeStroke + 0.06 * (speckle - 0.5);
-        const warmShift = clover > 0.35 ? 1.06 : 0.96;
-        texData[idx] = clampByte(208 * grain * warmShift);
-        texData[idx + 1] = clampByte(238 * grain);
-        texData[idx + 2] = clampByte(174 * grain * (clover > 0.35 ? 0.90 : 1.0));
+        const warmShift = clover > 0.35 ? 1.08 : 0.96;
+        texData[idx] = clampByte(214 * grain * warmShift);
+        texData[idx + 1] = clampByte(226 * grain);
+        texData[idx + 2] = clampByte(168 * grain * (clover > 0.35 ? 0.88 : 1.0));
         texData[idx + 3] = 255;
       }
     }
@@ -1298,10 +1333,11 @@ export class GhibliValleyScene implements ISpace {
       detailTex
     );
     this.terrainMaterial.uniforms.uCloudCoverage.value =
-      this.currentConfig?.sky?.cloudCoverage ?? 0.64;
+      this.currentConfig?.sky?.cloudCoverage ?? 0.68;
 
     const mesh = new THREE.Mesh(geo, this.terrainMaterial);
     mesh.name = 'GhibliCoastalTerrain';
+    mesh.receiveShadow = true;
     this.scene.add(mesh);
   }
 
@@ -1314,27 +1350,27 @@ export class GhibliValleyScene implements ISpace {
       new THREE.MeshStandardMaterial({
         map: pbr.cobblestone.map,
         normalMap: pbr.cobblestone.normalMap,
-        normalScale: new THREE.Vector2(1.45, 1.45),
+        normalScale: new THREE.Vector2(2.15, 2.15),
         roughnessMap: pbr.cobblestone.roughnessMap,
         roughness: 1.0,
         aoMap: pbr.cobblestone.aoMap,
-        aoMapIntensity: 0.78,
+        aoMapIntensity: 0.92,
         vertexColors: true,
         polygonOffset: true,
         polygonOffsetFactor: -1,
         polygonOffsetUnits: -1
       }),
       {
-        macroScale: 0.22,
-        mossHeight: 2.35,
-        mossColor: '#3f632a',
-        dampRoughness: 0.38,
-        dirtTint: '#544634'
+        macroScale: 0.24,
+        mossHeight: 2.85,
+        mossColor: '#3a5726',
+        dampRoughness: 0.34,
+        dirtTint: '#524230'
       }
     );
 
     const parts: THREE.BufferGeometry[] = [];
-    const tileWorldSize = 2.05;
+    const tileWorldSize = 1.55;
 
     // 1. Winding cobblestone road from upper hillside (+Z) down to seaside promenade (-Z)
     {
@@ -2164,132 +2200,6 @@ export class GhibliValleyScene implements ISpace {
       group.add(pennantMesh);
     }
 
-    // 5. Blooming Coastal Hydrangea Shrubs framing Headland Lighthouse, Seaside Promenade & Upper Archway (1 draw call)
-    const bushParts: THREE.BufferGeometry[] = [];
-    const puffOffsets: Array<[number, number, number, number]> = [
-      [0.0, 0.34, 0.0, 0.44],
-      [0.34, 0.26, 0.20, 0.34],
-      [-0.32, 0.28, 0.16, 0.35],
-      [0.10, 0.28, -0.32, 0.34],
-      [-0.18, 0.46, -0.14, 0.30],
-    ];
-    for (const [ox, oy, oz, rad] of puffOffsets) {
-      const g = new THREE.IcosahedronGeometry(rad, 1);
-      g.translate(ox, oy, oz);
-      bushParts.push(prepareForMerge(g));
-      g.dispose();
-    }
-    const hydrangeaGeo = mergeGeometries(bushParts, false)!;
-    bushParts.forEach((g) => g.dispose());
-
-    const hydrangeaMat = new THREE.MeshStandardMaterial({
-      color: '#ffffff',
-      roughness: 0.76,
-    });
-    const hydrangeaSpecs: Array<[number, number, number]> = [];
-    const hRand = mulberry32(4177);
-    const hClusters: Array<{ cx: number; cz: number; rMin: number; rMax: number; count: number }> = [
-      { cx: -62.0, cz: -26.0, rMin: 5.8, rMax: 11.5, count: 24 }, // Headland Lighthouse bastion
-      { cx: 12.0, cz: -10.5, rMin: 5.5, rMax: 12.0, count: 22 },  // Windmill Bakery terrace
-      { cx: archX, cz: archZ, rMin: 3.4, rMax: 10.5, count: 20 }, // Upper hillside stone archway
-      { cx: 24.0, cz: pierStartZ + 3.2, rMin: 2.5, rMax: 8.5, count: 14 }, // Pier head & promenade
-      { cx: -7.5, cz: getCoastlineZ(-7.5) + 3.5, rMin: 1.8, rMax: 6.5, count: 10 }, // Seaside bench
-    ];
-    for (const cl of hClusters) {
-      for (let i = 0; i < cl.count; i++) {
-        const ang = (i / cl.count) * Math.PI * 2 + (hRand() - 0.5) * 0.5;
-        const rad = cl.rMin + hRand() * (cl.rMax - cl.rMin);
-        const hx = cl.cx + Math.cos(ang) * rad;
-        const hz = cl.cz + Math.sin(ang) * rad;
-        const hy = getGhibliValleyHeight(hx, hz);
-        if (hy < GHIBLI_SEA_LEVEL + 0.65) continue;
-        hydrangeaSpecs.push([hx, hz, 0.72 + hRand() * 0.68]);
-      }
-    }
-    const hydrangeaInst = new THREE.InstancedMesh(hydrangeaGeo, hydrangeaMat, Math.max(1, hydrangeaSpecs.length));
-    hydrangeaInst.name = 'CoastalOverlookHydrangeas';
-    const hPalette = [
-      new THREE.Color('#6aa8e8'), // Miyazaki coastal azure hydrangea
-      new THREE.Color('#8e9cf0'), // Periwinkle blue
-      new THREE.Color('#f2b6cc'), // Blossom rose pink
-      new THREE.Color('#f7f4e8'), // Sunlit cream hydrangea
-    ];
-    const hDummy = new THREE.Matrix4();
-    const hPos = new THREE.Vector3();
-    const hQuat = new THREE.Quaternion();
-    const hScale = new THREE.Vector3();
-    hydrangeaSpecs.forEach(([hx, hz, hs], idx) => {
-      hPos.set(hx, getGhibliValleyHeight(hx, hz) - 0.05, hz);
-      hQuat.setFromEuler(new THREE.Euler(0, idx * 1.9, 0));
-      hScale.set(hs, hs * 0.85, hs);
-      hDummy.compose(hPos, hQuat, hScale);
-      hydrangeaInst.setMatrixAt(idx, hDummy);
-      hydrangeaInst.setColorAt(idx, hPalette[idx % hPalette.length]);
-    });
-    hydrangeaInst.count = hydrangeaSpecs.length;
-    hydrangeaInst.instanceMatrix.needsUpdate = true;
-    if (hydrangeaInst.instanceColor) hydrangeaInst.instanceColor.needsUpdate = true;
-    group.add(hydrangeaInst);
-
-    // 6. Sculpted Mediterranean Coastal Cypress Trees punctuating Lighthouse, Bakery Ridge & Upper Archway (1 draw call)
-    const cypParts: THREE.BufferGeometry[] = [];
-    const cypTrunk = new THREE.CylinderGeometry(0.12, 0.22, 1.6, 6);
-    cypTrunk.translate(0, 0.7, 0);
-    cypParts.push(prepareForMerge(cypTrunk));
-    cypTrunk.dispose();
-    const cypTiers: Array<[number, number, number, number]> = [
-      [0.85, 0.42, 3.2, 2.6],
-      [0.72, 0.28, 3.0, 4.9],
-      [0.48, 0.06, 2.6, 7.1],
-    ];
-    for (const [rBot, rTop, h, cy] of cypTiers) {
-      const tier = new THREE.ConeGeometry(rBot, h, 8);
-      tier.scale(1.0, 1.0, rTop > 0.1 ? 0.94 : 1.0);
-      tier.translate(0, cy, 0);
-      cypParts.push(prepareForMerge(tier));
-      tier.dispose();
-    }
-    const cypGeo = mergeGeometries(cypParts, false)!;
-    cypParts.forEach((g) => g.dispose());
-    const cypMat = new THREE.MeshStandardMaterial({
-      color: '#2c5432',
-      roughness: 0.84,
-    });
-    const cypressSpots: Array<[number, number, number]> = [
-      // Framing Headland Lighthouse & Keeper's Garden (clear of stone steps & pergola)
-      [-54.5, -16.5, 1.05], [-50.5, -15.0, 1.20], [-69.5, -22.5, 1.15], [-66.0, -17.5, 0.95],
-      [-46.5, -19.0, 1.10], [-43.0, -15.5, 0.98],
-      // Framing Windmill Bakery & Coastal Promenade Ridge
-      [18.5, -13.5, 1.18], [21.0, -11.0, 0.96], [-18.5, -19.0, 1.12], [-21.5, -16.5, 1.02],
-      [34.0, -18.0, 1.22], [37.5, -15.5, 1.04],
-      // Lining the Upper Cobblestone Road & Milestone Archway (z = 60..102)
-      [getGhibliRoadCenterX(62) - 5.2, 62, 1.15], [getGhibliRoadCenterX(62) + 5.4, 62, 1.08],
-      [getGhibliRoadCenterX(74) - 5.5, 74, 1.22], [getGhibliRoadCenterX(74) + 5.2, 74, 1.12],
-      [getGhibliRoadCenterX(86) - 5.4, 86, 1.18], [getGhibliRoadCenterX(86) + 5.6, 86, 1.24],
-      [archX - 5.4, archZ + 1.5, 1.32], [archX + 5.6, archZ + 1.5, 1.28],
-      [archX - 8.2, archZ + 4.8, 1.16], [archX + 8.4, archZ + 4.2, 1.18],
-      // East & West Bell-Tower focal silhouettes
-      [66.0, -18.5, 1.15], [74.0, -19.0, 1.08], [-80.0, -16.5, 1.14], [-88.0, -17.0, 1.06],
-    ];
-    const cypInst = new THREE.InstancedMesh(cypGeo, cypMat, cypressSpots.length);
-    cypInst.name = 'CoastalHillsideCypresses';
-    const cypPalette = [
-      new THREE.Color('#284e2e'),
-      new THREE.Color('#346038'),
-      new THREE.Color('#23462a'),
-    ];
-    cypressSpots.forEach(([cx, cz, cs], idx) => {
-      hPos.set(cx, getGhibliValleyHeight(cx, cz) - 0.15, cz);
-      hQuat.setFromEuler(new THREE.Euler(0, idx * 1.4, 0));
-      hScale.set(cs, cs * (0.95 + (idx % 3) * 0.12), cs);
-      hDummy.compose(hPos, hQuat, hScale);
-      cypInst.setMatrixAt(idx, hDummy);
-      cypInst.setColorAt(idx, cypPalette[idx % cypPalette.length]);
-    });
-    cypInst.instanceMatrix.needsUpdate = true;
-    if (cypInst.instanceColor) cypInst.instanceColor.needsUpdate = true;
-    group.add(cypInst);
-
     this.scene.add(group);
   }
 
@@ -2583,22 +2493,16 @@ export class GhibliValleyScene implements ISpace {
     beaconLight.position.set(lx, baseY + galY + 1.5, lz);
     lhGroup.add(beaconLight);
 
-    // Gently rotating dual-cone volumetric Fresnel beacon sweep visible across the bay
+    // Volumetric Fresnel beacon sweep (hidden during daylight; gently active at twilight/night)
     const beaconRig = new THREE.Group();
     beaconRig.name = 'LighthouseBeaconSweepRig';
     beaconRig.position.set(lx, baseY + galY + 1.48, lz);
-    const coneMat = new THREE.MeshBasicMaterial({
-      color: new THREE.Color('#fff0b5'),
-      transparent: true,
-      opacity: 0.08,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      side: THREE.DoubleSide
-    });
+    beaconRig.visible = false;
+    const coneMat = createGhibliLighthouseBeamMaterial();
     this.lighthouseBeamMat = coneMat;
     for (const dirSign of [-1, 1]) {
-      const coneGeo = new THREE.ConeGeometry(4.4, 34.0, 18, 1, true);
-      coneGeo.translate(0, -17.0, 0);
+      const coneGeo = new THREE.ConeGeometry(4.2, 32.0, 20, 1, true);
+      coneGeo.translate(0, -16.0, 0);
       coneGeo.rotateZ(dirSign * Math.PI * 0.5);
       const coneMesh = new THREE.Mesh(coneGeo, coneMat);
       coneMesh.name = dirSign > 0 ? 'LighthouseBeaconBeam_A' : 'LighthouseBeaconBeam_B';
@@ -2657,11 +2561,14 @@ export class GhibliValleyScene implements ISpace {
     const group = new THREE.Group();
     group.name = 'HillsideRillAndStoneArchBridge';
 
-    // 1. Shimmering Terraced Hillside Brook Ribbon sitting inside the sculpted channel (z = 26.0 down to z = -22.0)
+    // 1. Shimmering Terraced Hillside Brook Ribbon & Natural Rocky Spring Pond (z = 29.0 down to seawall culvert at z = -29.8)
+    const springCenterX = getRillX(27.5);
+    const springCenterZ = 27.5;
+    this.exclusionCircles.push({ x: springCenterX, z: springCenterZ, r: 4.4 });
     {
-      const zStart = 26.0;
-      const zEnd = -22.0;
-      const segs = 72;
+      const zStart = 28.6;
+      const zEnd = -29.8;
+      const segs = 84;
       const positions: number[] = [];
       const uvs: number[] = [];
       const indices: number[] = [];
@@ -2670,12 +2577,12 @@ export class GhibliValleyScene implements ISpace {
         const t = i / segs;
         const z = zStart + (zEnd - zStart) * t;
         const cx = getRillX(z);
-        const halfW = 1.06 + Math.sin(z * 0.45) * 0.09;
-        const centerY = getGhibliValleyHeight(cx, z) + 0.27;
+        const halfW = (1.06 + Math.sin(z * 0.45) * 0.09) * (z > 24.5 ? 1.0 + (z - 24.5) * 0.35 : 1.0);
+        const centerY = getGhibliValleyHeight(cx, z) + 0.28;
         for (const side of [-1, 1]) {
           const wx = cx + side * halfW;
           positions.push(wx, centerY, z);
-          uvs.push(side * 0.5 + 0.5, t * 14.0);
+          uvs.push(side * 0.5 + 0.5, t * 16.0);
         }
       }
       for (let i = 0; i < segs; i++) {
@@ -2694,6 +2601,14 @@ export class GhibliValleyScene implements ISpace {
       const streamMesh = new THREE.Mesh(streamGeo, this.brookMaterial);
       streamMesh.name = 'HillsideTerracedRillWater';
       group.add(streamMesh);
+
+      // Circular Rocky Spring Pond feeding the hillside creek organically at z = 27.5
+      const springPondGeo = new THREE.CircleGeometry(3.5, 24);
+      springPondGeo.rotateX(-Math.PI / 2);
+      const springPondMesh = new THREE.Mesh(springPondGeo, this.brookMaterial);
+      springPondMesh.name = 'HillsideSpringPondWater';
+      springPondMesh.position.set(springCenterX, getGhibliValleyHeight(springCenterX, springCenterZ) + 0.34, springCenterZ);
+      group.add(springPondMesh);
     }
 
     const stoneParts: THREE.BufferGeometry[] = [];
@@ -2702,7 +2617,7 @@ export class GhibliValleyScene implements ISpace {
 
     // Mossy brook-bank boulders hugging the recessed rill channel
     const rand = mulberry32(4177);
-    for (let z = -21.0; z <= 25.0; z += 1.05) {
+    for (let z = -29.0; z <= 25.0; z += 1.0) {
       if (Math.abs(z - 2.5) < 1.9) continue;
       const cx = getRillX(z);
       for (const side of [-1, 1]) {
@@ -2716,6 +2631,85 @@ export class GhibliValleyScene implements ISpace {
         g.dispose();
       }
     }
+
+    // Rocky Spring Grotto Outcrop & Cascading Spring Stones rimming the uphill spring pond (z ≈ 27.5)
+    for (let sb = 0; sb < 18; sb++) {
+      const ang = (sb / 18) * Math.PI * 2 + (rand() - 0.5) * 0.25;
+      // Leave outflow gap toward -Z
+      if (Math.sin(ang) < -0.78 && Math.abs(Math.cos(ang)) < 0.42) continue;
+      const rad = 2.85 + rand() * 1.15;
+      const rx = springCenterX + Math.cos(ang) * rad;
+      const rz = springCenterZ + Math.sin(ang) * (rad * 0.92);
+      const ry = getGhibliValleyHeight(rx, rz) + 0.15;
+      const isBackGrotto = Math.sin(ang) > 0.35;
+      const g = createSculptedGraniteBoulderGeometry(
+        11.3 + sb * 1.7,
+        isBackGrotto ? 0.95 + rand() * 0.45 : 0.48 + rand() * 0.28,
+        isBackGrotto ? 0.85 + rand() * 0.42 : 0.32 + rand() * 0.18,
+        isBackGrotto ? 0.88 + rand() * 0.38 : 0.46 + rand() * 0.24,
+        2
+      );
+      g.rotateY(rand() * Math.PI * 2);
+      g.translate(rx, ry, rz);
+      stoneParts.push(prepareForMerge(g));
+      g.dispose();
+    }
+
+    // Stone Culvert Arch & Spillway Apron where the east creek passes beneath the coastal promenade into the bay
+    const outfallZ = getCoastlineZ(getRillX(-29.5)) + 1.3;
+    const outfallX = getRillX(outfallZ);
+    const outfallY = getGhibliValleyHeight(outfallX, outfallZ);
+    for (const side of [-1, 1]) {
+      const pier = scaleGeometryUvs(new THREE.BoxGeometry(0.65, 1.35, 1.8), 1.0, 1.0);
+      pier.translate(outfallX + side * 1.15, outfallY + 0.25, outfallZ);
+      stoneParts.push(prepareForMerge(pier));
+      pier.dispose();
+    }
+    const lintel = scaleGeometryUvs(new THREE.BoxGeometry(3.1, 0.38, 1.9), 1.4, 0.6);
+    lintel.translate(outfallX, outfallY + 0.95, outfallZ);
+    cobbleParts.push(prepareForMerge(lintel));
+    lintel.dispose();
+
+    // Bankside Cattail Reeds along the spring pond & creek banks (1 instanced draw call)
+    const reedGeoParts: THREE.BufferGeometry[] = [];
+    for (let r = 0; r < 5; r++) {
+      const ang = (r / 5) * Math.PI * 2 + 0.3;
+      const blade = new THREE.PlaneGeometry(0.06, 0.95 + (r % 2) * 0.25, 1, 3);
+      blade.translate(0, 0.48, 0);
+      blade.rotateZ(0.14 + (r % 3) * 0.08);
+      blade.rotateY(ang);
+      blade.translate(Math.cos(ang) * 0.08, 0, Math.sin(ang) * 0.08);
+      reedGeoParts.push(prepareForMerge(blade));
+      blade.dispose();
+    }
+    const reedGeo = mergeGeometries(reedGeoParts, false)!;
+    reedGeoParts.forEach((g) => g.dispose());
+    const reedMat = new THREE.MeshStandardMaterial({ color: '#4c6d2c', roughness: 0.78, side: THREE.DoubleSide });
+    const reedSpots: Array<[number, number, number]> = [];
+    for (let z = -26.0; z <= 25.0; z += 1.65) {
+      if (Math.abs(z - 2.5) < 2.2) continue;
+      const cx = getRillX(z);
+      const side = Math.floor(z) % 2 === 0 ? 1 : -1;
+      reedSpots.push([cx + side * (1.02 + rand() * 0.22), z + (rand() - 0.5) * 0.4, 0.85 + rand() * 0.55]);
+    }
+    for (let sr = 0; sr < 14; sr++) {
+      const ang = (sr / 14) * Math.PI * 2;
+      if (Math.sin(ang) < -0.7 && Math.abs(Math.cos(ang)) < 0.45) continue;
+      const rx = springCenterX + Math.cos(ang) * (2.65 + rand() * 0.55);
+      const rz = springCenterZ + Math.sin(ang) * (2.45 + rand() * 0.55);
+      reedSpots.push([rx, rz, 0.95 + rand() * 0.5]);
+    }
+    const reedMesh = new THREE.InstancedMesh(reedGeo, reedMat, reedSpots.length);
+    reedMesh.name = 'HillsideRillReeds';
+    const rDummy = new THREE.Matrix4();
+    const rQuat = new THREE.Quaternion();
+    reedSpots.forEach(([rx, rz, rs], idx) => {
+      rQuat.setFromEuler(new THREE.Euler(0, idx * 1.1, 0));
+      rDummy.compose(new THREE.Vector3(rx, getGhibliValleyHeight(rx, rz) - 0.04, rz), rQuat, new THREE.Vector3(rs, rs, rs));
+      reedMesh.setMatrixAt(idx, rDummy);
+    });
+    reedMesh.instanceMatrix.needsUpdate = true;
+    group.add(reedMesh);
 
     // 2. Weathered Stone Arch Footbridge spanning the rill at z = 2.5
     const bz = 2.5;
@@ -2874,21 +2868,29 @@ export class GhibliValleyScene implements ISpace {
     const insulatorParts: THREE.BufferGeometry[] = [];
     const glowParts: THREE.BufferGeometry[] = [];
 
-    const poleZs = [-25.0, -15.0, -5.0, 5.0, 18.5, 28.5, 38.5, 50.0, 62.0, 74.0, 86.0];
+    const poleCoords: Array<[number, number]> = [
+      [-11.5, 88.0],
+      [-11.0, 74.0],
+      [-14.2, 60.0],
+      [-20.2, 46.0],
+      [-19.5, 32.0],
+      [-22.0, 18.0],
+      [-21.5, 4.0],
+      [-22.5, -10.0],
+      [-20.0, -25.0]
+    ];
     const poleTops: Array<{ x: number; y: number; z: number; yaw: number }> = [];
 
-    for (let i = 0; i < poleZs.length; i++) {
-      const pz = poleZs[i];
-      const roadX = getGhibliRoadCenterX(pz);
-      const nextRoadX = getGhibliRoadCenterX(pz + 1.0);
-      const roadYaw = Math.atan2(nextRoadX - roadX, 1.0);
-      // Relocate the front-most & uphill poles (pz >= 5) onto the right (+X) cobblestone shoulder
-      // so the central bay vista stays completely unobscured while wires trail cleanly into the village (-X).
-      const shoulderSide = pz >= 5.0 ? 1 : -1;
-      const px = roadX + shoulderSide * 2.85;
+    for (let i = 0; i < poleCoords.length; i++) {
+      const [px, pz] = poleCoords[i];
+      const next = poleCoords[Math.min(i + 1, poleCoords.length - 1)];
+      const prev = poleCoords[Math.max(i - 1, 0)];
+      const roadYaw = Math.atan2(next[0] - prev[0], next[1] - prev[1]);
+      const shoulderSide = -1;
       const py = getGhibliValleyHeight(px, pz) - 0.15;
-      const poleH = 5.4;
+      const poleH = 4.65;
 
+      this.exclusionCircles.push({ x: px, z: pz, r: 0.72 });
       this.contactAoSpots.push({ x: px, z: pz, rx: 0.48, rz: 0.48, rotY: 0, strength: 0.42 });
       poleTops.push({ x: px, y: py + poleH, z: pz, yaw: roadYaw });
 
@@ -2967,7 +2969,7 @@ export class GhibliValleyScene implements ISpace {
         const mid = start.clone().lerp(end, 0.5);
         mid.y -= 0.44;
         const curve = new THREE.QuadraticBezierCurve3(start, mid, end);
-        const wireGeo = new THREE.TubeGeometry(curve, 12, 0.015, 4, false);
+        const wireGeo = new THREE.TubeGeometry(curve, 12, 0.011, 4, false);
         ironParts.push(prepareForMerge(wireGeo));
         wireGeo.dispose();
       }
@@ -3374,23 +3376,25 @@ export class GhibliValleyScene implements ISpace {
       trainRoot.add(car);
     }
 
-    // Animated Chimney Steam Puffs (InstancedMesh ring buffer trailing in the coastal breeze)
-    const puffCount = 42;
-    const puffGeo = new THREE.IcosahedronGeometry(0.32, 1);
-    this.trainSmokeMaterial = new THREE.MeshStandardMaterial({
-      color: '#fbf9f4',
-      emissive: new THREE.Color('#e6edf5'),
-      emissiveIntensity: 0.22,
-      roughness: 0.94,
-      metalness: 0.0,
-      transparent: true,
-      opacity: 0.72,
-      depthWrite: false
-    });
+    // Animated Volumetric Noise-Eroded Steam Plumes (InstancedMesh billboard ring buffer)
+    const puffCount = 48;
+    const puffGeo = new THREE.PlaneGeometry(1.0, 1.0);
+    const puffLives = new Float32Array(puffCount).fill(1.0);
+    const puffSeeds = new Float32Array(puffCount);
+    for (let i = 0; i < puffCount; i++) {
+      puffSeeds[i] = ((i * 1.718) % 6.28318);
+    }
+    this.trainSmokeLifeAttr = new THREE.InstancedBufferAttribute(puffLives, 1);
+    this.trainSmokeLifeAttr.setUsage(THREE.DynamicDrawUsage);
+    puffGeo.setAttribute('aPuffLife', this.trainSmokeLifeAttr);
+    puffGeo.setAttribute('aPuffSeed', new THREE.InstancedBufferAttribute(puffSeeds, 1));
+
+    this.trainSmokeMaterial = createGhibliTrainSteamMaterial();
     this.trainSmokeMesh = new THREE.InstancedMesh(puffGeo, this.trainSmokeMaterial, puffCount);
     this.trainSmokeMesh.name = 'GhibliTrainSteamPuffs';
     this.trainSmokeMesh.frustumCulled = false;
     this.trainSmokeMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.trainSmokeMesh.renderOrder = 3;
 
     this.trainSmokePuffs = [];
     for (let i = 0; i < puffCount; i++) {
@@ -3432,7 +3436,11 @@ export class GhibliValleyScene implements ISpace {
       );
     }
 
-    // Update chimney steam puffs trailing behind locomotive car 0
+    if (this.trainSmokeMaterial) {
+      this.trainSmokeMaterial.uniforms.uTime.value = elapsedTime;
+    }
+
+    // Update volumetric steam puffs trailing behind locomotive car 0
     if (this.trainSmokeMesh && this.trainSmokePuffs.length > 0 && this.seaTrainCars[0]) {
       const leadCar = this.seaTrainCars[0];
       leadCar.updateMatrixWorld(true);
@@ -3447,23 +3455,23 @@ export class GhibliValleyScene implements ISpace {
       const puffCount = this.trainSmokePuffs.length;
       if (deltaTime <= 0) {
         // Pre-seed initial steam plume behind the chimney on frame 0
-        for (let i = 0; i < 16; i++) {
+        for (let i = 0; i < 20; i++) {
           const p = this.trainSmokePuffs[i];
-          const age = i * 0.19;
+          const age = i * 0.16;
           p.age = age;
           p.maxAge = 3.6;
           p.vx = wx - this.tmpTrainTan.x * 1.4;
-          p.vy = 1.45;
+          p.vy = 1.35;
           p.vz = wz - this.tmpTrainTan.z * 1.4;
           p.x = this.tmpChimneyWorld.x + p.vx * age;
           p.y = this.tmpChimneyWorld.y + p.vy * age;
           p.z = this.tmpChimneyWorld.z + p.vz * age;
-          p.scale = 0.55 + age * 0.65;
+          p.scale = 0.72 + age * 0.85;
         }
       } else {
         const dt = Math.min(Math.max(deltaTime, 0.001), 0.1);
         this.trainSmokeSpawnAccum += dt;
-        const spawnInterval = 0.11;
+        const spawnInterval = 0.09;
         while (this.trainSmokeSpawnAccum >= spawnInterval) {
           this.trainSmokeSpawnAccum -= spawnInterval;
           const p = this.trainSmokePuffs[this.trainSmokeHead];
@@ -3474,11 +3482,11 @@ export class GhibliValleyScene implements ISpace {
           p.y = this.tmpChimneyWorld.y + 0.05;
           p.z = this.tmpChimneyWorld.z + jitter2 * 0.08;
           p.vx = wx - this.tmpTrainTan.x * 0.9 + jitter * 0.25;
-          p.vy = 1.55 + Math.abs(jitter2) * 0.35;
+          p.vy = 1.45 + Math.abs(jitter2) * 0.35;
           p.vz = wz - this.tmpTrainTan.z * 0.9 + jitter2 * 0.25;
           p.age = 0;
           p.maxAge = 3.4 + Math.abs(jitter) * 0.8;
-          p.scale = 0.52;
+          p.scale = 0.68;
         }
 
         for (let i = 0; i < puffCount; i++) {
@@ -3490,7 +3498,7 @@ export class GhibliValleyScene implements ISpace {
             p.z += p.vz * dt;
             p.vx += (wx - p.vx) * dt * 0.65;
             p.vz += (wz - p.vz) * dt * 0.65;
-            p.vy = Math.max(0.45, p.vy - dt * 0.18);
+            p.vy = Math.max(0.42, p.vy - dt * 0.18);
           }
         }
       }
@@ -3501,19 +3509,19 @@ export class GhibliValleyScene implements ISpace {
         if (t >= 1.0 || !Number.isFinite(p.x)) {
           this.tmpPos.set(0, -100, 0);
           this.tmpScale.setScalar(0.0001);
+          if (this.trainSmokeLifeAttr) this.trainSmokeLifeAttr.setX(i, 1.0);
         } else {
-          const grow = 0.52 + t * 2.15;
-          const fadeOut = t > 0.62 ? Math.max(0.001, 1.0 - (t - 0.62) / 0.38) : 1.0;
-          const s = grow * fadeOut;
+          const s = 0.68 + t * 2.55;
           this.tmpPos.set(p.x, p.y, p.z);
-          this.tmpScale.set(s * 1.15, s * 0.92, s * 1.15);
+          this.tmpScale.setScalar(s);
+          if (this.trainSmokeLifeAttr) this.trainSmokeLifeAttr.setX(i, t);
         }
-        this.tmpEuler.set(i * 0.4, elapsedTime * 0.25 + i, i * 0.2);
-        this.tmpQuat.setFromEuler(this.tmpEuler);
+        this.tmpQuat.identity();
         this.tmpMat.compose(this.tmpPos, this.tmpQuat, this.tmpScale);
         this.trainSmokeMesh.setMatrixAt(i, this.tmpMat);
       }
       this.trainSmokeMesh.instanceMatrix.needsUpdate = true;
+      if (this.trainSmokeLifeAttr) this.trainSmokeLifeAttr.needsUpdate = true;
     }
   }
 
@@ -4275,7 +4283,7 @@ export class GhibliValleyScene implements ISpace {
           new THREE.Quaternion().setFromEuler(new THREE.Euler(0, rot, 0)),
           new THREE.Vector3(1, 1, 1)
         );
-        this.contactAoSpots.push({ x: tx, z: tz, rx: 1.25, rz: 1.25, rotY: rot, strength: 0.42 });
+        this.contactAoSpots.push({ x: tx, z: tz, rx: 1.55, rz: 1.35, rotY: rot, strength: 0.64 });
 
         // Cast-iron pedestal & round wooden tabletop
         addPart('iron', new THREE.CylinderGeometry(0.28, 0.34, 0.06, 10), [0, 0.03, 0], tMat);
@@ -4285,9 +4293,11 @@ export class GhibliValleyScene implements ISpace {
         addPart('wall', new THREE.CylinderGeometry(0.11, 0.08, 0.04, 8), [-0.18, 0.80, 0.12], tMat);
         addPart('terracotta', new THREE.SphereGeometry(0.075, 8, 6), [-0.18, 0.84, 0.12], tMat);
 
-        // Two timber-and-iron bistro chairs flanking each table
+        // Two timber-and-iron bistro chairs flanking each table (with individual chair leg Contact AO)
         for (const cSide of [-1, 1]) {
           const cx = cSide * 0.78;
+          const chWorld = new THREE.Vector3(cx, 0, 0).applyMatrix4(tMat);
+          this.contactAoSpots.push({ x: chWorld.x, z: chWorld.z, rx: 0.44, rz: 0.44, rotY: rot, strength: 0.62 });
           addPart('wood', new THREE.BoxGeometry(0.42, 0.05, 0.42), [cx, 0.46, 0], tMat);
           addPart('wood', new THREE.BoxGeometry(0.05, 0.46, 0.42), [cx + cSide * 0.19, 0.70, 0], tMat);
           for (const lx of [-0.17, 0.17]) {
@@ -4314,7 +4324,11 @@ export class GhibliValleyScene implements ISpace {
           new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0.58, 0)),
           new THREE.Vector3(1, 1, 1)
         );
-        this.contactAoSpots.push({ x: fx, z: fz, rx: 1.35, rz: 0.95, rotY: 0.58, strength: 0.46 });
+        this.contactAoSpots.push({ x: fx, z: fz, rx: 1.55, rz: 1.10, rotY: 0.58, strength: 0.68 });
+        for (const wz of [-0.52, 0.52]) {
+          const wPos = new THREE.Vector3(0.22, 0, wz).applyMatrix4(fMat);
+          this.contactAoSpots.push({ x: wPos.x, z: wPos.z, rx: 0.36, rz: 0.24, rotY: 0.58, strength: 0.66 });
+        }
 
         // Cart bed, side rails, handles & front prop legs (raised cleanly so wheels sit on top of cobbles)
         addPart('wood', new THREE.BoxGeometry(1.48, 0.10, 0.92), [0, 0.58, 0], fMat);
@@ -4545,7 +4559,187 @@ export class GhibliValleyScene implements ISpace {
     }
 
     // -------------------------------------------------------------------------
-    // 3. Low Stone Garden Walls & Terraced Garden Stone Stairs
+    // 3. Connect Every Cottage with Garden Paths, Split-Rail Fences, Vegetable Plots, Village Well & Waterfront Props
+    // -------------------------------------------------------------------------
+    const pathRand = mulberry32(9021);
+    const addSplitRailFence = (x1: number, z1: number, x2: number, z2: number) => {
+      const dist = Math.hypot(x2 - x1, z2 - z1);
+      const panels = Math.max(1, Math.round(dist / 2.2));
+      for (let p = 0; p < panels; p++) {
+        const t0 = p / panels;
+        const t1 = (p + 1) / panels;
+        const px0 = x1 + (x2 - x1) * t0;
+        const pz0 = z1 + (z2 - z1) * t0;
+        const px1 = x1 + (x2 - x1) * t1;
+        const pz1 = z1 + (z2 - z1) * t1;
+        const py0 = getGhibliValleyHeight(px0, pz0);
+        const py1 = getGhibliValleyHeight(px1, pz1);
+        const segLen = Math.hypot(px1 - px0, pz1 - pz0);
+        const yaw = -Math.atan2(pz1 - pz0, px1 - px0);
+        const pitch = Math.atan2(py1 - py0, segLen);
+        const postM = new THREE.Matrix4().makeTranslation(px0, py0, pz0);
+        addPart('wood', new THREE.CylinderGeometry(0.065, 0.08, 1.05, 6), [0, 0.45, 0], postM);
+        this.contactAoSpots.push({ x: px0, z: pz0, rx: 0.28, rz: 0.28, rotY: 0, strength: 0.42 });
+        const midM = new THREE.Matrix4().compose(
+          new THREE.Vector3((px0 + px1) * 0.5, (py0 + py1) * 0.5, (pz0 + pz1) * 0.5),
+          new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yaw, pitch, 'YXZ')),
+          new THREE.Vector3(1, 1, 1)
+        );
+        addPart('wood', new THREE.BoxGeometry(segLen + 0.08, 0.075, 0.065), [0, 0.80, 0], midM);
+        addPart('wood', new THREE.BoxGeometry(segLen + 0.08, 0.075, 0.065), [0, 0.44, 0], midM);
+        if (p === panels - 1) {
+          const endM = new THREE.Matrix4().makeTranslation(px1, py1, pz1);
+          addPart('wood', new THREE.CylinderGeometry(0.065, 0.08, 1.05, 6), [0, 0.45, 0], endM);
+          this.contactAoSpots.push({ x: px1, z: pz1, rx: 0.28, rz: 0.28, rotY: 0, strength: 0.42 });
+        }
+      }
+    };
+
+    const addGardenPath = (sx: number, sz: number, ex: number, ez: number) => {
+      const dist = Math.hypot(ex - sx, ez - sz);
+      const steps = Math.max(4, Math.round(dist / 0.85));
+      const perpX = -(ez - sz) / Math.max(0.01, dist);
+      const perpZ = (ex - sx) / Math.max(0.01, dist);
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const curve = Math.sin(t * Math.PI) * (pathRand() > 0.5 ? 0.55 : -0.45);
+        const px = sx + (ex - sx) * t + perpX * curve + (pathRand() - 0.5) * 0.14;
+        const pz = sz + (ez - sz) * t + perpZ * curve + (pathRand() - 0.5) * 0.14;
+        const py = getGhibliValleyHeight(px, pz) + 0.018;
+        this.exclusionCircles.push({ x: px, z: pz, r: 0.72 });
+        const stoneM = new THREE.Matrix4().compose(
+          new THREE.Vector3(px, py, pz),
+          new THREE.Quaternion().setFromEuler(new THREE.Euler(0, pathRand() * Math.PI, 0)),
+          new THREE.Vector3(1, 1, 1)
+        );
+        const sw = 0.62 + pathRand() * 0.28;
+        const sd = 0.48 + pathRand() * 0.24;
+        addPart('stone', new THREE.CylinderGeometry(sw * 0.55, sw * 0.62, 0.10, 7), [0, 0, 0], stoneM);
+        if (i % 2 === 0) {
+          const pebbleM = new THREE.Matrix4().makeTranslation(px + perpX * 0.35, py - 0.01, pz + perpZ * 0.35);
+          addPart('stone', new THREE.BoxGeometry(sd * 0.45, 0.06, sd * 0.40), [0, 0, 0], pebbleM);
+        }
+      }
+    };
+
+    cottages.forEach((c, idx) => {
+      const cy = getGhibliValleyHeight(c.x, c.z) - 0.15;
+      const cMat = new THREE.Matrix4().compose(
+        new THREE.Vector3(c.x, cy, c.z),
+        new THREE.Quaternion().setFromEuler(new THREE.Euler(0, c.rotY, 0)),
+        new THREE.Vector3(1, 1, 1)
+      );
+      const doorWorld = new THREE.Vector3(-0.75, 0, -c.d * 0.5 - 1.15).applyMatrix4(cMat);
+      const rillX = getGhibliRillCenterX(c.z);
+      const isEastOfRill = c.x > rillX + 1.5 && c.z > -22 && c.z < 26;
+
+      let targetX: number;
+      let targetZ: number;
+      if (Math.abs(c.x) > 55) {
+        // Distant east/west bay cottages connect directly to the coastal promenade
+        targetX = c.x;
+        targetZ = getCoastlineZ(c.x) + 3.2;
+      } else if (isEastOfRill) {
+        // East-bank cottages connect cleanly either to Stone Arch Footbridge east ramp or seaside promenade
+        if (c.z < -8.0) {
+          targetX = c.x - 3.5;
+          targetZ = getCoastlineZ(c.x - 3.5) + 3.4;
+        } else {
+          const bx = getGhibliRillCenterX(2.5) + 3.2;
+          targetX = bx;
+          targetZ = 2.5;
+        }
+      } else if (c.z < -20.0 && Math.abs(c.x) < 30.0) {
+        // Bayfront cottages connect to seaside stone promenade
+        targetX = c.x;
+        targetZ = getCoastlineZ(c.x) + 3.2;
+      } else {
+        // Inland cottages connect directly to the main winding cobblestone road
+        targetZ = Math.max(-24, Math.min(92, c.z));
+        targetX = getGhibliRoadCenterX(targetZ) + (c.x < getGhibliRoadCenterX(targetZ) ? -1.85 : 1.85);
+      }
+      addGardenPath(doorWorld.x, doorWorld.z, targetX, targetZ);
+
+      // Split-rail garden fence along one yard flank + barrel/firewood/vegetable plot props
+      const sideSign = c.x < 0 ? 1 : -1;
+      const fx1 = c.x + sideSign * (c.w * 0.5 + 1.1);
+      const fz1 = c.z - c.d * 0.55;
+      const fx2 = fx1 + sideSign * 0.8;
+      const fz2 = c.z + c.d * 0.85;
+      addSplitRailFence(fx1, fz1, fx2, fz2);
+
+      // Raised timber vegetable plot beside alternating cottages
+      if (idx % 2 === 0) {
+        const vx = c.x - sideSign * (c.w * 0.5 + 2.1);
+        const vz = c.z + 0.4;
+        if (!this.isExcludedFromFlora(vx, vz)) {
+          const vy = getGhibliValleyHeight(vx, vz);
+          const vMat = new THREE.Matrix4().compose(
+            new THREE.Vector3(vx, vy, vz),
+            new THREE.Quaternion().setFromEuler(new THREE.Euler(0, c.rotY, 0)),
+            new THREE.Vector3(1, 1, 1)
+          );
+          this.exclusionCircles.push({ x: vx, z: vz, r: 1.75 });
+          this.contactAoSpots.push({ x: vx, z: vz, rx: 1.5, rz: 1.0, rotY: c.rotY, strength: 0.45 });
+          addPart('wood', new THREE.BoxGeometry(2.2, 0.24, 0.10), [0, 0.12, -0.58], vMat);
+          addPart('wood', new THREE.BoxGeometry(2.2, 0.24, 0.10), [0, 0.12, 0.58], vMat);
+          addPart('wood', new THREE.BoxGeometry(0.10, 0.24, 1.24), [-1.05, 0.12, 0], vMat);
+          addPart('wood', new THREE.BoxGeometry(0.10, 0.24, 1.24), [1.05, 0.12, 0], vMat);
+          addPart('stone', new THREE.BoxGeometry(2.0, 0.16, 1.06), [0, 0.09, 0], vMat);
+          for (let gx = -0.72; gx <= 0.73; gx += 0.36) {
+            for (let gz = -0.28; gz <= 0.29; gz += 0.56) {
+              addPart('flowers', new THREE.DodecahedronGeometry(0.14, 0), [gx, 0.24, gz], vMat, [gx, gz, 0], '#3c6f28');
+              addPart('flowers', new THREE.DodecahedronGeometry(0.08, 0), [gx + 0.05, 0.30, gz - 0.04], vMat, [0.4, gx, 0], '#6ea33d');
+            }
+          }
+        }
+      }
+
+      // Wooden barrel beside cottage corner
+      const brPos = new THREE.Vector3(c.w * 0.5 + 0.45, 0, -c.d * 0.35).applyMatrix4(cMat);
+      const brY = getGhibliValleyHeight(brPos.x, brPos.z);
+      const brM = new THREE.Matrix4().makeTranslation(brPos.x, brY, brPos.z);
+      addPart('wood', new THREE.CylinderGeometry(0.24, 0.24, 0.64, 10), [0, 0.32, 0], brM);
+      addPart('iron', new THREE.CylinderGeometry(0.25, 0.25, 0.04, 10), [0, 0.18, 0], brM);
+      addPart('iron', new THREE.CylinderGeometry(0.25, 0.25, 0.04, 10), [0, 0.48, 0], brM);
+      this.contactAoSpots.push({ x: brPos.x, z: brPos.z, rx: 0.38, rz: 0.38, rotY: 0, strength: 0.48 });
+    });
+
+    // Central Stone Village Well with Timber Roof & Bucket at (-6.2, -2.5)
+    {
+      const wx = -6.2;
+      const wz = -2.5;
+      const wy = getGhibliValleyHeight(wx, wz);
+      const wMat = new THREE.Matrix4().makeTranslation(wx, wy, wz);
+      this.exclusionCircles.push({ x: wx, z: wz, r: 1.9 });
+      this.contactAoSpots.push({ x: wx, z: wz, rx: 1.45, rz: 1.45, rotY: 0, strength: 0.56 });
+      addPart('stone', new THREE.CylinderGeometry(0.88, 0.94, 0.85, 14), [0, 0.42, 0], wMat);
+      addPart('stone', new THREE.CylinderGeometry(0.98, 0.98, 0.12, 14), [0, 0.88, 0], wMat);
+      addPart('wood', new THREE.BoxGeometry(0.12, 1.55, 0.12), [-0.76, 1.58, 0], wMat);
+      addPart('wood', new THREE.BoxGeometry(0.12, 1.55, 0.12), [0.76, 1.58, 0], wMat);
+      addPart('wood', new THREE.CylinderGeometry(0.07, 0.07, 1.42, 8), [0, 1.52, 0], wMat, [0, 0, Math.PI * 0.5]);
+      addPart('terracotta', createGableRoofGeometry(2.15, 0.72, 1.45), [0, 2.28, 0], wMat);
+      addPart('wood', new THREE.CylinderGeometry(0.18, 0.15, 0.28, 10), [0, 1.15, 0], wMat);
+    }
+
+    // Waterfront Terrace Props along the seaside stone promenade (crates, barrels, planters)
+    for (const [px, pz] of [
+      [-18.0, getCoastlineZ(-18.0) + 2.5],
+      [14.5, getCoastlineZ(14.5) + 2.4],
+      [29.5, getCoastlineZ(29.5) + 2.6],
+      [-34.0, getCoastlineZ(-34.0) + 2.5]
+    ]) {
+      const py = getGhibliValleyHeight(px, pz) + 0.02;
+      const pm = new THREE.Matrix4().makeTranslation(px, py, pz);
+      this.contactAoSpots.push({ x: px, z: pz, rx: 0.85, rz: 0.75, rotY: 0, strength: 0.52 });
+      addPart('wood', new THREE.BoxGeometry(0.68, 0.48, 0.52), [-0.28, 0.24, 0], pm, [0, 0.25, 0]);
+      addPart('wood', new THREE.CylinderGeometry(0.24, 0.24, 0.68, 10), [0.35, 0.34, 0.12], pm);
+      addPart('iron', new THREE.CylinderGeometry(0.25, 0.25, 0.04, 10), [0.35, 0.20, 0.12], pm);
+      addPart('iron', new THREE.CylinderGeometry(0.25, 0.25, 0.04, 10), [0.35, 0.48, 0.12], pm);
+    }
+
+    // -------------------------------------------------------------------------
+    // 4. Low Stone Garden Walls & Terraced Garden Stone Stairs
     // -------------------------------------------------------------------------
     const wallRuns = [
       { x1: -6.8, z1: -11.5, x2: -10.2, z2: -12.6 },
@@ -4716,26 +4910,40 @@ export class GhibliValleyScene implements ISpace {
   ): void {
     if (chimneyPositions.length === 0) return;
 
-    const count = 210;
-    const positions = new Float32Array(count * 3);
-    const phases = new Float32Array(count);
+    const puffsPerChimney = 18;
+    const count = chimneyPositions.length * puffsPerChimney;
+    const geo = new THREE.PlaneGeometry(1.0, 1.0);
+    const origins = new Float32Array(count * 4);
+    const seeds = new Float32Array(count * 2);
 
-    for (let i = 0; i < count; i++) {
-      const origin = chimneyPositions[i % chimneyPositions.length];
-      positions[i * 3] = origin.x;
-      positions[i * 3 + 1] = origin.y;
-      positions[i * 3 + 2] = origin.z;
-      phases[i] = Math.floor(i / chimneyPositions.length) / (count / chimneyPositions.length);
+    let idx = 0;
+    for (let c = 0; c < chimneyPositions.length; c++) {
+      const origin = chimneyPositions[c];
+      for (let p = 0; p < puffsPerChimney; p++) {
+        origins[idx * 4] = origin.x;
+        origins[idx * 4 + 1] = origin.y;
+        origins[idx * 4 + 2] = origin.z;
+        origins[idx * 4 + 3] = c === 0 ? 1.15 : 0.85;
+        seeds[idx * 2] = p / puffsPerChimney;
+        seeds[idx * 2 + 1] = ((c * 1.37 + p * 0.43) % 1.0) * 6.28318;
+        idx++;
+      }
     }
 
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-    geo.setAttribute('aPhase', new THREE.BufferAttribute(phases, 1));
+    geo.setAttribute('aOrigin', new THREE.InstancedBufferAttribute(origins, 4));
+    geo.setAttribute('aSeed', new THREE.InstancedBufferAttribute(seeds, 2));
 
     this.smokeMaterial = createGhibliChimneySmokeMaterial(windDir2D);
-    const points = new THREE.Points(geo, this.smokeMaterial);
-    points.name = 'BakeryChimneySmoke';
-    this.scene.add(points);
+    const mesh = new THREE.InstancedMesh(geo, this.smokeMaterial, count);
+    mesh.name = 'BakeryChimneySmoke';
+    mesh.frustumCulled = false;
+    mesh.renderOrder = 3;
+    const identity = new THREE.Matrix4();
+    for (let i = 0; i < count; i++) {
+      mesh.setMatrixAt(i, identity);
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+    this.scene.add(mesh);
   }
 
   private createCrossedLeafCardGeometry(cardSize: number): THREE.BufferGeometry {
@@ -5094,9 +5302,9 @@ export class GhibliValleyScene implements ISpace {
     const scale = new THREE.Vector3();
     const col = new THREE.Color();
 
-    const innerShadowCol = new THREE.Color('#1a3d14');
-    const midEmeraldCol = new THREE.Color('#4a922d');
-    const sunlitGoldCol = new THREE.Color('#a8de54');
+    const innerShadowCol = new THREE.Color('#143010');
+    const midEmeraldCol = new THREE.Color('#346624');
+    const sunlitGoldCol = new THREE.Color('#729e3a');
 
     const crownCenterY = 10.6;
     for (let i = 0; i < leafCount; i++) {
@@ -5193,25 +5401,49 @@ export class GhibliValleyScene implements ISpace {
     core.position.set(lx, ly + 1.48, lz);
     treeGroup.add(core);
 
-    const gx = -13.0;
-    const gz = -7.2;
+    // Reposition SpiritShrineGate cleanly away from the camphor trunk & buttress roots, facing the plaza
+    const gx = -10.0;
+    const gz = -5.6;
+    const gateYaw = 0.68;
     const gy = getGhibliValleyHeight(gx, gz);
-    this.contactAoSpots.push({ x: gx, z: gz, rx: 1.75, rz: 0.65, rotY: 0.52, strength: 0.45 });
+    this.exclusionCircles.push({ x: gx, z: gz, r: 2.2 });
+    this.contactAoSpots.push({ x: gx, z: gz, rx: 1.85, rz: 0.72, rotY: gateYaw, strength: 0.56 });
     const gateGeos: THREE.BufferGeometry[] = [];
     const gateMat4 = new THREE.Matrix4().compose(
       new THREE.Vector3(gx, gy, gz),
-      new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0.52, 0)),
+      new THREE.Quaternion().setFromEuler(new THREE.Euler(0, gateYaw, 0)),
       new THREE.Vector3(1, 1, 1)
     );
-    const addGate = (g: THREE.BufferGeometry, px: number, py: number, pz: number) => {
+    const addGate = (g: THREE.BufferGeometry, px: number, py: number, pz: number, rz = 0) => {
+      if (rz !== 0) g.rotateZ(rz);
       g.translate(px, py, pz);
       gateGeos.push(prepareForMerge(g, gateMat4));
       g.dispose();
     };
-    addGate(new THREE.CylinderGeometry(0.14, 0.18, 2.9, 8), -1.05, 1.35, 0);
-    addGate(new THREE.CylinderGeometry(0.14, 0.18, 2.9, 8), 1.05, 1.35, 0);
-    addGate(new THREE.BoxGeometry(2.95, 0.22, 0.28), 0, 2.75, 0);
-    addGate(new THREE.BoxGeometry(2.55, 0.16, 0.18), 0, 2.25, 0);
+    addGate(new THREE.CylinderGeometry(0.13, 0.17, 3.05, 8), -1.05, 1.42, 0);
+    addGate(new THREE.CylinderGeometry(0.13, 0.17, 3.05, 8), 1.05, 1.42, 0);
+    // Stone column base shoes (kamebara)
+    const gateBaseGeos: THREE.BufferGeometry[] = [];
+    const addGateStone = (g: THREE.BufferGeometry, wx: number, wy: number, wz: number, yaw = 0) => {
+      g.rotateY(yaw);
+      g.translate(wx, wy, wz);
+      gateBaseGeos.push(prepareForMerge(g));
+      g.dispose();
+    };
+    const gCos = Math.cos(gateYaw);
+    const gSin = Math.sin(gateYaw);
+    for (const sx of [-1.05, 1.05]) {
+      const bx = gx + sx * gCos;
+      const bz = gz - sx * gSin;
+      addGateStone(new THREE.CylinderGeometry(0.24, 0.28, 0.36, 8), bx, getGhibliValleyHeight(bx, bz) + 0.14, bz);
+    }
+    // Gently upturned Myojin kasagi lintel + nuki tie beam + central tablet (gakuzuka)
+    addGate(new THREE.BoxGeometry(3.25, 0.20, 0.30), 0, 2.88, 0);
+    addGate(new THREE.BoxGeometry(0.55, 0.12, 0.30), -1.48, 2.94, 0, -0.18);
+    addGate(new THREE.BoxGeometry(0.55, 0.12, 0.30), 1.48, 2.94, 0, 0.18);
+    addGate(new THREE.BoxGeometry(2.65, 0.15, 0.18), 0, 2.34, 0);
+    addGate(new THREE.BoxGeometry(0.30, 0.42, 0.12), 0, 2.60, 0);
+
     const mergedGate = mergeGeometries(gateGeos, false);
     gateGeos.forEach((g) => g.dispose());
     if (mergedGate) {
@@ -5222,7 +5454,684 @@ export class GhibliValleyScene implements ISpace {
       treeGroup.add(gateMesh);
     }
 
+    // Stepped Stone Shrine Approach Path from the cobblestone road/plaza through the Torii gate to the Camphor Shrine
+    const approachStart = new THREE.Vector2(-5.2, -3.2);
+    const approachEnd = new THREE.Vector2(-13.2, -8.2);
+    const approachSteps = 14;
+    for (let st = 0; st <= approachSteps; st++) {
+      const t = st / approachSteps;
+      const sx = approachStart.x + (approachEnd.x - approachStart.x) * t;
+      const sz = approachStart.y + (approachEnd.y - approachStart.y) * t;
+      const sy = getGhibliValleyHeight(sx, sz) + 0.02;
+      this.exclusionCircles.push({ x: sx, z: sz, r: 0.95 });
+      const stepW = st === approachSteps ? 2.6 : 1.75;
+      const stepD = st === approachSteps ? 2.2 : 0.72;
+      addGateStone(
+        scaleGeometryUvs(new THREE.BoxGeometry(stepW, 0.20, stepD), 1.0, 0.5),
+        sx,
+        sy,
+        sz,
+        gateYaw
+      );
+    }
+    const mergedApproach = mergeGeometries(gateBaseGeos, false);
+    gateBaseGeos.forEach((g) => g.dispose());
+    if (mergedApproach) {
+      const approachMesh = new THREE.Mesh(mergedApproach, stoneMat);
+      approachMesh.name = 'SpiritShrineSteppedApproach';
+      approachMesh.castShadow = true;
+      approachMesh.receiveShadow = true;
+      treeGroup.add(approachMesh);
+    }
+
     this.scene.add(treeGroup);
+  }
+
+  /**
+   * Builds organic multi-branching coastal conifers & cypresses with gnarled bark trunks,
+   * ascending lateral limbs, interior woody twigs, and layered botanical needle alpha-cards
+   * (completely replacing the old stacked-cone pine trees).
+   */
+  private buildBotanicalConifers(pbr: PbrSceneAssets, sunDir: THREE.Vector3): void {
+    const spots: Array<[number, number, number]> = [
+      // Framing Headland Lighthouse & Keeper's Garden
+      [-54.5, -16.5, 1.05], [-50.5, -15.0, 1.18], [-69.5, -22.5, 1.12], [-66.0, -17.5, 0.96],
+      [-46.5, -19.0, 1.08], [-43.0, -15.5, 0.98],
+      // Framing Windmill Bakery & Coastal Promenade Ridge
+      [19.2, -14.2, 1.15], [22.4, -12.0, 0.95], [-19.5, -19.5, 1.12], [-22.5, -17.0, 1.02],
+      [34.5, -18.5, 1.20], [38.0, -16.0, 1.04],
+      // Lining the Upper Cobblestone Road & Milestone Archway
+      [getGhibliRoadCenterX(62) - 5.4, 62, 1.12], [getGhibliRoadCenterX(62) + 5.6, 62, 1.06],
+      [getGhibliRoadCenterX(74) - 5.6, 74, 1.18], [getGhibliRoadCenterX(74) + 5.4, 74, 1.10],
+      [getGhibliRoadCenterX(86) - 5.5, 86, 1.15], [getGhibliRoadCenterX(86) + 5.6, 86, 1.20],
+      [getGhibliRoadCenterX(96) - 5.6, 97.5, 1.26], [getGhibliRoadCenterX(96) + 5.8, 97.5, 1.22],
+      // East & West Bell-Tower focal silhouettes
+      [66.0, -18.5, 1.14], [74.0, -19.0, 1.06], [-80.0, -16.5, 1.12], [-88.0, -17.0, 1.05],
+      // Top-left & top-right upper hillside conifer groves breaking up the distant mountain silhouette
+      [-76, 16, 1.22], [-88, 28, 1.28], [-98, 42, 1.25], [-112, 34, 1.32],
+      [-120, 56, 1.35], [-104, 72, 1.30], [-132, 74, 1.36], [-86, 88, 1.28],
+      [-64, 52, 1.20], [-136, 18, 1.24], [84, 16, 1.20], [96, 36, 1.26],
+      [114, 58, 1.30], [102, 78, 1.28], [126, 74, 1.34]
+    ];
+
+    const trunkParts: THREE.BufferGeometry[] = [];
+    const mainTrunk = createBranchTubeGeometry(
+      [
+        new THREE.Vector3(0, -0.30, 0),
+        new THREE.Vector3(-0.06, 2.2, 0.04),
+        new THREE.Vector3(0.05, 5.1, -0.04),
+        new THREE.Vector3(-0.03, 7.6, 0.02),
+        new THREE.Vector3(0.0, 9.4, 0.0)
+      ],
+      0.34,
+      0.06,
+      8,
+      10,
+      { furrowAmp: 0.09, buttressFluting: 0.26, mossHeightRatio: 0.42, rootAoRatio: 0.22, uvScaleU: 0.45, uvScaleV: 6.5, seed: 3.4 }
+    );
+    trunkParts.push(prepareForMerge(mainTrunk, undefined, true));
+    mainTrunk.dispose();
+
+    // Flared root buttresses
+    for (let r = 0; r < 4; r++) {
+      const ang = (r / 4) * Math.PI * 2 + 0.35;
+      const ca = Math.cos(ang);
+      const sa = Math.sin(ang);
+      const rootGeo = createBranchTubeGeometry(
+        [
+          new THREE.Vector3(ca * 0.14, 0.48, sa * 0.14),
+          new THREE.Vector3(ca * 0.46, 0.10, sa * 0.46),
+          new THREE.Vector3(ca * 0.78, -0.24, sa * 0.78)
+        ],
+        0.13,
+        0.04,
+        5,
+        4,
+        { furrowAmp: 0.06, mossHeightRatio: 0.85, rootAoRatio: 0.12, uvScaleU: 0.4, uvScaleV: 3.2, seed: 6.1 + r }
+      );
+      trunkParts.push(prepareForMerge(rootGeo, undefined, true));
+      rootGeo.dispose();
+    }
+
+    // Organic ascending conifer bough whorls (replacing stacked geometric cones)
+    const boughAnchors: Array<{ x: number; y: number; z: number; r: number }> = [];
+    const whorls = 7;
+    for (let w = 0; w < whorls; w++) {
+      const t = w / (whorls - 1);
+      const yBase = 2.0 + t * 6.5;
+      const limbLen = (1.55 - t * 1.15);
+      const limbsInWhorl = w < 4 ? 4 : 3;
+      for (let l = 0; l < limbsInWhorl; l++) {
+        const ang = (l / limbsInWhorl) * Math.PI * 2 + w * 0.85;
+        const tipX = Math.cos(ang) * limbLen;
+        const tipZ = Math.sin(ang) * limbLen;
+        const tipY = yBase + 0.55 + t * 0.45;
+        const bough = createBranchTubeGeometry(
+          [
+            new THREE.Vector3(0, yBase, 0),
+            new THREE.Vector3(tipX * 0.52, yBase + 0.22, tipZ * 0.52),
+            new THREE.Vector3(tipX, tipY, tipZ)
+          ],
+          0.085 * (1 - t * 0.55),
+          0.024,
+          5,
+          4,
+          { furrowAmp: 0.05, mossHeightRatio: 0.0, rootAoRatio: 0.0, uvScaleU: 0.4, uvScaleV: 3.0, seed: w * 3.1 + l }
+        );
+        trunkParts.push(prepareForMerge(bough, undefined, true));
+        bough.dispose();
+        boughAnchors.push({ x: tipX * 0.82, y: tipY + 0.12, z: tipZ * 0.82, r: 0.72 - t * 0.26 });
+      }
+    }
+    boughAnchors.push({ x: 0, y: 9.65, z: 0, r: 0.46 });
+    boughAnchors.push({ x: 0, y: 8.95, z: 0, r: 0.56 });
+
+    const trunkGeo = mergeGeometries(trunkParts, false)!;
+    trunkParts.forEach((g) => g.dispose());
+
+    const barkMat = applyWorldSpaceWeathering(
+      new THREE.MeshStandardMaterial({
+        map: pbr.oakBark.map,
+        normalMap: pbr.oakBark.normalMap,
+        normalScale: new THREE.Vector2(1.45, 1.45),
+        roughnessMap: pbr.oakBark.roughnessMap,
+        roughness: 1.0,
+        aoMap: pbr.oakBark.aoMap,
+        vertexColors: true
+      }),
+      { macroScale: 0.40, mossHeight: 1.4, mossColor: '#355424', dampRoughness: 0.48, dirtTint: '#3a2a1c' }
+    );
+
+    const trunks = new THREE.InstancedMesh(trunkGeo, barkMat, spots.length);
+    trunks.name = 'BotanicalConiferTrunks';
+    trunks.castShadow = true;
+    trunks.receiveShadow = true;
+
+    const twigsPerTree = 14;
+    const twigGeo = createWoodyTwigSprayGeometry(7.3);
+    const twigs = new THREE.InstancedMesh(twigGeo, barkMat, spots.length * twigsPerTree);
+    twigs.name = 'BotanicalConiferTwigs';
+    twigs.castShadow = true;
+
+    const cardsPerTree = 115;
+    const leafGeo = this.createCrossedLeafCardGeometry(0.92);
+    const { material: needleMat, depthMaterial: needleDepthMat } = this.createFoliageCardMaterial(
+      pbr.leafAtlas,
+      sunDir,
+      this.currentConfig?.wind?.speed ?? 2.2
+    );
+    const foliage = new THREE.InstancedMesh(leafGeo, needleMat, spots.length * cardsPerTree);
+    foliage.name = 'BotanicalConiferFoliage';
+    foliage.castShadow = true;
+    foliage.receiveShadow = true;
+    foliage.customDepthMaterial = needleDepthMat;
+
+    const rand = mulberry32(6143);
+    const treeMat = new THREE.Matrix4();
+    const cardMat = new THREE.Matrix4();
+    const combinedMat = new THREE.Matrix4();
+    const pVec = new THREE.Vector3();
+    const qQuat = new THREE.Quaternion();
+    const eEuler = new THREE.Euler();
+    const sVec = new THREE.Vector3();
+    const col = new THREE.Color();
+
+    const innerConifer = new THREE.Color('#102412');
+    const midConifer = new THREE.Color('#244a24');
+    const tipConifer = new THREE.Color('#527c36');
+
+    let cardIdx = 0;
+    let twigIdx = 0;
+    spots.forEach(([x, z, s], i) => {
+      const y = getGhibliValleyHeight(x, z) - 0.14;
+      this.exclusionCircles.push({ x, z, r: 1.45 * s });
+      this.contactAoSpots.push({ x, z, rx: 1.35 * s, rz: 1.35 * s, rotY: 0, strength: 0.56 });
+
+      treeMat.compose(
+        new THREE.Vector3(x, y, z),
+        new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), i * 1.7),
+        new THREE.Vector3(s, s * (0.94 + (i % 3) * 0.08), s)
+      );
+      trunks.setMatrixAt(i, treeMat);
+
+      for (let t = 0; t < twigsPerTree; t++) {
+        const anchor = boughAnchors[t % boughAnchors.length];
+        const ang = rand() * Math.PI * 2;
+        const rad = anchor.r * (0.25 + 0.55 * rand());
+        pVec.set(anchor.x + Math.cos(ang) * rad, anchor.y + (rand() - 0.5) * 0.4, anchor.z + Math.sin(ang) * rad);
+        eEuler.set((rand() - 0.5) * 0.9, rand() * Math.PI * 2, (rand() - 0.5) * 0.9);
+        qQuat.setFromEuler(eEuler);
+        const ts = 0.52 + rand() * 0.38;
+        sVec.set(ts, ts, ts);
+        cardMat.compose(pVec, qQuat, sVec);
+        combinedMat.multiplyMatrices(treeMat, cardMat);
+        twigs.setMatrixAt(twigIdx++, combinedMat);
+      }
+
+      for (let k = 0; k < cardsPerTree; k++) {
+        const anchor = boughAnchors[k % boughAnchors.length];
+        const theta = rand() * Math.PI * 2;
+        const phi = Math.acos(2 * rand() - 1);
+        const shell = 0.35 + 0.65 * Math.cbrt(rand());
+        const rad = anchor.r * shell;
+        const lx = anchor.x + rad * Math.sin(phi) * Math.cos(theta);
+        const ly = anchor.y + rad * Math.cos(phi) * 0.62;
+        const lz = anchor.z + rad * Math.sin(phi) * Math.sin(theta);
+
+        pVec.set(lx, ly, lz);
+        eEuler.set((rand() - 0.5) * 1.1, rand() * Math.PI * 2, (rand() - 0.5) * 1.1);
+        qQuat.setFromEuler(eEuler);
+        const cs = 0.65 + rand() * 0.42;
+        sVec.set(cs, cs * 0.85, cs);
+        cardMat.compose(pVec, qQuat, sVec);
+        combinedMat.multiplyMatrices(treeMat, cardMat);
+        foliage.setMatrixAt(cardIdx, combinedMat);
+
+        const hNorm = Math.max(0, Math.min(1, (ly - 1.8) / 8.2));
+        const lf = Math.max(0, Math.min(1, shell * 0.45 + hNorm * 0.42 + (rand() - 0.5) * 0.14));
+        if (lf < 0.45) {
+          col.copy(innerConifer).lerp(midConifer, lf / 0.45);
+        } else {
+          col.copy(midConifer).lerp(tipConifer, (lf - 0.45) / 0.55);
+        }
+        foliage.setColorAt(cardIdx, col);
+        cardIdx++;
+      }
+    });
+
+    trunks.instanceMatrix.needsUpdate = true;
+    twigs.instanceMatrix.needsUpdate = true;
+    foliage.instanceMatrix.needsUpdate = true;
+    if (foliage.instanceColor) foliage.instanceColor.needsUpdate = true;
+
+    this.scene.add(trunks);
+    this.scene.add(twigs);
+    this.scene.add(foliage);
+
+    // Mossy granite boulder outcrops across the western mound & outer hillside flanks
+    const outcropGeo = createSculptedGraniteBoulderGeometry(83.7, 1.45, 0.92, 1.25, 2);
+    const outcropMat = applyWorldSpaceWeathering(
+      new THREE.MeshStandardMaterial({
+        map: pbr.graniteCliff.map,
+        normalMap: pbr.graniteCliff.normalMap,
+        normalScale: new THREE.Vector2(1.6, 1.6),
+        roughnessMap: pbr.graniteCliff.roughnessMap,
+        roughness: 1.0,
+        aoMap: pbr.graniteCliff.aoMap
+      }),
+      { macroScale: 0.28, mossHeight: 4.5, mossColor: '#3e5e26', dampRoughness: 0.42, dirtTint: '#3e3528' }
+    );
+    const outcropSpots: Array<[number, number, number]> = [
+      [-64, 14, 1.3], [-78, 22, 1.6], [-96, 36, 1.8], [-114, 48, 2.0],
+      [-86, 56, 1.5], [-108, 24, 1.7], [-128, 66, 2.1], [-140, 34, 1.9],
+      [-52, 42, 1.3], [-72, 74, 1.6], [-44, 62, 1.4],
+      [62, 18, 1.4], [84, 34, 1.6], [104, 46, 1.8], [124, 62, 1.9],
+      [74, 64, 1.5], [94, 78, 1.7], [56, 48, 1.3]
+    ];
+    const outcropMesh = new THREE.InstancedMesh(outcropGeo, outcropMat, outcropSpots.length);
+    outcropMesh.name = 'HillsideGraniteOutcrops';
+    outcropMesh.castShadow = true;
+    outcropMesh.receiveShadow = true;
+    const oMat = new THREE.Matrix4();
+    const oQuat = new THREE.Quaternion();
+    outcropSpots.forEach(([ox, oz, os], idx) => {
+      const oy = getGhibliValleyHeight(ox, oz) - 0.12;
+      this.exclusionCircles.push({ x: ox, z: oz, r: 1.8 * os });
+      this.contactAoSpots.push({ x: ox, z: oz, rx: 1.65 * os, rz: 1.45 * os, rotY: idx * 0.7, strength: 0.56 });
+      oQuat.setFromEuler(new THREE.Euler(0.08, idx * 1.15, -0.06));
+      oMat.compose(new THREE.Vector3(ox, oy, oz), oQuat, new THREE.Vector3(os, os * 0.85, os * 1.1));
+      outcropMesh.setMatrixAt(idx, oMat);
+    });
+    outcropMesh.instanceMatrix.needsUpdate = true;
+    this.scene.add(outcropMesh);
+  }
+
+  /**
+   * Builds airy multi-card botanical flowering shrubs & outer hillside hedgerows with
+   * branching woody twigs, dark leaf-card occlusion, and delicate blossom clusters
+   * (replacing smooth pastel clay-blob spheres).
+   */
+  private buildFloweringShrubs(pbr: PbrSceneAssets, sunDir: THREE.Vector3): void {
+    const shrubSpecs: Array<{ x: number; z: number; s: number; hasFlowers: boolean }> = [];
+    const rand = mulberry32(5521);
+
+    const pushIfClear = (x: number, z: number, s: number, hasFlowers: boolean) => {
+      if (this.isExcludedFromFlora(x, z)) return;
+      const roadDist = Math.abs(x - getGhibliRoadCenterX(z));
+      if (roadDist < 2.65 && z < 97.0) return;
+      if (x > -5.5 && x < 10.5 && z > -19.5 && z < -7.5) return;
+      const y = getGhibliValleyHeight(x, z);
+      if (y < GHIBLI_SEA_LEVEL + 0.75) return;
+      shrubSpecs.push({ x, z, s, hasFlowers });
+    };
+
+    // 1. Flowering garden shrubs around Headland Lighthouse, Bakery terrace edge, Archway, Pier & Spring Pond
+    const gardenClusters: Array<{ cx: number; cz: number; rMin: number; rMax: number; count: number }> = [
+      { cx: -62.0, cz: -26.0, rMin: 6.2, rMax: 11.5, count: 22 },
+      { cx: 12.8, cz: -10.5, rMin: 6.8, rMax: 11.8, count: 16 },
+      { cx: getGhibliRoadCenterX(96), cz: 96.0, rMin: 3.8, rMax: 10.5, count: 18 },
+      { cx: 24.5, cz: getCoastlineZ(24.5) + 4.8, rMin: 2.2, rMax: 7.5, count: 12 },
+      { cx: getGhibliRillCenterX(27.5), cz: 27.5, rMin: 3.6, rMax: 6.5, count: 14 },
+      { cx: -10.2, cz: -5.6, rMin: 2.8, rMax: 5.5, count: 10 },
+      { cx: 1.5, cz: 13.8, rMin: 2.9, rMax: 6.2, count: 16 } // Spawn Hillcrest Overlook floral border
+    ];
+    for (const cl of gardenClusters) {
+      for (let i = 0; i < cl.count; i++) {
+        const ang = (i / cl.count) * Math.PI * 2 + (rand() - 0.5) * 0.45;
+        const rad = cl.rMin + rand() * (cl.rMax - cl.rMin);
+        pushIfClear(cl.cx + Math.cos(ang) * rad, cl.cz + Math.sin(ang) * rad, 0.75 + rand() * 0.52, true);
+      }
+    }
+
+    // 2. Natural Pasture Hedgerows & Outer Hillside Scrub (especially enriching top-left & east flanks!)
+    const hedgerowRuns: Array<[number, number, number, number, number]> = [
+      [-54, 18, -88, 36, 12],
+      [-76, 48, -118, 64, 14],
+      [-95, 12, -134, 24, 12],
+      [-42, 68, -78, 86, 12],
+      [48, 22, 84, 38, 12],
+      [68, 52, 112, 66, 12],
+      [-32, -8, -46, 4, 8],
+      [34, 18, 48, 28, 8]
+    ];
+    for (const [x1, z1, x2, z2, n] of hedgerowRuns) {
+      for (let i = 0; i < n; i++) {
+        const t = i / Math.max(1, n - 1);
+        const hx = x1 + (x2 - x1) * t + (rand() - 0.5) * 2.2;
+        const hz = z1 + (z2 - z1) * t + (rand() - 0.5) * 2.2;
+        pushIfClear(hx, hz, 0.85 + rand() * 0.55, i % 3 === 0);
+      }
+    }
+
+    if (shrubSpecs.length === 0) return;
+
+    const twigGeo = createWoodyTwigSprayGeometry(4.2);
+    const twigMat = applyWorldSpaceWeathering(
+      new THREE.MeshStandardMaterial({
+        map: pbr.oakBark.map,
+        normalMap: pbr.oakBark.normalMap,
+        normalScale: new THREE.Vector2(1.2, 1.2),
+        roughnessMap: pbr.oakBark.roughnessMap,
+        roughness: 1.0,
+        aoMap: pbr.oakBark.aoMap
+      }),
+      { macroScale: 0.45, mossHeight: 1.5, mossColor: '#3a5926', dampRoughness: 0.5, dirtTint: '#3e2d1e' }
+    );
+    const twigsPerShrub = 4;
+    const twigInst = new THREE.InstancedMesh(twigGeo, twigMat, shrubSpecs.length * twigsPerShrub);
+    twigInst.name = 'BotanicalShrubTwigs';
+    twigInst.castShadow = true;
+
+    const leafGeo = this.createCrossedLeafCardGeometry(0.46);
+    const { material: leafMat, depthMaterial: leafDepthMat } = this.createFoliageCardMaterial(
+      pbr.leafAtlas,
+      sunDir,
+      this.currentConfig?.wind?.speed ?? 2.2
+    );
+    const leavesPerShrub = 22;
+    const leafInst = new THREE.InstancedMesh(leafGeo, leafMat, shrubSpecs.length * leavesPerShrub);
+    leafInst.name = 'BotanicalShrubLeaves';
+    leafInst.castShadow = true;
+    leafInst.receiveShadow = true;
+    leafInst.customDepthMaterial = leafDepthMat;
+
+    // Delicate 4-petal crossed botanical blossom clusters (NO smooth clay spheres!)
+    const blossomGeoParts: THREE.BufferGeometry[] = [];
+    for (let p = 0; p < 4; p++) {
+      const pAng = (p / 4) * Math.PI * 2;
+      const petal = new THREE.PlaneGeometry(0.11, 0.14);
+      petal.translate(0, 0.06, 0);
+      petal.rotateX(0.75);
+      petal.rotateY(pAng);
+      blossomGeoParts.push(prepareForMerge(petal));
+      petal.dispose();
+    }
+    const blossomGeo = mergeGeometries(blossomGeoParts, false)!;
+    blossomGeoParts.forEach((g) => g.dispose());
+    const blossomMat = new THREE.MeshStandardMaterial({
+      color: '#ffffff',
+      roughness: 0.72,
+      side: THREE.DoubleSide
+    });
+    const floweringShrubs = shrubSpecs.filter((sh) => sh.hasFlowers);
+    const blossomsPerShrub = 18;
+    const blossomInst = new THREE.InstancedMesh(
+      blossomGeo,
+      blossomMat,
+      Math.max(1, floweringShrubs.length * blossomsPerShrub)
+    );
+    blossomInst.name = 'BotanicalShrubBlossoms';
+    blossomInst.receiveShadow = true;
+
+    const m4 = new THREE.Matrix4();
+    const pos = new THREE.Vector3();
+    const quat = new THREE.Quaternion();
+    const eul = new THREE.Euler();
+    const scl = new THREE.Vector3();
+    const col = new THREE.Color();
+    const innerLeaf = new THREE.Color('#142e12');
+    const outerLeaf = new THREE.Color('#42742c');
+    const blossomPalette = ['#6e8ac4', '#8695c6', '#c96f88', '#ede4d2', '#d9967a'];
+
+    let tIdx = 0;
+    let lIdx = 0;
+    let bIdx = 0;
+
+    shrubSpecs.forEach((sh, i) => {
+      const sy = getGhibliValleyHeight(sh.x, sh.z) - 0.06;
+      this.exclusionCircles.push({ x: sh.x, z: sh.z, r: 0.75 * sh.s });
+      this.contactAoSpots.push({ x: sh.x, z: sh.z, rx: 0.85 * sh.s, rz: 0.85 * sh.s, rotY: 0, strength: 0.50 });
+
+      for (let t = 0; t < twigsPerShrub; t++) {
+        const ang = (t / twigsPerShrub) * Math.PI * 2 + rand() * 0.8;
+        const r = (0.12 + rand() * 0.24) * sh.s;
+        pos.set(sh.x + Math.cos(ang) * r, sy + 0.18 * sh.s, sh.z + Math.sin(ang) * r);
+        eul.set((rand() - 0.5) * 0.65, ang, (rand() - 0.5) * 0.65);
+        quat.setFromEuler(eul);
+        const ts = (0.55 + rand() * 0.35) * sh.s;
+        scl.set(ts, ts * 0.8, ts);
+        m4.compose(pos, quat, scl);
+        twigInst.setMatrixAt(tIdx++, m4);
+      }
+
+      for (let k = 0; k < leavesPerShrub; k++) {
+        const theta = rand() * Math.PI * 2;
+        const phi = Math.acos(rand()); // upper hemisphere
+        const r = (0.18 + 0.58 * Math.cbrt(rand())) * sh.s;
+        const lx = Math.sin(phi) * Math.cos(theta) * r;
+        const ly = Math.cos(phi) * r * 0.72 + 0.22 * sh.s;
+        const lz = Math.sin(phi) * Math.sin(theta) * r;
+        pos.set(sh.x + lx, sy + ly, sh.z + lz);
+        eul.set((rand() - 0.5) * 1.2, rand() * Math.PI * 2, (rand() - 0.5) * 1.2);
+        quat.setFromEuler(eul);
+        const ls = (0.68 + rand() * 0.45) * sh.s;
+        scl.set(ls, ls, ls);
+        m4.compose(pos, quat, scl);
+        leafInst.setMatrixAt(lIdx, m4);
+
+        const aoRatio = Math.min(1, (r / Math.max(0.1, sh.s)) * 0.65 + (ly / Math.max(0.1, sh.s)) * 0.45);
+        col.copy(innerLeaf).lerp(outerLeaf, aoRatio);
+        leafInst.setColorAt(lIdx, col);
+        lIdx++;
+      }
+
+      if (sh.hasFlowers) {
+        const baseColor = blossomPalette[i % blossomPalette.length];
+        for (let b = 0; b < blossomsPerShrub; b++) {
+          const theta = rand() * Math.PI * 2;
+          const phi = Math.acos(0.15 + 0.85 * rand());
+          const r = (0.38 + 0.38 * rand()) * sh.s;
+          pos.set(
+            sh.x + Math.sin(phi) * Math.cos(theta) * r,
+            sy + Math.cos(phi) * r * 0.72 + 0.26 * sh.s,
+            sh.z + Math.sin(phi) * Math.sin(theta) * r
+          );
+          eul.set((rand() - 0.5) * 0.9, rand() * Math.PI * 2, (rand() - 0.5) * 0.9);
+          quat.setFromEuler(eul);
+          const bs = (0.78 + rand() * 0.52) * sh.s;
+          scl.set(bs, bs, bs);
+          m4.compose(pos, quat, scl);
+          blossomInst.setMatrixAt(bIdx, m4);
+          const shade = 0.82 + rand() * 0.24;
+          col.set(baseColor).multiplyScalar(shade);
+          blossomInst.setColorAt(bIdx, col);
+          bIdx++;
+        }
+      }
+    });
+
+    twigInst.instanceMatrix.needsUpdate = true;
+    leafInst.instanceMatrix.needsUpdate = true;
+    if (leafInst.instanceColor) leafInst.instanceColor.needsUpdate = true;
+    blossomInst.count = bIdx;
+    blossomInst.instanceMatrix.needsUpdate = true;
+    if (blossomInst.instanceColor) blossomInst.instanceColor.needsUpdate = true;
+
+    this.scene.add(twigInst);
+    this.scene.add(leafInst);
+    if (bIdx > 0) this.scene.add(blossomInst);
+  }
+
+  /**
+   * Frames the spawn vista at (1.5, 15.0) with a flower-rimmed hillcrest overlook,
+   * weathered cedar pergola beams & climbing vines, low dry-stone planters, and a rustic bench.
+   */
+  private buildSpawnOverlookAndPergola(pbr: PbrSceneAssets, sunDir: THREE.Vector3): void {
+    const cx = 1.5;
+    const cz = 13.8;
+    const baseY = getGhibliValleyHeight(cx, cz);
+    this.exclusionCircles.push({ x: cx, z: cz + 0.6, r: 2.3 });
+
+    const woodMat = applyWorldSpaceWeathering(
+      new THREE.MeshStandardMaterial({
+        map: pbr.timberWood.map,
+        normalMap: pbr.timberWood.normalMap,
+        normalScale: new THREE.Vector2(1.25, 1.25),
+        roughnessMap: pbr.timberWood.roughnessMap,
+        roughness: 1.0,
+        aoMap: pbr.timberWood.aoMap
+      }),
+      { macroScale: 0.35, mossHeight: baseY + 0.6, mossColor: '#3d5b28', dampRoughness: 0.44, dirtTint: '#3d2c1e' }
+    );
+    const stoneMat = applyWorldSpaceWeathering(
+      new THREE.MeshStandardMaterial({
+        map: pbr.stoneMasonry.map,
+        normalMap: pbr.stoneMasonry.normalMap,
+        normalScale: new THREE.Vector2(1.45, 1.45),
+        roughnessMap: pbr.stoneMasonry.roughnessMap,
+        roughness: 1.0,
+        aoMap: pbr.stoneMasonry.aoMap
+      }),
+      { macroScale: 0.3, mossHeight: baseY + 0.75, mossColor: '#3e6228', dampRoughness: 0.36, dirtTint: '#483e30' }
+    );
+
+    const woodParts: THREE.BufferGeometry[] = [];
+    const stoneParts: THREE.BufferGeometry[] = [];
+    const pushBox = (
+      arr: THREE.BufferGeometry[],
+      w: number,
+      h: number,
+      d: number,
+      x: number,
+      y: number,
+      z: number,
+      rx = 0,
+      ry = 0,
+      rz = 0
+    ) => {
+      const g = new THREE.BoxGeometry(w, h, d);
+      if (arr === stoneParts) scaleGeometryUvs(g, Math.max(0.35, Math.max(w, d) * 0.4), Math.max(0.25, h * 0.4));
+      if (rx) g.rotateX(rx);
+      if (ry) g.rotateY(ry);
+      if (rz) g.rotateZ(rz);
+      g.translate(x, y, z);
+      arr.push(prepareForMerge(g));
+      g.dispose();
+    };
+
+    // 4 Corner Cedar Pergola Posts framing spawn widely (x = -1.75 & +4.75, z = 12.1 & 16.3)
+    const beamY = baseY + 3.22;
+    const postXs = [cx - 3.25, cx + 3.25];
+    const postZs = [12.1, 16.3];
+    for (const px of postXs) {
+      for (const pz of postZs) {
+        const py = getGhibliValleyHeight(px, pz);
+        const h = beamY - py + 0.15;
+        pushBox(stoneParts, 0.42, 0.36, 0.42, px, py + 0.12, pz);
+        pushBox(woodParts, 0.18, h, 0.18, px, py + h * 0.5, pz);
+        this.contactAoSpots.push({ x: px, z: pz, rx: 0.42, rz: 0.42, rotY: 0, strength: 0.54 });
+      }
+      // Side longitudinal lintels & diagonal knee braces
+      pushBox(woodParts, 0.16, 0.20, 5.2, px, beamY, 14.2);
+      const sideSign = px < cx ? 1 : -1;
+      pushBox(woodParts, 0.12, 0.95, 0.12, px + sideSign * 0.36, beamY - 0.34, 12.1, 0, 0, sideSign * -0.78);
+    }
+    // Overhead front & rear pergola crossbeams + sculpted rafters (high above camera eye-line)
+    for (const pz of postZs) {
+      pushBox(woodParts, 7.6, 0.18, 0.20, cx, beamY + 0.14, pz);
+    }
+    for (let i = -3; i <= 3; i++) {
+      pushBox(woodParts, 0.11, 0.12, 5.4, cx + i * 0.95, beamY + 0.28, 14.2);
+    }
+
+    // Low mossy stone overlook parapet / flower-bed curbs flanking the left & right edges
+    for (const side of [-1, 1]) {
+      const wx = cx + side * 3.15;
+      const wy = getGhibliValleyHeight(wx, 13.4);
+      pushBox(stoneParts, 0.44, 0.58, 3.8, wx, wy + 0.22, 13.4);
+      pushBox(stoneParts, 0.52, 0.10, 3.9, wx, wy + 0.54, 13.4);
+      this.contactAoSpots.push({ x: wx, z: 13.4, rx: 0.55, rz: 2.1, rotY: 0, strength: 0.48 });
+    }
+
+    // Rustic weathered wooden overlook bench on the left edge + village trail signpost on right
+    const bx = cx - 2.35;
+    const bz = 13.1;
+    const by = getGhibliValleyHeight(bx, bz);
+    pushBox(woodParts, 0.48, 0.08, 1.65, bx, by + 0.44, bz, 0, 0.12, 0);
+    pushBox(woodParts, 0.07, 0.36, 1.65, bx - 0.20, by + 0.68, bz, 0, 0.12, 0);
+    pushBox(woodParts, 0.44, 0.44, 0.08, bx, by + 0.22, bz - 0.66, 0, 0.12, 0);
+    pushBox(woodParts, 0.44, 0.44, 0.08, bx, by + 0.22, bz + 0.66, 0, 0.12, 0);
+    this.contactAoSpots.push({ x: bx, z: bz, rx: 0.52, rz: 1.05, rotY: 0.12, strength: 0.52 });
+
+    // Stepping stones connecting overlook pad cleanly into the main cobblestone road
+    for (let s = 0; s < 5; s++) {
+      const t = s / 4;
+      const sx = cx + (getGhibliRoadCenterX(12.2) - cx) * t;
+      const sz = 13.8 - t * 2.0;
+      const sy = getGhibliValleyHeight(sx, sz) + 0.015;
+      pushBox(stoneParts, 0.72, 0.10, 0.55, sx, sy, sz, 0, t * 0.4, 0);
+    }
+
+    const group = new THREE.Group();
+    group.name = 'SpawnHillcrestOverlookPergola';
+
+    const mWood = mergeGeometries(woodParts, false);
+    woodParts.forEach((g) => g.dispose());
+    if (mWood) {
+      const mesh = new THREE.Mesh(mWood, woodMat);
+      mesh.name = 'SpawnPergolaTimber';
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      group.add(mesh);
+    }
+
+    const mStone = mergeGeometries(stoneParts, false);
+    stoneParts.forEach((g) => g.dispose());
+    if (mStone) {
+      const mesh = new THREE.Mesh(mStone, stoneMat);
+      mesh.name = 'SpawnOverlookStoneWalls';
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      group.add(mesh);
+    }
+
+    // Climbing botanical vine leaves & blossom accents along the pergola posts and upper beams
+    const vineGeo = this.createCrossedLeafCardGeometry(0.42);
+    const { material: vineMat, depthMaterial: vineDepthMat } = this.createFoliageCardMaterial(
+      pbr.leafAtlas,
+      sunDir,
+      this.currentConfig?.wind?.speed ?? 2.2
+    );
+    const vineCount = 68;
+    const vineInst = new THREE.InstancedMesh(vineGeo, vineMat, vineCount);
+    vineInst.name = 'SpawnPergolaClimbingVines';
+    vineInst.castShadow = true;
+    vineInst.customDepthMaterial = vineDepthMat;
+
+    const vRand = mulberry32(7319);
+    const vm = new THREE.Matrix4();
+    const vp = new THREE.Vector3();
+    const vq = new THREE.Quaternion();
+    const ve = new THREE.Euler();
+    const vs = new THREE.Vector3();
+    const vCol = new THREE.Color();
+    for (let i = 0; i < vineCount; i++) {
+      if (i < 36) {
+        // Along front/side overhead pergola beams framing top corners
+        const px = cx - 3.4 + (i / 35) * 6.8;
+        const pz = i % 2 === 0 ? 12.1 : 12.6 + vRand() * 1.4;
+        vp.set(px + (vRand() - 0.5) * 0.25, beamY + 0.05 + (vRand() - 0.5) * 0.25, pz);
+      } else {
+        // Clinging up the left & right front pergola posts
+        const side = i % 2 === 0 ? -1 : 1;
+        const px = cx + side * 3.25;
+        const py = getGhibliValleyHeight(px, 12.1);
+        vp.set(px + (vRand() - 0.5) * 0.24, py + 0.5 + vRand() * 2.6, 12.1 + (vRand() - 0.5) * 0.24);
+      }
+      ve.set((vRand() - 0.5) * 1.1, vRand() * Math.PI * 2, (vRand() - 0.5) * 1.1);
+      vq.setFromEuler(ve);
+      const s = 0.72 + vRand() * 0.55;
+      vs.set(s, s, s);
+      vm.compose(vp, vq, vs);
+      vineInst.setMatrixAt(i, vm);
+      vCol.set(i % 3 === 0 ? '#2b5820' : i % 3 === 1 ? '#3e722a' : '#5e8f38');
+      vineInst.setColorAt(i, vCol);
+    }
+    vineInst.instanceMatrix.needsUpdate = true;
+    if (vineInst.instanceColor) vineInst.instanceColor.needsUpdate = true;
+    group.add(vineInst);
+
+    this.scene.add(group);
   }
 
   private buildHillsideTrees(
@@ -5321,7 +6230,14 @@ export class GhibliValleyScene implements ISpace {
       [-24, 86, 1.24],
       [26, 66, 1.22],
       [-82, 26, 1.20],
-      [86, 32, 1.22]
+      [86, 32, 1.22],
+      // Orchard & Woodland Groves across the barren top-left plateau & eastern flanks
+      [-68, 12, 1.05], [-74, 20, 1.02], [-66, 26, 1.08], [-92, 18, 1.15],
+      [-104, 12, 1.18], [-116, 36, 1.24], [-132, 32, 1.28], [-142, 54, 1.30],
+      [-128, 78, 1.32], [-108, 88, 1.26], [-94, 68, 1.24], [-78, 58, 1.18],
+      [-146, 14, 1.22], [-152, 42, 1.26], [-138, 96, 1.30], [-112, 112, 1.32],
+      [72, 8, 1.04], [78, 20, 1.06], [96, 14, 1.14], [116, 28, 1.22],
+      [134, 42, 1.26], [142, 68, 1.30], [118, 86, 1.28], [132, 98, 1.32]
     ];
 
     // Sculpted gnarled multi-limb skeletal trunk with root buttresses & interior forked branches (shared geometry)
@@ -5465,9 +6381,9 @@ export class GhibliValleyScene implements ISpace {
     const cardScale = new THREE.Vector3();
     const col = new THREE.Color();
 
-    const innerCol = new THREE.Color('#1d4414');
-    const midCol = new THREE.Color('#4a922d');
-    const tipCol = new THREE.Color('#a4da4e');
+    const innerCol = new THREE.Color('#143010');
+    const midCol = new THREE.Color('#346624');
+    const tipCol = new THREE.Color('#729e3a');
     const rand = mulberry32(3197);
 
     let cardIdx = 0;
@@ -5547,6 +6463,43 @@ export class GhibliValleyScene implements ISpace {
     this.scene.add(trunks);
     this.scene.add(twigs);
     this.scene.add(foliage);
+
+    // Mossy granite boulder outcrops across the western mound & outer hillside flanks
+    const outcropGeo = createSculptedGraniteBoulderGeometry(83.7, 1.45, 0.92, 1.25, 2);
+    const outcropMat = applyWorldSpaceWeathering(
+      new THREE.MeshStandardMaterial({
+        map: pbr.graniteCliff.map,
+        normalMap: pbr.graniteCliff.normalMap,
+        normalScale: new THREE.Vector2(1.6, 1.6),
+        roughnessMap: pbr.graniteCliff.roughnessMap,
+        roughness: 1.0,
+        aoMap: pbr.graniteCliff.aoMap
+      }),
+      { macroScale: 0.28, mossHeight: 4.5, mossColor: '#3e5e26', dampRoughness: 0.42, dirtTint: '#3e3528' }
+    );
+    const outcropSpots: Array<[number, number, number]> = [
+      [-64, 14, 1.3], [-78, 22, 1.6], [-96, 36, 1.8], [-114, 48, 2.0],
+      [-86, 56, 1.5], [-108, 24, 1.7], [-128, 66, 2.1], [-140, 34, 1.9],
+      [-52, 42, 1.3], [-72, 74, 1.6], [-44, 62, 1.4],
+      [62, 18, 1.4], [84, 34, 1.6], [104, 46, 1.8], [124, 62, 1.9],
+      [74, 64, 1.5], [94, 78, 1.7], [56, 48, 1.3]
+    ];
+    const outcropMesh = new THREE.InstancedMesh(outcropGeo, outcropMat, outcropSpots.length);
+    outcropMesh.name = 'HillsideGraniteOutcrops';
+    outcropMesh.castShadow = true;
+    outcropMesh.receiveShadow = true;
+    const oMat = new THREE.Matrix4();
+    const oQuat = new THREE.Quaternion();
+    outcropSpots.forEach(([ox, oz, os], idx) => {
+      const oy = getGhibliValleyHeight(ox, oz) - 0.12;
+      this.exclusionCircles.push({ x: ox, z: oz, r: 1.8 * os });
+      this.contactAoSpots.push({ x: ox, z: oz, rx: 1.65 * os, rz: 1.45 * os, rotY: idx * 0.7, strength: 0.56 });
+      oQuat.setFromEuler(new THREE.Euler(0.08, idx * 1.15, -0.06));
+      oMat.compose(new THREE.Vector3(ox, oy, oz), oQuat, new THREE.Vector3(os, os * 0.85, os * 1.1));
+      outcropMesh.setMatrixAt(idx, oMat);
+    });
+    outcropMesh.instanceMatrix.needsUpdate = true;
+    this.scene.add(outcropMesh);
   }
 
   /**
@@ -5627,9 +6580,11 @@ export class GhibliValleyScene implements ISpace {
     if (Math.abs(x - getGhibliRoadCenterX(z)) < roadHalf && z < 96.5) return true;
     if (x >= -4.8 && x <= 9.6 && z >= -19.0 && z <= -7.8) return true;
     if (z <= coastZ + 4.6 && Math.abs(x) < 108.5) return true;
-    // Exclude terraced hillside rill water ribbon
+    // Exclude terraced hillside rill water ribbon & uphill spring pond
     const rillCenterX = getGhibliRillCenterX(z);
-    if (z >= -23.0 && z <= 27.0 && Math.abs(x - rillCenterX) < 1.35) return true;
+    if (z >= -30.0 && z <= 31.0 && Math.abs(x - rillCenterX) < 1.38) return true;
+    const springX = getGhibliRillCenterX(27.5);
+    if ((x - springX) * (x - springX) + (z - 27.5) * (z - 27.5) < 14.5) return true;
     const len = this.exclusionCircles.length;
     if (len === 0) return false;
     if (this.exclusionGridIndexedCount > len) {
@@ -5645,8 +6600,8 @@ export class GhibliValleyScene implements ISpace {
   }
 
   private buildGrassAndWildflowers(sunDir: THREE.Vector3, windDir2D: THREE.Vector2): void {
-    // 1. 96,000 Fuller 12-Blade Lush Coastal Grass Tufts via createGustWindGrassMaterial
-    const grassCount = 96000;
+    // 1. 135,000 Natural Olive-Sage Grass Tufts extending across the full coastal landmass (zero circular cutoff)
+    const grassCount = 135000;
     const tPos: number[] = [];
     const tNorm: number[] = [];
     const tUv: number[] = [];
@@ -5742,13 +6697,13 @@ export class GhibliValleyScene implements ISpace {
     this.grassMaterial = createGustWindGrassMaterial({
       bladeHeight: 0.64,
       swayStrength: this.currentConfig?.wind?.swayIntensity ?? 0.92,
-      warmTip: '#b4e856',
-      coolRoot: '#1b4d24',
+      warmTip: '#7ca342',
+      coolRoot: '#183416',
       sunDir
     });
     this.grassMaterial.uniforms.uWindDir.value.copy(windDir2D).normalize();
     this.grassMaterial.uniforms.uGustSpeed.value = Math.max(0.4, windSpeed * 0.7);
-    this.grassMaterial.uniforms.uCloudCoverage.value = this.currentConfig?.sky?.cloudCoverage ?? 0.64;
+    this.grassMaterial.uniforms.uCloudCoverage.value = this.currentConfig?.sky?.cloudCoverage ?? 0.68;
     this.grassMaterial.uniforms.uCloudShadowStrength.value = 0.42;
 
     const grassMesh = new THREE.InstancedMesh(bladeGeo, this.grassMaterial, grassCount);
@@ -5766,12 +6721,12 @@ export class GhibliValleyScene implements ISpace {
     const goldenAngle = 2.399963229728653;
 
     let placed = 0;
-    // 4,500 lush low road-verge tufts hugging cobblestone curbs & promenade edges
-    const vergeTuftTarget = 4500;
+    // 5,000 lush low road-verge tufts hugging cobblestone curbs & promenade edges
+    const vergeTuftTarget = 5000;
     for (let v = 0; placed < vergeTuftTarget && v < vergeTuftTarget * 3; v++) {
       const j1 = Math.abs(Math.sin(v * 31.713 + 2.1) * 28411.31) % 1.0;
       const j2 = Math.abs(Math.sin(v * 57.193 + 0.7) * 17913.67) % 1.0;
-      const z = -26.0 + ((v + j1) / vergeTuftTarget) * 118.0;
+      const z = -26.0 + ((v + j1) / vergeTuftTarget) * 122.0;
       const side = v % 2 === 0 ? 1 : -1;
       const roadX = getGhibliRoadCenterX(z);
       const roadEdge = 1.66 + 0.40 * Math.max(0, Math.min(1, (z + 8) / 28));
@@ -5789,23 +6744,36 @@ export class GhibliValleyScene implements ISpace {
       scale.set(0.95 + j1 * 0.35, 0.56 + j2 * 0.42, 0.95 + j1 * 0.35);
       dummy.compose(pos, quat, scale);
       grassMesh.setMatrixAt(placed, dummy);
-      col.set(v % 3 === 0 ? '#74ba3c' : v % 3 === 1 ? '#8ed048' : '#5ba032');
+      col.set(v % 3 === 0 ? '#55782e' : v % 3 === 1 ? '#688c38' : '#456426');
       grassMesh.setColorAt(placed, col);
       placed++;
     }
 
-    // 62,000 ultra-dense foreground & village-hill tufts + 29,500 broad rolling outer hillside tufts
-    const coreGrassTarget = 66500;
+    // 52,000 ultra-dense foreground & village tufts + 78,000 full-landmass noise-feathered meadow tufts
+    const coreGrassTarget = 57000;
     for (let i = 0; placed < grassCount && i < grassCount * 3.5; i++) {
       const j1 = Math.abs(Math.sin(i * 12.9898) * 43758.5453) % 1.0;
       const j2 = Math.abs(Math.sin(i * 78.233) * 19341.123) % 1.0;
+      const j3 = Math.abs(Math.sin(i * 45.164 + 1.9) * 27183.41) % 1.0;
       const isCore = placed < coreGrassTarget;
-      const r = isCore
-        ? 0.6 + Math.pow((i % (coreGrassTarget * 1.35)) / (coreGrassTarget * 1.35), 0.58) * 58.0
-        : 44.0 + Math.pow(j1, 0.78) * 88.0;
-      const theta = i * goldenAngle + (j2 - 0.5) * 0.45;
-      const x = r * Math.cos(theta) + (j1 - 0.5) * 0.9;
-      const z = (isCore ? 6.0 : 18.0) + r * Math.sin(theta) + (j2 - 0.5) * 0.9;
+
+      let x: number;
+      let z: number;
+      if (isCore) {
+        const r = 0.6 + Math.pow((i % (coreGrassTarget * 1.35)) / (coreGrassTarget * 1.35), 0.58) * 56.0;
+        const theta = i * goldenAngle + (j2 - 0.5) * 0.45;
+        x = r * Math.cos(theta) + (j1 - 0.5) * 0.9;
+        z = 6.0 + r * Math.sin(theta) + (j2 - 0.5) * 0.9;
+      } else {
+        // Full-landmass stratified jittered distribution with organic multi-sine density feathering (NO circular ring)
+        const spanX = 350.0;
+        const spanZ = 198.0;
+        x = (j1 - 0.5) * spanX + (j3 - 0.5) * 2.2;
+        z = -28.0 + j2 * spanZ + (j3 - 0.5) * 2.2;
+        const feather = 0.5 + 0.5 * Math.sin(x * 0.042 + z * 0.031) * Math.cos(x * 0.029 - z * 0.048);
+        const edgeFade = Math.max(0, 1.0 - Math.max(Math.abs(x) - 142, 0) / 36) * Math.max(0, 1.0 - Math.max(z - 138, 0) / 34);
+        if (j3 > (0.45 + feather * 0.55) * edgeFade) continue;
+      }
 
       if (this.isExcludedFromFlora(x, z)) continue;
 
@@ -5817,25 +6785,25 @@ export class GhibliValleyScene implements ISpace {
       alignQ.setFromUnitVectors(up, norm);
       yawQ.setFromAxisAngle(norm, j1 * Math.PI * 2);
       quat.multiplyQuaternions(yawQ, alignQ);
-      const wScale = isCore ? 1.02 + j1 * 0.42 : 1.24 + j1 * 0.48;
-      const hScale = isCore ? 0.88 + j2 * 0.58 : 0.96 + j2 * 0.62;
+      const wScale = isCore ? 1.02 + j1 * 0.42 : 1.32 + j1 * 0.55;
+      const hScale = isCore ? 0.88 + j2 * 0.58 : 0.98 + j2 * 0.66;
       scale.set(wScale, hScale, wScale);
       dummy.compose(pos, quat, scale);
       grassMesh.setMatrixAt(placed, dummy);
 
       const mod = placed % 7;
       if (mod === 0 || mod === 3) {
-        col.set('#9ed64c');
+        col.set('#638736');
       } else if (mod === 1) {
-        col.set('#78b83c');
+        col.set('#4f732c');
       } else if (mod === 2) {
-        col.set('#5ea034');
+        col.set('#3f5d24');
       } else if (mod === 4) {
-        col.set('#b4e258');
+        col.set('#7a943e');
       } else if (mod === 5) {
-        col.set('#ced052');
+        col.set('#8f9442');
       } else {
-        col.set('#8bc444');
+        col.set('#5a7d31');
       }
       grassMesh.setColorAt(placed, col);
       placed++;
@@ -5845,8 +6813,8 @@ export class GhibliValleyScene implements ISpace {
     if (grassMesh.instanceColor) grassMesh.instanceColor.needsUpdate = true;
     this.scene.add(grassMesh);
 
-    // 1B. 16,000 Lush Trifoliate Coastal Clover Clusters blanketing foreground & rolling hills
-    const cloverCount = 16000;
+    // 1B. 22,000 Lush Trifoliate Coastal Clover Clusters blanketing foreground & rolling hills
+    const cloverCount = 22000;
     const cPos: number[] = [];
     const cNorm: number[] = [];
     const cUv: number[] = [];
@@ -5882,13 +6850,13 @@ export class GhibliValleyScene implements ISpace {
     this.cloverMaterial = createGustWindGrassMaterial({
       bladeHeight: 0.22,
       swayStrength: (this.currentConfig?.wind?.swayIntensity ?? 0.92) * 0.45,
-      warmTip: '#7cd84e',
-      coolRoot: '#184422',
+      warmTip: '#5b8a34',
+      coolRoot: '#153418',
       sunDir
     });
     this.cloverMaterial.uniforms.uWindDir.value.copy(windDir2D).normalize();
     this.cloverMaterial.uniforms.uGustSpeed.value = Math.max(0.4, windSpeed * 0.7);
-    this.cloverMaterial.uniforms.uCloudCoverage.value = this.currentConfig?.sky?.cloudCoverage ?? 0.64;
+    this.cloverMaterial.uniforms.uCloudCoverage.value = this.currentConfig?.sky?.cloudCoverage ?? 0.68;
     this.cloverMaterial.uniforms.uCloudShadowStrength.value = 0.42;
 
     const cloverMesh = new THREE.InstancedMesh(cloverGeo, this.cloverMaterial, cloverCount);
@@ -5897,10 +6865,17 @@ export class GhibliValleyScene implements ISpace {
     for (let i = 0; cPlaced < cloverCount && i < cloverCount * 3.5; i++) {
       const j1 = Math.abs(Math.sin(i * 23.141 + 0.9) * 37191.23) % 1.0;
       const j2 = Math.abs(Math.sin(i * 53.719 + 1.7) * 21319.87) % 1.0;
-      const r = 1.0 + Math.pow((i % (cloverCount * 1.2)) / (cloverCount * 1.2), 0.62) * 74.0;
-      const theta = i * goldenAngle + (j2 - 0.5) * 0.55;
-      const x = r * Math.cos(theta);
-      const z = 8.0 + r * Math.sin(theta);
+      let x: number;
+      let z: number;
+      if (cPlaced < 12000) {
+        const r = 1.0 + Math.pow((i % 14000) / 14000, 0.62) * 62.0;
+        const theta = i * goldenAngle + (j2 - 0.5) * 0.55;
+        x = r * Math.cos(theta);
+        z = 8.0 + r * Math.sin(theta);
+      } else {
+        x = (j1 - 0.5) * 300.0;
+        z = -24.0 + j2 * 168.0;
+      }
 
       if (this.isExcludedFromFlora(x, z)) continue;
       const y = getGhibliValleyHeight(x, z);
@@ -5915,7 +6890,7 @@ export class GhibliValleyScene implements ISpace {
       scale.set(cs, 0.85 + j1 * 0.45, cs);
       dummy.compose(pos, quat, scale);
       cloverMesh.setMatrixAt(cPlaced, dummy);
-      col.set(cPlaced % 3 === 0 ? '#6ac244' : cPlaced % 3 === 1 ? '#52aa38' : '#84d450');
+      col.set(cPlaced % 3 === 0 ? '#4d7c2e' : cPlaced % 3 === 1 ? '#3d6624' : '#648f38');
       cloverMesh.setColorAt(cPlaced, col);
       cPlaced++;
     }
@@ -5924,8 +6899,8 @@ export class GhibliValleyScene implements ISpace {
     if (cloverMesh.instanceColor) cloverMesh.instanceColor.needsUpdate = true;
     this.scene.add(cloverMesh);
 
-    // 2. 6,200 Meadow Wildflowers & Clover Blossoms across the coastal hills
-    const flowerCount = 6200;
+    // 2. 8,500 Meadow Wildflowers & Clover Blossoms across the full coastal valley
+    const flowerCount = 8500;
     const flowerGeo = this.createWildflowerGeometry();
     this.flowerMaterial = createWildflowerMaterial({
       windSpeed: this.currentConfig?.wind?.speed ?? 2.2,
@@ -5938,18 +6913,23 @@ export class GhibliValleyScene implements ISpace {
     const flowerMesh = new THREE.InstancedMesh(flowerGeo, this.flowerMaterial, flowerCount);
     flowerMesh.name = 'InstancedGhibliWildflowers';
 
-    const flowerPalette = ['#fffef5', '#f7b8cc', '#ffe169', '#ff7b89', '#7ec8ff', '#ffd6a5', '#f2f5d2'];
+    const flowerPalette = ['#f8f2e0', '#e8a2b8', '#f5ce58', '#eb747e', '#76b5e8', '#f2c48c', '#e6e8bc'];
     let fPlaced = 0;
     for (let i = 0; fPlaced < flowerCount && i < flowerCount * 4.5; i++) {
       const j1 = Math.abs(Math.sin(i * 19.313 + 0.5) * 32411.17) % 1.0;
       const j2 = Math.abs(Math.sin(i * 61.717 + 1.2) * 21893.41) % 1.0;
-      const isCore = fPlaced < 3600;
-      const r = isCore
-        ? 1.2 + Math.pow((i % 4600) / 4600, 0.72) * 56.0
-        : 44.0 + Math.pow(j1, 0.80) * 86.0;
-      const theta = i * goldenAngle + (j2 - 0.5) * 0.6;
-      const x = r * Math.cos(theta);
-      const z = (isCore ? 6.0 : 16.0) + r * Math.sin(theta);
+      const isCore = fPlaced < 4200;
+      let x: number;
+      let z: number;
+      if (isCore) {
+        const r = 1.2 + Math.pow((i % 5200) / 5200, 0.72) * 56.0;
+        const theta = i * goldenAngle + (j2 - 0.5) * 0.6;
+        x = r * Math.cos(theta);
+        z = 6.0 + r * Math.sin(theta);
+      } else {
+        x = (j1 - 0.5) * 290.0;
+        z = -24.0 + j2 * 165.0;
+      }
 
       if (this.isExcludedFromFlora(x, z)) continue;
       const y = getGhibliValleyHeight(x, z);
@@ -6089,18 +7069,18 @@ export class GhibliValleyScene implements ISpace {
   }
 
   private buildKitesAndPaperPlanes(_windDir2D: THREE.Vector2): void {
-    // 1. Three Colorful Ghibli Diamond Kites soaring above the coastal hillside & seawall overlook
+    // 1. Three Colorful Ghibli Diamond Kites anchored to wooden spool posts away from central sightlines
     const kiteSpecs = [
-      { ax: -11.5, az: 6.5, height: 12.5, radius: 3.2, color: '#eb5e4f', tailColor: '#ffe066', phase: 0.2 },
-      { ax: 16.0, az: 16.0, height: 14.2, radius: 3.6, color: '#f2b838', tailColor: '#ffffff', phase: 2.1 },
-      { ax: -26.0, az: -12.0, height: 13.4, radius: 3.4, color: '#45a8e6', tailColor: '#ff96a8', phase: 4.0 }
+      { ax: -26.5, az: -15.5, height: 11.8, radius: 2.8, color: '#eb5e4f', tailColor: '#ffe066', phase: 0.2 },
+      { ax: 24.5, az: 16.5, height: 13.6, radius: 3.2, color: '#f2b838', tailColor: '#ffffff', phase: 2.1 },
+      { ax: -44.0, az: -19.5, height: 12.8, radius: 3.0, color: '#45a8e6', tailColor: '#ff96a8', phase: 4.0 }
     ];
 
     const kiteRoot = new THREE.Group();
     kiteRoot.name = 'GhibliCoastalKites';
 
-    const sparMat = new THREE.MeshStandardMaterial({ color: '#8a5a32', roughness: 0.78 });
-    const stringMat = new THREE.LineBasicMaterial({ color: '#eef4fa', transparent: true, opacity: 0.45 });
+    const sparMat = new THREE.MeshStandardMaterial({ color: '#6e4726', roughness: 0.80 });
+    const stringMat = new THREE.LineBasicMaterial({ color: '#5c4b37', transparent: true, opacity: 0.22 });
     this.extraMaterials.push(sparMat, stringMat);
 
     const sailGeo = new THREE.BufferGeometry();
@@ -6120,7 +7100,12 @@ export class GhibliValleyScene implements ISpace {
     sailGeo.computeVertexNormals();
 
     kiteSpecs.forEach((spec, idx) => {
-      const anchorY = getGhibliValleyHeight(spec.ax, spec.az) + 0.3;
+      const anchorY = getGhibliValleyHeight(spec.ax, spec.az) + 0.85;
+      // Grounded wooden kite-spool post so the tether never floats in mid-air
+      const postMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.06, 1.05, 6), sparMat);
+      postMesh.position.set(spec.ax, anchorY - 0.35, spec.az);
+      postMesh.castShadow = true;
+      kiteRoot.add(postMesh);
       const kiteGroup = new THREE.Group();
       kiteGroup.name = `CoastalKite_${idx + 1}`;
 
@@ -6348,6 +7333,7 @@ export class GhibliValleyScene implements ISpace {
     if (this.clothMaterial) this.clothMaterial.uniforms.uTime.value = safeElapsed;
     if (this.pierFoamMaterial) this.pierFoamMaterial.uniforms.uTime.value = safeElapsed;
     if (this.smokeMaterial) this.smokeMaterial.uniforms.uTime.value = safeElapsed;
+    if (this.hotSpringSteamMaterial) this.hotSpringSteamMaterial.uniforms.uTime.value = safeElapsed;
     for (const hMat of this.hillMaterials) {
       hMat.uniforms.uTime.value = safeElapsed;
     }
@@ -6396,19 +7382,19 @@ export class GhibliValleyScene implements ISpace {
     this.atmosphereState = { timeOfDay: nextHour, weather: nextWeather };
 
     // Smoothly map timeOfDay to sun direction, sky palette, fog & window glow
-    let topHex = '#1559c4';
-    let bottomHex = '#4da3f0';
-    let horizonHex = '#c2e6fa';
-    let sunTint = new THREE.Color('#ffffff');
-    let sunIntensity = this.currentConfig?.lighting?.directional?.intensity ?? 2.05;
-    let ambientIntensity = this.currentConfig?.lighting?.ambient?.intensity ?? 0.46;
-    let hemiIntensity = 0.82;
+    let topHex = '#09388c';
+    let bottomHex = '#2576d4';
+    let horizonHex = '#e8c494';
+    let sunTint = new THREE.Color('#ffe0b0');
+    let sunIntensity = this.currentConfig?.lighting?.directional?.intensity ?? 2.68;
+    let ambientIntensity = this.currentConfig?.lighting?.ambient?.intensity ?? 0.25;
+    let hemiIntensity = 0.46;
     let fogTint = this.baseFogColor.clone();
     let fogDensity = this.baseFogDensity;
-    let cloudTint = new THREE.Color('#fffaf0');
-    let cloudShadow = new THREE.Color('#5b7ab4');
-    let cloudCoverage = this.currentConfig?.sky?.cloudCoverage ?? 0.65;
-    let windowGlow = 1.45;
+    let cloudTint = new THREE.Color('#fff6e0');
+    let cloudShadow = new THREE.Color('#4068b2');
+    let cloudCoverage = this.currentConfig?.sky?.cloudCoverage ?? 0.44;
+    let windowGlow = 1.65;
     let godRayStrength: number | null = null;
 
     if (nextHour >= 4.5 && nextHour < 8.5) {
@@ -6426,13 +7412,22 @@ export class GhibliValleyScene implements ISpace {
       godRayStrength = 0.24;
     } else if (nextHour >= 8.5 && nextHour < 15.5) {
       // Bright sunlit Ghibli summer day
+      this.currentSunDir.set(42, 62, 30).normalize();
+      topHex = '#1250b8';
+      bottomHex = '#489ce8';
+      horizonHex = '#c8e8fc';
+      sunTint.set('#fff5de');
+      windowGlow = 1.25;
+    } else if (nextHour >= 15.5 && nextHour < 17.5) {
+      // Golden late-afternoon Ghibli sunlight (default hero mood)
       this.currentSunDir.copy(this.baseSunDir);
-      topHex = this.currentConfig?.sky?.topColor ?? '#1559c4';
-      bottomHex = this.currentConfig?.sky?.bottomColor ?? '#4da3f0';
-      horizonHex = this.currentConfig?.sky?.horizonColor ?? '#c2e6fa';
+      topHex = this.currentConfig?.sky?.topColor ?? '#0b3c91';
+      bottomHex = this.currentConfig?.sky?.bottomColor ?? '#2f7ed4';
+      horizonHex = this.currentConfig?.sky?.horizonColor ?? '#f0cfa0';
       sunTint.copy(this.baseSunColor);
-      windowGlow = 1.45;
-    } else if (nextHour >= 15.5 && nextHour < 19.5) {
+      windowGlow = 1.75;
+      godRayStrength = 0.22;
+    } else if (nextHour >= 17.5 && nextHour < 19.5) {
       // Golden Sunset
       this.currentSunDir.set(-64, 18, 24).normalize();
       topHex = '#1f3b78';
@@ -6480,11 +7475,17 @@ export class GhibliValleyScene implements ISpace {
     }
 
     this.weatherParticles?.setMode(nextWeather);
+    const isTwilightOrNight = nextHour < 5.8 || nextHour >= 18.2;
+    if (this.lighthouseBeaconRig) {
+      this.lighthouseBeaconRig.visible = isTwilightOrNight;
+    }
     if (this.lighthouseBeamMat) {
       const isNight = nextHour < 4.5 || nextHour >= 19.5;
-      const isDuskOrDawn = (nextHour >= 4.5 && nextHour < 8.5) || (nextHour >= 15.5 && nextHour < 19.5);
-      const baseOp = isNight ? 0.28 : isDuskOrDawn ? 0.16 : 0.07;
-      this.lighthouseBeamMat.opacity = nextWeather === 'rain' ? baseOp * 0.72 : baseOp;
+      const baseOp = isNight ? 0.24 : isTwilightOrNight ? 0.12 : 0.0;
+      this.lighthouseBeamMat.uniforms.uOpacity.value = nextWeather === 'rain' ? baseOp * 0.72 : baseOp;
+    }
+    if (this.frontBounceLight) {
+      this.frontBounceLight.intensity = nextHour < 4.5 || nextHour >= 19.5 ? 0.10 : 0.24;
     }
 
     if (this.directionalLight) {
@@ -6672,6 +7673,7 @@ export class GhibliValleyScene implements ISpace {
         this.flowerMaterial?.uniforms.uWindDirection.value.set(dx, dz).normalize();
         this.terrainMaterial?.uniforms.uWindDirection.value.set(dx, dz).normalize();
         this.smokeMaterial?.uniforms.uWindDirection.value.set(dx, dz).normalize();
+        this.hotSpringSteamMaterial?.uniforms.uWindDirection.value.set(dx, dz).normalize();
       }
     }
 
@@ -6906,9 +7908,11 @@ export class GhibliValleyScene implements ISpace {
     this.clothMaterial = null;
     this.pierFoamMaterial = null;
     this.smokeMaterial = null;
+    this.hotSpringSteamMaterial = null;
     this.trainWindowGlowMat = null;
     this.trainSmokeMesh = null;
     this.trainSmokeMaterial = null;
+    this.trainSmokeLifeAttr = null;
     this.trainSmokePuffs = [];
     this.hillMaterials = [];
     this.foliageWindUniforms = [];
@@ -6922,12 +7926,14 @@ export class GhibliValleyScene implements ISpace {
     this.coastalKites = [];
     this.paperPlanes = [];
     this.exclusionCircles = [];
+    this.cottageExclusions = [];
     this.exclusionGrid.clear();
     this.exclusionGridIndexedCount = 0;
     this.contactAoSpots = [];
 
     this.ambientLight = null;
     this.directionalLight = null;
+    this.frontBounceLight = null;
     this.hemiLight = null;
     this.lastDeltaTime = 0.016;
     this.lastElapsedTime = 0.0;

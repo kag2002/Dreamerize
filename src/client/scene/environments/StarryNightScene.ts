@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { ISpace, IPointOfInterest, ISpawnPoint, IWanderBounds } from '../ISpace';
 import { SpaceConfig } from '../../../shared/types/space';
 import { ThreeResourceDisposer } from '../ThreeResourceDisposer';
@@ -49,6 +50,137 @@ export function getStarryNightNormal(x: number, z: number, target = new THREE.Ve
 }
 
 /**
+ * Seamless outer-valley continuous height field: identical to getStarryNightHeight inside r <= 88m,
+ * then smoothly rises into rolling Provençal Alpilles foothills toward the 360° horizon skirt.
+ */
+export function getStarryNightLandscapeHeight(x: number, z: number): number {
+  const r = Math.hypot(x, z);
+  const baseH = getStarryNightHeight(x, z);
+  if (r <= 88) return baseH;
+  const t = Math.min(1, (r - 88) / (122 - 88));
+  const st = t * t * (3 - 2 * t);
+  const theta = Math.atan2(x, -z);
+  const northWeight = 0.52 + 0.48 * Math.cos(theta);
+  const foothillWave =
+    1.8 +
+    2.4 * Math.sin(x * 0.026 + 0.4) * Math.cos(z * 0.024 - 0.3) +
+    1.5 * Math.cos(r * 0.042) +
+    northWeight * 4.8 * Math.pow(Math.max(0, (r - 88) / 34), 1.2) +
+    3.6 * Math.pow(Math.abs(x) / 114, 1.7);
+  return THREE.MathUtils.lerp(baseH, foothillWave, st);
+}
+
+export function getStarryNightLandscapeNormal(x: number, z: number, target = new THREE.Vector3()): THREE.Vector3 {
+  if (Math.hypot(x, z) <= 87.5) {
+    return getStarryNightNormal(x, z, target);
+  }
+  const eps = 0.5;
+  const hL = getStarryNightLandscapeHeight(x - eps, z);
+  const hR = getStarryNightLandscapeHeight(x + eps, z);
+  const hD = getStarryNightLandscapeHeight(x, z - eps);
+  const hU = getStarryNightLandscapeHeight(x, z + eps);
+  return target.set(hL - hR, 2.0 * eps, hD - hU).normalize();
+}
+
+function createCypressNeedleAtlasTexture(renderer?: THREE.WebGLRenderer): THREE.Texture {
+  if (typeof document === 'undefined') {
+    const sz = 64;
+    const data = new Uint8Array(sz * sz * 4);
+    for (let y = 0; y < sz; y++) {
+      for (let x = 0; x < sz; x++) {
+        const u = (x / sz - 0.5) * 2.0;
+        const v = y / sz;
+        const plume = Math.abs(u) < (1.0 - v * 0.72) * (0.45 + 0.35 * Math.sin(v * 24.0 + u * 12.0));
+        const idx = (y * sz + x) * 4;
+        data[idx] = 28;
+        data[idx + 1] = 68;
+        data[idx + 2] = 48;
+        data[idx + 3] = plume && v > 0.06 && v < 0.96 ? 255 : 0;
+      }
+    }
+    const tex = new THREE.DataTexture(data, sz, sz, THREE.RGBAFormat);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.magFilter = THREE.LinearFilter;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.generateMipmaps = true;
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+  ctx.clearRect(0, 0, size, size);
+
+  let s = 4291;
+  const rand = () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+
+  // Draw dense overlapping feathery cypress conifer branchlets & scale-needle tufts
+  const drawBranchlet = (bx: number, by: number, angle: number, len: number, spread: number) => {
+    ctx.save();
+    ctx.translate(bx, by);
+    ctx.rotate(angle);
+    // Woody dark stem
+    ctx.strokeStyle = 'rgba(34, 42, 32, 0.92)';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(0, -len);
+    ctx.stroke();
+
+    const tufts = Math.floor(len * 0.65);
+    for (let i = 0; i < tufts; i++) {
+      const t = i / Math.max(1, tufts);
+      const y = -t * len;
+      const side = i % 2 === 0 ? -1 : 1;
+      const twigAng = side * (0.28 + rand() * 0.44);
+      const twigLen = spread * (1.0 - t * 0.58) * (0.65 + rand() * 0.55);
+      const g = Math.floor(78 + t * 55 + rand() * 34);
+      const r = Math.floor(26 + t * 28 + rand() * 18);
+      const b = Math.floor(52 + t * 42 + rand() * 24);
+      ctx.strokeStyle = `rgba(${r}, ${g}, ${b}, 0.96)`;
+      ctx.lineWidth = 1.6 + rand() * 1.4;
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.quadraticCurveTo(
+        Math.sin(twigAng) * twigLen * 0.5,
+        y - twigLen * 0.45,
+        Math.sin(twigAng) * twigLen,
+        y - twigLen * 0.95
+      );
+      ctx.stroke();
+    }
+    ctx.restore();
+  };
+
+  for (let i = 0; i < 16; i++) {
+    const cx = size * (0.28 + (i / 15) * 0.44) + (rand() - 0.5) * 18;
+    const cy = size * (0.78 + rand() * 0.16);
+    const ang = (cx / size - 0.5) * 0.95 + (rand() - 0.5) * 0.25;
+    const len = size * (0.48 + rand() * 0.34);
+    drawBranchlet(cx, cy, ang, len, 18 + rand() * 12);
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.magFilter = THREE.LinearFilter;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.generateMipmaps = true;
+  tex.needsUpdate = true;
+  if (renderer && typeof (renderer as any).initTexture === 'function') {
+    try {
+      (renderer as any).initTexture(tex);
+    } catch { }
+  }
+  return tex;
+}
+
+/**
  * StarryNightScene implements ISpace for Vincent van Gogh's "The Starry Night".
  * 100% procedural WebGL assets:
  * - Dynamic dual-vortex celestial sky dome + baked PMREM nocturnal sky IBL
@@ -93,6 +225,11 @@ export class StarryNightScene implements ISpace {
   private nightGrassMaterial: THREE.ShaderMaterial | null = null;
   private moonMaterial: THREE.ShaderMaterial | null = null;
   private cypressMaterial: THREE.ShaderMaterial | null = null;
+  private cypressFoliageMaterial: THREE.MeshStandardMaterial | null = null;
+  private cypressDepthMaterial: THREE.MeshDepthMaterial | null = null;
+  private cypressLeafTex: THREE.Texture | null = null;
+  private cypressWindTime = { value: 0.0 };
+  private cypressWindStrength = { value: 0.45 };
   private ridgeMaterials: THREE.ShaderMaterial[] = [];
   private starMaterials: THREE.ShaderMaterial[] = [];
   private fireflyMaterial: THREE.ShaderMaterial | null = null;
@@ -115,8 +252,8 @@ export class StarryNightScene implements ISpace {
     timeOfDay: 22,
     weather: 'clear'
   };
-  private baseFogColor = new THREE.Color('#0b142d');
-  private baseFogDensity = 0.0095;
+  private baseFogColor = new THREE.Color('#1d325c');
+  private baseFogDensity = 0.0052;
   private baseSkyTop = new THREE.Color('#081542');
   private baseSkyBottom = new THREE.Color('#1f3e78');
   private baseSkyHorizon = new THREE.Color('#285249');
@@ -234,9 +371,17 @@ export class StarryNightScene implements ISpace {
       }
     };
 
-    // 1. Configure Atmospheric Nocturnal Fog
-    const fogColor = config?.fog?.color ?? '#0b142d';
-    const fogDensity = config?.fog?.density ?? 0.0095;
+    // 1. Configure Atmospheric Nocturnal Fog (harmonized luminous indigo matching distant horizon mist)
+    const rawFogColor = config?.fog?.color;
+    const isLegacyDarkFog = !rawFogColor || rawFogColor === '#070b19' || rawFogColor === '#0b142d';
+    const fogColor = isLegacyDarkFog ? '#1d325c' : rawFogColor;
+    const rawFogDensity = config?.fog?.density;
+    const fogDensity =
+      typeof rawFogDensity === 'number' && Number.isFinite(rawFogDensity)
+        ? isLegacyDarkFog
+          ? Math.min(rawFogDensity, 0.0052)
+          : rawFogDensity
+        : 0.0052;
     this.scene.fog = new THREE.FogExp2(fogColor, fogDensity);
 
     // 2. Setup Nocturnal Moonlight, Sky-to-Ground Hemisphere Fill & Rim Lighting (fixes crushed dark lower half)
@@ -266,8 +411,8 @@ export class StarryNightScene implements ISpace {
     // 6b. Moonlit Painted Grass Brushstrokes
     this.buildNightGrass(config);
 
-    // 7. Monumental Flame-Shaped Cypress Tree + Drifting Cypress Leaves
-    this.buildCypressTree(config);
+    // 7. Monumental Flame-Shaped Cypress Tree + Botanical Needle Foliage + Drifting Cypress Leaves
+    this.buildCypressTree(config, renderer);
     this.buildDriftingCypressLeaves(config);
 
     // 8. Distant Alpilles Mountain Ridges with Curl-Flow Brushstrokes & Moonlit Rim + Valley Mist
@@ -278,8 +423,8 @@ export class StarryNightScene implements ISpace {
     // 9. Detailed Saint-Rémy Provençal Village, Church Steeple, 16-Segment Lamps & Reflective Stream
     this.townHandle = buildStarryNightTown(
       this.scene,
-      getStarryNightHeight,
-      getStarryNightNormal,
+      getStarryNightLandscapeHeight,
+      getStarryNightLandscapeNormal,
       renderer,
       this.sharedCobblePbr
     );
@@ -379,7 +524,8 @@ export class StarryNightScene implements ISpace {
         this.moonDirectionalLight.shadow.camera.right = d;
         this.moonDirectionalLight.shadow.camera.top = d;
         this.moonDirectionalLight.shadow.camera.bottom = -d;
-        this.moonDirectionalLight.shadow.bias = -0.0005;
+        this.moonDirectionalLight.shadow.bias = -0.0003;
+        this.moonDirectionalLight.shadow.normalBias = 0.04;
       } catch {
         // Safe no-op in headless test environments
       }
@@ -505,17 +651,29 @@ export class StarryNightScene implements ISpace {
   private buildTerrain(renderer?: THREE.WebGLRenderer): void {
     const width = 220;
     const depth = 220;
-    const segments = 110;
+    const segments = 128;
 
     const terrainGeo = new THREE.PlaneGeometry(width, depth, segments, segments);
     terrainGeo.rotateX(-Math.PI / 2);
 
     const posAttr = terrainGeo.attributes.position;
+    const R_TERRAIN = 114.0;
     for (let i = 0; i < posAttr.count; i++) {
       const x = posAttr.getX(i);
       const z = posAttr.getZ(i);
-      const y = getStarryNightHeight(x, z);
-      posAttr.setY(i, y);
+      const maxAbs = Math.max(Math.abs(x), Math.abs(z));
+      let wx = x;
+      let wz = z;
+      if (maxAbs > 74) {
+        const tEdge = Math.min(1, (maxAbs - 74) / (110 - 74));
+        const smoothT = tEdge * tEdge * (3 - 2 * tEdge);
+        const rEuclid = Math.hypot(x, z) || 1;
+        const scaleToCircle = (maxAbs * (R_TERRAIN / 110)) / rEuclid;
+        wx = THREE.MathUtils.lerp(x, x * scaleToCircle, smoothT);
+        wz = THREE.MathUtils.lerp(z, z * scaleToCircle, smoothT);
+      }
+      const y = getStarryNightLandscapeHeight(wx, wz);
+      posAttr.setXYZ(i, wx, y, wz);
     }
     terrainGeo.computeVertexNormals();
 
@@ -548,9 +706,9 @@ export class StarryNightScene implements ISpace {
     terrainMesh.receiveShadow = true;
     this.scene.add(terrainMesh);
 
-    // Seamless 360° square-to-circle horizon skirt closing all world edges to r = 295
-    const angSegs = 96;
-    const radSegs = 10;
+    // Seamless 360° rolling Provençal foothill skirt closing circular perimeter r=114 smoothly to r=296
+    const angSegs = 128;
+    const radSegs = 14;
     const stride = radSegs + 1;
     const skirtPositions: number[] = [];
     const skirtUvs: number[] = [];
@@ -560,26 +718,36 @@ export class StarryNightScene implements ISpace {
       const theta = (ia / angSegs) * Math.PI * 2;
       const cosT = Math.cos(theta);
       const sinT = Math.sin(theta);
-      const rBox = 110.0 / Math.max(Math.abs(cosT), Math.abs(sinT), 0.0001);
-      const rInner = rBox - 1.5;
-      const rOuter = 295.0;
-      const yEdge = getStarryNightHeight(rBox * cosT, rBox * sinT);
+      const rInner = R_TERRAIN - 0.8;
+      const rEdge = R_TERRAIN;
+      const rOuter = 296.0;
+      const yEdge = getStarryNightLandscapeHeight(rEdge * cosT, rEdge * sinT);
+      const az = Math.atan2(cosT, -sinT);
+      const northBias = 0.5 + 0.5 * Math.cos(az);
+      const hillRoll =
+        10.5 +
+        northBias * 11.0 +
+        4.2 * Math.sin(az * 3.0 + 0.5) +
+        2.8 * Math.cos(az * 5.0 - 1.1) +
+        1.6 * Math.sin(az * 9.0 + 0.3);
 
       for (let ir = 0; ir <= radSegs; ir++) {
         const t = ir / radSegs;
         let r: number;
         let y: number;
-        if (t === 0) {
+        if (ir === 0) {
           r = rInner;
-          y = getStarryNightHeight(r * cosT, r * sinT) - 0.28;
+          y = getStarryNightLandscapeHeight(r * cosT, r * sinT) - 0.16;
         } else if (ir === 1) {
-          r = rBox;
+          r = rEdge;
           y = yEdge;
         } else {
           const u = (ir - 1) / (radSegs - 1);
           const smoothU = u * u * (3 - 2 * u);
-          r = rBox + (rOuter - rBox) * (0.4 * smoothU + 0.6 * u);
-          y = THREE.MathUtils.lerp(yEdge, -20.0, smoothU);
+          r = rEdge + (rOuter - rEdge) * (0.35 * smoothU + 0.65 * u);
+          const risePhase = Math.sin(Math.min(1, u * 1.18) * Math.PI * 0.65);
+          const outerDrop = Math.pow(Math.max(0, (u - 0.72) / 0.28), 1.6) * 16.0;
+          y = yEdge * (1.0 - smoothU) + hillRoll * risePhase - outerDrop;
         }
         skirtPositions.push(r * cosT, y, r * sinT);
         skirtUvs.push(ia / angSegs, t);
@@ -610,48 +778,66 @@ export class StarryNightScene implements ISpace {
   }
 
   private buildNightGrass(config?: SpaceConfig): void {
-    const count = 16500;
-    const W0 = 0.075;
-    const W1 = 0.042;
-    const H = 0.56;
-
-    const positions = new Float32Array([
-      -W0 / 2, 0.0, 0.0,
-      W0 / 2, 0.0, 0.0,
-      -W1 / 2, 0.45 * H, 0.02,
-      W1 / 2, 0.45 * H, 0.02,
-      0.0, H, 0.09
-    ]);
-    const normals = new Float32Array([
-      0, 0.2, 0.98,
-      0, 0.2, 0.98,
-      0, 0.3, 0.95,
-      0, 0.3, 0.95,
-      0, 0.5, 0.86
-    ]);
-    const uvs = new Float32Array([
-      0.0, 0.0,
-      1.0, 0.0,
-      0.1, 0.45,
-      0.9, 0.45,
-      0.5, 1.0
-    ]);
-    const indices = [0, 1, 3, 0, 3, 2, 2, 3, 4];
-
-    const bladeGeo = new THREE.BufferGeometry();
-    bladeGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-    bladeGeo.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
-    bladeGeo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
-    bladeGeo.setIndex(indices);
+    const count = 22000;
+    // Multi-blade curved botanical grass tuft (5 arching segmented blades per tuft — zero stiff single spikes!)
+    const bladeParts: THREE.BufferGeometry[] = [];
+    const bladeSpecs: Array<{ ox: number; oz: number; rotY: number; lean: number; h: number; w: number }> = [
+      { ox: 0.0, oz: 0.0, rotY: 0.2, lean: 0.14, h: 0.52, w: 0.068 },
+      { ox: -0.06, oz: 0.04, rotY: 1.35, lean: 0.19, h: 0.44, w: 0.058 },
+      { ox: 0.07, oz: 0.03, rotY: 2.65, lean: 0.17, h: 0.48, w: 0.060 },
+      { ox: -0.04, oz: -0.06, rotY: 3.95, lean: 0.21, h: 0.40, w: 0.055 },
+      { ox: 0.05, oz: -0.05, rotY: 5.15, lean: 0.16, h: 0.46, w: 0.058 }
+    ];
+    for (const sp of bladeSpecs) {
+      const w0 = sp.w;
+      const w1 = sp.w * 0.72;
+      const w2 = sp.w * 0.36;
+      const h = sp.h;
+      const l1 = sp.lean * 0.25;
+      const l2 = sp.lean * 0.65;
+      const l3 = sp.lean;
+      const pos = new Float32Array([
+        -w0 * 0.5, 0.0, 0.0,
+        w0 * 0.5, 0.0, 0.0,
+        -w1 * 0.5, 0.35 * h, l1,
+        w1 * 0.5, 0.35 * h, l1,
+        -w2 * 0.5, 0.70 * h, l2,
+        w2 * 0.5, 0.70 * h, l2,
+        0.0, h, l3
+      ]);
+      const nrm = new Float32Array([
+        0, 0.25, 0.97, 0, 0.25, 0.97,
+        0, 0.35, 0.94, 0, 0.35, 0.94,
+        0, 0.50, 0.87, 0, 0.50, 0.87,
+        0, 0.68, 0.73
+      ]);
+      const uvs = new Float32Array([
+        0.0, 0.0, 1.0, 0.0,
+        0.08, 0.35, 0.92, 0.35,
+        0.22, 0.70, 0.78, 0.70,
+        0.5, 1.0
+      ]);
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
+      g.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+      g.setIndex([0, 1, 3, 0, 3, 2, 2, 3, 5, 2, 5, 4, 4, 5, 6]);
+      g.rotateY(sp.rotY);
+      g.translate(sp.ox, 0, sp.oz);
+      bladeParts.push(g.toNonIndexed());
+      g.dispose();
+    }
+    const bladeGeo = mergeGeometries(bladeParts, false)!;
+    bladeParts.forEach((g) => g.dispose());
     bladeGeo.computeBoundingSphere();
 
     this.nightGrassMaterial = createGrassSwayMaterial({
       windSpeed: config?.wind?.speed ?? 1.5,
       windDirection: [0.8, 0.5],
-      windStrength: (config?.wind?.swayIntensity ?? 0.4) * 0.9,
+      windStrength: (config?.wind?.swayIntensity ?? 0.4) * 0.85,
       gustiness: config?.wind?.gustiness ?? 0.35,
-      baseColor: '#122f3d',
-      tipColor: '#2b5e66',
+      baseColor: '#0e2830',
+      tipColor: '#2c625a',
       sunDirection: [115, 125, -165]
     });
 
@@ -667,47 +853,48 @@ export class StarryNightScene implements ISpace {
     const goldenAngle = 2.399963229728653;
 
     let placed = 0;
-    for (let i = 0; placed < count && i < count * 2.5; i++) {
+    for (let i = 0; placed < count && i < count * 2.6; i++) {
       const j1 = Math.abs(Math.sin(i * 12.9898) * 43758.5453) % 1.0;
       const j2 = Math.abs(Math.sin(i * 78.233) * 19341.123) % 1.0;
 
-      const rRatio = Math.pow((i + j1) / (count * 1.4), 0.58);
-      const r = 1.0 + rRatio * 48.0;
+      const rRatio = Math.pow((i + j1) / (count * 1.45), 0.66);
+      const r = 0.8 + rRatio * 56.0;
       const theta = i * goldenAngle + (j2 - 0.5) * 0.45;
       const x = r * Math.cos(theta) + (j1 - 0.5) * 0.9;
       const z = r * Math.sin(theta) + (j2 - 0.5) * 0.9;
 
       // Clear cobblestone path, plaza, church forecourt, Moulin courtyard/path, carriage boulevard, cypresses, bories & stream
-      if (Math.abs(x - getTownRoadCenterX(z)) < 2.5) continue;
-      if (Math.abs(x - getStreamCenterX(z)) < 3.0) continue;
-      if (getDistanceToCarriageLane(x, z) < 2.5) continue;
-      if (getDistanceToMoulinPath(x, z) < 1.85) continue;
+      if (Math.abs(x - getTownRoadCenterX(z)) < 2.55) continue;
+      if (Math.abs(x - getStreamCenterX(z)) < 3.05) continue;
+      if (getDistanceToCarriageLane(x, z) < 2.55) continue;
+      if (getDistanceToMoulinPath(x, z) < 1.9) continue;
       if (x >= -17.0 && x <= 11.5 && z >= -32.8 && z <= -16.4) continue;
       if (x >= 3.4 && x <= 14.6 && z >= -57.8 && z <= -38.8) continue;
-      if (Math.hypot(x - 32.5, z + 10.5) < 5.4) continue;
-      if (Math.hypot(x + 32.0, z - 12.0) < 3.2) continue;
-      if (Math.hypot(x - (getTownRoadCenterX(7.2) + 2.55), z - 7.2) < 1.1) continue;
-      if (Math.hypot(x + 18.0, z + 12.0) < 2.6) continue;
-      if (Math.hypot(x + 11.8, z - 4.2) < 2.2) continue;
-      if (Math.hypot(x + 26.5, z + 5.0) < 1.8) continue;
+      if (Math.hypot(x - 32.5, z + 10.5) < 5.5) continue;
+      if (Math.hypot(x + 32.0, z - 12.0) < 3.4) continue;
+      if (Math.hypot(x - (getTownRoadCenterX(7.2) + 2.55), z - 7.2) < 1.2) continue;
+      if (Math.hypot(x + 18.0, z + 12.0) < 2.8) continue;
+      if (Math.hypot(x + 11.8, z - 4.2) < 2.4) continue;
+      if (Math.hypot(x + 26.5, z + 5.0) < 1.9) continue;
 
-      const y = getStarryNightHeight(x, z);
-      pos.set(x, y, z);
+      const y = getStarryNightLandscapeHeight(x, z);
+      pos.set(x, y - 0.03, z);
       quat.setFromAxisAngle(upAxis, j1 * Math.PI * 2);
-      const sy = 0.68 + j2 * 0.64;
-      scale.set(1.0 + j1 * 0.35, sy, 1.0);
+      const patchScale = 0.78 + 0.42 * (0.5 + 0.5 * Math.sin(x * 0.14 + z * 0.11));
+      const sy = (0.65 + j2 * 0.62) * patchScale;
+      scale.set(1.0 + j1 * 0.45, sy, 1.0 + j2 * 0.45);
       dummy.compose(pos, quat, scale);
       grassMesh.setMatrixAt(placed, dummy);
 
-      // Harmonized Van Gogh nocturnal cobalt, Prussian-teal, dark viridian, and subtle ochre glints
-      if (placed % 11 === 0) {
-        col.set('#889258'); // subtle moonlit olive-ochre brushstroke glint
-      } else if (placed % 3 === 0) {
-        col.set('#5a88cc'); // nocturnal cobalt moonlight reflection
+      // Rich nocturnal meadow emerald, sage, Prussian-teal, and warm moonlit olive glints
+      if (placed % 9 === 0) {
+        col.set('#7d8b4e'); // moonlit dry-sage olive glint
+      } else if (placed % 4 === 0) {
+        col.set('#4c7ba8'); // cool moonlight cobalt reflection
       } else if (placed % 5 === 0) {
-        col.set('#4e708c'); // deep Prussian blue-teal
+        col.set('#406e68'); // deep teal-sage turf
       } else {
-        col.set('#689c88'); // nocturnal viridian-emerald
+        col.set('#5c8f6e'); // lush nocturnal viridian-meadow
       }
       grassMesh.setColorAt(placed, col);
       placed++;
@@ -719,9 +906,9 @@ export class StarryNightScene implements ISpace {
     this.scene.add(grassMesh);
   }
 
-  private buildCypressTree(config?: SpaceConfig): void {
+  private buildCypressTree(config?: SpaceConfig, renderer?: THREE.WebGLRenderer): void {
     const treeHeight = 28.0;
-    const cypressGeo = new THREE.CylinderGeometry(0.06, 2.5, treeHeight, 24, 52, true);
+    const cypressGeo = new THREE.CylinderGeometry(0.05, 1.85, treeHeight, 22, 46, true);
     cypressGeo.translate(0, treeHeight / 2, 0);
 
     const windSpeed = config?.wind?.speed ?? 1.5;
@@ -735,6 +922,7 @@ export class StarryNightScene implements ISpace {
       midColor: '#0a221b',
       rimColor: '#2d5296'
     });
+    this.cypressWindStrength.value = sway * (windSpeed / 1.5);
 
     const cypressMesh = new THREE.Mesh(cypressGeo, this.cypressMaterial);
     cypressMesh.name = 'MonumentalCypressTree';
@@ -742,10 +930,10 @@ export class StarryNightScene implements ISpace {
 
     const treeX = -18.0;
     const treeZ = -12.0;
-    const groundY = getStarryNightHeight(treeX, treeZ);
-    cypressMesh.position.set(treeX, groundY - 0.2, treeZ);
+    const groundY = getStarryNightLandscapeHeight(treeX, treeZ);
+    cypressMesh.position.set(treeX, groundY - 0.25, treeZ);
 
-    // 5 asymmetrical licking flame-tongue spires forming the iconic Van Gogh cypress silhouette
+    // 5 asymmetrical flame-tongue inner bough cores
     const flameTongues: Array<{
       name: string;
       ox: number;
@@ -756,15 +944,15 @@ export class StarryNightScene implements ISpace {
       leanX: number;
       leanZ: number;
     }> = [
-      { name: 'CypressTongue_1', ox: -1.45, oz: 0.95, rBot: 1.35, h: 22.8, rotY: 0.7, leanX: -0.05, leanZ: 0.04 },
-      { name: 'CypressTongue_2', ox: 1.35, oz: 0.85, rBot: 1.25, h: 20.5, rotY: 2.1, leanX: 0.06, leanZ: 0.02 },
-      { name: 'CypressTongue_3', ox: -0.95, oz: -1.25, rBot: 1.15, h: 18.2, rotY: 3.6, leanX: -0.04, leanZ: -0.05 },
-      { name: 'CypressTongue_4', ox: 1.15, oz: -1.05, rBot: 1.05, h: 15.4, rotY: 4.9, leanX: 0.05, leanZ: -0.03 },
-      { name: 'CypressTongue_5', ox: -1.95, oz: 0.15, rBot: 0.95, h: 12.6, rotY: 1.4, leanX: -0.07, leanZ: 0.02 }
+      { name: 'CypressTongue_1', ox: -1.35, oz: 0.90, rBot: 0.95, h: 22.8, rotY: 0.7, leanX: -0.05, leanZ: 0.04 },
+      { name: 'CypressTongue_2', ox: 1.25, oz: 0.80, rBot: 0.88, h: 20.5, rotY: 2.1, leanX: 0.06, leanZ: 0.02 },
+      { name: 'CypressTongue_3', ox: -0.90, oz: -1.15, rBot: 0.82, h: 18.2, rotY: 3.6, leanX: -0.04, leanZ: -0.05 },
+      { name: 'CypressTongue_4', ox: 1.05, oz: -0.95, rBot: 0.76, h: 15.4, rotY: 4.9, leanX: 0.05, leanZ: -0.03 },
+      { name: 'CypressTongue_5', ox: -1.80, oz: 0.15, rBot: 0.68, h: 12.6, rotY: 1.4, leanX: -0.07, leanZ: 0.02 }
     ];
 
     for (const ft of flameTongues) {
-      const fGeo = new THREE.CylinderGeometry(0.04, ft.rBot, ft.h, 16, 30, true);
+      const fGeo = new THREE.CylinderGeometry(0.035, ft.rBot, ft.h, 14, 24, true);
       fGeo.translate(0, ft.h / 2, 0);
       const fMesh = new THREE.Mesh(fGeo, this.cypressMaterial);
       fMesh.name = ft.name;
@@ -778,23 +966,23 @@ export class StarryNightScene implements ISpace {
 
     // Foreground left framing cypress rising above the horizon like Van Gogh's canvas composition
     const fgHeight = 16.5;
-    const fgGeo = new THREE.CylinderGeometry(0.05, 1.55, fgHeight, 20, 36, true);
+    const fgGeo = new THREE.CylinderGeometry(0.04, 1.12, fgHeight, 18, 32, true);
     fgGeo.translate(0, fgHeight / 2, 0);
     const fgCypress = new THREE.Mesh(fgGeo, this.cypressMaterial);
     fgCypress.name = 'ForegroundCypressFrame';
     fgCypress.castShadow = true;
     const fgX = -11.8;
     const fgZ = 4.2;
-    fgCypress.position.set(fgX, getStarryNightHeight(fgX, fgZ) - 0.2, fgZ);
+    fgCypress.position.set(fgX, getStarryNightLandscapeHeight(fgX, fgZ) - 0.25, fgZ);
 
     const fgTongues: Array<{ ox: number; oz: number; rBot: number; h: number; rotY: number; leanZ: number }> = [
-      { ox: -0.85, oz: 0.55, rBot: 0.95, h: 13.4, rotY: 1.1, leanZ: 0.05 },
-      { ox: 0.80, oz: 0.45, rBot: 0.88, h: 11.6, rotY: 2.8, leanZ: -0.04 },
-      { ox: -0.35, oz: -0.75, rBot: 0.78, h: 9.8, rotY: 4.2, leanZ: 0.03 }
+      { ox: -0.78, oz: 0.50, rBot: 0.68, h: 13.4, rotY: 1.1, leanZ: 0.05 },
+      { ox: 0.74, oz: 0.42, rBot: 0.64, h: 11.6, rotY: 2.8, leanZ: -0.04 },
+      { ox: -0.32, oz: -0.68, rBot: 0.56, h: 9.8, rotY: 4.2, leanZ: 0.03 }
     ];
     const cypressMat = this.cypressMaterial;
     fgTongues.forEach((ft, idx) => {
-      const tGeo = new THREE.CylinderGeometry(0.035, ft.rBot, ft.h, 14, 24, true);
+      const tGeo = new THREE.CylinderGeometry(0.03, ft.rBot, ft.h, 12, 20, true);
       tGeo.translate(0, ft.h / 2, 0);
       const tMesh = new THREE.Mesh(tGeo, cypressMat);
       tMesh.name = `ForegroundCypressTongue_${idx + 1}`;
@@ -806,33 +994,262 @@ export class StarryNightScene implements ISpace {
 
     this.scene.add(fgCypress);
 
-    // 2 slender Provençal sentinel flame cypresses (shared cypressMaterial) for vertical rhythm from eye-level & top-down
+    // 2 slender Provençal sentinel flame cypresses + 16 outer flank & viaduct ridge cypresses
     const sentinels: Array<{ name: string; x: number; z: number; h: number; rBot: number; rotY: number }> = [
-      { name: 'SentinelCypress_WestRidge', x: -26.5, z: -5.0, h: 14.2, rBot: 1.12, rotY: 1.2 },
-      { name: 'SentinelCypress_ChurchFlank', x: 15.2, z: -54.5, h: 13.6, rBot: 1.05, rotY: 2.9 }
+      { name: 'SentinelCypress_WestRidge', x: -26.5, z: -5.0, h: 14.2, rBot: 0.84, rotY: 1.2 },
+      { name: 'SentinelCypress_ChurchFlank', x: 15.2, z: -54.5, h: 13.6, rBot: 0.78, rotY: 2.9 }
     ];
     for (const st of sentinels) {
-      const sGeo = new THREE.CylinderGeometry(0.04, st.rBot, st.h, 16, 28, true);
+      const sGeo = new THREE.CylinderGeometry(0.035, st.rBot, st.h, 14, 24, true);
       sGeo.translate(0, st.h / 2, 0);
       const sMesh = new THREE.Mesh(sGeo, cypressMat);
       sMesh.name = st.name;
       sMesh.castShadow = true;
-      sMesh.position.set(st.x, getStarryNightHeight(st.x, st.z) - 0.2, st.z);
+      sMesh.position.set(st.x, getStarryNightLandscapeHeight(st.x, st.z) - 0.25, st.z);
       sMesh.rotation.y = st.rotY;
 
       for (let ti = 0; ti < 2; ti++) {
         const sign = ti === 0 ? -1 : 1;
         const th = st.h * (ti === 0 ? 0.78 : 0.64);
-        const tGeo = new THREE.CylinderGeometry(0.03, st.rBot * 0.62, th, 12, 20, true);
+        const tGeo = new THREE.CylinderGeometry(0.025, st.rBot * 0.62, th, 10, 18, true);
         tGeo.translate(0, th / 2, 0);
         const tMesh = new THREE.Mesh(tGeo, cypressMat);
         tMesh.name = `${st.name}_Tongue_${ti + 1}`;
         tMesh.castShadow = true;
-        tMesh.position.set(sign * 0.52, 0, sign * 0.34);
+        tMesh.position.set(sign * 0.45, 0, sign * 0.30);
         tMesh.rotation.set(0, ti * 2.1 + 0.5, sign * 0.045);
         sMesh.add(tMesh);
       }
       this.scene.add(sMesh);
+    }
+
+    // Flank cypress spires across outer-west, outer-east hills & viaduct cliff ridges
+    const flankCypresses: Array<{ x: number; z: number; h: number; rBot: number }> = [
+      { x: -54, z: -12, h: 13.5, rBot: 0.85 },
+      { x: -62, z: -26, h: 15.0, rBot: 0.92 },
+      { x: -70, z: 6, h: 12.8, rBot: 0.80 },
+      { x: -58, z: 24, h: 14.2, rBot: 0.88 },
+      { x: -76, z: -42, h: 15.6, rBot: 0.95 },
+      { x: -82, z: -61, h: 16.5, rBot: 1.05 }, // crowns West viaduct tunnel cliff
+      { x: -87, z: -69, h: 14.8, rBot: 0.92 },
+      { x: 52, z: -16, h: 13.8, rBot: 0.86 },
+      { x: 64, z: -28, h: 15.2, rBot: 0.94 },
+      { x: 56, z: 14, h: 13.0, rBot: 0.82 },
+      { x: 70, z: 4, h: 14.4, rBot: 0.88 },
+      { x: 62, z: 32, h: 12.5, rBot: 0.78 },
+      { x: 74, z: -44, h: 15.4, rBot: 0.95 },
+      { x: 82, z: -61, h: 16.5, rBot: 1.05 }, // crowns East viaduct tunnel cliff
+      { x: 87, z: -69, h: 14.8, rBot: 0.92 },
+      { x: -42, z: -72, h: 13.2, rBot: 0.84 }
+    ];
+
+    // Layered Botanical Conifer Needle/Frond Alpha Cards wrapping ALL cypresses (eliminates clay-cone tell!)
+    this.cypressLeafTex = createCypressNeedleAtlasTexture(renderer);
+    const frondParts: THREE.BufferGeometry[] = [];
+    for (const [ry, tiltX] of [
+      [0.0, 0.24],
+      [(Math.PI * 2) / 3, -0.22],
+      [(Math.PI * 4) / 3, 0.20]
+    ]) {
+      const p = new THREE.PlaneGeometry(1.75, 2.25);
+      p.translate(0, 0.75, 0.25);
+      p.rotateX(tiltX);
+      p.rotateY(ry);
+      frondParts.push(p.toNonIndexed());
+      p.dispose();
+    }
+    const frondGeo = mergeGeometries(frondParts, false)!;
+    frondParts.forEach((g) => g.dispose());
+    frondGeo.computeBoundingSphere();
+
+    const windTimeU = this.cypressWindTime;
+    const windStrU = this.cypressWindStrength;
+    this.cypressFoliageMaterial = new THREE.MeshStandardMaterial({
+      map: this.cypressLeafTex,
+      alphaTest: 0.36,
+      side: THREE.DoubleSide,
+      roughness: 0.82,
+      metalness: 0.0
+    });
+    this.cypressFoliageMaterial.onBeforeCompile = (shader) => {
+      shader.uniforms.uTime = windTimeU;
+      shader.uniforms.uWindStrength = windStrU;
+      shader.vertexShader = shader.vertexShader
+        .replace(
+          '#include <common>',
+          `#include <common>
+          uniform float uTime;
+          uniform float uWindStrength;
+          varying vec3 vCypressWorldPos;`
+        )
+        .replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>
+          #ifdef USE_INSTANCING
+            vec3 instBase = vec3(instanceMatrix[3].xyz);
+          #else
+            vec3 instBase = vec3(0.0);
+          #endif
+          float cPhase = instBase.x * 0.45 + instBase.z * 0.45 + instBase.y * 0.35;
+          float cTip = clamp(uv.y, 0.0, 1.0);
+          float cSway = sin(uTime * 2.1 + cPhase) * 0.14 * uWindStrength * cTip;
+          transformed.x += cSway;
+          transformed.z += cos(uTime * 1.7 + cPhase) * 0.09 * uWindStrength * cTip;`
+        )
+        .replace(
+          '#include <project_vertex>',
+          `#include <project_vertex>
+          #ifdef USE_INSTANCING
+            vCypressWorldPos = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;
+          #else
+            vCypressWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
+          #endif`
+        );
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          '#include <common>',
+          `#include <common>
+          varying vec3 vCypressWorldPos;`
+        )
+        .replace(
+          '#include <opaque_fragment>',
+          `vec3 cView = normalize(cameraPosition - vCypressWorldPos);
+          vec3 cMoon = normalize(vec3(115.0, 125.0, -165.0));
+          float cRim = pow(clamp(dot(cView, -cMoon), 0.0, 1.0), 2.4);
+          outgoingLight += diffuseColor.rgb * cRim * vec3(0.32, 0.54, 0.96) * 0.36;
+          #include <opaque_fragment>`
+        );
+    };
+    this.cypressFoliageMaterial.customProgramCacheKey = () => 'starry-cypress-fronds-v1';
+
+    this.cypressDepthMaterial = new THREE.MeshDepthMaterial({
+      depthPacking: THREE.RGBADepthPacking,
+      map: this.cypressLeafTex,
+      alphaTest: 0.36,
+      side: THREE.DoubleSide
+    });
+
+    interface CypressTarget {
+      x: number;
+      z: number;
+      h: number;
+      rBot: number;
+      fronds: number;
+      isFlank?: boolean;
+    }
+    const allCypresses: CypressTarget[] = [
+      { x: treeX, z: treeZ, h: 28.0, rBot: 2.35, fronds: 165 },
+      { x: fgX, z: fgZ, h: 16.5, rBot: 1.48, fronds: 110 },
+      { x: -26.5, z: -5.0, h: 14.2, rBot: 1.05, fronds: 75 },
+      { x: 15.2, z: -54.5, h: 13.6, rBot: 0.98, fronds: 70 },
+      ...flankCypresses.map((fc) => ({ x: fc.x, z: fc.z, h: fc.h, rBot: fc.rBot * 1.15, fronds: 46, isFlank: true }))
+    ];
+
+    const totalFronds = allCypresses.reduce((sum, c) => sum + c.fronds, 0);
+    const frondMesh = new THREE.InstancedMesh(frondGeo, this.cypressFoliageMaterial, totalFronds);
+    frondMesh.name = 'CypressBotanicalFoliage';
+    frondMesh.castShadow = true;
+    frondMesh.receiveShadow = true;
+    frondMesh.customDepthMaterial = this.cypressDepthMaterial;
+
+    const cDummy = new THREE.Matrix4();
+    const cPos = new THREE.Vector3();
+    const cQuat = new THREE.Quaternion();
+    const cEuler = new THREE.Euler();
+    const cScale = new THREE.Vector3();
+    const frondPalette = [
+      new THREE.Color('#133024'),
+      new THREE.Color('#183d2c'),
+      new THREE.Color('#0e241f'),
+      new THREE.Color('#1c4238'),
+      new THREE.Color('#203e52')
+    ];
+
+    let fIdx = 0;
+    const flankTrunkParts: THREE.BufferGeometry[] = [];
+    for (let ci = 0; ci < allCypresses.length; ci++) {
+      const cy = allCypresses[ci];
+      const baseY = getStarryNightLandscapeHeight(cy.x, cy.z) - 0.25;
+
+      if (cy.isFlank) {
+        const coreGeo = new THREE.CylinderGeometry(0.04, cy.rBot * 0.65, cy.h, 8, 6, false);
+        coreGeo.translate(cy.x, baseY + cy.h * 0.5, cy.z);
+        flankTrunkParts.push(coreGeo.toNonIndexed());
+        coreGeo.dispose();
+      }
+
+      for (let k = 0; k < cy.fronds; k++) {
+        const hRatio = 0.04 + (k / cy.fronds) * 0.92;
+        const j1 = Math.abs(Math.sin((ci * 97 + k) * 12.9898) * 43758.5453) % 1.0;
+        const j2 = Math.abs(Math.cos((ci * 53 + k) * 78.233) * 19341.123) % 1.0;
+        const flameEnvelope = Math.pow(Math.sin(Math.min(1, hRatio * 1.04) * Math.PI * 0.94), 0.72);
+        const radiusAtH = cy.rBot * (0.28 + 0.76 * flameEnvelope) * (0.65 + 0.45 * j1);
+        const ang = k * 2.3999632 + ci * 1.1;
+        const flameCurveX = Math.pow(hRatio, 1.7) * 1.1 * Math.sin(hRatio * 3.4) * (cy.h / 28.0);
+        const fx = cy.x + Math.cos(ang) * radiusAtH + flameCurveX;
+        const fz = cy.z + Math.sin(ang) * radiusAtH;
+        const fy = baseY + hRatio * cy.h * 0.96;
+
+        cPos.set(fx, fy, fz);
+        // Outward-and-upward feathery cypress spray tilt
+        cEuler.set(0.28 + j1 * 0.34, -ang + Math.PI * 0.5, (j2 - 0.5) * 0.35, 'YXZ');
+        cQuat.setFromEuler(cEuler);
+        const s = (0.72 + 0.52 * flameEnvelope) * (0.82 + 0.36 * j2) * Math.min(1.35, Math.max(0.75, cy.h / 18.0));
+        cScale.set(s, s * (0.85 + 0.35 * (1 - hRatio * 0.4)), s);
+        cDummy.compose(cPos, cQuat, cScale);
+        frondMesh.setMatrixAt(fIdx, cDummy);
+        frondMesh.setColorAt(fIdx, frondPalette[(ci + k) % frondPalette.length]);
+        fIdx++;
+      }
+    }
+    frondMesh.count = fIdx;
+    frondMesh.instanceMatrix.needsUpdate = true;
+    if (frondMesh.instanceColor) frondMesh.instanceColor.needsUpdate = true;
+    this.scene.add(frondMesh);
+
+    if (flankTrunkParts.length > 0) {
+      const mergedFlanks = mergeGeometries(flankTrunkParts, false);
+      flankTrunkParts.forEach((g) => g.dispose());
+      if (mergedFlanks) {
+        const flankMesh = new THREE.Mesh(mergedFlanks, this.cypressMaterial);
+        flankMesh.name = 'FlankCypressCores';
+        flankMesh.castShadow = true;
+        this.scene.add(flankMesh);
+      }
+    }
+
+    // Grounded limestone boulders & rosemary rock skirts around the hero cypress bases
+    const rockMat = new THREE.MeshStandardMaterial({
+      color: 0x6b7ea8,
+      roughness: 0.88,
+      metalness: 0.04
+    });
+    const rockParts: THREE.BufferGeometry[] = [];
+    const baseRockClusters: Array<[number, number, number]> = [
+      [treeX - 1.6, treeZ + 1.4, 1.15],
+      [treeX + 1.8, treeZ + 0.8, 0.95],
+      [treeX - 0.6, treeZ - 1.9, 1.05],
+      [fgX - 1.2, fgZ + 1.0, 0.88],
+      [fgX + 1.3, fgZ - 0.7, 0.82]
+    ];
+    for (let i = 0; i < baseRockClusters.length; i++) {
+      const [rx, rz, rs] = baseRockClusters[i];
+      const ry = getStarryNightLandscapeHeight(rx, rz);
+      const rg = new THREE.DodecahedronGeometry(0.75 * rs, 1);
+      rg.scale(1.35, 0.68, 1.15);
+      rg.rotateY(i * 1.1);
+      rg.translate(rx, ry + 0.16 * rs, rz);
+      rockParts.push(rg.toNonIndexed());
+      rg.dispose();
+    }
+    const mergedRocks = mergeGeometries(rockParts, false);
+    rockParts.forEach((g) => g.dispose());
+    if (mergedRocks) {
+      const rockMesh = new THREE.Mesh(mergedRocks, rockMat);
+      rockMesh.name = 'CypressBaseRocks';
+      rockMesh.castShadow = true;
+      rockMesh.receiveShadow = true;
+      this.scene.add(rockMesh);
     }
   }
 
@@ -1080,48 +1497,79 @@ export class StarryNightScene implements ISpace {
     this.ridgeMaterials = [];
     const moonDir = new THREE.Vector3(115, 125, -165);
 
-    // 3 closed 360° layered cylindrical mountain ridges (zero open edges or vertical seam cliffs)
+    // 3 true 3D sloped 360° Alpilles mountain rings strictly outside the r=114 village basin
+    // (zero vertical open-cylinder cutoffs or upturned square corner intersections!)
     const ridgeConfigs = [
-      { radius: 108, height: 44 },
-      { radius: 142, height: 56 },
-      { radius: 182, height: 70 }
+      { rInner: 117, rCrest: 148, rOuter: 182, basePeak: 22.0, amp: 13.0, seed: 0.9 },
+      { rInner: 162, rCrest: 200, rOuter: 238, basePeak: 32.0, amp: 17.0, seed: 2.3 },
+      { rInner: 212, rCrest: 252, rOuter: 292, basePeak: 42.0, amp: 21.0, seed: 4.1 }
     ];
 
     ridgeConfigs.forEach((cfg, idx) => {
-      const radialSegs = 128;
-      const heightSegs = 8;
-      const ridgeGeo = new THREE.CylinderGeometry(cfg.radius, cfg.radius, cfg.height, radialSegs, heightSegs, true);
-      const pos = ridgeGeo.attributes.position;
+      const angSegs = 144;
+      const rows = 7; // inner-skirt -> inner-foot -> mid-slope -> crest -> outer-mid -> outer-foot -> outer-skirt
+      const cols = angSegs + 1;
+      const positions = new Float32Array(cols * rows * 3);
+      const uvs = new Float32Array(cols * rows * 2);
+      const indices: number[] = [];
 
-      for (let i = 0; i < pos.count; i++) {
-        const x = pos.getX(i);
-        const y = pos.getY(i);
-        const z = pos.getZ(i);
-        const ny = (y / cfg.height) + 0.5; // 0 at bottom, 1 at top crest
+      for (let i = 0; i < cols; i++) {
+        const theta = ((i % angSegs) / angSegs) * Math.PI * 2;
+        const cosT = Math.cos(theta);
+        const sinT = Math.sin(theta);
+        // theta=0 corresponds to North (-Z)
+        const northMask = 0.38 + 0.62 * (0.5 + 0.5 * cosT);
+        const h1 = Math.sin(theta * 2.0 + cfg.seed) * 0.42;
+        const h2 = Math.cos(theta * 3.0 - cfg.seed * 0.7) * 0.35;
+        const h3 = Math.sin(theta * 5.0 + cfg.seed * 1.8) * 0.24;
+        const h4 = Math.cos(theta * 8.0 + idx * 0.9) * 0.14;
+        const h5 = Math.sin(theta * 13.0 - idx * 1.4) * 0.08;
+        const peakY = (cfg.basePeak + (h1 + h2 + h3 + h4 + h5) * cfg.amp) * northMask + (1.0 - northMask) * (10.0 + idx * 4.0);
 
-        // Strictly 2pi-periodic integer harmonics of azimuth (theta=0 is -Z North)
-        const theta = Math.atan2(x, -z);
-        const northMask = 0.42 + 0.58 * (0.5 + 0.5 * Math.cos(theta));
-        const crest =
-          (Math.sin(theta * 2 + idx * 1.1) * 5.2 +
-            Math.cos(theta * 3 - idx * 0.7) * 4.4 +
-            Math.sin(theta * 5 + idx * 1.9) * 3.1 +
-            Math.cos(theta * 8 + idx * 0.5) * 1.8 +
-            Math.sin(theta * 13 - idx) * 0.9) *
-            northMask +
-          northMask * (4.0 + idx * 2.5);
+        const profile: Array<[number, number, number]> = [
+          [cfg.rInner, -8.0, 0.0],
+          [THREE.MathUtils.lerp(cfg.rInner, cfg.rCrest, 0.25), peakY * 0.22, 0.25],
+          [THREE.MathUtils.lerp(cfg.rInner, cfg.rCrest, 0.62), peakY * 0.62, 0.62],
+          [cfg.rCrest, peakY, 1.0],
+          [THREE.MathUtils.lerp(cfg.rCrest, cfg.rOuter, 0.38), peakY * 0.58, 0.58],
+          [THREE.MathUtils.lerp(cfg.rCrest, cfg.rOuter, 0.75), peakY * 0.18, 0.20],
+          [cfg.rOuter, -12.0, 0.0]
+        ];
 
-        const weight = Math.pow(Math.max(0, ny), 1.3);
-        pos.setY(i, y + crest * weight);
+        for (let j = 0; j < rows; j++) {
+          const [rad, yVal, vNorm] = profile[j];
+          const vIdx = i * rows + j;
+          positions[vIdx * 3] = sinT * rad;
+          positions[vIdx * 3 + 1] = yVal;
+          positions[vIdx * 3 + 2] = -cosT * rad;
+          uvs[vIdx * 2] = i / angSegs;
+          uvs[vIdx * 2 + 1] = vNorm;
+        }
       }
+
+      for (let i = 0; i < angSegs; i++) {
+        for (let j = 0; j < rows - 1; j++) {
+          const a = i * rows + j;
+          const b = (i + 1) * rows + j;
+          const c = i * rows + (j + 1);
+          const d = (i + 1) * rows + (j + 1);
+          indices.push(a, b, c, b, d, c);
+        }
+      }
+
+      const ridgeGeo = new THREE.BufferGeometry();
+      ridgeGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      ridgeGeo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+      ridgeGeo.setIndex(indices);
       ridgeGeo.computeVertexNormals();
+      ridgeGeo.computeBoundingSphere();
 
       const ridgeMat = createAlpillesRidgeMaterial(moonDir, idx);
       this.ridgeMaterials.push(ridgeMat);
 
       const ridgeMesh = new THREE.Mesh(ridgeGeo, ridgeMat);
       ridgeMesh.name = `AlpillesRidge_${idx + 1}`;
-      ridgeMesh.position.set(0, cfg.height * 0.5 - 24.0, 0);
+      ridgeMesh.receiveShadow = true;
       this.scene.add(ridgeMesh);
     });
   }
@@ -1216,7 +1664,7 @@ export class StarryNightScene implements ISpace {
     for (let i = 0; i < bPos.count; i++) {
       const wx = bPos.getX(i);
       const wz = bPos.getZ(i) - 82.0;
-      const wy = getStarryNightHeight(wx, wz) + 2.6 + Math.sin(wx * 0.06) * 0.55;
+      const wy = getStarryNightLandscapeHeight(wx, wz) + 2.4 + Math.sin(wx * 0.06) * 0.55;
       bPos.setXYZ(i, wx, wy, wz);
     }
     blanketGeo.computeVertexNormals();
@@ -1293,6 +1741,7 @@ export class StarryNightScene implements ISpace {
     if (this.cypressMaterial) {
       this.cypressMaterial.uniforms.uTime.value = elapsedTime;
     }
+    this.cypressWindTime.value = elapsedTime;
     if (this.leafDriftMaterial) {
       this.leafDriftMaterial.uniforms.uTime.value = elapsedTime;
     }
@@ -1589,6 +2038,7 @@ export class StarryNightScene implements ISpace {
     if (this.cypressMaterial?.uniforms?.uWindStrength) {
       this.cypressMaterial.uniforms.uWindStrength.value = baseSway * swayMul;
     }
+    this.cypressWindStrength.value = baseSway * swayMul;
     if (this.nightGrassMaterial?.uniforms) {
       if (this.nightGrassMaterial.uniforms.uWindStrength) {
         this.nightGrassMaterial.uniforms.uWindStrength.value = baseSway * 0.9 * swayMul;
@@ -1653,6 +2103,7 @@ export class StarryNightScene implements ISpace {
       if (this.cypressMaterial) {
         if (typeof newConfig.wind.swayIntensity === 'number' && Number.isFinite(newConfig.wind.swayIntensity)) {
           this.cypressMaterial.uniforms.uWindStrength.value = newConfig.wind.swayIntensity;
+          this.cypressWindStrength.value = newConfig.wind.swayIntensity;
           if (this.currentConfig?.wind) this.currentConfig.wind.swayIntensity = newConfig.wind.swayIntensity;
         }
         if (typeof newConfig.wind.speed === 'number' && Number.isFinite(newConfig.wind.speed)) {
@@ -1833,6 +2284,15 @@ export class StarryNightScene implements ISpace {
       this.sharedCobblePbr = null;
     }
 
+    if (this.cypressDepthMaterial) {
+      this.cypressDepthMaterial.dispose();
+      this.cypressDepthMaterial = null;
+    }
+    if (this.cypressLeafTex) {
+      this.cypressLeafTex.dispose();
+      this.cypressLeafTex = null;
+    }
+
     this.weatherParticles?.dispose();
     this.weatherParticles = null;
 
@@ -1847,6 +2307,7 @@ export class StarryNightScene implements ISpace {
     this.nightGrassMaterial = null;
     this.moonMaterial = null;
     this.cypressMaterial = null;
+    this.cypressFoliageMaterial = null;
     this.ridgeMaterials = [];
     this.starMaterials = [];
     this.fireflyMaterial = null;

@@ -143,14 +143,14 @@ export const ghibliCloudFragmentShader = /* glsl */ `
     vec3 color = mix(uShadowColor, uMidColor, band1);
     color = mix(color, uTopColor, band2);
 
-    // Subtle cool sky-blue atmospheric bounce inside deep cloud shadow bellies
-    color = mix(color, vec3(0.56, 0.72, 0.92), (1.0 - band1) * (1.0 - altitudeLight) * 0.35);
+    // Rich cool azure atmospheric bounce inside deep cloud shadow bellies
+    color = mix(color, vec3(0.36, 0.56, 0.86), (1.0 - band1) * (1.0 - altitudeLight) * 0.44);
 
-    // Warm cream subsurface scattering & luminous crest highlights where sunlight penetrates billow edges
+    // Warm golden-cream subsurface scattering & luminous crest highlights where sunlight penetrates billow edges
     float NdotV = max(dot(N, V), 0.0);
     float sunForward = pow(clamp(dot(L, -V) * 0.5 + 0.5, 0.0, 1.0), 2.8);
     float subsurface = (1.0 - NdotV * 0.65) * sunForward * (0.35 + 0.65 * puffMacro);
-    color = mix(color, vec3(1.0, 0.985, 0.93), clamp(altitudeLight * band2 * 0.38 + subsurface * 0.34, 0.0, 0.65));
+    color = mix(color, vec3(1.0, 0.96, 0.85), clamp(altitudeLight * band2 * 0.42 + subsurface * 0.36, 0.0, 0.68));
 
     // Silver lining rim lighting along grazing viewing angles
     float rimFresnel = pow(1.0 - NdotV, uRimPower);

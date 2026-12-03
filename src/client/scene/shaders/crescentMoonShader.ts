@@ -31,8 +31,24 @@ export const crescentMoonFragmentShader = /* glsl */ `
 
   varying vec2 vUv;
 
+  float mHash(vec2 p) {
+    p = fract(p * vec2(127.1, 311.7));
+    p += dot(p, p + 37.91);
+    return fract(p.x * p.y);
+  }
+
+  float mNoise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    vec2 u = f * f * (3.0 - 2.0 * f);
+    return mix(
+      mix(mHash(i), mHash(i + vec2(1.0, 0.0)), u.x),
+      mix(mHash(i + vec2(0.0, 1.0)), mHash(i + vec2(1.0, 1.0)), u.x),
+      u.y
+    );
+  }
+
   void main() {
-    // Center UV coordinates to [-1.0, 1.0]
     vec2 u = (vUv - 0.5) * 2.0;
     float r = length(u);
 
@@ -41,48 +57,39 @@ export const crescentMoonFragmentShader = /* glsl */ `
     }
 
     // Procedural 2D circle-difference Signed Distance Field (SDF)
-    // dist_crescent(u) = max(||u|| - R1, -(||u - delta|| - R2))
-    float r1 = 0.48;
-    vec2 delta = vec2(0.20, 0.14);
-    float r2 = 0.44;
+    float r1 = 0.46;
+    vec2 delta = vec2(0.19, 0.13);
+    float r2 = 0.42;
 
     float d1 = r - r1;
     float d2 = length(u - delta) - r2;
     float distCrescent = max(d1, -d2);
 
-    // Sharp antialiased crescent silhouette
-    float crescent = 1.0 - smoothstep(-0.02, 0.02, distCrescent);
+    // Crisp antialiased crescent silhouette
+    float crescent = 1.0 - smoothstep(-0.015, 0.015, distCrescent);
 
-    // Subtle painterly impasto surface gradient across the crescent
+    // Painterly impasto surface relief across the glowing lunar crescent
     float theta = atan(u.y, u.x);
-    float crescentStroke = 0.92 + 0.08 * sin(theta * 14.0 + r * 22.0);
-    float crescentGradient = clamp((u.x + 0.3) * 1.5, 0.0, 1.0);
+    float surfaceNoise = mNoise(u * 12.0 + vec2(3.1, 7.4));
+    float crescentStroke = 0.90 + 0.10 * sin(theta * 14.0 + r * 20.0 + surfaceNoise * 2.0);
+    float crescentGradient = clamp((u.x + 0.32) * 1.45, 0.0, 1.0);
     vec3 crescentBody = mix(uRimColor, uMoonColor, crescentGradient) * crescentStroke;
 
-    // Concentric radiating Van Gogh impasto aureole brushwork waves
-    // aureole(r, t) = cos^2(k * r - omega * t) * brushDash * exp(-r / sigma)
-    float ringIdx = floor(r * 7.0);
-    float spinDir = mod(ringIdx, 2.0) < 0.5 ? 1.0 : -1.0;
-    float dashPhase = theta * (7.0 + ringIdx * 2.0) + uTime * uAureoleSpeed * 0.22 * spinDir;
-    float moonBrushDash = 0.58 + 0.42 * smoothstep(-0.28, 0.78, sin(dashPhase) * 0.72 + cos(dashPhase * 0.5 - r * 10.0) * 0.28);
+    // Swirling painterly Van Gogh lunar aureole with broken golden impasto brushstroke dabs
+    float swirlAngle = theta + r * 2.8 - uTime * uAureoleSpeed * 0.14;
+    float brushDab = smoothstep(0.24, 0.86, mNoise(vec2(cos(swirlAngle) * 4.2, sin(swirlAngle) * 4.2) + r * 6.5));
+    float ringWave = 0.5 + 0.5 * sin(r * 18.0 - uTime * uAureoleSpeed * 0.35 + brushDab * 2.0);
+    float innerCorona = exp(-(r * r) / 0.14) * 0.78 * mix(0.75, 1.25, brushDab);
+    float diffuseAureole = exp(-r / 0.32) * 0.56 * mix(0.55, 1.22, ringWave * brushDab);
 
-    float waveArg = 14.5 * r - uTime * uAureoleSpeed;
-    float aureoleCos = cos(waveArg);
-    float aureoleWave = (aureoleCos * aureoleCos) * moonBrushDash * exp(-r / 0.44);
+    float edgeFade = smoothstep(1.0, 0.48, r);
 
-    // Soft spherical aureole corona + warm saffron outer glow
-    float diffuseAureole = exp(-r / 0.36) * 0.78;
-
-    // Edge falloff at quad boundary
-    float edgeFade = smoothstep(1.0, 0.70, r);
-
-    // Composite aureole with subtle audio breath
     float audioBreath = 1.0 + clamp(uBassEnergy, 0.0, 1.5) * 0.16;
-    float aureoleTotal = (aureoleWave * 0.76 + diffuseAureole) * edgeFade * uGlowIntensity * audioBreath;
-    vec3 aureoleTint = mix(uAureoleColor, uMoonColor, exp(-r * 3.8) * 0.42);
-    vec3 finalColor = crescentBody * crescent * 1.22 + aureoleTint * aureoleTotal;
+    float aureoleTotal = (innerCorona + diffuseAureole) * edgeFade * uGlowIntensity * audioBreath;
+    vec3 aureoleTint = mix(uAureoleColor, uMoonColor, exp(-r * 3.8) * 0.52);
+    vec3 finalColor = crescentBody * crescent * 1.26 + aureoleTint * aureoleTotal;
 
-    float finalAlpha = clamp(crescent + aureoleTotal * 0.85, 0.0, 1.0);
+    float finalAlpha = clamp(crescent + aureoleTotal * 0.82, 0.0, 1.0);
 
     if (finalAlpha < 0.005) {
       discard;

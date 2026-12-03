@@ -41,8 +41,24 @@ export const starHaloFragmentShader = /* glsl */ `
 
   varying vec2 vUv;
 
+  float sHash(vec2 p) {
+    p = fract(p * vec2(127.1, 311.7));
+    p += dot(p, p + 41.23);
+    return fract(p.x * p.y);
+  }
+
+  float sNoise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    vec2 u = f * f * (3.0 - 2.0 * f);
+    return mix(
+      mix(sHash(i), sHash(i + vec2(1.0, 0.0)), u.x),
+      mix(sHash(i + vec2(0.0, 1.0)), sHash(i + vec2(1.0, 1.0)), u.x),
+      u.y
+    );
+  }
+
   void main() {
-    // Center UVs to [-1.0, 1.0]
     vec2 u = (vUv - 0.5) * 2.0;
     float r = length(u);
 
@@ -52,40 +68,48 @@ export const starHaloFragmentShader = /* glsl */ `
 
     float pulseMod = clamp(uPulseIntensity, 0.5, 2.2);
     float trebleMod = 1.0 + clamp(uTrebleEnergy, 0.0, 1.5) * 0.28;
-    float safeCoreSigma = max(uCoreSigma * (1.0 + (pulseMod - 1.0) * 0.14), 0.02);
-    float safeHaloSigma = max(uHaloSigma * (1.0 + (pulseMod - 1.0) * 0.18), 0.05);
+    float safeCoreSigma = max(uCoreSigma * 0.78 * (1.0 + (pulseMod - 1.0) * 0.14), 0.02);
+    float safeHaloSigma = max(uHaloSigma * 0.92 * (1.0 + (pulseMod - 1.0) * 0.16), 0.05);
 
-    // Radial exponential core + pulsating Van Gogh impasto brushstroke halo rings
-    // I(r, t) = I_core * exp(-r^2 / sigma_core^2) + I_halo * cos^2(k_r * r - omega * t) * brushDash * exp(-r / sigma_halo)
+    // Crisp luminous stellar core + delicate rotated 4-point optical diffraction glint
     float core = exp(-(r * r) / (safeCoreSigma * safeCoreSigma));
 
     float theta = atan(u.y, u.x);
-    float ringIdx = floor(r * 6.5);
-    float spinDir = mod(ringIdx, 2.0) < 0.5 ? 1.0 : -1.0;
-    float dashAngle = theta * (5.0 + ringIdx * 2.0) + uPhaseOffset * 1.7 + uTime * uPulseSpeed * 0.24 * spinDir;
-    float brushDash = 0.54 + 0.46 * smoothstep(-0.32, 0.76, sin(dashAngle) * 0.7 + cos(dashAngle * 0.5 + r * 11.0) * 0.3);
+    float rotA = uPhaseOffset * 0.35 + uTime * 0.04;
+    float ca = cos(rotA);
+    float sa = sin(rotA);
+    vec2 ur = vec2(u.x * ca - u.y * sa, u.x * sa + u.y * ca);
+    float spikeA = exp(-abs(ur.x) * 34.0) * exp(-abs(ur.y) * 5.2);
+    float spikeB = exp(-abs(ur.y) * 34.0) * exp(-abs(ur.x) * 5.2);
+    float diffraction = (spikeA + spikeB) * 0.42 * smoothstep(0.52, 0.02, r);
 
-    float waveArg = uWaveFreq * r - uPulseSpeed * uTime + uPhaseOffset;
-    float haloCos = cos(waveArg);
-    float halo = (haloCos * haloCos) * brushDash * exp(-r / safeHaloSigma) * pulseMod;
+    // Crisp Van Gogh swirling broken impasto brushstroke halo arcs (replaces blurry airbrush!)
+    float breathe = 0.92 + 0.08 * sin(uPulseSpeed * uTime * 0.85 + uPhaseOffset);
+    float swirlAngle = theta + r * 3.8 - uTime * uPulseSpeed * 0.18 + uPhaseOffset;
+    float dabNoise = sNoise(vec2(cos(swirlAngle) * 3.4, sin(swirlAngle) * 3.4) + r * 5.2);
+    float arc1 = smoothstep(0.18, 0.88, 0.5 + 0.5 * sin(r * uWaveFreq * 1.15 - uTime * 0.45 + dabNoise * 2.2));
+    float arcDabs = smoothstep(0.28, 0.86, sNoise(vec2(swirlAngle * 3.2, r * 9.5 + uPhaseOffset)));
+    float haloEnvelope = exp(-(r * r) / (safeHaloSigma * safeHaloSigma * 0.72)) * smoothstep(0.04, 0.24, r);
+    float innerWarmGlow = exp(-(r * r) / (safeCoreSigma * safeCoreSigma * 4.2)) * 0.55;
+    float haloImpasto = haloEnvelope * mix(0.45, 1.35, arc1 * (0.45 + 0.55 * arcDabs)) * pulseMod * breathe;
 
-    // Soft celestial teal-cerulean impasto corona at the outer boundary
-    float coronaDash = 0.65 + 0.35 * sin(theta * 9.0 - uTime * uPulseSpeed * 0.18 + uPhaseOffset);
-    float corona = exp(-r / (safeHaloSigma * 1.65)) * smoothstep(0.15, 0.65, r) * coronaDash * trebleMod;
+    // Outer broken turquoise-cerulean brushstroke corona dabs
+    float outerSwirl = smoothstep(0.32, 0.88, sNoise(vec2((theta - r * 2.4) * 4.5 + uPhaseOffset, r * 11.0 - uTime * 0.2)));
+    float corona = exp(-r / (safeHaloSigma * 1.15)) * smoothstep(0.18, 0.52, r) * (0.35 + 0.95 * outerSwirl) * trebleMod;
 
-    // Van Gogh signature multi-layer color blending
-    vec3 color = uCoreColor * core * 1.50 * trebleMod + uHaloColor * halo * 1.32 + uCoronaColor * corona * 0.60;
-    float alpha = clamp(core * 1.4 + halo * 1.15 + corona * 0.42, 0.0, 1.0) * uIntensity;
+    vec3 color = uCoreColor * (core * 1.55 + diffraction * 0.95 + innerWarmGlow * 0.65) * trebleMod
+               + uHaloColor * haloImpasto * 1.05
+               + uCoronaColor * corona * 0.52;
+    float alpha = clamp((core * 1.35 + innerWarmGlow * 0.55 + diffraction * 0.45 + haloImpasto * 0.82 + corona * 0.36), 0.0, 1.0) * uIntensity;
 
-    // Edge falloff to prevent harsh quad borders
-    float edgeFade = smoothstep(1.0, 0.75, r);
+    float edgeFade = smoothstep(1.0, 0.48, r);
     alpha *= edgeFade;
 
-    if (alpha < 0.003) {
+    if (alpha < 0.004) {
       discard;
     }
 
-    gl_FragColor = vec4(color * uIntensity, alpha);
+    gl_FragColor = vec4(color * edgeFade * uIntensity, alpha);
   }
 `;
 

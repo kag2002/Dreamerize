@@ -489,10 +489,10 @@ export function createAgedVietnamesePlasterPbrTextures(opts: PbrTextureOptions =
       const stain = smoothstep(0.54, 0.86, streak * 0.7 + macro * 0.3);
       const baseVal = 0.94 + (macro - 0.5) * 0.10 + (trowel - 0.5) * 0.06 - stain * 0.24;
 
-      // Slight warm-olive tint in damp streaks
-      const r = clampByte(242 * baseVal);
-      const g = clampByte(240 * baseVal + stain * 4);
-      const b = clampByte(232 * baseVal - stain * 10);
+      // Slight warm heritage cream-limestone with subtle damp olive patina streaks
+      const r = clampByte(232 * baseVal);
+      const g = clampByte(224 * baseVal + stain * 3);
+      const b = clampByte(206 * baseVal - stain * 11);
 
       const i = y * size + x;
       const idx = i * 4;
@@ -694,4 +694,107 @@ export function createBronzeVerdigrisPbrTextures(opts: PbrTextureOptions = {}): 
   }
 
   return buildPbrSet(albedo, height, rough, ao, size, opts.normalStrength ?? 1.5, opts);
+}
+
+/**
+ * 9. Fine aged Vietnamese Ironwood (*Gỗ Lim cổ trầm ấm* — columns, lintels, doors, carved brackets):
+ * Rich satin-matte straight hardwood fibers with subtle natural board seams and zero harsh zebra striping.
+ */
+export function createVietnameseIronwoodPbrTextures(opts: PbrTextureOptions = {}): PbrTextureSet {
+  const size = opts.size ?? 256;
+  const seed = opts.seed ?? 2029;
+  const albedo = new Uint8Array(size * size * 4);
+  const height = new Float32Array(size * size);
+  const rough = new Float32Array(size * size);
+  const ao = new Float32Array(size * size);
+
+  const boards = 6;
+  for (let y = 0; y < size; y++) {
+    const v = y / size;
+    for (let x = 0; x < size; x++) {
+      const u = x / size;
+      const bx = u * boards;
+      const bIdx = Math.floor(bx) % boards;
+      const bFrac = bx - Math.floor(bx);
+      const edgeDist = Math.min(bFrac, 1.0 - bFrac);
+      const seam = 1.0 - smoothstep(0.015, 0.045, edgeDist);
+
+      const boardHash = hash2i(bIdx, 13, seed);
+      const longFiber = tileFbm(u, v, 36, 3, 3, seed + 17 + bIdx * 11);
+      const fineStreak = tileFbm(u, v, 64, 4, 2, seed + 43 + bIdx * 7);
+      const poreGrain = tileNoise(u, v, 56, 10, seed + 71);
+      const mellowVar = tileFbm(u, v, 4, 4, 2, seed + 131);
+      const wearEdge = smoothstep(0.62, 0.88, tileFbm(u, v, 6, 3, 2, seed + 173));
+
+      const grain =
+        0.84 +
+        (longFiber - 0.5) * 0.24 +
+        (fineStreak - 0.5) * 0.14 +
+        (poreGrain - 0.5) * 0.12 +
+        (mellowVar - 0.5) * 0.14;
+      const boardTint = 0.88 + (boardHash - 0.5) * 0.20;
+      const shade = grain * boardTint * (1.0 - seam * 0.42);
+
+      const i = y * size + x;
+      const idx = i * 4;
+      // Warm deep mahogany-teak undertone with subtle weathered patina streaks for painted/lacquered columns
+      const warmWear = wearEdge * 0.18;
+      albedo[idx] = clampByte(lerp(188 * shade, 212 * grain, warmWear));
+      albedo[idx + 1] = clampByte(lerp(148 * shade, 178 * grain, warmWear));
+      albedo[idx + 2] = clampByte(lerp(116 * shade, 146 * grain, warmWear));
+      albedo[idx + 3] = 255;
+
+      const h = clamp01(0.55 + (longFiber - 0.5) * 0.22 + (poreGrain - 0.5) * 0.12 - seam * 0.32);
+      height[i] = h;
+      rough[i] = clamp01(0.42 + (1.0 - longFiber) * 0.22 + wearEdge * 0.20 + seam * 0.24);
+      ao[i] = clamp01(0.92 - seam * 0.38 + (longFiber - 0.5) * 0.12);
+    }
+  }
+
+  return buildPbrSet(albedo, height, rough, ao, size, opts.normalStrength ?? 1.85, opts);
+}
+
+/**
+ * 10. Organic weathered Tropical Banyan & Flamboyant Tree Bark (*Vỏ cây Đa & Phượng Vĩ*):
+ * Warm grey-brown furrowed plates with natural lenticels and mossy crevices — no monochrome barcode stripes.
+ */
+export function createTropicalBanyanBarkPbrTextures(opts: PbrTextureOptions = {}): PbrTextureSet {
+  const size = opts.size ?? 256;
+  const seed = opts.seed ?? 2111;
+  const albedo = new Uint8Array(size * size * 4);
+  const height = new Float32Array(size * size);
+  const rough = new Float32Array(size * size);
+  const ao = new Float32Array(size * size);
+
+  for (let y = 0; y < size; y++) {
+    const v = y / size;
+    for (let x = 0; x < size; x++) {
+      const u = x / size;
+      const plate = tileFbm(u, v, 10, 4, 3, seed + 19);
+      const fissure = tileFbm(u, v, 20, 6, 2, seed + 61);
+      const lichen = tileFbm(u, v, 8, 8, 3, seed + 107);
+      const finePore = tileNoise(u, v, 40, 20, seed + 149);
+
+      const groove = smoothstep(0.32, 0.56, plate * 0.65 + fissure * 0.35);
+      const moss = smoothstep(0.58, 0.80, lichen) * (1.0 - groove * 0.55) * 0.38;
+      const shade = 0.72 + groove * 0.32 + (finePore - 0.5) * 0.12;
+
+      const r = lerp(142 * shade, 96, moss);
+      const g = lerp(124 * shade, 118, moss);
+      const b = lerp(104 * shade, 72, moss);
+
+      const i = y * size + x;
+      const idx = i * 4;
+      albedo[idx] = clampByte(r);
+      albedo[idx + 1] = clampByte(g);
+      albedo[idx + 2] = clampByte(b);
+      albedo[idx + 3] = 255;
+
+      height[i] = clamp01(0.26 + groove * 0.58 + (finePore - 0.5) * 0.12);
+      rough[i] = clamp01(0.84 + (1.0 - groove) * 0.12 - moss * 0.06);
+      ao[i] = clamp01(0.46 + groove * 0.48 - moss * 0.08);
+    }
+  }
+
+  return buildPbrSet(albedo, height, rough, ao, size, opts.normalStrength ?? 1.85, opts);
 }

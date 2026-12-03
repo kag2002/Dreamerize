@@ -105,6 +105,7 @@ export function updateWindChimeCanopyFx(
         godRayMat?: THREE.ShaderMaterial;
         petalMat?: THREE.ShaderMaterial;
         fireflyMat?: THREE.ShaderMaterial;
+        mistMat?: THREE.ShaderMaterial;
       }
     | undefined;
   if (!fxMats) return;
@@ -120,6 +121,10 @@ export function updateWindChimeCanopyFx(
   if (fxMats.fireflyMat) {
     fxMats.fireflyMat.uniforms.uTime.value = elapsedTime;
     fxMats.fireflyMat.uniforms.uMood.value = moodValue;
+  }
+  if (fxMats.mistMat) {
+    fxMats.mistMat.uniforms.uTime.value = elapsedTime;
+    fxMats.mistMat.uniforms.uMood.value = moodValue;
   }
 }
 
@@ -571,8 +576,139 @@ export function buildWindChimeCanopyField(
     }
   };
 
-  // Hero Spawn -> Central Pond Furin Komichi (84m, ~1,000+ chimes framing Hero Sakura & Pagoda!)
-  buildHeroTunnelSegment(zones.heroTunnelSouth, 114, 34, 3.6, false);
+  // Hero Approach Furin Komichi ending cleanly behind Spawn (z = 118 .. 46)
+  // so spawn (0, y, 42) opens straight onto the bridge, Mirror Pond & Hero Sakura!
+  buildHeroTunnelSegment(zones.heroTunnelSouth, 118, 46, 3.6, false);
+
+  // Wide 9.4m Spawn Framing Arch (z = 35.5) with overhanging top-left/top-right sakura
+  // boughs & 3 near-lens Edo glass furin chimes — leaving the central 70% crystal clear!
+  {
+    const archZ = 35.5;
+    const archBaseY = ctx.getHeight(0, archZ);
+    const framingGroup = new THREE.Group();
+    framingGroup.name = 'HeroSpawnFramingArch';
+
+    const spanW = 9.4;
+    const postH = 6.05;
+    for (const side of [-1, 1]) {
+      const px = side * (spanW * 0.5);
+      const py = ctx.getHeight(px, archZ);
+      const post = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.14, 0.17, postH + (archBaseY - py), 10),
+        cedarMat,
+      );
+      post.position.set(px, (py + archBaseY + postH) * 0.5, archZ);
+      post.castShadow = true;
+      framingGroup.add(post);
+
+      const stoneShoe = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.24, 0.28, 0.36, 10),
+        new THREE.MeshStandardMaterial({ color: '#6b6862', roughness: 0.9 }),
+      );
+      stoneShoe.position.set(px, py + 0.18, archZ);
+      framingGroup.add(stoneShoe);
+    }
+
+    const kasagiCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-5.5, archBaseY + postH - 0.08, archZ),
+      new THREE.Vector3(-2.4, archBaseY + postH + 0.22, archZ),
+      new THREE.Vector3(0, archBaseY + postH + 0.34, archZ),
+      new THREE.Vector3(2.4, archBaseY + postH + 0.22, archZ),
+      new THREE.Vector3(5.5, archBaseY + postH - 0.08, archZ),
+    ]);
+    const kasagiGeo = new THREE.TubeGeometry(kasagiCurve, 22, 0.14, 8, false);
+    const kasagi = new THREE.Mesh(kasagiGeo, vermilionMat);
+    kasagi.castShadow = true;
+    framingGroup.add(kasagi);
+
+    const nukiBeam = new THREE.Mesh(
+      new THREE.BoxGeometry(spanW + 0.8, 0.14, 0.14),
+      cedarMat,
+    );
+    nukiBeam.position.set(0, archBaseY + postH - 0.62, archZ);
+    framingGroup.add(nukiBeam);
+
+    // Overhanging corner sakura boughs framing top-left & top-right lens edges only
+    const cornerBarkMat = new THREE.MeshStandardMaterial({
+      color: '#6e5850',
+      map: ctx.texPack.sakuraBark.map,
+      normalMap: ctx.texPack.sakuraBark.normalMap,
+      normalScale: new THREE.Vector2(1.15, 1.15),
+      roughnessMap: ctx.texPack.sakuraBark.roughnessMap,
+      roughness: 0.88,
+    });
+    const cornerBlossomMat = new THREE.MeshStandardMaterial({
+      color: '#ffffff',
+      map: ctx.texPack.sakuraBlossomSpray,
+      alphaTest: 0.34,
+      side: THREE.DoubleSide,
+      emissive: '#4d1f2b',
+      emissiveIntensity: 0.16,
+      roughness: 0.65,
+    });
+
+    const boughSpecs: Array<{ side: -1 | 1; pts: Array<[number, number, number]>; clusters: Array<[number, number, number, number]> }> = [
+      {
+        side: -1,
+        pts: [
+          [-5.6, archBaseY + 4.45, archZ + 0.2],
+          [-4.2, archBaseY + 4.85, archZ - 0.15],
+          [-2.85, archBaseY + 4.72, archZ - 0.4],
+          [-2.25, archBaseY + 4.95, archZ - 0.55],
+        ],
+        clusters: [
+          [-4.4, archBaseY + 5.15, archZ - 0.1, 1.35],
+          [-3.45, archBaseY + 4.98, archZ - 0.32, 1.18],
+          [-2.65, archBaseY + 5.12, archZ - 0.5, 0.96],
+        ],
+      },
+      {
+        side: 1,
+        pts: [
+          [5.6, archBaseY + 4.55, archZ + 0.15],
+          [4.15, archBaseY + 4.95, archZ - 0.2],
+          [2.75, archBaseY + 4.82, archZ - 0.45],
+          [2.15, archBaseY + 5.05, archZ - 0.6],
+        ],
+        clusters: [
+          [4.35, archBaseY + 5.22, archZ - 0.15, 1.35],
+          [3.35, archBaseY + 5.05, archZ - 0.35, 1.18],
+          [2.55, archBaseY + 5.18, archZ - 0.52, 0.94],
+        ],
+      },
+    ];
+
+    for (const bough of boughSpecs) {
+      const bCurve = new THREE.CatmullRomCurve3(
+        bough.pts.map(([bx, by, bz]) => new THREE.Vector3(bx, by, bz)),
+      );
+      const bMesh = new THREE.Mesh(
+        new THREE.TubeGeometry(bCurve, 12, 0.085, 7, false),
+        cornerBarkMat,
+      );
+      framingGroup.add(bMesh);
+
+      for (const [cx, cy, cz, cs] of bough.clusters) {
+        const cardGeo = new THREE.PlaneGeometry(1.7 * cs, 1.35 * cs, 2, 2);
+        const cardB = cardGeo.clone();
+        cardB.rotateY(Math.PI * 0.42 * bough.side);
+        const cardMeshA = new THREE.Mesh(cardGeo, cornerBlossomMat);
+        cardMeshA.position.set(cx, cy, cz);
+        cardMeshA.rotation.set(0.28, bough.side * 0.32, 0);
+        const cardMeshB = new THREE.Mesh(cardB, cornerBlossomMat);
+        cardMeshB.position.set(cx, cy + 0.08, cz);
+        cardMeshB.rotation.set(-0.22, -bough.side * 0.28, 0);
+        framingGroup.add(cardMeshA, cardMeshB);
+      }
+    }
+
+    // 3 near-lens Edo glass furin chimes hanging cleanly at the top-left / top-right corners
+    pushFurin(zones.centralPlaza, -3.2, archBaseY + 4.65, archZ - 0.25, 0.25, 1.38, 1);
+    pushFurin(zones.centralPlaza, -2.5, archBaseY + 4.78, archZ - 0.42, -0.18, 1.32, 3);
+    pushFurin(zones.centralPlaza, 3.1, archBaseY + 4.68, archZ - 0.28, -0.22, 1.38, 0);
+
+    group.add(framingGroup);
+  }
 
   // North Pond -> Inner Ring Canal Furin Komichi (138m, ~1,200+ chimes leading to Temple!)
   buildHeroTunnelSegment(zones.northTunnel, -74, -210, 4.0, true);
@@ -1330,7 +1466,7 @@ export function buildWindChimeCanopyField(
 
   // 9B. Swirling Sakura Petals (2,400 GPU-animated instances around Hero Sakura, Tunnel & Garden)
   const petalCount = ctx.headless ? 240 : 2400;
-  const petalGeo = new THREE.PlaneGeometry(0.22, 0.15);
+  const petalGeo = new THREE.PlaneGeometry(0.11, 0.08);
   const petalInst = new THREE.InstancedMesh(petalGeo, petalMat, petalCount);
   petalInst.name = 'SanctuarySwirlingPetals';
   petalInst.frustumCulled = false;
@@ -1359,7 +1495,7 @@ export function buildWindChimeCanopyField(
     const py = Math.max(ctx.getHeight(px, pz), ctx.waterLevel) + 1.5 + rand() * 14.0;
     dummy.position.set(px, py, pz);
     dummy.rotation.set(rand() * Math.PI, rand() * Math.PI, rand() * Math.PI);
-    dummy.scale.setScalar(0.75 + rand() * 0.85);
+    dummy.scale.setScalar(0.55 + rand() * 0.45);
     dummy.updateMatrix();
     petalInst.setMatrixAt(i, dummy.matrix);
   }
@@ -1417,11 +1553,64 @@ export function buildWindChimeCanopyField(
   fireflyInst.matrixAutoUpdate = false;
   group.add(fireflyInst);
 
+  // 9D. Golden-Dusk Valley Mist Layers (soft atmospheric depth behind pond & foothills)
+  const mistMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    uniforms: {
+      uTime: { value: 0 },
+      uMood: { value: 1 },
+    },
+    vertexShader: `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform float uTime;
+      uniform float uMood;
+      varying vec2 vUv;
+      void main() {
+        float hFade = smoothstep(0.0, 0.25, vUv.x) * (1.0 - smoothstep(0.75, 1.0, vUv.x));
+        float vFade = smoothstep(0.0, 0.35, vUv.y) * (1.0 - smoothstep(0.55, 1.0, vUv.y));
+        float drift = 0.82 + 0.18 * sin(vUv.x * 11.0 + uTime * 0.14 + vUv.y * 4.0);
+        vec3 duskMist = mix(vec3(0.78, 0.62, 0.64), vec3(0.98, 0.78, 0.56), smoothstep(0.0, 0.85, vUv.y));
+        vec3 noonMist = vec3(0.84, 0.90, 0.96);
+        vec3 nightMist = vec3(0.14, 0.20, 0.34);
+        vec3 col = mix(noonMist, duskMist, smoothstep(0.0, 1.0, clamp(uMood, 0.0, 1.0)));
+        col = mix(col, nightMist, smoothstep(1.0, 2.0, clamp(uMood, 0.0, 2.0)));
+        float alpha = hFade * vFade * drift * mix(0.22, 0.16, smoothstep(1.0, 2.0, clamp(uMood, 0.0, 2.0)));
+        gl_FragColor = vec4(col, alpha);
+      }
+    `,
+  });
+
+  const mistGroup = new THREE.Group();
+  mistGroup.name = 'SanctuaryValleyMist';
+  const mistBands: Array<[number, number, number, number, number]> = [
+    [0, 6.5, -135, 360, 24],
+    [0, 12.0, -280, 580, 36],
+    [0, 20.0, -470, 920, 52],
+  ];
+  for (const [mx, my, mz, mw, mh] of mistBands) {
+    const mMesh = new THREE.Mesh(new THREE.PlaneGeometry(mw, mh), mistMat);
+    mMesh.position.set(mx, my, mz);
+    mMesh.renderOrder = 2;
+    mMesh.matrixAutoUpdate = false;
+    mMesh.updateMatrix();
+    mistGroup.add(mMesh);
+  }
+  group.add(mistGroup);
+
   // Store shader material refs on group.userData for effortless 1-line animation in WindChimeSanctuaryScene
   group.userData.fxMaterials = {
     godRayMat,
     petalMat,
     fireflyMat,
+    mistMat,
   };
 
   return {

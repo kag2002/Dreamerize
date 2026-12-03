@@ -6,6 +6,12 @@ export interface SimplePbrMapSet {
   roughnessMap: THREE.DataTexture;
 }
 
+export interface FullPbrMapSet {
+  map: THREE.DataTexture;
+  normalMap: THREE.DataTexture;
+  roughnessMap: THREE.DataTexture;
+}
+
 export interface WindChimeTexturePack {
   furinIron: SimplePbrMapSet;
   yellowCeramicMap: THREE.DataTexture;
@@ -14,6 +20,11 @@ export interface WindChimeTexturePack {
   tanzakuBlack: THREE.DataTexture;
   tanzakuNight: THREE.DataTexture;
   sakuraBlossomSpray: THREE.DataTexture;
+  sakuraBark: FullPbrMapSet;
+  wagasaRed: SimplePbrMapSet;
+  wagasaGold: SimplePbrMapSet;
+  lacquerWood: FullPbrMapSet;
+  contactShadowDisc: THREE.DataTexture;
   bambooCulm: SimplePbrMapSet;
   bambooLeafSpray: THREE.DataTexture;
   charredBamboo: SimplePbrMapSet;
@@ -129,6 +140,64 @@ function makePbrTriple(
   };
 }
 
+function makeFullPbrTriple(
+  size: number,
+  gen: (u: number, v: number) => [number, number, number, number, number], // r, g, b, height(0..1), rough(0..1)
+  normalStrength = 3.2,
+  repeatX = 1,
+  repeatY = 1,
+): FullPbrMapSet {
+  const n = size * size * 4;
+  const col = new Uint8Array(n);
+  const rgh = new Uint8Array(n);
+  const heights = new Float32Array(size * size);
+  for (let y = 0; y < size; y++) {
+    const v = y / size;
+    for (let x = 0; x < size; x++) {
+      const u = x / size;
+      const [r, g, b, h, ro] = gen(u, v);
+      const pIdx = y * size + x;
+      heights[pIdx] = h;
+      const idx = pIdx * 4;
+      col[idx] = clampByte(r);
+      col[idx + 1] = clampByte(g);
+      col[idx + 2] = clampByte(b);
+      col[idx + 3] = 255;
+
+      const rb = clampByte(ro * 255);
+      rgh[idx] = rb;
+      rgh[idx + 1] = rb;
+      rgh[idx + 2] = rb;
+      rgh[idx + 3] = 255;
+    }
+  }
+  const norm = new Uint8Array(n);
+  for (let y = 0; y < size; y++) {
+    const ym = (y - 1 + size) % size;
+    const yp = (y + 1) % size;
+    for (let x = 0; x < size; x++) {
+      const xm = (x - 1 + size) % size;
+      const xp = (x + 1) % size;
+      const dx = (heights[y * size + xp] - heights[y * size + xm]) * normalStrength;
+      const dy = (heights[yp * size + x] - heights[ym * size + x]) * normalStrength;
+      const len = Math.hypot(dx, dy, 1.0);
+      const nx = -dx / len;
+      const ny = -dy / len;
+      const nz = 1.0 / len;
+      const idx = (y * size + x) * 4;
+      norm[idx] = clampByte((nx * 0.5 + 0.5) * 255);
+      norm[idx + 1] = clampByte((ny * 0.5 + 0.5) * 255);
+      norm[idx + 2] = clampByte((nz * 0.5 + 0.5) * 255);
+      norm[idx + 3] = 255;
+    }
+  }
+  return {
+    map: makeDataTexture(col, size, size, THREE.SRGBColorSpace, repeatX, repeatY),
+    normalMap: makeDataTexture(norm, size, size, THREE.NoColorSpace, repeatX, repeatY),
+    roughnessMap: makeDataTexture(rgh, size, size, THREE.NoColorSpace, repeatX, repeatY),
+  };
+}
+
 function createTanzakuStrip(
   size: number,
   bgTop: [number, number, number],
@@ -227,13 +296,13 @@ function createSakuraBlossomClusterTexture(size: number): THREE.DataTexture {
   const seed = 1091;
 
   const flowers: Array<{ x: number; y: number; rad: number; rot: number; pink: number }> = [];
-  for (let i = 0; i < 32; i++) {
-    const a = (i / 32) * Math.PI * 2 + hash2i(i, 7, seed) * 0.45;
-    const rad = 0.05 + hash2i(i, 9, seed) * 0.36;
+  for (let i = 0; i < 44; i++) {
+    const a = i * 2.39996 + hash2i(i, 7, seed) * 0.35;
+    const rad = Math.sqrt(i / 44) * 0.35;
     flowers.push({
       x: 0.5 + Math.cos(a) * rad,
       y: 0.5 + Math.sin(a) * rad,
-      rad: 0.088 + hash2i(i, 11, seed) * 0.052,
+      rad: 0.082 + hash2i(i, 11, seed) * 0.048,
       rot: hash2i(i, 13, seed) * Math.PI * 2,
       pink: hash2i(i, 15, seed),
     });
@@ -248,19 +317,16 @@ function createSakuraBlossomClusterTexture(size: number): THREE.DataTexture {
       let b = 0;
       let alpha = 0;
 
-      // Woody branching sakura twigs
-      const twigCenter1 = 0.5 + Math.sin(v * 5.0) * 0.08;
-      const twigCenter2 = 0.5 - (v - 0.25) * 0.55;
-      const twigCenter3 = 0.5 + (v - 0.3) * 0.55;
-      if (
-        (v > 0.08 && v < 0.88 && Math.abs(u - twigCenter1) < 0.016) ||
-        (v > 0.22 && v < 0.82 && Math.abs(u - twigCenter2) < 0.012) ||
-        (v > 0.28 && v < 0.84 && Math.abs(u - twigCenter3) < 0.012)
-      ) {
-        r = 68;
-        g = 40;
-        b = 30;
-        alpha = 255;
+      // Subtle clustered dark cherry buds behind blossoms (kept well inside radial mask)
+      const distCenter = Math.hypot(u - 0.5, v - 0.5);
+      if (distCenter < 0.32) {
+        const budNoise = tileNoise(u * 3.0, v * 3.0, 12, 519);
+        if (budNoise > 0.72) {
+          r = 164;
+          g = 72;
+          b = 96;
+          alpha = 215;
+        }
       }
 
       // Layer crisp 5-petal cherry blossoms with deep crimson centers
@@ -273,26 +339,26 @@ function createSakuraBlossomClusterTexture(size: number): THREE.DataTexture {
         const ang = Math.atan2(dy, dx) + fl.rot;
         // Distinct 5 notched sakura petals
         const lobe = Math.abs(Math.cos(ang * 2.5));
-        const notch = 1.0 - 0.14 * Math.exp(-Math.pow(Math.sin(ang * 5.0), 2.0) * 14.0);
+        const notch = 1.0 - 0.16 * Math.exp(-Math.pow(Math.sin(ang * 5.0), 2.0) * 14.0);
         const petalRadius = fl.rad * (0.34 + 0.66 * Math.pow(lobe, 0.62)) * notch;
         if (dist <= petalRadius) {
-          const edgeShade = smoothstep(petalRadius, petalRadius * 0.82, dist);
+          const edgeShade = smoothstep(petalRadius, petalRadius * 0.80, dist);
           const radialT = clamp01(dist / petalRadius);
           const coreT = 1.0 - smoothstep(0, fl.rad * 0.28, dist);
-          const crease = Math.abs(Math.sin(ang * 2.5)) * 0.08;
-          const baseR = lerp(255, 254, fl.pink);
-          const baseG = lerp(248, 206, fl.pink);
-          const baseB = lerp(250, 224, fl.pink);
+          const crease = Math.abs(Math.sin(ang * 2.5)) * 0.07;
+          const baseR = lerp(255, 253, fl.pink);
+          const baseG = lerp(244, 198, fl.pink);
+          const baseB = lerp(248, 219, fl.pink);
 
-          r = lerp(baseR * (0.95 + radialT * 0.05 - crease), 128, coreT);
-          g = lerp(baseG * (0.95 + radialT * 0.05 - crease), 20, coreT);
-          b = lerp(baseB * (0.95 + radialT * 0.05 - crease), 48, coreT);
+          r = lerp(baseR * (0.96 + radialT * 0.04 - crease), 138, coreT);
+          g = lerp(baseG * (0.96 + radialT * 0.04 - crease), 26, coreT);
+          b = lerp(baseB * (0.96 + radialT * 0.04 - crease), 56, coreT);
 
           // Crisp golden-white stamen filaments around crimson core
           if (coreT > 0.15 && coreT < 0.72 && Math.sin(ang * 12.0) > 0.55) {
             r = 252;
-            g = 222;
-            b = 148;
+            g = 224;
+            b = 152;
           }
           alpha = Math.max(alpha, clampByte(edgeShade * 255));
         }
@@ -435,6 +501,105 @@ export function createWindChimeTexturePack(size = 256): WindChimeTexturePack {
   // 3. Botanical alpha-cutout cherry blossom sprays
   const sakuraBlossomSpray = createSakuraBlossomClusterTexture(size);
 
+  // 3b. Deeply furrowed Japanese Sakura Bark PBR (gnarled vertical ridges + characteristic horizontal lenticel bands)
+  const sakuraBark = makeFullPbrTriple(
+    size,
+    (u, v) => {
+      const warp = tileNoise(u, v, 5, 191) * 0.28 + tileNoise(u, v, 11, 277) * 0.14;
+      const ridgeWave = Math.sin((u * 14.0 + warp * 4.5 + Math.sin(v * Math.PI * 4.0) * 0.65) * Math.PI);
+      const deepFurrow = Math.pow(0.5 + 0.5 * ridgeWave, 0.72);
+      const microGrain = tileNoise(u * 2.0, v * 0.6, 28, 349);
+      const lenticelBand = Math.pow(0.5 + 0.5 * Math.cos((v * 26.0 + warp * 2.4) * Math.PI), 16.0);
+      const lenticelBreak = smoothstep(0.32, 0.78, tileNoise(u, v * 3.0, 14, 419));
+      const lenticel = lenticelBand * lenticelBreak * smoothstep(0.35, 0.72, deepFurrow);
+      const lichen = smoothstep(0.72, 0.90, tileNoise(u, v, 9, 557)) * 0.42;
+
+      const h = clamp01(0.18 + deepFurrow * 0.62 + microGrain * 0.14 + lenticel * 0.18);
+      // Deep sepia-umber crevices -> warm cherry-mahogany bark ridges -> pale warm-silver lenticel striations
+      let r = lerp(34, 92, h) + lenticel * 74;
+      let g = lerp(22, 60, h) + lenticel * 52;
+      let b = lerp(19, 50, h) + lenticel * 44;
+      // Subtle sage-green bark lichen flecks
+      r = lerp(r, 78, lichen);
+      g = lerp(g, 98, lichen);
+      b = lerp(b, 64, lichen);
+      const rough = clamp01(0.95 - lenticel * 0.24 - h * 0.08);
+      return [r, g, b, h, rough];
+    },
+    4.6,
+    2,
+    4,
+  );
+
+  // 3c. Oiled-washi Wagasa Umbrella Fabric PBR (radial bamboo rib pleats + woven fiber + painted edge band)
+  const makeWagasaSet = (
+    baseRgb: [number, number, number],
+    edgeRgb: [number, number, number],
+    seed: number,
+  ): SimplePbrMapSet =>
+    makePbrTriple(size, (u, v) => {
+      // ConeGeometry wraps U around 0..1 circumferentially, V from 0 (rim) to 1 (apex)
+      const spoke = Math.pow(0.5 + 0.5 * Math.cos(u * Math.PI * 36.0), 8.0);
+      const ribShade = 0.5 + 0.5 * Math.cos(u * Math.PI * 36.0);
+      const weave = (tileNoise(u * 4.0, v * 4.0, 24, seed) - 0.5) * 14.0;
+      const ringBand =
+        smoothstep(0.08, 0.11, v) * (1.0 - smoothstep(0.14, 0.17, v)) +
+        smoothstep(0.82, 0.85, v) * (1.0 - smoothstep(0.88, 0.91, v));
+      const outerBorder = 1.0 - smoothstep(0.05, 0.085, v);
+      const tintMix = clamp01(outerBorder * 0.82 + ringBand * 0.65);
+
+      let r = lerp(baseRgb[0], edgeRgb[0], tintMix) * (0.90 + 0.12 * ribShade) + weave;
+      let g = lerp(baseRgb[1], edgeRgb[1], tintMix) * (0.90 + 0.12 * ribShade) + weave;
+      let b = lerp(baseRgb[2], edgeRgb[2], tintMix) * (0.90 + 0.12 * ribShade) + weave;
+      // Warm bamboo rib highlight underneath translucent oiled paper
+      r += spoke * 18;
+      g += spoke * 14;
+      b += spoke * 8;
+      const h = clamp01(0.45 + spoke * 0.42 + (weave / 28.0));
+      const rough = clamp01(0.54 - spoke * 0.12 + outerBorder * 0.10);
+      return [r, g, b, h, rough];
+    });
+
+  const wagasaRed = makeWagasaSet([188, 36, 30], [28, 20, 18], 601);
+  const wagasaGold = makeWagasaSet([226, 174, 58], [136, 48, 26], 607);
+
+  // 3d. Polished Japanese Cedar / Urushi Lacquer Wood PBR
+  const lacquerWood = makeFullPbrTriple(
+    size,
+    (u, v) => {
+      const grainWave = tileNoise(u * 0.4, v * 3.0, 14, 731);
+      const ring = 0.5 + 0.5 * Math.sin((u * 18.0 + grainWave * 3.8) * Math.PI);
+      const fineFiber = tileNoise(u * 4.0, v * 0.5, 32, 743);
+      const h = clamp01(0.35 + ring * 0.42 + fineFiber * 0.23);
+      const r = lerp(124, 178, h);
+      const g = lerp(74, 118, h);
+      const b = lerp(42, 76, h);
+      const rough = clamp01(0.34 + (1.0 - ring) * 0.16);
+      return [r, g, b, h, rough];
+    },
+    2.4,
+    2,
+    2,
+  );
+
+  // 3e. Soft Radial Contact AO Shadow Disc for grounding umbrellas, benches, lanterns & pillars
+  const aoSize = 128;
+  const aoBuf = new Uint8Array(aoSize * aoSize * 4);
+  for (let py = 0; py < aoSize; py++) {
+    const dy = (py / aoSize - 0.5) * 2.0;
+    for (let px = 0; px < aoSize; px++) {
+      const dx = (px / aoSize - 0.5) * 2.0;
+      const dist = Math.hypot(dx, dy);
+      const falloff = Math.exp(-dist * dist * 3.4) * smoothstep(1.0, 0.18, dist);
+      const idx = (py * aoSize + px) * 4;
+      aoBuf[idx] = 12;
+      aoBuf[idx + 1] = 10;
+      aoBuf[idx + 2] = 8;
+      aoBuf[idx + 3] = clampByte(falloff * 145);
+    }
+  }
+  const contactShadowDisc = makeDataTexture(aoBuf, aoSize, aoSize, THREE.SRGBColorSpace, 1, 1, true);
+
   // 4. Glossy segmented emerald bamboo culms with raised internode rings (Ref Image 4)
   const bambooCulm = makePbrTriple(size, (u, v) => {
     const segV = (v * 6.0) % 1.0;
@@ -536,6 +701,11 @@ export function createWindChimeTexturePack(size = 256): WindChimeTexturePack {
     tanzakuBlack,
     tanzakuNight,
     sakuraBlossomSpray,
+    sakuraBark,
+    wagasaRed,
+    wagasaGold,
+    lacquerWood,
+    contactShadowDisc,
     bambooCulm,
     bambooLeafSpray,
     charredBamboo,
@@ -552,6 +722,12 @@ function disposeTriple(set: SimplePbrMapSet): void {
   set.roughnessMap.dispose();
 }
 
+function disposeFullTriple(set: FullPbrMapSet): void {
+  set.map.dispose();
+  set.normalMap.dispose();
+  set.roughnessMap.dispose();
+}
+
 export function disposeWindChimeTexturePack(pack: WindChimeTexturePack | null): void {
   if (!pack) return;
   disposeTriple(pack.furinIron);
@@ -561,6 +737,11 @@ export function disposeWindChimeTexturePack(pack: WindChimeTexturePack | null): 
   pack.tanzakuBlack.dispose();
   pack.tanzakuNight.dispose();
   pack.sakuraBlossomSpray.dispose();
+  disposeFullTriple(pack.sakuraBark);
+  disposeTriple(pack.wagasaRed);
+  disposeTriple(pack.wagasaGold);
+  disposeFullTriple(pack.lacquerWood);
+  pack.contactShadowDisc.dispose();
   disposeTriple(pack.bambooCulm);
   pack.bambooLeafSpray.dispose();
   disposeTriple(pack.charredBamboo);

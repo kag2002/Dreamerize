@@ -89,49 +89,56 @@ export const starrySkyFragmentShader = /* glsl */ `
     return v * c + cross(k, v) * s + k * dot(k, v) * (1.0 - c);
   }
 
+  // Smooth solid-body-core 3D vortex: avoids 1/sqrt(d2) singularity pinching at poles & vista tops
   vec3 applyVortex3D(vec3 p, vec3 axis, float strength, float falloff, float timeShift) {
     vec3 diff = p - axis;
     float d2 = dot(diff, diff);
+    float d = sqrt(d2);
     float influence = exp(-d2 * falloff);
-    float angle = strength * influence / (sqrt(d2) + 0.16) + timeShift * influence;
+    float coreTaper = smoothstep(0.0, 0.28, d);
+    float angle = strength * influence * (0.55 + 0.45 * coreTaper) / (d + 0.34) + timeShift * influence;
     return normalize(rotateAxis(p, axis, angle));
   }
 
   float sampleFlow(vec3 pDir, float t) {
     vec3 q = vec3(
-      fbm3(pDir * 2.1 + vec3(0.05 * t, 0.03 * t, -0.04 * t)),
-      fbm3(pDir * 2.1 + vec3(4.2, 9.1, 2.7) - 0.03 * t),
-      fbm3(pDir * 2.1 + vec3(7.9, 1.4, 6.3) + 0.04 * t)
+      fbm3(pDir * 2.15 + vec3(0.05 * t, 0.03 * t, -0.04 * t)),
+      fbm3(pDir * 2.15 + vec3(4.2, 9.1, 2.7) - 0.03 * t),
+      fbm3(pDir * 2.15 + vec3(7.9, 1.4, 6.3) + 0.04 * t)
     );
     vec3 r = vec3(
-      fbm3(pDir * 2.6 + 1.9 * q + vec3(0.06 * t, -0.03 * t, 0.04 * t)),
-      fbm3(pDir * 2.6 + 1.9 * q + vec3(8.3, 2.8, 5.1) - 0.04 * t),
-      fbm3(pDir * 2.6 + 1.9 * q + vec3(3.1, 6.7, 9.4) + 0.03 * t)
+      fbm3(pDir * 2.55 + 1.75 * q + vec3(0.06 * t, -0.03 * t, 0.04 * t)),
+      fbm3(pDir * 2.55 + 1.75 * q + vec3(8.3, 2.8, 5.1) - 0.04 * t),
+      fbm3(pDir * 2.55 + 1.75 * q + vec3(3.1, 6.7, 9.4) + 0.03 * t)
     );
-    return fbm3(pDir * 2.9 + 2.1 * r);
+    return fbm3(pDir * 2.85 + 1.95 * r);
   }
 
   void main() {
     vec3 dir = normalize(vWorldPosition);
     float t = uTime * 0.14 * uSwirlSpeed;
 
-    // Four 3D unit-sphere vortex centers wrapping seamlessly across all 360° azimuths (no atan cut)
-    vec3 v1 = normalize(vec3( 0.08, 0.38, -0.92)); // Great Central Starry Night Spiral (-Z)
-    vec3 v2 = normalize(vec3(-0.44, 0.19, -0.88)); // Western Counter-Swirl (-X/-Z)
-    vec3 v3 = normalize(vec3( 0.74, 0.28,  0.61)); // Eastern-Southern Swirl (+X/+Z)
-    vec3 v4 = normalize(vec3(-0.58, 0.34,  0.74)); // Rear Milky Way Vortex (-X/+Z)
+    // Six balanced 3D unit-sphere vortex centers across 360° so no flank stretches into flat bands
+    vec3 v1 = normalize(vec3( 0.06, 0.38, -0.92)); // Great Central Starry Night Spiral (-Z)
+    vec3 v2 = normalize(vec3(-0.48, 0.31, -0.82)); // North-Western Counter-Swirl (lifted clear of mid-vista horizon)
+    vec3 v3 = normalize(vec3( 0.78, 0.32, -0.54)); // North-Eastern Swirl (+X/-Z)
+    vec3 v4 = normalize(vec3( 0.74, 0.30,  0.60)); // South-Eastern Swirl (+X/+Z)
+    vec3 v5 = normalize(vec3(-0.62, 0.34,  0.71)); // Rear Milky Way Vortex (-X/+Z)
+    vec3 v6 = normalize(vec3(-0.88, 0.28, -0.38)); // Western Flank Eddy
 
     vec3 pDir = dir;
-    float pulse = 1.0 + 0.12 * sin(0.35 * uTime * uSwirlSpeed);
-    pDir = applyVortex3D(pDir, v1,  1.25 * pulse, 2.4,  0.18 * t);
-    pDir = applyVortex3D(pDir, v2, -0.95 * pulse, 2.8, -0.14 * t);
-    pDir = applyVortex3D(pDir, v3,  1.05 * pulse, 2.5,  0.16 * t);
-    pDir = applyVortex3D(pDir, v4, -1.00 * pulse, 2.6, -0.15 * t);
+    float pulse = 1.0 + 0.10 * sin(0.35 * uTime * uSwirlSpeed);
+    pDir = applyVortex3D(pDir, v1,  1.15 * pulse, 2.5,  0.18 * t);
+    pDir = applyVortex3D(pDir, v2, -0.82 * pulse, 3.0, -0.14 * t);
+    pDir = applyVortex3D(pDir, v3,  0.88 * pulse, 2.9,  0.15 * t);
+    pDir = applyVortex3D(pDir, v4,  0.96 * pulse, 2.7,  0.16 * t);
+    pDir = applyVortex3D(pDir, v5, -0.92 * pulse, 2.7, -0.15 * t);
+    pDir = applyVortex3D(pDir, v6,  0.78 * pulse, 3.2,  0.12 * t);
 
     float flow = sampleFlow(pDir, t);
 
     // Spherical-tangent finite-difference gradient for seam-free curved oil brushstrokes
-    float eps = 0.035;
+    float eps = 0.038;
     float fx = sampleFlow(normalize(pDir + vec3(eps, 0.0, 0.0)), t) - flow;
     float fy = sampleFlow(normalize(pDir + vec3(0.0, eps, 0.0)), t) - flow;
     float fz = sampleFlow(normalize(pDir + vec3(0.0, 0.0, eps)), t) - flow;
@@ -140,10 +147,10 @@ export const starrySkyFragmentShader = /* glsl */ `
     vec3 flowTangent = normalize(cross(pDir, surfGrad + vec3(0.0001, 0.0002, 0.0001)));
 
     // Anti-aliased painterly oil brushstroke ribbons flowing along the 3D curl stream
-    float ribbonPhase = flow * 28.0 + snoise3(pDir * 10.5) * 3.6 - t * 1.4;
+    float ribbonPhase = flow * 26.0 + snoise3(pDir * 9.5) * 3.4 - t * 1.4;
     float ribbonWave = sin(ribbonPhase);
-    float dashEnvelope = smoothstep(0.16, 0.84, snoise3(pDir * 18.0 - flowTangent * (t * 1.45)));
-    float impasto = smoothstep(-0.34, 0.84, ribbonWave) * (0.42 + 0.58 * dashEnvelope) * uImpastoStrength;
+    float dashEnvelope = smoothstep(0.16, 0.84, snoise3(pDir * 16.5 - flowTangent * (t * 1.45)));
+    float impasto = smoothstep(-0.34, 0.84, ribbonWave) * (0.44 + 0.56 * dashEnvelope) * uImpastoStrength;
 
     // Rich Van Gogh nocturnal palette (linear RGB for HDR OutputPass ACESFilmic + sRGB)
     float heightFactor = clamp(dir.y * 1.15 + 0.12, 0.0, 1.0);
@@ -161,7 +168,7 @@ export const starrySkyFragmentShader = /* glsl */ `
     skyColor = mix(skyColor, uHighlightColor * 0.62, goldMask * (0.50 + safeBass * 0.14));
 
     // Iconic Van Gogh Great Spiral Current arcing across the north hero sky toward the Crescent Moon
-    float northArc = smoothstep(0.15, -0.65, dir.z) * smoothstep(0.05, 0.22, dir.y) * smoothstep(0.82, 0.42, dir.y);
+    float northArc = smoothstep(0.15, -0.65, dir.z) * smoothstep(0.06, 0.24, dir.y) * smoothstep(0.82, 0.42, dir.y);
     float spiralWaveY = 0.29 + 0.12 * sin(dir.x * 3.8 + 0.65) + 0.05 * cos(dir.x * 7.2 - t * 0.6);
     float currentBand = exp(-pow((dir.y - spiralWaveY) * 6.8, 2.0)) * northArc;
     float currentStroke = smoothstep(-0.22, 0.86, sin(ribbonPhase * 1.15 + dir.x * 8.0)) * (0.45 + 0.55 * dashEnvelope);
@@ -172,20 +179,21 @@ export const starrySkyFragmentShader = /* glsl */ `
     float grooveMask = smoothstep(0.30, -0.78, ribbonWave);
     skyColor = mix(skyColor, vec3(0.005, 0.014, 0.068), grooveMask * 0.28 * uImpastoStrength);
     skyColor += (impasto - 0.36) * 0.17 * mix(uStreamColor * 0.82, uHighlightColor * 0.64, goldMask);
-    // Subtle moonlit horizon lift so distant mountain silhouettes sit against luminous indigo-cobalt air
-    float horizonGlow = exp(-abs(dir.y) * 7.5);
-    skyColor += vec3(0.036, 0.080, 0.20) * horizonGlow;
+
+    // Seamless atmospheric horizon haze matching distant Alpilles valley mist (zero hard cutoff seam)
+    float horizonGlow = exp(-abs(dir.y) * 6.2);
+    skyColor += vec3(0.024, 0.058, 0.165) * horizonGlow;
+    vec3 valleyMistHorizon = mix(vec3(0.014, 0.036, 0.118), uHorizonColor * 0.25 + vec3(0.012, 0.030, 0.098), 0.35);
+    float belowHorizonBlend = smoothstep(0.09, -0.06, dir.y);
+    skyColor = mix(skyColor, valleyMistHorizon, belowHorizonBlend * 0.92);
     skyColor = clamp(skyColor, vec3(0.008), vec3(0.66));
 
     // 360° Distant Painted Starry Halos & Twinkling Micro-Stars across side/rear/zenith skies
-    // Uses 3x3x3 neighbor cell traversal so no star glow is ever clipped at cubic grid boundaries
     if (dir.y > 0.03) {
       float elevFade = smoothstep(0.03, 0.16, dir.y);
-      // Softly suppress shader macro-stars directly inside the front hero quad region so StarHalo_1..11 remain clean
       float heroZone = smoothstep(-0.15, -0.72, dir.z) * smoothstep(0.66, 0.18, dir.y);
       float surroundMask = mix(1.0, 0.18, heroZone);
 
-      // Coarse painted Van Gogh star halos (3x3x3 Euclidean voxel traversal - 100% cut-free)
       vec3 g1 = dir * 12.0;
       vec3 cell1 = floor(g1);
       for (int dz = -1; dz <= 1; dz++) {
@@ -198,18 +206,17 @@ export const starrySkyFragmentShader = /* glsl */ `
               float angDist = length(g1 - starCenter);
               if (angDist < 0.78) {
                 float twinkle = 0.84 + 0.16 * sin(uTime * (1.8 + rnd1.y * 2.2) + rnd1.z * 12.0);
-                float edgeSmooth = smoothstep(0.78, 0.18, angDist);
+                float edgeSmooth = smoothstep(0.78, 0.15, angDist);
                 float starCore = exp(-(angDist * angDist) * 32.0);
-                float haloRing = pow(cos(angDist * 13.0 - uTime * 1.3), 2.0) * exp(-angDist * 4.5) * edgeSmooth;
-                vec3 starTint = mix(vec3(1.0, 0.90, 0.52), vec3(0.76, 0.92, 1.0), rnd1.y * 0.35);
-                skyColor += (starCore * 1.15 + haloRing * 0.48) * starTint * twinkle * elevFade * surroundMask;
+                float softHalo = exp(-(angDist * angDist) * 5.4) * edgeSmooth;
+                vec3 starTint = mix(vec3(1.0, 0.90, 0.56), vec3(0.76, 0.92, 1.0), rnd1.y * 0.35);
+                skyColor += (starCore * 1.15 + softHalo * 0.34) * starTint * twinkle * elevFade * surroundMask;
               }
             }
           }
         }
       }
 
-      // Fine crisp background twinkling stars across all 360° (3x3x3 Euclidean voxel traversal)
       vec3 g2 = dir * 34.0;
       vec3 cell2 = floor(g2);
       for (int dz = -1; dz <= 1; dz++) {

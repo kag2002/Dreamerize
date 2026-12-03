@@ -152,20 +152,43 @@ function createBotanicalCanopyCardClusterGeometry(
 ): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
   const tilts: Array<[number, number, number, number]> = [
-    [0, 0.18, 0, 0],
-    [Math.PI / 3, 0.28, -width * 0.14, 0.08],
-    [(Math.PI * 2) / 3, -0.25, width * 0.14, -0.08],
-    [Math.PI / 6, 0.65, 0, height * 0.12],
-    [-Math.PI / 4, -0.58, 0, -height * 0.08],
+    [0, 0.2, 0, 0],
+    [Math.PI / 3, 0.28, -width * 0.15, 0.08],
+    [(Math.PI * 2) / 3, -0.26, width * 0.15, -0.06],
+    [Math.PI / 5, 0.56, 0, height * 0.14],
+    [-Math.PI / 4, -0.52, -width * 0.08, -height * 0.08],
+    [Math.PI * 0.85, 0.38, width * 0.08, height * 0.06],
   ];
   for (const [ry, rx, ox, oy] of tilts) {
-    const card = new THREE.PlaneGeometry(width, height, 1, 1);
+    const card = new THREE.PlaneGeometry(width, height, 2, 2);
+    const pos = card.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < pos.count; i++) {
+      const px = pos.getX(i);
+      const py = pos.getY(i);
+      const rNorm = Math.hypot(px / (width * 0.5 + 1e-4), py / (height * 0.5 + 1e-4));
+      pos.setZ(i, (1 - Math.min(1, rNorm * 0.65)) * 0.42);
+    }
     card.rotateX(rx);
     card.rotateY(ry);
     card.translate(ox, centerY + oy, 0);
     parts.push(card);
   }
-  return mergeNormalizedParts(parts, true);
+  const merged = mergeNormalizedParts(parts, true);
+  // Bend vertex normals radially outward from cluster center + skyward bias for soft backlit volume
+  const posAttr = merged.attributes.position as THREE.BufferAttribute;
+  const normAttr = merged.attributes.normal as THREE.BufferAttribute;
+  for (let i = 0; i < posAttr.count; i++) {
+    const dx = posAttr.getX(i);
+    const dy = posAttr.getY(i) - centerY;
+    const dz = posAttr.getZ(i);
+    const nx = dx;
+    const ny = dy + 0.48;
+    const nz = dz;
+    const len = Math.hypot(nx, ny, nz) || 1;
+    normAttr.setXYZ(i, nx / len, ny / len, nz / len);
+  }
+  normAttr.needsUpdate = true;
+  return merged;
 }
 
 export class WindChimeSanctuaryScene implements ISpace {
@@ -266,6 +289,8 @@ export class WindChimeSanctuaryScene implements ISpace {
   private readonly introFlyInDuration = 6.5;
   private introPosCurve: THREE.CatmullRomCurve3 | null = null;
   private introLookCurve: THREE.CatmullRomCurve3 | null = null;
+  private lastIntroCamPos: THREE.Vector3 | null = null;
+  private lastIntroCamQuat: THREE.Quaternion | null = null;
 
   // Phase 6/7: Click-to-ring raycaster & WebAudio resonant bell synthesizer
   private readonly raycaster = new THREE.Raycaster();
@@ -326,6 +351,12 @@ export class WindChimeSanctuaryScene implements ISpace {
     this.pondLanternReflMat = null;
     this.heroUplightGroup = null;
     this.heroSakuraWishAnchors = [];
+    this.introFlyInActive = false;
+    this.introFlyInElapsed = 0;
+    this.introPosCurve = null;
+    this.introLookCurve = null;
+    this.lastIntroCamPos = null;
+    this.lastIntroCamQuat = null;
     this.wishRibbonGroup = null;
     this.wishCount = 0;
     this.pondLanterns = [];
@@ -413,17 +444,17 @@ export class WindChimeSanctuaryScene implements ISpace {
       camera: {
         spawnPosition: config?.camera?.spawnPosition ?? [
           0,
-          getWindChimeSanctuaryHeight(0, 45) + 1.85,
-          45,
+          getWindChimeSanctuaryHeight(0, 42) + 2.05,
+          42,
         ],
-        lookAt: config?.camera?.lookAt ?? [0, 9.5, -24],
+        lookAt: config?.camera?.lookAt ?? [0, 6.2, -24],
         fov: config?.camera?.fov ?? 60,
         moveSpeed: config?.camera?.moveSpeed ?? 18.0,
         wanderSpeed: config?.camera?.wanderSpeed ?? 4.8,
         wanderRadius: config?.camera?.wanderRadius ?? 1150,
         wanderWaypoints: config?.camera?.wanderWaypoints ?? [
-          [0, 5.2, 45],
-          [0, 5.0, 20],
+          [0, 5.2, 42],
+          [0, 5.0, 22],
           [0, 5.2, -165],
           [0, 10.0, -385],
           [460, 8.0, -40],
@@ -431,7 +462,7 @@ export class WindChimeSanctuaryScene implements ISpace {
           [79, 5.5, 157],
           [0, 9.0, 460],
         ],
-        heightOffset: config?.camera?.heightOffset ?? 1.85,
+        heightOffset: config?.camera?.heightOffset ?? 2.05,
       },
     };
 
@@ -805,6 +836,7 @@ export class WindChimeSanctuaryScene implements ISpace {
 
   private buildHorizonMountainRim(): void {
     const rings = [
+      { rInner: 1090, rCrest: 1280, rOuter: 1460, yBase: -18, basePeak: 68, amp: 32, segs: 160, seed: 2.7 },
       { rInner: 1430, rCrest: 1690, rOuter: 1860, yBase: -32, basePeak: 148, amp: 58, segs: 160, seed: 1.4 },
       { rInner: 1680, rCrest: 1980, rOuter: 2180, yBase: -58, basePeak: 228, amp: 76, segs: 144, seed: 4.1 },
     ];
@@ -1751,18 +1783,15 @@ export class WindChimeSanctuaryScene implements ISpace {
 
     // 2. Instanced Ring of 150 Floating Sakura Petal Drifts on the Mirror Koi Pond (1 draw call)
     const petalDriftCount = 150;
-    const petalGeo = new THREE.PlaneGeometry(1.15, 1.15);
+    const petalGeo = new THREE.PlaneGeometry(0.58, 0.58);
     petalGeo.rotateX(-Math.PI / 2);
     const petalDriftMat = new THREE.MeshStandardMaterial({
       color: '#ffffff',
       map: tex.sakuraBlossomSpray,
-      alphaTest: 0.25,
-      transparent: true,
-      opacity: 0.88,
+      alphaTest: 0.34,
       emissive: '#5e283b',
       emissiveIntensity: 0.22,
       roughness: 0.55,
-      depthWrite: false,
     });
     const petalInst = new THREE.InstancedMesh(petalGeo, petalDriftMat, petalDriftCount);
     petalInst.name = 'MirrorPondPetalDrifts';
@@ -1779,7 +1808,7 @@ export class WindChimeSanctuaryScene implements ISpace {
       const pz = -24 + Math.sin(ang) * rad;
       pDummy.position.set(px, WIND_CHIME_WATER_LEVEL + 0.032 + (i % 3) * 0.004, pz);
       pDummy.rotation.set(0, rand() * Math.PI * 2, 0);
-      const sc = 0.65 + rand() * 0.95;
+      const sc = 0.45 + rand() * 0.5;
       pDummy.scale.set(sc, 1, sc);
       pDummy.updateMatrix();
       petalInst.setMatrixAt(i, pDummy.matrix);
@@ -2383,21 +2412,34 @@ export class WindChimeSanctuaryScene implements ISpace {
     branchR.translate(0.9, 4.5, 0.25);
     const trunkGeo = mergeNormalizedParts([trunkPart, branchL, branchR], true);
     const trunkMat = new THREE.MeshStandardMaterial({
-      color: '#6b4739',
-      map: barkPbr.map,
-      normalMap: barkPbr.normalMap,
-      roughnessMap: barkPbr.roughnessMap,
-      roughness: 0.88,
+      color: '#735b52',
+      map: tex.sakuraBark.map,
+      normalMap: tex.sakuraBark.normalMap,
+      normalScale: new THREE.Vector2(1.3, 1.3),
+      roughnessMap: tex.sakuraBark.roughnessMap,
+      roughness: 0.9,
     });
 
     const canopyGeo = createBotanicalCanopyCardClusterGeometry(5.6, 3.8, 5.5);
     const canopyMat = new THREE.MeshStandardMaterial({
       color: '#ffffff',
       map: tex.sakuraBlossomSpray,
-      alphaTest: 0.28,
+      alphaTest: 0.34,
       side: THREE.DoubleSide,
-      roughness: 0.8,
+      emissive: '#4d1f2b',
+      emissiveIntensity: 0.16,
+      roughness: 0.65,
     });
+    canopyMat.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <dithering_fragment>',
+        `
+        float sssMask = smoothstep(0.18, 0.82, gl_FragColor.r);
+        gl_FragColor.rgb += vec3(0.28, 0.12, 0.14) * sssMask;
+        #include <dithering_fragment>
+        `,
+      );
+    };
 
     const trunkInst = new THREE.InstancedMesh(trunkGeo, trunkMat, treeCount);
     trunkInst.name = 'SakuraTreeTrunks';
@@ -2882,7 +2924,7 @@ export class WindChimeSanctuaryScene implements ISpace {
 
     // 3. 1,800 GPU-Animated Drifting Sakura Petals
     const petalCount = 1800;
-    const petalGeo = new THREE.PlaneGeometry(0.2, 0.14);
+    const petalGeo = new THREE.PlaneGeometry(0.11, 0.08);
     this.sakuraPetalMaterial = createSakuraPetalMaterial();
     const petalInst = new THREE.InstancedMesh(petalGeo, this.sakuraPetalMaterial, petalCount);
     petalInst.name = 'DriftingSakuraPetals';
@@ -2895,7 +2937,7 @@ export class WindChimeSanctuaryScene implements ISpace {
       const py = getWindChimeSanctuaryHeight(px, pz) + 3.0 + rand() * 8.0;
       dummy.position.set(px, py, pz);
       dummy.rotation.set(rand() * Math.PI, rand() * Math.PI, rand() * Math.PI);
-      dummy.scale.setScalar(0.8 + rand() * 0.7);
+      dummy.scale.setScalar(0.55 + rand() * 0.45);
       dummy.updateMatrix();
       petalInst.setMatrixAt(i, dummy.matrix);
     }
@@ -3918,25 +3960,29 @@ export class WindChimeSanctuaryScene implements ISpace {
   public startIntroFlyIn(): void {
     const spawn = this.getSpawnPoint();
     this.introPosCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(24, 24, -6),
-      new THREE.Vector3(10, 12.5, 22),
-      new THREE.Vector3(2.2, 5.2, 50),
+      new THREE.Vector3(0, 18.0, 86),
+      new THREE.Vector3(0, 9.5, 62),
+      new THREE.Vector3(0, 4.2, 50),
       spawn.position.clone(),
     ]);
     this.introLookCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0, 14.5, -24),
-      new THREE.Vector3(0, 11.5, -24),
       new THREE.Vector3(0, 10.5, -24),
+      new THREE.Vector3(0, 8.0, -24),
+      new THREE.Vector3(0, 6.8, -24),
       spawn.lookAt.clone(),
     ]);
     this.introFlyInElapsed = 0;
     this.introFlyInActive = true;
+    this.lastIntroCamPos = null;
+    this.lastIntroCamQuat = null;
   }
 
   public skipIntroFlyIn(): void {
     if (!this.introFlyInActive) return;
     this.introFlyInActive = false;
     this.introFlyInElapsed = this.introFlyInDuration;
+    this.lastIntroCamPos = null;
+    this.lastIntroCamQuat = null;
     if (this.boundCamera) {
       const spawn = this.getSpawnPoint();
       this.boundCamera.position.copy(spawn.position);
@@ -4197,17 +4243,34 @@ export class WindChimeSanctuaryScene implements ISpace {
     this.lastDeltaTime = deltaTime;
     this.lastElapsedTime = elapsedTime;
 
-    // Phase 0: 6.5s Cinematic Intro Fly-In camera spline
+    // Phase 0: 6.5s Cinematic Intro Fly-In camera spline (auto-yields on external camera move/teleport)
     if (this.introFlyInActive && this.boundCamera && this.introPosCurve && this.introLookCurve) {
-      this.introFlyInElapsed += Math.min(deltaTime, 0.05);
-      const rawT = Math.min(1.0, this.introFlyInElapsed / this.introFlyInDuration);
-      const easedT = rawT < 0.5 ? 4 * rawT * rawT * rawT : 1 - Math.pow(-2 * rawT + 2, 3) / 2;
-      this.introPosCurve.getPoint(easedT, this.scratchVec3A);
-      this.introLookCurve.getPoint(easedT, this.scratchVec3B);
-      this.boundCamera.position.copy(this.scratchVec3A);
-      this.boundCamera.lookAt(this.scratchVec3B);
-      if (rawT >= 1.0) {
+      const movedExternally =
+        (this.lastIntroCamPos !== null &&
+          this.boundCamera.position.distanceToSquared(this.lastIntroCamPos) > 1e-4) ||
+        (this.lastIntroCamQuat !== null &&
+          this.boundCamera.quaternion.angleTo(this.lastIntroCamQuat) > 1e-3);
+      if (movedExternally) {
         this.introFlyInActive = false;
+        this.lastIntroCamPos = null;
+        this.lastIntroCamQuat = null;
+      } else {
+        this.introFlyInElapsed += Math.min(deltaTime, 0.05);
+        const rawT = Math.min(1.0, this.introFlyInElapsed / this.introFlyInDuration);
+        const easedT = rawT < 0.5 ? 4 * rawT * rawT * rawT : 1 - Math.pow(-2 * rawT + 2, 3) / 2;
+        this.introPosCurve.getPoint(easedT, this.scratchVec3A);
+        this.introLookCurve.getPoint(easedT, this.scratchVec3B);
+        this.boundCamera.position.copy(this.scratchVec3A);
+        this.boundCamera.lookAt(this.scratchVec3B);
+        if (!this.lastIntroCamPos) this.lastIntroCamPos = new THREE.Vector3();
+        if (!this.lastIntroCamQuat) this.lastIntroCamQuat = new THREE.Quaternion();
+        this.lastIntroCamPos.copy(this.boundCamera.position);
+        this.lastIntroCamQuat.copy(this.boundCamera.quaternion);
+        if (rawT >= 1.0) {
+          this.introFlyInActive = false;
+          this.lastIntroCamPos = null;
+          this.lastIntroCamQuat = null;
+        }
       }
     }
 
@@ -4365,10 +4428,10 @@ export class WindChimeSanctuaryScene implements ISpace {
   }
 
   public getSpawnPoint(): ISpawnPoint {
-    const sy = getWindChimeSanctuaryHeight(0, 45) + 1.85;
+    const sy = getWindChimeSanctuaryHeight(0, 42) + 2.05;
     return {
-      position: new THREE.Vector3(0, sy, 45),
-      lookAt: new THREE.Vector3(0, 9.5, -24),
+      position: new THREE.Vector3(0, sy, 42),
+      lookAt: new THREE.Vector3(0, 6.2, -24),
     };
   }
 
@@ -4402,8 +4465,8 @@ export class WindChimeSanctuaryScene implements ISpace {
     });
 
     return [
-      poi('Đường Hầm Chuông Gió Furin Komichi & Hồ Gương', 'Trung tâm', 0, 45, 0, -24, 1.85, 9.5),
-      poi('Cây Anh Đào Cổ Thụ 30m & Cầu Gỗ Đỏ Taiko-bashi', 'Trung tâm', 0, 22, 0, -24, 2.2, 11.5),
+      poi('Đường Hầm Chuông Gió Furin Komichi & Hồ Gương', 'Trung tâm', 0, 22, 0, -24, 2.0, 6.2),
+      poi('Cây Anh Đào Cổ Thụ 30m & Cầu Gỗ Đỏ Taiko-bashi', 'Trung tâm', 0, 6, 0, -24, 2.4, 8.5),
       poi('Đường Hầm Chuông Gió Bắc (Furin Komichi)', 'Trung tâm', 0, -128, 0, -210, 2.2, 3.8),
       poi('Đường Hầm Cổng Torii Fushimi Inari', 'Chùa Cổ', 0, -262, 0, -370, 2.2, 4.5),
       poi('Chùa Cổ Ngũ Tầng & Lầu Chuông Shōrō', 'Chùa Cổ', 0, -356, -8, -412, 2.4, 12.0),
@@ -4423,6 +4486,8 @@ export class WindChimeSanctuaryScene implements ISpace {
     this.introFlyInActive = false;
     this.introPosCurve = null;
     this.introLookCurve = null;
+    this.lastIntroCamPos = null;
+    this.lastIntroCamQuat = null;
     this.chimeSwayGroups = [];
     this.heroAnimatedPivots = [];
     this.koiSwimPivots = [];
@@ -4431,6 +4496,12 @@ export class WindChimeSanctuaryScene implements ISpace {
     this.pondLanternReflMat = null;
     this.heroUplightGroup = null;
     this.heroSakuraWishAnchors = [];
+    this.introFlyInActive = false;
+    this.introFlyInElapsed = 0;
+    this.introPosCurve = null;
+    this.introLookCurve = null;
+    this.lastIntroCamPos = null;
+    this.lastIntroCamQuat = null;
     this.wishRibbonGroup = null;
     this.pondLanterns = [];
     this.sparkleBursts = [];

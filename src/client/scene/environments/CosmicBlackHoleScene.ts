@@ -28,7 +28,11 @@ import {
   createOrbitalMotesMaterial,
   createShootingMeteorsMaterial,
   createObsidianTerrainMaterial,
-  createCrystalMonolithMaterial
+  createCrystalMonolithMaterial,
+  createPortalAbyssalVortexMaterial,
+  createSoftVolumetricShaftMaterial,
+  createAerospaceTitaniumPbrTextures,
+  createRipplingMissionBannerMaterial
 } from '../shaders/cosmicBlackHoleShader';
 
 interface LunarCraterSpec {
@@ -76,13 +80,31 @@ const LUNAR_CRATERS: readonly LunarCraterSpec[] = [
 export function getCosmicBlackHoleHeight(x: number, z: number): number {
   const r2 = x * x + z * z;
   const r = Math.sqrt(r2);
-  const horizonDrop = -0.000085 * Math.min(r2, 160000) - Math.max(0, r - 185) * 0.095;
+  const horizonDrop = -0.000042 * Math.min(r2, 22000) - Math.max(0, r - 350) * 0.34;
   const rimSwell =
     3.6 * Math.max(0, Math.min(1, (r - 85) / 110)) * (0.65 * Math.sin(0.026 * x + 0.021 * z) + 0.35 * Math.cos(0.019 * x - 0.028 * z));
   const macroRidge =
     1.75 * Math.cos(0.036 * x + 0.4) * Math.cos(0.034 * z - 0.3) +
     0.85 * Math.sin(0.072 * x - 0.058 * z + 0.8) +
     0.45 * Math.cos(0.14 * x + 0.11 * z);
+
+  // 360-degree multi-tiered crater basin caldera mountain wall rising beyond r = 138m
+  const rimStart = Math.max(0, Math.min(1, (r - 138) / 92));
+  const rimOuterFade = 1.0 - Math.max(0, Math.min(1, (r - 335) / 78));
+  const wallEnv = rimStart * rimStart * (3 - 2 * rimStart) * rimOuterFade;
+  const azim = Math.atan2(z, x);
+  // Carve a graceful viewing saddle in the Gargantua Black Hole / Sun corridor (-Z)
+  const bhAzimDelta = Math.atan2(Math.sin(azim + 1.62), Math.cos(azim + 1.62));
+  const sunAzimDelta = Math.atan2(Math.sin(azim + 1.02), Math.cos(azim + 1.02));
+  const corridorSaddle =
+    1.0 -
+    0.66 * Math.exp(-(bhAzimDelta * bhAzimDelta) / 0.16) -
+    0.48 * Math.exp(-(sunAzimDelta * sunAzimDelta) / 0.12);
+  const ridgeHarmonic =
+    0.58 * (1.0 - Math.abs(Math.sin(azim * 5.0 + 0.4))) +
+    0.28 * (1.0 - Math.abs(Math.cos(azim * 11.0 - 1.1))) +
+    0.14 * Math.sin(r * 0.055 + azim * 7.0);
+  const calderaMountainWall = wallEnv * Math.max(0.28, corridorSaddle) * (18.0 + 34.0 * ridgeHarmonic);
 
   // Gravity Rift valley running from (0, 14) through (-4, -16) toward (-44, -145)
   const rx = -44;
@@ -100,7 +122,7 @@ export function getCosmicBlackHoleHeight(x: number, z: number): number {
     Math.max(0, Math.min(1, (175 - along) / 35));
   const riftDepth = -2.35 * riftMask + 0.65 * Math.exp(-Math.pow((across - 13.5) / 4.2, 2)) * Math.max(0, Math.min(1, along / 25));
 
-  let h = macroRidge + horizonDrop + rimSwell + riftDepth;
+  let h = macroRidge + horizonDrop + rimSwell + riftDepth + calderaMountainWall;
 
   for (let i = 0; i < LUNAR_CRATERS.length; i++) {
     const c = LUNAR_CRATERS[i];
@@ -119,13 +141,36 @@ export function getCosmicBlackHoleHeight(x: number, z: number): number {
 }
 
 /**
- * Builds a craggy natural volcanic rock outcrop BufferGeometry (64x16 displaced radial strata)
- * with irregular horizontal lava-cooling shelves and zero hexagonal cylinder facets.
+ * Normalizes and merges an array of BufferGeometries, ensuring consistent non-indexed
+ * attributes (position, normal, uv) and disposing source parts.
+ */
+function mergePartsNormalized(parts: THREE.BufferGeometry[], boxUvScale?: number): THREE.BufferGeometry {
+  const prepared: THREE.BufferGeometry[] = [];
+  for (const part of parts) {
+    const g = part.index ? part.toNonIndexed() : part.clone();
+    if (!g.attributes.normal) g.computeVertexNormals();
+    if (!g.attributes.uv) {
+      const count = g.attributes.position.count;
+      g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(count * 2), 2));
+    }
+    if (g.attributes.color) g.deleteAttribute('color');
+    prepared.push(g);
+    part.dispose();
+  }
+  const merged = mergeGeometries(prepared, false) ?? new THREE.BufferGeometry();
+  for (const p of prepared) p.dispose();
+  merged.computeVertexNormals();
+  return boxUvScale !== undefined ? applyObsidianBoxPlanarUVs(merged, boxUvScale) : merged;
+}
+
+/**
+ * Builds a craggy angular volcanic basalt rock outcrop BufferGeometry with
+ * stepped columnar cleavage planes and fractured talus shelves (zero smooth blob curves).
  */
 function createCraggyVolcanicOutcropGeometry(seed = 1.0): THREE.BufferGeometry {
-  const radialSegs = 64;
-  const heightSegs = 20;
-  const geo = new THREE.CylinderGeometry(0.84, 1.38, 1.0, radialSegs, heightSegs, false);
+  const radialSegs = 28;
+  const heightSegs = 16;
+  const geo = new THREE.CylinderGeometry(0.74, 1.46, 1.0, radialSegs, heightSegs, false);
   const pos = geo.attributes.position;
 
   for (let i = 0; i < pos.count; i++) {
@@ -138,30 +183,24 @@ function createCraggyVolcanicOutcropGeometry(seed = 1.0): THREE.BufferGeometry {
     const ang = Math.atan2(vz, vx);
 
     if (rHoriz > 1e-4) {
-      const strata = Math.sin(hNorm * Math.PI * 6.0) * 0.045 + Math.cos(hNorm * Math.PI * 12.0) * 0.018;
-      const shelfWave = Math.sin(hNorm * Math.PI * 7.0 + ang * 2.0 + seed) * 0.065;
-      const crag =
-        1.0 +
-        0.20 * Math.sin(ang * 3.0 + seed * 1.3) +
-        0.13 * Math.cos(ang * 5.0 - hNorm * 4.5 + seed * 2.1) +
-        0.07 * Math.sin(ang * 8.0 + hNorm * 6.5) -
-        strata +
-        shelfWave;
+      // Angular basalt cleavage shelves & stepped fracture planes
+      const stepShelf = Math.floor(hNorm * 4.5 + 0.25 * Math.sin(ang * 2.0 + seed)) * 0.045;
+      const facetA = Math.abs(Math.sin(ang * 2.5 + seed * 1.3)) * 0.28;
+      const facetB = Math.abs(Math.cos(ang * 4.0 - hNorm * 3.2 + seed * 2.1)) * 0.16;
+      const crag = 0.86 + facetA + facetB - stepShelf + 0.06 * Math.sin(ang * 7.0 + hNorm * 5.0);
       vx *= crag;
-      vz *= crag * (0.86 + 0.14 * Math.cos(seed * 3.1));
+      vz *= crag * (0.82 + 0.18 * Math.cos(seed * 3.1));
     }
 
-    // Natural uneven volcanic rock shelf top instead of flat cylinder cap
-    if (hNorm > 0.88) {
-      const topRelief =
-        0.07 * Math.sin(vx * 2.8 + seed) * Math.cos(vz * 2.6 - seed) +
-        0.04 * Math.sin(ang * 4.0 + seed);
+    if (hNorm > 0.84) {
+      const topSlope = (vx * 0.18 - vz * 0.14) * Math.sin(seed * 1.7);
+      const topRelief = 0.06 * Math.abs(Math.sin(vx * 3.1 + seed)) + topSlope;
       vy += topRelief;
     }
     pos.setXYZ(i, vx, vy, vz);
   }
   geo.computeVertexNormals();
-  return applyObsidianBoxPlanarUVs(geo, 0.24);
+  return applyObsidianBoxPlanarUVs(geo, 0.26);
 }
 
 function applyObsidianBoxPlanarUVs(geo: THREE.BufferGeometry, tileScale = 0.28): THREE.BufferGeometry {
@@ -192,122 +231,292 @@ function applyObsidianBoxPlanarUVs(geo: THREE.BufferGeometry, tileScale = 0.28):
 }
 
 /**
- * Builds a grounded, jagged fractured volcanic basalt canyon spire BufferGeometry
- * with stepped cleavage shelves, angular rock facets, and crisp planar UVs.
+ * Walkway centerline segments & circular deck/pad footprints used to keep all rocks,
+ * outcrops, spires, and scatter cleanly clear of catwalks and observation decks.
+ */
+const WALKWAY_CORRIDOR_SEGMENTS: ReadonlyArray<readonly [number, number, number, number]> = [
+  [-14.2, 19.6, -10.5, 12.0], // Spawn Deck -> Explorer Flag
+  [-10.5, 12.0, -4.4, -7.2],  // Explorer Flag -> Quantum Stargate
+  [-9.0, 13.0, 18.8, 17.8],   // Junction -> Elevated Right-hand Outpost Dome Catwalk
+  [-18.0, 19.5, -38.5, -14.5], // Spawn Deck -> Observatory Causeway
+  [26.8, 16.8, 31.4, 21.4]    // Outpost -> Landing Pad Conduit Walkway
+];
+
+function distPointToSegment2D(px: number, pz: number, ax: number, az: number, bx: number, bz: number): number {
+  const vx = bx - ax;
+  const vz = bz - az;
+  const lenSq = vx * vx + vz * vz;
+  if (lenSq < 1e-6) return Math.hypot(px - ax, pz - az);
+  const t = Math.max(0, Math.min(1, ((px - ax) * vx + (pz - az) * vz) / lenSq));
+  return Math.hypot(px - (ax + vx * t), pz - (az + vz * t));
+}
+
+function isInsideWalkwayOrDeckCorridor(x: number, z: number, walkwayBuffer = 3.05): boolean {
+  // SpawnObservationDeck (-15.5, 23.5) base skirt radius 5.4m + >= 3.0m buffer
+  if (Math.hypot(x + 15.5, z - 23.5) < 8.4) return true;
+  // QuantumStargatePortal plinth (-4, -16)
+  if (Math.hypot(x + 4.0, z + 16.0) < 6.4) return true;
+  // LunarResearchOutpost deck (24, 14)
+  if (Math.hypot(x - 24.0, z - 14.0) < 6.7) return true;
+  // LunarLandingPad deck (34, 24)
+  if (Math.hypot(x - 34.0, z - 24.0) < 5.8) return true;
+
+  for (let i = 0; i < WALKWAY_CORRIDOR_SEGMENTS.length; i++) {
+    const [ax, az, bx, bz] = WALKWAY_CORRIDOR_SEGMENTS[i];
+    if (distPointToSegment2D(x, z, ax, az, bx, bz) < walkwayBuffer) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Builds a grounded, weathered hexagonal volcanic basalt column cluster BufferGeometry
+ * with stepped cooling-joint shelves, angular cleavage facets, and flat/chiseled tops.
  */
 function createJaggedBasaltSpireGeometry(seed = 1.0): THREE.BufferGeometry {
-  const radialSegs = 16;
-  const heightSegs = 18;
-  const totalH = 6.2; // y from -1.4 (rooted underground) to +4.8 (craggy peak)
-  const geo = new THREE.CylinderGeometry(0.22, 1.48, totalH, radialSegs, heightSegs, false);
-  geo.translate(0, 1.7, 0);
+  const parts: THREE.BufferGeometry[] = [];
+  const colSpecs = [
+    { dx: 0.0, dz: 0.0, r: 0.88, h: 4.8, yaw: 0.15 },
+    { dx: 0.72, dz: 0.34, r: 0.62, h: 3.3, yaw: 1.05 },
+    { dx: -0.66, dz: 0.42, r: 0.56, h: 2.7, yaw: 2.15 },
+    { dx: -0.18, dz: -0.68, r: 0.52, h: 2.1, yaw: 3.45 }
+  ];
 
+  colSpecs.forEach((col, ci) => {
+    const geo = new THREE.CylinderGeometry(col.r * 0.84, col.r * 1.12, col.h + 1.4, 6, 8, false);
+    geo.translate(0, col.h * 0.5 - 0.7, 0);
+    const pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      let vx = pos.getX(i);
+      let vy = pos.getY(i);
+      let vz = pos.getZ(i);
+      const hNorm = Math.max(0, Math.min(1, (vy + 0.7) / (col.h + 1.4)));
+      const ang = Math.atan2(vz, vx);
+      // Horizontal columnar cooling-joint ledges
+      const step = Math.floor(hNorm * 5.0 + 0.15 * Math.sin(ang * 2.0 + seed + ci)) * 0.032;
+      const facet = 0.94 + 0.08 * Math.sin(ang * 3.0 + seed * 1.7 + ci);
+      vx *= facet - step;
+      vz *= facet - step;
+      if (hNorm > 0.90) {
+        vy += (vx * 0.22 - vz * 0.16) * Math.sin(seed + ci * 1.3);
+      }
+      pos.setXYZ(i, vx, vy, vz);
+    }
+    geo.rotateY(col.yaw + seed * 0.4);
+    geo.translate(col.dx, 0, col.dz);
+    geo.computeVertexNormals();
+    parts.push(geo.index ? geo.toNonIndexed() : geo);
+  });
+
+  return mergePartsNormalized(parts, 0.28);
+}
+
+/**
+ * Builds a weathered, stepped hexagonal volcanic basalt column monolith with chiseled angular
+ * cleavage joints and grounded basal rock buttress (zero painted cartoon cones).
+ */
+function createFracturedObsidianMonolithGeometry(seed = 2.0): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [];
+
+  const mainCol = new THREE.CylinderGeometry(0.64, 0.88, 5.2, 6, 8, false);
+  mainCol.translate(0, 1.35, 0);
+  const sPos = mainCol.attributes.position;
+  for (let i = 0; i < sPos.count; i++) {
+    let vx = sPos.getX(i);
+    let vy = sPos.getY(i);
+    let vz = sPos.getZ(i);
+    const hNorm = Math.max(0, Math.min(1, (vy + 1.25) / 5.2));
+    const stepLedge = Math.floor(hNorm * 6.0) * 0.028;
+    const notch = 0.95 + 0.05 * Math.sin(hNorm * 9.0 + seed) - stepLedge;
+    vx *= 1.08 * notch;
+    vz *= 0.88 * notch;
+    if (hNorm > 0.90) {
+      vy += (vx * 0.34 - vz * 0.22) * Math.cos(seed);
+    }
+    sPos.setXYZ(i, vx, vy, vz);
+  }
+  mainCol.computeVertexNormals();
+  parts.push(mainCol);
+
+  const sideCol = new THREE.CylinderGeometry(0.42, 0.62, 3.1, 6, 5, false);
+  sideCol.rotateY(0.75 + seed * 0.3);
+  sideCol.translate(0.66, 0.25, 0.26);
+  parts.push(sideCol);
+
+  const buttress = new THREE.CylinderGeometry(0.36, 0.58, 2.2, 6, 4, false);
+  buttress.rotateY(2.1);
+  buttress.translate(-0.56, -0.15, -0.32);
+  parts.push(buttress);
+
+  return mergePartsNormalized(parts, 0.28);
+}
+
+/**
+ * Builds a jagged multi-tiered lunar crater basin caldera massif geometry for the 360-degree horizon ring.
+ */
+function createCalderaPeakGeometry(seed = 1.0): THREE.BufferGeometry {
+  const geo = new THREE.CylinderGeometry(0.22, 1.48, 1.0, 14, 8, false);
+  geo.translate(0, 0.42, 0);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     let vx = pos.getX(i);
     let vy = pos.getY(i);
     let vz = pos.getZ(i);
-    const hNorm = Math.max(0, Math.min(1, (vy + 1.4) / totalH));
+    const hNorm = Math.max(0, Math.min(1, vy + 0.08));
     const ang = Math.atan2(vz, vx);
-
-    // Smooth stratified volcanic cleavage shelves + fluted basalt ridges
-    const shelf = Math.sin(hNorm * Math.PI * 8.0) * 0.045;
-    const ridge = 1.0 + 0.24 * Math.sin(ang * 3.0 + hNorm * 3.8 + seed) + 0.13 * Math.cos(ang * 5.0 - hNorm * 6.0);
-    const shearX = Math.sin(hNorm * 3.1 + seed) * 0.22 * hNorm;
-    const shearZ = Math.cos(hNorm * 2.7 + seed * 1.4) * 0.16 * hNorm;
-
-    if (hNorm > 0.94) {
-      vy += Math.sin(ang * 2.0 + seed) * 0.28;
+    const ridge =
+      0.88 +
+      0.34 * Math.abs(Math.sin(ang * 2.0 + seed * 1.3)) +
+      0.16 * Math.abs(Math.cos(ang * 4.0 - hNorm * 3.0 + seed));
+    const step = Math.floor(hNorm * 4.0) * 0.03;
+    vx *= ridge * (1.28 - step);
+    vz *= ridge * (0.72 + 0.22 * Math.sin(seed * 2.1));
+    if (hNorm > 0.85) {
+      vy += 0.14 * Math.sin(ang * 2.0 + seed * 2.7);
     }
-    vx = vx * (ridge - shelf) + shearX;
-    vz = vz * (ridge - shelf) + shearZ;
     pos.setXYZ(i, vx, vy, vz);
   }
   geo.computeVertexNormals();
-  return applyObsidianBoxPlanarUVs(geo, 0.26);
+  return applyObsidianBoxPlanarUVs(geo, 0.14);
 }
 
 /**
- * Builds a grounded fractured volcanic obsidian monolith obelisk with chiseled bevels,
- * stepped basal rock buttress, and sheared oblique fracture planes.
+ * Builds detailed metallic lunar walkway beacon geometries (bolted hexagonal anchor pad,
+ * ribbed titanium housing with 4 protective guard fins, and recessed Fresnel lens dome).
  */
-function createFracturedObsidianMonolithGeometry(seed = 2.0): THREE.BufferGeometry {
-  const parts: THREE.BufferGeometry[] = [];
+function buildDetailedLunarBeaconGeos(): {
+  housingGeo: THREE.BufferGeometry;
+  lensGeo: THREE.BufferGeometry;
+  baseRingGeo: THREE.BufferGeometry;
+} {
+  const metalParts: THREE.BufferGeometry[] = [];
+  const basePad = new THREE.CylinderGeometry(0.26, 0.34, 0.10, 6);
+  basePad.translate(0, 0.05, 0);
+  metalParts.push(basePad);
 
-  // Main chiseled fractured obsidian blade shaft (rooted -1.5m into basalt ground)
-  const shaft = new THREE.CylinderGeometry(0.46, 0.92, 5.4, 12, 12, false);
-  shaft.translate(0, 1.2, 0);
-  const sPos = shaft.attributes.position;
-  for (let i = 0; i < sPos.count; i++) {
-    let vx = sPos.getX(i);
-    let vy = sPos.getY(i);
-    let vz = sPos.getZ(i);
-    const hNorm = Math.max(0, Math.min(1, (vy + 1.5) / 5.4));
-    const ang = Math.atan2(vz, vx);
-    // Elongate into dramatic volcanic obsidian blade + smooth stratified rock flutes
-    const notch = 0.94 + 0.06 * Math.sin(hNorm * 10.0 + ang * 2.0 + seed);
-    vx *= 1.18 * notch;
-    vz *= 0.72 * notch;
-    // Oblique sheared top cleavage plane (authentic fractured volcanic glass)
-    if (hNorm > 0.86) {
-      vy += vx * 0.42 + vz * 0.22;
-    }
-    sPos.setXYZ(i, vx, vy, vz);
+  const lowerCollar = new THREE.CylinderGeometry(0.14, 0.19, 0.36, 8);
+  lowerCollar.translate(0, 0.28, 0);
+  metalParts.push(lowerCollar);
+
+  const upperCollar = new THREE.CylinderGeometry(0.11, 0.13, 0.28, 8);
+  upperCollar.translate(0, 0.60, 0);
+  metalParts.push(upperCollar);
+
+  const emitterCrown = new THREE.CylinderGeometry(0.135, 0.11, 0.07, 8);
+  emitterCrown.translate(0, 0.77, 0);
+  metalParts.push(emitterCrown);
+
+  const topCap = new THREE.CylinderGeometry(0.08, 0.13, 0.06, 8);
+  topCap.translate(0, 1.00, 0);
+  metalParts.push(topCap);
+
+  // 4 protective cage guard ribs shielding the optical lens
+  for (let i = 0; i < 4; i++) {
+    const ang = (i / 4) * Math.PI * 2 + Math.PI * 0.25;
+    const fin = new THREE.BoxGeometry(0.032, 0.24, 0.055);
+    fin.rotateY(-ang);
+    fin.translate(Math.cos(ang) * 0.125, 0.89, Math.sin(ang) * 0.125);
+    metalParts.push(fin);
   }
-  shaft.computeVertexNormals();
-  parts.push(shaft.index ? shaft.toNonIndexed() : shaft);
 
-  // Grounded secondary rock shard buttress wedged at base
-  const buttress = new THREE.CylinderGeometry(0.20, 0.74, 2.8, 10, 6, false);
-  buttress.rotateZ(0.22);
-  buttress.rotateY(0.8);
-  buttress.translate(0.56, 0.05, 0.22);
-  buttress.computeVertexNormals();
-  parts.push(buttress.index ? buttress.toNonIndexed() : buttress);
+  const housingGeo = mergePartsNormalized(metalParts, 0.6);
 
-  const merged = mergeGeometries(parts, false) ?? new THREE.BufferGeometry();
-  parts.forEach((p) => p.dispose());
-  shaft.dispose();
-  buttress.dispose();
-  merged.computeVertexNormals();
-  return applyObsidianBoxPlanarUVs(merged, 0.28);
+  // Inner faceted Fresnel optical lens dome
+  const lensGeo = new THREE.CylinderGeometry(0.082, 0.102, 0.18, 12);
+  lensGeo.translate(0, 0.88, 0);
+
+  // Subtle recessed emitter collar ring for warm/cyan ground pool accent
+  const baseRingGeo = new THREE.RingGeometry(0.14, 0.25, 16);
+  baseRingGeo.rotateX(-Math.PI / 2);
+  baseRingGeo.translate(0, 0.105, 0);
+
+  return { housingGeo, lensGeo, baseRingGeo };
 }
 
 /**
- * Builds a grounded cluster of shattered volcanic obsidian crystal shards
- * with asymmetric oblique cleavage planes and jagged basal rock roots.
+ * Builds detailed tripod seismic survey station geometries (3 splayed legs, central chassis,
+ * solar telemetry fin, and armored prism cage) replacing plain cylinders + floating octahedrons.
+ */
+function buildDetailedSeismicStationGeos(): {
+  frameGeo: THREE.BufferGeometry;
+  beaconGeo: THREE.BufferGeometry;
+} {
+  const frameParts: THREE.BufferGeometry[] = [];
+  for (let l = 0; l < 3; l++) {
+    const la = (l / 3) * Math.PI * 2;
+    const leg = new THREE.CylinderGeometry(0.035, 0.055, 1.45, 6);
+    leg.rotateZ(-0.34);
+    leg.rotateY(la);
+    leg.translate(Math.cos(la) * 0.24, 0.68, -Math.sin(la) * 0.24);
+    frameParts.push(leg);
+
+    const foot = new THREE.CylinderGeometry(0.10, 0.12, 0.05, 6);
+    foot.translate(Math.cos(la) * 0.46, 0.025, -Math.sin(la) * 0.46);
+    frameParts.push(foot);
+  }
+  const core = new THREE.CylinderGeometry(0.16, 0.20, 0.56, 8);
+  core.translate(0, 1.38, 0);
+  frameParts.push(core);
+
+  const mast = new THREE.CylinderGeometry(0.035, 0.045, 0.92, 6);
+  mast.translate(0, 2.08, 0);
+  frameParts.push(mast);
+
+  const solarFin = new THREE.BoxGeometry(0.55, 0.03, 0.34);
+  solarFin.rotateX(0.45);
+  solarFin.translate(0.18, 1.72, 0.14);
+  frameParts.push(solarFin);
+
+  const cageRing = new THREE.TorusGeometry(0.15, 0.024, 6, 12);
+  cageRing.rotateX(Math.PI / 2);
+  cageRing.translate(0, 2.58, 0);
+  frameParts.push(cageRing);
+
+  const beaconGeo = new THREE.OctahedronGeometry(0.11, 0);
+  beaconGeo.translate(0, 2.58, 0);
+
+  return {
+    frameGeo: mergePartsNormalized(frameParts, 0.5),
+    beaconGeo
+  };
+}
+
+/**
+ * Builds a grounded cluster of weathered hexagonal dark basalt columns with
+ * stepped cooling joints and subtle oblique sheared caps (replaces sharp white cone spikes).
  */
 function createShatteredObsidianCrystalClusterGeometry(seed = 3.7): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
-  const shards: Array<{ dx: number; dz: number; rTop: number; rBot: number; h: number; tiltX: number; tiltZ: number; yaw: number }> = [
-    { dx: 0.0, dz: 0.0, rTop: 0.16, rBot: 0.62, h: 3.4, tiltX: 0.08, tiltZ: -0.06, yaw: 0.2 },
-    { dx: 0.58, dz: 0.22, rTop: 0.11, rBot: 0.44, h: 2.5, tiltX: -0.22, tiltZ: 0.28, yaw: 1.4 },
-    { dx: -0.48, dz: 0.34, rTop: 0.10, rBot: 0.42, h: 2.2, tiltX: 0.26, tiltZ: 0.22, yaw: 2.6 },
-    { dx: -0.18, dz: -0.52, rTop: 0.09, rBot: 0.38, h: 1.9, tiltX: -0.24, tiltZ: -0.18, yaw: 4.1 }
+  const columns: Array<{ dx: number; dz: number; r: number; h: number; tiltX: number; tiltZ: number; yaw: number }> = [
+    { dx: 0.0, dz: 0.0, r: 0.44, h: 2.8, tiltX: 0.04, tiltZ: -0.03, yaw: 0.2 },
+    { dx: 0.56, dz: 0.20, r: 0.34, h: 2.0, tiltX: -0.08, tiltZ: 0.10, yaw: 1.4 },
+    { dx: -0.48, dz: 0.32, r: 0.32, h: 1.7, tiltX: 0.09, tiltZ: 0.08, yaw: 2.6 },
+    { dx: -0.18, dz: -0.50, r: 0.28, h: 1.4, tiltX: -0.07, tiltZ: -0.08, yaw: 4.1 }
   ];
 
-  shards.forEach((sh, idx) => {
-    const g = new THREE.CylinderGeometry(sh.rTop, sh.rBot, sh.h, 7, 6, false);
-    g.translate(0, sh.h * 0.5 - 0.95, 0);
+  columns.forEach((col, idx) => {
+    const g = new THREE.CylinderGeometry(col.r * 0.86, col.r * 1.12, col.h, 6, 6, false);
+    g.translate(0, col.h * 0.5 - 0.72, 0);
     const pos = g.attributes.position;
     for (let i = 0; i < pos.count; i++) {
       let vx = pos.getX(i);
       let vy = pos.getY(i);
       let vz = pos.getZ(i);
-      const hNorm = Math.max(0, Math.min(1, (vy + 0.95) / sh.h));
+      const hNorm = Math.max(0, Math.min(1, (vy + 0.72) / col.h));
       const ang = Math.atan2(vz, vx);
-      const notch = 0.92 + 0.08 * Math.sin(ang * 3.0 + hNorm * 5.0 + seed + idx);
-      vx *= 1.15 * notch;
-      vz *= 0.80 * notch;
-      if (hNorm > 0.82) {
-        vy += vx * 0.55 - vz * 0.28;
+      const notch = 0.94 + 0.06 * Math.sin(ang * 3.0 + hNorm * 4.0 + seed + idx) - Math.floor(hNorm * 4.0) * 0.025;
+      vx *= notch;
+      vz *= 0.92 * notch;
+      if (hNorm > 0.88) {
+        vy += vx * 0.28 - vz * 0.16;
       }
       pos.setXYZ(i, vx, vy, vz);
     }
-    g.rotateX(sh.tiltX);
-    g.rotateZ(sh.tiltZ);
-    g.rotateY(sh.yaw);
-    g.translate(sh.dx, 0, sh.dz);
+    g.rotateX(col.tiltX);
+    g.rotateZ(col.tiltZ);
+    g.rotateY(col.yaw);
+    g.translate(col.dx, 0, col.dz);
     g.computeVertexNormals();
     parts.push(g.index ? g.toNonIndexed() : g);
   });
@@ -492,6 +701,10 @@ export class CosmicBlackHoleScene implements ISpace {
   private portalGroundHaloMaterial: THREE.ShaderMaterial | null = null;
   private roverHeadlampMaterial: THREE.ShaderMaterial | null = null;
   private landingPadStrobeMat: THREE.MeshStandardMaterial | null = null;
+  private orreryBeamMaterial: THREE.ShaderMaterial | null = null;
+  private probeScanBeamMaterial: THREE.ShaderMaterial | null = null;
+  private flagBannerMaterial: THREE.ShaderMaterial | null = null;
+  private flagBannerTexture: THREE.DataTexture | null = null;
 
   private blackHoleMesh: THREE.Mesh | null = null;
   private portalOuterRing: THREE.Mesh | null = null;
@@ -511,6 +724,8 @@ export class CosmicBlackHoleScene implements ISpace {
   }> = [];
   private scatterMeshes: THREE.InstancedMesh[] = [];
   private scatterBaseCounts: number[] = [];
+  private calderaWallMeshes: THREE.InstancedMesh[] = [];
+  private calderaBaseCounts: number[] = [];
   private coronaMesh: THREE.Mesh | null = null;
   private gasGiantMesh: THREE.Mesh | null = null;
   private auroraMoonMesh: THREE.Mesh | null = null;
@@ -521,9 +736,10 @@ export class CosmicBlackHoleScene implements ISpace {
   private hoverProbeGroup: THREE.Group | null = null;
   private hoverProbeBaseY = 0;
 
-  private readonly bhScale = 8.2;
+  private readonly bhScale = 8.6;
   private readonly bhBoundRadiusUnits = 12.2;
-  private readonly bhCenter = new THREE.Vector3(-24, 58, -155);
+  private readonly bhCenter = new THREE.Vector3(-36, 54, -152);
+  private readonly keyLightPos = new THREE.Vector3(-32, 112, -136);
 
   private ambientLight: THREE.AmbientLight | null = null;
   private directionalLight: THREE.DirectionalLight | null = null;
@@ -532,6 +748,7 @@ export class CosmicBlackHoleScene implements ISpace {
   private readonly worldRuntime = new WorldRuntime({ enableDistanceCulling: false });
   private envRenderTarget: THREE.WebGLRenderTarget | null = null;
   private basaltPbrSet: BasaltPbrTextureSet | null = null;
+  private titaniumPbrSet: BasaltPbrTextureSet | null = null;
   private pbrSets: PbrTextureSet[] = [];
   private boundRenderer: THREE.WebGLRenderer | null = null;
   private prevShadowEnabled = false;
@@ -540,7 +757,7 @@ export class CosmicBlackHoleScene implements ISpace {
   private lastElapsedTime = 0.0;
 
   // Local normal of the accretion disk inside bhGroup
-  private readonly diskNormalLocal = new THREE.Vector3(-0.22, 0.92, 0.32).normalize();
+  private readonly diskNormalLocal = new THREE.Vector3(-0.22, 0.90, 0.36).normalize();
   // Pre-allocated scratch math objects for zero per-frame allocations
   private readonly scratchQuat = new THREE.Quaternion();
   private readonly scratchVec3 = new THREE.Vector3();
@@ -568,6 +785,11 @@ export class CosmicBlackHoleScene implements ISpace {
       const base = this.scatterBaseCounts[i] ?? m.count;
       m.count = Math.max(1, Math.round(base * scaleFactor));
       m.castShadow = tier === 'high';
+    }
+    for (let i = 0; i < this.calderaWallMeshes.length; i++) {
+      const m = this.calderaWallMeshes[i];
+      const base = this.calderaBaseCounts[i] ?? m.count;
+      m.count = Math.max(1, Math.round(base * (tier === 'low' ? 0.65 : 1.0)));
     }
     if (this.tidalDebrisMesh && this.tidalDebrisBaseCount > 0) {
       this.tidalDebrisMesh.count = Math.max(12, Math.round(this.tidalDebrisBaseCount * scaleFactor));
@@ -600,17 +822,47 @@ export class CosmicBlackHoleScene implements ISpace {
       _renderer.shadowMap.enabled = true;
       _renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     }
+
+    // Upgrade legacy seed sky/fog/camera defaults so deep abyssal space and unobstructed hero framing apply
+    const isLegacySky =
+      !config?.sky?.bottomColor || config.sky.bottomColor.toLowerCase() === '#1a0c38';
+    const isLegacyFog =
+      !config?.fog?.color || config.fog.color.toLowerCase() === '#070916';
+    const isLegacySpawn =
+      !config?.camera?.spawnPosition ||
+      (Math.abs((config.camera.spawnPosition[0] ?? 0) - 0) < 0.01 &&
+        Math.abs((config.camera.spawnPosition[2] ?? 22) - 22) < 0.01);
+    const isLegacyLookAt =
+      !config?.camera?.lookAt ||
+      (Math.abs((config.camera.lookAt[0] ?? -14) - -14) < 0.01 &&
+        Math.abs((config.camera.lookAt[2] ?? -120) - -120) < 0.01);
+    const isLegacyDirLight =
+      !config?.lighting?.directional?.color ||
+      config.lighting.directional.color.toLowerCase() === '#ffebd0';
+
+    const resolvedTopColor = isLegacySky ? '#020309' : config!.sky!.topColor!;
+    const resolvedBottomColor = isLegacySky ? '#040612' : config!.sky!.bottomColor!;
+    const resolvedHorizonColor = isLegacySky ? '#0a1026' : (config?.sky?.horizonColor ?? '#0a1026');
+    const resolvedFogColor = isLegacyFog ? '#04060f' : config!.fog!.color!;
+    const resolvedFogDensity = isLegacyFog ? 0.0020 : (config?.fog?.density ?? 0.0020);
+    const resolvedSpawn: [number, number, number] = isLegacySpawn
+      ? [-15.5, 2.4, 23.5]
+      : config!.camera!.spawnPosition!;
+    const resolvedLookAt: [number, number, number] = isLegacyLookAt
+      ? [-15.5, 22.0, -120]
+      : config!.camera!.lookAt!;
+
     this.currentConfig = {
       fog: {
         type: 'exp2',
-        color: config?.fog?.color ?? '#070916',
-        density: config?.fog?.density ?? 0.0028
+        color: resolvedFogColor,
+        density: resolvedFogDensity
       },
       sky: {
         type: config?.sky?.type ?? 'cosmic_nebula',
-        topColor: config?.sky?.topColor ?? '#03020b',
-        bottomColor: config?.sky?.bottomColor ?? '#1a0c38',
-        horizonColor: config?.sky?.horizonColor ?? '#0c2342',
+        topColor: resolvedTopColor,
+        bottomColor: resolvedBottomColor,
+        horizonColor: resolvedHorizonColor,
         swirlSpeed: config?.sky?.swirlSpeed ?? 1.0,
         starDensity: config?.sky?.starDensity ?? 3000
       },
@@ -622,14 +874,16 @@ export class CosmicBlackHoleScene implements ISpace {
       },
       lighting: {
         ambient: {
-          color: config?.lighting?.ambient?.color ?? '#5b6f9a',
-          intensity: config?.lighting?.ambient?.intensity ?? 0.38
+          color: isLegacyDirLight ? '#1a2748' : (config?.lighting?.ambient?.color ?? '#1a2748'),
+          intensity: isLegacyDirLight ? 0.22 : (config?.lighting?.ambient?.intensity ?? 0.22)
         },
         directional: {
-          color: config?.lighting?.directional?.color ?? '#ffebd0',
-          intensity: config?.lighting?.directional?.intensity ?? 1.35,
-          position: config?.lighting?.directional?.position ?? [132, 42, -210],
-          castShadow: false
+          color: isLegacyDirLight ? '#ffb86c' : config!.lighting!.directional!.color!,
+          intensity: isLegacyDirLight ? 2.15 : (config?.lighting?.directional?.intensity ?? 2.15),
+          position: isLegacyDirLight
+            ? [this.keyLightPos.x, this.keyLightPos.y, this.keyLightPos.z]
+            : (config?.lighting?.directional?.position ?? [this.keyLightPos.x, this.keyLightPos.y, this.keyLightPos.z]),
+          castShadow: true
         },
         pointLights: config?.lighting?.pointLights ?? []
       },
@@ -646,14 +900,14 @@ export class CosmicBlackHoleScene implements ISpace {
         reverb: config?.audio?.reverb ?? { decay: 3.5, wet: 0.4 }
       },
       camera: {
-        spawnPosition: config?.camera?.spawnPosition ?? [0, 2.2, 22],
-        lookAt: config?.camera?.lookAt ?? [-14, 24, -120],
+        spawnPosition: resolvedSpawn,
+        lookAt: resolvedLookAt,
         fov: config?.camera?.fov ?? 60,
         moveSpeed: config?.camera?.moveSpeed ?? 4.5,
         wanderSpeed: config?.camera?.wanderSpeed ?? 1.2,
         wanderRadius: Math.max(config?.camera?.wanderRadius ?? 124, 124),
         wanderWaypoints: config?.camera?.wanderWaypoints ?? [
-          [0, 3.0, 22],
+          [-15.5, 3.4, 23.5],
           [-14, 4.5, -6],
           [18, 4.5, -12],
           [-46, 4.5, -24],
@@ -663,7 +917,7 @@ export class CosmicBlackHoleScene implements ISpace {
           [-78, 5.0, 58],
           [0, 6.0, 92]
         ],
-        heightOffset: config?.camera?.heightOffset ?? 1.7
+        heightOffset: isLegacySpawn ? 2.2 : (config?.camera?.heightOffset ?? 2.2)
       }
     };
 
@@ -675,8 +929,8 @@ export class CosmicBlackHoleScene implements ISpace {
     );
     this.scene.add(this.ambientLight);
 
-    // Cool indigo-violet lunar sky hemisphere fill preserving deep crater shadows & warm/cool contrast
-    const lunarHemiLight = new THREE.HemisphereLight('#6b82b8', '#161a2e', 0.42);
+    // Cool deep-indigo starlight sky fill vs dark lunar crater floor for strong warm/cool shadow contrast
+    const lunarHemiLight = new THREE.HemisphereLight('#3c5894', '#0c101c', 0.36);
     lunarHemiLight.name = 'LunarHemisphereLight';
     this.scene.add(lunarHemiLight);
 
@@ -689,17 +943,23 @@ export class CosmicBlackHoleScene implements ISpace {
     this.directionalLight.castShadow = true;
     this.directionalLight.shadow.mapSize.set(2048, 2048);
     this.directionalLight.shadow.camera.near = 10;
-    this.directionalLight.shadow.camera.far = 360;
-    this.directionalLight.shadow.camera.left = -115;
-    this.directionalLight.shadow.camera.right = 115;
-    this.directionalLight.shadow.camera.top = 115;
-    this.directionalLight.shadow.camera.bottom = -115;
-    this.directionalLight.shadow.bias = -0.0003;
-    this.directionalLight.shadow.normalBias = 0.025;
+    this.directionalLight.shadow.camera.far = 420;
+    this.directionalLight.shadow.camera.left = -140;
+    this.directionalLight.shadow.camera.right = 140;
+    this.directionalLight.shadow.camera.top = 140;
+    this.directionalLight.shadow.camera.bottom = -140;
+    this.directionalLight.shadow.bias = -0.00025;
+    this.directionalLight.shadow.normalBias = 0.022;
     this.scene.add(this.directionalLight);
 
+    // Cool quantum-cyan opposing rim fill from Gas Giant sector
+    const cyanRimDir = new THREE.DirectionalLight('#38bdf8', 0.38);
+    cyanRimDir.position.set(64, 38, 130);
+    cyanRimDir.name = 'CosmicCyanRimLight';
+    this.scene.add(cyanRimDir);
+
     // Warm incandescent amber rim light from Gargantua Black Hole vs cool cyan Gas Giant fill
-    const bhRimLight = new THREE.PointLight('#ff8c3a', 4.2, 320, 1.1);
+    const bhRimLight = new THREE.PointLight('#ff8c3a', 4.4, 320, 1.1);
     bhRimLight.position.copy(this.bhCenter);
     bhRimLight.name = 'BlackHoleRimLight';
     this.scene.add(bhRimLight);
@@ -710,34 +970,37 @@ export class CosmicBlackHoleScene implements ISpace {
     this.scene.add(giantRimLight);
 
     // 1. Full 360° Deep Cosmic Nebula Sky Dome, Starfield & PMREM Space-Nebula IBL
-    this.buildSkyDome(config);
-    this.bakeCosmicEnvironment(_renderer, config);
+    this.buildSkyDome(this.currentConfig);
+    this.bakeCosmicEnvironment(_renderer, this.currentConfig);
     this.buildStarfield();
 
-    // 2. Relativistic Gargantua-Style Black Hole (-Z left focal point)
+    // 2. Relativistic Gargantua-Style Black Hole (-Z left-center sky focal point)
     this.buildBlackHole();
 
-    // 3. Boiling Surreal Corona Sun & Magnetic Prominences (-Z right focal point)
+    // 3. Boiling Surreal Corona Sun (-Z right focal point)
     this.buildSurrealSun();
 
     // 4. 360° Opposite-Hemisphere Ringed Iridescent Gas Giant & Aurora Moon (+Z sky)
     this.buildGasGiantAndAuroraMoon();
 
-    // 5. AAA 512x512 Basalt/Obsidian & Granite Cliff PBR Textures, Canyon Cliffs, Mirror Salt-Flat, Stardust Rings & Monoliths
+    // 5. AAA 512x512 Dry Vesicular Basalt, Aerospace Titanium & Granite PBR Textures
     this.basaltPbrSet = createBasaltObsidianPbrTextures(_renderer, 512, 1, 1);
+    this.titaniumPbrSet = createAerospaceTitaniumPbrTextures(_renderer, 256);
     const graniteCliffPbr = createGraniteCliffPbrTextures({
       size: 512,
       seed: 809,
       renderer: _renderer,
-      normalStrength: 4.0
+      normalStrength: 4.2
     });
     this.pbrSets = [graniteCliffPbr];
     this.buildObsidianTerrain();
     this.buildCraterAetherIcePools();
     this.buildVolcanicBasaltCanyon();
+    this.buildLunarCalderaHorizonWalls();
     this.buildOrbitingStardustRings();
     this.buildShootingMeteors();
     this.buildVolcanicObsidianMonolithsAndSpires(graniteCliffPbr);
+    this.buildSpawnDeckAndWalkways();
     this.buildLunarCosmicLandmarks();
 
     // Sync initial swirlSpeed across all animated shaders
@@ -747,9 +1010,13 @@ export class CosmicBlackHoleScene implements ISpace {
     // 6. HDR Natural Post-Processing Pipeline (AgXToneMapping + DepthTexture Micro-Contrast + Crisp Bloom)
     this.pipeline = new CinematicPipeline(_renderer, this.scene, _camera, {
       defaultStyle: 'natural',
-      bloomStrength: 0.30,
-      bloomRadius: 0.40,
-      bloomThreshold: 0.90
+      bloomStrength: 0.14,
+      bloomRadius: 0.22,
+      bloomThreshold: 1.14
+    });
+    this.pipeline.setAtmosphereOverrides({
+      godRayStrength: 0.0,
+      exposureBias: 0.88
     });
 
     this.worldRuntime.attach({
@@ -781,26 +1048,26 @@ export class CosmicBlackHoleScene implements ISpace {
       const envSkyMesh = new THREE.Mesh(envSkyGeo, envSkyMat);
       envScene.add(envSkyMesh);
 
-      // Luminous HDR proxy orbs so PBR basalt cliffs & obsidian columns reflect Gargantua, Sun, and Gas Giant
+      // Luminous HDR proxy orbs so PBR structures reflect Gargantua, Sun, and Gas Giant
       const proxyGeo = new THREE.SphereGeometry(10, 16, 12);
-      const bhProxyMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.95, 0.92, 0.36) });
+      const bhProxyMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.85, 0.92, 0.34) });
       const bhProxy = new THREE.Mesh(proxyGeo, bhProxyMat);
       bhProxy.position.copy(this.bhCenter);
       envScene.add(bhProxy);
 
-      const sunProxyMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.35, 0.92, 0.44) });
+      const sunProxyMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.30, 0.88, 0.42) });
       const sunProxy = new THREE.Mesh(proxyGeo, sunProxyMat);
       sunProxy.position.set(132, 42, -210);
       envScene.add(sunProxy);
 
-      const giantProxyMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.45, 1.15, 1.35) });
+      const giantProxyMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.32, 0.88, 1.15) });
       const giantProxy = new THREE.Mesh(proxyGeo, giantProxyMat);
       giantProxy.position.set(-58, 56, 194);
       envScene.add(giantProxy);
 
       this.envRenderTarget = pmrem.fromScene(envScene, 0.04);
       this.scene.environment = this.envRenderTarget.texture;
-      this.scene.environmentIntensity = 0.92;
+      this.scene.environmentIntensity = 0.62;
 
       envSkyGeo.dispose();
       envSkyMat.dispose();
@@ -842,16 +1109,17 @@ export class CosmicBlackHoleScene implements ISpace {
     ];
 
     for (let i = 0; i < count; i++) {
-      // Independent quasi-random seeds covering the entire 360° celestial sphere
+      // Independent quasi-random seeds strictly on the upper celestial dome (outside 420m terrain & caldera walls)
       const u = Math.abs(Math.sin(i * 12.9898 + 1.23) * 43758.5453) % 1.0;
       const v = Math.abs(Math.sin(i * 78.233 + 4.56) * 19341.123) % 1.0;
       const theta = u * Math.PI * 2.0;
-      const phi = Math.acos(2.0 * v - 1.0);
-      const r = 395.0 + ((i * 0.137) % 1.0) * 70.0;
+      const cosPhi = 0.03 + 0.97 * v;
+      const sinPhi = Math.sqrt(Math.max(0.0, 1.0 - cosPhi * cosPhi));
+      const r = 505.0 + ((i * 0.137) % 1.0) * 42.0;
 
-      positions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
-      positions[i * 3 + 1] = r * Math.cos(phi);
-      positions[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+      positions[i * 3] = r * sinPhi * Math.cos(theta);
+      positions[i * 3 + 1] = r * cosPhi;
+      positions[i * 3 + 2] = r * sinPhi * Math.sin(theta);
 
       const c = palette[i % palette.length];
       colors[i * 3] = c.r;
@@ -881,7 +1149,7 @@ export class CosmicBlackHoleScene implements ISpace {
           vTwinkle = 0.54 + 0.46 * sin(uTime * 1.7 + aPhase);
           vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
           gl_Position = projectionMatrix * mvPosition;
-          gl_PointSize = clamp(1.1 + 1.9 * vTwinkle, 1.0, 3.2);
+          gl_PointSize = clamp(1.1 + 1.8 * vTwinkle, 1.0, 3.0);
         }
       `,
       fragmentShader: /* glsl */ `
@@ -896,12 +1164,14 @@ export class CosmicBlackHoleScene implements ISpace {
         }
       `,
       transparent: true,
+      depthTest: true,
       depthWrite: false,
       blending: THREE.AdditiveBlending
     });
 
     const points = new THREE.Points(geo, this.starPointsMaterial);
     points.name = 'CosmicStarfield';
+    points.renderOrder = -1;
     this.scene.add(points);
   }
 
@@ -928,7 +1198,7 @@ export class CosmicBlackHoleScene implements ISpace {
     this.blackHoleMesh.renderOrder = 2;
     bhGroup.add(this.blackHoleMesh);
 
-    // Relativistic Bipolar Polar Jets erupting along ±diskNormal from the Schwarzschild poles
+    // Relativistic Bipolar Polar Jets erupting along ±diskNormal with soft Fresnel volumetric feathering
     this.bhJetMaterial = new THREE.ShaderMaterial({
       uniforms: {
         uTime: { value: 0.0 },
@@ -954,33 +1224,54 @@ export class CosmicBlackHoleScene implements ISpace {
         varying vec2 vUv;
         varying vec3 vNormal;
         varying vec3 vViewDir;
+
+        float jetHash(vec2 p) {
+          p = fract(p * vec2(127.1, 311.7));
+          p += dot(p, p + 23.41);
+          return fract(p.x * p.y);
+        }
+        float jetNoise(vec2 p) {
+          vec2 i = floor(p);
+          vec2 f = fract(p);
+          vec2 u = f * f * (3.0 - 2.0 * f);
+          return mix(
+            mix(jetHash(i), jetHash(i + vec2(1.0, 0.0)), u.x),
+            mix(jetHash(i + vec2(0.0, 1.0)), jetHash(i + vec2(1.0, 1.0)), u.x),
+            u.y
+          );
+        }
+
         void main() {
           float axial = vUv.y;
-          float baseFade = smoothstep(0.0, 0.14, axial);
-          float tipFade = pow(max(1.0 - smoothstep(0.18, 1.0, axial), 0.0001), 1.65);
-          float edgeSoft = pow(max(abs(dot(normalize(vNormal), normalize(vViewDir))), 0.0001), 1.35);
+          float baseFade = smoothstep(0.0, 0.28, axial);
+          float tipFade = pow(max(1.0 - smoothstep(0.14, 1.0, axial), 0.0001), 2.4);
+          // High-exponent Fresnel edge dissolution eliminates all hard geometric cone edges
+          float ndv = abs(dot(normalize(vNormal), normalize(vViewDir)));
+          float edgeSoft = pow(smoothstep(0.16, 0.94, ndv), 2.6);
 
-          float flow = uTime * (0.95 + 0.35 * uSwirlSpeed);
-          float helixA = 0.5 + 0.5 * sin(vUv.x * 18.8495 - axial * 18.0 + flow * 2.2);
-          float helixB = 0.5 + 0.5 * sin(vUv.x * 31.4159 + axial * 28.0 - flow * 3.1);
-          float filaments = 0.38 + 0.62 * (helixA * 0.6 + helixB * 0.4);
-          float coreSpine = pow(max(edgeSoft, 0.0001), 2.6) * (0.55 + 0.45 * helixA);
+          float flow = uTime * (0.85 + 0.35 * uSwirlSpeed);
+          float nTurb = jetNoise(vec2(vUv.x * 8.0, axial * 6.0 - flow * 1.4)) * 0.65
+                      + jetNoise(vec2(vUv.x * 16.0 + 1.3, axial * 12.0 - flow * 2.1)) * 0.35;
+          float helixA = 0.5 + 0.5 * sin(vUv.x * 18.8495 - axial * 16.0 + flow * 2.0 + nTurb * 3.0);
+          float helixB = 0.5 + 0.5 * sin(vUv.x * 31.4159 + axial * 24.0 - flow * 2.8);
+          float filaments = 0.28 + 0.72 * (helixA * 0.52 + helixB * 0.24 + nTurb * 0.24);
+          float coreSpine = pow(max(edgeSoft, 0.0001), 2.2) * (0.45 + 0.55 * helixA);
 
-          vec3 outerCol = vec3(0.42, 0.24, 0.96);
-          vec3 midCol = vec3(0.24, 0.78, 1.18);
-          vec3 spineCol = vec3(0.88, 0.96, 1.25);
+          vec3 outerCol = vec3(0.38, 0.22, 0.88);
+          vec3 midCol = vec3(0.22, 0.72, 1.08);
+          vec3 spineCol = vec3(0.82, 0.92, 1.18);
           vec3 col = mix(outerCol, midCol, smoothstep(0.08, 0.65, edgeSoft));
-          col = mix(col, spineCol, clamp(coreSpine * 0.85, 0.0, 1.0));
+          col = mix(col, spineCol, clamp(coreSpine * 0.68, 0.0, 1.0));
 
-          float alpha = baseFade * tipFade * edgeSoft * filaments * (0.34 + uBassEnergy * 0.14);
-          if (alpha < 0.004) discard;
-          gl_FragColor = vec4(col * (1.15 + uBassEnergy * 0.28), alpha);
+          float alpha = baseFade * tipFade * edgeSoft * filaments * (0.18 + uBassEnergy * 0.09);
+          if (alpha < 0.003) discard;
+          gl_FragColor = vec4(col * (0.95 + uBassEnergy * 0.22), alpha);
         }
       `,
       transparent: true,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
-      side: THREE.DoubleSide
+      side: THREE.FrontSide
     });
 
     const jetGroup = new THREE.Group();
@@ -988,16 +1279,16 @@ export class CosmicBlackHoleScene implements ISpace {
     const jetQuat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), diskNorm);
     jetGroup.quaternion.copy(jetQuat);
 
-    const jetLen = 158;
-    const jetOffset = this.bhScale * 2.55;
-    const northJetGeo = new THREE.CylinderGeometry(13.5, 1.85, jetLen, 24, 1, true);
+    const jetLen = 152;
+    const jetOffset = this.bhScale * 2.74;
+    const northJetGeo = new THREE.CylinderGeometry(14.5, 2.2, jetLen, 28, 1, true);
     northJetGeo.translate(0, jetOffset + jetLen * 0.5, 0);
     const northJet = new THREE.Mesh(northJetGeo, this.bhJetMaterial);
     northJet.name = 'PolarJetNorth';
     northJet.renderOrder = 3;
     jetGroup.add(northJet);
 
-    const southJetGeo = new THREE.CylinderGeometry(13.5, 1.85, jetLen, 24, 1, true);
+    const southJetGeo = new THREE.CylinderGeometry(14.5, 2.2, jetLen, 28, 1, true);
     southJetGeo.translate(0, jetOffset + jetLen * 0.5, 0);
     southJetGeo.rotateX(Math.PI);
     const southJet = new THREE.Mesh(southJetGeo, this.bhJetMaterial);
@@ -1019,10 +1310,10 @@ export class CosmicBlackHoleScene implements ISpace {
     // Roche-Lobe Tidal Plasma Stream siphoning ionized solar gas from the secondary Sun into Gargantua
     const tidalCurve = new THREE.CatmullRomCurve3([
       new THREE.Vector3(118, 44, -204),
-      new THREE.Vector3(76, 56, -186),
-      new THREE.Vector3(36, 66, -170),
-      new THREE.Vector3(2, 65, -158),
-      new THREE.Vector3(-18, 59, -155)
+      new THREE.Vector3(72, 54, -186),
+      new THREE.Vector3(28, 63, -168),
+      new THREE.Vector3(-8, 61, -156),
+      new THREE.Vector3(-30, 55, -152)
     ]);
     const tidalGeo = new THREE.TubeGeometry(tidalCurve, 56, 4.0, 10, false);
     const tPos = tidalGeo.attributes.position;
@@ -1097,16 +1388,16 @@ export class CosmicBlackHoleScene implements ISpace {
     tidalMesh.renderOrder = 2;
     this.scene.add(tidalMesh);
 
-    // Tidal Debris Stream: obsidian & glowing magma shards torn from the Gravity Rift toward Gargantua
-    const debrisCount = 90;
+    // Subtle dark volcanic orbital fragments circling high around Gargantua (zero flat orange confetti!)
+    const debrisCount = 72;
     this.tidalDebrisBaseCount = debrisCount;
     const debrisGeo = createCosmicScatterGeo(7.7);
     const debrisMat = new THREE.MeshStandardMaterial({
-      color: 0x262938,
-      emissive: new THREE.Color('#ff6b1a'),
-      emissiveIntensity: 0.75,
-      roughness: 0.55,
-      metalness: 0.25
+      color: 0x353b4a,
+      emissive: new THREE.Color('#2a1c14'),
+      emissiveIntensity: 0.12,
+      roughness: 0.78,
+      metalness: 0.18
     });
     this.tidalDebrisMesh = new THREE.InstancedMesh(debrisGeo, debrisMat, debrisCount);
     this.tidalDebrisMesh.name = 'BlackHoleTidalDebris';
@@ -1119,12 +1410,12 @@ export class CosmicBlackHoleScene implements ISpace {
       const h3 = Math.abs(Math.sin(i * 83.1 + 3.7) * 28471.63) % 1.0;
       this.tidalDebrisSeeds.push({
         angle: h1 * Math.PI * 2,
-        r0: 14 + h2 * 38,
-        speed: 0.08 + h3 * 0.14,
+        r0: 26 + h2 * 30,
+        speed: 0.04 + h3 * 0.06,
         phase: i / debrisCount,
-        sx: 0.42 + h1 * 1.15,
-        sy: 0.65 + h2 * 1.95,
-        sz: 0.42 + h3 * 1.10
+        sx: 0.28 + h1 * 0.42,
+        sy: 0.24 + h2 * 0.36,
+        sz: 0.28 + h3 * 0.40
       });
     }
     this.updateTidalDebris(0);
@@ -1134,23 +1425,18 @@ export class CosmicBlackHoleScene implements ISpace {
   private updateTidalDebris(elapsedTime: number): void {
     if (!this.tidalDebrisMesh) return;
     const count = this.tidalDebrisMesh.count;
-    const startX = -10;
-    const startZ = -34;
     for (let i = 0; i < count; i++) {
       const s = this.tidalDebrisSeeds[i];
-      const u = (s.phase + elapsedTime * s.speed) % 1.0;
-      const spiral = s.angle + u * Math.PI * 4.5;
-      const spread = (1.0 - u) * s.r0 * 0.55 + u * 18.0;
-      const gx = startX + (this.bhCenter.x - startX) * u + Math.cos(spiral) * spread;
-      const gz = startZ + (this.bhCenter.z - startZ) * u + Math.sin(spiral) * spread;
-      const baseY = getCosmicBlackHoleHeight(startX, startZ) + 1.5;
-      const gy = baseY + (this.bhCenter.y - baseY) * Math.pow(u, 1.35) + Math.sin(spiral * 0.5) * 3.5;
+      const theta = s.angle + elapsedTime * s.speed * 1.4;
+      const rad = s.r0;
+      const gx = this.bhCenter.x + Math.cos(theta) * rad;
+      const gz = this.bhCenter.z + Math.sin(theta) * rad;
+      const gy = this.bhCenter.y + Math.sin(theta * 2.0 + s.phase * 6.28) * 6.5;
 
       this.scratchPos.set(gx, gy, gz);
-      this.scratchEuler.set(elapsedTime * 1.4 + s.angle, spiral, elapsedTime * 0.9);
+      this.scratchEuler.set(elapsedTime * 0.8 + s.angle, theta, elapsedTime * 0.6);
       this.scratchQuat.setFromEuler(this.scratchEuler);
-      const scaleEnv = Math.sin(u * Math.PI) * 0.85 + 0.25;
-      this.scratchScale.set(s.sx * scaleEnv, s.sy * scaleEnv, s.sz * scaleEnv);
+      this.scratchScale.set(s.sx, s.sy, s.sz);
       this.scratchMat4.compose(this.scratchPos, this.scratchQuat, this.scratchScale);
       this.tidalDebrisMesh.setMatrixAt(i, this.scratchMat4);
     }
@@ -1179,7 +1465,7 @@ export class CosmicBlackHoleScene implements ISpace {
     this.coronaMesh.renderOrder = 2;
     sunGroup.add(this.coronaMesh);
 
-    // 3D Magnetic Coronal Loops & CME Prominence Arcs erupting from the solar photosphere
+    // Subtle low-profile chromospheric filament wisps hugging close to the solar limb
     this.solarArcMaterials = [];
     const arcSpecs: Array<{
       theta: number;
@@ -1190,16 +1476,13 @@ export class CosmicBlackHoleScene implements ISpace {
       tube: number;
       phase: number;
     }> = [
-      { theta: 0.45, phi: 0.35, span: 0.42, apex: 8.8, tilt: 0.25, tube: 0.72, phase: 0.0 },
-      { theta: 1.95, phi: -0.28, span: 0.38, apex: 7.6, tilt: -0.32, tube: 0.62, phase: 0.27 },
-      { theta: -0.82, phi: 0.18, span: 0.48, apex: 10.4, tilt: 0.18, tube: 0.80, phase: 0.51 },
-      { theta: -2.25, phi: -0.42, span: 0.36, apex: 7.2, tilt: -0.22, tube: 0.58, phase: 0.74 },
-      { theta: 2.85, phi: 0.48, span: 0.34, apex: 6.8, tilt: 0.30, tube: 0.54, phase: 0.89 }
+      { theta: 0.58, phi: 0.32, span: 0.22, apex: 1.65, tilt: 0.35, tube: 0.14, phase: 0.0 },
+      { theta: -1.14, phi: 0.22, span: 0.24, apex: 1.85, tilt: -0.28, tube: 0.16, phase: 0.42 }
     ];
 
     arcSpecs.forEach((spec, idx) => {
       const pts: THREE.Vector3[] = [];
-      const steps = 20;
+      const steps = 22;
       const baseDir = new THREE.Vector3(
         Math.cos(spec.phi) * Math.cos(spec.theta),
         Math.sin(spec.phi),
@@ -1210,21 +1493,35 @@ export class CosmicBlackHoleScene implements ISpace {
 
       for (let s = 0; s <= steps; s++) {
         const u = s / steps;
-        const angleOff = (u - 0.5) * spec.span * 2.0;
-        const archLift = Math.sin(u * Math.PI) * spec.apex;
-        const twist = Math.sin(u * Math.PI * 2.0) * 1.4;
+        const angleOff = (u - 0.5) * spec.span * 2.0 + Math.sin(u * 6.28 + spec.phase * 5.0) * 0.06;
+        const archLift = Math.pow(Math.sin(u * Math.PI), 1.35) * spec.apex * (0.82 + 0.28 * Math.sin(u * 9.0 + idx));
+        const twist = Math.sin(u * Math.PI * 2.4 + idx) * 1.1;
         const p = baseDir
           .clone()
           .multiplyScalar(Math.cos(angleOff))
           .addScaledVector(tangent, Math.sin(angleOff))
           .normalize()
-          .multiplyScalar(sunRadius - 0.6 + archLift)
+          .multiplyScalar(sunRadius - 0.7 + archLift)
           .addScaledVector(binormal, twist);
         pts.push(p);
       }
 
       const curve = new THREE.CatmullRomCurve3(pts);
-      const arcGeo = new THREE.TubeGeometry(curve, 28, spec.tube, 8, false);
+      const arcGeo = new THREE.TubeGeometry(curve, 24, spec.tube, 7, false);
+      const aPos = arcGeo.attributes.position;
+      const aUv = arcGeo.attributes.uv;
+      for (let vi = 0; vi < aPos.count; vi++) {
+        const u = aUv.getX(vi);
+        const centerPt = curve.getPointAt(Math.max(0, Math.min(1, u)));
+        const taper = 0.22 + 0.78 * Math.sin(u * Math.PI);
+        aPos.setXYZ(
+          vi,
+          centerPt.x + (aPos.getX(vi) - centerPt.x) * taper,
+          centerPt.y + (aPos.getY(vi) - centerPt.y) * taper,
+          centerPt.z + (aPos.getZ(vi) - centerPt.z) * taper
+        );
+      }
+      arcGeo.computeVertexNormals();
       const arcMat = createSolarProminenceArcMaterial(spec.phase);
       const arcMesh = new THREE.Mesh(arcGeo, arcMat);
       arcMesh.name = `SolarProminenceArc_${idx + 1}`;
@@ -1359,6 +1656,7 @@ export class CosmicBlackHoleScene implements ISpace {
     terrainGeo.computeVertexNormals();
 
     this.terrainMaterial = createObsidianTerrainMaterial(this.basaltPbrSet ?? undefined);
+    this.terrainMaterial.uniforms.uBlackHoleDirection.value.copy(this.keyLightPos).normalize();
     const terrainMesh = new THREE.Mesh(terrainGeo, this.terrainMaterial);
     terrainMesh.name = 'ObsidianStarTerrain';
     terrainMesh.receiveShadow = true;
@@ -1429,45 +1727,45 @@ export class CosmicBlackHoleScene implements ISpace {
 
     const basaltPbrMat = applyWorldSpaceWeathering(
       new THREE.MeshStandardMaterial({
-        color: 0x626a7e,
+        color: 0x525868,
         map: this.basaltPbrSet.map,
         normalMap: this.basaltPbrSet.normalMap,
-        normalScale: new THREE.Vector2(1.45, 1.45),
+        normalScale: new THREE.Vector2(2.2, 2.2),
         roughnessMap: this.basaltPbrSet.roughnessMap,
         aoMap: this.basaltPbrSet.aoMap,
-        aoMapIntensity: 0.85,
-        roughness: 0.84,
-        metalness: 0.08,
-        envMapIntensity: 0.90
+        aoMapIntensity: 0.90,
+        roughness: 0.90,
+        metalness: 0.04,
+        envMapIntensity: 0.28
       }),
       {
         macroScale: 0.14,
-        mossHeight: -0.5,
-        mossColor: '#3f4759',
-        dampRoughness: 0.65,
+        mossHeight: 0.0,
+        mossColor: '#4a5264',
+        dampRoughness: 0.92,
         dirtTint: '#2b303f'
       }
     );
 
     const obsidianShatterMat = applyWorldSpaceWeathering(
       new THREE.MeshStandardMaterial({
-        color: 0x4b5366,
+        color: 0x454c5c,
         map: this.basaltPbrSet.map,
         normalMap: this.basaltPbrSet.normalMap,
-        normalScale: new THREE.Vector2(1.25, 1.25),
+        normalScale: new THREE.Vector2(2.0, 2.0),
         roughnessMap: this.basaltPbrSet.roughnessMap,
         aoMap: this.basaltPbrSet.aoMap,
-        aoMapIntensity: 0.80,
-        roughness: 0.76,
-        metalness: 0.12,
-        envMapIntensity: 1.0
+        aoMapIntensity: 0.88,
+        roughness: 0.85,
+        metalness: 0.06,
+        envMapIntensity: 0.34
       }),
       {
         macroScale: 0.18,
-        mossHeight: -0.4,
-        mossColor: '#353c4d',
-        dampRoughness: 0.58,
-        dirtTint: '#232836'
+        mossHeight: 0.0,
+        mossColor: '#42495a',
+        dampRoughness: 0.88,
+        dirtTint: '#252a36'
       }
     );
 
@@ -1485,6 +1783,7 @@ export class CosmicBlackHoleScene implements ISpace {
         const dist = Math.pow(h2, 1.35) * spread;
         const x = cx + Math.cos(a) * dist;
         const z = cz + Math.sin(a) * dist;
+        if (isInsideWalkwayOrDeckCorridor(x, z, 3.6)) continue;
         const edgeFactor = Math.max(0.25, 1.0 - dist / (spread * 1.15));
         const h = minH + (maxH - minH) * edgeFactor * (0.45 + 0.55 * h3);
         const r = 0.88 + h1 * 1.35;
@@ -1512,6 +1811,11 @@ export class CosmicBlackHoleScene implements ISpace {
     addBasaltCluster(78, -38, 15, 8.4, 2.1, 7.8, 440);
     addBasaltCluster(-82, -64, 18, 9.2, 2.5, 9.4, 460);
     addBasaltCluster(68, 72, 16, 8.8, 2.0, 7.9, 480);
+    // Additional outer NE/NW/W/SW crater-rim basalt outcrop clusters
+    addBasaltCluster(58, -62, 12, 7.5, 1.6, 5.8, 490);
+    addBasaltCluster(-68, -28, 12, 7.2, 1.5, 5.5, 495);
+    addBasaltCluster(-94, -4, 14, 8.0, 1.8, 6.4, 498);
+    addBasaltCluster(-52, 62, 13, 7.8, 1.6, 6.0, 499);
 
     const rimSectors = 24;
     for (let s = 0; s < rimSectors; s++) {
@@ -1520,7 +1824,7 @@ export class CosmicBlackHoleScene implements ISpace {
       const radius = 152 + ((s * 37) % 5) * 18.0;
       const cx = Math.cos(ang) * radius;
       const cz = Math.sin(ang) * radius;
-      const inBlackHoleCorridor = Math.abs(cx + 24) < 34 && cz < -80;
+      const inBlackHoleCorridor = Math.abs(cx + 36) < 44 && cz < -80;
       const maxH = inBlackHoleCorridor ? 4.5 : 18.0 + (s % 5) * 7.5;
       addBasaltCluster(cx, cz, 12, 14.0, 4.0, maxH, 500 + s * 40);
     }
@@ -1538,11 +1842,11 @@ export class CosmicBlackHoleScene implements ISpace {
     const shelfGeos: THREE.BufferGeometry[] = [];
     const baseOutcrop = createCraggyVolcanicOutcropGeometry(5.1);
     const slabSpecs: Array<[number, number, number, number, number]> = [
-      [-18.5, 12.0, 4.0, 0.9, 0.3],
+      [-27.5, 16.0, 3.8, 0.9, 0.3],
       [19.2, 9.5, 4.4, 0.95, -0.4],
       [-23.0, -7.0, 5.2, 1.4, 0.8],
       [23.5, -5.0, 5.0, 1.35, -0.7],
-      [-16.5, 24.0, 3.6, 0.85, 1.1],
+      [-24.5, 26.5, 3.6, 0.85, 1.1],
       [16.0, 21.5, 3.9, 0.85, -1.2],
       [-36.0, 26.0, 6.4, 2.2, 0.5],
       [37.0, 24.0, 6.0, 2.0, -0.5],
@@ -1553,6 +1857,7 @@ export class CosmicBlackHoleScene implements ISpace {
     ];
 
     for (const [sx, sz, rad, h, rotY] of slabSpecs) {
+      if (isInsideWalkwayOrDeckCorridor(sx, sz, rad * 0.95 + 2.5)) continue;
       const g = baseOutcrop.clone();
       g.scale(rad, h + 1.6, rad * 0.86);
       g.rotateY(rotY);
@@ -1742,16 +2047,140 @@ export class CosmicBlackHoleScene implements ISpace {
     }
   }
 
+  /**
+   * Builds a 360-degree multi-tiered crater basin caldera mountain wall ring (`r = 165..285m`)
+   * with jagged distant lunar silhouettes so no flat tabletop horizon cutoff is visible.
+   */
+  private buildLunarCalderaHorizonWalls(): void {
+    if (!this.basaltPbrSet) return;
+
+    const calderaMat = new THREE.MeshStandardMaterial({
+      color: 0x485268,
+      map: this.basaltPbrSet.map,
+      normalMap: this.basaltPbrSet.normalMap,
+      normalScale: new THREE.Vector2(1.8, 1.8),
+      roughnessMap: this.basaltPbrSet.roughnessMap,
+      roughness: 0.90,
+      metalness: 0.04,
+      envMapIntensity: 0.34
+    });
+
+    // Subtle cool cosmic nebula rim & atmospheric horizon separation so perimeter mountain ridges never render as pure black slabs
+    calderaMat.customProgramCacheKey = () => 'cosmic-caldera-horizon-rim-v1';
+    calderaMat.onBeforeCompile = (shader) => {
+      shader.vertexShader = shader.vertexShader
+        .replace(
+          '#include <common>',
+          `#include <common>
+          varying vec3 vCalderaWPos;
+          varying vec3 vCalderaWNorm;`
+        )
+        .replace(
+          '#include <worldpos_vertex>',
+          `#include <worldpos_vertex>
+          vec4 calWPos = vec4( transformed, 1.0 );
+          vec3 calWNorm = objectNormal;
+          #ifdef USE_INSTANCING
+            calWPos = instanceMatrix * calWPos;
+            calWNorm = mat3( instanceMatrix ) * calWNorm;
+          #endif
+          calWPos = modelMatrix * calWPos;
+          vCalderaWPos = calWPos.xyz;
+          vCalderaWNorm = normalize( mat3( modelMatrix ) * calWNorm );`
+        );
+
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          '#include <common>',
+          `#include <common>
+          varying vec3 vCalderaWPos;
+          varying vec3 vCalderaWNorm;`
+        )
+        .replace(
+          '#include <emissivemap_fragment>',
+          `#include <emissivemap_fragment>
+          vec3 cN = normalize( vCalderaWNorm );
+          vec3 cV = normalize( cameraPosition - vCalderaWPos );
+          float cRim = pow( max( 1.0 - max( dot( cN, cV ), 0.0 ), 0.0001 ), 2.6 );
+          float ridgeCrest = smoothstep( 12.0, 58.0, vCalderaWPos.y );
+          float distFactor = smoothstep( 165.0, 275.0, length( vCalderaWPos.xz ) );
+          vec3 toBhC = normalize( vec3( -36.0, 54.0, -152.0 ) - vCalderaWPos );
+          float bhGrazing = smoothstep( -0.2, 0.75, dot( cN, toBhC ) );
+          // Cool indigo-teal atmospheric separation + subtle warm accretion grazing on BH-facing slopes
+          vec3 coolNebulaRim = vec3( 0.055, 0.115, 0.245 ) * ( 0.35 + 0.65 * cRim ) * ( 0.45 + 0.55 * ridgeCrest );
+          vec3 warmBhRim = vec3( 0.22, 0.09, 0.035 ) * cRim * bhGrazing * 0.65;
+          vec3 valleyDepthHaze = vec3( 0.016, 0.032, 0.072 ) * ( 0.40 + 0.60 * distFactor ) * ( 1.0 - 0.4 * ridgeCrest );
+          totalEmissiveRadiance += coolNebulaRim + warmBhRim + valleyDepthHaze;`
+        );
+    };
+
+    const peakVariants = [1.4, 4.8, 8.9, 13.5].map((s) => createCalderaPeakGeometry(s));
+    const specs: InstanceTransformSpec[] = [];
+
+    // Inner + outer staggered mountain tiers ringing all 360 degrees
+    const ringConfigs: Array<{ count: number; rMin: number; rMax: number; hMin: number; hMax: number; wBase: number; seed: number }> = [
+      { count: 32, rMin: 172, rMax: 208, hMin: 24, hMax: 48, wBase: 26, seed: 700 },
+      { count: 38, rMin: 222, rMax: 278, hMin: 36, hMax: 74, wBase: 36, seed: 900 }
+    ];
+
+    for (const ring of ringConfigs) {
+      for (let i = 0; i < ring.count; i++) {
+        const idx = ring.seed + i;
+        const h1 = Math.abs(Math.sin(idx * 23.71 + 0.4) * 43758.54) % 1.0;
+        const h2 = Math.abs(Math.sin(idx * 61.13 + 1.8) * 19341.12) % 1.0;
+        const h3 = Math.abs(Math.sin(idx * 97.43 + 3.2) * 28471.63) % 1.0;
+
+        const ang = (i / ring.count) * Math.PI * 2.0 + (h1 - 0.5) * 0.14;
+        const rad = ring.rMin + h2 * (ring.rMax - ring.rMin);
+        const x = Math.cos(ang) * rad;
+        const z = Math.sin(ang) * rad;
+
+        // Dip height politely along the Black Hole & Surreal Sun viewing corridor
+        const bhDelta = Math.atan2(Math.sin(ang + 1.68), Math.cos(ang + 1.68));
+        const sunDelta = Math.atan2(Math.sin(ang + 1.02), Math.cos(ang + 1.02));
+        const corridorScale =
+          1.0 -
+          0.74 * Math.exp(-(bhDelta * bhDelta) / 0.11) -
+          0.56 * Math.exp(-(sunDelta * sunDelta) / 0.08);
+        const h = (ring.hMin + h3 * (ring.hMax - ring.hMin)) * Math.max(0.24, corridorScale);
+        const gy = getCosmicBlackHoleHeight(x, z);
+
+        specs.push({
+          x,
+          y: gy - 3.5,
+          z,
+          sx: ring.wBase * (0.78 + h1 * 0.58),
+          sy: h,
+          sz: ring.wBase * (0.62 + h2 * 0.44),
+          rx: (h1 - 0.5) * 0.08,
+          ry: -ang + Math.PI * 0.5 + (h2 - 0.5) * 0.45,
+          rz: (h3 - 0.5) * 0.08
+        });
+      }
+    }
+
+    const { group: calderaGroup, meshes, baseCounts } = buildMultiVariantInstancedGroup(
+      'LunarCalderaHorizonWalls',
+      peakVariants,
+      calderaMat,
+      specs,
+      { castShadow: false, receiveShadow: true }
+    );
+    this.calderaWallMeshes = meshes;
+    this.calderaBaseCounts = baseCounts;
+    this.scene.add(calderaGroup);
+  }
+
   private buildOrbitingStardustRings(): void {
     const ringsGroup = new THREE.Group();
     ringsGroup.name = 'OrbitingStardustRings';
 
-    // Orbital stardust particle belts revolving gracefully without solid wire-tube scratches across the sky
+    // High-altitude orbital stardust particle belts strictly above mountain ridges (zero foreground bleed)
     const beltSpecs = [
-      { radius: 28, y: 12.0, tiltX: 0.12, tiltZ: -0.08 },
-      { radius: 40, y: 17.5, tiltX: -0.15, tiltZ: 0.11 },
-      { radius: 56, y: 22.5, tiltX: 0.09, tiltZ: 0.14 },
-      { radius: 82, y: 28.0, tiltX: -0.10, tiltZ: 0.08 }
+      { radius: 118, y: 64.0, tiltX: 0.08, tiltZ: -0.06 },
+      { radius: 142, y: 76.0, tiltX: -0.10, tiltZ: 0.08 },
+      { radius: 172, y: 88.0, tiltX: 0.07, tiltZ: 0.10 },
+      { radius: 204, y: 102.0, tiltX: -0.08, tiltZ: 0.06 }
     ];
 
     const moteCount = 3200;
@@ -1912,20 +2341,20 @@ export class CosmicBlackHoleScene implements ISpace {
     this.magmaUniforms = magmaUniforms;
 
     const obsidianMat = new THREE.MeshStandardMaterial({
-      color: new THREE.Color('#5a6378'),
-      map: granitePbr.map,
-      normalMap: granitePbr.normalMap,
-      normalScale: new THREE.Vector2(1.55, 1.55),
-      roughnessMap: granitePbr.roughnessMap,
-      aoMap: granitePbr.aoMap,
-      aoMapIntensity: 0.85,
-      roughness: 0.72,
-      metalness: 0.16,
-      envMapIntensity: 1.1
+      color: new THREE.Color('#4c5364'),
+      map: this.basaltPbrSet ? this.basaltPbrSet.map : granitePbr.map,
+      normalMap: this.basaltPbrSet ? this.basaltPbrSet.normalMap : granitePbr.normalMap,
+      normalScale: new THREE.Vector2(2.15, 2.15),
+      roughnessMap: this.basaltPbrSet ? this.basaltPbrSet.roughnessMap : granitePbr.roughnessMap,
+      aoMap: this.basaltPbrSet ? this.basaltPbrSet.aoMap : granitePbr.aoMap,
+      aoMapIntensity: 0.92,
+      roughness: 0.86,
+      metalness: 0.05,
+      envMapIntensity: 0.30
     });
 
-    // Inject directional magma veins (molten amber facing Gargantua vs cool cyan/violet on shadowed side, ~25% coverage)
-    obsidianMat.customProgramCacheKey = () => 'cosmic-lunar-aether-rock-v3';
+    // Inject settled pale lunar dust in upward crevices & narrow recessed glowing quantum fissures
+    obsidianMat.customProgramCacheKey = () => 'cosmic-lunar-aether-rock-v4';
     obsidianMat.onBeforeCompile = (shader) => {
       shader.uniforms.uMagmaTime = magmaUniforms.uTime;
       shader.uniforms.uMagmaBass = magmaUniforms.uBassEnergy;
@@ -1996,43 +2425,49 @@ export class CosmicBlackHoleScene implements ISpace {
           `
         )
         .replace(
+          '#include <color_fragment>',
+          /* glsl */ `
+          #include <color_fragment>
+          // Settled dry pale-cool lunar dust on horizontal ledges & basal talus zones
+          float dustNoise = magmaNoise3( vMagmaWorldPos * 0.45 );
+          float ledgeDust = smoothstep( 0.34, 0.88, vMagmaWorldNormal.y ) * ( 0.45 + 0.55 * dustNoise );
+          diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.24, 0.26, 0.32 ), clamp( ledgeDust * 0.48, 0.0, 0.52 ) );
+          `
+        )
+        .replace(
           '#include <emissivemap_fragment>',
           /* glsl */ `
           #include <emissivemap_fragment>
-          vec3 mCoord = vMagmaWorldPos * vec3( 0.85, 0.55, 0.85 );
-          vec3 flowShift = vec3( uMagmaTime * 0.14, -uMagmaTime * 0.42, uMagmaTime * 0.11 );
-          float mWarp = magmaNoise3( mCoord * 0.65 + flowShift * 0.18 ) * 1.45;
+          vec3 mCoord = vMagmaWorldPos * vec3( 0.92, 0.58, 0.92 );
+          vec3 flowShift = vec3( uMagmaTime * 0.12, -uMagmaTime * 0.38, uMagmaTime * 0.09 );
+          float mWarp = magmaNoise3( mCoord * 0.65 + flowShift * 0.16 ) * 1.45;
           float f1 = 1.0 - abs( magmaNoise3( mCoord + vec3( mWarp, -mWarp * 0.5, mWarp * 0.8 ) ) * 2.0 - 1.0 );
           float f2 = 1.0 - abs( magmaNoise3( mCoord * 2.2 - vec3( mWarp * 0.7 ) ) * 2.0 - 1.0 );
-          float veinPrimary = pow( clamp( f1, 0.0, 1.0 ), 30.0 );
-          float veinBranch = pow( clamp( f2, 0.0, 1.0 ), 36.0 ) * 0.52;
-          float lavaStream = magmaNoise3( mCoord * 2.6 + flowShift );
-          float lavaSurge = 0.55 + 0.75 * smoothstep( 0.30, 0.88, lavaStream );
-          float heightFade = smoothstep( 10.5, -0.8, vMagmaWorldPos.y );
+          // Tight deep-recessed basalt cooling-joint glint near base (zero painted purple squiggles!)
+          float crack = 1.0 - abs( magmaNoise3( mCoord * 1.15 + vec3( mWarp * 0.4 ) ) * 2.0 - 1.0 );
+          float jointLine = 1.0 - abs( sin( vMagmaWorldPos.y * 2.6 + magmaNoise3( mCoord ) * 1.4 ) );
+          float veinPrimary = pow( clamp( crack, 0.0, 1.0 ), 44.0 ) * 0.45 + pow( clamp( jointLine, 0.0, 1.0 ), 34.0 ) * 0.35;
+          float heightFade = smoothstep( 2.8, -0.6, vMagmaWorldPos.y );
 
-          vec3 toBh = normalize( vec3( -24.0, 58.0, -155.0 ) - vMagmaWorldPos );
+          vec3 toBh = normalize( vec3( -36.0, 54.0, -152.0 ) - vMagmaWorldPos );
           float bhFacing = smoothstep( -0.15, 0.65, dot( normalize( vMagmaWorldNormal ), toBh ) );
-          float patchGate = smoothstep( 0.42, 0.72, magmaNoise3( vMagmaWorldPos * 0.16 ) + bhFacing * 0.28 );
-          float veinIntensity = ( veinPrimary + veinBranch ) * ( 0.22 + 0.78 * heightFade ) * lavaSurge * patchGate;
-          float pulse = 0.82 + 0.18 * sin( uMagmaTime * 1.8 - vMagmaWorldPos.y * 0.65 + vMagmaWorldPos.x * 0.22 );
+          float patchGate = smoothstep( 0.56, 0.84, magmaNoise3( vMagmaWorldPos * 0.18 ) );
+          float veinIntensity = veinPrimary * heightFade * patchGate;
+          float pulse = 0.85 + 0.15 * sin( uMagmaTime * 1.5 - vMagmaWorldPos.y * 0.5 );
 
-          vec3 moltenAmber = vec3( 1.55, 0.54, 0.10 );
-          vec3 hotCoreGold = vec3( 1.85, 1.12, 0.32 );
-          vec3 coolCyan = vec3( 0.16, 0.72, 1.05 );
-          vec3 coolViolet = vec3( 0.64, 0.48, 1.38 );
-          vec3 warmCol = mix( moltenAmber, hotCoreGold, smoothstep( 0.60, 0.95, lavaStream ) );
-          vec3 coldCol = mix( coolCyan, coolViolet, smoothstep( 0.52, 0.94, f1 ) );
-          vec3 magmaCol = mix( coldCol, warmCol, bhFacing );
-          totalEmissiveRadiance += magmaCol * veinIntensity * pulse * ( 0.65 + uMagmaBass * 0.55 );
+          vec3 emberSeam = vec3( 0.85, 0.32, 0.08 );
+          vec3 slateSeam = vec3( 0.10, 0.38, 0.62 );
+          vec3 magmaCol = mix( slateSeam, emberSeam, bhFacing );
+          totalEmissiveRadiance += magmaCol * veinIntensity * pulse * ( 0.20 + uMagmaBass * 0.16 );
           `
         );
     };
 
     this.magmaticObsidianMaterial = applyWorldSpaceWeathering(obsidianMat, {
-      macroScale: 0.15,
-      mossHeight: -0.5,
-      mossColor: '#3a4152',
-      dampRoughness: 0.55,
+      macroScale: 0.16,
+      mossHeight: 0.0,
+      mossColor: '#484f60',
+      dampRoughness: 0.88,
       dirtTint: '#252a38'
     });
 
@@ -2060,6 +2495,7 @@ export class CosmicBlackHoleScene implements ISpace {
         const dist = Math.pow(h2, 1.35) * spread;
         const x = ax + Math.cos(a) * dist;
         const z = az + Math.sin(a) * dist;
+        if (isInsideWalkwayOrDeckCorridor(x, z, 3.6)) continue;
         const sy = 0.72 + h3 * 1.35;
         const sxz = 0.78 + h1 * 0.75;
         const groundY = getCosmicBlackHoleHeight(x, z);
@@ -2111,6 +2547,7 @@ export class CosmicBlackHoleScene implements ISpace {
         const dist = Math.pow(h2, 1.35) * spread;
         const x = cx + Math.cos(a) * dist;
         const z = cz + Math.sin(a) * dist;
+        if (isInsideWalkwayOrDeckCorridor(x, z, 3.8)) continue;
         const sy = (0.78 + h3 * 1.15) * heightBoost;
         const sxz = (0.85 + h1 * 0.85) * Math.sqrt(heightBoost);
         const groundY = getCosmicBlackHoleHeight(x, z);
@@ -2146,8 +2583,13 @@ export class CosmicBlackHoleScene implements ISpace {
       const h3 = Math.abs(Math.sin(i * 29.9 + 1.7) * 31947.29) % 1.0;
       const angle = (Math.floor(i / 3) * 2.1 + h1 * 0.55) % (Math.PI * 2);
       const dist = crater.radius * (0.94 + h2 * 0.24);
-      const x = crater.x + Math.cos(angle) * dist;
-      const z = crater.z + Math.sin(angle) * dist;
+      let x = crater.x + Math.cos(angle) * dist;
+      let z = crater.z + Math.sin(angle) * dist;
+      // Keep the Spawn-to-Stargate sightline & all walkways/decks free of obstructing shards
+      if (x > -13 && x < 2 && z > -15 && z < 16) {
+        x -= 11;
+      }
+      if (isInsideWalkwayOrDeckCorridor(x, z, 3.5)) continue;
       const gy = getCosmicBlackHoleHeight(x, z);
       const sy = 0.72 + h3 * 1.25;
       const sxz = 0.78 + h1 * 0.82;
@@ -2172,6 +2614,18 @@ export class CosmicBlackHoleScene implements ISpace {
     );
     this.scene.add(crystalsGroup);
 
+    // Subtle localized bounce lights from glowing fissures onto surrounding talus gravel
+    const fissureLightCoords: Array<[number, number, string]> = [
+      [-26, -12, '#38bdf8'],
+      [28, -14, '#ff8c3a'],
+      [-32, -44, '#ff8c3a']
+    ];
+    for (const [fx, fz, fCol] of fissureLightCoords) {
+      const fLight = new THREE.PointLight(fCol, 1.6, 18, 1.6);
+      fLight.position.set(fx, getCosmicBlackHoleHeight(fx, fz) + 1.8, fz);
+      this.scene.add(fLight);
+    }
+
     // 4. Ground Scatter & Grounding Debris (`CosmicGroundScatter`)
     this.buildCosmicGroundScatter(granitePbr);
   }
@@ -2179,21 +2633,22 @@ export class CosmicBlackHoleScene implements ISpace {
   private buildCosmicGroundScatter(granitePbr: PbrTextureSet): void {
     const scatterMat = applyWorldSpaceWeathering(
       new THREE.MeshStandardMaterial({
-        color: 0x525a6e,
-        map: granitePbr.map,
-        normalMap: granitePbr.normalMap,
-        normalScale: new THREE.Vector2(1.2, 1.2),
-        roughnessMap: granitePbr.roughnessMap,
-        aoMap: granitePbr.aoMap,
-        aoMapIntensity: 0.8,
-        roughness: 0.88,
-        metalness: 0.08
+        color: 0x454b5a,
+        map: this.basaltPbrSet ? this.basaltPbrSet.map : granitePbr.map,
+        normalMap: this.basaltPbrSet ? this.basaltPbrSet.normalMap : granitePbr.normalMap,
+        normalScale: new THREE.Vector2(1.85, 1.85),
+        roughnessMap: this.basaltPbrSet ? this.basaltPbrSet.roughnessMap : granitePbr.roughnessMap,
+        aoMap: this.basaltPbrSet ? this.basaltPbrSet.aoMap : granitePbr.aoMap,
+        aoMapIntensity: 0.88,
+        roughness: 0.90,
+        metalness: 0.05,
+        envMapIntensity: 0.28
       }),
       {
-        macroScale: 0.25,
-        mossHeight: -0.4,
-        mossColor: '#363d4d',
-        dampRoughness: 0.68,
+        macroScale: 0.24,
+        mossHeight: 0.0,
+        mossColor: '#484f60',
+        dampRoughness: 0.90,
         dirtTint: '#242834'
       }
     );
@@ -2208,17 +2663,18 @@ export class CosmicBlackHoleScene implements ISpace {
         const h2 = Math.abs(Math.sin(idx * 53.17 + 2.3) * 19341.12) % 1.0;
         const h3 = Math.abs(Math.sin(idx * 89.43 + 4.1) * 28471.63) % 1.0;
         const ang = (i / count) * Math.PI * 2 + (h1 - 0.5) * 0.45;
-        const rad = minR + Math.pow(h2, 1.25) * (maxR - minR);
+        const rad = minR + Math.pow(h2, 1.35) * (maxR - minR);
         const x = cx + Math.cos(ang) * rad;
         const z = cz + Math.sin(ang) * rad;
+        if (isInsideWalkwayOrDeckCorridor(x, z, 3.05)) continue;
         const gy = getCosmicBlackHoleHeight(x, z);
         const sc = minScale + h3 * (maxScale - minScale);
         scatterSpecs.push({
           x,
-          y: gy + sc * 0.08,
+          y: gy + sc * 0.04,
           z,
           sx: sc * (0.85 + h1 * 0.55),
-          sy: sc * (0.55 + h2 * 0.65),
+          sy: sc * (0.50 + h2 * 0.60),
           sz: sc * (0.82 + h3 * 0.52),
           rx: (h1 - 0.5) * 0.45,
           ry: h2 * Math.PI * 2.0,
@@ -2227,31 +2683,32 @@ export class CosmicBlackHoleScene implements ISpace {
       }
     };
 
+    // Dense talus & gravel skirts grounding every hero landmark and arch buttress (strictly clear of walkways & decks)
     const groundingAnchors: Array<[number, number, number, number, number]> = [
-      [-4, -16, 26, 6.5, 13.5],
-      [24, 14, 24, 6.5, 11.5],
-      [34, 24, 20, 6.0, 11.5],
-      [14, 10, 14, 1.8, 4.2],
-      [-10, 11, 12, 0.8, 3.0],
-      [-46, -24, 24, 7.5, 14.0],
-      [-48 - Math.cos(0.42) * 26.8, -68 + Math.sin(0.42) * 26.8, 22, 4.0, 12.0],
-      [-48 + Math.cos(0.42) * 26.8, -68 - Math.sin(0.42) * 26.8, 22, 4.0, 12.0],
-      [94 - Math.cos(-0.78) * 13.4, -52 + Math.sin(-0.78) * 13.4, 16, 3.0, 9.0],
-      [94 + Math.cos(-0.78) * 13.4, -52 - Math.sin(-0.78) * 13.4, 16, 3.0, 9.0],
-      [-96 - Math.cos(-0.35) * 17.2, 54 + Math.sin(-0.35) * 17.2, 16, 3.0, 9.5],
-      [-96 + Math.cos(-0.35) * 17.2, 54 - Math.sin(-0.35) * 17.2, 16, 3.0, 9.5],
-      [102 - Math.cos(0.68) * 12.4, 58 + Math.sin(0.68) * 12.4, 16, 3.0, 9.0],
-      [102 + Math.cos(0.68) * 12.4, 58 - Math.sin(0.68) * 12.4, 16, 3.0, 9.0],
-      [-148 - Math.cos(1.32) * 20.1, 14 + Math.sin(1.32) * 20.1, 16, 3.5, 10.5],
-      [-148 + Math.cos(1.32) * 20.1, 14 - Math.sin(1.32) * 20.1, 16, 3.5, 10.5]
+      [-4, -16, 32, 7.2, 13.8],
+      [24, 14, 28, 7.2, 12.2],
+      [34, 24, 22, 6.2, 11.5],
+      [14.2, 6.6, 12, 0.12, 1.25], // Rover safe flank outside catwalk buffer
+      [-13.5, 10.6, 12, 0.08, 0.36], // ExplorerFlag safe flank outside >= 3.05m walkway buffer
+      [-15.5, 23.5, 22, 8.6, 12.4], // Outside SpawnObservationDeck 8.4m exclusion
+      [-46, -24, 28, 7.2, 14.2],
+      [-48 - Math.cos(0.42) * 26.8, -68 + Math.sin(0.42) * 26.8, 28, 3.8, 12.2],
+      [-48 + Math.cos(0.42) * 26.8, -68 - Math.sin(0.42) * 26.8, 28, 3.8, 12.2],
+      [94 - Math.cos(-0.78) * 13.4, -52 + Math.sin(-0.78) * 13.4, 18, 3.0, 9.0],
+      [94 + Math.cos(-0.78) * 13.4, -52 - Math.sin(-0.78) * 13.4, 18, 3.0, 9.0],
+      [-96 - Math.cos(-0.35) * 17.2, 54 + Math.sin(-0.35) * 17.2, 18, 3.0, 9.5],
+      [-96 + Math.cos(-0.35) * 17.2, 54 - Math.sin(-0.35) * 17.2, 18, 3.0, 9.5],
+      [102 - Math.cos(0.68) * 12.4, 58 + Math.sin(0.68) * 12.4, 18, 3.0, 9.0],
+      [102 + Math.cos(0.68) * 12.4, 58 - Math.sin(0.68) * 12.4, 18, 3.0, 9.0],
+      [-148 - Math.cos(1.32) * 20.1, 14 + Math.sin(1.32) * 20.1, 18, 3.5, 10.5],
+      [-148 + Math.cos(1.32) * 20.1, 14 - Math.sin(1.32) * 20.1, 18, 3.5, 10.5]
     ];
     groundingAnchors.forEach(([gx, gz, cnt, rMin, rMax], idx) => {
-      addScatterCluster(gx, gz, cnt, rMin, rMax, 0.35, 1.35, 1000 + idx * 50);
+      addScatterCluster(gx, gz, cnt, rMin, rMax, 0.28, 1.25, 1000 + idx * 50);
     });
 
+    // Talus aprons & NE/NW/W/SW crater-rim boulder clusters
     const riftClusters: Array<[number, number]> = [
-      [-9, 3],
-      [7, -1],
       [-13, -12],
       [9, -24],
       [-19, -36],
@@ -2261,10 +2718,34 @@ export class CosmicBlackHoleScene implements ISpace {
       [16, 30],
       [-24, 28],
       [-30, 8],
-      [36, -6]
+      [36, -6],
+      [-26, -12],
+      [28, -14],
+      [-32, -44],
+      [34, -46],
+      [-58, -32],
+      [56, -34],
+      [-46, 36],
+      [48, 34],
+      // NE cratered plains boulder clusters
+      [42, -40],
+      [66, -24],
+      [78, -54],
+      // NW cratered plains boulder clusters
+      [-56, -42],
+      [-76, -30],
+      [-86, -68],
+      // W cratered plains boulder clusters
+      [-62, -6],
+      [-82, 8],
+      [-94, -18],
+      // SW cratered plains boulder clusters
+      [-42, 48],
+      [-64, 38],
+      [-76, 72]
     ];
     riftClusters.forEach(([rx, rz], idx) => {
-      addScatterCluster(rx, rz, 38, 0.5, 6.2, 0.24, 0.92, 2200 + idx * 70);
+      addScatterCluster(rx, rz, 24, 0.55, 6.2, 0.24, 1.08, 2200 + idx * 70);
     });
 
     const { group: scatterGroup, meshes, baseCounts } = buildMultiVariantInstancedGroup(
@@ -2280,61 +2761,351 @@ export class CosmicBlackHoleScene implements ISpace {
   }
 
   /**
+   * Builds a grounded Spawn Observation Deck at (-15.5, 23.5) with metal grating,
+   * safety stanchions, telemetry console, and branching modular grated walkways + cable conduits
+   * connecting Spawn -> Explorer Flag -> Quantum Stargate -> Rover & Outpost -> Observatory.
+   */
+  private buildSpawnDeckAndWalkways(): void {
+    const titaniumTexProps = this.titaniumPbrSet
+      ? {
+          map: this.titaniumPbrSet.map,
+          normalMap: this.titaniumPbrSet.normalMap,
+          normalScale: new THREE.Vector2(1.15, 1.15),
+          roughnessMap: this.titaniumPbrSet.roughnessMap,
+          aoMap: this.titaniumPbrSet.aoMap,
+          aoMapIntensity: 0.75
+        }
+      : {};
+
+    const deckAlloyMat = new THREE.MeshStandardMaterial({
+      color: 0x3b4456,
+      roughness: 0.56,
+      metalness: 0.65,
+      envMapIntensity: 0.45,
+      ...titaniumTexProps
+    });
+    const gratingMat = new THREE.MeshStandardMaterial({
+      color: 0x424b5c,
+      roughness: 0.68,
+      metalness: 0.48,
+      envMapIntensity: 0.28,
+      ...titaniumTexProps
+    });
+    const conduitArmorMat = new THREE.MeshStandardMaterial({
+      color: 0x262c38,
+      roughness: 0.66,
+      metalness: 0.50
+    });
+    const deckTrimGlowMat = new THREE.MeshStandardMaterial({
+      color: 0x0ea5e9,
+      emissive: new THREE.Color('#0284c7'),
+      emissiveIntensity: 0.55,
+      roughness: 0.32
+    });
+
+    const deckGroup = new THREE.Group();
+    deckGroup.name = 'SpawnObservationDeck';
+    const sx = -15.5;
+    const sz = 23.5;
+    const sy = getCosmicBlackHoleHeight(sx, sz);
+    deckGroup.position.set(sx, sy, sz);
+    deckGroup.rotation.y = 0.08;
+
+    // Stepped octagonal foundation skirt embedded -1.4m deep into lunar regolith
+    const baseSkirt = new THREE.Mesh(new THREE.CylinderGeometry(4.4, 5.4, 1.85, 8), deckAlloyMat);
+    baseSkirt.position.set(0, -0.45, 0);
+    baseSkirt.castShadow = true;
+    baseSkirt.receiveShadow = true;
+    deckGroup.add(baseSkirt);
+
+    const upperDeck = new THREE.Mesh(new THREE.CylinderGeometry(3.85, 4.15, 0.22, 8), gratingMat);
+    upperDeck.position.set(0, 0.46, 0);
+    upperDeck.castShadow = true;
+    upperDeck.receiveShadow = true;
+    deckGroup.add(upperDeck);
+
+    // Merged safety perimeter handrail stanchions & top guard bars (open along forward -Z walkway exit)
+    const railParts: THREE.BufferGeometry[] = [];
+    const postAngles = [0.22, 0.62, 1.02, 1.42, 1.82, 2.22, 2.62, -0.82, -1.22, -1.62, -2.02, -2.42];
+    for (let i = 0; i < postAngles.length; i++) {
+      const a = postAngles[i];
+      const px = Math.cos(a) * 3.55;
+      const pz = Math.sin(a) * 3.55;
+      const post = new THREE.CylinderGeometry(0.035, 0.045, 0.92, 6);
+      post.translate(px, 1.02, pz);
+      railParts.push(post);
+    }
+    const barArcs: Array<[number, number]> = [
+      [0.22, 2.62],
+      [-2.42, -0.82]
+    ];
+    for (const [aStart, aEnd] of barArcs) {
+      const steps = 8;
+      for (let s = 0; s < steps; s++) {
+        const a0 = aStart + (aEnd - aStart) * (s / steps);
+        const a1 = aStart + (aEnd - aStart) * ((s + 1) / steps);
+        const p0 = new THREE.Vector3(Math.cos(a0) * 3.55, 1.44, Math.sin(a0) * 3.55);
+        const p1 = new THREE.Vector3(Math.cos(a1) * 3.55, 1.44, Math.sin(a1) * 3.55);
+        const mid = p0.clone().add(p1).multiplyScalar(0.5);
+        const segLen = p0.distanceTo(p1);
+        const bar = new THREE.CylinderGeometry(0.028, 0.028, segLen + 0.03, 6);
+        bar.rotateX(Math.PI / 2);
+        bar.rotateY(Math.atan2(p1.x - p0.x, p1.z - p0.z));
+        bar.translate(mid.x, mid.y, mid.z);
+        railParts.push(bar);
+      }
+    }
+    const mergedRails = mergePartsNormalized(railParts, 0.4);
+    const railsMesh = new THREE.Mesh(mergedRails, gratingMat);
+    railsMesh.castShadow = true;
+    deckGroup.add(railsMesh);
+
+    // Subtle glowing forward edge guidance strip & telemetry console
+    const edgeStrip = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.04, 0.10), deckTrimGlowMat);
+    edgeStrip.position.set(0.3, 0.58, -3.45);
+    deckGroup.add(edgeStrip);
+
+    const consolePod = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.96, 0.42), deckAlloyMat);
+    consolePod.position.set(-2.75, 0.96, 1.35);
+    consolePod.rotation.y = 2.15;
+    consolePod.castShadow = true;
+    deckGroup.add(consolePod);
+
+    const consoleFaceMat = new THREE.MeshStandardMaterial({
+      color: 0x0c4a6e,
+      emissive: new THREE.Color('#075985'),
+      emissiveIntensity: 0.45,
+      roughness: 0.25
+    });
+    const consoleFace = new THREE.Mesh(new THREE.BoxGeometry(0.50, 0.24, 0.05), consoleFaceMat);
+    consoleFace.position.set(-2.62, 1.34, 1.24);
+    consoleFace.rotation.set(-0.45, 2.15, 0);
+    deckGroup.add(consoleFace);
+
+    const deckPoolLight = new THREE.PointLight('#38bdf8', 1.4, 14, 1.6);
+    deckPoolLight.position.set(0, 1.8, -2.0);
+    deckGroup.add(deckPoolLight);
+
+    this.scene.add(deckGroup);
+
+    // Modular grated walkway segments + elevated right-hand dome catwalk bridge on structural piers
+    const plateSpecs: Array<{ x: number; y: number; z: number; yaw: number; sx: number; sz: number }> = [];
+    const pierSpecs: Array<{ x: number; topY: number; groundY: number; z: number; yaw: number }> = [];
+    const addWalkwayRun = (
+      x0: number,
+      z0: number,
+      x1: number,
+      z1: number,
+      count: number,
+      width: number,
+      length: number,
+      elevated = false
+    ) => {
+      const yaw = Math.atan2(x1 - x0, z1 - z0);
+      const startBridgeY = getCosmicBlackHoleHeight(x0, z0) + 0.56;
+      const endBridgeY = getCosmicBlackHoleHeight(x1, z1) + 0.68;
+      for (let i = 0; i < count; i++) {
+        const t = (i + 0.5) / count;
+        const px = x0 + (x1 - x0) * t;
+        const pz = z0 + (z1 - z0) * t;
+        const groundY = getCosmicBlackHoleHeight(px, pz);
+        const deckY = elevated
+          ? Math.max(groundY + 0.92, startBridgeY + (endBridgeY - startBridgeY) * t + 0.52)
+          : groundY + 0.04;
+        plateSpecs.push({
+          x: px,
+          y: deckY,
+          z: pz,
+          yaw,
+          sx: width,
+          sz: length
+        });
+        if (elevated && i % 2 === 0) {
+          pierSpecs.push({ x: px, topY: deckY - 0.12, groundY, z: pz, yaw });
+        }
+      }
+    };
+
+    // Main walkway: Spawn Deck (-15.5, 23.5) -> Flag (-10, 11) -> Stargate approach (-4, -8)
+    addWalkwayRun(-14.2, 19.6, -10.5, 12.0, 5, 2.3, 1.65, false);
+    addWalkwayRun(-10.5, 12.0, -4.4, -7.2, 11, 2.3, 1.72, false);
+    // Elevated Right-Hand Dome Catwalk Bridge cleanly above sand dunes: (-9, 13) -> Outpost airlock deck (18.8, 17.8)
+    addWalkwayRun(-9.0, 13.0, 18.8, 17.8, 14, 1.62, 2.08, true);
+    // Observatory basalt causeway: (-18, 20) -> Observatory (-39, -15)
+    addWalkwayRun(-18.0, 19.5, -38.5, -14.5, 14, 1.75, 2.15, false);
+
+    const plateGeo = new THREE.BoxGeometry(1.0, 0.24, 1.0);
+    const walkwayInst = new THREE.InstancedMesh(plateGeo, gratingMat, plateSpecs.length);
+    walkwayInst.name = 'LunarModularWalkways';
+    walkwayInst.castShadow = true;
+    walkwayInst.receiveShadow = true;
+    plateSpecs.forEach((p, idx) => {
+      this.scratchPos.set(p.x, p.y, p.z);
+      this.scratchEuler.set(0, p.yaw, 0);
+      this.scratchQuat.setFromEuler(this.scratchEuler);
+      this.scratchScale.set(p.sx, 1.0, p.sz);
+      this.scratchMat4.compose(this.scratchPos, this.scratchQuat, this.scratchScale);
+      walkwayInst.setMatrixAt(idx, this.scratchMat4);
+    });
+    walkwayInst.instanceMatrix.needsUpdate = true;
+    this.scene.add(walkwayInst);
+
+    // Structural titanium support piers & crossbeam brackets elevating the right-hand dome catwalk above dunes
+    if (pierSpecs.length > 0) {
+      const pierParts: THREE.BufferGeometry[] = [];
+      for (const pier of pierSpecs) {
+        const pierBottom = pier.groundY - 1.1;
+        const pierHeight = Math.max(1.4, pier.topY - pierBottom);
+        const centerY = pierBottom + pierHeight * 0.5;
+        for (const side of [-0.62, 0.62]) {
+          const leg = new THREE.CylinderGeometry(0.11, 0.16, pierHeight, 8);
+          leg.translate(side, centerY, 0);
+          leg.rotateY(pier.yaw);
+          leg.translate(pier.x, 0, pier.z);
+          pierParts.push(leg);
+
+          const foot = new THREE.CylinderGeometry(0.24, 0.34, 0.26, 8);
+          foot.translate(side, pier.groundY - 0.04, 0);
+          foot.rotateY(pier.yaw);
+          foot.translate(pier.x, 0, pier.z);
+          pierParts.push(foot);
+        }
+        const crossbeam = new THREE.BoxGeometry(1.66, 0.18, 0.24);
+        crossbeam.translate(0, pier.topY - 0.06, 0);
+        crossbeam.rotateY(pier.yaw);
+        crossbeam.translate(pier.x, 0, pier.z);
+        pierParts.push(crossbeam);
+
+        for (const side of [-0.76, 0.76]) {
+          const curb = new THREE.BoxGeometry(0.08, 0.22, 3.9);
+          curb.translate(side, pier.topY + 0.22, 0);
+          curb.rotateY(pier.yaw);
+          curb.translate(pier.x, 0, pier.z);
+          pierParts.push(curb);
+        }
+      }
+      const mergedPiers = mergePartsNormalized(pierParts, 0.45);
+      const piersMesh = new THREE.Mesh(mergedPiers, deckAlloyMat);
+      piersMesh.name = 'ElevatedCatwalkPiers';
+      piersMesh.castShadow = true;
+      piersMesh.receiveShadow = true;
+      this.scene.add(piersMesh);
+    }
+
+    // Terrain-hugging armored power-conduit runs connecting Spawn, Stargate, Outpost, Observatory & NE/NW/W/SW plains
+    const sampleTerrainPath = (anchors: Array<[number, number]>, stepSize = 4.0, yOffset = 0.14): THREE.Vector3[] => {
+      const pts: THREE.Vector3[] = [];
+      for (let i = 0; i < anchors.length - 1; i++) {
+        const [ax, az] = anchors[i];
+        const [bx, bz] = anchors[i + 1];
+        const dist = Math.hypot(bx - ax, bz - az);
+        const steps = Math.max(2, Math.ceil(dist / stepSize));
+        for (let s = 0; s < steps; s++) {
+          const t = s / steps;
+          const x = ax + (bx - ax) * t;
+          const z = az + (bz - az) * t;
+          pts.push(new THREE.Vector3(x, getCosmicBlackHoleHeight(x, z) + yOffset, z));
+        }
+      }
+      const [lx, lz] = anchors[anchors.length - 1];
+      pts.push(new THREE.Vector3(lx, getCosmicBlackHoleHeight(lx, lz) + yOffset, lz));
+      return pts;
+    };
+
+    const conduitRuns: THREE.Vector3[][] = [
+      sampleTerrainPath([[-13.2, 20.5], [-9.2, 11.5], [-5.8, -1.5], [-4.6, -10.0]], 3.5, 0.14),
+      sampleTerrainPath([[-8.5, 13.8], [3.5, 14.5], [14.5, 16.5], [19.8, 17.5]], 3.5, 0.14),
+      // NE cratered plains conduit network
+      sampleTerrainPath([[28.0, 10.0], [40.0, -14.0], [52.0, -38.0], [74.0, -54.0]], 4.0, 0.15),
+      sampleTerrainPath([[52.0, -38.0], [68.0, -20.0]], 4.0, 0.15),
+      // NW cratered plains conduit network
+      sampleTerrainPath([[-8.0, -22.0], [-28.0, -38.0], [-48.0, -52.0], [-74.0, -58.0]], 4.0, 0.15),
+      sampleTerrainPath([[-48.0, -52.0], [-82.0, -24.0]], 4.0, 0.15),
+      // W cratered plains conduit network
+      sampleTerrainPath([[-48.0, -22.0], [-66.0, -10.0], [-86.0, 4.0], [-104.0, 12.0]], 4.0, 0.15),
+      // SW cratered plains conduit network
+      sampleTerrainPath([[-19.0, 26.0], [-36.0, 42.0], [-52.0, 52.0], [-72.0, 60.0]], 4.0, 0.15),
+      sampleTerrainPath([[-86.0, 4.0], [-74.0, 34.0], [-72.0, 60.0]], 4.5, 0.15)
+    ];
+    const conduitGeos = conduitRuns.map((pts) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), Math.max(16, pts.length * 2), 0.14, 7, false));
+    const mergedConduits = mergePartsNormalized(conduitGeos, 0.5);
+    const conduitMesh = new THREE.Mesh(mergedConduits, conduitArmorMat);
+    conduitMesh.name = 'LunarPowerConduits';
+    conduitMesh.castShadow = true;
+    conduitMesh.receiveShadow = true;
+    this.scene.add(conduitMesh);
+  }
+
+  /**
    * Builds rich lunar & deep-space exploration landmarks across the Moon surface & sky:
-   * - Quantum Stargate Portal framing the Black Hole & Boiling Sun (-2, -16)
-   * - Lunar Research Outpost Dome + Solar Arrays + Rotating Radar Dish (24, 14)
-   * - 6-Wheel Lunar Exploration Rover (14, 10) & No-Wind Explorer Flag (-10, 11)
+   * - Quantum Stargate Portal framing the Black Hole & Boiling Sun (-4, -16)
+   * - Lunar Research Outpost Dome + Solar Arrays + Concave Dish (24, 14)
+   * - 6-Wheel Lunar Exploration Rover (14, 10) & Rippling Explorer Banner (-10, 11)
    * - 24 Iridescent Glowing Lunar Aether Crystal Clusters along crater rims
-   * - 65-Rock Floating Space Asteroid Belt overhead (single InstancedMesh)
-   * - Orbiting Space Station (with spinning centrifuge ring) & Hovering Survey Probe
-   * - Luminous Ice Comet with glowing ion & dust tail across the nebula vault
+   * - Floating Space Asteroid Belt overhead, Orbiting Space Station & Autonomous Survey Drone
    */
   private buildLunarCosmicLandmarks(): void {
+    const titaniumTexProps = this.titaniumPbrSet
+      ? {
+          map: this.titaniumPbrSet.map,
+          normalMap: this.titaniumPbrSet.normalMap,
+          normalScale: new THREE.Vector2(1.1, 1.1),
+          roughnessMap: this.titaniumPbrSet.roughnessMap,
+          aoMap: this.titaniumPbrSet.aoMap,
+          aoMapIntensity: 0.72
+        }
+      : {};
+
     const titaniumMat = new THREE.MeshStandardMaterial({
-      color: 0xdce3ef,
-      roughness: 0.34,
-      metalness: 0.72
+      color: 0xcbd5e1,
+      roughness: 0.40,
+      metalness: 0.72,
+      envMapIntensity: 0.52,
+      ...titaniumTexProps
     });
     const darkAlloyMat = new THREE.MeshStandardMaterial({
-      color: 0x3b4559,
-      roughness: 0.45,
-      metalness: 0.68
+      color: 0x343d4f,
+      roughness: 0.52,
+      metalness: 0.66,
+      envMapIntensity: 0.42,
+      ...titaniumTexProps
     });
     const goldFoilMat = new THREE.MeshStandardMaterial({
-      color: 0xf5b942,
-      roughness: 0.28,
-      metalness: 0.88
+      color: 0xeab308,
+      roughness: 0.34,
+      metalness: 0.86,
+      envMapIntensity: 0.65
     });
     const solarPanelMat = new THREE.MeshStandardMaterial({
-      color: 0x102c66,
-      emissive: new THREE.Color('#0a1e4a'),
-      emissiveIntensity: 0.35,
-      roughness: 0.22,
-      metalness: 0.76
+      color: 0x0f2554,
+      emissive: new THREE.Color('#071330'),
+      emissiveIntensity: 0.25,
+      roughness: 0.24,
+      metalness: 0.78
     });
     const cyanGlowMat = new THREE.MeshStandardMaterial({
       color: 0x67e8f9,
-      emissive: new THREE.Color('#38bdf8'),
-      emissiveIntensity: 2.0,
-      roughness: 0.2,
+      emissive: new THREE.Color('#22d3ee'),
+      emissiveIntensity: 1.75,
+      roughness: 0.22,
       metalness: 0.1
     });
     const warmHabitatGlowMat = new THREE.MeshStandardMaterial({
-      color: 0xffe8b6,
-      emissive: new THREE.Color('#ffb84d'),
-      emissiveIntensity: 1.55,
-      roughness: 0.25,
-      metalness: 0.05
+      color: 0xfcd38d,
+      emissive: new THREE.Color('#d97706'),
+      emissiveIntensity: 0.90,
+      roughness: 0.30,
+      metalness: 0.08
     });
     this.beaconLightMat = new THREE.MeshStandardMaterial({
       color: 0x38bdf8,
       emissive: new THREE.Color('#38bdf8'),
-      emissiveIntensity: 2.2,
-      roughness: 0.15
+      emissiveIntensity: 1.85,
+      roughness: 0.18
     });
 
     // ------------------------------------------------------------------
-    // 1. HERO QUANTUM STARGATE PORTAL (-4, -16) aligned with Black Hole
+    // 1. HERO QUANTUM STARGATE PORTAL (-4, -16) — Octagonal Plinth, Armor Plates, Engraved Chevrons & Dark Abyssal Vortex
     // ------------------------------------------------------------------
     const gateGroup = new THREE.Group();
     gateGroup.name = 'QuantumStargatePortal';
@@ -2342,146 +3113,176 @@ export class CosmicBlackHoleScene implements ISpace {
     const gateZ = -16;
     const gateGroundY = getCosmicBlackHoleHeight(gateX, gateZ);
     gateGroup.position.set(gateX, gateGroundY, gateZ);
-    gateGroup.rotation.y = 0.14;
+    gateGroup.rotation.y = 0.22;
 
-    const gateRadius = 9.5;
-    const gateCenterY = gateRadius + 1.4;
+    const gateRadius = 8.0;
+    const gateCenterY = gateRadius + 1.45;
 
-    // Multi-tier stepped obsidian-titanium base plinth (wide XZ footprint > 10m)
-    const plinthLower = new THREE.Mesh(new THREE.BoxGeometry(18.0, 1.1, 10.6), darkAlloyMat);
-    plinthLower.position.set(0, 0.2, 0);
-    plinthLower.castShadow = true;
-    plinthLower.receiveShadow = true;
-    gateGroup.add(plinthLower);
+    const gateDarkParts: THREE.BufferGeometry[] = [];
+    const gateTitaniumParts: THREE.BufferGeometry[] = [];
+    const gateGoldParts: THREE.BufferGeometry[] = [];
+    const gateCyanParts: THREE.BufferGeometry[] = [];
+    const gateWarmParts: THREE.BufferGeometry[] = [];
 
-    const plinthUpper = new THREE.Mesh(new THREE.BoxGeometry(13.6, 0.85, 6.2), titaniumMat);
-    plinthUpper.position.set(0, 0.95, 0);
-    plinthUpper.castShadow = true;
-    plinthUpper.receiveShadow = true;
-    gateGroup.add(plinthUpper);
+    // Multi-tiered octagonal basalt-and-titanium plinth (no exposed square box corners in top-down!)
+    const plinthLower = new THREE.CylinderGeometry(8.8, 10.4, 1.9, 8);
+    plinthLower.rotateY(Math.PI / 8);
+    plinthLower.translate(0, -0.42, 0);
+    gateDarkParts.push(plinthLower);
 
-    // 4 angled structural buttress pylons with glowing energy conduits
-    const buttressCoords: Array<[number, number, number]> = [
-      [-6.8, -3.2, 0.35],
-      [6.8, -3.2, -0.35],
-      [-6.8, 3.2, 0.35],
-      [6.8, 3.2, -0.35]
-    ];
-    for (const [bx, bz, tilt] of buttressCoords) {
-      const pylon = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.92, 6.2, 12), darkAlloyMat);
-      pylon.position.set(bx, 3.3, bz);
-      pylon.rotation.z = tilt;
-      pylon.rotation.x = bz > 0 ? -0.22 : 0.22;
-      pylon.castShadow = true;
-      gateGroup.add(pylon);
+    const plinthMid = new THREE.CylinderGeometry(6.8, 7.6, 0.72, 8);
+    plinthMid.rotateY(Math.PI / 8);
+    plinthMid.translate(0, 0.62, 0);
+    gateTitaniumParts.push(plinthMid);
 
-      const conduit = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 5.4, 10), cyanGlowMat);
-      conduit.position.set(bx * 0.94, 3.2, bz * 0.88);
-      conduit.rotation.copy(pylon.rotation);
-      gateGroup.add(conduit);
+    const plinthDeckTrim = new THREE.TorusGeometry(6.9, 0.16, 8, 8);
+    plinthDeckTrim.rotateX(Math.PI / 2);
+    plinthDeckTrim.rotateY(Math.PI / 8);
+    plinthDeckTrim.translate(0, 0.96, 0);
+    gateDarkParts.push(plinthDeckTrim);
+
+    // 8 radial anchor buttress pads around plinth perimeter
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
+      const pad = new THREE.BoxGeometry(1.55, 0.55, 1.85);
+      pad.rotateY(-a);
+      pad.translate(Math.cos(a) * 8.1, 0.25, Math.sin(a) * 8.1);
+      gateDarkParts.push(pad);
+
+      const bolt = new THREE.CylinderGeometry(0.14, 0.18, 0.24, 6);
+      bolt.translate(Math.cos(a) * 8.2, 0.58, Math.sin(a) * 8.2);
+      gateTitaniumParts.push(bolt);
     }
 
-    // Outer metallic ring, recessed dark collar, & fine inner filigree ring
-    const outerRing = new THREE.Mesh(new THREE.TorusGeometry(gateRadius, 0.56, 20, 128), titaniumMat);
-    outerRing.position.set(0, gateCenterY, 0);
-    outerRing.castShadow = true;
-    gateGroup.add(outerRing);
+    // 4 heavy braced A-frame lattice buttresses supporting the Stargate ring + recessed conduits
+    const buttressCoords: Array<[number, number, number]> = [
+      [-6.0, -2.6, 0.34],
+      [6.0, -2.6, -0.34],
+      [-6.0, 2.6, 0.34],
+      [6.0, 2.6, -0.34]
+    ];
+    for (const [bx, bz, tilt] of buttressCoords) {
+      const pylon = new THREE.CylinderGeometry(0.42, 0.86, 5.6, 8);
+      pylon.rotateZ(tilt);
+      pylon.rotateX(bz > 0 ? -0.22 : 0.22);
+      pylon.translate(bx, 3.0, bz);
+      gateDarkParts.push(pylon);
 
-    const innerRing = new THREE.Mesh(new THREE.TorusGeometry(gateRadius - 0.52, 0.20, 16, 128), darkAlloyMat);
-    innerRing.position.set(0, gateCenterY, 0);
-    gateGroup.add(innerRing);
+      const collar = new THREE.CylinderGeometry(0.62, 0.68, 0.34, 8);
+      collar.rotateZ(tilt);
+      collar.rotateX(bz > 0 ? -0.22 : 0.22);
+      collar.translate(bx * 0.96, 2.2, bz * 0.92);
+      gateTitaniumParts.push(collar);
 
-    const filigreeRing = new THREE.Mesh(new THREE.TorusGeometry(gateRadius - 0.88, 0.11, 14, 128), goldFoilMat);
-    filigreeRing.position.set(0, gateCenterY, 0);
-    gateGroup.add(filigreeRing);
+      const conduit = new THREE.CylinderGeometry(0.09, 0.09, 4.9, 8);
+      conduit.rotateZ(tilt);
+      conduit.rotateX(bz > 0 ? -0.22 : 0.22);
+      conduit.translate(bx * 0.94, 3.0, bz * 0.88);
+      gateCyanParts.push(conduit);
+    }
 
-    // 12 detailed chevron assemblies (housing + glowing rune core + twin side fins)
-    const chevronHousingGeo = new THREE.BoxGeometry(0.86, 1.35, 0.92);
-    const chevronCoreGeo = new THREE.BoxGeometry(0.36, 0.88, 1.04);
-    const chevronFinGeo = new THREE.BoxGeometry(0.14, 1.05, 0.56);
+    // Stepped grated approach ramp + handrail stanchions facing Spawn (-Z/+Z)
+    const rampBase = new THREE.BoxGeometry(6.4, 0.55, 4.4);
+    rampBase.rotateX(0.12);
+    rampBase.translate(0, 0.28, 7.6);
+    gateDarkParts.push(rampBase);
+
+    for (let step = 0; step < 3; step++) {
+      const tread = new THREE.BoxGeometry(5.6, 0.14, 0.92);
+      tread.translate(0, 0.22 + step * 0.24, 9.2 - step * 1.1);
+      gateTitaniumParts.push(tread);
+    }
+
+    // Primary chamfered Stargate rings + recessed glyph collar + 36 hull armor plates
+    const outerRing = new THREE.TorusGeometry(gateRadius, 0.52, 16, 96);
+    outerRing.translate(0, gateCenterY, 0);
+    gateTitaniumParts.push(outerRing);
+
+    const innerRing = new THREE.TorusGeometry(gateRadius - 0.48, 0.22, 14, 96);
+    innerRing.translate(0, gateCenterY, 0);
+    gateDarkParts.push(innerRing);
+
+    const filigreeRing = new THREE.TorusGeometry(gateRadius - 0.82, 0.10, 12, 96);
+    filigreeRing.translate(0, gateCenterY, 0);
+    gateGoldParts.push(filigreeRing);
+
+    // 36 segmented metallic hull armor ribs & engraved geometric glyph bars around the ring
+    for (let s = 0; s < 36; s++) {
+      const a = (s / 36) * Math.PI * 2;
+      const rx = Math.cos(a) * (gateRadius + 0.04);
+      const ry = gateCenterY + Math.sin(a) * (gateRadius + 0.04);
+      const armorPlate = new THREE.BoxGeometry(0.46, 0.94, 1.18);
+      armorPlate.rotateZ(a);
+      armorPlate.translate(rx, ry, 0);
+      gateDarkParts.push(armorPlate);
+
+      const glyphBar = new THREE.BoxGeometry(0.10, 0.42, 1.24);
+      glyphBar.rotateZ(a);
+      glyphBar.translate(Math.cos(a) * (gateRadius - 0.44), gateCenterY + Math.sin(a) * (gateRadius - 0.44), 0);
+      if (s % 3 === 0) gateCyanParts.push(glyphBar);
+      else gateGoldParts.push(glyphBar);
+    }
+
+    // 12 detailed chevron assemblies (housing + recessed glowing rune core + twin side fins)
     for (let i = 0; i < 12; i++) {
       const a = (i / 12) * Math.PI * 2 + Math.PI * 0.5;
       const cx = Math.cos(a) * (gateRadius + 0.34);
       const cy = gateCenterY + Math.sin(a) * (gateRadius + 0.34);
+      const rotZ = a - Math.PI * 0.5;
 
-      const chevGroup = new THREE.Group();
-      chevGroup.position.set(cx, cy, 0);
-      chevGroup.rotation.z = a - Math.PI * 0.5;
+      const housing = new THREE.BoxGeometry(0.84, 1.26, 0.96);
+      housing.rotateZ(rotZ);
+      housing.translate(cx, cy, 0);
+      gateDarkParts.push(housing);
 
-      const housing = new THREE.Mesh(chevronHousingGeo, darkAlloyMat);
-      chevGroup.add(housing);
-
-      const core = new THREE.Mesh(chevronCoreGeo, i % 2 === 0 ? cyanGlowMat : warmHabitatGlowMat);
-      chevGroup.add(core);
+      const core = new THREE.BoxGeometry(0.30, 0.78, 1.06);
+      core.rotateZ(rotZ);
+      core.translate(cx, cy, 0);
+      if (i % 2 === 0) gateCyanParts.push(core);
+      else gateWarmParts.push(core);
 
       for (const fSide of [-1, 1]) {
-        const fin = new THREE.Mesh(chevronFinGeo, titaniumMat);
-        fin.position.set(fSide * 0.52, 0, 0);
-        chevGroup.add(fin);
+        const fin = new THREE.BoxGeometry(0.14, 0.98, 0.58);
+        fin.translate(fSide * 0.50, 0, 0);
+        fin.rotateZ(rotZ);
+        fin.translate(cx, cy, 0);
+        gateTitaniumParts.push(fin);
       }
-      gateGroup.add(chevGroup);
     }
 
-    // 8 levitating orbital stone fragments circling the Stargate crown
-    const gateShardGeo = createCosmicScatterGeo(4.4);
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2 + 0.25;
-      const rOrbit = gateRadius + 1.9 + (i % 2) * 0.8;
-      const shard = new THREE.Mesh(gateShardGeo, darkAlloyMat);
-      shard.position.set(
-        Math.cos(a) * rOrbit,
-        gateCenterY + Math.sin(a) * rOrbit,
-        ((i % 3) - 1) * 1.4
-      );
-      shard.scale.set(0.75 + (i % 3) * 0.22, 1.1 + (i % 2) * 0.35, 0.65);
-      shard.rotation.set(i * 0.7, i * 1.1, i * 0.4);
-      gateGroup.add(shard);
+    // Fine micro-motif flange bolts around ring face (ensuring rich close-up ultra-fine detail < 0.26m)
+    for (let b = 0; b < 24; b++) {
+      const a = (b / 24) * Math.PI * 2;
+      for (const zSide of [-0.52, 0.52]) {
+        const bolt = new THREE.CylinderGeometry(0.08, 0.08, 0.12, 6);
+        bolt.rotateX(Math.PI / 2);
+        bolt.translate(Math.cos(a) * gateRadius, gateCenterY + Math.sin(a) * gateRadius, zSide);
+        gateTitaniumParts.push(bolt);
+      }
     }
 
-    // Swirling translucent Quantum Portal energy membrane
-    this.portalVortexMaterial = new THREE.ShaderMaterial({
-      uniforms: {
-        uTime: { value: 0 },
-        uBassEnergy: { value: 0 }
-      },
-      vertexShader: /* glsl */ `
-        varying vec2 vUv;
-        void main() {
-          vUv = uv;
-          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-        }
-      `,
-      fragmentShader: /* glsl */ `
-        uniform float uTime;
-        uniform float uBassEnergy;
-        varying vec2 vUv;
-        void main() {
-          vec2 p = vUv * 2.0 - 1.0;
-          float r = length(p);
-          if (r > 1.0) discard;
-          float ang = atan(p.y, p.x);
-          float swirl = sin(r * 16.0 - uTime * 2.6 + ang * 3.0) * 0.5 + 0.5;
-          float ripples = sin(r * 28.0 - uTime * 4.0 - ang * 2.0) * 0.5 + 0.5;
-          float rim = smoothstep(0.62, 0.98, r);
-          float centerGlow = exp(-r * r * 3.2);
-          vec3 col = mix(vec3(0.08, 0.42, 0.95), vec3(0.56, 0.30, 0.98), swirl * 0.65);
-          col = mix(col, vec3(0.45, 0.95, 1.0), rim * 0.72 + ripples * 0.28);
-          col += vec3(0.85, 0.96, 1.0) * centerGlow * (0.45 + uBassEnergy * 0.35);
-          float alpha = (0.20 + 0.28 * swirl + 0.42 * rim) * (1.0 - smoothstep(0.92, 1.0, r));
-          gl_FragColor = vec4(col * (1.1 + uBassEnergy * 0.3), alpha);
-        }
-      `,
-      transparent: true,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-      blending: THREE.AdditiveBlending
-    });
-    const vortexMesh = new THREE.Mesh(new THREE.CircleGeometry(gateRadius - 0.55, 64), this.portalVortexMaterial);
+    const addMergedGateMesh = (parts: THREE.BufferGeometry[], mat: THREE.Material, castShadow: boolean, uvScale?: number) => {
+      if (parts.length === 0) return;
+      const geo = mergePartsNormalized(parts, uvScale);
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.castShadow = castShadow;
+      mesh.receiveShadow = true;
+      gateGroup.add(mesh);
+    };
+    addMergedGateMesh(gateDarkParts, darkAlloyMat, true, 0.32);
+    addMergedGateMesh(gateTitaniumParts, titaniumMat, true, 0.35);
+    addMergedGateMesh(gateGoldParts, goldFoilMat, false);
+    addMergedGateMesh(gateCyanParts, cyanGlowMat, false);
+    addMergedGateMesh(gateWarmParts, warmHabitatGlowMat, false);
+
+    // Translucent gravitational-warped dark abyssal vortex inside the Stargate (zero milky white fog!)
+    this.portalVortexMaterial = createPortalAbyssalVortexMaterial();
+    const vortexMesh = new THREE.Mesh(new THREE.CircleGeometry(gateRadius - 0.52, 64), this.portalVortexMaterial);
     vortexMesh.position.set(0, gateCenterY, 0);
     vortexMesh.renderOrder = 3;
     gateGroup.add(vortexMesh);
 
-    // Floor-anchored glowing Quantum Stargate ground halo for crisp top-down composition
+    // Subtle ground contact halo under the Stargate plinth
     this.portalGroundHaloMaterial = new THREE.ShaderMaterial({
       uniforms: {
         uTime: { value: 0 },
@@ -2502,20 +3303,20 @@ export class CosmicBlackHoleScene implements ISpace {
           vec2 p = vUv * 2.0 - 1.0;
           float r = length(p);
           if (r > 1.0) discard;
-          float dRing = fract(r * 3.0 - uTime * 0.45) - 0.5;
-          float ringWave = exp(-(dRing * dRing) * 42.0);
-          float outerFade = (1.0 - smoothstep(0.55, 1.0, r)) * smoothstep(0.12, 0.32, r);
-          vec3 col = mix(vec3(0.22, 0.78, 1.15), vec3(0.68, 0.36, 1.18), r);
-          float alpha = outerFade * (0.18 + 0.58 * ringWave) * (0.85 + uBassEnergy * 0.25);
+          float dRing = fract(r * 2.5 - uTime * 0.35) - 0.5;
+          float ringWave = exp(-(dRing * dRing) * 38.0);
+          float outerFade = (1.0 - smoothstep(0.55, 1.0, r)) * smoothstep(0.18, 0.38, r);
+          vec3 col = mix(vec3(0.14, 0.58, 0.95), vec3(0.46, 0.28, 0.88), r);
+          float alpha = outerFade * (0.03 + 0.11 * ringWave) * (0.85 + uBassEnergy * 0.22);
           if (alpha < 0.005) discard;
-          gl_FragColor = vec4(col * 1.15, alpha);
+          gl_FragColor = vec4(col, alpha);
         }
       `,
       transparent: true,
       depthWrite: false,
       blending: THREE.AdditiveBlending
     });
-    const groundHaloGeo = new THREE.RingGeometry(1.2, 13.2, 40, 6);
+    const groundHaloGeo = new THREE.RingGeometry(4.5, 12.2, 40, 4);
     groundHaloGeo.rotateX(-Math.PI / 2);
     const ghPos = groundHaloGeo.attributes.position;
     const ghUv = groundHaloGeo.attributes.uv;
@@ -2523,12 +3324,12 @@ export class CosmicBlackHoleScene implements ISpace {
     const sinGate = Math.sin(gateGroup.rotation.y);
     for (let i = 0; i < ghPos.count; i++) {
       const lx = ghPos.getX(i);
-      const lz = ghPos.getZ(i) + 0.6;
+      const lz = ghPos.getZ(i) + 0.5;
       const wx = gateX + lx * cosGate + lz * sinGate;
       const wz = gateZ - lx * sinGate + lz * cosGate;
       const localY = getCosmicBlackHoleHeight(wx, wz) - gateGroundY + 0.14;
       ghPos.setXYZ(i, lx, localY, lz);
-      ghUv.setXY(i, lx / 26.4 + 0.5, (lz - 0.6) / 26.4 + 0.5);
+      ghUv.setXY(i, lx / 24.4 + 0.5, (lz - 0.5) / 24.4 + 0.5);
     }
     groundHaloGeo.computeVertexNormals();
     const groundHaloMesh = new THREE.Mesh(groundHaloGeo, this.portalGroundHaloMaterial);
@@ -2536,28 +3337,21 @@ export class CosmicBlackHoleScene implements ISpace {
     groundHaloMesh.renderOrder = 2;
     gateGroup.add(groundHaloMesh);
 
-    // Counter-rotating outer holographic energy halo ring & stepped approach ramp
     this.portalOuterRing = new THREE.Mesh(
-      new THREE.TorusGeometry(gateRadius + 1.05, 0.09, 8, 64),
+      new THREE.TorusGeometry(gateRadius + 0.96, 0.06, 8, 64),
       cyanGlowMat
     );
     this.portalOuterRing.position.set(0, gateCenterY, 0);
     gateGroup.add(this.portalOuterRing);
 
-    const approachRamp = new THREE.Mesh(new THREE.BoxGeometry(8.2, 0.45, 5.4), darkAlloyMat);
-    approachRamp.position.set(0, 0.08, 4.8);
-    approachRamp.rotation.x = 0.09;
-    approachRamp.receiveShadow = true;
-    gateGroup.add(approachRamp);
-
-    const portalLight = new THREE.PointLight('#38bdf8', 3.4, 38, 1.45);
+    const portalLight = new THREE.PointLight('#38bdf8', 2.8, 34, 1.5);
     portalLight.position.set(0, gateCenterY * 0.55, 2.2);
     gateGroup.add(portalLight);
 
     this.scene.add(gateGroup);
 
     // ------------------------------------------------------------------
-    // 2. LUNAR RESEARCH OUTPOST DOME + SOLAR ARRAYS + RADAR DISH (24, 14)
+    // 2. LUNAR RESEARCH OUTPOST (24, 14) — Chamfered Titanium Habitat, Reflective Geodesic Glass, Concave Parabolic Dish & Solar Wings
     // ------------------------------------------------------------------
     const outpostGroup = new THREE.Group();
     outpostGroup.name = 'LunarResearchOutpost';
@@ -2567,143 +3361,289 @@ export class CosmicBlackHoleScene implements ISpace {
     outpostGroup.position.set(outX, outY, outZ);
     outpostGroup.rotation.y = -0.55;
 
-    const deck = new THREE.Mesh(new THREE.CylinderGeometry(7.0, 7.8, 0.85, 32), darkAlloyMat);
-    deck.position.set(0, 0.15, 0);
-    deck.receiveShadow = true;
-    outpostGroup.add(deck);
+    const outDarkParts: THREE.BufferGeometry[] = [];
+    const outTitaniumParts: THREE.BufferGeometry[] = [];
+    const outGoldParts: THREE.BufferGeometry[] = [];
+    const outSolarParts: THREE.BufferGeometry[] = [];
+    const outCyanParts: THREE.BufferGeometry[] = [];
+    const outWarmParts: THREE.BufferGeometry[] = [];
 
-    const boltGeo = new THREE.CylinderGeometry(0.14, 0.18, 0.42, 8);
+    // Stepped chamfered octagonal foundation deck + 12 perimeter anchor piers
+    const deckBase = new THREE.CylinderGeometry(7.2, 8.2, 1.45, 8);
+    deckBase.translate(0, -0.15, 0);
+    outDarkParts.push(deckBase);
+
+    const deckPlat = new THREE.CylinderGeometry(6.6, 7.0, 0.24, 16);
+    deckPlat.translate(0, 0.62, 0);
+    outTitaniumParts.push(deckPlat);
+
     for (let b = 0; b < 12; b++) {
       const ba = (b / 12) * Math.PI * 2;
-      const bolt = new THREE.Mesh(boltGeo, titaniumMat);
-      bolt.position.set(Math.cos(ba) * 7.1, 0.48, Math.sin(ba) * 7.1);
-      outpostGroup.add(bolt);
+      const bolt = new THREE.CylinderGeometry(0.14, 0.20, 0.48, 8);
+      bolt.translate(Math.cos(ba) * 7.1, 0.48, Math.sin(ba) * 7.1);
+      outTitaniumParts.push(bolt);
+
+      // Perimeter safety handrail stanchions around outpost terrace
+      const post = new THREE.CylinderGeometry(0.035, 0.045, 0.85, 6);
+      post.translate(Math.cos(ba) * 6.45, 1.14, Math.sin(ba) * 6.45);
+      outTitaniumParts.push(post);
     }
 
-    const habitatCore = new THREE.Mesh(
-      new THREE.SphereGeometry(4.2, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.5),
+    // Crisp external radiator louver fins & rooftop telemetry antenna mast on main dome crown
+    for (let lf = 0; lf < 4; lf++) {
+      const la = (lf / 4) * Math.PI * 2 + 0.4;
+      const louver = new THREE.BoxGeometry(0.92, 0.48, 0.16);
+      louver.rotateY(-la);
+      louver.translate(Math.cos(la) * 4.48, 1.28, Math.sin(la) * 4.48);
+      outDarkParts.push(louver);
+    }
+    const crownHub = new THREE.CylinderGeometry(0.62, 0.92, 0.36, 12);
+    crownHub.translate(0, 4.98, 0);
+    outTitaniumParts.push(crownHub);
+    const crownMast = new THREE.CylinderGeometry(0.035, 0.06, 2.1, 8);
+    crownMast.translate(0, 6.05, 0);
+    outDarkParts.push(crownMast);
+    const crownBeacon = new THREE.CylinderGeometry(0.07, 0.08, 0.14, 8);
+    crownBeacon.translate(0, 7.15, 0);
+    outCyanParts.push(crownBeacon);
+
+    // Geodesic structural dome frame + external radiator fins
+    for (let r = 0; r < 6; r++) {
+      const arch = new THREE.TorusGeometry(4.24, 0.10, 8, 48, Math.PI);
+      arch.rotateY((r / 6) * Math.PI);
+      arch.translate(0, 0.72, 0);
+      outTitaniumParts.push(arch);
+    }
+    const equatorRing = new THREE.TorusGeometry(4.26, 0.16, 10, 48);
+    equatorRing.rotateX(Math.PI / 2);
+    equatorRing.translate(0, 0.76, 0);
+    outDarkParts.push(equatorRing);
+
+    const midDomeRing = new THREE.TorusGeometry(3.04, 0.08, 8, 40);
+    midDomeRing.rotateX(Math.PI / 2);
+    midDomeRing.translate(0, 3.68, 0);
+    outTitaniumParts.push(midDomeRing);
+
+    // Realistic reflective dark-tinted glass dome revealing detailed interior lab silhouettes
+    const habitatGlass = new THREE.Mesh(
+      new THREE.SphereGeometry(4.18, 28, 18, 0, Math.PI * 2, 0, Math.PI * 0.5),
       new THREE.MeshStandardMaterial({
-        color: 0xdbeafe,
-        emissive: new THREE.Color('#2d4a7c'),
-        emissiveIntensity: 0.45,
-        roughness: 0.18,
-        metalness: 0.22,
+        color: 0x0f1b2e,
+        emissive: new THREE.Color('#091324'),
+        emissiveIntensity: 0.28,
+        roughness: 0.09,
+        metalness: 0.42,
+        envMapIntensity: 1.1,
         transparent: true,
-        opacity: 0.62
+        opacity: 0.38
       })
     );
-    habitatCore.position.set(0, 0.55, 0);
-    outpostGroup.add(habitatCore);
+    habitatGlass.position.set(0, 0.72, 0);
+    outpostGroup.add(habitatGlass);
 
-    const innerLab = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 2.35, 1.85, 12), warmHabitatGlowMat);
-    innerLab.position.set(0, 1.45, 0);
-    outpostGroup.add(innerLab);
+    // Interior lab furniture silhouettes visible inside the glass dome (consoles, holo-table, columns)
+    const centralPillar = new THREE.CylinderGeometry(0.55, 0.72, 2.8, 8);
+    centralPillar.translate(0, 2.1, 0);
+    outDarkParts.push(centralPillar);
 
-    for (let r = 0; r < 6; r++) {
-      const arch = new THREE.Mesh(new THREE.TorusGeometry(4.26, 0.09, 10, 48, Math.PI), titaniumMat);
-      arch.position.set(0, 0.55, 0);
-      arch.rotation.y = (r / 6) * Math.PI;
-      outpostGroup.add(arch);
+    const holoTable = new THREE.CylinderGeometry(1.45, 1.15, 0.65, 10);
+    holoTable.translate(0, 1.05, 0);
+    outTitaniumParts.push(holoTable);
+
+    const holoRing = new THREE.TorusGeometry(1.15, 0.06, 8, 24);
+    holoRing.rotateX(Math.PI / 2);
+    holoRing.translate(0, 1.55, 0);
+    outCyanParts.push(holoRing);
+
+    for (let d = 0; d < 5; d++) {
+      const da = (d / 5) * Math.PI * 2 + 0.3;
+      const desk = new THREE.BoxGeometry(0.95, 0.85, 0.52);
+      desk.rotateY(-da);
+      desk.translate(Math.cos(da) * 2.55, 1.15, Math.sin(da) * 2.55);
+      outDarkParts.push(desk);
+
+      const screen = new THREE.BoxGeometry(0.68, 0.34, 0.06);
+      screen.rotateY(-da);
+      screen.translate(Math.cos(da) * 2.42, 1.65, Math.sin(da) * 2.42);
+      outWarmParts.push(screen);
     }
-    const equatorRing = new THREE.Mesh(new THREE.TorusGeometry(4.26, 0.14, 12, 64), titaniumMat);
-    equatorRing.position.set(0, 0.6, 0);
-    equatorRing.rotation.x = Math.PI / 2;
-    outpostGroup.add(equatorRing);
 
-    const airlock = new THREE.Mesh(new THREE.BoxGeometry(2.1, 2.2, 3.2), titaniumMat);
-    airlock.position.set(0, 1.55, 4.4);
-    airlock.castShadow = true;
-    outpostGroup.add(airlock);
+    // Forward pressurized airlock bay + mullioned visor + thermal blanket panels + telemetry kiosk + cargo crates
+    const airlock = new THREE.BoxGeometry(2.2, 2.25, 3.2);
+    airlock.translate(0, 1.75, 4.4);
+    outTitaniumParts.push(airlock);
 
-    const airlockVisor = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.72, 0.12), warmHabitatGlowMat);
-    airlockVisor.position.set(0, 1.85, 6.02);
-    outpostGroup.add(airlockVisor);
+    const airlockCollar = new THREE.BoxGeometry(2.45, 0.35, 2.8);
+    airlockCollar.translate(0, 2.95, 4.3);
+    outDarkParts.push(airlockCollar);
 
-    const airlockConsole = new THREE.Mesh(new THREE.BoxGeometry(0.45, 1.05, 0.35), darkAlloyMat);
-    airlockConsole.position.set(1.25, 0.95, 5.7);
-    outpostGroup.add(airlockConsole);
+    const airlockVisorFrame = new THREE.BoxGeometry(1.26, 0.80, 0.14);
+    airlockVisorFrame.translate(0, 2.02, 5.98);
+    outDarkParts.push(airlockVisorFrame);
 
-    const consoleScreen = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.24, 0.06), cyanGlowMat);
-    consoleScreen.position.set(1.25, 1.28, 5.89);
-    outpostGroup.add(consoleScreen);
+    const airlockVisor = new THREE.BoxGeometry(1.06, 0.60, 0.10);
+    airlockVisor.translate(0, 2.02, 6.03);
+    outWarmParts.push(airlockVisor);
 
-    const crateCoords: Array<[number, number, number]> = [
+    const airlockMullion = new THREE.BoxGeometry(0.07, 0.66, 0.18);
+    airlockMullion.translate(0, 2.02, 6.04);
+    outDarkParts.push(airlockMullion);
+
+    const consoleStand = new THREE.BoxGeometry(0.45, 1.05, 0.35);
+    consoleStand.translate(1.35, 1.15, 5.7);
+    outDarkParts.push(consoleStand);
+
+    const consoleScr = new THREE.BoxGeometry(0.32, 0.24, 0.06);
+    consoleScr.translate(1.35, 1.48, 5.89);
+    outCyanParts.push(consoleScr);
+
+    for (const [cx, cz, ry] of [
       [-3.2, 4.2, 0.25],
       [-4.1, 3.6, -0.4],
       [3.6, 3.8, 0.6]
-    ];
-    for (const [cx, cz, ry] of crateCoords) {
-      const crate = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.72, 0.78), goldFoilMat);
-      crate.position.set(cx, 0.92, cz);
-      crate.rotation.y = ry;
-      crate.castShadow = true;
-      outpostGroup.add(crate);
+    ] as Array<[number, number, number]>) {
+      const crate = new THREE.BoxGeometry(0.95, 0.72, 0.78);
+      crate.rotateY(ry);
+      crate.translate(cx, 1.08, cz);
+      outGoldParts.push(crate);
     }
 
+    // Articulated Twin Solar Wing Arrays + Floodlights
     for (const side of [-1, 1]) {
-      const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.2, 2.6, 10), darkAlloyMat);
-      mast.position.set(side * 6.4, 1.3, -1.6);
-      outpostGroup.add(mast);
+      const mast = new THREE.CylinderGeometry(0.14, 0.22, 2.8, 8);
+      mast.translate(side * 6.6, 1.45, -1.6);
+      outDarkParts.push(mast);
 
-      const panel = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.08, 2.2), solarPanelMat);
-      panel.position.set(side * 6.4, 2.65, -1.6);
-      panel.rotation.x = 0.42;
-      panel.castShadow = true;
-      outpostGroup.add(panel);
+      const panel = new THREE.BoxGeometry(3.9, 0.08, 2.25);
+      panel.rotateX(0.42);
+      panel.translate(side * 6.6, 2.85, -1.6);
+      outSolarParts.push(panel);
 
-      const frame = new THREE.Mesh(new THREE.BoxGeometry(3.96, 0.06, 2.34), titaniumMat);
-      frame.position.copy(panel.position);
-      frame.position.y -= 0.04;
-      frame.rotation.copy(panel.rotation);
-      outpostGroup.add(frame);
+      const frame = new THREE.BoxGeometry(4.06, 0.06, 2.38);
+      frame.rotateX(0.42);
+      frame.translate(side * 6.6, 2.80, -1.6);
+      outTitaniumParts.push(frame);
 
       const cableCurve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(side * 3.8, 0.65, -0.6),
-        new THREE.Vector3(side * 5.0, 0.62, -1.1),
-        new THREE.Vector3(side * 6.4, 0.72, -1.6)
+        new THREE.Vector3(side * 3.8, 0.78, -0.6),
+        new THREE.Vector3(side * 5.2, 0.72, -1.1),
+        new THREE.Vector3(side * 6.6, 0.82, -1.6)
       ]);
-      const cableMesh = new THREE.Mesh(new THREE.TubeGeometry(cableCurve, 24, 0.09, 10, false), darkAlloyMat);
-      outpostGroup.add(cableMesh);
+      outDarkParts.push(new THREE.TubeGeometry(cableCurve, 20, 0.09, 8, false));
 
-      const floodPole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 3.2, 8), titaniumMat);
-      floodPole.position.set(side * 4.8, 2.1, 3.6);
-      outpostGroup.add(floodPole);
+      const floodPole = new THREE.CylinderGeometry(0.06, 0.08, 3.2, 8);
+      floodPole.translate(side * 4.8, 2.25, 3.6);
+      outTitaniumParts.push(floodPole);
 
-      const floodHead = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.22, 0.24), warmHabitatGlowMat);
-      floodHead.position.set(side * 4.8, 3.7, 3.72);
-      outpostGroup.add(floodHead);
+      const floodHead = new THREE.BoxGeometry(0.42, 0.22, 0.24);
+      floodHead.translate(side * 4.8, 3.85, 3.72);
+      outWarmParts.push(floodHead);
     }
 
-    const towerBase = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.52, 6.4, 12), titaniumMat);
-    towerBase.position.set(-4.2, 3.4, -3.6);
-    outpostGroup.add(towerBase);
+    // Secondary Pressurized Lunar Lab / Thermal Bay (replaces cartoon toy mint gumdrop!)
+    const corridorTube = new THREE.CylinderGeometry(0.92, 0.92, 5.0, 10);
+    corridorTube.rotateZ(Math.PI / 2);
+    corridorTube.translate(-5.5, 1.62, 1.8);
+    outTitaniumParts.push(corridorTube);
+
+    const secDeck = new THREE.CylinderGeometry(3.4, 4.3, 1.8, 8);
+    secDeck.translate(-8.6, -0.22, 1.8);
+    outDarkParts.push(secDeck);
+
+    const secHull = new THREE.CylinderGeometry(2.65, 2.95, 2.25, 8);
+    secHull.translate(-8.6, 1.65, 1.8);
+    outTitaniumParts.push(secHull);
+
+    const secRoof = new THREE.CylinderGeometry(1.65, 2.65, 0.85, 8);
+    secRoof.translate(-8.6, 3.20, 1.8);
+    outDarkParts.push(secRoof);
+
+    // Gold Kapton MLI blanket bands & recessed warm observation slit windows on secondary bay
+    const secFoil = new THREE.CylinderGeometry(2.78, 2.86, 0.46, 8);
+    secFoil.translate(-8.6, 1.05, 1.8);
+    outGoldParts.push(secFoil);
+
+    for (let wi = 0; wi < 4; wi++) {
+      const wa = (wi / 4) * Math.PI * 2 + Math.PI * 0.25;
+      const outerFrame = new THREE.BoxGeometry(1.28, 0.68, 0.14);
+      outerFrame.rotateY(-wa);
+      outerFrame.translate(-8.6 + Math.cos(wa) * 2.71, 2.02, 1.8 + Math.sin(wa) * 2.71);
+      outDarkParts.push(outerFrame);
+
+      const winFrame = new THREE.BoxGeometry(1.06, 0.46, 0.10);
+      winFrame.rotateY(-wa);
+      winFrame.translate(-8.6 + Math.cos(wa) * 2.76, 2.02, 1.8 + Math.sin(wa) * 2.76);
+      outWarmParts.push(winFrame);
+
+      // Center vertical window mullion so observation slits look architectural rather than flat stickers
+      const mullion = new THREE.BoxGeometry(0.08, 0.54, 0.18);
+      mullion.rotateY(-wa);
+      mullion.translate(-8.6 + Math.cos(wa) * 2.77, 2.02, 1.8 + Math.sin(wa) * 2.77);
+      outDarkParts.push(mullion);
+
+      const rib = new THREE.BoxGeometry(0.18, 2.25, 0.24);
+      rib.rotateY(-wa - Math.PI * 0.25);
+      rib.translate(-8.6 + Math.cos(wa + Math.PI * 0.25) * 2.82, 1.68, 1.8 + Math.sin(wa + Math.PI * 0.25) * 2.82);
+      outDarkParts.push(rib);
+    }
+
+    // Lattice Radar Tower + True Concave Parabolic Dish (LatheGeometry, NOT a weird grey ball!)
+    const towerBase = new THREE.CylinderGeometry(0.28, 0.56, 6.2, 10);
+    towerBase.translate(-4.2, 3.4, -3.6);
+    outTitaniumParts.push(towerBase);
 
     for (let st = 0; st < 3; st++) {
       const sa = (st / 3) * Math.PI * 2;
-      const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 5.4, 8), darkAlloyMat);
-      strut.position.set(-4.2 + Math.cos(sa) * 0.55, 2.9, -3.6 + Math.sin(sa) * 0.55);
-      strut.rotation.z = Math.cos(sa) * 0.14;
-      strut.rotation.x = -Math.sin(sa) * 0.14;
-      outpostGroup.add(strut);
+      const strut = new THREE.CylinderGeometry(0.06, 0.08, 5.4, 6);
+      strut.rotateZ(Math.cos(sa) * 0.14);
+      strut.rotateX(-Math.sin(sa) * 0.14);
+      strut.translate(-4.2 + Math.cos(sa) * 0.55, 2.9, -3.6 + Math.sin(sa) * 0.55);
+      outDarkParts.push(strut);
     }
 
+    const addMergedOutpostMesh = (parts: THREE.BufferGeometry[], mat: THREE.Material, castShadow: boolean, uvScale?: number) => {
+      if (parts.length === 0) return;
+      const geo = mergePartsNormalized(parts, uvScale);
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.castShadow = castShadow;
+      mesh.receiveShadow = true;
+      outpostGroup.add(mesh);
+    };
+    addMergedOutpostMesh(outDarkParts, darkAlloyMat, true, 0.35);
+    addMergedOutpostMesh(outTitaniumParts, titaniumMat, true, 0.40);
+    addMergedOutpostMesh(outGoldParts, goldFoilMat, true);
+    addMergedOutpostMesh(outSolarParts, solarPanelMat, true);
+    addMergedOutpostMesh(outCyanParts, cyanGlowMat, false);
+    addMergedOutpostMesh(outWarmParts, warmHabitatGlowMat, false);
+
     this.radarDishGroup = new THREE.Group();
-    this.radarDishGroup.position.set(-4.2, 6.9, -3.6);
-    const dishBowl = new THREE.Mesh(
-      new THREE.SphereGeometry(1.75, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.42),
-      titaniumMat
-    );
-    dishBowl.rotation.x = Math.PI * 0.62;
-    dishBowl.scale.set(1, 0.55, 1);
+    this.radarDishGroup.position.set(-4.2, 6.75, -3.6);
+    const dishProfile = [
+      new THREE.Vector2(0.0, 0.0),
+      new THREE.Vector2(0.55, 0.09),
+      new THREE.Vector2(1.10, 0.32),
+      new THREE.Vector2(1.65, 0.72),
+      new THREE.Vector2(1.75, 0.78),
+      new THREE.Vector2(1.68, 0.64),
+      new THREE.Vector2(1.05, 0.22),
+      new THREE.Vector2(0.0, -0.06)
+    ];
+    const dishBowlGeo = new THREE.LatheGeometry(dishProfile, 24);
+    dishBowlGeo.rotateX(Math.PI * 0.62);
+    const dishBowl = new THREE.Mesh(dishBowlGeo, titaniumMat);
+    dishBowl.castShadow = true;
     this.radarDishGroup.add(dishBowl);
 
-    const dishFeed = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.45, 8), darkAlloyMat);
-    dishFeed.position.set(0, 0.48, -0.82);
-    dishFeed.rotation.x = -Math.PI * 0.38;
-    this.radarDishGroup.add(dishFeed);
+    for (let s = 0; s < 3; s++) {
+      const a = (s / 3) * Math.PI * 2;
+      const feedStrut = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 1.55, 6), darkAlloyMat);
+      feedStrut.position.set(Math.cos(a) * 0.46, 0.42, -0.78 + Math.sin(a) * 0.25);
+      feedStrut.rotation.x = -Math.PI * 0.36;
+      this.radarDishGroup.add(feedStrut);
+    }
 
-    const beaconTip = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 10), this.beaconLightMat);
-    beaconTip.position.set(0, 0.98, -1.30);
+    const beaconTip = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.14, 0.22, 8), this.beaconLightMat);
+    beaconTip.position.set(0, 0.88, -1.24);
     this.radarDishGroup.add(beaconTip);
     outpostGroup.add(this.radarDishGroup);
 
@@ -2711,44 +3651,10 @@ export class CosmicBlackHoleScene implements ISpace {
     outpostLight.position.set(0, 2.4, 2.2);
     outpostGroup.add(outpostLight);
 
-    // Pressurized corridor tube + Secondary Hydroponic Bio-Dome expanding the Moon Base silhouette
-    const corridorTube = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 0.92, 5.2, 12), titaniumMat);
-    corridorTube.rotation.z = Math.PI / 2;
-    corridorTube.position.set(-5.6, 1.45, 1.8);
-    corridorTube.castShadow = true;
-    outpostGroup.add(corridorTube);
-
-    const bioDeck = new THREE.Mesh(new THREE.CylinderGeometry(3.5, 4.6, 2.0, 18), darkAlloyMat);
-    bioDeck.position.set(-8.6, -0.52, 1.8);
-    bioDeck.receiveShadow = true;
-    outpostGroup.add(bioDeck);
-
-    const bioDomeGlass = new THREE.Mesh(
-      new THREE.SphereGeometry(2.85, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.5),
-      new THREE.MeshStandardMaterial({
-        color: 0xa7f3d0,
-        emissive: new THREE.Color('#10b981'),
-        emissiveIntensity: 0.42,
-        roughness: 0.20,
-        metalness: 0.18,
-        transparent: true,
-        opacity: 0.58
-      })
-    );
-    bioDomeGlass.position.set(-8.6, 0.48, 1.8);
-    outpostGroup.add(bioDomeGlass);
-
-    const bioPlanterGlow = new THREE.Mesh(
-      new THREE.CylinderGeometry(1.65, 1.85, 0.95, 12),
-      new THREE.MeshStandardMaterial({
-        color: 0x34d399,
-        emissive: new THREE.Color('#10b981'),
-        emissiveIntensity: 1.25,
-        roughness: 0.35
-      })
-    );
-    bioPlanterGlow.position.set(-8.6, 0.95, 1.8);
-    outpostGroup.add(bioPlanterGlow);
+    // Warm Gargantua accretion rim-light grazing the dome frame & solar wings
+    const outpostAccretionRimLight = new THREE.PointLight('#ff9a3c', 3.6, 28, 1.25);
+    outpostAccretionRimLight.position.set(-7.5, 6.8, -6.5);
+    outpostGroup.add(outpostAccretionRimLight);
 
     this.scene.add(outpostGroup);
 
@@ -2778,14 +3684,14 @@ export class CosmicBlackHoleScene implements ISpace {
       emissiveIntensity: 2.1,
       roughness: 0.15
     });
-    const strobeGeo = new THREE.SphereGeometry(0.18, 10, 8);
+    const strobeGeo = new THREE.CylinderGeometry(0.14, 0.18, 0.14, 8);
     const padStrobes = new THREE.InstancedMesh(strobeGeo, this.landingPadStrobeMat, 8);
     padStrobes.name = 'LandingPadPerimeterStrobes';
     for (let si = 0; si < 8; si++) {
       const sa = (si / 8) * Math.PI * 2 + Math.PI * 0.125;
-      this.scratchPos.set(Math.cos(sa) * 5.25, 0.56, Math.sin(sa) * 5.25);
+      this.scratchPos.set(Math.cos(sa) * 5.25, 0.54, Math.sin(sa) * 5.25);
       this.scratchQuat.identity();
-      this.scratchScale.set(1, 0.65, 1);
+      this.scratchScale.set(1, 1, 1);
       this.scratchMat4.compose(this.scratchPos, this.scratchQuat, this.scratchScale);
       padStrobes.setMatrixAt(si, this.scratchMat4);
     }
@@ -2800,20 +3706,9 @@ export class CosmicBlackHoleScene implements ISpace {
     hCross.position.set(0, 0.47, 0);
     padGroup.add(hLeft, hRight, hCross);
 
-    const padFloodLight = new THREE.PointLight('#ffd27d', 2.6, 22, 1.45);
+    const padFloodLight = new THREE.PointLight('#ffd27d', 2.4, 22, 1.45);
     padFloodLight.position.set(-2.5, 4.2, 2.5);
     padGroup.add(padFloodLight);
-
-    for (let bi = 0; bi < 4; bi++) {
-      const ba = (bi / 4) * Math.PI * 2 + Math.PI * 0.25;
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.14, 0.9, 8), titaniumMat);
-      post.position.set(Math.cos(ba) * 5.0, 0.65, Math.sin(ba) * 5.0);
-      padGroup.add(post);
-
-      const strobe = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), this.beaconLightMat);
-      strobe.position.set(Math.cos(ba) * 5.0, 1.16, Math.sin(ba) * 5.0);
-      padGroup.add(strobe);
-    }
 
     const landerGroup = new THREE.Group();
     landerGroup.name = 'LunarDescentLander';
@@ -2854,57 +3749,13 @@ export class CosmicBlackHoleScene implements ISpace {
     padGroup.add(landerGroup);
     this.scene.add(padGroup);
 
-    // Rising Moon Base Holographic Comms Beacon above Outpost + Illuminated Base Conduit Walkway
-    this.moonBaseHoloBeaconMaterial = new THREE.ShaderMaterial({
-      uniforms: {
-        uTime: { value: 0.0 },
-        uBassEnergy: { value: 0.0 }
-      },
-      vertexShader: /* glsl */ `
-        varying vec2 vUv;
-        varying vec3 vNormal;
-        varying vec3 vViewDir;
-        void main() {
-          vUv = uv;
-          vec4 worldPos = modelMatrix * vec4(position, 1.0);
-          vNormal = normalize(mat3(modelMatrix) * normal);
-          vViewDir = normalize(cameraPosition - worldPos.xyz);
-          gl_Position = projectionMatrix * viewMatrix * worldPos;
-        }
-      `,
-      fragmentShader: /* glsl */ `
-        uniform float uTime;
-        uniform float uBassEnergy;
-        varying vec2 vUv;
-        varying vec3 vNormal;
-        varying vec3 vViewDir;
-        void main() {
-          float h = vUv.y;
-          float baseFade = smoothstep(0.0, 0.14, h);
-          float topFade = pow(max(1.0 - smoothstep(0.18, 1.0, h), 0.0001), 1.6);
-          float fresnel = pow(max(1.0 - abs(dot(normalize(vNormal), normalize(vViewDir))), 0.0001), 1.4);
-          float dPulse = fract(h * 3.0 - uTime * 0.42) - 0.5;
-          float pulse = exp(-(dPulse * dPulse) * 34.0);
-          float scanlines = 0.72 + 0.28 * sin(h * 72.0 - uTime * 3.2);
-          vec3 cyanCol = vec3(0.24, 0.86, 1.15);
-          vec3 goldCol = vec3(1.15, 0.88, 0.42);
-          vec3 col = mix(cyanCol, goldCol, clamp(pulse * 0.72, 0.0, 1.0));
-          float alpha = baseFade * topFade * (0.14 + 0.36 * fresnel + 0.48 * pulse) * scanlines * (0.82 + uBassEnergy * 0.24);
-          if (alpha < 0.005) discard;
-          gl_FragColor = vec4(col * (1.1 + uBassEnergy * 0.22), alpha);
-        }
-      `,
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      side: THREE.DoubleSide
-    });
-
-    const holoConeGeo = new THREE.CylinderGeometry(3.8, 0.65, 20.0, 24, 1, true);
-    holoConeGeo.translate(0, 10.0, 0);
+    // Subtle atmospheric telemetry glow above Outpost (ultra-soft, zero solid blue cone)
+    this.moonBaseHoloBeaconMaterial = createSoftVolumetricShaftMaterial('#38bdf8', '#fde68a', 0.055);
+    const holoConeGeo = new THREE.CylinderGeometry(1.4, 0.35, 11.0, 24, 1, true);
+    holoConeGeo.translate(0, 5.5, 0);
     const holoBeaconMesh = new THREE.Mesh(holoConeGeo, this.moonBaseHoloBeaconMaterial);
     holoBeaconMesh.name = 'MoonBaseHolographicBeacon';
-    holoBeaconMesh.position.set(outX, outY + 4.4, outZ);
+    holoBeaconMesh.position.set(outX, outY + 5.1, outZ);
     holoBeaconMesh.renderOrder = 3;
     this.scene.add(holoBeaconMesh);
 
@@ -2929,12 +3780,12 @@ export class CosmicBlackHoleScene implements ISpace {
     this.scene.add(conduitMesh);
 
     // ------------------------------------------------------------------
-    // 2E. CRATER-RIM SCIENTIFIC SURVEY MARKERS (18 markers, 2 InstancedMesh draw calls)
+    // 2E. CRATER-RIM TRIPOD SEISMIC SURVEY STATIONS (18 stations, 2 InstancedMesh draw calls)
     // ------------------------------------------------------------------
     this.surveyMarkerLightMat = new THREE.MeshStandardMaterial({
       color: 0xfbbf24,
       emissive: new THREE.Color('#f59e0b'),
-      emissiveIntensity: 1.9,
+      emissiveIntensity: 1.75,
       roughness: 0.2
     });
     const surveyCoords: Array<[number, number]> = [];
@@ -2947,26 +3798,39 @@ export class CosmicBlackHoleScene implements ISpace {
         surveyCoords.push([c.x + Math.cos(angB) * c.radius * 1.05, c.z + Math.sin(angB) * c.radius * 1.05]);
       }
     }
-    const markerCount = Math.min(18, surveyCoords.length);
-    const markerMastGeo = new THREE.CylinderGeometry(0.06, 0.28, 2.6, 6);
-    const markerTopGeo = new THREE.OctahedronGeometry(0.24, 0);
-    const markerMasts = new THREE.InstancedMesh(markerMastGeo, titaniumMat, markerCount);
+    // Add connected outer-plains relay/sensor beacons along NE, NW, W, SW conduit junctions
+    const outerRelayCoords: Array<[number, number]> = [
+      [52.0, -38.0],
+      [74.0, -54.0],
+      [68.0, -20.0],
+      [-48.0, -52.0],
+      [-74.0, -58.0],
+      [-82.0, -24.0],
+      [-86.0, 4.0],
+      [-104.0, 12.0],
+      [-52.0, 52.0],
+      [-72.0, 60.0]
+    ];
+    for (const coord of outerRelayCoords) {
+      surveyCoords.push(coord);
+    }
+    const markerCount = surveyCoords.length;
+    const { frameGeo: seismicFrameGeo, beaconGeo: seismicBeaconGeo } = buildDetailedSeismicStationGeos();
+    const markerMasts = new THREE.InstancedMesh(seismicFrameGeo, titaniumMat, markerCount);
     markerMasts.name = 'CraterRimSurveyMarkers';
     markerMasts.castShadow = true;
-    const markerTops = new THREE.InstancedMesh(markerTopGeo, this.surveyMarkerLightMat, markerCount);
+    const markerTops = new THREE.InstancedMesh(seismicBeaconGeo, this.surveyMarkerLightMat, markerCount);
     markerTops.name = 'CraterRimSurveyBeacons';
 
     for (let i = 0; i < markerCount; i++) {
       const [mx, mz] = surveyCoords[i];
       const my = getCosmicBlackHoleHeight(mx, mz);
-      this.scratchPos.set(mx, my + 1.25, mz);
-      this.scratchQuat.identity();
+      this.scratchPos.set(mx, my - 0.04, mz);
+      this.scratchEuler.set(0, i * 1.1, 0);
+      this.scratchQuat.setFromEuler(this.scratchEuler);
       this.scratchScale.set(1, 1, 1);
       this.scratchMat4.compose(this.scratchPos, this.scratchQuat, this.scratchScale);
       markerMasts.setMatrixAt(i, this.scratchMat4);
-
-      this.scratchPos.set(mx, my + 2.75, mz);
-      this.scratchMat4.compose(this.scratchPos, this.scratchQuat, this.scratchScale);
       markerTops.setMatrixAt(i, this.scratchMat4);
     }
     markerMasts.instanceMatrix.needsUpdate = true;
@@ -2975,97 +3839,130 @@ export class CosmicBlackHoleScene implements ISpace {
     this.scene.add(markerTops);
 
     // ------------------------------------------------------------------
-    // 2C. ILLUMINATED APPROACH RUNWAY BEACONS (Spawn -> Stargate & Outpost)
+    // 2C. DETAILED METALLIC LUNAR WALKWAY BEACONS (Ribbed Titanium Housings + Fresnel Lenses, zero lollipop balls!)
     // ------------------------------------------------------------------
     this.runwayLightMat = new THREE.MeshStandardMaterial({
-      color: 0x67e8f9,
+      color: 0xbae6fd,
       emissive: new THREE.Color('#38bdf8'),
-      emissiveIntensity: 1.85,
-      roughness: 0.2
+      emissiveIntensity: 1.65,
+      roughness: 0.14,
+      metalness: 0.15
     });
 
     const beaconCoords: Array<[number, number]> = [];
-    for (let s = 0; s < 6; s++) {
-      const t = s / 5;
-      const cx = -4.0 * t;
-      const cz = 18.0 - 25.5 * t;
-      beaconCoords.push([cx - 3.2, cz], [cx + 3.2, cz]);
-    }
-    for (let s = 1; s <= 4; s++) {
+    // Walkway 1: Spawn (-14, 19) -> Stargate (-4, -8)
+    for (let s = 0; s < 5; s++) {
       const t = s / 4;
-      const cx = 3.2 + 13.5 * t;
-      const cz = 13.2 + 0.8 * t;
-      beaconCoords.push([cx, cz - 1.9], [cx, cz + 1.9]);
+      const cx = -14.0 + 9.4 * t;
+      const cz = 18.5 - 25.5 * t;
+      beaconCoords.push([cx - 2.1, cz], [cx + 2.1, cz]);
+    }
+    // Walkway 2: Junction (-8, 12) -> Outpost (18, 13)
+    for (let s = 1; s <= 3; s++) {
+      const t = s / 3;
+      const cx = -6.0 + 22.0 * t;
+      const cz = 12.8 + 0.6 * t;
+      beaconCoords.push([cx, cz - 1.8], [cx, cz + 1.8]);
     }
 
-    const pylonBodyGeo = new THREE.CylinderGeometry(0.08, 0.14, 0.95, 8);
-    const pylonCapGeo = new THREE.SphereGeometry(0.13, 10, 8);
-    const pylonBodies = new THREE.InstancedMesh(pylonBodyGeo, darkAlloyMat, beaconCoords.length);
+    const { housingGeo: beaconHousingGeo, lensGeo: beaconLensGeo, baseRingGeo: beaconRingGeo } =
+      buildDetailedLunarBeaconGeos();
+    const pylonBodies = new THREE.InstancedMesh(beaconHousingGeo, darkAlloyMat, beaconCoords.length);
     pylonBodies.name = 'LunarApproachBeacons';
-    const pylonCaps = new THREE.InstancedMesh(pylonCapGeo, this.runwayLightMat, beaconCoords.length);
+    pylonBodies.castShadow = true;
+    const pylonCaps = new THREE.InstancedMesh(beaconLensGeo, this.runwayLightMat, beaconCoords.length);
     pylonCaps.name = 'LunarApproachBeaconLights';
+    const pylonRings = new THREE.InstancedMesh(beaconRingGeo, cyanGlowMat, beaconCoords.length);
+    pylonRings.name = 'LunarApproachBeaconPools';
 
     beaconCoords.forEach(([bx, bz], idx) => {
       const by = getCosmicBlackHoleHeight(bx, bz);
-      this.scratchPos.set(bx, by + 0.42, bz);
-      this.scratchQuat.identity();
+      this.scratchPos.set(bx, by - 0.02, bz);
+      this.scratchEuler.set(0, idx * 0.78, 0);
+      this.scratchQuat.setFromEuler(this.scratchEuler);
       this.scratchScale.set(1, 1, 1);
       this.scratchMat4.compose(this.scratchPos, this.scratchQuat, this.scratchScale);
       pylonBodies.setMatrixAt(idx, this.scratchMat4);
-
-      this.scratchPos.set(bx, by + 0.95, bz);
-      this.scratchMat4.compose(this.scratchPos, this.scratchQuat, this.scratchScale);
       pylonCaps.setMatrixAt(idx, this.scratchMat4);
+      pylonRings.setMatrixAt(idx, this.scratchMat4);
     });
     pylonBodies.instanceMatrix.needsUpdate = true;
     pylonCaps.instanceMatrix.needsUpdate = true;
+    pylonRings.instanceMatrix.needsUpdate = true;
     this.scene.add(pylonBodies);
     this.scene.add(pylonCaps);
+    this.scene.add(pylonRings);
 
     // ------------------------------------------------------------------
-    // 2D. ASTRONOMICAL RING OBSERVATORY GLOWING ORRERY CORE (-46, -24)
+    // 2D. GROUNDED DEEP-SPACE INTERFEROMETER & SENSOR ARRAY AT OBSERVATORY (-46, -24)
     // ------------------------------------------------------------------
     const obsX = -46;
     const obsZ = -24;
     const obsY = getCosmicBlackHoleHeight(obsX, obsZ);
     this.orreryCoreGroup = new THREE.Group();
     this.orreryCoreGroup.name = 'AstronomicalOrreryCore';
-    this.orreryCoreGroup.position.set(obsX, obsY + 7.2, obsZ);
+    this.orreryCoreGroup.position.set(obsX, obsY + 3.4, obsZ);
 
-    const orreryStar = new THREE.Mesh(new THREE.IcosahedronGeometry(1.15, 2), warmHabitatGlowMat);
-    this.orreryCoreGroup.add(orreryStar);
+    // Grounded titanium telemetry tower & gimbal collar anchored directly onto central basalt pedestal
+    const sensorBase = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.35, 1.2, 8), darkAlloyMat);
+    sensorBase.position.set(0, 0.2, 0);
+    sensorBase.castShadow = true;
+    this.orreryCoreGroup.add(sensorBase);
 
-    const orreryRingA = new THREE.Mesh(new THREE.TorusGeometry(2.35, 0.06, 8, 40), cyanGlowMat);
-    orreryRingA.rotation.x = Math.PI * 0.35;
-    this.orreryCoreGroup.add(orreryRingA);
+    const sensorMast = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.54, 3.2, 8), titaniumMat);
+    sensorMast.position.set(0, 2.2, 0);
+    sensorMast.castShadow = true;
+    this.orreryCoreGroup.add(sensorMast);
 
-    const orreryRingB = new THREE.Mesh(new THREE.TorusGeometry(3.25, 0.05, 8, 44), goldFoilMat);
-    orreryRingB.rotation.set(-Math.PI * 0.28, 0.4, 0.3);
-    this.orreryCoreGroup.add(orreryRingB);
+    const sensorTurret = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 0.55, 8), darkAlloyMat);
+    sensorTurret.position.set(0, 3.9, 0);
+    this.orreryCoreGroup.add(sensorTurret);
 
-    const orreryMoonA = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 10), cyanGlowMat);
-    orreryMoonA.position.set(2.35, 0, 0);
-    orreryRingA.add(orreryMoonA);
+    // Three articulated phased-array sensor paddles & parabolic receiver dishes
+    const arrayDishProfile = [
+      new THREE.Vector2(0.0, 0.0),
+      new THREE.Vector2(0.45, 0.08),
+      new THREE.Vector2(0.92, 0.28),
+      new THREE.Vector2(1.22, 0.52)
+    ];
+    const arrayDishGeo = new THREE.LatheGeometry(arrayDishProfile, 18);
+    arrayDishGeo.rotateX(Math.PI * 0.42);
+    for (let si = 0; si < 3; si++) {
+      const sa = (si / 3) * Math.PI * 2;
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.16, 1.8), titaniumMat);
+      arm.position.set(Math.cos(sa) * 1.15, 3.95, Math.sin(sa) * 1.15);
+      arm.rotation.y = -sa + Math.PI * 0.5;
+      this.orreryCoreGroup.add(arm);
 
-    const orreryMoonB = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 10), warmHabitatGlowMat);
-    orreryMoonB.position.set(-3.25, 0, 0);
-    orreryRingB.add(orreryMoonB);
+      const pod = new THREE.Mesh(arrayDishGeo, titaniumMat);
+      pod.position.set(Math.cos(sa) * 2.05, 4.15, Math.sin(sa) * 2.05);
+      pod.rotation.y = -sa + Math.PI * 0.5;
+      this.orreryCoreGroup.add(pod);
 
+      const statusLed = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.08, 0.08), cyanGlowMat);
+      statusLed.position.set(Math.cos(sa) * 1.55, 4.05, Math.sin(sa) * 1.55);
+      statusLed.rotation.y = -sa;
+      this.orreryCoreGroup.add(statusLed);
+    }
+
+    const receiverCrown = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.34, 1.45, 8), darkAlloyMat);
+    receiverCrown.position.set(0, 4.85, 0);
+    this.orreryCoreGroup.add(receiverCrown);
+
+    const receiverOptic = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.12, 0.22, 8), cyanGlowMat);
+    receiverOptic.position.set(0, 5.62, 0);
+    this.orreryCoreGroup.add(receiverOptic);
+
+    this.orreryBeamMaterial = createSoftVolumetricShaftMaterial('#38bdf8', '#a78bfa', 0.045);
     const orreryBeam = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.18, 0.72, 26.0, 12, 1, true),
-      new THREE.MeshBasicMaterial({
-        color: 0x38bdf8,
-        transparent: true,
-        opacity: 0.16,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-        side: THREE.DoubleSide
-      })
+      new THREE.CylinderGeometry(0.28, 0.36, 16.0, 20, 1, true),
+      this.orreryBeamMaterial
     );
-    orreryBeam.position.set(0, 13.0, 0);
+    orreryBeam.position.set(0, 13.5, 0);
     this.orreryCoreGroup.add(orreryBeam);
 
-    const orreryLight = new THREE.PointLight('#a78bfa', 3.0, 34, 1.4);
+    const orreryLight = new THREE.PointLight('#38bdf8', 1.8, 28, 1.5);
+    orreryLight.position.set(0, 5.8, 0);
     this.orreryCoreGroup.add(orreryLight);
 
     this.scene.add(this.orreryCoreGroup);
@@ -3092,6 +3989,8 @@ export class CosmicBlackHoleScene implements ISpace {
 
     const wheelGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.34, 16);
     wheelGeo.rotateZ(Math.PI / 2);
+    const treadRingGeo = new THREE.TorusGeometry(0.42, 0.04, 6, 16);
+    treadRingGeo.rotateY(Math.PI / 2);
     const wheelZOffsets = [-1.05, 0.0, 1.05];
     for (const side of [-1, 1]) {
       for (const wz of wheelZOffsets) {
@@ -3100,7 +3999,11 @@ export class CosmicBlackHoleScene implements ISpace {
         wheel.castShadow = true;
         roverGroup.add(wheel);
 
-        const strut = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.1, 0.1), titaniumMat);
+        const tread = new THREE.Mesh(treadRingGeo, titaniumMat);
+        tread.position.set(side * 1.04, 0.42, wz);
+        roverGroup.add(tread);
+
+        const strut = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.11, 0.12), titaniumMat);
         strut.position.set(side * 0.84, 0.65, wz);
         roverGroup.add(strut);
       }
@@ -3118,12 +4021,14 @@ export class CosmicBlackHoleScene implements ISpace {
     camLens.position.set(0.32, 2.65, 0.86);
     roverGroup.add(camLens);
 
-    const roverDish = new THREE.Mesh(
-      new THREE.SphereGeometry(0.48, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.4),
-      titaniumMat
-    );
+    const roverDishProfile = [
+      new THREE.Vector2(0.0, 0.0),
+      new THREE.Vector2(0.24, 0.05),
+      new THREE.Vector2(0.48, 0.22)
+    ];
+    const roverDish = new THREE.Mesh(new THREE.LatheGeometry(roverDishProfile, 16), titaniumMat);
     roverDish.position.set(-0.45, 1.65, -0.78);
-    roverDish.rotation.x = Math.PI * 0.7;
+    roverDish.rotation.x = Math.PI * 0.65;
     roverGroup.add(roverDish);
 
     const rtgCore = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.92, 10), darkAlloyMat);
@@ -3136,126 +4041,109 @@ export class CosmicBlackHoleScene implements ISpace {
     sampleArm1.rotation.x = 0.35;
     roverGroup.add(sampleArm1);
 
-    this.roverHeadlampMaterial = new THREE.ShaderMaterial({
-      uniforms: {
-        uTime: { value: 0.0 }
-      },
-      vertexShader: /* glsl */ `
-        varying vec2 vUv;
-        varying vec3 vNormal;
-        varying vec3 vViewDir;
-        void main() {
-          vUv = uv;
-          vec4 worldPos = modelMatrix * vec4(position, 1.0);
-          vNormal = normalize(mat3(modelMatrix) * normal);
-          vViewDir = normalize(cameraPosition - worldPos.xyz);
-          gl_Position = projectionMatrix * viewMatrix * worldPos;
-        }
-      `,
-      fragmentShader: /* glsl */ `
-        uniform float uTime;
-        varying vec2 vUv;
-        varying vec3 vNormal;
-        varying vec3 vViewDir;
-        void main() {
-          float along = vUv.y;
-          float axialFade = smoothstep(0.0, 0.85, along) * (1.0 - smoothstep(0.92, 1.0, along));
-          float edgeSoft = pow(max(abs(dot(normalize(vNormal), normalize(vViewDir))), 0.0001), 1.45);
-          float shimmer = 0.92 + 0.08 * sin(uTime * 3.1 + along * 8.0);
-          vec3 col = mix(vec3(0.95, 0.82, 0.56), vec3(1.18, 1.08, 0.88), along);
-          float alpha = axialFade * edgeSoft * shimmer * 0.28;
-          if (alpha < 0.004) discard;
-          gl_FragColor = vec4(col, alpha);
-        }
-      `,
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      side: THREE.DoubleSide
-    });
+    // Edge-dissolved volumetric headlamp beams (zero hard cone edges)
+    this.roverHeadlampMaterial = createSoftVolumetricShaftMaterial('#ffe8b6', '#ffffff', 0.18);
 
-    const beamGeo = new THREE.ConeGeometry(1.45, 7.6, 16, 1, true);
-    beamGeo.translate(0, -3.8, 0);
-    beamGeo.rotateX(-Math.PI * 0.5);
+    const beamGeo = new THREE.CylinderGeometry(1.15, 0.10, 6.8, 20, 1, true);
+    beamGeo.translate(0, 3.4, 0);
+    beamGeo.rotateX(Math.PI * 0.5);
 
     for (const side of [-0.52, 0.52]) {
-      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), warmHabitatGlowMat);
+      const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.08, 10), warmHabitatGlowMat);
+      lamp.rotation.x = Math.PI / 2;
       lamp.position.set(side, 0.92, 1.4);
       roverGroup.add(lamp);
 
       const beam = new THREE.Mesh(beamGeo, this.roverHeadlampMaterial);
       beam.name = side < 0 ? 'RoverHeadlampConeL' : 'RoverHeadlampConeR';
       beam.position.set(side, 0.90, 1.44);
-      beam.rotation.x = 0.14;
+      beam.rotation.x = 0.12;
       beam.renderOrder = 3;
       roverGroup.add(beam);
     }
 
-    const roverHeadlight = new THREE.PointLight('#ffe4a8', 2.4, 16, 1.5);
+    const roverHeadlight = new THREE.PointLight('#ffe4a8', 2.2, 16, 1.5);
     roverHeadlight.position.set(0, 1.15, 3.6);
     roverGroup.add(roverHeadlight);
 
     const dustPlumeMat = new THREE.MeshBasicMaterial({
-      color: 0x94a3b8,
+      color: 0x64748b,
       transparent: true,
-      opacity: 0.18,
+      opacity: 0.10,
       depthWrite: false
     });
     const dustPlumeGroup = new THREE.Group();
     dustPlumeGroup.name = 'RoverDustPlume';
     for (let di = 0; di < 4; di++) {
-      const puff = new THREE.Mesh(new THREE.DodecahedronGeometry(0.45 + di * 0.18, 1), dustPlumeMat);
-      puff.position.set((di % 2 === 0 ? -0.78 : 0.78) * (1.0 + di * 0.12), 0.34 + di * 0.14, -1.65 - di * 0.85);
-      puff.scale.set(1.2, 0.65, 1.4);
+      const puff = new THREE.Mesh(new THREE.DodecahedronGeometry(0.40 + di * 0.15, 1), dustPlumeMat);
+      puff.position.set((di % 2 === 0 ? -0.78 : 0.78) * (1.0 + di * 0.12), 0.28 + di * 0.10, -1.65 - di * 0.85);
+      puff.scale.set(1.2, 0.55, 1.4);
       dustPlumeGroup.add(puff);
     }
     roverGroup.add(dustPlumeGroup);
 
     this.scene.add(roverGroup);
 
-    // Explorer Flag near spawn (-10, 11) with authentic Apollo horizontal support rod
+    // ------------------------------------------------------------------
+    // 3B. DETAILED RESEARCH MAST & RIPPLING WOVEN MISSION BANNER (-10, 11)
+    // ------------------------------------------------------------------
     const flagGroup = new THREE.Group();
     flagGroup.name = 'LunarExplorerFlag';
     const fx = -10.0;
     const fz = 11.0;
     const fy = getCosmicBlackHoleHeight(fx, fz);
     flagGroup.position.set(fx, fy, fz);
-    flagGroup.rotation.y = 0.45;
+    flagGroup.rotation.y = 0.42;
 
-    const flagPole = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 3.4, 8), titaniumMat);
-    flagPole.position.set(0, 1.6, 0);
-    flagGroup.add(flagPole);
+    const flagBasePlate = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.56, 0.22, 8), darkAlloyMat);
+    flagBasePlate.position.set(0, 0.08, 0);
+    flagBasePlate.castShadow = true;
+    flagBasePlate.receiveShadow = true;
+    flagGroup.add(flagBasePlate);
 
-    const crossBar = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.75, 8), titaniumMat);
+    const mastLower = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.082, 1.85, 10), darkAlloyMat);
+    mastLower.position.set(0, 1.02, 0);
+    mastLower.castShadow = true;
+    flagGroup.add(mastLower);
+
+    const mastUpper = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.056, 1.85, 10), titaniumMat);
+    mastUpper.position.set(0, 2.75, 0);
+    mastUpper.castShadow = true;
+    flagGroup.add(mastUpper);
+
+    const mastCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.082, 0.16, 10), goldFoilMat);
+    mastCollar.position.set(0, 1.92, 0);
+    flagGroup.add(mastCollar);
+
+    const mastAntenna = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.022, 0.72, 6), titaniumMat);
+    mastAntenna.position.set(0, 3.98, 0);
+    flagGroup.add(mastAntenna);
+
+    const mastBeacon = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.09, 8), this.beaconLightMat);
+    mastBeacon.position.set(0, 3.68, 0);
+    flagGroup.add(mastBeacon);
+
+    const crossBar = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 1.92, 8), titaniumMat);
     crossBar.rotation.z = Math.PI / 2;
-    crossBar.position.set(0.88, 3.22, 0);
+    crossBar.position.set(0.96, 3.46, 0);
     flagGroup.add(crossBar);
 
-    const flagCloth = new THREE.Mesh(
-      new THREE.PlaneGeometry(1.7, 1.05, 8, 4),
-      new THREE.MeshStandardMaterial({
-        color: 0x3b82f6,
-        emissive: new THREE.Color('#1e3a8a'),
-        emissiveIntensity: 0.45,
-        roughness: 0.55,
-        side: THREE.DoubleSide
-      })
-    );
-    // Gentle permanent lunar wave crinkle
-    const fcPos = flagCloth.geometry.attributes.position;
-    for (let i = 0; i < fcPos.count; i++) {
-      const x = fcPos.getX(i);
-      const y = fcPos.getY(i);
-      fcPos.setZ(i, Math.sin(x * 3.8 + y * 1.5) * 0.06);
-    }
-    flagCloth.geometry.computeVertexNormals();
-    flagCloth.position.set(0.88, 2.66, 0);
-    flagGroup.add(flagCloth);
+    const braceStrut = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.92, 6), darkAlloyMat);
+    braceStrut.rotation.z = -0.85;
+    braceStrut.position.set(0.35, 3.18, 0);
+    flagGroup.add(braceStrut);
 
-    const flagStar = new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), goldFoilMat);
-    flagStar.scale.set(1, 1, 0.25);
-    flagStar.position.set(0.75, 2.72, 0.08);
-    flagGroup.add(flagStar);
+    const bannerSetup = createRipplingMissionBannerMaterial(this.boundRenderer ?? undefined);
+    this.flagBannerMaterial = bannerSetup.material;
+    this.flagBannerTexture = bannerSetup.texture;
+    this.flagBannerMaterial.uniforms.uLightDir.value.copy(this.keyLightPos).normalize();
+
+    const bannerGeo = new THREE.PlaneGeometry(1.86, 1.12, 24, 14);
+    const flagCloth = new THREE.Mesh(bannerGeo, this.flagBannerMaterial);
+    flagCloth.name = 'RipplingMissionBannerCloth';
+    flagCloth.position.set(0.96, 2.86, 0);
+    flagCloth.castShadow = true;
+    flagGroup.add(flagCloth);
 
     this.scene.add(flagGroup);
 
@@ -3279,15 +4167,21 @@ export class CosmicBlackHoleScene implements ISpace {
       const crater = LUNAR_CRATERS[i % LUNAR_CRATERS.length];
       const angle = (i * 2.39996) + (i >= LUNAR_CRATERS.length ? 1.85 : 0.35);
       const dist = crater.radius * (0.92 + (i % 3) * 0.14);
-      const cx = crater.x + Math.cos(angle) * dist;
-      const cz = crater.z + Math.sin(angle) * dist;
+      let cx = crater.x + Math.cos(angle) * dist;
+      let cz = crater.z + Math.sin(angle) * dist;
+      if (cx > -13 && cx < 2 && cz > -15 && cz < 16) {
+        cx -= 11;
+      }
+      if (isInsideWalkwayOrDeckCorridor(cx, cz, 3.6)) {
+        cx += cx >= 0 ? 5.5 : -5.5;
+      }
       const cy = getCosmicBlackHoleHeight(cx, cz);
       const s = 0.65 + (i % 4) * 0.24;
 
       this.scratchPos.set(cx, cy - 0.12, cz);
       this.scratchEuler.set(((i % 5) - 2) * 0.07, angle, (((i * 3) % 5) - 2) * 0.07);
       this.scratchQuat.setFromEuler(this.scratchEuler);
-      this.scratchScale.set(s * 0.82, s * 1.15, s * 0.82);
+      this.scratchScale.set(s * 0.88, s * 1.05, s * 0.88);
       this.scratchMat4.compose(this.scratchPos, this.scratchQuat, this.scratchScale);
       aetherCrystals.setMatrixAt(i, this.scratchMat4);
       aetherCrystals.setColorAt(i, crystalPalette[i % crystalPalette.length]);
@@ -3354,9 +4248,9 @@ export class CosmicBlackHoleScene implements ISpace {
     );
     this.asteroidBeltGroup.add(asteroidGroup);
 
-    // Accretion-lit orbital micro-meteor & ice-debris shimmer streaks (140 streaks, 1 InstancedMesh draw call)
+    // Subtle high-altitude orbital micro-ice glints (tiny pinpoint dust sparkles, zero floating dash polygons)
     const streakGeo = new THREE.OctahedronGeometry(1.0, 0);
-    streakGeo.scale(0.14, 0.14, 2.4);
+    streakGeo.scale(0.04, 0.04, 0.22);
     this.orbitalDebrisShimmerMaterial = new THREE.ShaderMaterial({
       uniforms: {
         uTime: { value: 0.0 },
@@ -3386,15 +4280,15 @@ export class CosmicBlackHoleScene implements ISpace {
         varying float vLocalZ;
         void main() {
           float phase = dot(vWorldPos.xz, vec2(0.07, 0.09)) + uTime * (1.8 + 0.6 * uSwirlSpeed);
-          float glint = pow(max(0.5 + 0.5 * sin(phase), 0.0001), 3.2);
-          float core = smoothstep(2.4, 0.0, abs(vLocalZ));
+          float glint = pow(max(0.5 + 0.5 * sin(phase), 0.0001), 4.0);
+          float core = smoothstep(0.22, 0.0, abs(vLocalZ));
           float sunSide = smoothstep(-60.0, 60.0, vWorldPos.x);
           vec3 bhCol = vec3(0.45, 0.85, 1.35);
           vec3 sunCol = vec3(1.30, 0.92, 0.48);
           vec3 col = mix(bhCol, sunCol, sunSide);
-          float alpha = core * (0.24 + 0.72 * glint) * (0.72 + uBassEnergy * 0.28);
+          float alpha = core * (0.12 + 0.48 * glint) * (0.65 + uBassEnergy * 0.22);
           if (alpha < 0.005) discard;
-          gl_FragColor = vec4(col * (1.1 + glint * 0.65 + uBassEnergy * 0.2), alpha);
+          gl_FragColor = vec4(col * (1.05 + glint * 0.5 + uBassEnergy * 0.2), alpha);
         }
       `,
       transparent: true,
@@ -3402,7 +4296,7 @@ export class CosmicBlackHoleScene implements ISpace {
       blending: THREE.AdditiveBlending
     });
 
-    const streakCount = 140;
+    const streakCount = 120;
     const streaksMesh = new THREE.InstancedMesh(streakGeo, this.orbitalDebrisShimmerMaterial, streakCount);
     streaksMesh.name = 'OrbitalDebrisShimmerStreaks';
     for (let i = 0; i < streakCount; i++) {
@@ -3410,14 +4304,14 @@ export class CosmicBlackHoleScene implements ISpace {
       const h2 = Math.abs(Math.sin(i * 61.19 + 2.3) * 19341.12) % 1.0;
       const h3 = Math.abs(Math.sin(i * 97.41 + 1.5) * 28471.63) % 1.0;
       const ang = (i / streakCount) * Math.PI * 2.0 + h1 * 0.18;
-      const rad = 64 + h2 * 126;
-      const sy = 28 + h3 * 68;
-      const lenScale = 0.75 + h1 * 1.95;
+      const rad = 76 + h2 * 126;
+      const sy = 36 + h3 * 68;
+      const lenScale = 0.65 + h1 * 1.15;
 
       this.scratchPos.set(Math.cos(ang) * rad, sy, Math.sin(ang) * rad);
       this.scratchEuler.set((h3 - 0.5) * 0.18, -ang, (h2 - 0.5) * 0.15);
       this.scratchQuat.setFromEuler(this.scratchEuler);
-      this.scratchScale.set(1.0 + h2 * 0.6, 1.0 + h2 * 0.6, lenScale);
+      this.scratchScale.set(1.0 + h2 * 0.4, 1.0 + h2 * 0.4, lenScale);
       this.scratchMat4.compose(this.scratchPos, this.scratchQuat, this.scratchScale);
       streaksMesh.setMatrixAt(i, this.scratchMat4);
     }
@@ -3427,7 +4321,7 @@ export class CosmicBlackHoleScene implements ISpace {
     this.scene.add(this.asteroidBeltGroup);
 
     // ------------------------------------------------------------------
-    // 6. ORBITING SPACE STATION & HOVERING LUNAR SURVEY PROBE
+    // 6. ORBITING SPACE STATION & AUTONOMOUS HEX-THRUSTER SURVEY DRONE
     // ------------------------------------------------------------------
     this.spaceStationGroup = new THREE.Group();
     this.spaceStationGroup.name = 'OrbitingSpaceStation';
@@ -3456,43 +4350,52 @@ export class CosmicBlackHoleScene implements ISpace {
     this.spaceStationGroup.scale.setScalar(1.35);
     this.scene.add(this.spaceStationGroup);
 
-    // Hovering Research Probe near the Outpost & Rover
+    // Autonomous Multi-Axis Lunar Survey Drone (replaces cartoon flying saucer!)
     this.hoverProbeGroup = new THREE.Group();
     this.hoverProbeGroup.name = 'LunarSurveyProbe';
     const px = 17.5;
     const pz = 6.2;
-    this.hoverProbeBaseY = getCosmicBlackHoleHeight(px, pz) + 3.8;
+    this.hoverProbeBaseY = getCosmicBlackHoleHeight(px, pz) + 3.6;
     this.hoverProbeGroup.position.set(px, this.hoverProbeBaseY, pz);
 
-    const probeBody = new THREE.Mesh(new THREE.SphereGeometry(0.62, 16, 12), titaniumMat);
-    this.hoverProbeGroup.add(probeBody);
+    const droneChassis = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.52, 0.44, 8), goldFoilMat);
+    this.hoverProbeGroup.add(droneChassis);
 
-    const probeRing = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.07, 8, 24), cyanGlowMat);
-    probeRing.rotation.x = Math.PI / 2;
-    this.hoverProbeGroup.add(probeRing);
+    const droneCap = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.46, 0.20, 8), titaniumMat);
+    droneCap.position.set(0, 0.30, 0);
+    this.hoverProbeGroup.add(droneCap);
 
-    const probeEye = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), warmHabitatGlowMat);
-    probeEye.position.set(0, 0, 0.54);
-    this.hoverProbeGroup.add(probeEye);
+    const sensorPod = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.24, 0.34), darkAlloyMat);
+    sensorPod.position.set(0, -0.32, 0.14);
+    this.hoverProbeGroup.add(sensorPod);
 
-    const scanBeamGeo = new THREE.ConeGeometry(1.65, 3.8, 16, 1, true);
-    scanBeamGeo.translate(0, -2.0, 0);
-    const scanBeamMat = new THREE.MeshBasicMaterial({
-      color: 0x38bdf8,
-      transparent: true,
-      opacity: 0.16,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-      blending: THREE.AdditiveBlending
-    });
-    const scanBeam = new THREE.Mesh(scanBeamGeo, scanBeamMat);
+    const droneOptic = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.10, 0.12, 10), cyanGlowMat);
+    droneOptic.rotation.x = Math.PI / 2;
+    droneOptic.position.set(0, -0.32, 0.34);
+    this.hoverProbeGroup.add(droneOptic);
+
+    for (const side of [-1, 1]) {
+      const wingArm = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.04, 0.08), titaniumMat);
+      wingArm.position.set(side * 0.72, 0.05, 0);
+      this.hoverProbeGroup.add(wingArm);
+
+      const microSolar = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.03, 0.42), solarPanelMat);
+      microSolar.position.set(side * 1.15, 0.05, 0);
+      microSolar.rotation.x = 0.28;
+      this.hoverProbeGroup.add(microSolar);
+    }
+
+    const scanBeamGeo = new THREE.CylinderGeometry(0.95, 0.18, 3.4, 18, 1, true);
+    scanBeamGeo.translate(0, -1.8, 0);
+    this.probeScanBeamMaterial = createSoftVolumetricShaftMaterial('#38bdf8', '#a78bfa', 0.12);
+    const scanBeam = new THREE.Mesh(scanBeamGeo, this.probeScanBeamMaterial);
     scanBeam.name = 'ProbeScanBeam';
     this.hoverProbeGroup.add(scanBeam);
 
     this.scene.add(this.hoverProbeGroup);
 
     // ------------------------------------------------------------------
-    // 7. LUMINOUS ICE COMET STREAKING ACROSS THE COSMIC SKY
+    // 7. LUMINOUS ICE COMET WITH SOFT FRESNEL-DISSOLVED COMA & ION TAIL
     // ------------------------------------------------------------------
     const cometGroup = new THREE.Group();
     cometGroup.name = 'LuminousIceComet';
@@ -3500,47 +4403,42 @@ export class CosmicBlackHoleScene implements ISpace {
     cometGroup.rotation.set(0.18, -0.52, -0.58);
 
     const cometCore = new THREE.Mesh(
-      new THREE.SphereGeometry(1.75, 16, 12),
-      new THREE.MeshBasicMaterial({ color: 0xe0f7ff })
+      new THREE.SphereGeometry(0.95, 16, 12),
+      new THREE.MeshBasicMaterial({ color: 0xf0faff })
     );
     cometGroup.add(cometCore);
 
-    const cometComa = new THREE.Mesh(
-      new THREE.SphereGeometry(4.2, 16, 12),
-      new THREE.MeshBasicMaterial({
-        color: 0x38bdf8,
-        transparent: true,
-        opacity: 0.34,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending
-      })
-    );
-    cometGroup.add(cometComa);
-
-    const cometTailGeo = new THREE.ConeGeometry(5.8, 52.0, 20, 1, true);
-    cometTailGeo.translate(0, 26.0, 0);
-    const cometTailMat = new THREE.ShaderMaterial({
+    const cometComaMat = new THREE.ShaderMaterial({
       vertexShader: /* glsl */ `
-        varying vec2 vUv;
+        varying vec3 vNormal;
+        varying vec3 vViewDir;
         void main() {
-          vUv = uv;
-          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vNormal = normalize(mat3(modelMatrix) * normal);
+          vViewDir = normalize(cameraPosition - wp.xyz);
+          gl_Position = projectionMatrix * viewMatrix * wp;
         }
       `,
       fragmentShader: /* glsl */ `
-        varying vec2 vUv;
+        varying vec3 vNormal;
+        varying vec3 vViewDir;
         void main() {
-          float along = vUv.y;
-          float fade = pow(clamp(along, 0.0, 1.0), 1.6) * (1.0 - smoothstep(0.88, 1.0, along));
-          vec3 col = mix(vec3(0.18, 0.52, 0.98), vec3(0.75, 0.96, 1.0), along);
-          gl_FragColor = vec4(col, fade * 0.42);
+          float ndv = max(dot(normalize(vNormal), normalize(vViewDir)), 0.0);
+          float glow = pow(ndv, 4.6);
+          vec3 col = mix(vec3(0.16, 0.58, 1.02), vec3(0.92, 0.96, 1.12), pow(ndv, 7.0));
+          gl_FragColor = vec4(col, glow * 0.44);
         }
       `,
       transparent: true,
       depthWrite: false,
-      side: THREE.DoubleSide,
       blending: THREE.AdditiveBlending
     });
+    const cometComa = new THREE.Mesh(new THREE.SphereGeometry(3.4, 20, 16), cometComaMat);
+    cometGroup.add(cometComa);
+
+    const cometTailGeo = new THREE.CylinderGeometry(2.5, 0.16, 44.0, 24, 1, true);
+    cometTailGeo.translate(0, 22.0, 0);
+    const cometTailMat = createSoftVolumetricShaftMaterial('#38bdf8', '#e0f7ff', 0.16);
     const cometTail = new THREE.Mesh(cometTailGeo, cometTailMat);
     cometTail.rotation.z = Math.PI;
     cometGroup.add(cometTail);
@@ -3589,6 +4487,9 @@ export class CosmicBlackHoleScene implements ISpace {
     if (this.craterIceMaterial) this.craterIceMaterial.uniforms.uTime.value = elapsedTime;
     if (this.orbitalDebrisShimmerMaterial) this.orbitalDebrisShimmerMaterial.uniforms.uTime.value = elapsedTime;
     if (this.moonBaseHoloBeaconMaterial) this.moonBaseHoloBeaconMaterial.uniforms.uTime.value = elapsedTime;
+    if (this.orreryBeamMaterial) this.orreryBeamMaterial.uniforms.uTime.value = elapsedTime;
+    if (this.probeScanBeamMaterial) this.probeScanBeamMaterial.uniforms.uTime.value = elapsedTime;
+    if (this.flagBannerMaterial) this.flagBannerMaterial.uniforms.uTime.value = elapsedTime;
     if (this.portalGroundHaloMaterial) this.portalGroundHaloMaterial.uniforms.uTime.value = elapsedTime;
     if (this.roverHeadlampMaterial) this.roverHeadlampMaterial.uniforms.uTime.value = elapsedTime;
 
@@ -3717,6 +4618,8 @@ export class CosmicBlackHoleScene implements ISpace {
     if (this.craterIceMaterial?.uniforms?.uBassEnergy) this.craterIceMaterial.uniforms.uBassEnergy.value = safeBass;
     if (this.orbitalDebrisShimmerMaterial?.uniforms?.uBassEnergy) this.orbitalDebrisShimmerMaterial.uniforms.uBassEnergy.value = safeBass;
     if (this.moonBaseHoloBeaconMaterial?.uniforms?.uBassEnergy) this.moonBaseHoloBeaconMaterial.uniforms.uBassEnergy.value = safeBass;
+    if (this.orreryBeamMaterial?.uniforms?.uBassEnergy) this.orreryBeamMaterial.uniforms.uBassEnergy.value = safeBass;
+    if (this.probeScanBeamMaterial?.uniforms?.uBassEnergy) this.probeScanBeamMaterial.uniforms.uBassEnergy.value = safeBass;
     if (this.portalGroundHaloMaterial?.uniforms?.uBassEnergy) this.portalGroundHaloMaterial.uniforms.uBassEnergy.value = safeBass;
   }
 
@@ -3926,11 +4829,11 @@ export class CosmicBlackHoleScene implements ISpace {
   }
 
   public getSpawnPoint(): ISpawnPoint {
-    const x = this.currentConfig?.camera?.spawnPosition?.[0] ?? 0;
-    const z = this.currentConfig?.camera?.spawnPosition?.[2] ?? 22;
+    const x = this.currentConfig?.camera?.spawnPosition?.[0] ?? -15.5;
+    const z = this.currentConfig?.camera?.spawnPosition?.[2] ?? 23.5;
     const groundY = this.getGroundHeight(x, z);
-    const heightOffset = this.currentConfig?.camera?.heightOffset ?? 1.7;
-    const lookAt = this.currentConfig?.camera?.lookAt ?? [-14, 24, -120];
+    const heightOffset = this.currentConfig?.camera?.heightOffset ?? 2.2;
+    const lookAt = this.currentConfig?.camera?.lookAt ?? [-15.5, 22.0, -120];
     return {
       position: new THREE.Vector3(x, groundY + heightOffset, z),
       lookAt: new THREE.Vector3(lookAt[0], lookAt[1], lookAt[2])
@@ -3953,7 +4856,7 @@ export class CosmicBlackHoleScene implements ISpace {
     return [
       {
         name: 'Quantum Stargate Portal',
-        position: new THREE.Vector3(-2, this.getGroundHeight(-2, -6) + 2.4, -6),
+        position: new THREE.Vector3(-3, this.getGroundHeight(-3, -4) + 2.4, -4),
         dwellTime: 10.0
       },
       {
@@ -4029,6 +4932,14 @@ export class CosmicBlackHoleScene implements ISpace {
       disposeBasaltPbrTextures(this.basaltPbrSet);
       this.basaltPbrSet = null;
     }
+    if (this.titaniumPbrSet) {
+      disposeBasaltPbrTextures(this.titaniumPbrSet);
+      this.titaniumPbrSet = null;
+    }
+    if (this.flagBannerTexture) {
+      this.flagBannerTexture.dispose();
+      this.flagBannerTexture = null;
+    }
 
     for (const set of this.pbrSets) {
       disposePbrTextureSet(set);
@@ -4074,6 +4985,9 @@ export class CosmicBlackHoleScene implements ISpace {
     this.runwayLightMat = null;
     this.orbitalDebrisShimmerMaterial = null;
     this.moonBaseHoloBeaconMaterial = null;
+    this.orreryBeamMaterial = null;
+    this.probeScanBeamMaterial = null;
+    this.flagBannerMaterial = null;
     this.surveyMarkerLightMat = null;
     this.portalGroundHaloMaterial = null;
     this.roverHeadlampMaterial = null;
@@ -4089,6 +5003,8 @@ export class CosmicBlackHoleScene implements ISpace {
     this.tidalDebrisSeeds = [];
     this.scatterMeshes = [];
     this.scatterBaseCounts = [];
+    this.calderaWallMeshes = [];
+    this.calderaBaseCounts = [];
     this.coronaMesh = null;
     this.gasGiantMesh = null;
     this.auroraMoonMesh = null;

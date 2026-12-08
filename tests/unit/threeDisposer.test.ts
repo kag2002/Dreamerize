@@ -138,6 +138,23 @@ describe('ThreeResourceDisposer', () => {
     expect(parent.removeChild).toHaveBeenCalledWith(domElement);
   });
 
+  it('disposes scene.background and scene.environment textures and clears references', () => {
+    const scene = new THREE.Scene();
+    const bgTex = new THREE.Texture();
+    const envTex = new THREE.Texture();
+    const spyBg = vi.spyOn(bgTex, 'dispose');
+    const spyEnv = vi.spyOn(envTex, 'dispose');
+    scene.background = bgTex;
+    scene.environment = envTex;
+
+    ThreeResourceDisposer.disposeHierarchy(scene);
+
+    expect(spyBg).toHaveBeenCalledTimes(1);
+    expect(spyEnv).toHaveBeenCalledTimes(1);
+    expect(scene.background).toBeNull();
+    expect(scene.environment).toBeNull();
+  });
+
   it('gracefully handles null or undefined inputs without throwing', () => {
     expect(() => ThreeResourceDisposer.disposeHierarchy(null as any)).not.toThrow();
     expect(() => ThreeResourceDisposer.disposeMaterial(null as any)).not.toThrow();

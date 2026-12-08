@@ -1167,6 +1167,7 @@ function buildBaDinhMausoleumComplex(
     }
   }
 
+  const baDinhLeafPb = new PartsBuilder();
   // NB-063..070: Twin Flanks of Golden-Stem Bamboo Hedges (Tre Ngà Ba Đình) & Floral Parterres
   //   Kept at z = -160.5 and z = -79.5 (>= 7m clear of Mausoleum & Viewing Tribunes!)
   for (const side of [-1, 1]) {
@@ -1174,13 +1175,17 @@ function buildBaDinhMausoleumComplex(
     stonePb.box(56.0, 0.42, 2.2, -886.0, plazaY + 0.21, hedgeZ);
     for (let cl = 0; cl < 14; cl++) {
       const bx = -912.0 + cl * 4.0;
-      // 3 golden bamboo culms per clump + emerald foliage tuft
+      // 3 golden bamboo culms per clump + feathery botanical leafAtlas bamboo sprays (replaces legacy green cones!)
       for (let stem = -1; stem <= 1; stem++) {
         const hCulm = 4.2 + ((cl + stem + 3) % 3) * 0.55;
         goldPb.cyl(0.055, 0.075, hCulm, 4, bx + stem * 0.38, plazaY + 0.35 + hCulm * 0.5, hedgeZ + (stem % 2) * 0.22);
       }
-      addColoredCone(grassAndFoliageVcPb, '#4a9838', 1.45, 2.35, 5, bx, plazaY + 4.35, hedgeZ, cl * 0.5);
-      addColoredCone(grassAndFoliageVcPb, '#5cad44', 1.10, 1.85, 5, bx, plazaY + 5.45, hedgeZ, cl * 0.9);
+      for (let k = 0; k < 2; k++) {
+        const spray = new THREE.PlaneGeometry(2.6, 2.4);
+        spray.rotateY(cl * 0.6 + k * Math.PI * 0.5);
+        spray.translate(bx, plazaY + 4.85, hedgeZ);
+        baDinhLeafPb.addColored(spray, k === 0 ? '#3a7830' : '#4d8e3c');
+      }
     }
 
     // Seasonal crimson & marigold floral parterre beds along East avenue (x = -855)
@@ -1871,8 +1876,75 @@ function buildBaDinhMausoleumComplex(
     false,
     false
   );
+  // Round 42: Lush Hanoi Vườn Bách Thảo & Phủ Chủ Tịch Botanical Shade Trees framing Lăng Chủ Tịch Hồ Chí Minh (0 new materials!)
+  const bdUp = new THREE.Vector3(0, 1, 0);
+  const addBaDinhParkTree = (tx: number, tz: number, height: number, seed: number) => {
+    const r = mulberry32(seed);
+    const ty = ctx.getHeight(tx, tz);
+    const p0 = new THREE.Vector3(tx, ty - 0.5, tz);
+    const pFork = new THREE.Vector3(tx + (r() - 0.5) * 0.4, ty + height * 0.46, tz + (r() - 0.5) * 0.4);
+    barkPb.strut(p0, pFork, height * 0.022, height * 0.036, 5);
+    const palette = ['#214b22', '#2d5e28', '#3a7130', '#488138'];
+    const addSpray = (sx: number, sy: number, sz: number, span: number, hex: string) => {
+      const yaw0 = r() * Math.PI;
+      for (let k = 0; k < 2; k++) {
+        const pl = new THREE.PlaneGeometry(span, span * 0.84);
+        pl.rotateX((r() - 0.5) * 0.25);
+        pl.rotateY(yaw0 + k * Math.PI * 0.5);
+        pl.translate(sx, sy, sz);
+        baDinhLeafPb.addColored(pl, hex);
+      }
+      const cap = new THREE.PlaneGeometry(span * 0.92, span * 0.92);
+      cap.rotateX(-Math.PI * 0.5);
+      cap.translate(sx, sy + span * 0.14, sz);
+      baDinhLeafPb.addColored(cap, hex);
+    };
+    const baseYaw = r() * Math.PI * 2;
+    for (let b = 0; b < 3; b++) {
+      const ang = baseYaw + (b / 3) * Math.PI * 2 + (r() - 0.5) * 0.4;
+      const reach = height * (0.28 + r() * 0.10);
+      const pTip = new THREE.Vector3(pFork.x + Math.cos(ang) * reach, ty + height * (0.74 + r() * 0.14), pFork.z + Math.sin(ang) * reach);
+      barkPb.strut(pFork, pTip, height * 0.010, height * 0.020, 4);
+      addSpray(pTip.x, pTip.y, pTip.z, height * 0.38, palette[Math.floor(r() * palette.length)]);
+    }
+    addSpray(pFork.x, ty + height * 0.88, pFork.z, height * 0.44, palette[2]);
+  };
+  const baDinhBackdropTrees: Array<[number, number, number]> = [
+    // Lush park canopy behind South & North viewing tribunes & Lăng Bác
+    [-932.0, -162.0, 14.5],
+    [-944.0, -168.0, 16.0],
+    [-958.0, -158.0, 16.5],
+    [-968.0, -144.0, 17.5],
+    [-974.0, -126.0, 18.0],
+    [-974.0, -110.0, 17.8],
+    [-968.0, -94.0, 17.0],
+    [-956.0, -82.0, 16.2],
+    [-944.0, -72.0, 15.5],
+    [-930.0, -76.0, 14.2],
+    [-918.0, -164.0, 13.8],
+    [-916.0, -76.0, 13.5],
+    [-984.0, -152.0, 18.5],
+    [-986.0, -134.0, 19.0],
+    [-986.0, -104.0, 18.8],
+    [-982.0, -86.0, 18.0]
+  ];
+  baDinhBackdropTrees.forEach(([tx, tz, th], idx) => {
+    addBaDinhParkTree(tx, tz, th, 16200 + idx * 29);
+  });
+  void bdUp;
+  const baDinhLeafMat =
+    ctx.materialLib?.getOrCreateStandard({
+      map: ctx.pbr.leafAtlas,
+      alphaTest: 0.42,
+      vertexColors: true,
+      roughness: 0.84,
+      metalness: 0.02,
+      side: THREE.DoubleSide
+    }) ?? ctx.materials.bark;
+
   finalizeAndAddMesh(group, silkPb, 'BaDinhHibiscusBlossoms', ctx.materials.lanternSilk, false, false);
   finalizeAndAddMesh(group, grassAndFoliageVcPb, 'BaDinhGrassGridMesh', matVcGrass, false, true);
+  finalizeAndAddMesh(group, baDinhLeafPb, 'BaDinhBotanicalParkCanopy', baDinhLeafMat, false, false);
   finalizeAndAddMesh(group, waterVcPb, 'BaDinhAoCaWaterMesh', matVcWater, false, true);
 
   tagMotifIds(group, ['HV-A04', 'HV-D01', 'HV-I01', 'NB-001', 'NB-050', 'NB-100', 'NB-110']);
@@ -2473,11 +2545,56 @@ function buildHanoiOperaLongBienComplex(
   }
 
   // Boulevard shade trees along North & South plaza margins (z = -268.2 and z = -211.8, >= 7.5m clear of Opera roofs!)
-  for (const tz of [-268.2, -211.8]) {
-    for (const tx of [968.0, 986.0, 1004.0]) {
-      addTropicalTree(barkPb, vcFoliageAndTrainPb, tx, opBaseY, tz, 4.2, 2.35, ['#2b6d2e', '#38823b', '#48964a']);
+  // Round 46: Replaced primitive IcosahedronGeometry blob trees with botanical leafAtlas Hanoi boulevard trees (-1,800+ tris, 0 new materials!)
+  const operaLeafPb = new PartsBuilder();
+  const addOperaBoulevardTree = (tx: number, tz: number, height: number, seed: number) => {
+    const r = mulberry32(seed);
+    const ty = Math.max(opBaseY, ctx.getHeight(tx, tz));
+    const p0 = new THREE.Vector3(tx, ty - 0.4, tz);
+    const pFork = new THREE.Vector3(tx + (r() - 0.5) * 0.35, ty + height * 0.48, tz + (r() - 0.5) * 0.35);
+    barkPb.strut(p0, pFork, height * 0.024, height * 0.038, 5);
+    const palette = ['#235426', '#2f6b2e', '#3c7d36', '#4a8e40'];
+    const addSpray = (sx: number, sy: number, sz: number, span: number, hex: string) => {
+      const yaw0 = r() * Math.PI;
+      for (let k = 0; k < 2; k++) {
+        const pl = new THREE.PlaneGeometry(span, span * 0.84);
+        pl.rotateX((r() - 0.5) * 0.22);
+        pl.rotateY(yaw0 + k * Math.PI * 0.5);
+        pl.translate(sx, sy, sz);
+        operaLeafPb.addColored(pl, hex);
+      }
+      const cap = new THREE.PlaneGeometry(span * 0.92, span * 0.92);
+      cap.rotateX(-Math.PI * 0.5);
+      cap.translate(sx, sy + span * 0.14, sz);
+      operaLeafPb.addColored(cap, hex);
+    };
+    const baseYaw = r() * Math.PI * 2;
+    for (let b = 0; b < 3; b++) {
+      const ang = baseYaw + (b / 3) * Math.PI * 2 + (r() - 0.5) * 0.4;
+      const reach = height * (0.28 + r() * 0.10);
+      const pTip = new THREE.Vector3(
+        pFork.x + Math.cos(ang) * reach,
+        ty + height * (0.74 + r() * 0.14),
+        pFork.z + Math.sin(ang) * reach
+      );
+      barkPb.strut(pFork, pTip, height * 0.011, height * 0.022, 4);
+      addSpray(pTip.x, pTip.y, pTip.z, height * 0.42, palette[Math.floor(r() * palette.length)]);
     }
-  }
+    addSpray(pFork.x, ty + height * 0.88, pFork.z, height * 0.46, palette[2]);
+  };
+  const operaBoulevardTrees: Array<[number, number, number]> = [
+    [960.0, -267.5, 11.5],
+    [968.0, -268.2, 10.6],
+    [986.0, -268.2, 11.2],
+    [1004.0, -268.2, 10.8],
+    [1018.0, -268.5, 11.4],
+    [968.0, -211.8, 10.4],
+    [986.0, -211.8, 11.0],
+    [1004.0, -211.8, 10.6]
+  ];
+  operaBoulevardTrees.forEach(([tx, tz, th], idx) => {
+    addOperaBoulevardTree(tx, tz, th, 17400 + idx * 31);
+  });
 
   // --------------------------------------------------------------------------
   // B. CẦU LONG BIÊN LỊCH SỬ, SÔNG HỒNG & BÃI GIỮA ((1068, -240), z = -315..-165, 150m!)
@@ -3292,6 +3409,16 @@ function buildHanoiOperaLongBienComplex(
     false
   );
   finalizeAndAddMesh(group, silkPb, 'RedRiverBoatLanterns', ctx.materials.lanternSilk, false, false);
+  const operaLeafMat =
+    ctx.materialLib?.getOrCreateStandard({
+      map: ctx.pbr.leafAtlas,
+      alphaTest: 0.42,
+      vertexColors: true,
+      roughness: 0.84,
+      metalness: 0.02,
+      side: THREE.DoubleSide
+    }) ?? ctx.materials.bark;
+  finalizeAndAddMesh(group, operaLeafPb, 'OperaBoulevardBotanicalCanopy', operaLeafMat, false, false);
   finalizeAndAddMesh(group, vcFoliageAndTrainPb, 'OperaShuttersTrainAndBaiGiuaFoliage', matVcSolid, false, true);
   finalizeAndAddMesh(group, vcRiverWaterPb, 'SongHongRiverAndFountainWater', matVcRiver, false, true);
 

@@ -151,10 +151,11 @@ export const VIETNAM_POI_SPECS: ReadonlyArray<PoiSpec> = [
   {
     name: 'Ha Long Bay & Rice Terraces Overlook',
     region: 'I. Miền Bắc',
-    x: 0.0,
-    z: -255.0,
-    elevationOffset: 22.0,
-    lookAt: [0.0, 18.0, -450.0],
+    x: -18.0,
+    z: -342.0,
+    elevationOffset: 17.5,
+    minY: 17.5,
+    lookAt: [4.0, 12.0, -432.0],
     dwellTime: 10.0
   },
   {
@@ -241,37 +242,37 @@ export const VIETNAM_POI_SPECS: ReadonlyArray<PoiSpec> = [
   {
     name: 'Cứ Điểm Điện Biên Phủ — Đồi A1',
     region: 'I. Miền Bắc',
-    x: -820.0,
-    z: -422.0,
-    elevationOffset: 3.8,
-    lookAt: [-820.0, 44.0, -545.0],
+    x: -822.0,
+    z: -468.0,
+    elevationOffset: 6.2,
+    lookAt: [-828.0, 26.5, -528.0],
     dwellTime: 9.5
   },
   {
     name: 'Đại Thuỷ Chiến Sông Bạch Đằng',
     region: 'I. Miền Bắc',
-    x: -162.0,
-    z: -662.0,
-    elevationOffset: 9.0,
-    lookAt: [-240.0, 11.0, -738.0],
+    x: -204.0,
+    z: -644.0,
+    elevationOffset: 10.6,
+    lookAt: [-242.0, 9.6, -752.0],
     dwellTime: 10.0
   },
   {
     name: 'Lăng Chủ Tịch Hồ Chí Minh & Quảng Trường Ba Đình',
     region: 'I. Miền Bắc',
     x: -876.0,
-    z: -120.0,
-    elevationOffset: 4.8,
-    lookAt: [-940.0, 9.2, -120.0],
+    z: -98.0,
+    elevationOffset: 6.4,
+    lookAt: [-936.0, 10.5, -122.0],
     dwellTime: 10.0
   },
   {
     name: 'Nhà Hát Lớn Hà Nội & Cầu Long Biên',
     region: 'I. Miền Bắc',
-    x: 958.0,
+    x: 954.0,
     z: -222.0,
-    elevationOffset: 8.5,
-    lookAt: [1022.0, 12.5, -240.0],
+    elevationOffset: 9.0,
+    lookAt: [1024.0, 12.5, -240.0],
     dwellTime: 10.0
   },
   {
@@ -307,10 +308,10 @@ export const VIETNAM_POI_SPECS: ReadonlyArray<PoiSpec> = [
   {
     name: 'Cố đô Huế — Ngọ Môn',
     region: 'II. Miền Trung & Tây Nguyên',
-    x: -106.0,
-    z: 44.0,
-    elevationOffset: 12.5,
-    lookAt: [-178.0, 13.5, 52.0],
+    x: -140.5,
+    z: 61.5,
+    elevationOffset: 5.6,
+    lookAt: [-185.0, 9.6, 51.5],
     dwellTime: 9.5
   },
   {
@@ -388,46 +389,46 @@ export const VIETNAM_POI_SPECS: ReadonlyArray<PoiSpec> = [
   {
     name: 'Đại Nội Huế — Điện Thái Hòa',
     region: 'II. Miền Trung & Tây Nguyên',
-    x: -646.0,
+    x: -639.0,
     z: 80.0,
-    elevationOffset: 2.2,
-    lookAt: [-692.0, 4.2, 80.0],
+    elevationOffset: 3.4,
+    lookAt: [-685.0, 5.4, 80.0],
     dwellTime: 10.0
   },
   {
     name: 'Quảng Trường Hội Quán & Đèn Lồng Hội An',
     region: 'II. Miền Trung & Tây Nguyên',
     x: 640.0,
-    z: 206.0,
-    elevationOffset: 2.5,
-    lookAt: [640.0, 5.8, 128.0],
+    z: 146.0,
+    elevationOffset: 2.8,
+    lookAt: [640.0, 6.4, 118.0],
     dwellTime: 9.5
   },
   {
     name: 'Bến Sông Hoài Đêm Hoa Đăng',
     region: 'II. Miền Trung & Tây Nguyên',
-    x: 705.0,
-    z: 318.0,
-    elevationOffset: 3.0,
-    lookAt: [775.0, 3.2, 248.0],
+    x: 744.0,
+    z: 288.0,
+    elevationOffset: 4.0,
+    lookAt: [768.0, 4.0, 248.0],
     dwellTime: 9.5
   },
   {
     name: 'Thung Lũng Sơn Mài Long Vân — Rồng Đại Việt',
     region: 'II. Miền Trung & Tây Nguyên',
     x: 820.0,
-    z: 42.0,
-    elevationOffset: 4.5,
-    lookAt: [820.0, 18.0, -96.0],
+    z: -64.0,
+    elevationOffset: 6.8,
+    lookAt: [820.0, 29.0, -122.0],
     dwellTime: 10.0
   },
   {
     name: 'Không Gian Thổ Cẩm Tây Nguyên & Vòm Nón Lá',
     region: 'II. Miền Trung & Tây Nguyên',
-    x: -840.0,
-    z: 198.0,
-    elevationOffset: 2.8,
-    lookAt: [-840.0, 26.0, 106.0],
+    x: -393.5,
+    z: 53.5,
+    elevationOffset: 4.2,
+    lookAt: [-405.0, 22.0, 42.0],
     dwellTime: 9.5
   },
   {
@@ -443,11 +444,11 @@ export const VIETNAM_POI_SPECS: ReadonlyArray<PoiSpec> = [
   {
     name: 'Bến Thuyền Rồng Sông Hương — Ca Huế',
     region: 'II. Miền Trung & Tây Nguyên',
-    x: -982.0,
-    z: 164.0,
-    elevationOffset: 4.2,
+    x: -938.0,
+    z: 171.0,
+    elevationOffset: 4.5,
     minY: 5.5,
-    lookAt: [-956.0, 3.8, 172.0],
+    lookAt: [-962.0, 5.2, 166.0],
     dwellTime: 9.5
   },
   {
@@ -462,11 +463,11 @@ export const VIETNAM_POI_SPECS: ReadonlyArray<PoiSpec> = [
   {
     name: 'Quần Đảo Hoàng Sa — Cột Mốc Chủ Quyền (Đà Nẵng)',
     region: 'II. Miền Trung & Tây Nguyên',
-    x: 1032.0,
-    z: 194.0,
-    elevationOffset: 10.5,
-    minY: 10.5,
-    lookAt: [1062.0, 9.5, 162.0],
+    x: 1059.0,
+    z: 174.0,
+    elevationOffset: 3.4,
+    minY: 5.4,
+    lookAt: [1058.0, 9.6, 154.0],
     dwellTime: 10.0
   },
 
@@ -474,28 +475,28 @@ export const VIETNAM_POI_SPECS: ReadonlyArray<PoiSpec> = [
   {
     name: 'Chợ Bến Thành — TP. Hồ Chí Minh',
     region: 'III. Miền Nam & Hải Đảo',
-    x: -152.0,
-    z: 120.0,
-    elevationOffset: 8.5,
-    lookAt: [-152.0, 14.0, 190.0],
+    x: -135.0,
+    z: 126.0,
+    elevationOffset: 7.4,
+    lookAt: [-152.0, 13.5, 186.0],
     dwellTime: 9.0
   },
   {
     name: 'Dinh Độc Lập — TP. Hồ Chí Minh',
     region: 'III. Miền Nam & Hải Đảo',
-    x: 16.0,
-    z: 148.0,
-    elevationOffset: 9.5,
-    lookAt: [0.0, 12.5, 225.0],
+    x: 0.0,
+    z: 158.0,
+    elevationOffset: 7.4,
+    lookAt: [0.0, 12.2, 222.0],
     dwellTime: 9.5
   },
   {
     name: 'Nhà thờ Đức Bà — Sài Gòn',
     region: 'III. Miền Nam & Hải Đảo',
-    x: 146.0,
-    z: 84.0,
-    elevationOffset: 12.0,
-    lookAt: [138.0, 26.0, 178.0],
+    x: 138.0,
+    z: 102.0,
+    elevationOffset: 7.4,
+    lookAt: [138.0, 24.5, 186.0],
     dwellTime: 9.5
   },
   {
@@ -519,10 +520,10 @@ export const VIETNAM_POI_SPECS: ReadonlyArray<PoiSpec> = [
   {
     name: 'Chợ nổi Cái Răng — Cần Thơ',
     region: 'III. Miền Nam & Hải Đảo',
-    x: -72.0,
-    z: 330.0,
-    elevationOffset: 7.5,
-    lookAt: [-72.0, 2.5, 365.0],
+    x: -44.0,
+    z: 344.0,
+    elevationOffset: 8.8,
+    lookAt: [-82.0, 3.2, 376.0],
     dwellTime: 9.5
   },
   {
@@ -575,9 +576,9 @@ export const VIETNAM_POI_SPECS: ReadonlyArray<PoiSpec> = [
     name: 'Quảng Trường Trống Đồng & Vườn Chuối Lạc Việt',
     region: 'III. Miền Nam & Hải Đảo',
     x: -680.0,
-    z: 438.0,
-    elevationOffset: 2.8,
-    lookAt: [-680.0, 9.5, 385.0],
+    z: 432.0,
+    elevationOffset: 5.8,
+    lookAt: [-680.0, 10.5, 382.0],
     dwellTime: 9.5
   },
   {

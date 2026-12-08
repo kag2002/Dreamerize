@@ -480,6 +480,12 @@ function createHipRoofGeometry(w: number, h: number, d: number): THREE.BufferGeo
  *   wildflowers, fluttering butterflies & 360° soaring white seagulls
  * - Integrated `CinematicPipeline` HDR bloom + post-processing with zero-leak lifecycle
  */
+const _gvMistFogTint = new THREE.Color('#cfe0ed');
+const _gvRainFogTint = new THREE.Color('#70849c');
+const _gvRainCloudTint = new THREE.Color('#b0bfd1');
+const _gvRainCloudShadow = new THREE.Color('#3f5169');
+const _gvScratchSunDir = new THREE.Vector3();
+
 export class GhibliValleyScene implements ISpace {
   readonly id = 'space-ghibli-valley';
   readonly name = 'Thế giới Ghibli';
@@ -8868,15 +8874,15 @@ export class GhibliValleyScene implements ISpace {
 
     if (nextWeather === 'mist') {
       fogDensity *= 1.9;
-      fogTint.lerp(new THREE.Color('#cfe0ed'), 0.45);
+      fogTint.lerp(_gvMistFogTint, 0.45);
       cloudCoverage = Math.min(0.88, cloudCoverage + 0.14);
     } else if (nextWeather === 'rain') {
       fogDensity *= 1.65;
       sunIntensity *= 0.72;
-      fogTint.lerp(new THREE.Color('#70849c'), 0.55);
+      fogTint.lerp(_gvRainFogTint, 0.55);
       cloudCoverage = Math.min(0.92, cloudCoverage + 0.22);
-      cloudTint.lerp(new THREE.Color('#b0bfd1'), 0.45);
-      cloudShadow.lerp(new THREE.Color('#3f5169'), 0.45);
+      cloudTint.lerp(_gvRainCloudTint, 0.45);
+      cloudShadow.lerp(_gvRainCloudShadow, 0.45);
       godRayStrength = 0.04;
     } else if (nextWeather === 'fireflies') {
       fogDensity *= 1.15;
@@ -9110,7 +9116,7 @@ export class GhibliValleyScene implements ISpace {
         }
         if (Array.isArray(newConfig.lighting.directional.position) && newConfig.lighting.directional.position.length >= 3) {
           const [lx, ly, lz] = newConfig.lighting.directional.position;
-          const sunDir = new THREE.Vector3(lx, ly, lz).normalize();
+          const sunDir = _gvScratchSunDir.set(lx, ly, lz).normalize();
           this.directionalLight.position
             .copy(this.directionalLight.target.position)
             .addScaledVector(sunDir, 135);

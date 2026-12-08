@@ -110,5 +110,19 @@ describe('spaceSchema Unit Tests', () => {
       const result = updateSpaceSchema.safeParse(input);
       expect(result.success).toBe(true);
     });
+
+    it('rejects oversized color strings, non-finite vectors, and out-of-range camera FOV', () => {
+      const badColor = structuredClone(DEFAULT_STARRY_NIGHT_CONFIG);
+      badColor.fog.color = '#' + 'f'.repeat(64);
+      expect(spaceConfigSchema.safeParse(badColor).success).toBe(false);
+
+      const badVec = structuredClone(DEFAULT_STARRY_NIGHT_CONFIG);
+      badVec.camera.spawnPosition = [0, Number.POSITIVE_INFINITY, 0];
+      expect(spaceConfigSchema.safeParse(badVec).success).toBe(false);
+
+      const badFov = structuredClone(DEFAULT_STARRY_NIGHT_CONFIG);
+      badFov.camera.fov = 220;
+      expect(spaceConfigSchema.safeParse(badFov).success).toBe(false);
+    });
   });
 });

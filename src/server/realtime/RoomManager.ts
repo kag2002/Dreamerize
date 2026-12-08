@@ -10,6 +10,9 @@ import {
 
 export const MAX_PLAYERS_PER_ROOM = 32;
 export const MAX_ROOMS = 500;
+export const MAX_ROOM_CODE_LEN = 32;
+export const MAX_PENDING_EVENTS = 256;
+export const MAX_SPAWN_COORD = 4096;
 export const CHAT_RATE_LIMIT_MS = 500;
 export const EMOTE_RATE_LIMIT_MS = 350;
 export const STICKER_RATE_LIMIT_MS = 600;
@@ -18,6 +21,8 @@ export const MAX_BOT_SPAWN_PER_REQUEST = 12;
 export const HEARTBEAT_INTERVAL_MS = 500;
 export const MAX_SOCKET_BUFFERED_BYTES = 256 * 1024;
 
+const SPACE_SLUG_RE = /^[a-zA-Z0-9_-]{1,64}$/;
+const MAX_CODE_GENERATION_ATTEMPTS = 32;
 const CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 const CODE_DIGITS = '23456789';
 
@@ -46,7 +51,11 @@ interface RoomInstance {
 }
 
 export function normalizeRoomCode(code: string): string {
-  return code.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+  return code.trim().slice(0, MAX_ROOM_CODE_LEN).toUpperCase().replace(/[^A-Z0-9-]/g, '');
+}
+
+export function isValidSpaceSlug(slug: string): boolean {
+  return typeof slug === 'string' && SPACE_SLUG_RE.test(slug);
 }
 
 /**
@@ -110,6 +119,16 @@ export class RoomManager implements IRoomRegistry {
     msg: Extract<ClientMessage, { type: 'join_room' }>,
     nowMs = Date.now(),
   ): boolean {
+    const spaceSlug = typeof msg.spaceSlug === 'string' ? msg.spaceSlug.trim() : '';
+    if (!isValidSpaceSlug(spaceSlug)) {
+      this.sendToSocket(socket, {
+        type: 'error',
+        code: 'INVALID_SPACE',
+        message: 'spaceSlug must be 1-64 alphanumeric, dash, or underscore characters',
+      });
+      return false;
+    }
+
     if (this.clientToRoom.has(clientId)) {
       this.removeClient(clientId);
     }
@@ -125,7 +144,7 @@ export class RoomManager implements IRoomRegistry {
         });
         return false;
       }
-      room = this.createRoomInstance(msg.spaceSlug, false, msg.spawnPos, nowMs);
+      room = this.createRoomInstance(spaceSlug, false, msg.spawnPos, nowMs);
     } else if (msg.mode === 'private_join') {
       const normalized = normalizeRoomCode(msg.roomCode ?? '');
       if (!normalized) {
@@ -141,7 +160,7 @@ export class RoomManager implements IRoomRegistry {
         this.sendToSocket(socket, {
           type: 'error',
           code: 'ROOM_NOT_FOUND',
-          message: `Room ${normalized} was not found`,
+          message: 'Room was not found',
         });
         return false;
       }
@@ -154,7 +173,7 @@ export class RoomManager implements IRoomRegistry {
         return false;
       }
     } else {
-      room = this.findAvailablePublicRoom(msg.spaceSlug);
+      room = this.findAvailablePublicRoom(spaceSlug);
       if (!room) {
         if (this.rooms.size >= MAX_ROOMS) {
           this.sendToSocket(socket, {
@@ -164,7 +183,7 @@ export class RoomManager implements IRoomRegistry {
           });
           return false;
         }
-        room = this.createRoomInstance(msg.spaceSlug, true, msg.spawnPos, nowMs);
+        room = this.createRoomInstance(spaceSlug, true, msg.spawnPos, nowMs);
       }
     }
 
@@ -399,6 +418,9 @@ export class RoomManager implements IRoomRegistry {
       const stepEvents = room.sim.step(dtSec, nowMs);
       if (stepEvents.length > 0) {
         room.pendingEvents.push(...stepEvents);
+        if (room.pendingEvents.length > MAX_PENDING_EVENTS) {
+          room.pendingEvents.splice(0, room.pendingEvents.length - MAX_PENDING_EVENTS);
+        }
       }
 
       const playerCount = room.sim.players.size;
@@ -516,27 +538,29 @@ export class RoomManager implements IRoomRegistry {
   }
 
   private generatePublicCode(): string {
-    let code: string;
-    do {
+    for (let attempt = 0; attempt < MAX_CODE_GENERATION_ATTEMPTS; attempt++) {
       this.publicSeq += 1;
       const suffix = this.randomCodeSuffix(3);
-      code = `PUB-${suffix}${this.publicSeq}`;
-    } while (this.rooms.has(code));
-    return code;
+      const code = `PUB-${suffix}${this.publicSeq}`;
+      if (!this.rooms.has(code)) return code;
+    }
+    this.publicSeq += 1;
+    return `PUB-${Date.now().toString(36).toUpperCase()}${this.publicSeq}`;
   }
 
   private generatePrivateCode(): string {
-    let code: string;
-    do {
+    for (let attempt = 0; attempt < MAX_CODE_GENERATION_ATTEMPTS; attempt++) {
       let letters = '';
       let digits = '';
       for (let i = 0; i < 3; i++) {
         letters += CODE_LETTERS[randomInt(0, CODE_LETTERS.length)];
         digits += CODE_DIGITS[randomInt(0, CODE_DIGITS.length)];
       }
-      code = `${letters}${digits}`;
-    } while (this.rooms.has(code));
-    return code;
+      const code = `${letters}${digits}`;
+      if (!this.rooms.has(code)) return code;
+    }
+    this.publicSeq += 1;
+    return `${this.randomCodeSuffix(4)}${this.publicSeq}`;
   }
 
   private randomCodeSuffix(len: number): string {
@@ -547,27 +571,35 @@ export class RoomManager implements IRoomRegistry {
     return out;
   }
 
+  private sanitizeSpawnPos(requested?: [number, number, number]): [number, number, number] | undefined {
+    if (!requested || requested.length !== 3) return undefined;
+    const clampCoord = (v: number): number =>
+      Number.isFinite(v) ? Math.max(-MAX_SPAWN_COORD, Math.min(MAX_SPAWN_COORD, v)) : 0;
+    return [clampCoord(requested[0]), clampCoord(requested[1]), clampCoord(requested[2])];
+  }
+
   private pickNonOverlappingSpawn(
     sim: RoomSimulation,
     requested?: [number, number, number],
   ): [number, number, number] | undefined {
-    if (!requested) return undefined;
+    const safeRequested = this.sanitizeSpawnPos(requested);
+    if (!safeRequested) return undefined;
     let tooClose = false;
     for (const p of sim.players.values()) {
-      if (Math.hypot(p.pos[0] - requested[0], p.pos[2] - requested[2]) < 2.1) {
+      if (Math.hypot(p.pos[0] - safeRequested[0], p.pos[2] - safeRequested[2]) < 2.1) {
         tooClose = true;
         break;
       }
     }
-    if (!tooClose) return requested;
+    if (!tooClose) return safeRequested;
 
     const index = sim.players.size;
     const angle = (index * 2.39996) % (Math.PI * 2);
     const radius = 2.4 + (index % 3) * 0.7;
     return [
-      requested[0] + Math.cos(angle) * radius,
-      requested[1],
-      requested[2] + Math.sin(angle) * radius,
+      safeRequested[0] + Math.cos(angle) * radius,
+      safeRequested[1],
+      safeRequested[2] + Math.sin(angle) * radius,
     ];
   }
 

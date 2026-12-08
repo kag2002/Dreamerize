@@ -32,6 +32,15 @@ import {
   getStreamCenterX
 } from './starryNightTownBuilder';
 
+// Pre-allocated weather tint constants to avoid per-transition THREE.Color heap allocations
+const SN_MIST_FOG_TINT = new THREE.Color('#2c4368');
+const SN_MIST_HORIZON_TINT = new THREE.Color('#3e5a78');
+const SN_RAIN_FOG_TINT = new THREE.Color('#13223b');
+const SN_RAIN_SKY_TOP_TINT = new THREE.Color('#060c1f');
+const SN_RAIN_SKY_BOTTOM_TINT = new THREE.Color('#142540');
+const SN_RAIN_HORIZON_TINT = new THREE.Color('#1c3048');
+const SN_FIREFLIES_FOG_TINT = new THREE.Color('#091329');
+
 /**
  * Analytical height function for "The Starry Night" terrain.
  * h(x, z) = 1.8 * cos(0.03*x) * cos(0.03*z) - 0.0005*(x^2 + z^2) + 0.5 * sin(0.06*x)
@@ -2688,17 +2697,17 @@ export class StarryNightScene implements ISpace {
 
     if (nextWeather === 'mist') {
       fogDensity *= 1.85;
-      fogColor.lerp(new THREE.Color('#2c4368'), 0.48);
-      skyHorizon.lerp(new THREE.Color('#3e5a78'), 0.42);
+      fogColor.lerp(SN_MIST_FOG_TINT, 0.48);
+      skyHorizon.lerp(SN_MIST_HORIZON_TINT, 0.42);
       moonGlow *= 0.88;
       windMul = 0.72;
       swayMul = 0.80;
     } else if (nextWeather === 'rain') {
       fogDensity *= 1.55;
-      fogColor.lerp(new THREE.Color('#13223b'), 0.58);
-      skyTop.lerp(new THREE.Color('#060c1f'), 0.45);
-      skyBottom.lerp(new THREE.Color('#142540'), 0.50);
-      skyHorizon.lerp(new THREE.Color('#1c3048'), 0.50);
+      fogColor.lerp(SN_RAIN_FOG_TINT, 0.58);
+      skyTop.lerp(SN_RAIN_SKY_TOP_TINT, 0.45);
+      skyBottom.lerp(SN_RAIN_SKY_BOTTOM_TINT, 0.50);
+      skyHorizon.lerp(SN_RAIN_HORIZON_TINT, 0.50);
       dirIntensity *= 0.74;
       moonDirIntensity *= 0.78;
       ambientIntensity *= 0.88;
@@ -2712,7 +2721,7 @@ export class StarryNightScene implements ISpace {
       exposureBias = 0.98;
     } else if (nextWeather === 'fireflies') {
       fogDensity *= 1.12;
-      fogColor.lerp(new THREE.Color('#091329'), 0.35);
+      fogColor.lerp(SN_FIREFLIES_FOG_TINT, 0.35);
       starMul *= 1.18;
       moonGlow *= 1.06;
       windMul = 0.75;

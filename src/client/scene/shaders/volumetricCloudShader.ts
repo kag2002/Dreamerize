@@ -509,7 +509,7 @@ export const volumetricCloudFragmentShader = /* glsl */ `
       float h = clamp((r - rBase) / slabThickness, 0.0, 1.0);
 
       float baseFlat = smoothstep(0.0, 0.18, h);
-      float topTaper = smoothstep(1.0, 0.36, h);
+      float topTaper = 1.0 - smoothstep(0.36, 1.0, h);
       float heightProfile = baseFlat * mix(0.62, 1.0, topTaper);
       if (heightProfile <= 0.005) {
         continue;

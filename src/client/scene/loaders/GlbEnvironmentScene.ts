@@ -30,6 +30,7 @@ export class GlbEnvironmentScene implements ISpace {
   private scene: THREE.Scene;
   private currentConfig: SpaceConfig | null = null;
   private isInitialized = false;
+  private initToken = 0;
 
   // Loaders & IBL
   private dracoLoader: DRACOLoader | null = null;
@@ -82,6 +83,7 @@ export class GlbEnvironmentScene implements ISpace {
     if (this.isInitialized) {
       this.dispose();
     }
+    const myToken = ++this.initToken;
 
     this.scene = new THREE.Scene();
     const cfgAny = config as any;
@@ -183,7 +185,7 @@ export class GlbEnvironmentScene implements ISpace {
     gltfLoader.setKTX2Loader(this.ktx2Loader);
     gltfLoader.setMeshoptDecoder(MeshoptDecoder);
 
-    // 3. Load GLTF/GLB asset (clean up decoder workers if loading fails)
+    // 3. Load GLTF/GLB asset (clean up decoder workers if loading fails or dispose() raced mid-load)
     let gltf;
     try {
       gltf = await gltfLoader.loadAsync(assetUrl);
@@ -193,6 +195,14 @@ export class GlbEnvironmentScene implements ISpace {
       this.ktx2Loader?.dispose();
       this.ktx2Loader = null;
       throw err;
+    }
+    if (myToken !== this.initToken) {
+      if (gltf?.scene) ThreeResourceDisposer.disposeHierarchy(gltf.scene);
+      this.dracoLoader?.dispose();
+      this.dracoLoader = null;
+      this.ktx2Loader?.dispose();
+      this.ktx2Loader = null;
+      return;
     }
     this.modelRoot = gltf.scene || gltf.scenes?.[0] || new THREE.Group();
     this.modelRoot.name = 'GlbEnvironmentRoot';
@@ -315,7 +325,7 @@ export class GlbEnvironmentScene implements ISpace {
           float sunDot = max(dot(d, uSunDir), 0.0);
           col += vec3(1.0, 0.94, 0.80) * (pow(sunDot, 12.0) * 0.24 + smoothstep(0.997, 0.9995, sunDot) * 1.2);
           if (d.y < 0.0) {
-            col = mix(col, uHorizonColor * 0.86, smoothstep(0.0, -0.25, d.y));
+            col = mix(col, uHorizonColor * 0.86, 1.0 - smoothstep(-0.25, 0.0, d.y));
           }
           gl_FragColor = vec4(col, 1.0);
         }
@@ -551,7 +561,23 @@ export class GlbEnvironmentScene implements ISpace {
   }
 
   public dispose(): void {
-    if (!this.isInitialized) return;
+    this.initToken++;
+    if (!this.isInitialized) {
+      if (this.dracoLoader) {
+        this.dracoLoader.dispose();
+        this.dracoLoader = null;
+      }
+      if (this.ktx2Loader) {
+        this.ktx2Loader.dispose();
+        this.ktx2Loader = null;
+      }
+      if (this.envRenderTarget) {
+        this.envRenderTarget.dispose();
+        this.envRenderTarget = null;
+      }
+      ThreeResourceDisposer.disposeHierarchy(this.scene);
+      return;
+    }
 
     if (this.mixer && this.modelRoot) {
       this.mixer.stopAllAction();

@@ -1189,24 +1189,24 @@ export function buildOnePillarPagodaComplex(
     : ctx.materials.stone;
   const petalMat = ctx.materialLib
     ? ctx.materialLib.getOrCreateStandard({
-        color: '#ffffff',
-        vertexColors: true,
-        roughness: 0.40,
-        metalness: 0.02,
-        emissive: '#3b0c1e',
-        emissiveIntensity: 0.12,
-        side: THREE.DoubleSide
-      })
+      color: '#ffffff',
+      vertexColors: true,
+      roughness: 0.40,
+      metalness: 0.02,
+      emissive: '#3b0c1e',
+      emissiveIntensity: 0.12,
+      side: THREE.DoubleSide
+    })
     : ctx.materials.whitePlaster;
   const coreMat = ctx.materialLib
     ? ctx.materialLib.getOrCreateStandard({
-        color: '#ffffff',
-        vertexColors: true,
-        roughness: 0.56,
-        metalness: 0.05,
-        emissive: '#5a3d00',
-        emissiveIntensity: 0.16
-      })
+      color: '#ffffff',
+      vertexColors: true,
+      roughness: 0.56,
+      metalness: 0.05,
+      emissive: '#5a3d00',
+      emissiveIntensity: 0.16
+    })
     : ctx.materials.gold;
 
   const lotusLeaves = new THREE.InstancedMesh(leafGeo, leafMat, leafCount);
@@ -1306,21 +1306,21 @@ export function buildOnePillarPagodaComplex(
   // Merge all static batches
   const foliageMat = ctx.materialLib
     ? ctx.materialLib.getOrCreateStandard({
-        map: ctx.pbr.leafAtlas,
-        alphaTest: 0.42,
-        vertexColors: true,
-        roughness: 0.84,
-        metalness: 0.02,
-        side: THREE.DoubleSide
-      })
+      map: ctx.pbr.leafAtlas,
+      alphaTest: 0.42,
+      vertexColors: true,
+      roughness: 0.84,
+      metalness: 0.02,
+      side: THREE.DoubleSide
+    })
     : ctx.materials.stone;
   const glowMat = ctx.materialLib
     ? ctx.materialLib.getOrCreateStandard({
-        color: '#ffe8a8',
-        emissive: '#ffaa33',
-        emissiveIntensity: 2.5,
-        roughness: 0.25
-      })
+      color: '#ffe8a8',
+      emissive: '#ffaa33',
+      emissiveIntensity: 2.5,
+      roughness: 0.25
+    })
     : ctx.materials.gold;
 
   const atlasMesh = createMergedMesh('OnePillarAtlasMesh', atlasParts, pack.hanoiIconsMasterAtlasMat, true, true);
@@ -3189,21 +3189,21 @@ export function buildHoanKiemComplex(ctx: VietnamBuilderContext): THREE.Group {
   // Merge all static batches
   const foliageMat = ctx.materialLib
     ? ctx.materialLib.getOrCreateStandard({
-        map: ctx.pbr.leafAtlas,
-        alphaTest: 0.42,
-        vertexColors: true,
-        roughness: 0.84,
-        metalness: 0.02,
-        side: THREE.DoubleSide
-      })
+      map: ctx.pbr.leafAtlas,
+      alphaTest: 0.42,
+      vertexColors: true,
+      roughness: 0.84,
+      metalness: 0.02,
+      side: THREE.DoubleSide
+    })
     : ctx.materials.stone;
   const glowMat = ctx.materialLib
     ? ctx.materialLib.getOrCreateStandard({
-        color: '#fff0b8',
-        emissive: '#ffaa33',
-        emissiveIntensity: 2.5,
-        roughness: 0.25
-      })
+      color: '#fff0b8',
+      emissive: '#ffaa33',
+      emissiveIntensity: 2.5,
+      roughness: 0.25
+    })
     : ctx.materials.gold;
 
   const atlasMesh = createMergedMesh('HoanKiemAtlasMesh', atlasParts, pack.hanoiIconsMasterAtlasMat, true, true);

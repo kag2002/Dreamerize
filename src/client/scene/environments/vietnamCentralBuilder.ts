@@ -1142,9 +1142,15 @@ function buildHueImperialCitadel(
     [30.0, 44.5, 0],
     [34.5, 44.5, 0]
   ];
+  // Outer Thanh-Stone Royal Forecourt Plaza (*Quảng Trường Ngọ Môn*) sealing the depressed meadow/waterline under Tứ Trụ Nghi Môn & Cửu Vị Thần Công
+  addBox(stoneParts, 60.0, 3.14, 21.5, 9.0, -1.23, 50.2);
+  addBox(marbleParts, 60.6, 0.24, 0.72, 9.0, 0.42, 60.8);
+  addBox(marbleParts, 0.72, 0.24, 21.6, 39.0, 0.42, 50.2);
+  // Raised Imperial Brick & Thanh-Stone Ceremonial Artillery Terrace for Cửu Vị Thần Công cannons (replaces cannons resting on bare uneven grass!)
+  addBox(brickParts, 19.2, 0.56, 5.4, 27.75, 0.42, 44.5);
+  addBox(marbleParts, 19.8, 0.16, 5.8, 27.75, 0.72, 44.5);
   for (const [canX, canZ, canRot] of cannonPlacements) {
-    const [cwx, cwz] = localToWorld(canX, canZ);
-    const cy = Math.max(0.08, ctx.getHeight(cwx, cwz) - yBase + 0.06);
+    const cy = 0.78;
     for (const sx of [-0.42, 0.42]) {
       addBox(crimsonParts, 0.16, 0.65, 2.35, canX + sx, cy + 0.56, canZ, canRot);
       for (const wz of [-0.68, 0.68]) {
@@ -1211,9 +1217,78 @@ function buildHueImperialCitadel(
       foliageParts.push(colorizeForMerge(card, `#${tmpCol.getHexString()}`));
     }
   };
+  // Carved Thanh-stone heritage planter curbs grounding the 3 forecourt ornamental bushes
+  for (const [pbx, pbz, pr] of [[16.6, 16.0, 2.4], [23.8, 16.2, 2.6], [26.8, 14.8, 2.0]]) {
+    addCyl(stoneParts, pr, pr + 0.14, 0.52, 8, pbx, 0.26, pbz);
+  }
   addSculptedDomeBush(16.6, 16.0, 2.35, 3.65, 2.25, 18331, true);
   addSculptedDomeBush(23.8, 16.2, 2.55, 4.10, 2.35, 18332, true);
   addSculptedDomeBush(26.8, 14.8, 1.90, 2.95, 1.90, 18333, true);
+
+  // Lean quaternion-branched Huế Imperial *Phượng Vĩ* & *Cây Sứ* Shade Trees framing outer Ngọ Môn plaza & right hillside (0 new materials!)
+  const hueUpVec = new THREE.Vector3(0, 1, 0);
+  const addHueParkTree = (tx: number, tz: number, height: number, isFlame: boolean, seed: number) => {
+    const tRand = mulberry32(seed);
+    const [twx, twz] = localToWorld(tx, tz);
+    const baseY = Math.max(0.32, ctx.getHeight(twx, twz) - yBase);
+    const p0 = new THREE.Vector3(tx, baseY - 0.5, tz);
+    const pFork = new THREE.Vector3(tx + (tRand() - 0.5) * 0.35, baseY + height * 0.46, tz + (tRand() - 0.5) * 0.35);
+    const addLimb = (a: THREE.Vector3, b: THREE.Vector3, rT: number, rB: number) => {
+      const dir = new THREE.Vector3().subVectors(b, a);
+      const len = dir.length();
+      if (len < 0.05) return;
+      const c = new THREE.CylinderGeometry(rT, rB, len, 5, 1);
+      const q = new THREE.Quaternion().setFromUnitVectors(hueUpVec, dir.normalize());
+      c.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3().addVectors(a, b).multiplyScalar(0.5), q, new THREE.Vector3(1, 1, 1)));
+      woodParts.push(c);
+    };
+    addLimb(p0, pFork, height * 0.022, height * 0.036);
+    const colors = isFlame
+      ? ['#2a5d26', '#38702e', '#d63b28', '#e55432']
+      : ['#234f23', '#30652b', '#417834', '#50893d'];
+    const addCanopy = (cx: number, cy: number, cz: number, span: number, hex: string) => {
+      const yaw0 = tRand() * Math.PI;
+      for (let k = 0; k < 3; k++) {
+        const pl = new THREE.PlaneGeometry(span, span * 0.88);
+        pl.rotateX((tRand() - 0.5) * 0.30);
+        pl.rotateY(yaw0 + k * (Math.PI / 3));
+        pl.translate(cx, cy, cz);
+        foliageParts.push(colorizeForMerge(pl, hex));
+      }
+      const cap = new THREE.PlaneGeometry(span * 0.98, span * 0.98);
+      cap.rotateX(-Math.PI * 0.5);
+      cap.translate(cx, cy + span * 0.16, cz);
+      foliageParts.push(colorizeForMerge(cap, hex));
+    };
+    const baseYaw = tRand() * Math.PI * 2;
+    for (let b = 0; b < 4; b++) {
+      const ang = baseYaw + (b / 4) * Math.PI * 2 + (tRand() - 0.5) * 0.36;
+      const reach = height * (0.26 + tRand() * 0.12);
+      const pTip = new THREE.Vector3(pFork.x + Math.cos(ang) * reach, baseY + height * (0.72 + tRand() * 0.14), pFork.z + Math.sin(ang) * reach);
+      addLimb(pFork, pTip, height * 0.010, height * 0.020);
+      const hex = colors[Math.floor(tRand() * colors.length)];
+      addCanopy(pTip.x, pTip.y, pTip.z, height * 0.50, hex);
+      // Mid-bough secondary foliage spray softens fork silhouette (zero bare Y-stick look)
+      const pMid = new THREE.Vector3().lerpVectors(pFork, pTip, 0.58);
+      addCanopy(pMid.x, pMid.y + height * 0.04, pMid.z, height * 0.38, colors[(b + 1) % colors.length]);
+    }
+    addCanopy(pFork.x, baseY + height * 0.88, pFork.z, height * 0.56, isFlame ? '#d9412a' : '#3a7130');
+  };
+  const hueParkTrees: Array<[number, number, number, boolean]> = [
+    [35.5, 52.0, 10.5, true],
+    [40.5, 44.0, 12.2, false],
+    [42.0, 32.0, 13.5, true],
+    [45.0, 22.0, 14.5, false],
+    [41.0, 12.0, 13.0, false],
+    [48.0, 6.0, 15.0, false],
+    [52.0, 18.0, 15.5, false],
+    [50.0, 30.0, 14.0, true],
+    [-34.0, 34.0, 11.5, true],
+    [-38.5, 24.0, 13.0, false]
+  ];
+  hueParkTrees.forEach(([tx, tz, th, isFlame], idx) => {
+    addHueParkTree(tx, tz, th, isFlame, 18900 + idx * 31);
+  });
 
   // Expanded Lush Tropical Park Canopy Screen blocking far-left distant pagoda & background skyline cliffs (NM-25!)
   for (const [lx, lz, sc, sd] of [
@@ -1340,10 +1415,24 @@ function buildHueImperialCitadel(
     pad.rotateY(moatRand() * Math.PI * 2);
     pad.translate(lx, moatWaterY + 0.03, lz);
     lotusLeafParts.push(colorizeForMerge(pad, padTones[Math.floor(moatRand() * padTones.length)]));
-    if (i < 14) {
-      const bud = new THREE.CylinderGeometry(0.014, 0.065, 0.15, 6);
-      bud.translate(lx, moatWaterY + 0.12, lz);
-      lotusLeafParts.push(colorizeForMerge(bud, '#b85c76'));
+    if (i < 22) {
+      const bud = new THREE.CylinderGeometry(0.016, 0.078, 0.17, 6);
+      bud.translate(lx, moatWaterY + 0.13, lz);
+      lotusLeafParts.push(colorizeForMerge(bud, i % 3 === 0 ? '#e394a9' : '#c66882'));
+    }
+  }
+  // Round 35 Hero Upgrade (1:1 ref 17_ngo_mon_hue.jpg): Grounded Thanh-stone lotus-bud newel finials (*nụ sen đá thanh*)
+  // seated flush atop the existing Cầu Trung Đạo bridge piers & inner Kim Thủy moat balustrade (0 floating blocks!)
+  for (let px = -30.0; px <= 30.0; px += 4.0) {
+    if (Math.abs(px) < bridgeWidth * 0.5 + 0.4) continue;
+    addBox(marbleParts, 0.34, 0.10, 0.34, px, 1.48, bridgeZStart - 0.55);
+    addCyl(marbleParts, 0.04, 0.11, 0.20, 6, px, 1.62, bridgeZStart - 0.55);
+  }
+  for (const side of [-1, 1]) {
+    const bx = side * (bridgeWidth * 0.5 + 0.24);
+    for (let bz = bridgeZStart + 1.0; bz <= bridgeZEnd - 1.0; bz += 3.0) {
+      addBox(marbleParts, 0.32, 0.10, 0.32, bx, 1.48, bz);
+      addCyl(marbleParts, 0.04, 0.10, 0.18, 6, bx, 1.61, bz);
     }
   }
 
@@ -1394,13 +1483,12 @@ function buildHueImperialCitadel(
     }
   }
 
-  // Relocated Tứ Trụ Nghi Môn Ceremonial Pillars far East along outer approach (z = 52.0 — grounded to terrain!)
+  // Relocated Tứ Trụ Nghi Môn Ceremonial Pillars seated cleanly atop the grand Thanh-stone Outer Royal Forecourt Plaza (z = 52.0, zero floating water!)
   for (const sx of [-bridgeWidth * 0.48, -bridgeWidth * 0.16, bridgeWidth * 0.16, bridgeWidth * 0.48]) {
     const isInner = Math.abs(sx) < bridgeWidth * 0.3;
     const pilH = isInner ? 6.0 : 4.6;
     const tz = 52.0;
-    const [pwx, pwz] = localToWorld(sx, tz);
-    const pGroundY = ctx.getHeight(pwx, pwz) - yBase;
+    const pGroundY = 0.34;
     const baseSink = 0.45;
     addCyl(stoneParts, 0.34, 0.42, 0.68 + baseSink, 8, sx, pGroundY + (0.68 - baseSink) * 0.5, tz);
     addCyl(crimsonParts, 0.20, 0.24, pilH, 8, sx, pGroundY + 0.68 + pilH * 0.5, tz);
@@ -1631,9 +1719,9 @@ function buildHueImperialCitadel(
       alphaTest: 0.42,
       side: THREE.DoubleSide,
       vertexColors: true,
-      roughness: 0.72,
+      roughness: 0.84,
       metalness: 0.02
-    }) ?? new THREE.MeshStandardMaterial({ map: ctx.pbr.leafAtlas, alphaTest: 0.42, side: THREE.DoubleSide, vertexColors: true, roughness: 0.72 });
+    }) ?? new THREE.MeshStandardMaterial({ map: ctx.pbr.leafAtlas, alphaTest: 0.42, side: THREE.DoubleSide, vertexColors: true, roughness: 0.84 });
     const folMesh = new THREE.Mesh(mergeNormalized(foliageParts), folMat);
     folMesh.castShadow = false;
     folMesh.receiveShadow = true;
@@ -7004,7 +7092,14 @@ function buildDaLatLangbiang(ctx: VietnamBuilderContext): THREE.Group {
   );
   for (const s of [-1, 1]) {
     w3DlWood.push(new THREE.CylinderGeometry(0.07, 0.09, 3.2, 5).translate(sqX + s * 8.5, sqTopY + 1.6, sqZ + 6.5));
-    w3DlFlower.push(colorizeForMerge(new THREE.ConeGeometry(0.45, 0.65, 5).translate(sqX + s * 8.5, sqTopY + 3.45, sqZ + 6.5), '#3ea862'));
+    for (let k = 0; k < 2; k++) {
+      w3DlFlower.push(
+        colorizeForMerge(
+          new THREE.PlaneGeometry(0.92, 0.72).rotateY(k * Math.PI * 0.5).translate(sqX + s * 8.5, sqTopY + 3.45, sqZ + 6.5),
+          '#3ea862'
+        )
+      );
+    }
   }
   // 800: Replaced legacy cones with botanical canopy already integrated in DaLatHighlandPineAndFlowerFoliage.
 
@@ -7100,15 +7195,21 @@ function buildDaLatLangbiang(ctx: VietnamBuilderContext): THREE.Group {
     // 1196: Nhà Sàn K'Ho outdoor Cây Nêu pole & fire-pit
     new THREE.CylinderGeometry(0.08, 0.12, 6.8, 5).translate(khX + 5.8, khY + 3.4, khZ + 3.2)
   );
+  // 1195: Cafe sunshade umbrella roof (moved to terracotta/ceramic trim rather than flower mesh)
+  w4DlWood.push(
+    new THREE.CylinderGeometry(0.05, 0.06, 2.5, 6).translate(ch2X + 4.5, ch2Y + 1.85, ch2Z)
+  );
+  w4DlPlaster.push(
+    new THREE.CylinderGeometry(0.18, 2.05, 0.92, 8).translate(ch2X + 4.5, ch2Y + 3.15, ch2Z)
+  );
   w4DlFlower.push(
-    colorizeForMerge(new THREE.ConeGeometry(2.1, 1.25, 6).translate(ch2X + 4.5, ch2Y + 3.15, ch2Z), '#d9534f'),
     colorizeForMerge(new THREE.CylinderGeometry(1.85, 1.85, 0.24, 6).translate(lakeX, lakeY + 0.32, lakeZ), '#e84393')
   );
   // 1197: White "Stairway to Heaven" (Nấc Thang Lên Thiên Đường) photo-prop on Hydrangea Terraces
   for (let st = 0; st < 7; st++) {
     w4DlPlaster.push(new THREE.BoxGeometry(1.45, 0.18, 0.42).translate(cx + 18.5, ctx.getHeight(cx + 18.5, cz + 26.0) + 0.35 + st * 0.42, cz + 26.0 - st * 0.38));
   }
-  w4DlGold.push(new THREE.ConeGeometry(0.32, 0.65, 5).translate(khX + 5.8, khY + 7.1, khZ + 3.2));
+  w4DlGold.push(new THREE.CylinderGeometry(0.04, 0.30, 0.65, 6).translate(khX + 5.8, khY + 7.1, khZ + 3.2));
   // 1200: Scenic outer highland canopy upgraded in DaLatHighlandPineAndFlowerFoliage.
 
   const w4DlWoodM = new THREE.Mesh(mergeNormalized(w4DlWood), ctx.materials.darkWood);
@@ -7232,7 +7333,14 @@ function buildDaLatLangbiang(ctx: VietnamBuilderContext): THREE.Group {
   }
   for (const s of [-1, 1]) {
     w5DlGold.push(new THREE.CylinderGeometry(0.16, 0.22, 0.95, 6).translate(sqX + s * 11.5, sqTopY + 0.55, sqZ - 5.5));
-    w5DlFlower.push(colorizeForMerge(new THREE.ConeGeometry(0.32, 0.48, 5).translate(sqX + s * 11.5, sqTopY + 1.25, sqZ - 5.5), '#3ea862'));
+    for (let k = 0; k < 2; k++) {
+      w5DlFlower.push(
+        colorizeForMerge(
+          new THREE.PlaneGeometry(0.68, 0.54).rotateY(k * Math.PI * 0.5).translate(sqX + s * 11.5, sqTopY + 1.25, sqZ - 5.5),
+          '#3ea862'
+        )
+      );
+    }
   }
   // 1600: Distant outer highland canopy upgraded in DaLatHighlandPineAndFlowerFoliage.
 

@@ -4,7 +4,15 @@ import { describe, expect, it } from 'vitest';
 import { PIXEL_CHARACTERS } from '../../src/shared/data/pixelCharacters';
 import { SPIRIT_INTERACTIONS } from '../../src/shared/data/spiritInteractions';
 import { ROOM_DICTIONARY } from '../../src/shared/i18n/roomI18n';
-import { stripDisguisingUnicode } from '../../src/server/realtime/RoomManager';
+import {
+  MAX_ROOM_CODE_LEN,
+  MAX_SPAWN_COORD,
+  RoomManager,
+  isValidSpaceSlug,
+  normalizeRoomCode,
+  stripDisguisingUnicode,
+} from '../../src/server/realtime/RoomManager';
+import { RoomClient } from '../../src/client/network/RoomClient';
 import { formatWsDiagnostic, resolveClientIp } from '../../src/server/realtime/wsServer';
 import {
   BOOP_COOLDOWN_MS,
@@ -680,5 +688,85 @@ describe('RoomSimulation', () => {
     expect(formatWsDiagnostic('RATE_LIMITED')).toBe('Too many WebSocket messages; slow down');
     expect(formatWsDiagnostic('INVALID_MESSAGE')).toBe('Invalid client message payload');
     expect(formatWsDiagnostic('UNTRUSTED_INTERNAL_LEAK')).toBe('Protocol error');
+  });
+
+  it('validates spaceSlug, caps roomCode length, avoids ROOM_NOT_FOUND reflection, and clamps spawnPos', () => {
+    expect(isValidSpaceSlug('vietnam-heritage')).toBe(true);
+    expect(isValidSpaceSlug('bad/slug')).toBe(false);
+    expect(isValidSpaceSlug('')).toBe(false);
+    expect(isValidSpaceSlug('a'.repeat(65))).toBe(false);
+    expect(normalizeRoomCode('a'.repeat(80)).length).toBeLessThanOrEqual(MAX_ROOM_CODE_LEN);
+
+    const mgr = new RoomManager();
+    const sent: Array<Record<string, unknown>> = [];
+    const sock = {
+      readyState: 1,
+      send(data: string) {
+        sent.push(JSON.parse(data) as Record<string, unknown>);
+      },
+    };
+
+    const badSlugOk = mgr.handleJoin('c1', sock, {
+      type: 'join_room',
+      mode: 'public',
+      spaceSlug: '../etc/passwd',
+      name: 'User',
+      characterId: 'meo-huh',
+    });
+    expect(badSlugOk).toBe(false);
+    expect(sent[0]).toMatchObject({ type: 'error', code: 'INVALID_SPACE' });
+
+    const notFoundOk = mgr.handleJoin('c1', sock, {
+      type: 'join_room',
+      mode: 'private_join',
+      spaceSlug: 'vietnam-heritage',
+      roomCode: 'NOPE99',
+      name: 'User',
+      characterId: 'meo-huh',
+    });
+    expect(notFoundOk).toBe(false);
+    expect(sent[1]).toMatchObject({ type: 'error', code: 'ROOM_NOT_FOUND', message: 'Room was not found' });
+
+    const joinOk = mgr.handleJoin('c1', sock, {
+      type: 'join_room',
+      mode: 'public',
+      spaceSlug: 'vietnam-heritage',
+      name: 'User',
+      characterId: 'meo-huh',
+      spawnPos: [999999, Number.NaN, -999999],
+    });
+    expect(joinOk).toBe(true);
+    const joined = sent[2] as { snapshot: { players: Array<{ pos: [number, number, number] }> } };
+    expect(joined.snapshot.players[0].pos).toEqual([MAX_SPAWN_COORD, 0, -MAX_SPAWN_COORD]);
+  });
+
+  it('safely ignores malformed ServerMessages & non-finite delta coordinates in RoomClient', () => {
+    const client = new RoomClient();
+    const errors: Array<{ code: string; message: string }> = [];
+    client.onError((e) => errors.push(e));
+
+    const handle = (msg: unknown) => {
+      (client as unknown as { handleServerMessage: (m: unknown) => void }).handleServerMessage(msg);
+    };
+
+    // Malformed snapshots / deltas / public_rooms must not throw
+    expect(() => handle({ type: 'joined_room', playerId: '', snapshot: null })).not.toThrow();
+    expect(() => handle({ type: 'room_snapshot', snapshot: { players: 'bad' }, events: 'bad' })).not.toThrow();
+    expect(() => handle({ type: 'public_rooms', rooms: 'not-an-array' })).not.toThrow();
+    expect(() => handle({ type: 'room_delta', serverTime: Number.NaN, moved: [['p1', Number.NaN, 0, 0, 0, 0, 1, 'idle']] })).not.toThrow();
+    expect(() => handle({ type: 'error', code: 123, message: null })).not.toThrow();
+    expect(errors[0]).toEqual({ code: 'UNKNOWN_ERROR', message: 'Room error' });
+
+    // Valid join followed by non-finite moved tuple preserves original player coordinates
+    const sim = new RoomSimulation({ roomCode: 'HUE123', spaceSlug: 'vietnam-heritage', isPublic: true, nowMs: 1000 });
+    sim.addPlayer({ id: 'p1', name: 'A', characterId: 'meo-huh', pos: [4, 2, -6], nowMs: 1000 });
+    handle({ type: 'joined_room', playerId: 'p1', snapshot: sim.getSnapshot(1000) });
+    handle({
+      type: 'room_delta',
+      serverTime: 1100,
+      moved: [['p1', Number.NaN, 99, Number.POSITIVE_INFINITY, 0, 0, 1, 'walk']],
+    });
+    expect(client.getSnapshot()?.players[0].pos).toEqual([4, 2, -6]);
+    client.dispose();
   });
 });

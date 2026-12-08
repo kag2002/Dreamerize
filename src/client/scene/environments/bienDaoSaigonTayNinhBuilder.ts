@@ -646,18 +646,73 @@ function buildHoangSaArchipelagoGroup(
   whiteParts.sphere(2.55, 10, 7, radX, crownY + 6.45, radZ);
   crimsonParts.cyl(2.45, 2.45, 0.28, 8, radX, crownY + 4.55, radZ);
 
-  // 6 Coastal Bàng Vuông & Phong Ba Island Trees framing central plateau
-  for (const [tx, tz, sc] of [
+  // Round 55 Upgrade: 14 Botanical Hoàng Sa *Bàng Vuông* & *Phong Ba* Island Trees (forked trunks + crossed-card leafAtlas canopies,
+  // eliminating ceramic-roof-tile green sphere blobs while sharing TruongSa's deduped leafAtlas material — 0 new materials!)
+  const hsBotanicalLeafParts = new PartsBuilder();
+  const paintHsLeaf = (g: THREE.BufferGeometry, hex: number): THREE.BufferGeometry => {
+    const count = g.attributes.position.count;
+    const c = new THREE.Color(hex);
+    const arr = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      arr[i * 3] = c.r;
+      arr[i * 3 + 1] = c.g;
+      arr[i * 3 + 2] = c.b;
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
+    return g;
+  };
+  const appendHoangSaBotanicalTree = (tx: number, tz: number, sc: number, seed: number) => {
+    const r = mulberry32(seed);
+    const baseY = crownY - 0.15;
+    const h = 4.6 * sc;
+    const trunkTopY = baseY + h * 0.56;
+    const leanX = (r() - 0.5) * 0.45 * sc;
+    const leanZ = (r() - 0.5) * 0.45 * sc;
+    barkParts.strut(
+      new THREE.Vector3(tx, baseY - 0.3, tz),
+      new THREE.Vector3(tx + leanX, trunkTopY, tz + leanZ),
+      0.16 * sc,
+      0.28 * sc,
+      5
+    );
+    const palette = [0x1f5a28, 0x2c6e32, 0x3b803d, 0x4b9146];
+    const addSpray = (sx: number, sy: number, sz: number, span: number, hex: number) => {
+      const yaw0 = r() * Math.PI;
+      for (let k = 0; k < 3; k++) {
+        const pl = new THREE.PlaneGeometry(span, span * 0.84);
+        pl.rotateX((r() - 0.5) * 0.30);
+        pl.rotateY(yaw0 + k * (Math.PI / 3));
+        pl.translate(sx, sy, sz);
+        hsBotanicalLeafParts.add(paintHsLeaf(pl, hex));
+      }
+      const cap = new THREE.PlaneGeometry(span * 0.94, span * 0.94);
+      cap.rotateX(-Math.PI * 0.5);
+      cap.translate(sx, sy + span * 0.14, sz);
+      hsBotanicalLeafParts.add(paintHsLeaf(cap, hex));
+    };
+    const bYaw = r() * Math.PI * 2;
+    for (let b = 0; b < 3; b++) {
+      const ang = bYaw + (b / 3) * Math.PI * 2 + (r() - 0.5) * 0.35;
+      const reach = (1.35 + r() * 0.65) * sc;
+      const bx = tx + leanX + Math.cos(ang) * reach;
+      const by = baseY + h * (0.82 + r() * 0.14);
+      const bz = tz + leanZ + Math.sin(ang) * reach;
+      barkParts.strut(new THREE.Vector3(tx + leanX, trunkTopY, tz + leanZ), new THREE.Vector3(bx, by, bz), 0.08 * sc, 0.14 * sc, 5);
+      addSpray(bx, by, bz, (2.35 + r() * 0.55) * sc, palette[(seed + b) % palette.length]);
+    }
+    addSpray(tx + leanX, baseY + h * 0.96, tz + leanZ, 2.75 * sc, palette[seed % palette.length]);
+  };
+  const hsIslandTrees: Array<[number, number, number]> = [
     [cx - 14.5, cz - 7.5, 1.05],
-    [cx - 11.5, cz + 11.5, 0.95],
+    [cx - 19.5, cz + 12.0, 0.95],
     [cx + 4.5, cz - 13.5, 1.1],
     [cx + 18.5, cz + 2.5, 1.0],
-    [cx - 2.5, cz + 15.5, 0.92],
-    [cx + 11.0, cz + 16.5, 1.0]
-  ] as Array<[number, number, number]>) {
-    barkParts.cyl(0.24 * sc, 0.38 * sc, 3.8 * sc, 5, tx, crownY + 1.8 * sc, tz);
-    turfJade.sphere(2.35 * sc, 7, 5, tx, crownY + 4.35 * sc, tz, [1.25, 0.72, 1.25]);
-    turfJade.sphere(1.65 * sc, 6, 4, tx + 1.1 * sc, crownY + 3.85 * sc, tz - 0.6 * sc, [1.15, 0.65, 1.15]);
+    [cx - 2.5, cz + 16.5, 0.92],
+    [cx + 12.5, cz + 16.5, 1.0]
+  ];
+  for (let i = 0; i < hsIslandTrees.length; i++) {
+    const [tx, tz, sc] = hsIslandTrees[i];
+    appendHoangSaBotanicalTree(tx, tz, sc, 6500 + i * 29);
   }
 
   // 1F. Solar Panel Array powering the island station at (1066, 166)
@@ -804,12 +859,32 @@ function buildHoangSaArchipelagoGroup(
   ];
   for (let i = 0; i < treeCandidates.length; i++) {
     const [tx, tz, tsc] = treeCandidates[i];
-    addCoastalIslandTree(barkParts, turfJade, tx, crownY - 0.12, tz, tsc, 900 + i * 17, buildings, 5.5);
+    let clear = true;
+    for (const b of buildings) {
+      if (Math.hypot(tx - b.x, tz - b.z) < b.r + 2.5) {
+        clear = false;
+        break;
+      }
+    }
+    if (clear) {
+      appendHoangSaBotanicalTree(tx, tz, tsc, 900 + i * 17);
+    }
   }
+  const hsLeafMat = ctx.materialLib
+    ? ctx.materialLib.getOrCreateStandard({
+        map: ctx.pbr.leafAtlas,
+        alphaTest: 0.42,
+        vertexColors: true,
+        roughness: 0.78,
+        metalness: 0.0,
+        side: THREE.DoubleSide
+      })
+    : ctx.materials.bark;
+  commitPartsMesh(group, hsBotanicalLeafParts, 'HoangSaBangVuongAndPhongBa', hsLeafMat, false, true);
 
   commitPartsMesh(group, reefMarble, 'HoangSaCoralReefShelf', ctx.materials.whiteMarble ?? ctx.materials.whitePlaster, false, true, 3.2);
   commitPartsMesh(group, sandParts, 'HoangSaCoralSandIsland', ctx.materials.ochreSand ?? ctx.materials.yellowOchrePlaster, false, true, 3.0);
-  commitPartsMesh(group, turfJade, 'HoangSaTurfAndFoliage', ctx.materials.jadeRoof ?? ctx.materials.darkRoof, false, true, 2.6);
+  commitPartsMesh(group, turfJade, 'HoangSaTurfAndFoliage', ctx.materials.stone, false, true, 2.6);
   commitPartsMesh(group, graniteParts, 'HoangSaGraniteStructures', ctx.materials.granite, false, true, 2.4);
   commitPartsMesh(group, stoneParts, 'HoangSaStoneFoundations', ctx.materials.stone, false, true, 2.4);
   commitPartsMesh(group, lighthouseCoreShadow, 'HoangSaLighthouseCore', ctx.materials.whitePlaster, true, true, 2.4);

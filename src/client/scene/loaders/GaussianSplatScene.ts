@@ -55,7 +55,7 @@ void main() {
     return;
   }
 
-  float nearFade = smoothstep(-0.35, -0.95, camPos.z);
+  float nearFade = 1.0 - smoothstep(-0.95, -0.35, camPos.z);
 
   float z = -camPos.z;
   float proj00 = projectionMatrix[0][0];
@@ -185,6 +185,8 @@ export class GaussianSplatScene implements ISpace {
   private scene: THREE.Scene;
   private currentConfig: SpaceConfig | null = null;
   private isInitialized = false;
+  private initAbortController: AbortController | null = null;
+  private initToken = 0;
 
   // Splat cloud & GPU buffers
   private cloud: ParsedGaussianCloud | null = null;
@@ -240,9 +242,13 @@ export class GaussianSplatScene implements ISpace {
     _camera: THREE.PerspectiveCamera,
     config?: SpaceConfig
   ): Promise<void> {
-    if (this.isInitialized) {
+    if (this.isInitialized || this.initAbortController) {
       this.dispose();
     }
+
+    const myToken = ++this.initToken;
+    const abortController = new AbortController();
+    this.initAbortController = abortController;
 
     this.scene = new THREE.Scene();
     const cfgAny = config as any;
@@ -304,11 +310,15 @@ export class GaussianSplatScene implements ISpace {
       ...(cfgAny?.assetFormat ? { assetFormat: cfgAny.assetFormat } : {})
     } as SpaceConfig;
 
-    // Fetch & parse Gaussian splat cloud (validate URL + enforce 64 MiB client memory cap)
+    // Fetch & parse Gaussian splat cloud (validate URL + enforce 64 MiB client memory cap + abort on dispose)
     if (!isSafeAssetUrl(assetUrl)) {
+      this.initAbortController = null;
       throw new Error(`Rejected unsafe Gaussian splat asset URL: ${assetUrl}`);
     }
-    const response = await fetch(assetUrl);
+    const response = await fetch(assetUrl, { signal: abortController.signal });
+    if (abortController.signal.aborted || myToken !== this.initToken) {
+      return;
+    }
     if (!response.ok) {
       throw new Error(`Failed to fetch Gaussian splat asset (${response.status} ${response.statusText}): ${assetUrl}`);
     }
@@ -317,10 +327,16 @@ export class GaussianSplatScene implements ISpace {
       throw new Error(`Gaussian splat asset exceeds ${MAX_SPLAT_ASSET_BYTES} byte client limit`);
     }
     const arrayBuffer = await response.arrayBuffer();
+    if (abortController.signal.aborted || myToken !== this.initToken) {
+      return;
+    }
     if (arrayBuffer.byteLength > MAX_SPLAT_ASSET_BYTES) {
       throw new Error(`Gaussian splat payload exceeds ${MAX_SPLAT_ASSET_BYTES} byte client limit`);
     }
     const cloud = assetFormat === 'ply' ? parse3DGSPlyBuffer(arrayBuffer) : parseSplatBuffer(arrayBuffer);
+    if (abortController.signal.aborted || myToken !== this.initToken) {
+      return;
+    }
     this.cloud = cloud;
 
     this.computeFramingFromCloud(cloud, config);
@@ -328,6 +344,9 @@ export class GaussianSplatScene implements ISpace {
     this.buildAmbientGround();
     this.buildSplatMesh(cloud, renderer);
 
+    if (this.initAbortController === abortController) {
+      this.initAbortController = null;
+    }
     this.needsSort = true;
     this.lastSortCamPos.set(Infinity, Infinity, Infinity);
     this.isInitialized = true;
@@ -450,7 +469,7 @@ export class GaussianSplatScene implements ISpace {
           col += vec3(1.0, 0.93, 0.78) * (pow(sunDot, 10.0) * 0.26 + smoothstep(0.997, 0.9995, sunDot) * 1.4);
 
           if (d.y < 0.0) {
-            col = mix(col, uHorizonColor * 0.85, smoothstep(0.0, -0.25, d.y));
+            col = mix(col, uHorizonColor * 0.85, 1.0 - smoothstep(-0.25, 0.0, d.y));
           }
           gl_FragColor = vec4(col, 1.0);
         }
@@ -822,6 +841,11 @@ export class GaussianSplatScene implements ISpace {
   }
 
   public dispose(): void {
+    this.initToken++;
+    if (this.initAbortController) {
+      this.initAbortController.abort();
+      this.initAbortController = null;
+    }
     if (!this.isInitialized) return;
 
     ThreeResourceDisposer.disposeHierarchy(this.scene);

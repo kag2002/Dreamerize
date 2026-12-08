@@ -232,15 +232,25 @@ function addSaigonParkTree(
   const greens = ['#1c4d1e', '#266126', '#32722c', '#1f5422', '#3d7d34'];
   for (let i = 0; i < 24; i++) {
     const a = rand() * Math.PI * 2;
-    const rad = Math.sqrt(rand()) * canopyRadius;
-    const cy = y + trunkH + height * (0.10 + rand() * 0.44) - (rad / canopyRadius) * 0.65;
-    const cw = canopyRadius * (0.50 + rand() * 0.34);
-    const card = new THREE.PlaneGeometry(cw, cw * 0.76);
-    card.rotateX((rand() - 0.5) * 1.15);
+    const rad = Math.sqrt(rand()) * canopyRadius * 0.88;
+    const cy = y + trunkH + height * (0.12 + rand() * 0.42) - (rad / canopyRadius) * 0.55;
+    const cw = canopyRadius * (0.68 + rand() * 0.34);
+    const card = new THREE.PlaneGeometry(cw, cw * 0.82);
+    card.rotateX((rand() - 0.5) * 1.05);
     card.rotateY(rand() * Math.PI * 2);
-    card.rotateZ((rand() - 0.5) * 0.65);
+    card.rotateZ((rand() - 0.5) * 0.55);
     card.translate(x + Math.cos(a) * rad, cy, z + Math.sin(a) * rad);
     foliageParts.push(colorizeGeo(card, greens[Math.floor(rand() * greens.length)]));
+  }
+  // 3 horizontal upper-crown canopy caps giving dense sun-dappled Saigon Sao Đen / Dầu silhouette
+  for (let c = 0; c < 3; c++) {
+    const ca = (c / 3) * Math.PI * 2 + rand() * 0.5;
+    const cr = canopyRadius * 0.36;
+    const cap = new THREE.PlaneGeometry(canopyRadius * 1.12, canopyRadius * 1.12);
+    cap.rotateX(-Math.PI * 0.5 + (rand() - 0.5) * 0.22);
+    cap.rotateY(rand() * Math.PI);
+    cap.translate(x + Math.cos(ca) * cr, y + trunkH + height * (0.42 + c * 0.04), z + Math.sin(ca) * cr);
+    foliageParts.push(colorizeGeo(cap, greens[(c + 1) % greens.length]));
   }
 }
 
@@ -743,11 +753,15 @@ export function buildIndependencePalaceComplex(ctx: VietnamBuilderContext): void
     [52, -75, 18, 7.5, 2902],
     [-54, -45, 20, 8.2, 2903],
     [54, -45, 20, 8.2, 2904],
+    [-56, -26, 21, 9.0, 2914],
+    [56, -26, 21, 9.0, 2915],
     [-52, -12, 22, 8.8, 2905],
     [52, -12, 22, 8.8, 2906],
     [-52, 32, 21, 8.2, 2907],
-    [0, 56, 22, 8.5, 2908],
-    [52, 32, 21, 8.2, 2909]
+    [52, 32, 21, 8.2, 2909],
+    [-30, 54, 23, 9.4, 2910],
+    [0, 56, 22, 8.8, 2908],
+    [30, 54, 23, 9.4, 2913]
   ]) {
     addSaigonParkTree(woodParts, foliageParts, tx, 0, tz, th, tr, sd);
   }
@@ -1554,7 +1568,7 @@ export function buildIndependencePalaceComplex(ctx: VietnamBuilderContext): void
       map: ctx.pbr.leafAtlas,
       alphaTest: 0.42,
       vertexColors: true,
-      roughness: 0.72,
+      roughness: 0.84,
       metalness: 0.02,
       side: THREE.DoubleSide
     }) ?? ctx.materials.darkWood;
@@ -2068,7 +2082,7 @@ export function buildNotreDameSaigonComplex(ctx: VietnamBuilderContext): void {
   sanctuaryLight.position.set(0, 8.5, apseCenterZ - 1.5);
   group.add(sanctuaryLight);
 
-  // Mature Saigon Tropical Canopy Trees framing cathedral flanks (`ND-31`)
+  // Mature Saigon Tropical Canopy Trees framing cathedral flanks & Công Viên 30/4 (`ND-31`)
   // Phase 1 Fix: Relocated [-26, -42] -> [-42, -44] (clear of Book Street) & [28, -12] -> [26, -34] (clear of Post Office!)
   for (const [tx, tz, th, tr, sd] of [
     [-42, -44, 16, 6.2, 3001],
@@ -2076,9 +2090,28 @@ export function buildNotreDameSaigonComplex(ctx: VietnamBuilderContext): void {
     [-28, -12, 18, 7.2, 3003],
     [26, -34, 16, 5.8, 3004],
     [-28, 22, 18, 7.2, 3005],
-    [28, 22, 18, 7.2, 3006]
+    [28, 22, 18, 7.2, 3006],
+    [-26, -54, 15, 5.8, 3007],
+    [24, -54, 15, 5.8, 3008]
   ]) {
     addSaigonParkTree(woodParts, foliageParts, tx, 0, tz, th, tr, sd);
+  }
+  // Iconic tropical Areca/Royal Palms flanking Nhà thờ Đức Bà main portals (matching ref 30_nha_tho_duc_ba_saigon.jpg!)
+  for (const [px, pz, ph] of [
+    [-11.8, -22.5, 6.2],
+    [11.8, -22.5, 6.2],
+    [-15.4, -24.0, 5.6],
+    [15.4, -24.0, 5.6]
+  ]) {
+    woodParts.push(makeCyl(0.11, 0.16, ph, 6, px, ph * 0.5, pz));
+    for (let f = 0; f < 6; f++) {
+      const fa = (f / 6) * Math.PI * 2;
+      const frond = new THREE.PlaneGeometry(0.78, 2.55);
+      frond.rotateX(1.02);
+      frond.rotateY(fa);
+      frond.translate(px + Math.sin(fa) * 0.95, ph - 0.12, pz + Math.cos(fa) * 0.95);
+      foliageParts.push(colorizeGeo(frond, f % 2 === 0 ? '#276426' : '#3a7c34'));
+    }
   }
 
   // ==========================================================================
@@ -2941,7 +2974,7 @@ export function buildNotreDameSaigonComplex(ctx: VietnamBuilderContext): void {
       map: ctx.pbr.leafAtlas,
       alphaTest: 0.42,
       vertexColors: true,
-      roughness: 0.72,
+      roughness: 0.84,
       metalness: 0.02,
       side: THREE.DoubleSide
     }) ?? ctx.materials.darkWood;

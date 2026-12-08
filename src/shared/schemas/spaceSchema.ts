@@ -1,11 +1,13 @@
 import { z } from 'zod';
 
+const safeColorSchema = z.string().trim().min(1).max(32);
+
 export const fogConfigSchema = z.object({
   type: z.enum(['linear', 'exp2']),
-  color: z.string().min(1),
-  density: z.number().nonnegative(),
-  near: z.number().optional(),
-  far: z.number().optional()
+  color: safeColorSchema,
+  density: z.number().finite().nonnegative().max(10),
+  near: z.number().finite().nonnegative().optional(),
+  far: z.number().finite().positive().optional()
 });
 
 export const skyConfigSchema = z.object({
@@ -20,40 +22,40 @@ export const skyConfigSchema = z.object({
     'vietnam_heritage',
     'custom_asset'
   ]),
-  topColor: z.string().min(1),
-  bottomColor: z.string().min(1),
-  horizonColor: z.string().min(1),
-  swirlSpeed: z.number(),
-  starDensity: z.number().nonnegative(),
-  cloudCoverage: z.number().min(0).max(1).optional(),
-  cloudSpeed: z.number().optional(),
-  moonGlow: z.number().min(0).max(1).optional()
+  topColor: safeColorSchema,
+  bottomColor: safeColorSchema,
+  horizonColor: safeColorSchema,
+  swirlSpeed: z.number().finite().min(-50).max(50),
+  starDensity: z.number().finite().nonnegative().max(50000),
+  cloudCoverage: z.number().finite().min(0).max(1).optional(),
+  cloudSpeed: z.number().finite().min(-50).max(50).optional(),
+  moonGlow: z.number().finite().min(0).max(1).optional()
 });
 
-export const vector3Schema = z.tuple([z.number(), z.number(), z.number()]);
+export const vector3Schema = z.tuple([z.number().finite(), z.number().finite(), z.number().finite()]);
 
 export const windConfigSchema = z.object({
-  speed: z.number(),
+  speed: z.number().finite().min(-100).max(100),
   direction: vector3Schema,
-  gustiness: z.number().nonnegative(),
-  swayIntensity: z.number().nonnegative()
+  gustiness: z.number().finite().nonnegative().max(100),
+  swayIntensity: z.number().finite().nonnegative().max(100)
 });
 
 export const pointLightSchema = z.object({
-  color: z.string().min(1),
-  intensity: z.number().nonnegative(),
-  distance: z.number().nonnegative(),
+  color: safeColorSchema,
+  intensity: z.number().finite().nonnegative().max(50),
+  distance: z.number().finite().nonnegative().max(5000),
   position: vector3Schema
 });
 
 export const lightingConfigSchema = z.object({
   ambient: z.object({
-    color: z.string().min(1),
-    intensity: z.number().nonnegative()
+    color: safeColorSchema,
+    intensity: z.number().finite().nonnegative().max(50)
   }),
   directional: z.object({
-    color: z.string().min(1),
-    intensity: z.number().nonnegative(),
+    color: safeColorSchema,
+    intensity: z.number().finite().nonnegative().max(50),
     position: vector3Schema,
     castShadow: z.boolean()
   }),
@@ -135,18 +137,18 @@ export const safeMediaUrlSchema = z.string().refine(isSafeMediaUrl, {
 });
 
 export const audioConfigSchema = z.object({
-  trackId: z.string().min(1),
-  name: z.string().min(1),
+  trackId: z.string().min(1).max(128),
+  name: z.string().min(1).max(128),
   sourceUrl: safeMediaUrlSchema.refine((v) => v.length > 0, { message: 'sourceUrl is required' }),
   playlist: z.array(safeMediaUrlSchema).max(64).optional(),
   shuffle: z.boolean().optional(),
-  defaultVolume: z.number().min(0).max(1),
+  defaultVolume: z.number().finite().min(0).max(1),
   loop: z.boolean(),
   ambientType: z.enum(['audio_buffer', 'procedural_synth']),
   reverb: z
     .object({
-      decay: z.number().nonnegative(),
-      wet: z.number().min(0).max(1)
+      decay: z.number().finite().nonnegative().max(30),
+      wet: z.number().finite().min(0).max(1)
     })
     .optional()
 });
@@ -154,12 +156,12 @@ export const audioConfigSchema = z.object({
 export const cameraConfigSchema = z.object({
   spawnPosition: vector3Schema,
   lookAt: vector3Schema,
-  fov: z.number().positive(),
-  moveSpeed: z.number().positive(),
-  wanderSpeed: z.number().positive(),
-  wanderRadius: z.number().positive(),
+  fov: z.number().finite().min(15).max(120),
+  moveSpeed: z.number().finite().positive().max(200),
+  wanderSpeed: z.number().finite().positive().max(200),
+  wanderRadius: z.number().finite().positive().max(10000),
   wanderWaypoints: z.array(vector3Schema).max(64),
-  heightOffset: z.number()
+  heightOffset: z.number().finite().min(-500).max(500)
 });
 
 export function isSafeAssetUrl(rawUrl: string): boolean {

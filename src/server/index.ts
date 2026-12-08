@@ -21,10 +21,12 @@ try {
 }
 
 const server = http.createServer(app);
-// Mitigate Slowloris / hanging connections while remaining compatible with reverse-proxy keep-alive
+// Mitigate Slowloris / hanging connections & header-count abuse while remaining compatible with reverse-proxy keep-alive
 server.headersTimeout = 10_000;
 server.requestTimeout = 30_000;
 server.keepAliveTimeout = 65_000;
+server.maxHeadersCount = 100;
+server.maxRequestsPerSocket = 1000;
 
 const wsHandle = attachRoomWebSocketServer(server);
 telemetryService.attachRealtimeSources(wsHandle.roomManager, wsHandle.wss);

@@ -9745,21 +9745,22 @@ function buildLongVanLacquerValleyMacro(
     subPeak.translate(px + (i % 2 === 0 ? 4.8 : -4.8), py + sh * 0.36, pz + 2.4);
     peakParts.push(subPeak);
   }
-  // Organic clustered emerald jade clouds (replacing rigid 8×3 rectangular grid!)
-  for (let i = 0; i < 20; i++) {
-    const ca = (i / 20) * Math.PI * 1.6 - Math.PI * 0.8 + (lvRand() - 0.5) * 0.22;
-    const cr = 26 + lvRand() * 68;
-    const jx = cx + Math.cos(ca) * cr * 1.25;
-    const jz = cz - 14 + Math.sin(ca) * cr * 0.82;
-    const jy = baseY + 3.2 + lvRand() * 6.2;
-    const mainR = 3.2 + lvRand() * 2.2;
+  // Round 54 Upgrade: Flanking celadon-jade lacquer cloud scrolls framing left & right of the dragon sightline
+  // (clears central avenue |jx - cx| < 22 so clouds frame the monument instead of blocking it like cyan UFO discs!)
+  for (let i = 0; i < 18; i++) {
+    const side = i % 2 === 0 ? -1 : 1;
+    const lane = Math.floor(i / 2);
+    const jx = cx + side * (26 + (lane % 4) * 16 + lvRand() * 8);
+    const jz = cz - 48 + lane * 8.5 + (lvRand() - 0.5) * 6;
+    const jy = baseY + 2.2 + lvRand() * 3.8;
+    const mainR = 2.0 + lvRand() * 1.4;
     for (const [ox, oy, oz, sc] of [
       [0, 0, 0, 1.0],
-      [mainR * 1.05, -0.35, 0.4, 0.68],
-      [-mainR * 0.95, -0.25, -0.35, 0.72]
+      [mainR * 1.05, -0.3, 0.35, 0.68],
+      [-mainR * 0.95, -0.22, -0.30, 0.72]
     ] as const) {
       const puff = new THREE.SphereGeometry(mainR * sc, 7, 5);
-      puff.scale(1.65, 0.58, 1.08);
+      puff.scale(1.65, 0.52, 1.05);
       puff.translate(jx + ox, jy + oy, jz + oz);
       jadeParts.push(puff);
     }
@@ -9791,17 +9792,19 @@ function buildLongVanLacquerValleyMacro(
          float strataWave = sin(vWorldPos.x * 0.16 + vWorldPos.z * 0.14) * 0.55;
          float bandY = fract((vWorldPos.y + strataWave) * 0.30);
          float bandTri = fract(vWorldPos.x * 0.11 + vWorldPos.z * 0.11 + vWorldPos.y * 0.24);
-         float lineY = 1.0 - smoothstep(0.0, 0.06, abs(bandY - 0.5) - 0.44);
-         float lineTri = 1.0 - smoothstep(0.0, 0.055, abs(bandTri - 0.5) - 0.445);
-         float goldLine = clamp(lineY * (0.76 + 0.24 * wBlend.y) + lineTri * 0.42 * (1.0 - wBlend.y), 0.0, 1.0);
-         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.84, 0.64, 0.23), goldLine * 0.90);`
+         float lineY = 1.0 - smoothstep(0.025, 0.075, abs(bandY - 0.5));
+         float lineTri = 1.0 - smoothstep(0.020, 0.065, abs(bandTri - 0.5));
+         float goldLine = clamp(lineY * (0.80 + 0.20 * wBlend.y) + lineTri * 0.35 * (1.0 - wBlend.y), 0.0, 1.0);
+         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92, 0.72, 0.24), goldLine * 0.92);`
       );
   };
   const jadeMat = new THREE.MeshStandardMaterial({
-    color: '#5bbf6a',
-    emissive: new THREE.Color('#2bb3b1'),
-    emissiveIntensity: 0.28,
-    roughness: 0.28
+    color: '#2c6b54',
+    emissive: new THREE.Color('#14382c'),
+    emissiveIntensity: 0.14,
+    roughness: 0.54,
+    transparent: true,
+    opacity: 0.78
   });
   ctx.extraMaterials.push(lacquerPeakMat, jadeMat);
 
@@ -10431,10 +10434,10 @@ function buildDongSonSunSanctuaryMacro(
     }
   }
   const nomPyramidMat = new THREE.MeshStandardMaterial({
-    color: '#c8f04a',
-    emissive: new THREE.Color('#8cd926'),
-    emissiveIntensity: 0.95,
-    roughness: 0.45
+    color: '#c9984a',
+    emissive: new THREE.Color('#a86418'),
+    emissiveIntensity: 0.18,
+    roughness: 0.82
   });
   ctx.extraMaterials.push(nomPyramidMat);
   const sidePyramids: THREE.BufferGeometry[] = [];
@@ -10482,8 +10485,9 @@ function buildDongSonSunSanctuaryMacro(
   ctx.extraMaterials.push(canopyRibbonMat);
   group.add(new THREE.Mesh(mergeNormalized(canopyRibbonParts), canopyRibbonMat));
   // Extend all 8 wooden support posts cleanly up to touch the outer ring & link ALL 5 golden rings with radial tie-beams!
+  // Offset by PI/8 so no post ever bisects the central Ngọc Lũ Bronze Drum sightline!
   for (let p = 0; p < 8; p++) {
-    const a = (p / 8) * Math.PI * 2;
+    const a = ((p + 0.5) / 8) * Math.PI * 2;
     const cosA = Math.cos(a);
     const sinA = Math.sin(a);
     const outerR = 30.0;
@@ -10592,27 +10596,33 @@ function buildDongSonSunSanctuaryMacro(
   const stem = new THREE.CylinderGeometry(0.12, 0.17, 3.0, 7);
   stem.translate(0, 1.5, 0);
   bParts.push(stem);
-  const bMat = new THREE.MeshStandardMaterial({ color: '#4c7a3a', roughness: 0.60, side: THREE.DoubleSide });
-  const bunchMat = new THREE.MeshStandardMaterial({ color: '#7fa43a', roughness: 0.52 });
-  const flMat = new THREE.MeshStandardMaterial({ color: '#7a1f3d', roughness: 0.5 });
+  const bMat = new THREE.MeshStandardMaterial({ color: '#457635', roughness: 0.84, side: THREE.DoubleSide });
+  const bunchMat = new THREE.MeshStandardMaterial({ color: '#789e36', roughness: 0.78 });
+  const flMat = new THREE.MeshStandardMaterial({ color: '#7a223e', roughness: 0.78 });
   ctx.extraMaterials.push(bMat, bunchMat, flMat);
   const bInst = new THREE.InstancedMesh(mergeNormalized(bParts), bMat, 110);
   const bunchInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.19, 0.14, 0.85, 8), bunchMat, 64);
   const flInst = new THREE.InstancedMesh(new THREE.ConeGeometry(0.13, 0.34, 8), flMat, 64);
   const rand = mulberry32(88088);
+  const bananaCol = new THREE.Color();
   for (let i = 0; i < 110; i++) {
     const side = i < 55 ? -1 : 1;
-    const bx = cx + side * (22 + rand() * 34);
-    const bz = cz - 38 + rand() * 88;
+    // First 36 banana trees form a lush inner Vườn Chuối Lạc Việt flanking grove (13..22m from axis, clear of central red carpet!); remaining 74 fill outer groves
+    const isInner = (i % 55) < 18;
+    const bx = cx + side * (isInner ? 13.5 + rand() * 8.5 : 22.0 + rand() * 32.0);
+    const bz = isInner ? cz - 34 + rand() * 62 : cz - 38 + rand() * 88;
     const by = ctx.getHeight(bx, bz);
-    const sc = 0.9 + rand() * 0.5;
+    const sc = isInner ? 1.15 + rand() * 0.45 : 0.95 + rand() * 0.50;
     setInstanceMatrix(bInst, i, bx, by, bz, 0, rand() * 6.28, 0, sc, sc, sc);
+    bananaCol.setHSL(0.28 + rand() * 0.06, 0.44 + rand() * 0.14, 0.28 + rand() * 0.12);
+    bInst.setColorAt(i, bananaCol);
     if (i < 64) {
       setInstanceMatrix(bunchInst, i, bx + 0.3, by + 2.4 * sc, bz, 0, 0, 0, 1, 1, 1);
       setInstanceMatrix(flInst, i, bx + 0.3, by + 1.85 * sc, bz, Math.PI, 0, 0, 1, 1, 1);
     }
   }
   bInst.instanceMatrix.needsUpdate = true;
+  if (bInst.instanceColor) bInst.instanceColor.needsUpdate = true;
   bunchInst.instanceMatrix.needsUpdate = true;
   flInst.instanceMatrix.needsUpdate = true;
   // --- 200-Item Macro Visual QC & Expansion (103–116): Quảng Trường Trống Đồng Đông Sơn ---
@@ -14759,41 +14769,27 @@ function buildDienBienHighlandCitadelMacro(
   }
   bagInst.instanceMatrix.needsUpdate = true;
 
+  // Whisper-soft low horizon mist hugging the far Northwest foothills (no upright grey billboard smears)
   const dbSmokeAlpha = createSoftRadialAlphaTexture(ctx, 64);
-  const dbRedSmokeMat = new THREE.MeshBasicMaterial({
-    color: '#ff244c',
+  const dbValleyMistMat = new THREE.MeshBasicMaterial({
+    color: '#e8d8c4',
     alphaMap: dbSmokeAlpha,
     transparent: true,
-    opacity: 0.34,
-    blending: THREE.AdditiveBlending,
+    opacity: 0.03,
+    blending: THREE.NormalBlending,
     depthWrite: false,
     side: THREE.DoubleSide
   });
-  const dbBlueBeamMat = new THREE.MeshBasicMaterial({
-    color: '#88c4ff',
-    transparent: true,
-    opacity: 0.16,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-    side: THREE.DoubleSide
-  });
-  ctx.extraMaterials.push(dbRedSmokeMat, dbBlueBeamMat);
-  const dbSmokeInst = new THREE.InstancedMesh(new THREE.PlaneGeometry(22, 16), dbRedSmokeMat, 14);
-  for (let i = 0; i < 14; i++) {
-    const wing = i < 7 ? -1 : 1;
-    const k = i % 7;
-    const sx = dbx + wing * (18 + k * 5.2);
-    const sz = dbz - 6 + (k % 3) * 10;
-    const sy = ctx.getHeight(sx, sz) + 7.5 + (k % 4) * 3.8;
-    setInstanceMatrix(dbSmokeInst, i, sx, sy, sz, 0, (k * 0.45) - 0.6, 0, 1, 1, 1);
+  ctx.extraMaterials.push(dbValleyMistMat);
+  const dbSmokeInst = new THREE.InstancedMesh(new THREE.PlaneGeometry(42, 12), dbValleyMistMat, 6);
+  for (let i = 0; i < 6; i++) {
+    const a = Math.PI + (i / 5) * Math.PI;
+    const sx = dbx + Math.cos(a) * 86;
+    const sz = dbz - 32 + Math.sin(a) * 62;
+    const sy = ctx.getHeight(sx, sz) + 4.0;
+    setInstanceMatrix(dbSmokeInst, i, sx, sy, sz, 0, 0, 0, 1, 1, 1);
   }
   dbSmokeInst.instanceMatrix.needsUpdate = true;
-  const dbBeamInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.9, 6.2, 58, 8, 1, true), dbBlueBeamMat, 4);
-  for (let i = 0; i < 4; i++) {
-    const bx = dbx - 24 + i * 16;
-    setInstanceMatrix(dbBeamInst, i, bx, hillY + 26, dbz - 4, 0.18, 0, i < 2 ? -0.32 : 0.32, 1, 1, 1);
-  }
-  dbBeamInst.instanceMatrix.needsUpdate = true;
 
   const xBar1 = new THREE.CylinderGeometry(0.06, 0.08, 2.4, 5);
   xBar1.rotateZ(0.58);
@@ -14809,11 +14805,12 @@ function buildDienBienHighlandCitadelMacro(
   xInst.instanceMatrix.needsUpdate = true;
 
   const flareParts: THREE.BufferGeometry[] = [];
-  for (let f = 0; f < 8; f++) {
-    const fx = dbx - 32 + f * 9.2;
-    const fz = dbz + 8 + (f % 2) * 12;
-    const s = new THREE.SphereGeometry(0.45, 8, 6);
-    s.translate(fx, ctx.getHeight(fx, fz) + 1.4, fz);
+  // Subtle warm memorial ground lantern embers along the A1 heritage path (no oversized floating neon orbs)
+  for (let f = 0; f < 4; f++) {
+    const fx = dbx - 24 + f * 14.0;
+    const fz = dbz + 12 + (f % 2) * 8;
+    const s = new THREE.SphereGeometry(0.16, 6, 5);
+    s.translate(fx, ctx.getHeight(fx, fz) + 0.85, fz);
     flareParts.push(s);
   }
   // --- 200-Item Macro Visual QC & Expansion (173–186): Điện Biên Phủ ---
@@ -14847,29 +14844,204 @@ function buildDienBienHighlandCitadelMacro(
   }
   addBoxPart(stoneParts, 2.4, 1.15, 2.4, monX, ctx.getHeight(monX, monZ + 5.8) + 0.58, monZ + 5.8);
   // 177: 4 Draped Cargo Parachute Canopies (Dù Tiếp Tế) snagged on hillocks & trench edges
+  // 177: Weathered khaki canvas supply tarps draped low over cargo crates (replaces 4 giant white snow-igloo domes!)
   const chuteParts: THREE.BufferGeometry[] = [];
   for (const [px, pz] of [[dbx + 34, dbz + 32], [dbx - 42, dbz + 28], [dbx + 8, dbz + 38], [dbx - 16, dbz - 28]] as Array<[number, number]>) {
     const py = ctx.getHeight(px, pz);
-    const chute = new THREE.SphereGeometry(2.4, 8, 5, 0, Math.PI * 2, 0, Math.PI * 0.52);
-    chute.scale(1.2, 0.65, 1.0);
-    chute.translate(px, py + 0.35, pz);
-    chuteParts.push(chute);
+    addBoxPart(timberParts, 1.8, 0.72, 1.4, px, py + 0.36, pz, 0.25);
+    const tarp = new THREE.BoxGeometry(2.15, 0.28, 1.75);
+    tarp.rotateY(0.25);
+    tarp.translate(px, py + 0.78, pz);
+    chuteParts.push(tarp);
   }
-  dbGroup.add(new THREE.Mesh(mergeNormalized(chuteParts), ctx.materials.whitePlaster));
+  dbGroup.add(new THREE.Mesh(mergeNormalized(chuteParts), bagMat));
   // 178: Ghi-sê Sân Bay Mường Thanh PSP runway strip & fuel drums
   addBoxPart(metalParts, 16.0, 0.14, 6.2, dbx + 14.0, ctx.getHeight(dbx + 14.0, dbz + 44.0) + 0.08, dbz + 44.0);
-  // 179: 40 Instanced Cỏ Gianh Tây Bắc highland elephant-grass clumps
-  const dbGrassGeo = new THREE.ConeGeometry(0.32, 1.25, 4);
-  dbGrassGeo.translate(0, 0.62, 0);
-  const dbGrassInst = new THREE.InstancedMesh(dbGrassGeo, bagMat, 40);
-  for (let i = 0; i < 40; i++) {
-    const gx = dbx + (rand() - 0.5) * 120;
-    const gz = dbz + (rand() - 0.5) * 90;
-    setInstanceMatrix(dbGrassInst, i, gx, ctx.getHeight(gx, gz), gz, (rand() - 0.5) * 0.2, rand() * 6.28, (rand() - 0.5) * 0.2, 0.8 + rand() * 0.6, 0.8 + rand() * 0.6, 0.8 + rand() * 0.6);
+  // 179: Botanical leafAtlas Northwest Highland Jungle, Blooming Hoa Ban Trees & Cỏ Gianh Tufts (0 new materials!)
+  const dbBarkParts: THREE.BufferGeometry[] = [];
+  const dbLeafParts: THREE.BufferGeometry[] = [];
+  const paintDbColor = (geo: THREE.BufferGeometry, hex: number): THREE.BufferGeometry => {
+    const count = geo.attributes.position.count;
+    const col = new THREE.Color(hex);
+    const arr = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      arr[i * 3] = col.r;
+      arr[i * 3 + 1] = col.g;
+      arr[i * 3 + 2] = col.b;
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(arr, 3));
+    return geo;
+  };
+  const dbUp = new THREE.Vector3(0, 1, 0);
+  const addDbBranch = (p0: THREE.Vector3, p1: THREE.Vector3, rTop: number, rBot: number, segs: number) => {
+    const dir = new THREE.Vector3().subVectors(p1, p0);
+    const len = dir.length();
+    if (len < 0.05) return;
+    const cyl = new THREE.CylinderGeometry(rTop, rBot, len, segs, 1);
+    const quat = new THREE.Quaternion().setFromUnitVectors(dbUp, dir.normalize());
+    const mat = new THREE.Matrix4().compose(
+      new THREE.Vector3().addVectors(p0, p1).multiplyScalar(0.5),
+      quat,
+      new THREE.Vector3(1, 1, 1)
+    );
+    cyl.applyMatrix4(mat);
+    dbBarkParts.push(cyl);
+  };
+  const addDbBotanicalTree = (
+    tx: number,
+    tz: number,
+    height: number,
+    style: 'jungle' | 'hoaban' | 'pine',
+    seed: number
+  ) => {
+    const r = mulberry32(seed);
+    const groundY = ctx.getHeight(tx, tz);
+    const rootY = groundY - 0.85; // Deeply anchored on Dien Bien hillside slopes
+    const trunkH = height * (style === 'pine' ? 0.56 : 0.44);
+    const rBase = Math.max(0.20, height * (style === 'hoaban' ? 0.030 : 0.032));
+    const rFork = rBase * 0.60;
+    const pBase = new THREE.Vector3(tx, rootY, tz);
+    const pFork = new THREE.Vector3(tx + (r() - 0.5) * height * 0.04, groundY + trunkH, tz + (r() - 0.5) * height * 0.04);
+    addDbBranch(pBase, pFork, rFork, rBase, 5);
+
+    const palette =
+      style === 'hoaban'
+        ? [0x2d5e29, 0x3b7132, 0xf2eaf0, 0xe7d2e2, 0xf7f2f6]
+        : style === 'pine'
+          ? [0x1f4524, 0x29562a, 0x346730]
+          : [0x224c23, 0x2f5f29, 0x3d7231, 0x4b8238];
+
+    const addSpray = (cx: number, cy: number, cz: number, span: number, hex: number) => {
+      const yaw0 = r() * Math.PI;
+      for (let k = 0; k < 2; k++) {
+        const pl = new THREE.PlaneGeometry(span, span * 0.84);
+        pl.rotateX((r() - 0.5) * 0.28);
+        pl.rotateY(yaw0 + k * (Math.PI * 0.5) + (r() - 0.5) * 0.2);
+        pl.translate(cx, cy, cz);
+        dbLeafParts.push(paintDbColor(pl, hex));
+      }
+      const cap = new THREE.PlaneGeometry(span * 0.92, span * 0.92);
+      cap.rotateX(-Math.PI * 0.5 + (r() - 0.5) * 0.2);
+      cap.rotateY(r() * Math.PI);
+      cap.translate(cx, cy + span * 0.14, cz);
+      dbLeafParts.push(paintDbColor(cap, hex));
+    };
+
+    const boughs = style === 'pine' ? 3 : 4;
+    const spread = height * (style === 'hoaban' ? 0.34 : style === 'pine' ? 0.24 : 0.30);
+    const baseYaw = r() * Math.PI * 2;
+    for (let b = 0; b < boughs; b++) {
+      const ang = baseYaw + (b / boughs) * Math.PI * 2 + (r() - 0.5) * 0.45;
+      const reach = spread * (0.72 + r() * 0.30);
+      const tipY = groundY + height * (0.68 + r() * 0.18);
+      const pTip = new THREE.Vector3(pFork.x + Math.cos(ang) * reach, tipY, pFork.z + Math.sin(ang) * reach);
+      addDbBranch(pFork, pTip, rFork * 0.32, rFork * 0.72, 4);
+      const span = height * 0.36 * (0.88 + r() * 0.24);
+      addSpray(pTip.x, pTip.y + span * 0.08, pTip.z, span, palette[Math.floor(r() * palette.length)]);
+      addSpray(
+        (pFork.x + pTip.x) * 0.5,
+        (pFork.y + pTip.y) * 0.5 + span * 0.06,
+        (pFork.z + pTip.z) * 0.5,
+        span * 0.78,
+        palette[0]
+      );
+    }
+    const crownHex = style === 'hoaban' ? palette[2 + Math.floor(r() * 3)] : palette[palette.length - 1];
+    addSpray(pFork.x, groundY + height * 0.86, pFork.z, height * 0.42, crownHex);
+  };
+
+  // 1) Mountain amphitheater & hillside jungle forest (clothing bare green slopes & grounding all 14 Northwest crags!)
+  for (let i = 0; i < 34; i++) {
+    const t = i / 33;
+    const ang = Math.PI * 0.92 + t * Math.PI * 1.16;
+    const rad = 64 + (i % 4) * 18;
+    const tx = dbx + Math.cos(ang) * rad * 1.24;
+    const tz = dbz - 16 + Math.sin(ang) * rad * 0.84;
+    const style: 'jungle' | 'hoaban' | 'pine' = i % 5 === 0 ? 'hoaban' : i % 3 === 0 ? 'pine' : 'jungle';
+    addDbBotanicalTree(tx, tz, 15.5 + (i % 5) * 2.4, style, 14100 + i * 19);
   }
-  dbGrassInst.instanceMatrix.needsUpdate = true;
-  dbGrassInst.computeBoundingSphere();
-  dbGroup.add(dbGrassInst);
+  // 2) Iconic blooming *Hoa Ban Điện Biên* & heritage banyan trees framing Đồi D1 Monument, Hầm Đờ Cát & flanking slopes
+  // Strictly clear of POI 14 camera-to-monument sightline (-836..-808, z in [-500..-455])!
+  const heroDbTrees: Array<[number, number, number, 'jungle' | 'hoaban' | 'pine']> = [
+    [dbx - 44, dbz - 22, 16.5, 'hoaban'],
+    [dbx - 52, dbz - 6, 18.0, 'jungle'],
+    [dbx - 56, dbz + 16, 17.2, 'hoaban'],
+    [dbx - 50, dbz + 36, 15.8, 'jungle'],
+    [dbx - 44, dbz + 52, 14.5, 'hoaban'],
+    [dbx - 66, dbz + 28, 19.0, 'pine'],
+    [dbx - 70, dbz + 4, 20.5, 'jungle'],
+    [dbx - 68, dbz - 26, 21.0, 'jungle'],
+    [dbx + 36, dbz - 28, 17.0, 'hoaban'],
+    [dbx + 48, dbz - 18, 18.5, 'jungle'],
+    [dbx + 58, dbz + 4, 17.5, 'hoaban'],
+    [dbx + 68, dbz + 18, 19.5, 'jungle'],
+    [dbx + 74, dbz - 12, 21.0, 'pine'],
+    [dbx + 46, dbz + 48, 14.8, 'hoaban'],
+    [dbx + 60, dbz + 44, 16.5, 'jungle'],
+    [dbx - 10, dbz - 42, 16.0, 'hoaban'],
+    [dbx + 12, dbz - 46, 17.5, 'jungle'],
+    [dbx - 32, dbz - 38, 16.8, 'hoaban'],
+    [dbx + 28, dbz - 44, 18.0, 'pine'],
+    [dbx - 20, dbz - 44, 18.5, 'jungle'],
+    [dbx - 4, dbz - 48, 19.0, 'pine'],
+    [dbx + 6, dbz - 38, 16.5, 'hoaban'],
+    [dbx + 20, dbz - 36, 17.2, 'jungle'],
+    [dbx - 62, dbz + 52, 16.0, 'pine'],
+    [dbx + 72, dbz + 40, 17.5, 'jungle'],
+    [dbx - 34, dbz + 62, 13.8, 'hoaban'],
+    [dbx + 32, dbz + 62, 14.2, 'hoaban'],
+    [dbx + 84, dbz + 8, 20.0, 'jungle']
+  ];
+  for (let i = 0; i < heroDbTrees.length; i++) {
+    const [tx, tz, th, st] = heroDbTrees[i];
+    addDbBotanicalTree(tx, tz, th, st, 14400 + i * 23);
+  }
+  // 3) Clipped emerald memorial hedge shrubs lining Tượng Đài Chiến Thắng pedestal tiers (matching ref 14_dien_bien_phu_doi_a1.jpg!)
+  const hedgeHexes = [0x2c6128, 0x3b7430, 0x4c8539];
+  for (let side = 0; side < 4; side++) {
+    for (let k = -3; k <= 3; k++) {
+      const off = k * 1.1;
+      const hx = side < 2 ? monX + off : monX + (side === 2 ? -3.7 : 3.7);
+      const hz = side < 2 ? monZ + (side === 0 ? 3.7 : -3.7) : monZ + off;
+      const hy = monY + 0.15;
+      for (let p = 0; p < 2; p++) {
+        const sh = new THREE.PlaneGeometry(1.15, 0.72);
+        sh.rotateY(p * Math.PI * 0.5 + k * 0.3);
+        sh.translate(hx, hy + 0.34, hz);
+        dbLeafParts.push(paintDbColor(sh, hedgeHexes[Math.abs(k + side) % hedgeHexes.length]));
+      }
+    }
+  }
+  // 4) 64 botanical Cỏ Gianh Tây Bắc highland grass & fern clumps grounding the foreground meadow & trenches
+  const grassHexes = [0x35642a, 0x457532, 0x56823a, 0x6b7c3a];
+  for (let i = 0; i < 64; i++) {
+    const gx = dbx + (rand() - 0.5) * 124;
+    const gz = dbz - 22 + rand() * 102;
+    const gy = ctx.getHeight(gx, gz);
+    const gw = 1.15 + rand() * 0.95;
+    const gh = 0.75 + rand() * 0.65;
+    const hex = grassHexes[i % grassHexes.length];
+    for (let k = 0; k < 2; k++) {
+      const tuft = new THREE.PlaneGeometry(gw, gh);
+      tuft.rotateY(rand() * Math.PI + k * Math.PI * 0.5);
+      tuft.translate(gx, gy + gh * 0.42, gz);
+      dbLeafParts.push(paintDbColor(tuft, hex));
+    }
+  }
+  const dbFoliageMat = ctx.materialLib
+    ? ctx.materialLib.getOrCreateStandard({
+        map: ctx.pbr.leafAtlas,
+        alphaTest: 0.42,
+        vertexColors: true,
+        roughness: 0.84,
+        metalness: 0.02,
+        side: THREE.DoubleSide
+      })
+    : ctx.materials.bark;
+  dbGroup.add(
+    new THREE.Mesh(mergeNormalized(dbBarkParts), ctx.materials.bark),
+    new THREE.Mesh(mergeNormalized(dbLeafParts), dbFoliageMat)
+  );
   // 186: Warm amber field-lantern glow orbs inside Hầm De Castries operations room
   for (const lz of [-2.4, 2.4]) {
     flareParts.push(new THREE.SphereGeometry(0.18, 6, 5).translate(bunkerX, bunkerY + 1.85, bunkerZ + lz));
@@ -14898,8 +15070,13 @@ function buildDienBienHighlandCitadelMacro(
   const vfY = ctx.getHeight(vfX, vfZ);
   addBoxPart(stoneParts, 4.6, 1.2, 4.6, vfX, vfY + 0.6, vfZ);
   addCylPart(metalParts, 0.10, 0.14, 11.5, 6, vfX, vfY + 6.9, vfZ);
-  addBoxPart(flareParts, 3.2, 1.9, 0.08, vfX + 1.65, vfY + 11.4, vfZ);
   addBoxPart(stoneParts, 3.2, 0.45, 2.2, vfX, vfY + 0.22, vfZ + 4.2);
+  // Authentic crimson-lacquer memorial flag + gold star (replaces blown-out neon pink flare box)
+  const vfFlagMesh = new THREE.Mesh(
+    new THREE.BoxGeometry(3.2, 1.85, 0.07).translate(vfX + 1.65, vfY + 11.4, vfZ),
+    ctx.materials.crimsonLacquer
+  );
+  dbGroup.add(vfFlagMesh);
   // 376, 377, 378, 380: Field comms pit, A1 field surgery shelter, 2 machine-gun pillboxes & tactical sand-table
   addBoxPart(timberParts, 2.8, 0.85, 2.2, bunkerX - 8.5, bunkerY + 0.42, bunkerZ - 4.0);
   addCylPart(metalParts, 1.8, 1.8, 3.8, 6, monX - 9.5, ctx.getHeight(monX - 9.5, monZ + 3.2) + 0.9, monZ + 3.2, Math.PI * 0.5, 0);
@@ -15031,7 +15208,7 @@ function buildDienBienHighlandCitadelMacro(
   addWave3Mesh(dbGroup, w3DbTimber, ctx.materials.darkWood);
   addWave3Mesh(dbGroup, w3DbMetal, metalMat);
   addWave3Mesh(dbGroup, w3DbCrater, craterMat);
-  addWave3Mesh(dbGroup, w3DbFlare, flareMat);
+  addWave3Mesh(dbGroup, w3DbFlare, ctx.materials.crimsonLacquer);
 
   // --- Wave 4 Macro Visual QC & Outer Expansion (1145–1172): Kéo Pháo Winch, Him Lam Bunker, Airstrip PSP & Campaign Obelisk ---
   const w4DbStone: THREE.BufferGeometry[] = [];
@@ -15107,7 +15284,7 @@ function buildDienBienHighlandCitadelMacro(
   addWave3Mesh(dbGroup, w4DbTimber, ctx.materials.darkWood);
   addWave3Mesh(dbGroup, w4DbMetal, metalMat);
   addWave3Mesh(dbGroup, w4DbCrater, craterMat);
-  addWave3Mesh(dbGroup, w4DbFlare, flareMat);
+  addWave3Mesh(dbGroup, w4DbFlare, ctx.materials.crimsonLacquer);
 
   // --- Wave 5 Macro Visual QC & Heritage Details (1545–1572): Độc Lập Bunker, 105mm Pit, Field-Post Shelter & 1954 Triumphal Gate ---
   const w5DbStone: THREE.BufferGeometry[] = [];
@@ -15188,7 +15365,7 @@ function buildDienBienHighlandCitadelMacro(
   addWave3Mesh(dbGroup, w5DbTimber, ctx.materials.darkWood);
   addWave3Mesh(dbGroup, w5DbMetal, metalMat);
   addWave3Mesh(dbGroup, w5DbCrater, craterMat);
-  addWave3Mesh(dbGroup, w5DbFlare, flareMat);
+  addWave3Mesh(dbGroup, w5DbFlare, ctx.materials.crimsonLacquer);
 
   dbGroup.add(
     new THREE.Mesh(mergeNormalized(cragParts), cragMat),
@@ -15200,7 +15377,6 @@ function buildDienBienHighlandCitadelMacro(
     bagInst,
     xInst,
     dbSmokeInst,
-    dbBeamInst,
     new THREE.Mesh(mergeNormalized(flareParts), flareMat)
   );
   ctx.scene.add(dbGroup);
@@ -15475,8 +15651,10 @@ function buildBachDangGrandArmadaMacro(
     new THREE.Mesh(mergeNormalized(raftFireParts), wreckFlameMat)
   );
 
-  // FIX BD-01 (Macro) + Wave 18: 180 Authentic Hand-Hewn Bạch Đằng Ironwood Stakes (*cọc gỗ lim bịt sắt*) with distinct metallic forged-iron spearheads & binding collars!
-  const logPart = new THREE.CylinderGeometry(0.16, 0.22, 4.0, 5, 1, true);
+  // FIX BD-01 (Macro) + Wave 18 + Round 50: 180 Authentic Hand-Hewn Bạch Đằng Ironwood Stakes (*cọc gỗ lim bịt sắt*)
+  // Deep 5.6m shaft shifted -0.8m down so every stake plunges 2-3m below waterline (ZERO floating stake bottoms!)
+  const logPart = new THREE.CylinderGeometry(0.16, 0.23, 5.6, 5, 1, true);
+  logPart.translate(0, -0.8, 0);
   const ironTip = new THREE.ConeGeometry(0.165, 1.08, 5);
   const tipPos = ironTip.attributes.position;
   for (let ti = 0; ti < tipPos.count; ti++) {
@@ -15506,7 +15684,9 @@ function buildBachDangGrandArmadaMacro(
   mistMat.opacity = 0.18;
   ctx.extraMaterials.push(stakeMat, foamMat);
   const stakeInst = new THREE.InstancedMesh(logPart, stakeMat, 180);
-  const ironTipInst = new THREE.InstancedMesh(mergeNormalized([ironTip, ironCollar]), ctx.materials.bronze, 180);
+  // Round 50 Upgrade (1:1 ref 15_bai_coc_bach_dang.jpg): Dark forged-iron spearheads (granite ironstone, eliminating bright orange traffic-cone look)
+  // & elevated charred ironwood shafts rising 1.5m-3.2m out of tidal current with explicit bounding spheres so stakes never frustum-cull!
+  const ironTipInst = new THREE.InstancedMesh(mergeNormalized([ironTip, ironCollar]), ctx.materials.granite, 180);
   ironTipInst.castShadow = false;
   const foamInst = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.45, 1.45).rotateX(-Math.PI / 2), foamMat, 180);
   for (let i = 0; i < 180; i++) {
@@ -15514,18 +15694,20 @@ function buildBachDangGrandArmadaMacro(
     const t = i / 179;
     const sx = bdx - 165 + t * 330 + (rand() - 0.5) * 6;
     const sz = bdz + 58 + row * 11.0 + Math.sin(t * Math.PI * 6.0) * 7.5 + (rand() - 0.5) * 4;
-    const tilt = 0.30 + rand() * 0.28;
-    const yVar = -0.35 + rand() * 1.55;
-    const yaw = (rand() - 0.5) * 0.3;
+    const tilt = 0.24 + rand() * 0.22;
+    const yVar = -0.15 + rand() * 1.15;
+    const yaw = (rand() - 0.5) * 0.32;
     setInstanceMatrix(stakeInst, i, sx, VIETNAM_WATER_LEVEL + yVar, sz, tilt, yaw, 0, 1, 1, 1);
     setInstanceMatrix(ironTipInst, i, sx, VIETNAM_WATER_LEVEL + yVar, sz, tilt, yaw, 0, 1, 1, 1);
     setInstanceMatrix(foamInst, i, sx, VIETNAM_WATER_LEVEL + 0.06, sz, 0, 0, 0, 1, 1, 1);
   }
   stakeInst.instanceMatrix.needsUpdate = true;
+  stakeInst.computeBoundingSphere();
   ironTipInst.instanceMatrix.needsUpdate = true;
   ironTipInst.computeBoundingSphere();
   foamInst.instanceMatrix.needsUpdate = true;
-  bdGroup.add(ironTipInst);
+  foamInst.computeBoundingSphere();
+  bdGroup.add(stakeInst, ironTipInst, foamInst);
 
   const mistInst = new THREE.InstancedMesh(new THREE.PlaneGeometry(42, 9.5), mistMat, 24);
   for (let i = 0; i < 24; i++) {
@@ -15554,12 +15736,65 @@ function buildBachDangGrandArmadaMacro(
   bdExpCrimson.push(cmdRoof);
   addBoxPart(bdExpRock, 1.4, 2.4, 0.36, cmdX + 5.2, VIETNAM_WATER_LEVEL + 4.8, cmdZ + 2.0);
   addCylPart(bdExpBronze, 0.65, 0.45, 1.1, 8, cmdX - 4.5, VIETNAM_WATER_LEVEL + 4.4, cmdZ + 3.0);
-  // 188: Bãi Sú Vẹt coastal mangrove & reed marsh banks along tidal shoals
-  for (let m = 0; m < 18; m++) {
-    const mx = bdx - 165 + (m < 9 ? m * 12 : 210 + (m - 9) * 12);
-    const mz = bdz + 48 + (m % 3) * 10;
-    addCylPart(bdExpWood, 0.08, 0.12, 2.4, 5, mx, VIETNAM_WATER_LEVEL + 0.8, mz);
-    bdExpGreen.push(createSculptedRockGeometry(1610 + m, 2.2, 1.4, 2.0, 1).translate(mx, VIETNAM_WATER_LEVEL + 2.2, mz));
+  // 188 (Round 50 Upgrade): Grounded Botanical Bãi Sú Vẹt Coastal Mangrove & Left-Bank Ambush Forest
+  // Strictly grounded on dry shoreline/headland terrain (gy > VIETNAM_WATER_LEVEL + 0.2) with full trunk-to-canopy contact (ZERO mid-water floating leaves!)
+  const bdMangroveLeaves: THREE.BufferGeometry[] = [];
+  const mangrovePalette = ['#1f4b23', '#2a5d29', '#366f30', '#427f37'];
+  const appendMangroveTree = (mx: number, baseY: number, mz: number, h: number, idx: number) => {
+    const r = mulberry32(16100 + idx * 37);
+    // Broad mangrove root-trunk anchored into terrain with low dense coastal canopy (zero sub-pixel floating crown gap at distance!)
+    addCylPart(bdExpWood, 0.24, 0.42, h * 0.62, 5, mx, baseY + h * 0.26, mz);
+    for (let b = 0; b < 3; b++) {
+      const ang = r() * Math.PI * 2 + (b / 3) * Math.PI * 2;
+      const reach = h * (0.16 + r() * 0.08);
+      const cx = mx + Math.cos(ang) * reach;
+      const cz = mz + Math.sin(ang) * reach;
+      const cy = baseY + h * (0.42 + r() * 0.12);
+      const span = h * (0.52 + r() * 0.14);
+      const hex = mangrovePalette[(idx + b) % mangrovePalette.length];
+      for (let k = 0; k < 3; k++) {
+        const card = new THREE.PlaneGeometry(span, span * 0.84);
+        card.rotateX((r() - 0.5) * 0.26);
+        card.rotateY(ang + k * (Math.PI / 3));
+        card.translate(cx, cy, cz);
+        bdMangroveLeaves.push(paintGeometryVertexColor(card, hex));
+      }
+      const cap = new THREE.PlaneGeometry(span * 0.94, span * 0.94);
+      cap.rotateX(-Math.PI * 0.5);
+      cap.translate(cx, cy + span * 0.12, cz);
+      bdMangroveLeaves.push(paintGeometryVertexColor(cap, hex));
+    }
+  };
+  // Clothe the left-bank Bạch Đằng ambush shoreline & hillslope (-450..-290, -760..-640) strictly where terrain is above waterline
+  for (let hIdx = 0; hIdx < 42; hIdx++) {
+    const gx = bdx - 210 + (hIdx % 7) * 24 + ((hIdx * 7) % 9);
+    const gz = bdz - 20 + Math.floor(hIdx / 7) * 24 + ((hIdx * 5) % 8);
+    const gy = ctx.getHeight(gx, gz);
+    if (gy > VIETNAM_WATER_LEVEL + 0.25) {
+      appendMangroveTree(gx, gy - 0.5, gz, 9.0 + (hIdx % 4) * 2.4, 100 + hIdx);
+    }
+  }
+  // Grounded mangrove grove right atop the rocky command promontory (cmdX, cmdZ)
+  for (let m = 0; m < 6; m++) {
+    const ang = (m / 6) * Math.PI * 2;
+    const mx = cmdX + Math.cos(ang) * 9.5;
+    const mz = cmdZ + Math.sin(ang) * 8.0;
+    appendMangroveTree(mx, VIETNAM_WATER_LEVEL + 2.4, mz, 6.2 + (m % 2) * 1.4, m);
+  }
+  if (bdMangroveLeaves.length > 0) {
+    const bdLeafMat = new THREE.MeshStandardMaterial({
+      map: ctx.pbr.leafAtlas,
+      alphaTest: 0.40,
+      vertexColors: true,
+      roughness: 0.84,
+      metalness: 0.0,
+      side: THREE.DoubleSide
+    });
+    ctx.extraMaterials.push(bdLeafMat);
+    const bdLeafMesh = new THREE.Mesh(mergeNormalized(bdMangroveLeaves), bdLeafMat);
+    bdLeafMesh.name = 'BachDangMangroveCanopy';
+    bdLeafMesh.castShadow = false;
+    bdGroup.add(bdLeafMesh);
   }
   // 189: 4 Thuyền Nan & Thuyền Câu Móc grappling-hook boarding skiffs
   for (const [sx, sz] of [[-32, 28], [34, 30], [-78, 12], [78, 14]] as Array<[number, number]>) {

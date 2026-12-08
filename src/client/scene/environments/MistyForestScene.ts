@@ -422,6 +422,7 @@ export class MistyForestScene implements ISpace {
   private readonly tmpQuat = new THREE.Quaternion();
   private readonly tmpScale = new THREE.Vector3();
   private readonly tmpEuler = new THREE.Euler(0, 0, 0, 'YXZ');
+  private readonly tmpSunDir = new THREE.Vector3();
 
   private ambientLight: THREE.AmbientLight | null = null;
   private hemiLight: THREE.HemisphereLight | null = null;
@@ -6244,7 +6245,7 @@ export class MistyForestScene implements ISpace {
       }
     }
 
-    if (state.fogColor && this.scene.fog instanceof THREE.FogExp2) {
+    if (typeof state.fogColor === 'string' && state.fogColor.length > 0 && state.fogColor.length <= 32 && this.scene.fog instanceof THREE.FogExp2) {
       this.scene.fog.color.set(state.fogColor);
       if (this.currentConfig?.fog) this.currentConfig.fog.color = state.fogColor;
       this.mistMaterial?.uniforms?.uMistColor?.value.set(state.fogColor);
@@ -6255,14 +6256,14 @@ export class MistyForestScene implements ISpace {
     }
 
     if (this.skyMaterial) {
-      if (state.skyTopColor) {
+      if (typeof state.skyTopColor === 'string' && state.skyTopColor.length > 0 && state.skyTopColor.length <= 32) {
         this.skyMaterial.uniforms.uTopColor.value.set(state.skyTopColor);
         this.waterMaterial?.uniforms?.uSkyTopColor?.value.set(state.skyTopColor);
       }
-      if (state.skyBottomColor) {
+      if (typeof state.skyBottomColor === 'string' && state.skyBottomColor.length > 0 && state.skyBottomColor.length <= 32) {
         this.skyMaterial.uniforms.uBottomColor.value.set(state.skyBottomColor);
       }
-      if (state.skyHorizonColor) {
+      if (typeof state.skyHorizonColor === 'string' && state.skyHorizonColor.length > 0 && state.skyHorizonColor.length <= 32) {
         this.skyMaterial.uniforms.uHorizonColor.value.set(state.skyHorizonColor);
         this.waterMaterial?.uniforms?.uHorizonColor?.value.set(state.skyHorizonColor);
         for (const mat of this.alpineMaterials) {
@@ -6307,7 +6308,7 @@ export class MistyForestScene implements ISpace {
       const ly = Math.sin(elev) * r;
       const lz = Math.cos(elev) * Math.sin(az) * r;
       this.directionalLight.position.set(lx, ly, lz);
-      this.applySunDirectionUniforms(this.directionalLight.position.clone().normalize());
+      this.applySunDirectionUniforms(this.tmpSunDir.copy(this.directionalLight.position).normalize());
     }
   }
 
@@ -6427,7 +6428,7 @@ export class MistyForestScene implements ISpace {
           const [lx, ly, lz] = newConfig.lighting.directional.position;
           if (Number.isFinite(lx) && Number.isFinite(ly) && Number.isFinite(lz)) {
             this.directionalLight.position.set(lx, ly, lz);
-            this.applySunDirectionUniforms(this.directionalLight.position.clone().normalize());
+            this.applySunDirectionUniforms(this.tmpSunDir.copy(this.directionalLight.position).normalize());
           }
         }
       }

@@ -2006,16 +2006,24 @@ export function buildHaLongBayComplex(
     );
     kGeo.translate(kx, -2.5, kz);
     atlasParts.push(kGeo);
-    // Lush multi-cluster jungle foliage crowning 75%+ of karst summits & upper ledges (HL-26)
-    const crownClusters = 7 + Math.floor(kr * 0.32);
+    // Lush multi-tier tropical karst rainforest draping 80%+ of limestone summits, shoulders & mid-cliff ledges (matches 04_vinh_ha_long_hon_trong_mai.jpg!)
+    const crownClusters = 16 + Math.floor(kr * 0.45);
     for (let c = 0; c < crownClusters; c++) {
-      const a = (c / crownClusters) * Math.PI * 2 + rand() * 0.5;
-      const rr = kr * (0.14 + rand() * 0.52);
+      const a = (c / crownClusters) * Math.PI * 2 + rand() * 0.45;
+      const tier = c % 3;
+      const heightFrac = tier === 0 ? 0.86 + rand() * 0.14 : tier === 1 ? 0.62 + rand() * 0.24 : 0.34 + rand() * 0.28;
+      // Place clusters proud of the outer limestone face & across the rounded summit dome so greenery drapes visibly down the cliffs
+      const rr =
+        tier === 0
+          ? kr * (0.12 + rand() * 0.62)
+          : tier === 1
+            ? kr * (0.68 + rand() * 0.28)
+            : kr * (0.82 + rand() * 0.22);
       foliageAnchors.push({
         x: kx + Math.cos(a) * rr,
-        y: kh * (0.62 + rand() * 0.34) - 2.2,
+        y: kh * heightFrac - 2.0,
         z: kz + Math.sin(a) * rr,
-        scale: 4.4 + rand() * 3.8
+        scale: tier === 0 ? 5.6 + rand() * 3.2 : 4.2 + rand() * 2.8
       });
     }
   });
@@ -2072,18 +2080,20 @@ export function buildHaLongBayComplex(
     bulb.translate(fx, 0, fz);
     warmGlowParts.push(bulb);
 
-    // Lush multi-stem potted Bougainvillea (*hoa giấy*) spilling over porch corner (HJ-19)
+    // Lush multi-stem potted Bougainvillea (*hoa giấy*) crossed botanical leafAtlas sprays (replaces cartoon sphere!)
     const pot = remapRelief(new THREE.CylinderGeometry(0.26, 0.18, 0.36, 8), 'corrugatedTinRoof');
     pot.translate(-hw * 0.48, 0.58, hd * 0.5 + 0.45);
     pot.rotateY(ry);
     pot.translate(fx, 0, fz);
     atlasParts.push(pot);
-    const bloom = remapRelief(new THREE.SphereGeometry(0.44, 6, 5), 'lobeliaVioletBloom');
-    bloom.scale(1.2, 0.95, 1.1);
-    bloom.translate(-hw * 0.48, 1.05, hd * 0.5 + 0.45);
-    bloom.rotateY(ry);
-    bloom.translate(fx, 0, fz);
-    atlasParts.push(bloom);
+    const localB = new THREE.Vector3(-hw * 0.48, 1.05, hd * 0.5 + 0.45).applyAxisAngle(new THREE.Vector3(0, 1, 0), ry);
+    for (let k = 0; k < 2; k++) {
+      const bloomPlane = new THREE.PlaneGeometry(0.92, 0.78);
+      bloomPlane.rotateY(ry + k * Math.PI * 0.5);
+      bloomPlane.translate(fx + localB.x, localB.y, fz + localB.z);
+      colorizeGeo(bloomPlane, k === 0 ? 0xc92a76 : 0x387832);
+      leafParts.push(bloomPlane);
+    }
 
     // Authentic 3D submerged floating fish-farming cage (*lồng bè nuôi cá*) beside alternate rafts (HJ-18)
     if (idx < 3) {
@@ -2166,13 +2176,17 @@ export function buildHaLongBayComplex(
   tiTopHill.scale(1.18, 1.0, 0.92);
   tiTopHill.translate(ttX, -1.8, ttZ);
   atlasParts.push(tiTopHill);
-  for (let c = 0; c < 10; c++) {
-    const a = (c / 10) * Math.PI * 2;
+  for (let c = 0; c < 18; c++) {
+    const a = (c / 18) * Math.PI * 2;
+    // Keep front staircase corridor clear (z > ttZ + 6 near x = ttX)
+    const ox = Math.cos(a) * (7.2 + (c % 3) * 3.8);
+    const oz = Math.sin(a) * (6.2 + (c % 3) * 3.4);
+    if (oz > 4.5 && Math.abs(ox) < 4.5) continue;
     foliageAnchors.push({
-      x: ttX + Math.cos(a) * (7.5 + (c % 2) * 4.0),
-      y: 11.5 + (c % 3) * 3.2,
-      z: ttZ + Math.sin(a) * (6.8 + (c % 2) * 3.5),
-      scale: 3.4
+      x: ttX + ox,
+      y: 6.5 + (c % 4) * 3.6,
+      z: ttZ + oz,
+      scale: 3.2 + (c % 3) * 0.8
     });
   }
 
@@ -2279,23 +2293,27 @@ export function buildHaLongBayComplex(
   goldParts.push(tiTopFin);
 
   // --------------------------------------------------------------------------
-  // 6. INSTANCED LUSH TROPICAL KARST FOLIAGE CROWNS (HL-26, HJ-31) - TRUE BOTANICAL LEAF SCALE
+  // 6. INSTANCED LUSH TROPICAL KARST RAINFOREST CROWNS (HL-26, HJ-31) - AUTHENTIC VỊNH HẠ LONG CANOPY
   // --------------------------------------------------------------------------
   const cardParts: THREE.BufferGeometry[] = [];
-  for (let c = 0; c < 6; c++) {
-    const p = new THREE.PlaneGeometry(0.55, 0.46);
-    p.translate(0, 0.23, 0);
-    p.rotateY((c / 6) * Math.PI);
-    p.rotateX((c % 2 === 0 ? 1 : -1) * 0.22);
+  for (let c = 0; c < 3; c++) {
+    const p = new THREE.PlaneGeometry(2.8, 2.3);
+    p.translate(0, 0.90, 0);
+    p.rotateY((c / 3) * Math.PI);
+    p.rotateX((c % 2 === 0 ? 1 : -1) * 0.24);
     cardParts.push(p);
   }
+  const crownCap = new THREE.PlaneGeometry(2.7, 2.7);
+  crownCap.rotateX(-Math.PI * 0.5);
+  crownCap.translate(0, 1.38, 0);
+  cardParts.push(crownCap);
   const foliageGeo = mergeNormalized(cardParts);
   const karstFoliageMat = ctx.materialLib
     ? ctx.materialLib.getOrCreateStandard({
-        color: '#2a5a26',
+        color: '#2d6127',
         map: ctx.pbr.leafAtlas,
         alphaTest: 0.42,
-        roughness: 0.82,
+        roughness: 0.84,
         side: THREE.DoubleSide
       })
     : ctx.materials.stone;
@@ -2304,16 +2322,18 @@ export function buildHaLongBayComplex(
   karstFoliage.name = 'HaLongKarstFoliage';
   const dummy = new THREE.Matrix4();
   const col = new THREE.Color();
+  const tmpPos = new THREE.Vector3();
+  const tmpQuat = new THREE.Quaternion();
+  const tmpScale = new THREE.Vector3();
+  const yAxis = new THREE.Vector3(0, 1, 0);
   foliageAnchors.forEach((fa, i) => {
-    // True botanical scale: clamp card width to realistic shrub clump size (0.6 - 1.15m)
-    const fScale = Math.min(1.15, Math.max(0.65, fa.scale * 0.38));
-    dummy.compose(
-      new THREE.Vector3(fa.x, fa.y, fa.z),
-      new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rand() * Math.PI * 2),
-      new THREE.Vector3(fScale, fScale * 0.85, fScale)
-    );
+    const fScale = Math.min(8.6, Math.max(1.35, fa.scale * 1.12));
+    tmpPos.set(fa.x, fa.y, fa.z);
+    tmpQuat.setFromAxisAngle(yAxis, rand() * Math.PI * 2);
+    tmpScale.set(fScale, fScale * 0.85, fScale);
+    dummy.compose(tmpPos, tmpQuat, tmpScale);
     karstFoliage.setMatrixAt(i, dummy);
-    col.setHSL(0.30 + (rand() - 0.5) * 0.05, 0.46, 0.25 + rand() * 0.14);
+    col.setHSL(0.28 + rand() * 0.06, 0.48 + rand() * 0.12, 0.22 + rand() * 0.14);
     karstFoliage.setColorAt(i, col);
   });
   karstFoliage.instanceMatrix.needsUpdate = true;

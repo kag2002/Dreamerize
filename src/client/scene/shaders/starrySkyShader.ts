@@ -167,7 +167,7 @@ export const starrySkyFragmentShader = /* glsl */ `
     skyColor = mix(skyColor, uHighlightColor * 0.62, goldMask * (0.50 + safeBass * 0.14));
 
     // Iconic Van Gogh Great Spiral Current arcing across the north hero sky toward the Crescent Moon
-    float northArc = smoothstep(0.15, -0.65, dir.z) * smoothstep(0.05, 0.22, dir.y) * smoothstep(0.84, 0.40, dir.y);
+    float northArc = (1.0 - smoothstep(-0.65, 0.15, dir.z)) * smoothstep(0.05, 0.22, dir.y) * (1.0 - smoothstep(0.40, 0.84, dir.y));
     float spiralWaveY = 0.26 + 0.12 * sin(dir.x * 3.8 + 0.65) + 0.05 * cos(dir.x * 7.2 - t * 0.6);
     float currentBand = exp(-pow((dir.y - spiralWaveY) * 6.2, 2.0)) * northArc;
     float currentStroke = smoothstep(-0.22, 0.86, sin(ribbonPhase * 1.15 + dir.x * 8.0)) * (0.45 + 0.55 * dashEnvelope);
@@ -175,12 +175,12 @@ export const starrySkyFragmentShader = /* glsl */ `
     skyColor = mix(skyColor, currentTint, currentBand * (0.36 + 0.46 * currentStroke));
 
     // Secondary lower northern horizon luminous wind ribbon visible behind the Alpilles in mid-vista & spawn
-    float lowerNorthArc = smoothstep(0.25, -0.55, dir.z) * smoothstep(0.03, 0.14, dir.y) * smoothstep(0.32, 0.16, dir.y);
+    float lowerNorthArc = (1.0 - smoothstep(-0.55, 0.25, dir.z)) * smoothstep(0.03, 0.14, dir.y) * (1.0 - smoothstep(0.16, 0.32, dir.y));
     float lowerWave = smoothstep(-0.18, 0.82, sin(ribbonPhase * 0.95 - dir.x * 6.5)) * (0.42 + 0.58 * dashEnvelope);
     skyColor = mix(skyColor, vec3(0.20, 0.48, 0.78), lowerNorthArc * (0.24 + 0.34 * lowerWave));
 
     // Thick impasto oil ridge sheen & dark Prussian groove contrast between brush strokes
-    float grooveMask = smoothstep(0.30, -0.78, ribbonWave);
+    float grooveMask = 1.0 - smoothstep(-0.78, 0.30, ribbonWave);
     skyColor = mix(skyColor, vec3(0.005, 0.014, 0.068), grooveMask * 0.28 * uImpastoStrength);
     skyColor += (impasto - 0.36) * 0.17 * mix(uStreamColor * 0.82, uHighlightColor * 0.64, goldMask);
 
@@ -188,14 +188,14 @@ export const starrySkyFragmentShader = /* glsl */ `
     float horizonGlow = exp(-abs(dir.y) * 6.2);
     skyColor += vec3(0.024, 0.058, 0.165) * horizonGlow;
     vec3 valleyMistHorizon = mix(vec3(0.014, 0.036, 0.118), uHorizonColor * 0.25 + vec3(0.012, 0.030, 0.098), 0.35);
-    float belowHorizonBlend = smoothstep(0.09, -0.06, dir.y);
+    float belowHorizonBlend = 1.0 - smoothstep(-0.06, 0.09, dir.y);
     skyColor = mix(skyColor, valleyMistHorizon, belowHorizonBlend * 0.92);
     skyColor = clamp(skyColor, vec3(0.008), vec3(0.66));
 
     // 360° Distant Painted Starry Halos & Twinkling Micro-Stars across side/rear/zenith skies
     if (dir.y > 0.03) {
       float elevFade = smoothstep(0.03, 0.16, dir.y);
-      float heroZone = smoothstep(-0.15, -0.72, dir.z) * smoothstep(0.66, 0.18, dir.y);
+      float heroZone = (1.0 - smoothstep(-0.72, -0.15, dir.z)) * (1.0 - smoothstep(0.18, 0.66, dir.y));
       float surroundMask = mix(1.0, 0.18, heroZone);
 
       vec3 g1 = dir * 12.0;
@@ -210,7 +210,7 @@ export const starrySkyFragmentShader = /* glsl */ `
               float angDist = length(g1 - starCenter);
               if (angDist < 0.78) {
                 float twinkle = 0.84 + 0.16 * sin(uTime * (1.8 + rnd1.y * 2.2) + rnd1.z * 12.0);
-                float edgeSmooth = smoothstep(0.78, 0.15, angDist);
+                float edgeSmooth = 1.0 - smoothstep(0.15, 0.78, angDist);
                 float starCore = exp(-(angDist * angDist) * 32.0);
                 float softHalo = exp(-(angDist * angDist) * 5.4) * edgeSmooth;
                 vec3 starTint = mix(vec3(1.0, 0.90, 0.56), vec3(0.76, 0.92, 1.0), rnd1.y * 0.35);
@@ -233,7 +233,7 @@ export const starrySkyFragmentShader = /* glsl */ `
               float dMicro = length(g2 - microCenter);
               if (dMicro < 0.45) {
                 float microTwinkle = 0.68 + 0.32 * sin(uTime * (2.4 + rnd2.z * 3.0) + rnd2.y * 20.0);
-                float microGlow = exp(-(dMicro * dMicro) * 26.0) * smoothstep(0.45, 0.10, dMicro);
+                float microGlow = exp(-(dMicro * dMicro) * 26.0) * (1.0 - smoothstep(0.10, 0.45, dMicro));
                 skyColor += vec3(1.0, 0.96, 0.80) * microGlow * microTwinkle * elevFade * 0.72;
               }
             }

@@ -120,7 +120,7 @@ func NormalizeRoomCode(code string) string {
 	return b.String()
 }
 
-func isValidSpaceSlug(slug string) bool {
+func IsValidSpaceSlug(slug string) bool {
 	if len(slug) == 0 || len(slug) > 64 {
 		return false
 	}
@@ -290,7 +290,7 @@ func (m *RoomManager) HandleMessage(clientID string, sink ClientSink, msg Client
 
 func (m *RoomManager) HandleJoin(clientID string, sink ClientSink, msg ClientMessage, nowMs int64) bool {
 	spaceSlug := strings.TrimSpace(msg.SpaceSlug)
-	if !isValidSpaceSlug(spaceSlug) {
+	if !IsValidSpaceSlug(spaceSlug) {
 		m.sendError(sink, "INVALID_SPACE", "spaceSlug must be 1-64 alphanumeric, dash, or underscore characters")
 		return false
 	}
@@ -316,7 +316,7 @@ func (m *RoomManager) HandleJoin(clientID string, sink ClientSink, msg ClientMes
 		room = m.rooms[code]
 		m.mu.RUnlock()
 		if room == nil {
-			m.sendError(sink, "ROOM_NOT_FOUND", fmt.Sprintf("Room %s was not found", code))
+			m.sendError(sink, "ROOM_NOT_FOUND", "Room was not found")
 			return false
 		}
 	default:
@@ -524,8 +524,10 @@ func (m *RoomManager) createRoomInstance(spaceSlug string, isPublic bool, spawnP
 		return nil
 	}
 
+	const maxCodeAttempts = 32
 	var code string
-	for {
+	foundUnique := false
+	for attempt := 0; attempt < maxCodeAttempts; attempt++ {
 		if isPublic {
 			seq := m.publicSeq.Add(1)
 			code = fmt.Sprintf("PUB-%s%d", randomChars(codeLetters, 3), seq)
@@ -533,8 +535,12 @@ func (m *RoomManager) createRoomInstance(spaceSlug string, isPublic bool, spawnP
 			code = randomChars(codeLetters, 3) + randomChars(codeDigits, 3)
 		}
 		if _, exists := m.rooms[code]; !exists {
+			foundUnique = true
 			break
 		}
+	}
+	if !foundUnique {
+		return nil
 	}
 
 	sim := NewRoomSimulation(SimulationOptions{

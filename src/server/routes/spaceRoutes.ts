@@ -51,7 +51,8 @@ const assetDownloadRateLimit = createRateLimitMiddleware({
 export const ASSETS_UPLOAD_DIR = path.resolve(process.cwd(), 'uploads/3d-assets');
 const DEFAULT_MAX_ASSETS_STORAGE_BYTES = 1024 * 1024 * 1024; // 1 GiB cap
 const ALLOWED_ASSET_EXTENSIONS = new Set(['splat', 'ply', 'glb']);
-const SAFE_ASSET_FILENAME_RE = /^[a-zA-Z0-9._-]+\.(splat|ply|glb)$/;
+const SAFE_ASSET_FILENAME_RE = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,119}\.(splat|ply|glb)$/;
+const MAX_ASSET_FILENAME_LENGTH = 128;
 const MAX_SPACE_ID_LENGTH = 128;
 
 // Serialize storage-quota checks + atomic writes so concurrent uploads cannot race past the 1 GiB cap
@@ -129,6 +130,14 @@ router.post(
         (typeof req.headers['x-filename'] === 'string' ? req.headers['x-filename'] : undefined) ||
         '';
 
+      if (rawFilename.length > 255) {
+        res.status(400).json({
+          error: 'BadRequest',
+          message: 'Asset filename is too long.'
+        });
+        return;
+      }
+
       const baseName = path.basename(rawFilename.trim());
       const ext = path.extname(baseName).toLowerCase().replace(/^\./, '');
       if (!ALLOWED_ASSET_EXTENSIONS.has(ext)) {
@@ -198,6 +207,7 @@ router.get('/assets/:filename', assetDownloadRateLimit, async (req: Request, res
   const filename = req.params.filename;
   if (
     !filename ||
+    filename.length > MAX_ASSET_FILENAME_LENGTH ||
     filename.includes('..') ||
     path.basename(filename) !== filename ||
     !SAFE_ASSET_FILENAME_RE.test(filename)
@@ -233,7 +243,7 @@ router.get('/assets/:filename', assetDownloadRateLimit, async (req: Request, res
   } catch {
     res.status(404).json({
       error: 'NotFound',
-      message: `Asset "${filename}" not found`
+      message: 'Asset not found'
     });
     return;
   }
@@ -251,6 +261,10 @@ router.get('/assets/:filename', assetDownloadRateLimit, async (req: Request, res
 router.get('/', spaceReadRateLimit, optionalAuth, (req: Request, res: Response): void => {
   const isCreator = req.user?.role === 'creator';
   const creatorId = req.user?.id;
+  if (req.user) {
+    res.setHeader('Cache-Control', 'private, no-store');
+  }
+  res.setHeader('Vary', 'Authorization, Cookie');
   const spaces = listSpaces(isCreator, creatorId);
 
   res.status(200).json({
@@ -267,6 +281,10 @@ router.get('/:id', spaceReadRateLimit, optionalAuth, (req: Request, res: Respons
   }
   const isCreator = req.user?.role === 'creator';
   const creatorId = req.user?.id;
+  if (req.user) {
+    res.setHeader('Cache-Control', 'private, no-store');
+  }
+  res.setHeader('Vary', 'Authorization, Cookie');
   const space = getSpaceByIdOrSlug(req.params.id, isCreator, creatorId);
 
   if (!space) {

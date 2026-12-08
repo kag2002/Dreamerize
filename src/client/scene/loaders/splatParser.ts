@@ -1,5 +1,9 @@
 export const SH_C0 = 0.28209479177387814;
 export const SPLAT_RECORD_BYTE_LENGTH = 32;
+/** Upper bound on Gaussian splat records to prevent OOM-bomb allocations from untrusted uploads. */
+export const MAX_SPLAT_COUNT = 2_000_000;
+/** Upper bound on PLY vertex property declarations per header. */
+export const MAX_PLY_PROPERTIES = 256;
 
 export interface ParsedGaussianCloud {
   count: number;
@@ -42,10 +46,12 @@ interface PlyPropertyDef {
 }
 
 function clamp01(v: number): number {
+  if (!Number.isFinite(v)) return 0;
   return v < 0 ? 0 : v > 1 ? 1 : v;
 }
 
 function sigmoid(x: number): number {
+  if (!Number.isFinite(x)) return 0;
   if (x >= 20) return 1;
   if (x <= -20) return 0;
   return 1 / (1 + Math.exp(-x));
@@ -166,6 +172,9 @@ export function parseSplatBuffer(buffer: ArrayBuffer): ParsedGaussianCloud {
   }
 
   const count = buffer.byteLength / SPLAT_RECORD_BYTE_LENGTH;
+  if (count > MAX_SPLAT_COUNT) {
+    throw new Error(`Invalid .splat buffer: splat count (${count}) exceeds maximum allowed (${MAX_SPLAT_COUNT})`);
+  }
   const view = new DataView(buffer);
 
   const positions = new Float32Array(count * 3);
@@ -362,6 +371,9 @@ export function parse3DGSPlyBuffer(buffer: ArrayBuffer): ParsedGaussianCloud {
       if (byteSize <= 0 || !propName) {
         throw new Error(`Invalid 3DGS .ply header: unsupported vertex property "${line}"`);
       }
+      if (vertexProps.length >= MAX_PLY_PROPERTIES) {
+        throw new Error(`Invalid 3DGS .ply header: exceeds maximum ${MAX_PLY_PROPERTIES} vertex properties`);
+      }
       const def: PlyPropertyDef = {
         name: propName,
         type: typeStr,
@@ -380,6 +392,11 @@ export function parse3DGSPlyBuffer(buffer: ArrayBuffer): ParsedGaussianCloud {
   }
   if (vertexCount <= 0) {
     throw new Error('Invalid 3DGS .ply header: vertex element missing or empty');
+  }
+  if (vertexCount > MAX_SPLAT_COUNT) {
+    throw new Error(
+      `Invalid 3DGS .ply header: vertex count (${vertexCount}) exceeds maximum allowed (${MAX_SPLAT_COUNT})`
+    );
   }
 
   const pX = propMap.get('x');
@@ -405,6 +422,15 @@ export function parse3DGSPlyBuffer(buffer: ArrayBuffer): ParsedGaussianCloud {
   const pR2 = propMap.get('rot_2');
   const pR3 = propMap.get('rot_3');
 
+  if (format === 'binary_little_endian') {
+    const requiredBytes = dataOffset + vertexCount * vertexStride;
+    if (buffer.byteLength < requiredBytes) {
+      throw new Error(
+        `Invalid 3DGS .ply buffer: expected at least ${requiredBytes} bytes for ${vertexCount} vertices, got ${buffer.byteLength}`
+      );
+    }
+  }
+
   const positions = new Float32Array(vertexCount * 3);
   const scales = new Float32Array(vertexCount * 3);
   const rotations = new Float32Array(vertexCount * 4);
@@ -416,13 +442,6 @@ export function parse3DGSPlyBuffer(buffer: ArrayBuffer): ParsedGaussianCloud {
   const hasRot = Boolean(pR0 && pR1 && pR2 && pR3);
 
   if (format === 'binary_little_endian') {
-    const requiredBytes = dataOffset + vertexCount * vertexStride;
-    if (buffer.byteLength < requiredBytes) {
-      throw new Error(
-        `Invalid 3DGS .ply buffer: expected at least ${requiredBytes} bytes for ${vertexCount} vertices, got ${buffer.byteLength}`
-      );
-    }
-
     const view = new DataView(buffer);
     for (let i = 0; i < vertexCount; i++) {
       const base = dataOffset + i * vertexStride;

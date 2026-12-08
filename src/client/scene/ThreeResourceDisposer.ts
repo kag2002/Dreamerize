@@ -111,7 +111,24 @@ export class ThreeResourceDisposer {
       }
     }
 
-    // 5. Cleanly unlink children from parent nodes
+    // 5. Dispose Scene-level background / environment textures (e.g. PMREM cube maps)
+    const maybeScene = root as THREE.Scene;
+    if (maybeScene.isScene) {
+      const bg = maybeScene.background as unknown;
+      if (bg && typeof bg === 'object' && (bg as THREE.Texture).isTexture && !disposedTextures.has(bg as THREE.Texture)) {
+        disposedTextures.add(bg as THREE.Texture);
+        (bg as THREE.Texture).dispose();
+        maybeScene.background = null;
+      }
+      const env = maybeScene.environment as unknown;
+      if (env && typeof env === 'object' && (env as THREE.Texture).isTexture && !disposedTextures.has(env as THREE.Texture)) {
+        disposedTextures.add(env as THREE.Texture);
+        (env as THREE.Texture).dispose();
+        maybeScene.environment = null;
+      }
+    }
+
+    // 6. Cleanly unlink children from parent nodes
     while (root.children.length > 0) {
       root.remove(root.children[0]);
     }

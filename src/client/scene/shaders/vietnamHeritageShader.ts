@@ -1546,7 +1546,7 @@ export function createVietnamSkyMaterial(customUniforms?: Partial<{
         }
 
         if (dir.y < 0.0) {
-          sky = mix(sky, horizCol * 0.78, smoothstep(0.0, -0.25, dir.y));
+          sky = mix(sky, horizCol * 0.78, 1.0 - smoothstep(-0.25, 0.0, dir.y));
         }
 
         gl_FragColor = vec4(sky, 1.0);
@@ -1690,7 +1690,7 @@ export function createVietnamTerrainMaterial(sunDir: THREE.Vector3): THREE.Shade
 
         // 3. Mù Cang Chải / Hoàng Su Phì Terraced Rice Fields (x in [-320, -110], curved organic slopes)
         float zWarpSapa = 10.0 * sin(xz.x * 0.022 + 0.6);
-        float sapaX = smoothstep(-104.0, -124.0, xz.x) * (1.0 - smoothstep(-302.0, -346.0, xz.x));
+        float sapaX = (1.0 - smoothstep(-124.0, -104.0, xz.x)) * smoothstep(-346.0, -302.0, xz.x);
         float sapaZ = smoothstep(-128.0, -96.0, xz.y + zWarpSapa) * (1.0 - smoothstep(-26.0, -2.0, xz.y + zWarpSapa));
         float hueExcl = smoothstep(50.0, 70.0, length(xz - vec2(-185.0, 52.0)));
         float mySonExcl = smoothstep(42.0, 60.0, length(xz - vec2(-350.0, -155.0)));
@@ -1901,9 +1901,9 @@ export function createVietnamTerrainMaterial(sunDir: THREE.Vector3): THREE.Shade
           // Ceremonial carved concentric stone apron & radial inlay around Trống Đồng Đông Sơn (0, 16)
           float drumDist = length(xz - vec2(0.0, 16.0));
           float drumApron = smoothstep(6.9, 7.3, drumDist) * (1.0 - smoothstep(10.8, 11.4, drumDist)) * isVanMieu;
-          float drumRingGroove = smoothstep(0.14, 0.0, abs(fract(drumDist * 0.65) - 0.5)) * drumApron;
+          float drumRingGroove = (1.0 - smoothstep(0.0, 0.14, abs(fract(drumDist * 0.65) - 0.5))) * drumApron;
           float drumAngle = atan(xz.y - 16.0, xz.x);
-          float drumRay = smoothstep(0.10, 0.0, abs(fract(drumAngle / 0.392699) - 0.5)) * drumApron;
+          float drumRay = (1.0 - smoothstep(0.0, 0.10, abs(fract(drumAngle / 0.392699) - 0.5))) * drumApron;
           vmStoneCol = mix(vmStoneCol, vec3(0.34, 0.28, 0.21), drumApron * 0.52);
           vmStoneCol = mix(vmStoneCol, vec3(0.14, 0.13, 0.12), clamp(drumRingGroove + drumRay * 0.7, 0.0, 1.0) * 0.55);
 
@@ -1948,7 +1948,7 @@ export function createVietnamTerrainMaterial(sunDir: THREE.Vector3): THREE.Shade
         albedo = mix(albedo, albedo * vec3(0.56, 0.54, 0.48), wetBand * 0.65);
         if (y < 0.0) {
           vec3 seabed = mix(vec3(0.14, 0.22, 0.19), vec3(0.26, 0.28, 0.22), fbmMid);
-          albedo = mix(albedo, seabed, smoothstep(0.0, -0.5, y));
+          albedo = mix(albedo, seabed, 1.0 - smoothstep(-0.5, 0.0, y));
         }
         roughness = mix(roughness, 0.26, wetBand * 0.65);
 

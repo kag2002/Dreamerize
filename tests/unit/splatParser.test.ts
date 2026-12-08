@@ -290,6 +290,42 @@ describe('splatParser (.splat & 3DGS .ply)', () => {
     expect(cloud.boundingBox.max[1]).toBeCloseTo(2.2, 5);
   });
 
+  it('rejects OOM-bomb .ply headers with excessive vertex counts before allocating arrays', () => {
+    const bombHeader = [
+      'ply',
+      'format binary_little_endian 1.0',
+      'element vertex 500000000',
+      'property float x',
+      'property float y',
+      'property float z',
+      'end_header\n'
+    ].join('\n');
+    const buf = new TextEncoder().encode(bombHeader).buffer;
+    expect(() => parse3DGSPlyBuffer(buf)).toThrow(/exceeds maximum allowed/i);
+  });
+
+  it('sanitizes NaN color and opacity values in ASCII 3DGS .ply without producing NaN outputs', () => {
+    const nanPly = [
+      'ply',
+      'format ascii 1.0',
+      'element vertex 1',
+      'property float x',
+      'property float y',
+      'property float z',
+      'property float f_dc_0',
+      'property float f_dc_1',
+      'property float f_dc_2',
+      'property float opacity',
+      'end_header',
+      '1.0 2.0 3.0 NaN Infinity -Infinity NaN'
+    ].join('\n');
+    const cloud = parse3DGSPlyBuffer(new TextEncoder().encode(nanPly).buffer);
+    expect(cloud.count).toBe(1);
+    for (let i = 0; i < 4; i++) {
+      expect(Number.isFinite(cloud.colors[i])).toBe(true);
+    }
+  });
+
   it('rejects malformed 3DGS .ply inputs cleanly', () => {
     const badMagic = new TextEncoder().encode('notply\nformat ascii 1.0\nend_header\n').buffer;
     expect(() => parse3DGSPlyBuffer(badMagic)).toThrow(/magic/i);

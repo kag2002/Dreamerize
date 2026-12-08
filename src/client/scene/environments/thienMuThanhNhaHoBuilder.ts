@@ -839,6 +839,7 @@ function buildThienMuPagodaHueComplex(
   appendHeritageTree(barkPb, willowFoliagePb, null, cx + 34.0, quayY, 154.5, 9.6, 'willow', 3102);
   appendHeritageTree(barkPb, foliagePb, flameBlossomPb, cx - 27.5, quayY, 152.0, 10.6, 'flame', 3103);
   appendHeritageTree(barkPb, foliagePb, flameBlossomPb, cx + 27.5, quayY, 152.0, 10.4, 'flame', 3104);
+  appendHeritageTree(barkPb, foliagePb, flameBlossomPb, cx - 20.5, quayY, 151.5, 10.2, 'flame', 3106);
 
   // --------------------------------------------------------------------------
   // B. 4 TRỤ BIỂU, TAM CẤP HÀ KHÊ, ĐÌNH HƯƠNG NGUYỆT & THÁP PHƯỚC DUYÊN 7 TẦNG
@@ -2091,6 +2092,110 @@ function buildThienMuPagodaHueComplex(
 // 2. THÀNH NHÀ HỒ (TÂY ĐÔ, THANH HÓA — UNESCO 1397) (-1120, -360)
 //    Implements MT-111..MT-220 (110 distinct architectural details)
 // ============================================================================
+function paintGeometryVertexColor(geo: THREE.BufferGeometry, hex: number): THREE.BufferGeometry {
+  const count = geo.attributes.position.count;
+  const col = new THREE.Color(hex);
+  const arr = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) {
+    arr[i * 3] = col.r;
+    arr[i * 3 + 1] = col.g;
+    arr[i * 3 + 2] = col.b;
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(arr, 3));
+  return geo;
+}
+
+/**
+ * Appends a grounded Vietnamese Thanh Hóa botanical tree (*Xà Cừ / Cây Đa / Phượng Vĩ / Hillside Forest*)
+ * using quaternion-aligned forked branches and vertex-colored `leafAtlas` crossed sprays (~92 tris/tree).
+ */
+function appendThanhHoaBotanicalTree(
+  barkPb: PartsBuilder,
+  leafPb: PartsBuilder,
+  x: number,
+  groundY: number,
+  z: number,
+  height: number,
+  style: 'xacu' | 'flame' | 'hillside',
+  seed: number
+): void {
+  const rand = mulberry32(seed);
+  const rootY = groundY - 0.45;
+  const trunkH = height * (style === 'hillside' ? 0.50 : 0.44);
+  const rBase = Math.max(0.22, height * (style === 'xacu' ? 0.036 : 0.028));
+  const rFork = rBase * 0.62;
+  const leanX = (rand() - 0.5) * height * 0.04;
+  const leanZ = (rand() - 0.5) * height * 0.04;
+
+  const pBase = new THREE.Vector3(x, rootY, z);
+  const pFork = new THREE.Vector3(x + leanX, groundY + trunkH, z + leanZ);
+  barkPb.strut(pBase, pFork, rFork, rBase, 5);
+
+  const emeraldPalette =
+    style === 'flame'
+      ? [0x2e6128, 0x3b7430, 0xc83726, 0xdc4d2f, 0x487f36]
+      : style === 'hillside'
+        ? [0x214a22, 0x2c5a27, 0x376a2e, 0x457935]
+        : [0x264f24, 0x33642c, 0x427534, 0x52853d];
+
+  const addSprayCluster = (cx: number, cy: number, cz: number, span: number, hex: number) => {
+    const yaw0 = rand() * Math.PI;
+    for (let k = 0; k < 3; k++) {
+      const plane = new THREE.PlaneGeometry(span, span * 0.86);
+      plane.rotateX((rand() - 0.5) * 0.32);
+      plane.rotateY(yaw0 + k * (Math.PI / 3) + (rand() - 0.5) * 0.18);
+      plane.translate(cx, cy, cz);
+      leafPb.add(paintGeometryVertexColor(plane, hex));
+    }
+    const cap = new THREE.PlaneGeometry(span * 0.96, span * 0.96);
+    cap.rotateX(-Math.PI * 0.5 + (rand() - 0.5) * 0.22);
+    cap.rotateY(rand() * Math.PI);
+    cap.translate(cx, cy + span * 0.16, cz);
+    leafPb.add(paintGeometryVertexColor(cap, hex));
+  };
+
+  const boughCount = style === 'xacu' ? 4 : 3;
+  const spreadR = height * (style === 'xacu' ? 0.30 : style === 'flame' ? 0.33 : 0.25);
+  const baseYaw = rand() * Math.PI * 2;
+  for (let b = 0; b < boughCount; b++) {
+    const ang = baseYaw + (b / boughCount) * Math.PI * 2 + (rand() - 0.5) * 0.42;
+    const reach = spreadR * (0.72 + rand() * 0.30);
+    const tipY = groundY + height * (0.68 + rand() * 0.16);
+    const pTip = new THREE.Vector3(
+      pFork.x + Math.cos(ang) * reach,
+      tipY,
+      pFork.z + Math.sin(ang) * reach
+    );
+    barkPb.strut(pFork, pTip, rFork * 0.34, rFork * 0.74, 4);
+
+    const sprayColor = emeraldPalette[Math.floor(rand() * emeraldPalette.length)];
+    const spraySpan = height * (style === 'xacu' ? 0.36 : 0.33) * (0.88 + rand() * 0.22);
+    addSprayCluster(pTip.x, pTip.y + spraySpan * 0.08, pTip.z, spraySpan, sprayColor);
+    // Mid-bough foliage fill so tropical canopy reads lush & dense rather than bare twigs
+    const midX = (pFork.x + pTip.x) * 0.5;
+    const midY = (pFork.y + pTip.y) * 0.5 + spraySpan * 0.08;
+    const midZ = (pFork.z + pTip.z) * 0.5;
+    addSprayCluster(midX, midY, midZ, spraySpan * 0.82, emeraldPalette[0]);
+  }
+
+  // Sunlit upper crown dome + dense lower heart cluster tying the canopy silhouette together
+  const crownHex = emeraldPalette[Math.min(emeraldPalette.length - 1, Math.floor(rand() * emeraldPalette.length))];
+  addSprayCluster(
+    pFork.x,
+    groundY + height * 0.84,
+    pFork.z,
+    height * (style === 'xacu' ? 0.42 : 0.38),
+    crownHex
+  );
+  addSprayCluster(
+    pFork.x,
+    groundY + height * 0.66,
+    pFork.z,
+    height * 0.36,
+    emeraldPalette[1]
+  );
+}
+
 function buildThanhNhaHoCitadelComplex(
   ctx: VietnamBuilderContext,
   animatedUniforms: Array<{ uTime: { value: number }; uWindSpeed?: { value: number } }>
@@ -2127,7 +2232,7 @@ function buildThanhNhaHoCitadelComplex(
   const crimsonPb = new PartsBuilder();
   const voidPb = new PartsBuilder();
   const barkPb = new PartsBuilder();
-  const foliagePb = new PartsBuilder();
+  const hoLeafPb = new PartsBuilder();
 
   stonePb.box(90.0, skirtDepth, 90.0, cx, yBase - skirtDepth * 0.5, cz);
   stonePb.box(96.0, skirtDepth, 24.0, cx, yBase - skirtDepth * 0.5, -284.0);
@@ -2159,7 +2264,7 @@ function buildThanhNhaHoCitadelComplex(
     // Wedge-shaped radial stone voussoirs (*đá múi bưởi*) on both South & North facades
     addArchVoussoirRing(
       stonePb,
-      granitePb,
+      stonePb,
       vx,
       yBase + springY - 0.08,
       namZ + namD * 0.5 + 0.08,
@@ -2171,7 +2276,7 @@ function buildThanhNhaHoCitadelComplex(
     );
     addArchVoussoirRing(
       stonePb,
-      granitePb,
+      stonePb,
       vx,
       yBase + springY - 0.08,
       namZ - namD * 0.5 - 0.08,
@@ -2186,7 +2291,7 @@ function buildThanhNhaHoCitadelComplex(
     for (const ribZ of [-2.4, 0, 2.4]) {
       addArchVoussoirRing(
         stonePb,
-        granitePb,
+        stonePb,
         vx,
         yBase + springY - 0.08,
         namZ + ribZ,
@@ -2228,7 +2333,7 @@ function buildThanhNhaHoCitadelComplex(
     }
   }
 
-  // Visible Massive Cyclopean Blue-Grey Limestone Block Courses (`granite` + `stone` alternating courses & beveled joints)
+  // Visible Massive Cyclopean Blue-Grey Limestone Block Courses (cohesive weathered *đá xanh Thanh Hóa* ashlar — no checkerboard!)
   const pierSpecs: Array<[number, number]> = [
     [-16.7, 4.4],
     [-6.35, 2.9],
@@ -2242,12 +2347,12 @@ function buildThanhNhaHoCitadelComplex(
       const bh = 1.08;
       const by = yBase + 0.56 + row * 1.14;
       const stagger = (row % 2) * 0.32 - 0.16;
-      const targetPb = row % 2 === 0 ? granitePb : stonePb;
+      const depthRelief = row % 2 === 0 ? 0.28 : 0.20;
       for (const zFace of [-1, 1]) {
-        targetPb.box(
+        stonePb.box(
           pw * 0.94,
           bh,
-          0.26,
+          depthRelief,
           cx + pxOff + stagger * 0.4,
           by,
           namZ + zFace * (namD * 0.5 + 0.06)
@@ -2261,16 +2366,15 @@ function buildThanhNhaHoCitadelComplex(
     const blockW = (namW - 0.4) / cols;
     for (let c = 0; c < cols; c++) {
       const bx = cx - namW * 0.5 + 0.2 + (c + 0.5) * blockW;
-      const targetPb = (c + uRow) % 2 === 0 ? granitePb : stonePb;
+      const depthRelief = (c + uRow) % 2 === 0 ? 0.30 : 0.22;
       for (const zFace of [-1, 1]) {
-        targetPb.box(blockW - 0.10, 0.98, 0.28, bx, uy, namZ + zFace * (namD * 0.5 + 0.07));
+        stonePb.box(blockW - 0.10, 0.98, depthRelief, bx, uy, namZ + zFace * (namD * 0.5 + 0.07));
       }
     }
   }
   for (const sx of [-1, 1]) {
     for (let r = 0; r < 7; r++) {
-      const targetPb = r % 2 === 0 ? stonePb : granitePb;
-      targetPb.box(0.28, 1.12, namD - 0.5, cx + sx * (namW * 0.5 + 0.06), yBase + 0.65 + r * 1.22, namZ);
+      stonePb.box(0.28, 1.12, namD - 0.5, cx + sx * (namW * 0.5 + 0.06), yBase + 0.65 + r * 1.22, namZ);
     }
   }
 
@@ -2280,8 +2384,8 @@ function buildThanhNhaHoCitadelComplex(
   for (let m = 0; m < merlonCount; m++) {
     const mx = cx - (namW * 0.46) + (m / (merlonCount - 1)) * (namW * 0.92);
     for (const zSide of [-1, 1]) {
-      granitePb.box(1.55, 0.92, 0.56, mx, yBase + namH + 0.52, namZ + zSide * (namD * 0.5 - 0.28));
-      stonePb.box(1.68, 0.14, 0.66, mx, yBase + namH + 1.02, namZ + zSide * (namD * 0.5 - 0.28));
+      stonePb.box(1.55, 0.92, 0.56, mx, yBase + namH + 0.52, namZ + zSide * (namD * 0.5 - 0.28));
+      mossyPb.box(1.68, 0.14, 0.66, mx, yBase + namH + 1.02, namZ + zSide * (namD * 0.5 - 0.28));
     }
   }
   for (const spX of [-13.5, -5.8, 5.8, 13.5]) {
@@ -2365,7 +2469,7 @@ function buildThanhNhaHoCitadelComplex(
     const d = isAlongX ? 2.8 : len;
 
     granitePb.box(w, skirtDepth, d, mx, yBase - skirtDepth * 0.5, mz);
-    granitePb.add(createBatteredFrustum(isAlongX ? w : 2.2, w, isAlongX ? 2.2 : d, d, wallH, mx, yBase + wallH * 0.5, mz));
+    stonePb.add(createBatteredFrustum(isAlongX ? w : 2.2, w, isAlongX ? 2.2 : d, d, wallH, mx, yBase + wallH * 0.5, mz));
     stonePb.box(isAlongX ? w : 2.45, 0.24, isAlongX ? 2.45 : d, mx, yBase + wallH + 0.08, mz);
 
     const outX = mx - inwardNormalX * 1.44;
@@ -2381,11 +2485,11 @@ function buildThanhNhaHoCitadelComplex(
         const offset = -len * 0.5 + 0.4 + (b + 0.5) * blockStep + (b === blockCount - 1 ? 0 : stagger * 0.35);
         const bx = isAlongX ? mx + offset : outX;
         const bz = isAlongX ? outZ : mz + offset;
-        const targetPb = (r + b) % 2 === 0 ? stonePb : granitePb;
-        targetPb.box(
-          isAlongX ? blockStep * 0.90 : 0.24,
+        const relief = (r + b) % 2 === 0 ? 0.28 : 0.20;
+        stonePb.box(
+          isAlongX ? blockStep * 0.90 : relief,
           1.08,
-          isAlongX ? 0.24 : blockStep * 0.90,
+          isAlongX ? relief : blockStep * 0.90,
           bx,
           by,
           bz
@@ -2398,7 +2502,7 @@ function buildThanhNhaHoCitadelComplex(
       const t = (m + 0.5) / rampMerlons - 0.5;
       const mX = isAlongX ? mx + t * (len - 2.4) : mx - inwardNormalX * 0.85;
       const mZ = isAlongX ? mz - inwardNormalZ * 0.85 : mz + t * (len - 2.4);
-      granitePb.box(isAlongX ? 1.55 : 0.48, 0.76, isAlongX ? 0.48 : 1.55, mX, yBase + wallH + 0.46, mZ);
+      stonePb.box(isAlongX ? 1.55 : 0.48, 0.76, isAlongX ? 0.48 : 1.55, mX, yBase + wallH + 0.46, mZ);
     }
 
     const earthX = mx + inwardNormalX * 2.45;
@@ -2431,8 +2535,8 @@ function buildThanhNhaHoCitadelComplex(
       const bx = cx + sx * 42.6;
       const bz = cz + sz * 42.0;
       granitePb.box(5.8, skirtDepth, 5.8, bx, yBase - skirtDepth * 0.5, bz);
-      granitePb.add(createBatteredFrustum(4.8, 5.6, 4.8, 5.6, wallH + 0.55, bx, yBase + (wallH + 0.55) * 0.5, bz));
-      stonePb.box(5.1, 0.26, 5.1, bx, yBase + wallH + 0.62, bz);
+      stonePb.add(createBatteredFrustum(4.8, 5.6, 4.8, 5.6, wallH + 0.55, bx, yBase + (wallH + 0.55) * 0.5, bz));
+      mossyPb.box(5.1, 0.26, 5.1, bx, yBase + wallH + 0.62, bz);
     }
   }
 
@@ -2448,13 +2552,13 @@ function buildThanhNhaHoCitadelComplex(
     const gArch = createArchedWallGeometry(subGateW, subGateH, subGateD, 4.6, 5.4);
     if (sg.yaw !== 0) gArch.rotateY(sg.yaw);
     gArch.translate(sg.gx, yBase - 0.06, sg.gz);
-    granitePb.add(gArch);
+    stonePb.add(gArch);
 
     const outOff = subGateD * 0.5 + 0.08;
     for (const faceDir of [1, -1]) {
       addArchVoussoirRing(
         stonePb,
-        granitePb,
+        mossyPb,
         sg.gx + (sg.yaw > 0 ? faceDir * outOff : sg.yaw < 0 ? -faceDir * outOff : 0),
         yBase + (5.4 - 2.3) - 0.06,
         sg.gz + (sg.yaw === 0 ? -faceDir * outOff : 0),
@@ -2468,7 +2572,7 @@ function buildThanhNhaHoCitadelComplex(
     // Staggered cyclopean pier ashlar blocks flanking each secondary gate arch
     for (const ps of [-1, 1]) {
       for (let r = 0; r < 4; r++) {
-        const targetPb = r % 2 === 0 ? stonePb : granitePb;
+        const targetPb = r % 2 === 0 ? stonePb : mossyPb;
         const pOff = ps * 5.25;
         targetPb.box(
           isEW ? 0.24 : 4.2,
@@ -2483,7 +2587,7 @@ function buildThanhNhaHoCitadelComplex(
     stonePb.box(isEW ? subGateD + 0.4 : subGateW + 0.4, 0.28, isEW ? subGateW + 0.4 : subGateD + 0.4, sg.gx, yBase + subGateH - 0.04, sg.gz);
     for (let m = -2; m <= 2; m++) {
       const off = m * 3.2;
-      granitePb.box(
+      mossyPb.box(
         isEW ? 0.52 : 1.45,
         0.78,
         isEW ? 1.45 : 0.52,
@@ -2621,18 +2725,19 @@ function buildThanhNhaHoCitadelComplex(
   }
 
   // Wave 29: Excavated Outer Blue-Limestone Royal Road (*Đường Hoàng Gia Nam Môn – Đàn Nam Giao*) & Boundary Bollards
-  granitePb.box(7.6, 0.14, 3.0, cx, yBase + 0.07, -311.7);
-  granitePb.box(7.6, 0.14, 18.8, cx, yBase + 0.07, -287.8);
+  // Cohesive weathered flagstone avenue with subtle granite curb trim (eliminates harsh black-white zebra stripes)
+  stonePb.box(7.6, 0.14, 3.0, cx, yBase + 0.07, -311.7);
+  stonePb.box(7.6, 0.14, 18.8, cx, yBase + 0.07, -287.8);
   for (const w29Side of [-1, 1]) {
-    stonePb.box(0.42, 0.22, 3.0, cx + w29Side * 4.01, yBase + 0.11, -311.7);
-    stonePb.box(0.42, 0.22, 18.8, cx + w29Side * 4.01, yBase + 0.11, -287.8);
+    granitePb.box(0.42, 0.22, 3.0, cx + w29Side * 4.01, yBase + 0.11, -311.7);
+    granitePb.box(0.42, 0.22, 18.8, cx + w29Side * 4.01, yBase + 0.11, -287.8);
   }
   for (const w29Nz of [-312.3, -310.9]) {
-    stonePb.box(7.3, 0.05, 0.92, cx, yBase + 0.15, w29Nz);
+    mossyPb.box(7.3, 0.05, 0.92, cx, yBase + 0.15, w29Nz);
   }
   for (let w29p = 0; w29p < 8; w29p++) {
     const w29Pz = -296.0 + w29p * 2.35;
-    stonePb.box(7.3, 0.05, 1.05, cx, yBase + 0.15, w29Pz);
+    mossyPb.box(7.3, 0.05, 1.05, cx, yBase + 0.15, w29Pz);
   }
   for (const w29Bz of [-295.0, -284.0]) {
     for (const w29Side of [-1, 1]) {
@@ -2642,18 +2747,37 @@ function buildThanhNhaHoCitadelComplex(
       stonePb.cone(0.18, 0.24, 4, w29Bx, yBase + 1.14, w29Bz, { ry: Math.PI * 0.25 });
     }
   }
-  // Floating lotus pads along the calm east/west expanses of Hộ Thành Hà moat
+  // Living Hộ Thành Hà moat: lush aquatic shoreline reed/sedge clusters & emergent lotus leaf clumps
   const moatRand = mulberry32(139704);
-  for (let i = 0; i < 18; i++) {
+  const lotusColors = [0x2a5c28, 0x366d2f, 0x437c36];
+  // Clustered aquatic lotus clumps (leafAtlas foliage + delicate pink lotus buds above water)
+  for (let i = 0; i < 16; i++) {
     const side = i % 2 === 0 ? -1 : 1;
-    const lx = cx + side * (8.5 + moatRand() * 34.0);
-    const lz = moatZ0 + 1.5 + moatRand() * (moatSpanZ - 3.0);
-    const pad = createNotchedLotusPadGeometry(0.28 + moatRand() * 0.16, 6);
-    pad.rotateY(moatRand() * Math.PI * 2);
-    pad.translate(lx, moatWaterY + 0.03, lz);
-    foliagePb.add(pad);
-    if (i % 3 === 0) {
-      crimsonPb.cone(0.11, 0.20, 5, lx, moatWaterY + 0.14, lz);
+    const lx = cx + side * (8.4 + moatRand() * 34.0);
+    const lz = moatZ0 + 1.6 + moatRand() * (moatSpanZ - 3.2);
+    const clumpSpan = 1.25 + moatRand() * 0.65;
+    const clumpHex = lotusColors[i % lotusColors.length];
+    const leafPlane = new THREE.PlaneGeometry(clumpSpan, clumpSpan);
+    leafPlane.rotateX(-Math.PI * 0.5);
+    leafPlane.rotateY(moatRand() * Math.PI * 2);
+    leafPlane.translate(lx, moatWaterY + 0.05, lz);
+    hoLeafPb.add(paintGeometryVertexColor(leafPlane, clumpHex));
+    if (i % 2 === 0) {
+      crimsonPb.cone(0.13, 0.26, 5, lx + (moatRand() - 0.5) * 0.25, moatWaterY + 0.18, lz + (moatRand() - 0.5) * 0.25);
+    }
+  }
+  // Aquatic shoreline reed/sedge tufts softening the stone moat embankments (clear of center bridge)
+  for (let r = 0; r < 22; r++) {
+    const side = r % 2 === 0 ? -1 : 1;
+    const rx = cx + side * (7.8 + (r >> 1) * 3.5 + (moatRand() - 0.5) * 1.2);
+    const rz = r % 4 < 2 ? moatZ0 + 0.65 : moatZ1 - 0.65;
+    const reedH = 1.05 + moatRand() * 0.65;
+    const reedHex = r % 2 === 0 ? 0x32652b : 0x457a35;
+    for (let k = 0; k < 2; k++) {
+      const blade = new THREE.PlaneGeometry(1.45, reedH);
+      blade.rotateY(moatRand() * Math.PI + k * Math.PI * 0.5);
+      blade.translate(rx, moatWaterY + reedH * 0.45, rz);
+      hoLeafPb.add(paintGeometryVertexColor(blade, reedHex));
     }
   }
 
@@ -2769,13 +2893,13 @@ function buildThanhNhaHoCitadelComplex(
   const roadZStart = -323.0;
   const roadZEnd = -398.5;
   const roadLen = Math.abs(roadZEnd - roadZStart);
-  granitePb.box(roadW, 0.14, roadLen, cx, yBase + 0.07, (roadZStart + roadZEnd) * 0.5);
+  stonePb.box(roadW, 0.14, roadLen, cx, yBase + 0.07, (roadZStart + roadZEnd) * 0.5);
   for (const sx of [-1, 1]) {
-    stonePb.box(0.42, 0.22, roadLen, cx + sx * (roadW * 0.5 + 0.21), yBase + 0.11, (roadZStart + roadZEnd) * 0.5);
+    granitePb.box(0.42, 0.22, roadLen, cx + sx * (roadW * 0.5 + 0.21), yBase + 0.11, (roadZStart + roadZEnd) * 0.5);
   }
   for (let p = 0; p < 12; p++) {
     const pz = -324.2 - p * 1.95;
-    stonePb.box(roadW - 0.3, 0.05, 0.92, cx, yBase + 0.15, pz);
+    mossyPb.box(roadW - 0.3, 0.05, 0.92, cx, yBase + 0.15, pz);
   }
   // 4 pairs of ancient Thanh-stone ceremonial lanterns flanking the Royal Way (*Đường Hoàng Gia*)
   for (const lz of [-328.0, -336.0, -344.0, -384.0]) {
@@ -3091,28 +3215,75 @@ function buildThanhNhaHoCitadelComplex(
   wellWaterMesh.castShadow = false;
   group.add(wellWaterMesh);
 
-  // Outer Heritage Trees framing Tây Đô (>= 12m clear of all ramparts, gates, Đàn Nam Giao & Giếng Vua!)
-  const hoTreeSpots: Array<[number, number, 'pine' | 'flame']> = [
-    [cx - 56.0, cz + 26.0, 'flame'],
-    [cx + 56.0, cz + 26.0, 'flame'],
-    [cx - 56.0, cz - 26.0, 'pine'],
-    [cx + 56.0, cz - 26.0, 'pine'],
-    [cx - 38.0, -264.0, 'pine'],
-    [cx + 36.0, -264.0, 'pine']
+  // Round 35 Botanical Thanh Hóa Heritage Grove (replaces glossy teal jadeRoof blobs with grounded leafAtlas trees!)
+  // Strictly clear of POI 37 camera-to-Nam-Môn sightline (x in [cx-22, cx+24], z in [-322, -272]) & Royal Way center axis!
+  const hoBotanicalTrees: Array<[number, number, number, 'xacu' | 'flame' | 'hillside', boolean]> = [
+    // West outer moat flank & coastal horizon curtain (softens abrupt sea edge on left)
+    [cx - 32.0, -291.0, 13.5, 'xacu', true],
+    [cx - 42.0, -294.0, 15.2, 'flame', true],
+    [cx - 50.5, -304.0, 16.5, 'xacu', false],
+    [cx - 54.0, -318.0, 17.8, 'xacu', false],
+    [cx - 52.0, -334.0, 18.2, 'hillside', false],
+    [cx - 58.0, -352.0, 19.0, 'hillside', false],
+    [cx - 64.0, -326.0, 16.8, 'hillside', false],
+    [cx - 46.0, -278.0, 14.5, 'xacu', false],
+    [cx - 38.0, -264.0, 14.0, 'xacu', false],
+    // East outer flank & Northeast Thanh Hóa hillside / karst skirt forest (clothes bare clay slope & grounds karst base!)
+    [cx + 32.0, -292.0, 14.2, 'xacu', true],
+    [cx + 42.0, -294.5, 15.8, 'flame', true],
+    [cx + 50.0, -310.0, 17.5, 'xacu', false],
+    [cx + 52.0, -328.0, 18.5, 'hillside', false],
+    [cx + 58.0, -346.0, 20.5, 'hillside', false],
+    [cx + 66.0, -360.0, 22.0, 'hillside', false],
+    [cx + 54.0, -372.0, 21.0, 'hillside', false],
+    [cx + 64.0, -388.0, 23.0, 'hillside', false],
+    [cx + 74.0, -376.0, 22.5, 'hillside', false],
+    [cx + 76.0, -402.0, 24.0, 'hillside', false],
+    [cx + 62.0, -416.0, 22.0, 'hillside', false],
+    [cx + 48.0, -424.0, 20.5, 'hillside', false],
+    [cx + 84.0, -392.0, 23.5, 'hillside', false],
+    [cx + 36.0, -264.0, 14.2, 'xacu', false],
+    [cx + 46.0, -278.0, 15.0, 'xacu', false],
+    // Inner citadel courtyard & north rampart backdrop trees (crowns rise softly behind Nam Môn like real UNESCO Tây Đô!)
+    [cx - 31.0, -334.0, 15.8, 'xacu', true],
+    [cx + 31.0, -334.0, 16.2, 'xacu', true],
+    [cx - 24.0, -350.0, 16.5, 'flame', true],
+    [cx + 24.0, -350.0, 16.0, 'xacu', true],
+    [cx - 36.0, -376.0, 17.5, 'xacu', true],
+    [cx + 36.0, -376.0, 17.8, 'xacu', true],
+    [cx - 22.0, -392.0, 17.0, 'xacu', true],
+    [cx + 22.0, -392.0, 17.2, 'flame', true],
+    [cx - 34.0, -412.0, 18.5, 'hillside', false],
+    [cx - 14.0, -416.0, 18.0, 'hillside', false],
+    [cx + 14.0, -416.0, 18.5, 'hillside', false],
+    [cx + 34.0, -412.0, 19.2, 'hillside', false]
   ];
-  for (let tIdx = 0; tIdx < hoTreeSpots.length; tIdx++) {
-    const [tx, tz, tStyle] = hoTreeSpots[tIdx];
-    appendHeritageTree(
-      barkPb,
-      foliagePb,
-      tStyle === 'flame' ? crimsonPb : null,
-      tx,
-      ctx.getHeight(tx, tz),
-      tz,
-      12.8,
-      tStyle,
-      4300 + tIdx
-    );
+  for (let tIdx = 0; tIdx < hoBotanicalTrees.length; tIdx++) {
+    const [tx, tz, tHeight, tStyle, onCitadelDeck] = hoBotanicalTrees[tIdx];
+    const groundY = onCitadelDeck ? yBase : Math.max(ctx.getHeight(tx, tz), yBase - 1.2);
+    appendThanhHoaBotanicalTree(barkPb, hoLeafPb, tx, groundY, tz, tHeight, tStyle, 4300 + tIdx * 17);
+  }
+  // Carved limestone heritage planter beds (*bồn hoa đá xanh*) flanking the UNESCO stele & signboard
+  const planterBeds: Array<[number, number, number, number]> = [
+    [cx + 21.5, -288.5, 2.4, 2.0],
+    [cx - 24.5, -288.5, 2.6, 2.0],
+    [cx - 11.8, -294.2, 1.9, 1.5],
+    [cx + 11.4, -295.0, 2.0, 1.5]
+  ];
+  const shrubRand = mulberry32(139788);
+  const shrubHexes = [0x2a5d27, 0x387030, 0x488238];
+  for (let sIdx = 0; sIdx < planterBeds.length; sIdx++) {
+    const [sx, sz, pw, pd] = planterBeds[sIdx];
+    stonePb.box(pw, 0.34, pd, sx, yBase + 0.17, sz);
+    voidPb.box(pw - 0.34, 0.08, pd - 0.34, sx, yBase + 0.32, sz);
+    const span = Math.min(pw, pd) * 1.05;
+    const hex = shrubHexes[sIdx % shrubHexes.length];
+    for (let k = 0; k < 3; k++) {
+      const sh = new THREE.PlaneGeometry(span, span * 0.78);
+      sh.rotateY(shrubRand() * Math.PI + k * (Math.PI / 3));
+      sh.translate(sx, yBase + 0.34 + span * 0.36, sz);
+      hoLeafPb.add(paintGeometryVertexColor(sh, hex));
+    }
   }
 
   const hoSmoke = createIncenseSmokeSystem(
@@ -3154,8 +3325,18 @@ function buildThanhNhaHoCitadelComplex(
   }
 
   // STRICT SHADOW POLICY: castShadow = true ONLY on Nam Môn main stone arch (`NamMonMainArchMesh`)!
+  const hoBotanicalLeafMat = ctx.materialLib
+    ? ctx.materialLib.getOrCreateStandard({
+        map: ctx.pbr.leafAtlas,
+        alphaTest: 0.42,
+        vertexColors: true,
+        roughness: 0.84,
+        metalness: 0.02,
+        side: THREE.DoubleSide
+      })
+    : ctx.materials.bark;
   const hoMeshes: Array<THREE.Mesh | null> = [
-    finalizeMesh('NamMonMainArchMesh', namMonGranitePb, ctx.materials.granite, true, 2.8),
+    finalizeMesh('NamMonMainArchMesh', namMonGranitePb, ctx.materials.stone, true, 2.8),
     finalizeMesh('ThanhNhaHoCyclopeanGranite', granitePb, ctx.materials.granite, false, 2.8),
     finalizeMesh('ThanhNhaHoLimestoneAshlar', stonePb, ctx.materials.stone, false, 2.6),
     finalizeMesh(
@@ -3193,12 +3374,7 @@ function buildThanhNhaHoCitadelComplex(
     finalizeMesh('ThanhNhaHoFlameBlossoms', crimsonPb, ctx.materials.crimsonLacquer, false),
     finalizeMesh('ThanhNhaHoDarkVoids', voidPb, ctx.materials.darkVoid, false),
     finalizeMesh('ThanhNhaHoTreeBark', barkPb, ctx.materials.bark, false),
-    finalizeMesh(
-      'ThanhNhaHoTreeFoliage',
-      foliagePb,
-      ctx.materials.jadeRoof ?? ctx.materials.darkRoof,
-      false
-    )
+    finalizeMesh('ThanhNhaHoBotanicalFoliage', hoLeafPb, hoBotanicalLeafMat, false)
   ];
 
   for (const m of hoMeshes) {

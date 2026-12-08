@@ -35,6 +35,7 @@ const WS_DIAGNOSTIC_ALLOWLIST: Record<string, string> = {
   ORIGIN_DENIED: 'Origin not allowed',
   IP_LIMIT: 'Too many concurrent WebSocket connections',
   SERVER_FULL: 'WebSocket server at maximum capacity',
+  BINARY_NOT_ALLOWED: 'Binary WebSocket frames are not supported',
 };
 
 /**
@@ -49,7 +50,7 @@ function parseEnvAllowedOrigins(): Set<string> {
   const raw = process.env.ALLOWED_ORIGINS || '';
   const out = new Set<string>();
   for (const part of raw.split(',')) {
-    const trimmed = part.trim();
+    const trimmed = part.trim().replace(/\/+$/, '');
     if (trimmed) out.add(trimmed);
   }
   return out;
@@ -62,15 +63,17 @@ export function isAllowedWsOrigin(
   isProduction = process.env.NODE_ENV === 'production',
 ): boolean {
   if (!origin) return true;
+  const normalizedOrigin = origin.trim().replace(/\/+$/, '');
+  if (!normalizedOrigin) return false;
   if (allowedOrigins.size > 0) {
-    return allowedOrigins.has(origin);
+    return allowedOrigins.has(normalizedOrigin);
   }
   if (!isProduction) return true;
-  // In production without explicit ALLOWED_ORIGINS, allow only same-host browser origins
+  // In production without explicit ALLOWED_ORIGINS, allow only same-host http(s) browser origins
   if (hostHeader) {
     try {
-      const parsed = new URL(origin);
-      return parsed.host === hostHeader;
+      const parsed = new URL(normalizedOrigin);
+      return (parsed.protocol === 'http:' || parsed.protocol === 'https:') && parsed.host === hostHeader;
     } catch {
       return false;
     }
@@ -133,6 +136,7 @@ export function attachRoomWebSocketServer(
     ORIGIN_DENIED: 0,
     IP_LIMIT: 0,
     SERVER_FULL: 0,
+    BINARY_NOT_ALLOWED: 0,
   };
   const recordDiagnostic = (code: keyof typeof diagnosticCounts) => {
     diagnosticCounts[code] = (diagnosticCounts[code] ?? 0) + 1;
@@ -216,8 +220,15 @@ export function attachRoomWebSocketServer(
     let invalidFrames = 0;
     let rateViolations = 0;
 
-    ws.on('message', (raw) => {
+    ws.on('message', (raw, isBinary) => {
       aliveSockets.set(ws, true);
+      if (isBinary) {
+        invalidFrames += 1;
+        recordDiagnostic('BINARY_NOT_ALLOWED');
+        sendError(ws, 'BINARY_NOT_ALLOWED', formatWsDiagnostic('BINARY_NOT_ALLOWED'));
+        if (invalidFrames >= 15) ws.close(1003, 'Binary frames not supported');
+        return;
+      }
       const nowMs = Date.now();
       const elapsedSec = Math.max(0, (nowMs - lastRefillAt) / 1000);
       if (elapsedSec > 0) {

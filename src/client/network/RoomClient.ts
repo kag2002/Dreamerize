@@ -58,6 +58,24 @@ const EARLY_BUFFER_TTL_MS = 2500;
 const RATE_LIMIT_PAUSE_MS = 900;
 const MAX_INCOMING_WS_FRAME_CHARS = 256 * 1024;
 const MAX_RECONNECT_ATTEMPTS = 12;
+const MAX_CLIENT_PLAYERS = 256;
+const MAX_CLIENT_EVENTS_PER_FRAME = 128;
+const MAX_CLIENT_ROOMS = 200;
+
+function isFiniteCoord(v: unknown): v is number {
+  return typeof v === 'number' && Number.isFinite(v);
+}
+
+function isValidServerSnapshot(snap: unknown): snap is RoomStateSnapshot {
+  if (!snap || typeof snap !== 'object') return false;
+  const s = snap as Partial<RoomStateSnapshot>;
+  return (
+    typeof s.roomCode === 'string' &&
+    typeof s.spaceSlug === 'string' &&
+    isFiniteCoord(s.serverTime) &&
+    Array.isArray(s.players)
+  );
+}
 
 function isAllowedClientWsUrl(rawUrl: string, pageProtocol: string): boolean {
   try {
@@ -257,13 +275,16 @@ export class RoomClient {
     socket.onmessage = (event: MessageEvent) => {
       if (this.ws !== socket) return;
       if (typeof event.data !== 'string' || event.data.length > MAX_INCOMING_WS_FRAME_CHARS) return;
-      let msg: ServerMessage;
+      let parsed: unknown;
       try {
-        msg = JSON.parse(event.data) as ServerMessage;
+        parsed = JSON.parse(event.data);
       } catch {
         return;
       }
-      this.handleServerMessage(msg);
+      if (!parsed || typeof parsed !== 'object' || typeof (parsed as { type?: unknown }).type !== 'string') {
+        return;
+      }
+      this.handleServerMessage(parsed as ServerMessage);
     };
 
     socket.onerror = () => {
@@ -666,6 +687,9 @@ export class RoomClient {
   private handleServerMessage(msg: ServerMessage): void {
     switch (msg.type) {
       case 'joined_room': {
+        if (typeof msg.playerId !== 'string' || !msg.playerId || !isValidServerSnapshot(msg.snapshot)) {
+          return;
+        }
         this.clearFallbackTimer();
         this.hasJoinedWs = true;
         this.playerId = msg.playerId;
@@ -677,21 +701,30 @@ export class RoomClient {
         break;
       }
       case 'room_snapshot': {
+        if (!isValidServerSnapshot(msg.snapshot)) {
+          return;
+        }
         if (msg.snapshot.serverTime < this.lastAppliedServerTime) {
           return;
         }
         this.lastAppliedServerTime = msg.snapshot.serverTime;
         this.replaceServerSnapshot(msg.snapshot);
         this.publishMergedServerSnapshot();
-        if (msg.events.length > 0) {
-          this.emitEvents(msg.events);
+        if (Array.isArray(msg.events) && msg.events.length > 0) {
+          this.emitEvents(msg.events.slice(0, MAX_CLIENT_EVENTS_PER_FRAME));
         }
         break;
       }
       case 'room_delta': {
+        if (!isFiniteCoord(msg.serverTime)) {
+          return;
+        }
+        const safeEvents = Array.isArray(msg.events)
+          ? msg.events.slice(0, MAX_CLIENT_EVENTS_PER_FRAME)
+          : undefined;
         if (!this.serverSnapshot) {
-          if (msg.events && msg.events.length > 0) {
-            this.queueEarlyEvents(msg.events);
+          if (safeEvents && safeEvents.length > 0) {
+            this.queueEarlyEvents(safeEvents);
           }
           return;
         }
@@ -701,30 +734,34 @@ export class RoomClient {
         this.lastAppliedServerTime = msg.serverTime;
         this.applyRoomDelta(
           msg.serverTime,
-          msg.moved,
-          msg.upsert,
-          msg.removed,
-          msg.roomPatch
+          Array.isArray(msg.moved) ? msg.moved : undefined,
+          Array.isArray(msg.upsert) ? msg.upsert : undefined,
+          Array.isArray(msg.removed) ? msg.removed : undefined,
+          msg.roomPatch && typeof msg.roomPatch === 'object' ? msg.roomPatch : undefined
         );
         this.publishMergedServerSnapshot();
-        if (msg.events && msg.events.length > 0) {
-          this.emitEvents(msg.events);
+        if (safeEvents && safeEvents.length > 0) {
+          this.emitEvents(safeEvents);
         }
         break;
       }
       case 'public_rooms': {
-        this.publicRooms = msg.rooms;
+        if (!Array.isArray(msg.rooms)) return;
+        const boundedRooms = msg.rooms.slice(0, MAX_CLIENT_ROOMS);
+        this.publicRooms = boundedRooms;
         for (const listener of this.publicRoomListeners) {
-          listener(msg.rooms);
+          listener(boundedRooms);
         }
         break;
       }
       case 'error': {
-        if (msg.code === 'RATE_LIMITED') {
+        const code = typeof msg.code === 'string' ? msg.code.slice(0, 64) : 'UNKNOWN_ERROR';
+        const message = typeof msg.message === 'string' ? msg.message.slice(0, 256) : 'Room error';
+        if (code === 'RATE_LIMITED') {
           this.rateLimitPauseUntil = performance.now() + RATE_LIMIT_PAUSE_MS;
         }
         for (const listener of this.errorListeners) {
-          listener({ code: msg.code, message: msg.message });
+          listener({ code, message });
         }
         break;
       }
@@ -760,12 +797,18 @@ export class RoomClient {
   }
 
   private replaceServerSnapshot(snapshot: RoomStateSnapshot): void {
-    this.serverSnapshot = snapshot;
     this.serverPlayersById.clear();
-    for (let i = 0; i < snapshot.players.length; i++) {
+    const limit = Math.min(snapshot.players.length, MAX_CLIENT_PLAYERS);
+    const boundedPlayers: SpiritPlayerState[] = [];
+    for (let i = 0; i < limit; i++) {
       const p = snapshot.players[i];
+      if (!p || typeof p.id !== 'string' || !p.id) continue;
       this.serverPlayersById.set(p.id, p);
+      boundedPlayers.push(p);
     }
+    this.serverSnapshot = boundedPlayers.length === snapshot.players.length
+      ? snapshot
+      : { ...snapshot, players: boundedPlayers };
   }
 
   private applyRoomDelta(
@@ -780,7 +823,10 @@ export class RoomClient {
 
     if (removed) {
       for (let i = 0; i < removed.length; i++) {
-        this.serverPlayersById.delete(removed[i]);
+        const id = removed[i];
+        if (typeof id === 'string') {
+          this.serverPlayersById.delete(id);
+        }
       }
     }
 
@@ -788,6 +834,10 @@ export class RoomClient {
     if (upsert) {
       for (let i = 0; i < upsert.length; i++) {
         const p = upsert[i];
+        if (!p || typeof p.id !== 'string' || !p.id) continue;
+        if (!this.serverPlayersById.has(p.id) && this.serverPlayersById.size >= MAX_CLIENT_PLAYERS) {
+          continue;
+        }
         this.serverPlayersById.set(p.id, p);
         // Replay any buffered early movement tuple that arrived before this player's upsert
         const early = this.pendingEarlyMoves.get(p.id);
@@ -795,10 +845,15 @@ export class RoomClient {
           this.pendingEarlyMoves.delete(p.id);
           if (nowMs - early.queuedAt <= EARLY_BUFFER_TTL_MS) {
             const [, x, y, z, vx, vz, facing, animState] = early.tuple;
-            p.pos = [x, y, z];
-            p.vel = [vx, vz];
-            p.facing = facing;
-            p.animState = animState;
+            if (isFiniteCoord(x) && isFiniteCoord(y) && isFiniteCoord(z) && isFiniteCoord(vx) && isFiniteCoord(vz)) {
+              p.pos[0] = x;
+              p.pos[1] = y;
+              p.pos[2] = z;
+              p.vel[0] = vx;
+              p.vel[1] = vz;
+              p.facing = facing;
+              p.animState = animState;
+            }
           }
         }
       }
@@ -807,17 +862,32 @@ export class RoomClient {
     if (moved) {
       for (let i = 0; i < moved.length; i++) {
         const tuple = moved[i];
+        if (!Array.isArray(tuple) || tuple.length < 8) continue;
         const [id, x, y, z, vx, vz, facing, animState] = tuple;
+        if (
+          typeof id !== 'string' ||
+          !isFiniteCoord(x) ||
+          !isFiniteCoord(y) ||
+          !isFiniteCoord(z) ||
+          !isFiniteCoord(vx) ||
+          !isFiniteCoord(vz)
+        ) {
+          continue;
+        }
         const existing = this.serverPlayersById.get(id);
         if (existing) {
-          existing.pos = [x, y, z];
-          existing.vel = [vx, vz];
+          // Mutate pos/vel tuples in-place to avoid allocating 2 arrays per player per 10Hz delta frame
+          existing.pos[0] = x;
+          existing.pos[1] = y;
+          existing.pos[2] = z;
+          existing.vel[0] = vx;
+          existing.vel[1] = vz;
           existing.facing = facing;
           existing.animState = animState;
         } else {
           if (this.pendingEarlyMoves.size >= MAX_EARLY_MOVES) {
-            const oldestKey = this.pendingEarlyMoves.keys().next().value;
-            if (oldestKey !== undefined) this.pendingEarlyMoves.delete(oldestKey);
+            const firstEntry = this.pendingEarlyMoves.keys().next();
+            if (!firstEntry.done) this.pendingEarlyMoves.delete(firstEntry.value);
           }
           this.pendingEarlyMoves.set(id, { tuple, queuedAt: nowMs });
         }

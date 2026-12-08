@@ -375,7 +375,10 @@ describe('Seamless Looped Audio System', () => {
       };
 
       await audioManager.loadAndPlay(bufferConfig);
-      expect(mockFetch).toHaveBeenCalledWith('https://example.com/audio/meadow.ogg');
+      expect(mockFetch).toHaveBeenCalledWith(
+        'https://example.com/audio/meadow.ogg',
+        expect.objectContaining({ signal: expect.any(AbortSignal) })
+      );
       expect(mockCtx.decodeAudioData).toHaveBeenCalled();
       expect(mockCtx.createBufferSource).toHaveBeenCalled();
 

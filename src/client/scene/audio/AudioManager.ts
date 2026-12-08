@@ -102,6 +102,7 @@ export class AudioManager implements IAudioManager {
   private activeMediaElement: HTMLAudioElement | null = null;
   private activeMediaSourceNode: MediaElementAudioSourceNode | null = null;
   private activeMediaCleanup: (() => void) | null = null;
+  private activeFetchController: AbortController | null = null;
   private pendingMediaUrl: string | null = null;
   private deferredLoadTimer: ReturnType<typeof setTimeout> | null = null;
   private hasUserGesture: boolean = false;
@@ -508,13 +509,29 @@ export class AudioManager implements IAudioManager {
    * with explicit ended + timeupdate wraparound guards for continuous gapless looping,
    * falling back to fetch + decodeAudioData when unavailable (e.g. unit tests).
    */
-  private isSafeAudioSourceUrl(rawUrl: string): boolean {
+  private static readonly MAX_AUDIO_BUFFER_BYTES = 32 * 1024 * 1024; // 32 MiB client memory cap
+
+  public isSafeAudioSourceUrl(rawUrl: string): boolean {
     const trimmed = typeof rawUrl === 'string' ? rawUrl.trim() : '';
-    if (!trimmed || trimmed.length > 2048 || /[\u0000-\u001F\u007F]/.test(trimmed)) {
+    if (!trimmed || trimmed.length > 2048 || /[\u0000-\u001F\u007F\\]/.test(trimmed)) {
+      return false;
+    }
+    // 2-pass decode to reject encoded path traversal (%2e%2e, %252e%252e) & backslashes (%5c)
+    let decoded = trimmed;
+    for (let pass = 0; pass < 2; pass++) {
+      try {
+        const next = decodeURIComponent(decoded);
+        if (next === decoded) break;
+        decoded = next;
+      } catch {
+        return false;
+      }
+    }
+    if (decoded.includes('..') || /[\u0000-\u001F\u007F\\]/.test(decoded)) {
       return false;
     }
     if (trimmed.startsWith('/')) {
-      return !trimmed.startsWith('//') && !trimmed.includes('..');
+      return !trimmed.startsWith('//');
     }
     try {
       const parsed = new URL(trimmed);
@@ -624,9 +641,18 @@ export class AudioManager implements IAudioManager {
 
     if (typeof fetch === 'undefined') return;
 
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    if (this.activeFetchController) {
+      this.activeFetchController.abort();
+    }
+    this.activeFetchController = controller;
+
     try {
-      const response = await fetch(sourceUrl);
-      if (token !== this.playbackToken) return;
+      const response = await fetch(
+        sourceUrl,
+        controller ? { signal: controller.signal } : undefined
+      );
+      if (token !== this.playbackToken || controller?.signal.aborted) return;
       if ((response as any).ok === false) {
         throw new Error(`HTTP ${(response as any).status}`);
       }
@@ -634,11 +660,18 @@ export class AudioManager implements IAudioManager {
       if (contentType.includes('text/html') || contentType.includes('text/plain')) {
         throw new Error(`Invalid audio content-type: ${contentType}`);
       }
+      const contentLength = Number((response as any).headers?.get?.('content-length') ?? 0);
+      if (Number.isFinite(contentLength) && contentLength > AudioManager.MAX_AUDIO_BUFFER_BYTES) {
+        throw new Error(`Audio asset exceeds ${AudioManager.MAX_AUDIO_BUFFER_BYTES} byte client cap`);
+      }
 
       const arrayBuffer = await response.arrayBuffer();
-      if (token !== this.playbackToken || !this.ctx) return;
+      if (token !== this.playbackToken || controller?.signal.aborted || !this.ctx) return;
+      if (arrayBuffer.byteLength > AudioManager.MAX_AUDIO_BUFFER_BYTES) {
+        throw new Error(`Audio buffer exceeds ${AudioManager.MAX_AUDIO_BUFFER_BYTES} byte client cap`);
+      }
       const decodedBuffer = await this.ctx.decodeAudioData(arrayBuffer);
-      if (token !== this.playbackToken || !this.ctx) return;
+      if (token !== this.playbackToken || controller?.signal.aborted || !this.ctx) return;
 
       if (elementLoop) {
         // Apply 50ms equal-power cosine window seam crossfade
@@ -669,6 +702,10 @@ export class AudioManager implements IAudioManager {
       if (this.synth) {
         const slug = this.currentConfig?.trackId || 'starry-night';
         this.synth.start(slug);
+      }
+    } finally {
+      if (this.activeFetchController === controller) {
+        this.activeFetchController = null;
       }
     }
   }
@@ -702,6 +739,10 @@ export class AudioManager implements IAudioManager {
   }
 
   private stopCurrentAudio(bumpToken: boolean = true): void {
+    if (this.activeFetchController) {
+      this.activeFetchController.abort();
+      this.activeFetchController = null;
+    }
     if (bumpToken) {
       this.playbackToken++;
       this.activePlaylist = [];

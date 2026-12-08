@@ -38,6 +38,7 @@ export function authMiddleware(req: Request, res: Response, next: NextFunction):
 
   if (!token) {
     res.setHeader?.('Cache-Control', 'no-store');
+    res.setHeader?.('WWW-Authenticate', 'Bearer realm="dreamerize"');
     res.status(401).json({
       error: 'Unauthorized',
       message: 'Authentication token is missing. Please log in.'
@@ -56,6 +57,7 @@ export function authMiddleware(req: Request, res: Response, next: NextFunction):
     next();
   } catch {
     res.setHeader?.('Cache-Control', 'no-store');
+    res.setHeader?.('WWW-Authenticate', 'Bearer realm="dreamerize", error="invalid_token"');
     res.status(401).json({
       error: 'Unauthorized',
       message: 'Invalid or expired authentication session.'

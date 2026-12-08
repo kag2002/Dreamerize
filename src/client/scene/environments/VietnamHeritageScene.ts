@@ -197,6 +197,23 @@ interface EgretOrbit {
  * - Living Bamboo Groves, Flame/Banyan Trees, Swaying Grass, Golden Motes & White Egrets
  * - 14 Outer Grand Cultural Sanctuaries reconstructing all 15 Vietnam Reference Cultural Zones at 1:1 macro scale
  */
+const _vnAtmosSunDir = new THREE.Vector3();
+const _vnZenithDay = new THREE.Color('#0f45a8');
+const _vnZenithDusk = new THREE.Color('#0d3278');
+const _vnZenithNight = new THREE.Color('#09132e');
+const _vnHorizDay = new THREE.Color('#8ac4f6');
+const _vnHorizDusk = new THREE.Color('#f5b56c');
+const _vnHorizNight = new THREE.Color('#1e2742');
+const _vnFogDuskTint = new THREE.Color('#d9ae89');
+const _vnSunDay = new THREE.Color('#fff5e0');
+const _vnSunDusk = new THREE.Color('#ffb156');
+const _vnSunNight = new THREE.Color('#7fa3e8');
+const _vnTmpTopCol = new THREE.Color();
+const _vnTmpHorizCol = new THREE.Color();
+const _vnTmpMidCol = new THREE.Color();
+const _vnTmpFogCol = new THREE.Color();
+const _vnTmpSunCol = new THREE.Color();
+
 export class VietnamHeritageScene implements ISpace {
   readonly id = 'space-vietnam-heritage';
   readonly name = 'Việt Nam Kỳ Vĩ — Danh Thắng Di Sản';
@@ -3424,25 +3441,17 @@ export class VietnamHeritageScene implements ISpace {
 
     const sunAz = (hour - 12.0) * 0.24;
     const elevY = Math.max(0.12, sunY * 0.85 + 0.18);
-    const sunDir = new THREE.Vector3(Math.sin(sunAz), elevY, -Math.cos(sunAz) * 0.85).normalize();
+    const sunDir = _vnAtmosSunDir.set(Math.sin(sunAz), elevY, -Math.cos(sunAz) * 0.85).normalize();
     if (nightAmount > 0.7) {
       sunDir.set(0.35, 0.58, -0.72).normalize();
     }
 
-    // Colors across night -> golden sunset -> sunlit noon (deep azure zenith & warm apricot horizon)
+    // Colors across night -> golden sunset -> sunlit noon (zero per-call THREE.Color allocations)
     const darkNight = clamp01((nightAmount - 0.60) / 0.40);
-    const zenithDay = new THREE.Color('#0f45a8');
-    const zenithDusk = new THREE.Color('#0d3278');
-    const zenithNight = new THREE.Color('#09132e');
-    const topCol = zenithDay.clone().lerp(zenithDusk, duskAmount).lerp(zenithNight, darkNight);
-
-    const horizDay = new THREE.Color('#8ac4f6');
-    const horizDusk = new THREE.Color('#f5b56c');
-    const horizNight = new THREE.Color('#1e2742');
-    const horizCol = horizDay.clone().lerp(horizDusk, duskAmount).lerp(horizNight, darkNight);
-
-    const midCol = topCol.clone().lerp(horizCol, 0.55);
-    const fogCol = horizCol.clone().lerp(new THREE.Color('#d9ae89'), duskAmount * 0.72);
+    const topCol = _vnTmpTopCol.copy(_vnZenithDay).lerp(_vnZenithDusk, duskAmount).lerp(_vnZenithNight, darkNight);
+    const horizCol = _vnTmpHorizCol.copy(_vnHorizDay).lerp(_vnHorizDusk, duskAmount).lerp(_vnHorizNight, darkNight);
+    const midCol = _vnTmpMidCol.copy(topCol).lerp(horizCol, 0.55);
+    const fogCol = _vnTmpFogCol.copy(horizCol).lerp(_vnFogDuskTint, duskAmount * 0.72);
 
     if (this.skyMaterial) {
       this.skyMaterial.uniforms.uSunDirection.value.copy(sunDir);
@@ -3467,9 +3476,10 @@ export class VietnamHeritageScene implements ISpace {
           ? this.boundCamera.position
           : this.getSpawnPoint().position;
       this.directionalLight.position.copy(focus).addScaledVector(sunDir, 150);
-      const sunCol = new THREE.Color('#fff5e0')
-        .lerp(new THREE.Color('#ffb156'), duskAmount)
-        .lerp(new THREE.Color('#7fa3e8'), nightAmount);
+      const sunCol = _vnTmpSunCol
+        .copy(_vnSunDay)
+        .lerp(_vnSunDusk, duskAmount)
+        .lerp(_vnSunNight, nightAmount);
       this.directionalLight.color.copy(sunCol);
       this.directionalLight.intensity = 3.85 * dayAmount + 0.65 * nightAmount;
     }
@@ -3805,7 +3815,7 @@ export class VietnamHeritageScene implements ISpace {
         }
         if (Array.isArray(newConfig.lighting.directional.position) && newConfig.lighting.directional.position.length >= 3) {
           const [lx, ly, lz] = newConfig.lighting.directional.position;
-          const sunDir = new THREE.Vector3(lx, ly, lz).normalize();
+          const sunDir = _vnAtmosSunDir.set(lx, ly, lz).normalize();
           this.sunDirection.copy(sunDir);
           this.worldRuntime.visibilityShadowController.setSunDirection(this.sunDirection);
           this.directionalLight.position.set(lx, ly, lz);
@@ -3848,7 +3858,21 @@ export class VietnamHeritageScene implements ISpace {
   }
 
   public getGroundHeight(x: number, z: number): number {
-    return getVietnamHeritageHeight(x, z);
+    let h = getVietnamHeritageHeight(x, z);
+    // Walkable coral island plateaus rising above the Biển Đông ocean basin (-3.8m seabed)
+    if (x > 900.0 && z > 120.0) {
+      const hsDist = Math.hypot((x - 1060.0) / 32.0, (z - 160.0) / 26.0);
+      if (hsDist < 1.0) {
+        const hsDeck = VIETNAM_WATER_LEVEL + 2.26 * (1.0 - Math.max(0, (hsDist - 0.74) / 0.26));
+        if (hsDeck > h) h = hsDeck;
+      }
+      const tsDist = Math.hypot((x - 955.0) / 42.0, (z - 555.0) / 36.0);
+      if (tsDist < 1.0) {
+        const tsDeck = VIETNAM_WATER_LEVEL + 2.55 * (1.0 - Math.max(0, (tsDist - 0.75) / 0.25));
+        if (tsDeck > h) h = tsDeck;
+      }
+    }
+    return h;
   }
 
   public getSpawnPoint(): ISpawnPoint {

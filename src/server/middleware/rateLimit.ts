@@ -55,7 +55,8 @@ export function createRateLimitMiddleware(
       return;
     }
 
-    const key = keyGenerator(req) || 'unknown';
+    const rawKey = keyGenerator(req) || 'unknown';
+    const key = rawKey.length > 128 ? rawKey.slice(0, 128) : rawKey;
     const now = Date.now();
     let bucket = buckets.get(key);
 

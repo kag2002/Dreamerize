@@ -30,42 +30,62 @@ const (
 	wsMaxRateViolations      = 40
 	wsInvalidFramePenalty    = 4.0
 	defaultMaxConnsPerIP     = 16
+	defaultMaxTotalConns     = 2048
+	httpEndpointTimeout      = 5 * time.Second
 )
 
 type ipConnectionLimiter struct {
-	mu     sync.Mutex
-	counts map[string]int
-	max    int
+	mu       sync.Mutex
+	counts   map[string]int
+	total    int
+	maxPerIP int
+	maxTotal int
 }
 
-func newIPConnectionLimiter(max int) *ipConnectionLimiter {
-	if max <= 0 {
-		max = defaultMaxConnsPerIP
+func newIPConnectionLimiter(maxPerIP, maxTotal int) *ipConnectionLimiter {
+	if maxPerIP <= 0 {
+		maxPerIP = defaultMaxConnsPerIP
+	}
+	if maxTotal <= 0 {
+		maxTotal = defaultMaxTotalConns
 	}
 	return &ipConnectionLimiter{
-		counts: make(map[string]int, 256),
-		max:    max,
+		counts:   make(map[string]int, 256),
+		maxPerIP: maxPerIP,
+		maxTotal: maxTotal,
 	}
 }
 
 func (l *ipConnectionLimiter) TryAcquire(ip string) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if l.counts[ip] >= l.max {
+	if l.total >= l.maxTotal || l.counts[ip] >= l.maxPerIP {
 		return false
 	}
 	l.counts[ip]++
+	l.total++
 	return true
 }
 
 func (l *ipConnectionLimiter) Release(ip string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if n := l.counts[ip]; n <= 1 {
+	if n := l.counts[ip]; n <= 0 {
+		return
+	} else if n == 1 {
 		delete(l.counts, ip)
 	} else {
 		l.counts[ip] = n - 1
 	}
+	if l.total > 0 {
+		l.total--
+	}
+}
+
+func (l *ipConnectionLimiter) Total() int {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.total
 }
 
 func extractClientIP(r *http.Request, trustProxy bool) string {
@@ -93,19 +113,40 @@ func setAPISecurityHeaders(w http.ResponseWriter) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("X-Frame-Options", "DENY")
+	w.Header().Set("X-DNS-Prefetch-Control", "off")
+	w.Header().Set("Referrer-Policy", "no-referrer")
+	w.Header().Set("Permissions-Policy", "geolocation=(), camera=(), microphone=()")
 	w.Header().Set("Cache-Control", "no-store")
+}
+
+func isAllowedWSOrigin(r *http.Request, allowedOrigins map[string]struct{}, isProd bool) bool {
+	origin := strings.TrimRight(strings.TrimSpace(r.Header.Get("Origin")), "/")
+	if origin == "" {
+		return true
+	}
+	if len(allowedOrigins) > 0 {
+		_, ok := allowedOrigins[origin]
+		return ok
+	}
+	if !isProd {
+		return true
+	}
+	parsed, err := url.Parse(origin)
+	return err == nil && (parsed.Scheme == "https" || parsed.Scheme == "http") &&
+		parsed.Host != "" && strings.EqualFold(parsed.Host, r.Host)
 }
 
 func main() {
 	addr := envOr("ROOMD_ADDR", ":3002")
 	maxPlayers := envIntOr("MAX_PLAYERS_PER_ROOM", room.DefaultMaxPlayersPerRoom)
 	maxConnsPerIP := envIntOr("WS_MAX_CONNS_PER_IP", defaultMaxConnsPerIP)
+	maxTotalConns := envIntOr("WS_MAX_TOTAL_CONNS", defaultMaxTotalConns)
 	allowedOrigins := parseAllowedOrigins(os.Getenv("ALLOWED_ORIGINS"))
 	isProd := strings.EqualFold(os.Getenv("NODE_ENV"), "production") ||
 		strings.EqualFold(os.Getenv("ROOMD_ENV"), "production")
 	trustProxy := os.Getenv("TRUST_PROXY") == "1" || strings.EqualFold(os.Getenv("TRUST_PROXY"), "true")
 
-	ipLimiter := newIPConnectionLimiter(maxConnsPerIP)
+	ipLimiter := newIPConnectionLimiter(maxConnsPerIP, maxTotalConns)
 	mgr := room.NewRoomManager(maxPlayers)
 	mgr.StartFlushLoop()
 
@@ -113,41 +154,53 @@ func main() {
 		MaxPayload:   wsMaxPayloadBytes,
 		SendQueueCap: 32,
 		CheckOrigin: func(r *http.Request) bool {
-			origin := strings.TrimSpace(r.Header.Get("Origin"))
-			if origin == "" {
-				return true
-			}
-			if len(allowedOrigins) > 0 {
-				_, ok := allowedOrigins[origin]
-				return ok
-			}
-			if !isProd {
-				return true
-			}
-			parsed, err := url.Parse(origin)
-			return err == nil && parsed.Host != "" && strings.EqualFold(parsed.Host, r.Host)
+			return isAllowedWSOrigin(r, allowedOrigins, isProd)
 		},
 	}
 
 	mux := http.NewServeMux()
-	mux.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
+	mux.Handle("/health", http.TimeoutHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		setAPISecurityHeaders(w)
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			w.Header().Set("Allow", "GET, HEAD")
+			w.WriteHeader(http.StatusMethodNotAllowed)
+			_ = json.NewEncoder(w).Encode(map[string]any{"error": "Method not allowed"})
+			return
+		}
 		_ = json.NewEncoder(w).Encode(map[string]any{
 			"status": "ok",
 			"engine": "go-roomd",
 			"stats":  mgr.Stats(),
 		})
-	})
+	}), httpEndpointTimeout, `{"error":"Request timed out"}`))
 
-	mux.HandleFunc("/rooms", func(w http.ResponseWriter, r *http.Request) {
-		spaceSlug := strings.TrimSpace(r.URL.Query().Get("spaceSlug"))
+	mux.Handle("/rooms", http.TimeoutHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		setAPISecurityHeaders(w)
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			w.Header().Set("Allow", "GET, HEAD")
+			w.WriteHeader(http.StatusMethodNotAllowed)
+			_ = json.NewEncoder(w).Encode(map[string]any{"error": "Method not allowed"})
+			return
+		}
+		spaceSlug := strings.TrimSpace(r.URL.Query().Get("spaceSlug"))
+		if spaceSlug != "" && !room.IsValidSpaceSlug(spaceSlug) {
+			w.WriteHeader(http.StatusBadRequest)
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"error": "spaceSlug must be 1-64 alphanumeric, dash, or underscore characters",
+			})
+			return
+		}
 		_ = json.NewEncoder(w).Encode(map[string]any{
 			"rooms": mgr.ListPublicRooms(spaceSlug),
 		})
-	})
+	}), httpEndpointTimeout, `{"error":"Request timed out"}`))
 
 	mux.HandleFunc("/ws", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet {
+			w.Header().Set("Allow", "GET")
+			http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
 		ip := extractClientIP(r, trustProxy)
 		if !ipLimiter.TryAcquire(ip) {
 			http.Error(w, "Too many concurrent WebSocket connections", http.StatusTooManyRequests)
@@ -167,6 +220,7 @@ func main() {
 		Handler:           mux,
 		ReadHeaderTimeout: 5 * time.Second,
 		IdleTimeout:       60 * time.Second,
+		MaxHeaderBytes:    64 << 10,
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
@@ -287,7 +341,7 @@ func envIntOr(key string, fallback int) int {
 func parseAllowedOrigins(raw string) map[string]struct{} {
 	out := make(map[string]struct{})
 	for _, part := range strings.Split(raw, ",") {
-		p := strings.TrimSpace(part)
+		p := strings.TrimRight(strings.TrimSpace(part), "/")
 		if p != "" {
 			out[p] = struct{}{}
 		}

@@ -28,12 +28,19 @@ const ingestRateLimit = createRateLimitMiddleware({
   message: 'Telemetry rate limit exceeded',
 });
 
+const ADMIN_SPACE_ID_RE = /^[a-zA-Z0-9_-]{1,128}$/;
+
+function isValidAdminSpaceId(raw: string | undefined): raw is string {
+  return typeof raw === 'string' && ADMIN_SPACE_ID_RE.test(raw);
+}
+
 // POST /api/analytics/events (supports both application/json and navigator.sendBeacon text/plain)
 analyticsRouter.post(
   '/events',
   ingestRateLimit,
   express.text({ type: 'text/plain', limit: '32kb' }),
   (req: Request, res: Response): void => {
+    res.setHeader('Cache-Control', 'no-store');
     let rawBody: unknown = req.body;
     if (typeof rawBody === 'string') {
       try {
@@ -74,7 +81,7 @@ adminRouter.use(authMiddleware, requireRole(['creator']), adminRateLimit, (_req,
 });
 
 function parseRangeHours(raw: unknown): number {
-  if (typeof raw !== 'string') return 24;
+  if (typeof raw !== 'string' || raw.length > 16) return 24;
   switch (raw.trim().toLowerCase()) {
     case '1h':
       return 1;
@@ -108,7 +115,7 @@ adminRouter.get('/spaces', (_req: Request, res: Response): void => {
 
 // PATCH /api/admin/spaces/:id/publish — toggle isPublished flag
 adminRouter.patch('/spaces/:id/publish', (req: Request, res: Response): void => {
-  if (!req.params.id || req.params.id.length > 128) {
+  if (!isValidAdminSpaceId(req.params.id)) {
     res.status(400).json({ error: 'BadRequest', message: 'Invalid space identifier' });
     return;
   }
@@ -138,7 +145,7 @@ adminRouter.patch('/spaces/:id/publish', (req: Request, res: Response): void => 
 
 // DELETE /api/admin/spaces/:id — delete a custom space from admin console (built-in spaces protected)
 adminRouter.delete('/spaces/:id', (req: Request, res: Response): void => {
-  if (!req.params.id || req.params.id.length > 128) {
+  if (!isValidAdminSpaceId(req.params.id)) {
     res.status(400).json({ error: 'BadRequest', message: 'Invalid space identifier' });
     return;
   }

@@ -207,7 +207,14 @@ export class ZoneStreamer<
     }
 
     if (queue.length > 0) {
-      queue.sort((a, b) => a.prio - b.prio || a.dist - b.dist);
+      queue.sort((a, b) => {
+        const aEdge = Math.max(0, a.dist - a.desc.radius);
+        const bEdge = Math.max(0, b.dist - b.desc.radius);
+        if (Math.abs(aEdge - bEdge) > 1.0) {
+          return aEdge - bEdge;
+        }
+        return a.prio - b.prio || a.dist - b.dist;
+      });
 
       // 3. Time-sliced build respecting maxBuildMsPerFrame
       const nowFn =

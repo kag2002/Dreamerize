@@ -1812,7 +1812,7 @@ export function buildBenThanhMarketComplex(ctx: VietnamBuilderContext): THREE.Gr
         map: ctx.pbr.leafAtlas,
         alphaTest: 0.42,
         vertexColors: true,
-        roughness: 0.74,
+        roughness: 0.84,
         metalness: 0.02,
         side: THREE.DoubleSide
       })
@@ -3354,7 +3354,7 @@ export function buildCaiRangFloatingMarketComplex(ctx: VietnamBuilderContext): J
         map: ctx.pbr.leafAtlas,
         alphaTest: 0.42,
         vertexColors: true,
-        roughness: 0.74,
+        roughness: 0.84,
         metalness: 0.02,
         side: THREE.DoubleSide
       })

@@ -670,7 +670,7 @@ export class BreezyMeadowScene implements ISpace {
               vec3 cellCenter = normalize(starCell + 0.5);
               float dist = length(dir - cellCenter) * 190.0;
               float twinkle = 0.65 + 0.35 * sin(uTime * 2.4 + starRnd * 62.8);
-              float starDot = smoothstep(0.45, 0.05, dist) * twinkle * smoothstep(0.04, 0.25, h);
+              float starDot = (1.0 - smoothstep(0.05, 0.45, dist)) * twinkle * smoothstep(0.04, 0.25, h);
               sky += vec3(0.88, 0.93, 1.0) * starDot * uNightFactor * 1.4;
             }
           }
@@ -684,7 +684,7 @@ export class BreezyMeadowScene implements ISpace {
           float streak1 = skyFbm3(cirrusCoord * vec3(1.0, 2.4, 1.0));
           float streak2 = skyNoise3(cirrusCoord * vec3(3.1, 5.8, 3.1) + vec3(3.1));
           float cirrusBand = smoothstep(0.53, 0.83, streak1 * 0.66 + streak2 * 0.34);
-          float altitudeMask = smoothstep(0.09, 0.28, h) * smoothstep(0.94, 0.34, h);
+          float altitudeMask = smoothstep(0.09, 0.28, h) * (1.0 - smoothstep(0.34, 0.94, h));
           vec3 dayCirrus = mix(vec3(0.96, 0.985, 1.0), vec3(1.0, 0.96, 0.87), pow(sunDot, 2.0) * 0.45);
           vec3 nightCirrus = vec3(0.16, 0.22, 0.36);
           vec3 cirrusColor = mix(dayCirrus, nightCirrus, uNightFactor);
@@ -695,7 +695,7 @@ export class BreezyMeadowScene implements ISpace {
           sky += uSunColor * (sunDisc + sunCorona);
 
           if (dir.y < 0.0) {
-            sky = mix(sky, uHorizonColor * 0.92, smoothstep(0.0, -0.22, dir.y));
+            sky = mix(sky, uHorizonColor * 0.92, 1.0 - smoothstep(-0.22, 0.0, dir.y));
           }
 
           gl_FragColor = vec4(sky, 1.0);
@@ -1160,7 +1160,7 @@ export class BreezyMeadowScene implements ISpace {
           // Crisp evergreen pine & spruce forest crowning the upper foothill ridges & sub-alpine valley
           vec2 crownA = hPineCrownCell(wp.xz * 0.48);
           vec2 crownB = hPineCrownCell(wp.xz * 1.12 + vec2(17.4, 9.1));
-          float crownShape = smoothstep(0.62, 0.14, crownA.x) * 0.62 + smoothstep(0.58, 0.12, crownB.x) * 0.52;
+          float crownShape = (1.0 - smoothstep(0.14, 0.62, crownA.x)) * 0.62 + (1.0 - smoothstep(0.12, 0.58, crownB.x)) * 0.52;
           float treeClusterEnv = smoothstep(0.20, 0.52, hNoise3(vec3(wp.x * 0.065, wp.y * 0.09, wp.z * 0.065)));
           float forestBand = smoothstep(0.06, 0.20, vRadialT) * (1.0 - smoothstep(0.48, 0.70, elevNorm));
           float pineMask = clamp((0.35 + 0.65 * crownShape) * treeClusterEnv * forestBand * (1.0 - rockMask * 0.85), 0.0, 1.0);
@@ -1179,7 +1179,7 @@ export class BreezyMeadowScene implements ISpace {
           // Gleaming Alpine summit snow & glacial cirque ice on Tier 2 peaks
           float snowSlope = smoothstep(0.28, 0.62, N.y + (macro3 - 0.5) * 0.22);
           float snowElev = smoothstep(0.44, 0.74, elevNorm + (macro3 - 0.5) * 0.16) * alpineZone;
-          float couloirSnow = smoothstep(0.34, 0.58, elevNorm) * smoothstep(0.55, 0.22, hC) * alpineZone * 0.55;
+          float couloirSnow = smoothstep(0.34, 0.58, elevNorm) * (1.0 - smoothstep(0.22, 0.55, hC)) * alpineZone * 0.55;
           float snowMask = clamp(max(snowElev * snowSlope * 1.25, couloirSnow), 0.0, 0.94);
           vec3 snowShadow = vec3(0.58, 0.74, 0.92);
           vec3 snowSun = vec3(0.98, 0.99, 1.02);
@@ -1435,12 +1435,12 @@ export class BreezyMeadowScene implements ISpace {
           float pathCx = 4.2 - 13.7 * (pathT * pathT * (3.0 - 2.0 * pathT)) + sin(tXZ.y * 0.14) * 1.15;
           float pathHalfW = 0.92 + 0.14 * sin(tXZ.y * 0.25);
           float distPath = abs(tXZ.x - pathCx);
-          float pathActive = smoothstep(28.5, 26.2, tXZ.y) * smoothstep(-31.5, -28.2, tXZ.y);
+          float pathActive = (1.0 - smoothstep(26.2, 28.5, tXZ.y)) * smoothstep(-31.5, -28.2, tXZ.y);
           float pathShoulder = smoothstep(pathHalfW - 0.15, pathHalfW + 0.35, distPath) * (1.0 - smoothstep(pathHalfW + 0.35, pathHalfW + 0.95, distPath)) * pathActive;
 
           float brookCx = 23.6 + sin(tXZ.y * 0.065 + 0.4) * 3.2 + (tXZ.y + 22.0) * 0.07;
           float distBrook = abs(tXZ.x - brookCx);
-          float brookBank = (1.0 - smoothstep(1.2, 3.2, distBrook)) * smoothstep(94.0, 84.0, tXZ.y) * smoothstep(-104.0, -94.0, tXZ.y);
+          float brookBank = (1.0 - smoothstep(1.2, 3.2, distBrook)) * (1.0 - smoothstep(84.0, 94.0, tXZ.y)) * smoothstep(-104.0, -94.0, tXZ.y);
 
           vec3 turfBase = diffuseColor.rgb * detailMod * (0.82 + 0.34 * macroMottle) * oakAo * benchAo * millAo;
           turfBase = mix(turfBase, turfBase * vec3(0.84, 1.14, 0.72), cloverPatch * 0.36);
@@ -4143,12 +4143,12 @@ export class BreezyMeadowScene implements ISpace {
           if (vType > 0.5) {
             float angle = atan(c.y, c.x);
             float rays = pow(abs(cos(angle * 4.0)), 4.0);
-            float pappus = smoothstep(0.48, 0.12, d) * (0.28 + 0.72 * rays);
-            float core = smoothstep(0.14, 0.02, d);
+            float pappus = (1.0 - smoothstep(0.12, 0.48, d)) * (0.28 + 0.72 * rays);
+            float core = 1.0 - smoothstep(0.02, 0.14, d);
             float alpha = clamp(core + pappus * 0.88, 0.0, 1.0) * vAlpha * 0.92 * uOpacity;
             gl_FragColor = vec4(1.0, 0.995, 0.96, alpha);
           } else {
-            float glow = smoothstep(0.5, 0.05, d);
+            float glow = 1.0 - smoothstep(0.05, 0.5, d);
             gl_FragColor = vec4(1.0, 0.98, 0.84, glow * vAlpha * 0.82 * uOpacity);
           }
         }

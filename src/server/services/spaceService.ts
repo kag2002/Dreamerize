@@ -82,8 +82,9 @@ export function getSpaceByIdOrSlug(
     return null;
   }
 
-  // If unpublished, only creator or owner can view
-  if (row.is_published === 0 && !isCreator && row.creator_id !== creatorId) {
+  // If unpublished, only the owning creator or admin can view (prevents cross-creator IDOR)
+  const isAdmin = isCreator && (!creatorId || creatorId === 'user-creator-admin');
+  if (row.is_published === 0 && !isAdmin && row.creator_id !== creatorId) {
     return null;
   }
 
@@ -105,6 +106,9 @@ export function createSpace(input: CreateSpaceInput, creatorId: string): SpaceEn
   const now = new Date().toISOString();
   const isPublished = input.isPublished !== false ? 1 : 0;
   const configJson = JSON.stringify(input.config);
+  if (Buffer.byteLength(configJson, 'utf8') > 64 * 1024) {
+    throw new Error('Space config payload exceeds 64 KiB limit');
+  }
 
   db.prepare(`
     INSERT INTO spaces (id, slug, name, description, thumbnail_url, creator_id, is_published, config, created_at, updated_at)

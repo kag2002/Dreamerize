@@ -187,6 +187,10 @@ const MAX_GLOBAL_LATENCIES = 512;
 const MAX_ROUTE_BUCKETS = 80;
 const MAX_ANALYTICS_ROWS = 250_000;
 const TIMELINE_MINUTES = 60;
+const OVERVIEW_CACHE_TTL_MS = 5_000;
+const MAX_OVERVIEW_CACHE_ENTRIES = 16;
+const ALLOWED_DEVICE_TYPES = new Set(['desktop', 'mobile', 'tablet', 'vr', 'unknown']);
+const ALLOWED_QUALITY_TIERS = new Set(['low', 'medium', 'high', 'ultra']);
 const VISITOR_HASH_SALT = crypto.randomBytes(16).toString('hex');
 
 class TelemetryStore {
@@ -209,6 +213,7 @@ class TelemetryStore {
   private roomManagerRef: RoomManager | null = null;
   private wssRef: WebSocketServer | null = null;
   private lastPruneAt = 0;
+  private overviewCache = new Map<number, { expiresAt: number; payload: AdminOverviewPayload }>();
 
   constructor() {
     try {
@@ -423,6 +428,7 @@ class TelemetryStore {
       }
     }
 
+    this.overviewCache.clear();
     return events.length;
   }
 
@@ -439,6 +445,7 @@ class TelemetryStore {
     this.routes.clear();
     this.minuteBuckets.clear();
     this.visitorLastSeen.clear();
+    this.overviewCache.clear();
     this.eventLoopMonitor?.reset();
     try {
       const db = getDatabase();
@@ -458,6 +465,10 @@ class TelemetryStore {
   public getAdminOverview(rangeHours = 24): AdminOverviewPayload {
     const safeHours = Math.max(1, Math.min(24 * 30, Math.round(rangeHours)));
     const nowMs = Date.now();
+    const cached = this.overviewCache.get(safeHours);
+    if (cached && cached.expiresAt > nowMs) {
+      return cached.payload;
+    }
     const cutoffIso = new Date(nowMs - safeHours * 60 * 60 * 1000).toISOString();
 
     // 1. System load metrics
@@ -590,7 +601,8 @@ class TelemetryStore {
 
     for (const pr of perfRows) {
       const m = parseMeta(pr.meta);
-      const dev = typeof m?.deviceType === 'string' ? m.deviceType : 'desktop';
+      const rawDev = typeof m?.deviceType === 'string' ? m.deviceType.toLowerCase() : 'desktop';
+      const dev = ALLOWED_DEVICE_TYPES.has(rawDev) ? rawDev : 'unknown';
       let devArr = deviceFpsSamples.get(dev);
       if (!devArr) {
         devArr = [];
@@ -598,8 +610,11 @@ class TelemetryStore {
       }
       devArr.push(pr.fps);
 
-      if (typeof m?.qualityTier === 'string' && m.qualityTier) {
-        qualityTierCounts.set(m.qualityTier, (qualityTierCounts.get(m.qualityTier) ?? 0) + 1);
+      if (typeof m?.qualityTier === 'string') {
+        const tier = m.qualityTier.toLowerCase();
+        if (ALLOWED_QUALITY_TIERS.has(tier)) {
+          qualityTierCounts.set(tier, (qualityTierCounts.get(tier) ?? 0) + 1);
+        }
       }
 
       if (pr.spaceSlug) {
@@ -759,14 +774,30 @@ class TelemetryStore {
       )
       .all(cutoffIso) as Array<{ featureName: string; uses: number; uniqueSessions: number }>;
 
-    const topMapStmt = db.prepare(`
-      SELECT space_slug AS spaceSlug, COUNT(*) AS c
-      FROM analytics_events
-      WHERE event_type = 'feature_use' AND feature_name = ? AND created_at >= ? AND space_slug IS NOT NULL
-      GROUP BY space_slug
-      ORDER BY c DESC
-      LIMIT 1
-    `);
+    // Single aggregated SQLite query replaces N+1 per-feature topMapStmt loop (up to 30 -> 1 query)
+    const featureTopMapRows = db
+      .prepare(
+        `
+        SELECT feature_name AS featureName, space_slug AS spaceSlug, COUNT(*) AS c
+        FROM analytics_events
+        WHERE event_type = 'feature_use'
+          AND created_at >= ?
+          AND feature_name IS NOT NULL
+          AND feature_name != ''
+          AND space_slug IS NOT NULL
+          AND feature_name NOT IN ('session:device_profile', 'funnel:landing_view', 'map_switch')
+        GROUP BY feature_name, space_slug
+        ORDER BY feature_name ASC, c DESC
+      `,
+      )
+      .all(cutoffIso) as Array<{ featureName: string; spaceSlug: string; c: number }>;
+
+    const topMapByFeature = new Map<string, string>();
+    for (const r of featureTopMapRows) {
+      if (!topMapByFeature.has(r.featureName)) {
+        topMapByFeature.set(r.featureName, r.spaceSlug);
+      }
+    }
 
     const features: FeatureEffectivenessRow[] = featureRaw.map((row) => {
       const adoptionRatePct =
@@ -775,9 +806,6 @@ class TelemetryStore {
           : 0;
       const repeatRatio =
         row.uniqueSessions > 0 ? Math.round((row.uses / row.uniqueSessions) * 100) / 100 : 0;
-      const topMapRow = topMapStmt.get(row.featureName, cutoffIso) as
-        | { spaceSlug: string; c: number }
-        | undefined;
 
       // Composite Feature Effectiveness Score (0..100): Adoption (60%) + Repeat Stickiness (40%)
       const adoptionScore = Math.min(1, adoptionRatePct / 50) * 60;
@@ -793,7 +821,7 @@ class TelemetryStore {
         uniqueSessions: row.uniqueSessions,
         adoptionRatePct,
         repeatRatio,
-        topSpaceSlug: topMapRow?.spaceSlug ?? null,
+        topSpaceSlug: topMapByFeature.get(row.featureName) ?? null,
         effectivenessScore,
       };
     });
@@ -1185,7 +1213,7 @@ class TelemetryStore {
       healthStatus = 'degraded';
     }
 
-    return {
+    const payload: AdminOverviewPayload = {
       generatedAt: new Date(nowMs).toISOString(),
       rangeHours: safeHours,
       healthStatus,
@@ -1255,6 +1283,13 @@ class TelemetryStore {
       transitions,
       recommendations: recommendations.slice(0, 10),
     };
+
+    if (this.overviewCache.size >= MAX_OVERVIEW_CACHE_ENTRIES) {
+      const firstEntry = this.overviewCache.keys().next();
+      if (!firstEntry.done) this.overviewCache.delete(firstEntry.value);
+    }
+    this.overviewCache.set(safeHours, { expiresAt: nowMs + OVERVIEW_CACHE_TTL_MS, payload });
+    return payload;
   }
 }
 

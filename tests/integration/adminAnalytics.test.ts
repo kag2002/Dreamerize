@@ -268,5 +268,25 @@ describe('Admin Observability, Traffic & Map/Feature Effectiveness API', () => {
       .get('/api/admin/overview?range=24h')
       .set('Authorization', `Bearer ${creatorToken}`);
     expect(afterReset.body.overview.summary.totalEventsInRange).toBe(0);
+
+    // Untrusted qualityTier / deviceType values must not pollute admin telemetry cardinality
+    await request(app)
+      .post('/api/analytics/events')
+      .send({
+        events: [
+          {
+            eventType: 'perf_sample',
+            sessionId: 'ses_spoof',
+            spaceSlug: 'vietnam-heritage',
+            valueNum: 55,
+            meta: { deviceType: 'spoofed-device-999', qualityTier: 'ultra-spoofed' },
+          },
+        ],
+      });
+    const spoofOv = await request(app)
+      .get('/api/admin/overview?range=24h')
+      .set('Authorization', `Bearer ${creatorToken}`);
+    expect(spoofOv.status).toBe(200);
+    expect(spoofOv.body.overview.devices.qualityTiers).toEqual([]);
   });
 });

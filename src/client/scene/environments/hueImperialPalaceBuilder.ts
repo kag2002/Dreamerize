@@ -1861,7 +1861,7 @@ export function buildDienThaiHoaHeroHall(
         alphaTest: 0.42,
         side: THREE.DoubleSide,
         vertexColors: true,
-        roughness: 0.72,
+        roughness: 0.84,
         metalness: 0.02
       }) ??
       new THREE.MeshStandardMaterial({
@@ -1869,7 +1869,7 @@ export function buildDienThaiHoaHeroHall(
         alphaTest: 0.42,
         side: THREE.DoubleSide,
         vertexColors: true,
-        roughness: 0.72
+        roughness: 0.84
       });
     addMerged(foliageParts, folMat, false, true);
   }
@@ -2401,7 +2401,12 @@ export function buildHoangCungHueMasterCompound(ctx: VietnamBuilderContext): {
     [cx - 6, cz - 34, 1.70, 11], // Right woodland bank
     [cx - 24, cz - 38, 1.85, 12],
     [cx - 34, cz - 42, 1.45, 13],
-    [cx + 8, cz - 35, 1.45, 17]
+    [cx + 8, cz - 35, 1.45, 17],
+    // Lush emerald palace-wing trees framing both flanks of Điện Thái Hòa (matching ref 18_dien_thai_hoa_hue.jpg)
+    [cx - 10, cz - 28.5, 1.32, 21],
+    [cx - 10, cz + 28.5, 1.32, 22],
+    [cx - 22, cz - 29.5, 1.42, 23],
+    [cx - 22, cz + 29.5, 1.42, 24]
   ];
   for (const [tx, tz, sc, sd] of framingTrees) {
     addRoyalGardenTree(woodParts, foliageParts, tx, y, tz, sc, sd);
@@ -2817,7 +2822,7 @@ export function buildHoangCungHueMasterCompound(ctx: VietnamBuilderContext): {
         alphaTest: 0.42,
         side: THREE.DoubleSide,
         vertexColors: true,
-        roughness: 0.72,
+        roughness: 0.84,
         metalness: 0.02
       }) ??
       new THREE.MeshStandardMaterial({
@@ -2825,7 +2830,7 @@ export function buildHoangCungHueMasterCompound(ctx: VietnamBuilderContext): {
         alphaTest: 0.42,
         side: THREE.DoubleSide,
         vertexColors: true,
-        roughness: 0.72
+        roughness: 0.84
       });
     w25FoliageMat = folMat;
     addMerged(foliageParts, folMat, false, true);
@@ -2847,9 +2852,9 @@ export function buildHoangCungHueMasterCompound(ctx: VietnamBuilderContext): {
   const w2Terracotta: THREE.BufferGeometry[] = [];
   const w2Porcelain: THREE.BufferGeometry[] = [];
 
-  // 241–242: Royal ceremonial imperial palanquin (Kiệu Rồng Ngự Giá) & twin Lọng Vàng parasols on Sân Thượng
+  // 241–242: Royal ceremonial imperial palanquin (Kiệu Rồng Ngự Giá) & twin Lọng Vàng parasols positioned cleanly on outer Sân Thượng wing (keeps central Điện Thái Hòa courtyard open like ref 18!)
   const palX = cx + 10.5;
-  const palZ = cz + 7.5;
+  const palZ = cz + 17.5;
   addBox(w2Crimson, 1.65, 0.24, 1.25, palX, sanThuongY + 0.65, palZ);
   addBox(w2Crimson, 4.6, 0.10, 0.10, palX, sanThuongY + 0.55, palZ - 0.58);
   addBox(w2Crimson, 4.6, 0.10, 0.10, palX, sanThuongY + 0.55, palZ + 0.58);
@@ -2876,10 +2881,10 @@ export function buildHoangCungHueMasterCompound(ctx: VietnamBuilderContext): {
 
   // 245–248, 256–260: Bát Bửu halberd stands, Hương Án incense table, drainage channels, Tắc Môn blocks, mounting blocks, Đường Thần Đạo curbs, sentry kiosks, stele pavilion & lecterns
   for (const s of [-1, 1]) {
-    // 245: Bát Bửu ceremonial halberd racks lining Đường Thần Đạo
-    addBox(w2Crimson, 0.38, 0.24, 1.25, cx + 10.0, sanThuongY + 0.14, cz + s * 4.1);
+    // 245: Bát Bửu ceremonial halberd racks positioned cleanly at outer Sân Thượng flanks (no foreground poles blocking Điện Thái Hòa!)
+    addBox(w2Crimson, 0.38, 0.24, 1.25, cx + 10.0, sanThuongY + 0.14, cz + s * 14.5);
     for (const hz of [-0.38, 0, 0.38]) {
-      addCyl(w2Gold, 0.03, 0.04, 2.35, 5, cx + 10.0, sanThuongY + 1.32, cz + s * 4.1 + hz);
+      addCyl(w2Gold, 0.03, 0.04, 2.35, 5, cx + 10.0, sanThuongY + 1.32, cz + s * 14.5 + hz);
     }
     // 247: Stepped stone rain-drainage channels bordering Sân Đại Triều Nghi
     addBox(w2Stone, 48.0, 0.18, 0.48, cx - 8.0, sanThuongY + 0.09, cz + s * 26.8);

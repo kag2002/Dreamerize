@@ -1431,6 +1431,12 @@ export function buildBienHoTNungComplex(ctx: VietnamBuilderContext): THREE.Group
   const leafParts: THREE.BufferGeometry[] = [];
   const emberParts: THREE.BufferGeometry[] = [];
 
+  // Round 52 Grounding Upgrade: Solid volcanic basalt rim terrace sealing the steep caldera slope beneath
+  // Nhà Rông, Cột Nêu & Gong Festival Arena cleanly while preserving balanced vertical tier distribution
+  atlasParts.push(
+    makeReliefCyl(15.5, 18.5, 8.2, 12, 'volcanicBasaltRock', houseX + 3.0, rimY - 4.15, houseZ)
+  );
+
   // --------------------------------------------------------------------------
   // 1. TALL DARK-TIMBER STILT FRAME WITH STONE FOOTINGS & DIAGONAL X-BRACING (NR-25..28)
   // --------------------------------------------------------------------------
@@ -1892,7 +1898,7 @@ export function buildBienHoTNungComplex(ctx: VietnamBuilderContext): THREE.Group
   const pavY = Math.max(lakeY + 5.5, ctx.getHeight(pavX, pavZ));
   atlasParts.push(
     // Stone promontory terrace & viewing walkway projecting out toward sapphire lake
-    makeReliefBox(9.2, 4.2, 8.8, 'volcanicBasaltRock', pavX, pavY - 2.1, pavZ),
+    makeReliefBox(9.2, 8.0, 8.8, 'volcanicBasaltRock', pavX, pavY - 4.0, pavZ),
     makeReliefBox(9.6, 0.28, 9.2, 'splitBambooDeck', pavX, pavY + 0.14, pavZ),
     // Timber walkway guardrail
     makeReliefBox(0.14, 0.92, 9.0, 'tayNguyenDarkHardwood', pavX - 4.6, pavY + 0.62, pavZ),
@@ -2078,7 +2084,7 @@ export function buildBienHoTNungComplex(ctx: VietnamBuilderContext): THREE.Group
     ctx.getHeight(cfX + 4.6, cfZ + 3.4)
   );
   w2TnAtlas.push(
-    makeReliefBox(9.2, 3.6, 6.8, 'volcanicBasaltRock', cfX, cfY - 1.54, cfZ),
+    makeReliefBox(9.2, 8.0, 6.8, 'volcanicBasaltRock', cfX, cfY - 3.74, cfZ),
     // 348: Wooden coffee-raking push-board, burlap sacks & bamboo winnowing trays
     makeReliefCyl(0.30, 0.34, 0.72, 6, 'nhaRongGrassThatch', cfX + 3.8, cfY + 0.52, cfZ - 1.8),
     makeReliefCyl(0.30, 0.34, 0.72, 6, 'nhaRongGrassThatch', cfX + 3.8, cfY + 0.52, cfZ - 0.9),
@@ -2154,7 +2160,7 @@ export function buildBienHoTNungComplex(ctx: VietnamBuilderContext): THREE.Group
     makeReliefBox(stairLen, 0.55, 0.28, 'volcanicBasaltRock', pavX - 6.8, (pavY + lakeY + 0.65) * 0.5 + 0.32, pavZ - 1.45, 0, 0, stairSlope),
     makeReliefBox(stairLen, 0.55, 0.28, 'volcanicBasaltRock', pavX - 6.8, (pavY + lakeY + 0.65) * 0.5 + 0.32, pavZ + 1.45, 0, 0, stairSlope),
     // 358: Đồi Chè Biển Hồ wooden tea-harvester shelter hut with retaining plinth
-    makeReliefBox(3.2, 2.6, 2.8, 'volcanicBasaltRock', teaHutX, teaHutY - 1.3, teaHutZ),
+    makeReliefBox(3.2, 6.4, 2.8, 'volcanicBasaltRock', teaHutX, teaHutY - 3.2, teaHutZ),
     makeReliefBox(2.8, 2.1, 2.4, 'wovenBambooWall', teaHutX, teaHutY + 1.05, teaHutZ),
     makeReliefCyl(0.15, 2.2, 1.35, 4, 'nhaRongGrassThatch', teaHutX, teaHutY + 2.75, teaHutZ, Math.PI * 0.25),
     // 359: Carved basalt Bia Đá Đôi Mắt Pleiku heritage marker on rim trail
@@ -2196,7 +2202,7 @@ export function buildBienHoTNungComplex(ctx: VietnamBuilderContext): THREE.Group
     ctx.getHeight(kitX + 3.2, kitZ + 2.6)
   );
   w3TnAtlas.push(
-    makeReliefBox(6.8, 6.0, 5.6, 'volcanicBasaltRock', kitX, kitY - 2.9, kitZ),
+    makeReliefBox(6.8, 8.4, 5.6, 'volcanicBasaltRock', kitX, kitY - 4.1, kitZ),
     makeReliefBox(6.4, 0.20, 5.2, 'splitBambooDeck', kitX, kitY + 0.14, kitZ),
     // 682: Pitched grass-thatch gable roof & connecting eave tie-beams
     makeReliefBox(5.6, 0.16, 0.16, 'tayNguyenDarkHardwood', kitX, kitY + 3.12, kitZ - 2.1),
@@ -2232,7 +2238,7 @@ export function buildBienHoTNungComplex(ctx: VietnamBuilderContext): THREE.Group
     ctx.getHeight(crX + 3.0, crZ + 2.4)
   );
   w3TnAtlas.push(
-    makeReliefBox(6.4, 6.0, 5.2, 'volcanicBasaltRock', crX, crY - 2.9, crZ),
+    makeReliefBox(6.4, 8.4, 5.2, 'volcanicBasaltRock', crX, crY - 4.1, crZ),
     makeReliefBox(6.0, 0.18, 4.8, 'splitBambooDeck', crX, crY + 0.12, crZ),
     // 688: Pitched thatch roof with connecting eave tie-beams
     makeReliefBox(5.2, 0.16, 0.16, 'tayNguyenDarkHardwood', crX, crY + 3.02, crZ - 1.9),
@@ -2303,7 +2309,7 @@ export function buildBienHoTNungComplex(ctx: VietnamBuilderContext): THREE.Group
   );
   w3TnAtlas.push(
     // 704–705: Deep basalt retaining skirt (-3.5m), cantilevered timber deck & handrail posts
-    makeReliefBox(8.6, 7.0, 6.6, 'volcanicBasaltRock', plX, plY - 3.4, plZ),
+    makeReliefBox(8.6, 9.2, 6.6, 'volcanicBasaltRock', plX, plY - 4.5, plZ),
     makeReliefBox(9.0, 0.24, 7.0, 'splitBambooDeck', plX, plY + 0.16, plZ),
     makeReliefBox(8.8, 0.10, 0.10, 'tayNguyenDarkHardwood', plX, plY + 1.15, plZ - 3.3),
     makeReliefBox(8.8, 0.10, 0.10, 'tayNguyenDarkHardwood', plX, plY + 1.15, plZ + 3.3),
@@ -2365,7 +2371,7 @@ export function buildBienHoTNungComplex(ctx: VietnamBuilderContext): THREE.Group
   const ctPavZ = houseZ + 24.5;
   const ctPavY = Math.max(ctx.getHeight(ctPavX, ctPavZ), ctx.getHeight(ctPavX - 3.2, ctPavZ - 2.6), ctx.getHeight(ctPavX + 3.2, ctPavZ + 2.6));
   w4TnAtlas.push(
-    makeReliefBox(6.8, 5.8, 5.4, 'volcanicBasaltRock', ctPavX, ctPavY - 2.8, ctPavZ),
+    makeReliefBox(6.8, 8.4, 5.4, 'volcanicBasaltRock', ctPavX, ctPavY - 4.1, ctPavZ),
     makeReliefBox(6.4, 0.22, 5.0, 'splitBambooDeck', ctPavX, ctPavY + 0.15, ctPavZ),
     makeReliefBox(5.6, 0.16, 0.16, 'tayNguyenDarkHardwood', ctPavX, ctPavY + 3.12, ctPavZ - 2.1),
     makeReliefBox(5.6, 0.16, 0.16, 'tayNguyenDarkHardwood', ctPavX, ctPavY + 3.12, ctPavZ + 2.1),
@@ -2403,7 +2409,7 @@ export function buildBienHoTNungComplex(ctx: VietnamBuilderContext): THREE.Group
   const twZ = lakeZ + 38.0;
   const twY = Math.max(ctx.getHeight(twX, twZ), ctx.getHeight(twX - 2.0, twZ - 2.0), ctx.getHeight(twX + 2.0, twZ + 2.0));
   w4TnAtlas.push(
-    makeReliefBox(4.4, 4.8, 4.4, 'volcanicBasaltRock', twX, twY - 2.3, twZ),
+    makeReliefBox(4.4, 8.0, 4.4, 'volcanicBasaltRock', twX, twY - 3.9, twZ),
     makeReliefBox(3.8, 0.22, 3.8, 'splitBambooDeck', twX, twY + 2.2, twZ),
     makeReliefCyl(0.16, 3.0, 1.85, 4, 'nhaRongGrassThatch', twX, twY + 5.75, twZ, Math.PI * 0.25),
     makeReliefBox(0.48, 2.6, 0.14, 'tayNguyenDarkHardwood', twX - 2.2, twY + 1.15, twZ, 0, 0, -0.35)
@@ -2473,7 +2479,7 @@ export function buildBienHoTNungComplex(ctx: VietnamBuilderContext): THREE.Group
   const w5CfZ = houseZ + 18.5;
   const w5CfY = Math.max(ctx.getHeight(w5CfX, w5CfZ), ctx.getHeight(w5CfX - 4.5, w5CfZ - 3.8), ctx.getHeight(w5CfX + 4.5, w5CfZ + 3.8));
   w5TnAtlas.push(
-    makeReliefBox(9.4, 6.4, 7.8, 'volcanicBasaltRock', w5CfX, w5CfY - 3.1, w5CfZ),
+    makeReliefBox(9.4, 9.2, 7.8, 'volcanicBasaltRock', w5CfX, w5CfY - 4.5, w5CfZ),
     makeReliefBox(9.0, 0.20, 7.4, 'splitBambooDeck', w5CfX, w5CfY + 0.12, w5CfZ),
     // 1484: 4-post thatched coffee-roasting shelter (grounded columns + flush roof)
     makeReliefBox(3.8, 0.22, 3.2, 'nhaRongGrassThatch', w5CfX - 2.2, w5CfY + 3.05, w5CfZ - 1.6),
@@ -2497,7 +2503,7 @@ export function buildBienHoTNungComplex(ctx: VietnamBuilderContext): THREE.Group
   const vgZ = arZ + 10.5;
   const vgY = Math.max(ctx.getHeight(vgX, vgZ), ctx.getHeight(vgX - 3.8, vgZ - 3.2), ctx.getHeight(vgX + 3.8, vgZ + 3.2));
   w5TnAtlas.push(
-    makeReliefBox(8.2, 5.6, 6.8, 'volcanicBasaltRock', vgX, vgY - 2.7, vgZ),
+    makeReliefBox(8.2, 8.4, 6.8, 'volcanicBasaltRock', vgX, vgY - 4.1, vgZ),
     // 1494: 3rd ceremonial bamboo gong rack
     makeReliefCyl(0.06, 0.07, 1.95, 5, 'splitBambooDeck', vgX - 1.8, vgY + 0.98, vgZ - 2.2),
     makeReliefCyl(0.06, 0.07, 1.95, 5, 'splitBambooDeck', vgX + 1.8, vgY + 0.98, vgZ - 2.2),
@@ -2537,7 +2543,7 @@ export function buildBienHoTNungComplex(ctx: VietnamBuilderContext): THREE.Group
     makeReliefBox(1.85, 1.15, 0.55, 'splitBambooDeck', houseX + 6.4, rimY + 0.58, houseZ + 4.2),
     makeReliefCyl(0.08, 0.12, 7.2, 5, 'thoCamBrocade', arX - 5.2, arY + 3.55, arZ - 5.2),
     // 1505–1508: Biển Hồ West Sunset Viewing Deck (-3.4m basalt skirt, deck, 4-post thatched shelter & bench)
-    makeReliefBox(7.8, 6.8, 6.4, 'volcanicBasaltRock', wsX, wsY - 3.3, wsZ),
+    makeReliefBox(7.8, 9.2, 6.4, 'volcanicBasaltRock', wsX, wsY - 4.5, wsZ),
     makeReliefBox(8.2, 0.24, 6.8, 'splitBambooDeck', wsX, wsY + 0.16, wsZ),
     makeReliefBox(8.0, 0.10, 0.10, 'tayNguyenDarkHardwood', wsX, wsY + 1.15, wsZ - 3.2),
     makeReliefBox(3.6, 0.22, 3.2, 'nhaRongGrassThatch', wsX - 1.6, wsY + 3.05, wsZ + 0.8),
@@ -2546,7 +2552,7 @@ export function buildBienHoTNungComplex(ctx: VietnamBuilderContext): THREE.Group
     makeReliefBox(4.2, 0.22, 3.2, 'splitBambooDeck', lakeX - 10.0, lakeY + 0.22, lakeZ + 16.0),
     makeReliefCyl(0.26, 0.18, 4.2, 6, 'tayNguyenDarkHardwood', lakeX - 18.0, lakeY + 0.34, lakeZ + 14.0, 0, -0.32, Math.PI * 0.5),
     // 1513–1514: Đồi Chè 4-post bamboo tea-picker shade hut & harvest baskets
-    makeReliefBox(4.2, 4.4, 3.8, 'volcanicBasaltRock', thX, thY - 2.1, thZ),
+    makeReliefBox(4.2, 8.0, 3.8, 'volcanicBasaltRock', thX, thY - 3.9, thZ),
     makeReliefBox(3.6, 0.20, 3.2, 'nhaRongGrassThatch', thX, thY + 2.85, thZ),
     makeReliefCyl(0.32, 0.24, 0.55, 6, 'splitBambooDeck', thX + 2.2, thY + 0.38, thZ),
     // 1516–1517: Buôn Làng welcome archway & Bến Nước Giọt spout plinth

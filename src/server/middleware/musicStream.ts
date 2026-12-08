@@ -13,7 +13,13 @@ function resolveMusicFile(reqUrl: string, musicDir: string): string | null {
     return null;
   }
 
-  if (!decodedRel || decodedRel.includes('\0') || decodedRel.includes('..')) {
+  if (
+    !decodedRel ||
+    decodedRel.includes('\0') ||
+    decodedRel.includes('..') ||
+    decodedRel.includes('\\') ||
+    decodedRel.split('/').some((seg) => seg.startsWith('.'))
+  ) {
     return null;
   }
 
@@ -98,6 +104,8 @@ export function createMusicStreamMiddleware(
         res.setHeader('Content-Type', contentType);
         res.setHeader('Cache-Control', 'public, max-age=3600');
         res.setHeader('ETag', etag);
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+        res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
 
         if (!rangeHeader && req.headers['if-none-match'] === etag) {
           res.statusCode = 304;
@@ -121,7 +129,8 @@ export function createMusicStreamMiddleware(
         };
 
         if (rangeHeader) {
-          const match = /^bytes=(\d*)-(\d*)$/i.exec(rangeHeader.trim());
+          const trimmedRange = rangeHeader.trim();
+          const match = trimmedRange.length <= 64 ? /^bytes=(\d*)-(\d*)$/i.exec(trimmedRange) : null;
           if (!match || (match[1] === '' && match[2] === '')) {
             res.statusCode = 416;
             res.setHeader('Content-Range', `bytes */${fileSize}`);

@@ -19,6 +19,7 @@ const BUILTIN_SPACE_SLUGS = new Set([
   'lantern-night',
   'wind-chime-sanctuary',
   'infinity-castle',
+  'van-gogh-sunflower',
 ]);
 
 // Rate limiter for public client telemetry ingestion (120 batches / 15 min per IP, hard-capped map)

@@ -240,7 +240,7 @@ describe('Admin Observability, Traffic & Map/Feature Effectiveness API', () => {
       .get('/api/admin/spaces')
       .set('Authorization', `Bearer ${creatorToken}`);
     expect(listRes.status).toBe(200);
-    expect(listRes.body.spaces.length).toBe(8);
+    expect(listRes.body.spaces.length).toBe(10);
 
     const target = listRes.body.spaces.find((s: any) => s.slug === 'starry-night');
     const hideRes = await request(app)

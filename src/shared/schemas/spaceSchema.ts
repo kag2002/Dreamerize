@@ -20,6 +20,10 @@ export const skyConfigSchema = z.object({
     'paradise_sky',
     'ghibli_coastal',
     'vietnam_heritage',
+    'lantern_ink_night',
+    'wind_chime_sky',
+    'infinity_castle_abyss',
+    'van_gogh_sunflower_sky',
     'custom_asset'
   ]),
   topColor: safeColorSchema,

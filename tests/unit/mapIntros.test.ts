@@ -23,6 +23,10 @@ import {
   WindChimeSanctuaryScene,
   getWindChimeSanctuaryHeight
 } from '../../src/client/scene/environments/WindChimeSanctuaryScene';
+import {
+  VanGoghSunflowerScene,
+  getSunflowerHeight
+} from '../../src/client/scene/environments/VanGoghSunflowerScene';
 
 const BUILT_IN_SLUGS = [
   'starry-night',
@@ -33,7 +37,8 @@ const BUILT_IN_SLUGS = [
   'vietnam-heritage',
   'lantern-night',
   'wind-chime-sanctuary',
-  'infinity-castle'
+  'infinity-castle',
+  'van-gogh-sunflower'
 ] as const;
 
 function createMockRenderer() {
@@ -135,6 +140,11 @@ describe('MapIntroDirector & Curated 8-Map Specs', () => {
         slug: 'wind-chime-sanctuary',
         space: new WindChimeSanctuaryScene(),
         groundFn: getWindChimeSanctuaryHeight
+      },
+      {
+        slug: 'van-gogh-sunflower',
+        space: new VanGoghSunflowerScene(),
+        groundFn: getSunflowerHeight
       }
     ];
 

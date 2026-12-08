@@ -9,6 +9,7 @@ export type SpaceSlug =
   | 'lantern-night'
   | 'wind-chime-sanctuary'
   | 'infinity-castle'
+  | 'van-gogh-sunflower'
   | '3dgs-coastal-sanctuary'
   | string;
 export type SkyType =
@@ -23,6 +24,7 @@ export type SkyType =
   | 'lantern_ink_night'
   | 'wind_chime_sky'
   | 'infinity_castle_abyss'
+  | 'van_gogh_sunflower_sky'
   | 'custom_asset';
 export type SpaceAssetFormat = 'procedural' | 'splat' | 'ply' | 'glb';
 export type RenderStyleMode = 'default' | 'impasto' | 'ghibli' | 'natural';

@@ -191,6 +191,33 @@ const BUILT_IN_SPACE_LIST: WorldCatalogEntry[] = [
       const { InfinityCastleScene } = await import('../environments/InfinityCastleScene');
       return new InfinityCastleScene();
     }
+  },
+  {
+    id: 'space-van-gogh-sunflower',
+    slug: 'van-gogh-sunflower',
+    aliases: [
+      'van-gogh-sunflower',
+      'space-van-gogh-sunflower',
+      'sunflower-field',
+      'arles-sunflower',
+      'canh-dong-hoa-huong-duong'
+    ],
+    keywordMatches: ['sunflower', 'arles', 'huong-duong'],
+    name: 'Cánh Đồng Hoa Hướng Dương — Arles 1888',
+    viewerTitle: 'Cánh Đồng Hoa Hướng Dương — Arles 1888',
+    viewerSubtitle: 'Vincent van Gogh • Impasto Sunflowers & Spire Church Loop',
+    gallerySubtitle: 'Arles 1888 • 11.500 Hoa Hướng Dương Impasto, Nhà Thờ Tháp Nhọn & Cối Xay Gió',
+    description:
+      'Bức tranh sơn dầu impasto vùng Arles 1888 của Vincent van Gogh bước vào không gian 3D sống động: biển hoa hướng dương rực vàng đung đưa theo gió Mistral, bầu trời xoáy vàng rực và xanh ngọc, nhà thờ tháp nhọn, nông trại vàng La Maison Jaune, giá vẽ họa sĩ và cối xay gió trên đồi cây bách.',
+    accentColor: '#eab308',
+    gradient: 'linear-gradient(135deg, #1e3a2f 0%, #ca8a04 52%, #fef08a 130%)',
+    tags: ['Sơn Dầu Impasto Arles', '11.500 Hoa Hướng Dương', 'Nhà Thờ Tháp Nhọn & Cối Xay Gió'],
+    tabLabel: 'Hướng Dương',
+    tabTestId: 'switch-space-van-gogh-sunflower',
+    loadFactory: async () => {
+      const { VanGoghSunflowerScene } = await import('../environments/VanGoghSunflowerScene');
+      return new VanGoghSunflowerScene();
+    }
   }
 ];
 

@@ -387,6 +387,32 @@ const BUILT_IN_INTRO_SPECS: Record<string, MapIntroSpec> = {
         getGroundHeight
       );
     }
+  },
+  'van-gogh-sunflower': {
+    slug: 'van-gogh-sunflower',
+    durationSec: 6.2,
+    titleVi: 'Cánh Đồng Hoa Hướng Dương',
+    titleEn: "Van Gogh's Sunflower Field",
+    subtitleVi: 'Arles 1888 · Biển Hoa Sơn Dầu Impasto, Nhà Thờ Tháp Nhọn & Đồi Cây Bách',
+    subtitleEn: 'Arles 1888 · Impasto Sunflower Sea, Spire Church & Cypress Windmill Ridge',
+    epigraph: 'Arles · Provence 1888',
+    accentColor: '#eab308',
+    buildCurve: (spawn, getGroundHeight) => {
+      return buildGroundSafeIntroCurves(
+        [
+          new THREE.Vector3(-22, 22, 4),
+          new THREE.Vector3(-12, 13, 18),
+          new THREE.Vector3(-4, 7.5, 28)
+        ],
+        [
+          new THREE.Vector3(8.6, 12, 8.2),
+          new THREE.Vector3(5.0, 9.5, 8.2),
+          new THREE.Vector3(2.8, 7.5, 8.2)
+        ],
+        spawn,
+        getGroundHeight
+      );
+    }
   }
 };
 
@@ -474,7 +500,12 @@ export function getMapIntroSpec(slug: string, customTitle?: string): MapIntroSpe
     'vuon-chuong-gio',
     'infinity-castle',
     'space-infinity-castle',
-    'vo-han-thanh'
+    'vo-han-thanh',
+    'van-gogh-sunflower',
+    'space-van-gogh-sunflower',
+    'sunflower-field',
+    'arles-sunflower',
+    'canh-dong-hoa-huong-duong'
   ]);
   if (knownAliases.has(rawLower) && BUILT_IN_INTRO_SPECS[normalized]) {
     return BUILT_IN_INTRO_SPECS[normalized];

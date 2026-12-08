@@ -855,6 +855,61 @@ export function seedDatabase(dbInstance?: DatabaseSync): void {
     now
   );
 
+  spaceStmt.run(
+    'space-van-gogh-sunflower',
+    'van-gogh-sunflower',
+    'Cánh Đồng Hoa Hướng Dương — Arles 1888',
+    'Bức tranh sơn dầu impasto vùng Arles 1888 của Vincent van Gogh bước vào không gian 3D sống động: biển hoa hướng dương rực vàng đung đưa theo gió Mistral, bầu trời xoáy vàng rực và xanh ngọc, nhà thờ tháp nhọn, nông trại vàng La Maison Jaune, giá vẽ họa sĩ và cối xay gió trên đồi cây bách.',
+    '/thumbnails/ghibli-valley.jpg',
+    'user-creator-admin',
+    1,
+    JSON.stringify({
+      fog: { type: 'exp2', color: '#f0be32', density: 0.0024 },
+      sky: {
+        type: 'van_gogh_sunflower_sky',
+        topColor: '#c2d6ad',
+        bottomColor: '#f5b224',
+        horizonColor: '#f0be32',
+        swirlSpeed: 0.65,
+        starDensity: 0
+      },
+      wind: { speed: 1.0, direction: [0.85, 0.0, 0.55], gustiness: 0.45, swayIntensity: 0.8 },
+      lighting: {
+        ambient: { color: '#f9e88c', intensity: 1.15 },
+        directional: { color: '#ffe268', intensity: 2.85, position: [-29, 26, -79], castShadow: true },
+        pointLights: []
+      },
+      shaders: {},
+      audio: {
+        trackId: 'van-gogh-sunflower-ambient',
+        name: 'Cánh Đồng Hoa Hướng Dương — Arles',
+        sourceUrl: '/music/windy-hill.mp3',
+        defaultVolume: 0.65,
+        loop: true,
+        ambientType: 'audio_buffer',
+        reverb: { decay: 2.4, wet: 0.22 }
+      },
+      camera: {
+        spawnPosition: [0.0, 4.6, 32.8],
+        lookAt: [2.0, 6.2, 8.2],
+        fov: 50,
+        moveSpeed: 6.5,
+        wanderSpeed: 1.8,
+        wanderRadius: 72,
+        wanderWaypoints: [
+          [0.0, 4.6, 32.8],
+          [-4.0, 3.8, 36.0],
+          [14.0, 3.4, -1.2],
+          [-7.5, 9.2, -22.5],
+          [-13.5, 3.0, 13.5]
+        ],
+        heightOffset: 1.7
+      }
+    }),
+    now,
+    now
+  );
+
   // Remove legacy 3dgs-coastal-sanctuary & merged breezy-meadow if previously seeded
   db.prepare(
     "DELETE FROM spaces WHERE slug IN ('3dgs-coastal-sanctuary', 'breezy-meadow') OR id IN ('space-3dgs-coastal-sanctuary', 'space-breezy-meadow')"

@@ -121,7 +121,7 @@ export const cypressFragmentShader = /* glsl */ `
     float dx = abs(f.x - 0.5) * 2.0;
     float dy = abs(f.y - 0.5) * 2.0;
     float d = length(vec2(dx * 1.15, dy * 0.92));
-    float strokeMask = smoothstep(0.95, 0.42, d);
+    float strokeMask = 1.0 - smoothstep(0.42, 0.95, d);
     float bristle = 0.5 + 0.5 * sin(uv.x * cols * 9.5 + cellId * 6.2831853 + uv.y * 6.0);
     return vec3(strokeMask, bristle, cellId);
   }
@@ -146,7 +146,7 @@ export const cypressFragmentShader = /* glsl */ `
                      + sFine.x * (0.35 + 0.65 * sFine.y) * 0.20;
     float strokeRidge = smoothstep(0.24, 0.72, brushField);
     float strokeGap = 1.0 - smoothstep(0.18, 0.56, max(sMed.x * 0.75, sFine.x * 0.55));
-    float grooveOutline = max(smoothstep(0.46, 0.14, vLobeCrest), strokeGap * 0.85);
+    float grooveOutline = max(1.0 - smoothstep(0.14, 0.46, vLobeCrest), strokeGap * 0.85);
 
     // Deep velvety Van Gogh nocturnal cypress palette (linear RGB)
     vec3 inkCrevice = vec3(0.0012, 0.0028, 0.0045);

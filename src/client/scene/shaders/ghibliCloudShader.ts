@@ -170,7 +170,7 @@ export const ghibliCloudFragmentShader = /* glsl */ `
     color = mix(color, uRimColor, rimWeight);
 
     // Gentle atmospheric base softening near the lower horizon edge + feathered wisp silhouette alpha
-    float baseHaze = smoothstep(28.0, 10.0, vWorldPosition.y);
+    float baseHaze = 1.0 - smoothstep(10.0, 28.0, vWorldPosition.y);
     color = mix(color, vec3(0.84, 0.93, 0.99), baseHaze * 0.44);
 
     float wispMask = smoothstep(0.14, 0.58, puffMacro * 0.65 + puffMicro * 0.35 + rawEdge * 0.48);

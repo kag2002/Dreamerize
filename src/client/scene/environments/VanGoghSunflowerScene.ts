@@ -659,7 +659,7 @@ export class VanGoghSunflowerScene implements ISpace {
         this.fog.color.set(newConfig.fog.color);
       }
       if (typeof newConfig.fog.density === 'number' && Number.isFinite(newConfig.fog.density)) {
-        this.fog.density = newConfig.fog.density;
+        this.fog.density = Math.max(0, Math.min(0.05, newConfig.fog.density));
       }
     }
   }
@@ -708,6 +708,7 @@ export class VanGoghSunflowerScene implements ISpace {
     this.textures?.dispose();
     this.textures = null;
 
+    this.scene.environment = null;
     this.envRenderTarget?.dispose();
     this.envRenderTarget = null;
 

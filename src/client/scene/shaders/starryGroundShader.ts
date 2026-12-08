@@ -65,7 +65,7 @@ export const starryGroundFragmentShader = /* glsl */ `
   }
 
   float roadCenterAtZ(float z) {
-    return sin(z * 0.07 + 0.6) * 6.0 + smoothstep(-25.0, -55.0, z) * 5.0;
+    return sin(z * 0.07 + 0.6) * 6.0 + (1.0 - smoothstep(-55.0, -25.0, z)) * 5.0;
   }
 
   float distSeg(vec2 p, vec2 a, vec2 b) {
@@ -165,7 +165,7 @@ export const starryGroundFragmentShader = /* glsl */ `
     float slopeSteepness = clamp(1.0 - geomN.y, 0.0, 1.0);
 
     vec3 meadowColor = mix(prussianTurf, viridianMeadow, smoothstep(0.22, 0.78, macroFbm * 0.65 + midFbm * 0.35));
-    meadowColor = mix(meadowColor, deepValleySoil, smoothstep(0.60, 0.14, fineFbm) * 0.62);
+    meadowColor = mix(meadowColor, deepValleySoil, (1.0 - smoothstep(0.14, 0.60, fineFbm)) * 0.62);
     meadowColor = mix(meadowColor, sageGarrigue, smoothstep(0.45, 0.85, subtleBrush) * (0.32 + 0.24 * elevBlend));
 
     // Fine dark-loam, clover turf, dry leaf/straw litter & limestone grit under foreground & mid-vista grass
@@ -251,7 +251,7 @@ export const starryGroundFragmentShader = /* glsl */ `
     }
 
     // Wet slate canal bed & damp mossy stone border along the winding Rhone/village stream
-    float streamCenterX = 15.5 + 3.5 * sin(p.y * 0.065 + 0.5) + smoothstep(-20.0, -60.0, p.y) * 5.0;
+    float streamCenterX = 15.5 + 3.5 * sin(p.y * 0.065 + 0.5) + (1.0 - smoothstep(-60.0, -20.0, p.y)) * 5.0;
     float distToStream = abs(p.x - streamCenterX);
     float canalBedMask = 1.0 - smoothstep(2.15, 2.75, distToStream);
     float bankMask = (1.0 - smoothstep(2.65, 4.4, distToStream)) * (1.0 - canalBedMask);
@@ -467,8 +467,8 @@ export const starryGroundFragmentShader = /* glsl */ `
       exp(-dMoulin * 0.15) * 0.68
     ) * flicker;
 
-    float dBr1 = length(p - vec2(15.5 + 3.5 * sin(-31.9 * 0.065 + 0.5) + smoothstep(-20.0, -60.0, -31.9) * 5.0, -31.9));
-    float dBr2 = length(p - vec2(15.5 + 3.5 * sin(-39.1 * 0.065 + 0.5) + smoothstep(-20.0, -60.0, -39.1) * 5.0, -39.1));
+    float dBr1 = length(p - vec2(15.5 + 3.5 * sin(-31.9 * 0.065 + 0.5) + (1.0 - smoothstep(-60.0, -20.0, -31.9)) * 5.0, -31.9));
+    float dBr2 = length(p - vec2(15.5 + 3.5 * sin(-39.1 * 0.065 + 0.5) + (1.0 - smoothstep(-60.0, -20.0, -39.1)) * 5.0, -39.1));
     float dBr3 = length(p - vec2(15.5 + 3.5 * sin(4.0 * 0.065 + 0.5), 4.0));
     float dMp1 = length(p - vec2(27.8, -5.8));
     float dMp2 = length(p - vec2(23.2, -0.4));

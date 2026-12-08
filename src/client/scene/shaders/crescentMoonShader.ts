@@ -86,7 +86,7 @@ export const crescentMoonFragmentShader = /* glsl */ `
     float innerCorona = exp(-(outDist * outDist) / 0.045) * 0.72 * mix(0.75, 1.20, brushDab) * shadowCut;
     float diffuseAureole = exp(-outDist / 0.24) * 0.52 * mix(0.50, 1.22, ringWave * brushDab) * shadowCut;
 
-    float edgeFade = smoothstep(1.0, 0.44, r);
+    float edgeFade = 1.0 - smoothstep(0.44, 1.0, r);
 
     float audioBreath = 1.0 + clamp(uBassEnergy, 0.0, 1.5) * 0.16;
     float aureoleTotal = (innerCorona + diffuseAureole) * edgeFade * uGlowIntensity * audioBreath;

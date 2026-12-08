@@ -3133,7 +3133,15 @@ function buildChuaHuongAndSuoiYen(
     ctx.materialLib?.getOrCreateStandard({ color: '#d93c8f', roughness: 0.48, metalness: 0.02, side: THREE.DoubleSide }) ??
     ctx.materials.crimsonLacquer;
   const mossyKarstMat = ctx.materials.granite;
-  const apricotMat = ctx.materials.whitePlaster;
+  const apricotMat =
+    ctx.materialLib?.getOrCreateStandard({
+      color: '#ffffff',
+      map: ctx.pbr.leafAtlas,
+      alphaTest: 0.38,
+      roughness: 0.85,
+      side: THREE.DoubleSide,
+      vertexColors: true
+    }) ?? ctx.materials.whitePlaster;
 
   // 1. Winding emerald Suối Yến boat dock at (184, -152)
   const pierX = 184.0;
@@ -4040,13 +4048,26 @@ function buildChuaHuongAndSuoiYen(
       limb.rotateY(ba);
       limb.translate(ax + Math.cos(ba) * 0.65, ay + trunkH - 0.15, az + Math.sin(ba) * 0.65);
       barkParts.push(limb);
-      const puff = createSculptedRockGeometry(920 + i * 11 + b, 1.15, 0.78, 1.15, 1);
-      puff.translate(bx, by, bz);
-      apricotBlossomParts.push(puff);
+      // Round 64: Delicate crossed botanical leafAtlas apricot-blossom sprays (replaces solid white plaster blobs!)
+      for (let c = 0; c < 4; c++) {
+        const ca = (c / 4) * Math.PI * 2 + b * 0.7 + i * 0.5;
+        const card = new THREE.PlaneGeometry(1.55 + (c % 2) * 0.35, 1.35 + (c % 2) * 0.28);
+        card.rotateX((c % 2 === 0 ? 1 : -1) * 0.32);
+        card.rotateZ(((c % 3) - 1) * 0.18);
+        card.rotateY(ca);
+        card.translate(bx + Math.cos(ca) * 0.28, by + ((c % 3) - 1) * 0.22, bz + Math.sin(ca) * 0.28);
+        apricotBlossomParts.push(paintPart(card, '#f8ece6'));
+      }
     }
-    const crown = createSculptedRockGeometry(990 + i, 1.45, 0.92, 1.45, 1);
-    crown.translate(ax, ay + trunkH + 1.2, az);
-    apricotBlossomParts.push(crown);
+    for (let c = 0; c < 6; c++) {
+      const ca = (c / 6) * Math.PI * 2 + i * 0.8;
+      const card = new THREE.PlaneGeometry(1.95 + (c % 3) * 0.28, 1.65 + (c % 2) * 0.25);
+      card.rotateX((c % 2 === 0 ? 1 : -1) * 0.28);
+      card.rotateZ(((c % 3) - 1) * 0.16);
+      card.rotateY(ca);
+      card.translate(ax + Math.cos(ca) * 0.36, ay + trunkH + 1.15 + ((c % 3) - 1) * 0.25, az + Math.sin(ca) * 0.36);
+      apricotBlossomParts.push(paintPart(card, '#f8ece6'));
+    }
   }
 
   // 6. FIX Bug B5: 48 Green Notched Water Lily Pads + Multi-Petal Magenta/Pink Water Lilies along Suối Yến
@@ -4121,20 +4142,6 @@ function buildChuaHuongAndSuoiYen(
       buttress.translate(kx + Math.cos(sa) * kr * 0.55, ky - 0.8, kz + Math.sin(sa) * kr * 0.55);
       mossyRockParts.push(buttress);
     }
-    // Natural irregular mossy scrub clinging to karst ledges (varied multi-tuft clusters, no smooth green domes)
-    for (let f = 0; f < 5; f++) {
-      const fa = (f / 5) * Math.PI * 2 + k * 1.1;
-      const fracH = 0.62 + (f % 3) * 0.12;
-      const rOff = kr * (0.28 + (f % 2) * 0.18);
-      const bushR = kr * (0.18 + (f % 3) * 0.05);
-      const bush = createSculptedRockGeometry(780 + k * 11 + f * 3, bushR, bushR * 0.62, bushR * 0.9, 1);
-      bush.translate(
-        kx + Math.cos(fa) * rOff + lean * fracH,
-        ky + rockH * fracH,
-        kz + Math.sin(fa) * rOff
-      );
-      scenicColoredParts.push(paintPart(bush, f % 2 === 0 ? '#2b4d24' : '#1f3b1b'));
-    }
   }
 
   // Iconic Crimson-Blossoming *Hoa Gạo* (Kapok) Trees flanking Suối Yến & Cầu Hội Bridge (moved clear of POI 09 lens!)
@@ -4184,7 +4191,7 @@ function buildChuaHuongAndSuoiYen(
             rCluster,
             rCluster * 0.58,
             rCluster * 0.85,
-            2
+            0
           );
           bloom.translate(
             anchor.x + Math.cos(ca) * cr,
@@ -4224,7 +4231,7 @@ function buildChuaHuongAndSuoiYen(
         fy + ((c % 3) - 1) * rad * 0.24,
         fz + Math.sin(ca) * rad * 0.30
       );
-      hsFoliageParts.push(card);
+      hsFoliageParts.push(paintPart(card, c % 2 === 0 ? '#3f7c2c' : '#326824'));
     }
   };
   const hsForestTrees: Array<[number, number, number]> = [
@@ -4263,33 +4270,30 @@ function buildChuaHuongAndSuoiYen(
       appendHsCanopyCluster(tx + (idx % 2 === 0 ? 1.1 : -1.1), ty + h * 0.62, tz + 0.6, 2.2 * ts, 5, 970 + idx * 13);
     }
   });
-  // Clinging alpine karst greenery across the 5 Hương Sơn karst peaks (replacing sparse matte blobs!)
+  // Round 64 1:1 Real-Photo Upgrade (ref 09_chua_huong_suoi_yen.jpg): Dense emerald mountain jungle
+  // carpeting the 5 Hương Sơn limestone karst peaks from lower slopes to summit crowns (replaces sparse grey cones!)
   for (let k = 0; k < karstAmphitheater.length; k++) {
     const [kx, kz, kr, kh, lean] = karstAmphitheater[k];
     const ky = ctx.getHeight(kx, kz) - 3.2;
     const rockH = kh * 1.18;
-    for (let f = 0; f < 6; f++) {
-      const fa = (f / 6) * Math.PI * 2 + k * 0.9;
-      const fracH = 0.28 + (f % 4) * 0.18;
-      const rOff = kr * (0.42 + (f % 2) * 0.16);
+    for (let f = 0; f < 14; f++) {
+      const fa = (f / 14) * Math.PI * 2 + k * 0.9;
+      const fracH = 0.22 + (f / 13) * 0.72;
+      const taper = Math.max(0.24, 1.0 - fracH * 0.72);
+      const rOff = kr * taper * (0.58 + (f % 2) * 0.16);
       appendHsCanopyCluster(
         kx + Math.cos(fa) * rOff + lean * fracH,
         ky + rockH * fracH,
         kz + Math.sin(fa) * rOff,
-        3.4 + (f % 3) * 0.85,
+        4.6 + (f % 3) * 1.15,
         5,
         1100 + k * 23 + f * 7
       );
     }
+    // Summit emerald jungle crest
+    appendHsCanopyCluster(kx + lean * 0.92, ky + rockH * 0.96, kz, kr * 0.42, 6, 1300 + k * 19);
   }
-  const hsFoliageMat = new THREE.MeshStandardMaterial({
-    color: '#3f7c2c',
-    map: ctx.pbr.leafAtlas,
-    alphaTest: 0.40,
-    roughness: 0.84,
-    side: THREE.DoubleSide
-  });
-  ctx.extraMaterials.push(hsFoliageMat);
+  const hsFoliageMat = apricotMat;
   addMergedMesh(group, hsFoliageParts, hsFoliageMat, 'ChuaHuongBotanicalForestCanopy', false, true);
 
   // Riverbank Emerald Reeds & Grass Tufts lining Suối Yến edges (slender fanned blades, no blocky icosahedron blobs)

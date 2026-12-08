@@ -2842,20 +2842,21 @@ function buildTraSuMelaleucaForest(ctx: VietnamBuilderContext): JunkBoatMotion[]
       const n2 = noise2D(mx * 0.58, mz * 0.58, 11.2) * 0.5 + 0.5;
       const poolN = noise2D(mx * 0.13, mz * 0.13, 77.3) * 0.5 + 0.5;
 
-      // Natural organic meandering boat channel + open dark-water wetland puddles peeking between trees!
+      // Natural organic meandering boat channel + open dark-water wetland puddles peeking between trees (1:1 ref 34 & 100!)
       const distChan = Math.abs(mz - channelZ(mx));
-      const chanMargin = 2.6 + 1.35 * n2;
+      const chanMargin = 1.95 + 0.95 * n2;
       if (distChan < chanMargin) continue;
-      if (distChan < chanMargin + 1.6 && n < 0.52) continue;
+      if (distChan < chanMargin + 1.15 && n < 0.44) continue;
       // Carve realistic open reflective wetland water pools inside the flooded forest
-      if (poolN < 0.27 && n2 < 0.56) continue;
-      if (ellipseR > 0.84 && n < 0.42) continue;
+      if (poolN < 0.24 && n2 < 0.52) continue;
+      if (ellipseR > 0.86 && n < 0.38) continue;
 
-      tmpCol.copy(c1).lerp(c2, clampVal(n * 0.68 + n2 * 0.34));
-      if (distChan < chanMargin + 2.4) tmpCol.lerp(c3, 0.42);
-      if (poolN > 0.72 && n2 > 0.55) tmpCol.lerp(cSedge, 0.34);
+      tmpCol.copy(c1).lerp(c2, clampVal(n * 0.72 + n2 * 0.36));
+      if (distChan < chanMargin + 2.2) tmpCol.lerp(c3, 0.32);
+      if (poolN > 0.74 && n2 > 0.58) tmpCol.lerp(cSedge, 0.28);
 
-      const yMat = 0.036;
+      // Round 59 Fix: Raise above global ocean wave crest (~0.25m) so ocean ripples never swallow the Trà Sư duckweed mat!
+      const yMat = 0.315;
       const verts: Array<[number, number, number, number, number]> = [
         [x0, yMat, z0, u0 * 32.0, v0 * 26.0],
         [x0, yMat, z1, u0 * 32.0, v1 * 26.0],
@@ -2882,20 +2883,18 @@ function buildTraSuMelaleucaForest(ctx: VietnamBuilderContext): JunkBoatMotion[]
   const duckweedTex = createDuckweedTexture(ctx.renderer);
   ctx.extraTextures.push(duckweedTex);
 
-  // Dark mirror-like tannin-emerald Trà Sư flooded wetland water sheet under the duckweed & canal
+  // Round 59 Fix: Glass-still dark tannin-emerald Trà Sư wetland mirror water (removed stretched 115m granite normalMap seam!)
   const wetlandWaterMat = new THREE.MeshStandardMaterial({
-    color: '#0e281b',
-    normalMap: ctx.pbr.granite.normalMap,
-    normalScale: new THREE.Vector2(0.32, 0.32),
-    roughness: 0.22,
-    metalness: 0.14,
-    envMapIntensity: 0.65
+    color: '#0b2917',
+    roughness: 0.14,
+    metalness: 0.08,
+    envMapIntensity: 0.80
   });
   ctx.extraMaterials.push(wetlandWaterMat);
   const wetlandWaterGeo = new THREE.CircleGeometry(57.5, 40);
   wetlandWaterGeo.rotateX(-Math.PI * 0.5);
   wetlandWaterGeo.scale(1.02, 1.0, 0.82);
-  wetlandWaterGeo.translate(cx, 0.018, cz);
+  wetlandWaterGeo.translate(cx, 0.285, cz);
   const wetlandWaterMesh = new THREE.Mesh(wetlandWaterGeo, wetlandWaterMat);
   wetlandWaterMesh.name = 'TraSuWetlandWater';
   wetlandWaterMesh.receiveShadow = true;
@@ -2944,12 +2943,12 @@ function buildTraSuMelaleucaForest(ctx: VietnamBuilderContext): JunkBoatMotion[]
          float g3 = tsNoise(vDuckWPos.xz * 14.5 + vec2(3.1, 11.4));
          float dapple = smoothstep(0.28, 0.76, tsNoise(vDuckWPos.xz * 0.28));
          float grain = g1 * 0.35 + g2 * 0.38 + g3 * 0.27;
-         vec3 deepWet = vec3(0.032, 0.088, 0.014);
-         vec3 lushBeo = vec3(0.115, 0.245, 0.028);
-         vec3 dryLeaf = vec3(0.18, 0.14, 0.035);
-         vec3 beoCol = mix(deepWet, lushBeo, smoothstep(0.22, 0.78, grain));
-         beoCol = mix(beoCol, dryLeaf, smoothstep(0.74, 0.92, g2 * 0.6 + g3 * 0.4) * 0.45);
-         diffuseColor.rgb = mix(diffuseColor.rgb * 0.42, beoCol, 0.72) * (0.62 + 0.48 * dapple);`
+         vec3 deepWet = vec3(0.048, 0.145, 0.022);
+         vec3 lushBeo = vec3(0.185, 0.445, 0.062);
+         vec3 dryLeaf = vec3(0.22, 0.19, 0.045);
+         vec3 beoCol = mix(deepWet, lushBeo, smoothstep(0.20, 0.78, grain));
+         beoCol = mix(beoCol, dryLeaf, smoothstep(0.76, 0.94, g2 * 0.6 + g3 * 0.4) * 0.38);
+         diffuseColor.rgb = mix(diffuseColor.rgb * 0.48, beoCol, 0.76) * (0.58 + 0.56 * dapple);`
       );
   };
   ctx.extraMaterials.push(duckweedMat);
@@ -2982,7 +2981,7 @@ function buildTraSuMelaleucaForest(ctx: VietnamBuilderContext): JunkBoatMotion[]
     const bz = channelZ(sp.x) + sp.zOff;
     const boatGroup = new THREE.Group();
     boatGroup.name = `TraSuSampan_${i + 1}`;
-    boatGroup.position.set(sp.x, 0.02, bz);
+    boatGroup.position.set(sp.x, 0.295, bz);
     boatGroup.rotation.y = sp.yaw;
 
     const sampanMesh = new THREE.Mesh(createXuongBaLaSampanGeometry(sp.seed), sampanMat);

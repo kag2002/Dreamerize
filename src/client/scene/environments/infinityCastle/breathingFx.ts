@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-const FLAME_BREATHING_VERTEX = /* glsl */ `
+const BREATHING_RIBBON_VERTEX = /* glsl */ `
   varying vec2 vUv;
   void main() {
     vUv = uv;
@@ -9,14 +9,27 @@ const FLAME_BREATHING_VERTEX = /* glsl */ `
 `;
 
 /**
- * Hinokami Kagura / Sun & Flame Breathing sinuous glowing ribbon slash shader.
- * Produces an animated blazing stroke racing gracefully along a 3D curved arc
- * with white-gold core, rolling flame tongues, and burning crimson edges.
+ * Generalized Hashira Breathing Style glowing calligraphic slash ribbon shader.
+ * Strict edge0 < edge1 smoothstep ordering for Apple Silicon Metal / GLSL ES compliance.
+ * Supports:
+ *   - Flame / Sun Breathing (Hỏa / Nhật Trụ)
+ *   - Water Breathing (Thủy Trụ — Ukiyo-e foam crests)
+ *   - Wind Breathing (Phong Trụ — emerald razor gales)
+ *   - Mist Breathing (Hà Trụ — ethereal silver-mint fog ribbon)
+ *   - Love Breathing (Luyến Trụ — agile rose-pink sakura whip)
+ *   - Serpent Breathing (Xà Trụ — coiling violet-indigo fang trail)
  */
-const FLAME_BREATHING_FRAGMENT = /* glsl */ `
+const BREATHING_RIBBON_FRAGMENT = /* glsl */ `
   uniform float uTime;
   uniform float uSpeed;
   uniform float uOffset;
+  uniform float uTrailLen;
+  uniform float uTurbulence;
+  uniform float uFreq;
+  uniform float uIntensity;
+  uniform vec3 uColorOuter;
+  uniform vec3 uColorMid;
+  uniform vec3 uColorCore;
   varying vec2 vUv;
 
   float hash(vec2 p) {
@@ -35,35 +48,175 @@ const FLAME_BREATHING_FRAGMENT = /* glsl */ `
   }
 
   void main() {
-    // Traveling slash head along the closed curve (0..1)
     float head = fract(uTime * uSpeed + uOffset);
     float distBehind = fract(head - vUv.x);
 
-    // Tapered arc length (active slash occupies ~36% of the closed loop)
-    float trailMask = smoothstep(0.38, 0.02, distBehind) * smoothstep(0.0, 0.035, distBehind);
+    // Active slash head -> tapered tail (strictly monotonic smoothstep edge0 < edge1)
+    float tailFade = 1.0 - smoothstep(0.02, uTrailLen, distBehind);
+    float headFade = smoothstep(0.0, 0.035, distBehind);
+    float trailMask = tailFade * headFade;
     if (trailMask < 0.005) discard;
 
-    // Cross-section across ribbon width with flame licking turbulence
-    float n1 = noise(vec2(vUv.x * 26.0 - uTime * 3.8, vUv.y * 5.0));
-    float n2 = noise(vec2(vUv.x * 52.0 - uTime * 6.5, vUv.y * 10.0));
-    float flameEdge = abs(vUv.y - 0.5) * 2.0;
-    float displaced = flameEdge + (n1 - 0.5) * 0.42 + (n2 - 0.5) * 0.2;
+    float n1 = noise(vec2(vUv.x * uFreq - uTime * 3.8, vUv.y * 5.0));
+    float n2 = noise(vec2(vUv.x * uFreq * 2.0 - uTime * 6.5, vUv.y * 10.0));
+    float edgeDist = abs(vUv.y - 0.5) * 2.0;
+    float displaced = edgeDist + (n1 - 0.5) * uTurbulence + (n2 - 0.5) * (uTurbulence * 0.48);
 
-    float core = smoothstep(0.45, 0.0, displaced);
-    float body = smoothstep(0.95, 0.12, displaced);
+    float core = 1.0 - smoothstep(0.0, 0.45, displaced);
+    float body = 1.0 - smoothstep(0.12, 0.96, displaced);
 
-    // Hinokami Kagura solar palette: blazing white-gold -> fiery amber -> deep vermilion crimson
-    vec3 colOuter = vec3(0.95, 0.16, 0.04);
-    vec3 colMid = vec3(1.0, 0.55, 0.12);
-    vec3 colCore = vec3(1.0, 0.96, 0.78);
-
-    vec3 color = mix(colOuter, colMid, smoothstep(0.1, 0.75, body));
-    color = mix(color, colCore, core * (0.7 + 0.3 * n2));
+    vec3 color = mix(uColorOuter, uColorMid, smoothstep(0.1, 0.75, body));
+    color = mix(color, uColorCore, core * (0.7 + 0.3 * n2));
 
     float alpha = body * trailMask * (0.75 + 0.25 * n1);
     if (alpha < 0.01) discard;
 
-    gl_FragColor = vec4(color * 1.45, alpha);
+    gl_FragColor = vec4(color * uIntensity, alpha);
+  }
+`;
+
+const SOUND_BURST_VERTEX = /* glsl */ `
+  attribute vec3 aColor;
+  attribute float aSize;
+  varying vec3 vColor;
+  uniform float uPixelRatio;
+  uniform float uScale;
+
+  void main() {
+    vColor = aColor;
+    vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+    gl_Position = projectionMatrix * mvPos;
+    gl_PointSize = clamp((aSize * uScale * uPixelRatio * 240.0) / max(-mvPos.z, 1.0), 1.5, 42.0);
+  }
+`;
+
+const SOUND_BURST_FRAGMENT = /* glsl */ `
+  varying vec3 vColor;
+  uniform float uOpacity;
+
+  void main() {
+    vec2 p = gl_PointCoord - 0.5;
+    float r = length(p);
+    if (r > 0.5) discard;
+    // Four-point diamond starburst flare for Sound Breathing (Âm Trụ)
+    float core = 1.0 - smoothstep(0.0, 0.32, r);
+    float crossFlare = (1.0 - smoothstep(0.0, 0.09, abs(p.x))) * (1.0 - smoothstep(0.0, 0.48, abs(p.y)))
+                     + (1.0 - smoothstep(0.0, 0.09, abs(p.y))) * (1.0 - smoothstep(0.0, 0.48, abs(p.x)));
+    float glow = clamp(core + crossFlare * 0.65, 0.0, 1.0);
+    float alpha = glow * uOpacity;
+    if (alpha < 0.01) discard;
+    gl_FragColor = vec4(vColor * (1.35 + core * 0.9), alpha);
+  }
+`;
+
+/**
+ * Akaza's Blood Demon Art — Destructive Death: Compass Needle (Huyết Quỷ Thuật: La Bàn Phá Hoại).
+ * Canon-accurate 12-point crystalline snowflake compass with 60-degree dendritic ice barbs,
+ * hexagonal star core, 12 cardinal diamond nodes, and intermittent reveal/dissolve envelope.
+ */
+const COMPASS_NEEDLE_FRAGMENT = /* glsl */ `
+  uniform float uTime;
+  uniform float uAlpha;
+  varying vec2 vUv;
+
+  float sdSegment(vec2 p, vec2 a, vec2 b) {
+    vec2 pa = p - a, ba = b - a;
+    float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
+    return length(pa - ba * h);
+  }
+
+  void main() {
+    if (uAlpha < 0.005) discard;
+    vec2 p = (vUv - 0.5) * 2.0;
+    float r = length(p);
+    if (r > 1.0) discard;
+
+    // 12-fold rotational symmetry (sector half-angle = PI / 12 = 15 deg)
+    float sector = 3.14159265 / 6.0; // 30 deg per arm (12 arms total)
+    float ang = atan(p.y, p.x);
+    float armIdx = floor((ang + 3.14159265) / sector);
+    float isPrimary = step(0.5, mod(armIdx, 2.0)); // Alternating 6 long + 6 medium snowflake arms
+    float aLocal = mod(ang + sector * 0.5, sector) - sector * 0.5;
+    vec2 q = vec2(cos(aLocal), abs(sin(aLocal))) * r;
+
+    float armLen = mix(0.76, 0.94, isPrimary);
+
+    // Main crystalline spine along each of the 12 snowflake arms
+    float dSpine = sdSegment(q, vec2(0.08, 0.0), vec2(armLen, 0.0));
+    float spine = 1.0 - smoothstep(0.006, 0.022, dSpine);
+
+    // Canon dendritic 60-degree snowflake barbs along each arm (3 pairs on primary, 2 on secondary)
+    float dBarb1 = sdSegment(q, vec2(0.32, 0.0), vec2(0.42, 0.085));
+    float dBarb2 = sdSegment(q, vec2(0.54, 0.0), vec2(0.66, 0.115));
+    float dBarb3 = isPrimary > 0.5
+      ? sdSegment(q, vec2(0.74, 0.0), vec2(0.84, 0.08))
+      : 1.0;
+    float barbs = max(
+      1.0 - smoothstep(0.005, 0.019, dBarb1),
+      max(1.0 - smoothstep(0.005, 0.019, dBarb2), 1.0 - smoothstep(0.005, 0.018, dBarb3))
+    );
+
+    // Sharp diamond crystal tip & cardinal node at each arm tip
+    vec2 tipP = q - vec2(armLen, 0.0);
+    float dDiamond = abs(tipP.x) * 0.9 + abs(tipP.y) * 1.45;
+    float tipGem = 1.0 - smoothstep(0.018, 0.048, dDiamond);
+
+    // Hexagonal/12-gon inner crystal star & delicate inner/outer filigree rings
+    float dHex = abs(q.x * 0.965 + q.y * 0.258 - 0.23);
+    float innerStar = (1.0 - smoothstep(0.006, 0.020, dHex)) * (1.0 - smoothstep(0.24, 0.30, r));
+    float midRing = (1.0 - smoothstep(0.005, 0.018, abs(r - 0.44))) * 0.72;
+    float outerRing = (1.0 - smoothstep(0.006, 0.020, abs(r - 0.88))) * 0.45;
+
+    // Traveling shock-pulse wave radiating outward
+    float pulseR = fract(uTime * 0.55);
+    float pulseRing = (1.0 - smoothstep(0.0, 0.065, abs(r - pulseR))) * (1.0 - pulseR) * 0.85;
+
+    float pattern = clamp(spine + barbs * 0.92 + tipGem * 0.95 + innerStar + midRing + outerRing + pulseRing, 0.0, 1.0);
+    float centerCore = (1.0 - smoothstep(0.0, 0.16, r)) * 0.85;
+    float alpha = clamp(pattern * 0.94 + centerCore * 0.55, 0.0, 1.0) * (1.0 - smoothstep(0.94, 1.0, r)) * uAlpha;
+    if (alpha < 0.008) discard;
+
+    vec3 colOuter = vec3(0.04, 0.46, 0.96);
+    vec3 colMid = vec3(0.24, 0.85, 1.0);
+    vec3 colCore = vec3(0.92, 0.99, 1.0);
+    vec3 col = mix(colOuter, colMid, smoothstep(0.12, 0.65, pattern));
+    col = mix(col, colCore, smoothstep(0.62, 1.0, pattern + centerCore * 0.6));
+
+    gl_FragColor = vec4(col * 1.55, alpha);
+  }
+`;
+
+/**
+ * Supersonic Duel Clash Ripple & Spatial Expansion Wave Shader.
+ * Renders crisp double-ring air distortion ripples + brief impact flash indicating
+ * two combatants clashing at untrackable speed in mid-air (zero character models).
+ */
+const CLASH_RIPPLE_FRAGMENT = /* glsl */ `
+  uniform float uProgress;
+  uniform vec3 uColor;
+  varying vec2 vUv;
+
+  void main() {
+    if (uProgress <= 0.001 || uProgress >= 1.0) discard;
+    vec2 p = (vUv - 0.5) * 2.0;
+    float r = length(p);
+    if (r > 1.0) discard;
+
+    // Primary expanding sonic wave front + trailing air-distortion echo ring
+    float ring1 = 1.0 - smoothstep(0.0, 0.075, abs(r - uProgress));
+    float ring2 = (1.0 - smoothstep(0.0, 0.11, abs(r - max(0.0, uProgress - 0.16)))) * 0.55;
+    // Brief blinding central clash star-cross flash on first 28% of impact
+    float flashLife = 1.0 - smoothstep(0.0, 0.30, uProgress);
+    float crossSpark = (1.0 - smoothstep(0.0, 0.06, abs(p.x))) * (1.0 - smoothstep(0.0, 0.45, abs(p.y)))
+                     + (1.0 - smoothstep(0.0, 0.06, abs(p.y))) * (1.0 - smoothstep(0.0, 0.45, abs(p.x)));
+    float impactCore = (1.0 - smoothstep(0.0, 0.28, r)) * flashLife;
+
+    float fade = pow(1.0 - uProgress, 1.35);
+    float alpha = clamp((ring1 + ring2) * fade + (impactCore + crossSpark * 0.7 * flashLife), 0.0, 1.0);
+    if (alpha < 0.008) discard;
+
+    vec3 col = mix(uColor, vec3(1.0, 0.98, 0.92), clamp(ring1 * 0.6 + impactCore, 0.0, 1.0));
+    gl_FragColor = vec4(col * 1.65, alpha * 0.92);
   }
 `;
 
@@ -76,10 +229,86 @@ interface PetalState {
   scale: number;
 }
 
+interface ButterflyState {
+  orbitRadius: number;
+  orbitSpeed: number;
+  angle: number;
+  baseY: number;
+  yAmp: number;
+  flapSpeed: number;
+  phase: number;
+  scale: number;
+}
+
+interface StoneShardState {
+  angle: number;
+  radius: number;
+  speed: number;
+  baseY: number;
+  rot: THREE.Euler;
+  rotSpeed: THREE.Vector3;
+  scale: THREE.Vector3;
+}
+
+interface CrescentBladeState {
+  angle: number;
+  radius: number;
+  speed: number;
+  baseY: number;
+  yAmp: number;
+  spinSpeed: number;
+  phase: number;
+  scale: number;
+}
+
+interface IceLotusState {
+  basePos: THREE.Vector3;
+  rotSpeed: number;
+  phase: number;
+  scale: number;
+}
+
+interface AkazaBlastProjectile {
+  origin: THREE.Vector3;
+  dir: THREE.Vector3;
+  speed: number;
+  age: number;
+  maxAge: number;
+  scale: number;
+  active: boolean;
+}
+
+interface ClashRippleInstance {
+  mesh: THREE.Mesh;
+  mat: THREE.ShaderMaterial;
+  age: number;
+  duration: number;
+  maxScale: number;
+  active: boolean;
+}
+
+interface ThunderRicochetSegment {
+  coreRibbon: THREE.Mesh;
+  coreMat: THREE.MeshBasicMaterial;
+  auraRibbon: THREE.Mesh;
+  auraMat: THREE.MeshBasicMaterial;
+  sparkLine: THREE.LineSegments;
+  sparkMat: THREE.LineBasicMaterial;
+  impactRing: THREE.Mesh;
+  impactMat: THREE.ShaderMaterial;
+  age: number;
+  duration: number;
+  active: boolean;
+}
+
 const _matP = new THREE.Matrix4();
 const _posP = new THREE.Vector3();
 const _quatP = new THREE.Quaternion();
 const _scaleP = new THREE.Vector3();
+const _eulerP = new THREE.Euler();
+const _vecTmpA = new THREE.Vector3();
+const _vecTmpB = new THREE.Vector3();
+const _vecZAxis = new THREE.Vector3(0, 0, 1);
 
 /**
  * Builds a flat twisted ribbon BufferGeometry along a 3D CatmullRomCurve3
@@ -88,6 +317,7 @@ function buildRibbonGeometry(
   curve: THREE.CatmullRomCurve3,
   segments: number,
   width: number,
+  twistTurns = 2.0,
 ): THREE.BufferGeometry {
   const frames = curve.computeFrenetFrames(segments, true);
   const positions = new Float32Array((segments + 1) * 2 * 3);
@@ -100,8 +330,7 @@ function buildRibbonGeometry(
   for (let i = 0; i <= segments; i++) {
     const u = i / segments;
     curve.getPointAt(u, pt);
-    // Gentle calligraphic ribbon twist along the sweep
-    const twist = u * Math.PI * 4;
+    const twist = u * Math.PI * 2 * twistTurns;
     side
       .copy(frames.normals[i])
       .multiplyScalar(Math.cos(twist))
@@ -149,7 +378,6 @@ function buildWisteriaPetalGeometry(): THREE.BufferGeometry {
   shape.bezierCurveTo(0.22, -0.14, 0.24, 0.14, 0, 0.3);
   shape.bezierCurveTo(-0.24, 0.14, -0.22, -0.14, 0, -0.26);
   const geo = new THREE.ShapeGeometry(shape, 5);
-  // Subtle organic cup bend
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i);
@@ -160,76 +388,435 @@ function buildWisteriaPetalGeometry(): THREE.BufferGeometry {
   return geo;
 }
 
+/**
+ * Builds a lightweight V-folded twin-wing Butterfly geometry for Insect Breathing (Trùng Trụ)
+ */
+function buildButterflyGeometry(): THREE.BufferGeometry {
+  const positions = new Float32Array([
+    // Left upper & lower wing
+    0.0, 0.0, 0.14,
+    -0.46, 0.18, 0.28,
+    -0.36, 0.10, -0.26,
+    0.0, 0.0, -0.18,
+    // Right upper & lower wing
+    0.0, 0.0, 0.14,
+    0.36, 0.10, -0.26,
+    0.46, 0.18, 0.28,
+    0.0, 0.0, -0.18,
+  ]);
+  const indices = [0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 7, 5];
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/**
+ * Builds a sharp crescent moon blade (Nguyệt Nha) geometry for Moon Breathing (Kokushibo)
+ */
+function buildCrescentMoonGeometry(): THREE.BufferGeometry {
+  const shape = new THREE.Shape();
+  shape.moveTo(0, 0.72);
+  shape.bezierCurveTo(0.48, 0.45, 0.48, -0.45, 0, -0.72);
+  shape.bezierCurveTo(0.22, -0.35, 0.22, 0.35, 0, 0.72);
+  const geo = new THREE.ShapeGeometry(shape, 7);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+interface HashiraRibbonConfig {
+  curve: THREE.CatmullRomCurve3;
+  segments: number;
+  width: number;
+  twistTurns: number;
+  speed: number;
+  offset: number;
+  trailLen: number;
+  turbulence: number;
+  freq: number;
+  intensity: number;
+  colorOuter: number;
+  colorMid: number;
+  colorCore: number;
+}
+
 export class BreathingFxSystem {
   public readonly group = new THREE.Group();
 
-  private flameMats: THREE.ShaderMaterial[] = [];
+  // Unified shader materials for all Hashira calligraphic Breathing ribbons
+  private ribbonMats: THREE.ShaderMaterial[] = [];
 
-  // Thunder Breathing lightning arc pool
-  private thunderLine!: THREE.LineSegments;
-  private thunderGlowLine!: THREE.LineSegments;
-  private thunderMat!: THREE.LineBasicMaterial;
-  private thunderGlowMat!: THREE.LineBasicMaterial;
+  // Thunder Breathing (Lôi Trụ — Phích Lịch Nhất Thiểm: Lục Liên / Bát Liên building-to-building ricochet)
+  private thunderSegments: ThunderRicochetSegment[] = [];
+  private nextThunderSegIdx = 0;
   private thunderLight!: THREE.PointLight;
-  private thunderTimer = 2.4;
-  private thunderFlash = 0;
+  private thunderLightFlash = 0;
+  private thunderSequenceTimer = 1.6;
+  private thunderBouncesRemaining = 0;
+  private thunderBounceCooldown = 0;
+  private thunderLastAnchor = new THREE.Vector3();
+  private thunderLastTheta = 0;
+  private readonly thunderTmpNext = new THREE.Vector3();
+  private readonly thunderTmpPrev = new THREE.Vector3();
+  private readonly thunderTmpCur = new THREE.Vector3();
+  private readonly thunderTmpPerp2 = new THREE.Vector3();
 
   // Wisteria Petals (Hoa Tử Đằng)
   private petalMesh!: THREE.InstancedMesh;
   private petals: PetalState[] = [];
 
+  // Insect Breathing (Trùng Trụ — Shinobu): glowing morpho butterflies
+  private butterflyMesh!: THREE.InstancedMesh;
+  private butterflies: ButterflyState[] = [];
+
+  // Stone Breathing (Nham Trụ — Gyomei): orbiting tectonic basalt shards + golden shockwave ring
+  private stoneShardMesh!: THREE.InstancedMesh;
+  private stoneShards: StoneShardState[] = [];
+  private stoneRingMesh!: THREE.Mesh;
+  private stoneRingMat!: THREE.MeshBasicMaterial;
+  private stonePulseTimer = 1.6;
+  private stonePulse = 0;
+
+  // Sound Breathing (Âm Trụ — Tengen): dazzling multi-color starburst fireworks
+  private soundBurstPoints!: THREE.Points;
+  private soundBurstMat!: THREE.ShaderMaterial;
+  private soundBurstDirs: Float32Array = new Float32Array(0);
+  private soundBurstOrigin = new THREE.Vector3();
+  private soundBurstTimer = 1.9;
+  private soundBurstAge = 99;
+
+  // Moon Breathing (Nguyệt Chi Hô Hấp — Kokushibo): spinning crescent moon blades
+  private crescentMesh!: THREE.InstancedMesh;
+  private crescents: CrescentBladeState[] = [];
+
+  // Destructive Death: Compass Needle (La Bàn Phá Hoại — Akaza): intermittent canon snowflake + radial Air Type blasts
+  private compassMesh!: THREE.Mesh;
+  private compassMat!: THREE.ShaderMaterial;
+  private compassTimer = 3.2;
+  private compassActiveAge = 99;
+  private compassDuration = 5.4;
+  private compassBlastCooldown = 0;
+  private akazaBlastMesh!: THREE.InstancedMesh;
+  private akazaBlasts: AkazaBlastProjectile[] = [];
+
+  // Supersonic Invisible Duel Clash Ripples (gợn sóng tròn giao chiến tốc độ không thể theo dõi)
+  private clashRipples: ClashRippleInstance[] = [];
+  private clashNextIdx = 0;
+  private clashBurstTimer = 1.8;
+  private clashChainRemaining = 0;
+  private clashStepTimer = 0;
+  private clashCursor = new THREE.Vector3();
+
+  // Cryokinesis Ice Lotuses (Băng Tinh Liên Hoa — Douma): frosted crystalline lotus shards
+  private iceLotusMesh!: THREE.InstancedMesh;
+  private iceLotuses: IceLotusState[] = [];
+
   private disposableGeos: THREE.BufferGeometry[] = [];
   private disposableMats: THREE.Material[] = [];
 
   constructor() {
-    this.buildFlameRibbons();
+    this.buildHashiraRibbons();
     this.buildThunderBreathing();
     this.buildWisteriaPetals();
+    this.buildInsectButterflies();
+    this.buildStoneBreathing();
+    this.buildSoundBreathing();
+    this.buildMoonCrescents();
+    this.buildCompassNeedle();
+    this.buildClashRipples();
+    this.buildIceLotuses();
   }
 
-  private buildFlameRibbons(): void {
-    // Ribbon 1: Sweeping gracefully around the central chasm mid-depth
-    const curve1 = new THREE.CatmullRomCurve3(
-      [
-        new THREE.Vector3(-26, 26, -16),
-        new THREE.Vector3(22, 16, -24),
-        new THREE.Vector3(32, -8, 12),
-        new THREE.Vector3(6, -24, 30),
-        new THREE.Vector3(-28, -10, 18),
-        new THREE.Vector3(-34, 12, -4),
-      ],
-      true,
-    );
+  private buildHashiraRibbons(): void {
+    const configs: HashiraRibbonConfig[] = [
+      // 1. Flame / Sun Breathing (Viêm / Nhật Trụ — Rengoku / Hinokami Kagura)
+      {
+        curve: new THREE.CatmullRomCurve3(
+          [
+            new THREE.Vector3(-26, 26, -16),
+            new THREE.Vector3(22, 16, -24),
+            new THREE.Vector3(32, -8, 12),
+            new THREE.Vector3(6, -24, 30),
+            new THREE.Vector3(-28, -10, 18),
+            new THREE.Vector3(-34, 12, -4),
+          ],
+          true,
+        ),
+        segments: 150,
+        width: 2.35,
+        twistTurns: 2.0,
+        speed: 0.145,
+        offset: 0.0,
+        trailLen: 0.38,
+        turbulence: 0.42,
+        freq: 26.0,
+        intensity: 1.45,
+        colorOuter: 0xf2290a,
+        colorMid: 0xff8c1f,
+        colorCore: 0xfff5c7,
+      },
+      {
+        curve: new THREE.CatmullRomCurve3(
+          [
+            new THREE.Vector3(16, -68, 14),
+            new THREE.Vector3(-18, -36, 18),
+            new THREE.Vector3(-20, 4, -18),
+            new THREE.Vector3(18, 42, -16),
+            new THREE.Vector3(24, 10, 22),
+            new THREE.Vector3(-12, -26, -22),
+          ],
+          true,
+        ),
+        segments: 150,
+        width: 2.7,
+        twistTurns: 2.0,
+        speed: 0.115,
+        offset: 0.52,
+        trailLen: 0.38,
+        turbulence: 0.42,
+        freq: 26.0,
+        intensity: 1.45,
+        colorOuter: 0xf2290a,
+        colorMid: 0xff8c1f,
+        colorCore: 0xfff5c7,
+      },
 
-    // Ribbon 2: Deep abyss spiral slash rising through the vertical firelight chasm
-    const curve2 = new THREE.CatmullRomCurve3(
-      [
-        new THREE.Vector3(16, -68, 14),
-        new THREE.Vector3(-18, -36, 18),
-        new THREE.Vector3(-20, 4, -18),
-        new THREE.Vector3(18, 42, -16),
-        new THREE.Vector3(24, 10, 22),
-        new THREE.Vector3(-12, -26, -22),
-      ],
-      true,
-    );
+      // 2. Water Breathing (Thủy Trụ — Giyu Tomioka: Ukiyo-e cobalt & luminous cyan wave)
+      {
+        curve: new THREE.CatmullRomCurve3(
+          [
+            new THREE.Vector3(-22, 6, 26),
+            new THREE.Vector3(-4, 14, 18),
+            new THREE.Vector3(20, 4, 20),
+            new THREE.Vector3(26, -14, -4),
+            new THREE.Vector3(2, -18, -22),
+            new THREE.Vector3(-24, -6, -12),
+          ],
+          true,
+        ),
+        segments: 144,
+        width: 2.45,
+        twistTurns: 1.5,
+        speed: 0.125,
+        offset: 0.18,
+        trailLen: 0.44,
+        turbulence: 0.48,
+        freq: 30.0,
+        intensity: 1.5,
+        colorOuter: 0x0b3d91,
+        colorMid: 0x18b8e8,
+        colorCore: 0xf0fbff,
+      },
 
-    const configs = [
-      { curve: curve1, width: 2.35, speed: 0.145, offset: 0.0 },
-      { curve: curve2, width: 2.75, speed: 0.115, offset: 0.52 },
+      // 3. Wind Breathing (Phong Trụ — Sanemi Shinazugawa: ferocious emerald gale vortex)
+      {
+        curve: new THREE.CatmullRomCurve3(
+          [
+            new THREE.Vector3(14, -22, 24),
+            new THREE.Vector3(30, -2, 6),
+            new THREE.Vector3(22, 22, -18),
+            new THREE.Vector3(4, 34, 4),
+            new THREE.Vector3(26, 14, 24),
+            new THREE.Vector3(8, -10, -14),
+          ],
+          true,
+        ),
+        segments: 136,
+        width: 1.95,
+        twistTurns: 3.0,
+        speed: 0.195,
+        offset: 0.33,
+        trailLen: 0.34,
+        turbulence: 0.56,
+        freq: 36.0,
+        intensity: 1.5,
+        colorOuter: 0x059669,
+        colorMid: 0x34d399,
+        colorCore: 0xecfdf5,
+      },
+
+      // 4. Mist Breathing (Hà Trụ — Muichiro Tokito: ethereal moonlit silver-mint veil)
+      {
+        curve: new THREE.CatmullRomCurve3(
+          [
+            new THREE.Vector3(-28, 22, 12),
+            new THREE.Vector3(-12, 30, 26),
+            new THREE.Vector3(12, 24, 14),
+            new THREE.Vector3(18, 18, -16),
+            new THREE.Vector3(-8, 14, -24),
+            new THREE.Vector3(-30, 18, -8),
+          ],
+          true,
+        ),
+        segments: 128,
+        width: 3.1,
+        twistTurns: 1.0,
+        speed: 0.082,
+        offset: 0.67,
+        trailLen: 0.52,
+        turbulence: 0.36,
+        freq: 18.0,
+        intensity: 1.25,
+        colorOuter: 0x2dd4bf,
+        colorMid: 0x99f6e4,
+        colorCore: 0xf0fdfa,
+      },
+
+      // 5. Love Breathing (Luyến Trụ — Mitsuri Kanroji: agile whip-like sakura-rose flourish)
+      {
+        curve: new THREE.CatmullRomCurve3(
+          [
+            new THREE.Vector3(-18, 12, 22),
+            new THREE.Vector3(6, 28, 10),
+            new THREE.Vector3(24, 16, 18),
+            new THREE.Vector3(8, 2, 28),
+            new THREE.Vector3(-14, 24, -6),
+            new THREE.Vector3(-24, 8, 8),
+          ],
+          true,
+        ),
+        segments: 140,
+        width: 1.45,
+        twistTurns: 3.5,
+        speed: 0.21,
+        offset: 0.12,
+        trailLen: 0.42,
+        turbulence: 0.28,
+        freq: 22.0,
+        intensity: 1.55,
+        colorOuter: 0xdb2777,
+        colorMid: 0xf472b6,
+        colorCore: 0xfff1f2,
+      },
+
+      // 6. Serpent Breathing (Xà Trụ — Obanai Iguro: sharp coiling indigo-violet fang slash)
+      {
+        curve: new THREE.CatmullRomCurve3(
+          [
+            new THREE.Vector3(-16, -8, 16),
+            new THREE.Vector3(-2, -2, 26),
+            new THREE.Vector3(14, -12, 14),
+            new THREE.Vector3(6, -24, -6),
+            new THREE.Vector3(-14, -16, -14),
+            new THREE.Vector3(-22, -4, 2),
+          ],
+          true,
+        ),
+        segments: 136,
+        width: 1.55,
+        twistTurns: 4.0,
+        speed: 0.17,
+        offset: 0.79,
+        trailLen: 0.36,
+        turbulence: 0.32,
+        freq: 34.0,
+        intensity: 1.5,
+        colorOuter: 0x4c1d95,
+        colorMid: 0x9333ea,
+        colorCore: 0xf3e8ff,
+      },
+
+      // 7. Moon Breathing (Nguyệt Chi Hô Hấp — Kokushibo: colossal violet-gold crescent arc)
+      {
+        curve: new THREE.CatmullRomCurve3(
+          [
+            new THREE.Vector3(-34, 8, -10),
+            new THREE.Vector3(-12, 24, 20),
+            new THREE.Vector3(24, 18, 16),
+            new THREE.Vector3(36, -6, -12),
+            new THREE.Vector3(10, -24, -26),
+            new THREE.Vector3(-24, -14, -22),
+          ],
+          true,
+        ),
+        segments: 152,
+        width: 2.9,
+        twistTurns: 2.5,
+        speed: 0.155,
+        offset: 0.41,
+        trailLen: 0.42,
+        turbulence: 0.44,
+        freq: 32.0,
+        intensity: 1.6,
+        colorOuter: 0x581c87,
+        colorMid: 0xc084fc,
+        colorCore: 0xfef08a,
+      },
+
+      // 8. Flower Breathing (Hoa Chi Hô Hấp — Kanae/Kanao: cascading crimson-peach sakura slash)
+      {
+        curve: new THREE.CatmullRomCurve3(
+          [
+            new THREE.Vector3(-24, 28, 18),
+            new THREE.Vector3(-4, 18, 28),
+            new THREE.Vector3(20, 26, 12),
+            new THREE.Vector3(14, 10, -14),
+            new THREE.Vector3(-14, 16, -20),
+            new THREE.Vector3(-30, 22, 2),
+          ],
+          true,
+        ),
+        segments: 132,
+        width: 1.8,
+        twistTurns: 2.0,
+        speed: 0.135,
+        offset: 0.88,
+        trailLen: 0.45,
+        turbulence: 0.34,
+        freq: 24.0,
+        intensity: 1.45,
+        colorOuter: 0xe11d48,
+        colorMid: 0xfb7185,
+        colorCore: 0xffe4e6,
+      },
+
+      // 9. Beast Breathing (Thú Chi Hô Hấp — Inosuke: jagged twin electric-indigo fang slash)
+      {
+        curve: new THREE.CatmullRomCurve3(
+          [
+            new THREE.Vector3(-20, -18, 22),
+            new THREE.Vector3(4, -6, 14),
+            new THREE.Vector3(24, -18, 8),
+            new THREE.Vector3(12, -32, -16),
+            new THREE.Vector3(-16, -26, -12),
+            new THREE.Vector3(-26, -12, 6),
+          ],
+          true,
+        ),
+        segments: 128,
+        width: 1.65,
+        twistTurns: 4.5,
+        speed: 0.23,
+        offset: 0.26,
+        trailLen: 0.30,
+        turbulence: 0.62,
+        freq: 42.0,
+        intensity: 1.55,
+        colorOuter: 0x1e3a8a,
+        colorMid: 0x60a5fa,
+        colorCore: 0xf8fafc,
+      },
     ];
 
     for (const cfg of configs) {
-      const geo = buildRibbonGeometry(cfg.curve, 160, cfg.width);
+      const geo = buildRibbonGeometry(cfg.curve, cfg.segments, cfg.width, cfg.twistTurns);
       this.disposableGeos.push(geo);
 
       const mat = new THREE.ShaderMaterial({
-        vertexShader: FLAME_BREATHING_VERTEX,
-        fragmentShader: FLAME_BREATHING_FRAGMENT,
+        vertexShader: BREATHING_RIBBON_VERTEX,
+        fragmentShader: BREATHING_RIBBON_FRAGMENT,
         uniforms: {
           uTime: { value: 0 },
           uSpeed: { value: cfg.speed },
           uOffset: { value: cfg.offset },
+          uTrailLen: { value: cfg.trailLen },
+          uTurbulence: { value: cfg.turbulence },
+          uFreq: { value: cfg.freq },
+          uIntensity: { value: cfg.intensity },
+          uColorOuter: { value: new THREE.Color(cfg.colorOuter) },
+          uColorMid: { value: new THREE.Color(cfg.colorMid) },
+          uColorCore: { value: new THREE.Color(cfg.colorCore) },
         },
         transparent: true,
         depthWrite: false,
@@ -237,7 +824,7 @@ export class BreathingFxSystem {
         side: THREE.DoubleSide,
       });
       this.disposableMats.push(mat);
-      this.flameMats.push(mat);
+      this.ribbonMats.push(mat);
 
       const mesh = new THREE.Mesh(geo, mat);
       mesh.renderOrder = 4;
@@ -246,116 +833,237 @@ export class BreathingFxSystem {
   }
 
   private buildThunderBreathing(): void {
-    // Allocate 64 line segments (128 vertices) for crisp jagged lightning + forks
-    const maxVerts = 128;
-    const geo1 = new THREE.BufferGeometry();
-    geo1.setAttribute('position', new THREE.BufferAttribute(new Float32Array(maxVerts * 3), 3));
-    const geo2 = new THREE.BufferGeometry();
-    geo2.setAttribute('position', new THREE.BufferAttribute(new Float32Array(maxVerts * 3), 3));
-    this.disposableGeos.push(geo1, geo2);
+    const poolSize = 6;
+    const steps = 18;
+    const maxSparkVerts = 72;
 
-    this.thunderMat = new THREE.LineBasicMaterial({
-      color: 0xfff4a8,
-      transparent: true,
-      opacity: 0,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-    });
-    this.thunderGlowMat = new THREE.LineBasicMaterial({
-      color: 0xffb824,
-      transparent: true,
-      opacity: 0,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-    });
-    this.disposableMats.push(this.thunderMat, this.thunderGlowMat);
+    const ribbonIdx: number[] = [];
+    for (let i = 0; i < steps; i++) {
+      const a = i * 2;
+      ribbonIdx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+    }
 
-    this.thunderLine = new THREE.LineSegments(geo1, this.thunderMat);
-    this.thunderLine.frustumCulled = false;
-    this.thunderLine.renderOrder = 5;
+    const impactRingGeo = new THREE.PlaneGeometry(1, 1, 1, 1);
+    this.disposableGeos.push(impactRingGeo);
 
-    this.thunderGlowLine = new THREE.LineSegments(geo2, this.thunderGlowMat);
-    this.thunderGlowLine.frustumCulled = false;
-    this.thunderGlowLine.renderOrder = 4;
+    for (let s = 0; s < poolSize; s++) {
+      const coreGeo = new THREE.BufferGeometry();
+      coreGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array((steps + 1) * 2 * 3), 3));
+      coreGeo.setIndex(ribbonIdx);
 
-    this.thunderLight = new THREE.PointLight(0xffe066, 0, 85, 1.4);
+      const auraGeo = new THREE.BufferGeometry();
+      auraGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array((steps + 1) * 2 * 3), 3));
+      auraGeo.setIndex(ribbonIdx);
 
-    this.group.add(this.thunderLine, this.thunderGlowLine, this.thunderLight);
+      const sparkGeo = new THREE.BufferGeometry();
+      sparkGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(maxSparkVerts * 3), 3));
+      this.disposableGeos.push(coreGeo, auraGeo, sparkGeo);
+
+      const coreMat = new THREE.MeshBasicMaterial({
+        color: 0xfff8c8,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+      const auraMat = new THREE.MeshBasicMaterial({
+        color: 0xffb824,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+      const sparkMat = new THREE.LineBasicMaterial({
+        color: 0xfff4a8,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
+      const impactMat = new THREE.ShaderMaterial({
+        vertexShader: BREATHING_RIBBON_VERTEX,
+        fragmentShader: CLASH_RIPPLE_FRAGMENT,
+        uniforms: {
+          uProgress: { value: 1.0 },
+          uColor: { value: new THREE.Color(0xffe066) },
+        },
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+      });
+      this.disposableMats.push(coreMat, auraMat, sparkMat, impactMat);
+
+      const coreRibbon = new THREE.Mesh(coreGeo, coreMat);
+      coreRibbon.frustumCulled = false;
+      coreRibbon.visible = false;
+      coreRibbon.renderOrder = 6;
+
+      const auraRibbon = new THREE.Mesh(auraGeo, auraMat);
+      auraRibbon.frustumCulled = false;
+      auraRibbon.visible = false;
+      auraRibbon.renderOrder = 5;
+
+      const sparkLine = new THREE.LineSegments(sparkGeo, sparkMat);
+      sparkLine.frustumCulled = false;
+      sparkLine.visible = false;
+      sparkLine.renderOrder = 6;
+
+      const impactRing = new THREE.Mesh(impactRingGeo, impactMat);
+      impactRing.visible = false;
+      impactRing.renderOrder = 6;
+
+      this.group.add(coreRibbon, auraRibbon, sparkLine, impactRing);
+      this.thunderSegments.push({
+        coreRibbon,
+        coreMat,
+        auraRibbon,
+        auraMat,
+        sparkLine,
+        sparkMat,
+        impactRing,
+        impactMat,
+        age: 99,
+        duration: 0.6,
+        active: false,
+      });
+    }
+
+    this.thunderLight = new THREE.PointLight(0xffe066, 0, 150, 1.35);
+    this.group.add(this.thunderLight);
   }
 
-  private fireThunderArc(): void {
-    // Pick a dramatic slash trajectory across the mid/deep chasm
-    const angleA = Math.random() * Math.PI * 2;
-    const angleB = angleA + Math.PI * (0.65 + Math.random() * 0.7);
-    const rA = 20 + Math.random() * 34;
-    const rB = 22 + Math.random() * 38;
-    const yA = (Math.random() - 0.5) * 90;
-    const yB = yA + (Math.random() - 0.5) * 48;
+  private pickCastleBuildingAnchor(theta: number, out: THREE.Vector3): void {
+    // Anchor on the surrounding Infinity Castle tower walls & balconies (r = 24..40, y = -34..+36)
+    const r = 24 + Math.random() * 16;
+    const y = -34 + Math.random() * 70;
+    out.set(Math.cos(theta) * r, y, Math.sin(theta) * r + 4);
+  }
 
-    const start = new THREE.Vector3(Math.cos(angleA) * rA, yA, Math.sin(angleA) * rA);
-    const end = new THREE.Vector3(Math.cos(angleB) * rB, yB, Math.sin(angleB) * rB);
+  private startThunderRicochetSequence(): void {
+    this.thunderLastTheta = Math.random() * Math.PI * 2;
+    this.pickCastleBuildingAnchor(this.thunderLastTheta, this.thunderLastAnchor);
+    this.thunderBouncesRemaining = 5 + Math.floor(Math.random() * 4); // 5–8 bounces (Lục Liên / Bát Liên)
+    this.thunderBounceCooldown = 0;
+  }
 
-    const mainSteps = 28;
-    const arr1 = (this.thunderLine.geometry.attributes.position as THREE.BufferAttribute).array as Float32Array;
-    const arr2 = (this.thunderGlowLine.geometry.attributes.position as THREE.BufferAttribute).array as Float32Array;
-    arr1.fill(0);
-    arr2.fill(0);
+  private fireNextThunderBounce(): void {
+    // Leap across the chasm to an opposite/diagonal tower facade (0.55π .. 1.45π sweep)
+    this.thunderLastTheta += Math.PI * (0.55 + Math.random() * 0.9);
+    this.pickCastleBuildingAnchor(this.thunderLastTheta, this.thunderTmpNext);
+
+    const seg = this.thunderSegments[this.nextThunderSegIdx % this.thunderSegments.length];
+    this.nextThunderSegIdx++;
+
+    const start = this.thunderLastAnchor;
+    const end = this.thunderTmpNext;
+    const steps = 18;
+
+    const coreArr = (seg.coreRibbon.geometry.attributes.position as THREE.BufferAttribute).array as Float32Array;
+    const auraArr = (seg.auraRibbon.geometry.attributes.position as THREE.BufferAttribute).array as Float32Array;
+    const sparkArr = (seg.sparkLine.geometry.attributes.position as THREE.BufferAttribute).array as Float32Array;
+    sparkArr.fill(0);
+
+    // Build two orthogonal cross-section axes so the lightning ribbon looks volumetric from ANY camera angle
+    const boltDir = _vecTmpA.subVectors(end, start).normalize();
+    const perp1 = _vecTmpB.set(0, 1, 0).cross(boltDir);
+    if (perp1.lengthSq() < 0.01) perp1.set(1, 0, 0);
+    perp1.normalize();
+    const perp2 = this.thunderTmpPerp2.crossVectors(boltDir, perp1).normalize();
 
     let vCursor = 0;
-    const pushSeg = (a: THREE.Vector3, b: THREE.Vector3, jitter: number) => {
-      if (vCursor + 2 > 128) return;
-      arr1[vCursor * 3] = a.x;
-      arr1[vCursor * 3 + 1] = a.y;
-      arr1[vCursor * 3 + 2] = a.z;
-      arr1[(vCursor + 1) * 3] = b.x;
-      arr1[(vCursor + 1) * 3 + 1] = b.y;
-      arr1[(vCursor + 1) * 3 + 2] = b.z;
-
-      // Secondary golden aura offset slightly for crisp thickness
-      arr2[vCursor * 3] = a.x + jitter;
-      arr2[vCursor * 3 + 1] = a.y - jitter * 0.6;
-      arr2[vCursor * 3 + 2] = a.z + jitter;
-      arr2[(vCursor + 1) * 3] = b.x - jitter;
-      arr2[(vCursor + 1) * 3 + 1] = b.y + jitter * 0.6;
-      arr2[(vCursor + 1) * 3 + 2] = b.z - jitter;
+    const pushSpark = (ax: number, ay: number, az: number, bx: number, by: number, bz: number) => {
+      if (vCursor + 2 > 72) return;
+      const o = vCursor * 3;
+      sparkArr[o] = ax;
+      sparkArr[o + 1] = ay;
+      sparkArr[o + 2] = az;
+      sparkArr[o + 3] = bx;
+      sparkArr[o + 4] = by;
+      sparkArr[o + 5] = bz;
       vCursor += 2;
     };
 
-    const prev = start.clone();
-    const cur = new THREE.Vector3();
-    for (let i = 1; i <= mainSteps; i++) {
-      const t = i / mainSteps;
+    const prev = this.thunderTmpPrev.copy(start);
+    const cur = this.thunderTmpCur;
+
+    coreArr[0] = start.x;
+    coreArr[1] = start.y;
+    coreArr[2] = start.z;
+    coreArr[3] = start.x;
+    coreArr[4] = start.y;
+    coreArr[5] = start.z;
+    auraArr[0] = start.x;
+    auraArr[1] = start.y;
+    auraArr[2] = start.z;
+    auraArr[3] = start.x;
+    auraArr[4] = start.y;
+    auraArr[5] = start.z;
+
+    for (let i = 1; i <= steps; i++) {
+      const t = i / steps;
       cur.lerpVectors(start, end, t);
-      if (i < mainSteps) {
-        const amp = Math.sin(t * Math.PI) * 5.2;
+      if (i < steps) {
+        const amp = Math.sin(t * Math.PI) * 3.6;
         cur.x += (Math.random() - 0.5) * amp;
         cur.y += (Math.random() - 0.5) * amp;
         cur.z += (Math.random() - 0.5) * amp;
       }
-      pushSeg(prev, cur, 0.35);
 
-      // Forked jagged branches off the main Thunderclap arc
-      if (i > 3 && i < mainSteps - 3 && Math.random() < 0.38) {
-        const forkStart = cur.clone();
-        const forkDir = new THREE.Vector3(
-          (Math.random() - 0.5) * 12,
-          (Math.random() - 0.5) * 10,
-          (Math.random() - 0.5) * 12,
-        );
-        const forkMid = forkStart.clone().addScaledVector(forkDir, 0.55);
-        const forkEnd = forkStart.clone().add(forkDir);
-        pushSeg(forkStart, forkMid, 0.22);
-        pushSeg(forkMid, forkEnd, 0.22);
+      pushSpark(prev.x, prev.y, prev.z, cur.x, cur.y, cur.z);
+
+      const coreHalfW = Math.sin(t * Math.PI) * 0.55 + 0.12;
+      const auraHalfW = Math.sin(t * Math.PI) * 1.25 + 0.24;
+      const rOff = i * 6;
+      coreArr[rOff] = cur.x - perp1.x * coreHalfW;
+      coreArr[rOff + 1] = cur.y - perp1.y * coreHalfW;
+      coreArr[rOff + 2] = cur.z - perp1.z * coreHalfW;
+      coreArr[rOff + 3] = cur.x + perp1.x * coreHalfW;
+      coreArr[rOff + 4] = cur.y + perp1.y * coreHalfW;
+      coreArr[rOff + 5] = cur.z + perp1.z * coreHalfW;
+
+      auraArr[rOff] = cur.x - perp2.x * auraHalfW;
+      auraArr[rOff + 1] = cur.y - perp2.y * auraHalfW;
+      auraArr[rOff + 2] = cur.z - perp2.z * auraHalfW;
+      auraArr[rOff + 3] = cur.x + perp2.x * auraHalfW;
+      auraArr[rOff + 4] = cur.y + perp2.y * auraHalfW;
+      auraArr[rOff + 5] = cur.z + perp2.z * auraHalfW;
+
+      // Occasional branching electric discharge forks along the dash trail
+      if (i > 2 && i < steps - 2 && Math.random() < 0.35) {
+        const fx = (Math.random() - 0.5) * 9;
+        const fy = (Math.random() - 0.5) * 9;
+        const fz = (Math.random() - 0.5) * 9;
+        pushSpark(cur.x, cur.y, cur.z, cur.x + fx * 0.55, cur.y + fy * 0.55, cur.z + fz * 0.55);
+        pushSpark(cur.x + fx * 0.55, cur.y + fy * 0.55, cur.z + fz * 0.55, cur.x + fx, cur.y + fy, cur.z + fz);
       }
 
       prev.copy(cur);
     }
 
-    (this.thunderLine.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
-    (this.thunderGlowLine.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
+    (seg.coreRibbon.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
+    (seg.auraRibbon.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
+    (seg.sparkLine.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
 
-    this.thunderLight.position.lerpVectors(start, end, 0.5);
-    this.thunderFlash = 1.0;
+    seg.coreRibbon.visible = true;
+    seg.auraRibbon.visible = true;
+    seg.sparkLine.visible = true;
+    seg.impactRing.position.copy(end);
+    seg.impactRing.lookAt(start);
+    seg.impactRing.scale.setScalar(3.5);
+    seg.impactRing.visible = true;
+    seg.impactMat.uniforms.uProgress.value = 0;
+    seg.age = 0;
+    seg.duration = 0.52 + Math.random() * 0.22;
+    seg.active = true;
+
+    this.thunderLight.position.copy(end);
+    this.thunderLightFlash = 1.0;
+
+    // Chain next bounce from this building impact point!
+    this.thunderLastAnchor.copy(end);
   }
 
   private buildWisteriaPetals(): void {
@@ -377,7 +1085,6 @@ export class BreathingFxSystem {
     this.petalMesh.frustumCulled = false;
 
     for (let i = 0; i < count; i++) {
-      // Drifting pocket along a serene upper-mid corridor zone so it reads as an ethereal Easter egg
       const ang = -0.7 + (Math.random() - 0.5) * 1.9;
       const radius = 15 + Math.random() * 28;
       const basePos = new THREE.Vector3(
@@ -405,6 +1112,429 @@ export class BreathingFxSystem {
     this.group.add(this.petalMesh);
   }
 
+  /**
+   * 7. Insect Breathing (Trùng Trụ — Shinobu Kocho):
+   *    72 glowing violet-cyan morpho butterflies dancing in helical streams across the chasm
+   */
+  private buildInsectButterflies(): void {
+    const count = 72;
+    const geo = buildButterflyGeometry();
+    this.disposableGeos.push(geo);
+
+    const mat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.92,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    this.disposableMats.push(mat);
+
+    this.butterflyMesh = new THREE.InstancedMesh(geo, mat, count);
+    this.butterflyMesh.frustumCulled = false;
+    this.butterflyMesh.renderOrder = 5;
+
+    const palette = [0xc084fc, 0x38bdf8, 0xe879f9, 0xa855f7, 0x67e8f9];
+    const tmpCol = new THREE.Color();
+    for (let i = 0; i < count; i++) {
+      this.butterflies.push({
+        orbitRadius: 9 + Math.random() * 24,
+        orbitSpeed: (Math.random() > 0.5 ? 1 : -1) * (0.28 + Math.random() * 0.42),
+        angle: (i / count) * Math.PI * 2 + Math.random() * 0.4,
+        baseY: -6 + Math.random() * 34,
+        yAmp: 2.2 + Math.random() * 4.5,
+        flapSpeed: 10.5 + Math.random() * 5.5,
+        phase: Math.random() * Math.PI * 2,
+        scale: 0.7 + Math.random() * 0.95,
+      });
+      tmpCol.setHex(palette[i % palette.length]);
+      this.butterflyMesh.setColorAt(i, tmpCol);
+    }
+    if (this.butterflyMesh.instanceColor) this.butterflyMesh.instanceColor.needsUpdate = true;
+    this.group.add(this.butterflyMesh);
+  }
+
+  /**
+   * 8. Stone Breathing (Nham Trụ — Gyomei Himejima):
+   *    Orbiting fractured basalt monolith shards + periodic golden tectonic shockwave ring
+   */
+  private buildStoneBreathing(): void {
+    const count = 36;
+    const shardGeo = new THREE.OctahedronGeometry(0.75, 0);
+    this.disposableGeos.push(shardGeo);
+
+    const shardMat = new THREE.MeshStandardMaterial({
+      color: 0x5c4a38,
+      emissive: new THREE.Color(0xd97706),
+      emissiveIntensity: 0.65,
+      roughness: 0.84,
+      metalness: 0.15,
+    });
+    this.disposableMats.push(shardMat);
+
+    this.stoneShardMesh = new THREE.InstancedMesh(shardGeo, shardMat, count);
+    this.stoneShardMesh.frustumCulled = false;
+
+    for (let i = 0; i < count; i++) {
+      this.stoneShards.push({
+        angle: (i / count) * Math.PI * 2,
+        radius: 14 + Math.random() * 14,
+        speed: 0.22 + Math.random() * 0.25,
+        baseY: -22 + (Math.random() - 0.5) * 16,
+        rot: new THREE.Euler(Math.random() * Math.PI, Math.random() * Math.PI, Math.random() * Math.PI),
+        rotSpeed: new THREE.Vector3(
+          (Math.random() - 0.5) * 1.4,
+          (Math.random() - 0.5) * 1.4,
+          (Math.random() - 0.5) * 1.4,
+        ),
+        scale: new THREE.Vector3(
+          0.55 + Math.random() * 0.9,
+          0.45 + Math.random() * 1.2,
+          0.55 + Math.random() * 0.9,
+        ),
+      });
+    }
+    this.group.add(this.stoneShardMesh);
+
+    const ringGeo = new THREE.RingGeometry(0.82, 1.0, 48);
+    ringGeo.rotateX(-Math.PI * 0.5);
+    this.disposableGeos.push(ringGeo);
+
+    this.stoneRingMat = new THREE.MeshBasicMaterial({
+      color: 0xf59e0b,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    this.disposableMats.push(this.stoneRingMat);
+
+    this.stoneRingMesh = new THREE.Mesh(ringGeo, this.stoneRingMat);
+    this.stoneRingMesh.position.set(0, -16, 4);
+    this.stoneRingMesh.renderOrder = 4;
+    this.group.add(this.stoneRingMesh);
+  }
+
+  /**
+   * 9. Sound Breathing (Âm Trụ — Tengen Uzui):
+   *    Periodic flamboyant prismatic diamond-sparkle fireworks bursts in mid-air
+   */
+  private buildSoundBreathing(): void {
+    const count = 96;
+    const positions = new Float32Array(count * 3);
+    const colors = new Float32Array(count * 3);
+    const sizes = new Float32Array(count);
+    this.soundBurstDirs = new Float32Array(count * 3);
+
+    const palette = [
+      new THREE.Color(0xf43f5e),
+      new THREE.Color(0xfbbf24),
+      new THREE.Color(0x22d3ee),
+      new THREE.Color(0xf0abfc),
+      new THREE.Color(0xffffff),
+    ];
+
+    for (let i = 0; i < count; i++) {
+      // Uniform spherical burst directions
+      const theta = Math.random() * Math.PI * 2;
+      const cosPhi = 2 * Math.random() - 1;
+      const sinPhi = Math.sqrt(Math.max(0, 1 - cosPhi * cosPhi));
+      const speed = 7.0 + Math.random() * 14.0;
+      this.soundBurstDirs[i * 3] = sinPhi * Math.cos(theta) * speed;
+      this.soundBurstDirs[i * 3 + 1] = cosPhi * speed;
+      this.soundBurstDirs[i * 3 + 2] = sinPhi * Math.sin(theta) * speed;
+
+      const c = palette[i % palette.length];
+      colors[i * 3] = c.r;
+      colors[i * 3 + 1] = c.g;
+      colors[i * 3 + 2] = c.b;
+      sizes[i] = 0.7 + Math.random() * 1.1;
+    }
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geo.setAttribute('aColor', new THREE.BufferAttribute(colors, 3));
+    geo.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1));
+    this.disposableGeos.push(geo);
+
+    this.soundBurstMat = new THREE.ShaderMaterial({
+      vertexShader: SOUND_BURST_VERTEX,
+      fragmentShader: SOUND_BURST_FRAGMENT,
+      uniforms: {
+        uPixelRatio: { value: typeof window !== 'undefined' ? Math.min(window.devicePixelRatio || 1, 2) : 1 },
+        uScale: { value: 1.0 },
+        uOpacity: { value: 0.0 },
+      },
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    this.disposableMats.push(this.soundBurstMat);
+
+    this.soundBurstPoints = new THREE.Points(geo, this.soundBurstMat);
+    this.soundBurstPoints.frustumCulled = false;
+    this.soundBurstPoints.renderOrder = 6;
+    this.group.add(this.soundBurstPoints);
+  }
+
+  private triggerSoundBurst(): void {
+    const ang = Math.random() * Math.PI * 2;
+    const dist = 10 + Math.random() * 18;
+    this.soundBurstOrigin.set(
+      Math.cos(ang) * dist,
+      4 + (Math.random() - 0.5) * 26,
+      Math.sin(ang) * dist + 6,
+    );
+    this.soundBurstAge = 0;
+  }
+
+  /**
+   * 10. Moon Breathing Crescent Blades (Nguyệt Nha — Kokushibo):
+   *     48 spinning razor-sharp golden-violet crescent moon blades orbiting the chasm
+   */
+  private buildMoonCrescents(): void {
+    const count = 48;
+    const geo = buildCrescentMoonGeometry();
+    this.disposableGeos.push(geo);
+
+    const mat = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.92,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    this.disposableMats.push(mat);
+
+    this.crescentMesh = new THREE.InstancedMesh(geo, mat, count);
+    this.crescentMesh.frustumCulled = false;
+    this.crescentMesh.renderOrder = 5;
+
+    const palette = [0xfef08a, 0xe9d5ff, 0xc084fc, 0xfde047];
+    const tmpCol = new THREE.Color();
+    for (let i = 0; i < count; i++) {
+      this.crescents.push({
+        angle: (i / count) * Math.PI * 2,
+        radius: 12 + Math.random() * 24,
+        speed: (Math.random() > 0.5 ? 1 : -1) * (0.45 + Math.random() * 0.55),
+        baseY: -12 + Math.random() * 44,
+        yAmp: 3.0 + Math.random() * 5.0,
+        spinSpeed: 4.5 + Math.random() * 5.0,
+        phase: Math.random() * Math.PI * 2,
+        scale: 0.9 + Math.random() * 1.4,
+      });
+      tmpCol.setHex(palette[i % palette.length]);
+      this.crescentMesh.setColorAt(i, tmpCol);
+    }
+    if (this.crescentMesh.instanceColor) this.crescentMesh.instanceColor.needsUpdate = true;
+    this.group.add(this.crescentMesh);
+  }
+
+  /**
+   * 11. Destructive Death: Compass Needle (Huyết Quỷ Thuật: La Bàn Phá Hoại — Akaza):
+   *     Intermittent canon 12-point crystalline snowflake mandala + radial Air Type / Disorder shockwave blasts
+   */
+  private buildCompassNeedle(): void {
+    const geo = new THREE.PlaneGeometry(36, 36, 1, 1);
+    geo.rotateX(-Math.PI * 0.5);
+    this.disposableGeos.push(geo);
+
+    this.compassMat = new THREE.ShaderMaterial({
+      vertexShader: BREATHING_RIBBON_VERTEX,
+      fragmentShader: COMPASS_NEEDLE_FRAGMENT,
+      uniforms: {
+        uTime: { value: 0 },
+        uAlpha: { value: 0.0 },
+      },
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+    });
+    this.disposableMats.push(this.compassMat);
+
+    this.compassMesh = new THREE.Mesh(geo, this.compassMat);
+    this.compassMesh.position.set(0, 1.4, 4);
+    this.compassMesh.visible = false;
+    this.compassMesh.renderOrder = 4;
+    this.group.add(this.compassMesh);
+
+    // Radial compressed-air shockwave blasts (Không Thức / Loạn Thức) fired in all 3D directions
+    const blastCount = 24;
+    const blastGeo = new THREE.TorusGeometry(0.95, 0.22, 6, 16);
+    this.disposableGeos.push(blastGeo);
+
+    const blastMat = new THREE.MeshBasicMaterial({
+      color: 0x7dd3fc,
+      transparent: true,
+      opacity: 0.88,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    this.disposableMats.push(blastMat);
+
+    this.akazaBlastMesh = new THREE.InstancedMesh(blastGeo, blastMat, blastCount);
+    this.akazaBlastMesh.frustumCulled = false;
+    this.akazaBlastMesh.renderOrder = 5;
+
+    for (let i = 0; i < blastCount; i++) {
+      this.akazaBlasts.push({
+        origin: new THREE.Vector3(),
+        dir: new THREE.Vector3(1, 0, 0),
+        speed: 32,
+        age: 99,
+        maxAge: 1.0,
+        scale: 1,
+        active: false,
+      });
+      _matP.makeScale(0, 0, 0);
+      this.akazaBlastMesh.setMatrixAt(i, _matP);
+    }
+    this.akazaBlastMesh.instanceMatrix.needsUpdate = true;
+    this.group.add(this.akazaBlastMesh);
+  }
+
+  private triggerCompassManifest(): void {
+    // Manifest Akaza's snowflake compass intermittently at a dramatic mid-chasm arena spot
+    const ang = Math.random() * Math.PI * 2;
+    const dist = Math.random() * 14;
+    this.compassMesh.position.set(
+      Math.cos(ang) * dist,
+      -4 + Math.random() * 18,
+      Math.sin(ang) * dist + 4,
+    );
+    this.compassMesh.visible = true;
+    this.compassActiveAge = 0;
+    this.compassDuration = 4.6 + Math.random() * 1.8;
+    this.compassBlastCooldown = 0.45;
+  }
+
+  private fireAkazaShockwaveVolley(): void {
+    // Launch 6–8 compressed-air shockwave fists radially in all 3D directions from Compass center
+    const origin = this.compassMesh.position;
+    let launched = 0;
+    const volleySize = 7;
+    for (let i = 0; i < this.akazaBlasts.length && launched < volleySize; i++) {
+      const b = this.akazaBlasts[i];
+      if (b.active) continue;
+      const theta = (launched / volleySize) * Math.PI * 2 + Math.random() * 0.45;
+      const elev = (Math.random() - 0.35) * 0.95;
+      b.origin.copy(origin);
+      b.dir.set(
+        Math.cos(elev) * Math.cos(theta),
+        Math.sin(elev),
+        Math.cos(elev) * Math.sin(theta),
+      ).normalize();
+      b.speed = 28 + Math.random() * 18;
+      b.age = 0;
+      b.maxAge = 0.78 + Math.random() * 0.32;
+      b.scale = 1.0 + Math.random() * 0.9;
+      b.active = true;
+      launched++;
+    }
+  }
+
+  /**
+   * 12b. Supersonic Invisible Duel Clash Ripples (gợn sóng tròn giao chiến tốc độ không thể theo dõi):
+   *      Pool of 8 crisp circular sonic shockwave rings popping in rapid zigzag chains through mid-air
+   */
+  private buildClashRipples(): void {
+    const geo = new THREE.PlaneGeometry(1, 1, 1, 1);
+    this.disposableGeos.push(geo);
+
+    const clashColors = [0xfff0c2, 0x7dd3fc, 0xf472b6, 0xc084fc, 0x34d399, 0xfbbf24];
+    for (let i = 0; i < 8; i++) {
+      const mat = new THREE.ShaderMaterial({
+        vertexShader: BREATHING_RIBBON_VERTEX,
+        fragmentShader: CLASH_RIPPLE_FRAGMENT,
+        uniforms: {
+          uProgress: { value: 1.0 },
+          uColor: { value: new THREE.Color(clashColors[i % clashColors.length]) },
+        },
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+      });
+      this.disposableMats.push(mat);
+
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.visible = false;
+      mesh.renderOrder = 6;
+      this.group.add(mesh);
+
+      this.clashRipples.push({
+        mesh,
+        mat,
+        age: 99,
+        duration: 0.52,
+        maxScale: 16,
+        active: false,
+      });
+    }
+  }
+
+  private spawnClashRipple(pos: THREE.Vector3): void {
+    const slot = this.clashRipples[this.clashNextIdx % this.clashRipples.length];
+    this.clashNextIdx += 1;
+    slot.mesh.position.copy(pos);
+    slot.mesh.rotation.set(
+      (Math.random() - 0.5) * Math.PI,
+      Math.random() * Math.PI * 2,
+      (Math.random() - 0.5) * Math.PI,
+    );
+    slot.mesh.visible = true;
+    slot.age = 0;
+    slot.duration = 0.42 + Math.random() * 0.24;
+    slot.maxScale = 12 + Math.random() * 14;
+    slot.active = true;
+  }
+
+  /**
+   * 12. Cryokinesis Ice Lotuses (Băng Tinh Liên Hoa — Douma):
+   *     48 glistening frosted diamond ice-lotus shards blooming in the upper-east chasm
+   */
+  private buildIceLotuses(): void {
+    const count = 48;
+    const geo = new THREE.OctahedronGeometry(0.68, 0);
+    geo.scale(0.72, 1.45, 0.72);
+    this.disposableGeos.push(geo);
+
+    const mat = new THREE.MeshStandardMaterial({
+      color: 0xe0f2fe,
+      emissive: new THREE.Color(0x0ea5e9),
+      emissiveIntensity: 1.35,
+      roughness: 0.22,
+      metalness: 0.12,
+      transparent: true,
+      opacity: 0.88,
+    });
+    this.disposableMats.push(mat);
+
+    this.iceLotusMesh = new THREE.InstancedMesh(geo, mat, count);
+    this.iceLotusMesh.frustumCulled = false;
+
+    const palette = [0xbae6fd, 0x38bdf8, 0xe0f2fe, 0x7dd3fc];
+    const tmpCol = new THREE.Color();
+    for (let i = 0; i < count; i++) {
+      const ang = (i / count) * Math.PI * 2 + Math.random() * 0.3;
+      const r = 10 + Math.random() * 24;
+      this.iceLotuses.push({
+        basePos: new THREE.Vector3(Math.cos(ang) * r + 8, 8 + Math.random() * 34, Math.sin(ang) * r + 4),
+        rotSpeed: 0.6 + Math.random() * 1.1,
+        phase: Math.random() * Math.PI * 2,
+        scale: 0.65 + Math.random() * 1.15,
+      });
+      tmpCol.setHex(palette[i % palette.length]);
+      this.iceLotusMesh.setColorAt(i, tmpCol);
+    }
+    if (this.iceLotusMesh.instanceColor) this.iceLotusMesh.instanceColor.needsUpdate = true;
+    this.group.add(this.iceLotusMesh);
+  }
+
   public setEnabled(enabled: boolean): void {
     this.group.visible = enabled;
   }
@@ -412,33 +1542,65 @@ export class BreathingFxSystem {
   public update(dt: number, elapsed: number): void {
     if (!this.group.visible) return;
 
-    // 1. Update Sun/Flame Breathing ribbons
-    for (let i = 0; i < this.flameMats.length; i++) {
-      this.flameMats[i].uniforms.uTime.value = elapsed;
+    // 1. Update all Hashira Breathing calligraphic slash ribbons
+    for (let i = 0; i < this.ribbonMats.length; i++) {
+      this.ribbonMats[i].uniforms.uTime.value = elapsed;
     }
 
-    // 2. Periodic Thunder Breathing flashes
-    this.thunderTimer -= dt;
-    if (this.thunderTimer <= 0) {
-      this.fireThunderArc();
-      this.thunderTimer = 3.2 + Math.random() * 3.8;
-    }
-
-    if (this.thunderFlash > 0.001) {
-      this.thunderFlash = Math.max(0, this.thunderFlash - dt * 3.6);
-      // High-frequency crisp electric stutter flicker
-      const flicker = this.thunderFlash > 0.45 ? (Math.sin(elapsed * 95) > -0.25 ? 1.0 : 0.35) : 1.0;
-      const op = this.thunderFlash * flicker;
-      this.thunderMat.opacity = op;
-      this.thunderGlowMat.opacity = op * 0.78;
-      this.thunderLight.intensity = op * 210;
+    // 2. Intermittent Thunder Breathing (Lôi Trụ — Phích Lịch Nhất Thiểm: Lục Liên / Bát Liên)
+    //    Ricochets rapidly from building to building across the Infinity Castle with spatial expansion rings
+    if (this.thunderBouncesRemaining > 0) {
+      this.thunderBounceCooldown -= dt;
+      if (this.thunderBounceCooldown <= 0) {
+        this.fireNextThunderBounce();
+        this.thunderBouncesRemaining--;
+        this.thunderBounceCooldown = 0.075 + Math.random() * 0.04;
+      }
     } else {
-      this.thunderMat.opacity = 0;
-      this.thunderGlowMat.opacity = 0;
+      this.thunderSequenceTimer -= dt;
+      if (this.thunderSequenceTimer <= 0) {
+        this.startThunderRicochetSequence();
+        this.thunderSequenceTimer = 3.8 + Math.random() * 3.6;
+      }
+    }
+
+    for (let i = 0; i < this.thunderSegments.length; i++) {
+      const seg = this.thunderSegments[i];
+      if (!seg.active) continue;
+      seg.age += dt;
+      const p = seg.age / seg.duration;
+      if (p >= 1.0) {
+        seg.active = false;
+        seg.coreRibbon.visible = false;
+        seg.auraRibbon.visible = false;
+        seg.sparkLine.visible = false;
+        seg.impactRing.visible = false;
+        continue;
+      }
+      const fade = Math.pow(1.0 - p, 1.55);
+      const flicker = p < 0.35 ? (Math.sin(elapsed * 120 + i * 2.1) > -0.35 ? 1.0 : 0.4) : 1.0;
+      const op = fade * flicker;
+      seg.coreMat.opacity = op * 0.96;
+      seg.auraMat.opacity = op * 0.68;
+      seg.sparkMat.opacity = op * 0.92;
+
+      const ringP = Math.min(seg.age / 0.42, 1.0);
+      if (ringP < 1.0) {
+        seg.impactMat.uniforms.uProgress.value = ringP;
+        seg.impactRing.scale.setScalar(3.5 + Math.pow(ringP, 0.65) * 26.0);
+      } else if (seg.impactRing.visible) {
+        seg.impactRing.visible = false;
+      }
+    }
+
+    if (this.thunderLightFlash > 0.001) {
+      this.thunderLightFlash = Math.max(0, this.thunderLightFlash - dt * 5.2);
+      this.thunderLight.intensity = this.thunderLightFlash * 320;
+    } else {
       this.thunderLight.intensity = 0;
     }
 
-    // 3. Drifting Wisteria Petals
+    // 3. Drifting Wisteria Petals (Hoa Tử Đằng)
     for (let i = 0; i < this.petals.length; i++) {
       const p = this.petals[i];
       const t = elapsed * p.driftSpeed + p.driftPhase;
@@ -456,10 +1618,231 @@ export class BreathingFxSystem {
       this.petalMesh.setMatrixAt(i, _matP);
     }
     this.petalMesh.instanceMatrix.needsUpdate = true;
+
+    // 4. Insect Breathing (Trùng Trụ) glowing morpho butterflies
+    for (let i = 0; i < this.butterflies.length; i++) {
+      const b = this.butterflies[i];
+      const ang = b.angle + elapsed * b.orbitSpeed;
+      const r = b.orbitRadius + Math.sin(elapsed * 0.7 + b.phase) * 2.4;
+      _posP.set(
+        Math.cos(ang) * r,
+        b.baseY + Math.sin(elapsed * 1.1 + b.phase) * b.yAmp,
+        Math.sin(ang) * r + 4.0,
+      );
+      const yaw = -ang + (b.orbitSpeed > 0 ? 0 : Math.PI);
+      const flap = 0.55 + 0.45 * Math.abs(Math.sin(elapsed * b.flapSpeed + b.phase));
+      _eulerP.set(Math.sin(elapsed * 2.2 + b.phase) * 0.25, yaw, 0);
+      _quatP.setFromEuler(_eulerP);
+      _scaleP.set(b.scale * flap, b.scale * (0.6 + 0.7 * flap), b.scale);
+      _matP.compose(_posP, _quatP, _scaleP);
+      this.butterflyMesh.setMatrixAt(i, _matP);
+    }
+    this.butterflyMesh.instanceMatrix.needsUpdate = true;
+
+    // 5. Stone Breathing (Nham Trụ) orbiting basalt shards & tectonic golden shockwave
+    for (let i = 0; i < this.stoneShards.length; i++) {
+      const s = this.stoneShards[i];
+      const ang = s.angle + elapsed * s.speed;
+      _posP.set(
+        Math.cos(ang) * s.radius,
+        s.baseY + Math.sin(elapsed * 1.3 + s.angle * 2.0) * 1.8,
+        Math.sin(ang) * s.radius + 4.0,
+      );
+      s.rot.x += s.rotSpeed.x * dt;
+      s.rot.y += s.rotSpeed.y * dt;
+      s.rot.z += s.rotSpeed.z * dt;
+      _quatP.setFromEuler(s.rot);
+      _matP.compose(_posP, _quatP, s.scale);
+      this.stoneShardMesh.setMatrixAt(i, _matP);
+    }
+    this.stoneShardMesh.instanceMatrix.needsUpdate = true;
+
+    this.stonePulseTimer -= dt;
+    if (this.stonePulseTimer <= 0) {
+      this.stonePulse = 0.001;
+      this.stonePulseTimer = 4.2 + Math.random() * 2.4;
+    }
+    if (this.stonePulse > 0) {
+      this.stonePulse += dt * 0.75;
+      if (this.stonePulse >= 1.0) {
+        this.stonePulse = 0;
+        this.stoneRingMat.opacity = 0;
+      } else {
+        const radius = 3.0 + this.stonePulse * 34.0;
+        this.stoneRingMesh.scale.setScalar(radius);
+        this.stoneRingMat.opacity = (1.0 - this.stonePulse) * 0.65;
+      }
+    }
+
+    // 6. Sound Breathing (Âm Trụ) flamboyant prismatic starburst fireworks
+    this.soundBurstTimer -= dt;
+    if (this.soundBurstTimer <= 0) {
+      this.triggerSoundBurst();
+      this.soundBurstTimer = 2.6 + Math.random() * 2.6;
+    }
+    const burstDur = 1.45;
+    if (this.soundBurstAge < burstDur) {
+      this.soundBurstAge += dt;
+      const t = Math.min(this.soundBurstAge / burstDur, 1.0);
+      const drag = 1.0 - Math.pow(1.0 - t, 2.4);
+      const posAttr = this.soundBurstPoints.geometry.attributes.position as THREE.BufferAttribute;
+      const posArr = posAttr.array as Float32Array;
+      const count = posArr.length / 3;
+      const ox = this.soundBurstOrigin.x;
+      const oy = this.soundBurstOrigin.y;
+      const oz = this.soundBurstOrigin.z;
+      for (let i = 0; i < count; i++) {
+        const i3 = i * 3;
+        posArr[i3] = ox + this.soundBurstDirs[i3] * drag;
+        posArr[i3 + 1] = oy + this.soundBurstDirs[i3 + 1] * drag - t * t * 3.8;
+        posArr[i3 + 2] = oz + this.soundBurstDirs[i3 + 2] * drag;
+      }
+      posAttr.needsUpdate = true;
+      this.soundBurstMat.uniforms.uOpacity.value = Math.sin(t * Math.PI) * (1.0 - t * 0.35);
+      this.soundBurstMat.uniforms.uScale.value = 1.15 - t * 0.45;
+    } else {
+      this.soundBurstMat.uniforms.uOpacity.value = 0;
+    }
+
+    // 7. Moon Breathing spinning crescent blades (Nguyệt Nha)
+    for (let i = 0; i < this.crescents.length; i++) {
+      const c = this.crescents[i];
+      const ang = c.angle + elapsed * c.speed;
+      _posP.set(
+        Math.cos(ang) * c.radius,
+        c.baseY + Math.sin(elapsed * 0.9 + c.phase) * c.yAmp,
+        Math.sin(ang) * c.radius + 4.0,
+      );
+      _eulerP.set(elapsed * c.spinSpeed * 0.4 + c.phase, -ang, elapsed * c.spinSpeed);
+      _quatP.setFromEuler(_eulerP);
+      _scaleP.setScalar(c.scale);
+      _matP.compose(_posP, _quatP, _scaleP);
+      this.crescentMesh.setMatrixAt(i, _matP);
+    }
+    this.crescentMesh.instanceMatrix.needsUpdate = true;
+
+    // 8. Intermittent Akaza Compass Needle (La Bàn Phá Hoại) + radial Air Type / Disorder shockwave blasts
+    if (this.compassActiveAge < this.compassDuration) {
+      this.compassActiveAge += dt;
+      const t = this.compassActiveAge / this.compassDuration;
+      const fadeIn = Math.min(1, this.compassActiveAge / 0.36);
+      const fadeOut = t > 0.8 ? Math.max(0, (1 - t) / 0.2) : 1;
+      const scalePop = 0.25 + 0.75 * (1 - Math.pow(1 - fadeIn, 3));
+      this.compassMesh.scale.setScalar(scalePop);
+      this.compassMesh.rotation.y = elapsed * 0.42;
+      this.compassMat.uniforms.uTime.value = elapsed;
+      this.compassMat.uniforms.uAlpha.value = fadeIn * fadeOut;
+
+      // Fire radial shockwave blasts intermittently while Compass is active
+      this.compassBlastCooldown -= dt;
+      if (this.compassBlastCooldown <= 0 && t < 0.78) {
+        this.fireAkazaShockwaveVolley();
+        this.compassBlastCooldown = 1.15 + Math.random() * 0.65;
+      }
+
+      if (this.compassActiveAge >= this.compassDuration) {
+        this.compassMesh.visible = false;
+        this.compassMat.uniforms.uAlpha.value = 0;
+        this.compassTimer = 7.5 + Math.random() * 6.5;
+      }
+    } else {
+      this.compassTimer -= dt;
+      if (this.compassTimer <= 0) {
+        this.triggerCompassManifest();
+      }
+    }
+
+    // Update radial Akaza shockwave projectiles
+    let anyBlast = false;
+    for (let i = 0; i < this.akazaBlasts.length; i++) {
+      const b = this.akazaBlasts[i];
+      if (!b.active) continue;
+      anyBlast = true;
+      b.age += dt;
+      if (b.age >= b.maxAge) {
+        b.active = false;
+        _matP.makeScale(0, 0, 0);
+        this.akazaBlastMesh.setMatrixAt(i, _matP);
+        continue;
+      }
+      const p = b.age / b.maxAge;
+      _posP.copy(b.origin).addScaledVector(b.dir, b.speed * b.age);
+      _quatP.setFromUnitVectors(_vecZAxis, b.dir);
+      const ringScale = b.scale * (0.65 + p * 2.2) * (1.0 - p * 0.45);
+      _scaleP.set(ringScale, ringScale, ringScale * (1.4 - p * 0.6));
+      _matP.compose(_posP, _quatP, _scaleP);
+      this.akazaBlastMesh.setMatrixAt(i, _matP);
+    }
+    if (anyBlast) {
+      this.akazaBlastMesh.instanceMatrix.needsUpdate = true;
+    }
+
+    // 8b. Supersonic Invisible Duel Clash Ripples (rapid zigzag chains of sonic impact rings)
+    if (this.clashChainRemaining > 0) {
+      this.clashStepTimer -= dt;
+      if (this.clashStepTimer <= 0) {
+        // Jump erratically at untrackable speed across the chasm
+        this.clashCursor.x = THREE.MathUtils.clamp(this.clashCursor.x + (Math.random() - 0.5) * 26, -32, 32);
+        this.clashCursor.y = THREE.MathUtils.clamp(this.clashCursor.y + (Math.random() - 0.5) * 22, -26, 34);
+        this.clashCursor.z = THREE.MathUtils.clamp(this.clashCursor.z + (Math.random() - 0.5) * 26, -24, 28);
+        this.spawnClashRipple(this.clashCursor);
+        this.clashChainRemaining -= 1;
+        this.clashStepTimer = 0.085 + Math.random() * 0.085;
+      }
+    } else {
+      this.clashBurstTimer -= dt;
+      if (this.clashBurstTimer <= 0) {
+        this.clashCursor.set(
+          (Math.random() - 0.5) * 34,
+          (Math.random() - 0.5) * 28 + 6,
+          (Math.random() - 0.5) * 30 + 4,
+        );
+        this.clashChainRemaining = 4 + Math.floor(Math.random() * 4);
+        this.clashStepTimer = 0;
+        this.clashBurstTimer = 3.2 + Math.random() * 3.8;
+      }
+    }
+
+    for (let i = 0; i < this.clashRipples.length; i++) {
+      const r = this.clashRipples[i];
+      if (!r.active) continue;
+      r.age += dt;
+      if (r.age >= r.duration) {
+        r.active = false;
+        r.mesh.visible = false;
+        r.mat.uniforms.uProgress.value = 1.0;
+        continue;
+      }
+      const p = r.age / r.duration;
+      r.mat.uniforms.uProgress.value = p;
+      const sc = 2.0 + Math.pow(p, 0.72) * r.maxScale;
+      r.mesh.scale.setScalar(sc);
+    }
+
+    // 9. Douma Cryokinesis crystalline ice lotuses
+    for (let i = 0; i < this.iceLotuses.length; i++) {
+      const ice = this.iceLotuses[i];
+      _posP.set(
+        ice.basePos.x + Math.sin(elapsed * 0.6 + ice.phase) * 1.8,
+        ice.basePos.y + Math.cos(elapsed * 0.8 + ice.phase) * 2.2,
+        ice.basePos.z + Math.cos(elapsed * 0.55 + ice.phase) * 1.8,
+      );
+      _eulerP.set(Math.sin(elapsed * 0.5 + ice.phase) * 0.35, elapsed * ice.rotSpeed, Math.cos(elapsed * 0.4 + ice.phase) * 0.35);
+      _quatP.setFromEuler(_eulerP);
+      _scaleP.setScalar(ice.scale);
+      _matP.compose(_posP, _quatP, _scaleP);
+      this.iceLotusMesh.setMatrixAt(i, _matP);
+    }
+    this.iceLotusMesh.instanceMatrix.needsUpdate = true;
   }
 
   public dispose(): void {
     this.petalMesh.dispose();
+    this.butterflyMesh.dispose();
+    this.stoneShardMesh.dispose();
+    this.crescentMesh.dispose();
+    this.akazaBlastMesh.dispose();
+    this.iceLotusMesh.dispose();
     this.disposableGeos.forEach((g) => g.dispose());
     this.disposableMats.forEach((m) => m.dispose());
   }

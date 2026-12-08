@@ -66,6 +66,30 @@ func TestIsAllowedWSOrigin(t *testing.T) {
 	if isAllowedWSOrigin(reqSame, nil, true) {
 		t.Fatal("expected non-http(s) scheme origin in prod to be rejected")
 	}
+
+	// Mixed-case host/scheme in allowlist & Origin header
+	reqCase := httptest.NewRequest(http.MethodGet, "/ws", nil)
+	reqCase.Header.Set("Origin", "HTTPS://Dreamerize.APP/")
+	if !isAllowedWSOrigin(reqCase, allow, true) {
+		t.Fatal("expected case-insensitive normalized origin to match allowlist")
+	}
+}
+
+func TestExtractClientIPValidatesProxyHeaders(t *testing.T) {
+	req := httptest.NewRequest(http.MethodGet, "/ws", nil)
+	req.RemoteAddr = "198.51.100.7:54321"
+	req.Header.Set("X-Forwarded-For", "not-an-ip-spoof-string, 203.0.113.5")
+	if got := extractClientIP(req, true); got != "198.51.100.7" {
+		t.Fatalf("expected invalid spoofed XFF to fall back to RemoteAddr, got %q", got)
+	}
+
+	req.Header.Set("CF-Connecting-IP", "203.0.113.42")
+	if got := extractClientIP(req, true); got != "203.0.113.42" {
+		t.Fatalf("expected valid CF-Connecting-IP when trustProxy=true, got %q", got)
+	}
+	if got := extractClientIP(req, false); got != "198.51.100.7" {
+		t.Fatalf("expected RemoteAddr when trustProxy=false, got %q", got)
+	}
 }
 
 func TestSetAPISecurityHeaders(t *testing.T) {

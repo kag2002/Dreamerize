@@ -21,6 +21,21 @@ function easeOutExpo(t: number): number {
   return t >= 1 ? 1 : 1 - Math.pow(2, -9.5 * t);
 }
 
+export type BiwaShiftMode =
+  | 'VORTEX_TWIST'
+  | 'GRAVITY_INVERT'
+  | 'CHASM_SPLIT'
+  | 'CASCADE_ELEVATOR'
+  | 'LABYRINTH_SHUFFLE';
+
+const BIWA_SHIFT_MODES: readonly BiwaShiftMode[] = [
+  'VORTEX_TWIST',
+  'GRAVITY_INVERT',
+  'CHASM_SPLIT',
+  'CASCADE_ELEVATOR',
+  'LABYRINTH_SHUFFLE',
+];
+
 interface SectorState {
   id: number;
   pivot: THREE.Vector3;
@@ -32,6 +47,7 @@ interface SectorState {
   currentQuat: THREE.Quaternion;
   progress: number;
   duration: number;
+  delay: number;
   isMoving: boolean;
   matrix: THREE.Matrix4;
   dirty: boolean;
@@ -167,43 +183,58 @@ function buildStaircaseGeometry(): THREE.BufferGeometry {
 }
 
 /**
- * Builds an ornate Japanese geometric Kumiko balcony railing segment
+ * Builds an ornate Japanese Kōran / Kumiko balcony railing segment with upturned handrail ends & Giboshi finials
  */
 function buildRailingGeometry(): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
   const length = 8.0;
-  const height = 1.25;
+  const height = 1.28;
 
-  // Top, middle, and bottom horizontal rails
-  const topRail = new THREE.BoxGeometry(length, 0.16, 0.18);
+  // Top kōran handrail extending slightly past corner posts + lower horizontal rails
+  const topRail = new THREE.BoxGeometry(length + 0.52, 0.16, 0.2);
   topRail.translate(0, height, 0);
   parts.push(topRail);
 
   const midRail = new THREE.BoxGeometry(length, 0.09, 0.12);
-  midRail.translate(0, height * 0.58, 0);
+  midRail.translate(0, height * 0.62, 0);
   parts.push(midRail);
 
-  const botRail = new THREE.BoxGeometry(length, 0.14, 0.16);
+  const subRail = new THREE.BoxGeometry(length, 0.07, 0.1);
+  subRail.translate(0, height * 0.34, 0);
+  parts.push(subRail);
+
+  const botRail = new THREE.BoxGeometry(length, 0.15, 0.18);
   botRail.translate(0, 0.14, 0);
   parts.push(botRail);
 
-  // Corner newel posts + intermediate kumiko balusters
+  // Corner newel posts with Giboshi lotus-bud finials + intermediate kumiko balusters
   const posts = 9;
   for (let i = 0; i < posts; i++) {
     const x = -length * 0.5 + (i / (posts - 1)) * length;
     const isMajor = i === 0 || i === posts - 1 || i === 4;
-    const w = isMajor ? 0.18 : 0.08;
-    const h = isMajor ? height + 0.18 : height;
+    const w = isMajor ? 0.2 : 0.08;
+    const h = isMajor ? height + 0.22 : height;
     const post = new THREE.BoxGeometry(w, h, w);
     post.translate(x, h * 0.5, 0);
     parts.push(post);
+
+    if (isMajor) {
+      // Sculpted Giboshi (擬宝珠) neck collar & tapered lotus-bud finial cap
+      const neck = new THREE.CylinderGeometry(0.11, 0.13, 0.1, 8);
+      neck.translate(x, h + 0.05, 0);
+      parts.push(neck);
+      const bud = new THREE.ConeGeometry(0.13, 0.26, 8);
+      bud.translate(x, h + 0.22, 0);
+      parts.push(bud);
+    }
   }
 
   return safeMerge(parts);
 }
 
 /**
- * Builds an authentic curved Japanese Kawara roof eave with upturned eaves and ridge beam
+ * Builds an authentic curved Japanese Irimoya Kawara roof eave with stepped Masugumi brackets,
+ * projecting Taruki rafters, ridge beam, and sculpted Onigawara horn finials
  */
 function buildKawaraRoofGeometry(): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
@@ -211,12 +242,12 @@ function buildKawaraRoofGeometry(): THREE.BufferGeometry {
 
   // Curved concave pagoda slope extruded along X
   const shape = new THREE.Shape();
-  shape.moveTo(-4.8, 0.0);
-  shape.quadraticCurveTo(-2.1, 0.55, 0, 2.35);
-  shape.quadraticCurveTo(2.1, 0.55, 4.8, 0.0);
-  shape.lineTo(4.8, -0.35);
-  shape.quadraticCurveTo(2.0, 0.15, 0, 1.85);
-  shape.quadraticCurveTo(-2.0, 0.15, -4.8, -0.35);
+  shape.moveTo(-5.0, 0.08);
+  shape.quadraticCurveTo(-2.15, 0.52, 0, 2.48);
+  shape.quadraticCurveTo(2.15, 0.52, 5.0, 0.08);
+  shape.lineTo(5.0, -0.32);
+  shape.quadraticCurveTo(2.05, 0.14, 0, 1.92);
+  shape.quadraticCurveTo(-2.05, 0.14, -5.0, -0.32);
   shape.closePath();
 
   const roofSlope = new THREE.ExtrudeGeometry(shape, {
@@ -228,17 +259,95 @@ function buildKawaraRoofGeometry(): THREE.BufferGeometry {
   roofSlope.translate(-width * 0.5, 0, 0);
   parts.push(roofSlope);
 
-  // Prominent ridge beam (mune) with decorative end tiles (onigawara)
-  const ridge = new THREE.BoxGeometry(width + 0.8, 0.42, 0.48);
-  ridge.translate(0, 2.38, 0);
+  // Under-eave Taruki rafters & stepped Masugumi (斗組) support brackets along both eaves
+  const rafterCount = 7;
+  for (let r = 0; r < rafterCount; r++) {
+    const rx = -width * 0.45 + (r / (rafterCount - 1)) * (width * 0.9);
+    const rafter = new THREE.BoxGeometry(0.18, 0.22, 9.6);
+    rafter.translate(rx, -0.18, 0);
+    parts.push(rafter);
+  }
+  for (const sz of [-1, 1]) {
+    const purlin = new THREE.BoxGeometry(width + 0.3, 0.26, 0.3);
+    purlin.translate(0, -0.34, sz * 3.85);
+    parts.push(purlin);
+  }
+
+  // Prominent ridge beam (mune) with sculpted Onigawara demon-tile horn finials
+  const ridge = new THREE.BoxGeometry(width + 0.95, 0.46, 0.52);
+  ridge.translate(0, 2.52, 0);
   parts.push(ridge);
 
   for (const side of [-1, 1]) {
-    const endTile = new THREE.BoxGeometry(0.45, 0.78, 0.62);
-    endTile.translate(side * (width * 0.5 + 0.4), 2.55, 0);
-    parts.push(endTile);
+    const baseTile = new THREE.BoxGeometry(0.52, 0.88, 0.68);
+    baseTile.translate(side * (width * 0.5 + 0.44), 2.72, 0);
+    parts.push(baseTile);
+    const horn = new THREE.ConeGeometry(0.28, 0.68, 6);
+    horn.rotateZ(-side * 0.28);
+    horn.translate(side * (width * 0.5 + 0.62), 3.22, 0);
+    parts.push(horn);
   }
 
+  return safeMerge(parts);
+}
+
+/**
+ * Builds diagonal cantilevered Hōzue timber brace struts supporting overhanging corridors & pavilions
+ */
+function buildCantileverBracketGeometry(): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [];
+  for (const sx of [-1, 1]) {
+    // Diagonal timber strut bracing the overhanging terrace back to the tower wall
+    const strut = new THREE.BoxGeometry(0.32, 0.32, 5.2);
+    strut.rotateX(0.68);
+    strut.translate(sx * 3.2, -1.65, 1.55);
+    parts.push(strut);
+    // Horizontal corbel beam under deck
+    const corbel = new THREE.BoxGeometry(0.36, 0.38, 4.4);
+    corbel.translate(sx * 3.2, -0.25, 1.6);
+    parts.push(corbel);
+  }
+  const tieBeam = new THREE.BoxGeometry(7.2, 0.28, 0.3);
+  tieBeam.translate(0, -1.45, 1.55);
+  parts.push(tieBeam);
+  return safeMerge(parts);
+}
+
+/**
+ * Builds a traditional 3-panel split Japanese Noren hanging cloth curtain
+ */
+function buildNorenCurtainGeometry(): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [];
+  const rod = new THREE.CylinderGeometry(0.055, 0.055, 4.4, 6);
+  rod.rotateZ(Math.PI * 0.5);
+  rod.translate(0, 0.05, 0);
+  parts.push(rod);
+  for (let p = -1; p <= 1; p++) {
+    const panel = new THREE.BoxGeometry(1.24, 1.85, 0.06);
+    panel.translate(p * 1.36, -0.92, 0);
+    parts.push(panel);
+  }
+  return safeMerge(parts);
+}
+
+/**
+ * Builds gilded Kazarikanagu / Shachihoko gold-leaf roof ridge & corner finial pair
+ */
+function buildGoldOrnamentGeometry(): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [];
+  // Gilded ridge crest bar + twin upturned golden Shachihoko finials at roof ends
+  const crest = new THREE.BoxGeometry(11.6, 0.16, 0.22);
+  crest.translate(0, 2.8, 0);
+  parts.push(crest);
+  for (const side of [-1, 1]) {
+    const finial = new THREE.ConeGeometry(0.24, 0.92, 6);
+    finial.rotateZ(-side * 0.35);
+    finial.translate(side * 6.08, 3.28, 0);
+    parts.push(finial);
+    const orb = new THREE.OctahedronGeometry(0.28, 0);
+    orb.translate(side * 5.75, 2.95, 0);
+    parts.push(orb);
+  }
   return safeMerge(parts);
 }
 
@@ -550,60 +659,61 @@ export class InfinityCastleArchitecture {
         currentQuat: new THREE.Quaternion(),
         progress: 1,
         duration: 0.85,
+        delay: 0,
         isMoving: false,
         matrix: new THREE.Matrix4(),
         dirty: true,
       });
     }
 
-    // 2. Shared PBR Materials calibrated to Reference Images 1, 2 & 3
+    // 2. Shared PBR Materials calibrated for vibrant ufotable anime Infinity Castle contrast
     const woodMat = new THREE.MeshStandardMaterial({
-      color: 0x5c3626,
+      color: 0x4e291c,
       map: textures.woodMap,
       bumpMap: textures.woodBump,
-      bumpScale: 0.08,
-      roughness: 0.78,
+      bumpScale: 0.09,
+      roughness: 0.76,
       metalness: 0.08,
     });
 
     const tatamiMat = new THREE.MeshStandardMaterial({
-      color: 0xe6be73,
+      color: 0xf2c977,
       map: textures.tatamiMap,
       bumpMap: textures.tatamiBump,
       bumpScale: 0.04,
-      emissive: new THREE.Color(0x6e4318),
-      emissiveIntensity: 0.36,
-      roughness: 0.85,
+      emissive: new THREE.Color(0x8a5216),
+      emissiveIntensity: 0.44,
+      roughness: 0.84,
       metalness: 0.02,
     });
 
     const kawaraMat = new THREE.MeshStandardMaterial({
-      color: 0x322b30,
+      color: 0x26202a,
       map: textures.kawaraMap,
       bumpMap: textures.kawaraBump,
-      bumpScale: 0.14,
-      roughness: 0.42,
-      metalness: 0.38,
+      bumpScale: 0.16,
+      roughness: 0.38,
+      metalness: 0.42,
     });
 
-    // Shoji materials use white emissive tint so per-instance setColorAt drives the
-    // exact Image 2 gold-amber foreground vs fiery crimson-orange background palette!
+    // Shoji materials use white emissive tint so per-instance setColorAt drives vibrant
+    // honey-gold foreground vs blazing tangerine-vermilion background anime palace radiance!
     const shojiFineMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       map: textures.shojiFineMap,
-      emissive: new THREE.Color(0xffb45c),
+      emissive: new THREE.Color(0xffbc4d),
       emissiveMap: textures.shojiFineEmissive,
-      emissiveIntensity: 1.55,
-      roughness: 0.58,
+      emissiveIntensity: 1.92,
+      roughness: 0.72,
       metalness: 0.04,
     });
 
     const shojiTallMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       map: textures.shojiTallMap,
-      emissive: new THREE.Color(0xff9c42),
+      emissive: new THREE.Color(0xffa336),
       emissiveMap: textures.shojiTallEmissive,
-      emissiveIntensity: 1.75,
+      emissiveIntensity: 1.95,
       roughness: 0.55,
       metalness: 0.04,
     });
@@ -611,29 +721,47 @@ export class InfinityCastleArchitecture {
     const marumadoMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       map: textures.marumadoMap,
-      emissive: new THREE.Color(0xffbd68),
+      emissive: new THREE.Color(0xffcb5c),
       emissiveMap: textures.marumadoEmissive,
-      emissiveIntensity: 1.4,
+      emissiveIntensity: 1.95,
       roughness: 0.62,
       metalness: 0.06,
     });
 
     const chochinMat = new THREE.MeshStandardMaterial({
-      color: 0xffd79e,
+      color: 0xffe2ad,
       map: textures.chochinMap,
-      emissive: new THREE.Color(0xff8e32),
+      emissive: new THREE.Color(0xff6218),
       emissiveMap: textures.chochinEmissive,
-      emissiveIntensity: 2.2,
+      emissiveIntensity: 2.85,
       roughness: 0.5,
       metalness: 0.0,
     });
 
+    const goldOrnamentMat = new THREE.MeshStandardMaterial({
+      color: 0xffd25a,
+      emissive: new THREE.Color(0x8c5206),
+      emissiveIntensity: 0.55,
+      roughness: 0.24,
+      metalness: 0.86,
+    });
+
+    const norenMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: textures.woodMap,
+      emissive: new THREE.Color(0x4a1014),
+      emissiveIntensity: 0.28,
+      roughness: 0.86,
+      metalness: 0.02,
+      side: THREE.DoubleSide,
+    });
+
     const andonGlowMat = new THREE.MeshBasicMaterial({
-      color: 0xffe6a8,
+      color: 0xffebad,
     });
 
     const innerBlazeMat = new THREE.MeshBasicMaterial({
-      color: 0xffdd94,
+      color: 0xffe296,
     });
 
     this.disposableMaterials.push(
@@ -644,6 +772,8 @@ export class InfinityCastleArchitecture {
       shojiTallMat,
       marumadoMat,
       chochinMat,
+      goldOrnamentMat,
+      norenMat,
       andonGlowMat,
       innerBlazeMat,
     );
@@ -653,6 +783,9 @@ export class InfinityCastleArchitecture {
     const stairGeo = buildStaircaseGeometry();
     const railingGeo = buildRailingGeometry();
     const roofGeo = buildKawaraRoofGeometry();
+    const bracketGeo = buildCantileverBracketGeometry();
+    const norenGeo = buildNorenCurtainGeometry();
+    const goldOrnamentGeo = buildGoldOrnamentGeometry();
     const chochinGeo = buildChochinGeometry();
     const andonFrameGeo = buildAndonFrameGeometry();
     const andonCoreGeo = new THREE.BoxGeometry(0.42, 0.86, 0.42);
@@ -663,6 +796,9 @@ export class InfinityCastleArchitecture {
       stairGeo,
       railingGeo,
       roofGeo,
+      bracketGeo,
+      norenGeo,
+      goldOrnamentGeo,
       chochinGeo,
       andonFrameGeo,
       andonCoreGeo,
@@ -695,6 +831,9 @@ export class InfinityCastleArchitecture {
     const stairRecs: ColoredRecord[] = [];
     const railingRecs: ColoredRecord[] = [];
     const roofRecs: ColoredRecord[] = [];
+    const bracketRecs: ColoredRecord[] = [];
+    const norenRecs: ColoredRecord[] = [];
+    const goldOrnamentRecs: ColoredRecord[] = [];
     const andonFrameRecs: ColoredRecord[] = [];
     const andonCoreRecs: ColoredRecord[] = [];
 
@@ -727,28 +866,28 @@ export class InfinityCastleArchitecture {
       return tier * 8 + octant;
     };
 
-    // Helper: Color palette matching Image 2 (warm golden-amber inner, fiery crimson-orange outer, dark silhouettes)
+    // Helper: Vibrant ufotable anime palette (radiant honey-gold foreground, blazing amber-tangerine mid, fiery vermilion outer)
     const pickRoomTint = (radius: number, rVal: number): THREE.Color => {
-      if (rVal < 0.14) {
-        // Dark unlit room silhouette for high-contrast depth
-        return new THREE.Color().setHSL(0.03, 0.55, 0.11);
+      if (rVal < 0.12) {
+        // Dark unlit cedar silhouette for crisp anime chiaroscuro depth
+        return new THREE.Color().setHSL(0.03, 0.58, 0.12);
       }
       if (radius < 46) {
-        // Inner ring: luminous honey-gold & warm amber (Image 1 & 2 foreground)
-        const h = 0.08 + rVal * 0.04;
-        const l = 0.58 + rVal * 0.28;
-        return new THREE.Color().setHSL(h, 0.92, l);
-      }
-      if (radius < 78) {
-        // Mid ring: glowing orange-amber & burnt saffron
-        const h = 0.045 + rVal * 0.045;
-        const l = 0.45 + rVal * 0.26;
+        // Inner ring: luminous honey-gold & radiant amber
+        const h = 0.085 + rVal * 0.038;
+        const l = 0.64 + rVal * 0.26;
         return new THREE.Color().setHSL(h, 0.96, l);
       }
-      // Deep outer infinite facades: rich vermilion-red & crimson-orange (Image 2 background)
-      const h = 0.018 + rVal * 0.035;
-      const l = 0.34 + rVal * 0.24;
-      return new THREE.Color().setHSL(h, 0.98, l);
+      if (radius < 78) {
+        // Mid ring: vibrant saffron-tangerine & warm vermilion-gold
+        const h = 0.048 + rVal * 0.045;
+        const l = 0.52 + rVal * 0.26;
+        return new THREE.Color().setHSL(h, 0.98, l);
+      }
+      // Deep outer infinite facades: fiery crimson-vermilion & molten orange
+      const h = 0.016 + rVal * 0.038;
+      const l = 0.40 + rVal * 0.24;
+      return new THREE.Color().setHSL(h, 1.0, l);
     };
 
     // Keep the immediate front of Nakime's stage clear
@@ -824,6 +963,15 @@ export class InfinityCastleArchitecture {
             .addScaledVector(upDir, 0.22);
           pushRec(railingRecs, sectorId, railPos, baseQ, new THREE.Vector3((w * 0.95) / 8, 1, 1));
 
+          // Cantilevered diagonal Hōzue timber support brackets underneath the overhanging terrace
+          if (bracketRecs.length < 220 && radius < 86) {
+            const brPos = roomPos
+              .clone()
+              .addScaledVector(upDir, -h * 0.5 - 0.15)
+              .addScaledVector(fwdDir, d * 0.5);
+            pushRec(bracketRecs, sectorId, brPos, baseQ, new THREE.Vector3(Math.max(0.75, w / 9.2), 1, 1));
+          }
+
           // Pair of glowing square Andon floor lanterns at the terrace corners (Images 1 & 2)
           if (andonFrameRecs.length < 280 && radius < 86) {
             const rightDir = new THREE.Vector3(1, 0, 0).applyQuaternion(baseQ);
@@ -838,20 +986,29 @@ export class InfinityCastleArchitecture {
           }
         }
 
-        // Curved Kawara Roof crowning selected upright & inverted pavilions
-        if (rand() < 0.34 && roofRecs.length < 180) {
+        // Curved Kawara Roof crowning selected upright & inverted pavilions (+ gilded Shachihoko ridge finials)
+        if (rand() < 0.42 && roofRecs.length < 220) {
           const roofPos = roomPos.clone().addScaledVector(upDir, h * 0.5 + 0.1);
-          pushRec(
-            roofRecs,
-            sectorId,
-            roofPos,
-            baseQ,
-            new THREE.Vector3((w + 2.4) / 11.5, 0.95 + rand() * 0.35, (d + 2.6) / 9.4),
-          );
+          const roofScale = new THREE.Vector3((w + 2.4) / 11.5, 0.95 + rand() * 0.35, (d + 2.6) / 9.4);
+          pushRec(roofRecs, sectorId, roofPos, baseQ, roofScale);
+          if (goldOrnamentRecs.length < 180 && radius < 92) {
+            pushRec(goldOrnamentRecs, sectorId, roofPos, baseQ, roofScale);
+          }
+        }
+
+        // Traditional Japanese 3-panel Noren curtains (vermilion-crimson, royal indigo, deep plum) under eaves
+        if (orientIdx === 0 && rand() < 0.32 && norenRecs.length < 140 && radius < 78) {
+          const norenPos = roomPos
+            .clone()
+            .addScaledVector(fwdDir, d * 0.5 + 0.52)
+            .addScaledVector(upDir, h * 0.46);
+          const norenPalette = [0xc81e1e, 0x1e3a8a, 0x7e1d4f, 0xb91c1c, 0x312e81];
+          const norenCol = new THREE.Color(norenPalette[Math.floor(rand() * norenPalette.length)]);
+          pushRec(norenRecs, sectorId, norenPos, baseQ, new THREE.Vector3(Math.max(0.75, w / 8.5), 1.0, 1.0), norenCol);
         }
 
         // Hanging Chochin Paper Lantern swaying under eaves (upright rooms only so gravity looks natural)
-        if (orientIdx === 0 && rand() < 0.38 && this.lanterns.length < 165 && radius < 82) {
+        if (orientIdx === 0 && rand() < 0.48 && this.lanterns.length < 240 && radius < 88) {
           const lanternPos = roomPos
             .clone()
             .addScaledVector(fwdDir, d * 0.5 + 1.2)
@@ -988,6 +1145,9 @@ export class InfinityCastleArchitecture {
     createBatch(stairGeo, woodMat, stairRecs, false);
     createBatch(railingGeo, woodMat, railingRecs, false);
     createBatch(roofGeo, kawaraMat, roofRecs, false);
+    createBatch(bracketGeo, woodMat, bracketRecs, false);
+    createBatch(norenGeo, norenMat, norenRecs, true);
+    createBatch(goldOrnamentGeo, goldOrnamentMat, goldOrnamentRecs, false);
     createBatch(andonFrameGeo, woodMat, andonFrameRecs, false);
     createBatch(andonCoreGeo, andonGlowMat, andonCoreRecs, false);
 
@@ -1025,16 +1185,33 @@ export class InfinityCastleArchitecture {
     this.updateLanterns(0);
   }
 
-  /**
-   * Triggers Nakime's "Biwa Shift": selects 7–11 sectors and snaps them into dramatic
-   * slides, rises/drops, or 90-degree rotations with easeOutExpo punch.
-   * Also pops several sliding Shoji doors open and returns world positions for shockwave rings.
-   */
-  public triggerBiwaShift(): THREE.Vector3[] {
-    const epicenters: THREE.Vector3[] = [];
-    const shiftCount = 8 + Math.floor(Math.random() * 4);
+  private biwaModeIndex = 0;
+  private lastShiftMode: BiwaShiftMode = 'VORTEX_TWIST';
+  private chasmExpanded = false;
 
-    // Pick unique random sector IDs
+  public getLastShiftMode(): BiwaShiftMode {
+    return this.lastShiftMode;
+  }
+
+  /**
+   * Triggers Nakime's 5-Mode Non-Euclidean "Biwa Shift":
+   *   1. VORTEX_TWIST      — Helical counter-rotating Y twists + vertical surge
+   *   2. GRAVITY_INVERT    — Escher 90°/180° X/Z gravity inversion flips
+   *   3. CHASM_SPLIT       — Dramatic radial expansion/contraction opening the blazing chasm
+   *   4. CASCADE_ELEVATOR  — Rapid staggered domino elevation waves (Ben! Ben! Ben!)
+   *   5. LABYRINTH_SHUFFLE — Simultaneous lateral slide + twist + massive shoji door slam
+   */
+  public triggerBiwaShift(explicitMode?: BiwaShiftMode): THREE.Vector3[] {
+    const mode = explicitMode ?? BIWA_SHIFT_MODES[this.biwaModeIndex % BIWA_SHIFT_MODES.length];
+    this.biwaModeIndex += 1;
+    this.lastShiftMode = mode;
+
+    const epicenters: THREE.Vector3[] = [];
+    const shiftCount =
+      mode === 'CHASM_SPLIT' || mode === 'CASCADE_ELEVATOR'
+        ? Math.min(this.sectors.length, 14)
+        : Math.min(this.sectors.length, 10 + Math.floor(Math.random() * 4));
+
     const indices = this.sectors.map((s) => s.id);
     for (let i = indices.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
@@ -1044,57 +1221,93 @@ export class InfinityCastleArchitecture {
     }
 
     const chosen = indices.slice(0, shiftCount);
+    if (mode === 'CHASM_SPLIT') {
+      this.chasmExpanded = !this.chasmExpanded;
+    }
 
     for (let k = 0; k < chosen.length; k++) {
       const s = this.sectors[chosen[k]];
       s.startOffset.copy(s.currentOffset);
       s.startQuat.copy(s.currentQuat);
+      s.targetOffset.copy(s.currentOffset);
+      s.targetQuat.copy(s.currentQuat);
+      s.delay = 0;
 
-      const moveType = Math.random();
-      if (moveType < 0.4) {
-        // Dramatic vertical surge/drop along Y
-        const deltaY = (Math.random() < 0.5 ? 1 : -1) * (10 + Math.random() * 14);
+      if (mode === 'VORTEX_TWIST') {
+        const dir = k % 2 === 0 ? 1 : -1;
+        const deltaY = dir * (14 + Math.random() * 18);
         s.targetOffset.set(
-          THREE.MathUtils.clamp(s.currentOffset.x, -16, 16),
-          THREE.MathUtils.clamp(s.currentOffset.y + deltaY, -28, 28),
-          THREE.MathUtils.clamp(s.currentOffset.z, -16, 16),
+          THREE.MathUtils.clamp(s.currentOffset.x, -26, 26),
+          THREE.MathUtils.clamp(s.currentOffset.y + deltaY, -38, 38),
+          THREE.MathUtils.clamp(s.currentOffset.z, -26, 26),
         );
-      } else if (moveType < 0.78) {
-        // Sharp lateral slide on X or Z
-        const axisX = Math.random() < 0.5;
-        const delta = (Math.random() < 0.5 ? 1 : -1) * (8 + Math.random() * 12);
-        s.targetOffset.set(
-          axisX ? THREE.MathUtils.clamp(s.currentOffset.x + delta, -20, 20) : s.currentOffset.x,
-          s.currentOffset.y,
-          !axisX ? THREE.MathUtils.clamp(s.currentOffset.z + delta, -20, 20) : s.currentOffset.z,
-        );
-      } else {
-        // Crisp 90-degree Escher gravity rotation around sector pivot
-        const rotAxis = Math.floor(Math.random() * 3);
-        const angle = (Math.random() < 0.5 ? 1 : -1) * Math.PI * 0.5;
-        _eulerA.set(
-          rotAxis === 0 ? angle : 0,
-          rotAxis === 1 ? angle : 0,
-          rotAxis === 2 ? angle : 0,
-        );
+        _eulerA.set(0, dir * Math.PI * 0.5, 0);
         _quatA.setFromEuler(_eulerA);
         s.targetQuat.copy(s.currentQuat).multiply(_quatA).normalize();
+        s.duration = 0.82 + Math.random() * 0.28;
+      } else if (mode === 'GRAVITY_INVERT') {
+        const flipX = k % 2 === 0;
+        const angle = (Math.random() < 0.45 ? Math.PI : Math.PI * 0.5) * (Math.random() < 0.5 ? 1 : -1);
+        _eulerA.set(flipX ? angle : 0, 0, !flipX ? angle : 0);
+        _quatA.setFromEuler(_eulerA);
+        s.targetQuat.copy(s.currentQuat).multiply(_quatA).normalize();
+        const lift = (Math.random() - 0.5) * 14;
+        s.targetOffset.y = THREE.MathUtils.clamp(s.currentOffset.y + lift, -36, 36);
+        s.duration = 0.78 + Math.random() * 0.25;
+      } else if (mode === 'CHASM_SPLIT') {
+        const radial = Math.hypot(s.pivot.x, s.pivot.z) || 1;
+        const nx = s.pivot.x / radial;
+        const nz = s.pivot.z / radial;
+        const push = this.chasmExpanded ? 22 + Math.random() * 12 : -(14 + Math.random() * 10);
+        s.targetOffset.set(
+          THREE.MathUtils.clamp(s.currentOffset.x + nx * push, -34, 34),
+          THREE.MathUtils.clamp(s.currentOffset.y + (Math.random() - 0.5) * 10, -34, 34),
+          THREE.MathUtils.clamp(s.currentOffset.z + nz * push, -34, 34),
+        );
+        s.duration = 0.92 + Math.random() * 0.22;
+      } else if (mode === 'CASCADE_ELEVATOR') {
+        const dir = k % 2 === 0 ? 1 : -1;
+        const deltaY = dir * (18 + Math.random() * 18);
+        s.targetOffset.set(
+          s.currentOffset.x,
+          THREE.MathUtils.clamp(s.currentOffset.y + deltaY, -40, 40),
+          s.currentOffset.z,
+        );
+        s.delay = k * 0.065;
+        s.duration = 0.64 + Math.random() * 0.18;
+      } else {
+        // LABYRINTH_SHUFFLE
+        const axisX = Math.random() < 0.5;
+        const delta = (Math.random() < 0.5 ? 1 : -1) * (14 + Math.random() * 16);
+        s.targetOffset.set(
+          axisX ? THREE.MathUtils.clamp(s.currentOffset.x + delta, -30, 30) : s.currentOffset.x,
+          THREE.MathUtils.clamp(s.currentOffset.y + (Math.random() - 0.5) * 16, -36, 36),
+          !axisX ? THREE.MathUtils.clamp(s.currentOffset.z + delta, -30, 30) : s.currentOffset.z,
+        );
+        if (Math.random() < 0.5) {
+          const rotAxis = Math.floor(Math.random() * 3);
+          const angle = (Math.random() < 0.5 ? 1 : -1) * Math.PI * 0.5;
+          _eulerA.set(rotAxis === 0 ? angle : 0, rotAxis === 1 ? angle : 0, rotAxis === 2 ? angle : 0);
+          _quatA.setFromEuler(_eulerA);
+          s.targetQuat.copy(s.currentQuat).multiply(_quatA).normalize();
+        }
+        s.duration = 0.72 + Math.random() * 0.30;
       }
 
       s.progress = 0;
-      s.duration = 0.72 + Math.random() * 0.34;
       s.isMoving = true;
       s.dirty = true;
 
-      if (epicenters.length < 3) {
+      if (epicenters.length < 4) {
         epicenters.push(s.pivot.clone().add(s.currentOffset).multiplyScalar(0.55));
       }
     }
 
-    // Pop 6–10 sliding shoji doors open (and close previously opened ones)
+    // Pop sliding shoji doors open/shut (dramatic mass slam during LABYRINTH_SHUFFLE)
+    const doorToggleChance = mode === 'LABYRINTH_SHUFFLE' ? 0.58 : 0.34;
     for (let i = 0; i < this.slidingDoors.length; i++) {
       const door = this.slidingDoors[i];
-      if (Math.random() < 0.28) {
+      if (Math.random() < doorToggleChance) {
         door.targetOpen = door.targetOpen > 0.5 ? 0 : 1;
       }
     }
@@ -1194,6 +1407,10 @@ export class InfinityCastleArchitecture {
       const s = this.sectors[i];
       if (!s.isMoving) {
         s.dirty = false;
+        continue;
+      }
+      if (s.delay > 0) {
+        s.delay = Math.max(0, s.delay - dt);
         continue;
       }
       anyMoving = true;

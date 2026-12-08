@@ -227,7 +227,7 @@ describe('Space API Integration Tests', () => {
 
   describe('3D Asset Upload & Serving (POST/GET /api/spaces/assets)', () => {
     const sampleSplatBytes = Buffer.alloc(64, 0x2a);
-    const sampleGlbBytes = Buffer.from('glTF\x02\x00\x00\x00\x14\x00\x00\x00', 'binary');
+    const sampleGlbBytes = Buffer.from('glTF\x02\x00\x00\x00\x0c\x00\x00\x00', 'binary');
 
     it('returns 401 Unauthorized when unauthenticated user uploads an asset', async () => {
       const res = await request(app)

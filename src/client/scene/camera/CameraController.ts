@@ -44,6 +44,8 @@ export class CameraController implements ICameraController<ISpace> {
   private focusReady = false;
   private readonly focusAnchor = new THREE.Vector3();
   private readonly focusTarget = new THREE.Vector3();
+  private readonly tmpFocusDefaultAnchor = new THREE.Vector3();
+  private readonly tmpFocusDefaultTarget = new THREE.Vector3();
   private focusYaw = 0;
   private focusPitch = -0.4;
   private focusRoll = -0.055;
@@ -649,15 +651,13 @@ export class CameraController implements ICameraController<ISpace> {
       this.fpvController.clearMotionAndLookState();
       if (targetMode === 'focus_window') {
         if (!this.focusReady) {
-          this.setFocusWindowPose(
-            new THREE.Vector3(
-              this.camera.position.x,
-              this.camera.position.y + 8,
-              this.camera.position.z + 10
-            ),
-            this.camera.position.clone(),
-            -0.055
+          this.tmpFocusDefaultAnchor.set(
+            this.camera.position.x,
+            this.camera.position.y + 8,
+            this.camera.position.z + 10
           );
+          this.tmpFocusDefaultTarget.copy(this.camera.position);
+          this.setFocusWindowPose(this.tmpFocusDefaultAnchor, this.tmpFocusDefaultTarget, -0.055);
         }
         this.applyFocusPose(true, 0);
       } else if (targetMode === 'first_person') {
@@ -692,15 +692,13 @@ export class CameraController implements ICameraController<ISpace> {
       this.fpvController.clearMotionAndLookState();
       this.wanderController.resetLookOffset();
       if (!this.focusReady) {
-        this.setFocusWindowPose(
-          new THREE.Vector3(
-            this.camera.position.x,
-            this.camera.position.y + 8,
-            this.camera.position.z + 10
-          ),
-          this.camera.position.clone(),
-          -0.055
+        this.tmpFocusDefaultAnchor.set(
+          this.camera.position.x,
+          this.camera.position.y + 8,
+          this.camera.position.z + 10
         );
+        this.tmpFocusDefaultTarget.copy(this.camera.position);
+        this.setFocusWindowPose(this.tmpFocusDefaultAnchor, this.tmpFocusDefaultTarget, -0.055);
       }
       toPose = this.computeFocusPose();
     } else if (targetMode === 'auto_wander') {

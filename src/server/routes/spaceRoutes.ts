@@ -99,13 +99,19 @@ function isContainedPath(baseDir: string, targetPath: string): boolean {
   return normalizedTarget.startsWith(normalizedBase + path.sep);
 }
 
-function hasValidAssetSignature(ext: string, buf: Buffer): boolean {
+export function hasValidAssetSignature(ext: string, buf: Buffer): boolean {
   if (ext === 'glb') {
-    // glTF 2.0 binary magic header: 'glTF' (0x67 0x6c 0x54 0x46)
-    return buf.length >= 12 && buf[0] === 0x67 && buf[1] === 0x6c && buf[2] === 0x54 && buf[3] === 0x46;
+    // glTF 2.0 binary header: 'glTF' magic (4B) + version === 2 (4B LE) + total byte length === buf.length (4B LE)
+    if (buf.length < 12) return false;
+    if (buf[0] !== 0x67 || buf[1] !== 0x6c || buf[2] !== 0x54 || buf[3] !== 0x46) return false;
+    const version = buf.readUInt32LE(4);
+    const declaredLength = buf.readUInt32LE(8);
+    return version === 2 && declaredLength === buf.length;
   }
   if (ext === 'ply') {
-    return buf.length >= 4 && buf.subarray(0, 3).toString('ascii') === 'ply';
+    if (buf.length < 16) return false;
+    const head = buf.subarray(0, Math.min(buf.length, 4096)).toString('ascii');
+    return /^ply\r?\n/.test(head) && /(?:^|\r?\n)end_header(?:\r?\n|$)/.test(head);
   }
   if (ext === 'splat') {
     return buf.length >= 32 && buf.length % 32 === 0;
@@ -236,6 +242,11 @@ router.get('/assets/:filename', assetDownloadRateLimit, async (req: Request, res
     ]);
     if (!realAsset.startsWith(realRoot + path.sep)) {
       res.status(400).json({ error: 'BadRequest', message: 'Invalid asset path' });
+      return;
+    }
+    const st = await fs.promises.stat(realAsset);
+    if (!st.isFile()) {
+      res.status(404).json({ error: 'NotFound', message: 'Asset not found' });
       return;
     }
     await fs.promises.access(realAsset, fs.constants.R_OK);

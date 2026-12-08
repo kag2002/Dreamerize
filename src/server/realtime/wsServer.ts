@@ -46,12 +46,25 @@ export function formatWsDiagnostic(code: string): string {
   return WS_DIAGNOSTIC_ALLOWLIST[code] ?? 'Protocol error';
 }
 
+export function normalizeWsOrigin(raw: string): string | null {
+  const trimmed = raw.trim().replace(/\/+$/, '');
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
+    if (!parsed.host) return null;
+    return `${parsed.protocol.toLowerCase()}//${parsed.host.toLowerCase()}`;
+  } catch {
+    return null;
+  }
+}
+
 function parseEnvAllowedOrigins(): Set<string> {
   const raw = process.env.ALLOWED_ORIGINS || '';
   const out = new Set<string>();
   for (const part of raw.split(',')) {
-    const trimmed = part.trim().replace(/\/+$/, '');
-    if (trimmed) out.add(trimmed);
+    const normalized = normalizeWsOrigin(part);
+    if (normalized) out.add(normalized);
   }
   return out;
 }
@@ -63,17 +76,22 @@ export function isAllowedWsOrigin(
   isProduction = process.env.NODE_ENV === 'production',
 ): boolean {
   if (!origin) return true;
-  const normalizedOrigin = origin.trim().replace(/\/+$/, '');
+  const normalizedOrigin = normalizeWsOrigin(origin);
   if (!normalizedOrigin) return false;
   if (allowedOrigins.size > 0) {
-    return allowedOrigins.has(normalizedOrigin);
+    if (allowedOrigins.has(normalizedOrigin)) return true;
+    // Support callers passing raw un-normalized entries into options.allowedOrigins
+    for (const entry of allowedOrigins) {
+      if (normalizeWsOrigin(entry) === normalizedOrigin) return true;
+    }
+    return false;
   }
   if (!isProduction) return true;
   // In production without explicit ALLOWED_ORIGINS, allow only same-host http(s) browser origins
   if (hostHeader) {
     try {
       const parsed = new URL(normalizedOrigin);
-      return (parsed.protocol === 'http:' || parsed.protocol === 'https:') && parsed.host === hostHeader;
+      return parsed.host.toLowerCase() === hostHeader.trim().toLowerCase();
     } catch {
       return false;
     }
@@ -194,7 +212,18 @@ export function attachRoomWebSocketServer(
   wss.on('connection', (ws, req) => {
     const clientId = `usr_${randomUUID().replace(/-/g, '').slice(0, 12)}`;
     const ip = getClientIp(req);
-    ipConnCounts.set(ip, (ipConnCounts.get(ip) ?? 0) + 1);
+    const currentIpCount = ipConnCounts.get(ip) ?? 0;
+    if (wss.clients.size > maxTotalConnections) {
+      recordDiagnostic('SERVER_FULL');
+      ws.close(1013, formatWsDiagnostic('SERVER_FULL'));
+      return;
+    }
+    if (currentIpCount >= maxConnectionsPerIp) {
+      recordDiagnostic('IP_LIMIT');
+      ws.close(1013, formatWsDiagnostic('IP_LIMIT'));
+      return;
+    }
+    ipConnCounts.set(ip, currentIpCount + 1);
     aliveSockets.set(ws, true);
 
     let released = false;

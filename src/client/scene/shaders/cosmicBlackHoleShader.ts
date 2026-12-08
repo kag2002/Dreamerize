@@ -490,7 +490,7 @@ export function createCosmicNebulaSkyMaterial(customUniforms?: Partial<{
         mwCol = mix(mwCol, accretionEmber, smoothstep(0.50, 0.88, n2) * 0.72 * galSpine);
 
         // Volumetric horizon nebula clouds providing subtle cool atmospheric separation behind mountain ridges
-        float horizMask = smoothstep(-0.14, 0.02, dir.y) * smoothstep(0.48, 0.05, dir.y);
+        float horizMask = smoothstep(-0.14, 0.02, dir.y) * (1.0 - smoothstep(0.05, 0.48, dir.y));
         float azimAngle = atan(dir.z, dir.x);
         vec3 hCoord1 = vec3(dir.x * 3.1 + t * 0.7, dir.y * 7.8, dir.z * 3.1 - t * 0.5);
         vec3 hCoord2 = vec3(dir.x * 6.2 - t * 1.1, dir.y * 12.5 + 1.3, dir.z * 6.2 + t * 0.8);
@@ -755,7 +755,7 @@ export function createSchwarzschildBlackHoleMaterial(bhScale = 6.8): THREE.Shade
         // Razor-bright thin Einstein Photon Ring strictly outside the critical shadow boundary (b_crit)
         if (!hitHorizon && minR < 3.15 && bImpact >= B_CRIT * 0.996) {
           float bExcess = max(bImpact - B_CRIT, 0.0);
-          float photonProximity = smoothstep(3.15, 1.50, minR);
+          float photonProximity = 1.0 - smoothstep(1.50, 3.15, minR);
           float razorRing = exp(-pow(bExcess / 0.028, 2.0)) * 1.48 * photonProximity;
           float innerGlow = exp(-pow(bExcess / 0.11, 2.0)) * 0.24 * photonProximity;
 
@@ -854,7 +854,7 @@ export function createAccretionDiskMaterial(): THREE.ShaderMaterial {
         float dustLane = smoothstep(0.10, 0.80, ringPattern * 0.46 + nB * 0.28 + nC * 0.16 + nD * 0.10);
 
         float innerFade = smoothstep(0.183, 0.200, r);
-        float outerFade = smoothstep(0.99, 0.40, r);
+        float outerFade = 1.0 - smoothstep(0.40, 0.99, r);
         float radialProfile = innerFade * outerFade;
 
         // Intense ISCO (Innermost Stable Circular Orbit) razor-hot plasma crest
@@ -995,7 +995,7 @@ export function createLensingHaloMaterial(): THREE.ShaderMaterial {
         float upperArch = upperMask * upperInBounds * upperEnv * (0.42 + 0.96 * upperStream);
 
         // Lower lensed arch (underside of back disk bent around bottom of shadow)
-        float lowerMask = smoothstep(0.12, -0.20, diskV);
+        float lowerMask = 1.0 - smoothstep(-0.20, 0.12, diskV);
         float lowerT = clamp((r - rPhoton) / max(lowerWidth, 0.01), 0.0, 1.0);
         float lowerInBounds = step(rPhoton - 0.004, r) * step(r, rPhoton + lowerWidth);
         float lowerStream = archFilaments(lowerT, -phi, 1.0, uSwirlSpeed);
@@ -1003,7 +1003,7 @@ export function createLensingHaloMaterial(): THREE.ShaderMaterial {
         float lowerArch = lowerMask * lowerInBounds * lowerEnv * (0.34 + 0.84 * lowerStream) * 0.74;
 
         // Soft outer gravitational bloom (zero polygon banding)
-        float outerGlow = exp(-max(r - rPhoton, 0.0) * 7.2) * (0.14 + 0.22 * vertFrac) * smoothstep(0.99, 0.62, r);
+        float outerGlow = exp(-max(r - rPhoton, 0.0) * 7.2) * (0.14 + 0.22 * vertFrac) * (1.0 - smoothstep(0.62, 0.99, r));
 
         float blueShift = smoothstep(0.05, 0.90, approach);
         float redShift = smoothstep(0.05, 0.90, -approach);
@@ -1024,7 +1024,7 @@ export function createLensingHaloMaterial(): THREE.ShaderMaterial {
         col += archCol * (upperArch + lowerArch) * doppler * 0.88 * bassBoost;
         col += mix(archMidColor, vec3(0.45, 0.20, 0.65), 0.42) * (photonAura + outerGlow) * doppler * 0.68;
 
-        float alpha = clamp((primaryPhoton * 0.96 + secondaryPhoton * 0.72 + upperArch + lowerArch + outerGlow + photonAura * 0.55) * smoothstep(0.99, 0.72, r) * eventHorizonClip, 0.0, 1.0);
+        float alpha = clamp((primaryPhoton * 0.96 + secondaryPhoton * 0.72 + upperArch + lowerArch + outerGlow + photonAura * 0.55) * (1.0 - smoothstep(0.72, 0.99, r)) * eventHorizonClip, 0.0, 1.0);
         if (alpha < 0.008) discard;
 
         gl_FragColor = vec4(col * eventHorizonClip, alpha);
@@ -1088,7 +1088,7 @@ export function createSurrealSunMaterial(): THREE.ShaderMaterial {
 
         // Active magnetic sunspot clusters surrounded by churning white-hot flare faculae
         float spotField = fbm3(vLocalPos * 3.4 - driftA * 0.72);
-        float sunspotMask = smoothstep(0.25, 0.12, spotField);
+        float sunspotMask = 1.0 - smoothstep(0.12, 0.25, spotField);
         float faculaeField = fbm3(vLocalPos * 4.2 + driftB * 1.15);
         float flarePulse = 0.75 + 0.25 * sin(uTime * 2.4 + spotField * 14.0);
         float faculaeMask = smoothstep(0.62, 0.90, faculaeField) * flarePulse;
@@ -1184,7 +1184,7 @@ export function createSolarCoronaMaterial(): THREE.ShaderMaterial {
         wisps += organicProminenceWisp(p, r, angle, limbR, -1.94, 0.38, 0.13, 2.7);
         wisps += organicProminenceWisp(p, r, angle, limbR, 2.48, 0.30, 0.10, 4.9);
 
-        float edgeFade = smoothstep(0.99, 0.42, r) * smoothstep(limbR - 0.012, limbR + 0.010, r);
+        float edgeFade = (1.0 - smoothstep(0.42, 0.99, r)) * smoothstep(limbR - 0.012, limbR + 0.010, r);
         float bassBoost = 1.0 + uBassEnergy * 0.24;
 
         vec3 whiteGold = vec3(1.65, 1.22, 0.68);
@@ -1327,7 +1327,7 @@ export function createGasGiantMaterial(): THREE.ShaderMaterial {
         // Iridescent Great Storm Eye + anticyclonic collar vortex on the sunlit hemisphere
         vec3 stormDir = normalize(vec3(0.35, -0.18, -0.92));
         float stormDist = length(vLocalPos - stormDir);
-        float stormMask = smoothstep(0.34, 0.04, stormDist);
+        float stormMask = 1.0 - smoothstep(0.04, 0.34, stormDist);
         float stormCollar = exp(-pow((stormDist - 0.24) * 14.0, 2.0));
         float stormSwirl = fbm3(vLocalPos * 13.0 + vec3(uTime * 0.16, 0.0, 0.0));
 
@@ -1408,7 +1408,7 @@ export function createPlanetaryRingMaterial(
         float r = length(vLocalPos.xy);
         float t = clamp((r - uInnerRadius) / max(uOuterRadius - uInnerRadius, 0.01), 0.0, 1.0);
 
-        float edgeFade = smoothstep(0.0, 0.05, t) * smoothstep(1.0, 0.91, t);
+        float edgeFade = smoothstep(0.0, 0.05, t) * (1.0 - smoothstep(0.91, 1.0, t));
         // Razor-sharp Cassini, Encke & Maxwell radial ring divisions + bright B-ring shoulder
         float dCassini = (t - 0.58) * 50.0;
         float dEncke = (t - 0.84) * 68.0;
@@ -1686,7 +1686,7 @@ export function createOrbitalMotesMaterial(): THREE.ShaderMaterial {
         if (vTwinkle <= 0.01) discard;
         float d = length(gl_PointCoord - 0.5);
         if (d > 0.5) discard;
-        float core = pow(smoothstep(0.5, 0.04, d), 2.0);
+        float core = pow(1.0 - smoothstep(0.04, 0.5, d), 2.0);
         gl_FragColor = vec4(vColor * 0.72, core * vTwinkle * 0.65);
         #include <fog_fragment>
       }
@@ -1973,7 +1973,7 @@ export function createObsidianTerrainMaterial(pbrSet?: BasaltPbrTextureSet): THR
 
         vec3 moonAlbedo = mix(highlandCol, mariaCol, mariaMask * 0.74);
         moonAlbedo *= mix(0.84, 1.18, dustFbm) * mix(0.88, 1.12, microGrain) * mix(0.86, 1.14, ridgeStrata) * texDustMod;
-        moonAlbedo = mix(moonAlbedo, craterFloorCol, smoothstep(-0.10, -0.85, craterRelief) * 0.72);
+        moonAlbedo = mix(moonAlbedo, craterFloorCol, (1.0 - smoothstep(-0.85, -0.10, craterRelief)) * 0.72);
         moonAlbedo = mix(moonAlbedo, ejectaRimCol, ejectaMask * 0.48);
         moonAlbedo = mix(moonAlbedo, calderaWallCol, smoothstep(138.0, 235.0, dist) * 0.62);
         moonAlbedo *= 0.92 + 0.14 * fineDust + 0.10 * dustDrift;
@@ -2012,7 +2012,7 @@ export function createObsidianTerrainMaterial(pbrSet?: BasaltPbrTextureSet): THR
         vec2 rPerp = vec2(-rDir.y, rDir.x);
         float rAlong = dot(p - riftStart, rDir);
         float rCross = dot(p - riftStart, rPerp) + fbm2(p * 0.07) * 5.2;
-        float riftBand = smoothstep(8.0, 0.0, abs(rCross)) * smoothstep(0.0, 16.0, rAlong) * smoothstep(130.0, 88.0, rAlong);
+        float riftBand = (1.0 - smoothstep(0.0, 8.0, abs(rCross))) * smoothstep(0.0, 16.0, rAlong) * (1.0 - smoothstep(88.0, 130.0, rAlong));
         float fissureNoise = 1.0 - abs(noise2(p * 0.48 + vec2(fbm2(p * 0.14) * 2.2)) * 2.0 - 1.0);
         float fissureVein = pow(clamp(fissureNoise, 0.0, 1.0), 38.0) * riftBand;
 
@@ -2180,7 +2180,7 @@ export function createCrystalMonolithMaterial(): THREE.ShaderMaterial {
         vec3 basaltBase = vec3(0.026, 0.030, 0.042) * (0.76 + 0.48 * grain);
         float seamWave = 1.0 - abs(noise3(vWorldPos * vec3(1.4, 2.8, 1.4)) * 2.0 - 1.0);
         float jointRing = 1.0 - abs(sin(vLocalY * 3.8 + grain * 1.6));
-        float recessedSeam = pow(clamp(seamWave, 0.0, 1.0), 28.0) * smoothstep(2.2, -0.4, vLocalY)
+        float recessedSeam = pow(clamp(seamWave, 0.0, 1.0), 28.0) * (1.0 - smoothstep(-0.4, 2.2, vLocalY))
                            + pow(clamp(jointRing, 0.0, 1.0), 22.0) * 0.45;
         float pulse = 0.78 + 0.22 * sin(uTime * 1.4 + vWorldPos.x * 0.3 + vWorldPos.z * 0.3);
 
@@ -2253,7 +2253,7 @@ export function createPortalAbyssalVortexMaterial(): THREE.ShaderMaterial {
         float starCell = floor(lensedUv.x * 26.0) * 19.7 + floor(lensedUv.y * 26.0) * 43.3;
         vec2 starGrid = fract(lensedUv * 26.0) - 0.5;
         float starRnd = fract(sin(starCell) * 43758.5453);
-        float warpedStar = step(0.935, starRnd) * pow(smoothstep(0.24, 0.02, length(starGrid)), 3.2);
+        float warpedStar = step(0.935, starRnd) * pow(1.0 - smoothstep(0.02, 0.24, length(starGrid)), 3.2);
 
         // 2. Crisp concentric liquid-quicksilver caustic ripples + sharp sheared plasma filaments (zero blurry blobs!)
         float fbmWarp = fbm2(vec2(r * 4.2 - flow * 0.32, ang * 2.0 + logR * 1.4));

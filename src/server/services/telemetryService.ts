@@ -238,12 +238,20 @@ class TelemetryStore {
   }
 
   private normalizeRoute(req: Request): string {
-    const rawPath = (req.baseUrl || '') + (req.route?.path || req.path || '/');
+    const method = (req.method || 'GET').toUpperCase().slice(0, 12);
+    if (!req.route) {
+      const rawUrlPath = (req.baseUrl || '') + (req.path || '/');
+      if (!rawUrlPath.startsWith('/api/')) {
+        return `${method} /*unmatched`;
+      }
+    }
+    const rawPath = ((req.baseUrl || '') + (req.route?.path || req.path || '/')).slice(0, 160);
     const cleaned = rawPath
       .replace(/\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, '/:uuid')
       .replace(/\/space-[a-zA-Z0-9_-]+/g, '/:spaceId')
-      .replace(/\/[a-zA-Z0-9._-]+\.(splat|ply|glb|mp3|ogg|jpg|png|svg|js|css)$/i, '/:asset');
-    return `${req.method} ${cleaned}`;
+      .replace(/\/[a-zA-Z0-9._-]+\.(splat|ply|glb|mp3|ogg|jpg|png|svg|js|css)$/i, '/:asset')
+      .slice(0, 96);
+    return `${method} ${cleaned}`;
   }
 
   public recordHttpRequest(

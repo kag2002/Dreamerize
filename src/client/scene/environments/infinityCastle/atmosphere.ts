@@ -74,7 +74,7 @@ const ABYSS_RIFT_FRAGMENT = /* glsl */ `
     float haze = exp(-d * 2.1) * (0.5 + 0.5 * n1);
 
     // Fade smoothly at extreme top/bottom ends
-    float vFade = smoothstep(0.0, 0.14, vUv.y) * smoothstep(1.0, 0.86, vUv.y);
+    float vFade = smoothstep(0.0, 0.14, vUv.y) * (1.0 - smoothstep(0.86, 1.0, vUv.y));
 
     // Soften grazing angles on crossed planes so planes never pop harshly
     vec3 viewDir = normalize(cameraPosition - vWorldPos);
@@ -126,7 +126,7 @@ const EMBER_VERTEX = /* glsl */ `
     vKind = aKind;
     vTwinkle = 0.65 + 0.35 * sin(uTime * (2.5 + aSpeed * 3.5) + aPhase * 5.0);
     // Distance atmospheric fade
-    vAlpha = smoothstep(185.0, 24.0, dist) * smoothstep(2.0, 9.0, dist);
+    vAlpha = (1.0 - smoothstep(24.0, 185.0, dist)) * smoothstep(2.0, 9.0, dist);
 
     float basePx = aKind > 0.5 ? aSize * 1.65 : aSize;
     gl_PointSize = clamp((basePx * 195.0 * uPixelRatio) / dist, 1.5, 42.0);
@@ -145,7 +145,7 @@ const EMBER_FRAGMENT = /* glsl */ `
     if (d > 0.5) discard;
 
     // Soft circular bokeh orb vs crisp hot ember spark
-    float orb = smoothstep(0.5, 0.08, d);
+    float orb = 1.0 - smoothstep(0.08, 0.5, d);
     float core = exp(-d * 7.5);
 
     vec3 emberCol = mix(vec3(1.0, 0.34, 0.08), vec3(1.0, 0.88, 0.52), core);
@@ -184,7 +184,7 @@ const GODRAY_FRAGMENT = /* glsl */ `
     float fresnel = pow(abs(dot(viewDir, vNormalWorld)), 1.9);
 
     // Smooth longitudinal fade from source to tip
-    float along = smoothstep(0.0, 0.22, vUv.y) * smoothstep(1.0, 0.12, vUv.y);
+    float along = smoothstep(0.0, 0.22, vUv.y) * (1.0 - smoothstep(0.12, 1.0, vUv.y));
 
     // Subtle drifting dust shaft striations
     float shimmer = 0.78 + 0.22 * sin(vUv.x * 18.0 + uTime * 0.45 + vUv.y * 5.0);
@@ -213,8 +213,8 @@ const SHOCKWAVE_FRAGMENT = /* glsl */ `
     if (r > 1.0) discard;
 
     // Expanding double-ring shockwave wave front
-    float front1 = smoothstep(0.08, 0.0, abs(r - uProgress));
-    float front2 = smoothstep(0.14, 0.0, abs(r - (uProgress - 0.13))) * 0.55;
+    float front1 = 1.0 - smoothstep(0.0, 0.08, abs(r - uProgress));
+    float front2 = (1.0 - smoothstep(0.0, 0.14, abs(r - (uProgress - 0.13)))) * 0.55;
     float fade = pow(1.0 - uProgress, 1.5);
 
     vec3 col = mix(vec3(1.0, 0.38, 0.12), vec3(1.0, 0.92, 0.68), front1);
@@ -226,7 +226,6 @@ const SHOCKWAVE_FRAGMENT = /* glsl */ `
 
 export class CastleAtmosphere {
   public readonly group = new THREE.Group();
-  private riftMaterial!: THREE.ShaderMaterial;
   private emberMaterial!: THREE.ShaderMaterial;
   private godRayMaterials: THREE.ShaderMaterial[] = [];
   private shockwaves: ShockwaveInstance[] = [];
@@ -237,38 +236,9 @@ export class CastleAtmosphere {
   private disposableMats: THREE.Material[] = [];
 
   constructor(pixelRatio: number) {
-    this.buildCentralAbyssRift();
     this.buildEmbersAndDust(pixelRatio);
     this.buildVolumetricGodRays();
     this.buildShockwavePool();
-  }
-
-  private buildCentralAbyssRift(): void {
-    // Three intersecting vertical planes forming a volumetric 360-degree blazing rift down the abyss (Image 3)
-    const riftGeo = new THREE.PlaneGeometry(24, 380, 1, 1);
-    this.disposableGeos.push(riftGeo);
-
-    this.riftMaterial = new THREE.ShaderMaterial({
-      vertexShader: ABYSS_RIFT_VERTEX,
-      fragmentShader: ABYSS_RIFT_FRAGMENT,
-      uniforms: {
-        uTime: { value: 0 },
-        uSurge: { value: 0 },
-      },
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      side: THREE.DoubleSide,
-    });
-    this.disposableMats.push(this.riftMaterial);
-
-    for (let i = 0; i < 3; i++) {
-      const plane = new THREE.Mesh(riftGeo, this.riftMaterial);
-      plane.rotation.y = (i / 3) * Math.PI;
-      plane.position.set(0, 0, -4);
-      plane.renderOrder = 2;
-      this.group.add(plane);
-    }
   }
 
   private buildEmbersAndDust(pixelRatio: number): void {
@@ -429,9 +399,6 @@ export class CastleAtmosphere {
 
   public update(dt: number, elapsed: number, cameraPos: THREE.Vector3): void {
     this.surgeIntensity = THREE.MathUtils.damp(this.surgeIntensity, 0, 3.2, dt);
-
-    this.riftMaterial.uniforms.uTime.value = elapsed;
-    this.riftMaterial.uniforms.uSurge.value = this.surgeIntensity;
 
     this.emberMaterial.uniforms.uTime.value = elapsed;
     this.emberMaterial.uniforms.uSurge.value = this.surgeIntensity;

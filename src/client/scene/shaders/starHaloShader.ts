@@ -81,7 +81,7 @@ export const starHaloFragmentShader = /* glsl */ `
     vec2 ur = vec2(u.x * ca - u.y * sa, u.x * sa + u.y * ca);
     float spikeA = exp(-abs(ur.x) * 42.0) * exp(-abs(ur.y) * 6.5);
     float spikeB = exp(-abs(ur.y) * 42.0) * exp(-abs(ur.x) * 6.5);
-    float diffraction = (spikeA + spikeB) * 0.36 * smoothstep(0.42, 0.02, r);
+    float diffraction = (spikeA + spikeB) * 0.36 * (1.0 - smoothstep(0.02, 0.42, r));
 
     // Crisp concentric broken Van Gogh impasto brushstroke rings (individual curved oil dabs, zero blurry airbrush!)
     float breathe = 0.92 + 0.08 * sin(uPulseSpeed * uTime * 0.85 + uPhaseOffset);
@@ -106,7 +106,7 @@ export const starHaloFragmentShader = /* glsl */ `
                + uCoronaColor * outerCorona * 0.75;
     float alpha = clamp((core * 1.35 + diffraction * 0.42 + warmRings * 0.88 + outerCorona * 0.52), 0.0, 1.0) * uIntensity;
 
-    float edgeFade = smoothstep(1.0, 0.55, r);
+    float edgeFade = 1.0 - smoothstep(0.55, 1.0, r);
     alpha *= edgeFade;
 
     if (alpha < 0.004) {

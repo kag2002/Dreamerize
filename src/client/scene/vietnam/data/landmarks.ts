@@ -197,10 +197,10 @@ export const VIETNAM_POI_SPECS: ReadonlyArray<PoiSpec> = [
   {
     name: 'Chùa Hương & Suối Yến',
     region: 'I. Miền Bắc',
-    x: 184.5,
-    z: -146.5,
-    elevationOffset: 9.2,
-    lookAt: [212.0, 19.2, -184.0],
+    x: 193.0,
+    z: -154.0,
+    elevationOffset: 11.8,
+    lookAt: [213.0, 19.5, -184.5],
     dwellTime: 9.0
   },
   {
@@ -278,10 +278,10 @@ export const VIETNAM_POI_SPECS: ReadonlyArray<PoiSpec> = [
   {
     name: 'Chùa Bái Đính & Cố Đô Hoa Lư — Ninh Bình',
     region: 'I. Miền Bắc',
-    x: 446.0,
-    z: -566.0,
-    elevationOffset: 14.5,
-    lookAt: [458.0, 20.0, -640.0],
+    x: 438.5,
+    z: -586.5,
+    elevationOffset: 11.2,
+    lookAt: [464.0, 27.5, -638.0],
     dwellTime: 10.0
   },
   {
@@ -326,10 +326,10 @@ export const VIETNAM_POI_SPECS: ReadonlyArray<PoiSpec> = [
   {
     name: 'Cầu Rồng — Đà Nẵng',
     region: 'II. Miền Trung & Tây Nguyên',
-    x: 450.0,
-    z: 12.0,
-    elevationOffset: 14.5,
-    lookAt: [385.0, 15.5, -35.0],
+    x: 422.0,
+    z: -2.0,
+    elevationOffset: 8.5,
+    lookAt: [406.0, 15.5, -34.0],
     dwellTime: 9.0
   },
   {
@@ -344,19 +344,19 @@ export const VIETNAM_POI_SPECS: ReadonlyArray<PoiSpec> = [
   {
     name: 'Động Phong Nha — Kẻ Bàng',
     region: 'II. Miền Trung & Tây Nguyên',
-    x: 289.5,
-    z: -226.0,
-    elevationOffset: 2.4,
-    lookAt: [292.0, 10.5, -264.0],
+    x: 288.5,
+    z: -233.0,
+    elevationOffset: 3.1,
+    lookAt: [292.0, 9.2, -264.0],
     dwellTime: 9.0
   },
   {
     name: 'Thánh địa Mỹ Sơn — Quảng Nam',
     region: 'II. Miền Trung & Tây Nguyên',
-    x: -322.0,
-    z: -130.0,
-    elevationOffset: 11.5,
-    lookAt: [-352.0, 11.5, -155.0],
+    x: -332.5,
+    z: -145.5,
+    elevationOffset: 4.8,
+    lookAt: [-355.0, 14.5, -156.0],
     dwellTime: 9.0
   },
   {
@@ -434,11 +434,11 @@ export const VIETNAM_POI_SPECS: ReadonlyArray<PoiSpec> = [
   {
     name: 'Chùa Thiên Mụ — Tháp Phước Duyên 7 Tầng (Huế)',
     region: 'II. Miền Trung & Tây Nguyên',
-    x: -956.5,
-    z: 174.5,
-    elevationOffset: 7.2,
-    minY: 8.5,
-    lookAt: [-960.0, 13.0, 124.0],
+    x: -960.0,
+    z: 147.5,
+    elevationOffset: 4.5,
+    minY: 7.5,
+    lookAt: [-960.0, 15.8, 126.0],
     dwellTime: 10.0
   },
   {
@@ -463,11 +463,11 @@ export const VIETNAM_POI_SPECS: ReadonlyArray<PoiSpec> = [
   {
     name: 'Quần Đảo Hoàng Sa — Cột Mốc Chủ Quyền (Đà Nẵng)',
     region: 'II. Miền Trung & Tây Nguyên',
-    x: 1059.0,
-    z: 174.0,
+    x: 1049.5,
+    z: 162.5,
     elevationOffset: 3.4,
     minY: 5.4,
-    lookAt: [1058.0, 9.6, 154.0],
+    lookAt: [1062.0, 9.5, 153.5],
     dwellTime: 10.0
   },
 
@@ -631,20 +631,20 @@ export const VIETNAM_POI_SPECS: ReadonlyArray<PoiSpec> = [
   {
     name: 'Landmark 81, Cầu Ba Son & Bến Bạch Đằng — TP.HCM',
     region: 'III. Miền Nam & Hải Đảo',
-    x: 618.0,
-    z: 374.0,
-    elevationOffset: 18.0,
-    minY: 19.5,
-    lookAt: [556.0, 34.0, 312.0],
+    x: 636.0,
+    z: 356.0,
+    elevationOffset: 20.0,
+    minY: 21.0,
+    lookAt: [558.0, 38.0, 318.0],
     dwellTime: 10.5
   },
   {
     name: 'Núi Bà Đen & Tòa Thánh Cao Đài — Tây Ninh',
     region: 'III. Miền Nam & Hải Đảo',
-    x: -552.0,
-    z: 760.0,
-    elevationOffset: 16.5,
-    lookAt: [-540.0, 22.0, 678.0],
+    x: -468.0,
+    z: 614.0,
+    elevationOffset: 10.5,
+    lookAt: [-545.0, 35.5, 694.0],
     dwellTime: 10.5
   }
 ];

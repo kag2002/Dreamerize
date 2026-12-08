@@ -46,6 +46,14 @@ import { MapTransitionOverlay } from './MapTransitionOverlay';
 import { MapIntroBanner } from './MapIntroBanner';
 import type { MapIntroSpec } from '../../scene/camera/MapIntroDirector';
 import {
+  computeLookAtFromYawPitch,
+  isRestorablePosition,
+  normalizeMapSessionSlug,
+  readPersistedMapState,
+  shouldPlayIntroOnLoad,
+  writePersistedMapState,
+} from '../../scene/state/mapSessionState';
+import {
   DEFAULT_VIEWER_SETTINGS,
   loadViewerSettings,
   saveViewerSettings,
@@ -348,6 +356,40 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
   const [showRulesModal, setShowRulesModal] = useState<boolean>(false);
   const introCleanupRef = useRef<(() => void) | null>(null);
   const lastStartedIntroSpaceRef = useRef<ISpace | null>(null);
+  const skipInitialIntroForSpaceRef = useRef<ISpace | null>(null);
+  const lastSavedSlugRef = useRef<string | null>(null);
+  const atmosphereTimeRef = useRef<number>(atmosphereTime);
+  const atmosphereWeatherRef = useRef<AtmosphereWeather>(atmosphereWeather);
+  const elevationOffsetRef = useRef<number>(elevationOffsetMeters);
+
+  atmosphereTimeRef.current = atmosphereTime;
+  atmosphereWeatherRef.current = atmosphereWeather;
+  elevationOffsetRef.current = elevationOffsetMeters;
+
+  const persistCurrentMapState = (slugOverride?: string) => {
+    const engine = engineRef.current;
+    const targetSlug = slugOverride ?? engine?.getActiveSpace()?.slug ?? lastSavedSlugRef.current;
+    if (!targetSlug) return;
+    const cam = engine?.getCamera?.();
+    const introActive = Boolean(engine?.isIntroActive?.());
+    const payload: Parameters<typeof writePersistedMapState>[0] = {
+      slug: targetSlug,
+      atmosphereTime: atmosphereTimeRef.current,
+      atmosphereWeather: atmosphereWeatherRef.current,
+      elevationOffset: elevationOffsetRef.current,
+      updatedAt: Date.now(),
+    };
+    if (cam && !introActive) {
+      payload.position = [cam.position.x, cam.position.y, cam.position.z];
+      const prevOrder = cam.rotation.order;
+      if (prevOrder !== 'YXZ') {
+        cam.rotation.reorder('YXZ');
+      }
+      payload.yaw = cam.rotation.y;
+      payload.pitch = cam.rotation.x;
+    }
+    writePersistedMapState(payload);
+  };
 
   // Wind Chime Sanctuary interactive state (Golden Hour mood, Tanzaku wish, Pond Lantern, Photo Mode)
   const [windChimeMood, setWindChimeMood] = useState<WindChimeMood>('sunset');
@@ -556,13 +598,38 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
     }
 
     const mountedSpace = activeSpace;
-    if (lastStartedIntroSpaceRef.current !== mountedSpace) {
+    if (
+      lastStartedIntroSpaceRef.current !== mountedSpace &&
+      skipInitialIntroForSpaceRef.current !== mountedSpace
+    ) {
       startMapIntro(mountedSpace);
     }
     return () => {
       if (lastStartedIntroSpaceRef.current === mountedSpace) {
         clearIntroBannerLifecycle();
       }
+    };
+  }, [activeSpace]);
+
+  // Continuously persist active map slug, camera position/orientation & atmosphere so reload stays in place
+  useEffect(() => {
+    if (!activeSpace || typeof window === 'undefined') return;
+    const flushState = () => {
+      persistCurrentMapState(activeSpace.slug);
+    };
+    const handleVisibilityChange = () => {
+      if (document.hidden) flushState();
+    };
+    const intervalId = window.setInterval(flushState, 1500);
+    window.addEventListener('beforeunload', flushState);
+    window.addEventListener('pagehide', flushState);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      window.clearInterval(intervalId);
+      window.removeEventListener('beforeunload', flushState);
+      window.removeEventListener('pagehide', flushState);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      flushState();
     };
   }, [activeSpace]);
 
@@ -923,11 +990,48 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
           setElevationOffsetMeters(0);
           setCameraSpeedMultiplier(1);
           closeAllViewerPopovers();
-          setAtmosphereTime(getDefaultAtmosphereHour(nextSlug));
+          const nextDefaultHour = getDefaultAtmosphereHour(nextSlug);
+          setAtmosphereTime(nextDefaultHour);
           setAtmosphereWeather('clear');
+          atmosphereTimeRef.current = nextDefaultHour;
+          atmosphereWeatherRef.current = 'clear';
+          elevationOffsetRef.current = 0;
+
+          const prevSlug = lastSavedSlugRef.current;
+          const isDifferentMap =
+            !prevSlug || normalizeMapSessionSlug(prevSlug) !== normalizeMapSessionSlug(nextSlug);
+          lastSavedSlugRef.current = nextSlug;
+
+          // Keep browser URL synchronized with the active map so reload never snaps back to a previous map
+          if (typeof window !== 'undefined') {
+            const targetPath = `/space/${encodeURIComponent(nextSlug)}`;
+            if (window.location.pathname !== targetPath) {
+              try {
+                window.history.replaceState(
+                  {},
+                  '',
+                  `${targetPath}${window.location.search}${window.location.hash}`
+                );
+              } catch { /* ignore history API restrictions */ }
+            }
+          }
+
           setActiveSlug(nextSlug);
           setActiveSpace(nextSpace);
-          startMapIntro(nextSpace);
+          if (isDifferentMap) {
+            skipInitialIntroForSpaceRef.current = null;
+            startMapIntro(nextSpace);
+          } else {
+            skipInitialIntroForSpaceRef.current = nextSpace;
+            lastStartedIntroSpaceRef.current = nextSpace;
+          }
+          writePersistedMapState({
+            slug: nextSlug,
+            atmosphereTime: nextDefaultHour,
+            atmosphereWeather: 'clear',
+            elevationOffset: 0,
+            updatedAt: Date.now(),
+          });
           setActivePois(nextSpace.getPointsOfInterest());
           setSelectedPoiIndex(null);
           if (!findBuiltInSpace(nextSlug)) {
@@ -993,7 +1097,50 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
           setCustomSpaceMeta(null);
         }
 
-        startMapIntro(initialSpace);
+        const persisted = readPersistedMapState();
+        const shouldPlayIntro = shouldPlayIntroOnLoad(initialSpace.slug, persisted);
+        lastSavedSlugRef.current = initialSpace.slug;
+
+        if (!shouldPlayIntro) {
+          // Same map reload: skip intro fly-in and restore saved camera & atmosphere state
+          skipInitialIntroForSpaceRef.current = initialSpace;
+          lastStartedIntroSpaceRef.current = initialSpace;
+
+          if (persisted?.position) {
+            const bounds = initialSpace.getWanderBounds();
+            if (isRestorablePosition(persisted.position, bounds.center, bounds.radius)) {
+              const savedPos = new THREE.Vector3(
+                persisted.position[0],
+                persisted.position[1],
+                persisted.position[2]
+              );
+              const savedYaw = persisted.yaw ?? 0;
+              const savedPitch = persisted.pitch ?? 0;
+              const savedLookAt = computeLookAtFromYawPitch(savedPos, savedYaw, savedPitch);
+              cameraController?.teleportTo(savedPos, savedLookAt, { preservePerch: true });
+            }
+          }
+          if (typeof persisted?.elevationOffset === 'number' && persisted.elevationOffset !== 0) {
+            cameraController?.resetElevation();
+            cameraController?.nudgeElevation(persisted.elevationOffset, initialSpace);
+            setElevationOffsetMeters(persisted.elevationOffset);
+            elevationOffsetRef.current = persisted.elevationOffset;
+          }
+          if (persisted?.atmosphereTime !== undefined || persisted?.atmosphereWeather !== undefined) {
+            const restoredHour = persisted.atmosphereTime ?? getDefaultAtmosphereHour(initialSpace.slug);
+            const restoredWeather = persisted.atmosphereWeather ?? 'clear';
+            setAtmosphereTime(restoredHour);
+            setAtmosphereWeather(restoredWeather);
+            atmosphereTimeRef.current = restoredHour;
+            atmosphereWeatherRef.current = restoredWeather;
+            activeEngine.setAtmosphereState({ timeOfDay: restoredHour, weather: restoredWeather });
+          }
+        } else {
+          skipInitialIntroForSpaceRef.current = null;
+          startMapIntro(initialSpace);
+        }
+
+        persistCurrentMapState(initialSpace.slug);
         if (activeEngine.isIntroActive()) {
           try {
             initialSpace.render(activeEngine.getRenderer(), activeEngine.getCamera());

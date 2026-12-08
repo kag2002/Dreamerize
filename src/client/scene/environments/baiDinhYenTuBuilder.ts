@@ -797,9 +797,20 @@ function addAncientXichTungPine(
         4
       );
     }
-    const rockPad = createSculptedRockGeometry(seed + i * 19, rad, rad * 0.34, rad * 0.92, 0);
-    rockPad.translate(px, py, pz);
-    foliagePb.add(rockPad);
+    // Round 65: Crossed botanical leafAtlas pine-needle sprays (eliminates flat ceramic flying-saucer discs!)
+    for (let c = 0; c < 5; c++) {
+      const ca = (c / 5) * Math.PI * 2 + seed * 0.37 + i * 1.1;
+      const card = new THREE.PlaneGeometry(rad * (1.25 + (c % 2) * 0.25), rad * (0.78 + (c % 3) * 0.14));
+      card.rotateX((c % 2 === 0 ? 1 : -1) * (0.28 + (c % 3) * 0.12));
+      card.rotateZ(((c % 3) - 1) * 0.15);
+      card.rotateY(ca);
+      card.translate(
+        px + Math.cos(ca) * rad * 0.24,
+        py + ((c % 3) - 1) * rad * 0.14,
+        pz + Math.sin(ca) * rad * 0.24
+      );
+      foliagePb.add(card);
+    }
   }
 }
 
@@ -830,9 +841,20 @@ function addGoldenBambooCluster(
       rz: tiltZ
     });
   }
-  const tuft = createSculptedRockGeometry(seed + 31, 1.35 * scale, 0.85 * scale, 1.35 * scale, 0);
-  tuft.translate(x, y + 4.8 * scale, z);
-  foliagePb.add(tuft);
+  // Round 65: Feathery crossed botanical leafAtlas bamboo leaf sprays (replaces solid green rock lump!)
+  for (let c = 0; c < 5; c++) {
+    const ca = (c / 5) * Math.PI * 2 + seed * 0.43;
+    const card = new THREE.PlaneGeometry(1.85 * scale, 1.45 * scale);
+    card.rotateX((c % 2 === 0 ? 1 : -1) * 0.32);
+    card.rotateZ(((c % 3) - 1) * 0.18);
+    card.rotateY(ca);
+    card.translate(
+      x + Math.cos(ca) * 0.32 * scale,
+      y + (4.35 + (c % 3) * 0.42) * scale,
+      z + Math.sin(ca) * 0.32 * scale
+    );
+    foliagePb.add(card);
+  }
 }
 
 /**
@@ -2069,13 +2091,14 @@ function buildBaiDinhHoaLuComplex(
       butt.translate(kx + Math.cos(ba) * kr * 0.52, ky, kz + Math.sin(ba) * kr * 0.52);
       granitePb.add(butt);
     }
-    // Lush multi-layered tropical leafAtlas karst jungle draping upper limestone shoulders & ledges (ZERO green rock saucers!)
-    for (let f = 0; f < 16; f++) {
-      const fa = (f / 16) * Math.PI * 2 + kSeed * 0.5;
-      const fracH = 0.28 + (f % 6) * 0.12;
-      const rOff = kr * (0.48 + (f % 3) * 0.16);
-      const sprayW = kr * (0.34 + (f % 3) * 0.09);
-      const sx = kx + Math.cos(fa) * rOff + kLean * fracH * 0.5;
+    // Round 68: Exterior surface-hugging tropical leafAtlas karst jungle draping shoulders, cliffs & summit crowns!
+    for (let f = 0; f < 20; f++) {
+      const fa = (f / 20) * Math.PI * 2 + kSeed * 0.5;
+      const fracH = 0.24 + (f % 7) * 0.115;
+      const taper = Math.max(0.45, 1.0 - fracH * 0.42);
+      const rOff = kr * taper * (0.86 + (f % 3) * 0.16);
+      const sprayW = kr * (0.50 + (f % 3) * 0.14);
+      const sx = kx + Math.cos(fa) * rOff + kLean * fracH * 0.55;
       const sy = ky + (kh + 4.5) * fracH;
       const sz = kz + Math.sin(fa) * rOff;
       for (let c = 0; c < 3; c++) {
@@ -2085,6 +2108,16 @@ function buildBaiDinhHoaLuComplex(
         card.translate(sx, sy, sz);
         foliagePb.add(card);
       }
+    }
+    // Summit emerald crown carpeting the karst peak top
+    for (let c = 0; c < 4; c++) {
+      const ca = (c / 4) * Math.PI * 2 + kSeed * 0.3;
+      const cw = kr * 0.68;
+      const card = new THREE.PlaneGeometry(cw, cw * 0.78);
+      card.rotateX((c % 2 === 0 ? 1 : -1) * 0.28);
+      card.rotateY(ca);
+      card.translate(kx + kLean * 0.5 + Math.cos(ca) * kr * 0.2, ky + (kh + 4.5) * 0.98, kz + Math.sin(ca) * kr * 0.2);
+      foliagePb.add(card);
     }
   }
 
@@ -2421,6 +2454,17 @@ function buildBaiDinhHoaLuComplex(
   bdForestSpots.forEach(([fx, fz, fsc], idx) => {
     const fy = ctx.getHeight(fx, fz);
     addBaiDinhBotanicalTree(fx, fy, fz, fsc, 700 + idx * 13, false);
+    // Round 68: Low hillside fern/shrub understory grounding tall mountain trees on Núi Đính slope
+    if (fx > 505) {
+      for (let u = 0; u < 3; u++) {
+        const ua = (u / 3) * Math.PI * 2 + idx * 0.9;
+        const card = new THREE.PlaneGeometry(2.6 * fsc * 0.65, 1.8 * fsc * 0.65);
+        card.rotateX((u % 2 === 0 ? 1 : -1) * 0.36);
+        card.rotateY(ua);
+        card.translate(fx + Math.cos(ua) * 1.4, fy + 0.75, fz + Math.sin(ua) * 1.4);
+        foliagePb.add(card);
+      }
+    }
   });
 
   // Emit merged meshes — ONLY the 3 Bái Đính / Hoa Lư hero meshes have castShadow = true!
@@ -2491,7 +2535,16 @@ function buildYenTuSacredMountainComplex(
   const goldMat = ctx.materials.gold;
   const voidMat = ctx.materials.darkVoid;
   const barkMat = ctx.materials.bark;
-  const foliageMat = ctx.materials.jadeRoof ?? ctx.materials.darkRoof;
+  const foliageMat = ctx.materialLib
+    ? ctx.materialLib.getOrCreateStandard({
+        map: ctx.pbr.leafAtlas,
+        alphaTest: 0.42,
+        color: '#3c6e2c',
+        roughness: 0.86,
+        metalness: 0.02,
+        side: THREE.DoubleSide
+      })
+    : (ctx.materials.jadeRoof ?? ctx.materials.darkRoof);
   const bambooMat = ctx.materials.bambooWeave ?? ctx.materials.yellowOchrePlaster;
   const waterMat = ctx.huePack?.moatReflectiveWaterMat ?? ctx.materials.jadeRoof ?? ctx.materials.granite;
 
@@ -2615,7 +2668,14 @@ function buildYenTuSacredMountainComplex(
     [268.5, yPhatHoang + 5.4, -790.5, 1.18, 818],
     // Sacred gnarled mist-pines deeply rooted into the summit rock buttresses flanking Chùa Đồng
     [228.2, yPhatHoang + 7.2, -805.2, 0.92, 819],
-    [253.8, yPhatHoang + 7.4, -805.2, 0.90, 820]
+    [253.8, yPhatHoang + 7.4, -805.2, 0.90, 820],
+    // Round 65: Lush Yên Tử cloud-forest pine flanks clothing the bare granite cliff outcrops & skyline
+    [217.5, yPhatHoang + 2.6, -797.0, 1.24, 821],
+    [262.5, yPhatHoang + 2.6, -797.0, 1.22, 822],
+    [221.0, yPhatHoang + 5.8, -804.0, 1.12, 823],
+    [259.0, yPhatHoang + 5.8, -804.0, 1.14, 824],
+    [215.5, yPhatHoang + 1.2, -783.5, 1.18, 825],
+    [264.5, yPhatHoang + 1.2, -783.5, 1.16, 826]
   ];
   for (const [px, py, pz, pScale, pSeed] of upperSacredPines) {
     addAncientXichTungPine(barkPb, foliagePb, px, py - 0.15, pz, pScale, pSeed);

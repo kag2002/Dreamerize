@@ -1119,9 +1119,9 @@ const weatherVertexShader = /* glsl */ `
       // Soft wrap-volume boundary fade so particles never pop at uRadius
       float radialFrac = length(rel.xz) / max(uRadius, 1.0);
       float yFrac = (rel.y + boxSize.y * 0.5) / boxSize.y;
-      float edgeFade = smoothstep(1.0, 0.68, radialFrac) *
+      float edgeFade = (1.0 - smoothstep(0.68, 1.0, radialFrac)) *
         smoothstep(0.0, 0.12, yFrac) *
-        smoothstep(1.0, 0.86, yFrac);
+        (1.0 - smoothstep(0.86, 1.0, yFrac));
 
       vAlpha = edgeFade * uModeWeight;
       vPulse = pulse;

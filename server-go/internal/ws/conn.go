@@ -14,6 +14,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+	"unicode/utf8"
 )
 
 const (
@@ -109,6 +110,7 @@ func (u Upgrader) Upgrade(w http.ResponseWriter, r *http.Request) (*Conn, error)
 			"Sec-WebSocket-Accept: %s\r\n\r\n",
 		accept,
 	)
+	_ = netConn.SetWriteDeadline(time.Now().Add(defaultWriteTimeout))
 	if _, err := rw.WriteString(resp); err != nil {
 		_ = netConn.Close()
 		return nil, err
@@ -117,6 +119,7 @@ func (u Upgrader) Upgrade(w http.ResponseWriter, r *http.Request) (*Conn, error)
 		_ = netConn.Close()
 		return nil, err
 	}
+	_ = netConn.SetWriteDeadline(time.Time{})
 
 	maxPayload := u.MaxPayload
 	if maxPayload <= 0 {
@@ -217,12 +220,16 @@ func (c *Conn) ReadTextMessage() ([]byte, error) {
 		if !inFragment {
 			if opcode != opText {
 				if opcode == opBin {
-					// Unsupported binary client frames are safely ignored or rejected.
+					c.sendCloseFrame(1003, "binary frames not supported")
 					return nil, ErrProtocol
 				}
 				return nil, ErrProtocol
 			}
 			if fin {
+				if !utf8.Valid(payload) {
+					c.sendCloseFrame(1007, "invalid utf-8")
+					return nil, ErrProtocol
+				}
 				return payload, nil
 			}
 			inFragment = true
@@ -243,6 +250,10 @@ func (c *Conn) ReadTextMessage() ([]byte, error) {
 			}
 			assembled = append(assembled, payload...)
 			if fin {
+				if !utf8.Valid(assembled) {
+					c.sendCloseFrame(1007, "invalid utf-8")
+					return nil, ErrProtocol
+				}
 				return assembled, nil
 			}
 		}
@@ -284,6 +295,9 @@ func (c *Conn) readFrame() (fin bool, opcode byte, payload []byte, err error) {
 			return false, 0, nil, err
 		}
 		length = binary.BigEndian.Uint64(ext[:])
+		if length&(1<<63) != 0 {
+			return false, 0, nil, ErrProtocol
+		}
 	}
 
 	if length > uint64(c.maxPayload) {

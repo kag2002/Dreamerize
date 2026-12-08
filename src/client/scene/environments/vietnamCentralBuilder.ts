@@ -3269,6 +3269,38 @@ function buildSonDoongCave(
     rockParts.push(fRock);
   });
 
+  // Round 57 1:1 Real-Photo Upgrade (ref 22_hang_son_doong.jpg): 14 jagged dark karst stalactite fangs
+  // hanging from the upper doline arch silhouette + 12 pale-limestone breakdown slabs in the dark foreground
+  for (let df = 0; df < 14; df++) {
+    const t = df / 13;
+    const fz = cz - 10.5 + t * 21.0;
+    const archH = Math.cos((t - 0.5) * Math.PI * 0.92);
+    const fx = cx - 18.4 + Math.sin(df * 2.1) * 1.4;
+    const fy = floorY + 18.8 + archH * 6.4;
+    const fangH = 1.65 + (df % 3) * 0.95;
+    const fang = createSculptedRockGeometry(3300 + df * 17, 0.52 + (df % 2) * 0.24, fangH, 0.48, 1);
+    const fp = fang.attributes.position;
+    for (let vi = 0; vi < fp.count; vi++) {
+      const vy = fp.getY(vi);
+      const u = clamp01((fangH - vy) / (fangH * 2.0)); // 0 at ceiling root .. 1 at tip
+      const taper = 1.0 - u * 0.82;
+      fp.setX(vi, fp.getX(vi) * taper);
+      fp.setZ(vi, fp.getZ(vi) * taper);
+    }
+    fang.computeVertexNormals();
+    fang.translate(fx, fy - fangH * 0.4, fz);
+    rockParts.push(fang);
+  }
+  for (let rb = 0; rb < 12; rb++) {
+    const rx = cx - 25.2 + (rb % 4) * 1.85 + Math.sin(rb * 2.3) * 0.5;
+    const rz = cz - 5.2 + Math.floor(rb / 4) * 4.4 + Math.cos(rb * 1.9) * 1.1;
+    const slab = createSculptedRockGeometry(3410 + rb * 23, 0.78 + (rb % 3) * 0.42, 0.45 + (rb % 2) * 0.24, 0.68 + (rb % 3) * 0.35, 1);
+    slab.rotateY(rb * 1.15);
+    slab.rotateZ((rb % 2 === 0 ? 1 : -1) * 0.18);
+    slab.translate(rx, ctx.getHeight(rx, rz) + 0.18, rz);
+    calciteParts.push(slab);
+  }
+
   // Towering flanking dark limestone crags framing the SW cavern entrance portal
   for (const angOff of [-0.28, 0.28]) {
     const ang = portalAng + angOff;
@@ -3532,7 +3564,7 @@ function buildSonDoongCave(
   explorerSilhouetteMesh.castShadow = false;
   group.add(explorerSilhouetteMesh);
 
-  // Warm amber headlamp light pools cast onto dark collapse rocks beneath the 3 explorers (1 merged draw call, reuses shared warmLightPool shader)
+  // Warm amber headlamp light pools & forward-angled headlamp cones cast onto dark collapse rocks beneath the 3 explorers (1:1 ref 22_hang_son_doong.jpg!)
   const explorerPoolMat = ctx.sharedShaders
     ? ctx.sharedShaders.warmLightPool.material
     : (() => {
@@ -3544,10 +3576,17 @@ function buildSonDoongCave(
     })();
   const explorerPoolGeos: THREE.BufferGeometry[] = [];
   for (const [ex, ey, ez] of explorerGlowSpots) {
-    const pGeo = new THREE.PlaneGeometry(3.8, 3.8);
+    const poolY = Math.max(ey + 0.44, ctx.getHeight(ex + 0.65, ez) + 0.48);
+    const pGeo = new THREE.PlaneGeometry(4.4, 4.4);
     pGeo.rotateX(-Math.PI * 0.5);
-    pGeo.translate(ex + 0.55, ey + 0.18, ez);
+    pGeo.translate(ex + 0.75, poolY, ez);
     explorerPoolGeos.push(pGeo);
+    // Angled soft headlamp beam cone extending from explorer forehead down onto trail rocks
+    const beamCone = new THREE.ConeGeometry(0.95, 2.8, 7, 1, true);
+    beamCone.translate(0, -1.4, 0);
+    beamCone.rotateZ(1.08);
+    beamCone.translate(ex + 0.16, ey + 1.48, ez);
+    explorerPoolGeos.push(beamCone);
   }
   const explorerPoolMesh = new THREE.Mesh(mergeNormalized(explorerPoolGeos), explorerPoolMat);
   group.add(explorerPoolMesh);
@@ -4538,7 +4577,7 @@ function buildPhongNhaGrotto(ctx: VietnamBuilderContext): THREE.Group {
   ];
   leftBankCanopies.forEach(([lx, ly, lz, lr], idx) => {
     addCyl(woodParts, 0.14, 0.26, 3.6, 5, lx - 0.9, ly - 1.3, lz - 0.3, 0.25, 0, -0.42);
-    appendPnFoliageCluster(lx, ly, lz, lr, 9, 100 + idx * 13);
+    appendPnFoliageCluster(lx, ly, lz, lr * 1.15, 9, 100 + idx * 13);
   });
   // 2) Dense lush overhanging jungle foliage sitting IN FRONT OF the RIGHT rocky bank & cave shoulder
   const rightBankCanopies: Array<[number, number, number, number]> = [
@@ -4552,8 +4591,23 @@ function buildPhongNhaGrotto(ctx: VietnamBuilderContext): THREE.Group {
   ];
   rightBankCanopies.forEach(([rx, ry, rz, rr], idx) => {
     addCyl(woodParts, 0.14, 0.26, 3.6, 5, rx + 0.9, ry - 1.3, rz - 0.3, 0.25, 0, 0.42);
-    appendPnFoliageCluster(rx, ry, rz, rr, 9, 200 + idx * 17);
+    appendPnFoliageCluster(rx, ry, rz, rr * 1.15, 9, 200 + idx * 17);
   });
+  // Round 63 1:1 Real-Photo Upgrade (ref 23_dong_phong_nha.jpg): Seal the upper-right cave arch rock junction
+  // & add jagged overhanging limestone lintel fangs framing the diagonal cave mouth opening
+  const archSealRock = createSculptedRockGeometry(3891, 3.2, 3.4, 2.8, 1);
+  archSealRock.rotateZ(-0.28);
+  archSealRock.translate(cx + 9.2, 11.4, cz + 14.8);
+  cliffParts.push(colorizeForMerge(archSealRock, '#7d7b74'));
+  for (let kf = 0; kf < 7; kf++) {
+    const t = kf / 6;
+    const fx = cx - 6.8 + t * 14.8;
+    const fy = 4.6 + t * 5.8;
+    const fz = cz + 12.2 - Math.sin(t * Math.PI) * 2.2;
+    const fang = createSculptedRockGeometry(3895 + kf * 13, 0.46 + (kf % 2) * 0.22, 1.35 + (kf % 3) * 0.45, 0.44, 0);
+    fang.translate(fx, fy, fz);
+    cliffParts.push(colorizeForMerge(fang, '#4a4a46'));
+  }
   // 3) Clinging cliff-crevice shrubs & crown jungle crest projecting clearly in front of the upper Phong Nha limestone cliff
   for (let v = 0; v < 26; v++) {
     const vx = cx - 22.0 + v * 1.80 + (rand() - 0.5) * 0.7;

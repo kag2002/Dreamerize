@@ -48,11 +48,12 @@ router.post(
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const { username, email, password, role } = req.body;
+      const normalizedEmail = typeof email === 'string' ? email.trim().toLowerCase() : email;
       const db = getDatabase();
 
       const existing = db
-        .prepare('SELECT id FROM users WHERE username = ? OR email = ?')
-        .get(username, email) as { id: string } | undefined;
+        .prepare('SELECT id FROM users WHERE username = ? OR LOWER(email) = ?')
+        .get(username, normalizedEmail) as { id: string } | undefined;
 
       if (existing) {
         res.status(400).json({
@@ -68,17 +69,28 @@ router.post(
       // Never allow anonymous self-escalation to 'creator' in production.
       const assignedRole = NODE_ENV === 'production' ? 'visitor' : role || 'visitor';
 
-      db.prepare(`
-        INSERT INTO users (id, username, email, password_hash, role, created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
-      `).run(userId, username, email, passwordHash, assignedRole, now, now);
+      try {
+        db.prepare(`
+          INSERT INTO users (id, username, email, password_hash, role, created_at, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?)
+        `).run(userId, username, normalizedEmail, passwordHash, assignedRole, now, now);
+      } catch (insertErr: any) {
+        if (insertErr?.code === 'SQLITE_CONSTRAINT_UNIQUE' || insertErr?.code === 'SQLITE_CONSTRAINT') {
+          res.status(400).json({
+            error: 'ConflictError',
+            message: 'Username or email already exists'
+          });
+          return;
+        }
+        throw insertErr;
+      }
 
       res.status(201).json({
         success: true,
         user: {
           id: userId,
           username,
-          email,
+          email: normalizedEmail,
           role: assignedRole
         }
       });

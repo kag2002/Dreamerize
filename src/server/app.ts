@@ -13,20 +13,41 @@ import { createMusicStreamMiddleware } from './middleware/musicStream';
 
 import { NODE_ENV } from './config';
 
-function buildCorsOriginOption(): cors.CorsOptions['origin'] {
-  const raw = (process.env.ALLOWED_ORIGINS || '').trim();
+export function normalizeCorsOrigin(raw: string): string | null {
+  const trimmed = raw.trim().replace(/\/+$/, '');
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
+    if (!parsed.host) return null;
+    return `${parsed.protocol.toLowerCase()}//${parsed.host.toLowerCase()}`;
+  } catch {
+    return null;
+  }
+}
+
+export function buildCorsOriginOption(
+  rawOrigins: string = process.env.ALLOWED_ORIGINS || '',
+  env: string = NODE_ENV
+): cors.CorsOptions['origin'] {
+  const raw = rawOrigins.trim();
   if (!raw) {
     // Allow same-origin / dev tools in dev & test; in production without ALLOWED_ORIGINS, block cross-origin credential reflection.
-    return NODE_ENV === 'production' ? false : true;
+    return env === 'production' ? false : true;
   }
   const allowSet = new Set(
     raw
       .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean)
+      .map((s) => normalizeCorsOrigin(s))
+      .filter((s): s is string => s !== null)
   );
   return (origin, callback) => {
-    if (!origin || allowSet.has(origin)) {
+    if (!origin) {
+      callback(null, true);
+      return;
+    }
+    const normalized = normalizeCorsOrigin(origin);
+    if (normalized && allowSet.has(normalized)) {
       callback(null, true);
       return;
     }
@@ -60,7 +81,15 @@ export function createApp(): Express {
     next();
   });
 
-  app.use(cors({ origin: buildCorsOriginOption(), credentials: true }));
+  app.use(
+    cors({
+      origin: buildCorsOriginOption(),
+      credentials: true,
+      methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS', 'HEAD'],
+      allowedHeaders: ['Content-Type', 'Authorization', 'X-Filename', 'Range'],
+      maxAge: 86400
+    })
+  );
   app.use(cookieParser());
   app.use(express.json({ limit: '100kb' }));
   app.use(telemetryService.middleware());

@@ -91,16 +91,23 @@ func (l *ipConnectionLimiter) Total() int {
 func extractClientIP(r *http.Request, trustProxy bool) string {
 	if trustProxy {
 		if cfIP := strings.TrimSpace(r.Header.Get("CF-Connecting-IP")); cfIP != "" {
-			return cfIP
+			if parsed := net.ParseIP(cfIP); parsed != nil {
+				return parsed.String()
+			}
 		}
 		if xff := strings.TrimSpace(r.Header.Get("X-Forwarded-For")); xff != "" {
 			if first := strings.TrimSpace(strings.Split(xff, ",")[0]); first != "" {
-				return first
+				if parsed := net.ParseIP(first); parsed != nil {
+					return parsed.String()
+				}
 			}
 		}
 	}
 	host, _, err := net.SplitHostPort(strings.TrimSpace(r.RemoteAddr))
 	if err == nil && host != "" {
+		if parsed := net.ParseIP(host); parsed != nil {
+			return parsed.String()
+		}
 		return host
 	}
 	if r.RemoteAddr != "" {
@@ -119,21 +126,36 @@ func setAPISecurityHeaders(w http.ResponseWriter) {
 	w.Header().Set("Cache-Control", "no-store")
 }
 
+func normalizeOrigin(raw string) (string, bool) {
+	trimmed := strings.TrimRight(strings.TrimSpace(raw), "/")
+	if trimmed == "" {
+		return "", false
+	}
+	parsed, err := url.Parse(trimmed)
+	if err != nil || (parsed.Scheme != "https" && parsed.Scheme != "http") || parsed.Host == "" {
+		return "", false
+	}
+	return strings.ToLower(parsed.Scheme) + "://" + strings.ToLower(parsed.Host), true
+}
+
 func isAllowedWSOrigin(r *http.Request, allowedOrigins map[string]struct{}, isProd bool) bool {
-	origin := strings.TrimRight(strings.TrimSpace(r.Header.Get("Origin")), "/")
-	if origin == "" {
+	rawOrigin := strings.TrimSpace(r.Header.Get("Origin"))
+	if rawOrigin == "" {
 		return true
 	}
+	norm, ok := normalizeOrigin(rawOrigin)
+	if !ok {
+		return false
+	}
 	if len(allowedOrigins) > 0 {
-		_, ok := allowedOrigins[origin]
-		return ok
+		_, allowed := allowedOrigins[norm]
+		return allowed
 	}
 	if !isProd {
 		return true
 	}
-	parsed, err := url.Parse(origin)
-	return err == nil && (parsed.Scheme == "https" || parsed.Scheme == "http") &&
-		parsed.Host != "" && strings.EqualFold(parsed.Host, r.Host)
+	parsed, err := url.Parse(norm)
+	return err == nil && strings.EqualFold(parsed.Host, r.Host)
 }
 
 func main() {
@@ -341,9 +363,8 @@ func envIntOr(key string, fallback int) int {
 func parseAllowedOrigins(raw string) map[string]struct{} {
 	out := make(map[string]struct{})
 	for _, part := range strings.Split(raw, ",") {
-		p := strings.TrimRight(strings.TrimSpace(part), "/")
-		if p != "" {
-			out[p] = struct{}{}
+		if norm, ok := normalizeOrigin(part); ok {
+			out[norm] = struct{}{}
 		}
 	}
 	return out

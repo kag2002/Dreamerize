@@ -827,28 +827,42 @@ export function seedDatabase(dbInstance?: DatabaseSync): void {
       shaders: {},
       audio: {
         trackId: 'infinity-castle-ambient',
-        name: 'Vô Hạn Thành',
-        sourceUrl: '/music/starry-night-horizon.mp3',
-        defaultVolume: 0.65,
+        name: 'Vô Hạn Thành — Playlist (10 bài)',
+        sourceUrl: '/music/infinity-castle/The_Shifting_Walls.mp3',
+        playlist: [
+          '/music/infinity-castle/The_Shifting_Walls.mp3',
+          '/music/infinity-castle/Before_the_Blade_Falls.mp3',
+          '/music/infinity-castle/Beneath_the_Floating_Hall.mp3',
+          '/music/infinity-castle/Blade_Against_The_Storm.mp3',
+          '/music/infinity-castle/Breath_Before_the_Strike.mp3',
+          '/music/infinity-castle/Castle_of_Black_Bamboo.mp3',
+          '/music/infinity-castle/Dance_of_the_Iron_Gate.mp3',
+          '/music/infinity-castle/Dawn_at_the_Gates.mp3',
+          '/music/infinity-castle/Gate_of_Iron_Petals.mp3',
+          '/music/infinity-castle/Seven_Gates_of_Granite.mp3'
+        ],
+        shuffle: true,
+        defaultVolume: 0.72,
         loop: true,
         ambientType: 'audio_buffer',
         reverb: { decay: 3.4, wet: 0.35 }
       },
       camera: {
-        spawnPosition: [-11, 5, 4],
-        lookAt: [0, 1, 24],
+        spawnPosition: [-33, 15, 12],
+        lookAt: [0, 3, 72],
         fov: 58,
-        moveSpeed: 6.5,
-        wanderSpeed: 1.8,
-        wanderRadius: 36,
+        moveSpeed: 16.0,
+        wanderSpeed: 4.8,
+        wanderRadius: 108,
         wanderWaypoints: [
-          [-11, 5, 4],
-          [3, 28, -14],
-          [-15, 24, -6],
-          [-13, 4, -15],
-          [10, -14, 10]
+          [-33, 15, 12],
+          [9, 84, -42],
+          [-45, 72, -18],
+          [48, 36, 54],
+          [-39, 12, -45],
+          [30, -42, 30]
         ],
-        heightOffset: 1.6
+        heightOffset: 2.2
       }
     }),
     now,

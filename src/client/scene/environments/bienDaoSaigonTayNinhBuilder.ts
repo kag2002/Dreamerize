@@ -3927,14 +3927,15 @@ function buildTayNinhSacredComplex(
     addTnLeafSpray(crownX, crownY + 2.0 * sc, crownZ, 4.4 * sc, 2.8 * sc, palette[2], tnRand() * Math.PI, 0.16);
   };
 
-  // 1) Lush emerald jungle drapery hugging Núi Bà Đen's volcanic slopes (foothills -> mid-mountain -> summit crown)
-  //    Leaves a clean corridor around Chùa Bà Đen (-542.5, 674.5) and Ga Vân Sơn (-558, 643)!
+  // 1) Round 61 Upgrade: Lush emerald jungle drapery hugging Núi Bà Đen's volcanic slopes (foothills -> mid-mountain -> summit crown)
+  //    Expanded outer radius & spray width to richly carpet previously bare grey rock faces while keeping Chùa Bà Đen & Ga Vân Sơn clear!
   const jungleTiers: Array<{ yOff: number; rad: number; count: number; sprayW: number }> = [
-    { yOff: 5.5, rad: 44.5, count: 24, sprayW: 13.0 },
-    { yOff: 13.5, rad: 41.0, count: 22, sprayW: 12.2 },
-    { yOff: 21.5, rad: 35.5, count: 20, sprayW: 11.4 },
-    { yOff: 29.5, rad: 28.5, count: 18, sprayW: 10.2 },
-    { yOff: 36.0, rad: 21.5, count: 14, sprayW: 8.6 }
+    { yOff: 5.5, rad: 46.8, count: 28, sprayW: 16.5 },
+    { yOff: 13.5, rad: 43.2, count: 26, sprayW: 15.6 },
+    { yOff: 21.5, rad: 37.8, count: 24, sprayW: 14.5 },
+    { yOff: 29.5, rad: 30.8, count: 20, sprayW: 13.2 },
+    { yOff: 36.2, rad: 23.8, count: 16, sprayW: 11.4 },
+    { yOff: 40.5, rad: 18.2, count: 12, sprayW: 9.6 }
   ];
   const mtnGreens = ['#1a4921', '#245c27', '#316e2e', '#407c33'];
   for (let ti = 0; ti < jungleTiers.length; ti++) {

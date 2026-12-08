@@ -3,12 +3,20 @@ import path from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
 function resolveMusicFile(reqUrl: string, musicDir: string): string | null {
+  if (reqUrl.length > 512) return null;
   const urlPath = reqUrl.split('?')[0] ?? '';
   if (!urlPath.startsWith('/music/')) return null;
 
   let decodedRel: string;
   try {
     decodedRel = decodeURIComponent(urlPath.slice('/music/'.length));
+    // Guard against double-encoded traversal sequences (e.g. %252e%252e)
+    if (decodedRel.includes('%')) {
+      const secondPass = decodeURIComponent(decodedRel);
+      if (secondPass.includes('..') || secondPass.includes('\\') || secondPass.includes('\0')) {
+        return null;
+      }
+    }
   } catch {
     return null;
   }
@@ -129,6 +137,12 @@ export function createMusicStreamMiddleware(
         };
 
         if (rangeHeader) {
+          if (fileSize === 0) {
+            res.statusCode = 416;
+            res.setHeader('Content-Range', 'bytes */0');
+            res.end();
+            return;
+          }
           const trimmedRange = rangeHeader.trim();
           const match = trimmedRange.length <= 64 ? /^bytes=(\d*)-(\d*)$/i.exec(trimmedRange) : null;
           if (!match || (match[1] === '' && match[2] === '')) {

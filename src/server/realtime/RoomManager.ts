@@ -18,6 +18,7 @@ export const EMOTE_RATE_LIMIT_MS = 350;
 export const STICKER_RATE_LIMIT_MS = 600;
 export const ROOM_CONTROL_RATE_LIMIT_MS = 750;
 export const MAX_BOT_SPAWN_PER_REQUEST = 12;
+export const MAX_BOTS_PER_ROOM = 24;
 export const HEARTBEAT_INTERVAL_MS = 500;
 export const MAX_SOCKET_BUFFERED_BYTES = 256 * 1024;
 
@@ -363,6 +364,8 @@ export class RoomManager implements IRoomRegistry {
         room.dirty = true;
         break;
       case 'offer_combine':
+        if (nowMs - session.lastControlAt < ROOM_CONTROL_RATE_LIMIT_MS) return;
+        session.lastControlAt = nowMs;
         room.sim.offerCombine(clientId, msg.targetId, msg.formId, nowMs);
         room.dirty = true;
         break;
@@ -388,8 +391,17 @@ export class RoomManager implements IRoomRegistry {
         if (nowMs - session.lastControlAt < ROOM_CONTROL_RATE_LIMIT_MS) return;
         session.lastControlAt = nowMs;
         if (msg.action === 'spawn') {
-          const safeCount = Math.max(1, Math.min(MAX_BOT_SPAWN_PER_REQUEST, Math.floor(msg.count ?? 5)));
-          room.sim.spawnBots(safeCount, nowMs);
+          let currentBots = 0;
+          for (const p of room.sim.players.values()) {
+            if (p.isBot) currentBots += 1;
+          }
+          const remainingBotSlots = Math.max(0, MAX_BOTS_PER_ROOM - currentBots);
+          const requested =
+            typeof msg.count === 'number' && Number.isFinite(msg.count) ? Math.floor(msg.count) : 5;
+          const safeCount = Math.min(remainingBotSlots, Math.max(1, Math.min(MAX_BOT_SPAWN_PER_REQUEST, requested)));
+          if (safeCount > 0) {
+            room.sim.spawnBots(safeCount, nowMs);
+          }
         } else if (msg.action === 'clear') {
           room.sim.clearBots();
         } else if (msg.action === 'domino') {

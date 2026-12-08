@@ -677,12 +677,12 @@ export class InfinityCastleArchitecture {
     });
 
     const tatamiMat = new THREE.MeshStandardMaterial({
-      color: 0xf2c977,
+      color: 0xeac274,
       map: textures.tatamiMap,
       bumpMap: textures.tatamiBump,
       bumpScale: 0.04,
-      emissive: new THREE.Color(0x8a5216),
-      emissiveIntensity: 0.44,
+      emissive: new THREE.Color(0x784612),
+      emissiveIntensity: 0.30,
       roughness: 0.84,
       metalness: 0.02,
     });
@@ -697,13 +697,13 @@ export class InfinityCastleArchitecture {
     });
 
     // Shoji materials use white emissive tint so per-instance setColorAt drives vibrant
-    // honey-gold foreground vs blazing tangerine-vermilion background anime palace radiance!
+    // honey-gold foreground vs blazing tangerine-vermilion background without harsh white glare
     const shojiFineMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       map: textures.shojiFineMap,
-      emissive: new THREE.Color(0xffbc4d),
+      emissive: new THREE.Color(0xffb448),
       emissiveMap: textures.shojiFineEmissive,
-      emissiveIntensity: 1.92,
+      emissiveIntensity: 1.48,
       roughness: 0.72,
       metalness: 0.04,
     });
@@ -711,9 +711,9 @@ export class InfinityCastleArchitecture {
     const shojiTallMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       map: textures.shojiTallMap,
-      emissive: new THREE.Color(0xffa336),
+      emissive: new THREE.Color(0xff9c34),
       emissiveMap: textures.shojiTallEmissive,
-      emissiveIntensity: 1.95,
+      emissiveIntensity: 1.52,
       roughness: 0.55,
       metalness: 0.04,
     });
@@ -721,19 +721,19 @@ export class InfinityCastleArchitecture {
     const marumadoMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       map: textures.marumadoMap,
-      emissive: new THREE.Color(0xffcb5c),
+      emissive: new THREE.Color(0xffc254),
       emissiveMap: textures.marumadoEmissive,
-      emissiveIntensity: 1.95,
+      emissiveIntensity: 1.52,
       roughness: 0.62,
       metalness: 0.06,
     });
 
     const chochinMat = new THREE.MeshStandardMaterial({
-      color: 0xffe2ad,
+      color: 0xffdca4,
       map: textures.chochinMap,
       emissive: new THREE.Color(0xff6218),
       emissiveMap: textures.chochinEmissive,
-      emissiveIntensity: 2.85,
+      emissiveIntensity: 2.25,
       roughness: 0.5,
       metalness: 0.0,
     });
@@ -866,28 +866,28 @@ export class InfinityCastleArchitecture {
       return tier * 8 + octant;
     };
 
-    // Helper: Vibrant ufotable anime palette (radiant honey-gold foreground, blazing amber-tangerine mid, fiery vermilion outer)
+    // Helper: Vibrant ufotable anime palette tuned to stay rich & dramatic without overexposed glare
     const pickRoomTint = (radius: number, rVal: number): THREE.Color => {
-      if (rVal < 0.12) {
+      if (rVal < 0.14) {
         // Dark unlit cedar silhouette for crisp anime chiaroscuro depth
-        return new THREE.Color().setHSL(0.03, 0.58, 0.12);
+        return new THREE.Color().setHSL(0.03, 0.58, 0.11);
       }
       if (radius < 46) {
-        // Inner ring: luminous honey-gold & radiant amber
-        const h = 0.085 + rVal * 0.038;
-        const l = 0.64 + rVal * 0.26;
-        return new THREE.Color().setHSL(h, 0.96, l);
+        // Inner ring: rich honey-gold & warm amber
+        const h = 0.082 + rVal * 0.036;
+        const l = 0.55 + rVal * 0.22;
+        return new THREE.Color().setHSL(h, 0.94, l);
       }
       if (radius < 78) {
         // Mid ring: vibrant saffron-tangerine & warm vermilion-gold
-        const h = 0.048 + rVal * 0.045;
-        const l = 0.52 + rVal * 0.26;
-        return new THREE.Color().setHSL(h, 0.98, l);
+        const h = 0.046 + rVal * 0.042;
+        const l = 0.45 + rVal * 0.22;
+        return new THREE.Color().setHSL(h, 0.96, l);
       }
       // Deep outer infinite facades: fiery crimson-vermilion & molten orange
-      const h = 0.016 + rVal * 0.038;
-      const l = 0.40 + rVal * 0.24;
-      return new THREE.Color().setHSL(h, 1.0, l);
+      const h = 0.015 + rVal * 0.036;
+      const l = 0.35 + rVal * 0.21;
+      return new THREE.Color().setHSL(h, 0.98, l);
     };
 
     // Keep the immediate front of Nakime's stage clear
@@ -1113,6 +1113,107 @@ export class InfinityCastleArchitecture {
       const thickness = 0.85 + rand() * 1.1;
       const height = 75 + rand() * 110;
       pushRec(woodRecs, sectorId, new THREE.Vector3(x, y, z), q, new THREE.Vector3(thickness, height, thickness));
+    }
+
+    // E. Colossal Infinite Perimeter Megastructure Vista (r = 122..210, y = -240..+240)
+    //    Ensures the non-playable outer horizon looks breathtaking & truly endless in every 360° direction!
+    for (let i = 0; i < 140; i++) {
+      const theta = (i / 140) * Math.PI * 2 + (rand() - 0.5) * 0.09;
+      const radius = 124 + (i % 4) * 22 + rand() * 14;
+      const x = Math.cos(theta) * radius;
+      const z = Math.sin(theta) * radius;
+      const y = (rand() - 0.5) * 410;
+      const sectorId = pickSector(x, y, z);
+
+      // Face inward toward the central chasm, mixing upright, inverted & sideways colossal fortresses
+      const inwardYaw = Math.atan2(-x, -z) + (rand() - 0.5) * 0.25;
+      const flipRoll = rand();
+      const tiltQ =
+        flipRoll < 0.25
+          ? new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI, inwardYaw, 0))
+          : flipRoll < 0.42
+            ? new THREE.Quaternion().setFromEuler(new THREE.Euler(0, inwardYaw, Math.PI * 0.5))
+            : new THREE.Quaternion().setFromEuler(new THREE.Euler(0, inwardYaw, 0));
+
+      const w = 18 + rand() * 24;
+      const h = 14 + rand() * 26;
+      const d = 12 + rand() * 16;
+      const pos = new THREE.Vector3(x, y, z);
+      const tint = pickRoomTint(radius, 0.22 + rand() * 0.78);
+
+      if (i % 5 === 0) {
+        pushRec(marumadoRecs, sectorId, pos, tiltQ, new THREE.Vector3(w * 0.85, h * 0.9, d * 0.75), tint);
+      } else if (i % 2 === 0) {
+        pushRec(shojiTallRecs, sectorId, pos, tiltQ, new THREE.Vector3(w, h, d), tint);
+      } else {
+        pushRec(shojiFineRecs, sectorId, pos, tiltQ, new THREE.Vector3(w, h, d), tint);
+      }
+
+      // Colossal curved Kawara roof & golden Shachihoko ridge finials silhouetting the outer perimeter
+      const upDir = new THREE.Vector3(0, 1, 0).applyQuaternion(tiltQ);
+      if (i % 2 === 0) {
+        const rPos = pos.clone().addScaledVector(upDir, h * 0.5 + 0.3);
+        const rScale = new THREE.Vector3((w + 4.5) / 11.5, 1.5 + rand() * 0.8, (d + 4.5) / 9.4);
+        pushRec(roofRecs, sectorId, rPos, tiltQ, rScale);
+        if (i % 4 === 0) {
+          pushRec(goldOrnamentRecs, sectorId, rPos, tiltQ, rScale);
+        }
+      }
+      // Heavy outer cedar deck slab beneath each colossal fortress block
+      const deckPos = pos.clone().addScaledVector(upDir, -h * 0.5 - 0.6);
+      pushRec(woodRecs, sectorId, deckPos, tiltQ, new THREE.Vector3(w + 3.2, 1.2, d + 3.2));
+    }
+
+    // 36 Towering Perimeter Megastructure Cedar Buttress Pillars stretching endlessly up & down
+    for (let p = 0; p < 36; p++) {
+      const theta = (p / 36) * Math.PI * 2;
+      const radius = 122 + (p % 3) * 28;
+      const x = Math.cos(theta) * radius;
+      const z = Math.sin(theta) * radius;
+      const sectorId = pickSector(x, 0, z);
+      const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, theta, 0));
+      const thick = 2.6 + (p % 3) * 1.1;
+      pushRec(woodRecs, sectorId, new THREE.Vector3(x, 0, z), q, new THREE.Vector3(thick, 460, thick));
+    }
+
+    // 48 Sweeping Outer Sky-Bridges & Escher Staircase Viaducts spanning across the perimeter abyss
+    for (let b = 0; b < 48; b++) {
+      const theta = (b / 48) * Math.PI * 2 + rand() * 0.1;
+      const radius = 118 + (b % 3) * 20;
+      const x = Math.cos(theta) * radius;
+      const z = Math.sin(theta) * radius;
+      const y = (rand() - 0.5) * 340;
+      const sectorId = pickSector(x, y, z);
+      const yaw = theta + Math.PI * 0.5;
+      const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yaw, b % 5 === 0 ? Math.PI : 0));
+      const span = 28 + rand() * 34;
+      pushRec(woodRecs, sectorId, new THREE.Vector3(x, y, z), q, new THREE.Vector3(span, 1.1, 4.2));
+      if (b % 2 === 0) {
+        const stairQ = new THREE.Quaternion().setFromEuler(
+          new THREE.Euler(0, yaw + (rand() - 0.5) * 0.5, b % 4 === 0 ? Math.PI : 0),
+        );
+        pushRec(stairRecs, sectorId, new THREE.Vector3(x, y + 6, z), stairQ, new THREE.Vector3(1.8, 1.8, 1.8));
+      }
+    }
+
+    // Upper Celestial & Lower Abyssal Infinite Ceiling/Floor Palaces (y = ±215..±255)
+    for (const sign of [-1, 1]) {
+      for (let c = 0; c < 28; c++) {
+        const ang = (c / 28) * Math.PI * 2 + rand() * 0.18;
+        const r = 34 + (c % 4) * 38;
+        const x = Math.cos(ang) * r;
+        const z = Math.sin(ang) * r;
+        const y = sign * (210 + (c % 3) * 20);
+        const sectorId = pickSector(x, y, z);
+        const q = new THREE.Quaternion().setFromEuler(
+          new THREE.Euler(sign > 0 ? Math.PI : 0, ang, 0),
+        );
+        const w = 22 + rand() * 20;
+        const h = 14 + rand() * 14;
+        const d = 18 + rand() * 16;
+        const tint = pickRoomTint(110, 0.28 + rand() * 0.65);
+        pushRec(c % 2 === 0 ? shojiTallRecs : shojiFineRecs, sectorId, new THREE.Vector3(x, y, z), q, new THREE.Vector3(w, h, d), tint);
+      }
     }
 
     // 6. Create InstancedMeshes for every architectural batch

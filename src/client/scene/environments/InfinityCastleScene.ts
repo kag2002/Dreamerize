@@ -98,8 +98,8 @@ export class InfinityCastleScene implements ISpace {
 
     const headless = isHeadlessRenderer(renderer);
     const fogColorHex = config?.fog?.color ?? '#110407';
-    // Scale fog density inversely by INFINITY_CASTLE_SCALE so visibility spans the 27x colossal chasm crisply
-    const rawFogDensity = config?.fog?.density ?? 0.0062;
+    // Scale fog density inversely by INFINITY_CASTLE_SCALE so the colossal outer horizon vista reads clearly
+    const rawFogDensity = config?.fog?.density ?? 0.0052;
     const fogDensity = rawFogDensity / INFINITY_CASTLE_SCALE;
     const fogColor = new THREE.Color(fogColorHex);
     this.scene.background = fogColor;
@@ -122,16 +122,16 @@ export class InfinityCastleScene implements ISpace {
       }
     }
 
-    // High-Contrast Vibrant Anime Lighting Rig (Radiant Honey-Gold & Fiery Vermilion vs Deep Obsidian-Indigo Shadows)
-    const hemiLight = new THREE.HemisphereLight(0xffcf78, 0x2c0b22, 1.15);
+    // Balanced High-Contrast Anime Lighting Rig (Rich Honey-Gold & Fiery Vermilion without harsh glare)
+    const hemiLight = new THREE.HemisphereLight(0xffc672, 0x26091d, 0.96);
     this.scene.add(hemiLight);
 
-    const keyDir = new THREE.DirectionalLight(0xffc966, 2.05);
+    const keyDir = new THREE.DirectionalLight(0xffc264, 1.72);
     keyDir.position.set(35, 68, 42);
     this.scene.add(keyDir);
     this.keyDirectionalLight = keyDir;
 
-    const rimDir = new THREE.DirectionalLight(0xff3d14, 1.75);
+    const rimDir = new THREE.DirectionalLight(0xf03c14, 1.48);
     rimDir.position.set(-48, -32, -55);
     this.scene.add(rimDir);
 
@@ -139,12 +139,12 @@ export class InfinityCastleScene implements ISpace {
     const S = INFINITY_CASTLE_SCALE;
     const lightBoost = Math.pow(S, 1.35);
     const chasmLights: Array<[number, number, number, number, number, number]> = [
-      [0, 52 * S, -4 * S, 0xffaa38, 310 * lightBoost, 125 * S],
-      [0, 4 * S, -4 * S, 0xffc65c, 340 * lightBoost, 135 * S],
-      [0, -48 * S, -4 * S, 0xff5214, 320 * lightBoost, 135 * S],
-      [0, -96 * S, -4 * S, 0xe62410, 275 * lightBoost, 128 * S],
-      [-28 * S, 22 * S, 16 * S, 0x9b4dff, 95 * lightBoost, 64 * S],
-      [28 * S, 14 * S, -14 * S, 0x22e3ff, 105 * lightBoost, 68 * S],
+      [0, 52 * S, -4 * S, 0xffa036, 260 * lightBoost, 128 * S],
+      [0, 4 * S, -4 * S, 0xffbc58, 285 * lightBoost, 138 * S],
+      [0, -48 * S, -4 * S, 0xff4e14, 275 * lightBoost, 138 * S],
+      [0, -96 * S, -4 * S, 0xde2410, 240 * lightBoost, 130 * S],
+      [-28 * S, 22 * S, 16 * S, 0x8f46f0, 82 * lightBoost, 64 * S],
+      [28 * S, 14 * S, -14 * S, 0x20d6f0, 90 * lightBoost, 68 * S],
     ];
     for (const [lx, ly, lz, color, intensity, dist] of chasmLights) {
       const pt = new THREE.PointLight(color, intensity, dist, 1.45);
@@ -178,9 +178,9 @@ export class InfinityCastleScene implements ISpace {
       try {
         this.pipeline = new CinematicPipeline(renderer, this.scene, camera, {
           defaultStyle: 'natural',
-          bloomStrength: 0.74,
-          bloomRadius: 0.56,
-          bloomThreshold: 0.54,
+          bloomStrength: 0.56,
+          bloomRadius: 0.48,
+          bloomThreshold: 0.64,
           kuwaharaEnabled: false,
         });
       } catch {

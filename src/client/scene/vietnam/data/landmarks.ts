@@ -215,10 +215,10 @@ export const VIETNAM_POI_SPECS: ReadonlyArray<PoiSpec> = [
   {
     name: 'Thung Lũng Lúa Vàng Tràng An',
     region: 'I. Miền Bắc',
-    x: 135.0,
-    z: -43.5,
-    elevationOffset: 2.6,
-    lookAt: [135.0, 11.0, -96.0],
+    x: 134.0,
+    z: -56.0,
+    elevationOffset: 2.2,
+    lookAt: [135.5, 10.5, -104.0],
     dwellTime: 9.0
   },
   {

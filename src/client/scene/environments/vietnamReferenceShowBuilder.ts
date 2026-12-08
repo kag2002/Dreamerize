@@ -4434,6 +4434,30 @@ function buildTamCocMacroValley(
       caveMossParts.push(vine);
     }
   }
+  // Round 70: Lush exterior emerald jungle sprays draping Hang Cả's front limestone cheeks & crown (eliminates bald foreground boulders!)
+  for (let hf = 0; hf < 18; hf++) {
+    const a = (hf / 18) * Math.PI * 1.5 - Math.PI * 0.75;
+    const fx = caveX + Math.sin(a) * (tunnelLen * 0.42 + (hf % 3) * 3.2);
+    const fy = VIETNAM_WATER_LEVEL + 6.5 + (hf % 4) * 4.2;
+    const fz = caveZ + archHalfW * 0.85 + Math.cos(a) * 6.5;
+    const sz = 6.2 + (hf % 3) * 1.8;
+    for (let k = 0; k < 2; k++) {
+      const card = new THREE.PlaneGeometry(sz, sz * 0.86);
+      card.rotateX((k === 0 ? 1 : -1) * 0.30);
+      card.rotateY(a + k * 1.45);
+      card.translate(fx, fy, fz);
+      const cnt = card.attributes.position.count;
+      const col = new THREE.Color(tcPalette[(hf + k) % tcPalette.length]);
+      const arr = new Float32Array(cnt * 3);
+      for (let vi = 0; vi < cnt; vi++) {
+        arr[vi * 3] = col.r;
+        arr[vi * 3 + 1] = col.g;
+        arr[vi * 3 + 2] = col.b;
+      }
+      card.setAttribute('color', new THREE.Float32BufferAttribute(arr, 3));
+      hangCaFoliageParts.push(card);
+    }
+  }
   group.add(
     new THREE.Mesh(applyWorldBoxUV(mergeNormalized(caveMossParts), 4.0), mossMat),
     new THREE.Mesh(mergeNormalized(hangCaFoliageParts), tcFoliageMat)
@@ -4712,13 +4736,13 @@ function buildTamCocMacroValley(
     cheek.translate(ctX + side * 10.5, ctY + 5.2, ctZ - 1.5);
     cavernOchreParts.push(cheek);
   }
-  // Lush emerald jungle foliage crowning & draping Chùa Bích Động's limestone cliff (matching real Bích Động!)
-  for (let bf = 0; bf < 18; bf++) {
-    const a = (bf / 18) * Math.PI * 1.4 - Math.PI * 0.7;
-    const bx = ctX + Math.sin(a) * (10.5 + (bf % 3) * 2.2);
-    const by = ctY + 10.5 + (bf % 4) * 3.6;
-    const bz = ctZ - 3.5 + Math.cos(a) * 5.2;
-    const sz = 5.4 + (bf % 3) * 1.6;
+  // Round 70: Lush exterior emerald jungle foliage draping Chùa Bích Động's front cave cheeks, brow & limestone crown!
+  for (let bf = 0; bf < 26; bf++) {
+    const a = (bf / 26) * Math.PI * 1.5 - Math.PI * 0.75;
+    const bx = ctX + Math.sin(a) * (10.8 + (bf % 3) * 2.8);
+    const by = ctY + 8.2 + (bf % 5) * 3.4;
+    const bz = ctZ + 2.2 + Math.cos(a) * 5.6;
+    const sz = 6.4 + (bf % 3) * 1.9;
     for (let k = 0; k < 2; k++) {
       const card = new THREE.PlaneGeometry(sz, sz * 0.86);
       card.rotateX((k === 0 ? 1 : -1) * 0.28);

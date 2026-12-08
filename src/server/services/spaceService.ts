@@ -91,6 +91,24 @@ export function getSpaceByIdOrSlug(
   return mapRowToEntity(row);
 }
 
+const MAX_SPACE_CONFIG_BYTES = 64 * 1024;
+const FORBIDDEN_CONFIG_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+export function validateSpaceConfigPayload(config: unknown): string {
+  if (config && typeof config === 'object') {
+    for (const key of Object.keys(config as Record<string, unknown>)) {
+      if (FORBIDDEN_CONFIG_KEYS.has(key)) {
+        throw new Error('Space config contains forbidden property key');
+      }
+    }
+  }
+  const configJson = JSON.stringify(config);
+  if (Buffer.byteLength(configJson, 'utf8') > MAX_SPACE_CONFIG_BYTES) {
+    throw new Error('Space config payload exceeds 64 KiB limit');
+  }
+  return configJson;
+}
+
 export function createSpace(input: CreateSpaceInput, creatorId: string): SpaceEntity {
   const db = getDatabase();
 
@@ -105,10 +123,7 @@ export function createSpace(input: CreateSpaceInput, creatorId: string): SpaceEn
   const spaceId = `space-${crypto.randomUUID()}`;
   const now = new Date().toISOString();
   const isPublished = input.isPublished !== false ? 1 : 0;
-  const configJson = JSON.stringify(input.config);
-  if (Buffer.byteLength(configJson, 'utf8') > 64 * 1024) {
-    throw new Error('Space config payload exceeds 64 KiB limit');
-  }
+  const configJson = validateSpaceConfigPayload(input.config);
 
   db.prepare(`
     INSERT INTO spaces (id, slug, name, description, thumbnail_url, creator_id, is_published, config, created_at, updated_at)
@@ -194,7 +209,7 @@ export function updateSpace(
     };
   }
 
-  const configJson = JSON.stringify(mergedConfig);
+  const configJson = validateSpaceConfigPayload(mergedConfig);
 
   db.prepare(`
     UPDATE spaces

@@ -290,6 +290,9 @@ export class VietnamHeritageScene implements ISpace {
   private readonly tmpQuat = new THREE.Quaternion();
   private readonly tmpScale = new THREE.Vector3();
   private readonly tmpEuler = new THREE.Euler(0, 0, 0, 'YXZ');
+  private readonly tmpSunNdc = new THREE.Vector3();
+  private readonly tmpForward = new THREE.Vector3();
+  private readonly sunScreenPosBuf: [number, number] = [0.5, 0.5];
 
   constructor(options?: VietnamHeritageSceneOptions) {
     this.streamingMode = options?.streamingMode ?? 'all';
@@ -648,8 +651,8 @@ export class VietnamHeritageScene implements ISpace {
     this.corePostProcessReady = false;
     this.zoneStreamer = new ZoneStreamer({
       mode: this.streamingMode,
-      loadRadius: 460,
-      unloadRadius: 550,
+      loadRadius: 420,
+      unloadRadius: 510,
       maxBuildMsPerFrame: 6,
       onZoneLoaded: (handle) => this.handleZoneLoaded(handle),
       onZoneUnloaded: (handle) => this.handleZoneUnloaded(handle)
@@ -1304,7 +1307,7 @@ export class VietnamHeritageScene implements ISpace {
       groupName: 'VietnamHeritageTerrain',
       halfSpan: 2400,
       chunksPerAxis: 4,
-      chunkSegs: 36,
+      chunkSegs: 20,
       material: this.terrainMaterial,
       getHeight: getVietnamHeritageHeight,
       warp: true
@@ -1444,85 +1447,142 @@ export class VietnamHeritageScene implements ISpace {
     const group = new THREE.Group();
     group.name = 'SapaTerracedRiceFields';
 
-    const riceCount = 12500;
+    const riceCount = 26000;
     const stalkParts: THREE.BufferGeometry[] = [];
 
-    // Helper: 3-triangle pointed arched rice leaf blade with root-to-tip vertex color gradient
-    const makeArchedBlade = (width: number, height: number, droopZ: number, yaw: number, leanX: number) => {
+    // Helper: slender 4-segment arching rice culm + drooping golden grain panicle (*bông lúa trĩu hạt*)
+    // Vertex colors are in linear RGB: deep olive-ochre base -> warm golden stalk -> radiant sunlit gold panicle
+    const makeCulmWithPanicle = (
+      offsetX: number,
+      offsetZ: number,
+      height: number,
+      droopDist: number,
+      yaw: number,
+      leanRad: number
+    ) => {
+      // 4 cross-section stations along the arching culm & drooping panicle (5 triangles, saves ~2 tris/culm)
+      const w0 = 0.017;
+      const w1 = 0.013;
+      const w2 = 0.028; // plump golden grain head
+      const y1 = height * 0.56;
+      const y2 = height * 0.94;
+      const y3 = height * 0.66; // heavy panicle drooping downward
+      const z1 = droopDist * 0.24;
+      const z2 = droopDist * 0.74;
+      const z3 = droopDist * 1.04;
+
+      const positions = new Float32Array([
+        -w0, 0.0, 0.0,
+        w0, 0.0, 0.0,
+        -w1, y1, z1,
+        w1, y1, z1,
+        -w2, y2, z2,
+        w2, y2, z2,
+        0.0, y3, z3
+      ]);
+      const uvs = new Float32Array([
+        0, 0, 1, 0,
+        0, 0.45, 1, 0.45,
+        0, 0.85, 1, 0.85,
+        0.5, 1.0
+      ]);
+      // Linear RGB gradient: deep olive-ochre base -> rich golden stalk -> luminous sunlit Mù Cang Chải gold panicle
+      const colors = new Float32Array([
+        0.08, 0.09, 0.004,
+        0.08, 0.09, 0.004,
+        0.64, 0.40, 0.003,
+        0.64, 0.40, 0.003,
+        1.00, 0.74, 0.008,
+        1.00, 0.74, 0.008,
+        1.00, 0.66, 0.005
+      ]);
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      g.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+      g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+      g.setIndex([
+        0, 1, 2, 1, 3, 2,
+        2, 3, 4, 3, 5, 4,
+        4, 5, 6
+      ]);
+      g.rotateX(leanRad);
+      g.rotateY(yaw);
+      g.translate(offsetX, 0, offsetZ);
+      g.computeVertexNormals();
+      return g;
+    };
+
+    // Helper: slender 3-segment arching rice leaf blade (5 triangles)
+    const makeSlenderBlade = (
+      offsetX: number,
+      offsetZ: number,
+      width: number,
+      height: number,
+      droopZ: number,
+      yaw: number,
+      leanRad: number
+    ) => {
       const hw0 = width * 0.5;
-      const hw1 = width * 0.34;
-      const h1 = height * 0.52;
-      const z1 = droopZ * 0.30;
+      const hw1 = width * 0.38;
+      const hw2 = width * 0.20;
+      const y1 = height * 0.42;
+      const y2 = height * 0.82;
+      const y3 = height * 0.72;
+      const z1 = droopZ * 0.20;
+      const z2 = droopZ * 0.64;
+      const z3 = droopZ;
       const positions = new Float32Array([
         -hw0, 0.0, 0.0,
         hw0, 0.0, 0.0,
-        -hw1, h1, z1,
-        hw1, h1, z1,
-        0.0, height, droopZ
+        -hw1, y1, z1,
+        hw1, y1, z1,
+        -hw2, y2, z2,
+        hw2, y2, z2,
+        0.0, y3, z3
       ]);
       const uvs = new Float32Array([
         0, 0, 1, 0,
-        0, 0.52, 1, 0.52,
+        0, 0.42, 1, 0.42,
+        0, 0.78, 1, 0.78,
         0.5, 1.0
       ]);
       const colors = new Float32Array([
-        0.44, 0.52, 0.36,
-        0.44, 0.52, 0.36,
-        0.78, 0.88, 0.68,
-        0.78, 0.88, 0.68,
-        0.96, 1.0, 0.86
+        0.07, 0.09, 0.004,
+        0.07, 0.09, 0.004,
+        0.42, 0.32, 0.004,
+        0.42, 0.32, 0.004,
+        0.78, 0.52, 0.005,
+        0.78, 0.52, 0.005,
+        0.94, 0.64, 0.008
       ]);
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(positions, 3));
       g.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
       g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-      g.setIndex([0, 1, 2, 1, 3, 2, 2, 3, 4]);
-      g.rotateX(leanX);
+      g.setIndex([
+        0, 1, 2, 1, 3, 2,
+        2, 3, 4, 3, 5, 4,
+        4, 5, 6
+      ]);
+      g.rotateX(leanRad);
       g.rotateY(yaw);
+      g.translate(offsetX, 0, offsetZ);
       g.computeVertexNormals();
       return g;
     };
 
-    // Helper: 3-triangle gracefully drooping heavy grain panicle (*bông lúa trĩu hạt*)
-    const makeDroopingPanicle = (yaw: number) => {
-      const positions = new Float32Array([
-        // Stem attach at upper clump
-        -0.025, 0.46, 0.02,
-        0.025, 0.46, 0.02,
-        // Plump arching grain belly bending downward
-        -0.068, 0.84, 0.28,
-        0.068, 0.84, 0.28,
-        // Heavy drooping grain tip hanging down
-        0.0, 0.62, 0.48
-      ]);
-      const uvs = new Float32Array([
-        0, 0, 1, 0,
-        0, 0.62, 1, 0.62,
-        0.5, 1.0
-      ]);
-      const colors = new Float32Array([
-        0.72, 0.76, 0.44,
-        0.72, 0.76, 0.44,
-        1.0, 0.92, 0.52,
-        1.0, 0.92, 0.52,
-        1.0, 0.86, 0.42
-      ]);
-      const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-      g.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
-      g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-      g.setIndex([0, 1, 2, 1, 3, 2, 2, 3, 4]);
-      g.rotateY(yaw);
-      g.computeVertexNormals();
-      return g;
-    };
-
-    // 2 crossing angled rice blades (6 tris) + 1 lush drooping golden grain panicle (3 tris) = 9 tris/clump
-    stalkParts.push(
-      makeArchedBlade(0.18, 0.86, 0.28, 0.35, 0.18),
-      makeArchedBlade(0.17, 0.84, 0.27, 2.45, 0.20),
-      makeDroopingPanicle(1.18)
-    );
+    // Build a lush, GPU-efficient 2-culm arching rice clump with drooping golden panicles (10 tris/clump)
+    const clumpRand = mulberry32(881122);
+    for (let c = 0; c < 2; c++) {
+      const ang = (c / 2) * Math.PI * 2 + (clumpRand() - 0.5) * 0.55;
+      const rad = 0.08 + clumpRand() * 0.24;
+      const ox = Math.cos(ang) * rad;
+      const oz = Math.sin(ang) * rad;
+      const h = 0.80 + clumpRand() * 0.26;
+      const droop = 0.34 + clumpRand() * 0.18;
+      const lean = 0.12 + clumpRand() * 0.18;
+      stalkParts.push(makeCulmWithPanicle(ox, oz, h, droop, ang + (clumpRand() - 0.5) * 0.5, lean));
+    }
 
     const riceGeo = mergeNormalized(stalkParts);
     const riceWindU = { uTime: { value: 0.0 }, uWindSpeed: { value: 2.0 } };
@@ -1530,7 +1590,10 @@ export class VietnamHeritageScene implements ISpace {
     const riceMat = new THREE.MeshStandardMaterial({
       color: '#ffffff',
       vertexColors: true,
-      roughness: 0.72,
+      roughnessMap: pbr.timber.roughnessMap,
+      emissive: '#5e4000',
+      emissiveIntensity: 0.24,
+      roughness: 0.86,
       side: THREE.DoubleSide
     });
     riceMat.onBeforeCompile = (shader) => {
@@ -1546,15 +1609,15 @@ export class VietnamHeritageScene implements ISpace {
         .replace(
           '#include <begin_vertex>',
           `#include <begin_vertex>
-           float hTip = clamp(position.y / 0.78, 0.0, 1.0);
+           float hTip = clamp(position.y / 0.82, 0.0, 1.0);
            vec3 instP = vec3(0.0);
            #ifdef USE_INSTANCING
            instP = vec3(instanceMatrix[3].xyz);
            #endif
            float wave = sin(instP.x * 0.16 + instP.z * 0.14 - uTime * (1.25 + uWindSpeed * 0.45));
            float gust = cos(instP.x * 0.07 - instP.z * 0.19 - uTime * 1.35);
-           transformed.x += (wave * 0.15 + gust * 0.05) * hTip * hTip;
-           transformed.z += cos(instP.z * 0.20 - uTime * 1.4) * 0.10 * hTip * hTip;`
+           transformed.x += (wave * 0.14 + gust * 0.05) * hTip * hTip;
+           transformed.z += cos(instP.z * 0.20 - uTime * 1.4) * 0.09 * hTip * hTip;`
         );
     };
     this.extraMaterials.push(riceMat);
@@ -1571,54 +1634,62 @@ export class VietnamHeritageScene implements ISpace {
     const col = new THREE.Color();
     let placed = 0;
 
-    for (let i = 0; i < riceCount * 7 && placed < riceCount; i++) {
-      const rx = -112.0 - rand() * 198.0; // [-310, -112]
-      const rz = -112.0 + rand() * 98.0; // [-112, -14]
-      if (this.isInsideExclusionCircle(rx, rz, 2.0)) continue;
-      const contour =
-        8.0 * Math.sin(rz * 0.024 + 0.4) +
-        4.5 * Math.cos(rz * 0.013 - 0.8) +
-        1.8 * Math.sin(rz * 0.058 + 1.2);
-      const distUp = Math.max(0.0, (-116.0 - rx) + contour * 0.65);
-      const stepIdx = Math.floor(distUp / 9.0);
-      const frac = distUp / 9.0 - stepIdx;
-      // Synced with terrain shader: ~20% flooded sky-reflecting mirror-water tiers
-      const isMirrorWaterStep = ((stepIdx * 0.37 + 0.08) % 1.0) >= 0.80;
-      if (isMirrorWaterStep || frac > 0.72) continue;
+    // Stratified dense coverage across the ENTIRE terrace tread between bunds (frac in [0.80, 1.00) U [0.00, 0.64]),
+    // leaving only the crisp dark brown bund lip at [0.65, 0.78] bare!
+    // Outer loop over rowsPerTread so even lower foliageDensityScale keeps every terrace evenly covered.
+    const rowsPerTread = 5;
+    const zMin = -112.0;
+    const zMax = -14.0;
+    const zSteps = 52;
+    const zStepSize = (zMax - zMin) / zSteps;
+    const rowOrder = [0, 3, 1, 4, 2];
 
-      const ry = getVietnamHeritageHeight(rx, rz);
-      if (ry < 1.8 || ry > 44.0) continue;
+    for (const ri of rowOrder) {
+      if (placed >= riceCount) break;
+      for (let stepIdx = 0; stepIdx <= 21 && placed < riceCount; stepIdx++) {
+        for (let zi = 0; zi < zSteps && placed < riceCount; zi++) {
+          const rz = zMin + (zi + rand()) * zStepSize;
+          const contour =
+            8.0 * Math.sin(rz * 0.024 + 0.4) +
+            4.5 * Math.cos(rz * 0.013 - 0.8) +
+            1.8 * Math.sin(rz * 0.058 + 1.2);
+          const treadT = clamp01((ri + 0.5) / rowsPerTread + (rand() - 0.5) * 0.09);
+          const fracUnwrapped = 0.80 + treadT * 0.84; // [0.80, 1.64] -> wraps cleanly around bund [0.65, 0.78]
+          const distUp = (stepIdx + fracUnwrapped) * 9.0;
+          const rx = -116.0 + contour * 0.65 - distUp;
+          if (rx < -310.0 || rx > -112.0) continue;
+          if (this.isInsideExclusionCircle(rx, rz, 2.0)) continue;
 
-      const scXZ = 1.40 + rand() * 0.80;
-      const scY = 1.05 + rand() * 0.65;
-      pos.set(rx, ry - 0.06, rz);
-      euler.set((rand() - 0.5) * 0.24, rand() * Math.PI * 2, (rand() - 0.5) * 0.24);
-      quat.setFromEuler(euler);
-      scale.set(scXZ, scY, scXZ);
-      dummy.compose(pos, quat, scale);
-      riceMesh.setMatrixAt(placed, dummy);
+          const ry = getVietnamHeritageHeight(rx, rz);
+          if (ry < 1.8 || ry > 44.0) continue;
 
-      // 5-stage Vietnamese harvest ripeness palette (emerald -> jade -> chartreuse -> golden-amber -> harvest gold)
-      const patchNoise = 0.5 + 0.5 * Math.sin(rx * 0.038 + rz * 0.031 + stepIdx * 0.7);
-      const ripeness = clamp01(((stepIdx * 0.618 + 0.17) % 1.0) * 0.72 + patchNoise * 0.34 - 0.04);
-      if (ripeness < 0.22) {
-        // Young emerald seedlings (lúa non)
-        col.setHSL(0.28 + rand() * 0.04, 0.68, 0.34 + rand() * 0.10);
-      } else if (ripeness < 0.44) {
-        // Lush deep jade (lúa thì con gái)
-        col.setHSL(0.33 + rand() * 0.04, 0.60, 0.26 + rand() * 0.09);
-      } else if (ripeness < 0.64) {
-        // Chartreuse turning-ripe (lúa trổ đòng)
-        col.setHSL(0.20 + rand() * 0.04, 0.72, 0.40 + rand() * 0.10);
-      } else if (ripeness < 0.84) {
-        // Warm golden-amber (lúa chín vàng)
-        col.setHSL(0.12 + rand() * 0.025, 0.82, 0.46 + rand() * 0.10);
-      } else {
-        // Deep sunlit harvest gold (lúa chín rộ)
-        col.setHSL(0.10 + rand() * 0.022, 0.84, 0.42 + rand() * 0.10);
+          const scXZ = 2.85 + rand() * 0.80;
+          const scY = 1.32 + rand() * 0.45;
+          pos.set(rx, ry - 0.06, rz);
+          euler.set((rand() - 0.5) * 0.14, rand() * Math.PI * 2, (rand() - 0.5) * 0.14);
+          quat.setFromEuler(euler);
+          scale.set(scXZ, scY, scXZ);
+          dummy.compose(pos, quat, scale);
+          riceMesh.setMatrixAt(placed, dummy);
+
+          // Rich Mù Cang Chải golden harvest tint modulation (multiplied with linear golden vertex colors)
+          const patchNoise = 0.5 + 0.5 * Math.sin(rx * 0.038 + rz * 0.031 + stepIdx * 0.7);
+          const ripeness = clamp01(((stepIdx * 0.618 + 0.17) % 1.0) * 0.55 + patchNoise * 0.45);
+          const lum = 0.90 + rand() * 0.24;
+          if (ripeness < 0.16) {
+            // Subtle sunlit chartreuse-gold accent
+            col.setRGB(0.84 * lum, 0.96 * lum, 0.38 * lum);
+          } else if (ripeness < 0.52) {
+            // Warm golden-amber harvest rice
+            col.setRGB(1.0 * lum, 0.88 * lum, 0.42 * lum);
+          } else {
+            // Radiant sunlit Mù Cang Chải golden yellow
+            col.setRGB(1.0 * lum, 0.97 * lum, 0.50 * lum);
+          }
+          riceMesh.setColorAt(placed, col);
+          placed++;
+        }
       }
-      riceMesh.setColorAt(placed, col);
-      placed++;
     }
     this.worldRuntime.registerScalableFoliage(riceMesh, placed);
     riceMesh.count = Math.max(
@@ -1673,17 +1744,13 @@ export class VietnamHeritageScene implements ISpace {
     };
 
     for (let stepIdx = 1; stepIdx <= 14; stepIdx++) {
-      // Curved earthy mud-brown bund lip along terrace rim
-      bundParts.push(buildTerraceRibbon(stepIdx, 0.66, 0.78, 0.16, 18, -104, -22, true));
-      // Shallow sky-reflecting flooded water strip on mirror-water tiers (~20%)
-      if (((stepIdx * 0.37 + 0.08) % 1.0) >= 0.80) {
-        waterStripParts.push(buildTerraceRibbon(stepIdx, 0.08, 0.64, 0.08, 18, -102, -24, false));
-      }
+      // Curved earthy reddish-brown & olive bund lip along terrace rim (no grey canal water cuts)
+      bundParts.push(buildTerraceRibbon(stepIdx, 0.65, 0.78, 0.16, 24, -104, -22, true));
     }
     if (bundParts.length > 0) {
       const bundMat = new THREE.MeshStandardMaterial({
-        color: '#5a432a',
-        roughness: 0.92,
+        color: '#462d18',
+        roughness: 0.94,
         metalness: 0.02
       });
       this.extraMaterials.push(bundMat);
@@ -1943,19 +2010,17 @@ export class VietnamHeritageScene implements ISpace {
       group.add(srMesh);
     }
 
-    // Organic Multi-Tier Leaf-Atlas Highland Pines (*Thông Tây Bắc / Sa Mộc*) vegetating Sapa hills
+    // Organic Multi-Tier Leaf-Atlas Highland Pines (*Thông Tây Bắc / Sa Mộc*) framing ONLY outer terrace margins (keeping golden rice ribbons 100% unobstructed!)
     const pineSpecs: Array<[number, number, number]> = [
-      [-124, -104, 1.05], [-152, -108, 1.18], [-186, -106, 1.24], [-222, -108, 1.15],
-      [-262, -104, 1.30], [-294, -98, 1.22], [-134, -84, 1.02], [-168, -76, 1.14],
-      [-208, -78, 1.20], [-254, -74, 1.26], [-296, -68, 1.32], [-144, -48, 1.08],
-      [-182, -56, 1.16], [-238, -50, 1.22], [-284, -42, 1.28], [-136, -24, 1.04],
-      [-172, -22, 1.12], [-216, -24, 1.18], [-258, -22, 1.25], [-298, -20, 1.18],
-      [-118, -64, 0.96], [-274, -86, 1.28], [-244, -92, 1.20], [-306, -54, 1.24],
-      // Extra dense ridge pines & terrace margin trees for NW Sapa hillside silhouette
-      [-128, -94, 1.12], [-148, -66, 1.15], [-162, -92, 1.18], [-194, -90, 1.22],
-      [-202, -40, 1.16], [-228, -68, 1.24], [-250, -34, 1.20], [-278, -58, 1.26],
-      [-288, -82, 1.24], [-156, -34, 1.10], [-196, -64, 1.18], [-234, -82, 1.22],
-      [-266, -46, 1.20], [-302, -36, 1.22]
+      // North perimeter treeline (z <= -104)
+      [-124, -108, 1.05], [-152, -110, 1.18], [-186, -108, 1.24], [-222, -110, 1.15],
+      [-262, -108, 1.30], [-294, -104, 1.22], [-138, -114, 1.12], [-204, -115, 1.22],
+      // South perimeter treeline (z >= -18)
+      [-136, -18, 1.04], [-172, -16, 1.12], [-216, -18, 1.18], [-258, -16, 1.25], [-298, -18, 1.18],
+      // Far-west summit ridge framing (x <= -298)
+      [-302, -36, 1.22], [-306, -54, 1.24], [-304, -72, 1.28], [-300, -90, 1.24],
+      // East foothill margin clusters (x >= -112)
+      [-110, -64, 0.98], [-108, -86, 1.10], [-110, -38, 1.06]
     ];
     for (let p = 0; p < pineSpecs.length; p++) {
       let [px, pz, psc] = pineSpecs[p];
@@ -2027,7 +2092,11 @@ export class VietnamHeritageScene implements ISpace {
       paintFarmer(new THREE.SphereGeometry(0.14, 5, 4).translate(fx, fy + 1.28, fz), '#c42828');
       paintFarmer(new THREE.ConeGeometry(0.32, 0.16, 7).translate(fx, fy + 1.44, fz), '#e6d39c');
     }
-    const farmerMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 });
+    const farmerMat = new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      roughnessMap: pbr.timber.roughnessMap,
+      roughness: 0.78
+    });
     this.extraMaterials.push(farmerMat);
     group.add(new THREE.Mesh(mergeNormalized(farmerParts), farmerMat));
 
@@ -2418,19 +2487,19 @@ export class VietnamHeritageScene implements ISpace {
       target: number;
       speciesPool: TreeSpecies[];
     }> = [
-      // Hanoi Core parkland framing & avenues
-      { cx: 10, cz: 15, rx: 145, rz: 120, target: 42, speciesPool: ['banyan', 'flame', 'banglang', 'xacu'] },
-      // North highlands pines & valleys (Fansipan / Sapa / Yên Tử / Đền Hùng)
-      { cx: -210, cz: -175, rx: 165, rz: 95, target: 36, speciesPool: ['pine', 'banyan'] },
-      { cx: 215, cz: -180, rx: 165, rz: 95, target: 32, speciesPool: ['pine', 'flame', 'banyan'] },
-      // Central highlands & heritage belt (Biển Hồ, Đà Lạt, Huế, Hội An)
-      { cx: -320, cz: 75, rx: 220, rz: 150, target: 42, speciesPool: ['pine', 'banglang', 'xacu'] },
-      { cx: 280, cz: 70, rx: 210, rz: 140, target: 38, speciesPool: ['flame', 'banglang', 'banyan', 'xacu'] },
-      // South Mekong, Cần Thơ, Phú Quốc & Côn Đảo palms
-      { cx: 0, cz: 325, rx: 260, rz: 135, target: 44, speciesPool: ['palm', 'flame', 'banyan'] },
-      // Outer Macro Scenic Corridors
-      { cx: 0, cz: 20, rx: 780, rz: 520, target: 48, speciesPool: ['banyan', 'flame', 'banglang', 'pine', 'xacu'] }
-    ];
+        // Hanoi Core parkland framing & avenues
+        { cx: 10, cz: 15, rx: 145, rz: 120, target: 42, speciesPool: ['banyan', 'flame', 'banglang', 'xacu'] },
+        // North highlands pines & valleys (Fansipan / Sapa / Yên Tử / Đền Hùng)
+        { cx: -210, cz: -175, rx: 165, rz: 95, target: 36, speciesPool: ['pine', 'banyan'] },
+        { cx: 215, cz: -180, rx: 165, rz: 95, target: 32, speciesPool: ['pine', 'flame', 'banyan'] },
+        // Central highlands & heritage belt (Biển Hồ, Đà Lạt, Huế, Hội An)
+        { cx: -320, cz: 75, rx: 220, rz: 150, target: 42, speciesPool: ['pine', 'banglang', 'xacu'] },
+        { cx: 280, cz: 70, rx: 210, rz: 140, target: 38, speciesPool: ['flame', 'banglang', 'banyan', 'xacu'] },
+        // South Mekong, Cần Thơ, Phú Quốc & Côn Đảo palms
+        { cx: 0, cz: 325, rx: 260, rz: 135, target: 44, speciesPool: ['palm', 'flame', 'banyan'] },
+        // Outer Macro Scenic Corridors
+        { cx: 0, cz: 20, rx: 780, rz: 520, target: 48, speciesPool: ['banyan', 'flame', 'banglang', 'pine', 'xacu'] }
+      ];
 
     const trunkParts: THREE.BufferGeometry[] = [];
     const leafAnchors: Array<{ x: number; y: number; z: number; s: number; species: TreeSpecies; castShadow: boolean }> = [];
@@ -2488,36 +2557,54 @@ export class VietnamHeritageScene implements ISpace {
           )
         );
         const topOrigin = tCurve.getPoint(0.92);
+        // Central leader limb so the upper banyan crown is physically anchored to wood
+        const banyanLeaderTip = new THREE.Vector3(
+          topOrigin.x + (rand() - 0.5) * 0.25 * tc.scale,
+          gy + trunkH + 1.25 * tc.scale,
+          topOrigin.z + (rand() - 0.5) * 0.25 * tc.scale
+        );
+        const banyanLeaderCurve = new THREE.CatmullRomCurve3([
+          topOrigin.clone(),
+          new THREE.Vector3(
+            (topOrigin.x + banyanLeaderTip.x) * 0.5,
+            topOrigin.y + 0.62 * tc.scale,
+            (topOrigin.z + banyanLeaderTip.z) * 0.5
+          ),
+          banyanLeaderTip
+        ]);
+        trunkParts.push(
+          createSmoothTaperedTubeGeometry(banyanLeaderCurve, 3, 4, (t) => 0.18 * (1.0 - t * 0.78) * tc.scale)
+        );
         for (let b = 0; b < 4; b++) {
           const ang = (b / 4) * Math.PI * 2 + rand() * 0.42;
-          const reach = (2.5 + rand() * 1.0) * tc.scale;
+          const reach = (2.3 + rand() * 0.85) * tc.scale;
           const bTip = new THREE.Vector3(
-            tc.x + Math.cos(ang) * reach,
-            topOrigin.y + (1.05 + rand() * 0.55) * tc.scale,
-            tc.z + Math.sin(ang) * reach
+            topOrigin.x + Math.cos(ang) * reach,
+            topOrigin.y + (0.95 + rand() * 0.45) * tc.scale,
+            topOrigin.z + Math.sin(ang) * reach
+          );
+          const bMid = new THREE.Vector3(
+            topOrigin.x + Math.cos(ang + 0.12) * reach * 0.52,
+            topOrigin.y + 0.62 * tc.scale,
+            topOrigin.z + Math.sin(ang + 0.12) * reach * 0.52
           );
           const bCurve = new THREE.CatmullRomCurve3([
             topOrigin.clone(),
-            new THREE.Vector3(
-              tc.x + Math.cos(ang + 0.14) * reach * 0.55,
-              topOrigin.y + 0.7 * tc.scale,
-              tc.z + Math.sin(ang + 0.14) * reach * 0.55
-            ),
+            bMid,
             bTip
           ]);
           trunkParts.push(createSmoothTaperedTubeGeometry(bCurve, 3, 4, (t) => 0.20 * (1.0 - t * 0.7) * tc.scale));
           if ((tc.isHeroFramed && b % 2 === 0) || totalPlacedTrees % 4 === 0) {
-            const rStart = bCurve.getPoint(0.58);
+            const rStart = bCurve.getPoint(0.55);
+            const rEndX = tc.x + Math.cos(ang + 0.22) * 1.15 * tc.scale;
+            const rEndZ = tc.z + Math.sin(ang + 0.22) * 1.15 * tc.scale;
+            const rEndY = getVietnamHeritageHeight(rEndX, rEndZ) - 0.35;
             const rMid = new THREE.Vector3(
-              rStart.x * 0.65 + tc.x * 0.35 + Math.cos(ang + 0.35) * 0.45 * tc.scale,
-              (rStart.y + gy) * 0.5,
-              rStart.z * 0.65 + tc.z * 0.35 + Math.sin(ang + 0.35) * 0.45 * tc.scale
+              rStart.x * 0.65 + tc.x * 0.35 + Math.cos(ang + 0.30) * 0.35 * tc.scale,
+              (rStart.y + rEndY) * 0.5,
+              rStart.z * 0.65 + tc.z * 0.35 + Math.sin(ang + 0.30) * 0.35 * tc.scale
             );
-            const rEnd = new THREE.Vector3(
-              tc.x + Math.cos(ang + 0.25) * 1.15 * tc.scale,
-              gy - 0.2,
-              tc.z + Math.sin(ang + 0.25) * 1.15 * tc.scale
-            );
+            const rEnd = new THREE.Vector3(rEndX, rEndY, rEndZ);
             trunkParts.push(
               createSmoothTaperedTubeGeometry(
                 new THREE.CatmullRomCurve3([rStart, rMid, rEnd]),
@@ -2527,17 +2614,19 @@ export class VietnamHeritageScene implements ISpace {
               )
             );
           }
-          leafAnchors.push({ x: bTip.x, y: bTip.y + 0.45 * tc.scale, z: bTip.z, s: (2.85 + rand() * 0.8) * tc.scale, species: 'banyan', castShadow: inHanoiCore });
+          // Anchor leaf tufts directly onto branch tips and mid-boughs (zero floating twigs)
+          const bMidAnchor = bCurve.getPoint(0.58);
+          leafAnchors.push({ x: bTip.x, y: bTip.y - 0.05 * tc.scale, z: bTip.z, s: (2.25 + rand() * 0.55) * tc.scale, species: 'banyan', castShadow: inHanoiCore });
           leafAnchors.push({
-            x: tc.x + Math.cos(ang) * reach * 0.55,
-            y: topOrigin.y + 0.72 * tc.scale,
-            z: tc.z + Math.sin(ang) * reach * 0.55,
-            s: (2.2 + rand() * 0.5) * tc.scale,
+            x: bMidAnchor.x,
+            y: bMidAnchor.y + 0.05 * tc.scale,
+            z: bMidAnchor.z,
+            s: (1.85 + rand() * 0.4) * tc.scale,
             species: 'banyan',
             castShadow: false
           });
         }
-        leafAnchors.push({ x: tc.x, y: gy + trunkH + 1.8 * tc.scale, z: tc.z, s: 3.25 * tc.scale, species: 'banyan', castShadow: inHanoiCore });
+        leafAnchors.push({ x: banyanLeaderTip.x, y: banyanLeaderTip.y - 0.05 * tc.scale, z: banyanLeaderTip.z, s: 2.55 * tc.scale, species: 'banyan', castShadow: inHanoiCore });
       } else if (tc.species === 'pine') {
         const pCurve = new THREE.CatmullRomCurve3([
           new THREE.Vector3(tc.x, gy - 0.25, tc.z),
@@ -2623,28 +2712,30 @@ export class VietnamHeritageScene implements ISpace {
           trunkParts.push(
             createSmoothTaperedTubeGeometry(bCurve, 3, 4, (t) => (0.14 * (1.0 - t * 0.78)) * tc.scale)
           );
+          const bMidPt = bCurve.getPoint(0.55);
           leafAnchors.push({
             x: tipX,
-            y: tipY + 0.15 * tc.scale,
+            y: tipY - 0.04 * tc.scale,
             z: tipZ,
-            s: (2.65 + rand() * 0.75) * tc.scale,
+            s: (2.15 + rand() * 0.55) * tc.scale,
             species: tc.species,
             castShadow: inHanoiCore
           });
           leafAnchors.push({
-            x: tc.x + leanX + Math.cos(ang) * reach * 0.52,
-            y: forkY + 0.72 * tc.scale,
-            z: tc.z + leanZ + Math.sin(ang) * reach * 0.52,
-            s: (2.05 + rand() * 0.5) * tc.scale,
+            x: bMidPt.x,
+            y: bMidPt.y + 0.04 * tc.scale,
+            z: bMidPt.z,
+            s: (1.75 + rand() * 0.4) * tc.scale,
             species: tc.species,
             castShadow: false
           });
         }
+        const leaderTip = leaderCurve.getPoint(0.95);
         leafAnchors.push({
-          x: tc.x + leanX * 1.2,
-          y: gy + trunkH + 1.75 * tc.scale,
-          z: tc.z + leanZ * 1.2,
-          s: 3.05 * tc.scale,
+          x: leaderTip.x,
+          y: leaderTip.y - 0.04 * tc.scale,
+          z: leaderTip.z,
+          s: 2.45 * tc.scale,
           species: tc.species,
           castShadow: inHanoiCore
         });
@@ -2679,12 +2770,12 @@ export class VietnamHeritageScene implements ISpace {
     }
 
     const clusterParts: THREE.BufferGeometry[] = [];
-    for (let i = 0; i < 7; i++) {
-      // Compact botanical-scale leaf cluster quads (prevents oversized pointed-oval cards!)
-      const p = new THREE.PlaneGeometry(0.98, 0.86);
-      p.rotateY((i / 7) * Math.PI * 2);
-      p.rotateX((i % 2 === 0 ? 1 : -1) * (0.34 + (i % 3) * 0.16));
-      p.translate(Math.cos(i * 2.1) * 0.36, 0.18 * ((i % 3) - 1), Math.sin(i * 2.1) * 0.36);
+    for (let i = 0; i < 8; i++) {
+      // Tightly anchored botanical-scale leaf cluster quads (zero detached floating twigs!)
+      const p = new THREE.PlaneGeometry(0.96, 0.84);
+      p.rotateY((i / 8) * Math.PI * 2);
+      p.rotateX((i % 2 === 0 ? 1 : -1) * (0.30 + (i % 3) * 0.14));
+      p.translate(Math.cos(i * 2.1) * 0.16, 0.09 * ((i % 3) - 1), Math.sin(i * 2.1) * 0.16);
       clusterParts.push(p);
     }
     const clusterGeo = mergeNormalized(clusterParts);
@@ -2763,26 +2854,50 @@ export class VietnamHeritageScene implements ISpace {
    * across Hanoi Core and the 11 regional parklands while excluding walkways and water basins.
    */
   private buildMeadowGrass(sunDir: THREE.Vector3, windDir2D: THREE.Vector2): void {
-    const count = 25000;
+    const count = 2800;
+    // Multi-blade natural grass tuft (2 fuller crossed blades -> 6 tris/tuft)
+    // with roots extending to y = -0.22 so blades NEVER float on sloped or tessellated terrain.
+    const bladePositions: number[] = [];
+    const bladeUvs: number[] = [];
+    const bladeIndices: number[] = [];
+    const tuftBlades: Array<{ angle: number; ox: number; oz: number; h: number; w: number; lean: number }> = [
+      { angle: 0.0, ox: 0.0, oz: 0.0, h: 0.78, w: 0.122, lean: 0.16 },
+      { angle: 1.57, ox: -0.04, oz: 0.04, h: 0.68, w: 0.114, lean: 0.17 }
+    ];
+    for (let b = 0; b < tuftBlades.length; b++) {
+      const tb = tuftBlades[b];
+      const c = Math.cos(tb.angle);
+      const s = Math.sin(tb.angle);
+      const baseIdx = b * 5;
+      const hw0 = tb.w;
+      const hw1 = tb.w * 0.56;
+      const yRoot = -0.22;
+      const yMid = tb.h * 0.48;
+      const yTip = tb.h;
+      const lMid = tb.lean * 0.30;
+      const lTip = tb.lean;
+      // Rotate local blade (x across width, z along lean) around Y by tb.angle
+      const pts: Array<[number, number, number]> = [
+        [-hw0, yRoot, 0],
+        [hw0, yRoot, 0],
+        [-hw1, yMid, lMid],
+        [hw1, yMid, lMid],
+        [0, yTip, lTip]
+      ];
+      for (const [lx, ly, lz] of pts) {
+        bladePositions.push(tb.ox + lx * c - lz * s, ly, tb.oz + lx * s + lz * c);
+      }
+      bladeUvs.push(0, 0, 1, 0, 0, 0.5, 1, 0.5, 0.5, 1);
+      bladeIndices.push(
+        baseIdx + 0, baseIdx + 1, baseIdx + 2,
+        baseIdx + 1, baseIdx + 3, baseIdx + 2,
+        baseIdx + 2, baseIdx + 3, baseIdx + 4
+      );
+    }
     const bladeGeo = new THREE.BufferGeometry();
-    bladeGeo.setAttribute(
-      'position',
-      new THREE.Float32BufferAttribute(
-        [
-          -0.075, 0.0, 0.0,
-          0.075, 0.0, 0.0,
-          -0.042, 0.35, 0.032,
-          0.042, 0.35, 0.032,
-          0.0, 0.72, 0.13
-        ],
-        3
-      )
-    );
-    bladeGeo.setAttribute(
-      'uv',
-      new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 0.5, 1, 0.5, 0.5, 1], 2)
-    );
-    bladeGeo.setIndex([0, 1, 2, 1, 3, 2, 2, 3, 4]);
+    bladeGeo.setAttribute('position', new THREE.Float32BufferAttribute(bladePositions, 3));
+    bladeGeo.setAttribute('uv', new THREE.Float32BufferAttribute(bladeUvs, 2));
+    bladeGeo.setIndex(bladeIndices);
     bladeGeo.computeVertexNormals();
 
     this.grassMaterial = createGrassSwayMaterial({
@@ -2847,6 +2962,15 @@ export class VietnamHeritageScene implements ISpace {
       if (this.isInsideArchitecturalFootprint(gx, gz, 2.0)) continue;
       const gy = getVietnamHeritageHeight(gx, gz);
       if (gy <= 0.72 || gy >= 32.0) continue;
+      const eps = 1.5;
+      const hL = getVietnamHeritageHeight(gx - eps, gz);
+      const hR = getVietnamHeritageHeight(gx + eps, gz);
+      const hD = getVietnamHeritageHeight(gx, gz - eps);
+      const hU = getVietnamHeritageHeight(gx, gz + eps);
+      const dHx = (hR - hL) / (2.0 * eps);
+      const dHz = (hU - hD) / (2.0 * eps);
+      const normalY = 1.0 / Math.sqrt(dHx * dHx + 1.0 + dHz * dHz);
+      if (normalY < 0.78) continue;
       if (
         gy < 3.5 &&
         (getVietnamHeritageHeight(gx + 4.5, gz) <= 0.25 ||
@@ -2857,8 +2981,10 @@ export class VietnamHeritageScene implements ISpace {
         continue;
       }
 
-      const sc = 0.75 + rand() * 0.80;
-      pos.set(gx, gy - 0.08, gz);
+      const sc = 0.72 + rand() * 0.68;
+      // Anchor to the lowest neighbor sample so tufts never float above convex terrain triangles
+      const seatedY = Math.min(gy, hL, hR, hD, hU) - 0.04;
+      pos.set(gx, seatedY, gz);
       quat.setFromAxisAngle(upAxis, rand() * Math.PI * 2);
       scale.set(sc, sc, sc);
       dummy.compose(pos, quat, scale);
@@ -2895,11 +3021,11 @@ export class VietnamHeritageScene implements ISpace {
           rx = 52.0 + Math.cos(ang) * rad;
           rz = 22.0 + Math.sin(ang) * rad;
         } else {
-          // Hoàn Kiếm superellipse inner bank (r = 0.92..0.97)
+          // Hoàn Kiếm superellipse inner bank (strictly in shallow water, inside stone wall)
           const c = Math.cos(ang);
           const s = Math.sin(ang);
           const norm = Math.pow(Math.pow(Math.abs(c), 3.2) + Math.pow(Math.abs(s), 3.2), 1.0 / 3.2);
-          const rScale = 0.925 + randReed() * 0.045;
+          const rScale = 0.865 + randReed() * 0.045;
           const rad = (40.0 * rScale) / Math.max(norm, 1e-4);
           rx = 62.0 + c * rad;
           rz = 22.0 + s * rad;
@@ -2907,8 +3033,8 @@ export class VietnamHeritageScene implements ISpace {
         if (Math.hypot(rx, rz) < 25.5) continue;
         if (rx > 79.0 && Math.abs(rz - 3.0) < 3.6) continue;
         if (rx > 82.0 && rz >= 18.0 && rz <= 24.4) continue;
-        const rSc = 1.25 + randReed() * 0.85;
-        pos.set(rx, VIETNAM_WATER_LEVEL - 0.08, rz);
+        const rSc = 1.15 + randReed() * 0.75;
+        pos.set(rx, VIETNAM_WATER_LEVEL - 0.24, rz);
         quat.setFromAxisAngle(upAxis, randReed() * Math.PI * 2);
         scale.set(rSc * 0.85, rSc * 1.55, rSc * 0.85);
         dummy.compose(pos, quat, scale);
@@ -2987,8 +3113,11 @@ export class VietnamHeritageScene implements ISpace {
       if (this.isInsideArchitecturalFootprint(fx, fz, 2.5)) continue;
       const fy = getVietnamHeritageHeight(fx, fz);
       if (fy <= 0.72 || fy >= 28.0) continue;
+      const fDx = (getVietnamHeritageHeight(fx + 1.5, fz) - getVietnamHeritageHeight(fx - 1.5, fz)) / 3.0;
+      const fDz = (getVietnamHeritageHeight(fx, fz + 1.5) - getVietnamHeritageHeight(fx, fz - 1.5)) / 3.0;
+      if (1.0 / Math.sqrt(fDx * fDx + 1.0 + fDz * fDz) < 0.78) continue;
       const fSc = 0.75 + randFlower() * 0.75;
-      pos.set(fx, fy, fz);
+      pos.set(fx, fy - 0.05, fz);
       quat.setFromAxisAngle(upAxis, randFlower() * Math.PI * 2);
       scale.set(fSc, fSc, fSc);
       dummy.compose(pos, quat, scale);
@@ -3498,17 +3627,18 @@ export class VietnamHeritageScene implements ISpace {
     }
 
     if (this.pipeline && this.boundCamera) {
-      const sunFarWorld = this.tmpPos.copy(camPos).addScaledVector(this.sunDirection, 800.0);
-      const sunNdc = sunFarWorld.clone().project(this.boundCamera);
-      const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(this.boundCamera.quaternion);
-      const sunAlign = Math.max(0, forward.dot(this.sunDirection));
-      const godRayStrength = inPalace ? 0.0 : Number((sunAlign * 0.22).toFixed(3));
-      const exposureBias = inPalace ? 1.08 : Number((0.98 - sunAlign * 0.10).toFixed(3));
+      this.tmpSunNdc
+        .copy(camPos)
+        .addScaledVector(this.sunDirection, 800.0)
+        .project(this.boundCamera);
+      this.tmpForward.set(0, 0, -1).applyQuaternion(this.boundCamera.quaternion);
+      const sunAlign = Math.max(0, this.tmpForward.dot(this.sunDirection));
+      const godRayStrength = inPalace ? 0.0 : Math.round(sunAlign * 220) / 1000;
+      const exposureBias = inPalace ? 1.08 : Math.round((0.98 - sunAlign * 0.10) * 1000) / 1000;
+      this.sunScreenPosBuf[0] = THREE.MathUtils.clamp(this.tmpSunNdc.x * 0.5 + 0.5, -0.5, 1.5);
+      this.sunScreenPosBuf[1] = THREE.MathUtils.clamp(this.tmpSunNdc.y * 0.5 + 0.5, -0.5, 1.5);
       this.pipeline.setAtmosphereOverrides({
-        sunScreenPos: [
-          THREE.MathUtils.clamp(sunNdc.x * 0.5 + 0.5, -0.5, 1.5),
-          THREE.MathUtils.clamp(sunNdc.y * 0.5 + 0.5, -0.5, 1.5)
-        ],
+        sunScreenPos: this.sunScreenPosBuf,
         godRayStrength,
         exposureBias
       });

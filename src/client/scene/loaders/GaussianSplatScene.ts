@@ -1,8 +1,11 @@
 import * as THREE from 'three';
 import { ISpace, IPointOfInterest, ISpawnPoint, IWanderBounds } from '../ISpace';
 import { SpaceConfig } from '../../../shared/types/space';
+import { isSafeAssetUrl } from '../../../shared/schemas/spaceSchema';
 import { ThreeResourceDisposer } from '../ThreeResourceDisposer';
 import { ParsedGaussianCloud, parse3DGSPlyBuffer, parseSplatBuffer } from './splatParser';
+
+const MAX_SPLAT_ASSET_BYTES = 64 * 1024 * 1024; // 64 MiB client OOM guard
 
 export interface GaussianSplatSceneOptions {
   id?: string;
@@ -301,12 +304,22 @@ export class GaussianSplatScene implements ISpace {
       ...(cfgAny?.assetFormat ? { assetFormat: cfgAny.assetFormat } : {})
     } as SpaceConfig;
 
-    // Fetch & parse Gaussian splat cloud
+    // Fetch & parse Gaussian splat cloud (validate URL + enforce 64 MiB client memory cap)
+    if (!isSafeAssetUrl(assetUrl)) {
+      throw new Error(`Rejected unsafe Gaussian splat asset URL: ${assetUrl}`);
+    }
     const response = await fetch(assetUrl);
     if (!response.ok) {
       throw new Error(`Failed to fetch Gaussian splat asset (${response.status} ${response.statusText}): ${assetUrl}`);
     }
+    const contentLength = Number(response.headers?.get?.('content-length') ?? 0);
+    if (Number.isFinite(contentLength) && contentLength > MAX_SPLAT_ASSET_BYTES) {
+      throw new Error(`Gaussian splat asset exceeds ${MAX_SPLAT_ASSET_BYTES} byte client limit`);
+    }
     const arrayBuffer = await response.arrayBuffer();
+    if (arrayBuffer.byteLength > MAX_SPLAT_ASSET_BYTES) {
+      throw new Error(`Gaussian splat payload exceeds ${MAX_SPLAT_ASSET_BYTES} byte client limit`);
+    }
     const cloud = assetFormat === 'ply' ? parse3DGSPlyBuffer(arrayBuffer) : parseSplatBuffer(arrayBuffer);
     this.cloud = cloud;
 

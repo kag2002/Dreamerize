@@ -416,8 +416,8 @@ function addHoiAnPorcelainVase(
       const bloom = new THREE.OctahedronGeometry(0.058 * scale, 0);
       bloom.scale(1.15, 0.85, 1.15);
       bloom.translate(tx, ty, tz);
-      solidColorParts.push(colorizeGeo(bloom, k % 2 === 0 ? '#f8d018' : '#ebb80c'));
-      const leaf = new THREE.ConeGeometry(0.028 * scale, 0.12 * scale, 4);
+      solidColorParts.push(colorizeGeo(bloom, k % 2 === 0 ? '#d6b146' : '#c49d3a'));
+      const leaf = new THREE.PlaneGeometry(0.055 * scale, 0.12 * scale);
       leaf.rotateZ(0.8);
       leaf.rotateY(a);
       leaf.translate((vx + tx) * 0.55, vy + 0.46 * scale + h * 0.35, (vz + tz) * 0.55);
@@ -495,7 +495,7 @@ function addOrganicBougainvillea(
   ]);
   woodParts.push(createSmoothTaperedTubeGeometry(vineCurve, 6, 4, (t) => 0.048 - t * 0.025));
 
-  const magentaHexes = ['#c81664', '#de2478', '#e63c88', '#b81058', '#eb5698'];
+  const magentaHexes = ['#a83a68', '#b84878', '#c25888', '#98305c', '#c86892'];
   const leafHexes = ['#1f4d1a', '#2c6424', '#38762c'];
   for (let i = 0; i < 24; i++) {
     const t = i / 23;
@@ -661,8 +661,8 @@ export function buildHoiAnAncientTownComplex(
     // Dark polygonal rubble-stone quay retaining wall & weathered stone coping (`CC-04`)
     addBox(stoneParts, 1.4, 3.1, 84.0, qx, 0.05, cz);
     addBox(stoneParts, 2.2, 0.28, 84.0, qx, bankY + 0.14, cz);
-    // Dry-laid inward-sloping stone revetment bank burying 100% of any terrain grass edge inside canal (`CC-03`!)
-    addBox(stoneParts, 4.3, 0.72, 82.0, qx + dir * 2.15, 0.34, cz, 0, 0, -dir * 0.27);
+    // Dry-laid steeply-sloped stone revetment bank hugging the quay wall cleanly into the reflective canal (ZERO flat shelf intrusion!)
+    addBox(stoneParts, 2.1, 1.65, 82.0, qx + dir * 0.95, 0.08, cz, 0, 0, -dir * 0.62);
     // Continuous clean flagstone heritage sidewalk strictly on DRY quay embankment (`x = 163.2` & `186.8`, HA-08/HA-09!)
     addBox(stoneParts, 5.2, 0.34, 84.0, qx - dir * 3.15, bankY - 0.05, cz);
     // Item 104: Bờ Kè Sông Hoài cast-iron & stone riverside bollard-and-chain posts along promenade
@@ -718,7 +718,7 @@ export function buildHoiAnAncientTownComplex(
     typeof window !== 'undefined' &&
     Boolean(ctx.renderer && ctx.renderer.domElement && ctx.renderer.domElement.width > 0);
   if (useLiveMirror) {
-    const canalMirrorGeo = new THREE.PlaneGeometry(15.6, 80.0);
+    const canalMirrorGeo = new THREE.PlaneGeometry(16.4, 80.0);
     const canalReflector = new Reflector(canalMirrorGeo, {
       clipBias: 0.004,
       textureWidth: 512,
@@ -726,14 +726,14 @@ export function buildHoiAnAncientTownComplex(
       color: 0x24303a
     });
     canalReflector.rotation.x = -Math.PI * 0.5;
-    canalReflector.position.set(cx, 0.035, cz);
+    canalReflector.position.set(cx, 0.56, cz);
     canalReflector.name = 'HoaiCanalMirrorWater';
     group.add(canalReflector);
   }
 
-  // Ref 19 Left Quay Row of 8 Potted Areca Palms (`Cau Cảnh` in terracotta pots — `CC-05`!)
-  for (let pi = 0; pi < 8; pi++) {
-    addPottedArecaPalm(solidColorParts, foliageCardParts, 165.45, bankY + 0.28, 50.2 + pi * 1.42, 1950 + pi);
+  // Ref 19 Left Quay Row of 12 Potted Areca Palms (`Cau Cảnh` in terracotta pots framing the approach to Chùa Cầu!)
+  for (let pi = 0; pi < 12; pi++) {
+    addPottedArecaPalm(solidColorParts, foliageCardParts, 165.45, bankY + 0.28, 49.8 + pi * 1.52, 1950 + pi);
   }
 
   // Grounded Wrought-Iron Streetlamps & Parked Vintage Bicycles STRICTLY ON DRY SIDEWALKS (`CC-06`, `HA-09`!)
@@ -904,7 +904,7 @@ export function buildHoiAnAncientTownComplex(
         }
       }
       // Symmetrical red silk Đèn Lồng Hội An under entrance eaves
-      addHoiAnLantern(endX + dir * 0.35, bankY + 2.45, bridgeZ + sz * 1.65, 0.22, 0.52, '#cc2018', 1, true);
+      addHoiAnLantern(endX + dir * 0.35, bankY + 2.45, bridgeZ + sz * 1.65, 0.22, 0.52, '#a8342c', 1, true);
     }
     // Anti-slip transverse stone ribs on bridge approach ramps
     for (let rb = 0; rb < 4; rb++) {
@@ -1135,8 +1135,7 @@ export function buildHoiAnAncientTownComplex(
   bdHead.translate(cx, statY + 0.74, statZ + 0.02);
   const bdCrown = new THREE.CylinderGeometry(0.085, 0.105, 0.11, 8);
   bdCrown.translate(cx, statY + 0.88, statZ + 0.01);
-  const bdBeard = new THREE.ConeGeometry(0.05, 0.22, 6);
-  bdBeard.rotateX(Math.PI);
+  const bdBeard = new THREE.CylinderGeometry(0.045, 0.012, 0.22, 6);
   bdBeard.translate(cx, statY + 0.56, statZ + 0.14);
   for (const g of [bdTorso, bdLap, bdHead, bdCrown, bdBeard]) {
     solidColorParts.push(colorizeGeo(g, '#282624'));
@@ -1624,11 +1623,11 @@ export function buildHoiAnAncientTownComplex(
       const coveStrip = new THREE.PlaneGeometry(hs.w - 0.6, 0.48);
       coveStrip.rotateY(rotFace);
       coveStrip.translate(frontX - hs.facing * 1.85, plinthTop + 2.98, hs.z);
-      solidColorParts.push(colorizeGeo(coveStrip, '#1462b8'));
+      solidColorParts.push(colorizeGeo(coveStrip, '#2c5d8c'));
 
       // Foreground timber counter displaying glowing crimson, amber, cobalt & ivory conical/lotus table lamps (`HA-28`)
       reliefAtlasParts.push(makeReliefBox(0.76, 0.72, hs.w - 0.75, 'weatheredTimber', frontX - hs.facing * 0.65, plinthTop + 0.36, hs.z));
-      const lampCols = ['#d82218', '#f6a418', '#1b5ec8', '#f8f2d8', '#e64c1c'];
+      const lampCols = ['#b03830', '#cf9636', '#2e5a96', '#e6dfc8', '#ba5834'];
       for (let li = 0; li < 5; li++) {
         const lz = hs.z - 1.55 + li * 0.76;
         const lampCone = new THREE.ConeGeometry(0.14, 0.42, 8);
@@ -1803,7 +1802,7 @@ export function buildHoiAnAncientTownComplex(
     const sw = new THREE.BoxGeometry(0.08, 2.15, 0.16);
     sw.rotateX(side * 0.42);
     sw.translate(pkX + 1.24, pkBaseY + 3.05, pkZ + side * 1.48);
-    solidColorParts.push(colorizeGeo(sw, '#c61814'));
+    solidColorParts.push(colorizeGeo(sw, '#a6322c'));
   }
 
   // Sweeping Emerald-Jade Glazed Tube-Tile Lower Roof (`shared.jadeRoof`) + Crimson/Gold Eave Brackets (`HA-16`, `HA-17`)
@@ -1825,7 +1824,7 @@ export function buildHoiAnAncientTownComplex(
   signAtlasParts.push(makeSignPlane(1.22, 0.44, 'kimSonTu', pkX + 1.07, pkTopY + 1.92, pkZ, Math.PI * 0.5));
   const redOrb = new THREE.SphereGeometry(0.18, 8, 6);
   redOrb.translate(pkX + 0.6, pkTopY + 1.32, pkZ);
-  solidColorParts.push(colorizeGeo(redOrb, '#c81612'));
+  solidColorParts.push(colorizeGeo(redOrb, '#a8302a'));
   const pkRoof2 = createHueImperialHipRoofGeometry(3.1, 4.8, 0.26, 2.8, 1.38, 0.28, 6, 4, false);
   pkRoof2.translate(pkX + 0.6, pkTopY + 2.32, pkZ);
   jadeRoofParts.push(pkRoof2);
@@ -1866,7 +1865,7 @@ export function buildHoiAnAncientTownComplex(
     // Subtle red silk chest ribbon bow on each guardian lion (`HA-22`)
     const bow = new THREE.BoxGeometry(0.06, 0.14, 0.12);
     bow.translate(pkX + 3.74, pkBaseY + 1.22, pkZ + side * 4.25);
-    solidColorParts.push(colorizeGeo(bow, '#d61c18'));
+    solidColorParts.push(colorizeGeo(bow, '#b0342e'));
     // Flowering pink bonsai in blue-white porcelain pot (`HA-23`)
     addHoiAnPorcelainVase(reliefAtlasParts, solidColorParts, pkX + 2.45, pkBaseY, pkZ + side * 2.75, 0.85, 'incense_jar', 1155 + side);
     addOrganicBougainvillea(ironwoodParts, foliageCardParts, pkX + 2.45, pkBaseY + 0.95, pkZ + side * 2.75, 1, 0.65, 1159 + side);
@@ -1888,9 +1887,9 @@ export function buildHoiAnAncientTownComplex(
 
   // =================================================================================================
   // SECTION 6: HANGING SILK LANTERN ARCS, OPEN-PETALED HOA ĐĂNG & WOODEN SAMPAN BOATS
-  // (`CC-28`, `CC-29`, `CC-31`, `HA-24..32` — leaving z ∈ [45..62] CLEAR in front of Chùa Cầu!)
+  // (`CC-28`, `CC-29`, `CC-31`, `HA-24..32` — leaving z ∈ [45..69] CLEAR in front of Chùa Cầu!)
   // =================================================================================================
-  const stringZs = [16.5, 25.5, 34.5, 64.0, 71.0, 76.2];
+  const stringZs = [16.5, 25.5, 34.5, 69.5, 77.0];
   stringZs.forEach((sz, sIdx) => {
     const xStart = 161.2;
     const xEnd = 188.8;
@@ -1898,15 +1897,15 @@ export function buildHoiAnAncientTownComplex(
     const segs = 12;
     for (let i = 0; i <= segs; i++) {
       const t = i / segs;
-      sagPts.push(new THREE.Vector3(THREE.MathUtils.lerp(xStart, xEnd, t), bankY + 6.45 - 1.55 * Math.sin(t * Math.PI), sz));
+      sagPts.push(new THREE.Vector3(THREE.MathUtils.lerp(xStart, xEnd, t), bankY + 7.25 - 1.15 * Math.sin(t * Math.PI), sz));
     }
-    ironwoodParts.push(createSmoothTaperedTubeGeometry(new THREE.CatmullRomCurve3(sagPts), 8, 4, () => 0.024));
+    ironwoodParts.push(createSmoothTaperedTubeGeometry(new THREE.CatmullRomCurve3(sagPts), 8, 4, () => 0.022));
     for (let l = 1; l < segs; l += 2) {
       const p = sagPts[l];
       const hex = lanternPalette[(sIdx * 3 + l) % lanternPalette.length];
-      addHoiAnLantern(p.x, p.y - 0.44, p.z, 0.30, 0.76, hex, sIdx + l, (sIdx + l) % 2 === 0);
-      const poolY = p.x > 166.8 && p.x < 183.2 ? 0.05 : bankY + 0.06;
-      const pool = new THREE.CircleGeometry(2.4, 8);
+      addHoiAnLantern(p.x, p.y - 0.34, p.z, 0.20, 0.48, hex, sIdx + l, (sIdx + l) % 2 === 0);
+      const poolY = p.x > 166.8 && p.x < 183.2 ? 0.58 : bankY + 0.06;
+      const pool = new THREE.CircleGeometry(2.2, 8);
       pool.rotateX(-Math.PI * 0.5);
       pool.translate(p.x, poolY, p.z);
       lightPoolParts.push(colorizeGeo(pool, hex));
@@ -1921,17 +1920,17 @@ export function buildHoiAnAncientTownComplex(
     if (Math.abs(fz - bridgeZ) < 6.2) continue;
     const hoaHex = i % 3 === 0 ? '#ff6a33' : i % 3 === 1 ? '#ffd24d' : '#ff77aa';
     const outerCup = new THREE.CylinderGeometry(0.34, 0.14, 0.13, 6, 1, true);
-    outerCup.translate(fx, 0.09, fz);
+    outerCup.translate(fx, 0.62, fz);
     const innerCup = new THREE.CylinderGeometry(0.20, 0.11, 0.11, 6, 1, true);
     innerCup.rotateY(Math.PI / 6);
-    innerCup.translate(fx, 0.11, fz);
+    innerCup.translate(fx, 0.64, fz);
     lanternParts.push(colorizeGeo(outerCup, hoaHex), colorizeGeo(innerCup, '#fff0c8'));
     const flame = new THREE.SphereGeometry(0.08, 5, 4);
-    flame.translate(fx, 0.17, fz);
+    flame.translate(fx, 0.70, fz);
     coreParts.push(flame);
     const waterPool = new THREE.CircleGeometry(1.10, 8);
     waterPool.rotateX(-Math.PI * 0.5);
-    waterPool.translate(fx, 0.045, fz);
+    waterPool.translate(fx, 0.575, fz);
     lightPoolParts.push(colorizeGeo(waterPool, hoaHex));
   }
 
@@ -1996,7 +1995,7 @@ export function buildHoiAnAncientTownComplex(
     const bCore = new THREE.Mesh(bowCore.clone(), ctx.materials.lanternCore ?? ha.hoiAnSilkLanternMat);
     const bTassel = new THREE.Mesh(bowTassel.clone(), ctx.materials.crimsonLacquer);
     boatGrp.add(hullMesh, bShell, bCore, bTassel);
-    boatGrp.position.set(sc.x, 0.04, sc.z);
+    boatGrp.position.set(sc.x, 0.55, sc.z);
     boatGrp.rotation.y = sc.yaw;
     group.add(boatGrp);
     ctx.junkBoats.push({
@@ -2716,41 +2715,49 @@ export function buildHoiAnAncientTownComplex(
   addBox(w5Wood, 0.65, 1.55, 1.85, 188.4, bankY + 0.80, 41.5);
   addBox(w5Wood, 0.14, 2.2, 2.2, cwX + 3.6, cwY + 1.25, cwZ - 2.8);
 
-  // 1401–1410: 6 crisscrossing overhead silk lantern garlands (18 glowing lanterns) + 4 diagonal riverfront garlands
-  for (const lz of [20.0, 30.0, 40.0, 50.0, 62.0, 70.0]) {
-    addCyl(w5Wood, 0.05, 0.07, 4.4, 5, 161.8, bankY + 2.10, lz);
-    addCyl(w5Wood, 0.05, 0.07, 4.4, 5, 166.2, bankY + 2.10, lz);
-    addCyl(w5Wood, 0.035, 0.035, 4.6, 5, 164.0, bankY + 4.05, lz, 0, 0, Math.PI * 0.5);
+  // 1401–1410: Overhead street lantern garlands along far North/South promenade (keeping Chùa Cầu approach z ∈ [45..69] unobstructed!)
+  for (const lz of [20.0, 30.0, 40.0, 74.0]) {
+    addCyl(w5Wood, 0.045, 0.065, 4.4, 5, 161.8, bankY + 2.10, lz);
+    addCyl(w5Wood, 0.045, 0.065, 4.4, 5, 166.2, bankY + 2.10, lz);
+    addCyl(w5Wood, 0.03, 0.03, 4.6, 5, 164.0, bankY + 4.05, lz, 0, 0, Math.PI * 0.5);
     for (const lx of [162.8, 164.0, 165.2]) {
-      addBox(w5Core, 0.24, 0.34, 0.24, lx, bankY + 3.65, lz);
+      addCyl(w5Core, 0.11, 0.11, 0.28, 7, lx, bankY + 3.68, lz);
     }
   }
-  for (const lz of [24.0, 38.0, 54.0, 68.0]) {
-    addCyl(w5Wood, 0.05, 0.07, 4.4, 5, 183.8, bankY + 2.10, lz);
-    addCyl(w5Wood, 0.05, 0.07, 4.4, 5, 188.2, bankY + 2.10, lz);
-    addCyl(w5Wood, 0.035, 0.035, 4.6, 5, 186.0, bankY + 4.05, lz, 0, 0, Math.PI * 0.5);
-    addBox(w5Core, 0.24, 0.34, 0.24, 185.2, bankY + 3.65, lz);
-    addBox(w5Core, 0.24, 0.34, 0.24, 186.8, bankY + 3.65, lz);
+  for (const lz of [24.0, 38.0, 72.0]) {
+    addCyl(w5Wood, 0.045, 0.065, 4.4, 5, 183.8, bankY + 2.10, lz);
+    addCyl(w5Wood, 0.045, 0.065, 4.4, 5, 188.2, bankY + 2.10, lz);
+    addCyl(w5Wood, 0.03, 0.03, 4.6, 5, 186.0, bankY + 4.05, lz, 0, 0, Math.PI * 0.5);
+    addCyl(w5Core, 0.11, 0.11, 0.28, 7, 185.2, bankY + 3.68, lz);
+    addCyl(w5Core, 0.11, 0.11, 0.28, 7, 186.8, bankY + 3.68, lz);
   }
 
-  // 1415–1416: Slim grounded timber quay steps flush along West (167.2) & East (182.8) stone banks (removed clunky stone blocks)
-  addBox(w5Wood, 0.95, 0.16, 3.2, 167.1, 0.32, 48.0);
-  addBox(w5Wood, 0.95, 0.16, 3.2, 182.9, 0.32, 36.0);
-  for (const [px, pz] of [[168.6, 46.0], [168.6, 50.0], [181.4, 34.0], [181.4, 38.0]] as const) {
-    addCyl(w5Wood, 0.09, 0.11, 2.2, 5, px, -0.45, pz);
+  // 1415–1416: Slim grounded timber quay steps flush along North canal banks (clear of Chùa Cầu foreground reflection!)
+  addBox(w5Wood, 0.90, 0.16, 3.0, 167.2, 0.30, 31.0);
+  addBox(w5Wood, 0.90, 0.16, 3.0, 182.8, 0.30, 36.0);
+  for (const [px, pz] of [[168.4, 29.5], [168.4, 32.5], [181.6, 34.5], [181.6, 37.5]] as const) {
+    addCyl(w5Wood, 0.08, 0.10, 2.2, 5, px, -0.45, pz);
   }
-  // 1419–1423: 3 wooden Sông Hoài rowing sampans with curved canopies & glowing bow lanterns + coracle
-  for (const [sx, sz] of [[169.8, 48.0], [180.2, 36.0], [170.2, 26.0]] as const) {
-    addBox(w5Wood, 1.45, 0.45, 4.6, sx, 0.24, sz);
-    addBox(w5JadeRoof, 1.35, 0.65, 2.2, sx, 0.78, sz);
-    addBox(w5Core, 0.22, 0.28, 0.22, sx, 0.85, sz + 2.1);
+  // 1419–1423: Moored wooden Sông Hoài rowing sampans with arched bamboo canopies north of Chùa Cầu (ZERO blocky boat in front of bridge!)
+  for (const [sx, sz] of [[180.4, 36.0], [169.8, 26.0]] as const) {
+    const hull = new THREE.CylinderGeometry(0.58, 0.42, 4.4, 6);
+    hull.rotateX(Math.PI * 0.5);
+    hull.scale(1.0, 0.45, 1.0);
+    hull.translate(sx, 0.18, sz);
+    w5Wood.push(hull);
+    const canopy = new THREE.CylinderGeometry(0.62, 0.62, 2.0, 7, 1, false, 0, Math.PI);
+    canopy.rotateZ(Math.PI * 0.5);
+    canopy.rotateY(Math.PI * 0.5);
+    canopy.translate(sx, 0.42, sz);
+    w5JadeRoof.push(canopy);
+    addCyl(w5Core, 0.09, 0.09, 0.24, 6, sx, 0.68, sz + 2.0);
   }
   addCyl(w5Wood, 0.72, 0.50, 0.38, 6, 165.4, bankY + 0.22, 62.0);
   // 1424–1426: 20 extra glowing floating Hoa Đăng paper lotus lanterns along central canal
   for (let hd = 0; hd < 20; hd++) {
     const hdx = 171.2 + (hd % 4) * 2.5;
     const hdz = 16.0 + hd * 3.1;
-    addCone(w5Core, 0.16, 0.14, 5, hdx, 0.12, hdz);
+    addCone(w5Core, 0.16, 0.14, 5, hdx, 0.65, hdz);
   }
 
   // 1427–1440: 2 night-market noodle stalls, illuminated lantern tree, riverside café tables, Cyclo #4,
@@ -3205,7 +3212,7 @@ export function buildHoiAnAncientTownComplex(
     { x: 161.75, z: 56.2, facing: 1 },
     { x: 188.25, z: 72.2, facing: -1 }
   ];
-  const w27FanHexes = ['#cc2218', '#e8b228', '#264c82', '#f4ebd4', '#286e48'];
+  const w27FanHexes = ['#a8362e', '#cfb048', '#2c4f7e', '#e6dec8', '#2d6848'];
   for (const [w27VIdx, w27St] of w27VendorStands.entries()) {
     // Grounded 4-post dark-ironwood display frame, counter, lower shelf, rear backboard & pitched awning
     for (const w27Ox of [-0.30, 0.30]) {
@@ -3257,14 +3264,14 @@ export function buildHoiAnAncientTownComplex(
 
     // 3 street-facing hanging Nón Lá hats along upper crossbar with crimson silk chin-straps
     for (const w27Hz of [-0.52, 0.0, 0.52]) {
-      const w27HangHat = new THREE.ConeGeometry(0.21, 0.13, 6);
+      const w27HangHat = new THREE.CylinderGeometry(0.015, 0.21, 0.13, 6);
       w27HangHat.rotateZ(-w27St.facing * 1.18);
       w27HangHat.translate(w27St.x + w27St.facing * 0.28, w27WalkY + 1.72, w27St.z + w27Hz);
       w27Solid.push(colorizeGeo(w27HangHat, '#e2c682'));
       const w27Strap = new THREE.PlaneGeometry(0.05, 0.22);
       w27Strap.rotateY(Math.PI * 0.5);
       w27Strap.translate(w27St.x + w27St.facing * 0.30, w27WalkY + 1.50, w27St.z + w27Hz);
-      w27Solid.push(colorizeGeo(w27Strap, '#c82018'));
+      w27Solid.push(colorizeGeo(w27Strap, '#a6342c'));
     }
 
     // 5 colorful open folding paper fans (Quạt Giấy) mounted across the rear timber backboard

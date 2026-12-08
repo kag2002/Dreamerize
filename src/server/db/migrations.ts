@@ -50,6 +50,8 @@ export function runMigrations(dbInstance?: DatabaseSync): void {
     );
 
     CREATE INDEX IF NOT EXISTS idx_analytics_created ON analytics_events(created_at);
+    CREATE INDEX IF NOT EXISTS idx_analytics_type_created ON analytics_events(event_type, created_at);
+    CREATE INDEX IF NOT EXISTS idx_analytics_session ON analytics_events(session_id);
     CREATE INDEX IF NOT EXISTS idx_analytics_type_space ON analytics_events(event_type, space_slug);
     CREATE INDEX IF NOT EXISTS idx_analytics_type_feature ON analytics_events(event_type, feature_name);
   `);

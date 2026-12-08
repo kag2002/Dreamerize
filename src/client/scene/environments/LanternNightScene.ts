@@ -1135,8 +1135,8 @@ export class LanternNightScene implements ISpace {
           float plankPhase = fract((vPierWorldPos.z - 14.57) / 0.46);
           float plankIdx = floor((vPierWorldPos.z - 14.57) / 0.46);
           float plankTone = 0.90 + 0.14 * sin(plankIdx * 2.37 + vPierWorldPos.x * 0.28);
-          float seamAO = smoothstep(0.0, 0.11, plankPhase) * smoothstep(1.0, 0.89, plankPhase);
-          float edgeAO = smoothstep(4.25, 3.15, abs(vPierWorldPos.x));
+          float seamAO = smoothstep(0.0, 0.11, plankPhase) * (1.0 - smoothstep(0.89, 1.0, plankPhase));
+          float edgeAO = 1.0 - smoothstep(3.15, 4.25, abs(vPierWorldPos.x));
           float waterStepDamp = 1.0 - 0.24 * exp(-max(0.0, vPierWorldPos.z - 14.3) * 0.72);
           float censerAO = 1.0 - 0.56 * exp(-dot(vPierWorldPos.xz - vec2(0.0, 28.4), vPierWorldPos.xz - vec2(0.0, 28.4)) * 2.2);
           float tableAO = 1.0 - 0.46 * exp(-dot((vPierWorldPos.xz - vec2(-2.2, 25.8)) * vec2(0.95, 1.5), (vPierWorldPos.xz - vec2(-2.2, 25.8)) * vec2(0.95, 1.5)) * 1.8);
@@ -1177,13 +1177,13 @@ export class LanternNightScene implements ISpace {
           .replace(
             '#include <color_fragment>',
             `#include <color_fragment>
-            float dampBand = smoothstep(0.54, -0.04, vShoreWorldPos.y) * smoothstep(-0.85, -0.02, vShoreWorldPos.y);
+            float dampBand = (1.0 - smoothstep(-0.04, 0.54, vShoreWorldPos.y)) * smoothstep(-0.85, -0.02, vShoreWorldPos.y);
             diffuseColor.rgb *= (1.0 - dampBand * 0.44);`
           )
           .replace(
             '#include <roughnessmap_fragment>',
             `#include <roughnessmap_fragment>
-            float dampBandR = smoothstep(0.50, 0.0, vShoreWorldPos.y);
+            float dampBandR = 1.0 - smoothstep(0.0, 0.50, vShoreWorldPos.y);
             roughnessFactor = clamp(mix(roughnessFactor, 0.34, dampBandR * 0.65), 0.30, 0.96);`
           );
       };
@@ -2692,34 +2692,54 @@ export class LanternNightScene implements ISpace {
     shoreGroup.add(bankMesh);
 
     // 3. 360-degree multi-scale organic mountain cloud pines, drooping shoreline willows & ridge cypresses
-    // 3a. Gnarled asymmetric Mountain Cloud Pines (FestivalHorizonTreeline)
+    // 3a. Gnarled asymmetric Mountain Cloud Pines (FestivalHorizonTreeline) — layered tiered foliage cards attached to full-height trunk & limbs
     const pineParts: THREE.BufferGeometry[] = [];
+    const pineTrunk = new THREE.CylinderGeometry(0.14, 0.42, 5.4, 6);
+    pineTrunk.rotateZ(0.06);
+    pineTrunk.translate(0, 2.6, 0);
+    pineParts.push(pineTrunk);
+
     const pineCanopySpecs: Array<[number, number, number, number, number]> = [
-      // [radius, height, cx, cy, cz] - asymmetric layered boughs instead of uniform triangles
-      [2.35, 1.35, -0.55, 3.6, 0.35],
-      [1.95, 1.25, 0.75, 4.7, -0.30],
-      [1.55, 1.15, -0.15, 5.8, 0.25],
-      [2.10, 1.20, 0.25, 2.7, -0.55]
+      // [radius, height, cx, cy, cz] - asymmetric layered bough pads connected by limbs to the trunk
+      [2.35, 1.15, -0.55, 3.3, 0.35],
+      [1.95, 1.05, 0.75, 4.3, -0.30],
+      [1.55, 0.95, -0.15, 5.15, 0.25],
+      [2.10, 1.05, 0.25, 2.55, -0.55]
     ];
     for (let pi = 0; pi < pineCanopySpecs.length; pi++) {
       const [rad, h, cx, cy, cz] = pineCanopySpecs[pi];
-      const bough = new THREE.IcosahedronGeometry(rad, 1);
-      const bPos = bough.attributes.position as THREE.BufferAttribute;
-      for (let vi = 0; vi < bPos.count; vi++) {
-        const vx = bPos.getX(vi);
-        const vy = bPos.getY(vi);
-        const vz = bPos.getZ(vi);
-        const ang = Math.atan2(vz, vx);
-        const wave = 1.0 + Math.sin(ang * 3.0 + pi * 1.9) * 0.22 + Math.cos(ang * 5.0 - pi) * 0.14;
-        bPos.setXYZ(vi, vx * wave + cx, vy * (h / rad) * 0.58 + cy, vz * wave + cz);
+      // Limb connecting trunk to bough center
+      const trunkAttachY = Math.max(1.8, cy - 0.35);
+      const limbVec = new THREE.Vector3(cx, cy - trunkAttachY, cz);
+      const limbLen = Math.max(0.4, limbVec.length());
+      const limb = new THREE.CylinderGeometry(0.06, 0.12, limbLen, 5);
+      limb.translate(0, limbLen * 0.5, 0);
+      const limbQuat = new THREE.Quaternion().setFromUnitVectors(
+        new THREE.Vector3(0, 1, 0),
+        limbVec.clone().normalize()
+      );
+      limb.applyQuaternion(limbQuat);
+      limb.translate(0, trunkAttachY, 0);
+      pineParts.push(limb);
+
+      // 3 crossed, gently arched botanical bough cards per tier (no blocky icosahedrons)
+      for (let ci = 0; ci < 3; ci++) {
+        const card = new THREE.PlaneGeometry(rad * 1.85, h * 1.15, 2, 2);
+        const cPos = card.attributes.position as THREE.BufferAttribute;
+        for (let vi = 0; vi < cPos.count; vi++) {
+          const vx = cPos.getX(vi);
+          const vy = cPos.getY(vi);
+          const distN = Math.abs(vx) / Math.max(0.01, rad * 0.925);
+          // Arch downward slightly toward tips for natural pine-bough silhouette
+          cPos.setXYZ(vi, vx, vy - distN * distN * h * 0.24, cPos.getZ(vi));
+        }
+        card.rotateX((ci === 0 ? -0.22 : 0.18) * (pi % 2 === 0 ? 1 : -1));
+        card.rotateY((ci / 3) * Math.PI + pi * 0.55);
+        card.translate(cx, cy, cz);
+        card.computeVertexNormals();
+        pineParts.push(card);
       }
-      bough.computeVertexNormals();
-      pineParts.push(bough);
     }
-    const pineTrunk = new THREE.CylinderGeometry(0.22, 0.42, 3.8, 6);
-    pineTrunk.rotateZ(0.08);
-    pineTrunk.translate(0, 1.8, 0);
-    pineParts.push(pineTrunk);
     const treeGeo = mergeNormalized(pineParts);
     for (const tp of pineParts) tp.dispose();
 
@@ -2745,20 +2765,40 @@ export class LanternNightScene implements ISpace {
     treeInst.computeBoundingSphere();
     shoreGroup.add(treeInst);
 
-    // 3b. Lakeside Weeping Willow Silhouettes along low coves & promontories
+    // 3b. Lakeside Weeping Willow Silhouettes along low coves & promontories — arched branches + crossed crown cards
     const willowParts: THREE.BufferGeometry[] = [];
     const wTrunk = new THREE.CylinderGeometry(0.18, 0.34, 3.2, 6);
     wTrunk.rotateZ(0.16);
     wTrunk.translate(0, 1.5, 0);
     willowParts.push(wTrunk);
-    const wCrown = new THREE.DodecahedronGeometry(2.15, 1);
-    wCrown.scale(1.18, 0.68, 1.12);
-    wCrown.translate(0.32, 3.65, 0);
-    willowParts.push(wCrown);
+    const wCrownX = -Math.sin(0.16) * 1.5;
+    const wCrownY = 1.5 + Math.cos(0.16) * 1.5;
+    // Crossed botanical crown cards seated directly on the trunk fork (replaces blocky dodecahedron)
+    for (let ci = 0; ci < 3; ci++) {
+      const crownCard = new THREE.PlaneGeometry(3.8, 1.85, 2, 2);
+      crownCard.rotateX(-0.18);
+      crownCard.rotateY((ci / 3) * Math.PI);
+      crownCard.translate(wCrownX, wCrownY + 0.55, 0);
+      crownCard.computeVertexNormals();
+      willowParts.push(crownCard);
+    }
     for (let fi = 0; fi < 7; fi++) {
       const fang = (fi / 7) * Math.PI * 2;
-      const frond = new THREE.CylinderGeometry(0.16, 0.05, 3.2, 4);
-      frond.translate(0.32 + Math.cos(fang) * 1.55, 2.15, Math.sin(fang) * 1.55);
+      const fx = wCrownX + Math.cos(fang) * 1.55;
+      const fz = Math.sin(fang) * 1.55;
+      // Primary bough connecting trunk crown directly to drooping frond top
+      const boughVec = new THREE.Vector3(fx - wCrownX, 0.65, fz);
+      const boughLen = boughVec.length();
+      const bough = new THREE.CylinderGeometry(0.05, 0.10, boughLen, 5);
+      bough.translate(0, boughLen * 0.5, 0);
+      bough.applyQuaternion(
+        new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), boughVec.clone().normalize())
+      );
+      bough.translate(wCrownX, wCrownY, 0);
+      willowParts.push(bough);
+
+      const frond = new THREE.CylinderGeometry(0.14, 0.04, 3.2, 4);
+      frond.translate(fx, wCrownY + 0.65 - 1.55, fz);
       willowParts.push(frond);
     }
     const willowGeo = mergeNormalized(willowParts);
@@ -5834,15 +5874,31 @@ export class LanternNightScene implements ISpace {
       trunk.rotation.z = lean;
       islet.add(trunk);
 
-      // 8 drooping weeping willow curtains around the crown + 6 nestled warm lanterns per islet
+      // Exact top of leaning trunk (height 5.2, centered at y=2.75)
+      const crownX = -Math.sin(lean) * 2.45;
+      const crownY = 2.75 + Math.cos(lean) * 2.45;
+      const upVec = new THREE.Vector3(0, 1, 0);
+
+      // 8 arched primary boughs from trunk crown to drooping weeping willow curtains + 6 nestled warm lanterns per islet
       for (let i = 0; i < 8; i++) {
         const ang = (i / 8) * Math.PI * 2;
         const r = 2.1 + (i % 2) * 0.7;
-        const fx = Math.cos(ang) * r - lean * 1.6;
+        const fx = crownX + Math.cos(ang) * r;
         const fz = Math.sin(ang) * r;
+        const frondTopY = crownY + 0.35;
+
+        // Primary bough physically connecting trunk crown to frond attachment point
+        const boughVec = new THREE.Vector3(fx - crownX, frondTopY - crownY, fz);
+        const boughLen = boughVec.length();
+        const boughGeo = new THREE.CylinderGeometry(0.06, 0.13, boughLen, 5);
+        boughGeo.translate(0, boughLen * 0.5, 0);
+        const bough = new THREE.Mesh(boughGeo, barkMat);
+        bough.position.set(crownX, crownY, 0);
+        bough.quaternion.setFromUnitVectors(upVec, boughVec.clone().normalize());
+        islet.add(bough);
 
         const frond = new THREE.Mesh(frondGeo, curtainMat);
-        frond.position.set(fx, 3.1, fz);
+        frond.position.set(fx, frondTopY - 2.15, fz);
         islet.add(frond);
 
         if (i < 6) {
@@ -19255,11 +19311,15 @@ export class LanternNightScene implements ISpace {
       disposePbrTextureSet(pbr);
     }
     this.pbrSets = [];
-    this.envRenderTarget?.dispose();
-    this.envRenderTarget = null;
+    for (const mat of this.sharedShaderMats) {
+      mat.dispose();
+    }
     this.sharedShaderMats = [];
     this.sharedMatSet.clear();
     this.sharedMats = null;
+    this.envRenderTarget?.dispose();
+    this.envRenderTarget = null;
+    this.scene.environment = null;
     this.warmLightBaseIntensities = [];
 
     this.boundCamera = null;

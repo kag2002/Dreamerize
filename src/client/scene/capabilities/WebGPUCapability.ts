@@ -21,16 +21,41 @@ export interface GraphicsCapabilities {
   };
 }
 
+let cachedProbePromise: Promise<GraphicsCapabilities> | null = null;
+let cachedNavRef: unknown = null;
+let cachedGpuRef: unknown = null;
+
 /**
  * Safely probes browser/runtime graphics capabilities (WebGPU adapter, WebGL2 context,
  * unmasked GPU renderer info, and 3D asset decoder readiness).
+ * Results are memoized per `(navigator, navigator.gpu)` identity so multiple UI panels
+ * share a single GPU probe instead of allocating redundant WebGL2 contexts.
  */
-export async function detectGraphicsCapabilities(): Promise<GraphicsCapabilities> {
+export function detectGraphicsCapabilities(options?: { forceRefresh?: boolean }): Promise<GraphicsCapabilities> {
+  const nav = typeof navigator !== 'undefined' ? (navigator as any) : null;
+  const gpu = nav?.gpu ?? null;
+
+  if (
+    !options?.forceRefresh &&
+    cachedProbePromise &&
+    cachedNavRef === nav &&
+    cachedGpuRef === gpu
+  ) {
+    return cachedProbePromise;
+  }
+
+  cachedNavRef = nav;
+  cachedGpuRef = gpu;
+  const probe = runGraphicsCapabilityProbe(nav);
+  cachedProbePromise = probe;
+  return probe;
+}
+
+async function runGraphicsCapabilityProbe(nav: any): Promise<GraphicsCapabilities> {
   let webgpuSupported = false;
   let webgpuAdapterInfo: WebGPUAdapterInfo | null = null;
 
   try {
-    const nav = typeof navigator !== 'undefined' ? (navigator as any) : null;
     if (nav && nav.gpu && typeof nav.gpu.requestAdapter === 'function') {
       const adapter = await nav.gpu.requestAdapter();
       if (adapter) {
@@ -59,7 +84,14 @@ export async function detectGraphicsCapabilities(): Promise<GraphicsCapabilities
   try {
     if (typeof document !== 'undefined' && typeof document.createElement === 'function') {
       const canvas = document.createElement('canvas');
-      const gl = canvas.getContext('webgl2') as WebGL2RenderingContext | null;
+      canvas.width = 1;
+      canvas.height = 1;
+      const gl = canvas.getContext('webgl2', {
+        powerPreference: 'low-power',
+        antialias: false,
+        depth: false,
+        stencil: false
+      }) as WebGL2RenderingContext | null;
       if (gl) {
         webgl2Supported = true;
         maxTextureSize = Number(gl.getParameter(gl.MAX_TEXTURE_SIZE)) || 0;
@@ -78,6 +110,8 @@ export async function detectGraphicsCapabilities(): Promise<GraphicsCapabilities
           loseCtx.loseContext();
         }
       }
+      canvas.width = 0;
+      canvas.height = 0;
     }
   } catch {
     webgl2Supported = false;

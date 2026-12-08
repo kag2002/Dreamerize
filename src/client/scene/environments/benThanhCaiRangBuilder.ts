@@ -3,7 +3,8 @@ import {
   VietnamBuilderContext,
   JunkBoatMotion,
   createArchedWallGeometry,
-  createGableRoofGeometry
+  createGableRoofGeometry,
+  createSculptedRockGeometry
 } from './vietnamGeometryHelpers';
 import {
   createSmoothTaperedTubeGeometry,
@@ -56,6 +57,31 @@ function mulberry32(seed: number): () => number {
 
 function clamp01(v: number): number {
   return Math.max(0, Math.min(1, v));
+}
+
+function makeBotanicalClusterGeo(
+  radius: number,
+  height: number,
+  hexColor: number,
+  x = 0,
+  y = 0,
+  z = 0
+): THREE.BufferGeometry[] {
+  const parts: THREE.BufferGeometry[] = [];
+  const count = 6;
+  const bladeW = Math.max(0.14, radius * 0.58);
+  const bladeH = Math.max(0.24, height * 0.92);
+  const bladeT = Math.max(0.03, radius * 0.12);
+  for (let i = 0; i < count; i++) {
+    const a = (i / count) * Math.PI * 2 + (x * 0.37 + z * 0.23);
+    const tilt = 0.36 + (i % 2) * 0.22;
+    const g = new THREE.BoxGeometry(bladeW, bladeH, bladeT);
+    g.rotateX(tilt);
+    g.rotateY(a);
+    g.translate(x + Math.cos(a) * radius * 0.26, y, z + Math.sin(a) * radius * 0.26);
+    parts.push(colorizeGeo(g, hexColor));
+  }
+  return parts;
 }
 
 function remapUvRect(
@@ -256,7 +282,7 @@ export function buildBenThanhMarketComplex(ctx: VietnamBuilderContext): THREE.Gr
   atlasParts.push(rbtCurb, rbtMound);
   for (let fl = 0; fl < 8; fl++) {
     const fa = (fl / 8) * Math.PI * 2;
-    const fShrub = new THREE.SphereGeometry(0.65, 6, 5);
+    const fShrub = createSculptedRockGeometry(259, 0.65, 0.65, 0.65, 2);
     fShrub.translate(Math.cos(fa) * 5.2, 0.72, -52.5 + Math.sin(fa) * 5.2);
     colorizeGeo(fShrub, fl % 2 === 0 ? 0xd83b7a : 0x3a8530);
     leafParts.push(fShrub);
@@ -271,7 +297,7 @@ export function buildBenThanhMarketComplex(ctx: VietnamBuilderContext): THREE.Gr
     }
     // Bougainvillea terracotta planters flanking Cửa Nam entrance (grounded to street level)
     atlasParts.push(makeReliefBox(1.8, 0.78, 0.9, 'benThanhTerracottaRoof', sx * 4.8, 0.45, -35.4));
-    const bLeaf = new THREE.SphereGeometry(0.62, 6, 5);
+    const bLeaf = createSculptedRockGeometry(274, 0.62, 0.62, 0.62, 2);
     bLeaf.scale(1.4, 0.75, 0.85);
     bLeaf.translate(sx * 4.8, 1.05, -35.4);
     colorizeGeo(bLeaf, 0xc92a6a);
@@ -799,7 +825,7 @@ export function buildBenThanhMarketComplex(ctx: VietnamBuilderContext): THREE.Gr
     w2Atlas.push(makeReliefBox(3.4, 0.65, 1.6, 'wharfWeatheredPlank', fx, 0.70, 27.5));
     for (let fl = -1; fl <= 1; fl++) {
       w2Atlas.push(makeReliefCyl(0.22, 0.16, 0.36, 6, 'benThanhTerracottaRoof', fx + fl * 0.9, 1.20, 27.5));
-      w2Leaf.push(colorizeGeo(new THREE.ConeGeometry(0.28, 0.36, 5).translate(fx + fl * 0.9, 1.52, 27.5), fl === 0 ? 0xe8b824 : 0xd93a6e));
+      w2Leaf.push(...makeBotanicalClusterGeo(0.28, 0.36, fl === 0 ? 0xe8b824 : 0xd93a6e, fx + fl * 0.9, 1.52, 27.5));
     }
   }
   // [211] Interior food-court communal dining counters & condiment caddies (NW concourse)
@@ -857,7 +883,7 @@ export function buildBenThanhMarketComplex(ctx: VietnamBuilderContext): THREE.Gr
     w2Iron.push(new THREE.CylinderGeometry(0.22, 0.20, 0.75, 6).translate(px, 0.72, pz));
     w2Atlas.push(makeReliefCyl(0.42, 0.32, 0.58, 6, 'benThanhTerracottaRoof', palmX, 0.64, pz));
     w2Bark.push(new THREE.CylinderGeometry(0.06, 0.08, 1.5, 5).translate(palmX, 1.65, pz));
-    w2Leaf.push(colorizeGeo(new THREE.ConeGeometry(0.68, 1.15, 5).translate(palmX, 2.55, pz), 0x347d2e));
+    w2Leaf.push(...makeBotanicalClusterGeo(0.68, 1.15, 0x347d2e, palmX, 2.55, pz));
   }
   // [218] Wrought-iron arched transom grilles in N/E/W portals
   w2Iron.push(
@@ -1088,7 +1114,7 @@ export function buildBenThanhMarketComplex(ctx: VietnamBuilderContext): THREE.Gr
   for (const [tx, tz] of [[11.0, -56.0], [34.0, -56.0], [-12.0, -56.0]]) {
     w3Iron.push(new THREE.BoxGeometry(1.5, 0.08, 1.5).translate(tx, 0.06, tz));
     w3Bark.push(new THREE.CylinderGeometry(0.10, 0.14, 2.8, 5).translate(tx, 1.4, tz));
-    w3Leaf.push(colorizeGeo(new THREE.ConeGeometry(1.35, 1.8, 5).translate(tx, 3.2, tz), 0x2f7d2e));
+    w3Leaf.push(...makeBotanicalClusterGeo(1.35, 1.8, 0x2f7d2e, tx, 3.2, tz));
   }
   for (let b = -3; b <= 3; b++) {
     w3Iron.push(new THREE.CylinderGeometry(0.07, 0.08, 0.85, 5).translate(b * 3.8, 0.42, -40.5));
@@ -1121,7 +1147,7 @@ export function buildBenThanhMarketComplex(ctx: VietnamBuilderContext): THREE.Gr
     w3Atlas.push(makeReliefCyl(0.08, 1.1, 0.38, 6, 'corrugatedTinBlue', -56.2, 2.25, sz));
     // Phan Bội Châu (+X) flower vendor carts
     w3Atlas.push(makeReliefBox(1.4, 0.78, 2.2, 'wharfWeatheredPlank', 56.2, 0.39, sz));
-    w3Leaf.push(colorizeGeo(new THREE.ConeGeometry(0.45, 0.55, 5).translate(56.2, 1.05, sz), 0xe8b824));
+    w3Leaf.push(...makeBotanicalClusterGeo(0.45, 0.55, 0xe8b824, 56.2, 1.05, sz));
   }
   // Night-market overhead festoon string-light poles (grounded)
   for (const sx of [-1, 1]) {
@@ -1137,7 +1163,7 @@ export function buildBenThanhMarketComplex(ctx: VietnamBuilderContext): THREE.Gr
   // North Gate (Cửa Bắc) planters, corner fire hydrants & East taxi shelter
   for (const nx of [-10.0, -5.0, 5.0, 10.0]) {
     w3Atlas.push(makeReliefBox(1.4, 0.58, 0.75, 'benThanhTerracottaRoof', nx, 0.65, hallD * 0.5 + 2.8));
-    w3Leaf.push(colorizeGeo(new THREE.ConeGeometry(0.42, 0.52, 5).translate(nx, 1.18, hallD * 0.5 + 2.8), 0x347d2e));
+    w3Leaf.push(...makeBotanicalClusterGeo(0.42, 0.52, 0x347d2e, nx, 1.18, hallD * 0.5 + 2.8));
   }
   for (const sx of [-48.5, 48.5]) {
     w3Atlas.push(makeReliefCyl(0.14, 0.16, 0.78, 5, 'benThanhTerracottaRoof', sx, 0.39, -35.8));
@@ -1249,7 +1275,7 @@ export function buildBenThanhMarketComplex(ctx: VietnamBuilderContext): THREE.Gr
     const px = metX + Math.cos(pa) * 9.2;
     const pz = metZ + Math.sin(pa) * 9.2;
     w4Atlas.push(makeReliefBox(1.8, 0.48, 0.85, 'benThanhCreamStucco', px, 0.24, pz, -pa));
-    w4Leaf.push(colorizeGeo(new THREE.ConeGeometry(0.48, 0.55, 5).translate(px, 0.72, pz), p % 2 === 0 ? 0xd83b7a : 0x347d2e));
+    w4Leaf.push(...makeBotanicalClusterGeo(0.48, 0.55, p % 2 === 0 ? 0xd83b7a : 0x347d2e, px, 0.72, pz));
   }
   w4Atlas.push(
     makeReliefBox(1.2, 1.85, 0.24, 'corrugatedTinBlue', m1X + 4.8, 0.92, m1Z), // Metro Line 1 transit map kiosk
@@ -1290,7 +1316,7 @@ export function buildBenThanhMarketComplex(ctx: VietnamBuilderContext): THREE.Gr
     for (const ox of [-1.8, 1.8]) {
       w4Iron.push(new THREE.CylinderGeometry(0.035, 0.04, 2.5, 5).translate(fx + ox, 1.20, 36.5));
     }
-    w4Leaf.push(colorizeGeo(new THREE.ConeGeometry(0.52, 0.55, 5).translate(fx, 1.15, 36.5), 0xf0c422));
+    w4Leaf.push(...makeBotanicalClusterGeo(0.52, 0.55, 0xf0c422, fx, 1.15, 36.5));
   }
   w4Atlas.push(makeReliefBox(1.2, 0.65, 1.8, 'wharfWeatheredPlank', -22.0, 0.45, 36.5)); // flower delivery cart
   // [844–860] Interior Lantern Garlands, Tea/Nón Lá/Cashew/Fruit Displays, Compass Plaques, Mezzanine Brackets, Bánh Cuốn/Nước Mía & Exterior Unloading Decks
@@ -1413,7 +1439,7 @@ export function buildBenThanhMarketComplex(ctx: VietnamBuilderContext): THREE.Gr
   // 4 Lê Lợi Boulevard Landscaped Granite Planters (-24/-12/+4/+16, -68)
   for (const px of [-24.0, -12.0, 4.0, 16.0]) {
     w5Atlas.push(makeReliefBox(2.6, 0.55, 1.2, 'benThanhCreamStucco', px, 0.28, -68.0));
-    w5Leaf.push(colorizeGeo(new THREE.ConeGeometry(0.58, 0.85, 5).translate(px, 0.92, -68.0), 0x2f7d2e));
+    w5Leaf.push(...makeBotanicalClusterGeo(0.58, 0.85, 0x2f7d2e, px, 0.92, -68.0));
   }
   // Pedestrian Misting Arch (-20, -54), Smart Solar Lamps (12/36, -52), Bronze Route Plaque & Nón Lá Sculpture (50, -42)
   w5Iron.push(
@@ -1433,7 +1459,7 @@ export function buildBenThanhMarketComplex(ctx: VietnamBuilderContext): THREE.Gr
   );
   w5Gold.push(
     new THREE.BoxGeometry(1.1, 1.35, 0.22).translate(16.0, 0.68, -47.5), // Metro route plaque
-    new THREE.ConeGeometry(1.1, 0.72, 6).translate(50.0, 1.55, -42.0), // Nón Lá street-art sculpture
+    new THREE.CylinderGeometry(0.05, 1.1, 0.72, 12).translate(50.0, 1.55, -42.0), // Nón Lá street-art sculpture
     new THREE.BoxGeometry(0.45, 1.1, 0.45).translate(-12.0, 0.55, -46.0) // District 1 0 KM milestone
   );
   w5Atlas.push(makeReliefBox(1.8, 1.15, 1.8, 'benThanhCreamStucco', 50.0, 0.58, -42.0));
@@ -1461,7 +1487,7 @@ export function buildBenThanhMarketComplex(ctx: VietnamBuilderContext): THREE.Gr
       w5Bark.push(new THREE.CylinderGeometry(0.06, 0.07, 2.9, 5).translate(24.0 + ox, 1.30, 37.5 + oz));
     }
   }
-  w5Leaf.push(colorizeGeo(new THREE.ConeGeometry(0.55, 0.65, 5).translate(24.0, 1.05, 37.5), 0xd83b7a));
+  w5Leaf.push(...makeBotanicalClusterGeo(0.55, 0.65, 0xd83b7a, 24.0, 1.05, 37.5));
   w5Gold.push(
     new THREE.CylinderGeometry(1.15, 1.15, 0.14, 8).translate(0, 7.6, 0), // Central Rotunda brass-ring chandelier
     new THREE.BoxGeometry(0.95, 1.15, 0.10).translate(-5.2, 2.4, -5.2), // Rotunda heritage plaque SW
@@ -1653,7 +1679,7 @@ export function buildBenThanhMarketComplex(ctx: VietnamBuilderContext): THREE.Gr
       w22Atlas.push(makeReliefCyl(0.20, 0.16, 0.34, 6, 'benThanhTerracottaRoof', fx + bxOff, 1.09, southWz - 1.75));
       w22Leaf.push(
         colorizeGeo(
-          new THREE.ConeGeometry(0.28, 0.36, 5).translate(fx + bxOff, 1.37, southWz - 1.75),
+          createSculptedRockGeometry(1656, 0.28, 0.36, 0.28, 2).translate(fx + bxOff, 1.37, southWz - 1.75),
           flowerPalette[(fi + bi) % flowerPalette.length]
         )
       );
@@ -1661,7 +1687,7 @@ export function buildBenThanhMarketComplex(ctx: VietnamBuilderContext): THREE.Gr
       w22Atlas.push(makeReliefCyl(0.20, 0.16, 0.34, 6, 'benThanhTerracottaRoof', fx + bxOff, 1.49, southWz - 1.10));
       w22Leaf.push(
         colorizeGeo(
-          new THREE.ConeGeometry(0.28, 0.36, 5).translate(fx + bxOff, 1.77, southWz - 1.10),
+          createSculptedRockGeometry(1664, 0.28, 0.36, 0.28, 2).translate(fx + bxOff, 1.77, southWz - 1.10),
           flowerPalette[(fi + bi + 2) % flowerPalette.length]
         )
       );
@@ -2035,7 +2061,7 @@ export function buildCaiRangFloatingMarketComplex(ctx: VietnamBuilderContext): J
   for (let h = 0; h < 14; h++) {
     const hx = cx - 34 + h * 5.2;
     const hz = 350.5 + (h % 3) * 1.4;
-    const hyLeaf = new THREE.SphereGeometry(0.45, 5, 4);
+    const hyLeaf = createSculptedRockGeometry(2038, 0.45, 0.45, 0.45, 2);
     hyLeaf.scale(1.4, 0.4, 1.2);
     hyLeaf.translate(hx, 0.08, hz);
     colorizeGeo(hyLeaf, 0x3b8c32);
@@ -2381,7 +2407,7 @@ export function buildCaiRangFloatingMarketComplex(ctx: VietnamBuilderContext): J
     const oz = 315.5 + (ot % 2) * 2.5;
     const oy = Math.max(1.2, ctx.getHeight(ox, oz));
     crW2Bark.push(new THREE.CylinderGeometry(0.14, 0.20, 2.8, 5).translate(ox, oy + 1.4, oz));
-    crW2Leaf.push(colorizeGeo(new THREE.ConeGeometry(2.1, 2.4, 6).translate(ox, oy + 3.4, oz), ot % 2 === 0 ? 0x2f7a2c : 0x3e8d34));
+    crW2Leaf.push(...makeBotanicalClusterGeo(2.1, 2.4, ot % 2 === 0 ? 0x2f7a2c : 0x3e8d34, ox, oy + 3.4, oz));
     if (ot % 2 === 0) {
       crW2Atlas.push(makeReliefBox(0.55, 2.4, 0.08, 'wovenBambooBasket', ox + 0.9, oy + 1.2, oz + 0.6, 0, -0.22, 0));
     }
@@ -2504,7 +2530,7 @@ export function buildCaiRangFloatingMarketComplex(ctx: VietnamBuilderContext): J
   for (let r = 0; r < 10; r++) {
     const rx = cx - 40.0 + r * 9.0;
     const rz = 384.5 + (r % 2) * 1.5;
-    crW2Leaf.push(colorizeGeo(new THREE.ConeGeometry(0.65, 1.45, 5).translate(rx, 0.65, rz), 0x3b8430));
+    crW2Leaf.push(...makeBotanicalClusterGeo(0.65, 1.45, 0x3b8430, rx, 0.65, rz));
     if (r % 2 === 0) {
       crW2Atlas.push(makeReliefCyl(0.06, 0.08, 1.8, 5, 'wharfWeatheredPlank', rx + 0.8, 0.65, rz - 1.2));
     }
@@ -2602,7 +2628,7 @@ export function buildCaiRangFloatingMarketComplex(ctx: VietnamBuilderContext): J
     makeReliefCyl(0.28, 0.22, 0.48, 6, 'benThanhTerracottaRoof', kdX + 4.4, kdY + 0.36, kdZ + 2.8) // mai vàng pot
   );
   crW3Iron.push(new THREE.CylinderGeometry(0.58, 0.38, 0.28, 6).translate(kdX - 2.8, kdY + 1.02, kdZ - 1.0)); // cast-iron wok
-  crW3Leaf.push(colorizeGeo(new THREE.ConeGeometry(0.52, 0.85, 5).translate(kdX + 4.4, kdY + 0.95, kdZ + 2.8), 0xf0c422));
+  crW3Leaf.push(...makeBotanicalClusterGeo(0.52, 0.85, 0xf0c422, kdX + 4.4, kdY + 0.95, kdZ + 2.8));
   for (const bx of [-2.4, 2.4]) {
     crW3Atlas.push(makeReliefCyl(0.10, 0.12, kdY + 1.8, 5, 'wharfWeatheredPlank', kdX + bx * 0.7, (kdY - 1.9) * 0.5, kdZ + 7.4));
     crW3Glow.push(new THREE.BoxGeometry(0.16, 0.16, 0.16).translate(kdX + bx, kdY + 2.95, kdZ + 3.1));
@@ -2684,7 +2710,7 @@ export function buildCaiRangFloatingMarketComplex(ctx: VietnamBuilderContext): J
     makeReliefBox(1.8, 1.25, 0.24, 'corrugatedTinRust', cx - 3.6, dockY + 0.72, 349.0),
     makeReliefBox(1.25, 0.36, 4.4, 'wharfWeatheredPlank', cx + 8.5, 0.16, 362.0, -0.45)
   );
-  crW3Leaf.push(colorizeGeo(new THREE.ConeGeometry(0.55, 0.55, 5).translate(cx + 8.5, 0.58, 362.0), 0xf0c224));
+  crW3Leaf.push(...makeBotanicalClusterGeo(0.55, 0.55, 0xf0c224, cx + 8.5, 0.58, 362.0));
   // Southern riverbank thatched resting gazebo on grounded stilts
   const gzX = cx - 4.0;
   const gzZ = 385.0;
@@ -2799,7 +2825,7 @@ export function buildCaiRangFloatingMarketComplex(ctx: VietnamBuilderContext): J
   for (let ot = 0; ot < 4; ot++) {
     const tx = cx + 10.0 + ot * 9.5;
     crW4Bark.push(new THREE.CylinderGeometry(0.14, 0.18, 2.6, 5).translate(tx, 1.3, 392.0));
-    crW4Leaf.push(colorizeGeo(new THREE.ConeGeometry(2.0, 2.2, 5).translate(tx, 3.1, 392.0), ot % 2 === 0 ? 0x2f7a2c : 0x3f8f34));
+    crW4Leaf.push(...makeBotanicalClusterGeo(2.0, 2.2, ot % 2 === 0 ? 0x2f7a2c : 0x3f8f34, tx, 3.1, 392.0));
   }
   // Floating Convenience Store Boat, Durian Barge, Gas/Ice Sampan, Breakfast Sampan & River-Bus Sightseeing Boat
   crW4Atlas.push(
@@ -2919,7 +2945,7 @@ export function buildCaiRangFloatingMarketComplex(ctx: VietnamBuilderContext): J
   for (let ot = 0; ot < 6; ot++) {
     const tx = cx - 36.0 + ot * 18.0;
     crW5Bark.push(new THREE.CylinderGeometry(0.13, 0.18, 3.4, 5).translate(tx, 1.7, 394.0));
-    crW5Leaf.push(colorizeGeo(new THREE.ConeGeometry(2.1, 2.2, 5).translate(tx, 3.8, 394.0), ot % 2 === 0 ? 0x2d7a2b : 0x3e8f34));
+    crW5Leaf.push(...makeBotanicalClusterGeo(2.1, 2.2, ot % 2 === 0 ? 0x2d7a2b : 0x3e8f34, tx, 3.8, 394.0));
   }
 
   // [1301–1320] FLOATING ICED-COFFEE & HỦ TIẾU SAMPANS, PINEAPPLE GHE BẦU, MOORING FINGER-PIERS & RIVER-CONTROL PONTOON
@@ -2952,8 +2978,8 @@ export function buildCaiRangFloatingMarketComplex(ctx: VietnamBuilderContext): J
     makeReliefCyl(0.24, 0.32, 1.15, 6, 'benThanhTerracottaRoof', cx + 62.0, 0.48, 368.0)
   );
   crW5Leaf.push(
-    colorizeGeo(new THREE.ConeGeometry(0.65, 0.55, 5).translate(cx - 4.0, 0.65, 368.0), 0xf0b820), // marigold blossoms
-    colorizeGeo(new THREE.ConeGeometry(0.85, 0.35, 5).translate(cx + 34.0, 0.18, 378.0), 0x3b8a36) // emerald hyacinth
+    ...makeBotanicalClusterGeo(0.65, 0.55, 0xf0b820, cx - 4.0, 0.65, 368.0), // marigold blossoms
+    ...makeBotanicalClusterGeo(0.85, 0.35, 0x3b8a36, cx + 34.0, 0.18, 378.0) // emerald hyacinth
   );
   for (const fx of [cx + 38.0, cx - 32.0]) {
     crW5Atlas.push(makeReliefCyl(0.12, 0.14, 3.2, 5, 'wharfWeatheredPlank', fx, 0.2, 352.4));
@@ -3063,7 +3089,7 @@ export function buildCaiRangFloatingMarketComplex(ctx: VietnamBuilderContext): J
     pole.rotateZ(tilt);
     pole.translate(bx, 2.65, bz);
     crW16Bark.push(pole);
-    const fruitCluster = new THREE.SphereGeometry(0.32, 6, 4);
+    const fruitCluster = createSculptedRockGeometry(3066, 0.32, 0.32, 0.32, 2);
     fruitCluster.translate(bx - tilt * 2.2, 4.85, bz);
     colorizeGeo(fruitCluster, 0xe8a825);
     crW16Leaf.push(fruitCluster);
@@ -3117,8 +3143,8 @@ export function buildCaiRangFloatingMarketComplex(ctx: VietnamBuilderContext): J
     const ty = Math.max(0.8, ctx.getHeight(tx, tz));
     crW16Bark.push(new THREE.CylinderGeometry(0.09, 0.15, th, 5).translate(tx, ty + th * 0.5 - 0.2, tz));
     crW16Leaf.push(
-      colorizeGeo(new THREE.ConeGeometry(1.45, 2.6, 5).translate(tx, ty + th + 0.4, tz), ct % 2 === 0 ? 0x388532 : 0x4a9a3c),
-      colorizeGeo(new THREE.ConeGeometry(1.10, 1.9, 5).translate(tx, ty + th + 1.5, tz), 0x4ca33e)
+      ...makeBotanicalClusterGeo(1.45, 2.6, ct % 2 === 0 ? 0x388532 : 0x4a9a3c, tx, ty + th + 0.4, tz),
+      ...makeBotanicalClusterGeo(1.10, 1.9, 0x4ca33e, tx, ty + th + 1.5, tz)
     );
   }
 

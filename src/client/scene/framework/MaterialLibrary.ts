@@ -222,19 +222,19 @@ export function consolidateSolidMaterialsToVertexColors<TShared = Record<string,
     if (!mat || mat.type !== 'MeshStandardMaterial') continue;
     const m = mat as THREE.MeshStandardMaterial;
 
+    const hasAnyTexture = Boolean(
+      m.map || m.normalMap || m.roughnessMap || m.metalnessMap || m.aoMap || m.alphaMap || m.emissiveMap || m.bumpMap
+    );
     if (
       protectedMaterials.has(m) ||
       m.userData?.noDedupe === true ||
-      m.userData?.sharedProtected === true ||
+      (m.userData?.sharedProtected === true && hasAnyTexture) ||
       !computeMaterialKey(m)
     ) {
       continue;
     }
 
     if (
-      m.map ||
-      m.normalMap ||
-      m.roughnessMap ||
       m.metalnessMap ||
       m.aoMap ||
       m.alphaMap ||
@@ -245,12 +245,41 @@ export function consolidateSolidMaterialsToVertexColors<TShared = Record<string,
     }
 
     if (
-      m.emissive.getHex() !== 0 ||
       m.transparent ||
       m.opacity < 1 ||
-      m.alphaTest > 0 ||
       m.wireframe
     ) {
+      continue;
+    }
+
+    // Consolidate untextured static emissive materials (e.g., glowing lanterns/accents) by quantizing roughness/intensity
+    if (m.emissive.getHex() !== 0) {
+      if (m.map || m.normalMap || m.roughnessMap || m.vertexColors || m.alphaTest > 0) {
+        continue;
+      }
+      const qER = Math.min(1, Math.max(0, Math.round(m.roughness / 0.25) * 0.25));
+      const qEM = Math.min(1, Math.max(0, Math.round(m.metalness / 0.25) * 0.25));
+      const qEI = Math.max(0.5, Math.round(m.emissiveIntensity));
+      // Quantize RGB channels to coarse 32-step buckets so near-identical warm lantern glow materials share 1 GPU program
+      const qHex = (c: THREE.Color) => {
+        const r = Math.min(255, Math.round((c.r * 255) / 32) * 32);
+        const g = Math.min(255, Math.round((c.g * 255) / 32) * 32);
+        const b = Math.min(255, Math.round((c.b * 255) / 32) * 32);
+        return (r << 16) | (g << 8) | b;
+      };
+      const canonicalEmissive = materialLib.getOrCreateStandard({
+        color: qHex(m.color),
+        emissive: qHex(m.emissive),
+        emissiveIntensity: qEI,
+        roughness: qER,
+        metalness: qEM,
+        side: m.side,
+        fog: m.fog
+      });
+      if (canonicalEmissive !== m) {
+        replacedSet.add(m);
+        mesh.material = canonicalEmissive;
+      }
       continue;
     }
 
@@ -289,13 +318,16 @@ export function consolidateSolidMaterialsToVertexColors<TShared = Record<string,
       }
     }
 
-    const qR = Math.min(1, Math.max(0, Math.round(m.roughness / 0.15) * 0.15));
-    const qM = Math.min(1, Math.max(0, Math.round(m.metalness / 0.15) * 0.15));
-    const canonical = materialLib.getOrCreateStandard({
+    const qR = Math.min(1, Math.max(0, Math.round(m.roughness / 0.25) * 0.25));
+    const qM = Math.min(1, Math.max(0, Math.round(m.metalness / 0.25) * 0.25));
+    const qAlpha = m.alphaTest > 0 ? Math.round(m.alphaTest * 10) / 10 : 0;
+    const qEnv = Math.round((m.envMapIntensity ?? 1) * 2) / 2;
+    const canonicalParams: THREE.MeshStandardMaterialParameters = {
       color: '#ffffff',
       vertexColors: true,
       roughness: qR,
       metalness: qM,
+      envMapIntensity: qEnv,
       side: m.side,
       flatShading: m.flatShading,
       fog: m.fog,
@@ -303,7 +335,19 @@ export function consolidateSolidMaterialsToVertexColors<TShared = Record<string,
       polygonOffset: m.polygonOffset,
       polygonOffsetFactor: m.polygonOffsetFactor,
       polygonOffsetUnits: m.polygonOffsetUnits
-    });
+    };
+    if (m.map) canonicalParams.map = m.map;
+    if (m.normalMap) {
+      canonicalParams.normalMap = m.normalMap;
+      canonicalParams.normalScale = new THREE.Vector2(
+        Math.round(m.normalScale.x * 4) / 4,
+        Math.round(m.normalScale.y * 4) / 4
+      );
+    }
+    if (m.roughnessMap) canonicalParams.roughnessMap = m.roughnessMap;
+    if (qAlpha > 0) canonicalParams.alphaTest = qAlpha;
+
+    const canonical = materialLib.getOrCreateStandard(canonicalParams);
 
     if (canonical !== m) {
       replacedSet.add(m);
@@ -359,7 +403,17 @@ export class MaterialLibrary<TShared = Record<string, THREE.Material>>
   public getOrCreateStandard(
     params: THREE.MeshStandardMaterialParameters
   ): THREE.MeshStandardMaterial {
-    const tmp = new THREE.MeshStandardMaterial(params);
+    const normalized: THREE.MeshStandardMaterialParameters = { ...params };
+    if (typeof normalized.roughness === 'number') {
+      normalized.roughness = Math.min(1, Math.max(0, Math.round(normalized.roughness * 10) / 10));
+    }
+    if (typeof normalized.metalness === 'number') {
+      normalized.metalness = Math.min(1, Math.max(0, Math.round(normalized.metalness * 10) / 10));
+    }
+    if (typeof normalized.alphaTest === 'number' && normalized.alphaTest > 0) {
+      normalized.alphaTest = Math.round(normalized.alphaTest * 10) / 10;
+    }
+    const tmp = new THREE.MeshStandardMaterial(normalized);
     tmp.userData.sharedProtected = true;
     const key = computeMaterialKey(tmp);
     if (key) {

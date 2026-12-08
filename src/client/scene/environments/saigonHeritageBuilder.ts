@@ -775,7 +775,7 @@ export function buildIndependencePalaceComplex(ctx: VietnamBuilderContext): void
   placeJet(makeReliefBox(1.1, 1.35, 1.8, 'palacePrecastStone', 0, 1.05, 0), w2Master);
   // Fuselage, nose cone, swept wings, tail fin, twin exhaust & cockpit canopy
   placeJet(remapRelief(makeCyl(0.55, 0.62, 8.6, 6, 0, 2.35, 0, Math.PI * 0.5), 'militaryCamoArmor'), w2Master);
-  placeJet(remapRelief(new THREE.ConeGeometry(0.55, 2.4, 6).rotateX(-Math.PI * 0.5).translate(0, 2.35, -5.5), 'militaryCamoArmor'), w2Master);
+  placeJet(remapRelief(makeCyl(0.04, 0.55, 2.4, 8, 0, 2.35, -5.5, -Math.PI * 0.5), 'militaryCamoArmor'), w2Master);
   placeJet(makeReliefBox(6.8, 0.14, 2.2, 'militaryCamoArmor', 0, 2.28, 0.4), w2Master);
   placeJet(makeReliefBox(2.8, 0.12, 1.1, 'militaryCamoArmor', 0, 2.35, 3.6), w2Master);
   placeJet(makeReliefBox(0.16, 1.75, 1.5, 'militaryCamoArmor', 0, 3.15, 3.4, 0, -0.25), w2Master);
@@ -983,7 +983,14 @@ export function buildIndependencePalaceComplex(ctx: VietnamBuilderContext): void
   );
   w3Gold.push(makeBox(1.8, 0.08, 0.28, bnkX - 5.42, 0.06, bnkZ)); // threshold strip
   w3Master.push(makeReliefBox(4.4, 0.65, 4.4, 'palacePrecastStone', 0, mainY + 0.32, 2.5)); // indoor atrium planter
-  w3Foliage.push(colorizeGeo(new THREE.ConeGeometry(1.4, 2.2, 5).translate(0, mainY + 1.65, 2.5), '#2b742a'));
+  for (let f = 0; f < 8; f++) {
+    const fa = (f / 8) * Math.PI * 2;
+    const frond = makeBox(0.32, 1.95, 0.08, 0, 0.95, 0);
+    frond.rotateX(0.38 + (f % 2) * 0.22);
+    frond.rotateY(fa);
+    frond.translate(Math.cos(fa) * 0.25, mainY + 0.65, 2.5 + Math.sin(fa) * 0.25);
+    w3Foliage.push(colorizeGeo(frond, f % 2 === 0 ? '#2b742a' : '#3a8a36'));
+  }
   w3Gold.push(makeCyl(0.45, 0.45, 0.08, 6, -5.8, mainY + 1.35, -6.5, Math.PI * 0.5)); // lobby bronze gong
 
   // [545][546][547][548][549][550] Rooftop Tứ Phương Vô Sự curved bar counter, terrace tables, helipad safety markings, Huey stanchions & rooftop flagpole
@@ -1229,7 +1236,14 @@ export function buildIndependencePalaceComplex(ctx: VietnamBuilderContext): void
   for (const sx of [-1, 1]) {
     w5Master.push(makeReliefBox(4.2, 0.32, 5.4, 'palacePrecastStone', sx * 14.0, 0.16, 36.5)); // pool viewing terraces
     w5White.push(makeBox(2.2, 0.65, 0.65, sx * 10.0, topDeckY + 0.32, -15.0)); // rooftop planter boxes
-    w5Foliage.push(colorizeGeo(new THREE.ConeGeometry(0.45, 0.55, 5).translate(sx * 10.0, topDeckY + 0.88, -15.0), '#2d7a2d'));
+    for (let f = 0; f < 6; f++) {
+      const fa = (f / 6) * Math.PI * 2;
+      const frond = makeBox(0.18, 0.58, 0.05, 0, 0.26, 0);
+      frond.rotateX(0.45 + (f % 2) * 0.18);
+      frond.rotateY(fa);
+      frond.translate(sx * 10.0 + Math.cos(fa) * 0.14, topDeckY + 0.62, -15.0 + Math.sin(fa) * 0.14);
+      w5Foliage.push(colorizeGeo(frond, f % 2 === 0 ? '#2d7a2d' : '#3c8e38'));
+    }
     w5Wood.push(makeBox(1.4, 0.62, 1.4, sx * 6.5, topDeckY + 0.31, -11.5)); // rooftop tea tables
   }
   // Rooftop Helipad GPU cart (-18.5, 16.5), boarding steps (-15.5, 13.5), NE weather mast (22, 15) & corner lightning rods
@@ -1789,7 +1803,7 @@ export function buildNotreDameSaigonComplex(ctx: VietnamBuilderContext): void {
     }
     // Gilded Cross crowning 60.5m spire apex (`ND-24`)
     goldParts.push(
-      new THREE.SphereGeometry(0.38, 6, 5).translate(tx, 57.8, tz),
+      makeCyl(0.24, 0.38, 0.58, 8, tx, 57.8, tz),
       makeBox(0.24, 2.9, 0.24, tx, 59.2, tz),
       makeBox(1.8, 0.24, 0.24, tx, 59.7, tz)
     );
@@ -2290,10 +2304,17 @@ export function buildNotreDameSaigonComplex(ctx: VietnamBuilderContext): void {
     makeCyl(0.03, 0.03, 1.25, 5, poX - 4.2, 1.52, poZ + 11.5),
     makeCyl(0.06, 0.09, 9.2, 5, poX - 5.8, 4.45, poZ + 14.5) // Post Office flagpole
   );
-  ndW3Gold.push(new THREE.ConeGeometry(0.15, 0.32, 5).translate(poX - 5.8, 9.15, poZ + 14.5));
+  ndW3Gold.push(makeCyl(0.02, 0.15, 0.32, 8, poX - 5.8, 9.15, poZ + 14.5));
   for (const fz of [poZ - 5.5, poZ + 5.5]) {
     ndW3Master.push(makeReliefBox(0.72, 0.55, 0.72, 'marseilleBrick', poX - 3.6, 0.40, fz));
-    ndW3Foliage.push(colorizeGeo(new THREE.ConeGeometry(0.45, 0.65, 5).translate(poX - 3.6, 0.92, fz), '#2f7c2e'));
+    for (let f = 0; f < 6; f++) {
+      const fa = (f / 6) * Math.PI * 2;
+      const frond = makeBox(0.16, 0.62, 0.04, 0, 0.28, 0);
+      frond.rotateX(0.48 + (f % 2) * 0.2);
+      frond.rotateY(fa);
+      frond.translate(poX - 3.6 + Math.cos(fa) * 0.12, 0.65, fz + Math.sin(fa) * 0.12);
+      ndW3Foliage.push(colorizeGeo(frond, f % 2 === 0 ? '#2f7c2e' : '#3e8f3a'));
+    }
   }
 
   // [605–622] NHÀ THỜ ĐỨC BÀ SÀI GÒN — Bell-Tower Gargoyles, Rose Hood, Side-Transept Oculi, Sanctuary Bishop's Throne, Tabernacle, Choir Stalls & Baptismal Font
@@ -2367,7 +2388,7 @@ export function buildNotreDameSaigonComplex(ctx: VietnamBuilderContext): void {
     makeBox(3.2, 2.5, 2.2, -18.5, 1.25, -62.0),
     makeBox(3.8, 0.22, 2.8, -18.5, 2.62, -62.0)
   );
-  ndW3Gold.push(new THREE.ConeGeometry(0.88, 0.65, 6).translate(19.5, 3.92, -42.5)); // Morris pillar dome
+  ndW3Gold.push(makeCyl(0.18, 0.88, 0.65, 8, 19.5, 3.92, -42.5)); // Morris pillar dome
   // Saigon Cà Phê Bệt low wooden stools under shade trees & parked vintage Xích Lô
   for (let st = 0; st < 4; st++) {
     ndW3Wood.push(makeBox(0.36, 0.34, 0.36, -15.5 + st * 0.9, 0.18, -32.0 + (st % 2) * 0.8));

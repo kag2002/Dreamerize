@@ -750,10 +750,10 @@ export class GhibliValleyScene implements ISpace {
         cloudSpeed: config?.sky?.cloudSpeed ?? 0.65
       },
       wind: {
-        speed: config?.wind?.speed ?? 2.2,
+        speed: Math.min(config?.wind?.speed ?? 0.65, 0.85),
         direction: config?.wind?.direction ?? [0.85, 0.0, 0.45],
-        gustiness: config?.wind?.gustiness ?? 0.55,
-        swayIntensity: config?.wind?.swayIntensity ?? 0.85
+        gustiness: Math.min(config?.wind?.gustiness ?? 0.16, 0.22),
+        swayIntensity: Math.min(config?.wind?.swayIntensity ?? 0.18, 0.24)
       },
       lighting: {
         ambient: {
@@ -782,8 +782,8 @@ export class GhibliValleyScene implements ISpace {
         reverb: config?.audio?.reverb ?? { decay: 2.1, wet: 0.25 }
       },
       camera: {
-        spawnPosition: isLegacySpawn ? [3.2, 1.7, 17.8] : cfgSpawn!,
-        lookAt: isLegacyLook ? [0.2, 4.4, -22.0] : cfgLook!,
+        spawnPosition: isLegacySpawn ? [4.5, 4.2, 26.5] : cfgSpawn!,
+        lookAt: isLegacyLook ? [2.0, 3.2, -18.0] : cfgLook!,
         fov: config?.camera?.fov ?? 60,
         moveSpeed: config?.camera?.moveSpeed ?? 4.2,
         wanderSpeed: config?.camera?.wanderSpeed ?? 1.2,
@@ -1119,12 +1119,14 @@ export class GhibliValleyScene implements ISpace {
 
   private buildDistantHorizons(sunDir: THREE.Vector3, pbr: PbrSceneAssets): void {
     // 1. Sculpted Multi-Ridge Fractured Sea-Cliff Islands & Granite Sea Stacks across the turquoise bay
-    const islandMat = createGhibliDistantHillMaterial('#336850', '#639458', '#bce2f7', sunDir, 1.3, true);
+    const islandMat = createGhibliDistantHillMaterial('#285e38', '#5a9642', '#cde8f8', sunDir, 1.3, true);
     this.hillMaterials.push(islandMat);
     const islandSpecs = [
-      { x: -165, z: -225, rx: 68, h: 30, rz: 32, seed: 0.5 },
-      { x: -24, z: -260, rx: 62, h: 25, rz: 28, seed: 2.1 },
-      { x: 158, z: -232, rx: 74, h: 32, rz: 34, seed: 3.7 }
+      { x: -295, z: -205, rx: 85, h: 62, rz: 46, seed: 1.4 },
+      { x: -165, z: -225, rx: 78, h: 58, rz: 40, seed: 0.5 },
+      { x: -24, z: -260, rx: 74, h: 52, rz: 36, seed: 2.1 },
+      { x: 158, z: -232, rx: 86, h: 64, rz: 42, seed: 3.7 },
+      { x: 290, z: -210, rx: 82, h: 56, rz: 44, seed: 4.9 }
     ];
 
     islandSpecs.forEach((isl, idx) => {
@@ -1391,8 +1393,8 @@ export class GhibliValleyScene implements ISpace {
 
     const posAttr = geo.attributes.position;
     const colors = new Float32Array(posAttr.count * 3);
-    const sunlitGreen = new THREE.Color('#4e732b');
-    const hollowGreen = new THREE.Color('#243d18');
+    const sunlitGreen = new THREE.Color('#6ca82e');
+    const hollowGreen = new THREE.Color('#2c5819');
     const tmpCol = new THREE.Color();
 
     for (let i = 0; i < posAttr.count; i++) {
@@ -2317,7 +2319,7 @@ export class GhibliValleyScene implements ISpace {
           float d = length(p);
           float ring1 = sin(d * 18.0 - uTime * 2.6 + p.x * 3.0) * 0.5 + 0.5;
           float ring2 = cos(d * 11.0 - uTime * 1.9 - p.y * 4.0) * 0.5 + 0.5;
-          float edgeMask = smoothstep(1.0, 0.42, d) * smoothstep(0.14, 0.36, d);
+          float edgeMask = (1.0 - smoothstep(0.42, 1.0, d)) * smoothstep(0.14, 0.36, d);
           float foam = smoothstep(0.45, 0.88, ring1 * 0.62 + ring2 * 0.38) * edgeMask;
           gl_FragColor = vec4(0.95, 0.99, 1.0, foam * 0.52);
         }
@@ -3315,7 +3317,7 @@ export class GhibliValleyScene implements ISpace {
     const crimsonMat = applyWorldSpaceWeathering(
       new THREE.MeshStandardMaterial({
         map: pbr.creamPlaster.map,
-        color: '#9e2b27',
+        color: '#c92a2a',
         normalMap: pbr.creamPlaster.normalMap,
         normalScale: new THREE.Vector2(0.55, 0.55),
         roughnessMap: pbr.creamPlaster.roughnessMap,
@@ -3332,7 +3334,7 @@ export class GhibliValleyScene implements ISpace {
     const creamMat = applyWorldSpaceWeathering(
       new THREE.MeshStandardMaterial({
         map: pbr.creamPlaster.map,
-        color: '#efe5d0',
+        color: '#f8f4ec',
         normalMap: pbr.creamPlaster.normalMap,
         normalScale: new THREE.Vector2(0.48, 0.48),
         roughnessMap: pbr.creamPlaster.roughnessMap,
@@ -4186,7 +4188,7 @@ export class GhibliValleyScene implements ISpace {
       color: '#ffe0a3',
       emissive: new THREE.Color('#ff9d3b'),
       emissiveIntensity: 0.92,
-      roughness: 0.58
+      roughness: 0.72
     });
     this.cottageWindowGlowMat = windowGlowMat;
     const interiorRoomMat = new THREE.MeshStandardMaterial({
@@ -5734,8 +5736,8 @@ export class GhibliValleyScene implements ISpace {
             vec3 instOrigin = vec3(0.0);
           #endif
           float leafPhase = instOrigin.x * 0.65 + instOrigin.z * 0.55 + instOrigin.y * 0.42;
-          float leafGust = sin(uTime * (1.35 + uWindSpeed * 0.55) + leafPhase) * 0.068
-                         + cos(uTime * (2.5 + uWindSpeed * 0.75) + leafPhase * 1.6) * 0.028;
+          float leafGust = sin(uTime * (0.75 + uWindSpeed * 0.35) + leafPhase) * 0.032
+                         + cos(uTime * (1.3 + uWindSpeed * 0.45) + leafPhase * 1.6) * 0.014;
           transformed.x += leafGust * leafSwayMask;
           transformed.y += leafGust * 0.32 * leafSwayMask;`
         )
@@ -6743,8 +6745,8 @@ export class GhibliValleyScene implements ISpace {
             vec3 bOrigin = vec3(0.0);
           #endif
           float bPhase = bOrigin.x * 1.15 + bOrigin.z * 0.95 + bOrigin.y * 0.6;
-          float bSway = sin(uTime * (1.45 + uWindSpeed * 0.55) + bPhase) * 0.045
-                      + cos(uTime * (2.6 + uWindSpeed * 0.7) + bPhase * 1.7) * 0.020;
+          float bSway = sin(uTime * (0.8 + uWindSpeed * 0.35) + bPhase) * 0.022
+                      + cos(uTime * (1.4 + uWindSpeed * 0.4) + bPhase * 1.7) * 0.010;
           transformed.x += bSway * drapeMask;
           transformed.z += bSway * 0.55 * drapeMask;`
         )
@@ -7132,7 +7134,7 @@ export class GhibliValleyScene implements ISpace {
     sunDir: THREE.Vector3,
     _windDir2D: THREE.Vector2
   ): void {
-    const spots: Array<[number, number, number]> = [
+    const rawSpots: Array<[number, number, number]> = [
       [-26, -18, 1.15],
       [-28, -4, 1.05],
       [-25, 10, 1.2],
@@ -7238,8 +7240,19 @@ export class GhibliValleyScene implements ISpace {
       [-76, -18, 1.08], [-86, -10, 1.12], [-96, -2, 1.14],
       [72, 8, 1.04], [78, 20, 1.06], [96, 14, 1.14], [116, 28, 1.22],
       [134, 42, 1.26], [142, 68, 1.30], [118, 86, 1.28], [132, 98, 1.32],
-      [88, -6, 1.10], [102, -14, 1.12], [110, 4, 1.14]
+      [88, -6, 1.10], [102, -14, 1.12], [110, 4, 1.14],
+      // Dense outer woodland framing groves (W/SW & E/SE) replacing mid-meadow scatter
+      [-64, 14, 1.24], [-68, 19, 0.92], [-73, 15, 1.18], [-84, 34, 1.32], [-88, 39, 0.95],
+      [-78, 48, 1.26], [-83, 52, 0.88], [-66, 62, 1.30], [-71, 66, 0.96],
+      [62, 18, 1.24], [67, 23, 0.92], [72, 17, 1.18], [76, 38, 1.30], [81, 42, 0.94],
+      [68, 56, 1.26], [73, 60, 0.90], [58, 72, 1.32], [63, 76, 0.96]
     ];
+    // Keep open sunlit wildflower meadows clear in mid-slope while framing with dense groves
+    const spots = rawSpots.filter(([sx, sz]) => {
+      const inWestMeadow = sx > -54 && sx < -14 && sz > 14 && sz < 66;
+      const inEastMeadow = sx > 14 && sx < 54 && sz > 14 && sz < 66;
+      return !inWestMeadow && !inEastMeadow;
+    });
 
     // Sculpted gnarled multi-limb skeletal trunk with root buttresses & interior forked branches (shared geometry)
     const trunkParts: THREE.BufferGeometry[] = [];
@@ -7636,15 +7649,15 @@ export class GhibliValleyScene implements ISpace {
     const tIdx: number[] = [];
     let vOffset = 0;
 
-    // Stratum A: 6 broad, lush 0.18m..0.28m splayed turf blades (2 segs each)
+    // Stratum A: 6 lush 0.10m..0.16m splayed meadow turf blades (2 segs each)
     const lowCount = 6;
     for (let b = 0; b < lowCount; b++) {
       const ang = (b / lowCount) * Math.PI * 2 + 0.18;
       const ca = Math.cos(ang);
       const sa = Math.sin(ang);
       const radOff = 0.045 + (b % 2) * 0.022;
-      const H = 0.18 + ((b * 0.31) % 1.0) * 0.10;
-      const lean = 0.11 + ((b * 0.47) % 1.0) * 0.06;
+      const H = 0.10 + ((b * 0.31) % 1.0) * 0.06;
+      const lean = 0.08 + ((b * 0.47) % 1.0) * 0.04;
       const W0 = 0.052;
       const W1 = 0.032;
 
@@ -7673,15 +7686,15 @@ export class GhibliValleyScene implements ISpace {
       );
     }
 
-    // Stratum B: 6 graceful curving 0.42m..0.64m meadow blades (3 segs each)
+    // Stratum B: 6 graceful curving 0.18m..0.28m meadow blades (3 segs each)
     const tallCount = 6;
     for (let b = 0; b < tallCount; b++) {
       const ang = (b / tallCount) * Math.PI * 2 + 0.52;
       const ca = Math.cos(ang);
       const sa = Math.sin(ang);
       const radOff = 0.028 + (b % 2) * 0.018;
-      const H = 0.42 + ((b * 0.39) % 1.0) * 0.22;
-      const lean = 0.13 + ((b * 0.53) % 1.0) * 0.08;
+      const H = 0.18 + ((b * 0.39) % 1.0) * 0.10;
+      const lean = 0.09 + ((b * 0.53) % 1.0) * 0.05;
       const W0 = 0.042;
       const W1 = 0.028;
       const W2 = 0.011;
@@ -7721,30 +7734,30 @@ export class GhibliValleyScene implements ISpace {
     bladeGeo.setAttribute('uv', new THREE.Float32BufferAttribute(tUv, 2));
     bladeGeo.setIndex(tIdx);
 
-    const windSpeed = this.currentConfig?.wind?.speed ?? 2.2;
+    const windSpeed = this.currentConfig?.wind?.speed ?? 1.0;
     this.grassMaterial = createGustWindGrassMaterial({
-      bladeHeight: 0.64,
-      swayStrength: this.currentConfig?.wind?.swayIntensity ?? 0.92,
-      warmTip: '#97b842',
-      coolRoot: '#0f2712',
+      bladeHeight: 0.28,
+      swayStrength: this.currentConfig?.wind?.swayIntensity ?? 0.38,
+      warmTip: '#a8d444',
+      coolRoot: '#3c6b1c',
       sunDir
     });
-    // Add golden-hour warm-vs-cool azure contrast + sunlit rim light on grass wind-wave crests
+    // Smooth sunlit emerald-lime contrast with gentle warm rim light (no harsh dark-blue band)
     this.grassMaterial.fragmentShader = this.grassMaterial.fragmentShader.replace(
       'float diffuse = mix(0.42, 1.08, NdotL) * cloudSun;',
-      `float diffuse = mix(0.32, 1.24, NdotL) * cloudSun;`
+      `float diffuse = mix(0.62, 1.24, NdotL) * cloudSun;`
     );
     this.grassMaterial.fragmentShader = this.grassMaterial.fragmentShader.replace(
       'vec3 color = baseAlbedo * diffuse * rootAO + sssGlow * rootAO;',
       `float goldenWaveRim = vGustWave * grazing * sssMask * cloudSun;
-       vec3 goldenRimGlow = vec3(1.04, 0.74, 0.24) * goldenWaveRim * 0.36;
-       vec3 azureBounce = vec3(0.028, 0.065, 0.140) * (1.0 - NdotL) * rootAO;
-       vec3 color = baseAlbedo * diffuse * rootAO + (sssGlow + goldenRimGlow) * rootAO + azureBounce;`
+       vec3 goldenRimGlow = vec3(1.04, 0.82, 0.28) * goldenWaveRim * 0.28;
+       vec3 meadowBounce = vec3(0.036, 0.075, 0.022) * (1.0 - NdotL) * rootAO;
+       vec3 color = baseAlbedo * diffuse * rootAO + (sssGlow + goldenRimGlow) * rootAO + meadowBounce;`
     );
     this.grassMaterial.uniforms.uWindDir.value.copy(windDir2D).normalize();
-    this.grassMaterial.uniforms.uGustSpeed.value = Math.max(0.4, windSpeed * 0.7);
+    this.grassMaterial.uniforms.uGustSpeed.value = Math.max(0.25, windSpeed * 0.45);
     this.grassMaterial.uniforms.uCloudCoverage.value = this.currentConfig?.sky?.cloudCoverage ?? 0.42;
-    this.grassMaterial.uniforms.uCloudShadowStrength.value = 0.42;
+    this.grassMaterial.uniforms.uCloudShadowStrength.value = 0.18;
 
     const grassMesh = new THREE.InstancedMesh(bladeGeo, this.grassMaterial, grassCount);
     grassMesh.name = 'InstancedGhibliGrass';
@@ -7776,8 +7789,9 @@ export class GhibliValleyScene implements ISpace {
       const y = getGhibliValleyHeight(x, z);
       if (y < 0.2) continue;
 
-      pos.set(x, y, z);
       getGhibliValleyNormal(x, z, norm);
+      if (norm.y < 0.72) continue;
+      pos.set(x, y - 0.02, z);
       alignQ.setFromUnitVectors(up, norm);
       yawQ.setFromAxisAngle(norm, j1 * Math.PI * 2);
       quat.multiplyQuaternions(yawQ, alignQ);
@@ -7814,12 +7828,12 @@ export class GhibliValleyScene implements ISpace {
         z = 6.0 + r * Math.sin(theta) + (j2 - 0.5) * 0.9;
       } else {
         // Dense full-valley stratified scatter closing W-SW & NE coastal headland turf blotches
-        const spanX = 284.0;
-        const spanZ = 142.0;
+        const spanX = 360.0;
+        const spanZ = 188.0;
         x = (j1 - 0.5) * spanX + (j3 - 0.5) * 1.8;
         z = -28.0 + j2 * spanZ + (j3 - 0.5) * 1.8;
         const feather = 0.5 + 0.5 * Math.sin(x * 0.042 + z * 0.031) * Math.cos(x * 0.029 - z * 0.048);
-        const edgeFade = Math.max(0, 1.0 - Math.max(Math.abs(x) - 128, 0) / 24) * Math.max(0, 1.0 - Math.max(z - 104, 0) / 20);
+        const edgeFade = Math.max(0, 1.0 - Math.max(Math.abs(x) - 156, 0) / 28) * Math.max(0, 1.0 - Math.max(z - 134, 0) / 26);
         if (j3 > (0.58 + feather * 0.42) * edgeFade) continue;
       }
 
@@ -7833,8 +7847,8 @@ export class GhibliValleyScene implements ISpace {
       alignQ.setFromUnitVectors(up, norm);
       yawQ.setFromAxisAngle(norm, j1 * Math.PI * 2);
       quat.multiplyQuaternions(yawQ, alignQ);
-      const wScale = isCore ? 1.02 + j1 * 0.42 : 1.28 + j1 * 0.52;
-      const hScale = isCore ? 0.88 + j2 * 0.58 : 0.96 + j2 * 0.62;
+      const wScale = isCore ? 1.05 + j1 * 0.40 : 1.25 + j1 * 0.48;
+      const hScale = isCore ? 0.68 + j2 * 0.34 : 0.76 + j2 * 0.38;
       scale.set(wScale, hScale, wScale);
       dummy.compose(pos, quat, scale);
       grassMesh.setMatrixAt(placed, dummy);
@@ -7936,8 +7950,9 @@ export class GhibliValleyScene implements ISpace {
       const y = getGhibliValleyHeight(x, z);
       if (y < 0.2) continue;
 
-      pos.set(x, y, z);
       getGhibliValleyNormal(x, z, norm);
+      if (norm.y < 0.72) continue;
+      pos.set(x, y - 0.02, z);
       alignQ.setFromUnitVectors(up, norm);
       yawQ.setFromAxisAngle(norm, j1 * Math.PI * 2);
       quat.multiplyQuaternions(yawQ, alignQ);
@@ -7954,51 +7969,74 @@ export class GhibliValleyScene implements ISpace {
     if (cloverMesh.instanceColor) cloverMesh.instanceColor.needsUpdate = true;
     this.scene.add(cloverMesh);
 
-    // 2. 12,000 Meadow Wildflowers & Clustered Floral Drifts across the full coastal valley including W-SW & NE headland
-    const flowerCount = 12000;
-    const flowerGeo = this.createWildflowerGeometry();
+    // 2. Multi-Species 3D Flower Meadow (10,000 Layered Daisies + 8,000 3D Tulips + 6,000 3D Lavender Spires)
     this.flowerMaterial = createWildflowerMaterial({
-      windSpeed: this.currentConfig?.wind?.speed ?? 2.2,
+      windSpeed: this.currentConfig?.wind?.speed ?? 1.0,
       windDirection: windDir2D,
-      windStrength: this.currentConfig?.wind?.swayIntensity ?? 0.85,
-      gustiness: this.currentConfig?.wind?.gustiness ?? 0.55,
+      windStrength: this.currentConfig?.wind?.swayIntensity ?? 0.38,
+      gustiness: this.currentConfig?.wind?.gustiness ?? 0.25,
       sunDirection: sunDir
     });
 
-    const flowerMesh = new THREE.InstancedMesh(flowerGeo, this.flowerMaterial, flowerCount);
-    flowerMesh.name = 'InstancedGhibliWildflowers';
+    const daisyCount = 10000;
+    const tulipCount = 8000;
+    const lavenderCount = 6000;
 
-    const flowerPalette = ['#f8f2e0', '#e8a2b8', '#f5ce58', '#eb747e', '#76b5e8', '#f2c48c', '#e6e8bc'];
-    const wildflowerDrifts: Array<{ cx: number; cz: number; r: number; pal: number }> = [
-      { cx: -38, cz: 16, r: 10, pal: 2 },
-      { cx: -56, cz: 42, r: 14, pal: 0 },
-      { cx: -78, cz: 26, r: 14, pal: 4 },
-      { cx: -48, cz: 66, r: 12, pal: 1 },
-      { cx: 38, cz: 18, r: 10, pal: 2 },
-      { cx: 56, cz: 42, r: 12, pal: 4 },
-      { cx: 74, cz: 14, r: 12, pal: 0 },
-      { cx: 44, cz: 62, r: 11, pal: 3 },
-      { cx: -14, cz: 6, r: 7, pal: 1 },
-      { cx: 10, cz: 20, r: 8, pal: 2 },
+    const daisyGeo = this.createWildflowerGeometry();
+    const tulipGeo = this.createTulipGeometry();
+    const lavenderGeo = this.createLavenderSpikeGeometry();
+
+    const flowerMesh = new THREE.InstancedMesh(daisyGeo, this.flowerMaterial, daisyCount);
+    flowerMesh.name = 'InstancedGhibliWildflowers';
+    const tulipMesh = new THREE.InstancedMesh(tulipGeo, this.flowerMaterial, tulipCount);
+    tulipMesh.name = 'InstancedGhibliTulips';
+    const lavenderMesh = new THREE.InstancedMesh(lavenderGeo, this.flowerMaterial, lavenderCount);
+    lavenderMesh.name = 'InstancedGhibliLavender';
+
+    const daisyPalette = ['#ffffff', '#ff7eb6', '#ffd43b', '#ff6b6b', '#ffa94d', '#fff3bf'];
+    const tulipPalette = ['#e63946', '#ffb703', '#ff6b8b', '#fff8f0', '#fb8500', '#d62828'];
+    const lavenderPalette = ['#845ef7', '#b197fc', '#4dabf7', '#9775fa', '#f06595'];
+
+    // species: 0 = daisy, 1 = tulip, 2 = lavender
+    const wildflowerDrifts: Array<{ cx: number; cz: number; r: number; pal: number; species: number }> = [
+      { cx: -38, cz: 16, r: 12, pal: 1, species: 1 },
+      { cx: -56, cz: 42, r: 16, pal: 0, species: 0 },
+      { cx: -78, cz: 26, r: 15, pal: 0, species: 2 },
+      { cx: -48, cz: 66, r: 14, pal: 2, species: 1 },
+      { cx: 38, cz: 18, r: 12, pal: 1, species: 1 },
+      { cx: 56, cz: 42, r: 14, pal: 1, species: 2 },
+      { cx: 74, cz: 14, r: 14, pal: 0, species: 0 },
+      { cx: 44, cz: 62, r: 13, pal: 0, species: 1 },
+      { cx: -14, cz: 6, r: 9, pal: 2, species: 2 },
+      { cx: 10, cz: 20, r: 10, pal: 1, species: 1 },
+      { cx: -18, cz: 24, r: 11, pal: 0, species: 1 },
+      { cx: 22, cz: 34, r: 12, pal: 4, species: 0 },
+      { cx: -4, cz: 38, r: 13, pal: 2, species: 2 },
       // Curbside wildflower drifts outside the Spawn Overlook stone curb + W/SW & NE coastal headland
-      { cx: -1.4, cz: 10.6, r: 2.0, pal: 4 },
-      { cx: -2.6, cz: 14.8, r: 2.4, pal: 1 },
-      { cx: 8.2, cz: 12.4, r: 2.5, pal: 2 },
-      { cx: -28, cz: 32, r: 11, pal: 0 },
-      { cx: -66, cz: 18, r: 12, pal: 3 },
-      { cx: 92, cz: -10, r: 15, pal: 2 },
-      { cx: 110, cz: 4, r: 15, pal: 0 },
-      { cx: 120, cz: -12, r: 13, pal: 4 }
+      { cx: -1.4, cz: 10.6, r: 2.5, pal: 0, species: 2 },
+      { cx: -2.6, cz: 14.8, r: 3.0, pal: 2, species: 1 },
+      { cx: 8.2, cz: 12.4, r: 3.0, pal: 1, species: 1 },
+      { cx: -28, cz: 32, r: 13, pal: 0, species: 0 },
+      { cx: -66, cz: 18, r: 14, pal: 3, species: 1 },
+      { cx: 92, cz: -10, r: 16, pal: 1, species: 1 },
+      { cx: 110, cz: 4, r: 16, pal: 0, species: 0 },
+      { cx: 120, cz: -12, r: 14, pal: 0, species: 2 }
     ];
-    let fPlaced = 0;
-    for (let i = 0; fPlaced < flowerCount && i < flowerCount * 4.5; i++) {
+
+    let dPlaced = 0;
+    let tPlaced = 0;
+    let lPlaced = 0;
+    const totalTarget = daisyCount + tulipCount + lavenderCount;
+    for (let i = 0; dPlaced + tPlaced + lPlaced < totalTarget && i < totalTarget * 4.5; i++) {
       const j1 = Math.abs(Math.sin(i * 19.313 + 0.5) * 32411.17) % 1.0;
       const j2 = Math.abs(Math.sin(i * 61.717 + 1.2) * 21893.41) % 1.0;
-      const isDrift = fPlaced < 3400;
-      const isCore = !isDrift && fPlaced < 7200;
+      const totalPlaced = dPlaced + tPlaced + lPlaced;
+      const isDrift = totalPlaced < 11000;
+      const isCore = !isDrift && totalPlaced < 17500;
       let x: number;
       let z: number;
       let forcedPal = -1;
+      let species = i % 3;
       if (isDrift) {
         const d = wildflowerDrifts[i % wildflowerDrifts.length];
         const ang = j1 * Math.PI * 2;
@@ -8006,6 +8044,7 @@ export class GhibliValleyScene implements ISpace {
         x = d.cx + Math.cos(ang) * rad;
         z = d.cz + Math.sin(ang) * rad;
         forcedPal = d.pal;
+        species = d.species;
       } else if (isCore) {
         const r = 1.2 + Math.pow((i % 5200) / 5200, 0.72) * 58.0;
         const theta = i * goldenAngle + (j2 - 0.5) * 0.6;
@@ -8016,6 +8055,10 @@ export class GhibliValleyScene implements ISpace {
         z = -24.0 + j2 * 132.0;
       }
 
+      if (species === 0 && dPlaced >= daisyCount) species = tPlaced < tulipCount ? 1 : 2;
+      if (species === 1 && tPlaced >= tulipCount) species = lPlaced < lavenderCount ? 2 : 0;
+      if (species === 2 && lPlaced >= lavenderCount) species = dPlaced < daisyCount ? 0 : 1;
+
       if (this.isExcludedFromFlora(x, z)) continue;
       const y = getGhibliValleyHeight(x, z);
       if (y < 0.25) continue;
@@ -8025,20 +8068,44 @@ export class GhibliValleyScene implements ISpace {
       alignQ.setFromUnitVectors(up, norm);
       yawQ.setFromAxisAngle(norm, j1 * Math.PI * 2);
       quat.multiplyQuaternions(yawQ, alignQ);
-      const palIdx = forcedPal >= 0 && i % 3 !== 0 ? forcedPal : fPlaced % flowerPalette.length;
-      const isClover = palIdx === 1 || palIdx === 6;
-      const fs = isDrift ? 1.05 + j2 * 0.65 : isClover ? 0.65 + j2 * 0.36 : 0.85 + j2 * 0.58;
+      const fs = isDrift ? 1.15 + j2 * 0.65 : 0.90 + j2 * 0.45;
       scale.set(fs, fs, fs);
       dummy.compose(pos, quat, scale);
-      flowerMesh.setMatrixAt(fPlaced, dummy);
-      col.set(flowerPalette[palIdx]);
-      flowerMesh.setColorAt(fPlaced, col);
-      fPlaced++;
+
+      if (species === 0 && dPlaced < daisyCount) {
+        const pal = forcedPal >= 0 && i % 4 !== 0 ? forcedPal % daisyPalette.length : dPlaced % daisyPalette.length;
+        flowerMesh.setMatrixAt(dPlaced, dummy);
+        col.set(daisyPalette[pal]);
+        flowerMesh.setColorAt(dPlaced, col);
+        dPlaced++;
+      } else if (species === 1 && tPlaced < tulipCount) {
+        const pal = forcedPal >= 0 && i % 4 !== 0 ? forcedPal % tulipPalette.length : tPlaced % tulipPalette.length;
+        tulipMesh.setMatrixAt(tPlaced, dummy);
+        col.set(tulipPalette[pal]);
+        tulipMesh.setColorAt(tPlaced, col);
+        tPlaced++;
+      } else if (species === 2 && lPlaced < lavenderCount) {
+        const pal = forcedPal >= 0 && i % 4 !== 0 ? forcedPal % lavenderPalette.length : lPlaced % lavenderPalette.length;
+        lavenderMesh.setMatrixAt(lPlaced, dummy);
+        col.set(lavenderPalette[pal]);
+        lavenderMesh.setColorAt(lPlaced, col);
+        lPlaced++;
+      }
     }
-    flowerMesh.count = fPlaced;
+    flowerMesh.count = dPlaced;
     flowerMesh.instanceMatrix.needsUpdate = true;
     if (flowerMesh.instanceColor) flowerMesh.instanceColor.needsUpdate = true;
     this.scene.add(flowerMesh);
+
+    tulipMesh.count = tPlaced;
+    tulipMesh.instanceMatrix.needsUpdate = true;
+    if (tulipMesh.instanceColor) tulipMesh.instanceColor.needsUpdate = true;
+    this.scene.add(tulipMesh);
+
+    lavenderMesh.count = lPlaced;
+    lavenderMesh.instanceMatrix.needsUpdate = true;
+    if (lavenderMesh.instanceColor) lavenderMesh.instanceColor.needsUpdate = true;
+    this.scene.add(lavenderMesh);
   }
 
   private createWildflowerGeometry(): THREE.BufferGeometry {
@@ -8070,20 +8137,20 @@ export class GhibliValleyScene implements ISpace {
     indices.push(vOff, vOff + 1, vOff + 2, vOff + 1, vOff + 3, vOff + 2);
     vOff += 4;
 
-    // Delicate golden pistil
+    // 3D Domed golden pistil cushion
     const cIdx = vOff;
-    positions.push(0, stemH + 0.008, 0);
+    positions.push(0, stemH + 0.022, 0);
     normals.push(0, 1, 0);
     uvs.push(0.5, 0.98);
     colors.push(centerCol.r, centerCol.g, centerCol.b);
     vOff += 1;
 
-    const pSegs = 6;
+    const pSegs = 8;
     const pStart = vOff;
     for (let i = 0; i < pSegs; i++) {
       const a = (i / pSegs) * Math.PI * 2;
-      positions.push(Math.cos(a) * 0.018, stemH + 0.004, Math.sin(a) * 0.018);
-      normals.push(0, 1, 0);
+      positions.push(Math.cos(a) * 0.028, stemH + 0.006, Math.sin(a) * 0.028);
+      normals.push(Math.cos(a) * 0.4, 0.91, Math.sin(a) * 0.4);
       uvs.push(0.5, 0.98);
       colors.push(centerCol.r, centerCol.g, centerCol.b);
       vOff += 1;
@@ -8092,26 +8159,254 @@ export class GhibliValleyScene implements ISpace {
       indices.push(cIdx, pStart + i, pStart + ((i + 1) % pSegs));
     }
 
-    // 8 delicate cupped petals (petalLen = 0.058, cupLift = 0.022)
-    const petalCount = 8;
-    const petalLen = 0.058;
-    const cupLift = 0.022;
-    for (let i = 0; i < petalCount; i++) {
-      const a = (i / petalCount) * Math.PI * 2;
-      const ca = Math.cos(a);
-      const sa = Math.sin(a);
-      const pBase = vOff;
-      positions.push(ca * 0.012, stemH, sa * 0.012);
-      positions.push(ca * (0.012 + petalLen * 0.55) - sa * 0.016, stemH + cupLift * 0.45, sa * (0.012 + petalLen * 0.55) + ca * 0.016);
-      positions.push(ca * (0.012 + petalLen), stemH + cupLift, sa * (0.012 + petalLen));
-      positions.push(ca * (0.012 + petalLen * 0.55) + sa * 0.016, stemH + cupLift * 0.45, sa * (0.012 + petalLen * 0.55) - ca * 0.016);
+    // 2 broad basal leaves hugging the stem
+    const leafCol = new THREE.Color('#347a2c');
+    for (let l = 0; l < 2; l++) {
+      const la = l * Math.PI + 0.6;
+      const ca = Math.cos(la);
+      const sa = Math.sin(la);
+      const lb = vOff;
+      positions.push(ca * 0.008, 0.04, sa * 0.008);
+      positions.push(ca * 0.06 - sa * 0.024, 0.14, sa * 0.06 + ca * 0.024);
+      positions.push(ca * 0.11, 0.17, sa * 0.11);
+      positions.push(ca * 0.06 + sa * 0.024, 0.14, sa * 0.06 - ca * 0.024);
       for (let k = 0; k < 4; k++) {
-        normals.push(-ca * 0.25, 0.96, -sa * 0.25);
-        uvs.push(0.5, 1.0);
-        colors.push(petalCol.r, petalCol.g, petalCol.b);
+        normals.push(-ca * 0.2, 0.95, -sa * 0.2);
+        uvs.push(0.3, 0.35);
+        colors.push(leafCol.r, leafCol.g, leafCol.b);
       }
       vOff += 4;
-      indices.push(pBase, pBase + 1, pBase + 2, pBase, pBase + 2, pBase + 3);
+      indices.push(lb, lb + 1, lb + 2, lb, lb + 2, lb + 3);
+    }
+
+    // Green calyx sepals cradling the underside of the blossom
+    const sepalCol = new THREE.Color('#2f6e28');
+    for (let s = 0; s < 5; s++) {
+      const sa0 = (s / 5) * Math.PI * 2 + 0.21;
+      const ca = Math.cos(sa0);
+      const sa = Math.sin(sa0);
+      const sb = vOff;
+      positions.push(ca * 0.008, stemH - 0.015, sa * 0.008);
+      positions.push(ca * 0.036 - sa * 0.011, stemH - 0.004, sa * 0.036 + ca * 0.011);
+      positions.push(ca * 0.036 + sa * 0.011, stemH - 0.004, sa * 0.036 - ca * 0.011);
+      positions.push(ca * 0.048, stemH - 0.010, sa * 0.048);
+      for (let k = 0; k < 4; k++) {
+        normals.push(ca * 0.4, -0.85, sa * 0.4);
+        uvs.push(0.5, 0.72);
+        colors.push(sepalCol.r, sepalCol.g, sepalCol.b);
+      }
+      vOff += 4;
+      indices.push(sb, sb + 1, sb + 2, sb + 1, sb + 3, sb + 2);
+    }
+
+    // 2 staggered asymmetric rings of curved 3D petals (12 petals total, varied lengths/tilts, vein UVs)
+    for (let ring = 0; ring < 2; ring++) {
+      const ringCount = 6;
+      const baseLen = ring === 0 ? 0.115 : 0.095;
+      const baseLift = ring === 0 ? 0.032 : 0.050;
+      const wMidBase = ring === 0 ? 0.026 : 0.022;
+      const angOffset = ring * (Math.PI / ringCount);
+      for (let i = 0; i < ringCount; i++) {
+        const j1 = Math.sin(i * 12.7 + ring * 7.3);
+        const j2 = Math.cos(i * 23.1 + ring * 5.9);
+        const a = (i / ringCount) * Math.PI * 2 + angOffset + j1 * 0.09;
+        const petalLen = baseLen * (0.90 + (j2 * 0.5 + 0.5) * 0.22);
+        const cupLift = baseLift * (0.85 + (j1 * 0.5 + 0.5) * 0.35);
+        const wMid = wMidBase * (0.90 + (j2 * 0.5 + 0.5) * 0.18);
+        const ca = Math.cos(a);
+        const sa = Math.sin(a);
+        const pBase = vOff;
+        // Base -> mid-left -> mid-right -> tip-left -> tip-right -> rounded apex (U across width for veins)
+        positions.push(ca * 0.016, stemH, sa * 0.016);
+        positions.push(ca * (0.016 + petalLen * 0.45) - sa * wMid, stemH + cupLift * 0.38, sa * (0.016 + petalLen * 0.45) + ca * wMid);
+        positions.push(ca * (0.016 + petalLen * 0.45) + sa * wMid, stemH + cupLift * 0.38, sa * (0.016 + petalLen * 0.45) - ca * wMid);
+        positions.push(ca * (0.016 + petalLen * 0.85) - sa * (wMid * 0.65), stemH + cupLift * 0.86, sa * (0.016 + petalLen * 0.85) + ca * (wMid * 0.65));
+        positions.push(ca * (0.016 + petalLen * 0.85) + sa * (wMid * 0.65), stemH + cupLift * 0.86, sa * (0.016 + petalLen * 0.85) - ca * (wMid * 0.65));
+        positions.push(ca * (0.016 + petalLen), stemH + cupLift, sa * (0.016 + petalLen));
+        const pUvs: Array<[number, number]> = [[0.5, 1.0], [0.15, 1.0], [0.85, 1.0], [0.22, 1.0], [0.78, 1.0], [0.5, 1.0]];
+        for (let k = 0; k < 6; k++) {
+          normals.push(-ca * 0.3, 0.94, -sa * 0.3);
+          uvs.push(pUvs[k][0], pUvs[k][1]);
+          colors.push(petalCol.r, petalCol.g, petalCol.b);
+        }
+        vOff += 6;
+        indices.push(
+          pBase, pBase + 1, pBase + 2,
+          pBase + 1, pBase + 3, pBase + 4,
+          pBase + 1, pBase + 4, pBase + 2,
+          pBase + 3, pBase + 5, pBase + 4
+        );
+      }
+    }
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    geo.setIndex(indices);
+    return geo;
+  }
+
+  /**
+   * True 3D cupped Tulip goblet with 6 overlapping curved petals & 2 broad arching basal leaves.
+   */
+  private createTulipGeometry(): THREE.BufferGeometry {
+    const positions: number[] = [];
+    const normals: number[] = [];
+    const uvs: number[] = [];
+    const colors: number[] = [];
+    const indices: number[] = [];
+
+    const stemCol = new THREE.Color('#347f30');
+    const leafCol = new THREE.Color('#2c6e29');
+    const petalCol = new THREE.Color('#ffffff');
+    const stemH = 0.34;
+    const stemR = 0.011;
+    let vOff = 0;
+
+    // Crossed stems
+    positions.push(-stemR, 0, 0, stemR, 0, 0, -stemR, stemH, 0, stemR, stemH, 0);
+    normals.push(0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1);
+    uvs.push(0, 0, 1, 0, 0, 0.9, 1, 0.9);
+    for (let i = 0; i < 4; i++) colors.push(stemCol.r, stemCol.g, stemCol.b);
+    indices.push(vOff, vOff + 1, vOff + 2, vOff + 1, vOff + 3, vOff + 2);
+    vOff += 4;
+
+    positions.push(0, 0, -stemR, 0, 0, stemR, 0, stemH, -stemR, 0, stemH, stemR);
+    normals.push(1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0);
+    uvs.push(0, 0, 1, 0, 0, 0.9, 1, 0.9);
+    for (let i = 0; i < 4; i++) colors.push(stemCol.r, stemCol.g, stemCol.b);
+    indices.push(vOff, vOff + 1, vOff + 2, vOff + 1, vOff + 3, vOff + 2);
+    vOff += 4;
+
+    // 2 broad arching tulip leaves
+    for (let l = 0; l < 2; l++) {
+      const a = l * Math.PI + 0.35;
+      const ca = Math.cos(a);
+      const sa = Math.sin(a);
+      const lb = vOff;
+      positions.push(ca * 0.012, 0.02, sa * 0.012);
+      positions.push(ca * 0.055 - sa * 0.032, 0.16, sa * 0.055 + ca * 0.032);
+      positions.push(ca * 0.055 + sa * 0.032, 0.16, sa * 0.055 - ca * 0.032);
+      positions.push(ca * 0.095, 0.27, sa * 0.095);
+      for (let k = 0; k < 4; k++) {
+        normals.push(ca * 0.5, 0.85, sa * 0.5);
+        uvs.push(0.4, 0.4);
+        colors.push(leafCol.r, leafCol.g, leafCol.b);
+      }
+      vOff += 4;
+      indices.push(lb, lb + 1, lb + 2, lb + 1, lb + 3, lb + 2);
+    }
+
+    // 6 asymmetric overlapping 3D cupped tulip petals (3 outer + 3 inner) + green calyx base & vein UVs
+    for (let ring = 0; ring < 2; ring++) {
+      const count = 3;
+      const angOffset = ring * (Math.PI / 3);
+      const rMidBase = ring === 0 ? 0.070 : 0.055;
+      const rTopBase = ring === 0 ? 0.044 : 0.029;
+      const cupHBase = ring === 0 ? 0.125 : 0.138;
+      const halfWBase = ring === 0 ? 0.043 : 0.036;
+      for (let i = 0; i < count; i++) {
+        const j1 = Math.sin(i * 17.3 + ring * 9.1);
+        const j2 = Math.cos(i * 29.7 + ring * 4.3);
+        const a = (i / count) * Math.PI * 2 + angOffset + j1 * 0.11;
+        const rMid = rMidBase * (0.92 + (j2 * 0.5 + 0.5) * 0.16);
+        const rTop = rTopBase * (0.88 + (j1 * 0.5 + 0.5) * 0.24);
+        const cupH = cupHBase * (0.92 + (j2 * 0.5 + 0.5) * 0.16);
+        const halfW = halfWBase * (0.92 + (j1 * 0.5 + 0.5) * 0.15);
+        const ca = Math.cos(a);
+        const sa = Math.sin(a);
+        const pb = vOff;
+        // Base at stem top -> bulging mid-cup -> inward-curving upper rim -> rounded tip
+        positions.push(ca * 0.010, stemH, sa * 0.010);
+        positions.push(ca * rMid - sa * halfW, stemH + cupH * 0.45, sa * rMid + ca * halfW);
+        positions.push(ca * rMid + sa * halfW, stemH + cupH * 0.45, sa * rMid - ca * halfW);
+        positions.push(ca * rTop - sa * (halfW * 0.72), stemH + cupH * 0.88, sa * rTop + ca * (halfW * 0.72));
+        positions.push(ca * rTop + sa * (halfW * 0.72), stemH + cupH * 0.88, sa * rTop - ca * (halfW * 0.72));
+        positions.push(ca * (rTop * 0.78), stemH + cupH, sa * (rTop * 0.78));
+        const tUvs: Array<[number, number]> = [[0.5, 1.0], [0.12, 1.0], [0.88, 1.0], [0.20, 1.0], [0.80, 1.0], [0.5, 1.0]];
+        for (let k = 0; k < 6; k++) {
+          normals.push(ca * 0.85, 0.52, sa * 0.85);
+          uvs.push(tUvs[k][0], tUvs[k][1]);
+          colors.push(petalCol.r, petalCol.g, petalCol.b);
+        }
+        vOff += 6;
+        indices.push(
+          pb, pb + 1, pb + 2,
+          pb + 1, pb + 3, pb + 4,
+          pb + 1, pb + 4, pb + 2,
+          pb + 3, pb + 5, pb + 4
+        );
+      }
+    }
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    geo.setIndex(indices);
+    return geo;
+  }
+
+  /**
+   * True 3D Lavender / Lupine floral spire with stacked whorls of volumetric florets.
+   */
+  private createLavenderSpikeGeometry(): THREE.BufferGeometry {
+    const positions: number[] = [];
+    const normals: number[] = [];
+    const uvs: number[] = [];
+    const colors: number[] = [];
+    const indices: number[] = [];
+
+    const stemCol = new THREE.Color('#3b7a38');
+    const floretCol = new THREE.Color('#ffffff');
+    const stemH = 0.46;
+    const stemR = 0.008;
+    let vOff = 0;
+
+    // Crossed stems
+    positions.push(-stemR, 0, 0, stemR, 0, 0, -stemR, stemH, 0, stemR, stemH, 0);
+    normals.push(0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1);
+    uvs.push(0, 0, 1, 0, 0, 0.9, 1, 0.9);
+    for (let i = 0; i < 4; i++) colors.push(stemCol.r, stemCol.g, stemCol.b);
+    indices.push(vOff, vOff + 1, vOff + 2, vOff + 1, vOff + 3, vOff + 2);
+    vOff += 4;
+
+    positions.push(0, 0, -stemR, 0, 0, stemR, 0, stemH, -stemR, 0, stemH, stemR);
+    normals.push(1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0);
+    uvs.push(0, 0, 1, 0, 0, 0.9, 1, 0.9);
+    for (let i = 0; i < 4; i++) colors.push(stemCol.r, stemCol.g, stemCol.b);
+    indices.push(vOff, vOff + 1, vOff + 2, vOff + 1, vOff + 3, vOff + 2);
+    vOff += 4;
+
+    // 6 stacked whorls of 4 3D florets tapering into a lush floral spire
+    const tiers = 6;
+    for (let t = 0; t < tiers; t++) {
+      const frac = t / (tiers - 1);
+      const yBase = 0.24 + frac * 0.21;
+      const rad = 0.042 * (1.0 - frac * 0.55);
+      const fH = 0.045 * (1.0 - frac * 0.3);
+      const florets = 4;
+      for (let f = 0; f < florets; f++) {
+        const a = (f / florets) * Math.PI * 2 + t * 0.78;
+        const ca = Math.cos(a);
+        const sa = Math.sin(a);
+        const fb = vOff;
+        // 3D diamond-pod floret protruding outward & upward
+        positions.push(ca * 0.008, yBase, sa * 0.008);
+        positions.push(ca * rad - sa * 0.018, yBase + fH * 0.45, sa * rad + ca * 0.018);
+        positions.push(ca * rad + sa * 0.018, yBase + fH * 0.45, sa * rad - ca * 0.018);
+        positions.push(ca * (rad * 0.45), yBase + fH, sa * (rad * 0.45));
+        for (let k = 0; k < 4; k++) {
+          normals.push(ca * 0.85, 0.52, sa * 0.85);
+          uvs.push(0.5, 1.0);
+          colors.push(floretCol.r, floretCol.g, floretCol.b);
+        }
+        vOff += 4;
+        indices.push(fb, fb + 1, fb + 2, fb + 1, fb + 3, fb + 2);
+      }
     }
 
     const geo = new THREE.BufferGeometry();
@@ -8678,8 +8973,8 @@ export class GhibliValleyScene implements ISpace {
       this.oceanMaterial.uniforms.uAudioTreble.value = this.audioTreble;
     }
     if (this.grassMaterial?.uniforms.uSwayStrength) {
-      const baseSway = this.currentConfig?.wind?.swayIntensity ?? 0.92;
-      this.grassMaterial.uniforms.uSwayStrength.value = baseSway * (1.0 + this.audioBass * 0.14);
+      const baseSway = this.currentConfig?.wind?.swayIntensity ?? 0.18;
+      this.grassMaterial.uniforms.uSwayStrength.value = baseSway * (1.0 + this.audioBass * 0.08);
     }
     if (this.trainWindowGlowMat) {
       const baseGlow =

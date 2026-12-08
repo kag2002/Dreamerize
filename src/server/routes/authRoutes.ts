@@ -8,7 +8,7 @@ import {
   generateToken
 } from '../services/authService';
 import { validateBody } from '../middleware/validate';
-import { authMiddleware } from '../middleware/auth';
+import { authMiddleware, optionalAuth } from '../middleware/auth';
 import { createRateLimitMiddleware } from '../middleware/rateLimit';
 import { registerSchema, loginSchema } from '../../shared/schemas/authSchema';
 import { NODE_ENV } from '../config';
@@ -144,6 +144,15 @@ router.post('/logout', (_req: Request, res: Response): void => {
   res.status(200).json({
     success: true,
     message: 'Logged out successfully'
+  });
+});
+
+// Lightweight session probe returning 200 for guests & authenticated users (avoids noisy 401 console errors on boot)
+router.get('/session', optionalAuth, (req: Request, res: Response): void => {
+  res.status(200).json({
+    success: true,
+    authenticated: Boolean(req.user),
+    user: req.user ?? null
   });
 });
 

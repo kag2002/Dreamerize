@@ -1268,7 +1268,7 @@ export function createForestWaterMaterial(customUniforms?: Partial<{
         vec2 plungeOrigin = vec2(sin(-137.5 * 0.055) * 8.0, -135.2);
         vec2 dpPlunge = xz - plungeOrigin;
         float plungeR2 = dot(vec2(dpPlunge.x * 1.15, dpPlunge.y * 0.85), vec2(dpPlunge.x * 1.15, dpPlunge.y * 0.85));
-        float plungeZone = exp(-plungeR2 / 18.0) * smoothstep(0.58, 0.28, bankFactor);
+        float plungeZone = exp(-plungeR2 / 18.0) * (1.0 - smoothstep(0.28, 0.58, bankFactor));
         float plungeEddy = smoothstep(0.46, 0.84, foamNoise * 0.58 + foamNoise2 * 0.42);
         float plungeFoam = plungeZone * (0.28 + 0.72 * plungeEddy);
         float shoreWisp = smoothstep(0.68, 0.86, bankFactor) * (1.0 - smoothstep(0.86, 0.98, bankFactor)) * smoothstep(0.56, 0.84, foamNoise) * 0.36;
@@ -2129,7 +2129,7 @@ export function createValleyTerrainMaterial(customUniforms?: Partial<{
         float getTrailMaskAt(vec2 xz, float nMid) {
           float trailX = mistyTrailX(xz.y);
           float distTrail = abs(xz.x - trailX + (nMid - 0.5) * 0.45);
-          float mainTrailMask = (1.0 - smoothstep(0.45, 1.38, distTrail)) * smoothstep(-26.0, -21.0, xz.y) * smoothstep(22.0, 15.5, xz.y);
+          float mainTrailMask = (1.0 - smoothstep(0.45, 1.38, distTrail)) * smoothstep(-26.0, -21.0, xz.y) * (1.0 - smoothstep(15.5, 22.0, xz.y));
           float dShrineTrail = distToSeg2D(xz, vec2(-8.2, -5.6), vec2(-14.6, -12.4)) + (nMid - 0.5) * 0.36;
           float dCabinTrailA = distToSeg2D(xz, vec2(3.0, -6.5), vec2(14.5, -10.5)) + (nMid - 0.5) * 0.36;
           float dCabinTrailB = distToSeg2D(xz, vec2(14.5, -10.5), vec2(24.6, -14.8)) + (nMid - 0.5) * 0.36;
@@ -2614,11 +2614,11 @@ export function applyWaterfallCliffStrataShader(
         // Wet dark obsidian-slate vertical seepage streaks inside & flanking the waterfall chute
         float dxWf = abs(cw.x - uWfCenter.x);
         float dzWf = abs(cw.z - uWfCenter.y);
-        float inChuteWet = (1.0 - smoothstep(uWfCenter.z * 0.65, uWfCenter.z * 1.45, dxWf)) * smoothstep(26.0, 2.0, dzWf);
-        float flankBand = (1.0 - smoothstep(uWfCenter.z * 0.55, uWfCenter.z * 2.8, dxWf)) * smoothstep(28.0, 1.5, dzWf);
+        float inChuteWet = (1.0 - smoothstep(uWfCenter.z * 0.65, uWfCenter.z * 1.45, dxWf)) * (1.0 - smoothstep(2.0, 26.0, dzWf));
+        float flankBand = (1.0 - smoothstep(uWfCenter.z * 0.55, uWfCenter.z * 2.8, dxWf)) * (1.0 - smoothstep(1.5, 28.0, dzWf));
         float streakField = cfFbm2(vec2(cw.x * 0.95, cw.y * 0.09)) * 0.65 + cfNoise2(vec2(cw.x * 2.4, cw.y * 0.18)) * 0.35;
-        float seepageStreak = smoothstep(0.32, 0.66, streakField) * flankBand * smoothstep(48.0, 14.0, cw.y);
-        float lowerSplash = (1.0 - smoothstep(0.0, 10.5, dxWf - uWfCenter.z * 0.4)) * smoothstep(24.0, 15.0, cw.y) * smoothstep(22.0, 1.5, dzWf);
+        float seepageStreak = smoothstep(0.32, 0.66, streakField) * flankBand * (1.0 - smoothstep(14.0, 48.0, cw.y));
+        float lowerSplash = (1.0 - smoothstep(0.0, 10.5, dxWf - uWfCenter.z * 0.4)) * (1.0 - smoothstep(15.0, 24.0, cw.y)) * (1.0 - smoothstep(1.5, 22.0, dzWf));
         float cliffWetness = clamp(max(inChuteWet * 0.92, max(seepageStreak, lowerSplash * 0.92)), 0.0, 1.0);
         diffuseColor.rgb *= mix(1.0, 0.26, cliffWetness);
 
@@ -2647,10 +2647,10 @@ export function applyWaterfallCliffStrataShader(
         `#include <roughnessmap_fragment>
         float rDxWf = abs(vCliffWorldPos.x - uWfCenter.x);
         float rDzWf = abs(vCliffWorldPos.z - uWfCenter.y);
-        float rChute = (1.0 - smoothstep(uWfCenter.z * 0.65, uWfCenter.z * 1.45, rDxWf)) * smoothstep(26.0, 2.0, rDzWf);
-        float rFlank = (1.0 - smoothstep(uWfCenter.z * 0.85, uWfCenter.z * 2.65, rDxWf)) * smoothstep(26.0, 2.0, rDzWf);
+        float rChute = (1.0 - smoothstep(uWfCenter.z * 0.65, uWfCenter.z * 1.45, rDxWf)) * (1.0 - smoothstep(2.0, 26.0, rDzWf));
+        float rFlank = (1.0 - smoothstep(uWfCenter.z * 0.85, uWfCenter.z * 2.65, rDxWf)) * (1.0 - smoothstep(2.0, 26.0, rDzWf));
         float rStreak = smoothstep(0.40, 0.70, cfFbm2(vec2(vCliffWorldPos.x * 1.15, vCliffWorldPos.y * 0.09))) * rFlank;
-        float rSplash = (1.0 - smoothstep(0.0, 9.0, rDxWf - uWfCenter.z * 0.5)) * smoothstep(24.0, 15.0, vCliffWorldPos.y) * smoothstep(20.0, 2.0, rDzWf);
+        float rSplash = (1.0 - smoothstep(0.0, 9.0, rDxWf - uWfCenter.z * 0.5)) * (1.0 - smoothstep(15.0, 24.0, vCliffWorldPos.y)) * (1.0 - smoothstep(2.0, 20.0, rDzWf));
         float rWet = clamp(max(rChute * 0.95, max(rStreak, rSplash * 0.85)), 0.0, 1.0);
         roughnessFactor = mix(roughnessFactor, 0.14, rWet);`
       );
@@ -3035,8 +3035,8 @@ export function createSunbeamMaterial(): THREE.ShaderMaterial {
         float rays = clamp(ray1 * ray2 * ray3, 0.0, 1.0);
 
         float nearFade = smoothstep(4.5, 13.0, camDist);
-        float distFade = smoothstep(145.0, 30.0, camDist);
-        float topDownFade = smoothstep(0.58, 0.18, abs(V.y));
+        float distFade = (1.0 - smoothstep(30.0, 145.0, camDist));
+        float topDownFade = (1.0 - smoothstep(0.18, 0.58, abs(V.y)));
 
         float alpha = facing * vertFade * rays * nearFade * distFade * topDownFade * 0.165 * uIntensity * (1.0 + uBassEnergy * 0.22);
         if (alpha < 0.001) discard;
@@ -3200,7 +3200,7 @@ export function createValleyMistMaterial(customUniforms?: Partial<{
         vec3 V = normalize(cameraPosition - vWorldPos);
         vec3 N = normalize(vWorldNormal);
         float isHoriz = smoothstep(0.55, 0.80, abs(N.y));
-        float vertViewFade = smoothstep(0.22, 0.65, abs(dot(N, V))) * smoothstep(0.76, 0.42, abs(V.y));
+        float vertViewFade = smoothstep(0.22, 0.65, abs(dot(N, V))) * (1.0 - smoothstep(0.42, 0.76, abs(V.y)));
         float topDownSoften = mix(1.0, 0.42, smoothstep(0.52, 0.88, abs(V.y)));
         float viewFade = mix(vertViewFade, topDownSoften, isHoriz);
 
@@ -3301,7 +3301,7 @@ export function createStreamFogRibbonMaterial(customUniforms?: Partial<{
         float wisp = sfFbm(flowA) * 0.62 + sfFbm(flowB) * 0.38;
 
         float acrossFade = 1.0 - smoothstep(0.08, 0.92, abs(vUv.x - 0.5) * 2.0);
-        float lengthFade = smoothstep(0.0, 0.20, vUv.y) * smoothstep(1.0, 0.80, vUv.y);
+        float lengthFade = smoothstep(0.0, 0.20, vUv.y) * (1.0 - smoothstep(0.80, 1.0, vUv.y));
         float camDist = length(cameraPosition - vWorldPos);
         float nearFade = smoothstep(3.2, 9.5, camDist);
 
@@ -3609,7 +3609,7 @@ export function createForestMotesMaterial(): THREE.ShaderMaterial {
       void main() {
         float d = length(gl_PointCoord - 0.5);
         if (d > 0.5) discard;
-        float core = smoothstep(0.5, 0.04, d);
+        float core = (1.0 - smoothstep(0.04, 0.5, d));
         float a = core * core * vGlow;
         vec3 pollenCol = vec3(1.12, 0.94, 0.52);
         vec3 fireflyCol = vec3(0.88, 1.18, 0.36);

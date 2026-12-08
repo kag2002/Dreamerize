@@ -173,6 +173,8 @@ const BUILT_IN_SPACE_LIST: WorldCatalogEntry[] = [
   }
 ];
 
+let cachedKnownSlugs: Set<string> | null = null;
+
 /**
  * Registers or overrides a built-in world definition in the global SpaceCatalog so future maps
  * automatically appear in SpaceEngine routing, SpaceViewer tabs/metadata, and the gallery.
@@ -184,12 +186,14 @@ export function registerBuiltInSpace(entry: WorldCatalogEntry): void {
   } else {
     BUILT_IN_SPACE_LIST.push(entry);
   }
+  cachedKnownSlugs = null;
 }
 
 export function unregisterBuiltInSpace(slug: string): boolean {
   const idx = BUILT_IN_SPACE_LIST.findIndex((e) => e.slug === slug);
   if (idx >= 0) {
     BUILT_IN_SPACE_LIST.splice(idx, 1);
+    cachedKnownSlugs = null;
     return true;
   }
   return false;
@@ -200,14 +204,17 @@ export function getBuiltInSpaces(): readonly WorldCatalogEntry[] {
 }
 
 export function getKnownBuiltInSlugs(): Set<string> {
-  const set = new Set<string>();
-  for (const entry of BUILT_IN_SPACE_LIST) {
-    set.add(entry.slug);
-    for (const a of entry.aliases) {
-      set.add(a);
+  if (!cachedKnownSlugs) {
+    const set = new Set<string>();
+    for (const entry of BUILT_IN_SPACE_LIST) {
+      set.add(entry.slug);
+      for (const a of entry.aliases) {
+        set.add(a);
+      }
     }
+    cachedKnownSlugs = set;
   }
-  return set;
+  return new Set(cachedKnownSlugs);
 }
 
 export function findBuiltInSpace(rawSlug: string): WorldCatalogEntry | undefined {
@@ -231,7 +238,8 @@ export function findBuiltInSpace(rawSlug: string): WorldCatalogEntry | undefined
 
 export function isKnownBuiltInSlug(rawSlug: string): boolean {
   const s = (rawSlug || '').trim().toLowerCase();
-  return getKnownBuiltInSlugs().has(s);
+  if (!cachedKnownSlugs) getKnownBuiltInSlugs();
+  return cachedKnownSlugs!.has(s);
 }
 
 export function normalizeBuiltInSlug(rawSlug: string): string {

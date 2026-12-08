@@ -46,6 +46,12 @@ export default defineConfig({
           if (/[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/.test(id)) {
             return 'vendor-react';
           }
+          if (/[\\/]node_modules[\\/](lucide-react|zod)[\\/]/.test(id)) {
+            return 'vendor-ui';
+          }
+          if (/[\\/]src[\\/]client[\\/]scene[\\/]avatars[\\/]/.test(id)) {
+            return 'avatars-pack';
+          }
         }
       }
     }

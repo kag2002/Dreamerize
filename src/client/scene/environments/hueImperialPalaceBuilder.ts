@@ -2048,10 +2048,10 @@ export function buildDienThaiHoaHeroHall(
     addCyl(w21HallCrimson, 0.036, 0.044, shaftH, 6, px, startY + shaftH * 0.5, pz);
     addCyl(w21HallGold, 0.056, 0.056, 0.07, 6, px, startY + shaftH * 0.52, pz);
     addCyl(w21HallGold, 0.062, 0.052, 0.10, 6, px, topY - 0.06, pz);
-    // Two-tier imperial golden brocade canopy dome + hanging valance skirt
-    w21HallGold.push(new THREE.ConeGeometry(0.76, 0.34, 8).translate(px, topY + 0.06, pz));
+    // Two-tier imperial golden brocade parasol dome + hanging valance skirt
+    addCyl(w21HallGold, 0.08, 0.76, 0.34, 8, px, topY + 0.06, pz);
     addCyl(w21HallGold, 0.74, 0.78, 0.24, 8, px, topY - 0.19, pz);
-    w21HallGold.push(new THREE.ConeGeometry(0.48, 0.24, 8).translate(px, topY + 0.32, pz));
+    addCyl(w21HallGold, 0.06, 0.48, 0.24, 8, px, topY + 0.32, pz);
     // Lotus-flame gilded spire finial
     w21HallGold.push(new THREE.ConeGeometry(0.08, 0.26, 6).translate(px, topY + 0.55, pz));
     w21HallGold.push(new THREE.ConeGeometry(0.06, 0.10, 5).translate(px, topY + 0.71, pz));
@@ -3322,7 +3322,7 @@ export function buildHoangCungHueMasterCompound(ctx: VietnamBuilderContext): {
     const a = (c / 6) * Math.PI * 2;
     addCyl(w4Crimson, 0.10, 0.12, 3.05, 5, cx - 82.0 + Math.cos(a) * 2.2, y + 1.55, cz + 43.0 + Math.sin(a) * 2.2);
   }
-  w4JadeRoof.push(new THREE.ConeGeometry(3.2, 1.55, 6).translate(cx - 82.0, y + 3.72, cz + 43.0));
+  addCyl(w4JadeRoof, 0.22, 3.2, 1.55, 6, cx - 82.0, y + 3.72, cz + 43.0);
 
   // 921–960: Moat bridge cutwaters & lanterns, Ngọ Môn bastion cannons, Hộ Thành Hà dragon barge, Kỳ Đài stairs & cannons,
   // Thế Miếu Tả/Hữu Tùng Tự, Phủ Nội Vụ well canopy, Vườn Cơ Hạ boat deck, NW/SW bastion turrets & perimeter lanterns

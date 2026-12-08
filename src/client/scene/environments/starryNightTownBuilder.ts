@@ -53,14 +53,14 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
  * Matches the winding cobblestone road formula in starryGroundShader.ts.
  */
 export function getTownRoadCenterX(z: number): number {
-  return Math.sin(z * 0.07 + 0.6) * 6.0 + smoothstep(-25.0, -55.0, z) * 5.0;
+  return Math.sin(z * 0.07 + 0.6) * 6.0 + (1.0 - smoothstep(-55.0, -25.0, z)) * 5.0;
 }
 
 /**
  * Winding Rhone / Provençal village stream centerline X(z).
  */
 export function getStreamCenterX(z: number): number {
-  return 15.5 + 3.5 * Math.sin(z * 0.065 + 0.5) + smoothstep(-20.0, -60.0, z) * 5.0;
+  return 15.5 + 3.5 * Math.sin(z * 0.065 + 0.5) + (1.0 - smoothstep(-60.0, -20.0, z)) * 5.0;
 }
 
 /**
@@ -385,7 +385,7 @@ function createOilStrokeTexture(
         // Paint bristles + raised edge impasto ridge
         const bristle = Math.sin(tAcross * 9.0 + s * 1.7) * 0.09;
         const edgeRidge = Math.exp(-Math.pow((1.0 - Math.sqrt(distSq)) * 3.8, 2)) * ridgeStrength;
-        const alpha = smoothstep(1.0, 0.45, distSq);
+        const alpha = 1.0 - smoothstep(0.45, 1.0, distSq);
         const shade = brightness + bristle + edgeRidge * 0.45;
 
         const r = clampByte(col[0] * shade);
@@ -552,7 +552,7 @@ function createWindowPaneTexture(size: number): THREE.DataTexture {
         data[idx + 3] = 255;
       } else {
         // Interior curtain drape silhouettes on left/right jambs + warm receding room hearth center
-        const curtainMask = smoothstep(0.24, 0.08, Math.min(u, 1.0 - u)) * (0.72 + 0.28 * Math.sin(u * 42.0 + v * 4.0));
+        const curtainMask = (1.0 - smoothstep(0.08, 0.24, Math.min(u, 1.0 - u))) * (0.72 + 0.28 * Math.sin(u * 42.0 + v * 4.0));
         const dx = (u - 0.5) * 1.65;
         const dy = (v - 0.40) * 1.45;
         const roomDepthGlow = Math.exp(-(dx * dx + dy * dy) * 2.1);
@@ -1138,9 +1138,9 @@ export function buildStarryNightTown(
       roughnessMap: stonePbr.roughnessMap,
       aoMap: stonePbr.aoMap,
       aoMapIntensity: 0.92,
-      roughness: 0.26,
-      metalness: 0.10,
-      envMapIntensity: 1.60
+      roughness: 0.68,
+      metalness: 0.08,
+      envMapIntensity: 1.25
     }),
     chimneyBrick: applyWorldSpaceWeathering(
       new THREE.MeshStandardMaterial({
@@ -1861,9 +1861,9 @@ export function buildStarryNightTown(
         vec2 flowB = vec2(wp.x * 4.2 - cos(wp.z * 1.4) * 0.4, wp.z * 3.4 - t * 0.92);
         float h = wNoise(flowA * 1.6) * 0.42;
         h += wNoise(flowB * 2.2) * 0.28;
-        // Painterly horizontal/diagonal canal wavelets breaking reflections into shimmering bars
-        h += sin(wp.z * 5.6 - t * 2.6 + sin(wp.x * 2.8) * 1.3) * 0.16;
-        h += cos(wp.x * 7.2 + wp.z * 3.8 - t * 2.0) * 0.10;
+        // Painterly horizontal/diagonal canal wavelets via multi-octave fBm noise (eliminates sin-banding)
+        h += (wNoise(vec2(wp.x * 1.35 + t * 0.28, wp.z * 3.1 - t * 1.15)) - 0.5) * 0.34;
+        h += (wNoise(vec2(wp.x * 3.8 - t * 0.65, wp.z * 2.4 + t * 0.85)) - 0.5) * 0.22;
         // Concentric ripples around moored rowboat & stone bridge piers
         float dBoat = length(wp.xz - vec2(14.5, -17.5));
         h += sin(dBoat * 7.5 - t * 3.8) * exp(-dBoat * 0.35) * 0.22;
@@ -2511,7 +2511,7 @@ export function buildStarryNightTown(
         float r = length(c);
         if (r > 1.0) discard;
         float pulse = 0.94 + 0.06 * sin(uTime * 3.6);
-        float falloff = exp(-r * r * 3.6) * smoothstep(1.0, 0.35, r) * pulse;
+        float falloff = exp(-r * r * 3.6) * (1.0 - smoothstep(0.35, 1.0, r)) * pulse;
         vec3 col = mix(vec3(0.88, 0.42, 0.06), vec3(1.0, 0.78, 0.28), exp(-r * r * 6.0));
         gl_FragColor = vec4(col * falloff * 0.15, falloff * 0.15);
         #include <fog_fragment>

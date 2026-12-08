@@ -306,6 +306,7 @@ function buildHoangSaArchipelagoGroup(
 
   const reefMarble = new PartsBuilder();
   const sandParts = new PartsBuilder();
+  const turfLawn = new PartsBuilder();
   const turfJade = new PartsBuilder();
   const graniteParts = new PartsBuilder();
   const stoneParts = new PartsBuilder();
@@ -334,7 +335,7 @@ function buildHoangSaArchipelagoGroup(
     const rx = cx + Math.cos(a) * 43.0;
     const rz = cz + Math.sin(a) * 36.0;
     reefMarble.cyl(3.8, 5.2, 0.45, 6, rx, -0.04, rz);
-    const coralCrag = createSculptedRockGeometry(310 + i * 7, 2.2, 0.85, 1.8, 1);
+    const coralCrag = createSculptedRockGeometry(310 + i * 7, 2.2, 0.85, 1.8, 2);
     coralCrag.translate(rx * 0.998 + (cx - rx) * 0.08, 0.15, rz * 0.998 + (cz - rz) * 0.08);
     stoneParts.add(coralCrag);
   }
@@ -1291,6 +1292,7 @@ function buildTruongSaAndDK1Complex(
 
   const reefMarble = new PartsBuilder();
   const sandParts = new PartsBuilder();
+  const turfLawn = new PartsBuilder();
   const turfJade = new PartsBuilder();
   const graniteParts = new PartsBuilder();
   const stoneParts = new PartsBuilder();
@@ -1321,7 +1323,7 @@ function buildTruongSaAndDK1Complex(
 
   const tsTurf = createSculptedCoralIslandGeometry(37.0, 27.5, islandY - 0.35, islandY + 0.06, 15.8, 18);
   tsTurf.translate(tsX, 0, tsZ);
-  turfJade.add(tsTurf);
+  turfLawn.add(tsTurf);
 
   // 2B. Cột Mốc Chủ Quyền Trường Sa & Parade Ground + Giant Waving Cờ Tổ Quốc at (952, 553)
   const pmX = 952.0;
@@ -1570,9 +1572,20 @@ function buildTruongSaAndDK1Complex(
   whiteParts.box(12.4, 6.8, 8.0, nvhX, islandY + 3.9, nvhZ);
   ochreParts.box(12.6, 0.35, 8.2, nvhX, islandY + 3.9, nvhZ);
   for (let c = -2; c <= 2; c++) {
+    // North front colonnade & windows facing Cột Mốc Chủ Quyền
     whiteParts.cyl(0.18, 0.20, 6.8, 6, nvhX + c * 2.6, islandY + 3.9, nvhZ - 4.15);
     voidParts.box(1.2, 1.8, 0.22, nvhX + c * 2.6, islandY + 2.2, nvhZ - 3.95);
     voidParts.box(1.2, 1.8, 0.22, nvhX + c * 2.6, islandY + 5.5, nvhZ - 3.95);
+    // Matching South colonnade & windows (eliminates blank white rear wall from southern vistas!)
+    whiteParts.cyl(0.18, 0.20, 6.8, 6, nvhX + c * 2.6, islandY + 3.9, nvhZ + 4.15);
+    voidParts.box(1.2, 1.8, 0.22, nvhX + c * 2.6, islandY + 2.2, nvhZ + 3.95);
+    voidParts.box(1.2, 1.8, 0.22, nvhX + c * 2.6, islandY + 5.5, nvhZ + 3.95);
+  }
+  for (const sSide of [-1, 1]) {
+    for (const wz of [-1.8, 1.8]) {
+      voidParts.box(0.22, 1.7, 1.15, nvhX + sSide * 6.18, islandY + 2.2, nvhZ + wz);
+      voidParts.box(0.22, 1.7, 1.15, nvhX + sSide * 6.18, islandY + 5.5, nvhZ + wz);
+    }
   }
   const nvhRoof = createHueImperialHipRoofGeometry(13.8, 9.6, 6.8, 1.4, 2.35, 0.32, 4, 3, true);
   nvhRoof.translate(nvhX, islandY + 7.25, nvhZ);
@@ -1712,16 +1725,6 @@ function buildTruongSaAndDK1Complex(
     addWavingFlagMesh(group, ctx, flagUniforms, `TruongSaTrawlerFlag${t}`, mTop.mastTopX, mTop.mastTopY, mTop.mastTopZ, 1.8, 1.2, tyaw, 0.85, true);
   }
 
-  // Lush *Bàng Vuông / Phong Ba* trees along island perimeter (>= 5.5m clear of buildings)
-  const tsTrees: Array<[number, number, number]> = [
-    [926.0, 556.0, 1.05],
-    [938.0, 532.0, 0.95],
-    [953.0, 535.0, 1.12],
-    [978.0, 536.0, 0.98],
-    [983.5, 560.5, 1.04],
-    [966.0, 560.0, 0.92],
-    [928.0, 568.0, 0.96]
-  ];
   // Wave 29: 2 Land-Based Trường Sa Island Wind-Solar Hybrid Power Turbines (*Trụ Điện Gió Đảo Trường Sa*)
   const w29Turbines: Array<[number, number, number]> = [
     [926.5, 548.5, 0.35],
@@ -1756,10 +1759,133 @@ function buildTruongSaAndDK1Complex(
     }
     ochreParts.box(0.86, 0.96, 0.64, w29Tx + 1.35, islandY + 0.56, w29Tz);
   }
-  for (let i = 0; i < tsTrees.length; i++) {
-    const [tx, tz, sc] = tsTrees[i];
-    addCoastalIslandTree(barkParts, turfJade, tx, islandY - 0.12, tz, sc, 1400 + i * 23, buildings, 5.5);
+  // 24 Botanical Trường Sa Bàng Vuông, Phong Ba & Coastal Coconut Palms (alpha-tested leafAtlas canopies, strictly clear of Chùa Trường Sa, Tam Quan, Cột Mốc & Hải Đăng sightlines!)
+  const tsBotanicalLeafParts = new PartsBuilder();
+  const tsBotRand = mulberry32(54054);
+  const tsBangPalette = ['#235a2b', '#2f7236', '#3d8540', '#4b9244'];
+  const tsUpAxis = new THREE.Vector3(0, 1, 0);
+  const tsTmpDir = new THREE.Vector3();
+  const tsTmpQuat = new THREE.Quaternion();
+  const tsTmpMat = new THREE.Matrix4();
+  const paintTsCard = (g: THREE.BufferGeometry, hex: string): THREE.BufferGeometry => {
+    const col = new THREE.Color(hex);
+    const count = g.attributes.position.count;
+    const cols = new Float32Array(count * 3);
+    for (let vi = 0; vi < count; vi++) {
+      cols[vi * 3] = col.r;
+      cols[vi * 3 + 1] = col.g;
+      cols[vi * 3 + 2] = col.b;
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+    return g;
+  };
+  const addTsSpray = (sx: number, sy: number, sz: number, size: number, hex: string): void => {
+    for (let k = 0; k < 2; k++) {
+      const card = new THREE.PlaneGeometry(size, size * 0.84);
+      card.rotateX((tsBotRand() - 0.5) * 0.32);
+      card.rotateY(k * Math.PI * 0.5 + tsBotRand() * 0.9);
+      card.translate(sx, sy, sz);
+      tsBotanicalLeafParts.add(paintTsCard(card, hex));
+    }
+  };
+  const addBangVuongTree = (tx: number, tz: number, sc: number): void => {
+    const h = (3.8 + tsBotRand() * 1.4) * sc;
+    const rBot = 0.24 * sc;
+    barkParts.cyl(rBot * 0.58, rBot * 1.25, h + 0.6, 6, tx, islandY + h * 0.5 - 0.3, tz);
+    // 4 gnarled wind-swept boughs spreading into a broad coastal Bàng Vuông shade canopy
+    for (let b = 0; b < 4; b++) {
+      const ba = (b / 4) * Math.PI * 2 + tsBotRand() * 0.5;
+      const bLen = (2.1 + tsBotRand() * 0.8) * sc;
+      const startY = islandY + h * (0.64 + (b % 2) * 0.12);
+      const endX = tx + Math.cos(ba) * bLen;
+      const endY = startY + bLen * 0.36;
+      const endZ = tz + Math.sin(ba) * bLen;
+      tsTmpDir.set(endX - tx, endY - startY, endZ - tz);
+      const len = tsTmpDir.length();
+      tsTmpDir.normalize();
+      tsTmpQuat.setFromUnitVectors(tsUpAxis, tsTmpDir);
+      const br = new THREE.CylinderGeometry(rBot * 0.22, rBot * 0.48, len, 5);
+      tsTmpMat.compose(
+        new THREE.Vector3((tx + endX) * 0.5, (startY + endY) * 0.5, (tz + endZ) * 0.5),
+        tsTmpQuat,
+        new THREE.Vector3(1, 1, 1)
+      );
+      br.applyMatrix4(tsTmpMat);
+      barkParts.add(br);
+      addTsSpray(endX, endY + 0.35 * sc, endZ, (2.6 + tsBotRand() * 0.8) * sc, tsBangPalette[b % tsBangPalette.length]);
+    }
+    addTsSpray(tx, islandY + h + 0.95 * sc, tz, 3.2 * sc, tsBangPalette[Math.floor(tsBotRand() * tsBangPalette.length)]);
+  };
+  const addCoastalPalm = (px: number, pz: number, sc: number, leanYaw: number): void => {
+    const h = (5.6 + tsBotRand() * 1.8) * sc;
+    const leanX = Math.cos(leanYaw) * 1.15 * sc;
+    const leanZ = Math.sin(leanYaw) * 1.15 * sc;
+    barkParts.strut(
+      new THREE.Vector3(px, islandY - 0.35, pz),
+      new THREE.Vector3(px + leanX, islandY + h, pz + leanZ),
+      0.11 * sc,
+      0.22 * sc,
+      5
+    );
+    const topX = px + leanX;
+    const topY = islandY + h;
+    const topZ = pz + leanZ;
+    for (let f = 0; f < 6; f++) {
+      const fa = (f / 6) * Math.PI * 2 + leanYaw;
+      const frond = new THREE.PlaneGeometry(1.45 * sc, 2.55 * sc);
+      frond.rotateX(1.08 + (f % 2) * 0.16);
+      frond.rotateY(fa);
+      frond.translate(topX + Math.sin(fa) * 1.05 * sc, topY - 0.12 * sc, topZ + Math.cos(fa) * 1.05 * sc);
+      tsBotanicalLeafParts.add(paintTsCard(frond, f % 2 === 0 ? '#2c6c31' : '#3d823b'));
+    }
+  };
+  // Bàng Vuông & Phong Ba groves framing Chùa Trường Sa (E/NE/SE), Hải Đăng perimeter (W/SW) & island shoreline
+  const tsBangTrees: Array<[number, number, number]> = [
+    [977.5, 535.5, 1.15],
+    [979.5, 545.5, 1.10],
+    [976.5, 550.5, 1.02],
+    [966.5, 532.5, 1.05],
+    [965.0, 561.0, 1.04],
+    [973.5, 563.5, 0.98],
+    [983.5, 560.5, 1.08],
+    [956.5, 564.0, 0.96],
+    [926.0, 556.0, 1.12],
+    [927.5, 568.0, 1.04],
+    [924.0, 541.5, 1.02],
+    [938.5, 532.5, 0.92],
+    [963.5, 566.0, 0.98],
+    [984.5, 541.5, 1.00]
+  ];
+  for (const [bx, bz, sc] of tsBangTrees) {
+    addBangVuongTree(bx, bz, sc);
   }
+  // 10 Leaning Tropical Coastal Palms ringing the coral sand beaches
+  const tsCoastalPalms: Array<[number, number, number, number]> = [
+    [919.5, 552.0, 1.05, 2.8],
+    [921.5, 563.5, 0.96, 2.4],
+    [921.0, 545.0, 0.98, 3.2],
+    [979.0, 529.0, 0.96, 5.0],
+    [974.0, 531.0, 1.04, 5.2],
+    [984.0, 536.0, 0.96, 5.8],
+    [987.0, 556.0, 1.02, 0.3],
+    [982.5, 567.0, 0.95, 0.7],
+    [934.0, 575.0, 1.00, 1.8],
+    [923.5, 536.0, 0.94, 3.3]
+  ];
+  for (const [px, pz, sc, lyaw] of tsCoastalPalms) {
+    addCoastalPalm(px, pz, sc, lyaw);
+  }
+  const tsLeafMat = ctx.materialLib
+    ? ctx.materialLib.getOrCreateStandard({
+        map: ctx.pbr.leafAtlas,
+        alphaTest: 0.42,
+        vertexColors: true,
+        roughness: 0.78,
+        metalness: 0.0,
+        side: THREE.DoubleSide
+      })
+    : ctx.materials.bark;
+  commitPartsMesh(group, tsBotanicalLeafParts, 'TruongSaBangVuongAndPalms', tsLeafMat, false, true);
 
   // 2H. TWO NHÀ GIÀN DK1 GIỮA BIỂN ĐÔNG at (1035, 575) & (1055, 590) + Connecting Steel Catwalk Bridge!
   const dk1Gold = new PartsBuilder();
@@ -1885,17 +2011,60 @@ function buildTruongSaAndDK1Complex(
   dk1Gold.cyl(0.28, 0.34, 4.2, 6, craneBaseX, 13.4, craneBaseZ);
   dk1Gold.strut(new THREE.Vector3(craneBaseX, 15.2, craneBaseZ), new THREE.Vector3(craneBaseX - 5.2, 18.6, craneBaseZ - 3.6), 0.14, 0.20, 4);
   crimsonParts.box(2.4, 0.85, 1.35, craneBaseX - 4.8, 13.2, craneBaseZ - 3.2);
-  // Moored Naval Logistics Tender beside DK1 platform
-  const tendX = 1031.0;
-  const tendZ = 588.0;
-  whiteParts.box(14.5, 2.0, 3.8, tendX, VIETNAM_WATER_LEVEL + 0.75, tendZ, { ry: 0.42 });
-  crimsonParts.box(14.6, 0.30, 3.88, tendX, VIETNAM_WATER_LEVEL + 0.16, tendZ, { ry: 0.42 });
-  whiteParts.box(4.6, 2.4, 2.8, tendX - 1.2, VIETNAM_WATER_LEVEL + 2.75, tendZ - 0.8, { ry: 0.42 });
-  voidParts.box(4.7, 0.65, 2.88, tendX - 1.2, VIETNAM_WATER_LEVEL + 3.25, tendZ - 0.8, { ry: 0.42 });
+  // Moored Naval Logistics Tender beside DK1 platform (deep submerged draft so hull sits solidly in sea)
+  const tendX = 1021.0;
+  const tendZ = 586.0;
+  const tendWaterY = VIETNAM_WATER_LEVEL - 1.5;
+  crimsonParts.box(14.6, 1.4, 3.88, tendX, tendWaterY - 0.55, tendZ, { ry: 0.42 });
+  whiteParts.box(14.5, 1.65, 3.8, tendX, tendWaterY + 0.85, tendZ, { ry: 0.42 });
+  darkAsphalt.box(13.8, 0.14, 3.3, tendX, tendWaterY + 1.70, tendZ, { ry: 0.42 });
+  turfJade.box(14.6, 0.28, 3.86, tendX, tendWaterY + 1.25, tendZ, { ry: 0.42 });
+  whiteParts.cone(1.9, 3.6, 4, tendX + Math.cos(0.42) * 8.6, tendWaterY + 0.72, tendZ - Math.sin(0.42) * 8.6, {
+    rz: -Math.PI * 0.5,
+    ry: 0.42
+  });
+  whiteParts.box(4.6, 2.3, 2.8, tendX - 1.2, tendWaterY + 2.65, tendZ - 0.8, { ry: 0.42 });
+  voidParts.box(4.7, 0.62, 2.88, tendX - 1.2, tendWaterY + 3.15, tendZ - 0.8, { ry: 0.42 });
+  graniteParts.cyl(0.08, 0.12, 3.4, 5, tendX - 1.4, tendWaterY + 5.3, tendZ - 0.9);
 
-  commitPartsMesh(group, reefMarble, 'TruongSaCoralReefAndStatues', ctx.materials.whiteMarble ?? ctx.materials.whitePlaster, false, true, 3.2);
+  const matteCoralReefMat = ctx.materialLib
+    ? ctx.materialLib.getOrCreateStandard({
+        color: '#dfd8c8',
+        map: ctx.materials.stone.map ?? ctx.materials.whiteMarble?.map ?? null,
+        roughness: 0.94,
+        metalness: 0.0
+      })
+    : ctx.materials.stone;
+  const tsIslandLawnMat = ctx.materialLib
+    ? ctx.materialLib.getOrCreateStandard({
+        color: '#3a6d38',
+        normalMap: ctx.pbr.granite.normalMap,
+        normalScale: new THREE.Vector2(0.22, 0.22),
+        roughness: 0.92,
+        metalness: 0.0
+      })
+    : ctx.materials.stone;
+  const tsSolarTrimMat = ctx.materialLib
+    ? ctx.materialLib.getOrCreateStandard({
+        color: '#1b415e',
+        roughness: 0.36,
+        metalness: 0.34
+      })
+    : ctx.materials.darkRoof;
+  const tsRunwayMat = ctx.materialLib
+    ? ctx.materialLib.getOrCreateStandard({
+        color: '#3c4249',
+        normalMap: ctx.pbr.granite.normalMap,
+        normalScale: new THREE.Vector2(0.18, 0.18),
+        roughness: 0.90,
+        metalness: 0.02
+      })
+    : ctx.materials.granite;
+
+  commitPartsMesh(group, reefMarble, 'TruongSaCoralReefAndStatues', matteCoralReefMat, false, true, 3.2);
   commitPartsMesh(group, sandParts, 'TruongSaCoralSandIsland', ctx.materials.ochreSand ?? ctx.materials.yellowOchrePlaster, false, true, 3.0);
-  commitPartsMesh(group, turfJade, 'TruongSaGreenIslandAndSolar', ctx.materials.jadeRoof ?? ctx.materials.darkRoof, false, true, 2.6);
+  commitPartsMesh(group, turfLawn, 'TruongSaEmeraldIslandLawn', tsIslandLawnMat, false, true, 3.2);
+  commitPartsMesh(group, turfJade, 'TruongSaSolarAndTrim', tsSolarTrimMat, false, true, 2.6);
   commitPartsMesh(group, graniteParts, 'TruongSaGraniteAndSteel', ctx.materials.granite, false, true, 2.4);
   commitPartsMesh(group, stoneParts, 'TruongSaStoneWork', ctx.materials.stone, false, true, 2.4);
   commitPartsMesh(group, lighthouseRedShadow, 'SongTuTayLighthouseRedBands', ctx.materials.crimsonLacquer, true, true);
@@ -1904,7 +2073,7 @@ function buildTruongSaAndDK1Complex(
   commitPartsMesh(group, ochreParts, 'TruongSaAndDK1YellowModules', ctx.materials.yellowOchrePlaster, false, true, 2.4);
   commitPartsMesh(group, crimsonParts, 'TruongSaAndDK1CrimsonTrim', ctx.materials.crimsonLacquer, false, true);
   commitPartsMesh(group, roofParts, 'TruongSaCurvedTerracottaRoofs', ctx.materials.terracottaRoof, false, true);
-  commitPartsMesh(group, darkAsphalt, 'TruongSaRunwayAndHelipad', ctx.materials.darkRoof, false, true);
+  commitPartsMesh(group, darkAsphalt, 'TruongSaRunwayAndHelipad', tsRunwayMat, false, true, 2.8);
   commitPartsMesh(group, goldParts, 'TruongSaGoldFinials', ctx.materials.gold, false, false);
   commitPartsMesh(group, dk1Gold, 'DK1YellowOrangeSteelJackets', ctx.materials.gold, false, true);
   commitPartsMesh(group, dk1Marble, 'DK1RadomeDomes', ctx.materials.whiteMarble ?? ctx.materials.whitePlaster, false, true);
@@ -2811,9 +2980,11 @@ function buildTayNinhSacredComplex(
   const barkParts = new PartsBuilder();
   const voidParts = new PartsBuilder();
 
-  // Skirted Tây Ninh sacred plain platform (-4.8m deep retaining skirt so complex never floats or floods)
+  // Skirted Tây Ninh sacred plain platform (-4.8m deep retaining skirt) topped with natural matte emerald grassland lawn
+  // (Replaces shiny ceramic jadeRoof grid tiles that made the plain look like a tiled swimming pool!)
   graniteParts.cyl(94.0, 102.0, plainY + 4.8, 24, -540.0, (plainY - 4.8) * 0.5, 680.0);
-  jadeParts.cyl(91.5, 92.5, 0.24, 24, -540.0, plainY + 0.08, 680.0);
+  const plainLawnParts = new PartsBuilder();
+  plainLawnParts.cyl(91.5, 92.5, 0.24, 24, -540.0, plainY + 0.08, 680.0);
 
   // ==========================================================================
   // 4A. NÚI BÀ ĐEN MASSIF (~42m high), CHÙA BÀ, GA VÂN SƠN & ĐẠI TƯỢNG PHẬT BÀ
@@ -2837,21 +3008,22 @@ function buildTayNinhSacredComplex(
     const rx = nbdX + Math.cos(ang) * dist;
     const rz = nbdZ + Math.sin(ang) * dist;
     const rh = 13.5 + (r % 3) * 4.2;
-    const buttress = createSculptedRockGeometry(820 + r * 11, 15.5, rh, 14.0, 1);
+    const buttress = createSculptedRockGeometry(820 + r * 11, 15.5, rh, 14.0, 2);
     buttress.rotateY(ang);
     buttress.translate(rx, plainY + rh * 0.58 - 2.5, rz);
     massifRockShadow.add(buttress);
 
-    const moss = createSculptedRockGeometry(910 + r * 13, 11.5, rh * 0.55, 10.5, 1);
-    moss.translate(rx * 0.99 + (nbdX - rx) * 0.24, plainY + rh * 0.85, rz * 0.99 + (nbdZ - rz) * 0.24);
+    const moss = createSculptedRockGeometry(910 + r * 13, 12.2, rh * 0.62, 11.2, 2);
+    moss.translate(rx * 0.99 + (nbdX - rx) * 0.24, plainY + rh * 0.82, rz * 0.99 + (nbdZ - rz) * 0.24);
     mountainMoss.add(moss);
   }
 
-  // Mid-Mountain Chùa Bà (Linh Sơn Tiên Thạch Tự) at (-554, 666), y = plainY + 17.5m on deep retained cliff terrace
-  const cbX = -554.0;
-  const cbZ = 666.0;
-  const cbY = plainY + 17.5;
-  const cbYaw = 0.65;
+  // Mid-Mountain Chùa Bà (Linh Sơn Tiên Thạch Tự) seated prominently on SE forested cliff terrace (-542.5, 674.5)
+  // emerging cleanly outside the granite massif (was previously buried inside the 40m coreCrag!)
+  const cbX = -542.5;
+  const cbZ = 674.5;
+  const cbY = plainY + 14.5;
+  const cbYaw = 0.52;
 
   graniteParts.box(13.8, 12.5, 11.4, cbX, cbY - 6.1, cbZ, { ry: cbYaw }); // Deep cliff retaining wall
   marbleParts.box(14.2, 0.95, 0.35, cbX + Math.sin(cbYaw) * 5.5, cbY + 0.55, cbZ + Math.cos(cbYaw) * 5.5, { ry: cbYaw });
@@ -2878,7 +3050,7 @@ function buildTayNinhSacredComplex(
   goldParts.add(...cbFinials.goldParts);
 
   // Sacred granite Hang Bà grotto shrine tucked beside Chùa Bà
-  const grottoRock = createSculptedRockGeometry(888, 3.4, 2.8, 2.8, 1);
+  const grottoRock = createSculptedRockGeometry(888, 3.4, 2.8, 2.8, 2);
   grottoRock.translate(cbX - 6.2, cbY + 1.4, cbZ - 1.8);
   massifRockShadow.add(grottoRock);
   voidParts.box(1.4, 1.8, 1.2, cbX - 5.4, cbY + 0.9, cbZ - 0.9, { ry: cbYaw });
@@ -3610,25 +3782,162 @@ function buildTayNinhSacredComplex(
     }
   }
 
-  // Ornamental sala / bodhi trees along outer sacred grounds (>= 6.5m clear of all buildings)
-  const sacredTrees: Array<[number, number]> = [
-    [-482.0, 692.0],
-    [-486.0, 722.0],
-    [-524.0, 728.0],
-    [-550.0, 706.0],
-    [-496.0, 678.0],
-    [-512.0, 674.0],
-    [-542.0, 686.0],
-    [-536.0, 718.0]
+  // Botanical leafAtlas Tropical Rainforest blanketing Núi Bà Đen's volcanic granite massif,
+  // Chùa Bà Đen cliff flanks, foothills & Tòa Thánh Cao Đài sacred grounds (replaces rock-sphere broccoli trees!)
+  const tnRand = mulberry32(986021);
+  const tnLeafGeos: THREE.BufferGeometry[] = [];
+  const tnUp = new THREE.Vector3(0, 1, 0);
+  const tnDir = new THREE.Vector3();
+  const tnQuat = new THREE.Quaternion();
+
+  const paintTnGeo = (geo: THREE.BufferGeometry, hex: string): THREE.BufferGeometry => {
+    const col = new THREE.Color(hex);
+    const cnt = geo.attributes.position.count;
+    const arr = new Float32Array(cnt * 3);
+    for (let vi = 0; vi < cnt; vi++) {
+      arr[vi * 3] = col.r;
+      arr[vi * 3 + 1] = col.g;
+      arr[vi * 3 + 2] = col.b;
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(arr, 3));
+    return geo;
+  };
+
+  const addTnLeafSpray = (sx: number, sy: number, sz: number, w: number, h: number, hex: string, yaw: number, pitch = 0.22) => {
+    for (let c = 0; c < 3; c++) {
+      const card = new THREE.PlaneGeometry(w, h);
+      card.rotateX((tnRand() - 0.5) * 0.34 + pitch);
+      card.rotateY(yaw + (c * Math.PI) / 3 + (tnRand() - 0.5) * 0.26);
+      card.rotateZ((tnRand() - 0.5) * 0.22);
+      card.translate(sx, sy, sz);
+      tnLeafGeos.push(paintTnGeo(card, hex));
+    }
+  };
+
+  const addTnTree = (tx: number, ty: number, tz: number, sc: number, addCurb = false) => {
+    if (addCurb) {
+      graniteParts.cyl(0.92 * sc, 1.04 * sc, 0.34, 8, tx, ty + 0.16, tz);
+    }
+    const trunkH = (4.6 + tnRand() * 1.8) * sc;
+    const baseR = 0.28 * sc;
+    const topR = 0.14 * sc;
+    const leanX = (tnRand() - 0.5) * 0.65 * sc;
+    const leanZ = (tnRand() - 0.5) * 0.65 * sc;
+    const trunk = new THREE.CylinderGeometry(topR, baseR, trunkH, 6);
+    tnDir.set(leanX, trunkH, leanZ).normalize();
+    tnQuat.setFromUnitVectors(tnUp, tnDir);
+    trunk.applyQuaternion(tnQuat);
+    trunk.translate(tx + leanX * 0.5, ty + trunkH * 0.5 - 0.35, tz + leanZ * 0.5);
+    barkParts.add(trunk);
+
+    const crownX = tx + leanX;
+    const crownY = ty + trunkH * 0.88 - 0.35;
+    const crownZ = tz + leanZ;
+    const palette = ['#1d4e23', '#29632b', '#377632', '#4c8236'];
+    for (let b = 0; b < 4; b++) {
+      const ba = (b / 4) * Math.PI * 2 + tnRand() * 0.55;
+      const bLen = (2.1 + tnRand() * 0.85) * sc;
+      const bRise = (1.35 + tnRand() * 0.55) * sc;
+      const bx = Math.cos(ba) * bLen;
+      const bz = Math.sin(ba) * bLen;
+      barkParts.strut(
+        new THREE.Vector3(crownX, crownY, crownZ),
+        new THREE.Vector3(crownX + bx, crownY + bRise, crownZ + bz),
+        topR * 0.42,
+        topR * 0.72,
+        5
+      );
+      addTnLeafSpray(crownX + bx, crownY + bRise + 0.25 * sc, crownZ + bz, 3.6 * sc, 2.4 * sc, palette[b % palette.length], ba);
+    }
+    addTnLeafSpray(crownX, crownY + 2.0 * sc, crownZ, 4.4 * sc, 2.8 * sc, palette[2], tnRand() * Math.PI, 0.16);
+  };
+
+  // 1) Lush emerald jungle drapery hugging Núi Bà Đen's volcanic slopes (foothills -> mid-mountain -> summit crown)
+  //    Leaves a clean corridor around Chùa Bà Đen (-542.5, 674.5) and Ga Vân Sơn (-558, 643)!
+  const jungleTiers: Array<{ yOff: number; rad: number; count: number; sprayW: number }> = [
+    { yOff: 5.5, rad: 44.5, count: 24, sprayW: 13.0 },
+    { yOff: 13.5, rad: 41.0, count: 22, sprayW: 12.2 },
+    { yOff: 21.5, rad: 35.5, count: 20, sprayW: 11.4 },
+    { yOff: 29.5, rad: 28.5, count: 18, sprayW: 10.2 },
+    { yOff: 36.0, rad: 21.5, count: 14, sprayW: 8.6 }
   ];
-  for (let i = 0; i < sacredTrees.length; i++) {
-    const [tx, tz] = sacredTrees[i];
-    barkParts.cyl(0.18, 0.28, 4.2, 5, tx, plainY + 2.0, tz);
-    jadeParts.sphere(1.85, 6, 4, tx, plainY + 4.5, tz, [1.25, 0.72, 1.25]);
+  const mtnGreens = ['#1a4921', '#245c27', '#316e2e', '#407c33'];
+  for (let ti = 0; ti < jungleTiers.length; ti++) {
+    const tier = jungleTiers[ti];
+    for (let k = 0; k < tier.count; k++) {
+      const a = (k / tier.count) * Math.PI * 2 + ti * 0.37 + (tnRand() - 0.5) * 0.14;
+      const r = tier.rad + (tnRand() - 0.5) * 3.8;
+      const gx = nbdX + Math.cos(a) * r;
+      const gz = nbdZ + Math.sin(a) * r;
+      const gy = plainY + tier.yOff + (tnRand() - 0.5) * 2.4;
+      // Keep Chùa Bà Đen terrace & front doorway unobstructed
+      if (Math.hypot(gx - cbX, gz - cbZ) < 10.5 && gy > cbY - 2.0 && gy < cbY + 9.5) continue;
+      // Keep Ga Vân Sơn dome clear
+      if (Math.hypot(gx - vsX, gz - vsZ) < 9.5 && gy > vsY - 2.0) continue;
+      addTnLeafSpray(gx, gy, gz, tier.sprayW, tier.sprayW * 0.68, mtnGreens[(ti + k) % mtnGreens.length], a, 0.24);
+    }
   }
 
-  commitPartsMesh(group, massifRockShadow, 'NuiBaDenMassifRock', ctx.materials.stone, true, true, 4.2);
-  commitPartsMesh(group, mountainMoss, 'NuiBaDenForestedSlopes', ctx.materials.mossyPlaster ?? ctx.materials.stone, false, true, 3.8);
+  // 2) 18 foothill tropical forest trees ringing the base of Núi Bà Đen & framing the cable-car foothill station
+  for (let f = 0; f < 18; f++) {
+    const fa = (f / 18) * Math.PI * 2 + 0.18;
+    const fr = 42.5 + (f % 3) * 4.2;
+    const fx = nbdX + Math.cos(fa) * fr;
+    const fz = nbdZ + Math.sin(fa) * fr;
+    if (Math.hypot(fx - fhX, fz - fhZ) < 7.5) continue;
+    if (Math.hypot(fx - cdX, fz - cdZ) < 32.0) continue;
+    addTnTree(fx, plainY, fz, 1.35 + (f % 3) * 0.28, false);
+  }
+
+  // 3) 14 Ornamental botanical Sala & Bodhi trees framing Tòa Thánh Cao Đài & the sacred avenue
+  const sacredTrees: Array<[number, number, number]> = [
+    [-482.0, 692.0, 1.22],
+    [-486.0, 722.0, 1.28],
+    [-524.0, 732.0, 1.15],
+    [-554.0, 712.0, 1.24],
+    [-496.0, 676.0, 1.20],
+    [-512.0, 670.0, 1.18],
+    [-544.0, 694.0, 1.12],
+    [-536.0, 722.0, 1.14],
+    [-476.0, 708.0, 1.32],
+    [-498.0, 736.0, 1.25],
+    [-568.0, 716.0, 1.34],
+    [-584.0, 706.0, 1.42],
+    [-522.0, 654.0, 1.28],
+    [-504.0, 658.0, 1.22]
+  ];
+  for (const [tx, tz, sc] of sacredTrees) {
+    addTnTree(tx, plainY, tz, sc, true);
+  }
+
+  const nuiBaDenFoliageMat =
+    ctx.materialLib?.getOrCreateStandard({
+      color: '#2e5d2c',
+      map: ctx.materials.stone.map ?? ctx.materials.mossyPlaster?.map ?? null,
+      roughness: 0.90,
+      metalness: 0.0
+    }) ?? ctx.materials.stone;
+  const plainLawnMat =
+    ctx.materialLib?.getOrCreateStandard({
+      color: '#3b6431',
+      roughness: 0.92,
+      metalness: 0.0
+    }) ?? nuiBaDenFoliageMat;
+  const tayNinhLeafMat =
+    ctx.materialLib?.getOrCreateStandard({
+      map: ctx.pbr.leafAtlas,
+      alphaTest: 0.42,
+      vertexColors: true,
+      roughness: 0.85,
+      metalness: 0.0,
+      side: THREE.DoubleSide
+    }) ?? nuiBaDenFoliageMat;
+
+  commitPartsMesh(group, massifRockShadow, 'NuiBaDenMassifRock', ctx.materials.granite, true, true, 4.2);
+  commitPartsMesh(group, mountainMoss, 'NuiBaDenForestedSlopes', nuiBaDenFoliageMat, false, true, 3.8);
+  commitPartsMesh(group, plainLawnParts, 'TayNinhSacredGrassPlain', plainLawnMat, false, true, 6.0);
+  const tnJungleMesh = createMergedMesh('NuiBaDenRainforestAndSacredTrees', tnLeafGeos, tayNinhLeafMat, false, true);
+  if (tnJungleMesh) group.add(tnJungleMesh);
   commitPartsMesh(group, toaThanhMainBodyShadow, 'ToaThanhCaoDaiMainBody', ctx.materials.yellowOchrePlaster, true, true, 2.6);
   commitPartsMesh(group, ochreParts, 'TayNinhYellowPlasterTrim', ctx.materials.yellowOchrePlaster, false, true, 2.4);
   commitPartsMesh(group, pinkBrickParts, 'ToaThanhPinkAccents', ctx.materials.chamBrick, false, true, 2.4);

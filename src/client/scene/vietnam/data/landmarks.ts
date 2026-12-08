@@ -133,19 +133,19 @@ export const VIETNAM_POI_SPECS: ReadonlyArray<PoiSpec> = [
   {
     name: 'One Pillar Pagoda & Lotus Lake',
     region: 'I. Miền Bắc',
-    x: -29.0,
-    z: 27.5,
-    elevationOffset: 3.4,
-    lookAt: [-48.0, 4.6, 22.0],
+    x: -37.2,
+    z: 33.2,
+    elevationOffset: 3.6,
+    lookAt: [-48.2, 4.1, 21.8],
     dwellTime: 10.0
   },
   {
     name: 'Turtle Tower Islet',
     region: 'I. Miền Bắc',
-    x: 29.0,
-    z: 28.0,
-    elevationOffset: 3.6,
-    lookAt: [52.0, 5.2, 22.0],
+    x: 41.5,
+    z: 43.5,
+    elevationOffset: 3.3,
+    lookAt: [59.0, 4.9, 16.5],
     dwellTime: 9.5
   },
   {
@@ -160,82 +160,82 @@ export const VIETNAM_POI_SPECS: ReadonlyArray<PoiSpec> = [
   {
     name: 'Ruộng bậc thang Mù Cang Chải',
     region: 'I. Miền Bắc',
-    x: -118.0,
-    z: -32.0,
-    elevationOffset: 24.0,
-    lookAt: [-225.0, 28.0, -48.0],
+    x: -124.0,
+    z: -38.0,
+    elevationOffset: 23.0,
+    lookAt: [-234.0, 31.5, -54.0],
     dwellTime: 9.0
   },
   {
     name: 'Hoàng Thành Thăng Long',
     region: 'I. Miền Bắc',
     x: 0.0,
-    z: -54.0,
-    elevationOffset: 4.5,
-    lookAt: [0.0, 7.5, -71.0],
+    z: -53.2,
+    elevationOffset: 2.2,
+    lookAt: [0.0, 9.2, -71.0],
     dwellTime: 9.0
   },
   {
     name: 'Cột cờ Lũng Cú — Hà Giang',
     region: 'I. Miền Bắc',
-    x: -385.0,
-    z: -330.0,
-    elevationOffset: 38.0,
-    lookAt: [-410.0, 62.0, -360.0],
+    x: -386.5,
+    z: -321.0,
+    elevationOffset: 33.5,
+    lookAt: [-410.0, 59.5, -360.0],
     dwellTime: 9.5
   },
   {
     name: 'Đỉnh Fansipan — Nóc nhà Đông Dương',
     region: 'I. Miền Bắc',
-    x: 392.0,
-    z: -338.0,
-    elevationOffset: 12.0,
-    lookAt: [412.0, 79.0, -360.0],
+    x: 386.5,
+    z: -329.5,
+    elevationOffset: 26.5,
+    lookAt: [409.5, 84.0, -362.5],
     dwellTime: 10.0
   },
   {
     name: 'Chùa Hương & Suối Yến',
     region: 'I. Miền Bắc',
-    x: 178.0,
-    z: -138.0,
-    elevationOffset: 10.5,
-    lookAt: [208.0, 18.5, -185.0],
+    x: 184.5,
+    z: -146.5,
+    elevationOffset: 9.2,
+    lookAt: [212.0, 19.2, -184.0],
     dwellTime: 9.0
   },
   {
     name: 'Đền Hùng — Núi Nghĩa Lĩnh',
     region: 'I. Miền Bắc',
-    x: -158.0,
-    z: -172.0,
-    elevationOffset: 24.0,
-    lookAt: [-195.0, 32.0, -210.0],
+    x: -162.5,
+    z: -177.5,
+    elevationOffset: 26.5,
+    lookAt: [-194.0, 31.0, -210.0],
     dwellTime: 9.0
   },
   {
     name: 'Thung Lũng Lúa Vàng Tràng An',
     region: 'I. Miền Bắc',
     x: 135.0,
-    z: -36.0,
-    elevationOffset: 3.2,
-    lookAt: [135.0, 24.0, -92.0],
+    z: -43.5,
+    elevationOffset: 2.6,
+    lookAt: [135.0, 11.0, -96.0],
     dwellTime: 9.0
   },
   {
     name: 'Tam Cốc — Bích Động Hoàng Hôn',
     region: 'I. Miền Bắc',
     x: 680.0,
-    z: -175.0,
-    elevationOffset: 4.5,
-    lookAt: [680.0, 32.0, -410.0],
+    z: -225.0,
+    elevationOffset: 26.0,
+    lookAt: [680.0, 11.0, -365.0],
     dwellTime: 10.0
   },
   {
     name: 'Làng Cổ Đường Lâm — Cây Đa Nghìn Năm',
     region: 'I. Miền Bắc',
-    x: -640.0,
-    z: -108.0,
-    elevationOffset: 2.5,
-    lookAt: [-640.0, 8.5, -196.0],
+    x: -644.5,
+    z: -120.0,
+    elevationOffset: 3.2,
+    lookAt: [-640.0, 5.2, -162.0],
     dwellTime: 9.5
   },
   {
@@ -250,10 +250,10 @@ export const VIETNAM_POI_SPECS: ReadonlyArray<PoiSpec> = [
   {
     name: 'Đại Thuỷ Chiến Sông Bạch Đằng',
     region: 'I. Miền Bắc',
-    x: -240.0,
-    z: -618.0,
-    elevationOffset: 5.2,
-    lookAt: [-240.0, 15.0, -780.0],
+    x: -162.0,
+    z: -662.0,
+    elevationOffset: 9.0,
+    lookAt: [-240.0, 11.0, -738.0],
     dwellTime: 10.0
   },
   {
@@ -286,10 +286,10 @@ export const VIETNAM_POI_SPECS: ReadonlyArray<PoiSpec> = [
   {
     name: 'Núi Thiêng Yên Tử — Chùa Đồng & Phật Hoàng',
     region: 'I. Miền Bắc',
-    x: 248.0,
-    z: -768.0,
-    elevationOffset: 24.0,
-    lookAt: [240.0, 38.5, -808.0],
+    x: 245.5,
+    z: -774.0,
+    elevationOffset: 27.5,
+    lookAt: [240.0, 41.2, -803.5],
     dwellTime: 10.0
   },
 
@@ -316,10 +316,10 @@ export const VIETNAM_POI_SPECS: ReadonlyArray<PoiSpec> = [
   {
     name: 'Phố cổ Hội An & Chùa Cầu',
     region: 'II. Miền Trung & Tây Nguyên',
-    x: 169.5,
-    z: 86.0,
-    elevationOffset: 5.8,
-    lookAt: [175.0, 4.5, 45.0],
+    x: 174.4,
+    z: 67.5,
+    elevationOffset: 3.1,
+    lookAt: [175.0, 4.1, 45.0],
     dwellTime: 9.5
   },
   {
@@ -334,19 +334,19 @@ export const VIETNAM_POI_SPECS: ReadonlyArray<PoiSpec> = [
   {
     name: 'Hang Sơn Đoòng — Quảng Bình',
     region: 'II. Miền Trung & Tây Nguyên',
-    x: 368.0,
-    z: -185.0,
-    elevationOffset: 5.5,
-    lookAt: [402.0, 16.0, -185.0],
+    x: 364.5,
+    z: -185.5,
+    elevationOffset: 4.2,
+    lookAt: [404.0, 17.5, -184.5],
     dwellTime: 10.0
   },
   {
     name: 'Động Phong Nha — Kẻ Bàng',
     region: 'II. Miền Trung & Tây Nguyên',
-    x: 292.0,
-    z: -222.0,
-    elevationOffset: 6.5,
-    lookAt: [292.0, 9.0, -268.0],
+    x: 289.5,
+    z: -226.0,
+    elevationOffset: 2.4,
+    lookAt: [292.0, 10.5, -264.0],
     dwellTime: 9.0
   },
   {
@@ -361,28 +361,28 @@ export const VIETNAM_POI_SPECS: ReadonlyArray<PoiSpec> = [
   {
     name: 'Tháp Chàm Poshanư — Phan Thiết',
     region: 'II. Miền Trung & Tây Nguyên',
-    x: 458.0,
-    z: 95.0,
-    elevationOffset: 7.5,
-    lookAt: [435.0, 26.5, 95.0],
+    x: 451.8,
+    z: 97.6,
+    elevationOffset: 4.1,
+    lookAt: [434.2, 25.8, 93.8],
     dwellTime: 8.5
   },
   {
     name: 'Thung lũng Tình Yêu & Langbiang — Đà Lạt',
     region: 'II. Miền Trung & Tây Nguyên',
-    x: -348.0,
-    z: 165.0,
-    elevationOffset: 6.5,
-    lookAt: [-375.0, 39.0, 165.0],
+    x: -355.5,
+    z: 162.5,
+    elevationOffset: 5.4,
+    lookAt: [-376.5, 40.2, 163.5],
     dwellTime: 9.0
   },
   {
     name: "Biển hồ T'Nưng — Pleiku",
     region: 'II. Miền Trung & Tây Nguyên',
-    x: -382.0,
-    z: 76.0,
-    elevationOffset: 28.0,
-    lookAt: [-432.0, 12.0, 42.0],
+    x: -380.0,
+    z: 75.0,
+    elevationOffset: 24.5,
+    lookAt: [-434.0, 14.5, 38.0],
     dwellTime: 9.0
   },
   {
@@ -433,11 +433,11 @@ export const VIETNAM_POI_SPECS: ReadonlyArray<PoiSpec> = [
   {
     name: 'Chùa Thiên Mụ — Tháp Phước Duyên 7 Tầng (Huế)',
     region: 'II. Miền Trung & Tây Nguyên',
-    x: -946.0,
-    z: 176.0,
-    elevationOffset: 7.5,
+    x: -956.5,
+    z: 174.5,
+    elevationOffset: 7.2,
     minY: 8.5,
-    lookAt: [-960.0, 12.0, 126.0],
+    lookAt: [-960.0, 13.0, 124.0],
     dwellTime: 10.0
   },
   {
@@ -501,10 +501,10 @@ export const VIETNAM_POI_SPECS: ReadonlyArray<PoiSpec> = [
   {
     name: 'Địa đạo Củ Chi',
     region: 'III. Miền Nam & Hải Đảo',
-    x: -262.0,
-    z: 240.0,
-    elevationOffset: 8.5,
-    lookAt: [-254.0, 8.5, 270.0],
+    x: -264.0,
+    z: 222.0,
+    elevationOffset: 11.5,
+    lookAt: [-251.0, 17.5, 278.0],
     dwellTime: 8.5
   },
   {
@@ -537,37 +537,38 @@ export const VIETNAM_POI_SPECS: ReadonlyArray<PoiSpec> = [
   {
     name: 'Mũi Cà Mau — Cực Nam Tổ Quốc',
     region: 'III. Miền Nam & Hải Đảo',
-    x: 24.0,
-    z: 439.0,
-    elevationOffset: 9.5,
-    lookAt: [0.0, 9.0, 482.0],
+    x: -11.5,
+    z: 465.5,
+    elevationOffset: 6.5,
+    lookAt: [3.0, 10.6, 488.0],
     dwellTime: 9.5
   },
   {
     name: 'Đảo Ngọc Phú Quốc',
     region: 'III. Miền Nam & Hải Đảo',
-    x: -292.0,
-    z: 412.0,
-    elevationOffset: 14.0,
-    lookAt: [-335.0, 5.5, 476.0],
+    x: -312.0,
+    z: 434.0,
+    elevationOffset: 11.8,
+    lookAt: [-338.0, 6.2, 488.0],
     dwellTime: 9.5
   },
   {
     name: 'Côn Đảo — Vịnh Côn Sơn',
     region: 'III. Miền Nam & Hải Đảo',
-    x: 278.0,
-    z: 432.0,
-    elevationOffset: 15.0,
-    lookAt: [335.0, 10.5, 480.0],
+    x: 282.0,
+    z: 424.0,
+    elevationOffset: 14.5,
+    lookAt: [335.0, 10.0, 488.0],
     dwellTime: 9.5
   },
   {
     name: 'Liên Hoa Bạch Ngọc Đài — Sen Hồng',
     region: 'III. Miền Nam & Hải Đảo',
     x: 0.0,
-    z: -494.0,
-    elevationOffset: 2.8,
-    lookAt: [0.0, 5.2, -562.0],
+    z: -518.0,
+    elevationOffset: 6.2,
+    minY: 6.2,
+    lookAt: [0.0, 6.2, -568.0],
     dwellTime: 10.0
   },
   {
@@ -583,9 +584,9 @@ export const VIETNAM_POI_SPECS: ReadonlyArray<PoiSpec> = [
     name: 'Đại Tượng Đài Đất Nước — Trường Sơn',
     region: 'III. Miền Nam & Hải Đảo',
     x: -560.0,
-    z: -562.0,
-    elevationOffset: 6.5,
-    lookAt: [-560.0, 32.0, -680.0],
+    z: -622.0,
+    elevationOffset: 5.5,
+    lookAt: [-560.0, 29.5, -683.0],
     dwellTime: 10.0
   },
   {
@@ -601,19 +602,19 @@ export const VIETNAM_POI_SPECS: ReadonlyArray<PoiSpec> = [
     name: 'Hẻm Núi Trường Sơn Mùa Mưa Bão',
     region: 'III. Miền Nam & Hải Đảo',
     x: 740.0,
-    z: -432.0,
-    elevationOffset: 5.8,
-    lookAt: [740.0, 22.0, -595.0],
+    z: -526.0,
+    elevationOffset: 9.5,
+    lookAt: [740.0, 14.0, -610.0],
     dwellTime: 9.5
   },
   {
     name: 'Quần Đảo Trường Sa — Hải Đăng Song Tử Tây & Chùa Trường Sa',
     region: 'III. Miền Nam & Hải Đảo',
-    x: 912.0,
-    z: 584.0,
-    elevationOffset: 12.5,
-    minY: 12.5,
-    lookAt: [950.0, 11.5, 552.0],
+    x: 936.0,
+    z: 498.0,
+    elevationOffset: 13.5,
+    minY: 13.5,
+    lookAt: [953.0, 12.2, 546.0],
     dwellTime: 10.5
   },
   {
@@ -639,10 +640,10 @@ export const VIETNAM_POI_SPECS: ReadonlyArray<PoiSpec> = [
   {
     name: 'Núi Bà Đen & Tòa Thánh Cao Đài — Tây Ninh',
     region: 'III. Miền Nam & Hải Đảo',
-    x: -536.0,
-    z: 734.0,
+    x: -552.0,
+    z: 760.0,
     elevationOffset: 16.5,
-    lookAt: [-545.0, 22.0, 672.0],
+    lookAt: [-540.0, 22.0, 678.0],
     dwellTime: 10.5
   }
 ];

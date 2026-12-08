@@ -26,6 +26,8 @@ const (
 	MaxWorldCoord                 = 2500.0
 	MaxWorldSpeed                 = 45.0
 	MaxBoopEventsPerFlush         = 12
+	MaxPendingEventsPerFlush      = 64
+	MaxCombineOffers              = 64
 	MaxGroupPartners              = 6
 )
 
@@ -346,7 +348,7 @@ func (s *RoomSimulation) HandleBoopReport(actorID, partnerID string, nowMs int64
 	s.bumpVibe(2)
 	s.roomMetaDirty = true
 
-	if s.boopFlushed < MaxBoopEventsPerFlush {
+	if s.boopFlushed < MaxBoopEventsPerFlush && len(s.pendingEvents) < MaxPendingEventsPerFlush {
 		s.boopFlushed++
 		mid := Vec3{(a.Pos[0] + b.Pos[0]) * 0.5, a.Pos[1], (a.Pos[2] + b.Pos[2]) * 0.5}
 		s.pendingEvents = append(s.pendingEvents, RoomEvent{
@@ -547,7 +549,7 @@ func (s *RoomSimulation) SendChat(id, text string, nowMs int64) bool {
 	if !ok {
 		return false
 	}
-	trimmed := truncateRunes(strings.TrimSpace(text), 140)
+	trimmed := SanitizeUserText(text, 140, "")
 	if trimmed == "" {
 		return false
 	}
@@ -608,13 +610,15 @@ func (s *RoomSimulation) SendEmote(id, emoteID string, magnified bool, contagion
 		if _, srcExists := s.Players[contagionSourceID]; srcExists {
 			p.AnimState = "contagion"
 			p.ActionUntil = nowMs + 700
-			s.pendingEvents = append(s.pendingEvents, RoomEvent{
-				Type:      "domino",
-				SourceID:  contagionSourceID,
-				TargetID:  id,
-				EmoteID:   emoteID,
-				Timestamp: nowMs,
-			})
+			if len(s.pendingEvents) < MaxPendingEventsPerFlush {
+				s.pendingEvents = append(s.pendingEvents, RoomEvent{
+					Type:      "domino",
+					SourceID:  contagionSourceID,
+					TargetID:  id,
+					EmoteID:   emoteID,
+					Timestamp: nowMs,
+				})
+			}
 		}
 	}
 
@@ -811,6 +815,11 @@ func (s *RoomSimulation) OfferCombine(fromID, targetID, formID string, nowMs int
 		}
 	}
 	s.CombineOffers = s.CombineOffers[:write]
+
+	if len(s.CombineOffers) >= MaxCombineOffers {
+		// Evict oldest offer to keep memory bounded under spam.
+		s.CombineOffers = s.CombineOffers[1:]
+	}
 
 	s.CombineOffers = append(s.CombineOffers, CombineOffer{
 		ID:        s.nextID("cmb"),

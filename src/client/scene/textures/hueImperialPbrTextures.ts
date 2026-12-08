@@ -833,24 +833,23 @@ export function createHueCarvedGoldPbrTextures(
     const v = y / size;
     for (let x = 0; x < size; x++) {
       const u = x / size;
-      // Swirling baroque cloud-scroll relief ridges + fine hammered gold-leaf micro-texture
-      const swirlA = Math.sin((u * 6 + Math.sin(v * Math.PI * 4) * 0.35) * Math.PI * 2);
-      const swirlB = Math.cos((v * 6 + Math.sin(u * Math.PI * 4) * 0.35) * Math.PI * 2);
-      const scrollRidge = smoothstep(-0.35, 0.72, swirlA * 0.55 + swirlB * 0.45);
-      const hammer = tileFbm(u, v, 20, 20, 3, seed);
-      const relief = clamp01(scrollRidge * 0.76 + hammer * 0.24);
+      // Refined hammered 24K imperial gold-leaf patina with subtle brushed chasing grain (no blobby spots!)
+      const fineHammer = tileFbm(u, v, 14, 14, 3, seed);
+      const microBrush = tileFbm(u * 2.0, v * 0.5, 18, 8, 2, seed + 17);
+      const subtleWave = 0.5 + 0.5 * Math.sin((u * 2 + v * 2 + fineHammer * 0.35) * Math.PI * 2);
+      const relief = clamp01(fineHammer * 0.55 + microBrush * 0.30 + subtleWave * 0.15);
       const i = y * size + x;
       const o = i * 4;
-      albedo[o] = clampByte(lerp(82, 246, relief));
-      albedo[o + 1] = clampByte(lerp(36, 198, relief));
-      albedo[o + 2] = clampByte(lerp(6, 56, relief));
+      albedo[o] = clampByte(lerp(198, 248, relief));
+      albedo[o + 1] = clampByte(lerp(148, 212, relief));
+      albedo[o + 2] = clampByte(lerp(46, 108, relief));
       albedo[o + 3] = 255;
       height[i] = relief;
-      rough[i] = clamp01(lerp(0.54, 0.17, relief));
-      ao[i] = clamp01(lerp(0.32, 1.0, relief));
+      rough[i] = clamp01(lerp(0.38, 0.22, relief));
+      ao[i] = clamp01(lerp(0.84, 1.0, relief));
     }
   }
-  return buildSobelPbrSet(albedo, height, rough, ao, size, 3.6, 1, 1, opts.renderer);
+  return buildSobelPbrSet(albedo, height, rough, ao, size, 0.85, 1, 1, opts.renderer);
 }
 
 /**
@@ -3990,17 +3989,17 @@ export function createHueImperialMaterialPack(
   });
 
   const imperialGoldLeafMat = new THREE.MeshStandardMaterial({
-    color: '#ffd248',
+    color: '#ffd65c',
     map: carvedGoldPbr.map,
     normalMap: carvedGoldPbr.normalMap,
-    normalScale: new THREE.Vector2(1.5, 1.5),
+    normalScale: new THREE.Vector2(0.45, 0.45),
     roughnessMap: carvedGoldPbr.roughnessMap,
     aoMap: carvedGoldPbr.aoMap,
-    roughness: 0.92,
-    metalness: 0.84,
-    emissive: new THREE.Color('#7a4204'),
-    emissiveIntensity: 0.28,
-    envMapIntensity: 0.45,
+    roughness: 0.36,
+    metalness: 0.80,
+    emissive: new THREE.Color('#7a4808'),
+    emissiveIntensity: 0.18,
+    envMapIntensity: 0.55,
     fog: false
   });
 

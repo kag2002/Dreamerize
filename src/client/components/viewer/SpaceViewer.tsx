@@ -779,8 +779,12 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
     }
 
     let cancelled = false;
+    const abortController = new AbortController();
     setCheckingSlug(true);
-    fetch(`/api/spaces/${encodeURIComponent(normalizedSlug)}`, { credentials: 'include' })
+    fetch(`/api/spaces/${encodeURIComponent(normalizedSlug)}`, {
+      credentials: 'include',
+      signal: abortController.signal,
+    })
       .then(async (res) => {
         if (cancelled) return;
         if (!res.ok) {
@@ -806,6 +810,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
 
     return () => {
       cancelled = true;
+      abortController.abort();
     };
   }, [normalizedSlug, isBuiltIn, initialSpaceEntity]);
 
@@ -816,6 +821,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
     if (!container) return;
 
     let disposed = false;
+    const remoteConfigAbort = new AbortController();
     let engine: SpaceEngine | null = null;
     let cameraController: CameraController | null = null;
     let audioManager: AudioManager | null = null;
@@ -1003,7 +1009,10 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
         }
 
         if (isBuiltIn && !targetConfig) {
-          fetch(`/api/spaces/${encodeURIComponent(initialSpace.id)}`, { credentials: 'include' })
+          fetch(`/api/spaces/${encodeURIComponent(initialSpace.id)}`, {
+            credentials: 'include',
+            signal: remoteConfigAbort.signal,
+          })
             .then((res) => (res.ok ? res.json() : null))
             .then((data) => {
               if (disposed || !data?.space?.config) return;
@@ -1059,6 +1068,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
 
     return () => {
       disposed = true;
+      remoteConfigAbort.abort();
       setMapLoadProgress(null);
       if (roomMoveTimerRef.current !== null) {
         window.clearInterval(roomMoveTimerRef.current);

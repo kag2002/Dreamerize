@@ -601,34 +601,38 @@ export function seedDatabase(dbInstance?: DatabaseSync): void {
 
   const now = new Date().toISOString();
 
-  // 1. Seed Users
+  // 1. Seed Users (skip expensive synchronous scrypt hashing if default accounts already exist)
+  const existingUserCheck = db.prepare('SELECT 1 FROM users WHERE id = ? LIMIT 1');
   const userStmt = db.prepare(`
     INSERT OR IGNORE INTO users (id, username, email, password_hash, role, created_at, updated_at)
     VALUES (?, ?, ?, ?, ?, ?, ?)
   `);
 
-  const adminHash = hashPassword('AdminPass123!');
-  const visitorHash = hashPassword('VisitorPass123!');
+  db.exec('BEGIN');
+  try {
+    if (!existingUserCheck.get('user-creator-admin')) {
+      userStmt.run(
+        'user-creator-admin',
+        'admin',
+        'admin@dreamerize.local',
+        hashPassword('AdminPass123!'),
+        'creator',
+        now,
+        now
+      );
+    }
 
-  userStmt.run(
-    'user-creator-admin',
-    'admin',
-    'admin@dreamerize.local',
-    adminHash,
-    'creator',
-    now,
-    now
-  );
-
-  userStmt.run(
-    'user-visitor-default',
-    'visitor',
-    'visitor@dreamerize.local',
-    visitorHash,
-    'visitor',
-    now,
-    now
-  );
+    if (!existingUserCheck.get('user-visitor-default')) {
+      userStmt.run(
+        'user-visitor-default',
+        'visitor',
+        'visitor@dreamerize.local',
+        hashPassword('VisitorPass123!'),
+        'visitor',
+        now,
+        now
+      );
+    }
 
   // 2. Seed Built-in Spaces (upsert defaults so existing DBs receive updated 2x wanderRadius & new spaces)
   const spaceStmt = db.prepare(`
@@ -796,6 +800,15 @@ export function seedDatabase(dbInstance?: DatabaseSync): void {
   db.prepare(
     "DELETE FROM spaces WHERE slug IN ('3dgs-coastal-sanctuary', 'breezy-meadow') OR id IN ('space-3dgs-coastal-sanctuary', 'space-breezy-meadow')"
   ).run();
+    db.exec('COMMIT');
+  } catch (err) {
+    try {
+      db.exec('ROLLBACK');
+    } catch {
+      // ignore rollback failure
+    }
+    throw err;
+  }
 }
 
 // When executed directly via `tsx src/server/db/seed.ts`

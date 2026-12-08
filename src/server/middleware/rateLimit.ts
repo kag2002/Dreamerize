@@ -1,3 +1,4 @@
+import { isIP } from 'node:net';
 import type { NextFunction, Request, Response } from 'express';
 import { NODE_ENV } from '../config';
 
@@ -16,13 +17,16 @@ export interface RateLimitOptions {
   bypassInTest?: boolean;
 }
 
-/** Resolves client IP cleanly, honoring Cloudflare header when Express trust proxy is enabled. */
+/** Resolves client IP cleanly, honoring validated Cloudflare header when Express trust proxy is enabled. */
 export function resolveHttpClientIp(req: Request): string {
   const trustProxy = Boolean(req.app?.get('trust proxy'));
   if (trustProxy) {
     const cfIp = req.headers['cf-connecting-ip'];
-    if (typeof cfIp === 'string' && cfIp.trim()) {
-      return cfIp.trim();
+    if (typeof cfIp === 'string') {
+      const trimmed = cfIp.trim();
+      if (trimmed.length > 0 && trimmed.length <= 45 && isIP(trimmed) !== 0) {
+        return trimmed;
+      }
     }
   }
   return req.ip || req.socket.remoteAddress || 'unknown';
@@ -56,6 +60,10 @@ export function createRateLimitMiddleware(
     let bucket = buckets.get(key);
 
     if (!bucket || now >= bucket.resetAt) {
+      if (bucket) {
+        // Refresh Map insertion order so active keys are not evicted ahead of older idle keys.
+        buckets.delete(key);
+      }
       if (buckets.size >= maxBuckets) {
         for (const [k, b] of buckets) {
           if (now >= b.resetAt) buckets.delete(k);

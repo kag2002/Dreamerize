@@ -40,6 +40,7 @@ export class CameraController implements ICameraController<ISpace> {
   private thirdPersonAutoYawTarget: number | null = null;
   private thirdPersonLookIdleTimer = 10.0;
   private readonly thirdPersonDesiredPos = new THREE.Vector3();
+  private readonly tmpThirdPersonPosePos = new THREE.Vector3();
   private focusReady = false;
   private readonly focusAnchor = new THREE.Vector3();
   private readonly focusTarget = new THREE.Vector3();
@@ -441,7 +442,7 @@ export class CameraController implements ICameraController<ISpace> {
   }
 
   private computeThirdPersonPose(target: THREE.Vector3, space?: ISpace): CameraPose {
-    const pos = this.computeThirdPersonDesiredPosition(target, new THREE.Vector3(), space);
+    const pos = this.computeThirdPersonDesiredPosition(target, this.tmpThirdPersonPosePos, space);
 
     const lookY = target.y + 1.4;
     const dx = target.x - pos.x;

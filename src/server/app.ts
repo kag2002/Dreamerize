@@ -44,11 +44,19 @@ export function createApp(): Express {
   app.use((_req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+    res.setHeader('X-DNS-Prefetch-Control', 'off');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
     res.setHeader('X-Permitted-Cross-Domain-Policies', 'none');
     res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
     res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
+    res.setHeader(
+      'Content-Security-Policy',
+      "base-uri 'self'; form-action 'self'; frame-ancestors 'self'; object-src 'none'"
+    );
+    if (NODE_ENV === 'production') {
+      res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    }
     next();
   });
 
@@ -60,23 +68,43 @@ export function createApp(): Express {
   // Bounded HTTP 206 streaming for /music/* loops before generic static serving
   app.use(createMusicStreamMiddleware());
 
-  // Static assets
+  // Static assets with tuned cache headers (immutable for Vite hashed bundles, no-cache for HTML, dotfiles denied)
   const publicDir = path.resolve(process.cwd(), 'public');
   if (fs.existsSync(publicDir)) {
-    app.use(express.static(publicDir));
+    app.use(express.static(publicDir, { maxAge: '1h', etag: true, dotfiles: 'deny' }));
   }
 
   const clientDistDir = path.resolve(process.cwd(), 'dist/client');
   if (fs.existsSync(clientDistDir)) {
-    app.use(express.static(clientDistDir));
+    app.use(
+      express.static(clientDistDir, {
+        etag: true,
+        dotfiles: 'deny',
+        setHeaders(res, filePath) {
+          if (filePath.endsWith('.html')) {
+            res.setHeader('Cache-Control', 'no-cache');
+          } else if (filePath.includes(`${path.sep}assets${path.sep}`)) {
+            res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+          } else {
+            res.setHeader('Cache-Control', 'public, max-age=3600');
+          }
+        },
+      })
+    );
   }
 
+  // Prevent caching of sensitive auth & admin endpoints
+  const noStoreMiddleware: express.RequestHandler = (_req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store');
+    next();
+  };
+
   // API Routes
-  app.use('/api/auth', authRoutes);
+  app.use('/api/auth', noStoreMiddleware, authRoutes);
   app.use('/api/spaces', spaceRoutes);
   app.use('/api/health', healthRoutes);
   app.use('/api/analytics', analyticsRouter);
-  app.use('/api/admin', adminRouter);
+  app.use('/api/admin', noStoreMiddleware, adminRouter);
 
   // Client SPA fallback if in production client build exists
   if (fs.existsSync(clientDistDir)) {
@@ -84,6 +112,7 @@ export function createApp(): Express {
       if (_req.path.startsWith('/api')) {
         return next();
       }
+      res.setHeader('Cache-Control', 'no-cache');
       res.sendFile(path.join(clientDistDir, 'index.html'));
     });
   }

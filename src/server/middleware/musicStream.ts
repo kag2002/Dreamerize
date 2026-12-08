@@ -47,6 +47,18 @@ function getAudioMimeType(filePath: string): string | null {
 export function createMusicStreamMiddleware(
   musicDir: string = path.resolve(process.cwd(), 'public', 'music')
 ) {
+  const normalizedRoot = path.resolve(musicDir);
+  let cachedRealRootPromise: Promise<string> | null = null;
+  const getRealRoot = (): Promise<string> => {
+    if (!cachedRealRootPromise) {
+      cachedRealRootPromise = fs.promises.realpath(normalizedRoot).catch((err) => {
+        cachedRealRootPromise = null;
+        throw err;
+      });
+    }
+    return cachedRealRootPromise;
+  };
+
   return (req: IncomingMessage, res: ServerResponse, next: () => void): void => {
     const method = (req.method || 'GET').toUpperCase();
     if (method !== 'GET' && method !== 'HEAD') {
@@ -66,8 +78,7 @@ export function createMusicStreamMiddleware(
       return;
     }
 
-    const normalizedRoot = path.resolve(musicDir);
-    Promise.all([fs.promises.realpath(normalizedRoot), fs.promises.realpath(filePath)])
+    Promise.all([getRealRoot(), fs.promises.realpath(filePath)])
       .then(async ([realRoot, realFile]) => {
         if (!realFile.startsWith(realRoot + path.sep)) {
           next();

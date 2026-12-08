@@ -45,26 +45,26 @@ export function listSpaces(isCreator = false, creatorId?: string): SpaceEntity[]
   if (isCreator) {
     if (creatorId) {
       rows = db
-        .prepare('SELECT * FROM spaces WHERE is_published = 1 OR creator_id = ? ORDER BY created_at DESC')
+        .prepare('SELECT * FROM spaces WHERE is_published = 1 OR creator_id = ? ORDER BY created_at DESC LIMIT 200')
         .all(creatorId) as unknown as RawSpaceRow[];
     } else {
       rows = db
-        .prepare('SELECT * FROM spaces ORDER BY created_at DESC')
+        .prepare('SELECT * FROM spaces ORDER BY created_at DESC LIMIT 200')
         .all() as unknown as RawSpaceRow[];
     }
   } else {
     rows = db
-      .prepare('SELECT * FROM spaces WHERE is_published = 1 ORDER BY created_at DESC')
+      .prepare('SELECT * FROM spaces WHERE is_published = 1 ORDER BY created_at DESC LIMIT 200')
       .all() as unknown as RawSpaceRow[];
   }
 
   return rows.map(mapRowToEntity);
 }
 
-const LEGACY_SPACE_ALIASES: Record<string, string> = {
-  'breezy-meadow': 'ghibli-valley',
-  'space-breezy-meadow': 'space-ghibli-valley'
-};
+const LEGACY_SPACE_ALIASES = new Map<string, string>([
+  ['breezy-meadow', 'ghibli-valley'],
+  ['space-breezy-meadow', 'space-ghibli-valley']
+]);
 
 export function getSpaceByIdOrSlug(
   idOrSlug: string,
@@ -72,7 +72,7 @@ export function getSpaceByIdOrSlug(
   creatorId?: string
 ): SpaceEntity | null {
   const db = getDatabase();
-  const resolvedKey = LEGACY_SPACE_ALIASES[idOrSlug] ?? idOrSlug;
+  const resolvedKey = LEGACY_SPACE_ALIASES.get(idOrSlug) ?? idOrSlug;
 
   const row = db
     .prepare('SELECT * FROM spaces WHERE id = ? OR slug = ?')

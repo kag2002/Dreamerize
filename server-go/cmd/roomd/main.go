@@ -23,10 +23,13 @@ import (
 )
 
 const (
-	wsMaxPayloadBytes   = 16 * 1024
-	wsRateBurst         = 90.0
-	wsRateRefillPerS    = 60.0
-	defaultMaxConnsPerIP = 16
+	wsMaxPayloadBytes        = 16 * 1024
+	wsRateBurst              = 90.0
+	wsRateRefillPerS         = 60.0
+	wsMaxInvalidFrames       = 15
+	wsMaxRateViolations      = 40
+	wsInvalidFramePenalty    = 4.0
+	defaultMaxConnsPerIP     = 16
 )
 
 type ipConnectionLimiter struct {
@@ -65,7 +68,17 @@ func (l *ipConnectionLimiter) Release(ip string) {
 	}
 }
 
-func extractClientIP(r *http.Request) string {
+func extractClientIP(r *http.Request, trustProxy bool) string {
+	if trustProxy {
+		if cfIP := strings.TrimSpace(r.Header.Get("CF-Connecting-IP")); cfIP != "" {
+			return cfIP
+		}
+		if xff := strings.TrimSpace(r.Header.Get("X-Forwarded-For")); xff != "" {
+			if first := strings.TrimSpace(strings.Split(xff, ",")[0]); first != "" {
+				return first
+			}
+		}
+	}
 	host, _, err := net.SplitHostPort(strings.TrimSpace(r.RemoteAddr))
 	if err == nil && host != "" {
 		return host
@@ -76,6 +89,13 @@ func extractClientIP(r *http.Request) string {
 	return "unknown"
 }
 
+func setAPISecurityHeaders(w http.ResponseWriter) {
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("X-Frame-Options", "DENY")
+	w.Header().Set("Cache-Control", "no-store")
+}
+
 func main() {
 	addr := envOr("ROOMD_ADDR", ":3002")
 	maxPlayers := envIntOr("MAX_PLAYERS_PER_ROOM", room.DefaultMaxPlayersPerRoom)
@@ -83,6 +103,7 @@ func main() {
 	allowedOrigins := parseAllowedOrigins(os.Getenv("ALLOWED_ORIGINS"))
 	isProd := strings.EqualFold(os.Getenv("NODE_ENV"), "production") ||
 		strings.EqualFold(os.Getenv("ROOMD_ENV"), "production")
+	trustProxy := os.Getenv("TRUST_PROXY") == "1" || strings.EqualFold(os.Getenv("TRUST_PROXY"), "true")
 
 	ipLimiter := newIPConnectionLimiter(maxConnsPerIP)
 	mgr := room.NewRoomManager(maxPlayers)
@@ -110,7 +131,7 @@ func main() {
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
+		setAPISecurityHeaders(w)
 		_ = json.NewEncoder(w).Encode(map[string]any{
 			"status": "ok",
 			"engine": "go-roomd",
@@ -120,14 +141,14 @@ func main() {
 
 	mux.HandleFunc("/rooms", func(w http.ResponseWriter, r *http.Request) {
 		spaceSlug := strings.TrimSpace(r.URL.Query().Get("spaceSlug"))
-		w.Header().Set("Content-Type", "application/json")
+		setAPISecurityHeaders(w)
 		_ = json.NewEncoder(w).Encode(map[string]any{
 			"rooms": mgr.ListPublicRooms(spaceSlug),
 		})
 	})
 
 	mux.HandleFunc("/ws", func(w http.ResponseWriter, r *http.Request) {
-		ip := extractClientIP(r)
+		ip := extractClientIP(r, trustProxy)
 		if !ipLimiter.TryAcquire(ip) {
 			http.Error(w, "Too many concurrent WebSocket connections", http.StatusTooManyRequests)
 			return
@@ -145,6 +166,7 @@ func main() {
 		Addr:              addr,
 		Handler:           mux,
 		ReadHeaderTimeout: 5 * time.Second,
+		IdleTimeout:       60 * time.Second,
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
@@ -167,7 +189,7 @@ func main() {
 }
 
 func handleWSConnection(conn *ws.Conn, mgr *room.RoomManager) {
-	clientID := "usr_" + randomHex(4)
+	clientID := "usr_" + randomHex(6)
 	defer func() {
 		mgr.RemoveClient(clientID)
 		_ = conn.Close()
@@ -176,6 +198,8 @@ func handleWSConnection(conn *ws.Conn, mgr *room.RoomManager) {
 	tokens := wsRateBurst
 	lastRefill := time.Now()
 	var lastRateErrAt int64
+	invalidFrames := 0
+	rateViolations := 0
 
 	for {
 		raw, err := conn.ReadTextMessage()
@@ -194,17 +218,32 @@ func handleWSConnection(conn *ws.Conn, mgr *room.RoomManager) {
 			lastRefill = now
 		}
 		if tokens < 1 {
+			rateViolations++
 			if nowMs-lastRateErrAt >= 1000 {
 				lastRateErrAt = nowMs
 				sendRawError(conn, "RATE_LIMITED", "Too many WebSocket messages; slow down")
 			}
+			if rateViolations >= wsMaxRateViolations {
+				return
+			}
 			continue
+		}
+		if rateViolations > 0 {
+			rateViolations--
 		}
 		tokens--
 
 		var msg room.ClientMessage
 		if err := json.Unmarshal(raw, &msg); err != nil {
+			invalidFrames++
+			tokens -= wsInvalidFramePenalty
+			if tokens < 0 {
+				tokens = 0
+			}
 			sendRawError(conn, "INVALID_JSON", "Payload must be valid JSON")
+			if invalidFrames >= wsMaxInvalidFrames {
+				return
+			}
 			continue
 		}
 

@@ -24,6 +24,7 @@ import {
 import type { QualityTier } from './framework/types';
 import { AvatarManager } from './avatars/AvatarManager';
 import { disposeCachedTextures } from './avatars/PixelSpriteBakery';
+import { telemetryClient } from '../services/telemetryClient';
 
 export type { QualityTier };
 
@@ -107,6 +108,10 @@ export class SpaceEngine {
   private boundContextRestoredHandler: (() => void) | null = null;
   private wasRunningBeforeContextLoss = false;
   private externalTouchMoveOnly = false;
+  // Reusable scratch colors to keep atmosphere/time-of-day updates zero-allocation
+  private readonly tmpSunTint = new THREE.Color();
+  private readonly tmpFogTint = new THREE.Color();
+  private readonly tmpWeatherTint = new THREE.Color();
   private boundUnloadHandler: (() => void) | null = null;
   private switchChain: Promise<void> = Promise.resolve();
   private switchRequestId = 0;
@@ -402,6 +407,7 @@ export class SpaceEngine {
     this.boundContextLostHandler = (e: Event) => {
       if (e.cancelable) e.preventDefault();
       this.wasRunningBeforeContextLoss = this.isLoopRunning;
+      telemetryClient.trackClientError('webgl_context_lost', 'WebGL context lost', this.activeSpace?.id);
       this.stop();
     };
     this.boundContextRestoredHandler = () => {
@@ -697,11 +703,11 @@ export class SpaceEngine {
     const baseline = this.captureBaselineMood(this.activeSpace, scene);
     const hour = state.timeOfDay;
 
-    // Smoothly map hour [0..24] to lighting mood factors
-    let sunTint = new THREE.Color(0xffffff);
+    // Smoothly map hour [0..24] to lighting mood factors (zero-allocation scratch colors)
+    const sunTint = this.tmpSunTint.setHex(0xffffff);
     let sunIntensityMul = 1.0;
     let ambientIntensityMul = 1.0;
-    let fogTint = new THREE.Color(0xdbeafe);
+    const fogTint = this.tmpFogTint.setHex(0xdbeafe);
     let fogBlend = 0.0;
     let godRayStrength: number | null = null;
     let exposureBias = 1.0;
@@ -745,18 +751,18 @@ export class SpaceEngine {
     let fogDensityMul = 1.0;
     if (state.weather === 'mist') {
       fogDensityMul = 1.85;
-      fogTint.lerp(new THREE.Color(0xcbd5e1), 0.45);
+      fogTint.lerp(this.tmpWeatherTint.setHex(0xcbd5e1), 0.45);
       fogBlend = Math.max(fogBlend, 0.38);
       if (godRayStrength !== null) godRayStrength *= 1.15;
     } else if (state.weather === 'rain') {
       fogDensityMul = 1.6;
       sunIntensityMul *= 0.78;
-      fogTint.lerp(new THREE.Color(0x64748b), 0.55);
+      fogTint.lerp(this.tmpWeatherTint.setHex(0x64748b), 0.55);
       fogBlend = Math.max(fogBlend, 0.5);
       godRayStrength = 0.05;
     } else if (state.weather === 'fireflies') {
       fogDensityMul = 1.15;
-      fogTint.lerp(new THREE.Color(0x1e293b), 0.25);
+      fogTint.lerp(this.tmpWeatherTint.setHex(0x1e293b), 0.25);
       fogBlend = Math.max(fogBlend, 0.22);
     }
 
@@ -1267,14 +1273,12 @@ export class SpaceEngine {
             let speed = 0;
             if (this.cameraController) {
               if (this.cameraController.mode === 'third_person' && this.avatarManager) {
-                const motion = this.avatarManager.getLocalMotionState();
-                speed = Math.hypot(motion.vel[0], motion.vel[1]);
+                speed = this.avatarManager.getLocalHorizontalSpeed();
               } else {
-                const vel =
+                speed =
                   this.cameraController.mode === 'first_person'
-                    ? this.cameraController.getFPVController().getVelocity()
-                    : this.cameraController.getWanderController().getVelocity();
-                speed = Math.hypot(vel.x, vel.z);
+                    ? this.cameraController.getFPVController().getHorizontalSpeed()
+                    : this.cameraController.getWanderController().getHorizontalSpeed();
               }
             }
             this.audioManager.updateSpatialState(this.camera, speed);

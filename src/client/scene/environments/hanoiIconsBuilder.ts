@@ -3,6 +3,7 @@ import {
   VietnamBuilderContext,
   createArchedWallGeometry,
   createBronzeIncenseTripodParts,
+  createForegroundLotusFlowerParts,
   createNotchedLotusPadGeometry,
   createSculptedRockGeometry,
   createVietnameseCurvedRoofGeometry,
@@ -663,12 +664,13 @@ export function buildOnePillarPagodaComplex(
     atlasParts.push(
       makeReliefBox(stepRun + 0.04, h, 1.68, 'batTrangFloor', sx, topY - h * 0.5, cz)
     );
-    // Stepped cheek walls on both sides of the staircase
+    // Stepped cheek walls on both sides of the staircase + weathered stone waterline plinth
     for (const side of [-1, 1]) {
       const ch = h + 0.62;
       atlasParts.push(
         makeReliefBox(stepRun + 0.08, ch, 0.28, 'weatheredLimeStucco', sx, topY + 0.62 - ch * 0.5, cz + side * 0.96),
-        makeReliefBox(stepRun + 0.10, 0.09, 0.34, 'monolithicStoneDrum', sx, topY + 0.65, cz + side * 0.96)
+        makeReliefBox(stepRun + 0.10, 0.09, 0.34, 'monolithicStoneDrum', sx, topY + 0.65, cz + side * 0.96),
+        makeReliefBox(stepRun + 0.10, 0.52, 0.36, 'monolithicStoneDrum', sx, VIETNAM_WATER_LEVEL + 0.16, cz + side * 0.96)
       );
     }
   }
@@ -682,14 +684,27 @@ export function buildOnePillarPagodaComplex(
     );
   }
 
-  // Bronze incense tripod on causeway landing
-  const tripod = createBronzeIncenseTripodParts(cx + 9.2, VIETNAM_WATER_LEVEL + 0.42, cz, 0.78);
+  // Bronze incense tripod placed gracefully beside the East entrance terrace (leaving causeway stairway 100% open!)
+  const tripod = createBronzeIncenseTripodParts(cx + 19.2, ctx.getHeight(cx + 19.2, cz - 3.2) + 0.04, cz - 3.2, 0.82);
   for (const p of tripod.limestoneParts) atlasParts.push(remapRelief(p, 'monolithicStoneDrum'));
   bronzeParts.push(...tripod.bronzeParts);
   goldParts.push(...tripod.goldParts);
 
+  // Ornamental glazed ceramic planter with fern spray resting on south stair cheek (matching 02_chua_mot_cot.jpg!)
+  atlasParts.push(
+    makeReliefCyl(0.28, 0.22, 0.34, 8, 'hoaChanhGreenTile', stairStartX - 1.35, VIETNAM_WATER_LEVEL + 1.98, cz + 0.96)
+  );
+  for (let fc = 0; fc < 4; fc++) {
+    const fCard = new THREE.PlaneGeometry(0.68, 0.82);
+    fCard.rotateX((fc % 2 === 0 ? 1 : -1) * 0.25);
+    fCard.rotateY((fc / 4) * Math.PI);
+    fCard.translate(stairStartX - 1.35, VIETNAM_WATER_LEVEL + 2.48, cz + 0.96);
+    colorizeGeo(fCard, fc % 2 === 0 ? 0x2e6e24 : 0x3f8430);
+    leafParts.push(fCard);
+  }
+
   // --------------------------------------------------------------------------
-  // 7. SACRED BODHI TREE (CÂY BỒ ĐỀ) & LUSH GARDEN FRAMING (MC-31..MC-32)
+  // 7. SACRED BODHI TREE (CÂY BỒ ĐỀ) & LUSH ENVELOPING HANOI GARDEN BACKDROP (MC-31..MC-32)
   // --------------------------------------------------------------------------
   const bodhiX = -63.0;
   const bodhiZ = 8.0;
@@ -699,7 +714,7 @@ export function buildOnePillarPagodaComplex(
     makeReliefCyl(2.75, 2.95, 0.65, 8, 'monolithicStoneDrum', bodhiX, bodhiY + 0.26, bodhiZ),
     makeReliefCyl(2.45, 2.55, 0.22, 8, 'lushIsletGrass', bodhiX, bodhiY + 0.62, bodhiZ)
   );
-  addFoliageCanopy(barkParts, leafParts, bodhiX, bodhiY + 0.55, bodhiZ, 1.38, 195801, [0x2a6628, 0x357a32, 0x225420]);
+  addFoliageCanopy(barkParts, leafParts, bodhiX, bodhiY + 0.55, bodhiZ, 1.52, 195801, [0x235920, 0x31702c, 0x3e8234]);
   // Hanging aerial prop roots
   for (let r = 0; r < 6; r++) {
     const a = (r / 6) * Math.PI * 2 + 0.4;
@@ -707,16 +722,27 @@ export function buildOnePillarPagodaComplex(
     root.translate(bodhiX + Math.cos(a) * 1.55, bodhiY + 2.4, bodhiZ + Math.sin(a) * 1.55);
     barkParts.push(root);
   }
-  // Lush temple garden backdrop framing behind Chùa Một Cột (all >= 4.5m clear of pavilions & galleries!)
+  // Lush enveloping ancient temple garden grove framing North & West sides of Hồ Linh Chiểu (matching 02_chua_mot_cot.jpg!)
   const gardenTrees: Array<[number, number, number, number]> = [
-    [-74.0, 20.5, 1.12, 701],
-    [-72.0, 42.0, 1.18, 702],
-    [-30.5, 47.5, 1.05, 703],
-    [-31.5, 53.5, 1.02, 704]
+    [-74.0, 20.5, 1.32, 701],
+    [-72.0, 42.0, 1.25, 702],
+    [-30.5, 47.5, 1.08, 703],
+    [-31.5, 53.5, 1.05, 704],
+    // Dense North & Northwest canopy backdrop behind Hồ Linh Chiểu (strictly outside 17m basin & clear of North Pavilion at -48, -3.5)
+    [-68.5, 12.5, 1.48, 705],
+    [-70.5, 28.5, 1.38, 706],
+    [-68.0, 35.5, 1.30, 707],
+    [-58.5, 1.5, 1.45, 708],
+    [-53.5, 2.5, 1.32, 709],
+    [-38.5, 2.0, 1.42, 710],
+    [-34.0, 4.5, 1.35, 711],
+    [-64.0, -3.5, 1.55, 712],
+    [-36.0, -5.0, 1.48, 713],
+    [-56.0, -6.5, 1.40, 714]
   ];
   for (const [tx, tz, ts, tSeed] of gardenTrees) {
     const ty = ctx.getHeight(tx, tz);
-    addFoliageCanopy(barkParts, leafParts, tx, ty, tz, ts, tSeed, [0x2c6b29, 0x3a7d34, 0x245922]);
+    addFoliageCanopy(barkParts, leafParts, tx, ty, tz, ts, tSeed, [0x245e22, 0x33752e, 0x428836, 0x1d4d1b]);
   }
 
   // --------------------------------------------------------------------------
@@ -1142,49 +1168,53 @@ export function buildOnePillarPagodaComplex(
   // 9. CLUSTERED ORGANIC LOTUS PADS & BLOOMS IN HỒ LINH CHIỂU (MC-29..MC-30)
   // --------------------------------------------------------------------------
   const rand = mulberry32(482201);
-  const leafCount = 340;
-  const flowerCount = 108;
-  // Curved ruffled notched lily pad geometry + sculpted 3D multi-petal curved lotus blossom
-  const leafGeo = createNotchedLotusPadGeometry(0.42, 8);
-  const petalParts: THREE.BufferGeometry[] = [];
-  for (let p = 0; p < 6; p++) {
-    const a = (p / 6) * Math.PI * 2;
-    const petal = new THREE.SphereGeometry(0.125, 3, 2, 0, Math.PI * 0.65, 0.32, Math.PI * 0.58);
-    petal.scale(0.92, 0.72, 1.32);
-    petal.rotateX(-0.44);
-    petal.rotateY(a);
-    petal.translate(Math.sin(a) * 0.085, 0.05, Math.cos(a) * 0.085);
-    petalParts.push(petal);
-  }
-  for (let p = 0; p < 4; p++) {
-    const a = (p / 4) * Math.PI * 2 + 0.35;
-    const petal = new THREE.SphereGeometry(0.095, 2, 2, 0, Math.PI * 0.65, 0.28, Math.PI * 0.55);
-    petal.scale(0.88, 0.86, 1.15);
-    petal.rotateX(-0.20);
-    petal.rotateY(a);
-    petal.translate(Math.sin(a) * 0.045, 0.085, Math.cos(a) * 0.045);
-    petalParts.push(petal);
-  }
-  const petalGeo = mergeNormalized(petalParts);
-  for (const pp of petalParts) pp.dispose();
-  const coreGeo = new THREE.SphereGeometry(0.06, 4, 3);
-  coreGeo.translate(0, 0.09, 0);
-  const stemGeo = new THREE.CylinderGeometry(0.016, 0.022, 0.42, 4);
-  stemGeo.translate(0, -0.21, 0);
+  const leafCount = 320;
+  const flowerCount = 100;
+  // Smooth peltate cupped Vietnamese lotus leaf + lean 4-whorl (25-petal) lotus blossom (Nelumbo nucifera)
+  const leafGeo = createNotchedLotusPadGeometry(0.46, 10);
+  const lotusProto = createForegroundLotusFlowerParts(0, 0, 0, 0.0, 1.0, 1.0, 0.0);
+  const petalGeo = mergeNormalized(lotusProto.petalParts);
+  const coreGeo = mergeNormalized(lotusProto.coreParts);
+  for (const sp of lotusProto.stemParts) sp.dispose();
+
+  // Natural green lotus stem extending cleanly below water surface
+  const stemGeo = new THREE.CylinderGeometry(0.014, 0.021, 0.64, 5);
+  stemGeo.translate(0, -0.31, 0);
 
   const leafMat = ctx.materialLib
-    ? ctx.materialLib.getOrCreateStandard({ color: '#ffffff', roughness: 0.56, metalness: 0.02, side: THREE.DoubleSide })
+    ? ctx.materialLib.getOrCreateStandard({ color: '#ffffff', roughness: 0.78, metalness: 0.02, side: THREE.DoubleSide })
+    : ctx.materials.stone;
+  const stemMat = ctx.materialLib
+    ? ctx.materialLib.getOrCreateStandard({ color: '#2d5e22', roughness: 0.72, metalness: 0.02 })
     : ctx.materials.stone;
   const petalMat = ctx.materialLib
-    ? ctx.materialLib.getOrCreateStandard({ color: '#ffffff', roughness: 0.42, metalness: 0.02, side: THREE.DoubleSide })
+    ? ctx.materialLib.getOrCreateStandard({
+        color: '#ffffff',
+        vertexColors: true,
+        roughness: 0.40,
+        metalness: 0.02,
+        emissive: '#3b0c1e',
+        emissiveIntensity: 0.12,
+        side: THREE.DoubleSide
+      })
     : ctx.materials.whitePlaster;
+  const coreMat = ctx.materialLib
+    ? ctx.materialLib.getOrCreateStandard({
+        color: '#ffffff',
+        vertexColors: true,
+        roughness: 0.56,
+        metalness: 0.05,
+        emissive: '#5a3d00',
+        emissiveIntensity: 0.16
+      })
+    : ctx.materials.gold;
 
   const lotusLeaves = new THREE.InstancedMesh(leafGeo, leafMat, leafCount);
   lotusLeaves.name = 'InstancedLotusLeaves';
   const lotusFlowers = new THREE.InstancedMesh(petalGeo, petalMat, flowerCount);
   lotusFlowers.name = 'InstancedLotusFlowers';
-  const lotusCores = new THREE.InstancedMesh(coreGeo, ctx.materials.gold, flowerCount);
-  const lotusStems = new THREE.InstancedMesh(stemGeo, leafMat, flowerCount);
+  const lotusCores = new THREE.InstancedMesh(coreGeo, coreMat, flowerCount);
+  const lotusStems = new THREE.InstancedMesh(stemGeo, stemMat, flowerCount);
   lotusLeaves.receiveShadow = true;
 
   const dummy = new THREE.Matrix4();
@@ -1223,7 +1253,7 @@ export function buildOnePillarPagodaComplex(
     scale.set(sc, sc, sc);
     dummy.compose(pos, quat, scale);
     lotusLeaves.setMatrixAt(placedLeaves, dummy);
-    col.setHSL(0.30 + (rand() - 0.5) * 0.05, 0.46, 0.24 + rand() * 0.10);
+    col.setHSL(0.30 + (rand() - 0.5) * 0.06, 0.52, 0.17 + rand() * 0.11);
     lotusLeaves.setColorAt(placedLeaves, col);
     placedLeaves++;
   }
@@ -1251,7 +1281,7 @@ export function buildOnePillarPagodaComplex(
     lotusFlowers.setMatrixAt(placedFlowers, dummy);
     lotusCores.setMatrixAt(placedFlowers, dummy);
     lotusStems.setMatrixAt(placedFlowers, dummy);
-    col.set(rand() > 0.28 ? '#f592b6' : '#fef0f5');
+    col.set(rand() > 0.22 ? '#ffffff' : '#ffe8f2');
     lotusFlowers.setColorAt(placedFlowers, col);
     placedFlowers++;
   }
@@ -1279,7 +1309,7 @@ export function buildOnePillarPagodaComplex(
         map: ctx.pbr.leafAtlas,
         alphaTest: 0.42,
         vertexColors: true,
-        roughness: 0.72,
+        roughness: 0.84,
         metalness: 0.02,
         side: THREE.DoubleSide
       })
@@ -3012,18 +3042,39 @@ export function buildHoanKiemComplex(ctx: VietnamBuilderContext): THREE.Group {
   atlasParts.push(peachOuter, inkBasin);
 
   // --------------------------------------------------------------------------
-  // 7. WEEPING WILLOWS & LUSH LỘC VỪNG CANOPY TREES AROUND HỒ HOÀN KIẾM (TR-31, TH-31..32)
+  // 7. WEEPING WILLOWS, LỘC VỪNG & HANOI LAKESIDE PROMENADE GROVE AROUND HỒ HOÀN KIẾM (TR-31, TH-31..32)
+  //    Keeps Gò Rùa grassy mound & Tháp Rùa -> Đền Ngọc Sơn -> Cầu Thê Húc sightline 100% open (ref 03 & 70!),
+  //    while enveloping the North, NE & East lakefront promenade in lush ancient Hanoi willows & Lộc Vừng trees!
   // --------------------------------------------------------------------------
-  const willowSpots: Array<[number, number, number, number, boolean]> = [
-    [46.8, 16.2, 0.85, 601, true],   // Weeping willow framing Gò Rùa back-west edge (unobstructed Tháp Rùa!)
-    [59.8, 18.2, 0.86, 602, true],   // Weeping willow framing Gò Rùa back-east edge
-    [68.0, -7.2, 1.12, 603, false],  // Lush Lộc Vừng north of Đền Ngọc Sơn (>= 4.5m clear of roofs!)
-    [77.5, -5.8, 1.18, 604, false],  // Leaning Lộc Vừng behind Đắc Nguyệt Lâu
-    [115.5, 3.0, 1.15, 605, false],  // Lush backdrop canopy behind Water Puppet Pavilion (clear of shophouses!)
-    [104.2, 15.8, 0.96, 606, true],   // Weeping willow seated cleanly on dry East promenade (clear of water!)
-    [116.5, 18.5, 1.22, 607, false]  // Backdrop canopy behind shifted Old Quarter shophouses
+  const willowSpots: Array<[number, number, number, number, boolean, number[]?]> = [
+    // Đảo Ngọc (Đền Ngọc Sơn) lush sacred grove framing behind Trấn Ba Đình & Đắc Nguyệt Lâu (ref 70!)
+    [62.5, -5.8, 1.18, 601, false],
+    [68.5, -7.8, 1.24, 603, false],
+    [77.5, -6.2, 1.28, 604, false, [0x2a6626, 0x3b8033, 0xd8462c]],  // Red-tassel Lộc Vừng behind Đắc Nguyệt Lâu
+    [85.5, -9.8, 1.16, 608, true],                                    // Weeping willow arching behind Cầu Thê Húc
+    [95.5, -9.2, 1.22, 609, false, [0x2d6d28, 0x428838, 0xcf3828]],  // Lộc Vừng & flame canopy north of East shore
+    // North lakeside promenade backdrop (creating lush green Hanoi canopy behind Tháp Rùa like ref 03!)
+    [45.0, -14.5, 1.28, 610, true],
+    [54.0, -16.0, 1.35, 611, false],
+    [63.5, -16.5, 1.32, 612, true],
+    [74.0, -15.8, 1.38, 613, false],
+    [86.5, -17.5, 1.34, 614, false],
+    [98.5, -16.5, 1.30, 615, false],
+    // East shoreline promenade (framing Old Quarter houses & screening distant modern towers)
+    [104.8, 15.8, 1.04, 606, true],
+    [106.5, 24.5, 1.18, 616, true],
+    [108.0, 32.5, 1.24, 617, false],
+    [115.5, 3.0, 1.26, 605, false],
+    [116.5, 12.0, 1.32, 618, false],
+    [116.5, 19.5, 1.30, 607, false],
+    [115.0, 29.0, 1.34, 620, false, [0xd83b28, 0x2e6f2a, 0xe85a38]],  // Hanoi Phượng Vĩ flame tree
+    [112.5, -5.5, 1.28, 621, false],
+    [108.5, -12.0, 1.26, 622, true],
+    // West lakeside promenade framing far-left edge behind Gò Rùa
+    [34.0, -8.5, 1.18, 623, true],
+    [28.5, 6.5, 1.14, 624, true]
   ];
-  for (const [tx, tz, ts, tSeed, isWillow] of willowSpots) {
+  for (const [tx, tz, ts, tSeed, isWillow, customPalette] of willowSpots) {
     const ty = Math.max(VIETNAM_WATER_LEVEL + 0.18, ctx.getHeight(tx, tz));
     addFoliageCanopy(
       barkParts,
@@ -3033,7 +3084,7 @@ export function buildHoanKiemComplex(ctx: VietnamBuilderContext): THREE.Group {
       tz,
       ts,
       tSeed,
-      isWillow ? [0x4c8e38, 0x5ea144, 0x3a732b] : [0x2a6626, 0x387c32, 0x22541e],
+      customPalette ?? (isWillow ? [0x4c8e38, 0x5ea144, 0x3a732b] : [0x2a6626, 0x387c32, 0x22541e]),
       isWillow
     );
   }
@@ -3061,14 +3112,20 @@ export function buildHoanKiemComplex(ctx: VietnamBuilderContext): THREE.Group {
       makeReliefBox(0.55, 0.22, 1.65, 'monolithicStoneDrum', cx + 8.6 + st * 0.45, VIETNAM_WATER_LEVEL + 0.55 - st * 0.18, cz)
     );
   }
-  for (let rIdx = 0; rIdx < 12; rIdx++) {
-    const ra = (rIdx / 12) * Math.PI * 2 + 0.25;
-    const rx = cx + Math.cos(ra) * 9.8;
-    const rz = cz + Math.sin(ra) * 9.8;
-    const reed = new THREE.ConeGeometry(0.24, 0.85, 5);
-    reed.translate(rx, VIETNAM_WATER_LEVEL + 0.42, rz);
-    colorizeGeo(reed, 0x3b7834);
-    leafParts.push(reed);
+  // Lush sun-dappled golden-emerald waterfront sedge & soft grassy rim ringing Gò Rùa (ref 03_thap_rua_ho_hoan_kiem.jpg!)
+  for (let rIdx = 0; rIdx < 32; rIdx++) {
+    const ra = (rIdx / 32) * Math.PI * 2 + 0.12;
+    const rr = 8.8 + (rIdx % 3) * 0.55;
+    const rx = cx + Math.cos(ra) * rr;
+    const rz = cz + Math.sin(ra) * rr;
+    for (let b = 0; b < 3; b++) {
+      const blade = new THREE.PlaneGeometry(0.68, 0.54);
+      blade.rotateX(0.32 + (b % 2) * 0.14);
+      blade.rotateY(ra + b * (Math.PI / 3));
+      blade.translate(rx, VIETNAM_WATER_LEVEL + 0.34, rz);
+      colorizeGeo(blade, (rIdx + b) % 3 === 0 ? 0x7c8f32 : (rIdx + b) % 2 === 0 ? 0x4b7c2f : 0x3a6a29);
+      leafParts.push(blade);
+    }
   }
   bronzeParts.push(new THREE.SphereGeometry(0.32, 8, 6).scale(1.3, 0.45, 1.0).translate(92.5, ctx.getHeight(92.5, 19.5) + 0.24, 19.5));
 
@@ -3135,7 +3192,7 @@ export function buildHoanKiemComplex(ctx: VietnamBuilderContext): THREE.Group {
         map: ctx.pbr.leafAtlas,
         alphaTest: 0.42,
         vertexColors: true,
-        roughness: 0.72,
+        roughness: 0.84,
         metalness: 0.02,
         side: THREE.DoubleSide
       })
@@ -3876,7 +3933,7 @@ export function buildHoanKiemComplex(ctx: VietnamBuilderContext): THREE.Group {
     const bh = 0.36 + w21Rand() * 0.36;
     const bd = 0.58 + w21Rand() * 0.75;
     const rock = remapRelief(
-      createSculptedRockGeometry(21300 + i * 31, bw, bh, bd, 1),
+      createSculptedRockGeometry(21300 + i * 31, bw, bh, bd, 2),
       boulderCount % 2 === 0 ? 'lushIsletGrass' : 'monolithicStoneDrum'
     );
     rock.rotateY(w21Rand() * Math.PI * 2);
@@ -3890,7 +3947,7 @@ export function buildHoanKiemComplex(ctx: VietnamBuilderContext): THREE.Group {
     if (Math.abs(Math.sin(a)) < 0.22) continue;
     const r = 9.25 + w21Rand() * 0.75;
     const cushion = remapRelief(
-      createSculptedRockGeometry(21700 + i * 19, 0.85 + w21Rand() * 0.55, 0.32 + w21Rand() * 0.18, 0.75 + w21Rand() * 0.45, 1),
+      createSculptedRockGeometry(21700 + i * 19, 0.85 + w21Rand() * 0.55, 0.32 + w21Rand() * 0.18, 0.75 + w21Rand() * 0.45, 2),
       i % 3 === 0 ? 'monolithicStoneDrum' : 'lushIsletGrass'
     );
     cushion.rotateY(w21Rand() * Math.PI * 2);

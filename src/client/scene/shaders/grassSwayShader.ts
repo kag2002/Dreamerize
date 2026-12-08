@@ -281,13 +281,13 @@ export const wildflowerVertexShader = /* glsl */ `
     float phase2 = dot(worldPos.xz, windDir) * 0.58 - uTime * (uWindSpeed * 1.7) + 1.25;
     float wave2 = sin(phase2);
 
-    float phaseCross = dot(worldPos.xz, perpWindDir) * 0.45 - uTime * 2.8 + baseWorldPos.x * 0.1;
-    float waveCross = sin(phaseCross) * 0.2;
+    float phaseCross = dot(worldPos.xz, perpWindDir) * 0.45 - uTime * (0.75 + uWindSpeed * 0.5) + baseWorldPos.x * 0.1;
+    float waveCross = sin(phaseCross) * 0.14;
 
     float gust = (wave1 * 0.65 + 0.35) + uGustiness * wave2 + waveCross;
 
-    // Stems are firmer than grass (0.75 factor)
-    vec2 horizontalDisp = (windDir * gust + perpWindDir * waveCross * 0.4) * (uWindStrength * 0.75) * flex * distScale;
+    // Gentle breeze sway on stems
+    vec2 horizontalDisp = (windDir * gust + perpWindDir * waveCross * 0.3) * (uWindStrength * 0.38) * flex * distScale;
     worldPos.xz += horizontalDisp;
 
     float dispLenSq = dot(horizontalDisp, horizontalDisp);
@@ -341,13 +341,40 @@ export const wildflowerFragmentShader = /* glsl */ `
     vec3 L = normalize(uSunDirection);
     vec3 V = normalize(cameraPosition - vWorldPosition);
 
-    float NdotL = clamp(abs(dot(N, L)), 0.0, 1.0);
-    float diffuse = NdotL * 0.34 + 0.72;
-
-    // Soft petal translucency when sunlit from behind
     float petalMask = smoothstep(0.75, 1.0, vUv.y);
-    float sss = pow(clamp(-dot(V, L), 0.0, 1.0), 2.0) * petalMask * 0.25;
-    col = col * diffuse * rootAO + col * sss;
+
+    // Procedural petal veins & micro-imperfection along vUv.x (across petal) and vUv.y (length)
+    float veinPattern = sin(vUv.x * 34.0) * 0.5 + 0.5;
+    float microNoise = fract(sin(dot(vWorldPosition.xz * 19.7 + vUv * 11.3, vec2(12.9898, 78.233))) * 43758.5453);
+    float petalEdge = abs(vUv.x - 0.5) * 2.0;
+
+    // Subtle normal perturbation from petal veins for tactile surface relief
+    vec3 T = normalize(cross(N, vec3(0.0, 1.0, 0.0) + vec3(0.001, 0.0, 0.001)));
+    N = normalize(N + T * ((veinPattern - 0.5) * 0.16 * petalMask));
+
+    // Natural petal color gradient: deeper/warmer at cup base -> luminous soft tint at petal rim
+    vec3 baseDeep = col * vec3(0.76, 0.72, 0.66);
+    vec3 rimTint = mix(col, vec3(1.0, 0.99, 0.95), 0.16);
+    col = mix(col, mix(baseDeep, rimTint, smoothstep(0.05, 0.92, petalEdge)), petalMask * 0.65);
+    col *= mix(0.95, 1.04, microNoise * petalMask);
+
+    // Wrap diffuse + non-uniform velvety/dewy specular sheen (glossier near base, velvety at rim)
+    float rawNdotL = dot(N, L);
+    float wrapNdotL = clamp((rawNdotL + 0.45) / 1.45, 0.0, 1.0);
+    float diffuse = wrapNdotL * 0.52 + 0.54;
+
+    vec3 H = normalize(L + V);
+    float sheenPower = mix(38.0, 12.0, petalEdge);
+    float specSheen = pow(max(dot(N, H), 0.0), sheenPower) * mix(0.18, 0.05, petalEdge) * petalMask;
+    float fresnelRim = pow(1.0 - max(abs(dot(N, V)), 0.0), 2.6) * petalMask;
+
+    // Subsurface Scattering (SSS) & backlit translucency revealing delicate petal veins
+    float backLit = pow(clamp(-dot(V, L), 0.0, 1.0), 2.2);
+    float veinTranslucency = mix(0.78, 1.25, veinPattern);
+    vec3 sssTint = col * vec3(1.18, 1.04, 0.88);
+    vec3 sssGlow = sssTint * (backLit * 0.58 * veinTranslucency + fresnelRim * 0.24) * petalMask;
+
+    col = col * diffuse * rootAO + sssGlow * rootAO + vec3(1.0, 0.97, 0.90) * specSheen * rootAO;
 
     gl_FragColor = vec4(col, 1.0);
 

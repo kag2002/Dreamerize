@@ -14,6 +14,7 @@ import {
   deleteSpace,
   ForbiddenSpaceError
 } from '../services/spaceService';
+import { NODE_ENV } from '../config';
 
 const router = Router();
 
@@ -33,11 +34,37 @@ const spaceMutationRateLimit = createRateLimitMiddleware({
   keyGenerator: rateLimitByUserOrIp,
   message: 'Too many space modification requests. Please slow down.',
 });
+const spaceReadRateLimit = createRateLimitMiddleware({
+  windowMs: 15 * 60 * 1000,
+  maxRequests: 300,
+  maxBuckets: 2000,
+  keyGenerator: rateLimitByUserOrIp,
+  message: 'Too many space read requests. Please slow down.',
+});
+const assetDownloadRateLimit = createRateLimitMiddleware({
+  windowMs: 15 * 60 * 1000,
+  maxRequests: 240,
+  maxBuckets: 2000,
+  message: 'Too many asset download requests. Please wait before retrying.',
+});
 
 export const ASSETS_UPLOAD_DIR = path.resolve(process.cwd(), 'uploads/3d-assets');
 const DEFAULT_MAX_ASSETS_STORAGE_BYTES = 1024 * 1024 * 1024; // 1 GiB cap
 const ALLOWED_ASSET_EXTENSIONS = new Set(['splat', 'ply', 'glb']);
 const SAFE_ASSET_FILENAME_RE = /^[a-zA-Z0-9._-]+\.(splat|ply|glb)$/;
+const MAX_SPACE_ID_LENGTH = 128;
+
+// Serialize storage-quota checks + atomic writes so concurrent uploads cannot race past the 1 GiB cap
+let assetUploadMutex: Promise<void> = Promise.resolve();
+function withAssetUploadLock<T>(fn: () => Promise<T>): Promise<T> {
+  const next = assetUploadMutex.then(fn, fn);
+  assetUploadMutex = next.then(() => undefined, () => undefined);
+  return next;
+}
+
+function isValidSpaceIdParam(raw: string | undefined): raw is string {
+  return typeof raw === 'string' && raw.length > 0 && raw.length <= MAX_SPACE_ID_LENGTH;
+}
 
 function getMaxAssetsStorageBytes(): number {
   const raw = Number(process.env.MAX_ASSETS_STORAGE_BYTES);
@@ -129,24 +156,30 @@ router.post(
       }
 
       const safeName = `${crypto.randomUUID()}.${ext}`;
-      await fs.promises.mkdir(ASSETS_UPLOAD_DIR, { recursive: true });
-      const currentStorageBytes = await getDirectoryBytes(ASSETS_UPLOAD_DIR);
-      const maxStorageBytes = getMaxAssetsStorageBytes();
-      if (currentStorageBytes + req.body.length > maxStorageBytes) {
-        res.status(507).json({
-          error: 'InsufficientStorage',
-          message: '3D asset storage quota exceeded.'
-        });
-        return;
-      }
-
       const targetPath = path.resolve(ASSETS_UPLOAD_DIR, safeName);
       if (!isContainedPath(ASSETS_UPLOAD_DIR, targetPath)) {
         res.status(400).json({ error: 'BadRequest', message: 'Invalid target asset path' });
         return;
       }
 
-      await fs.promises.writeFile(targetPath, req.body);
+      const writeStatus = await withAssetUploadLock(async () => {
+        await fs.promises.mkdir(ASSETS_UPLOAD_DIR, { recursive: true });
+        const currentStorageBytes = await getDirectoryBytes(ASSETS_UPLOAD_DIR);
+        const maxStorageBytes = getMaxAssetsStorageBytes();
+        if (currentStorageBytes + req.body.length > maxStorageBytes) {
+          return 'quota_exceeded' as const;
+        }
+        await fs.promises.writeFile(targetPath, req.body, { flag: 'wx' });
+        return 'ok' as const;
+      });
+
+      if (writeStatus === 'quota_exceeded') {
+        res.status(507).json({
+          error: 'InsufficientStorage',
+          message: '3D asset storage quota exceeded.'
+        });
+        return;
+      }
 
       res.status(201).json({
         success: true,
@@ -160,8 +193,8 @@ router.post(
   }
 );
 
-// GET /api/spaces/assets/:filename (Public static binary serving with strict path validation)
-router.get('/assets/:filename', async (req: Request, res: Response): Promise<void> => {
+// GET /api/spaces/assets/:filename (Public static binary serving with strict path validation & rate limiting)
+router.get('/assets/:filename', assetDownloadRateLimit, async (req: Request, res: Response): Promise<void> => {
   const filename = req.params.filename;
   if (
     !filename ||
@@ -208,13 +241,14 @@ router.get('/assets/:filename', async (req: Request, res: Response): Promise<voi
   const ext = path.extname(filename).toLowerCase();
   res.setHeader('Content-Type', ext === '.glb' ? 'model/gltf-binary' : 'application/octet-stream');
   res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
   res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
   res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
-  res.sendFile(sendTarget);
+  res.sendFile(sendTarget, { dotfiles: 'deny' });
 });
 
-// GET /api/spaces (Public, optional auth)
-router.get('/', optionalAuth, (req: Request, res: Response): void => {
+// GET /api/spaces (Public, optional auth, rate-limited)
+router.get('/', spaceReadRateLimit, optionalAuth, (req: Request, res: Response): void => {
   const isCreator = req.user?.role === 'creator';
   const creatorId = req.user?.id;
   const spaces = listSpaces(isCreator, creatorId);
@@ -225,8 +259,12 @@ router.get('/', optionalAuth, (req: Request, res: Response): void => {
   });
 });
 
-// GET /api/spaces/:id (Public, optional auth)
-router.get('/:id', optionalAuth, (req: Request, res: Response): void => {
+// GET /api/spaces/:id (Public, optional auth, rate-limited)
+router.get('/:id', spaceReadRateLimit, optionalAuth, (req: Request, res: Response): void => {
+  if (!isValidSpaceIdParam(req.params.id)) {
+    res.status(400).json({ error: 'BadRequest', message: 'Invalid space identifier' });
+    return;
+  }
   const isCreator = req.user?.role === 'creator';
   const creatorId = req.user?.id;
   const space = getSpaceByIdOrSlug(req.params.id, isCreator, creatorId);
@@ -234,7 +272,7 @@ router.get('/:id', optionalAuth, (req: Request, res: Response): void => {
   if (!space) {
     res.status(404).json({
       error: 'NotFound',
-      message: `Space "${req.params.id}" not found`
+      message: 'Space not found'
     });
     return;
   }
@@ -262,7 +300,7 @@ router.post(
     } catch (err: any) {
       res.status(400).json({
         error: 'BadRequest',
-        message: err.message || 'Failed to create space'
+        message: NODE_ENV === 'production' ? 'Failed to create space' : err.message || 'Failed to create space'
       });
     }
   }
@@ -276,12 +314,16 @@ router.put(
   spaceMutationRateLimit,
   validateBody(updateSpaceSchema),
   (req: Request, res: Response): void => {
+    if (!isValidSpaceIdParam(req.params.id)) {
+      res.status(400).json({ error: 'BadRequest', message: 'Invalid space identifier' });
+      return;
+    }
     try {
       const space = updateSpace(req.params.id, req.body, req.user!.id);
       if (!space) {
         res.status(404).json({
           error: 'NotFound',
-          message: `Space "${req.params.id}" not found`
+          message: 'Space not found'
         });
         return;
       }
@@ -300,7 +342,7 @@ router.put(
       }
       res.status(400).json({
         error: 'BadRequest',
-        message: err.message || 'Failed to update space'
+        message: NODE_ENV === 'production' ? 'Failed to update space' : err.message || 'Failed to update space'
       });
     }
   }
@@ -313,12 +355,16 @@ router.delete(
   requireRole(['creator']),
   spaceMutationRateLimit,
   (req: Request, res: Response): void => {
+    if (!isValidSpaceIdParam(req.params.id)) {
+      res.status(400).json({ error: 'BadRequest', message: 'Invalid space identifier' });
+      return;
+    }
     try {
       const deleted = deleteSpace(req.params.id, req.user!.id);
       if (!deleted) {
         res.status(404).json({
           error: 'NotFound',
-          message: `Space "${req.params.id}" not found`
+          message: 'Space not found'
         });
         return;
       }
@@ -337,7 +383,7 @@ router.delete(
       }
       res.status(400).json({
         error: 'BadRequest',
-        message: err.message || 'Failed to delete space'
+        message: NODE_ENV === 'production' ? 'Failed to delete space' : err.message || 'Failed to delete space'
       });
     }
   }

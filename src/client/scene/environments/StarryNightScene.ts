@@ -2151,7 +2151,7 @@ export class StarryNightScene implements ISpace {
           if (d > 0.5) discard;
 
           float core = exp(-d * d * 26.0);
-          float halo = smoothstep(0.5, 0.05, d) * 0.48;
+          float halo = (1.0 - smoothstep(0.05, 0.5, d)) * 0.48;
           vec3 warmGold = vec3(1.15, 0.86, 0.24);
           vec3 chartreuse = vec3(0.74, 1.05, 0.32);
           vec3 col = mix(warmGold, chartreuse, vSeed * 0.45);
@@ -2436,7 +2436,7 @@ export class StarryNightScene implements ISpace {
         uniform float uOpacity;
         varying vec2 vUv;
         void main() {
-          float head = smoothstep(0.0, 0.92, vUv.x) * smoothstep(1.0, 0.92, vUv.x);
+          float head = smoothstep(0.0, 0.92, vUv.x) * (1.0 - smoothstep(0.92, 1.0, vUv.x));
           float crossDist = abs(vUv.y - 0.5) * 2.0;
           float core = exp(-crossDist * crossDist * 9.0);
           float alpha = head * core * uOpacity;
@@ -3037,6 +3037,7 @@ export class StarryNightScene implements ISpace {
     this.worldRuntime.dispose();
 
     ThreeResourceDisposer.disposeHierarchy(this.scene);
+    this.scene.clear();
 
     this.boundCamera = null;
 

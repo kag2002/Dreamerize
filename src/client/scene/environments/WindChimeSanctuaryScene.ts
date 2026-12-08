@@ -352,12 +352,7 @@ export class WindChimeSanctuaryScene implements ISpace {
     this.pondLanternReflMat = null;
     this.heroUplightGroup = null;
     this.heroSakuraWishAnchors = [];
-    this.introFlyInActive = false;
     this.introFlyInElapsed = 0;
-    this.introPosCurve = null;
-    this.introLookCurve = null;
-    this.lastIntroCamPos = null;
-    this.lastIntroCamQuat = null;
     this.wishRibbonGroup = null;
     this.wishCount = 0;
     this.pondLanterns = [];
@@ -967,7 +962,7 @@ export class WindChimeSanctuaryScene implements ISpace {
           col += sunTint * ndl * (0.24 - 0.14 * uNightAmount) * smoothstep(0.25, 0.95, vRidgeHeight);
 
           // Atmospheric valley mist fading gently at foothill bases while keeping upper ridge silhouettes crisp
-          float valleyMist = smoothstep(0.48, 0.0, vRidgeHeight) * 0.62 + vLayerDepth * 0.28;
+          float valleyMist = (1.0 - smoothstep(0.0, 0.48, vRidgeHeight)) * 0.62 + vLayerDepth * 0.28;
           col = mix(col, uFogColor * 0.82, clamp(valleyMist, 0.0, 0.72));
           gl_FragColor = vec4(col, 1.0);
         }
@@ -4610,12 +4605,7 @@ export class WindChimeSanctuaryScene implements ISpace {
     this.pondLanternReflMat = null;
     this.heroUplightGroup = null;
     this.heroSakuraWishAnchors = [];
-    this.introFlyInActive = false;
     this.introFlyInElapsed = 0;
-    this.introPosCurve = null;
-    this.introLookCurve = null;
-    this.lastIntroCamPos = null;
-    this.lastIntroCamQuat = null;
     this.wishRibbonGroup = null;
     this.pondLanterns = [];
     this.sparkleBursts = [];
@@ -4649,6 +4639,7 @@ export class WindChimeSanctuaryScene implements ISpace {
     this.botanicalLeafTex = null;
     this.envRenderTarget?.dispose();
     this.envRenderTarget = null;
+    this.scene.environment = null;
 
     if (this.boundCamera) {
       this.boundCamera.far = this.prevCameraFar;

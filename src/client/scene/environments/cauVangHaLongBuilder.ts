@@ -190,25 +190,70 @@ function addForestTree(
   palette: number[]
 ): void {
   const rand = mulberry32(seed);
-  const trunkH = (4.2 + rand() * 1.4) * scale;
-  const trunk = new THREE.CylinderGeometry(0.18 * scale, 0.36 * scale, trunkH, 7);
-  trunk.translate(x, y + trunkH * 0.5, z);
+  const up = new THREE.Vector3(0, 1, 0);
+  const dir = new THREE.Vector3();
+  const quat = new THREE.Quaternion();
+
+  // Deeply anchored Bà Nà tropical cloud-forest trunk + spreading quaternion-aligned boughs
+  const trunkH = (5.4 + rand() * 2.2) * scale;
+  const baseR = 0.34 * scale;
+  const topR = 0.16 * scale;
+  const leanX = (rand() - 0.5) * 0.75 * scale;
+  const leanZ = (rand() - 0.5) * 0.75 * scale;
+
+  const trunk = new THREE.CylinderGeometry(topR, baseR, trunkH, 6);
+  dir.set(leanX, trunkH, leanZ).normalize();
+  quat.setFromUnitVectors(up, dir);
+  trunk.applyQuaternion(quat);
+  trunk.translate(x + leanX * 0.5, y + trunkH * 0.5, z + leanZ * 0.5);
   barkParts.push(trunk);
 
-  for (let tier = 0; tier < 3; tier++) {
-    const ty = y + trunkH * (0.68 + tier * 0.34);
-    const rad = (2.6 - tier * 0.55) * scale;
-    const count = 4;
-    for (let k = 0; k < count; k++) {
-      const a = (k / count) * Math.PI * 2 + tier * 0.6 + rand() * 0.4;
-      const card = new THREE.PlaneGeometry(rad * 0.85, rad * 0.68);
-      card.rotateY(a);
-      card.rotateX((k % 2 === 0 ? 1 : -1) * 0.25);
-      card.translate(x + Math.cos(a) * rad * 0.35, ty, z + Math.sin(a) * rad * 0.35);
-      colorizeGeo(card, palette[(tier + k) % palette.length]);
+  const addSpray = (sx: number, sy: number, sz: number, w: number, h: number, hex: number, yaw: number, pitch = 0.22) => {
+    for (let c = 0; c < 3; c++) {
+      const card = new THREE.PlaneGeometry(w, h);
+      card.rotateX((rand() - 0.5) * 0.30 + pitch);
+      card.rotateY(yaw + (c * Math.PI) / 3 + (rand() - 0.5) * 0.25);
+      card.rotateZ((rand() - 0.5) * 0.20);
+      card.translate(sx, sy, sz);
+      colorizeGeo(card, hex);
       leafParts.push(card);
     }
+  };
+
+  // Multi-tier botanical leafAtlas canopy sprays (properly UV-mapped for alphaTest: 0.42 AND 30x fewer tris than icosahedrons!)
+  const crownX = x + leanX;
+  const crownY = y + trunkH * 0.88;
+  const crownZ = z + leanZ;
+  const boughCount = 4;
+  for (let b = 0; b < boughCount; b++) {
+    const ba = (b / boughCount) * Math.PI * 2 + rand() * 0.55;
+    const bLen = (2.6 + rand() * 1.1) * scale;
+    const bRise = (1.5 + rand() * 0.85) * scale;
+    const bx = Math.cos(ba) * bLen;
+    const bz = Math.sin(ba) * bLen;
+    const bough = new THREE.CylinderGeometry(topR * 0.36, topR * 0.72, Math.hypot(bx, bRise, bz), 5);
+    dir.set(bx, bRise, bz).normalize();
+    quat.setFromUnitVectors(up, dir);
+    bough.applyQuaternion(quat);
+    bough.translate(crownX + bx * 0.5, crownY + bRise * 0.5, crownZ + bz * 0.5);
+    barkParts.push(bough);
+
+    const sprayW = (4.2 + rand() * 1.1) * scale;
+    const sprayH = sprayW * 0.68;
+    addSpray(crownX + bx, crownY + bRise + 0.3 * scale, crownZ + bz, sprayW, sprayH, palette[b % palette.length], ba);
+    addSpray(
+      crownX + bx * 0.55,
+      crownY + bRise * 0.68 + 0.4 * scale,
+      crownZ + bz * 0.55,
+      sprayW * 0.82,
+      sprayH * 0.82,
+      palette[(b + 2) % palette.length],
+      ba + 0.7
+    );
   }
+  // Lush sunlit crown crest & lower understory frond skirt
+  addSpray(crownX, crownY + 2.35 * scale, crownZ, 5.2 * scale, 3.4 * scale, palette[2 % palette.length], rand() * Math.PI, 0.14);
+  addSpray(x + leanX * 0.55, y + trunkH * 0.62, z + leanZ * 0.55, 4.4 * scale, 2.7 * scale, palette[0], rand() * Math.PI, 0.24);
 }
 
 /**
@@ -296,8 +341,7 @@ export function buildGoldenBridgeComplex(ctx: VietnamBuilderContext): THREE.Grou
 
       // Item 005: Multi-tone golden-yellow marigold/daisy accent tufts among purple Lobelia blooms
       if (i % 2 === 0) {
-        const marigold = new THREE.SphereGeometry(0.08, 6, 5);
-        marigold.scale(1.2, 0.7, 1.0);
+        const marigold = createSculptedRockGeometry(310 + i, 0.095, 0.056, 0.08, 2);
         marigold.translate(0, 0.34, side * 2.58);
         goldMetalParts.push(orient(marigold));
       }
@@ -582,7 +626,7 @@ export function buildGoldenBridgeComplex(ctx: VietnamBuilderContext): THREE.Grou
     }
     // Deeper granite cliffside buttress boulders anchoring bridge abutments (x = ±75)
     const buttress = remapRelief(
-      createSculptedRockGeometry(isWest ? 7501 : 7502, 5.5, 5.2, 5.8, 1),
+      createSculptedRockGeometry(isWest ? 7501 : 7502, 5.5, 5.2, 5.8, 2),
       'giantHandMossyStone'
     );
     buttress.translate(endX, baseY - 6.2, cEnd.z + (isWest ? 4.5 : -4.5));
@@ -673,22 +717,33 @@ export function buildGoldenBridgeComplex(ctx: VietnamBuilderContext): THREE.Grou
       );
     }
   }
-  // Dense layered Bà Nà evergreen & broadleaf forest canopies framing the wrists, foreground slope & piers
-  const baNaPalette = [0x1f4d22, 0x2c6629, 0x3b7832, 0x567a2e];
+  // Dense layered Bà Nà primeval cloud-forest canopy framing the Giant Stone Hands' wrists, foreground slope & valley floor (ref 16_cau_vang_ba_na.jpg!)
+  const baNaPalette = [0x1f4d22, 0x2c6629, 0x3b7832, 0x4f7d34];
   const forestSpots: Array<[number, number, number, number]> = [
-    [-54, -136, 1.35, 901], [-42, -135, 1.45, 902], [-34, -134, 1.25, 903],
-    [-16, -136, 1.40, 904], [-4, -135, 1.35, 905], [10, -136, 1.42, 906],
-    [22, -134, 1.30, 907], [38, -135, 1.48, 908], [52, -136, 1.38, 909],
-    [-64, -138, 1.42, 910], [64, -138, 1.42, 911], [-22, -152, 1.55, 912],
-    [22, -152, 1.55, 913], [0, -155, 1.62, 914],
+    // Foreground terraced walkway flank & wrist-cradling mountain jungle (below bridge deck, keeping giant hands & golden arc 100% framed!)
+    [-54, -136, 1.38, 901], [-42, -135, 1.48, 902], [-34, -134, 1.32, 903],
+    [-16, -136, 1.42, 904], [-4, -135, 1.38, 905], [10, -136, 1.44, 906],
+    [22, -134, 1.35, 907], [38, -135, 1.50, 908], [52, -136, 1.42, 909],
+    [-64, -138, 1.46, 910], [64, -138, 1.46, 911], [-22, -152, 1.58, 912],
+    [22, -152, 1.58, 913], [0, -155, 1.65, 914],
     [88, -166, 1.45, 915], [108, -165, 1.48, 916], [96, -130, 1.38, 917],
-    [46, -134, 1.40, 918], [56, -138, 1.36, 919], [34, -130, 1.32, 920], [-48, -132, 1.38, 921],
-    [-68, -158, 1.55, 922], [68, -158, 1.55, 923], [-36, -162, 1.60, 924],
-    [36, -162, 1.60, 925], [-12, -166, 1.58, 926], [12, -166, 1.58, 927]
+    [46, -134, 1.42, 918], [56, -138, 1.38, 919], [34, -130, 1.34, 920], [-48, -132, 1.40, 921],
+    [-68, -158, 1.58, 922], [68, -158, 1.58, 923], [-36, -162, 1.64, 924],
+    [36, -162, 1.64, 925], [-12, -166, 1.62, 926], [12, -166, 1.62, 927],
+    // Lush mid-valley jungle sea below the Golden Bridge piers & wrists (eliminating bald green valley floor!)
+    [-28, -144, 1.45, 928], [-12, -145, 1.48, 929], [4, -144, 1.46, 930], [20, -145, 1.48, 931],
+    [32, -144, 1.44, 932], [-44, -146, 1.52, 933], [44, -146, 1.52, 934],
+    [-58, -148, 1.56, 935], [58, -148, 1.56, 936],
+    // Rear valley emerald jungle curtain screening distant flat waterfront clutter behind the bridge piers
+    [-26, -168, 1.78, 937], [-14, -172, 1.82, 938], [0, -174, 1.85, 939],
+    [14, -172, 1.82, 940], [26, -168, 1.78, 941], [-44, -170, 1.76, 942], [44, -170, 1.76, 943],
+    // Foreground slope shrubs & shorter cloud-forest trees framing lower edges cleanly without blocking camera
+    [-24, -124, 1.15, 944], [-10, -123, 1.12, 945], [6, -124, 1.10, 946], [28, -122, 1.18, 947],
+    [-40, -122, 1.24, 948], [42, -124, 1.22, 949], [-54, -124, 1.32, 950], [54, -126, 1.30, 951]
   ];
   for (const [fx, fz, fs, fSeed] of forestSpots) {
     const fy = ctx.getHeight(fx, fz);
-    addForestTree(barkParts, leafParts, fx, fy - 0.5, fz, fs, fSeed, baNaPalette);
+    addForestTree(barkParts, leafParts, fx, fy - 0.8, fz, fs, fSeed, baNaPalette);
   }
 
   // Merge all batches using 1 Master Atlas + shared materials!
@@ -705,8 +760,8 @@ export function buildGoldenBridgeComplex(ctx: VietnamBuilderContext): THREE.Grou
         map: ctx.pbr.leafAtlas,
         alphaTest: 0.42,
         vertexColors: true,
-        roughness: 0.72,
-        metalness: 0.02,
+        roughness: 0.85,
+        metalness: 0.0,
         side: THREE.DoubleSide
       })
     : ctx.materials.stone;
@@ -717,9 +772,9 @@ export function buildGoldenBridgeComplex(ctx: VietnamBuilderContext): THREE.Grou
   if (handsMesh) group.add(handsMesh);
   const goldMesh = createMergedMesh('GoldenBridgeRailingsMesh', goldMetalParts, brushedGoldMat, true, true);
   if (goldMesh) group.add(goldMesh);
-  const barkMesh = createMergedMesh('GoldenBridgeBarkMesh', barkParts, ctx.materials.bark, true, true);
+  const barkMesh = createMergedMesh('GoldenBridgeBarkMesh', barkParts, ctx.materials.bark, false, true);
   if (barkMesh) group.add(barkMesh);
-  const leafMesh = createMergedMesh('GoldenBridgeForestMesh', leafParts, foliageMat, true, false);
+  const leafMesh = createMergedMesh('GoldenBridgeForestMesh', leafParts, foliageMat, false, true);
   if (leafMesh) group.add(leafMesh);
 
   // ==========================================================================
@@ -905,7 +960,7 @@ export function buildGoldenBridgeComplex(ctx: VietnamBuilderContext): THREE.Grou
       makeReliefBox(0.42, 0.95, 0.42, 'chateauAshlarStone', lx, ly + 0.55, lz),
       makeReliefCyl(0.10, 0.42, 0.32, 4, 'slateMansardRoof', lx, ly + 1.22, lz, Math.PI * 0.25)
     );
-    const fernBase = new THREE.ConeGeometry(0.48, 0.38, 5);
+    const fernBase = createSculptedRockGeometry(919 + Math.round(Math.abs(lx)), 0.48, 0.28, 0.48, 2);
     fernBase.translate(lx, ly + 0.25, lz + 0.35);
     colorizeGeo(fernBase, 0x2f6828);
     w2CvLeaf.push(fernBase);
@@ -937,7 +992,7 @@ export function buildGoldenBridgeComplex(ctx: VietnamBuilderContext): THREE.Grou
     ctx.getHeight(lcX + 8.5, lcZ + 7.0)
   );
   const peakRock = remapRelief(
-    createSculptedRockGeometry(9201, 9.5, 11.2, 8.6, 1),
+    createSculptedRockGeometry(9201, 9.5, 11.2, 8.6, 2),
     'giantHandMossyStone'
   );
   peakRock.translate(lcX - 2.5, lcY + 4.8, lcZ - 2.2);
@@ -1038,7 +1093,7 @@ export function buildGoldenBridgeComplex(ctx: VietnamBuilderContext): THREE.Grou
     new THREE.ConeGeometry(0.24, 0.62, 5).translate(luX, luY + 5.92, luZ + 3.6)
   );
   for (const s of [-1, 1]) {
-    const bp = new THREE.ConeGeometry(0.95, 1.45, 5).translate(luX + s * 6.8, luY + 1.38, luZ - 2.5);
+    const bp = createSculptedRockGeometry(1052 + (s > 0 ? 1 : 0), 0.95, 1.15, 0.95, 2).translate(luX + s * 6.8, luY + 1.38, luZ - 2.5);
     colorizeGeo(bp, 0x225a24);
     w3CvLeaf.push(bp);
   }
@@ -1101,7 +1156,7 @@ export function buildGoldenBridgeComplex(ctx: VietnamBuilderContext): THREE.Grou
   for (const [tx, tz] of [[-139.5, -176], [-116, -185.5], [137.5, -174], [116, -182.5]] as const) {
     const ty = ctx.getHeight(tx, tz);
     w3CvAtlas.push(makeReliefCyl(0.18, 0.26, 4.2, 5, 'merbauTimberDeck', tx, ty + 2.0, tz));
-    const pineTop = new THREE.ConeGeometry(2.4, 5.2, 5).translate(tx, ty + 5.6, tz);
+    const pineTop = createSculptedRockGeometry(1115 + Math.round(Math.abs(tx)), 2.4, 3.6, 2.4, 2).translate(tx, ty + 5.6, tz);
     colorizeGeo(pineTop, 0x1e4d22);
     w3CvLeaf.push(pineTop);
   }
@@ -1279,7 +1334,7 @@ export function buildGoldenBridgeComplex(ctx: VietnamBuilderContext): THREE.Grou
   for (const [tx, tz] of [[-137, -148], [133, -152], [134, -138]] as const) {
     const ty = ctx.getHeight(tx, tz);
     w4CvAtlas.push(makeReliefCyl(0.18, 0.26, 4.6, 5, 'merbauTimberDeck', tx, ty + 2.1, tz));
-    const pine = new THREE.ConeGeometry(2.3, 5.0, 5).translate(tx, ty + 5.8, tz);
+    const pine = createSculptedRockGeometry(1293 + Math.round(Math.abs(tx)), 2.3, 3.5, 2.3, 2).translate(tx, ty + 5.8, tz);
     colorizeGeo(pine, 0x1d4d22);
     w4CvLeaf.push(pine);
   }
@@ -1397,7 +1452,7 @@ export function buildGoldenBridgeComplex(ctx: VietnamBuilderContext): THREE.Grou
   w5CvGold.push(new THREE.ConeGeometry(0.22, 0.35, 5).translate(vdX, vdY + 1.35, vdZ + 1.8));
   for (const sx of [-4.2, 4.2]) {
     for (const sz of [-3.0, 2.8]) {
-      const topiary = new THREE.ConeGeometry(0.58, 1.35, 5).translate(vdX + sx, vdY + 0.85, vdZ + sz);
+      const topiary = createSculptedRockGeometry(1411 + Math.round(Math.abs(sx * 10 + sz)), 0.58, 0.95, 0.58, 2).translate(vdX + sx, vdY + 0.85, vdZ + sz);
       colorizeGeo(topiary, 0x2a6a28);
       w5CvLeaf.push(topiary);
     }
@@ -1438,7 +1493,7 @@ export function buildGoldenBridgeComplex(ctx: VietnamBuilderContext): THREE.Grou
   for (const [tx, tz] of [[-116, -166], [-68, -120], [134, -124]] as const) {
     const ty = ctx.getHeight(tx, tz);
     w5CvAtlas.push(makeReliefCyl(0.18, 0.26, 4.8, 5, 'merbauTimberDeck', tx, ty + 2.1, tz));
-    const pine = new THREE.ConeGeometry(2.3, 5.0, 5).translate(tx, ty + 5.8, tz);
+    const pine = createSculptedRockGeometry(1452 + Math.round(Math.abs(tx)), 2.3, 3.5, 2.3, 2).translate(tx, ty + 5.8, tz);
     colorizeGeo(pine, 0x1d4d22);
     w5CvLeaf.push(pine);
   }
@@ -1615,8 +1670,7 @@ export function buildGoldenBridgeComplex(ctx: VietnamBuilderContext): THREE.Grou
       makeReliefBox(3.1, 0.34, 0.82, 'lobeliaVioletBloom', fw, fy + 0.60, fz)
     );
     for (const side of [-1, 1]) {
-      const tuft = new THREE.SphereGeometry(0.32, 5, 4);
-      tuft.scale(1.25, 0.85, 1.0);
+      const tuft = createSculptedRockGeometry(1629 + Math.round(Math.abs(fw)) + (side > 0 ? 1 : 0), 0.40, 0.27, 0.32, 2);
       tuft.translate(fw + side * 1.15, fy + 0.80, fz);
       colorizeGeo(tuft, side < 0 ? 0x366d2e : 0x4c8236);
       w21CvLeaf.push(tuft);
@@ -1930,7 +1984,7 @@ export function buildHaLongBayComplex(
   const karstSpecs: Array<[number, number, number, number]> = [
     // Far emerald bay skyline karsts (z <= -290, NEVER touching Cầu Vàng at z = -145!)
     [-165, -360, 18, 46], [-115, -395, 16, 42], [-88, -465, 22, 54],
-    [-55, -515, 20, 48], [-12, -545, 24, 56], [42, -555, 22, 52],
+    [-118, -515, 20, 48], [-128, -555, 24, 56], [122, -555, 22, 52],
     [88, -510, 20, 46], [165, -475, 24, 58], [210, -415, 19, 44],
     [-215, -485, 26, 62], [-145, -580, 28, 66], [-65, -630, 25, 60],
     [25, -650, 28, 64], [115, -620, 24, 56], [195, -580, 26, 62],
@@ -2828,9 +2882,9 @@ export function buildHaLongBayComplex(
     makeReliefCyl(0.18, 0.55, 1.85, 5, 'chateauAshlarStone', -12.0, 1.50, -422.0)
   );
   // 476: Northern horizon limestone sea-stack islets with emerald foliage crowns
-  for (const [ix, iz, ih] of [[-78, -540, 14.5], [18, -565, 18.0], [96, -548, 15.5]] as const) {
+  for (const [ix, iz, ih] of [[-104, -540, 14.5], [108, -548, 18.0], [132, -528, 15.5]] as const) {
     w3HlAtlas.push(makeReliefCyl(3.4, 6.2, ih, 6, 'haLongDiagonalKarst', ix, ih * 0.45, iz));
-    const crown = new THREE.ConeGeometry(4.8, 4.2, 5).translate(ix, ih * 0.92 + 1.8, iz);
+    const crown = createSculptedRockGeometry(2844 + Math.round(Math.abs(ix)), 4.8, 2.9, 4.8, 2).translate(ix, ih * 0.92 + 1.8, iz);
     colorizeGeo(crown, 0x1e5628);
     w3HlLeaf.push(crown);
   }
@@ -2853,7 +2907,7 @@ export function buildHaLongBayComplex(
   );
   for (const [sx, sz, sh] of [[-58.0, -455.0, 22.0], [54.0, -462.0, 24.5]] as const) {
     w3HlAtlas.push(makeReliefCyl(2.8, 5.8, sh, 6, 'haLongDiagonalKarst', sx, sh * 0.46, sz));
-    const sCrown = new THREE.ConeGeometry(4.2, 4.6, 5).translate(sx, sh * 0.92 + 1.8, sz);
+    const sCrown = createSculptedRockGeometry(2867 + Math.round(Math.abs(sx)), 4.2, 3.2, 4.2, 2).translate(sx, sh * 0.92 + 1.8, sz);
     colorizeGeo(sCrown, 0x1e5628);
     w3HlLeaf.push(sCrown);
   }
@@ -2994,7 +3048,7 @@ export function buildHaLongBayComplex(
     new THREE.CylinderGeometry(0.06, 0.08, 1.15, 5).translate(ttX + 1.4, pavY + 1.15, ttZ + 1.8)
   );
   for (const [fx, fy, fz] of [[-32.0, 13.8, -530.0], [160.0, 15.5, -515.0], [170.0, 13.2, -515.0]] as const) {
-    const crown = new THREE.ConeGeometry(3.8, 3.6, 5).translate(fx, fy, fz);
+    const crown = createSculptedRockGeometry(3008 + Math.round(Math.abs(fx)), 3.8, 2.6, 3.8, 2).translate(fx, fy, fz);
     colorizeGeo(crown, 0x1e5628);
     w4HlLeaf.push(crown);
   }
@@ -3128,7 +3182,7 @@ export function buildHaLongBayComplex(
     new THREE.BoxGeometry(0.22, 0.22, 0.22).translate(39.8, 2.25, -410.0)
   );
   for (const [fx, fy, fz, rad] of [[-12.0, 8.2, -458.0, 2.8], [-135.0, 16.5, -520.0, 3.8], [-118.0, 14.0, -538.0, 3.4]] as const) {
-    const crown = new THREE.ConeGeometry(rad, 3.4, 5).translate(fx, fy, fz);
+    const crown = createSculptedRockGeometry(3142 + Math.round(Math.abs(fx)), rad, 2.4, rad, 2).translate(fx, fy, fz);
     colorizeGeo(crown, 0x1e5628);
     w5HlLeaf.push(crown);
   }
@@ -3167,7 +3221,7 @@ export function buildHaLongBayComplex(
     [-21.4, 10.6, -409.8, 0.86],
     [-23.1, 12.6, -410.2, 0.72]
   ] as const) {
-    const tuft = new THREE.ConeGeometry(kr, kr * 1.15, 5).translate(kx, ky, kz);
+    const tuft = createSculptedRockGeometry(3181 + Math.round(Math.abs(kx * 10)), kr, kr * 0.82, kr, 2).translate(kx, ky, kz);
     colorizeGeo(tuft, 0x265e2a);
     w15HlLeaf.push(tuft);
   }

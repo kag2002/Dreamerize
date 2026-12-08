@@ -13,6 +13,8 @@ export const MAX_ROOMS = 500;
 export const CHAT_RATE_LIMIT_MS = 500;
 export const EMOTE_RATE_LIMIT_MS = 350;
 export const STICKER_RATE_LIMIT_MS = 600;
+export const ROOM_CONTROL_RATE_LIMIT_MS = 750;
+export const MAX_BOT_SPAWN_PER_REQUEST = 12;
 export const HEARTBEAT_INTERVAL_MS = 500;
 export const MAX_SOCKET_BUFFERED_BYTES = 256 * 1024;
 
@@ -31,6 +33,7 @@ interface ClientSession {
   lastChatAt: number;
   lastEmoteAt: number;
   lastStickerAt: number;
+  lastControlAt: number;
 }
 
 interface RoomInstance {
@@ -151,7 +154,18 @@ export class RoomManager implements IRoomRegistry {
         return false;
       }
     } else {
-      room = this.getOrCreatePublicRoom(msg.spaceSlug, msg.spawnPos, nowMs);
+      room = this.findAvailablePublicRoom(msg.spaceSlug);
+      if (!room) {
+        if (this.rooms.size >= MAX_ROOMS) {
+          this.sendToSocket(socket, {
+            type: 'error',
+            code: 'SERVER_BUSY',
+            message: 'Maximum room capacity reached',
+          });
+          return false;
+        }
+        room = this.createRoomInstance(msg.spaceSlug, true, msg.spawnPos, nowMs);
+      }
     }
 
     const spawnPos = this.pickNonOverlappingSpawn(room.sim, msg.spawnPos);
@@ -171,6 +185,7 @@ export class RoomManager implements IRoomRegistry {
       lastChatAt: 0,
       lastEmoteAt: 0,
       lastStickerAt: 0,
+      lastControlAt: 0,
     });
     this.clientToRoom.set(clientId, room.sim.roomCode);
     room.dirty = true;
@@ -297,23 +312,34 @@ export class RoomManager implements IRoomRegistry {
         room.sim.placeSticker(clientId, msg.stickerId, msg.pos, nowMs, msg.yaw);
         room.dirty = true;
         break;
-      case 'toggle_voting_zone':
+      case 'toggle_voting_zone': {
+        if (nowMs - session.lastControlAt < ROOM_CONTROL_RATE_LIMIT_MS) {
+          return;
+        }
+        session.lastControlAt = nowMs;
         room.sim.toggleVotingZone(msg.active, msg.center, {
-          question: msg.question,
-          agreeLabel: msg.agreeLabel,
-          disagreeLabel: msg.disagreeLabel,
+          question: msg.question ? stripDisguisingUnicode(msg.question) : undefined,
+          agreeLabel: msg.agreeLabel ? stripDisguisingUnicode(msg.agreeLabel) : undefined,
+          disagreeLabel: msg.disagreeLabel ? stripDisguisingUnicode(msg.disagreeLabel) : undefined,
         });
         room.dirty = true;
         break;
+      }
       case 'toggle_silent_mode':
+        if (nowMs - session.lastControlAt < ROOM_CONTROL_RATE_LIMIT_MS) return;
+        session.lastControlAt = nowMs;
         room.sim.toggleSilentMode(msg.silentMode);
         room.dirty = true;
         break;
       case 'toggle_role_swap':
+        if (nowMs - session.lastControlAt < ROOM_CONTROL_RATE_LIMIT_MS) return;
+        session.lastControlAt = nowMs;
         room.sim.toggleRoleSwap(msg.roleSwapMode);
         room.dirty = true;
         break;
       case 'toggle_magnify_emotes':
+        if (nowMs - session.lastControlAt < ROOM_CONTROL_RATE_LIMIT_MS) return;
+        session.lastControlAt = nowMs;
         room.sim.toggleMagnifyEmotes(msg.magnifyEmotes);
         room.dirty = true;
         break;
@@ -326,6 +352,8 @@ export class RoomManager implements IRoomRegistry {
         room.dirty = true;
         break;
       case 'spawn_micro_event':
+        if (nowMs - session.lastControlAt < ROOM_CONTROL_RATE_LIMIT_MS) return;
+        session.lastControlAt = nowMs;
         room.sim.spawnMicroEvent(undefined, nowMs);
         room.dirty = true;
         break;
@@ -337,9 +365,12 @@ export class RoomManager implements IRoomRegistry {
       case 'claim_micro_event':
         // Handled natively in Go roomd; legacy Node RoomSimulation already runs physics on tickAll.
         break;
-      case 'bot_control':
+      case 'bot_control': {
+        if (nowMs - session.lastControlAt < ROOM_CONTROL_RATE_LIMIT_MS) return;
+        session.lastControlAt = nowMs;
         if (msg.action === 'spawn') {
-          room.sim.spawnBots(msg.count ?? 5, nowMs);
+          const safeCount = Math.max(1, Math.min(MAX_BOT_SPAWN_PER_REQUEST, Math.floor(msg.count ?? 5)));
+          room.sim.spawnBots(safeCount, nowMs);
         } else if (msg.action === 'clear') {
           room.sim.clearBots();
         } else if (msg.action === 'domino') {
@@ -351,6 +382,7 @@ export class RoomManager implements IRoomRegistry {
         }
         room.dirty = true;
         break;
+      }
     }
   }
 
@@ -435,11 +467,7 @@ export class RoomManager implements IRoomRegistry {
     }
   }
 
-  private getOrCreatePublicRoom(
-    spaceSlug: string,
-    spawnPos?: [number, number, number],
-    nowMs = Date.now(),
-  ): RoomInstance {
+  private findAvailablePublicRoom(spaceSlug: string): RoomInstance | undefined {
     let bestMatch: RoomInstance | undefined;
     for (const room of this.rooms.values()) {
       if (!room.sim.isPublic || room.sim.spaceSlug !== spaceSlug) continue;
@@ -448,7 +476,15 @@ export class RoomManager implements IRoomRegistry {
         bestMatch = room;
       }
     }
+    return bestMatch;
+  }
 
+  private getOrCreatePublicRoom(
+    spaceSlug: string,
+    spawnPos?: [number, number, number],
+    nowMs = Date.now(),
+  ): RoomInstance {
+    const bestMatch = this.findAvailablePublicRoom(spaceSlug);
     if (bestMatch) return bestMatch;
     return this.createRoomInstance(spaceSlug, true, spawnPos, nowMs);
   }

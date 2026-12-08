@@ -1560,9 +1560,19 @@ export function applyWorldSpaceWeathering(
   return material;
 }
 
+function releaseOwnedCanvasTexture(tex: THREE.Texture | null | undefined): void {
+  if (!tex) return;
+  const img = (tex as unknown as { image?: unknown }).image;
+  tex.dispose();
+  if (typeof HTMLCanvasElement !== 'undefined' && img instanceof HTMLCanvasElement) {
+    img.width = 0;
+    img.height = 0;
+  }
+}
+
 export function disposePbrTextureSet(set: PbrTextureSet): void {
-  set.map.dispose();
-  set.normalMap.dispose();
-  set.roughnessMap.dispose();
-  set.aoMap.dispose();
+  releaseOwnedCanvasTexture(set.map);
+  releaseOwnedCanvasTexture(set.normalMap);
+  releaseOwnedCanvasTexture(set.roughnessMap);
+  releaseOwnedCanvasTexture(set.aoMap);
 }

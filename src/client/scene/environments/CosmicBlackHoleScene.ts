@@ -1199,7 +1199,7 @@ export class CosmicBlackHoleScene implements ISpace {
         void main() {
           float d = length(gl_PointCoord - 0.5);
           if (d > 0.5) discard;
-          float core = pow(smoothstep(0.5, 0.0, d), 2.1);
+          float core = pow(1.0 - smoothstep(0.0, 0.5, d), 2.1);
           gl_FragColor = vec4(vColor * uStarBrightness, core * vTwinkle);
         }
       `,
@@ -2508,7 +2508,7 @@ export class CosmicBlackHoleScene implements ISpace {
           float crack = 1.0 - abs( magmaNoise3( mCoord * 1.15 + vec3( mWarp * 0.4 ) ) * 2.0 - 1.0 );
           float jointLine = 1.0 - abs( sin( vMagmaWorldPos.y * 2.6 + magmaNoise3( mCoord ) * 1.4 ) );
           float veinPrimary = pow( clamp( crack, 0.0, 1.0 ), 44.0 ) * 0.45 + pow( clamp( jointLine, 0.0, 1.0 ), 34.0 ) * 0.35;
-          float heightFade = smoothstep( 2.8, -0.6, vMagmaWorldPos.y );
+          float heightFade = 1.0 - smoothstep( -0.6, 2.8, vMagmaWorldPos.y );
 
           vec3 mNorm = normalize( vMagmaWorldNormal );
           vec3 mView = normalize( cameraPosition - vMagmaWorldPos );
@@ -4894,7 +4894,7 @@ export class CosmicBlackHoleScene implements ISpace {
         void main() {
           float phase = dot(vWorldPos.xz, vec2(0.07, 0.09)) + uTime * (1.8 + 0.6 * uSwirlSpeed);
           float glint = pow(max(0.5 + 0.5 * sin(phase), 0.0001), 4.0);
-          float core = smoothstep(0.22, 0.0, abs(vLocalZ));
+          float core = 1.0 - smoothstep(0.0, 0.22, abs(vLocalZ));
           float sunSide = smoothstep(-60.0, 60.0, vWorldPos.x);
           vec3 bhCol = vec3(0.45, 0.85, 1.35);
           vec3 sunCol = vec3(1.30, 0.92, 0.48);

@@ -6,6 +6,7 @@ import type { WebSocketServer } from 'ws';
 import { getDatabase } from '../db/connection';
 import type { RoomManager } from '../realtime/RoomManager';
 import type { AnalyticsEventInput } from '../../shared/schemas/analyticsSchema';
+import { resolveHttpClientIp } from '../middleware/rateLimit';
 
 interface RouteMetrics {
   route: string;
@@ -184,6 +185,7 @@ export interface AdminOverviewPayload {
 const MAX_LATENCY_SAMPLES = 256;
 const MAX_GLOBAL_LATENCIES = 512;
 const MAX_ROUTE_BUCKETS = 80;
+const MAX_ANALYTICS_ROWS = 250_000;
 const TIMELINE_MINUTES = 60;
 const VISITOR_HASH_SALT = crypto.randomBytes(16).toString('hex');
 
@@ -307,7 +309,7 @@ class TelemetryStore {
     }
 
     // Privacy-preserving unique visitor tracking (LRU recency + hard FIFO cap <= 10,000 entries)
-    const ip = req.ip || req.socket?.remoteAddress || 'unknown';
+    const ip = resolveHttpClientIp(req);
     const visitorKey = this.hashVisitorIp(ip);
     this.visitorLastSeen.delete(visitorKey);
     this.visitorLastSeen.set(visitorKey, nowMs);
@@ -377,7 +379,11 @@ class TelemetryStore {
     db.exec('BEGIN IMMEDIATE');
     try {
       for (const ev of events) {
-        const metaJson = ev.meta ? JSON.stringify(ev.meta).slice(0, 512) : null;
+        let metaJson: string | null = null;
+        if (ev.meta) {
+          const serialized = JSON.stringify(ev.meta);
+          metaJson = serialized.length <= 512 ? serialized : '{"_truncated":true}';
+        }
         stmt.run(
           ev.eventType,
           ev.sessionId,
@@ -399,13 +405,19 @@ class TelemetryStore {
       throw err;
     }
 
-    // Periodic retention pruning (keep last 30 days)
+    // Periodic retention & hard row-count pruning (keep last 30 days & <= MAX_ANALYTICS_ROWS to guard SQLite disk/scan speed)
     const nowMs = Date.now();
     if (nowMs - this.lastPruneAt > 10 * 60 * 1000) {
       this.lastPruneAt = nowMs;
       const cutoffIso = new Date(nowMs - 30 * 24 * 60 * 60 * 1000).toISOString();
       try {
         db.prepare('DELETE FROM analytics_events WHERE created_at < ?').run(cutoffIso);
+        const countRow = db.prepare('SELECT COUNT(*) as cnt FROM analytics_events').get() as { cnt?: number } | undefined;
+        if ((countRow?.cnt ?? 0) > MAX_ANALYTICS_ROWS) {
+          db.prepare(
+            `DELETE FROM analytics_events WHERE id NOT IN (SELECT id FROM analytics_events ORDER BY id DESC LIMIT ?)`
+          ).run(MAX_ANALYTICS_ROWS);
+        }
       } catch {
         // Ignore prune errors
       }

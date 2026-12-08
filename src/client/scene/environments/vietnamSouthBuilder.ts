@@ -817,7 +817,7 @@ function buildCuChiTunnels(ctx: VietnamBuilderContext): void {
   addBox(creamParts, 6.2, 2.15, 6.2, bx, crownY0 + 2.95, bz);
   for (let face = 0; face < 4; face++) {
     const rot = (face / 4) * Math.PI * 2;
-    const gTri = new THREE.ConeGeometry(2.35, 1.95, 3);
+    const gTri = new THREE.CylinderGeometry(0.05, 2.35, 1.95, 3);
     gTri.scale(1.0, 1.0, 0.14);
     gTri.translate(0, crownY0 + 3.05, 3.22);
     gTri.rotateY(rot);
@@ -938,7 +938,15 @@ function buildCuChiTunnels(ctx: VietnamBuilderContext): void {
     const fx = Math.cos(fa) * 28.0 - 4.0;
     const fz = Math.sin(fa) * 24.0;
     if (fx > 4.0 && fz > -20.0 && fz < 38.0) continue;
-    addColoredSphere(natureParts, '#3a7a28', 0.85, 5, 4, fx, relY(fx, fz) + 0.35, fz, 1.3, 0.5, 1.3);
+    const fy = relY(fx, fz);
+    for (let fr = 0; fr < 6; fr++) {
+      const ang = (fr / 6) * Math.PI * 2 + f * 0.4;
+      const frond = new THREE.BoxGeometry(0.28, 0.06, 1.35);
+      frond.rotateX(-0.38);
+      frond.rotateY(ang);
+      frond.translate(fx + Math.sin(ang) * 0.48, fy + 0.32, fz + Math.cos(ang) * 0.48);
+      natureParts.push(colorizeGeometry(frond, fr % 2 === 0 ? '#356f26' : '#43822e'));
+    }
   }
 
   // Bronze incense tripod in front of Bến Dược Memorial Hall
@@ -965,28 +973,83 @@ function buildCuChiTunnels(ctx: VietnamBuilderContext): void {
   }
   ctx.scene.add(cuChiSmoke.mesh);
 
-  // 11. Lush Perimeter Bamboo Grove with Feathery Drooping Bamboo Foliage Clusters (replacing solid cones!)
+  // 11. Authentic Củ Chi Tropical Rainforest (*Rừng Dầu / Cây Sao*), Feathery Botanical Bamboo Grove
+  //     & Forest-Floor Camouflage Ferns (ref 31_dia_dao_cu_chi.jpg & 97_den_ben_duoc_cu_chi.jpg!)
+  //     Replaces flat green BoxGeometry windmill sticks with UV-mapped leafAtlas bamboo fronds & towering rainforest trees!
   const rand = mulberry32(44091);
-  for (let b = 0; b < 78; b++) {
-    const ang = THREE.MathUtils.lerp(-0.18 * Math.PI, 1.18 * Math.PI, b / 77);
+  const ccLeafParts: THREE.BufferGeometry[] = [];
+  const ccBarkParts: THREE.BufferGeometry[] = [];
+  const ccUp = new THREE.Vector3(0, 1, 0);
+  const ccDir = new THREE.Vector3();
+  const ccQuat = new THREE.Quaternion();
+
+  const addCcSpray = (lx: number, ly: number, lz: number, w: number, h: number, hex: string, yaw: number, pitch = 0.22) => {
+    for (let c = 0; c < 3; c++) {
+      const card = new THREE.PlaneGeometry(w, h);
+      card.rotateX((rand() - 0.5) * 0.30 + pitch);
+      card.rotateY(yaw + (c * Math.PI) / 3 + (rand() - 0.5) * 0.25);
+      card.rotateZ((rand() - 0.5) * 0.20);
+      card.translate(lx, ly, lz);
+      ccLeafParts.push(colorizeGeometry(card, hex));
+    }
+  };
+
+  const addCuChiJungleTree = (lx: number, lz: number, sc: number) => {
+    const ly = relY(lx, lz) - 0.45;
+    const trunkH = (6.8 + rand() * 2.4) * sc;
+    const baseR = 0.34 * sc;
+    const topR = 0.16 * sc;
+    const leanX = (rand() - 0.5) * 0.65 * sc;
+    const leanZ = (rand() - 0.5) * 0.65 * sc;
+    const trunk = new THREE.CylinderGeometry(topR, baseR, trunkH, 6);
+    ccDir.set(leanX, trunkH, leanZ).normalize();
+    ccQuat.setFromUnitVectors(ccUp, ccDir);
+    trunk.applyQuaternion(ccQuat);
+    trunk.translate(lx + leanX * 0.5, ly + trunkH * 0.5, lz + leanZ * 0.5);
+    ccBarkParts.push(trunk);
+
+    const crownX = lx + leanX;
+    const crownY = ly + trunkH * 0.88;
+    const crownZ = lz + leanZ;
+    const jungleGreens = ['#1d4f24', '#2a642c', '#387734', '#4a8338'];
+    for (let b = 0; b < 4; b++) {
+      const ba = (b / 4) * Math.PI * 2 + rand() * 0.55;
+      const bLen = (2.6 + rand() * 1.1) * sc;
+      const bRise = (1.6 + rand() * 0.7) * sc;
+      const bx = Math.cos(ba) * bLen;
+      const bz = Math.sin(ba) * bLen;
+      const bSeg = new THREE.CylinderGeometry(topR * 0.34, topR * 0.68, Math.hypot(bx, bRise, bz), 5);
+      ccDir.set(bx, bRise, bz).normalize();
+      ccQuat.setFromUnitVectors(ccUp, ccDir);
+      bSeg.applyQuaternion(ccQuat);
+      bSeg.translate(crownX + bx * 0.5, crownY + bRise * 0.5, crownZ + bz * 0.5);
+      ccBarkParts.push(bSeg);
+      addCcSpray(crownX + bx, crownY + bRise + 0.3 * sc, crownZ + bz, 4.4 * sc, 2.9 * sc, jungleGreens[b % jungleGreens.length], ba);
+      addCcSpray(crownX + bx * 0.55, crownY + bRise * 0.68 + 0.4 * sc, crownZ + bz * 0.55, 3.6 * sc, 2.4 * sc, jungleGreens[(b + 2) % jungleGreens.length], ba + 0.7);
+    }
+    addCcSpray(crownX, crownY + 2.3 * sc, crownZ, 5.2 * sc, 3.4 * sc, jungleGreens[1], rand() * Math.PI, 0.14);
+  };
+
+  // Feathery bamboo culms with botanical leafAtlas bamboo frond clusters (cleanly replaces green BoxGeometry sticks!)
+  for (let b = 0; b < 68; b++) {
+    const ang = THREE.MathUtils.lerp(-0.18 * Math.PI, 1.18 * Math.PI, b / 67);
     const rad = 32.0 + (b % 4) * 3.0 + rand() * 2.5;
     const tx = Math.cos(ang) * rad - 4.0;
     const tz = Math.sin(ang) * rad + 4.0;
-    // Keep memorial plaza & shooting range clear (Phase 1 Fix!)
     if (tx > 4.0 && tz > -20.0 && tz < 38.0) continue;
     if (Math.hypot(tx + 32.0, tz - 6.0) < 7.5) continue;
     const ty = relY(tx, tz);
-    const h = 9.0 + rand() * 4.8;
-    const leanX = (rand() - 0.5) * 0.18;
-    const leanZ = (rand() - 0.5) * 0.18;
+    const h = 9.0 + rand() * 4.5;
+    const leanX = (rand() - 0.5) * 0.16;
+    const leanZ = (rand() - 0.5) * 0.16;
 
     addColoredCylinder(
       natureParts,
       b % 2 === 0 ? '#5b8f38' : '#4a7b2c',
-      0.08,
-      0.13,
+      0.07,
+      0.12,
       h,
-      6,
+      5,
       tx,
       ty + h * 0.45,
       tz,
@@ -995,23 +1058,63 @@ function buildCuChiTunnels(ctx: VietnamBuilderContext): void {
       leanZ
     );
 
-    // Feathery crossed drooping bamboo foliage blades at upper culm nodes
     const tipX = tx + leanX * h * 0.55;
     const tipZ = tz + leanZ * h * 0.55;
-    for (let l = 0; l < 5; l++) {
-      const la = (l / 5) * Math.PI * 2 + rand() * 0.5;
-      const ly = ty + h - 0.4 - (l % 3) * 0.95;
-      const blade = new THREE.BoxGeometry(0.42, 0.06, 2.35);
-      blade.rotateX(0.45);
-      blade.rotateY(la);
-      blade.translate(tipX + Math.sin(la) * 0.95, ly, tipZ + Math.cos(la) * 0.95);
-      natureParts.push(colorizeGeometry(blade, l % 2 === 0 ? '#3f7a2a' : '#589438'));
-    }
+    addCcSpray(tipX, ty + h - 0.8, tipZ, 3.2, 2.4, b % 2 === 0 ? '#3a722a' : '#4f8936', rand() * Math.PI, 0.28);
+    addCcSpray(tipX, ty + h - 2.6, tipZ, 2.8, 2.1, '#2f6125', rand() * Math.PI, 0.30);
+  }
+
+  // 38 Towering Củ Chi tropical rainforest trees framing Bến Dược 9-story tower, Memorial Hall & thatched Hoàng Cầm village
+  // (Keeps North camera corridor at (-9, -46) -> (+5, +8) 100% unobstructed while screening distant horizon!)
+  const cuChiForestCoords: Array<[number, number, number]> = [
+    // East & SE rainforest wall behind Bến Dược 9-story tower & Memorial Hall (matching ref 97!)
+    [22.0, 28.0, 1.55], [30.0, 22.0, 1.68], [34.0, 12.0, 1.62], [32.0, 2.0, 1.52],
+    [28.0, -8.0, 1.44], [36.0, -4.0, 1.64], [38.0, 24.0, 1.82], [24.0, 38.0, 1.75],
+    [14.0, 42.0, 1.78], [4.0, 44.0, 1.84], [-6.0, 42.0, 1.82], [-16.0, 40.0, 1.78],
+    // Rear South & SW dense Củ Chi jungle behind the thatched Hoàng Cầm huts & bamboo grove
+    [-26.0, 38.0, 1.85], [-34.0, 32.0, 1.78], [-38.0, 22.0, 1.72], [-40.0, 12.0, 1.68],
+    [-38.0, 2.0, 1.62], [-34.0, -8.0, 1.55], [-28.0, -18.0, 1.48], [-22.0, -26.0, 1.38],
+    // Deeper 2nd rainforest layer sealing the southern horizon behind Bến Dược & Củ Chi
+    [12.0, 52.0, 2.05], [-2.0, 54.0, 2.10], [-16.0, 52.0, 2.05], [-30.0, 48.0, 2.00],
+    [-44.0, 38.0, 1.98], [-48.0, 24.0, 1.96], [-48.0, 8.0, 1.92], [38.0, 38.0, 2.02],
+    [44.0, 16.0, 1.95], [42.0, -12.0, 1.78], [30.0, -22.0, 1.48], [22.0, -28.0, 1.38],
+    // Mid-ground courtyard shade trees flanking Bến Dược plaza & Hoàng Cầm village (ref 97 potted/flanking greenery!)
+    [18.5, -14.5, 1.15], [22.5, 6.5, 1.24], [-18.5, 18.5, 1.18], [-24.5, 24.5, 1.26],
+    [10.5, 32.5, 1.28], [-12.5, 30.5, 1.25]
+  ];
+  for (const [fx, fz, sc] of cuChiForestCoords) {
+    addCuChiJungleTree(fx, fz, sc);
+  }
+
+  // 42 Lush jungle ferns & wild tropical undergrowth softening laterite trench walls & secret trapdoor clearings
+  for (let fn = 0; fn < 42; fn++) {
+    const fa = (fn / 42) * Math.PI * 2 + 0.15;
+    const fr = 10.5 + (fn % 4) * 5.2 + rand() * 2.5;
+    const fx = Math.cos(fa) * fr - 2.0;
+    const fz = Math.sin(fa) * fr + 2.0;
+    if (fx > 4.0 && fx < 24.0 && fz > -16.0 && fz < 24.0) continue; // keep Bến Dược paved granite court clear
+    const fy = relY(fx, fz);
+    addCcSpray(fx, fy + 0.55, fz, 1.65 + (fn % 3) * 0.35, 1.05 + (fn % 2) * 0.25, fn % 3 === 0 ? '#3f762e' : '#2c5c26', fa, 0.10);
   }
 
   const cuChiNatureMat =
-    ctx.materialLib?.getOrCreateStandard({ vertexColors: true, roughness: 0.84, metalness: 0.02 }) ??
-    ctx.materials.stone;
+    ctx.materialLib?.getOrCreateStandard({
+      vertexColors: true,
+      map: ctx.materials.stone.map ?? ctx.materials.thatchFiber?.map ?? null,
+      bumpMap: ctx.materials.stone.bumpMap ?? null,
+      bumpScale: 0.035,
+      roughness: 0.90,
+      metalness: 0.02
+    }) ?? ctx.materials.stone;
+  const cuChiLeafMat =
+    ctx.materialLib?.getOrCreateStandard({
+      map: ctx.pbr.leafAtlas,
+      alphaTest: 0.42,
+      vertexColors: true,
+      roughness: 0.85,
+      metalness: 0.0,
+      side: THREE.DoubleSide
+    }) ?? ctx.materials.bark;
   const m41RustedMat =
     ctx.materialLib?.getOrCreateStandard({ color: '#52573d', roughness: 0.78, metalness: 0.24 }) ??
     ctx.materials.bronze;
@@ -1450,6 +1553,8 @@ function buildCuChiTunnels(ctx: VietnamBuilderContext): void {
     makeMergedMesh('CuChiTrapdoorsAndShelter', woodParts, ctx.materials.darkWood),
     makeMergedMesh('CuChiTunnelVoid', voidParts, ctx.materials.darkVoid, false, false),
     makeMergedMesh('CuChiLateriteThatchBamboo', natureParts, cuChiNatureMat),
+    makeMergedMesh('CuChiRainforestTrunks', ccBarkParts, ctx.materials.bark, false, true),
+    makeMergedMesh('CuChiRainforestAndBambooFoliage', ccLeafParts, cuChiLeafMat, false, true),
     makeMergedMesh('CuChiPagodaFinial', goldParts, ctx.materials.gold),
     makeMergedMesh('CuChiBenDuocGraniteStairs', graniteParts, ctx.materials.granite),
     makeMergedMesh('CuChiBenDuocBronzeUrn', bronzeParts, ctx.materials.bronze),
@@ -1794,7 +1899,7 @@ function buildPoNagarNhaTrang(ctx: VietnamBuilderContext): void {
   for (let tier = 0; tier < 3; tier++) {
     const f = 1.0 - tier * 0.24;
     addBox(brickParts, 2.35 * f, 2.85 * f, 0.28, nwX, 2.25 + tier * 0.48, nwZ - 2.18 - tier * 0.14);
-    const leafPeak = new THREE.ConeGeometry(1.18 * f, 1.05 * f, 3);
+    const leafPeak = new THREE.CylinderGeometry(0.04, 1.18 * f, 1.05 * f, 3);
     leafPeak.scale(1.0, 1.0, 0.22);
     leafPeak.translate(nwX, 3.65 + tier * 0.48, nwZ - 2.20 - tier * 0.14);
     brickParts.push(leafPeak);
@@ -1889,7 +1994,7 @@ function buildPoNagarNhaTrang(ctx: VietnamBuilderContext): void {
     ctx
   );
   poNagarBoulderPlaque.name = 'PoNagarEngravedBoulderPlaque';
-  poNagarBoulderPlaque.position.set(bldX, bldY + 1.15, bldZ - 0.96);
+  poNagarBoulderPlaque.position.set(bldX, bldY + 1.15, bldZ - 1.26);
   poNagarBoulderPlaque.rotation.y = Math.PI;
   group.add(poNagarBoulderPlaque);
 
@@ -1916,10 +2021,23 @@ function buildPoNagarNhaTrang(ctx: VietnamBuilderContext): void {
   for (const sx of [-3.6, 3.6]) {
     addBox(graniteParts, 0.85, 2.4, 0.85, sx, lowerGateY + 1.2, -45.7);
   }
+  const poLeafParts: THREE.BufferGeometry[] = [];
+  const poBarkParts: THREE.BufferGeometry[] = [];
+  const pushPoLeafCluster = (lx: number, ly: number, lz: number, cardW: number, cardH: number, hex: string, seed: number, count = 4) => {
+    for (let c = 0; c < count; c++) {
+      const card = new THREE.PlaneGeometry(cardW, cardH);
+      card.rotateX((c % 2 === 0 ? 1 : -1) * (0.28 + (c % 3) * 0.10));
+      card.rotateY((c / count) * Math.PI + seed * 0.7);
+      card.translate(lx, ly, lz);
+      poLeafParts.push(colorizeGeometry(card, hex));
+    }
+  };
   for (const [rx, rz] of [[-12, -48], [12, -48]]) {
     const ry = relY(rx, rz);
     addBox(brickParts, 3.8, 0.48, 1.15, rx, ry + 0.24, rz, 0.35);
-    addColoredSphere(floraParts, '#d43278', 0.68, 5, 4, rx * 0.8, ry + 0.72, rz + 2.5);
+    // Replace floating magenta spheres with grounded bougainvillea floral leaf sprays!
+    pushPoLeafCluster(rx * 0.8, ry + 0.65, rz + 2.5, 1.45, 1.05, '#2b6628', rx, 3);
+    pushPoLeafCluster(rx * 0.8, ry + 1.05, rz + 2.5, 1.15, 0.82, '#c8346e', rx + 5, 3);
   }
   const censer4 = createBronzeIncenseTripodParts(0, mandapaTopY + 1.12, mandapaZ, 0.68);
   graniteParts.push(...censer4.limestoneParts);
@@ -1965,8 +2083,8 @@ function buildPoNagarNhaTrang(ctx: VietnamBuilderContext): void {
     const t = s / (lowerSteps - 1);
     const sz = THREE.MathUtils.lerp(startZ1, endZ1, t);
     const sy = THREE.MathUtils.lerp(startY1, mandapaTopY, t);
-    const groundY = relY(0, sz) - 1.6;
-    const stepH = Math.max(1.2, sy - groundY);
+    const groundY = relY(0, sz) - 3.2;
+    const stepH = Math.max(1.8, sy - groundY);
     addBox(graniteParts, 6.2, stepH, 0.8, 0, sy - stepH * 0.5, sz);
   }
   for (const sx of [-3.4, 3.4]) {
@@ -1996,66 +2114,79 @@ function buildPoNagarNhaTrang(ctx: VietnamBuilderContext): void {
     addBox(graniteParts, 0.65, 1.25, len + 0.6, sx, midY, midZ, 0, -pitch, 0);
   }
 
-  // 5. 12 Flowering Frangipani (*Hoa Sứ / Cây Đại*) Trees framing the Cù Lao hilltop & stairways!
-  // Phase 1 Fix: Relocated 3 trees cleanly outside Exhibition Pavilion, Viewpoint Balcony & Lower Ticket Booth!
-  const frangCoords: Array<[number, number, number]> = [
-    [-21.5, -8.0, 1.05], [-22.0, 4.0, 0.95], [-19.5, 16.5, 1.10],
-    [21.5, -7.5, 1.00], [22.5, 5.5, 1.12], [19.0, 16.8, 0.96],
-    [-14.0, -20.0, 0.92], [14.0, -20.5, 0.98],
-    [-21.5, -33.0, 1.00], [19.5, -31.0, 0.94],
-    [-14.5, -41.5, 0.95], [8.5, -40.0, 1.02]
+  // 5. Lush Botanical Frangipani (*Hoa Sứ / Cây Đại*) & Towering Cù Lao Tropical Sanctuary Trees (ZERO green rock saucers!)
+  // Envelops Cù Lao hilltop flanks & backdrop (matching 32_thap_ba_ponagar.jpg!) while keeping pilgrim stairway sightline 100% open!
+  const poLeafPalette = ['#225924', '#2e6c2b', '#3d7d34', '#1b4b1e', '#4c8b3c'];
+  const frangCoords: Array<[number, number, number, boolean]> = [
+    // Classic flowering frangipani trees flanking upper & lower terraces
+    [-21.5, -8.0, 1.18, true], [-22.0, 4.0, 1.12, true], [-19.5, 16.5, 1.25, true],
+    [21.5, -7.5, 1.15, true], [22.5, 5.5, 1.22, true], [19.0, 16.8, 1.18, true],
+    [-14.5, -20.5, 1.05, true], [14.5, -20.5, 1.08, true],
+    [-21.5, -33.0, 1.12, true], [19.5, -31.0, 1.08, true],
+    [-14.5, -41.5, 1.10, true], [11.5, -40.5, 1.12, true],
+    // Towering Cù Lao Hill coastal banyan/tamarind grove masking distant Saigon skyline & framing red Cham towers!
+    [28.5, -18.0, 1.85, false], [32.0, -6.0, 2.05, false], [30.5, 8.0, 2.15, false],
+    [27.5, 20.5, 2.10, false], [16.0, 26.5, 1.95, false], [4.0, 29.0, 1.85, false],
+    [-8.0, 28.5, 1.90, false], [-22.5, 25.0, 2.05, false], [-30.0, 14.0, 1.95, false],
+    [-31.5, -2.0, 1.85, false], [-28.5, -18.5, 1.75, false], [26.0, -32.0, 1.65, false],
+    [35.0, -24.0, 2.25, false], [36.5, -10.0, 2.35, false], [34.5, 4.0, 2.20, false],
+    [23.5, -42.0, 1.55, false], [-24.0, -42.5, 1.50, false], [-18.5, -49.0, 1.45, false]
   ];
   for (let f = 0; f < frangCoords.length; f++) {
-    const [fx, fz, fs] = frangCoords[f];
+    const [fx, fz, fs, isFrangipani] = frangCoords[f];
     const fy = relY(fx, fz) - 0.35;
-    // Gnarled branching pale grey-brown frangipani trunk & forks
-    addColoredCylinder(floraParts, '#8a7f74', 0.16 * fs, 0.28 * fs, 2.4 * fs, 7, fx, fy + 1.2 * fs, fz);
-    for (let br = 0; br < 4; br++) {
-      const ba = (br / 4) * Math.PI * 2 + f * 0.7;
-      const bx = fx + Math.cos(ba) * 1.15 * fs;
-      const bz = fz + Math.sin(ba) * 1.15 * fs;
-      const by = fy + 2.8 * fs + (br % 2) * 0.4 * fs;
-      addColoredCylinder(
-        floraParts,
-        '#94897c',
-        0.09 * fs,
-        0.14 * fs,
-        1.8 * fs,
-        6,
-        (fx + bx) * 0.5,
-        fy + 2.3 * fs,
-        (fz + bz) * 0.5,
-        -ba,
-        0,
-        0.58
-      );
-      const leafPuff = createSculptedRockGeometry(920 + f * 13 + br, 1.25 * fs, 0.75 * fs, 1.25 * fs, 1);
-      leafPuff.translate(bx, by + 0.45 * fs, bz);
-      floraParts.push(colorizeGeometry(leafPuff, '#2f6e34'));
-      // Creamy-white & golden-centered frangipani blossom clusters
-      for (let bl = 0; bl < 3; bl++) {
-        const bla = ba + bl * 1.1;
-        addColoredSphere(
-          floraParts,
-          bl === 0 ? '#fff6d6' : '#f7f3e8',
-          0.22 * fs,
-          6,
-          5,
-          bx + Math.cos(bla) * 0.65 * fs,
-          by + 0.95 * fs,
-          bz + Math.sin(bla) * 0.65 * fs
-        );
+    const trunkH = (isFrangipani ? 3.2 : 5.8) * fs;
+    addCyl(poBarkParts, 0.16 * fs, 0.30 * fs, trunkH, 6, fx, fy + trunkH * 0.5, fz);
+    const boughs = isFrangipani ? 4 : 5;
+    for (let br = 0; br < boughs; br++) {
+      const ba = (br / boughs) * Math.PI * 2 + f * 0.7;
+      const reach = (isFrangipani ? 1.45 : 2.15) * fs;
+      const bx = fx + Math.cos(ba) * reach;
+      const bz = fz + Math.sin(ba) * reach;
+      const by = fy + trunkH * 0.94 + (br % 2) * 0.45 * fs;
+      const bStart = new THREE.Vector3(fx, fy + trunkH * 0.70, fz);
+      const bEnd = new THREE.Vector3(bx, by, bz);
+      const bDir = new THREE.Vector3().subVectors(bEnd, bStart);
+      const bGeo = new THREE.CylinderGeometry(0.08 * fs, 0.15 * fs, bDir.length(), 5);
+      bGeo.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), bDir.clone().normalize()));
+      bGeo.translate((bStart.x + bEnd.x) * 0.5, (bStart.y + bEnd.y) * 0.5, (bStart.z + bEnd.z) * 0.5);
+      poBarkParts.push(bGeo);
+      const colHex = poLeafPalette[(f + br) % poLeafPalette.length];
+      pushPoLeafCluster(bx, by + 0.45 * fs, bz, (isFrangipani ? 2.7 : 4.0) * fs, (isFrangipani ? 2.1 : 3.2) * fs, colHex, f * 17 + br, 4);
+      if (isFrangipani && br % 2 === 0) {
+        // Subtle creamy-gold frangipani blossom accents on leafAtlas cards
+        pushPoLeafCluster(bx, by + 0.95 * fs, bz, 1.05 * fs, 0.72 * fs, '#f7ecc8', f * 31 + br, 2);
       }
     }
+    // Upper crown cap
+    pushPoLeafCluster(fx, fy + trunkH + 1.15 * fs, fz, (isFrangipani ? 3.0 : 4.4) * fs, (isFrangipani ? 2.2 : 3.3) * fs, poLeafPalette[f % poLeafPalette.length], f * 43, 4);
   }
+  const poLeafMat = ctx.materialLib
+    ? ctx.materialLib.getOrCreateStandard({
+        map: ctx.pbr.leafAtlas,
+        alphaTest: 0.42,
+        vertexColors: true,
+        roughness: 0.85,
+        metalness: 0.02,
+        side: THREE.DoubleSide
+      })
+    : ctx.materials.bark;
+  group.add(
+    makeMergedMesh('PoNagarSanctuaryBark', poBarkParts, ctx.materials.bark, false, true),
+    makeMergedMesh('PoNagarSanctuaryFoliage', poLeafParts, poLeafMat, false, false)
+  );
 
   const blackStoneMat = new THREE.MeshStandardMaterial({
     color: '#25262b',
-    roughness: 0.36,
-    metalness: 0.14
+    map: ctx.materials.granite.map ?? ctx.materials.stone.map ?? null,
+    roughness: 0.72,
+    metalness: 0.08
   });
   const poFloraMat = new THREE.MeshStandardMaterial({
     vertexColors: true,
+    map: ctx.materials.stone.map ?? null,
+    bumpMap: ctx.materials.stone.bumpMap ?? null,
+    bumpScale: 0.06,
     roughness: 0.80,
     metalness: 0.03
   });
@@ -2134,10 +2265,10 @@ function buildPoNagarNhaTrang(ctx: VietnamBuilderContext): void {
     addBox(pnW2Sandstone, 0.85, 0.72, 0.85, -5.2 - lp * 1.4, mandapaTopY + 0.62, mandapaZ - 5.2);
     addCyl(pnW2Sandstone, 0.22, 0.26, 0.45, 6, -5.2 - lp * 1.4, mandapaTopY + 1.18, mandapaZ - 5.2);
   }
-  // [309] Pilgrim incense & lotus-offering vendor kiosks flanking lower Cù Lao Hill entrance gate
+  // [309] Pilgrim incense & lotus-offering vendor kiosks flanking lower Cù Lao Hill entrance gate (deep retaining plinth for hill slope)
   for (const sx of [-6.4, 6.4]) {
     const ky = relY(sx, -44.8);
-    addBox(pnW2Brick, 2.6, 0.88, 1.6, sx, ky + 0.44, -44.8);
+    addBox(pnW2Brick, 2.6, 3.0, 1.6, sx, ky - 0.62, -44.8);
     addBox(pnW2Crimson, 3.0, 0.16, 2.0, sx, ky + 2.35, -44.8);
     addCyl(pnW2Bronze, 0.14, 0.14, 2.3, 5, sx - 1.1, ky + 1.15, -44.8);
     addCyl(pnW2Bronze, 0.14, 0.14, 2.3, 5, sx + 1.1, ky + 1.15, -44.8);
@@ -2672,7 +2803,7 @@ function buildTraSuMelaleucaForest(ctx: VietnamBuilderContext): JunkBoatMotion[]
   const channelZ = (wx: number) => cz + 5.4 * Math.sin((wx - cx) * 0.055);
   const bridgeZ = (wx: number) => cz + 0.42 * (cx - wx) * 0.42 + 4.2 * Math.sin((wx - cx) * 0.085);
 
-  // 1. Expanded 116m × 94m Emerald Duckweed Carpet (`bèo cám`) at y = 0.028m
+  // 1. Expanded 116m × 94m Granular Emerald-Olive Duckweed Carpet (`bèo tấm`) over Dark Reflective Wetland Water!
   const segX = 84;
   const segZ = 68;
   const spanX = 116.0;
@@ -2682,9 +2813,11 @@ function buildTraSuMelaleucaForest(ctx: VietnamBuilderContext): JunkBoatMotion[]
   const duckNormals: number[] = [];
   const duckUvs: number[] = [];
 
-  const c1 = new THREE.Color('#74b838');
-  const c2 = new THREE.Color('#a6d654');
-  const c3 = new THREE.Color('#427c28');
+  // Authentic deep Mekong duckweed palette (replaces neon-lime plastic sheet!)
+  const c1 = new THREE.Color('#3c6d1e');
+  const c2 = new THREE.Color('#64942e');
+  const c3 = new THREE.Color('#234614');
+  const cSedge = new THREE.Color('#787234');
   const tmpCol = new THREE.Color();
 
   for (let ix = 0; ix < segX; ix++) {
@@ -2705,28 +2838,31 @@ function buildTraSuMelaleucaForest(ctx: VietnamBuilderContext): JunkBoatMotion[]
       const ellipseR = Math.hypot((mx - cx) / 56.0, (mz - cz) / 45.5);
       if (ellipseR > 1.0) continue;
 
-      const n = noise2D(mx * 0.24, mz * 0.24, 31.7) * 0.5 + 0.5;
-      const n2 = noise2D(mx * 0.65, mz * 0.65, 11.2) * 0.5 + 0.5;
+      const n = noise2D(mx * 0.22, mz * 0.22, 31.7) * 0.5 + 0.5;
+      const n2 = noise2D(mx * 0.58, mz * 0.58, 11.2) * 0.5 + 0.5;
+      const poolN = noise2D(mx * 0.13, mz * 0.13, 77.3) * 0.5 + 0.5;
 
-      // Softer organic meandering boat-channel margin (ref 100_tra_su_cau_tre_rung_tram.jpg)
+      // Natural organic meandering boat channel + open dark-water wetland puddles peeking between trees!
       const distChan = Math.abs(mz - channelZ(mx));
-      const chanMargin = 2.85 + 0.85 * n2;
+      const chanMargin = 2.6 + 1.35 * n2;
       if (distChan < chanMargin) continue;
-      if (distChan < chanMargin + 1.1 && n < 0.42) continue;
+      if (distChan < chanMargin + 1.6 && n < 0.52) continue;
+      // Carve realistic open reflective wetland water pools inside the flooded forest
+      if (poolN < 0.27 && n2 < 0.56) continue;
+      if (ellipseR > 0.84 && n < 0.42) continue;
 
-      if (ellipseR > 0.86 && n < 0.36) continue;
+      tmpCol.copy(c1).lerp(c2, clampVal(n * 0.68 + n2 * 0.34));
+      if (distChan < chanMargin + 2.4) tmpCol.lerp(c3, 0.42);
+      if (poolN > 0.72 && n2 > 0.55) tmpCol.lerp(cSedge, 0.34);
 
-      tmpCol.copy(c1).lerp(c2, clampVal(n * 0.72 + n2 * 0.35));
-      if (distChan < chanMargin + 1.8) tmpCol.lerp(c3, 0.38);
-
-      const yMat = 0.028;
+      const yMat = 0.036;
       const verts: Array<[number, number, number, number, number]> = [
-        [x0, yMat, z0, u0, v0],
-        [x0, yMat, z1, u0, v1],
-        [x1, yMat, z0, u1, v0],
-        [x1, yMat, z0, u1, v0],
-        [x0, yMat, z1, u0, v1],
-        [x1, yMat, z1, u1, v1]
+        [x0, yMat, z0, u0 * 32.0, v0 * 26.0],
+        [x0, yMat, z1, u0 * 32.0, v1 * 26.0],
+        [x1, yMat, z0, u1 * 32.0, v0 * 26.0],
+        [x1, yMat, z0, u1 * 32.0, v0 * 26.0],
+        [x0, yMat, z1, u0 * 32.0, v1 * 26.0],
+        [x1, yMat, z1, u1 * 32.0, v1 * 26.0]
       ];
       for (const [vx, vy, vz, vu, vv] of verts) {
         duckPositions.push(vx, vy, vz);
@@ -2746,15 +2882,76 @@ function buildTraSuMelaleucaForest(ctx: VietnamBuilderContext): JunkBoatMotion[]
   const duckweedTex = createDuckweedTexture(ctx.renderer);
   ctx.extraTextures.push(duckweedTex);
 
+  // Dark mirror-like tannin-emerald Trà Sư flooded wetland water sheet under the duckweed & canal
+  const wetlandWaterMat = new THREE.MeshStandardMaterial({
+    color: '#0e281b',
+    normalMap: ctx.pbr.granite.normalMap,
+    normalScale: new THREE.Vector2(0.32, 0.32),
+    roughness: 0.22,
+    metalness: 0.14,
+    envMapIntensity: 0.65
+  });
+  ctx.extraMaterials.push(wetlandWaterMat);
+  const wetlandWaterGeo = new THREE.CircleGeometry(57.5, 40);
+  wetlandWaterGeo.rotateX(-Math.PI * 0.5);
+  wetlandWaterGeo.scale(1.02, 1.0, 0.82);
+  wetlandWaterGeo.translate(cx, 0.018, cz);
+  const wetlandWaterMesh = new THREE.Mesh(wetlandWaterGeo, wetlandWaterMat);
+  wetlandWaterMesh.name = 'TraSuWetlandWater';
+  wetlandWaterMesh.receiveShadow = true;
+  group.add(wetlandWaterMesh);
+
+  // Granular procedural bèo tấm shader with high-frequency micro-frond mottling & dappled forest shadows!
   const duckweedMat = new THREE.MeshStandardMaterial({
     vertexColors: true,
     map: duckweedTex,
-    roughness: 0.84,
-    metalness: 0.02,
+    normalMap: ctx.pbr.granite.normalMap,
+    normalScale: new THREE.Vector2(0.85, 0.85),
+    roughness: 0.88,
+    metalness: 0.01,
     polygonOffset: true,
     polygonOffsetFactor: -1,
     polygonOffsetUnits: -1
   });
+  duckweedMat.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vDuckWPos;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvDuckWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+         varying vec3 vDuckWPos;
+         float tsHash(vec2 p) {
+           return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+         }
+         float tsNoise(vec2 p) {
+           vec2 i = floor(p);
+           vec2 f = fract(p);
+           f = f * f * (3.0 - 2.0 * f);
+           return mix(
+             mix(tsHash(i), tsHash(i + vec2(1.0, 0.0)), f.x),
+             mix(tsHash(i + vec2(0.0, 1.0)), tsHash(i + vec2(1.0, 1.0)), f.x),
+             f.y
+           );
+         }`
+      )
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+         float g1 = tsNoise(vDuckWPos.xz * 1.4);
+         float g2 = tsNoise(vDuckWPos.xz * 4.8 + vec2(7.3, 2.9));
+         float g3 = tsNoise(vDuckWPos.xz * 14.5 + vec2(3.1, 11.4));
+         float dapple = smoothstep(0.28, 0.76, tsNoise(vDuckWPos.xz * 0.28));
+         float grain = g1 * 0.35 + g2 * 0.38 + g3 * 0.27;
+         vec3 deepWet = vec3(0.032, 0.088, 0.014);
+         vec3 lushBeo = vec3(0.115, 0.245, 0.028);
+         vec3 dryLeaf = vec3(0.18, 0.14, 0.035);
+         vec3 beoCol = mix(deepWet, lushBeo, smoothstep(0.22, 0.78, grain));
+         beoCol = mix(beoCol, dryLeaf, smoothstep(0.74, 0.92, g2 * 0.6 + g3 * 0.4) * 0.45);
+         diffuseColor.rgb = mix(diffuseColor.rgb * 0.42, beoCol, 0.72) * (0.62 + 0.48 * dapple);`
+      );
+  };
   ctx.extraMaterials.push(duckweedMat);
 
   const duckMesh = new THREE.Mesh(duckGeo, duckweedMat);
@@ -2765,6 +2962,9 @@ function buildTraSuMelaleucaForest(ctx: VietnamBuilderContext): JunkBoatMotion[]
   // 2. Two Traditional *Xuồng Ba Lá* Wooden Sampans in the Open Boat Canal
   const sampanMat = new THREE.MeshStandardMaterial({
     vertexColors: true,
+    map: ctx.materials.darkWood.map ?? null,
+    bumpMap: ctx.materials.darkWood.bumpMap ?? null,
+    bumpScale: 0.06,
     roughness: 0.74,
     metalness: 0.05
   });
@@ -2982,19 +3182,19 @@ function buildTraSuMelaleucaForest(ctx: VietnamBuilderContext): JunkBoatMotion[]
   trunkParts.push(lowerStem, midStem, upperStem, forkA, forkB);
 
   const trunkGeo = mergeNormalized(trunkParts);
-  // FIX TS-01: Authentic mossy grey-brown Melaleuca paperbark gradient (#242d1b wet base -> #696448 moss-bark -> #8f8872 weathered upper, NO bright birch-white!)
+  // FIX TS-01: Authentic damp mossy brown-grey Melaleuca paperbark gradient (#1a2212 wet base -> #4b4a32 damp moss-bark -> #6c644f weathered upper, ZERO pale white sticks!)
   const tPos = trunkGeo.attributes.position;
   const tColors = new Float32Array(tPos.count * 3);
-  const mossBaseCol = new THREE.Color('#242d1b');
-  const midBarkCol = new THREE.Color('#5f623d');
-  const paleBarkCol = new THREE.Color('#8f8872');
+  const mossBaseCol = new THREE.Color('#1a2212');
+  const midBarkCol = new THREE.Color('#4b4a32');
+  const paleBarkCol = new THREE.Color('#6c644f');
   const gradCol = new THREE.Color();
   for (let i = 0; i < tPos.count; i++) {
     const py = tPos.getY(i);
-    if (py < 1.8) {
-      gradCol.copy(mossBaseCol).lerp(midBarkCol, clampVal(py / 1.8));
-    } else if (py < 4.5) {
-      gradCol.copy(midBarkCol).lerp(paleBarkCol, clampVal((py - 1.8) / 2.7));
+    if (py < 2.2) {
+      gradCol.copy(mossBaseCol).lerp(midBarkCol, clampVal(py / 2.2));
+    } else if (py < 5.4) {
+      gradCol.copy(midBarkCol).lerp(paleBarkCol, clampVal((py - 2.2) / 3.2));
     } else {
       gradCol.copy(paleBarkCol);
     }
@@ -3004,16 +3204,22 @@ function buildTraSuMelaleucaForest(ctx: VietnamBuilderContext): JunkBoatMotion[]
   }
   trunkGeo.setAttribute('color', new THREE.BufferAttribute(tColors, 3));
 
+  // Lush multi-tiered enveloping Melaleuca foliage crown spanning mid-canopy (y = 5.4m) to upper crown (y = 13.4m)!
   const canopyParts: THREE.BufferGeometry[] = [];
   const cardOffsets: Array<[number, number, number, number]> = [
-    [0, 13.0, 0, 5.6],
-    [-1.15, 11.7, 0.55, 4.4],
-    [1.15, 11.9, -0.55, 4.4]
+    [0.0, 13.2, 0.0, 6.2],
+    [-1.45, 11.4, 0.65, 5.2],
+    [1.45, 11.1, -0.65, 5.2],
+    [-1.25, 8.2, -0.85, 4.6],
+    [1.30, 7.6, 0.78, 4.5],
+    [0.15, 5.4, -0.25, 3.9]
   ];
-  for (const [ox, oy, oz, sz] of cardOffsets) {
+  for (let ci = 0; ci < cardOffsets.length; ci++) {
+    const [ox, oy, oz, sz] = cardOffsets[ci];
     for (let k = 0; k < 2; k++) {
-      const card = new THREE.PlaneGeometry(sz, sz * 0.88);
-      card.rotateY((k / 2) * Math.PI + 0.4);
+      const card = new THREE.PlaneGeometry(sz, sz * 0.86);
+      card.rotateX((k === 0 ? 1 : -1) * 0.24);
+      card.rotateY((k / 2) * Math.PI + 0.4 + ci * 0.55);
       card.translate(ox, oy, oz);
       canopyParts.push(card);
     }
@@ -3136,20 +3342,39 @@ function buildTraSuMelaleucaForest(ctx: VietnamBuilderContext): JunkBoatMotion[]
   canopyInst.instanceMatrix.needsUpdate = true;
   if (canopyInst.instanceColor) canopyInst.instanceColor.needsUpdate = true;
 
-  // [124][125][126][136] Floating Purple Water Hyacinth (*Lục Bình*), Blooming Lotus, Tall Reeds & Flying White Egrets
+  // [124][125][126][136] Floating Water Hyacinth (*Lục Bình*), Wetland Sedge Reeds (*Cỏ Năn / Lau Sậy*) & White Egrets (ZERO purple/red traffic cones!)
   const wildlifeParts: THREE.BufferGeometry[] = [];
   const randWild = mulberry32(99512);
-  for (let i = 0; i < 36; i++) {
-    const hx = cx + (randWild() - 0.5) * 92;
-    const hz = channelZ(hx) + (randWild() > 0.5 ? 1 : -1) * (2.6 + randWild() * 2.0);
-    addColoredSphere(wildlifeParts, '#3a8832', 0.42, 6, 5, hx, 0.08, hz, 1.2, 0.45, 1.2);
-    addColoredSphere(wildlifeParts, '#9a5de8', 0.18, 6, 5, hx, 0.28, hz);
-    if (i % 3 === 0) {
-      addColoredCylinder(wildlifeParts, '#2d752a', 0.36, 0.36, 0.04, 7, hx + 0.8, 0.06, hz);
-      addColoredSphere(wildlifeParts, '#ec6d94', 0.14, 5, 4, hx + 0.8, 0.16, hz);
+  for (let i = 0; i < 42; i++) {
+    const hx = cx + (randWild() - 0.5) * 94;
+    const bankSign = randWild() > 0.5 ? 1 : -1;
+    const hz = channelZ(hx) + bankSign * (2.6 + randWild() * 2.4);
+    // Natural clustered floating water-hyacinth foliage pads + subtle low lavender cluster (no tall purple cones!)
+    addColoredCylinder(wildlifeParts, '#2d6822', 0.34, 0.38, 0.04, 7, hx, 0.04, hz);
+    addColoredCylinder(wildlifeParts, '#3a7a28', 0.25, 0.28, 0.04, 6, hx + 0.24, 0.045, hz + 0.16);
+    addColoredCylinder(wildlifeParts, '#275c1d', 0.24, 0.26, 0.04, 6, hx - 0.22, 0.045, hz - 0.14);
+    if (i % 2 === 0) {
+      addColoredSphere(wildlifeParts, '#8c72b8', 0.075, 5, 4, hx, 0.11, hz, 1.0, 1.35, 1.0);
     }
-    if (i % 4 === 0) {
-      addColoredCylinder(wildlifeParts, '#5c7c32', 0.03, 0.05, 1.45, 4, hx - 0.7, 0.72, hz);
+    // Golden-olive Mekong wetland sedge reed tufts (*cỏ năn / lau sậy*) along canal banks!
+    const reedCol = i % 3 === 0 ? '#7c7834' : '#4a6e26';
+    for (let r = 0; r < 4; r++) {
+      const ra = (r / 4) * Math.PI * 2 + i * 0.7;
+      const rh = 0.85 + randWild() * 0.95;
+      addColoredCylinder(
+        wildlifeParts,
+        reedCol,
+        0.014,
+        0.032,
+        rh,
+        4,
+        hx + Math.cos(ra) * 0.28,
+        rh * 0.45,
+        hz + Math.sin(ra) * 0.28,
+        ra,
+        0.16 + (r % 2) * 0.12,
+        0
+      );
     }
   }
   for (let fe = 0; fe < 6; fe++) {
@@ -3175,9 +3400,13 @@ function buildTraSuMelaleucaForest(ctx: VietnamBuilderContext): JunkBoatMotion[]
     addColoredSphere(wildlifeParts, '#f8f8f4', 0.085, 6, 5, ex + Math.sin(eYaw) * 0.18, ey + 0.60, ez + Math.cos(eYaw) * 0.18);
     addColoredCone(wildlifeParts, '#e09128', 0.045, 0.24, 5, ex + Math.sin(eYaw) * 0.34, ey + 0.58, ez + Math.cos(eYaw) * 0.34, eYaw, Math.PI * 0.48, 0);
   }
-  const wildlifeMat =
-    ctx.materialLib?.getOrCreateStandard({ vertexColors: true, roughness: 0.78, metalness: 0.04 }) ??
-    ctx.materials.stone;
+  const wildlifeMat = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    map: ctx.materials.stone.map ?? null,
+    roughness: 0.86,
+    metalness: 0.02
+  });
+  ctx.extraMaterials.push(wildlifeMat);
   // ==========================================================================
   // WAVE 2 REAL-WORLD VISUAL QC UPGRADES (321–340) — Low-Poly, castShadow=false
   // ==========================================================================
@@ -3254,10 +3483,10 @@ function buildTraSuMelaleucaForest(ctx: VietnamBuilderContext): JunkBoatMotion[]
       addColoredCylinder(tsW2Bamboo, '#8f6b3e', 0.07, 0.09, 2.85, 5, gateX + 4.8 + ox, 1.22, gateZ + oz);
     }
   }
-  // [337][339][340] Mossy fallen-log bridges, solar canal beacons & woven bamboo waste bins + rest stools
+  // [337][339][340] Mossy fallen-log bridges, weathered dark-bamboo canal guide stakes (NO red brick pillars!) & rest stools
   addColoredCylinder(tsW2Bamboo, '#5c4228', 0.22, 0.26, 4.2, 5, cx + 12.0, 0.18, cz + 14.0, 0.6, Math.PI * 0.5, 0);
   for (const bxM of [cx + 34.0, cx + 42.0]) {
-    addColoredCylinder(tsW2Wild, '#d83828', 0.12, 0.16, 1.2, 5, bxM, 0.55, channelZ(bxM) + 2.8);
+    addColoredCylinder(tsW2Bamboo, '#6a5030', 0.045, 0.06, 1.35, 5, bxM, 0.45, channelZ(bxM) + 2.8);
   }
   for (const pavX of [cx - 18.0, cx + 18.0]) {
     const pavZ = bridgeZ(pavX);
@@ -3361,8 +3590,12 @@ function buildTraSuMelaleucaForest(ctx: VietnamBuilderContext): JunkBoatMotion[]
   for (let bh = 0; bh < 3; bh++) {
     addColoredBox(tsW3Bamboo, '#b88e48', 0.65, 0.55, 0.52, gateX + 6.5 + bh * 0.95, 0.68, gateZ - 4.2);
   }
-  // Wetland timber water-level sluice gate
-  addColoredBox(tsW3Bamboo, '#6e4e2a', 0.24, 2.4, 3.2, cx + 32.0, 0.9, channelZ(cx + 32.0) - 4.2);
+  // Low slatted bamboo mooring jetty & duckweed-boom posts (replaces giant blank brown sluice-gate wall slab!)
+  const jz = channelZ(cx + 32.0) - 4.2;
+  addColoredBox(tsW3Bamboo, '#7c5c34', 0.95, 0.14, 2.8, cx + 32.0, 0.35, jz);
+  for (const jOff of [-1.2, 0, 1.2]) {
+    addColoredCylinder(tsW3Bamboo, '#5c4226', 0.055, 0.07, 1.45, 5, cx + 32.0, 0.35, jz + jOff);
+  }
   // Eco-Park Picnic Gazebo on grounded stilts at arrival clearing
   const pzX = gateX + 9.2;
   const pzZ = gateZ - 6.8;
@@ -3409,12 +3642,23 @@ function buildTraSuMelaleucaForest(ctx: VietnamBuilderContext): JunkBoatMotion[]
   const wtTsR = new THREE.ConeGeometry(3.2, 1.55, 6);
   wtTsR.translate(wtTsX, 4.02, wtTsZ);
   tsW4Thatch.push(wtTsR);
-  // [1097] Wetland Wildlife Research Floating Station (cx + 30, cz + 18) & [1098] Melaleuca Essential-Oil Distillery Hut (gateX + 13.5, gateZ - 8.5)
+  // [1097] Open-Sided Thatched Bamboo Wetland Eco-Observation Pavilion on stilts (replaces blank brown box with flat grey roof!)
   const rsX = cx + 30.0;
   const rsZ = cz + 18.0;
-  addColoredBox(tsW4Bamboo, '#7a5832', 5.8, 0.28, 4.6, rsX, 0.18, rsZ);
-  addColoredBox(tsW4Bamboo, '#9c7442', 4.2, 2.2, 3.2, rsX, 1.42, rsZ);
-  addBox(tsW4Steel, 4.8, 0.18, 3.8, rsX, 2.58, rsZ); // flush solar roof
+  addColoredBox(tsW4Bamboo, '#7a5832', 5.2, 0.22, 4.2, rsX, 0.52, rsZ);
+  for (const ox of [-2.2, 2.2]) {
+    for (const oz of [-1.7, 1.7]) {
+      addColoredCylinder(tsW4Bamboo, '#644626', 0.085, 0.105, 3.4, 5, rsX + ox, 1.35, rsZ + oz);
+    }
+  }
+  // Open bamboo safety rails around stilted deck
+  addColoredBox(tsW4Bamboo, '#b89852', 4.5, 0.08, 0.08, rsX, 1.32, rsZ - 1.7);
+  addColoredBox(tsW4Bamboo, '#b89852', 4.5, 0.08, 0.08, rsX, 1.32, rsZ + 1.7);
+  addColoredBox(tsW4Bamboo, '#b89852', 0.08, 0.08, 3.5, rsX - 2.2, 1.32, rsZ);
+  addColoredBox(tsW4Bamboo, '#b89852', 0.08, 0.08, 3.5, rsX + 2.2, 1.32, rsZ);
+  const rsRoof = createHippedRoofGeometry(5.8, 4.8, 1.6, 0.45, 1.35);
+  rsRoof.translate(rsX, 3.05, rsZ);
+  tsW4Thatch.push(rsRoof);
   const dsX = gateX + 13.5;
   const dsZ = gateZ - 8.5;
   for (const ox of [-1.8, 1.8]) {
@@ -3931,6 +4175,8 @@ function buildMuiCaMau(ctx: VietnamBuilderContext): void {
     if (Math.hypot(mx - 31.7, mz - 480.0) < 5.5) continue; // Oyster Watch-Hut
     if (Math.hypot(mx + 32.0, mz - 484.0) < 6.5) continue; // Dried-Shrimp Pier
     if (Math.hypot(mx - (fcx + 10.0), mz - (fcz + 4.0)) < 6.0) continue; // Drum Pavilion
+    if (Math.hypot(mx + 10.5, mz - 468.0) < 8.5) continue; // Keep POI 46 boardwalk camera corridor unobstructed
+    if (mx > -14.0 && mx < 6.0 && mz > 466.0 && mz < 484.0) continue; // Keep clear sightline to GPS 0001 & Con Tàu
     const m = createMangroveTreeParts(mx, 0.25, mz, 0.85 + randMang() * 0.45, 300 + a);
     mangBarkParts.push(...m.barkParts);
     mangLeafParts.push(...m.leafParts);
@@ -3982,19 +4228,56 @@ function buildMuiCaMau(ctx: VietnamBuilderContext): void {
     addColoredBox(shipParts, '#7a4d28', 0.95, 0.08, 0.32, vx, 0.46, vz, vyaw);
     addColoredCylinder(shipParts, '#b8bec4', 0.028, 0.028, 2.6, 5, vx - Math.sin(vyaw) * 4.5, 0.36, vz - Math.cos(vyaw) * 4.5, vyaw, Math.PI * 0.5 + 0.22, 0);
   }
-  const mangLeafMat = new THREE.MeshStandardMaterial({ color: '#2b6a2c', roughness: 0.62 });
-  ctx.extraMaterials.push(mangLeafMat);
+  // Dense coastal mangrove backdrop curving behind Con Tàu Mũi Cà Mau (matching 35_mui_ca_mau.jpg!)
+  const backdropMangroves: Array<[number, number, number]> = [
+    [-22.0, 502.5, 1.18], [-14.5, 504.5, 1.12], [-7.5, 506.0, 1.05],
+    [8.5, 505.5, 1.10], [15.5, 504.0, 1.18], [23.0, 501.5, 1.15],
+    [29.5, 495.0, 1.20], [32.0, 486.0, 1.12], [28.0, 463.0, 1.15],
+    [-26.0, 486.0, 1.16], [-24.0, 464.0, 1.10], [14.5, 498.5, 1.08]
+  ];
+  for (let bm = 0; bm < backdropMangroves.length; bm++) {
+    const [bmx, bmz, bmSc] = backdropMangroves[bm];
+    const m = createMangroveTreeParts(bmx, 0.25, bmz, bmSc, 900 + bm * 13);
+    mangBarkParts.push(...m.barkParts);
+    mangLeafParts.push(...m.leafParts);
+  }
+  const mangLeafMat = ctx.materialLib
+    ? ctx.materialLib.getOrCreateStandard({
+        map: ctx.pbr.leafAtlas,
+        alphaTest: 0.42,
+        vertexColors: true,
+        roughness: 0.80,
+        metalness: 0.0,
+        side: THREE.DoubleSide
+      })
+    : new THREE.MeshStandardMaterial({
+        map: ctx.pbr.leafAtlas,
+        alphaTest: 0.42,
+        vertexColors: true,
+        roughness: 0.80,
+        metalness: 0.0,
+        side: THREE.DoubleSide
+      });
+  if (!ctx.materialLib) ctx.extraMaterials.push(mangLeafMat);
   group.add(
-    makeMergedMesh('MuiCaMauMangroveRootsAndTrunks', mangBarkParts, ctx.materials.bark),
-    makeMergedMesh('MuiCaMauMangroveCanopies', mangLeafParts, mangLeafMat)
+    makeMergedMesh('MuiCaMauMangroveRootsAndTrunks', mangBarkParts, ctx.materials.bark, false, true),
+    makeMergedMesh('MuiCaMauMangroveCanopies', mangLeafParts, mangLeafMat, false, true)
   );
 
-  const conTauMat = new THREE.MeshStandardMaterial({
-    vertexColors: true,
-    roughness: 0.64,
-    metalness: 0.08
-  });
-  ctx.extraMaterials.push(conTauMat);
+  const conTauMat = ctx.materialLib
+    ? ctx.materialLib.getOrCreateStandard({
+        vertexColors: true,
+        map: ctx.materials.whitePlaster.map ?? ctx.materials.stone.map ?? null,
+        roughness: 0.80,
+        metalness: 0.05
+      })
+    : new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        map: ctx.materials.whitePlaster.map ?? ctx.materials.stone.map ?? null,
+        roughness: 0.80,
+        metalness: 0.05
+      });
+  if (!ctx.materialLib) ctx.extraMaterials.push(conTauMat);
 
   // ==========================================================================
   // WAVE 2 REAL-WORLD VISUAL QC UPGRADES (341–360) — Low-Poly, castShadow=false
@@ -4013,9 +4296,23 @@ function buildMuiCaMau(ctx: VietnamBuilderContext): void {
     }
   }
   addColoredBox(cmW2Ship, '#e6dfd0', 8.2, 3.2, 6.2, musX, deckY + 1.72, musZ);
-  addColoredBox(cmW2Ship, '#243a4d', 6.4, 1.6, 0.18, musX - 4.15, deckY + 1.85, musZ);
+  // Corner timber pilasters, dark eave fascia & multi-facade recessed gallery windows
+  for (const px of [-4.08, 4.08]) {
+    for (const pz of [-3.08, 3.08]) {
+      addBox(cmW2Wood, 0.24, 3.3, 0.24, musX + px, deckY + 1.74, musZ + pz);
+    }
+  }
+  addBox(cmW2Wood, 8.5, 0.22, 6.5, musX, deckY + 3.28, musZ);
+  addColoredBox(cmW2Ship, '#243a4d', 6.4, 1.5, 0.18, musX - 4.15, deckY + 1.85, musZ);
+  addColoredBox(cmW2Ship, '#243a4d', 0.18, 1.5, 4.2, musX + 4.15, deckY + 1.85, musZ);
+  for (const wz of [-3.14, 3.14]) {
+    for (const wx of [-2.4, 0.0, 2.4]) {
+      addBox(cmW2Wood, 1.65, 1.55, 0.14, musX + wx, deckY + 1.85, musZ + wz);
+      addColoredBox(cmW2Ship, '#243a4d', 1.42, 1.32, 0.18, musX + wx, deckY + 1.85, musZ + wz);
+    }
+  }
   const musRoof = createHippedRoofGeometry(10.2, 8.2, 6.4, 0.6, 1.85);
-  musRoof.translate(musX, deckY + 3.32, musZ);
+  musRoof.translate(musX, deckY + 3.28, musZ);
   cmW2Ship.push(colorizeGeometry(musRoof, '#2b6a8a'));
 
   // [342] Coastal Wooden Mangrove Watchtower (Đài Quan Sát Đất Mũi — Phase 1 Fix: moved to (-16.5, 463.5) clear of Spur Viewing Platform!)
@@ -4463,16 +4760,17 @@ function buildPhuQuocIsland(ctx: VietnamBuilderContext): void {
   const boulderParts: THREE.BufferGeometry[] = [];
   const organicParts: THREE.BufferGeometry[] = [];
 
-  // 1. 24m Long Wooden Sunset Pier (*Cầu cảng Hoàng hôn*) extending z = 472 .. 448 in the Southern Sea
+  // 1. 24m Long Wooden Sunset Pier (*Cầu cảng Hoàng hôn*) elevated +1.1m above sparkling shallow turquoise Bãi Sao cove (y = 1.64m)
+  const lagoonY = 1.64;
   const pierX = -335;
-  const pierDeckY = 1.65;
+  const pierDeckY = 2.75;
   addBox(woodParts, 4.4, 0.24, 24.0, pierX, pierDeckY, 460.0);
   // Sunset viewing deck head at z = 450
   addBox(woodParts, 9.6, 0.28, 7.6, pierX, pierDeckY, 450.0);
   // Beach entry ramp meeting sand at z = 472..476
   const beachY = ctx.getHeight(pierX, 476.0);
-  const rampPitch = Math.atan2(pierDeckY - beachY, 4.5);
-  addBox(woodParts, 4.4, 0.24, 5.2, pierX, (pierDeckY + beachY) * 0.5, 474.2, 0, -rampPitch, 0);
+  const rampPitch = Math.atan2(pierDeckY - beachY, 4.8);
+  addBox(woodParts, 4.4, 0.24, 5.4, pierX, (pierDeckY + beachY) * 0.5, 474.2, 0, -rampPitch, 0);
 
   // Deep timber pilings down into seabed (y = -3.0m)
   for (let pz = 448.0; pz <= 472.0; pz += 4.8) {
@@ -4585,7 +4883,7 @@ function buildPhuQuocIsland(ctx: VietnamBuilderContext): void {
     const uz = 478.0 + (u % 2) * 2.2;
     const uy = ctx.getHeight(ux, uz);
     addColoredCylinder(organicParts, '#d4d0c5', 0.03, 0.035, 2.15, 5, ux, uy + 1.05, uz);
-    const canopy = new THREE.ConeGeometry(1.18, 0.42, 7);
+    const canopy = new THREE.CylinderGeometry(0.06, 1.18, 0.42, 7);
     canopy.translate(ux, uy + 2.18, uz);
     organicParts.push(colorizeGeometry(canopy, umbCols[u]));
     addColoredBox(organicParts, '#ebe6da', 0.72, 0.24, 1.75, ux + 0.55, uy + 0.22, uz + 0.3);
@@ -4812,16 +5110,17 @@ function buildPhuQuocIsland(ctx: VietnamBuilderContext): void {
   }
   addColoredBox(organicParts, '#e64228', 0.48, 1.85, 0.12, -329.0, beachY + 0.92, 474.0, 0.25); // surfboard
   addColoredBox(organicParts, '#1e88c4', 0.48, 1.85, 0.12, -328.2, beachY + 0.92, 474.2, 0.18);
-  addBox(woodParts, 4.2, 0.24, 4.2, -326.0, 0.16, 444.0); // floating swim platform raft
+  addBox(woodParts, 4.2, 0.24, 4.2, -326.0, lagoonY + 0.08, 444.0); // floating swim platform raft
 
   group.add(makeMergedMesh('PhuQuocDinhCauStone', dcStoneParts, ctx.materials.stone));
 
-  // 2c. 3 Sculpted Pointed-Prow Blue-and-Red Phú Quốc Fishing Boats with Cabins & Squid-Fishing Booms + 3 Basket Boats!
+  // 2c. 3 Sculpted Pointed-Prow Blue-and-Red Phú Quốc Fishing Boats floating cleanly on the turquoise lagoon (lagoonY = 1.64m!)
   for (const [bx, bz, byaw] of [
-    [-324.0, 460.0, 0.12],
-    [-346.0, 456.0, -0.15],
-    [-320.0, 452.0, 0.25]
+    [-324.0, 458.0, 0.14],
+    [-347.0, 455.0, -0.18],
+    [-318.0, 448.0, 0.26]
   ]) {
+    const boatY = lagoonY - 0.14;
     const fLen = 9.2;
     const fBeam = 2.75;
     const fHull = new THREE.BoxGeometry(fBeam, 1.18, fLen, 6, 3, 12);
@@ -4840,22 +5139,22 @@ function buildPhuQuocIsland(ctx: VietnamBuilderContext): void {
     }
     fHull.computeVertexNormals();
     fHull.rotateY(byaw);
-    fHull.translate(bx, 0.05, bz);
+    fHull.translate(bx, boatY, bz);
     organicParts.push(colorizeGeometry(fHull, '#1f5e9c'));
     // Red upper gunwale & wheelhouse cabin with dark glazed pilot windows
-    addColoredBox(organicParts, '#b83227', 1.85, 1.38, 3.25, bx, 1.28, bz - 0.5, byaw);
-    addColoredBox(organicParts, '#f2efe6', 1.98, 0.16, 3.55, bx, 2.02, bz - 0.5, byaw);
-    addColoredBox(organicParts, '#1c242b', 1.52, 0.52, 0.12, bx + Math.sin(byaw) * 1.15, 1.48, bz - 0.5 + Math.cos(byaw) * 1.15, byaw);
+    addColoredBox(organicParts, '#b83227', 1.85, 1.38, 3.25, bx, boatY + 1.23, bz - 0.5, byaw);
+    addColoredBox(organicParts, '#f2efe6', 1.98, 0.16, 3.55, bx, boatY + 1.97, bz - 0.5, byaw);
+    addColoredBox(organicParts, '#1c242b', 1.52, 0.52, 0.12, bx + Math.sin(byaw) * 1.15, boatY + 1.43, bz - 0.5 + Math.cos(byaw) * 1.15, byaw);
     // Outrigger squid-fishing lamp booms (*cần câu mực*) extending port & starboard + glowing lamp row, boat eyes & lifebuoy
-    addColoredCylinder(organicParts, '#cfd4da', 0.035, 0.045, 3.8, 6, bx, 2.75, bz - 0.4, byaw);
-    addColoredCylinder(organicParts, '#cfd4da', 0.025, 0.025, 5.4, 5, bx, 3.85, bz - 0.4, byaw, 0, Math.PI * 0.5);
+    addColoredCylinder(organicParts, '#cfd4da', 0.035, 0.045, 3.8, 6, bx, boatY + 2.70, bz - 0.4, byaw);
+    addColoredCylinder(organicParts, '#cfd4da', 0.025, 0.025, 5.4, 5, bx, boatY + 3.80, bz - 0.4, byaw, 0, Math.PI * 0.5);
     for (const side of [-1, 1]) {
       const eyeX = bx + Math.sin(byaw) * 3.1 + Math.cos(byaw) * side * 0.52;
       const eyeZ = bz + Math.cos(byaw) * 3.1 - Math.sin(byaw) * side * 0.52;
-      addColoredSphere(organicParts, '#e63228', 0.16, 6, 4, eyeX, 0.92, eyeZ);
+      addColoredSphere(organicParts, '#e63228', 0.16, 6, 4, eyeX, boatY + 0.87, eyeZ);
       for (const bOff of [-2.0, -1.2, 1.2, 2.0]) {
         const bulb = new THREE.SphereGeometry(0.12, 5, 4);
-        bulb.translate(bx + Math.cos(byaw) * bOff, 3.68, bz - 0.4 - Math.sin(byaw) * bOff);
+        bulb.translate(bx + Math.cos(byaw) * bOff, boatY + 3.63, bz - 0.4 - Math.sin(byaw) * bOff);
         lanternCoreParts.push(bulb);
       }
     }
@@ -4912,12 +5211,17 @@ function buildPhuQuocIsland(ctx: VietnamBuilderContext): void {
     [-355, 499, -0.30, -0.12],
     [-320, 499, 0.28, -0.15],
     [-339, 508, -0.12, 0.15],
-    [-330, 512, 0.15, 0.20]
+    [-330, 512, 0.15, 0.20],
+    // Leaning Bãi Sao shoreline coconut palms curving gracefully out over white sand & turquoise surf
+    [-341, 470, -0.18, -0.78],
+    [-329, 469, 0.12, -0.82],
+    [-316, 471, 0.28, -0.74],
+    [-350, 472, -0.32, -0.72]
   ];
   for (let p = 0; p < palmSpecs.length; p++) {
     const [px, pz, leanX, leanZ] = palmSpecs[p];
     const py = ctx.getHeight(px, pz) - 0.65;
-    const palmH = 10.2 + rand() * 3.8; // 10-14m tall!
+    const palmH = 9.8 + rand() * 4.2; // 10-14m tall!
 
     const p0 = new THREE.Vector3(px, py, pz);
     const p1 = new THREE.Vector3(px + leanX * 0.9, py + palmH * 0.34, pz + leanZ * 0.9);
@@ -4926,8 +5230,8 @@ function buildPhuQuocIsland(ctx: VietnamBuilderContext): void {
     const palmCurve = new THREE.CatmullRomCurve3([p0, p1, p2, p3]);
     const trunkGeo = createSmoothTaperedTubeGeometry(
       palmCurve,
-      10,
-      6,
+      7,
+      5,
       (t) => THREE.MathUtils.lerp(0.38, 0.16, t) * (1.0 + 0.05 * Math.sin(t * Math.PI * 14.0))
     );
     organicParts.push(colorizeGeometry(trunkGeo, p % 2 === 0 ? '#8a7054' : '#7b6248'));
@@ -4938,30 +5242,30 @@ function buildPhuQuocIsland(ctx: VietnamBuilderContext): void {
 
     for (let c = 0; c < 3; c++) {
       const ca = (c / 3) * Math.PI * 2;
-      const nut = new THREE.SphereGeometry(0.24, 6, 4);
+      const nut = new THREE.SphereGeometry(0.24, 5, 4);
       nut.translate(curX + Math.cos(ca) * 0.34, curY - 0.25, curZ + Math.sin(ca) * 0.34);
       organicParts.push(colorizeGeometry(nut, c % 2 === 0 ? '#5c8c2a' : '#6a4822'));
     }
 
-    const numFronds = 9;
+    const numFronds = 10;
     for (let f = 0; f < numFronds; f++) {
       const ang = (f / numFronds) * Math.PI * 2 + p * 0.4;
-      const frondLen = 4.0 + rand() * 1.0;
-      const frondGeo = new THREE.PlaneGeometry(1.22, frondLen, 1, 4);
+      const frondLen = 4.2 + rand() * 1.1;
+      const frondGeo = new THREE.PlaneGeometry(1.36, frondLen, 1, 3);
       const fPos = frondGeo.attributes.position;
       for (let vi = 0; vi < fPos.count; vi++) {
         const fx = fPos.getX(vi);
         const fy = fPos.getY(vi);
         const ft = (fy + frondLen * 0.5) / frondLen;
-        const archY = Math.sin(ft * Math.PI * 0.65) * 1.25 - Math.pow(ft, 2.0) * 1.95;
+        const archY = Math.sin(ft * Math.PI * 0.65) * 1.32 - Math.pow(ft, 2.0) * 2.15;
         const archZ = ft * frondLen;
-        const taperW = Math.sin(ft * Math.PI) * 1.18 + 0.14;
+        const taperW = Math.sin(ft * Math.PI) * 1.24 + 0.14;
         fPos.setXYZ(vi, fx * taperW, archY, archZ);
       }
       frondGeo.computeVertexNormals();
       frondGeo.rotateY(ang);
       frondGeo.translate(curX, curY, curZ);
-      organicParts.push(colorizeGeometry(frondGeo, f % 2 === 0 ? '#368a30' : '#4ea63c'));
+      organicParts.push(colorizeGeometry(frondGeo, f % 3 === 0 ? '#2f7a2c' : f % 3 === 1 ? '#449836' : '#58ac42'));
     }
   }
 
@@ -5001,24 +5305,104 @@ function buildPhuQuocIsland(ctx: VietnamBuilderContext): void {
     addColoredBox(organicParts, cOff < 0 ? '#d93228' : '#1b72b5', 2.4, 1.85, 3.4, gPt.x, gPt.y - 3.1, gPt.z);
     addColoredBox(organicParts, '#9ad8ee', 2.48, 0.72, 2.6, gPt.x, gPt.y - 2.95, gPt.z);
   }
-  // Curved white-sand & shallow turquoise coral sandbar shelf framing Bãi Sao beach cove
-  const sandShelf = new THREE.CylinderGeometry(36.0, 40.0, 0.35, 16);
-  sandShelf.scale(1.15, 1.0, 0.52);
-  sandShelf.translate(-335.0, -0.02, 474.0);
-  organicParts.push(colorizeGeometry(sandShelf, '#e6d8b4'));
-  // Lush emerald coastal jungle backdrop domes behind Phú Quốc crescent hills
-  const pqHillSpots: Array<[number, number, number]> = [
-    [-358, 526, 7.5],
-    [-335, 540, 8.8],
-    [-312, 530, 7.8],
-    [-374, 512, 6.8]
-  ];
-  for (let h = 0; h < pqHillSpots.length; h++) {
-    const [hx, hz, hr] = pqHillSpots[h];
-    const hy = ctx.getHeight(hx, hz);
-    const canopy = createSculptedRockGeometry(960 + h * 13, hr, hr * 0.56, hr * 0.92, 1);
-    canopy.translate(hx, hy + hr * 0.32, hz);
-    organicParts.push(colorizeGeometry(canopy, h % 2 === 0 ? '#28642d' : '#357834'));
+  // Crystal-clear shallow turquoise Bãi Sao lagoon cove (matching 36_dao_phu_quoc.jpg!) + lacy white surf-foam wave ribbons lapping the white-sand shore
+  const lagoonShape = new THREE.Shape();
+  lagoonShape.absellipse(0, 0, 44.0, 21.5, 0, Math.PI * 2, false, 0);
+  const lagoonGeo = new THREE.ShapeGeometry(lagoonShape, 28);
+  lagoonGeo.rotateX(-Math.PI * 0.5);
+  const lagoonMat = ctx.materialLib
+    ? ctx.materialLib.getOrCreateStandard({
+        color: '#20a8b8',
+        emissive: new THREE.Color('#0c4856'),
+        emissiveIntensity: 0.14,
+        roughness: 0.15,
+        metalness: 0.15,
+        transparent: true,
+        opacity: 0.88
+      })
+    : new THREE.MeshStandardMaterial({
+        color: '#20a8b8',
+        roughness: 0.15,
+        metalness: 0.15,
+        transparent: true,
+        opacity: 0.88
+      });
+  if (!ctx.materialLib) ctx.extraMaterials.push(lagoonMat);
+  const lagoonMesh = new THREE.Mesh(lagoonGeo, lagoonMat);
+  lagoonMesh.name = 'PhuQuocBaiSaoTurquoiseLagoon';
+  lagoonMesh.position.set(-335.0, lagoonY, 452.0);
+  lagoonMesh.receiveShadow = true;
+  group.add(lagoonMesh);
+  for (let wf = 0; wf < 3; wf++) {
+    const surfCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-366.0 + wf * 3.5, 0.0, 469.5 - wf * 4.2),
+      new THREE.Vector3(-348.0, 0.0, 467.2 - wf * 4.0),
+      new THREE.Vector3(-324.0, 0.0, 467.0 - wf * 3.8),
+      new THREE.Vector3(-304.0 - wf * 3.0, 0.0, 469.8 - wf * 4.2)
+    ]);
+    const surfGeo = createSmoothTaperedTubeGeometry(surfCurve, 12, 4, (t) => Math.sin(t * Math.PI) * (0.48 - wf * 0.08) + 0.08);
+    surfGeo.scale(1.0, 0.06, 1.0);
+    surfGeo.translate(0, lagoonY + 0.05, 0);
+    organicParts.push(colorizeGeometry(surfGeo, wf === 0 ? '#f7fbfc' : '#cdeef4'));
+  }
+
+  // Lush 42-tree Phú Quốc National Park Tropical Rainforest Canopy blanketing crescent hills (replaces cartoony green rock-dome mushroom blobs!)
+  const pqJungleBark: THREE.BufferGeometry[] = [];
+  const pqJungleLeaves: THREE.BufferGeometry[] = [];
+  const pqLeafPalette = ['#235a2a', '#2e6e32', '#3a7f3a', '#1c4d24', '#4a8e40'];
+  const addPhuQuocJungleTree = (tx: number, tz: number, h: number, spread: number, seed: number) => {
+    const ty = ctx.getHeight(tx, tz);
+    if (ty < 0.35) return;
+    addCyl(pqJungleBark, 0.16 * (h / 10), 0.34 * (h / 10), h + 1.4, 5, tx, ty + (h - 1.4) * 0.5, tz);
+    const tiers = h >= 11.0 ? 3 : 2;
+    for (let ti = 0; ti < tiers; ti++) {
+      const frac = ti / Math.max(1, tiers - 1);
+      const tierY = ty + h * (0.46 + frac * 0.44);
+      const tierW = spread * (1.26 - frac * 0.28);
+      const tierH = tierW * 0.74;
+      const colHex = pqLeafPalette[(Math.abs(Math.round(seed)) + ti) % pqLeafPalette.length];
+      for (let a = 0; a < 3; a++) {
+        const ang = (seed * 0.67 + ti * 0.52 + (a * Math.PI) / 3) % Math.PI;
+        const card = new THREE.PlaneGeometry(tierW, tierH);
+        card.rotateX(a === 0 ? 0.20 : a === 1 ? -0.16 : 0.08);
+        card.rotateY(ang);
+        card.translate(tx, tierY, tz);
+        pqJungleLeaves.push(colorizeGeometry(card, colHex));
+      }
+    }
+  };
+  const pqForestRng = mulberry32(474701);
+  // Dense crescent rainforest hills wrapping behind Bãi Sao, Dinh Cậu headland & Sunset Town ridge (matching ref 36!)
+  for (let i = 0; i < 42; i++) {
+    const arcT = (i / 41) * 2.0 - 1.0; // -1..+1 across crescent
+    const row = i % 3;
+    const fx = -336.0 + arcT * 48.0 + (pqForestRng() - 0.5) * 6.5;
+    const fz = 506.0 + (1.0 - arcT * arcT) * 24.0 + row * 11.5 + (pqForestRng() - 0.5) * 5.0;
+    const fh = 9.5 + row * 3.2 + pqForestRng() * 5.5;
+    const fSpread = 6.8 + row * 1.8 + pqForestRng() * 3.2;
+    addPhuQuocJungleTree(fx, fz, fh, fSpread, 7100 + i * 11);
+  }
+  // Mid-slope rainforest trees clothing the hillside directly behind Clock Tower & Bãi Sao village (continuous jungle canopy!)
+  for (const [mx, mz, mh, msp] of [
+    [-316, 504, 11.2, 7.6],
+    [-324, 507, 12.0, 8.0],
+    [-332, 509, 11.5, 7.8],
+    [-340, 508, 12.2, 8.2],
+    [-348, 506, 10.8, 7.4],
+    [-320, 514, 13.0, 8.6],
+  ]) {
+    addPhuQuocJungleTree(mx, mz, mh, msp, 7600 + mx + mz);
+  }
+  // Coastal sea-almond & tropical broadleaf rainforest framing Miếu Dinh Cậu headland & West ridge
+  addPhuQuocJungleTree(dcX - 4.0, dcZ + 4.8, 6.4, 4.6, 7801);
+  addPhuQuocJungleTree(dcX - 7.5, dcZ + 9.0, 8.2, 5.8, 7802);
+  addPhuQuocJungleTree(dcX + 8.0, dcZ + 11.0, 7.6, 5.4, 7803);
+  for (const [wx, wz, wh, wsp] of [
+    [-356, 512, 13.5, 8.8], [-364, 516, 14.2, 9.2], [-372, 512, 13.0, 8.6],
+    [-360, 524, 15.0, 9.4], [-370, 524, 14.5, 9.2], [-378, 520, 13.8, 8.8],
+    [-352, 522, 14.0, 9.0], [-366, 532, 15.2, 9.6]
+  ]) {
+    addPhuQuocJungleTree(wx, wz, wh, wsp, 7850 + wx + wz);
   }
 
   // 4. Granite Cove Boulders along beach points (DELETED duplicate boulder at [-372, 476] clipping Dinh Cậu!)
@@ -5038,12 +5422,36 @@ function buildPhuQuocIsland(ctx: VietnamBuilderContext): void {
     boulderParts.push(rock);
   }
 
-  const phuQuocOrganicMat = new THREE.MeshStandardMaterial({
-    vertexColors: true,
-    roughness: 0.78,
-    metalness: 0.04,
-    side: THREE.DoubleSide
-  });
+  const phuQuocOrganicMat = ctx.materialLib
+    ? ctx.materialLib.getOrCreateStandard({
+        vertexColors: true,
+        map: ctx.materials.whitePlaster.map ?? ctx.materials.stone.map ?? null,
+        roughness: 0.80,
+        metalness: 0.05
+      })
+    : new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        map: ctx.materials.whitePlaster.map ?? ctx.materials.stone.map ?? null,
+        roughness: 0.80,
+        metalness: 0.05
+      });
+  const pqJungleLeafMat = ctx.materialLib
+    ? ctx.materialLib.getOrCreateStandard({
+        map: ctx.pbr.leafAtlas,
+        alphaTest: 0.42,
+        vertexColors: true,
+        roughness: 0.80,
+        metalness: 0.0,
+        side: THREE.DoubleSide
+      })
+    : new THREE.MeshStandardMaterial({
+        map: ctx.pbr.leafAtlas,
+        alphaTest: 0.42,
+        vertexColors: true,
+        roughness: 0.80,
+        metalness: 0.0,
+        side: THREE.DoubleSide
+      });
   const pierPoolMat = ctx.sharedShaders
     ? ctx.sharedShaders.warmLightPool.material
     : (() => {
@@ -5052,7 +5460,7 @@ function buildPhuQuocIsland(ctx: VietnamBuilderContext): void {
       ctx.animatedUniforms?.push(res.uniforms);
       return res.material;
     })();
-  ctx.extraMaterials.push(phuQuocOrganicMat);
+  if (!ctx.materialLib) ctx.extraMaterials.push(phuQuocOrganicMat, pqJungleLeafMat);
 
   // ==========================================================================
   // WAVE 2 REAL-WORLD VISUAL QC UPGRADES (361–380) — Low-Poly, castShadow=false
@@ -5062,11 +5470,9 @@ function buildPhuQuocIsland(ctx: VietnamBuilderContext): void {
   const pqW2Org: THREE.BufferGeometry[] = [];
   const pqW2Glow: THREE.BufferGeometry[] = [];
 
-  // [361][362] Miếu Dinh Cậu interior gilded altar + red silk curtains & sacred headland ancient shade tree (Phase 1 Fix: shifted outward clear of shrine roof!)
+  // [361][362] Miếu Dinh Cậu interior gilded altar + red silk curtains (botanical broadleaf headland trees added above via addPhuQuocJungleTree!)
   addColoredBox(pqW2Org, '#d8a428', 0.95, 0.92, 1.8, dcX + 1.4, dcDeckY + 0.72, dcZ);
   addColoredBox(pqW2Org, '#b82018', 0.12, 1.85, 2.2, dcX + 2.12, dcDeckY + 1.85, dcZ);
-  addCyl(pqW2Wood, 0.22, 0.32, 3.4, 6, dcX - 4.0, dcDeckY + 1.7, dcZ + 3.6);
-  addColoredCone(pqW2Org, '#2d6e2c', 1.6, 1.8, 6, dcX - 4.0, dcDeckY + 3.9, dcZ + 3.6);
   // [363][364] Dương Đông Lighthouse exterior iron maintenance ladder + steel hatch & Lighthouse Keeper's White Cottage
   addColoredBox(pqW2Org, '#262b30', 0.45, 12.6, 0.14, lhX + 1.12, dcDeckY + 6.5, lhZ);
   addColoredBox(pqW2Org, '#3a424a', 0.65, 1.35, 0.16, lhX, dcDeckY + 0.72, lhZ + 1.12);
@@ -5457,6 +5863,8 @@ function buildPhuQuocIsland(ctx: VietnamBuilderContext): void {
     ),
     makeMergedMesh('PhuQuocPierLightPools', lightPoolParts, pierPoolMat, false, false),
     makeMergedMesh('PhuQuocShoreBoulders', boulderParts, ctx.materials.granite),
+    makeMergedMesh('PhuQuocJungleTrunks', pqJungleBark, ctx.materials.bark, false, true),
+    makeMergedMesh('PhuQuocJungleCanopy', pqJungleLeaves, pqJungleLeafMat, false, true),
     makeMergedMesh('PhuQuocPalmsAndThatch', organicParts, phuQuocOrganicMat),
     // Wave 2 merged meshes (castShadow = false, zero new materials!)
     makeMergedMesh('PhuQuocWave2Wood', pqW2Wood, ctx.materials.darkWood, false, true),
@@ -5638,9 +6046,38 @@ function buildConDaoIsland(ctx: VietnamBuilderContext): void {
     graniteParts.push(boulder);
   }
 
-  // 2. Historic Weathered Cream-Stone Cầu Tàu 914 & Arched Colonial Pier Portico
+  // 2. Historic Weathered Cream-Stone Cầu Tàu 914 & Arched Colonial Pier Portico over turquoise Vịnh Côn Sơn bay cove
+  const bayWaterY = 2.08;
   const pierX = 335.0;
-  const pierDeckY = 1.85;
+  const pierDeckY = 2.85;
+  // Sparkling shallow turquoise Vịnh Côn Sơn cove framing Cầu Tàu 914 (shares pooled lagoon water material with Phú Quốc!)
+  const cdBayShape = new THREE.Shape();
+  cdBayShape.absellipse(0, 0, 44.0, 24.0, 0, Math.PI * 2, false, 0);
+  const cdBayGeo = new THREE.ShapeGeometry(cdBayShape, 24);
+  cdBayGeo.rotateX(-Math.PI * 0.5);
+  const cdBayMat = ctx.materialLib
+    ? ctx.materialLib.getOrCreateStandard({
+        color: '#20a8b8',
+        emissive: new THREE.Color('#0c4856'),
+        emissiveIntensity: 0.14,
+        roughness: 0.15,
+        metalness: 0.15,
+        transparent: true,
+        opacity: 0.88
+      })
+    : new THREE.MeshStandardMaterial({
+        color: '#20a8b8',
+        roughness: 0.15,
+        metalness: 0.15,
+        transparent: true,
+        opacity: 0.88
+      });
+  if (!ctx.materialLib) ctx.extraMaterials.push(cdBayMat);
+  const cdBayMesh = new THREE.Mesh(cdBayGeo, cdBayMat);
+  cdBayMesh.name = 'ConDaoVinhConSonCoveWater';
+  cdBayMesh.position.set(335.0, bayWaterY, 439.0);
+  cdBayMesh.receiveShadow = true;
+  group.add(cdBayMesh);
   // Stone pier extending from landward gatehouse (z = 466) out over turquoise cove (z = 426)
   addBox(stoneParts, 6.4, 0.7, 40.0, pierX, pierDeckY - 0.25, 446.0);
   addBox(stoneParts, 10.5, 0.8, 7.6, pierX, pierDeckY - 0.25, 427.5);
@@ -5820,14 +6257,15 @@ function buildConDaoIsland(ctx: VietnamBuilderContext): void {
       }
     }
   }
-  // 2 Sculpted Tapered Curved Wooden Boats moored beside Cầu Tàu 914 (replacing boxy blocks!)
+  // 2 Sculpted Tapered Curved Wooden Boats floating cleanly on Vịnh Côn Sơn turquoise cove beside Cầu Tàu 914!
   for (const [bx, bz, byaw] of [
     [pierX - 7.8, 438.0, 0.15],
     [pierX + 8.4, 444.0, -0.22]
   ]) {
+    const boatY = bayWaterY - 0.14;
     const bLen = 8.6;
     const bBeam = 2.55;
-    const bHull = new THREE.BoxGeometry(bBeam, 1.05, bLen, 6, 3, 12);
+    const bHull = new THREE.BoxGeometry(bBeam, 1.05, bLen, 5, 2, 8);
     const bp = bHull.attributes.position;
     for (let i = 0; i < bp.count; i++) {
       let x = bp.getX(i);
@@ -5843,11 +6281,11 @@ function buildConDaoIsland(ctx: VietnamBuilderContext): void {
     }
     bHull.computeVertexNormals();
     bHull.rotateY(byaw);
-    bHull.translate(bx, 0.04, bz);
+    bHull.translate(bx, boatY, bz);
     woodParts.push(bHull);
     // Wooden pilot cabin & white cabin roof cap
-    addBox(woodParts, 1.75, 1.12, 2.85, bx, 1.15, bz - 0.35, byaw);
-    addBox(whiteParts, 1.92, 0.14, 3.15, bx, 1.78, bz - 0.35, byaw);
+    addBox(woodParts, 1.75, 1.12, 2.85, bx, boatY + 1.11, bz - 0.35, byaw);
+    addBox(whiteParts, 1.92, 0.14, 3.15, bx, boatY + 1.74, bz - 0.35, byaw);
   }
 
   // 3. Hàng Dương 21.6m Memorial Obelisk, Bronze Reliefs, Authentic 4-Pillar Tứ Trụ + Pure-White 3-Arch Tam Quan Gate at (335, 510)
@@ -5972,28 +6410,53 @@ function buildConDaoIsland(ctx: VietnamBuilderContext): void {
     whiteParts.push(...sideFinial.mainParts, ...sideFinial.goldParts);
   }
 
+  // Botanical leafAtlas foliage arrays for Vườn Quốc Gia Côn Đảo Rainforest, Coastal Casuarina (*Phi Lao*) & Ancient Sea-Almond (*Cây Bàng*) — replaces all stacked-sphere, cone & pancake primitives!
+  const cdBotanicalLeaves: THREE.BufferGeometry[] = [];
+  const cdForestPalette = ['#235a2a', '#2e6e32', '#3a7f3a', '#1f5027', '#4b863e'];
+  const addConDaoBotanicalTree = (
+    tx: number,
+    tz: number,
+    h: number,
+    spread: number,
+    seed: number,
+    palette: string[] = cdForestPalette,
+    slenderCasuarina = false
+  ) => {
+    const ty = ctx.getHeight(tx, tz);
+    if (ty < 0.25) return;
+    addCyl(woodParts, slenderCasuarina ? 0.10 : 0.18, slenderCasuarina ? 0.22 : 0.36, h + 1.2, 5, tx, ty + (h - 1.0) * 0.5, tz);
+    const tiers = slenderCasuarina ? 3 : h >= 10.5 ? 3 : 2;
+    for (let ti = 0; ti < tiers; ti++) {
+      const frac = ti / Math.max(1, tiers - 1);
+      const tierY = ty + h * (slenderCasuarina ? 0.42 + frac * 0.48 : 0.50 + frac * 0.42);
+      const tierW = spread * (slenderCasuarina ? 1.05 - frac * 0.38 : 1.24 - frac * 0.26);
+      const tierH = tierW * (slenderCasuarina ? 1.18 : 0.74);
+      const colHex = palette[(Math.abs(Math.round(seed)) + ti) % palette.length];
+      for (let a = 0; a < 3; a++) {
+        const ang = (seed * 0.71 + ti * 0.55 + (a * Math.PI) / 3) % Math.PI;
+        const card = new THREE.PlaneGeometry(tierW, tierH);
+        card.rotateX(a === 0 ? 0.18 : a === 1 ? -0.15 : 0.06);
+        card.rotateY(ang);
+        card.translate(tx, tierY, tz);
+        cdBotanicalLeaves.push(colorizeGeometry(card, colHex));
+      }
+    }
+  };
+
   // Coastal Casuarina (*Phi Lao*) Grove lining Côn Đảo's bay shoreline (ref 37_con_dao_vinh_con_son.jpg)
   const randPhiLao = mulberry32(37104);
-  for (let p = 0; p < 24; p++) {
-    const tFrac = p / 23;
+  const phiLaoPalette = ['#39633a', '#467443', '#2e5732', '#52804a'];
+  for (let p = 0; p < 22; p++) {
+    const tFrac = p / 21;
     const px = THREE.MathUtils.lerp(292.0, 378.0, tFrac) + (randPhiLao() - 0.5) * 4.5;
     const pz = 468.0 + Math.sin(tFrac * Math.PI) * 8.0 + (randPhiLao() - 0.5) * 5.0;
-    if (Math.abs(px - pierX) < 19.0) continue; // Phase 1 Fix: clear of Cầu Tàu 914 Arcade!
+    if (Math.abs(px - pierX) < 19.0) continue; // clear of Cầu Tàu 914 Arcade
     if (Math.hypot(px - (pierX - 28.0), pz - (portZ - 2.0)) < 11.0) continue; // clear of Governor's Palace
     if (Math.hypot(px - (pierX + 24.5), pz - (portZ - 1.5)) < 8.5) continue; // clear of Customs House
     if (Math.hypot(px - 368.5, pz - 464.5) < 6.0) continue; // clear of Sea-Turtle Hatchery
     if (px > 292.0 && px < 320.0 && pz > 469.0 && pz < 508.0) continue; // clear of Phú Hải Prison
-    const py = ctx.getHeight(px, pz);
-    if (py < 0.25) continue;
-    const ph = 10.5 + randPhiLao() * 5.0;
-    addCyl(woodParts, 0.12, 0.22, ph * 0.72, 6, px, py + ph * 0.36, pz);
-    for (let cTier = 0; cTier < 3; cTier++) {
-      const cr = (2.1 - cTier * 0.42) * (0.9 + randPhiLao() * 0.2);
-      const ch = 3.2 - cTier * 0.4;
-      const cone = new THREE.ConeGeometry(cr, ch, 7);
-      cone.translate(px, py + ph * 0.52 + cTier * 1.9, pz);
-      leafParts.push(colorizeGeometry(cone, cTier % 2 === 0 ? '#4a6b42' : '#3d5c37'));
-    }
+    const ph = 9.8 + randPhiLao() * 4.5;
+    addConDaoBotanicalTree(px, pz, ph, 4.4 + randPhiLao() * 1.4, 3710 + p * 13, phiLaoPalette, true);
   }
 
   const cdUrn = createBronzeIncenseTripodParts(cx, memY + 1.5, cz - 7.5, 0.95);
@@ -6051,12 +6514,12 @@ function buildConDaoIsland(ctx: VietnamBuilderContext): void {
   addCyl(bronzeParts, 0.18, 0.15, 0.24, 8, vtsX, vtsY + 0.76, vtsZ + 1.85);
   goldParts.push(new THREE.ConeGeometry(0.28, 0.18, 8).translate(vtsX - 0.38, vtsY + 0.74, vtsZ + 1.85));
   for (let lk = 0; lk < 4; lk++) {
-    whiteParts.push(new THREE.SphereGeometry(0.09, 5, 4).translate(vtsX + 0.32 + lk * 0.08, vtsY + 0.72, vtsZ + 1.82));
+    whiteParts.push(new THREE.CylinderGeometry(0.03, 0.09, 0.14, 6).translate(vtsX + 0.32 + lk * 0.08, vtsY + 0.72, vtsZ + 1.82));
   }
   // [187][193][194][195][197][198] White Hoa Lê Ki Ma Blossom Tree at Võ Thị Sáu Shrine, Waterfront Promenade, Secondary Fishing Pier & Benches
   candleGlowParts.push(
-    new THREE.SphereGeometry(0.11, 5, 4).translate(vtsX - 0.45, vtsY + 0.75, vtsZ + 2.08),
-    new THREE.SphereGeometry(0.11, 5, 4).translate(vtsX + 0.45, vtsY + 0.75, vtsZ + 2.08)
+    new THREE.CylinderGeometry(0.02, 0.08, 0.18, 6).translate(vtsX - 0.45, vtsY + 0.75, vtsZ + 2.08),
+    new THREE.CylinderGeometry(0.02, 0.08, 0.18, 6).translate(vtsX + 0.45, vtsY + 0.75, vtsZ + 2.08)
   );
   addCyl(woodParts, 0.12, 0.16, 2.8, 6, vtsX - 1.8, vtsY + 1.4, vtsZ);
   const lkCrown = createSculptedRockGeometry(91488, 1.45, 0.95, 1.45, 1);
@@ -6101,22 +6564,17 @@ function buildConDaoIsland(ctx: VietnamBuilderContext): void {
     woodParts.push(...bang.barkParts);
     leafParts.push(...bang.canopyParts);
   }
-  for (let t = 0; t < 10; t++) {
-    const ta = (t / 10) * Math.PI * 2 + 0.35;
+  const bangSeasonalPalette = ['#2e6b2d', '#3a7d34', '#9e4c24', '#265c29', '#4c883c'];
+  for (let t = 0; t < 12; t++) {
+    const ta = (t / 12) * Math.PI * 2 + 0.35;
     const tr = 28.0 + randCd() * 14.0;
     const tx = cx + Math.cos(ta) * tr;
     const tz = cz + Math.sin(ta) * tr;
     if (Math.abs(tx - pierX) < 18.0 && tz < 478.0) continue;
-    if (Math.hypot(tx - dtX, tz - dtZ) < 10.0) continue; // Phase 1 Fix: clear of Đền Thờ Côn Đảo
+    if (Math.hypot(tx - dtX, tz - dtZ) < 10.0) continue; // clear of Đền Thờ Côn Đảo
     if (Math.hypot(tx - 374.0, tz - 484.0) < 11.0) continue; // clear of Hòn Bảy Cạnh Lighthouse
     if (tx > 284.0 && tx < 322.0 && tz > 468.0 && tz < 508.0) continue; // clear of Prison & Museum
-    const ty = ctx.getHeight(tx, tz);
-    addCyl(woodParts, 0.36, 0.58, 7.2, 8, tx, ty + 3.4, tz);
-    for (let tier = 0; tier < 3; tier++) {
-      const cPad = createSculptedRockGeometry(9200 + t * 17 + tier, 3.8 - tier * 0.7, 0.85, 3.8 - tier * 0.7, 1);
-      cPad.translate(tx, ty + 6.4 + tier * 1.45, tz);
-      leafParts.push(colorizeGeometry(cPad, tier === 2 && t % 3 === 0 ? '#a85124' : tier % 2 === 0 ? '#2e6b2d' : '#3a7d34'));
-    }
+    addConDaoBotanicalTree(tx, tz, 8.8 + randCd() * 3.4, 6.8 + randCd() * 2.2, 9200 + t * 17, bangSeasonalPalette, false);
   }
 
   // Iconic Hòn Bảy Cạnh / Côn Đảo White Colonial Lighthouse perched on Eastern Granite Headland (374, 484)
@@ -6151,23 +6609,60 @@ function buildConDaoIsland(ctx: VietnamBuilderContext): void {
   for (let fr = 0; fr < 4; fr++) {
     addCyl(goldParts, 0.025, 0.025, 1.38, 4, cdLhX + Math.cos((fr / 4) * Math.PI * 2) * 0.80, cdLhY + 14.7, cdLhZ + Math.sin((fr / 4) * Math.PI * 2) * 0.80);
   }
-  const lhDome = new THREE.ConeGeometry(1.12, 1.25, 10);
+  const lhDome = new THREE.CylinderGeometry(0.08, 1.12, 1.25, 10);
   lhDome.translate(cdLhX, cdLhY + 16.0, cdLhZ);
   roofParts.push(lhDome);
-  // Lush verdant granite island hill backdrop behind Côn Đảo cove
-  for (const [hx, hz, hr] of [[304, 536, 9.5], [338, 544, 10.5], [368, 530, 9.2]]) {
-    const hy = ctx.getHeight(hx, hz);
-    const hillBush = createSculptedRockGeometry(9400 + Math.round(hx), hr, hr * 0.52, hr * 0.88, 1);
-    hillBush.translate(hx, hy + hr * 0.28, hz);
-    leafParts.push(colorizeGeometry(hillBush, '#265c29'));
+  // Lush 38-tree Vườn Quốc Gia Côn Đảo Mountain Rainforest blanketing the 17.5m granite mountain ridge behind Hàng Dương & Vịnh Côn Sơn (ref 37!)
+  const cdMtnRng = mulberry32(484801);
+  for (let i = 0; i < 38; i++) {
+    const arcT = (i / 37) * 2.0 - 1.0;
+    const row = i % 3;
+    const fx = 335.0 + arcT * 44.0 + (cdMtnRng() - 0.5) * 6.0;
+    const fz = 516.0 + (1.0 - arcT * arcT) * 18.0 + row * 10.5 + (cdMtnRng() - 0.5) * 4.5;
+    if (Math.hypot(fx - cx, fz - cz) < 15.0) continue; // keep Hàng Dương Obelisk clear
+    const fh = 9.5 + row * 2.8 + cdMtnRng() * 5.0;
+    const fSpread = 6.8 + row * 1.6 + cdMtnRng() * 2.8;
+    addConDaoBotanicalTree(fx, fz, fh, fSpread, 9400 + i * 19, cdForestPalette, i % 5 === 0);
+  }
+  // Western bay curve botanical *Phi Lao* windbreak (replaces 3 giant green traffic cones at [289, 294, 300]!)
+  for (const px of [289.0, 294.5, 300.0]) {
+    addConDaoBotanicalTree(px, 471.0, 8.2, 4.4, 9550 + Math.round(px), phiLaoPalette, true);
   }
 
-  const ironMat = new THREE.MeshStandardMaterial({ color: '#2b2f35', metalness: 0.72, roughness: 0.42 });
-  const bangLeafMat = new THREE.MeshStandardMaterial({
-    vertexColors: true,
-    roughness: 0.8
-  });
-  ctx.extraMaterials.push(ironMat, bangLeafMat);
+  const ironMat = ctx.materialLib
+    ? ctx.materialLib.getOrCreateStandard({ color: '#2b2f35', metalness: 0.72, roughness: 0.42 })
+    : new THREE.MeshStandardMaterial({ color: '#2b2f35', metalness: 0.72, roughness: 0.42 });
+  const bangLeafMat = ctx.materialLib
+    ? ctx.materialLib.getOrCreateStandard({
+        vertexColors: true,
+        map: ctx.materials.whitePlaster.map ?? ctx.materials.stone.map ?? null,
+        roughness: 0.80,
+        metalness: 0.05
+      })
+    : new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        map: ctx.materials.stone.map ?? null,
+        roughness: 0.88,
+        metalness: 0.02
+      });
+  const cdJungleLeafMat = ctx.materialLib
+    ? ctx.materialLib.getOrCreateStandard({
+        map: ctx.pbr.leafAtlas,
+        alphaTest: 0.42,
+        vertexColors: true,
+        roughness: 0.80,
+        metalness: 0.0,
+        side: THREE.DoubleSide
+      })
+    : new THREE.MeshStandardMaterial({
+        map: ctx.pbr.leafAtlas,
+        alphaTest: 0.42,
+        vertexColors: true,
+        roughness: 0.80,
+        metalness: 0.0,
+        side: THREE.DoubleSide
+      });
+  if (!ctx.materialLib) ctx.extraMaterials.push(ironMat, bangLeafMat, cdJungleLeafMat);
 
   // P1 Côn Đảo Colonial Louver Shutters (`HV-H05`) mounted flush on Prison east wall & Hàng Dương Stone Lanterns (`HV-NEW-MB-12`)
   const cdBaseY = ctx.getHeight(cx, cz);
@@ -6299,13 +6794,8 @@ function buildConDaoIsland(ctx: VietnamBuilderContext): void {
     addBox(cdW2White, 1.2, 1.05, 1.4, prisX + 6.2, prisY + 7.65, prisZ + dz);
     addCyl(cdW2Iron, 0.05, 0.05, 6.8, 5, prisX + 5.15, prisY + 3.4, prisZ + dz);
   }
-  // [399][400] Western bay curve Phi Lao windbreak + stone seawall coping & Hàng Dương marigold/chrysanthemum urns
+  // [399][400] Western bay curve stone seawall coping (Phi Lao windbreak upgraded to botanical leafAtlas above!) & Hàng Dương marigold/chrysanthemum urns
   addBox(cdW2Stone, 18.0, 0.55, 0.48, 298.0, 1.45, 467.5);
-  for (const px of [289.0, 294.0, 300.0]) {
-    const py = ctx.getHeight(px, 470.5);
-    addCyl(cdW2Wood, 0.12, 0.18, 6.5, 5, px, py + 3.2, 470.5);
-    addColoredCone(cdW2Leaf, '#3d5c37', 1.8, 3.6, 5, px, py + 6.8, 470.5);
-  }
   for (const lz of [cz - 15.0, cz - 9.0, cz - 3.0]) {
     for (const sx of [-2.4, 2.4]) {
       addCyl(cdW2Roof, 0.24, 0.18, 0.38, 6, cx + sx, memY + 0.22, lz);
@@ -6680,6 +7170,7 @@ function buildConDaoIsland(ctx: VietnamBuilderContext): void {
     makeMergedMesh('ConDaoMemorialGold', goldParts, ctx.materials.gold),
     makeMergedMesh('ConDaoBoatsAndTrunks', woodParts, ctx.materials.darkWood),
     makeMergedMesh('ConDaoAncientSeaAlmonds', leafParts, bangLeafMat),
+    makeMergedMesh('ConDaoNationalParkForest', cdBotanicalLeaves, cdJungleLeafMat, false, true),
     // Wave 2 merged meshes (castShadow = false, zero new materials!)
     makeMergedMesh('ConDaoWave2Granite', cdW2Granite, ctx.materials.granite, false, true),
     makeMergedMesh('ConDaoWave2Ochre', cdW2Ochre, colonialStoneMat, false, true),

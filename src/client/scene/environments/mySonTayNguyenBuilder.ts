@@ -42,6 +42,49 @@ function getOrCreateMstnPack(ctx: VietnamBuilderContext): MySonTayNguyenMaterial
   return pack;
 }
 
+function appendBotanicalSprayCluster(
+  outParts: THREE.BufferGeometry[],
+  cx: number,
+  cy: number,
+  cz: number,
+  rx: number,
+  ry: number,
+  rz: number,
+  colorHex: number | null,
+  seed: number,
+  sprayCount = 6
+): void {
+  const r = mulberry32(Math.floor(Math.abs(seed * 9973)) + 31);
+  for (let i = 0; i < sprayCount; i++) {
+    const ang = (i / sprayCount) * Math.PI * 2 + (r() - 0.5) * 0.48;
+    const tier = i % 2;
+    const leafW = (rx + rz) * (0.44 + r() * 0.16);
+    const leafH = Math.max(ry * 1.1, (rx + rz) * 0.36);
+    const card = new THREE.PlaneGeometry(leafW, leafH, 2, 2);
+    const pos = card.attributes.position as THREE.BufferAttribute;
+    for (let v = 0; v < pos.count; v++) {
+      const lx = pos.getX(v);
+      const ly = pos.getY(v);
+      const nx = lx / Math.max(0.01, leafW * 0.5);
+      const ny = ly / Math.max(0.01, leafH * 0.5);
+      pos.setZ(v, (1 - nx * nx * 0.65 - ny * ny * 0.45) * ry * 0.32);
+    }
+    card.computeVertexNormals();
+    card.rotateX(-0.55 - tier * 0.36 + (r() - 0.5) * 0.24);
+    card.rotateY(ang);
+    const rad = Math.min(rx, rz) * (0.26 + tier * 0.24);
+    card.translate(
+      cx + Math.cos(ang) * rad,
+      cy + (tier === 0 ? -ry * 0.18 : ry * 0.22) + (r() - 0.5) * ry * 0.16,
+      cz + Math.sin(ang) * rad
+    );
+    if (colorHex !== null) {
+      colorizeGeo(card, colorHex);
+    }
+    outParts.push(card);
+  }
+}
+
 function mulberry32(seed: number): () => number {
   let a = seed >>> 0;
   return () => {
@@ -181,21 +224,23 @@ function addOrganicTree(
   isHighlandPine = false
 ): void {
   const rand = mulberry32(seed);
-  const trunkH = (isHighlandPine ? 7.5 : 4.6) * scale * (0.88 + rand() * 0.25);
-  const trunk = new THREE.CylinderGeometry(0.16 * scale, 0.34 * scale, trunkH, 7);
+  const trunkH = (isHighlandPine ? 9.4 : 4.8) * scale * (0.86 + rand() * 0.28);
+  const trunk = new THREE.CylinderGeometry((isHighlandPine ? 0.13 : 0.16) * scale, (isHighlandPine ? 0.30 : 0.34) * scale, trunkH, 6);
   trunk.translate(x, y + trunkH * 0.5, z);
   barkParts.push(trunk);
 
-  const tiers = isHighlandPine ? 4 : 3;
+  const tiers = isHighlandPine ? 5 : 3;
+  const cardsPerTier = isHighlandPine ? 5 : 4;
   for (let t = 0; t < tiers; t++) {
-    const ty = y + trunkH * (isHighlandPine ? 0.55 + t * 0.19 : 0.72 + t * 0.30);
-    const rad = (isHighlandPine ? 2.8 - t * 0.45 : 3.2 - t * 0.65) * scale;
-    for (let k = 0; k < 4; k++) {
-      const a = (k / 4) * Math.PI * 2 + t * 0.7 + rand() * 0.4;
-      const card = new THREE.PlaneGeometry(rad * 1.5, rad * (isHighlandPine ? 0.92 : 1.18));
+    const frac = t / Math.max(1, tiers - 1);
+    const ty = y + trunkH * (isHighlandPine ? 0.44 + frac * 0.56 : 0.72 + t * 0.28);
+    const rad = (isHighlandPine ? (3.5 - frac * 1.65) : (3.3 - t * 0.65)) * scale;
+    for (let k = 0; k < cardsPerTier; k++) {
+      const a = (k / cardsPerTier) * Math.PI * 2 + t * 0.75 + rand() * 0.45;
+      const card = new THREE.PlaneGeometry(rad * (isHighlandPine ? 1.85 : 1.5), rad * (isHighlandPine ? 1.05 : 1.18));
       card.rotateY(a);
-      card.rotateX((k % 2 === 0 ? 1 : -1) * 0.24);
-      card.translate(x + Math.cos(a) * rad * 0.32, ty, z + Math.sin(a) * rad * 0.32);
+      card.rotateX((k % 2 === 0 ? 1 : -1) * (isHighlandPine ? 0.34 : 0.24));
+      card.translate(x + Math.cos(a) * rad * 0.36, ty, z + Math.sin(a) * rad * 0.36);
       colorizeGeo(card, palette[(t + k) % palette.length]);
       leafParts.push(card);
     }
@@ -260,11 +305,7 @@ function addArticulatedChamKalan(
     }
   }
   // Item 129: Weathered moss & dark-charcoal lichen patches on shaded north/west brick faces
-  const mossTuft = new THREE.SphereGeometry(0.42, 6, 5);
-  mossTuft.scale(1.2, 0.45, 1.0);
-  mossTuft.translate(x - w * 0.48, bodyY + bodyH * 0.65, z - w * 0.28);
-  colorizeGeo(mossTuft, 0x355c24);
-  leafParts.push(mossTuft);
+  appendBotanicalSprayCluster(leafParts, x - w * 0.48, bodyY + bodyH * 0.65, z - w * 0.28, 0.52, 0.22, 0.44, 0x355c24, x + z, 5);
   atlasParts.push(
     makeReliefBox(0.28, fdH, fdW, 'chamFalseDoorArch', x - (w * 0.5 + 0.12), bodyY + fdH * 0.5, z)
   );
@@ -551,29 +592,40 @@ export function buildMySonSanctuaryComplex(ctx: VietnamBuilderContext): THREE.Gr
       makeReliefBox(1.1, 0.45, 0.85, 'chamRubbedBrick', rx + 1.2, courtY + 0.22, rz - 0.6, rot + 0.5)
     );
   }
-  // Item 134: Tropical Dương Xỉ (tree ferns) & wild banana clumps around ruined brick enclosure walls
-  for (const [fx, fz] of [[cx - 21.5, cz + 18.5], [cx - 21.5, cz - 18.5], [cx + 4.5, cz + 20.0], [cx - 17.0, cz + 20.0]]) {
-    const fern = new THREE.ConeGeometry(1.35, 1.15, 6);
-    fern.translate(fx, courtY + 0.55, fz);
-    colorizeGeo(fern, 0x2f6b24);
-    leafParts.push(fern);
+  // Item 134: Tropical Dương Xỉ (tree ferns) & wild banana clumps around ruined brick enclosure walls & Khe Thẻ brook
+  for (const [fx, fz] of [
+    [cx - 21.5, cz + 18.5], [cx - 21.5, cz - 18.5], [cx + 4.5, cz + 20.0], [cx - 17.0, cz + 20.0],
+    [cx - 8.5, cz + 21.5], [cx + 12.0, cz + 19.5], [cx - 2.0, cz + 22.0], [cx + 18.5, cz + 17.5],
+    [cx - 14.0, cz + 23.0], [cx + 8.0, cz + 22.5]
+  ]) {
+    appendBotanicalSprayCluster(leafParts, fx, courtY + 0.55, fz, 1.55, 0.85, 1.55, 0x2c6622, fx * 7 + fz, 6);
   }
 
   // --------------------------------------------------------------------------
-  // 5. DENSE QUẢNG NAM TROPICAL JUNGLE VALLEY CANOPY FRAMING MỸ SƠN (MS-28..30, MR-31)
+  // 5. DENSE QUẢNG NAM TROPICAL RAINFOREST VALLEY AMPHITHEATER FRAMING MỸ SƠN (MS-28..30, MR-31)
+  // Envelops the ancient Cham Kalan valley in towering multi-tiered tropical jungle & masks distant horizon clutter!
   // --------------------------------------------------------------------------
-  const valleyPalette = [0x1f5222, 0x2c6b29, 0x3a7d34, 0x245920];
+  const valleyPalette = [0x1c4d20, 0x296326, 0x387830, 0x22551e, 0x458438];
   const jungleSpots: Array<[number, number, number, number]> = [
-    [cx - 32, cz - 24, 1.55, 101], [cx - 34, cz - 6, 1.65, 102], [cx - 33, cz + 12, 1.50, 103],
-    [cx - 28, cz + 26, 1.62, 104], [cx - 12, cz + 28, 1.55, 105], [cx + 6, cz + 27, 1.48, 106],
-    [cx - 14, cz - 28, 1.58, 107], [cx + 4, cz - 27, 1.52, 108], [cx + 22, cz - 24, 1.45, 109],
-    [cx - 24, cz - 18, 1.38, 110], [cx - 22, cz + 18, 1.42, 111], [cx + 26, cz + 22, 1.46, 112],
-    // Item 138: Towering Chò Chỉ dipterocarp jungle canopy trees framing distant Mỹ Sơn valley ridge
-    [cx - 42, cz - 14, 1.85, 113], [cx - 44, cz + 14, 1.90, 114], [cx - 38, cz + 32, 1.78, 115]
+    // Inner sanctuary forest ring (strictly clear of POI 26 lens at -322, -130!)
+    [cx - 32, cz - 24, 1.65, 101], [cx - 34, cz - 6, 1.75, 102], [cx - 33, cz + 12, 1.60, 103],
+    [cx - 28, cz + 26, 1.68, 104], [cx - 12, cz + 28, 1.58, 105], [cx + 6, cz + 27, 1.48, 106],
+    [cx - 16, cz - 27, 1.72, 107], [cx + 2, cz - 26, 1.68, 108], [cx + 18, cz - 24, 1.62, 109],
+    [cx - 24, cz - 18, 1.48, 110], [cx - 22, cz + 18, 1.46, 111], [cx + 31, cz + 10, 1.54, 112],
+    // Towering Chò Chỉ dipterocarp & mountain rainforest curtain sweeping across West, NW, North & NE valley rim!
+    [cx - 42, cz - 14, 2.05, 113], [cx - 44, cz + 14, 2.00, 114], [cx - 38, cz + 32, 1.88, 115],
+    [cx - 44, cz - 30, 2.25, 116], [cx - 30, cz - 36, 2.35, 117], [cx - 16, cz - 38, 2.40, 118],
+    [cx - 2, cz - 38, 2.45, 119], [cx + 12, cz - 36, 2.55, 120], [cx + 26, cz - 34, 2.45, 121],
+    [cx - 38, cz - 46, 2.55, 122], [cx - 22, cz - 48, 2.65, 123], [cx - 6, cz - 48, 2.60, 124],
+    [cx + 10, cz - 46, 2.75, 125], [cx + 24, cz - 44, 2.70, 126], [cx + 38, cz - 36, 2.40, 127],
+    [cx - 50, cz - 22, 2.30, 128], [cx - 52, cz - 4, 2.20, 129], [cx - 50, cz + 22, 2.15, 130],
+    // Extra tall rainforest canopy wall on North-East / North-Center ridge framing the Cham towers against emerald jungle
+    [cx + 4, cz - 58, 2.85, 131], [cx + 20, cz - 56, 2.95, 132], [cx + 34, cz - 50, 2.75, 133],
+    [cx - 12, cz - 58, 2.75, 134], [cx - 28, cz - 56, 2.65, 135], [cx + 44, cz - 22, 2.15, 136]
   ];
   for (const [tx, tz, ts, tSeed] of jungleSpots) {
     const ty = ctx.getHeight(tx, tz);
-    addOrganicTree(barkParts, leafParts, tx, ty - 0.3, tz, ts, tSeed, valleyPalette, false);
+    addOrganicTree(barkParts, leafParts, tx, ty - 0.35, tz, ts, tSeed, valleyPalette, ts > 2.2);
   }
 
   // Merge all Mỹ Sơn batches
@@ -582,7 +634,7 @@ export function buildMySonSanctuaryComplex(ctx: VietnamBuilderContext): THREE.Gr
         map: ctx.pbr.leafAtlas,
         alphaTest: 0.42,
         vertexColors: true,
-        roughness: 0.74,
+        roughness: 0.85,
         metalness: 0.02,
         side: THREE.DoubleSide
       })
@@ -663,10 +715,7 @@ export function buildMySonSanctuaryComplex(ctx: VietnamBuilderContext): THREE.Gr
       makeReliefBox(0.14, 0.92, 4.4, 'tayNguyenDarkHardwood', cx + 8.5 + s * 1.32, courtY + 0.78, cz + 23.5),
       makeReliefBox(2.2, 0.85, 1.65, 'volcanicBasaltRock', cx + 3.5 + s * 8.5, courtY + 0.18, cz + 22.0)
     );
-    const hoaMua = new THREE.ConeGeometry(0.95, 0.75, 5);
-    hoaMua.translate(cx + 8.5 + s * 3.8, courtY + 0.38, cz + 21.5);
-    colorizeGeo(hoaMua, 0x6c3a82);
-    w2MsLeaf.push(hoaMua);
+    appendBotanicalSprayCluster(w2MsLeaf, cx + 8.5 + s * 3.8, courtY + 0.38, cz + 21.5, 0.95, 0.55, 0.95, 0x6c3a82, s * 19 + 41, 5);
   }
   // 334–338, 340: UNESCO visitor rest-shelter (all 4 corner posts!), site-museum kiosk, conservation table, drainage crossing, uplight boxes & trail posts
   w2MsAtlas.push(
@@ -832,12 +881,8 @@ export function buildMySonSanctuaryComplex(ctx: VietnamBuilderContext): THREE.Gr
   for (const [tx, tz] of [[cx - 29.5, cz + 14.0], [cx - 29.5, cz - 13.0], [cx - 29.0, cz]] as const) {
     const ty = ctx.getHeight(tx, tz);
     w3MsAtlas.push(makeReliefCyl(0.24, 0.34, 7.4, 5, 'tayNguyenDarkHardwood', tx, ty + 2.5, tz));
-    const canopy = new THREE.ConeGeometry(3.2, 4.8, 5).translate(tx, ty + 7.2, tz);
-    colorizeGeo(canopy, 0x1d4e20);
-    w3MsLeaf.push(canopy);
-    const fern = new THREE.ConeGeometry(1.15, 0.85, 5).translate(tx + 1.8, ty + 0.42, tz);
-    colorizeGeo(fern, 0x2f6b2a);
-    w3MsLeaf.push(fern);
+    appendBotanicalSprayCluster(w3MsLeaf, tx, ty + 7.2, tz, 3.2, 2.2, 3.2, 0x1d4e20, tx + tz, 7);
+    appendBotanicalSprayCluster(w3MsLeaf, tx + 1.8, ty + 0.42, tz, 1.15, 0.62, 1.15, 0x2f6b2a, tx - tz, 5);
   }
 
   const w3MsAtlasMesh = createMergedMesh('MySonWave3Atlas', w3MsAtlas, pack.mySonTayNguyenMasterAtlasMat, false, true);
@@ -933,9 +978,7 @@ export function buildMySonSanctuaryComplex(ctx: VietnamBuilderContext): THREE.Gr
   for (const [tx, tz] of [[cx - 28.5, cz + 22.0], [cx + 38.5, cz - 16.0], [cx + 39.0, cz + 15.0]] as const) {
     const ty = ctx.getHeight(tx, tz);
     w4MsAtlas.push(makeReliefCyl(0.24, 0.34, 7.6, 5, 'tayNguyenDarkHardwood', tx, ty + 2.6, tz));
-    const canopy = new THREE.ConeGeometry(3.2, 4.8, 5).translate(tx, ty + 7.4, tz);
-    colorizeGeo(canopy, 0x1d4e20);
-    w4MsLeaf.push(canopy);
+    appendBotanicalSprayCluster(w4MsLeaf, tx, ty + 7.4, tz, 3.2, 2.2, 3.2, 0x1d4e20, tx * 3 + tz, 7);
   }
 
   const w4MsAtlasMesh = createMergedMesh('MySonWave4Atlas', w4MsAtlas, pack.mySonTayNguyenMasterAtlasMat, false, true);
@@ -1045,9 +1088,7 @@ export function buildMySonSanctuaryComplex(ctx: VietnamBuilderContext): THREE.Gr
   for (const [tx, tz] of [[cx + 44.0, cz - 6.0], [cx - 29.0, cz + 6.0], [cx + 28.0, cz + 26.0]] as const) {
     const ty = ctx.getHeight(tx, tz);
     w5MsAtlas.push(makeReliefCyl(0.24, 0.34, 7.6, 5, 'tayNguyenDarkHardwood', tx, ty + 2.6, tz));
-    const canopy = new THREE.ConeGeometry(3.2, 4.8, 5).translate(tx, ty + 7.4, tz);
-    colorizeGeo(canopy, 0x1d4e20);
-    w5MsLeaf.push(canopy);
+    appendBotanicalSprayCluster(w5MsLeaf, tx, ty + 7.4, tz, 3.2, 2.2, 3.2, 0x1d4e20, tx * 5 + tz, 7);
   }
 
   const w5MsAtlasMesh = createMergedMesh('MySonWave5Atlas', w5MsAtlas, pack.mySonTayNguyenMasterAtlasMat, false, true);
@@ -1218,11 +1259,7 @@ export function buildMySonSanctuaryComplex(ctx: VietnamBuilderContext): THREE.Gr
     [cx + 24.3, courtY + 0.16, cz - 4.4, 0x336024]
   ];
   for (const [mx, my, mz, mCol] of mossCurbSpots) {
-    const tuft = new THREE.SphereGeometry(0.32, 5, 4);
-    tuft.scale(1.35, 0.42, 1.05);
-    tuft.translate(mx, my, mz);
-    colorizeGeo(tuft, mCol);
-    w22MsLeaf.push(tuft);
+    appendBotanicalSprayCluster(w22MsLeaf, mx, my, mz, 0.42, 0.16, 0.34, mCol, mx + mz, 4);
   }
 
   const w22MsAtlasMesh = createMergedMesh('MySonWave22Atlas', w22MsAtlas, pack.mySonTayNguyenMasterAtlasMat, false, true);
@@ -1765,36 +1802,89 @@ export function buildBienHoTNungComplex(ctx: VietnamBuilderContext): THREE.Group
   addOrganicTree(barkParts, leafParts, houseX + 20.5, ctx.getHeight(houseX + 20.5, houseZ + 9.5) - 0.2, houseZ + 9.5, 1.45, 8450, [0x265c28, 0x387434], false);
 
   // --------------------------------------------------------------------------
-  // 7. BIỂN HỒ T'NƯNG SAPPHIRE VOLCANIC CRATER LAKE, BASALT RIM, OVERLOOK PAVILION & HIGHLAND PINES (TN-25..32)
-  // ZERO flat plastic cone trees! Replaced with lush multi-tiered *Pinus kesiya* three-needle pines!
+  // 7. BIỂN HỒ T'NƯNG SAPPHIRE VOLCANIC CRATER LAKE, BASALT RIM, OVERLOOK PAVILION & DENSE PLEIKU PINE FOREST (TN-25..32)
   // --------------------------------------------------------------------------
   const lakeX = -455.0;
   const lakeZ = 42.0;
-  const lakeY = ctx.getHeight(lakeX, lakeZ) + 0.65;
-  // Smooth 32-segment organic sapphire volcanic crater lake surface
-  const lakeDisc = remapRelief(new THREE.CylinderGeometry(36.0, 36.0, 0.25, 32), 'sapphireCraterWater');
-  lakeDisc.translate(lakeX, lakeY, lakeZ);
-  atlasParts.push(lakeDisc);
-  // Item 155: Subtle water-ripple ring & shoreline pebble shelf around Biển Hồ T'Nưng crater edge
-  const rippleRing = remapRelief(new THREE.TorusGeometry(34.8, 0.35, 4, 24), 'volcanicBasaltRock');
+  // Position sapphire volcanic crater water slightly above global water level (y = 0.0) so deep emerald-sapphire caldera fills the basin cleanly!
+  const lakeY = Math.max(0.16, ctx.getHeight(lakeX, lakeZ) + 1.96);
+  const craterLakeGeo = new THREE.CircleGeometry(47.0, 36);
+  craterLakeGeo.rotateX(-Math.PI * 0.5);
+  craterLakeGeo.translate(lakeX, lakeY, lakeZ);
+  const craterLakeMat = ctx.materialLib?.getOrCreateStandard({
+    color: '#0e4c56',
+    roughness: 0.26,
+    metalness: 0.14,
+    envMapIntensity: 0.55
+  }) ?? new THREE.MeshStandardMaterial({
+    color: '#0e4c56',
+    roughness: 0.26,
+    metalness: 0.14,
+    envMapIntensity: 0.55
+  });
+  const craterLakeMesh = new THREE.Mesh(craterLakeGeo, craterLakeMat);
+  craterLakeMesh.name = 'BienHoSapphireCraterLake';
+  craterLakeMesh.receiveShadow = true;
+  group.add(craterLakeMesh);
+
+  // Subtle dark volcanic basalt shoreline shelf & sculpted columnar outcrops ringing Biển Hồ T'Nưng caldera edge
+  const rippleRing = remapRelief(new THREE.TorusGeometry(44.5, 0.55, 4, 28), 'volcanicBasaltRock');
   rippleRing.rotateX(Math.PI * 0.5);
-  rippleRing.translate(lakeX, lakeY + 0.08, lakeZ);
+  rippleRing.translate(lakeX, lakeY + 0.06, lakeZ);
   atlasParts.push(rippleRing);
 
-  // Faceted dark volcanic basalt outcrops & red-ochre laterite bank accents ringing the caldera rim (TN-27)
   for (let i = 0; i < 20; i++) {
     const a = (i / 20) * Math.PI * 2;
-    const rx = lakeX + Math.cos(a) * (35.5 + (i % 3) * 2.2);
-    const rz = lakeZ + Math.sin(a) * (35.5 + (i % 2) * 2.0);
+    const rx = lakeX + Math.cos(a) * (46.5 + (i % 3) * 2.4);
+    const rz = lakeZ + Math.sin(a) * (46.5 + (i % 2) * 2.2);
+    // Keep eastern village shoreline & water interior free of oversized boulders
+    if (rx > -422 && rz > 24 && rz < 66) continue;
     const ry = ctx.getHeight(rx, rz);
-    const basalt = remapRelief(createSculptedRockGeometry(6100 + i * 19, 2.8, 2.2, 2.5, 1), 'volcanicBasaltRock');
-    basalt.translate(rx, ry + 0.4, rz);
+    if (ry < lakeY + 0.35) continue;
+    const basalt = remapRelief(createSculptedRockGeometry(6100 + i * 19, 1.45, 1.05, 1.35, 1), 'volcanicBasaltRock');
+    basalt.translate(rx, ry + 0.18, rz);
     atlasParts.push(basalt);
-    // Item 151: Hexagonal columnar volcanic basalt outcrops (*Cột Đá Bazan*) along crater shoreline
     if (i % 4 === 0) {
-      atlasParts.push(makeReliefCyl(0.45, 0.52, 2.4, 6, 'volcanicBasaltRock', rx * 0.99 + lakeX * 0.01, ry + 0.9, rz * 0.99 + lakeZ * 0.01));
+      atlasParts.push(makeReliefCyl(0.35, 0.42, 1.8, 6, 'volcanicBasaltRock', rx * 0.99 + lakeX * 0.01, ry + 0.65, rz * 0.99 + lakeZ * 0.01));
     }
   }
+
+  // Iconic curving Biển Hồ lakeside stone railing promenade (lan can bờ hồ matching 27_bien_ho_tnung.jpg) along east shoreline!
+  const railParts: THREE.BufferGeometry[] = [];
+  for (let rl = 0; rl < 16; rl++) {
+    const t0 = -0.78 + (rl / 16) * 1.48;
+    const t1 = -0.78 + ((rl + 1) / 16) * 1.48;
+    const rProm = 37.5;
+    const x0 = lakeX + Math.cos(t0) * rProm;
+    const z0 = lakeZ + Math.sin(t0) * rProm;
+    const x1 = lakeX + Math.cos(t1) * rProm;
+    const z1 = lakeZ + Math.sin(t1) * rProm;
+    const y0 = Math.max(lakeY + 0.65, ctx.getHeight(x0, z0) + 0.25);
+    const y1 = Math.max(lakeY + 0.65, ctx.getHeight(x1, z1) + 0.25);
+    const mx = (x0 + x1) * 0.5;
+    const mz = (z0 + z1) * 0.5;
+    const my = (y0 + y1) * 0.5;
+    const segLen = Math.hypot(x1 - x0, z1 - z0);
+    const yaw = Math.atan2(x1 - x0, z1 - z0);
+    // Low walkway curb + white stone railing post & top/mid rails
+    const curb = new THREE.BoxGeometry(1.65, 0.32, segLen + 0.15);
+    curb.rotateY(yaw);
+    curb.translate(mx, my - 0.12, mz);
+    railParts.push(curb);
+    const post = new THREE.BoxGeometry(0.18, 1.08, 0.18);
+    post.translate(x0, y0 + 0.52, z0);
+    railParts.push(post);
+    const topRail = new THREE.BoxGeometry(0.14, 0.10, segLen + 0.06);
+    topRail.rotateY(yaw);
+    topRail.translate(mx, my + 0.98, mz);
+    railParts.push(topRail);
+    const midRail = new THREE.BoxGeometry(0.10, 0.08, segLen + 0.06);
+    midRail.rotateY(yaw);
+    midRail.translate(mx, my + 0.54, mz);
+    railParts.push(midRail);
+  }
+  const railMesh = createMergedMesh('BienHoLakesidePromenadeRail', railParts, ctx.materials.whitePlaster, true, true);
+  if (railMesh) group.add(railMesh);
 
   // Prominent Central Highlands Timber Overlook Pavilion (*Nhà Vọng Cảnh Biển Hồ T'Nưng*) on East promontory (-420, 34) (TN-28..29)
   const pavX = -421.0;
@@ -1842,32 +1932,68 @@ export function buildBienHoTNungComplex(ctx: VietnamBuilderContext): THREE.Group
     teaRow.translate(tx, ty + 0.36, tz);
     colorizeGeo(teaRow, 0x3b7a2c);
     leafParts.push(teaRow);
-    const daQuy = new THREE.SphereGeometry(0.45, 6, 5);
-    daQuy.translate(tx + 5.6, ty + 0.45, tz - 1.2);
-    goldParts.push(daQuy);
+    appendBotanicalSprayCluster(goldParts, tx + 5.6, ty + 0.45, tz - 1.2, 0.48, 0.36, 0.48, null, tx + tr, 5);
   }
 
-  // Lush multi-tiered *Pinus kesiya* three-needle highland pine forest around crater rim & Nhà Rông (ZERO cone trees, clear of all village buildings!) (TN-25, TN-30..32)
-  const pinePalette = [0x1c4a24, 0x2a612e, 0x3b7838, 0x4b8742];
-  for (let i = 0; i < 24; i++) {
-    const a = (i / 24) * Math.PI * 2;
-    const px = lakeX + Math.cos(a) * (41.5 + (i % 3) * 4.5);
-    const pz = lakeZ + Math.sin(a) * (41.5 + (i % 2) * 4.0);
-    // Keep camera 06 corridor, Nhà Rông, Overlook Pavilion, Pine Lookout, Family Stilt Houses, Granary, Coffee Yard & Tea Hut clear!
-    if (Math.hypot(px - (-406), pz - 20) < 16.0) continue;
-    if (Math.hypot(px - houseX, pz - houseZ) < 16.5) continue;
-    if (Math.hypot(px - pavX, pz - pavZ) < 11.0) continue;
-    if (Math.hypot(px - (houseX - 15.5), pz - (houseZ - 17.5)) < 9.5) continue;
-    if (Math.hypot(px - (houseX - 15.5), pz - (houseZ + 18.0)) < 9.5) continue;
-    if (Math.hypot(px - (houseX - 21.0), pz - (houseZ - 14.5)) < 8.5) continue;
-    if (Math.hypot(px - (houseX - 8.5), pz - (houseZ + 22.5)) < 10.5) continue;
-    if (Math.hypot(px - (lakeX + 35.5), pz - (lakeZ + 32.0)) < 9.0) continue;
+  // Dense Towering Pleiku Three-Needle Pine Forest (*Rừng Thông Ba Lá Pinus kesiya*) blanketing the volcanic caldera rim & hillsides!
+  const pinePalette = [0x1c4a22, 0x2a5f2b, 0x3b7435, 0x4d8740, 0x235225];
+  const isClearOfBuildings = (px: number, pz: number): boolean => {
+    if (Math.hypot(px - (-406), pz - 20) < 15.0) return false;
+    if (Math.hypot(px - houseX, pz - houseZ) < 15.5) return false;
+    if (Math.hypot(px - pavX, pz - pavZ) < 10.5) return false;
+    if (Math.hypot(px - (houseX - 15.5), pz - (houseZ - 17.5)) < 9.0) return false;
+    if (Math.hypot(px - (houseX - 15.5), pz - (houseZ + 18.0)) < 9.0) return false;
+    if (Math.hypot(px - (houseX - 21.0), pz - (houseZ - 14.5)) < 8.0) return false;
+    if (Math.hypot(px - (houseX - 8.5), pz - (houseZ + 22.5)) < 10.0) return false;
+    if (Math.hypot(px - (lakeX + 35.5), pz - (lakeZ + 32.0)) < 8.5) return false;
+    // Keep POI 29 sightline from (-385, 72) to lake center clear right in front of lens
+    if (Math.hypot(px - (-385), pz - 72) < 12.0) return false;
+    return true;
+  };
+  // Ring 1 & Ring 2: 44 towering pines encircling the Biển Hồ T'Nưng caldera shoreline & upper volcanic rim
+  for (let i = 0; i < 44; i++) {
+    const a = (i / 44) * Math.PI * 2;
+    const dist = i % 2 === 0 ? 44.5 + (i % 3) * 3.8 : 54.5 + (i % 4) * 4.5;
+    const px = lakeX + Math.cos(a) * dist;
+    const pz = lakeZ + Math.sin(a) * dist;
+    if (!isClearOfBuildings(px, pz)) continue;
     const py = ctx.getHeight(px, pz);
-    addOrganicTree(barkParts, leafParts, px, py - 0.3, pz, 1.15 + (i % 3) * 0.22, 8200 + i * 17, pinePalette, true);
+    if (py < lakeY + 0.2) continue;
+    addOrganicTree(barkParts, leafParts, px, py - 0.35, pz, 1.15 + (i % 4) * 0.24, 8200 + i * 17, pinePalette, true);
   }
-  // Framing pines behind Nhà Rông (strictly clear of Coffee Drying Yard & Roasting Shed!)
-  for (const [px, pz, ps, pSeed] of [[-391.0, 61.5, 1.22, 8301], [-425.5, 69.5, 1.28, 8302], [-392, 20, 1.18, 8303]]) {
-    addOrganicTree(barkParts, leafParts, px, ctx.getHeight(px, pz) - 0.3, pz, ps, pSeed, pinePalette, true);
+  // Dense north/northwest Pleiku pine slope forest blanketing the previously bald green volcanic hill behind Biển Hồ!
+  const hillRand = mulberry32(292929);
+  for (let hp = 0; hp < 54; hp++) {
+    const px = -500 + hillRand() * 88;
+    const pz = -14 + hillRand() * 48;
+    if (!isClearOfBuildings(px, pz)) continue;
+    const py = ctx.getHeight(px, pz);
+    // Only plant on dry volcanic hillside slopes above the crater water surface (y >= 1.2)
+    if (py < 1.2) continue;
+    addOrganicTree(barkParts, leafParts, px, py - 0.35, pz, 1.05 + hillRand() * 0.62, 8500 + hp * 23, pinePalette, true);
+  }
+  // Foreground-left highland pine grove & lush ferns + golden Hoa Dã Quỳ wildflowers grounding the huts & bare dirt slopes
+  const fgPineSpots: Array<[number, number, number]> = [
+    [-428, 76, 1.32], [-438, 82, 1.48], [-448, 84, 1.38], [-420, 86, 1.25],
+    [-412, 82, 1.18], [-398, 84, 1.28], [-391.0, 61.5, 1.26], [-425.5, 69.5, 1.32], [-392, 20, 1.25]
+  ];
+  fgPineSpots.forEach(([px, pz, ps], idx) => {
+    const py = ctx.getHeight(px, pz);
+    if (py >= lakeY + 0.1) {
+      addOrganicTree(barkParts, leafParts, px, py - 0.35, pz, ps, 8700 + idx * 19, pinePalette, true);
+    }
+  });
+  // Lush highland undergrowth ferns & golden Hoa Dã Quỳ (wild Central Highlands sunflower) clusters softening plinths & trails
+  for (let sh = 0; sh < 42; sh++) {
+    const sx = -442 + hillRand() * 58;
+    const sz = 24 + hillRand() * 58;
+    if (Math.hypot(sx - lakeX, sz - lakeZ) < 39.5) continue;
+    const sy = ctx.getHeight(sx, sz);
+    if (sy < lakeY + 0.25) continue;
+    appendBotanicalSprayCluster(leafParts, sx, sy + 0.45, sz, 1.35 + hillRand() * 0.9, 0.85 + hillRand() * 0.45, 1.35 + hillRand() * 0.9, pinePalette[sh % pinePalette.length], 8900 + sh * 11, 5);
+    if (sh % 3 === 0) {
+      appendBotanicalSprayCluster(goldParts, sx + 0.5, sy + 0.62, sz + 0.4, 0.55, 0.42, 0.55, null, 9100 + sh * 7, 4);
+    }
   }
 
   // Merge all Tây Nguyên & Biển Hồ batches
@@ -1967,10 +2093,7 @@ export function buildBienHoTNungComplex(ctx: VietnamBuilderContext): THREE.Group
       makeReliefCyl(0.06, 0.06, 0.75, 5, 'tayNguyenDarkHardwood', cfX + 1.6, cfY + 0.50, rz)
     );
     // 349: Lush highland coffee bush rows bordering the drying yard
-    const bush = new THREE.ConeGeometry(0.85, 1.15, 5);
-    bush.translate(cfX - 6.2, cfY + 0.62, rz);
-    colorizeGeo(bush, 0x225a24);
-    w2TnLeaf.push(bush);
+    appendBotanicalSprayCluster(w2TnLeaf, cfX - 6.2, cfY + 0.62, rz, 0.88, 0.68, 0.88, 0x225a24, rz * 7 + rk, 5);
   }
 
   // 350–354: Elevated Kho Thóc granary hut, Thổ Cẩm weaving loom & drying racks, Bến Nước Giọt water trough & Nhà Rông firewood stacks
@@ -2213,10 +2336,8 @@ export function buildBienHoTNungComplex(ctx: VietnamBuilderContext): THREE.Group
   for (const [tx, tz] of [[plX + 8.5, plZ - 5.0], [plX + 8.2, plZ + 5.2], [crX - 7.5, crZ + 4.2]] as const) {
     const ty = ctx.getHeight(tx, tz);
     w3TnAtlas.push(makeReliefCyl(0.16, 0.22, 5.6, 5, 'tayNguyenDarkHardwood', tx, ty + 1.8, tz));
-    const pine = new THREE.ConeGeometry(2.2, 4.8, 5).translate(tx, ty + 5.8, tz);
-    colorizeGeo(pine, 0x1d4d24);
-    w3TnLeaf.push(pine);
-    w3TnGold.push(new THREE.ConeGeometry(0.45, 0.52, 5).translate(tx + 1.8, ty + 0.32, tz + 1.4));
+    appendBotanicalSprayCluster(w3TnLeaf, tx, ty + 5.8, tz, 2.2, 2.0, 2.2, 0x1d4d24, tx + tz, 6);
+    appendBotanicalSprayCluster(w3TnGold, tx + 1.8, ty + 0.32, tz + 1.4, 0.48, 0.34, 0.48, null, tx - tz, 5);
   }
 
   const w3TnAtlasMesh = createMergedMesh('BienHoWave3Atlas', w3TnAtlas, pack.mySonTayNguyenMasterAtlasMat, false, true);
@@ -2326,9 +2447,7 @@ export function buildBienHoTNungComplex(ctx: VietnamBuilderContext): THREE.Group
   for (const [tx, tz] of [[ctPavX + 9.0, ctPavZ + 6.0], [twX + 9.0, twZ + 4.5], [ampX + 9.5, ampZ - 8.5]] as const) {
     const ty = ctx.getHeight(tx, tz);
     w4TnAtlas.push(makeReliefCyl(0.18, 0.24, 5.8, 5, 'tayNguyenDarkHardwood', tx, ty + 1.9, tz));
-    const pine = new THREE.ConeGeometry(2.3, 5.0, 5).translate(tx, ty + 6.0, tz);
-    colorizeGeo(pine, 0x1d4d24);
-    w4TnLeaf.push(pine);
+    appendBotanicalSprayCluster(w4TnLeaf, tx, ty + 6.0, tz, 2.3, 2.1, 2.3, 0x1d4d24, tx * 3 + tz, 6);
   }
 
   const w4TnAtlasMesh = createMergedMesh('BienHoWave4Atlas', w4TnAtlas, pack.mySonTayNguyenMasterAtlasMat, false, true);
@@ -2457,9 +2576,7 @@ export function buildBienHoTNungComplex(ctx: VietnamBuilderContext): THREE.Group
   for (const [tx, tz] of [[w5CfX - 10.0, w5CfZ + 6.0], [wsX - 9.5, wsZ + 5.5], [vgX - 9.5, vgZ + 6.5]] as const) {
     const ty = ctx.getHeight(tx, tz);
     w5TnAtlas.push(makeReliefCyl(0.18, 0.24, 5.8, 5, 'tayNguyenDarkHardwood', tx, ty + 1.9, tz));
-    const pine = new THREE.ConeGeometry(2.3, 5.0, 5).translate(tx, ty + 6.0, tz);
-    colorizeGeo(pine, 0x1d4d24);
-    w5TnLeaf.push(pine);
+    appendBotanicalSprayCluster(w5TnLeaf, tx, ty + 6.0, tz, 2.3, 2.1, 2.3, 0x1d4d24, tx * 5 + tz, 6);
   }
 
   const w5TnAtlasMesh = createMergedMesh('BienHoWave5Atlas', w5TnAtlas, pack.mySonTayNguyenMasterAtlasMat, false, true);

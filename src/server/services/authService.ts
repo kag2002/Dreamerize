@@ -7,8 +7,18 @@ const SCRYPT_KEYLEN = 64;
 const SCRYPT_N = 16384;
 const SCRYPT_R = 8;
 const SCRYPT_P = 1;
+const MAX_PASSWORD_BYTES = 1024;
+const SCRYPT_SALT_RE = /^[0-9a-f]{16,64}$/i;
+const VALID_ROLES = new Set<UserRole>(['visitor', 'creator']);
+
+function isWithinPasswordLimit(password: string): boolean {
+  return typeof password === 'string' && password.length > 0 && Buffer.byteLength(password, 'utf8') <= MAX_PASSWORD_BYTES;
+}
 
 export function hashPassword(password: string): string {
+  if (!isWithinPasswordLimit(password)) {
+    throw new Error('Password length is invalid');
+  }
   const salt = crypto.randomBytes(16).toString('hex');
   const derivedKey = crypto.scryptSync(password, salt, SCRYPT_KEYLEN, {
     N: SCRYPT_N,
@@ -19,6 +29,9 @@ export function hashPassword(password: string): string {
 }
 
 export function hashPasswordAsync(password: string): Promise<string> {
+  if (!isWithinPasswordLimit(password)) {
+    return Promise.reject(new Error('Password length is invalid'));
+  }
   return new Promise((resolve, reject) => {
     const salt = crypto.randomBytes(16).toString('hex');
     crypto.scrypt(password, salt, SCRYPT_KEYLEN, { N: SCRYPT_N, r: SCRYPT_R, p: SCRYPT_P }, (err, derivedKey) => {
@@ -34,7 +47,7 @@ export function hashPasswordAsync(password: string): Promise<string> {
 const SCRYPT_HEX_RE = /^[0-9a-f]{128}$/i;
 
 export function verifyPassword(password: string, storedHash: string): boolean {
-  if (!password || !storedHash) {
+  if (!isWithinPasswordLimit(password) || !storedHash) {
     return false;
   }
   const parts = storedHash.split('$');
@@ -42,7 +55,7 @@ export function verifyPassword(password: string, storedHash: string): boolean {
     return false;
   }
   const [, salt, expectedHashHex] = parts;
-  if (!salt || !SCRYPT_HEX_RE.test(expectedHashHex)) {
+  if (!SCRYPT_SALT_RE.test(salt) || !SCRYPT_HEX_RE.test(expectedHashHex)) {
     return false;
   }
   const derivedKey = crypto.scryptSync(password, salt, SCRYPT_KEYLEN, {
@@ -58,7 +71,7 @@ export function verifyPassword(password: string, storedHash: string): boolean {
 }
 
 export function verifyPasswordAsync(password: string, storedHash: string): Promise<boolean> {
-  if (!password || !storedHash) {
+  if (!isWithinPasswordLimit(password) || !storedHash) {
     return Promise.resolve(false);
   }
   const parts = storedHash.split('$');
@@ -66,7 +79,7 @@ export function verifyPasswordAsync(password: string, storedHash: string): Promi
     return Promise.resolve(false);
   }
   const [, salt, expectedHashHex] = parts;
-  if (!salt || !SCRYPT_HEX_RE.test(expectedHashHex)) {
+  if (!SCRYPT_SALT_RE.test(salt) || !SCRYPT_HEX_RE.test(expectedHashHex)) {
     return Promise.resolve(false);
   }
   return new Promise((resolve, reject) => {
@@ -100,5 +113,15 @@ export function generateToken(user: { id: string; username: string; email?: stri
 }
 
 export function verifyToken(token: string): JWTPayload {
-  return jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] }) as JWTPayload;
+  const decoded = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] });
+  if (
+    !decoded ||
+    typeof decoded !== 'object' ||
+    typeof (decoded as JWTPayload).sub !== 'string' ||
+    typeof (decoded as JWTPayload).username !== 'string' ||
+    !VALID_ROLES.has((decoded as JWTPayload).role)
+  ) {
+    throw new Error('Malformed JWT payload');
+  }
+  return decoded as JWTPayload;
 }

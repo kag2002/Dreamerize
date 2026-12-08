@@ -14,7 +14,10 @@ import (
 
 const (
 	DefaultMaxPlayersPerRoom = 64
+	MaxActiveRooms           = 1000
+	MaxRoomCodeLen           = 32
 	ChatRateLimitMs          = 500
+	RoomControlCooldownMs    = 1500
 	DeltaFlushInterval       = 100 * time.Millisecond // 10 Hz coalesced delta broadcast
 	ExpirySweepInterval      = 1000 * time.Millisecond
 	codeLetters              = "ABCDEFGHJKLMNPQRSTUVWXYZ"
@@ -27,9 +30,10 @@ type ClientSink interface {
 }
 
 type ClientSession struct {
-	ID         string
-	Sink       ClientSink
-	LastChatAt int64
+	ID            string
+	Sink          ClientSink
+	LastChatAt    int64
+	LastControlAt int64
 }
 
 type RoomInstance struct {
@@ -102,6 +106,9 @@ func (m *RoomManager) Stop() {
 
 func NormalizeRoomCode(code string) string {
 	trimmed := strings.ToUpper(strings.TrimSpace(code))
+	if len(trimmed) > MaxRoomCodeLen {
+		trimmed = trimmed[:MaxRoomCodeLen]
+	}
 	var b strings.Builder
 	b.Grow(len(trimmed))
 	for i := 0; i < len(trimmed); i++ {
@@ -111,6 +118,20 @@ func NormalizeRoomCode(code string) string {
 		}
 	}
 	return b.String()
+}
+
+func isValidSpaceSlug(slug string) bool {
+	if len(slug) == 0 || len(slug) > 64 {
+		return false
+	}
+	for i := 0; i < len(slug); i++ {
+		c := slug[i]
+		isAlphaNum := (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')
+		if !isAlphaNum && c != '-' && c != '_' {
+			return false
+		}
+	}
+	return true
 }
 
 func (m *RoomManager) Stats() ManagerStats {
@@ -205,18 +226,43 @@ func (m *RoomManager) HandleMessage(clientID string, sink ClientSink, msg Client
 			room.sim.PlaceSticker(clientID, msg.StickerID, *msg.Pos, msg.Yaw, nowMs)
 		}
 	case "toggle_voting_zone":
+		if nowMs-session.LastControlAt < RoomControlCooldownMs {
+			room.mu.Unlock()
+			return
+		}
+		session.LastControlAt = nowMs
 		room.sim.ToggleVotingZone(msg.Active, msg.Center, msg.Question, msg.AgreeLabel, msg.DisagreeLabel)
 	case "toggle_silent_mode":
+		if nowMs-session.LastControlAt < RoomControlCooldownMs {
+			room.mu.Unlock()
+			return
+		}
+		session.LastControlAt = nowMs
 		room.sim.ToggleSilentMode(msg.SilentMode)
 	case "toggle_role_swap":
+		if nowMs-session.LastControlAt < RoomControlCooldownMs {
+			room.mu.Unlock()
+			return
+		}
+		session.LastControlAt = nowMs
 		room.sim.ToggleRoleSwap(msg.RoleSwapMode)
 	case "toggle_magnify_emotes":
+		if nowMs-session.LastControlAt < RoomControlCooldownMs {
+			room.mu.Unlock()
+			return
+		}
+		session.LastControlAt = nowMs
 		room.sim.ToggleMagnifyEmotes(msg.MagnifyEmotes)
 	case "offer_combine":
 		room.sim.OfferCombine(clientID, msg.TargetID, msg.FormID, nowMs)
 	case "accept_combine":
 		room.sim.AcceptCombine(clientID, msg.OfferID, nowMs)
 	case "spawn_micro_event":
+		if nowMs-session.LastControlAt < RoomControlCooldownMs {
+			room.mu.Unlock()
+			return
+		}
+		session.LastControlAt = nowMs
 		room.sim.SpawnMicroEvent(nowMs)
 	case "claim_micro_event":
 		room.sim.ClaimMicroEvent(clientID, msg.EventID, nowMs)
@@ -244,8 +290,8 @@ func (m *RoomManager) HandleMessage(clientID string, sink ClientSink, msg Client
 
 func (m *RoomManager) HandleJoin(clientID string, sink ClientSink, msg ClientMessage, nowMs int64) bool {
 	spaceSlug := strings.TrimSpace(msg.SpaceSlug)
-	if spaceSlug == "" || len(spaceSlug) > 64 {
-		m.sendError(sink, "INVALID_SPACE", "spaceSlug is required")
+	if !isValidSpaceSlug(spaceSlug) {
+		m.sendError(sink, "INVALID_SPACE", "spaceSlug must be 1-64 alphanumeric, dash, or underscore characters")
 		return false
 	}
 
@@ -256,6 +302,10 @@ func (m *RoomManager) HandleJoin(clientID string, sink ClientSink, msg ClientMes
 	switch msg.Mode {
 	case "private_create":
 		room = m.createRoomInstance(spaceSlug, false, msg.SpawnPos, nowMs)
+		if room == nil {
+			m.sendError(sink, "SERVER_FULL", "Server has reached maximum active rooms")
+			return false
+		}
 	case "private_join":
 		code := NormalizeRoomCode(msg.RoomCode)
 		if code == "" {
@@ -271,6 +321,10 @@ func (m *RoomManager) HandleJoin(clientID string, sink ClientSink, msg ClientMes
 		}
 	default:
 		room = m.getOrCreatePublicRoom(spaceSlug, msg.SpawnPos, nowMs)
+		if room == nil {
+			m.sendError(sink, "SERVER_FULL", "Server has reached maximum active rooms")
+			return false
+		}
 	}
 
 	room.mu.Lock()
@@ -465,6 +519,10 @@ func (m *RoomManager) createRoomInstance(spaceSlug string, isPublic bool, spawnP
 
 	m.mu.Lock()
 	defer m.mu.Unlock()
+
+	if len(m.rooms) >= MaxActiveRooms {
+		return nil
+	}
 
 	var code string
 	for {

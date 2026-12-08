@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { UserRole } from '../../../shared/types/auth';
 import { useViewportProfile } from '../../hooks/useViewportProfile';
@@ -24,9 +24,21 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [role, setRole] = useState<UserRole>('visitor');
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const isMountedRef = useRef(true);
 
   useEffect(() => {
-    if (!isOpen) return;
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isOpen) {
+      setPassword('');
+      setError(null);
+      return;
+    }
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
@@ -53,27 +65,38 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     setError(null);
     setSubmitting(true);
 
+    const cleanUsername = username.trim().slice(0, mode === 'register' ? 30 : 64);
+    const cleanEmail = email.trim().slice(0, 254);
+    const cleanPassword = password.slice(0, 128);
+
     try {
       if (mode === 'login') {
-        const res = await login(username, password);
+        const res = await login(cleanUsername, cleanPassword);
+        if (!isMountedRef.current) return;
         if (!res.ok) {
           setError(res.error || 'Login failed');
         } else {
+          setPassword('');
           onClose();
         }
       } else {
-        const res = await register(username, email, password, role);
+        const res = await register(cleanUsername, cleanEmail, cleanPassword, role);
+        if (!isMountedRef.current) return;
         if (!res.ok) {
           setError(res.error || 'Registration failed');
         } else {
+          setPassword('');
           onClose();
         }
       }
     } finally {
-      setSubmitting(false);
+      if (isMountedRef.current) {
+        setSubmitting(false);
+      }
     }
   };
 
@@ -174,6 +197,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               name="username"
               data-testid="username-input"
               type="text"
+              autoComplete="username"
+              maxLength={mode === 'register' ? 30 : 64}
               required
               value={username}
               onChange={(e) => setUsername(e.target.value)}
@@ -192,6 +217,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 name="email"
                 data-testid="email-input"
                 type="email"
+                autoComplete="email"
+                maxLength={254}
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -210,6 +237,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               name="password"
               data-testid="password-input"
               type="password"
+              autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+              maxLength={128}
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}

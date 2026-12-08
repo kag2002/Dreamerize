@@ -251,6 +251,11 @@ export class FPVController {
     return this.velocity.clone();
   }
 
+  /** Zero-allocation horizontal speed accessor for the 60fps render loop. */
+  public getHorizontalSpeed(): number {
+    return Math.hypot(this.velocity.x, this.velocity.z);
+  }
+
   public isPointerLocked(): boolean {
     return this.isLocked;
   }

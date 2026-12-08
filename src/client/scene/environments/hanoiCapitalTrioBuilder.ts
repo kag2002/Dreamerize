@@ -441,38 +441,108 @@ function addTropicalTree(
   leafColors: readonly [string, string, string],
   fruitColor?: string
 ): void {
-  // Grounded trunk (-0.30m embed) + 3 root flares + 2 primary limbs
-  barkPb.cyl(trunkH * 0.055, trunkH * 0.092, trunkH + 0.30, 5, x, groundY + (trunkH - 0.30) * 0.5, z);
-  for (let b = 0; b < 3; b++) {
-    const ang = (b / 3) * Math.PI * 2 + (x * 0.17);
-    const bx = x + Math.cos(ang) * crownR * 0.28;
-    const bz = z + Math.sin(ang) * crownR * 0.28;
+  // Deterministic per-tree PRNG for genuine organic randomness in trunk lean, branch growth & foliage
+  let s = ((Math.round(x * 13.7) * 73856093) ^ (Math.round(z * 17.3) * 19349663) ^ 0x9e3779b9) >>> 0;
+  const rand = (): number => {
+    s = (s + 0x6d2b79f5) | 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+
+  // Gently curving 2-segment organic trunk (-0.32m rooted into soil) + 4 asymmetric flared root buttresses
+  const leanAng = rand() * Math.PI * 2;
+  const leanAmt = trunkH * (0.04 + rand() * 0.06);
+  const midX = x + Math.cos(leanAng) * leanAmt * 0.45;
+  const midZ = z + Math.sin(leanAng) * leanAmt * 0.45;
+  const midY = groundY + trunkH * 0.52;
+  const topX = x + Math.cos(leanAng + (rand() - 0.5) * 0.6) * leanAmt;
+  const topZ = z + Math.sin(leanAng + (rand() - 0.5) * 0.6) * leanAmt;
+  const topY = groundY + trunkH;
+
+  barkPb.strut(new THREE.Vector3(x, groundY - 0.32, z), new THREE.Vector3(midX, midY, midZ), trunkH * 0.068, trunkH * 0.105, 6);
+  barkPb.strut(new THREE.Vector3(midX, midY - 0.08, midZ), new THREE.Vector3(topX, topY, topZ), trunkH * 0.044, trunkH * 0.068, 6);
+
+  for (let rf = 0; rf < 4; rf++) {
+    const rAng = (rf / 4) * Math.PI * 2 + (rand() - 0.5) * 0.55;
+    const rReach = trunkH * (0.12 + rand() * 0.06);
     barkPb.strut(
-      new THREE.Vector3(x, groundY + trunkH * 0.72, z),
-      new THREE.Vector3(bx, groundY + trunkH + crownR * 0.26, bz),
-      trunkH * 0.032,
+      new THREE.Vector3(x, groundY + trunkH * (0.14 + rand() * 0.06), z),
+      new THREE.Vector3(x + Math.cos(rAng) * rReach, groundY - 0.06, z + Math.sin(rAng) * rReach),
+      trunkH * 0.026,
       trunkH * 0.048,
-      4
+      5
     );
   }
 
-  // Layered low-poly faceted foliage crown
-  addColoredCone(foliagePb, leafColors[0], crownR * 1.02, crownR * 0.95, 6, x, groundY + trunkH + crownR * 0.28, z, x * 0.3);
-  addColoredCone(foliagePb, leafColors[1], crownR * 0.84, crownR * 0.88, 6, x + crownR * 0.12, groundY + trunkH + crownR * 0.66, z - crownR * 0.08, 0.7);
-  addColoredCone(foliagePb, leafColors[2], crownR * 0.62, crownR * 0.74, 5, x - crownR * 0.08, groundY + trunkH + crownR * 1.02, z + crownR * 0.10, 1.4);
+  // 6 organic asymmetric primary boughs + forked secondary twigs + leaf sprays anchored to branch tips
+  const boughCount = 6;
+  const leafAnchors: Array<{ ax: number; ay: number; az: number; r: number; cIdx: number }> = [];
+  for (let b = 0; b < boughCount; b++) {
+    const baseAng = (b / boughCount) * Math.PI * 2 + (rand() - 0.5) * 0.65;
+    const reach = crownR * (0.45 + rand() * 0.42);
+    const startFrac = 0.58 + rand() * 0.34;
+    const sx = THREE.MathUtils.lerp(midX, topX, Math.max(0, (startFrac - 0.5) * 2));
+    const sz = THREE.MathUtils.lerp(midZ, topZ, Math.max(0, (startFrac - 0.5) * 2));
+    const sy = groundY + trunkH * startFrac;
+    const tipY = groundY + trunkH + crownR * (0.12 + rand() * 0.56);
+    const bx = sx + Math.cos(baseAng) * reach;
+    const bz = sz + Math.sin(baseAng) * reach;
+    barkPb.strut(new THREE.Vector3(sx, sy, sz), new THREE.Vector3(bx, tipY, bz), trunkH * 0.020, trunkH * 0.044, 5);
+
+    // 2 forked secondary twigs per primary bough at randomized azimuth & pitch
+    for (let tw = 0; tw < 2; tw++) {
+      const tFrac = 0.45 + tw * 0.32 + rand() * 0.14;
+      const mx = THREE.MathUtils.lerp(sx, bx, tFrac);
+      const my = THREE.MathUtils.lerp(sy, tipY, tFrac);
+      const mz = THREE.MathUtils.lerp(sz, bz, tFrac);
+      const subAng = baseAng + (tw === 0 ? 1 : -1) * (0.42 + rand() * 0.48);
+      const subReach = crownR * (0.24 + rand() * 0.24);
+      const tx = mx + Math.cos(subAng) * subReach;
+      const ty = my + crownR * (0.10 + rand() * 0.28);
+      const tz = mz + Math.sin(subAng) * subReach;
+      barkPb.strut(new THREE.Vector3(mx, my, mz), new THREE.Vector3(tx, ty, tz), trunkH * 0.012, trunkH * 0.024, 4);
+      leafAnchors.push({ ax: tx, ay: ty, az: tz, r: crownR * (0.24 + rand() * 0.14), cIdx: rand() > 0.45 ? 1 : 0 });
+    }
+    leafAnchors.push({ ax: bx, ay: tipY, az: bz, r: crownR * (0.28 + rand() * 0.15), cIdx: rand() > 0.35 ? 1 : 2 });
+  }
+
+  // Sunlit upper crown leader tufts
+  for (let u = 0; u < 6; u++) {
+    const ua = (u / 6) * Math.PI * 2 + rand() * 0.8;
+    const ur = crownR * (0.10 + rand() * 0.36);
+    leafAnchors.push({
+      ax: topX + Math.cos(ua) * ur,
+      ay: topY + crownR * (0.56 + rand() * 0.36),
+      az: topZ + Math.sin(ua) * ur,
+      r: crownR * (0.22 + rand() * 0.14),
+      cIdx: u % 3 === 0 ? 1 : 2
+    });
+  }
+
+  // 24 irregular, organically scattered multi-scale foliage clusters
+  for (const a of leafAnchors) {
+    const g = new THREE.IcosahedronGeometry(Math.max(0.15, a.r), 0);
+    g.scale(0.82 + rand() * 0.46, 0.48 + rand() * 0.30, 0.82 + rand() * 0.46);
+    g.rotateX((rand() - 0.5) * 0.7);
+    g.rotateY(rand() * Math.PI * 2);
+    g.rotateZ((rand() - 0.5) * 0.6);
+    g.translate(a.ax, a.ay, a.az);
+    foliagePb.addColored(g, leafColors[a.cIdx]);
+  }
 
   if (fruitColor) {
     for (let f = 0; f < 5; f++) {
-      const ang = (f / 5) * Math.PI * 2 + 0.4;
+      const ang = (f / 5) * Math.PI * 2 + rand() * 0.6;
       addColoredBox(
         foliagePb,
         fruitColor,
         0.22,
         0.24,
         0.22,
-        x + Math.cos(ang) * crownR * 0.58,
-        groundY + trunkH + crownR * 0.06 + (f % 2) * 0.22,
-        z + Math.sin(ang) * crownR * 0.58
+        topX + Math.cos(ang) * crownR * (0.48 + rand() * 0.2),
+        topY + crownR * (0.04 + rand() * 0.24),
+        topZ + Math.sin(ang) * crownR * (0.48 + rand() * 0.2)
       );
     }
   }
@@ -954,7 +1024,8 @@ function buildBaDinhMausoleumComplex(
   const cellSpanX = 43.2 / cols; // 3.60m
   const padZ = cellSpanZ - 0.56; // 3.64m grass square + 0.56m gravel path
   const padX = cellSpanX - 0.54; // 3.06m grass square + 0.54m gravel path
-  const lawnShades = ['#3d8533', '#46913b', '#367b2d', '#4e9842'] as const;
+  const lawnShades = ['#37752e', '#408236', '#316a29', '#478b3c'] as const;
+  const lawnTrimShades = ['#2b5e24', '#316829'] as const;
   const randLawn = mulberry32(19450902);
 
   for (let r = 0; r < rows; r++) {
@@ -967,7 +1038,9 @@ function buildBaDinhMausoleumComplex(
         continue;
       }
       const shadeIdx = (r + c + (randLawn() > 0.65 ? 1 : 0)) % lawnShades.length;
-      addColoredBox(grassAndFoliageVcPb, lawnShades[shadeIdx], padX, 0.10, padZ, cx, plazaY + 0.07, cz);
+      // Grounded recessed darker turf base + slightly inset manicured lawn crown for crisp depth
+      addColoredBox(grassAndFoliageVcPb, lawnTrimShades[(r + c) % 2], padX, 0.07, padZ, cx, plazaY + 0.045, cz);
+      addColoredBox(grassAndFoliageVcPb, lawnShades[shadeIdx], padX - 0.18, 0.06, padZ - 0.18, cx, plazaY + 0.095, cz);
     }
   }
 
@@ -2203,37 +2276,67 @@ function buildHanoiOperaLongBienComplex(
   granitePb.cyl(8.8, 9.2, 0.24, 12, sqX, opBaseY + 0.12, sqZ);
   stonePb.cyl(6.2, 6.5, 0.62, 10, sqX, opBaseY + 0.42, sqZ);
   addColoredCyl(vcRiverWaterPb, '#257d84', 5.65, 5.65, 0.14, 10, sqX, opBaseY + 0.72, sqZ);
-  // Central tiered Beaux-Arts stone & bronze fountain pedestal + water plume + Wave 14: 4 bronze spout arcs
-  stonePb.cyl(1.45, 1.85, 1.15, 6, sqX, opBaseY + 1.25, sqZ);
-  bronzePb.cyl(2.25, 0.85, 0.46, 8, sqX, opBaseY + 1.95, sqZ);
-  bronzePb.cyl(0.55, 0.85, 1.10, 6, sqX, opBaseY + 2.65, sqZ);
-  whitePb.cone(0.68, 1.25, 6, sqX, opBaseY + 3.65, sqZ);
-  for (let sp = 0; sp < 4; sp++) {
-    const a = (sp / 4) * Math.PI * 2;
-    const sx = sqX + Math.cos(a) * 3.8;
-    const sz = sqZ + Math.sin(a) * 3.8;
-    bronzePb.cyl(0.14, 0.22, 0.48, 5, sx, opBaseY + 0.92, sz);
+  // Central sculpted 3-tier Beaux-Arts stone & bronze fountain pedestal + classical finial + arching water plumes
+  stonePb.cyl(1.65, 2.05, 0.42, 12, sqX, opBaseY + 0.92, sqZ);
+  stonePb.cyl(1.22, 1.52, 0.72, 12, sqX, opBaseY + 1.44, sqZ);
+  bronzePb.cyl(2.25, 1.05, 0.34, 12, sqX, opBaseY + 1.92, sqZ);
+  addColoredCyl(vcRiverWaterPb, '#7ec8d4', 2.02, 1.92, 0.08, 12, sqX, opBaseY + 2.10, sqZ);
+  bronzePb.cyl(0.46, 0.72, 0.88, 10, sqX, opBaseY + 2.54, sqZ);
+  bronzePb.cyl(1.18, 0.48, 0.24, 10, sqX, opBaseY + 3.06, sqZ);
+  goldPb.cyl(0.24, 0.36, 0.42, 10, sqX, opBaseY + 3.36, sqZ);
+  goldPb.sphere(0.22, 8, 6, sqX, opBaseY + 3.68, sqZ);
+  // Central frothy water plume crown + 6 segmented arching water jets
+  addColoredCyl(vcRiverWaterPb, '#d6f1f6', 0.05, 0.13, 0.78, 8, sqX, opBaseY + 4.10, sqZ);
+  for (let cr = 0; cr < 4; cr++) {
+    const ca = (cr / 4) * Math.PI * 2 + Math.PI / 4;
     whitePb.strut(
-      new THREE.Vector3(sx, opBaseY + 1.14, sz),
-      new THREE.Vector3(sqX + Math.cos(a) * 1.45, opBaseY + 2.08, sqZ + Math.sin(a) * 1.45),
-      0.035,
-      0.055,
+      new THREE.Vector3(sqX, opBaseY + 3.74, sqZ),
+      new THREE.Vector3(sqX + Math.cos(ca) * 0.42, opBaseY + 4.32, sqZ + Math.sin(ca) * 0.42),
+      0.022,
+      0.036,
       4
     );
   }
-  // Ring of crimson/gold flowers around fountain island curb
+  for (let sp = 0; sp < 6; sp++) {
+    const a = (sp / 6) * Math.PI * 2;
+    const sx = sqX + Math.cos(a) * 3.85;
+    const sz = sqZ + Math.sin(a) * 3.85;
+    const midX = sqX + Math.cos(a) * 2.75;
+    const midZ = sqZ + Math.sin(a) * 2.75;
+    const tipX = sqX + Math.cos(a) * 1.65;
+    const tipZ = sqZ + Math.sin(a) * 1.65;
+    bronzePb.cyl(0.14, 0.22, 0.48, 6, sx, opBaseY + 0.92, sz);
+    whitePb.strut(
+      new THREE.Vector3(sx, opBaseY + 1.14, sz),
+      new THREE.Vector3(midX, opBaseY + 2.02, midZ),
+      0.026,
+      0.042,
+      5
+    );
+    whitePb.strut(
+      new THREE.Vector3(midX, opBaseY + 2.02, midZ),
+      new THREE.Vector3(tipX, opBaseY + 2.18, tipZ),
+      0.018,
+      0.026,
+      5
+    );
+  }
+  // Ring of layered foliage + crimson/gold floral beds around fountain island curb
   for (let fl = 0; fl < 10; fl++) {
     const ang = (fl / 10) * Math.PI * 2;
+    const fx = sqX + Math.cos(ang) * 7.45;
+    const fz = sqZ + Math.sin(ang) * 7.45;
+    addColoredBox(vcFoliageAndTrainPb, '#2d682a', 1.24, 0.16, 1.24, fx, opBaseY + 0.29, fz, -ang);
     addColoredBox(
       vcFoliageAndTrainPb,
       fl % 2 === 0 ? '#c92a2a' : '#eab62c',
-      1.15,
-      0.26,
-      1.15,
-      sqX + Math.cos(ang) * 7.45,
-      opBaseY + 0.34,
-      sqZ + Math.sin(ang) * 7.45,
-      -ang
+      0.86,
+      0.18,
+      0.86,
+      fx,
+      opBaseY + 0.42,
+      fz,
+      -ang + 0.2
     );
   }
 
@@ -2277,9 +2380,14 @@ function buildHanoiOperaLongBienComplex(
   addColoredCyl(vcFoliageAndTrainPb, '#1d5239', 1.54, 1.54, 1.15, 6, w24KioskX, opBaseY + 0.78, w24KioskZ);
   darkWoodPb.cyl(1.66, 1.62, 0.10, 6, w24KioskX, opBaseY + 1.38, w24KioskZ);
   glowPb.cyl(1.34, 1.34, 1.24, 6, w24KioskX, opBaseY + 2.04, w24KioskZ);
+  // Horizontal Parisian transom bands & vertical window mullions breaking up the kiosk glass
+  darkRoofPb.cyl(1.46, 1.46, 0.07, 6, w24KioskX, opBaseY + 2.06, w24KioskZ);
+  darkRoofPb.cyl(1.48, 1.48, 0.09, 6, w24KioskX, opBaseY + 2.58, w24KioskZ);
   for (let w24Km = 0; w24Km < 6; w24Km++) {
     const w24Ka = (w24Km / 6) * Math.PI * 2;
     darkRoofPb.box(0.08, 1.30, 0.08, w24KioskX + Math.cos(w24Ka) * 1.46, opBaseY + 2.04, w24KioskZ + Math.sin(w24Ka) * 1.46);
+    const w24Mid = ((w24Km + 0.5) / 6) * Math.PI * 2;
+    darkRoofPb.box(0.05, 1.26, 0.05, w24KioskX + Math.cos(w24Mid) * 1.30, opBaseY + 2.04, w24KioskZ + Math.sin(w24Mid) * 1.30);
   }
   darkRoofPb.cyl(1.86, 1.70, 0.24, 6, w24KioskX, opBaseY + 2.76, w24KioskZ);
   goldPb.cyl(1.80, 1.80, 0.08, 6, w24KioskX, opBaseY + 2.90, w24KioskZ);
@@ -2291,23 +2399,62 @@ function buildHanoiOperaLongBienComplex(
   whitePb.box(0.14, 0.34, 0.44, w24KioskX - 1.76, opBaseY + 0.92, w24KioskZ - 0.30);
   crimsonPb.box(0.14, 0.34, 0.44, w24KioskX - 1.76, opBaseY + 0.92, w24KioskZ + 0.30);
 
-  // 8 Parisian Cast-Iron Streetlamps + 4 Park Benches around Cách Mạng Tháng Tám Square
+  // 8 Parisian Cast-Iron Streetlamps + 4 Slatted Park Benches around Cách Mạng Tháng Tám Square
   for (let lp = 0; lp < 8; lp++) {
     const ang = (lp / 8) * Math.PI * 2 + Math.PI / 8;
     const lx = sqX + Math.cos(ang) * 13.6;
     const lz = sqZ + Math.sin(ang) * 13.6;
-    darkRoofPb.cyl(0.18, 0.30, 0.68, 5, lx, opBaseY + 0.34, lz);
-    darkRoofPb.cyl(0.07, 0.13, 4.4, 5, lx, opBaseY + 2.8, lz);
-    bronzePb.box(0.86, 0.10, 0.10, lx, opBaseY + 4.95, lz, { ry: ang });
-    glowPb.sphere(0.22, 5, 3, lx + Math.cos(ang) * 0.38, opBaseY + 4.82, lz + Math.sin(ang) * 0.38);
-    glowPb.sphere(0.22, 5, 3, lx - Math.cos(ang) * 0.38, opBaseY + 4.82, lz - Math.sin(ang) * 0.38);
+    const cA = Math.cos(ang);
+    const sA = Math.sin(ang);
+    // Stepped cast-iron plinth + decorative collar rings + fluted shaft
+    darkRoofPb.cyl(0.24, 0.34, 0.42, 8, lx, opBaseY + 0.21, lz);
+    darkRoofPb.cyl(0.16, 0.24, 0.44, 8, lx, opBaseY + 0.62, lz);
+    bronzePb.cyl(0.18, 0.18, 0.08, 8, lx, opBaseY + 0.86, lz);
+    darkRoofPb.cyl(0.068, 0.125, 4.10, 8, lx, opBaseY + 2.92, lz);
+    bronzePb.cyl(0.13, 0.13, 0.10, 8, lx, opBaseY + 2.45, lz);
+    bronzePb.cyl(0.15, 0.09, 0.18, 8, lx, opBaseY + 4.92, lz);
+    // Parisian scroll crossbar + diagonal under-braces + central bronze finial spire
+    bronzePb.box(0.96, 0.075, 0.075, lx, opBaseY + 4.96, lz, { ry: -ang });
+    for (const dir of [-1, 1]) {
+      const gx = lx + cA * 0.44 * dir;
+      const gz = lz + sA * 0.44 * dir;
+      bronzePb.strut(
+        new THREE.Vector3(lx, opBaseY + 4.52, lz),
+        new THREE.Vector3(lx + cA * 0.34 * dir, opBaseY + 4.94, lz + sA * 0.34 * dir),
+        0.022,
+        0.028,
+        5
+      );
+      // Lantern socket collar, warm globe, and Parisian dome cap
+      bronzePb.cyl(0.11, 0.07, 0.10, 6, gx, opBaseY + 4.66, gz);
+      glowPb.sphere(0.19, 8, 6, gx, opBaseY + 4.84, gz);
+      bronzePb.cone(0.21, 0.13, 6, gx, opBaseY + 5.04, gz);
+    }
+    goldPb.cone(0.06, 0.28, 6, lx, opBaseY + 5.14, lz);
+
     if (lp % 2 === 0) {
-      const bx = sqX + Math.cos(ang) * 12.1;
-      const bz = sqZ + Math.sin(ang) * 12.1;
-      darkWoodPb.box(0.55, 0.10, 1.85, bx, opBaseY + 0.48, bz, { ry: -ang });
-      darkWoodPb.box(0.10, 0.48, 1.85, bx + Math.cos(ang) * 0.24, opBaseY + 0.76, bz + Math.sin(ang) * 0.24, { ry: -ang });
-      darkRoofPb.box(0.52, 0.46, 0.12, bx - Math.sin(ang) * 0.74, opBaseY + 0.23, bz + Math.cos(ang) * 0.74, { ry: -ang });
-      darkRoofPb.box(0.52, 0.46, 0.12, bx + Math.sin(ang) * 0.74, opBaseY + 0.23, bz - Math.cos(ang) * 0.74, { ry: -ang });
+      const bx = sqX + cA * 12.1;
+      const bz = sqZ + sA * 12.1;
+      // 2-slat wooden seat + 3-slat contoured backrest + cast-iron legs & armrests
+      darkWoodPb.box(0.22, 0.07, 1.88, bx - cA * 0.14, opBaseY + 0.47, bz - sA * 0.14, { ry: -ang });
+      darkWoodPb.box(0.22, 0.07, 1.88, bx + cA * 0.12, opBaseY + 0.46, bz + sA * 0.12, { ry: -ang });
+      for (let sl = 0; sl < 3; sl++) {
+        darkWoodPb.box(
+          0.06,
+          0.11,
+          1.88,
+          bx + cA * (0.24 + sl * 0.025),
+          opBaseY + 0.62 + sl * 0.15,
+          bz + sA * (0.24 + sl * 0.025),
+          { ry: -ang }
+        );
+      }
+      for (const endDir of [-1, 1]) {
+        const ex = bx - sA * 0.76 * endDir;
+        const ez = bz + cA * 0.76 * endDir;
+        darkRoofPb.box(0.54, 0.44, 0.09, ex, opBaseY + 0.22, ez, { ry: -ang });
+        darkRoofPb.box(0.56, 0.06, 0.08, ex, opBaseY + 0.66, ez, { ry: -ang });
+      }
     }
   }
 

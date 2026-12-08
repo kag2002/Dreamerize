@@ -287,7 +287,7 @@ export function createGhibliSkyMaterial(customUniforms?: Partial<{
         sky += vec3(1.0, 0.84, 0.56) * (sunDisc + sunCorona);
 
         if (dir.y < 0.0) {
-          sky = mix(sky, horizonGold * 0.78, smoothstep(0.0, -0.24, dir.y));
+          sky = mix(sky, horizonGold * 0.78, 1.0 - smoothstep(-0.24, 0.0, dir.y));
         }
 
         // Subtle high-frequency dithering eliminates 8-bit concentric sky-dome banding
@@ -451,7 +451,7 @@ export function createGhibliValleyCloudMaterial(customUniforms?: Partial<{
         col = mix(col, uRimColor, clamp(rim * 0.44 + mie * 0.14 * band2, 0.0, 0.44));
 
         // Soft base horizon atmosphere blend
-        float baseHaze = smoothstep(26.0, 6.0, vWorldPosition.y);
+        float baseHaze = 1.0 - smoothstep(6.0, 26.0, vWorldPosition.y);
         col = mix(col, vec3(0.60, 0.80, 0.95), baseHaze * 0.25);
 
         gl_FragColor = vec4(col, 1.0);
@@ -747,13 +747,13 @@ export function createGhibliOceanWaterMaterial(customUniforms?: Partial<{
         float seawallMask = 1.0 - smoothstep(58.0, 84.0, abs(p.x));
         float warpedOffshore = max(0.0, distOffshore + foamWarp * 0.55);
         float surfWave1 = sin(warpedOffshore * 1.15 + uTime * 2.2 + foamTex * 2.6);
-        float surfBand = smoothstep(6.2, 0.35, warpedOffshore) * smoothstep(0.34, 0.88, surfWave1 * 0.5 + 0.5 + lacyFoam * 0.26);
-        float boulderWake = smoothstep(4.2, 0.35, warpedOffshore) * smoothstep(0.42, 0.78, wNoise(p * 0.68 + vec2(0.0, uTime * 0.28)));
+        float surfBand = (1.0 - smoothstep(0.35, 6.2, warpedOffshore)) * smoothstep(0.34, 0.88, surfWave1 * 0.5 + 0.5 + lacyFoam * 0.26);
+        float boulderWake = (1.0 - smoothstep(0.35, 4.2, warpedOffshore)) * smoothstep(0.42, 0.78, wNoise(p * 0.68 + vec2(0.0, uTime * 0.28)));
         float shoreFoam = max(surfBand * 0.85, boulderWake * (0.48 + 0.52 * lacyFoam)) * seawallMask;
-        float baseFoamEdge = smoothstep(1.65, 0.10, distOffshore) * (0.72 + 0.28 * lacyFoam) * seawallMask;
+        float baseFoamEdge = (1.0 - smoothstep(0.10, 1.65, distOffshore)) * (0.72 + 0.28 * lacyFoam) * seawallMask;
 
         // Viaduct pier wake & distant island reef surf lines
-        float viaductFoam = smoothstep(2.1, 0.35, distToViaduct + foamWarp * 0.22) * smoothstep(0.38, 0.78, foamTex + 0.18) * 0.72;
+        float viaductFoam = (1.0 - smoothstep(0.35, 2.1, distToViaduct + foamWarp * 0.22)) * smoothstep(0.38, 0.78, foamTex + 0.18) * 0.72;
         float islandSurf = (1.0 - smoothstep(0.88, 1.32, minIsl)) * smoothstep(0.66, 0.95, minIsl)
                          * (0.58 + 0.42 * sin(minIsl * 22.0 - uTime * 2.0 + foamTex * 3.2))
                          * smoothstep(0.24, 0.68, lacyFoam + 0.28);
@@ -1050,15 +1050,15 @@ export function createGhibliValleyTerrainMaterial(
         float earthMottle = smoothstep(0.70, 0.92, tFbm(p * 0.18 + vec2(19.7, 3.4)));
         float wheatPatch = smoothstep(0.58, 0.86, tNoise(p * 0.11 + vec2(8.3, 4.1)));
 
-        vec3 cloverDark = vec3(0.032, 0.105, 0.030);
-        vec3 cloverLush = vec3(0.078, 0.185, 0.048);
+        vec3 cloverDark = vec3(0.048, 0.155, 0.032);
+        vec3 cloverLush = vec3(0.145, 0.310, 0.045);
         vec3 cloverCol = mix(cloverDark, cloverLush, smoothstep(0.25, 0.78, cloverMicro));
-        vec3 wheatOlive = vec3(0.16, 0.21, 0.062);
-        vec3 organicLoam = mix(vec3(0.09, 0.10, 0.052), vec3(0.16, 0.14, 0.080), fiberMed);
+        vec3 wheatOlive = vec3(0.22, 0.28, 0.058);
+        vec3 organicLoam = mix(vec3(0.10, 0.12, 0.052), vec3(0.17, 0.16, 0.078), fiberMed);
 
         vec3 naturalMeadow = mix(
-          baseMeadow * vec3(0.70, 0.84, 0.64),
-          baseMeadow * vec3(0.98, 0.98, 0.72),
+          baseMeadow * vec3(0.82, 1.02, 0.62),
+          baseMeadow * vec3(1.12, 1.18, 0.68),
           smoothstep(0.20, 0.80, farMottle)
         );
         naturalMeadow = mix(naturalMeadow, cloverCol, smoothstep(0.32, 0.74, cloverMacro) * 0.56);
@@ -1071,9 +1071,9 @@ export function createGhibliValleyTerrainMaterial(
         vec3 slopeStone = mix(vec3(0.14, 0.16, 0.12), vec3(0.24, 0.23, 0.18), screeNoise);
         naturalMeadow = mix(naturalMeadow, slopeStone, slopeMask * 0.46);
 
-        vec3 shadedMeadow = mix(naturalMeadow * vec3(0.76, 0.85, 0.82), naturalMeadow * vec3(1.18, 1.04, 0.76), windShadow);
-        vec3 goldenSun = mix(vec3(0.72, 0.88, 1.10), vec3(1.36, 0.96, 0.56), clamp(NdotL * 1.25 * mix(0.14, 1.0, castShadow), 0.0, 1.0));
-        vec3 skyBounce = vec3(0.032, 0.080, 0.178) * (1.0 - NdotL * mix(0.14, 1.0, castShadow)) * 0.76;
+        vec3 shadedMeadow = mix(naturalMeadow * vec3(0.82, 0.92, 0.76), naturalMeadow * vec3(1.22, 1.12, 0.74), windShadow);
+        vec3 goldenSun = mix(vec3(0.82, 0.96, 1.02), vec3(1.38, 1.04, 0.60), clamp(NdotL * 1.25 * mix(0.14, 1.0, castShadow), 0.0, 1.0));
+        vec3 skyBounce = vec3(0.024, 0.072, 0.095) * (1.0 - NdotL * mix(0.14, 1.0, castShadow)) * 0.48;
         vec3 V = normalize(cameraPosition - vWorldPosition);
         float grassRim = pow(1.0 - max(dot(N, V), 0.0), 2.2) * windShadow * clamp(NdotL + 0.35, 0.0, 1.0) * sunVis;
         vec3 grassCol = shadedMeadow * diffuse * goldenSun + skyBounce + vec3(0.32, 0.23, 0.06) * grassRim;
@@ -1147,8 +1147,8 @@ export function createGhibliValleyTerrainMaterial(
         finalCol = mix(finalCol, bankMossStone, max(rillBank, springBank) * 0.82);
 
         // Coastal rocky sandstone/granite cliff face near seawall dropoff & western cape
-        float cliffBand = smoothstep(coastZ + 1.4, coastZ - 2.0, p.y);
-        float capeBand = smoothstep(52.0, 66.0, -p.x) * smoothstep(-14.0, -28.0, p.y);
+        float cliffBand = 1.0 - smoothstep(coastZ - 2.0, coastZ + 1.4, p.y);
+        float capeBand = smoothstep(52.0, 66.0, -p.x) * (1.0 - smoothstep(-28.0, -14.0, p.y));
         float cliffStrata = tNoise(vec2(p.x * 0.65, vWorldPosition.y * 2.4 + tNoise(p * 0.4) * 1.5));
         vec3 cliffStone = mix(vec3(0.18, 0.17, 0.15), vec3(0.32, 0.29, 0.25), cliffStrata) * (0.68 + 0.42 * NdotL);
         finalCol = mix(finalCol, cliffStone, clamp(max(cliffBand * 0.90, capeBand * 0.55), 0.0, 0.92));

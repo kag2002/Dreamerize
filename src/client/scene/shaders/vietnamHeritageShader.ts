@@ -407,20 +407,20 @@ export function getVietnamHeritageHeight(x: number, z: number): number {
     }
   }
 
-  // Phong Nha - Kẻ Bàng (292, -268): subterranean river inlet (x in [274, 310], z in [-316, -222], y = -1.6m) flanked by 32m cliff walls at x = 266 & x = 318
-  if (x > 256.0 && x < 328.0 && z > -322.0 && z < -218.0) {
-    const zBand = smoothstepJS(-318.0, -304.0, z) * (1.0 - smoothstepJS(-234.0, -220.0, z));
+  // Phong Nha - Kẻ Bàng (292, -268): wide emerald Sông Son inlet flanked far back by cliff walls at x = 250 & x = 330
+  if (x > 240.0 && x < 342.0 && z > -322.0 && z < -208.0) {
+    const zBand = smoothstepJS(-318.0, -304.0, z) * (1.0 - smoothstepJS(-262.0, -242.0, z));
     if (zBand > 0.0001) {
-      const mCliffW = x < 280.0 ? (1.0 - smoothstepJS(5.0, 12.0, Math.abs(x - 266.0))) * zBand : 0.0;
-      const mCliffE = x > 304.0 ? (1.0 - smoothstepJS(5.0, 12.0, Math.abs(x - 318.0))) * zBand : 0.0;
+      const mCliffW = x < 268.0 ? (1.0 - smoothstepJS(5.0, 12.0, Math.abs(x - 250.0))) * zBand : 0.0;
+      const mCliffE = x > 316.0 ? (1.0 - smoothstepJS(5.0, 12.0, Math.abs(x - 330.0))) * zBand : 0.0;
       const mCliffs = Math.max(mCliffW, mCliffE);
       if (mCliffs > 0.0001) {
         h = h * (1.0 - mCliffs) + 32.0 * mCliffs;
       }
     }
-    if (x > 270.0 && x < 314.0 && z > -318.0 && z < -220.0) {
-      const mx = 1.0 - smoothstepJS(16.0, 20.0, Math.abs(x - 292.0));
-      const mz = smoothstepJS(-316.0, -304.0, z) * (1.0 - smoothstepJS(-230.0, -220.0, z));
+    if (x > 262.0 && x < 322.0 && z > -318.0 && z < -210.0) {
+      const mx = 1.0 - smoothstepJS(22.0, 27.0, Math.abs(x - 292.0));
+      const mz = smoothstepJS(-316.0, -304.0, z) * (1.0 - smoothstepJS(-222.0, -210.0, z));
       const mChan = mx * mz;
       if (mChan > 0.0001) {
         h = h * (1.0 - mChan) + (-1.6) * mChan;
@@ -1701,47 +1701,42 @@ export function createVietnamTerrainMaterial(sunDir: THREE.Vector3): THREE.Shade
           float distUp = clamp((-116.0 - xz.x) + contour * 0.65, 0.0, 162.0);
           float stepIdx = floor(distUp / 9.0);
           float frac = fract(distUp / 9.0);
-          // Synced with InstancedSapaRiceStalks: ~20% shallow sky-reflecting flooded tiers
-          float isMirrorWaterStep = step(0.80, fract(stepIdx * 0.37 + 0.08));
+          // Golden harvest Mù Cang Chải season: continuous sweeping golden rice ribbons (no grey canal cuts)
+          float isMirrorWaterStep = 0.0;
 
-          // Multi-stage Vietnamese harvest ripeness across terraces & organic clusters
-          float ripeness = clamp(fract(stepIdx * 0.618 + 0.17) * 0.72 + fbmLarge * 0.38 - 0.05, 0.0, 1.0);
-          float treadMask = 1.0 - smoothstep(0.62, 0.72, frac);
-          float bundLipMask = smoothstep(0.60, 0.68, frac) * (1.0 - smoothstep(0.75, 0.84, frac));
-          float wetMudInner = smoothstep(0.56, 0.64, frac) * (1.0 - smoothstep(0.66, 0.72, frac));
-          float cropRows = 0.87 + 0.13 * sin(distUp * 8.2 + fbmMid * 3.1);
+          // Luminous Mù Cang Chải golden harvest ripeness across terraces
+          float ripeness = clamp(fract(stepIdx * 0.618 + 0.17) * 0.55 + fbmLarge * 0.45, 0.0, 1.0);
+          float treadMask = 1.0 - smoothstep(0.60, 0.70, frac);
+          float bundLipMask = smoothstep(0.58, 0.67, frac) * (1.0 - smoothstep(0.73, 0.82, frac));
+          float wetMudInner = smoothstep(0.68, 0.78, frac) * (1.0 - smoothstep(0.84, 0.94, frac));
 
-          vec3 youngEmerald = vec3(0.068, 0.255, 0.052);
-          vec3 lushJade = vec3(0.044, 0.195, 0.048);
-          vec3 chartreuseRipe = vec3(0.20, 0.30, 0.068);
-          vec3 goldenAmber = vec3(0.44, 0.33, 0.078);
-          vec3 harvestGold = vec3(0.54, 0.38, 0.090);
+          vec3 oliveGold = vec3(0.38, 0.44, 0.055);
+          vec3 harvestAmber = vec3(0.54, 0.38, 0.042);
+          vec3 harvestGoldRich = vec3(0.68, 0.52, 0.045);
+          vec3 harvestGoldSun = vec3(0.78, 0.65, 0.062);
 
-          vec3 paddyCol = mix(youngEmerald, lushJade, smoothstep(0.0, 0.28, ripeness));
-          paddyCol = mix(paddyCol, chartreuseRipe, smoothstep(0.26, 0.56, ripeness));
-          paddyCol = mix(paddyCol, goldenAmber, smoothstep(0.52, 0.80, ripeness));
-          paddyCol = mix(paddyCol, harvestGold, smoothstep(0.78, 1.0, ripeness));
-          paddyCol *= mix(0.88, 1.12, fbmMid) * cropRows;
+          vec3 paddyCol = mix(oliveGold, harvestAmber, smoothstep(0.0, 0.25, ripeness));
+          paddyCol = mix(paddyCol, harvestGoldRich, smoothstep(0.22, 0.62, ripeness));
+          paddyCol = mix(paddyCol, harvestGoldSun, smoothstep(0.58, 1.0, ripeness));
+          // Fine organic rice-canopy grain (zero artificial corrugated stripes)
+          paddyCol *= mix(0.90, 1.10, fbmMid * 0.65 + fbmFine * 0.35);
 
-          // Wind wave shimmer across rice paddies
+          // Wind wave shimmer across golden rice paddies
           float windWave = sin(dot(xz, uWindDirection) * 0.32 - uTime * uWindSpeed * 1.45 + fbmMid * 3.2);
-          paddyCol *= (0.91 + 0.13 * windWave);
+          paddyCol *= (0.93 + 0.10 * windWave);
 
-          // Shallow sky-reflecting flooded terrace water with subtle ripple modulation
-          float ripple = 0.5 + 0.5 * sin(xz.x * 1.4 + xz.y * 1.1 - uTime * 1.2);
-          vec3 mirrorWater = mix(vec3(0.08, 0.16, 0.14), vec3(0.16, 0.23, 0.19), fbmMid * 0.7 + ripple * 0.3);
-          vec3 terraceSurf = mix(paddyCol, mirrorWater, isMirrorWaterStep * 0.88);
+          vec3 terraceSurf = paddyCol;
 
-          // Earthy mud-brown bund lip (bờ ruộng) + damp dark-soil terrace riser
-          vec3 riserEarth = mix(vec3(0.20, 0.135, 0.078), vec3(0.11, 0.17, 0.068), smoothstep(0.35, 0.78, fbmMid));
-          vec3 bundMud = mix(vec3(0.18, 0.12, 0.068), vec3(0.15, 0.21, 0.082), fbmFine);
+          // High-contrast graphic rhythm: deep reddish-brown earth riser + dark olive-moss grass rim along bund
+          vec3 riserEarth = mix(vec3(0.14, 0.075, 0.036), vec3(0.21, 0.115, 0.052), smoothstep(0.25, 0.78, fbmMid));
+          vec3 bundGrass = mix(vec3(0.12, 0.19, 0.042), vec3(0.19, 0.26, 0.052), fbmFine);
           vec3 sapaCol = mix(riserEarth, terraceSurf, treadMask);
-          sapaCol = mix(sapaCol, vec3(0.12, 0.085, 0.05), wetMudInner * 0.65);
-          sapaCol = mix(sapaCol, bundMud, bundLipMask * 0.82);
+          sapaCol = mix(sapaCol, vec3(0.09, 0.052, 0.026), wetMudInner * 0.55);
+          sapaCol = mix(sapaCol, bundGrass, bundLipMask * 0.88);
 
           albedo = mix(albedo, sapaCol, sapaMask);
-          sapaWaterMask = sapaMask * isMirrorWaterStep * treadMask;
-          roughness = mix(roughness, mix(0.86, 0.10, isMirrorWaterStep * treadMask), sapaMask);
+          sapaWaterMask = 0.0;
+          roughness = mix(roughness, 0.86, sapaMask);
         }
 
         // 3b. Saigon Grand Heritage Park Lawn (z in [145, 318], x in [-260, +260]) & Củ Chi red laterite (-255, 270)
@@ -1854,12 +1849,18 @@ export function createVietnamTerrainMaterial(sunDir: THREE.Vector3): THREE.Shade
             roughness = mix(roughness, 0.28, memMacroMask);
           }
 
-          // Tam Cốc golden paddy soil around (680, -320)
-          float tamCocSoil = (1.0 - smoothstep(160.0, 195.0, abs(xz.x - 680.0))) *
-                             (1.0 - smoothstep(105.0, 130.0, abs(xz.y + 315.0)));
+          // Tam Cốc lush patchwork paddy floor (deep emerald to olive-gold on gentle valley terrain — covers POI 12 slopes too!)
+          float tamCocSoil = (1.0 - smoothstep(160.0, 200.0, abs(xz.x - 680.0))) *
+                             (1.0 - smoothstep(125.0, 165.0, abs(xz.y + 305.0))) *
+                             (1.0 - smoothstep(0.18, 0.36, slope));
           if (tamCocSoil > 0.01) {
-            vec3 goldSoil = mix(vec3(0.28, 0.22, 0.10), vec3(0.42, 0.31, 0.12), fbmMid);
-            albedo = mix(albedo, goldSoil, tamCocSoil * 0.72);
+            float tcPlotX = floor((xz.x - 540.0) / 40.0);
+            float tcPlotZ = floor((xz.y + 392.0) / 36.0);
+            float tcPatch = 0.5 + 0.5 * sin(tcPlotX * 2.17 + tcPlotZ * 3.41 + 0.6);
+            vec3 emeraldPaddy = mix(vec3(0.032, 0.075, 0.020), vec3(0.055, 0.105, 0.028), fbmMid);
+            vec3 goldenPaddy = mix(vec3(0.095, 0.105, 0.028), vec3(0.145, 0.135, 0.036), fbmMid);
+            vec3 paddyCol = mix(emeraldPaddy, goldenPaddy, smoothstep(0.35, 0.78, tcPatch));
+            albedo = mix(albedo, paddyCol, tamCocSoil * 0.86);
           }
 
           // Đường Lâm laterite & brick yard around (-640, -180)
@@ -2034,7 +2035,7 @@ export function createVietnamBayWaterMaterial(sunDir: THREE.Vector3): THREE.Shad
       void main() {
         vec4 worldPos = modelMatrix * vec4(position, 1.0);
         // Animated ocean swell in open Northern Hạ Long Bay (z < -265), Southern Pearl Sea (z > 445) & Biển Đông (x > 935, z > 72)
-        float northBayAmp = smoothstep(-245.0, -295.0, worldPos.z);
+        float northBayAmp = 1.0 - smoothstep(-295.0, -245.0, worldPos.z);
         float southSeaAmp = smoothstep(438.0, 475.0, worldPos.z);
         float eastSeaAmp = smoothstep(935.0, 975.0, worldPos.x) * smoothstep(75.0, 115.0, worldPos.z);
         float bayAmp = max(max(northBayAmp, southSeaAmp), eastSeaAmp);
@@ -2105,7 +2106,7 @@ export function createVietnamBayWaterMaterial(sunDir: THREE.Vector3): THREE.Shad
         vec3 L = normalize(uSunDirection);
 
         // Distinguish Northern Hạ Long Bay, Southern Pearl Sea, Mekong/Trà Sư, Biển Hồ T'Nưng & Central Lakes/Estuaries
-        float isNorthBay = smoothstep(-245.0, -280.0, xz.y);
+        float isNorthBay = 1.0 - smoothstep(-280.0, -245.0, xz.y);
         float isSouthSea = smoothstep(438.0, 465.0, xz.y);
         float isEastSea = smoothstep(935.0, 975.0, xz.x) * smoothstep(75.0, 115.0, xz.y);
         float isMekong = smoothstep(325.0, 345.0, xz.y) * (1.0 - smoothstep(425.0, 445.0, xz.y));
@@ -2119,29 +2120,37 @@ export function createVietnamBayWaterMaterial(sunDir: THREE.Vector3): THREE.Shad
         float isCaMau = (1.0 - smoothstep(48.0, 82.0, abs(xz.x))) *
                         smoothstep(436.0, 452.0, xz.y) * (1.0 - smoothstep(520.0, 550.0, xz.y));
         float isPQBay = 1.0 - smoothstep(60.0, 120.0, length(xz - vec2(-335.0, 445.0)));
-        float isTamCoc = (1.0 - smoothstep(130.0, 180.0, abs(xz.x + 720.0))) *
+        float isTamCoc = (1.0 - smoothstep(130.0, 180.0, abs(xz.x - 680.0))) *
                          (1.0 - smoothstep(75.0, 115.0, abs(xz.y + 308.0)));
+        float isPhongNhaRiver = (1.0 - smoothstep(38.0, 62.0, abs(xz.x - 292.0))) *
+                                (1.0 - smoothstep(45.0, 72.0, abs(xz.y + 236.0)));
+        float isHueMoatWater = (1.0 - smoothstep(65.0, 95.0, abs(xz.x + 115.0))) *
+                               (1.0 - smoothstep(55.0, 85.0, abs(xz.y - 48.0)));
         float isSuoiYen = (1.0 - smoothstep(16.0, 28.0, abs(xz.x - 186.0))) *
                           (1.0 - smoothstep(45.0, 62.0, abs(xz.y + 175.0)));
         float isLinhChieu = 1.0 - smoothstep(14.5, 18.5, max(abs(xz.x + 48.0), abs(xz.y - 22.0)));
         float isOpenSea = max(max(isNorthBay, isSouthSea), isEastSea);
 
-        // FIX HK-05, HL-05, TA-04, CH-06 & CMC-04: Rich saturated emerald/sapphire/jade regional waters across Vietnam!
-        vec3 lakeColor = vec3(0.020, 0.215, 0.145);
-        vec3 bayColor = vec3(0.014, 0.250, 0.220);
-        vec3 southSeaColor = vec3(0.012, 0.210, 0.295);
-        vec3 pqTurquoise = vec3(0.12, 0.56, 0.54);
-        vec3 mekongColor = vec3(0.032, 0.215, 0.185);
-        vec3 caiRangAlluvial = vec3(0.11, 0.23, 0.17);
-        vec3 traSuTeaPeat = vec3(0.06, 0.12, 0.08);
-        vec3 caMauAlluvial = vec3(0.14, 0.22, 0.18);
-        vec3 tamCocOlive = vec3(0.18, 0.26, 0.14);
-        vec3 suoiYenMoss = vec3(0.08, 0.22, 0.15);
+        // FIX HK-05, HL-05, TA-04, CH-06 & CMC-04: Natural deep regional river & bay waters (no glowing neon turquoise!)
+        vec3 lakeColor = vec3(0.016, 0.095, 0.072);
+        vec3 bayColor = vec3(0.014, 0.165, 0.145);
+        vec3 southSeaColor = vec3(0.012, 0.165, 0.235);
+        vec3 pqTurquoise = vec3(0.08, 0.36, 0.35);
+        vec3 mekongColor = vec3(0.032, 0.165, 0.145);
+        vec3 caiRangAlluvial = vec3(0.095, 0.18, 0.13);
+        vec3 traSuTeaPeat = vec3(0.05, 0.10, 0.065);
+        vec3 caMauAlluvial = vec3(0.11, 0.18, 0.14);
+        vec3 tamCocOlive = vec3(0.025, 0.068, 0.032);
+        vec3 phongNhaEmerald = vec3(0.016, 0.068, 0.050);
+        vec3 hueJadeMoat = vec3(0.016, 0.056, 0.038);
+        vec3 suoiYenMoss = vec3(0.05, 0.15, 0.10);
         vec3 linhChieuOlive = vec3(0.012, 0.082, 0.054);
-        vec3 craterColor = vec3(0.015, 0.17, 0.24);
+        vec3 craterColor = vec3(0.015, 0.14, 0.20);
 
         vec3 deepBody = mix(lakeColor, bayColor, isNorthBay);
-        deepBody = mix(deepBody, tamCocOlive, isTamCoc * 0.90);
+        deepBody = mix(deepBody, tamCocOlive, isTamCoc * 0.96);
+        deepBody = mix(deepBody, phongNhaEmerald, isPhongNhaRiver * 0.96);
+        deepBody = mix(deepBody, hueJadeMoat, isHueMoatWater * 0.96);
         deepBody = mix(deepBody, suoiYenMoss, isSuoiYen * 0.86);
         deepBody = mix(deepBody, linhChieuOlive, isLinhChieu * 0.95);
         deepBody = mix(deepBody, mekongColor, isMekong * 0.88);

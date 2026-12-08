@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { SpaceAssetFormat, SpaceConfig, SpaceEntity } from '../../../shared/types/space';
 import { ISpace } from '../../scene/ISpace';
 import { AudioManager } from '../../scene/audio/AudioManager';
@@ -7,6 +7,31 @@ import {
   GraphicsCapabilities,
 } from '../../scene/capabilities/WebGPUCapability';
 import { useViewportProfile } from '../../hooks/useViewportProfile';
+
+const MAX_ASSET_UPLOAD_BYTES = 50 * 1024 * 1024;
+
+function isSafeClientAssetUrl(raw: string): boolean {
+  const value = raw.trim();
+  if (!value || value.length > 512 || /[\u0000-\u001F\u007F]/.test(value)) return false;
+  let decoded = value;
+  for (let i = 0; i < 2; i++) {
+    try {
+      const next = decodeURIComponent(decoded);
+      if (next === decoded) break;
+      decoded = next;
+    } catch {
+      return false;
+    }
+  }
+  if (/(^|[\\/])\.\.([\\/]|$)/.test(decoded) || decoded.includes('\\')) return false;
+  if (value.startsWith('/')) return !value.startsWith('//');
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
 
 export function slugifySpaceName(name: string): string {
   const base = name
@@ -179,6 +204,14 @@ export const Import3DAssetForm: React.FC<Import3DAssetFormProps> = ({
   const [assetFormat, setAssetFormat] = useState<Exclude<SpaceAssetFormat, 'procedural'>>('splat');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   const handleNameChange = (nextName: string) => {
     setName(nextName);
@@ -189,8 +222,13 @@ export const Import3DAssetForm: React.FC<Import3DAssetFormProps> = ({
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0] ?? null;
-    setSelectedFile(file);
     setError(null);
+    if (file && file.size > MAX_ASSET_UPLOAD_BYTES) {
+      setSelectedFile(null);
+      setError('File exceeds the 50 MB upload limit.');
+      return;
+    }
+    setSelectedFile(file);
     if (file) {
       const inferred = inferAssetFormat(file.name);
       if (inferred) {
@@ -199,7 +237,7 @@ export const Import3DAssetForm: React.FC<Import3DAssetFormProps> = ({
         setError('Unsupported file format. Please choose a .splat, .ply, or .glb file.');
       }
       if (!name.trim()) {
-        const cleanTitle = file.name.replace(/\.(splat|ply|glb|gltf)$/i, '').replace(/[-_]+/g, ' ');
+        const cleanTitle = file.name.replace(/\.(splat|ply|glb|gltf)$/i, '').replace(/[-_]+/g, ' ').slice(0, 80);
         handleNameChange(cleanTitle);
       }
     }
@@ -216,9 +254,10 @@ export const Import3DAssetForm: React.FC<Import3DAssetFormProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     setError(null);
 
-    const trimmedName = name.trim();
+    const trimmedName = name.trim().slice(0, 80);
     if (!trimmedName) {
       setError('Please enter a space name.');
       return;
@@ -232,6 +271,16 @@ export const Import3DAssetForm: React.FC<Import3DAssetFormProps> = ({
 
     if (!selectedFile && !assetUrl.trim()) {
       setError('Please upload a .splat/.ply/.glb file or enter an asset URL.');
+      return;
+    }
+
+    if (selectedFile && selectedFile.size > MAX_ASSET_UPLOAD_BYTES) {
+      setError('File exceeds the 50 MB upload limit.');
+      return;
+    }
+
+    if (!selectedFile && !isSafeClientAssetUrl(assetUrl)) {
+      setError('Asset URL must be a valid relative path (/...) or http(s):// URL.');
       return;
     }
 
@@ -253,6 +302,7 @@ export const Import3DAssetForm: React.FC<Import3DAssetFormProps> = ({
             : inferred === 'ply'
               ? 'application/x-ply'
               : 'application/octet-stream';
+        const asciiHeaderFilename = selectedFile.name.replace(/[^\x20-\x7E]/g, '_').slice(0, 120);
 
         const uploadRes = await fetch(
           `/api/spaces/assets?filename=${encodeURIComponent(selectedFile.name)}`,
@@ -261,13 +311,14 @@ export const Import3DAssetForm: React.FC<Import3DAssetFormProps> = ({
             credentials: 'include',
             headers: {
               'Content-Type': contentType,
-              'x-filename': selectedFile.name,
+              'x-filename': asciiHeaderFilename,
             },
             body: selectedFile,
           }
         );
 
         const uploadData = await uploadRes.json().catch(() => ({}));
+        if (!isMountedRef.current) return;
         if (!uploadRes.ok || !uploadData?.assetUrl) {
           setError(uploadData?.message || `Asset upload failed (${uploadRes.status})`);
           setSubmitting(false);
@@ -290,7 +341,7 @@ export const Import3DAssetForm: React.FC<Import3DAssetFormProps> = ({
           slug: finalSlug,
           name: trimmedName,
           description:
-            description.trim() ||
+            description.trim().slice(0, 400) ||
             `Custom ${resolvedFormat.toUpperCase()} 3D space imported in Creator Studio.`,
           isPublished: true,
           config,
@@ -298,6 +349,7 @@ export const Import3DAssetForm: React.FC<Import3DAssetFormProps> = ({
       });
 
       const createData = await createRes.json().catch(() => ({}));
+      if (!isMountedRef.current) return;
       if (!createRes.ok || !createData?.space) {
         setError(createData?.message || `Failed to create space (${createRes.status})`);
         setSubmitting(false);
@@ -306,9 +358,13 @@ export const Import3DAssetForm: React.FC<Import3DAssetFormProps> = ({
 
       onSpaceCreated(createData.space as SpaceEntity);
     } catch {
-      setError('Network error while importing 3D asset.');
+      if (isMountedRef.current) {
+        setError('Network error while importing 3D asset.');
+      }
     } finally {
-      setSubmitting(false);
+      if (isMountedRef.current) {
+        setSubmitting(false);
+      }
     }
   };
 
@@ -356,6 +412,7 @@ export const Import3DAssetForm: React.FC<Import3DAssetFormProps> = ({
         <input
           type="text"
           data-testid="import-space-name"
+          maxLength={80}
           required
           value={name}
           onChange={(e) => handleNameChange(e.target.value)}
@@ -379,6 +436,7 @@ export const Import3DAssetForm: React.FC<Import3DAssetFormProps> = ({
           <input
             type="text"
             data-testid="import-space-slug"
+            maxLength={50}
             value={slug}
             onChange={(e) => {
               setSlugEdited(true);
@@ -482,6 +540,7 @@ export const Import3DAssetForm: React.FC<Import3DAssetFormProps> = ({
         <input
           type="text"
           data-testid="asset-url-input"
+          maxLength={512}
           value={assetUrl}
           onChange={(e) => handleUrlChange(e.target.value)}
           placeholder="/samples/stone-lantern.glb"
@@ -496,6 +555,7 @@ export const Import3DAssetForm: React.FC<Import3DAssetFormProps> = ({
           </label>
           <input
             type="text"
+            maxLength={400}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             placeholder="Serene 3D sanctuary..."

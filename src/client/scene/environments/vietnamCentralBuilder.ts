@@ -1260,7 +1260,7 @@ function buildHueImperialCitadel(
       globe.translate(lx + gxOff, gy, lz);
       lampGlobeParts.push(globe);
       // Dark wrought-iron finial cap crowning each opal globe
-      const cap = new THREE.ConeGeometry(0.065, 0.11, 6);
+      const cap = new THREE.CylinderGeometry(0.015, 0.065, 0.11, 6);
       cap.translate(lx + gxOff, gy + 0.145, lz);
       bronzeParts.push(cap);
     }
@@ -1341,9 +1341,9 @@ function buildHueImperialCitadel(
     pad.translate(lx, moatWaterY + 0.03, lz);
     lotusLeafParts.push(colorizeForMerge(pad, padTones[Math.floor(moatRand() * padTones.length)]));
     if (i < 14) {
-      const bud = new THREE.ConeGeometry(0.065, 0.15, 6);
+      const bud = new THREE.CylinderGeometry(0.014, 0.065, 0.15, 6);
       bud.translate(lx, moatWaterY + 0.12, lz);
-      lotusLeafParts.push(colorizeForMerge(bud, '#c85878'));
+      lotusLeafParts.push(colorizeForMerge(bud, '#b85c76'));
     }
   }
 
@@ -1394,16 +1394,19 @@ function buildHueImperialCitadel(
     }
   }
 
-  // Relocated Tứ Trụ Nghi Môn Ceremonial Pillars far East along outer approach (z = 52.0 — ZERO obstruction of Ngọ Môn bridge vista!)
+  // Relocated Tứ Trụ Nghi Môn Ceremonial Pillars far East along outer approach (z = 52.0 — grounded to terrain!)
   for (const sx of [-bridgeWidth * 0.48, -bridgeWidth * 0.16, bridgeWidth * 0.16, bridgeWidth * 0.48]) {
     const isInner = Math.abs(sx) < bridgeWidth * 0.3;
     const pilH = isInner ? 6.0 : 4.6;
     const tz = 52.0;
-    addCyl(stoneParts, 0.34, 0.40, 0.68, 8, sx, 0.34, tz);
-    addCyl(crimsonParts, 0.20, 0.24, pilH, 8, sx, 0.68 + pilH * 0.5, tz);
-    addBox(marbleParts, 0.60, 0.20, 0.60, sx, 0.68 + pilH + 0.10, tz);
+    const [pwx, pwz] = localToWorld(sx, tz);
+    const pGroundY = ctx.getHeight(pwx, pwz) - yBase;
+    const baseSink = 0.45;
+    addCyl(stoneParts, 0.34, 0.42, 0.68 + baseSink, 8, sx, pGroundY + (0.68 - baseSink) * 0.5, tz);
+    addCyl(crimsonParts, 0.20, 0.24, pilH, 8, sx, pGroundY + 0.68 + pilH * 0.5, tz);
+    addBox(marbleParts, 0.60, 0.20, 0.60, sx, pGroundY + 0.68 + pilH + 0.10, tz);
     goldParts.push(
-      ...createGuardianBeastParts(sx, 0.68 + pilH + 0.20, tz, 0, isInner ? 0.62 : 0.48, 'nghe')
+      ...createGuardianBeastParts(sx, pGroundY + 0.68 + pilH + 0.20, tz, 0, isInner ? 0.62 : 0.48, 'nghe')
     );
   }
 
@@ -1735,16 +1738,20 @@ function buildHueImperialCitadel(
   const w4HueGold: THREE.BufferGeometry[] = [];
   const w4HueWood: THREE.BufferGeometry[] = [];
   for (const s of [-1, 1]) {
-    // 1167: Outer forecourt Trụ Biểu obelisks
-    addBox(w4HueStone, 0.72, 4.4, 0.72, s * 11.5, 2.20, 42.5);
-    addCone(w4HueGold, 0.42, 0.62, 5, s * 11.5, 4.72, 42.5);
+    // 1167: Outer forecourt Trụ Biểu obelisks (grounded to terrain!)
+    const [twx, twz] = localToWorld(s * 11.5, 42.5);
+    const tGroundY = ctx.getHeight(twx, twz) - yBase;
+    addBox(w4HueStone, 0.72, 4.4 + 0.40, 0.72, s * 11.5, tGroundY + (4.4 - 0.40) * 0.5, 42.5);
+    addCone(w4HueGold, 0.42, 0.62, 5, s * 11.5, tGroundY + 4.72, 42.5);
     // 1169–1170: Hiển Lâm Các twin bronze/gold Đỉnh & Kỳ Đài base guardhouse sentry boxes
     addCyl(w4HueGold, 0.42, 0.34, 0.78, 6, hlcX + s * 4.2, 0.45, hlcZ + 8.5);
     addBox(w4HueStone, 2.2, 2.2, 2.2, flagX + s * 11.5, 1.10, flagZ - 8.5);
-    // 1172–1174: Cửu Đỉnh corner lanterns & Ngọ Môn mounting blocks
+    // 1172–1174: Cửu Đỉnh corner lanterns & Ngọ Môn mounting blocks (grounded to terrain!)
     addBox(w4HueStone, 0.48, 1.35, 0.48, s * 9.5, 0.68, -11.5);
     addBox(w4HueGold, 0.36, 0.36, 0.36, s * 9.5, 1.52, -11.5);
-    addBox(w4HueStone, 1.15, 0.52, 0.65, s * 5.2, 0.26, 44.0);
+    const [mwx, mwz] = localToWorld(s * 5.2, 44.0);
+    const mGroundY = ctx.getHeight(mwx, mwz) - yBase;
+    addBox(w4HueStone, 1.15, 0.52 + 0.30, 0.65, s * 5.2, mGroundY + (0.52 - 0.30) * 0.5, 44.0);
   }
   // 1168 & 1171: Rear courtyard Bình Phong spirit screen & Kim Thủy moat royal skiff
   addBox(w4HueStone, 4.8, 2.35, 0.48, 0, 1.18, -21.5);
@@ -1761,8 +1768,13 @@ function buildHueImperialCitadel(
   const w5HueStone: THREE.BufferGeometry[] = [];
   const w5HueGold: THREE.BufferGeometry[] = [];
   for (const s of [-1, 1]) {
-    addBox(w5HueStone, 0.52, 1.55, 0.52, s * 14.5, 0.78, 34.0);
-    addBox(w5HueGold, 0.36, 0.38, 0.36, s * 14.5, 1.72, 34.0);
+    const [lwx, lwz] = localToWorld(s * 14.5, 34.0);
+    const lGroundY = Math.min(0, ctx.getHeight(lwx, lwz) - yBase);
+    const pierBotY = lGroundY - 0.40;
+    const pierTopY = 1.55;
+    const pierH = pierTopY - pierBotY;
+    addBox(w5HueStone, 0.52, pierH, 0.52, s * 14.5, pierBotY + pierH * 0.5, 34.0);
+    addBox(w5HueGold, 0.36, 0.38, 0.36, s * 14.5, pierTopY + 0.17, 34.0);
   }
   addCyl(w5HueGold, 0.46, 0.36, 0.82, 6, 0, 0.45, 22.0);
   const w5HueStoneM = new THREE.Mesh(mergeNormalized(w5HueStone), ctx.materials.stone);
@@ -2477,10 +2489,38 @@ function buildDragonBridgeDaNang(
       dbExtraMarble.push(new THREE.BoxGeometry(3.2, 0.04, 0.14).translate(lx, 8.53, cz + lz));
     }
   }
-  // West bank landscaped riverside promenade & stone seawall (x = 216..228)
+  // West bank landscaped riverside promenade & beveled stone seawall (x = 216..228)
+  const seawallShape = new THREE.Shape();
+  seawallShape.moveTo(-5.25, -1.2);
+  seawallShape.lineTo(5.25, -1.2);
+  seawallShape.lineTo(5.25, 1.2);
+  seawallShape.lineTo(-5.25, 1.2);
+  seawallShape.closePath();
+  const seawallGeo = new THREE.ExtrudeGeometry(seawallShape, {
+    depth: 38.0,
+    bevelEnabled: true,
+    bevelThickness: 0.12,
+    bevelSize: 0.12,
+    bevelSegments: 2
+  });
+  seawallGeo.translate(221.5, 0.85, cz - 19.0);
+  const parapetShape = new THREE.Shape();
+  parapetShape.moveTo(-0.7, -0.425);
+  parapetShape.lineTo(0.7, -0.425);
+  parapetShape.lineTo(0.7, 0.425);
+  parapetShape.lineTo(-0.7, 0.425);
+  parapetShape.closePath();
+  const parapetGeo = new THREE.ExtrudeGeometry(parapetShape, {
+    depth: 38.0,
+    bevelEnabled: true,
+    bevelThickness: 0.06,
+    bevelSize: 0.06,
+    bevelSegments: 2
+  });
+  parapetGeo.translate(226.4, 2.15, cz - 19.0);
   dbExtraMarble.push(
-    new THREE.BoxGeometry(10.5, 2.4, 38.0).translate(221.5, 0.85, cz),
-    new THREE.BoxGeometry(1.4, 0.85, 38.0).translate(226.4, 2.15, cz),
+    seawallGeo,
+    parapetGeo,
     // Approach plaza flagpoles & stone embankment steps
     new THREE.CylinderGeometry(0.08, 0.12, 8.5, 6).translate(227.5, 6.2, cz - 11.0),
     new THREE.CylinderGeometry(0.08, 0.12, 8.5, 6).translate(442.5, 6.2, cz + 11.0),
@@ -2943,30 +2983,37 @@ function buildSonDoongCave(
   const foliageParts: THREE.BufferGeometry[] = [];
   const rand = mulberry32(88421);
 
-  // 1. Continuous Sculpted Dark-Wet Limestone Cavern Shell (DoubleSide — ZERO side light leaks!)
-  //    with a clean SW walk-in entrance portal & seamless vertical stratified Doline skylight chimney!
-  const shellAz = 36;
-  const shellEl = 16;
+  // 1. Continuous Sculpted Dark-Wet Limestone Cathedral Cavern Dome (DoubleSide, fog: false for true chiaroscuro!)
+  //    with a dramatic overhanging cave roof vault curving smoothly into an irregular Doline skylight chimney!
+  const shellAz = 40;
+  const shellEl = 20;
   const portalAng = Math.PI * 0.88;
   const shellPositions: number[] = [];
   const shellUvs: number[] = [];
   const shellIndices: number[] = [];
 
+  const getSonDoongShellPoint = (ang: number, v: number): { x: number; y: number; z: number; r: number } => {
+    const baseY = floorY - 5.0 + v * 33.0;
+    // Sweeping cathedral cave dome (33m-wide Doline opening at floorY + 28m, aligned cleanly to camera FOV!)
+    const archCurve = Math.cos(v * Math.PI * 0.49);
+    const baseR = 16.8 + 41.0 * Math.pow(Math.max(0, archCurve), 0.78);
+    const dolineSkew = v * v * (0.20 * Math.cos(ang * 2.0 - 0.55) - 0.12 * Math.sin(ang * 3.0 + 0.75));
+    const bump =
+      2.6 * Math.sin(ang * 5.0 + v * 6.0) +
+      1.6 * Math.cos(ang * 9.0 - v * 10.0) +
+      1.0 * Math.sin(v * Math.PI * 8.0);
+    const r = baseR * (1.0 + dolineSkew) + bump;
+    const shiftX = v * v * 6.0;
+    return { x: cx + shiftX + Math.cos(ang) * r, y: baseY, z: cz + Math.sin(ang) * r, r };
+  };
+
   for (let iy = 0; iy <= shellEl; iy++) {
-    const v = iy / shellEl; // 0 = floorY - 6m .. 1 = doline collar floorY + 64m
-    const baseY = floorY - 6.0 + v * 70.0;
-    // FIX SD-01: Deform upper cavern & Doline collar from circular cylinder into irregular angular heart/triangular skylight opening (ref 22 & 58!)
-    const baseR = THREE.MathUtils.lerp(54.5, 22.5, Math.pow(v, 1.32));
+    const v = iy / shellEl; // 0 = floorY - 6m .. 1 = doline collar floorY + 66m
     for (let ix = 0; ix <= shellAz; ix++) {
       const u = ix / shellAz;
       const ang = u * Math.PI * 2;
-      const dolineSkew = v * v * (0.24 * Math.cos(ang * 2.0 - 0.55) - 0.16 * Math.sin(ang * 3.0 + 0.75));
-      const bump =
-        2.4 * Math.sin(ang * 5.0 + v * 6.0) +
-        1.5 * Math.cos(ang * 9.0 - v * 10.0) +
-        0.9 * Math.sin(v * Math.PI * 8.0);
-      const r = baseR * (1.0 + dolineSkew) + bump;
-      shellPositions.push(cx + Math.cos(ang) * r, baseY, cz + Math.sin(ang) * r);
+      const pt = getSonDoongShellPoint(ang, v);
+      shellPositions.push(pt.x, pt.y, pt.z);
       shellUvs.push(u * 12.0, v * 8.0);
     }
   }
@@ -2976,9 +3023,9 @@ function buildSonDoongCave(
     for (let ix = 0; ix < shellAz; ix++) {
       const angMid = ((ix + 0.5) / shellAz) * Math.PI * 2;
       const diffP = Math.abs(Math.atan2(Math.sin(angMid - portalAng), Math.cos(angMid - portalAng)));
-      // Carve clean arched walk-in entrance portal on SW side (vMid < 0.36 -> up to ~20m arch crown)
-      const portalHalfAng = 0.24 * Math.sqrt(Math.max(0, 1.0 - Math.pow(vMid / 0.36, 2.0)));
-      if (vMid < 0.36 && diffP < portalHalfAng) continue;
+      // Carve clean arched walk-in entrance portal on SW side (vMid < 0.34)
+      const portalHalfAng = 0.22 * Math.sqrt(Math.max(0, 1.0 - Math.pow(vMid / 0.34, 2.0)));
+      if (vMid < 0.34 && diffP < portalHalfAng) continue;
 
       const a = iy * stride + ix;
       const b = a + 1;
@@ -2994,55 +3041,147 @@ function buildSonDoongCave(
   cavernShellGeo.computeVertexNormals();
   rockParts.push(cavernShellGeo);
 
-  // Vertical Stratified Doline Skylight Chimney (y = floorY + 62..80m) with stepped limestone ledges & hanging vines!
-  const chimneyGeo = new THREE.CylinderGeometry(23.6, 22.4, 18.0, 28, 10, true);
+  // Low jagged karst Doline lip (14m collar overlapping v=0.80..1.0 rim cleanly — zero sky sliver leak!)
+  const chimneyGeo = new THREE.CylinderGeometry(17.4, 20.8, 14.0, 32, 10, true);
   const cPos = chimneyGeo.attributes.position;
   for (let i = 0; i < cPos.count; i++) {
     const vx = cPos.getX(i);
     const vy = cPos.getY(i);
     const vz = cPos.getZ(i);
     const ang = Math.atan2(vz, vx);
-    const dolineSkew = 0.24 * Math.cos(ang * 2.0 - 0.55) - 0.16 * Math.sin(ang * 3.0 + 0.75);
-    const strata = 1.0 + dolineSkew + 0.08 * Math.sin(vy * 1.45) + 0.05 * Math.cos(ang * 7.0 + vy * 0.4);
+    const dolineSkew = 0.20 * Math.cos(ang * 2.0 - 0.55) - 0.12 * Math.sin(ang * 3.0 + 0.75);
+    const crag = 0.07 * Math.sin(ang * 11.0 + vy * 0.85) + 0.05 * Math.cos(ang * 7.0 - vy * 0.55);
+    const strata = 1.0 + dolineSkew + crag + 0.06 * Math.sin(vy * 1.45);
     cPos.setXYZ(i, vx * strata, vy, vz * strata);
   }
   chimneyGeo.computeVertexNormals();
-  chimneyGeo.translate(cx, floorY + 71.0, cz);
+  chimneyGeo.translate(cx + 6.0, floorY + 28.2, cz);
   rockParts.push(chimneyGeo);
 
-  // Solid sculpted karst limestone rim collar capping the Doline skylight chimney (y = floorY + 79.5m)
-  // giving the sinkhole edge true solid geological depth and rugged cliff walls
-  const dolineRimGeo = new THREE.TorusGeometry(23.6, 3.8, 7, 24);
+  // Solid sculpted karst limestone rim collar capping the Doline skylight aperture
+  const dolineRimGeo = new THREE.TorusGeometry(17.6, 3.8, 8, 28);
   dolineRimGeo.rotateX(Math.PI * 0.5);
   dolineRimGeo.scale(1.0, 0.72, 1.0);
-  dolineRimGeo.translate(cx, floorY + 79.6, cz);
+  dolineRimGeo.translate(cx + 6.0, floorY + 33.4, cz);
   rockParts.push(dolineRimGeo);
 
-  // Crown of 20 sculpted rugged karst crags & rock formations encircling the Doline sinkhole rim
-  for (let kr = 0; kr < 20; kr++) {
-    const ka = (kr / 20) * Math.PI * 2;
-    const kDist = 23.6 + (rand() - 0.5) * 3.2;
-    const kx = cx + Math.cos(ka) * kDist;
+  // Crown of 22 sculpted rugged karst crags encircling the Doline sinkhole rim
+  for (let kr = 0; kr < 22; kr++) {
+    const ka = (kr / 22) * Math.PI * 2;
+    const kDist = 17.4 + (rand() - 0.5) * 2.4;
+    const kx = cx + 6.0 + Math.cos(ka) * kDist;
     const kz = cz + Math.sin(ka) * kDist;
-    const kRock = createSculptedRockGeometry(4200 + kr * 17, 5.2, 6.4, 5.0, 2);
-    kRock.translate(kx, floorY + 79.8, kz);
+    const kRock = createSculptedRockGeometry(4200 + kr * 17, 4.6, 5.2, 4.4, 2);
+    kRock.translate(kx, floorY + 33.2, kz);
     rockParts.push(kRock);
   }
 
-  // Hanging jungle vines & moss drapery cascading down from the Doline skylight chimney lip
-  for (let v = 0; v < 26; v++) {
-    const va = (v / 26) * Math.PI * 2 + rand() * 0.14;
-    const vr = 22.0 + (rand() - 0.5) * 1.4;
-    const vx = cx + Math.cos(va) * vr;
+  // Hanging jungle vines anchored directly into the real Doline rim rock (no floating mid-air strips!)
+  for (let v = 0; v < 28; v++) {
+    const va = (v / 28) * Math.PI * 2 + rand() * 0.14;
+    const vr = 16.4 + (rand() - 0.5) * 1.0;
+    const vx = cx + 6.0 + Math.cos(va) * vr;
     const vz = cz + Math.sin(va) * vr;
-    const vLen = 7.0 + rand() * 11.0;
-    const vCard = new THREE.PlaneGeometry(1.25 + rand() * 0.8, vLen);
+    const vLen = 2.6 + rand() * 3.4;
+    const vCard = new THREE.PlaneGeometry(1.4 + rand() * 0.9, vLen);
     vCard.rotateY(-va + Math.PI * 0.5);
-    vCard.translate(vx, floorY + 64.0 - vLen * 0.48, vz);
+    vCard.translate(vx, floorY + 32.2 - vLen * 0.42, vz);
     foliageParts.push(vCard);
   }
 
-  // Towering flanking karst gate crags framing the SW cavern entrance portal
+  // Authentic Sunlit Doline East Karst Cliff & Terraced Jungle Amphitheater (replaces floating leaf wall!)
+  // Rising from floorY + 4m up to floorY + 34m on the far east side of the Doline so rainforest foliage roots into REAL rock!
+  const dolineCliffTerraces: Array<[number, number, number, number, number, number]> = [
+    [cx + 15.5, floorY + 4.8, cz - 7.0, 7.2, 6.2, 7.8],
+    [cx + 16.5, floorY + 5.2, cz + 2.5, 7.8, 6.8, 8.2],
+    [cx + 15.0, floorY + 4.5, cz + 11.0, 6.8, 5.8, 7.4],
+    [cx + 21.0, floorY + 11.8, cz - 10.5, 7.6, 8.8, 7.8],
+    [cx + 22.5, floorY + 13.5, cz - 1.5, 8.4, 10.2, 9.0],
+    [cx + 21.5, floorY + 12.2, cz + 8.5, 7.8, 9.2, 8.4],
+    [cx + 25.5, floorY + 21.0, cz - 6.0, 7.2, 10.5, 8.4],
+    [cx + 26.0, floorY + 22.5, cz + 4.0, 7.6, 11.0, 8.8],
+    [cx + 22.0, floorY + 28.5, cz - 1.0, 8.5, 7.2, 11.5]
+  ];
+  dolineCliffTerraces.forEach(([tx, ty, tz, sx, sy, sz], idx) => {
+    const ledge = createSculptedRockGeometry(4600 + idx * 31, sx, sy, sz, 2);
+    ledge.rotateY(idx * 0.72);
+    ledge.translate(tx, ty, tz);
+    mossRockParts.push(ledge);
+    // Rooted tropical cliff scrub & canopy bursts directly anchored onto the sunlit limestone ledges
+    for (let fc = 0; fc < 6; fc++) {
+      const ca = (fc / 6) * Math.PI * 2 + idx * 0.9;
+      const fPlane = new THREE.PlaneGeometry(4.2 + (fc % 2) * 1.4, 3.6 + (fc % 3) * 0.8);
+      fPlane.rotateX((fc % 2 === 0 ? 1 : -1) * 0.34);
+      fPlane.rotateY(ca);
+      fPlane.translate(
+        tx - sx * 0.25 + Math.cos(ca) * (sx * 0.32),
+        ty + sy * 0.42 + (fc % 3) * 0.8,
+        tz + Math.sin(ca) * (sz * 0.32)
+      );
+      foliageParts.push(fPlane);
+    }
+  });
+
+  // Sculpted uneven dark wet rocky cavern floor spanning entire cave interior (irregular hash relief, zero zebra sine waves!)
+  const caveFloorGeo = new THREE.CircleGeometry(55.0, 44, 0, Math.PI * 2);
+  caveFloorGeo.rotateX(-Math.PI * 0.5);
+  const fPos = caveFloorGeo.attributes.position;
+  for (let i = 0; i < fPos.count; i++) {
+    const x = fPos.getX(i);
+    const z = fPos.getZ(i);
+    const r = Math.hypot(x, z);
+    const poolDist = Math.hypot(x - 13.5, z - 9.5);
+    const hash2 = (px: number, pz: number, seed: number): number => {
+      const n = Math.sin(px * 127.1 + pz * 311.7 + seed * 74.7) * 43758.5453;
+      return (n - Math.floor(n)) * 2.0 - 1.0;
+    };
+    const rough1 = hash2(Math.floor(x * 0.22), Math.floor(z * 0.22), 881) * 0.5 +
+      hash2(Math.floor(x * 0.22 + 0.5), Math.floor(z * 0.22 + 0.5), 887) * 0.5;
+    const rough2 = hash2(Math.floor(x * 0.65), Math.floor(z * 0.65), 913);
+    const slopeUpEast = THREE.MathUtils.clamp((x + 16.0) / 36.0, 0, 1) * 2.4 * Math.max(0, 1.0 - Math.abs(z) / 28.0);
+    const yDip = poolDist < 12.0
+      ? -1.4
+      : slopeUpEast + rough1 * 0.62 + rough2 * 0.24 + 0.16 * (1.0 - r / 55.0);
+    fPos.setY(i, yDip);
+  }
+  caveFloorGeo.computeVertexNormals();
+  caveFloorGeo.translate(cx, floorY + 0.14, cz);
+  rockParts.push(caveFloorGeo);
+
+  // Dramatic Jagged Cathedral Cave-Arch Silhouette Framing (multi-scale angular limestone buttresses & ragged overhang ribs)
+  const archFrameSpecs: Array<[number, number, number, number, number, number]> = [
+    // Left (North) dark rugged cave wall buttresses
+    [cx - 21.0, floorY + 2.4, cz - 13.8, 5.2, 4.6, 5.2],
+    [cx - 17.5, floorY + 5.8, cz - 15.8, 4.8, 5.8, 4.6],
+    [cx - 20.0, floorY + 11.8, cz - 15.2, 6.2, 7.4, 5.8],
+    [cx - 16.2, floorY + 17.5, cz - 13.4, 5.6, 6.2, 5.4],
+    [cx - 19.2, floorY + 22.8, cz - 10.2, 6.4, 4.8, 6.2],
+    // Right (South) dark jagged limestone monolith & overhanging cave shoulder
+    [cx - 21.5, floorY + 2.8, cz + 13.2, 5.6, 5.2, 5.4],
+    [cx - 16.8, floorY + 6.4, cz + 14.6, 5.2, 6.8, 5.0],
+    [cx - 19.4, floorY + 12.6, cz + 14.8, 6.4, 7.6, 6.0],
+    [cx - 15.4, floorY + 18.2, cz + 12.4, 5.8, 6.0, 5.2],
+    [cx - 18.6, floorY + 23.0, cz + 9.6, 6.6, 4.6, 6.0],
+    // Crown jagged limestone ceiling ribs framing the upper Doline opening
+    [cx - 19.5, floorY + 26.2, cz - 4.2, 6.8, 4.0, 6.2],
+    [cx - 18.8, floorY + 26.6, cz + 4.4, 6.6, 4.2, 6.2],
+    [cx - 21.2, floorY + 25.0, cz + 0.2, 5.8, 3.6, 5.8],
+    [cx - 23.2, floorY + 19.6, cz - 0.5, 5.8, 3.8, 12.2],
+    // Seal far-left SW portal gap so bright outdoor terrain never leaks into cavern frame
+    [cx - 14.0, floorY + 4.2, cz - 14.2, 5.8, 6.4, 5.4],
+    // Foreground dark boulder shoulders on lower-left and lower-right framing the explorer path
+    [cx - 23.0, floorY + 1.2, cz - 7.8, 4.2, 2.8, 4.0],
+    [cx - 22.4, floorY + 1.6, cz + 7.2, 4.6, 3.2, 4.4]
+  ];
+  archFrameSpecs.forEach(([fx, fy, fz, sx, sy, sz], idx) => {
+    const fRock = createSculptedRockGeometry(3100 + idx * 29, sx, sy, sz, 2);
+    fRock.rotateY(idx * 0.65);
+    fRock.rotateZ((idx % 2 === 0 ? 1 : -1) * 0.14);
+    fRock.translate(fx, fy, fz);
+    rockParts.push(fRock);
+  });
+
+  // Towering flanking dark limestone crags framing the SW cavern entrance portal
   for (const angOff of [-0.28, 0.28]) {
     const ang = portalAng + angOff;
     const px = cx + Math.cos(ang) * 51.0;
@@ -3052,16 +3191,16 @@ function buildSonDoongCave(
     rockParts.push(portalRock);
   }
 
-  // 48 Honey-Cream Fluted Calcite Ceiling Stalactites ringing mid & upper cavern vault
-  // (PULLED CLEANLY INSIDE cavern chamber: rr in [8.5 .. 18.5m], never piercing outer karst hillside!)
-  for (let s = 0; s < 48; s++) {
-    const a = (s / 48) * Math.PI * 2 + rand() * 0.1;
-    const rr = 8.5 + rand() * 10.0;
-    const sx = cx + Math.cos(a) * rr;
-    const sz = cz + Math.sin(a) * rr;
-    const ceilY = floorY + THREE.MathUtils.lerp(54.0, 42.0, (rr - 8.5) / 10.0);
-    const drop = 3.2 + rand() * 5.2;
-    addCone(calciteParts, 0.38 + rand() * 0.42, drop, 7, sx, ceilY - drop * 0.5, sz, Math.PI, rand() * Math.PI);
+  // 42 Ceiling Stalactites rooted strictly into deep dark west/back vault (ZERO cones near Doline skylight!)
+  for (let s = 0; s < 42; s++) {
+    const a = (s / 42) * Math.PI * 2 + rand() * 0.08;
+    const v = 0.36 + rand() * 0.16; // Deep lower-west vault well outside skylight sightline
+    const pt = getSonDoongShellPoint(a, v);
+    const sx = pt.x - Math.cos(a) * 0.6;
+    const sz = pt.z - Math.sin(a) * 0.6;
+    if (sx > cx - 10.0 || Math.hypot(sx - (cx + 6.0), sz - cz) < 28.0) continue;
+    const drop = 2.0 + rand() * 2.8;
+    addCone(calciteParts, 0.34 + rand() * 0.36, drop + 3.0, 7, sx, pt.y + 1.0 - drop * 0.5, sz, Math.PI, rand() * Math.PI);
   }
 
   // 3 Terraced Cream-Ochre Calcite Rimstone Gour Pools (FIXED: turquoise water assigned to cavePoolMat, NOT calciteParts!)
@@ -3128,24 +3267,27 @@ function buildSonDoongCave(
   hodCrown.translate(hodX + 1.5, floorY + 34.0, hodZ + 1.1);
   calciteParts.push(hodBase, hodShaft, hodCrown);
 
-  // 2.2 "Bức Tường Việt Nam" (The Great Wall of Vietnam): Cascading Stepped Calcite Flowstone Terraces
-  //     tucked cleanly INSIDE the vaulted cavern dome so no calcite shelves protrude exteriorly!
-  const wallZ = cz + 21.0;
-  const numFlowTiers = 10;
+  // 2.2 "Bức Tường Việt Nam" (The Great Wall of Vietnam): Cascading Sculpted Calcite Flowstone Terraces
+  //     (Broad overlapping horizontal travertine ledges — zero repeating vertical pipes or bulbous grid!)
+  const wallZ = cz + 23.5;
+  const numFlowTiers = 8;
   for (let t = 0; t < numFlowTiers; t++) {
     const frac = t / (numFlowTiers - 1);
-    const ty = floorY + 2.0 + t * 3.5;
-    const tz = wallZ - 4.2 + frac * 5.6;
-    const tw = THREE.MathUtils.lerp(26.0, 16.0, frac);
-    const td = 4.6 - frac * 1.0;
-    // Undulating organic flowstone terrace shelf
-    const shelf = createSculptedRockGeometry(4450 + t * 17, tw * 0.5, 2.6, td * 0.55, 2);
+    const ty = floorY + 2.2 + t * 4.2;
+    const tz = wallZ - 4.0 + frac * 5.2;
+    const tw = THREE.MathUtils.lerp(26.0, 16.5, frac);
+    const td = 4.8 - frac * 0.9;
+    const shelf = createSculptedRockGeometry(4450 + t * 17, tw * 0.54, 2.4, td * 0.58, 2);
     shelf.translate(cx, ty, tz);
     calciteParts.push(shelf);
-    // Vertical fluted calcite flowstone curtains draping down front edge of each terrace
-    for (let c = -3; c <= 3; c++) {
-      const fx = cx + c * (tw * 0.125);
-      addCyl(calciteParts, 1.0, 1.45, 4.4, 7, fx, ty - 1.4, tz - td * 0.36);
+    // Broad overlapping irregular calcite waterfall sheets (wide & flat, never bumpy sphere grids)
+    for (let c = -1; c <= 1; c++) {
+      const jitterX = (rand() - 0.5) * 2.2;
+      const fx = cx + c * (tw * 0.28) + jitterX;
+      const drape = createSculptedRockGeometry(4510 + t * 19 + c * 7, tw * 0.22, 3.2, 1.35, 2);
+      drape.rotateY((rand() - 0.5) * 0.32);
+      drape.translate(fx, ty - 1.5, tz - td * 0.30);
+      calciteParts.push(drape);
     }
   }
 
@@ -3225,24 +3367,123 @@ function buildSonDoongCave(
   addBox(metalParts, 0.06, 0.06, 3.6, kCanX - 2.05, kCanY - 0.08, kCanZ);
   addBox(metalParts, 0.06, 0.06, 3.6, kCanX + 2.05, kCanY - 0.08, kCanZ);
 
-  // 3. "Vườn Địa Đàng" (Garden of Edam) sunlit bright-moss boulders + tall slender rainforest trunks + broad wild banana fronds!
-  const moundX = cx - 4.0;
-  const moundZ = cz - 3.0;
+  // 3. "Vườn Địa Đàng" (Garden of Edam) rugged jagged limestone collapse talus slope + genuine branching rainforest trees!
+  const moundX = cx - 2.0;
+  const moundZ = cz - 1.5;
   const moundGy = ctx.getHeight(moundX, moundZ);
-  const mound = createSculptedRockGeometry(2101, 18.0, 4.8, 16.5, 2);
-  mound.translate(moundX, moundGy - 0.5, moundZ);
-  mossRockParts.push(mound);
-  // FIX SD-04 & SD-05: Layered mossy talus boulders stepping across Doline floor (22 boulders) + denser Garden of Edam rainforest canopy (48 clusters)!
-  for (let mb = 0; mb < 22; mb++) {
-    const ma = (mb / 22) * Math.PI * 2 + rand() * 0.4;
-    const md = 3.2 + rand() * 15.5;
-    const mx = moundX + Math.cos(ma) * md;
-    const mz = moundZ + Math.sin(ma) * md;
+  // Stepped jagged fractured collapse rock ramp sloping up from dark foreground into sunlit emerald Doline
+  const coreSlabs: Array<[number, number, number, number, number, number]> = [
+    [-11.5, -0.4, -1.5, 6.2, 2.4, 6.6],
+    [-6.5, 0.4, 2.2, 7.4, 3.2, 7.2],
+    [0, 1.4, 0, 10.5, 4.6, 10.0],
+    [6.8, 2.2, -3.2, 8.2, 4.4, 7.4],
+    [-2.4, 1.6, -5.2, 6.4, 3.8, 6.0],
+    [4.5, 2.4, 4.6, 6.8, 4.2, 6.4],
+    [-9.2, -0.6, -5.8, 5.8, 2.8, 5.4],
+    [9.8, 3.6, 1.2, 7.6, 5.2, 7.8]
+  ];
+  coreSlabs.forEach(([ox, oy, oz, sx, sy, sz], idx) => {
+    const slab = createSculptedRockGeometry(2110 + idx * 37, sx, sy, sz, 2);
+    slab.rotateY(idx * 0.85);
+    slab.translate(moundX + ox, moundGy + oy, moundZ + oz);
+    if (ox < -7.5) rockParts.push(slab);
+    else mossRockParts.push(slab);
+  });
+
+  // 75 Jagged Angular Collapse Rubble & Fractured Talus Rocks across foreground passage & Garden of Edam!
+  for (let mb = 0; mb < 75; mb++) {
+    const isForeground = mb < 26;
+    let mx: number;
+    let mz: number;
+    if (isForeground) {
+      // Foreground dark breakdown boulder field along the explorer entry ramp (cx - 28 .. cx - 10)
+      mx = cx - 27.0 + rand() * 17.5;
+      mz = cz + (rand() - 0.5) * 18.0;
+    } else {
+      const ma = ((mb - 26) / 49) * Math.PI * 2 + rand() * 0.45;
+      const md = mb < 50 ? 11.0 + rand() * 14.0 : 2.5 + rand() * 11.5;
+      mx = moundX + Math.cos(ma) * md;
+      mz = moundZ + Math.sin(ma) * md;
+    }
     if (Math.hypot(mx - campBaseX, mz - campBaseZ) < 10.5) continue;
-    const mRock = createSculptedRockGeometry(2200 + mb * 19, 2.0 + rand() * 2.0, 1.4 + rand() * 1.6, 1.9 + rand() * 1.8, 1);
-    mRock.translate(mx, ctx.getHeight(mx, mz) + (md < 9.5 ? 1.8 : 0.7), mz);
-    mossRockParts.push(mRock);
+    const rx = isForeground ? 0.65 + rand() * 1.35 : 0.7 + rand() * 1.55;
+    const ry = isForeground ? 0.45 + rand() * 1.10 : 0.5 + rand() * 1.25;
+    const rz = isForeground ? 0.65 + rand() * 1.35 : 0.65 + rand() * 1.40;
+    const mRock = createSculptedRockGeometry(2200 + mb * 19, rx, ry, rz, 2);
+    mRock.rotateX((rand() - 0.5) * 0.65);
+    mRock.rotateY(rand() * Math.PI * 2);
+    const localDist = Math.hypot(mx - moundX, mz - moundZ);
+    const baseRaise = isForeground ? 0.25 : (localDist < 10.0 ? 1.85 : 0.35);
+    mRock.translate(mx, ctx.getHeight(mx, mz) + baseRaise, mz);
+    if (isForeground || localDist > 11.5) rockParts.push(mRock);
+    else mossRockParts.push(mRock);
   }
+
+  // 3 Grounded Expedition Explorers with Dark Gear Silhouettes & Warm Golden Headlamp Glow along dark boulder trail
+  const explorerParts: THREE.BufferGeometry[] = [];
+  const explorerGlowSpots: Array<[number, number, number]> = [
+    [cx - 17.8, floorY + 1.15, cz - 1.6],
+    [cx - 14.5, floorY + 1.55, cz + 0.5],
+    [cx - 11.4, floorY + 2.05, cz - 0.8]
+  ];
+  for (const [ex, ey, ez] of explorerGlowSpots) {
+    // Realistic human-scale dark silhouette (legs + backpack torso + head + helmet)
+    addCyl(explorerParts, 0.08, 0.09, 0.72, 5, ex, ey + 0.36, ez - 0.09);
+    addCyl(explorerParts, 0.08, 0.09, 0.72, 5, ex, ey + 0.36, ez + 0.09);
+    addBox(explorerParts, 0.32, 0.62, 0.36, ex, ey + 1.02, ez);
+    addBox(explorerParts, 0.20, 0.48, 0.30, ex - 0.22, ey + 1.06, ez); // expedition pack
+    const helmet = new THREE.SphereGeometry(0.14, 7, 6);
+    helmet.translate(ex, ey + 1.46, ez);
+    explorerParts.push(helmet);
+    // Crisp tiny warm golden headlamp LED point (never oversized!)
+    const headlamp = new THREE.SphereGeometry(0.085, 7, 6);
+    headlamp.translate(ex + 0.14, ey + 1.48, ez);
+    innerLanternParts.push(headlamp);
+  }
+  const explorerSilhouetteMesh = new THREE.Mesh(mergeNormalized(explorerParts), ctx.materials.darkVoid);
+  explorerSilhouetteMesh.castShadow = false;
+  group.add(explorerSilhouetteMesh);
+
+  // Warm amber headlamp light pools cast onto dark collapse rocks beneath the 3 explorers (1 merged draw call, reuses shared warmLightPool shader)
+  const explorerPoolMat = ctx.sharedShaders
+    ? ctx.sharedShaders.warmLightPool.material
+    : (() => {
+      const res = createWarmLightPoolMaterial();
+      res.uniforms.uIntensity.value = 0.72;
+      ctx.extraMaterials.push(res.material);
+      ctx.animatedUniforms?.push(res.uniforms);
+      return res.material;
+    })();
+  const explorerPoolGeos: THREE.BufferGeometry[] = [];
+  for (const [ex, ey, ez] of explorerGlowSpots) {
+    const pGeo = new THREE.PlaneGeometry(3.8, 3.8);
+    pGeo.rotateX(-Math.PI * 0.5);
+    pGeo.translate(ex + 0.55, ey + 0.18, ez);
+    explorerPoolGeos.push(pGeo);
+  }
+  const explorerPoolMesh = new THREE.Mesh(mergeNormalized(explorerPoolGeos), explorerPoolMat);
+  group.add(explorerPoolMesh);
+
+  // Helper to emit rich, scaled, non-clamped botanical leaf-card spray anchored right onto branch tips
+  const appendSdCanopySpray = (bx: number, by: number, bz: number, radius: number, seed: number) => {
+    const cardCount = 10;
+    for (let c = 0; c < cardCount; c++) {
+      const ca = (c / cardCount) * Math.PI * 2 + seed * 0.7;
+      const dist = (c % 3) * radius * 0.24;
+      const cardW = radius * (0.95 + (c % 2) * 0.35);
+      const cardH = radius * (0.78 + (c % 3) * 0.22);
+      const card = new THREE.PlaneGeometry(cardW, cardH);
+      card.rotateX((c % 2 === 0 ? 1 : -1) * (0.35 + (c % 3) * 0.22));
+      card.rotateZ(((c % 5) - 2) * 0.22);
+      card.rotateY(ca);
+      card.translate(
+        bx + Math.cos(ca) * dist,
+        by + ((c % 3) - 1) * radius * 0.22,
+        bz + Math.sin(ca) * dist
+      );
+      foliageParts.push(card);
+    }
+  };
 
   for (let i = 0; i < 48; i++) {
     const a = (i / 48) * Math.PI * 2 + rand() * 0.3;
@@ -3250,31 +3491,56 @@ function buildSonDoongCave(
     const fx = moundX + Math.cos(a) * dist;
     const fz = moundZ + Math.sin(a) * dist;
     if (Math.hypot(fx - campBaseX, fz - campBaseZ) < 9.8) continue;
-    const fy = ctx.getHeight(fx, fz) + (dist < 11.0 ? 2.4 : 0.2);
+    const fy = ctx.getHeight(fx, fz) + (dist < 10.5 ? 2.1 : 0.15);
     const sc = 1.1 + rand() * 0.85;
 
     if (i % 3 === 0) {
-      // Tall slender rainforest trunks reaching toward the Doline sunbeams
-      const treeH = 14.5 + rand() * 6.5;
-      addCyl(trunkParts, 0.20, 0.44, treeH + 2.4, 7, fx, fy + treeH * 0.5 - 1.2, fz);
+      // Keep central POI 24 sightline corridor clear of tall vertical trunks so the Doline skylight frames cleanly!
+      if (Math.abs(fz - cz) < 6.2 && fx < cx + 5.5) continue;
+      // Rainforest jungle trees with REAL angled boughs & anchored full-scale botanical leaf sprays (ZERO detached specks!)
+      const treeH = 12.5 + rand() * 5.5;
+      const leanX = Math.cos(a + 0.5) * 0.85;
+      const leanZ = Math.sin(a + 0.5) * 0.85;
+      const topX = fx + leanX;
+      const topY = fy + treeH;
+      const topZ = fz + leanZ;
+      addCyl(trunkParts, 0.22, 0.44, treeH + 2.4, 7, fx + leanX * 0.45, fy + treeH * 0.5 - 1.2, fz + leanZ * 0.45, leanZ * 0.04, 0, -leanX * 0.04);
       for (let b = 0; b < 3; b++) {
         const ba = (b / 3) * Math.PI * 2 + a;
         addCyl(
           trunkParts,
-          0.10,
-          0.26,
-          2.6,
+          0.09,
+          0.22,
+          1.4,
           5,
-          fx + Math.cos(ba) * 0.42,
-          fy - 0.15,
-          fz + Math.sin(ba) * 0.42,
-          Math.sin(ba) * 0.42,
+          fx + Math.cos(ba) * 0.20,
+          fy - 0.20,
+          fz + Math.sin(ba) * 0.20,
+          Math.sin(ba) * 0.26,
           0,
-          -Math.cos(ba) * 0.42
+          -Math.cos(ba) * 0.26
         );
       }
-      foliageParts.push(createShrubCardCluster(fx, fy + treeH - 1.4, fz, 3.8 * sc, i));
-      foliageParts.push(createShrubCardCluster(fx + 1.6, fy + treeH - 3.4, fz - 1.1, 2.8 * sc, i + 7));
+      // 4 visible upward-sweeping organic boughs oriented with exact Quaternion (ZERO horizontal telephone-pole bars!)
+      const upVec = new THREE.Vector3(0, 1, 0);
+      for (let br = 0; br < 4; br++) {
+        const brAng = (br / 4) * Math.PI * 2 + rand() * 0.7;
+        const brStartY = fy + treeH * (0.62 + (br % 2) * 0.14);
+        const brLen = (2.2 + rand() * 1.1) * sc;
+        const tipX = topX + Math.cos(brAng) * brLen;
+        const tipY = brStartY + 2.4 + rand() * 1.4;
+        const tipZ = topZ + Math.sin(brAng) * brLen;
+        const startPt = new THREE.Vector3(topX, brStartY, topZ);
+        const endPt = new THREE.Vector3(tipX, tipY, tipZ);
+        const dir = new THREE.Vector3().subVectors(endPt, startPt);
+        const bMag = Math.max(0.1, dir.length());
+        const bCyl = new THREE.CylinderGeometry(0.07, 0.15, bMag, 5);
+        bCyl.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(upVec, dir.normalize()));
+        bCyl.translate((startPt.x + endPt.x) * 0.5, (startPt.y + endPt.y) * 0.5, (startPt.z + endPt.z) * 0.5);
+        trunkParts.push(bCyl);
+        appendSdCanopySpray(tipX, tipY, tipZ, 1.95 * sc, i * 13 + br);
+      }
+      appendSdCanopySpray(topX, topY + 0.6, topZ, 2.35 * sc, i * 17);
     } else if (i % 3 === 1) {
       // Wild Banana Clusters (*Chuối rừng*) with broad arched tropical fronds!
       addCyl(trunkParts, 0.12, 0.18, 2.4 * sc, 6, fx, fy + 1.1 * sc, fz);
@@ -3294,8 +3560,8 @@ function buildSonDoongCave(
         foliageParts.push(frond);
       }
     } else {
-      // Dense cave ferns
-      foliageParts.push(createShrubCardCluster(fx, fy - 0.3, fz, 2.2 * sc, i));
+      // Dense cave ferns (true ground fern rosette, rooted onto rock)
+      appendSdCanopySpray(fx, fy + 0.35, fz, 1.45 * sc, i * 7);
     }
   }
 
@@ -3321,13 +3587,17 @@ function buildSonDoongCave(
     metalness: 0.25
   });
   ctx.extraMaterials.push(cavePoolMat);
-  // FIX SD-03: Multi-tone Stratified Limestone Cavern Shader (weathered pale karst strata + damp cave moss + calcite mineral streaks — 0 extra tris!)
+  // FIX SD-03: True Cave Chiaroscuro (fog: false, envMapIntensity: 0.015!) — crisp wet fractured cave rock framing bright doline!
   const darkCaveRockMat = new THREE.MeshStandardMaterial({
-    color: '#46494c',
+    color: '#1b1d1c',
+    map: ctx.pbr.granite.map,
     normalMap: ctx.pbr.granite.normalMap,
+    normalScale: new THREE.Vector2(4.2, 4.2),
     roughnessMap: ctx.pbr.granite.roughnessMap,
-    roughness: 0.76,
-    metalness: 0.05,
+    roughness: 0.94,
+    metalness: 0.01,
+    envMapIntensity: 0.012,
+    fog: false,
     side: THREE.DoubleSide
   });
   darkCaveRockMat.onBeforeCompile = (shader) => {
@@ -3339,31 +3609,164 @@ function buildSonDoongCave(
          vCaveWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;`
       );
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vCaveWorldPos;')
+      .replace(
+        '#include <common>',
+        `#include <common>
+varying vec3 vCaveWorldPos;
+float caveHash31(vec3 p) {
+  p = fract(p * 0.1031);
+  p += dot(p, p.yzx + 33.33);
+  return fract((p.x + p.y) * p.z);
+}
+float caveNoise3D(vec3 p) {
+  vec3 i = floor(p);
+  vec3 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  float n000 = caveHash31(i + vec3(0.0, 0.0, 0.0));
+  float n100 = caveHash31(i + vec3(1.0, 0.0, 0.0));
+  float n010 = caveHash31(i + vec3(0.0, 1.0, 0.0));
+  float n110 = caveHash31(i + vec3(1.0, 1.0, 0.0));
+  float n001 = caveHash31(i + vec3(0.0, 0.0, 1.0));
+  float n101 = caveHash31(i + vec3(1.0, 0.0, 1.0));
+  float n011 = caveHash31(i + vec3(0.0, 1.0, 1.0));
+  float n111 = caveHash31(i + vec3(1.0, 1.0, 1.0));
+  float nx00 = mix(n000, n100, f.x);
+  float nx10 = mix(n010, n110, f.x);
+  float nx01 = mix(n001, n101, f.x);
+  float nx11 = mix(n011, n111, f.x);
+  return mix(mix(nx00, nx10, f.y), mix(nx01, nx11, f.y), f.z);
+}
+float caveFbm(vec3 p) {
+  float v = 0.0;
+  float a = 0.5;
+  for (int i = 0; i < 3; i++) {
+    v += a * caveNoise3D(p);
+    p *= 2.03;
+    a *= 0.5;
+  }
+  return v;
+}`
+      )
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
-         float strata = 0.5 + 0.5 * sin(vCaveWorldPos.y * 0.68 + sin(vCaveWorldPos.x * 0.14 + vCaveWorldPos.z * 0.14) * 2.2);
-         float streak = 0.5 + 0.5 * sin(vCaveWorldPos.x * 0.42 - vCaveWorldPos.z * 0.38);
-         vec3 paleLimestone = vec3(0.27, 0.27, 0.25);
-         vec3 wetCharcoal = vec3(0.14, 0.16, 0.15);
-         vec3 dolineMoss = vec3(0.16, 0.28, 0.12);
-         vec3 caveCol = mix(wetCharcoal, paleLimestone, smoothstep(0.25, 0.85, strata) * 0.36);
-         caveCol = mix(caveCol, vec3(0.36, 0.32, 0.22), smoothstep(0.68, 0.94, streak) * 0.24);
-         float mossBand = smoothstep(38.0, 58.0, vCaveWorldPos.y) * smoothstep(0.35, 0.85, streak);
-         vec3 extMoss = mix(vec3(0.08, 0.17, 0.068), vec3(0.14, 0.24, 0.095), streak * 0.65);
-         vec3 extRock = mix(vec3(0.12, 0.14, 0.12), extMoss, smoothstep(0.15, 0.72, streak + 0.18));
-         diffuseColor.rgb = gl_FrontFacing ? extRock : mix(caveCol, dolineMoss, mossBand * 0.55);`
+         // TRUE LINEAR SPACE COLORS (remember: 0.015 linear = ~#202120 sRGB under sunlit AgX!)
+         float strata = caveFbm(vec3(vCaveWorldPos.x * 0.12, vCaveWorldPos.y * 0.34, vCaveWorldPos.z * 0.12));
+         float streak = caveFbm(vCaveWorldPos * 0.24 + vec3(13.7, 4.2, 8.9));
+         float micro = caveFbm(vCaveWorldPos * 1.45);
+         float dSkylight = length(vCaveWorldPos.xz - vec2(401.0, -185.0));
+         float rimGlow = (1.0 - smoothstep(11.0, 32.0, dSkylight)) * smoothstep(14.0, 34.0, vCaveWorldPos.y);
+         vec3 wetBlack = vec3(0.003, 0.0035, 0.0035);
+         vec3 darkSlate = vec3(0.032, 0.031, 0.026);
+         vec3 caveCol = mix(wetBlack, darkSlate, smoothstep(0.25, 0.78, strata) * (0.35 + 0.65 * rimGlow)) * (0.65 + 0.35 * micro);
+         float mossBand = smoothstep(20.0, 33.5, vCaveWorldPos.y) * smoothstep(0.30, 0.72, streak);
+         vec3 dolineMoss = mix(vec3(0.022, 0.068, 0.008), vec3(0.065, 0.145, 0.018), micro);
+         // Floor / foreground boulders stay deep dark obsidian basalt, rising into sunlit emerald Hố Sụt cliffs above 18m!
+         float sunSplash = 1.0 - smoothstep(5.0, 22.0, dSkylight);
+         vec3 floorDark = mix(vec3(0.0018, 0.0020, 0.0020), vec3(0.011, 0.010, 0.008), (strata * 0.75 + micro * 0.25) * (0.25 + 0.75 * sunSplash));
+         float texGrain = clamp(0.42 + dot(diffuseColor.rgb, vec3(0.55, 0.95, 0.35)), 0.32, 1.38);
+         vec3 litRim = mix(caveCol, dolineMoss, mossBand * 0.85) * texGrain;
+         float showLitRim = max(float(!gl_FrontFacing), smoothstep(18.0, 31.0, vCaveWorldPos.y));
+         diffuseColor.rgb = mix(floorDark * texGrain, litRim, showLitRim);`
       );
   };
-  const sunlitMossMat =
-    ctx.materialLib?.getOrCreateStandard({ color: '#4b8532', roughness: 0.86, metalness: 0.02 }) ??
-    ctx.materials.granite;
-  const calciteMat = ctx.materials.ochreSand ?? ctx.materials.stone;
+  // Patchy wet dark cave rock + vibrant deep-to-bright emerald moss in LINEAR RGB (0% pale pastel wash!)
+  const sunlitMossMat = new THREE.MeshStandardMaterial({
+    color: '#ffffff',
+    normalMap: ctx.pbr.granite.normalMap,
+    normalScale: new THREE.Vector2(3.0, 3.0),
+    roughnessMap: ctx.pbr.granite.roughnessMap,
+    roughness: 0.94,
+    metalness: 0.01,
+    envMapIntensity: 0.03,
+    fog: false
+  });
+  sunlitMossMat.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vMossWorldPos;\nvarying vec3 vMossWorldNormal;')
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+         vMossWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
+         vMossWorldNormal = normalize(mat3(modelMatrix) * objectNormal);`
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+         varying vec3 vMossWorldPos;
+         varying vec3 vMossWorldNormal;
+         float mossHash(vec3 p) {
+           p = fract(p * 0.3183099 + 0.1);
+           p *= 17.0;
+           return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+         }
+         float mossNoise(vec3 x) {
+           vec3 i = floor(x);
+           vec3 f = fract(x);
+           f = f * f * (3.0 - 2.0 * f);
+           return mix(
+             mix(mix(mossHash(i + vec3(0,0,0)), mossHash(i + vec3(1,0,0)), f.x),
+                 mix(mossHash(i + vec3(0,1,0)), mossHash(i + vec3(1,1,0)), f.x), f.y),
+             mix(mix(mossHash(i + vec3(0,0,1)), mossHash(i + vec3(1,0,1)), f.x),
+                 mix(mossHash(i + vec3(0,1,1)), mossHash(i + vec3(1,1,1)), f.x), f.y), f.z
+           );
+         }`
+      )
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+         vec3 mp = vMossWorldPos;
+         float n1 = mossNoise(mp * 0.85);
+         float n2 = mossNoise(mp * 2.6 + vec3(11.3, 4.7, 8.2));
+         float n3 = mossNoise(mp * 7.2 + vec3(3.1, 19.4, 2.5));
+         float fbm = n1 * 0.44 + n2 * 0.36 + n3 * 0.20;
+         float crevice = smoothstep(0.24, 0.72, n2 * 0.55 + n3 * 0.45);
+         float upSlope = smoothstep(0.45, 0.88, vMossWorldNormal.y);
+         float dCenter = length(mp.xz - vec2(398.0, -185.0));
+         float sunSpot = 1.0 - smoothstep(5.0, 22.0, dCenter);
+         // True LINEAR RGB values for dramatic chiaroscuro: obsidian-dark foreground rock vs sunlit bright Doline cliff & emerald moss!
+         vec3 wetCaveBasalt = vec3(0.0025, 0.0028, 0.0030);
+         vec3 shadedLimestone = vec3(0.036, 0.035, 0.030);
+         vec3 sunlitCliffLimestone = vec3(0.32, 0.34, 0.28);
+         vec3 deepMoss = vec3(0.015, 0.055, 0.006);
+         vec3 emeraldMoss = vec3(0.15, 0.36, 0.025);
+         float cliffSun = smoothstep(7.0, 24.0, mp.y) * smoothstep(402.0, 418.0, mp.x);
+         vec3 rockTone = mix(shadedLimestone, sunlitCliffLimestone, cliffSun * (0.55 + 0.45 * n1));
+         vec3 baseRock = mix(wetCaveBasalt, rockTone, fbm * (0.42 + 0.58 * max(sunSpot, cliffSun))) * (0.38 + 0.62 * crevice);
+         vec3 mossCol = mix(deepMoss, emeraldMoss, smoothstep(0.25, 0.72, fbm) * max(sunSpot, cliffSun)) * (0.64 + 0.36 * n3);
+         float mossMask = clamp((upSlope * 0.80 + (fbm - 0.46) * 0.88) * (0.18 + 0.82 * max(sunSpot, cliffSun)), 0.0, 0.94);
+         diffuseColor.rgb = mix(baseRock, mossCol, mossMask);`
+      );
+  };
+  // Sunlit bright moss rock material adds emissive bounce inside the Doline sun-splash so the cliff glows like daylight!
+  sunlitMossMat.emissive = new THREE.Color('#000000');
+  sunlitMossMat.onBeforeCompile = ((origCompile) => (shader, renderer) => {
+    origCompile(shader, renderer);
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <emissivemap_fragment>',
+      `#include <emissivemap_fragment>
+       float dCliffGlow = smoothstep(11.0, 27.0, vMossWorldPos.y) * smoothstep(404.0, 420.0, vMossWorldPos.x);
+       float dMossSun = (1.0 - smoothstep(4.0, 17.0, length(vMossWorldPos.xz - vec2(396.0, -185.0)))) * smoothstep(0.35, 0.85, vMossWorldNormal.y);
+       totalEmissiveRadiance += diffuseColor.rgb * (dCliffGlow * 0.82 + dMossSun * 0.32);`
+    );
+  })(sunlitMossMat.onBeforeCompile);
+  // Damp dark mineral travertine/calcite inside cave (linear dark tone, fog: false, low env reflection!)
+  const calciteMat = new THREE.MeshStandardMaterial({
+    color: '#2c2822',
+    map: ctx.pbr.granite.map,
+    normalMap: ctx.pbr.granite.normalMap,
+    normalScale: new THREE.Vector2(1.8, 1.8),
+    roughnessMap: ctx.pbr.granite.roughnessMap,
+    roughness: 0.90,
+    metalness: 0.02,
+    envMapIntensity: 0.03,
+    fog: false
+  });
   const pearlMat = ctx.materials.whitePlaster;
-  ctx.extraMaterials.push(darkCaveRockMat);
+  ctx.extraMaterials.push(darkCaveRockMat, sunlitMossMat, calciteMat);
 
-  // 5. Dramatic 62m-tall Diagonal Volumetric Sunbeam Shafts pouring down through Doline Skylight
+  // 5. Delicate Translucent Golden Sunbeam Shafts (narrower & soft alpha so cave stays crystal-clear dark!)
   const sunbeamUniforms = {
     uTime: { value: 0.0 }
   };
@@ -3371,9 +3774,8 @@ function buildSonDoongCave(
 
   const shaftParts: THREE.BufferGeometry[] = [];
   const shaftOffsets = [
-    { ox: -2.0, oz: -1.5, rTop: 10.5, rBot: 18.5, h: 66.0 },
-    { ox: 6.5, oz: 3.5, rTop: 7.5, rBot: 13.5, h: 63.0 },
-    { ox: -8.5, oz: 4.5, rTop: 6.5, rBot: 11.5, h: 62.0 }
+    { ox: 2.0, oz: -1.0, rTop: 6.5, rBot: 11.5, h: 52.0 },
+    { ox: 7.5, oz: 2.5, rTop: 4.5, rBot: 8.5, h: 50.0 }
   ];
   for (const s of shaftOffsets) {
     const cyl = new THREE.CylinderGeometry(s.rTop, s.rBot, s.h, 16, 1, true);
@@ -3404,12 +3806,11 @@ function buildSonDoongCave(
       varying vec3 vViewDir;
       uniform float uTime;
       void main() {
-        float rim = pow(abs(dot(normalize(vNormalDir), normalize(vViewDir))), 1.75);
-        float vertFade = smoothstep(0.0, 0.18, vUv.y) * (1.0 - smoothstep(0.76, 1.0, vUv.y));
-        float shimmer = 0.82 + 0.18 * sin(vUv.x * 12.0 + vUv.y * 8.0 - uTime * 1.1);
-        // FIX SD-06: Warm golden-white tropical doline sunbeams (#ffeec4 -> #ffd98a, replacing mint-green!)
+        float rim = pow(abs(dot(normalize(vNormalDir), normalize(vViewDir))), 2.2);
+        float vertFade = smoothstep(0.05, 0.35, vUv.y) * (1.0 - smoothstep(0.76, 1.0, vUv.y));
+        float shimmer = 0.84 + 0.16 * sin(vUv.x * 10.0 + vUv.y * 8.0 - uTime * 1.1);
         vec3 beamCol = mix(vec3(1.0, 0.94, 0.78), vec3(1.0, 0.85, 0.56), vUv.y);
-        float alpha = clamp(rim * vertFade * shimmer * 0.24, 0.0, 0.36);
+        float alpha = clamp(rim * vertFade * shimmer * 0.020, 0.0, 0.038);
         gl_FragColor = vec4(beamCol, alpha);
       }
     `,
@@ -3420,24 +3821,42 @@ function buildSonDoongCave(
   });
   ctx.extraMaterials.push(sunbeamMat);
 
-  const rockMesh = new THREE.Mesh(mergeNormalized(rockParts), darkCaveRockMat);
+  // Dedicated fog-free cave interior bark & foliage materials so indoor rainforest keeps deep crisp contrast!
+  const sdTrunkMat = new THREE.MeshStandardMaterial({
+    color: '#483424',
+    map: ctx.materials.bark.map,
+    normalMap: ctx.materials.bark.normalMap,
+    roughness: 0.90,
+    fog: false
+  });
+  const sdFoliageMat = new THREE.MeshStandardMaterial({
+    color: '#46842e',
+    map: ctx.pbr.leafAtlas,
+    alphaTest: 0.42,
+    roughness: 0.84,
+    side: THREE.DoubleSide,
+    fog: false
+  });
+  ctx.extraMaterials.push(sdTrunkMat, sdFoliageMat);
+
+  const rockMesh = new THREE.Mesh(applyWorldBoxUV(mergeNormalized(rockParts), 2.4), darkCaveRockMat);
   rockMesh.castShadow = true;
   rockMesh.receiveShadow = true;
 
-  const mossRockMesh = new THREE.Mesh(mergeNormalized(mossRockParts), sunlitMossMat);
+  const mossRockMesh = new THREE.Mesh(applyWorldBoxUV(mergeNormalized(mossRockParts), 3.2), sunlitMossMat);
   mossRockMesh.castShadow = true;
   mossRockMesh.receiveShadow = true;
 
-  const calciteMesh = new THREE.Mesh(mergeNormalized(calciteParts), calciteMat);
+  const calciteMesh = new THREE.Mesh(applyWorldBoxUV(mergeNormalized(calciteParts), 4.0), calciteMat);
   calciteMesh.castShadow = true;
   calciteMesh.receiveShadow = true;
 
   const pearlMesh = new THREE.Mesh(mergeNormalized(pearlParts), pearlMat);
 
-  const trunkMesh = new THREE.Mesh(mergeNormalized(trunkParts), ctx.materials.bark);
+  const trunkMesh = new THREE.Mesh(mergeNormalized(trunkParts), sdTrunkMat);
   trunkMesh.castShadow = true;
 
-  const foliageMesh = new THREE.Mesh(mergeNormalized(foliageParts), foliageCanopyMat);
+  const foliageMesh = new THREE.Mesh(mergeNormalized(foliageParts), sdFoliageMat);
   foliageMesh.castShadow = true;
 
   const poolMesh = new THREE.Mesh(mergeNormalized(gourWaterParts), cavePoolMat);
@@ -3501,28 +3920,48 @@ function buildSonDoongCave(
   const kitchenMesh = new THREE.Mesh(kitchenCanopy, ctx.materials.darkRoof);
   group.add(riverStrip, kitchenMesh);
 
-  // Bức Tường Việt Nam (Great Wall of Vietnam) stepped flowstone cliff wall at far end of Sơn Đoòng (cz - 36)
+  // Bức Tường Việt Nam (Great Wall of Vietnam) rear sculpted travertine buttresses at far end (cz - 34)
   const greatWallParts: THREE.BufferGeometry[] = [];
   for (let tier = 0; tier < 4; tier++) {
-    greatWallParts.push(
-      new THREE.BoxGeometry(24.0 - tier * 2.5, 4.2, 6.0 - tier * 0.8).translate(cx, floorY + 2.1 + tier * 3.8, cz - 34.0 - tier * 1.4)
-    );
+    const tierW = (24.0 - tier * 2.5) * 0.5;
+    const tierD = (6.0 - tier * 0.8) * 0.5;
+    const shelfRock = createSculptedRockGeometry(3801 + tier * 23, tierW, 2.6, tierD, 2);
+    shelfRock.translate(cx, floorY + 2.1 + tier * 3.8, cz - 34.0 - tier * 1.4);
+    greatWallParts.push(shelfRock);
   }
-  // Fluted Thạch Nhũ drapery curtains along cavern walls & oversized Ngọc Động cave pearls
-  for (const dx of [-34.0, 34.0]) {
-    greatWallParts.push(new THREE.CylinderGeometry(1.1, 1.6, 16.0, 7).translate(cx + dx, floorY + 14.0, cz - 10.0));
+  // Sculpted Thạch Nhũ drapery buttresses along deep side cavern walls (zero raw cylinders!)
+  for (const [idxD, dx] of [-34.0, 34.0].entries()) {
+    const curtain = createSculptedRockGeometry(3820 + idxD * 17, 1.9, 8.6, 1.8, 2);
+    curtain.translate(cx + dx, floorY + 11.5, cz - 10.0);
+    greatWallParts.push(curtain);
   }
-  const gwMesh = new THREE.Mesh(mergeNormalized(greatWallParts), calciteMat);
+  const gwMesh = new THREE.Mesh(applyWorldBoxUV(mergeNormalized(greatWallParts), 3.6), calciteMat);
   gwMesh.castShadow = false;
   gwMesh.receiveShadow = true;
   group.add(gwMesh);
 
-  // Vườn Địa Đàng extra subterranean fern/palm clusters inside Doline 1
+  // Vườn Địa Đàng extra subterranean fern/palm frond clusters inside Doline 1
+  const appendSdFernSpray = (out: THREE.BufferGeometry[], fx: number, fy: number, fz: number, rad: number, h: number) => {
+    for (let i = 0; i < 6; i++) {
+      const ang = (i / 6) * Math.PI * 2 + (fx + fz) * 0.17;
+      const frond = new THREE.PlaneGeometry(rad * 0.72, h * 0.92, 2, 2);
+      const pos = frond.attributes.position as THREE.BufferAttribute;
+      for (let v = 0; v < pos.count; v++) {
+        const ny = pos.getY(v) / Math.max(0.01, h * 0.46);
+        pos.setZ(v, (1 - ny * ny) * rad * 0.22);
+      }
+      frond.computeVertexNormals();
+      frond.rotateX(-0.62 - (i % 2) * 0.28);
+      frond.rotateY(ang);
+      frond.translate(fx + Math.cos(ang) * rad * 0.38, fy + h * 0.32, fz + Math.sin(ang) * rad * 0.38);
+      out.push(frond);
+    }
+  };
   const sdExtraFoliage: THREE.BufferGeometry[] = [];
   for (const [fx, fz] of [[cx - 6.0, cz + 4.0], [cx + 5.0, cz - 3.0], [cx - 3.0, cz - 7.0]]) {
-    sdExtraFoliage.push(new THREE.ConeGeometry(2.6, 2.2, 6).translate(fx, floorY + 1.1, fz));
+    appendSdFernSpray(sdExtraFoliage, fx, floorY + 0.4, fz, 2.6, 2.2);
   }
-  const sdFoliageMesh = new THREE.Mesh(mergeNormalized(sdExtraFoliage), foliageCanopyMat);
+  const sdFoliageMesh = new THREE.Mesh(mergeNormalized(sdExtraFoliage), sdFoliageMat);
   sdFoliageMesh.castShadow = false;
   group.add(sdFoliageMesh);
 
@@ -3581,15 +4020,15 @@ function buildSonDoongCave(
   const w3SdGold: THREE.BufferGeometry[] = [];
   const w3SdWood: THREE.BufferGeometry[] = [];
 
-  // 741–743: "Watch Out for Dinosaurs" Doline 1 breakdown-boulder terrace, giant prehistoric ferns & overhang stalactites
-  addBox(w3SdRock, 8.6, 1.45, 7.2, cx - 10.0, floorY + 0.65, cz - 4.0);
-  addBox(w3SdRock, 5.4, 1.15, 4.8, cx - 10.8, floorY + 1.85, cz - 4.4);
+  // 741–743: "Watch Out for Dinosaurs" sculpted dark breakdown boulders & prehistoric ferns (ZERO brick boxes or floating cones!)
+  const dinoB1 = createSculptedRockGeometry(7410, 4.2, 1.4, 3.6, 2);
+  dinoB1.translate(cx - 10.0, floorY + 0.45, cz - 4.0);
+  const dinoB2 = createSculptedRockGeometry(7411, 2.8, 1.1, 2.4, 2);
+  dinoB2.translate(cx - 10.8, floorY + 1.15, cz - 4.4);
+  w3SdRock.push(dinoB1, dinoB2);
   for (const [fx, fz] of [[cx - 12.2, cz - 6.0], [cx - 8.2, cz - 2.2], [cx - 11.4, cz - 2.6], [cx - 7.8, cz - 5.8]] as const) {
-    const fern = new THREE.ConeGeometry(1.45, 2.4, 5).translate(fx, floorY + 2.45, fz);
-    w3SdLeaf.push(fern);
+    appendSdFernSpray(w3SdLeaf, fx, floorY + 1.25, fz, 1.45, 2.2);
   }
-  addCone(w3SdRock, 0.38, 2.8, 5, cx - 13.5, floorY + 14.5, cz - 6.5, Math.PI);
-  addCone(w3SdRock, 0.34, 2.4, 5, cx - 7.5, floorY + 14.8, cz - 6.8, Math.PI);
 
   // 744: Expanded dry travertine Ngọc Động (cave-pearl) rimstone nests at (cx + 12, cz + 6)
   addCyl(w3SdRock, 1.65, 1.85, 0.36, 6, cx + 12.0, floorY + 0.18, cz + 6.0);
@@ -3597,16 +4036,16 @@ function buildSonDoongCave(
     addCyl(w3SdGold, 0.24, 0.24, 0.28, 6, cx + 12.0 + pxO, floorY + 0.48, cz + 6.0 + pzO);
   }
 
-  // 745–746: Subterranean river crossing stepping boulders & stainless-steel safety handrail stakes
+  // 745–746: Subterranean river crossing stepping boulders & handrail stakes tucked beside river bank (cx + 12)
   for (let sb = 0; sb < 5; sb++) {
-    const bx = cx - 9.0 + sb * 1.65;
-    const bz = cz + 4.5 + Math.sin(sb * 0.7) * 0.65;
+    const bx = cx + 10.0 + sb * 1.65;
+    const bz = cz + 14.5 + Math.sin(sb * 0.7) * 0.65;
     addCyl(w3SdRock, 0.58, 0.68, 0.48, 6, bx, floorY + 0.18, bz);
     if (sb % 2 === 0) {
       addCyl(w3SdGold, 0.04, 0.05, 1.15, 5, bx, floorY + 0.85, bz + 0.72);
     }
   }
-  addBox(w3SdGold, 6.8, 0.05, 0.05, cx - 5.7, floorY + 1.32, cz + 5.2);
+  addBox(w3SdGold, 6.8, 0.05, 0.05, cx + 13.3, floorY + 1.32, cz + 15.2);
 
   // 747–750: Campsite 1 expedition gear crates, solar camp-lantern posts, Great Wall belay boulders & organ-pipe flowstone columns
   addBox(w3SdWood, 0.85, 0.52, 0.62, cx - 7.5, floorY + 0.26, cz + 17.5);
@@ -3621,9 +4060,9 @@ function buildSonDoongCave(
     addCyl(w3SdRock, 0.42, 0.65, 9.5 + op * 1.8, 6, cx + 22.0, floorY + 4.8 + op * 0.9, cz - 14.0 + op * 2.2);
   }
 
-  const w3SdRockM = new THREE.Mesh(mergeNormalized(w3SdRock), ctx.materials.stone);
+  const w3SdRockM = new THREE.Mesh(applyWorldBoxUV(mergeNormalized(w3SdRock), 3.0), calciteMat);
   w3SdRockM.castShadow = false;
-  const w3SdLeafM = new THREE.Mesh(mergeNormalized(w3SdLeaf), foliageCanopyMat);
+  const w3SdLeafM = new THREE.Mesh(mergeNormalized(w3SdLeaf), sdFoliageMat);
   w3SdLeafM.castShadow = false;
   const w3SdGoldM = new THREE.Mesh(mergeNormalized(w3SdGold), ctx.materials.gold);
   w3SdGoldM.castShadow = false;
@@ -3641,20 +4080,20 @@ function buildSonDoongCave(
   addBox(w4SdRock, 6.8, 0.45, 5.2, cx + 16.0, floorY + 0.22, cz - 2.0);
   addCone(w4SdGold, 1.35, 1.25, 5, cx + 14.2, floorY + 1.05, cz - 2.2);
   addCone(w4SdGold, 1.35, 1.25, 5, cx + 17.8, floorY + 1.05, cz - 1.8);
-  // 1142: Doline 2 sunlit timber observation platform (cx - 16, cz + 8) with 4 grounded stilts
-  addBox(w4SdWood, 4.4, 0.24, 3.6, cx - 16.0, floorY + 1.65, cz + 8.0);
+  // 1142: Doline 2 sunlit timber observation platform tucked neatly beside expedition camp (cx + 6, cz + 14)
+  addBox(w4SdWood, 4.4, 0.24, 3.6, cx + 6.0, floorY + 1.45, cz + 14.0);
   for (const ox of [-1.9, 1.9]) {
     for (const oz of [-1.5, 1.5]) {
-      addCyl(w4SdWood, 0.09, 0.11, 1.85, 5, cx - 16.0 + ox, floorY + 0.85, cz + 8.0 + oz);
+      addCyl(w4SdWood, 0.09, 0.11, 1.65, 5, cx + 6.0 + ox, floorY + 0.75, cz + 14.0 + oz);
     }
   }
   // 1144–1148: Joined calcite column, Rào Thương plank footbridge & tree-fern cluster
   addCyl(w4SdRock, 1.15, 1.65, 22.0, 6, cx + 26.0, floorY + 11.0, cz + 12.0);
   addBox(w4SdWood, 6.2, 0.22, 1.65, cx + 21.0, floorY + 0.42, cz + 6.0);
-  w4SdLeaf.push(new THREE.ConeGeometry(1.85, 2.8, 5).translate(cx - 5.0, floorY + 1.4, cz + 1.5));
-  const w4SdRockM = new THREE.Mesh(mergeNormalized(w4SdRock), ctx.materials.stone);
+  appendSdFernSpray(w4SdLeaf, cx - 5.0, floorY + 0.5, cz + 1.5, 1.85, 2.6);
+  const w4SdRockM = new THREE.Mesh(applyWorldBoxUV(mergeNormalized(w4SdRock), 3.0), calciteMat);
   w4SdRockM.castShadow = false;
-  const w4SdLeafM = new THREE.Mesh(mergeNormalized(w4SdLeaf), foliageCanopyMat);
+  const w4SdLeafM = new THREE.Mesh(mergeNormalized(w4SdLeaf), sdFoliageMat);
   w4SdLeafM.castShadow = false;
   const w4SdGoldM = new THREE.Mesh(mergeNormalized(w4SdGold), ctx.materials.gold);
   w4SdGoldM.castShadow = false;
@@ -3692,13 +4131,11 @@ function buildSonDoongCave(
   for (const [px, pz] of [[4.2, -10.2], [5.1, -9.8], [4.6, -11.0]] as const) {
     addCyl(w5SdRock, 0.26, 0.26, 0.36, 6, cx + px, floorY + 0.28, cz + pz);
   }
-  w5SdLeaf.push(
-    new THREE.ConeGeometry(1.65, 2.4, 5).translate(cx - 12.5, floorY + 1.2, cz + 10.5),
-    new THREE.ConeGeometry(1.45, 2.1, 5).translate(cx - 19.5, floorY + 1.1, cz + 5.5)
-  );
-  const w5SdRockM = new THREE.Mesh(mergeNormalized(w5SdRock), ctx.materials.stone);
+  appendSdFernSpray(w5SdLeaf, cx - 12.5, floorY + 0.4, cz + 10.5, 1.65, 2.3);
+  appendSdFernSpray(w5SdLeaf, cx - 19.5, floorY + 0.4, cz + 5.5, 1.45, 2.0);
+  const w5SdRockM = new THREE.Mesh(applyWorldBoxUV(mergeNormalized(w5SdRock), 3.0), calciteMat);
   w5SdRockM.castShadow = false;
-  const w5SdLeafM = new THREE.Mesh(mergeNormalized(w5SdLeaf), foliageCanopyMat);
+  const w5SdLeafM = new THREE.Mesh(mergeNormalized(w5SdLeaf), sdFoliageMat);
   w5SdLeafM.castShadow = false;
   const w5SdGoldM = new THREE.Mesh(mergeNormalized(w5SdGold), ctx.materials.gold);
   w5SdGoldM.castShadow = false;
@@ -3713,20 +4150,26 @@ function buildSonDoongCave(
   const w17SdMoss: THREE.BufferGeometry[] = [];
   const w17SdGold: THREE.BufferGeometry[] = [];
 
-  // Doline 1 skylight collar hanging stalactite teeth framing the sunlit opening from inside
+  // Doline 1 skylight collar hanging stalactite icicles ROOTED cleanly into real dolineRimGeo (floorY + 33.4, ZERO floating sky cones!)
   for (let kt = 0; kt < 12; kt++) {
     const ka = (kt / 12) * Math.PI * 2 + 0.15;
-    const kr = 21.4 + (kt % 2) * 1.1;
-    const dropH = 3.8 + (kt % 3) * 1.6;
-    addCone(w17SdCalcite, 0.55 + (kt % 2) * 0.2, dropH, 5, cx + Math.cos(ka) * kr, floorY + 62.0 - dropH * 0.45, cz + Math.sin(ka) * kr, Math.PI);
+    const kr = 16.6 + (kt % 2) * 0.9;
+    const dropH = 2.2 + (kt % 3) * 1.15;
+    const icicle = createSculptedRockGeometry(4028 + kt * 13, 0.55 + (kt % 2) * 0.18, dropH * 0.65, 0.52, 2);
+    icicle.scale(1.0, -1.0, 1.0);
+    icicle.translate(cx + 6.0 + Math.cos(ka) * kr, floorY + 32.8 - dropH * 0.35, cz + Math.sin(ka) * kr);
+    w17SdCalcite.push(icicle);
   }
-  // Sunlit Doline 1 stepped limestone breakdown boulders crowning the central sunbeam landing mound
+  // Sunlit Doline 1 sculpted mossy limestone collapse boulders crowning the central sunbeam landing mound (zero raw boxes!)
   for (let bd = 0; bd < 6; bd++) {
     const ba = (bd / 6) * Math.PI * 2 + 0.3;
     const bx = moundX + Math.cos(ba) * 6.8;
     const bz = moundZ + Math.sin(ba) * 6.2;
     const by = ctx.getHeight(bx, bz);
-    addBox(w17SdMoss, 3.2, 1.35, 2.4, bx, by + 1.45, bz, ba * 0.5, 0.08, -0.06);
+    const mossyBoulder = createSculptedRockGeometry(4040 + bd * 19, 2.1, 1.15, 1.75, 2);
+    mossyBoulder.rotateY(ba * 0.5);
+    mossyBoulder.translate(bx, by + 1.55, bz);
+    w17SdMoss.push(mossyBoulder);
   }
   // Great Wall of Vietnam (Bức Tường Việt Nam) ladder belay anchor brackets & rest platforms + base organ-pipe stalagmites
   for (const frac of [0.28, 0.54, 0.80]) {
@@ -3742,10 +4185,10 @@ function buildSonDoongCave(
       addCyl(w17SdCalcite, 0.42, 0.72, oh, 6, cx + side * (11.5 + op * 1.45), floorY + oh * 0.45, wallZ - 6.8 + op * 0.5);
     }
   }
-  const w17SdCalciteM = new THREE.Mesh(mergeNormalized(w17SdCalcite), calciteMat);
+  const w17SdCalciteM = new THREE.Mesh(applyWorldBoxUV(mergeNormalized(w17SdCalcite), 3.0), calciteMat);
   w17SdCalciteM.castShadow = false;
   w17SdCalciteM.receiveShadow = true;
-  const w17SdMossM = new THREE.Mesh(mergeNormalized(w17SdMoss), sunlitMossMat);
+  const w17SdMossM = new THREE.Mesh(applyWorldBoxUV(mergeNormalized(w17SdMoss), 3.0), sunlitMossMat);
   w17SdMossM.castShadow = false;
   w17SdMossM.receiveShadow = true;
   const w17SdGoldM = new THREE.Mesh(mergeNormalized(w17SdGold), ctx.materials.gold);
@@ -3919,47 +4362,126 @@ function buildPhongNhaGrotto(ctx: VietnamBuilderContext): THREE.Group {
   mainCliffGeo.translate(cx, 0, cz + 3.5);
   cliffParts.push(colorizeForMerge(mainCliffGeo, '#9e9c94'));
 
-  // Natural weathered & fluted vertical limestone karst buttresses across cliff facade (replacing unnatural rigid box slabs!)
-  const slabPalette = ['#8d8c85', '#9e9c94', '#7c7b74', '#a6a49b', '#85847e'];
-  for (let k = 0; k < 14; k++) {
-    const sx = cx - 25.0 + k * 3.85 + (rand() - 0.5) * 1.2;
+  // Natural weathered & vertically fissured limestone karst cliff face across portal facade
+  const slabPalette = ['#e6e4dc', '#f2efe6', '#d4d2c9', '#ece9df', '#dedcd2'];
+  for (let k = 0; k < 16; k++) {
+    const sx = cx - 26.0 + k * 3.45 + (rand() - 0.5) * 1.1;
     const isOverMouth = sx > cx - 13.5 && sx < cx + 13.0;
-    const baseY = isOverMouth ? 13.5 + (rand() - 0.3) * 3.0 : -1.5;
-    const slabH = isOverMouth ? 16.0 + rand() * 11.0 : 24.0 + rand() * 14.0;
-    const slabW = 3.8 + rand() * 2.2;
-    const slabD = 3.4 + rand() * 2.0;
+    const mouthArcY = isOverMouth
+      ? THREE.MathUtils.lerp(5.5, 13.2, clamp01((sx - (cx - 13.5)) / 26.5))
+      : -1.5;
+    const baseY = isOverMouth ? mouthArcY + 2.2 + (rand() - 0.3) * 1.8 : -1.5;
+    const slabH = isOverMouth ? 16.5 + rand() * 10.5 : 24.0 + rand() * 13.0;
+    const slabW = 3.6 + rand() * 2.1;
+    const slabD = 3.2 + rand() * 1.8;
     const slab = createSculptedRockGeometry(8200 + k, slabW, slabH, slabD, 2);
-    slab.rotateY((rand() - 0.5) * 0.45);
-    slab.translate(sx, baseY + slabH * 0.5, cz + 13.2 + (rand() - 0.5) * 1.6);
+    slab.rotateY((rand() - 0.5) * 0.42);
+    slab.translate(sx, baseY + slabH * 0.5, cz + 13.2 + (rand() - 0.5) * 1.5);
     cliffParts.push(colorizeForMerge(slab, slabPalette[k % slabPalette.length]));
   }
 
-  // Deep enclosed slanted limestone cavern tunnel walls & low vaulted ceiling extending back to cz - 46
-  // Inner clear width: cx - 14.2 .. cx + 13.8 (keeps Hang Bi Ký boardwalk & bank stalagmites 100% unclipped!)
+  // Deep enclosed slanted limestone cavern tunnel walls & sculpted arched rock ceiling ribs (replaces flat triangular roof slab!)
   const tunnelSpan = 52.0;
   const tunnelMidZ = cz - 21.0;
   const leftWall = new THREE.BoxGeometry(8.0, 22.0, tunnelSpan);
   leftWall.translate(cx - 18.2, 8.0, tunnelMidZ);
-  cliffParts.push(colorizeForMerge(leftWall, '#6e6d68'));
+  cliffParts.push(colorizeForMerge(leftWall, '#2a2b29'));
 
   const rightWall = new THREE.BoxGeometry(8.0, 20.0, tunnelSpan);
   rightWall.translate(cx + 17.8, 7.0, tunnelMidZ);
-  cliffParts.push(colorizeForMerge(rightWall, '#6b6a64'));
+  cliffParts.push(colorizeForMerge(rightWall, '#292a28'));
 
-  // Slanted cave roof slab matching asymmetrical cave mouth (low left ~7.2m rising up to ~12.6m right)
+  // Outer sealing ceiling slab + organic sculpted overhanging interior ceiling rock ribs (zero flat diagonal ceiling!)
   const caveRoof = new THREE.BoxGeometry(34.0, 5.5, tunnelSpan);
   caveRoof.rotateZ(0.16);
-  caveRoof.translate(cx, 12.6, tunnelMidZ);
-  cliffParts.push(colorizeForMerge(caveRoof, '#77756d'));
+  caveRoof.translate(cx, 13.4, tunnelMidZ);
+  cliffParts.push(colorizeForMerge(caveRoof, '#242523'));
 
-  // Overhanging lush jungle vines & karst cliff shrubs crowning the fractured limestone brow
-  const vineParts: THREE.BufferGeometry[] = [];
-  for (let v = 0; v < 22; v++) {
-    const vx = cx - 22.0 + v * 2.1;
-    const vy = (Math.abs(vx - cx) < 12.0 ? 14.5 : 22.0) + (v % 3) * 4.2;
-    vineParts.push(createShrubCardCluster(vx, vy, cz + 14.4, 0.88 + (v % 3) * 0.24, 700 + v));
+  for (let rib = 0; rib < 9; rib++) {
+    const rz = cz + 11.5 - rib * 5.8;
+    for (let seg = -2; seg <= 2; seg++) {
+      const rx = cx + seg * 5.4 + (rand() - 0.5) * 1.1;
+      const archY = THREE.MathUtils.lerp(4.6, 12.2, clamp01((rx - (cx - 13.5)) / 26.5));
+      const ribRock = createSculptedRockGeometry(8310 + rib * 13 + seg * 5, 4.4, 2.4 + rand() * 1.1, 4.6, 2);
+      ribRock.rotateZ(0.18 + (rand() - 0.5) * 0.14);
+      ribRock.translate(rx, archY + 1.35, rz);
+      cliffParts.push(colorizeForMerge(ribRock, rib === 0 ? '#787770' : '#1d1f1e'));
+    }
   }
-  const vineMat = ctx.materialLib?.getOrCreateStandard({ color: '#2b5e28', roughness: 0.80, side: THREE.DoubleSide }) ?? ctx.materials.darkWood;
+
+  // Flanking pale-grey striated limestone cliffs hugging Sông Son riverbanks (hiding bare terrain slope on left/right!)
+  for (const bankSide of [-1, 1]) {
+    for (let bk = 0; bk < 5; bk++) {
+      const bankCliff = createSculptedRockGeometry(8260 + bk * 7 + (bankSide > 0 ? 10 : 0), 8.2, 22.0 - bk * 2.2, 10.5, 2);
+      bankCliff.translate(cx + bankSide * (18.5 + bk * 1.4), 9.0 - bk * 0.8, cz + 14.0 + bk * 7.5);
+      cliffParts.push(colorizeForMerge(bankCliff, slabPalette[(bk + 1) % slabPalette.length]));
+    }
+  }
+
+  // Lush Tropical Jungle Foliage & Overhanging Branches Framing Left/Right Waterline Banks & Cliff Crevices (1:1 real Phong Nha photo!)
+  const vineParts: THREE.BufferGeometry[] = [];
+  const appendPnFoliageCluster = (fx: number, fy: number, fz: number, rad: number, count: number, seedBase: number) => {
+    for (let lc = 0; lc < count; lc++) {
+      const ang = (lc / count) * Math.PI * 2 + seedBase * 0.7;
+      const cardW = rad * (0.85 + (lc % 3) * 0.25);
+      const cardH = rad * (0.78 + (lc % 2) * 0.24);
+      const lCard = new THREE.PlaneGeometry(cardW, cardH);
+      lCard.rotateX((lc % 2 === 0 ? 1 : -1) * (0.32 + (lc % 3) * 0.16));
+      lCard.rotateZ(((lc % 5) - 2) * 0.18);
+      lCard.rotateY(ang);
+      lCard.translate(
+        fx + Math.cos(ang) * rad * 0.28,
+        fy + ((lc % 3) - 1) * rad * 0.22,
+        fz + Math.sin(ang) * rad * 0.28
+      );
+      vineParts.push(lCard);
+    }
+  };
+  // 1) Dense bright-green overhanging tree canopy sitting IN FRONT OF the LEFT waterline cliff & bank (framing left 22% of cave mouth!)
+  const leftBankCanopies: Array<[number, number, number, number]> = [
+    [cx - 11.8, 1.8, cz + 20.5, 3.6],
+    [cx - 13.5, 4.4, cz + 23.2, 4.2],
+    [cx - 11.2, 5.2, cz + 18.2, 3.2],
+    [cx - 14.8, 7.6, cz + 25.8, 4.4],
+    [cx - 12.6, 10.2, cz + 19.5, 3.6],
+    [cx - 9.8, 8.2, cz + 16.6, 2.9],
+    [cx - 13.8, 2.6, cz + 28.5, 4.2],
+    [cx - 15.6, 5.6, cz + 31.8, 4.5]
+  ];
+  leftBankCanopies.forEach(([lx, ly, lz, lr], idx) => {
+    addCyl(woodParts, 0.14, 0.26, 3.6, 5, lx - 0.9, ly - 1.3, lz - 0.3, 0.25, 0, -0.42);
+    appendPnFoliageCluster(lx, ly, lz, lr, 9, 100 + idx * 13);
+  });
+  // 2) Dense lush overhanging jungle foliage sitting IN FRONT OF the RIGHT rocky bank & cave shoulder
+  const rightBankCanopies: Array<[number, number, number, number]> = [
+    [cx + 10.8, 2.0, cz + 19.8, 3.4],
+    [cx + 12.6, 4.8, cz + 22.4, 4.0],
+    [cx + 10.6, 8.0, cz + 17.8, 3.2],
+    [cx + 14.0, 9.2, cz + 24.0, 4.2],
+    [cx + 12.0, 12.6, cz + 18.8, 3.5],
+    [cx + 13.8, 3.2, cz + 27.2, 4.0],
+    [cx + 15.2, 6.2, cz + 30.8, 4.4]
+  ];
+  rightBankCanopies.forEach(([rx, ry, rz, rr], idx) => {
+    addCyl(woodParts, 0.14, 0.26, 3.6, 5, rx + 0.9, ry - 1.3, rz - 0.3, 0.25, 0, 0.42);
+    appendPnFoliageCluster(rx, ry, rz, rr, 9, 200 + idx * 17);
+  });
+  // 3) Clinging cliff-crevice shrubs & crown jungle crest projecting clearly in front of the upper Phong Nha limestone cliff
+  for (let v = 0; v < 26; v++) {
+    const vx = cx - 22.0 + v * 1.80 + (rand() - 0.5) * 0.7;
+    const isCenter = Math.abs(vx - cx) < 12.5;
+    const vy = isCenter ? 14.5 + (v % 4) * 3.4 : 12.5 + (v % 3) * 4.0;
+    const vz = cz + 16.4 + (isCenter ? 0.4 : 2.8);
+    appendPnFoliageCluster(vx, vy, vz, 2.6 + (v % 3) * 0.75, 5, 300 + v * 11);
+  }
+  const vineMat = new THREE.MeshStandardMaterial({
+    color: '#529c2e',
+    map: ctx.pbr.leafAtlas,
+    alphaTest: 0.40,
+    roughness: 0.80,
+    side: THREE.DoubleSide
+  });
+  ctx.extraMaterials.push(vineMat);
   group.add(new THREE.Mesh(mergeNormalized(vineParts), vineMat));
 
   // Deep recessed cavern back closure at cz - 46 + UNCLIPPED Hang Bi Ký sandy beach & wooden boardwalk
@@ -3984,28 +4506,35 @@ function buildPhongNhaGrotto(ctx: VietnamBuilderContext): THREE.Group {
     ...createPiercedBalustradeParts(bwX + 2.55, bwZ - 6.8, bwX + 2.55, bwZ + 6.8, 1.0, 0.88, 'bamboo_x')
   );
 
-  // 2. Glossy Amber-Cream Calcite Ceiling Stalactites & 20 Bank Stalagmites pulled CLEANLY inside the visible cavern!
-  for (let i = 0; i < 42; i++) {
-    const sx = cx - 11.8 + rand() * 22.5;
-    const sz = cz + 8.0 - rand() * 46.0;
-    const ceilY = 10.6 - ((sx - cx) / 14.0) * 2.1;
-    const dropLen = 1.8 + rand() * 3.4;
-    const r = 0.28 + rand() * 0.44;
-    addCone(calciteParts, r, dropLen, 8, sx, ceilY - dropLen * 0.45, sz, Math.PI, rand() * Math.PI);
+  // 2. Sculpted Deep-Cavern Limestone Stalactites & Wall-Anchored Bank Formations (ZERO orange cones in open river water!)
+  for (let i = 0; i < 18; i++) {
+    const sx = cx - 10.5 + rand() * 20.5;
+    const sz = cz - 8.0 - rand() * 32.0; // Deep inside shadowed grotto vault, never cluttering entrance portal
+    const ceilY = THREE.MathUtils.lerp(5.8, 12.4, clamp01((sx - (cx - 13.5)) / 26.5));
+    const dropLen = 1.6 + rand() * 2.6;
+    const r = 0.36 + rand() * 0.38;
+    const stal = createSculptedRockGeometry(8360 + i * 19, r, dropLen * 0.65, r * 0.9, 2);
+    stal.scale(1.0, -1.0, 1.0);
+    stal.translate(sx, ceilY - dropLen * 0.25, sz);
+    calciteParts.push(stal);
   }
-  for (let i = 0; i < 20; i++) {
+  // Bank-hugging interior travertine formations seated strictly on rocky cavern ledges deep inside (sz < cz - 14)
+  for (let i = 0; i < 10; i++) {
     const side = i % 2 === 0 ? -1 : 1;
-    // Pulled cleanly inside open cavern (|sx - cx| in [8.8 .. 12.2], never buried in ±14.2 walls!)
-    const sx = cx + side * (8.8 + rand() * 3.2);
-    const sz = cz + 6.0 - rand() * 44.0;
-    // Keep clear of the Hang Bi Ký boardwalk corridor on left bank
+    const sx = cx + side * (11.6 + rand() * 1.6);
+    const sz = cz - 15.0 - rand() * 24.0;
     if (side < 0 && sz < cz - 15.5 && sz > cz - 32.5) continue;
-    const riseH = 2.4 + rand() * 3.8;
-    addCone(calciteParts, 0.45 + rand() * 0.52, riseH, 8, sx, 0.05 + riseH * 0.5, sz, 0, rand() * Math.PI);
+    const riseH = 2.2 + rand() * 3.2;
+    const baseRock = createSculptedRockGeometry(8440 + i * 23, 1.8, 1.2, 1.9, 2);
+    baseRock.translate(sx + side * 0.4, 0.35, sz);
+    cliffParts.push(colorizeForMerge(baseRock, '#282927'));
+    const spire = createSculptedRockGeometry(8400 + i * 17, 0.48 + rand() * 0.36, riseH, 0.44 + rand() * 0.36, 2);
+    spire.translate(sx, 0.85 + riseH * 0.38, sz);
+    calciteParts.push(spire);
   }
 
-  // 3. Weathered timber sightseeing dock, readable "ĐỘNG PHONG NHA" sign & 3 Detailed Dragon-Painted Wooden Tour Boats
-  const dockX = 292.0;
+  // 3. Weathered timber sightseeing dock tucked cleanly onto far east bank (dockX = 320.5) leaving open river cliff hero vista!
+  const dockX = 320.5;
   const dockZ = -236.0;
   addBox(woodParts, 10.5, 0.28, 4.2, dockX, 0.72, dockZ);
   addBox(woodParts, 3.6, 0.28, 8.5, dockX - 3.4, 0.72, dockZ + 5.8);
@@ -4042,8 +4571,8 @@ function buildPhongNhaGrotto(ctx: VietnamBuilderContext): THREE.Group {
   // revealing interior wooden benches, orange life-ring & long wooden rowing oars!
   const pnBoatParts: THREE.BufferGeometry[] = [];
   for (const [bx, bz, byaw] of [
-    [dockX + 1.5, dockZ - 4.0, 0.08],
-    [dockX - 4.4, dockZ - 5.4, 0.25],
+    [cx - 3.5, cz + 23.0, 1.38],
+    [cx + 6.5, cz + 14.5, 1.62],
     [cx + 1.2, cz - 14.0, 1.52]
   ]) {
     const pushBoatGeo = (g: THREE.BufferGeometry, hex: string): void => {
@@ -4150,26 +4679,157 @@ function buildPhongNhaGrotto(ctx: VietnamBuilderContext): THREE.Group {
       pushBoatGeo(oar, '#b5824a');
     }
   }
-  const pnBoatMat = ctx.materialLib?.getOrCreateStandard({ vertexColors: true, roughness: 0.78, side: THREE.DoubleSide }) ?? new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, side: THREE.DoubleSide });
-  const cliffMat =
-    ctx.materialLib?.getOrCreateStandard({ vertexColors: true, roughness: 0.84, metalness: 0.02 }) ??
-    ctx.materials.granite;
-  const pnCalciteMat = ctx.materials.ochreSand ?? ctx.materials.stone;
+  const pnBoatMat =
+    ctx.materialLib?.getOrCreateStandard({
+      vertexColors: true,
+      normalMap: ctx.pbr.timber.normalMap,
+      roughnessMap: ctx.pbr.timber.roughnessMap,
+      roughness: 0.78,
+      side: THREE.DoubleSide
+    }) ??
+    new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      normalMap: ctx.pbr.timber.normalMap,
+      roughnessMap: ctx.pbr.timber.roughnessMap,
+      roughness: 0.78,
+      side: THREE.DoubleSide
+    });
+  const cliffMat = new THREE.MeshStandardMaterial({
+    color: '#ffffff',
+    normalMap: ctx.pbr.granite.normalMap,
+    normalScale: new THREE.Vector2(4.4, 4.4),
+    roughnessMap: ctx.pbr.granite.roughnessMap,
+    roughness: 0.93,
+    metalness: 0.01,
+    envMapIntensity: 0.10,
+    vertexColors: true
+  });
+  cliffMat.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vPnWorldPos;\nvarying vec3 vPnWorldNormal;')
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+         vPnWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
+         vPnWorldNormal = normalize(mat3(modelMatrix) * objectNormal);`
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+         varying vec3 vPnWorldPos;
+         varying vec3 vPnWorldNormal;
+         float pnHash(vec3 p) {
+           p = fract(p * 0.3183099 + 0.1);
+           p *= 17.0;
+           return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+         }
+         float pnNoise(vec3 x) {
+           vec3 i = floor(x);
+           vec3 f = fract(x);
+           f = f * f * (3.0 - 2.0 * f);
+           return mix(
+             mix(mix(pnHash(i + vec3(0,0,0)), pnHash(i + vec3(1,0,0)), f.x),
+                 mix(pnHash(i + vec3(0,1,0)), pnHash(i + vec3(1,1,0)), f.x), f.y),
+             mix(mix(pnHash(i + vec3(0,0,1)), pnHash(i + vec3(1,0,1)), f.x),
+                 mix(pnHash(i + vec3(0,1,1)), pnHash(i + vec3(1,1,1)), f.x), f.y), f.z
+           );
+         }`
+      )
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+         // Authentic Phong Nha vertical karst limestone striations: high-contrast fractured silver-grey + dark rain fissures + warm ochre + pitch-black cave mouth!
+         float innerMask = 1.0 - smoothstep(-261.0, -253.5, vPnWorldPos.z);
+         float vertFissure = pnNoise(vec3(vPnWorldPos.x * 1.45, vPnWorldPos.y * 0.16, vPnWorldPos.z * 1.10));
+         float crackDetail = pnNoise(vec3(vPnWorldPos.x * 4.2, vPnWorldPos.y * 1.15, vPnWorldPos.z * 3.4));
+         float micro = pnNoise(vPnWorldPos * 8.2);
+         float fbm = vertFissure * 0.46 + crackDetail * 0.34 + micro * 0.20;
+         float sharpCrack = 1.0 - smoothstep(0.06, 0.24, abs(crackDetail - 0.5) * 2.0);
+         // Sunlit pale-grey / chalky white karst cliff with sharp vertical charcoal water streaks & warm golden-ochre mineral wash
+         vec3 paleKarst = vec3(0.46, 0.45, 0.41);
+         vec3 chalkHighlight = vec3(0.86, 0.84, 0.78);
+         vec3 darkRunoff = vec3(0.025, 0.028, 0.026);
+         vec3 ochreMineral = vec3(0.76, 0.46, 0.12);
+         vec3 exteriorCol = mix(paleKarst, chalkHighlight, smoothstep(0.38, 0.78, fbm));
+         float runoffStreak = (1.0 - smoothstep(0.16, 0.46, vertFissure)) * (0.50 + 0.50 * crackDetail);
+         exteriorCol = mix(exteriorCol, darkRunoff, clamp(runoffStreak * 0.82 + sharpCrack * 0.45, 0.0, 0.88));
+         float ochreBand = smoothstep(0.60, 0.84, pnNoise(vec3(vPnWorldPos.x * 0.38 + 4.2, vPnWorldPos.y * 0.16, vPnWorldPos.z * 0.38)));
+         exteriorCol = mix(exteriorCol, ochreMineral, ochreBand * 0.58);
+         // Mossy damp patina near waterline & upward ledges
+         float waterMoss = (1.0 - smoothstep(0.5, 4.8, vPnWorldPos.y)) * smoothstep(0.32, 0.70, crackDetail);
+         exteriorCol = mix(exteriorCol, vec3(0.04, 0.11, 0.02), waterMoss * 0.72);
+         // Deep pitch-black chiaroscuro inside cave arch!
+         vec3 deepCave = vec3(0.001, 0.0015, 0.0015);
+         diffuseColor.rgb = mix(exteriorCol, deepCave, innerMask * 0.99);`
+      );
+  };
+  ctx.extraMaterials.push(cliffMat);
+  // Damp dark mineral travertine for interior Phong Nha formations (never bright orange-tan!)
+  const pnCalciteMat = new THREE.MeshStandardMaterial({
+    color: '#342f26',
+    map: ctx.pbr.granite.map,
+    normalMap: ctx.pbr.granite.normalMap,
+    normalScale: new THREE.Vector2(2.0, 2.0),
+    roughnessMap: ctx.pbr.granite.roughnessMap,
+    roughness: 0.88,
+    metalness: 0.02,
+    envMapIntensity: 0.04,
+    fog: false
+  });
+  ctx.extraMaterials.push(pnCalciteMat);
+
+  // Shaded Jade-Emerald Sông Son Grotto River Overlay (deep rich green water reflecting cave shadow, zero glare!)
+  const sonRiverMat = new THREE.MeshStandardMaterial({
+    color: '#11442a',
+    normalMap: ctx.pbr.granite.normalMap,
+    normalScale: new THREE.Vector2(0.55, 0.55),
+    roughness: 0.48,
+    metalness: 0.04,
+    envMapIntensity: 0.14,
+    transparent: true,
+    opacity: 0.96
+  });
+  sonRiverMat.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vSonPos;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSonPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vSonPos;')
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+         float inCave = 1.0 - smoothstep(-264.0, -246.0, vSonPos.z);
+         float bankShade = smoothstep(6.0, 18.0, abs(vSonPos.x - 292.0));
+         vec3 emeraldLit = vec3(0.035, 0.155, 0.072);
+         vec3 emeraldDeep = vec3(0.010, 0.048, 0.024);
+         vec3 caveAbyss = vec3(0.002, 0.012, 0.008);
+         vec3 col = mix(emeraldLit, emeraldDeep, bankShade * 0.78);
+         diffuseColor.rgb = mix(col, caveAbyss, inCave * 0.92);`
+      );
+  };
+  ctx.extraMaterials.push(sonRiverMat);
+  const sonRiverGeo = new THREE.PlaneGeometry(46.0, 88.0, 12, 16);
+  sonRiverGeo.rotateX(-Math.PI * 0.5);
+  sonRiverGeo.translate(cx, 0.09, cz + 2.0);
+  const sonRiverMesh = new THREE.Mesh(sonRiverGeo, sonRiverMat);
+  sonRiverMesh.receiveShadow = true;
   group.add(
+    sonRiverMesh,
     new THREE.Mesh(mergeNormalized(pnBoatParts), pnBoatMat),
-    new THREE.Mesh(mergeNormalized(calciteParts), pnCalciteMat)
+    new THREE.Mesh(applyWorldBoxUV(mergeNormalized(calciteParts), 3.0), pnCalciteMat)
   );
 
   // FIX PN-04: Subtle realistic cave lighting illuminating amber-cream stalactites without neon disco wash (ref 23_dong_phong_nha.jpg)
-  const grottoLight = new THREE.PointLight('#f5c07a', 18.0, 48.0, 1.7);
-  grottoLight.position.set(cx, 7.5, cz - 4.0);
-  const innerEmeraldLight = new THREE.PointLight('#4ca896', 14.0, 42.0, 1.7);
-  innerEmeraldLight.position.set(cx, 5.5, cz - 24.0);
-  const dockLanternLight = new THREE.PointLight('#ffbe66', 10.0, 36.0, 1.7);
+  const grottoLight = new THREE.PointLight('#f5c07a', 14.0, 42.0, 1.8);
+  grottoLight.position.set(cx, 7.5, cz - 8.0);
+  const innerEmeraldLight = new THREE.PointLight('#3f8e7e', 10.0, 38.0, 1.8);
+  innerEmeraldLight.position.set(cx, 5.5, cz - 26.0);
+  const dockLanternLight = new THREE.PointLight('#ffbe66', 6.5, 28.0, 1.8);
   dockLanternLight.position.set(dockX - 4.0, 3.6, dockZ + 4.0);
   group.add(grottoLight, innerEmeraldLight, dockLanternLight);
 
-  const rockMesh = new THREE.Mesh(mergeNormalized(cliffParts), cliffMat);
+  const rockMesh = new THREE.Mesh(applyWorldBoxUV(mergeNormalized(cliffParts), 6.0), cliffMat);
   rockMesh.castShadow = true;
   rockMesh.receiveShadow = true;
 
@@ -4185,17 +4845,19 @@ function buildPhongNhaGrotto(ctx: VietnamBuilderContext): THREE.Group {
   );
 
   group.add(rockMesh, voidMesh, woodMesh, lanternMesh, coreMesh);
-  // Items 176–183: Động Phong Nha Hàm Rồng jagged karst teeth, Hang Bi Ký Chăm inscription tablet,
-  // Sông Son karst riverbanks with bamboo clumps & limestone talus boulders, waiting pavilion beside dock & mooring bollards!
+  // Items 176–183: Động Phong Nha sculpted karst overhang crags, Hang Bi Ký Chăm inscription tablet,
+  // Sông Son karst riverbanks with limestone talus boulders & mooring bollards (zero raw ConeGeometry teeth!)
   const pnExtraStone: THREE.BufferGeometry[] = [];
   for (let t = -8; t <= 8; t += 4) {
-    pnExtraStone.push(new THREE.ConeGeometry(0.45, 1.85, 5).rotateX(Math.PI).translate(cx + t, 9.8 + t * 0.18, cz + 13.4));
+    const crag = createSculptedRockGeometry(4719 + t * 7, 0.72, 1.15, 0.68, 2);
+    crag.translate(cx + t, 10.6 + t * 0.22, cz + 13.0);
+    pnExtraStone.push(crag);
   }
   // Hang Bi Ký Chăm inscription tablet on interior left cliff wall
   pnExtraStone.push(new THREE.BoxGeometry(0.35, 1.85, 1.45).translate(cx - 13.8, 3.2, cz - 18.0));
-  // Sông Son flanking limestone talus boulders & mooring bollards
-  for (const sx of [cx - 26.0, cx + 26.0]) {
-    pnExtraStone.push(createSculptedRockGeometry(2780 + Math.round(sx), 4.2, 2.8, 4.5, 1).translate(sx, 0.6, cz + 16.0));
+  // Sông Son flanking limestone talus boulders (detail=2, zero low-poly octo-blobs!) & mooring bollards
+  for (const sx of [cx - 24.0, cx + 24.0]) {
+    pnExtraStone.push(createSculptedRockGeometry(2780 + Math.round(sx), 4.2, 2.8, 4.5, 2).translate(sx, 0.6, cz + 16.0));
   }
   for (const bx of [dockX - 4.8, dockX + 4.8]) {
     pnExtraStone.push(new THREE.CylinderGeometry(0.14, 0.16, 0.65, 6).translate(bx, 1.15, dockZ + 2.0));
@@ -4242,9 +4904,14 @@ function buildPhongNhaGrotto(ctx: VietnamBuilderContext): THREE.Group {
   addBox(w2PnWood, 2.2, 2.0, 1.4, dockX - 6.2, 1.65, dockZ + 5.2);
   addCyl(w2PnWood, 0.05, 0.06, 2.2, 6, dockX - 3.6, 1.75, dockZ + 4.8);
   addCone(w2PnGold, 1.25, 0.45, 6, dockX - 3.6, 2.85, dockZ + 4.8);
-  // 379: 2nd Thuyền Rồng Phong Nha tour boat moored at dock (dockX + 5.8, dockZ - 2.5)
-  addBox(w2PnWood, 1.85, 0.55, 6.2, dockX + 5.8, 0.38, dockZ - 2.5);
-  addBox(w2PnGold, 1.72, 1.05, 4.2, dockX + 5.8, 1.18, dockZ - 2.5);
+  // 379: 2nd Thuyền Rồng Phong Nha open wooden tour boat canopy frame moored at dock (no giant shiny gold brick!)
+  addBox(w2PnWood, 1.85, 0.36, 6.2, dockX + 5.8, 0.30, dockZ - 2.5);
+  for (const rzOff of [-1.4, 0.0, 1.4]) {
+    for (const rxOff of [-0.78, 0.78]) {
+      addCyl(w2PnWood, 0.04, 0.05, 1.15, 5, dockX + 5.8 + rxOff, 0.95, dockZ - 2.5 + rzOff);
+    }
+  }
+  addBox(w2PnWood, 1.65, 0.08, 3.4, dockX + 5.8, 1.54, dockZ - 2.5);
   // 380: Sông Son karst riverbank bamboo stalks & stepping-stones flanking cave mouth
   for (const sx of [cx - 21.5, cx + 21.5]) {
     for (let bm = 0; bm < 3; bm++) {
@@ -4280,22 +4947,24 @@ function buildPhongNhaGrotto(ctx: VietnamBuilderContext): THREE.Group {
   addBox(w3PnStone, 1.25, 2.45, 0.35, dockX - 8.5, 1.05, dockZ + 6.5);
   addCyl(w3PnGold, 0.08, 0.10, 2.8, 5, cx - 19.5, 2.2, cz + 11.5);
   addCone(w3PnGold, 0.28, 0.42, 5, cx - 19.5, 3.75, cz + 11.5);
-  // Round 2 Focal Upgrade: Twin Sông Son Karst Portal Buttresses, 10 Cavern Arch Calcite Stalactite Curtains & UNESCO Timber Welcome Archway
+  // Round 2 Focal Upgrade: Twin Sông Son Karst Portal Buttresses (detail=2!) & UNESCO Timber Welcome Archway
   for (const side of [-1, 1]) {
     const bx = cx + side * 23.5;
     const bz = cz + 14.5;
     w3PnStone.push(
-      createSculptedRockGeometry(3120 + side * 19, 6.2, 11.5, 5.8, 1).translate(bx, 8.8, bz),
-      createSculptedRockGeometry(3140 + side * 23, 4.4, 7.2, 4.2, 0).translate(bx - side * 2.2, 17.6, bz - 1.2)
+      createSculptedRockGeometry(3120 + side * 19, 6.2, 11.5, 5.8, 2).translate(bx, 8.8, bz),
+      createSculptedRockGeometry(3140 + side * 23, 4.4, 7.2, 4.2, 2).translate(bx - side * 2.2, 17.6, bz - 1.2)
     );
   }
-  for (let sc = 0; sc < 10; sc++) {
-    const t = sc / 9;
-    const sx = cx - 9.5 + t * 19.0;
-    const sz = cz + 6.5 - (sc % 3) * 7.8;
-    const archH = 11.8 - Math.abs(t - 0.5) * 4.2;
-    const len = 2.2 + (sc % 4) * 0.75;
-    w3PnStone.push(new THREE.ConeGeometry(0.42 + (sc % 3) * 0.12, len, 5).rotateX(Math.PI).translate(sx, archH, sz));
+  // Recessed interior sculpted karst overhang ribs (replaces raw 5-sided ConeGeometry spikes!)
+  for (let sc = 0; sc < 6; sc++) {
+    const t = sc / 5;
+    const sx = cx - 8.5 + t * 17.0;
+    const sz = cz - 10.0 - (sc % 3) * 7.5;
+    const archH = THREE.MathUtils.lerp(6.4, 12.0, t);
+    const ribDrop = createSculptedRockGeometry(4825 + sc * 17, 0.65, 1.35, 0.62, 2);
+    ribDrop.translate(sx, archH, sz);
+    w3PnStone.push(ribDrop);
   }
   // UNESCO Timber Welcome Archway (*Cổng Chào Động Phong Nha*) spanning embarkation pier
   const archX = dockX - 4.5;
@@ -4303,6 +4972,8 @@ function buildPhongNhaGrotto(ctx: VietnamBuilderContext): THREE.Group {
   for (const s of [-1, 1]) {
     addCyl(w3PnWood, 0.16, 0.20, 4.6, 6, archX + s * 2.6, 2.55, archZ);
     addBox(w3PnStone, 0.58, 0.45, 0.58, archX + s * 2.6, 0.45, archZ);
+    // Vertical hanging rod connecting each lantern cleanly to the crossbeam at y = 4.75
+    addCyl(w3PnWood, 0.025, 0.025, 0.72, 5, archX + s * 1.9, 4.39, archZ);
     addBox(w3PnGold, 0.26, 0.36, 0.26, archX + s * 1.9, 3.85, archZ);
   }
   addBox(w3PnWood, 6.2, 0.34, 0.48, archX, 4.75, archZ);
@@ -4331,9 +5002,7 @@ function buildPhongNhaGrotto(ctx: VietnamBuilderContext): THREE.Group {
       addCyl(w4PnWood, 0.08, 0.10, 2.95, 5, dockX + 12.5 + pxO, 2.15, dockZ + 2.0 + pzO);
     }
   }
-  // 1153–1160: 3rd Thuyền Rồng boat gliding toward mouth, Hang Bi Ký Cham altar & eastern bamboo grove
-  addBox(w4PnWood, 1.85, 0.55, 6.2, cx - 2.0, 0.36, cz + 20.0);
-  addBox(w4PnGold, 1.65, 0.95, 4.0, cx - 2.0, 1.12, cz + 20.0);
+  // 1153–1160: Riverside bamboo bench & Hang Bi Ký Cham altar stone (removed solid-gold brick blocks obstructing river!)
   addBox(w4PnStone, 1.45, 0.92, 1.15, cx - 10.5, 1.75, cz - 18.0);
   addBox(w4PnWood, 2.2, 0.45, 0.58, cx + 19.5, 0.55, cz + 18.0);
   const w4PnWoodM = new THREE.Mesh(mergeNormalized(w4PnWood), ctx.materials.darkWood);
@@ -4360,13 +5029,11 @@ function buildPhongNhaGrotto(ctx: VietnamBuilderContext): THREE.Group {
     addCyl(w5PnWood, 0.06, 0.08, 2.8, 5, dockX + 12.5 + s * 3.8, 2.1, dockZ + 4.4);
     addBox(w5PnGold, 0.28, 0.32, 0.28, dockX + 12.5 + s * 3.8, 3.62, dockZ + 4.4);
   }
-  addBox(w5PnWood, 1.85, 0.55, 6.2, dockX + 12.5, 0.36, dockZ - 4.2);
-  addBox(w5PnGold, 1.65, 0.95, 4.0, dockX + 12.5, 1.12, dockZ - 4.2);
+  // Open timber viewing platform beside east wharf (zero fake solid-gold boat blocks or yellow cylinder buoy in mid-channel!)
   addBox(w5PnWood, 1.85, 1.25, 0.52, dockX + 15.2, 1.42, dockZ + 2.0);
   addBox(w5PnWood, 5.2, 0.26, 3.6, cx + 22.0, 0.72, cz + 24.0);
   addBox(w5PnWood, 2.0, 0.45, 0.55, cx + 22.0, 1.08, cz + 24.8);
   addBox(w5PnStone, 1.15, 2.1, 0.42, dockX + 5.8, 1.55, dockZ + 5.2);
-  addCyl(w5PnGold, 0.34, 0.38, 1.15, 5, cx + 6.5, 0.52, cz + 12.0);
   const w5PnWoodM = new THREE.Mesh(mergeNormalized(w5PnWood), ctx.materials.darkWood);
   w5PnWoodM.castShadow = false;
   const w5PnStoneM = new THREE.Mesh(mergeNormalized(w5PnStone), ctx.materials.stone);
@@ -4376,17 +5043,20 @@ function buildPhongNhaGrotto(ctx: VietnamBuilderContext): THREE.Group {
   group.add(w5PnWoodM, w5PnStoneM, w5PnGoldM);
 
   // Wave 17 Real-Photo QC Upgrades (Động Phong Nha – Kẻ Bàng):
-  // Waterline limestone erosion overhang ledges flanking the asymmetrical Sông Son cave mouth
-  // and hanging amber-cream calcite stalactite draperies crowning the high right cave arch!
+  // Sculpted waterline limestone erosion ledges flanking the asymmetrical Sông Son cave mouth (zero raw boxes or hanging cones!)
   const w17PnStone: THREE.BufferGeometry[] = [];
   const w17PnCalcite: THREE.BufferGeometry[] = [];
-  for (const [lx, ly, lw] of [[-14.6, 1.35, 3.8], [13.8, 1.55, 4.2], [-15.2, 3.25, 3.2], [14.4, 4.10, 3.6]] as const) {
-    addBox(w17PnStone, lw, 0.72, 3.6, cx + lx, ly, cz + 13.8, 0, 0, lx < 0 ? 0.14 : -0.10);
+  for (const [idxL, [lx, ly, lw]] of ([[-14.6, 1.35, 2.2], [13.8, 1.55, 2.4], [-15.2, 3.25, 1.9], [14.4, 4.10, 2.1]] as const).entries()) {
+    const ledgeRock = createSculptedRockGeometry(4914 + idxL * 19, lw, 0.85, 2.2, 2);
+    ledgeRock.translate(cx + lx, ly, cz + 13.8);
+    w17PnStone.push(ledgeRock);
   }
-  for (let dr = 0; dr < 6; dr++) {
-    const dx = cx + 2.2 + dr * 1.65;
-    const drop = 1.6 + (dr % 3) * 0.85;
-    addCone(w17PnCalcite, 0.32 + (dr % 2) * 0.12, drop, 5, dx, 11.1 - drop * 0.42, cz + 12.6, Math.PI);
+  for (let dr = 0; dr < 5; dr++) {
+    const dx = cx + 1.5 + dr * 2.1;
+    const drop = 1.1 + (dr % 3) * 0.45;
+    const icicle = createSculptedRockGeometry(4920 + dr * 11, 0.42, drop, 0.40, 2);
+    icicle.translate(dx, 11.6 - drop * 0.35, cz + 11.8);
+    w17PnCalcite.push(icicle);
   }
   const w17PnStoneM = new THREE.Mesh(mergeNormalized(w17PnStone), ctx.materials.stone);
   w17PnStoneM.castShadow = false;
@@ -4404,17 +5074,18 @@ function buildPhongNhaGrotto(ctx: VietnamBuilderContext): THREE.Group {
   const w23PnStepX = dockX + 1.5;
 
   // 6 grounded riverside limestone ticket steps descending from z = dockZ + 6.3 (y = 1.96) to dock edge z = dockZ + 2.1 (y = 0.86)
+  // Deeply skirted into the Sông Son riverbed (y = -2.5) so they never hover above the turquoise water!
   for (let w23St = 0; w23St < 6; w23St++) {
     const w23Frac = w23St / 5;
     const w23TopY = THREE.MathUtils.lerp(0.86, 1.96, w23Frac);
     const w23Sz = dockZ + 2.45 + w23St * 0.72;
-    const w23H = w23TopY + 0.65;
+    const w23H = w23TopY + 2.5;
     addBox(w23PnStone, 4.2, w23H, 0.76, w23PnStepX, w23TopY - w23H * 0.5, w23Sz);
   }
-  // Flanking stepped stone cheek walls, corner newel posts & sloped timber handrails
+  // Flanking stepped stone cheek walls (deeply grounded to y = -2.5), corner newel posts & sloped timber handrails
   for (const w23Side of [-1, 1]) {
     const w23Cx = w23PnStepX + w23Side * 2.28;
-    addBox(w23PnStone, 0.42, 2.35, 4.55, w23Cx, 0.62, dockZ + 4.25);
+    addBox(w23PnStone, 0.42, 4.30, 4.55, w23Cx, -0.35, dockZ + 4.25);
     addBox(w23PnStone, 0.52, 0.92, 0.52, w23Cx, 1.32, dockZ + 2.18);
     addBox(w23PnStone, 0.52, 0.96, 0.52, w23Cx, 2.38, dockZ + 6.32);
     addBox(w23PnWood, 0.12, 0.10, 4.35, w23Cx, 2.24, dockZ + 4.25, 0, -0.25, 0);
@@ -4443,12 +5114,12 @@ function buildPhongNhaGrotto(ctx: VietnamBuilderContext): THREE.Group {
   const w28PnStone: THREE.BufferGeometry[] = [];
   const w28PnGlow: THREE.BufferGeometry[] = [];
   const w28BollardSpecs: Array<[number, number, number, number]> = [
-    [cx - 15.6, 1.45, cz + 14.8, 2.05],
-    [cx + 14.8, 1.65, cz + 14.8, 2.25],
-    [dockX - 2.2, 0.86, dockZ + 2.0, 0.24],
-    [dockX + 5.2, 0.86, dockZ + 2.0, 0.24],
-    [dockX - 1.5, 1.96, dockZ + 7.2, 2.16],
-    [dockX + 4.5, 1.96, dockZ + 7.2, 2.16]
+    [cx - 15.6, 1.45, cz + 14.8, 3.85],
+    [cx + 14.8, 1.65, cz + 14.8, 4.05],
+    [dockX - 2.2, 0.86, dockZ + 2.0, 3.24],
+    [dockX + 5.2, 0.86, dockZ + 2.0, 3.24],
+    [dockX - 1.5, 1.96, dockZ + 7.2, 4.36],
+    [dockX + 4.5, 1.96, dockZ + 7.2, 4.36]
   ];
   for (const [w28Bx, w28By, w28Bz, w28SkirtH] of w28BollardSpecs) {
     addBox(w28PnStone, 0.46, w28SkirtH, 0.46, w28Bx, w28By - w28SkirtH * 0.5 + 0.12, w28Bz);
@@ -4548,49 +5219,235 @@ function buildPoshanuTowers(ctx: VietnamBuilderContext): THREE.Group {
   addBox(blackStoneParts, 1.35, 0.42, 1.35, vx - 0.2, podiumY + 0.22, cz);
   addCyl(blackStoneParts, 0.22, 0.25, 0.88, 8, vx - 0.2, podiumY + 0.84, cz);
   bronzeParts.push(...createBronzeIncenseTripodParts(vx + 0.72, podiumY, cz, 0.55).bronzeParts);
-  // Items 185–188: Poshanư Hòa Lai sandstone Nandi offering table, Bà Nài Hill coastal sandstone cliff ledges,
-  // stone heritage boundary wall, stepped laterite approach path & coastal Xương Rồng (prickly-pear cactus) clumps!
-  addBox(stoneParts, 1.45, 0.55, 1.05, vx + 2.4, podiumY + 0.28, cz);
-  addBox(brickParts, 14.0, 0.95, 0.55, cx, yBase + 0.45, cz + 15.2);
-  addBox(stoneParts, 10.5, 0.22, 2.8, cx + 8.5, yBase + 0.12, cz);
-  for (const [cxOff, czOff] of [[11.0, 10.5], [-11.5, -11.0], [12.5, -9.5]]) {
-    const cactus = new THREE.CylinderGeometry(0.14, 0.18, 1.35, 6);
-    cactus.translate(cx + cxOff, ctx.getHeight(cx + cxOff, cz + czOff) + 0.65, cz + czOff);
-    blossomParts.push(colorizeForMerge(cactus, '#4e7a34'));
+  // Items 185–188: Crisp 3-tier terracotta-brick East Vestibule approach stairs (ref 87_thap_poshanu_chi_tiet.jpg!),
+  // sandstone Nandi offering plinth, heritage low brick perimeter wall & paved coastal approach
+  for (let st = 0; st < 3; st++) {
+    const stepW = 2.6 + st * 0.44;
+    const stepD = 0.56;
+    addBox(brickParts, stepD, 0.24, stepW, vx + 1.55 + st * 0.44, podiumY + 0.54 - st * 0.21, cz);
   }
+  addBox(stoneParts, 1.35, 0.52, 0.95, vx + 3.45, podiumY + 0.26, cz + 2.35);
+  addBox(brickParts, 16.0, 0.85, 0.52, cx - 0.5, yBase + 0.42, cz + 15.0);
+  addBox(stoneParts, 10.5, 0.22, 3.2, cx + 8.5, yBase + 0.12, cz);
   const poLight = new THREE.PointLight('#ffb562', 2.4, 14, 1.4);
   poLight.position.set(vx + 0.4, podiumY + 2.1, cz);
   group.add(poLight);
 
-  // FIX PS-04: Arid golden-grass coastal scrub & wild Bà Nài Hill bushes replacing smooth granite balls & lollipop spheres (ref 25!)
+  // Authentic Bà Nài Hill Phan Thiết coastal botanical grove (ref 25_thap_cham_poshanu.jpg & 87_thap_poshanu_chi_tiet.jpg):
+  // Replaces smooth Play-Doh mushroom spheres & rock-ball tufts with gnarled quaternion-branched leafAtlas trees
+  // (fiery crimson Hoa Phượng flame trees, whitewashed-trunk coastal Cây Sứ frangipani, & coastal banyan/acacia screen)
   const rand = mulberry32(72341);
-  for (let i = 0; i < 14; i++) {
-    const ang = (i / 14) * Math.PI * 2 + 0.4;
-    const dist = 16.5 + rand() * 6.5;
+  const leafParts: THREE.BufferGeometry[] = [];
+  const limeTrunkParts: THREE.BufferGeometry[] = [];
+  const cactusParts: THREE.BufferGeometry[] = [];
+  const upVec = new THREE.Vector3(0, 1, 0);
+  const tmpDir = new THREE.Vector3();
+  const tmpQuat = new THREE.Quaternion();
+
+  const addLeafSpray = (
+    sx: number,
+    sy: number,
+    sz: number,
+    w: number,
+    h: number,
+    hexColor: string,
+    seedYaw: number,
+    pitchBias = 0.18
+  ) => {
+    for (let c = 0; c < 3; c++) {
+      const card = new THREE.PlaneGeometry(w, h);
+      card.rotateX((rand() - 0.5) * 0.34 + pitchBias);
+      card.rotateY(seedYaw + (c * Math.PI) / 3 + (rand() - 0.5) * 0.28);
+      card.rotateZ((rand() - 0.5) * 0.22);
+      card.translate(sx, sy, sz);
+      leafParts.push(colorizeForMerge(card, hexColor));
+    }
+  };
+
+  const addCoastalTree = (
+    tx: number,
+    tz: number,
+    scale: number,
+    kind: 'flame' | 'frangipani' | 'canopy',
+    whitewashedBase = false
+  ) => {
+    const ty = ctx.getHeight(tx, tz) - 0.45;
+    const trunkH = (kind === 'frangipani' ? 3.2 : kind === 'flame' ? 5.2 : 7.4) * scale;
+    const baseR = (kind === 'frangipani' ? 0.20 : 0.34) * scale;
+    const topR = baseR * 0.56;
+    const leanX = (rand() - 0.5) * 0.55 * scale;
+    const leanZ = (rand() - 0.5) * 0.55 * scale;
+
+    if (whitewashedBase) {
+      const limeH = Math.min(1.55 * scale, trunkH * 0.42);
+      addCyl(limeTrunkParts, baseR * 0.88, baseR * 1.06, limeH, 6, tx, ty + limeH * 0.5, tz);
+    }
+    const trunk = new THREE.CylinderGeometry(topR, baseR, trunkH, 6);
+    tmpDir.set(leanX, trunkH, leanZ).normalize();
+    tmpQuat.setFromUnitVectors(upVec, tmpDir);
+    trunk.applyQuaternion(tmpQuat);
+    trunk.translate(tx + leanX * 0.5, ty + trunkH * 0.5, tz + leanZ * 0.5);
+    barkParts.push(trunk);
+
+    const crownX = tx + leanX;
+    const crownY = ty + trunkH * 0.92;
+    const crownZ = tz + leanZ;
+    const boughCount = kind === 'canopy' ? 5 : 4;
+    const palette =
+      kind === 'flame'
+        ? ['#d84324', '#e85d2a', '#2e5d29', '#3d7231']
+        : kind === 'frangipani'
+          ? ['#34632c', '#457636', '#e6dca8', '#2c5425']
+          : ['#264f25', '#32632c', '#417534', '#4d7d38'];
+
+    for (let b = 0; b < boughCount; b++) {
+      const ba = (b / boughCount) * Math.PI * 2 + rand() * 0.55;
+      const bLen = (kind === 'frangipani' ? 2.1 : kind === 'flame' ? 3.6 : 4.2) * scale * (0.82 + rand() * 0.35);
+      const bRise = (kind === 'frangipani' ? 1.45 : kind === 'flame' ? 1.85 : 2.6) * scale * (0.85 + rand() * 0.3);
+      const bx = Math.cos(ba) * bLen;
+      const bz = Math.sin(ba) * bLen;
+      const segLen = Math.hypot(bx, bRise, bz);
+      const bough = new THREE.CylinderGeometry(topR * 0.34, topR * 0.68, segLen, 5);
+      tmpDir.set(bx, bRise, bz).normalize();
+      tmpQuat.setFromUnitVectors(upVec, tmpDir);
+      bough.applyQuaternion(tmpQuat);
+      bough.translate(crownX + bx * 0.5, crownY + bRise * 0.5, crownZ + bz * 0.5);
+      barkParts.push(bough);
+
+      // Layered botanical leafAtlas sprays along outer bough & tip
+      const tipX = crownX + bx;
+      const tipY = crownY + bRise;
+      const tipZ = crownZ + bz;
+      const sprayW = (kind === 'frangipani' ? 2.2 : kind === 'flame' ? 3.4 : 4.2) * scale;
+      const sprayH = sprayW * 0.66;
+      addLeafSpray(tipX, tipY + 0.25 * scale, tipZ, sprayW, sprayH, palette[b % palette.length], ba);
+      addLeafSpray(
+        crownX + bx * 0.62,
+        crownY + bRise * 0.72 + 0.35 * scale,
+        crownZ + bz * 0.62,
+        sprayW * 0.85,
+        sprayH * 0.85,
+        palette[(b + 2) % palette.length],
+        ba + 0.7
+      );
+    }
+    // Sunlit crown crest
+    const topW = (kind === 'frangipani' ? 2.6 : kind === 'flame' ? 4.1 : 5.2) * scale;
+    addLeafSpray(
+      crownX,
+      crownY + (kind === 'canopy' ? 2.8 : 1.9) * scale,
+      crownZ,
+      topW,
+      topW * 0.65,
+      palette[0],
+      rand() * Math.PI
+    );
+  };
+
+  // Sculpted Phan Thiết coastal granite crags & dry golden grass / coastal fern sprays along Bà Nài Hill slopes
+  for (let i = 0; i < 16; i++) {
+    const ang = (i / 16) * Math.PI * 2 + 0.35;
+    const dist = 16.5 + rand() * 7.5;
     const bx = cx + Math.cos(ang) * dist;
     const bz = cz + Math.sin(ang) * dist;
+    // Keep front SE camera approach cone clear of tall clutter
+    if (bx > cx + 12 && bz > cz - 7 && bz < cz + 11) continue;
     const by = ctx.getHeight(bx, bz);
     if (i % 2 === 0) {
-      const rock = createSculptedRockGeometry(5100 + i * 29, 1.2 + rand() * 0.8, 0.65 + rand() * 0.45, 1.1 + rand() * 0.7, 1);
-      rock.translate(bx, by + 0.12, bz);
+      const rock = createSculptedRockGeometry(5100 + i * 29, 1.15 + rand() * 0.75, 0.58 + rand() * 0.38, 1.05 + rand() * 0.65, 1);
+      rock.translate(bx, by + 0.08, bz);
       boulderParts.push(rock);
     }
-    // Dry coastal golden-grass & olive scrub tufts
-    const tuft = new THREE.ConeGeometry(0.95 + rand() * 0.55, 0.78 + rand() * 0.45, 5);
-    tuft.translate(bx + 0.8, by + 0.35, bz - 0.6);
-    blossomParts.push(colorizeForMerge(tuft, i % 3 === 0 ? '#9e8c48' : '#5c7338'));
+    addLeafSpray(
+      bx + 0.65,
+      by + 0.45,
+      bz - 0.55,
+      1.35 + rand() * 0.75,
+      0.88 + rand() * 0.42,
+      i % 3 === 0 ? '#8d8342' : '#4a6932',
+      rand() * Math.PI,
+      0.06
+    );
   }
-  for (let f = 0; f < 6; f++) {
-    const a = (f / 6) * Math.PI * 2 + 0.3;
-    const fx = cx + Math.cos(a) * 16.0;
-    const fz = cz + Math.sin(a) * 18.0;
-    const fy = ctx.getHeight(fx, fz);
-    addCyl(barkParts, 0.12, 0.22, 3.2, 6, fx, fy + 1.5, fz);
-    for (let br = 0; br < 3; br++) {
-      const ba = (br / 3) * Math.PI * 2 + f;
-      const shrub = createShrubCardCluster(fx + Math.cos(ba) * 0.85, fy + 3.2 + br * 0.22, fz + Math.sin(ba) * 0.85, 1.15, f * 7 + br);
-      blossomParts.push(colorizeForMerge(shrub, br === 0 ? '#dfd29c' : '#58783a'));
+
+  // Branched coastal Phan Thiết Xương Rồng (columnar cactus clumps) nestled on sunny headland boulders
+  for (const [cxOff, czOff] of [[11.5, 13.8], [-12.5, -12.0], [13.2, -10.5], [-14.2, 9.8]]) {
+    const kx = cx + cxOff;
+    const kz = cz + czOff;
+    const ky = ctx.getHeight(kx, kz);
+    for (let stem = 0; stem < 3; stem++) {
+      const sa = stem * 2.1 + 0.4;
+      const h = 1.05 + (stem === 0 ? 0.55 : stem * 0.18);
+      const sx = kx + Math.cos(sa) * (stem === 0 ? 0 : 0.34);
+      const sz = kz + Math.sin(sa) * (stem === 0 ? 0 : 0.34);
+      const colGeo = new THREE.CylinderGeometry(0.11, 0.14, h, 6);
+      colGeo.translate(sx, ky + h * 0.48, sz);
+      cactusParts.push(colorizeForMerge(colGeo, stem === 0 ? '#3f6b2e' : '#4d7a36'));
     }
+  }
+
+  // 28 Bà Nài Hill coastal grove trees framing the Cham trio & naturally screening distant skyline clutter:
+  // - SW/West ridge grove (screens distant Gothic spires on the left with crimson Hoa Phượng & lush coastal banyans)
+  // - West/NW ridge grove (lush sunlit green backdrop right behind Tower A & Tower B like ref 87)
+  // - North/NE flank grove (screens distant bridge arches on the right while keeping Tower B 100% open)
+  const coastalGroveSpecs: Array<[number, number, number, 'flame' | 'frangipani' | 'canopy', boolean]> = [
+    // Near courtyard coastal frangipani & flame trees (whitewashed lower trunks matching ref 25!)
+    [cx - 6.5, cz + 17.5, 0.98, 'frangipani', true],
+    [cx + 4.5, cz + 18.2, 0.94, 'flame', true],
+    [cx - 14.5, cz + 15.8, 1.15, 'flame', true],
+    [cx - 15.5, cz - 14.8, 1.08, 'frangipani', true],
+    [cx + 1.5, cz - 17.8, 1.05, 'flame', true],
+    // SW & Left-backdrop tall grove (screening distant white church spires)
+    [cx - 21.0, cz + 12.5, 1.58, 'canopy', false],
+    [cx - 26.5, cz + 19.5, 1.75, 'canopy', false],
+    [cx - 18.5, cz + 25.0, 1.48, 'flame', false],
+    [cx - 31.0, cz + 11.0, 1.92, 'canopy', false],
+    [cx - 34.0, cz + 21.5, 2.05, 'canopy', false],
+    [cx - 24.0, cz + 31.0, 1.65, 'canopy', false],
+    [cx - 12.0, cz + 28.5, 1.42, 'canopy', false],
+    // Direct West backdrop behind Tower A & Tower B (continuous sunlit Bà Nài hilltop forest line)
+    [cx - 19.5, cz + 3.5, 1.46, 'canopy', false],
+    [cx - 21.5, cz - 4.8, 1.52, 'canopy', false],
+    [cx - 28.5, cz + 1.5, 1.88, 'canopy', false],
+    [cx - 29.5, cz - 8.5, 1.84, 'canopy', false],
+    [cx - 24.5, cz - 14.5, 1.66, 'flame', false],
+    [cx - 34.5, cz - 3.0, 2.02, 'canopy', false],
+    // NW & North-right tall grove (screening distant yellow bridge arches & Ngũ Hành Sơn behind Tower B)
+    [cx - 18.0, cz - 21.5, 1.62, 'canopy', false],
+    [cx - 10.5, cz - 24.5, 1.68, 'canopy', false],
+    [cx - 2.5, cz - 25.5, 1.64, 'canopy', false],
+    [cx + 6.5, cz - 23.5, 1.54, 'canopy', false],
+    [cx - 26.0, cz - 23.0, 1.90, 'canopy', false],
+    [cx - 15.0, cz - 30.5, 1.96, 'canopy', false],
+    [cx - 4.5, cz - 32.0, 1.92, 'canopy', false],
+    [cx + 5.5, cz - 30.5, 1.78, 'flame', false],
+    [cx + 14.5, cz - 24.0, 1.52, 'canopy', false],
+    // Far-left outer terrace accent (keeps SE camera cone 100% open)
+    [cx + 12.0, cz + 21.5, 1.12, 'frangipani', true]
+  ];
+  for (const [tx, tz, sc, kind, lime] of coastalGroveSpecs) {
+    addCoastalTree(tx, tz, sc, kind, lime);
+  }
+
+  // Lush low coastal ferns & sun-dappled scrub edging the terraced masonry walls & courtyard corners
+  for (let s = 0; s < 26; s++) {
+    const t = s / 26;
+    const sa = t * Math.PI * 2 + 0.15;
+    const sr = 12.8 + (s % 3) * 2.2;
+    const sx = cx + Math.cos(sa) * sr;
+    const sz = cz + Math.sin(sa) * sr;
+    if (sx > cx + 10 && sz > cz - 7 && sz < cz + 11) continue;
+    const sy = ctx.getHeight(sx, sz);
+    addLeafSpray(
+      sx,
+      sy + 0.36,
+      sz,
+      1.15 + (s % 4) * 0.22,
+      0.74 + (s % 3) * 0.16,
+      s % 4 === 0 ? '#9c8a44' : s % 3 === 0 ? '#3a662e' : '#527836',
+      sa,
+      0.08
+    );
   }
 
   // P1 Tháp Poshanư Hòa Lai Chăm Motif Upgrades (`MT-074`..`MT-078`): Chăm acanthus band (`HV-C10`) & Apsara bas-relief (`HV-F06`)
@@ -4623,7 +5480,26 @@ function buildPoshanuTowers(ctx: VietnamBuilderContext): THREE.Group {
   boulderMesh.castShadow = true;
 
   const blackStoneMat = ctx.materials.granite;
-  const frangipaniMat = ctx.materialLib?.getOrCreateStandard({ vertexColors: true, roughness: 0.78, side: THREE.DoubleSide }) ?? ctx.materials.whitePlaster;
+  const poLeafMat =
+    ctx.materialLib?.getOrCreateStandard({
+      map: ctx.pbr.leafAtlas,
+      alphaTest: 0.42,
+      vertexColors: true,
+      roughness: 0.85,
+      metalness: 0.0,
+      side: THREE.DoubleSide
+    }) ?? ctx.materials.bark;
+  const poCactusMat =
+    ctx.materialLib?.getOrCreateStandard({ vertexColors: true, roughness: 0.86, metalness: 0.0 }) ??
+    ctx.materials.bark;
+
+  const poLeafMesh = new THREE.Mesh(mergeNormalized(leafParts), poLeafMat);
+  poLeafMesh.name = 'PoshanuCoastalGroveFoliage';
+  poLeafMesh.castShadow = false;
+  poLeafMesh.receiveShadow = true;
+
+  const poBarkMesh = new THREE.Mesh(mergeNormalized(barkParts), ctx.materials.bark);
+  poBarkMesh.castShadow = false;
 
   group.add(
     brickMesh,
@@ -4631,9 +5507,24 @@ function buildPoshanuTowers(ctx: VietnamBuilderContext): THREE.Group {
     boulderMesh,
     new THREE.Mesh(mergeNormalized(blackStoneParts), blackStoneMat),
     new THREE.Mesh(mergeNormalized(bronzeParts), ctx.materials.bronze),
-    new THREE.Mesh(mergeNormalized(barkParts), ctx.materials.bark),
-    new THREE.Mesh(mergeNormalized(blossomParts), frangipaniMat)
+    poBarkMesh,
+    poLeafMesh
   );
+  if (limeTrunkParts.length > 0) {
+    const limeM = new THREE.Mesh(mergeNormalized(limeTrunkParts), ctx.materials.whitePlaster);
+    limeM.castShadow = false;
+    group.add(limeM);
+  }
+  if (cactusParts.length > 0) {
+    const cacM = new THREE.Mesh(mergeNormalized(cactusParts), poCactusMat);
+    cacM.castShadow = false;
+    group.add(cacM);
+  }
+  if (blossomParts.length > 0) {
+    const blM = new THREE.Mesh(mergeNormalized(blossomParts), poCactusMat);
+    blM.castShadow = false;
+    group.add(blM);
+  }
 
   // Wave 2 Upgrades (Items 381–386): Po Sah Inư Katê offering altar, Cham culture pavilion,
   // Lầu Ông Hoàng ruin plinth & sea-view benches, Tam Quan brick pillars, Bàu Trúc jars & cliff walls
@@ -4641,9 +5532,9 @@ function buildPoshanuTowers(ctx: VietnamBuilderContext): THREE.Group {
   const w2PsStone: THREE.BufferGeometry[] = [];
   const w2PsWood: THREE.BufferGeometry[] = [];
   const w2PsCrim: THREE.BufferGeometry[] = [];
-  // 381: Tower A exterior Katê festival offering altar & crimson brocade drape
-  addBox(w2PsStone, 1.35, 0.72, 1.15, vx + 3.8, podiumY + 0.36, cz);
-  addBox(w2PsCrim, 1.42, 0.16, 1.22, vx + 3.8, podiumY + 0.76, cz);
+  // 381: Tower A side Katê festival offering altar & crimson brocade drape (off-axis so stepped arch stays clear)
+  addBox(w2PsStone, 1.25, 0.68, 1.05, vx + 3.6, podiumY + 0.34, cz - 2.65);
+  addBox(w2PsCrim, 1.32, 0.14, 1.12, vx + 3.6, podiumY + 0.72, cz - 2.65);
   // 382: Thatched Nhà Trưng Bày Văn Hóa Chăm display pavilion (cx + 13.5, cz + 8.5) with retaining skirt
   const cpY = Math.max(
     ctx.getHeight(cx + 13.5, cz + 8.5),
@@ -4661,11 +5552,11 @@ function buildPoshanuTowers(ctx: VietnamBuilderContext): THREE.Group {
   );
   addBox(w2PsStone, 5.2, 3.6, 4.4, cx - 13.5, lhY - 0.95, cz + 12.5);
   addBox(w2PsStone, 1.85, 0.45, 0.55, cx - 13.5, lhY + 1.05, cz + 14.0);
-  // 384–386: Carved brick Cổng Tam Quan pillars grounded locally, Bàu Trúc terracotta jars & cliff retaining wall
+  // 384–386: Widened carved brick Cổng Tam Quan pillars framing the East ceremonial terrace cleanly
   for (const s of [-1, 1]) {
-    const pilY = ctx.getHeight(cx + 14.0, cz + s * 2.2);
-    addBox(w2PsBrick, 0.78, 3.7, 0.78, cx + 14.0, pilY + 1.35, cz + s * 2.2);
-    addCone(w2PsBrick, 0.58, 0.68, 4, cx + 14.0, pilY + 3.55, cz + s * 2.2, 0, Math.PI * 0.25);
+    const pilY = ctx.getHeight(cx + 14.2, cz + s * 5.6);
+    addBox(w2PsBrick, 0.76, 3.2, 0.76, cx + 14.2, pilY + 1.15, cz + s * 5.6);
+    addCone(w2PsBrick, 0.56, 0.62, 4, cx + 14.2, pilY + 3.05, cz + s * 5.6, 0, Math.PI * 0.25);
   }
   addCyl(w2PsBrick, 0.24, 0.18, 0.55, 6, cx + 4.5, yBase + 0.28, cz - 8.5);
   addBox(w2PsStone, 12.0, 0.72, 0.55, cx - 12.0, yBase + 0.36, cz - 14.5);
@@ -4697,11 +5588,12 @@ function buildPoshanuTowers(ctx: VietnamBuilderContext): THREE.Group {
       addCone(w2PsStone, 0.38, 0.56, 4, px, py + 2.52, bz, 0, Math.PI * 0.25);
     }
   }
-  // Sacred Katê Open-Air Fire-Altar Pavilion (*Nhà Lễ Katê*) on East ceremonial terrace
-  const kateX = vx + 6.4;
-  const kateZ = cz - 5.2;
-  const kateY = Math.max(podiumY - 0.15, ctx.getHeight(kateX, kateZ));
-  addBox(w2PsStone, 4.6, 0.55, 4.6, kateX, kateY + 0.28, kateZ);
+  // Sacred Katê Open-Air Fire-Altar Pavilion (*Nhà Lễ Katê*) offset to NE ceremonial terrace
+  // so Tower B (12m) stands 100% unobstructed alongside Tower A & Tower C!
+  const kateX = vx + 9.2;
+  const kateZ = cz - 13.6;
+  const kateY = Math.max(lowerPodiumY - 0.15, ctx.getHeight(kateX, kateZ));
+  addBox(w2PsStone, 4.6, 2.4, 4.6, kateX, kateY - 0.65, kateZ);
   for (const sx of [-1.75, 1.75]) {
     for (const sz of [-1.75, 1.75]) {
       addBox(w2PsBrick, 0.42, 3.1, 0.42, kateX + sx, kateY + 2.05, kateZ + sz);
@@ -4728,12 +5620,11 @@ function buildPoshanuTowers(ctx: VietnamBuilderContext): THREE.Group {
   const w3PsStone: THREE.BufferGeometry[] = [];
   const w3PsWood: THREE.BufferGeometry[] = [];
   const w3PsCrim: THREE.BufferGeometry[] = [];
-  // 761–763: Tower A Hòa Lai sandstone lintel, Tower B/C steps & Katê festival Cây Nêu banner poles
-  addBox(w3PsStone, 0.58, 0.48, 2.4, vx + 1.6, podiumY + 3.45, cz);
+  // 761–763: Tower B/C approach steps & Katê festival Cây Nêu banner poles framing outer flanks cleanly
   addBox(w3PsStone, 1.45, 0.42, 1.85, cx - 2.5, podiumY + 0.21, cz - 6.8);
   for (const s of [-1, 1]) {
-    addCyl(w3PsWood, 0.05, 0.07, 4.6, 5, vx + 4.4, podiumY + 2.25, cz + s * 3.4);
-    addBox(w3PsCrim, 0.14, 1.15, 0.42, vx + 4.4, podiumY + 3.85, cz + s * 3.4);
+    addCyl(w3PsWood, 0.05, 0.07, 4.6, 5, vx + 5.6, podiumY + 2.25, cz + s * 10.6);
+    addBox(w3PsCrim, 0.14, 1.15, 0.42, vx + 5.6, podiumY + 3.85, cz + s * 10.6);
   }
   // 764–768: Bàu Trúc pottery stand, Lầu Ông Hoàng ruin corner wall, Bà Nài trail steps, Xương Rồng rockery & Tam Quan entry paving
   addBox(w3PsWood, 1.65, 0.78, 0.85, cx + 10.2, cpY + 0.40, cz + 8.5);
@@ -4998,14 +5889,19 @@ function buildDaLatLangbiang(ctx: VietnamBuilderContext): THREE.Group {
     [cx + 16.5, cz - 8.5, -0.45],
     [cx + 15.5, cz + 9.2, 0.38]
   ]) {
-    const jy = ctx.getHeight(jx, jz);
+    const jy = Math.max(
+      ctx.getHeight(jx, jz),
+      ctx.getHeight(jx - 1.6, jz - 1.6),
+      ctx.getHeight(jx + 1.6, jz + 1.6)
+    ) + 0.14;
     const j = createUAZ469JeepParts(jx, jy, jz, jyaw);
     jeepBodyParts.push(...j.bodyParts);
     jeepDarkParts.push(...j.darkParts);
     whiteLetterParts.push(...j.lightParts);
   }
-  const jeepMat = new THREE.MeshStandardMaterial({ color: '#107c64', roughness: 0.45, metalness: 0.25 });
-  ctx.extraMaterials.push(jeepMat);
+  const jeepMat =
+    ctx.materialLib?.getOrCreateStandard({ color: '#107c64', roughness: 0.45, metalness: 0.25 }) ??
+    ctx.materials.bronze;
   group.add(
     new THREE.Mesh(mergeNormalized(jeepBodyParts), jeepMat),
     new THREE.Mesh(mergeNormalized(jeepDarkParts), ctx.materials.darkVoid)
@@ -5067,57 +5963,190 @@ function buildDaLatLangbiang(ctx: VietnamBuilderContext): THREE.Group {
     new THREE.Mesh(mergeNormalized(swanParts), swanMat)
   );
 
-  // 3. Vibrant Purple Hydrangea, Cherry Blossom (*Mai Anh Đào*) & Wild Sunflower (*Dã Quỳ*) Beds
+  // 3 & 4. Botanical Đà Lạt Highland Pine Forest (*Rừng Thông Ba Lá — Pinus kesiya*),
+  //        Slender Langbiang Ridge Cypresses (*Cây Tùng*), Pink *Mai Anh Đào* Cherry Blossoms,
+  //        & Terraced Hydrangea (*Cẩm Tú Cầu*) / Golden *Hoa Dã Quỳ* Wildflower Sprays (ref 26 & 88!)
+  //        Completely replaces solid-green pancake umbrella pines, sharp cone trees & pastel Easter-egg spheres!
   const rand = mulberry32(99123);
-  const flowerHexes = ['#9a4dff', '#d633a6', '#7b61ff', '#f78fb3', '#f5cd2f'];
-  for (let i = 0; i < 48; i++) {
-    const ang = (i / 48) * Math.PI * 2 + rand() * 0.12;
-    const dist = 6.8 + rand() * 5.2;
+  const dlLeafParts: THREE.BufferGeometry[] = [];
+  const dlUp = new THREE.Vector3(0, 1, 0);
+  const dlDir = new THREE.Vector3();
+  const dlQuat = new THREE.Quaternion();
+
+  const addDlLeafSpray = (
+    sx: number,
+    sy: number,
+    sz: number,
+    w: number,
+    h: number,
+    hex: string,
+    yaw: number,
+    pitch = 0.20
+  ) => {
+    for (let k = 0; k < 3; k++) {
+      const card = new THREE.PlaneGeometry(w, h);
+      card.rotateX((rand() - 0.5) * 0.28 + pitch);
+      card.rotateY(yaw + (k * Math.PI) / 3 + (rand() - 0.5) * 0.24);
+      card.rotateZ((rand() - 0.5) * 0.18);
+      card.translate(sx, sy, sz);
+      dlLeafParts.push(colorizeForMerge(card, hex));
+    }
+  };
+
+  const addDaLatPineOrCherry = (
+    px: number,
+    pz: number,
+    sc: number,
+    kind: 'pine' | 'cherry' | 'cypress'
+  ) => {
+    const py = ctx.getHeight(px, pz) - 0.85;
+    if (kind === 'cypress') {
+      // Slender tapering highland Langbiang ridge cypress (*cây tùng* lining the hillside below LANGBIANG letters — ref 26!)
+      const h = 4.6 * sc;
+      addCyl(barkParts, 0.06 * sc, 0.13 * sc, h * 0.72, 5, px, py + h * 0.36, pz);
+      for (let t = 0; t < 4; t++) {
+        const tf = t / 3;
+        const cw = THREE.MathUtils.lerp(1.45, 0.52, tf) * sc;
+        addDlLeafSpray(
+          px,
+          py + h * (0.28 + tf * 0.68),
+          pz,
+          cw,
+          h * 0.36,
+          t % 2 === 0 ? '#1f4f26' : '#2d6630',
+          t * 0.85 + rand(),
+          0.08
+        );
+      }
+      return;
+    }
+
+    const trunkH = (kind === 'cherry' ? 5.2 : 11.4) * sc;
+    const baseR = (kind === 'cherry' ? 0.22 : 0.34) * sc;
+    const leanX = (rand() - 0.5) * 0.75 * sc;
+    const leanZ = (rand() - 0.5) * 0.75 * sc;
+    const trunk = new THREE.CylinderGeometry(baseR * 0.44, baseR, trunkH, 6);
+    dlDir.set(leanX, trunkH, leanZ).normalize();
+    dlQuat.setFromUnitVectors(dlUp, dlDir);
+    trunk.applyQuaternion(dlQuat);
+    trunk.translate(px + leanX * 0.5, py + trunkH * 0.5, pz + leanZ * 0.5);
+    barkParts.push(trunk);
+
+    if (kind === 'cherry') {
+      // Romantic Đà Lạt *Mai Anh Đào* pink cherry blossom tree with spreading gnarled boughs
+      const crownX = px + leanX;
+      const crownY = py + trunkH * 0.90;
+      const crownZ = pz + leanZ;
+      const blossomPalette = ['#f28fb1', '#f7adc6', '#e8789e', '#3c6e35'];
+      for (let b = 0; b < 4; b++) {
+        const ba = (b / 4) * Math.PI * 2 + rand() * 0.5;
+        const bLen = (2.6 + rand() * 0.85) * sc;
+        const bRise = (1.55 + rand() * 0.55) * sc;
+        const bx = Math.cos(ba) * bLen;
+        const bz = Math.sin(ba) * bLen;
+        const bSeg = new THREE.CylinderGeometry(baseR * 0.24, baseR * 0.50, Math.hypot(bx, bRise, bz), 5);
+        dlDir.set(bx, bRise, bz).normalize();
+        dlQuat.setFromUnitVectors(dlUp, dlDir);
+        bSeg.applyQuaternion(dlQuat);
+        bSeg.translate(crownX + bx * 0.5, crownY + bRise * 0.5, crownZ + bz * 0.5);
+        barkParts.push(bSeg);
+        addDlLeafSpray(crownX + bx, crownY + bRise, crownZ + bz, 3.1 * sc, 2.0 * sc, blossomPalette[b % 3], ba);
+        addDlLeafSpray(
+          crownX + bx * 0.58,
+          crownY + bRise * 0.72,
+          crownZ + bz * 0.58,
+          2.2 * sc,
+          1.45 * sc,
+          blossomPalette[(b + 1) % blossomPalette.length],
+          ba + 0.7
+        );
+      }
+      addDlLeafSpray(crownX, crownY + 2.05 * sc, crownZ, 3.6 * sc, 2.2 * sc, '#f59cb8', rand() * Math.PI);
+    } else {
+      // Towering Đà Lạt *Thông Ba Lá* (Pinus kesiya): 5 layered broad fanning needle tiers
+      const pinePalette = ['#1d4a26', '#265c2e', '#306d35', '#3b793b'];
+      for (let tier = 0; tier < 5; tier++) {
+        const tf = tier / 4;
+        const ty = py + trunkH * (0.48 + tf * 0.56);
+        const rad = THREE.MathUtils.lerp(3.6, 1.15, tf) * sc;
+        const sprays = tier < 4 ? 4 : 2;
+        for (let s = 0; s < sprays; s++) {
+          const sa = (s / sprays) * Math.PI * 2 + tier * 0.72 + rand() * 0.28;
+          const sx = px + leanX * (0.48 + tf * 0.52) + Math.cos(sa) * rad * 0.66;
+          const sz = pz + leanZ * (0.48 + tf * 0.52) + Math.sin(sa) * rad * 0.66;
+          addDlLeafSpray(sx, ty, sz, rad * 1.48, rad * 0.78, pinePalette[(tier + s) % pinePalette.length], sa, 0.25);
+        }
+      }
+      addDlLeafSpray(px + leanX, py + trunkH * 1.07, pz + leanZ, 2.6 * sc, 1.85 * sc, '#2b6131', rand() * Math.PI, 0.10);
+    }
+  };
+
+  // Vibrant terrace Hydrangea (*Cẩm Tú Cầu*), Rose & Golden *Dã Quỳ* botanical floral beds around the lookout terrace
+  const flowerHexes = ['#6c8ae8', '#986ae0', '#f08db4', '#f2c12e', '#4f78d8'];
+  for (let i = 0; i < 42; i++) {
+    const ang = (i / 42) * Math.PI * 2 + rand() * 0.12;
+    const dist = 7.2 + rand() * 4.8;
     const fx = cx + Math.cos(ang) * dist;
     const fz = cz + Math.sin(ang) * dist;
-    if (Math.abs(fz - cz) < 3.4 && fx > cx + 2.5) continue;
-
-    const fy = terraceY + 0.15;
-    const bush = new THREE.DodecahedronGeometry(0.68 + rand() * 0.28, 0);
-    bush.scale(1.25, 0.68, 1.25);
-    bush.translate(fx, fy + 0.25, fz);
-    pineParts.push(colorizeForMerge(bush, '#2e6b34'));
-
-    for (let b = 0; b < 3; b++) {
-      const bx = fx + (rand() - 0.5) * 0.95;
-      const bz = fz + (rand() - 0.5) * 0.95;
-      const bloom = new THREE.SphereGeometry(0.26 + rand() * 0.12, 7, 6);
-      bloom.translate(bx, fy + 0.62 + rand() * 0.24, bz);
-      flowerParts.push(colorizeForMerge(bloom, flowerHexes[(i + b) % flowerHexes.length]));
-    }
+    if (Math.abs(fz - cz) < 3.6 && fx > cx + 2.5) continue;
+    const fy = terraceY + 0.12;
+    addDlLeafSpray(fx, fy + 0.42, fz, 1.35 + rand() * 0.45, 0.82 + rand() * 0.28, '#2f6532', ang, 0.12);
+    addDlLeafSpray(fx, fy + 0.74, fz, 0.95 + rand() * 0.35, 0.62 + rand() * 0.22, flowerHexes[i % flowerHexes.length], ang + 0.6, 0.16);
   }
 
-  // 4. Towering Đà Lạt Umbrella Pines (*Thông Ba Lá — Pinus kesiya*) + Pink Mai Anh Đào Cherry Blossoms
-  const pineCount = 22;
-  for (let i = 0; i < pineCount; i++) {
-    const ang = (i / pineCount) * Math.PI * 2 + 0.18;
-    const dist = 20.0 + rand() * 14.0;
-    const px = cx + Math.cos(ang) * dist;
-    const pz = cz + Math.sin(ang) * dist;
-    if (px > cx + 8.0 && Math.abs(pz - cz) < 5.5) continue;
-    // Keep pines clear of ALL Đà Lạt landmarks (Lâm Viên, Cathedral, Ga Đà Lạt, Hồ Đa Thiện, Crazy-House, Radar Hill, Hydrangea, K'Ho, French Villa)
-    if (Math.hypot(px - (cx + 26), pz - (cz + 18)) < 16.0) continue;
-    if (Math.hypot(px - (cx - 34), pz - (cz - 14)) < 14.5) continue;
-    if (Math.hypot(px - (cx + 4), pz - (cz + 38)) < 15.0) continue;
-    if (Math.hypot(px - (cx - 22), pz - (cz + 14)) < 11.5) continue;
-    if (Math.hypot(px - (cx - 28), pz - (cz + 22)) < 10.5) continue;
-    if (Math.hypot(px - (cx - 20.5), pz - (cz + 25.5)) < 9.5) continue;
-    if (Math.hypot(px - (cx - 16), pz - (cz - 14)) < 10.5) continue;
-    if (Math.hypot(px - (cx + 12), pz - (cz + 27.8)) < 10.5) continue;
-    if (Math.hypot(px - (cx - 6), pz - (cz + 23)) < 9.5) continue;
-    if (Math.hypot(px - (cx - 38), pz - (cz + 6)) < 11.0) continue;
-    const py = ctx.getHeight(px, pz) - 0.6;
-    const sc = 0.95 + rand() * 0.25;
-    const upine = createUmbrellaPineParts(px, py, pz, 15.5 * sc, 700 + i);
-    barkParts.push(...upine.barkParts);
-    for (const lp of upine.leafParts) {
-      pineParts.push(colorizeForMerge(lp, i % 4 === 0 ? '#f69bb8' : '#2d6b36'));
-    }
+  // 42 Towering Đà Lạt *Thông Ba Lá* Pines, Pink *Mai Anh Đào* Cherry Blossoms & Slender Langbiang Ridge Cypresses
+  // (Envelops West, NW, North, SW & distant valley slopes to completely screen the distant flat sea horizon!)
+  const dalatForestSpecs: Array<[number, number, number, 'pine' | 'cherry' | 'cypress']> = [
+    // Slender highland cypresses lining the grassy slope in front of LANGBIANG letters (ref 26 & 88!)
+    [cx + 6.5, cz - 14.0, 0.95, 'cypress'],
+    [cx + 10.5, cz - 14.5, 1.05, 'cypress'],
+    [cx + 14.5, cz - 14.0, 0.98, 'cypress'],
+    [cx + 18.5, cz - 13.0, 1.08, 'cypress'],
+    [cx + 22.0, cz - 11.5, 0.96, 'cypress'],
+    // Romantic pink Mai Anh Đào cherry blossoms framing the terrace & Langbiang ridge
+    [cx + 15.5, cz - 18.5, 1.05, 'cherry'],
+    [cx - 12.0, cz - 24.5, 1.15, 'cherry'],
+    [cx - 26.5, cz - 5.5, 1.12, 'cherry'],
+    [cx - 14.5, cz + 18.5, 1.08, 'cherry'],
+    [cx + 2.5, cz - 21.0, 1.10, 'cherry'],
+    // Towering West & SW pine-forest horizon screen behind Langbiang Pavilion, K'Ho & Crazy-House
+    [cx - 46.0, cz + 28.0, 1.85, 'pine'],
+    [cx - 48.0, cz + 16.0, 1.95, 'pine'],
+    [cx - 50.0, cz + 4.0, 2.05, 'pine'],
+    [cx - 49.0, cz - 8.0, 1.95, 'pine'],
+    [cx - 48.0, cz - 22.0, 1.98, 'pine'],
+    [cx - 42.0, cz - 32.0, 1.92, 'pine'],
+    [cx - 34.0, cz + 34.0, 1.78, 'pine'],
+    [cx - 22.0, cz + 38.0, 1.72, 'pine'],
+    [cx - 56.0, cz + 22.0, 2.25, 'pine'],
+    [cx - 58.0, cz + 8.0, 2.30, 'pine'],
+    [cx - 56.0, cz - 10.0, 2.25, 'pine'],
+    [cx - 54.0, cz - 26.0, 2.20, 'pine'],
+    // Towering NW & North pine-forest screen behind Nhà Thờ Con Gà & Radar Hill (screens right-side flat sea!)
+    [cx - 32.0, cz - 34.0, 1.88, 'pine'],
+    [cx - 22.0, cz - 32.0, 1.82, 'pine'],
+    [cx - 10.0, cz - 31.0, 1.78, 'pine'],
+    [cx + 2.0, cz - 30.0, 1.76, 'pine'],
+    [cx + 14.0, cz - 28.0, 1.72, 'pine'],
+    [cx + 24.0, cz - 26.0, 1.68, 'pine'],
+    [cx - 28.0, cz - 44.0, 2.18, 'pine'],
+    [cx - 14.0, cz - 42.0, 2.15, 'pine'],
+    [cx + 0.0, cz - 40.0, 2.12, 'pine'],
+    [cx + 14.0, cz - 38.0, 2.08, 'pine'],
+    [cx + 26.0, cz - 35.0, 2.02, 'pine'],
+    // Mid-ground iconic Đà Lạt pines framing both sides of the overlook valley
+    [cx - 24.0, cz - 19.0, 1.38, 'pine'],
+    [cx - 17.5, cz - 25.0, 1.34, 'pine'],
+    [cx + 26.5, cz - 18.0, 1.32, 'pine'],
+    [cx - 34.0, cz + 14.0, 1.42, 'pine'],
+    [cx - 18.0, cz + 29.0, 1.36, 'pine'],
+    [cx - 42.0, cz + 19.0, 1.56, 'pine'],
+    [cx - 44.0, cz - 2.0, 1.62, 'pine'],
+    [cx + 35.0, cz - 22.0, 1.64, 'pine'],
+    [cx + 42.0, cz - 15.0, 1.70, 'pine']
+  ];
+  for (const [px, pz, sc, kind] of dalatForestSpecs) {
+    addDaLatPineOrCherry(px, pz, sc, kind);
   }
 
   // 5. ICONIC ĐÀ LẠT FAMOUS LANDMARKS PANORAMA:
@@ -5281,14 +6310,31 @@ function buildDaLatLangbiang(ctx: VietnamBuilderContext): THREE.Group {
   const chGoldLocal: THREE.BufferGeometry[] = [];
   const chGlassLocal: THREE.BufferGeometry[] = [];
 
-  // Deep stone retaining foundation plinth + nave body (8.4m wide × 6.8m high × 16.5m long)
+  // Deep beveled stone retaining foundation plinth + nave body (8.4m wide × 6.8m high × 16.5m long)
+  const makeBeveledBlock = (w: number, h: number, d: number, x: number, y: number, z: number) => {
+    const sh = new THREE.Shape();
+    sh.moveTo(-w * 0.5, -h * 0.5);
+    sh.lineTo(w * 0.5, -h * 0.5);
+    sh.lineTo(w * 0.5, h * 0.5);
+    sh.lineTo(-w * 0.5, h * 0.5);
+    sh.closePath();
+    const g = new THREE.ExtrudeGeometry(sh, {
+      depth: d,
+      bevelEnabled: true,
+      bevelThickness: 0.08,
+      bevelSize: 0.08,
+      bevelSegments: 2
+    });
+    g.translate(x, y, z - d * 0.5);
+    return g;
+  };
   chLocal.push(
-    colorizeForMerge(new THREE.BoxGeometry(9.4, 7.2, 17.6).translate(0, -3.2, 0), '#9a948c'),
-    colorizeForMerge(new THREE.BoxGeometry(8.4, 6.8, 16.2).translate(0, 3.8, 0), chPink)
+    colorizeForMerge(makeBeveledBlock(9.4, 7.2, 17.6, 0, -3.2, 0), '#9a948c'),
+    colorizeForMerge(makeBeveledBlock(8.4, 6.8, 16.2, 0, 3.8, 0), chPink)
   );
   // Cruciform transept wings + semicircular rear apse + stepped Romanesque wall buttresses + rose spokes
   chLocal.push(
-    colorizeForMerge(new THREE.BoxGeometry(12.8, 6.2, 4.4).translate(0, 3.5, -1.6), chPink),
+    colorizeForMerge(makeBeveledBlock(12.8, 6.2, 4.4, 0, 3.5, -1.6), chPink),
     colorizeForMerge(new THREE.CylinderGeometry(3.8, 3.8, 5.8, 8, 1, false, -Math.PI * 0.5, Math.PI).translate(0, 3.3, -8.1), chPink)
   );
   const transeptRoof = createGableRoofGeometry(13.2, 4.8, 2.6, 0.18, 'x');
@@ -5371,7 +6417,7 @@ function buildDaLatLangbiang(ctx: VietnamBuilderContext): THREE.Group {
 
   // Iconic 21m Square Salmon-Pink Bell Tower rising on front-center facade
   chLocal.push(
-    colorizeForMerge(new THREE.BoxGeometry(3.6, 14.5, 3.6).translate(0, 7.6, 7.2), chPink),
+    colorizeForMerge(makeBeveledBlock(3.6, 14.5, 3.6, 0, 7.6, 7.2), chPink),
     colorizeForMerge(new THREE.BoxGeometry(3.95, 0.35, 3.95).translate(0, 11.4, 7.2), chTrim),
     colorizeForMerge(new THREE.BoxGeometry(3.95, 0.35, 3.95).translate(0, 14.9, 7.2), chTrim)
   );
@@ -5573,14 +6619,32 @@ function buildDaLatLangbiang(ctx: VietnamBuilderContext): THREE.Group {
     );
   }
 
-  const pineMat = ctx.materialLib?.getOrCreateStandard({ vertexColors: true, roughness: 0.78, side: THREE.DoubleSide }) ?? new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78 });
+  const dlLeafMat =
+    ctx.materialLib?.getOrCreateStandard({
+      map: ctx.pbr.leafAtlas,
+      alphaTest: 0.42,
+      vertexColors: true,
+      roughness: 0.85,
+      metalness: 0.0,
+      side: THREE.DoubleSide
+    }) ?? ctx.materials.bark;
+  const pineMat =
+    ctx.materialLib?.getOrCreateStandard({
+      vertexColors: true,
+      normalMap: ctx.pbr.stone.normalMap,
+      roughnessMap: ctx.pbr.stone.roughnessMap,
+      roughness: 0.82,
+      side: THREE.DoubleSide
+    }) ?? ctx.materials.stone;
   const flowerMat = pineMat;
-  const dalatGlassMat = new THREE.MeshStandardMaterial({
-    vertexColors: true,
-    roughness: 0.2,
-    metalness: 0.4
-  });
-  ctx.extraMaterials.push(dalatGlassMat);
+  const dalatGlassMat =
+    ctx.materialLib?.getOrCreateStandard({
+      vertexColors: true,
+      normalMap: ctx.pbr.stone.normalMap,
+      normalScale: new THREE.Vector2(0.12, 0.12),
+      roughness: 0.2,
+      metalness: 0.4
+    }) ?? ctx.materials.stone;
   const dalatArchMesh = new THREE.Mesh(mergeNormalized(dalatArchParts), flowerMat);
   dalatArchMesh.name = 'DaLatIconicArchitecture';
   dalatArchMesh.castShadow = true;
@@ -5612,9 +6676,17 @@ function buildDaLatLangbiang(ctx: VietnamBuilderContext): THREE.Group {
     group.add(new THREE.Mesh(mergeNormalized(lanternParts), ctx.materials.lanternSilk));
   }
   const barkMesh = new THREE.Mesh(mergeNormalized(barkParts), ctx.materials.bark);
-  barkMesh.castShadow = true;
-  const pineMesh = new THREE.Mesh(mergeNormalized(pineParts), pineMat);
-  pineMesh.castShadow = true;
+  barkMesh.castShadow = false;
+  if (pineParts.length > 0) {
+    const pineMesh = new THREE.Mesh(mergeNormalized(pineParts), pineMat);
+    pineMesh.castShadow = false;
+    group.add(pineMesh);
+  }
+  const dlForestMesh = new THREE.Mesh(mergeNormalized(dlLeafParts), dlLeafMat);
+  dlForestMesh.name = 'DaLatHighlandPineAndFlowerFoliage';
+  dlForestMesh.castShadow = false;
+  dlForestMesh.receiveShadow = true;
+  group.add(dlForestMesh);
   const flowerMesh = new THREE.Mesh(mergeNormalized(flowerParts), flowerMat);
   const bronzeMesh = new THREE.Mesh(mergeNormalized(bronzeParts), ctx.materials.bronze);
 
@@ -5660,18 +6732,27 @@ function buildDaLatLangbiang(ctx: VietnamBuilderContext): THREE.Group {
   dlExtraWoodMesh.castShadow = false;
   group.add(dlExtraWoodMesh);
 
-  // Terraced Vườn Hoa Cẩm Tú Cầu (hydrangea blue/purple) & Dã Quỳ (yellow) + Hoa Mai Anh Đào cherry blossoms
-  const dlExtraFlower: THREE.BufferGeometry[] = [];
+  // Terraced Vườn Hoa Cẩm Tú Cầu (hydrangea blue/purple) & Dã Quỳ (yellow) botanical leafAtlas beds (replaces giant pastel spheres!)
+  const dlHillsideFlora: THREE.BufferGeometry[] = [];
   const flowerCols = ['#5c88da', '#8e6bd6', '#f2c12e', '#f78fb3'];
-  for (let fi = 0; fi < 12; fi++) {
-    const fx = cx - 10.0 + (fi % 6) * 4.2;
-    const fz = cz - 14.5 - Math.floor(fi / 6) * 3.5;
+  for (let fi = 0; fi < 16; fi++) {
+    const fx = cx - 10.0 + (fi % 8) * 3.4;
+    const fz = cz - 14.5 - Math.floor(fi / 8) * 3.2;
     const fy = ctx.getHeight(fx, fz);
-    dlExtraFlower.push(
-      colorizeForMerge(new THREE.SphereGeometry(0.72, 6, 5).scale(1.5, 0.65, 1.2).translate(fx, fy + 0.35, fz), flowerCols[fi % 4])
-    );
+    for (let k = 0; k < 3; k++) {
+      const leafCard = new THREE.PlaneGeometry(1.55, 0.92);
+      leafCard.rotateX(0.14);
+      leafCard.rotateY(fi * 0.7 + (k * Math.PI) / 3);
+      leafCard.translate(fx, fy + 0.42, fz);
+      dlHillsideFlora.push(colorizeForMerge(leafCard, '#2f6532'));
+      const petalCard = new THREE.PlaneGeometry(1.05, 0.68);
+      petalCard.rotateX(0.22);
+      petalCard.rotateY(fi * 0.7 + 0.4 + (k * Math.PI) / 3);
+      petalCard.translate(fx, fy + 0.76, fz);
+      dlHillsideFlora.push(colorizeForMerge(petalCard, flowerCols[fi % 4]));
+    }
   }
-  const dlExtraFlowerMesh = new THREE.Mesh(mergeNormalized(dlExtraFlower), flowerMat);
+  const dlExtraFlowerMesh = new THREE.Mesh(mergeNormalized(dlHillsideFlora), dlLeafMat);
   dlExtraFlowerMesh.castShadow = false;
   group.add(dlExtraFlowerMesh);
 
@@ -5792,7 +6873,7 @@ function buildDaLatLangbiang(ctx: VietnamBuilderContext): THREE.Group {
   w3DlStone.push(new THREE.BoxGeometry(6.8, 6.4, 6.8).translate(ch1X, ch1Y - 3.0, ch1Z));
   w3DlWood.push(
     new THREE.CylinderGeometry(2.15, 2.65, 5.2, 6).translate(ch1X, ch1Y + 2.6, ch1Z),
-    new THREE.ConeGeometry(2.95, 3.4, 6).rotateZ(0.14).translate(ch1X + 0.18, ch1Y + 6.75, ch1Z)
+    new THREE.CylinderGeometry(0.18, 2.95, 3.4, 6).rotateZ(0.14).translate(ch1X + 0.18, ch1Y + 6.75, ch1Z)
   );
   w3DlGold.push(new THREE.CylinderGeometry(0.58, 0.58, 0.24, 6).rotateZ(Math.PI * 0.5).translate(ch1X + 2.35, ch1Y + 3.2, ch1Z));
   // 779–781: Villa 2 companion organic treehouse, elevated timber sky-bridge with grounded piers & stone mushroom stools
@@ -5866,12 +6947,20 @@ function buildDaLatLangbiang(ctx: VietnamBuilderContext): THREE.Group {
     new THREE.BoxGeometry(0.22, 2.8, 0.22).translate(cx + 13.4, hyArchY + 1.4, cz + 27.8),
     new THREE.BoxGeometry(3.1, 0.28, 0.28).translate(cx + 12.0, hyArchY + 2.85, cz + 27.8)
   );
-  // 790: Hoa Dã Quỳ wild sunflower borders flanking Jeep apron
+  // 790: Hoa Dã Quỳ wild sunflower borders flanking Jeep apron (organic leafy bushes + golden blossom clusters)
   for (let dq = 0; dq < 4; dq++) {
     const dqz = cz - 9.0 + dq * 2.2;
-    w3DlFlower.push(
-      colorizeForMerge(new THREE.ConeGeometry(0.55, 0.58, 5).translate(cx + 16.5, ctx.getHeight(cx + 16.5, dqz) + 0.35, dqz), '#f5c71a')
-    );
+    const dqy = ctx.getHeight(cx + 16.5, dqz);
+    const bush = new THREE.IcosahedronGeometry(0.48, 1);
+    bush.scale(1.15, 0.62, 1.15);
+    bush.translate(cx + 16.5, dqy + 0.24, dqz);
+    w3DlFlower.push(colorizeForMerge(bush, '#3a6b28'));
+    for (let b = 0; b < 3; b++) {
+      const ba = (b / 3) * Math.PI * 2 + dq * 0.7;
+      const bloom = new THREE.IcosahedronGeometry(0.18, 0);
+      bloom.translate(cx + 16.5 + Math.cos(ba) * 0.24, dqy + 0.52 + (b % 2) * 0.08, dqz + Math.sin(ba) * 0.24);
+      w3DlFlower.push(colorizeForMerge(bloom, '#f5c71a'));
+    }
   }
 
   // 791–800: Ga Đà Lạt semaphore signal & platform benches, greenhouse cisterns, Hồ Đa Thiện 4-post pergola & swan boat,
@@ -5917,12 +7006,7 @@ function buildDaLatLangbiang(ctx: VietnamBuilderContext): THREE.Group {
     w3DlWood.push(new THREE.CylinderGeometry(0.07, 0.09, 3.2, 5).translate(sqX + s * 8.5, sqTopY + 1.6, sqZ + 6.5));
     w3DlFlower.push(colorizeForMerge(new THREE.ConeGeometry(0.45, 0.65, 5).translate(sqX + s * 8.5, sqTopY + 3.45, sqZ + 6.5), '#3ea862'));
   }
-  // 800: Expanded Đồi Thông Ba Lá highland pine clusters framing Crazy-House villas & Radar Hill (deeply rooted -1.2m & >= 3.5m clear!)
-  for (const [px, pz] of [[ch1X - 7.5, ch1Z - 4.5], [rdX - 8.5, rdZ + 4.5], [rdX + 8.5, rdZ - 6.5]] as const) {
-    const py = ctx.getHeight(px, pz);
-    w3DlWood.push(new THREE.CylinderGeometry(0.18, 0.26, 5.8, 5).translate(px, py + 1.8, pz));
-    w3DlFlower.push(colorizeForMerge(new THREE.ConeGeometry(2.4, 5.4, 5).translate(px, py + 6.2, pz), '#1d4f26'));
-  }
+  // 800: Replaced legacy cones with botanical canopy already integrated in DaLatHighlandPineAndFlowerFoliage.
 
   const w3DlWoodM = new THREE.Mesh(mergeNormalized(w3DlWood), ctx.materials.darkWood);
   w3DlWoodM.castShadow = false;
@@ -6014,9 +7098,7 @@ function buildDaLatLangbiang(ctx: VietnamBuilderContext): THREE.Group {
     new THREE.CylinderGeometry(0.06, 0.08, 2.75, 5).translate(dtPierX + 0.65, lakeY + 1.32, dtPierZ - 1.45),
     new THREE.CylinderGeometry(0.06, 0.08, 2.75, 5).translate(dtPierX + 2.95, lakeY + 1.32, dtPierZ - 1.45),
     // 1196: Nhà Sàn K'Ho outdoor Cây Nêu pole & fire-pit
-    new THREE.CylinderGeometry(0.08, 0.12, 6.8, 5).translate(khX + 5.8, khY + 3.4, khZ + 3.2),
-    // 1199: Đà Lạt wooden horse carriage (cx + 15.0, cz + 4.5)
-    new THREE.BoxGeometry(2.4, 1.35, 1.45).translate(cx + 15.0, ctx.getHeight(cx + 15.0, cz + 4.5) + 1.15, cz + 4.5)
+    new THREE.CylinderGeometry(0.08, 0.12, 6.8, 5).translate(khX + 5.8, khY + 3.4, khZ + 3.2)
   );
   w4DlFlower.push(
     colorizeForMerge(new THREE.ConeGeometry(2.1, 1.25, 6).translate(ch2X + 4.5, ch2Y + 3.15, ch2Z), '#d9534f'),
@@ -6027,12 +7109,7 @@ function buildDaLatLangbiang(ctx: VietnamBuilderContext): THREE.Group {
     w4DlPlaster.push(new THREE.BoxGeometry(1.45, 0.18, 0.42).translate(cx + 18.5, ctx.getHeight(cx + 18.5, cz + 26.0) + 0.35 + st * 0.42, cz + 26.0 - st * 0.38));
   }
   w4DlGold.push(new THREE.ConeGeometry(0.32, 0.65, 5).translate(khX + 5.8, khY + 7.1, khZ + 3.2));
-  // 1200: Scenic outer highland pine clusters (>= 7m clear of all villas, tea deck & greenhouses!)
-  for (const [px, pz] of [[fvDlX - 9.0, fvDlZ + 5.5], [cdX + 10.0, cdZ + 6.5], [gh4X + 9.5, gh4Z - 4.5]] as const) {
-    const py = ctx.getHeight(px, pz);
-    w4DlWood.push(new THREE.CylinderGeometry(0.18, 0.26, 5.8, 5).translate(px, py + 1.8, pz));
-    w4DlFlower.push(colorizeForMerge(new THREE.ConeGeometry(2.4, 5.4, 5).translate(px, py + 6.2, pz), '#1d4f26'));
-  }
+  // 1200: Scenic outer highland canopy upgraded in DaLatHighlandPineAndFlowerFoliage.
 
   const w4DlWoodM = new THREE.Mesh(mergeNormalized(w4DlWood), ctx.materials.darkWood);
   w4DlWoodM.castShadow = false;
@@ -6157,12 +7234,7 @@ function buildDaLatLangbiang(ctx: VietnamBuilderContext): THREE.Group {
     w5DlGold.push(new THREE.CylinderGeometry(0.16, 0.22, 0.95, 6).translate(sqX + s * 11.5, sqTopY + 0.55, sqZ - 5.5));
     w5DlFlower.push(colorizeForMerge(new THREE.ConeGeometry(0.32, 0.48, 5).translate(sqX + s * 11.5, sqTopY + 1.25, sqZ - 5.5), '#3ea862'));
   }
-  // 1600: Distant outer highland pine clusters (>= 9m clear of all villas, flower garden & greenhouses!)
-  for (const [px, pz] of [[fv2X - 9.5, fv2Z - 5.5], [fgX + 10.0, fgZ + 6.5], [cdX + 10.5, cdZ - 7.5]] as const) {
-    const py = ctx.getHeight(px, pz);
-    w5DlWood.push(new THREE.CylinderGeometry(0.18, 0.26, 5.8, 5).translate(px, py + 1.8, pz));
-    w5DlFlower.push(colorizeForMerge(new THREE.ConeGeometry(2.4, 5.4, 5).translate(px, py + 6.2, pz), '#1d4f26'));
-  }
+  // 1600: Distant outer highland canopy upgraded in DaLatHighlandPineAndFlowerFoliage.
 
   const w5DlWoodM = new THREE.Mesh(mergeNormalized(w5DlWood), ctx.materials.darkWood);
   w5DlWoodM.castShadow = false;
@@ -6287,7 +7359,7 @@ function buildDaLatLangbiang(ctx: VietnamBuilderContext): THREE.Group {
   w23DlGoldM.castShadow = false;
   group.add(w23DlWoodM, w23DlStoneM, w23DlGoldM);
 
-  group.add(stoneMesh, woodMesh, roofMesh, barkMesh, pineMesh, flowerMesh, bronzeMesh);
+  group.add(stoneMesh, woodMesh, roofMesh, barkMesh, flowerMesh, bronzeMesh);
   ctx.scene.add(group);
   return group;
 }
@@ -6305,7 +7377,7 @@ export function buildVietnamCentralLandmarks(ctx: VietnamBuilderContext): Vietna
 
   // Shared extra materials used across Central landmarks
   const imperialGoldRoofMat = ctx.huePack?.hoangLuuLyMat ?? new THREE.MeshStandardMaterial({
-    color: '#e88616',
+    color: '#c48534',
     normalMap: ctx.pbr.darkRoof.normalMap,
     roughnessMap: ctx.pbr.darkRoof.roughnessMap,
     roughness: 0.24,

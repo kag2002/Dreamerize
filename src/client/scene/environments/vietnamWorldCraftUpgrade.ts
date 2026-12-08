@@ -164,12 +164,14 @@ export function buildVietnamWorldCraftUpgrades(
   const coloredMat =
     ctx.materialLib?.getOrCreateStandard({
       vertexColors: true,
-      roughness: 0.78,
+      roughnessMap: ctx.pbr.timber.roughnessMap,
+      roughness: 0.80,
       metalness: 0.04
     }) ??
     new THREE.MeshStandardMaterial({
       vertexColors: true,
-      roughness: 0.78,
+      roughnessMap: ctx.pbr.timber.roughnessMap,
+      roughness: 0.80,
       metalness: 0.04
     });
 
@@ -193,18 +195,21 @@ export function buildVietnamWorldCraftUpgrades(
   const paintedMat =
     ctx.materialLib?.getOrCreateStandard({
       vertexColors: true,
-      roughness: 0.72,
-      metalness: 0.06
+      roughnessMap: ctx.pbr.plaster.roughnessMap,
+      roughness: 0.76,
+      metalness: 0.04
     }) ??
     new THREE.MeshStandardMaterial({
       vertexColors: true,
-      roughness: 0.72,
-      metalness: 0.06
+      roughnessMap: ctx.pbr.plaster.roughnessMap,
+      roughness: 0.76,
+      metalness: 0.04
     });
 
   const silkCoreMat = ctx.materials.lanternCore ?? ctx.materials.lanternSilk;
   const silkLanternMat = new THREE.MeshStandardMaterial({
     vertexColors: true,
+    roughnessMap: ctx.pbr.plaster.roughnessMap,
     emissive: '#ff6418',
     emissiveIntensity: 1.08,
     roughness: 0.34,
@@ -926,7 +931,7 @@ export function buildVietnamWorldCraftUpgrades(
       const dl = getHoanKiemLakeR(lx, lz);
       if (dl < 0.895 || dl > 0.968) continue;
       const padR = 0.30 + randShore() * 0.18;
-      const pad = createNotchedLotusPadGeometry(padR, 8);
+      const pad = createNotchedLotusPadGeometry(padR, 24);
       pad.rotateY(randShore() * Math.PI * 2);
       pad.translate(lx, WATER_Y + 0.025 + randShore() * 0.02, lz);
       shoreLotusParts.push(colorizeGeo(pad, k % 2 === 0 ? '#286430' : '#367838'));
@@ -940,9 +945,9 @@ export function buildVietnamWorldCraftUpgrades(
           0.5 + randShore() * 0.4,
           randShore() * Math.PI * 2
         );
-        for (const g of fl.stemParts) shoreLotusParts.push(colorizeGeo(g, '#28602c'));
-        for (const g of fl.petalParts) shoreLotusParts.push(colorizeGeo(g, '#ee7ea6'));
-        for (const g of fl.coreParts) shoreLotusParts.push(colorizeGeo(g, '#f0c43c'));
+        for (const g of fl.stemParts) shoreLotusParts.push(colorizeGeo(g, '#2d5e22'));
+        for (const g of fl.petalParts) shoreLotusParts.push(g);
+        for (const g of fl.coreParts) shoreLotusParts.push(g);
       }
     }
   }

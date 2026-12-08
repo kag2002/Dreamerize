@@ -1110,9 +1110,26 @@ function buildBaiDinhHoaLuComplex(
   const voidMat = ctx.materials.darkVoid;
   const lanternSilkMat = ctx.materials.lanternSilk;
   const lanternCoreMat = ctx.materials.lanternCore ?? ctx.materials.whitePlaster;
-  const foliageMat = ctx.materials.jadeRoof ?? ctx.materials.darkRoof;
+  // Botanical alpha-tested leafAtlas foliage material (eliminates glazed ceramic jadeRoof rock blobs on trees & karsts!)
+  const foliageMat = ctx.materialLib
+    ? ctx.materialLib.getOrCreateStandard({
+        map: ctx.pbr.leafAtlas,
+        alphaTest: 0.42,
+        color: '#3c6e2c',
+        roughness: 0.86,
+        metalness: 0.02,
+        side: THREE.DoubleSide
+      })
+    : (ctx.materials.jadeRoof ?? ctx.materials.darkRoof);
   const barkMat = ctx.materials.bark;
-  const waterMat = ctx.huePack?.moatReflectiveWaterMat ?? ctx.materials.jadeRoof ?? ctx.materials.granite;
+  const waterMat = ctx.materialLib
+    ? ctx.materialLib.getOrCreateStandard({
+        color: '#135c4e',
+        roughness: 0.24,
+        metalness: 0.14,
+        envMapIntensity: 0.55
+      })
+    : (ctx.huePack?.moatReflectiveWaterMat ?? ctx.materials.jadeRoof ?? ctx.materials.granite);
 
   // Material geometry accumulators
   // HERO SHADOW MESHES (castShadow = true):
@@ -1224,7 +1241,7 @@ function buildBaiDinhHoaLuComplex(
   const gnR = 4.9;
   // Raised carved octagonal/12-sided stone well curb & inner jade-ring water mirror
   granitePb.cyl(gnR + 0.65, gnR + 0.95, 0.44, 12, gnX, yT1 + 0.22, gnZ);
-  marblePb.cyl(gnR + 0.15, gnR + 0.28, 0.72, 12, gnX, yT1 + 0.36, gnZ);
+  stonePb.cyl(gnR + 0.15, gnR + 0.28, 0.72, 12, gnX, yT1 + 0.36, gnZ);
   voidPb.cyl(gnR - 0.35, gnR - 0.35, 0.16, 12, gnX, yT1 + 0.32, gnZ);
   waterPb.cyl(gnR - 0.32, gnR - 0.32, 0.08, 12, gnX, yT1 + 0.56, gnZ);
   // Floating lotus leaves & blooming lotus blossoms in Giếng Ngọc
@@ -1248,9 +1265,9 @@ function buildBaiDinhHoaLuComplex(
     const z0 = gnZ + Math.sin(a0) * (gnR + 0.05);
     const x1 = gnX + Math.cos(a1) * (gnR + 0.05);
     const z1 = gnZ + Math.sin(a1) * (gnR + 0.05);
-    addCrispLotusPost(marblePb, x0, yT1 + 1.38, z0, 0.9);
+    addCrispLotusPost(stonePb, x0, yT1 + 1.38, z0, 0.9);
     if (seg !== 0) {
-      addCrispStoneBalustrade(marblePb, x0, z0, x1, z1, yT1 + 0.68, 0.78);
+      addCrispStoneBalustrade(stonePb, x0, z0, x1, z1, yT1 + 0.68, 0.78);
     }
   }
   // Stepped stone entry descent on East opening of Giếng Ngọc
@@ -1872,9 +1889,19 @@ function buildBaiDinhHoaLuComplex(
     barkPb.cyl(0.09, 0.15, 0.95, 5, bx, yT2 + 1.02, bz, { rz: 0.14 });
     barkPb.cyl(0.06, 0.09, 0.65, 4, bx + 0.26, yT2 + 1.48, bz, { rz: -0.58 });
     barkPb.cyl(0.06, 0.09, 0.62, 4, bx - 0.24, yT2 + 1.56, bz + 0.12, { rz: 0.52 });
-    foliagePb.sphere(0.46, 5, 3, bx, yT2 + 1.92, bz, [1.35, 0.55, 1.35]);
-    foliagePb.sphere(0.36, 5, 3, bx + 0.46, yT2 + 1.66, bz, [1.3, 0.52, 1.3]);
-    foliagePb.sphere(0.36, 5, 3, bx - 0.44, yT2 + 1.74, bz + 0.14, [1.3, 0.52, 1.3]);
+    for (const [ox, oy, oz, sz] of [
+      [0, 1.92, 0, 1.25],
+      [0.46, 1.66, 0, 0.98],
+      [-0.44, 1.74, 0.14, 0.98]
+    ]) {
+      for (let c = 0; c < 3; c++) {
+        const card = new THREE.PlaneGeometry(sz, sz * 0.72);
+        card.rotateX((c % 2 === 0 ? 1 : -1) * 0.35);
+        card.rotateY((c / 3) * Math.PI + bx * 0.1);
+        card.translate(bx + ox, yT2 + oy, bz + oz);
+        foliagePb.add(card);
+      }
+    }
   }
 
   // --------------------------------------------------------------------------
@@ -2023,21 +2050,42 @@ function buildBaiDinhHoaLuComplex(
   addGroundedTerrace(stonePb, granitePb, ctx, 412.5, -607.2, 26.0, 3.8, yHL - 0.35, 5.0, 0.4);
 
   // 1) DRAMATIC NINH BÌNH LIMESTONE KARST CRAGS — placed strictly BEHIND Hoa Lư (`z = -668..-678`, >= 13m clear of temples!)
-  const karstSpecs: Array<[number, number, number, number, number]> = [
-    [397.5, -669.0, 7.2, 27.5, 101], // Mã Yên Mountain West peak
-    [409.5, -673.5, 7.8, 32.0, 205], // Central limestone pinnacle
-    [421.5, -671.0, 7.4, 29.0, 309], // Twin-horn Hoa Lư karst
-    [430.0, -668.5, 6.4, 25.0, 412]  // East limestone crag
+  const karstSpecs: Array<[number, number, number, number, number, number]> = [
+    [396.5, -670.0, 10.6, 26.0, 101, -1.6], // Mã Yên Mountain West peak
+    [409.5, -675.5, 12.2, 31.0, 205, 1.2],  // Central limestone pinnacle
+    [422.5, -672.0, 11.0, 28.5, 309, -1.1], // Twin-horn Hoa Lư karst
+    [432.5, -669.5, 9.8, 24.0, 412, 1.8]    // East limestone crag
   ];
-  for (const [kx, kz, kr, kh, kSeed] of karstSpecs) {
-    const ky = ctx.getHeight(kx, kz) - 3.8;
-    const karstGeo = createHaLongKarstGeometry(kSeed, kr, kh + 3.8, 0.3, -0.2);
+  for (const [kx, kz, kr, kh, kSeed, kLean] of karstSpecs) {
+    const ky = ctx.getHeight(kx, kz) - 4.5;
+    const karstGeo = createHaLongKarstGeometry(kSeed, kr, kh + 4.5, kLean, -0.35);
     karstGeo.translate(kx, ky, kz);
-    stonePb.add(karstGeo);
-    // Emerald mountain-crest karst vegetation cap strictly on upper crag summit
-    const capPuff = createSculptedRockGeometry(kSeed + 77, kr * 0.62, 1.8, kr * 0.62, 0);
-    capPuff.translate(kx, ky + kh + 2.4, kz);
-    foliagePb.add(capPuff);
+    granitePb.add(karstGeo);
+    // Secondary rugged limestone buttress crags for authentic Ninh Bình massif silhouette
+    for (let b = 0; b < 3; b++) {
+      const ba = (b / 3) * Math.PI * 2 + kSeed * 0.7;
+      const buttH = (kh + 4.5) * (0.44 + (b % 2) * 0.18);
+      const butt = createHaLongKarstGeometry(kSeed + 31 + b * 17, kr * 0.62, buttH, Math.cos(ba) * 1.1, Math.sin(ba) * 1.1);
+      butt.translate(kx + Math.cos(ba) * kr * 0.52, ky, kz + Math.sin(ba) * kr * 0.52);
+      granitePb.add(butt);
+    }
+    // Lush multi-layered tropical leafAtlas karst jungle draping upper limestone shoulders & ledges (ZERO green rock saucers!)
+    for (let f = 0; f < 16; f++) {
+      const fa = (f / 16) * Math.PI * 2 + kSeed * 0.5;
+      const fracH = 0.28 + (f % 6) * 0.12;
+      const rOff = kr * (0.48 + (f % 3) * 0.16);
+      const sprayW = kr * (0.34 + (f % 3) * 0.09);
+      const sx = kx + Math.cos(fa) * rOff + kLean * fracH * 0.5;
+      const sy = ky + (kh + 4.5) * fracH;
+      const sz = kz + Math.sin(fa) * rOff;
+      for (let c = 0; c < 3; c++) {
+        const card = new THREE.PlaneGeometry(sprayW, sprayW * 0.85);
+        card.rotateX((c % 2 === 0 ? 1 : -1) * 0.34);
+        card.rotateY(fa + (c / 3) * Math.PI);
+        card.translate(sx, sy, sz);
+        foliagePb.add(card);
+      }
+    }
   }
 
   // 2) SÔNG SÀO KHÊ & CẦU ĐÁ ĐÔNG (`z = -612.2`, `x = 395..430`)
@@ -2318,19 +2366,62 @@ function buildBaiDinhHoaLuComplex(
     crimsonPb.box(1.22, 0.10, 0.06, b.x + 0.60, b.y + 5.22, b.z);
   }
 
-  // Ornamental courtyard bonsai / Bodhi trees on wide terrace margins (>= 7m clear of every roof!)
-  for (const [tx, ty, tz] of [
-    [495.5, yT1, -585.5],
-    [497.5, yT1, -596.0],
-    [453.0, yT3, -654.0],
-    [491.0, yT3, -654.0]
+  // Helper to plant authentic botanical leafAtlas Bodhi / mountain forest trees (ZERO rock-blob canopies!)
+  const addBaiDinhBotanicalTree = (tx: number, ty: number, tz: number, scale: number, seed: number, hasPlanter: boolean) => {
+    if (hasPlanter) {
+      stonePb.cyl(1.15, 1.28, 0.54, 8, tx, ty + 0.27, tz);
+    }
+    const trunkH = 3.8 * scale;
+    barkPb.cyl(0.16 * scale, 0.32 * scale, trunkH, 6, tx, ty + trunkH * 0.5 + (hasPlanter ? 0.35 : -0.15), tz);
+    const crownBaseY = ty + trunkH + (hasPlanter ? 0.2 : -0.2);
+    for (let t = 0; t < 3; t++) {
+      const rTier = (2.6 - t * 0.52) * scale;
+      const yTier = crownBaseY + t * 1.15 * scale;
+      for (let c = 0; c < 4; c++) {
+        const ang = (c / 4) * Math.PI * 2 + seed * 0.6 + t * 0.8;
+        const card = new THREE.PlaneGeometry(rTier * 1.65, rTier * 1.25);
+        card.rotateX((c % 2 === 0 ? 1 : -1) * 0.30);
+        card.rotateY(ang);
+        card.translate(tx + Math.cos(ang) * rTier * 0.28, yTier, tz + Math.sin(ang) * rTier * 0.28);
+        foliagePb.add(card);
+      }
+    }
+  };
+
+  // Grand Ancient Bodhi (*Cây Bồ Đề*) & Sacred Temple Trees framing Bái Đính's 3 wide terracotta courtyards (keeping Tháp Chuông sightline 100% open!)
+  for (const [tx, ty, tz, sc, sd] of [
+    [495.5, yT1, -585.5, 1.25, 11],
+    [497.5, yT1, -596.0, 1.15, 17],
+    [445.5, yT1, -580.5, 1.15, 23],
+    [493.5, yT2, -614.0, 1.18, 37],
+    [449.5, yT2, -633.5, 1.12, 41],
+    [492.5, yT2, -632.0, 1.15, 43],
+    [453.0, yT3, -654.0, 1.28, 47],
+    [491.0, yT3, -654.0, 1.28, 53]
   ]) {
-    stonePb.cyl(0.95, 1.05, 0.48, 6, tx, ty + 0.24, tz);
-    barkPb.cyl(0.16, 0.26, 2.4, 5, tx, ty + 1.3, tz);
-    const crown = createSculptedRockGeometry(Math.round(tx + Math.abs(tz)), 1.45, 1.05, 1.45, 1);
-    crown.translate(tx, ty + 2.75, tz);
-    foliagePb.add(crown);
+    addBaiDinhBotanicalTree(tx, ty, tz, sc, sd, true);
   }
+
+  // Dense Ninh Bình Sacred Mountain Forest blanketing previously bald Núi Đính green slope (right, x = 508..605, z = -745..-615)
+  // AND verdant imperial garden grove along Hoa Lư green foreground valley (left, x = 402..436, z = -603..-574)!
+  const bdForestSpots: Array<[number, number, number]> = [
+    // Right hillside (Núi Đính slope & skyline ridge behind 13-tier Bảo Tháp Xá Lợi)
+    [514, -636, 1.55], [524, -646, 1.75], [534, -656, 1.90], [546, -666, 2.05], [558, -676, 2.20],
+    [522, -664, 1.75], [536, -674, 1.95], [550, -684, 2.15], [564, -694, 2.25], [578, -704, 2.35],
+    [532, -686, 1.90], [548, -696, 2.10], [564, -708, 2.25], [580, -718, 2.40], [596, -728, 2.50],
+    [542, -706, 2.05], [558, -718, 2.20], [574, -730, 2.35], [590, -740, 2.45], [516, -652, 1.65],
+    [528, -628, 1.65], [540, -638, 1.85], [554, -648, 2.00], [568, -658, 2.15], [582, -668, 2.25],
+    [546, -622, 1.80], [560, -632, 1.95], [574, -642, 2.10], [588, -652, 2.25], [602, -662, 2.35],
+    [510, -672, 1.70], [524, -682, 1.85], [538, -692, 2.00], [552, -702, 2.15], [568, -716, 2.30],
+    // Left Hoa Lư garden valley & Sào Khê riverbank trees (strictly clear of POI 18 foreground lens!)
+    [402, -596, 1.25], [412, -598, 1.15], [424, -600, 1.18], [434, -602, 1.18],
+    [405, -584, 1.32], [418, -586, 1.20], [430, -588, 1.12],
+    [410, -574, 1.28], [422, -576, 1.18], [398, -604, 1.35], [436, -646, 1.30], [438, -658, 1.40]
+  ];
+  bdForestSpots.forEach(([fx, fz, fsc], idx) => {
+    const fy = ctx.getHeight(fx, fz);
+    addBaiDinhBotanicalTree(fx, fy, fz, fsc, 700 + idx * 13, false);
+  });
 
   // Emit merged meshes — ONLY the 3 Bái Đính / Hoa Lư hero meshes have castShadow = true!
   emitBuilderMesh(group, stupaHeroBrickPb, crimsonMat, 'BaiDinhStupa13StoryHero', true, true, 2.2);
@@ -2483,7 +2574,7 @@ function buildYenTuSacredMountainComplex(
     [256.0, yFoot + 5.5, -804.0, 12.0, 14.0, 10.0, 715]
   ];
   for (const [rx, ry, rz, sx, sy, sz, rSeed] of mountainCrags) {
-    const crag = createSculptedRockGeometry(rSeed, sx, sy, sz, 1);
+    const crag = createSculptedRockGeometry(rSeed, sx, sy, sz, 2);
     crag.translate(rx, ry, rz);
     mountainHeroGranitePb.add(crag);
     // Sub-skirt plinth beneath each crag so zero floating rock bellies ever appear on steep slopes
@@ -2491,18 +2582,52 @@ function buildYenTuSacredMountainComplex(
     mountainHeroGranitePb.box(sx * 1.15, skirtH, sz * 1.15, rx, mountainBotY + skirtH * 0.5, rz);
   }
 
-  // Mountain Mist-Pine & Cliff Shrub Tufts on outer granite shoulders (>= 12m clear of all temples!)
-  for (const [fx, fy, fz, fr, fSeed] of [
-    [206.0, yHoaYen + 8.8, -765.0, 3.2, 801],
-    [274.0, yHoaYen + 9.0, -766.0, 3.2, 802],
-    [209.0, yPhatHoang + 12.0, -790.0, 3.4, 803],
-    [271.0, yPhatHoang + 12.2, -790.5, 3.4, 804],
-    [222.5, ySummit - 2.2, -812.0, 2.4, 805],
-    [257.5, ySummit - 2.2, -812.0, 2.4, 806]
-  ]) {
-    const tuft = createSculptedRockGeometry(fSeed, fr, fr * 0.55, fr, 0);
-    tuft.translate(fx, fy, fz);
-    foliagePb.add(tuft);
+  // Natural craggy granite cliff outcrops breaking up the front retaining wall below Quảng Trường Phật Hoàng
+  // (Leaving central pilgrim staircase x = 236..244 completely unobstructed!)
+  const frontCliffOutcrops: Array<[number, number, number, number, number, number, number]> = [
+    [224.5, yHoaYen + 4.8, -781.2, 5.2, 6.2, 3.2, 741],
+    [231.8, yHoaYen + 3.6, -781.4, 4.4, 5.2, 2.8, 742],
+    [248.2, yHoaYen + 3.8, -781.4, 4.4, 5.2, 2.8, 743],
+    [255.5, yHoaYen + 4.8, -781.2, 5.2, 6.2, 3.2, 744],
+    // Craggy summit cliff buttresses flanking Chùa Đồng approach
+    [228.0, yPhatHoang + 4.2, -804.5, 5.8, 6.8, 4.8, 745],
+    [254.2, yPhatHoang + 4.5, -804.5, 5.6, 6.8, 4.8, 746]
+  ];
+  for (const [rx, ry, rz, sx, sy, sz, rSeed] of frontCliffOutcrops) {
+    const outRock = createSculptedRockGeometry(rSeed, sx, sy, sz, 2);
+    outRock.translate(rx, ry, rz);
+    mountainHeroGranitePb.add(outRock);
+  }
+
+  // Authentic Grounded Ancient Yên Tử *Xích Tùng* Mountain Pines & *Trúc Vàng* Bamboo Groves!
+  // (REPLACES all 6 floating green UFO saucer blobs that previously hovered above mountain peaks!)
+  const upperSacredPines: Array<[number, number, number, number, number]> = [
+    // Flanking Quảng Trường Phật Hoàng stone cliff terraces (rooted directly into yPhatHoang!)
+    [224.2, yPhatHoang, -785.0, 1.05, 811],
+    [255.8, yPhatHoang, -785.0, 1.02, 812],
+    [223.8, yPhatHoang, -794.5, 1.12, 813],
+    [256.2, yPhatHoang, -794.5, 1.08, 814],
+    // Framing the Hoa Yên upper approach wall flanking the staircase
+    [227.2, yHoaYen, -777.8, 0.96, 815],
+    [252.8, yHoaYen, -777.8, 0.98, 816],
+    // Rooted into flanking outer granite cliff shoulders (verified seated inside rock crags!)
+    [211.5, yPhatHoang + 5.2, -790.0, 1.18, 817],
+    [268.5, yPhatHoang + 5.4, -790.5, 1.18, 818],
+    // Sacred gnarled mist-pines deeply rooted into the summit rock buttresses flanking Chùa Đồng
+    [228.2, yPhatHoang + 7.2, -805.2, 0.92, 819],
+    [253.8, yPhatHoang + 7.4, -805.2, 0.90, 820]
+  ];
+  for (const [px, py, pz, pScale, pSeed] of upperSacredPines) {
+    addAncientXichTungPine(barkPb, foliagePb, px, py - 0.15, pz, pScale, pSeed);
+  }
+  // Golden Yên Tử mountain bamboo clusters (*Trúc Vàng Yên Tử*) softening the cliff ledges
+  for (const [bx, by, bz, bScale, bSeed] of [
+    [232.2, yHoaYen, -778.6, 0.95, 831],
+    [247.8, yHoaYen, -778.6, 0.95, 832],
+    [225.4, yPhatHoang, -790.0, 0.92, 833],
+    [254.6, yPhatHoang, -790.0, 0.92, 834]
+  ] as const) {
+    addGoldenBambooCluster(bambooPb, foliagePb, bx, by - 0.10, bz, bScale, bSeed);
   }
 
   // --------------------------------------------------------------------------

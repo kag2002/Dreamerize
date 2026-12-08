@@ -183,8 +183,10 @@ export class AudioManager implements IAudioManager {
     return Boolean(this.synth?.playing || this.activeBufferSource || this.activeMediaElement);
   }
 
-  // FFT data array cache
+  // FFT data array & zero-allocation output buffer
   private fftDataArray: Uint8Array<ArrayBuffer> | null = null;
+  private readonly fftEnergyOut = { bass: 0, mid: 0, treble: 0 };
+  private lastAppliedWindGain: number = -1;
 
   // Bound listeners for cleanup
   private gestureListeners: Array<{ event: string; handler: () => void }> = [];
@@ -506,12 +508,28 @@ export class AudioManager implements IAudioManager {
    * with explicit ended + timeupdate wraparound guards for continuous gapless looping,
    * falling back to fetch + decodeAudioData when unavailable (e.g. unit tests).
    */
+  private isSafeAudioSourceUrl(rawUrl: string): boolean {
+    const trimmed = typeof rawUrl === 'string' ? rawUrl.trim() : '';
+    if (!trimmed || trimmed.length > 2048 || /[\u0000-\u001F\u007F]/.test(trimmed)) {
+      return false;
+    }
+    if (trimmed.startsWith('/')) {
+      return !trimmed.startsWith('//') && !trimmed.includes('..');
+    }
+    try {
+      const parsed = new URL(trimmed);
+      return parsed.protocol === 'https:' || parsed.protocol === 'http:' || parsed.protocol === 'blob:';
+    } catch {
+      return false;
+    }
+  }
+
   private async loadBufferAndPlay(
     sourceUrl: string,
     loop: boolean,
     token: number = this.playbackToken
   ): Promise<void> {
-    if (!this.ctx) return;
+    if (!this.ctx || !this.isSafeAudioSourceUrl(sourceUrl)) return;
 
     const isPlaylist = this.activePlaylist.length > 1;
     const elementLoop = loop && !isPlaylist;
@@ -754,8 +772,8 @@ export class AudioManager implements IAudioManager {
     const targetWind = Math.min(1.0, 0.15 + (clampedSpeed / 7.0) * 0.55);
     this.currentWindGain = targetWind;
 
-    if (this.windGain && this.ctx) {
-      this.windGain.gain.value = targetWind;
+    if (this.windGain && this.ctx && Math.abs(targetWind - this.lastAppliedWindGain) >= 0.004) {
+      this.lastAppliedWindGain = targetWind;
       try {
         this.windGain.gain.setTargetAtTime(targetWind, this.ctx.currentTime, 0.05);
       } catch {
@@ -805,15 +823,24 @@ export class AudioManager implements IAudioManager {
    * Normalized to [0.0 - 1.0].
    */
   public getFFTEnergy(): { bass: number; mid: number; treble: number } {
+    const out = this.fftEnergyOut;
     if (!this.analyser || !this.fftDataArray) {
-      return { bass: 0, mid: 0, treble: 0 };
+      out.bass = 0;
+      out.mid = 0;
+      out.treble = 0;
+      return out;
     }
 
     try {
       this.analyser.getByteFrequencyData(this.fftDataArray);
 
       const totalBins = this.fftDataArray.length; // 32 bins
-      if (totalBins === 0) return { bass: 0, mid: 0, treble: 0 };
+      if (totalBins === 0) {
+        out.bass = 0;
+        out.mid = 0;
+        out.treble = 0;
+        return out;
+      }
 
       // Frequency distribution across 32 bins:
       // Bass: bins 0..3 (~0 to ~250 Hz)
@@ -843,13 +870,16 @@ export class AudioManager implements IAudioManager {
         countTreble++;
       }
 
-      const bass = countBass > 0 ? (sumBass / countBass) / 255 : 0;
-      const mid = countMid > 0 ? (sumMid / countMid) / 255 : 0;
-      const treble = countTreble > 0 ? (sumTreble / countTreble) / 255 : 0;
+      out.bass = countBass > 0 ? (sumBass / countBass) / 255 : 0;
+      out.mid = countMid > 0 ? (sumMid / countMid) / 255 : 0;
+      out.treble = countTreble > 0 ? (sumTreble / countTreble) / 255 : 0;
 
-      return { bass, mid, treble };
+      return out;
     } catch {
-      return { bass: 0, mid: 0, treble: 0 };
+      out.bass = 0;
+      out.mid = 0;
+      out.treble = 0;
+      return out;
     }
   }
 

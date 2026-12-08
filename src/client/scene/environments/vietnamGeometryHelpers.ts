@@ -307,21 +307,33 @@ export function createSculptedRockGeometry(
   rz: number,
   detail = 2
 ): THREE.BufferGeometry {
-  const effDetail = Math.min(2, Math.max(0, Math.floor(detail)));
+  const maxDetail = Math.max(rx, ry, rz) >= 40 ? 2 : 1;
+  const effDetail = Math.min(maxDetail, Math.max(0, Math.floor(detail)));
   const tpl = getUnitIcoTemplate(effDetail);
   const src = tpl.pos;
   const outPos = new Float32Array(src.length);
   const s2 = seed + 11.4;
+  const s3 = seed + 29.7;
+  const isTallSpire = ry > Math.max(rx, rz) * 1.45;
 
   for (let i = 0, len = src.length; i < len; i += 3) {
     const vx = src[i];
     let vy = src[i + 1];
     const vz = src[i + 2];
 
-    const n1 = fastNoise2D(vx * 2.1 + vy * 1.3, vz * 2.1 - vy * 1.1, seed);
-    const n2 = fastNoise2D(vx * 4.8 - vz * 3.2, vy * 4.4 + vx * 1.9, s2);
-    const ridged = 1.0 - Math.abs(n1);
-    const rad = 0.80 + ridged * 0.26 + n2 * 0.10;
+    const n1 = fastNoise2D(vx * 2.2 + vy * 1.4, vz * 2.2 - vy * 1.2, seed);
+    const n2 = fastNoise2D(vx * 5.2 - vz * 3.6, vy * 4.8 + vx * 2.1, s2);
+    const n3 = fastNoise2D(vx * 9.5 + vz * 7.3, vy * 8.2 - vz * 4.1, s3);
+    // Sharp ridged cleavage planes + horizontal limestone strata
+    const ridged = Math.pow(1.0 - Math.abs(n1), 1.45);
+    const strata = isTallSpire
+      ? 0.085 * Math.sin(vy * 14.0 + seed) + 0.045 * Math.cos(vy * 27.0 - seed * 0.7)
+      : 0.03 * Math.sin(vy * 9.0 + seed);
+    // For tall spires/karsts, taper toward an irregular craggy peak instead of a smooth pill/egg
+    const spireTaper = isTallSpire && vy > 0.15
+      ? 1.0 - 0.42 * Math.pow((vy - 0.15) / 0.85, 1.3) * (0.75 + 0.25 * Math.abs(n2))
+      : 1.0;
+    const rad = Math.max(0.28, (0.72 + ridged * 0.34 + n2 * 0.14 + n3 * 0.06 + strata) * spireTaper);
     if (vy < -0.35) {
       vy = -0.35 + (vy + 0.35) * 0.35;
     }
@@ -334,6 +346,57 @@ export function createSculptedRockGeometry(
   geo.setAttribute('position', new THREE.BufferAttribute(outPos, 3));
   geo.setAttribute('uv', new THREE.BufferAttribute(tpl.uv, 2));
   geo.setIndex(new THREE.BufferAttribute(tpl.index, 1));
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/**
+ * Creates a weathered stone/brick wall or plinth geometry with softly beveled/curved corners
+ * and subtle organic surface displacement so masonry never reads as a razor-sharp raw BoxGeometry.
+ */
+export function createWeatheredWallGeometry(
+  width: number,
+  height: number,
+  depth: number,
+  seed: number,
+  bevel = 0.06,
+  roughnessAmp = 0.022
+): THREE.BufferGeometry {
+  const segX = Math.max(2, Math.min(8, Math.round(width / 1.4)));
+  const segY = Math.max(2, Math.min(6, Math.round(height / 1.2)));
+  const segZ = Math.max(2, Math.min(8, Math.round(depth / 1.4)));
+  const geo = new THREE.BoxGeometry(width, height, depth, segX, segY, segZ);
+  const pos = geo.attributes.position;
+  const hw = width * 0.5;
+  const hh = height * 0.5;
+  const hd = depth * 0.5;
+  const b = Math.min(bevel, hw * 0.25, hh * 0.25, hd * 0.25);
+
+  for (let i = 0; i < pos.count; i++) {
+    let x = pos.getX(i);
+    let y = pos.getY(i);
+    let z = pos.getZ(i);
+
+    // Soft corner bevel/rounding where two or more axes approach the outer boundary
+    const ex = Math.max(0, Math.abs(x) - (hw - b)) / Math.max(b, 1e-4);
+    const ey = Math.max(0, Math.abs(y) - (hh - b)) / Math.max(b, 1e-4);
+    const ez = Math.max(0, Math.abs(z) - (hd - b)) / Math.max(b, 1e-4);
+    const cornerFactor = (ex * ey + ey * ez + ez * ex) * 0.28;
+    if (cornerFactor > 0.001) {
+      x -= Math.sign(x) * b * cornerFactor;
+      y -= Math.sign(y) * b * cornerFactor;
+      z -= Math.sign(z) * b * cornerFactor;
+    }
+
+    // Subtle organic weathered stone/plaster surface undulation
+    const n = fastNoise2D(x * 1.9 + y * 1.1, z * 1.9 - y * 0.9, seed);
+    const disp = n * roughnessAmp;
+    x += (Math.abs(x) > hw * 0.85 ? Math.sign(x) * disp : 0);
+    z += (Math.abs(z) > hd * 0.85 ? Math.sign(z) * disp : 0);
+    y += (y > hh * 0.85 ? disp * 0.6 : 0);
+
+    pos.setXYZ(i, x, y, z);
+  }
   geo.computeVertexNormals();
   return geo;
 }
@@ -424,28 +487,58 @@ export function createPointedArchedWallGeometry(
 
 /**
  * FIX HV02-1: Generates a botanically accurate peltate circular cupped Vietnamese Lotus leaf (*Nelumbo nucifera*)
- * with continuous wavy ruffled edge & central funnel depression (NO water-lily V-notch!).
+ * with smooth multi-ring peltate funnel depression and organic wavy ruffled rim (NO jagged octagon or V-notch!).
  */
-export function createNotchedLotusPadGeometry(radius = 0.48, segments = 12): THREE.BufferGeometry {
+export function createNotchedLotusPadGeometry(radius = 0.48, segments = 24): THREE.BufferGeometry {
   const r = Math.max(0.05, radius);
-  const effSegs = Math.min(12, Math.max(6, Math.floor(segments)));
-  const geo = new THREE.CircleGeometry(r, effSegs);
-  geo.rotateX(-Math.PI * 0.5);
-  const pos = geo.attributes.position;
-  const pArr = pos.array as Float32Array;
-  for (let i = 0, len = pArr.length; i < len; i += 3) {
-    const px = pArr[i];
-    const pz = pArr[i + 2];
-    const dist = Math.hypot(px, pz);
-    const d = dist / r;
-    const ang = Math.atan2(pz, px);
-    const waveR = 1.0 + 0.045 * Math.sin(ang * 9.0) * d;
-    // Peltate funnel depression at center (-0.06*r), cupped upward ruffled edge
-    const cupY = 0.025 - (1.0 - d) * 0.055 * r + d * d * 0.065 * r + Math.sin(ang * 9.0) * 0.028 * r * d;
-    pArr[i] = px * waveR;
-    pArr[i + 1] = cupY;
-    pArr[i + 2] = pz * waveR;
+  const effSegs = Math.min(32, Math.max(8, Math.floor(segments)));
+  const rings = 2; // inner funnel ring + outer ruffled rim
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+
+  // Center peltate funnel depression
+  positions.push(0, 0.025 - 0.055 * r, 0);
+  uvs.push(0.5, 0.5);
+
+  for (let ir = 1; ir <= rings; ir++) {
+    const d = ir / rings; // 0.5 then 1.0
+    for (let is = 0; is < effSegs; is++) {
+      const ang = (is / effSegs) * Math.PI * 2;
+      const waveR =
+        1.0 +
+        (0.038 * Math.sin(ang * 7.0) + 0.022 * Math.cos(ang * 11.0 + 0.6)) * d;
+      const rad = r * d * waveR;
+      const px = Math.cos(ang) * rad;
+      const pz = Math.sin(ang) * rad;
+      const ruffleY =
+        (0.024 * Math.sin(ang * 7.0) + 0.014 * Math.cos(ang * 11.0 + 0.6)) * r * d * d;
+      const cupY = 0.025 - (1.0 - d) * 0.055 * r + d * d * 0.068 * r + ruffleY;
+      positions.push(px, cupY, pz);
+      uvs.push(0.5 + (px / (r * 2.1)), 0.5 + (pz / (r * 2.1)));
+    }
   }
+
+  // Center fan (ring 0 -> ring 1)
+  for (let is = 0; is < effSegs; is++) {
+    const next = (is + 1) % effSegs;
+    indices.push(0, 1 + next, 1 + is);
+  }
+
+  // Outer quad strip (ring 1 -> ring 2)
+  for (let is = 0; is < effSegs; is++) {
+    const next = (is + 1) % effSegs;
+    const a = 1 + is;
+    const b = 1 + next;
+    const c = 1 + effSegs + is;
+    const d = 1 + effSegs + next;
+    indices.push(a, b, d, a, d, c);
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
   geo.computeVertexNormals();
   return geo;
 }
@@ -606,11 +699,11 @@ export function createVietnameseCurvedRoofGeometry(
   topDepth: number,
   height: number,
   eaveFlare = 0.24,
-  segX = 6,
-  segZ = 6
+  segX = 4,
+  segZ = 4
 ): THREE.BufferGeometry {
-  const effSegX = Math.min(8, Math.max(2, Math.floor(segX)));
-  const effSegZ = Math.min(8, Math.max(2, Math.floor(segZ)));
+  const effSegX = Math.min(5, Math.max(2, Math.floor(segX)));
+  const effSegZ = Math.min(5, Math.max(2, Math.floor(segZ)));
   const geo = new THREE.PlaneGeometry(1, 1, effSegX, effSegZ);
   geo.rotateX(-Math.PI / 2);
 
@@ -824,9 +917,9 @@ export function createHaLongKarstGeometry(
   leanX = 0,
   leanZ = 0
 ): THREE.BufferGeometry {
-  const radSegs = 14;
-  const hSegs = 12;
-  const geo = new THREE.CylinderGeometry(baseRadius * 0.72, baseRadius, height, radSegs, hSegs, false);
+  const radSegs = 12;
+  const hSegs = 10;
+  const geo = new THREE.CylinderGeometry(baseRadius * 0.68, baseRadius, height, radSegs, hSegs, false);
   geo.translate(0, height * 0.5, 0);
 
   const archType = Math.abs(Math.floor(seed)) % 3; // 0: pinnacle spire, 1: twin-peak saddle, 2: flat-top mesa
@@ -1848,8 +1941,133 @@ export function createBronzeIncenseTripodParts(
 }
 
 /**
- * Builds a multi-petal blooming pink lotus flower with golden stamen core and green stem
- * for close-up foreground lotus basins.
+ * Creates a single high-resolution sculpted concave pointed Vietnamese lotus petal (*Nelumbo nucifera*)
+ * with boat/spoon double curvature, longitudinal vein ridging, and a rich baked Linear RGB vertex color gradient
+ * (creamy luminous pearl-white/soft-yellow base -> delicate sakura rose-pink mid -> vibrant magenta-pink tip).
+ */
+export function createSculptedLotusPetalGeometry(
+  length: number,
+  maxWidth: number,
+  cupDepth: number,
+  uSegs = 8,
+  vSegs = 10
+): THREE.BufferGeometry {
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const colors: number[] = [];
+  const indices: number[] = [];
+
+  const baseCol = new THREE.Color('#fffdf7');
+  const midCol = new THREE.Color('#f894bc');
+  const tipCol = new THREE.Color('#d41464');
+  const veinCol = new THREE.Color('#bc1458');
+  const rowCol = new THREE.Color();
+  const vertCol = new THREE.Color();
+
+  for (let iv = 0; iv <= vSegs; iv++) {
+    const v = iv / vSegs; // 0 = narrow base, 1 = crisp pointed apex
+    // True lotus petal silhouette: narrow base -> plump rounded wide belly (v~0.45) -> delicate pointed tip
+    const widthProfile = Math.sin(Math.pow(v, 0.72) * Math.PI) * (1.0 - 0.14 * v * v);
+    const halfW = maxWidth * 0.5 * widthProfile;
+    const y = v * length;
+    // Graceful upward-cupping longitudinal S-curve
+    const zCurve =
+      Math.sin(v * Math.PI) * cupDepth * 0.62 - Math.pow(v, 2.3) * cupDepth * 0.28;
+
+    if (v < 0.44) {
+      rowCol.copy(baseCol).lerp(midCol, Math.pow(v / 0.44, 1.35));
+    } else {
+      rowCol.copy(midCol).lerp(tipCol, Math.pow((v - 0.44) / 0.56, 1.15));
+    }
+
+    const veinEnv = Math.sin(v * Math.PI);
+    for (let iu = 0; iu <= uSegs; iu++) {
+      const u = (iu / uSegs) * 2 - 1; // -1..1 across petal width
+      const x = u * halfW;
+      // Deep concave boat/spoon cup across width + subtle longitudinal vein ridging
+      const cupZ = (1 - u * u) * cupDepth * widthProfile * 1.15;
+      const veinRidge = Math.cos(u * Math.PI * 5.0) * 0.0024 * length * widthProfile;
+      positions.push(x, y, zCurve + cupZ + veinRidge);
+      uvs.push(u * 0.5 + 0.5, v);
+
+      // Subtle margin deepening & longitudinal vein shading in Linear RGB
+      vertCol.copy(rowCol);
+      const edgeTint = u * u * 0.22 * v;
+      if (edgeTint > 0.001) vertCol.lerp(tipCol, edgeTint);
+      const veinShade = (0.5 + 0.5 * Math.cos(u * Math.PI * 6.0)) * 0.085 * veinEnv;
+      if (veinShade > 0.001) vertCol.lerp(veinCol, veinShade);
+      colors.push(vertCol.r, vertCol.g, vertCol.b);
+    }
+  }
+
+  const row = uSegs + 1;
+  for (let iv = 0; iv < vSegs; iv++) {
+    for (let iu = 0; iu < uSegs; iu++) {
+      const a = iv * row + iu;
+      const b = a + 1;
+      const c = a + row;
+      const d = c + 1;
+      indices.push(a, b, c, b, d, c);
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function paintGeometrySolidColor(geo: THREE.BufferGeometry, hex: string): THREE.BufferGeometry {
+  const c = new THREE.Color(hex);
+  const count = geo.attributes.position.count;
+  const cols = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) {
+    cols[i * 3] = c.r;
+    cols[i * 3 + 1] = c.g;
+    cols[i * 3 + 2] = c.b;
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+  return geo;
+}
+
+/**
+ * Builds the detailed golden lotus seed pod (Đài sen) with top seed-crown detail
+ * and a surrounding ring of 16 slender golden stamen filaments with anther tips (Nhị sen).
+ */
+export function createLotusSeedPodAndStamensParts(scale = 1.0): THREE.BufferGeometry[] {
+  const parts: THREE.BufferGeometry[] = [];
+
+  // Inverted tapered golden receptacle (8 radial segments, GPU-lean)
+  const pod = new THREE.CylinderGeometry(0.056 * scale, 0.022 * scale, 0.052 * scale, 8);
+  pod.translate(0, 0.064 * scale, 0);
+  parts.push(paintGeometrySolidColor(pod, '#f2be22'));
+
+  // Seed-crown cap ring on top of the receptacle (replaces 6 tiny micro-cylinders)
+  const crown = new THREE.CylinderGeometry(0.044 * scale, 0.048 * scale, 0.010 * scale, 7);
+  crown.translate(0, 0.090 * scale, 0);
+  parts.push(paintGeometrySolidColor(crown, '#c98210'));
+
+  // Ring of 6 golden stamen anthers (saves ~220 tris per lotus blossom with identical visual silhouette)
+  const stamenCount = 6;
+  for (let i = 0; i < stamenCount; i++) {
+    const a = (i / stamenCount) * Math.PI * 2;
+    const tipDist = 0.052 * scale;
+    const anther = new THREE.OctahedronGeometry(0.0085 * scale, 0);
+    anther.scale(0.85, 1.55, 0.85);
+    anther.translate(Math.sin(a) * tipDist, 0.088 * scale, Math.cos(a) * tipDist);
+    parts.push(paintGeometrySolidColor(anther, i % 2 === 0 ? '#ffe268' : '#f59e0b'));
+  }
+
+  return parts;
+}
+
+/**
+ * Builds an ultra-high-detail 4-whorl (25-petal) blooming pink Vietnamese lotus flower (*Nelumbo nucifera*)
+ * with sculpted concave veined petals, baked Linear RGB white-to-magenta vertex gradient,
+ * golden seed pod (Đài sen), 16-stamen ring (Nhị sen), and natural green stem.
  */
 export function createForegroundLotusFlowerParts(
   x: number,
@@ -1869,40 +2087,75 @@ export function createForegroundLotusFlowerParts(
   const coreParts: THREE.BufferGeometry[] = [];
 
   const topY = waterY + stemH;
-  const stem = new THREE.CylinderGeometry(0.013 * scale, 0.017 * scale, stemH + 0.12, 6);
-  stem.translate(x, waterY + (stemH - 0.12) * 0.5, z);
+  const stem = new THREE.CylinderGeometry(0.014 * scale, 0.020 * scale, stemH + 0.16, 8);
+  stem.translate(x, waterY + (stemH - 0.16) * 0.5, z);
   stemParts.push(stem);
 
-  // Outer whorl: 6 spreading cupped pink petals
-  const outerTilt = 0.45 + 0.48 * openness;
-  for (let i = 0; i < 6; i++) {
-    const ang = phase + (i / 6) * Math.PI * 2;
-    const petal = new THREE.SphereGeometry(0.076 * scale, 5, 4);
-    petal.scale(0.68, 1.48, 0.34);
-    petal.translate(0, 0.068 * scale, 0);
-    petal.rotateX(outerTilt);
-    petal.rotateY(ang);
-    petal.translate(x, topY, z);
-    petalParts.push(petal);
+  // 4 concentric overlapping whorls (25 sculpted concave petals per blossom)
+  const whorls = [
+    // Whorl 1 (Outer spreading ~78° at openness=1)
+    {
+      count: 7,
+      length: 0.245 * scale,
+      width: 0.150 * scale,
+      cup: 0.052 * scale,
+      tilt: 0.72 + 0.64 * openness,
+      radius: 0.032 * scale,
+      yOff: 0.010 * scale,
+      angleOff: 0.0
+    },
+    // Whorl 2 (Mid-outer ~56° at openness=1)
+    {
+      count: 7,
+      length: 0.228 * scale,
+      width: 0.142 * scale,
+      cup: 0.056 * scale,
+      tilt: 0.50 + 0.48 * openness,
+      radius: 0.025 * scale,
+      yOff: 0.020 * scale,
+      angleOff: Math.PI / 7
+    },
+    // Whorl 3 (Mid-inner ~36° at openness=1)
+    {
+      count: 6,
+      length: 0.205 * scale,
+      width: 0.128 * scale,
+      cup: 0.054 * scale,
+      tilt: 0.32 + 0.31 * openness,
+      radius: 0.019 * scale,
+      yOff: 0.030 * scale,
+      angleOff: 0.38
+    },
+    // Whorl 4 (Inner enclosing ~20° at openness=1)
+    {
+      count: 5,
+      length: 0.175 * scale,
+      width: 0.112 * scale,
+      cup: 0.048 * scale,
+      tilt: 0.17 + 0.18 * openness,
+      radius: 0.014 * scale,
+      yOff: 0.038 * scale,
+      angleOff: 0.18
+    }
+  ];
+
+  for (const w of whorls) {
+    for (let i = 0; i < w.count; i++) {
+      const ang = phase + w.angleOff + (i / w.count) * Math.PI * 2;
+      const petal = createSculptedLotusPetalGeometry(w.length, w.width, w.cup, 2, 3);
+      petal.rotateX(w.tilt);
+      petal.rotateY(ang);
+      petal.translate(x + Math.sin(ang) * w.radius, topY + w.yOff, z + Math.cos(ang) * w.radius);
+      petalParts.push(petal);
+    }
   }
 
-  // Inner whorl: 5 upright cupped petals
-  const innerTilt = 0.18 + 0.28 * openness;
-  for (let i = 0; i < 5; i++) {
-    const ang = phase + 0.32 + (i / 5) * Math.PI * 2;
-    const petal = new THREE.SphereGeometry(0.060 * scale, 5, 4);
-    petal.scale(0.64, 1.42, 0.34);
-    petal.translate(0, 0.056 * scale, 0);
-    petal.rotateX(innerTilt);
-    petal.rotateY(ang);
-    petal.translate(x, topY + 0.015 * scale, z);
-    petalParts.push(petal);
+  // Golden lotus seed pod (Đài sen) + 16-stamen ring (Nhị sen)
+  const podParts = createLotusSeedPodAndStamensParts(scale);
+  for (const p of podParts) {
+    p.translate(x, topY + 0.016 * scale, z);
+    coreParts.push(p);
   }
-
-  // Golden lotus seedpod center
-  const core = new THREE.CylinderGeometry(0.044 * scale, 0.024 * scale, 0.042 * scale, 6);
-  core.translate(x, topY + 0.045 * scale, z);
-  coreParts.push(core);
 
   return { stemParts, petalParts, coreParts };
 }

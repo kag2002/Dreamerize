@@ -1,5 +1,6 @@
 import http from 'node:http';
 import { randomUUID } from 'node:crypto';
+import { isIP } from 'node:net';
 import { WebSocket, WebSocketServer } from 'ws';
 import { ClientMessageSchema, ServerMessage } from '../../shared/types/multiplayer';
 import { RoomManager } from './RoomManager';
@@ -10,11 +11,13 @@ export const WS_MAX_PAYLOAD_BYTES = 16 * 1024;
 export const WS_RATE_LIMIT_BURST = 90;
 export const WS_RATE_LIMIT_REFILL_PER_SEC = 60;
 export const WS_MAX_CONNECTIONS_PER_IP = 16;
+export const WS_MAX_TOTAL_CONNECTIONS = 1000;
 export const WS_HEARTBEAT_INTERVAL_MS = 30_000;
 
 export interface RoomWebSocketOptions {
   allowedOrigins?: Set<string>;
   maxConnectionsPerIp?: number;
+  maxTotalConnections?: number;
   heartbeatIntervalMs?: number;
 }
 
@@ -31,6 +34,7 @@ const WS_DIAGNOSTIC_ALLOWLIST: Record<string, string> = {
   INVALID_MESSAGE: 'Invalid client message payload',
   ORIGIN_DENIED: 'Origin not allowed',
   IP_LIMIT: 'Too many concurrent WebSocket connections',
+  SERVER_FULL: 'WebSocket server at maximum capacity',
 };
 
 /**
@@ -81,18 +85,29 @@ function sendError(ws: WebSocket, code: string, message: string): void {
   }
 }
 
+function parseValidIpHeader(raw: string | undefined): string | undefined {
+  if (!raw) return undefined;
+  const trimmed = raw.trim();
+  if (trimmed.length === 0 || trimmed.length > 45 || isIP(trimmed) === 0) {
+    return undefined;
+  }
+  return trimmed;
+}
+
 export function resolveClientIp(
   req: Pick<http.IncomingMessage, 'headers' | 'socket'>,
   trustProxy = process.env.TRUST_PROXY === '1' || process.env.TRUST_PROXY === 'true',
 ): string {
   if (trustProxy) {
-    const cfIp = req.headers['cf-connecting-ip'];
-    if (typeof cfIp === 'string' && cfIp.trim()) {
-      return cfIp.trim();
+    const cfIp = typeof req.headers['cf-connecting-ip'] === 'string'
+      ? parseValidIpHeader(req.headers['cf-connecting-ip'])
+      : undefined;
+    if (cfIp) {
+      return cfIp;
     }
     const xff = req.headers['x-forwarded-for'];
     if (typeof xff === 'string' && xff.trim()) {
-      const firstHop = xff.split(',')[0]?.trim();
+      const firstHop = parseValidIpHeader(xff.split(',')[0]);
       if (firstHop) return firstHop;
     }
   }
@@ -106,6 +121,7 @@ export function attachRoomWebSocketServer(
 ): RoomWebSocketHandle {
   const allowedOrigins = options.allowedOrigins ?? parseEnvAllowedOrigins();
   const maxConnectionsPerIp = Math.max(1, options.maxConnectionsPerIp ?? WS_MAX_CONNECTIONS_PER_IP);
+  const maxTotalConnections = Math.max(1, options.maxTotalConnections ?? WS_MAX_TOTAL_CONNECTIONS);
   const heartbeatIntervalMs = Math.max(1000, options.heartbeatIntervalMs ?? WS_HEARTBEAT_INTERVAL_MS);
 
   const ipConnCounts = new Map<string, number>();
@@ -116,6 +132,7 @@ export function attachRoomWebSocketServer(
     INVALID_MESSAGE: 0,
     ORIGIN_DENIED: 0,
     IP_LIMIT: 0,
+    SERVER_FULL: 0,
   };
   const recordDiagnostic = (code: keyof typeof diagnosticCounts) => {
     diagnosticCounts[code] = (diagnosticCounts[code] ?? 0) + 1;
@@ -132,6 +149,11 @@ export function attachRoomWebSocketServer(
       if (!isAllowedWsOrigin(origin, allowedOrigins, info.req.headers.host)) {
         recordDiagnostic('ORIGIN_DENIED');
         done(false, 403, formatWsDiagnostic('ORIGIN_DENIED'));
+        return;
+      }
+      if (wss.clients.size >= maxTotalConnections) {
+        recordDiagnostic('SERVER_FULL');
+        done(false, 503, formatWsDiagnostic('SERVER_FULL'));
         return;
       }
       const ip = getClientIp(info.req);
@@ -166,7 +188,7 @@ export function attachRoomWebSocketServer(
   heartbeatTimer.unref();
 
   wss.on('connection', (ws, req) => {
-    const clientId = `usr_${randomUUID().slice(0, 8)}`;
+    const clientId = `usr_${randomUUID().replace(/-/g, '').slice(0, 12)}`;
     const ip = getClientIp(req);
     ipConnCounts.set(ip, (ipConnCounts.get(ip) ?? 0) + 1);
     aliveSockets.set(ws, true);

@@ -825,7 +825,7 @@ export class MistyForestScene implements ISpace {
           float dStream = abs(vPbrWorldPos.x - streamCx);
           float streamDamp = (1.0 - smoothstep(2.4, 5.2, dStream)) * (1.0 - smoothstep(-0.25, 0.52, vPbrLocalY)) * uWetStreamFactor;
           float splashDist = length(vPbrWorldPos.xz - uWetSplashZone.xy);
-          float splashDamp = (1.0 - smoothstep(uWetSplashZone.z * 0.45, uWetSplashZone.z, splashDist)) * smoothstep(42.0, 16.0, vPbrWorldPos.y);
+          float splashDamp = (1.0 - smoothstep(uWetSplashZone.z * 0.45, uWetSplashZone.z, splashDist)) * (1.0 - smoothstep(16.0, 42.0, vPbrWorldPos.y));
           float dampMask = clamp(max(streamDamp, splashDamp), 0.0, 1.0);
           diffuseColor.rgb *= mix(1.0, 0.40, dampMask);`
         )
@@ -841,7 +841,7 @@ export class MistyForestScene implements ISpace {
           float rDStream = abs(vPbrWorldPos.x - rStreamCx);
           float rStreamDamp = (1.0 - smoothstep(2.4, 5.2, rDStream)) * (1.0 - smoothstep(-0.25, 0.52, vPbrLocalY)) * uWetStreamFactor;
           float rSplashDist = length(vPbrWorldPos.xz - uWetSplashZone.xy);
-          float rSplashDamp = (1.0 - smoothstep(uWetSplashZone.z * 0.45, uWetSplashZone.z, rSplashDist)) * smoothstep(42.0, 16.0, vPbrWorldPos.y);
+          float rSplashDamp = (1.0 - smoothstep(uWetSplashZone.z * 0.45, uWetSplashZone.z, rSplashDist)) * (1.0 - smoothstep(16.0, 42.0, vPbrWorldPos.y));
           float rDamp = clamp(max(rStreamDamp, rSplashDamp), 0.0, 1.0);
           roughnessFactor = mix(roughnessFactor, 0.94, rMossMask * 0.78);
           roughnessFactor = mix(roughnessFactor, 0.14, rDamp);`

@@ -371,6 +371,7 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
 
   const chatInputRef = useRef<HTMLInputElement | null>(null);
   const toastTimerRef = useRef<number | null>(null);
+  const copyCodeTimerRef = useRef<number | null>(null);
   const lastSeenEventTsRef = useRef<number>(0);
   const radialIndexRef = useRef<number | null>(null);
   const radialSlotsRef = useRef(discoveryPrefs.pinnedWheel);
@@ -698,6 +699,12 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
       if (toastTimerRef.current !== null) {
         window.clearTimeout(toastTimerRef.current);
       }
+      if (copyCodeTimerRef.current !== null) {
+        window.clearTimeout(copyCodeTimerRef.current);
+      }
+      if (reactionsHoldTimerRef.current !== null) {
+        window.clearTimeout(reactionsHoldTimerRef.current);
+      }
     };
   }, []);
 
@@ -706,14 +713,23 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
       navigator.clipboard?.writeText(snapshot.roomCode).catch(() => {});
     } catch {}
     setCopiedCode(true);
-    window.setTimeout(() => setCopiedCode(false), 1600);
+    if (copyCodeTimerRef.current !== null) {
+      window.clearTimeout(copyCodeTimerRef.current);
+    }
+    copyCodeTimerRef.current = window.setTimeout(() => {
+      setCopiedCode(false);
+      copyCodeTimerRef.current = null;
+    }, 1600);
   };
 
   const handleSubmitChat = (e: React.FormEvent) => {
     e.preventDefault();
-    const trimmed = chatText.trim();
-    if (trimmed) {
-      onSendChat(trimmed);
+    const sanitized = chatText
+      .replace(/[\u0000-\u001F\u007F]/g, ' ')
+      .trim()
+      .slice(0, 140);
+    if (sanitized) {
+      onSendChat(sanitized);
       setChatText('');
     }
     chatInputRef.current?.blur();

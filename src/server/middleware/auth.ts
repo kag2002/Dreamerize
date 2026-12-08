@@ -17,13 +17,27 @@ declare global {
   }
 }
 
+const MAX_AUTH_TOKEN_LENGTH = 2048;
+
+function extractAuthToken(req: Request): string | undefined {
+  const rawAuth = req.headers.authorization;
+  const candidate =
+    typeof rawAuth === 'string' && rawAuth.startsWith('Bearer ')
+      ? rawAuth.slice(7).trim()
+      : typeof req.cookies?.token === 'string'
+        ? req.cookies.token.trim()
+        : undefined;
+  if (!candidate || candidate.length > MAX_AUTH_TOKEN_LENGTH) {
+    return undefined;
+  }
+  return candidate;
+}
+
 export function authMiddleware(req: Request, res: Response, next: NextFunction): void {
-  const token =
-    (req.headers.authorization?.startsWith('Bearer ')
-      ? req.headers.authorization.slice(7)
-      : undefined) || req.cookies?.token;
+  const token = extractAuthToken(req);
 
   if (!token) {
+    res.setHeader?.('Cache-Control', 'no-store');
     res.status(401).json({
       error: 'Unauthorized',
       message: 'Authentication token is missing. Please log in.'
@@ -41,6 +55,7 @@ export function authMiddleware(req: Request, res: Response, next: NextFunction):
     };
     next();
   } catch {
+    res.setHeader?.('Cache-Control', 'no-store');
     res.status(401).json({
       error: 'Unauthorized',
       message: 'Invalid or expired authentication session.'
@@ -51,6 +66,7 @@ export function authMiddleware(req: Request, res: Response, next: NextFunction):
 export function requireRole(allowedRoles: UserRole[]) {
   return (req: Request, res: Response, next: NextFunction): void => {
     if (!req.user) {
+      res.setHeader?.('Cache-Control', 'no-store');
       res.status(401).json({
         error: 'Unauthorized',
         message: 'Authentication required'
@@ -59,9 +75,10 @@ export function requireRole(allowedRoles: UserRole[]) {
     }
 
     if (!allowedRoles.includes(req.user.role)) {
+      res.setHeader?.('Cache-Control', 'no-store');
       res.status(403).json({
         error: 'Forbidden',
-        message: `Access denied. Role "${req.user.role}" does not have required permissions: [${allowedRoles.join(', ')}]`
+        message: 'Access denied. Insufficient permissions.'
       });
       return;
     }
@@ -71,10 +88,7 @@ export function requireRole(allowedRoles: UserRole[]) {
 }
 
 export function optionalAuth(req: Request, _res: Response, next: NextFunction): void {
-  const token =
-    (req.headers.authorization?.startsWith('Bearer ')
-      ? req.headers.authorization.slice(7)
-      : undefined) || req.cookies?.token;
+  const token = extractAuthToken(req);
 
   if (token) {
     try {

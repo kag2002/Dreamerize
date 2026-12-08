@@ -56,6 +56,22 @@ const MAX_EARLY_MOVES = 64;
 const MAX_EARLY_EVENTS = 64;
 const EARLY_BUFFER_TTL_MS = 2500;
 const RATE_LIMIT_PAUSE_MS = 900;
+const MAX_INCOMING_WS_FRAME_CHARS = 256 * 1024;
+const MAX_RECONNECT_ATTEMPTS = 12;
+
+function isAllowedClientWsUrl(rawUrl: string, pageProtocol: string): boolean {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== 'ws:' && parsed.protocol !== 'wss:') return false;
+    if (pageProtocol === 'https:' && parsed.protocol !== 'wss:') {
+      const h = parsed.hostname;
+      if (h !== 'localhost' && h !== '127.0.0.1' && h !== '[::1]') return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 export class RoomClient {
   private ws: WebSocket | null = null;
@@ -201,6 +217,10 @@ export class RoomClient {
       import.meta as unknown as { env?: Record<string, string | undefined> }
     ).env?.VITE_ROOM_WS_URL;
     const wsUrl = envWsUrl || `${protocol}//${window.location.host}/ws`;
+    if (!isAllowedClientWsUrl(wsUrl, window.location.protocol)) {
+      this.handlePreJoinSocketFailure();
+      return;
+    }
 
     let socket: WebSocket;
     try {
@@ -236,7 +256,7 @@ export class RoomClient {
 
     socket.onmessage = (event: MessageEvent) => {
       if (this.ws !== socket) return;
-      if (typeof event.data !== 'string') return;
+      if (typeof event.data !== 'string' || event.data.length > MAX_INCOMING_WS_FRAME_CHARS) return;
       let msg: ServerMessage;
       try {
         msg = JSON.parse(event.data) as ServerMessage;
@@ -286,12 +306,7 @@ export class RoomClient {
     this.pendingEarlyMoves.clear();
     this.pendingEarlyEvents = [];
     this.rateLimitPauseUntil = 0;
-    if (this.ws) {
-      try {
-        this.ws.close();
-      } catch {}
-      this.ws = null;
-    }
+    this.detachAndCloseWs();
     this.snapshotListeners.clear();
     this.eventListeners.clear();
     this.publicRoomListeners.clear();
@@ -303,6 +318,7 @@ export class RoomClient {
 
   public joinRoom(params: JoinRoomParams): void {
     this.intentionalLeave = false;
+    this.reconnectAttempts = 0;
     this.pendingJoin = { ...params };
     this.stopSandbox();
     this.hasJoinedWs = false;
@@ -323,12 +339,7 @@ export class RoomClient {
     }
 
     // Close any stale/connecting socket to ensure clean 1200ms handshake window
-    if (this.ws) {
-      try {
-        this.ws.close();
-      } catch {}
-      this.ws = null;
-    }
+    this.detachAndCloseWs();
     this.connect();
   }
 
@@ -341,12 +352,7 @@ export class RoomClient {
     if (this.ws && this.ws.readyState === WebSocket.OPEN) {
       this.sendWsMessage({ type: 'leave_room' });
     }
-    if (this.ws) {
-      try {
-        this.ws.close();
-      } catch {}
-      this.ws = null;
-    }
+    this.detachAndCloseWs();
 
     this.stopSandbox();
     this.stopLocalBotSim();
@@ -1040,8 +1046,31 @@ export class RoomClient {
     this.sandbox = null;
   }
 
+  private detachAndCloseWs(): void {
+    const ws = this.ws;
+    if (!ws) return;
+    this.ws = null;
+    ws.onopen = null;
+    ws.onmessage = null;
+    ws.onerror = null;
+    ws.onclose = null;
+    try {
+      ws.close();
+    } catch {}
+  }
+
   private scheduleReconnect(): void {
     this.clearReconnectTimer();
+    if (this.reconnectAttempts >= MAX_RECONNECT_ATTEMPTS) {
+      this.setStatus('disconnected');
+      for (const listener of this.errorListeners) {
+        listener({
+          code: 'RECONNECT_EXHAUSTED',
+          message: 'Connection lost after maximum retry attempts.',
+        });
+      }
+      return;
+    }
     const baseDelay = Math.min(15_000, 1000 * Math.pow(2, this.reconnectAttempts));
     // Full jitter prevents thundering-herd reconnect storms when many users drop at once
     const delayMs = Math.round(baseDelay * (0.65 + Math.random() * 0.7));

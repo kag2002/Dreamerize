@@ -46,6 +46,13 @@ export class TransitionCoordinator {
     roll: 0
   };
 
+  private readonly currentPose: CameraPose = {
+    position: new THREE.Vector3(),
+    yaw: 0,
+    pitch: 0,
+    roll: 0
+  };
+
   private deltaYaw: number = 0;
   private deltaPitch: number = 0;
   private deltaRoll: number = 0;
@@ -65,19 +72,15 @@ export class TransitionCoordinator {
     duration: number = 2.0,
     onComplete?: () => void
   ): void {
-    this.startPose = {
-      position: from.position.clone(),
-      yaw: from.yaw,
-      pitch: from.pitch,
-      roll: from.roll
-    };
+    this.startPose.position.copy(from.position);
+    this.startPose.yaw = from.yaw;
+    this.startPose.pitch = from.pitch;
+    this.startPose.roll = from.roll;
 
-    this.targetPose = {
-      position: to.position.clone(),
-      yaw: to.yaw,
-      pitch: to.pitch,
-      roll: to.roll
-    };
+    this.targetPose.position.copy(to.position);
+    this.targetPose.yaw = to.yaw;
+    this.targetPose.pitch = to.pitch;
+    this.targetPose.roll = to.roll;
 
     this.duration = Math.max(0.001, duration);
     this.elapsed = 0;
@@ -101,17 +104,15 @@ export class TransitionCoordinator {
     const normalizedTime = Math.min(1.0, this.elapsed / this.duration);
     const s = quinticSmootherstep(normalizedTime);
 
-    // Interpolate position
-    const currentPosition = new THREE.Vector3().lerpVectors(
+    // Zero-GC interpolation into pre-allocated currentPose
+    this.currentPose.position.lerpVectors(
       this.startPose.position,
       this.targetPose.position,
       s
     );
-
-    // Interpolate orientation via shortest angular paths
-    const currentYaw = this.startPose.yaw + this.deltaYaw * s;
-    const currentPitch = this.startPose.pitch + this.deltaPitch * s;
-    const currentRoll = this.startPose.roll + this.deltaRoll * s;
+    this.currentPose.yaw = this.startPose.yaw + this.deltaYaw * s;
+    this.currentPose.pitch = this.startPose.pitch + this.deltaPitch * s;
+    this.currentPose.roll = this.startPose.roll + this.deltaRoll * s;
 
     if (normalizedTime >= 1.0) {
       this.active = false;
@@ -122,12 +123,7 @@ export class TransitionCoordinator {
       }
     }
 
-    return {
-      position: currentPosition,
-      yaw: currentYaw,
-      pitch: currentPitch,
-      roll: currentRoll
-    };
+    return this.currentPose;
   }
 
   public isActive(): boolean {

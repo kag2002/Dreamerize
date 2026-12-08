@@ -476,6 +476,46 @@ function appendHueDragonBoat(
  * Appends a lean Huế 3-needle Umbrella Pine (*Thông Thiên Mụ*), Weeping Willow (*Liễu Rủ*),
  * or Crimson Flame Tree (*Phượng Vĩ*) using ONLY shared materials.
  */
+function appendOrganicLeafCluster(
+  pb: PartsBuilder,
+  cx: number,
+  cy: number,
+  cz: number,
+  rx: number,
+  ry: number,
+  rz: number,
+  yaw: number,
+  seed: number,
+  sprayCount = 6
+): void {
+  const r = mulberry32(Math.floor(Math.abs(seed * 9973)) + 17);
+  for (let i = 0; i < sprayCount; i++) {
+    const ang = yaw + (i / sprayCount) * Math.PI * 2 + (r() - 0.5) * 0.45;
+    const tier = i % 2;
+    const leafW = (rx + rz) * (0.42 + r() * 0.16);
+    const leafH = Math.max(ry * 1.15, (rx + rz) * 0.34);
+    const card = new THREE.PlaneGeometry(leafW, leafH, 2, 2);
+    const pos = card.attributes.position as THREE.BufferAttribute;
+    for (let v = 0; v < pos.count; v++) {
+      const lx = pos.getX(v);
+      const ly = pos.getY(v);
+      const nx = lx / Math.max(0.01, leafW * 0.5);
+      const ny = ly / Math.max(0.01, leafH * 0.5);
+      pos.setZ(v, (1 - nx * nx * 0.65 - ny * ny * 0.45) * ry * 0.35);
+    }
+    card.computeVertexNormals();
+    card.rotateX(-0.55 - tier * 0.38 + (r() - 0.5) * 0.25);
+    card.rotateY(ang);
+    const rad = Math.min(rx, rz) * (0.28 + tier * 0.24);
+    card.translate(
+      cx + Math.cos(ang) * rad,
+      cy + (tier === 0 ? -ry * 0.18 : ry * 0.22) + (r() - 0.5) * ry * 0.18,
+      cz + Math.sin(ang) * rad
+    );
+    pb.add(card);
+  }
+}
+
 function appendHeritageTree(
   barkPb: PartsBuilder,
   canopyPb: PartsBuilder,
@@ -515,33 +555,62 @@ function appendHeritageTree(
       4
     );
 
-    const pad = new THREE.IcosahedronGeometry(1.0, 0);
     const rx = (style === 'pine' ? 2.15 : 2.35) + rand() * 0.55;
     const ry = style === 'pine' ? 0.62 : style === 'willow' ? 1.45 : 0.88;
     const rz = (style === 'pine' ? 2.05 : 2.25) + rand() * 0.55;
-    pad.scale(rx, ry, rz);
-    pad.rotateY(a);
-    pad.translate(bx + Math.cos(a) * reach * 0.35, bh + 0.55, bz + Math.sin(a) * reach * 0.35);
-    canopyPb.add(pad);
+    appendOrganicLeafCluster(
+      canopyPb,
+      bx + Math.cos(a) * reach * 0.35,
+      bh + 0.55,
+      bz + Math.sin(a) * reach * 0.35,
+      rx,
+      ry,
+      rz,
+      a,
+      x * 13 + z * 7 + i
+    );
 
     if (style === 'flame' && blossomPb) {
-      const bloom = new THREE.IcosahedronGeometry(1.0, 0);
-      bloom.scale(rx * 0.78, ry * 0.52, rz * 0.78);
-      bloom.rotateY(a + 0.4);
-      bloom.translate(bx + Math.cos(a) * reach * 0.40, bh + 0.92, bz + Math.sin(a) * reach * 0.40);
-      blossomPb.add(bloom);
+      appendOrganicLeafCluster(
+        blossomPb,
+        bx + Math.cos(a) * reach * 0.40,
+        bh + 0.92,
+        bz + Math.sin(a) * reach * 0.40,
+        rx * 0.78,
+        ry * 0.52,
+        rz * 0.78,
+        a + 0.4,
+        x * 19 + z * 11 + i,
+        5
+      );
     }
   }
 
-  const crown = new THREE.IcosahedronGeometry(1.0, 0);
-  crown.scale(2.75, style === 'pine' ? 0.78 : 1.18, 2.65);
-  crown.translate(x, groundY + trunkH + 0.65, z);
-  canopyPb.add(crown);
+  appendOrganicLeafCluster(
+    canopyPb,
+    x,
+    groundY + trunkH + 0.65,
+    z,
+    2.75,
+    style === 'pine' ? 0.78 : 1.18,
+    2.65,
+    rand() * Math.PI,
+    x * 29 + z * 31,
+    7
+  );
   if (style === 'flame' && blossomPb) {
-    const topBloom = new THREE.IcosahedronGeometry(1.0, 0);
-    topBloom.scale(2.15, 0.58, 2.05);
-    topBloom.translate(x, groundY + trunkH + 1.18, z);
-    blossomPb.add(topBloom);
+    appendOrganicLeafCluster(
+      blossomPb,
+      x,
+      groundY + trunkH + 1.18,
+      z,
+      2.15,
+      0.58,
+      2.05,
+      rand() * Math.PI,
+      x * 37 + z * 41,
+      6
+    );
   }
 }
 
@@ -614,6 +683,7 @@ function buildThienMuPagodaHueComplex(
   const barkPb = new PartsBuilder();
   const foliagePb = new PartsBuilder();
   const willowFoliagePb = new PartsBuilder();
+  const flameBlossomPb = new PartsBuilder();
 
   const skirtDepth = 6.5;
 
@@ -767,8 +837,8 @@ function buildThienMuPagodaHueComplex(
   // Riverside weeping willows & crimson flame trees (>= 10m clear of Trụ Biểu & buildings!)
   appendHeritageTree(barkPb, willowFoliagePb, null, cx - 34.0, quayY, 154.5, 9.8, 'willow', 3101);
   appendHeritageTree(barkPb, willowFoliagePb, null, cx + 34.0, quayY, 154.5, 9.6, 'willow', 3102);
-  appendHeritageTree(barkPb, foliagePb, crimsonPb, cx - 27.5, quayY, 152.0, 10.6, 'flame', 3103);
-  appendHeritageTree(barkPb, foliagePb, crimsonPb, cx + 27.5, quayY, 152.0, 10.4, 'flame', 3104);
+  appendHeritageTree(barkPb, foliagePb, flameBlossomPb, cx - 27.5, quayY, 152.0, 10.6, 'flame', 3103);
+  appendHeritageTree(barkPb, foliagePb, flameBlossomPb, cx + 27.5, quayY, 152.0, 10.4, 'flame', 3104);
 
   // --------------------------------------------------------------------------
   // B. 4 TRỤ BIỂU, TAM CẤP HÀ KHÊ, ĐÌNH HƯƠNG NGUYỆT & THÁP PHƯỚC DUYÊN 7 TẦNG
@@ -1468,13 +1538,8 @@ function buildThienMuPagodaHueComplex(
       stonePb.box(0.86, 0.58, 0.86, bx, yMainCourt + 0.29, bz);
       marblePb.cyl(0.56, 0.44, 0.34, 6, bx, yMainCourt + 0.74, bz);
       barkPb.cyl(0.06, 0.11, 0.78, 5, bx, yMainCourt + 1.18, bz, { rz: sx * 0.28 });
-      const bPad1 = new THREE.IcosahedronGeometry(0.46, 0);
-      bPad1.scale(1.25, 0.48, 1.15);
-      bPad1.translate(bx - sx * 0.18, yMainCourt + 1.54, bz);
-      const bPad2 = new THREE.IcosahedronGeometry(0.36, 0);
-      bPad2.scale(1.18, 0.45, 1.10);
-      bPad2.translate(bx + sx * 0.24, yMainCourt + 1.34, bz + 0.12);
-      foliagePb.add(bPad1, bPad2);
+      appendOrganicLeafCluster(foliagePb, bx - sx * 0.18, yMainCourt + 1.54, bz, 0.58, 0.24, 0.53, b * 0.7, bx + bz, 5);
+      appendOrganicLeafCluster(foliagePb, bx + sx * 0.24, yMainCourt + 1.34, bz + 0.12, 0.42, 0.18, 0.40, b * 1.1, bx - bz, 4);
     }
   }
 
@@ -1519,13 +1584,8 @@ function buildThienMuPagodaHueComplex(
       jadeEavePb.cyl(0.55, 0.53, 0.07, 8, px, yMainCourt + 0.92, pz);
       goldPb.cyl(0.47, 0.45, 0.045, 8, px, yMainCourt + 0.74, pz);
       barkPb.cyl(0.055, 0.095, 0.72, 5, px, yMainCourt + 1.24, pz, { rz: sx * 0.26 });
-      const pPad1 = new THREE.IcosahedronGeometry(0.40, 0);
-      pPad1.scale(1.22, 0.46, 1.12);
-      pPad1.translate(px - sx * 0.16, yMainCourt + 1.58, pz);
-      const pPad2 = new THREE.IcosahedronGeometry(0.32, 0);
-      pPad2.scale(1.15, 0.44, 1.08);
-      pPad2.translate(px + sx * 0.22, yMainCourt + 1.38, pz + 0.10);
-      foliagePb.add(pPad1, pPad2);
+      appendOrganicLeafCluster(foliagePb, px - sx * 0.16, yMainCourt + 1.58, pz, 0.49, 0.20, 0.45, potOff, px + pz, 5);
+      appendOrganicLeafCluster(foliagePb, px + sx * 0.22, yMainCourt + 1.38, pz + 0.10, 0.37, 0.15, 0.35, potOff + 0.8, px - pz, 4);
     }
   }
 
@@ -1848,6 +1908,7 @@ function buildThienMuPagodaHueComplex(
     granitePb.add(rock);
   }
 
+  // Lush Huế Pine Forest Grove (*Rừng Thông Đồi Hà Khê*) enveloping Hà Khê Hill flanks & rear sanctuary
   const pineSpots: Array<[number, number, number, number]> = [
     [cx - 25.5, yRearGarden, 67.2, 13.8],
     [cx - 11.2, yRearGarden, 66.8, 14.5],
@@ -1856,11 +1917,32 @@ function buildThienMuPagodaHueComplex(
     [cx - 33.5, ctx.getHeight(cx - 33.5, 88.0), 88.0, 15.0],
     [cx + 33.5, ctx.getHeight(cx + 33.5, 88.0), 88.0, 14.8],
     [cx - 33.5, ctx.getHeight(cx - 33.5, 118.0), 118.0, 14.2],
-    [cx + 33.5, ctx.getHeight(cx + 33.5, 118.0), 118.0, 14.4]
+    [cx + 33.5, ctx.getHeight(cx + 33.5, 118.0), 118.0, 14.4],
+    // Extra Hà Khê Hill perimeter pines screening bare hillside turf & framing Tháp Phước Duyên
+    [cx - 31.5, ctx.getHeight(cx - 31.5, 136.0), 136.0, 13.2],
+    [cx + 31.5, ctx.getHeight(cx + 31.5, 136.0), 136.0, 13.6],
+    [cx - 41.0, ctx.getHeight(cx - 41.0, 105.0), 105.0, 14.6],
+    [cx + 41.0, ctx.getHeight(cx + 41.0, 105.0), 105.0, 14.8],
+    [cx - 39.5, ctx.getHeight(cx - 39.5, 132.0), 132.0, 12.8],
+    [cx + 39.5, ctx.getHeight(cx + 39.5, 132.0), 132.0, 13.0],
+    [cx - 18.5, yRearGarden, 73.5, 13.0],
+    [cx + 18.5, yRearGarden, 73.5, 13.2]
   ];
   for (let pIdx = 0; pIdx < pineSpots.length; pIdx++) {
     const [px, py, pz, ph] = pineSpots[pIdx];
-    appendHeritageTree(barkPb, foliagePb, null, px, py, pz, ph, 'pine', 3200 + pIdx);
+    appendHeritageTree(barkPb, foliagePb, null, px, py - 0.18, pz, ph, 'pine', 3200 + pIdx);
+  }
+  // Low ornamental temple garden shrubbery softening the front stone retaining wall flanks
+  for (const [sx, sz, sr] of [
+    [cx - 24.0, 148.5, 2.2],
+    [cx - 18.5, 147.8, 1.9],
+    [cx + 18.5, 147.8, 1.9],
+    [cx + 24.0, 148.5, 2.2],
+    [cx - 29.0, 139.0, 2.5],
+    [cx + 29.0, 139.0, 2.5]
+  ] as const) {
+    const sy = ctx.getHeight(sx, sz);
+    appendOrganicLeafCluster(willowFoliagePb, sx, sy + 0.85, sz, sr, 0.95, sr, sx * 0.2, sx + sz, 6);
   }
 
   // Five-stripe rippled Buddhist flag beside Cổng Tam Quan + GPU Incense Smoke
@@ -1892,6 +1974,33 @@ function buildThienMuPagodaHueComplex(
     'HV-A03', 'HV-A04', 'HV-B01', 'HV-C01', 'HV-C02', 'HV-C03',
     'HV-D01', 'HV-D02', 'HV-D04', 'HV-D12', 'HV-I01', 'HV-NEW-MB-12'
   ]);
+
+  // Authentic botanical alpha-tested leaf-card materials (replaces ceramic jadeRoof & bronzePatina on trees!)
+  const thienMuPineLeafMat = new THREE.MeshStandardMaterial({
+    color: '#346b28',
+    map: ctx.pbr.leafAtlas,
+    alphaTest: 0.40,
+    roughness: 0.84,
+    metalness: 0.01,
+    side: THREE.DoubleSide
+  });
+  const thienMuWillowLeafMat = new THREE.MeshStandardMaterial({
+    color: '#4e8432',
+    map: ctx.pbr.leafAtlas,
+    alphaTest: 0.40,
+    roughness: 0.84,
+    metalness: 0.01,
+    side: THREE.DoubleSide
+  });
+  const thienMuFlameBlossomMat = new THREE.MeshStandardMaterial({
+    color: '#cc3422',
+    map: ctx.pbr.leafAtlas,
+    alphaTest: 0.42,
+    roughness: 0.80,
+    metalness: 0.01,
+    side: THREE.DoubleSide
+  });
+  ctx.extraMaterials.push(thienMuPineLeafMat, thienMuWillowLeafMat, thienMuFlameBlossomMat);
 
   // STRICT SHADOW POLICY: castShadow = true ONLY on Tháp Phước Duyên & Điện Đại Hùng!
   const meshes: Array<THREE.Mesh | null> = [
@@ -1965,18 +2074,9 @@ function buildThienMuPagodaHueComplex(
       false
     ),
     finalizeMesh('ThienMuTreeBark', barkPb, ctx.materials.bark, false),
-    finalizeMesh(
-      'ThienMuPineFoliage',
-      foliagePb,
-      ctx.materials.jadeRoof ?? ctx.materials.darkRoof,
-      false
-    ),
-    finalizeMesh(
-      'ThienMuWillowFoliage',
-      willowFoliagePb,
-      ctx.materials.bronzePatina ?? ctx.materials.jadeRoof ?? ctx.materials.darkRoof,
-      false
-    )
+    finalizeMesh('ThienMuPineFoliage', foliagePb, thienMuPineLeafMat, false),
+    finalizeMesh('ThienMuWillowFoliage', willowFoliagePb, thienMuWillowLeafMat, false),
+    finalizeMesh('ThienMuFlameBlossoms', flameBlossomPb, thienMuFlameBlossomMat, false)
   ];
 
   for (const m of meshes) {

@@ -35,21 +35,56 @@ export class ThreeResourceDisposer {
       objects.push(child);
     });
 
+    const disposedGeos = new Set<THREE.BufferGeometry>();
+    const disposedMats = new Set<THREE.Material>();
+    const disposedTextures = new Set<THREE.Texture>();
+
     for (const object of objects) {
-      // 1. Dispose Geometry
+      // 1. Dispose Geometry (deduplicated)
       const mesh = object as THREE.Mesh;
-      if (mesh.geometry && typeof mesh.geometry.dispose === 'function') {
+      if (mesh.geometry && typeof mesh.geometry.dispose === 'function' && !disposedGeos.has(mesh.geometry)) {
+        disposedGeos.add(mesh.geometry);
         mesh.geometry.dispose();
       }
 
-      // 2. Dispose Materials and attached textures
+      // 2. Dispose Materials and attached textures (including custom depth/distance shadow materials)
+      const disposeMatRef = (mat: THREE.Material | null | undefined): void => {
+        if (mat && !disposedMats.has(mat)) {
+          disposedMats.add(mat);
+          this.disposeMaterialInternal(mat, disposedTextures);
+        }
+      };
       if (mesh.material) {
         if (Array.isArray(mesh.material)) {
           for (const mat of mesh.material) {
-            this.disposeMaterial(mat);
+            disposeMatRef(mat);
           }
         } else {
-          this.disposeMaterial(mesh.material);
+          disposeMatRef(mesh.material);
+        }
+      }
+      disposeMatRef(object.customDepthMaterial);
+      disposeMatRef(object.customDistanceMaterial);
+
+      // 2b. Dispose shadow map render targets on shadow-casting lights
+      const light = object as THREE.Light & {
+        shadow?: {
+          map?: THREE.WebGLRenderTarget | null;
+          mapPass?: THREE.WebGLRenderTarget | null;
+          dispose?: () => void;
+        };
+      };
+      if (light.isLight && light.shadow) {
+        if (light.shadow.map) {
+          light.shadow.map.dispose();
+          light.shadow.map = null;
+        }
+        if (light.shadow.mapPass) {
+          light.shadow.mapPass.dispose();
+          light.shadow.mapPass = null;
+        }
+        if (typeof light.shadow.dispose === 'function') {
+          light.shadow.dispose();
         }
       }
 
@@ -88,16 +123,27 @@ export class ThreeResourceDisposer {
   static disposeMaterial(material: THREE.Material): void {
     if (!material) return;
     this.markInvoked();
+    this.disposeMaterialInternal(material, new Set<THREE.Texture>());
+  }
+
+  private static disposeMaterialInternal(
+    material: THREE.Material,
+    disposedTextures: Set<THREE.Texture>,
+  ): void {
+    const disposeTexOnce = (tex: unknown): void => {
+      if (tex && typeof tex === 'object' && (tex as THREE.Texture).isTexture) {
+        const t = tex as THREE.Texture;
+        if (!disposedTextures.has(t) && typeof t.dispose === 'function') {
+          disposedTextures.add(t);
+          t.dispose();
+        }
+      }
+    };
 
     // Inspect direct properties for Texture instances
     const record = material as Record<string, any>;
     for (const key of Object.keys(record)) {
-      const prop = record[key];
-      if (prop && typeof prop === 'object') {
-        if (prop.isTexture && typeof prop.dispose === 'function') {
-          prop.dispose();
-        }
-      }
+      disposeTexOnce(record[key]);
     }
 
     // Inspect ShaderMaterial uniforms for textures
@@ -106,14 +152,12 @@ export class ThreeResourceDisposer {
       for (const uniformKey of Object.keys(shaderMat.uniforms)) {
         const u = shaderMat.uniforms[uniformKey];
         if (u && u.value && typeof u.value === 'object') {
-          if (u.value.isTexture && typeof u.value.dispose === 'function') {
-            u.value.dispose();
-          } else if (Array.isArray(u.value)) {
+          if (Array.isArray(u.value)) {
             for (const item of u.value) {
-              if (item && typeof item === 'object' && item.isTexture && typeof item.dispose === 'function') {
-                item.dispose();
-              }
+              disposeTexOnce(item);
             }
+          } else {
+            disposeTexOnce(u.value);
           }
         }
       }

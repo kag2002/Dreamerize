@@ -1,9 +1,10 @@
 import express, { Router, Request, Response } from 'express';
 import { authMiddleware, requireRole } from '../middleware/auth';
-import { createRateLimitMiddleware } from '../middleware/rateLimit';
+import { createRateLimitMiddleware, resolveHttpClientIp } from '../middleware/rateLimit';
 import { analyticsBatchSchema } from '../../shared/schemas/analyticsSchema';
 import { telemetryService } from '../services/telemetryService';
 import { listSpaces, getSpaceByIdOrSlug, updateSpace, deleteSpace, ForbiddenSpaceError } from '../services/spaceService';
+import { NODE_ENV } from '../config';
 
 const analyticsRouter = Router();
 const adminRouter = Router();
@@ -57,8 +58,16 @@ analyticsRouter.post(
   },
 );
 
-// All /api/admin/* endpoints strictly require creator (admin) role + no-store caching
-adminRouter.use(authMiddleware, requireRole(['creator']), (_req, res, next) => {
+const adminRateLimit = createRateLimitMiddleware({
+  windowMs: 15 * 60 * 1000,
+  maxRequests: 120,
+  maxBuckets: 500,
+  keyGenerator: (req) => req.user?.id || resolveHttpClientIp(req),
+  message: 'Admin API rate limit exceeded',
+});
+
+// All /api/admin/* endpoints strictly require creator (admin) role + rate limiting + no-store caching
+adminRouter.use(authMiddleware, requireRole(['creator']), adminRateLimit, (_req, res, next) => {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('Pragma', 'no-cache');
   next();
@@ -99,6 +108,10 @@ adminRouter.get('/spaces', (_req: Request, res: Response): void => {
 
 // PATCH /api/admin/spaces/:id/publish — toggle isPublished flag
 adminRouter.patch('/spaces/:id/publish', (req: Request, res: Response): void => {
+  if (!req.params.id || req.params.id.length > 128) {
+    res.status(400).json({ error: 'BadRequest', message: 'Invalid space identifier' });
+    return;
+  }
   const isPublished = req.body?.isPublished;
   if (typeof isPublished !== 'boolean') {
     res.status(400).json({ error: 'BadRequest', message: 'isPublished (boolean) is required' });
@@ -107,7 +120,7 @@ adminRouter.patch('/spaces/:id/publish', (req: Request, res: Response): void => 
   try {
     const updated = updateSpace(req.params.id, { isPublished }, req.user!.id);
     if (!updated) {
-      res.status(404).json({ error: 'NotFound', message: `Space "${req.params.id}" not found` });
+      res.status(404).json({ error: 'NotFound', message: 'Space not found' });
       return;
     }
     res.status(200).json({ success: true, space: updated });
@@ -116,16 +129,23 @@ adminRouter.patch('/spaces/:id/publish', (req: Request, res: Response): void => 
       res.status(403).json({ error: 'Forbidden', message: err.message });
       return;
     }
-    res.status(400).json({ error: 'BadRequest', message: err?.message || 'Failed to update space' });
+    res.status(400).json({
+      error: 'BadRequest',
+      message: NODE_ENV === 'production' ? 'Failed to update space' : err?.message || 'Failed to update space',
+    });
   }
 });
 
 // DELETE /api/admin/spaces/:id — delete a custom space from admin console (built-in spaces protected)
 adminRouter.delete('/spaces/:id', (req: Request, res: Response): void => {
+  if (!req.params.id || req.params.id.length > 128) {
+    res.status(400).json({ error: 'BadRequest', message: 'Invalid space identifier' });
+    return;
+  }
   try {
     const existing = getSpaceByIdOrSlug(req.params.id);
     if (!existing) {
-      res.status(404).json({ error: 'NotFound', message: `Space "${req.params.id}" not found` });
+      res.status(404).json({ error: 'NotFound', message: 'Space not found' });
       return;
     }
     if (BUILTIN_SPACE_SLUGS.has(existing.slug)) {
@@ -137,7 +157,7 @@ adminRouter.delete('/spaces/:id', (req: Request, res: Response): void => {
     }
     const ok = deleteSpace(existing.id, req.user!.id);
     if (!ok) {
-      res.status(404).json({ error: 'NotFound', message: `Space "${req.params.id}" not found` });
+      res.status(404).json({ error: 'NotFound', message: 'Space not found' });
       return;
     }
     res.status(200).json({ success: true });
@@ -146,7 +166,10 @@ adminRouter.delete('/spaces/:id', (req: Request, res: Response): void => {
       res.status(403).json({ error: 'Forbidden', message: err.message });
       return;
     }
-    res.status(400).json({ error: 'BadRequest', message: err?.message || 'Failed to delete space' });
+    res.status(400).json({
+      error: 'BadRequest',
+      message: NODE_ENV === 'production' ? 'Failed to delete space' : err?.message || 'Failed to delete space',
+    });
   }
 });
 

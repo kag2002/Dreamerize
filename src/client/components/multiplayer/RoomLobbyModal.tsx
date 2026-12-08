@@ -223,7 +223,11 @@ export const RoomLobbyModal: React.FC<RoomLobbyModalProps> = ({
 
   const selectedSpec = getCharacterById(selectedCharId);
   const selectedText = t.characters[selectedCharId];
-  const resolvedName = name.trim() || 'Spirit_Guest';
+  const resolvedName =
+    name
+      .replace(/[\u0000-\u001F\u007F]/g, ' ')
+      .trim()
+      .slice(0, 20) || 'Spirit_Guest';
 
   const attemptJoinWithRules = (payload: RoomLobbyJoinPayload) => {
     if (!hasAcceptedCommunityRules()) {
@@ -264,7 +268,11 @@ export const RoomLobbyModal: React.FC<RoomLobbyModalProps> = ({
 
   const handleJoinPrivateCode = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    const cleaned = roomCodeInput.trim().toUpperCase();
+    const cleaned = roomCodeInput
+      .trim()
+      .toUpperCase()
+      .replace(/[^A-Z0-9-]/g, '')
+      .slice(0, 32);
     if (!cleaned) {
       handleCreatePrivate();
       return;

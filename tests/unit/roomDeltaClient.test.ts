@@ -131,4 +131,27 @@ describe('Thin Go Server Protocol & Client Offloading', () => {
 
     client.dispose();
   });
+
+  it('caps reconnect attempts and emits RECONNECT_EXHAUSTED instead of retrying infinitely', () => {
+    const client = new RoomClient();
+    const statuses: string[] = [];
+    const errors: Array<{ code: string; message: string }> = [];
+    client.onConnectionChange((s) => statuses.push(s));
+    client.onError((e) => errors.push(e));
+
+    const internal = client as unknown as {
+      reconnectAttempts: number;
+      scheduleReconnect: () => void;
+      setStatus: (s: string) => void;
+    };
+    internal.setStatus('reconnecting');
+    internal.reconnectAttempts = 12;
+    internal.scheduleReconnect();
+
+    expect(statuses[statuses.length - 1]).toBe('disconnected');
+    expect(errors).toHaveLength(1);
+    expect(errors[0].code).toBe('RECONNECT_EXHAUSTED');
+
+    client.dispose();
+  });
 });

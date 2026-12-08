@@ -271,6 +271,11 @@ export class AvatarManager {
     return this.localInitialized ? this.localPos : null;
   }
 
+  /** Zero-allocation horizontal speed accessor for the 60fps render loop. */
+  public getLocalHorizontalSpeed(): number {
+    return Math.hypot(this.localVelX, this.localVelZ);
+  }
+
   public getLocalMotionState(): LocalMotionState {
     return {
       pos: [this.localPos.x, this.localPos.y, this.localPos.z],

@@ -27,6 +27,7 @@ const (
 	opPong  = 0xA
 
 	defaultMaxPayload   = 16 * 1024
+	defaultMaxFragments = 64
 	defaultSendQueueCap = 32
 	defaultReadTimeout  = 65 * time.Second
 	defaultPingInterval = 25 * time.Second
@@ -80,9 +81,9 @@ func (u Upgrader) Upgrade(w http.ResponseWriter, r *http.Request) (*Conn, error)
 		return nil, errors.New("unsupported Sec-WebSocket-Version")
 	}
 	key := strings.TrimSpace(r.Header.Get("Sec-WebSocket-Key"))
-	if key == "" {
-		http.Error(w, "missing Sec-WebSocket-Key", http.StatusBadRequest)
-		return nil, errors.New("missing Sec-WebSocket-Key")
+	if decodedKey, err := base64.StdEncoding.DecodeString(key); err != nil || len(decodedKey) != 16 {
+		http.Error(w, "invalid Sec-WebSocket-Key", http.StatusBadRequest)
+		return nil, errors.New("invalid Sec-WebSocket-Key")
 	}
 	if u.CheckOrigin != nil && !u.CheckOrigin(r) {
 		http.Error(w, "origin not allowed", http.StatusForbidden)
@@ -185,6 +186,7 @@ func (c *Conn) RemoteAddr() string {
 func (c *Conn) ReadTextMessage() ([]byte, error) {
 	var assembled []byte
 	inFragment := false
+	fragmentCount := 0
 
 	for {
 		if c.closed.Load() {
@@ -224,10 +226,16 @@ func (c *Conn) ReadTextMessage() ([]byte, error) {
 				return payload, nil
 			}
 			inFragment = true
+			fragmentCount = 1
 			assembled = append(assembled[:0], payload...)
 		} else {
 			if opcode != opCont {
 				return nil, ErrProtocol
+			}
+			fragmentCount++
+			if fragmentCount > defaultMaxFragments {
+				c.sendCloseFrame(1009, "too many fragments")
+				return nil, ErrPayloadTooLarge
 			}
 			if len(assembled)+len(payload) > c.maxPayload {
 				c.sendCloseFrame(1009, "payload too large")

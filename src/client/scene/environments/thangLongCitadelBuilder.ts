@@ -1535,6 +1535,10 @@ export function buildThangLongCitadelComplex(
 
   // Mature Organic Hanoi Heritage Trees (*Xà Cừ* / Banyan) framing Đoan Môn, Kính Thiên, Bắc Môn, Hậu Lâu & Cột Cờ Hà Nội (ZERO roof/shelter piercing! `DM-32`, `KT-30..31`, `CH-30..31`, `BM-30..32`)
   for (const [tx, tz, th, tr, sd] of [
+    [-15.5, -78.5, 15.2, 5.2, 7113],
+    [-22.0, -75.0, 16.4, 5.6, 7114],
+    [16.0, -78.5, 14.8, 5.0, 7115],
+    [22.5, -75.0, 15.8, 5.4, 7116],
     [-22.0, -68.5, 12.5, 4.2, 7101],
     [25.5, -60.5, 12.8, 4.2, 7102],
     [-49.5, -80.0, 13.5, 4.4, 7103],
@@ -1718,8 +1722,8 @@ export function buildThangLongCitadelComplex(
       map: ctx.pbr.leafAtlas,
       alphaTest: 0.42,
       vertexColors: true,
-      roughness: 0.72,
-      metalness: 0.02,
+      roughness: 0.84,
+      metalness: 0.0,
       side: THREE.DoubleSide
     }) ?? ctx.materials.darkWood;
 
@@ -3330,8 +3334,12 @@ export function buildThangLongCitadelComplex(
   }
   w28Bronze.push(makeBox(0.68, 0.045, 0.045, w28LecX, w28LecY + 0.38, w28LecZ));
   w28Wood.push(makeBox(0.94, 0.62, 0.06, w28LecX, w28LecY + 0.98, w28LecZ, 0, -0.45));
-  w28Relief.push(makePlaquePlane(0.84, 0.52, 'heritageBoard', w28LecX, w28LecY + 0.996, w28LecZ + 0.032, 0, -0.45));
-  w28Glass.push(makeBox(0.88, 0.56, 0.014, w28LecX, w28LecY + 1.002, w28LecZ + 0.043, 0, -0.45));
+  w28Relief.push(makePlaquePlane(0.84, 0.52, 'heritageBoard', w28LecX, w28LecY + 1.002, w28LecZ + 0.036, 0, -0.45));
+  // Slender bronze border rails framing the heritage map plaque (no opaque glass box covering the graphic!)
+  w28Bronze.push(
+    makeBox(0.96, 0.04, 0.075, w28LecX, w28LecY + 1.27, w28LecZ - 0.12, 0, -0.45),
+    makeBox(0.96, 0.04, 0.075, w28LecX, w28LecY + 0.69, w28LecZ + 0.14, 0, -0.45)
+  );
 
   // 28B. Điện Kính Thiên Flanking Glazed Ceramic Lotus Planters (*Chậu Sen Gốm Men*) & Dressed Stone Boundary Curbs
   const addW28LotusPlanter = (w28Px: number, w28Py: number, w28Pz: number) => {
@@ -3349,7 +3357,18 @@ export function buildThangLongCitadelComplex(
       w28Leaf.translate(w28Px + (w28Li === 0 ? -0.10 : 0.10), w28Py + 0.72, w28Pz);
       w28Foliage.push(colorizeGeo(w28Leaf, w28Li === 0 ? '#2b6a2c' : '#397b34'));
     }
-    w28Crimson.push(new THREE.ConeGeometry(0.085, 0.20, 4).translate(w28Px, w28Py + 0.84, w28Pz));
+    const lotusBud = new THREE.LatheGeometry(
+      [
+        new THREE.Vector2(0.012, 0.0),
+        new THREE.Vector2(0.075, 0.055),
+        new THREE.Vector2(0.068, 0.125),
+        new THREE.Vector2(0.032, 0.175),
+        new THREE.Vector2(0.002, 0.205)
+      ],
+      8
+    );
+    lotusBud.translate(w28Px, w28Py + 0.74, w28Pz);
+    w28Crimson.push(lotusBud);
   };
   for (const w28Side of [-1, 1]) {
     // 4 Upper Điện Kính Thiên terrace ceramic lotus planters flanking the grand front balustrade

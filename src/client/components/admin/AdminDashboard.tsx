@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import type { AdminOverviewPayload } from '../../../server/services/telemetryService';
 import type { SpaceEntity } from '../../../shared/types/space';
@@ -52,29 +52,55 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate, onOp
   const [busyAction, setBusyAction] = useState<string | null>(null);
 
   const isAdmin = user?.role === 'creator';
+  const abortRef = useRef<AbortController | null>(null);
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      abortRef.current?.abort();
+      abortRef.current = null;
+    };
+  }, []);
 
   const fetchDashboard = useCallback(async () => {
     if (!isAdmin) return;
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
     try {
       const [ovRes, spRes] = await Promise.all([
-        fetch(`/api/admin/overview?range=${range}`, { credentials: 'include' }),
-        fetch('/api/admin/spaces', { credentials: 'include' }),
+        fetch(`/api/admin/overview?range=${encodeURIComponent(range)}`, {
+          credentials: 'include',
+          signal: controller.signal,
+        }),
+        fetch('/api/admin/spaces', {
+          credentials: 'include',
+          signal: controller.signal,
+        }),
       ]);
       if (!ovRes.ok) {
         const errBody = await ovRes.json().catch(() => null);
         throw new Error(errBody?.message || `HTTP ${ovRes.status}`);
       }
       const ovData = await ovRes.json();
+      if (!isMountedRef.current || controller.signal.aborted) return;
       setOverview(ovData.overview ?? null);
       if (spRes.ok) {
         const spData = await spRes.json();
-        if (Array.isArray(spData.spaces)) setSpaces(spData.spaces);
+        if (isMountedRef.current && !controller.signal.aborted && Array.isArray(spData.spaces)) {
+          setSpaces(spData.spaces);
+        }
       }
       setError(null);
     } catch (err: any) {
+      if (err?.name === 'AbortError' || !isMountedRef.current) return;
       setError(err?.message || 'Không thể tải dữ liệu giám sát.');
     } finally {
-      setLoading(false);
+      if (isMountedRef.current && abortRef.current === controller) {
+        setLoading(false);
+      }
     }
   }, [isAdmin, range]);
 
@@ -85,6 +111,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate, onOp
     }
     setLoading(true);
     fetchDashboard();
+    return () => {
+      abortRef.current?.abort();
+    };
   }, [isAdmin, fetchDashboard]);
 
   useEffect(() => {
@@ -98,6 +127,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate, onOp
   }, [isAdmin, autoRefresh, fetchDashboard]);
 
   const handleTogglePublish = async (sp: SpaceEntity) => {
+    if (busyAction) return;
     setBusyAction(sp.id);
     try {
       const res = await fetch(`/api/admin/spaces/${encodeURIComponent(sp.id)}/publish`, {
@@ -106,15 +136,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate, onOp
         credentials: 'include',
         body: JSON.stringify({ isPublished: !sp.isPublished }),
       });
-      if (res.ok) {
+      if (!res.ok && isMountedRef.current) {
+        const errBody = await res.json().catch(() => null);
+        setError(errBody?.message || `Không thể cập nhật trạng thái (HTTP ${res.status}).`);
+      } else if (res.ok) {
         await fetchDashboard();
       }
     } finally {
-      setBusyAction(null);
+      if (isMountedRef.current) setBusyAction(null);
     }
   };
 
   const handleDeleteSpace = async (sp: SpaceEntity) => {
+    if (busyAction) return;
     if (!window.confirm(`Xóa không gian "${sp.name}" (${sp.slug})?`)) return;
     setBusyAction(sp.id);
     try {
@@ -122,15 +156,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate, onOp
         method: 'DELETE',
         credentials: 'include',
       });
-      if (res.ok) {
+      if (!res.ok && isMountedRef.current) {
+        const errBody = await res.json().catch(() => null);
+        setError(errBody?.message || `Không thể xóa không gian (HTTP ${res.status}).`);
+      } else if (res.ok) {
         await fetchDashboard();
       }
     } finally {
-      setBusyAction(null);
+      if (isMountedRef.current) setBusyAction(null);
     }
   };
 
   const handleResetAnalytics = async () => {
+    if (busyAction) return;
     if (!window.confirm('Xóa toàn bộ sự kiện analytics và bộ đếm lưu lượng tạm thời?')) return;
     setBusyAction('reset');
     try {
@@ -138,11 +176,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate, onOp
         method: 'POST',
         credentials: 'include',
       });
-      if (res.ok) {
+      if (!res.ok && isMountedRef.current) {
+        const errBody = await res.json().catch(() => null);
+        setError(errBody?.message || `Không thể reset analytics (HTTP ${res.status}).`);
+      } else if (res.ok) {
         await fetchDashboard();
       }
     } finally {
-      setBusyAction(null);
+      if (isMountedRef.current) setBusyAction(null);
     }
   };
 

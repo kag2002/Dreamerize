@@ -53,12 +53,17 @@ export class ProximityAudioEngine {
 
   public dispose(): void {
     this.activeVoices = 0;
+    if (this.masterGain) {
+      try {
+        this.masterGain.disconnect();
+      } catch {}
+      this.masterGain = null;
+    }
     if (this.ctx) {
       try {
         this.ctx.close().catch(() => {});
       } catch {}
       this.ctx = null;
-      this.masterGain = null;
     }
   }
 
@@ -1013,17 +1018,29 @@ export class ProximityAudioEngine {
       if (this.activeVoices >= ProximityAudioEngine.MAX_ACTIVE_VOICES) {
         break;
       }
+      if (
+        !Number.isFinite(note.freq) ||
+        !Number.isFinite(note.dur) ||
+        note.dur <= 0 ||
+        !Number.isFinite(note.delay) ||
+        note.delay < 0 ||
+        !Number.isFinite(note.gain)
+      ) {
+        continue;
+      }
       let released = false;
       let started = false;
+      let osc: OscillatorNode | null = null;
+      let amp: GainNode | null = null;
       try {
-        const osc = ctx.createOscillator();
-        const amp = ctx.createGain();
+        osc = ctx.createOscillator();
+        amp = ctx.createGain();
         const start = now + note.delay;
         const end = start + note.dur;
 
         osc.type = note.type;
         osc.frequency.setValueAtTime(Math.max(40, note.freq), start);
-        if (note.slideTo) {
+        if (note.slideTo && Number.isFinite(note.slideTo)) {
           osc.frequency.exponentialRampToValueAtTime(Math.max(40, note.slideTo), end);
         }
 
@@ -1033,14 +1050,16 @@ export class ProximityAudioEngine {
 
         osc.connect(amp);
         amp.connect(this.masterGain);
+        const boundOsc = osc;
+        const boundAmp = amp;
         osc.onended = () => {
           if (!released) {
             released = true;
             this.activeVoices = Math.max(0, this.activeVoices - 1);
           }
           try {
-            osc.disconnect();
-            amp.disconnect();
+            boundOsc.disconnect();
+            boundAmp.disconnect();
           } catch {}
         };
         osc.start(start);
@@ -1052,6 +1071,10 @@ export class ProximityAudioEngine {
           released = true;
           this.activeVoices = Math.max(0, this.activeVoices - 1);
         }
+        try {
+          osc?.disconnect();
+          amp?.disconnect();
+        } catch {}
       }
     }
   }

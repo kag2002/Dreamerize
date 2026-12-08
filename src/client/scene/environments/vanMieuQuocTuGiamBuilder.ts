@@ -13,6 +13,7 @@ import {
   createLanternCapGeometry,
   createLanternCoreGeometry,
   createLotusFinialParts,
+  createNotchedLotusPadGeometry,
   createRibbedLanternShellGeometry,
   createVietnameseCurvedRoofGeometry,
   createWavingSilkFlagMaterial,
@@ -812,8 +813,8 @@ function addPorcelainVaseWithFlowers(
       colorizeGeo(new THREE.TubeGeometry(stemCurve, 4, 0.008 * scale, 3, false), '#2a5620')
     );
 
-    // Pointed green leaf along stem
-    const leaf = new THREE.ConeGeometry(0.028 * scale, 0.14 * scale, 4);
+    // Pointed green leaf blade along stem
+    const leaf = new THREE.PlaneGeometry(0.042 * scale, 0.14 * scale);
     leaf.rotateZ(0.85);
     leaf.rotateY(a);
     leaf.translate(
@@ -950,6 +951,9 @@ export function buildVanMieuQuocTuGiamComplex(input: VanMieuBuilderInput): THREE
 
   // Build our lean 14-material museum PBR & Hanzi Calligraphy Pack
   const vm = createVanMieuMaterialPack(renderer);
+  // 1:1 Real-Photo Patina: deepen aged vermilion wood lacquer & matte weathered roughness
+  vm.kvcWeatheredCrimsonMat.color.multiplyScalar(0.82);
+  vm.kvcWeatheredCrimsonMat.roughness = Math.max(vm.kvcWeatheredCrimsonMat.roughness, 0.74);
   extraMaterials.push(...vm.allMaterials);
   extraTextures.push(...vm.allTextures);
 
@@ -965,10 +969,12 @@ export function buildVanMieuQuocTuGiamComplex(input: VanMieuBuilderInput): THREE
   const jadeCeramicMat = shared.jadeRoof ?? wellPlasterMat;
 
   // Shared dark reflective pond water material (reused across twin foreground lotus basins & Hồ Văn)
-  const pondWaterMat = new THREE.MeshStandardMaterial({
+  const pondWaterMat = new THREE.MeshPhysicalMaterial({
     color: '#0c2b26',
-    roughness: 0.08,
-    metalness: 0.36,
+    roughness: 0.12,
+    metalness: 0.18,
+    clearcoat: 0.85,
+    clearcoatRoughness: 0.08,
     envMapIntensity: 1.85
   });
   extraMaterials.push(pondWaterMat);
@@ -1160,8 +1166,7 @@ export function buildVanMieuQuocTuGiamComplex(input: VanMieuBuilderInput): THREE
       const px = bx + (fgRand() - 0.5) * 5.8;
       const pz = bz + (fgRand() - 0.5) * 9.0;
       const padR = 0.24 + fgRand() * 0.20;
-      const pad = new THREE.CircleGeometry(padR, 8, 0.2, Math.PI * 1.82);
-      pad.rotateX(-Math.PI * 0.5);
+      const pad = createNotchedLotusPadGeometry(padR, 24);
       pad.rotateY(fgRand() * Math.PI * 2);
       pad.translate(px, waterY + 0.018 + fgRand() * 0.03, pz);
       solidColorParts.push(colorizeGeo(pad, k % 2 === 0 ? '#235c2c' : '#307034'));
@@ -1170,9 +1175,9 @@ export function buildVanMieuQuocTuGiamComplex(input: VanMieuBuilderInput): THREE
       const fx = bx + (fgRand() - 0.5) * 5.4;
       const fz = bz + (fgRand() - 0.5) * 8.6;
       const flower = createForegroundLotusFlowerParts(fx, waterY, fz, 0.16 + fgRand() * 0.24, 0.95 + fgRand() * 0.35, 0.4 + fgRand() * 0.55, fgRand() * Math.PI * 2);
-      for (const g of flower.stemParts) solidColorParts.push(colorizeGeo(g, '#225828'));
-      for (const g of flower.petalParts) solidColorParts.push(colorizeGeo(g, f % 3 === 0 ? '#f4a2be' : '#ea7ea6'));
-      for (const g of flower.coreParts) solidColorParts.push(colorizeGeo(g, '#ecc038'));
+      for (const g of flower.stemParts) solidColorParts.push(colorizeGeo(g, '#2d5e22'));
+      for (const g of flower.petalParts) solidColorParts.push(g);
+      for (const g of flower.coreParts) solidColorParts.push(g);
     }
   }
 
@@ -1503,12 +1508,12 @@ export function buildVanMieuQuocTuGiamComplex(input: VanMieuBuilderInput): THREE
           pts.push(new THREE.Vector3(x, py, z));
         }
         const curve = new THREE.CatmullRomCurve3(pts);
-        wellPlasterParts.push(createSmoothTaperedTubeGeometry(curve, 7, 6, () => 0.088));
-        // Anchor sculpted `Đầu Đao` flush to outer hip ridge endpoint (`pts[0]`)!
+        steleLimestoneParts.push(createSmoothTaperedTubeGeometry(curve, 7, 6, () => 0.088));
+        // Anchor sculpted `Đầu Đao` flush to outer hip ridge endpoint (`pts[0]`) — weathered aged-stone patina (1:1 real photo)
         const dd = createSculptedDauDaoGeo(daoScale);
         dd.rotateY(Math.atan2(-sz, sx));
         dd.translate(pts[0].x, pts[0].y - 0.04, pts[0].z);
-        wellPlasterParts.push(dd);
+        steleLimestoneParts.push(dd);
       }
     }
   };
@@ -1516,28 +1521,29 @@ export function buildVanMieuQuocTuGiamComplex(input: VanMieuBuilderInput): THREE
   addKvcHipRidgesAndDauDao(r2W, r2D, r2TopW, 0.28, roof2Y, r2H, 0.24, 0.78);
 
   // Carved 3-Tier Main Ridge (`Bờ Nóc`, KVC-23) + Sculpted `Kìm Nóc` Dragon Finials (`KVC-24`) + Hollow Flaming `Mặt Nguyệt` (`KVC-25`)
+  // Uses weathered mossy aged-stone (`steleLimestoneParts`) instead of stark bright-white plaster to match 1:1 real photo!
   const ridgeY = roof2Y + r2H;
-  addBox(wellPlasterParts, r2TopW + 0.16, 0.16, 0.26, 0, ridgeY + 0.08, 0);
-  addBox(wellPlasterParts, r2TopW + 0.06, 0.14, 0.20, 0, ridgeY + 0.22, 0);
-  addBox(wellPlasterParts, r2TopW + 0.22, 0.06, 0.28, 0, ridgeY + 0.30, 0);
+  addBox(steleLimestoneParts, r2TopW + 0.16, 0.16, 0.26, 0, ridgeY + 0.08, 0);
+  addBox(steleLimestoneParts, r2TopW + 0.06, 0.14, 0.20, 0, ridgeY + 0.22, 0);
+  addBox(steleLimestoneParts, r2TopW + 0.22, 0.06, 0.28, 0, ridgeY + 0.30, 0);
   for (const sx of [-1, 1]) {
     const kn = createSculptedKimNocGeo(sx, 0.96);
     kn.translate(sx * (r2TopW * 0.5 - 0.04), ridgeY + 0.24, 0);
-    wellPlasterParts.push(kn);
+    steleLimestoneParts.push(kn);
   }
   // Hollow Flaming `Mặt Nguyệt` on spreading cloud-scroll pedestal
-  addBox(wellPlasterParts, 0.74, 0.18, 0.22, 0, ridgeY + 0.38, 0);
+  addBox(steleLimestoneParts, 0.74, 0.18, 0.22, 0, ridgeY + 0.38, 0);
   const moonRing = new THREE.TorusGeometry(0.22, 0.052, 6, 8);
   moonRing.translate(0, ridgeY + 0.68, 0);
-  wellPlasterParts.push(moonRing);
+  steleLimestoneParts.push(moonRing);
   const centerFlame = new THREE.ConeGeometry(0.075, 0.36, 5);
   centerFlame.translate(0, ridgeY + 1.06, 0);
-  wellPlasterParts.push(centerFlame);
+  steleLimestoneParts.push(centerFlame);
   for (const fa of [-0.72, -0.36, 0.36, 0.72]) {
     const fl = new THREE.ConeGeometry(0.045, 0.20, 4);
     fl.rotateZ(-fa);
     fl.translate(Math.sin(fa) * 0.31, ridgeY + 0.68 + Math.cos(fa) * 0.31, 0);
-    wellPlasterParts.push(fl);
+    steleLimestoneParts.push(fl);
   }
 
   // Flanking Mottled Ancient Exposed Brick Walls (`KVC-28`) + Rounded Mossy Coping (`KVC-29`) + Barrel-Capped `Bí Văn / Súc Văn` Gates (`KVC-31`, `GTQ-20`)
@@ -1574,9 +1580,10 @@ export function buildVanMieuQuocTuGiamComplex(input: VanMieuBuilderInput): THREE
     calligraphyAtlasParts.push(makeAtlasPlane(0.86, 0.42, gKey, gateX, courtY + 2.52, -0.39, Math.PI));
 
     // Twin symmetrical manicured bonsai trees directly in front of North brick wing walls (Ref 01 — `KVC-07`, `GTQ-22`!)
-    // + South plinth stoneware bonsai planters (Ref 49!)
-    addVietnameseBonsai(wellPlasterParts, ironwoodParts, foliageCardParts, side * 5.2, courtY + 0.04, -1.05, 1.05, 101 + (side > 0 ? 1 : 0));
-    addVietnameseBonsai(wellPlasterParts, ironwoodParts, foliageCardParts, side * 2.55, courtY + 0.04, 4.25, 0.92, 105 + (side > 0 ? 1 : 0));
+    // + South plinth & outer brick wing manicured stoneware bonsai planters!
+    addVietnameseBonsai(wellPlasterParts, ironwoodParts, foliageCardParts, side * 5.2, courtY + 0.04, -1.05, 1.10, 101 + (side > 0 ? 1 : 0));
+    addVietnameseBonsai(wellPlasterParts, ironwoodParts, foliageCardParts, side * 2.55, courtY + 0.04, 4.25, 0.96, 105 + (side > 0 ? 1 : 0));
+    addVietnameseBonsai(wellPlasterParts, ironwoodParts, foliageCardParts, side * 6.8, courtY + 0.04, 4.15, 1.04, 109 + (side > 0 ? 1 : 0));
   }
 
   // =================================================================================================
@@ -2292,7 +2299,17 @@ export function buildVanMieuQuocTuGiamComplex(input: VanMieuBuilderInput): THREE
   // Completely screens modern distant landmarks behind Khuê Văn Các (Ref 01 & Ref 71) & empty grass behind Nhà Bia!
   // =================================================================================================
   const treeSpecs: Array<[number, number, number, number, number]> = [
-    // South screening curtain right behind Khuê Văn Các brick wing walls (East courtyard sightline cleared for mid-vista!)
+    // Symmetrical ancient Hanoi Muỗm & Banyan grove framing BOTH flanks behind Khuê Văn Các (matches Ref 01 lush backdrop!)
+    [-13.5, -7.8, 15.0, 5.2, 881],
+    [13.5, -7.8, 15.2, 5.2, 882],
+    [-19.5, -13.5, 15.8, 5.4, 883],
+    [19.5, -13.5, 15.6, 5.4, 884],
+    [-14.5, -23.5, 15.4, 5.0, 885],
+    [14.5, -23.5, 15.4, 5.0, 886],
+    [-21.5, -3.5, 14.8, 4.8, 887],
+    [21.5, -3.5, 14.8, 4.8, 888],
+    [14.2, 6.8, 14.6, 4.8, 889],
+    // South screening curtain right behind Khuê Văn Các brick wing walls
     [-11.4, 8.6, 13.5, 5.0, 901],
     [-16.2, 6.5, 15.2, 5.2, 903],
     [-21.0, 8.5, 14.8, 4.8, 905],
@@ -2805,11 +2822,18 @@ export function buildVanMieuQuocTuGiamComplex(input: VanMieuBuilderInput): THREE
         addCyl(vmW2Stone, 0.22, 0.18, 0.46, 6, side * 7.2, ly + 0.23, lz);
       }
     }
-    // 266-267. Courtyard 2 heritage exhibition boards (carved plinth, timber posts, gold plaque & tiled eaves cap!) & scholar benches
+    // 266-267. Courtyard 2 heritage exhibition boards (carved plinth, timber posts, crimson-lacquer & gold framed board & tiled eaves cap!) & scholar benches
     const c2y = getVietnamHeritageHeight(side * 9.5, 31.0);
     addBox(vmW2Stone, 0.42, 0.28, 2.15, side * 9.5, c2y + 0.14, 31.0);
-    addBox(vmW2Wood, 0.10, 1.65, 1.75, side * 9.5, c2y + 1.10, 31.0);
-    addBox(vmW2Gold, 0.14, 1.25, 1.42, side * 9.5, c2y + 1.12, 31.0);
+    addBox(vmW2Wood, 0.12, 1.65, 1.75, side * 9.5, c2y + 1.10, 31.0);
+    // Framed crimson-lacquer heritage panel with gilded border moldings & header/text relief strips (replaces blank yellow box!)
+    addBox(vmW2Crimson, 0.15, 1.24, 1.44, side * 9.5, c2y + 1.12, 31.0);
+    addBox(vmW2Gold, 0.17, 0.08, 1.50, side * 9.5, c2y + 1.72, 31.0);
+    addBox(vmW2Gold, 0.17, 0.08, 1.50, side * 9.5, c2y + 0.52, 31.0);
+    addBox(vmW2Gold, 0.17, 0.14, 1.08, side * 9.5, c2y + 1.48, 31.0);
+    for (const ty of [1.24, 1.08, 0.92, 0.76]) {
+      addBox(vmW2Gold, 0.165, 0.045, 1.16, side * 9.5, c2y + ty, 31.0);
+    }
     for (const pz of [-0.95, 0.95]) {
       addCyl(vmW2Crimson, 0.06, 0.07, 1.95, 6, side * 9.5, c2y + 1.18, 31.0 + pz);
     }
@@ -3318,82 +3342,90 @@ export function buildVanMieuQuocTuGiamComplex(input: VanMieuBuilderInput): THREE
   lanternCoreParts.push(gbCore);
   addGroundLightPool(15.8, gbY + 0.36, 57.5, 3.5, '#ffb454');
 
-  // 969-1000. North Imperial Academy Expansion (z = -55..-65): Tiền Đường Hall, 4 Imperial Exam Tents (Lều Chõng), Proctor Tower, Chu Văn An Pavilion & North Wall
-  const naY = getVietnamHeritageHeight(0, -61.5);
-  addBox(vmW4Stone, 24.0, 0.32, 11.5, 0, naY + 0.16, -59.5);
-  // 970-972, 987, 991, 994-995, 997-998. Nhà Tiền Đường Thái Học Mini (0, -61.5)
-  addBox(vmW4Stone, 10.4, 0.42, 5.6, 0, naY + 0.36, -61.5);
-  addBox(vmW4Stone, 3.8, 0.24, 1.25, 0, naY + 0.24, -58.2);
+  // 969-1000. West Imperial Academy Annex (relocated from z = -55..-65 to x = -48, z = -34 so Đoan Môn's South Imperial Plaza & all 5 brick arches stay 100% unobstructed!)
+  const w4Ox = -48.0;
+  const w4Oz = 26.0;
+  const naY = getVietnamHeritageHeight(w4Ox, -61.5 + w4Oz);
+  addBox(vmW4Stone, 24.0, 0.32, 11.5, w4Ox, naY + 0.16, -59.5 + w4Oz);
+  // 970-972, 987, 991, 994-995, 997-998. Nhà Tiền Đường Thái Học Mini
+  addBox(vmW4Stone, 10.4, 0.42, 5.6, w4Ox, naY + 0.36, -61.5 + w4Oz);
+  addBox(vmW4Stone, 3.8, 0.24, 1.25, w4Ox, naY + 0.24, -58.2 + w4Oz);
   for (const dx of [-4.2, -1.5, 1.5, 4.2]) {
     for (const dz of [-2.1, 2.1]) {
-      addCyl(vmW4Crimson, 0.13, 0.15, 3.20, 6, dx, naY + 2.02, -61.5 + dz);
+      addCyl(vmW4Crimson, 0.13, 0.15, 3.20, 6, w4Ox + dx, naY + 2.02, -61.5 + w4Oz + dz);
     }
   }
-  addBox(vmW4Roof, 11.4, 0.42, 6.6, 0, naY + 3.72, -61.5);
-  addBox(vmW4Roof, 7.2, 0.48, 3.6, 0, naY + 4.18, -61.5);
-  addBox(vmW4Crimson, 2.6, 0.92, 0.88, 0, naY + 1.02, -62.5);
-  addCyl(vmW4Bronze, 0.18, 0.14, 0.34, 6, 0, naY + 1.64, -62.5);
-  addBox(vmW4Wood, 1.15, 0.78, 0.58, 3.4, naY + 0.96, -59.8);
-  // 973-976. 4 Imperial Examination Tents (Lều Chõng Khoa Cử) at ±9.5 & ±13.5, z = -57.5
-  for (const ex of [-13.5, -9.5, 9.5, 13.5]) {
-    const ey = getVietnamHeritageHeight(ex, -57.5);
+  addBox(vmW4Roof, 11.4, 0.42, 6.6, w4Ox, naY + 3.72, -61.5 + w4Oz);
+  addBox(vmW4Roof, 7.2, 0.48, 3.6, w4Ox, naY + 4.18, -61.5 + w4Oz);
+  addBox(vmW4Crimson, 2.6, 0.92, 0.88, w4Ox, naY + 1.02, -62.5 + w4Oz);
+  addCyl(vmW4Bronze, 0.18, 0.14, 0.34, 6, w4Ox, naY + 1.64, -62.5 + w4Oz);
+  addBox(vmW4Wood, 1.15, 0.78, 0.58, w4Ox + 3.4, naY + 0.96, -59.8 + w4Oz);
+  // 973-976. 4 Imperial Examination Tents (Lều Chõng Khoa Cử)
+  for (const exOff of [-13.5, -9.5, 9.5, 13.5]) {
+    const ex = w4Ox + exOff;
+    const ez = -57.5 + w4Oz;
+    const ey = getVietnamHeritageHeight(ex, ez);
     for (const dx of [-0.95, 0.95]) {
       for (const dz of [-0.95, 0.95]) {
-        addBox(vmW4Wood, 0.08, 1.95, 0.08, ex + dx, ey + 0.92, -57.5 + dz);
+        addBox(vmW4Wood, 0.08, 1.95, 0.08, ex + dx, ey + 0.92, ez + dz);
       }
     }
-    addBox(vmW4Roof, 2.25, 0.22, 2.25, ex, ey + 1.96, -57.5);
-    addBox(vmW4Wood, 1.15, 0.36, 1.45, ex, ey + 0.18, -57.5);
-    addBox(vmW4Wood, 0.58, 0.48, 0.42, ex, ey + 0.54, -57.1);
-    addBox(vmW4Crimson, 0.42, 0.28, 0.32, ex + 0.65, ey + 0.14, -57.8);
+    addBox(vmW4Roof, 2.25, 0.22, 2.25, ex, ey + 1.96, ez);
+    addBox(vmW4Wood, 1.15, 0.36, 1.45, ex, ey + 0.18, ez);
+    addBox(vmW4Wood, 0.58, 0.48, 0.42, ex, ey + 0.54, ez + 0.4);
+    addBox(vmW4Crimson, 0.42, 0.28, 0.32, ex + 0.65, ey + 0.14, ez - 0.3);
   }
-  // 977-981. Proctor watchtower (16.8, -58.5), Chu Văn An stele pavilion (-18.5, -57.5), exam drum & Golden Roll board
-  const ptY = getVietnamHeritageHeight(16.8, -58.5);
+  // 977-981. Proctor watchtower, Chu Văn An stele pavilion, exam drum & Golden Roll board
+  const ptX = w4Ox + 16.8;
+  const ptZ = -58.5 + w4Oz;
+  const ptY = getVietnamHeritageHeight(ptX, ptZ);
   for (const dx of [-1.05, 1.05]) {
     for (const dz of [-1.05, 1.05]) {
-      addBox(vmW4Wood, 0.12, 3.85, 0.12, 16.8 + dx, ptY + 1.85, -58.5 + dz);
+      addBox(vmW4Wood, 0.12, 3.85, 0.12, ptX + dx, ptY + 1.85, ptZ + dz);
     }
   }
-  addBox(vmW4Wood, 2.4, 0.18, 2.4, 16.8, ptY + 1.85, -58.5);
-  addBox(vmW4Roof, 2.9, 0.32, 2.9, 16.8, ptY + 3.88, -58.5);
-  const cvaY = getVietnamHeritageHeight(-18.5, -57.5);
-  addBox(vmW4Stone, 3.6, 0.38, 3.6, -18.5, cvaY + 0.19, -57.5);
+  addBox(vmW4Wood, 2.4, 0.18, 2.4, ptX, ptY + 1.85, ptZ);
+  addBox(vmW4Roof, 2.9, 0.32, 2.9, ptX, ptY + 3.88, ptZ);
+  const cvaX = w4Ox - 18.5;
+  const cvaZ = -57.5 + w4Oz;
+  const cvaY = getVietnamHeritageHeight(cvaX, cvaZ);
+  addBox(vmW4Stone, 3.6, 0.38, 3.6, cvaX, cvaY + 0.19, cvaZ);
   for (const dx of [-1.35, 1.35]) {
     for (const dz of [-1.35, 1.35]) {
-      addCyl(vmW4Crimson, 0.10, 0.12, 2.75, 6, -18.5 + dx, cvaY + 1.62, -57.5 + dz);
+      addCyl(vmW4Crimson, 0.10, 0.12, 2.75, 6, cvaX + dx, cvaY + 1.62, cvaZ + dz);
     }
   }
-  addBox(vmW4Roof, 4.3, 0.34, 4.3, -18.5, cvaY + 3.10, -57.5);
-  addBox(vmW4Stone, 0.92, 1.48, 0.24, -18.5, cvaY + 1.12, -57.5);
-  addBox(vmW4Wood, 0.95, 0.65, 0.68, -5.2, naY + 0.64, -59.5);
-  addCyl(vmW4Crimson, 0.42, 0.42, 0.72, 6, -5.2, naY + 1.28, -59.5, 0, 0, Math.PI * 0.5);
-  addBox(vmW4Crimson, 1.65, 2.05, 0.16, 5.2, naY + 1.34, -59.5);
-  addBox(vmW4Gold, 1.35, 1.55, 0.20, 5.2, naY + 1.34, -59.5);
-  // 982-986, 988-990, 992-993, 996, 999-1000. North Academy wall, lanterns, benches, planters, banners, chess, woodblock case, Nghê, runnels & bollards
-  addBox(vmW4Brick, 42.0, 2.15, 0.45, 0, naY + 1.08, -65.5);
-  addBox(vmW4Roof, 42.4, 0.28, 0.72, 0, naY + 2.26, -65.5);
-  addBox(vmW4Wood, 1.15, 0.88, 0.52, -6.5, naY + 0.72, -55.5);
-  addCyl(vmW4Stone, 0.52, 0.32, 0.64, 6, -18.5, getVietnamHeritageHeight(-18.5, -52.5) + 0.32, -52.5);
-  addBox(vmW4Wood, 1.35, 1.05, 0.78, 18.5, getVietnamHeritageHeight(18.5, -52.5) + 0.52, -52.5);
+  addBox(vmW4Roof, 4.3, 0.34, 4.3, cvaX, cvaY + 3.10, cvaZ);
+  addBox(vmW4Stone, 0.92, 1.48, 0.24, cvaX, cvaY + 1.12, cvaZ);
+  addBox(vmW4Wood, 0.95, 0.65, 0.68, w4Ox - 5.2, naY + 0.64, -59.5 + w4Oz);
+  addCyl(vmW4Crimson, 0.42, 0.42, 0.72, 6, w4Ox - 5.2, naY + 1.28, -59.5 + w4Oz, 0, 0, Math.PI * 0.5);
+  addBox(vmW4Crimson, 1.65, 2.05, 0.16, w4Ox + 5.2, naY + 1.34, -59.5 + w4Oz);
+  addBox(vmW4Gold, 1.35, 1.55, 0.20, w4Ox + 5.2, naY + 1.34, -59.5 + w4Oz);
+  // 982-986, 988-990, 992-993, 996, 999-1000. Academy annex wall, lanterns, benches, planters, banners, chess, woodblock case, Nghê, runnels & bollards
+  addBox(vmW4Brick, 26.0, 2.15, 0.45, w4Ox, naY + 1.08, -65.5 + w4Oz);
+  addBox(vmW4Roof, 26.4, 0.28, 0.72, w4Ox, naY + 2.26, -65.5 + w4Oz);
+  addBox(vmW4Wood, 1.15, 0.88, 0.52, w4Ox - 6.5, naY + 0.72, -55.5 + w4Oz);
+  addCyl(vmW4Stone, 0.52, 0.32, 0.64, 6, w4Ox - 18.5, getVietnamHeritageHeight(w4Ox - 18.5, -52.5 + w4Oz) + 0.32, -52.5 + w4Oz);
+  addBox(vmW4Wood, 1.35, 1.05, 0.78, w4Ox + 18.5, getVietnamHeritageHeight(w4Ox + 18.5, -52.5 + w4Oz) + 0.52, -52.5 + w4Oz);
   for (const side of [-1, 1]) {
-    addCyl(vmW4Bronze, 0.05, 0.09, 0.88, 5, side * 1.45, naY + 1.02, -62.5);
-    addCyl(vmW4Crimson, 0.04, 0.04, 2.45, 5, side * 2.6, naY + 1.75, -62.5);
-    vmW4Gold.push(new THREE.ConeGeometry(0.48, 0.36, 6).translate(side * 2.6, naY + 3.05, -62.5));
-    addCyl(vmW4Bronze, 0.03, 0.04, 2.15, 5, side * 3.4, naY + 1.62, -61.5);
-    addCyl(vmW4Crimson, 0.14, 0.14, 0.30, 6, side * 2.8, naY + 3.35, -59.4);
-    addCyl(vmW4Brick, 0.24, 0.28, 0.54, 6, side * 5.2, naY + 0.58, -63.8);
-    addBox(vmW4Brick, 2.2, 0.34, 1.15, side * 4.8, naY + 0.48, -58.5);
-    addCyl(vmW4Crimson, 0.04, 0.05, 4.0, 5, side * 8.2, naY + 2.25, -62.5);
-    addBox(vmW4Gold, 0.05, 1.35, 0.55, side * 8.2, naY + 3.55, -62.15);
-    addBox(vmW4Stone, 0.56, 0.68, 0.65, side * 3.2, naY + 0.65, -58.8);
-    addBox(vmW4Stone, 0.26, 0.08, 10.5, side * 12.0, naY + 0.36, -59.5);
-    addCyl(vmW4Brick, 0.28, 0.22, 0.42, 6, side * 4.2, ngY + 0.21, -54.8);
-    addBox(vmW4Stone, 0.42, 1.05, 0.42, side * 3.8, ngY + 0.52, -55.0);
-    for (const lz of [-56.0, -61.0]) {
-      addBox(vmW4Stone, 0.42, 1.08, 0.42, side * 7.5, naY + 0.85, lz);
-      addBox(vmW4Roof, 0.56, 0.16, 0.56, side * 7.5, naY + 1.46, lz);
-      addBox(vmW4Stone, 0.48, 0.42, 1.65, side * 15.5, naY + 0.52, lz);
-      addCyl(vmW4Stone, 0.14, 0.18, 0.72, 5, side * 20.0, naY + 0.36, lz - 1.5);
+    addCyl(vmW4Bronze, 0.05, 0.09, 0.88, 5, w4Ox + side * 1.45, naY + 1.02, -62.5 + w4Oz);
+    addCyl(vmW4Crimson, 0.04, 0.04, 2.45, 5, w4Ox + side * 2.6, naY + 1.75, -62.5 + w4Oz);
+    vmW4Gold.push(new THREE.ConeGeometry(0.48, 0.36, 6).translate(w4Ox + side * 2.6, naY + 3.05, -62.5 + w4Oz));
+    addCyl(vmW4Bronze, 0.03, 0.04, 2.15, 5, w4Ox + side * 3.4, naY + 1.62, -61.5 + w4Oz);
+    addCyl(vmW4Crimson, 0.14, 0.14, 0.30, 6, w4Ox + side * 2.8, naY + 3.35, -59.4 + w4Oz);
+    addCyl(vmW4Brick, 0.24, 0.28, 0.54, 6, w4Ox + side * 5.2, naY + 0.58, -63.8 + w4Oz);
+    addBox(vmW4Brick, 2.2, 0.34, 1.15, w4Ox + side * 4.8, naY + 0.48, -58.5 + w4Oz);
+    addCyl(vmW4Crimson, 0.04, 0.05, 4.0, 5, w4Ox + side * 8.2, naY + 2.25, -62.5 + w4Oz);
+    addBox(vmW4Gold, 0.05, 1.35, 0.55, w4Ox + side * 8.2, naY + 3.55, -62.15 + w4Oz);
+    addBox(vmW4Stone, 0.56, 0.68, 0.65, w4Ox + side * 3.2, naY + 0.65, -58.8 + w4Oz);
+    addBox(vmW4Stone, 0.26, 0.08, 10.5, w4Ox + side * 12.0, naY + 0.36, -59.5 + w4Oz);
+    addCyl(vmW4Brick, 0.28, 0.22, 0.42, 6, w4Ox + side * 4.2, naY + 0.21, -54.8 + w4Oz);
+    addBox(vmW4Stone, 0.42, 1.05, 0.42, w4Ox + side * 3.8, naY + 0.52, -55.0 + w4Oz);
+    for (const lz of [-56.0 + w4Oz, -61.0 + w4Oz]) {
+      addBox(vmW4Stone, 0.42, 1.08, 0.42, w4Ox + side * 7.5, naY + 0.85, lz);
+      addBox(vmW4Roof, 0.56, 0.16, 0.56, w4Ox + side * 7.5, naY + 1.46, lz);
+      addBox(vmW4Stone, 0.48, 0.42, 1.65, w4Ox + side * 15.5, naY + 0.52, lz);
+      addCyl(vmW4Stone, 0.14, 0.18, 0.72, 5, w4Ox + side * 20.0, naY + 0.36, lz - 1.5);
     }
   }
 
@@ -3659,7 +3691,7 @@ export function buildVanMieuQuocTuGiamComplex(input: VanMieuBuilderInput): THREE
         const midY = eaveY + 0.90;
         const yaw = Math.atan2(dxHip, dzHip);
         const pitch = Math.atan2(dyHip, Math.hypot(dxHip, dzHip));
-        addBox(vmW20Plaster, 0.14, 0.14, hipLen, midX, midY, midZ, yaw, -pitch, 0);
+        addBox(vmW20Plaster, 0.14, 0.14, hipLen, midX, midY, midZ, yaw, pitch, 0);
         addBox(vmW20Plaster, 0.14, 0.34, 0.42, sx + rx * 4.08, eaveY + 0.16, sz + rz * 11.98, yaw, -0.45, 0);
       }
     }
@@ -3735,7 +3767,7 @@ export function buildVanMieuQuocTuGiamComplex(input: VanMieuBuilderInput): THREE
       const hipLen = Math.hypot(dxHip, 1.44, dzHip);
       const yaw = Math.atan2(dxHip, dzHip);
       const pitch = Math.atan2(1.44, Math.hypot(dxHip, dzHip));
-      addBox(vmW20Plaster, 0.14, 0.14, hipLen, rx * 5.20, dtmExpY + 4.54, dtmExpZ + rz * 2.82, yaw, -pitch, 0);
+      addBox(vmW20Plaster, 0.14, 0.14, hipLen, rx * 5.20, dtmExpY + 4.54, dtmExpZ + rz * 2.82, yaw, pitch, 0);
     }
   }
 
@@ -3754,7 +3786,7 @@ export function buildVanMieuQuocTuGiamComplex(input: VanMieuBuilderInput): THREE
       const hipLen = Math.hypot(dxHip, 2.20, dzHip);
       const yaw = Math.atan2(dxHip, dzHip);
       const pitch = Math.atan2(2.20, Math.hypot(dxHip, dzHip));
-      addBox(vmW20Plaster, 0.15, 0.15, hipLen, rx * 6.46, dtmY + 5.14, dtmZ + rz * 1.96, yaw, -pitch, 0);
+      addBox(vmW20Plaster, 0.15, 0.15, hipLen, rx * 6.46, dtmY + 5.14, dtmZ + rz * 1.96, yaw, pitch, 0);
       addBox(vmW20Plaster, 0.15, 0.34, 0.44, rx * 8.18, dtmY + 4.30, dtmZ + rz * 3.78, yaw, -0.45, 0);
       addBox(vmW20Crimson, 0.16, 0.24, 0.62, rx * 6.0, dtmY + 3.78, dtmZ + rz * 1.75, Math.atan2(rx, rz));
     }
@@ -3873,12 +3905,12 @@ export function buildVanMieuQuocTuGiamComplex(input: VanMieuBuilderInput): THREE
         // Lower roof hip ridge (6.2 -> 3.2, h = 1.45) + upturned corner *đầu đao*
         const w25L1 = Math.hypot(1.50, 1.45, 1.50);
         const w25P1 = Math.atan2(1.45, Math.hypot(1.50, 1.50));
-        addBox(w25Plaster, 0.14, 0.14, w25L1, w25ThX + w25Rx * 2.35, w25ThY + 5.52, w25ThZ + w25Rz * 2.35, w25DiagYaw, -w25P1, 0);
+        addBox(w25Plaster, 0.14, 0.14, w25L1, w25ThX + w25Rx * 2.35, w25ThY + 5.52, w25ThZ + w25Rz * 2.35, w25DiagYaw, w25P1, 0);
         addBox(w25Plaster, 0.14, 0.32, 0.40, w25ThX + w25Rx * 3.12, w25ThY + 5.04, w25ThZ + w25Rz * 3.12, w25DiagYaw, -0.46, 0);
         // Upper roof hip ridge (3.8 -> 0.6, h = 1.35)
         const w25L2 = Math.hypot(1.60, 1.35, 1.60);
         const w25P2 = Math.atan2(1.35, Math.hypot(1.60, 1.60));
-        addBox(w25Plaster, 0.13, 0.13, w25L2, w25ThX + w25Rx * 1.10, w25ThY + 6.82, w25ThZ + w25Rz * 1.10, w25DiagYaw, -w25P2, 0);
+        addBox(w25Plaster, 0.13, 0.13, w25L2, w25ThX + w25Rx * 1.10, w25ThY + 6.82, w25ThZ + w25Rz * 1.10, w25DiagYaw, w25P2, 0);
       }
     }
     // Central turned *Hồ Lô* lotus gourd apex roof finial (w25ThY + 7.47..8.14)
@@ -4009,11 +4041,13 @@ export function buildVanMieuQuocTuGiamComplex(input: VanMieuBuilderInput): THREE
   addMerged(w25Bronze, bronzeMat, false, true);
   addMerged(w25BatTrang, batTrangMat, false, true, 1.35);
 
-  // Vertex-colored solid props (matches canonical roughness: 0.78, DoubleSide so MaterialLibrary deduplicates it!)
+  // Vertex-colored solid props with subtle stone micro-bump relief
   if (solidColorParts.length > 0) {
     const solidMat = new THREE.MeshStandardMaterial({
       vertexColors: true,
       roughness: 0.78,
+      bumpMap: stoneMat.bumpMap ?? wellPlasterMat.bumpMap ?? null,
+      bumpScale: 0.015,
       side: THREE.DoubleSide
     });
     extraMaterials.push(solidMat);

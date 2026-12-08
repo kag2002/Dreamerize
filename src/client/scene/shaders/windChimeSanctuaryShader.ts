@@ -196,7 +196,7 @@ export function getWindChimeSanctuaryHeight(x: number, z: number): number {
     (1.0 - smoothstep(270, 310, Math.abs(z)));
   if (nsAvenueMask > 0.001) {
     const avenueTarget =
-      z < 0 ? mix(0.35, 5.5, smoothstep(-130, -295, z)) : mix(0.35, 1.0, smoothstep(130, 295, z));
+      z < 0 ? mix(0.35, 5.5, (1.0 - smoothstep(-295, -130, z))) : mix(0.35, 1.0, smoothstep(130, 295, z));
     h = mix(h, avenueTarget, nsAvenueMask * 0.85 * canalBridgeSuppress);
   }
 
@@ -207,7 +207,7 @@ export function getWindChimeSanctuaryHeight(x: number, z: number): number {
   if (ewAvenueMask > 0.001) {
     const streamBridgeSuppress = streamChannelMask > 0.25 ? 0 : 1;
     const ewTarget =
-      x > 0 ? mix(0.35, 2.2, smoothstep(120, 360, x)) : mix(0.35, 1.5, smoothstep(-120, -360, x));
+      x > 0 ? mix(0.35, 2.2, smoothstep(120, 360, x)) : mix(0.35, 1.5, (1.0 - smoothstep(-360, -120, x)));
     h = mix(h, ewTarget, ewAvenueMask * 0.85 * streamBridgeSuppress * canalBridgeSuppress);
   }
 
@@ -328,21 +328,21 @@ export function createWindChimeSkyMaterial(): THREE.ShaderMaterial {
         vec3 dayZenith = vec3(0.04, 0.24, 0.72);
         vec3 dayMid = vec3(0.18, 0.48, 0.88);
         vec3 dayHoriz = vec3(0.56, 0.78, 0.94);
-        vec3 dayCol = mix(dayZenith, dayMid, smoothstep(0.58, 0.12, yPos));
+        vec3 dayCol = mix(dayZenith, dayMid, (1.0 - smoothstep(0.12, 0.58, yPos)));
         dayCol = mix(dayCol, dayHoriz, hBand);
 
         // 2. Golden Hour sky (rich sunset apricot -> sakura rose -> deep twilight dusk indigo-azure)
         vec3 goldenZenith = vec3(0.032, 0.115, 0.36);
         vec3 goldenSakura = vec3(0.76, 0.34, 0.48);
         vec3 goldenHoriz = vec3(0.95, 0.42, 0.22);
-        vec3 goldenCol = mix(goldenZenith, goldenSakura, smoothstep(0.54, 0.10, yPos));
+        vec3 goldenCol = mix(goldenZenith, goldenSakura, (1.0 - smoothstep(0.10, 0.54, yPos)));
         goldenCol = mix(goldenCol, goldenHoriz, pow(1.0 - yPos, 4.2));
 
         // 3. Lantern Night sky (deep twilight indigo -> soft horizon glow)
         vec3 nightZenith = vec3(0.012, 0.022, 0.075);
         vec3 nightMid = vec3(0.028, 0.048, 0.135);
         vec3 nightHoriz = vec3(0.068, 0.095, 0.215);
-        vec3 nightCol = mix(nightZenith, nightMid, smoothstep(0.50, 0.12, yPos));
+        vec3 nightCol = mix(nightZenith, nightMid, (1.0 - smoothstep(0.12, 0.50, yPos)));
         nightCol = mix(nightCol, nightHoriz, pow(1.0 - yPos, 3.2));
 
         vec3 skyCol = dayCol * dayW + goldenCol * sunsetW + nightCol * nightW;
@@ -905,7 +905,7 @@ export function createWindChimeWaterMaterial(): THREE.ShaderMaterial {
         float rSunDot = max(dot(normalize(reflDir), sunDir), 0.0);
 
         vec3 reflDay = mix(vec3(0.14, 0.38, 0.68), vec3(0.46, 0.68, 0.86), pow(1.0 - ry, 2.6));
-        vec3 reflSunset = mix(vec3(0.065, 0.135, 0.34), vec3(0.56, 0.28, 0.38), smoothstep(0.42, 0.08, ry));
+        vec3 reflSunset = mix(vec3(0.065, 0.135, 0.34), vec3(0.56, 0.28, 0.38), (1.0 - smoothstep(0.08, 0.42, ry)));
         reflSunset = mix(reflSunset, vec3(0.72, 0.34, 0.22), pow(1.0 - ry, 4.0));
         vec3 reflNight = mix(vec3(0.02, 0.035, 0.095), vec3(0.075, 0.105, 0.22), pow(1.0 - ry, 2.6));
         vec3 skyReflect = reflDay * dayW + reflSunset * sunsetW + reflNight * nightW;
@@ -1089,7 +1089,7 @@ export function createGodRayMaterial(): THREE.ShaderMaterial {
 
         // Smooth cylindrical beam falloff + soft vertical fade
         float horizFade = pow(sin(clamp(vUv.x, 0.0, 1.0) * 3.14159265), 2.4);
-        float vertFade = smoothstep(0.0, 0.28, vUv.y) * smoothstep(1.0, 0.12, vUv.y);
+        float vertFade = smoothstep(0.0, 0.28, vUv.y) * (1.0 - smoothstep(0.12, 1.0, vUv.y));
         float streak = 0.72 + 0.28 * sin(vUv.x * 19.0 + uTime * 0.35) * cos(vUv.y * 7.0 - uTime * 0.45);
 
         float alpha = horizFade * vertFade * streak * uOpacity * sunsetBoost * nightFade;
@@ -1148,7 +1148,7 @@ export function createFireflyMaterial(): THREE.ShaderMaterial {
         // Subtle warm glow at Golden Hour twilight, radiant in Lantern Night (uMood = 2.0)
         float moodVis = smoothstep(0.65, 1.85, uMood);
         float dist = length(vUv - vec2(0.5)) * 2.0;
-        float glow = exp(-dist * dist * 4.5) * smoothstep(1.0, 0.2, dist);
+        float glow = exp(-dist * dist * 4.5) * (1.0 - smoothstep(0.2, 1.0, dist));
         vec3 col = mix(vec3(1.0, 0.88, 0.42), vec3(0.82, 1.0, 0.52), vPulse);
         gl_FragColor = vec4(col, glow * vPulse * moodVis * 0.95);
       }

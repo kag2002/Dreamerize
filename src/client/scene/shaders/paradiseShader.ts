@@ -939,7 +939,7 @@ export function createParadiseSkyMaterial(customUniforms?: Partial<{
         sky = mix(sky, azureZenith, zenithT);
 
         // Warm golden-hour atmospheric scatter near solar azimuth
-        float sunAzimuthScatter = pow(sunCos, 3.6) * smoothstep(0.50, -0.06, dir.y);
+        float sunAzimuthScatter = pow(sunCos, 3.6) * (1.0 - smoothstep(-0.06, 0.50, dir.y));
         sky += vec3(0.36, 0.21, 0.08) * sunAzimuthScatter;
 
         // Luminous horizon cloud-mist veil (cool cerulean-pearl transitioning into warm apricot near sun)
@@ -950,7 +950,7 @@ export function createParadiseSkyMaterial(customUniforms?: Partial<{
 
         // Below horizon smoothly matches deep cerulean-mist cloud sea shadows (zero sandy-tan floor!)
         if (dir.y < 0.0) {
-          float belowT = smoothstep(0.0, -0.35, dir.y);
+          float belowT = (1.0 - smoothstep(-0.35, 0.0, dir.y));
           vec3 cloudMistBelow = mix(vec3(0.44, 0.55, 0.74), vec3(0.76, 0.66, 0.62), pow(sunCos, 2.2) * 0.55);
           sky = mix(sunWarmHorizon, cloudMistBelow, belowT);
         }
@@ -961,7 +961,7 @@ export function createParadiseSkyMaterial(customUniforms?: Partial<{
           float riftCoord = dir.x * 0.62 + dir.y * 1.15 - 0.34;
           float riftWarp = (fbm3(dir * 5.6 + vec3(uTime * 0.02, -uTime * 0.012, 0.0)) - 0.5) * 0.11;
           float riftDist = abs(riftCoord + riftWarp);
-          float riftSpan = smoothstep(0.25, -0.45, dir.z) * smoothstep(0.05, 0.22, dir.y) * smoothstep(0.95, 0.42, dir.y);
+          float riftSpan = (1.0 - smoothstep(-0.45, 0.25, dir.z)) * smoothstep(0.05, 0.22, dir.y) * (1.0 - smoothstep(0.42, 0.95, dir.y));
 
           // Wide luminous amethyst-violet nebula aura around the dimensional tear
           float violetNebula = exp(-riftDist * 6.8) * riftSpan;
@@ -973,7 +973,7 @@ export function createParadiseSkyMaterial(customUniforms?: Partial<{
           // Secondary forked comet split tail (Makoto Shinkai Tiamat signature split!)
           float forkCoord = dir.x * 0.78 + dir.y * 0.88 - 0.26;
           float forkDist = abs(forkCoord + riftWarp * 0.65);
-          float forkMask = exp(-forkDist * 28.0) * smoothstep(0.08, 0.30, dir.y) * smoothstep(0.25, -0.40, dir.x) * riftSpan;
+          float forkMask = exp(-forkDist * 28.0) * smoothstep(0.08, 0.30, dir.y) * (1.0 - smoothstep(-0.40, 0.25, dir.x)) * riftSpan;
 
           // Radiant comet nucleus star right along the violet rift
           vec3 cometDir = normalize(vec3(0.10, 0.30, -0.94));
@@ -994,7 +994,7 @@ export function createParadiseSkyMaterial(customUniforms?: Partial<{
           if (starSeed > starDensity) {
             float dStar = length(starFrac);
             float twinkle = 0.52 + 0.48 * sin(uTime * (2.6 + fract(starSeed * 37.0) * 4.2) + starSeed * 62.8);
-            float starVis = smoothstep(0.16, 0.01, dStar) * smoothstep(0.10, 0.36, dir.y);
+            float starVis = (1.0 - smoothstep(0.01, 0.16, dStar)) * smoothstep(0.10, 0.36, dir.y);
             vec3 starCol = mix(vec3(0.82, 0.92, 1.0), vec3(1.0, 0.88, 0.98), fract(starSeed * 19.0));
             sky += starCol * starVis * twinkle * (0.95 + violetNebula * 1.2);
           }
@@ -1007,7 +1007,7 @@ export function createParadiseSkyMaterial(customUniforms?: Partial<{
           float wispA = fbm3(cCoord);
           float wispB = fbm3(cCoord * 2.35 - vec3(drift * 0.6, 0.0, drift * 0.4));
           float cirrus = smoothstep(0.48, 0.82, wispA * 0.62 + wispB * 0.38);
-          float altFade = smoothstep(0.02, 0.20, dir.y) * smoothstep(0.99, 0.52, dir.y);
+          float altFade = smoothstep(0.02, 0.20, dir.y) * (1.0 - smoothstep(0.52, 0.99, dir.y));
           vec3 cirrusCol = mix(vec3(0.56, 0.56, 0.66), vec3(0.84, 0.70, 0.54), pow(sunCos, 2.0));
           sky = mix(sky, cirrusCol, cirrus * altFade * 0.42);
         }
@@ -1114,7 +1114,7 @@ export function createRainbowAuroraMaterial(customUniforms?: Partial<{
 
       void main() {
         float t = clamp(vUv.y, 0.0, 1.0);
-        float archFade = smoothstep(0.0, 0.20, vUv.x) * smoothstep(1.0, 0.80, vUv.x);
+        float archFade = smoothstep(0.0, 0.20, vUv.x) * (1.0 - smoothstep(0.80, 1.0, vUv.x));
 
         // Primary optical bow (inner violet -> outer red) + delicate supernumerary inner glow
         float pCoord = clamp((t - 0.16) / 0.36, 0.0, 1.0);
@@ -1186,11 +1186,11 @@ export function createHeavenlyGodRayMaterial(customUniforms?: Partial<{
 
         float facing = pow(max(abs(dot(N, V)), 0.0001), 3.0);
         float streak = 0.62 + 0.38 * sin(vUv.x * 18.849556 + uTime * 0.35 + vWorldPos.x * 0.12);
-        float vertFade = smoothstep(0.0, 0.30, vUv.y) * smoothstep(1.0, 0.14, vUv.y);
+        float vertFade = smoothstep(0.0, 0.30, vUv.y) * (1.0 - smoothstep(0.14, 1.0, vUv.y));
         float shimmer = 0.84 + 0.16 * sin(uTime * 0.55 + vWorldPos.x * 0.14 + vWorldPos.z * 0.12);
         float camDist = length(cameraPosition - vWorldPos);
         float nearFade = smoothstep(10.0, 22.0, camDist);
-        float farFade = smoothstep(220.0, 40.0, camDist);
+        float farFade = (1.0 - smoothstep(40.0, 220.0, camDist));
 
         float alpha = facing * streak * vertFade * shimmer * nearFade * farFade * 0.125 * uRadiance;
         if (alpha < 0.002) discard;
@@ -1788,28 +1788,28 @@ export function createParadiseGroundPbrMaterial(
           stoneMask = max(stoneMask, poolBedMask);
 
           // Geometric inlaid gilded-bronze mosaic rings & compass spokes
-          float poolInlayRing = smoothstep(0.16, 0.03, abs(dPool - 9.4))
-                              + smoothstep(0.18, 0.03, abs(dPool - 12.2))
-                              + smoothstep(0.20, 0.03, abs(dPool - 14.6));
-          float southRings = smoothstep(0.14, 0.03, abs(dSouthForecourt - 3.6))
-                           + smoothstep(0.16, 0.03, abs(dSouthForecourt - 5.8));
-          float templeRings = smoothstep(0.14, 0.03, abs(dTemple - 5.2))
-                            + smoothstep(0.16, 0.03, abs(dTemple - 7.1));
+          float poolInlayRing = (1.0 - smoothstep(0.03, 0.16, abs(dPool - 9.4)))
+                              + (1.0 - smoothstep(0.03, 0.18, abs(dPool - 12.2)))
+                              + (1.0 - smoothstep(0.03, 0.20, abs(dPool - 14.6)));
+          float southRings = (1.0 - smoothstep(0.03, 0.14, abs(dSouthForecourt - 3.6)))
+                           + (1.0 - smoothstep(0.03, 0.16, abs(dSouthForecourt - 5.8)));
+          float templeRings = (1.0 - smoothstep(0.03, 0.14, abs(dTemple - 5.2)))
+                            + (1.0 - smoothstep(0.03, 0.16, abs(dTemple - 7.1)));
           float anglePool = atan(xz.y - 2.0, xz.x);
           float poolSpokes = smoothstep(0.982, 0.997, cos(anglePool * 12.0))
                            * smoothstep(9.0, 9.6, dPool)
                            * (1.0 - smoothstep(14.0, 14.8, dPool));
-          float canalTrim = smoothstep(0.14, 0.03, abs(abs(xz.x) - 3.35)) * canalZMask
-                          + smoothstep(0.12, 0.03, abs(abs(xz.x) - 4.75)) * canalZMask;
-          float blossomExedraRing = smoothstep(0.15, 0.03, abs(dBlossomExedra - 2.95));
+          float canalTrim = (1.0 - smoothstep(0.03, 0.14, abs(abs(xz.x) - 3.35))) * canalZMask
+                          + (1.0 - smoothstep(0.03, 0.12, abs(abs(xz.x) - 4.75))) * canalZMask;
+          float blossomExedraRing = (1.0 - smoothstep(0.03, 0.15, abs(dBlossomExedra - 2.95)));
           filigreeMask = clamp(poolInlayRing + southRings + templeRings + poolSpokes * 0.72 + canalTrim + blossomExedraRing, 0.0, 1.0) * (1.0 - poolBedMask);
 
           // Royal lapis-lazuli & honey-travertine geometric stone inlay bands inside stone plazas
-          float lapisBand = smoothstep(0.45, 0.08, abs(dPool - 11.0))
-                          + smoothstep(0.38, 0.08, abs(dSouthForecourt - 4.7))
-                          + smoothstep(0.35, 0.08, abs(dTemple - 6.2))
-                          + smoothstep(0.30, 0.08, abs(dBlossomExedra - 2.1))
-                          + smoothstep(0.32, 0.08, abs(abs(xz.x) - 4.05)) * canalZMask;
+          float lapisBand = (1.0 - smoothstep(0.08, 0.45, abs(dPool - 11.0)))
+                          + (1.0 - smoothstep(0.08, 0.38, abs(dSouthForecourt - 4.7)))
+                          + (1.0 - smoothstep(0.08, 0.35, abs(dTemple - 6.2)))
+                          + (1.0 - smoothstep(0.08, 0.30, abs(dBlossomExedra - 2.1)))
+                          + (1.0 - smoothstep(0.08, 0.32, abs(abs(xz.x) - 4.05))) * canalZMask;
           lapisInlayMask = clamp(lapisBand, 0.0, 1.0) * stoneMask * (1.0 - poolBedMask);
 
           borderBand = smoothstep(0.10, 0.45, stoneMask) * (1.0 - smoothstep(0.55, 0.92, stoneMask));
@@ -2177,7 +2177,7 @@ export function createFloatingCliffMaterial(
 
         // Luminous turquoise-gold crystal veins deep on the floating island roots
         float veinSignal = fcNoise(vWorldPos * 0.34 + vec3(0.0, uTime * 0.03, 0.0));
-        float crystalVein = smoothstep(0.76, 0.90, veinSignal) * smoothstep(-1.5, -9.0, vWorldPos.y);
+        float crystalVein = smoothstep(0.76, 0.90, veinSignal) * (1.0 - smoothstep(-9.0, -1.5, vWorldPos.y));
 
         // Lush emerald moss/clover turf cap on upward-facing satellite islet tops & rim overhang
         vec3 turfCol = uHasTurfTex > 0.5
@@ -2390,9 +2390,9 @@ export function createCelestialMedallionMaterial(): THREE.ShaderMaterial {
 
         float angle = atan(p.y, p.x);
         float lotus = sin(angle * 8.0 + uTime * 0.22) * 0.08 + cos(angle * 16.0 - uTime * 0.18) * 0.04;
-        float ring1 = smoothstep(0.05, 0.0, abs(r - 0.84 - lotus * 0.4));
-        float ring2 = smoothstep(0.045, 0.0, abs(r - 0.54 + lotus * 0.5));
-        float star = smoothstep(0.06, 0.0, abs(r - 0.26 - abs(sin(angle * 4.0 - uTime * 0.28)) * 0.14));
+        float ring1 = (1.0 - smoothstep(0.0, 0.05, abs(r - 0.84 - lotus * 0.4)));
+        float ring2 = (1.0 - smoothstep(0.0, 0.045, abs(r - 0.54 + lotus * 0.5)));
+        float star = (1.0 - smoothstep(0.0, 0.06, abs(r - 0.26 - abs(sin(angle * 4.0 - uTime * 0.28)) * 0.14)));
         float core = exp(-r * r * 14.0);
 
         float pulse = 0.85 + 0.15 * sin(uTime * 1.9);
@@ -2403,7 +2403,7 @@ export function createCelestialMedallionMaterial(): THREE.ShaderMaterial {
         vec3 aquaRune = vec3(0.54, 0.88, 0.98);
         vec3 col = marbleBase + mix(goldGlow, aquaRune, ring2 * 0.55) * glow * 0.82;
 
-        float alpha = smoothstep(1.0, 0.88, r);
+        float alpha = (1.0 - smoothstep(0.88, 1.0, r));
         gl_FragColor = vec4(col, alpha);
         #include <fog_fragment>
       }
@@ -2561,7 +2561,7 @@ export function createCrystalWaterMaterial(customUniforms?: Partial<{
         vec2 reflXZ = normalize(R.xz + vec2(0.0001));
         float alignXZ = max(dot(reflXZ, templeDirXZ), 0.0);
         float elevTemple = clamp(R.y, 0.0, 1.0);
-        float inDomeProfile = smoothstep(0.84, 0.96, alignXZ) * smoothstep(0.01, 0.12, elevTemple) * smoothstep(0.58, 0.20, elevTemple);
+        float inDomeProfile = smoothstep(0.84, 0.96, alignXZ) * smoothstep(0.01, 0.12, elevTemple) * (1.0 - smoothstep(0.20, 0.58, elevTemple));
         float columnStripes = 0.5 + 0.5 * cos((atan(reflXZ.x, -reflXZ.y) * 32.0));
         vec3 marbleReflCol = mix(vec3(0.86, 0.80, 0.74), vec3(1.0, 0.80, 0.36), smoothstep(0.18, 0.36, elevTemple));
         marbleReflCol *= 0.62 + 0.38 * columnStripes;
@@ -2579,7 +2579,7 @@ export function createCrystalWaterMaterial(customUniforms?: Partial<{
           float inCanalSpan = step(10.2, p.y) * step(p.y, 30.5);
           envRefl += vec3(1.18, 0.58, 0.14) * fireCone * fireFlicker * inCanalSpan * 0.52;
         } else {
-          float sakuraFlank = smoothstep(0.35, 0.85, abs(reflXZ.x)) * smoothstep(0.02, 0.16, R.y) * smoothstep(0.42, 0.16, R.y);
+          float sakuraFlank = smoothstep(0.35, 0.85, abs(reflXZ.x)) * smoothstep(0.02, 0.16, R.y) * (1.0 - smoothstep(0.16, 0.42, R.y));
           envRefl = mix(envRefl, vec3(0.84, 0.52, 0.64), sakuraFlank * 0.34);
         }
 
@@ -2589,8 +2589,8 @@ export function createCrystalWaterMaterial(customUniforms?: Partial<{
           vec2 reflUv = (vReflCoord.xy / vReflCoord.w) + distort;
           vec2 clampedUv = clamp(reflUv, vec2(0.003), vec2(0.997));
           vec3 liveRefl = texture2D(tReflection, clampedUv).rgb;
-          float uvValid = smoothstep(0.0, 0.04, reflUv.x) * smoothstep(1.0, 0.96, reflUv.x)
-                        * smoothstep(0.0, 0.04, reflUv.y) * smoothstep(1.0, 0.96, reflUv.y);
+          float uvValid = smoothstep(0.0, 0.04, reflUv.x) * (1.0 - smoothstep(0.96, 1.0, reflUv.x))
+                        * smoothstep(0.0, 0.04, reflUv.y) * (1.0 - smoothstep(0.96, 1.0, reflUv.y));
           envRefl = mix(envRefl, liveRefl, 0.92 * uvValid);
         }
 
@@ -2737,9 +2737,9 @@ export function createParadiseWaterfallMaterial(customUniforms?: Partial<{
 
         // Organic FBM-feathered side edges & turbulent rock-split weir froth
         float edgeJitter = (hC - 0.5) * 0.28 + (fineStreak - 0.5) * 0.14;
-        float sideFade = smoothstep(0.04, 0.28, vUv.x + edgeJitter) * smoothstep(0.96, 0.72, vUv.x + edgeJitter);
+        float sideFade = smoothstep(0.04, 0.28, vUv.x + edgeJitter) * (1.0 - smoothstep(0.72, 0.96, vUv.x + edgeJitter));
         float bottomDissolve = smoothstep(0.0, 0.36, vUv.y + (fineStreak - 0.5) * 0.12);
-        float headFade = smoothstep(1.0, 0.86, vUv.y + (hC - 0.5) * 0.06);
+        float headFade = (1.0 - smoothstep(0.86, 1.0, vUv.y + (hC - 0.5) * 0.06));
         float weirTurbulence = exp(-pow((vUv.y - 0.72 + (hC - 0.5) * 0.08) * 9.0, 2.0)) * (0.35 + 0.65 * fineStreak);
         float mistPlume = 1.0 - smoothstep(0.04, 0.42, vUv.y);
 
@@ -3178,7 +3178,7 @@ export function createBlossomPetalsMaterial(): THREE.ShaderMaterial {
         p.x += sin(uTime * 0.52 * speed + aPhase) * 2.4 + (cycle - 0.5) * 4.5;
         p.z += cos(uTime * 0.46 * speed + aPhase * 1.3) * 2.4 + (cycle - 0.5) * 2.2;
 
-        float edgeFade = smoothstep(0.0, 0.14, cycle) * smoothstep(1.0, 0.82, cycle);
+        float edgeFade = smoothstep(0.0, 0.14, cycle) * (1.0 - smoothstep(0.82, 1.0, cycle));
         vAlpha = edgeFade * 0.92;
 
         vec4 worldPos = modelMatrix * vec4(p, 1.0);
@@ -3205,7 +3205,7 @@ export function createBlossomPetalsMaterial(): THREE.ShaderMaterial {
         float d = length(rc);
         if (d > 0.46) discard;
 
-        float soft = smoothstep(0.46, 0.16, d);
+        float soft = (1.0 - smoothstep(0.16, 0.46, d));
         vec3 col = vColor * (0.86 + 0.24 * (1.0 - d * 2.0));
         gl_FragColor = vec4(col, soft * vAlpha);
         #include <fog_fragment>
@@ -3252,7 +3252,7 @@ export function createGoldenLightMotesMaterial(): THREE.ShaderMaterial {
         vec2 c = gl_PointCoord - 0.5;
         float d = length(c);
         if (d > 0.5) discard;
-        float glow = exp(-d * d * 9.0) * smoothstep(0.5, 0.08, d);
+        float glow = exp(-d * d * 9.0) * (1.0 - smoothstep(0.08, 0.5, d));
         gl_FragColor = vec4(vec3(1.0, 0.86, 0.42) * (0.95 * uRadiance), glow * vAlpha * 0.72);
       }
     `,
@@ -3289,7 +3289,7 @@ export function createWaterfallSprayMaterial(): THREE.ShaderMaterial {
         p.x += sin(life * 5.0 + aPhase * 12.0) * (0.35 + life * 0.85);
         p.z += cos(life * 4.5 + aPhase * 9.0) * (0.35 + life * 0.85);
 
-        vAlpha = smoothstep(0.0, 0.22, life) * smoothstep(1.0, 0.30, life) * 0.34;
+        vAlpha = smoothstep(0.0, 0.22, life) * (1.0 - smoothstep(0.30, 1.0, life)) * 0.34;
         vec4 worldPos = modelMatrix * vec4(p, 1.0);
         vec4 mvPosition = viewMatrix * worldPos;
         gl_Position = projectionMatrix * mvPosition;
@@ -3397,7 +3397,7 @@ export function createWaterfallMistPoolMaterial(): THREE.ShaderMaterial {
         float ang = atan(c.y, c.x);
         float swirl = mpNoise(vec2(r * 5.0 - uTime * 0.75, ang * 2.2 + uTime * 0.18));
         float rings = 0.5 + 0.5 * sin(r * 18.0 - uTime * 2.8 + swirl * 2.4);
-        float radialFade = smoothstep(1.0, 0.18, r);
+        float radialFade = (1.0 - smoothstep(0.18, 1.0, r));
         float foam = smoothstep(0.28, 0.82, swirl * 0.62 + rings * 0.38);
 
         vec3 aquaMist = vec3(0.48, 0.84, 0.94);
@@ -3655,9 +3655,9 @@ export function createYourNameShootingStarsMaterial(): THREE.ShaderMaterial {
       void main() {
         // Tapered streak: u = 1 is bright sparkling meteor head, u = 0 is fading comet tail
         float head = exp(-pow((vUv.x - 0.94) * 14.0, 2.0));
-        float tail = pow(clamp(vUv.x, 0.0, 1.0), 2.4) * smoothstep(1.0, 0.92, vUv.x);
+        float tail = pow(clamp(vUv.x, 0.0, 1.0), 2.4) * (1.0 - smoothstep(0.92, 1.0, vUv.x));
         float radial = exp(-pow((vUv.y - 0.5) * 4.4, 2.0));
-        float fadeEnv = smoothstep(0.0, 0.14, vLife) * smoothstep(1.0, 0.72, vLife);
+        float fadeEnv = smoothstep(0.0, 0.14, vLife) * (1.0 - smoothstep(0.72, 1.0, vLife));
         float sparkle = 0.72 + 0.28 * sin(uTime * 11.0 + vPhase * 40.0 + vUv.x * 16.0);
 
         vec3 baseCol = vec3(0.82, 0.68, 1.0);
@@ -3720,7 +3720,7 @@ export function createAngelAuraMaterial(tint = '#fff5d6'): THREE.ShaderMaterial 
         float innerCore = pow(clamp(ndv, 0.0, 1.0), 4.2);
         float outerVeil = pow(clamp(ndv, 0.0, 1.0), 2.1);
         float pulse = 0.86 + 0.14 * sin(uTime * 2.2 + vUv.y * 6.0);
-        float verticalSoft = smoothstep(0.04, 0.30, vUv.y) * smoothstep(0.97, 0.62, vUv.y);
+        float verticalSoft = smoothstep(0.04, 0.30, vUv.y) * (1.0 - smoothstep(0.62, 0.97, vUv.y));
         float shimmer = 0.82 + 0.18 * sin(vUv.x * 28.0 + uTime * 3.4) * cos(vUv.y * 18.0 - uTime * 2.5);
         float sparkle = pow(hash21(floor(vUv * 42.0) + floor(uTime * 4.0) * 0.17), 16.0) * 1.4;
 
@@ -3812,7 +3812,7 @@ export function createFountainWaterJetMaterial(): THREE.ShaderMaterial {
         float streamB = fwFbm(vec2(vUv.x * 28.0 - warp * 1.4, flowT * 11.0 - uTime * 4.8));
         float dropletBreakup = smoothstep(0.32, 0.80, streamA * 0.52 + streamB * 0.48) * (0.35 + 0.65 * filamentMask);
 
-        float endDissolve = smoothstep(0.0, 0.10, flowT) * smoothstep(1.0, 0.72, flowT - (streamA - 0.5) * 0.18);
+        float endDissolve = smoothstep(0.0, 0.10, flowT) * (1.0 - smoothstep(0.72, 1.0, flowT - (streamA - 0.5) * 0.18));
         float sparkle = pow(max(streamA * streamB * filamentMask, 0.0001), 2.4) * 1.65;
 
         vec3 N = normalize(vWorldNormal);
@@ -4019,7 +4019,7 @@ export function createPhotorealCloudPuffMaterial(
         float microWisp = fbmCumulus(p * 2.7 - warp * 0.5);
 
         float density = baseMass * 1.28 + (billow - 0.46) * 0.92 + (microWisp - 0.5) * 0.32;
-        float edgeMask = smoothstep(1.0, 0.46, radial);
+        float edgeMask = (1.0 - smoothstep(0.46, 1.0, radial));
         float alpha = smoothstep(0.45, 0.60, density) * edgeMask;
         if (alpha < 0.02) discard;
 
@@ -4085,7 +4085,7 @@ export function createAngelSunburstMaterial(): THREE.ShaderMaterial {
         if (r > 1.0) discard;
 
         float softCore = exp(-r * r * 7.5);
-        float outerMist = exp(-r * 3.4) * smoothstep(1.0, 0.28, r);
+        float outerMist = exp(-r * 3.4) * (1.0 - smoothstep(0.28, 1.0, r));
         float pulse = 0.90 + 0.10 * sin(uTime * 1.8);
 
         vec3 colCore = vec3(1.0, 0.92, 0.72);
@@ -4194,7 +4194,7 @@ export function createGoldenBrazierFlameMaterial(): THREE.ShaderMaterial {
 
         // Rising glowing ember sparks inside flame plume
         float spark = pow(max(bfNoise(vec2(vUv.x * 18.0 + vSeed, h * 15.0 - uTime * 6.2)), 0.0), 9.0)
-                    * smoothstep(0.18, 0.65, h) * smoothstep(1.0, 0.72, h) * edgeMask * 1.6;
+                    * smoothstep(0.18, 0.65, h) * (1.0 - smoothstep(0.72, 1.0, h)) * edgeMask * 1.6;
 
         // Incandescent white-gold core -> fiery amber-orange -> deep ember-crimson outer wisps
         float heat = clamp((1.0 - radX * 0.85) * (1.0 - h * 0.62) * (0.58 + fireNoise * 0.58), 0.0, 1.0);
@@ -4327,7 +4327,7 @@ export function createBrazierEmberSparksMaterial(): THREE.ShaderMaterial {
         float d = length(c);
         if (d > 0.5) discard;
         float core = exp(-d * d * 18.0);
-        float fade = smoothstep(0.0, 0.14, vLife) * smoothstep(1.0, 0.35, vLife);
+        float fade = smoothstep(0.0, 0.14, vLife) * (1.0 - smoothstep(0.35, 1.0, vLife));
         float twinkle = 0.65 + 0.35 * sin(uTime * 14.0 + vPhase * 42.0);
         vec3 col = mix(vec3(1.4, 0.42, 0.06), vec3(1.85, 1.22, 0.32), core);
         gl_FragColor = vec4(col, core * fade * twinkle * 0.92);
@@ -4435,9 +4435,9 @@ export function createFountainDropletSprayMaterial(): THREE.ShaderMaterial {
         vec2 c = gl_PointCoord - 0.5;
         float d = length(c);
         if (d > 0.5) discard;
-        float droplet = exp(-d * d * 12.0) * smoothstep(0.5, 0.14, d);
+        float droplet = exp(-d * d * 12.0) * (1.0 - smoothstep(0.14, 0.5, d));
         float glint = 0.75 + 0.25 * sin(uTime * 10.0 + vPhase * 32.0);
-        float fade = smoothstep(0.0, 0.10, vLife) * smoothstep(1.0, 0.68, vLife);
+        float fade = smoothstep(0.0, 0.10, vLife) * (1.0 - smoothstep(0.68, 1.0, vLife));
         vec3 col = mix(vec3(0.74, 0.90, 0.98), vec3(1.0, 0.98, 0.92), droplet * glint);
         gl_FragColor = vec4(col, droplet * fade * 0.62);
         #include <fog_fragment>

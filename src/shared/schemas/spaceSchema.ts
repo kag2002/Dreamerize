@@ -83,6 +83,20 @@ export const shaderUniformsConfigSchema = z.object({
     .optional()
 });
 
+function decodeUrlSafely(rawUrl: string): string | null {
+  let current = rawUrl;
+  for (let i = 0; i < 2; i++) {
+    try {
+      const next = decodeURIComponent(current);
+      if (next === current) break;
+      current = next;
+    } catch {
+      return null;
+    }
+  }
+  return current;
+}
+
 export function isSafeMediaUrl(rawUrl: string): boolean {
   if (rawUrl === '') return true;
   const trimmed = rawUrl.trim();
@@ -90,10 +104,8 @@ export function isSafeMediaUrl(rawUrl: string): boolean {
     return false;
   }
 
-  let decoded = trimmed;
-  try {
-    decoded = decodeURIComponent(trimmed);
-  } catch {
+  const decoded = decodeUrlSafely(trimmed);
+  if (decoded === null || decoded.includes('\\') || /[\u0000-\u001f\u007f]/.test(decoded)) {
     return false;
   }
 
@@ -107,7 +119,7 @@ export function isSafeMediaUrl(rawUrl: string): boolean {
   }
 
   if (trimmed.startsWith('/')) {
-    return !trimmed.startsWith('//');
+    return !trimmed.startsWith('//') && !decoded.startsWith('//');
   }
 
   try {
@@ -153,14 +165,12 @@ export const cameraConfigSchema = z.object({
 export function isSafeAssetUrl(rawUrl: string): boolean {
   if (rawUrl === '') return true;
   const trimmed = rawUrl.trim();
-  if (trimmed !== rawUrl || trimmed.length > 1024 || trimmed.includes('\\')) {
+  if (trimmed !== rawUrl || trimmed.length > 1024 || trimmed.includes('\\') || /[\u0000-\u001f\u007f]/.test(trimmed)) {
     return false;
   }
 
-  let decoded = trimmed;
-  try {
-    decoded = decodeURIComponent(trimmed);
-  } catch {
+  const decoded = decodeUrlSafely(trimmed);
+  if (decoded === null || decoded.includes('\\') || /[\u0000-\u001f\u007f]/.test(decoded)) {
     return false;
   }
 
@@ -174,7 +184,7 @@ export function isSafeAssetUrl(rawUrl: string): boolean {
   }
 
   if (trimmed.startsWith('/api/') || trimmed.startsWith('/samples/')) {
-    return !trimmed.startsWith('//');
+    return !trimmed.startsWith('//') && !decoded.startsWith('//');
   }
 
   try {

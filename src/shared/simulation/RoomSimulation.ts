@@ -44,6 +44,13 @@ export const MICRO_EVENT_CLAIM_HEIGHT = 2.8;
 export const MICRO_EVENT_SERVER_VERTICAL_TOLERANCE = 5.0;
 export const POWERUP_DURATION_MS = 20_000;
 export const COMBINE_RANGE = 8.0;
+const MAX_SIM_COORD = 5000;
+const MAX_SIM_VEL = 120;
+
+function clampFinite(value: number, minVal: number, maxVal: number, fallback: number): number {
+  if (!Number.isFinite(value)) return fallback;
+  return Math.max(minVal, Math.min(maxVal, value));
+}
 
 /**
  * Computes visual proximity emphasis factor based on 3D/XZ distance in meters.
@@ -383,19 +390,25 @@ export class RoomSimulation {
       return;
     }
 
-    const dx = pos[0] - player.pos[0];
-    const dz = pos[2] - player.pos[2];
+    const safeX = clampFinite(pos[0], -MAX_SIM_COORD, MAX_SIM_COORD, player.pos[0]);
+    const safeY = clampFinite(pos[1], -MAX_SIM_COORD, MAX_SIM_COORD, player.pos[1]);
+    const safeZ = clampFinite(pos[2], -MAX_SIM_COORD, MAX_SIM_COORD, player.pos[2]);
+    const safeVx = clampFinite(vel[0], -MAX_SIM_VEL, MAX_SIM_VEL, 0);
+    const safeVz = clampFinite(vel[1], -MAX_SIM_VEL, MAX_SIM_VEL, 0);
+
+    const dx = safeX - player.pos[0];
+    const dz = safeZ - player.pos[2];
     const distMoved = Math.hypot(dx, dz);
-    const speed = Math.hypot(vel[0], vel[1]);
+    const speed = Math.hypot(safeVx, safeVz);
 
     if (player.pendingContagion && (speed > 0.4 || distMoved > 0.25)) {
       player.pendingContagion = null;
       this.contagionImmuneUntil.set(id, now + 1500);
     }
 
-    player.pos = [pos[0], pos[1], pos[2]];
-    player.vel = [vel[0], vel[1]];
-    player.facing = facing;
+    player.pos = [safeX, safeY, safeZ];
+    player.vel = [safeVx, safeVz];
+    player.facing = facing === -1 ? -1 : 1;
 
     if (now < player.actionUntil && player.animState === 'action') {
       return;
@@ -533,7 +546,8 @@ export class RoomSimulation {
     const player = this.players.get(id);
     if (!player) return null;
 
-    const trimmed = text.trim().slice(0, 140);
+    // eslint-disable-next-line no-control-regex
+    const trimmed = text.replace(/[\x00-\x1f\x7f]/g, '').trim().slice(0, 140);
     if (!trimmed) return null;
 
     const voteTag = detectQuickVoteTag(trimmed);
@@ -636,7 +650,11 @@ export class RoomSimulation {
       stickerId,
       ownerId: id,
       ownerName: player.name,
-      pos: [pos[0], pos[1], pos[2]],
+      pos: [
+        clampFinite(pos[0], -MAX_SIM_COORD, MAX_SIM_COORD, player.pos[0]),
+        clampFinite(pos[1], -MAX_SIM_COORD, MAX_SIM_COORD, player.pos[1]),
+        clampFinite(pos[2], -MAX_SIM_COORD, MAX_SIM_COORD, player.pos[2]),
+      ],
       yaw: typeof yaw === 'number' && Number.isFinite(yaw) ? yaw : 0,
       createdAt: now,
       expiresAt: now + STICKER_TTL_MS,
@@ -654,7 +672,11 @@ export class RoomSimulation {
   ): void {
     this.votingZone.active = active;
     if (center) {
-      this.votingZone.center = [center[0], center[1], center[2]];
+      this.votingZone.center = [
+        clampFinite(center[0], -MAX_SIM_COORD, MAX_SIM_COORD, this.spawnCenter[0]),
+        clampFinite(center[1], -MAX_SIM_COORD, MAX_SIM_COORD, this.spawnCenter[1]),
+        clampFinite(center[2], -MAX_SIM_COORD, MAX_SIM_COORD, this.spawnCenter[2]),
+      ];
     }
     if (options) {
       if (typeof options.question === 'string') {

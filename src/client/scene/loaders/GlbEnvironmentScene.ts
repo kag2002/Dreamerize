@@ -5,6 +5,7 @@ import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { ISpace, IPointOfInterest, ISpawnPoint, IWanderBounds } from '../ISpace';
 import { SpaceConfig } from '../../../shared/types/space';
+import { isSafeAssetUrl } from '../../../shared/schemas/spaceSchema';
 import { ThreeResourceDisposer } from '../ThreeResourceDisposer';
 
 export interface GlbEnvironmentSceneOptions {
@@ -85,6 +86,9 @@ export class GlbEnvironmentScene implements ISpace {
     this.scene = new THREE.Scene();
     const cfgAny = config as any;
     const assetUrl: string = cfgAny?.assetUrl || this.defaultAssetUrl || '/samples/stone-lantern.glb';
+    if (!isSafeAssetUrl(assetUrl)) {
+      throw new Error(`Rejected unsafe GLB/GLTF asset URL: ${assetUrl}`);
+    }
 
     this.currentConfig = {
       fog: {
@@ -179,8 +183,17 @@ export class GlbEnvironmentScene implements ISpace {
     gltfLoader.setKTX2Loader(this.ktx2Loader);
     gltfLoader.setMeshoptDecoder(MeshoptDecoder);
 
-    // 3. Load GLTF/GLB asset
-    const gltf = await gltfLoader.loadAsync(assetUrl);
+    // 3. Load GLTF/GLB asset (clean up decoder workers if loading fails)
+    let gltf;
+    try {
+      gltf = await gltfLoader.loadAsync(assetUrl);
+    } catch (err) {
+      this.dracoLoader?.dispose();
+      this.dracoLoader = null;
+      this.ktx2Loader?.dispose();
+      this.ktx2Loader = null;
+      throw err;
+    }
     this.modelRoot = gltf.scene || gltf.scenes?.[0] || new THREE.Group();
     this.modelRoot.name = 'GlbEnvironmentRoot';
 

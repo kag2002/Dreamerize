@@ -248,8 +248,8 @@ function buildLungCuFlagpole(
   const pondWaterMat = ctx.huePack?.moatReflectiveWaterMat ?? ctx.materials.granite;
 
   const buckwheatMat =
-    ctx.materialLib?.getOrCreateStandard({ color: '#d93c8f', roughness: 0.48, metalness: 0.02, side: THREE.DoubleSide }) ??
-    ctx.materials.crimsonLacquer;
+    ctx.materialLib?.getOrCreateStandard({ color: '#e6bfd1', roughness: 0.88, metalness: 0.0, side: THREE.DoubleSide }) ??
+    ctx.materials.whitePlaster;
 
   const highlandFoliageMat = ctx.materialLib?.getOrCreateStandard({ color: '#2b5e28', roughness: 0.80, side: THREE.DoubleSide }) ?? ctx.materials.darkWood;
 
@@ -756,16 +756,111 @@ function buildLungCuFlagpole(
     btArr[vi * 3 + 2] = btCol.b;
   }
   stopRoof.setAttribute('color', new THREE.BufferAttribute(btArr, 3));
-  const blueTileMat = ctx.materialLib?.getOrCreateStandard({ vertexColors: true, roughness: 0.75 }) ?? new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 });
-  ctx.extraMaterials.push(blueTileMat);
+  const blueTileMat = ctx.materialLib?.getOrCreateStandard({
+    vertexColors: true,
+    roughness: 0.78,
+    bumpMap: ctx.materials.stone?.bumpMap ?? ctx.materials.terracottaRoof?.bumpMap ?? null,
+    bumpScale: 0.035
+  }) ?? new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.78,
+    bumpMap: ctx.materials.stone?.bumpMap ?? ctx.materials.terracottaRoof?.bumpMap ?? null,
+    bumpScale: 0.035
+  });
+  if (!ctx.materialLib) ctx.extraMaterials.push(blueTileMat);
   group.add(new THREE.Mesh(stopRoof, blueTileMat));
-  // Extended winding stone stairway descending Dragon Mountain slope
-  for (let st = 0; st < 16; st++) {
-    const sx = cx + 2.5 + st * 0.42;
-    const sz = cz + 14.5 + st * 1.15;
+  // Extended winding stone stairway descending Dragon Mountain slope + white-globe mountain stair lamps (ref 07_cot_co_lung_cu.jpg!)
+  for (let st = 0; st < 20; st++) {
+    const sx = cx + 2.5 + st * 0.55;
+    const sz = cz + 14.5 + st * 1.25;
     const sy = ctx.getHeight(sx, sz);
-    stoneParts.push(makeBox(3.4, 1.45, 1.05, sx, sy - 0.30, sz));
+    stoneParts.push(makeBox(3.6, 1.85, 1.25, sx, sy - 0.35, sz));
+    if (st % 3 === 1 && st <= 16) {
+      for (const sSide of [-1, 1]) {
+        const lx = sx + sSide * 1.75;
+        const lz = sz;
+        woodParts.push(makeCylinder(0.05, 0.07, 2.35, 5, lx, sy + 1.45, lz));
+        bronzeParts.push(makeCylinder(0.18, 0.14, 0.24, 6, lx, sy + 2.68, lz));
+      }
+    }
   }
+
+  // Lush 54-tree Núi Rồng (Dragon Mountain) Subtropical Highland Forest & Limestone Pines blanketing slopes & framing blue-tiled pavilion (ref 07!)
+  const lcForestBark: THREE.BufferGeometry[] = [];
+  const lcForestLeaves: THREE.BufferGeometry[] = [];
+  const lcLeafPalette = ['#1f5527', '#2b6a2e', '#387b35', '#1a4722', '#47863b'];
+  const addLungCuMountainTree = (tx: number, tz: number, h: number, spread: number, seed: number) => {
+    const ty = ctx.getHeight(tx, tz);
+    if (ty < 3.0) return;
+    lcForestBark.push(makeCylinder(0.14 * (h / 9), 0.30 * (h / 9), h + 1.8, 5, tx, ty + (h - 1.2) * 0.5, tz));
+    const tiers = h >= 9.0 ? 3 : 2;
+    for (let ti = 0; ti < tiers; ti++) {
+      const frac = ti / Math.max(1, tiers - 1);
+      const tierY = ty + h * (0.44 + frac * 0.44);
+      const tierW = spread * (1.22 - frac * 0.28);
+      const tierH = tierW * 0.72;
+      const col = new THREE.Color(lcLeafPalette[(Math.abs(Math.round(seed)) + ti) % lcLeafPalette.length]);
+      for (let a = 0; a < 3; a++) {
+        const ang = (seed * 0.67 + ti * 0.58 + (a * Math.PI) / 3) % Math.PI;
+        const card = new THREE.PlaneGeometry(tierW, tierH);
+        card.rotateX(a === 0 ? 0.20 : a === 1 ? -0.16 : 0.05);
+        card.rotateY(ang);
+        card.translate(tx, tierY, tz);
+        const cnt = card.attributes.position.count;
+        const cols = new Float32Array(cnt * 3);
+        for (let ci = 0; ci < cnt; ci++) {
+          cols[ci * 3] = col.r;
+          cols[ci * 3 + 1] = col.g;
+          cols[ci * 3 + 2] = col.b;
+        }
+        card.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+        lcForestLeaves.push(card);
+      }
+    }
+  };
+  // Dense emerald canopy ringing Núi Rồng slopes below summit terrace & framing the blue-tiled pavilion & staircase (keeping central stair clear!)
+  const lcMtnSpots: Array<[number, number, number, number]> = [
+    // Left (SW/W) hillside beside staircase & behind blue-tiled pavilion (central staircase sightline kept 100% unobstructed!)
+    [-408, -336, 7.6, 5.8], [-416, -342, 8.8, 6.4], [-424, -346, 9.5, 6.8],
+    [-428, -356, 10.2, 7.2], [-426, -368, 9.6, 6.8], [-420, -376, 9.0, 6.5], [-410, -379, 9.4, 6.8],
+    [-399, -377, 9.2, 6.6], [-392, -370, 9.8, 7.0], [-391, -358, 8.6, 6.2], [-392, -348, 8.0, 5.8],
+    // Mid-slope forest flanking staircase & blue-tiled stop-over pavilion (ref 07 framing!)
+    [-412, -333, 8.5, 6.4], [-419, -334, 9.4, 6.8], [-426, -336, 10.2, 7.4], [-408, -326, 8.0, 6.0],
+    [-416, -324, 9.2, 6.8], [-423, -326, 9.6, 7.0], [-387, -342, 8.4, 6.0], [-385, -348, 9.4, 6.8],
+    [-384, -358, 10.0, 7.2], [-385, -369, 9.6, 7.0], [-386, -334, 7.8, 5.8],
+    [-382, -338, 8.8, 6.4], [-384, -328, 8.2, 6.0], [-403, -320, 7.6, 5.8],
+    [-409, -319, 8.4, 6.2], [-414, -317, 9.0, 6.6], [-379, -322, 8.0, 6.0],
+    // Lower Dragon Mountain slopes & outer limestone hills clothing bare clay contours
+    [-434, -348, 11.2, 8.0], [-436, -362, 11.8, 8.4], [-432, -376, 11.0, 7.8], [-422, -386, 10.8, 7.6],
+    [-408, -388, 11.4, 8.0], [-394, -384, 10.6, 7.6], [-382, -376, 10.2, 7.4], [-378, -362, 10.6, 7.6],
+    [-376, -348, 10.0, 7.2], [-376, -334, 9.2, 6.8], [-426, -318, 9.6, 7.0], [-433, -330, 10.4, 7.4],
+    [-418, -349, 7.8, 5.8], [-411, -344, 7.2, 5.4], [-420, -362, 8.6, 6.2],
+    [-390, -364, 8.4, 6.0], [-405, -381, 8.8, 6.4], [-416, -378, 8.6, 6.2], [-398, -379, 8.5, 6.2]
+  ];
+  for (let ti = 0; ti < lcMtnSpots.length; ti++) {
+    const [tx, tz, th, tsp] = lcMtnSpots[ti];
+    addLungCuMountainTree(tx, tz, th, tsp, 7070 + ti * 13);
+  }
+  const lcLeafMat = ctx.materialLib
+    ? ctx.materialLib.getOrCreateStandard({
+        map: ctx.pbr.leafAtlas,
+        alphaTest: 0.42,
+        vertexColors: true,
+        roughness: 0.80,
+        metalness: 0.0,
+        side: THREE.DoubleSide
+      })
+    : new THREE.MeshStandardMaterial({
+        map: ctx.pbr.leafAtlas,
+        alphaTest: 0.42,
+        vertexColors: true,
+        roughness: 0.80,
+        metalness: 0.0,
+        side: THREE.DoubleSide
+      });
+  if (!ctx.materialLib) ctx.extraMaterials.push(lcLeafMat);
+  addMergedMesh(group, lcForestBark, ctx.materials.bark, 'LungCuNuiRongForestBark', false, true);
+  addMergedMesh(group, lcForestLeaves, lcLeafMat, 'LungCuNuiRongForestCanopy', false, true);
 
   // Stone Lanterns seated cleanly on Tier-1 terrace flanking SE approach (`HV-NEW-MB-12`)
   graniteParts.push(
@@ -827,11 +922,17 @@ function buildLungCuFlagpole(
       woodParts.push(makeCylinder(0.11, 0.12, 2.55, 6, llcX + 5.5 + dx, llcY + 1.52, llcZ - 2.5 + dz));
     }
   }
-  // 154-155. Peach/plum blossom trees (cleanly clear of market stalls!) & village entrance arch
+  // 154-155. Peach/plum blossom trees (crossed botanical blossom sprays, cleanly clear of market stalls!) & village entrance arch
   for (const bxOff of [-5.8, 5.8]) {
     const by = ctx.getHeight(llcX + bxOff, llcZ + 5.2);
     woodParts.push(makeCylinder(0.12, 0.18, 2.2, 6, llcX + bxOff, by + 1.1, llcZ + 5.2));
-    buckwheatParts.push(new THREE.DodecahedronGeometry(1.05, 0).translate(llcX + bxOff, by + 2.45, llcZ + 5.2));
+    for (let pCard = 0; pCard < 3; pCard++) {
+      const pc = new THREE.PlaneGeometry(2.1, 1.5);
+      pc.rotateX(pCard === 0 ? 0.18 : -0.14);
+      pc.rotateY((pCard * Math.PI) / 3);
+      pc.translate(llcX + bxOff, by + 2.45, llcZ + 5.2);
+      buckwheatParts.push(pc);
+    }
   }
   const archBaseY = ctx.getHeight(llcX, llcZ + 6.5);
   woodParts.push(
@@ -1571,10 +1672,26 @@ function buildFansipanSummit(
   const group = new THREE.Group();
   group.name = 'FansipanSummitComplex';
 
-  const darkBuddhaBronzeMat = ctx.huePack?.antiqueBronzeCauldronMat ?? ctx.materials.bronzePatina ?? ctx.materials.bronze;
+  // Monumental cast dark-oxidized bronze (ref 08b & 75: clean deep bronze without stretched white verdigris stripes!)
+  const darkBuddhaBronzeMat =
+    ctx.materialLib?.getOrCreateStandard({
+      color: '#2b241d',
+      roughness: 0.44,
+      metalness: 0.72
+    }) ??
+    ctx.materials.bronzePatina ??
+    ctx.materials.bronze;
   const warmRedBuddhaBronzeMat = ctx.materials.bronze;
-  const rhodoLeafMat = ctx.materialLib?.getOrCreateStandard({ color: '#2b5e28', roughness: 0.80, side: THREE.DoubleSide }) ?? ctx.materials.darkWood;
-  const rhodoFlowerMat = ctx.materials.crimsonLacquer;
+  const alpineLeafMat =
+    ctx.materialLib?.getOrCreateStandard({
+      map: ctx.pbr.leafAtlas,
+      alphaTest: 0.42,
+      vertexColors: true,
+      roughness: 0.85,
+      metalness: 0.0,
+      side: THREE.DoubleSide
+    }) ?? ctx.materials.bark;
+  const alpineBarkParts: THREE.BufferGeometry[] = [];
 
   const graniteParts: THREE.BufferGeometry[] = [];
   const stoneParts: THREE.BufferGeometry[] = [];
@@ -1634,8 +1751,100 @@ function buildFansipanSummit(
     graniteParts.push(makeBox(5.8, h, 0.94, cx, skirtBot + h * 0.5, sz));
   }
 
-  // 2. Rugged granite cliff crags & vibrant red rhododendron (*hoa đỗ quyên*) alpine shrubs around summit perimeter
+  // 2. Rugged granite cliff crags & authentic Hoàng Liên Sơn alpine flora (ref 08b & 74):
+  //    Botanical leafAtlas crimson Đỗ Quyên cổ thụ (alpine rhododendron), towering Thiết Sam / Pơ Mu cloud-forest pines,
+  //    & alpine Trúc Lùn dwarf bamboo blanketing the summit slopes (replaces smooth rock-blob spheres!)
   const rand = mulberry32(314302);
+  const fspUp = new THREE.Vector3(0, 1, 0);
+  const fspDir = new THREE.Vector3();
+  const fspQuat = new THREE.Quaternion();
+
+  const paintCard = (geo: THREE.BufferGeometry, hex: string): THREE.BufferGeometry => {
+    const c = new THREE.Color(hex);
+    const cnt = geo.attributes.position.count;
+    const cols = new Float32Array(cnt * 3);
+    for (let vi = 0; vi < cnt; vi++) {
+      cols[vi * 3] = c.r;
+      cols[vi * 3 + 1] = c.g;
+      cols[vi * 3 + 2] = c.b;
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+    return geo;
+  };
+
+  const addAlpineSpray = (
+    sx: number,
+    sy: number,
+    sz: number,
+    w: number,
+    h: number,
+    hex: string,
+    yaw: number,
+    pitch = 0.16
+  ) => {
+    for (let k = 0; k < 3; k++) {
+      const card = new THREE.PlaneGeometry(w, h);
+      card.rotateX((rand() - 0.5) * 0.30 + pitch);
+      card.rotateY(yaw + (k * Math.PI) / 3 + (rand() - 0.5) * 0.25);
+      card.rotateZ((rand() - 0.5) * 0.20);
+      card.translate(sx, sy, sz);
+      rhodoLeafParts.push(paintCard(card, hex));
+    }
+  };
+
+  const addAlpinePine = (px: number, pz: number, sc: number, isRhodoTree = false) => {
+    const py = ctx.getHeight(px, pz) - 0.85;
+    const trunkH = (isRhodoTree ? 3.8 : 9.6) * sc;
+    const baseR = (isRhodoTree ? 0.19 : 0.34) * sc;
+    const leanX = (rand() - 0.5) * (isRhodoTree ? 0.9 : 0.65) * sc;
+    const leanZ = (rand() - 0.5) * (isRhodoTree ? 0.9 : 0.65) * sc;
+    const trunk = new THREE.CylinderGeometry(baseR * 0.45, baseR, trunkH, 6);
+    fspDir.set(leanX, trunkH, leanZ).normalize();
+    fspQuat.setFromUnitVectors(fspUp, fspDir);
+    trunk.applyQuaternion(fspQuat);
+    trunk.translate(px + leanX * 0.5, py + trunkH * 0.5, pz + leanZ * 0.5);
+    alpineBarkParts.push(trunk);
+
+    if (isRhodoTree) {
+      // Twisted Hoàng Liên Sơn Red Rhododendron (*Đỗ quyên cổ thụ*) with vibrant crimson-rose blooms
+      const crownX = px + leanX;
+      const crownY = py + trunkH * 0.92;
+      const crownZ = pz + leanZ;
+      for (let b = 0; b < 4; b++) {
+        const ba = (b / 4) * Math.PI * 2 + rand() * 0.5;
+        const bLen = (1.85 + rand() * 0.7) * sc;
+        const bRise = (1.15 + rand() * 0.55) * sc;
+        const bx = Math.cos(ba) * bLen;
+        const bz = Math.sin(ba) * bLen;
+        const bSeg = new THREE.CylinderGeometry(baseR * 0.24, baseR * 0.48, Math.hypot(bx, bRise, bz), 5);
+        fspDir.set(bx, bRise, bz).normalize();
+        fspQuat.setFromUnitVectors(fspUp, fspDir);
+        bSeg.applyQuaternion(fspQuat);
+        bSeg.translate(crownX + bx * 0.5, crownY + bRise * 0.5, crownZ + bz * 0.5);
+        alpineBarkParts.push(bSeg);
+        addAlpineSpray(crownX + bx, crownY + bRise, crownZ + bz, 2.2 * sc, 1.55 * sc, b % 2 === 0 ? '#244b24' : '#2e5c2b', ba);
+        addAlpineSpray(crownX + bx * 0.92, crownY + bRise + 0.35 * sc, crownZ + bz * 0.92, 1.45 * sc, 1.05 * sc, b % 2 === 0 ? '#c92a38' : '#df4954', ba + 0.6);
+      }
+      addAlpineSpray(crownX, crownY + 1.5 * sc, crownZ, 2.4 * sc, 1.55 * sc, '#d63340', rand() * Math.PI);
+    } else {
+      // Tiered highland Fansipan cloud-forest Thiết Sam / Pơ Mu conifer (4 lush fanning tiers)
+      const pinePalette = ['#1d4222', '#265229', '#2f6130', '#386c34'];
+      for (let tier = 0; tier < 4; tier++) {
+        const tf = tier / 3;
+        const ty = py + trunkH * (0.46 + tf * 0.56);
+        const rad = THREE.MathUtils.lerp(3.2, 1.05, tf) * sc;
+        const sprays = tier < 3 ? 4 : 2;
+        for (let s = 0; s < sprays; s++) {
+          const sa = (s / sprays) * Math.PI * 2 + tier * 0.78 + rand() * 0.3;
+          const sx = px + leanX * (0.46 + tf * 0.54) + Math.cos(sa) * rad * 0.65;
+          const sz = pz + leanZ * (0.46 + tf * 0.54) + Math.sin(sa) * rad * 0.65;
+          addAlpineSpray(sx, ty, sz, rad * 1.42, rad * 0.78, pinePalette[(tier + s) % pinePalette.length], sa, 0.24);
+        }
+      }
+      addAlpineSpray(px + leanX, py + trunkH * 1.06, pz + leanZ, 2.2 * sc, 1.85 * sc, '#2d5c2d', rand() * Math.PI, 0.08);
+    }
+  };
+
   for (let i = 0; i < 24; i++) {
     const ang = (i / 24) * Math.PI * 2 + (rand() - 0.5) * 0.16;
     const rad = 21.5 + rand() * 7.2;
@@ -1645,26 +1854,65 @@ function buildFansipanSummit(
     const sx = 2.6 + rand() * 2.4;
     const sy = 2.4 + rand() * 2.8;
     const sz = 2.6 + rand() * 2.4;
-    const rock = createSculptedRockGeometry(3143 + i * 23, sx, sy, sz, i % 2 === 1 ? 1 : 2);
+    const rock = createSculptedRockGeometry(3143 + i * 23, sx, sy, sz, 2);
     rock.rotateY(rand() * Math.PI * 2);
     rock.translate(rx, ry - sy * 0.28, rz);
     graniteParts.push(rock);
 
-    // Alpine red rhododendron (*hoa đỗ quyên*) shrubs clinging to granite crags
+    // Botanical alpine Red Rhododendron (*hoa đỗ quyên*) & dwarf bamboo (*trúc lùn*) clinging to granite crags
+    const shX = rx - Math.cos(ang) * 1.35;
+    const shZ = rz - Math.sin(ang) * 1.35;
+    const shY = Math.max(ry, yBase - 4.2);
+    addAlpineSpray(shX, shY + 0.75, shZ, 2.35 + rand() * 0.9, 1.55 + rand() * 0.5, i % 3 === 0 ? '#2b5928' : '#356630', ang);
     if (i % 2 === 0) {
-      const shX = rx - Math.cos(ang) * 1.4;
-      const shZ = rz - Math.sin(ang) * 1.4;
-      const shY = Math.max(ry, yBase - 3.5);
-      const foliage = createSculptedRockGeometry(4100 + i, 1.25 + rand() * 0.55, 0.85, 1.25 + rand() * 0.55, 1);
-      foliage.translate(shX, shY + 0.55, shZ);
-      rhodoLeafParts.push(foliage);
-      for (let b = 0; b < 4; b++) {
-        const ba = (b / 4) * Math.PI * 2 + rand();
-        const blossom = new THREE.SphereGeometry(0.34 + rand() * 0.14, 6, 5);
-        blossom.translate(shX + Math.cos(ba) * 0.72, shY + 0.98 + rand() * 0.25, shZ + Math.sin(ba) * 0.72);
-        rhodoFlowerParts.push(blossom);
-      }
+      addAlpineSpray(shX, shY + 1.25, shZ, 1.45 + rand() * 0.5, 1.05 + rand() * 0.35, i % 4 === 0 ? '#cf2b3b' : '#e04856', ang + 0.8);
     }
+  }
+
+  // 34 Hoàng Liên Sơn cloud-forest pines & twisted alpine Rhododendron trees blanketing summit ridges
+  // (keeps SW camera sightline cone around (382, -324) -> (409, -363) completely open while screening distant flat sea on the West!)
+  const fansipanForestSpecs: Array<[number, number, number, boolean]> = [
+    // West & NW cloud-forest pine ridge behind/left of Đại Tượng Phật (replaces flat blue sea on left!)
+    [cx - 24.5, cz - 14.0, 1.55, false],
+    [cx - 28.0, cz - 22.0, 1.72, false],
+    [cx - 32.0, cz - 11.0, 1.85, false],
+    [cx - 35.5, cz - 20.0, 1.98, false],
+    [cx - 27.0, cz - 3.5, 1.48, false],
+    [cx - 34.5, cz - 2.0, 1.76, false],
+    [cx - 40.0, cz - 12.0, 2.15, false],
+    [cx - 42.0, cz - 24.0, 2.20, false],
+    [cx - 31.0, cz + 6.5, 1.32, true],
+    [cx - 26.5, cz + 11.0, 1.18, true],
+    [cx - 36.5, cz + 7.5, 1.64, false],
+    [cx - 22.0, cz - 25.0, 1.58, false],
+    [cx - 14.0, cz - 26.5, 1.46, false],
+    [cx - 5.0, cz - 26.0, 1.42, false],
+    // North & NE alpine ridge behind Bảo Tháp & Chùa Kim Sơn Bảo Thắng
+    [cx + 6.0, cz - 25.5, 1.48, false],
+    [cx + 16.0, cz - 24.0, 1.54, false],
+    [cx + 24.5, cz - 19.5, 1.62, false],
+    [cx + 27.0, cz - 9.0, 1.56, false],
+    [cx + 28.5, cz + 2.5, 1.45, false],
+    [cx + 25.0, cz + 12.5, 1.24, true],
+    [cx + 32.0, cz - 16.0, 1.82, false],
+    [cx + 34.0, cz - 4.0, 1.76, false],
+    [cx + 31.5, cz + 9.5, 1.58, false],
+    // Near-perimeter twisted flowering Đỗ Quyên cổ thụ flanking left & right granite crags
+    [cx - 22.5, cz + 1.5, 1.08, true],
+    [cx - 21.5, cz - 8.0, 1.12, true],
+    [cx + 21.5, cz - 14.0, 1.15, true],
+    [cx + 22.5, cz - 2.0, 1.06, true],
+    [cx + 19.0, cz + 18.5, 1.05, true],
+    [cx + 11.0, cz + 21.5, 1.18, false],
+    [cx + 3.5, cz + 23.0, 1.10, true],
+    // Outer SW lower-slope pines flanking foreground edges nicely without blocking camera
+    [cx - 36.0, cz + 18.0, 1.45, false],
+    [cx - 29.0, cz + 22.5, 1.12, true],
+    [cx + 24.0, cz + 22.5, 1.38, false],
+    [cx + 16.5, cz + 26.0, 1.44, false]
+  ];
+  for (const [tx, tz, sc, isRhodo] of fansipanForestSpecs) {
+    addAlpinePine(tx, tz, sc, isRhodo);
   }
 
   // 3. FIX FSP-01: Authentic Brushed Stainless Fansipan 3.143m Pyramid Monument (r=0.82m, h=1.75m)
@@ -2036,7 +2284,7 @@ function buildFansipanSummit(
   bronzeParts.push(makeCylinder(0.32, 0.46, 0.85, 8, poleX, fPoleBaseY + 0.42, poleZ));
   stainlessParts.push(makeCylinder(0.09, 0.22, fPoleH, 8, poleX, fPoleBaseY + fPoleH * 0.5, poleZ));
   goldParts.push(
-    new THREE.ConeGeometry(0.18, 0.58, 8).translate(poleX, fPoleBaseY + fPoleH + 0.29, poleZ)
+    makeCylinder(0.015, 0.18, 0.58, 8, poleX, fPoleBaseY + fPoleH + 0.29, poleZ)
   );
 
   // FIX FSP-05: 5-Color Buddhist Festival Flags, Red Temple Banners & Alpine Reed Tufts flanking Chùa Kim Sơn Bảo Thắng (ref 08b & 74!)
@@ -2060,7 +2308,17 @@ function buildFansipanSummit(
     flagPane.setAttribute('color', new THREE.BufferAttribute(pCol, 3));
     fspFlagParts.push(flagPane);
   }
-  const fspFlagMat = ctx.materialLib?.getOrCreateStandard({ vertexColors: true, roughness: 0.75 }) ?? new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 });
+  const fspFlagMat = ctx.materialLib?.getOrCreateStandard({
+    vertexColors: true,
+    roughness: 0.82,
+    bumpMap: ctx.materials.whitePlaster?.bumpMap ?? ctx.materials.stone?.bumpMap ?? null,
+    bumpScale: 0.02
+  }) ?? new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.82,
+    bumpMap: ctx.materials.whitePlaster?.bumpMap ?? ctx.materials.stone?.bumpMap ?? null,
+    bumpScale: 0.02
+  });
   ctx.extraMaterials.push(fspFlagMat);
   group.add(new THREE.Mesh(mergeNormalized(fspFlagParts), fspFlagMat));
 
@@ -2094,8 +2352,11 @@ function buildFansipanSummit(
     false,
     false
   );
-  addMergedMesh(group, rhodoLeafParts, rhodoLeafMat, 'FansipanRhododendronShrubs');
-  addMergedMesh(group, rhodoFlowerParts, rhodoFlowerMat, 'FansipanRhododendronBlossoms');
+  addMergedMesh(group, alpineBarkParts, ctx.materials.bark, 'FansipanAlpineForestTrunks', false, true);
+  addMergedMesh(group, rhodoLeafParts, alpineLeafMat, 'FansipanAlpineRhododendronAndPines', false, true);
+  if (rhodoFlowerParts.length > 0) {
+    addMergedMesh(group, rhodoFlowerParts, alpineLeafMat, 'FansipanRhododendronBlossoms', false, false);
+  }
 
   // Wave 17 Real-Photo Architectural Details for Đỉnh Fansipan (castShadow = false, 0 new materials):
   // 1) 3,143m steel pyramid stepped triangular base plate, 3 corner anchor lugs & SE granite summit photo-step
@@ -2314,8 +2575,8 @@ function buildFansipanSummit(
   fspExRoof.push(createGableRoofGeometry(6.4, 7.8, 1.35).translate(cx + 15.5, deckTopY + 3.25, cz + 12.0));
   fspExCrimson.push(makeBox(2.2, 1.65, 4.2, cx + 15.5, deckTopY + 1.25, cz + 12.0));
   fspExGold.push(makeBox(2.28, 0.18, 4.28, cx + 15.5, deckTopY + 1.15, cz + 12.0));
-  // 162-164. Sàn Ngắm Mây Cloud-Viewing Deck, brass telescope & Miếu Sơn Thần stone shrine
-  fspExWood.push(makeBox(6.4, 0.26, 4.8, cx - 15.5, deckTopY + 0.18, cz + 12.5));
+  // 162-164. Sàn Ngắm Mây Cloud-Viewing Deck (clean dressed stone), brass telescope & Miếu Sơn Thần stone shrine
+  fspExStone.push(makeBox(6.4, 0.26, 4.8, cx - 15.5, deckTopY + 0.18, cz + 12.5));
   fspExBronze.push(
     makeCylinder(0.06, 0.08, 1.25, 6, cx - 16.8, deckTopY + 0.92, cz + 13.8),
     makeCylinder(0.08, 0.05, 0.65, 6, cx - 16.8, deckTopY + 1.56, cz + 13.9, Math.PI * 0.42, 0, 0)
@@ -2335,10 +2596,6 @@ function buildFansipanSummit(
   for (let pw = -2; pw <= 2; pw++) {
     fspExGold.push(makeCylinder(0.16, 0.16, 0.48, 8, cx + 5.2 + pw * 0.68, upperDeckY + 0.85, cz - 0.1));
   }
-  fspExCrimson.push(
-    new THREE.DodecahedronGeometry(0.65, 0).translate(cx - 16.2, upperDeckY + 0.55, cz - 15.2),
-    new THREE.DodecahedronGeometry(0.72, 0).translate(cx + 16.4, upperDeckY + 0.58, cz - 15.0)
-  );
   addMergedMesh(group, fspExStone, ctx.materials.stone, 'FansipanExpansionStone', false, true);
   addMergedMesh(group, fspExWood, ctx.materials.darkWood, 'FansipanExpansionWood', false, true);
   addMergedMesh(group, fspExRoof, ctx.materials.terracottaRoof, 'FansipanExpansionRoof', false, true);
@@ -2940,7 +3197,7 @@ function buildChuaHuongAndSuoiYen(
       crimsonParts.push(makeBox(0.14, 1.05, 0.14, bx, archY + 0.52, bridgeZ + side * 1.65));
       // Carved golden lotus-bud finial cap crowning every bridge balustrade post
       goldParts.push(
-        new THREE.ConeGeometry(0.10, 0.22, 6).translate(bx, archY + 1.15, bridgeZ + side * 1.65)
+        makeCylinder(0.015, 0.10, 0.22, 6, bx, archY + 1.15, bridgeZ + side * 1.65)
       );
       // Central arch projecting carved stone dragon-head gargoyle water-spouts & spandrel rosette relief medallions
       if (i === Math.floor(bridgeSegs / 2)) {
@@ -3850,33 +4107,44 @@ function buildChuaHuongAndSuoiYen(
   ];
   for (let k = 0; k < karstAmphitheater.length; k++) {
     const [kx, kz, kr, kh, lean] = karstAmphitheater[k];
-    const ky = ctx.getHeight(kx, kz) - 2.2;
-    // Ground base solidly 2.5m into terrain (100% eliminated floating rock artifacts)
-    const rockH = kh * 1.25;
-    const peak = createSculptedRockGeometry(740 + k * 23, kr, rockH, kr * 0.92, 2);
-    peak.translate(kx + lean * 0.35, ky + rockH * 0.5 - 2.5, kz);
+    const ky = ctx.getHeight(kx, kz) - 3.2;
+    // Stratified limestone karst spire with rugged craggy ledges (replaces smooth pill rock)
+    const rockH = kh * 1.18;
+    const peak = createHaLongKarstGeometry(740 + k * 23, kr * 0.92, rockH, lean * 1.4, (k % 2 === 0 ? 1 : -1) * 1.1);
+    peak.translate(kx, ky, kz);
     mossyRockParts.push(peak);
-    // Natural dark mossy crags crowning each Hương Sơn karst spire (authentic weathered stone & deep moss, no neon domes)
-    for (let f = 0; f < 2; f++) {
-      const fa = f * Math.PI + k;
-      const dome = createSculptedRockGeometry(780 + k * 7 + f, kr * 0.62, kh * 0.22, kr * 0.56, 1);
-      dome.translate(
-        kx + Math.cos(fa) * kr * 0.22 + lean * 0.45,
-        ky + rockH - 2.5 + kh * (0.05 + f * 0.08),
-        kz + Math.sin(fa) * kr * 0.22
+    // Flanking craggy limestone shoulder buttresses for authentic multi-tiered Hương Sơn silhouettes
+    for (let s = 0; s < 2; s++) {
+      const sa = k * 1.7 + s * 2.4;
+      const buttressH = rockH * (0.42 + s * 0.16);
+      const buttress = createHaLongKarstGeometry(760 + k * 13 + s * 5, kr * 0.52, buttressH, Math.cos(sa) * 1.2, Math.sin(sa) * 1.2);
+      buttress.translate(kx + Math.cos(sa) * kr * 0.55, ky - 0.8, kz + Math.sin(sa) * kr * 0.55);
+      mossyRockParts.push(buttress);
+    }
+    // Natural irregular mossy scrub clinging to karst ledges (varied multi-tuft clusters, no smooth green domes)
+    for (let f = 0; f < 5; f++) {
+      const fa = (f / 5) * Math.PI * 2 + k * 1.1;
+      const fracH = 0.62 + (f % 3) * 0.12;
+      const rOff = kr * (0.28 + (f % 2) * 0.18);
+      const bushR = kr * (0.18 + (f % 3) * 0.05);
+      const bush = createSculptedRockGeometry(780 + k * 11 + f * 3, bushR, bushR * 0.62, bushR * 0.9, 1);
+      bush.translate(
+        kx + Math.cos(fa) * rOff + lean * fracH,
+        ky + rockH * fracH,
+        kz + Math.sin(fa) * rOff
       );
-      scenicColoredParts.push(paintPart(dome, f === 1 ? '#2b4426' : '#1e331b'));
+      scenicColoredParts.push(paintPart(bush, f % 2 === 0 ? '#2b4d24' : '#1f3b1b'));
     }
   }
 
-  // Iconic Crimson-Blossoming *Hoa Gạo* (Kapok) Trees flanking Suối Yến & Cầu Hội Bridge
+  // Iconic Crimson-Blossoming *Hoa Gạo* (Kapok) Trees flanking Suối Yến & Cầu Hội Bridge (moved clear of POI 09 lens!)
   const kapokCoords: Array<[number, number, number]> = [
-    [175.5, -138.0, 1.12],
-    [196.5, -133.5, 1.05],
-    [176.2, -158.0, 1.0],
-    [197.0, -166.5, 1.15],
-    [177.5, -188.0, 1.08],
-    [198.5, -196.0, 1.02]
+    [168.5, -148.0, 1.05],
+    [197.5, -134.5, 1.02],
+    [174.5, -162.0, 0.98],
+    [195.8, -168.5, 1.04],
+    [176.5, -188.0, 1.04],
+    [196.5, -196.0, 1.00]
   ];
   for (let i = 0; i < kapokCoords.length; i++) {
     const [kx, kz, ks] = kapokCoords[i];
@@ -3902,41 +4170,158 @@ function buildChuaHuongAndSuoiYen(
         ]);
         barkParts.push(createSmoothTaperedTubeGeometry(bCurve, 6, 5, (t) => (0.14 * (1.0 - t * 0.7)) * ks));
         const tip = bCurve.getPoint(0.88);
-        const bloom = createSculptedRockGeometry(850 + i * 17 + tier * 5 + b, 1.35 * ks, 0.75 * ks, 1.35 * ks, 1);
-        bloom.translate(tip.x, tip.y + 0.28 * ks, tip.z);
-        scenicColoredParts.push(paintPart(bloom, (b + tier) % 2 === 0 ? '#d82820' : '#f04632'));
+        const midPt = bCurve.getPoint(0.62);
+        // Refined organic blossom & botanical leaf-card spray (replaces chunky flat blobs!)
+        const palette = ['#c4261c', '#d83e28', '#b01e18', '#2a5422', '#35682a'];
+        for (let cl = 0; cl < 5; cl++) {
+          const ca = (cl / 5) * Math.PI * 2 + b * 0.9 + tier * 1.3;
+          const cr = (cl === 0 ? 0.12 : 0.30 + (cl % 3) * 0.18) * ks;
+          const cy = (cl === 0 ? 0.24 : 0.08 + (cl % 3) * 0.10) * ks;
+          const rCluster = (cl === 0 ? 0.32 : 0.20 + (cl % 2) * 0.08) * ks;
+          const anchor = cl >= 4 ? midPt : tip;
+          const bloom = createSculptedRockGeometry(
+            850 + i * 29 + tier * 11 + b * 7 + cl,
+            rCluster,
+            rCluster * 0.58,
+            rCluster * 0.85,
+            2
+          );
+          bloom.translate(
+            anchor.x + Math.cos(ca) * cr,
+            anchor.y + cy,
+            anchor.z + Math.sin(ca) * cr
+          );
+          scenicColoredParts.push(paintPart(bloom, palette[(cl + b + tier) % palette.length]));
+        }
       }
     }
   }
 
-  // Monumental Ancient Banyan shading the Thiên Trù pilgrim approach at (207.8, -168.5 — >= 6.5m clear of Đền Trình!)
-  const chuaBanyan = createRealisticAncientBanyanParts(207.8, ctx.getHeight(207.8, -168.5), -168.5, 0.88, 6102, {
-    boughCount: 6,
-    propRootCount: 6,
-    danglingRootCount: 16,
-    canopyDensity: 1.0,
+  // Monumental Ancient Banyan tucked to West flank of Thiên Trù steps (clear of grand temple facade!)
+  const chuaBanyan = createRealisticAncientBanyanParts(195.8, ctx.getHeight(195.8, -178.0), -178.0, 0.78, 6102, {
+    boughCount: 5,
+    propRootCount: 5,
+    danglingRootCount: 12,
+    canopyDensity: 0.92,
     getHeight: ctx.getHeight
   });
   barkParts.push(...chuaBanyan.barkParts);
   scenicColoredParts.push(...chuaBanyan.canopyParts);
 
-  // Riverbank Emerald Reeds & Grass Tufts lining Suối Yến edges
+  // Lush Botanical Hương Sơn Mountain Forest (*Rừng Hương Sơn*) cloaking the smooth bare hillside around Chùa Thiên Trù & Động Hương Tích!
+  const hsFoliageParts: THREE.BufferGeometry[] = [];
+  const appendHsCanopyCluster = (fx: number, fy: number, fz: number, rad: number, count: number, seed: number) => {
+    for (let c = 0; c < count; c++) {
+      const ca = (c / count) * Math.PI * 2 + seed * 0.7;
+      const cardW = rad * (0.90 + (c % 3) * 0.24);
+      const cardH = rad * (0.82 + (c % 2) * 0.22);
+      const card = new THREE.PlaneGeometry(cardW, cardH);
+      card.rotateX((c % 2 === 0 ? 1 : -1) * (0.30 + (c % 3) * 0.16));
+      card.rotateZ(((c % 5) - 2) * 0.16);
+      card.rotateY(ca);
+      card.translate(
+        fx + Math.cos(ca) * rad * 0.30,
+        fy + ((c % 3) - 1) * rad * 0.24,
+        fz + Math.sin(ca) * rad * 0.30
+      );
+      hsFoliageParts.push(card);
+    }
+  };
+  const hsForestTrees: Array<[number, number, number]> = [
+    // Lush emerald trees clothing the left & right flanks of the Thiên Trù hillside (keeping stairs x=204..216 open!)
+    [194.0, -158.0, 1.15],
+    [197.5, -163.5, 1.05],
+    [193.2, -169.5, 1.25],
+    [196.0, -184.5, 1.30],
+    [199.5, -193.0, 1.35],
+    [220.5, -160.0, 1.15],
+    [225.0, -164.5, 1.25],
+    [228.5, -172.0, 1.30],
+    [231.0, -181.0, 1.35],
+    [227.5, -190.5, 1.40],
+    [216.5, -157.5, 0.95],
+    [201.5, -158.5, 0.92],
+    // Dense green forest collar behind Chùa Thiên Trù climbing up toward Động Hương Tích karst ridge!
+    [204.0, -196.0, 1.45],
+    [214.0, -199.0, 1.50],
+    [223.5, -197.0, 1.45],
+    [234.0, -192.0, 1.40],
+    [189.0, -186.0, 1.35],
+    [186.5, -176.0, 1.25],
+    // Clinging hillside bushes & mossy karst outcrops along the lower green hill face
+    [202.0, -164.5, 0.72],
+    [218.5, -165.0, 0.75],
+    [224.0, -156.5, 0.85],
+    [232.0, -162.5, 0.95]
+  ];
+  hsForestTrees.forEach(([tx, tz, ts], idx) => {
+    const ty = ctx.getHeight(tx, tz) - 0.35;
+    const h = 4.6 * ts;
+    barkParts.push(makeCylinder(0.14 * ts, 0.24 * ts, h, 5, tx, ty + h * 0.5, tz, (idx % 2 === 0 ? 1 : -1) * 0.06, 0, (idx % 3 - 1) * 0.05));
+    appendHsCanopyCluster(tx, ty + h * 0.92, tz, 2.9 * ts, 7, 920 + idx * 17);
+    if (ts > 1.1) {
+      appendHsCanopyCluster(tx + (idx % 2 === 0 ? 1.1 : -1.1), ty + h * 0.62, tz + 0.6, 2.2 * ts, 5, 970 + idx * 13);
+    }
+  });
+  // Clinging alpine karst greenery across the 5 Hương Sơn karst peaks (replacing sparse matte blobs!)
+  for (let k = 0; k < karstAmphitheater.length; k++) {
+    const [kx, kz, kr, kh, lean] = karstAmphitheater[k];
+    const ky = ctx.getHeight(kx, kz) - 3.2;
+    const rockH = kh * 1.18;
+    for (let f = 0; f < 6; f++) {
+      const fa = (f / 6) * Math.PI * 2 + k * 0.9;
+      const fracH = 0.28 + (f % 4) * 0.18;
+      const rOff = kr * (0.42 + (f % 2) * 0.16);
+      appendHsCanopyCluster(
+        kx + Math.cos(fa) * rOff + lean * fracH,
+        ky + rockH * fracH,
+        kz + Math.sin(fa) * rOff,
+        3.4 + (f % 3) * 0.85,
+        5,
+        1100 + k * 23 + f * 7
+      );
+    }
+  }
+  const hsFoliageMat = new THREE.MeshStandardMaterial({
+    color: '#3f7c2c',
+    map: ctx.pbr.leafAtlas,
+    alphaTest: 0.40,
+    roughness: 0.84,
+    side: THREE.DoubleSide
+  });
+  ctx.extraMaterials.push(hsFoliageMat);
+  addMergedMesh(group, hsFoliageParts, hsFoliageMat, 'ChuaHuongBotanicalForestCanopy', false, true);
+
+  // Riverbank Emerald Reeds & Grass Tufts lining Suối Yến edges (slender fanned blades, no blocky icosahedron blobs)
   const randReed = mulberry32(195999);
   for (let r = 0; r < 42; r++) {
     const rz = -212 + (r / 41) * 76;
     const riverCx = 186.0 + 5.5 * Math.sin((rz + 180.0) * 0.045);
     const side = r % 2 === 0 ? -1 : 1;
-    const rx = riverCx + side * (7.2 + randReed() * 1.8);
-    const ry = Math.max(0.05, ctx.getHeight(rx, rz));
-    const tuft = createSculptedRockGeometry(900 + r, 0.85, 1.15, 0.85, 0);
-    tuft.translate(rx, ry + 0.45, rz);
-    scenicColoredParts.push(paintPart(tuft, r % 3 === 0 ? '#3c7a30' : '#2a5f26'));
+    const rx = riverCx + side * (8.2 + randReed() * 2.2);
+    const ry = Math.max(-0.08, ctx.getHeight(rx, rz));
+    const bladeCount = 5 + (r % 3);
+    for (let b = 0; b < bladeCount; b++) {
+      const ba = (b / bladeCount) * Math.PI * 2 + randReed() * 0.6;
+      const bh = 0.85 + randReed() * 0.75;
+      const tilt = 0.12 + randReed() * 0.24;
+      const blade = new THREE.ConeGeometry(0.055, bh, 4);
+      blade.translate(0, bh * 0.5, 0);
+      blade.rotateZ(Math.cos(ba) * tilt);
+      blade.rotateX(Math.sin(ba) * tilt);
+      blade.translate(
+        rx + Math.cos(ba) * (0.12 + randReed() * 0.22),
+        ry - 0.12,
+        rz + Math.sin(ba) * (0.12 + randReed() * 0.22)
+      );
+      scenicColoredParts.push(paintPart(blade, (r + b) % 3 === 0 ? '#3c7a30' : '#2a5f26'));
+    }
   }
 
-  // Hương Sơn Scenic Cable Car (*Cáp Treo Chùa Hương*) — 2 steel pylons + taut twin cables + 3 gliding cabins
+  // Hương Sơn Scenic Cable Car (*Cáp Treo Chùa Hương*) — relocated cleanly onto East valley flank so pylons never block Chùa Thiên Trù!
   const ccPylons: Array<[number, number, number]> = [
-    [206.0, -160.0, 14.5],
-    [238.0, -212.0, 15.5]
+    [234.0, -162.0, 14.5],
+    [248.0, -212.0, 15.5]
   ];
   const cableTopPts: THREE.Vector3[] = [];
   for (const [px, pz, ph] of ccPylons) {
@@ -4765,7 +5150,7 @@ function buildDenHung(
     const lz = cz + dirSE.y * dCenter;
     const span = getLandingSpan(dCenter, length, width);
     const topY = span.maxH + extraClearance;
-    const bot = span.minH - 4.5;
+    const bot = span.minH - 9.0;
     const h = topY - bot;
     stoneParts.push(makeBox(width, h, length, lx, bot + h * 0.5, lz, facingRotY));
     return { x: lx, z: lz, topY };
@@ -4793,7 +5178,7 @@ function buildDenHung(
       const sz = THREE.MathUtils.lerp(pStart.y, pEnd.y, t);
       const span = getStairGroundSpan(sx, sz, halfW + 0.4);
       const sy = Math.max(span.maxH + 0.62, THREE.MathUtils.lerp(yTopStart, yTopEnd, t));
-      const bot = span.minH - 4.5;
+      const bot = span.minH - 9.0;
       const h = Math.max(1.5, sy - bot);
 
       stoneParts.push(makeBox(halfW * 2.0, h, stepLen, sx, bot + h * 0.5, sz, facingRotY));
@@ -5226,7 +5611,17 @@ function buildDenHung(
       paintNghi(makeBox(0.14, 0.14, 0.035, px, cy, 0.44), '#231f1b');
     }
   }
-  const nghiPolyMat = ctx.materialLib?.getOrCreateStandard({ vertexColors: true, roughness: 0.75 }) ?? new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 });
+  const nghiPolyMat = ctx.materialLib?.getOrCreateStandard({
+    vertexColors: true,
+    roughness: 0.80,
+    bumpMap: ctx.materials.whitePlaster?.bumpMap ?? ctx.materials.stone?.bumpMap ?? null,
+    bumpScale: 0.03
+  }) ?? new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.80,
+    bumpMap: ctx.materials.whitePlaster?.bumpMap ?? ctx.materials.stone?.bumpMap ?? null,
+    bumpScale: 0.03
+  });
   ctx.extraMaterials.push(nghiPolyMat);
   group.add(new THREE.Mesh(mergeNormalized(nghiPolyParts), nghiPolyMat));
 
@@ -5546,7 +5941,17 @@ function buildDenHung(
       }
     }
   }
-  const tombCoupletMat = ctx.materialLib?.getOrCreateStandard({ vertexColors: true, roughness: 0.75 }) ?? new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 });
+  const tombCoupletMat = ctx.materialLib?.getOrCreateStandard({
+    vertexColors: true,
+    roughness: 0.82,
+    bumpMap: ctx.materials.stone?.bumpMap ?? ctx.materials.whitePlaster?.bumpMap ?? null,
+    bumpScale: 0.03
+  }) ?? new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.82,
+    bumpMap: ctx.materials.stone?.bumpMap ?? ctx.materials.whitePlaster?.bumpMap ?? null,
+    bumpScale: 0.03
+  });
   ctx.extraMaterials.push(tombCoupletMat);
   group.add(new THREE.Mesh(mergeNormalized(tombCoupletParts), tombCoupletMat));
   // Upper plaster frieze band around mausoleum top
@@ -6244,20 +6649,22 @@ function buildDenHung(
     false
   );
 
-  // 6F. Nghĩa Lĩnh Sacred Ancient Forest (50 Lush Multi-Tier Leaf-Atlas Trees hugging the grand stairs & hill flanks)
+  // 6F. Nghĩa Lĩnh Sacred Ancient Forest (Lush Multi-Tier Leaf-Atlas Trees framing the grand stairs & hill flanks — ZERO roof clipping!)
   const forestTrunks: THREE.BufferGeometry[] = [];
   const forestLeaves: THREE.BufferGeometry[] = [];
   const treeRng = mulberry32(842159);
   const addNghiaLinhTree = (tx: number, tz: number, tScale: number, paletteHex: string) => {
     const ty = ctx.getHeight(tx, tz);
-    const th = 6.2 * tScale;
-    const tTrunk = makeCylinder(0.15 * tScale, 0.30 * tScale, th, 6, tx, ty + th * 0.5 - 0.45, tz);
+    // Sink root collar 1.65m into steep Nghĩa Lĩnh hillside so ZERO trunks float on slopes!
+    const th = 6.2 * tScale + 1.65;
+    const tTrunk = makeCylinder(0.15 * tScale, 0.30 * tScale, th, 6, tx, ty + th * 0.5 - 1.65, tz);
     forestTrunks.push(tTrunk);
+    const crownBaseY = ty + 6.2 * tScale;
     const col = new THREE.Color(paletteHex);
     const addBough = (bx: number, by: number, bz: number, rad: number) => {
       for (let c = 0; c < 5; c++) {
         const isCap = c === 4;
-        const card = new THREE.PlaneGeometry(rad * (isCap ? 1.60 : 1.48), rad * (isCap ? 1.60 : 1.18));
+        const card = new THREE.PlaneGeometry(rad * (isCap ? 1.55 : 1.42), rad * (isCap ? 1.55 : 1.15));
         if (isCap) {
           card.rotateX(Math.PI * 0.40);
           card.rotateY(treeRng() * Math.PI);
@@ -6277,43 +6684,53 @@ function buildDenHung(
         forestLeaves.push(card);
       }
     };
-    addBough(tx, ty + th + 1.0 * tScale, tz, 4.2 * tScale);
+    addBough(tx, crownBaseY + 0.9 * tScale, tz, 3.8 * tScale);
     for (let b = 0; b < 4; b++) {
       const ba = (b / 4) * Math.PI * 2 + treeRng() * 0.5;
-      const reach = 2.4 * tScale;
-      const br = makeCylinder(0.075 * tScale, 0.13 * tScale, 2.5 * tScale, 5, 0, 1.25 * tScale, 0);
-      br.rotateZ(0.78);
-      br.rotateY(ba);
-      br.translate(tx, ty + th * 0.68, tz);
+      const reach = 2.2 * tScale;
+      const bStart = new THREE.Vector3(tx, ty + 4.2 * tScale, tz);
+      const bEnd = new THREE.Vector3(tx + Math.cos(ba) * reach, crownBaseY + 0.1 * tScale, tz + Math.sin(ba) * reach);
+      const bDir = new THREE.Vector3().subVectors(bEnd, bStart);
+      const br = new THREE.CylinderGeometry(0.075 * tScale, 0.13 * tScale, bDir.length(), 5);
+      br.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), bDir.clone().normalize()));
+      br.translate((bStart.x + bEnd.x) * 0.5, (bStart.y + bEnd.y) * 0.5, (bStart.z + bEnd.z) * 0.5);
       forestTrunks.push(br);
-      addBough(tx + Math.cos(ba) * reach, ty + th + 0.15 * tScale, tz + Math.sin(ba) * reach, 3.2 * tScale);
+      addBough(bEnd.x, bEnd.y, bEnd.z, 2.9 * tScale);
     }
   };
-  // Pair trees closely flanking all SE staircase landings (softening grey concrete cheeks!)
+  // Pair sacred trees framing the outer flanks of the SE pilgrimage axis (>= 11m clear of all pavilion roofs & stair sightline!)
   const perpSE = new THREE.Vector2(-dirSE.y, dirSE.x);
   for (let i = 0; i < 22; i++) {
     const side = i % 2 === 0 ? -1 : 1;
-    const dStep = 10.0 + Math.floor(i / 2) * 4.5;
-    const off = side * (4.8 + (i % 3) * 1.5);
+    const dStep = 11.5 + Math.floor(i / 2) * 4.4;
+    const off = side * (11.2 + (i % 3) * 2.4);
     const fx = cx + dirSE.x * dStep + perpSE.x * off;
     const fz = cz + dirSE.y * dStep + perpSE.y * off;
-    addNghiaLinhTree(fx, fz, 1.05 + treeRng() * 0.45, i % 3 === 0 ? '#235822' : i % 2 === 0 ? '#2d6828' : '#3a722a');
+    if (Math.hypot(fx - tombX, fz - tombZ) < 9.5) continue;
+    addNghiaLinhTree(fx, fz, 1.05 + treeRng() * 0.42, i % 3 === 0 ? '#235822' : i % 2 === 0 ? '#2d6828' : '#3a722a');
   }
-  // Ring outer West, South & East flanks of Núi Nghĩa Lĩnh (leaving NE/SE stair sightline open!)
-  for (let j = 0; j < 28; j++) {
-    const ang = THREE.MathUtils.lerp(Math.PI * 0.36, Math.PI * 2.02, j / 27);
-    const rad = 23.0 + (j % 3) * 7.2 + treeRng() * 3.0;
+  // Ring outer West, North, South & East hillside flanks of Núi Nghĩa Lĩnh (clothing the previously bare right green slope!)
+  for (let j = 0; j < 34; j++) {
+    const ang = THREE.MathUtils.lerp(Math.PI * 0.40, Math.PI * 2.12, j / 33);
+    const rad = 24.5 + (j % 3) * 6.8 + treeRng() * 3.2;
     const fx = cx + Math.cos(ang) * rad;
     const fz = cz + Math.sin(ang) * rad;
-    if (Math.hypot(fx - tombX, fz - tombZ) < 11.0) continue;
-    addNghiaLinhTree(fx, fz, 1.12 + treeRng() * 0.50, j % 4 === 0 ? '#3f6d29' : j % 2 === 0 ? '#255a23' : '#1e4a20');
+    if (Math.hypot(fx - tombX, fz - tombZ) < 10.5) continue;
+    // Keep SE pilgrimage sightline corridor open
+    const relX = fx - cx;
+    const relZ = fz - cz;
+    const along = relX * dirSE.x + relZ * dirSE.y;
+    const perp = Math.abs(relX * perpSE.x + relZ * perpSE.y);
+    if (along > 0 && along < 58 && perp < 10.5) continue;
+    if (ctx.getHeight(fx, fz) < 2.2) continue;
+    addNghiaLinhTree(fx, fz, 1.10 + treeRng() * 0.48, j % 4 === 0 ? '#3f6d29' : j % 2 === 0 ? '#255a23' : '#1e4a20');
   }
   const dhForestMat =
     ctx.materialLib?.getOrCreateStandard({
       map: ctx.pbr.leafAtlas,
       alphaTest: 0.42,
       vertexColors: true,
-      roughness: 0.74,
+      roughness: 0.85,
       side: THREE.DoubleSide
     }) ?? ctx.materials.darkWood;
   addMergedMesh(group, forestTrunks, ctx.materials.darkWood, 'DenHungForestTrunks', false, true);
@@ -7097,6 +7514,122 @@ function buildNorthernLandscapeAccents(ctx: VietnamBuilderContext): void {
   addMergedMesh(group, nlW5Roof, ctx.materials.thatchFiber ?? ctx.materials.darkRoof, 'NorthLandscapeWave5Roof', false, true);
   addMergedMesh(group, nlW5Corn, goldenCornMat, 'NorthLandscapeWave5Corn', false, true);
   addMergedMesh(group, nlW5Brocade, brocadeClothMat, 'NorthLandscapeWave5Brocade', false, true);
+
+  // 3. Mù Cang Chải Hoàng Liên Sơn Mountain Forest Ridge, Flanking Woods & Stilt-Hamlet Shade Groves (42 botanical leafAtlas trees)
+  const mccBarkParts: THREE.BufferGeometry[] = [];
+  const mccLeafParts: THREE.BufferGeometry[] = [];
+  const mccRand = mulberry32(50505);
+  const mccPalette = ['#1d4f25', '#28642f', '#357838', '#44873e', '#17421e'];
+  const mccUp = new THREE.Vector3(0, 1, 0);
+  const mccDir = new THREE.Vector3();
+  const mccQuat = new THREE.Quaternion();
+  const mccMat4 = new THREE.Matrix4();
+  const paintMccLeaf = (g: THREE.BufferGeometry, hex: string): THREE.BufferGeometry => {
+    const col = new THREE.Color(hex);
+    const cnt = g.attributes.position.count;
+    const cols = new Float32Array(cnt * 3);
+    for (let vi = 0; vi < cnt; vi++) {
+      cols[vi * 3] = col.r;
+      cols[vi * 3 + 1] = col.g;
+      cols[vi * 3 + 2] = col.b;
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+    return g;
+  };
+  const addMccSpray = (sx: number, sy: number, sz: number, size: number, hex: string): void => {
+    for (let k = 0; k < 2; k++) {
+      const card = new THREE.PlaneGeometry(size, size * 0.86);
+      card.rotateX((mccRand() - 0.5) * 0.34);
+      card.rotateY(k * Math.PI * 0.5 + mccRand() * 0.9);
+      card.translate(sx, sy, sz);
+      mccLeafParts.push(paintMccLeaf(card, hex));
+    }
+  };
+  const addMccMountainTree = (tx: number, tz: number, height: number, crownRad: number, isPine: boolean): void => {
+    const ty = ctx.getHeight(tx, tz);
+    const rootDepth = 2.6;
+    const trunkR = Math.max(0.24, height * 0.028);
+    const totalH = height + rootDepth;
+    mccBarkParts.push(makeCylinder(trunkR * 0.45, trunkR * 1.25, totalH, 5, tx, ty - rootDepth + totalH * 0.5, tz));
+    if (isPine) {
+      // Tiered Northwest Hoàng Liên Sơn Pơ Mu / Thông Tây Bắc highland pine
+      for (let tier = 0; tier < 3; tier++) {
+        const tierFrac = 0.52 + tier * 0.22;
+        const tierRad = crownRad * (1.18 - tier * 0.24);
+        const tierY = ty + height * tierFrac;
+        for (let b = 0; b < 3; b++) {
+          const ba = (b / 3) * Math.PI * 2 + tier * 1.1 + mccRand() * 0.4;
+          const ox = Math.cos(ba) * tierRad * 0.48;
+          const oz = Math.sin(ba) * tierRad * 0.48;
+          addMccSpray(tx + ox, tierY, tz + oz, tierRad * 1.15, mccPalette[(tier + b) % mccPalette.length]);
+        }
+      }
+      addMccSpray(tx, ty + height + 0.9, tz, crownRad * 0.95, mccPalette[1]);
+    } else {
+      // Broad-crowned subtropical mountain canopy with 3 quaternion-aligned boughs
+      for (let b = 0; b < 3; b++) {
+        const ba = (b / 3) * Math.PI * 2 + mccRand() * 0.6;
+        const bLen = crownRad * (0.72 + mccRand() * 0.28);
+        const startY = ty + height * (0.62 + b * 0.08);
+        const endX = tx + Math.cos(ba) * bLen;
+        const endY = startY + bLen * 0.42;
+        const endZ = tz + Math.sin(ba) * bLen;
+        mccDir.set(endX - tx, endY - startY, endZ - tz);
+        const len = mccDir.length();
+        mccDir.normalize();
+        mccQuat.setFromUnitVectors(mccUp, mccDir);
+        const br = new THREE.CylinderGeometry(trunkR * 0.22, trunkR * 0.50, len, 4);
+        mccMat4.compose(
+          new THREE.Vector3((tx + endX) * 0.5, (startY + endY) * 0.5, (tz + endZ) * 0.5),
+          mccQuat,
+          new THREE.Vector3(1, 1, 1)
+        );
+        br.applyMatrix4(mccMat4);
+        mccBarkParts.push(br);
+        addMccSpray(endX, endY + 0.5, endZ, crownRad * 1.35, mccPalette[Math.floor(mccRand() * mccPalette.length)]);
+      }
+      addMccSpray(tx, ty + height + 1.1, tz, crownRad * 1.55, mccPalette[Math.floor(mccRand() * mccPalette.length)]);
+    }
+  };
+  // 22 Towering mountain ridge-crest trees blanketing the upper Mù Cang Chải skyline (x in [-302..-262], z in [-118..-8])
+  for (let i = 0; i < 22; i++) {
+    const tz = -116.0 + i * 5.2 + (mccRand() - 0.5) * 2.2;
+    const tx = -274.0 - (i % 3) * 11.0 + (mccRand() - 0.5) * 4.5;
+    addMccMountainTree(tx, tz, 11.5 + mccRand() * 6.5, 5.2 + mccRand() * 2.4, i % 2 === 0);
+  }
+  // 12 Flanking hillside trees on South & North terrace shoulders screening distant zones cleanly
+  const mccShoulderCoords: Array<[number, number, number, number, boolean]> = [
+    [-198, -10, 12.5, 5.4, false], [-222, -8, 14.0, 5.8, true], [-246, -11, 13.5, 5.6, false],
+    [-264, -14, 15.0, 6.2, true], [-174, -12, 11.0, 4.8, false], [-285, -22, 16.0, 6.4, true],
+    [-204, -106, 13.5, 5.8, true], [-226, -112, 15.0, 6.2, false], [-248, -116, 15.5, 6.4, true],
+    [-270, -118, 16.5, 6.6, false], [-186, -108, 12.0, 5.2, true], [-292, -96, 15.0, 6.0, true]
+  ];
+  for (const [sx, sz, sh, sr, isP] of mccShoulderCoords) {
+    addMccMountainTree(sx, sz, sh, sr, isP);
+  }
+  // 8 Hamlet shade trees & lush emerald hillside shrubs nestling the 4 stilt houses into the terraced slopes
+  const mccHamletGroves: Array<[number, number, number, number]> = [
+    [-162.5, -18.5, 7.8, 3.6], [-186.5, -35.5, 8.2, 3.8],
+    [-210.5, -24.0, 8.6, 4.0], [-233.5, -55.5, 8.5, 3.8],
+    [-168.0, -49.5, 7.5, 3.5], [-216.0, -70.5, 9.0, 4.2],
+    [-147.0, -33.0, 6.8, 3.2], [-238.0, -36.0, 9.2, 4.2]
+  ];
+  for (let h = 0; h < mccHamletGroves.length; h++) {
+    const [hx, hz, hh, hr] = mccHamletGroves[h];
+    addMccMountainTree(hx, hz, hh, hr, h % 3 === 0);
+  }
+  const mccLeafMat = ctx.materialLib
+    ? ctx.materialLib.getOrCreateStandard({
+        map: ctx.pbr.leafAtlas,
+        alphaTest: 0.42,
+        vertexColors: true,
+        roughness: 0.80,
+        metalness: 0.0,
+        side: THREE.DoubleSide
+      })
+    : ctx.materials.bark;
+  addMergedMesh(group, mccBarkParts, ctx.materials.bark, 'MuCangChaiMountainForestTrunks', false, true);
+  addMergedMesh(group, mccLeafParts, mccLeafMat, 'MuCangChaiMountainForestCanopy', false, true);
 
   ctx.scene.add(group);
 }

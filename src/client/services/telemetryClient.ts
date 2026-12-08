@@ -40,14 +40,30 @@ function getViewportBucket(): string {
   return '>=1920';
 }
 
+let cachedWebGlRendererName: string | null = null;
+
 function detectWebGlRendererName(): string {
+  if (cachedWebGlRendererName !== null) return cachedWebGlRendererName;
   if (typeof document === 'undefined') return 'unknown';
   try {
     const canvas = document.createElement('canvas');
+    canvas.width = 1;
+    canvas.height = 1;
+    const ctxOpts: WebGLContextAttributes = {
+      powerPreference: 'low-power',
+      antialias: false,
+      depth: false,
+      stencil: false
+    };
     const gl =
-      (canvas.getContext('webgl2') as WebGL2RenderingContext | null) ||
-      (canvas.getContext('webgl') as WebGLRenderingContext | null);
-    if (!gl) return 'no-webgl';
+      (canvas.getContext('webgl2', ctxOpts) as WebGL2RenderingContext | null) ||
+      (canvas.getContext('webgl', ctxOpts) as WebGLRenderingContext | null);
+    if (!gl) {
+      canvas.width = 0;
+      canvas.height = 0;
+      cachedWebGlRendererName = 'no-webgl';
+      return cachedWebGlRendererName;
+    }
     let renderer = 'webgl';
     const debugExt = gl.getExtension('WEBGL_debug_renderer_info');
     if (debugExt) {
@@ -58,7 +74,10 @@ function detectWebGlRendererName(): string {
     }
     const loseExt = gl.getExtension('WEBGL_lose_context');
     loseExt?.loseContext();
-    return renderer.replace(/[\r\n\t]+/g, ' ').slice(0, 72);
+    canvas.width = 0;
+    canvas.height = 0;
+    cachedWebGlRendererName = renderer.replace(/[\r\n\t]+/g, ' ').slice(0, 72);
+    return cachedWebGlRendererName;
   } catch {
     return 'unknown';
   }
@@ -125,6 +144,36 @@ class ClientTelemetry {
     });
   }
 
+  private sanitizeMeta(
+    raw?: Record<string, string | number | boolean>
+  ): Record<string, string | number | boolean> | undefined {
+    if (!raw) return undefined;
+    const clean: Record<string, string | number | boolean> = {};
+    let count = 0;
+    for (const [k, v] of Object.entries(raw)) {
+      if (count >= 12) break;
+      if (
+        !/^[a-zA-Z0-9_.:-]{1,48}$/.test(k) ||
+        k === '__proto__' ||
+        k === 'constructor' ||
+        k === 'prototype'
+      ) {
+        continue;
+      }
+      if (typeof v === 'string') {
+        clean[k] = v.replace(/[\u0000-\u001F\u007F]+/g, ' ').slice(0, 120);
+        count++;
+      } else if (typeof v === 'number' && Number.isFinite(v)) {
+        clean[k] = v;
+        count++;
+      } else if (typeof v === 'boolean') {
+        clean[k] = v;
+        count++;
+      }
+    }
+    return count > 0 ? clean : undefined;
+  }
+
   private enqueue(event: Omit<AnalyticsEventInput, 'sessionId'>): void {
     if (typeof window === 'undefined') return;
     this.ensureLifecycle();
@@ -133,6 +182,7 @@ class ClientTelemetry {
     }
     this.queue.push({
       ...event,
+      meta: this.sanitizeMeta(event.meta),
       sessionId: getOrCreateSessionId(),
     });
     if (this.queue.length >= FLUSH_BATCH_SIZE) {
@@ -335,7 +385,7 @@ class ClientTelemetry {
   ): void {
     if (typeof window === 'undefined') return;
     if (this.sentErrorCount >= MAX_CLIENT_ERRORS_PER_SESSION) return;
-    const message = (rawMessage || 'Unknown error').replace(/[\r\n\t]+/g, ' ').trim().slice(0, 140);
+    const message = (rawMessage || 'Unknown error').replace(/[\r\n\t]+/g, ' ').trim().slice(0, 118);
     const dedupeKey = `${kind}:${message.slice(0, 60)}`;
     if (this.seenErrors.has(dedupeKey)) return;
     this.seenErrors.add(dedupeKey);

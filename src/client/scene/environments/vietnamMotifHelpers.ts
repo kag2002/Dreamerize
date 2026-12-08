@@ -2478,16 +2478,56 @@ export function createMangroveTreeParts(
   barkParts.push(trunk);
 
   const crownY = rootTopY * 0.4 + trunkH;
+  const mangPalette = ['#1d5526', '#2a6f31', '#38833a', '#16461f'];
+  const upAxis = new THREE.Vector3(0, 1, 0);
+  const tmpDir = new THREE.Vector3();
+  const tmpQuat = new THREE.Quaternion();
+  const tmpMat = new THREE.Matrix4();
+  const paintMangLeaf = (g: THREE.BufferGeometry, hex: string): THREE.BufferGeometry => {
+    const c = new THREE.Color(hex);
+    const cnt = g.attributes.position.count;
+    const cols = new Float32Array(cnt * 3);
+    for (let vi = 0; vi < cnt; vi++) {
+      cols[vi * 3] = c.r;
+      cols[vi * 3 + 1] = c.g;
+      cols[vi * 3 + 2] = c.b;
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+    return g;
+  };
+  const addMangSpray = (sx: number, sy: number, sz: number, szM: number, hex: string): void => {
+    for (let k = 0; k < 2; k++) {
+      const card = new THREE.PlaneGeometry(szM, szM * 0.84);
+      card.rotateX((rand() - 0.5) * 0.36);
+      card.rotateY(k * Math.PI * 0.5 + rand() * 0.8);
+      card.translate(sx, sy, sz);
+      leafParts.push(paintMangLeaf(card, hex));
+    }
+  };
+  // 4 quaternion-aligned spreading mangrove boughs + botanical leafAtlas emerald sprays (replaces chunky rock-blob canopies!)
   for (let b = 0; b < 4; b++) {
     const a = (b / 4) * Math.PI * 2 + rand() * 0.6;
-    const rOut = (1.1 + rand() * 0.9) * s;
-    const puff = createSculptedRockGeometry(seed + b * 17, (1.45 + rand() * 0.45) * s, (1.05 + rand() * 0.35) * s, (1.45 + rand() * 0.45) * s, 0);
-    puff.translate(Math.cos(a) * rOut, crownY + (rand() - 0.3) * 0.8 * s, Math.sin(a) * rOut);
-    leafParts.push(puff);
+    const rOut = (1.35 + rand() * 0.85) * s;
+    const bStartY = crownY - 0.85 * s;
+    const bEndX = Math.cos(a) * rOut;
+    const bEndY = crownY + (0.25 + rand() * 0.55) * s;
+    const bEndZ = Math.sin(a) * rOut;
+    tmpDir.set(bEndX, bEndY - bStartY, bEndZ);
+    const bLen = tmpDir.length();
+    tmpDir.normalize();
+    tmpQuat.setFromUnitVectors(upAxis, tmpDir);
+    const bough = new THREE.CylinderGeometry(0.04 * s, 0.08 * s, bLen, 4);
+    tmpMat.compose(
+      new THREE.Vector3(bEndX * 0.5, (bStartY + bEndY) * 0.5, bEndZ * 0.5),
+      tmpQuat,
+      new THREE.Vector3(1, 1, 1)
+    );
+    bough.applyMatrix4(tmpMat);
+    barkParts.push(bough);
+    const colHex = mangPalette[Math.floor(rand() * mangPalette.length)];
+    addMangSpray(bEndX, bEndY + 0.35 * s, bEndZ, (2.6 + rand() * 0.9) * s, colHex);
   }
-  const topCrown = createSculptedRockGeometry(seed + 99, 1.85 * s, 1.25 * s, 1.85 * s, 0);
-  topCrown.translate(0, crownY + 0.95 * s, 0);
-  leafParts.push(topCrown);
+  addMangSpray(0, crownY + 1.05 * s, 0, (3.2 + rand() * 0.7) * s, mangPalette[Math.floor(rand() * mangPalette.length)]);
 
   transformParts(barkParts, cx, y, cz, 0);
   transformParts(leafParts, cx, y, cz, 0);

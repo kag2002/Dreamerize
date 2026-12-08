@@ -888,9 +888,12 @@ export class CinematicPipeline {
 
   public setSize(width: number, height: number, pixelRatio?: number): void {
     if (this.disposed || !this.composer) return;
-    const safeW = Math.max(1, Math.floor(width));
-    const safeH = Math.max(1, Math.floor(height));
-    const safeDpr = Math.max(0.5, pixelRatio ?? this.lastPixelRatio);
+    const rawW = Number.isFinite(width) ? width : this.lastWidth;
+    const rawH = Number.isFinite(height) ? height : this.lastHeight;
+    const rawDpr = pixelRatio !== undefined && Number.isFinite(pixelRatio) ? pixelRatio : this.lastPixelRatio;
+    const safeW = Math.min(8192, Math.max(1, Math.floor(rawW)));
+    const safeH = Math.min(8192, Math.max(1, Math.floor(rawH)));
+    const safeDpr = Math.min(3.0, Math.max(0.5, rawDpr));
 
     if (safeW === this.lastWidth && safeH === this.lastHeight && safeDpr === this.lastPixelRatio) {
       return;

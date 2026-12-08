@@ -120,7 +120,7 @@ export function attachImpastoWindShader(
         '#include <color_fragment>',
         `
         #include <color_fragment>
-        float shimmer = (vWindFactor - 0.5) * 0.12 * uImpastoIntensity;
+        float shimmer = (vWindFactor - 0.5) * 0.14 * uImpastoIntensity;
         diffuseColor.rgb *= (1.0 + shimmer);
         `,
       );
@@ -137,7 +137,7 @@ export function attachImpastoWindShader(
         float rim = pow(1.0 - abs(dot(normalize(vBotWorldNormal), viewDirW)), 2.2);
         // Only brighten yellow petals (high luminance), keeping dark espresso seed discs richly velvety dark!
         float petalMask = smoothstep(0.14, 0.35, dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1)));
-        vec3 sssTint = diffuseColor.rgb * uSunColor * (0.32 * backLight + 0.22 * rim) * sunUpMask * petalMask * (0.65 + 0.35 * uImpastoIntensity);
+        vec3 sssTint = diffuseColor.rgb * uSunColor * (0.36 * backLight + 0.24 * rim) * sunUpMask * petalMask * (0.68 + 0.35 * uImpastoIntensity);
         reflectedLight.directDiffuse += sssTint;
         `,
       );
@@ -146,13 +146,18 @@ export function attachImpastoWindShader(
 }
 
 /**
- * Attach expressive Van Gogh post-impressionist dark-umber contour edge darkening (Fresnel brushwork)
- * to architectural surfaces (Spire Church, Yellow Farmhouse, Windmill).
+ * Full World-Space Van Gogh Oil-Painting Impasto Architectural Shader:
+ * - Directional 3D hash-noise palette-knife brushstrokes visible on EVERY face (even dead-on!)
+ * - Authentic Van Gogh broken-color pigment modulation (warm sunlit cadmium-ochre ridges vs
+ *   cool Prussian-blue/ultramarine shadow dabs)
+ * - Bold dark sepia-umber painterly contour strokes along grazing silhouettes & structural ridges
+ * - Zero sin(worldPos) banding (pure 3D hash value-noise fBm)
  */
 export function attachPainterlyContourShader(
   material: THREE.MeshStandardMaterial,
   impastoUniform: THREE.IUniform<number>,
-  contourStrength = 0.42,
+  contourStrength = 0.48,
+  strokeScale = 1.0,
 ): void {
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uImpastoIntensity = impastoUniform;
@@ -184,23 +189,89 @@ export function attachPainterlyContourShader(
         uniform float uImpastoIntensity;
         varying vec3 vArchWorldPos;
         varying vec3 vArchWorldNormal;
+
+        float archHash31(vec3 p) {
+          p = fract(p * vec3(443.897, 441.423, 437.195));
+          p += dot(p, p.yzx + 19.19);
+          return fract((p.x + p.y) * p.z);
+        }
+
+        float archNoise3(vec3 p) {
+          vec3 i = floor(p);
+          vec3 f = fract(p);
+          vec3 u = f * f * (3.0 - 2.0 * f);
+          float n000 = archHash31(i + vec3(0.0, 0.0, 0.0));
+          float n100 = archHash31(i + vec3(1.0, 0.0, 0.0));
+          float n010 = archHash31(i + vec3(0.0, 1.0, 0.0));
+          float n110 = archHash31(i + vec3(1.0, 1.0, 0.0));
+          float n001 = archHash31(i + vec3(0.0, 0.0, 1.0));
+          float n101 = archHash31(i + vec3(1.0, 0.0, 1.0));
+          float n011 = archHash31(i + vec3(0.0, 1.0, 1.0));
+          float n111 = archHash31(i + vec3(1.0, 1.0, 1.0));
+          float nx00 = mix(n000, n100, u.x);
+          float nx10 = mix(n010, n110, u.x);
+          float nx01 = mix(n001, n101, u.x);
+          float nx11 = mix(n011, n111, u.x);
+          return mix(mix(nx00, nx10, u.y), mix(nx01, nx11, u.y), u.z);
+        }
+        `,
+      )
+      .replace(
+        '#include <color_fragment>',
+        `
+        #include <color_fragment>
+        // Directional Van Gogh impasto palette-knife strokes in world space (vertical on walls, sloped on roofs)
+        vec3 nAbs = abs(normalize(vArchWorldNormal));
+        float isRoof = smoothstep(0.45, 0.78, nAbs.y);
+        vec3 strokeCoord = vArchWorldPos * ${(1.35 * strokeScale).toFixed(3)};
+        // Stretch along vertical wall axis or roof-slope axis for authentic elongated oil dabs
+        vec3 wallStrokeP = vec3(strokeCoord.x * 2.4, strokeCoord.y * 0.72, strokeCoord.z * 2.4);
+        vec3 roofStrokeP = vec3(strokeCoord.x * 1.15, strokeCoord.y * 2.2, strokeCoord.z * 2.1);
+        vec3 sP = mix(wallStrokeP, roofStrokeP, isRoof);
+
+        float warpN = archNoise3(sP * 0.65 + vec3(3.1, 1.7, 5.4));
+        float dabCoarse = archNoise3(sP + vec3(warpN * 1.6, -warpN * 0.9, warpN * 1.3));
+        float dabFine = archNoise3(sP * 2.8 + vec3(dabCoarse * 2.2, 4.1, -dabCoarse * 1.8));
+        float ridgeMask = smoothstep(0.56, 0.88, dabCoarse * 0.6 + dabFine * 0.4);
+        float grooveMask = 1.0 - smoothstep(0.14, 0.44, dabCoarse * 0.55 + dabFine * 0.45);
+
+        float imp = clamp(uImpastoIntensity, 0.0, 1.5);
+        // Broken-color Van Gogh oil pigment dabs: warm golden-ochre impasto crests & raw-umber/cobalt brush troughs
+        vec3 warmDab = mix(diffuseColor.rgb * 1.24, vec3(0.98, 0.80, 0.34), 0.22);
+        vec3 coolGroove = mix(diffuseColor.rgb * 0.66, vec3(0.14, 0.22, 0.34), 0.28);
+        diffuseColor.rgb = mix(diffuseColor.rgb, warmDab, ridgeMask * 0.46 * imp);
+        diffuseColor.rgb = mix(diffuseColor.rgb, coolGroove, grooveMask * 0.42 * imp);
+
+        // Subtle painterly quantization step for thick hand-applied oil paint feel
+        vec3 paintPoster = floor(diffuseColor.rgb * 9.0 + 0.5) / 9.0;
+        diffuseColor.rgb = mix(diffuseColor.rgb, paintPoster, 0.14 * imp);
         `,
       )
       .replace(
         '#include <lights_fragment_end>',
         `
         #include <lights_fragment_end>
-        // Expressive dark sepia-umber painterly contour along grazing architectural silhouettes
+        // Expressive Van Gogh warm-key vs cool-Prussian-blue shadow shift + dark sepia-umber painterly contour
         vec3 vDir = normalize(cameraPosition - vArchWorldPos);
-        float ndv = abs(dot(normalize(vArchWorldNormal), vDir));
-        float edgeMask = 1.0 - smoothstep(0.14, 0.46, ndv);
-        float verticalBrush = 0.5 + 0.5 * sin(vArchWorldPos.x * 5.5 + vArchWorldPos.z * 5.5);
-        float strokeAmt = edgeMask * ${contourStrength.toFixed(3)} * (0.65 + 0.35 * verticalBrush) * clamp(uImpastoIntensity, 0.0, 1.5);
-        vec3 umberInk = vec3(0.08, 0.05, 0.025);
-        reflectedLight.directDiffuse = mix(reflectedLight.directDiffuse, umberInk, clamp(strokeAmt, 0.0, 0.72));
-        reflectedLight.indirectDiffuse = mix(reflectedLight.indirectDiffuse, umberInk, clamp(strokeAmt * 0.85, 0.0, 0.65));
+        vec3 wN = normalize(vArchWorldNormal);
+        float ndv = abs(dot(wN, vDir));
+        float edgeMask = 1.0 - smoothstep(0.12, 0.48, ndv);
+        float brushBreak = archNoise3(vArchWorldPos * 2.6 + vec3(7.3, 2.1, 4.9));
+        float strokeAmt = edgeMask * ${contourStrength.toFixed(3)} * (0.62 + 0.48 * brushBreak) * clamp(uImpastoIntensity, 0.0, 1.5);
+        vec3 umberInk = vec3(0.07, 0.042, 0.02);
+
+        // Cool cobalt-umber tint in deep indirect shadow areas (classic Van Gogh broken-color shadows)
+        float directLuma = dot(reflectedLight.directDiffuse, vec3(0.3, 0.6, 0.1));
+        float shadowZone = 1.0 - smoothstep(0.08, 0.42, directLuma);
+        reflectedLight.indirectDiffuse = mix(
+          reflectedLight.indirectDiffuse,
+          reflectedLight.indirectDiffuse * vec3(0.76, 0.84, 1.08),
+          shadowZone * 0.38 * clamp(uImpastoIntensity, 0.0, 1.5)
+        );
+
+        reflectedLight.directDiffuse = mix(reflectedLight.directDiffuse, umberInk, clamp(strokeAmt, 0.0, 0.78));
+        reflectedLight.indirectDiffuse = mix(reflectedLight.indirectDiffuse, umberInk, clamp(strokeAmt * 0.9, 0.0, 0.72));
         `,
       );
   };
 }
-

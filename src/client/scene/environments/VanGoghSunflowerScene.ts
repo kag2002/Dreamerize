@@ -202,8 +202,8 @@ export class VanGoghSunflowerScene implements ISpace {
 
     const headless = isHeadlessRenderer(renderer);
 
-    const fogColorHex = config?.fog?.color ?? '#f0c238';
-    const fogDensity = config?.fog?.density ?? 0.0024;
+    const fogColorHex = config?.fog?.color ?? '#e6ad24';
+    const fogDensity = config?.fog?.density ?? 0.0017;
     this.fog = new THREE.FogExp2(new THREE.Color(fogColorHex).getHex(), fogDensity);
     this.scene.fog = this.fog;
 
@@ -341,9 +341,9 @@ export class VanGoghSunflowerScene implements ISpace {
     this.terrainGeo = geo;
 
     const { material, uniforms } = createImpastoGroundMaterial(
-      this.textures.brushAlbedo,
-      this.textures.brushNormal,
-      this.textures.brushRoughness,
+      this.textures.terrainBrushAlbedo,
+      this.textures.terrainBrushNormal,
+      this.textures.terrainBrushRoughness,
       this.textures.pathMask,
     );
     this.terrainMat = material;
@@ -409,7 +409,7 @@ export class VanGoghSunflowerScene implements ISpace {
           gl_Position = projectionMatrix * mv;
           float dist = max(1.0, -mv.z);
           gl_PointSize = clamp(aSize * uPixelRatio * (18.0 / dist), 2.0, 26.0);
-          vAlpha = (0.45 + 0.45 * sin(uTime * 1.8 + aSeed * 3.0)) * smoothstep(82.0, 18.0, dist);
+          vAlpha = (0.45 + 0.45 * sin(uTime * 1.8 + aSeed * 3.0)) * (1.0 - smoothstep(18.0, 82.0, dist));
         }
       `,
       fragmentShader: /* glsl */ `
@@ -511,67 +511,67 @@ export class VanGoghSunflowerScene implements ISpace {
 
     this.groundUniforms.uTimeOfDay.value = tod;
     this.groundUniforms.uImpastoIntensity.value = impasto;
-    this.terrainMat.normalScale.set(1.25 * impasto, 1.25 * impasto);
+    this.terrainMat.normalScale.set(1.45 * impasto, 1.45 * impasto);
 
     this.windUniforms.uWindStrength.value = wind;
     this.windUniforms.uImpastoIntensity.value = impasto;
     this.windUniforms.uSunDirection.value.copy(this.tmpSunDir);
 
     for (const m of this.landmarks.impastoMaterials) {
-      m.normalScale.set(1.12 * impasto, 1.12 * impasto);
+      m.normalScale.set(1.75 * impasto, 1.75 * impasto);
     }
 
     const w1 = THREE.MathUtils.smoothstep(tod, 0.0, 0.38);
     const w2 = THREE.MathUtils.smoothstep(tod, 0.38, 0.68);
     const w3 = THREE.MathUtils.smoothstep(tod, 0.68, 1.0);
 
-    // Sun light color
-    this.tmpColorA.setHex(0xfff5c2);
-    this.tmpColorB.setHex(0xffe268);
+    // Rich warm-key sun light (avoids milky over-exposure while keeping cadmium yellows blazing)
+    this.tmpColorA.setHex(0xfff0b0);
+    this.tmpColorB.setHex(0xffd84a);
     this.tmpColorA.lerp(this.tmpColorB, w1);
-    this.tmpColorB.setHex(0xff9c48);
+    this.tmpColorB.setHex(0xff8e36);
     this.tmpColorA.lerp(this.tmpColorB, w2);
-    this.tmpColorB.setHex(0x7ca2e6);
+    this.tmpColorB.setHex(0x6e98e2);
     this.tmpColorA.lerp(this.tmpColorB, w3);
     this.sunLight.color.copy(this.tmpColorA);
     this.windUniforms.uSunColor.value.copy(this.tmpColorA);
 
     const dayLight = 1.0 - THREE.MathUtils.smoothstep(tod, 0.64, 0.96);
-    this.sunLight.intensity = 0.72 + dayLight * 2.15;
+    this.sunLight.intensity = 0.68 + dayLight * 1.92;
     this.sunLight.position.set(
       this.tmpSunDir.x * 85,
       Math.max(18, this.tmpSunDir.y * 85 + 14),
       this.tmpSunDir.z * 85,
     );
 
-    // Hemisphere sky/ground tint
-    this.tmpColorA.setHex(0xebf4be);
-    this.tmpColorB.setHex(0xf9e88c);
+    // Cool-indigo/olive shadow fill vs warm golden zenith (authentic Van Gogh complementary contrast!)
+    this.tmpColorA.setHex(0xd6ebca);
+    this.tmpColorB.setHex(0xefd978);
     this.tmpColorA.lerp(this.tmpColorB, w1);
-    this.tmpColorB.setHex(0xf2a862);
+    this.tmpColorB.setHex(0xe89852);
     this.tmpColorA.lerp(this.tmpColorB, w2);
-    this.tmpColorB.setHex(0x284b84);
+    this.tmpColorB.setHex(0x22447c);
     this.tmpColorA.lerp(this.tmpColorB, w3);
     this.hemiLight.color.copy(this.tmpColorA);
 
-    this.tmpColorC.setHex(0x3a4a1a);
-    this.tmpColorB.setHex(0x16202a);
+    this.tmpColorC.setHex(0x243440);
+    this.tmpColorB.setHex(0x101824);
     this.tmpColorC.lerp(this.tmpColorB, w3);
     this.hemiLight.groundColor.copy(this.tmpColorC);
-    this.hemiLight.intensity = 0.58 + dayLight * 0.62;
+    this.hemiLight.intensity = 0.48 + dayLight * 0.44;
 
-    this.rimLight.intensity = 0.25 + dayLight * 0.28;
+    this.rimLight.intensity = 0.28 + dayLight * 0.30;
 
-    // Fog matched tightly to the painted horizon
-    this.tmpColorA.setHex(0xf2d87c);
-    this.tmpColorB.setHex(0xf0be32);
+    // Subtle atmospheric horizon perspective (low density keeps architecture & impasto brushstrokes razor-crisp!)
+    this.tmpColorA.setHex(0xecd06e);
+    this.tmpColorB.setHex(0xe6ad24);
     this.tmpColorA.lerp(this.tmpColorB, w1);
-    this.tmpColorB.setHex(0xe27c32);
+    this.tmpColorB.setHex(0xd86c26);
     this.tmpColorA.lerp(this.tmpColorB, w2);
-    this.tmpColorB.setHex(0x1f3654);
+    this.tmpColorB.setHex(0x182c48);
     this.tmpColorA.lerp(this.tmpColorB, w3);
     this.fog.color.copy(this.tmpColorA);
-    this.fog.density = 0.0024 + w3 * 0.0014 + this.weatherFogBoost;
+    this.fog.density = 0.0017 + w3 * 0.0012 + this.weatherFogBoost;
 
     // Glowing church & farmhouse windows warm up brightly at Sunset & Starry Twilight
     this.landmarks.windowGlowMaterial.emissiveIntensity = 0.35 + w2 * 0.7 + w3 * 1.45;

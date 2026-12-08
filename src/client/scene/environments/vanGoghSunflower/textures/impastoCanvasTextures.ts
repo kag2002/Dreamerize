@@ -3,13 +3,19 @@ import {
   LANDMARKS,
   WORLD_TERRAIN_RADIUS,
   createSeededRng,
+  getCanalDistance,
   getPathDistance,
 } from '../sunflowerTerrain';
 
 export interface ImpastoTextureBundle {
+  /** Dedicated architectural impasto brushstroke maps (repeat = 1x1, NEVER mutated by terrain!) */
   brushAlbedo: THREE.Texture;
   brushNormal: THREE.Texture;
   brushRoughness: THREE.Texture;
+  /** Dedicated terrain brushstroke maps (high-repeat tiled across 500m valley) */
+  terrainBrushAlbedo: THREE.Texture;
+  terrainBrushNormal: THREE.Texture;
+  terrainBrushRoughness: THREE.Texture;
   cypressFoliage: THREE.Texture;
   oliveFoliage: THREE.Texture;
   easelPainting: THREE.Texture;
@@ -51,7 +57,7 @@ function tryCreateCanvas(width: number, height: number): {
   return { canvas, ctx };
 }
 
-/** Draw a thick oil-paint palette-knife stroke with tactile bristle ridges and dark-umber under-edge */
+/** Draw a bold, tactile oil-paint palette-knife stroke with bristle ridges and espresso-umber under-edge */
 function drawImpastoStroke(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -67,47 +73,57 @@ function drawImpastoStroke(
   ctx.translate(x, y);
   ctx.rotate(angle);
 
+  // Thick cast ridge shadow under the oil dab
   ctx.fillStyle = shadow;
   ctx.beginPath();
   if (typeof ctx.roundRect === 'function') {
-    ctx.roundRect(-length * 0.5 + 1.4, -width * 0.5 + 1.6, length, width, width * 0.4);
+    ctx.roundRect(-length * 0.5 + 1.8, -width * 0.5 + 2.2, length, width, width * 0.38);
   } else {
-    ctx.rect(-length * 0.5 + 1.4, -width * 0.5 + 1.6, length, width);
+    ctx.rect(-length * 0.5 + 1.8, -width * 0.5 + 2.2, length, width);
   }
   ctx.fill();
 
+  // Main body of oil stroke
   ctx.fillStyle = color;
   ctx.beginPath();
   if (typeof ctx.roundRect === 'function') {
-    ctx.roundRect(-length * 0.5, -width * 0.5, length, width, width * 0.4);
+    ctx.roundRect(-length * 0.5, -width * 0.5, length, width, width * 0.38);
   } else {
     ctx.rect(-length * 0.5, -width * 0.5, length, width);
   }
   ctx.fill();
 
+  // Bristle highlight grooves along top edge
   ctx.strokeStyle = highlight;
-  ctx.lineWidth = Math.max(0.9, width * 0.16);
-  ctx.globalAlpha = 0.48;
+  ctx.lineWidth = Math.max(1.1, width * 0.18);
+  ctx.globalAlpha = 0.62;
   ctx.beginPath();
-  ctx.moveTo(-length * 0.42, -width * 0.22);
-  ctx.lineTo(length * 0.42, -width * 0.18);
+  ctx.moveTo(-length * 0.44, -width * 0.24);
+  ctx.lineTo(length * 0.44, -width * 0.18);
   ctx.stroke();
 
+  // Mid-bristle furrow
   ctx.strokeStyle = shadow;
-  ctx.globalAlpha = 0.34;
+  ctx.lineWidth = Math.max(0.8, width * 0.11);
+  ctx.globalAlpha = 0.44;
   ctx.beginPath();
-  ctx.moveTo(-length * 0.38, width * 0.22);
-  ctx.lineTo(length * 0.38, width * 0.24);
+  ctx.moveTo(-length * 0.4, width * 0.05);
+  ctx.lineTo(length * 0.4, width * 0.08);
+  ctx.moveTo(-length * 0.36, width * 0.28);
+  ctx.lineTo(length * 0.36, width * 0.3);
   ctx.stroke();
 
   ctx.restore();
 }
 
-/** Generate bold, chunky tileable Van Gogh impasto oil-paint albedo, Sobel normal, and matte roughness maps */
-function buildImpastoBrushMaps(maxAnisotropy: number): {
-  brushAlbedo: THREE.Texture;
-  brushNormal: THREE.Texture;
-  brushRoughness: THREE.Texture;
+/**
+ * Generate BOLD, chunky, museum-grade tileable Van Gogh impasto oil-paint albedo,
+ * deep Sobel normal, and matte pigment roughness maps.
+ */
+function buildImpastoBrushMaps(maxAnisotropy: number, seed: number, repeatCount: number): {
+  albedo: THREE.Texture;
+  normal: THREE.Texture;
+  roughness: THREE.Texture;
 } {
   const size = 512;
   const hPair = tryCreateCanvas(size, size);
@@ -116,28 +132,30 @@ function buildImpastoBrushMaps(maxAnisotropy: number): {
   const rPair = tryCreateCanvas(size, size);
 
   if (!hPair || !aPair || !nPair || !rPair) {
-    return {
-      brushAlbedo: makeFallbackTexture(237, 230, 214, 255, true, true),
-      brushNormal: makeFallbackTexture(128, 128, 255, 255, false, true),
-      brushRoughness: makeFallbackTexture(220, 220, 220, 255, false, true),
-    };
+    const a = makeFallbackTexture(232, 224, 206, 255, true, true);
+    const n = makeFallbackTexture(128, 128, 255, 255, false, true);
+    const r = makeFallbackTexture(220, 220, 220, 255, false, true);
+    a.repeat.set(repeatCount, repeatCount);
+    n.repeat.set(repeatCount, repeatCount);
+    r.repeat.set(repeatCount, repeatCount);
+    return { albedo: a, normal: n, roughness: r };
   }
 
-  const rng = createSeededRng(188801);
+  const rng = createSeededRng(seed);
   const { ctx: hCtx } = hPair;
   const { canvas: albedoCanvas, ctx: aCtx } = aPair;
   const { canvas: normalCanvas, ctx: nCtx } = nPair;
   const { canvas: roughCanvas, ctx: rCtx } = rPair;
 
-  hCtx.fillStyle = '#808080';
+  hCtx.fillStyle = '#707070';
   hCtx.fillRect(0, 0, size, size);
 
-  aCtx.fillStyle = '#ede6d6';
+  aCtx.fillStyle = '#ddd4c0';
   aCtx.fillRect(0, 0, size, size);
 
-  // Subtle woven linen canvas base grid
-  aCtx.strokeStyle = 'rgba(110, 96, 76, 0.11)';
-  hCtx.strokeStyle = 'rgba(215, 215, 215, 0.16)';
+  // Tactile woven linen canvas base grid
+  aCtx.strokeStyle = 'rgba(72, 58, 42, 0.16)';
+  hCtx.strokeStyle = 'rgba(225, 225, 225, 0.2)';
   aCtx.lineWidth = 1;
   hCtx.lineWidth = 1;
   for (let i = 0; i < size; i += 4) {
@@ -156,8 +174,8 @@ function buildImpastoBrushMaps(maxAnisotropy: number): {
     hCtx.stroke();
   }
 
-  // Bold expressive Van Gogh vertical & swirling palette-knife strokes (seamless 9-tile wrap)
-  const strokeCount = 480;
+  // Bold expressive Van Gogh vertical & swirling palette-knife strokes with strong tonal contrast (seamless 9-tile wrap)
+  const strokeCount = 560;
   for (let i = 0; i < strokeCount; i++) {
     const cx = rng() * size;
     const cy = rng() * size;
@@ -165,24 +183,26 @@ function buildImpastoBrushMaps(maxAnisotropy: number): {
     const v = (cy / size) * Math.PI * 2;
     const flowAngle =
       Math.PI * 0.5 +
-      0.28 * Math.sin(u + Math.cos(v)) +
-      0.22 * Math.cos(v * 2.0 - u) +
-      (rng() - 0.5) * 0.42;
-    const len = 30 + rng() * 44;
-    const wid = 7 + rng() * 12;
+      0.32 * Math.sin(u + Math.cos(v)) +
+      0.24 * Math.cos(v * 2.0 - u) +
+      (rng() - 0.5) * 0.36;
+    const len = 34 + rng() * 52;
+    const wid = 9 + rng() * 14;
 
-    const shade = Math.floor(204 + rng() * 48);
-    const warmR = Math.min(255, shade + 8);
-    const warmG = Math.min(255, shade + 2);
-    const warmB = Math.max(0, shade - 12);
+    // Deliberately wider luminance spread (165..252) so brushstrokes READ clearly on architectural facades!
+    const shade = Math.floor(168 + rng() * 84);
+    const warmShift = (rng() - 0.42) * 26;
+    const warmR = Math.max(0, Math.min(255, Math.round(shade + warmShift * 0.6 + 8)));
+    const warmG = Math.max(0, Math.min(255, Math.round(shade + warmShift * 0.25 + 2)));
+    const warmB = Math.max(0, Math.min(255, Math.round(shade - warmShift * 0.55 - 8)));
     const mainCol = `rgb(${warmR},${warmG},${warmB})`;
-    const hiCol = `rgb(${Math.min(255, warmR + 22)},${Math.min(255, warmG + 20)},${Math.min(255, warmB + 12)})`;
-    const loCol = `rgb(${Math.max(0, warmR - 46)},${Math.max(0, warmG - 48)},${Math.max(0, warmB - 52)})`;
+    const hiCol = `rgb(${Math.min(255, warmR + 34)},${Math.min(255, warmG + 30)},${Math.min(255, warmB + 20)})`;
+    const loCol = `rgb(${Math.max(0, warmR - 68)},${Math.max(0, warmG - 70)},${Math.max(0, warmB - 72)})`;
 
-    const hVal = Math.floor(96 + rng() * 140);
+    const hVal = Math.floor(72 + rng() * 170);
     const hMain = `rgb(${hVal},${hVal},${hVal})`;
-    const hHi = `rgb(${Math.min(255, hVal + 42)},${Math.min(255, hVal + 42)},${Math.min(255, hVal + 42)})`;
-    const hLo = `rgb(${Math.max(0, hVal - 48)},${Math.max(0, hVal - 48)},${Math.max(0, hVal - 48)})`;
+    const hHi = `rgb(${Math.min(255, hVal + 55)},${Math.min(255, hVal + 55)},${Math.min(255, hVal + 55)})`;
+    const hLo = `rgb(${Math.max(0, hVal - 64)},${Math.max(0, hVal - 64)},${Math.max(0, hVal - 64)})`;
 
     for (let ox = -1; ox <= 1; ox++) {
       for (let oy = -1; oy <= 1; oy++) {
@@ -205,7 +225,8 @@ function buildImpastoBrushMaps(maxAnisotropy: number): {
     return hData[(wy * size + wx) * 4] / 255;
   };
 
-  const strength = 3.1;
+  // Deep sculptural impasto relief normal strength
+  const strength = 4.6;
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       const tl = sampleH(x - 1, y - 1);
@@ -229,8 +250,8 @@ function buildImpastoBrushMaps(maxAnisotropy: number): {
       nImg.data[idx + 2] = Math.round((dz * invLen * 0.5 + 0.5) * 255);
       nImg.data[idx + 3] = 255;
 
-      // Matte oil-pigment roughness [0.80, 0.94]
-      const roughVal = Math.round((0.8 + (1.0 - c) * 0.14) * 255);
+      // Matte oil-pigment roughness [0.76, 0.94] (slight oily ridge sheen on highest paint peaks)
+      const roughVal = Math.round((0.76 + (1.0 - c) * 0.18) * 255);
       rImg.data[idx] = roughVal;
       rImg.data[idx + 1] = roughVal;
       rImg.data[idx + 2] = roughVal;
@@ -240,25 +261,28 @@ function buildImpastoBrushMaps(maxAnisotropy: number): {
   nCtx.putImageData(nImg, 0, 0);
   rCtx.putImageData(rImg, 0, 0);
 
-  const brushAlbedo = new THREE.CanvasTexture(albedoCanvas);
-  brushAlbedo.colorSpace = THREE.SRGBColorSpace;
-  brushAlbedo.wrapS = THREE.RepeatWrapping;
-  brushAlbedo.wrapT = THREE.RepeatWrapping;
-  brushAlbedo.anisotropy = maxAnisotropy;
+  const albedo = new THREE.CanvasTexture(albedoCanvas);
+  albedo.colorSpace = THREE.SRGBColorSpace;
+  albedo.wrapS = THREE.RepeatWrapping;
+  albedo.wrapT = THREE.RepeatWrapping;
+  albedo.repeat.set(repeatCount, repeatCount);
+  albedo.anisotropy = maxAnisotropy;
 
-  const brushNormal = new THREE.CanvasTexture(normalCanvas);
-  brushNormal.colorSpace = THREE.NoColorSpace;
-  brushNormal.wrapS = THREE.RepeatWrapping;
-  brushNormal.wrapT = THREE.RepeatWrapping;
-  brushNormal.anisotropy = maxAnisotropy;
+  const normal = new THREE.CanvasTexture(normalCanvas);
+  normal.colorSpace = THREE.NoColorSpace;
+  normal.wrapS = THREE.RepeatWrapping;
+  normal.wrapT = THREE.RepeatWrapping;
+  normal.repeat.set(repeatCount, repeatCount);
+  normal.anisotropy = maxAnisotropy;
 
-  const brushRoughness = new THREE.CanvasTexture(roughCanvas);
-  brushRoughness.colorSpace = THREE.NoColorSpace;
-  brushRoughness.wrapS = THREE.RepeatWrapping;
-  brushRoughness.wrapT = THREE.RepeatWrapping;
-  brushRoughness.anisotropy = maxAnisotropy;
+  const roughness = new THREE.CanvasTexture(roughCanvas);
+  roughness.colorSpace = THREE.NoColorSpace;
+  roughness.wrapS = THREE.RepeatWrapping;
+  roughness.wrapT = THREE.RepeatWrapping;
+  roughness.repeat.set(repeatCount, repeatCount);
+  roughness.anisotropy = maxAnisotropy;
 
-  return { brushAlbedo, brushNormal, brushRoughness };
+  return { albedo, normal, roughness };
 }
 
 /** Generate alphaTest painterly impasto brushstroke foliage card textures for Cypress & Olive trees */
@@ -267,8 +291,8 @@ function buildFoliageStrokeCard(kind: 'cypress' | 'olive', maxAnisotropy: number
   const pair = tryCreateCanvas(size, size);
   if (!pair) {
     return kind === 'cypress'
-      ? makeFallbackTexture(30, 62, 38, 255, true)
-      : makeFallbackTexture(110, 134, 92, 255, true);
+      ? makeFallbackTexture(24, 58, 34, 255, true)
+      : makeFallbackTexture(102, 130, 88, 255, true);
   }
   const { canvas, ctx } = pair;
   ctx.clearRect(0, 0, size, size);
@@ -276,23 +300,23 @@ function buildFoliageStrokeCard(kind: 'cypress' | 'olive', maxAnisotropy: number
   const rng = createSeededRng(kind === 'cypress' ? 188802 : 188803);
 
   const cypressPalette = [
-    ['#122719', '#1e3c26', '#0a1810'],
-    ['#1b3822', '#2b5030', '#102216'],
-    ['#1d3d2e', '#325d42', '#11261e'],
-    ['#2a4a24', '#4b6b2c', '#182e16'],
-    ['#365526', '#678436', '#1f3417'],
+    ['#0d2218', '#1a3824', '#06120c'],
+    ['#163422', '#264d32', '#0b1e14'],
+    ['#183a30', '#2d5c46', '#0e241e'],
+    ['#244622', '#44682b', '#142a14'],
+    ['#315224', '#658534', '#1b3114'],
   ];
 
   const olivePalette = [
-    ['#465e39', '#648052', '#2e4024'],
-    ['#5d764d', '#829c70', '#3f5233'],
-    ['#758d63', '#9eb58c', '#526643'],
-    ['#8fa47d', '#bccda9', '#657857'],
-    ['#546b3b', '#7d9254', '#394a27'],
+    ['#3c5632', '#5b784a', '#26381e'],
+    ['#547046', '#7b986a', '#374a2c'],
+    ['#6e8a5e', '#9ab488', '#4a603c'],
+    ['#88a278', '#b8cca6', '#5e7450'],
+    ['#4d6634', '#7a924e', '#324420'],
   ];
 
   const palette = kind === 'cypress' ? cypressPalette : olivePalette;
-  const count = kind === 'cypress' ? 240 : 210;
+  const count = kind === 'cypress' ? 250 : 220;
 
   for (let i = 0; i < count; i++) {
     const t = i / count;
@@ -309,7 +333,7 @@ function buildFoliageStrokeCard(kind: 'cypress' | 'olive', maxAnisotropy: number
       cy = size * 0.54 + Math.sin(theta) * radial * size * 0.4;
       const normY = cy / size;
       cx = size * 0.5 + (cx - size * 0.5) * (0.45 + normY * 0.72);
-      const swirl = (cx - size * 0.5) * -0.0022;
+      const swirl = (cx - size * 0.5) * -0.0024;
       angle = -Math.PI * 0.5 + swirl + (rng() - 0.5) * 0.52;
       len = 36 + rng() * 52;
       wid = 11 + rng() * 16;
@@ -345,38 +369,34 @@ function buildEaselPaintingTexture(maxAnisotropy: number): THREE.Texture {
   const { canvas, ctx } = pair;
   const rng = createSeededRng(188804);
 
-  // Blazing golden cadmium sky matching reference style
   const skyGrad = ctx.createLinearGradient(0, 0, 0, h * 0.64);
-  skyGrad.addColorStop(0, '#c2d4b0');
-  skyGrad.addColorStop(0.32, '#f9e34c');
-  skyGrad.addColorStop(0.75, '#f6be22');
-  skyGrad.addColorStop(1, '#e89618');
+  skyGrad.addColorStop(0, '#4f9296');
+  skyGrad.addColorStop(0.32, '#f9d836');
+  skyGrad.addColorStop(0.75, '#f6b218');
+  skyGrad.addColorStop(1, '#e88812');
   ctx.fillStyle = skyGrad;
   ctx.fillRect(0, 0, w, h * 0.65);
 
-  // Swirling mint-turquoise & ochre upper impasto brushstrokes
   for (let i = 0; i < 190; i++) {
     const x = rng() * w;
     const y = rng() * h * 0.56;
     const isUpper = y < h * 0.28;
     const a = isUpper ? Math.sin(x * 0.025 + y * 0.022) * 1.1 : (rng() - 0.5) * 0.18;
-    const upperCols = ['#8ebcb0', '#b4d0bc', '#f8e66e', '#d69528', '#e6c542'];
-    const lowerCols = ['#ffdf38', '#f5b818', '#fff29c', '#e6941c'];
+    const upperCols = ['#3c828c', '#6fb2aa', '#f8df4e', '#d6881c', '#2b5e82'];
+    const lowerCols = ['#ffda28', '#f5a812', '#fff29c', '#e68814'];
     const cols = isUpper ? upperCols : lowerCols;
     const c = cols[Math.floor(rng() * cols.length)];
-    drawImpastoStroke(ctx, x, y, 22 + rng() * 32, 6 + rng() * 6, a, c, '#fff8c8', '#8c5a18');
+    drawImpastoStroke(ctx, x, y, 22 + rng() * 32, 6 + rng() * 6, a, c, '#fff8c8', '#7a4a12');
   }
 
-  // Luminous creamy pale-yellow low sun orb on the left horizon
   ctx.fillStyle = '#fff9c8';
   ctx.beginPath();
   ctx.arc(w * 0.25, h * 0.48, 34, 0, Math.PI * 2);
   ctx.fill();
 
-  // Iconic Van Gogh Spire Church (sage-olive walls, turquoise roof, dark umber outlines, needle steeple)
-  ctx.fillStyle = '#5c7c40';
+  ctx.fillStyle = '#507236';
   ctx.fillRect(w * 0.52, h * 0.42, 130, 86);
-  ctx.fillStyle = '#7db5b0';
+  ctx.fillStyle = '#4e9694';
   ctx.beginPath();
   ctx.moveTo(w * 0.5, h * 0.43);
   ctx.lineTo(w * 0.57, h * 0.34);
@@ -384,22 +404,21 @@ function buildEaselPaintingTexture(maxAnisotropy: number): THREE.Texture {
   ctx.lineTo(w * 0.79, h * 0.43);
   ctx.closePath();
   ctx.fill();
-  ctx.fillStyle = '#6f874c';
+  ctx.fillStyle = '#607a3e';
   ctx.fillRect(w * 0.75, h * 0.24, 42, 128);
-  ctx.fillStyle = '#5c4b30';
+  ctx.fillStyle = '#523e24';
   ctx.beginPath();
   ctx.moveTo(w * 0.74, h * 0.24);
   ctx.lineTo(w * 0.79, h * 0.02);
   ctx.lineTo(w * 0.84, h * 0.24);
   ctx.closePath();
   ctx.fill();
-  ctx.strokeStyle = '#2d1e12';
+  ctx.strokeStyle = '#24160c';
   ctx.lineWidth = 4;
   ctx.strokeRect(w * 0.52, h * 0.42, 130, 86);
   ctx.strokeRect(w * 0.75, h * 0.24, 42, 128);
 
-  // Foreground ocean of bold dark-centered golden sunflowers
-  ctx.fillStyle = '#3c4e20';
+  ctx.fillStyle = '#2e4418';
   ctx.fillRect(0, h * 0.62, w, h * 0.38);
 
   for (let i = 0; i < 68; i++) {
@@ -416,18 +435,18 @@ function buildEaselPaintingTexture(maxAnisotropy: number): THREE.Texture {
         r * 0.95,
         r * 0.34,
         ang,
-        p % 2 === 0 ? '#ffd82e' : '#f2b018',
+        p % 2 === 0 ? '#ffd41c' : '#f2a410',
         '#fff29c',
-        '#9c5c12',
+        '#8c4e0c',
       );
     }
-    ctx.fillStyle = '#2b160b';
+    ctx.fillStyle = '#241006';
     ctx.beginPath();
     ctx.arc(x, y, r * 0.5, 0, Math.PI * 2);
     ctx.fill();
   }
 
-  ctx.fillStyle = '#2b160b';
+  ctx.fillStyle = '#241006';
   ctx.font = 'italic 600 18px Georgia, serif';
   ctx.fillText('Vincent', w - 82, h - 14);
 
@@ -465,9 +484,9 @@ function buildContactShadowTexture(): THREE.Texture {
   }
   const { canvas, ctx } = pair;
   const grad = ctx.createRadialGradient(size / 2, size / 2, 4, size / 2, size / 2, size / 2);
-  grad.addColorStop(0, 'rgba(26, 18, 10, 0.72)');
-  grad.addColorStop(0.55, 'rgba(34, 24, 14, 0.36)');
-  grad.addColorStop(1, 'rgba(34, 24, 14, 0.0)');
+  grad.addColorStop(0, 'rgba(24, 16, 8, 0.76)');
+  grad.addColorStop(0.55, 'rgba(32, 22, 12, 0.38)');
+  grad.addColorStop(1, 'rgba(32, 22, 12, 0.0)');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, size, size);
 
@@ -476,6 +495,13 @@ function buildContactShadowTexture(): THREE.Texture {
   return tex;
 }
 
+/**
+ * RGBA Terrain Semantic Mask:
+ * R = Dirt footpaths & courtyards
+ * G = Path shoulder / wildflower edge
+ * B = Courtyard cobblestone/gravel
+ * A = Provençal Canal bed & water banks
+ */
 function buildPathMaskTexture(): THREE.DataTexture {
   const size = 512;
   const data = new Uint8Array(size * size * 4);
@@ -502,20 +528,23 @@ function buildPathMaskTexture(): THREE.DataTexture {
       const dEasel = Math.hypot(wx - LANDMARKS.easel.x, wz - LANDMARKS.easel.z);
       const dMill = Math.hypot(wx - LANDMARKS.windmill.x, wz - LANDMARKS.windmill.z);
 
-      const courtChurch = 1.0 - smooth(4.5, 8.8, dChurch);
-      const courtFarm = 1.0 - smooth(6.5, 11.8, dFarm);
+      const courtChurch = 1.0 - smooth(4.5, 9.2, dChurch);
+      const courtFarm = 1.0 - smooth(6.5, 12.2, dFarm);
       const courtEasel = 1.0 - smooth(2.6, 5.0, dEasel);
-      const courtMill = 1.0 - smooth(4.0, 7.6, dMill);
+      const courtMill = 1.0 - smooth(4.0, 7.8, dMill);
       const courtWeight = Math.min(
         1.0,
         Math.max(courtChurch * 0.72, courtFarm, courtEasel * 0.85, courtMill * 0.85),
       );
 
+      const dCanal = getCanalDistance(wx, wz);
+      const canalWeight = 1.0 - smooth(3.0, 7.2, dCanal);
+
       const idx = (py * size + px) * 4;
       data[idx] = Math.round(Math.min(1, Math.max(pathWeight, courtWeight * 0.9)) * 255);
       data[idx + 1] = Math.round(shoulderWeight * 255);
       data[idx + 2] = Math.round(courtWeight * 255);
-      data[idx + 3] = 255;
+      data[idx + 3] = Math.round(canalWeight * 255);
     }
   }
 
@@ -530,7 +559,11 @@ function buildPathMaskTexture(): THREE.DataTexture {
 }
 
 export function createImpastoTextureBundle(maxAnisotropy: number): ImpastoTextureBundle {
-  const { brushAlbedo, brushNormal, brushRoughness } = buildImpastoBrushMaps(maxAnisotropy);
+  // Architectural impasto maps stay at 1x1 repeat so triplanar building UVs show bold, chunky oil brushstrokes!
+  const archMaps = buildImpastoBrushMaps(maxAnisotropy, 188801, 1);
+  // Dedicated terrain brushstroke maps tiled at 42x42 across the 500m valley!
+  const terrainMaps = buildImpastoBrushMaps(maxAnisotropy, 188809, 42);
+
   const cypressFoliage = buildFoliageStrokeCard('cypress', maxAnisotropy);
   const oliveFoliage = buildFoliageStrokeCard('olive', maxAnisotropy);
   const easelPainting = buildEaselPaintingTexture(maxAnisotropy);
@@ -539,9 +572,12 @@ export function createImpastoTextureBundle(maxAnisotropy: number): ImpastoTextur
   const pathMask = buildPathMaskTexture();
 
   return {
-    brushAlbedo,
-    brushNormal,
-    brushRoughness,
+    brushAlbedo: archMaps.albedo,
+    brushNormal: archMaps.normal,
+    brushRoughness: archMaps.roughness,
+    terrainBrushAlbedo: terrainMaps.albedo,
+    terrainBrushNormal: terrainMaps.normal,
+    terrainBrushRoughness: terrainMaps.roughness,
     cypressFoliage,
     oliveFoliage,
     easelPainting,
@@ -549,9 +585,12 @@ export function createImpastoTextureBundle(maxAnisotropy: number): ImpastoTextur
     contactShadow,
     pathMask,
     dispose() {
-      brushAlbedo.dispose();
-      brushNormal.dispose();
-      brushRoughness.dispose();
+      archMaps.albedo.dispose();
+      archMaps.normal.dispose();
+      archMaps.roughness.dispose();
+      terrainMaps.albedo.dispose();
+      terrainMaps.normal.dispose();
+      terrainMaps.roughness.dispose();
       cypressFoliage.dispose();
       oliveFoliage.dispose();
       easelPainting.dispose();
@@ -561,4 +600,3 @@ export function createImpastoTextureBundle(maxAnisotropy: number): ImpastoTextur
     },
   };
 }
-

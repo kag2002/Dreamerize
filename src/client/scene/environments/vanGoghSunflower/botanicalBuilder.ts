@@ -5,6 +5,7 @@ import {
   canPlantSunflower,
   canPlantWildflower,
   createSeededRng,
+  getCanalDistance,
   getPathDistance,
   getSunflowerHeight,
   isInsideExclusionZone,
@@ -101,9 +102,9 @@ function buildCuppedBladeGeo(
 }
 
 /**
- * Build lean, bold Van Gogh sculpted sunflower geometries (~96 tris total):
- * - stemGeo: curved 4-sided tapering stem + 2 broad heart-shaped leaves
- * - headGeo: large velvety dark-espresso domed seed disc + shaggy double-ring layered cadmium-yellow petals
+ * Build lean, bold Van Gogh sculpted sunflower geometries:
+ * - stemGeo: curved tapering stem rooted down to y = -0.18 + 2 broad heart-shaped leaves
+ * - headGeo: large velvety espresso-brown domed seed disc + vibrant shaggy double-ring cadmium-yellow petals
  */
 function buildSunflowerGeometries(): {
   stemGeo: THREE.BufferGeometry;
@@ -112,14 +113,14 @@ function buildSunflowerGeometries(): {
   const stemParts: THREE.BufferGeometry[] = [];
   const headParts: THREE.BufferGeometry[] = [];
 
-  // 1. Curved stem (4-sided, 3 height segments)
+  // 1. Curved stem rooted below ground (-0.18) so zero floating on sloped hills
   const stemCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(0, -0.05, 0),
+    new THREE.Vector3(0, -0.18, 0),
     new THREE.Vector3(0.02, 0.52, 0.03),
     new THREE.Vector3(0.01, 1.08, 0.08),
-    new THREE.Vector3(0, 1.46, 0.14),
+    new THREE.Vector3(0, 1.48, 0.14),
   ]);
-  const rawStem = new THREE.TubeGeometry(stemCurve, 3, 0.036, 4, false);
+  const rawStem = new THREE.TubeGeometry(stemCurve, 3, 0.038, 4, false);
   const stemPos = rawStem.attributes.position;
   for (let i = 0; i < stemPos.count; i++) {
     const y = stemPos.getY(i);
@@ -131,8 +132,8 @@ function buildSunflowerGeometries(): {
   }
   rawStem.computeVertexNormals();
 
-  const stemBaseCol = new THREE.Color(0x283e16);
-  const stemTopCol = new THREE.Color(0x4f7228);
+  const stemBaseCol = new THREE.Color(0x1f3610);
+  const stemTopCol = new THREE.Color(0x466d22);
   stemParts.push(
     normalizeGeoWithColor(rawStem, (_x, y, _z, out) => {
       const t = Math.max(0, Math.min(1, y / 1.48));
@@ -141,12 +142,12 @@ function buildSunflowerGeometries(): {
   );
 
   // 2. Two broad Provençal heart leaves on opposite sides of stem
-  const leafDark = new THREE.Color(0x2e4a19);
-  const leafMid = new THREE.Color(0x4c6e26);
-  const leafTip = new THREE.Color(0x708b32);
+  const leafDark = new THREE.Color(0x223e12);
+  const leafMid = new THREE.Color(0x446b20);
+  const leafTip = new THREE.Color(0x6b8c2c);
   const leafSpecs = [
-    { y: 0.54, z: 0.04, rotY: 0.72, rotX: 0.92, rotZ: 0.25, len: 0.38, wid: 0.25 },
-    { y: 0.92, z: 0.07, rotY: -0.82, rotX: 0.84, rotZ: -0.22, len: 0.34, wid: 0.22 },
+    { y: 0.54, z: 0.04, rotY: 0.72, rotX: 0.92, rotZ: 0.25, len: 0.42, wid: 0.28 },
+    { y: 0.94, z: 0.07, rotY: -0.82, rotX: 0.84, rotZ: -0.22, len: 0.38, wid: 0.25 },
   ];
   for (const spec of leafSpecs) {
     const leaf = buildCuppedBladeGeo(spec.len, spec.wid, -0.09, 0.035);
@@ -168,21 +169,21 @@ function buildSunflowerGeometries(): {
     );
   }
 
-  // 3. Sunflower Head Anchor
+  // 3. Sunflower Head Anchor (tilted slightly upward so blooms shine warmly both at eye-level & from above!)
   const headMatrix = new THREE.Matrix4().compose(
-    new THREE.Vector3(0, 1.46, 0.16),
-    new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.18, 0, 0, 'YXZ')),
+    new THREE.Vector3(0, 1.48, 0.16),
+    new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.34, 0, 0, 'YXZ')),
     new THREE.Vector3(1, 1, 1),
   );
 
-  const discR = 0.225;
-  const innerR = 0.145;
+  const discR = 0.235;
+  const innerR = 0.15;
   const segs = 8;
   const discPositions: number[] = [];
   const discColors: number[] = [];
-  const cCenter = new THREE.Color(0x1b0c05);
-  const cMid = new THREE.Color(0x2e170a);
-  const cRim = new THREE.Color(0x7c4310);
+  const cCenter = new THREE.Color(0x160803);
+  const cMid = new THREE.Color(0x2a1207);
+  const cRim = new THREE.Color(0x8c440a);
 
   const pushVert = (vx: number, vy: number, vz: number, col: THREE.Color) => {
     discPositions.push(vx, vy, vz);
@@ -197,17 +198,17 @@ function buildSunflowerGeometries(): {
     const c1 = Math.cos(a1);
     const s1 = Math.sin(a1);
 
-    pushVert(0, 0, 0.075, cCenter);
-    pushVert(c0 * innerR, s0 * innerR, 0.052, cMid);
-    pushVert(c1 * innerR, s1 * innerR, 0.052, cMid);
+    pushVert(0, 0, 0.078, cCenter);
+    pushVert(c0 * innerR, s0 * innerR, 0.054, cMid);
+    pushVert(c1 * innerR, s1 * innerR, 0.054, cMid);
 
-    pushVert(c0 * innerR, s0 * innerR, 0.052, cMid);
+    pushVert(c0 * innerR, s0 * innerR, 0.054, cMid);
     pushVert(c0 * discR, s0 * discR, 0.012, cRim);
     pushVert(c1 * discR, s1 * discR, 0.012, cRim);
 
-    pushVert(c0 * innerR, s0 * innerR, 0.052, cMid);
+    pushVert(c0 * innerR, s0 * innerR, 0.054, cMid);
     pushVert(c1 * discR, s1 * discR, 0.012, cRim);
-    pushVert(c1 * innerR, s1 * innerR, 0.052, cMid);
+    pushVert(c1 * innerR, s1 * innerR, 0.054, cMid);
   }
 
   const discGeo = new THREE.BufferGeometry();
@@ -236,27 +237,27 @@ function buildSunflowerGeometries(): {
   headParts.push(discGeo);
 
   // Dark olive back calyx behind the head
-  const calyxGeo = new THREE.ConeGeometry(0.19, 0.1, 6);
+  const calyxGeo = new THREE.ConeGeometry(0.2, 0.1, 6);
   calyxGeo.rotateX(-Math.PI * 0.5);
   calyxGeo.translate(0, 0, -0.045);
   calyxGeo.applyMatrix4(headMatrix);
-  const calyxCol = new THREE.Color(0x364d1c);
+  const calyxCol = new THREE.Color(0x2e4616);
   headParts.push(
     normalizeGeoWithColor(calyxGeo, (_x, _y, _z, out) => {
       out.copy(calyxCol);
     }),
   );
 
-  // 4. Shaggy Double-Ring Layered Cadmium-Yellow Petals (12 outer + 8 inner)
-  const pBaseOuter = new THREE.Color(0xd97d10);
-  const pMidOuter = new THREE.Color(0xf8be18);
-  const pTipOuter = new THREE.Color(0xffe140);
+  // 4. Shaggy Double-Ring Layered Rich Van Gogh Cadmium-Yellow Petals (12 outer + 8 inner)
+  const pBaseOuter = new THREE.Color(0xd86e06); // Deep warm chrome-orange base
+  const pMidOuter = new THREE.Color(0xfab808);  // Rich Van Gogh cadmium yellow
+  const pTipOuter = new THREE.Color(0xffdf24);  // Luminous sunlit lemon-gold tips
 
   const outerCount = 12;
   for (let i = 0; i < outerCount; i++) {
     const angle = (i / outerCount) * Math.PI * 2;
-    const len = 0.25 + (i % 3) * 0.025;
-    const wid = 0.095 + (i % 2) * 0.015;
+    const len = 0.28 + (i % 3) * 0.028;
+    const wid = 0.108 + (i % 2) * 0.016;
     const petal = buildCuppedBladeGeo(len, wid, -0.045, 0.018);
 
     const localMat = new THREE.Matrix4().compose(
@@ -279,7 +280,7 @@ function buildSunflowerGeometries(): {
     const pPos = pGeo.attributes.position;
     const pCol = pGeo.attributes.color;
     const hx = 0;
-    const hy = 1.46;
+    const hy = 1.48;
     const hz = 0.16;
     const tmpCol = new THREE.Color();
     for (let v = 0; v < pPos.count; v++) {
@@ -294,13 +295,13 @@ function buildSunflowerGeometries(): {
     }
   }
 
-  const pBaseInner = new THREE.Color(0xe69412);
-  const pTipInner = new THREE.Color(0xfff064);
+  const pBaseInner = new THREE.Color(0xe68808);
+  const pTipInner = new THREE.Color(0xffec46);
   const innerCount = 8;
   for (let i = 0; i < innerCount; i++) {
     const angle = ((i + 0.5) / innerCount) * Math.PI * 2;
-    const len = 0.195 + (i % 2) * 0.022;
-    const wid = 0.082;
+    const len = 0.215 + (i % 2) * 0.024;
+    const wid = 0.092;
     const petal = buildCuppedBladeGeo(len, wid, 0.025, 0.015);
 
     const localMat = new THREE.Matrix4().compose(
@@ -323,7 +324,7 @@ function buildSunflowerGeometries(): {
     const pPos = pGeo.attributes.position;
     const pCol = pGeo.attributes.color;
     const hx = 0;
-    const hy = 1.46;
+    const hy = 1.48;
     const hz = 0.16;
     const tmpCol = new THREE.Color();
     for (let v = 0; v < pPos.count; v++) {
@@ -342,28 +343,28 @@ function buildSunflowerGeometries(): {
   return { stemGeo, headGeo };
 }
 
-/** Build a 5-blade Provençal wheat & golden-olive grass tuft (15 tris) */
+/** Build a 5-blade Provençal wheat & golden-olive grass tuft rooted down to y = -0.22 */
 function buildGrassTuftGeometry(): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
-  const baseCol = new THREE.Color(0x283a14);
-  const midCol = new THREE.Color(0x6d7420);
-  const tipCol = new THREE.Color(0xdca926);
+  const baseCol = new THREE.Color(0x1f3410);
+  const midCol = new THREE.Color(0x5e6d1c);
+  const tipCol = new THREE.Color(0xdfa618);
 
   const bladeSpecs = [
-    { ox: 0.0, oz: 0.0, ry: 0.1, tilt: 0.18, h: 0.68, w: 0.065 },
-    { ox: 0.07, oz: 0.04, ry: 1.35, tilt: 0.28, h: 0.56, w: 0.06 },
-    { ox: -0.06, oz: 0.05, ry: 2.55, tilt: 0.24, h: 0.62, w: 0.062 },
-    { ox: -0.05, oz: -0.07, ry: 3.9, tilt: 0.3, h: 0.5, w: 0.058 },
-    { ox: 0.06, oz: -0.06, ry: 5.1, tilt: 0.22, h: 0.58, w: 0.058 },
+    { ox: 0.0, oz: 0.0, ry: 0.1, tilt: 0.18, h: 0.72, w: 0.072 },
+    { ox: 0.07, oz: 0.04, ry: 1.35, tilt: 0.28, h: 0.6, w: 0.068 },
+    { ox: -0.06, oz: 0.05, ry: 2.55, tilt: 0.24, h: 0.66, w: 0.07 },
+    { ox: -0.05, oz: -0.07, ry: 3.9, tilt: 0.3, h: 0.54, w: 0.064 },
+    { ox: 0.06, oz: -0.06, ry: 5.1, tilt: 0.22, h: 0.62, w: 0.064 },
   ];
 
   for (const b of bladeSpecs) {
     const positions = new Float32Array([
-      -b.w * 0.5, 0, 0,
-      b.w * 0.5, 0, 0,
+      -b.w * 0.5, -0.18, 0,
+      b.w * 0.5, -0.18, 0,
       -b.w * 0.32, b.h * 0.52, b.tilt * 0.45,
 
-      b.w * 0.5, 0, 0,
+      b.w * 0.5, -0.18, 0,
       b.w * 0.32, b.h * 0.52, b.tilt * 0.45,
       -b.w * 0.32, b.h * 0.52, b.tilt * 0.45,
 
@@ -376,7 +377,7 @@ function buildGrassTuftGeometry(): THREE.BufferGeometry {
     blade.computeVertexNormals();
     blade.applyMatrix4(
       new THREE.Matrix4().compose(
-        new THREE.Vector3(b.ox, -0.02, b.oz),
+        new THREE.Vector3(b.ox, -0.04, b.oz),
         new THREE.Quaternion().setFromEuler(new THREE.Euler(0, b.ry, 0)),
         new THREE.Vector3(1, 1, 1),
       ),
@@ -398,12 +399,12 @@ function buildGrassTuftGeometry(): THREE.BufferGeometry {
   return merged;
 }
 
-/** Build a sculpted 4-petal Provençal poppy / lavender wildflower */
+/** Build a sculpted 4-petal Provençal poppy / lavender wildflower rooted cleanly below terrain */
 function buildWildflowerGeometry(): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
-  const stem = new THREE.CylinderGeometry(0.011, 0.015, 0.5, 4);
-  stem.translate(0, 0.24, 0);
-  const stemShade = new THREE.Color(0x4a6430);
+  const stem = new THREE.CylinderGeometry(0.012, 0.016, 0.68, 4);
+  stem.translate(0, 0.2, 0);
+  const stemShade = new THREE.Color(0x3a5824);
   parts.push(
     normalizeGeoWithColor(stem, (_x, _y, _z, out) => {
       out.copy(stemShade);
@@ -411,20 +412,20 @@ function buildWildflowerGeometry(): THREE.BufferGeometry {
   );
 
   const petalWhite = new THREE.Color(0xffffff);
-  const centerDark = new THREE.Color(0x2a140c);
+  const centerDark = new THREE.Color(0x241008);
   for (let p = 0; p < 4; p++) {
     const a = (p / 4) * Math.PI * 2 + 0.35;
-    const petal = buildCuppedBladeGeo(0.16, 0.13, -0.04, 0.02);
+    const petal = buildCuppedBladeGeo(0.18, 0.145, -0.04, 0.02);
     petal.applyMatrix4(
       new THREE.Matrix4().compose(
-        new THREE.Vector3(0, 0.49, 0),
+        new THREE.Vector3(0, 0.52, 0),
         new THREE.Quaternion().setFromEuler(new THREE.Euler(0.95, a, 0, 'YXZ')),
         new THREE.Vector3(1, 1, 1),
       ),
     );
     parts.push(
       normalizeGeoWithColor(petal, (x, y, z, out) => {
-        const d = Math.hypot(x, y - 0.49, z);
+        const d = Math.hypot(x, y - 0.52, z);
         out.copy(centerDark).lerp(petalWhite, Math.min(1, d / 0.065));
       }),
     );
@@ -436,8 +437,9 @@ function buildWildflowerGeometry(): THREE.BufferGeometry {
 }
 
 /**
- * Build the vast instanced Van Gogh Sunflower Field (up to 11,500 blooms),
- * Provençal Wheat/Grass (up to 38,000 blades), and Poppies/Lavender lining dirt paths.
+ * Build the vast instanced Van Gogh Sunflower Field (up to 15,000 blooms),
+ * Provençal Wheat/Grass (up to 45,000 blades), and Poppies/Lavender (up to 3,200 blooms)
+ * seamlessly extending across the valley & hills with zero abrupt circular cutoff!
  */
 export function buildBotanicalField(
   windUniforms: WindShaderUniforms,
@@ -475,7 +477,7 @@ export function buildBotanicalField(
     vertexColors: true,
     map: textures?.brushAlbedo ?? null,
     normalMap: textures?.brushNormal ?? null,
-    normalScale: new THREE.Vector2(0.75, 0.75),
+    normalScale: new THREE.Vector2(0.85, 0.85),
     roughness: 0.84,
     metalness: 0.0,
     side: THREE.DoubleSide,
@@ -490,6 +492,7 @@ export function buildBotanicalField(
   const grassMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
     vertexColors: true,
+    map: textures?.brushAlbedo ?? null,
     roughness: 0.9,
     metalness: 0.0,
     side: THREE.DoubleSide,
@@ -502,6 +505,7 @@ export function buildBotanicalField(
   const wildflowerMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
     vertexColors: true,
+    map: textures?.brushAlbedo ?? null,
     roughness: 0.82,
     metalness: 0.0,
     side: THREE.DoubleSide,
@@ -533,17 +537,17 @@ export function buildBotanicalField(
   // --- 1. Populate Sunflowers ---
   // Pass A: Lush Hero Foreground Carpet directly in front of POI 1 (Spire Church Vista)
   let planted = 0;
-  const heroTarget = 820;
+  const heroTarget = 1050;
   let attempts = 0;
   while (planted < heroTarget && attempts < heroTarget * 8) {
     attempts++;
-    const x = (rng() - 0.5) * 34.0;
-    const z = 14.5 + rng() * 16.2;
+    const x = (rng() - 0.5) * 38.0;
+    const z = 14.0 + rng() * 16.5;
     if (!canPlantSunflower(x, z)) continue;
 
     const y = getSunflowerHeight(x, z);
-    const scaleH = 0.86 + rng() * 0.52;
-    const scaleW = 0.92 + rng() * 0.42;
+    const scaleH = 0.88 + rng() * 0.54;
+    const scaleW = 0.98 + rng() * 0.44;
     const yaw = (rng() - 0.5) * 1.05;
     const leanX = (rng() - 0.5) * 0.2;
     const leanZ = (rng() - 0.5) * 0.2;
@@ -557,41 +561,49 @@ export function buildBotanicalField(
     sunflowerHeads.setMatrixAt(planted, dummy.matrix);
 
     const warmPick = rng();
-    if (warmPick < 0.35) {
-      color.setRGB(1.06, 1.02, 0.92);
-    } else if (warmPick < 0.72) {
-      color.setRGB(1.0, 0.93, 0.82);
+    if (warmPick < 0.36) {
+      color.setRGB(1.16, 0.98, 0.64);
+    } else if (warmPick < 0.74) {
+      color.setRGB(1.08, 0.86, 0.52);
     } else {
-      color.setRGB(0.96, 0.82, 0.66);
+      color.setRGB(0.98, 0.72, 0.38);
     }
     sunflowerHeads.setColorAt(planted, color);
 
     const stemShade = 0.84 + rng() * 0.3;
-    color.setRGB(stemShade * 0.96, stemShade * 1.04, stemShade * 0.9);
+    color.setRGB(stemShade * 0.94, stemShade * 1.06, stemShade * 0.88);
     sunflowerStems.setColorAt(planted, color);
 
     planted++;
   }
 
-  // Pass B: Vast Rolling Sunflower Ocean across the entire Arles valley (up to r = 90m)
-  const fieldR = WORLD_PLAYABLE_RADIUS + 14;
+  // Pass B: Vast Rolling Sunflower Ocean seamlessly extending out to r = 132m (organic patchy feathering, ZERO hard ring!)
+  const fieldR = WORLD_PLAYABLE_RADIUS + 36;
   attempts = 0;
   while (planted < maxSunflowers && attempts < maxSunflowers * 5) {
     attempts++;
     const theta = rng() * Math.PI * 2;
-    const u = Math.pow(rng(), 0.66);
+    const u = Math.pow(rng(), 0.62);
     const r = 2.0 + u * fieldR;
     const x = Math.cos(theta) * r;
     const z = Math.sin(theta) * r;
 
+    // Leave western lavender hills open for lavender fields, feather outer radius organically
+    if (x < -28 && z > -14 && z < 44 && rng() < 0.78) continue;
+    if (r > 92) {
+      const feather = Math.sin(theta * 5.0 + 0.8) * 18.0 + Math.cos(theta * 3.0) * 14.0;
+      if (r > 106 + feather) continue;
+    }
+
     if (!canPlantSunflower(x, z)) continue;
 
     const y = getSunflowerHeight(x, z);
-    const patchWave = Math.sin(x * 0.09 + z * 0.07) * 0.14;
-    const scaleH = Math.max(0.68, 0.82 + rng() * 0.56 + patchWave);
-    const scaleW = 0.84 + rng() * 0.42;
+    const patchWave = Math.sin(x * 0.09 + z * 0.07) * 0.16;
+    const distBoost = r > 62 ? 1.15 : 1.0; // Slightly bolder heads in mid/far distance for rich aerial tapestry!
+    const scaleH = Math.max(0.72, (0.86 + rng() * 0.58 + patchWave) * distBoost);
+    const scaleW = (0.92 + rng() * 0.46) * distBoost;
 
-    const yaw = (rng() - 0.5) * 2.25;
+    const yaw = (rng() - 0.5) * 2.35;
     const leanX = (rng() - 0.5) * 0.24;
     const leanZ = (rng() - 0.5) * 0.24;
 
@@ -604,17 +616,17 @@ export function buildBotanicalField(
     sunflowerHeads.setMatrixAt(planted, dummy.matrix);
 
     const tone = rng();
-    if (tone < 0.34) {
-      color.setRGB(1.06, 1.02, 0.9);
-    } else if (tone < 0.72) {
-      color.setRGB(1.0, 0.92, 0.8);
+    if (tone < 0.35) {
+      color.setRGB(1.16, 0.98, 0.62);
+    } else if (tone < 0.74) {
+      color.setRGB(1.08, 0.85, 0.5);
     } else {
-      color.setRGB(0.94, 0.8, 0.64);
+      color.setRGB(0.98, 0.70, 0.36);
     }
     sunflowerHeads.setColorAt(planted, color);
 
     const stemShade = 0.8 + rng() * 0.34;
-    color.setRGB(stemShade * 0.96, stemShade * 1.03, stemShade * 0.9);
+    color.setRGB(stemShade * 0.94, stemShade * 1.05, stemShade * 0.88);
     sunflowerStems.setColorAt(planted, color);
 
     planted++;
@@ -635,36 +647,38 @@ export function buildBotanicalField(
   sunflowerStems.computeBoundingSphere();
   sunflowerHeads.computeBoundingSphere();
 
-  // --- 2. Populate Provençal Wheat & Golden-Olive Grass Tufts ---
+  // --- 2. Populate Provençal Wheat & Golden-Olive Grass Tufts (extending into eastern wheat fields!) ---
   let grassPlanted = 0;
   attempts = 0;
   while (grassPlanted < maxGrassTufts && attempts < maxGrassTufts * 4) {
     attempts++;
     const theta = rng() * Math.PI * 2;
-    const r = Math.pow(rng(), 0.64) * (WORLD_PLAYABLE_RADIUS + 16);
+    const r = Math.pow(rng(), 0.62) * (WORLD_PLAYABLE_RADIUS + 34);
     const x = Math.cos(theta) * r;
     const z = Math.sin(theta) * r;
 
+    if (getCanalDistance(x, z) < 3.6) continue;
     if (getPathDistance(x, z) < 1.35) continue;
     if (isInsideExclusionZone(x, z, -0.4)) continue;
 
     const y = getSunflowerHeight(x, z);
-    const sx = 0.8 + rng() * 0.95;
-    const sy = 0.68 + rng() * 0.95;
+    const sx = 0.85 + rng() * 1.05;
+    const sy = 0.74 + rng() * 1.05;
 
-    dummy.position.set(x, y - 0.03, z);
+    dummy.position.set(x, y - 0.04, z);
     dummy.rotation.set((rng() - 0.5) * 0.14, rng() * Math.PI * 2, (rng() - 0.5) * 0.14);
     dummy.scale.set(sx, sy, sx);
     dummy.updateMatrix();
     grassTufts.setMatrixAt(grassPlanted, dummy.matrix);
 
+    const isEastWheat = x > 30;
     const gPick = rng();
-    if (gPick < 0.45) {
-      color.setRGB(0.95, 1.0, 0.84);
-    } else if (gPick < 0.8) {
-      color.setRGB(1.06, 0.94, 0.72);
+    if (isEastWheat || gPick < 0.38) {
+      color.setRGB(1.08, 0.92, 0.62); // Rich golden Provençal wheat
+    } else if (gPick < 0.72) {
+      color.setRGB(0.92, 0.98, 0.78); // Sunlit olive-gold grass
     } else {
-      color.setRGB(0.76, 0.88, 0.68);
+      color.setRGB(0.7, 0.86, 0.62); // Deep emerald meadow tuft
     }
     grassTufts.setColorAt(grassPlanted, color);
     grassPlanted++;
@@ -673,30 +687,37 @@ export function buildBotanicalField(
   if (grassTufts.instanceColor) grassTufts.instanceColor.needsUpdate = true;
   grassTufts.computeBoundingSphere();
 
-  // --- 3. Populate Red Poppies & Lavender/Cornflower Wildflowers lining Dirt Footpaths ---
+  // --- 3. Populate Provençal Lavender Strips, Crimson Poppies & Canal-Bank Cornflowers ---
   let wildPlanted = 0;
   attempts = 0;
-  while (wildPlanted < maxWildflowers && attempts < maxWildflowers * 18) {
+  while (wildPlanted < maxWildflowers && attempts < maxWildflowers * 16) {
     attempts++;
-    const x = -64 + rng() * 94;
-    const z = -34 + rng() * 76;
+    const x = -84 + rng() * 136;
+    const z = -44 + rng() * 96;
     if (!canPlantWildflower(x, z)) continue;
 
     const y = getSunflowerHeight(x, z);
-    const s = 0.85 + rng() * 0.65;
-    dummy.position.set(x, y - 0.02, z);
+    const inLavenderZone = x < -22 && z > -16 && z < 44;
+    const s = inLavenderZone ? 1.05 + rng() * 0.75 : 0.9 + rng() * 0.65;
+    dummy.position.set(x, y - 0.04, z);
     dummy.rotation.set((rng() - 0.5) * 0.25, rng() * Math.PI * 2, (rng() - 0.5) * 0.25);
-    dummy.scale.set(s, s * (0.85 + rng() * 0.4), s);
+    dummy.scale.set(s, s * (0.9 + rng() * 0.45), s);
     dummy.updateMatrix();
     wildflowers.setMatrixAt(wildPlanted, dummy.matrix);
 
     const wPick = rng();
-    if (wPick < 0.62) {
-      color.setRGB(0.84 + rng() * 0.14, 0.16 + rng() * 0.08, 0.12 + rng() * 0.06);
-    } else if (wPick < 0.86) {
-      color.setRGB(0.48 + rng() * 0.12, 0.42 + rng() * 0.1, 0.78 + rng() * 0.14);
+    if (inLavenderZone && wPick < 0.78) {
+      // Rich Provençal Violet-Indigo Lavender
+      color.setRGB(0.42 + rng() * 0.14, 0.30 + rng() * 0.12, 0.78 + rng() * 0.18);
+    } else if (wPick < 0.62) {
+      // Vibrant Provençal Crimson Poppy
+      color.setRGB(0.88 + rng() * 0.12, 0.14 + rng() * 0.08, 0.10 + rng() * 0.06);
+    } else if (wPick < 0.84) {
+      // Provençal Lavender
+      color.setRGB(0.46 + rng() * 0.12, 0.36 + rng() * 0.12, 0.80 + rng() * 0.16);
     } else {
-      color.setRGB(0.22 + rng() * 0.1, 0.44 + rng() * 0.12, 0.82 + rng() * 0.14);
+      // Cobalt Cornflower
+      color.setRGB(0.18 + rng() * 0.1, 0.42 + rng() * 0.14, 0.86 + rng() * 0.14);
     }
     wildflowers.setColorAt(wildPlanted, color);
     wildPlanted++;
@@ -757,4 +778,3 @@ export function buildBotanicalField(
     },
   };
 }
-

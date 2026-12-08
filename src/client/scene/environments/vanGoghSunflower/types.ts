@@ -37,22 +37,21 @@ export interface QualityPresetCounts {
 
 export const SUNFLOWER_QUALITY_PRESETS: Record<SunflowerQualityTier, QualityPresetCounts> = {
   low: {
-    sunflowers: 6000,
-    grassTufts: 5000, // 25,000 blades
-    wildflowers: 900,
-    pollenCount: 450,
+    sunflowers: 7500,
+    grassTufts: 5500, // 27,500 blades
+    wildflowers: 1400,
+    pollenCount: 500,
   },
   medium: {
-    sunflowers: 8500,
-    grassTufts: 6200, // 31,000 blades
-    wildflowers: 1400,
-    pollenCount: 700,
+    sunflowers: 11000,
+    grassTufts: 7200, // 36,000 blades
+    wildflowers: 2200,
+    pollenCount: 800,
   },
   high: {
-    sunflowers: 11500,
-    grassTufts: 7600, // 38,000 blades
-    wildflowers: 2000,
-    pollenCount: 1000,
+    sunflowers: 15000,
+    grassTufts: 9000, // 45,000 blades
+    wildflowers: 3200,
+    pollenCount: 1100,
   },
 };
-

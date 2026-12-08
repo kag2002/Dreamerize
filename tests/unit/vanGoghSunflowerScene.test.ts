@@ -8,6 +8,7 @@ import {
 import {
   LANDMARKS,
   canPlantSunflower,
+  getCanalDistance,
   getPathDistance,
 } from '../../src/client/scene/environments/vanGoghSunflower/sunflowerTerrain';
 import {
@@ -40,7 +41,9 @@ describe('VanGoghSunflowerScene (Arles 1888) integration', () => {
     expect(canPlantSunflower(LANDMARKS.farmhouse.x, LANDMARKS.farmhouse.z)).toBe(false);
     expect(canPlantSunflower(LANDMARKS.windmill.x, LANDMARKS.windmill.z)).toBe(false);
     expect(canPlantSunflower(LANDMARKS.easel.x, LANDMARKS.easel.z)).toBe(false);
-    expect(getPathDistance(-6.0, 42.0)).toBeLessThan(0.01);
+    expect(canPlantSunflower(LANDMARKS.bridge.x, LANDMARKS.bridge.z)).toBe(false);
+    expect(getPathDistance(-6.0, 46.0)).toBeLessThan(0.01);
+    expect(getCanalDistance(LANDMARKS.bridge.x, LANDMARKS.bridge.z)).toBeLessThan(0.01);
   });
 
   it('maps Dreamerize 24h atmosphere clock cleanly to Van Gogh sky timeline', () => {
@@ -67,7 +70,7 @@ describe('VanGoghSunflowerScene (Arles 1888) integration', () => {
     expect(spawn.position.y).toBeGreaterThan(scene.getGroundHeight(spawn.position.x, spawn.position.z));
 
     const pois = scene.getPointsOfInterest();
-    expect(pois.length).toBe(5);
+    expect(pois.length).toBe(7);
 
     const bounds = scene.getWanderBounds();
     expect(bounds.radius).toBeGreaterThan(50);

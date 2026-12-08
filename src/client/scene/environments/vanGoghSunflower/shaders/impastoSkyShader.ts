@@ -10,10 +10,10 @@ export interface ImpastoSkyUniforms {
 }
 
 /**
- * Swirling Van Gogh Impasto Sky Dome Shader styled directly after the luminous
- * yellow-gold sky, large low cream-yellow sun orb, and swirling mint-turquoise/ochre
- * spiral vortices of Arles oil paintings.
- * All smoothstep(a, b, x) strictly enforce a < b (WebGL2 / Apple Metal safe).
+ * Swirling Van Gogh Impasto Sky Dome Shader:
+ * Rich, luminous Cadmium Yellow & Chrome Gold horizon rising into dramatic
+ * Cobalt-Turquoise, Verdigris Mint, and Ochre spiral vortices overhead.
+ * Zero washed-out beige haze; all smoothstep(a, b, x) strictly enforce a < b.
  */
 export function createImpastoSkyMaterial(): THREE.ShaderMaterial {
   const uniforms: ImpastoSkyUniforms = {
@@ -75,47 +75,51 @@ export function createImpastoSkyMaterial(): THREE.ShaderMaterial {
         return val;
       }
 
-      // Compute palette across Morning -> Reference Golden Impasto -> Burning Sunset -> Starry Twilight
       void getSkyPalette(
         float tod,
         out vec3 upperSwirlBase,
         out vec3 midYellow,
         out vec3 horizonGold,
         out vec3 swirlMint,
+        out vec3 swirlCobalt,
         out vec3 swirlOchre,
         out vec3 sunCol
       ) {
-        // Morning (0.0): Pale luminous chartreuse-cream & soft cerulean swirls
-        vec3 mUpper = vec3(0.56, 0.76, 0.74);
-        vec3 mMid = vec3(0.95, 0.90, 0.54);
-        vec3 mHoriz = vec3(0.98, 0.84, 0.42);
-        vec3 mMint = vec3(0.76, 0.90, 0.86);
-        vec3 mOchre = vec3(0.84, 0.66, 0.28);
-        vec3 mSun = vec3(1.0, 0.98, 0.84);
+        // Morning (0.0): Luminous cerulean-teal & fresh lemon-cream swirls
+        vec3 mUpper = vec3(0.24, 0.52, 0.68);
+        vec3 mMid = vec3(0.92, 0.86, 0.42);
+        vec3 mHoriz = vec3(0.96, 0.78, 0.30);
+        vec3 mMint = vec3(0.54, 0.80, 0.78);
+        vec3 mCobalt = vec3(0.18, 0.42, 0.66);
+        vec3 mOchre = vec3(0.82, 0.56, 0.18);
+        vec3 mSun = vec3(1.0, 0.96, 0.78);
 
-        // Reference Golden Hour (0.38): Blazing Cadmium Yellow sky + Mint-Turquoise & Ochre upper swirls
-        vec3 gUpper = vec3(0.76, 0.84, 0.68);      // Sage-mint cream sky top
-        vec3 gMid = vec3(0.99, 0.87, 0.24);        // Intense luminous Cadmium Yellow
-        vec3 gHoriz = vec3(0.96, 0.70, 0.14);      // Deep Chrome Gold / Warm Amber horizon
-        vec3 gMint = vec3(0.60, 0.79, 0.75);       // Van Gogh Verdigris / Mint-Turquoise swirl ribbons
-        vec3 gOchre = vec3(0.76, 0.48, 0.12);      // Warm Burnt Ochre brushstroke accents
-        vec3 gSun = vec3(1.0, 0.97, 0.78);         // Creamy luminous pale-yellow sun orb
+        // Golden Hour (0.38): Rich Van Gogh Cadmium Yellow sky + Deep Verdigris-Cobalt & Ochre vortices!
+        vec3 gUpper = vec3(0.24, 0.50, 0.58);      // Rich Provençal cobalt-verdigris zenith (dramatic Look-Up Awe!)
+        vec3 gMid = vec3(0.96, 0.76, 0.16);        // Saturated blazing Cadmium Yellow
+        vec3 gHoriz = vec3(0.92, 0.58, 0.10);      // Deep Chrome Gold / Warm Amber horizon
+        vec3 gMint = vec3(0.36, 0.70, 0.66);       // Bold Van Gogh Verdigris / Turquoise swirl ribbons
+        vec3 gCobalt = vec3(0.14, 0.36, 0.56);     // Deep Prussian-Cobalt vortex eddies
+        vec3 gOchre = vec3(0.76, 0.42, 0.08);      // Burnt Ochre brushstroke energy
+        vec3 gSun = vec3(1.0, 0.95, 0.70);         // Creamy luminous sun orb
 
-        // Burning Ochre Sunset (0.68): Fiery vermilion-gold & deep teal-ochre swirls
-        vec3 sUpper = vec3(0.38, 0.48, 0.54);
-        vec3 sMid = vec3(0.96, 0.62, 0.18);
-        vec3 sHoriz = vec3(0.92, 0.40, 0.14);
-        vec3 sMint = vec3(0.50, 0.66, 0.64);
-        vec3 sOchre = vec3(0.78, 0.30, 0.10);
-        vec3 sSun = vec3(1.0, 0.88, 0.54);
+        // Burning Ochre Sunset (0.68): Fiery vermilion-gold & deep indigo-teal swirls
+        vec3 sUpper = vec3(0.16, 0.28, 0.46);
+        vec3 sMid = vec3(0.94, 0.52, 0.14);
+        vec3 sHoriz = vec3(0.88, 0.32, 0.10);
+        vec3 sMint = vec3(0.32, 0.54, 0.58);
+        vec3 sCobalt = vec3(0.10, 0.22, 0.42);
+        vec3 sOchre = vec3(0.76, 0.26, 0.08);
+        vec3 sSun = vec3(1.0, 0.84, 0.46);
 
         // Starry Twilight (1.0): Swirling Prussian cobalt, luminous teal eddies & golden stars
-        vec3 nUpper = vec3(0.05, 0.11, 0.27);
-        vec3 nMid = vec3(0.11, 0.24, 0.46);
-        vec3 nHoriz = vec3(0.24, 0.38, 0.46);
-        vec3 nMint = vec3(0.32, 0.58, 0.66);
-        vec3 nOchre = vec3(0.68, 0.56, 0.20);
-        vec3 nSun = vec3(0.99, 0.90, 0.52);
+        vec3 nUpper = vec3(0.04, 0.09, 0.24);
+        vec3 nMid = vec3(0.09, 0.20, 0.42);
+        vec3 nHoriz = vec3(0.18, 0.32, 0.42);
+        vec3 nMint = vec3(0.26, 0.54, 0.64);
+        vec3 nCobalt = vec3(0.05, 0.14, 0.34);
+        vec3 nOchre = vec3(0.68, 0.54, 0.18);
+        vec3 nSun = vec3(0.99, 0.88, 0.48);
 
         float w1 = smoothstep(0.0, 0.38, tod);
         float w2 = smoothstep(0.38, 0.68, tod);
@@ -125,6 +129,7 @@ export function createImpastoSkyMaterial(): THREE.ShaderMaterial {
         midYellow = mix(mix(mix(mMid, gMid, w1), sMid, w2), nMid, w3);
         horizonGold = mix(mix(mix(mHoriz, gHoriz, w1), sHoriz, w2), nHoriz, w3);
         swirlMint = mix(mix(mix(mMint, gMint, w1), sMint, w2), nMint, w3);
+        swirlCobalt = mix(mix(mix(mCobalt, gCobalt, w1), sCobalt, w2), nCobalt, w3);
         swirlOchre = mix(mix(mix(mOchre, gOchre, w1), sOchre, w2), nOchre, w3);
         sunCol = mix(mix(mix(mSun, gSun, w1), sSun, w2), nSun, w3);
       }
@@ -134,85 +139,85 @@ export function createImpastoSkyMaterial(): THREE.ShaderMaterial {
         float elev = clamp(dir.y, -0.25, 1.0);
         float skyH = clamp(dir.y, 0.0, 1.0);
 
-        vec3 upperSwirlBase, midYellow, horizonGold, swirlMint, swirlOchre, sunCol;
-        getSkyPalette(uTimeOfDay, upperSwirlBase, midYellow, horizonGold, swirlMint, swirlOchre, sunCol);
+        vec3 upperSwirlBase, midYellow, horizonGold, swirlMint, swirlCobalt, swirlOchre, sunCol;
+        getSkyPalette(uTimeOfDay, upperSwirlBase, midYellow, horizonGold, swirlMint, swirlCobalt, swirlOchre, sunCol);
 
-        // Base glowing Van Gogh yellow gradient: warm chrome gold near horizon -> blazing cadmium yellow -> pale sage-cream zenith
-        float hMid = smoothstep(0.0, 0.24, skyH);
-        float hTop = smoothstep(0.22, 0.62, skyH);
+        // Rich golden horizon -> cadmium mid sky -> dramatic cobalt-verdigris upper dome
+        float hMid = smoothstep(0.0, 0.22, skyH);
+        float hTop = smoothstep(0.24, 0.66, skyH);
         vec3 sky = mix(horizonGold, midYellow, hMid);
         sky = mix(sky, upperSwirlBase, hTop);
 
-        // Spherical dome coordinates for sweeping horizontal & spiral impasto sky brushwork
         float azimuth = atan(dir.z, dir.x);
         float drift = uTime * (0.018 + 0.025 * uWindSpeed);
         vec2 domeUV = vec2(azimuth * 2.4 + drift, skyH * 4.8);
 
-        // 1. Bold horizontal sweeping impasto strokes across the yellow lower/mid sky
+        // 1. Bold horizontal sweeping impasto strokes across the golden lower/mid sky
         float horizWave = sin(domeUV.x * 2.4 + fbm(domeUV * 1.4) * 2.8) * 0.14;
         vec2 bandUV = vec2(domeUV.x * 3.8, (domeUV.y + horizWave) * 14.0);
         float bandStroke = noise2D(bandUV);
         float fineStroke = noise2D(vec2(domeUV.x * 11.0, (domeUV.y + horizWave) * 32.0));
-        float lowerBandMask = 1.0 - smoothstep(0.20, 0.44, skyH);
+        float lowerBandMask = 1.0 - smoothstep(0.22, 0.46, skyH);
 
-        // Layer warm orange-gold & pale lemon thick palette-knife bands across the yellow sky
-        vec3 paleLemon = mix(midYellow, vec3(1.0, 0.97, 0.74), 0.58);
-        sky = mix(sky, swirlOchre, smoothstep(0.56, 0.88, bandStroke) * lowerBandMask * 0.36 * uImpastoIntensity);
-        sky = mix(sky, paleLemon, smoothstep(0.52, 0.84, fineStroke) * lowerBandMask * 0.45 * uImpastoIntensity);
+        vec3 paleLemon = mix(midYellow, vec3(1.0, 0.94, 0.62), 0.55);
+        sky = mix(sky, swirlOchre, smoothstep(0.52, 0.86, bandStroke) * lowerBandMask * 0.42 * uImpastoIntensity);
+        sky = mix(sky, paleLemon, smoothstep(0.50, 0.82, fineStroke) * lowerBandMask * 0.46 * uImpastoIntensity);
 
-        // 2. Dramatic Van Gogh Spiral Vortices in the upper sky (mint-turquoise, cream-yellow & burnt-ochre curls!)
+        // 2. Dramatic Van Gogh Spiral Vortices across the upper sky (5 distributed eddies for 360° Look-Up Awe!)
         vec2 swirlCenter1 = vec2(-1.62 + drift * 0.4, 1.75);
-        vec2 swirlCenter2 = vec2(-2.15 + drift * 0.3, 1.95);
-        vec2 swirlCenter3 = vec2(-1.05 + drift * 0.35, 1.85);
+        vec2 swirlCenter2 = vec2(-2.15 + drift * 0.3, 2.25);
+        vec2 swirlCenter3 = vec2(1.25 + drift * 0.35, 1.95);
+        vec2 swirlCenter4 = vec2(3.85 + drift * 0.28, 2.35);
 
         vec2 pSwirl = domeUV;
-        for (int k = 0; k < 3; k++) {
-          vec2 c = k == 0 ? swirlCenter1 : (k == 1 ? swirlCenter2 : swirlCenter3);
+        for (int k = 0; k < 4; k++) {
+          vec2 c = k == 0 ? swirlCenter1 : (k == 1 ? swirlCenter2 : (k == 2 ? swirlCenter3 : swirlCenter4));
           vec2 d = pSwirl - c;
           d.x = mod(d.x + 7.5398, 15.0796) - 7.5398;
           float r = length(d);
-          float twist = exp(-r * 1.55) * 2.6;
+          float twist = exp(-r * 1.45) * 3.1;
           float cs = cos(twist);
           float sn = sin(twist);
           d = mat2(cs, -sn, sn, cs) * d;
           pSwirl = c + d;
         }
 
-        // Domain-warped swirling ribbons
         vec2 warp = vec2(
           fbm(pSwirl * 1.35 + vec2(drift * 0.5, 0.0)),
           fbm(pSwirl * 1.35 + vec2(5.2, -drift * 0.35))
         );
-        vec2 q = pSwirl + (warp - 0.5) * 1.65;
+        vec2 q = pSwirl + (warp - 0.5) * 1.75;
         float ribbon = fbm(q * vec2(2.2, 3.8));
         float bristle = noise2D(q * vec2(18.0, 42.0));
 
-        float upperSwirlMask = smoothstep(0.18, 0.38, skyH);
-        float mintMask = smoothstep(0.36, 0.68, ribbon + (bristle - 0.5) * 0.25) * upperSwirlMask;
-        float creamArc = smoothstep(0.56, 0.84, ribbon * 0.7 + bristle * 0.45) * upperSwirlMask;
-        float ochreArc = smoothstep(0.58, 0.86, 1.0 - ribbon + (bristle - 0.5) * 0.28) * smoothstep(0.24, 0.54, skyH);
+        float upperSwirlMask = smoothstep(0.16, 0.38, skyH);
+        float mintMask = smoothstep(0.36, 0.68, ribbon + (bristle - 0.5) * 0.28) * upperSwirlMask;
+        float cobaltMask = smoothstep(0.56, 0.84, (1.0 - ribbon) * 0.75 + bristle * 0.3) * smoothstep(0.26, 0.56, skyH);
+        float creamArc = smoothstep(0.58, 0.86, ribbon * 0.7 + bristle * 0.45) * upperSwirlMask;
+        float ochreArc = smoothstep(0.60, 0.88, 1.0 - ribbon + (bristle - 0.5) * 0.28) * smoothstep(0.20, 0.48, skyH);
 
-        sky = mix(sky, swirlMint, mintMask * (0.68 + 0.18 * uImpastoIntensity));
-        sky = mix(sky, paleLemon, creamArc * 0.62 * uImpastoIntensity);
-        sky = mix(sky, swirlOchre, ochreArc * 0.48 * uImpastoIntensity);
+        sky = mix(sky, swirlMint, mintMask * (0.72 + 0.18 * uImpastoIntensity));
+        sky = mix(sky, swirlCobalt, cobaltMask * 0.62 * uImpastoIntensity);
+        sky = mix(sky, paleLemon, creamArc * 0.58 * uImpastoIntensity);
+        sky = mix(sky, swirlOchre, ochreArc * 0.44 * uImpastoIntensity);
 
         // Tactile oil-paint brushstroke ridge contrast across entire dome
-        float canvasBrush = (noise2D(q * vec2(28.0, 62.0)) - 0.5) * 0.14 * uImpastoIntensity;
+        float canvasBrush = (noise2D(q * vec2(28.0, 62.0)) - 0.5) * 0.18 * uImpastoIntensity;
         sky += sky * canvasBrush;
 
-        // 3. Iconic Large Creamy Pale-Yellow Sun Orb low on the left horizon
+        // 3. Iconic Large Creamy Pale-Yellow Sun Orb with Concentric Van Gogh Impasto Rings
         vec3 sunDir = normalize(uSunDirection);
         float sunDot = dot(dir, sunDir);
         float sunAngle = acos(clamp(sunDot, -1.0, 1.0));
         float sunVisible = 1.0 - smoothstep(0.76, 0.94, uTimeOfDay);
 
-        float sunDisc = 1.0 - smoothstep(0.062, 0.078, sunAngle);
-        float innerGlow = exp(-sunAngle * 7.5);
-        float outerGlow = exp(-sunAngle * 2.8);
-        float ringWave = 0.5 + 0.5 * sin(sunAngle * 42.0 - uTime * 0.6);
+        float sunDisc = 1.0 - smoothstep(0.060, 0.076, sunAngle);
+        float innerGlow = exp(-sunAngle * 7.2);
+        float outerGlow = exp(-sunAngle * 2.6);
+        float ringWave = 0.5 + 0.5 * sin(sunAngle * 46.0 - uTime * 0.65);
 
-        sky += sunCol * (outerGlow * 0.28 + innerGlow * (0.42 + 0.12 * ringWave * uImpastoIntensity)) * sunVisible;
-        sky = mix(sky, vec3(1.0, 0.985, 0.85), sunDisc * sunVisible);
+        sky += sunCol * (outerGlow * 0.30 + innerGlow * (0.48 + 0.18 * ringWave * uImpastoIntensity)) * sunVisible;
+        sky = mix(sky, vec3(1.0, 0.98, 0.82), sunDisc * sunVisible);
 
         // 4. Starry Twilight crescent moon & concentric golden Van Gogh stars
         float nightFactor = smoothstep(0.68, 0.95, uTimeOfDay);
@@ -244,13 +249,13 @@ export function createImpastoSkyMaterial(): THREE.ShaderMaterial {
           }
         }
 
-        // Seamless warm golden horizon band meeting distant foothills
-        float horizonGlow = 1.0 - smoothstep(0.0, 0.12, abs(elev));
-        sky = mix(sky, horizonGold * 1.04, horizonGlow * 0.35);
+        // Seamless warm golden horizon band
+        float horizonGlow = 1.0 - smoothstep(0.0, 0.10, abs(elev));
+        sky = mix(sky, horizonGold * 1.05, horizonGlow * 0.30);
 
         if (elev < 0.0) {
           float below = smoothstep(-0.22, 0.0, elev);
-          sky = mix(horizonGold * 0.48, sky, below);
+          sky = mix(horizonGold * 0.44, sky, below);
         }
 
         gl_FragColor = vec4(sky, 1.0);
@@ -258,4 +263,3 @@ export function createImpastoSkyMaterial(): THREE.ShaderMaterial {
     `,
   });
 }
-

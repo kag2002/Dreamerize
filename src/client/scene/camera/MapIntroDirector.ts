@@ -390,24 +390,24 @@ const BUILT_IN_INTRO_SPECS: Record<string, MapIntroSpec> = {
   },
   'van-gogh-sunflower': {
     slug: 'van-gogh-sunflower',
-    durationSec: 6.2,
+    durationSec: 6.4,
     titleVi: 'Cánh Đồng Hoa Hướng Dương',
     titleEn: "Van Gogh's Sunflower Field",
-    subtitleVi: 'Arles 1888 · Biển Hoa Sơn Dầu Impasto, Nhà Thờ Tháp Nhọn & Đồi Cây Bách',
-    subtitleEn: 'Arles 1888 · Impasto Sunflower Sea, Spire Church & Cypress Windmill Ridge',
+    subtitleVi: 'Arles 1888 · Biển Hoa Sơn Dầu Impasto, Cầu Langlois, Làng Arles & Nhà Thờ Tháp Nhọn',
+    subtitleEn: 'Arles 1888 · Impasto Sunflower Sea, Langlois Bridge, Arles Village & Spire Church',
     epigraph: 'Arles · Provence 1888',
     accentColor: '#eab308',
     buildCurve: (spawn, getGroundHeight) => {
       return buildGroundSafeIntroCurves(
         [
-          new THREE.Vector3(-22, 22, 4),
-          new THREE.Vector3(-12, 13, 18),
-          new THREE.Vector3(-4, 7.5, 28)
+          new THREE.Vector3(-34, 24, -4),
+          new THREE.Vector3(-18, 12.5, 14),
+          new THREE.Vector3(-6.5, 6.2, 26.5)
         ],
         [
-          new THREE.Vector3(8.6, 12, 8.2),
-          new THREE.Vector3(5.0, 9.5, 8.2),
-          new THREE.Vector3(2.8, 7.5, 8.2)
+          new THREE.Vector3(10.0, 9.5, -2.0),
+          new THREE.Vector3(6.5, 8.8, 7.5),
+          new THREE.Vector3(3.0, 7.2, 8.2)
         ],
         spawn,
         getGroundHeight

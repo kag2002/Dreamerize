@@ -170,6 +170,27 @@ const BUILT_IN_SPACE_LIST: WorldCatalogEntry[] = [
       const { WindChimeSanctuaryScene } = await import('../environments/WindChimeSanctuaryScene');
       return new WindChimeSanctuaryScene();
     }
+  },
+  {
+    id: 'space-infinity-castle',
+    slug: 'infinity-castle',
+    aliases: ['infinity-castle', 'space-infinity-castle', 'vo-han-thanh'],
+    keywordMatches: ['infinity', 'castle', 'vo-han-thanh', 'nakime'],
+    name: 'Vô Hạn Thành — Infinity Castle',
+    viewerTitle: 'Vô Hạn Thành — Infinity Castle',
+    viewerSubtitle: 'Không Gian Phi Hình Học Vô Tận • Biwa Shift Loop',
+    gallerySubtitle: 'Infinity Castle • Non-Euclidean Shoji Towers, Lantern Chasm & Biwa Shifts',
+    description:
+      'Pháo đài Vô Hạn Thành phi hình học kéo dài vô tận trong vực thẳm đỏ thẫm, quy tụ các tháp shoji đảo ngược trọng lực, sân khấu tỳ bà vàng Nakime, cầu thang liên thông, hoa tử đằng phát sáng và những nhịp chuyển dịch kiến trúc theo tiếng đàn Biwa.',
+    accentColor: '#f59e0b',
+    gradient: 'linear-gradient(135deg, #160607 0%, #7f1d1d 52%, #f59e0b 130%)',
+    tags: ['Kiến Trúc Phi Hình Học', 'Chuyển Dịch Đàn Biwa', 'Vực Thẳm Shoji & Hoa Tử Đằng'],
+    tabLabel: 'Vô Hạn Thành',
+    tabTestId: 'switch-space-infinity-castle',
+    loadFactory: async () => {
+      const { InfinityCastleScene } = await import('../environments/InfinityCastleScene');
+      return new InfinityCastleScene();
+    }
   }
 ];
 

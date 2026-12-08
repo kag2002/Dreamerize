@@ -361,6 +361,32 @@ const BUILT_IN_INTRO_SPECS: Record<string, MapIntroSpec> = {
         getGroundHeight
       );
     }
+  },
+  'infinity-castle': {
+    slug: 'infinity-castle',
+    durationSec: 6.4,
+    titleVi: 'Vô Hạn Thành',
+    titleEn: 'Infinity Castle',
+    subtitleVi: 'Không Gian Phi Hình Học · Sân Khấu Tỳ Bà & Vực Thẳm Shoji',
+    subtitleEn: 'Non-Euclidean Abyss · Biwa Tatami Stage & Inverted Shoji Towers',
+    epigraph: 'Mugenjo · Nakime Biwa',
+    accentColor: '#f59e0b',
+    buildCurve: (spawn, getGroundHeight) => {
+      return buildGroundSafeIntroCurves(
+        [
+          new THREE.Vector3(3, 38, -14),
+          new THREE.Vector3(-14, 22, -6),
+          new THREE.Vector3(-12, 10, 2)
+        ],
+        [
+          new THREE.Vector3(0, -18, -4),
+          new THREE.Vector3(0, -2, 12),
+          new THREE.Vector3(0, 1, 24)
+        ],
+        spawn,
+        getGroundHeight
+      );
+    }
   }
 };
 
@@ -445,7 +471,10 @@ export function getMapIntroSpec(slug: string, customTitle?: string): MapIntroSpe
     'space-lantern-night',
     'wind-chime-sanctuary',
     'space-wind-chime-sanctuary',
-    'vuon-chuong-gio'
+    'vuon-chuong-gio',
+    'infinity-castle',
+    'space-infinity-castle',
+    'vo-han-thanh'
   ]);
   if (knownAliases.has(rawLower) && BUILT_IN_INTRO_SPECS[normalized]) {
     return BUILT_IN_INTRO_SPECS[normalized];

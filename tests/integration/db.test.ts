@@ -95,9 +95,9 @@ describe('Database Integration Tests (node:sqlite)', () => {
     expect(visitor.role).toBe('visitor');
     expect(verifyPassword('VisitorPass123!', visitor.password_hash)).toBe(true);
 
-    // Check spaces (breezy-meadow merged into ghibli-valley + wind-chime-sanctuary added)
+    // Check spaces (breezy-meadow merged into ghibli-valley + wind-chime-sanctuary & infinity-castle added)
     const spaces = db.prepare('SELECT * FROM spaces ORDER BY slug').all() as any[];
-    expect(spaces.length).toBe(8);
+    expect(spaces.length).toBe(9);
 
     const starry = spaces.find((s) => s.slug === 'starry-night');
     const meadow = spaces.find((s) => s.slug === 'breezy-meadow');
@@ -107,6 +107,8 @@ describe('Database Integration Tests (node:sqlite)', () => {
     const ghibli = spaces.find((s) => s.slug === 'ghibli-valley');
     const vietnam = spaces.find((s) => s.slug === 'vietnam-heritage');
     const lantern = spaces.find((s) => s.slug === 'lantern-night');
+    const infinityCastle = spaces.find((s) => s.slug === 'infinity-castle');
+    expect(infinityCastle).toBeDefined();
 
     expect(starry).toBeDefined();
     expect(starry.name).toBe('The Starry Night');

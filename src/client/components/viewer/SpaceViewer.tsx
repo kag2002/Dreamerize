@@ -129,7 +129,7 @@ const ATMOSPHERE_TIME_PRESETS: Array<{ id: string; label: string; hour: number }
   { id: 'night', label: 'Đêm 22h', hour: 22 },
 ];
 
-const NOCTURNAL_SPACE_SLUGS = new Set(['starry-night', 'lantern-night', 'cosmic-blackhole']);
+const NOCTURNAL_SPACE_SLUGS = new Set(['starry-night', 'lantern-night', 'cosmic-blackhole', 'infinity-castle']);
 function getDefaultAtmosphereHour(slug: string): number {
   const norm = normalizeBuiltInSlug(slug);
   if (NOCTURNAL_SPACE_SLUGS.has(norm)) return 22;

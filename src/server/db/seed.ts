@@ -796,6 +796,65 @@ export function seedDatabase(dbInstance?: DatabaseSync): void {
     now
   );
 
+  spaceStmt.run(
+    'space-infinity-castle',
+    'infinity-castle',
+    'Vô Hạn Thành — Infinity Castle',
+    'Pháo đài Vô Hạn Thành phi hình học kéo dài vô tận trong vực thẳm đỏ thẫm, quy tụ các tháp shoji đảo ngược trọng lực, sân khấu tỳ bà vàng Nakime, cầu thang liên thông, hoa tử đằng phát sáng và những nhịp chuyển dịch kiến trúc theo tiếng đàn Biwa.',
+    '/thumbnails/lantern-night.jpg',
+    'user-creator-admin',
+    1,
+    JSON.stringify({
+      fog: { type: 'exp2', color: '#160607', density: 0.0082 },
+      sky: {
+        type: 'infinity_castle_abyss',
+        topColor: '#160607',
+        bottomColor: '#160607',
+        horizonColor: '#3a0d0a',
+        swirlSpeed: 0.4,
+        starDensity: 0
+      },
+      wind: { speed: 0.6, direction: [0.2, 0.8, 0.1], gustiness: 0.25, swayIntensity: 0.4 },
+      lighting: {
+        ambient: { color: '#ffb56b', intensity: 0.95 },
+        directional: { color: '#ffba66', intensity: 1.65, position: [35, 68, 42], castShadow: false },
+        pointLights: [
+          { color: '#ff9a3d', intensity: 260, distance: 115, position: [0, 52, -4] },
+          { color: '#ffb85c', intensity: 290, distance: 125, position: [0, 4, -4] },
+          { color: '#ff5a1f', intensity: 280, distance: 125, position: [0, -48, -4] }
+        ]
+      },
+      shaders: {},
+      audio: {
+        trackId: 'infinity-castle-ambient',
+        name: 'Vô Hạn Thành',
+        sourceUrl: '/music/starry-night-horizon.mp3',
+        defaultVolume: 0.65,
+        loop: true,
+        ambientType: 'audio_buffer',
+        reverb: { decay: 3.4, wet: 0.35 }
+      },
+      camera: {
+        spawnPosition: [-11, 5, 4],
+        lookAt: [0, 1, 24],
+        fov: 58,
+        moveSpeed: 6.5,
+        wanderSpeed: 1.8,
+        wanderRadius: 36,
+        wanderWaypoints: [
+          [-11, 5, 4],
+          [3, 28, -14],
+          [-15, 24, -6],
+          [-13, 4, -15],
+          [10, -14, 10]
+        ],
+        heightOffset: 1.6
+      }
+    }),
+    now,
+    now
+  );
+
   // Remove legacy 3dgs-coastal-sanctuary & merged breezy-meadow if previously seeded
   db.prepare(
     "DELETE FROM spaces WHERE slug IN ('3dgs-coastal-sanctuary', 'breezy-meadow') OR id IN ('space-3dgs-coastal-sanctuary', 'space-breezy-meadow')"

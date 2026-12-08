@@ -32,7 +32,8 @@ const BUILT_IN_SLUGS = [
   'ghibli-valley',
   'vietnam-heritage',
   'lantern-night',
-  'wind-chime-sanctuary'
+  'wind-chime-sanctuary',
+  'infinity-castle'
 ] as const;
 
 function createMockRenderer() {

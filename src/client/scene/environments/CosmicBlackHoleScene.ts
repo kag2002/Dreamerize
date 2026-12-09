@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { ISpace, IPointOfInterest, ISpawnPoint, IWanderBounds } from '../ISpace';
 import { buildCosmicExpansion, CosmicExpansionHandle } from './cosmicExpansionBuilder';
+import { CosmicWorldController } from './cosmic-upgrade/CosmicWorldController';
 import { SpaceConfig } from '../../../shared/types/space';
 import { ThreeResourceDisposer } from '../ThreeResourceDisposer';
 import { CinematicPipeline } from '../postprocessing/CinematicPipeline';
@@ -789,6 +790,7 @@ export class CosmicBlackHoleScene implements ISpace {
   private pipeline: CinematicPipeline | null = null;
   private camera: THREE.PerspectiveCamera | null = null;
   private expansion: CosmicExpansionHandle | null = null;
+  private cosmicUpgrade: CosmicWorldController | null = null;
   private boundCamera: THREE.PerspectiveCamera | null = null;
   private readonly worldRuntime = new WorldRuntime({ enableDistanceCulling: false });
   private envRenderTarget: THREE.WebGLRenderTarget | null = null;
@@ -1049,6 +1051,17 @@ export class CosmicBlackHoleScene implements ISpace {
     this.buildLunarCosmicLandmarks();
     this.camera = _camera;
     this.expansion = buildCosmicExpansion(this.scene, (x, z) => this.getGroundHeight(x, z));
+
+    // Cinematic Cosmic World Upgrade (Atmosphere, DimensionalRift, KatawareSky, TimeDilation, Wayfinding, ChronoEchoWreck, StateManager)
+    this.cosmicUpgrade = new CosmicWorldController({
+      scene: this.scene,
+      renderer: _renderer,
+      camera: _camera,
+      directionalLight: this.directionalLight,
+      blackHoleCenter: this.bhCenter,
+      getGroundHeight: (x, z) => this.getGroundHeight(x, z),
+      useStencilPortal: false
+    });
 
     // Sync initial swirlSpeed across all animated shaders
     const swirl = this.currentConfig.sky.swirlSpeed;
@@ -5104,6 +5117,7 @@ export class CosmicBlackHoleScene implements ISpace {
     if (this.terrainMaterial) this.terrainMaterial.uniforms.uTime.value = elapsedTime;
     if (this.starPointsMaterial) this.starPointsMaterial.uniforms.uTime.value = elapsedTime;
     this.expansion?.update(elapsedTime, this.camera?.position);
+    this.cosmicUpgrade?.update(_deltaTime, elapsedTime, this.camera?.position, this.camera ?? undefined);
     if (this.portalVortexMaterial) this.portalVortexMaterial.uniforms.uTime.value = elapsedTime;
     if (this.crystalClusterMaterial) this.crystalClusterMaterial.uniforms.uTime.value = elapsedTime;
     if (this.bhJetMaterial) this.bhJetMaterial.uniforms.uTime.value = elapsedTime;
@@ -5550,8 +5564,19 @@ export class CosmicBlackHoleScene implements ISpace {
     return this.scene;
   }
 
+  public unlockStation(stationId: number): void {
+    this.cosmicUpgrade?.unlockStation(stationId);
+  }
+
+  public getCosmicUpgradeWalkableMeshes(): THREE.Mesh[] {
+    return this.cosmicUpgrade?.getWalkableMeshes() ?? [];
+  }
+
   public dispose(): void {
     if (!this.isInitialized) return;
+
+    this.cosmicUpgrade?.dispose();
+    this.cosmicUpgrade = null;
 
     this.pipeline?.dispose();
     this.pipeline = null;

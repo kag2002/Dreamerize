@@ -19,8 +19,10 @@ Perform the **Grayscale Squint Test** mentally on every QC screenshot:
 - **Midground (Hero Architecture)**: Highest clarity and figure-ground separation so monuments pop cleanly off their backdrop.
 - **Background (Horizons / Karsts / Peaks)**: Progressively lighter, lower contrast, and shifted subtly toward the sky/horizon haze (`FogExp2` + height-fade). Distant rocks must NEVER appear pitch-black or sharper than foreground heroes.
 
-### C. Warm–Cool Lighting Interplay (Tương phản Nhiệt màu Nóng – Lạnh)
+### C. Warm–Cool Lighting Interplay (Tương phản Nhiệt màu Nóng – Lạnh — Anti-Sepia)
 - Pair warm sunlit highlights & lantern pools (`#ffcf87`, `#ff9c42`) against cool sky-lit shadow fill (`#6c82b0`, `#4b5d82`).
+- **Avoid Global Sepia Wash**: Never tint the entire image warm (warm haze + warm shadows + warm grade turns the whole map into muddy sepia). Keep haze **cool blue-grey away from the sun** and warm only toward the sun (`sa²`), and warm only midtones/highlights in color grading while keeping shadows cool.
+- **Drifting Cloud Shadows**: On open sunlit maps, project subtle moving cloud shadows across terrain and plazas so broad surfaces feel alive with natural light-and-shadow rhythm instead of uniform flat sunlight.
 - Never leave shadow sides completely flat black or uniformly grey; hemisphere light + subtle warm/cool bounce gives architectural moldings sculptural three-dimensionality.
 
 ### D. 360° Tonal Continuity

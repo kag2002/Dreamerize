@@ -1,0 +1,21 @@
+# Exclude generated outputs, caches, and heavy binary assets from ripgrep/agent search
+dist/
+dist-ssr/
+node_modules/
+coverage/
+test-results/
+playwright-report/
+blob-report/
+data/
+public/music/
+uploads/
+*.mp3
+*.wav
+*.ogg
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.db
+*.db-wal
+*.db-shm

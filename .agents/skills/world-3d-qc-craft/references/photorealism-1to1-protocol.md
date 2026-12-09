@@ -10,6 +10,10 @@ Do NOT judge a 3D landmark only by "does it look okay for Three.js?" Judge it **
    - For other maps (`ghibli-valley`, `misty-forest`, `lantern-night`, etc.): Check for local reference folders first.
 2. **Live Web Research Fallback (`search_web`)**:
    - Whenever a landmark, architectural motif, roof finial, historic bridge, regional tree species, or geology formation lacks a local close-up reference, use `search_web` to verify exact real-world proportions, roof tier counts, brick/stone coloration, foliage structure, and lighting mood before fixing!
+3. **AI-Reference Loop (Same-Camera Image-to-Image Art Director — Optional High-Leverage Pass)**:
+   - When real photos differ too much in camera angle/composition from your map POI (or for stylized-photoreal fantasy worlds like `ghibli-valley` / `misty-forest`), render 3–5 hero views of the current 3D map and pass them through an image-to-image model (e.g., `image-generator` subagent) with the prompt:
+     *"Turn this 3D render into a real photograph: keep the exact same camera position, composition, horizon line, and placement of every structure/tree/mountain; replace the CG look with real weathered materials, natural foliage self-shadowing, realistic atmospheric haze, and natural sunlight/shadow contrast. No text."*
+   - Stack `3D RENDER | AI PHOTO REF` side-by-side and list every concrete visual delta (e.g., sepia shadow wash, cardboard far mountains, overly clean walls, floating distant trees without ground shade, harsh metal glare, empty foreground soil), then implement those fixes directly in Three.js/GLSL code.
 
 ### B. Automated 1:1 Side-by-Side Plate Generation (`--mode=refcompare`)
 Stitch real-world reference photos directly next to 3D renders so the Critic and Verifier can perform ruthless 1:1 pixel comparison:

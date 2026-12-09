@@ -56,7 +56,28 @@ const leafMat = new THREE.MeshStandardMaterial({
 // scale (0.75..1.45), and per-instance HSL tint (darker inside canopy, warmer sunlit tips).
 ```
 
-> **Rule**: Never put `IcosahedronGeometry(r, 0)` or `ConeGeometry` blobs on hero/foreground trees! If merging into a vertex-colored `PartsBuilder` foliage mesh where alpha-testing isn't available, use **24+ small irregular branch-anchored clusters** with varied bark-visible gaps AND a textured `map`/`bumpMap` with `roughness >= 0.85`.
+### 2B. Crown Self-Shadowing & Mip-Boosted Alpha (Biggest Foliage Realism Win)
+
+To prevent trees from looking like uniformly lit plastic cards and to stop distant leaves from thinning out or shimmering in motion:
+
+```glsl
+// Vertex shader: approximate sun path length `tl` through the unit crown ellipsoid
+// Store per-leaf-vertex crown-normalized position `aCrownPos` (relative to crown center / half-size)
+vec3 localSun = normalize(transpose(mat3(instanceMatrix)) * uSunDir);
+// Ray-sphere intersection from aCrownPos along localSun gives exit distance `tl`:
+float b = dot(aCrownPos, localSun);
+float c = dot(aCrownPos, aCrownPos) - 1.0;
+float tl = max(0.0, -b + sqrt(max(0.0, b * b - c)));
+vCrownLight = mix(0.24, 1.0, exp(-2.0 * tl)); // Multiply direct light; translucency * mix(0.45,1.0,vCrownLight)
+
+// Fragment shader (with alphaToCoverage or alphaTest): prevent distant leaves from blinking/vanishing
+vec2 dx = dFdx(vUv * uTexSize);
+vec2 dy = dFdy(vUv * uTexSize);
+float mip = max(0.0, 0.5 * log2(max(dot(dx, dx), dot(dy, dy))));
+diffuseColor.a *= 1.0 + mip * 0.28;
+```
+
+> **Rule**: Never put `IcosahedronGeometry(r, 0)` or `ConeGeometry` blobs on hero/foreground trees! If merging into a vertex-colored `PartsBuilder` foliage mesh where alpha-testing isn't available, use **24+ small irregular branch-anchored clusters** with varied bark-visible gaps AND a textured `map`/`bumpMap` with `roughness >= 0.85`. Also paint/bake subtle **shade-from-above** ground darkening under distant tree groves outside shadow-map range so they never read as floating.
 
 ---
 
@@ -156,3 +177,58 @@ float upSlope = smoothstep(0.32, 0.85, vWorldNormal.y);
 1. **Draw-Call Budget**: Always batch static parts by material using `PartsBuilder` or `mergeNormalized`; batch repeating foliage/grass/props via `THREE.InstancedMesh`. Never spawn 100+ individual unmerged `THREE.Mesh` leaves or rocks.
 2. **Resource Disposal**: Push every dynamically created `Material` into `ctx.extraMaterials` (or register with `ResourceScope` / `ThreeResourceDisposer`) so map transitions never leak GPU memory.
 3. **Programmatic Geometry QC**: For hero architectural complexes, verify silhouette/ornament density with `MultiAngleQcAgent` (`src/client/scene/framework/MultiAngleQcAgent.ts`).
+
+---
+
+## 8. Glare-Free Metal, Patinated Bronze & Wet Tiles (Anti-Shimmer Specular)
+
+Naive metallic/glossy materials (`metalness >= 0.6, roughness <= 0.35`) look dull grey in shadow and explode into blinding white stripes + flickering sub-pixel rim aliasing when catching the sun. Fix glare **at the source material** (never crush global bloom):
+
+```glsl
+// Inject right after `#include <lights_fragment_end>` on metal/bronze/glazed-tile/wet materials:
+float hs = max(reflectedLight.directSpecular.r,
+           max(reflectedLight.directSpecular.g, reflectedLight.directSpecular.b));
+reflectedLight.directSpecular *= 1.0 / (1.0 + hs / 3.2);          // soft-knee sun glint cap (1-2 matte, 3-7 satin)
+
+float nv = smoothstep(0.04, 0.30, abs(dot(geometryNormal, geometryViewDir)));
+reflectedLight.directSpecular   *= mix(0.30, 1.0, nv);            // kill white rim shimmer on curved silhouettes
+reflectedLight.indirectSpecular *= mix(0.45, 1.0, nv);            // kill bright sky-mirror edge flicker
+```
+- Pair with higher `envMapIntensity` (`1.6–1.9`) so the sky reflection gives readable metallic sheen even out of direct sun, and **mask `metalness` down toward `0.0`** wherever patina/rust/grime raises roughness.
+- Clamp final fragment luminance to `~14.0` before MSAA resolve so 1-pixel HDR glints never cause temporal flicker.
+
+---
+
+## 9. Footprint-Faded Rock Strata & Gravity Rain-Drip Weathering
+
+### A. Zero "Brickwork" / "Crinkled Foil" on Far Cliffs & Terrain
+**NEVER** use sawtooth `fract(z / step)` for rock ledges or normal bumps — its hard discontinuity turns into rows of bright/dark brickwork dashes at distance. Always use a smooth `sin()` profile and fade high-frequency relief by its screen-space pixel footprint (`fwidth`):
+
+```glsl
+// Smooth dipping strata bed faded before it aliases past Nyquist:
+float led = 0.5 + 0.5 * sin(6.2832 * (strataY / 28.0 + 0.25 * mossNoise(vWorldPos * 0.003)));
+float footprintFade = 1.0 - smoothstep(1.5, 4.0, fwidth(vWorldPos.y));
+strataNormalPerturb += 1.2 * led * steepMask * footprintFade;
+```
+- Keep fine strata amplitude subtle (`0.04–0.07`) so post-process contrast doesn't turn mountains into contour-line stripes; rely on broad macro bands (`~80–120m`) + baked distant vertex sun self-shadow & sky occlusion.
+
+### B. Vertical Rain / Soot / Rust Drips Below Ledges & Seams
+Augment base moss/dampness with gravity-driven streaks below cornices, eaves, and panel seams:
+- Modulate streak length randomly (`0.5–3.0m`) along horizontal wall coordinates and **fade by horizontal footprint (`fwidth`)** so thin streaks vanish cleanly beyond `~50m` instead of shimmering.
+- Automatically boost roughness (`0.88–0.96`) and suppress metalness inside weathered dirt/moss/rust patches.
+
+---
+
+## 10. Unified Directional Atmosphere & Anti-Sepia Split Grade
+
+1. **Directional Haze + Drifting Cloud Shadows**: Replace stock uniform fog via a shared atmosphere chunk (routing **every** material through the same `onBeforeCompile` patch + unique `customProgramCacheKey`):
+   - Keep haze **cool blue-grey `(0.60, 0.67, 0.75)` away from the sun**, warming smoothly only toward the sun (`sa²`).
+   - Keep uniform far haze thin (`~0.36e-4 /m`) so distant karsts/mountains read as sculpted rock, not pale cardboard cut-outs.
+   - Project gentle drifting **cloud shadows** `(0.46, 0.52, 0.60)` onto the ground to break up flat uniform sunlight across wide maps.
+2. **Split-Tone Color Grade (Warm Light, Cool Shadows — Zero Global Sepia)**:
+   ```glsl
+   // Warm only midtones/highlights; keep shadows cool blue-slate + subtle black lift
+   col *= mix(vec3(0.98, 1.0, 1.03), vec3(1.045, 1.0, 0.91), smoothstep(0.12, 0.70, luma));
+   col  = mix(col, col * vec3(0.90, 0.985, 1.10), (1.0 - smoothstep(0.0, 0.38, luma)) * 0.65);
+   col  = col * (1.0 - 0.012) + vec3(0.009, 0.010, 0.012);
+   ```

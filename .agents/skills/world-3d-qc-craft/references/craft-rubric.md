@@ -31,8 +31,8 @@ Every visible object across **all 4 distance/scale buckets** (`Near-Large`, `Nea
 - **PASS (≥ 8.5/10)**:
   - Seeded per-tree PRNG organic trunk lean/curve (`CatmullRomCurve3` or multi-segment tapered trunk) rooted `-0.35m` into soil with 3–5 flared root buttresses.
   - Asymmetric primary boughs (4–6) + forked secondary twigs/limbs with randomized azimuths, pitches, and lengths.
-  - **Tier-A Hero & Mid-Ground Trees**: Alpha-tested botanical leaf-card spray clusters (`createBotanicalLeafAtlasTexture` / `InstancedMesh` or merged crossed curved cards) layered around branch tips with 3–4 tonal variations (sunlit crown, mid leaf, deep interior shadow), letting sky peek naturally through lacy leaf edges.
-  - **Tier-B Distant/Park Trees**: High-count (20–30+) asymmetric multi-scale organic clusters anchored directly to forked branch tips + textured normal/roughness variation (never smooth matte spheres).
+  - **Tier-A Hero & Mid-Ground Trees**: Alpha-tested / alpha-to-coverage botanical leaf-card spray clusters (`createBotanicalLeafAtlasTexture` / `InstancedMesh` or merged crossed curved cards) layered around branch tips with **ellipsoid crown self-shadowing** (deep interior shadow vs sunlit outer tips), **mip coverage boost** (`tx.a *= 1.0 + mip * 0.28`) to prevent distant leaf thinning/sparkle, and 3–4 tonal variations letting sky peek naturally through lacy leaf edges.
+  - **Tier-B Distant/Park Trees**: High-count (20–30+) asymmetric multi-scale organic clusters anchored directly to forked branch tips + textured normal/roughness variation + subtle ground shade-from-above darkening outside shadow-map range (never smooth matte spheres or floating trunks).
 
 ### 3. Rocks, Boulders, Cliffs & Limestone Karsts
 - **FAIL if**: Stretched smooth ellipsoids/pills/capsules; green mushroom/helmet domes sitting on karst peaks; low-poly `detail <= 1` triangular cliff faces; pale temple stone used for natural volcanic/limestone massifs; floating boulders on ridges.
@@ -67,9 +67,9 @@ Every visible object across **all 4 distance/scale buckets** (`Near-Large`, `Nea
 - **FAIL if**: Stalactites spawning inside open skylight openings; `sin(pos)` zebra-striping moss shaders; smooth pale plastic cave mounds; unlit flat walls.
 - **PASS (≥ 8.5/10)**: Stalactites strictly outside skylight radius and embedded `+2.5m` into ceiling vault; 3D hash value-noise fBm moss/damp-earth/limestone shaders; `detail >= 2` talus boulders; multi-tier rainforest canopies.
 
-### 10. Atmosphere, Distance Silhouettes & Performance Budget
-- **FAIL if**: Background horizon landmarks regress into crude flat cones/spheres; console/WebGL errors > 0; unmerged individual props spiking draw calls wildly; memory leaks (undisposed geometries/materials).
-- **PASS (≥ 8.5/10)**: Distant silhouettes remain craggy and naturally toned with atmospheric fog blending; static parts merged via `PartsBuilder` / `mergeNormalized`; foliage/grass batched via `InstancedMesh`; all custom materials registered in `ctx.extraMaterials` / `ResourceScope`; `pnpm lint` = **0 errors**.
+### 10. Atmosphere, Distance Silhouettes, Temporal Stability & Performance Budget
+- **FAIL if**: Background horizon landmarks regress into crude flat cones/spheres or pale cardboard cut-outs under overly thick uniform fog; sawtooth `fract()` ledges create "brickwork" dashes on far cliffs; uncapped metal/wet speculars cause blinding white stripes or grazing-angle edge shimmer in motion; console/WebGL errors > 0; unmerged individual props spiking draw calls wildly; memory leaks (undisposed geometries/materials).
+- **PASS (≥ 8.5/10)**: Distant silhouettes remain craggy and sculpted with thin directional haze (cool blue-grey away from sun, warm toward sun); footprint-faded strata (`fwidth`) with zero crinkled-foil shimmer; soft-knee specular + grazing `N·V` damp on bronze/metal/wet tiles; temporal motion check passes with zero edge/AO/foliage flicker; static parts merged via `PartsBuilder` / `mergeNormalized`; foliage/grass batched via `InstancedMesh`; all custom materials registered in `ctx.extraMaterials` / `ResourceScope`; `pnpm lint` = **0 errors**.
 
 ### 11. Architectural Monuments (360° Facades, Tripartite Grammar & Undersides)
 - **FAIL if**:

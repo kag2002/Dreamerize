@@ -808,7 +808,14 @@ export class LanternNightScene implements ISpace {
       audio: {
         trackId: config?.audio?.trackId ?? 'lantern-night-ambient',
         name: config?.audio?.name ?? 'Đêm Hoa Đăng',
-        sourceUrl: config?.audio?.sourceUrl ?? '/music/starry-night-horizon.mp3',
+        sourceUrl: config?.audio?.sourceUrl ?? '/music/lantern-night/paper_lanterns_at_midnight.m4a',
+        playlist: config?.audio?.playlist?.length
+          ? config.audio.playlist
+          : [
+              '/music/lantern-night/paper_lanterns_at_midnight.m4a',
+              '/music/starry-night-horizon.mp3'
+            ],
+        shuffle: config?.audio?.shuffle ?? true,
         defaultVolume: config?.audio?.defaultVolume ?? 0.68,
         loop: config?.audio?.loop ?? true,
         ambientType: config?.audio?.ambientType ?? 'audio_buffer',

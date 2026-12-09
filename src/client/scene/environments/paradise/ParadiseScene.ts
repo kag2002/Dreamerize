@@ -686,7 +686,15 @@ export class ParadiseScene implements ISpace {
       audio: {
         trackId: config?.audio?.trackId ?? 'paradise-sanctuary-ambient',
         name: config?.audio?.name ?? 'Heaven Horizon',
-        sourceUrl: config?.audio?.sourceUrl ?? '/music/heaven-horizon.mp3',
+        sourceUrl: config?.audio?.sourceUrl ?? '/music/paradise-sanctuary/above_the_horizon.m4a',
+        playlist: config?.audio?.playlist?.length
+          ? config.audio.playlist
+          : [
+              '/music/paradise-sanctuary/above_the_horizon.m4a',
+              '/music/paradise-sanctuary/cloudbound_solitude.m4a',
+              '/music/heaven-horizon.mp3'
+            ],
+        shuffle: config?.audio?.shuffle ?? true,
         defaultVolume: config?.audio?.defaultVolume ?? 0.7,
         loop: config?.audio?.loop ?? true,
         ambientType: config?.audio?.ambientType ?? 'audio_buffer',

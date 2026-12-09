@@ -514,7 +514,15 @@ export class StarryNightScene implements ISpace {
       audio: {
         trackId: config?.audio?.trackId ?? 'starry-night-ambient',
         name: config?.audio?.name ?? 'StarryNight Horizon',
-        sourceUrl: config?.audio?.sourceUrl ?? '/music/starry-night-horizon.mp3',
+        sourceUrl: config?.audio?.sourceUrl ?? '/music/starry-night/ink_on_dark_paper.m4a',
+        playlist: config?.audio?.playlist?.length
+          ? config.audio.playlist
+          : [
+              '/music/starry-night/ink_on_dark_paper.m4a',
+              '/music/starry-night/the_sleeping_village.m4a',
+              '/music/starry-night-horizon.mp3'
+            ],
+        shuffle: config?.audio?.shuffle ?? true,
         defaultVolume: config?.audio?.defaultVolume ?? 0.7,
         loop: config?.audio?.loop ?? true,
         ambientType: config?.audio?.ambientType ?? 'audio_buffer',

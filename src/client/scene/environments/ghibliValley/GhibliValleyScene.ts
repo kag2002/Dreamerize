@@ -821,7 +821,15 @@ export class GhibliValleyScene implements ISpace {
       audio: {
         trackId: config?.audio?.trackId ?? 'ghibli-valley-ambient',
         name: config?.audio?.name ?? 'Ghibli Hill',
-        sourceUrl: config?.audio?.sourceUrl ?? '/music/ghibli-hill.mp3',
+        sourceUrl: config?.audio?.sourceUrl ?? '/music/ghibli-valley/golden_hour_meadow.m4a',
+        playlist: config?.audio?.playlist?.length
+          ? config.audio.playlist
+          : [
+              '/music/ghibli-valley/golden_hour_meadow.m4a',
+              '/music/ghibli-valley/where_the_light_rests.m4a',
+              '/music/ghibli-hill.mp3'
+            ],
+        shuffle: config?.audio?.shuffle ?? true,
         defaultVolume: config?.audio?.defaultVolume ?? 0.65,
         loop: config?.audio?.loop ?? true,
         ambientType: config?.audio?.ambientType ?? 'audio_buffer',

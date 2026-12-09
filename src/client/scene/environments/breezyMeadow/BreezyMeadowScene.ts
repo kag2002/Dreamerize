@@ -458,7 +458,15 @@ export class BreezyMeadowScene implements ISpace {
       audio: {
         trackId: config?.audio?.trackId ?? 'breezy-meadow-ambient',
         name: config?.audio?.name ?? 'Windy Hill',
-        sourceUrl: config?.audio?.sourceUrl ?? '/music/windy-hill.mp3',
+        sourceUrl: config?.audio?.sourceUrl ?? '/music/breezy-meadow/where_the_grass_bends.m4a',
+        playlist: config?.audio?.playlist?.length
+          ? config.audio.playlist
+          : [
+              '/music/breezy-meadow/where_the_grass_bends.m4a',
+              '/music/breezy-meadow/where_the_meadow_breathes.m4a',
+              '/music/windy-hill.mp3'
+            ],
+        shuffle: config?.audio?.shuffle ?? true,
         defaultVolume: config?.audio?.defaultVolume ?? 0.65,
         loop: config?.audio?.loop ?? true,
         ambientType: config?.audio?.ambientType ?? 'audio_buffer',

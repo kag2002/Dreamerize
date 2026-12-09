@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import * as THREE from 'three';
-import { StarryNightScene, getStarryNightHeight } from '../../src/client/scene/environments/StarryNightScene';
+import { StarryNightScene, getStarryNightHeight } from '../../src/client/scene/environments/starryNight/StarryNightScene';
 import { DEFAULT_STARRY_NIGHT_CONFIG } from '../../src/server/db/seed';
 
 describe('StarryNightScene', () => {

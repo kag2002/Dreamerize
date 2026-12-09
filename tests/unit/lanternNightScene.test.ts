@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import {
   LanternNightScene,
   getLanternNightHeight
-} from '../../src/client/scene/environments/LanternNightScene';
+} from '../../src/client/scene/environments/lanternNight/LanternNightScene';
 import { findBuiltInSpace } from '../../src/client/scene/framework/SpaceCatalog';
 
 describe('LanternNightScene ("Đêm Hoa Đăng & Đèn Trời")', () => {

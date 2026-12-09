@@ -18,6 +18,8 @@ describe('AudioManager Security & Resource Bounds (Round 52)', () => {
     expect(mgr.isSafeAudioSourceUrl('/audio/%252e%252e/secret.mp3')).toBe(false);
     expect(mgr.isSafeAudioSourceUrl('/audio/%5cetc%5cpasswd')).toBe(false);
     expect(mgr.isSafeAudioSourceUrl('//evil.example/track.mp3')).toBe(false);
+    expect(mgr.isSafeAudioSourceUrl('/%2fevil.example/track.mp3')).toBe(false);
+    expect(mgr.isSafeAudioSourceUrl('https://user:secret@cdn.dreamerize.app/audio/a.mp3')).toBe(false);
     expect(mgr.isSafeAudioSourceUrl('javascript:alert(1)')).toBe(false);
     expect(mgr.isSafeAudioSourceUrl('data:audio/mp3;base64,AAA')).toBe(false);
     expect(mgr.isSafeAudioSourceUrl('/audio/track.mp3\r\nX-Injected: 1')).toBe(false);
@@ -25,10 +27,12 @@ describe('AudioManager Security & Resource Bounds (Round 52)', () => {
     mgr.dispose();
   });
 
-  it('aborts in-flight audio buffer fetch cleanly when dispose() is called', async () => {
+  it('aborts in-flight audio buffer fetch cleanly when dispose() is called and uses same-origin credentials', async () => {
     let capturedSignal: AbortSignal | undefined;
+    let capturedCredentials: RequestCredentials | undefined;
     vi.spyOn(globalThis, 'fetch').mockImplementation((_url, init) => {
       capturedSignal = init?.signal ?? undefined;
+      capturedCredentials = init?.credentials;
       return new Promise<Response>(() => {
         // stays pending until aborted
       });
@@ -58,6 +62,7 @@ describe('AudioManager Security & Resource Bounds (Round 52)', () => {
 
     const loadPromise = (mgr as any).loadBufferAndPlay('/audio/test-ambient.ogg', true, 0);
     expect(capturedSignal).toBeDefined();
+    expect(capturedCredentials).toBe('same-origin');
     expect(capturedSignal!.aborted).toBe(false);
 
     mgr.dispose();

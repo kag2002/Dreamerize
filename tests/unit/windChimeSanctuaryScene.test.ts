@@ -4,8 +4,8 @@ import {
   WindChimeSanctuaryScene,
   WIND_CHIME_WATER_LEVEL,
   getWindChimeSanctuaryHeight,
-} from '../../src/client/scene/environments/WindChimeSanctuaryScene';
-import { WIND_CHIME_AUDIO_CONFIG } from '../../src/client/scene/environments/windChimeAudioConfig';
+} from '../../src/client/scene/environments/windChime/WindChimeSanctuaryScene';
+import { WIND_CHIME_AUDIO_CONFIG } from '../../src/client/scene/environments/windChime/windChimeAudioConfig';
 import { findBuiltInSpace } from '../../src/client/scene/framework/SpaceCatalog';
 
 describe('WindChimeSanctuaryScene ("Vườn Chuông Gió Thanh Tịnh")', () => {

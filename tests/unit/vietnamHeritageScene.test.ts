@@ -6,7 +6,7 @@ import {
   getVietnamHeritageNormal,
   getGoldenBridgeCurveAtX,
   VIETNAM_WATER_LEVEL
-} from '../../src/client/scene/environments/VietnamHeritageScene';
+} from '../../src/client/scene/environments/vietnam/VietnamHeritageScene';
 
 describe('VietnamHeritageScene - Analytical Terrain Height h(x, z)', () => {
   it('evaluates deterministic heights for spawn terrace, courtyard, lakes, islet, Sapa & Hạ Long Bay', () => {

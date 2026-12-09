@@ -4,7 +4,7 @@ import {
   VanGoghSunflowerScene,
   getSunflowerHeight,
   mapHourToSunflowerTimeOfDay,
-} from '../../src/client/scene/environments/VanGoghSunflowerScene';
+} from '../../src/client/scene/environments/vanGoghSunflower/VanGoghSunflowerScene';
 import {
   LANDMARKS,
   canPlantSunflower,

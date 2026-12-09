@@ -12,21 +12,21 @@ import { CameraController } from '../../src/client/scene/camera/CameraController
 import { SpaceEngine } from '../../src/client/scene/SpaceEngine';
 import { ISpace } from '../../src/client/scene/ISpace';
 import { MapIntroBanner } from '../../src/client/components/viewer/MapIntroBanner';
-import { StarryNightScene, getStarryNightHeight } from '../../src/client/scene/environments/StarryNightScene';
-import { CosmicBlackHoleScene, getCosmicBlackHoleHeight } from '../../src/client/scene/environments/CosmicBlackHoleScene';
-import { MistyForestScene, getMistyForestHeight } from '../../src/client/scene/environments/MistyForestScene';
-import { ParadiseScene, getParadiseHeight } from '../../src/client/scene/environments/ParadiseScene';
-import { GhibliValleyScene, getGhibliValleyHeight } from '../../src/client/scene/environments/GhibliValleyScene';
-import { VietnamHeritageScene, getVietnamHeritageHeight } from '../../src/client/scene/environments/VietnamHeritageScene';
-import { LanternNightScene, getLanternNightHeight } from '../../src/client/scene/environments/LanternNightScene';
+import { StarryNightScene, getStarryNightHeight } from '../../src/client/scene/environments/starryNight/StarryNightScene';
+import { CosmicBlackHoleScene, getCosmicBlackHoleHeight } from '../../src/client/scene/environments/cosmic-upgrade/CosmicBlackHoleScene';
+import { MistyForestScene, getMistyForestHeight } from '../../src/client/scene/environments/mistyForest/MistyForestScene';
+import { ParadiseScene, getParadiseHeight } from '../../src/client/scene/environments/paradise/ParadiseScene';
+import { GhibliValleyScene, getGhibliValleyHeight } from '../../src/client/scene/environments/ghibliValley/GhibliValleyScene';
+import { VietnamHeritageScene, getVietnamHeritageHeight } from '../../src/client/scene/environments/vietnam/VietnamHeritageScene';
+import { LanternNightScene, getLanternNightHeight } from '../../src/client/scene/environments/lanternNight/LanternNightScene';
 import {
   WindChimeSanctuaryScene,
   getWindChimeSanctuaryHeight
-} from '../../src/client/scene/environments/WindChimeSanctuaryScene';
+} from '../../src/client/scene/environments/windChime/WindChimeSanctuaryScene';
 import {
   VanGoghSunflowerScene,
   getSunflowerHeight
-} from '../../src/client/scene/environments/VanGoghSunflowerScene';
+} from '../../src/client/scene/environments/vanGoghSunflower/VanGoghSunflowerScene';
 
 const BUILT_IN_SLUGS = [
   'starry-night',

@@ -5,7 +5,7 @@ import {
   getBreezyMeadowHeight,
   getMeadowHeight,
   getMeadowNormal
-} from '../../src/client/scene/environments/BreezyMeadowScene';
+} from '../../src/client/scene/environments/breezyMeadow/BreezyMeadowScene';
 import { DEFAULT_BREEZY_MEADOW_CONFIG } from '../../src/server/db/seed';
 
 describe('BreezyMeadowScene - Analytical Terrain Height h(x, z)', () => {

@@ -20,12 +20,12 @@ import type { ZoneDescriptor } from '../../src/client/scene/framework/types';
 import {
   VietnamHeritageScene,
   getVietnamHeritageHeight
-} from '../../src/client/scene/environments/VietnamHeritageScene';
+} from '../../src/client/scene/environments/vietnam/VietnamHeritageScene';
 import {
   createSmoothDragonParts,
   createRealisticAncientBanyanParts
-} from '../../src/client/scene/environments/vietnamMotifHelpers';
-import { VietnamMultiAngleQcAgent } from '../../src/client/scene/environments/vietnamMultiAngleQcAgent';
+} from '../../src/client/scene/environments/vietnam/vietnamMotifHelpers';
+import { VietnamMultiAngleQcAgent } from '../../src/client/scene/environments/vietnam/vietnamMultiAngleQcAgent';
 
 function makeZoneHarness() {
   const scene = new THREE.Scene();

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import {
   VietnamHeritageScene,
   getVietnamHeritageHeight
-} from '../../src/client/scene/environments/VietnamHeritageScene';
+} from '../../src/client/scene/environments/vietnam/VietnamHeritageScene';
 
 function hoanKiemLakeR(x: number, z: number): number {
   const dx = Math.abs(x - 62.0) / 40.0;

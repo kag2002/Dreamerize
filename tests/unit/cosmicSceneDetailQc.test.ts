@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import {
   CosmicBlackHoleScene,
   getCosmicBlackHoleHeight
-} from '../../src/client/scene/environments/CosmicBlackHoleScene';
+} from '../../src/client/scene/environments/cosmic-upgrade/CosmicBlackHoleScene';
 import { DEFAULT_COSMIC_BLACKHOLE_CONFIG } from '../../src/server/db/seed';
 import {
   COSMIC_LANDMARK_QC_REQUIREMENTS,

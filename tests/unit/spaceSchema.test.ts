@@ -124,5 +124,27 @@ describe('spaceSchema Unit Tests', () => {
       badFov.camera.fov = 220;
       expect(spaceConfigSchema.safeParse(badFov).success).toBe(false);
     });
+
+    it('rejects CSS-injection color tokens, non-finite/extreme shader uniforms, and credential-bearing URLs', () => {
+      const cssInjectColor = structuredClone(DEFAULT_STARRY_NIGHT_CONFIG);
+      cssInjectColor.sky.topColor = 'url(https://evil.test)';
+      expect(spaceConfigSchema.safeParse(cssInjectColor).success).toBe(false);
+
+      const badUniform = structuredClone(DEFAULT_STARRY_NIGHT_CONFIG);
+      badUniform.shaders.swirlFlow = { frequency: Number.NaN, amplitude: 1, timeScale: 1 };
+      expect(spaceConfigSchema.safeParse(badUniform).success).toBe(false);
+
+      const extremeUniform = structuredClone(DEFAULT_STARRY_NIGHT_CONFIG);
+      extremeUniform.shaders.grassSway = { stiffness: 999999, windInfluence: 1 };
+      expect(spaceConfigSchema.safeParse(extremeUniform).success).toBe(false);
+
+      const credMedia = structuredClone(DEFAULT_STARRY_NIGHT_CONFIG);
+      credMedia.audio.sourceUrl = 'https://user:secret@cdn.example.com/track.mp3';
+      expect(spaceConfigSchema.safeParse(credMedia).success).toBe(false);
+
+      const credAsset = structuredClone(DEFAULT_STARRY_NIGHT_CONFIG);
+      credAsset.assetUrl = 'https://admin:pass@cdn.example.com/scene.glb';
+      expect(spaceConfigSchema.safeParse(credAsset).success).toBe(false);
+    });
   });
 });

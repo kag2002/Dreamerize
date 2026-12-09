@@ -16,8 +16,8 @@ import {
   createShouCharacterParts,
   createSunWindowParts,
   tagMotifIds
-} from '../../src/client/scene/environments/vietnamMotifHelpers';
-import { mergeNormalized } from '../../src/client/scene/environments/vietnamGeometryHelpers';
+} from '../../src/client/scene/environments/vietnam/vietnamMotifHelpers';
+import { mergeNormalized } from '../../src/client/scene/environments/vietnam/vietnamGeometryHelpers';
 import { MultiAngleQcAgent } from '../../src/client/scene/framework/MultiAngleQcAgent';
 
 function assertValidReliefParts(

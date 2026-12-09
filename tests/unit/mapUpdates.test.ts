@@ -5,11 +5,11 @@ import {
   getBuiltInSpaces,
   normalizeBuiltInSlug
 } from '../../src/client/scene/framework/SpaceCatalog';
-import { StarryNightScene } from '../../src/client/scene/environments/StarryNightScene';
+import { StarryNightScene } from '../../src/client/scene/environments/starryNight/StarryNightScene';
 import {
   CosmicBlackHoleScene,
   getCosmicBlackHoleHeight
-} from '../../src/client/scene/environments/CosmicBlackHoleScene';
+} from '../../src/client/scene/environments/cosmic-upgrade/CosmicBlackHoleScene';
 import {
   DEFAULT_COSMIC_BLACKHOLE_CONFIG,
   DEFAULT_STARRY_NIGHT_CONFIG

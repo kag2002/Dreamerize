@@ -188,5 +188,18 @@ describe('profanityFilter (EN + VI rule-based)', () => {
       expect(sim.votingZone.agreeLabel).toBe('Có **');
       expect(sim.votingZone.disagreeLabel).toBe('Không ****');
     });
+
+    it('strips Unicode Bidi isolates, ASCII control characters, and caps oversized inputs against CPU DoS', () => {
+      // Unicode Bidi isolates (LRI/RLI/FSI/PDI) + ASCII control bytes cannot smuggle profanity or corrupt UI
+      const bidiSmuggled = 'v\u2066c\u2069l\u0007 và \u202Efuck\u202C\u0000';
+      const cleaned = sanitizeUserText(bidiSmuggled);
+      expect(cleaned).not.toMatch(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\u202A-\u202E\u2066-\u2069]/);
+      expect(cleaned).toBe('*** và ****');
+
+      // Oversized payload is bounded to 8192 characters without catastrophic slowdown
+      const huge = 'a '.repeat(6000) + 'fuck';
+      const bounded = censorProfanity(huge);
+      expect(bounded.length).toBeLessThanOrEqual(8192);
+    });
   });
 });

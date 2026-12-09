@@ -15,12 +15,12 @@ import {
 } from '../../src/client/scene/framework/SpaceCatalog';
 import type { ZoneDescriptor } from '../../src/client/scene/framework/types';
 import { SpaceEngine } from '../../src/client/scene/SpaceEngine';
-import { StarryNightScene } from '../../src/client/scene/environments/StarryNightScene';
-import { BreezyMeadowScene } from '../../src/client/scene/environments/BreezyMeadowScene';
-import { CosmicBlackHoleScene } from '../../src/client/scene/environments/CosmicBlackHoleScene';
-import { MistyForestScene } from '../../src/client/scene/environments/MistyForestScene';
-import { ParadiseScene } from '../../src/client/scene/environments/ParadiseScene';
-import { GhibliValleyScene } from '../../src/client/scene/environments/GhibliValleyScene';
+import { StarryNightScene } from '../../src/client/scene/environments/starryNight/StarryNightScene';
+import { BreezyMeadowScene } from '../../src/client/scene/environments/breezyMeadow/BreezyMeadowScene';
+import { CosmicBlackHoleScene } from '../../src/client/scene/environments/cosmic-upgrade/CosmicBlackHoleScene';
+import { MistyForestScene } from '../../src/client/scene/environments/mistyForest/MistyForestScene';
+import { ParadiseScene } from '../../src/client/scene/environments/paradise/ParadiseScene';
+import { GhibliValleyScene } from '../../src/client/scene/environments/ghibliValley/GhibliValleyScene';
 
 class DemoFutureWorld extends BaseWorldScene {
   readonly id = 'space-aurora-fjord';

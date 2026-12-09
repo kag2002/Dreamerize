@@ -4,7 +4,7 @@ import {
   VietnamHeritageScene,
   getVietnamHeritageHeight,
   VIETNAM_WATER_LEVEL
-} from '../../src/client/scene/environments/VietnamHeritageScene';
+} from '../../src/client/scene/environments/vietnam/VietnamHeritageScene';
 import { QUALITY_PRESETS } from '../../src/client/scene/vietnam/core/QualityPreset';
 import { ResourceScope } from '../../src/client/scene/vietnam/core/ResourceScope';
 import { ZoneStreamer } from '../../src/client/scene/vietnam/core/ZoneStreamer';
@@ -12,7 +12,7 @@ import { VIETNAM_LANDMARK_REGISTRY } from '../../src/client/scene/vietnam/core/L
 import { PartsBuilder } from '../../src/client/scene/vietnam/geometry/PartsBuilder';
 import { AnimationBus } from '../../src/client/scene/vietnam/core/AnimationBus';
 import { MaterialLibrary } from '../../src/client/scene/vietnam/core/MaterialLibrary';
-import { SignageAtlas } from '../../src/client/scene/environments/vietnamMotifHelpers';
+import { SignageAtlas } from '../../src/client/scene/environments/vietnam/vietnamMotifHelpers';
 import type { ZoneDescriptor } from '../../src/client/scene/vietnam/core/types';
 
 describe('VietnamHeritageScene - Resource Optimization & Budget Gates', () => {

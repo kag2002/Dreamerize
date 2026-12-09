@@ -1866,7 +1866,17 @@ export function createVietnamTerrainMaterial(sunDir: THREE.Vector3): THREE.Shade
                                smoothstep(-344.0, -334.0, xz.y) * (1.0 - smoothstep(-282.0, -270.0, xz.y));
           float canyonFloorMask = (1.0 - smoothstep(80.0, 108.0, abs(xz.x + 560.0))) *
                                   smoothstep(-670.0, -640.0, xz.y) * (1.0 - smoothstep(-530.0, -508.0, xz.y));
-          stoneMask = max(stoneMask, max(max(hueMacroMask, hoiAnMacroMask), max(dongSonMacroMask, max(lotusEsplanade, canyonFloorMask))) * (1.0 - smoothstep(0.18, 0.36, slope)));
+          // Connecting Grand Heritage Causeways bridging Inner Core <-> Outer Macro Sanctuaries
+          float westHueLink = (1.0 - smoothstep(5.5, 8.5, abs(xz.y - 62.0))) *
+                              smoothstep(-655.0, -640.0, xz.x) * (1.0 - smoothstep(-215.0, -195.0, xz.x));
+          float eastHoiAnLink = (1.0 - smoothstep(5.5, 8.5, abs(xz.y - 95.0))) *
+                                smoothstep(205.0, 225.0, xz.x) * (1.0 - smoothstep(630.0, 650.0, xz.x));
+          float westDuongLamLink = (1.0 - smoothstep(5.0, 8.0, abs(xz.x + 645.0))) *
+                                   smoothstep(-185.0, -170.0, xz.y) * (1.0 - smoothstep(70.0, 85.0, xz.y));
+          float westDongSonLink = (1.0 - smoothstep(5.0, 8.0, abs(xz.x + 665.0))) *
+                                  smoothstep(75.0, 90.0, xz.y) * (1.0 - smoothstep(410.0, 425.0, xz.y));
+          float outerCauseways = max(max(westHueLink, eastHoiAnLink), max(westDuongLamLink, westDongSonLink));
+          stoneMask = max(stoneMask, max(max(hueMacroMask, hoiAnMacroMask), max(dongSonMacroMask, max(lotusEsplanade, max(canyonFloorMask, outerCauseways)))) * (1.0 - smoothstep(0.18, 0.36, slope)));
 
           // Dark honed basalt promenade at HistoricalMemoryColonnadeMacro
           if (memMacroMask > 0.01) {

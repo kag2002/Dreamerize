@@ -211,12 +211,18 @@ export function buildVietnamReferenceShowUpgrades(
     buildFn: (
       zoneBuilderCtx: VietnamBuilderContext,
       localAnims: Array<{ uTime: { value: number } }>
-    ) => { group: THREE.Group; onAtmosphere?: MacroAtmoListener }
+    ) => { group: THREE.Group; onAtmosphere?: MacroAtmoListener },
+    pullOffset: [number, number] = [0, 0]
   ): ZoneDescriptor => {
     const spec = VIETNAM_LANDMARK_REGISTRY.byGroupName(groupName);
     if (!spec) {
       throw new Error(`Missing landmark spec for macro zone: ${groupName}`);
     }
+    const [dx, dz] = pullOffset;
+    const shiftedExclusions =
+      dx === 0 && dz === 0
+        ? exclusions
+        : exclusions.map((e) => ({ ...e, x: e.x + dx, z: e.z + dz }));
     return {
       id: spec.id,
       groupName: spec.groupName,
@@ -224,7 +230,7 @@ export function buildVietnamReferenceShowUpgrades(
       center: { x: spec.center[0], z: spec.center[1] },
       radius: spec.radius,
       priority,
-      exclusions,
+      exclusions: shiftedExclusions,
       build: (zoneCtx: ZoneBuildContext): ZoneBuildOutput => {
         const localAnims: Array<{ uTime: { value: number } }> = [];
         const localExtraMaterials: THREE.Material[] = [];
@@ -240,9 +246,15 @@ export function buildVietnamReferenceShowUpgrades(
           extraMaterials: localExtraMaterials,
           extraTextures: localExtraTextures,
           foliageWindUniforms: localFoliageWindUniforms,
-          animatedUniforms: localAnimatedUniforms
+          animatedUniforms: localAnimatedUniforms,
+          getHeight: dx === 0 && dz === 0 ? ctx.getHeight : (x, z) => ctx.getHeight(x + dx, z + dz),
+          getNormal: dx === 0 && dz === 0 ? ctx.getNormal : (x, z) => ctx.getNormal(x + dx, z + dz)
         };
         const built = buildFn(zoneBuilderCtx, localAnims);
+        if (dx !== 0 || dz !== 0) {
+          built.group.position.x += dx;
+          built.group.position.z += dz;
+        }
         for (const m of localExtraMaterials) zoneCtx.scope.trackMaterial(m);
         for (const t of localExtraTextures) zoneCtx.scope.trackTexture(t);
         for (const u of localFoliageWindUniforms) ctx.foliageWindUniforms.push(u);
@@ -280,7 +292,7 @@ export function buildVietnamReferenceShowUpgrades(
         return {
           group: built.group,
           movers: localJunkBoats.length > 0 ? localJunkBoats : undefined,
-          exclusions
+          exclusions: shiftedExclusions
         };
       }
     };
@@ -302,7 +314,8 @@ export function buildVietnamReferenceShowUpgrades(
             res.lampMat.emissiveIntensity = 0.4 + _s.duskAmount * 1.4 + darkNight * 2.0;
           }
         };
-      }
+      },
+      [-140, 70]
     ),
     makeMacroZoneDescriptor(
       'HoiAnGrandLanternQuarter',
@@ -316,7 +329,8 @@ export function buildVietnamReferenceShowUpgrades(
             res.silkMat.emissiveIntensity = glow;
           }
         };
-      }
+      },
+      [-200, -45]
     ),
     makeMacroZoneDescriptor(
       'HoaiRiverNightPromenade',
@@ -332,7 +346,8 @@ export function buildVietnamReferenceShowUpgrades(
             res.flowerMat.emissiveIntensity = 0.25 + s.duskAmount * 1.1 + darkNight * 2.4;
           }
         };
-      }
+      },
+      [-220, -70]
     ),
     makeMacroZoneDescriptor(
       'HueGrandImperialPalace',
@@ -346,7 +361,8 @@ export function buildVietnamReferenceShowUpgrades(
             res.palMat.emissiveIntensity = 0.2 + s.duskAmount * 0.9 + darkNight * 2.5;
           }
         };
-      }
+      },
+      [210, -15]
     ),
     makeMacroZoneDescriptor(
       'DaiLienHoaLotusSanctuary',
@@ -360,7 +376,8 @@ export function buildVietnamReferenceShowUpgrades(
             res.daiSenMat.emissiveIntensity = 0.2 + s.duskAmount * 0.8 + darkNight * 2.1;
           }
         };
-      }
+      },
+      [0, 135]
     ),
     makeMacroZoneDescriptor(
       'DuongLamAncientVillageMacro',
@@ -374,7 +391,8 @@ export function buildVietnamReferenceShowUpgrades(
             res.warmDoorMat.emissiveIntensity = 0.2 + s.duskAmount * 0.8 + darkNight * 1.9;
           }
         };
-      }
+      },
+      [190, 40]
     ),
     makeMacroZoneDescriptor(
       'LongVanLacquerValleyMacro',
@@ -382,7 +400,8 @@ export function buildVietnamReferenceShowUpgrades(
       16,
       (zCtx, localAnims) => ({
         group: buildLongVanLacquerValleyMacro(zCtx, localAnims)
-      })
+      }),
+      [-240, 20]
     ),
     makeMacroZoneDescriptor(
       'DongSonSunSanctuaryMacro',
@@ -396,7 +415,8 @@ export function buildVietnamReferenceShowUpgrades(
             res.drumFaceMat.emissiveIntensity = 0.35 + s.duskAmount * 0.8 + darkNight * 1.1;
           }
         };
-      }
+      },
+      [210, -110]
     ),
     makeMacroZoneDescriptor(
       'TayNguyenBrocadeSanctuaryMacro',
@@ -404,7 +424,8 @@ export function buildVietnamReferenceShowUpgrades(
       18,
       (zCtx) => ({
         group: buildTayNguyenBrocadeSanctuaryMacro(zCtx, sharedBrocTex)
-      })
+      }),
+      [460, -140]
     ),
     makeMacroZoneDescriptor(
       'DatNuocHeroicCanyonMacro',
@@ -412,7 +433,8 @@ export function buildVietnamReferenceShowUpgrades(
       19,
       (zCtx) => ({
         group: buildDatNuocHeroicCanyonMacro(zCtx, sharedDongSonTex)
-      })
+      }),
+      [160, 185]
     ),
     makeMacroZoneDescriptor(
       'HistoricalMemoryColonnadeMacro',
@@ -438,7 +460,8 @@ export function buildVietnamReferenceShowUpgrades(
       21,
       (zCtx, localAnims) => ({
         group: buildTruongSonMonsoonGorgeMacro(zCtx, localAnims)
-      })
+      }),
+      [-200, 140]
     ),
     makeMacroZoneDescriptor(
       'DienBienHighlandCitadelMacro',
@@ -452,7 +475,8 @@ export function buildVietnamReferenceShowUpgrades(
             res.flareMat.emissiveIntensity = 0.6 + darkNight * 2.2;
           }
         };
-      }
+      },
+      [220, 135]
     ),
     makeMacroZoneDescriptor(
       'BachDangGrandArmadaMacro',
@@ -466,7 +490,8 @@ export function buildVietnamReferenceShowUpgrades(
             res.flareMat.emissiveIntensity = 0.6 + darkNight * 2.2;
           }
         };
-      }
+      },
+      [40, 240]
     )
   ];
 

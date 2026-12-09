@@ -696,7 +696,7 @@ export class VietnamHeritageScene implements ISpace {
       mode: this.streamingMode,
       loadRadius: 420,
       unloadRadius: 510,
-      maxBuildMsPerFrame: 6,
+      maxBuildMsPerFrame: 12,
       onZoneLoaded: (handle) => this.handleZoneLoaded(handle),
       onZoneUnloaded: (handle) => this.handleZoneUnloaded(handle)
     });

@@ -1,0 +1,1848 @@
+import * as THREE from 'three';
+import { mulberry32, clamp01 } from '../../../framework/math';
+import {
+  VietnamBuilderContext,
+  mergeNormalized,
+  createArchedWallGeometry,
+  createGableRoofGeometry,
+  createHaLongKarstGeometry,
+  createSculptedRockGeometry,
+  createVietnameseCurvedRoofGeometry,
+  createWavingSilkFlagMaterial
+} from '../vietnamGeometryHelpers';
+import {
+  createSmoothTaperedTubeGeometry,
+  tagMotifIds
+} from '../vietnamMotifHelpers';
+import {
+  getGoldenBridgeCurveAtX
+} from '../../../shaders/vietnamHeritageShader';
+import {
+  createMergedMesh
+} from '../../../vietnam/geometry/PartsBuilder';
+import {
+  createCauVangHaLongMaterialPack,
+  CVHL_ART_UV,
+  CVHL_RELIEF_UV,
+  type CauVangHaLongMaterialPack,
+  type CvhlArtKey,
+  type CvhlReliefKey
+} from '../../../textures/cauVangHaLongPbrTextures';
+import {
+  cvhlPackCache,
+  getOrCreateCvhlPack,
+  remapUvRect,
+  normalizeExtrudeUv,
+  remapRelief,
+  remapArt,
+  makeReliefBox,
+  makeReliefCyl,
+  makeArtPlane,
+  colorizeGeo,
+  addForestTree,
+} from './helpers';
+
+export function buildHaLongBayComplex(
+  ctx: VietnamBuilderContext,
+  updateJunkBoatsCb?: () => void
+): THREE.Group {
+  const pack = getOrCreateCvhlPack(ctx);
+  const group = new THREE.Group();
+  group.name = 'HaLongBayComplex';
+
+  const atlasParts: THREE.BufferGeometry[] = [];
+  const goldParts: THREE.BufferGeometry[] = [];
+  const barkParts: THREE.BufferGeometry[] = [];
+  const leafParts: THREE.BufferGeometry[] = [];
+  const warmGlowParts: THREE.BufferGeometry[] = [];
+  const foliageAnchors: Array<{ x: number; y: number; z: number; scale: number }> = [];
+
+  // --------------------------------------------------------------------------
+  // 1. HÒN TRỐNG MÁI (FIGHTING COCKS AT -28, -410) — TWO COMPLETELY SEPARATE ISLETS WITH CLEAR SKY GAP & OPPOSING BEAKS! (HL-01..HL-09)
+  // --------------------------------------------------------------------------
+  const sculptFightingCock = (
+    seed: number,
+    rad: number,
+    h: number,
+    leanX: number,
+    beakDir: 1 | -1
+  ): THREE.BufferGeometry => {
+    const geo = createHaLongKarstGeometry(seed, rad, h, leanX, 0.22);
+    const p = geo.attributes.position;
+    for (let vi = 0; vi < p.count; vi++) {
+      let vx = p.getX(vi);
+      const vy = p.getY(vi);
+      let vz = p.getZ(vi);
+      const t = clamp01(vy / h);
+      // Heavy wave-undercut narrow pedestal (~38% width at waterline t = 0.08..0.18!)
+      const waist = 1.0 - 0.62 * Math.exp(-Math.pow((t - 0.14) / 0.11, 2.0));
+      vx *= waist * 1.12;
+      vz *= waist * 0.56;
+      // Sharp opposing beak jutting inward at t ~ 0.66..0.82
+      const beakMask = Math.exp(-Math.pow((t - 0.72) / 0.10, 2.0));
+      if (vx * beakDir > 0) {
+        vx += beakDir * beakMask * 2.65 * clamp01(Math.abs(vx) / (rad * 0.55));
+      } else {
+        // Swept rear tail ridge
+        const tailMask = Math.exp(-Math.pow((t - 0.54) / 0.18, 2.0));
+        vx -= beakDir * tailMask * 1.35;
+      }
+      p.setXYZ(vi, vx, vy, vz);
+    }
+    geo.computeVertexNormals();
+    return remapRelief(geo, 'haLongDiagonalKarst');
+  };
+
+  // Separated horizontally by 11.4m (center -33.7 and -22.3) -> crisp open sky/water gap between the two pedestals & facing beaks!
+  const rooster = sculptFightingCock(41, 4.2, 16.2, 1.4, 1);
+  rooster.translate(-33.7, -1.2, -410.0);
+  atlasParts.push(rooster);
+  foliageAnchors.push(
+    { x: -33.2, y: 14.5, z: -410.0, scale: 2.2 },
+    { x: -35.4, y: 11.8, z: -409.5, scale: 1.7 }
+  );
+
+  const hen = sculptFightingCock(47, 3.8, 13.8, -1.3, -1);
+  hen.translate(-22.3, -1.2, -410.0);
+  atlasParts.push(hen);
+  foliageAnchors.push(
+    { x: -22.8, y: 12.2, z: -410.2, scale: 1.9 },
+    { x: -20.6, y: 9.8, z: -409.8, scale: 1.5 }
+  );
+
+  // Item 021: Tidal limestone undercut pale oyster/mineral bands at waterline (y = 0.0..0.7m) of Hòn Trống Mái
+  for (const [bx, bz, br] of [[-33.7, -410.0, 2.25], [-22.3, -410.0, 2.05]]) {
+    const band = remapRelief(new THREE.CylinderGeometry(br, br * 1.12, 0.48, 8), 'chateauAshlarStone');
+    band.scale(1.05, 1.0, 0.58);
+    band.translate(bx, 0.15, bz);
+    atlasParts.push(band);
+  }
+  // Item 022: 3rd smaller accompanying karst sea-stack (*Hòn Con Gà* / reef outcrop) near Hòn Trống Mái
+  const conGa = sculptFightingCock(53, 2.2, 7.6, 0.4, 1);
+  conGa.translate(-42.5, -1.0, -414.5);
+  atlasParts.push(conGa);
+  foliageAnchors.push({ x: -42.3, y: 6.4, z: -414.5, scale: 1.2 });
+
+  // --------------------------------------------------------------------------
+  // 2. HÒN ĐỈNH HƯƠNG (200,000 VND ICON AT 36, -435) — OPEN SEA-ARCH TWIN LEGS, 60° SLAB & TWIN V-NOTCH PEAKS! (HL-10..HL-18)
+  // --------------------------------------------------------------------------
+  const dhX = 36.0;
+  const dhZ = -435.0;
+  // Twin deeply tide-eroded legs spaced 8.6m apart -> wide OPEN daylight sea-arch tunnel right through the bottom!
+  for (const side of [-1, 1]) {
+    const legPts = [
+      new THREE.Vector2(2.4, 0.0),
+      new THREE.Vector2(1.45, 2.2), // Deep tidal undercut waist!
+      new THREE.Vector2(1.75, 4.2),
+      new THREE.Vector2(2.95, 6.2)
+    ];
+    const leg = remapRelief(new THREE.LatheGeometry(legPts, 10), 'haLongDiagonalKarst');
+    leg.scale(1.15, 1.0, 0.72);
+    leg.translate(dhX + side * 4.5, -1.2, dhZ);
+    atlasParts.push(leg);
+  }
+  // Slab-sided overhanging monolithic upper block with twin jagged peaks separated by a sharp central V-notch!
+  const slabShape = new THREE.Shape();
+  slabShape.moveTo(-7.8, 4.8);
+  slabShape.lineTo(-9.2, 8.8);
+  slabShape.lineTo(-8.4, 15.6);
+  slabShape.lineTo(-4.8, 18.8); // Angular left peak
+  slabShape.lineTo(-0.4, 15.2); // Sharp central V-notch cleft!
+  slabShape.lineTo(4.4, 17.8);  // Stepped right peak
+  slabShape.lineTo(9.4, 14.5);
+  slabShape.lineTo(10.2, 8.2);  // Asymmetric overhanging lower-right prow!
+  slabShape.lineTo(7.4, 4.6);
+  slabShape.lineTo(2.4, 5.4);   // Arch ceiling right
+  slabShape.lineTo(0.0, 6.2);   // High open sea-arch crown!
+  slabShape.lineTo(-2.4, 5.4);  // Arch ceiling left
+  slabShape.closePath();
+
+  const dinhHuongSlab = new THREE.ExtrudeGeometry(slabShape, {
+    depth: 4.8,
+    bevelEnabled: true,
+    bevelThickness: 0.75,
+    bevelSize: 0.65,
+    bevelSegments: 2
+  });
+  dinhHuongSlab.translate(0, 0, -2.4);
+  // Subtle organic rock crag displacement so front cliff face looks sculpted & natural!
+  const dhPos = dinhHuongSlab.attributes.position;
+  for (let vi = 0; vi < dhPos.count; vi++) {
+    const px = dhPos.getX(vi);
+    const py = dhPos.getY(vi);
+    const pz = dhPos.getZ(vi);
+    const crag = Math.sin(px * 0.65 + py * 0.45) * 0.32 + Math.cos(py * 0.8 - px * 0.3) * 0.22;
+    dhPos.setXYZ(vi, px + crag * 0.45, py, pz + crag * (pz >= 0 ? 1 : -1));
+  }
+  dinhHuongSlab.computeVertexNormals();
+  normalizeExtrudeUv(dinhHuongSlab);
+  remapRelief(dinhHuongSlab, 'haLongDiagonalKarst');
+  dinhHuongSlab.translate(dhX, -0.6, dhZ);
+  atlasParts.push(dinhHuongSlab);
+
+  // Clinging dwarf karst shrubs inside the central V-cleft & shoulder crests (HL-17)
+  foliageAnchors.push(
+    { x: dhX - 4.6, y: 18.2, z: dhZ, scale: 2.0 },
+    { x: dhX - 0.3, y: 14.9, z: dhZ + 1.2, scale: 1.8 },
+    { x: dhX + 4.5, y: 17.4, z: dhZ, scale: 2.2 },
+    { x: dhX + 7.8, y: 14.2, z: dhZ + 0.8, scale: 1.6 }
+  );
+
+  // Item 021 (cont) & 023: Waterline oyster mineral bands on Hòn Đỉnh Hương legs + hanging stalactites inside open sea-arch
+  for (const side of [-1, 1]) {
+    const legBand = remapRelief(new THREE.CylinderGeometry(1.72, 1.95, 0.46, 7), 'chateauAshlarStone');
+    legBand.scale(1.12, 1.0, 0.72);
+    legBand.translate(dhX + side * 4.5, 0.16, dhZ);
+    atlasParts.push(legBand);
+  }
+  for (const stOff of [-1.4, -0.4, 0.7, 1.6]) {
+    const stal = remapRelief(new THREE.ConeGeometry(0.32, 1.55, 6), 'haLongDiagonalKarst');
+    stal.rotateX(Math.PI);
+    stal.translate(dhX + stOff, 4.45, dhZ);
+    atlasParts.push(stal);
+  }
+
+  // --------------------------------------------------------------------------
+  // 3. SURROUNDING STRATIFIED LIMESTONE KARSTS (CLEAR OF CẦU VÀNG AT z=-145 & CLEAR SIGHTLINE BEHIND HERO ISLETS!) (CW-26, HL-24..30)
+  // --------------------------------------------------------------------------
+  const rand = mulberry32(991042);
+  const karstSpecs: Array<[number, number, number, number]> = [
+    // Far emerald bay skyline karsts (z <= -290, NEVER touching Cầu Vàng at z = -145!)
+    [-165, -360, 18, 46], [-115, -395, 16, 42], [-88, -465, 22, 54],
+    [-118, -515, 20, 48], [-128, -555, 24, 56], [122, -555, 22, 52],
+    [88, -510, 20, 46], [165, -475, 24, 58], [210, -415, 19, 44],
+    [-215, -485, 26, 62], [-145, -580, 28, 66], [-65, -630, 25, 60],
+    [25, -650, 28, 64], [115, -620, 24, 56], [195, -580, 26, 62],
+    [-95, -315, 13, 32], [185, -340, 16, 38], [240, -355, 18, 42],
+    // Item 028 (Area Expansion): Distant northern Hạ Long Bay horizon karsts (z = -590..-680)
+    [-250, -640, 28, 64], [-110, -675, 30, 68], [70, -680, 28, 66], [235, -635, 26, 58]
+  ];
+  // Item 029: Coastal karst sea-tunnel grotto arch (*Hang Luồn* motif) on western karst flank (x = -95, z = -315)
+  const luonArch = remapRelief(
+    normalizeExtrudeUv(createArchedWallGeometry(16.0, 12.5, 9.5, 6.2, 4.6)),
+    'haLongDiagonalKarst'
+  );
+  luonArch.translate(-95, -1.2, -304);
+  atlasParts.push(luonArch);
+  karstSpecs.forEach(([kx, kz, kr, kh], idx) => {
+    const kGeo = remapRelief(
+      createHaLongKarstGeometry(200 + idx * 31, kr, kh, (rand() - 0.5) * 4.5, 0.25),
+      'haLongDiagonalKarst'
+    );
+    kGeo.translate(kx, -2.5, kz);
+    atlasParts.push(kGeo);
+    // Lush multi-tier tropical karst rainforest draping 80%+ of limestone summits, shoulders & mid-cliff ledges (matches 04_vinh_ha_long_hon_trong_mai.jpg!)
+    const crownClusters = 16 + Math.floor(kr * 0.45);
+    for (let c = 0; c < crownClusters; c++) {
+      const a = (c / crownClusters) * Math.PI * 2 + rand() * 0.45;
+      const tier = c % 3;
+      const heightFrac = tier === 0 ? 0.86 + rand() * 0.14 : tier === 1 ? 0.62 + rand() * 0.24 : 0.34 + rand() * 0.28;
+      // Place clusters proud of the outer limestone face & across the rounded summit dome so greenery drapes visibly down the cliffs
+      const rr =
+        tier === 0
+          ? kr * (0.12 + rand() * 0.62)
+          : tier === 1
+            ? kr * (0.68 + rand() * 0.28)
+            : kr * (0.82 + rand() * 0.22);
+      foliageAnchors.push({
+        x: kx + Math.cos(a) * rr,
+        y: kh * heightFrac - 2.0,
+        z: kz + Math.sin(a) * rr,
+        scale: tier === 0 ? 5.6 + rand() * 3.2 : 4.2 + rand() * 2.8
+      });
+    }
+  });
+
+  // --------------------------------------------------------------------------
+  // 4. LÀNG CHÀI CỬA VẠN FLOATING FISHING VILLAGE AT (108, -362) (HJ-13..HJ-23)
+  // Varied coastal plank houses, corrugated roofs, verandas, pontoon drums, bridged gangways, submerged fish cages, bougainvillea & moored sampans!
+  // --------------------------------------------------------------------------
+  const cuaVanHouses: Array<[number, number, number, number, number, CvhlReliefKey]> = [
+    [98, -360, 0.14, 4.6, 3.8, 'cuaVanTurquoisePlank'],
+    [108, -364, -0.06, 5.2, 4.1, 'cuaVanOchrePlank'],
+    [118, -361, 0.12, 4.4, 3.6, 'cuaVanTurquoisePlank'],
+    [102, -351, -0.10, 4.8, 3.9, 'cuaVanOchrePlank'],
+    [113, -352, 0.08, 4.5, 3.7, 'cuaVanTurquoisePlank'],
+    [123, -354, -0.14, 4.2, 3.5, 'cuaVanOchrePlank']
+  ];
+
+  cuaVanHouses.forEach(([fx, fz, ry, hw, hd, wallKey], idx) => {
+    const rw = hw + 2.4;
+    const rd = hd + 2.2;
+    // Planked timber raft deck + perimeter curb
+    atlasParts.push(
+      makeReliefBox(rw, 0.26, rd, 'weatheredPierPlank', fx, 0.30, fz, ry)
+    );
+    // Strapped blue/white cylindrical buoyancy barrels (phuy nhựa) beneath raft joists (HJ-16)
+    for (const bx of [-rw * 0.38, 0, rw * 0.38]) {
+      const barrel = remapRelief(new THREE.CylinderGeometry(0.28, 0.28, rd * 0.88, 8), 'slateMansardRoof');
+      barrel.rotateX(Math.PI * 0.5);
+      barrel.translate(bx, 0.06, 0);
+      barrel.rotateY(ry);
+      barrel.translate(fx, 0, fz);
+      atlasParts.push(barrel);
+    }
+    // Weathered vertical coastal timber plank house body + recessed porch veranda + corrugated gable roof (HJ-13..15)
+    atlasParts.push(
+      makeReliefBox(hw, 2.55, hd, wallKey, fx, 1.65, fz, ry)
+    );
+    const roof = remapRelief(createGableRoofGeometry(hw + 0.9, hd + 1.1, 1.15, 0.14, 'x'), 'corrugatedTinRoof');
+    roof.rotateY(ry);
+    roof.translate(fx, 2.92, fz);
+    atlasParts.push(roof);
+
+    // Front porch awning posts + warm porch bulb (HJ-15, HJ-22)
+    for (const px of [-hw * 0.42, hw * 0.42]) {
+      const post = remapRelief(new THREE.CylinderGeometry(0.06, 0.07, 2.45, 6), 'weatheredPierPlank');
+      post.translate(px, 1.60, hd * 0.5 + 0.65);
+      post.rotateY(ry);
+      post.translate(fx, 0, fz);
+      atlasParts.push(post);
+    }
+    const bulb = new THREE.SphereGeometry(0.09, 6, 5);
+    bulb.translate(0, 2.65, hd * 0.5 + 0.52);
+    bulb.rotateY(ry);
+    bulb.translate(fx, 0, fz);
+    warmGlowParts.push(bulb);
+
+    // Lush multi-stem potted Bougainvillea (*hoa giấy*) crossed botanical leafAtlas sprays (replaces cartoon sphere!)
+    const pot = remapRelief(new THREE.CylinderGeometry(0.26, 0.18, 0.36, 8), 'corrugatedTinRoof');
+    pot.translate(-hw * 0.48, 0.58, hd * 0.5 + 0.45);
+    pot.rotateY(ry);
+    pot.translate(fx, 0, fz);
+    atlasParts.push(pot);
+    const localB = new THREE.Vector3(-hw * 0.48, 1.05, hd * 0.5 + 0.45).applyAxisAngle(new THREE.Vector3(0, 1, 0), ry);
+    for (let k = 0; k < 2; k++) {
+      const bloomPlane = new THREE.PlaneGeometry(0.92, 0.78);
+      bloomPlane.rotateY(ry + k * Math.PI * 0.5);
+      bloomPlane.translate(fx + localB.x, localB.y, fz + localB.z);
+      colorizeGeo(bloomPlane, k === 0 ? 0xc92a76 : 0x387832);
+      leafParts.push(bloomPlane);
+    }
+
+    // Authentic 3D submerged floating fish-farming cage (*lồng bè nuôi cá*) beside alternate rafts (HJ-18)
+    if (idx < 3) {
+      const cx = fx + 0.5;
+      const cz = fz + rd * 0.5 + 2.2;
+      for (const s of [-1.45, 1.45]) {
+        atlasParts.push(
+          makeReliefBox(3.1, 0.18, 0.34, 'weatheredPierPlank', cx, 0.24, cz + s),
+          makeReliefBox(0.34, 0.18, 3.1, 'weatheredPierPlank', cx + s, 0.24, cz)
+        );
+      }
+      // Submerged dark fish-net pen descending into water
+      atlasParts.push(makeReliefBox(2.5, 0.85, 2.5, 'greenSteelPier', cx, -0.25, cz));
+    }
+  });
+
+  // Bridged inter-raft gangways physically linking neighboring rafts + bamboo handrails (HJ-17)
+  const gangways: Array<[number, number, number, number]> = [
+    [98, -360, 108, -364],
+    [108, -364, 118, -361],
+    [102, -351, 113, -352],
+    [113, -352, 123, -354],
+    [108, -364, 113, -352]
+  ];
+  for (const [x0, z0, x1, z1] of gangways) {
+    const len = Math.hypot(x1 - x0, z1 - z0);
+    const ang = -Math.atan2(z1 - z0, x1 - x0);
+    const mx = (x0 + x1) * 0.5;
+    const mz = (z0 + z1) * 0.5;
+    atlasParts.push(
+      makeReliefBox(len, 0.16, 1.15, 'weatheredPierPlank', mx, 0.32, mz, ang),
+      makeReliefBox(len, 0.06, 0.06, 'weatheredPierPlank', mx, 1.02, mz + 0.52, ang)
+    );
+  }
+  // Cửa Vạn village signboard mounted proudly at front cove entrance (HJ-22)
+  atlasParts.push(
+    makeReliefBox(3.4, 1.15, 0.14, 'weatheredPierPlank', 102.0, 2.1, -347.2),
+    makeArtPlane(3.25, 1.02, 'cuaVanVillageSign', 102.0, 2.1, -347.11, 0)
+  );
+  // 3 Moored wooden rowing sampans (*Thuyền Nan*) alongside Cửa Vạn rafts (HJ-21)
+  for (const [sx, sz, syaw] of [[93.5, -355.0, 0.45], [107.2, -347.5, -0.28], [126.5, -358.0, 0.85]]) {
+    const sHull = remapRelief(new THREE.CylinderGeometry(0.42, 0.24, 4.8, 8), 'mahoganyJunkHull');
+    sHull.scale(1.0, 1.0, 0.65);
+    sHull.rotateZ(Math.PI * 0.5);
+    sHull.rotateY(syaw);
+    sHull.translate(sx, 0.18, sz);
+    atlasParts.push(sHull);
+  }
+  // Item 024: Bamboo-woven coracle boats (*thuyền thúng*) moored alongside Cửa Vạn rafts
+  for (const [tx, tz] of [[96.2, -365.5], [115.8, -346.2]]) {
+    const coracle = remapRelief(new THREE.CylinderGeometry(0.82, 0.52, 0.42, 7), 'weatheredPierPlank');
+    coracle.translate(tx, 0.20, tz);
+    atlasParts.push(coracle);
+  }
+  // Item 025 & 026: Aquaculture net-pen posts, red/yellow mooring buoys & leaning wooden oars at Cửa Vạn
+  for (const [bx, bz] of [[95.5, -350.5], [120.5, -350.0], [109.5, -368.5]]) {
+    const buoy = remapRelief(new THREE.SphereGeometry(0.28, 6, 5), 'corrugatedTinRoof');
+    buoy.translate(bx, 0.12, bz);
+    atlasParts.push(buoy);
+  }
+  for (const [ox, oz] of [[98.8, -357.8], [113.6, -349.8]]) {
+    atlasParts.push(
+      makeReliefCyl(0.035, 0.04, 2.4, 5, 'weatheredPierPlank', ox, 1.35, oz, 0.28, 0, 0.15)
+    );
+  }
+  // Item 027 (Area Expansion): Cửa Vạn floating cultural/schoolhouse pavilion raft (*Nhà Văn Hóa Cửa Vạn*)
+  atlasParts.push(
+    makeReliefBox(9.2, 0.28, 6.8, 'weatheredPierPlank', 117.0, 0.30, -342.0),
+    makeReliefBox(7.2, 2.85, 5.0, 'cuaVanOchrePlank', 117.0, 1.85, -342.0),
+    remapRelief(createGableRoofGeometry(8.4, 6.2, 1.45, 0.15, 'x'), 'corrugatedTinRoof').translate(117.0, 3.28, -342.0)
+  );
+
+  // --------------------------------------------------------------------------
+  // 5. ĐẢO TI TỐP — STEPPED FORESTED HILL, EXPANDED CRESCENT BEACH, COHESIVE L-JETTY, 6 PALMS, EXPOSED STAIRS & SUMMIT HEXAGONAL PAVILION (HJ-24..HJ-32)
+  // --------------------------------------------------------------------------
+  const ttX = 136.0;
+  const ttZ = -418.0;
+  // Wide stepped karst hill (never swallows stairs or summit pavilion! HJ-24)
+  const tiTopHill = remapRelief(createHaLongKarstGeometry(777, 17.5, 22.0, 0.0, 0.16), 'haLongDiagonalKarst');
+  tiTopHill.scale(1.18, 1.0, 0.92);
+  tiTopHill.translate(ttX, -1.8, ttZ);
+  atlasParts.push(tiTopHill);
+  for (let c = 0; c < 18; c++) {
+    const a = (c / 18) * Math.PI * 2;
+    // Keep front staircase corridor clear (z > ttZ + 6 near x = ttX)
+    const ox = Math.cos(a) * (7.2 + (c % 3) * 3.8);
+    const oz = Math.sin(a) * (6.2 + (c % 3) * 3.4);
+    if (oz > 4.5 && Math.abs(ox) < 4.5) continue;
+    foliageAnchors.push({
+      x: ttX + ox,
+      y: 6.5 + (c % 4) * 3.6,
+      z: ttZ + oz,
+      scale: 3.2 + (c % 3) * 0.8
+    });
+  }
+
+  // Expanded golden-white crescent sandy beach (HJ-25)
+  const sandCrescent = remapRelief(new THREE.CylinderGeometry(12.2, 13.8, 0.95, 14), 'goldenBeachSand');
+  sandCrescent.scale(1.22, 1.0, 0.58);
+  sandCrescent.translate(ttX, 0.12, ttZ + 14.5);
+  atlasParts.push(sandCrescent);
+
+  // Cohesive L-shaped timber tourist arrival pier with pilings & side railings (HJ-26)
+  atlasParts.push(
+    makeReliefBox(3.0, 0.26, 13.5, 'weatheredPierPlank', ttX + 6.5, 0.68, ttZ + 22.5),
+    makeReliefBox(7.2, 0.26, 2.8, 'weatheredPierPlank', ttX + 9.2, 0.68, ttZ + 28.0),
+    makeReliefBox(2.6, 0.92, 0.14, 'weatheredPierPlank', ttX - 3.5, 1.65, ttZ + 12.2),
+    makeArtPlane(2.45, 0.80, 'tiTopIslandSign', ttX - 3.5, 1.65, ttZ + 12.3, 0)
+  );
+  for (let pz = ttZ + 17; pz <= ttZ + 29; pz += 3.0) {
+    for (const ox of [-1.25, 1.25]) {
+      atlasParts.push(
+        makeReliefCyl(0.12, 0.14, 2.6, 6, 'weatheredPierPlank', ttX + 6.5 + ox, -0.45, pz),
+        // Item 030: Timber handrail posts & mooring cleats along Đảo Ti Tốp arrival jetty
+        makeReliefCyl(0.06, 0.07, 1.05, 6, 'weatheredPierPlank', ttX + 6.5 + ox, 1.25, pz)
+      );
+    }
+  }
+  for (const oz of [-1.15, 1.15]) {
+    atlasParts.push(
+      makeReliefCyl(0.12, 0.14, 2.6, 6, 'weatheredPierPlank', ttX + 12.2, -0.45, ttZ + 28.0 + oz)
+    );
+  }
+  // Item 031 & 032: Ti Tốp stone retaining seawall, timber beachside kiosk & cosmonaut memorial stele
+  atlasParts.push(
+    makeReliefBox(16.0, 0.85, 0.45, 'chateauAshlarStone', ttX - 1.5, 0.62, ttZ + 11.4),
+    makeReliefBox(3.4, 2.35, 2.6, 'weatheredPierPlank', ttX - 9.8, 1.65, ttZ + 12.6),
+    remapRelief(createGableRoofGeometry(4.0, 3.2, 0.95, 0.14, 'x'), 'corrugatedTinRoof').translate(ttX - 9.8, 2.82, ttZ + 12.6),
+    makeReliefBox(1.15, 2.1, 0.42, 'chateauAshlarStone', ttX + 2.6, 1.65, ttZ + 11.6)
+  );
+  // Item 036: Emerald sea-grass/kelp rock-shelf accents around Đảo Ti Tốp & Cửa Vạn shallows
+  for (const [kx, kz] of [[ttX - 12.5, ttZ + 17.5], [ttX + 12.5, ttZ + 18.0], [95.0, -347.5]]) {
+    const reef = remapRelief(createSculptedRockGeometry(3601 + Math.round(kx), 1.6, 0.75, 1.4, 1), 'giantHandMossyStone');
+    reef.translate(kx, 0.02, kz);
+    atlasParts.push(reef);
+  }
+  // 4 Full-scale beach parasols + wooden loungers (HJ-27)
+  for (const [bx, bz] of [[ttX - 7.5, ttZ + 15.2], [ttX - 3.2, ttZ + 16.0], [ttX + 1.5, ttZ + 16.0], [ttX + 4.8, ttZ + 15.2]]) {
+    atlasParts.push(
+      makeReliefCyl(0.06, 0.07, 2.5, 6, 'weatheredPierPlank', bx, 1.45, bz),
+      makeReliefCyl(0.12, 1.45, 0.62, 8, 'corrugatedTinRoof', bx, 2.85, bz),
+      makeReliefBox(0.85, 0.26, 1.85, 'weatheredPierPlank', bx + 0.45, 0.72, bz)
+    );
+  }
+  // 5 Spaced multi-frond leaning coconut palms (deduplicated! HJ-28)
+  for (const [px, pz, lx] of [
+    [ttX - 11.2, ttZ + 12.8, -1.6],
+    [ttX - 6.8, ttZ + 11.6, -0.9],
+    [ttX + 0.5, ttZ + 11.2, 0.4],
+    [ttX + 6.4, ttZ + 11.8, 1.1],
+    [ttX + 10.8, ttZ + 13.0, 1.6]
+  ]) {
+    const pCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(px, 0.45, pz),
+      new THREE.Vector3(px + lx * 0.5, 3.4, pz + 0.8),
+      new THREE.Vector3(px + lx, 6.4, pz + 1.8)
+    ]);
+    barkParts.push(createSmoothTaperedTubeGeometry(pCurve, 8, 6, (t) => 0.22 - t * 0.10));
+    const top = pCurve.getPoint(1);
+    for (let f = 0; f < 10; f++) {
+      const fa = (f / 10) * Math.PI * 2;
+      const frond = new THREE.PlaneGeometry(0.85, 3.1);
+      frond.rotateX(1.05);
+      frond.rotateY(fa);
+      frond.translate(top.x + Math.sin(fa) * 1.15, top.y - 0.15, top.z + Math.cos(fa) * 1.15);
+      colorizeGeo(frond, f % 2 === 0 ? 0x2e7d32 : 0x439c40);
+      leafParts.push(frond);
+    }
+  }
+  // Exposed stone staircase climbing front slope to prominent Summit 2-Tier Hexagonal Pavilion (*Lầu Vọng Cảnh*) (HJ-29..30)
+  for (let s = 0; s < 26; s++) {
+    const t = s / 25;
+    const sy = 1.0 + t * 19.6;
+    const sz = ttZ + 11.8 - t * 10.2;
+    const sx = ttX + Math.sin(t * Math.PI * 1.5) * 2.2;
+    atlasParts.push(makeReliefBox(1.85, 0.78, 0.85, 'chateauAshlarStone', sx, sy, sz));
+  }
+  // Summit Hexagonal Terrace & 2-Tier Red-Roofed Pavilion (*Lầu Vọng Cảnh*) clearly silhouetted against sky!
+  const pavY = 20.6;
+  atlasParts.push(
+    makeReliefCyl(4.6, 5.2, 1.1, 6, 'chateauAshlarStone', ttX, pavY - 0.45, ttZ),
+    makeReliefCyl(4.4, 4.4, 0.65, 6, 'chateauAshlarStone', ttX, pavY + 0.35, ttZ)
+  );
+  for (let c = 0; c < 6; c++) {
+    const a = (c / 6) * Math.PI * 2;
+    atlasParts.push(
+      makeReliefCyl(0.16, 0.18, 3.4, 8, 'corrugatedTinRoof', ttX + Math.cos(a) * 3.1, pavY + 1.85, ttZ + Math.sin(a) * 3.1)
+    );
+  }
+  atlasParts.push(
+    makeReliefCyl(1.8, 4.4, 1.65, 6, 'corrugatedTinRoof', ttX, pavY + 4.35, ttZ),
+    makeReliefCyl(1.75, 1.75, 0.72, 6, 'mahoganyJunkHull', ttX, pavY + 5.45, ttZ),
+    makeReliefCyl(0.18, 2.85, 1.55, 6, 'corrugatedTinRoof', ttX, pavY + 6.45, ttZ)
+  );
+  const tiTopFin = new THREE.SphereGeometry(0.28, 6, 5);
+  tiTopFin.translate(ttX, pavY + 7.45, ttZ);
+  goldParts.push(tiTopFin);
+
+  // --------------------------------------------------------------------------
+  // 6. INSTANCED LUSH TROPICAL KARST RAINFOREST CROWNS (HL-26, HJ-31) - AUTHENTIC VỊNH HẠ LONG CANOPY
+  // --------------------------------------------------------------------------
+  const cardParts: THREE.BufferGeometry[] = [];
+  for (let c = 0; c < 3; c++) {
+    const p = new THREE.PlaneGeometry(2.8, 2.3);
+    p.translate(0, 0.90, 0);
+    p.rotateY((c / 3) * Math.PI);
+    p.rotateX((c % 2 === 0 ? 1 : -1) * 0.24);
+    cardParts.push(p);
+  }
+  const crownCap = new THREE.PlaneGeometry(2.7, 2.7);
+  crownCap.rotateX(-Math.PI * 0.5);
+  crownCap.translate(0, 1.38, 0);
+  cardParts.push(crownCap);
+  const foliageGeo = mergeNormalized(cardParts);
+  const karstFoliageMat = ctx.materialLib
+    ? ctx.materialLib.getOrCreateStandard({
+        color: '#2d6127',
+        map: ctx.pbr.leafAtlas,
+        alphaTest: 0.42,
+        roughness: 0.84,
+        side: THREE.DoubleSide
+      })
+    : ctx.materials.stone;
+
+  const karstFoliage = new THREE.InstancedMesh(foliageGeo, karstFoliageMat, foliageAnchors.length);
+  karstFoliage.name = 'HaLongKarstFoliage';
+  const dummy = new THREE.Matrix4();
+  const col = new THREE.Color();
+  const tmpPos = new THREE.Vector3();
+  const tmpQuat = new THREE.Quaternion();
+  const tmpScale = new THREE.Vector3();
+  const yAxis = new THREE.Vector3(0, 1, 0);
+  foliageAnchors.forEach((fa, i) => {
+    const fScale = Math.min(8.6, Math.max(1.35, fa.scale * 1.12));
+    tmpPos.set(fa.x, fa.y, fa.z);
+    tmpQuat.setFromAxisAngle(yAxis, rand() * Math.PI * 2);
+    tmpScale.set(fScale, fScale * 0.85, fScale);
+    dummy.compose(tmpPos, tmpQuat, tmpScale);
+    karstFoliage.setMatrixAt(i, dummy);
+    col.setHSL(0.28 + rand() * 0.06, 0.48 + rand() * 0.12, 0.22 + rand() * 0.14);
+    karstFoliage.setColorAt(i, col);
+  });
+  karstFoliage.instanceMatrix.needsUpdate = true;
+  if (karstFoliage.instanceColor) karstFoliage.instanceColor.needsUpdate = true;
+  group.add(karstFoliage);
+
+  // --------------------------------------------------------------------------
+  // 7. 3 HERO SAILING BAT-WING WOODEN JUNK BOATS (*THUYỀN BUỒM CÁNH DƠI*) (HJ-01..HJ-12)
+  // Deep mahogany lofted hull, twin burnt-orange trim, multi-deck shuttered cabin, sun-deck railings & parasols,
+  // twin raked masts with burnt-sienna bat-wing sails + 11 bamboo battens, warm lanterns & waving Vietnamese flag!
+  // --------------------------------------------------------------------------
+  const evalBatWingPoint = (xn: number, yn: number, w: number, h: number): THREE.Vector3 => {
+    const fanSweep = 0.58 + 0.56 * Math.sin(yn * Math.PI * 0.78) + 0.18 * yn;
+    const x = (xn - 0.16) * w * fanSweep;
+    const yardTilt = xn * Math.tan((32 * Math.PI) / 180) * w * (0.28 + 0.72 * yn);
+    const y = (yn - 0.5) * h + yardTilt * 0.58;
+    const billow = Math.sin(xn * Math.PI) * Math.sin(yn * Math.PI) * 0.55;
+    return new THREE.Vector3(x, y, billow);
+  };
+
+  const createBatWingSailGeo = (w: number, h: number): THREE.BufferGeometry => {
+    const geo = new THREE.PlaneGeometry(w, h, 6, 6);
+    const pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const xn = pos.getX(i) / w + 0.5;
+      const yn = pos.getY(i) / h + 0.5;
+      const p = evalBatWingPoint(xn, yn, w, h);
+      pos.setXYZ(i, p.x, p.y, p.z);
+    }
+    geo.computeVertexNormals();
+    return remapArt(geo, 'batWingSailCanvas');
+  };
+
+  const flagHandle = createWavingSilkFlagMaterial();
+  ctx.extraMaterials.push(flagHandle.material);
+  ctx.animatedUniforms?.push(flagHandle.uniforms);
+
+  const dsOpts: THREE.MeshStandardMaterialParameters = {
+    roughness: 0.76,
+    side: THREE.DoubleSide
+  };
+  if (pack.cauVangHaLongMasterAtlasMat.map) dsOpts.map = pack.cauVangHaLongMasterAtlasMat.map;
+  if (pack.cauVangHaLongMasterAtlasMat.normalMap) dsOpts.normalMap = pack.cauVangHaLongMasterAtlasMat.normalMap;
+  const doubleSidedAtlasMat = ctx.materialLib
+    ? ctx.materialLib.getOrCreateStandard(dsOpts)
+    : pack.cauVangHaLongMasterAtlasMat;
+
+  const boatConfigs = [
+    { cx: 135, cz: -388, rx: 14, rz: 10, speed: 0.08, phase: 0.4, scale: 1.65 },  // Hero Junk #1 cruising in deep emerald bay framing Cửa Vạn! (depth h = -2.2m)
+    { cx: -115, cz: -435, rx: 20, rz: 14, speed: 0.06, phase: 2.1, scale: 1.75 },  // Mid-bay Junk #2 framing Hòn Trống Mái & Đỉnh Hương in deep open water! (h = -2.2m)
+    { cx: -165, cz: -495, rx: 22, rz: 15, speed: 0.05, phase: 4.3, scale: 1.60 }   // Outer Bay Junk #3 in deep open bay! (h = -2.2m)
+  ];
+
+  boatConfigs.forEach((bc, idx) => {
+    const boat = new THREE.Group();
+    boat.name = `HaLongJunkBoat_${idx + 1}`;
+    const bAtlas: THREE.BufferGeometry[] = [];
+    const bGold: THREE.BufferGeometry[] = [];
+    const bGlow: THREE.BufferGeometry[] = [];
+
+    // Lofted curved deep mahogany hull (upturned pointed prow + raised transom stern)
+    const stations = [
+      { x: -4.5, halfBeam: 0.55, keelY: 0.22, sheerY: 1.48 },
+      { x: -3.2, halfBeam: 1.05, keelY: -0.30, sheerY: 1.10 },
+      { x: -1.4, halfBeam: 1.38, keelY: -0.64, sheerY: 0.88 },
+      { x: 0.4, halfBeam: 1.42, keelY: -0.68, sheerY: 0.86 },
+      { x: 2.1, halfBeam: 1.18, keelY: -0.50, sheerY: 0.98 },
+      { x: 3.6, halfBeam: 0.65, keelY: -0.15, sheerY: 1.28 },
+      { x: 4.6, halfBeam: 0.16, keelY: 0.30, sheerY: 1.62 },
+      { x: 5.1, halfBeam: 0.03, keelY: 0.68, sheerY: 1.85 }
+    ];
+    const profU = [-1.0, -0.82, -0.45, 0.0, 0.45, 0.82, 1.0];
+    const profY = [1.0, 0.42, 0.08, 0.0, 0.08, 0.42, 1.0];
+    const positions: number[] = [];
+    const uvs: number[] = [];
+    const indices: number[] = [];
+    const stride = profU.length;
+
+    for (let si = 0; si < stations.length; si++) {
+      const st = stations[si];
+      const uCoord = si / (stations.length - 1);
+      for (let pi = 0; pi < stride; pi++) {
+        positions.push(st.x, THREE.MathUtils.lerp(st.keelY, st.sheerY, profY[pi]), profU[pi] * st.halfBeam);
+        uvs.push(uCoord, pi / (stride - 1));
+      }
+    }
+    for (let si = 0; si < stations.length - 1; si++) {
+      for (let pi = 0; pi < stride - 1; pi++) {
+        const a = si * stride + pi;
+        const b = (si + 1) * stride + pi;
+        const c = (si + 1) * stride + pi + 1;
+        const d = si * stride + pi + 1;
+        indices.push(a, b, d, b, c, d);
+      }
+      const p0 = si * stride;
+      const s0 = si * stride + (stride - 1);
+      const p1 = (si + 1) * stride;
+      const s1 = (si + 1) * stride + (stride - 1);
+      indices.push(p0, s0, s1, p0, s1, p1);
+    }
+    const hullGeo = new THREE.BufferGeometry();
+    hullGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    hullGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    hullGeo.setIndex(indices);
+    hullGeo.computeVertexNormals();
+    bAtlas.push(remapRelief(hullGeo, 'mahoganyJunkHull'));
+
+    // Multi-deck cabin with shuttered amber-lit windows + projecting eaves + dense sun-deck balustrade (HJ-04..06)
+    bAtlas.push(
+      makeReliefBox(5.2, 1.35, 2.25, 'junkCabinShutter', -0.65, 1.55, 0),
+      makeReliefBox(5.6, 0.14, 2.55, 'mahoganyJunkHull', -0.65, 2.26, 0),
+      makeReliefBox(3.4, 1.05, 1.85, 'junkCabinShutter', -1.25, 2.84, 0),
+      makeReliefBox(3.8, 0.14, 2.15, 'mahoganyJunkHull', -1.25, 3.42, 0)
+    );
+    // Dense wooden sun-deck railings + 2 canvas deck parasols + orange-white lifebuoys (HJ-06..07)
+    for (const sz of [-1.08, 1.08]) {
+      bAtlas.push(makeReliefBox(4.8, 0.07, 0.07, 'mahoganyJunkHull', -0.6, 2.88, sz));
+      for (let bx = -2.8; bx <= 1.6; bx += 0.45) {
+        bAtlas.push(makeReliefBox(0.05, 0.56, 0.05, 'mahoganyJunkHull', bx, 2.58, sz));
+      }
+      // Lifebuoy hung on side rail
+      const buoy = remapRelief(new THREE.TorusGeometry(0.20, 0.06, 5, 8), 'corrugatedTinRoof');
+      buoy.translate(-0.2, 2.58, sz * 1.06);
+      bAtlas.push(buoy);
+    }
+    // Sun-deck canvas parasol + Item 035: Sun-deck lounge chairs
+    bAtlas.push(
+      makeReliefCyl(0.04, 0.05, 1.5, 6, 'mahoganyJunkHull', -2.2, 4.15, 0),
+      makeReliefCyl(0.08, 1.05, 0.42, 8, 'chateauAshlarStone', -2.2, 4.95, 0),
+      makeReliefBox(1.35, 0.18, 0.58, 'weatheredPierPlank', -0.4, 3.58, -0.55),
+      makeReliefBox(1.35, 0.18, 0.58, 'weatheredPierPlank', -0.4, 3.58, 0.55)
+    );
+
+    // Item 034: Stern rudder blade & bow anchor winch on each Junk Boat
+    bAtlas.push(
+      makeReliefBox(0.85, 1.25, 0.12, 'mahoganyJunkHull', -4.7, 0.35, 0),
+      makeReliefCyl(0.22, 0.22, 0.55, 8, 'mahoganyJunkHull', 4.15, 1.55, 0, 0, Math.PI * 0.5, 0)
+    );
+
+    // Twin raked masts + yards + rigging + Item 033: 11-batten sail yards & shrouds + carved dragon prow + warm deck lanterns (HJ-03, HJ-10..11)
+    bAtlas.push(
+      makeReliefCyl(0.08, 0.13, 7.6, 8, 'mahoganyJunkHull', 0.55, 4.5, 0, 0, 0, 0.06),
+      makeReliefCyl(0.06, 0.10, 5.6, 8, 'mahoganyJunkHull', 2.65, 3.6, 0, 0, 0, -0.05),
+      makeReliefCyl(0.04, 0.06, 1.6, 6, 'mahoganyJunkHull', 5.2, 1.95, 0, 0, 0, -1.15), // Bowsprit
+      // Shroud stays anchoring main mast to deck gunwales
+      makeReliefCyl(0.02, 0.02, 6.2, 4, 'mahoganyJunkHull', 0.55, 4.2, -0.58, 0.22, 0, 0),
+      makeReliefCyl(0.02, 0.02, 6.2, 4, 'mahoganyJunkHull', 0.55, 4.2, 0.58, -0.22, 0, 0)
+    );
+    // 11 bamboo battens across main sail
+    for (let bt = 0; bt < 11; bt++) {
+      const by = 2.25 + bt * 0.44;
+      bAtlas.push(makeReliefCyl(0.025, 0.025, 3.4, 4, 'weatheredPierPlank', 0.85, by, 0.12, 0, Math.PI * 0.5, 0.32));
+    }
+    const prowScroll = new THREE.ConeGeometry(0.22, 0.72, 6);
+    prowScroll.rotateZ(-0.65);
+    prowScroll.translate(5.15, 1.98, 0);
+    bGold.push(prowScroll);
+    for (const [lx, ly, lz] of [[4.85, 2.15, 0], [1.95, 2.12, 1.12], [1.95, 2.12, -1.12], [-3.2, 2.12, 0]]) {
+      const lOrb = new THREE.SphereGeometry(0.14, 6, 5);
+      lOrb.translate(lx, ly, lz);
+      bGlow.push(lOrb);
+    }
+
+    // Wave 15 Real-Photo Junk Boat Upgrades (castShadow = false):
+    // Fore-sail 7 bamboo battens, traditional bow boat-eyes (Mắt Thuyền), stern wooden tiller, masthead gaff spars & cabin window eaves
+    const bW15Detail: THREE.BufferGeometry[] = [];
+    for (let bt = 0; bt < 7; bt++) {
+      const by = 2.05 + bt * 0.44;
+      bW15Detail.push(makeReliefCyl(0.022, 0.022, 2.35, 4, 'weatheredPierPlank', 2.85, by, 0.12, 0, Math.PI * 0.5, 0.30));
+    }
+    // Twin painted wooden boat-eyes (Mắt Thuyền) on port & starboard upturned bow cheeks
+    for (const side of [-1, 1]) {
+      bW15Detail.push(
+        makeReliefCyl(0.18, 0.18, 0.08, 4, 'chateauAshlarStone', 3.95, 1.25, side * 0.62, 0, Math.PI * 0.5, 0),
+        // Upper cabin shutter rain-eyebrow eaves
+        makeReliefBox(3.55, 0.08, 0.22, 'mahoganyJunkHull', -1.25, 3.28, side * 1.02)
+      );
+    }
+    // Curved stern wooden tiller arm + main & fore masthead gaff yardarm spars
+    bW15Detail.push(
+      makeReliefBox(1.45, 0.10, 0.12, 'weatheredPierPlank', -4.25, 1.42, 0, 0, 0, 0.18),
+      makeReliefBox(1.25, 0.09, 0.09, 'weatheredPierPlank', 0.85, 7.65, 0.08, 0, 0, 0.34),
+      makeReliefBox(0.95, 0.08, 0.08, 'weatheredPierPlank', 2.85, 5.85, 0.08, 0, 0, 0.32),
+      makeReliefBox(4.8, 0.08, 0.14, 'cuaVanOchrePlank', -0.65, 1.02, 0)
+    );
+
+    // Wave 21 Real-Photo Junk Boat Upgrades (castShadow = false, 0 new materials):
+    // Detailed bow anchor windlass (cheek stanchions, cast-iron ratchet gear, crank & hanging bow anchor),
+    // hexagonal carved-wood stern lanterns (aft eave & stern rail davits), and aft-bulkhead life-rings
+    const bW21Detail: THREE.BufferGeometry[] = [];
+    // 21.4 Bow anchor windlass assembly seated on foredeck around x = 4.15
+    bW21Detail.push(
+      makeReliefBox(0.22, 0.44, 0.10, 'mahoganyJunkHull', 4.15, 1.48, -0.32),
+      makeReliefBox(0.22, 0.44, 0.10, 'mahoganyJunkHull', 4.15, 1.48, 0.32),
+      makeReliefCyl(0.24, 0.24, 0.06, 6, 'greenSteelPier', 4.15, 1.55, -0.30, 0, Math.PI * 0.5, 0),
+      makeReliefBox(0.38, 0.06, 0.06, 'greenSteelPier', 4.30, 1.66, -0.36, 0, 0, 0.35),
+      // Hanging cast-iron bow anchor shank & flukes flush against starboard bow cheek
+      makeReliefBox(0.08, 0.62, 0.08, 'greenSteelPier', 4.34, 1.24, 0.36, 0, 0, -0.14),
+      makeReliefBox(0.32, 0.07, 0.07, 'greenSteelPier', 4.36, 1.48, 0.36),
+      makeReliefBox(0.34, 0.08, 0.07, 'greenSteelPier', 4.30, 0.96, 0.36, 0, 0, 0.22)
+    );
+
+    // 21.5 Traditional hexagonal carved-wood stern lanterns (aft cabin eave brackets + stern quarter davits)
+    for (const side of [-1, 1]) {
+      // Aft cabin eave lantern bracket & hexagonal lantern frame
+      bW21Detail.push(
+        makeReliefBox(0.42, 0.07, 0.07, 'mahoganyJunkHull', -3.52, 2.24, side * 0.92),
+        makeReliefCyl(0.16, 0.14, 0.07, 5, 'mahoganyJunkHull', -3.68, 2.13, side * 0.92),
+        makeReliefCyl(0.14, 0.16, 0.07, 5, 'mahoganyJunkHull', -3.68, 1.83, side * 0.92),
+        // Stern quarter lantern davit post & hexagonal lantern frame
+        makeReliefCyl(0.04, 0.05, 0.95, 5, 'mahoganyJunkHull', -4.35, 1.82, side * 0.46),
+        makeReliefCyl(0.15, 0.13, 0.07, 5, 'mahoganyJunkHull', -4.35, 2.50, side * 0.46),
+        makeReliefCyl(0.13, 0.15, 0.07, 5, 'mahoganyJunkHull', -4.35, 2.22, side * 0.46)
+      );
+      bGlow.push(
+        new THREE.CylinderGeometry(0.11, 0.10, 0.24, 6).translate(-3.68, 1.98, side * 0.92),
+        new THREE.CylinderGeometry(0.10, 0.09, 0.22, 6).translate(-4.35, 2.36, side * 0.46)
+      );
+      bGold.push(
+        new THREE.ConeGeometry(0.06, 0.16, 5).rotateX(Math.PI).translate(-3.68, 1.72, side * 0.92),
+        new THREE.ConeGeometry(0.06, 0.15, 5).translate(-4.35, 2.60, side * 0.46)
+      );
+
+      // 21.6 Prominent aft-bulkhead life-rings (life buoys) with grab-line straps & mounting pegs
+      const aftRing = remapRelief(new THREE.TorusGeometry(0.22, 0.055, 5, 8), 'corrugatedTinRoof');
+      aftRing.rotateY(Math.PI * 0.5);
+      aftRing.translate(-2.98, 2.86, side * 0.58);
+      bW21Detail.push(
+        aftRing,
+        makeReliefBox(0.13, 0.08, 0.08, 'chateauAshlarStone', -2.98, 3.08, side * 0.58),
+        makeReliefBox(0.13, 0.08, 0.08, 'chateauAshlarStone', -2.98, 2.64, side * 0.58),
+        makeReliefBox(0.14, 0.07, 0.07, 'mahoganyJunkHull', -2.93, 2.86, side * 0.58)
+      );
+    }
+
+    const bAtlasMesh = createMergedMesh(`JunkHull_${idx}`, bAtlas, pack.cauVangHaLongMasterAtlasMat, true, true);
+    if (bAtlasMesh) boat.add(bAtlasMesh);
+    const bW15Mesh = createMergedMesh(`JunkW15Detail_${idx}`, bW15Detail, pack.cauVangHaLongMasterAtlasMat, false, true);
+    if (bW15Mesh) boat.add(bW15Mesh);
+    const bW21Mesh = createMergedMesh(`JunkW21Detail_${idx}`, bW21Detail, pack.cauVangHaLongMasterAtlasMat, false, true);
+    if (bW21Mesh) boat.add(bW21Mesh);
+    const bGoldMesh = createMergedMesh(`JunkGold_${idx}`, bGold, ctx.materials.gold, false, false);
+    if (bGoldMesh) boat.add(bGoldMesh);
+    const glowMat = ctx.materialLib
+      ? ctx.materialLib.getOrCreateStandard({ color: '#ffe49c', emissive: '#ffaa30', emissiveIntensity: 2.6, roughness: 0.25 })
+      : ctx.materials.gold;
+    const bGlowMesh = createMergedMesh(`JunkLanterns_${idx}`, bGlow, glowMat, false, false);
+    if (bGlowMesh) boat.add(bGlowMesh);
+
+    // Swept burnt-sienna bat-wing sails (double-sided!)
+    const mainSail = new THREE.Mesh(createBatWingSailGeo(3.9, 5.2), doubleSidedAtlasMat);
+    mainSail.position.set(0.55, 4.45, 0.08);
+    mainSail.rotation.y = 0.18;
+    mainSail.castShadow = true;
+    const foreSail = new THREE.Mesh(createBatWingSailGeo(2.7, 3.7), doubleSidedAtlasMat);
+    foreSail.position.set(2.65, 3.55, 0.08);
+    foreSail.rotation.y = 0.18;
+    foreSail.castShadow = true;
+    boat.add(mainSail, foreSail);
+
+    // Waving Vietnamese crimson-gold flag on stern flagstaff (HJ-12)
+    const flagMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 0.76, 8, 4), flagHandle.material);
+    flagMesh.position.set(-3.85, 4.35, 0);
+    boat.add(flagMesh);
+
+    boat.scale.setScalar(bc.scale);
+    group.add(boat);
+    ctx.junkBoats.push({
+      group: boat,
+      centerX: bc.cx,
+      centerZ: bc.cz,
+      radiusX: bc.rx,
+      radiusZ: bc.rz,
+      speed: bc.speed,
+      phase: bc.phase
+    });
+  });
+
+  if (updateJunkBoatsCb) updateJunkBoatsCb();
+
+  // Merge all static Ha Long Bay batches
+  const foliageMat = ctx.materialLib
+    ? ctx.materialLib.getOrCreateStandard({
+        map: ctx.pbr.leafAtlas,
+        alphaTest: 0.42,
+        vertexColors: true,
+        roughness: 0.72,
+        metalness: 0.02,
+        side: THREE.DoubleSide
+      })
+    : ctx.materials.stone;
+  const glowMat = ctx.materialLib
+    ? ctx.materialLib.getOrCreateStandard({
+        color: '#ffe8a8',
+        emissive: '#ffaa33',
+        emissiveIntensity: 2.5,
+        roughness: 0.25
+      })
+    : ctx.materials.gold;
+
+  const hlAtlasMesh = createMergedMesh('HaLongAtlasMesh', atlasParts, pack.cauVangHaLongMasterAtlasMat, true, true);
+  if (hlAtlasMesh) group.add(hlAtlasMesh);
+  const hlGoldMesh = createMergedMesh('HaLongGoldMesh', goldParts, ctx.materials.gold, true, true);
+  if (hlGoldMesh) group.add(hlGoldMesh);
+  const hlBarkMesh = createMergedMesh('HaLongBarkMesh', barkParts, ctx.materials.bark, true, true);
+  if (hlBarkMesh) group.add(hlBarkMesh);
+  const hlLeafMesh = createMergedMesh('HaLongLeafMesh', leafParts, foliageMat, true, false);
+  if (hlLeafMesh) group.add(hlLeafMesh);
+  const hlGlowMesh = createMergedMesh('HaLongGlowMesh', warmGlowParts, glowMat, false, false);
+  if (hlGlowMesh) group.add(hlGlowMesh);
+
+  // ==========================================================================
+  // WAVE 2 UPGRADES (Items 221–240): Tùng Sâu Pearl Farm, Oyster Grids,
+  // Cửa Vạn Fishing Pier, Watchman Hut, Navigation Buoy, Ti Tốp & Hang Luồn
+  // ==========================================================================
+  const w2HlAtlas: THREE.BufferGeometry[] = [];
+  const w2HlGold: THREE.BufferGeometry[] = [];
+
+  // 221–225: Trang Trại Ngọc Trai Tùng Sâu floating pearl-farm raft, twin-gable pavilion, oyster cultivation grids & kayak launch dock (134, -346)
+  const pfX = 134.0;
+  const pfZ = -346.0;
+  w2HlAtlas.push(
+    makeReliefBox(10.5, 0.28, 7.6, 'weatheredPierPlank', pfX, 0.30, pfZ),
+    makeReliefBox(7.8, 2.75, 5.2, 'cuaVanTurquoisePlank', pfX, 1.75, pfZ),
+    remapRelief(createGableRoofGeometry(9.0, 6.4, 1.45, 0.14, 'x'), 'corrugatedTinRoof').translate(pfX, 3.12, pfZ),
+    // 223–224: Parallel oyster-basket cultivation grid floats & suspended cylindrical cage hangers
+    makeReliefBox(9.2, 0.16, 0.32, 'weatheredPierPlank', pfX + 1.0, 0.22, pfZ - 6.2),
+    makeReliefBox(9.2, 0.16, 0.32, 'weatheredPierPlank', pfX + 1.0, 0.22, pfZ - 9.0),
+    makeReliefBox(0.32, 0.16, 3.2, 'weatheredPierPlank', pfX - 3.4, 0.22, pfZ - 7.6),
+    makeReliefBox(0.32, 0.16, 3.2, 'weatheredPierPlank', pfX + 5.4, 0.22, pfZ - 7.6),
+    // 225: Floating timber kayak launch dock & 3 touring kayaks
+    makeReliefBox(2.4, 0.22, 6.4, 'weatheredPierPlank', pfX - 6.4, 0.26, pfZ + 1.5)
+  );
+  for (let og = 0; og < 4; og++) {
+    w2HlAtlas.push(
+      makeReliefCyl(0.24, 0.24, 0.85, 5, 'greenSteelPier', pfX - 2.2 + og * 2.1, -0.18, pfZ - 7.6),
+      makeReliefCyl(0.06, 0.06, 1.15, 5, 'weatheredPierPlank', pfX - 2.2 + og * 2.1, 0.65, pfZ - 6.2)
+    );
+  }
+  for (let ky = 0; ky < 3; ky++) {
+    w2HlAtlas.push(
+      makeReliefBox(3.4, 0.24, 0.62, ky === 1 ? 'champagneGoldCladding' : 'cuaVanOchrePlank', pfX - 8.4, 0.18, pfZ - 0.5 + ky * 1.9, 0.12)
+    );
+  }
+
+  // 226–230, 239: Cửa Vạn main timber fishing pier, bamboo fish-trap creels, net-drying A-frames, rainwater barrels, watchman hut & supply sampan
+  w2HlAtlas.push(
+    // 226: Cửa Vạn main timber fishing pier extension (92, -356)
+    makeReliefBox(2.6, 0.24, 9.8, 'weatheredPierPlank', 92.0, 0.36, -356.0),
+    makeReliefCyl(0.10, 0.12, 2.2, 5, 'weatheredPierPlank', 90.9, -0.35, -352.0),
+    makeReliefCyl(0.10, 0.12, 2.2, 5, 'weatheredPierPlank', 93.1, -0.35, -360.0),
+    // 227: Woven bamboo fish-trap creels & catch crates on pier
+    makeReliefCyl(0.32, 0.24, 0.78, 6, 'weatheredPierPlank', 91.6, 0.86, -354.5),
+    makeReliefBox(0.75, 0.42, 0.55, 'cuaVanTurquoisePlank', 92.4, 0.68, -357.5),
+    // 228: Timber net-drying A-frames along northern Cửa Vạn walkway (supported at both ends on raft deck!)
+    makeReliefCyl(0.05, 0.06, 2.4, 5, 'weatheredPierPlank', 105.2, 1.45, -366.8, 0, 0, 0.24),
+    makeReliefCyl(0.05, 0.06, 2.4, 5, 'weatheredPierPlank', 105.2, 1.45, -366.8, 0, 0, -0.24),
+    makeReliefCyl(0.05, 0.06, 2.4, 5, 'weatheredPierPlank', 109.4, 1.45, -366.8, 0, 0, 0.24),
+    makeReliefCyl(0.05, 0.06, 2.4, 5, 'weatheredPierPlank', 109.4, 1.45, -366.8, 0, 0, -0.24),
+    makeReliefBox(4.2, 1.45, 0.08, 'greenSteelPier', 107.3, 1.55, -366.8),
+    // 229: Rainwater collection barrels & rooftop solar-panel frame
+    makeReliefCyl(0.32, 0.32, 0.88, 6, 'slateMansardRoof', 100.8, 0.85, -358.2),
+    makeReliefBox(1.85, 0.08, 1.15, 'slateMansardRoof', 108.0, 4.18, -364.0, 0, 0.22, 0),
+    // 230: Traditional aquaculture watchman hut (*Nhà Chòi Canh Cá*) at (128, -362)
+    makeReliefBox(3.4, 0.22, 3.4, 'weatheredPierPlank', 128.0, 0.30, -362.0),
+    makeReliefBox(2.4, 2.0, 2.4, 'cuaVanOchrePlank', 128.0, 1.40, -362.0),
+    makeReliefCyl(0.12, 2.15, 1.15, 4, 'corrugatedTinRoof', 128.0, 2.98, -362.0, Math.PI * 0.25),
+    // 239: Cargo supply sampan laden with woven baskets near Nhà Văn Hóa Cửa Vạn
+    makeReliefBox(4.4, 0.45, 1.35, 'mahoganyJunkHull', 123.5, 0.22, -342.0, 0.18),
+    makeReliefCyl(0.34, 0.26, 0.45, 6, 'weatheredPierPlank', 123.5, 0.65, -342.0)
+  );
+
+  // 231: Maritime channel navigation buoy (*Phao Tiêu Hàng Hải*) between Hòn Trống Mái & Hòn Đỉnh Hương
+  w2HlAtlas.push(
+    makeReliefCyl(0.85, 0.95, 0.72, 6, 'corrugatedTinRoof', 4.0, 0.25, -422.0),
+    makeReliefCyl(0.18, 0.58, 1.95, 5, 'chateauAshlarStone', 4.0, 1.55, -422.0)
+  );
+  w2HlGold.push(new THREE.ConeGeometry(0.32, 0.58, 5).translate(4.0, 2.82, -422.0));
+
+  // 232–236, 240: Đảo Ti Tốp gangplanks, lifeguard watchtower, freshwater showers/cabins, halfway stair terrace, summit railing/plaque & coastal driftwood
+  w2HlAtlas.push(
+    // 232: Boarding gangplanks & fender bumpers along Ti Tốp L-jetty
+    makeReliefBox(2.4, 0.16, 1.25, 'weatheredPierPlank', ttX + 4.4, 0.58, ttZ + 25.0, 0, 0, -0.18),
+    makeReliefBox(0.28, 0.42, 6.2, 'greenSteelPier', ttX + 9.2, 0.52, ttZ + 29.5),
+    // 233: Beachside timber lifeguard watchtower chair (grounded posts connecting base to shade roof!)
+    makeReliefBox(1.4, 1.85, 1.4, 'weatheredPierPlank', ttX + 8.8, 1.35, ttZ + 14.5),
+    makeReliefCyl(0.05, 0.06, 1.15, 5, 'weatheredPierPlank', ttX + 8.18, 2.72, ttZ + 13.88),
+    makeReliefCyl(0.05, 0.06, 1.15, 5, 'weatheredPierPlank', ttX + 9.42, 2.72, ttZ + 13.88),
+    makeReliefCyl(0.05, 0.06, 1.15, 5, 'weatheredPierPlank', ttX + 8.18, 2.72, ttZ + 15.12),
+    makeReliefCyl(0.05, 0.06, 1.15, 5, 'weatheredPierPlank', ttX + 9.42, 2.72, ttZ + 15.12),
+    makeReliefBox(1.65, 0.14, 1.65, 'corrugatedTinRoof', ttX + 8.8, 3.25, ttZ + 14.5),
+    // 234: Freshwater shower posts & wooden changing cabins behind seawall
+    makeReliefBox(2.8, 2.25, 1.6, 'cuaVanTurquoisePlank', ttX - 5.8, 1.68, ttZ + 10.6),
+    makeReliefCyl(0.06, 0.08, 2.2, 5, 'greenSteelPier', ttX - 3.6, 1.65, ttZ + 10.8),
+    // 235: Halfway rest-platform terrace with stone benches on Ti Tốp staircase
+    makeReliefBox(4.2, 0.55, 3.4, 'chateauAshlarStone', ttX + 1.8, 10.6, ttZ + 6.8),
+    makeReliefBox(1.8, 0.45, 0.52, 'chateauAshlarStone', ttX + 3.2, 11.1, ttZ + 6.8),
+    // 240: Coastal driftwood logs & shoreline granite boulders at western Ti Tốp beach
+    makeReliefCyl(0.22, 0.28, 3.8, 5, 'weatheredPierPlank', ttX - 13.2, 0.42, ttZ + 14.8, 0, 0.42, Math.PI * 0.5),
+    makeReliefBox(2.2, 1.15, 1.85, 'haLongDiagonalKarst', ttX - 14.6, 0.52, ttZ + 13.5, 0.35)
+  );
+  // 236: Brass panoramic railing panels & elevation plaque around Ti Tốp summit pavilion
+  for (let c = 0; c < 6; c++) {
+    const a = (c / 6) * Math.PI * 2;
+    w2HlGold.push(
+      new THREE.BoxGeometry(2.2, 0.08, 0.08).rotateY(-a + Math.PI * 0.5).translate(ttX + Math.cos(a) * 3.85, pavY + 1.15, ttZ + Math.sin(a) * 3.85)
+    );
+  }
+  w2HlGold.push(new THREE.BoxGeometry(0.95, 0.55, 0.10).translate(ttX, pavY + 1.45, ttZ + 4.15));
+
+  // 237–238: Hang Luồn floating bamboo-boat waiting pontoon & grotto waterline stalagmite needles (-95, -294)
+  w2HlAtlas.push(
+    makeReliefBox(6.8, 0.24, 3.2, 'weatheredPierPlank', -95.0, 0.24, -294.0),
+    makeReliefBox(3.6, 0.32, 1.05, 'mahoganyJunkHull', -91.5, 0.20, -291.5, 0.25),
+    makeReliefCyl(0.14, 0.42, 2.4, 5, 'haLongDiagonalKarst', -97.6, 0.95, -304.0),
+    makeReliefCyl(0.14, 0.38, 2.1, 5, 'haLongDiagonalKarst', -92.4, 0.85, -304.0)
+  );
+
+  const w2HlAtlasMesh = createMergedMesh('HaLongWave2Atlas', w2HlAtlas, pack.cauVangHaLongMasterAtlasMat, false, true);
+  if (w2HlAtlasMesh) group.add(w2HlAtlasMesh);
+  const w2HlGoldMesh = createMergedMesh('HaLongWave2Gold', w2HlGold, ctx.materials.gold, false, false);
+  if (w2HlGoldMesh) group.add(w2HlGoldMesh);
+
+  // ==========================================================================
+  // WAVE 3 UPGRADES (Items 441–480): Hang Sửng Sốt Pier & Cliff Stairs,
+  // Kayak Coves, Cửa Vạn Fishing Buoys, Ti Tốp Boardwalk & Karst Reefs
+  // ==========================================================================
+  const w3HlAtlas: THREE.BufferGeometry[] = [];
+  const w3HlGold: THREE.BufferGeometry[] = [];
+  const w3HlLeaf: THREE.BufferGeometry[] = [];
+
+  // 441–446: Bến Tàu Hang Sửng Sốt (Surprise Cave arrival pier, boarding shelter, cliffside stairs & cave overhang at -118, -342)
+  const ssX = -118.0;
+  const ssZ = -342.0;
+  w3HlAtlas.push(
+    // 441–442: Timber arrival pier deck & deep submerged pilings
+    makeReliefBox(10.5, 0.28, 3.8, 'weatheredPierPlank', ssX, 0.42, ssZ),
+    makeReliefCyl(0.12, 0.14, 2.4, 5, 'weatheredPierPlank', ssX - 4.4, -0.55, ssZ - 1.5),
+    makeReliefCyl(0.12, 0.14, 2.4, 5, 'weatheredPierPlank', ssX - 4.4, -0.55, ssZ + 1.5),
+    makeReliefCyl(0.12, 0.14, 2.4, 5, 'weatheredPierPlank', ssX + 4.4, -0.55, ssZ - 1.5),
+    makeReliefCyl(0.12, 0.14, 2.4, 5, 'weatheredPierPlank', ssX + 4.4, -0.55, ssZ + 1.5),
+    // 443: Covered wooden ticket & boarding shelter with 4 grounded posts
+    makeReliefBox(3.8, 0.16, 2.8, 'corrugatedTinRoof', ssX + 2.2, 3.02, ssZ),
+    makeReliefCyl(0.08, 0.09, 2.75, 5, 'weatheredPierPlank', ssX + 0.5, 1.65, ssZ - 1.2),
+    makeReliefCyl(0.08, 0.09, 2.75, 5, 'weatheredPierPlank', ssX + 3.9, 1.65, ssZ - 1.2),
+    makeReliefCyl(0.08, 0.09, 2.75, 5, 'weatheredPierPlank', ssX + 0.5, 1.65, ssZ + 1.2),
+    makeReliefCyl(0.08, 0.09, 2.75, 5, 'weatheredPierPlank', ssX + 3.9, 1.65, ssZ + 1.2),
+    // 444–446: Cliffside stone karst plinth, zigzagging stone stairs, midway viewing balcony & cave-mouth arch overhang
+    makeReliefBox(9.5, 10.5, 8.8, 'haLongDiagonalKarst', ssX - 9.8, 4.8, ssZ),
+    makeReliefBox(5.2, 0.55, 2.4, 'chateauAshlarStone', ssX - 6.8, 1.65, ssZ + 1.4, 0, 0, -0.32),
+    makeReliefBox(4.2, 0.55, 2.6, 'chateauAshlarStone', ssX - 6.2, 3.85, ssZ - 1.2),
+    makeReliefBox(4.4, 0.85, 0.24, 'chateauAshlarStone', ssX - 6.2, 4.45, ssZ - 2.35),
+    makeReliefBox(6.4, 1.45, 5.2, 'haLongDiagonalKarst', ssX - 9.2, 9.6, ssZ),
+    makeReliefCyl(0.12, 0.34, 1.85, 5, 'haLongDiagonalKarst', ssX - 6.8, 8.2, ssZ - 1.2),
+    makeReliefCyl(0.12, 0.34, 1.65, 5, 'haLongDiagonalKarst', ssX - 6.8, 8.3, ssZ + 1.2)
+  );
+
+  // 447–451: Vịnh Chèo Kayak Hạ Long floating kayak cove pontoon, guide rails, 4 touring kayaks, paddle rack & safety tender (-82, -312)
+  const kcX = -82.0;
+  const kcZ = -312.0;
+  w3HlAtlas.push(
+    makeReliefBox(7.8, 0.24, 3.2, 'weatheredPierPlank', kcX, 0.26, kcZ),
+    makeReliefBox(1.2, 0.18, 3.4, 'weatheredPierPlank', kcX - 2.6, 0.24, kcZ + 3.0),
+    makeReliefBox(1.2, 0.18, 3.4, 'weatheredPierPlank', kcX + 2.6, 0.24, kcZ + 3.0),
+    // 450: Wooden paddle-rack & life-jacket frame with 2 grounded posts
+    makeReliefCyl(0.06, 0.07, 1.85, 5, 'weatheredPierPlank', kcX - 2.2, 1.15, kcZ - 1.1),
+    makeReliefCyl(0.06, 0.07, 1.85, 5, 'weatheredPierPlank', kcX + 2.2, 1.15, kcZ - 1.1),
+    makeReliefBox(4.6, 0.12, 0.12, 'weatheredPierPlank', kcX, 1.98, kcZ - 1.1),
+    // 451: Moored bamboo-canopy safety tender boat
+    makeReliefBox(4.2, 0.45, 1.35, 'mahoganyJunkHull', kcX + 5.8, 0.24, kcZ + 1.2, 0.16),
+    makeReliefBox(2.4, 0.85, 1.18, 'corrugatedTinRoof', kcX + 5.8, 0.88, kcZ + 1.2, 0.16)
+  );
+  // 449: 4 colorful touring kayaks staged at Kayak Cove
+  for (let ky = 0; ky < 4; ky++) {
+    w3HlAtlas.push(
+      makeReliefBox(3.1, 0.22, 0.58, ky % 2 === 0 ? 'cuaVanOchrePlank' : 'cuaVanTurquoisePlank', kcX - 2.8 + ky * 1.85, 0.22, kcZ + 2.8, Math.PI * 0.5)
+    );
+  }
+
+  // 452–460, 477–478: Cửa Vạn perimeter fishing buoys, walkway bridges, net-pen posts, sorting table, Nhà Văn Hóa ramp, Tùng Sâu secondary oyster floats & pier floats
+  for (let bu = 0; bu < 8; bu++) {
+    const ba = (bu / 8) * Math.PI * 2;
+    const bx = 112.0 + Math.cos(ba) * 24.0;
+    const bz = -354.0 + Math.sin(ba) * 18.0;
+    w3HlAtlas.push(makeReliefCyl(0.32, 0.36, 0.48, 5, bu % 2 === 0 ? 'corrugatedTinRoof' : 'cuaVanOchrePlank', bx, 0.22, bz));
+  }
+  w3HlAtlas.push(
+    // 453: Floating walkway bridge connecting Cửa Vạn inner houses to watchman hut
+    makeReliefBox(14.5, 0.20, 1.45, 'weatheredPierPlank', 119.5, 0.28, -361.5),
+    // 454: Net-pen timber corner guide posts & taut beams
+    makeReliefCyl(0.08, 0.09, 2.2, 5, 'weatheredPierPlank', 116.0, 0.45, -356.0),
+    makeReliefCyl(0.08, 0.09, 2.2, 5, 'weatheredPierPlank', 124.0, 0.45, -356.0),
+    makeReliefBox(8.2, 0.12, 0.12, 'weatheredPierPlank', 120.0, 1.38, -356.0),
+    // 455–456: Veranda potted plants, fish-sorting table & stacked baskets
+    makeReliefBox(1.85, 0.78, 0.85, 'weatheredPierPlank', 92.2, 0.78, -353.0),
+    makeReliefCyl(0.28, 0.22, 0.38, 5, 'cuaVanOchrePlank', 92.2, 1.32, -353.0),
+    // 457: Nhà Văn Hóa Cửa Vạn boarding ramp & twin lantern posts
+    makeReliefBox(2.6, 0.20, 3.2, 'weatheredPierPlank', 118.5, 0.34, -345.0),
+    makeReliefCyl(0.06, 0.07, 2.15, 5, 'weatheredPierPlank', 117.3, 1.35, -343.6),
+    makeReliefCyl(0.06, 0.07, 2.15, 5, 'weatheredPierPlank', 119.7, 1.35, -343.6),
+    // 458–460: Tùng Sâu pearl-harvest table, secondary oyster float array & dockside mooring bollards
+    makeReliefBox(2.2, 0.78, 0.95, 'weatheredPierPlank', pfX + 1.2, 0.82, pfZ + 2.8),
+    makeReliefBox(8.4, 0.16, 0.32, 'weatheredPierPlank', pfX + 10.2, 0.22, pfZ - 4.2),
+    makeReliefBox(8.4, 0.16, 0.32, 'weatheredPierPlank', pfX + 10.2, 0.22, pfZ - 7.0),
+    makeReliefCyl(0.16, 0.18, 0.58, 5, 'greenSteelPier', pfX - 5.2, 0.58, pfZ + 4.2),
+    // 477–478: Fishing-gear drying poles & cylindrical drum raft floats along Cửa Vạn pier
+    makeReliefCyl(0.05, 0.06, 2.6, 5, 'weatheredPierPlank', 90.8, 1.58, -358.8),
+    makeReliefCyl(0.28, 0.28, 0.85, 5, 'cuaVanTurquoisePlank', 90.8, 0.08, -356.0, 0, 0, Math.PI * 0.5),
+    makeReliefCyl(0.28, 0.28, 0.85, 5, 'cuaVanTurquoisePlank', 93.2, 0.08, -356.0, 0, 0, Math.PI * 0.5)
+  );
+  w3HlGold.push(
+    new THREE.BoxGeometry(0.24, 0.32, 0.24).translate(117.3, 2.48, -343.6),
+    new THREE.BoxGeometry(0.24, 0.32, 0.24).translate(119.7, 2.48, -343.6)
+  );
+
+  // 461–463: 3 Hạ Long bay junk-boat channel tender mooring rafts with stern lantern posts & deck crates
+  for (const [jx, jz] of [[-38.0, -365.0], [24.0, -385.0], [62.0, -355.0]] as const) {
+    w3HlAtlas.push(
+      makeReliefBox(4.6, 0.38, 1.85, 'mahoganyJunkHull', jx, 0.22, jz, 0.14),
+      makeReliefBox(0.85, 0.55, 0.65, 'weatheredPierPlank', jx + 0.6, 0.65, jz),
+      makeReliefCyl(0.05, 0.06, 2.15, 5, 'weatheredPierPlank', jx - 1.8, 1.25, jz)
+    );
+    w3HlGold.push(new THREE.BoxGeometry(0.24, 0.32, 0.24).translate(jx - 1.8, 2.38, jz));
+  }
+
+  // 464–469, 479: Đảo Ti Tốp coastal boardwalk, 4-post beachfront pergola, jetty cleats/beacon, upper stair landing, summit finial & western cove boulders
+  w3HlAtlas.push(
+    // 464: Eastern crescent beach timber boardwalk
+    makeReliefBox(10.5, 0.24, 2.1, 'weatheredPierPlank', ttX + 12.2, 0.68, ttZ + 12.5),
+    // 465: Shaded beachfront timber pergola with 4 grounded posts & bench
+    makeReliefBox(4.2, 0.16, 3.2, 'weatheredPierPlank', ttX + 12.5, 3.25, ttZ + 11.2),
+    makeReliefCyl(0.08, 0.09, 2.75, 5, 'weatheredPierPlank', ttX + 10.6, 1.85, ttZ + 9.8),
+    makeReliefCyl(0.08, 0.09, 2.75, 5, 'weatheredPierPlank', ttX + 14.4, 1.85, ttZ + 9.8),
+    makeReliefCyl(0.08, 0.09, 2.75, 5, 'weatheredPierPlank', ttX + 10.6, 1.85, ttZ + 12.6),
+    makeReliefCyl(0.08, 0.09, 2.75, 5, 'weatheredPierPlank', ttX + 14.4, 1.85, ttZ + 12.6),
+    makeReliefBox(2.2, 0.45, 0.58, 'weatheredPierPlank', ttX + 12.5, 1.02, ttZ + 11.2),
+    // 467: Ti Tốp upper stair stone rest-landing (y ~ 16.5m)
+    makeReliefBox(3.8, 0.55, 3.0, 'chateauAshlarStone', ttX + 1.2, 16.5, ttZ + 4.4),
+    // 469 & 479: Western rocky cove limestone boulders & beach plaza driftwood bench + bay-map board
+    makeReliefBox(2.6, 1.35, 2.1, 'haLongDiagonalKarst', ttX - 16.2, 0.65, ttZ + 11.8, 0.28),
+    makeReliefBox(2.0, 0.45, 0.55, 'weatheredPierPlank', ttX - 8.5, 0.85, ttZ + 12.8),
+    makeReliefBox(1.25, 1.45, 0.18, 'weatheredPierPlank', ttX - 2.4, 1.45, ttZ + 12.8)
+  );
+  // 466 & 468: L-jetty brass mooring cleats, solar pier-end beacon & Ti Tốp summit gilded plaque finial
+  w3HlGold.push(
+    new THREE.CylinderGeometry(0.12, 0.14, 0.35, 5).translate(ttX + 8.8, 0.85, ttZ + 26.5),
+    new THREE.CylinderGeometry(0.06, 0.08, 2.45, 5).translate(ttX + 9.0, 1.95, ttZ + 32.8),
+    new THREE.ConeGeometry(0.28, 0.42, 5).translate(ttX + 9.0, 3.28, ttZ + 32.8),
+    new THREE.ConeGeometry(0.32, 0.65, 5).translate(ttX, pavY + 1.88, ttZ + 4.15)
+  );
+
+  // 470–476, 480: Hòn Trống Mái & Hòn Đỉnh Hương reef shelves, protective buoys, Hang Luồn stalactite teeth & sampans, horizon sea-stack islets & green starboard buoy
+  w3HlAtlas.push(
+    // 470–471: Hòn Trống Mái reef shoal stones & protective buoy
+    makeReliefBox(3.4, 1.15, 2.6, 'haLongDiagonalKarst', -24.5, 0.35, -408.0, 0.42),
+    makeReliefCyl(0.55, 0.62, 0.65, 5, 'cuaVanOchrePlank', -16.0, 0.25, -402.0),
+    // 472: Hòn Đỉnh Hương basal reef shelf
+    makeReliefBox(4.2, 1.05, 3.2, 'haLongDiagonalKarst', 28.0, 0.32, -434.0, -0.35),
+    // 473–475: Hang Luồn stalactite teeth, pontoon ticket counter & 2 moored rowing sampans
+    makeReliefCyl(0.10, 0.32, 1.85, 5, 'haLongDiagonalKarst', -95.0, 5.2, -310.0),
+    makeReliefBox(1.85, 1.45, 1.15, 'cuaVanTurquoisePlank', -97.2, 1.02, -294.0),
+    makeReliefBox(3.4, 0.34, 0.98, 'mahoganyJunkHull', -88.2, 0.20, -295.0, 0.32),
+    makeReliefBox(3.4, 0.34, 0.98, 'mahoganyJunkHull', -86.4, 0.20, -292.5, 0.18),
+    // 480: Green starboard channel buoy opposite red channel buoy (-12, -422)
+    makeReliefCyl(0.82, 0.92, 0.72, 6, 'greenSteelPier', -12.0, 0.25, -422.0),
+    makeReliefCyl(0.18, 0.55, 1.85, 5, 'chateauAshlarStone', -12.0, 1.50, -422.0)
+  );
+  // 476: Northern horizon limestone sea-stack islets with emerald foliage crowns
+  for (const [ix, iz, ih] of [[-104, -540, 14.5], [108, -548, 18.0], [132, -528, 15.5]] as const) {
+    w3HlAtlas.push(makeReliefCyl(3.4, 6.2, ih, 6, 'haLongDiagonalKarst', ix, ih * 0.45, iz));
+    const crown = createSculptedRockGeometry(2844 + Math.round(Math.abs(ix)), 4.8, 2.9, 4.8, 2).translate(ix, ih * 0.92 + 1.8, iz);
+    colorizeGeo(crown, 0x1e5628);
+    w3HlLeaf.push(crown);
+  }
+  // Round 5 Focal Upgrade: Floating Pearl-Farm Observation Raft & Lantern Archway + 2 Channel Sentinel Karst Pinnacles
+  const r5PfX = -46.0;
+  const r5PfZ = -352.0;
+  w3HlAtlas.push(
+    makeReliefBox(12.5, 0.34, 8.2, 'weatheredPierPlank', r5PfX, 0.28, r5PfZ),
+    makeReliefBox(5.2, 2.6, 4.4, 'cuaVanTurquoisePlank', r5PfX - 2.2, 1.72, r5PfZ - 0.8),
+    makeReliefBox(6.0, 0.24, 5.2, 'mahoganyJunkHull', r5PfX - 2.2, 3.15, r5PfZ - 0.8),
+    // Twin timber lantern archway posts on eastern boat-landing edge
+    makeReliefCyl(0.11, 0.13, 3.6, 5, 'weatheredPierPlank', r5PfX + 5.4, 2.08, r5PfZ - 2.2),
+    makeReliefCyl(0.11, 0.13, 3.6, 5, 'weatheredPierPlank', r5PfX + 5.4, 2.08, r5PfZ + 2.2),
+    makeReliefBox(0.32, 0.28, 5.2, 'weatheredPierPlank', r5PfX + 5.4, 3.88, r5PfZ)
+  );
+  w3HlGold.push(
+    new THREE.SphereGeometry(0.24, 6, 4).translate(r5PfX + 5.4, 3.35, r5PfZ - 1.4),
+    new THREE.SphereGeometry(0.24, 6, 4).translate(r5PfX + 5.4, 3.35, r5PfZ + 1.4),
+    new THREE.ConeGeometry(0.26, 0.52, 5).translate(r5PfX - 2.2, 3.55, r5PfZ - 0.8)
+  );
+  for (const [sx, sz, sh] of [[-58.0, -455.0, 22.0], [54.0, -462.0, 24.5]] as const) {
+    w3HlAtlas.push(makeReliefCyl(2.8, 5.8, sh, 6, 'haLongDiagonalKarst', sx, sh * 0.46, sz));
+    const sCrown = createSculptedRockGeometry(2867 + Math.round(Math.abs(sx)), 4.2, 3.2, 4.2, 2).translate(sx, sh * 0.92 + 1.8, sz);
+    colorizeGeo(sCrown, 0x1e5628);
+    w3HlLeaf.push(sCrown);
+  }
+
+  const w3HlAtlasMesh = createMergedMesh('HaLongWave3Atlas', w3HlAtlas, pack.cauVangHaLongMasterAtlasMat, false, true);
+  if (w3HlAtlasMesh) group.add(w3HlAtlasMesh);
+  const w3HlGoldMesh = createMergedMesh('HaLongWave3Gold', w3HlGold, ctx.materials.gold, false, false);
+  if (w3HlGoldMesh) group.add(w3HlGoldMesh);
+  const w3HlLeafMesh = createMergedMesh('HaLongWave3Leaf', w3HlLeaf, foliageMat, false, false);
+  if (w3HlLeafMesh) group.add(w3HlLeafMesh);
+
+  // ==========================================================================
+  // WAVE 4 UPGRADES (Items 841–880): Vung Viêng Floating Village, Hạ Long
+  // Maritime Lighthouse, Cửa Vạn Seafood Market & Ti Tốp Kayak Cove
+  // ==========================================================================
+  const w4HlAtlas: THREE.BufferGeometry[] = [];
+  const w4HlGold: THREE.BufferGeometry[] = [];
+  const w4HlLeaf: THREE.BufferGeometry[] = [];
+
+  // 841–846: Làng Chài Vung Viêng floating welcome gatehouse, community hall, cottages, net-pens & coracles (68, -378)
+  const vvX = 68.0;
+  const vvZ = -378.0;
+  w4HlAtlas.push(
+    // 841: Welcome gatehouse raft (76, -374) with 4 grounded posts & flush roof
+    makeReliefBox(5.6, 0.24, 4.4, 'weatheredPierPlank', 76.0, 0.28, -374.0),
+    makeReliefCyl(0.10, 0.12, 3.0, 5, 'weatheredPierPlank', 73.6, 1.78, -375.8),
+    makeReliefCyl(0.10, 0.12, 3.0, 5, 'weatheredPierPlank', 78.4, 1.78, -375.8),
+    makeReliefCyl(0.10, 0.12, 3.0, 5, 'weatheredPierPlank', 73.6, 1.78, -372.2),
+    makeReliefCyl(0.10, 0.12, 3.0, 5, 'weatheredPierPlank', 78.4, 1.78, -372.2),
+    makeReliefBox(6.2, 0.35, 5.0, 'corrugatedTinRoof', 76.0, 3.35, -374.0),
+    // 842–843: Community hall raft (68, -378) & connecting walkway
+    makeReliefBox(7.8, 0.26, 5.8, 'weatheredPierPlank', vvX, 0.28, vvZ),
+    makeReliefBox(5.6, 2.55, 4.0, 'cuaVanOchrePlank', vvX, 1.65, vvZ),
+    makeReliefBox(6.4, 0.65, 4.8, 'corrugatedTinRoof', vvX, 3.18, vvZ),
+    makeReliefBox(5.2, 0.16, 1.35, 'weatheredPierPlank', 72.0, 0.30, -376.0, 0.45),
+    // 844: 2 floating turquoise fishermen's cottages
+    makeReliefBox(5.2, 0.24, 4.4, 'weatheredPierPlank', 60.0, 0.26, -372.0),
+    makeReliefBox(3.8, 2.15, 3.2, 'cuaVanTurquoisePlank', 60.0, 1.42, -372.0),
+    makeReliefBox(4.4, 0.55, 3.8, 'corrugatedTinRoof', 60.0, 2.72, -372.0),
+    makeReliefBox(5.2, 0.24, 4.4, 'weatheredPierPlank', 72.0, 0.26, -386.0),
+    makeReliefBox(3.8, 2.15, 3.2, 'cuaVanTurquoisePlank', 72.0, 1.42, -386.0),
+    makeReliefBox(4.4, 0.55, 3.8, 'corrugatedTinRoof', 72.0, 2.72, -386.0),
+    // 845–846: Net-pen frames, 2 bamboo coracles & rowing sampan
+    makeReliefBox(4.6, 0.16, 0.28, 'weatheredPierPlank', vvX - 1.5, 0.22, vvZ - 4.8),
+    makeReliefBox(4.6, 0.16, 0.28, 'weatheredPierPlank', vvX - 1.5, 0.22, vvZ - 7.4),
+    makeReliefCyl(0.75, 0.48, 0.38, 6, 'weatheredPierPlank', 79.8, 0.20, -373.5),
+    makeReliefCyl(0.75, 0.48, 0.38, 6, 'weatheredPierPlank', 79.5, 0.20, -376.0),
+    makeReliefBox(4.2, 0.36, 1.05, 'mahoganyJunkHull', 76.0, 0.20, -369.5, 0.22)
+  );
+
+  // 847–850: Hải Đăng Vịnh Hạ Long (Hạ Long Maritime Lighthouse on karst plinth at -54, -362)
+  const lhX = -54.0;
+  const lhZ = -362.0;
+  w4HlAtlas.push(
+    makeReliefCyl(4.4, 5.6, 3.6, 6, 'haLongDiagonalKarst', lhX, 0.8, lhZ),
+    makeReliefCyl(1.15, 1.65, 11.0, 6, 'chateauAshlarStone', lhX, 7.9, lhZ),
+    makeReliefCyl(1.68, 1.55, 0.42, 6, 'chateauAshlarStone', lhX, 13.5, lhZ),
+    makeReliefCyl(0.18, 1.45, 1.65, 6, 'corrugatedTinRoof', lhX, 15.65, lhZ),
+    // 850: Keeper's stone cottage & timber supply jetty
+    makeReliefBox(3.8, 2.35, 3.2, 'chateauAshlarStone', lhX + 3.2, 3.65, lhZ + 1.8),
+    makeReliefBox(4.4, 0.55, 3.8, 'corrugatedTinRoof', lhX + 3.2, 5.05, lhZ + 1.8),
+    makeReliefBox(2.2, 0.24, 5.6, 'weatheredPierPlank', lhX + 3.2, 0.45, lhZ + 6.4)
+  );
+  w4HlGold.push(new THREE.CylinderGeometry(0.95, 0.95, 1.25, 6).translate(lhX, 14.3, lhZ));
+
+  // 851–863: Hang Sửng Sốt upper gazebo & tender, Kayak Cove rest-platform & buoys, Cửa Vạn Seafood Market & solar pontoon, Tùng Sâu work-barge
+  w4HlAtlas.push(
+    // 851–853: Hang Sửng Sốt upper viewing gazebo (-124, -342), pier bollards & moored tender
+    makeReliefBox(3.8, 0.22, 3.4, 'weatheredPierPlank', ssX - 6.0, 6.25, ssZ),
+    makeReliefBox(4.2, 0.24, 3.8, 'corrugatedTinRoof', ssX - 6.0, 9.15, ssZ),
+    makeReliefCyl(0.08, 0.09, 2.95, 5, 'weatheredPierPlank', ssX - 7.6, 7.72, ssZ - 1.4),
+    makeReliefCyl(0.08, 0.09, 2.95, 5, 'weatheredPierPlank', ssX - 4.4, 7.72, ssZ - 1.4),
+    makeReliefCyl(0.08, 0.09, 2.95, 5, 'weatheredPierPlank', ssX - 7.6, 7.72, ssZ + 1.4),
+    makeReliefCyl(0.08, 0.09, 2.95, 5, 'weatheredPierPlank', ssX - 4.4, 7.72, ssZ + 1.4),
+    makeReliefBox(4.4, 0.42, 1.45, 'mahoganyJunkHull', ssX + 6.8, 0.24, ssZ + 1.8, 0.18),
+    // 854–855: Kayak Cove rest-platform & 3 channel buoys
+    makeReliefBox(3.6, 0.24, 3.2, 'weatheredPierPlank', kcX - 7.5, 0.26, kcZ + 4.5),
+    makeReliefCyl(0.06, 0.07, 2.2, 5, 'weatheredPierPlank', kcX - 7.5, 1.38, kcZ + 4.5),
+    makeReliefCyl(0.14, 1.25, 0.48, 6, 'cuaVanOchrePlank', kcX - 7.5, 2.55, kcZ + 4.5),
+    // 856–860: Cửa Vạn floating seafood market raft (96, -342), solar pontoon & slipway
+    makeReliefBox(6.8, 0.26, 4.8, 'weatheredPierPlank', 96.0, 0.28, -342.0),
+    makeReliefBox(5.6, 0.18, 3.8, 'corrugatedTinRoof', 96.0, 3.05, -342.0),
+    makeReliefCyl(0.08, 0.09, 2.85, 5, 'weatheredPierPlank', 93.4, 1.65, -343.6),
+    makeReliefCyl(0.08, 0.09, 2.85, 5, 'weatheredPierPlank', 98.6, 1.65, -343.6),
+    makeReliefCyl(0.08, 0.09, 2.85, 5, 'weatheredPierPlank', 93.4, 1.65, -340.4),
+    makeReliefCyl(0.08, 0.09, 2.85, 5, 'weatheredPierPlank', 98.6, 1.65, -340.4),
+    makeReliefBox(2.8, 0.72, 1.15, 'cuaVanTurquoisePlank', 96.0, 0.76, -342.0),
+    makeReliefBox(4.2, 0.22, 3.2, 'slateMansardRoof', 106.0, 0.35, -341.5),
+    makeReliefBox(4.4, 0.18, 2.2, 'weatheredPierPlank', 129.0, 0.34, -352.0, 0, 0, 0.14),
+    // 861–862: Tùng Sâu floating work-barge with crane davit
+    makeReliefBox(5.2, 0.38, 2.4, 'mahoganyJunkHull', pfX + 8.5, 0.28, pfZ + 2.5),
+    makeReliefCyl(0.07, 0.09, 2.8, 5, 'greenSteelPier', pfX + 8.5, 1.68, pfZ + 2.5, 0, 0, -0.35)
+  );
+  for (let kb = 0; kb < 3; kb++) {
+    w4HlAtlas.push(makeReliefCyl(0.28, 0.32, 0.45, 5, 'corrugatedTinRoof', kcX - 11.0 + kb * 6.5, 0.22, kcZ + 11.5));
+  }
+
+  // 864–880: Đảo Ti Tốp western kayak dock, coconut bar kiosk, beach net, arch, summit bench, mid-bay rafts, beacons & horizon sea-stacks
+  w4HlAtlas.push(
+    // 864–865: Ti Tốp western kayak launch dock (118, -402) & 3 kayaks
+    makeReliefBox(6.4, 0.24, 2.6, 'weatheredPierPlank', 118.0, 0.32, -402.0),
+    makeReliefBox(3.0, 0.22, 0.56, 'cuaVanOchrePlank', 116.0, 0.24, -399.5, 0.2),
+    makeReliefBox(3.0, 0.22, 0.56, 'cuaVanTurquoisePlank', 118.5, 0.24, -399.5, 0.2),
+    makeReliefBox(3.0, 0.22, 0.56, 'champagneGoldCladding', 121.0, 0.24, -399.5, 0.2),
+    // 866–868: Ti Tốp beachside coconut bar kiosk (4 grounded posts), volleyball net posts & lower stair arch
+    makeReliefBox(3.2, 0.85, 2.2, 'weatheredPierPlank', ttX - 5.2, 1.05, ttZ + 14.5),
+    makeReliefBox(3.6, 0.20, 2.6, 'corrugatedTinRoof', ttX - 5.2, 3.15, ttZ + 14.5),
+    makeReliefCyl(0.07, 0.08, 2.65, 5, 'weatheredPierPlank', ttX - 6.7, 1.85, ttZ + 13.4),
+    makeReliefCyl(0.07, 0.08, 2.65, 5, 'weatheredPierPlank', ttX - 3.7, 1.85, ttZ + 13.4),
+    makeReliefCyl(0.07, 0.08, 2.65, 5, 'weatheredPierPlank', ttX - 6.7, 1.85, ttZ + 15.6),
+    makeReliefCyl(0.07, 0.08, 2.65, 5, 'weatheredPierPlank', ttX - 3.7, 1.85, ttZ + 15.6),
+    makeReliefCyl(0.06, 0.07, 2.4, 5, 'weatheredPierPlank', ttX + 5.2, 1.55, ttZ + 17.5),
+    makeReliefCyl(0.06, 0.07, 2.4, 5, 'weatheredPierPlank', ttX + 9.2, 1.55, ttZ + 17.5),
+    makeReliefBox(4.2, 0.08, 0.08, 'weatheredPierPlank', ttX + 7.2, 2.65, ttZ + 17.5),
+    makeReliefBox(2.8, 0.26, 0.35, 'chateauAshlarStone', ttX, 3.45, ttZ + 11.4),
+    // 872–875: Hang Luồn pontoon shelter (4 posts), barrier boom, mid-bay fish raft & Thuyền Mành cargo junk
+    makeReliefBox(3.6, 0.18, 2.6, 'corrugatedTinRoof', -95.0, 2.85, -294.0),
+    makeReliefCyl(0.07, 0.08, 2.65, 5, 'weatheredPierPlank', -96.6, 1.52, -295.1),
+    makeReliefCyl(0.07, 0.08, 2.65, 5, 'weatheredPierPlank', -93.4, 1.52, -295.1),
+    makeReliefCyl(0.07, 0.08, 2.65, 5, 'weatheredPierPlank', -96.6, 1.52, -292.9),
+    makeReliefCyl(0.07, 0.08, 2.65, 5, 'weatheredPierPlank', -93.4, 1.52, -292.9),
+    makeReliefBox(5.2, 0.22, 3.8, 'weatheredPierPlank', 46.0, 0.24, -370.0),
+    makeReliefBox(6.8, 0.65, 2.2, 'mahoganyJunkHull', 52.0, 0.35, -392.0, 0.35),
+    makeReliefCyl(0.08, 0.11, 5.2, 5, 'mahoganyJunkHull', 52.0, 2.95, -392.0),
+    // 876–880: Port/starboard navigation beacons, Hòn Cổng Trời sea-arch, Hòn Đôi islets & mid-bay kayak rest raft
+    makeReliefCyl(0.65, 0.95, 3.6, 5, 'corrugatedTinRoof', -68.0, 1.65, -398.0),
+    makeReliefCyl(0.65, 0.95, 3.6, 5, 'greenSteelPier', 84.0, 1.65, -418.0),
+    makeReliefCyl(2.8, 4.2, 12.0, 6, 'haLongDiagonalKarst', -36.0, 5.5, -530.0),
+    makeReliefCyl(2.8, 4.2, 12.0, 6, 'haLongDiagonalKarst', -28.0, 5.5, -530.0),
+    makeReliefBox(10.5, 2.8, 4.2, 'haLongDiagonalKarst', -32.0, 11.2, -530.0),
+    makeReliefCyl(3.2, 5.4, 15.0, 6, 'haLongDiagonalKarst', 160.0, 7.0, -515.0),
+    makeReliefCyl(2.8, 4.8, 12.5, 6, 'haLongDiagonalKarst', 170.0, 5.8, -515.0),
+    makeReliefBox(4.2, 0.24, 3.4, 'weatheredPierPlank', 14.0, 0.24, -375.0)
+  );
+  w4HlGold.push(
+    new THREE.ConeGeometry(0.32, 0.65, 5).translate(-68.0, 3.75, -398.0),
+    new THREE.ConeGeometry(0.32, 0.65, 5).translate(84.0, 3.75, -418.0),
+    new THREE.CylinderGeometry(0.06, 0.08, 1.15, 5).translate(ttX + 1.4, pavY + 1.15, ttZ + 1.8)
+  );
+  for (const [fx, fy, fz] of [[-32.0, 13.8, -530.0], [160.0, 15.5, -515.0], [170.0, 13.2, -515.0]] as const) {
+    const crown = createSculptedRockGeometry(3008 + Math.round(Math.abs(fx)), 3.8, 2.6, 3.8, 2).translate(fx, fy, fz);
+    colorizeGeo(crown, 0x1e5628);
+    w4HlLeaf.push(crown);
+  }
+
+  const w4HlAtlasMesh = createMergedMesh('HaLongWave4Atlas', w4HlAtlas, pack.cauVangHaLongMasterAtlasMat, false, true);
+  if (w4HlAtlasMesh) group.add(w4HlAtlasMesh);
+  const w4HlGoldMesh = createMergedMesh('HaLongWave4Gold', w4HlGold, ctx.materials.gold, false, false);
+  if (w4HlGoldMesh) group.add(w4HlGoldMesh);
+  const w4HlLeafMesh = createMergedMesh('HaLongWave4Leaf', w4HlLeaf, foliageMat, false, false);
+  if (w4HlLeafMesh) group.add(w4HlLeafMesh);
+
+  // ==========================================================================
+  // WAVE 5 UPGRADES (Items 1241–1280): Eastern Pearl-Cultivation Rafts,
+  // Ba Hang Floating Cove, Tuần Châu Heritage Cruise Anchorage & Karst Stacks
+  // ==========================================================================
+  const w5HlAtlas: THREE.BufferGeometry[] = [];
+  const w5HlGold: THREE.BufferGeometry[] = [];
+  const w5HlLeaf: THREE.BufferGeometry[] = [];
+
+  // 1241–1248: Trại Ngọc Trai Đông Vịnh (Eastern Floating Pearl-Cultivation Raft Complex at 32, -346)
+  const epX = 32.0;
+  const epZ = -346.0;
+  w5HlAtlas.push(
+    makeReliefBox(7.2, 0.26, 5.4, 'weatheredPierPlank', epX, 0.28, epZ),
+    makeReliefBox(4.8, 0.22, 3.8, 'corrugatedTinRoof', epX - 0.8, 3.12, epZ),
+    makeReliefBox(3.4, 0.18, 0.18, 'weatheredPierPlank', epX + 2.4, 2.65, epZ),
+    makeReliefCyl(0.08, 0.10, 2.65, 5, 'weatheredPierPlank', epX + 2.4, 1.38, epZ - 1.5),
+    makeReliefCyl(0.08, 0.10, 2.65, 5, 'weatheredPierPlank', epX + 2.4, 1.38, epZ + 1.5),
+    // 1244, 1246–1247: Nursery catwalks, fresh-water tank barge & pearl-harvester sampan
+    makeReliefBox(5.6, 0.18, 1.15, 'weatheredPierPlank', epX + 6.2, 0.26, epZ),
+    makeReliefBox(5.6, 0.18, 1.15, 'weatheredPierPlank', epX - 6.2, 0.26, epZ),
+    makeReliefBox(4.0, 0.42, 2.2, 'cuaVanTurquoisePlank', epX, 0.34, epZ - 4.4),
+    makeReliefBox(4.2, 0.38, 1.15, 'mahoganyJunkHull', epX + 1.5, 0.22, epZ + 4.2, 0.18)
+  );
+  for (const ox of [-2.8, 1.2]) {
+    for (const oz of [-1.6, 1.6]) {
+      w5HlAtlas.push(makeReliefCyl(0.08, 0.09, 2.95, 5, 'weatheredPierPlank', epX + ox, 1.62, epZ + oz));
+    }
+  }
+  for (let fb = 0; fb < 6; fb++) {
+    w5HlAtlas.push(makeReliefCyl(0.22, 0.24, 0.36, 5, 'cuaVanOchrePlank', epX + 4.5 + (fb % 3) * 2.2, 0.20, epZ + (fb < 3 ? -2.4 : 2.4)));
+  }
+  w5HlGold.push(new THREE.ConeGeometry(0.24, 0.48, 5).translate(epX - 3.4, 2.25, epZ + 2.4));
+
+  // 1249–1256: Làng Chài Ba Hang Floating Karst Cove Hamlet at (-26, -344)
+  const bhX = -26.0;
+  const bhZ = -344.0;
+  w5HlAtlas.push(
+    makeReliefBox(5.6, 0.24, 4.6, 'weatheredPierPlank', bhX, 0.26, bhZ),
+    makeReliefBox(4.0, 2.25, 3.2, 'cuaVanTurquoisePlank', bhX, 1.48, bhZ),
+    makeReliefBox(4.6, 0.55, 3.8, 'corrugatedTinRoof', bhX, 2.82, bhZ),
+    // 1250–1251: Net-mending ochre raft, connecting catwalk & fish-drying frame
+    makeReliefBox(5.2, 0.24, 4.0, 'cuaVanOchrePlank', bhX + 7.2, 0.26, bhZ + 1.5),
+    makeReliefBox(2.4, 0.16, 1.15, 'weatheredPierPlank', bhX + 3.6, 0.28, bhZ + 0.8),
+    makeReliefBox(3.4, 0.08, 0.08, 'weatheredPierPlank', bhX + 7.2, 1.85, bhZ + 2.8),
+    // 1252–1254: Moored wooden fishing trawler, 2 coracles & fish-cage pen
+    makeReliefBox(6.4, 0.58, 2.0, 'mahoganyJunkHull', bhX - 5.8, 0.32, bhZ + 2.2, -0.25),
+    makeReliefBox(2.2, 1.45, 1.55, 'cuaVanOchrePlank', bhX - 5.8, 1.25, bhZ + 2.2, -0.25),
+    makeReliefCyl(0.07, 0.09, 4.4, 5, 'weatheredPierPlank', bhX - 5.8, 2.65, bhZ + 2.2),
+    makeReliefCyl(0.72, 0.46, 0.36, 6, 'weatheredPierPlank', bhX - 1.2, 0.20, bhZ + 3.8),
+    makeReliefCyl(0.72, 0.46, 0.36, 6, 'weatheredPierPlank', bhX + 1.2, 0.20, bhZ + 3.8),
+    makeReliefBox(4.2, 0.16, 0.24, 'weatheredPierPlank', bhX + 7.2, 0.22, bhZ - 2.6)
+  );
+
+  // 1257–1264: Bến Du Thuyền Tuần Châu Karst Anchorage & 2-Deck Heritage Cruise Junk (-96, -384)
+  const tcX = -96.0;
+  const tcZ = -384.0;
+  w5HlAtlas.push(
+    makeReliefBox(8.6, 0.26, 3.2, 'weatheredPierPlank', tcX, 0.32, tcZ),
+    makeReliefBox(3.6, 0.20, 2.6, 'corrugatedTinRoof', tcX - 1.8, 3.05, tcZ),
+    // 1260–1262: 2-deck heritage cruise junk & supply pontoon
+    makeReliefBox(10.8, 1.15, 3.2, 'mahoganyJunkHull', tcX + 1.5, 0.62, tcZ + 4.8),
+    makeReliefBox(7.4, 1.65, 2.6, 'chateauAshlarStone', tcX + 1.5, 1.95, tcZ + 4.8),
+    makeReliefBox(6.8, 0.22, 2.4, 'weatheredPierPlank', tcX + 1.5, 2.88, tcZ + 4.8),
+    makeReliefCyl(0.09, 0.12, 6.2, 5, 'mahoganyJunkHull', tcX + 1.5, 4.2, tcZ + 4.8),
+    makeReliefBox(4.2, 0.24, 2.4, 'weatheredPierPlank', tcX - 5.2, 0.28, tcZ + 4.2),
+    // 1263: Entrance channel spar buoys
+    makeReliefCyl(0.32, 0.38, 1.65, 5, 'corrugatedTinRoof', tcX + 8.5, 0.82, tcZ + 9.2),
+    makeReliefCyl(0.32, 0.38, 1.65, 5, 'greenSteelPier', tcX - 8.5, 0.82, tcZ + 9.2)
+  );
+  for (const ox of [-3.4, -0.2]) {
+    for (const oz of [-1.1, 1.1]) {
+      w5HlAtlas.push(makeReliefCyl(0.08, 0.09, 2.85, 5, 'weatheredPierPlank', tcX + ox, 1.65, tcZ + oz));
+    }
+  }
+  w5HlGold.push(
+    new THREE.CylinderGeometry(0.10, 0.12, 0.45, 5).translate(tcX + 3.8, 0.65, tcZ + 1.2),
+    new THREE.ConeGeometry(0.28, 0.55, 5).translate(tcX + 4.2, 2.45, tcZ)
+  );
+
+  // 1265–1280: Sửng Sốt lower ticket shelter, Ti Tốp tide-gauge/sunset deck/lifeguard chair, Hang Luồn kayaks,
+  // Hòn Con Cóc, Hòn Đũa, seagrass buoy, squid-fishing boat & NW horizon karst stacks
+  w5HlAtlas.push(
+    // 1265: Sửng Sốt lower cliffside ticket shelter (4 grounded posts + flush roof)
+    makeReliefBox(3.4, 0.20, 2.6, 'corrugatedTinRoof', ssX + 3.2, 3.15, ssZ - 3.6),
+    // 1267–1269: Ti Tốp tide-gauge pillar, sunset viewing deck & elevated lifeguard watch-chair
+    makeReliefCyl(0.26, 0.32, 2.8, 6, 'chateauAshlarStone', ttX + 16.5, 1.45, ttZ + 6.5),
+    makeReliefBox(4.8, 0.24, 3.2, 'weatheredPierPlank', ttX + 15.2, 1.15, ttZ + 15.8),
+    makeReliefBox(1.85, 0.18, 1.85, 'weatheredPierPlank', ttX + 2.2, 2.45, ttZ + 18.2),
+    makeReliefBox(2.2, 0.16, 2.2, 'corrugatedTinRoof', ttX + 2.2, 4.45, ttZ + 18.2),
+    // 1271–1272: Hang Luồn kayak rack & 2 kayaks + reef boulder
+    makeReliefBox(2.6, 0.22, 0.54, 'cuaVanOchrePlank', -98.5, 0.65, -296.5),
+    makeReliefBox(2.6, 0.22, 0.54, 'champagneGoldCladding', -98.5, 1.15, -296.5),
+    makeReliefBox(2.8, 1.15, 2.2, 'haLongDiagonalKarst', -90.5, 0.45, -304.0, 0.35),
+    // 1273–1275: Hòn Con Cóc (Toad Islet), Hòn Đũa (Chopstick Sea-Stack) & Hòn Gà Chọi reef boulder
+    makeReliefCyl(2.4, 3.8, 7.5, 6, 'haLongDiagonalKarst', -12.0, 3.4, -458.0),
+    makeReliefCyl(1.15, 1.95, 13.5, 6, 'haLongDiagonalKarst', 58.0, 6.2, -448.0),
+    makeReliefBox(3.4, 1.05, 2.6, 'haLongDiagonalKarst', -18.5, 0.38, -418.0, -0.28),
+    // 1276–1277, 1280: Seagrass research buoy, mid-bay squid-fishing boat & eastern light-buoy
+    makeReliefCyl(0.55, 0.62, 0.68, 6, 'greenSteelPier', 4.0, 0.28, -396.0),
+    makeReliefBox(5.6, 0.48, 1.75, 'mahoganyJunkHull', 38.0, 0.28, -410.0, 0.24),
+    makeReliefBox(4.8, 0.08, 0.08, 'weatheredPierPlank', 38.0, 2.25, -410.0),
+    makeReliefCyl(0.52, 0.62, 2.2, 5, 'cuaVanOchrePlank', 88.0, 0.95, -388.0),
+    // 1278–1279: NW horizon distant karst sea-stacks
+    makeReliefCyl(3.0, 5.2, 16.0, 6, 'haLongDiagonalKarst', -135.0, 7.4, -520.0),
+    makeReliefCyl(2.6, 4.6, 13.5, 6, 'haLongDiagonalKarst', -118.0, 6.2, -538.0)
+  );
+  for (const ox of [-1.5, 1.5]) {
+    for (const oz of [-1.1, 1.1]) {
+      w5HlAtlas.push(makeReliefCyl(0.07, 0.08, 2.85, 5, 'weatheredPierPlank', ssX + 3.2 + ox, 1.72, ssZ - 3.6 + oz));
+    }
+  }
+  for (const ox of [-0.75, 0.75]) {
+    for (const oz of [-0.75, 0.75]) {
+      w5HlAtlas.push(makeReliefCyl(0.06, 0.07, 4.15, 5, 'weatheredPierPlank', ttX + 2.2 + ox, 2.42, ttZ + 18.2 + oz));
+    }
+  }
+  w5HlGold.push(
+    new THREE.ConeGeometry(0.28, 0.55, 5).translate(88.0, 2.35, -388.0),
+    new THREE.BoxGeometry(0.22, 0.22, 0.22).translate(36.2, 2.25, -410.0),
+    new THREE.BoxGeometry(0.22, 0.22, 0.22).translate(39.8, 2.25, -410.0)
+  );
+  for (const [fx, fy, fz, rad] of [[-12.0, 8.2, -458.0, 2.8], [-135.0, 16.5, -520.0, 3.8], [-118.0, 14.0, -538.0, 3.4]] as const) {
+    const crown = createSculptedRockGeometry(3142 + Math.round(Math.abs(fx)), rad, 2.4, rad, 2).translate(fx, fy, fz);
+    colorizeGeo(crown, 0x1e5628);
+    w5HlLeaf.push(crown);
+  }
+
+  const w5HlAtlasMesh = createMergedMesh('HaLongWave5Atlas', w5HlAtlas, pack.cauVangHaLongMasterAtlasMat, false, true);
+  if (w5HlAtlasMesh) group.add(w5HlAtlasMesh);
+  const w5HlGoldMesh = createMergedMesh('HaLongWave5Gold', w5HlGold, ctx.materials.gold, false, false);
+  if (w5HlGoldMesh) group.add(w5HlGoldMesh);
+  const w5HlLeafMesh = createMergedMesh('HaLongWave5Leaf', w5HlLeaf, foliageMat, false, false);
+  if (w5HlLeafMesh) group.add(w5HlLeafMesh);
+
+  // ==========================================================================
+  // WAVE 15 REAL-PHOTO ARCHITECTURAL DETAIL UPGRADES (castShadow = false, 0 new materials):
+  // Hòn Trống Mái jagged rooster comb crest & limestone strata ledges,
+  // Cửa Vạn corner mooring bollards, draped fishing nets, moored sampan thwarts/oars,
+  // fish-cage barrel buoy collars & warm hanging cultural-house porch lanterns
+  // ==========================================================================
+  const w15HlAtlas: THREE.BufferGeometry[] = [];
+  const w15HlLeaf: THREE.BufferGeometry[] = [];
+  const w15HlGlow: THREE.BufferGeometry[] = [];
+
+  // 15.5 Hòn Trống Mái: Rooster comb limestone rock-crests, weathered horizontal cliff strata ledges & clinging karst shrubs
+  w15HlAtlas.push(
+    makeReliefBox(1.15, 1.45, 0.85, 'haLongDiagonalKarst', -33.2, 14.3, -410.0, 0.18, 0, -0.22),
+    makeReliefBox(0.95, 1.25, 0.78, 'haLongDiagonalKarst', -34.2, 13.8, -410.1, -0.14, 0, 0.16),
+    makeReliefBox(0.85, 1.05, 0.72, 'haLongDiagonalKarst', -32.4, 13.4, -409.9, 0.22, 0, -0.30),
+    // Horizontal limestone strata ledges flanking Rooster & Hen
+    makeReliefBox(3.4, 0.55, 1.65, 'haLongDiagonalKarst', -34.0, 6.2, -410.0, 0.12, 0, 0.08),
+    makeReliefBox(2.9, 0.52, 1.55, 'haLongDiagonalKarst', -33.4, 9.6, -410.0, -0.08, 0, -0.06),
+    makeReliefBox(3.0, 0.52, 1.55, 'haLongDiagonalKarst', -22.2, 5.4, -410.0, -0.10, 0, -0.08),
+    makeReliefBox(2.5, 0.48, 1.42, 'haLongDiagonalKarst', -22.6, 8.6, -410.0, 0.08, 0, 0.06)
+  );
+  for (const [kx, ky, kz, kr] of [
+    [-34.6, 12.6, -409.6, 0.92],
+    [-32.8, 14.9, -410.1, 0.78],
+    [-21.4, 10.6, -409.8, 0.86],
+    [-23.1, 12.6, -410.2, 0.72]
+  ] as const) {
+    const tuft = createSculptedRockGeometry(3181 + Math.round(Math.abs(kx * 10)), kr, kr * 0.82, kr, 2).translate(kx, ky, kz);
+    colorizeGeo(tuft, 0x265e2a);
+    w15HlLeaf.push(tuft);
+  }
+
+  // 15.6 Làng Chài Cửa Vạn Floating Fishing Village real-photo timber, net & sampan details
+  cuaVanHouses.forEach(([fx, fz, ry, hw, hd], idx) => {
+    const rw = hw + 2.4;
+    const rd = hd + 2.2;
+    // Twin corner mooring bollards on front raft deck
+    for (const bx of [-rw * 0.44, rw * 0.44]) {
+      const bollard = remapRelief(new THREE.CylinderGeometry(0.11, 0.13, 0.62, 5), 'weatheredPierPlank');
+      bollard.translate(bx, 0.65, rd * 0.44);
+      bollard.rotateY(ry);
+      bollard.translate(fx, 0, fz);
+      w15HlAtlas.push(bollard);
+    }
+    // Draped dark-green fishing nets & bamboo drying poles along alternate house eaves
+    if (idx < 3) {
+      const pole = remapRelief(new THREE.BoxGeometry(hw * 0.78, 0.07, 0.07), 'weatheredPierPlank');
+      pole.translate(0, 2.38, hd * 0.5 + 0.65);
+      pole.rotateY(ry);
+      pole.translate(fx, 0, fz);
+      const net = remapRelief(new THREE.BoxGeometry(hw * 0.68, 1.05, 0.06), 'greenSteelPier');
+      net.translate(0, 1.82, hd * 0.5 + 0.65);
+      net.rotateY(ry);
+      net.translate(fx, 0, fz);
+      w15HlAtlas.push(pole, net);
+
+      // 4 floating barrel buoy collars anchoring the submerged fish-farming cage (lồng bè nuôi cá)
+      const cx = fx + 0.5;
+      const cz = fz + rd * 0.5 + 2.2;
+      for (const ox of [-1.48, 1.48]) {
+        for (const oz of [-1.48, 1.48]) {
+          w15HlAtlas.push(makeReliefCyl(0.22, 0.22, 0.48, 5, 'cuaVanTurquoisePlank', cx + ox, 0.08, cz + oz, 0, Math.PI * 0.5, 0));
+        }
+      }
+    }
+  });
+
+  // Wooden thwarts (seats) & paired bamboo sculling oars resting inside the 3 moored Thuyền Nan sampans
+  for (const [sx, sz, syaw] of [[93.5, -355.0, 0.45], [107.2, -347.5, -0.28], [126.5, -358.0, 0.85]] as const) {
+    const thwart1 = remapRelief(new THREE.BoxGeometry(0.24, 0.08, 0.52), 'weatheredPierPlank');
+    thwart1.translate(-0.75, 0.34, 0);
+    thwart1.rotateY(syaw);
+    thwart1.translate(sx, 0, sz);
+    const thwart2 = remapRelief(new THREE.BoxGeometry(0.24, 0.08, 0.52), 'weatheredPierPlank');
+    thwart2.translate(0.75, 0.34, 0);
+    thwart2.rotateY(syaw);
+    thwart2.translate(sx, 0, sz);
+    const oar = remapRelief(new THREE.CylinderGeometry(0.03, 0.035, 2.8, 4), 'weatheredPierPlank');
+    oar.rotateZ(Math.PI * 0.5);
+    oar.translate(0, 0.40, 0.14);
+    oar.rotateY(syaw);
+    oar.translate(sx, 0, sz);
+    w15HlAtlas.push(thwart1, thwart2, oar);
+  }
+
+  // Warm hanging porch lanterns under Nhà Văn Hóa Cửa Vạn & village entrance signboard (reusing existing glowMat!)
+  for (const [lx, ly, lz] of [
+    [114.8, 2.72, -339.2],
+    [119.2, 2.72, -339.2],
+    [100.6, 2.48, -347.1],
+    [103.4, 2.48, -347.1]
+  ] as const) {
+    w15HlGlow.push(new THREE.SphereGeometry(0.11, 5, 4).translate(lx, ly, lz));
+  }
+
+  const w15HlAtlasMesh = createMergedMesh('HaLongWave15Atlas', w15HlAtlas, pack.cauVangHaLongMasterAtlasMat, false, true);
+  if (w15HlAtlasMesh) group.add(w15HlAtlasMesh);
+  const w15HlLeafMesh = createMergedMesh('HaLongWave15Leaf', w15HlLeaf, foliageMat, false, false);
+  if (w15HlLeafMesh) group.add(w15HlLeafMesh);
+  const w15HlGlowMesh = createMergedMesh('HaLongWave15Glow', w15HlGlow, glowMat, false, false);
+  if (w15HlGlowMesh) group.add(w15HlGlowMesh);
+
+  // ==========================================================================
+  // WAVE 21 REAL-PHOTO ARCHITECTURAL DETAIL UPGRADES (castShadow = false, 0 new materials):
+  // Cửa Vạn floating village bamboo walkway handrails/stanchions/pontoons &
+  // dedicated floating lobster-cage aquaculture pens with colorful spherical floats
+  // ==========================================================================
+  const w21HlAtlas: THREE.BufferGeometry[] = [];
+  const w21HlGold: THREE.BufferGeometry[] = [];
+
+  // 21.7 Cửa Vạn Bamboo Walkway Twin Handrails, Vertical Stanchion Posts & Buoyancy Pontoons
+  for (const [x0, z0, x1, z1] of gangways) {
+    const len = Math.hypot(x1 - x0, z1 - z0);
+    const ang = -Math.atan2(z1 - z0, x1 - x0);
+    const mx = (x0 + x1) * 0.5;
+    const mz = (z0 + z1) * 0.5;
+    const placeOnGangway = (g: THREE.BufferGeometry) => {
+      g.rotateY(ang);
+      g.translate(mx, 0, mz);
+      return g;
+    };
+    // Opposite-side upper bamboo handrail & mid-rail aligned cleanly to angled walkway edges
+    w21HlAtlas.push(
+      placeOnGangway(remapRelief(new THREE.BoxGeometry(len, 0.055, 0.055), 'weatheredPierPlank').translate(0, 1.02, -0.54)),
+      placeOnGangway(remapRelief(new THREE.BoxGeometry(len, 0.045, 0.045), 'weatheredPierPlank').translate(0, 0.66, -0.54))
+    );
+    // Grounded vertical bamboo handrail stanchion posts (2 stations × both sides) + buoyancy drum pontoons underneath
+    for (const frac of [-0.30, 0.30]) {
+      const lx = frac * len;
+      for (const side of [-1, 1]) {
+        w21HlAtlas.push(
+          placeOnGangway(remapRelief(new THREE.CylinderGeometry(0.035, 0.04, 0.88, 5), 'weatheredPierPlank').translate(lx, 0.68, side * 0.54))
+        );
+      }
+      w21HlAtlas.push(
+        placeOnGangway(
+          remapRelief(new THREE.CylinderGeometry(0.16, 0.16, 1.35, 5), 'cuaVanTurquoisePlank')
+            .rotateX(Math.PI * 0.5)
+            .translate(lx, 0.12, 0)
+        )
+      );
+    }
+  }
+
+  // 21.8 Dedicated Cửa Vạn Floating Lobster-Cage Pens (Lồng Nuôi Tôm Hùm) & Vibrant Spherical Lobster Floats
+  const lobsterCages: Array<[number, number]> = [
+    [106.5, -343.2],
+    [123.5, -348.2],
+    [118.5, -367.2]
+  ];
+  const floatKeys: readonly CvhlReliefKey[] = ['corrugatedTinRoof', 'cuaVanOchrePlank', 'cuaVanTurquoisePlank'];
+  for (const [cx, cz] of lobsterCages) {
+    // Timber perimeter catwalk frame + submerged lobster trap mesh box + tie-rail
+    w21HlAtlas.push(
+      makeReliefBox(2.8, 0.14, 0.24, 'weatheredPierPlank', cx, 0.20, cz - 1.28),
+      makeReliefBox(2.8, 0.14, 0.24, 'weatheredPierPlank', cx, 0.20, cz + 1.28),
+      makeReliefBox(0.24, 0.14, 2.8, 'weatheredPierPlank', cx - 1.28, 0.20, cz),
+      makeReliefBox(0.24, 0.14, 2.8, 'weatheredPierPlank', cx + 1.28, 0.20, cz),
+      makeReliefBox(2.1, 0.78, 2.1, 'greenSteelPier', cx, -0.22, cz),
+      makeReliefBox(2.6, 0.06, 0.06, 'weatheredPierPlank', cx, 1.32, cz - 1.28)
+    );
+    // 4 corner bamboo marker poles embedded into frame corners
+    for (const ox of [-1.28, 1.28]) {
+      for (const oz of [-1.28, 1.28]) {
+        w21HlAtlas.push(makeReliefCyl(0.03, 0.035, 1.35, 5, 'weatheredPierPlank', cx + ox, 0.78, cz + oz));
+      }
+    }
+    // 6 bobbing spherical lobster-trap marker floats ringing the cage waterline
+    const floatOffsets: Array<[number, number]> = [
+      [-1.56, -0.95], [1.56, -0.95],
+      [-1.56, 0.95], [1.56, 0.95],
+      [-0.75, 1.56], [0.75, 1.56]
+    ];
+    floatOffsets.forEach(([fx, fz], fi) => {
+      const sph = new THREE.SphereGeometry(0.18, 5, 4);
+      sph.translate(cx + fx, 0.08, cz + fz);
+      if (fi === 4) {
+        w21HlGold.push(sph);
+      } else {
+        w21HlAtlas.push(remapRelief(sph, floatKeys[fi % floatKeys.length]));
+      }
+    });
+  }
+
+  const w21HlAtlasMesh = createMergedMesh('HaLongWave21Atlas', w21HlAtlas, pack.cauVangHaLongMasterAtlasMat, false, true);
+  if (w21HlAtlasMesh) group.add(w21HlAtlasMesh);
+  const w21HlGoldMesh = createMergedMesh('HaLongWave21Gold', w21HlGold, ctx.materials.gold, false, false);
+  if (w21HlGoldMesh) group.add(w21HlGoldMesh);
+
+  // ==========================================================================
+  // WAVE 27 REAL-PHOTO ARCHITECTURAL DETAIL UPGRADES (castShadow = false, 0 new materials):
+  // Làng Chài Cửa Vạn floating village slatted bamboo fish-sorting tables (bàn phân loại cá),
+  // elevated lashed-bamboo fish/squid drying racks (giàn phơi) & cleated wooden boat-boarding planks
+  // ==========================================================================
+  const w27HlAtlas: THREE.BufferGeometry[] = [];
+
+  const w27PlaceLocal = (
+    g: THREE.BufferGeometry,
+    fx: number,
+    fz: number,
+    ry: number
+  ): THREE.BufferGeometry => {
+    g.rotateY(ry);
+    g.translate(fx, 0, fz);
+    return g;
+  };
+
+  // 27.3 Slatted Bamboo Fish-Sorting Tables (3 tables: fishing pier south end + Houses 1 & 4 front-right decks)
+  const w27AddSortingTable = (
+    tx: number,
+    deckY: number,
+    tz: number,
+    ry: number,
+    lx: number,
+    lz: number
+  ) => {
+    const w27Tw = 1.06;
+    const w27Td = 0.58;
+    const w27Th = 0.76;
+    // 4 slender bamboo legs embedded -0.04m into raft/pier deck
+    for (const ox of [-w27Tw * 0.44, w27Tw * 0.44]) {
+      for (const oz of [-w27Td * 0.42, w27Td * 0.42]) {
+        w27HlAtlas.push(
+          w27PlaceLocal(
+            remapRelief(new THREE.CylinderGeometry(0.03, 0.035, w27Th + 0.04, 4), 'weatheredPierPlank')
+              .translate(lx + ox, deckY + w27Th * 0.5 - 0.02, lz + oz),
+            tx,
+            tz,
+            ry
+          )
+        );
+      }
+    }
+    // Lower bamboo cross-stretchers & raised end rim rails
+    w27HlAtlas.push(
+      w27PlaceLocal(
+        remapRelief(new THREE.BoxGeometry(w27Tw * 0.88, 0.04, 0.04), 'weatheredPierPlank')
+          .translate(lx, deckY + 0.24, lz - w27Td * 0.42),
+        tx,
+        tz,
+        ry
+      ),
+      w27PlaceLocal(
+        remapRelief(new THREE.BoxGeometry(w27Tw * 0.88, 0.04, 0.04), 'weatheredPierPlank')
+          .translate(lx, deckY + 0.24, lz + w27Td * 0.42),
+        tx,
+        tz,
+        ry
+      ),
+      w27PlaceLocal(
+        remapRelief(new THREE.BoxGeometry(0.05, 0.07, w27Td), 'weatheredPierPlank')
+          .translate(lx - w27Tw * 0.48, deckY + w27Th + 0.03, lz),
+        tx,
+        tz,
+        ry
+      ),
+      w27PlaceLocal(
+        remapRelief(new THREE.BoxGeometry(0.05, 0.07, w27Td), 'weatheredPierPlank')
+          .translate(lx + w27Tw * 0.48, deckY + w27Th + 0.03, lz),
+        tx,
+        tz,
+        ry
+      )
+    );
+    // 4 spaced split-bamboo draining tabletop slats
+    for (let s = 0; s < 4; s++) {
+      const szOff = ((s + 0.5) / 4 - 0.5) * (w27Td - 0.08);
+      w27HlAtlas.push(
+        w27PlaceLocal(
+          remapRelief(new THREE.BoxGeometry(w27Tw, 0.035, 0.09), 'cuaVanOchrePlank')
+            .translate(lx, deckY + w27Th, lz + szOff),
+          tx,
+          tz,
+          ry
+        )
+      );
+    }
+    // Woven bamboo sorting tray on tabletop + catch basket resting on deck underneath
+    w27HlAtlas.push(
+      w27PlaceLocal(
+        remapRelief(new THREE.CylinderGeometry(0.24, 0.20, 0.08, 4), 'cuaVanOchrePlank')
+          .translate(lx - 0.18, deckY + w27Th + 0.06, lz),
+        tx,
+        tz,
+        ry
+      ),
+      w27PlaceLocal(
+        remapRelief(new THREE.BoxGeometry(0.42, 0.26, 0.34), 'cuaVanTurquoisePlank')
+          .translate(lx + 0.16, deckY + 0.13, lz),
+        tx,
+        tz,
+        ry
+      )
+    );
+  };
+  // Pier south end (world-aligned)
+  w27AddSortingTable(92.0, 0.48, -359.4, 0, 0, 0);
+  // House 1 (108, -364, ry=-0.06) front-right veranda
+  w27AddSortingTable(108.0, 0.43, -364.0, -0.06, 1.15, 2.48);
+  // House 4 (113, -352, ry=0.08) front-right veranda
+  w27AddSortingTable(113.0, 0.43, -352.0, 0.08, 1.05, 2.32);
+
+  // 27.4 Elevated Lashed-Bamboo Fish & Squid Drying Racks (Giàn Phơi) on gangway-free outer raft decks
+  const w27DryingSpecs: Array<[number, number, number, number, number, number]> = [
+    // [houseX, houseZ, houseRy, localX, localZ, rackYaw]
+    [98.0, -360.0, 0.14, -2.92, 0.0, Math.PI * 0.5],   // House 0 West deck
+    [118.0, -361.0, 0.12, 0.0, -2.35, 0],               // House 2 North deck
+    [102.0, -351.0, -0.10, -3.02, 0.0, Math.PI * 0.5]   // House 3 West deck
+  ];
+  for (const [hx, hz, hry, rlx, rlz, rYaw] of w27DryingSpecs) {
+    const w27PlaceRack = (g: THREE.BufferGeometry) => {
+      g.rotateY(rYaw);
+      g.translate(rlx, 0, rlz);
+      g.rotateY(hry);
+      g.translate(hx, 0, hz);
+      return g;
+    };
+    const w27DeckY = 0.43;
+    // 2 vertical bamboo stanchions grounded into deck + 2 angled knee-brace struts
+    for (const sx of [-0.82, 0.82]) {
+      w27HlAtlas.push(
+        w27PlaceRack(
+          remapRelief(new THREE.CylinderGeometry(0.036, 0.042, 1.56, 4), 'weatheredPierPlank')
+            .translate(sx, w27DeckY + 0.74, 0)
+        ),
+        w27PlaceRack(
+          remapRelief(new THREE.BoxGeometry(0.045, 0.62, 0.045), 'weatheredPierPlank')
+            .rotateZ(sx < 0 ? -0.45 : 0.45)
+            .translate(sx * 0.82, w27DeckY + 1.24, 0)
+        )
+      );
+    }
+    // 3 horizontal bamboo drying bars + 3 sun-curing fish/squid strips
+    for (let bar = 0; bar < 3; bar++) {
+      const bzOff = (bar - 1) * 0.22;
+      w27HlAtlas.push(
+        w27PlaceRack(
+          remapRelief(new THREE.BoxGeometry(1.92, 0.04, 0.04), 'weatheredPierPlank')
+            .translate(0, w27DeckY + 1.46, bzOff)
+        ),
+        w27PlaceRack(
+          remapRelief(new THREE.BoxGeometry(0.32, 0.03, 0.14), bar === 1 ? 'champagneGoldCladding' : 'cuaVanOchrePlank')
+            .translate((bar - 1) * 0.46, w27DeckY + 1.49, bzOff)
+        )
+      );
+    }
+  }
+
+  // 27.5 Cleated Wooden Boat-Boarding Planks (Cầu Dẫn / Ván Ghép) bridging pier & rafts to moored sampans/coracle
+  const w27PlankSpecs: Array<[number, number, number, number, number, number]> = [
+    [92.55, 0.48, -355.2, 93.55, 0.34, -355.0],  // Fishing pier -> Sampan #1
+    [105.1, 0.43, -348.5, 106.8, 0.32, -347.7],  // House 3 deck -> Sampan #2
+    [125.7, 0.43, -356.2, 126.4, 0.32, -357.6],  // House 5 deck -> Sampan #3
+    [115.1, 0.43, -348.8, 115.7, 0.36, -346.9]   // House 4 deck -> Moored coracle
+  ];
+  for (const [px0, py0, pz0, px1, py1, pz1] of w27PlankSpecs) {
+    const w27Dx = px1 - px0;
+    const w27Dy = py1 - py0;
+    const w27Dz = pz1 - pz0;
+    const w27Len = Math.hypot(w27Dx, w27Dy, w27Dz);
+    const w27Yaw = -Math.atan2(w27Dz, w27Dx);
+    const w27Pitch = Math.atan2(w27Dy, Math.hypot(w27Dx, w27Dz));
+    const w27Mx = (px0 + px1) * 0.5;
+    const w27My = (py0 + py1) * 0.5;
+    const w27Mz = (pz0 + pz1) * 0.5;
+
+    const w27OrientPlank = (g: THREE.BufferGeometry) => {
+      g.rotateZ(w27Pitch);
+      g.rotateY(w27Yaw);
+      g.translate(w27Mx, w27My, w27Mz);
+      return g;
+    };
+    // Heavy weathered boarding plank + 3 raised anti-slip transverse grip cleats
+    w27HlAtlas.push(
+      w27OrientPlank(remapRelief(new THREE.BoxGeometry(w27Len, 0.065, 0.54), 'weatheredPierPlank'))
+    );
+    for (const cFrac of [-0.30, 0.0, 0.30]) {
+      w27HlAtlas.push(
+        w27OrientPlank(
+          remapRelief(new THREE.BoxGeometry(0.055, 0.035, 0.50), 'cuaVanOchrePlank')
+            .translate(cFrac * w27Len, 0.045, 0)
+        )
+      );
+    }
+    // Raft-edge timber hinge chock + single bamboo boarding grab-pole offset perpendicular to plank edge
+    w27HlAtlas.push(
+      makeReliefBox(0.16, 0.08, 0.62, 'weatheredPierPlank', px0, py0 + 0.02, pz0, w27Yaw),
+      makeReliefCyl(
+        0.032,
+        0.038,
+        1.15,
+        4,
+        'weatheredPierPlank',
+        px0 + Math.sin(w27Yaw) * 0.34,
+        py0 + 0.54,
+        pz0 + Math.cos(w27Yaw) * 0.34
+      )
+    );
+  }
+
+  const w27HlAtlasMesh = createMergedMesh('HaLongWave27Atlas', w27HlAtlas, pack.cauVangHaLongMasterAtlasMat, false, true);
+  if (w27HlAtlasMesh) group.add(w27HlAtlasMesh);
+
+  tagMotifIds(group, ['HV-D02', 'HV-D06', 'HV-I01', 'HV-J01', 'HV-NEW-MB-08', 'HV-NEW-MB-09', 'HV-NEW-MB-11']);
+  ctx.scene.add(group);
+  return group;
+}

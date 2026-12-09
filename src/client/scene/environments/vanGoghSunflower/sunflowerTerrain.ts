@@ -1,3 +1,4 @@
+import { smoothstep } from '../../framework/math';
 import type { SunflowerPointOfInterest, Vec3Tuple } from './types';
 
 export interface LandmarkFootprint {
@@ -251,10 +252,6 @@ export const PATH_POLYLINES: Array<Array<[number, number]>> = [
   ],
 ];
 
-function smoothstep(edge0: number, edge1: number, x: number): number {
-  const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
-  return t * t * (3 - 2 * t);
-}
 
 /** Distance from point (px, pz) to line segment (ax, az)-(bx, bz) */
 export function distToSegment2D(

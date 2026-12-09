@@ -52,6 +52,18 @@ export default defineConfig({
           if (/[\\/]src[\\/]client[\\/]scene[\\/]avatars[\\/]/.test(id)) {
             return 'avatars-pack';
           }
+          if (/[\\/]src[\\/]client[\\/]scene[\\/]environments[\\/]vietnam[\\/](north|hanoiIcons)[\\/]/.test(id)) {
+            return 'vietnam-north';
+          }
+          if (/[\\/]src[\\/]client[\\/]scene[\\/]environments[\\/]vietnam[\\/](central|cauVangHaLong|mySonTayNguyen)[\\/]/.test(id)) {
+            return 'vietnam-central';
+          }
+          if (/[\\/]src[\\/]client[\\/]scene[\\/]environments[\\/]vietnam[\\/](south|benThanhCaiRang)[\\/]/.test(id)) {
+            return 'vietnam-south';
+          }
+          if (/[\\/]src[\\/]client[\\/]scene[\\/]environments[\\/]vietnam[\\/]referenceShow[\\/]/.test(id)) {
+            return 'vietnam-reference';
+          }
         }
       }
     }

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mulberry32 } from '../../framework/math';
 
 interface ShockwaveInstance {
   mesh: THREE.Mesh;
@@ -250,19 +251,20 @@ export class CastleAtmosphere {
     const phases = new Float32Array(count);
     const kinds = new Float32Array(count);
 
+    const rng = mulberry32(991043);
     for (let i = 0; i < count; i++) {
       // Spread embers across all 6 megastructure rings for dramatic parallax everywhere
-      const radius = 6 + Math.pow(Math.random(), 0.72) * 265;
-      const theta = Math.random() * Math.PI * 2;
+      const radius = 6 + Math.pow(rng(), 0.72) * 265;
+      const theta = rng() * Math.PI * 2;
       positions[i * 3] = Math.cos(theta) * radius;
-      positions[i * 3 + 1] = (Math.random() - 0.5) * 440;
+      positions[i * 3 + 1] = (rng() - 0.5) * 440;
       positions[i * 3 + 2] = Math.sin(theta) * radius;
 
-      const isBokeh = Math.random() < 0.24 ? 1.0 : 0.0;
+      const isBokeh = rng() < 0.24 ? 1.0 : 0.0;
       kinds[i] = isBokeh;
-      sizes[i] = isBokeh > 0.5 ? 0.72 + Math.random() * 1.25 : 0.25 + Math.random() * 0.48;
-      speeds[i] = 0.4 + Math.random() * 1.2;
-      phases[i] = Math.random() * Math.PI * 2;
+      sizes[i] = isBokeh > 0.5 ? 0.72 + rng() * 1.25 : 0.25 + rng() * 0.48;
+      speeds[i] = 0.4 + rng() * 1.2;
+      phases[i] = rng() * Math.PI * 2;
     }
 
     const geo = new THREE.BufferGeometry();

@@ -16,6 +16,8 @@ export const INFINITY_CASTLE_PLAYLIST: readonly string[] = [
   '/music/infinity-castle/Dawn_at_the_Gates.mp3',
   '/music/infinity-castle/Gate_of_Iron_Petals.mp3',
   '/music/infinity-castle/Seven_Gates_of_Granite.mp3',
+  '/music/infinity-castle/shadows_on_tatami.m4a',
+  '/music/infinity-castle/night_in_the_timbered_hall.m4a',
 ];
 
 export const INFINITY_CASTLE_AUDIO_CONFIG: AudioConfig = {

@@ -14,6 +14,7 @@ export const INK_WASH_PLAYLIST: readonly string[] = [
   '/music/ink-wash-sanctuary/Where_Streams_Meet_Stone.mp3',
   '/music/ink-wash-sanctuary/Above_the_Cloud_Sea.mp3',
   '/music/ink-wash-sanctuary/Still_Water_Calligraphy.mp3',
+  '/music/ink-wash-sanctuary/mountains_at_first_light.m4a',
 ];
 
 export const INK_WASH_AUDIO_CONFIG: AudioConfig = {

@@ -461,6 +461,7 @@ export class DimensionalRift {
     const count = 100;
     this.shardsMesh = new THREE.InstancedMesh(shardGeo, shardMat, count);
     this.shardsMesh.name = 'DimensionalRift_RealityShards';
+    this.shardsMesh.frustumCulled = false;
     this.root.add(this.shardsMesh);
 
     for (let i = 0; i < count; i++) {

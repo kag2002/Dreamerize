@@ -103,6 +103,7 @@ export class TimeDilationField {
     const count = 280;
     this.boulderMesh = new THREE.InstancedMesh(geo, mat, count);
     this.boulderMesh.name = 'TimeDilation_OrbitalBoulders';
+    this.boulderMesh.frustumCulled = false;
     this.boulderMesh.castShadow = true;
     this.boulderMesh.receiveShadow = true;
     this.root.add(this.boulderMesh);

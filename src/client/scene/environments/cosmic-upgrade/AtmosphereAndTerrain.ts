@@ -15,11 +15,11 @@ const _color = new THREE.Color();
 const _targetFogColor = new THREE.Color();
 const _targetLightColor = new THREE.Color();
 
-const FOG_DEEP_VOID = new THREE.Color(0x0b0e1d);
+const FOG_DEEP_VOID = new THREE.Color(0x0c101c);
 const FOG_TWILIGHT = new THREE.Color(0x3a1c4a);
 const FOG_NEBULA = new THREE.Color(0x0d2138);
 
-const LIGHT_DEEP_VOID = new THREE.Color(0xff934f);
+const LIGHT_DEEP_VOID = new THREE.Color(0xff9c59);
 const LIGHT_TWILIGHT = new THREE.Color(0xff7aa8);
 const LIGHT_NEBULA = new THREE.Color(0x5eead4);
 
@@ -48,8 +48,8 @@ export class AtmosphereAndTerrain {
   private readonly geometries: THREE.BufferGeometry[] = [];
   private readonly materials: THREE.Material[] = [];
 
-  private baseFogDensity = 0.0045;
-  private baseDirIntensity = 2.2;
+  private baseFogDensity = 0.0042;
+  private baseDirIntensity = 2.1;
 
   constructor(options: AtmosphereAndTerrainOptions) {
     this.scene = options.scene;
@@ -63,7 +63,7 @@ export class AtmosphereAndTerrain {
       }
       if ('toneMapping' in options.renderer) {
         options.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-        options.renderer.toneMappingExposure = 1.05;
+        options.renderer.toneMappingExposure = 1.0;
       }
       if (options.renderer.shadowMap) {
         options.renderer.shadowMap.enabled = true;
@@ -72,7 +72,7 @@ export class AtmosphereAndTerrain {
     }
 
     // 2. Exponential Fog synced to horizon
-    this.fog = new THREE.FogExp2(0x0b0e1d, this.baseFogDensity);
+    this.fog = new THREE.FogExp2(0x0c101c, this.baseFogDensity);
     this.scene.fog = this.fog;
 
     // 3. Chiaroscuro Relighting (respecting <= 3 dynamic lights budget)
@@ -98,11 +98,11 @@ export class AtmosphereAndTerrain {
 
     if (existingHemi && existingHemi.isHemisphereLight) {
       this.hemisphereLight = existingHemi;
-      this.hemisphereLight.color.set('#1c2242');
-      this.hemisphereLight.groundColor.set('#0d0a12');
-      this.hemisphereLight.intensity = 0.35;
+      this.hemisphereLight.color.set('#232d4b');
+      this.hemisphereLight.groundColor.set('#0b0c12');
+      this.hemisphereLight.intensity = 0.45;
     } else {
-      this.hemisphereLight = new THREE.HemisphereLight('#1c2242', '#0d0a12', 0.35);
+      this.hemisphereLight = new THREE.HemisphereLight('#232d4b', '#0b0c12', 0.45);
       this.hemisphereLight.name = 'CosmicUpgrade_HemisphereLight';
       this.root.add(this.hemisphereLight);
       this.ownsHemiLight = true;
@@ -163,11 +163,50 @@ export class AtmosphereAndTerrain {
     geo.computeVertexNormals();
     this.geometries.push(geo);
 
-    const mat = new THREE.MeshStandardMaterial({
-      color: 0x0d101d,
-      roughness: 0.92,
-      metalness: 0.08,
-      flatShading: true
+    // Basalt mountain shader with #1a2030 matte base + warm amber Fresnel rim light from Black Hole
+    const mat = new THREE.ShaderMaterial({
+      uniforms: {
+        uLightDir: { value: new THREE.Vector3(-0.35, 0.36, -0.86).normalize() },
+        uBaseColor: { value: new THREE.Color(0x1a2030) },
+        uRimColor: { value: new THREE.Color(0xff9c59) }
+      },
+      vertexShader: /* glsl */ `
+        varying vec3 vNormalW;
+        varying vec3 vViewDirW;
+        varying vec3 vInstColor;
+        void main() {
+          #ifdef USE_INSTANCING_COLOR
+            vInstColor = instanceColor;
+          #else
+            vInstColor = vec3(1.0);
+          #endif
+          vec4 wp = modelMatrix * instanceMatrix * vec4(position, 1.0);
+          vNormalW = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * normal + vec3(1e-6));
+          vViewDirW = normalize((cameraPosition - wp.xyz) + vec3(1e-6));
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform vec3 uLightDir;
+        uniform vec3 uBaseColor;
+        uniform vec3 uRimColor;
+        varying vec3 vNormalW;
+        varying vec3 vViewDirW;
+        varying vec3 vInstColor;
+        void main() {
+          vec3 N = normalize(vNormalW + vec3(1e-6));
+          vec3 V = normalize(vViewDirW + vec3(1e-6));
+          vec3 L = normalize(uLightDir + vec3(1e-6));
+          float ndotl = max(dot(N, L), 0.0);
+          float fresnel = pow(max(1.0 - max(dot(N, V), 0.0), 0.0001), 2.8);
+          // Catch warm amber rim light on ridges facing the Black Hole
+          float bhRimMask = smoothstep(-0.15, 0.75, dot(N, L));
+          vec3 base = uBaseColor * (0.55 + 0.45 * vInstColor.b) * (0.45 + 0.55 * max(N.y, 0.0));
+          vec3 keyLight = uRimColor * ndotl * 0.28;
+          vec3 rimGlow = uRimColor * fresnel * (0.18 + 0.52 * bhRimMask);
+          gl_FragColor = vec4(base + keyLight + rimGlow, 1.0);
+        }
+      `
     });
     this.materials.push(mat);
 
@@ -334,8 +373,10 @@ export class AtmosphereAndTerrain {
               `#include <color_fragment>
                float macroN1 = cosmicNoise(vCosmicWorldPos.xz * 0.022);
                float macroN2 = cosmicNoise(vCosmicWorldPos.xz * 0.075 + vec2(17.3, 9.1));
-               float macroTint = 0.72 + 0.42 * (macroN1 * 0.65 + macroN2 * 0.35);
-               diffuseColor.rgb *= macroTint;`
+               float macroTint = 0.74 + 0.38 * (macroN1 * 0.65 + macroN2 * 0.35);
+               // Desaturate muddy brown regolith toward cool cosmic grey-taupe
+               float lum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+               diffuseColor.rgb = mix(diffuseColor.rgb, vec3(lum * 0.94, lum * 0.96, lum * 1.04), 0.52) * macroTint;`
             )
             .replace(
               '#include <roughnessmap_fragment>',
@@ -347,6 +388,15 @@ export class AtmosphereAndTerrain {
         mat.needsUpdate = true;
       }
     });
+  }
+
+  public setFogDensity(density: number): void {
+    this.baseFogDensity = THREE.MathUtils.clamp(density, 0.0005, 0.02);
+    this.fog.density = this.baseFogDensity;
+  }
+
+  public getFogDensity(): number {
+    return this.fog.density;
   }
 
   /**

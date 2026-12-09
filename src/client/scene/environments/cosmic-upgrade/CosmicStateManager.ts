@@ -11,12 +11,6 @@ export interface CosmicStateManagerOptions {
   totalStations?: number;
 }
 
-const STATE_ORDER: readonly CosmicWeatherState[] = [
-  'DEEP_VOID',
-  'KATAWARE_TWILIGHT',
-  'NEBULA_SURGE'
-];
-
 const STATE_DURATIONS: Record<CosmicWeatherState, number> = {
   DEEP_VOID: 65,
   KATAWARE_TWILIGHT: 45,
@@ -66,8 +60,7 @@ export class CosmicStateManager {
   private readonly bridgeMats: THREE.ShaderMaterial[] = [];
 
   private currentState: CosmicWeatherState = 'DEEP_VOID';
-  private stateTimer = 0;
-  private cycleFrozen = false;
+  private cycleFrozen = true;
 
   private twilightMix = 0;
   private nebulaMix = 0;
@@ -156,6 +149,7 @@ export class CosmicStateManager {
     const stepCount = 14;
     const stepsMesh = new THREE.InstancedMesh(stepGeo, stepMat, stepCount);
     stepsMesh.name = 'LightBridge_Steps';
+    stepsMesh.frustumCulled = false;
     const dummy = new THREE.Object3D();
 
     for (let i = 0; i < stepCount; i++) {
@@ -191,7 +185,6 @@ export class CosmicStateManager {
   public setState(nextState: CosmicWeatherState): void {
     if (!STATE_DURATIONS[nextState]) return;
     this.currentState = nextState;
-    this.stateTimer = 0;
 
     this.startTwilight = this.twilightMix;
     this.startNebula = this.nebulaMix;
@@ -207,12 +200,6 @@ export class CosmicStateManager {
   public unlockStation(stationId: number): void {
     this.unlockedStations.add(stationId);
     const allUnlocked = this.unlockedStations.size >= this.totalStations;
-
-    // Station 3 unlocks an immediate Kataware Twilight + Dual Comet visual reward
-    if (stationId === 3) {
-      this.setState('KATAWARE_TWILIGHT');
-    }
-
     this.onUnlockStationEffect(stationId, allUnlocked);
   }
 
@@ -246,18 +233,7 @@ export class CosmicStateManager {
   ): void {
     const dt = Math.min(delta, 0.05);
 
-    // Advance automatic weather cycle unless frozen
-    if (!this.cycleFrozen) {
-      this.stateTimer += dt;
-      const duration = STATE_DURATIONS[this.currentState];
-      if (this.stateTimer >= duration) {
-        const idx = STATE_ORDER.indexOf(this.currentState);
-        const next = STATE_ORDER[(idx + 1) % STATE_ORDER.length];
-        this.setState(next);
-      }
-    }
-
-    // 10-second smoothstep transition between states
+    // Manual state transition only (automatic time/weather cycle removed)
     if (this.transitionProgress < 1.0) {
       this.transitionProgress = Math.min(1.0, this.transitionProgress + dt / TRANSITION_SECONDS);
       const s = this.transitionProgress * this.transitionProgress * (3.0 - 2.0 * this.transitionProgress);
@@ -266,8 +242,8 @@ export class CosmicStateManager {
       this.onSyncWeights(this.twilightMix, this.nebulaMix);
     }
 
-    // LightBridges materialize strongly during NEBULA_SURGE (and stay subtly visible otherwise)
-    const bridgeVis = 0.24 + this.nebulaMix * 0.76;
+    // LightBridges stay cleanly visible for vertical exploration
+    const bridgeVis = 0.62 + this.nebulaMix * 0.35;
     for (let i = 0; i < this.bridgeMats.length; i++) {
       this.bridgeMats[i].uniforms.uTime.value = elapsedTime;
       this.bridgeMats[i].uniforms.uVisibility.value = bridgeVis;

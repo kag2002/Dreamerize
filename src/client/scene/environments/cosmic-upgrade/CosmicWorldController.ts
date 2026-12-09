@@ -6,6 +6,7 @@ import { TimeDilationField } from './TimeDilationField';
 import { ResonantWayfinding, WayfindingStationSpec } from './ResonantWayfinding';
 import { ChronoEchoWreck } from './ChronoEchoWreck';
 import { CosmicStateManager } from './CosmicStateManager';
+import { CosmicTechCity } from './CosmicTechCity';
 
 export interface CosmicWorldControllerOptions {
   scene: THREE.Scene;
@@ -14,8 +15,27 @@ export interface CosmicWorldControllerOptions {
   directionalLight?: THREE.DirectionalLight | null;
   blackHoleCenter?: THREE.Vector3;
   getGroundHeight: (x: number, z: number) => number;
+  /** Optional bloom strength callback (e.g. from CinematicPipeline) */
+  onSetBloomStrength?: (strength: number) => void;
   /** Set true only if the active render target supports stencilBuffer */
   useStencilPortal?: boolean;
+}
+
+declare global {
+  interface Window {
+    __ART_TUNER__?: {
+      setExposure: (val: number) => void;
+      setFogDensity: (val: number) => void;
+      setBloomStrength: (val: number) => void;
+      setWindowGlowRatio: (val: number) => void;
+      getConfig: () => {
+        exposure: number;
+        fogDensity: number;
+        bloomStrength: number;
+        windowGlowRatio: number;
+      };
+    };
+  }
 }
 
 // Scratch objects (Zero GC Allocation in update)
@@ -41,8 +61,16 @@ export class CosmicWorldController {
   private readonly wayfinding: ResonantWayfinding;
   private readonly chronoWreck: ChronoEchoWreck;
   private readonly stateManager: CosmicStateManager;
+  private readonly techCity: CosmicTechCity;
+
+  private readonly renderer?: THREE.WebGLRenderer;
+  private readonly onSetBloomStrength?: (strength: number) => void;
+  private currentBloomStrength = 0.35;
+  private currentWindowGlowRatio = 0.20;
 
   constructor(options: CosmicWorldControllerOptions) {
+    this.renderer = options.renderer;
+    this.onSetBloomStrength = options.onSetBloomStrength;
     const bhCenter = (options.blackHoleCenter ?? new THREE.Vector3(-46, 50, -182)).clone();
     const bhDir = bhCenter.clone().normalize();
     const getH = options.getGroundHeight;
@@ -104,7 +132,15 @@ export class CosmicWorldController {
       getGroundHeight: getH
     });
 
-    // 7. Cosmic State Manager (Weather Cycle + LightBridges + Progression + Debug Hook)
+    // 7. Aetherion Orbital Tech City on the Eastern Lunar Highland plateau
+    const cityCenter = new THREE.Vector3(96.0, getH(96.0, 46.0), 46.0);
+    this.techCity = new CosmicTechCity({
+      scene: options.scene,
+      center: cityCenter,
+      getGroundHeight: getH
+    });
+
+    // 8. Cosmic State Manager (Weather Cycle + LightBridges + Progression + Debug Hook)
     this.stateManager = new CosmicStateManager({
       scene: options.scene,
       getGroundHeight: getH,
@@ -114,6 +150,7 @@ export class CosmicWorldController {
         this.skyEvent.setSkyWeights(twilightMix, nebulaMix);
         this.rift.setTwilightBoost(twilightMix);
         this.timeDilation.setNebulaLift(nebulaMix);
+        this.techCity.setTwilightBoost(twilightMix);
       },
       onTriggerComet: () => {
         this.skyEvent.triggerComet();
@@ -128,6 +165,52 @@ export class CosmicWorldController {
         }
       }
     });
+
+    // Phase 1 cleanup: neutralize legacy neon purple/green crystal clusters without breaking QC transforms
+    this.neutralizeLegacyNeonCrystals(options.scene);
+
+    // Phase 4: Install live Art Director tuner hook
+    this.installArtTuner();
+  }
+
+  private neutralizeLegacyNeonCrystals(scene: THREE.Scene): void {
+    const crystalGroup = scene.getObjectByName('ShatteredObsidianCrystals');
+    if (crystalGroup) {
+      crystalGroup.visible = false;
+    }
+    scene.traverse((obj) => {
+      if (obj.name.toLowerCase().includes('bioluminescent') || obj.name.toLowerCase().includes('aethercrystal')) {
+        obj.visible = false;
+      }
+    });
+  }
+
+  private installArtTuner(): void {
+    if (typeof window === 'undefined') return;
+    window.__ART_TUNER__ = {
+      setExposure: (val: number) => {
+        if (this.renderer && 'toneMappingExposure' in this.renderer) {
+          this.renderer.toneMappingExposure = THREE.MathUtils.clamp(val, 0.2, 2.5);
+        }
+      },
+      setFogDensity: (val: number) => {
+        this.atmosphere.setFogDensity(val);
+      },
+      setBloomStrength: (val: number) => {
+        this.currentBloomStrength = THREE.MathUtils.clamp(val, 0, 2.0);
+        this.onSetBloomStrength?.(this.currentBloomStrength);
+      },
+      setWindowGlowRatio: (val: number) => {
+        this.currentWindowGlowRatio = THREE.MathUtils.clamp(val, 0.05, 0.6);
+        this.techCity.setWindowGlowRatio(this.currentWindowGlowRatio);
+      },
+      getConfig: () => ({
+        exposure: this.renderer?.toneMappingExposure ?? 1.0,
+        fogDensity: this.atmosphere.getFogDensity(),
+        bloomStrength: this.currentBloomStrength,
+        windowGlowRatio: this.currentWindowGlowRatio
+      })
+    };
   }
 
   public unlockStation(stationId: number): void {
@@ -155,10 +238,15 @@ export class CosmicWorldController {
     this.timeDilation.update(dt, elapsedTime, pPos, cam);
     this.wayfinding.update(dt, elapsedTime, pPos, cam);
     this.chronoWreck.update(dt, elapsedTime, pPos, cam);
+    this.techCity.update(dt, elapsedTime, pPos, cam);
   }
 
   public dispose(): void {
+    if (typeof window !== 'undefined' && window.__ART_TUNER__) {
+      delete window.__ART_TUNER__;
+    }
     this.stateManager.dispose();
+    this.techCity.dispose();
     this.chronoWreck.dispose();
     this.wayfinding.dispose();
     this.timeDilation.dispose();

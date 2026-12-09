@@ -1067,11 +1067,11 @@ export class CosmicBlackHoleScene implements ISpace {
     const swirl = this.currentConfig.sky.swirlSpeed;
     this.applySwirlSpeed(swirl);
 
-    // 6. HDR Natural Post-Processing Pipeline (AgXToneMapping + DepthTexture Micro-Contrast + Crisp Selective Bloom)
+    // 6. HDR Natural Post-Processing Pipeline (ACESFilmic + Restrained Selective Bloom)
     this.pipeline = new CinematicPipeline(_renderer, this.scene, _camera, {
       defaultStyle: 'natural',
-      bloomStrength: 0.26,
-      bloomRadius: 0.28,
+      bloomStrength: 0.35,
+      bloomRadius: 0.40,
       bloomThreshold: 0.92
     });
     this.pipeline.setAtmosphereOverrides({
@@ -1409,6 +1409,8 @@ export class CosmicBlackHoleScene implements ISpace {
     sunGroup.name = 'SurrealSolarSystem';
     sunGroup.position.set(168, 50, -196);
 
+    // Phase 1 cleanup: subdue competing white Sun into a distant star so Black Hole is the primary light source
+    sunGroup.scale.setScalar(0.28);
     const sunRadius = 13.0;
     const sunGeo = new THREE.SphereGeometry(sunRadius, 48, 36);
     this.sunMaterial = createSurrealSunMaterial();
@@ -5556,6 +5558,11 @@ export class CosmicBlackHoleScene implements ISpace {
         name: 'Zero-G Floating Archipelago',
         position: new THREE.Vector3(78, this.getGroundHeight(78, -108) + 4.0, -108),
         dwellTime: 11.0
+      },
+      {
+        name: 'Aetherion Orbital Tech City',
+        position: new THREE.Vector3(74, this.getGroundHeight(74, 34) + 3.8, 34),
+        dwellTime: 12.0
       }
     ];
   }

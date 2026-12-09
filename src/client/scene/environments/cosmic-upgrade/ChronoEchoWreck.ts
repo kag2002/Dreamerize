@@ -114,6 +114,7 @@ export class ChronoEchoWreck {
     const count = 36;
     const mesh = new THREE.InstancedMesh(geo, mat, count);
     mesh.name = 'ChronoEcho_FurrowDebris';
+    mesh.frustumCulled = false;
 
     for (let i = 0; i < count; i++) {
       const t = i / count;
@@ -240,6 +241,7 @@ export class ChronoEchoWreck {
     const count = 40;
     this.debrisMesh = new THREE.InstancedMesh(geo, mat, count);
     this.debrisMesh.name = 'ChronoEcho_ZeroGDebris';
+    this.debrisMesh.frustumCulled = false;
     this.root.add(this.debrisMesh);
 
     for (let i = 0; i < count; i++) {

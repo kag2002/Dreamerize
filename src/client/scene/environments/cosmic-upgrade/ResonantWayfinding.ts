@@ -155,7 +155,7 @@ export class ResonantWayfinding {
       this.root.add(group);
 
       const pillars: PillarRuntime[] = [];
-      const pillarCount = 5;
+      const pillarCount = 3;
 
       for (let p = 0; p < pillarCount; p++) {
         const ang = (p / pillarCount) * Math.PI * 2 + sIdx * 0.5;

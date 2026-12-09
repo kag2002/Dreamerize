@@ -597,28 +597,28 @@ export function getVietnamHeritageHeight(x: number, z: number): number {
       }
     }
 
-    // M2: HoiAnGrandLanternQuarter (640, 140) — 260×220m town plaza (y = 1.35m)
-    if (x > 505.0 && x < 780.0 && z > 26.0 && z < 236.0) {
-      const mx = smoothstepJS(505.0, 525.0, x) * (1.0 - smoothstepJS(760.0, 780.0, x));
-      const mz = smoothstepJS(26.0, 44.0, z) * (1.0 - smoothstepJS(218.0, 236.0, z));
+    // M2: HoiAnGrandLanternQuarter pulled inward to (475, 55) — town plaza (y = 1.35m)
+    if (x > 345.0 && x < 610.0 && z > -50.0 && z < 160.0) {
+      const mx = smoothstepJS(345.0, 365.0, x) * (1.0 - smoothstepJS(590.0, 610.0, x));
+      const mz = smoothstepJS(-50.0, -32.0, z) * (1.0 - smoothstepJS(142.0, 160.0, z));
       const mHoiAnQ = mx * mz;
       if (mHoiAnQ > 0.0001) {
         h = h * (1.0 - mHoiAnQ) + 1.35 * mHoiAnQ;
       }
     }
 
-    // M3: HoaiRiverNightPromenade (760, 260) — 320×240m banks (y = 1.35m) + broad river channel (y = -1.35m)
-    if (x > 596.0 && x < 928.0 && z > 212.0 && z < 392.0) {
-      const mx = smoothstepJS(596.0, 618.0, x) * (1.0 - smoothstepJS(906.0, 928.0, x));
-      const mz = smoothstepJS(212.0, 230.0, z) * (1.0 - smoothstepJS(372.0, 392.0, z));
+    // M3: HoaiRiverNightPromenade pulled inward to (560, 125) — banks (y = 1.35m) + river channel (y = -1.35m)
+    if (x > 400.0 && x < 725.0 && z > 78.0 && z < 252.0) {
+      const mx = smoothstepJS(400.0, 422.0, x) * (1.0 - smoothstepJS(703.0, 725.0, x));
+      const mz = smoothstepJS(78.0, 96.0, z) * (1.0 - smoothstepJS(232.0, 252.0, z));
       const mProm = mx * mz;
       if (mProm > 0.0001) {
         h = h * (1.0 - mProm) + 1.35 * mProm;
         const mRiver =
-          smoothstepJS(614.0, 636.0, x) *
-          (1.0 - smoothstepJS(884.0, 906.0, x)) *
-          smoothstepJS(238.0, 252.0, z) *
-          (1.0 - smoothstepJS(322.0, 336.0, z));
+          smoothstepJS(418.0, 440.0, x) *
+          (1.0 - smoothstepJS(684.0, 706.0, x)) *
+          smoothstepJS(104.0, 118.0, z) *
+          (1.0 - smoothstepJS(182.0, 196.0, z));
         if (mRiver > 0.0001) {
           h = h * (1.0 - mRiver) + (-1.35) * mRiver;
         }
@@ -1852,30 +1852,35 @@ export function createVietnamTerrainMaterial(sunDir: THREE.Vector3): THREE.Shade
         );
         float stoneMask = rawStoneMask * (1.0 - smoothstep(0.55, 0.84, slope)) * (1.0 - giengCut);
 
-        // 4b. Outer Macro Cultural Sanctuary Ground & Paving Masks
-        if (abs(xz.x) > 450.0 || xz.y < -268.0 || xz.y > 270.0) {
-          float hueMacroMask = (1.0 - smoothstep(72.0, 96.0, abs(xz.x + 655.0))) *
-                               (1.0 - smoothstep(88.0, 112.0, abs(xz.y - 80.0)));
-          float hoiAnMacroMask = (1.0 - smoothstep(104.0, 128.0, abs(xz.x - 640.0))) *
-                                 (1.0 - smoothstep(74.0, 96.0, abs(xz.y - 130.0)));
-          float dongSonMacroMask = (1.0 - smoothstep(120.0, 152.0, abs(xz.x + 680.0))) *
-                                   (1.0 - smoothstep(110.0, 140.0, abs(xz.y - 420.0)));
-          float lotusEsplanade = smoothstep(50.0, 56.0, length(xz - vec2(0.0, -560.0))) *
-                                 (1.0 - smoothstep(86.0, 98.0, length(xz - vec2(0.0, -560.0))));
+        // 4b. Outer Macro Cultural Sanctuary Ground & Paving Masks (synced with pulled-in landmarks)
+        if (abs(xz.x) > 330.0 || xz.y < -268.0 || xz.y > 240.0) {
+          float hueMacroMask = (1.0 - smoothstep(68.0, 92.0, abs(xz.x + 450.0))) *
+                               (1.0 - smoothstep(78.0, 102.0, abs(xz.y - 65.0)));
+          float hoiAnMacroMask = (1.0 - smoothstep(82.0, 106.0, abs(xz.x - 475.0))) *
+                                 (1.0 - smoothstep(62.0, 84.0, abs(xz.y - 55.0)));
+          float dongSonMacroMask = (1.0 - smoothstep(105.0, 136.0, abs(xz.x + 470.0))) *
+                                   (1.0 - smoothstep(95.0, 124.0, abs(xz.y - 310.0)));
+          float lotusEsplanade = smoothstep(50.0, 56.0, length(xz - vec2(0.0, -425.0))) *
+                                 (1.0 - smoothstep(86.0, 98.0, length(xz - vec2(0.0, -425.0))));
           float memMacroMask = (1.0 - smoothstep(96.0, 126.0, abs(xz.x))) *
                                smoothstep(-344.0, -334.0, xz.y) * (1.0 - smoothstep(-282.0, -270.0, xz.y));
-          float canyonFloorMask = (1.0 - smoothstep(80.0, 108.0, abs(xz.x + 560.0))) *
-                                  smoothstep(-670.0, -640.0, xz.y) * (1.0 - smoothstep(-530.0, -508.0, xz.y));
+          float canyonFloorMask = (1.0 - smoothstep(75.0, 102.0, abs(xz.x + 400.0))) *
+                                  smoothstep(-485.0, -455.0, xz.y) * (1.0 - smoothstep(-345.0, -325.0, xz.y));
+          // Saigon (108, 190) -> Landmark 81 & Bitexco (545, 315) coastal avenue
+          float sgLmT = clamp((xz.x - 108.0) / 437.0, 0.0, 1.0);
+          float sgLmZ = mix(190.0, 315.0, sgLmT) + 8.0 * sin(sgLmT * 3.14159);
+          float sgLmLink = (1.0 - smoothstep(5.0, 8.0, abs(xz.y - sgLmZ))) *
+                           smoothstep(104.0, 118.0, xz.x) * (1.0 - smoothstep(535.0, 550.0, xz.x));
           // Connecting Grand Heritage Causeways bridging Inner Core <-> Outer Macro Sanctuaries
           float westHueLink = (1.0 - smoothstep(5.5, 8.5, abs(xz.y - 62.0))) *
-                              smoothstep(-655.0, -640.0, xz.x) * (1.0 - smoothstep(-215.0, -195.0, xz.x));
-          float eastHoiAnLink = (1.0 - smoothstep(5.5, 8.5, abs(xz.y - 95.0))) *
-                                smoothstep(205.0, 225.0, xz.x) * (1.0 - smoothstep(630.0, 650.0, xz.x));
-          float westDuongLamLink = (1.0 - smoothstep(5.0, 8.0, abs(xz.x + 645.0))) *
-                                   smoothstep(-185.0, -170.0, xz.y) * (1.0 - smoothstep(70.0, 85.0, xz.y));
-          float westDongSonLink = (1.0 - smoothstep(5.0, 8.0, abs(xz.x + 665.0))) *
-                                  smoothstep(75.0, 90.0, xz.y) * (1.0 - smoothstep(410.0, 425.0, xz.y));
-          float outerCauseways = max(max(westHueLink, eastHoiAnLink), max(westDuongLamLink, westDongSonLink));
+                              smoothstep(-455.0, -440.0, xz.x) * (1.0 - smoothstep(-215.0, -195.0, xz.x));
+          float eastHoiAnLink = (1.0 - smoothstep(5.5, 8.5, abs(xz.y - 55.0))) *
+                                smoothstep(205.0, 225.0, xz.x) * (1.0 - smoothstep(465.0, 480.0, xz.x));
+          float westDuongLamLink = (1.0 - smoothstep(5.0, 8.0, abs(xz.x + 450.0))) *
+                                   smoothstep(-145.0, -130.0, xz.y) * (1.0 - smoothstep(55.0, 70.0, xz.y));
+          float westDongSonLink = (1.0 - smoothstep(5.0, 8.0, abs(xz.x + 465.0))) *
+                                  smoothstep(65.0, 80.0, xz.y) * (1.0 - smoothstep(300.0, 315.0, xz.y));
+          float outerCauseways = max(max(max(westHueLink, eastHoiAnLink), sgLmLink), max(westDuongLamLink, westDongSonLink));
           stoneMask = max(stoneMask, max(max(hueMacroMask, hoiAnMacroMask), max(dongSonMacroMask, max(lotusEsplanade, max(canyonFloorMask, outerCauseways)))) * (1.0 - smoothstep(0.18, 0.36, slope)));
 
           // Dark honed basalt promenade at HistoricalMemoryColonnadeMacro

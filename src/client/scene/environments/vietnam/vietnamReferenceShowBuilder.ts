@@ -330,7 +330,7 @@ export function buildVietnamReferenceShowUpgrades(
           }
         };
       },
-      [-200, -45]
+      [-165, -75]
     ),
     makeMacroZoneDescriptor(
       'HoaiRiverNightPromenade',
@@ -347,7 +347,7 @@ export function buildVietnamReferenceShowUpgrades(
           }
         };
       },
-      [-220, -70]
+      [-200, -135]
     ),
     makeMacroZoneDescriptor(
       'HueGrandImperialPalace',

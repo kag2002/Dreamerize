@@ -52,6 +52,12 @@ export interface FocusSessionRecordResult {
 
 const MOAT_FETCH_TIMEOUT_MS = 10_000;
 
+export function sanitizeDownloadFilenameSlug(raw: string | null | undefined, fallback = 'user'): string {
+  if (typeof raw !== 'string') return fallback;
+  const cleaned = raw.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48);
+  return cleaned || fallback;
+}
+
 export function sanitizeClientActionUrl(actionUrl: string | undefined | null): string {
   if (typeof actionUrl !== 'string') return '/';
   const trimmed = actionUrl.trim();
@@ -213,12 +219,21 @@ export const moatClient = {
     position: [number, number, number];
     dwellSec: number;
   }): Promise<void> {
-    await fetch('/api/moat/spatial-ping', {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    }).catch(() => {});
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), MOAT_FETCH_TIMEOUT_MS) : null;
+    try {
+      await fetch('/api/moat/spatial-ping', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        signal: controller?.signal,
+      });
+    } catch {
+      // Ignore transient ping errors
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
   },
 
   async listSpatialHotspots(spaceSlug: string): Promise<SpatialHotspotItem[]> {

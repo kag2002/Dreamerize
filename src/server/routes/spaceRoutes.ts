@@ -53,7 +53,7 @@ const DEFAULT_MAX_ASSETS_STORAGE_BYTES = 1024 * 1024 * 1024; // 1 GiB cap
 const ALLOWED_ASSET_EXTENSIONS = new Set(['splat', 'ply', 'glb']);
 const SAFE_ASSET_FILENAME_RE = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,119}\.(splat|ply|glb)$/;
 const MAX_ASSET_FILENAME_LENGTH = 128;
-const MAX_SPACE_ID_LENGTH = 128;
+const SAFE_SPACE_ID_RE = /^[a-zA-Z0-9_-]{1,128}$/;
 
 // Serialize storage-quota checks + atomic writes so concurrent uploads cannot race past the 1 GiB cap
 let assetUploadMutex: Promise<void> = Promise.resolve();
@@ -64,7 +64,7 @@ function withAssetUploadLock<T>(fn: () => Promise<T>): Promise<T> {
 }
 
 function isValidSpaceIdParam(raw: string | undefined): raw is string {
-  return typeof raw === 'string' && raw.length > 0 && raw.length <= MAX_SPACE_ID_LENGTH;
+  return typeof raw === 'string' && SAFE_SPACE_ID_RE.test(raw);
 }
 
 function getMaxAssetsStorageBytes(): number {
@@ -93,11 +93,15 @@ async function getDirectoryBytes(dirPath: string): Promise<number> {
   return sizes.reduce((sum, n) => sum + n, 0);
 }
 
-let cachedAssetsRealRoot: string | null = null;
-async function getAssetsRealRoot(): Promise<string> {
-  if (cachedAssetsRealRoot) return cachedAssetsRealRoot;
-  cachedAssetsRealRoot = await fs.promises.realpath(ASSETS_UPLOAD_DIR);
-  return cachedAssetsRealRoot;
+let cachedAssetsRealRootPromise: Promise<string> | null = null;
+function getAssetsRealRoot(): Promise<string> {
+  if (!cachedAssetsRealRootPromise) {
+    cachedAssetsRealRootPromise = fs.promises.realpath(ASSETS_UPLOAD_DIR).catch((err) => {
+      cachedAssetsRealRootPromise = null;
+      throw err;
+    });
+  }
+  return cachedAssetsRealRootPromise;
 }
 
 function isContainedPath(baseDir: string, targetPath: string): boolean {
@@ -279,8 +283,8 @@ router.get('/assets/:filename', assetDownloadRateLimit, async (req: Request, res
   });
 });
 
-// GET /api/spaces (Public, optional auth, rate-limited)
-router.get('/', spaceReadRateLimit, optionalAuth, (req: Request, res: Response): void => {
+// GET /api/spaces (Public, optional auth before rate-limit so authenticated users get per-user buckets)
+router.get('/', optionalAuth, spaceReadRateLimit, (req: Request, res: Response): void => {
   const isCreator = req.user?.role === 'creator';
   const creatorId = req.user?.id;
   if (req.user) {
@@ -295,8 +299,8 @@ router.get('/', spaceReadRateLimit, optionalAuth, (req: Request, res: Response):
   });
 });
 
-// GET /api/spaces/:id (Public, optional auth, rate-limited)
-router.get('/:id', spaceReadRateLimit, optionalAuth, (req: Request, res: Response): void => {
+// GET /api/spaces/:id (Public, optional auth before rate-limit so authenticated users get per-user buckets)
+router.get('/:id', optionalAuth, spaceReadRateLimit, (req: Request, res: Response): void => {
   if (!isValidSpaceIdParam(req.params.id)) {
     res.status(400).json({ error: 'BadRequest', message: 'Invalid space identifier' });
     return;

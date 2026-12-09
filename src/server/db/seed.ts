@@ -953,8 +953,19 @@ export function seedDatabase(dbInstance?: DatabaseSync): void {
       shaders: {},
       audio: {
         trackId: 'ink-wash-sanctuary-ambient',
-        name: 'Sơn Thủy Mặc',
-        sourceUrl: '/music/wind-chime-sanctuary/garden-at-dawn.mp3',
+        name: 'Sơn Thủy Mặc — Playlist (8 bài)',
+        sourceUrl: '/music/ink-wash-sanctuary/Between_the_Strokes.mp3',
+        playlist: [
+          '/music/ink-wash-sanctuary/Between_the_Strokes.mp3',
+          '/music/ink-wash-sanctuary/Brushing_the_Stream.mp3',
+          '/music/ink-wash-sanctuary/Brushstrokes_on_Still_Water.mp3',
+          '/music/ink-wash-sanctuary/Tracing_the_Lines.mp3',
+          '/music/ink-wash-sanctuary/Calligraphy_at_Noon.mp3',
+          '/music/ink-wash-sanctuary/Where_Streams_Meet_Stone.mp3',
+          '/music/ink-wash-sanctuary/Above_the_Cloud_Sea.mp3',
+          '/music/ink-wash-sanctuary/Still_Water_Calligraphy.mp3'
+        ],
+        shuffle: true,
         defaultVolume: 0.65,
         loop: true,
         ambientType: 'audio_buffer',

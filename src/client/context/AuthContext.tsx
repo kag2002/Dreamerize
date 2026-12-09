@@ -45,10 +45,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     sessionAbortRef.current?.abort();
     const controller = new AbortController();
     sessionAbortRef.current = controller;
+    const timeoutId = globalThis.setTimeout(() => controller.abort(), AUTH_REQUEST_TIMEOUT_MS);
     try {
       const res = await fetch('/api/auth/session', {
         method: 'GET',
-        credentials: 'include',
+        credentials: 'same-origin',
         signal: controller.signal,
       });
       if (!isMountedRef.current || controller.signal.aborted) return;
@@ -67,6 +68,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setUser(null);
       syncRoleGlobal(null);
     } finally {
+      globalThis.clearTimeout(timeoutId);
       if (isMountedRef.current && sessionAbortRef.current === controller) {
         setLoading(false);
       }
@@ -88,7 +90,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const res = await fetchAuthWithTimeout('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
+        credentials: 'same-origin',
         body: JSON.stringify({ username, password }),
       });
       const data = await res.json().catch(() => ({}));
@@ -114,7 +116,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const res = await fetchAuthWithTimeout('/api/auth/register', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          credentials: 'include',
+          credentials: 'same-origin',
           body: JSON.stringify({ username, email, password, role }),
         });
         const data = await res.json().catch(() => ({}));
@@ -137,7 +139,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       await fetchAuthWithTimeout('/api/auth/logout', {
         method: 'POST',
-        credentials: 'include',
+        credentials: 'same-origin',
       });
     } catch {
       // Ignore network errors on logout

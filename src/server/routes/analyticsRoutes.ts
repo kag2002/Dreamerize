@@ -184,8 +184,15 @@ adminRouter.delete('/spaces/:id', (req: Request, res: Response): void => {
   }
 });
 
-// POST /api/admin/analytics/reset — clear analytics events & in-memory traffic counters
-adminRouter.post('/analytics/reset', (_req: Request, res: Response): void => {
+// POST /api/admin/analytics/reset — clear global analytics events & in-memory traffic counters (root admin only)
+adminRouter.post('/analytics/reset', (req: Request, res: Response): void => {
+  if (req.user?.id !== 'user-creator-admin') {
+    res.status(403).json({
+      error: 'Forbidden',
+      message: 'Only root administrator can reset global analytics counters',
+    });
+    return;
+  }
   telemetryService.resetAll();
   res.status(200).json({ success: true, message: 'Analytics & traffic counters reset' });
 });

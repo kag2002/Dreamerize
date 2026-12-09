@@ -9,6 +9,8 @@
  */
 
 const ZERO_WIDTH_RE = /[\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF\u00AD]/g;
+const CONTROL_CHAR_RE = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g;
+const MAX_CENSOR_INPUT_LENGTH = 8_192;
 const VI_DIACRITIC_RE = /[àáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđ]/i;
 
 const LEET_MAP: Record<string, string> = {
@@ -652,7 +654,8 @@ export function containsProfanity(text: string): boolean {
  */
 export function censorProfanity(text: string): string {
   if (!text) return text;
-  const cleanText = stripZeroWidth(text);
+  const bounded = text.length > MAX_CENSOR_INPUT_LENGTH ? text.slice(0, MAX_CENSOR_INPUT_LENGTH) : text;
+  const cleanText = stripZeroWidth(bounded).replace(CONTROL_CHAR_RE, '');
   const spans = tokenizeWithSpans(cleanText);
   if (spans.length === 0) return cleanText;
 
@@ -762,7 +765,7 @@ export function censorProfanity(text: string): string {
  * Sanitizes short user-provided text (names, status signs, poll labels) with optional fallback.
  */
 export function sanitizeUserText(text: string, maxLen: number, fallback = ''): string {
-  const trimmed = stripZeroWidth(text).trim().slice(0, maxLen);
+  const trimmed = stripZeroWidth(text).replace(CONTROL_CHAR_RE, '').trim().slice(0, maxLen);
   if (!trimmed) return fallback;
   const censored = censorProfanity(trimmed);
   if (fallback && /^[*_\s.-]+$/.test(censored)) {

@@ -1,6 +1,14 @@
 import { z } from 'zod';
 
-const safeColorSchema = z.string().trim().min(1).max(32);
+const SAFE_COLOR_RE =
+  /^(?:#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})|rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}(?:\s*,\s*(?:0|1|0?\.\d+))?\s*\)|hsla?\(\s*\d{1,3}\s*,\s*\d{1,3}%\s*,\s*\d{1,3}%(?:\s*,\s*(?:0|1|0?\.\d+))?\s*\)|[a-zA-Z]{3,24})$/;
+
+const safeColorSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(32)
+  .regex(SAFE_COLOR_RE, 'Color must be a valid hex, rgb(a), hsl(a), or named CSS color');
 
 export const fogConfigSchema = z.object({
   type: z.enum(['linear', 'exp2']),
@@ -69,22 +77,22 @@ export const lightingConfigSchema = z.object({
 export const shaderUniformsConfigSchema = z.object({
   swirlFlow: z
     .object({
-      frequency: z.number(),
-      amplitude: z.number(),
-      timeScale: z.number()
+      frequency: z.number().finite().min(-100).max(100),
+      amplitude: z.number().finite().min(-100).max(100),
+      timeScale: z.number().finite().min(-100).max(100)
     })
     .optional(),
   grassSway: z
     .object({
-      stiffness: z.number(),
-      windInfluence: z.number(),
-      noiseScale: z.number().optional()
+      stiffness: z.number().finite().nonnegative().max(100),
+      windInfluence: z.number().finite().min(-100).max(100),
+      noiseScale: z.number().finite().nonnegative().max(100).optional()
     })
     .optional(),
   flowerFlutter: z
     .object({
-      frequency: z.number(),
-      amplitude: z.number()
+      frequency: z.number().finite().min(-100).max(100),
+      amplitude: z.number().finite().min(-100).max(100)
     })
     .optional()
 });
@@ -130,6 +138,7 @@ export function isSafeMediaUrl(rawUrl: string): boolean {
 
   try {
     const parsed = new URL(trimmed);
+    if (parsed.username || parsed.password) return false;
     return parsed.protocol === 'http:' || parsed.protocol === 'https:';
   } catch {
     return false;
@@ -195,6 +204,7 @@ export function isSafeAssetUrl(rawUrl: string): boolean {
 
   try {
     const parsed = new URL(trimmed);
+    if (parsed.username || parsed.password) return false;
     return parsed.protocol === 'http:' || parsed.protocol === 'https:';
   } catch {
     return false;

@@ -53,6 +53,54 @@ function getAudioMimeType(filePath: string): string | null {
   return AUDIO_MIME_BY_EXT[ext] ?? null;
 }
 
+const MAX_CONDITIONAL_HEADER_LEN = 256;
+const STAT_CACHE_TTL_MS = 10_000;
+const MAX_STAT_CACHE_ENTRIES = 64;
+
+interface CachedMusicMeta {
+  realFile: string;
+  size: number;
+  mtimeMs: number;
+  expiresAt: number;
+}
+
+function stripWeakPrefix(tag: string): string {
+  const trimmed = tag.trim();
+  return trimmed.startsWith('W/') || trimmed.startsWith('w/') ? trimmed.slice(2).trim() : trimmed;
+}
+
+/**
+ * RFC 9110 §13.1.2 weak-comparison evaluator for `If-None-Match` (supports `*` and comma-separated ETag lists).
+ */
+export function matchesIfNoneMatch(headerValue: string | undefined, currentEtag: string): boolean {
+  if (!headerValue || headerValue.length > MAX_CONDITIONAL_HEADER_LEN) return false;
+  const trimmed = headerValue.trim();
+  if (trimmed === '*') return true;
+  const targetOpaque = stripWeakPrefix(currentEtag);
+  const parts = trimmed.split(',');
+  for (let i = 0; i < parts.length && i < 16; i++) {
+    if (stripWeakPrefix(parts[i]) === targetOpaque) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * RFC 9110 §13.1.5 `If-Range` validator: returns false when an ETag `If-Range` does not match,
+ * signaling that the server should serve the full `200 OK` representation instead of `206`.
+ */
+export function matchesIfRange(headerValue: string | undefined, currentEtag: string): boolean {
+  if (!headerValue) return true;
+  if (headerValue.length > MAX_CONDITIONAL_HEADER_LEN) return false;
+  const trimmed = headerValue.trim();
+  // Only evaluate ETag-based If-Range tokens; ignore date-based or empty headers cleanly
+  if (trimmed.startsWith('"') || trimmed.startsWith('W/"') || trimmed.startsWith('w/"')) {
+    return stripWeakPrefix(trimmed) === stripWeakPrefix(currentEtag);
+  }
+  return true;
+}
+
 /**
  * Connect/Express compatible streaming middleware for `/music/*` assets.
  * Serves full RFC 9110 byte ranges (`Accept-Ranges: bytes`, `206 Partial Content`)
@@ -63,6 +111,8 @@ export function createMusicStreamMiddleware(
 ) {
   const normalizedRoot = path.resolve(musicDir);
   let cachedRealRootPromise: Promise<string> | null = null;
+  const metaCache = new Map<string, CachedMusicMeta>();
+
   const getRealRoot = (): Promise<string> => {
     if (!cachedRealRootPromise) {
       cachedRealRootPromise = fs.promises.realpath(normalizedRoot).catch((err) => {
@@ -71,6 +121,45 @@ export function createMusicStreamMiddleware(
       });
     }
     return cachedRealRootPromise;
+  };
+
+  const resolveValidatedMeta = async (filePath: string): Promise<CachedMusicMeta | null> => {
+    const now = Date.now();
+    const cached = metaCache.get(filePath);
+    if (cached && cached.expiresAt > now) {
+      return cached;
+    }
+    if (cached) {
+      metaCache.delete(filePath);
+    }
+
+    const [realRoot, realFile] = await Promise.all([getRealRoot(), fs.promises.realpath(filePath)]);
+    if (!realFile.startsWith(realRoot + path.sep)) {
+      return null;
+    }
+    const stat = await fs.promises.stat(realFile);
+    if (!stat.isFile()) {
+      return null;
+    }
+
+    if (metaCache.size >= MAX_STAT_CACHE_ENTRIES) {
+      for (const [k, v] of metaCache) {
+        if (v.expiresAt <= now) metaCache.delete(k);
+      }
+      if (metaCache.size >= MAX_STAT_CACHE_ENTRIES) {
+        const oldestKey = metaCache.keys().next().value;
+        if (oldestKey !== undefined) metaCache.delete(oldestKey);
+      }
+    }
+
+    const entry: CachedMusicMeta = {
+      realFile,
+      size: stat.size,
+      mtimeMs: stat.mtimeMs,
+      expiresAt: now + STAT_CACHE_TTL_MS,
+    };
+    metaCache.set(filePath, entry);
+    return entry;
   };
 
   return (req: IncomingMessage, res: ServerResponse, next: () => void): void => {
@@ -92,21 +181,21 @@ export function createMusicStreamMiddleware(
       return;
     }
 
-    Promise.all([getRealRoot(), fs.promises.realpath(filePath)])
-      .then(async ([realRoot, realFile]) => {
-        if (!realFile.startsWith(realRoot + path.sep)) {
-          next();
+    resolveValidatedMeta(filePath)
+      .then((meta) => {
+        if (res.destroyed || req.destroyed) {
           return;
         }
-        const stat = await fs.promises.stat(realFile);
-        if (!stat.isFile()) {
+        if (!meta) {
           next();
           return;
         }
 
-        const fileSize = stat.size;
-        const etag = `W/"${fileSize.toString(16)}-${Math.trunc(stat.mtimeMs).toString(16)}"`;
-        const rangeHeader = req.headers.range;
+        const { realFile, size: fileSize, mtimeMs } = meta;
+        const etag = `W/"${fileSize.toString(16)}-${Math.trunc(mtimeMs).toString(16)}"`;
+        const rawRangeHeader = typeof req.headers.range === 'string' ? req.headers.range : undefined;
+        const ifRangeHeader = typeof req.headers['if-range'] === 'string' ? req.headers['if-range'] : undefined;
+        const rangeHeader = rawRangeHeader && matchesIfRange(ifRangeHeader, etag) ? rawRangeHeader : undefined;
 
         res.setHeader('Accept-Ranges', 'bytes');
         res.setHeader('Content-Type', contentType);
@@ -115,14 +204,19 @@ export function createMusicStreamMiddleware(
         res.setHeader('X-Content-Type-Options', 'nosniff');
         res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
 
-        if (!rangeHeader && req.headers['if-none-match'] === etag) {
+        const ifNoneMatch = typeof req.headers['if-none-match'] === 'string' ? req.headers['if-none-match'] : undefined;
+        if (!rangeHeader && matchesIfNoneMatch(ifNoneMatch, etag)) {
           res.statusCode = 304;
           res.end();
           return;
         }
 
         const pipeWithCleanup = (stream: fs.ReadStream) => {
+          const destroyStream = () => {
+            if (!stream.destroyed) stream.destroy();
+          };
           stream.on('error', () => {
+            metaCache.delete(filePath);
             if (!res.headersSent) {
               res.statusCode = 500;
             }
@@ -130,9 +224,8 @@ export function createMusicStreamMiddleware(
               res.end();
             }
           });
-          res.on('close', () => {
-            if (!stream.destroyed) stream.destroy();
-          });
+          res.once('close', destroyStream);
+          req.once('aborted', destroyStream);
           stream.pipe(res);
         };
 

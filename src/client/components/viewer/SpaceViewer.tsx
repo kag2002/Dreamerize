@@ -24,13 +24,17 @@ import {
   Minus,
   Moon,
   MoreHorizontal,
+  Music,
   Plus,
   Repeat,
+  SkipForward,
   SlidersHorizontal,
   Sparkles,
   Sun,
   Sunrise,
   Sunset,
+  ThumbsDown,
+  ThumbsUp,
   Unlock,
   User,
   Users,
@@ -295,6 +299,12 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
   const [isDraggingView, setIsDraggingView] = useState<boolean>(false);
   const [isAutoPan360, setIsAutoPan360] = useState<boolean>(false);
   const [isMuted, setIsMuted] = useState<boolean>(false);
+  const [currentTrack, setCurrentTrack] = useState<{
+    url: string;
+    title: string;
+    rating: 'like' | 'dislike' | null;
+    hasPlaylist: boolean;
+  } | null>(null);
   const [isLooping, setIsLooping] = useState<boolean>(true);
   const [volume, setVolume] = useState<number>(0.7);
   const [audioSuspended, setAudioSuspended] = useState<boolean>(false);
@@ -990,6 +1000,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
           setIsLooping(audioManager.isLooping);
           setVolume(audioManager.getVolume());
           setAudioSuspended(audioManager.isSuspended());
+          setCurrentTrack(audioManager.getCurrentTrack());
         }
       };
 
@@ -3622,6 +3633,113 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
                       {isMuted ? <VolumeX size={isTouchUi ? 17 : 15} /> : <Volume2 size={isTouchUi ? 17 : 15} />}
                       <span className="hud-sr-only">{isMuted ? 'Unmute' : 'Mute'}</span>
                     </button>
+
+                    {!vp.isMobilePortrait && currentTrack && (
+                      <div
+                        data-testid="now-playing-pill"
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '6px',
+                          padding: '0 8px',
+                          height: isTouchUi ? '34px' : '28px',
+                          borderRadius: '999px',
+                          background: 'rgba(255, 255, 255, 0.08)',
+                          border: '1px solid rgba(255, 255, 255, 0.14)',
+                          color: HUD_COLORS.textPrimary,
+                          fontSize: '12px',
+                          maxWidth: '240px',
+                          flexShrink: 0,
+                        }}
+                      >
+                        <Music size={12} style={{ opacity: 0.8, flexShrink: 0 }} />
+                        <span
+                          title={currentTrack.title}
+                          style={{
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                            fontWeight: 500,
+                            maxWidth: '125px',
+                          }}
+                        >
+                          {currentTrack.title}
+                        </span>
+                        <button
+                          type="button"
+                          title="Like track"
+                          aria-label="Like track"
+                          onClick={() => {
+                            const next = currentTrack.rating === 'like' ? null : 'like';
+                            audioMgrRef.current?.setTrackRating(currentTrack.url, next);
+                          }}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            width: '22px',
+                            height: '22px',
+                            borderRadius: '999px',
+                            border: 'none',
+                            background: currentTrack.rating === 'like' ? 'rgba(34, 197, 94, 0.25)' : 'transparent',
+                            color: currentTrack.rating === 'like' ? '#4ade80' : HUD_COLORS.textSecondary,
+                            cursor: 'pointer',
+                            padding: 0,
+                          }}
+                        >
+                          <ThumbsUp size={12} />
+                        </button>
+                        <button
+                          type="button"
+                          title="Dislike & skip track"
+                          aria-label="Dislike track"
+                          onClick={() => {
+                            const next = currentTrack.rating === 'dislike' ? null : 'dislike';
+                            audioMgrRef.current?.setTrackRating(currentTrack.url, next);
+                          }}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            width: '22px',
+                            height: '22px',
+                            borderRadius: '999px',
+                            border: 'none',
+                            background: currentTrack.rating === 'dislike' ? 'rgba(239, 68, 68, 0.25)' : 'transparent',
+                            color: currentTrack.rating === 'dislike' ? '#f87171' : HUD_COLORS.textSecondary,
+                            cursor: 'pointer',
+                            padding: 0,
+                          }}
+                        >
+                          <ThumbsDown size={12} />
+                        </button>
+                        {currentTrack.hasPlaylist && (
+                          <button
+                            type="button"
+                            title="Next track"
+                            aria-label="Next track"
+                            onClick={() => {
+                              void audioMgrRef.current?.skipToNextTrack();
+                            }}
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              width: '22px',
+                              height: '22px',
+                              borderRadius: '999px',
+                              border: 'none',
+                              background: 'transparent',
+                              color: HUD_COLORS.textSecondary,
+                              cursor: 'pointer',
+                              padding: 0,
+                            }}
+                          >
+                            <SkipForward size={12} />
+                          </button>
+                        )}
+                      </div>
+                    )}
 
                     {!vp.isMobilePortrait && (
                       <div className="hud-audio-tray">

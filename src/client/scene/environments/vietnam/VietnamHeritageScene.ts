@@ -164,6 +164,7 @@ import {
   VIETNAM_PLAZA_EXCLUSION_HALOS,
   VIETNAM_WANDER_WAYPOINTS
 } from '../../vietnam/data/landmarks';
+import { toVietnamAudioConfig } from './audioConfig';
 import {
   createPbrAssets as createPbrAssetsImpl,
   createSharedMaterials as createSharedMaterialsImpl,
@@ -454,15 +455,23 @@ export class VietnamHeritageScene implements ISpace {
         grassSway: { stiffness: 0.5, windInfluence: 0.85, noiseScale: 0.24 },
         flowerFlutter: { frequency: 2.2, amplitude: 0.3 }
       },
-      audio: {
-        trackId: config?.audio?.trackId ?? 'vietnam-heritage-ambient',
-        name: config?.audio?.name ?? 'Việt Nam',
-        sourceUrl: config?.audio?.sourceUrl ?? '/music/vietnam-1.mp3',
-        defaultVolume: config?.audio?.defaultVolume ?? 0.72,
-        loop: config?.audio?.loop ?? true,
-        ambientType: config?.audio?.ambientType ?? 'audio_buffer',
-        reverb: config?.audio?.reverb ?? { decay: 2.4, wet: 0.28 }
-      },
+      audio: (() => {
+        const defaultAudio = toVietnamAudioConfig();
+        const rawUrl = config?.audio?.sourceUrl;
+        const isLegacyDefault = !rawUrl || rawUrl === '/music/vietnam-1.mp3';
+        return {
+          ...defaultAudio,
+          trackId: config?.audio?.trackId ?? defaultAudio.trackId,
+          name: isLegacyDefault ? defaultAudio.name : (config?.audio?.name ?? defaultAudio.name),
+          sourceUrl: isLegacyDefault ? defaultAudio.sourceUrl : rawUrl,
+          playlist: config?.audio?.playlist?.length ? config.audio.playlist : defaultAudio.playlist,
+          shuffle: config?.audio?.shuffle ?? defaultAudio.shuffle,
+          defaultVolume: config?.audio?.defaultVolume ?? defaultAudio.defaultVolume,
+          loop: config?.audio?.loop ?? defaultAudio.loop,
+          ambientType: 'audio_buffer' as const,
+          reverb: config?.audio?.reverb ?? defaultAudio.reverb
+        };
+      })(),
       camera: {
         spawnPosition: config?.camera?.spawnPosition ?? [0, 2.2, 58],
         lookAt: config?.camera?.lookAt ?? [0, 6.2, -12],

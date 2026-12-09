@@ -331,7 +331,7 @@ describe('Seamless Looped Audio System', () => {
       vi.unstubAllGlobals();
     });
 
-    it('auto-fades volume to 0 when tab is hidden and restores when focused', () => {
+    it('keeps audio playing in background when tab is hidden and ensures gain on focus', () => {
       const mockDoc = new EventTarget();
       (mockDoc as any).hidden = false;
       vi.stubGlobal('document', mockDoc);
@@ -342,14 +342,12 @@ describe('Seamless Looped Audio System', () => {
       const masterGain = (manager as any).masterGain;
       masterGain.gain.setTargetAtTime.mockClear();
 
-      // Tab backgrounded
+      // Tab backgrounded: should NOT fade volume to 0
       (mockDoc as any).hidden = true;
       mockDoc.dispatchEvent(new Event('visibilitychange'));
-      expect(masterGain.gain.setTargetAtTime).toHaveBeenCalledWith(0, mockCtx.currentTime, 0.08);
+      expect(masterGain.gain.setTargetAtTime).not.toHaveBeenCalled();
 
-      masterGain.gain.setTargetAtTime.mockClear();
-
-      // Tab focused again
+      // Tab focused again: ensures gain stays restored
       (mockDoc as any).hidden = false;
       mockDoc.dispatchEvent(new Event('visibilitychange'));
       const restoredGain = calculateLogarithmicGain(0.6);

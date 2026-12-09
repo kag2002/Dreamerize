@@ -88,6 +88,42 @@ export function createShuffledPlaylistQueue(
  * - Logarithmic volume slider mapping: Gain = (vol/100)^2.2
  * - Real-time FFT AnalyserNode hook (bass, mid, treble energy extraction)
  */
+export type TrackRating = 'like' | 'dislike';
+
+const TRACK_RATINGS_STORAGE_KEY = 'dreamerize_track_ratings_v1';
+
+export function formatTrackTitleFromUrl(url: string): string {
+  const clean = url.split('?')[0].split('#')[0];
+  const fileName = clean.split('/').pop() ?? clean;
+  const withoutExt = fileName.replace(/\.(mp3|m4a|wav|ogg|flac)$/i, '');
+  return withoutExt.replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim() || 'Ambient Track';
+}
+
+function loadTrackRatings(): Record<string, TrackRating> {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return {};
+    const raw = window.localStorage.getItem(TRACK_RATINGS_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    const out: Record<string, TrackRating> = {};
+    for (const [k, v] of Object.entries(parsed)) {
+      if (v === 'like' || v === 'dislike') out[k] = v;
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+function saveTrackRatings(ratings: Record<string, TrackRating>): void {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    window.localStorage.setItem(TRACK_RATINGS_STORAGE_KEY, JSON.stringify(ratings));
+  } catch {
+    // Ignore storage quota / privacy mode errors
+  }
+}
+
 export class AudioManager implements IAudioManager {
   public static readonly MUSIC_TRACK_CATALOG = MUSIC_TRACK_CATALOG;
 
@@ -159,8 +195,53 @@ export class AudioManager implements IAudioManager {
     this.onStateChange?.();
   }
 
+  private trackRatings: Record<string, TrackRating> = loadTrackRatings();
+
   public getActiveTrackUrl(): string | null {
     return this.activeTrackUrl;
+  }
+
+  public getCurrentTrack(): { url: string; title: string; rating: TrackRating | null; hasPlaylist: boolean } | null {
+    if (!this.activeTrackUrl) return null;
+    return {
+      url: this.activeTrackUrl,
+      title: formatTrackTitleFromUrl(this.activeTrackUrl),
+      rating: this.trackRatings[this.activeTrackUrl] ?? null,
+      hasPlaylist: this.activePlaylist.length > 1
+    };
+  }
+
+  public getTrackRating(url: string): TrackRating | null {
+    return this.trackRatings[url] ?? null;
+  }
+
+  public setTrackRating(url: string, rating: TrackRating | null): void {
+    if (!url) return;
+    if (rating === null) {
+      delete this.trackRatings[url];
+    } else {
+      this.trackRatings[url] = rating;
+    }
+    saveTrackRatings(this.trackRatings);
+    if (rating === 'dislike') {
+      // Remove disliked track from upcoming queue
+      this.playlistQueue = this.playlistQueue.filter((u) => u !== url);
+      if (this.activeTrackUrl === url && this.activePlaylist.length > 1) {
+        void this.skipToNextTrack();
+        return;
+      }
+    }
+    this.onStateChange?.();
+  }
+
+  public async skipToNextTrack(): Promise<void> {
+    if (this.activePlaylist.length <= 1) return;
+    await this.advancePlaylist(this.playbackToken);
+  }
+
+  private getPlayablePlaylist(): string[] {
+    const nonDisliked = this.activePlaylist.filter((u) => this.trackRatings[u] !== 'dislike');
+    return nonDisliked.length > 0 ? nonDisliked : this.activePlaylist;
   }
 
   public getRemainingPlaylistCount(): number {
@@ -393,16 +474,10 @@ export class AudioManager implements IAudioManager {
     this.visibilityHandler = () => {
       if (!this.masterGain || !this.ctx) return;
 
-      const now = this.ctx.currentTime;
-      if (document.hidden) {
-        // Tab backgrounded: fade master gain to 0 over 300ms
-        try {
-          this.masterGain.gain.setTargetAtTime(0, now, 0.08);
-        } catch {
-          this.masterGain.gain.value = 0;
-        }
-      } else {
-        // Tab restored: resume iOS-interrupted/suspended AudioContext and fade master gain back
+      // Keep music playing smoothly in background when switching tabs for study/focus.
+      // When returning to the tab, ensure iOS/browser-suspended AudioContext resumes cleanly.
+      if (!document.hidden) {
+        const now = this.ctx.currentTime;
         if (this.hasUserGesture && this.isContextBlocked()) {
           void this.resume();
         }
@@ -460,16 +535,19 @@ export class AudioManager implements IAudioManager {
         : [];
       if (validPlaylist.length >= 2) {
         this.activePlaylist = validPlaylist;
+        const playable = this.getPlayablePlaylist();
         this.shuffleEnabled = config.shuffle !== false;
         this.playlistQueue = this.shuffleEnabled
-          ? createShuffledPlaylistQueue(this.activePlaylist)
-          : [...this.activePlaylist];
-        const firstUrl = this.playlistQueue.shift() ?? validPlaylist[0];
+          ? createShuffledPlaylistQueue(playable)
+          : [...playable];
+        const firstUrl = this.playlistQueue.shift() ?? playable[0];
         this.activeTrackUrl = firstUrl;
         this.currentConfig = { ...this.currentConfig, sourceUrl: firstUrl };
+        this.onStateChange?.();
         await this.loadBufferAndPlay(firstUrl, false, token);
       } else if (config.sourceUrl) {
         this.activeTrackUrl = config.sourceUrl;
+        this.onStateChange?.();
         // Mode B: Streamed HTMLAudioElement (for browser HTTP 206 loops) or decoded AudioBuffer fallback
         await this.loadBufferAndPlay(config.sourceUrl, resolvedLoop, token);
       }
@@ -489,9 +567,10 @@ export class AudioManager implements IAudioManager {
         this.onStateChange?.();
         return;
       }
+      const playable = this.getPlayablePlaylist();
       this.playlistQueue = this.shuffleEnabled
-        ? createShuffledPlaylistQueue(this.activePlaylist, this.activeTrackUrl ?? undefined)
-        : [...this.activePlaylist];
+        ? createShuffledPlaylistQueue(playable, this.activeTrackUrl ?? undefined)
+        : [...playable];
     }
 
     const nextUrl = this.playlistQueue.shift();

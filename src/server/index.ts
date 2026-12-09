@@ -6,6 +6,7 @@ import { seedDatabase } from './db/seed';
 import { closeDatabase, getDatabase } from './db/connection';
 import { attachRoomWebSocketServer } from './realtime/wsServer';
 import { telemetryService } from './services/telemetryService';
+import { processDueStudySchedules } from './services/notificationService';
 
 try {
   const db = getDatabase();
@@ -31,6 +32,13 @@ server.maxRequestsPerSocket = 1000;
 const wsHandle = attachRoomWebSocketServer(server);
 telemetryService.attachRealtimeSources(wsHandle.roomManager, wsHandle.wss);
 
+const scheduleReminderTimer = setInterval(() => {
+  processDueStudySchedules().catch((err) => {
+    console.warn('Study schedule reminder tick failed:', err);
+  });
+}, 60_000);
+scheduleReminderTimer.unref();
+
 server.listen(PORT, () => {
   console.log(`Dreamerize server running on http://localhost:${PORT}`);
 });
@@ -40,6 +48,7 @@ const gracefulShutdown = (signal: string) => {
   if (shuttingDown) return;
   shuttingDown = true;
   console.log(`Received ${signal}; shutting down Dreamerize server...`);
+  clearInterval(scheduleReminderTimer);
   wsHandle.close();
   server.close(() => {
     try {

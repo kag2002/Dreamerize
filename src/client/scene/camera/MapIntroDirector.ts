@@ -535,6 +535,7 @@ export class MapIntroDirector {
   private lookCurve: THREE.CatmullRomCurve3 | null = null;
   private camera: THREE.PerspectiveCamera | null = null;
   private cameraController: CameraController | null = null;
+  private activeSpace: ISpace | null = null;
   private spawn: ISpawnPoint | null = null;
   private groundFn: ((x: number, z: number) => number) | null = null;
 
@@ -556,6 +557,7 @@ export class MapIntroDirector {
     this.lookCurve = lookCurve;
     this.camera = camera;
     this.cameraController = cameraController ?? null;
+    this.activeSpace = space;
     this.spawn = {
       position: spawn.position.clone(),
       lookAt: spawn.lookAt.clone()
@@ -637,6 +639,7 @@ export class MapIntroDirector {
     const spawn = this.spawn;
     const camera = this.camera;
     const ctrl = this.cameraController;
+    const space = this.activeSpace;
 
     this.active = false;
     this.elapsed = this.activeSpec?.durationSec ?? 0;
@@ -645,6 +648,7 @@ export class MapIntroDirector {
     this.lookCurve = null;
     this.camera = null;
     this.cameraController = null;
+    this.activeSpace = null;
     this.spawn = null;
     this.groundFn = null;
 
@@ -652,6 +656,14 @@ export class MapIntroDirector {
 
     if (ctrl) {
       ctrl.teleportTo(spawn.position, spawn.lookAt, { preservePerch: false });
+      if (space && typeof space.getGroundHeight === 'function') {
+        const groundH = space.getGroundHeight(spawn.position.x, spawn.position.z);
+        const fpv = ctrl.getFPVController();
+        const aerialOffset = spawn.position.y - (groundH + fpv.eyeHeight);
+        if (aerialOffset > 0.5) {
+          fpv.setElevationOffset(aerialOffset, space);
+        }
+      }
     } else if (camera) {
       camera.position.copy(spawn.position);
       camera.rotation.order = 'YXZ';

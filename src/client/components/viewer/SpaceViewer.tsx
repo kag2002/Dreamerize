@@ -111,6 +111,11 @@ import type {
 import { RoomLobbyModal, RoomLobbyJoinPayload } from '../multiplayer/RoomLobbyModal';
 import { RoomOverlayHUD } from '../multiplayer/RoomOverlayHUD';
 import { FocusWindowOverlay } from '../multiplayer/FocusWindowOverlay';
+import { moatClient, type SanctuaryBookmark, type WorldRemixItem } from '../../services/moatClient';
+
+const SanctuaryMoatDrawer = React.lazy(() =>
+  import('../moat/SanctuaryMoatDrawer').then((m) => ({ default: m.SanctuaryMoatDrawer })),
+);
 import {
   FloatingSpiritBubbles,
   FloatingSpiritBubblesHandle,
@@ -128,6 +133,7 @@ interface SpaceViewerProps {
   slug: string;
   initialSpaceEntity?: SpaceEntity | null;
   onNavigate: (path: string, spaceEntity?: SpaceEntity | null) => void;
+  embedMode?: boolean;
 }
 
 const ATMOSPHERE_TIME_PRESETS: Array<{ id: string; label: string; hour: number }> = [
@@ -245,7 +251,23 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
   slug,
   initialSpaceEntity = null,
   onNavigate,
+  embedMode = false,
 }) => {
+  const isCleanEmbedMode =
+    embedMode ||
+    (typeof window !== 'undefined' &&
+      /(?:^|[?&])(embed|obs)=1(?:&|$)/i.test(window.location.search));
+  const [showMoatDrawer, setShowMoatDrawer] = useState<boolean>(false);
+  const [unreadNotifCount, setUnreadNotifCount] = useState<number>(0);
+  const seenNotifIdsRef = useRef<Set<string>>(new Set());
+  const [moatXpToast, setMoatXpToast] = useState<string | null>(null);
+  const [sessionRecap, setSessionRecap] = useState<{
+    durationMin: number;
+    earnedXp: number;
+    streakDays: number;
+    streakFreezeUsed: boolean;
+    coStudiers: number;
+  } | null>(null);
   const viewerRootRef = useRef<HTMLDivElement | null>(null);
   const wasNativeFullscreenRef = useRef<boolean>(false);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -273,6 +295,76 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
   const [checkingSlug, setCheckingSlug] = useState<boolean>(!isBuiltIn && !matchingInitial);
   const [activeSlug, setActiveSlug] = useState<string>(() => normalizeBuiltInSlug(normalizedSlug));
   const [activeSpace, setActiveSpace] = useState<ISpace | null>(null);
+
+  useEffect(() => {
+    if (!user || !activeSlug) return;
+    moatClient.recordSpaceVisit(activeSlug).catch(() => {});
+  }, [user, activeSlug]);
+
+  // Register Service Worker & poll for unread alerts (triggers free Desktop/Mobile OS notifications!)
+  useEffect(() => {
+    if (!user || typeof window === 'undefined') return;
+    moatClient.registerNotificationWorker();
+    let cancelled = false;
+    const poll = () => {
+      if (document.hidden) return;
+      moatClient.listNotifications().then(({ notifications, unreadCount }) => {
+        if (cancelled) return;
+        setUnreadNotifCount(unreadCount);
+        for (const n of notifications) {
+          if (!n.isRead && !seenNotifIdsRef.current.has(n.id)) {
+            seenNotifIdsRef.current.add(n.id);
+            moatClient.showOsNotification(n.title, n.body, n.actionUrl || '/');
+          }
+        }
+      });
+    };
+    poll();
+    const timer = window.setInterval(poll, 45_000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [user]);
+
+  // Apply shared ?remix=<slug> World Remix preset once activeSpace is ready
+  useEffect(() => {
+    if (!activeSpace || typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const remixSlug = params.get('remix');
+    if (!remixSlug) return;
+    let cancelled = false;
+    moatClient.getWorldRemix(remixSlug).then((rm) => {
+      if (cancelled || !rm || rm.spaceSlug !== activeSlug) return;
+      const pos = new THREE.Vector3(rm.position[0], rm.position[1], rm.position[2]);
+      const look = computeLookAtFromYawPitch(pos, rm.yaw, rm.pitch);
+      cameraCtrlRef.current?.teleportTo(pos, look, { preservePerch: true });
+      setAtmosphereTime(rm.timeOfDay);
+      setAtmosphereWeather(rm.weather);
+      atmosphereTimeRef.current = rm.timeOfDay;
+      atmosphereWeatherRef.current = rm.weather;
+      engineRef.current?.setAtmosphereState({ timeOfDay: rm.timeOfDay, weather: rm.weather });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeSpace, activeSlug]);
+
+  // Spatial 3D Attention Heatmap ping every 45s while tab is visible
+  useEffect(() => {
+    if (!activeSpace || typeof window === 'undefined') return;
+    const timer = window.setInterval(() => {
+      if (document.hidden) return;
+      const cam = engineRef.current?.getCamera();
+      if (!cam) return;
+      moatClient.recordSpatialPing({
+        spaceSlug: activeSlug,
+        position: [cam.position.x, cam.position.y, cam.position.z],
+        dwellSec: 45,
+      });
+    }, 45_000);
+    return () => window.clearInterval(timer);
+  }, [activeSpace, activeSlug]);
   const [mapLoadProgress, setMapLoadProgress] = useState<SpaceLoadProgress | null>(null);
   const [customSpaceMeta, setCustomSpaceMeta] = useState<{
     title: string;
@@ -1602,6 +1694,14 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
     setCameraMode(cameraCtrl.mode);
     setElevationOffsetMeters(0);
     telemetryClient.trackFeatureUse('poi_teleport', activeSlug, { poiIndex: index });
+    if (user && poi.name) {
+      moatClient.stampLandmark(activeSlug, poi.name).then((res) => {
+        if (res?.newlyStamped) {
+          setMoatXpToast(`🏛️ Đã đóng dấu "${poi.name}" vào Hộ Chiếu (+15 XP)`);
+          window.setTimeout(() => setMoatXpToast(null), 3200);
+        }
+      });
+    }
 
     setSelectedPoiIndex(index);
     if (typeof document !== 'undefined' && document.activeElement instanceof HTMLElement) {
@@ -1983,6 +2083,9 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
     closeAllViewerPopovers();
     setFocusWindowOpen(true);
     roomAudioRef.current?.playUiSelect();
+    if (user) {
+      moatClient.notifyFriendJoin(activeSlug, currentMeta.title).catch(() => {});
+    }
   };
 
   const handleExitFocusWindow = () => {
@@ -2304,8 +2407,8 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
         />
       )}
 
-      {/* Viewer HUD Overlay (hidden cleanly in YouTube-style Full View, Focus Window Mode, or Photo Mode) */}
-      {!isFullView && !focusWindowOpen && !photoMode && (
+      {/* Viewer HUD Overlay (hidden cleanly in YouTube-style Full View, Focus Window Mode, Photo Mode, or Embed/OBS Mode) */}
+      {!isFullView && !focusWindowOpen && !photoMode && !isCleanEmbedMode && (
         <div
           data-testid="viewer-hud-overlay"
           style={{
@@ -2757,6 +2860,52 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
                     {!vp.isMobilePortrait && <span>{isVi ? 'Bật âm thanh' : 'Enable Audio'}</span>}
                   </button>
                 )}
+
+                <button
+                  type="button"
+                  data-testid="open-moat-drawer-btn"
+                  className="hud-ctrl-btn"
+                  onClick={() => setShowMoatDrawer(true)}
+                  aria-label={isVi ? 'Hành trình & Dấu ấn' : 'Journey & Traces'}
+                  title={isVi ? 'Hành trình tập trung, Hộ chiếu 3D, Dấu ấn & Nhóm học' : 'Focus Journey, Traces & Squads'}
+                  style={{
+                    ...HUD_GLASS_PILL_STYLE,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '6px',
+                    height: isTouchUi ? (vp.isMobileLandscape ? '38px' : '44px') : '36px',
+                    minWidth: vp.isMobilePortrait ? '44px' : undefined,
+                    padding: vp.isMobilePortrait ? '0' : '0 12px',
+                    borderRadius: '999px',
+                    color: '#fde68a',
+                    fontSize: '0.76rem',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <Sparkles size={15} color="#fbbf24" />
+                  {!vp.isMobilePortrait && <span>{isVi ? 'Hành Trình' : 'Journey'}</span>}
+                  {unreadNotifCount > 0 && (
+                    <span
+                      style={{
+                        minWidth: '16px',
+                        height: '16px',
+                        padding: '0 4px',
+                        borderRadius: '999px',
+                        background: '#ef4444',
+                        color: '#ffffff',
+                        fontSize: '0.66rem',
+                        fontWeight: 800,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      {unreadNotifCount > 9 ? '9+' : unreadNotifCount}
+                    </span>
+                  )}
+                </button>
 
                 <button
                   type="button"
@@ -5393,11 +5542,248 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
                 onZoom={handleFocusZoom}
                 onResetView={handleFocusResetView}
                 onExit={handleExitFocusWindow}
-                onTimerCompleteSound={() => roomAudioRef.current?.playUiSelect()}
+                onTimerCompleteSound={() => {
+                  roomAudioRef.current?.playUiSelect();
+                  const startedAt = localRoomPlayer?.studyingSince;
+                  const elapsedSec = startedAt
+                    ? Math.max(60, Math.round((Date.now() - startedAt) / 1000))
+                    : 1500;
+                  moatClient
+                    .recordFocusSession({
+                      spaceSlug: activeSlug,
+                      intent: 'study',
+                      mood: 'calm',
+                      durationSec: elapsedSec,
+                      completed: true,
+                      weather: atmosphereWeatherRef.current,
+                      timeOfDay: atmosphereTimeRef.current,
+                      coStudiersCount: Math.max(0, studierCount - 1),
+                    })
+                    .then((res) => {
+                      if (res) {
+                        setSessionRecap({
+                          durationMin: Math.max(1, Math.round(elapsedSec / 60)),
+                          earnedXp: res.earnedXp,
+                          streakDays: res.profile.currentStreakDays,
+                          streakFreezeUsed: res.streakFreezeUsed,
+                          coStudiers: Math.max(0, studierCount - 1),
+                        });
+                      }
+                    });
+                }}
               />
             );
           })()}
         </>
+      )}
+
+      {/* Lazy Sanctuary Moat Drawer (Focus Profile, Heritage Passport, Persistent World Traces, Study Squads & Notion/OBS Embed) */}
+      {showMoatDrawer && (
+        <Suspense fallback={null}>
+          <SanctuaryMoatDrawer
+            isOpen={showMoatDrawer}
+            activeSlug={activeSlug}
+            activeSpaceName={currentMeta.title}
+            onClose={() => setShowMoatDrawer(false)}
+            getCurrentCameraSnapshot={() => {
+              const cam = engineRef.current?.getCamera();
+              const fpv = cameraCtrlRef.current?.getFPVController();
+              return {
+                position: cam ? [cam.position.x, cam.position.y, cam.position.z] : [0, 2, 0],
+                yaw: fpv ? fpv.getYaw() : 0,
+                pitch: fpv ? fpv.getPitch() : 0,
+                weather: atmosphereWeatherRef.current,
+                timeOfDay: atmosphereTimeRef.current,
+              };
+            }}
+            onApplyBookmark={(bm: SanctuaryBookmark) => {
+              if (bm.spaceSlug !== activeSlug) {
+                handleSwitchSpace(bm.spaceSlug);
+                setShowMoatDrawer(false);
+                return;
+              }
+              const pos = new THREE.Vector3(bm.position[0], bm.position[1], bm.position[2]);
+              const look = computeLookAtFromYawPitch(pos, bm.yaw, bm.pitch);
+              cameraCtrlRef.current?.teleportTo(pos, look, { preservePerch: true });
+              setAtmosphereTime(bm.timeOfDay);
+              setAtmosphereWeather(bm.weather);
+              atmosphereTimeRef.current = bm.timeOfDay;
+              atmosphereWeatherRef.current = bm.weather;
+              engineRef.current?.setAtmosphereState({ timeOfDay: bm.timeOfDay, weather: bm.weather });
+              setShowMoatDrawer(false);
+            }}
+            onTeleportToPosition={(pos) => {
+              const target = new THREE.Vector3(pos[0], pos[1], pos[2]);
+              const look = new THREE.Vector3(pos[0], pos[1], pos[2] - 12);
+              cameraCtrlRef.current?.teleportTo(target, look, { preservePerch: true });
+            }}
+            onApplyRemix={(rm: WorldRemixItem) => {
+              if (rm.spaceSlug !== activeSlug) {
+                handleSwitchSpace(rm.spaceSlug);
+                return;
+              }
+              const pos = new THREE.Vector3(rm.position[0], rm.position[1], rm.position[2]);
+              const look = computeLookAtFromYawPitch(pos, rm.yaw, rm.pitch);
+              cameraCtrlRef.current?.teleportTo(pos, look, { preservePerch: true });
+              setAtmosphereTime(rm.timeOfDay);
+              setAtmosphereWeather(rm.weather);
+              atmosphereTimeRef.current = rm.timeOfDay;
+              atmosphereWeatherRef.current = rm.weather;
+              engineRef.current?.setAtmosphereState({ timeOfDay: rm.timeOfDay, weather: rm.weather });
+            }}
+            onApplySoundMix={(mix) => {
+              audioMgrRef.current?.setVolume(mix.musicVol);
+            }}
+            onSwitchSpace={(targetSlug) => {
+              handleSwitchSpace(targetSlug);
+              setShowMoatDrawer(false);
+            }}
+            onNavigate={onNavigate}
+          />
+        </Suspense>
+      )}
+
+      {/* Session Reflection Recap Card (Wrapped Mini after completing Focus Timer) */}
+      {sessionRecap && (
+        <div
+          role="dialog"
+          aria-label="Tổng kết phiên tập trung"
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 140,
+            background: 'rgba(2, 6, 23, 0.72)',
+            backdropFilter: 'blur(10px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: '16px',
+          }}
+          onClick={() => setSessionRecap(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: 'min(390px, 100%)',
+              borderRadius: '20px',
+              padding: '22px',
+              background: 'linear-gradient(145deg, rgba(15,23,42,0.96), rgba(30,27,75,0.94))',
+              border: '1px solid rgba(251, 191, 36, 0.45)',
+              boxShadow: '0 24px 64px rgba(0,0,0,0.6)',
+              color: '#f8fafc',
+              textAlign: 'center',
+            }}
+          >
+            <div style={{ fontSize: '0.74rem', fontWeight: 700, color: '#fbbf24', letterSpacing: '0.08em' }}>
+              ✦ HOÀN THÀNH PHIÊN TẬP TRUNG
+            </div>
+            <h3 style={{ margin: '8px 0 4px', fontSize: '1.35rem' }}>{currentMeta.title}</h3>
+            <div style={{ fontSize: '0.84rem', color: '#94a3b8' }}>
+              {sessionRecap.durationMin} phút tập trung sâu • +{sessionRecap.earnedXp} XP
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '10px', marginTop: '14px' }}>
+              <div style={{ padding: '10px', borderRadius: '12px', background: 'rgba(255,255,255,0.05)' }}>
+                <div style={{ fontSize: '1.15rem', fontWeight: 800, color: '#fb923c' }}>
+                  🔥 {sessionRecap.streakDays} ngày
+                </div>
+                <div style={{ fontSize: '0.7rem', color: '#94a3b8' }}>
+                  {sessionRecap.streakFreezeUsed ? 'Đã bảo vệ bằng Freeze' : 'Chuỗi tập trung'}
+                </div>
+              </div>
+              <div style={{ padding: '10px', borderRadius: '12px', background: 'rgba(255,255,255,0.05)' }}>
+                <div style={{ fontSize: '1.15rem', fontWeight: 800, color: '#38bdf8' }}>
+                  👥 {sessionRecap.coStudiers} bạn
+                </div>
+                <div style={{ fontSize: '0.7rem', color: '#94a3b8' }}>Đồng hành cùng phiên</div>
+              </div>
+            </div>
+            <div style={{ display: 'flex', gap: '8px', marginTop: '16px' }}>
+              <button
+                type="button"
+                onClick={() => {
+                  setSessionRecap(null);
+                  setShowMoatDrawer(true);
+                }}
+                style={{
+                  flex: 1,
+                  padding: '10px',
+                  borderRadius: '11px',
+                  border: 'none',
+                  background: 'linear-gradient(135deg, #f59e0b, #fbbf24)',
+                  color: '#020617',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                🏮 Thả Dấu Ấn Kỷ Niệm
+              </button>
+              <button
+                type="button"
+                onClick={() => setSessionRecap(null)}
+                style={{
+                  padding: '10px 14px',
+                  borderRadius: '11px',
+                  border: '1px solid rgba(148,163,184,0.25)',
+                  background: 'rgba(255,255,255,0.05)',
+                  color: '#cbd5e1',
+                  cursor: 'pointer',
+                }}
+              >
+                Đóng
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Subtle Dreamerize Attribution Pill in Notion Embed / OBS Study-With-Me Mode */}
+      {isCleanEmbedMode && (
+        <a
+          href={`/space/${encodeURIComponent(activeSlug)}`}
+          target="_blank"
+          rel="noreferrer"
+          style={{
+            position: 'fixed',
+            right: '14px',
+            bottom: '14px',
+            zIndex: 40,
+            padding: '6px 12px',
+            borderRadius: '999px',
+            background: 'rgba(2, 6, 23, 0.62)',
+            backdropFilter: 'blur(10px)',
+            border: '1px solid rgba(251, 191, 36, 0.3)',
+            color: '#fde68a',
+            fontSize: '0.74rem',
+            fontWeight: 700,
+            textDecoration: 'none',
+            letterSpacing: '0.02em',
+          }}
+        >
+          ✦ Dreamerize • {currentMeta.title}
+        </a>
+      )}
+
+      {/* Moat Earned XP / Streak Toast */}
+      {moatXpToast && (
+        <div
+          style={{
+            position: 'fixed',
+            top: 'max(16px, var(--sat, 16px))',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            zIndex: 130,
+            padding: '8px 16px',
+            borderRadius: '999px',
+            background: 'rgba(15, 23, 42, 0.92)',
+            border: '1px solid rgba(251, 191, 36, 0.55)',
+            color: '#fde68a',
+            fontSize: '0.82rem',
+            fontWeight: 700,
+            boxShadow: '0 12px 32px rgba(0,0,0,0.45)',
+          }}
+        >
+          {moatXpToast}
+        </div>
       )}
 
       {/* Room Error Toast */}

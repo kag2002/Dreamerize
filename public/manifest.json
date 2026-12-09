@@ -1,0 +1,10 @@
+{
+  "name": "Dreamerize — 3D Sanctuary & Focus Worlds",
+  "short_name": "Dreamerize",
+  "description": "Surreal 3D worlds, Vietnam Heritage Sanctuary, Focus Co-Studying & Living Spirits",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#020617",
+  "theme_color": "#0f172a",
+  "orientation": "any"
+}

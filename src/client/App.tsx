@@ -41,6 +41,9 @@ const GraphicsBackendBadge = React.lazy(() =>
 const AdminDashboard = React.lazy(() =>
   import('./components/admin/AdminDashboard').then((m) => ({ default: m.AdminDashboard }))
 );
+const PublicProfilePage = React.lazy(() =>
+  import('./components/moat/PublicProfilePage').then((m) => ({ default: m.PublicProfilePage }))
+);
 
 interface SpaceCardItem {
   id: string;
@@ -832,7 +835,11 @@ export default function App() {
 
   const [adminAuthOpen, setAdminAuthOpen] = useState(false);
 
+  const profileMatch = pathname.match(/^\/@([^/?#]+)/);
+  const embedSpaceMatch = pathname.match(/^\/embed\/space\/([^/?#]+)/);
   const spaceMatch = pathname.match(/^\/space\/([^/?#]+)/);
+  const activeSpaceSlug = embedSpaceMatch?.[1] ?? spaceMatch?.[1] ?? null;
+  const isEmbedMode = Boolean(embedSpaceMatch);
   const isAdminRoute = pathname === '/admin' || pathname.startsWith('/admin/');
 
   return (
@@ -854,7 +861,17 @@ export default function App() {
             />
           )}
         </Suspense>
-      ) : spaceMatch ? (
+      ) : profileMatch ? (
+        <Suspense
+          fallback={
+            <div style={{ minHeight: '100dvh', background: '#020617', color: '#94a3b8', padding: '3rem', textAlign: 'center' }}>
+              Đang tải hồ sơ tập trung...
+            </div>
+          }
+        >
+          <PublicProfilePage username={decodeURIComponent(profileMatch[1])} onNavigate={navigate} />
+        </Suspense>
+      ) : activeSpaceSlug ? (
         <Suspense
           fallback={
             <div
@@ -873,9 +890,10 @@ export default function App() {
           }
         >
           <SpaceViewer
-            slug={decodeURIComponent(spaceMatch[1])}
+            slug={decodeURIComponent(activeSpaceSlug)}
             initialSpaceEntity={selectedSpaceEntity}
             onNavigate={navigate}
+            embedMode={isEmbedMode}
           />
         </Suspense>
       ) : (

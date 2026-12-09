@@ -7,6 +7,7 @@ import authRoutes from './routes/authRoutes';
 import spaceRoutes from './routes/spaceRoutes';
 import healthRoutes from './routes/healthRoutes';
 import { analyticsRouter, adminRouter } from './routes/analyticsRoutes';
+import moatRoutes from './routes/moatRoutes';
 import { telemetryService } from './services/telemetryService';
 import { errorHandler } from './middleware/errorHandler';
 import { createMusicStreamMiddleware } from './middleware/musicStream';
@@ -135,6 +136,7 @@ export function createApp(): Express {
   app.use('/api/spaces', spaceRoutes);
   app.use('/api/health', healthRoutes);
   app.use('/api/analytics', analyticsRouter);
+  app.use('/api/moat', moatRoutes);
   app.use('/api/admin', noStoreMiddleware, adminRouter);
 
   // Client SPA fallback if in production client build exists

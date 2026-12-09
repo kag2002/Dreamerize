@@ -55,7 +55,7 @@ export interface ISpace {
    * Reactively updates scene parameters (e.g. swirl speed, fog, lighting)
    * in real time without destroying the scene graph or WebGL context.
    */
-  updateConfig(newConfig: Partial<SpaceConfig>): void;
+  updateConfig(newConfig: Partial<SpaceConfig>, silent?: boolean): void;
 
   /**
    * Performs complete, zero-leak disposal of all GPU assets in this scene.
@@ -92,6 +92,8 @@ export interface ISpace {
   setQualityTier?(tier: QualityTier): void;
   getQualityTier?(): QualityTier;
   getPerfMetrics?(): WorldPerfMetrics;
+  readonly config?: Partial<SpaceConfig> | null;
+  setAudioEnergy?(bass: number, mid: number, treble: number): void;
   startIntroFlyIn?(): void;
   skipIntroFlyIn?(): void;
   isIntroFlyInActive?(): boolean;

@@ -3,7 +3,7 @@ import type {
   ExclusionCircle,
   JunkBoatMotion,
   VietnamSharedMaterials
-} from '../../environments/vietnamGeometryHelpers';
+} from '../../environments/vietnam/vietnamGeometryHelpers';
 import type {
   AnimatedTimeUniform,
   AnimationBusLike,

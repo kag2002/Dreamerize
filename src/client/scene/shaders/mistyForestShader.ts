@@ -1,3 +1,4 @@
+import { clamp01 } from '../framework/math';
 import * as THREE from 'three';
 
 function resolveSunDir(sunDirection?: [number, number, number] | THREE.Vector3): THREE.Vector3 {
@@ -10,9 +11,6 @@ function resolveSunDir(sunDirection?: [number, number, number] | THREE.Vector3):
   return new THREE.Vector3(58, 30, -54).normalize();
 }
 
-function clamp01(v: number): number {
-  return v < 0 ? 0 : v > 1 ? 1 : v;
-}
 
 function clampByte(v: number): number {
   return v <= 0 ? 0 : v >= 255 ? 255 : (v + 0.5) | 0;

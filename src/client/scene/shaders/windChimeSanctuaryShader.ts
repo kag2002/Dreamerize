@@ -1,3 +1,4 @@
+import { clamp01, smoothstep } from '../framework/math';
 import * as THREE from 'three';
 
 export const WIND_CHIME_WATER_LEVEL = -0.35;
@@ -5,14 +6,7 @@ export const WIND_CHIME_WATER_LEVEL = -0.35;
 /** Default Golden Hour sun direction (~13.9 deg elevation, diagonal raking golden-hour shadows). */
 export const WIND_CHIME_DEFAULT_SUN_DIR = new THREE.Vector3(-0.56, 0.24, -0.79).normalize();
 
-function clamp01(v: number): number {
-  return v < 0 ? 0 : v > 1 ? 1 : v;
-}
 
-function smoothstep(edge0: number, edge1: number, x: number): number {
-  const t = clamp01((x - edge0) / (edge1 - edge0));
-  return t * t * (3 - 2 * t);
-}
 
 function mix(a: number, b: number, t: number): number {
   return a + (b - a) * t;

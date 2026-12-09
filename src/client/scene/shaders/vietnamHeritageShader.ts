@@ -1112,8 +1112,8 @@ export function createDongSonBronzeTextures(
   }
 
   const maxAniso =
-    renderer && (renderer as any).capabilities?.getMaxAnisotropy
-      ? Math.min(8, (renderer as any).capabilities.getMaxAnisotropy())
+    renderer && renderer.capabilities?.getMaxAnisotropy
+      ? Math.min(8, renderer.capabilities.getMaxAnisotropy())
       : 1;
 
   const map = new THREE.DataTexture(colorData, size, size, THREE.RGBAFormat);
@@ -1190,8 +1190,8 @@ export function createGoldenBridgeMetalPbrTextures(
   }
 
   const maxAniso =
-    renderer && (renderer as any).capabilities?.getMaxAnisotropy
-      ? Math.min(8, (renderer as any).capabilities.getMaxAnisotropy())
+    renderer && renderer.capabilities?.getMaxAnisotropy
+      ? Math.min(8, renderer.capabilities.getMaxAnisotropy())
       : 1;
 
   const makeTex = (data: Uint8Array, srgb: boolean) => {
@@ -1272,8 +1272,8 @@ export function createRedEmblemSailTexture(size = 256, renderer?: THREE.WebGLRen
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = THREE.ClampToEdgeWrapping;
   tex.wrapT = THREE.ClampToEdgeWrapping;
-  if (renderer && (renderer as any).capabilities?.getMaxAnisotropy) {
-    tex.anisotropy = Math.min(8, (renderer as any).capabilities.getMaxAnisotropy());
+  if (renderer && renderer.capabilities?.getMaxAnisotropy) {
+    tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   }
   tex.generateMipmaps = true;
   tex.minFilter = THREE.LinearMipmapLinearFilter;
@@ -1321,8 +1321,8 @@ export function createBatWingSailTexture(size = 256, renderer?: THREE.WebGLRende
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = THREE.ClampToEdgeWrapping;
   tex.wrapT = THREE.ClampToEdgeWrapping;
-  if (renderer && (renderer as any).capabilities?.getMaxAnisotropy) {
-    tex.anisotropy = Math.min(8, (renderer as any).capabilities.getMaxAnisotropy());
+  if (renderer && renderer.capabilities?.getMaxAnisotropy) {
+    tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   }
   tex.generateMipmaps = true;
   tex.minFilter = THREE.LinearMipmapLinearFilter;
@@ -1952,8 +1952,9 @@ export function createVietnamTerrainMaterial(sunDir: THREE.Vector3): THREE.Shade
         }
         roughness = mix(roughness, 0.26, wetBand * 0.65);
 
-        // Micro-bump perturbation
-        vec3 perturbN = normalize(N + vec3((fbmFine - 0.5) * 0.16, 0.0, (vtNoise(xz * 1.6 + 7.3) - 0.5) * 0.16));
+        // Micro-bump perturbation faded by screen-space pixel footprint (zero crinkled-foil shimmer at distance)
+        float bumpFootprintFade = 1.0 - smoothstep(0.6, 2.8, fwidth(vWorldPos.x) + fwidth(vWorldPos.z));
+        vec3 perturbN = normalize(N + vec3((fbmFine - 0.5) * 0.16, 0.0, (vtNoise(xz * 1.6 + 7.3) - 0.5) * 0.16) * bumpFootprintFade);
 
         // Cloud shadow modulation synced with VolumetricCloudDome (crisp sunlight pools vs cool shadows)
         float cloudSun = mix(0.42, 1.0, sampleCloudShadowAtXZ(xz.x, xz.y, uTime, uCloudCoverage, 0.65));
@@ -1966,7 +1967,10 @@ export function createVietnamTerrainMaterial(sunDir: THREE.Vector3): THREE.Shade
 
         vec3 H = normalize(L + V);
         float shininess = mix(180.0, 12.0, roughness);
-        float spec = pow(max(dot(perturbN, H), 0.0), shininess) * mix(0.95, 0.04, roughness) * cloudSun;
+        float rawSpec = pow(max(dot(perturbN, H), 0.0), shininess) * mix(0.95, 0.04, roughness) * cloudSun;
+        // Soft-knee specular cap + grazing N.V damp (zero white firefly glints on wet pavers/terraces)
+        float spec = rawSpec / (1.0 + rawSpec / 3.2);
+        spec *= mix(0.35, 1.0, smoothstep(0.04, 0.28, max(dot(perturbN, V), 0.0)));
 
         // Specular golden sky reflection strictly on flooded Sapa water terraces (grazing Fresnel only)
         vec3 R = reflect(-V, perturbN);
@@ -1987,16 +1991,25 @@ export function createVietnamTerrainMaterial(sunDir: THREE.Vector3): THREE.Shade
           color += vec3(1.0, 0.65, 0.25) * albedo * lanternSpill;
         }
 
-        // Low translucent valley mist hugging distant low basins + warm sunset aerial perspective haze separating Foreground/Mid/Far ridges
+        // Directional aerial perspective (cool blue-grey away from sun, warm ONLY toward sun — anti-sepia & anti-cardboard)
         float camDist = length(cameraPosition - vWorldPos);
+        vec3 viewDirToFrag = normalize(vWorldPos - cameraPosition);
+        float sunAlign = clamp(dot(viewDirToFrag, L), 0.0, 1.0);
+        vec3 awayHazeCol = vec3(0.54, 0.64, 0.76);
+        vec3 towardSunHazeCol = mix(vec3(0.92, 0.76, 0.56), uMistColor, 0.35);
+        vec3 dirHazeCol = mix(awayHazeCol, towardSunHazeCol, sunAlign * sunAlign) * 0.94;
+
         float basinHeight = exp(-max(0.0, y - 1.5) * 0.095);
         float mistWisp = 0.72 + 0.28 * vtFbm(xz * 0.025 + vec2(uTime * 0.02, -uTime * 0.015));
-        float valleyMist = smoothstep(65.0, 290.0, camDist) * basinHeight * mistWisp * (uMistIntensity * 1.15);
-        color = mix(color, uMistColor, clamp(valleyMist, 0.0, 0.66));
-        float aerialVeil = smoothstep(115.0, 420.0, camDist) * 0.34;
-        vec3 sunsetHaze = mix(vec3(0.84, 0.66, 0.49), uMistColor, 0.55);
-        color = mix(color, sunsetHaze, aerialVeil);
+        float valleyMist = smoothstep(85.0, 340.0, camDist) * basinHeight * mistWisp * (uMistIntensity * 0.92);
+        color = mix(color, dirHazeCol, clamp(valleyMist, 0.0, 0.52));
 
+        // Thinner far aerial veil so distant karsts & ridges keep rock contrast instead of pale cardboard cut-outs
+        float aerialVeil = smoothstep(180.0, 680.0, camDist) * 0.22;
+        color = mix(color, dirHazeCol, aerialVeil);
+
+        // Clamp pre-MSAA luminance to 14.0 to eliminate single-pixel firefly glints
+        color = min(color, vec3(14.0));
         gl_FragColor = vec4(color, 1.0);
         #include <fog_fragment>
       }

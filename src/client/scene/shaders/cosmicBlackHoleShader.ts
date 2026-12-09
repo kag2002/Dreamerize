@@ -1,3 +1,4 @@
+import { clamp01 } from '../framework/math';
 import * as THREE from 'three';
 
 export interface BasaltPbrTextureSet {
@@ -7,9 +8,6 @@ export interface BasaltPbrTextureSet {
   aoMap: THREE.DataTexture;
 }
 
-function clamp01(v: number): number {
-  return v < 0 ? 0 : v > 1 ? 1 : v;
-}
 
 function clampByte(v: number): number {
   return v <= 0 ? 0 : v >= 255 ? 255 : (v + 0.5) | 0;

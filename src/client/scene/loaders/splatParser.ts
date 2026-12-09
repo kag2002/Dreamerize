@@ -1,3 +1,4 @@
+import { clamp01 } from '../framework/math';
 export const SH_C0 = 0.28209479177387814;
 export const SPLAT_RECORD_BYTE_LENGTH = 32;
 /** Upper bound on Gaussian splat records to prevent OOM-bomb allocations from untrusted uploads. */
@@ -45,10 +46,6 @@ interface PlyPropertyDef {
   index: number;
 }
 
-function clamp01(v: number): number {
-  if (!Number.isFinite(v)) return 0;
-  return v < 0 ? 0 : v > 1 ? 1 : v;
-}
 
 function sigmoid(x: number): number {
   if (!Number.isFinite(x)) return 0;

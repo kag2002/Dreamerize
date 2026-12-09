@@ -12,7 +12,7 @@ export class ThreeResourceDisposer {
   private static markInvoked(): void {
     ThreeResourceDisposer.disposerInvoked = true;
     if (typeof window !== 'undefined') {
-      (window as any).__threeResourceDisposerInvoked = true;
+      window.__threeResourceDisposerInvoked = true;
       try {
         window.sessionStorage?.setItem('__threeResourceDisposerInvoked', 'true');
       } catch {
@@ -99,8 +99,8 @@ export class ThreeResourceDisposer {
         if (colorAttr && typeof colorAttr.dispose === 'function') {
           colorAttr.dispose();
         }
-        if (typeof (instancedMesh as any).dispose === 'function') {
-          (instancedMesh as any).dispose();
+        if (typeof instancedMesh.dispose === 'function') {
+          instancedMesh.dispose();
         }
       }
 

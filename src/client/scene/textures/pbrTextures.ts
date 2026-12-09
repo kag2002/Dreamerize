@@ -1,3 +1,4 @@
+import { clamp01, lerp, smoothstep } from '../framework/math';
 import * as THREE from 'three';
 
 export interface PbrTextureSet {
@@ -16,22 +17,12 @@ export interface PbrTextureOptions {
   normalStrength?: number;
 }
 
-function clamp01(v: number): number {
-  return v < 0 ? 0 : v > 1 ? 1 : v;
-}
 
 function clampByte(v: number): number {
   return v <= 0 ? 0 : v >= 255 ? 255 : (v + 0.5) | 0;
 }
 
-function smoothstep(e0: number, e1: number, x: number): number {
-  const t = clamp01((x - e0) / (e1 - e0));
-  return t * t * (3 - 2 * t);
-}
 
-function lerp(a: number, b: number, t: number): number {
-  return a + (b - a) * t;
-}
 
 function hash2i(ix: number, iy: number, seed: number): number {
   let h = Math.imul(ix, 374761393) + Math.imul(iy, 668265263) + Math.imul(seed, 1442695041);
@@ -1053,7 +1044,7 @@ export function createBotanicalLeafAtlasTexture(
     ctx.restore();
   };
 
-  // Thin forked woody twigs with open sky windows between forks
+  // Delicate internal leaf-cluster petioles (tucked strictly inside the foliage cluster — ZERO dangling bare bottom sticks!)
   const drawBranchCurve = (
     x0: number,
     y0: number,
@@ -1064,37 +1055,39 @@ export function createBotanicalLeafAtlasTexture(
     widthScale: number
   ) => {
     ctx.lineCap = 'round';
-    ctx.strokeStyle = '#3b2919';
-    ctx.lineWidth = size * 0.011 * widthScale;
+    ctx.strokeStyle = 'rgba(72, 62, 42, 0.85)';
+    ctx.lineWidth = size * 0.0052 * widthScale;
     ctx.beginPath();
     ctx.moveTo(x0 * size, y0 * size);
     ctx.quadraticCurveTo(cx * size, cy * size, x1 * size, y1 * size);
     ctx.stroke();
 
-    ctx.strokeStyle = '#634830';
-    ctx.lineWidth = size * 0.0045 * widthScale;
+    ctx.strokeStyle = 'rgba(104, 92, 64, 0.72)';
+    ctx.lineWidth = size * 0.0022 * widthScale;
     ctx.beginPath();
     ctx.moveTo(x0 * size, y0 * size);
     ctx.quadraticCurveTo(cx * size, cy * size, x1 * size, y1 * size);
     ctx.stroke();
   };
 
-  // Primary stem & 5 airy diverging sub-twigs leaving generous sky gaps between branches
-  drawBranchCurve(0.50, 0.94, 0.49, 0.66, 0.50, 0.24, 1.05);
-  drawBranchCurve(0.49, 0.78, 0.31, 0.68, 0.16, 0.52, 0.82);
-  drawBranchCurve(0.50, 0.74, 0.69, 0.64, 0.84, 0.48, 0.82);
-  drawBranchCurve(0.49, 0.54, 0.34, 0.42, 0.22, 0.24, 0.70);
-  drawBranchCurve(0.50, 0.50, 0.66, 0.39, 0.78, 0.22, 0.70);
+  // Subtle inner petioles contained within [0.26..0.72] so they connect leaves without sticking out below the card
+  drawBranchCurve(0.50, 0.70, 0.49, 0.52, 0.50, 0.28, 0.85);
+  drawBranchCurve(0.49, 0.64, 0.34, 0.58, 0.22, 0.48, 0.68);
+  drawBranchCurve(0.50, 0.62, 0.66, 0.56, 0.78, 0.46, 0.68);
+  drawBranchCurve(0.49, 0.48, 0.36, 0.38, 0.26, 0.28, 0.58);
+  drawBranchCurve(0.50, 0.46, 0.64, 0.36, 0.74, 0.26, 0.58);
 
-  // 7 back-layer dapple-shaded leaves spaced along outer and inner twigs
+  // 9 back-layer dapple-shaded leaves (including lower base leaves so the cluster reads as lush organic foliage)
   const backLeaves: Array<[number, number, number, number, number, number, number]> = [
-    [0.28, 0.68, -1.05, 0.19, 0.090, -0.22, 0.76],
-    [0.72, 0.65, 1.02, 0.19, 0.090, -0.14, 0.78],
-    [0.17, 0.54, -1.28, 0.18, 0.085, -0.05, 0.82],
-    [0.83, 0.50, 1.24, 0.18, 0.085, 0.05, 0.82],
-    [0.34, 0.43, -0.78, 0.20, 0.092, -0.12, 0.84],
-    [0.66, 0.40, 0.76, 0.20, 0.092, 0.10, 0.84],
-    [0.50, 0.58, 0.08, 0.19, 0.088, -0.18, 0.80]
+    [0.44, 0.74, -0.58, 0.18, 0.092, -0.18, 0.74],
+    [0.56, 0.73, 0.54, 0.18, 0.092, -0.14, 0.76],
+    [0.28, 0.66, -1.05, 0.19, 0.092, -0.22, 0.76],
+    [0.72, 0.63, 1.02, 0.19, 0.092, -0.14, 0.78],
+    [0.17, 0.52, -1.28, 0.18, 0.088, -0.05, 0.82],
+    [0.83, 0.48, 1.24, 0.18, 0.088, 0.05, 0.82],
+    [0.34, 0.43, -0.78, 0.20, 0.094, -0.12, 0.84],
+    [0.66, 0.40, 0.76, 0.20, 0.094, 0.10, 0.84],
+    [0.50, 0.56, 0.08, 0.19, 0.090, -0.18, 0.80]
   ];
   for (const [nx, ny, ang, l, w, h, br] of backLeaves) {
     drawLeaf(nx * size, ny * size, ang, l * size, w * size, h, br);

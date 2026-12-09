@@ -284,7 +284,15 @@ const NaturalPhotorealShader = {
       vec3 contrasted = max(aaCol + deltaDetail * contrastWeight, vec3(0.0));
 
       vec3 litFinal = max((contrasted * ao * vignette + godRays) * totalExposure, vec3(0.0));
-      gl_FragColor = vec4(litFinal, baseCol.a);
+
+      // Anti-sepia filmic split-tone grade: warm sunlit highlights, cool slate shadows, subtle black lift
+      float gradeLuma = dot(litFinal, vec3(0.2126, 0.7152, 0.0722));
+      vec3 graded = litFinal * mix(vec3(0.985, 1.0, 1.025), vec3(1.035, 1.0, 0.935), smoothstep(0.14, 0.72, gradeLuma));
+      graded = mix(graded, graded * vec3(0.92, 0.985, 1.08), (1.0 - smoothstep(0.0, 0.36, gradeLuma)) * 0.52);
+      graded = graded * (1.0 - 0.008) + vec3(0.006, 0.007, 0.009);
+      graded = min(max(graded, vec3(0.0)), vec3(14.0));
+
+      gl_FragColor = vec4(mix(litFinal, graded, uStrength * 0.75), baseCol.a);
     }
   `
 };

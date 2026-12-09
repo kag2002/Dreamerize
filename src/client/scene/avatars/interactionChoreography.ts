@@ -1,3 +1,4 @@
+import { clamp01 } from '../framework/math';
 import { getInteractionById, InteractionMotionKind } from '../../../shared/data/spiritInteractions';
 import { InteractionId } from '../../../shared/types/multiplayer';
 
@@ -47,9 +48,6 @@ export function resetInteractionPoseDelta(out: InteractionPoseDelta): void {
   out.frameRateHz = 6;
 }
 
-function clamp01(v: number): number {
-  return v < 0 ? 0 : v > 1 ? 1 : v;
-}
 
 function smoothstep01(v: number): number {
   const t = clamp01(v);

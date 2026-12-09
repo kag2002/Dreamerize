@@ -251,9 +251,9 @@ export class GaussianSplatScene implements ISpace {
     this.initAbortController = abortController;
 
     this.scene = new THREE.Scene();
-    const cfgAny = config as any;
-    const assetUrl: string = cfgAny?.assetUrl || this.defaultAssetUrl || '/samples/coastal-garden.splat';
-    const rawFormat: string | undefined = cfgAny?.assetFormat || this.defaultAssetFormat;
+    const assetCfg = config as (SpaceConfig & { assetUrl?: string; assetFormat?: string }) | undefined;
+    const assetUrl: string = assetCfg?.assetUrl || this.defaultAssetUrl || '/samples/coastal-garden.splat';
+    const rawFormat: string | undefined = assetCfg?.assetFormat || this.defaultAssetFormat;
     const assetFormat: 'splat' | 'ply' =
       rawFormat === 'ply' || (rawFormat !== 'splat' && assetUrl.toLowerCase().includes('.ply'))
         ? 'ply'
@@ -266,7 +266,7 @@ export class GaussianSplatScene implements ISpace {
         density: config?.fog?.density ?? 0.004
       },
       sky: {
-        type: config?.sky?.type ?? ('custom_asset' as any),
+        type: config?.sky?.type ?? 'custom_asset',
         topColor: config?.sky?.topColor ?? '#2864d8',
         bottomColor: config?.sky?.bottomColor ?? '#8cc4f8',
         horizonColor: config?.sky?.horizonColor ?? '#f3eadb',
@@ -306,8 +306,8 @@ export class GaussianSplatScene implements ISpace {
         ],
         heightOffset: config?.camera?.heightOffset ?? 1.7
       },
-      ...(cfgAny?.assetUrl ? { assetUrl } : {}),
-      ...(cfgAny?.assetFormat ? { assetFormat: cfgAny.assetFormat } : {})
+      ...(assetCfg?.assetUrl ? { assetUrl } : {}),
+      ...(assetCfg?.assetFormat ? { assetFormat: assetCfg.assetFormat } : {})
     } as SpaceConfig;
 
     // Fetch & parse Gaussian splat cloud (validate URL + enforce 64 MiB streaming client memory cap + abort on dispose)

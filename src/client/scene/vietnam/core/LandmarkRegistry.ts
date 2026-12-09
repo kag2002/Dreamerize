@@ -1,4 +1,4 @@
-import type { ExclusionCircle } from '../../environments/vietnamGeometryHelpers';
+import type { ExclusionCircle } from '../../environments/vietnam/vietnamGeometryHelpers';
 import { WorldLandmarkRegistry } from '../../framework/WorldLandmarkRegistry';
 import {
   VIETNAM_LANDMARK_SPECS,

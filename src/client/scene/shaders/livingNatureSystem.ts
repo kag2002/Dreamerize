@@ -437,12 +437,12 @@ function buildBoidGeometry(kind: LivingBoidKind): THREE.BufferGeometry {
   }
 
   if (kind === 'firefly') {
-    return new THREE.OctahedronGeometry(0.14, 1);
+    return new THREE.OctahedronGeometry(0.14, 0);
   }
 
-  // 'petal': delicate ~0.10m x 0.14m curved notched sakura blossom petal with vertex colors
-  const cols = 4;
-  const rows = 5;
+  // 'petal': delicate ~0.10m x 0.14m curved notched sakura blossom petal with vertex colors (GPU-lean 2x2)
+  const cols = 2;
+  const rows = 2;
   const vertCount = (cols + 1) * (rows + 1);
   const positions = new Float32Array(vertCount * 3);
   const uvs = new Float32Array(vertCount * 2);

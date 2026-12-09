@@ -1,11 +1,18 @@
 export function clamp01(v: number): number {
-  return v < 0 ? 0 : v > 1 ? 1 : v;
+  if (Number.isNaN(v) || v <= 0) return 0;
+  return v >= 1 ? 1 : v;
+}
+
+export function lerp(a: number, b: number, t: number): number {
+  return a + (b - a) * t;
 }
 
 export function smoothstepJS(edge0: number, edge1: number, x: number): number {
   const t = clamp01((x - edge0) / (edge1 - edge0));
   return t * t * (3 - 2 * t);
 }
+
+export const smoothstep = smoothstepJS;
 
 export function mulberry32(seed: number): () => number {
   let a = seed >>> 0;

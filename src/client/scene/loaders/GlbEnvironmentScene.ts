@@ -86,8 +86,8 @@ export class GlbEnvironmentScene implements ISpace {
     const myToken = ++this.initToken;
 
     this.scene = new THREE.Scene();
-    const cfgAny = config as any;
-    const assetUrl: string = cfgAny?.assetUrl || this.defaultAssetUrl || '/samples/stone-lantern.glb';
+    const assetCfg = config as (SpaceConfig & { assetUrl?: string; assetFormat?: string }) | undefined;
+    const assetUrl: string = assetCfg?.assetUrl || this.defaultAssetUrl || '/samples/stone-lantern.glb';
     if (!isSafeAssetUrl(assetUrl)) {
       throw new Error(`Rejected unsafe GLB/GLTF asset URL: ${assetUrl}`);
     }
@@ -99,7 +99,7 @@ export class GlbEnvironmentScene implements ISpace {
         density: config?.fog?.density ?? 0.006
       },
       sky: {
-        type: config?.sky?.type ?? ('custom_asset' as any),
+        type: config?.sky?.type ?? 'custom_asset',
         topColor: config?.sky?.topColor ?? '#3468c8',
         bottomColor: config?.sky?.bottomColor ?? '#97c7f5',
         horizonColor: config?.sky?.horizonColor ?? '#f2e8d8',
@@ -147,8 +147,8 @@ export class GlbEnvironmentScene implements ISpace {
         ],
         heightOffset: config?.camera?.heightOffset ?? 1.7
       },
-      ...(cfgAny?.assetUrl ? { assetUrl } : {}),
-      ...(cfgAny?.assetFormat ? { assetFormat: cfgAny.assetFormat } : {})
+      ...(assetCfg?.assetUrl ? { assetUrl } : {}),
+      ...(assetCfg?.assetFormat ? { assetFormat: assetCfg.assetFormat } : {})
     } as SpaceConfig;
 
     this.scene.fog = new THREE.FogExp2(

@@ -5,48 +5,48 @@ import type { WorldCatalogEntry } from './types';
 
 const SCENE_LOADERS: Record<string, () => Promise<ISpace>> = {
   'starry-night': async () => {
-    const { StarryNightScene } = await import('../environments/StarryNightScene');
+    const { StarryNightScene } = await import('../environments/starryNight/StarryNightScene');
     return new StarryNightScene();
   },
   'cosmic-blackhole': async () => {
-    const { CosmicBlackHoleScene } = await import('../environments/CosmicBlackHoleScene');
+    const { CosmicBlackHoleScene } = await import('../environments/cosmic-upgrade/CosmicBlackHoleScene');
     return new CosmicBlackHoleScene();
   },
   'misty-forest': async () => {
-    const { MistyForestScene } = await import('../environments/MistyForestScene');
+    const { MistyForestScene } = await import('../environments/mistyForest/MistyForestScene');
     return new MistyForestScene();
   },
   'paradise-sanctuary': async () => {
-    const { ParadiseScene } = await import('../environments/ParadiseScene');
+    const { ParadiseScene } = await import('../environments/paradise/ParadiseScene');
     return new ParadiseScene();
   },
   'ghibli-valley': async () => {
-    const { GhibliValleyScene } = await import('../environments/GhibliValleyScene');
+    const { GhibliValleyScene } = await import('../environments/ghibliValley/GhibliValleyScene');
     return new GhibliValleyScene();
   },
   'vietnam-heritage': async () => {
-    const { VietnamHeritageScene } = await import('../environments/VietnamHeritageScene');
+    const { VietnamHeritageScene } = await import('../environments/vietnam/VietnamHeritageScene');
     // Enable proximity zone streaming in live runtime so the 14 outer macro zones stream on demand!
     return new VietnamHeritageScene({ streamingMode: 'proximity' });
   },
   'lantern-night': async () => {
-    const { LanternNightScene } = await import('../environments/LanternNightScene');
+    const { LanternNightScene } = await import('../environments/lanternNight/LanternNightScene');
     return new LanternNightScene();
   },
   'wind-chime-sanctuary': async () => {
-    const { WindChimeSanctuaryScene } = await import('../environments/WindChimeSanctuaryScene');
+    const { WindChimeSanctuaryScene } = await import('../environments/windChime/WindChimeSanctuaryScene');
     return new WindChimeSanctuaryScene();
   },
   'infinity-castle': async () => {
-    const { InfinityCastleScene } = await import('../environments/InfinityCastleScene');
+    const { InfinityCastleScene } = await import('../environments/infinityCastle/InfinityCastleScene');
     return new InfinityCastleScene();
   },
   'van-gogh-sunflower': async () => {
-    const { VanGoghSunflowerScene } = await import('../environments/VanGoghSunflowerScene');
+    const { VanGoghSunflowerScene } = await import('../environments/vanGoghSunflower/VanGoghSunflowerScene');
     return new VanGoghSunflowerScene();
   },
   'ink-wash-sanctuary': async () => {
-    const { InkWashSanctuaryScene } = await import('../environments/InkWashSanctuaryScene');
+    const { InkWashSanctuaryScene } = await import('../environments/inkWash/InkWashSanctuaryScene');
     return new InkWashSanctuaryScene();
   }
 };
@@ -56,7 +56,7 @@ const BUILT_IN_SPACE_LIST: WorldCatalogEntry[] = BUILT_IN_SPACE_META.map((meta) 
   loadFactory:
     SCENE_LOADERS[meta.slug] ??
     (async () => {
-      const { StarryNightScene } = await import('../environments/StarryNightScene');
+      const { StarryNightScene } = await import('../environments/starryNight/StarryNightScene');
       return new StarryNightScene();
     })
 }));
@@ -181,6 +181,6 @@ export async function createBuiltInSpaceBySlug(slug: string): Promise<ISpace> {
     return match.loadFactory();
   }
 
-  const { StarryNightScene } = await import('../environments/StarryNightScene');
+  const { StarryNightScene } = await import('../environments/starryNight/StarryNightScene');
   return new StarryNightScene();
 }

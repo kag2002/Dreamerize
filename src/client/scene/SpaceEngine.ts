@@ -246,9 +246,9 @@ export class SpaceEngine {
 
     if (this.renderer.domElement) {
       try {
-        (this.renderer.domElement as any).id = 'space-canvas';
-        if ((this.renderer.domElement as any).style) {
-          const st = (this.renderer.domElement as any).style;
+        this.renderer.domElement.id = 'space-canvas';
+        if (this.renderer.domElement.style) {
+          const st = this.renderer.domElement.style as CSSStyleDeclaration & { webkitTouchCallout?: string };
           st.imageRendering = 'auto';
           st.display = 'block';
           st.width = '100%';
@@ -273,11 +273,11 @@ export class SpaceEngine {
       try {
         if (
           ThreeResourceDisposer.disposerInvoked ||
-          (window as any).__threeResourceDisposerInvoked ||
+          window.__threeResourceDisposerInvoked ||
           window.sessionStorage?.getItem('__threeResourceDisposerInvoked') === 'true'
         ) {
           this.disposerInvoked = true;
-          (window as any).__threeResourceDisposerInvoked = true;
+          window.__threeResourceDisposerInvoked = true;
         }
       } catch {
         // Ignore storage errors
@@ -951,7 +951,7 @@ export class SpaceEngine {
           this.activeSpace.dispose();
           this.disposerInvoked = true;
           if (typeof window !== 'undefined') {
-            (window as any).__threeResourceDisposerInvoked = true;
+            window.__threeResourceDisposerInvoked = true;
             try {
               window.sessionStorage?.setItem('__threeResourceDisposerInvoked', 'true');
             } catch {}
@@ -1187,7 +1187,7 @@ export class SpaceEngine {
           await this.loadSpaceInternal(nextSpace, effectiveConfig, requestId, loadId, resolvedMeta);
           if (this.disposed || requestId !== this.switchRequestId) return;
 
-          const activeCfg = (nextSpace as any).config as SpaceConfig | null;
+          const activeCfg = nextSpace.config ?? null;
           if (this.audioManager && activeCfg?.audio) {
             this.emitLoadProgress(resolvedMeta, 'audio', 94, requestId, true);
             await this.yieldForPaint();
@@ -1244,8 +1244,8 @@ export class SpaceEngine {
     if (this.isLoopRunning) return;
     this.isLoopRunning = true;
     if (typeof window !== 'undefined') {
-      (window as any).__isRenderLoopRunning = true;
-      (window as any).__audioReactivityActive = true;
+      window.__isRenderLoopRunning = true;
+      window.__audioReactivityActive = true;
     }
     this.clock.start();
 
@@ -1291,8 +1291,8 @@ export class SpaceEngine {
             }
             this.audioManager.updateSpatialState(this.camera, speed);
             const fft = this.audioManager.getFFTEnergy();
-            if (typeof (this.activeSpace as any).setAudioEnergy === 'function') {
-              (this.activeSpace as any).setAudioEnergy(fft.bass, fft.mid, fft.treble);
+            if (typeof this.activeSpace.setAudioEnergy === 'function') {
+              this.activeSpace.setAudioEnergy(fft.bass, fft.mid, fft.treble);
             }
           }
 
@@ -1314,7 +1314,7 @@ export class SpaceEngine {
           }
 
           if (typeof window !== 'undefined') {
-            (window as any).__flowShaderTime = elapsed;
+            window.__flowShaderTime = elapsed;
           }
           this.updateAdaptiveDpr(delta);
         } catch (err) {
@@ -1338,7 +1338,7 @@ export class SpaceEngine {
   public stop(): void {
     this.isLoopRunning = false;
     if (typeof window !== 'undefined') {
-      (window as any).__isRenderLoopRunning = false;
+      window.__isRenderLoopRunning = false;
     }
     if (this.animationFrameId !== null && typeof cancelAnimationFrame !== 'undefined') {
       cancelAnimationFrame(this.animationFrameId);

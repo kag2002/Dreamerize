@@ -1,3 +1,4 @@
+import { clamp01, lerp, smoothstep } from '../framework/math';
 import * as THREE from 'three';
 
 export interface SimplePbrMapSet {
@@ -34,22 +35,12 @@ export interface WindChimeTexturePack {
   lotusPetal: THREE.DataTexture;
 }
 
-function clamp01(v: number): number {
-  return v < 0 ? 0 : v > 1 ? 1 : v;
-}
 
 function clampByte(v: number): number {
   return v <= 0 ? 0 : v >= 255 ? 255 : (v + 0.5) | 0;
 }
 
-function smoothstep(e0: number, e1: number, x: number): number {
-  const t = clamp01((x - e0) / (e1 - e0));
-  return t * t * (3 - 2 * t);
-}
 
-function lerp(a: number, b: number, t: number): number {
-  return a + (b - a) * t;
-}
 
 function hash2i(ix: number, iy: number, seed: number): number {
   let h = Math.imul(ix, 374761393) + Math.imul(iy, 668265263) + Math.imul(seed, 1442695041);

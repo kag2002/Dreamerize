@@ -1,3 +1,4 @@
+import { clamp01, lerp, smoothstep } from '../framework/math';
 import * as THREE from 'three';
 
 /**
@@ -59,18 +60,8 @@ function clampByte(v: number): number {
   return Math.max(0, Math.min(255, Math.round(v)));
 }
 
-function clamp01(v: number): number {
-  return Math.max(0, Math.min(1, v));
-}
 
-function lerp(a: number, b: number, t: number): number {
-  return a + (b - a) * t;
-}
 
-function smoothstep(e0: number, e1: number, x: number): number {
-  const t = clamp01((x - e0) / (e1 - e0));
-  return t * t * (3 - 2 * t);
-}
 
 function hash2i(x: number, y: number, seed: number): number {
   let n = Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(seed, 1442695041);

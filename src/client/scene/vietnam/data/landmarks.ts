@@ -1,4 +1,4 @@
-import type { ExclusionCircle } from '../../environments/vietnamGeometryHelpers';
+import type { ExclusionCircle } from '../../environments/vietnam/vietnamGeometryHelpers';
 import type { LandmarkSpec, PoiSpec } from '../core/types';
 
 /**

@@ -200,7 +200,7 @@ export class AudioManager implements IAudioManager {
     if (providedCtx) {
       this.ctx = providedCtx;
     } else if (typeof window !== 'undefined') {
-      const AudioCtxClass = window.AudioContext || (window as any).webkitAudioContext;
+      const AudioCtxClass = window.AudioContext || window.webkitAudioContext;
       if (AudioCtxClass) {
         try {
           this.ctx = new AudioCtxClass();
@@ -261,7 +261,7 @@ export class AudioManager implements IAudioManager {
   private setupAutoplayUnlock(): void {
     if (!this.ctx) return;
     const target = typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : null);
-    if (!target || typeof (target as any).addEventListener !== 'function') return;
+    if (!target || typeof target.addEventListener !== 'function') return;
 
     const unlockEvents = ['click', 'keydown', 'touchstart', 'touchend', 'mousedown', 'pointerdown'];
     const resumeAudio = () => {
@@ -277,7 +277,7 @@ export class AudioManager implements IAudioManager {
     };
 
     for (const eventName of unlockEvents) {
-      (target as any).addEventListener(eventName, resumeAudio, { passive: true });
+      target.addEventListener(eventName, resumeAudio, { passive: true });
       this.gestureListeners.push({ event: eventName, handler: resumeAudio });
     }
   }
@@ -285,14 +285,14 @@ export class AudioManager implements IAudioManager {
   private markUserGesture(): void {
     this.hasUserGesture = true;
     if (typeof window !== 'undefined') {
-      (window as any).__dreamerizeUserGesture = true;
+      window.__dreamerizeUserGesture = true;
     }
   }
 
   private isGestureUnlocked(): boolean {
     if (this.hasUserGesture) return true;
     if (typeof window === 'undefined') return true;
-    return Boolean((window as any).__dreamerizeUserGesture);
+    return Boolean(window.__dreamerizeUserGesture);
   }
 
   private activatePendingMediaPlayback(): void {
@@ -534,10 +534,11 @@ export class AudioManager implements IAudioManager {
       return false;
     }
     if (trimmed.startsWith('/')) {
-      return !trimmed.startsWith('//');
+      return !trimmed.startsWith('//') && !decoded.startsWith('//');
     }
     try {
       const parsed = new URL(trimmed);
+      if (parsed.username || parsed.password) return false;
       return parsed.protocol === 'https:' || parsed.protocol === 'http:' || parsed.protocol === 'blob:';
     } catch {
       return false;
@@ -649,21 +650,30 @@ export class AudioManager implements IAudioManager {
       this.activeFetchController.abort();
     }
     this.activeFetchController = controller;
+    const fetchTimeout = controller ? setTimeout(() => controller.abort(), 20_000) : null;
 
     try {
       const response = await fetch(
         sourceUrl,
-        controller ? { signal: controller.signal } : undefined
+        controller
+          ? { signal: controller.signal, credentials: 'same-origin' }
+          : { credentials: 'same-origin' }
       );
       if (token !== this.playbackToken || controller?.signal.aborted) return;
-      if ((response as any).ok === false) {
-        throw new Error(`HTTP ${(response as any).status}`);
+      if (response.ok === false) {
+        throw new Error(`HTTP ${response.status}`);
       }
-      const contentType = (response as any).headers?.get?.('content-type') || '';
-      if (contentType.includes('text/html') || contentType.includes('text/plain')) {
+      const contentType = String(response.headers?.get?.('content-type') || '').toLowerCase();
+      if (
+        contentType.includes('text/html') ||
+        contentType.includes('text/plain') ||
+        contentType.includes('application/json') ||
+        contentType.includes('application/xml') ||
+        contentType.startsWith('image/')
+      ) {
         throw new Error(`Invalid audio content-type: ${contentType}`);
       }
-      const contentLength = Number((response as any).headers?.get?.('content-length') ?? 0);
+      const contentLength = Number(response.headers?.get?.('content-length') ?? 0);
       if (Number.isFinite(contentLength) && contentLength > AudioManager.MAX_AUDIO_BUFFER_BYTES) {
         throw new Error(`Audio asset exceeds ${AudioManager.MAX_AUDIO_BUFFER_BYTES} byte client cap`);
       }
@@ -686,7 +696,7 @@ export class AudioManager implements IAudioManager {
       sourceNode.loop = elementLoop;
 
       if (isPlaylist) {
-        (sourceNode as any).onended = () => {
+        sourceNode.onended = () => {
           if (token === this.playbackToken && this.activeBufferSource === sourceNode) {
             void this.advancePlaylist(token);
           }
@@ -707,6 +717,9 @@ export class AudioManager implements IAudioManager {
         this.synth.start(slug);
       }
     } finally {
+      if (fetchTimeout !== null) {
+        clearTimeout(fetchTimeout);
+      }
       if (this.activeFetchController === controller) {
         this.activeFetchController = null;
       }
@@ -949,9 +962,9 @@ export class AudioManager implements IAudioManager {
 
     // Remove gesture unlock listeners
     const target = typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : null);
-    if (target && typeof (target as any).removeEventListener === 'function') {
+    if (target && typeof target.removeEventListener === 'function') {
       for (const { event, handler } of this.gestureListeners) {
-        (target as any).removeEventListener(event, handler);
+        target.removeEventListener(event, handler);
       }
     }
     this.gestureListeners = [];

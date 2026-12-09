@@ -183,6 +183,23 @@ export const BUILT_IN_SPACE_META: readonly BuiltInSpaceMeta[] = [
     tabLabel: 'Hướng Dương',
     tabTestId: 'switch-space-van-gogh-sunflower',
   },
+  {
+    id: 'space-ink-wash-sanctuary',
+    slug: 'ink-wash-sanctuary',
+    aliases: ['ink-wash-sanctuary', 'space-ink-wash-sanctuary', 'son-thuy-mac', 'tranh-thuy-mac'],
+    keywordMatches: ['ink-wash', 'ink', 'son-thuy-mac', 'thuy-mac'],
+    name: 'Sơn Thủy Mặc — Living Ink-Wash World',
+    viewerTitle: 'Sơn Thủy Mặc — Living Ink-Wash World',
+    viewerSubtitle: 'Cuộn Tranh Thủy Mặc Sống 480m×480m • Nét Mực Loang Giấy Dó',
+    gallerySubtitle: 'Ink-Wash Sanctuary • Xuan Paper Sky, Ink Mist, Dragon Gate & Cranes',
+    description:
+      'Bước vào cuộn tranh thủy mặc sống rộng 480m×480m nơi nét mực loang mở theo từng bước chân trên nền giấy dó cổ, quy tụ Lầu Thủy Tạ, Cầu Mực Vòm Cong, Long Môn Hóa Rồng, Kỳ Bàn Cờ Vây Thiên Hạ và Song Hạc Thiên Niên.',
+    accentColor: '#c8231c',
+    gradient: 'linear-gradient(135deg, #f4efe6 0%, #9ca3af 55%, #c8231c 130%)',
+    tags: ['Tranh Thủy Mặc NPR', 'Nét Mực Loang Giấy Dó', 'Long Môn & Kỳ Bàn Cờ Vây'],
+    tabLabel: 'Sơn Thủy Mặc',
+    tabTestId: 'switch-space-ink-wash',
+  },
 ];
 
 export function getBuiltInSpaceMeta(): readonly BuiltInSpaceMeta[] {

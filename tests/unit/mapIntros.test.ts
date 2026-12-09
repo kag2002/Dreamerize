@@ -38,7 +38,8 @@ const BUILT_IN_SLUGS = [
   'lantern-night',
   'wind-chime-sanctuary',
   'infinity-castle',
-  'van-gogh-sunflower'
+  'van-gogh-sunflower',
+  'ink-wash-sanctuary'
 ] as const;
 
 function createMockRenderer() {

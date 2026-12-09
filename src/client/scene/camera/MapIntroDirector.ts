@@ -413,6 +413,32 @@ const BUILT_IN_INTRO_SPECS: Record<string, MapIntroSpec> = {
         getGroundHeight
       );
     }
+  },
+  'ink-wash-sanctuary': {
+    slug: 'ink-wash-sanctuary',
+    durationSec: 6.2,
+    titleVi: 'Sơn Thủy Mặc',
+    titleEn: 'Living Ink-Wash World',
+    subtitleVi: 'Cuộn Tranh Thủy Mặc Sống · Nét Mực Loang Trên Giấy Dó',
+    subtitleEn: 'Living Ink-Wash Scroll · Xuan Paper Valley & Dragon Gate',
+    epigraph: 'Thủy Mặc · Lưu Bạch',
+    accentColor: '#c8231c',
+    buildCurve: (spawn, getGroundHeight) => {
+      return buildGroundSafeIntroCurves(
+        [
+          new THREE.Vector3(14, 52, 132),
+          new THREE.Vector3(24, 28, 114),
+          new THREE.Vector3(27, 13, 98)
+        ],
+        [
+          new THREE.Vector3(0, 18, -32),
+          new THREE.Vector3(2, 12, -28),
+          new THREE.Vector3(4, 9.5, -24)
+        ],
+        spawn,
+        getGroundHeight
+      );
+    }
   }
 };
 
@@ -505,7 +531,11 @@ export function getMapIntroSpec(slug: string, customTitle?: string): MapIntroSpe
     'space-van-gogh-sunflower',
     'sunflower-field',
     'arles-sunflower',
-    'canh-dong-hoa-huong-duong'
+    'canh-dong-hoa-huong-duong',
+    'ink-wash-sanctuary',
+    'space-ink-wash-sanctuary',
+    'son-thuy-mac',
+    'tranh-thuy-mac'
   ]);
   if (knownAliases.has(rawLower) && BUILT_IN_INTRO_SPECS[normalized]) {
     return BUILT_IN_INTRO_SPECS[normalized];

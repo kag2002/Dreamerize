@@ -926,6 +926,61 @@ export function seedDatabase(dbInstance?: DatabaseSync): void {
     now
   );
 
+  spaceStmt.run(
+    'space-ink-wash-sanctuary',
+    'ink-wash-sanctuary',
+    'Sơn Thủy Mặc — Living Ink-Wash World',
+    'Bước vào cuộn tranh thủy mặc sống rộng 480m×480m nơi nét mực loang mở theo từng bước chân trên nền giấy dó cổ, quy tụ Lầu Thủy Tạ, Cầu Mực Vòm Cong, Long Môn Hóa Rồng, Kỳ Bàn Cờ Vây Thiên Hạ và Song Hạc Thiên Niên.',
+    '/thumbnails/misty-forest.jpg',
+    'user-creator-admin',
+    1,
+    JSON.stringify({
+      fog: { type: 'exp2', color: '#efe8da', density: 0.00145 },
+      sky: {
+        type: 'ink_wash_paper',
+        topColor: '#f4efe6',
+        bottomColor: '#efe8da',
+        horizonColor: '#e6dccb',
+        swirlSpeed: 0.25,
+        starDensity: 0
+      },
+      wind: { speed: 1.0, direction: [0.6, 0.1, 0.3], gustiness: 0.2, swayIntensity: 0.7 },
+      lighting: {
+        ambient: { color: '#f9f4ea', intensity: 1.12 },
+        directional: { color: '#fff5e4', intensity: 1.28, position: [65, 140, -180], castShadow: false },
+        pointLights: []
+      },
+      shaders: {},
+      audio: {
+        trackId: 'ink-wash-sanctuary-ambient',
+        name: 'Sơn Thủy Mặc',
+        sourceUrl: '/music/wind-chime-sanctuary/garden-at-dawn.mp3',
+        defaultVolume: 0.65,
+        loop: true,
+        ambientType: 'audio_buffer',
+        reverb: { decay: 3.0, wet: 0.3 }
+      },
+      camera: {
+        spawnPosition: [28, 3.5, 88],
+        lookAt: [4, 9.5, -24],
+        fov: 54,
+        moveSpeed: 6.0,
+        wanderSpeed: 1.6,
+        wanderRadius: 240,
+        wanderWaypoints: [
+          [-12.5, 4.8, -9.0],
+          [18.5, 5.2, 16.0],
+          [22.0, 9.5, -26.0],
+          [-42.0, 12.8, 28.5],
+          [26.5, 3.8, -28.0]
+        ],
+        heightOffset: 1.85
+      }
+    }),
+    now,
+    now
+  );
+
   // Remove legacy 3dgs-coastal-sanctuary & merged breezy-meadow if previously seeded
   db.prepare(
     "DELETE FROM spaces WHERE slug IN ('3dgs-coastal-sanctuary', 'breezy-meadow') OR id IN ('space-3dgs-coastal-sanctuary', 'space-breezy-meadow')"

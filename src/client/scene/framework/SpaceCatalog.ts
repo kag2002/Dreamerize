@@ -44,6 +44,10 @@ const SCENE_LOADERS: Record<string, () => Promise<ISpace>> = {
   'van-gogh-sunflower': async () => {
     const { VanGoghSunflowerScene } = await import('../environments/VanGoghSunflowerScene');
     return new VanGoghSunflowerScene();
+  },
+  'ink-wash-sanctuary': async () => {
+    const { InkWashSanctuaryScene } = await import('../environments/InkWashSanctuaryScene');
+    return new InkWashSanctuaryScene();
   }
 };
 

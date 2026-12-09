@@ -1927,12 +1927,26 @@ function buildThienMuPagodaHueComplex(
     [cx - 39.5, ctx.getHeight(cx - 39.5, 132.0), 132.0, 12.8],
     [cx + 39.5, ctx.getHeight(cx + 39.5, 132.0), 132.0, 13.0],
     [cx - 18.5, yRearGarden, 73.5, 13.0],
-    [cx + 18.5, yRearGarden, 73.5, 13.2]
+    [cx + 18.5, yRearGarden, 73.5, 13.2],
+    // Round 74: Inner Hà Khê Hill pine & temple garden framing directly flanking Tháp Phước Duyên, Nhà Chuông & Nhà Bia
+    [cx - 14.5, yTowerTerrace, 113.5, 16.5],
+    [cx + 14.5, yTowerTerrace, 113.5, 16.8],
+    [cx - 21.5, yTowerTerrace, 118.5, 15.6],
+    [cx + 21.5, yTowerTerrace, 118.5, 15.8],
+    [cx - 24.0, yTowerTerrace, 128.5, 14.4],
+    [cx + 24.0, yTowerTerrace, 128.5, 14.6],
+    [cx - 11.5, yRearGarden, 102.0, 17.5],
+    [cx + 11.5, yRearGarden, 102.0, 17.2],
+    [cx - 26.5, ctx.getHeight(cx - 26.5, 138.0), 138.0, 13.8],
+    [cx + 26.5, ctx.getHeight(cx + 26.5, 138.0), 138.0, 14.0]
   ];
   for (let pIdx = 0; pIdx < pineSpots.length; pIdx++) {
     const [px, py, pz, ph] = pineSpots[pIdx];
     appendHeritageTree(barkPb, foliagePb, null, px, py - 0.18, pz, ph, 'pine', 3200 + pIdx);
   }
+  // Twin crimson Huế Flame Trees (*Phượng Vĩ*) framing outer temple terrace corners
+  appendHeritageTree(barkPb, foliagePb, flameBlossomPb, cx - 19.5, yTowerTerrace - 0.15, 131.5, 11.4, 'flame', 3260);
+  appendHeritageTree(barkPb, foliagePb, flameBlossomPb, cx + 19.5, yTowerTerrace - 0.15, 131.5, 11.6, 'flame', 3261);
   // Low ornamental temple garden shrubbery softening the front stone retaining wall flanks
   for (const [sx, sz, sr] of [
     [cx - 24.0, 148.5, 2.2],

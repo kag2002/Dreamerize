@@ -11,13 +11,21 @@ const BREATHING_RIBBON_VERTEX = /* glsl */ `
 /**
  * Generalized Hashira Breathing Style glowing calligraphic slash ribbon shader.
  * Strict edge0 < edge1 smoothstep ordering for Apple Silicon Metal / GLSL ES compliance.
- * Supports:
- *   - Flame / Sun Breathing (Hỏa / Nhật Trụ)
- *   - Water Breathing (Thủy Trụ — Ukiyo-e foam crests)
- *   - Wind Breathing (Phong Trụ — emerald razor gales)
- *   - Mist Breathing (Hà Trụ — ethereal silver-mint fog ribbon)
- *   - Love Breathing (Luyến Trụ — agile rose-pink sakura whip)
- *   - Serpent Breathing (Xà Trụ — coiling violet-indigo fang trail)
+ *
+ * Visual Craft:
+ *   - Triple trailing afterimage echoes (dư ảnh) along the slash path with lateral smear
+ *   - Spatial water-slice refraction & chromatic-aberration rim (bẻ cong không gian như dòng nước bị cắt)
+ *   - Distinct per-Hashira procedural patterns via uStyle (NOT just color swaps):
+ *       0 = Flame / Sun (roaring dragon-flame tongues + ember sparks)
+ *       1 = Water (Ukiyo-e Hokusai swirling wave crests + white sea-foam droplets)
+ *       2 = Wind (sharp diagonal razor-wind claw streaks + tearing gale)
+ *       3 = Mist (billowing layered moonlit cloud puffs)
+ *       4 = Love / Flower (silky pleated whip-ribbon folds + sakura glint specks)
+ *       5 = Serpent (coiling sinusoidal diamond snake-scale lattice)
+ *       6 = Moon (embedded sharp glowing micro-crescent moon blades)
+ *       7 = Insect (piercing needle-thrust beams + iridescent butterfly dust)
+ *       8 = Stone (tectonic cracked-earth magma veins + forged chain-link rhythm)
+ *       9 = Sound (musical-score diamond starbursts + firework glitter)
  */
 const BREATHING_RIBBON_FRAGMENT = /* glsl */ `
   uniform float uTime;
@@ -27,6 +35,7 @@ const BREATHING_RIBBON_FRAGMENT = /* glsl */ `
   uniform float uTurbulence;
   uniform float uFreq;
   uniform float uIntensity;
+  uniform float uStyle;
   uniform vec3 uColorOuter;
   uniform vec3 uColorMid;
   uniform vec3 uColorCore;
@@ -47,28 +56,147 @@ const BREATHING_RIBBON_FRAGMENT = /* glsl */ `
     );
   }
 
+  float evalTrail(float distBehind, float len) {
+    float tailFade = 1.0 - smoothstep(0.02, len, distBehind);
+    float headFade = smoothstep(0.0, 0.032, distBehind);
+    return tailFade * headFade;
+  }
+
   void main() {
     float head = fract(uTime * uSpeed + uOffset);
-    float distBehind = fract(head - vUv.x);
+    float dist0 = fract(head - vUv.x);
+    // Triple afterimage echoes (dư ảnh) trailing behind the primary slash head
+    float dist1 = fract(head - 0.11 - vUv.x);
+    float dist2 = fract(head - 0.22 - vUv.x);
 
-    // Active slash head -> tapered tail (strictly monotonic smoothstep edge0 < edge1)
-    float tailFade = 1.0 - smoothstep(0.02, uTrailLen, distBehind);
-    float headFade = smoothstep(0.0, 0.035, distBehind);
-    float trailMask = tailFade * headFade;
+    float m0 = evalTrail(dist0, uTrailLen);
+    float m1 = evalTrail(dist1, uTrailLen * 0.78) * 0.52;
+    float m2 = evalTrail(dist2, uTrailLen * 0.58) * 0.28;
+    float trailMask = max(m0, max(m1, m2));
     if (trailMask < 0.005) discard;
 
-    float n1 = noise(vec2(vUv.x * uFreq - uTime * 3.8, vUv.y * 5.0));
-    float n2 = noise(vec2(vUv.x * uFreq * 2.0 - uTime * 6.5, vUv.y * 10.0));
-    float edgeDist = abs(vUv.y - 0.5) * 2.0;
+    // Spatial water-slice wave distortion (bẻ cong không gian như dòng nước bị cắt)
+    float flowU = vUv.x * uFreq - uTime * 4.2;
+    float n1 = noise(vec2(flowU, vUv.y * 5.0));
+    float n2 = noise(vec2(flowU * 2.1 - uTime * 2.6, vUv.y * 10.5));
+    float waterSliceWarp = sin(flowU * 1.45 + n1 * 4.8) * 0.085;
+    float echoLateralShift = (m1 * 0.09 - m2 * 0.14) * sin(vUv.x * 18.0 + uTime * 5.0);
+    float warpedV = vUv.y + waterSliceWarp * (0.45 + 0.55 * m0) + echoLateralShift;
+
+    float edgeDist = abs(warpedV - 0.5) * 2.0;
     float displaced = edgeDist + (n1 - 0.5) * uTurbulence + (n2 - 0.5) * (uTurbulence * 0.48);
 
-    float core = 1.0 - smoothstep(0.0, 0.45, displaced);
-    float body = 1.0 - smoothstep(0.12, 0.96, displaced);
+    // Style-specific procedural geometry & surrounding micro-effects
+    float styleAccent = 0.0;
+    vec3 accentColor = uColorCore;
 
-    vec3 color = mix(uColorOuter, uColorMid, smoothstep(0.1, 0.75, body));
-    color = mix(color, uColorCore, core * (0.7 + 0.3 * n2));
+    if (uStyle < 0.5) {
+      // 0: Flame / Sun — roaring asymmetric flame tongues + incandescent ember sparks
+      float flameLick = sin(flowU * 2.2 + vUv.y * 9.0) * 0.12;
+      displaced -= flameLick * (1.0 - smoothstep(0.15, 0.85, edgeDist));
+      vec2 sparkCell = fract(vec2(flowU * 1.8, vUv.y * 11.0)) - 0.5;
+      float sparkSeed = hash(floor(vec2(flowU * 1.8, vUv.y * 11.0)));
+      float ember = (1.0 - smoothstep(0.05, 0.24, length(sparkCell))) * step(0.74, sparkSeed);
+      styleAccent = ember * 1.25;
+      accentColor = vec3(1.0, 0.92, 0.55);
+    } else if (uStyle < 1.5) {
+      // 1: Water — Ukiyo-e Hokusai swirling wave crests + white sea-foam spray droplets
+      float curlWave = sin(flowU * 1.9 + sin(vUv.y * 12.0) * 1.4) * 0.16;
+      displaced += curlWave * 0.65;
+      float foamCrest = smoothstep(0.58, 0.88, n2 + sin(flowU * 3.0) * 0.22);
+      vec2 dropCell = fract(vec2(flowU * 2.4, vUv.y * 14.0)) - 0.5;
+      float dropSeed = hash(floor(vec2(flowU * 2.4, vUv.y * 14.0)));
+      float spray = (1.0 - smoothstep(0.04, 0.22, length(dropCell))) * step(0.70, dropSeed);
+      styleAccent = clamp(foamCrest * 0.68 + spray * 1.15, 0.0, 1.3);
+      accentColor = vec3(0.92, 0.98, 1.0);
+    } else if (uStyle < 2.5) {
+      // 2: Wind — sharp diagonal razor-wind claw streaks
+      float clawCoord = fract(vUv.x * uFreq * 0.95 + vUv.y * 2.6 - uTime * 3.5);
+      float clawStreak = 1.0 - smoothstep(0.04, 0.16, abs(clawCoord - 0.5));
+      displaced -= clawStreak * 0.18;
+      styleAccent = clawStreak * 0.85;
+      accentColor = vec3(0.82, 1.0, 0.92);
+    } else if (uStyle < 3.5) {
+      // 3: Mist — soft billowing layered moonlit cloud puffs
+      float puff = noise(vec2(flowU * 0.55, vUv.y * 3.2)) * 0.65 + noise(vec2(flowU * 1.15, vUv.y * 6.0)) * 0.35;
+      displaced = edgeDist * 0.88 + (puff - 0.5) * 0.52;
+      styleAccent = smoothstep(0.55, 0.86, puff) * 0.45;
+      accentColor = vec3(0.88, 0.99, 0.98);
+    } else if (uStyle < 4.5) {
+      // 4: Love / Flower — silky pleated whip folds + twinkling sakura glints
+      float silkFold = sin(vUv.y * 16.0 + flowU * 1.3) * 0.11;
+      displaced += silkFold * 0.5;
+      vec2 glintCell = fract(vec2(flowU * 2.0, vUv.y * 10.0)) - 0.5;
+      float glintSeed = hash(floor(vec2(flowU * 2.0, vUv.y * 10.0)));
+      float sakuraStar = (1.0 - smoothstep(0.02, 0.16, abs(glintCell.x) + abs(glintCell.y))) * step(0.72, glintSeed);
+      styleAccent = sakuraStar * 1.25 + smoothstep(0.72, 0.96, sin(vUv.y * 16.0 + flowU * 1.3) * 0.5 + 0.5) * 0.35;
+      accentColor = vec3(1.0, 0.90, 0.95);
+    } else if (uStyle < 5.5) {
+      // 5: Serpent — coiling sinusoidal diamond snake-scale lattice
+      float spineShift = sin(flowU * 1.35) * 0.14;
+      displaced = abs(warpedV - 0.5 + spineShift) * 2.0 + (n1 - 0.5) * uTurbulence;
+      vec2 scaleUv = fract(vec2(flowU * 2.4, vUv.y * 9.0)) - 0.5;
+      float diamond = abs(scaleUv.x) + abs(scaleUv.y);
+      float scaleRim = (1.0 - smoothstep(0.32, 0.46, abs(diamond - 0.38))) * 0.55;
+      styleAccent = scaleRim;
+      accentColor = vec3(0.92, 0.80, 1.0);
+    } else if (uStyle < 6.5) {
+      // 6: Moon (Kokushibo) — glowing micro-crescent moon blades embedded along the slash
+      vec2 mCell = fract(vec2(flowU * 1.15, vUv.y * 5.0)) - 0.5;
+      float mSeed = hash(floor(vec2(flowU * 1.15, vUv.y * 5.0)));
+      float dOuter = length(mCell);
+      float dInner = length(mCell - vec2(0.11, 0.04));
+      float crescent = (1.0 - smoothstep(0.24, 0.32, dOuter)) * smoothstep(0.16, 0.25, dInner);
+      styleAccent = crescent * step(0.42, mSeed) * 1.35;
+      accentColor = vec3(1.0, 0.94, 0.62);
+    } else if (uStyle < 7.5) {
+      // 7: Insect (Shinobu) — piercing needle-thrust lines + iridescent morpho wing dust
+      float needle = 1.0 - smoothstep(0.0, 0.14, abs(vUv.y - 0.5));
+      vec2 dustCell = fract(vec2(flowU * 2.8, vUv.y * 13.0)) - 0.5;
+      float dustSeed = hash(floor(vec2(flowU * 2.8, vUv.y * 13.0)));
+      float dust = (1.0 - smoothstep(0.04, 0.22, length(dustCell))) * step(0.66, dustSeed);
+      styleAccent = needle * 0.55 + dust * 1.35;
+      accentColor = vec3(0.65, 0.94, 1.0);
+    } else if (uStyle < 8.5) {
+      // 8: Stone (Gyomei) — cracked-earth magma fracture veins + forged chain-link glint
+      float crack = 1.0 - smoothstep(0.0, 0.11, abs(n2 - 0.5));
+      float chainBeat = smoothstep(0.62, 0.94, sin(flowU * 2.8) * 0.5 + 0.5);
+      styleAccent = crack * 0.72 + chainBeat * 0.42;
+      accentColor = vec3(1.0, 0.84, 0.42);
+    } else {
+      // 9: Sound (Tengen) — musical-score diamond starbursts + flamboyant polychromatic glitter
+      vec2 fCell = fract(vec2(flowU * 1.75, vUv.y * 8.0)) - 0.5;
+      float fSeed = hash(floor(vec2(flowU * 1.75, vUv.y * 8.0)));
+      float star = (1.0 - smoothstep(0.02, 0.09, abs(fCell.x))) * (1.0 - smoothstep(0.0, 0.38, abs(fCell.y)))
+                 + (1.0 - smoothstep(0.02, 0.09, abs(fCell.y))) * (1.0 - smoothstep(0.0, 0.38, abs(fCell.x)));
+      styleAccent = clamp(star, 0.0, 1.0) * step(0.58, fSeed) * 1.45;
+      accentColor = mix(vec3(0.32, 0.94, 1.0), vec3(1.0, 0.78, 0.35), fSeed);
+    }
 
-    float alpha = body * trailMask * (0.75 + 0.25 * n1);
+    float core = 1.0 - smoothstep(0.0, 0.42, displaced);
+    float body = 1.0 - smoothstep(0.10, 0.94, displaced);
+
+    // Prismatic chromatic-aberration refraction halo along the sliced-space edge
+    float bodyR = 1.0 - smoothstep(0.12, 0.98, displaced - 0.075);
+    float bodyG = body;
+    float bodyB = 1.0 - smoothstep(0.12, 0.98, displaced + 0.075);
+    vec3 prismSplit = vec3(
+      max(0.0, bodyR - bodyG),
+      0.0,
+      max(0.0, bodyG - bodyB)
+    ) * (0.85 + 0.45 * sin(flowU * 3.0));
+    float causticSheen = smoothstep(0.35, 0.76, displaced) * (1.0 - smoothstep(0.76, 1.02, displaced))
+                       * (0.55 + 0.45 * sin(flowU * 4.2 + n2 * 6.0));
+
+    vec3 color = mix(uColorOuter, uColorMid, smoothstep(0.10, 0.74, body));
+    color = mix(color, uColorCore, core * (0.72 + 0.28 * n2));
+    color += accentColor * styleAccent * (0.45 + 0.55 * m0);
+    // Add iridescent water-slice space-bending rim & subtle violet/cyan afterimage tint
+    color += prismSplit * vec3(1.15, 0.95, 1.35) * 0.72 + vec3(0.55, 0.88, 1.0) * causticSheen * 0.38;
+    float echoOnly = max(m1, m2) * (1.0 - smoothstep(0.05, 0.35, m0));
+    color = mix(color, color * vec3(0.78, 0.86, 1.25), echoOnly * 0.45);
+
+    float alpha = clamp((body + causticSheen * 0.45 + styleAccent * 0.32) * trailMask * (0.76 + 0.24 * n1), 0.0, 1.0);
     if (alpha < 0.01) discard;
 
     gl_FragColor = vec4(color * uIntensity, alpha);
@@ -188,8 +316,8 @@ const COMPASS_NEEDLE_FRAGMENT = /* glsl */ `
 
 /**
  * Supersonic Duel Clash Ripple & Spatial Expansion Wave Shader.
- * Renders crisp double-ring air distortion ripples + brief impact flash indicating
- * two combatants clashing at untrackable speed in mid-air (zero character models).
+ * Renders crisp double-ring air distortion ripples + prismatic water-slice refraction halo
+ * + brief impact flash indicating two combatants clashing at untrackable speed in mid-air.
  */
 const CLASH_RIPPLE_FRAGMENT = /* glsl */ `
   uniform float uProgress;
@@ -202,21 +330,33 @@ const CLASH_RIPPLE_FRAGMENT = /* glsl */ `
     float r = length(p);
     if (r > 1.0) discard;
 
-    // Primary expanding sonic wave front + trailing air-distortion echo ring
-    float ring1 = 1.0 - smoothstep(0.0, 0.075, abs(r - uProgress));
-    float ring2 = (1.0 - smoothstep(0.0, 0.11, abs(r - max(0.0, uProgress - 0.16)))) * 0.55;
+    // Wavy spatial water-slice distortion along the expanding shockwave front
+    float ang = atan(p.y, p.x);
+    float warp = sin(ang * 8.0 + uProgress * 12.0) * 0.028 * (1.0 - uProgress * 0.5);
+    float rw = r + warp;
+
+    // Chromatic-aberration split rings (space bent like sliced water)
+    float ringR = 1.0 - smoothstep(0.0, 0.075, abs((rw - 0.032) - uProgress));
+    float ring1 = 1.0 - smoothstep(0.0, 0.075, abs(rw - uProgress));
+    float ringB = 1.0 - smoothstep(0.0, 0.075, abs((rw + 0.032) - uProgress));
+    float ring2 = (1.0 - smoothstep(0.0, 0.11, abs(rw - max(0.0, uProgress - 0.17)))) * 0.58;
+    float ring3 = (1.0 - smoothstep(0.0, 0.13, abs(rw - max(0.0, uProgress - 0.31)))) * 0.28;
+
     // Brief blinding central clash star-cross flash on first 28% of impact
     float flashLife = 1.0 - smoothstep(0.0, 0.30, uProgress);
     float crossSpark = (1.0 - smoothstep(0.0, 0.06, abs(p.x))) * (1.0 - smoothstep(0.0, 0.45, abs(p.y)))
                      + (1.0 - smoothstep(0.0, 0.06, abs(p.y))) * (1.0 - smoothstep(0.0, 0.45, abs(p.x)));
     float impactCore = (1.0 - smoothstep(0.0, 0.28, r)) * flashLife;
 
-    float fade = pow(1.0 - uProgress, 1.35);
-    float alpha = clamp((ring1 + ring2) * fade + (impactCore + crossSpark * 0.7 * flashLife), 0.0, 1.0);
+    float fade = pow(1.0 - uProgress, 1.32);
+    float prismMask = max(ring1, max(ringR, ringB));
+    float alpha = clamp((prismMask + ring2 + ring3) * fade + (impactCore + crossSpark * 0.72 * flashLife), 0.0, 1.0);
     if (alpha < 0.008) discard;
 
-    vec3 col = mix(uColor, vec3(1.0, 0.98, 0.92), clamp(ring1 * 0.6 + impactCore, 0.0, 1.0));
-    gl_FragColor = vec4(col * 1.65, alpha * 0.92);
+    vec3 prismCol = vec3(ringR * 1.15, ring1, ringB * 1.25);
+    vec3 col = mix(uColor, vec3(1.0, 0.98, 0.92), clamp(ring1 * 0.55 + impactCore, 0.0, 1.0));
+    col = mix(col, col * prismCol + vec3(0.18, 0.32, 0.48) * max(0.0, ringB - ringR), 0.45);
+    gl_FragColor = vec4(col * 1.68, alpha * 0.92);
   }
 `;
 
@@ -436,9 +576,32 @@ interface HashiraRibbonConfig {
   turbulence: number;
   freq: number;
   intensity: number;
+  style: number;
   colorOuter: number;
   colorMid: number;
   colorCore: number;
+}
+
+/**
+ * Generates a sweeping 3D closed Catmull-Rom loop weaving through mid/outer castle rings
+ * so Hashira skills are visible throughout the entire 4,860m Infinity Castle.
+ */
+function makeRingRibbonCurve(
+  radius: number,
+  yCenter: number,
+  ySpan: number,
+  phaseOffset: number,
+  radialWobble = 14,
+): THREE.CatmullRomCurve3 {
+  const pts: THREE.Vector3[] = [];
+  const count = 8;
+  for (let i = 0; i < count; i++) {
+    const a = phaseOffset + (i / count) * Math.PI * 2;
+    const r = radius + Math.sin(i * 2.1 + phaseOffset) * radialWobble;
+    const y = yCenter + Math.sin(i * 1.5 + phaseOffset * 1.7) * ySpan;
+    pts.push(new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r));
+  }
+  return new THREE.CatmullRomCurve3(pts, true);
 }
 
 export class BreathingFxSystem {
@@ -512,6 +675,9 @@ export class BreathingFxSystem {
   private iceLotusMesh!: THREE.InstancedMesh;
   private iceLotuses: IceLotusState[] = [];
 
+  // Camera-anchored local combat focus (clamped inside playable rings) so dynamic bursts follow the player anywhere
+  private readonly combatAnchor = new THREE.Vector3(0, 4, 4);
+
   private disposableGeos: THREE.BufferGeometry[] = [];
   private disposableMats: THREE.Material[] = [];
 
@@ -530,6 +696,7 @@ export class BreathingFxSystem {
 
   private buildHashiraRibbons(): void {
     const configs: HashiraRibbonConfig[] = [
+      // === INNER CHASM HERO RIBBONS (All 9 Hashira + Moon/Flower/Beast) ===
       // 1. Flame / Sun Breathing (Viêm / Nhật Trụ — Rengoku / Hinokami Kagura)
       {
         curve: new THREE.CatmullRomCurve3(
@@ -543,15 +710,16 @@ export class BreathingFxSystem {
           ],
           true,
         ),
-        segments: 150,
-        width: 2.35,
+        segments: 136,
+        width: 2.45,
         twistTurns: 2.0,
         speed: 0.145,
         offset: 0.0,
         trailLen: 0.38,
         turbulence: 0.42,
         freq: 26.0,
-        intensity: 1.45,
+        intensity: 1.48,
+        style: 0,
         colorOuter: 0xf2290a,
         colorMid: 0xff8c1f,
         colorCore: 0xfff5c7,
@@ -568,21 +736,22 @@ export class BreathingFxSystem {
           ],
           true,
         ),
-        segments: 150,
-        width: 2.7,
+        segments: 136,
+        width: 2.75,
         twistTurns: 2.0,
         speed: 0.115,
         offset: 0.52,
         trailLen: 0.38,
         turbulence: 0.42,
         freq: 26.0,
-        intensity: 1.45,
+        intensity: 1.48,
+        style: 0,
         colorOuter: 0xf2290a,
         colorMid: 0xff8c1f,
         colorCore: 0xfff5c7,
       },
 
-      // 2. Water Breathing (Thủy Trụ — Giyu Tomioka: Ukiyo-e cobalt & luminous cyan wave)
+      // 2. Water Breathing (Thủy Trụ — Giyu Tomioka: Ukiyo-e Hokusai foam crests & water-slice refraction)
       {
         curve: new THREE.CatmullRomCurve3(
           [
@@ -595,21 +764,22 @@ export class BreathingFxSystem {
           ],
           true,
         ),
-        segments: 144,
-        width: 2.45,
+        segments: 136,
+        width: 2.55,
         twistTurns: 1.5,
         speed: 0.125,
         offset: 0.18,
         trailLen: 0.44,
         turbulence: 0.48,
         freq: 30.0,
-        intensity: 1.5,
+        intensity: 1.52,
+        style: 1,
         colorOuter: 0x0b3d91,
         colorMid: 0x18b8e8,
         colorCore: 0xf0fbff,
       },
 
-      // 3. Wind Breathing (Phong Trụ — Sanemi Shinazugawa: ferocious emerald gale vortex)
+      // 3. Wind Breathing (Phong Trụ — Sanemi Shinazugawa: ferocious emerald gale & claw streaks)
       {
         curve: new THREE.CatmullRomCurve3(
           [
@@ -622,21 +792,22 @@ export class BreathingFxSystem {
           ],
           true,
         ),
-        segments: 136,
-        width: 1.95,
+        segments: 128,
+        width: 2.05,
         twistTurns: 3.0,
         speed: 0.195,
         offset: 0.33,
         trailLen: 0.34,
         turbulence: 0.56,
         freq: 36.0,
-        intensity: 1.5,
+        intensity: 1.52,
+        style: 2,
         colorOuter: 0x059669,
         colorMid: 0x34d399,
         colorCore: 0xecfdf5,
       },
 
-      // 4. Mist Breathing (Hà Trụ — Muichiro Tokito: ethereal moonlit silver-mint veil)
+      // 4. Mist Breathing (Hà Trụ — Muichiro Tokito: billowing moonlit silver-mint cloud veil)
       {
         curve: new THREE.CatmullRomCurve3(
           [
@@ -649,21 +820,22 @@ export class BreathingFxSystem {
           ],
           true,
         ),
-        segments: 128,
-        width: 3.1,
+        segments: 120,
+        width: 3.2,
         twistTurns: 1.0,
         speed: 0.082,
         offset: 0.67,
         trailLen: 0.52,
         turbulence: 0.36,
         freq: 18.0,
-        intensity: 1.25,
+        intensity: 1.28,
+        style: 3,
         colorOuter: 0x2dd4bf,
         colorMid: 0x99f6e4,
         colorCore: 0xf0fdfa,
       },
 
-      // 5. Love Breathing (Luyến Trụ — Mitsuri Kanroji: agile whip-like sakura-rose flourish)
+      // 5. Love Breathing (Luyến Trụ — Mitsuri Kanroji: agile silky pleated sakura-rose whip)
       {
         curve: new THREE.CatmullRomCurve3(
           [
@@ -676,8 +848,8 @@ export class BreathingFxSystem {
           ],
           true,
         ),
-        segments: 140,
-        width: 1.45,
+        segments: 128,
+        width: 1.55,
         twistTurns: 3.5,
         speed: 0.21,
         offset: 0.12,
@@ -685,12 +857,13 @@ export class BreathingFxSystem {
         turbulence: 0.28,
         freq: 22.0,
         intensity: 1.55,
+        style: 4,
         colorOuter: 0xdb2777,
         colorMid: 0xf472b6,
         colorCore: 0xfff1f2,
       },
 
-      // 6. Serpent Breathing (Xà Trụ — Obanai Iguro: sharp coiling indigo-violet fang slash)
+      // 6. Serpent Breathing (Xà Trụ — Obanai Iguro: coiling indigo-violet snake-scale fang trail)
       {
         curve: new THREE.CatmullRomCurve3(
           [
@@ -703,8 +876,8 @@ export class BreathingFxSystem {
           ],
           true,
         ),
-        segments: 136,
-        width: 1.55,
+        segments: 128,
+        width: 1.65,
         twistTurns: 4.0,
         speed: 0.17,
         offset: 0.79,
@@ -712,12 +885,97 @@ export class BreathingFxSystem {
         turbulence: 0.32,
         freq: 34.0,
         intensity: 1.5,
+        style: 5,
         colorOuter: 0x4c1d95,
         colorMid: 0x9333ea,
         colorCore: 0xf3e8ff,
       },
 
-      // 7. Moon Breathing (Nguyệt Chi Hô Hấp — Kokushibo: colossal violet-gold crescent arc)
+      // 7. Insect Breathing (Trùng Trụ — Shinobu Kocho: piercing needle-thrust stinger + morpho wing dust)
+      {
+        curve: new THREE.CatmullRomCurve3(
+          [
+            new THREE.Vector3(-14, 18, -22),
+            new THREE.Vector3(12, 8, -14),
+            new THREE.Vector3(24, 24, 6),
+            new THREE.Vector3(4, 12, 24),
+            new THREE.Vector3(-20, 4, 12),
+            new THREE.Vector3(-26, 20, -4),
+          ],
+          true,
+        ),
+        segments: 120,
+        width: 1.35,
+        twistTurns: 3.0,
+        speed: 0.24,
+        offset: 0.58,
+        trailLen: 0.35,
+        turbulence: 0.26,
+        freq: 32.0,
+        intensity: 1.58,
+        style: 7,
+        colorOuter: 0x7e22ce,
+        colorMid: 0xc084fc,
+        colorCore: 0x67e8f9,
+      },
+
+      // 8. Stone Breathing (Nham Trụ — Gyomei Himejima: heavy tectonic magma-vein iron-chain arc)
+      {
+        curve: new THREE.CatmullRomCurve3(
+          [
+            new THREE.Vector3(-24, -20, -10),
+            new THREE.Vector3(6, -14, -26),
+            new THREE.Vector3(28, -24, -4),
+            new THREE.Vector3(18, -32, 22),
+            new THREE.Vector3(-12, -26, 26),
+            new THREE.Vector3(-30, -16, 8),
+          ],
+          true,
+        ),
+        segments: 120,
+        width: 2.6,
+        twistTurns: 1.5,
+        speed: 0.11,
+        offset: 0.29,
+        trailLen: 0.44,
+        turbulence: 0.48,
+        freq: 22.0,
+        intensity: 1.48,
+        style: 8,
+        colorOuter: 0x92400e,
+        colorMid: 0xf59e0b,
+        colorCore: 0xfef3c7,
+      },
+
+      // 9. Sound Breathing (Âm Trụ — Tengen Uzui: flamboyant musical-score firework slash)
+      {
+        curve: new THREE.CatmullRomCurve3(
+          [
+            new THREE.Vector3(-22, 4, -24),
+            new THREE.Vector3(8, 20, -22),
+            new THREE.Vector3(28, 6, 8),
+            new THREE.Vector3(10, -8, 28),
+            new THREE.Vector3(-18, 12, 20),
+            new THREE.Vector3(-28, -4, -6),
+          ],
+          true,
+        ),
+        segments: 120,
+        width: 2.1,
+        twistTurns: 2.5,
+        speed: 0.185,
+        offset: 0.71,
+        trailLen: 0.36,
+        turbulence: 0.36,
+        freq: 28.0,
+        intensity: 1.58,
+        style: 9,
+        colorOuter: 0xe11d48,
+        colorMid: 0xfbbf24,
+        colorCore: 0x67e8f9,
+      },
+
+      // 10. Moon Breathing (Nguyệt Chi Hô Hấp — Kokushibo: colossal violet-gold embedded crescent arc)
       {
         curve: new THREE.CatmullRomCurve3(
           [
@@ -730,8 +988,8 @@ export class BreathingFxSystem {
           ],
           true,
         ),
-        segments: 152,
-        width: 2.9,
+        segments: 136,
+        width: 2.95,
         twistTurns: 2.5,
         speed: 0.155,
         offset: 0.41,
@@ -739,12 +997,13 @@ export class BreathingFxSystem {
         turbulence: 0.44,
         freq: 32.0,
         intensity: 1.6,
+        style: 6,
         colorOuter: 0x581c87,
         colorMid: 0xc084fc,
         colorCore: 0xfef08a,
       },
 
-      // 8. Flower Breathing (Hoa Chi Hô Hấp — Kanae/Kanao: cascading crimson-peach sakura slash)
+      // 11. Flower & Beast Breathing (Hoa & Thú — Kanao / Inosuke)
       {
         curve: new THREE.CatmullRomCurve3(
           [
@@ -757,8 +1016,8 @@ export class BreathingFxSystem {
           ],
           true,
         ),
-        segments: 132,
-        width: 1.8,
+        segments: 116,
+        width: 1.85,
         twistTurns: 2.0,
         speed: 0.135,
         offset: 0.88,
@@ -766,12 +1025,11 @@ export class BreathingFxSystem {
         turbulence: 0.34,
         freq: 24.0,
         intensity: 1.45,
+        style: 4,
         colorOuter: 0xe11d48,
         colorMid: 0xfb7185,
         colorCore: 0xffe4e6,
       },
-
-      // 9. Beast Breathing (Thú Chi Hô Hấp — Inosuke: jagged twin electric-indigo fang slash)
       {
         curve: new THREE.CatmullRomCurve3(
           [
@@ -784,7 +1042,7 @@ export class BreathingFxSystem {
           ],
           true,
         ),
-        segments: 128,
+        segments: 116,
         width: 1.65,
         twistTurns: 4.5,
         speed: 0.23,
@@ -793,9 +1051,131 @@ export class BreathingFxSystem {
         turbulence: 0.62,
         freq: 42.0,
         intensity: 1.55,
+        style: 2,
         colorOuter: 0x1e3a8a,
         colorMid: 0x60a5fa,
         colorCore: 0xf8fafc,
+      },
+
+      // === MAP-WIDE OUTER RING GRAND RIBBONS (Rings 2–5, r = 82..220 local) ===
+      // 12. Ring 2 — Water Breathing (Thủy Trụ) monumental Hokusai wave sweeping outer towers
+      {
+        curve: makeRingRibbonCurve(84, 16, 28, 0.3, 14),
+        segments: 112,
+        width: 4.2,
+        twistTurns: 2.0,
+        speed: 0.088,
+        offset: 0.14,
+        trailLen: 0.44,
+        turbulence: 0.46,
+        freq: 38.0,
+        intensity: 1.52,
+        style: 1,
+        colorOuter: 0x0b3d91,
+        colorMid: 0x18b8e8,
+        colorCore: 0xf0fbff,
+      },
+      // 13. Ring 2 — Flame / Sun Breathing (Viêm / Nhật Trụ) colossal dragon coil
+      {
+        curve: makeRingRibbonCurve(96, -22, 32, 2.2, 16),
+        segments: 112,
+        width: 4.5,
+        twistTurns: 2.5,
+        speed: 0.095,
+        offset: 0.61,
+        trailLen: 0.40,
+        turbulence: 0.44,
+        freq: 36.0,
+        intensity: 1.5,
+        style: 0,
+        colorOuter: 0xf2290a,
+        colorMid: 0xff8c1f,
+        colorCore: 0xfff5c7,
+      },
+      // 14. Ring 3 — Wind Breathing (Phong Trụ) sweeping emerald tempest
+      {
+        curve: makeRingRibbonCurve(134, 26, 36, 1.1, 18),
+        segments: 112,
+        width: 3.9,
+        twistTurns: 3.0,
+        speed: 0.115,
+        offset: 0.37,
+        trailLen: 0.36,
+        turbulence: 0.54,
+        freq: 44.0,
+        intensity: 1.52,
+        style: 2,
+        colorOuter: 0x059669,
+        colorMid: 0x34d399,
+        colorCore: 0xecfdf5,
+      },
+      // 15. Ring 3 — Moon Breathing (Nguyệt — Kokushibo) grand violet-gold crescent sweep
+      {
+        curve: makeRingRibbonCurve(146, -18, 34, 3.8, 18),
+        segments: 112,
+        width: 4.8,
+        twistTurns: 2.5,
+        speed: 0.085,
+        offset: 0.78,
+        trailLen: 0.42,
+        turbulence: 0.44,
+        freq: 42.0,
+        intensity: 1.58,
+        style: 6,
+        colorOuter: 0x581c87,
+        colorMid: 0xc084fc,
+        colorCore: 0xfef08a,
+      },
+      // 16. Ring 4 — Love & Insect Breathing (Luyến & Trùng Trụ) silky sakura + butterfly whip
+      {
+        curve: makeRingRibbonCurve(180, 14, 38, 0.7, 20),
+        segments: 112,
+        width: 3.7,
+        twistTurns: 3.5,
+        speed: 0.105,
+        offset: 0.22,
+        trailLen: 0.42,
+        turbulence: 0.30,
+        freq: 36.0,
+        intensity: 1.54,
+        style: 4,
+        colorOuter: 0xdb2777,
+        colorMid: 0xf472b6,
+        colorCore: 0xfff1f2,
+      },
+      // 17. Ring 4 — Stone & Serpent Breathing (Nham & Xà Trụ) tectonic gold-iron & coiling fang arc
+      {
+        curve: makeRingRibbonCurve(188, -28, 36, 4.4, 20),
+        segments: 112,
+        width: 4.2,
+        twistTurns: 2.0,
+        speed: 0.078,
+        offset: 0.55,
+        trailLen: 0.44,
+        turbulence: 0.46,
+        freq: 34.0,
+        intensity: 1.5,
+        style: 8,
+        colorOuter: 0x92400e,
+        colorMid: 0xf59e0b,
+        colorCore: 0xfef3c7,
+      },
+      // 18. Ring 5 — Mist & Sound Breathing (Hà & Âm Trụ) outer perimeter moonlit mist + starbursts
+      {
+        curve: makeRingRibbonCurve(222, 20, 42, 2.7, 22),
+        segments: 112,
+        width: 4.8,
+        twistTurns: 2.0,
+        speed: 0.072,
+        offset: 0.89,
+        trailLen: 0.48,
+        turbulence: 0.38,
+        freq: 38.0,
+        intensity: 1.46,
+        style: 9,
+        colorOuter: 0x0d9488,
+        colorMid: 0x67e8f9,
+        colorCore: 0xfef08a,
       },
     ];
 
@@ -814,6 +1194,7 @@ export class BreathingFxSystem {
           uTurbulence: { value: cfg.turbulence },
           uFreq: { value: cfg.freq },
           uIntensity: { value: cfg.intensity },
+          uStyle: { value: cfg.style },
           uColorOuter: { value: new THREE.Color(cfg.colorOuter) },
           uColorMid: { value: new THREE.Color(cfg.colorMid) },
           uColorCore: { value: new THREE.Color(cfg.colorCore) },
@@ -936,10 +1317,14 @@ export class BreathingFxSystem {
   }
 
   private pickCastleBuildingAnchor(theta: number, out: THREE.Vector3): void {
-    // Anchor on the surrounding Infinity Castle tower walls & balconies (r = 24..40, y = -34..+36)
-    const r = 24 + Math.random() * 16;
-    const y = -34 + Math.random() * 70;
-    out.set(Math.cos(theta) * r, y, Math.sin(theta) * r + 4);
+    // Anchor on the surrounding Infinity Castle tower walls & balconies around the player's local combat zone
+    const r = 20 + Math.random() * 24;
+    const y = this.combatAnchor.y + (Math.random() - 0.5) * 56;
+    out.set(
+      this.combatAnchor.x + Math.cos(theta) * r,
+      THREE.MathUtils.clamp(y, -85, 85),
+      this.combatAnchor.z + Math.sin(theta) * r,
+    );
   }
 
   private startThunderRicochetSequence(): void {
@@ -1085,11 +1470,12 @@ export class BreathingFxSystem {
     this.petalMesh.frustumCulled = false;
 
     for (let i = 0; i < count; i++) {
-      const ang = -0.7 + (Math.random() - 0.5) * 1.9;
-      const radius = 15 + Math.random() * 28;
+      const isOuter = i >= Math.floor(count * 0.45);
+      const ang = isOuter ? Math.random() * Math.PI * 2 : -0.7 + (Math.random() - 0.5) * 1.9;
+      const radius = isOuter ? 50 + Math.random() * 165 : 15 + Math.random() * 28;
       const basePos = new THREE.Vector3(
         Math.cos(ang) * radius,
-        6 + Math.random() * 44,
+        isOuter ? -36 + Math.random() * 105 : 6 + Math.random() * 44,
         Math.sin(ang) * radius,
       );
       this.petals.push({
@@ -1102,7 +1488,7 @@ export class BreathingFxSystem {
         ),
         driftPhase: Math.random() * Math.PI * 2,
         driftSpeed: 0.4 + Math.random() * 0.65,
-        scale: 0.55 + Math.random() * 0.85,
+        scale: (isOuter ? 0.9 : 0.55) + Math.random() * 0.85,
       });
 
       const tint = new THREE.Color().setHSL(0.76 + (Math.random() - 0.5) * 0.06, 0.72, 0.72 + Math.random() * 0.18);
@@ -1138,15 +1524,16 @@ export class BreathingFxSystem {
     const palette = [0xc084fc, 0x38bdf8, 0xe879f9, 0xa855f7, 0x67e8f9];
     const tmpCol = new THREE.Color();
     for (let i = 0; i < count; i++) {
+      const isOuter = i >= Math.floor(count * 0.4);
       this.butterflies.push({
-        orbitRadius: 9 + Math.random() * 24,
-        orbitSpeed: (Math.random() > 0.5 ? 1 : -1) * (0.28 + Math.random() * 0.42),
+        orbitRadius: isOuter ? 48 + Math.random() * 158 : 9 + Math.random() * 24,
+        orbitSpeed: (Math.random() > 0.5 ? 1 : -1) * (isOuter ? 0.08 + Math.random() * 0.14 : 0.28 + Math.random() * 0.42),
         angle: (i / count) * Math.PI * 2 + Math.random() * 0.4,
-        baseY: -6 + Math.random() * 34,
+        baseY: isOuter ? -34 + Math.random() * 96 : -6 + Math.random() * 34,
         yAmp: 2.2 + Math.random() * 4.5,
         flapSpeed: 10.5 + Math.random() * 5.5,
         phase: Math.random() * Math.PI * 2,
-        scale: 0.7 + Math.random() * 0.95,
+        scale: (isOuter ? 1.1 : 0.7) + Math.random() * 0.95,
       });
       tmpCol.setHex(palette[i % palette.length]);
       this.butterflyMesh.setColorAt(i, tmpCol);
@@ -1177,11 +1564,13 @@ export class BreathingFxSystem {
     this.stoneShardMesh.frustumCulled = false;
 
     for (let i = 0; i < count; i++) {
+      const isOuter = i >= Math.floor(count * 0.45);
+      const scaleMult = isOuter ? 1.45 : 1.0;
       this.stoneShards.push({
         angle: (i / count) * Math.PI * 2,
-        radius: 14 + Math.random() * 14,
-        speed: 0.22 + Math.random() * 0.25,
-        baseY: -22 + (Math.random() - 0.5) * 16,
+        radius: isOuter ? 55 + Math.random() * 140 : 14 + Math.random() * 14,
+        speed: isOuter ? 0.07 + Math.random() * 0.09 : 0.22 + Math.random() * 0.25,
+        baseY: isOuter ? -36 + Math.random() * 68 : -22 + (Math.random() - 0.5) * 16,
         rot: new THREE.Euler(Math.random() * Math.PI, Math.random() * Math.PI, Math.random() * Math.PI),
         rotSpeed: new THREE.Vector3(
           (Math.random() - 0.5) * 1.4,
@@ -1189,9 +1578,9 @@ export class BreathingFxSystem {
           (Math.random() - 0.5) * 1.4,
         ),
         scale: new THREE.Vector3(
-          0.55 + Math.random() * 0.9,
-          0.45 + Math.random() * 1.2,
-          0.55 + Math.random() * 0.9,
+          (0.55 + Math.random() * 0.9) * scaleMult,
+          (0.45 + Math.random() * 1.2) * scaleMult,
+          (0.55 + Math.random() * 0.9) * scaleMult,
         ),
       });
     }
@@ -1281,11 +1670,11 @@ export class BreathingFxSystem {
 
   private triggerSoundBurst(): void {
     const ang = Math.random() * Math.PI * 2;
-    const dist = 10 + Math.random() * 18;
+    const dist = 12 + Math.random() * 24;
     this.soundBurstOrigin.set(
-      Math.cos(ang) * dist,
-      4 + (Math.random() - 0.5) * 26,
-      Math.sin(ang) * dist + 6,
+      this.combatAnchor.x + Math.cos(ang) * dist,
+      THREE.MathUtils.clamp(this.combatAnchor.y + (Math.random() - 0.5) * 28, -75, 75),
+      this.combatAnchor.z + Math.sin(ang) * dist,
     );
     this.soundBurstAge = 0;
   }
@@ -1316,15 +1705,16 @@ export class BreathingFxSystem {
     const palette = [0xfef08a, 0xe9d5ff, 0xc084fc, 0xfde047];
     const tmpCol = new THREE.Color();
     for (let i = 0; i < count; i++) {
+      const isOuter = i >= Math.floor(count * 0.45);
       this.crescents.push({
         angle: (i / count) * Math.PI * 2,
-        radius: 12 + Math.random() * 24,
-        speed: (Math.random() > 0.5 ? 1 : -1) * (0.45 + Math.random() * 0.55),
-        baseY: -12 + Math.random() * 44,
+        radius: isOuter ? 52 + Math.random() * 158 : 12 + Math.random() * 24,
+        speed: (Math.random() > 0.5 ? 1 : -1) * (isOuter ? 0.12 + Math.random() * 0.18 : 0.45 + Math.random() * 0.55),
+        baseY: isOuter ? -36 + Math.random() * 94 : -12 + Math.random() * 44,
         yAmp: 3.0 + Math.random() * 5.0,
         spinSpeed: 4.5 + Math.random() * 5.0,
         phase: Math.random() * Math.PI * 2,
-        scale: 0.9 + Math.random() * 1.4,
+        scale: (isOuter ? 1.45 : 0.9) + Math.random() * 1.4,
       });
       tmpCol.setHex(palette[i % palette.length]);
       this.crescentMesh.setColorAt(i, tmpCol);
@@ -1398,13 +1788,13 @@ export class BreathingFxSystem {
   }
 
   private triggerCompassManifest(): void {
-    // Manifest Akaza's snowflake compass intermittently at a dramatic mid-chasm arena spot
+    // Manifest Akaza's snowflake compass intermittently near the player's current castle sector
     const ang = Math.random() * Math.PI * 2;
-    const dist = Math.random() * 14;
+    const dist = 6 + Math.random() * 20;
     this.compassMesh.position.set(
-      Math.cos(ang) * dist,
-      -4 + Math.random() * 18,
-      Math.sin(ang) * dist + 4,
+      this.combatAnchor.x + Math.cos(ang) * dist,
+      THREE.MathUtils.clamp(this.combatAnchor.y - 6 + Math.random() * 18, -75, 75),
+      this.combatAnchor.z + Math.sin(ang) * dist,
     );
     this.compassMesh.visible = true;
     this.compassActiveAge = 0;
@@ -1520,13 +1910,18 @@ export class BreathingFxSystem {
     const palette = [0xbae6fd, 0x38bdf8, 0xe0f2fe, 0x7dd3fc];
     const tmpCol = new THREE.Color();
     for (let i = 0; i < count; i++) {
+      const isOuter = i >= Math.floor(count * 0.45);
       const ang = (i / count) * Math.PI * 2 + Math.random() * 0.3;
-      const r = 10 + Math.random() * 24;
+      const r = isOuter ? 55 + Math.random() * 150 : 10 + Math.random() * 24;
       this.iceLotuses.push({
-        basePos: new THREE.Vector3(Math.cos(ang) * r + 8, 8 + Math.random() * 34, Math.sin(ang) * r + 4),
+        basePos: new THREE.Vector3(
+          Math.cos(ang) * r + (isOuter ? 0 : 8),
+          isOuter ? -28 + Math.random() * 92 : 8 + Math.random() * 34,
+          Math.sin(ang) * r + (isOuter ? 0 : 4),
+        ),
         rotSpeed: 0.6 + Math.random() * 1.1,
         phase: Math.random() * Math.PI * 2,
-        scale: 0.65 + Math.random() * 1.15,
+        scale: (isOuter ? 1.15 : 0.65) + Math.random() * 1.15,
       });
       tmpCol.setHex(palette[i % palette.length]);
       this.iceLotusMesh.setColorAt(i, tmpCol);
@@ -1539,8 +1934,24 @@ export class BreathingFxSystem {
     this.group.visible = enabled;
   }
 
-  public update(dt: number, elapsed: number): void {
+  private ambientFxAccum = 0.05;
+
+  public update(dt: number, elapsed: number, localCamPos?: THREE.Vector3): void {
     if (!this.group.visible) return;
+
+    // Clamp camera-anchored dynamic combat center inside the playable rings (r <= 235)
+    if (localCamPos) {
+      const rSq = localCamPos.x * localCamPos.x + localCamPos.z * localCamPos.z;
+      const maxR = 235;
+      if (rSq > maxR * maxR) {
+        const s = maxR / Math.sqrt(rSq);
+        this.combatAnchor.set(localCamPos.x * s, THREE.MathUtils.clamp(localCamPos.y, -75, 75), localCamPos.z * s);
+      } else {
+        this.combatAnchor.set(localCamPos.x, THREE.MathUtils.clamp(localCamPos.y, -75, 75), localCamPos.z);
+      }
+    } else {
+      this.combatAnchor.set(0, 4, 4);
+    }
 
     // 1. Update all Hashira Breathing calligraphic slash ribbons
     for (let i = 0; i < this.ribbonMats.length; i++) {
@@ -1600,67 +2011,81 @@ export class BreathingFxSystem {
       this.thunderLight.intensity = 0;
     }
 
-    // 3. Drifting Wisteria Petals (Hoa Tử Đằng)
-    for (let i = 0; i < this.petals.length; i++) {
-      const p = this.petals[i];
-      const t = elapsed * p.driftSpeed + p.driftPhase;
-      _posP.set(
-        p.basePos.x + Math.sin(t) * 3.2,
-        p.basePos.y + Math.cos(t * 0.65) * 2.4 - ((elapsed * 0.65 + p.driftPhase * 3) % 18) + 9,
-        p.basePos.z + Math.cos(t * 0.85) * 3.2,
-      );
-      p.rot.x += p.rotSpeed.x * dt;
-      p.rot.y += p.rotSpeed.y * dt;
-      p.rot.z += p.rotSpeed.z * dt;
-      _quatP.setFromEuler(p.rot);
-      _scaleP.setScalar(p.scale);
-      _matP.compose(_posP, _quatP, _scaleP);
-      this.petalMesh.setMatrixAt(i, _matP);
-    }
-    this.petalMesh.instanceMatrix.needsUpdate = true;
+    this.ambientFxAccum += dt;
+    const runAmbientTick = this.ambientFxAccum >= 0.033;
+    const ambientDt = runAmbientTick ? this.ambientFxAccum : dt;
+    if (runAmbientTick) this.ambientFxAccum = 0;
 
-    // 4. Insect Breathing (Trùng Trụ) glowing morpho butterflies
-    for (let i = 0; i < this.butterflies.length; i++) {
-      const b = this.butterflies[i];
-      const ang = b.angle + elapsed * b.orbitSpeed;
-      const r = b.orbitRadius + Math.sin(elapsed * 0.7 + b.phase) * 2.4;
-      _posP.set(
-        Math.cos(ang) * r,
-        b.baseY + Math.sin(elapsed * 1.1 + b.phase) * b.yAmp,
-        Math.sin(ang) * r + 4.0,
-      );
-      const yaw = -ang + (b.orbitSpeed > 0 ? 0 : Math.PI);
-      const flap = 0.55 + 0.45 * Math.abs(Math.sin(elapsed * b.flapSpeed + b.phase));
-      _eulerP.set(Math.sin(elapsed * 2.2 + b.phase) * 0.25, yaw, 0);
-      _quatP.setFromEuler(_eulerP);
-      _scaleP.set(b.scale * flap, b.scale * (0.6 + 0.7 * flap), b.scale);
-      _matP.compose(_posP, _quatP, _scaleP);
-      this.butterflyMesh.setMatrixAt(i, _matP);
+    // 3. Drifting Wisteria Petals (Hoa Tử Đằng — throttled to ~30Hz to halve CPU/GPU instance uploads)
+    if (runAmbientTick) {
+      for (let i = 0; i < this.petals.length; i++) {
+        const p = this.petals[i];
+        const t = elapsed * p.driftSpeed + p.driftPhase;
+        _posP.set(
+          p.basePos.x + Math.sin(t) * 3.2,
+          p.basePos.y + Math.cos(t * 0.65) * 2.4 - ((elapsed * 0.65 + p.driftPhase * 3) % 18) + 9,
+          p.basePos.z + Math.cos(t * 0.85) * 3.2,
+        );
+        p.rot.x += p.rotSpeed.x * ambientDt;
+        p.rot.y += p.rotSpeed.y * ambientDt;
+        p.rot.z += p.rotSpeed.z * ambientDt;
+        _quatP.setFromEuler(p.rot);
+        _scaleP.setScalar(p.scale);
+        _matP.compose(_posP, _quatP, _scaleP);
+        this.petalMesh.setMatrixAt(i, _matP);
+      }
+      this.petalMesh.instanceMatrix.needsUpdate = true;
     }
-    this.butterflyMesh.instanceMatrix.needsUpdate = true;
 
-    // 5. Stone Breathing (Nham Trụ) orbiting basalt shards & tectonic golden shockwave
-    for (let i = 0; i < this.stoneShards.length; i++) {
-      const s = this.stoneShards[i];
-      const ang = s.angle + elapsed * s.speed;
-      _posP.set(
-        Math.cos(ang) * s.radius,
-        s.baseY + Math.sin(elapsed * 1.3 + s.angle * 2.0) * 1.8,
-        Math.sin(ang) * s.radius + 4.0,
-      );
-      s.rot.x += s.rotSpeed.x * dt;
-      s.rot.y += s.rotSpeed.y * dt;
-      s.rot.z += s.rotSpeed.z * dt;
-      _quatP.setFromEuler(s.rot);
-      _matP.compose(_posP, _quatP, s.scale);
-      this.stoneShardMesh.setMatrixAt(i, _matP);
+    // 4. Insect Breathing (Trùng Trụ) glowing morpho butterflies (throttled to ~30Hz with ambient tick)
+    if (runAmbientTick) {
+      for (let i = 0; i < this.butterflies.length; i++) {
+        const b = this.butterflies[i];
+        const ang = b.angle + elapsed * b.orbitSpeed;
+        const r = b.orbitRadius + Math.sin(elapsed * 0.7 + b.phase) * 2.4;
+        _posP.set(
+          Math.cos(ang) * r,
+          b.baseY + Math.sin(elapsed * 1.1 + b.phase) * b.yAmp,
+          Math.sin(ang) * r + 4.0,
+        );
+        const yaw = -ang + (b.orbitSpeed > 0 ? 0 : Math.PI);
+        const flap = 0.55 + 0.45 * Math.abs(Math.sin(elapsed * b.flapSpeed + b.phase));
+        _eulerP.set(Math.sin(elapsed * 2.2 + b.phase) * 0.25, yaw, 0);
+        _quatP.setFromEuler(_eulerP);
+        _scaleP.set(b.scale * flap, b.scale * (0.6 + 0.7 * flap), b.scale);
+        _matP.compose(_posP, _quatP, _scaleP);
+        this.butterflyMesh.setMatrixAt(i, _matP);
+      }
+      this.butterflyMesh.instanceMatrix.needsUpdate = true;
+
+      // 5. Stone Breathing (Nham Trụ) orbiting basalt shards
+      for (let i = 0; i < this.stoneShards.length; i++) {
+        const s = this.stoneShards[i];
+        const ang = s.angle + elapsed * s.speed;
+        _posP.set(
+          Math.cos(ang) * s.radius,
+          s.baseY + Math.sin(elapsed * 1.3 + s.angle * 2.0) * 1.8,
+          Math.sin(ang) * s.radius + 4.0,
+        );
+        s.rot.x += s.rotSpeed.x * ambientDt;
+        s.rot.y += s.rotSpeed.y * ambientDt;
+        s.rot.z += s.rotSpeed.z * ambientDt;
+        _quatP.setFromEuler(s.rot);
+        _matP.compose(_posP, _quatP, s.scale);
+        this.stoneShardMesh.setMatrixAt(i, _matP);
+      }
+      this.stoneShardMesh.instanceMatrix.needsUpdate = true;
     }
-    this.stoneShardMesh.instanceMatrix.needsUpdate = true;
 
     this.stonePulseTimer -= dt;
     if (this.stonePulseTimer <= 0) {
       this.stonePulse = 0.001;
       this.stonePulseTimer = 4.2 + Math.random() * 2.4;
+      this.stoneRingMesh.position.set(
+        this.combatAnchor.x + (Math.random() - 0.5) * 18,
+        THREE.MathUtils.clamp(this.combatAnchor.y - 12, -80, 75),
+        this.combatAnchor.z + (Math.random() - 0.5) * 18,
+      );
     }
     if (this.stonePulse > 0) {
       this.stonePulse += dt * 0.75;
@@ -1704,22 +2129,24 @@ export class BreathingFxSystem {
       this.soundBurstMat.uniforms.uOpacity.value = 0;
     }
 
-    // 7. Moon Breathing spinning crescent blades (Nguyệt Nha)
-    for (let i = 0; i < this.crescents.length; i++) {
-      const c = this.crescents[i];
-      const ang = c.angle + elapsed * c.speed;
-      _posP.set(
-        Math.cos(ang) * c.radius,
-        c.baseY + Math.sin(elapsed * 0.9 + c.phase) * c.yAmp,
-        Math.sin(ang) * c.radius + 4.0,
-      );
-      _eulerP.set(elapsed * c.spinSpeed * 0.4 + c.phase, -ang, elapsed * c.spinSpeed);
-      _quatP.setFromEuler(_eulerP);
-      _scaleP.setScalar(c.scale);
-      _matP.compose(_posP, _quatP, _scaleP);
-      this.crescentMesh.setMatrixAt(i, _matP);
+    // 7. Moon Breathing spinning crescent blades (Nguyệt Nha — throttled to ~30Hz with ambient tick)
+    if (runAmbientTick) {
+      for (let i = 0; i < this.crescents.length; i++) {
+        const c = this.crescents[i];
+        const ang = c.angle + elapsed * c.speed;
+        _posP.set(
+          Math.cos(ang) * c.radius,
+          c.baseY + Math.sin(elapsed * 0.9 + c.phase) * c.yAmp,
+          Math.sin(ang) * c.radius + 4.0,
+        );
+        _eulerP.set(elapsed * c.spinSpeed * 0.4 + c.phase, -ang, elapsed * c.spinSpeed);
+        _quatP.setFromEuler(_eulerP);
+        _scaleP.setScalar(c.scale);
+        _matP.compose(_posP, _quatP, _scaleP);
+        this.crescentMesh.setMatrixAt(i, _matP);
+      }
+      this.crescentMesh.instanceMatrix.needsUpdate = true;
     }
-    this.crescentMesh.instanceMatrix.needsUpdate = true;
 
     // 8. Intermittent Akaza Compass Needle (La Bàn Phá Hoại) + radial Air Type / Disorder shockwave blasts
     if (this.compassActiveAge < this.compassDuration) {
@@ -1777,14 +2204,26 @@ export class BreathingFxSystem {
       this.akazaBlastMesh.instanceMatrix.needsUpdate = true;
     }
 
-    // 8b. Supersonic Invisible Duel Clash Ripples (rapid zigzag chains of sonic impact rings)
+    // 8b. Supersonic Invisible Duel Clash Ripples (rapid zigzag chains of sonic impact rings around player)
     if (this.clashChainRemaining > 0) {
       this.clashStepTimer -= dt;
       if (this.clashStepTimer <= 0) {
-        // Jump erratically at untrackable speed across the chasm
-        this.clashCursor.x = THREE.MathUtils.clamp(this.clashCursor.x + (Math.random() - 0.5) * 26, -32, 32);
-        this.clashCursor.y = THREE.MathUtils.clamp(this.clashCursor.y + (Math.random() - 0.5) * 22, -26, 34);
-        this.clashCursor.z = THREE.MathUtils.clamp(this.clashCursor.z + (Math.random() - 0.5) * 26, -24, 28);
+        // Jump erratically at untrackable speed around the player's local combat zone
+        this.clashCursor.x = THREE.MathUtils.clamp(
+          this.clashCursor.x + (Math.random() - 0.5) * 28,
+          this.combatAnchor.x - 38,
+          this.combatAnchor.x + 38,
+        );
+        this.clashCursor.y = THREE.MathUtils.clamp(
+          this.clashCursor.y + (Math.random() - 0.5) * 24,
+          Math.max(-80, this.combatAnchor.y - 28),
+          Math.min(80, this.combatAnchor.y + 32),
+        );
+        this.clashCursor.z = THREE.MathUtils.clamp(
+          this.clashCursor.z + (Math.random() - 0.5) * 28,
+          this.combatAnchor.z - 38,
+          this.combatAnchor.z + 38,
+        );
         this.spawnClashRipple(this.clashCursor);
         this.clashChainRemaining -= 1;
         this.clashStepTimer = 0.085 + Math.random() * 0.085;
@@ -1793,13 +2232,13 @@ export class BreathingFxSystem {
       this.clashBurstTimer -= dt;
       if (this.clashBurstTimer <= 0) {
         this.clashCursor.set(
-          (Math.random() - 0.5) * 34,
-          (Math.random() - 0.5) * 28 + 6,
-          (Math.random() - 0.5) * 30 + 4,
+          this.combatAnchor.x + (Math.random() - 0.5) * 40,
+          THREE.MathUtils.clamp(this.combatAnchor.y + (Math.random() - 0.5) * 28, -75, 75),
+          this.combatAnchor.z + (Math.random() - 0.5) * 40,
         );
         this.clashChainRemaining = 4 + Math.floor(Math.random() * 4);
         this.clashStepTimer = 0;
-        this.clashBurstTimer = 3.2 + Math.random() * 3.8;
+        this.clashBurstTimer = 3.0 + Math.random() * 3.4;
       }
     }
 
@@ -1819,21 +2258,23 @@ export class BreathingFxSystem {
       r.mesh.scale.setScalar(sc);
     }
 
-    // 9. Douma Cryokinesis crystalline ice lotuses
-    for (let i = 0; i < this.iceLotuses.length; i++) {
-      const ice = this.iceLotuses[i];
-      _posP.set(
-        ice.basePos.x + Math.sin(elapsed * 0.6 + ice.phase) * 1.8,
-        ice.basePos.y + Math.cos(elapsed * 0.8 + ice.phase) * 2.2,
-        ice.basePos.z + Math.cos(elapsed * 0.55 + ice.phase) * 1.8,
-      );
-      _eulerP.set(Math.sin(elapsed * 0.5 + ice.phase) * 0.35, elapsed * ice.rotSpeed, Math.cos(elapsed * 0.4 + ice.phase) * 0.35);
-      _quatP.setFromEuler(_eulerP);
-      _scaleP.setScalar(ice.scale);
-      _matP.compose(_posP, _quatP, _scaleP);
-      this.iceLotusMesh.setMatrixAt(i, _matP);
+    // 9. Douma Cryokinesis crystalline ice lotuses (throttled to ~30Hz with ambient tick)
+    if (runAmbientTick) {
+      for (let i = 0; i < this.iceLotuses.length; i++) {
+        const ice = this.iceLotuses[i];
+        _posP.set(
+          ice.basePos.x + Math.sin(elapsed * 0.6 + ice.phase) * 1.8,
+          ice.basePos.y + Math.cos(elapsed * 0.8 + ice.phase) * 2.2,
+          ice.basePos.z + Math.cos(elapsed * 0.55 + ice.phase) * 1.8,
+        );
+        _eulerP.set(Math.sin(elapsed * 0.5 + ice.phase) * 0.35, elapsed * ice.rotSpeed, Math.cos(elapsed * 0.4 + ice.phase) * 0.35);
+        _quatP.setFromEuler(_eulerP);
+        _scaleP.setScalar(ice.scale);
+        _matP.compose(_posP, _quatP, _scaleP);
+        this.iceLotusMesh.setMatrixAt(i, _matP);
+      }
+      this.iceLotusMesh.instanceMatrix.needsUpdate = true;
     }
-    this.iceLotusMesh.instanceMatrix.needsUpdate = true;
   }
 
   public dispose(): void {

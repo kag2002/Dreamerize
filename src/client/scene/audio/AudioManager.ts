@@ -118,6 +118,9 @@ export class AudioManager implements IAudioManager {
   private shuffleEnabled: boolean = false;
   private activeTrackUrl: string | null = null;
   private currentMusicTrack: MusicTrackId = 'auto';
+  private lastListenerFx = Number.NaN;
+  private lastListenerFy = Number.NaN;
+  private lastListenerFz = Number.NaN;
   public crossfadeDurationMs: number = 50;
   public onStateChange?: () => void;
 
@@ -824,21 +827,30 @@ export class AudioManager implements IAudioManager {
 
     if (this.ctx?.listener && camera?.rotation) {
       const listener = this.ctx.listener as any;
-      const yaw = camera.rotation.y || 0;
-      const pitch = camera.rotation.x || 0;
+      const yaw = Number.isFinite(camera.rotation.y) ? camera.rotation.y : 0;
+      const pitch = Number.isFinite(camera.rotation.x) ? camera.rotation.x : 0;
       const fx = -Math.sin(yaw) * Math.cos(pitch);
       const fy = Math.sin(pitch);
       const fz = -Math.cos(yaw) * Math.cos(pitch);
-      try {
-        if (listener.forwardX && typeof listener.forwardX.value === 'number') {
-          listener.forwardX.value = fx;
-          listener.forwardY.value = fy;
-          listener.forwardZ.value = fz;
-        } else if (typeof listener.setOrientation === 'function') {
-          listener.setOrientation(fx, fy, fz, 0, 1, 0);
+      const delta =
+        Math.abs(fx - this.lastListenerFx) +
+        Math.abs(fy - this.lastListenerFy) +
+        Math.abs(fz - this.lastListenerFz);
+      if (!Number.isFinite(delta) || delta >= 0.002) {
+        this.lastListenerFx = fx;
+        this.lastListenerFy = fy;
+        this.lastListenerFz = fz;
+        try {
+          if (listener.forwardX && typeof listener.forwardX.value === 'number') {
+            listener.forwardX.value = fx;
+            listener.forwardY.value = fy;
+            listener.forwardZ.value = fz;
+          } else if (typeof listener.setOrientation === 'function') {
+            listener.setOrientation(fx, fy, fz, 0, 1, 0);
+          }
+        } catch {
+          // Ignore spatial listener browser implementation differences
         }
-      } catch {
-        // Ignore spatial listener browser implementation differences
       }
     }
   }

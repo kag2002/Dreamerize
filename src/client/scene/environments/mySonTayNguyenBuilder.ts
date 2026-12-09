@@ -1981,7 +1981,11 @@ export function buildBienHoTNungComplex(ctx: VietnamBuilderContext): THREE.Group
   // Foreground-left highland pine grove & lush ferns + golden Hoa Dã Quỳ wildflowers grounding the huts & bare dirt slopes
   const fgPineSpots: Array<[number, number, number]> = [
     [-428, 76, 1.32], [-438, 82, 1.48], [-448, 84, 1.38], [-420, 86, 1.25],
-    [-412, 82, 1.18], [-398, 84, 1.28], [-391.0, 61.5, 1.26], [-425.5, 69.5, 1.32], [-392, 20, 1.25]
+    [-412, 82, 1.18], [-398, 84, 1.28], [-391.0, 61.5, 1.26], [-425.5, 69.5, 1.32], [-392, 20, 1.25],
+    // Round 72: Fill the bare green mid-ground meadow behind the Tây Nguyên stilt pavilions with Pleiku pines
+    [-442, 46, 1.35], [-454, 42, 1.45], [-464, 52, 1.52], [-450, 58, 1.28],
+    [-436, 56, 1.22], [-446, 68, 1.36], [-460, 66, 1.42], [-472, 48, 1.48],
+    [-468, 36, 1.38], [-456, 32, 1.30], [-438, 36, 1.24], [-476, 60, 1.46]
   ];
   fgPineSpots.forEach(([px, pz, ps], idx) => {
     const py = ctx.getHeight(px, pz);

@@ -310,46 +310,86 @@ export class GaussianSplatScene implements ISpace {
       ...(cfgAny?.assetFormat ? { assetFormat: cfgAny.assetFormat } : {})
     } as SpaceConfig;
 
-    // Fetch & parse Gaussian splat cloud (validate URL + enforce 64 MiB client memory cap + abort on dispose)
+    // Fetch & parse Gaussian splat cloud (validate URL + enforce 64 MiB streaming client memory cap + abort on dispose)
     if (!isSafeAssetUrl(assetUrl)) {
       this.initAbortController = null;
       throw new Error(`Rejected unsafe Gaussian splat asset URL: ${assetUrl}`);
     }
-    const response = await fetch(assetUrl, { signal: abortController.signal });
-    if (abortController.signal.aborted || myToken !== this.initToken) {
-      return;
-    }
-    if (!response.ok) {
-      throw new Error(`Failed to fetch Gaussian splat asset (${response.status} ${response.statusText}): ${assetUrl}`);
-    }
-    const contentLength = Number(response.headers?.get?.('content-length') ?? 0);
-    if (Number.isFinite(contentLength) && contentLength > MAX_SPLAT_ASSET_BYTES) {
-      throw new Error(`Gaussian splat asset exceeds ${MAX_SPLAT_ASSET_BYTES} byte client limit`);
-    }
-    const arrayBuffer = await response.arrayBuffer();
-    if (abortController.signal.aborted || myToken !== this.initToken) {
-      return;
-    }
-    if (arrayBuffer.byteLength > MAX_SPLAT_ASSET_BYTES) {
-      throw new Error(`Gaussian splat payload exceeds ${MAX_SPLAT_ASSET_BYTES} byte client limit`);
-    }
-    const cloud = assetFormat === 'ply' ? parse3DGSPlyBuffer(arrayBuffer) : parseSplatBuffer(arrayBuffer);
-    if (abortController.signal.aborted || myToken !== this.initToken) {
-      return;
-    }
-    this.cloud = cloud;
+    try {
+      const response = await fetch(assetUrl, { signal: abortController.signal });
+      if (abortController.signal.aborted || myToken !== this.initToken) {
+        return;
+      }
+      if (!response.ok) {
+        throw new Error(`Failed to fetch Gaussian splat asset (${response.status} ${response.statusText}): ${assetUrl}`);
+      }
+      const contentLength = Number(response.headers?.get?.('content-length') ?? 0);
+      if (Number.isFinite(contentLength) && contentLength > MAX_SPLAT_ASSET_BYTES) {
+        throw new Error(`Gaussian splat asset exceeds ${MAX_SPLAT_ASSET_BYTES} byte client limit`);
+      }
 
-    this.computeFramingFromCloud(cloud, config);
-    this.buildSkyDome(config);
-    this.buildAmbientGround();
-    this.buildSplatMesh(cloud, renderer);
+      let arrayBuffer: ArrayBuffer;
+      if (response.body && typeof response.body.getReader === 'function') {
+        const reader = response.body.getReader();
+        const chunks: Uint8Array[] = [];
+        let totalBytes = 0;
+        try {
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            if (abortController.signal.aborted || myToken !== this.initToken) {
+              await reader.cancel().catch(() => {});
+              return;
+            }
+            if (value) {
+              totalBytes += value.byteLength;
+              if (totalBytes > MAX_SPLAT_ASSET_BYTES) {
+                await reader.cancel().catch(() => {});
+                abortController.abort();
+                throw new Error(`Gaussian splat payload exceeds ${MAX_SPLAT_ASSET_BYTES} byte client limit`);
+              }
+              chunks.push(value);
+            }
+          }
+        } finally {
+          reader.releaseLock();
+        }
+        const merged = new Uint8Array(totalBytes);
+        let offset = 0;
+        for (let i = 0; i < chunks.length; i++) {
+          merged.set(chunks[i], offset);
+          offset += chunks[i].byteLength;
+        }
+        arrayBuffer = merged.buffer;
+      } else {
+        arrayBuffer = await response.arrayBuffer();
+        if (abortController.signal.aborted || myToken !== this.initToken) {
+          return;
+        }
+        if (arrayBuffer.byteLength > MAX_SPLAT_ASSET_BYTES) {
+          throw new Error(`Gaussian splat payload exceeds ${MAX_SPLAT_ASSET_BYTES} byte client limit`);
+        }
+      }
 
-    if (this.initAbortController === abortController) {
-      this.initAbortController = null;
+      const cloud = assetFormat === 'ply' ? parse3DGSPlyBuffer(arrayBuffer) : parseSplatBuffer(arrayBuffer);
+      if (abortController.signal.aborted || myToken !== this.initToken) {
+        return;
+      }
+      this.cloud = cloud;
+
+      this.computeFramingFromCloud(cloud, config);
+      this.buildSkyDome(config);
+      this.buildAmbientGround();
+      this.buildSplatMesh(cloud, renderer);
+
+      this.needsSort = true;
+      this.lastSortCamPos.set(Infinity, Infinity, Infinity);
+      this.isInitialized = true;
+    } finally {
+      if (this.initAbortController === abortController) {
+        this.initAbortController = null;
+      }
     }
-    this.needsSort = true;
-    this.lastSortCamPos.set(Infinity, Infinity, Infinity);
-    this.isInitialized = true;
   }
 
   private computeFramingFromCloud(cloud: ParsedGaussianCloud, config?: SpaceConfig): void {

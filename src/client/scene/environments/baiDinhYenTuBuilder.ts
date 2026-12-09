@@ -2405,7 +2405,17 @@ function buildBaiDinhHoaLuComplex(
       stonePb.cyl(1.15, 1.28, 0.54, 8, tx, ty + 0.27, tz);
     }
     const trunkH = 3.8 * scale;
-    barkPb.cyl(0.16 * scale, 0.32 * scale, trunkH, 6, tx, ty + trunkH * 0.5 + (hasPlanter ? 0.35 : -0.15), tz);
+    // Sink unplantered hillside trunks deeply so steep karst terrain triangulation never leaves floating roots
+    const rootSink = hasPlanter ? 0.0 : 4.2 * Math.max(1.0, scale * 0.75);
+    barkPb.cyl(
+      0.16 * scale,
+      0.34 * scale,
+      trunkH + rootSink,
+      6,
+      tx,
+      ty + (trunkH - rootSink) * 0.5 + (hasPlanter ? 0.35 : -0.15),
+      tz
+    );
     const crownBaseY = ty + trunkH + (hasPlanter ? 0.2 : -0.2);
     for (let t = 0; t < 3; t++) {
       const rTier = (2.6 - t * 0.52) * scale;
@@ -2452,7 +2462,12 @@ function buildBaiDinhHoaLuComplex(
     [410, -574, 1.28], [422, -576, 1.18], [398, -604, 1.35], [436, -646, 1.30], [438, -658, 1.40]
   ];
   bdForestSpots.forEach(([fx, fz, fsc], idx) => {
-    const fy = ctx.getHeight(fx, fz);
+    const rawFy = ctx.getHeight(fx, fz);
+    // Clamp hillside tree roots cleanly to min of local + neighbor terrain heights so steep ridges never float trees in mid-air
+    const fy =
+      fx > 505
+        ? Math.min(rawFy, ctx.getHeight(fx - 8, fz + 8), ctx.getHeight(fx + 8, fz - 8)) - 1.4
+        : rawFy;
     addBaiDinhBotanicalTree(fx, fy, fz, fsc, 700 + idx * 13, false);
     // Round 68: Low hillside fern/shrub understory grounding tall mountain trees on Núi Đính slope
     if (fx > 505) {
@@ -2466,6 +2481,33 @@ function buildBaiDinhHoaLuComplex(
       }
     }
   });
+  // Round 77: Carved Ninh Bình stone terrace lanterns along the bare west retaining parapet + lush courtyard-foot shrubbery
+  for (const [lx, lz] of [
+    [442.8, -597.5],
+    [442.8, -603.5],
+    [442.8, -610.5],
+    [442.8, -617.5]
+  ] as const) {
+    stonePb.cyl(0.22, 0.30, 0.24, 6, lx, yT1 + 0.12, lz);
+    stonePb.cyl(0.11, 0.13, 1.12, 6, lx, yT1 + 0.76, lz);
+    goldPb.box(0.24, 0.30, 0.24, lx, yT1 + 1.46, lz);
+    stonePb.cone(0.36, 0.24, 6, lx, yT1 + 1.72, lz);
+  }
+  for (const [sx, sz, sSeed] of [
+    [438.2, -598.5, 9101],
+    [440.0, -604.2, 9102],
+    [441.5, -594.0, 9103]
+  ] as const) {
+    const sy = ctx.getHeight(sx, sz);
+    for (let c = 0; c < 4; c++) {
+      const ca = (c / 4) * Math.PI * 2 + sSeed * 0.17;
+      const card = new THREE.PlaneGeometry(1.75, 1.25);
+      card.rotateX((c % 2 === 0 ? 1 : -1) * 0.32);
+      card.rotateY(ca);
+      card.translate(sx + Math.cos(ca) * 0.55, sy + 0.58, sz + Math.sin(ca) * 0.55);
+      foliagePb.add(card);
+    }
+  }
 
   // Emit merged meshes — ONLY the 3 Bái Đính / Hoa Lư hero meshes have castShadow = true!
   emitBuilderMesh(group, stupaHeroBrickPb, crimsonMat, 'BaiDinhStupa13StoryHero', true, true, 2.2);
@@ -2675,17 +2717,30 @@ function buildYenTuSacredMountainComplex(
     [221.0, yPhatHoang + 5.8, -804.0, 1.12, 823],
     [259.0, yPhatHoang + 5.8, -804.0, 1.14, 824],
     [215.5, yPhatHoang + 1.2, -783.5, 1.18, 825],
-    [264.5, yPhatHoang + 1.2, -783.5, 1.16, 826]
+    [264.5, yPhatHoang + 1.2, -783.5, 1.16, 826],
+    // Round 78: Gnarled cliffside *Xích Tùng* pines clothing the bare granite summit buttresses flanking Phật Hoàng & Chùa Đồng
+    [224.8, yPhatHoang + 3.0, -800.8, 0.96, 827],
+    [257.2, yPhatHoang + 3.2, -800.8, 0.96, 828],
+    [231.8, yPhatHoang + 2.4, -801.2, 0.86, 829],
+    [250.4, yPhatHoang + 2.6, -801.2, 0.86, 830],
+    [230.2, ySummit - 0.6, -812.0, 0.92, 841],
+    [249.8, ySummit - 0.6, -812.0, 0.92, 842]
   ];
   for (const [px, py, pz, pScale, pSeed] of upperSacredPines) {
     addAncientXichTungPine(barkPb, foliagePb, px, py - 0.15, pz, pScale, pSeed);
   }
-  // Golden Yên Tử mountain bamboo clusters (*Trúc Vàng Yên Tử*) softening the cliff ledges
+  // Golden Yên Tử mountain bamboo clusters (*Trúc Vàng Yên Tử*) softening the cliff ledges & boulder faces
   for (const [bx, by, bz, bScale, bSeed] of [
     [232.2, yHoaYen, -778.6, 0.95, 831],
     [247.8, yHoaYen, -778.6, 0.95, 832],
     [225.4, yPhatHoang, -790.0, 0.92, 833],
-    [254.6, yPhatHoang, -790.0, 0.92, 834]
+    [254.6, yPhatHoang, -790.0, 0.92, 834],
+    [227.2, yPhatHoang, -799.0, 1.05, 835],
+    [231.5, yPhatHoang, -799.4, 0.95, 836],
+    [251.2, yPhatHoang, -799.4, 0.95, 837],
+    [255.6, yPhatHoang, -799.0, 1.05, 838],
+    [233.2, yPhatHoang + 5.6, -806.2, 0.88, 839],
+    [248.8, yPhatHoang + 5.6, -806.2, 0.88, 840]
   ] as const) {
     addGoldenBambooCluster(bambooPb, foliagePb, bx, by - 0.10, bz, bScale, bSeed);
   }

@@ -185,23 +185,18 @@ export class GlbEnvironmentScene implements ISpace {
     gltfLoader.setKTX2Loader(this.ktx2Loader);
     gltfLoader.setMeshoptDecoder(MeshoptDecoder);
 
-    // 3. Load GLTF/GLB asset (clean up decoder workers if loading fails or dispose() raced mid-load)
+    // 3. Load GLTF/GLB asset and immediately release Draco/KTX2 WASM decoder workers after parse completes
     let gltf;
     try {
       gltf = await gltfLoader.loadAsync(assetUrl);
-    } catch (err) {
+    } finally {
       this.dracoLoader?.dispose();
       this.dracoLoader = null;
       this.ktx2Loader?.dispose();
       this.ktx2Loader = null;
-      throw err;
     }
     if (myToken !== this.initToken) {
       if (gltf?.scene) ThreeResourceDisposer.disposeHierarchy(gltf.scene);
-      this.dracoLoader?.dispose();
-      this.dracoLoader = null;
-      this.ktx2Loader?.dispose();
-      this.ktx2Loader = null;
       return;
     }
     this.modelRoot = gltf.scene || gltf.scenes?.[0] || new THREE.Group();
@@ -571,6 +566,7 @@ export class GlbEnvironmentScene implements ISpace {
         this.ktx2Loader.dispose();
         this.ktx2Loader = null;
       }
+      this.scene.environment = null;
       if (this.envRenderTarget) {
         this.envRenderTarget.dispose();
         this.envRenderTarget = null;
@@ -585,11 +581,11 @@ export class GlbEnvironmentScene implements ISpace {
     }
     this.mixer = null;
 
+    this.scene.environment = null;
     if (this.envRenderTarget) {
       this.envRenderTarget.dispose();
       this.envRenderTarget = null;
     }
-    this.scene.environment = null;
 
     if (this.dracoLoader) {
       this.dracoLoader.dispose();

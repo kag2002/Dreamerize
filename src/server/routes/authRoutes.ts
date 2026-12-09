@@ -19,6 +19,7 @@ const router = Router();
 router.use((_req: Request, res: Response, next: NextFunction): void => {
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('Pragma', 'no-cache');
+  res.setHeader('Vary', 'Authorization, Cookie');
   next();
 });
 
@@ -31,6 +32,25 @@ const authRateLimit = createRateLimitMiddleware({
   maxRequests: 25,
   maxBuckets: 2000,
   message: 'Too many authentication attempts. Please try again later.',
+});
+
+// Per-username login rate limiter to block distributed credential-stuffing across rotating IPs
+const loginUsernameRateLimit = createRateLimitMiddleware({
+  windowMs: 15 * 60 * 1000,
+  maxRequests: 15,
+  maxBuckets: 2000,
+  keyGenerator: (req: Request): string => {
+    const raw = typeof req.body?.username === 'string' ? req.body.username.trim().toLowerCase() : '';
+    return raw ? `login-user:${raw.slice(0, 64)}` : `login-ip:${req.ip || 'unknown'}`;
+  },
+  message: 'Too many login attempts for this account. Please try again later.',
+});
+
+const sessionReadRateLimit = createRateLimitMiddleware({
+  windowMs: 15 * 60 * 1000,
+  maxRequests: 180,
+  maxBuckets: 2000,
+  message: 'Too many session checks. Please slow down.',
 });
 
 const COOKIE_OPTIONS = {
@@ -104,6 +124,7 @@ router.post(
   '/login',
   authRateLimit,
   validateBody(loginSchema),
+  loginUsernameRateLimit,
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const { username, password } = req.body;
@@ -160,7 +181,7 @@ router.post('/logout', (_req: Request, res: Response): void => {
 });
 
 // Lightweight session probe returning 200 for guests & authenticated users (avoids noisy 401 console errors on boot)
-router.get('/session', optionalAuth, (req: Request, res: Response): void => {
+router.get('/session', sessionReadRateLimit, optionalAuth, (req: Request, res: Response): void => {
   res.status(200).json({
     success: true,
     authenticated: Boolean(req.user),
@@ -168,7 +189,7 @@ router.get('/session', optionalAuth, (req: Request, res: Response): void => {
   });
 });
 
-router.get('/me', authMiddleware, (req: Request, res: Response): void => {
+router.get('/me', sessionReadRateLimit, authMiddleware, (req: Request, res: Response): void => {
   res.status(200).json({
     success: true,
     user: req.user

@@ -805,7 +805,7 @@ export function seedDatabase(dbInstance?: DatabaseSync): void {
     'user-creator-admin',
     1,
     JSON.stringify({
-      fog: { type: 'exp2', color: '#160607', density: 0.0082 },
+      fog: { type: 'exp2', color: '#2a0a0c', density: 0.00025 },
       sky: {
         type: 'infinity_castle_abyss',
         topColor: '#160607',
@@ -848,19 +848,21 @@ export function seedDatabase(dbInstance?: DatabaseSync): void {
         reverb: { decay: 3.4, wet: 0.35 }
       },
       camera: {
-        spawnPosition: [-33, 15, 12],
-        lookAt: [0, 3, 72],
+        spawnPosition: [-99, 45, 36],
+        lookAt: [0, 9, 216],
         fov: 58,
-        moveSpeed: 16.0,
-        wanderSpeed: 4.8,
-        wanderRadius: 108,
+        moveSpeed: 42.0,
+        wanderSpeed: 18.0,
+        wanderRadius: 2430,
         wanderWaypoints: [
-          [-33, 15, 12],
-          [9, 84, -42],
-          [-45, 72, -18],
-          [48, 36, 54],
-          [-39, 12, -45],
-          [30, -42, 30]
+          [-99, 45, 36],
+          [27, 252, -126],
+          [-135, 216, -54],
+          [144, 108, 162],
+          [-117, 36, -135],
+          [90, -126, 90],
+          [1305, 252, -945],
+          [-1665, -198, 1188]
         ],
         heightOffset: 2.2
       }

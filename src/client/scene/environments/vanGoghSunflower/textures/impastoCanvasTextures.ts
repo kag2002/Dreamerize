@@ -120,6 +120,18 @@ function drawImpastoStroke(
  * Generate BOLD, chunky, museum-grade tileable Van Gogh impasto oil-paint albedo,
  * deep Sobel normal, and matte pigment roughness maps.
  */
+export function createArchitecturalImpastoMaps(
+  maxAnisotropy: number,
+  seed = 1337,
+  repeatCount = 1,
+): {
+  albedo: THREE.Texture;
+  normal: THREE.Texture;
+  roughness: THREE.Texture;
+} {
+  return buildImpastoBrushMaps(maxAnisotropy, seed, repeatCount);
+}
+
 function buildImpastoBrushMaps(maxAnisotropy: number, seed: number, repeatCount: number): {
   albedo: THREE.Texture;
   normal: THREE.Texture;

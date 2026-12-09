@@ -158,7 +158,16 @@ export function attachPainterlyContourShader(
   impastoUniform: THREE.IUniform<number>,
   contourStrength = 0.48,
   strokeScale = 1.0,
+  palette: 'daylight' | 'nocturnal' = 'daylight',
 ): void {
+  const isNocturnal = palette === 'nocturnal';
+  const warmCrestHex = isNocturnal ? 'vec3(0.96, 0.80, 0.36)' : 'vec3(0.98, 0.80, 0.34)';
+  const coolGrooveHex = isNocturnal ? 'vec3(0.06, 0.14, 0.34)' : 'vec3(0.14, 0.22, 0.34)';
+  const inkContourHex = isNocturnal ? 'vec3(0.022, 0.042, 0.105)' : 'vec3(0.07, 0.042, 0.02)';
+  const shadowTintHex = isNocturnal ? 'vec3(0.58, 0.72, 1.18)' : 'vec3(0.76, 0.84, 1.08)';
+  const ridgeBlend = isNocturnal ? '0.50' : '0.46';
+  const grooveBlend = isNocturnal ? '0.48' : '0.42';
+
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uImpastoIntensity = impastoUniform;
 
@@ -236,41 +245,41 @@ export function attachPainterlyContourShader(
         float grooveMask = 1.0 - smoothstep(0.14, 0.44, dabCoarse * 0.55 + dabFine * 0.45);
 
         float imp = clamp(uImpastoIntensity, 0.0, 1.5);
-        // Broken-color Van Gogh oil pigment dabs: warm golden-ochre impasto crests & raw-umber/cobalt brush troughs
-        vec3 warmDab = mix(diffuseColor.rgb * 1.24, vec3(0.98, 0.80, 0.34), 0.22);
-        vec3 coolGroove = mix(diffuseColor.rgb * 0.66, vec3(0.14, 0.22, 0.34), 0.28);
-        diffuseColor.rgb = mix(diffuseColor.rgb, warmDab, ridgeMask * 0.46 * imp);
-        diffuseColor.rgb = mix(diffuseColor.rgb, coolGroove, grooveMask * 0.42 * imp);
+        // Broken-color Van Gogh oil pigment dabs: warm golden-ochre impasto crests & cobalt/umber brush troughs
+        vec3 warmDab = mix(diffuseColor.rgb * 1.24, ${warmCrestHex}, 0.24);
+        vec3 coolGroove = mix(diffuseColor.rgb * 0.62, ${coolGrooveHex}, 0.34);
+        diffuseColor.rgb = mix(diffuseColor.rgb, warmDab, ridgeMask * ${ridgeBlend} * imp);
+        diffuseColor.rgb = mix(diffuseColor.rgb, coolGroove, grooveMask * ${grooveBlend} * imp);
 
         // Subtle painterly quantization step for thick hand-applied oil paint feel
-        vec3 paintPoster = floor(diffuseColor.rgb * 9.0 + 0.5) / 9.0;
-        diffuseColor.rgb = mix(diffuseColor.rgb, paintPoster, 0.14 * imp);
+        vec3 paintPoster = floor(diffuseColor.rgb * 8.5 + 0.5) / 8.5;
+        diffuseColor.rgb = mix(diffuseColor.rgb, paintPoster, 0.16 * imp);
         `,
       )
       .replace(
         '#include <lights_fragment_end>',
         `
         #include <lights_fragment_end>
-        // Expressive Van Gogh warm-key vs cool-Prussian-blue shadow shift + dark sepia-umber painterly contour
+        // Expressive Van Gogh warm-key vs cool-Prussian-blue shadow shift + dark painterly contour
         vec3 vDir = normalize(cameraPosition - vArchWorldPos);
         vec3 wN = normalize(vArchWorldNormal);
         float ndv = abs(dot(wN, vDir));
         float edgeMask = 1.0 - smoothstep(0.12, 0.48, ndv);
         float brushBreak = archNoise3(vArchWorldPos * 2.6 + vec3(7.3, 2.1, 4.9));
         float strokeAmt = edgeMask * ${contourStrength.toFixed(3)} * (0.62 + 0.48 * brushBreak) * clamp(uImpastoIntensity, 0.0, 1.5);
-        vec3 umberInk = vec3(0.07, 0.042, 0.02);
+        vec3 umberInk = ${inkContourHex};
 
-        // Cool cobalt-umber tint in deep indirect shadow areas (classic Van Gogh broken-color shadows)
+        // Cool cobalt-ultramarine tint in deep indirect shadow areas (classic Van Gogh broken-color shadows)
         float directLuma = dot(reflectedLight.directDiffuse, vec3(0.3, 0.6, 0.1));
         float shadowZone = 1.0 - smoothstep(0.08, 0.42, directLuma);
         reflectedLight.indirectDiffuse = mix(
           reflectedLight.indirectDiffuse,
-          reflectedLight.indirectDiffuse * vec3(0.76, 0.84, 1.08),
-          shadowZone * 0.38 * clamp(uImpastoIntensity, 0.0, 1.5)
+          reflectedLight.indirectDiffuse * ${shadowTintHex},
+          shadowZone * 0.44 * clamp(uImpastoIntensity, 0.0, 1.5)
         );
 
-        reflectedLight.directDiffuse = mix(reflectedLight.directDiffuse, umberInk, clamp(strokeAmt, 0.0, 0.78));
-        reflectedLight.indirectDiffuse = mix(reflectedLight.indirectDiffuse, umberInk, clamp(strokeAmt * 0.9, 0.0, 0.72));
+        reflectedLight.directDiffuse = mix(reflectedLight.directDiffuse, umberInk, clamp(strokeAmt, 0.0, 0.80));
+        reflectedLight.indirectDiffuse = mix(reflectedLight.indirectDiffuse, umberInk, clamp(strokeAmt * 0.92, 0.0, 0.74));
         `,
       );
   };

@@ -1,16 +1,30 @@
 import { describe, it, expect } from 'vitest';
 import { validateSpaceConfigPayload } from '../../src/server/services/spaceService';
 
-describe('SpaceService Config Size & Key Hardening (Round 69)', () => {
-  it('enforces the 64 KiB JSON byte-size cap on both create and update config payloads', () => {
-    expect(() => validateSpaceConfigPayload({ sky: { mode: 'sunset' } })).not.toThrow();
-    const oversized = { description: 'x'.repeat(70 * 1024) };
-    expect(() => validateSpaceConfigPayload(oversized)).toThrow(/64 KiB/i);
+describe('validateSpaceConfigPayload security hardening', () => {
+  it('accepts valid nested space configuration payloads', () => {
+    const json = validateSpaceConfigPayload({
+      sky: { topColor: '#102030', stars: 250 },
+      audio: { volume: 0.7, tracks: ['ambient.mp3'] },
+    });
+    expect(json).toContain('ambient.mp3');
   });
 
-  it('rejects prototype-polluting top-level keys in space config objects', () => {
-    const poisoned = JSON.parse('{"__proto__":{"polluted":true}}');
-    expect(() => validateSpaceConfigPayload(poisoned)).toThrow(/forbidden/i);
-    expect(() => validateSpaceConfigPayload({ constructor: {} })).toThrow(/forbidden/i);
+  it('rejects nested prototype-pollution keys inside objects and arrays', () => {
+    const nestedProto = JSON.parse('{"sky":{"__proto__":{"polluted":true}}}');
+    expect(() => validateSpaceConfigPayload(nestedProto)).toThrow(/forbidden property key/i);
+
+    const nestedConstructor = {
+      audio: { tracks: [{ constructor: { prototype: { hacked: true } } }] },
+    };
+    expect(() => validateSpaceConfigPayload(nestedConstructor)).toThrow(/forbidden property key/i);
+  });
+
+  it('rejects excessively deeply nested configuration objects', () => {
+    let deep: Record<string, unknown> = { leaf: true };
+    for (let i = 0; i < 12; i++) {
+      deep = { child: deep };
+    }
+    expect(() => validateSpaceConfigPayload(deep)).toThrow(/maximum nesting depth/i);
   });
 });

@@ -93,6 +93,13 @@ async function getDirectoryBytes(dirPath: string): Promise<number> {
   return sizes.reduce((sum, n) => sum + n, 0);
 }
 
+let cachedAssetsRealRoot: string | null = null;
+async function getAssetsRealRoot(): Promise<string> {
+  if (cachedAssetsRealRoot) return cachedAssetsRealRoot;
+  cachedAssetsRealRoot = await fs.promises.realpath(ASSETS_UPLOAD_DIR);
+  return cachedAssetsRealRoot;
+}
+
 function isContainedPath(baseDir: string, targetPath: string): boolean {
   const normalizedBase = path.resolve(baseDir);
   const normalizedTarget = path.resolve(targetPath);
@@ -237,7 +244,7 @@ router.get('/assets/:filename', assetDownloadRateLimit, async (req: Request, res
   let sendTarget = resolvedPath;
   try {
     const [realRoot, realAsset] = await Promise.all([
-      fs.promises.realpath(ASSETS_UPLOAD_DIR),
+      getAssetsRealRoot(),
       fs.promises.realpath(resolvedPath),
     ]);
     if (!realAsset.startsWith(realRoot + path.sep)) {
@@ -249,7 +256,6 @@ router.get('/assets/:filename', assetDownloadRateLimit, async (req: Request, res
       res.status(404).json({ error: 'NotFound', message: 'Asset not found' });
       return;
     }
-    await fs.promises.access(realAsset, fs.constants.R_OK);
     sendTarget = realAsset;
   } catch {
     res.status(404).json({
@@ -261,11 +267,16 @@ router.get('/assets/:filename', assetDownloadRateLimit, async (req: Request, res
 
   const ext = path.extname(filename).toLowerCase();
   res.setHeader('Content-Type', ext === '.glb' ? 'model/gltf-binary' : 'application/octet-stream');
+  res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
   res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
   res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
-  res.sendFile(sendTarget, { dotfiles: 'deny' });
+  res.sendFile(sendTarget, { dotfiles: 'deny' }, (err) => {
+    if (err && !res.headersSent) {
+      res.status(404).json({ error: 'NotFound', message: 'Asset not found' });
+    }
+  });
 });
 
 // GET /api/spaces (Public, optional auth, rate-limited)

@@ -242,7 +242,8 @@ export class CastleAtmosphere {
   }
 
   private buildEmbersAndDust(pixelRatio: number): void {
-    const count = 3400;
+    // Optimized particle count (3400 -> 1800) with slightly fuller bokeh to halve additive fill-rate overdraw
+    const count = 1800;
     const positions = new Float32Array(count * 3);
     const sizes = new Float32Array(count);
     const speeds = new Float32Array(count);
@@ -250,16 +251,16 @@ export class CastleAtmosphere {
     const kinds = new Float32Array(count);
 
     for (let i = 0; i < count; i++) {
-      // Concentrate embers near the central rift & mid corridors for dramatic parallax
-      const radius = 3 + Math.pow(Math.random(), 0.72) * 98;
+      // Spread embers across all 6 megastructure rings for dramatic parallax everywhere
+      const radius = 6 + Math.pow(Math.random(), 0.72) * 265;
       const theta = Math.random() * Math.PI * 2;
       positions[i * 3] = Math.cos(theta) * radius;
-      positions[i * 3 + 1] = (Math.random() - 0.5) * 280;
+      positions[i * 3 + 1] = (Math.random() - 0.5) * 440;
       positions[i * 3 + 2] = Math.sin(theta) * radius;
 
       const isBokeh = Math.random() < 0.24 ? 1.0 : 0.0;
       kinds[i] = isBokeh;
-      sizes[i] = isBokeh > 0.5 ? 0.65 + Math.random() * 1.15 : 0.22 + Math.random() * 0.45;
+      sizes[i] = isBokeh > 0.5 ? 0.72 + Math.random() * 1.25 : 0.25 + Math.random() * 0.48;
       speeds[i] = 0.4 + Math.random() * 1.2;
       phases[i] = Math.random() * Math.PI * 2;
     }
@@ -293,7 +294,7 @@ export class CastleAtmosphere {
   }
 
   private buildVolumetricGodRays(): void {
-    const rayGeo = new THREE.CylinderGeometry(1.1, 6.4, 54, 16, 1, true);
+    const rayGeo = new THREE.CylinderGeometry(1.1, 6.4, 54, 10, 1, true);
     this.disposableGeos.push(rayGeo);
 
     const raySpecs = [
@@ -304,11 +305,11 @@ export class CastleAtmosphere {
       { pos: [-22, -26, 10], rot: [0.35, -0.7, -0.5], col: 0xffb14e, op: 0.095, scale: [1.1, 1.0, 1.1] },
     ];
 
-    // Add 20 more procedural shafts piercing diagonally through upper and lower tiers
-    for (let i = 0; i < 20; i++) {
-      const ang = (i / 20) * Math.PI * 2;
-      const r = 16 + (i % 4) * 14;
-      const y = ((i % 7) - 3) * 32;
+    // Add 16 procedural shafts piercing diagonally through inner & outer rings (down from 32 to halve additive overdraw)
+    for (let i = 0; i < 16; i++) {
+      const ang = (i / 16) * Math.PI * 2;
+      const r = 22 + (i % 4) * 58;
+      const y = ((i % 5) - 2) * 55;
       raySpecs.push({
         pos: [Math.cos(ang) * r, y, Math.sin(ang) * r],
         rot: [(Math.sin(i * 1.9) * 0.45), ang, 0.48 + (i % 3) * 0.16],

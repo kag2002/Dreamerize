@@ -17,6 +17,8 @@ const (
 	MaxActiveRooms           = 1000
 	MaxRoomCodeLen           = 32
 	ChatRateLimitMs          = 500
+	EmoteRateLimitMs         = 350
+	StickerRateLimitMs       = 600
 	RoomControlCooldownMs    = 1500
 	DeltaFlushInterval       = 100 * time.Millisecond // 10 Hz coalesced delta broadcast
 	ExpirySweepInterval      = 1000 * time.Millisecond
@@ -33,6 +35,8 @@ type ClientSession struct {
 	ID            string
 	Sink          ClientSink
 	LastChatAt    int64
+	LastEmoteAt   int64
+	LastStickerAt int64
 	LastControlAt int64
 }
 
@@ -214,6 +218,11 @@ func (m *RoomManager) HandleMessage(clientID string, sink ClientSink, msg Client
 		session.LastChatAt = nowMs
 		room.sim.SendChat(clientID, msg.Text, nowMs)
 	case "send_emote":
+		if nowMs-session.LastEmoteAt < EmoteRateLimitMs {
+			room.mu.Unlock()
+			return
+		}
+		session.LastEmoteAt = nowMs
 		room.sim.SendEmote(clientID, msg.EmoteID, msg.Magnified, msg.SourceID, nowMs)
 	case "decline_contagion":
 		room.sim.DeclineContagion(clientID, nowMs)
@@ -222,7 +231,12 @@ func (m *RoomManager) HandleMessage(clientID string, sink ClientSink, msg Client
 	case "set_locomotion":
 		room.sim.SetLocomotion(clientID, msg.Locomotion)
 	case "place_sticker":
+		if nowMs-session.LastStickerAt < StickerRateLimitMs {
+			room.mu.Unlock()
+			return
+		}
 		if msg.Pos != nil {
+			session.LastStickerAt = nowMs
 			room.sim.PlaceSticker(clientID, msg.StickerID, *msg.Pos, msg.Yaw, nowMs)
 		}
 	case "toggle_voting_zone":
@@ -254,6 +268,11 @@ func (m *RoomManager) HandleMessage(clientID string, sink ClientSink, msg Client
 		session.LastControlAt = nowMs
 		room.sim.ToggleMagnifyEmotes(msg.MagnifyEmotes)
 	case "offer_combine":
+		if nowMs-session.LastControlAt < RoomControlCooldownMs {
+			room.mu.Unlock()
+			return
+		}
+		session.LastControlAt = nowMs
 		room.sim.OfferCombine(clientID, msg.TargetID, msg.FormID, nowMs)
 	case "accept_combine":
 		room.sim.AcceptCombine(clientID, msg.OfferID, nowMs)

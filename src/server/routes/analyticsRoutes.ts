@@ -109,9 +109,10 @@ adminRouter.get('/overview', (req: Request, res: Response): void => {
   res.status(200).json({ success: true, overview });
 });
 
-// GET /api/admin/spaces — lists all spaces (including unpublished drafts) for admin management
-adminRouter.get('/spaces', (_req: Request, res: Response): void => {
-  const spaces = listSpaces(true);
+// GET /api/admin/spaces — lists spaces scoped to owning creator (or all spaces for root admin)
+adminRouter.get('/spaces', (req: Request, res: Response): void => {
+  const isRootAdmin = req.user?.id === 'user-creator-admin';
+  const spaces = listSpaces(true, isRootAdmin ? undefined : req.user?.id);
   res.status(200).json({ success: true, spaces });
 });
 
@@ -152,7 +153,7 @@ adminRouter.delete('/spaces/:id', (req: Request, res: Response): void => {
     return;
   }
   try {
-    const existing = getSpaceByIdOrSlug(req.params.id);
+    const existing = getSpaceByIdOrSlug(req.params.id, true, req.user?.id);
     if (!existing) {
       res.status(404).json({ error: 'NotFound', message: 'Space not found' });
       return;

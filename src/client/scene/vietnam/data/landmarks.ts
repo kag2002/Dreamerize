@@ -206,10 +206,10 @@ export const VIETNAM_POI_SPECS: ReadonlyArray<PoiSpec> = [
   {
     name: 'Đền Hùng — Núi Nghĩa Lĩnh',
     region: 'I. Miền Bắc',
-    x: -162.5,
-    z: -177.5,
-    elevationOffset: 26.5,
-    lookAt: [-194.0, 31.0, -210.0],
+    x: -146.5,
+    z: -161.5,
+    elevationOffset: 4.5,
+    lookAt: [-176.0, 26.0, -191.0],
     dwellTime: 9.0
   },
   {
@@ -529,10 +529,10 @@ export const VIETNAM_POI_SPECS: ReadonlyArray<PoiSpec> = [
   {
     name: 'Rừng tràm Trà Sư — An Giang',
     region: 'III. Miền Nam & Hải Đảo',
-    x: -198.0,
-    z: 398.5,
-    elevationOffset: 5.5,
-    lookAt: [-245.0, 3.8, 395.0],
+    x: -199.5,
+    z: 398.2,
+    elevationOffset: 2.6,
+    lookAt: [-234.0, 3.6, 395.5],
     dwellTime: 9.0
   },
   {

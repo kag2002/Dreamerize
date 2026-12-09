@@ -92,16 +92,33 @@ export function getSpaceByIdOrSlug(
 }
 
 const MAX_SPACE_CONFIG_BYTES = 64 * 1024;
+const MAX_SPACE_CONFIG_DEPTH = 10;
 const FORBIDDEN_CONFIG_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
-export function validateSpaceConfigPayload(config: unknown): string {
-  if (config && typeof config === 'object') {
-    for (const key of Object.keys(config as Record<string, unknown>)) {
-      if (FORBIDDEN_CONFIG_KEYS.has(key)) {
-        throw new Error('Space config contains forbidden property key');
-      }
-    }
+function assertSafeConfigObject(value: unknown, depth: number): void {
+  if (depth > MAX_SPACE_CONFIG_DEPTH) {
+    throw new Error('Space config exceeds maximum nesting depth');
   }
+  if (!value || typeof value !== 'object') {
+    return;
+  }
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      assertSafeConfigObject(item, depth + 1);
+    }
+    return;
+  }
+  const obj = value as Record<string, unknown>;
+  for (const key of Object.keys(obj)) {
+    if (FORBIDDEN_CONFIG_KEYS.has(key)) {
+      throw new Error('Space config contains forbidden property key');
+    }
+    assertSafeConfigObject(obj[key], depth + 1);
+  }
+}
+
+export function validateSpaceConfigPayload(config: unknown): string {
+  assertSafeConfigObject(config, 0);
   const configJson = JSON.stringify(config);
   if (Buffer.byteLength(configJson, 'utf8') > MAX_SPACE_CONFIG_BYTES) {
     throw new Error('Space config payload exceeds 64 KiB limit');

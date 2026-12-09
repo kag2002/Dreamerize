@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { ISpace, IPointOfInterest, ISpawnPoint, IWanderBounds } from '../ISpace';
+import { buildCosmicExpansion, CosmicExpansionHandle } from './cosmicExpansionBuilder';
 import { SpaceConfig } from '../../../shared/types/space';
 import { ThreeResourceDisposer } from '../ThreeResourceDisposer';
 import { CinematicPipeline } from '../postprocessing/CinematicPipeline';
@@ -89,23 +90,25 @@ export function getCosmicBlackHoleHeight(x: number, z: number): number {
     0.85 * Math.sin(0.072 * x - 0.058 * z + 0.8) +
     0.45 * Math.cos(0.14 * x + 0.11 * z);
 
-  // 360-degree multi-tiered crater basin caldera mountain wall rising beyond r = 138m
-  const rimStart = Math.max(0, Math.min(1, (r - 138) / 92));
-  const rimOuterFade = 1.0 - Math.max(0, Math.min(1, (r - 335) / 78));
+  // 360-degree multi-tiered crater basin caldera mountain wall rising beyond r = 215m (expanded playable basin!)
+  const rimStart = Math.max(0, Math.min(1, (r - 215) / 85));
+  const rimOuterFade = 1.0 - Math.max(0, Math.min(1, (r - 355) / 65));
   const wallEnv = rimStart * rimStart * (3 - 2 * rimStart) * rimOuterFade;
   const azim = Math.atan2(z, x);
-  // Carve a graceful viewing saddle in the Gargantua Black Hole / Sun corridor (-Z)
+  // Carve graceful viewing saddles in the Gargantua Black Hole (-Z), Sun, and Ringed Gas Giant (+Z) corridors
   const bhAzimDelta = Math.atan2(Math.sin(azim + 1.62), Math.cos(azim + 1.62));
   const sunAzimDelta = Math.atan2(Math.sin(azim + 1.02), Math.cos(azim + 1.02));
+  const giantAzimDelta = Math.atan2(Math.sin(azim - 1.88), Math.cos(azim - 1.88));
   const corridorSaddle =
     1.0 -
-    0.66 * Math.exp(-(bhAzimDelta * bhAzimDelta) / 0.16) -
-    0.48 * Math.exp(-(sunAzimDelta * sunAzimDelta) / 0.12);
+    0.72 * Math.exp(-(bhAzimDelta * bhAzimDelta) / 0.18) -
+    0.52 * Math.exp(-(sunAzimDelta * sunAzimDelta) / 0.14) -
+    0.68 * Math.exp(-(giantAzimDelta * giantAzimDelta) / 0.22);
   const ridgeHarmonic =
     0.58 * (1.0 - Math.abs(Math.sin(azim * 5.0 + 0.4))) +
     0.28 * (1.0 - Math.abs(Math.cos(azim * 11.0 - 1.1))) +
     0.14 * Math.sin(r * 0.055 + azim * 7.0);
-  const calderaMountainWall = wallEnv * Math.max(0.28, corridorSaddle) * (18.0 + 34.0 * ridgeHarmonic);
+  const calderaMountainWall = wallEnv * Math.max(0.22, corridorSaddle) * (16.0 + 28.0 * ridgeHarmonic);
 
   // Gravity Rift valley running from (0, 14) through (-4, -16) toward (-44, -145)
   const rx = -44;
@@ -784,6 +787,8 @@ export class CosmicBlackHoleScene implements ISpace {
   private ambientLight: THREE.AmbientLight | null = null;
   private directionalLight: THREE.DirectionalLight | null = null;
   private pipeline: CinematicPipeline | null = null;
+  private camera: THREE.PerspectiveCamera | null = null;
+  private expansion: CosmicExpansionHandle | null = null;
   private boundCamera: THREE.PerspectiveCamera | null = null;
   private readonly worldRuntime = new WorldRuntime({ enableDistanceCulling: false });
   private envRenderTarget: THREE.WebGLRenderTarget | null = null;
@@ -992,20 +997,20 @@ export class CosmicBlackHoleScene implements ISpace {
     this.directionalLight.shadow.normalBias = 0.022;
     this.scene.add(this.directionalLight);
 
-    // Cool quantum-cyan opposing rim fill from Gas Giant sector
-    const cyanRimDir = new THREE.DirectionalLight('#38bdf8', 0.38);
-    cyanRimDir.position.set(64, 38, 130);
+    // Cool quantum-cyan opposing rim fill from Gas Giant sector (richer warm-cool cosmic contrast)
+    const cyanRimDir = new THREE.DirectionalLight('#38bdf8', 0.56);
+    cyanRimDir.position.set(64, 48, 150);
     cyanRimDir.name = 'CosmicCyanRimLight';
     this.scene.add(cyanRimDir);
 
     // Warm incandescent amber rim light from Gargantua Black Hole vs cool cyan Gas Giant fill
-    const bhRimLight = new THREE.PointLight('#ff8c3a', 4.4, 320, 1.1);
+    const bhRimLight = new THREE.PointLight('#ff8c3a', 5.8, 360, 1.05);
     bhRimLight.position.copy(this.bhCenter);
     bhRimLight.name = 'BlackHoleRimLight';
     this.scene.add(bhRimLight);
 
-    const giantRimLight = new THREE.PointLight('#38bdf8', 2.2, 280, 1.15);
-    giantRimLight.position.set(-58, 56, 194);
+    const giantRimLight = new THREE.PointLight('#38bdf8', 3.4, 380, 1.1);
+    giantRimLight.position.set(-108, 128, 342);
     giantRimLight.name = 'GasGiantRimLight';
     this.scene.add(giantRimLight);
 
@@ -1042,17 +1047,19 @@ export class CosmicBlackHoleScene implements ISpace {
     this.buildVolcanicObsidianMonolithsAndSpires(graniteCliffPbr);
     this.buildSpawnDeckAndWalkways();
     this.buildLunarCosmicLandmarks();
+    this.camera = _camera;
+    this.expansion = buildCosmicExpansion(this.scene, (x, z) => this.getGroundHeight(x, z));
 
     // Sync initial swirlSpeed across all animated shaders
     const swirl = this.currentConfig.sky.swirlSpeed;
     this.applySwirlSpeed(swirl);
 
-    // 6. HDR Natural Post-Processing Pipeline (AgXToneMapping + DepthTexture Micro-Contrast + Crisp Bloom)
+    // 6. HDR Natural Post-Processing Pipeline (AgXToneMapping + DepthTexture Micro-Contrast + Crisp Selective Bloom)
     this.pipeline = new CinematicPipeline(_renderer, this.scene, _camera, {
       defaultStyle: 'natural',
-      bloomStrength: 0.14,
-      bloomRadius: 0.22,
-      bloomThreshold: 1.14
+      bloomStrength: 0.26,
+      bloomRadius: 0.28,
+      bloomThreshold: 0.92
     });
     this.pipeline.setAtmosphereOverrides({
       godRayStrength: 0.0,
@@ -1135,7 +1142,7 @@ export class CosmicBlackHoleScene implements ISpace {
   }
 
   private buildStarfield(): void {
-    const count = 3000;
+    const count = 5200;
     const positions = new Float32Array(count * 3);
     const colors = new Float32Array(count * 3);
     const phases = new Float32Array(count);
@@ -1145,7 +1152,8 @@ export class CosmicBlackHoleScene implements ISpace {
       new THREE.Color('#93c5fd'),
       new THREE.Color('#f9a8d4'),
       new THREE.Color('#fde68a'),
-      new THREE.Color('#6ee7b7')
+      new THREE.Color('#6ee7b7'),
+      new THREE.Color('#c4b5fd')
     ];
 
     for (let i = 0; i < count; i++) {
@@ -1189,7 +1197,7 @@ export class CosmicBlackHoleScene implements ISpace {
           vTwinkle = 0.54 + 0.46 * sin(uTime * 1.7 + aPhase);
           vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
           gl_Position = projectionMatrix * mvPosition;
-          gl_PointSize = clamp(1.1 + 1.8 * vTwinkle, 1.0, 3.0);
+          gl_PointSize = clamp(1.3 + 2.6 * vTwinkle, 1.2, 4.2);
         }
       `,
       fragmentShader: /* glsl */ `
@@ -1476,17 +1484,17 @@ export class CosmicBlackHoleScene implements ISpace {
   private buildGasGiantAndAuroraMoon(): void {
     const lightDir = new THREE.Vector3(0.65, 0.30, -0.69).normalize();
 
-    // 1. Ringed Iridescent Gas Giant in the +Z hemisphere (discovered on 180°/360° pan)
-    const giantCenter = new THREE.Vector3(-58, 56, 194);
+    // 1. Ringed Iridescent Gas Giant in the +Z hemisphere (pushed beyond caldera wall & elevated so mountains never clip it!)
+    const giantCenter = new THREE.Vector3(-108, 128, 342);
     const giantGroup = new THREE.Group();
     giantGroup.name = 'IridescentGasGiantSystem';
     giantGroup.position.copy(giantCenter);
 
     const axialGroup = new THREE.Group();
     axialGroup.name = 'GasGiantAxialTilt';
-    axialGroup.rotation.set(-0.56, 0.14, 0.24);
+    axialGroup.rotation.set(-0.52, 0.14, 0.24);
 
-    const planetRadius = 23.5;
+    const planetRadius = 38.0;
     const planetGeo = new THREE.SphereGeometry(planetRadius, 64, 48);
     this.gasGiantMaterial = createGasGiantMaterial();
     this.gasGiantMaterial.uniforms.uLightDir.value.copy(lightDir);
@@ -1495,8 +1503,8 @@ export class CosmicBlackHoleScene implements ISpace {
     this.gasGiantMesh.renderOrder = 1;
     axialGroup.add(this.gasGiantMesh);
 
-    const innerRing = 30.5;
-    const outerRing = 59.5;
+    const innerRing = 49.0;
+    const outerRing = 98.0;
     const ringGeo = new THREE.RingGeometry(innerRing, outerRing, 128, 2);
     this.planetaryRingMaterial = createPlanetaryRingMaterial(
       innerRing,
@@ -1517,9 +1525,9 @@ export class CosmicBlackHoleScene implements ISpace {
     // 2. Aurora Moon accompanying the Gas Giant in the +Z hemisphere
     const moonGroup = new THREE.Group();
     moonGroup.name = 'AuroraMoonSystem';
-    moonGroup.position.set(62, 62, 184);
+    moonGroup.position.set(116, 118, 326);
 
-    const moonGeo = new THREE.SphereGeometry(8.2, 48, 32);
+    const moonGeo = new THREE.SphereGeometry(13.5, 48, 32);
     this.auroraMoonMaterial = createAuroraMoonMaterial();
     this.auroraMoonMaterial.uniforms.uLightDir.value.copy(lightDir);
     this.auroraMoonMesh = new THREE.Mesh(moonGeo, this.auroraMoonMaterial);
@@ -1527,7 +1535,7 @@ export class CosmicBlackHoleScene implements ISpace {
     this.auroraMoonMesh.renderOrder = 1;
     moonGroup.add(this.auroraMoonMesh);
 
-    const auroraShellGeo = new THREE.SphereGeometry(9.7, 48, 32);
+    const auroraShellGeo = new THREE.SphereGeometry(15.8, 48, 32);
     this.auroraShellMaterial = createAuroraShellMaterial();
     const auroraShellMesh = new THREE.Mesh(auroraShellGeo, this.auroraShellMaterial);
     auroraShellMesh.name = 'MoonAuroraCorona';
@@ -2160,10 +2168,10 @@ export class CosmicBlackHoleScene implements ISpace {
     const peakVariants = [1.4, 4.8, 8.9, 13.5].map((s) => createCalderaPeakGeometry(s));
     const specs: InstanceTransformSpec[] = [];
 
-    // Inner + outer staggered mountain tiers ringing all 360 degrees
+    // Inner + outer staggered mountain tiers pushed outward to r = 248..355m for a vast, unclaustrophobic basin
     const ringConfigs: Array<{ count: number; rMin: number; rMax: number; hMin: number; hMax: number; wBase: number; seed: number }> = [
-      { count: 32, rMin: 172, rMax: 208, hMin: 24, hMax: 48, wBase: 26, seed: 700 },
-      { count: 38, rMin: 222, rMax: 278, hMin: 36, hMax: 74, wBase: 36, seed: 900 }
+      { count: 32, rMin: 248, rMax: 288, hMin: 22, hMax: 44, wBase: 32, seed: 700 },
+      { count: 38, rMin: 302, rMax: 356, hMin: 34, hMax: 68, wBase: 44, seed: 900 }
     ];
 
     for (const ring of ringConfigs) {
@@ -2178,14 +2186,16 @@ export class CosmicBlackHoleScene implements ISpace {
         const x = Math.cos(ang) * rad;
         const z = Math.sin(ang) * rad;
 
-        // Dip height politely along the Black Hole & Surreal Sun viewing corridor
+        // Dip height politely along the Black Hole, Surreal Sun, AND Ringed Gas Giant viewing corridors
         const bhDelta = Math.atan2(Math.sin(ang + 1.82), Math.cos(ang + 1.82));
         const sunDelta = Math.atan2(Math.sin(ang + 0.86), Math.cos(ang + 0.86));
+        const giantDelta = Math.atan2(Math.sin(ang - 1.88), Math.cos(ang - 1.88));
         const corridorScale =
           1.0 -
-          0.74 * Math.exp(-(bhDelta * bhDelta) / 0.11) -
-          0.56 * Math.exp(-(sunDelta * sunDelta) / 0.08);
-        const h = (ring.hMin + h3 * (ring.hMax - ring.hMin)) * Math.max(0.24, corridorScale);
+          0.76 * Math.exp(-(bhDelta * bhDelta) / 0.14) -
+          0.56 * Math.exp(-(sunDelta * sunDelta) / 0.10) -
+          0.72 * Math.exp(-(giantDelta * giantDelta) / 0.18);
+        const h = (ring.hMin + h3 * (ring.hMax - ring.hMin)) * Math.max(0.20, corridorScale);
         const gy = getMinGroundHeight(x, z, 8.0);
 
         specs.push({
@@ -5093,6 +5103,7 @@ export class CosmicBlackHoleScene implements ISpace {
     if (this.magmaUniforms) this.magmaUniforms.uTime.value = elapsedTime;
     if (this.terrainMaterial) this.terrainMaterial.uniforms.uTime.value = elapsedTime;
     if (this.starPointsMaterial) this.starPointsMaterial.uniforms.uTime.value = elapsedTime;
+    this.expansion?.update(elapsedTime, this.camera?.position);
     if (this.portalVortexMaterial) this.portalVortexMaterial.uniforms.uTime.value = elapsedTime;
     if (this.crystalClusterMaterial) this.crystalClusterMaterial.uniforms.uTime.value = elapsedTime;
     if (this.bhJetMaterial) this.bhJetMaterial.uniforms.uTime.value = elapsedTime;
@@ -5454,7 +5465,7 @@ export class CosmicBlackHoleScene implements ISpace {
   }
 
   public getWanderBounds(): IWanderBounds {
-    const radius = Math.max(this.currentConfig?.camera?.wanderRadius ?? 124, 124);
+    const radius = Math.max(this.currentConfig?.camera?.wanderRadius ?? 235, 235);
     return {
       radius,
       center: new THREE.Vector3(0, 0, 0),
@@ -5506,6 +5517,31 @@ export class CosmicBlackHoleScene implements ISpace {
         name: 'Lunar Crater Archway',
         position: new THREE.Vector3(-84, this.getGroundHeight(-84, -46) + 3.2, -46),
         dwellTime: 10.0
+      },
+      {
+        name: 'Bioluminescent Crystal Forest',
+        position: new THREE.Vector3(82, this.getGroundHeight(82, -22) + 3.4, -22),
+        dwellTime: 11.0
+      },
+      {
+        name: 'Gravitational Plasma Rift Bridge',
+        position: new THREE.Vector3(-24, this.getGroundHeight(-24, -68) + 4.8, -68),
+        dwellTime: 10.0
+      },
+      {
+        name: 'Derelict Starship Graveyard',
+        position: new THREE.Vector3(-92, this.getGroundHeight(-92, 68) + 3.6, 68),
+        dwellTime: 11.0
+      },
+      {
+        name: 'Celestial Orrery Sanctuary',
+        position: new THREE.Vector3(-82, this.getGroundHeight(-82, -84) + 3.8, -84),
+        dwellTime: 12.0
+      },
+      {
+        name: 'Zero-G Floating Archipelago',
+        position: new THREE.Vector3(78, this.getGroundHeight(78, -108) + 4.0, -108),
+        dwellTime: 11.0
       }
     ];
   }
@@ -5519,6 +5555,9 @@ export class CosmicBlackHoleScene implements ISpace {
 
     this.pipeline?.dispose();
     this.pipeline = null;
+
+    this.expansion?.dispose();
+    this.expansion = null;
 
     this.worldRuntime.dispose();
 

@@ -12,6 +12,8 @@ import {
   createGraniteCliffPbrTextures,
   createBotanicalLeafAtlasTexture
 } from '../textures/pbrTextures';
+import { createArchitecturalImpastoMaps } from './vanGoghSunflower/textures/impastoCanvasTextures';
+import { attachPainterlyContourShader } from './vanGoghSunflower/shaders/sunflowerWindShader';
 
 export type HeightSampler = (x: number, z: number) => number;
 export type NormalSampler = (x: number, z: number, target?: THREE.Vector3) => THREE.Vector3;
@@ -907,112 +909,106 @@ export function buildStarryNightTown(
   const extraTextures: THREE.Texture[] = [leafAtlasTex];
   const extraMaterials: THREE.Material[] = [];
 
+  const maxAniso =
+    hasWebGLContext && renderer?.capabilities?.getMaxAnisotropy
+      ? Math.min(8, renderer.capabilities.getMaxAnisotropy())
+      : 1;
+  // Bold 512x512 Van Gogh impasto oil-paint canvas maps (same technique as Sunflower map)
+  const archImpasto = createArchitecturalImpastoMaps(maxAniso, 1889, 1);
+  const roofImpasto = createArchitecturalImpastoMaps(maxAniso, 1890, 2);
+  const impastoUniform: THREE.IUniform<number> = { value: 1.15 };
+
   const impastoBumpTex = createImpastoBumpTexture(128);
-  const creamPlasterTex = createOilStrokeTexture(256, [224, 206, 166], {
-    count: 720,
-    minLen: 10,
-    maxLen: 26,
-    minW: 4,
-    maxW: 9,
-    baseAngle: 0.12,
-    angleSpread: 0.65,
-    palette: [
-      [242, 228, 192],
-      [218, 194, 142],
-      [168, 184, 214],
-      [246, 236, 208],
-      [196, 174, 132]
-    ],
-    seed: 1024
-  });
-  const cobaltWallTex = createOilStrokeTexture(256, [54, 82, 138], {
-    count: 720,
-    minLen: 10,
-    maxLen: 24,
-    minW: 4,
-    maxW: 9,
-    baseAngle: -0.08,
-    angleSpread: 0.7,
-    palette: [
-      [74, 110, 176],
-      [96, 136, 198],
-      [44, 68, 118],
-      [126, 152, 204],
-      [165, 154, 128]
-    ],
-    seed: 2048
-  });
   const windowPaneTex = createWindowPaneTexture(128);
   const roseWindowTex = createRoseWindowTexture(128);
 
   [
     impastoBumpTex,
-    creamPlasterTex,
-    cobaltWallTex,
     windowPaneTex,
     roseWindowTex
   ].forEach((tex) => initTextureOnRenderer(renderer, tex));
 
-  // 2. Shared Painterly Impasto + 512x512 PBR Normal/Roughness/AO + World-Space Weathering Materials
+  extraTextures.push(
+    archImpasto.albedo,
+    archImpasto.normal,
+    archImpasto.roughness,
+    roofImpasto.albedo,
+    roofImpasto.normal,
+    roofImpasto.roughness
+  );
+
+  const makeStarryImpastoMat = (
+    colorHex: number,
+    options: {
+      maps?: { albedo: THREE.Texture; normal: THREE.Texture; roughness: THREE.Texture };
+      roughness?: number;
+      normalScale?: number;
+      contourStrength?: number;
+      strokeScale?: number;
+      emissive?: number;
+      emissiveIntensity?: number;
+    } = {}
+  ): THREE.MeshStandardMaterial => {
+    const maps = options.maps ?? archImpasto;
+    const ns = options.normalScale ?? 1.95;
+    const mat = new THREE.MeshStandardMaterial({
+      color: colorHex,
+      map: maps.albedo,
+      normalMap: maps.normal,
+      normalScale: new THREE.Vector2(ns, ns),
+      roughnessMap: maps.roughness,
+      roughness: options.roughness ?? 0.86,
+      metalness: 0.0,
+      envMapIntensity: 0.48,
+      ...(options.emissive !== undefined
+        ? {
+            emissive: new THREE.Color(options.emissive),
+            emissiveIntensity: options.emissiveIntensity ?? 0.25
+          }
+        : {})
+    });
+    attachPainterlyContourShader(
+      mat,
+      impastoUniform,
+      options.contourStrength ?? 0.58,
+      options.strokeScale ?? 1.05,
+      'nocturnal'
+    );
+    return mat;
+  };
+
+  // 2. Museum-Grade Van Gogh Impasto Oil-Paint Architectural Materials (matching Sunflower map craft)
   const materials: Record<string, THREE.Material> = {
-    creamWall: applyWorldSpaceWeathering(
-      new THREE.MeshStandardMaterial({
-        color: 0xf4ebd6,
-        map: creamPlasterTex,
-        normalMap: plasterPbr.normalMap,
-        normalScale: new THREE.Vector2(1.15, 1.15),
-        roughnessMap: plasterPbr.roughnessMap,
-        aoMap: plasterPbr.aoMap,
-        aoMapIntensity: 0.62,
-        roughness: 0.82,
-        envMapIntensity: 1.15
-      }),
-      { macroScale: 0.22, mossHeight: -0.2, mossColor: '#22382b', dampRoughness: 0.48, dirtTint: '#3d3428' }
-    ),
-    cobaltWall: applyWorldSpaceWeathering(
-      new THREE.MeshStandardMaterial({
-        color: 0x93b6f4,
-        map: cobaltWallTex,
-        normalMap: plasterPbr.normalMap,
-        normalScale: new THREE.Vector2(1.2, 1.2),
-        roughnessMap: plasterPbr.roughnessMap,
-        aoMap: plasterPbr.aoMap,
-        aoMapIntensity: 0.66,
-        roughness: 0.78,
-        envMapIntensity: 1.20
-      }),
-      { macroScale: 0.20, mossHeight: -0.2, mossColor: '#1d323a', dampRoughness: 0.44, dirtTint: '#25324a' }
-    ),
-    ochreWall: applyWorldSpaceWeathering(
-      new THREE.MeshStandardMaterial({
-        color: 0xf2c66d,
-        map: creamPlasterTex,
-        normalMap: plasterPbr.normalMap,
-        normalScale: new THREE.Vector2(1.15, 1.15),
-        roughnessMap: plasterPbr.roughnessMap,
-        aoMap: plasterPbr.aoMap,
-        aoMapIntensity: 0.60,
-        emissive: new THREE.Color(0x523108),
-        emissiveIntensity: 0.45,
-        roughness: 0.78,
-        envMapIntensity: 1.15
-      }),
-      { macroScale: 0.22, mossHeight: -0.2, mossColor: '#2c3824', dampRoughness: 0.46, dirtTint: '#483822' }
-    ),
-    stonePlinth: applyWorldSpaceWeathering(
-      new THREE.MeshStandardMaterial({
-        color: 0xaab9d4,
-        map: stonePbr.map,
-        normalMap: stonePbr.normalMap,
-        normalScale: new THREE.Vector2(1.55, 1.55),
-        roughnessMap: stonePbr.roughnessMap,
-        aoMap: stonePbr.aoMap,
-        aoMapIntensity: 0.88,
-        roughness: 0.78,
-        envMapIntensity: 1.25
-      }),
-      { macroScale: 0.24, mossHeight: 0.75, mossColor: '#25442b', dampRoughness: 0.34, dirtTint: '#2d3748' }
-    ),
+    creamWall: makeStarryImpastoMat(0xe8d9b4, {
+      roughness: 0.86,
+      normalScale: 2.05,
+      contourStrength: 0.62,
+      strokeScale: 0.95,
+      emissive: 0x1c1a24,
+      emissiveIntensity: 0.22
+    }),
+    cobaltWall: makeStarryImpastoMat(0x4b74c8, {
+      roughness: 0.84,
+      normalScale: 2.1,
+      contourStrength: 0.64,
+      strokeScale: 1.0,
+      emissive: 0x0e1d44,
+      emissiveIntensity: 0.32
+    }),
+    ochreWall: makeStarryImpastoMat(0xe8b854, {
+      roughness: 0.84,
+      normalScale: 2.0,
+      contourStrength: 0.60,
+      strokeScale: 0.95,
+      emissive: 0x422606,
+      emissiveIntensity: 0.38
+    }),
+    stonePlinth: makeStarryImpastoMat(0x7c92ba, {
+      roughness: 0.90,
+      normalScale: 2.15,
+      contourStrength: 0.56,
+      strokeScale: 0.90
+    }),
     cliffRock: applyWorldSpaceWeathering(
       new THREE.MeshStandardMaterial({
         color: 0x7b92b8,
@@ -1045,116 +1041,60 @@ export function buildStarryNightTown(
       }),
       { macroScale: 0.18, mossHeight: 2.2, mossColor: '#1f362a', dampRoughness: 0.09, dirtTint: '#1a253b' }
     ),
-    terracottaRoof: applyWorldSpaceWeathering(
-      new THREE.MeshStandardMaterial({
-        color: 0xe88654,
-        map: terracottaPbr.map,
-        normalMap: terracottaPbr.normalMap,
-        normalScale: new THREE.Vector2(1.4, 1.4),
-        roughnessMap: terracottaPbr.roughnessMap,
-        aoMap: terracottaPbr.aoMap,
-        aoMapIntensity: 0.80,
-        roughness: 0.74,
-        envMapIntensity: 1.15
-      }),
-      { macroScale: 0.25, mossHeight: 0.0, mossColor: '#2d4628', dampRoughness: 0.42, dirtTint: '#462c22' }
-    ),
-    slateRoof: applyWorldSpaceWeathering(
-      new THREE.MeshStandardMaterial({
-        color: 0x769be6,
-        map: slatePbr.map,
-        normalMap: slatePbr.normalMap,
-        normalScale: new THREE.Vector2(1.75, 1.75),
-        roughnessMap: slatePbr.roughnessMap,
-        aoMap: slatePbr.aoMap,
-        aoMapIntensity: 0.74,
-        roughness: 0.56,
-        metalness: 0.08,
-        envMapIntensity: 1.40
-      }),
-      { macroScale: 0.22, mossHeight: 0.0, mossColor: '#244038', dampRoughness: 0.28, dirtTint: '#202d48' }
-    ),
-    timberTrim: applyWorldSpaceWeathering(
-      new THREE.MeshStandardMaterial({
-        color: 0x7c6352,
-        map: timberPbr.map,
-        normalMap: timberPbr.normalMap,
-        normalScale: new THREE.Vector2(1.35, 1.35),
-        roughnessMap: timberPbr.roughnessMap,
-        aoMap: timberPbr.aoMap,
-        aoMapIntensity: 0.78,
-        roughness: 0.72,
-        envMapIntensity: 1.15
-      }),
-      { macroScale: 0.26, mossHeight: 0.3, mossColor: '#203828', dampRoughness: 0.42, dirtTint: '#282420' }
-    ),
-    shutterBlue: applyWorldSpaceWeathering(
-      new THREE.MeshStandardMaterial({
-        color: 0x5c80a8,
-        map: timberPbr.map,
-        normalMap: timberPbr.normalMap,
-        normalScale: new THREE.Vector2(1.25, 1.25),
-        roughnessMap: timberPbr.roughnessMap,
-        aoMap: timberPbr.aoMap,
-        aoMapIntensity: 0.75,
-        roughness: 0.68,
-        envMapIntensity: 1.20
-      }),
-      { macroScale: 0.24, mossHeight: 0.2, mossColor: '#243c32', dampRoughness: 0.40, dirtTint: '#253244' }
-    ),
-    shutterSage: applyWorldSpaceWeathering(
-      new THREE.MeshStandardMaterial({
-        color: 0x4b745d,
-        map: timberPbr.map,
-        normalMap: timberPbr.normalMap,
-        normalScale: new THREE.Vector2(1.25, 1.25),
-        roughnessMap: timberPbr.roughnessMap,
-        aoMap: timberPbr.aoMap,
-        aoMapIntensity: 0.75,
-        roughness: 0.70,
-        envMapIntensity: 1.15
-      }),
-      { macroScale: 0.24, mossHeight: 0.2, mossColor: '#243c32', dampRoughness: 0.40, dirtTint: '#253238' }
-    ),
-    shutterCedar: applyWorldSpaceWeathering(
-      new THREE.MeshStandardMaterial({
-        color: 0x734e38,
-        map: timberPbr.map,
-        normalMap: timberPbr.normalMap,
-        normalScale: new THREE.Vector2(1.25, 1.25),
-        roughnessMap: timberPbr.roughnessMap,
-        aoMap: timberPbr.aoMap,
-        aoMapIntensity: 0.75,
-        roughness: 0.72,
-        envMapIntensity: 1.10
-      }),
-      { macroScale: 0.24, mossHeight: 0.2, mossColor: '#243c32', dampRoughness: 0.40, dirtTint: '#322620' }
-    ),
-    wetCanalStone: new THREE.MeshStandardMaterial({
-      color: 0x3b4d6b,
-      map: stonePbr.map,
-      normalMap: stonePbr.normalMap,
-      normalScale: new THREE.Vector2(1.65, 1.65),
-      roughnessMap: stonePbr.roughnessMap,
-      aoMap: stonePbr.aoMap,
-      aoMapIntensity: 0.92,
-      roughness: 0.68,
-      metalness: 0.08,
-      envMapIntensity: 1.25
+    terracottaRoof: makeStarryImpastoMat(0xc9663a, {
+      maps: roofImpasto,
+      roughness: 0.84,
+      normalScale: 2.1,
+      contourStrength: 0.62,
+      strokeScale: 1.15,
+      emissive: 0x240c06,
+      emissiveIntensity: 0.20
     }),
-    chimneyBrick: applyWorldSpaceWeathering(
-      new THREE.MeshStandardMaterial({
-        color: 0xc46b4b,
-        map: stonePbr.map,
-        normalMap: stonePbr.normalMap,
-        normalScale: new THREE.Vector2(1.25, 1.25),
-        roughnessMap: stonePbr.roughnessMap,
-        aoMap: stonePbr.aoMap,
-        aoMapIntensity: 0.80,
-        roughness: 0.84
-      }),
-      { macroScale: 0.28, mossHeight: 0.0, mossColor: '#2a3c24', dampRoughness: 0.55, dirtTint: '#36221c' }
-    ),
+    slateRoof: makeStarryImpastoMat(0x3a64ad, {
+      maps: roofImpasto,
+      roughness: 0.82,
+      normalScale: 2.15,
+      contourStrength: 0.64,
+      strokeScale: 1.15,
+      emissive: 0x0c1b3a,
+      emissiveIntensity: 0.28
+    }),
+    timberTrim: makeStarryImpastoMat(0x5a4438, {
+      roughness: 0.86,
+      normalScale: 1.8,
+      contourStrength: 0.50,
+      strokeScale: 1.25
+    }),
+    shutterBlue: makeStarryImpastoMat(0x3f659c, {
+      roughness: 0.84,
+      normalScale: 1.85,
+      contourStrength: 0.52,
+      strokeScale: 1.2
+    }),
+    shutterSage: makeStarryImpastoMat(0x3d6650, {
+      roughness: 0.84,
+      normalScale: 1.85,
+      contourStrength: 0.52,
+      strokeScale: 1.2
+    }),
+    shutterCedar: makeStarryImpastoMat(0x69422e, {
+      roughness: 0.85,
+      normalScale: 1.85,
+      contourStrength: 0.52,
+      strokeScale: 1.2
+    }),
+    wetCanalStone: makeStarryImpastoMat(0x395078, {
+      roughness: 0.82,
+      normalScale: 2.05,
+      contourStrength: 0.54,
+      strokeScale: 0.95
+    }),
+    chimneyBrick: makeStarryImpastoMat(0xb0583c, {
+      roughness: 0.88,
+      normalScale: 1.95,
+      contourStrength: 0.54,
+      strokeScale: 1.15
+    }),
     windowGlow: new THREE.MeshStandardMaterial({
       color: 0xffd788,
       map: windowPaneTex,
@@ -1192,14 +1132,13 @@ export function buildStarryNightTown(
       emissiveIntensity: 0.40,
       roughness: 0.85
     }),
-    cafeAwning: new THREE.MeshStandardMaterial({
-      color: 0xf4b638,
-      map: creamPlasterTex,
-      normalMap: plasterPbr.normalMap,
-      normalScale: new THREE.Vector2(0.85, 0.85),
-      emissive: new THREE.Color(0xc8720a),
-      emissiveIntensity: 0.45,
-      roughness: 0.72
+    cafeAwning: makeStarryImpastoMat(0xf4b638, {
+      roughness: 0.80,
+      normalScale: 1.75,
+      contourStrength: 0.54,
+      strokeScale: 1.1,
+      emissive: 0xc8720a,
+      emissiveIntensity: 0.42
     }),
     flowerFoliage: new THREE.MeshStandardMaterial({
       color: 0x2f6845,
@@ -4069,12 +4008,11 @@ export function buildStarryNightTown(
     roughness: 0.56,
     metalness: 0.32
   });
-  const trainCoachMat = new THREE.MeshStandardMaterial({
-    color: 0x436da8,
-    map: cobaltWallTex,
-    normalMap: timberPbr.normalMap,
-    normalScale: new THREE.Vector2(0.75, 0.75),
-    roughness: 0.68
+  const trainCoachMat = makeStarryImpastoMat(0x436da8, {
+    roughness: 0.80,
+    normalScale: 1.6,
+    contourStrength: 0.46,
+    strokeScale: 1.15
   });
   const trainBrassMat = new THREE.MeshStandardMaterial({
     color: 0xf4c44e,

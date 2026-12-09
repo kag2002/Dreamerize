@@ -374,14 +374,14 @@ const BUILT_IN_INTRO_SPECS: Record<string, MapIntroSpec> = {
     buildCurve: (spawn, getGroundHeight) => {
       return buildGroundSafeIntroCurves(
         [
-          new THREE.Vector3(9, 114, -42),
-          new THREE.Vector3(-42, 66, -18),
-          new THREE.Vector3(-36, 30, 6)
+          new THREE.Vector3(27, 342, -126),
+          new THREE.Vector3(-126, 198, -54),
+          new THREE.Vector3(-108, 90, 18)
         ],
         [
-          new THREE.Vector3(0, -54, -12),
-          new THREE.Vector3(0, -6, 36),
-          new THREE.Vector3(0, 3, 72)
+          new THREE.Vector3(0, -162, -36),
+          new THREE.Vector3(0, -18, 108),
+          new THREE.Vector3(0, 9, 216)
         ],
         spawn,
         getGroundHeight

@@ -5,6 +5,8 @@ const PROFILED_KEY = 'dreamerize_telemetry_profiled_v1';
 const FLUSH_INTERVAL_MS = 8_000;
 const FLUSH_BATCH_SIZE = 10;
 const MAX_QUEUE_SIZE = 50;
+const MAX_FLUSH_PAYLOAD_BYTES = 24 * 1024;
+const MAX_BACKOFF_MS = 60_000;
 const MAX_CLIENT_ERRORS_PER_SESSION = 5;
 
 export type TelemetryDeviceType = 'desktop' | 'mobile' | 'tablet';
@@ -122,6 +124,8 @@ class ClientTelemetry {
   private cachedDeviceType: TelemetryDeviceType | null = null;
   private sentErrorCount = 0;
   private seenErrors = new Set<string>();
+  private consecutiveFlushFailures = 0;
+  private backoffUntilMs = 0;
 
   private getDeviceType(): TelemetryDeviceType {
     if (!this.cachedDeviceType) {
@@ -174,6 +178,32 @@ class ClientTelemetry {
     return count > 0 ? clean : undefined;
   }
 
+  private scheduleFlush(delayMs = FLUSH_INTERVAL_MS): void {
+    if (this.flushTimer !== null) return;
+    this.flushTimer = setTimeout(() => {
+      this.flushTimer = null;
+      this.flush(false);
+    }, delayMs);
+  }
+
+  private sliceBatchWithinByteBudget(maxItems: number, maxBytes: number): { batch: AnalyticsEventInput[]; payload: string } {
+    const batch: AnalyticsEventInput[] = [];
+    // Account for wrapper {"events":[...]}
+    let totalBytes = 13;
+    while (this.queue.length > 0 && batch.length < maxItems) {
+      const nextItem = this.queue[0];
+      const serialized = JSON.stringify(nextItem);
+      const itemBytes = serialized.length + (batch.length > 0 ? 1 : 0);
+      if (batch.length > 0 && totalBytes + itemBytes > maxBytes) {
+        break;
+      }
+      this.queue.shift();
+      batch.push(nextItem);
+      totalBytes += itemBytes;
+    }
+    return { batch, payload: JSON.stringify({ events: batch }) };
+  }
+
   private enqueue(event: Omit<AnalyticsEventInput, 'sessionId'>): void {
     if (typeof window === 'undefined') return;
     this.ensureLifecycle();
@@ -187,11 +217,8 @@ class ClientTelemetry {
     });
     if (this.queue.length >= FLUSH_BATCH_SIZE) {
       this.flush(false);
-    } else if (this.flushTimer === null) {
-      this.flushTimer = setTimeout(() => {
-        this.flushTimer = null;
-        this.flush(false);
-      }, FLUSH_INTERVAL_MS);
+    } else {
+      this.scheduleFlush(FLUSH_INTERVAL_MS);
     }
   }
 
@@ -202,8 +229,14 @@ class ClientTelemetry {
     }
     if (this.queue.length === 0 || typeof window === 'undefined') return;
 
-    const batch = this.queue.splice(0, 25);
-    const payload = JSON.stringify({ events: batch });
+    const now = Date.now();
+    if (!useBeacon && now < this.backoffUntilMs) {
+      this.scheduleFlush(Math.max(1000, this.backoffUntilMs - now));
+      return;
+    }
+
+    const { batch, payload } = this.sliceBatchWithinByteBudget(25, MAX_FLUSH_PAYLOAD_BYTES);
+    if (batch.length === 0) return;
 
     if (useBeacon && typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
       try {
@@ -221,8 +254,28 @@ class ClientTelemetry {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: payload,
+        credentials: 'same-origin',
         keepalive: true,
-      }).catch(() => {});
+      })
+        .then((res) => {
+          if (res.ok) {
+            this.consecutiveFlushFailures = 0;
+            this.backoffUntilMs = 0;
+          } else if (res.status === 429 || res.status >= 500) {
+            this.consecutiveFlushFailures = Math.min(this.consecutiveFlushFailures + 1, 6);
+            const delay = Math.min(MAX_BACKOFF_MS, FLUSH_INTERVAL_MS * 2 ** (this.consecutiveFlushFailures - 1));
+            this.backoffUntilMs = Date.now() + delay;
+          }
+        })
+        .catch(() => {
+          this.consecutiveFlushFailures = Math.min(this.consecutiveFlushFailures + 1, 6);
+          const delay = Math.min(MAX_BACKOFF_MS, FLUSH_INTERVAL_MS * 2 ** (this.consecutiveFlushFailures - 1));
+          this.backoffUntilMs = Date.now() + delay;
+        });
+    }
+
+    if (!useBeacon && this.queue.length > 0) {
+      this.scheduleFlush(FLUSH_INTERVAL_MS);
     }
   }
 

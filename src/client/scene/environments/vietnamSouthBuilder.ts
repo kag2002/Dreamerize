@@ -2842,21 +2842,17 @@ function buildTraSuMelaleucaForest(ctx: VietnamBuilderContext): JunkBoatMotion[]
       const n2 = noise2D(mx * 0.58, mz * 0.58, 11.2) * 0.5 + 0.5;
       const poolN = noise2D(mx * 0.13, mz * 0.13, 77.3) * 0.5 + 0.5;
 
-      // Natural organic meandering boat channel + open dark-water wetland puddles peeking between trees (1:1 ref 34 & 100!)
+      // Round 73: Keep duckweed mesh continuous (eliminate 90-degree grid stair-stepping!) and carve the organic boat wake smoothly per-pixel in duckweedMat shader!
       const distChan = Math.abs(mz - channelZ(mx));
-      const chanMargin = 1.95 + 0.95 * n2;
-      if (distChan < chanMargin) continue;
-      if (distChan < chanMargin + 1.15 && n < 0.44) continue;
-      // Carve realistic open reflective wetland water pools inside the flooded forest
-      if (poolN < 0.24 && n2 < 0.52) continue;
-      if (ellipseR > 0.86 && n < 0.38) continue;
+      const chanMargin = 0.62 + 0.38 * n2;
+      if (ellipseR > 0.96) continue;
 
       tmpCol.copy(c1).lerp(c2, clampVal(n * 0.72 + n2 * 0.36));
-      if (distChan < chanMargin + 2.2) tmpCol.lerp(c3, 0.32);
-      if (poolN > 0.74 && n2 > 0.58) tmpCol.lerp(cSedge, 0.28);
+      if (distChan < chanMargin + 2.4) tmpCol.lerp(c3, 0.24);
+      if (poolN > 0.74 && n2 > 0.58) tmpCol.lerp(cSedge, 0.24);
 
-      // Round 59 Fix: Raise above global ocean wave crest (~0.25m) so ocean ripples never swallow the Trà Sư duckweed mat!
-      const yMat = 0.315;
+      // Round 73 Fix: Elevate dense emerald bèo cám mat slightly above coastal water & terrain edge so emerald duckweed blankets the flooded forest floor cleanly!
+      const yMat = 0.355;
       const verts: Array<[number, number, number, number, number]> = [
         [x0, yMat, z0, u0 * 32.0, v0 * 26.0],
         [x0, yMat, z1, u0 * 32.0, v1 * 26.0],
@@ -2883,18 +2879,18 @@ function buildTraSuMelaleucaForest(ctx: VietnamBuilderContext): JunkBoatMotion[]
   const duckweedTex = createDuckweedTexture(ctx.renderer);
   ctx.extraTextures.push(duckweedTex);
 
-  // Round 59 Fix: Glass-still dark tannin-emerald Trà Sư wetland mirror water (removed stretched 115m granite normalMap seam!)
+  // Round 73 Fix: Deep tannin-emerald Trà Sư wetland water (subdued envMapIntensity so narrow boat wake reflects dark forest emerald instead of flat grey sky!)
   const wetlandWaterMat = new THREE.MeshStandardMaterial({
-    color: '#0b2917',
-    roughness: 0.14,
-    metalness: 0.08,
-    envMapIntensity: 0.80
+    color: '#071f11',
+    roughness: 0.24,
+    metalness: 0.06,
+    envMapIntensity: 0.42
   });
   ctx.extraMaterials.push(wetlandWaterMat);
   const wetlandWaterGeo = new THREE.CircleGeometry(57.5, 40);
   wetlandWaterGeo.rotateX(-Math.PI * 0.5);
   wetlandWaterGeo.scale(1.02, 1.0, 0.82);
-  wetlandWaterGeo.translate(cx, 0.285, cz);
+  wetlandWaterGeo.translate(cx, 0.325, cz);
   const wetlandWaterMesh = new THREE.Mesh(wetlandWaterGeo, wetlandWaterMat);
   wetlandWaterMesh.name = 'TraSuWetlandWater';
   wetlandWaterMesh.receiveShadow = true;
@@ -2948,7 +2944,17 @@ function buildTraSuMelaleucaForest(ctx: VietnamBuilderContext): JunkBoatMotion[]
          vec3 dryLeaf = vec3(0.22, 0.19, 0.045);
          vec3 beoCol = mix(deepWet, lushBeo, smoothstep(0.20, 0.78, grain));
          beoCol = mix(beoCol, dryLeaf, smoothstep(0.76, 0.94, g2 * 0.6 + g3 * 0.4) * 0.38);
-         diffuseColor.rgb = mix(diffuseColor.rgb * 0.48, beoCol, 0.76) * (0.58 + 0.56 * dapple);`
+         vec3 duckRgb = mix(diffuseColor.rgb * 0.48, beoCol, 0.76) * (0.58 + 0.56 * dapple);
+         // Sub-pixel organic boat parting wake & dark tannin-emerald wetland mirror pools (0 rectangular stair-step edges!)
+         float chanCenterZ = 395.0 + 5.4 * sin((vDuckWPos.x + 245.0) * 0.055);
+         float dChan = abs(vDuckWPos.z - chanCenterZ);
+         float edgePerturb = (g1 - 0.5) * 1.15 + (g2 - 0.5) * 0.52 + (g3 - 0.5) * 0.22;
+         float wakeDuckweed = smoothstep(0.72, 1.78, dChan + edgePerturb);
+         float puddleNoise = tsNoise(vDuckWPos.xz * 0.14 + vec2(4.2, 9.1));
+         float forestPool = smoothstep(0.18, 0.34, puddleNoise + (g2 - 0.5) * 0.18);
+         float beoCoverage = wakeDuckweed * mix(0.22, 1.0, forestPool);
+         vec3 darkWater = mix(vec3(0.012, 0.048, 0.026), vec3(0.032, 0.095, 0.058), g1 * 0.6 + dapple * 0.4);
+         diffuseColor.rgb = mix(darkWater, duckRgb, beoCoverage);`
       );
   };
   ctx.extraMaterials.push(duckweedMat);
@@ -2971,20 +2977,24 @@ function buildTraSuMelaleucaForest(ctx: VietnamBuilderContext): JunkBoatMotion[]
 
   const traSuBoats: JunkBoatMotion[] = [];
   const sampanSpecs: Array<{ x: number; zOff: number; yaw: number; seed: number }> = [
-    { x: cx + 10.5, zOff: -1.1, yaw: 1.52, seed: 1 },
-    { x: cx - 7.5, zOff: 1.2, yaw: -1.48, seed: 2 },
-    { x: cx + 28.0, zOff: 0.9, yaw: 1.44, seed: 3 },
-    { x: cx - 26.5, zOff: -0.9, yaw: -1.55, seed: 4 }
+    { x: cx + 10.5, zOff: -0.45, yaw: 1.52, seed: 1 },
+    { x: cx - 7.5, zOff: 0.55, yaw: -1.48, seed: 2 },
+    { x: cx + 35.8, zOff: -0.35, yaw: 1.48, seed: 3 },
+    { x: cx + 25.5, zOff: 0.40, yaw: -1.56, seed: 4 },
+    { x: cx - 26.5, zOff: -0.45, yaw: -1.55, seed: 5 }
   ];
   for (let i = 0; i < sampanSpecs.length; i++) {
     const sp = sampanSpecs[i];
     const bz = channelZ(sp.x) + sp.zOff;
     const boatGroup = new THREE.Group();
     boatGroup.name = `TraSuSampan_${i + 1}`;
-    boatGroup.position.set(sp.x, 0.295, bz);
+    // Float hull cleanly atop the y=0.355 emerald duckweed canal surface so prow, gunwales & oar remain fully visible!
+    boatGroup.position.set(sp.x, 0.50, bz);
     boatGroup.rotation.y = sp.yaw;
 
     const sampanMesh = new THREE.Mesh(createXuongBaLaSampanGeometry(sp.seed), sampanMat);
+    // Offset child mesh above y=0.355 duckweed carpet so updateJunkBoats() (which animates boatGroup.position.y around VIETNAM_WATER_LEVEL=0) never submerges the hull!
+    sampanMesh.position.y = 0.54;
     sampanMesh.castShadow = true;
     sampanMesh.receiveShadow = true;
     boatGroup.add(sampanMesh);
@@ -3347,19 +3357,19 @@ function buildTraSuMelaleucaForest(ctx: VietnamBuilderContext): JunkBoatMotion[]
   for (let i = 0; i < 42; i++) {
     const hx = cx + (randWild() - 0.5) * 94;
     const bankSign = randWild() > 0.5 ? 1 : -1;
-    const hz = channelZ(hx) + bankSign * (2.6 + randWild() * 2.4);
-    // Natural clustered floating water-hyacinth foliage pads + subtle low lavender cluster (no tall purple cones!)
-    addColoredCylinder(wildlifeParts, '#2d6822', 0.34, 0.38, 0.04, 7, hx, 0.04, hz);
-    addColoredCylinder(wildlifeParts, '#3a7a28', 0.25, 0.28, 0.04, 6, hx + 0.24, 0.045, hz + 0.16);
-    addColoredCylinder(wildlifeParts, '#275c1d', 0.24, 0.26, 0.04, 6, hx - 0.22, 0.045, hz - 0.14);
+    const hz = channelZ(hx) + bankSign * (2.5 + randWild() * 2.3);
+    // Natural clustered floating water-hyacinth foliage pads + subtle low lavender blooms seated atop y=0.355 duckweed surface!
+    addColoredCylinder(wildlifeParts, '#2d6822', 0.38, 0.42, 0.05, 7, hx, 0.38, hz);
+    addColoredCylinder(wildlifeParts, '#3a7a28', 0.28, 0.32, 0.05, 6, hx + 0.26, 0.385, hz + 0.18);
+    addColoredCylinder(wildlifeParts, '#275c1d', 0.26, 0.30, 0.05, 6, hx - 0.24, 0.385, hz - 0.16);
     if (i % 2 === 0) {
-      addColoredSphere(wildlifeParts, '#8c72b8', 0.075, 5, 4, hx, 0.11, hz, 1.0, 1.35, 1.0);
+      addColoredSphere(wildlifeParts, '#8c72b8', 0.085, 5, 4, hx, 0.45, hz, 1.0, 1.35, 1.0);
     }
-    // Golden-olive Mekong wetland sedge reed tufts (*cỏ năn / lau sậy*) along canal banks!
+    // Golden-olive Mekong wetland sedge reed tufts (*cỏ năn / lau sậy*) emerging cleanly above the duckweed carpet!
     const reedCol = i % 3 === 0 ? '#7c7834' : '#4a6e26';
     for (let r = 0; r < 4; r++) {
       const ra = (r / 4) * Math.PI * 2 + i * 0.7;
-      const rh = 0.85 + randWild() * 0.95;
+      const rh = 0.75 + randWild() * 0.85;
       addColoredCylinder(
         wildlifeParts,
         reedCol,
@@ -3368,7 +3378,7 @@ function buildTraSuMelaleucaForest(ctx: VietnamBuilderContext): JunkBoatMotion[]
         rh,
         4,
         hx + Math.cos(ra) * 0.28,
-        rh * 0.45,
+        0.34 + rh * 0.45,
         hz + Math.sin(ra) * 0.28,
         ra,
         0.16 + (r % 2) * 0.12,

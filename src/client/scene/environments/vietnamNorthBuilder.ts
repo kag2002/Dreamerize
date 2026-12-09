@@ -4293,6 +4293,63 @@ function buildChuaHuongAndSuoiYen(
     // Summit emerald jungle crest
     appendHsCanopyCluster(kx + lean * 0.92, ky + rockH * 0.96, kz, kr * 0.42, 6, 1300 + k * 19);
   }
+  // Round 77 1:1 Craft Upgrade: Clothe the bare Động Hương Tích limestone dome (226, -202) behind Gác Chuông
+  // in lush Hương Sơn emerald mountain jungle + frame the foreground Thiên Trù hillside with tropical shrubs & stone steps
+  const caveTopY = ctx.getHeight(caveX, caveZ);
+  for (let d = 0; d < 18; d++) {
+    const da = (d / 18) * Math.PI * 2 + 0.35;
+    const ringFrac = d < 6 ? 0.38 : d < 12 ? 0.72 : 1.02;
+    const dr = 12.8 * ringFrac;
+    const dy = caveTopY + (d < 6 ? 18.5 : d < 12 ? 14.2 : 9.8) + (d % 3) * 1.15;
+    appendHsCanopyCluster(
+      caveX + Math.cos(da) * dr,
+      dy,
+      caveZ + Math.sin(da) * dr,
+      3.9 + (d % 3) * 0.85,
+      5,
+      1420 + d * 13
+    );
+  }
+  // Summit emerald crown directly capping Động Hương Tích behind Gác Chuông
+  appendHsCanopyCluster(caveX - 1.5, caveTopY + 21.0, caveZ + 1.2, 5.4, 6, 1690);
+  appendHsCanopyCluster(caveX + 3.2, caveTopY + 20.2, caveZ - 1.8, 4.8, 6, 1707);
+
+  // Foreground hillside lush tropical shrubs flanking the Thiên Trù pilgrimage approach (keeping center sightline open)
+  const fgHillShrubs: Array<[number, number, number]> = [
+    [194.2, -157.5, 1.85],
+    [195.4, -159.5, 2.05],
+    [196.8, -161.8, 2.15],
+    [198.4, -164.2, 2.25],
+    [193.5, -161.0, 2.35],
+    [195.2, -164.5, 2.45],
+    [201.5, -157.2, 1.95],
+    [203.2, -159.0, 2.15],
+    [205.4, -161.2, 2.25],
+    [207.8, -163.0, 2.35],
+    [210.8, -164.4, 2.40],
+    [214.5, -165.5, 2.50],
+    [200.5, -155.8, 1.85],
+    [204.2, -156.8, 2.15],
+  ];
+  fgHillShrubs.forEach(([sx, sz, sRad], idx) => {
+    const sy = ctx.getHeight(sx, sz) + 0.95;
+    appendHsCanopyCluster(sx, sy, sz, sRad, 5, 1740 + idx * 17);
+  });
+
+  // Historic stepped stone pilgrimage walkway climbing the foreground approach hill toward Chùa Thiên Trù
+  for (let st = 0; st < 14; st++) {
+    const frac = st / 13;
+    const sx = THREE.MathUtils.lerp(196.2, 204.8, frac);
+    const sz = THREE.MathUtils.lerp(-157.2, -167.4, frac);
+    const sy = ctx.getHeight(sx, sz);
+    stoneParts.push(makeBox(3.2, 0.72, 1.25, sx, sy + 0.08, sz, -0.62));
+    // Low mossy curb stones flanking each pilgrimage step
+    stoneParts.push(
+      makeBox(0.36, 0.85, 1.28, sx - 1.38, sy + 0.24, sz - 0.88, -0.62),
+      makeBox(0.36, 0.85, 1.28, sx + 1.38, sy + 0.24, sz + 0.88, -0.62)
+    );
+  }
+
   const hsFoliageMat = apricotMat;
   addMergedMesh(group, hsFoliageParts, hsFoliageMat, 'ChuaHuongBotanicalForestCanopy', false, true);
 

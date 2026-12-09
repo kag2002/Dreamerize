@@ -72,34 +72,36 @@ export function createLanternInkSkyMaterial(): THREE.ShaderMaterial {
         float y = clamp(d.y, -0.25, 1.0);
         float yPos = max(y, 0.0);
 
-        // 1. Deep Midnight-Indigo -> Twilight Sapphire -> Warm Amber Horizon gradient
-        vec3 zenithCol = vec3(0.004, 0.009, 0.030);
-        vec3 midSkyCol = vec3(0.011, 0.022, 0.068);
-        vec3 lowerIndigo = vec3(0.022, 0.036, 0.092);
-        vec3 col = mix(lowerIndigo, midSkyCol, smoothstep(0.04, 0.34, yPos));
-        col = mix(col, zenithCol, smoothstep(0.28, 0.86, yPos));
+        // 1. Pitch-Black Velvet Night Sky (maximum Yi Peng contrast against fiery orange lanterns)
+        vec3 zenithCol = vec3(0.0002, 0.0001, 0.0001);
+        vec3 midSkyCol = vec3(0.0012, 0.0004, 0.0001);
+        vec3 lowerWarm = vec3(0.012, 0.0025, 0.0002);
+        vec3 col = mix(lowerWarm, midSkyCol, smoothstep(0.02, 0.26, yPos));
+        col = mix(col, zenithCol, smoothstep(0.22, 0.72, yPos));
 
-        // 2. Soft diagonal Milky Way dust band arcing gently across the upper indigo sky
+        // 2. Subtle Warm Golden Stardust high overhead
         float galacticPlane = abs(dot(d, normalize(vec3(0.58, 0.36, -0.73))));
-        float bandMask = exp(-galacticPlane * galacticPlane * 16.0) * smoothstep(0.08, 0.32, yPos);
-        vec2 mwUv = vec2(atan(d.z, d.x) * 2.2, d.y * 5.2);
+        float bandMask = exp(-galacticPlane * galacticPlane * 18.0) * smoothstep(0.16, 0.44, yPos);
+        vec2 mwUv = vec2(d.x * 2.8 + d.z * 1.9, d.y * 4.6 - d.z * 1.4);
         float mwCloud = fbm(mwUv + vec2(1.7, -2.3));
         float mwDetail = fbm(mwUv * 2.4 - vec2(4.1, 3.2));
-        float mwRift = smoothstep(0.32, 0.72, mwCloud) * (1.0 - smoothstep(0.55, 0.85, mwDetail) * 0.45);
-        col += vec3(0.024, 0.042, 0.105) * bandMask * mwRift * 0.95;
+        float mwRift = smoothstep(0.38, 0.78, mwCloud) * (1.0 - smoothstep(0.55, 0.85, mwDetail) * 0.45);
+        col += vec3(0.004, 0.0018, 0.0006) * bandMask * mwRift * 0.45;
 
-        // 3. Warm Festival Amber-Copper Horizon Glow wrapping 360° (strongest toward -Z festival shore)
-        float forwardBias = 0.50 + 0.50 * smoothstep(-0.3, 0.9, -d.z);
-        float hBand = exp(-max(y + 0.015, 0.0) * 10.5) * smoothstep(-0.14, 0.03, y);
-        float pulse = 0.94 + 0.06 * sin(uTime * 0.65 + d.x * 2.4) + uBassEnergy * 0.06;
-        vec3 amberHorizon = mix(vec3(0.11, 0.038, 0.012), vec3(0.26, 0.092, 0.022), forwardBias);
-        col += amberHorizon * hBand * (0.42 + uHorizonGlow * 0.85) * pulse;
+        // 3. Tight Fiery Orange Yi Peng Horizon Glow (stays low so upper sky remains pitch-black!)
+        float forwardBias = 0.55 + 0.45 * smoothstep(-0.3, 0.9, -d.z);
+        float hBand = exp(-max(y + 0.006, 0.0) * 14.0) * smoothstep(-0.08, 0.015, y);
+        float hCore = exp(-max(y + 0.003, 0.0) * 32.0) * smoothstep(-0.06, 0.01, y);
+        float pulse = 0.95 + 0.05 * sin(uTime * 0.65 + d.x * 2.4) + uBassEnergy * 0.06;
+        vec3 amberHorizon = mix(vec3(0.10, 0.018, 0.001), vec3(0.26, 0.048, 0.002), forwardBias);
+        vec3 coreHorizon = mix(vec3(0.18, 0.042, 0.002), vec3(0.42, 0.10, 0.004), forwardBias);
+        col += (amberHorizon * hBand + coreHorizon * hCore * 0.55) * (0.45 + uHorizonGlow * 0.75) * pulse;
 
-        // 4. Luminous Misty Full Moon with Subtle Lunar Maria, Craters & Soft Atmospheric Halo
+        // 4. Golden Harvest Full Moon with Warm Halo
         float moonDot = max(dot(d, moonDir), 0.0);
-        float moonCoronaWide = pow(moonDot, 6.0) * 0.18;
-        float moonCoronaMid = pow(moonDot, 34.0) * 0.30;
-        float moonCoronaInner = pow(moonDot, 150.0) * 0.52;
+        float moonCoronaWide = pow(moonDot, 14.0) * 0.035;
+        float moonCoronaMid = pow(moonDot, 56.0) * 0.085;
+        float moonCoronaInner = pow(moonDot, 220.0) * 0.22;
         float moonDisc = smoothstep(0.99862, 0.99904, moonDot);
         // Subtle procedural lunar maria & cratered highland texture across the moon disc
         vec3 moonRight = normalize(cross(vec3(0.0, 1.0, 0.0), moonDir));
@@ -124,25 +126,25 @@ export function createLanternInkSkyMaterial(): THREE.ShaderMaterial {
         float crRim2 = exp(-pow((crDist2 - 0.19) * 22.0, 2.0)) * 0.06;
         float craterShade = clamp(0.92 - crBowl1 + crRim1 + crRim2 + (mariaFine - 0.5) * 0.14, 0.72, 1.14);
         float limb = 0.78 + 0.22 * sqrt(max(0.0, 1.0 - rDisc * rDisc * 0.85));
-        vec3 moonMariaCol = vec3(0.66, 0.72, 0.82);
-        vec3 moonHighlandCol = vec3(1.24, 1.20, 1.09);
+        vec3 moonMariaCol = vec3(0.82, 0.62, 0.38);
+        vec3 moonHighlandCol = vec3(1.55, 1.18, 0.68);
         vec3 moonSurface = mix(moonMariaCol, moonHighlandCol, smoothstep(0.32, 0.72, maria)) * craterShade * limb;
-        col += vec3(0.20, 0.34, 0.64) * moonCoronaWide;
-        col += vec3(0.46, 0.60, 0.86) * moonCoronaMid;
-        col += vec3(0.84, 0.88, 0.98) * moonCoronaInner;
+        col += vec3(0.38, 0.16, 0.03) * moonCoronaWide;
+        col += vec3(0.68, 0.34, 0.08) * moonCoronaMid;
+        col += vec3(1.15, 0.72, 0.28) * moonCoronaInner;
         col = mix(col, moonSurface, moonDisc);
 
-        // 5. Thin Drifting Nocturnal Clouds catching moonlight silver & warm horizon underglow
+        // 5. Thin Drifting Nocturnal Clouds catching warm fiery lantern underglow
         if (y > 0.01) {
           vec2 cUv1 = d.xz / (y + 0.24) * 1.35 + vec2(uTime * 0.007, uTime * 0.003);
           vec2 cUv2 = d.xz / (y + 0.32) * 2.25 - vec2(uTime * 0.005, uTime * 0.002);
           float c1 = fbm(cUv1);
           float c2 = fbm(cUv2);
           float cloudVal = c1 * 0.65 + c2 * 0.35;
-          float cloudMask = smoothstep(0.54, 0.86, cloudVal) * smoothstep(0.01, 0.16, y) * (1.0 - smoothstep(0.65, 0.95, y) * 0.5);
-          vec3 moonCloudTint = mix(vec3(0.045, 0.072, 0.145), vec3(0.26, 0.34, 0.54), pow(moonDot, 3.2));
-          vec3 warmUnderRim = vec3(0.24, 0.11, 0.04) * exp(-y * 8.0);
-          col = mix(col, moonCloudTint + warmUnderRim, cloudMask * 0.48);
+          float cloudMask = smoothstep(0.56, 0.88, cloudVal) * smoothstep(0.02, 0.18, y) * (1.0 - smoothstep(0.65, 0.95, y) * 0.5);
+          vec3 darkCloudTint = vec3(0.018, 0.007, 0.002);
+          vec3 warmUnderRim = vec3(0.36, 0.10, 0.008) * exp(-y * 6.5);
+          col = mix(col, darkCloudTint + warmUnderRim, cloudMask * 0.42);
         }
 
         // 6. Crisp Pinpoint Twinkling Stars (soft circular points, zero rigid cross sprites)
@@ -241,12 +243,8 @@ export function createLanternMirrorWaterMaterial(): THREE.ShaderMaterial {
         return v;
       }
 
-      // Rotated 5-octave domain-warped capillary wave height field (zero parallel ruler stripes)
-      float waterHeight(vec2 p, float t, float capAtten) {
-        vec2 q = vec2(
-          fbmWater(p * 0.068 + vec2(t * 0.036, -t * 0.024)),
-          fbmWater(p * 0.068 + vec2(5.3, 9.7) + vec2(-t * 0.028, t * 0.031))
-        );
+      // Rotated 5-octave domain-warped capillary wave height field (precomputed domain warp q for 3x faster ALU)
+      float waterHeightWarped(vec2 p, vec2 q, float t, float capAtten) {
         vec2 pw = p + (q - 0.5) * 4.4;
 
         // 5 non-collinear rotated directional wave octaves
@@ -266,11 +264,17 @@ export function createLanternMirrorWaterMaterial(): THREE.ShaderMaterial {
         vec3 moonDir = normalize(uMoonDir);
         float capAtten = exp(-dist * 0.0115);
 
+        // Compute slow domain-warp once per pixel instead of 3x
+        vec2 q = vec2(
+          fbmWater(p * 0.068 + vec2(uTime * 0.036, -uTime * 0.024)),
+          fbmWater(p * 0.068 + vec2(5.3, 9.7) + vec2(-uTime * 0.028, uTime * 0.031))
+        );
+
         // Domain-warped multi-octave finite-difference capillary normal
         float eps = 0.11;
-        float hC = waterHeight(p, uTime, capAtten);
-        float hX = waterHeight(p + vec2(eps, 0.0), uTime, capAtten);
-        float hZ = waterHeight(p + vec2(0.0, eps), uTime, capAtten);
+        float hC = waterHeightWarped(p, q, uTime, capAtten);
+        float hX = waterHeightWarped(p + vec2(eps, 0.0), q, uTime, capAtten);
+        float hZ = waterHeightWarped(p + vec2(0.0, eps), q, uTime, capAtten);
         float dHx = ((hX - hC) / eps) * uRippleStrength * 1.05;
         float dHz = ((hZ - hC) / eps) * uRippleStrength * 1.05;
 
@@ -279,13 +283,13 @@ export function createLanternMirrorWaterMaterial(): THREE.ShaderMaterial {
         float ndotv = max(dot(N, V), 0.0);
         float fresnel = 0.04 + 0.96 * pow(1.0 - ndotv, 4.2);
 
-        // Deep ink-black alpine mirror water catching twilight indigo & warm horizon glow
-        vec3 deepWater = vec3(0.0015, 0.0035, 0.011);
-        vec3 skyIndigo = vec3(0.010, 0.022, 0.062);
-        vec3 horizonAmber = vec3(0.11, 0.042, 0.012);
+        // Glass-still obsidian mirror water reflecting blazing Yi Peng liquid-gold lantern reflections
+        vec3 deepWater = vec3(0.0005, 0.0002, 0.0001);
+        vec3 skyWarm = vec3(0.008, 0.0022, 0.0004);
+        vec3 horizonAmber = vec3(0.16, 0.038, 0.002);
         float forwardBias = (1.0 - smoothstep(-78.0, 24.0, p.y));
-        vec3 reflSky = mix(skyIndigo, horizonAmber, clamp(fresnel * 0.62 * (0.38 + 0.62 * forwardBias), 0.0, 0.72));
-        vec3 col = mix(deepWater, reflSky, fresnel * 0.68);
+        vec3 reflSky = mix(skyWarm, horizonAmber, clamp(fresnel * 0.62 * (0.40 + 0.60 * forwardBias), 0.0, 0.72));
+        vec3 col = mix(deepWater, reflSky, fresnel * 0.58);
 
         // Damp wet-stone & shoreline darkening near piers, islets & outer rocky perimeter
         float rShore = length(p);
@@ -300,45 +304,45 @@ export function createLanternMirrorWaterMaterial(): THREE.ShaderMaterial {
           exp(-dot(p - vec2(-56.0, -52.0), p - vec2(-56.0, -52.0)) * 0.032) +
           exp(-dot(p - vec2(56.0, -52.0), p - vec2(56.0, -52.0)) * 0.032);
         float wetEdge = clamp(shoreDamp * 0.65 + pierDamp * 0.55 + isletDamp * 0.50, 0.0, 0.72);
-        col *= (1.0 - wetEdge * 0.42);
+        col *= (1.0 - wetEdge * 0.48);
 
-        // Mirror-crisp silvery-blue Moon Glitter Path broken across capillary facets
+        // Mirror-crisp silvery-blue Moon Glitter Path broken across capillary facets (no milky grey wash)
         vec3 R = reflect(-V, N);
-        float moonSpecTight = pow(max(dot(R, moonDir), 0.0), 230.0);
-        float moonSpecSoft = pow(max(dot(R, moonDir), 0.0), 48.0);
-        col += vec3(0.80, 0.90, 1.0) * (moonSpecTight * 1.18 + moonSpecSoft * 0.065);
+        float moonSpecTight = pow(max(dot(R, moonDir), 0.0), 320.0);
+        float moonSpecSoft = pow(max(dot(R, moonDir), 0.0), 80.0);
+        col += vec3(0.65, 0.78, 1.0) * (moonSpecTight * 0.85 + moonSpecSoft * 0.020);
 
-        // Rich warm golden-amber shimmering reflection columns from Pagoda, Sky Lanterns, Gates & Hoa Dang
-        float capSparkle = pow(clamp(0.5 + 0.5 * (N.x * 13.5 - N.z * 11.0 + (hC * 14.0)), 0.0, 1.0), 2.3);
-        float glintTight = pow(max(dot(R, normalize(vec3(0.0, 0.14, -0.99))), 0.0), 42.0);
-        float glintSkyL = pow(max(dot(R, normalize(vec3(-0.24, 0.20, -0.95))), 0.0), 24.0);
-        float glintSkyR = pow(max(dot(R, normalize(vec3(0.24, 0.20, -0.95))), 0.0), 24.0);
-        float rippleBreak = 0.28 + 0.72 * capSparkle;
+        // Rich molten-gold & fiery amber shimmering reflection columns from Pagoda, Sky Lanterns, Gates & Hoa Dang
+        float capSparkle = pow(clamp(0.5 + 0.5 * (N.x * 13.5 - N.z * 11.0 + (hC * 14.0)), 0.0, 1.0), 3.0);
+        float glintTight = pow(max(dot(R, normalize(vec3(0.0, 0.14, -0.99))), 0.0), 58.0);
+        float glintSkyL = pow(max(dot(R, normalize(vec3(-0.24, 0.20, -0.95))), 0.0), 34.0);
+        float glintSkyR = pow(max(dot(R, normalize(vec3(0.24, 0.20, -0.95))), 0.0), 34.0);
+        float rippleBreak = 0.14 + 0.86 * capSparkle;
 
-        float colPagoda = exp(-p.x * p.x * 0.018) * (1.0 - smoothstep(-78.0, 18.0, p.y));
-        float colBridge = exp(-(p.x + 24.0) * (p.x + 24.0) * 0.022) * (1.0 - smoothstep(-32.0, 14.0, p.y));
-        float colGate = exp(-(p.x - 28.0) * (p.x - 28.0) * 0.022) * (1.0 - smoothstep(-32.0, 14.0, p.y));
-        float colToriiNW = exp(-(p.x + 56.0) * (p.x + 56.0) * 0.032) * (1.0 - smoothstep(-56.0, -24.0, p.y));
-        float colToriiNE = exp(-(p.x - 56.0) * (p.x - 56.0) * 0.032) * (1.0 - smoothstep(-56.0, -24.0, p.y));
-        float colFlanks = (exp(-(p.x + 48.0) * (p.x + 48.0) * 0.010) + exp(-(p.x - 48.0) * (p.x - 48.0) * 0.010)) * (1.0 - smoothstep(-56.0, 28.0, p.y)) * 0.42;
-        float colShore = (1.0 - smoothstep(-92.0, -28.0, p.y)) * 0.48;
-        float fgLanternGlow = exp(-pow(p.y - 6.0, 2.0) * 0.008) * (0.35 + 0.65 * exp(-p.x * p.x * 0.006)) * 0.28;
+        float colPagoda = exp(-p.x * p.x * 0.024) * (1.0 - smoothstep(-78.0, 16.0, p.y));
+        float colBridge = exp(-(p.x + 24.0) * (p.x + 24.0) * 0.028) * (1.0 - smoothstep(-32.0, 14.0, p.y));
+        float colGate = exp(-(p.x - 28.0) * (p.x - 28.0) * 0.028) * (1.0 - smoothstep(-32.0, 14.0, p.y));
+        float colToriiNW = exp(-(p.x + 56.0) * (p.x + 56.0) * 0.036) * (1.0 - smoothstep(-56.0, -24.0, p.y));
+        float colToriiNE = exp(-(p.x - 56.0) * (p.x - 56.0) * 0.036) * (1.0 - smoothstep(-56.0, -24.0, p.y));
+        float colFlanks = (exp(-(p.x + 48.0) * (p.x + 48.0) * 0.012) + exp(-(p.x - 48.0) * (p.x - 48.0) * 0.012)) * (1.0 - smoothstep(-56.0, 28.0, p.y)) * 0.34;
+        float colShore = (1.0 - smoothstep(-92.0, -28.0, p.y)) * 0.32;
+        float fgLanternGlow = exp(-pow(p.y - 6.0, 2.0) * 0.010) * (0.30 + 0.70 * exp(-p.x * p.x * 0.008)) * 0.22;
 
         // Pinpoint warm lantern capillary micro-glints across dark water
-        float capGlint = pow(clamp(0.5 + 0.5 * (N.x * 18.0 + N.z * 16.0), 0.0, 1.0), 9.0) * (0.35 + 0.65 * forwardBias);
+        float capGlint = pow(clamp(0.5 + 0.5 * (N.x * 18.0 + N.z * 16.0), 0.0, 1.0), 11.0) * (0.35 + 0.65 * forwardBias);
 
         float audioPulse = 1.0 + uBassEnergy * 0.14 + uMidEnergy * 0.10;
-        float warmRefl = (colPagoda * 1.28 + colBridge * 0.68 + colGate * 0.68 + colToriiNW * 0.54 + colToriiNE * 0.54 + colFlanks + colShore + fgLanternGlow) * rippleBreak;
-        float skyLanternShimmer = (glintTight * 0.92 + glintSkyL * 0.48 + glintSkyR * 0.48) * (0.36 + 0.64 * capSparkle);
-        col += vec3(1.06, 0.52, 0.12) * warmRefl * (0.095 + 0.30 * fresnel) * audioPulse;
-        col += vec3(1.18, 0.66, 0.18) * (skyLanternShimmer + capGlint * 0.22) * (0.10 + 0.32 * fresnel) * audioPulse;
+        float warmRefl = (colPagoda * 1.10 + colBridge * 0.70 + colGate * 0.70 + colToriiNW * 0.52 + colToriiNE * 0.52 + colFlanks * 0.85 + colShore * 0.90 + fgLanternGlow * 0.75) * rippleBreak;
+        float skyLanternShimmer = (glintTight * 0.82 + glintSkyL * 0.48 + glintSkyR * 0.48) * (0.22 + 0.78 * capSparkle);
+        col += vec3(2.40, 0.56, 0.018) * warmRefl * (0.045 + 0.24 * fresnel) * audioPulse;
+        col += vec3(2.90, 0.88, 0.032) * (skyLanternShimmer + capGlint * 0.28) * (0.055 + 0.28 * fresnel) * audioPulse;
 
-        // Subtle cool-indigo edge fade into horizon mountain mist
+        // Warm amber-obsidian edge fade into fiery horizon mist
         float farFade = smoothstep(90.0, 290.0, dist);
-        col = mix(col, vec3(0.010, 0.018, 0.048), farFade * 0.68);
+        col = mix(col, vec3(0.022, 0.006, 0.001), farFade * 0.68);
 
-        // Keep mid/close water partially transparent so renderOrder=1 3D mirrored reflections show crisply
-        float alpha = mix(0.52, 0.86, clamp(fresnel * 0.68 + farFade * 0.32, 0.0, 1.0));
+        // Keep water glass-clear so renderOrder=1 mirrored sky lanterns reflect crisply at Yi Peng brightness!
+        float alpha = mix(0.28, 0.62, clamp(fresnel * 0.65 + farFade * 0.35, 0.0, 1.0));
         gl_FragColor = vec4(col, alpha);
       }
     `,
@@ -362,24 +366,24 @@ export function createSilkLanternGlowMaterial(options?: {
   const ribCount = options?.ribCount ?? 10.0;
   const bodyColor =
     hue === 'crimson'
-      ? new THREE.Color(0.88, 0.15, 0.045)
+      ? new THREE.Color(1.95, 0.14, 0.002)
       : hue === 'ivory'
-        ? new THREE.Color(0.98, 0.54, 0.18)
+        ? new THREE.Color(2.15, 0.88, 0.015)
         : hue === 'gold'
-          ? new THREE.Color(0.96, 0.42, 0.070)
-          : new THREE.Color(0.92, 0.33, 0.050);
+          ? new THREE.Color(2.25, 0.80, 0.004)
+          : new THREE.Color(2.10, 0.64, 0.002);
   const edgeColor =
     hue === 'crimson'
-      ? new THREE.Color(0.22, 0.025, 0.010)
+      ? new THREE.Color(0.50, 0.025, 0.001)
       : hue === 'ivory'
-        ? new THREE.Color(0.32, 0.11, 0.025)
-        : new THREE.Color(0.26, 0.065, 0.012);
+        ? new THREE.Color(0.75, 0.22, 0.003)
+        : new THREE.Color(0.72, 0.16, 0.001);
 
   return new THREE.ShaderMaterial({
     uniforms: {
       uTime: { value: 0 },
       uBassEnergy: { value: 0 },
-      uCoreColor: { value: new THREE.Color(1.34, 0.92, 0.40) },
+      uCoreColor: { value: new THREE.Color(3.10, 1.58, 0.08) },
       uBodyColor: { value: bodyColor },
       uEdgeColor: { value: edgeColor },
       uRibCount: { value: ribCount }
@@ -550,9 +554,9 @@ export function createRecessedLatticeWindowMaterial(options?: {
         float grain = 0.94 + 0.06 * sin(vUv.x * 65.0) * cos(vUv.y * 45.0);
         float flicker = 0.93 + 0.07 * sin(uTime * 4.1 + vWorldPos.x * 0.4 + vWorldPos.z * 0.3);
 
-        vec3 outerPaper = vec3(0.38, 0.11, 0.025);
-        vec3 midPaper = vec3(0.95, 0.44, 0.095);
-        vec3 innerHearth = vec3(1.42, 0.98, 0.46);
+        vec3 outerPaper = vec3(0.55, 0.10, 0.010);
+        vec3 midPaper = vec3(1.85, 0.52, 0.032);
+        vec3 innerHearth = vec3(3.40, 1.65, 0.26);
 
         vec3 col = mix(outerPaper, midPaper, smoothstep(0.0, 0.72, hearth));
         col = mix(col, innerHearth, pow(hearth, 1.8) * 0.78);
@@ -664,10 +668,10 @@ export function createWaterLightBounceMaterial(): THREE.ShaderMaterial {
 
         float dist = length(vWorldPos.xz - cameraPosition.xz);
         float distFade = exp(-dist * 0.014);
-        float a = radial * waveMod * distFade * (0.10 + uBassEnergy * 0.035);
+        float a = radial * waveMod * distFade * (0.16 + uBassEnergy * 0.05);
         if (a < 0.003) discard;
 
-        vec3 col = mix(vec3(0.88, 0.36, 0.06), vec3(1.25, 0.72, 0.22), radial);
+        vec3 col = mix(vec3(1.55, 0.44, 0.025), vec3(2.65, 1.18, 0.16), radial);
         gl_FragColor = vec4(col * a, a);
       }
     `,
@@ -852,25 +856,25 @@ export function createHorizonMountainMaterial(): THREE.ShaderMaterial {
         float ndl = max(dot(pertN, moonDir), 0.0);
         float rim = pow(1.0 - max(dot(pertN, V), 0.0), 3.2);
 
-        // Dark forested foothills -> rugged slate-indigo limestone ridges
-        vec3 forestSlope = mix(vec3(0.004, 0.010, 0.014), vec3(0.008, 0.018, 0.028), forestCanopy);
-        vec3 rockFace = mix(vec3(0.009, 0.015, 0.032), vec3(0.022, 0.036, 0.068), ridgeRock * 0.65 + crag * 0.35);
-        float rockExposure = smoothstep(0.32, 0.85, vRidgeHeight + (crag - 0.5) * 0.32);
+        // Dark warm espresso-obsidian silhouettes catching rich fiery orange festival glow at foothills
+        vec3 forestSlope = mix(vec3(0.0010, 0.0006, 0.0004), vec3(0.0028, 0.0014, 0.0008), forestCanopy);
+        vec3 rockFace = mix(vec3(0.0025, 0.0012, 0.0008), vec3(0.0065, 0.0028, 0.0014), ridgeRock * 0.65 + crag * 0.35);
+        float rockExposure = smoothstep(0.35, 0.88, vRidgeHeight + (crag - 0.5) * 0.30);
         vec3 col = mix(forestSlope, rockFace, rockExposure);
 
-        // Cool silver-blue moonlight catching upper craggy ridges & crests
-        col += vec3(0.056, 0.092, 0.185) * (ndl * 0.54 + rim * 0.34) * smoothstep(0.24, 0.92, vRidgeHeight);
+        // Subtle warm golden rim on upper ridge crests
+        col += vec3(0.022, 0.009, 0.002) * (ndl * 0.36 + rim * 0.28) * smoothstep(0.45, 0.96, vRidgeHeight);
 
-        // Subtle warm festival lantern bounce along lower northern foothills
+        // Fiery orange-amber festival glow kissing lower foothills
         float forwardShore = (1.0 - smoothstep(-130.0, -10.0, vWorldPos.z));
         float warmBounce = exp(-max(vWorldPos.y, 0.0) * 0.14) * forwardShore;
-        col += vec3(0.085, 0.034, 0.009) * warmBounce * (0.45 + 0.55 * crag);
+        col += vec3(0.14, 0.032, 0.002) * warmBounce * (0.45 + 0.55 * crag);
 
-        // Subtle nocturnal valley mist separating the 3 mountain rings (inner, mid, distant)
-        float ringSep = smoothstep(140.0, 200.0, vRingRadius) * 0.24 + smoothstep(235.0, 325.0, vRingRadius) * 0.30;
-        float valleyMist = exp(-max(vWorldPos.y + 0.8, 0.0) * 0.15) * (0.58 + 0.42 * crag);
-        vec3 mistCol = mix(vec3(0.012, 0.024, 0.058), vec3(0.052, 0.026, 0.012), forwardShore * 0.45);
-        col = mix(col, mistCol, clamp(valleyMist * 0.62 + ringSep, 0.0, 0.82));
+        // Warm amber-black nocturnal valley haze separating the 3 mountain rings
+        float ringSep = smoothstep(140.0, 200.0, vRingRadius) * 0.22 + smoothstep(235.0, 325.0, vRingRadius) * 0.28;
+        float valleyMist = exp(-max(vWorldPos.y + 0.8, 0.0) * 0.16) * (0.58 + 0.42 * crag);
+        vec3 mistCol = mix(vec3(0.016, 0.0045, 0.0008), vec3(0.085, 0.022, 0.002), forwardShore * 0.62);
+        col = mix(col, mistCol, clamp(valleyMist * 0.58 + ringSep, 0.0, 0.78));
 
         gl_FragColor = vec4(col, 1.0);
       }
@@ -950,8 +954,8 @@ export function createSkyLanternMaterial(isReflection = false): THREE.ShaderMate
         }
         ` : ''}
 
-        // Scale down distant/flank lanterns for clean perspective without confetti clutter
-        float effScale = sc * mix(0.56, 0.96, vRiverWeight);
+        // Full, lush Yi Peng sky lantern scale for an overwhelming canopy of firelight
+        float effScale = sc * mix(0.86, 1.42, vRiverWeight);
 
         // Gentle tilt with breeze
         float tiltX = sin(tSway * 1.15) * 0.11 * uWindStrength;
@@ -1023,42 +1027,42 @@ export function createSkyLanternMaterial(isReflection = false): THREE.ShaderMate
         vec3 V = normalize(cameraPosition - vWorldPos);
         float ndotv = abs(dot(normalize(vNormalDir), V));
 
-        // Internal flame sits near lower third (h ~ 0.20)
-        float coreDelta = (h - 0.20) * 3.1;
-        float coreGlow = exp(-(coreDelta * coreDelta)) * (0.45 + 0.55 * pow(ndotv, 0.65));
-        float upperShade = (1.0 - smoothstep(0.22, 0.96, h));
+        // Internal flame sits tightly at the lower burner opening (h ~ 0.15) so upper 75% glows pure fiery orange!
+        float coreDelta = (h - 0.15) * 4.2;
+        float coreGlow = exp(-(coreDelta * coreDelta)) * (0.48 + 0.52 * pow(ndotv, 0.65));
+        float upperShade = (1.0 - smoothstep(0.28, 0.98, h));
 
         // Bamboo pleats, horizontal washi ribs & subtle paper-fiber grain
         float angle = atan(vLocalPos.z, vLocalPos.x);
-        float ribs = 0.86 + 0.14 * cos(angle * 8.0);
-        float hHoops = 1.0 - 0.24 * smoothstep(0.88, 0.98, abs(sin(h * 3.14159 * 7.0)));
+        float ribs = 0.88 + 0.12 * cos(angle * 8.0);
+        float hHoops = 1.0 - 0.20 * smoothstep(0.88, 0.98, abs(sin(h * 3.14159 * 7.0)));
         float fiber = 0.94 + 0.06 * sin(h * 64.0 + angle * 5.0) * cos(angle * 24.0);
         float rimBand = (1.0 - smoothstep(0.015, 0.06, h));
 
-        // Warm photographic flame-gold core -> rich saffron-amber -> deep vermilion-copper top
-        vec3 coreCol = vec3(1.42, 0.98, 0.40);
-        vec3 midCol = mix(vec3(1.06, 0.36, 0.050), vec3(1.16, 0.52, 0.095), vTint);
-        vec3 topCol = mix(vec3(0.38, 0.08, 0.015), vec3(0.55, 0.14, 0.024), vTint);
+        // Pure molten Yi Peng golden-orange fire (Hue 30-38° through ACES, zero salmon-pink!)
+        vec3 coreCol = vec3(3.15, 1.62, 0.08);
+        vec3 midCol = mix(vec3(1.92, 0.56, 0.001), vec3(2.28, 0.86, 0.003), vTint);
+        vec3 topCol = mix(vec3(0.85, 0.18, 0.0005), vec3(1.18, 0.32, 0.001), vTint);
 
-        vec3 paperCol = mix(topCol, midCol, upperShade * (0.45 + 0.55 * ndotv));
-        paperCol = mix(paperCol, coreCol, coreGlow * 0.78);
+        vec3 paperCol = mix(topCol, midCol, upperShade * (0.50 + 0.50 * ndotv));
+        paperCol = mix(paperCol, coreCol, coreGlow * 0.84);
         paperCol *= ribs * hHoops * fiber * (vFlicker + uMidEnergy * 0.08);
-        paperCol = mix(paperCol, vec3(0.12, 0.05, 0.018), rimBand * 0.80);
+        paperCol = mix(paperCol, vec3(0.12, 0.02, 0.002), rimBand * 0.65);
 
-        // True atmospheric depth attenuation + warm amber-indigo distant blend (never muddy brown silhouettes)
-        float distFade = exp(-vDist * 0.0052);
-        float hazeAmt = clamp(1.0 - exp(-vDist * 0.0048), 0.0, 0.45);
-        vec3 hazeTint = vec3(0.26, 0.13, 0.055);
-        paperCol = mix(paperCol, hazeTint, hazeAmt * 0.42);
+        // Warm deep-orange atmospheric attenuation
+        float distFade = exp(-vDist * 0.0036);
+        float hazeAmt = clamp(1.0 - exp(-vDist * 0.0038), 0.0, 0.36);
+        vec3 hazeTint = vec3(0.45, 0.08, 0.002);
+        paperCol = mix(paperCol, hazeTint, hazeAmt * 0.32);
 
         ${isReflection ? `
-        // Reflected lanterns attenuate strongly with altitude & break along multi-directional water ripple crests
-        float altFade = exp(-vAltitude * 0.068);
-        float reflDistFade = exp(-vDist * 0.0145);
-        float waveSlice = smoothstep(0.18, 0.86, 0.5 + 0.5 * sin(vWorldPos.z * 3.1 + vWorldPos.x * 1.45 + uTime * 2.2));
-        float reflIntensity = 0.46 * altFade * reflDistFade * waveSlice * (0.5 + 0.5 * vRiverWeight);
+        // Mirror-bright Yi Peng upside-down lantern reflections shimmering cleanly on glass-still water!
+        float altFade = exp(-vAltitude * 0.026);
+        float reflDistFade = exp(-vDist * 0.0085);
+        float waveSlice = smoothstep(0.06, 0.72, 0.5 + 0.5 * sin(vWorldPos.z * 2.6 + vWorldPos.x * 1.2 + uTime * 1.8));
+        float reflIntensity = 0.88 * altFade * reflDistFade * (0.45 + 0.55 * waveSlice) * (0.65 + 0.35 * vRiverWeight);
         vec3 finalCol = paperCol * reflIntensity;
-        float alpha = clamp(reflIntensity * 1.1, 0.0, 0.62);
+        float alpha = clamp(reflIntensity * 1.12, 0.0, 0.92);
         if (alpha < 0.008) discard;
         gl_FragColor = vec4(finalCol, alpha);
         ` : `
@@ -1066,8 +1070,8 @@ export function createSkyLanternMaterial(isReflection = false): THREE.ShaderMate
         float topFade = (1.0 - smoothstep(72.0, 104.0, vAltitude));
         float lifeVis = spawnFade * topFade;
         if (lifeVis < 0.12) discard;
-        vec3 baseLantern = paperCol * (0.64 + 0.36 * vRiverWeight);
-        vec3 finalLantern = mix(vec3(0.24, 0.11, 0.05), baseLantern, clamp(distFade * smoothstep(0.12, 0.45, lifeVis), 0.40, 1.0));
+        vec3 baseLantern = paperCol * (0.80 + 0.20 * vRiverWeight);
+        vec3 finalLantern = mix(vec3(0.42, 0.07, 0.002), baseLantern, clamp(distFade * smoothstep(0.12, 0.45, lifeVis), 0.52, 1.0));
         gl_FragColor = vec4(finalLantern, 1.0);
         `}
       }
@@ -1179,34 +1183,34 @@ export function createHoaDangMaterial(isReflection = false): THREE.ShaderMateria
         // Strong warm candle subsurface transmission near center, softening gracefully to outer petal tips
         float coreGlow = exp(-r * 6.2);
 
-        // Refined warm paper-lotus palette (no chalky flat pastel white!)
-        vec3 lotusGold = vec3(1.08, 0.52, 0.10);
-        vec3 lotusCoral = vec3(1.06, 0.34, 0.22);
-        vec3 lotusAmberIvory = vec3(1.12, 0.68, 0.26);
+        // Radiant Yi Peng molten golden-orange & warm coral lotus petals
+        vec3 lotusGold = vec3(2.20, 0.82, 0.004);
+        vec3 lotusCoral = vec3(2.10, 0.34, 0.04);
+        vec3 lotusAmberIvory = vec3(2.30, 1.02, 0.015);
         vec3 petalCol = vTint < 0.5
           ? mix(lotusGold, lotusCoral, vTint * 2.0)
           : mix(lotusCoral, lotusAmberIvory, (vTint - 0.5) * 2.0);
 
         // Warm subsurface glow strongest near center candle, rich darker edge at petal tips
-        vec3 col = petalCol * (0.24 + 0.96 * coreGlow) * vFlicker;
+        vec3 col = petalCol * (0.36 + 1.05 * coreGlow) * vFlicker;
         // Dark lotus leaf base at y < 0.03
         float isBase = (1.0 - smoothstep(0.005, 0.038, h));
-        col = mix(col, vec3(0.025, 0.032, 0.022), isBase * 0.88);
+        col = mix(col, vec3(0.010, 0.012, 0.006), isBase * 0.88);
 
-        // Blazing candle flame core
-        vec3 flameCol = vec3(1.75, 1.28, 0.58) * (1.0 + uBassEnergy * 0.20 + uMidEnergy * 0.12);
+        // Blazing HDR candle flame core
+        vec3 flameCol = vec3(3.30, 1.72, 0.10) * (1.0 + uBassEnergy * 0.22 + uMidEnergy * 0.14);
         col = mix(col, flameCol, isFlame);
 
-        float distFade = exp(-vDist * 0.0115) * vChannelFade;
+        float distFade = exp(-vDist * 0.009) * vChannelFade;
 
         ${isReflection ? `
-        float waveSlice = smoothstep(0.22, 0.86, 0.5 + 0.5 * sin(vWorldPos.z * 4.8 + vWorldPos.x * 2.1 + uTime * 2.4));
-        vec3 reflCol = col * 0.38 * distFade * waveSlice;
-        float a = clamp(0.36 * distFade * waveSlice, 0.0, 0.42);
+        float waveSlice = smoothstep(0.10, 0.78, 0.5 + 0.5 * sin(vWorldPos.z * 4.2 + vWorldPos.x * 1.8 + uTime * 2.0));
+        vec3 reflCol = col * 0.82 * distFade * (0.45 + 0.55 * waveSlice);
+        float a = clamp(0.76 * distFade * (0.45 + 0.55 * waveSlice), 0.0, 0.85);
         if (a < 0.008) discard;
         gl_FragColor = vec4(reflCol, a);
         ` : `
-        vec3 dimSkyHaze = vec3(0.014, 0.025, 0.062);
+        vec3 dimSkyHaze = vec3(0.020, 0.005, 0.001);
         gl_FragColor = vec4(mix(dimSkyHaze, col, distFade), 1.0);
         `}
       }
@@ -1285,17 +1289,17 @@ export function createHoaDangRippleMaterial(): THREE.ShaderMaterial {
         float ring1 = exp(-(d1 * d1)) * (1.0 - t1) * smoothstep(0.08, 0.26, t1);
         float ring2 = exp(-(d2 * d2)) * (1.0 - t2) * smoothstep(0.08, 0.26, t2);
 
-        // Soft warm candlelight glow pool immediately beneath the lotus
-        float corePool = exp(-r * r * 12.0) * 0.28;
+        // Warm golden candlelight glow pool immediately beneath each lotus on dark water
+        float corePool = exp(-r * r * 8.5) * 0.58;
 
-        float ringInt = (ring1 * 0.22 + ring2 * 0.16) * waveBreak;
-        float intensity = (ringInt + corePool) * (1.0 + uBassEnergy * 0.16);
-        float distFade = exp(-vDist * 0.0145);
+        float ringInt = (ring1 * 0.24 + ring2 * 0.16) * waveBreak;
+        float intensity = (ringInt + corePool) * (1.0 + uBassEnergy * 0.18);
+        float distFade = exp(-vDist * 0.0135);
 
-        vec3 warmAmber = vec3(1.05, 0.54, 0.14);
-        vec3 moonCrest = vec3(0.45, 0.56, 0.78);
-        vec3 col = mix(moonCrest, warmAmber, clamp(corePool * 3.2 + (1.0 - r) * 0.65, 0.0, 1.0)) * intensity * distFade;
-        float alpha = clamp(intensity * distFade * 0.55, 0.0, 0.26);
+        vec3 warmAmber = vec3(1.85, 0.58, 0.05);
+        vec3 moonCrest = vec3(0.32, 0.44, 0.72);
+        vec3 col = mix(moonCrest, warmAmber, clamp(corePool * 2.8 + (1.0 - r) * 0.72, 0.0, 1.0)) * intensity * distFade;
+        float alpha = clamp(intensity * distFade * 0.65, 0.0, 0.42);
         if (alpha < 0.006) discard;
 
         gl_FragColor = vec4(col, alpha);
@@ -1354,7 +1358,7 @@ export function createLanternEmberMaterial(): THREE.ShaderMaterial {
         float d = length(c);
         if (d > 0.5) discard;
         float glow = exp(-d * d * 20.0);
-        vec3 col = mix(vec3(1.05, 0.42, 0.06), vec3(1.42, 0.98, 0.42), glow);
+        vec3 col = mix(vec3(1.85, 0.52, 0.025), vec3(3.40, 1.85, 0.35), glow);
         gl_FragColor = vec4(col * glow, glow * vAlpha);
       }
     `,
@@ -1395,7 +1399,7 @@ export function createBrassLanternMaterial(isReflection = false): THREE.ShaderMa
         float phase = aParams.x;
         float speed = aParams.y;
         float swayR = aParams.z * uWindStrength;
-        float sc = aParams.w * 0.85;
+        float sc = aParams.w * 1.24;
         float travelH = max(16.0, aBasePos.w);
 
         float cycY = mod(aBasePos.y + uTime * speed, travelH) + 3.5;
@@ -1475,9 +1479,9 @@ export function createBrassLanternMaterial(isReflection = false): THREE.ShaderMa
         float h = clamp((y + 0.38) / 0.82, 0.0, 1.0);
         float coreDelta = (h - 0.38) * 2.5;
         float core = exp(-(coreDelta * coreDelta));
-        vec3 coreCol = vec3(1.55, 1.12, 0.50);
-        vec3 silkCol = mix(vec3(1.16, 0.46, 0.075), vec3(1.26, 0.64, 0.15), vTint);
-        vec3 glowCol = mix(silkCol, coreCol, core * 0.78) * (vFlicker + uMidEnergy * 0.10);
+        vec3 coreCol = vec3(3.15, 1.62, 0.08);
+        vec3 silkCol = mix(vec3(1.92, 0.58, 0.001), vec3(2.28, 0.88, 0.003), vTint);
+        vec3 glowCol = mix(silkCol, coreCol, core * 0.80) * (vFlicker + uMidEnergy * 0.10);
 
         vec3 brassCol = vec3(0.42, 0.24, 0.08) * (0.75 + 0.65 * core);
         vec3 tasselCol = vec3(0.55, 0.12, 0.06) * (0.65 + 0.35 * vFlicker);
@@ -1488,10 +1492,10 @@ export function createBrassLanternMaterial(isReflection = false): THREE.ShaderMa
         float distFade = exp(-vDist * 0.0095);
 
         ${isReflection ? `
-        float altFade = exp(-vAltitude * 0.062);
-        float waveSlice = smoothstep(0.20, 0.86, 0.5 + 0.5 * sin(vWorldPos.z * 3.3 + vWorldPos.x * 1.5 + uTime * 2.3));
-        float reflIntensity = 0.44 * altFade * distFade * waveSlice;
-        float alpha = clamp(reflIntensity * 1.1, 0.0, 0.65);
+        float altFade = exp(-vAltitude * 0.028);
+        float waveSlice = smoothstep(0.08, 0.74, 0.5 + 0.5 * sin(vWorldPos.z * 2.8 + vWorldPos.x * 1.2 + uTime * 1.9));
+        float reflIntensity = 0.88 * altFade * distFade * (0.45 + 0.55 * waveSlice);
+        float alpha = clamp(reflIntensity * 1.15, 0.0, 0.92);
         if (alpha < 0.008) discard;
         gl_FragColor = vec4(col * reflIntensity, alpha);
         ` : `
@@ -1602,9 +1606,9 @@ export function createHangingLanternMaterial(isReflection = false): THREE.Shader
         float washiGrain = 0.90 + 0.06 * sin(hNormH * 82.0 + sin(az * 7.0)) * cos(az * 28.0) + 0.04 * sin(hNormH * 130.0 - az * 19.0);
         float core = exp(-y * y * 13.5) * (0.32 + 0.68 * pow(ndotv, 1.05));
 
-        vec3 coreCol = vec3(1.36, 0.94, 0.40);
-        vec3 bodyCol = mix(vec3(0.94, 0.34, 0.05), vec3(0.88, 0.16, 0.045), vTint);
-        vec3 edgeCol = mix(vec3(0.28, 0.07, 0.014), vec3(0.24, 0.03, 0.012), vTint);
+        vec3 coreCol = vec3(3.10, 1.58, 0.08);
+        vec3 bodyCol = mix(vec3(2.05, 0.62, 0.002), vec3(1.95, 0.16, 0.002), vTint);
+        vec3 edgeCol = mix(vec3(0.68, 0.15, 0.001), vec3(0.48, 0.025, 0.001), vTint);
         vec3 silkCol = mix(edgeCol, bodyCol, smoothstep(0.08, 0.82, ndotv));
         vec3 col = mix(silkCol, coreCol, core * 0.78) * (vFlicker + uBassEnergy * 0.12 + uMidEnergy * 0.08);
         col *= (1.0 - ribDark * 0.72) * washiGrain;
@@ -1781,7 +1785,7 @@ export function createHorizonLanternMaterial(isReflection = false): THREE.Shader
 
       void main() {
         float phase = aBasePos.w;
-        float sc = aScaleTint.x * 0.85;
+        float sc = aScaleTint.x * 1.28;
 
         float bobY = sin(uTime * 0.95 + phase * 3.1) * 0.24 + sin(uTime * 0.42 + phase) * 0.30;
         float swayX = cos(uTime * 0.65 + phase * 2.3) * 0.16;
@@ -1819,17 +1823,17 @@ export function createHorizonLanternMaterial(isReflection = false): THREE.Shader
         float h = clamp((vLocalPos.y + 0.48) / 0.96, 0.0, 1.0);
         float coreDelta = (h - 0.28) * 2.7;
         float core = exp(-(coreDelta * coreDelta));
-        vec3 coreCol = vec3(1.52, 1.06, 0.45);
-        vec3 outerCol = mix(vec3(1.10, 0.42, 0.06), vec3(1.22, 0.60, 0.12), vTint);
+        vec3 coreCol = vec3(3.10, 1.58, 0.08);
+        vec3 outerCol = mix(vec3(1.92, 0.58, 0.001), vec3(2.25, 0.86, 0.003), vTint);
         vec3 col = mix(outerCol, coreCol, core * 0.74) * (vFlicker + uBassEnergy * 0.14 + uMidEnergy * 0.08);
 
         float distFade = exp(-vDist * 0.0072);
 
         ${isReflection ? `
-        float waveSlice = smoothstep(0.20, 0.86, 0.5 + 0.5 * sin(vWorldPos.z * 3.0 + vWorldPos.x * 1.4 + uTime * 2.2));
-        float alpha = clamp(0.46 * distFade * waveSlice, 0.0, 0.62);
+        float waveSlice = smoothstep(0.08, 0.74, 0.5 + 0.5 * sin(vWorldPos.z * 2.6 + vWorldPos.x * 1.2 + uTime * 1.8));
+        float alpha = clamp(0.86 * distFade * (0.45 + 0.55 * waveSlice), 0.0, 0.90);
         if (alpha < 0.01) discard;
-        gl_FragColor = vec4(col * 0.44 * distFade * waveSlice, alpha);
+        gl_FragColor = vec4(col * 0.84 * distFade * (0.45 + 0.55 * waveSlice), alpha);
         ` : `
         gl_FragColor = vec4(col * distFade, 0.92);
         `}
@@ -1887,7 +1891,7 @@ export function createWaterFireflyMaterial(): THREE.ShaderMaterial {
         float d = length(c);
         if (d > 0.5) discard;
         float glow = exp(-d * d * 22.0);
-        vec3 col = mix(vec3(1.05, 0.62, 0.12), vec3(1.5, 1.25, 0.62), glow);
+        vec3 col = mix(vec3(1.85, 0.78, 0.06), vec3(3.60, 2.20, 0.48), glow);
         gl_FragColor = vec4(col * glow * vPulse, glow * vPulse);
       }
     `,
@@ -1923,7 +1927,7 @@ export function createLanternAuraMaterial(isReflection = false): THREE.ShaderMat
         float phase = aParams.x;
         float speed = aParams.y;
         float swayR = aParams.z * uWindStrength;
-        float sc = aParams.w * 0.85;
+        float sc = aParams.w * 1.24;
         float travelH = max(16.0, aBasePos.w);
 
         float cycY = mod(aBasePos.y + uTime * speed, travelH) + 3.5;
@@ -1981,18 +1985,18 @@ export function createLanternAuraMaterial(isReflection = false): THREE.ShaderMat
         if (r2 > 1.0) discard;
 
         float halo = exp(-r2 * 4.8) * (1.0 - r2);
-        vec3 col = mix(vec3(0.95, 0.36, 0.05), vec3(1.28, 0.78, 0.28), exp(-r2 * 6.0));
+        vec3 col = mix(vec3(1.65, 0.44, 0.025), vec3(2.85, 1.25, 0.18), exp(-r2 * 6.0));
         float distFade = exp(-vDist * 0.0085);
 
         ${isReflection ? `
         float altFade = exp(-vAlt * 0.058);
-        float a = halo * 0.18 * altFade * distFade * (vFlicker + uBassEnergy * 0.14);
+        float a = halo * 0.24 * altFade * distFade * (vFlicker + uBassEnergy * 0.14);
         if (a < 0.004) discard;
         gl_FragColor = vec4(col * a, a);
         ` : `
         float spawnFade = smoothstep(3.5, 6.5, vAlt);
         float topFade = (1.0 - smoothstep(60.0, 82.0, vAlt));
-        float a = halo * 0.22 * spawnFade * topFade * distFade * (vFlicker + uBassEnergy * 0.14);
+        float a = halo * 0.28 * spawnFade * topFade * distFade * (vFlicker + uBassEnergy * 0.14);
         if (a < 0.004) discard;
         gl_FragColor = vec4(col * a, a);
         `}
@@ -2210,7 +2214,7 @@ export function createDeepSkyLanternMaterial(isReflection = false): THREE.Shader
         if (r2 > 0.25) discard;
         float core = exp(-r2 * 26.0);
         float halo = exp(-r2 * 10.0) * 0.45;
-        vec3 col = mix(vec3(1.12, 0.44, 0.06), vec3(1.38, 0.78, 0.24), vTint * 0.5 + core * 0.5);
+        vec3 col = mix(vec3(1.85, 0.56, 0.002), vec3(2.90, 1.45, 0.05), core * 0.55 + vTint * 0.45);
         float a = (core + halo) * vAlpha;
         if (a < 0.006) discard;
         gl_FragColor = vec4(col * a, a);
@@ -2459,7 +2463,7 @@ export function createWishRibbonLanternMaterial(isReflection = false): THREE.Sha
         float phase = aParams.x;
         float speed = aParams.y;
         float swayR = aParams.z * uWindStrength;
-        float sc = aParams.w * 0.86;
+        float sc = aParams.w * 1.22;
         float travelH = max(20.0, aBasePos.w);
 
         float cycY = mod(aBasePos.y + uTime * speed, travelH) + 3.5;
@@ -2529,21 +2533,21 @@ export function createWishRibbonLanternMaterial(isReflection = false): THREE.Sha
         float h = clamp((y + 0.52) / 1.16, 0.0, 1.0);
         float coreDelta = (h - 0.24) * 2.6;
         float core = exp(-(coreDelta * coreDelta));
-        vec3 coreCol = vec3(1.52, 1.10, 0.48);
-        vec3 paperCol = mix(vec3(1.12, 0.44, 0.08), vec3(1.24, 0.62, 0.16), vTint);
-        vec3 lanternCol = mix(paperCol, coreCol, core * 0.76) * (vFlicker + uBassEnergy * 0.14 + uMidEnergy * 0.08);
+        vec3 coreCol = vec3(3.05, 1.55, 0.08);
+        vec3 paperCol = mix(vec3(1.92, 0.58, 0.001), vec3(2.22, 0.84, 0.003), vTint);
+        vec3 lanternCol = mix(paperCol, coreCol, core * 0.74) * (vFlicker + uBassEnergy * 0.14 + uMidEnergy * 0.08);
 
-        vec3 ribbonCol = mix(vec3(0.72, 0.16, 0.06), vec3(0.95, 0.42, 0.10), vTint) * (0.7 + 0.3 * vFlicker);
+        vec3 ribbonCol = mix(vec3(0.85, 0.09, 0.018), vec3(1.15, 0.32, 0.03), vTint) * (0.7 + 0.3 * vFlicker);
         vec3 col = mix(lanternCol, ribbonCol, isRibbon);
 
         float distFade = exp(-vDist * 0.0095);
 
         ${isReflection ? `
-        float altFade = exp(-vAlt * 0.062);
-        float waveSlice = smoothstep(0.20, 0.86, 0.5 + 0.5 * sin(vWorldPos.z * 3.3 + vWorldPos.x * 1.5 + uTime * 2.2));
-        float alpha = clamp(0.44 * altFade * distFade * waveSlice, 0.0, 0.60);
+        float altFade = exp(-vAlt * 0.028);
+        float waveSlice = smoothstep(0.08, 0.74, 0.5 + 0.5 * sin(vWorldPos.z * 2.8 + vWorldPos.x * 1.2 + uTime * 1.9));
+        float alpha = clamp(0.86 * altFade * distFade * (0.45 + 0.55 * waveSlice), 0.0, 0.90);
         if (alpha < 0.01) discard;
-        gl_FragColor = vec4(col * 0.42 * altFade * distFade * waveSlice, alpha);
+        gl_FragColor = vec4(col * 0.84 * altFade * distFade * (0.45 + 0.55 * waveSlice), alpha);
         ` : `
         float spawnFade = smoothstep(3.5, 6.5, vAlt);
         float topFade = (1.0 - smoothstep(62.0, 88.0, vAlt));
@@ -2610,10 +2614,10 @@ export function createShimmerColumnMaterial(): THREE.ShaderMaterial {
         float endFade = smoothstep(0.0, 0.22, along) * (1.0 - smoothstep(0.18, 1.0, along));
         float distFade = exp(-vDist * 0.0085);
 
-        float a = sparkle * widthMask * endFade * vInt * (0.16 + uBassEnergy * 0.06) * distFade;
+        float a = sparkle * widthMask * endFade * vInt * (0.24 + uBassEnergy * 0.08) * distFade;
         if (a < 0.004) discard;
-        vec3 col = mix(vec3(1.05, 0.44, 0.06), vec3(1.38, 0.85, 0.30), sparkle);
-        gl_FragColor = vec4(col * a, clamp(a, 0.0, 0.19));
+        vec3 col = mix(vec3(1.65, 0.48, 0.03), vec3(2.85, 1.35, 0.18), sparkle);
+        gl_FragColor = vec4(col * a, clamp(a, 0.0, 0.28));
       }
     `,
     transparent: true,
@@ -2678,8 +2682,8 @@ export function createPaperBoatMaterial(isReflection = false): THREE.ShaderMater
 
       void main() {
         float core = exp(-length(vLocalPos.xz) * 5.8);
-        vec3 paper = vec3(1.05, 0.56, 0.18);
-        vec3 flame = vec3(1.62, 1.18, 0.54);
+        vec3 paper = vec3(1.75, 0.62, 0.07);
+        vec3 flame = vec3(3.80, 1.95, 0.34);
         vec3 col = mix(paper, flame, core * 0.80) * (vFlicker + uBassEnergy * 0.14);
         float fade = smoothstep(0.0, 0.12, vLife) * (1.0 - smoothstep(0.78, 1.0, vLife));
 

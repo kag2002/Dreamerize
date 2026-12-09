@@ -27,9 +27,10 @@ const (
 	opPing  = 0x9
 	opPong  = 0xA
 
-	defaultMaxPayload   = 16 * 1024
-	defaultMaxFragments = 64
-	defaultSendQueueCap = 32
+	defaultMaxPayload             = 16 * 1024
+	defaultMaxFragments           = 64
+	defaultMaxControlFramesPerMsg = 32
+	defaultSendQueueCap           = 32
 	defaultReadTimeout  = 65 * time.Second
 	defaultPingInterval = 25 * time.Second
 	defaultWriteTimeout = 5 * time.Second
@@ -190,6 +191,7 @@ func (c *Conn) ReadTextMessage() ([]byte, error) {
 	var assembled []byte
 	inFragment := false
 	fragmentCount := 0
+	controlFrames := 0
 
 	for {
 		if c.closed.Load() {
@@ -205,16 +207,32 @@ func (c *Conn) ReadTextMessage() ([]byte, error) {
 			return nil, err
 		}
 
-		// Control frames may be interleaved between fragments.
+		// Control frames may be interleaved between fragments, but cap consecutive
+		// ping/pong frames so clients cannot flood control frames past the outer rate limiter.
 		switch opcode {
 		case opPing:
+			controlFrames++
+			if controlFrames > defaultMaxControlFramesPerMsg {
+				c.sendCloseFrame(1008, "control frame flood")
+				return nil, ErrProtocol
+			}
 			c.sendControl(opPong, payload)
 			continue
 		case opPong:
+			controlFrames++
+			if controlFrames > defaultMaxControlFramesPerMsg {
+				c.sendCloseFrame(1008, "control frame flood")
+				return nil, ErrProtocol
+			}
 			continue
 		case opClose:
 			c.sendCloseFrame(1000, "")
 			return nil, io.EOF
+		case opCont, opText, opBin:
+			// valid data opcodes handled below
+		default:
+			c.sendCloseFrame(1002, "unsupported opcode")
+			return nil, ErrProtocol
 		}
 
 		if !inFragment {

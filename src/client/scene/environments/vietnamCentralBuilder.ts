@@ -3257,9 +3257,9 @@ function buildSonDoongCave(
     [cx - 23.2, floorY + 19.6, cz - 0.5, 5.8, 3.8, 12.2],
     // Seal far-left SW portal gap so bright outdoor terrain never leaks into cavern frame
     [cx - 14.0, floorY + 4.2, cz - 14.2, 5.8, 6.4, 5.4],
-    // Foreground dark boulder shoulders on lower-left and lower-right framing the explorer path
-    [cx - 23.0, floorY + 1.2, cz - 7.8, 4.2, 2.8, 4.0],
-    [cx - 22.4, floorY + 1.6, cz + 7.2, 4.6, 3.2, 4.4]
+    // Foreground dark boulder shoulders on lower-left and lower-right framing the explorer path (widened cleanly outside central sightline)
+    [cx - 23.2, floorY + 0.9, cz - 9.4, 3.8, 2.3, 3.6],
+    [cx - 22.8, floorY + 1.2, cz + 8.8, 4.1, 2.6, 3.9]
   ];
   archFrameSpecs.forEach(([fx, fy, fz, sx, sy, sz], idx) => {
     const fRock = createSculptedRockGeometry(3100 + idx * 29, sx, sy, sz, 2);
@@ -3293,11 +3293,15 @@ function buildSonDoongCave(
   }
   for (let rb = 0; rb < 12; rb++) {
     const rx = cx - 25.2 + (rb % 4) * 1.85 + Math.sin(rb * 2.3) * 0.5;
-    const rz = cz - 5.2 + Math.floor(rb / 4) * 4.4 + Math.cos(rb * 1.9) * 1.1;
-    const slab = createSculptedRockGeometry(3410 + rb * 23, 0.78 + (rb % 3) * 0.42, 0.45 + (rb % 2) * 0.24, 0.68 + (rb % 3) * 0.35, 1);
+    let rz = cz - 5.2 + Math.floor(rb / 4) * 4.4 + Math.cos(rb * 1.9) * 1.1;
+    // Keep the immediate foreground center camera-to-explorer sightline unobstructed
+    if (Math.abs(rz - cz) < 2.6) {
+      rz += rz >= cz ? 2.9 : -2.9;
+    }
+    const slab = createSculptedRockGeometry(3410 + rb * 23, 0.72 + (rb % 3) * 0.36, 0.42 + (rb % 2) * 0.20, 0.64 + (rb % 3) * 0.32, 2);
     slab.rotateY(rb * 1.15);
     slab.rotateZ((rb % 2 === 0 ? 1 : -1) * 0.18);
-    slab.translate(rx, ctx.getHeight(rx, rz) + 0.18, rz);
+    slab.translate(rx, ctx.getHeight(rx, rz) + 0.16, rz);
     calciteParts.push(slab);
   }
 
@@ -3516,9 +3520,12 @@ function buildSonDoongCave(
     let mx: number;
     let mz: number;
     if (isForeground) {
-      // Foreground dark breakdown boulder field along the explorer entry ramp (cx - 28 .. cx - 10)
+      // Foreground dark breakdown boulder field along the explorer entry ramp (keep central explorer sightline corridor clear!)
       mx = cx - 27.0 + rand() * 17.5;
       mz = cz + (rand() - 0.5) * 18.0;
+      if (Math.abs(mz - cz) < 3.4 && mx < cx - 13.5) {
+        mz += (mz >= cz ? 3.8 : -3.8);
+      }
     } else {
       const ma = ((mb - 26) / 49) * Math.PI * 2 + rand() * 0.45;
       const md = mb < 50 ? 11.0 + rand() * 14.0 : 2.5 + rand() * 11.5;
@@ -3526,17 +3533,35 @@ function buildSonDoongCave(
       mz = moundZ + Math.sin(ma) * md;
     }
     if (Math.hypot(mx - campBaseX, mz - campBaseZ) < 10.5) continue;
-    const rx = isForeground ? 0.65 + rand() * 1.35 : 0.7 + rand() * 1.55;
-    const ry = isForeground ? 0.45 + rand() * 1.10 : 0.5 + rand() * 1.25;
-    const rz = isForeground ? 0.65 + rand() * 1.35 : 0.65 + rand() * 1.40;
+    const rx = isForeground ? 0.65 + rand() * 1.15 : 0.7 + rand() * 1.55;
+    const ry = isForeground ? 0.38 + rand() * 0.82 : 0.5 + rand() * 1.25;
+    const rz = isForeground ? 0.65 + rand() * 1.15 : 0.65 + rand() * 1.40;
     const mRock = createSculptedRockGeometry(2200 + mb * 19, rx, ry, rz, 2);
     mRock.rotateX((rand() - 0.5) * 0.65);
     mRock.rotateY(rand() * Math.PI * 2);
     const localDist = Math.hypot(mx - moundX, mz - moundZ);
-    const baseRaise = isForeground ? 0.25 : (localDist < 10.0 ? 1.85 : 0.35);
+    const baseRaise = isForeground ? 0.18 : (localDist < 10.0 ? 1.85 : 0.35);
     mRock.translate(mx, ctx.getHeight(mx, mz) + baseRaise, mz);
-    if (isForeground || localDist > 11.5) rockParts.push(mRock);
-    else mossRockParts.push(mRock);
+    if (isForeground && mx > cx - 18.5) {
+      mossRockParts.push(mRock);
+    } else if (isForeground || localDist > 11.5) {
+      rockParts.push(mRock);
+    } else {
+      mossRockParts.push(mRock);
+    }
+  }
+  // Round 76 (1:1 ref 22_hang_son_doong.jpg): Sunlit emerald mossy limestone ledges flanking the foreground explorer path
+  for (const [lx, lz, lrx, lry, lrz, lseed] of [
+    [cx - 19.5, cz - 4.8, 2.2, 0.85, 1.9, 6101],
+    [cx - 18.8, cz + 4.9, 2.4, 0.92, 2.1, 6102],
+    [cx - 15.2, cz - 5.6, 2.6, 1.05, 2.2, 6103],
+    [cx - 14.6, cz + 5.4, 2.5, 1.02, 2.1, 6104],
+    [cx - 11.8, cz - 3.9, 2.1, 0.95, 1.8, 6105],
+    [cx - 11.2, cz + 4.1, 2.3, 0.98, 2.0, 6106]
+  ] as const) {
+    const ledge = createSculptedRockGeometry(lseed, lrx, lry, lrz, 2);
+    ledge.translate(lx, ctx.getHeight(lx, lz) + lry * 0.42, lz);
+    mossRockParts.push(ledge);
   }
 
   // 3 Grounded Expedition Explorers with Dark Gear Silhouettes & Warm Golden Headlamp Glow along dark boulder trail
@@ -4595,18 +4620,47 @@ function buildPhongNhaGrotto(ctx: VietnamBuilderContext): THREE.Group {
   });
   // Round 63 1:1 Real-Photo Upgrade (ref 23_dong_phong_nha.jpg): Seal the upper-right cave arch rock junction
   // & add jagged overhanging limestone lintel fangs framing the diagonal cave mouth opening
-  const archSealRock = createSculptedRockGeometry(3891, 3.2, 3.4, 2.8, 1);
+  const archSealRock = createSculptedRockGeometry(3891, 3.2, 3.4, 2.8, 2);
   archSealRock.rotateZ(-0.28);
   archSealRock.translate(cx + 9.2, 11.4, cz + 14.8);
   cliffParts.push(colorizeForMerge(archSealRock, '#7d7b74'));
-  for (let kf = 0; kf < 7; kf++) {
-    const t = kf / 6;
-    const fx = cx - 6.8 + t * 14.8;
-    const fy = 4.6 + t * 5.8;
+  for (let kf = 0; kf < 11; kf++) {
+    const t = kf / 10;
+    const fx = cx - 7.4 + t * 15.8;
+    const fy = 4.8 + t * 6.0;
     const fz = cz + 12.2 - Math.sin(t * Math.PI) * 2.2;
-    const fang = createSculptedRockGeometry(3895 + kf * 13, 0.46 + (kf % 2) * 0.22, 1.35 + (kf % 3) * 0.45, 0.44, 0);
-    fang.translate(fx, fy, fz);
-    cliffParts.push(colorizeForMerge(fang, '#4a4a46'));
+    // Tapered travertine limestone stalactite clusters along the diagonal cave mouth lintel (1:1 ref 23 & 92)
+    const fangH = 1.45 + (kf % 3) * 0.52;
+    const fang = new THREE.ConeGeometry(0.22 + (kf % 2) * 0.12, fangH, 6);
+    fang.rotateX(Math.PI);
+    fang.rotateZ((kf % 2 === 0 ? 1 : -1) * 0.06);
+    fang.translate(fx, fy - fangH * 0.35, fz);
+    cliffParts.push(colorizeForMerge(fang, kf % 3 === 0 ? '#8a7a64' : kf % 2 === 0 ? '#6e6558' : '#524e47'));
+    if (kf % 2 === 0) {
+      const sideDrip = new THREE.ConeGeometry(0.14, fangH * 0.68, 5);
+      sideDrip.rotateX(Math.PI);
+      sideDrip.translate(fx + 0.34, fy - fangH * 0.24, fz - 0.35);
+      cliffParts.push(colorizeForMerge(sideDrip, '#625a4e'));
+    }
+  }
+  // Round 81: Sunlit rocky limestone shoreline boulder shelf hugging right portal bank at water level (1:1 ref 23_dong_phong_nha.jpg)
+  for (const [rx, ry, rz, sx, sy, sz, seed, hex] of [
+    [cx + 10.6, 0.35, cz + 16.2, 2.8, 1.35, 2.4, 8811, '#857b68'],
+    [cx + 12.8, 0.65, cz + 18.8, 3.2, 1.75, 2.8, 8812, '#787265'],
+    [cx + 14.5, 0.95, cz + 21.8, 3.5, 2.05, 3.0, 8813, '#6c685e'],
+    [cx - 10.8, 0.28, cz + 17.5, 2.4, 1.15, 2.2, 8814, '#7a7364']
+  ] as const) {
+    const shoreRock = createSculptedRockGeometry(seed, sx, sy, sz, 2);
+    shoreRock.translate(rx, ry, rz);
+    cliffParts.push(colorizeForMerge(shoreRock, hex));
+  }
+  // Round 80: Lush hanging karst ferns & jungle vine curtains draping the bare upper-center cave arch brow
+  for (let br = 0; br < 10; br++) {
+    const bt = br / 9;
+    const bx = cx - 8.6 + bt * 17.6;
+    const by = 10.6 + bt * 3.4 + (br % 2) * 1.8;
+    const bz = cz + 15.8 - Math.sin(bt * Math.PI) * 0.6;
+    appendPnFoliageCluster(bx, by, bz, 2.25 + (br % 3) * 0.55, 5, 420 + br * 13);
   }
   // 3) Clinging cliff-crevice shrubs & crown jungle crest projecting clearly in front of the upper Phong Nha limestone cliff
   for (let v = 0; v < 26; v++) {
@@ -4757,17 +4811,48 @@ function buildPhongNhaGrotto(ctx: VietnamBuilderContext): THREE.Group {
       }
     }
 
-    // Upturned open U-profile bow/stern floor ramps + sculpted carved Dragon-Head Bow Figurehead (*Đầu Rồng Thuyền Phong Nha*)
+    // Upturned open U-profile bow/stern floor ramps: dark weathered timber stern transom (-X, eliminating blocky red Lego slab!) + sculpted crimson-gold Dragon-Head Bow (+X)
     for (const sx of [-1, 1]) {
-      const endFloor = new THREE.BoxGeometry(1.55, 0.12, 0.78);
-      endFloor.rotateZ(sx * 0.42);
+      const endFloor = new THREE.BoxGeometry(1.55, 0.12, 0.92);
+      endFloor.rotateZ(sx * 0.40);
       endFloor.translate(sx * 4.85, 0.36, 0);
-      pushBoatGeo(endFloor, '#6e4526');
-      const prowTip = new THREE.BoxGeometry(0.18, 0.36, 0.56);
-      prowTip.rotateZ(sx * 0.28);
-      prowTip.translate(sx * 5.65, 0.98, 0);
-      pushBoatGeo(prowTip, '#d12c20');
+      pushBoatGeo(endFloor, '#5e3c22');
+      if (sx > 0) {
+        const prowTip = new THREE.BoxGeometry(0.16, 0.34, 0.46);
+        prowTip.rotateZ(0.26);
+        prowTip.translate(5.65, 0.96, 0);
+        pushBoatGeo(prowTip, '#c42e22');
+      } else {
+        // Sloped weathered timber stern plank & carved gunwale cap matching real ref 23_dong_phong_nha.jpg
+        const sternBoard = new THREE.BoxGeometry(0.12, 0.34, 0.96);
+        sternBoard.rotateZ(-0.34);
+        sternBoard.translate(-5.52, 0.72, 0);
+        pushBoatGeo(sternBoard, '#4b311d');
+      }
     }
+    // Seated Phong Nha boatman & passengers wearing white/sky-blue shirts & conical nón lá hats (1:1 ref 23_dong_phong_nha.jpg!)
+    for (const [px, pz, shirtHex, hasHat] of [
+      [-3.35, -0.32, '#eaf0f6', false],
+      [-2.15, 0.28, '#f5f6f8', true],
+      [0.85, -0.26, '#3b82c4', true]
+    ] as const) {
+      const torso = new THREE.CylinderGeometry(0.15, 0.19, 0.56, 6);
+      torso.translate(px, 0.80, pz);
+      pushBoatGeo(torso, shirtHex);
+      const head = new THREE.SphereGeometry(0.12, 6, 5);
+      head.translate(px, 1.18, pz);
+      pushBoatGeo(head, '#deb28c');
+      if (hasHat) {
+        const hat = new THREE.ConeGeometry(0.28, 0.17, 10);
+        hat.translate(px, 1.32, pz);
+        pushBoatGeo(hat, '#e5d4a1');
+      }
+    }
+    // Classic white-and-coral safety life-buoy ring propped beside stern cabin (1:1 ref 23_dong_phong_nha.jpg)
+    const sternBuoy = new THREE.TorusGeometry(0.25, 0.072, 6, 10);
+    sternBuoy.rotateY(Math.PI * 0.45);
+    sternBuoy.translate(-2.45, 0.86, 0.62);
+    pushBoatGeo(sternBuoy, '#f2eee6');
     // Carved upward-sweeping golden-crimson Dragon-Head ornament on the +X bow
     const dragNeck = new THREE.BoxGeometry(0.32, 0.68, 0.28);
     dragNeck.rotateZ(-0.24);

@@ -85,6 +85,8 @@ export interface ISpace {
   /**
    * Optional framework hooks supported by all built-in and BaseWorldScene environments.
    */
+  readonly freeFloatWorld?: boolean;
+  getVerticalBounds?(): { minY: number; maxY: number };
   getScene?(): THREE.Scene;
   getPipeline?(): CinematicPipeline | null;
   setQualityTier?(tier: QualityTier): void;

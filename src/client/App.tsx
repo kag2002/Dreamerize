@@ -1,7 +1,6 @@
 import React, { Suspense, useState, useEffect, useCallback } from 'react';
 import { ShieldCheck } from 'lucide-react';
 import { AuthProvider, useAuth } from './context/AuthContext';
-import { SpaceViewer } from './components/viewer/SpaceViewer';
 import { CommunityRulesModal } from './components/rules/CommunityRulesModal';
 import {
   COMMUNITY_RULES_VERSION,
@@ -13,10 +12,22 @@ import {
   detectGraphicsCapabilities,
   GraphicsCapabilities,
 } from './scene/capabilities/WebGPUCapability';
-import { getBuiltInSpaces } from './scene/framework/SpaceCatalog';
+import { getBuiltInSpaceMeta } from './scene/framework/SpaceCatalogMeta';
 import { telemetryClient } from './services/telemetryClient';
 import { useViewportProfile } from './hooks/useViewportProfile';
 import { useViewerHudStyles } from './components/viewer/viewerHudTokens';
+
+const loadSpaceViewer = () =>
+  import('./components/viewer/SpaceViewer').then((m) => ({ default: m.SpaceViewer }));
+const SpaceViewer = React.lazy(loadSpaceViewer);
+let spaceViewerPreloaded = false;
+function preloadSpaceViewer(): void {
+  if (spaceViewerPreloaded) return;
+  spaceViewerPreloaded = true;
+  loadSpaceViewer().catch(() => {
+    spaceViewerPreloaded = false;
+  });
+}
 
 const AuthModal = React.lazy(() =>
   import('./components/auth/AuthModal').then((m) => ({ default: m.AuthModal }))
@@ -43,7 +54,7 @@ interface SpaceCardItem {
   entity?: SpaceEntity;
 }
 
-const DEFAULT_SPACES: SpaceCardItem[] = getBuiltInSpaces().map((entry) => ({
+const DEFAULT_SPACES: SpaceCardItem[] = getBuiltInSpaceMeta().map((entry) => ({
   id: entry.id,
   slug: entry.slug,
   name: entry.name,
@@ -594,6 +605,8 @@ const LandingPage: React.FC<{ onNavigate: (path: string, spaceEntity?: SpaceEnti
                 <a
                   href={`/space/${space.slug}`}
                   data-testid={`space-card-${space.slug}`}
+                  onMouseEnter={preloadSpaceViewer}
+                  onFocus={preloadSpaceViewer}
                   onClick={(e) => {
                     e.preventDefault();
                     handleEnterSpace(space);
@@ -842,11 +855,29 @@ export default function App() {
           )}
         </Suspense>
       ) : spaceMatch ? (
-        <SpaceViewer
-          slug={decodeURIComponent(spaceMatch[1])}
-          initialSpaceEntity={selectedSpaceEntity}
-          onNavigate={navigate}
-        />
+        <Suspense
+          fallback={
+            <div
+              style={{
+                minHeight: '100dvh',
+                background: '#020617',
+                color: '#94a3b8',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontFamily: 'system-ui, -apple-system, sans-serif',
+              }}
+            >
+              Đang khởi tạo không gian 3D...
+            </div>
+          }
+        >
+          <SpaceViewer
+            slug={decodeURIComponent(spaceMatch[1])}
+            initialSpaceEntity={selectedSpaceEntity}
+            onNavigate={navigate}
+          />
+        </Suspense>
       ) : (
         <LandingPage onNavigate={navigate} />
       )}

@@ -156,6 +156,10 @@ const HUD_STYLES = `
   0% { opacity: 0; transform: translateY(6px) scale(0.98); }
   100% { opacity: 1; transform: translateY(0) scale(1); }
 }
+@keyframes hudPopoverRevealCentered {
+  0% { opacity: 0; transform: translateX(-50%) translateY(6px) scale(0.98); }
+  100% { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
+}
 .spirit-hud-btn {
   transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 120ms ease;
 }
@@ -1855,7 +1859,7 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
                     bottom: 'calc(max(8px, env(safe-area-inset-bottom)) + 56px)',
                     left: '50%',
                     transform: 'translateX(-50%)',
-                    maxWidth: 'min(94vw, 480px)',
+                    maxWidth: 'min(94vw, 540px)',
                     maxHeight: 'calc(100dvh - 76px)',
                     overflowY: 'auto',
                   }
@@ -1863,7 +1867,7 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
                     bottom: '76px',
                     left: '50%',
                     transform: 'translateX(-50%)',
-                    maxWidth: 'min(92vw, 420px)',
+                    maxWidth: 'min(94vw, 540px)',
                   }),
             boxSizing: 'border-box',
             zIndex: 55,
@@ -1873,7 +1877,9 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
             display: 'flex',
             flexDirection: 'column',
             gap: '8px',
-            animation: 'hudPopoverReveal 140ms ease-out',
+            animation: isMobilePortrait
+              ? 'hudPopoverReveal 140ms ease-out'
+              : 'hudPopoverRevealCentered 140ms ease-out',
             ...GLASS_POPOVER_STYLE,
           }}
         >
@@ -1930,7 +1936,7 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
             )}
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '5px', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '5px', flexWrap: isMobilePortrait ? 'wrap' : 'nowrap' }}>
             {discoveryPrefs.pinnedWheel.slice(0, 6).map((slot, idx) => {
               const { label } = resolvePinnedSlotMeta(slot, locale);
               const isDragging = dockDragIdx === idx;
@@ -3243,11 +3249,13 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
             <Smile size={15} />
           </button>
 
-          {/* Signature Skill [E] */}
+          {/* Signature Skill [E] — compact icon button (secondary to Study & Auto Wander) */}
           <button
             type="button"
             data-testid="dock-skill-btn"
             className="spirit-hud-btn"
+            title={t.hud.actionKeyHint}
+            aria-label={t.hud.actionKeyHint}
             onKeyDown={preventSpaceClick}
             onClick={(e) => {
               e.currentTarget.blur();
@@ -3255,24 +3263,116 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
               onReturnFocus();
             }}
             style={{
+              width: isTouch ? '38px' : '34px',
               height: isTouch ? '38px' : '34px',
-              padding: '0 9px',
+              padding: 0,
               borderRadius: '999px',
-              border: '1px solid rgba(255, 255, 255, 0.12)',
-              background: 'rgba(255, 255, 255, 0.08)',
-              color: '#f3f4f6',
-              fontSize: '0.72rem',
-              fontWeight: 600,
+              border: '1px solid rgba(255, 255, 255, 0.08)',
+              background: 'rgba(255, 255, 255, 0.04)',
+              color: '#d1d5db',
               cursor: 'pointer',
               display: 'inline-flex',
               alignItems: 'center',
-              gap: '4px',
-              whiteSpace: 'nowrap',
+              justifyContent: 'center',
+              flexShrink: 0,
             }}
           >
             <Zap size={14} color="#fbbf24" />
-            <span>{isTouch ? (isVi ? 'Chiêu' : 'Skill') : t.hud.actionKeyHint}</span>
           </button>
+
+          {/* Auto Wander (Pet) — promoted primary toggle */}
+          {onTogglePetAutoWander && (
+            <button
+              type="button"
+              data-testid="dock-pet-auto-wander-btn"
+              className="spirit-hud-btn"
+              onKeyDown={preventSpaceClick}
+              onClick={(e) => {
+                e.currentTarget.blur();
+                onTogglePetAutoWander();
+                onReturnFocus();
+              }}
+              title={
+                isVi
+                  ? 'Bật/tắt chế độ Pet tự đi dạo quanh bản đồ (nhấn WASD để lấy lại điều khiển)'
+                  : 'Toggle Pet Auto-Wander (press WASD anytime to take control)'
+              }
+              style={{
+                height: isTouch ? '38px' : '34px',
+                padding: '0 11px',
+                borderRadius: '999px',
+                border: isPetAutoWander
+                  ? '1px solid rgba(52, 211, 153, 0.45)'
+                  : '1px solid rgba(255, 255, 255, 0.14)',
+                background: isPetAutoWander
+                  ? 'rgba(16, 185, 129, 0.22)'
+                  : 'rgba(255, 255, 255, 0.08)',
+                color: isPetAutoWander ? '#d1fae5' : '#f3f4f6',
+                fontSize: '0.73rem',
+                fontWeight: 600,
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '5px',
+                whiteSpace: 'nowrap',
+                flexShrink: 0,
+              }}
+            >
+              <Footprints size={14} color={isPetAutoWander ? '#34d399' : '#d1d5db'} />
+              <span>{isVi ? 'Tự đi dạo' : 'Auto Wander'}</span>
+              {isPetAutoWander && (
+                <span
+                  style={{
+                    width: '5px',
+                    height: '5px',
+                    borderRadius: '999px',
+                    background: '#34d399',
+                  }}
+                />
+              )}
+            </button>
+          )}
+
+          {/* Focus / Self-Study — primary highlighted CTA */}
+          {onEnterFocusWindow && (
+            <button
+              type="button"
+              data-testid="dock-focus-study-btn"
+              className="spirit-hud-btn"
+              onKeyDown={preventSpaceClick}
+              onClick={(e) => {
+                e.currentTarget.blur();
+                setToolsMenuOpen(false);
+                setActiveDockTab(null);
+                setDiscoveryOpen(false);
+                setQuickTrayOpen(false);
+                onUiSelect?.();
+                onEnterFocusWindow();
+              }}
+              title={isVi ? 'Mở cửa sổ tự học tập trung' : 'Open Focus Study Window'}
+              style={{
+                height: isTouch ? '38px' : '34px',
+                padding: '0 12px',
+                borderRadius: '999px',
+                border: '1px solid rgba(255, 255, 255, 0.65)',
+                background: 'rgba(245, 242, 235, 0.94)',
+                color: '#0f172a',
+                boxShadow: '0 4px 14px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.9)',
+                fontSize: '0.74rem',
+                fontWeight: 700,
+                letterSpacing: '-0.01em',
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '5px',
+                whiteSpace: 'nowrap',
+                flexShrink: 0,
+              }}
+            >
+              <Lock size={13} color="#0f172a" />
+              <span>{t.hud.focusLockBtn}</span>
+            </button>
+          )}
         </div>
 
         <HairlineDivider height={18} />

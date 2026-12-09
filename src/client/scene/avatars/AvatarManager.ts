@@ -198,7 +198,11 @@ export class AvatarManager {
     const spawn = space.getSpawnPoint?.();
     if (spawn) {
       const gy = this.safeGroundHeight(spawn.position.x, spawn.position.z, spawn.position.y);
-      this.localPos.set(spawn.position.x, gy, spawn.position.z);
+      const initialY = this.isFreeFloatWorld() ? Math.max(gy, spawn.position.y) : gy;
+      this.localPos.set(spawn.position.x, initialY, spawn.position.z);
+    }
+    if (this.isFreeFloatWorld()) {
+      this.isFlying = true;
     }
 
     this.refreshViewportSize();
@@ -427,16 +431,34 @@ export class AvatarManager {
     };
   }
 
+  private isFreeFloatWorld(): boolean {
+    return Boolean(this.space.freeFloatWorld);
+  }
+
+  private getMaxFlightY(groundY: number): number {
+    const vb = this.space.getVerticalBounds?.();
+    if (vb && Number.isFinite(vb.maxY)) {
+      return Math.max(groundY + 60.0, vb.maxY);
+    }
+    return groundY + 60.0;
+  }
+
   private setFlight(flying: boolean): void {
-    if (this.isFlying === flying) return;
-    this.isFlying = flying;
-    if (!flying) {
+    const effective = this.isFreeFloatWorld() ? true : flying;
+    if (this.isFlying === effective) return;
+    this.isFlying = effective;
+    if (!effective) {
       this.spaceHoldDuration = 0;
     }
-    this.onFlightChange?.(flying);
+    this.onFlightChange?.(effective);
   }
 
   public toggleFlight(): boolean {
+    if (this.isFreeFloatWorld()) {
+      this.manualFlightDisabledInAir = false;
+      this.setFlight(true);
+      return true;
+    }
     const next = !this.isFlying;
     const groundY = this.safeGroundHeight(this.localPos.x, this.localPos.z, this.localPos.y);
     if (next) {
@@ -769,6 +791,10 @@ export class AvatarManager {
         if (isLocal && !this.localInitialized) {
           const gy = this.safeGroundHeight(player.pos[0], player.pos[2], player.pos[1]);
           this.localPos.set(player.pos[0], Math.max(gy, player.pos[1]), player.pos[2]);
+          this.localVelY = 0;
+          if (this.isFreeFloatWorld()) {
+            this.setFlight(true);
+          }
           this.localFacing = player.facing;
           this.localAnimState = player.animState;
           this.localInitialized = true;
@@ -991,7 +1017,7 @@ export class AvatarManager {
     const activeMode: LocomotionMode = localState?.locomotion ?? 'walk';
     const mountSpec = getLocomotionMountSpec(activeMode);
 
-    let maxSpeed = wanderActiveMoving ? 10.5 : (this.keySprint || this.touchSprint) ? 14.5 : 9.5;
+    let maxSpeed = wanderActiveMoving ? 5.2 : (this.keySprint || this.touchSprint) ? 14.5 : 9.5;
     if (localState?.powerUp?.type === 'speed') {
       maxSpeed *= 1.45;
     }
@@ -1057,36 +1083,68 @@ export class AvatarManager {
     }
     this.lastLocomotion = currentLocomotion;
 
+    if (this.isFreeFloatWorld() && !this.isFlying) {
+      this.manualFlightDisabledInAir = false;
+      this.setFlight(true);
+      this.localVelY = 0;
+    }
+
+    const maxFlightY = this.getMaxFlightY(groundY);
+
     if (this.isFlying) {
       this.jumpQueued = false;
       const ascending = !this.inputBlocked && (this.spacePressed || this.keyAscend || this.touchVerticalDir > 0);
       const descending = !this.inputBlocked && (this.keyDescend || this.touchVerticalDir < 0);
 
       if (wanderActiveMoving && !ascending && !descending) {
-        // Silky bird-like soaring: look-ahead terrain clearance + dual-harmonic thermal climb/glide wave
-        const probeX = this.localPos.x + this.localVelX * 2.4;
-        const probeZ = this.localPos.z + this.localVelZ * 2.4;
-        const probeGroundY = this.safeGroundHeight(probeX, probeZ, groundY);
-        const effectiveGroundY = Math.max(groundY, probeGroundY);
-        const soarClearance =
-          6.8 +
-          Math.sin(this.petWanderTime * 0.26) * 3.8 +
-          Math.sin(this.petWanderTime * 0.12 + 1.1) * 1.6;
-        const targetY = effectiveGroundY + Math.max(2.2, soarClearance);
+        if (this.isFreeFloatWorld()) {
+          // 3D free-float soaring between scenic POI altitudes (never plummeting to chasm floor)
+          const pois = this.space.getPointsOfInterest?.();
+          const activePoi =
+            pois && pois.length > 0 ? pois[this.petWanderPoiIndex % pois.length] : null;
+          const baseY =
+            activePoi?.position?.y ?? this.space.getSpawnPoint?.()?.position?.y ?? this.localPos.y;
+          const soarWave =
+            Math.sin(this.petWanderTime * 0.26) * 4.5 +
+            Math.sin(this.petWanderTime * 0.12 + 1.1) * 2.0;
+          const targetY = THREE.MathUtils.clamp(baseY + soarWave, groundY + 2.0, maxFlightY);
+          this.localVelY += (targetY - this.localPos.y) * 1.2 * dt;
+          this.localVelY *= Math.exp(-2.2 * dt);
+          this.localVelY = THREE.MathUtils.clamp(this.localVelY, -14.0, 14.0);
+          this.localPos.y = THREE.MathUtils.clamp(
+            this.localPos.y + this.localVelY * dt,
+            groundY + 2.0,
+            maxFlightY
+          );
+        } else {
+          // Silky bird-like soaring: look-ahead terrain clearance + dual-harmonic thermal climb/glide wave
+          const probeX = this.localPos.x + this.localVelX * 2.4;
+          const probeZ = this.localPos.z + this.localVelZ * 2.4;
+          const probeGroundY = this.safeGroundHeight(probeX, probeZ, groundY);
+          const effectiveGroundY = Math.max(groundY, probeGroundY);
+          const soarClearance =
+            6.8 +
+            Math.sin(this.petWanderTime * 0.26) * 3.8 +
+            Math.sin(this.petWanderTime * 0.12 + 1.1) * 1.6;
+          const targetY = effectiveGroundY + Math.max(2.2, soarClearance);
 
-        this.localVelY += (targetY - this.localPos.y) * 1.5 * dt;
-        this.localVelY *= Math.exp(-2.2 * dt);
-        this.localVelY = THREE.MathUtils.clamp(this.localVelY, -4.2, 4.2);
+          this.localVelY += (targetY - this.localPos.y) * 1.5 * dt;
+          this.localVelY *= Math.exp(-2.2 * dt);
+          this.localVelY = THREE.MathUtils.clamp(this.localVelY, -4.2, 4.2);
 
-        this.localPos.y += this.localVelY * dt;
-        const minBirdFloor = effectiveGroundY + 2.0;
-        if (this.localPos.y < minBirdFloor) {
-          this.localPos.y = minBirdFloor;
-          if (this.localVelY < 0) this.localVelY = 0;
+          this.localPos.y += this.localVelY * dt;
+          const minBirdFloor = effectiveGroundY + 2.0;
+          if (this.localPos.y < minBirdFloor) {
+            this.localPos.y = minBirdFloor;
+            if (this.localVelY < 0) this.localVelY = 0;
+          }
+          this.localPos.y = Math.min(this.localPos.y, maxFlightY);
         }
-        this.localPos.y = Math.min(this.localPos.y, groundY + 60.0);
       } else {
-        const targetVy = ascending ? 11.0 : descending ? -11.0 : 0;
+        const vertSpeed = this.isFreeFloatWorld()
+          ? (this.keySprint || this.touchSprint ? 42.0 : 24.0)
+          : 11.0;
+        const targetVy = ascending ? vertSpeed : descending ? -vertSpeed : 0;
         const vertLerp = 1 - Math.exp(-10.0 * dt);
         this.localVelY = THREE.MathUtils.lerp(this.localVelY, targetVy, vertLerp);
         if (targetVy === 0 && Math.abs(this.localVelY) < 0.05) {
@@ -1094,17 +1152,19 @@ export class AvatarManager {
         }
 
         this.localPos.y += this.localVelY * dt;
-        this.localPos.y = THREE.MathUtils.clamp(this.localPos.y, groundY, groundY + 60.0);
+        this.localPos.y = THREE.MathUtils.clamp(this.localPos.y, groundY, maxFlightY);
 
-        if (this.localPos.y >= groundY + 60.0 && this.localVelY > 0) {
+        if (this.localPos.y >= maxFlightY && this.localVelY > 0) {
           this.localVelY = 0;
         }
 
         if (this.localPos.y <= groundY + 0.05 && descending) {
           this.localPos.y = groundY;
           this.localVelY = 0;
-          this.manualFlightDisabledInAir = false;
-          this.setFlight(false);
+          if (!this.isFreeFloatWorld()) {
+            this.manualFlightDisabledInAir = false;
+            this.setFlight(false);
+          }
         }
       }
     } else {

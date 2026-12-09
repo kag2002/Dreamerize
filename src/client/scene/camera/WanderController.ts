@@ -55,7 +55,7 @@ export class WanderController {
   public readonly lookReturnRate: number;
 
   // Glider state
-  private velocity: THREE.Vector3 = new THREE.Vector3(0, 0, -21.0);
+  private velocity: THREE.Vector3 = new THREE.Vector3(0, 0, -9.0);
   private yaw: number = 0;
   private pitch: number = 0;
   private roll: number = 0;
@@ -83,7 +83,7 @@ export class WanderController {
   ) {
     this.camera = camera;
 
-    this.cruiseSpeed = options.cruiseSpeed ?? 21.0; // Fast initial scenic glide speed
+    this.cruiseSpeed = options.cruiseSpeed ?? 9.0; // Calm scenic glide speed
     this.wanderDistance = options.wanderDistance ?? 8.0;
     this.wanderRadius = options.wanderRadius ?? 3.5;
     this.wanderJitterRate = options.wanderJitterRate ?? 2.0;
@@ -463,7 +463,16 @@ export class WanderController {
     const waveOffset = this.cinematicMode
       ? Math.sin(this.totalElapsedTime * 0.14) * 0.9
       : Math.sin(this.totalElapsedTime * 0.2) * 1.5;
-    const targetY = effectiveGroundHeight + this.cruiseClearance + this.altitudeOffset + waveOffset;
+    let targetY: number;
+    if (space?.freeFloatWorld) {
+      const pois = space.getPointsOfInterest?.();
+      const activePoi =
+        pois && pois.length > 0 ? pois[this.currentPoiIndex % pois.length] : null;
+      const baseFloatY = activePoi?.position?.y ?? space.getSpawnPoint?.()?.position?.y ?? posY;
+      targetY = baseFloatY + this.altitudeOffset + waveOffset;
+    } else {
+      targetY = effectiveGroundHeight + this.cruiseClearance + this.altitudeOffset + waveOffset;
+    }
 
     // Smooth vertical acceleration toward cruising altitude
     const heightDiff = targetY - posY;

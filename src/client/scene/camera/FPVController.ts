@@ -358,22 +358,36 @@ export class FPVController {
     return this.elevationOffset;
   }
 
-  public setElevationOffset(offset: number): void {
+  private getEffectiveMaxElevationOffset(space?: ISpace): number {
+    const vb = space?.getVerticalBounds?.();
+    if (vb && Number.isFinite(vb.minY) && Number.isFinite(vb.maxY) && vb.maxY > vb.minY) {
+      return Math.max(this.maxElevationOffset, vb.maxY - vb.minY);
+    }
+    const worldRadius = space?.getWanderBounds?.()?.radius ?? 0;
+    if (worldRadius > 1000) {
+      return Math.max(this.maxElevationOffset, 2500.0);
+    }
+    return this.maxElevationOffset;
+  }
+
+  public setElevationOffset(offset: number, space?: ISpace): void {
     this.elevatedPerchY = null;
-    this.elevationOffset = Math.max(0, Math.min(this.maxElevationOffset, offset));
+    const maxOffset = this.getEffectiveMaxElevationOffset(space);
+    this.elevationOffset = Math.max(0, Math.min(maxOffset, offset));
   }
 
   public nudgeElevation(deltaMeters: number, space?: ISpace): void {
+    const maxOffset = this.getEffectiveMaxElevationOffset(space);
     if (this.elevatedPerchY !== null) {
       const groundH = space?.getGroundHeight
         ? space.getGroundHeight(this.camera.position.x, this.camera.position.z)
         : 0;
       const base = groundH + this.eyeHeight;
       const adopted = Math.max(0, this.camera.position.y - base);
-      this.elevationOffset = Math.max(0, Math.min(this.maxElevationOffset, adopted));
+      this.elevationOffset = Math.max(0, Math.min(maxOffset, adopted));
       this.elevatedPerchY = null;
     }
-    this.elevationOffset = Math.max(0, Math.min(this.maxElevationOffset, this.elevationOffset + deltaMeters));
+    this.elevationOffset = Math.max(0, Math.min(maxOffset, this.elevationOffset + deltaMeters));
   }
 
   public resetElevationOffset(): void {
@@ -1195,7 +1209,14 @@ export class FPVController {
       (this.isSprinting || this.touchSprinting ? this.sprintSpeed : this.walkSpeed) * this.speedScale;
 
     if (inputMagnitude > 0.05) {
-      this.elevatedPerchY = null;
+      if (this.elevatedPerchY !== null && space?.freeFloatWorld) {
+        const groundAtCurrent = space.getGroundHeight
+          ? space.getGroundHeight(this.camera.position.x, this.camera.position.z)
+          : 0;
+        this.setElevationOffset(this.elevatedPerchY - (groundAtCurrent + this.eyeHeight), space);
+      } else {
+        this.elevatedPerchY = null;
+      }
       this.horizontalHoldTime += dt;
       const boost = this.computeHoldBoostMultiplier(
         this.horizontalHoldTime,
@@ -1274,10 +1295,11 @@ export class FPVController {
     const verticalDir = this.getVerticalDirection();
 
     if (verticalDir !== 0) {
+      const maxOffset = this.getEffectiveMaxElevationOffset(space);
       if (this.elevatedPerchY !== null) {
         this.elevationOffset = Math.max(
           0,
-          Math.min(this.maxElevationOffset, this.camera.position.y - baseElevation)
+          Math.min(maxOffset, this.camera.position.y - baseElevation)
         );
         this.elevatedPerchY = null;
       }
@@ -1293,7 +1315,7 @@ export class FPVController {
       this.elevationOffset = Math.max(
         0,
         Math.min(
-          this.maxElevationOffset,
+          maxOffset,
           this.elevationOffset + verticalDir * this.verticalSpeed * this.speedScale * vBoost * dt
         )
       );

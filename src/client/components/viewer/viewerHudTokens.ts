@@ -192,6 +192,80 @@ export const VIEWER_HUD_CSS = `
   outline-offset: 1px;
 }
 
+.hud-primary-cta {
+  background: rgba(245, 242, 235, 0.94) !important;
+  color: #0f172a !important;
+  border: 1px solid rgba(255, 255, 255, 0.65) !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
+  transition: transform 0.14s ease, background-color 0.14s ease, box-shadow 0.14s ease !important;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .hud-primary-cta:hover:not(:disabled) {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    transform: translateY(-1px);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45), inset 0 1px 0 #ffffff !important;
+  }
+}
+
+.hud-ghost-pill {
+  background: rgba(12, 14, 18, 0.44) !important;
+  border-color: rgba(255, 255, 255, 0.08) !important;
+  opacity: 0.82;
+  transition: opacity 0.18s ease, background-color 0.18s ease, border-color 0.18s ease, transform 0.1s ease !important;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .hud-ghost-pill:hover:not(:disabled) {
+    opacity: 1;
+    background: rgba(18, 21, 28, 0.76) !important;
+    border-color: rgba(255, 255, 255, 0.16) !important;
+  }
+}
+
+.hud-quiet-rail {
+  opacity: 0.32;
+  transition: opacity 0.22s ease, transform 0.22s ease;
+}
+
+.hud-quiet-rail:hover,
+.hud-quiet-rail:focus-within,
+.hud-quiet-rail[data-active="true"] {
+  opacity: 1;
+}
+
+@media (pointer: coarse) {
+  .hud-quiet-rail {
+    opacity: 0.78;
+  }
+}
+
+.hud-audio-group {
+  display: inline-flex;
+  align-items: center;
+}
+
+.hud-audio-tray {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 0;
+  opacity: 0;
+  overflow: hidden;
+  padding-left: 0;
+  pointer-events: none;
+  transition: max-width 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease, padding-left 0.22s ease;
+}
+
+.hud-audio-group:hover .hud-audio-tray,
+.hud-audio-group:focus-within .hud-audio-tray {
+  max-width: 118px;
+  opacity: 1;
+  padding-left: 4px;
+  pointer-events: auto;
+}
+
 .hud-scroll {
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;

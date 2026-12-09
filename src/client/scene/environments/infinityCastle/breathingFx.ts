@@ -432,13 +432,37 @@ interface ThunderRicochetSegment {
   coreMat: THREE.MeshBasicMaterial;
   auraRibbon: THREE.Mesh;
   auraMat: THREE.MeshBasicMaterial;
+  forkRibbon: THREE.Mesh;
+  forkMat: THREE.MeshBasicMaterial;
   sparkLine: THREE.LineSegments;
   sparkMat: THREE.LineBasicMaterial;
+  cometHead: THREE.Mesh;
+  cometMat: THREE.MeshBasicMaterial;
   impactRing: THREE.Mesh;
   impactMat: THREE.ShaderMaterial;
+  pathPoints: Float32Array;
+  stepCount: number;
+  travelDuration: number;
+  impactTriggered: boolean;
+  impactPos: THREE.Vector3;
+  impactColorHex: number;
   age: number;
   duration: number;
   active: boolean;
+}
+
+interface ThunderChainState {
+  sequenceTimer: number;
+  bouncesRemaining: number;
+  bounceCooldown: number;
+  lastAnchor: THREE.Vector3;
+  lastTheta: number;
+  coreColorHex: number;
+  auraColorHex: number;
+  sparkColorHex: number;
+  impactColorHex: number;
+  minRadius: number;
+  maxRadius: number;
 }
 
 const _matP = new THREE.Matrix4();
@@ -610,20 +634,20 @@ export class BreathingFxSystem {
   // Unified shader materials for all Hashira calligraphic Breathing ribbons
   private ribbonMats: THREE.ShaderMaterial[] = [];
 
-  // Thunder Breathing (Lôi Trụ — Phích Lịch Nhất Thiểm: Lục Liên / Bát Liên building-to-building ricochet)
+  // Thunder Breathing & High-Voltage Ricochet (Sét phóng nhanh nảy giữa các tòa nhà)
   private thunderSegments: ThunderRicochetSegment[] = [];
+  private thunderChains: ThunderChainState[] = [];
   private nextThunderSegIdx = 0;
   private thunderLight!: THREE.PointLight;
   private thunderLightFlash = 0;
-  private thunderSequenceTimer = 1.6;
-  private thunderBouncesRemaining = 0;
-  private thunderBounceCooldown = 0;
-  private thunderLastAnchor = new THREE.Vector3();
-  private thunderLastTheta = 0;
   private readonly thunderTmpNext = new THREE.Vector3();
   private readonly thunderTmpPrev = new THREE.Vector3();
   private readonly thunderTmpCur = new THREE.Vector3();
   private readonly thunderTmpPerp2 = new THREE.Vector3();
+  private readonly thunderTmpForkA = new THREE.Vector3();
+  private readonly thunderTmpForkB = new THREE.Vector3();
+  private readonly thunderTmpHeadA = new THREE.Vector3();
+  private readonly thunderTmpHeadB = new THREE.Vector3();
 
   // Wisteria Petals (Hoa Tử Đằng)
   private petalMesh!: THREE.InstancedMesh;
@@ -1214,9 +1238,11 @@ export class BreathingFxSystem {
   }
 
   private buildThunderBreathing(): void {
-    const poolSize = 6;
-    const steps = 18;
-    const maxSparkVerts = 72;
+    const poolSize = 14;
+    const steps = 22;
+    const forkCount = 4;
+    const forkSteps = 4;
+    const maxSparkVerts = 128;
 
     const ribbonIdx: number[] = [];
     for (let i = 0; i < steps; i++) {
@@ -1224,8 +1250,19 @@ export class BreathingFxSystem {
       ribbonIdx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
     }
 
+    const forkIdx: number[] = [];
+    for (let f = 0; f < forkCount; f++) {
+      const baseV = f * (forkSteps + 1) * 2;
+      for (let i = 0; i < forkSteps; i++) {
+        const a = baseV + i * 2;
+        forkIdx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+      }
+    }
+
     const impactRingGeo = new THREE.PlaneGeometry(1, 1, 1, 1);
-    this.disposableGeos.push(impactRingGeo);
+    const cometGeo = new THREE.OctahedronGeometry(1.0, 1);
+    cometGeo.scale(0.85, 0.85, 3.8);
+    this.disposableGeos.push(impactRingGeo, cometGeo);
 
     for (let s = 0; s < poolSize; s++) {
       const coreGeo = new THREE.BufferGeometry();
@@ -1236,12 +1273,19 @@ export class BreathingFxSystem {
       auraGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array((steps + 1) * 2 * 3), 3));
       auraGeo.setIndex(ribbonIdx);
 
+      const forkGeo = new THREE.BufferGeometry();
+      forkGeo.setAttribute(
+        'position',
+        new THREE.BufferAttribute(new Float32Array(forkCount * (forkSteps + 1) * 2 * 3), 3),
+      );
+      forkGeo.setIndex(forkIdx);
+
       const sparkGeo = new THREE.BufferGeometry();
       sparkGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(maxSparkVerts * 3), 3));
-      this.disposableGeos.push(coreGeo, auraGeo, sparkGeo);
+      this.disposableGeos.push(coreGeo, auraGeo, forkGeo, sparkGeo);
 
       const coreMat = new THREE.MeshBasicMaterial({
-        color: 0xfff8c8,
+        color: 0xffffff,
         transparent: true,
         opacity: 0,
         blending: THREE.AdditiveBlending,
@@ -1249,7 +1293,15 @@ export class BreathingFxSystem {
         side: THREE.DoubleSide,
       });
       const auraMat = new THREE.MeshBasicMaterial({
-        color: 0xffb824,
+        color: 0x00e5ff,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+      const forkMat = new THREE.MeshBasicMaterial({
+        color: 0x9ef7ff,
         transparent: true,
         opacity: 0,
         blending: THREE.AdditiveBlending,
@@ -1257,7 +1309,14 @@ export class BreathingFxSystem {
         side: THREE.DoubleSide,
       });
       const sparkMat = new THREE.LineBasicMaterial({
-        color: 0xfff4a8,
+        color: 0xd8fcff,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
+      const cometMat = new THREE.MeshBasicMaterial({
+        color: 0xffffff,
         transparent: true,
         opacity: 0,
         blending: THREE.AdditiveBlending,
@@ -1268,90 +1327,153 @@ export class BreathingFxSystem {
         fragmentShader: CLASH_RIPPLE_FRAGMENT,
         uniforms: {
           uProgress: { value: 1.0 },
-          uColor: { value: new THREE.Color(0xffe066) },
+          uColor: { value: new THREE.Color(0x38f2ff) },
         },
         transparent: true,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
         side: THREE.DoubleSide,
       });
-      this.disposableMats.push(coreMat, auraMat, sparkMat, impactMat);
+      this.disposableMats.push(coreMat, auraMat, forkMat, sparkMat, cometMat, impactMat);
 
       const coreRibbon = new THREE.Mesh(coreGeo, coreMat);
       coreRibbon.frustumCulled = false;
       coreRibbon.visible = false;
-      coreRibbon.renderOrder = 6;
+      coreRibbon.renderOrder = 7;
 
       const auraRibbon = new THREE.Mesh(auraGeo, auraMat);
       auraRibbon.frustumCulled = false;
       auraRibbon.visible = false;
-      auraRibbon.renderOrder = 5;
+      auraRibbon.renderOrder = 6;
+
+      const forkRibbon = new THREE.Mesh(forkGeo, forkMat);
+      forkRibbon.frustumCulled = false;
+      forkRibbon.visible = false;
+      forkRibbon.renderOrder = 7;
 
       const sparkLine = new THREE.LineSegments(sparkGeo, sparkMat);
       sparkLine.frustumCulled = false;
       sparkLine.visible = false;
-      sparkLine.renderOrder = 6;
+      sparkLine.renderOrder = 7;
+
+      const cometHead = new THREE.Mesh(cometGeo, cometMat);
+      cometHead.frustumCulled = false;
+      cometHead.visible = false;
+      cometHead.renderOrder = 8;
 
       const impactRing = new THREE.Mesh(impactRingGeo, impactMat);
       impactRing.visible = false;
-      impactRing.renderOrder = 6;
+      impactRing.renderOrder = 7;
 
-      this.group.add(coreRibbon, auraRibbon, sparkLine, impactRing);
+      this.group.add(coreRibbon, auraRibbon, forkRibbon, sparkLine, cometHead, impactRing);
       this.thunderSegments.push({
         coreRibbon,
         coreMat,
         auraRibbon,
         auraMat,
+        forkRibbon,
+        forkMat,
         sparkLine,
         sparkMat,
+        cometHead,
+        cometMat,
         impactRing,
         impactMat,
+        pathPoints: new Float32Array((steps + 1) * 3),
+        stepCount: steps,
+        travelDuration: 0.065,
+        impactTriggered: false,
+        impactPos: new THREE.Vector3(),
+        impactColorHex: 0x38f2ff,
         age: 99,
-        duration: 0.6,
+        duration: 0.55,
         active: false,
       });
     }
 
-    this.thunderLight = new THREE.PointLight(0xffe066, 0, 150, 1.35);
+    // Two independent high-speed lightning chains bouncing across surrounding shoji towers:
+    // Chain 0: Electric Cyan-White high-voltage plasma arcs (contrasts sharply against warm shoji glow)
+    // Chain 1: Golden-White Thunder Breathing arcs (Phích Lịch Nhất Thiểm — Lục Liên / Bát Liên)
+    this.thunderChains = [
+      {
+        sequenceTimer: 0.25,
+        bouncesRemaining: 0,
+        bounceCooldown: 0,
+        lastAnchor: new THREE.Vector3(),
+        lastTheta: 0,
+        coreColorHex: 0xf4ffff,
+        auraColorHex: 0x00e5ff,
+        sparkColorHex: 0x8ef9ff,
+        impactColorHex: 0x38f2ff,
+        minRadius: 16,
+        maxRadius: 46,
+      },
+      {
+        sequenceTimer: 0.95,
+        bouncesRemaining: 0,
+        bounceCooldown: 0,
+        lastAnchor: new THREE.Vector3(),
+        lastTheta: Math.PI,
+        coreColorHex: 0xfffef2,
+        auraColorHex: 0xffd026,
+        sparkColorHex: 0xfff39e,
+        impactColorHex: 0xffe066,
+        minRadius: 20,
+        maxRadius: 54,
+      },
+    ];
+
+    this.thunderLight = new THREE.PointLight(0x66f0ff, 0, 220, 1.25);
     this.group.add(this.thunderLight);
   }
 
-  private pickCastleBuildingAnchor(theta: number, out: THREE.Vector3): void {
-    // Anchor on the surrounding Infinity Castle tower walls & balconies around the player's local combat zone
-    const r = 20 + Math.random() * 24;
-    const y = this.combatAnchor.y + (Math.random() - 0.5) * 56;
+  private pickCastleBuildingAnchor(
+    theta: number,
+    minRadius: number,
+    maxRadius: number,
+    out: THREE.Vector3,
+  ): void {
+    // Anchor on the surrounding Infinity Castle tower walls, balconies & inverted pagodas
+    const r = minRadius + Math.random() * (maxRadius - minRadius);
+    const y = this.combatAnchor.y + (Math.random() - 0.5) * 68;
     out.set(
       this.combatAnchor.x + Math.cos(theta) * r,
-      THREE.MathUtils.clamp(y, -85, 85),
+      THREE.MathUtils.clamp(y, -220, 220),
       this.combatAnchor.z + Math.sin(theta) * r,
     );
   }
 
-  private startThunderRicochetSequence(): void {
-    this.thunderLastTheta = Math.random() * Math.PI * 2;
-    this.pickCastleBuildingAnchor(this.thunderLastTheta, this.thunderLastAnchor);
-    this.thunderBouncesRemaining = 5 + Math.floor(Math.random() * 4); // 5–8 bounces (Lục Liên / Bát Liên)
-    this.thunderBounceCooldown = 0;
+  private startThunderRicochetSequence(chain: ThunderChainState): void {
+    chain.lastTheta = Math.random() * Math.PI * 2;
+    this.pickCastleBuildingAnchor(chain.lastTheta, chain.minRadius, chain.maxRadius, chain.lastAnchor);
+    chain.bouncesRemaining = 7 + Math.floor(Math.random() * 5); // 7–11 rapid ricochets between buildings
+    chain.bounceCooldown = 0;
   }
 
-  private fireNextThunderBounce(): void {
-    // Leap across the chasm to an opposite/diagonal tower facade (0.55π .. 1.45π sweep)
-    this.thunderLastTheta += Math.PI * (0.55 + Math.random() * 0.9);
-    this.pickCastleBuildingAnchor(this.thunderLastTheta, this.thunderTmpNext);
+  private fireNextThunderBounce(chain: ThunderChainState): void {
+    // Ricochet sharply across the open chasm to an opposite/diagonal tower facade (0.45π .. 1.35π sweep)
+    chain.lastTheta += Math.PI * (0.45 + Math.random() * 0.9) * (Math.random() < 0.5 ? 1 : -1);
+    this.pickCastleBuildingAnchor(chain.lastTheta, chain.minRadius, chain.maxRadius, this.thunderTmpNext);
 
     const seg = this.thunderSegments[this.nextThunderSegIdx % this.thunderSegments.length];
     this.nextThunderSegIdx++;
 
-    const start = this.thunderLastAnchor;
+    const start = chain.lastAnchor;
     const end = this.thunderTmpNext;
-    const steps = 18;
+    const steps = seg.stepCount;
+    const forkCount = 4;
+    const forkSteps = 4;
 
     const coreArr = (seg.coreRibbon.geometry.attributes.position as THREE.BufferAttribute).array as Float32Array;
     const auraArr = (seg.auraRibbon.geometry.attributes.position as THREE.BufferAttribute).array as Float32Array;
+    const forkArr = (seg.forkRibbon.geometry.attributes.position as THREE.BufferAttribute).array as Float32Array;
     const sparkArr = (seg.sparkLine.geometry.attributes.position as THREE.BufferAttribute).array as Float32Array;
+    const pathPts = seg.pathPoints;
+    forkArr.fill(0);
     sparkArr.fill(0);
 
-    // Build two orthogonal cross-section axes so the lightning ribbon looks volumetric from ANY camera angle
+    // Build two orthogonal cross-section axes so the lightning ribbon looks volumetric from ANY 360° angle
+    const dist = Math.max(4, start.distanceTo(end));
     const boltDir = _vecTmpA.subVectors(end, start).normalize();
     const perp1 = _vecTmpB.set(0, 1, 0).cross(boltDir);
     if (perp1.lengthSq() < 0.01) perp1.set(1, 0, 0);
@@ -1360,7 +1482,7 @@ export class BreathingFxSystem {
 
     let vCursor = 0;
     const pushSpark = (ax: number, ay: number, az: number, bx: number, by: number, bz: number) => {
-      if (vCursor + 2 > 72) return;
+      if (vCursor + 2 > 128) return;
       const o = vCursor * 3;
       sparkArr[o] = ax;
       sparkArr[o + 1] = ay;
@@ -1374,6 +1496,10 @@ export class BreathingFxSystem {
     const prev = this.thunderTmpPrev.copy(start);
     const cur = this.thunderTmpCur;
 
+    // Seed endpoint 0
+    pathPts[0] = start.x;
+    pathPts[1] = start.y;
+    pathPts[2] = start.z;
     coreArr[0] = start.x;
     coreArr[1] = start.y;
     coreArr[2] = start.z;
@@ -1387,20 +1513,38 @@ export class BreathingFxSystem {
     auraArr[4] = start.y;
     auraArr[5] = start.z;
 
+    // Sharp multi-frequency jagged lightning spine (macro kink + high-voltage micro crackle)
+    let kink1 = 0;
+    let kink2 = 0;
+    const macroScale = Math.min(8.5, dist * 0.14);
+    let usedForks = 0;
+
     for (let i = 1; i <= steps; i++) {
       const t = i / steps;
       cur.lerpVectors(start, end, t);
       if (i < steps) {
-        const amp = Math.sin(t * Math.PI) * 3.6;
-        cur.x += (Math.random() - 0.5) * amp;
-        cur.y += (Math.random() - 0.5) * amp;
-        cur.z += (Math.random() - 0.5) * amp;
+        const env = Math.sin(t * Math.PI);
+        kink1 = kink1 * 0.42 + (Math.random() - 0.5) * macroScale * env;
+        kink2 = kink2 * 0.42 + (Math.random() - 0.5) * macroScale * env;
+        // Occasional sharp lightning elbow snap
+        if (Math.random() < 0.28) {
+          kink1 += (Math.random() < 0.5 ? -1 : 1) * macroScale * 0.55 * env;
+        }
+        cur.x += perp1.x * kink1 + perp2.x * kink2;
+        cur.y += perp1.y * kink1 + perp2.y * kink2;
+        cur.z += perp1.z * kink1 + perp2.z * kink2;
       }
+
+      const pOff = i * 3;
+      pathPts[pOff] = cur.x;
+      pathPts[pOff + 1] = cur.y;
+      pathPts[pOff + 2] = cur.z;
 
       pushSpark(prev.x, prev.y, prev.z, cur.x, cur.y, cur.z);
 
-      const coreHalfW = Math.sin(t * Math.PI) * 0.55 + 0.12;
-      const auraHalfW = Math.sin(t * Math.PI) * 1.25 + 0.24;
+      const widthEnv = Math.sin(t * Math.PI) * 0.75 + 0.25;
+      const coreHalfW = widthEnv * 0.72 + 0.16;
+      const auraHalfW = widthEnv * 1.95 + 0.38;
       const rOff = i * 6;
       coreArr[rOff] = cur.x - perp1.x * coreHalfW;
       coreArr[rOff + 1] = cur.y - perp1.y * coreHalfW;
@@ -1416,39 +1560,108 @@ export class BreathingFxSystem {
       auraArr[rOff + 4] = cur.y + perp2.y * auraHalfW;
       auraArr[rOff + 5] = cur.z + perp2.z * auraHalfW;
 
-      // Occasional branching electric discharge forks along the dash trail
-      if (i > 2 && i < steps - 2 && Math.random() < 0.35) {
-        const fx = (Math.random() - 0.5) * 9;
-        const fy = (Math.random() - 0.5) * 9;
-        const fz = (Math.random() - 0.5) * 9;
-        pushSpark(cur.x, cur.y, cur.z, cur.x + fx * 0.55, cur.y + fy * 0.55, cur.z + fz * 0.55);
-        pushSpark(cur.x + fx * 0.55, cur.y + fy * 0.55, cur.z + fz * 0.55, cur.x + fx, cur.y + fy, cur.z + fz);
+      // Build 3D volumetric jagged lightning forks branching off the main bolt
+      if (usedForks < forkCount && i >= 3 && i <= steps - 3 && (Math.random() < 0.34 || i === steps - 4)) {
+        const fBase = usedForks * (forkSteps + 1) * 6;
+        const forkLen = 8 + Math.random() * 14;
+        const sideA = (Math.random() - 0.5) * 2.0;
+        const sideB = (Math.random() - 0.5) * 2.0;
+        this.thunderTmpForkA.copy(cur);
+        this.thunderTmpForkB
+          .copy(cur)
+          .addScaledVector(boltDir, forkLen * 0.6)
+          .addScaledVector(perp1, sideA * forkLen * 0.55)
+          .addScaledVector(perp2, sideB * forkLen * 0.55);
+
+        for (let fs = 0; fs <= forkSteps; fs++) {
+          const ft = fs / forkSteps;
+          const fx = THREE.MathUtils.lerp(this.thunderTmpForkA.x, this.thunderTmpForkB.x, ft) +
+            (fs > 0 && fs < forkSteps ? (Math.random() - 0.5) * 2.8 : 0);
+          const fy = THREE.MathUtils.lerp(this.thunderTmpForkA.y, this.thunderTmpForkB.y, ft) +
+            (fs > 0 && fs < forkSteps ? (Math.random() - 0.5) * 2.8 : 0);
+          const fz = THREE.MathUtils.lerp(this.thunderTmpForkA.z, this.thunderTmpForkB.z, ft) +
+            (fs > 0 && fs < forkSteps ? (Math.random() - 0.5) * 2.8 : 0);
+          const fw = (1.0 - ft * 0.85) * 0.42;
+          const fo = fBase + fs * 6;
+          forkArr[fo] = fx - perp2.x * fw;
+          forkArr[fo + 1] = fy - perp2.y * fw;
+          forkArr[fo + 2] = fz - perp2.z * fw;
+          forkArr[fo + 3] = fx + perp2.x * fw;
+          forkArr[fo + 4] = fy + perp2.y * fw;
+          forkArr[fo + 5] = fz + perp2.z * fw;
+        }
+        usedForks++;
+      }
+
+      // Fine high-voltage crackling filaments
+      if (i > 1 && i < steps - 1 && Math.random() < 0.42) {
+        const fx = (Math.random() - 0.5) * 12;
+        const fy = (Math.random() - 0.5) * 12;
+        const fz = (Math.random() - 0.5) * 12;
+        pushSpark(cur.x, cur.y, cur.z, cur.x + fx * 0.52, cur.y + fy * 0.52, cur.z + fz * 0.52);
+        pushSpark(cur.x + fx * 0.52, cur.y + fy * 0.52, cur.z + fz * 0.52, cur.x + fx, cur.y + fy, cur.z + fz);
       }
 
       prev.copy(cur);
     }
 
+    // Impact starburst electric discharge rays radiating from the hit building wall
+    for (let ray = 0; ray < 8; ray++) {
+      const ang = (ray / 8) * Math.PI * 2 + Math.random() * 0.45;
+      const rLen = 5.5 + Math.random() * 7.5;
+      const mx = end.x + (perp1.x * Math.cos(ang) + perp2.x * Math.sin(ang)) * rLen * 0.5 - boltDir.x * 2.0;
+      const my = end.y + (perp1.y * Math.cos(ang) + perp2.y * Math.sin(ang)) * rLen * 0.5 - boltDir.y * 2.0;
+      const mz = end.z + (perp1.z * Math.cos(ang) + perp2.z * Math.sin(ang)) * rLen * 0.5 - boltDir.z * 2.0;
+      const ex = end.x + (perp1.x * Math.cos(ang) + perp2.x * Math.sin(ang)) * rLen - boltDir.x * 3.5;
+      const ey = end.y + (perp1.y * Math.cos(ang) + perp2.y * Math.sin(ang)) * rLen - boltDir.y * 3.5;
+      const ez = end.z + (perp1.z * Math.cos(ang) + perp2.z * Math.sin(ang)) * rLen - boltDir.z * 3.5;
+      pushSpark(end.x, end.y, end.z, mx, my, mz);
+      pushSpark(mx, my, mz, ex, ey, ez);
+    }
+
     (seg.coreRibbon.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
     (seg.auraRibbon.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
+    (seg.forkRibbon.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
     (seg.sparkLine.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
 
+    // Apply this chain's electric color palette
+    seg.coreMat.color.setHex(chain.coreColorHex);
+    seg.auraMat.color.setHex(chain.auraColorHex);
+    seg.forkMat.color.setHex(chain.sparkColorHex);
+    seg.sparkMat.color.setHex(chain.sparkColorHex);
+    seg.cometMat.color.setHex(chain.coreColorHex);
+    (seg.impactMat.uniforms.uColor.value as THREE.Color).setHex(chain.impactColorHex);
+
+    // Start draw range at first segment so the bolt zips visibly across the chasm at blazing speed!
+    seg.coreRibbon.geometry.setDrawRange(0, 6);
+    seg.auraRibbon.geometry.setDrawRange(0, 6);
     seg.coreRibbon.visible = true;
     seg.auraRibbon.visible = true;
-    seg.sparkLine.visible = true;
+    seg.forkRibbon.visible = false;
+    seg.sparkLine.visible = false;
+
+    seg.cometHead.position.copy(start);
+    seg.cometHead.lookAt(end);
+    seg.cometHead.scale.setScalar(1.35);
+    seg.cometHead.visible = true;
+    seg.cometMat.opacity = 1.0;
+
+    seg.impactPos.copy(end);
+    seg.impactColorHex = chain.impactColorHex;
     seg.impactRing.position.copy(end);
     seg.impactRing.lookAt(start);
-    seg.impactRing.scale.setScalar(3.5);
-    seg.impactRing.visible = true;
+    seg.impactRing.scale.setScalar(4.0);
+    seg.impactRing.visible = false;
     seg.impactMat.uniforms.uProgress.value = 0;
+
+    seg.travelDuration = 0.052 + Math.random() * 0.028; // 52–80ms blazing lightning zip!
+    seg.impactTriggered = false;
     seg.age = 0;
-    seg.duration = 0.52 + Math.random() * 0.22;
+    seg.duration = 0.48 + Math.random() * 0.22;
     seg.active = true;
 
-    this.thunderLight.position.copy(end);
-    this.thunderLightFlash = 1.0;
-
-    // Chain next bounce from this building impact point!
-    this.thunderLastAnchor.copy(end);
+    // Chain next bounce immediately from this building impact point!
+    chain.lastAnchor.copy(end);
   }
 
   private buildWisteriaPetals(): void {
@@ -1939,18 +2152,18 @@ export class BreathingFxSystem {
   public update(dt: number, elapsed: number, localCamPos?: THREE.Vector3): void {
     if (!this.group.visible) return;
 
-    // Clamp camera-anchored dynamic combat center inside the playable rings (r <= 235)
+    // Clamp camera-anchored dynamic combat center inside the playable rings (r <= 235, y in [-220, 220])
     if (localCamPos) {
       const rSq = localCamPos.x * localCamPos.x + localCamPos.z * localCamPos.z;
       const maxR = 235;
       if (rSq > maxR * maxR) {
         const s = maxR / Math.sqrt(rSq);
-        this.combatAnchor.set(localCamPos.x * s, THREE.MathUtils.clamp(localCamPos.y, -75, 75), localCamPos.z * s);
+        this.combatAnchor.set(localCamPos.x * s, THREE.MathUtils.clamp(localCamPos.y, -220, 220), localCamPos.z * s);
       } else {
-        this.combatAnchor.set(localCamPos.x, THREE.MathUtils.clamp(localCamPos.y, -75, 75), localCamPos.z);
+        this.combatAnchor.set(localCamPos.x, THREE.MathUtils.clamp(localCamPos.y, -220, 220), localCamPos.z);
       }
     } else {
-      this.combatAnchor.set(0, 4, 4);
+      this.combatAnchor.set(0, 12, 0);
     }
 
     // 1. Update all Hashira Breathing calligraphic slash ribbons
@@ -1958,20 +2171,22 @@ export class BreathingFxSystem {
       this.ribbonMats[i].uniforms.uTime.value = elapsed;
     }
 
-    // 2. Intermittent Thunder Breathing (Lôi Trụ — Phích Lịch Nhất Thiểm: Lục Liên / Bát Liên)
-    //    Ricochets rapidly from building to building across the Infinity Castle with spatial expansion rings
-    if (this.thunderBouncesRemaining > 0) {
-      this.thunderBounceCooldown -= dt;
-      if (this.thunderBounceCooldown <= 0) {
-        this.fireNextThunderBounce();
-        this.thunderBouncesRemaining--;
-        this.thunderBounceCooldown = 0.075 + Math.random() * 0.04;
-      }
-    } else {
-      this.thunderSequenceTimer -= dt;
-      if (this.thunderSequenceTimer <= 0) {
-        this.startThunderRicochetSequence();
-        this.thunderSequenceTimer = 3.8 + Math.random() * 3.6;
+    // 2. High-Speed Multi-Chain Lightning Ricochet (Sét phóng nhanh nảy giữa các tòa nhà)
+    for (let c = 0; c < this.thunderChains.length; c++) {
+      const chain = this.thunderChains[c];
+      if (chain.bouncesRemaining > 0) {
+        chain.bounceCooldown -= dt;
+        if (chain.bounceCooldown <= 0) {
+          this.fireNextThunderBounce(chain);
+          chain.bouncesRemaining--;
+          chain.bounceCooldown = 0.052 + Math.random() * 0.032; // Rapid-fire building-to-building bounce!
+        }
+      } else {
+        chain.sequenceTimer -= dt;
+        if (chain.sequenceTimer <= 0) {
+          this.startThunderRicochetSequence(chain);
+          chain.sequenceTimer = 0.75 + Math.random() * 1.45;
+        }
       }
     }
 
@@ -1984,29 +2199,71 @@ export class BreathingFxSystem {
         seg.active = false;
         seg.coreRibbon.visible = false;
         seg.auraRibbon.visible = false;
+        seg.forkRibbon.visible = false;
         seg.sparkLine.visible = false;
+        seg.cometHead.visible = false;
         seg.impactRing.visible = false;
         continue;
       }
-      const fade = Math.pow(1.0 - p, 1.55);
-      const flicker = p < 0.35 ? (Math.sin(elapsed * 120 + i * 2.1) > -0.35 ? 1.0 : 0.4) : 1.0;
-      const op = fade * flicker;
-      seg.coreMat.opacity = op * 0.96;
-      seg.auraMat.opacity = op * 0.68;
-      seg.sparkMat.opacity = op * 0.92;
 
-      const ringP = Math.min(seg.age / 0.42, 1.0);
-      if (ringP < 1.0) {
-        seg.impactMat.uniforms.uProgress.value = ringP;
-        seg.impactRing.scale.setScalar(3.5 + Math.pow(ringP, 0.65) * 26.0);
-      } else if (seg.impactRing.visible) {
-        seg.impactRing.visible = false;
+      // Progressive blazing-fast zip along the jagged path from building A -> building B
+      const travelP = Math.min(1.0, seg.age / seg.travelDuration);
+      const activeSteps = Math.max(1, Math.ceil(travelP * seg.stepCount));
+      const drawIdxCount = activeSteps * 6;
+      seg.coreRibbon.geometry.setDrawRange(0, drawIdxCount);
+      seg.auraRibbon.geometry.setDrawRange(0, drawIdxCount);
+
+      if (travelP < 1.0) {
+        const fIdx = travelP * seg.stepCount;
+        const idx0 = Math.min(seg.stepCount - 1, Math.floor(fIdx));
+        const idx1 = Math.min(seg.stepCount, idx0 + 1);
+        const frac = fIdx - idx0;
+        const o0 = idx0 * 3;
+        const o1 = idx1 * 3;
+        this.thunderTmpHeadA.set(seg.pathPoints[o0], seg.pathPoints[o0 + 1], seg.pathPoints[o0 + 2]);
+        this.thunderTmpHeadB.set(seg.pathPoints[o1], seg.pathPoints[o1 + 1], seg.pathPoints[o1 + 2]);
+        seg.cometHead.position.lerpVectors(this.thunderTmpHeadA, this.thunderTmpHeadB, frac);
+        seg.cometHead.lookAt(this.thunderTmpHeadB);
+        seg.cometHead.scale.setScalar(1.3 + Math.sin(elapsed * 90 + i) * 0.25);
+        seg.cometHead.visible = true;
+        seg.cometMat.opacity = 1.0;
+      } else {
+        seg.cometHead.visible = false;
+        if (!seg.impactTriggered) {
+          seg.impactTriggered = true;
+          seg.forkRibbon.visible = true;
+          seg.sparkLine.visible = true;
+          seg.impactRing.visible = true;
+          this.thunderLight.position.copy(seg.impactPos);
+          this.thunderLight.color.setHex(seg.impactColorHex);
+          this.thunderLightFlash = 1.0;
+        }
+      }
+
+      const afterAge = Math.max(0, seg.age - seg.travelDuration);
+      const afterNorm = afterAge / Math.max(0.08, seg.duration - seg.travelDuration);
+      const fade = travelP < 1.0 ? 1.0 : Math.pow(1.0 - Math.min(1.0, afterNorm), 1.45);
+      const flicker = afterNorm < 0.48 ? (Math.sin(elapsed * 145 + i * 2.7) > -0.3 ? 1.0 : 0.35) : 1.0;
+      const op = fade * flicker;
+      seg.coreMat.opacity = op;
+      seg.auraMat.opacity = op * 0.84;
+      seg.forkMat.opacity = op * 0.88;
+      seg.sparkMat.opacity = op * 0.95;
+
+      if (seg.impactTriggered) {
+        const ringP = Math.min(afterAge / 0.36, 1.0);
+        if (ringP < 1.0) {
+          seg.impactMat.uniforms.uProgress.value = ringP;
+          seg.impactRing.scale.setScalar(4.0 + Math.pow(ringP, 0.58) * 32.0);
+        } else if (seg.impactRing.visible) {
+          seg.impactRing.visible = false;
+        }
       }
     }
 
     if (this.thunderLightFlash > 0.001) {
-      this.thunderLightFlash = Math.max(0, this.thunderLightFlash - dt * 5.2);
-      this.thunderLight.intensity = this.thunderLightFlash * 320;
+      this.thunderLightFlash = Math.max(0, this.thunderLightFlash - dt * 6.5);
+      this.thunderLight.intensity = this.thunderLightFlash * 460;
     } else {
       this.thunderLight.intensity = 0;
     }

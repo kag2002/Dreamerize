@@ -10,6 +10,7 @@ import { analyticsRouter, adminRouter } from './routes/analyticsRoutes';
 import { telemetryService } from './services/telemetryService';
 import { errorHandler } from './middleware/errorHandler';
 import { createMusicStreamMiddleware } from './middleware/musicStream';
+import { createGzipMiddleware } from './middleware/compression';
 
 import { NODE_ENV } from './config';
 
@@ -73,7 +74,7 @@ export function createApp(): Express {
     res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
     res.setHeader(
       'Content-Security-Policy',
-      "base-uri 'self'; form-action 'self'; frame-ancestors 'self'; object-src 'none'"
+      "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' ws: wss:; worker-src 'self' blob:; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; object-src 'none'"
     );
     if (NODE_ENV === 'production') {
       res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
@@ -92,6 +93,7 @@ export function createApp(): Express {
   );
   app.use(cookieParser());
   app.use(express.json({ limit: '100kb' }));
+  app.use(createGzipMiddleware());
   app.use(telemetryService.middleware());
 
   // Bounded HTTP 206 streaming for /music/* loops before generic static serving

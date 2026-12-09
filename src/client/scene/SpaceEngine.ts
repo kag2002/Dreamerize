@@ -986,6 +986,14 @@ export class SpaceEngine {
       if (spawn) {
         if (this.cameraController) {
           this.cameraController.teleportTo(spawn.position, spawn.lookAt, { preservePerch: false });
+          if (typeof space.getGroundHeight === 'function') {
+            const groundH = space.getGroundHeight(spawn.position.x, spawn.position.z);
+            const fpv = this.cameraController.getFPVController();
+            const aerialOffset = spawn.position.y - (groundH + fpv.eyeHeight);
+            if (aerialOffset > 0.5) {
+              fpv.setElevationOffset(aerialOffset, space);
+            }
+          }
         } else {
           this.camera.position.copy(spawn.position);
           this.camera.rotation.order = 'YXZ';
@@ -1698,6 +1706,14 @@ export class SpaceEngine {
     try {
       if (this.cameraController) {
         this.cameraController.teleportTo(spawn.position, spawn.lookAt, { preservePerch: false });
+        if (typeof this.activeSpace.getGroundHeight === 'function') {
+          const groundH = this.activeSpace.getGroundHeight(spawn.position.x, spawn.position.z);
+          const fpv = this.cameraController.getFPVController();
+          const aerialOffset = spawn.position.y - (groundH + fpv.eyeHeight);
+          if (aerialOffset > 0.5) {
+            fpv.setElevationOffset(aerialOffset, this.activeSpace);
+          }
+        }
       } else {
         this.camera.position.copy(spawn.position);
         this.camera.rotation.order = 'YXZ';

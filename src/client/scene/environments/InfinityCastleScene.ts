@@ -26,20 +26,19 @@ const INFINITY_CASTLE_FOG_MAX = 0.00055;
 export const INFINITY_CASTLE_SCALE = 9;
 
 /**
- * Analytical floor height for "Vô Hạn Thành — Infinity Castle" (27x volume scale).
- * Returns 1.5m on Nakime's central tatami stage and flanking walkways, and 0.0m elsewhere.
+ * Analytical lower abyss floor for "Vô Hạn Thành — Infinity Castle" (27x volume scale).
+ * Set deep in the chasm (-2,340m) so the player spawns floating in the center and can fly freely
+ * in all 360° directions — up into the inverted shoji towers or down into the deep abyss.
  */
-export function getInfinityCastleHeight(x: number, z: number): number {
-  if (Math.abs(x) <= 18 * INFINITY_CASTLE_SCALE && z >= -20 * INFINITY_CASTLE_SCALE && z <= 32 * INFINITY_CASTLE_SCALE) {
-    return 0.5 * INFINITY_CASTLE_SCALE;
-  }
-  return 0.0;
+export function getInfinityCastleHeight(_x: number, _z: number): number {
+  return -260 * INFINITY_CASTLE_SCALE;
 }
 
 export class InfinityCastleScene implements ISpace {
   public readonly id = 'space-infinity-castle';
   public readonly name = 'Vô Hạn Thành — Infinity Castle';
   public readonly slug = 'infinity-castle';
+  public readonly freeFloatWorld = true;
   public config: Partial<SpaceConfig> = {
     audio: toInfinityCastleAudioConfig(),
   };
@@ -280,11 +279,21 @@ export class InfinityCastleScene implements ISpace {
     return getInfinityCastleHeight(x, z);
   }
 
+  public getVerticalBounds(): { minY: number; maxY: number } {
+    const S = INFINITY_CASTLE_SCALE;
+    return {
+      minY: -260 * S,
+      maxY: 260 * S,
+    };
+  }
+
   public getSpawnPoint(): ISpawnPoint {
     const S = INFINITY_CASTLE_SCALE;
     return {
-      position: new THREE.Vector3(-11 * S, 5 * S, 4 * S),
-      lookAt: new THREE.Vector3(0, 1 * S, 24 * S),
+      // Spawn floating in the dead center of the chasm so all 360° shoji towers,
+      // Nakime's stage, bridges, and lower abyss are reachable in every direction.
+      position: new THREE.Vector3(0, 12 * S, 0),
+      lookAt: new THREE.Vector3(0, 4 * S, 24 * S),
     };
   }
 

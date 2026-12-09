@@ -227,4 +227,52 @@ describe('Pet Auto-Wander & Viewer Settings', () => {
       vi.unstubAllGlobals();
     }
   });
+
+  it('keeps local avatar hovering at center spawn in freeFloatWorld (Infinity Castle) without falling', () => {
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(60, 1.6, 0.1, 19500);
+    const floatSpace: ISpace = {
+      ...createMockSpace(),
+      slug: 'infinity-castle',
+      freeFloatWorld: true,
+      getGroundHeight: () => -2340,
+      getVerticalBounds: () => ({ minY: -2340, maxY: 2340 }),
+      getSpawnPoint: () => ({
+        position: new THREE.Vector3(0, 108, 0),
+        lookAt: new THREE.Vector3(0, 36, 216),
+      }),
+      getWanderBounds: () => ({
+        center: new THREE.Vector3(0, 36, 18),
+        radius: 2430,
+      }),
+      getPointsOfInterest: () => [
+        { name: 'Center', position: new THREE.Vector3(0, 108, 0), dwellTime: 7 },
+      ],
+    };
+    const ctrl = new CameraController(camera, null, { initialMode: 'third_person' });
+    const mgr = new AvatarManager(scene, camera, floatSpace, ctrl, null);
+
+    expect(mgr.isFlyingNow()).toBe(true);
+
+    const snap = createSnapshot();
+    snap.spaceSlug = 'infinity-castle';
+    snap.players[0].pos = [0, 108, 0];
+    mgr.syncSnapshot(snap, 'local_1');
+    expect(mgr.getLocalPlayerPosition()?.y).toBeCloseTo(108, 3);
+
+    // Step 60 frames with zero input — avatar must remain hovering at y = 108 (never free-fall)
+    for (let i = 0; i < 60; i++) {
+      mgr.update(0.05, i * 0.05);
+    }
+    expect(mgr.isFlyingNow()).toBe(true);
+    expect(mgr.getLocalPlayerPosition()?.y).toBeCloseTo(108, 2);
+
+    // Toggling flight off in a freeFloatWorld must keep flight active
+    expect(mgr.toggleFlight()).toBe(true);
+    mgr.update(0.05, 3.1);
+    expect(mgr.getLocalPlayerPosition()?.y).toBeCloseTo(108, 2);
+
+    mgr.dispose();
+    ctrl.dispose();
+  });
 });

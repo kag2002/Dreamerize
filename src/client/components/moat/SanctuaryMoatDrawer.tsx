@@ -4,17 +4,19 @@ import {
   Bookmark,
   Calendar,
   Check,
+  ChevronDown,
+  ChevronRight,
   Compass,
   Copy,
   Download,
   ExternalLink,
   Flame,
   Heart,
+  Link2,
+  LogIn,
   MapPin,
-  Music,
-  Shield,
-  Sliders,
-  Sparkles,
+  Plus,
+  Share2,
   Trash2,
   UserPlus,
   Users,
@@ -22,10 +24,11 @@ import {
 } from 'lucide-react';
 import {
   moatClient,
+  sanitizeClientActionUrl,
+  sanitizeDownloadFilenameSlug,
   type FriendSummary,
   type NotificationPrefs,
   type SanctuaryBookmark,
-  type SoundscapePreset,
   type SpatialHotspotItem,
   type StudyScheduleItem,
   type StudySquadItem,
@@ -34,6 +37,12 @@ import {
   type WorldRemixItem,
   type WorldTraceItem,
 } from '../../services/moatClient';
+import {
+  HUD_COLORS,
+  HUD_FONT_FAMILY,
+  HUD_GLASS_POPOVER_STYLE,
+  useViewerHudStyles,
+} from '../viewer/viewerHudTokens';
 
 export interface SanctuaryMoatDrawerProps {
   isOpen: boolean;
@@ -50,45 +59,35 @@ export interface SanctuaryMoatDrawerProps {
   onApplyBookmark: (bookmark: SanctuaryBookmark) => void;
   onTeleportToPosition?: (pos: [number, number, number]) => void;
   onApplyRemix?: (remix: WorldRemixItem) => void;
-  onApplySoundMix?: (mix: { musicVol: number; rainVol: number; windVol: number; chimeVol: number; streamVol: number }) => void;
+  /** @deprecated Multi-layer mixer was removed; kept optional for backwards compatibility */
+  onApplySoundMix?: (mix: {
+    musicVol: number;
+    rainVol: number;
+    windVol: number;
+    chimeVol: number;
+    streamVol: number;
+  }) => void;
   onSwitchSpace: (slug: string) => void;
   onNavigate?: (path: string) => void;
+  onOpenAuth?: () => void;
 }
 
-type DrawerTab = 'profile' | 'traces' | 'remix' | 'squads';
-
-const TRACE_KIND_LABELS: Record<WorldTraceItem['kind'], string> = {
-  lantern_wish: '🏮 Hoa Đăng Điều Ước',
-  ema_tag: '🎐 Thẻ Chuông Gió',
-  heritage_note: '🏛️ Dấu Chân Di Sản',
-  star_echo: '✨ Dư Âm Giữa Sao',
-};
-
-function formatHours(sec: number): string {
-  const hrs = sec / 3600;
-  if (hrs >= 10) return `${hrs.toFixed(1)}h`;
-  const mins = Math.round(sec / 60);
-  if (mins < 60) return `${mins}p`;
-  return `${Math.floor(mins / 60)}h ${mins % 60}p`;
-}
-
-function buildGoogleCalendarUrl(title: string, spaceUrl: string, timeHHMM: string, durationMin: number): string {
-  const [hh, mm] = timeHHMM.split(':').map(Number);
-  const start = new Date();
-  start.setHours(Number.isFinite(hh) ? hh : 20, Number.isFinite(mm) ? mm : 0, 0, 0);
-  if (start.getTime() < Date.now()) start.setDate(start.getDate() + 1);
-  const end = new Date(start.getTime() + durationMin * 60_000);
-  const fmt = (d: Date) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
-  const params = new URLSearchParams({
-    action: 'TEMPLATE',
-    text: `Dreamerize — ${title}`,
-    dates: `${fmt(start)}/${fmt(end)}`,
-    details: `Vào thẳng không gian 3D tập trung tại: ${spaceUrl}`,
-  });
-  return `https://calendar.google.com/calendar/render?${params.toString()}`;
-}
-
-const DAY_LABELS = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+import {
+  ACCENT_WARM,
+  ACCENT_WARM_BORDER,
+  ACCENT_WARM_SOFT,
+  buildGoogleCalendarUrl,
+  DAY_LABELS,
+  formatHours,
+  INPUT_STYLE,
+  SECTION_LABEL,
+  stripLeadingEmoji,
+  SUBTLE_BTN,
+  SURFACE_CARD,
+  TRACE_KIND_LABELS,
+  WEATHER_LABELS,
+  type DrawerTab,
+} from './moatDrawerHelpers';
 
 export const SanctuaryMoatDrawer: React.FC<SanctuaryMoatDrawerProps> = ({
   isOpen,
@@ -99,11 +98,13 @@ export const SanctuaryMoatDrawer: React.FC<SanctuaryMoatDrawerProps> = ({
   onApplyBookmark,
   onTeleportToPosition,
   onApplyRemix,
-  onApplySoundMix,
   onSwitchSpace,
   onNavigate,
+  onOpenAuth,
 }) => {
-  const [tab, setTab] = useState<DrawerTab>('profile');
+  useViewerHudStyles();
+
+  const [tab, setTab] = useState<DrawerTab>('journey');
   const [profile, setProfile] = useState<UserMoatProfile | null>(null);
   const [traces, setTraces] = useState<WorldTraceItem[]>([]);
   const [hotspots, setHotspots] = useState<SpatialHotspotItem[]>([]);
@@ -116,28 +117,41 @@ export const SanctuaryMoatDrawer: React.FC<SanctuaryMoatDrawerProps> = ({
   const [osNotifPermission, setOsNotifPermission] = useState<string>(() =>
     typeof Notification !== 'undefined' ? Notification.permission : 'unsupported',
   );
+
+  // Progressive disclosure toggles — keep surfaces calm until user intends to act
+  const [showAllMilestones, setShowAllMilestones] = useState(false);
+  const [showScheduleForm, setShowScheduleForm] = useState(false);
+  const [showNotifPanel, setShowNotifPanel] = useState(false);
+  const [showBookmarkForm, setShowBookmarkForm] = useState(false);
+  const [showRemixForm, setShowRemixForm] = useState(false);
+  const [showEmbedTools, setShowEmbedTools] = useState(false);
+  const [showAddFriend, setShowAddFriend] = useState(false);
+  const [showCreateSquad, setShowCreateSquad] = useState(false);
+
+  // Form states
   const [schedTitle, setSchedTitle] = useState('');
   const [schedTime, setSchedTime] = useState('20:00');
   const [schedDuration, setSchedDuration] = useState(45);
   const [schedDays, setSchedDays] = useState<number[]>([1, 2, 3, 4, 5]);
-
   const [traceText, setTraceText] = useState('');
   const [bookmarkLabel, setBookmarkLabel] = useState('');
   const [remixTitle, setRemixTitle] = useState('');
-  const [soundLabel, setSoundLabel] = useState('');
-  const [soundMix, setSoundMix] = useState({
-    musicVol: 0.65,
-    rainVol: 0.2,
-    windVol: 0.25,
-    chimeVol: 0.2,
-    streamVol: 0.15,
-  });
   const [squadName, setSquadName] = useState('');
   const [squadDesc, setSquadDesc] = useState('');
   const [friendUsername, setFriendUsername] = useState('');
+
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -181,14 +195,17 @@ export const SanctuaryMoatDrawer: React.FC<SanctuaryMoatDrawerProps> = ({
 
   const flashStatus = (msg: string) => {
     setStatusMsg(msg);
-    window.setTimeout(() => setStatusMsg((cur) => (cur === msg ? null : cur)), 3000);
+    window.setTimeout(() => setStatusMsg((cur) => (cur === msg ? null : cur)), 2800);
+  };
+
+  const requireAuth = (fallbackMsg: string): boolean => {
+    if (profile?.authenticated) return true;
+    flashStatus(fallbackMsg);
+    return false;
   };
 
   const handleSaveBookmark = async () => {
-    if (!profile?.authenticated) {
-      flashStatus('Hãy đăng nhập để lưu Góc Yêu Thích đồng bộ đa thiết bị.');
-      return;
-    }
+    if (!requireAuth('Đăng nhập để lưu góc yêu thích.')) return;
     const label = bookmarkLabel.trim() || activeSpaceName.slice(0, 26);
     setBusy(true);
     const snap = getCurrentCameraSnapshot();
@@ -197,7 +214,8 @@ export const SanctuaryMoatDrawer: React.FC<SanctuaryMoatDrawerProps> = ({
     if (updated) {
       setProfile((prev) => (prev ? { ...prev, bookmarks: updated } : prev));
       setBookmarkLabel('');
-      flashStatus('Đã lưu Góc Sanctuary của bạn ✨');
+      setShowBookmarkForm(false);
+      flashStatus('Đã lưu góc nhìn hiện tại.');
     }
   };
 
@@ -211,51 +229,26 @@ export const SanctuaryMoatDrawer: React.FC<SanctuaryMoatDrawerProps> = ({
     if (msg.length < 2) return;
     setBusy(true);
     const snap = getCurrentCameraSnapshot();
-    const created = await moatClient.createTrace({ spaceSlug: activeSlug, message: msg, position: snap.position });
+    const created = await moatClient.createTrace({
+      spaceSlug: activeSlug,
+      message: msg,
+      position: snap.position,
+    });
     setBusy(false);
     if (created) {
       setTraces((prev) => [created, ...prev]);
       setTraceText('');
-      flashStatus('Đã gửi dấu ấn vào thế giới 3D (+10 XP) 🏮');
+      flashStatus('Đã gửi dấu ấn tại vị trí này.');
     }
   };
 
   const handleWarmth = async (traceId: string) => {
     const res = await moatClient.sendWarmth(traceId);
     if (res) {
-      setTraces((prev) => prev.map((t) => (t.id === res.id ? { ...t, warmthCount: res.warmthCount } : t)));
+      setTraces((prev) =>
+        prev.map((t) => (t.id === res.id ? { ...t, warmthCount: res.warmthCount } : t)),
+      );
     }
-  };
-
-  const handleSaveSoundPreset = async () => {
-    if (!profile?.authenticated) {
-      flashStatus('Hãy đăng nhập để lưu công thức âm thanh lên cloud.');
-      return;
-    }
-    setBusy(true);
-    const updated = await moatClient.addSoundPreset({
-      label: soundLabel.trim() || `Mix ${activeSpaceName.slice(0, 18)}`,
-      ...soundMix,
-    });
-    setBusy(false);
-    if (updated) {
-      setProfile((prev) => (prev ? { ...prev, soundPresets: updated } : prev));
-      setSoundLabel('');
-      flashStatus('Đã lưu công thức âm thanh 🎵');
-    }
-  };
-
-  const handleApplySoundPreset = (p: SoundscapePreset) => {
-    const next = {
-      musicVol: p.musicVol,
-      rainVol: p.rainVol,
-      windVol: p.windVol,
-      chimeVol: p.chimeVol,
-      streamVol: p.streamVol,
-    };
-    setSoundMix(next);
-    onApplySoundMix?.(next);
-    flashStatus(`Đã áp dụng "${p.label}"`);
   };
 
   const handleCreateRemix = async () => {
@@ -273,17 +266,15 @@ export const SanctuaryMoatDrawer: React.FC<SanctuaryMoatDrawerProps> = ({
     if (created) {
       setRemixes((prev) => [created, ...prev]);
       setRemixTitle('');
+      setShowRemixForm(false);
       const url = `${origin}/space/${encodeURIComponent(activeSlug)}?remix=${encodeURIComponent(created.slug)}`;
       copyText(`remix-${created.slug}`, url);
-      flashStatus('Đã tạo & copy link World Remix ✨');
+      flashStatus('Đã tạo và sao chép liên kết phối cảnh.');
     }
   };
 
   const handleCreateSquad = async () => {
-    if (!profile?.authenticated) {
-      flashStatus('Hãy đăng nhập để tạo hoặc tham gia Study Squad.');
-      return;
-    }
+    if (!requireAuth('Đăng nhập để tạo nhóm tập trung.')) return;
     const name = squadName.trim();
     if (name.length < 2) return;
     setBusy(true);
@@ -298,47 +289,42 @@ export const SanctuaryMoatDrawer: React.FC<SanctuaryMoatDrawerProps> = ({
       setSquads((prev) => [created, ...prev]);
       setSquadName('');
       setSquadDesc('');
-      flashStatus(`Đã lập nhóm "${created.name}" 🎉`);
+      setShowCreateSquad(false);
+      flashStatus(`Đã tạo nhóm "${created.name}".`);
     }
   };
 
   const handleJoinSquad = async (slug: string) => {
-    if (!profile?.authenticated) {
-      flashStatus('Hãy đăng nhập để tham gia nhóm học.');
-      return;
-    }
+    if (!requireAuth('Đăng nhập để tham gia nhóm.')) return;
     const joined = await moatClient.joinSquad(slug);
     if (joined) {
       setSquads((prev) => prev.map((s) => (s.slug === slug ? joined : s)));
-      flashStatus(`Đã gia nhập "${joined.name}"!`);
+      flashStatus(`Đã tham gia "${joined.name}".`);
     }
   };
 
   const handleAddFriend = async () => {
-    if (!profile?.authenticated) {
-      flashStatus('Hãy đăng nhập để kết bạn.');
-      return;
-    }
+    if (!requireAuth('Đăng nhập để kết bạn.')) return;
     const uname = friendUsername.trim().replace(/^@/, '');
     if (uname.length < 2) return;
     setBusy(true);
     const added = await moatClient.addFriend(uname);
     setBusy(false);
     if (added) {
-      setFriends((prev) => (prev.some((f) => f.username === added.username) ? prev : [added, ...prev]));
+      setFriends((prev) =>
+        prev.some((f) => f.username === added.username) ? prev : [added, ...prev],
+      );
       setFriendUsername('');
-      flashStatus(`Đã thêm bạn @${added.username} 🤝`);
+      setShowAddFriend(false);
+      flashStatus(`Đã kết bạn với @${added.username}.`);
     } else {
-      flashStatus(`Không tìm thấy @${uname}`);
+      flashStatus(`Không tìm thấy @${uname}.`);
     }
   };
 
   const handleCreateSchedule = async () => {
-    if (!profile?.authenticated) {
-      flashStatus('Hãy đăng nhập để lưu lịch học định kỳ & nhận nhắc tự động.');
-      return;
-    }
-    const title = schedTitle.trim() || `Học tại ${activeSpaceName.slice(0, 24)}`;
+    if (!requireAuth('Đăng nhập để lưu lịch tập trung.')) return;
+    const title = schedTitle.trim() || `Tập trung tại ${activeSpaceName.slice(0, 24)}`;
     if (schedDays.length === 0) return;
     setBusy(true);
     const created = await moatClient.createSchedule({
@@ -353,7 +339,8 @@ export const SanctuaryMoatDrawer: React.FC<SanctuaryMoatDrawerProps> = ({
     if (created) {
       setSchedules((prev) => [...prev, created]);
       setSchedTitle('');
-      flashStatus(`Đã đặt lịch "${created.title}" lúc ${created.timeHHMM} ⏰`);
+      setShowScheduleForm(false);
+      flashStatus(`Đã lưu lịch lúc ${created.timeHHMM}.`);
     }
   };
 
@@ -368,17 +355,19 @@ export const SanctuaryMoatDrawer: React.FC<SanctuaryMoatDrawerProps> = ({
     setOsNotifPermission(perm);
     if (perm === 'granted') {
       await moatClient.showOsNotification(
-        '✦ Đã bật thông báo Dreamerize!',
-        'Bạn sẽ nhận nhắc lịch học, khi bạn bè vào học hoặc có map 3D mới.',
+        'Dreamerize',
+        'Đã bật nhắc lịch tập trung trên thiết bị này.',
         `/space/${encodeURIComponent(activeSlug)}`,
       );
-      flashStatus('Đã bật thông báo máy tính / điện thoại thành công 🔔');
+      flashStatus('Đã bật thông báo trên thiết bị.');
     } else {
       flashStatus('Trình duyệt chưa cấp quyền thông báo.');
     }
   };
 
-  const handleTogglePref = async (key: 'notifySchedule' | 'notifyFriendJoin' | 'notifyNewMap' | 'emailEnabled') => {
+  const handleTogglePref = async (
+    key: 'notifySchedule' | 'notifyFriendJoin' | 'notifyNewMap' | 'emailEnabled',
+  ) => {
     if (!notifPrefs) return;
     const updated = await moatClient.updateNotificationPrefs({ [key]: !notifPrefs[key] });
     if (updated) setNotifPrefs(updated);
@@ -390,26 +379,29 @@ export const SanctuaryMoatDrawer: React.FC<SanctuaryMoatDrawerProps> = ({
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `dreamerize-my-data-${profile?.username || 'user'}.json`;
+    a.download = `dreamerize-my-data-${sanitizeDownloadFilenameSlug(profile?.username, 'user')}.json`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-    flashStatus('Đã tải xuống toàn bộ dữ liệu cá nhân (JSON).');
+    flashStatus('Đã tải xuống dữ liệu cá nhân.');
   };
 
   const handlePurgeMyData = async () => {
-    if (!window.confirm('Xóa toàn bộ lịch sử tập trung, dấu ấn và góc đã lưu? Hành động này không thể hoàn tác.')) {
+    if (
+      !window.confirm(
+        'Xóa toàn bộ lịch sử tập trung, dấu ấn và góc đã lưu? Hành động này không thể hoàn tác.',
+      )
+    ) {
       return;
     }
     const ok = await moatClient.purgeMyData();
     if (ok) {
       const refreshed = await moatClient.getProfile();
       if (refreshed) setProfile(refreshed);
-      flashStatus('Đã xóa sạch dữ liệu cá nhân theo yêu cầu.');
+      flashStatus('Đã xóa dữ liệu cá nhân.');
     }
   };
 
   const origin = typeof window !== 'undefined' ? window.location.origin : '';
-  const spaceUrl = `${origin}/space/${encodeURIComponent(activeSlug)}`;
   const embedUrl = `${origin}/embed/space/${encodeURIComponent(activeSlug)}`;
   const obsUrl = `${origin}/space/${encodeURIComponent(activeSlug)}?obs=1`;
   const notionIframe = `<iframe src="${embedUrl}" width="100%" height="520" frameborder="0" allow="autoplay; fullscreen"></iframe>`;
@@ -425,564 +417,1049 @@ export const SanctuaryMoatDrawer: React.FC<SanctuaryMoatDrawerProps> = ({
     ? Math.min(100, Math.round((profile.spirit.xp / Math.max(1, profile.spirit.nextLevelXp)) * 100))
     : 0;
 
+  const rewards = profile?.unlockedRewards ?? [];
+  const unlockedCount = rewards.filter((r) => r.unlocked).length;
+  const nextMilestone = rewards.find((r) => !r.unlocked) ?? null;
+  const unreadNotifs = notifications.filter((n) => !n.isRead).length;
+  const bookmarks = profile?.bookmarks ?? [];
+
   return (
     <div
       role="dialog"
-      aria-label="Hành Trình & Dấu Ấn Dreamerize"
+      aria-label="Hành trình Dreamerize"
+      className="hud-mobile-sheet"
       style={{
+        ...HUD_GLASS_POPOVER_STYLE,
         position: 'fixed',
         top: 'max(14px, env(safe-area-inset-top, 14px))',
         right: 'max(14px, env(safe-area-inset-right, 14px))',
         bottom: 'max(14px, env(safe-area-inset-bottom, 14px))',
-        width: 'min(430px, calc(100vw - 28px))',
+        width: 'min(396px, calc(100vw - 28px))',
         zIndex: 120,
         display: 'flex',
         flexDirection: 'column',
         borderRadius: '18px',
-        background: 'rgba(8, 13, 28, 0.9)',
-        backdropFilter: 'blur(20px)',
-        WebkitBackdropFilter: 'blur(20px)',
-        border: '1px solid rgba(148, 163, 184, 0.22)',
-        boxShadow: '0 24px 64px rgba(0, 0, 0, 0.55)',
-        color: '#f8fafc',
-        fontFamily: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
         overflow: 'hidden',
       }}
     >
       {/* Header */}
       <div
         style={{
-          padding: '13px 16px',
-          borderBottom: '1px solid rgba(148, 163, 184, 0.14)',
+          padding: '15px 16px 12px',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          gap: '10px',
+          gap: '12px',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
-          <Sparkles size={18} color="#fbbf24" />
-          <div style={{ minWidth: 0 }}>
-            <div style={{ fontWeight: 700, fontSize: '0.94rem' }}>Hành Trình & Hệ Sinh Thái</div>
-            <div style={{ fontSize: '0.72rem', color: '#94a3b8', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              {activeSpaceName}
-            </div>
+        <div style={{ minWidth: 0 }}>
+          <div
+            style={{
+              fontWeight: 600,
+              fontSize: '0.96rem',
+              letterSpacing: '-0.015em',
+              color: HUD_COLORS.textPrimary,
+            }}
+          >
+            Hành Trình
+          </div>
+          <div
+            style={{
+              fontSize: '0.73rem',
+              color: HUD_COLORS.textSecondary,
+              marginTop: '2px',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {activeSpaceName}
           </div>
         </div>
         <button
           type="button"
+          className="hud-ctrl-btn"
           onClick={onClose}
           aria-label="Đóng"
           style={{
-            width: '32px',
-            height: '32px',
+            width: '30px',
+            height: '30px',
             borderRadius: '9px',
-            border: '1px solid rgba(148, 163, 184, 0.2)',
-            background: 'rgba(255,255,255,0.05)',
-            color: '#cbd5e1',
+            border: `1px solid ${HUD_COLORS.hairline}`,
+            background: HUD_COLORS.controlSubtle,
+            color: HUD_COLORS.textSecondary,
             cursor: 'pointer',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
+            flexShrink: 0,
           }}
         >
-          <X size={16} />
+          <X size={15} />
         </button>
       </div>
 
-      {/* 4 Tabs */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(4, 1fr)',
-          gap: '5px',
-          padding: '9px 10px',
-          borderBottom: '1px solid rgba(148, 163, 184, 0.12)',
-        }}
-      >
-        {(
-          [
-            { id: 'profile', label: 'Hồ Sơ', icon: <Flame size={13} /> },
-            { id: 'traces', label: `Dấu Ấn`, icon: <Compass size={13} /> },
-            { id: 'remix', label: 'Âm & Remix', icon: <Sliders size={13} /> },
-            { id: 'squads', label: 'Nhóm & Bạn', icon: <Users size={13} /> },
-          ] as const
-        ).map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            onClick={() => setTab(item.id)}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '4px',
-              padding: '7px 4px',
-              borderRadius: '9px',
-              border:
-                tab === item.id
-                  ? '1px solid rgba(251, 191, 36, 0.55)'
-                  : '1px solid rgba(148, 163, 184, 0.14)',
-              background:
-                tab === item.id ? 'rgba(251, 191, 36, 0.16)' : 'rgba(255, 255, 255, 0.03)',
-              color: tab === item.id ? '#fde68a' : '#cbd5e1',
-              fontSize: '0.73rem',
-              fontWeight: 600,
-              cursor: 'pointer',
-            }}
-          >
-            {item.icon}
-            <span>{item.label}</span>
-          </button>
-        ))}
-      </div>
-
-      {statusMsg && (
+      {/* 3-Tab Segmented Control */}
+      <div style={{ padding: '0 16px 12px', borderBottom: `1px solid ${HUD_COLORS.hairline}` }}>
         <div
+          role="tablist"
           style={{
-            margin: '10px 14px 0',
-            padding: '8px 10px',
-            borderRadius: '10px',
-            background: 'rgba(16, 185, 129, 0.16)',
-            border: '1px solid rgba(52, 211, 153, 0.35)',
-            color: '#a7f3d0',
-            fontSize: '0.77rem',
+            display: 'grid',
+            gridTemplateColumns: 'repeat(3, 1fr)',
+            gap: '3px',
+            padding: '3px',
+            borderRadius: '11px',
+            background: 'rgba(255, 255, 255, 0.04)',
+            border: `1px solid ${HUD_COLORS.hairline}`,
           }}
         >
-          {statusMsg}
+          {(
+            [
+              { id: 'journey', label: 'Tổng quan', icon: <Flame size={13} /> },
+              { id: 'traces', label: 'Dấu ấn', icon: <Compass size={13} /> },
+              { id: 'community', label: 'Cộng đồng', icon: <Users size={13} /> },
+            ] as const
+          ).map((item) => {
+            const active = tab === item.id;
+            return (
+              <button
+                key={item.id}
+                role="tab"
+                aria-selected={active}
+                type="button"
+                className="hud-ctrl-btn"
+                onClick={() => setTab(item.id)}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '5px',
+                  padding: '7px 6px',
+                  borderRadius: '8px',
+                  border: active
+                    ? `1px solid ${HUD_COLORS.controlActiveBorder}`
+                    : '1px solid transparent',
+                  background: active ? HUD_COLORS.controlActive : 'transparent',
+                  color: active ? HUD_COLORS.textPrimary : HUD_COLORS.textSecondary,
+                  fontSize: '0.75rem',
+                  fontWeight: active ? 600 : 500,
+                  cursor: 'pointer',
+                }}
+              >
+                {item.icon}
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Transient Status Toast */}
+      {statusMsg && (
+        <div
+          role="status"
+          style={{
+            margin: '10px 16px 0',
+            padding: '8px 11px',
+            borderRadius: '10px',
+            background: 'rgba(255, 255, 255, 0.07)',
+            border: `1px solid ${HUD_COLORS.controlActiveBorder}`,
+            color: HUD_COLORS.textPrimary,
+            fontSize: '0.76rem',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '8px',
+          }}
+        >
+          <span>{statusMsg}</span>
+          {!profile?.authenticated && onOpenAuth && (
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onOpenAuth();
+              }}
+              style={{
+                background: 'transparent',
+                border: 'none',
+                color: ACCENT_WARM,
+                fontWeight: 600,
+                fontSize: '0.74rem',
+                cursor: 'pointer',
+                whiteSpace: 'nowrap',
+                padding: 0,
+              }}
+            >
+              Đăng nhập
+            </button>
+          )}
         </div>
       )}
 
-      <div style={{ flex: 1, overflowY: 'auto', padding: '14px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-        {tab === 'profile' && (
+      {/* Scrollable Body */}
+      <div
+        className="hud-scroll"
+        style={{
+          flex: 1,
+          overflowY: 'auto',
+          padding: '14px 16px 18px',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '14px',
+        }}
+      >
+        {/* ==================== TAB 1: TỔNG QUAN ==================== */}
+        {tab === 'journey' && (
           <>
-            {/* Spirit Rank + Trust Score + Public Profile */}
-            <div
-              style={{
-                padding: '12px',
-                borderRadius: '14px',
-                background: 'linear-gradient(135deg, rgba(30,41,59,0.72), rgba(15,23,42,0.88))',
-                border: '1px solid rgba(251, 191, 36, 0.25)',
-              }}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px' }}>
-                <div>
-                  <div style={{ fontSize: '0.72rem', color: '#fbbf24', fontWeight: 700 }}>
-                    LV.{profile?.spirit.level ?? 1} • {profile?.spirit.titleVi ?? 'Tinh Linh Sơ Khai'}
-                  </div>
-                  <div style={{ fontSize: '0.96rem', fontWeight: 700, marginTop: '2px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <span>{profile?.authenticated ? `@${profile.username}` : 'Khách Tham Quan'}</span>
-                    {profile?.authenticated && profile.username && onNavigate && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onClose();
-                          onNavigate(`/@${encodeURIComponent(profile.username!)}`);
-                        }}
-                        title="Xem Hồ Sơ Công Khai & Thẻ Thành Tích"
-                        style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '3px',
-                          padding: '2px 7px',
-                          borderRadius: '999px',
-                          border: '1px solid rgba(56, 189, 248, 0.4)',
-                          background: 'rgba(56, 189, 248, 0.14)',
-                          color: '#7dd3fc',
-                          fontSize: '0.66rem',
-                          fontWeight: 600,
-                          cursor: 'pointer',
-                        }}
-                      >
-                        <span>Hồ sơ</span>
-                        <ExternalLink size={10} />
-                      </button>
-                    )}
-                  </div>
-                </div>
-                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '4px' }}>
+            {/* Identity & Progress Card */}
+            <div style={SURFACE_CARD}>
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'flex-start',
+                  gap: '10px',
+                }}
+              >
+                <div style={{ minWidth: 0 }}>
                   <div
                     style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '4px',
-                      padding: '3px 8px',
-                      borderRadius: '999px',
-                      background: 'rgba(56, 189, 248, 0.15)',
-                      color: '#7dd3fc',
-                      fontSize: '0.68rem',
+                      fontSize: '0.71rem',
+                      color: ACCENT_WARM,
                       fontWeight: 600,
+                      letterSpacing: '0.02em',
                     }}
                   >
-                    <Shield size={11} />
-                    <span>Uy tín {profile?.trustScore ?? 70}/100</span>
+                    Cấp {profile?.spirit.level ?? 1} · {profile?.spirit.titleVi ?? 'Tinh Linh Sơ Khai'}
                   </div>
-                  <div style={{ fontSize: '0.66rem', color: '#94a3b8' }}>
-                    ❄️ {profile?.streakFreezes ?? 1} Streak Freeze
+                  <div
+                    style={{
+                      fontSize: '1.02rem',
+                      fontWeight: 600,
+                      letterSpacing: '-0.015em',
+                      marginTop: '3px',
+                      color: HUD_COLORS.textPrimary,
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {profile?.authenticated ? `@${profile.username}` : 'Khách tham quan'}
                   </div>
+                </div>
+
+                {profile?.authenticated && profile.username && onNavigate ? (
+                  <button
+                    type="button"
+                    className="hud-ctrl-btn"
+                    onClick={() => {
+                      onClose();
+                      onNavigate(`/@${encodeURIComponent(profile.username!)}`);
+                    }}
+                    style={SUBTLE_BTN}
+                  >
+                    <span>Hồ sơ</span>
+                    <ExternalLink size={11} />
+                  </button>
+                ) : !profile?.authenticated && onOpenAuth ? (
+                  <button
+                    type="button"
+                    className="hud-ctrl-btn"
+                    onClick={() => {
+                      onClose();
+                      onOpenAuth();
+                    }}
+                    style={SUBTLE_BTN}
+                  >
+                    <LogIn size={12} />
+                    <span>Đăng nhập</span>
+                  </button>
+                ) : null}
+              </div>
+
+              {/* Slim XP Progress */}
+              <div style={{ marginTop: '12px' }}>
+                <div
+                  style={{
+                    height: '4px',
+                    borderRadius: '999px',
+                    background: 'rgba(255, 255, 255, 0.08)',
+                    overflow: 'hidden',
+                  }}
+                >
+                  <div
+                    style={{
+                      width: `${xpPct}%`,
+                      height: '100%',
+                      borderRadius: '999px',
+                      background: ACCENT_WARM,
+                      transition: 'width 0.3s ease',
+                    }}
+                  />
+                </div>
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    fontSize: '0.7rem',
+                    color: HUD_COLORS.textMuted,
+                    fontVariantNumeric: 'tabular-nums',
+                    marginTop: '5px',
+                  }}
+                >
+                  <span>{profile?.spirit.xp ?? 0} XP</span>
+                  <span>Mốc tiếp: {profile?.spirit.nextLevelXp ?? 45} XP</span>
                 </div>
               </div>
 
-              <div style={{ marginTop: '8px', height: '6px', borderRadius: '999px', background: 'rgba(148,163,184,0.2)', overflow: 'hidden' }}>
-                <div style={{ width: `${xpPct}%`, height: '100%', background: 'linear-gradient(90deg, #fbbf24, #38bdf8)' }} />
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.69rem', color: '#94a3b8', marginTop: '4px' }}>
-                <span>{profile?.spirit.xp ?? 0} XP</span>
-                <span>Mốc tiếp: {profile?.spirit.nextLevelXp ?? 45} XP</span>
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px', marginTop: '11px' }}>
-                <div style={{ padding: '8px', borderRadius: '10px', background: 'rgba(255,255,255,0.04)', textAlign: 'center' }}>
-                  <div style={{ fontSize: '0.96rem', fontWeight: 700, color: '#fde68a' }}>
+              {/* 3 Hairline-Separated Stats */}
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(3, 1fr)',
+                  marginTop: '14px',
+                  paddingTop: '12px',
+                  borderTop: `1px solid ${HUD_COLORS.hairline}`,
+                }}
+              >
+                <div style={{ textAlign: 'center', paddingRight: '6px' }}>
+                  <div
+                    style={{
+                      fontSize: '0.98rem',
+                      fontWeight: 600,
+                      color: HUD_COLORS.textPrimary,
+                      fontVariantNumeric: 'tabular-nums',
+                    }}
+                  >
                     {formatHours(profile?.totalFocusSec ?? 0)}
                   </div>
-                  <div style={{ fontSize: '0.67rem', color: '#94a3b8' }}>Giờ tập trung</div>
+                  <div style={{ fontSize: '0.68rem', color: HUD_COLORS.textSecondary, marginTop: '2px' }}>
+                    Tập trung
+                  </div>
                 </div>
-                <div style={{ padding: '8px', borderRadius: '10px', background: 'rgba(255,255,255,0.04)', textAlign: 'center' }}>
-                  <div style={{ fontSize: '0.96rem', fontWeight: 700, color: '#fb923c' }}>
+                <div
+                  style={{
+                    textAlign: 'center',
+                    padding: '0 6px',
+                    borderLeft: `1px solid ${HUD_COLORS.hairline}`,
+                    borderRight: `1px solid ${HUD_COLORS.hairline}`,
+                  }}
+                >
+                  <div
+                    style={{
+                      fontSize: '0.98rem',
+                      fontWeight: 600,
+                      color: HUD_COLORS.textPrimary,
+                      fontVariantNumeric: 'tabular-nums',
+                    }}
+                  >
                     {profile?.currentStreakDays ?? 0} ngày
                   </div>
-                  <div style={{ fontSize: '0.67rem', color: '#94a3b8' }}>Chuỗi hiện tại</div>
+                  <div style={{ fontSize: '0.68rem', color: HUD_COLORS.textSecondary, marginTop: '2px' }}>
+                    {profile?.authenticated &&
+                    (profile.currentStreakDays ?? 0) > 0 &&
+                    (profile.streakFreezes ?? 0) > 0
+                      ? `Chuỗi · ${profile.streakFreezes} bảo vệ`
+                      : 'Chuỗi ngày'}
+                  </div>
                 </div>
-                <div style={{ padding: '8px', borderRadius: '10px', background: 'rgba(255,255,255,0.04)', textAlign: 'center' }}>
-                  <div style={{ fontSize: '0.96rem', fontWeight: 700, color: '#34d399' }}>
+                <div style={{ textAlign: 'center', paddingLeft: '6px' }}>
+                  <div
+                    style={{
+                      fontSize: '0.98rem',
+                      fontWeight: 600,
+                      color: HUD_COLORS.textPrimary,
+                      fontVariantNumeric: 'tabular-nums',
+                    }}
+                  >
                     {profile?.heritagePassportPct ?? 0}%
                   </div>
-                  <div style={{ fontSize: '0.67rem', color: '#94a3b8' }}>
-                    Hộ chiếu ({profile?.landmarkStampsCount ?? 0} dấu)
+                  <div style={{ fontSize: '0.68rem', color: HUD_COLORS.textSecondary, marginTop: '2px' }}>
+                    {(profile?.landmarkStampsCount ?? 0) > 0
+                      ? `Hộ chiếu · ${profile?.landmarkStampsCount} dấu`
+                      : 'Hộ chiếu'}
                   </div>
                 </div>
               </div>
             </div>
 
-            {/* Earned Unlockables */}
-            {profile && profile.unlockedRewards.length > 0 && (
-              <div
-                style={{
-                  padding: '11px 12px',
-                  borderRadius: '14px',
-                  background: 'rgba(255,255,255,0.03)',
-                  border: '1px solid rgba(148,163,184,0.14)',
-                }}
-              >
-                <div style={{ fontWeight: 700, fontSize: '0.82rem', marginBottom: '7px' }}>
-                  🏆 Phần Thưởng Mở Khóa Theo Hành Vi Thực
+            {/* Milestones — Show next milestone only, expand on demand */}
+            {rewards.length > 0 && (
+              <div style={SURFACE_CARD}>
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '8px',
+                  }}
+                >
+                  <span style={SECTION_LABEL}>Mốc thành tựu</span>
+                  <button
+                    type="button"
+                    onClick={() => setShowAllMilestones((v) => !v)}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '3px',
+                      background: 'transparent',
+                      border: 'none',
+                      color: HUD_COLORS.textSecondary,
+                      fontSize: '0.71rem',
+                      fontVariantNumeric: 'tabular-nums',
+                      cursor: 'pointer',
+                      padding: 0,
+                    }}
+                  >
+                    <span>
+                      {unlockedCount}/{rewards.length}
+                    </span>
+                    {showAllMilestones ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+                  </button>
                 </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
-                  {profile.unlockedRewards.map((rw) => (
+
+                {!showAllMilestones ? (
+                  nextMilestone ? (
                     <div
-                      key={rw.id}
                       style={{
+                        marginTop: '9px',
                         display: 'flex',
                         justifyContent: 'space-between',
-                        alignItems: 'center',
-                        fontSize: '0.75rem',
-                        padding: '5px 8px',
-                        borderRadius: '8px',
-                        background: rw.unlocked ? 'rgba(52, 211, 153, 0.12)' : 'rgba(15, 23, 42, 0.5)',
-                        color: rw.unlocked ? '#a7f3d0' : '#94a3b8',
+                        alignItems: 'baseline',
+                        gap: '10px',
                       }}
                     >
-                      <span>{rw.labelVi}</span>
-                      <span style={{ fontSize: '0.67rem' }}>{rw.unlocked ? '✓ Đã mở' : rw.requirementVi}</span>
+                      <span style={{ fontSize: '0.8rem', fontWeight: 500, color: HUD_COLORS.textPrimary }}>
+                        {stripLeadingEmoji(nextMilestone.labelVi)}
+                      </span>
+                      <span
+                        style={{
+                          fontSize: '0.71rem',
+                          color: HUD_COLORS.textSecondary,
+                          textAlign: 'right',
+                          flexShrink: 0,
+                        }}
+                      >
+                        {nextMilestone.requirementVi}
+                      </span>
                     </div>
-                  ))}
-                </div>
+                  ) : (
+                    <div style={{ marginTop: '8px', fontSize: '0.78rem', color: ACCENT_WARM }}>
+                      Đã mở khóa tất cả thành tựu.
+                    </div>
+                  )
+                ) : (
+                  <div style={{ marginTop: '10px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                    {rewards.map((rw) => (
+                      <div
+                        key={rw.id}
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          gap: '10px',
+                          padding: '6px 0',
+                          borderTop: `1px solid ${HUD_COLORS.hairline}`,
+                          fontSize: '0.76rem',
+                        }}
+                      >
+                        <span
+                          style={{
+                            color: rw.unlocked ? HUD_COLORS.textPrimary : HUD_COLORS.textSecondary,
+                            fontWeight: rw.unlocked ? 500 : 400,
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '6px',
+                          }}
+                        >
+                          {rw.unlocked && <Check size={12} color={ACCENT_WARM} />}
+                          <span>{stripLeadingEmoji(rw.labelVi)}</span>
+                        </span>
+                        <span
+                          style={{
+                            fontSize: '0.69rem',
+                            color: rw.unlocked ? ACCENT_WARM : HUD_COLORS.textMuted,
+                            flexShrink: 0,
+                          }}
+                        >
+                          {rw.unlocked ? 'Đã mở' : rw.requirementVi}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             )}
 
-            {/* Environment-to-Flow Smart Recommendation */}
+            {/* Personalized Flow Recommendation — only renders when real data exists */}
             {profile?.recommendedFlow && (
-              <div
-                style={{
-                  padding: '10px 12px',
-                  borderRadius: '12px',
-                  background: 'rgba(56, 189, 248, 0.1)',
-                  border: '1px solid rgba(56, 189, 248, 0.25)',
-                  fontSize: '0.77rem',
-                }}
-              >
-                <div style={{ fontWeight: 700, color: '#7dd3fc', marginBottom: '3px' }}>
-                  ✨ Gợi Ý Không Gian Tập Trung Sâu Nhất
-                </div>
-                <div style={{ color: '#cbd5e1', lineHeight: 1.45 }}>
-                  <strong>{profile.recommendedFlow.spaceSlug}</strong> ({profile.recommendedFlow.weather}) đạt tỷ lệ hoàn thành{' '}
-                  <strong>{profile.recommendedFlow.completionRatePct}%</strong> (TB {profile.recommendedFlow.avgMinutes}p).
+              <div style={SURFACE_CARD}>
+                <div style={SECTION_LABEL}>Không gian hiệu quả nhất</div>
+                <div
+                  style={{
+                    fontSize: '0.79rem',
+                    color: HUD_COLORS.textPrimary,
+                    marginTop: '6px',
+                    lineHeight: 1.45,
+                  }}
+                >
+                  <strong>{profile.recommendedFlow.spaceSlug}</strong> (
+                  {WEATHER_LABELS[profile.recommendedFlow.weather] ?? profile.recommendedFlow.weather}) — hoàn
+                  thành {profile.recommendedFlow.completionRatePct}%, trung bình{' '}
+                  {profile.recommendedFlow.avgMinutes} phút.
                 </div>
                 {profile.recommendedFlow.spaceSlug !== activeSlug && (
                   <button
                     type="button"
+                    className="hud-ctrl-btn"
                     onClick={() => onSwitchSpace(profile.recommendedFlow!.spaceSlug)}
-                    style={{
-                      marginTop: '6px',
-                      padding: '5px 10px',
-                      borderRadius: '8px',
-                      border: 'none',
-                      background: '#38bdf8',
-                      color: '#020617',
-                      fontWeight: 700,
-                      fontSize: '0.73rem',
-                      cursor: 'pointer',
-                    }}
+                    style={{ ...SUBTLE_BTN, marginTop: '9px' }}
                   >
-                    Bay tới không gian này →
+                    <span>Chuyển tới không gian này</span>
+                    <ChevronRight size={13} />
                   </button>
                 )}
               </div>
             )}
 
-            {/* My Sanctuary Corner Bookmarks */}
-            <div
-              style={{
-                padding: '12px',
-                borderRadius: '14px',
-                background: 'rgba(255,255,255,0.03)',
-                border: '1px solid rgba(148,163,184,0.14)',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 700, fontSize: '0.82rem', marginBottom: '8px' }}>
-                <Bookmark size={14} color="#fbbf24" />
-                <span>Góc Yêu Thích (My Sanctuary Corner)</span>
-              </div>
-              <div style={{ display: 'flex', gap: '6px' }}>
-                <input
-                  type="text"
-                  value={bookmarkLabel}
-                  onChange={(e) => setBookmarkLabel(e.target.value)}
-                  placeholder="Tên góc cảnh..."
-                  maxLength={48}
-                  style={{
-                    flex: 1,
-                    padding: '7px 10px',
-                    borderRadius: '9px',
-                    border: '1px solid rgba(148,163,184,0.22)',
-                    background: 'rgba(2, 6, 23, 0.6)',
-                    color: '#f8fafc',
-                    fontSize: '0.78rem',
-                  }}
-                />
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={handleSaveBookmark}
-                  style={{
-                    padding: '7px 11px',
-                    borderRadius: '9px',
-                    border: 'none',
-                    background: '#fbbf24',
-                    color: '#020617',
-                    fontWeight: 700,
-                    fontSize: '0.75rem',
-                    cursor: 'pointer',
-                  }}
-                >
-                  Lưu góc
-                </button>
-              </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '9px' }}>
-                {(profile?.bookmarks ?? []).map((bm) => (
-                  <div
-                    key={bm.id}
+            {/* Personal Focus Schedule — belongs in personal Journey, form collapsed by default */}
+            <div style={SURFACE_CARD}>
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '8px',
+                }}
+              >
+                <span style={SECTION_LABEL}>
+                  <Calendar size={13} />
+                  <span>Lịch tập trung</span>
+                </span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <button
+                    type="button"
+                    className="hud-ctrl-btn"
+                    onClick={() => {
+                      if (osNotifPermission !== 'granted') {
+                        handleEnableOsNotifs();
+                      } else {
+                        setShowNotifPanel((v) => !v);
+                      }
+                    }}
+                    title={
+                      osNotifPermission === 'granted'
+                        ? 'Thông báo & nhắc nhở'
+                        : 'Bật thông báo trên thiết bị'
+                    }
                     style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: '8px',
-                      padding: '7px 9px',
-                      borderRadius: '10px',
-                      background: 'rgba(15, 23, 42, 0.72)',
-                      border: '1px solid rgba(148,163,184,0.14)',
+                      ...SUBTLE_BTN,
+                      padding: '5px 8px',
+                      position: 'relative',
+                      color:
+                        osNotifPermission === 'granted'
+                          ? ACCENT_WARM
+                          : HUD_COLORS.textSecondary,
                     }}
                   >
-                    <button
-                      type="button"
-                      onClick={() => onApplyBookmark(bm)}
-                      style={{ flex: 1, textAlign: 'left', background: 'transparent', border: 'none', color: '#f8fafc', cursor: 'pointer', padding: 0 }}
-                    >
-                      <div style={{ fontSize: '0.78rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '5px' }}>
-                        <MapPin size={12} color="#38bdf8" />
-                        <span>{bm.label}</span>
-                      </div>
-                      <div style={{ fontSize: '0.67rem', color: '#94a3b8' }}>
-                        {bm.spaceSlug} • {bm.weather} • {Math.round(bm.timeOfDay)}h
-                      </div>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteBookmark(bm.id)}
-                      aria-label="Xóa góc"
-                      style={{ background: 'transparent', border: 'none', color: '#94a3b8', cursor: 'pointer', padding: '4px' }}
-                    >
-                      <Trash2 size={13} />
-                    </button>
-                  </div>
-                ))}
+                    <Bell size={12} />
+                    {unreadNotifs > 0 && (
+                      <span
+                        style={{
+                          width: '6px',
+                          height: '6px',
+                          borderRadius: '999px',
+                          background: '#ef4444',
+                          position: 'absolute',
+                          top: '4px',
+                          right: '4px',
+                        }}
+                      />
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    className="hud-ctrl-btn"
+                    onClick={() => setShowScheduleForm((v) => !v)}
+                    style={SUBTLE_BTN}
+                  >
+                    <Plus size={12} />
+                    <span>{showScheduleForm ? 'Đóng' : 'Thêm'}</span>
+                  </button>
+                </div>
               </div>
+
+              {showScheduleForm && (
+                <div
+                  style={{
+                    marginTop: '11px',
+                    paddingTop: '11px',
+                    borderTop: `1px solid ${HUD_COLORS.hairline}`,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '8px',
+                  }}
+                >
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '4px' }}>
+                    {DAY_LABELS.map((lbl, idx) => {
+                      const active = schedDays.includes(idx);
+                      return (
+                        <button
+                          key={lbl}
+                          type="button"
+                          onClick={() =>
+                            setSchedDays((prev) =>
+                              prev.includes(idx) ? prev.filter((d) => d !== idx) : [...prev, idx],
+                            )
+                          }
+                          style={{
+                            padding: '5px 0',
+                            borderRadius: '7px',
+                            border: active
+                              ? `1px solid ${ACCENT_WARM_BORDER}`
+                              : `1px solid ${HUD_COLORS.hairline}`,
+                            background: active ? ACCENT_WARM_SOFT : 'transparent',
+                            color: active ? ACCENT_WARM : HUD_COLORS.textSecondary,
+                            fontSize: '0.7rem',
+                            fontWeight: 600,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          {lbl}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <input
+                    type="text"
+                    value={schedTitle}
+                    onChange={(e) => setSchedTitle(e.target.value)}
+                    placeholder="Tên phiên (VD: Đọc sách buổi tối)..."
+                    maxLength={60}
+                    style={INPUT_STYLE}
+                  />
+                  <div style={{ display: 'flex', gap: '6px' }}>
+                    <input
+                      type="time"
+                      value={schedTime}
+                      onChange={(e) => setSchedTime(e.target.value)}
+                      style={{ ...INPUT_STYLE, flex: 1, fontVariantNumeric: 'tabular-nums' }}
+                    />
+                    <select
+                      value={schedDuration}
+                      onChange={(e) => setSchedDuration(Number(e.target.value))}
+                      style={{ ...INPUT_STYLE, width: '82px' }}
+                    >
+                      <option value={25}>25 phút</option>
+                      <option value={45}>45 phút</option>
+                      <option value={60}>60 phút</option>
+                    </select>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={busy || schedDays.length === 0}
+                    onClick={handleCreateSchedule}
+                    className="hud-primary-cta"
+                    style={{
+                      padding: '8px 12px',
+                      borderRadius: '10px',
+                      fontWeight: 600,
+                      fontSize: '0.78rem',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Lưu lịch
+                  </button>
+                </div>
+              )}
+
+              {schedules.length > 0 ? (
+                <div style={{ marginTop: '10px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                  {schedules.map((sc) => (
+                    <div
+                      key={sc.id}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '8px',
+                        padding: '8px 10px',
+                        borderRadius: '10px',
+                        background: 'rgba(255, 255, 255, 0.03)',
+                        border: `1px solid ${HUD_COLORS.hairline}`,
+                      }}
+                    >
+                      <div style={{ minWidth: 0 }}>
+                        <div
+                          style={{
+                            fontSize: '0.78rem',
+                            fontWeight: 500,
+                            color: HUD_COLORS.textPrimary,
+                            fontVariantNumeric: 'tabular-nums',
+                          }}
+                        >
+                          {sc.timeHHMM} · {sc.title} ({sc.durationMin}p)
+                        </div>
+                        <div style={{ fontSize: '0.68rem', color: HUD_COLORS.textMuted, marginTop: '2px' }}>
+                          {sc.daysOfWeek.map((d) => DAY_LABELS[d]).join(', ')}
+                        </div>
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+                        <a
+                          href={buildGoogleCalendarUrl(
+                            sc.title,
+                            `${origin}/space/${encodeURIComponent(sc.spaceSlug)}`,
+                            sc.timeHHMM,
+                            sc.durationMin,
+                          )}
+                          target="_blank"
+                          rel="noreferrer"
+                          title="Thêm vào Google Calendar"
+                          style={{
+                            color: HUD_COLORS.textSecondary,
+                            fontSize: '0.69rem',
+                            textDecoration: 'none',
+                            padding: '3px 6px',
+                            borderRadius: '6px',
+                            border: `1px solid ${HUD_COLORS.hairline}`,
+                          }}
+                        >
+                          Lịch GG
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteSchedule(sc.id)}
+                          aria-label="Xóa lịch"
+                          style={{
+                            background: 'transparent',
+                            border: 'none',
+                            color: HUD_COLORS.textMuted,
+                            cursor: 'pointer',
+                            padding: '4px',
+                            display: 'inline-flex',
+                          }}
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                !showScheduleForm && (
+                  <div style={{ marginTop: '8px', fontSize: '0.75rem', color: HUD_COLORS.textMuted }}>
+                    Chưa có lịch nhắc. Tạo lịch để giữ nhịp tập trung đều đặn.
+                  </div>
+                )
+              )}
+
+              {/* Notification Preferences & Inbox (only when Bell toggled) */}
+              {showNotifPanel && (notifPrefs || notifications.length > 0) && (
+                <div
+                  style={{
+                    marginTop: '11px',
+                    paddingTop: '11px',
+                    borderTop: `1px solid ${HUD_COLORS.hairline}`,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '8px',
+                  }}
+                >
+                  {notifPrefs && (
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '5px' }}>
+                      {(
+                        [
+                          { k: 'notifySchedule', label: 'Nhắc lịch học' },
+                          { k: 'notifyFriendJoin', label: 'Bạn bè vào học' },
+                          { k: 'notifyNewMap', label: 'Không gian mới' },
+                          { k: 'emailEnabled', label: 'Gửi qua email' },
+                        ] as const
+                      ).map((opt) => {
+                        const on = notifPrefs[opt.k];
+                        return (
+                          <button
+                            key={opt.k}
+                            type="button"
+                            onClick={() => handleTogglePref(opt.k)}
+                            style={{
+                              padding: '6px 8px',
+                              borderRadius: '8px',
+                              border: on
+                                ? `1px solid ${ACCENT_WARM_BORDER}`
+                                : `1px solid ${HUD_COLORS.hairline}`,
+                              background: on ? ACCENT_WARM_SOFT : 'transparent',
+                              color: on ? HUD_COLORS.textPrimary : HUD_COLORS.textSecondary,
+                              fontSize: '0.71rem',
+                              textAlign: 'left',
+                              cursor: 'pointer',
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: '5px',
+                            }}
+                          >
+                            <Check size={11} style={{ opacity: on ? 1 : 0.2 }} />
+                            <span>{opt.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {notifications.length > 0 && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
+                      <div
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          fontSize: '0.7rem',
+                          color: HUD_COLORS.textMuted,
+                        }}
+                      >
+                        <span>Thông báo gần đây</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            moatClient.markAllNotificationsRead();
+                            setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
+                          }}
+                          style={{
+                            background: 'transparent',
+                            border: 'none',
+                            color: HUD_COLORS.textSecondary,
+                            fontSize: '0.69rem',
+                            cursor: 'pointer',
+                            padding: 0,
+                          }}
+                        >
+                          Đọc hết
+                        </button>
+                      </div>
+                      {notifications.slice(0, 4).map((n) => (
+                        <button
+                          key={n.id}
+                          type="button"
+                          onClick={() => {
+                            if (n.actionUrl && onNavigate) {
+                              onClose();
+                              onNavigate(sanitizeClientActionUrl(n.actionUrl));
+                            }
+                          }}
+                          style={{
+                            textAlign: 'left',
+                            padding: '7px 9px',
+                            borderRadius: '8px',
+                            border: `1px solid ${n.isRead ? HUD_COLORS.hairline : ACCENT_WARM_BORDER}`,
+                            background: n.isRead ? 'transparent' : ACCENT_WARM_SOFT,
+                            color: HUD_COLORS.textPrimary,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          <div style={{ fontSize: '0.74rem', fontWeight: 600 }}>{n.title}</div>
+                          <div style={{ fontSize: '0.69rem', color: HUD_COLORS.textSecondary, marginTop: '2px' }}>
+                            {n.body}
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
-            {/* Privacy-First Trust Controls */}
+            {/* Quiet Privacy Controls (Authenticated Only) */}
             {profile?.authenticated && (
-              <div style={{ display: 'flex', gap: '8px' }}>
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'center',
+                  alignItems: 'center',
+                  gap: '14px',
+                  paddingTop: '2px',
+                  fontSize: '0.71rem',
+                }}
+              >
                 <button
                   type="button"
                   onClick={handleExportMyData}
                   style={{
-                    flex: 1,
+                    background: 'transparent',
+                    border: 'none',
+                    color: HUD_COLORS.textMuted,
+                    cursor: 'pointer',
                     display: 'inline-flex',
                     alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '5px',
-                    padding: '7px 8px',
-                    borderRadius: '9px',
-                    border: '1px solid rgba(148,163,184,0.22)',
-                    background: 'rgba(255,255,255,0.03)',
-                    color: '#cbd5e1',
-                    fontSize: '0.73rem',
-                    cursor: 'pointer',
+                    gap: '4px',
+                    padding: '4px',
                   }}
                 >
-                  <Download size={13} />
-                  <span>Xuất Dữ Liệu (JSON)</span>
+                  <Download size={11} />
+                  <span>Xuất dữ liệu</span>
                 </button>
+                <span style={{ color: HUD_COLORS.hairline }}>·</span>
                 <button
                   type="button"
                   onClick={handlePurgeMyData}
                   style={{
-                    padding: '7px 10px',
-                    borderRadius: '9px',
-                    border: '1px solid rgba(248,113,113,0.35)',
-                    background: 'rgba(127,29,29,0.25)',
-                    color: '#fca5a5',
-                    fontSize: '0.73rem',
+                    background: 'transparent',
+                    border: 'none',
+                    color: HUD_COLORS.dangerText,
+                    opacity: 0.78,
                     cursor: 'pointer',
+                    padding: '4px',
                   }}
                 >
-                  Xóa dữ liệu
+                  Xóa dữ liệu cá nhân
                 </button>
               </div>
             )}
           </>
         )}
 
+        {/* ==================== TAB 2: DẤU ẤN (SPATIAL & SCENE) ==================== */}
         {tab === 'traces' && (
           <>
-            {/* Top Spatial Hotspots (3D Attention Heatmap) */}
-            {hotspots.length > 0 && (
+            {/* Leave a Spatial Trace */}
+            <div style={SURFACE_CARD}>
+              <div style={SECTION_LABEL}>Để lại dấu ấn tại đây</div>
+              <textarea
+                value={traceText}
+                onChange={(e) => setTraceText(e.target.value)}
+                placeholder="Viết một lời chúc, điều ước hoặc mục tiêu cho phiên này..."
+                rows={2}
+                maxLength={180}
+                style={{
+                  ...INPUT_STYLE,
+                  marginTop: '9px',
+                  resize: 'none',
+                  lineHeight: 1.45,
+                }}
+              />
               <div
                 style={{
-                  padding: '11px 12px',
-                  borderRadius: '14px',
-                  background: 'rgba(251, 191, 36, 0.08)',
-                  border: '1px solid rgba(251, 191, 36, 0.24)',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  marginTop: '9px',
+                  gap: '8px',
                 }}
               >
-                <div style={{ fontWeight: 700, fontSize: '0.82rem', color: '#fde68a', marginBottom: '7px' }}>
-                  🔥 Top Góc Chill & Học Sâu Nhất Tại Map Này
-                </div>
+                <span
+                  style={{
+                    fontSize: '0.69rem',
+                    color: HUD_COLORS.textMuted,
+                    fontVariantNumeric: 'tabular-nums',
+                  }}
+                >
+                  {traceText.length}/180
+                </span>
+                <button
+                  type="button"
+                  disabled={busy || traceText.trim().length < 2}
+                  onClick={handleLeaveTrace}
+                  className="hud-primary-cta"
+                  style={{
+                    padding: '7px 14px',
+                    borderRadius: '9px',
+                    fontWeight: 600,
+                    fontSize: '0.76rem',
+                    cursor: busy || traceText.trim().length < 2 ? 'default' : 'pointer',
+                    opacity: busy || traceText.trim().length < 2 ? 0.45 : 1,
+                  }}
+                >
+                  Gửi dấu ấn
+                </button>
+              </div>
+            </div>
+
+            {/* Popular Viewpoints (only when hotspots exist) */}
+            {hotspots.length > 0 && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '7px' }}>
+                <div style={SECTION_LABEL}>Góc được ghé nhiều</div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
                   {hotspots.slice(0, 4).map((hs, idx) => (
                     <button
                       key={idx}
                       type="button"
+                      className="hud-ctrl-btn"
                       onClick={() => {
                         onTeleportToPosition?.(hs.position);
                         onClose();
                       }}
                       style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '4px',
-                        padding: '5px 9px',
+                        ...SUBTLE_BTN,
                         borderRadius: '999px',
-                        border: '1px solid rgba(251, 191, 36, 0.35)',
-                        background: 'rgba(2, 6, 23, 0.6)',
-                        color: '#fef3c7',
-                        fontSize: '0.72rem',
-                        cursor: 'pointer',
+                        fontVariantNumeric: 'tabular-nums',
                       }}
                     >
-                      <MapPin size={11} />
-                      <span>Góc #{idx + 1} • {Math.max(1, Math.round(hs.dwellSec / 60))}p</span>
+                      <MapPin size={11} color={ACCENT_WARM} />
+                      <span>
+                        Góc {idx + 1} · {Math.max(1, Math.round(hs.dwellSec / 60))}p
+                      </span>
                     </button>
                   ))}
                 </div>
               </div>
             )}
 
-            <div
-              style={{
-                padding: '12px',
-                borderRadius: '14px',
-                background: 'rgba(255,255,255,0.03)',
-                border: '1px solid rgba(148,163,184,0.14)',
-              }}
-            >
-              <div style={{ fontWeight: 700, fontSize: '0.82rem', marginBottom: '6px' }}>
-                Để Lại Dấu Ấn Bền Vững Trong {activeSpaceName}
-              </div>
-              <textarea
-                value={traceText}
-                onChange={(e) => setTraceText(e.target.value)}
-                placeholder="Gửi 1 lời chúc, điều ước hoa đăng hoặc mục tiêu học tập..."
-                rows={2}
-                maxLength={180}
-                style={{
-                  width: '100%',
-                  boxSizing: 'border-box',
-                  padding: '8px 10px',
-                  borderRadius: '10px',
-                  border: '1px solid rgba(148,163,184,0.22)',
-                  background: 'rgba(2, 6, 23, 0.6)',
-                  color: '#f8fafc',
-                  fontSize: '0.8rem',
-                  resize: 'none',
-                }}
-              />
-              <button
-                type="button"
-                disabled={busy || traceText.trim().length < 2}
-                onClick={handleLeaveTrace}
-                style={{
-                  marginTop: '8px',
-                  width: '100%',
-                  padding: '8px',
-                  borderRadius: '10px',
-                  border: 'none',
-                  background: 'linear-gradient(135deg, #f59e0b, #fbbf24)',
-                  color: '#020617',
-                  fontWeight: 700,
-                  fontSize: '0.79rem',
-                  cursor: 'pointer',
-                }}
-              >
-                Thả Dấu Ấn Tại Vị Trí Này (+10 XP)
-              </button>
-            </div>
-
+            {/* Community Traces List */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
               {traces.length === 0 ? (
-                <div style={{ fontSize: '0.79rem', color: '#94a3b8', textAlign: 'center', padding: '16px 8px' }}>
-                  Chưa có dấu ấn nào ở bản đồ này. Hãy là người đầu tiên thắp sáng lời nhắn!
+                <div
+                  style={{
+                    fontSize: '0.77rem',
+                    color: HUD_COLORS.textMuted,
+                    textAlign: 'center',
+                    padding: '18px 12px',
+                    borderRadius: '12px',
+                    border: `1px dashed ${HUD_COLORS.hairline}`,
+                  }}
+                >
+                  Chưa có dấu ấn nào trong không gian này.
                 </div>
               ) : (
                 traces.map((tr) => (
                   <div
                     key={tr.id}
                     style={{
-                      padding: '10px 12px',
+                      padding: '11px 13px',
                       borderRadius: '12px',
-                      background: 'rgba(15, 23, 42, 0.72)',
-                      border: '1px solid rgba(148,163,184,0.14)',
+                      background: 'rgba(255, 255, 255, 0.03)',
+                      border: `1px solid ${HUD_COLORS.hairline}`,
                     }}
                   >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.7rem', color: '#fbbf24' }}>
-                      <span>{TRACE_KIND_LABELS[tr.kind]}</span>
-                      <span style={{ color: '#94a3b8' }}>{tr.authorName}</span>
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        fontSize: '0.69rem',
+                        color: HUD_COLORS.textMuted,
+                      }}
+                    >
+                      <span style={{ color: ACCENT_WARM, fontWeight: 500 }}>
+                        {TRACE_KIND_LABELS[tr.kind]}
+                      </span>
+                      <span>{tr.authorName}</span>
                     </div>
-                    <div style={{ fontSize: '0.81rem', color: '#f1f5f9', marginTop: '5px', lineHeight: 1.45 }}>
+                    <div
+                      style={{
+                        fontSize: '0.81rem',
+                        color: HUD_COLORS.textPrimary,
+                        marginTop: '5px',
+                        lineHeight: 1.5,
+                      }}
+                    >
                       “{tr.message}”
                     </div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '6px' }}>
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        marginTop: '8px',
+                      }}
+                    >
                       <button
                         type="button"
                         onClick={() => {
@@ -992,16 +1469,21 @@ export const SanctuaryMoatDrawer: React.FC<SanctuaryMoatDrawerProps> = ({
                         style={{
                           background: 'transparent',
                           border: 'none',
-                          color: '#7dd3fc',
-                          fontSize: '0.7rem',
+                          color: HUD_COLORS.textSecondary,
+                          fontSize: '0.71rem',
                           cursor: 'pointer',
                           padding: 0,
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '3px',
                         }}
                       >
-                        Bay tới vị trí này →
+                        <MapPin size={11} />
+                        <span>Đến vị trí</span>
                       </button>
                       <button
                         type="button"
+                        className="hud-ctrl-btn"
                         onClick={() => handleWarmth(tr.id)}
                         style={{
                           display: 'inline-flex',
@@ -1009,10 +1491,11 @@ export const SanctuaryMoatDrawer: React.FC<SanctuaryMoatDrawerProps> = ({
                           gap: '4px',
                           padding: '3px 8px',
                           borderRadius: '999px',
-                          border: '1px solid rgba(251, 113, 133, 0.35)',
-                          background: 'rgba(251, 113, 133, 0.12)',
-                          color: '#fda4af',
-                          fontSize: '0.71rem',
+                          border: `1px solid ${HUD_COLORS.hairline}`,
+                          background: 'transparent',
+                          color: HUD_COLORS.textSecondary,
+                          fontSize: '0.7rem',
+                          fontVariantNumeric: 'tabular-nums',
                           cursor: 'pointer',
                         }}
                       >
@@ -1024,754 +1507,583 @@ export const SanctuaryMoatDrawer: React.FC<SanctuaryMoatDrawerProps> = ({
                 ))
               )}
             </div>
-          </>
-        )}
 
-        {tab === 'remix' && (
-          <>
-            {/* Multi-Layer Soundscape Mixer */}
-            <div
-              style={{
-                padding: '12px',
-                borderRadius: '14px',
-                background: 'rgba(255,255,255,0.03)',
-                border: '1px solid rgba(148,163,184,0.14)',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '8px',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 700, fontSize: '0.83rem' }}>
-                <Music size={14} color="#38bdf8" />
-                <span>Soundscape Mixer (Công Thức Âm Thanh Riêng)</span>
-              </div>
-              {(
-                [
-                  { key: 'musicVol', label: '🎵 Nhạc nền không gian' },
-                  { key: 'rainVol', label: '🌧️ Tiếng mưa rơi' },
-                  { key: 'windVol', label: '🍃 Gió thoảng' },
-                  { key: 'chimeVol', label: '🎐 Chuông gió' },
-                  { key: 'streamVol', label: '💧 Suối chảy' },
-                ] as const
-              ).map((ch) => (
-                <label key={ch.key} style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.75rem', color: '#cbd5e1' }}>
-                  <span style={{ width: '132px' }}>{ch.label}</span>
-                  <input
-                    type="range"
-                    min={0}
-                    max={1}
-                    step={0.05}
-                    value={soundMix[ch.key]}
-                    onChange={(e) => {
-                      const next = { ...soundMix, [ch.key]: Number(e.target.value) };
-                      setSoundMix(next);
-                      onApplySoundMix?.(next);
-                    }}
-                    style={{ flex: 1 }}
-                  />
-                  <span style={{ width: '32px', textAlign: 'right', fontSize: '0.7rem', color: '#94a3b8' }}>
-                    {Math.round(soundMix[ch.key] * 100)}%
-                  </span>
-                </label>
-              ))}
-              <div style={{ display: 'flex', gap: '6px', marginTop: '4px' }}>
-                <input
-                  type="text"
-                  value={soundLabel}
-                  onChange={(e) => setSoundLabel(e.target.value)}
-                  placeholder="Tên công thức (VD: Mưa đêm code sâu)..."
-                  maxLength={40}
-                  style={{
-                    flex: 1,
-                    padding: '6px 9px',
-                    borderRadius: '8px',
-                    border: '1px solid rgba(148,163,184,0.22)',
-                    background: 'rgba(2, 6, 23, 0.6)',
-                    color: '#f8fafc',
-                    fontSize: '0.76rem',
-                  }}
-                />
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={handleSaveSoundPreset}
-                  style={{
-                    padding: '6px 10px',
-                    borderRadius: '8px',
-                    border: 'none',
-                    background: '#38bdf8',
-                    color: '#020617',
-                    fontWeight: 700,
-                    fontSize: '0.74rem',
-                    cursor: 'pointer',
-                  }}
-                >
-                  Lưu Mix
-                </button>
-              </div>
-              {(profile?.soundPresets ?? []).length > 0 && (
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '4px' }}>
-                  {profile!.soundPresets.map((sp) => (
-                    <button
-                      key={sp.id}
-                      type="button"
-                      onClick={() => handleApplySoundPreset(sp)}
-                      style={{
-                        padding: '4px 9px',
-                        borderRadius: '999px',
-                        border: '1px solid rgba(56, 189, 248, 0.35)',
-                        background: 'rgba(56, 189, 248, 0.12)',
-                        color: '#bae6fd',
-                        fontSize: '0.71rem',
-                        cursor: 'pointer',
-                      }}
-                    >
-                      🎵 {sp.label}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* No-Code World Remix UGC */}
-            <div
-              style={{
-                padding: '12px',
-                borderRadius: '14px',
-                background: 'rgba(255,255,255,0.03)',
-                border: '1px solid rgba(148,163,184,0.14)',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '7px',
-              }}
-            >
-              <div style={{ fontWeight: 700, fontSize: '0.83rem' }}>🎨 Chia Sẻ Phối Cảnh (No-Code World Remix)</div>
-              <div style={{ fontSize: '0.73rem', color: '#94a3b8' }}>
-                Đóng gói góc nhìn + thời tiết + giờ hiện tại thành 1 link chia sẻ cho cộng đồng.
-              </div>
-              <div style={{ display: 'flex', gap: '6px' }}>
-                <input
-                  type="text"
-                  value={remixTitle}
-                  onChange={(e) => setRemixTitle(e.target.value)}
-                  placeholder="Tên bối cảnh (VD: Đêm mưa Vô Hạn Thành)..."
-                  maxLength={56}
-                  style={{
-                    flex: 1,
-                    padding: '7px 9px',
-                    borderRadius: '9px',
-                    border: '1px solid rgba(148,163,184,0.22)',
-                    background: 'rgba(2, 6, 23, 0.6)',
-                    color: '#f8fafc',
-                    fontSize: '0.77rem',
-                  }}
-                />
-                <button
-                  type="button"
-                  disabled={busy || remixTitle.trim().length < 2}
-                  onClick={handleCreateRemix}
-                  style={{
-                    padding: '7px 10px',
-                    borderRadius: '9px',
-                    border: 'none',
-                    background: '#fbbf24',
-                    color: '#020617',
-                    fontWeight: 700,
-                    fontSize: '0.75rem',
-                    cursor: 'pointer',
-                  }}
-                >
-                  Tạo Link
-                </button>
-              </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '4px' }}>
-                {remixes.map((rm) => (
-                  <div
-                    key={rm.id}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: '8px',
-                      padding: '8px 10px',
-                      borderRadius: '10px',
-                      background: 'rgba(15, 23, 42, 0.72)',
-                      border: '1px solid rgba(148,163,184,0.14)',
-                    }}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onApplyRemix?.(rm);
-                        onClose();
-                      }}
-                      style={{ flex: 1, textAlign: 'left', background: 'transparent', border: 'none', color: '#f8fafc', cursor: 'pointer', padding: 0 }}
-                    >
-                      <div style={{ fontSize: '0.79rem', fontWeight: 600 }}>{rm.title}</div>
-                      <div style={{ fontSize: '0.67rem', color: '#94a3b8' }}>
-                        bởi {rm.authorName} • {rm.weather} • {Math.round(rm.timeOfDay)}h • {rm.usesCount} lượt dùng
-                      </div>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        copyText(
-                          `remix-${rm.slug}`,
-                          `${origin}/space/${encodeURIComponent(rm.spaceSlug)}?remix=${encodeURIComponent(rm.slug)}`,
-                        )
-                      }
-                      style={{ background: 'transparent', border: 'none', color: '#7dd3fc', cursor: 'pointer' }}
-                      title="Copy link remix"
-                    >
-                      {copiedKey === `remix-${rm.slug}` ? <Check size={14} /> : <Copy size={14} />}
-                    </button>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </>
-        )}
-
-        {tab === 'squads' && (
-          <>
-            {/* Integrated In-App Study Schedule & Free OS / Gmail Notifications */}
-            <div
-              style={{
-                padding: '12px',
-                borderRadius: '14px',
-                background: 'rgba(251, 191, 36, 0.08)',
-                border: '1px solid rgba(251, 191, 36, 0.25)',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '8px',
-              }}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 700, fontSize: '0.83rem', color: '#fde68a' }}>
-                  <Calendar size={14} />
-                  <span>Lịch Học Tích Hợp & Nhắc Tự Động</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleEnableOsNotifs}
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '4px',
-                    padding: '4px 8px',
-                    borderRadius: '999px',
-                    border: '1px solid rgba(56, 189, 248, 0.4)',
-                    background: osNotifPermission === 'granted' ? 'rgba(52, 211, 153, 0.18)' : 'rgba(56, 189, 248, 0.15)',
-                    color: osNotifPermission === 'granted' ? '#a7f3d0' : '#7dd3fc',
-                    fontSize: '0.68rem',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                  }}
-                >
-                  <Bell size={11} />
-                  <span>{osNotifPermission === 'granted' ? 'Đã bật Push' : 'Bật thông báo máy'}</span>
-                </button>
-              </div>
-
-              <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap' }}>
-                {DAY_LABELS.map((lbl, idx) => {
-                  const active = schedDays.includes(idx);
-                  return (
-                    <button
-                      key={lbl}
-                      type="button"
-                      onClick={() =>
-                        setSchedDays((prev) =>
-                          prev.includes(idx) ? prev.filter((d) => d !== idx) : [...prev, idx],
-                        )
-                      }
-                      style={{
-                        padding: '4px 7px',
-                        borderRadius: '7px',
-                        border: active ? '1px solid #fbbf24' : '1px solid rgba(148,163,184,0.2)',
-                        background: active ? 'rgba(251, 191, 36, 0.22)' : 'rgba(2, 6, 23, 0.5)',
-                        color: active ? '#fde68a' : '#94a3b8',
-                        fontSize: '0.7rem',
-                        fontWeight: 700,
-                        cursor: 'pointer',
-                      }}
-                    >
-                      {lbl}
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div style={{ display: 'flex', gap: '6px' }}>
-                <input
-                  type="text"
-                  value={schedTitle}
-                  onChange={(e) => setSchedTitle(e.target.value)}
-                  placeholder="Tên lịch (VD: Ôn IELTS 20h)..."
-                  maxLength={60}
-                  style={{
-                    flex: 1,
-                    padding: '6px 9px',
-                    borderRadius: '8px',
-                    border: '1px solid rgba(148,163,184,0.22)',
-                    background: 'rgba(2, 6, 23, 0.6)',
-                    color: '#f8fafc',
-                    fontSize: '0.76rem',
-                  }}
-                />
-                <input
-                  type="time"
-                  value={schedTime}
-                  onChange={(e) => setSchedTime(e.target.value)}
-                  style={{
-                    width: '88px',
-                    padding: '6px',
-                    borderRadius: '8px',
-                    border: '1px solid rgba(148,163,184,0.22)',
-                    background: 'rgba(2, 6, 23, 0.6)',
-                    color: '#f8fafc',
-                    fontSize: '0.75rem',
-                  }}
-                />
-                <select
-                  value={schedDuration}
-                  onChange={(e) => setSchedDuration(Number(e.target.value))}
-                  style={{
-                    width: '62px',
-                    padding: '6px 4px',
-                    borderRadius: '8px',
-                    border: '1px solid rgba(148,163,184,0.22)',
-                    background: 'rgba(2, 6, 23, 0.6)',
-                    color: '#f8fafc',
-                    fontSize: '0.74rem',
-                  }}
-                >
-                  <option value={25}>25p</option>
-                  <option value={45}>45p</option>
-                  <option value={60}>60p</option>
-                </select>
-              </div>
-
-              <button
-                type="button"
-                disabled={busy}
-                onClick={handleCreateSchedule}
+            {/* Saved Viewpoints (Moved from Profile — belongs to Spatial tab) */}
+            <div style={SURFACE_CARD}>
+              <div
                 style={{
-                  padding: '7px',
-                  borderRadius: '9px',
-                  border: 'none',
-                  background: '#fbbf24',
-                  color: '#020617',
-                  fontWeight: 700,
-                  fontSize: '0.76rem',
-                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '8px',
                 }}
               >
-                + Lưu Lịch Học Ngay Trong App
-              </button>
-
-              {schedules.map((sc) => (
-                <div
-                  key={sc.id}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: '6px',
-                    padding: '7px 9px',
-                    borderRadius: '10px',
-                    background: 'rgba(15, 23, 42, 0.78)',
-                    border: '1px solid rgba(148,163,184,0.16)',
-                    fontSize: '0.75rem',
-                  }}
+                <span style={SECTION_LABEL}>
+                  <Bookmark size={13} />
+                  <span>Góc đã lưu{bookmarks.length > 0 ? ` (${bookmarks.length})` : ''}</span>
+                </span>
+                <button
+                  type="button"
+                  className="hud-ctrl-btn"
+                  onClick={() => setShowBookmarkForm((v) => !v)}
+                  style={SUBTLE_BTN}
                 >
-                  <div>
-                    <div style={{ fontWeight: 700 }}>⏰ {sc.timeHHMM} • {sc.title} ({sc.durationMin}p)</div>
-                    <div style={{ fontSize: '0.67rem', color: '#94a3b8' }}>
-                      {sc.daysOfWeek.map((d) => DAY_LABELS[d]).join(', ')} • {sc.spaceSlug}
-                    </div>
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                    <a
-                      href={buildGoogleCalendarUrl(sc.title, `${origin}/space/${encodeURIComponent(sc.spaceSlug)}`, sc.timeHHMM, sc.durationMin)}
-                      target="_blank"
-                      rel="noreferrer"
-                      title="Thêm nhanh vào Google Calendar (không cần tải file)"
+                  <Plus size={12} />
+                  <span>{showBookmarkForm ? 'Đóng' : 'Lưu góc này'}</span>
+                </button>
+              </div>
+
+              {showBookmarkForm && (
+                <div style={{ display: 'flex', gap: '6px', marginTop: '10px' }}>
+                  <input
+                    type="text"
+                    value={bookmarkLabel}
+                    onChange={(e) => setBookmarkLabel(e.target.value)}
+                    placeholder="Đặt tên góc nhìn..."
+                    maxLength={48}
+                    style={{ ...INPUT_STYLE, flex: 1 }}
+                  />
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={handleSaveBookmark}
+                    className="hud-primary-cta"
+                    style={{
+                      padding: '0 12px',
+                      borderRadius: '10px',
+                      fontWeight: 600,
+                      fontSize: '0.75rem',
+                      cursor: 'pointer',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    Lưu
+                  </button>
+                </div>
+              )}
+
+              {bookmarks.length > 0 && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '10px' }}>
+                  {bookmarks.map((bm) => (
+                    <div
+                      key={bm.id}
                       style={{
-                        padding: '3px 7px',
-                        borderRadius: '7px',
-                        background: 'rgba(56,189,248,0.16)',
-                        color: '#7dd3fc',
-                        fontSize: '0.67rem',
-                        fontWeight: 600,
-                        textDecoration: 'none',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '8px',
+                        padding: '7px 9px',
+                        borderRadius: '9px',
+                        background: 'rgba(255, 255, 255, 0.03)',
+                        border: `1px solid ${HUD_COLORS.hairline}`,
                       }}
                     >
-                      GCal ↗
-                    </a>
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteSchedule(sc.id)}
-                      aria-label="Xóa lịch"
-                      style={{ background: 'transparent', border: 'none', color: '#94a3b8', cursor: 'pointer' }}
-                    >
-                      <Trash2 size={12} />
-                    </button>
-                  </div>
-                </div>
-              ))}
-
-              {/* Free Notification Preferences (OS + Gmail) */}
-              {notifPrefs && (
-                <div style={{ borderTop: '1px solid rgba(148,163,184,0.14)', paddingTop: '7px', display: 'flex', flexDirection: 'column', gap: '5px' }}>
-                  <div style={{ fontSize: '0.71rem', fontWeight: 700, color: '#cbd5e1' }}>
-                    🔔 Cài Đặt Thông Báo (Máy / Điện thoại & Gmail Free)
-                  </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '5px' }}>
-                    {(
-                      [
-                        { k: 'notifySchedule', label: '⏰ Nhắc lịch học' },
-                        { k: 'notifyFriendJoin', label: '🤝 Bạn bè vào học' },
-                        { k: 'notifyNewMap', label: '✨ Map 3D mới' },
-                        { k: 'emailEnabled', label: '📧 Gửi qua Gmail' },
-                      ] as const
-                    ).map((opt) => (
                       <button
-                        key={opt.k}
                         type="button"
-                        onClick={() => handleTogglePref(opt.k)}
+                        onClick={() => onApplyBookmark(bm)}
                         style={{
-                          padding: '5px 7px',
-                          borderRadius: '8px',
-                          border: notifPrefs[opt.k] ? '1px solid rgba(52,211,153,0.45)' : '1px solid rgba(148,163,184,0.18)',
-                          background: notifPrefs[opt.k] ? 'rgba(52,211,153,0.14)' : 'rgba(2,6,23,0.4)',
-                          color: notifPrefs[opt.k] ? '#a7f3d0' : '#94a3b8',
-                          fontSize: '0.7rem',
-                          fontWeight: 600,
-                          cursor: 'pointer',
+                          flex: 1,
                           textAlign: 'left',
+                          background: 'transparent',
+                          border: 'none',
+                          color: HUD_COLORS.textPrimary,
+                          cursor: 'pointer',
+                          padding: 0,
+                          minWidth: 0,
                         }}
                       >
-                        {notifPrefs[opt.k] ? '✓ ' : '○ '}
-                        {opt.label}
+                        <div
+                          style={{
+                            fontSize: '0.78rem',
+                            fontWeight: 500,
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          {bm.label}
+                        </div>
+                        <div style={{ fontSize: '0.67rem', color: HUD_COLORS.textMuted, marginTop: '1px' }}>
+                          {WEATHER_LABELS[bm.weather] ?? bm.weather} · {Math.round(bm.timeOfDay)}h
+                        </div>
                       </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Recent In-App Notifications */}
-              {notifications.length > 0 && (
-                <div style={{ borderTop: '1px solid rgba(148,163,184,0.14)', paddingTop: '7px', display: 'flex', flexDirection: 'column', gap: '5px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.71rem', color: '#94a3b8' }}>
-                    <span>Thông báo gần đây ({notifications.length})</span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        moatClient.markAllNotificationsRead();
-                        setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
-                      }}
-                      style={{ background: 'transparent', border: 'none', color: '#7dd3fc', fontSize: '0.69rem', cursor: 'pointer' }}
-                    >
-                      Đánh dấu đã đọc
-                    </button>
-                  </div>
-                  {notifications.slice(0, 4).map((n) => (
-                    <button
-                      key={n.id}
-                      type="button"
-                      onClick={() => {
-                        if (n.actionUrl && onNavigate) {
-                          onClose();
-                          onNavigate(n.actionUrl);
-                        }
-                      }}
-                      style={{
-                        textAlign: 'left',
-                        padding: '6px 8px',
-                        borderRadius: '8px',
-                        border: n.isRead ? '1px solid rgba(148,163,184,0.12)' : '1px solid rgba(251,191,36,0.35)',
-                        background: n.isRead ? 'rgba(15,23,42,0.5)' : 'rgba(251,191,36,0.1)',
-                        color: '#f8fafc',
-                        cursor: 'pointer',
-                      }}
-                    >
-                      <div style={{ fontSize: '0.74rem', fontWeight: 700 }}>{n.title}</div>
-                      <div style={{ fontSize: '0.68rem', color: '#cbd5e1', marginTop: '2px' }}>{n.body}</div>
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteBookmark(bm.id)}
+                        aria-label="Xóa góc"
+                        style={{
+                          background: 'transparent',
+                          border: 'none',
+                          color: HUD_COLORS.textMuted,
+                          cursor: 'pointer',
+                          padding: '4px',
+                          display: 'inline-flex',
+                        }}
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    </div>
                   ))}
                 </div>
               )}
             </div>
 
-            {/* Notion Embed & OBS Study-With-Me */}
-            <div
-              style={{
-                padding: '10px 12px',
-                borderRadius: '14px',
-                background: 'rgba(56, 189, 248, 0.08)',
-                border: '1px solid rgba(56, 189, 248, 0.22)',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '7px',
-              }}
-            >
-              <div style={{ fontWeight: 700, fontSize: '0.8rem', color: '#7dd3fc' }}>
-                📺 Nhúng Notion & Chế Độ OBS Study-With-Me
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '6px' }}>
+            {/* Share Scene Preset (Replaced "No-Code World Remix") */}
+            <div style={SURFACE_CARD}>
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '8px',
+                }}
+              >
+                <span style={SECTION_LABEL}>
+                  <Share2 size={13} />
+                  <span>Chia sẻ phối cảnh</span>
+                </span>
                 <button
                   type="button"
-                  onClick={() => copyText('notion', notionIframe)}
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '4px',
-                    padding: '7px 6px',
-                    borderRadius: '9px',
-                    border: '1px solid rgba(56, 189, 248, 0.35)',
-                    background: 'rgba(2, 6, 23, 0.55)',
-                    color: '#e0f2fe',
-                    fontSize: '0.72rem',
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                  }}
+                  className="hud-ctrl-btn"
+                  onClick={() => setShowRemixForm((v) => !v)}
+                  style={SUBTLE_BTN}
                 >
-                  {copiedKey === 'notion' ? <Check size={12} /> : <Copy size={12} />}
-                  <span>Copy Notion Embed</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => copyText('obs', obsUrl)}
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '4px',
-                    padding: '7px 6px',
-                    borderRadius: '9px',
-                    border: '1px solid rgba(251, 191, 36, 0.35)',
-                    background: 'rgba(2, 6, 23, 0.55)',
-                    color: '#fef3c7',
-                    fontSize: '0.72rem',
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                  }}
-                >
-                  {copiedKey === 'obs' ? <Check size={12} /> : <Copy size={12} />}
-                  <span>Copy OBS Link</span>
+                  <Link2 size={12} />
+                  <span>{showRemixForm ? 'Đóng' : 'Tạo link'}</span>
                 </button>
               </div>
-            </div>
 
-            {/* Friend Graph */}
-            <div
-              style={{
-                padding: '12px',
-                borderRadius: '14px',
-                background: 'rgba(255,255,255,0.03)',
-                border: '1px solid rgba(148,163,184,0.14)',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '7px',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 700, fontSize: '0.82rem' }}>
-                <UserPlus size={14} color="#34d399" />
-                <span>Bạn Đồng Hành ({friends.length})</span>
-              </div>
-              <div style={{ display: 'flex', gap: '6px' }}>
-                <input
-                  type="text"
-                  value={friendUsername}
-                  onChange={(e) => setFriendUsername(e.target.value)}
-                  placeholder="Nhập @username để kết bạn..."
-                  maxLength={48}
-                  style={{
-                    flex: 1,
-                    padding: '7px 9px',
-                    borderRadius: '9px',
-                    border: '1px solid rgba(148,163,184,0.22)',
-                    background: 'rgba(2, 6, 23, 0.6)',
-                    color: '#f8fafc',
-                    fontSize: '0.77rem',
-                  }}
-                />
+              {showRemixForm && (
+                <div style={{ marginTop: '10px', display: 'flex', flexDirection: 'column', gap: '7px' }}>
+                  <div style={{ fontSize: '0.72rem', color: HUD_COLORS.textSecondary }}>
+                    Đóng gói góc nhìn, thời tiết và ánh sáng hiện tại thành liên kết chia sẻ.
+                  </div>
+                  <div style={{ display: 'flex', gap: '6px' }}>
+                    <input
+                      type="text"
+                      value={remixTitle}
+                      onChange={(e) => setRemixTitle(e.target.value)}
+                      placeholder="Tên phối cảnh..."
+                      maxLength={56}
+                      style={{ ...INPUT_STYLE, flex: 1 }}
+                    />
+                    <button
+                      type="button"
+                      disabled={busy || remixTitle.trim().length < 2}
+                      onClick={handleCreateRemix}
+                      className="hud-primary-cta"
+                      style={{
+                        padding: '0 12px',
+                        borderRadius: '10px',
+                        fontWeight: 600,
+                        fontSize: '0.75rem',
+                        cursor: 'pointer',
+                        whiteSpace: 'nowrap',
+                        opacity: busy || remixTitle.trim().length < 2 ? 0.45 : 1,
+                      }}
+                    >
+                      Tạo
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {remixes.length > 0 && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '10px' }}>
+                  {remixes.map((rm) => (
+                    <div
+                      key={rm.id}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '8px',
+                        padding: '7px 9px',
+                        borderRadius: '9px',
+                        background: 'rgba(255, 255, 255, 0.03)',
+                        border: `1px solid ${HUD_COLORS.hairline}`,
+                      }}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onApplyRemix?.(rm);
+                          onClose();
+                        }}
+                        style={{
+                          flex: 1,
+                          textAlign: 'left',
+                          background: 'transparent',
+                          border: 'none',
+                          color: HUD_COLORS.textPrimary,
+                          cursor: 'pointer',
+                          padding: 0,
+                          minWidth: 0,
+                        }}
+                      >
+                        <div style={{ fontSize: '0.78rem', fontWeight: 500 }}>{rm.title}</div>
+                        <div style={{ fontSize: '0.67rem', color: HUD_COLORS.textMuted, marginTop: '1px' }}>
+                          {rm.authorName} · {WEATHER_LABELS[rm.weather] ?? rm.weather} · {Math.round(rm.timeOfDay)}h
+                        </div>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          copyText(
+                            `remix-${rm.slug}`,
+                            `${origin}/space/${encodeURIComponent(rm.spaceSlug)}?remix=${encodeURIComponent(rm.slug)}`,
+                          )
+                        }
+                        style={{
+                          background: 'transparent',
+                          border: 'none',
+                          color: copiedKey === `remix-${rm.slug}` ? ACCENT_WARM : HUD_COLORS.textSecondary,
+                          cursor: 'pointer',
+                          padding: '4px',
+                          display: 'inline-flex',
+                        }}
+                        title="Sao chép liên kết"
+                      >
+                        {copiedKey === `remix-${rm.slug}` ? <Check size={14} /> : <Copy size={14} />}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Quiet Collapsible Embed Utilities (Moved out of Community tab) */}
+              <div style={{ marginTop: '10px', paddingTop: '10px', borderTop: `1px solid ${HUD_COLORS.hairline}` }}>
                 <button
                   type="button"
-                  disabled={busy}
-                  onClick={handleAddFriend}
+                  onClick={() => setShowEmbedTools((v) => !v)}
                   style={{
-                    padding: '7px 10px',
-                    borderRadius: '9px',
-                    border: 'none',
-                    background: '#34d399',
-                    color: '#020617',
-                    fontWeight: 700,
-                    fontSize: '0.75rem',
-                    cursor: 'pointer',
-                  }}
-                >
-                  Thêm
-                </button>
-              </div>
-              {friends.map((fr) => (
-                <div
-                  key={fr.username}
-                  style={{
+                    width: '100%',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
-                    padding: '7px 9px',
-                    borderRadius: '10px',
-                    background: 'rgba(15, 23, 42, 0.72)',
-                    border: '1px solid rgba(148,163,184,0.14)',
-                    fontSize: '0.76rem',
+                    background: 'transparent',
+                    border: 'none',
+                    color: HUD_COLORS.textMuted,
+                    fontSize: '0.72rem',
+                    cursor: 'pointer',
+                    padding: 0,
                   }}
                 >
-                  <div>
-                    <div style={{ fontWeight: 700 }}>@{fr.username} • LV.{fr.spiritLevel}</div>
-                    <div style={{ fontSize: '0.68rem', color: '#94a3b8' }}>
-                      {formatHours(fr.totalFocusSec)} • 🔥 {fr.currentStreakDays}d
-                    </div>
-                  </div>
-                  {fr.lastSpaceSlug && (
+                  <span>Nhúng Notion & chế độ OBS</span>
+                  {showEmbedTools ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+                </button>
+                {showEmbedTools && (
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '6px', marginTop: '8px' }}>
                     <button
                       type="button"
-                      onClick={() => {
-                        onSwitchSpace(fr.lastSpaceSlug!);
-                        onClose();
-                      }}
-                      style={{
-                        padding: '4px 8px',
-                        borderRadius: '8px',
-                        border: 'none',
-                        background: 'rgba(56,189,248,0.2)',
-                        color: '#7dd3fc',
-                        fontSize: '0.7rem',
-                        fontWeight: 600,
-                        cursor: 'pointer',
-                      }}
+                      className="hud-ctrl-btn"
+                      onClick={() => copyText('notion', notionIframe)}
+                      style={{ ...SUBTLE_BTN, justifyContent: 'center', padding: '7px 8px' }}
                     >
-                      Bay tới map
+                      {copiedKey === 'notion' ? <Check size={12} color={ACCENT_WARM} /> : <Copy size={12} />}
+                      <span>Mã Notion</span>
                     </button>
-                  )}
-                </div>
-              ))}
+                    <button
+                      type="button"
+                      className="hud-ctrl-btn"
+                      onClick={() => copyText('obs', obsUrl)}
+                      style={{ ...SUBTLE_BTN, justifyContent: 'center', padding: '7px 8px' }}
+                    >
+                      {copiedKey === 'obs' ? <Check size={12} color={ACCENT_WARM} /> : <Copy size={12} />}
+                      <span>Link OBS</span>
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
+          </>
+        )}
 
-            {/* Study Squads */}
-            <div
-              style={{
-                padding: '12px',
-                borderRadius: '14px',
-                background: 'rgba(255,255,255,0.03)',
-                border: '1px solid rgba(148,163,184,0.14)',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '6px',
-              }}
-            >
-              <div style={{ fontWeight: 700, fontSize: '0.82rem' }}>Tạo Nhóm Học Bền Vững (Study Squad)</div>
-              <input
-                type="text"
-                value={squadName}
-                onChange={(e) => setSquadName(e.target.value)}
-                placeholder="Tên nhóm (VD: CLB Ôn IELTS 8.0)..."
-                maxLength={48}
+        {/* ==================== TAB 3: CỘNG ĐỒNG ==================== */}
+        {tab === 'community' && (
+          <>
+            {/* Friends */}
+            <div style={SURFACE_CARD}>
+              <div
                 style={{
-                  padding: '7px 10px',
-                  borderRadius: '9px',
-                  border: '1px solid rgba(148,163,184,0.22)',
-                  background: 'rgba(2, 6, 23, 0.6)',
-                  color: '#f8fafc',
-                  fontSize: '0.77rem',
-                }}
-              />
-              <input
-                type="text"
-                value={squadDesc}
-                onChange={(e) => setSquadDesc(e.target.value)}
-                placeholder="Mô tả ngắn / Lịch học chung..."
-                maxLength={120}
-                style={{
-                  padding: '7px 10px',
-                  borderRadius: '9px',
-                  border: '1px solid rgba(148,163,184,0.22)',
-                  background: 'rgba(2, 6, 23, 0.6)',
-                  color: '#f8fafc',
-                  fontSize: '0.77rem',
-                }}
-              />
-              <button
-                type="button"
-                disabled={busy || squadName.trim().length < 2}
-                onClick={handleCreateSquad}
-                style={{
-                  padding: '7px',
-                  borderRadius: '9px',
-                  border: 'none',
-                  background: '#fbbf24',
-                  color: '#020617',
-                  fontWeight: 700,
-                  fontSize: '0.77rem',
-                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '8px',
                 }}
               >
-                Lập Nhóm Học (Mục tiêu 100h)
-              </button>
-            </div>
+                <span style={SECTION_LABEL}>
+                  <UserPlus size={13} />
+                  <span>Bạn đồng hành{friends.length > 0 ? ` (${friends.length})` : ''}</span>
+                </span>
+                <button
+                  type="button"
+                  className="hud-ctrl-btn"
+                  onClick={() => setShowAddFriend((v) => !v)}
+                  style={SUBTLE_BTN}
+                >
+                  <Plus size={12} />
+                  <span>{showAddFriend ? 'Đóng' : 'Thêm bạn'}</span>
+                </button>
+              </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              {squads.map((sq) => {
-                const pct = Math.min(100, Math.round((sq.totalFocusSec / (sq.goalHours * 3600)) * 100));
-                return (
-                  <div
-                    key={sq.id}
+              {showAddFriend && (
+                <div style={{ display: 'flex', gap: '6px', marginTop: '10px' }}>
+                  <input
+                    type="text"
+                    value={friendUsername}
+                    onChange={(e) => setFriendUsername(e.target.value)}
+                    placeholder="Nhập @username..."
+                    maxLength={48}
+                    style={{ ...INPUT_STYLE, flex: 1 }}
+                  />
+                  <button
+                    type="button"
+                    disabled={busy || friendUsername.trim().length < 2}
+                    onClick={handleAddFriend}
+                    className="hud-primary-cta"
                     style={{
-                      padding: '10px 12px',
-                      borderRadius: '12px',
-                      background: 'rgba(15, 23, 42, 0.72)',
-                      border: '1px solid rgba(148,163,184,0.14)',
+                      padding: '0 12px',
+                      borderRadius: '10px',
+                      fontWeight: 600,
+                      fontSize: '0.75rem',
+                      cursor: 'pointer',
+                      opacity: busy || friendUsername.trim().length < 2 ? 0.45 : 1,
                     }}
                   >
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-                      <div style={{ fontWeight: 700, fontSize: '0.83rem' }}>{sq.name}</div>
-                      {sq.joined ? (
-                        <span style={{ fontSize: '0.69rem', color: '#34d399', fontWeight: 700 }}>✓ Đã tham gia</span>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => handleJoinSquad(sq.slug)}
+                    Thêm
+                  </button>
+                </div>
+              )}
+
+              {friends.length > 0 ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '10px' }}>
+                  {friends.map((fr) => (
+                    <div
+                      key={fr.username}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '8px',
+                        padding: '8px 10px',
+                        borderRadius: '10px',
+                        background: 'rgba(255, 255, 255, 0.03)',
+                        border: `1px solid ${HUD_COLORS.hairline}`,
+                      }}
+                    >
+                      <div>
+                        <div style={{ fontSize: '0.79rem', fontWeight: 500, color: HUD_COLORS.textPrimary }}>
+                          @{fr.username}
+                          <span style={{ color: HUD_COLORS.textMuted, fontWeight: 400 }}> · Cấp {fr.spiritLevel}</span>
+                        </div>
+                        <div
                           style={{
-                            padding: '4px 9px',
-                            borderRadius: '8px',
-                            border: 'none',
-                            background: '#38bdf8',
-                            color: '#020617',
-                            fontWeight: 700,
-                            fontSize: '0.71rem',
-                            cursor: 'pointer',
+                            fontSize: '0.68rem',
+                            color: HUD_COLORS.textMuted,
+                            fontVariantNumeric: 'tabular-nums',
+                            marginTop: '2px',
                           }}
                         >
-                          Tham gia
+                          {formatHours(fr.totalFocusSec)} · Chuỗi {fr.currentStreakDays} ngày
+                        </div>
+                      </div>
+                      {fr.lastSpaceSlug && (
+                        <button
+                          type="button"
+                          className="hud-ctrl-btn"
+                          onClick={() => {
+                            onSwitchSpace(fr.lastSpaceSlug!);
+                            onClose();
+                          }}
+                          style={SUBTLE_BTN}
+                        >
+                          Đến cùng
                         </button>
                       )}
                     </div>
-                    {sq.description && (
-                      <div style={{ fontSize: '0.73rem', color: '#94a3b8', marginTop: '3px' }}>{sq.description}</div>
-                    )}
-                    <div style={{ marginTop: '7px', height: '5px', borderRadius: '999px', background: 'rgba(148,163,184,0.2)', overflow: 'hidden' }}>
-                      <div style={{ width: `${pct}%`, height: '100%', background: 'linear-gradient(90deg, #34d399, #38bdf8)' }} />
-                    </div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.68rem', color: '#94a3b8', marginTop: '4px' }}>
-                      <span>{sq.memberCount} thành viên • {formatHours(sq.totalFocusSec)} / {sq.goalHours}h</span>
-                      <span>{pct}%</span>
-                    </div>
+                  ))}
+                </div>
+              ) : (
+                !showAddFriend && (
+                  <div style={{ marginTop: '8px', fontSize: '0.75rem', color: HUD_COLORS.textMuted }}>
+                    Chưa có bạn đồng hành. Kết bạn để dễ vào học chung không gian.
                   </div>
-                );
-              })}
+                )
+              )}
+            </div>
+
+            {/* Study Squads — Show existing squads first, toggle create form on demand */}
+            <div style={SURFACE_CARD}>
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '8px',
+                }}
+              >
+                <span style={SECTION_LABEL}>
+                  <Users size={13} />
+                  <span>Nhóm tập trung</span>
+                </span>
+                <button
+                  type="button"
+                  className="hud-ctrl-btn"
+                  onClick={() => setShowCreateSquad((v) => !v)}
+                  style={SUBTLE_BTN}
+                >
+                  <Plus size={12} />
+                  <span>{showCreateSquad ? 'Đóng' : 'Tạo nhóm'}</span>
+                </button>
+              </div>
+
+              {showCreateSquad && (
+                <div
+                  style={{
+                    marginTop: '10px',
+                    paddingBottom: '12px',
+                    marginBottom: squads.length > 0 ? '10px' : 0,
+                    borderBottom: squads.length > 0 ? `1px solid ${HUD_COLORS.hairline}` : 'none',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '7px',
+                  }}
+                >
+                  <input
+                    type="text"
+                    value={squadName}
+                    onChange={(e) => setSquadName(e.target.value)}
+                    placeholder="Tên nhóm (VD: Ôn IELTS buổi tối)..."
+                    maxLength={48}
+                    style={INPUT_STYLE}
+                  />
+                  <input
+                    type="text"
+                    value={squadDesc}
+                    onChange={(e) => setSquadDesc(e.target.value)}
+                    placeholder="Mô tả ngắn hoặc khung giờ chung..."
+                    maxLength={120}
+                    style={INPUT_STYLE}
+                  />
+                  <button
+                    type="button"
+                    disabled={busy || squadName.trim().length < 2}
+                    onClick={handleCreateSquad}
+                    className="hud-primary-cta"
+                    style={{
+                      padding: '8px 12px',
+                      borderRadius: '10px',
+                      fontWeight: 600,
+                      fontSize: '0.77rem',
+                      cursor: 'pointer',
+                      opacity: busy || squadName.trim().length < 2 ? 0.45 : 1,
+                    }}
+                  >
+                    Tạo nhóm
+                  </button>
+                </div>
+              )}
+
+              {squads.length > 0 ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '10px' }}>
+                  {squads.map((sq) => {
+                    const pct = Math.min(100, Math.round((sq.totalFocusSec / (sq.goalHours * 3600)) * 100));
+                    return (
+                      <div
+                        key={sq.id}
+                        style={{
+                          padding: '10px 12px',
+                          borderRadius: '11px',
+                          background: 'rgba(255, 255, 255, 0.03)',
+                          border: `1px solid ${HUD_COLORS.hairline}`,
+                        }}
+                      >
+                        <div
+                          style={{
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            gap: '8px',
+                          }}
+                        >
+                          <div style={{ fontWeight: 600, fontSize: '0.82rem', color: HUD_COLORS.textPrimary }}>
+                            {sq.name}
+                          </div>
+                          {sq.joined ? (
+                            <span
+                              style={{
+                                fontSize: '0.7rem',
+                                color: ACCENT_WARM,
+                                fontWeight: 500,
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '3px',
+                              }}
+                            >
+                              <Check size={11} />
+                              <span>Đã tham gia</span>
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              className="hud-ctrl-btn"
+                              onClick={() => handleJoinSquad(sq.slug)}
+                              style={SUBTLE_BTN}
+                            >
+                              Tham gia
+                            </button>
+                          )}
+                        </div>
+                        {sq.description && (
+                          <div style={{ fontSize: '0.73rem', color: HUD_COLORS.textSecondary, marginTop: '3px' }}>
+                            {sq.description}
+                          </div>
+                        )}
+                        <div
+                          style={{
+                            marginTop: '8px',
+                            height: '4px',
+                            borderRadius: '999px',
+                            background: 'rgba(255, 255, 255, 0.08)',
+                            overflow: 'hidden',
+                          }}
+                        >
+                          <div
+                            style={{
+                              width: `${pct}%`,
+                              height: '100%',
+                              borderRadius: '999px',
+                              background: ACCENT_WARM,
+                            }}
+                          />
+                        </div>
+                        <div
+                          style={{
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            fontSize: '0.68rem',
+                            color: HUD_COLORS.textMuted,
+                            fontVariantNumeric: 'tabular-nums',
+                            marginTop: '4px',
+                          }}
+                        >
+                          <span>
+                            {sq.memberCount} thành viên · {formatHours(sq.totalFocusSec)} / {sq.goalHours}h
+                          </span>
+                          <span>{pct}%</span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                !showCreateSquad && (
+                  <div style={{ marginTop: '8px', fontSize: '0.75rem', color: HUD_COLORS.textMuted }}>
+                    Chưa có nhóm nào. Tạo một nhóm nhỏ để cùng tích lũy giờ tập trung.
+                  </div>
+                )
+              )}
             </div>
           </>
         )}

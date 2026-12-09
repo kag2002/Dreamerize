@@ -147,7 +147,9 @@ const LandingPage: React.FC<{ onNavigate: (path: string, spaceEntity?: SpaceEnti
   };
 
   const fetchSpaces = useCallback(() => {
-    fetch('/api/spaces', { credentials: 'include' })
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 10_000);
+    fetch('/api/spaces', { credentials: 'same-origin', signal: controller.signal })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (!data?.spaces || !Array.isArray(data.spaces)) return;
@@ -184,11 +186,18 @@ const LandingPage: React.FC<{ onNavigate: (path: string, spaceEntity?: SpaceEnti
         const customCards = Array.from(bySlug.values()).map(buildCustomCardFromEntity);
         setSpaces([...mergedDefaults, ...customCards]);
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => {
+        window.clearTimeout(timer);
+      });
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
   }, []);
 
   useEffect(() => {
-    fetchSpaces();
+    return fetchSpaces();
   }, [fetchSpaces, user]);
 
   useEffect(() => {
@@ -211,9 +220,8 @@ const LandingPage: React.FC<{ onNavigate: (path: string, spaceEntity?: SpaceEnti
       staleCanvas.parentElement.removeChild(staleCanvas);
     }
     if (typeof window !== 'undefined') {
-      const w = window as any;
-      w.__isRenderLoopRunning = false;
-      w.__spaceEngineDisposed = true;
+      window.__isRenderLoopRunning = false;
+      window.__spaceEngineDisposed = true;
     }
   }, []);
 

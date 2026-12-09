@@ -308,7 +308,7 @@ export const Import3DAssetForm: React.FC<Import3DAssetFormProps> = ({
           `/api/spaces/assets?filename=${encodeURIComponent(selectedFile.name)}`,
           {
             method: 'POST',
-            credentials: 'include',
+            credentials: 'same-origin',
             headers: {
               'Content-Type': contentType,
               'x-filename': asciiHeaderFilename,
@@ -335,7 +335,7 @@ export const Import3DAssetForm: React.FC<Import3DAssetFormProps> = ({
       const config = buildCustomAssetSpaceConfig(resolvedUrl, resolvedFormat);
       const createRes = await fetch('/api/spaces', {
         method: 'POST',
-        credentials: 'include',
+        credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           slug: finalSlug,
@@ -623,7 +623,7 @@ export const CreatorControlPanel: React.FC<CreatorControlPanelProps> = ({
   const { isMobile, isMobilePortrait, isMobileLandscape, isCoarsePointer, keyboardInsetPx } =
     useViewportProfile();
   const isTouch = isMobile || isCoarsePointer;
-  const initialConfig = (space as any)?.config as SpaceConfig | null;
+  const initialConfig = space?.config ?? null;
 
   const [swirlSpeed, setSwirlSpeed] = useState<number>(initialConfig?.sky?.swirlSpeed ?? 1.2);
   const [fogDensity, setFogDensity] = useState<number>(initialConfig?.fog?.density ?? 0.012);
@@ -650,10 +650,10 @@ export const CreatorControlPanel: React.FC<CreatorControlPanelProps> = ({
 
   // Sync state if space or its config updates externally (e.g. via window.currentSpace.updateConfig)
   useEffect(() => {
-    const activeSpace = space || ((typeof window !== 'undefined' ? (window as any).currentSpace : null) as ISpace | null);
+    const activeSpace = space || ((typeof window !== 'undefined' ? window.currentSpace : null) as ISpace | null);
     if (!activeSpace) return;
 
-    const syncFromSpace = (cfg: SpaceConfig) => {
+    const syncFromSpace = (cfg: Partial<SpaceConfig>) => {
       if (typeof cfg?.sky?.swirlSpeed === 'number') setSwirlSpeed(cfg.sky.swirlSpeed);
       if (typeof cfg?.fog?.density === 'number') setFogDensity(cfg.fog.density);
       if (typeof cfg?.fog?.color === 'string') setFogColor(cfg.fog.color);
@@ -662,23 +662,29 @@ export const CreatorControlPanel: React.FC<CreatorControlPanelProps> = ({
       if (typeof cfg?.audio?.defaultVolume === 'number') setDefaultVolume(cfg.audio.defaultVolume);
     };
 
-    const currentCfg = (activeSpace as any).config as SpaceConfig | null;
+    const currentCfg = activeSpace.config ?? null;
     if (currentCfg) {
       syncFromSpace(currentCfg);
     }
 
-    (activeSpace as any).onConfigUpdate = syncFromSpace;
+    const callbackSpace = activeSpace as ISpace & { onConfigUpdate?: (cfg: Partial<SpaceConfig>) => void };
+    callbackSpace.onConfigUpdate = syncFromSpace;
     return () => {
-      if ((activeSpace as any).onConfigUpdate === syncFromSpace) {
-        (activeSpace as any).onConfigUpdate = undefined;
+      if (callbackSpace.onConfigUpdate === syncFromSpace) {
+        callbackSpace.onConfigUpdate = undefined;
       }
     };
   }, [space]);
 
-  const applyLiveUpdate = (partial: Partial<SpaceConfig>) => {
-    const activeSpace = space || ((typeof window !== 'undefined' ? (window as any).currentSpace : null) as ISpace | null);
+  const applyLiveUpdate = (partial: {
+    sky?: Partial<SpaceConfig['sky']>;
+    fog?: Partial<SpaceConfig['fog']>;
+    wind?: Partial<SpaceConfig['wind']>;
+    audio?: Partial<SpaceConfig['audio']>;
+  }) => {
+    const activeSpace = space || ((typeof window !== 'undefined' ? window.currentSpace : null) as ISpace | null);
     if (activeSpace) {
-      activeSpace.updateConfig(partial);
+      activeSpace.updateConfig(partial as Partial<SpaceConfig>);
     }
     if (partial.audio?.defaultVolume !== undefined && audioManager) {
       audioManager.setVolume(partial.audio.defaultVolume);
@@ -689,19 +695,19 @@ export const CreatorControlPanel: React.FC<CreatorControlPanelProps> = ({
     setSaving(true);
     setStatusMessage(null);
     try {
-      const activeSpace = space || ((typeof window !== 'undefined' ? (window as any).currentSpace : null) as ISpace | null);
+      const activeSpace = space || ((typeof window !== 'undefined' ? window.currentSpace : null) as ISpace | null);
       const spaceId = activeSpace?.id || 'space-starry-night';
-      const liveConfig: SpaceConfig = (activeSpace as any)?.config ?? {
+      const liveConfig: Partial<SpaceConfig> = activeSpace?.config ?? {
         sky: { swirlSpeed, type: 'starry_night_flow', starDensity: 500, topColor: '#050a30', bottomColor: '#1f305e', horizonColor: '#2b580c' },
         fog: { density: fogDensity, color: fogColor, type: 'exp2' },
         wind: { speed: windSpeed, swayIntensity, direction: [0.8, 0.1, 0.5], gustiness: 0.35 },
         audio: { defaultVolume, trackId: 'starry-night-ambient', name: 'Ambient', sourceUrl: '/audio/starry-night-ambient.ogg', loop: true, ambientType: 'audio_buffer' },
       };
 
-      const res = await fetch(`/api/spaces/${spaceId}`, {
+      const res = await fetch(`/api/spaces/${encodeURIComponent(spaceId)}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
+        credentials: 'same-origin',
         body: JSON.stringify({ config: liveConfig }),
       });
 
@@ -832,7 +838,7 @@ export const CreatorControlPanel: React.FC<CreatorControlPanelProps> = ({
             onChange={(e) => {
               const val = parseFloat(e.target.value);
               setSwirlSpeed(val);
-              applyLiveUpdate({ sky: { swirlSpeed: val } as any });
+              applyLiveUpdate({ sky: { swirlSpeed: val } });
             }}
             style={sliderStyle}
           />
@@ -853,7 +859,7 @@ export const CreatorControlPanel: React.FC<CreatorControlPanelProps> = ({
             onChange={(e) => {
               const val = parseFloat(e.target.value);
               setFogDensity(val);
-              applyLiveUpdate({ fog: { density: val } as any });
+              applyLiveUpdate({ fog: { density: val } });
             }}
             style={sliderStyle}
           />
@@ -869,7 +875,7 @@ export const CreatorControlPanel: React.FC<CreatorControlPanelProps> = ({
               onChange={(e) => {
                 const val = e.target.value;
                 setFogColor(val);
-                applyLiveUpdate({ fog: { color: val } as any });
+                applyLiveUpdate({ fog: { color: val } });
               }}
               style={{
                 width: isTouch ? '44px' : '28px',
@@ -897,7 +903,7 @@ export const CreatorControlPanel: React.FC<CreatorControlPanelProps> = ({
             onChange={(e) => {
               const val = parseFloat(e.target.value);
               setWindSpeed(val);
-              applyLiveUpdate({ wind: { speed: val } as any });
+              applyLiveUpdate({ wind: { speed: val } });
             }}
             style={sliderStyle}
           />
@@ -918,7 +924,7 @@ export const CreatorControlPanel: React.FC<CreatorControlPanelProps> = ({
             onChange={(e) => {
               const val = parseFloat(e.target.value);
               setSwayIntensity(val);
-              applyLiveUpdate({ wind: { swayIntensity: val } as any });
+              applyLiveUpdate({ wind: { swayIntensity: val } });
             }}
             style={sliderStyle}
           />
@@ -939,7 +945,7 @@ export const CreatorControlPanel: React.FC<CreatorControlPanelProps> = ({
             onChange={(e) => {
               const val = parseFloat(e.target.value);
               setDefaultVolume(val);
-              applyLiveUpdate({ audio: { defaultVolume: val } as any });
+              applyLiveUpdate({ audio: { defaultVolume: val } });
             }}
             style={sliderStyle}
           />

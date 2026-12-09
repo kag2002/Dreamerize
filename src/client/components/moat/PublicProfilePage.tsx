@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { ArrowLeft, Award, Download, Flame, Map as MapIcon, Sparkles } from 'lucide-react';
-import { moatClient, type PublicFocusProfile } from '../../services/moatClient';
+import { moatClient, sanitizeDownloadFilenameSlug, type PublicFocusProfile } from '../../services/moatClient';
 
 export interface PublicProfilePageProps {
   username: string;
@@ -81,7 +81,7 @@ function downloadAchievementCard(profile: PublicFocusProfile): void {
   ctx.fillText('dreamerize.app • Proof-of-Focus & 3D Sanctuary', 60, 440);
 
   const link = document.createElement('a');
-  link.download = `dreamerize-${profile.username}-focus-card.png`;
+  link.download = `dreamerize-${sanitizeDownloadFilenameSlug(profile.username, 'user')}-focus-card.png`;
   link.href = canvas.toDataURL('image/png');
   link.click();
 }

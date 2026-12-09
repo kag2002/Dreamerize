@@ -70,6 +70,8 @@ import {
   useViewerHudStyles,
 } from './viewerHudTokens';
 import { useViewportProfile } from '../../hooks/useViewportProfile';
+import { useAtmosphereControls } from '../../hooks/useAtmosphereControls';
+import { useCameraElevationAndZoom } from '../../hooks/useCameraElevationAndZoom';
 import { MobileTouchControls } from './MobileTouchControls';
 import { telemetryClient } from '../../services/telemetryClient';
 import type { QualityTier } from '../../scene/framework/types';
@@ -108,9 +110,16 @@ import type {
   SignatureVfxType,
   StickerId,
 } from '../../../shared/types/multiplayer';
-import { RoomLobbyModal, RoomLobbyJoinPayload } from '../multiplayer/RoomLobbyModal';
-import { RoomOverlayHUD } from '../multiplayer/RoomOverlayHUD';
-import { FocusWindowOverlay } from '../multiplayer/FocusWindowOverlay';
+import type { RoomLobbyJoinPayload } from '../multiplayer/RoomLobbyModal';
+const RoomLobbyModal = React.lazy(() =>
+  import('../multiplayer/RoomLobbyModal').then((m) => ({ default: m.RoomLobbyModal }))
+);
+const RoomOverlayHUD = React.lazy(() =>
+  import('../multiplayer/RoomOverlayHUD').then((m) => ({ default: m.RoomOverlayHUD }))
+);
+const FocusWindowOverlay = React.lazy(() =>
+  import('../multiplayer/FocusWindowOverlay').then((m) => ({ default: m.FocusWindowOverlay }))
+);
 import { moatClient, type SanctuaryBookmark, type WorldRemixItem } from '../../services/moatClient';
 
 const SanctuaryMoatDrawer = React.lazy(() =>
@@ -128,123 +137,33 @@ const CreatorControlPanel = React.lazy(() =>
 const AuthModal = React.lazy(() =>
   import('../auth/AuthModal').then((m) => ({ default: m.AuthModal }))
 );
+import {
+  formatWorldSubtitle,
+  getDefaultAtmosphereHour,
+  parseSpaceConfig,
+  QUALITY_TIER_STORAGE_KEY,
+  readStoredQualityTier,
+  type PhotoFilterMode,
+  type WindChimeInteractiveSpace,
+  type WindChimeMood,
+} from './spaceViewerHelpers';
+import { ControlsShortcutsPopover } from './ControlsShortcutsPopover';
+import { LandmarksPopover } from './LandmarksPopover';
+import { AtmospherePopover } from './AtmospherePopover';
+import { WindChimePopover } from './WindChimePopover';
+import { SessionRecapModal } from './SessionRecapModal';
+import { TanzakuWishModal } from './TanzakuWishModal';
+import { PhotoModeOverlay } from './PhotoModeOverlay';
+import { WorldSwitcherPopover } from './WorldSwitcherPopover';
+import { CameraRail } from './CameraRail';
+import { MobileDockOverflowSheet } from './MobileDockOverflowSheet';
+import { ViewerToastsAndEmbedPill } from './ViewerToastsAndEmbedPill';
 
 interface SpaceViewerProps {
   slug: string;
   initialSpaceEntity?: SpaceEntity | null;
   onNavigate: (path: string, spaceEntity?: SpaceEntity | null) => void;
   embedMode?: boolean;
-}
-
-const ATMOSPHERE_TIME_PRESETS: Array<{ id: string; label: string; hour: number }> = [
-  { id: 'dawn', label: 'Bình minh 6h', hour: 6 },
-  { id: 'day', label: 'Ban ngày 13h', hour: 13 },
-  { id: 'sunset', label: 'Hoàng hôn 17.5h', hour: 17.5 },
-  { id: 'night', label: 'Đêm 22h', hour: 22 },
-];
-
-const NOCTURNAL_SPACE_SLUGS = new Set(['starry-night', 'lantern-night', 'cosmic-blackhole', 'infinity-castle']);
-function getDefaultAtmosphereHour(slug: string): number {
-  const norm = normalizeBuiltInSlug(slug);
-  if (NOCTURNAL_SPACE_SLUGS.has(norm)) return 22;
-  if (norm === 'wind-chime-sanctuary') return 17.5;
-  return 13;
-}
-
-function formatWorldSubtitle(
-  spaceSlug: string,
-  rawSubtitle: string,
-  livePoiCount: number | null
-): string {
-  const norm = normalizeBuiltInSlug(spaceSlug);
-  if (norm === 'vietnam-heritage') {
-    if (livePoiCount !== null && livePoiCount > 0) {
-      return `${livePoiCount} Địa Danh Bắc · Trung · Nam & Hải Đảo`;
-    }
-    return 'Hành Trình Di Sản Bắc · Trung · Nam & Hải Đảo';
-  }
-  return rawSubtitle.replace(/\s*•\s*[^•]*Loop$/i, '').trim();
-}
-
-function renderTimePresetIcon(id: string): React.ReactNode {
-  switch (id) {
-    case 'dawn':
-      return <Sunrise size={14} />;
-    case 'day':
-      return <Sun size={14} />;
-    case 'sunset':
-      return <Sunset size={14} />;
-    case 'night':
-    default:
-      return <Moon size={14} />;
-  }
-}
-
-function renderWeatherPresetIcon(id: AtmosphereWeather): React.ReactNode {
-  switch (id) {
-    case 'mist':
-      return <CloudFog size={14} />;
-    case 'rain':
-      return <CloudRain size={14} />;
-    case 'fireflies':
-      return <Bug size={14} />;
-    case 'clear':
-    default:
-      return <Sparkles size={14} />;
-  }
-}
-
-type WindChimeMood = 'day' | 'sunset' | 'night';
-type PhotoFilterMode = 'none' | 'warm' | 'film';
-
-interface WindChimeInteractiveSpace {
-  setAtmosphereMood?: (mood: WindChimeMood) => void;
-  getAtmosphereMood?: () => WindChimeMood;
-  ringChimeAtScreenPoint?: (ndcX: number, ndcY: number) => { hit: boolean; frequency?: number };
-  hangWishTanzaku?: (text: string) => { id: string; position: THREE.Vector3 };
-  releasePondLantern?: () => { id: string; position: THREE.Vector3 };
-  startIntroFlyIn?: () => void;
-  skipIntroFlyIn?: () => void;
-  isIntroFlyInActive?: () => boolean;
-}
-
-const ATMOSPHERE_WEATHER_PRESETS: Array<{ id: AtmosphereWeather; label: string }> = [
-  { id: 'clear', label: 'Trong xanh' },
-  { id: 'mist', label: 'Sương sớm' },
-  { id: 'rain', label: 'Mưa nhẹ' },
-  { id: 'fireflies', label: 'Đom đóm' },
-];
-
-const QUALITY_TIER_STORAGE_KEY = 'dreamerize_quality_tier';
-
-const QUALITY_TIER_OPTIONS: Array<{ id: QualityTier; label: string }> = [
-  { id: 'low', label: 'Thấp' },
-  { id: 'medium', label: 'Trung bình' },
-  { id: 'high', label: 'Cao' },
-  { id: 'ultra', label: 'Tối đa' },
-];
-
-function readStoredQualityTier(): QualityTier | null {
-  try {
-    if (typeof window === 'undefined') return null;
-    const raw = window.localStorage?.getItem(QUALITY_TIER_STORAGE_KEY);
-    if (raw === 'low' || raw === 'medium' || raw === 'high' || raw === 'ultra') {
-      return raw;
-    }
-  } catch { }
-  return null;
-}
-
-function parseSpaceConfig(rawConfig: SpaceConfig | string | undefined): SpaceConfig | undefined {
-  if (!rawConfig) return undefined;
-  if (typeof rawConfig === 'string') {
-    try {
-      return JSON.parse(rawConfig) as SpaceConfig;
-    } catch {
-      return undefined;
-    }
-  }
-  return rawConfig;
 }
 
 export const SpaceViewer: React.FC<SpaceViewerProps> = ({
@@ -384,21 +303,44 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
   const [selectedPoiIndex, setSelectedPoiIndex] = useState<number | null>(null);
   const [isCinematicTour, setIsCinematicTour] = useState<boolean>(false);
   const [showAtmospherePopover, setShowAtmospherePopover] = useState<boolean>(false);
-  const [atmosphereTime, setAtmosphereTime] = useState<number>(() =>
-    getDefaultAtmosphereHour(normalizedSlug)
-  );
-  const [atmosphereWeather, setAtmosphereWeather] = useState<AtmosphereWeather>('clear');
-  const [qualityTier, setQualityTier] = useState<QualityTier>(
-    () => readStoredQualityTier() ?? 'high'
-  );
+  const {
+    atmosphereTime,
+    setAtmosphereTime,
+    atmosphereWeather,
+    setAtmosphereWeather,
+    qualityTier,
+    setQualityTier,
+    handleSelectTimePreset,
+    handleSelectWeatherPreset,
+    handleSelectQualityTier,
+  } = useAtmosphereControls({
+    initialSlug: normalizedSlug,
+    activeSlug,
+    audioMgrRef,
+    engineRef,
+  });
   const cinematicActivatedWanderRef = useRef<boolean>(false);
   const [isFullView, setIsFullView] = useState<boolean>(false);
   const [showCreatorPanel, setShowCreatorPanel] = useState<boolean>(false);
   const [showAuthModal, setShowAuthModal] = useState<boolean>(false);
-  const [activeElevateDir, setActiveElevateDir] = useState<-1 | 0 | 1>(0);
-  const [elevationOffsetMeters, setElevationOffsetMeters] = useState<number>(0);
+  const {
+    elevationOffsetMeters,
+    setElevationOffsetMeters,
+    activeElevateDir,
+    setActiveElevateDir,
+    zoomPercent,
+    setZoomPercent,
+    handleElevateStart,
+    handleElevateStop,
+    handleResetElevation,
+    handleZoomBy,
+    handleResetZoom,
+  } = useCameraElevationAndZoom({
+    audioMgrRef,
+    cameraCtrlRef,
+    activeSpace,
+  });
   const [cameraSpeedMultiplier, setCameraSpeedMultiplier] = useState<number>(1);
-  const [zoomPercent, setZoomPercent] = useState<number>(100);
 
   // Virtual Spirit Meeting Room (Pixel Avatar + Multiplayer + SCAMPER) state
   const [roomLocale, setRoomLocale] = useState<Locale>(() => getInitialRoomLocale());
@@ -941,9 +883,10 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
 
     let cancelled = false;
     const abortController = new AbortController();
+    const timeoutId = window.setTimeout(() => abortController.abort(), 10_000);
     setCheckingSlug(true);
     fetch(`/api/spaces/${encodeURIComponent(normalizedSlug)}`, {
-      credentials: 'include',
+      credentials: 'same-origin',
       signal: abortController.signal,
     })
       .then(async (res) => {
@@ -966,6 +909,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
         if (!cancelled) setNotFound(true);
       })
       .finally(() => {
+        window.clearTimeout(timeoutId);
         if (!cancelled) setCheckingSlug(false);
       });
 
@@ -1145,7 +1089,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
           setActivePois(nextSpace.getPointsOfInterest());
           setSelectedPoiIndex(null);
           if (!findBuiltInSpace(nextSlug)) {
-            const nextCfg = (nextSpace as any).config as SpaceConfig | null;
+            const nextCfg = nextSpace.config ?? null;
             const fmtLabel = nextCfg?.assetFormat ? nextCfg.assetFormat.toUpperCase() : '3D';
             setCustomSpaceMeta({
               title: nextSpace.name,
@@ -1155,7 +1099,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
           } else {
             setCustomSpaceMeta(null);
           }
-          const cfg = (nextSpace as any).config as SpaceConfig | null;
+          const cfg = nextSpace.config ?? null;
           if (cfg?.audio?.defaultVolume !== undefined) {
             setVolume(cfg.audio.defaultVolume);
           }
@@ -1275,7 +1219,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
         }
         activeEngine.start();
 
-        const cfg = (initialSpace as any).config as SpaceConfig | null;
+        const cfg = initialSpace.config ?? null;
         if (cfg?.audio) {
           setVolume(cfg.audio.defaultVolume ?? 0.7);
           activeAudio.loadAndPlay(cfg.audio);
@@ -1284,7 +1228,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
 
         if (isBuiltIn && !targetConfig) {
           fetch(`/api/spaces/${encodeURIComponent(initialSpace.id)}`, {
-            credentials: 'include',
+            credentials: 'same-origin',
             signal: remoteConfigAbort.signal,
           })
             .then((res) => (res.ok ? res.json() : null))
@@ -1293,12 +1237,12 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
               const remoteConfig = parseSpaceConfig(data.space.config);
               if (!remoteConfig) return;
               if (activeEngine.getActiveSpace() === initialSpace) {
-                const currentCfg = (initialSpace as any).config as SpaceConfig | null;
+                const currentCfg = initialSpace.config ?? null;
                 const isSameConfig =
                   currentCfg != null &&
                   JSON.stringify(remoteConfig) === JSON.stringify(currentCfg);
                 if (!isSameConfig) {
-                  (initialSpace as any).updateConfig(remoteConfig, true);
+                  initialSpace.updateConfig(remoteConfig, true);
                 }
                 if (remoteConfig?.audio?.defaultVolume !== undefined) {
                   activeAudio.setVolume(remoteConfig.audio.defaultVolume);
@@ -1501,46 +1445,6 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
     }
   };
 
-  const handleElevateStart = (dir: 1 | -1, e: React.PointerEvent<HTMLButtonElement>) => {
-    e.stopPropagation();
-    e.preventDefault();
-    try {
-      e.currentTarget.setPointerCapture(e.pointerId);
-    } catch { }
-    audioMgrRef.current?.resume();
-    setActiveElevateDir(dir);
-    cameraCtrlRef.current?.nudgeElevation(dir * 0.5, activeSpace ?? undefined);
-    cameraCtrlRef.current?.setVerticalControl(dir);
-  };
-
-  const handleElevateStop = () => {
-    setActiveElevateDir(0);
-    cameraCtrlRef.current?.setVerticalControl(0);
-  };
-
-  const handleResetElevation = () => {
-    audioMgrRef.current?.resume();
-    setActiveElevateDir(0);
-    cameraCtrlRef.current?.resetElevation();
-    setElevationOffsetMeters(0);
-  };
-
-  const handleZoomBy = (deltaFov: number) => {
-    audioMgrRef.current?.resume();
-    const ctrl = cameraCtrlRef.current;
-    if (!ctrl) return;
-    ctrl.zoomBy(deltaFov);
-    setZoomPercent(ctrl.getZoomPercent());
-  };
-
-  const handleResetZoom = () => {
-    audioMgrRef.current?.resume();
-    const ctrl = cameraCtrlRef.current;
-    if (!ctrl) return;
-    ctrl.resetZoom();
-    setZoomPercent(ctrl.getZoomPercent());
-  };
-
   const handleToggleMute = () => {
     const mgr = audioMgrRef.current;
     if (!mgr) return;
@@ -1627,30 +1531,6 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
       cinematicActivatedWanderRef.current = false;
       setIsCinematicTour(false);
     }
-  };
-
-  const handleSelectTimePreset = (hour: number) => {
-    audioMgrRef.current?.resume();
-    setAtmosphereTime(hour);
-    engineRef.current?.setAtmosphereState({ timeOfDay: hour, weather: atmosphereWeather });
-    telemetryClient.trackFeatureUse('atmosphere_time', activeSlug, { hour });
-  };
-
-  const handleSelectWeatherPreset = (nextWeather: AtmosphereWeather) => {
-    audioMgrRef.current?.resume();
-    setAtmosphereWeather(nextWeather);
-    engineRef.current?.setAtmosphereState({ timeOfDay: atmosphereTime, weather: nextWeather });
-    telemetryClient.trackFeatureUse(`weather_${nextWeather}`, activeSlug);
-  };
-
-  const handleSelectQualityTier = (tier: QualityTier) => {
-    audioMgrRef.current?.resume();
-    setQualityTier(tier);
-    try {
-      window.localStorage?.setItem(QUALITY_TIER_STORAGE_KEY, tier);
-    } catch { }
-    engineRef.current?.setQualityTier(tier);
-    telemetryClient.trackFeatureUse(`quality_${tier}`, activeSlug);
   };
 
   const handleToggleFullView = () => {
@@ -2625,193 +2505,16 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
 
               {/* World Switcher Popover */}
               {!isInRoom && showWorldSwitcher && (
-                <div
-                  data-testid="world-switcher-popover"
-                  className="hud-scroll hud-mobile-sheet"
-                  onWheel={(e) => e.stopPropagation()}
-                  style={{
-                    ...HUD_GLASS_POPOVER_STYLE,
-                    position: 'absolute',
-                    top: 'calc(100% + 8px)',
-                    left: 0,
-                    width: '332px',
-                    maxWidth: 'calc(100vw - var(--sal, 0px) - var(--sar, 0px) - 2rem)',
-                    maxHeight: vp.isMobileLandscape
-                      ? 'calc(100dvh - var(--sat, 0px) - var(--sab, 0px) - 82px)'
-                      : '68dvh',
-                    overflowY: 'auto',
-                    borderRadius: '14px',
-                    padding: vp.isMobilePortrait ? '10px' : '8px',
-                    zIndex: 45,
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '4px',
-                  }}
-                >
-                  {vp.isMobilePortrait && (
-                    <div
-                      aria-hidden="true"
-                      style={{
-                        width: '36px',
-                        height: '4px',
-                        borderRadius: '999px',
-                        background: 'rgba(255, 255, 255, 0.22)',
-                        margin: '0 auto 4px',
-                        flexShrink: 0,
-                      }}
-                    />
-                  )}
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      padding: '4px 8px 6px',
-                      borderBottom: `1px solid ${HUD_COLORS.hairline}`,
-                      marginBottom: '2px',
-                    }}
-                  >
-                    <span
-                      style={{
-                        fontSize: '0.68rem',
-                        fontWeight: 600,
-                        textTransform: 'uppercase',
-                        letterSpacing: '0.06em',
-                        color: HUD_COLORS.textMuted,
-                      }}
-                    >
-                      {isVi ? 'Chuyển không gian 3D' : 'Switch 3D World'}
-                    </span>
-                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
-                      <span style={{ fontSize: '0.68rem', color: HUD_COLORS.textMuted }}>
-                        {spaceTabs.length} {isVi ? 'thế giới' : 'worlds'}
-                      </span>
-                      {vp.isMobilePortrait && (
-                        <button
-                          type="button"
-                          className="hud-ctrl-btn hud-touch-btn"
-                          aria-label={isVi ? 'Đóng' : 'Close'}
-                          onClick={() => setShowWorldSwitcher(false)}
-                          style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            width: '36px',
-                            height: '36px',
-                            borderRadius: '8px',
-                            border: `1px solid ${HUD_COLORS.hairline}`,
-                            background: HUD_COLORS.controlSubtle,
-                            color: HUD_COLORS.textSecondary,
-                            cursor: 'pointer',
-                          }}
-                        >
-                          <X size={15} />
-                        </button>
-                      )}
-                    </div>
-                  </div>
-
-                  {spaceTabs.map((tab) => {
-                    const isActive = activeSlug === tab.slug;
-                    const isPendingTarget = Boolean(
-                      mapLoadProgress?.active &&
-                      mapLoadProgress.phase !== 'ready' &&
-                      mapLoadProgress.slug === tab.slug
-                    );
-                    return (
-                      <button
-                        key={tab.slug}
-                        type="button"
-                        data-testid={tab.testId}
-                        className="hud-ctrl-btn"
-                        onClick={() => {
-                          handleSwitchSpace(tab.slug);
-                          setShowWorldSwitcher(false);
-                        }}
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          gap: '10px',
-                          width: '100%',
-                          minHeight: isTouchUi ? '44px' : undefined,
-                          textAlign: 'left',
-                          padding: isTouchUi ? '10px 10px' : '8px 10px',
-                          borderRadius: '10px',
-                          border: isActive || isPendingTarget
-                            ? `1px solid ${HUD_COLORS.controlActiveBorder}`
-                            : '1px solid transparent',
-                          background: isActive || isPendingTarget
-                            ? HUD_COLORS.controlActive
-                            : 'transparent',
-                          color: isActive ? HUD_COLORS.textPrimary : HUD_COLORS.textSecondary,
-                          cursor: 'pointer',
-                        }}
-                      >
-                        <div
-                          style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '10px',
-                            minWidth: 0,
-                          }}
-                        >
-                          <span
-                            style={{
-                              width: '8px',
-                              height: '8px',
-                              borderRadius: '999px',
-                              background: tab.color,
-                              flexShrink: 0,
-                            }}
-                          />
-                          <div style={{ minWidth: 0 }}>
-                            <div
-                              style={{
-                                fontSize: '0.8rem',
-                                fontWeight: isActive ? 600 : 500,
-                                color: HUD_COLORS.textPrimary,
-                                whiteSpace: 'nowrap',
-                                overflow: 'hidden',
-                                textOverflow: 'ellipsis',
-                              }}
-                            >
-                              {tab.title}
-                            </div>
-                            <div
-                              style={{
-                                fontSize: '0.69rem',
-                                color: HUD_COLORS.textMuted,
-                                whiteSpace: 'nowrap',
-                                overflow: 'hidden',
-                                textOverflow: 'ellipsis',
-                                marginTop: '1px',
-                              }}
-                            >
-                              {tab.subtitle}
-                            </div>
-                          </div>
-                        </div>
-
-                        {isPendingTarget ? (
-                          <span
-                            style={{
-                              fontSize: '0.68rem',
-                              fontWeight: 600,
-                              color: HUD_COLORS.textPrimary,
-                              fontVariantNumeric: 'tabular-nums',
-                              flexShrink: 0,
-                            }}
-                          >
-                            {Math.round(mapLoadProgress?.percent ?? 0)}%
-                          </span>
-                        ) : isActive ? (
-                          <Check size={14} color={HUD_COLORS.textPrimary} style={{ flexShrink: 0 }} />
-                        ) : null}
-                      </button>
-                    );
-                  })}
-                </div>
+                <WorldSwitcherPopover
+                  vp={vp}
+                  isTouchUi={isTouchUi}
+                  isVi={isVi}
+                  activeSlug={activeSlug}
+                  spaceTabs={spaceTabs}
+                  mapLoadProgress={mapLoadProgress}
+                  onSelectWorld={handleSwitchSpace}
+                  onClose={() => setShowWorldSwitcher(false)}
+                />
               )}
             </div>
 
@@ -2866,8 +2569,8 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
                   data-testid="open-moat-drawer-btn"
                   className="hud-ctrl-btn"
                   onClick={() => setShowMoatDrawer(true)}
-                  aria-label={isVi ? 'Hành trình & Dấu ấn' : 'Journey & Traces'}
-                  title={isVi ? 'Hành trình tập trung, Hộ chiếu 3D, Dấu ấn & Nhóm học' : 'Focus Journey, Traces & Squads'}
+                  aria-label={isVi ? 'Hành trình' : 'Journey'}
+                  title={isVi ? 'Hành trình, dấu ấn và cộng đồng' : 'Journey, traces & community'}
                   style={{
                     ...HUD_GLASS_PILL_STYLE,
                     display: 'inline-flex',
@@ -3325,205 +3028,13 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
 
                 {/* Controls & Shortcuts Popover */}
                 {showControlsHelp && (
-                  <div
-                    data-testid="controls-help-popover"
-                    className="hud-scroll hud-mobile-sheet"
-                    onWheel={(e) => e.stopPropagation()}
-                    style={{
-                      ...HUD_GLASS_POPOVER_STYLE,
-                      position: 'absolute',
-                      top: 'calc(100% + 8px)',
-                      right: 0,
-                      width: '296px',
-                      maxWidth: 'calc(100vw - var(--sal, 0px) - var(--sar, 0px) - 2rem)',
-                      maxHeight: 'calc(100dvh - var(--sat, 0px) - var(--sab, 0px) - 86px)',
-                      overflowY: 'auto',
-                      borderRadius: '14px',
-                      padding: '12px',
-                      zIndex: 45,
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: '8px',
-                    }}
-                  >
-                    {vp.isMobilePortrait && (
-                      <div
-                        aria-hidden="true"
-                        style={{
-                          width: '36px',
-                          height: '4px',
-                          borderRadius: '999px',
-                          background: 'rgba(255, 255, 255, 0.22)',
-                          margin: '0 auto 2px',
-                          flexShrink: 0,
-                        }}
-                      />
-                    )}
-                    <div
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        paddingBottom: '6px',
-                        borderBottom: `1px solid ${HUD_COLORS.hairline}`,
-                      }}
-                    >
-                      <span style={{ fontSize: '0.8rem', fontWeight: 600 }}>
-                        {isTouchUi
-                          ? isVi
-                            ? 'Điều khiển cảm ứng & Phím tắt'
-                            : 'Touch & Controls Guide'
-                          : isVi
-                            ? 'Điều khiển & Phím tắt'
-                            : 'Controls & Shortcuts'}
-                      </span>
-                      <button
-                        type="button"
-                        className="hud-ctrl-btn hud-touch-btn"
-                        aria-label={isVi ? 'Đóng' : 'Close'}
-                        onClick={() => setShowControlsHelp(false)}
-                        style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          width: isTouchUi ? (vp.isMobileLandscape ? '36px' : '40px') : '24px',
-                          height: isTouchUi ? (vp.isMobileLandscape ? '36px' : '40px') : '24px',
-                          borderRadius: '7px',
-                          border: `1px solid ${HUD_COLORS.hairline}`,
-                          background: HUD_COLORS.controlSubtle,
-                          color: HUD_COLORS.textSecondary,
-                          cursor: 'pointer',
-                        }}
-                      >
-                        <X size={isTouchUi ? 15 : 13} />
-                      </button>
-                    </div>
-
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '0.74rem' }}>
-                      {isTouchUi && (
-                        <>
-                          {[
-                            {
-                              keys: isVi ? 'Cần trái' : 'Left Stick',
-                              desc: isVi ? 'Di chuyển (kéo xa để chạy nhanh)' : 'Move (push outer ring to sprint)',
-                            },
-                            {
-                              keys: isVi ? 'Vuốt phải' : 'Right Drag',
-                              desc: isVi ? 'Xoay góc nhìn 360°' : 'Look around 360°',
-                            },
-                            {
-                              keys: isVi ? 'Chụm 2 ngón' : 'Pinch 2 Fingers',
-                              desc: isVi ? 'Phóng to / thu nhỏ (Zoom)' : 'Zoom camera in / out',
-                            },
-                            {
-                              keys: isVi ? 'Giữ ↑ / ↓' : 'Hold ↑ / ↓',
-                              desc: isVi ? 'Nâng / hạ độ cao góc máy' : 'Elevate / lower camera',
-                            },
-                          ].map((row) => (
-                            <div
-                              key={row.keys}
-                              style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'space-between',
-                                gap: '10px',
-                              }}
-                            >
-                              <span style={{ color: HUD_COLORS.textSecondary }}>{row.desc}</span>
-                              <kbd
-                                style={{
-                                  padding: '2px 6px',
-                                  borderRadius: '6px',
-                                  background: 'rgba(56, 189, 248, 0.14)',
-                                  border: '1px solid rgba(56, 189, 248, 0.28)',
-                                  color: '#e0f2fe',
-                                  fontSize: '0.68rem',
-                                  fontWeight: 600,
-                                  fontFamily: HUD_FONT_FAMILY,
-                                  whiteSpace: 'nowrap',
-                                }}
-                              >
-                                {row.keys}
-                              </kbd>
-                            </div>
-                          ))}
-                          <div style={{ borderTop: `1px solid ${HUD_COLORS.hairline}`, margin: '2px 0' }} />
-                        </>
-                      )}
-                      {[
-                        {
-                          keys: 'WASD',
-                          desc: isVi ? 'Di chuyển tự do (FPV)' : 'Move around (FPV)',
-                        },
-                        {
-                          keys: isVi ? 'Kéo chuột' : 'Drag',
-                          desc: isVi ? 'Xoay góc nhìn 360°' : 'Look around 360°',
-                        },
-                        {
-                          keys: 'Q / E',
-                          desc: isVi ? 'Xoay trái / phải êm' : 'Smooth yaw left / right',
-                        },
-                        {
-                          keys: 'Space / R · C',
-                          desc: isVi ? 'Nâng / hạ độ cao góc máy' : 'Elevate / lower camera',
-                        },
-                        {
-                          keys: isVi ? 'Cuộn / + −' : 'Scroll / + −',
-                          desc: isVi ? 'Phóng to / thu nhỏ (0 đặt lại)' : 'Zoom in / out (0 resets)',
-                        },
-                        {
-                          keys: 'F',
-                          desc: isVi ? 'Toàn màn hình sạch (Full View)' : 'Clean Full View toggle',
-                        },
-                        {
-                          keys: 'ESC',
-                          desc: isVi ? 'Thoát khóa chuột / Full View' : 'Exit pointer lock / Full View',
-                        },
-                      ].map((row) => (
-                        <div
-                          key={row.keys}
-                          style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'space-between',
-                            gap: '10px',
-                          }}
-                        >
-                          <span style={{ color: HUD_COLORS.textSecondary }}>{row.desc}</span>
-                          <kbd
-                            style={{
-                              padding: '2px 6px',
-                              borderRadius: '6px',
-                              background: 'rgba(255, 255, 255, 0.08)',
-                              border: `1px solid ${HUD_COLORS.hairline}`,
-                              color: HUD_COLORS.textPrimary,
-                              fontSize: '0.68rem',
-                              fontWeight: 600,
-                              fontFamily: HUD_FONT_FAMILY,
-                              whiteSpace: 'nowrap',
-                            }}
-                          >
-                            {row.keys}
-                          </kbd>
-                        </div>
-                      ))}
-                      {isWindChimeSanctuary && (
-                        <div
-                          style={{
-                            marginTop: '2px',
-                            paddingTop: '6px',
-                            borderTop: `1px solid ${HUD_COLORS.hairline}`,
-                            color: HUD_COLORS.textMuted,
-                            fontSize: '0.71rem',
-                          }}
-                        >
-                          {isVi
-                            ? 'Chạm trực tiếp vào chuông gió 3D để ngân vang.'
-                            : 'Tap or click any 3D wind chime to ring it.'}
-                        </div>
-                      )}
-                    </div>
-                  </div>
+                  <ControlsShortcutsPopover
+                    vp={vp}
+                    isTouchUi={isTouchUi}
+                    isVi={isVi}
+                    isWindChimeSanctuary={isWindChimeSanctuary}
+                    onClose={() => setShowControlsHelp(false)}
+                  />
                 )}
               </div>
             )}
@@ -3531,336 +3042,21 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
 
           {/* Right-Center Camera Rail (2-column compact cluster in landscape, touch-sized in portrait, ultra-slim on desktop) */}
           {!isInRoom && (
-            <div
-              style={{
-                position: 'fixed',
-                right: vp.isMobile
-                  ? 'max(10px, calc(var(--sar, 0px) + 6px))'
-                  : 'max(16px, calc(var(--sar, 0px) + 10px))',
-                top: vp.isMobileLandscape && showMobileTouchControls
-                  ? 'calc(var(--hud-gap-top, 12px) + 46px)'
-                  : vp.isMobilePortrait
-                    ? '38%'
-                    : '50%',
-                transform:
-                  vp.isMobileLandscape && showMobileTouchControls
-                    ? 'none'
-                    : 'translateY(-50%)',
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                gap: '6px',
-                pointerEvents: 'auto',
-                zIndex: 25,
-              }}
-              onClick={(e) => e.stopPropagation()}
-              onPointerDown={(e) => e.stopPropagation()}
-              onTouchStart={(e) => e.stopPropagation()}
-            >
-              <div
-                data-testid="camera-elevation-controls"
-                className="hud-quiet-rail"
-                data-active={activeElevateDir !== 0 ? 'true' : 'false'}
-                style={
-                  vp.isMobileLandscape
-                    ? {
-                        ...HUD_GLASS_PILL_STYLE,
-                        padding: '5px',
-                        borderRadius: '18px',
-                        display: 'grid',
-                        gridTemplateColumns: '1fr 1fr',
-                        alignItems: 'center',
-                        justifyItems: 'center',
-                        gap: '3px',
-                        touchAction: 'none',
-                      }
-                    : {
-                        ...HUD_GLASS_PILL_STYLE,
-                        width: isTouchUi ? '46px' : '38px',
-                        padding: isTouchUi ? '6px 4px' : '5px 4px',
-                        borderRadius: '999px',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        alignItems: 'center',
-                        gap: isTouchUi ? '4px' : '2px',
-                        touchAction: 'none',
-                      }
-                }
-              >
-                <button
-                  type="button"
-                  data-testid="camera-elevate-up"
-                  className="hud-ctrl-btn"
-                  aria-label="Nâng góc máy"
-                  title={isVi ? 'Giữ để nâng góc máy (Space / R)' : 'Hold to elevate camera (Space / R)'}
-                  onPointerDown={(e) => handleElevateStart(1, e)}
-                  onPointerUp={handleElevateStop}
-                  onPointerCancel={handleElevateStop}
-                  onLostPointerCapture={handleElevateStop}
-                  onContextMenu={(e) => e.preventDefault()}
-                  style={{
-                    width: vp.isMobileLandscape ? '36px' : isTouchUi ? '38px' : '28px',
-                    height: vp.isMobileLandscape ? '34px' : isTouchUi ? '36px' : '26px',
-                    borderRadius: '999px',
-                    border: 'none',
-                    background: activeElevateDir === 1 ? HUD_COLORS.controlActive : 'transparent',
-                    color: activeElevateDir === 1 ? HUD_COLORS.textPrimary : HUD_COLORS.textSecondary,
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    cursor: 'pointer',
-                    userSelect: 'none',
-                  }}
-                >
-                  <ChevronUp size={isTouchUi ? 17 : 15} />
-                </button>
-
-                {vp.isMobileLandscape && (
-                  <button
-                    type="button"
-                    data-testid="camera-zoom-in"
-                    className="hud-ctrl-btn"
-                    aria-label="Phóng to (Zoom in)"
-                    title={isVi ? 'Phóng to (+)' : 'Zoom in (+)'}
-                    onClick={() => handleZoomBy(-8)}
-                    style={{
-                      width: '36px',
-                      height: '34px',
-                      borderRadius: '999px',
-                      border: 'none',
-                      background: 'transparent',
-                      color: HUD_COLORS.textSecondary,
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      cursor: 'pointer',
-                      userSelect: 'none',
-                    }}
-                  >
-                    <Plus size={16} />
-                  </button>
-                )}
-
-                <button
-                  type="button"
-                  data-testid="camera-elevation-reset"
-                  className="hud-ctrl-btn"
-                  title={isVi ? 'Đưa góc máy về mặt đất' : 'Reset elevation to ground'}
-                  onClick={handleResetElevation}
-                  style={{
-                    width: vp.isMobileLandscape ? '36px' : isTouchUi ? '38px' : '30px',
-                    height: vp.isMobileLandscape ? '28px' : isTouchUi ? '30px' : '22px',
-                    borderRadius: '999px',
-                    border: 'none',
-                    background: 'transparent',
-                    color:
-                      Math.abs(elevationOffsetMeters) < 0.2
-                        ? HUD_COLORS.textMuted
-                        : HUD_COLORS.textPrimary,
-                    fontSize: '0.62rem',
-                    fontWeight: 600,
-                    fontVariantNumeric: 'tabular-nums',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    cursor: 'pointer',
-                  }}
-                >
-                  {Math.abs(elevationOffsetMeters) < 0.2 ? (
-                    <Crosshair size={13} />
-                  ) : (
-                    `${elevationOffsetMeters > 0 ? '+' : ''}${Math.round(elevationOffsetMeters)}m`
-                  )}
-                </button>
-
-                {vp.isMobileLandscape && (
-                  <button
-                    type="button"
-                    data-testid="camera-zoom-reset"
-                    className="hud-ctrl-btn"
-                    title={isVi ? 'Đặt lại Zoom 100% (0)' : 'Reset zoom to 100% (0)'}
-                    onClick={handleResetZoom}
-                    style={{
-                      width: '36px',
-                      height: '28px',
-                      borderRadius: '999px',
-                      border: 'none',
-                      background: 'transparent',
-                      color: zoomPercent === 100 ? HUD_COLORS.textMuted : HUD_COLORS.textPrimary,
-                      fontSize: '0.6rem',
-                      fontWeight: 600,
-                      fontVariantNumeric: 'tabular-nums',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    {zoomPercent}%
-                  </button>
-                )}
-
-                <button
-                  type="button"
-                  data-testid="camera-elevate-down"
-                  className="hud-ctrl-btn"
-                  aria-label="Hạ góc máy"
-                  title={isVi ? 'Giữ để hạ góc máy (C)' : 'Hold to lower camera (C)'}
-                  onPointerDown={(e) => handleElevateStart(-1, e)}
-                  onPointerUp={handleElevateStop}
-                  onPointerCancel={handleElevateStop}
-                  onLostPointerCapture={handleElevateStop}
-                  onContextMenu={(e) => e.preventDefault()}
-                  style={{
-                    width: vp.isMobileLandscape ? '36px' : isTouchUi ? '38px' : '28px',
-                    height: vp.isMobileLandscape ? '34px' : isTouchUi ? '36px' : '26px',
-                    borderRadius: '999px',
-                    border: 'none',
-                    background: activeElevateDir === -1 ? HUD_COLORS.controlActive : 'transparent',
-                    color: activeElevateDir === -1 ? HUD_COLORS.textPrimary : HUD_COLORS.textSecondary,
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    cursor: 'pointer',
-                    userSelect: 'none',
-                  }}
-                >
-                  <ChevronDown size={isTouchUi ? 17 : 15} />
-                </button>
-
-                {vp.isMobileLandscape ? (
-                  <button
-                    type="button"
-                    data-testid="camera-zoom-out"
-                    className="hud-ctrl-btn"
-                    aria-label="Thu nhỏ (Zoom out)"
-                    title={isVi ? 'Thu nhỏ (-)' : 'Zoom out (-)'}
-                    onClick={() => handleZoomBy(8)}
-                    style={{
-                      width: '36px',
-                      height: '34px',
-                      borderRadius: '999px',
-                      border: 'none',
-                      background: 'transparent',
-                      color: HUD_COLORS.textSecondary,
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      cursor: 'pointer',
-                      userSelect: 'none',
-                    }}
-                  >
-                    <Minus size={16} />
-                  </button>
-                ) : (
-                  <>
-                    <div
-                      style={{
-                        width: '18px',
-                        height: '1px',
-                        background: HUD_COLORS.hairline,
-                        margin: '3px 0',
-                      }}
-                    />
-
-                    <button
-                      type="button"
-                      data-testid="camera-zoom-in"
-                      className="hud-ctrl-btn"
-                      aria-label="Phóng to (Zoom in)"
-                      title={isVi ? 'Phóng to (+)' : 'Zoom in (+)'}
-                      onClick={() => handleZoomBy(-8)}
-                      style={{
-                        width: isTouchUi ? '38px' : '28px',
-                        height: isTouchUi ? '36px' : '26px',
-                        borderRadius: '999px',
-                        border: 'none',
-                        background: 'transparent',
-                        color: HUD_COLORS.textSecondary,
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        cursor: 'pointer',
-                        userSelect: 'none',
-                      }}
-                    >
-                      <Plus size={isTouchUi ? 16 : 14} />
-                    </button>
-
-                    <button
-                      type="button"
-                      data-testid="camera-zoom-reset"
-                      className="hud-ctrl-btn"
-                      title={isVi ? 'Đặt lại Zoom 100% (0)' : 'Reset zoom to 100% (0)'}
-                      onClick={handleResetZoom}
-                      style={{
-                        width: isTouchUi ? '38px' : '30px',
-                        height: isTouchUi ? '28px' : '20px',
-                        borderRadius: '999px',
-                        border: 'none',
-                        background: 'transparent',
-                        color: zoomPercent === 100 ? HUD_COLORS.textMuted : HUD_COLORS.textPrimary,
-                        fontSize: '0.6rem',
-                        fontWeight: 600,
-                        fontVariantNumeric: 'tabular-nums',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        cursor: 'pointer',
-                      }}
-                    >
-                      {zoomPercent}%
-                    </button>
-
-                    <button
-                      type="button"
-                      data-testid="camera-zoom-out"
-                      className="hud-ctrl-btn"
-                      aria-label="Thu nhỏ (Zoom out)"
-                      title={isVi ? 'Thu nhỏ (-)' : 'Zoom out (-)'}
-                      onClick={() => handleZoomBy(8)}
-                      style={{
-                        width: isTouchUi ? '38px' : '28px',
-                        height: isTouchUi ? '36px' : '26px',
-                        borderRadius: '999px',
-                        border: 'none',
-                        background: 'transparent',
-                        color: HUD_COLORS.textSecondary,
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        cursor: 'pointer',
-                        userSelect: 'none',
-                      }}
-                    >
-                      <Minus size={isTouchUi ? 16 : 14} />
-                    </button>
-                  </>
-                )}
-              </div>
-
-              {cameraSpeedMultiplier >= 1.2 && (
-                <div
-                  data-testid="camera-speed-badge"
-                  style={{
-                    ...HUD_GLASS_PILL_STYLE,
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '3px',
-                    padding: '3px 7px',
-                    borderRadius: '999px',
-                    color: HUD_COLORS.textPrimary,
-                    fontSize: '0.64rem',
-                    fontWeight: 600,
-                    fontVariantNumeric: 'tabular-nums',
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  <Zap size={10} color="#38bdf8" />
-                  <span>×{cameraSpeedMultiplier.toFixed(1)}</span>
-                </div>
-              )}
-            </div>
+            <CameraRail
+              vp={vp}
+              isTouchUi={isTouchUi}
+              isVi={isVi}
+              showMobileTouchControls={showMobileTouchControls}
+              activeElevateDir={activeElevateDir}
+              elevationOffsetMeters={elevationOffsetMeters}
+              zoomPercent={zoomPercent}
+              cameraSpeedMultiplier={cameraSpeedMultiplier}
+              onElevateStart={handleElevateStart}
+              onElevateStop={handleElevateStop}
+              onResetElevation={handleResetElevation}
+              onZoomBy={handleZoomBy}
+              onResetZoom={handleResetZoom}
+            />
           )}
 
           {/* Bottom-Center ONE Unified Single-Row Floating Dock (hidden inside Spirit Room) */}
@@ -3895,797 +3091,68 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
             >
               {/* Landmarks Popover */}
               {showLandmarkPopover && activePois.length >= 4 && (
-                <div
-                  data-testid="landmark-library-popover"
-                  className="hud-scroll hud-mobile-sheet"
-                  onWheel={(e) => e.stopPropagation()}
-                  style={{
-                    ...HUD_GLASS_POPOVER_STYLE,
-                    position: 'absolute',
-                    bottom: 'calc(100% + 12px)',
-                    left: '50%',
-                    transform: 'translateX(-50%)',
-                    width: '340px',
-                    maxWidth: 'calc(100vw - var(--sal, 0px) - var(--sar, 0px) - 24px)',
-                    maxHeight: vp.isMobileLandscape
-                      ? 'calc(100dvh - var(--sat, 0px) - var(--sab, 0px) - 82px)'
-                      : '60dvh',
-                    overflowY: 'auto',
-                    borderRadius: '16px',
-                    padding: '12px',
-                    fontSize: '0.8rem',
-                    zIndex: 45,
-                    pointerEvents: 'auto',
-                  }}
-                >
-                  {vp.isMobilePortrait && (
-                    <div
-                      aria-hidden="true"
-                      style={{
-                        width: '36px',
-                        height: '4px',
-                        borderRadius: '999px',
-                        background: 'rgba(255, 255, 255, 0.22)',
-                        margin: '0 auto 8px',
-                      }}
-                    />
-                  )}
-                  <div
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      marginBottom: '10px',
-                      paddingBottom: '8px',
-                      borderBottom: `1px solid ${HUD_COLORS.hairline}`,
-                    }}
-                  >
-                    <div
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '7px',
-                        fontWeight: 600,
-                        color: HUD_COLORS.textPrimary,
-                        fontSize: '0.84rem',
-                      }}
-                    >
-                      <MapPin size={15} color={currentMeta.accent} />
-                      <span>
-                        {isVi ? 'Danh thắng & Địa danh' : 'Landmarks'} ({activePois.length})
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      className="hud-ctrl-btn hud-touch-btn"
-                      aria-label="Đóng danh sách địa danh"
-                      onClick={() => setShowLandmarkPopover(false)}
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        width: isTouchUi ? (vp.isMobileLandscape ? '36px' : '40px') : '26px',
-                        height: isTouchUi ? (vp.isMobileLandscape ? '36px' : '40px') : '26px',
-                        borderRadius: '8px',
-                        border: `1px solid ${HUD_COLORS.hairline}`,
-                        background: HUD_COLORS.controlSubtle,
-                        color: HUD_COLORS.textSecondary,
-                        cursor: 'pointer',
-                      }}
-                    >
-                      <X size={isTouchUi ? 16 : 14} />
-                    </button>
-                  </div>
-
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                    {poiSections.map((section) => (
-                      <div key={section.region ?? 'all-pois'}>
-                        {section.region && (
-                          <div
-                            style={{
-                              fontSize: '0.67rem',
-                              fontWeight: 600,
-                              textTransform: 'uppercase',
-                              letterSpacing: '0.07em',
-                              color: HUD_COLORS.textMuted,
-                              marginBottom: '5px',
-                            }}
-                          >
-                            {section.region} ({section.items.length})
-                          </div>
-                        )}
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                          {section.items.map(({ poi, index }) => {
-                            const isSelected = selectedPoiIndex === index;
-                            return (
-                              <button
-                                key={`${index}-${poi.name}`}
-                                type="button"
-                                data-testid={`landmark-poi-${index}`}
-                                className="hud-ctrl-btn"
-                                onClick={() => handleSelectLandmark(poi, index)}
-                                style={{
-                                  textAlign: 'left',
-                                  width: '100%',
-                                  minHeight: isTouchUi ? (vp.isMobileLandscape ? '38px' : '44px') : undefined,
-                                  padding: isTouchUi ? '9px 10px' : '7px 10px',
-                                  borderRadius: '10px',
-                                  border: isSelected
-                                    ? `1px solid ${HUD_COLORS.controlActiveBorder}`
-                                    : '1px solid transparent',
-                                  background: isSelected
-                                    ? HUD_COLORS.controlActive
-                                    : HUD_COLORS.controlSubtle,
-                                  color: HUD_COLORS.textPrimary,
-                                  cursor: 'pointer',
-                                }}
-                              >
-                                <div
-                                  style={{
-                                    display: 'flex',
-                                    justifyContent: 'space-between',
-                                    alignItems: 'center',
-                                    gap: '8px',
-                                    fontWeight: isSelected ? 600 : 500,
-                                    fontSize: '0.79rem',
-                                    color: isSelected
-                                      ? HUD_COLORS.textPrimary
-                                      : HUD_COLORS.textSecondary,
-                                  }}
-                                >
-                                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                                    {isSelected && (
-                                      <span
-                                        style={{
-                                          width: '5px',
-                                          height: '5px',
-                                          borderRadius: '999px',
-                                          background: currentMeta.accent,
-                                          flexShrink: 0,
-                                        }}
-                                      />
-                                    )}
-                                    <span>
-                                      {index + 1}. {poi.name}
-                                    </span>
-                                  </span>
-                                  <ArrowRight
-                                    size={13}
-                                    color={HUD_COLORS.textMuted}
-                                    style={{ flexShrink: 0 }}
-                                  />
-                                </div>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
+                <LandmarksPopover
+                  vp={vp}
+                  isTouchUi={isTouchUi}
+                  isVi={isVi}
+                  accentColor={currentMeta.accent}
+                  activePoisCount={activePois.length}
+                  poiSections={poiSections}
+                  selectedPoiIndex={selectedPoiIndex}
+                  onSelectLandmark={handleSelectLandmark}
+                  onClose={() => setShowLandmarkPopover(false)}
+                />
               )}
 
               {/* Atmosphere Popover */}
               {showAtmospherePopover && (
-                <div
-                  data-testid="atmosphere-popover"
-                  className="hud-scroll hud-mobile-sheet"
-                  onWheel={(e) => e.stopPropagation()}
-                  style={{
-                    ...HUD_GLASS_POPOVER_STYLE,
-                    position: 'absolute',
-                    bottom: 'calc(100% + 12px)',
-                    left: '50%',
-                    transform: 'translateX(-50%)',
-                    width: '304px',
-                    maxWidth: 'calc(100vw - var(--sal, 0px) - var(--sar, 0px) - 24px)',
-                    maxHeight: 'calc(100dvh - var(--sat, 0px) - var(--sab, 0px) - 82px)',
-                    overflowY: 'auto',
-                    borderRadius: '16px',
-                    padding: '12px',
-                    fontSize: '0.78rem',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '10px',
-                    zIndex: 45,
-                    pointerEvents: 'auto',
-                  }}
-                >
-                  {vp.isMobilePortrait && (
-                    <div
-                      aria-hidden="true"
-                      style={{
-                        width: '36px',
-                        height: '4px',
-                        borderRadius: '999px',
-                        background: 'rgba(255, 255, 255, 0.22)',
-                        margin: '0 auto 2px',
-                        flexShrink: 0,
-                      }}
-                    />
-                  )}
-                  <div
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      paddingBottom: '7px',
-                      borderBottom: `1px solid ${HUD_COLORS.hairline}`,
-                    }}
-                  >
-                    <div
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '7px',
-                        fontWeight: 600,
-                        color: HUD_COLORS.textPrimary,
-                        fontSize: '0.83rem',
-                      }}
-                    >
-                      <CloudSun size={15} color={HUD_COLORS.textSecondary} />
-                      <span>{isVi ? 'Thời gian & Thời tiết' : 'Atmosphere & Quality'}</span>
-                    </div>
-                    <button
-                      type="button"
-                      className="hud-ctrl-btn hud-touch-btn"
-                      aria-label="Đóng bảng không khí"
-                      onClick={() => setShowAtmospherePopover(false)}
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        width: isTouchUi ? (vp.isMobileLandscape ? '36px' : '40px') : '26px',
-                        height: isTouchUi ? (vp.isMobileLandscape ? '36px' : '40px') : '26px',
-                        borderRadius: '8px',
-                        border: `1px solid ${HUD_COLORS.hairline}`,
-                        background: HUD_COLORS.controlSubtle,
-                        color: HUD_COLORS.textSecondary,
-                        cursor: 'pointer',
-                      }}
-                    >
-                      <X size={isTouchUi ? 16 : 14} />
-                    </button>
-                  </div>
-
-                  <div>
-                    <div
-                      style={{
-                        fontSize: '0.66rem',
-                        fontWeight: 600,
-                        textTransform: 'uppercase',
-                        letterSpacing: '0.06em',
-                        color: HUD_COLORS.textMuted,
-                        marginBottom: '6px',
-                      }}
-                    >
-                      {isVi ? 'Thời gian' : 'Time of Day'}
-                    </div>
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '5px' }}>
-                      {ATMOSPHERE_TIME_PRESETS.map((preset) => {
-                        const active = Math.abs(atmosphereTime - preset.hour) < 0.1;
-                        return (
-                          <button
-                            key={preset.id}
-                            type="button"
-                            data-testid={`atmosphere-time-${preset.id}`}
-                            className="hud-ctrl-btn"
-                            onClick={() => handleSelectTimePreset(preset.hour)}
-                            style={{
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: '6px',
-                              minHeight: isTouchUi ? (vp.isMobileLandscape ? '36px' : '42px') : undefined,
-                              padding: isTouchUi ? '8px 9px' : '6px 9px',
-                              borderRadius: '9px',
-                              border: active
-                                ? `1px solid ${HUD_COLORS.controlActiveBorder}`
-                                : `1px solid ${HUD_COLORS.hairline}`,
-                              background: active
-                                ? HUD_COLORS.controlActive
-                                : HUD_COLORS.controlSubtle,
-                              color: active ? HUD_COLORS.textPrimary : HUD_COLORS.textSecondary,
-                              fontSize: '0.73rem',
-                              fontWeight: active ? 600 : 500,
-                              cursor: 'pointer',
-                            }}
-                          >
-                            <span style={{ color: active ? '#fbbf24' : HUD_COLORS.textSecondary, display: 'inline-flex' }}>
-                              {renderTimePresetIcon(preset.id)}
-                            </span>
-                            <span>{preset.label}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  <div>
-                    <div
-                      style={{
-                        fontSize: '0.66rem',
-                        fontWeight: 600,
-                        textTransform: 'uppercase',
-                        letterSpacing: '0.06em',
-                        color: HUD_COLORS.textMuted,
-                        marginBottom: '6px',
-                      }}
-                    >
-                      {isVi ? 'Thời tiết' : 'Weather'}
-                    </div>
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '5px' }}>
-                      {ATMOSPHERE_WEATHER_PRESETS.map((preset) => {
-                        const active = atmosphereWeather === preset.id;
-                        return (
-                          <button
-                            key={preset.id}
-                            type="button"
-                            data-testid={`atmosphere-weather-${preset.id}`}
-                            className="hud-ctrl-btn"
-                            onClick={() => handleSelectWeatherPreset(preset.id)}
-                            style={{
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: '6px',
-                              minHeight: isTouchUi ? (vp.isMobileLandscape ? '36px' : '42px') : undefined,
-                              padding: isTouchUi ? '8px 9px' : '6px 9px',
-                              borderRadius: '9px',
-                              border: active
-                                ? `1px solid ${HUD_COLORS.controlActiveBorder}`
-                                : `1px solid ${HUD_COLORS.hairline}`,
-                              background: active
-                                ? HUD_COLORS.controlActive
-                                : HUD_COLORS.controlSubtle,
-                              color: active ? HUD_COLORS.textPrimary : HUD_COLORS.textSecondary,
-                              fontSize: '0.73rem',
-                              fontWeight: active ? 600 : 500,
-                              cursor: 'pointer',
-                            }}
-                          >
-                            <span style={{ color: active ? '#38bdf8' : HUD_COLORS.textSecondary, display: 'inline-flex' }}>
-                              {renderWeatherPresetIcon(preset.id)}
-                            </span>
-                            <span>{preset.label}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  <div>
-                    <div
-                      style={{
-                        fontSize: '0.66rem',
-                        fontWeight: 600,
-                        textTransform: 'uppercase',
-                        letterSpacing: '0.06em',
-                        color: HUD_COLORS.textMuted,
-                        marginBottom: '6px',
-                      }}
-                    >
-                      {isVi ? 'Chất lượng đồ họa' : 'Graphics Quality'}
-                    </div>
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '5px' }}>
-                      {QUALITY_TIER_OPTIONS.map((opt) => {
-                        const active = qualityTier === opt.id;
-                        return (
-                          <button
-                            key={opt.id}
-                            type="button"
-                            data-testid={`quality-tier-${opt.id}`}
-                            className="hud-ctrl-btn"
-                            onClick={() => handleSelectQualityTier(opt.id)}
-                            style={{
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              gap: '6px',
-                              minHeight: isTouchUi ? (vp.isMobileLandscape ? '36px' : '42px') : undefined,
-                              padding: isTouchUi ? '8px 9px' : '6px 9px',
-                              borderRadius: '9px',
-                              border: active
-                                ? `1px solid ${HUD_COLORS.controlActiveBorder}`
-                                : `1px solid ${HUD_COLORS.hairline}`,
-                              background: active
-                                ? HUD_COLORS.controlActive
-                                : HUD_COLORS.controlSubtle,
-                              color: active ? HUD_COLORS.textPrimary : HUD_COLORS.textSecondary,
-                              fontSize: '0.73rem',
-                              fontWeight: active ? 600 : 500,
-                              cursor: 'pointer',
-                            }}
-                          >
-                            {active && (
-                              <span
-                                style={{
-                                  width: '5px',
-                                  height: '5px',
-                                  borderRadius: '999px',
-                                  background: '#34d399',
-                                }}
-                              />
-                            )}
-                            <span>{opt.label}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                </div>
+                <AtmospherePopover
+                  vp={vp}
+                  isTouchUi={isTouchUi}
+                  isVi={isVi}
+                  atmosphereTime={atmosphereTime}
+                  atmosphereWeather={atmosphereWeather}
+                  qualityTier={qualityTier}
+                  onSelectTimePreset={handleSelectTimePreset}
+                  onSelectWeatherPreset={handleSelectWeatherPreset}
+                  onSelectQualityTier={handleSelectQualityTier}
+                  onClose={() => setShowAtmospherePopover(false)}
+                />
               )}
 
               {/* Wind Chime Sanctuary Popover (Mood + Wish + Pond Lantern + Photo Mode) */}
               {isWindChimeSanctuary && showSanctuaryPopover && (
-                <div
-                  data-testid="wind-chime-sanctuary-bar"
-                  className="hud-scroll hud-mobile-sheet"
-                  onWheel={(e) => e.stopPropagation()}
-                  style={{
-                    ...HUD_GLASS_POPOVER_STYLE,
-                    position: 'absolute',
-                    bottom: 'calc(100% + 12px)',
-                    left: '50%',
-                    transform: 'translateX(-50%)',
-                    width: '286px',
-                    maxWidth: 'calc(100vw - var(--sal, 0px) - var(--sar, 0px) - 24px)',
-                    maxHeight: 'calc(100dvh - var(--sat, 0px) - var(--sab, 0px) - 82px)',
-                    overflowY: 'auto',
-                    borderRadius: '16px',
-                    padding: '12px',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '10px',
-                    zIndex: 45,
-                    pointerEvents: 'auto',
+                <WindChimePopover
+                  vp={vp}
+                  isTouchUi={isTouchUi}
+                  isVi={isVi}
+                  windChimeMood={windChimeMood}
+                  onSelectMood={handleSelectWindChimeMood}
+                  onOpenWishModal={() => {
+                    setShowSanctuaryPopover(false);
+                    setShowWishModal(true);
                   }}
-                >
-                  {vp.isMobilePortrait && (
-                    <div
-                      aria-hidden="true"
-                      style={{
-                        width: '36px',
-                        height: '4px',
-                        borderRadius: '999px',
-                        background: 'rgba(255, 255, 255, 0.22)',
-                        margin: '0 auto 2px',
-                        flexShrink: 0,
-                      }}
-                    />
-                  )}
-                  <div
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      paddingBottom: '7px',
-                      borderBottom: `1px solid ${HUD_COLORS.hairline}`,
-                    }}
-                  >
-                    <div
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '7px',
-                        fontSize: '0.82rem',
-                        fontWeight: 600,
-                      }}
-                    >
-                      <Wind size={15} color="#f472b6" />
-                      <span>{isVi ? 'Vườn Chuông Gió' : 'Sanctuary'}</span>
-                    </div>
-                    <button
-                      type="button"
-                      className="hud-ctrl-btn hud-touch-btn"
-                      aria-label="Đóng"
-                      onClick={() => setShowSanctuaryPopover(false)}
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        width: isTouchUi ? (vp.isMobileLandscape ? '36px' : '40px') : '24px',
-                        height: isTouchUi ? (vp.isMobileLandscape ? '36px' : '40px') : '24px',
-                        borderRadius: '7px',
-                        border: `1px solid ${HUD_COLORS.hairline}`,
-                        background: HUD_COLORS.controlSubtle,
-                        color: HUD_COLORS.textSecondary,
-                        cursor: 'pointer',
-                      }}
-                    >
-                      <X size={isTouchUi ? 15 : 13} />
-                    </button>
-                  </div>
-
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '5px' }}>
-                    {(
-                      [
-                        { id: 'day', label: isVi ? 'Ngày' : 'Day', icon: <Sun size={13} /> },
-                        { id: 'sunset', label: isVi ? 'Hoàng hôn' : 'Sunset', icon: <Sunset size={13} /> },
-                        { id: 'night', label: isVi ? 'Đêm' : 'Night', icon: <Moon size={13} /> },
-                      ] as const
-                    ).map((m) => {
-                      const active = windChimeMood === m.id;
-                      return (
-                        <button
-                          key={m.id}
-                          type="button"
-                          className="hud-ctrl-btn"
-                          onClick={() => handleSelectWindChimeMood(m.id)}
-                          style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            gap: '5px',
-                            minHeight: isTouchUi ? (vp.isMobileLandscape ? '36px' : '42px') : undefined,
-                            padding: isTouchUi ? '8px 6px' : '6px 8px',
-                            borderRadius: '9px',
-                            border: active
-                              ? `1px solid ${HUD_COLORS.controlActiveBorder}`
-                              : `1px solid ${HUD_COLORS.hairline}`,
-                            background: active
-                              ? HUD_COLORS.controlActive
-                              : HUD_COLORS.controlSubtle,
-                            color: active ? HUD_COLORS.textPrimary : HUD_COLORS.textSecondary,
-                            fontSize: '0.73rem',
-                            fontWeight: active ? 600 : 500,
-                            cursor: 'pointer',
-                          }}
-                        >
-                          {m.icon}
-                          <span>{m.label}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
-                    <button
-                      type="button"
-                      className="hud-ctrl-btn"
-                      onClick={() => {
-                        setShowSanctuaryPopover(false);
-                        setShowWishModal(true);
-                      }}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '8px',
-                        minHeight: isTouchUi ? (vp.isMobileLandscape ? '38px' : '44px') : undefined,
-                        padding: isTouchUi ? '9px 10px' : '7px 10px',
-                        borderRadius: '9px',
-                        border: `1px solid ${HUD_COLORS.hairline}`,
-                        background: HUD_COLORS.controlSubtle,
-                        color: HUD_COLORS.textPrimary,
-                        fontSize: '0.75rem',
-                        fontWeight: 500,
-                        cursor: 'pointer',
-                      }}
-                    >
-                      <Sparkles size={14} color="#f472b6" />
-                      <span>{isVi ? 'Treo điều ước Tanzaku' : 'Hang Tanzaku Wish'}</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      className="hud-ctrl-btn"
-                      onClick={() => {
-                        handleReleasePondLantern();
-                      }}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '8px',
-                        minHeight: isTouchUi ? (vp.isMobileLandscape ? '38px' : '44px') : undefined,
-                        padding: isTouchUi ? '9px 10px' : '7px 10px',
-                        borderRadius: '9px',
-                        border: `1px solid ${HUD_COLORS.hairline}`,
-                        background: HUD_COLORS.controlSubtle,
-                        color: HUD_COLORS.textPrimary,
-                        fontSize: '0.75rem',
-                        fontWeight: 500,
-                        cursor: 'pointer',
-                      }}
-                    >
-                      <Flame size={14} color="#fbbf24" />
-                      <span>{isVi ? 'Thả hoa đăng hồ sen' : 'Release Pond Lantern'}</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      className="hud-ctrl-btn"
-                      onClick={() => {
-                        setShowSanctuaryPopover(false);
-                        setPhotoMode(true);
-                      }}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '8px',
-                        minHeight: isTouchUi ? (vp.isMobileLandscape ? '38px' : '44px') : undefined,
-                        padding: isTouchUi ? '9px 10px' : '7px 10px',
-                        borderRadius: '9px',
-                        border: `1px solid ${HUD_COLORS.hairline}`,
-                        background: HUD_COLORS.controlSubtle,
-                        color: HUD_COLORS.textPrimary,
-                        fontSize: '0.75rem',
-                        fontWeight: 500,
-                        cursor: 'pointer',
-                      }}
-                    >
-                      <Camera size={14} color="#93c5fd" />
-                      <span>{isVi ? 'Chế độ chụp ảnh' : 'Photo Mode'}</span>
-                    </button>
-                  </div>
-                </div>
+                  onReleasePondLantern={handleReleasePondLantern}
+                  onEnterPhotoMode={() => {
+                    setShowSanctuaryPopover(false);
+                    setPhotoMode(true);
+                  }}
+                  onClose={() => setShowSanctuaryPopover(false)}
+                />
               )}
 
               {/* Mobile Portrait Dock Overflow Sheet (Cinematic, 360° Auto-Pan, Full View) */}
               {vp.isMobilePortrait && showMobileDockMore && (
-                <div
-                  data-testid="mobile-dock-more-sheet"
-                  className="hud-scroll hud-mobile-sheet"
-                  onWheel={(e) => e.stopPropagation()}
-                  style={{
-                    ...HUD_GLASS_POPOVER_STYLE,
-                    padding: '12px',
-                    zIndex: 45,
-                    pointerEvents: 'auto',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '8px',
-                  }}
-                >
-                  <div
-                    aria-hidden="true"
-                    style={{
-                      width: '36px',
-                      height: '4px',
-                      borderRadius: '999px',
-                      background: 'rgba(255, 255, 255, 0.22)',
-                      margin: '0 auto 2px',
-                    }}
-                  />
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      paddingBottom: '6px',
-                      borderBottom: `1px solid ${HUD_COLORS.hairline}`,
-                    }}
-                  >
-                    <span style={{ fontSize: '0.84rem', fontWeight: 600 }}>
-                      {isVi ? 'Chế độ camera & hiển thị' : 'Camera & View Modes'}
-                    </span>
-                    <button
-                      type="button"
-                      className="hud-ctrl-btn hud-touch-btn"
-                      aria-label={isVi ? 'Đóng' : 'Close'}
-                      onClick={() => setShowMobileDockMore(false)}
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        width: '38px',
-                        height: '38px',
-                        borderRadius: '8px',
-                        border: `1px solid ${HUD_COLORS.hairline}`,
-                        background: HUD_COLORS.controlSubtle,
-                        color: HUD_COLORS.textSecondary,
-                        cursor: 'pointer',
-                      }}
-                    >
-                      <X size={15} />
-                    </button>
-                  </div>
-
-                  <button
-                    type="button"
-                    data-testid="cinematic-tour-btn"
-                    className="hud-ctrl-btn"
-                    onClick={() => {
-                      handleToggleCinematicTour();
-                      setShowMobileDockMore(false);
-                    }}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      width: '100%',
-                      minHeight: '44px',
-                      padding: '8px 12px',
-                      borderRadius: '10px',
-                      border: isCinematicTour
-                        ? `1px solid ${HUD_COLORS.controlActiveBorder}`
-                        : `1px solid ${HUD_COLORS.hairline}`,
-                      background: isCinematicTour ? HUD_COLORS.controlActive : HUD_COLORS.controlSubtle,
-                      color: HUD_COLORS.textPrimary,
-                      fontSize: '0.8rem',
-                      fontWeight: 500,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '9px' }}>
-                      <Film size={16} color={isCinematicTour ? '#fb7185' : HUD_COLORS.textSecondary} />
-                      <span>Cinematic Tour (2.39:1)</span>
-                    </span>
-                    <span style={{ fontSize: '0.7rem', color: isCinematicTour ? '#fb7185' : HUD_COLORS.textMuted }}>
-                      {isCinematicTour ? 'ON' : 'OFF'}
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    data-testid="look-360-btn"
-                    className="hud-ctrl-btn"
-                    onClick={() => {
-                      handleToggleAutoPan();
-                      setShowMobileDockMore(false);
-                    }}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      width: '100%',
-                      minHeight: '44px',
-                      padding: '8px 12px',
-                      borderRadius: '10px',
-                      border: isAutoPan360
-                        ? `1px solid ${HUD_COLORS.controlActiveBorder}`
-                        : `1px solid ${HUD_COLORS.hairline}`,
-                      background: isAutoPan360 ? HUD_COLORS.controlActive : HUD_COLORS.controlSubtle,
-                      color: HUD_COLORS.textPrimary,
-                      fontSize: '0.8rem',
-                      fontWeight: 500,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '9px' }}>
-                      <Compass size={16} color={isAutoPan360 ? '#38bdf8' : HUD_COLORS.textSecondary} />
-                      <span>{isVi ? 'Tự động xoay nhìn 360°' : '360° Auto-Pan'}</span>
-                    </span>
-                    <span style={{ fontSize: '0.7rem', color: isAutoPan360 ? '#38bdf8' : HUD_COLORS.textMuted }}>
-                      {isAutoPan360 ? 'ON' : 'OFF'}
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    data-testid="full-view-btn"
-                    className="hud-ctrl-btn"
-                    onClick={() => {
-                      setShowMobileDockMore(false);
-                      handleToggleFullView();
-                    }}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      width: '100%',
-                      minHeight: '44px',
-                      padding: '8px 12px',
-                      borderRadius: '10px',
-                      border: `1px solid ${HUD_COLORS.hairline}`,
-                      background: HUD_COLORS.controlSubtle,
-                      color: HUD_COLORS.textPrimary,
-                      fontSize: '0.8rem',
-                      fontWeight: 500,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '9px' }}>
-                      <Maximize2 size={16} color={HUD_COLORS.textSecondary} />
-                      <span>
-                        {supportsNativeFullscreen
-                          ? isVi
-                            ? 'Xem toàn màn hình sạch'
-                            : 'Full View'
-                          : isVi
-                            ? 'Ẩn giao diện (Clean View)'
-                            : 'Clean View (Hide HUD)'}
-                      </span>
-                    </span>
-                  </button>
-                </div>
+                <MobileDockOverflowSheet
+                  isVi={isVi}
+                  isCinematicTour={isCinematicTour}
+                  isAutoPan360={isAutoPan360}
+                  supportsNativeFullscreen={supportsNativeFullscreen}
+                  onToggleCinematicTour={handleToggleCinematicTour}
+                  onToggleAutoPan={handleToggleAutoPan}
+                  onToggleFullView={handleToggleFullView}
+                  onClose={() => setShowMobileDockMore(false)}
+                />
               )}
 
               {/* Unified Single-Row Floating Dock (Compact 0-overflow dock on mobile portrait, full dock on landscape/tablet/desktop) */}
@@ -5397,7 +3864,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
 
       {/* Spirit Meeting Room: Floating Projected Bubbles + Minimalist Top-Right & Bottom HUD */}
       {!isFullView && isInRoom && roomSnapshot && (
-        <>
+        <Suspense fallback={null}>
           <FloatingSpiritBubbles
             ref={bubblesRef}
             snapshot={roomSnapshot}
@@ -5574,7 +4041,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
               />
             );
           })()}
-        </>
+        </Suspense>
       )}
 
       {/* Lazy Sanctuary Moat Drawer (Focus Profile, Heritage Passport, Persistent World Traces, Study Squads & Notion/OBS Embed) */}
@@ -5631,205 +4098,67 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
               atmosphereWeatherRef.current = rm.weather;
               engineRef.current?.setAtmosphereState({ timeOfDay: rm.timeOfDay, weather: rm.weather });
             }}
-            onApplySoundMix={(mix) => {
-              audioMgrRef.current?.setVolume(mix.musicVol);
-            }}
             onSwitchSpace={(targetSlug) => {
               handleSwitchSpace(targetSlug);
               setShowMoatDrawer(false);
             }}
             onNavigate={onNavigate}
+            onOpenAuth={() => setShowAuthModal(true)}
           />
         </Suspense>
       )}
 
       {/* Session Reflection Recap Card (Wrapped Mini after completing Focus Timer) */}
       {sessionRecap && (
-        <div
-          role="dialog"
-          aria-label="Tổng kết phiên tập trung"
-          style={{
-            position: 'fixed',
-            inset: 0,
-            zIndex: 140,
-            background: 'rgba(2, 6, 23, 0.72)',
-            backdropFilter: 'blur(10px)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '16px',
+        <SessionRecapModal
+          title={currentMeta.title}
+          recap={sessionRecap}
+          onOpenMoatDrawer={() => {
+            setSessionRecap(null);
+            setShowMoatDrawer(true);
           }}
-          onClick={() => setSessionRecap(null)}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            style={{
-              width: 'min(390px, 100%)',
-              borderRadius: '20px',
-              padding: '22px',
-              background: 'linear-gradient(145deg, rgba(15,23,42,0.96), rgba(30,27,75,0.94))',
-              border: '1px solid rgba(251, 191, 36, 0.45)',
-              boxShadow: '0 24px 64px rgba(0,0,0,0.6)',
-              color: '#f8fafc',
-              textAlign: 'center',
-            }}
-          >
-            <div style={{ fontSize: '0.74rem', fontWeight: 700, color: '#fbbf24', letterSpacing: '0.08em' }}>
-              ✦ HOÀN THÀNH PHIÊN TẬP TRUNG
-            </div>
-            <h3 style={{ margin: '8px 0 4px', fontSize: '1.35rem' }}>{currentMeta.title}</h3>
-            <div style={{ fontSize: '0.84rem', color: '#94a3b8' }}>
-              {sessionRecap.durationMin} phút tập trung sâu • +{sessionRecap.earnedXp} XP
-            </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '10px', marginTop: '14px' }}>
-              <div style={{ padding: '10px', borderRadius: '12px', background: 'rgba(255,255,255,0.05)' }}>
-                <div style={{ fontSize: '1.15rem', fontWeight: 800, color: '#fb923c' }}>
-                  🔥 {sessionRecap.streakDays} ngày
-                </div>
-                <div style={{ fontSize: '0.7rem', color: '#94a3b8' }}>
-                  {sessionRecap.streakFreezeUsed ? 'Đã bảo vệ bằng Freeze' : 'Chuỗi tập trung'}
-                </div>
-              </div>
-              <div style={{ padding: '10px', borderRadius: '12px', background: 'rgba(255,255,255,0.05)' }}>
-                <div style={{ fontSize: '1.15rem', fontWeight: 800, color: '#38bdf8' }}>
-                  👥 {sessionRecap.coStudiers} bạn
-                </div>
-                <div style={{ fontSize: '0.7rem', color: '#94a3b8' }}>Đồng hành cùng phiên</div>
-              </div>
-            </div>
-            <div style={{ display: 'flex', gap: '8px', marginTop: '16px' }}>
-              <button
-                type="button"
-                onClick={() => {
-                  setSessionRecap(null);
-                  setShowMoatDrawer(true);
-                }}
-                style={{
-                  flex: 1,
-                  padding: '10px',
-                  borderRadius: '11px',
-                  border: 'none',
-                  background: 'linear-gradient(135deg, #f59e0b, #fbbf24)',
-                  color: '#020617',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                }}
-              >
-                🏮 Thả Dấu Ấn Kỷ Niệm
-              </button>
-              <button
-                type="button"
-                onClick={() => setSessionRecap(null)}
-                style={{
-                  padding: '10px 14px',
-                  borderRadius: '11px',
-                  border: '1px solid rgba(148,163,184,0.25)',
-                  background: 'rgba(255,255,255,0.05)',
-                  color: '#cbd5e1',
-                  cursor: 'pointer',
-                }}
-              >
-                Đóng
-              </button>
-            </div>
-          </div>
-        </div>
+          onClose={() => setSessionRecap(null)}
+        />
       )}
 
-      {/* Subtle Dreamerize Attribution Pill in Notion Embed / OBS Study-With-Me Mode */}
-      {isCleanEmbedMode && (
-        <a
-          href={`/space/${encodeURIComponent(activeSlug)}`}
-          target="_blank"
-          rel="noreferrer"
-          style={{
-            position: 'fixed',
-            right: '14px',
-            bottom: '14px',
-            zIndex: 40,
-            padding: '6px 12px',
-            borderRadius: '999px',
-            background: 'rgba(2, 6, 23, 0.62)',
-            backdropFilter: 'blur(10px)',
-            border: '1px solid rgba(251, 191, 36, 0.3)',
-            color: '#fde68a',
-            fontSize: '0.74rem',
-            fontWeight: 700,
-            textDecoration: 'none',
-            letterSpacing: '0.02em',
-          }}
-        >
-          ✦ Dreamerize • {currentMeta.title}
-        </a>
-      )}
-
-      {/* Moat Earned XP / Streak Toast */}
-      {moatXpToast && (
-        <div
-          style={{
-            position: 'fixed',
-            top: 'max(16px, var(--sat, 16px))',
-            left: '50%',
-            transform: 'translateX(-50%)',
-            zIndex: 130,
-            padding: '8px 16px',
-            borderRadius: '999px',
-            background: 'rgba(15, 23, 42, 0.92)',
-            border: '1px solid rgba(251, 191, 36, 0.55)',
-            color: '#fde68a',
-            fontSize: '0.82rem',
-            fontWeight: 700,
-            boxShadow: '0 12px 32px rgba(0,0,0,0.45)',
-          }}
-        >
-          {moatXpToast}
-        </div>
-      )}
-
-      {/* Room Error Toast */}
-      {roomErrorToast && (
-        <div
-          style={{
-            position: 'fixed',
-            top: 'calc(var(--hud-gap-top, 12px) + 3.4rem)',
-            right: 'max(12px, calc(var(--sar, 0px) + 12px))',
-            maxWidth: 'calc(100vw - var(--sal, 0px) - var(--sar, 0px) - 24px)',
-            zIndex: 95,
-            padding: '0.55rem 0.9rem',
-            borderRadius: '10px',
-            background: 'rgba(127, 29, 29, 0.92)',
-            border: '1px solid rgba(248, 113, 113, 0.55)',
-            color: '#fecaca',
-            fontSize: '0.8rem',
-            fontWeight: 600,
-          }}
-        >
-          {roomErrorToast}
-        </div>
-      )}
+      {/* Embed Attribution Pill & Global Status Toasts */}
+      <ViewerToastsAndEmbedPill
+        vp={vp}
+        isCleanEmbedMode={isCleanEmbedMode}
+        activeSlug={activeSlug}
+        spaceTitle={currentMeta.title}
+        moatXpToast={moatXpToast}
+        roomErrorToast={roomErrorToast}
+        windChimeToast={windChimeToast}
+        photoMode={photoMode}
+      />
 
       {/* Spirit Room Lobby & Avatar Picker Modal */}
-      <RoomLobbyModal
-        isOpen={showRoomLobby}
-        locale={roomLocale}
-        onLocaleChange={handleRoomLocaleChange}
-        publicRooms={publicRooms}
-        initialName={localRoomPlayer?.name ?? user?.username ?? ''}
-        initialRole={localRoomPlayer?.role ?? (user?.role === 'creator' ? 'host' : 'member')}
-        initialCharacterId={(localRoomPlayer?.characterId as CharacterId) ?? 'meo-huh'}
-        isInRoom={isInRoom}
-        onClose={() => {
-          setShowRoomLobby(false);
-          handleReturnMovementFocus();
-        }}
-        onJoinRoom={handleJoinSpiritRoom}
-        onSwitchCharacterOnly={(charId) => {
-          roomClientRef.current?.changeCharacter(charId);
-          setShowRoomLobby(false);
-          handleReturnMovementFocus();
-        }}
-        onRefreshRooms={() => roomClientRef.current?.connect()}
-      />
+      {showRoomLobby && (
+        <Suspense fallback={null}>
+          <RoomLobbyModal
+            isOpen={showRoomLobby}
+            locale={roomLocale}
+            onLocaleChange={handleRoomLocaleChange}
+            publicRooms={publicRooms}
+            initialName={localRoomPlayer?.name ?? user?.username ?? ''}
+            initialRole={localRoomPlayer?.role ?? (user?.role === 'creator' ? 'host' : 'member')}
+            initialCharacterId={(localRoomPlayer?.characterId as CharacterId) ?? 'meo-huh'}
+            isInRoom={isInRoom}
+            onClose={() => {
+              setShowRoomLobby(false);
+              handleReturnMovementFocus();
+            }}
+            onJoinRoom={handleJoinSpiritRoom}
+            onSwitchCharacterOnly={(charId) => {
+              roomClientRef.current?.changeCharacter(charId);
+              setShowRoomLobby(false);
+              handleReturnMovementFocus();
+            }}
+            onRefreshRooms={() => roomClientRef.current?.connect()}
+          />
+        </Suspense>
+      )}
 
       {/* Creator Live Control Panel */}
       {!isFullView && user?.role === 'creator' && showCreatorPanel && (
@@ -5857,311 +4186,28 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
 
       {/* Tanzaku Wish Modal */}
       {isWindChimeSanctuary && showWishModal && (
-        <div
-          onClick={() => setShowWishModal(false)}
-          onPointerDown={(e) => e.stopPropagation()}
-          onTouchStart={(e) => e.stopPropagation()}
-          style={{
-            position: 'fixed',
-            inset: 0,
-            zIndex: 60,
-            display: 'flex',
-            alignItems: vp.isMobileLandscape || vp.keyboardInsetPx > 60 ? 'flex-start' : 'center',
-            justifyContent: 'center',
-            overflowY: 'auto',
-            paddingTop: 'max(0.85rem, env(safe-area-inset-top, 0px))',
-            paddingRight: 'max(0.85rem, env(safe-area-inset-right, 0px))',
-            paddingBottom: `max(0.85rem, calc(env(safe-area-inset-bottom, 0px) + ${vp.keyboardInsetPx}px))`,
-            paddingLeft: 'max(0.85rem, env(safe-area-inset-left, 0px))',
-            background: 'rgba(8, 10, 14, 0.6)',
-            backdropFilter: 'blur(6px)',
-            WebkitBackdropFilter: 'blur(6px)',
-          }}
-        >
-          <div
-            className="hud-scroll"
-            onClick={(e) => e.stopPropagation()}
-            style={{
-              ...HUD_GLASS_POPOVER_STYLE,
-              width: 'min(92vw, 410px)',
-              maxHeight: 'calc(100dvh - 1.7rem)',
-              overflowY: 'auto',
-              padding: vp.isMobile ? '1.1rem 1.15rem' : '1.25rem 1.35rem',
-              borderRadius: '18px',
-            }}
-          >
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-                fontSize: '1rem',
-                fontWeight: 600,
-              }}
-            >
-              <Sparkles size={17} color="#f472b6" />
-              <span>Viết điều ước lên dải Tanzaku</span>
-            </div>
-            <p
-              style={{
-                margin: '0.45rem 0 0.85rem',
-                fontSize: '0.78rem',
-                color: HUD_COLORS.textSecondary,
-                lineHeight: 1.5,
-              }}
-            >
-              Dải giấy washi phát sáng sẽ được treo lên cành Anh Đào cổ thụ và đung đưa cùng tiếng chuông gió.
-            </p>
-            <input
-              type="text"
-              className="hud-mobile-input"
-              maxLength={48}
-              value={wishDraft}
-              onChange={(e) => setWishDraft(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') handleHangWishSubmit();
-              }}
-              placeholder="Ví dụ: Bình an, hạnh phúc và thật nhiều nắng ấm..."
-              autoFocus={!vp.isCoarsePointer}
-              style={{
-                width: '100%',
-                boxSizing: 'border-box',
-                padding: isTouchUi ? '0.7rem 0.85rem' : '0.6rem 0.8rem',
-                borderRadius: '10px',
-                border: `1px solid ${HUD_COLORS.hairline}`,
-                background: 'rgba(255, 255, 255, 0.06)',
-                color: HUD_COLORS.textPrimary,
-                fontSize: isTouchUi ? '16px' : '0.84rem',
-                fontFamily: HUD_FONT_FAMILY,
-                outline: 'none',
-              }}
-            />
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', marginTop: '0.95rem' }}>
-              <button
-                type="button"
-                className="hud-ctrl-btn"
-                onClick={() => setShowWishModal(false)}
-                style={{
-                  minHeight: isTouchUi ? '44px' : undefined,
-                  padding: isTouchUi ? '0.55rem 1rem' : '0.42rem 0.85rem',
-                  borderRadius: '10px',
-                  border: `1px solid ${HUD_COLORS.hairline}`,
-                  background: 'transparent',
-                  color: HUD_COLORS.textSecondary,
-                  fontSize: '0.8rem',
-                  cursor: 'pointer',
-                }}
-              >
-                Đóng
-              </button>
-              <button
-                type="button"
-                className="hud-ctrl-btn"
-                onClick={handleHangWishSubmit}
-                style={{
-                  minHeight: isTouchUi ? '44px' : undefined,
-                  padding: isTouchUi ? '0.55rem 1.15rem' : '0.42rem 1rem',
-                  borderRadius: '10px',
-                  border: `1px solid ${HUD_COLORS.controlActiveBorder}`,
-                  background: HUD_COLORS.controlActive,
-                  color: HUD_COLORS.textPrimary,
-                  fontSize: '0.8rem',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                }}
-              >
-                Treo điều ước
-              </button>
-            </div>
-          </div>
-        </div>
+        <TanzakuWishModal
+          vp={vp}
+          isTouchUi={isTouchUi}
+          wishDraft={wishDraft}
+          onWishDraftChange={setWishDraft}
+          onSubmit={handleHangWishSubmit}
+          onClose={() => setShowWishModal(false)}
+        />
       )}
 
       {/* Photo Mode Overlay (clean HUD-free framing + calligraphy stamp + PNG download) */}
       {isWindChimeSanctuary && photoMode && (
-        <>
-          {photoStamp && (
-            <div
-              style={{
-                position: 'fixed',
-                top: vp.isMobilePortrait ? 'var(--hud-gap-top, 12px)' : 'auto',
-                left: vp.isMobilePortrait
-                  ? 'max(12px, var(--sal, 0px))'
-                  : 'max(2rem, var(--sal, 0px))',
-                bottom: vp.isMobilePortrait
-                  ? 'auto'
-                  : vp.isMobileLandscape
-                    ? 'calc(var(--hud-gap-bottom, 12px) + 4.1rem)'
-                    : 'max(2rem, calc(var(--sab, 0px) + 1.5rem))',
-                zIndex: 45,
-                pointerEvents: 'none',
-                padding: vp.isMobile ? '0.42rem 0.82rem' : '0.55rem 1.1rem',
-                borderRadius: '10px',
-                background: 'rgba(15, 18, 28, 0.42)',
-                border: '1px solid rgba(255, 214, 170, 0.55)',
-                color: '#fff3e2',
-                fontFamily: 'Georgia, serif',
-                fontSize: vp.isMobile ? '0.88rem' : '1.05rem',
-                letterSpacing: '0.08em',
-              }}
-            >
-              風鈴 · Vườn Chuông Gió
-            </div>
-          )}
-          <div
-            onClick={(e) => e.stopPropagation()}
-            onPointerDown={(e) => e.stopPropagation()}
-            onTouchStart={(e) => e.stopPropagation()}
-            style={{
-              ...HUD_GLASS_PILL_STYLE,
-              position: 'fixed',
-              bottom: 'var(--hud-gap-bottom, 18px)',
-              left: '50%',
-              transform: 'translateX(-50%)',
-              zIndex: 50,
-              maxWidth: 'calc(100vw - var(--sal, 0px) - var(--sar, 0px) - 16px)',
-              width: vp.isMobilePortrait ? 'calc(100vw - var(--sal, 0px) - var(--sar, 0px) - 16px)' : 'auto',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flexWrap: vp.isMobilePortrait ? 'wrap' : 'nowrap',
-              gap: vp.isMobile ? '6px' : '5px',
-              padding: vp.isMobilePortrait ? '8px' : '5px 8px',
-              borderRadius: vp.isMobilePortrait ? '18px' : '999px',
-            }}
-          >
-            {(
-              [
-                { id: 'none', label: 'Gốc' },
-                { id: 'warm', label: 'Hoàng hôn ấm' },
-                { id: 'film', label: 'Phim Nhật' },
-              ] as const
-            ).map((f) => (
-              <button
-                key={f.id}
-                type="button"
-                className="hud-ctrl-btn"
-                onClick={() => setPhotoFilter(f.id)}
-                style={{
-                  minHeight: isTouchUi ? (vp.isMobileLandscape ? '36px' : '40px') : undefined,
-                  padding: isTouchUi ? '6px 11px' : '5px 10px',
-                  borderRadius: '999px',
-                  border:
-                    photoFilter === f.id
-                      ? `1px solid ${HUD_COLORS.controlActiveBorder}`
-                      : '1px solid transparent',
-                  background:
-                    photoFilter === f.id ? HUD_COLORS.controlActive : 'transparent',
-                  color:
-                    photoFilter === f.id ? HUD_COLORS.textPrimary : HUD_COLORS.textSecondary,
-                  fontSize: '0.74rem',
-                  fontWeight: 500,
-                  cursor: 'pointer',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                {f.label}
-              </button>
-            ))}
-            <button
-              type="button"
-              className="hud-ctrl-btn"
-              onClick={() => setPhotoStamp((s) => !s)}
-              style={{
-                minHeight: isTouchUi ? (vp.isMobileLandscape ? '36px' : '40px') : undefined,
-                padding: isTouchUi ? '6px 11px' : '5px 10px',
-                borderRadius: '999px',
-                border: photoStamp
-                  ? `1px solid ${HUD_COLORS.controlActiveBorder}`
-                  : `1px solid ${HUD_COLORS.hairline}`,
-                background: photoStamp ? HUD_COLORS.controlActive : 'transparent',
-                color: photoStamp ? HUD_COLORS.textPrimary : HUD_COLORS.textSecondary,
-                fontSize: '0.74rem',
-                fontWeight: 500,
-                cursor: 'pointer',
-                whiteSpace: 'nowrap',
-              }}
-            >
-              Ấn triện
-            </button>
-            <button
-              type="button"
-              className="hud-ctrl-btn"
-              onClick={handleCaptureSanctuaryPhoto}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '6px',
-                minHeight: isTouchUi ? (vp.isMobileLandscape ? '36px' : '40px') : undefined,
-                padding: isTouchUi ? '6px 13px' : '5px 12px',
-                borderRadius: '999px',
-                border: `1px solid ${HUD_COLORS.controlActiveBorder}`,
-                background: HUD_COLORS.controlActive,
-                color: HUD_COLORS.textPrimary,
-                fontSize: '0.74rem',
-                fontWeight: 600,
-                cursor: 'pointer',
-                whiteSpace: 'nowrap',
-              }}
-            >
-              <Camera size={14} />
-              <span>Lưu ảnh PNG</span>
-            </button>
-            <button
-              type="button"
-              className="hud-ctrl-btn hud-touch-btn"
-              onClick={() => setPhotoMode(false)}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                width: isTouchUi ? (vp.isMobileLandscape ? '36px' : '42px') : '28px',
-                height: isTouchUi ? (vp.isMobileLandscape ? '36px' : '42px') : '28px',
-                borderRadius: '999px',
-                border: `1px solid ${HUD_COLORS.hairline}`,
-                background: 'rgba(255, 255, 255, 0.05)',
-                color: HUD_COLORS.textPrimary,
-                cursor: 'pointer',
-                flexShrink: 0,
-              }}
-              aria-label="Thoát chế độ chụp ảnh"
-              title="Thoát"
-            >
-              <X size={isTouchUi ? 16 : 14} />
-            </button>
-          </div>
-        </>
-      )}
-
-      {/* Wind Chime Sanctuary Poetic Toast */}
-      {windChimeToast && (
-        <div
-          style={{
-            position: 'fixed',
-            bottom: photoMode
-              ? vp.isMobilePortrait
-                ? 'calc(var(--hud-gap-bottom, 12px) + 7.2rem)'
-                : 'calc(var(--hud-gap-bottom, 12px) + 4.4rem)'
-              : 'calc(var(--hud-gap-bottom, 12px) + 4.8rem)',
-            left: '50%',
-            transform: 'translateX(-50%)',
-            zIndex: 55,
-            pointerEvents: 'none',
-            maxWidth: 'calc(100vw - var(--sal, 0px) - var(--sar, 0px) - 24px)',
-            textAlign: 'center',
-            padding: '0.5rem 1.05rem',
-            borderRadius: '999px',
-            background: 'rgba(24, 18, 30, 0.82)',
-            border: '1px solid rgba(255, 206, 178, 0.48)',
-            color: '#fff4e6',
-            fontSize: '0.8rem',
-            fontWeight: 600,
-            backdropFilter: 'blur(8px)',
-            WebkitBackdropFilter: 'blur(8px)',
-          }}
-        >
-          {windChimeToast}
-        </div>
+        <PhotoModeOverlay
+          vp={vp}
+          isTouchUi={isTouchUi}
+          photoFilter={photoFilter}
+          photoStamp={photoStamp}
+          onSelectFilter={setPhotoFilter}
+          onToggleStamp={() => setPhotoStamp((s) => !s)}
+          onCapture={handleCaptureSanctuaryPhoto}
+          onExit={() => setPhotoMode(false)}
+        />
       )}
 
       {/* Auth Modal */}

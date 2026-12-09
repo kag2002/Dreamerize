@@ -72,14 +72,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate, onOp
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
+    const timeoutId = window.setTimeout(() => controller.abort(), 10_000);
     try {
       const [ovRes, spRes] = await Promise.all([
         fetch(`/api/admin/overview?range=${encodeURIComponent(range)}`, {
-          credentials: 'include',
+          credentials: 'same-origin',
           signal: controller.signal,
         }),
         fetch('/api/admin/spaces', {
-          credentials: 'include',
+          credentials: 'same-origin',
           signal: controller.signal,
         }),
       ]);
@@ -101,6 +102,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate, onOp
       if (err?.name === 'AbortError' || !isMountedRef.current) return;
       setError(err?.message || 'Không thể tải dữ liệu giám sát.');
     } finally {
+      window.clearTimeout(timeoutId);
       if (isMountedRef.current && abortRef.current === controller) {
         setLoading(false);
       }
@@ -136,7 +138,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate, onOp
       const res = await fetch(`/api/admin/spaces/${encodeURIComponent(sp.id)}/publish`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
+        credentials: 'same-origin',
         body: JSON.stringify({ isPublished: !sp.isPublished }),
       });
       if (!res.ok && isMountedRef.current) {
@@ -157,7 +159,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate, onOp
     try {
       const res = await fetch(`/api/admin/spaces/${encodeURIComponent(sp.id)}`, {
         method: 'DELETE',
-        credentials: 'include',
+        credentials: 'same-origin',
       });
       if (!res.ok && isMountedRef.current) {
         const errBody = await res.json().catch(() => null);
@@ -177,7 +179,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate, onOp
     try {
       const res = await fetch('/api/admin/analytics/reset', {
         method: 'POST',
-        credentials: 'include',
+        credentials: 'same-origin',
       });
       if (!res.ok && isMountedRef.current) {
         const errBody = await res.json().catch(() => null);

@@ -97,7 +97,7 @@ async function main() {
         ? cam.position.clone().set(p.lookAt.x, p.lookAt.y, p.lookAt.z)
         : cam.position.clone().set(p.position.x, p.position.y - 2, p.position.z - 20);
       if (cc?.teleportTo) {
-        cc.teleportTo(pVec, lVec);
+        cc.teleportTo(pVec, lVec, { preservePerch: true, switchToFirstPerson: true });
       } else {
         cam.position.copy(pVec);
         cam.lookAt(lVec);

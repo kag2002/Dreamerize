@@ -326,21 +326,30 @@ function addPottedArecaPalm(
   const rim = new THREE.CylinderGeometry(0.33, 0.32, 0.06, 8);
   rim.translate(px, py + 0.34, pz);
   solidColorParts.push(colorizeGeo(rim, '#ad6044'));
-  // Slender ringed green-brown areca palm cane + 6 arching feathery frond cards
-  const caneH = 1.15 + rand() * 0.25;
-  const cane = new THREE.CylinderGeometry(0.032, 0.045, caneH, 5);
-  cane.translate(px, py + 0.32 + caneH * 0.5, pz);
-  solidColorParts.push(colorizeGeo(cane, '#586e3c'));
-  const palmGreens = ['#265c1f', '#347428', '#468c32'];
-  for (let f = 0; f < 6; f++) {
-    const a = (f / 6) * Math.PI * 2 + rand() * 0.4;
-    const card = new THREE.PlaneGeometry(0.76, 0.46);
-    card.rotateX(-0.52 - rand() * 0.32);
+  // Multi-cane graceful ringed green-brown areca palm cluster + 9 lush cascading feathery frond cards
+  const caneH = 1.25 + rand() * 0.28;
+  const caneOffsets: Array<[number, number, number]> = [
+    [0, 0, 1.0],
+    [0.06, -0.05, 0.84],
+    [-0.06, 0.05, 0.72]
+  ];
+  for (const [cxOff, czOff, hMul] of caneOffsets) {
+    const ch = caneH * hMul;
+    const cane = new THREE.CylinderGeometry(0.026, 0.038, ch, 5);
+    cane.translate(px + cxOff, py + 0.32 + ch * 0.5, pz + czOff);
+    solidColorParts.push(colorizeGeo(cane, '#526b38'));
+  }
+  const palmGreens = ['#22561c', '#2f6e24', '#40842d', '#347626'];
+  for (let f = 0; f < 9; f++) {
+    const a = (f / 9) * Math.PI * 2 + rand() * 0.35;
+    const tierY = f < 5 ? 0.14 : -0.18;
+    const card = new THREE.PlaneGeometry(0.96, 0.58);
+    card.rotateX(-0.48 - rand() * 0.36);
     card.rotateY(a);
     card.translate(
-      px + Math.cos(a) * 0.32,
-      py + 0.36 + caneH + 0.10 + (rand() - 0.5) * 0.14,
-      pz + Math.sin(a) * 0.32
+      px + Math.cos(a) * 0.38,
+      py + 0.34 + caneH + tierY + (rand() - 0.5) * 0.12,
+      pz + Math.sin(a) * 0.38
     );
     foliageParts.push(colorizeGeo(card, palmGreens[f % palmGreens.length]));
   }
@@ -2115,9 +2124,38 @@ export function buildHoiAnAncientTownComplex(
   addCyl(w2Wood, 0.07, 0.09, 2.6, 5, 167.8, 0.55, 12.1);
   addCyl(w2Wood, 0.05, 0.07, 4.8, 5, 168.5, 2.1, 11.5, 0, 0, -0.58);
   addBox(w2Wood, 2.8, 0.08, 2.8, 171.2, 1.15, 11.5);
-  // 293: Traditional covered river tour boat (Đò Du Lịch) moored at East dock (180.6, 56.0)
-  addBox(w2Wood, 1.65, 0.55, 5.2, 180.6, 0.28, 56.0);
-  w2Solid.push(colorizeGeo(new THREE.CylinderGeometry(0.78, 0.78, 3.2, 6).rotateX(Math.PI * 0.5).translate(180.6, 0.92, 56.0), '#7a6244'));
+  // 293 (Round 92): Authentic open-sided wooden Hội An tour sampan (*Đò Sông Hoài*) moored at East dock (180.6, 56.0)
+  // Replaces the solid beige 6-sided Monopoly-house cylinder with tapered wooden hull, benches, slender canopy ribs & glowing bow lantern!
+  const tbX = 180.6;
+  const tbZ = 56.0;
+  addBox(w2Wood, 1.18, 0.12, 3.9, tbX, 0.16, tbZ);
+  for (const gx of [-0.62, 0.62]) {
+    addBox(w2Wood, 0.08, 0.38, 4.1, tbX + gx, 0.34, tbZ, 0, 0, gx > 0 ? 0.16 : -0.16);
+  }
+  for (const gz of [-2.25, 2.25]) {
+    const dirZ = Math.sign(gz);
+    addCone(w2Wood, 0.58, 1.15, 4, tbX, 0.40, tbZ + gz, dirZ * Math.PI * 0.42, Math.PI * 0.25, 0);
+  }
+  for (const bz of [-1.15, 0.0, 1.15]) {
+    addBox(w2Wood, 1.08, 0.07, 0.30, tbX, 0.42, tbZ + bz);
+  }
+  // Slender bamboo corner uprights + thin open-ended arched woven canopy roof
+  for (const ux of [-0.56, 0.56]) {
+    for (const uz of [-1.05, 1.05]) {
+      addCyl(w2Wood, 0.025, 0.028, 0.72, 5, tbX + ux, 0.74, tbZ + uz);
+    }
+  }
+  w2Solid.push(
+    colorizeGeo(
+      new THREE.CylinderGeometry(0.68, 0.68, 2.35, 8, 1, true, -Math.PI * 0.44, Math.PI * 0.88)
+        .rotateX(Math.PI * 0.5)
+        .translate(tbX, 0.78, tbZ),
+      '#6d5438'
+    )
+  );
+  // Curved bamboo bow lantern pole & warm glowing Hội An silk lantern at prow
+  addCyl(w2Wood, 0.022, 0.026, 1.35, 5, tbX, 0.96, tbZ - 2.45, -0.22, 0, 0);
+  addCyl(w2Core, 0.14, 0.14, 0.32, 6, tbX, 1.32, tbZ - 2.68);
   // 294–295: Riverside curved bamboo lantern poles & mossy stone sluice grates
   for (const lz of [20.5, 68.5]) {
     addCyl(w2Wood, 0.04, 0.06, 3.4, 5, 166.4, bankY + 1.6, lz, 0, 0, -0.32);

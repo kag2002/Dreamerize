@@ -592,13 +592,18 @@ export function buildMySonSanctuaryComplex(ctx: VietnamBuilderContext): THREE.Gr
       makeReliefBox(1.1, 0.45, 0.85, 'chamRubbedBrick', rx + 1.2, courtY + 0.22, rz - 0.6, rot + 0.5)
     );
   }
-  // Item 134: Tropical Dương Xỉ (tree ferns) & wild banana clumps around ruined brick enclosure walls & Khe Thẻ brook
-  for (const [fx, fz] of [
-    [cx - 21.5, cz + 18.5], [cx - 21.5, cz - 18.5], [cx + 4.5, cz + 20.0], [cx - 17.0, cz + 20.0],
-    [cx - 8.5, cz + 21.5], [cx + 12.0, cz + 19.5], [cx - 2.0, cz + 22.0], [cx + 18.5, cz + 17.5],
-    [cx - 14.0, cz + 23.0], [cx + 8.0, cz + 22.5]
-  ]) {
-    appendBotanicalSprayCluster(leafParts, fx, courtY + 0.55, fz, 1.55, 0.85, 1.55, 0x2c6622, fx * 7 + fz, 6);
+  // Item 134 + Round 94: Tropical Dương Xỉ (tree ferns) & wild jungle clumps around ruined brick enclosure walls, walkway edges & Mandapa plinth corners
+  for (const [fx, fz, sc] of [
+    [cx - 21.5, cz + 18.5, 1.0], [cx - 21.5, cz - 18.5, 1.0], [cx + 4.5, cz + 20.0, 1.0], [cx - 17.0, cz + 20.0, 1.0],
+    [cx - 8.5, cz + 21.5, 1.0], [cx + 12.0, cz + 19.5, 1.0], [cx - 2.0, cz + 22.0, 1.0], [cx + 18.5, cz + 17.5, 1.0],
+    [cx - 14.0, cz + 23.0, 1.0], [cx + 8.0, cz + 22.5, 1.0],
+    // Round 94: Inner courtyard ruin-rooted ferns beside brick walkways, Kalan plinth bases & Mandapa walls
+    [cx - 13.8, cz + 7.2, 0.78], [cx - 13.5, cz + 15.6, 0.85], [cx - 6.2, cz + 14.5, 0.72],
+    [cx - 1.5, cz + 7.5, 0.68], [cx + 2.8, cz + 8.2, 0.72], [cx + 6.4, cz + 6.8, 0.68],
+    [cx - 12.5, cz - 6.2, 0.76], [cx - 2.8, cz - 6.4, 0.68], [cx + 3.2, cz - 8.8, 0.74],
+    [cx + 11.2, cz + 4.8, 0.72], [cx + 11.2, cz - 5.2, 0.72], [cx - 16.5, cz + 3.5, 0.92]
+  ] as const) {
+    appendBotanicalSprayCluster(leafParts, fx, courtY + 0.45 * sc, fz, 1.55 * sc, 0.85 * sc, 1.55 * sc, 0x2c6622, fx * 7 + fz, 6);
   }
 
   // --------------------------------------------------------------------------
@@ -621,7 +626,12 @@ export function buildMySonSanctuaryComplex(ctx: VietnamBuilderContext): THREE.Gr
     [cx - 50, cz - 22, 2.30, 128], [cx - 52, cz - 4, 2.20, 129], [cx - 50, cz + 22, 2.15, 130],
     // Extra tall rainforest canopy wall on North-East / North-Center ridge framing the Cham towers against emerald jungle
     [cx + 4, cz - 58, 2.85, 131], [cx + 20, cz - 56, 2.95, 132], [cx + 34, cz - 50, 2.75, 133],
-    [cx - 12, cz - 58, 2.75, 134], [cx - 28, cz - 56, 2.65, 135], [cx + 44, cz - 22, 2.15, 136]
+    [cx - 12, cz - 58, 2.75, 134], [cx - 28, cz - 56, 2.65, 135], [cx + 44, cz - 22, 2.15, 136],
+    // Round 94: Towering SW & West Quảng Nam dipterocarp mountain jungle framing the previously bare left sky behind Tháp B3/B4!
+    [cx - 24, cz + 24, 2.35, 137], [cx - 32, cz + 22, 2.55, 138], [cx - 38, cz + 16, 2.65, 139],
+    [cx - 42, cz + 26, 2.75, 140], [cx - 30, cz + 34, 2.60, 141], [cx - 18, cz + 36, 2.45, 142],
+    [cx - 46, cz + 6, 2.70, 143], [cx - 48, cz + 34, 2.85, 144], [cx - 36, cz + 44, 2.80, 145],
+    [cx - 22, cz + 46, 2.65, 146]
   ];
   for (const [tx, tz, ts, tSeed] of jungleSpots) {
     const ty = ctx.getHeight(tx, tz);

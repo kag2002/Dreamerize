@@ -18,16 +18,18 @@ declare global {
 }
 
 const MAX_AUTH_TOKEN_LENGTH = 2048;
+const BEARER_PREFIX_RE = /^bearer\s+/i;
+const COMPACT_JWT_CHARS_RE = /^[A-Za-z0-9._-]+$/;
 
 function extractAuthToken(req: Request): string | undefined {
   const rawAuth = req.headers.authorization;
   const candidate =
-    typeof rawAuth === 'string' && rawAuth.startsWith('Bearer ')
-      ? rawAuth.slice(7).trim()
+    typeof rawAuth === 'string' && BEARER_PREFIX_RE.test(rawAuth)
+      ? rawAuth.replace(BEARER_PREFIX_RE, '').trim()
       : typeof req.cookies?.token === 'string'
         ? req.cookies.token.trim()
         : undefined;
-  if (!candidate || candidate.length > MAX_AUTH_TOKEN_LENGTH) {
+  if (!candidate || candidate.length > MAX_AUTH_TOKEN_LENGTH || !COMPACT_JWT_CHARS_RE.test(candidate)) {
     return undefined;
   }
   return candidate;
@@ -54,6 +56,8 @@ export function authMiddleware(req: Request, res: Response, next: NextFunction):
       email: payload.email,
       role: payload.role
     };
+    res.setHeader?.('Vary', 'Authorization, Cookie');
+    res.setHeader?.('Cache-Control', 'private, no-store');
     next();
   } catch {
     res.setHeader?.('Cache-Control', 'no-store');

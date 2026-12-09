@@ -2,9 +2,10 @@ import crypto from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { getDatabase } from '../db/connection';
 import { sanitizeUserText } from '../../shared/moderation/profanityFilter';
-import type {
-  CreateStudyScheduleInput,
-  UpdateNotificationPrefsInput,
+import {
+  isSafePushEndpointUrl,
+  type CreateStudyScheduleInput,
+  type UpdateNotificationPrefsInput,
 } from '../../shared/schemas/moatSchema';
 
 export interface StudyScheduleItem {
@@ -56,6 +57,49 @@ function detectEmailProvider(): 'resend' | 'brevo' | 'none' {
  * Zero-dependency free email sender supporting Resend Free Tier (3,000/mo)
  * and Brevo Free Tier (9,000/mo) over standard HTTPS fetch.
  */
+export function escapeHtml(raw: string): string {
+  return String(raw)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+export function resolveSafeActionUrl(actionUrl: string | null | undefined, appOrigin: string): string {
+  const safeOrigin = /^https?:\/\/[a-z0-9.-]+(?::\d{1,5})?$/i.test(appOrigin)
+    ? appOrigin
+    : 'http://localhost:5173';
+  if (!actionUrl) return safeOrigin;
+  const trimmed = actionUrl.trim();
+  // Only allow safe relative application paths (prevents open-redirect & javascript: phishing links)
+  if (!trimmed.startsWith('/') || trimmed.startsWith('//') || /[\r\n\0]/.test(trimmed)) {
+    return safeOrigin;
+  }
+  return `${safeOrigin}${trimmed}`;
+}
+
+export function buildSafeNotificationEmailHtml(payload: {
+  subject: string;
+  text: string;
+  actionUrl?: string | null;
+  appOrigin?: string;
+}): { safeSubject: string; safeText: string; fullAction: string; html: string } {
+  const safeSubject = payload.subject.replace(/[\r\n\0]+/g, ' ').trim().slice(0, 160);
+  const safeText = payload.text.replace(/\0/g, '').trim().slice(0, 2000);
+  const appOrigin = payload.appOrigin?.trim() || process.env.APP_PUBLIC_URL?.trim() || 'http://localhost:5173';
+  const fullAction = resolveSafeActionUrl(payload.actionUrl, appOrigin);
+  const html = `
+    <div style="font-family:system-ui,-apple-system,sans-serif;background:#020617;color:#f8fafc;padding:24px;border-radius:14px;max-width:520px">
+      <div style="color:#fbbf24;font-weight:700;font-size:13px;letter-spacing:0.06em">✦ DREAMERIZE</div>
+      <h2 style="margin:10px 0 8px;font-size:20px;color:#f8fafc">${escapeHtml(safeSubject)}</h2>
+      <p style="margin:0 0 18px;color:#cbd5e1;line-height:1.55;font-size:15px">${escapeHtml(safeText)}</p>
+      <a href="${escapeHtml(fullAction)}" style="display:inline-block;padding:10px 18px;border-radius:10px;background:#fbbf24;color:#020617;font-weight:700;text-decoration:none">Mở Dreamerize →</a>
+    </div>
+  `;
+  return { safeSubject, safeText, fullAction, html };
+}
+
 export async function sendFreeEmailNotification(payload: {
   to: string;
   subject: string;
@@ -68,20 +112,7 @@ export async function sendFreeEmailNotification(payload: {
   }
 
   const fromEmail = process.env.MAIL_FROM?.trim() || 'Dreamerize <onboarding@resend.dev>';
-  const appOrigin = process.env.APP_PUBLIC_URL?.trim() || 'http://localhost:5173';
-  const fullAction = payload.actionUrl
-    ? payload.actionUrl.startsWith('http')
-      ? payload.actionUrl
-      : `${appOrigin}${payload.actionUrl}`
-    : appOrigin;
-  const html = `
-    <div style="font-family:system-ui,-apple-system,sans-serif;background:#020617;color:#f8fafc;padding:24px;border-radius:14px;max-width:520px">
-      <div style="color:#fbbf24;font-weight:700;font-size:13px;letter-spacing:0.06em">✦ DREAMERIZE</div>
-      <h2 style="margin:10px 0 8px;font-size:20px;color:#f8fafc">${payload.subject}</h2>
-      <p style="margin:0 0 18px;color:#cbd5e1;line-height:1.55;font-size:15px">${payload.text}</p>
-      <a href="${fullAction}" style="display:inline-block;padding:10px 18px;border-radius:10px;background:#fbbf24;color:#020617;font-weight:700;text-decoration:none">Mở Dreamerize →</a>
-    </div>
-  `;
+  const { safeSubject, safeText, fullAction, html } = buildSafeNotificationEmailHtml(payload);
 
   try {
     if (provider === 'resend') {
@@ -94,10 +125,11 @@ export async function sendFreeEmailNotification(payload: {
         body: JSON.stringify({
           from: fromEmail,
           to: [payload.to],
-          subject: payload.subject,
-          text: `${payload.text}\n\n${fullAction}`,
+          subject: safeSubject,
+          text: `${safeText}\n\n${fullAction}`,
           html,
         }),
+        signal: AbortSignal.timeout(8000),
       });
       return { sent: res.ok, provider: 'resend' };
     }
@@ -112,10 +144,11 @@ export async function sendFreeEmailNotification(payload: {
         body: JSON.stringify({
           sender: { name: 'Dreamerize', email: fromEmail.replace(/^.*<([^>]+)>$/, '$1') },
           to: [{ email: payload.to }],
-          subject: payload.subject,
-          textContent: `${payload.text}\n\n${fullAction}`,
+          subject: safeSubject,
+          textContent: `${safeText}\n\n${fullAction}`,
           htmlContent: html,
         }),
+        signal: AbortSignal.timeout(8000),
       });
       return { sent: res.ok, provider: 'brevo' };
     }
@@ -318,6 +351,8 @@ export function markAllNotificationsRead(userId: string, dbInstance?: DatabaseSy
   db.prepare(`UPDATE user_notifications SET is_read = 1 WHERE user_id = ?`).run(userId);
 }
 
+const MAX_PUSH_SUBSCRIPTIONS_PER_USER = 8;
+
 export function savePushSubscription(
   userId: string,
   endpoint: string,
@@ -325,12 +360,25 @@ export function savePushSubscription(
   auth: string,
   dbInstance?: DatabaseSync,
 ): void {
+  if (!isSafePushEndpointUrl(endpoint)) {
+    throw new Error('Invalid push subscription endpoint');
+  }
   const db = dbInstance || getDatabase();
   db.prepare(
     `INSERT INTO push_subscriptions (id, user_id, endpoint, p256dh, auth, created_at)
      VALUES (?, ?, ?, ?, ?, ?)
      ON CONFLICT(endpoint) DO UPDATE SET user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth`,
   ).run(crypto.randomUUID(), userId, endpoint, p256dh, auth, new Date().toISOString());
+
+  db.prepare(
+    `DELETE FROM push_subscriptions
+     WHERE id IN (
+       SELECT id FROM push_subscriptions
+       WHERE user_id = ?
+       ORDER BY created_at DESC
+       LIMIT -1 OFFSET ?
+     )`,
+  ).run(userId, MAX_PUSH_SUBSCRIPTIONS_PER_USER);
 }
 
 export function removePushSubscription(userId: string, endpoint: string, dbInstance?: DatabaseSync): void {
@@ -342,6 +390,9 @@ export function removePushSubscription(userId: string, endpoint: string, dbInsta
  * Notify all users who added `actorUserId` as a friend that they started studying in `spaceSlug`.
  * Creates in-app/OS notification + optionally sends throttled free email.
  */
+const FRIEND_JOIN_ALERT_COOLDOWN_MS = 10 * 60 * 1000;
+const MAX_FRIEND_NOTIFY_FANOUT = 200;
+
 export async function notifyFriendsOfStudyJoin(
   actorUserId: string,
   actorUsername: string,
@@ -350,21 +401,30 @@ export async function notifyFriendsOfStudyJoin(
   dbInstance?: DatabaseSync,
 ): Promise<{ notifiedCount: number; emailsSent: number }> {
   const db = dbInstance || getDatabase();
-  const label = spaceName || spaceSlug;
+  const safeActor = sanitizeUserText(actorUsername, 32, 'Bạn bè');
+  const label = sanitizeUserText(spaceName || spaceSlug, 80, spaceSlug);
   const followers = db
     .prepare(
       `SELECT u.id, u.email, p.notify_friend_join, p.email_enabled, p.last_friend_email_at
        FROM friendships f
        JOIN users u ON u.id = f.user_id
        LEFT JOIN notification_prefs p ON p.user_id = u.id
-       WHERE f.friend_id = ?`,
+       WHERE f.friend_id = ?
+       LIMIT ?`,
     )
-    .all(actorUserId) as Array<Record<string, unknown>>;
+    .all(actorUserId, MAX_FRIEND_NOTIFY_FANOUT) as Array<Record<string, unknown>>;
 
   let notifiedCount = 0;
   let emailsSent = 0;
   const nowMs = Date.now();
+  const cooldownCutoffIso = new Date(nowMs - FRIEND_JOIN_ALERT_COOLDOWN_MS).toISOString();
   const actionUrl = `/space/${encodeURIComponent(spaceSlug)}`;
+
+  const recentAlertStmt = db.prepare(
+    `SELECT 1 FROM user_notifications
+     WHERE user_id = ? AND kind = 'friend_joined' AND title = ? AND created_at >= ?
+     LIMIT 1`,
+  );
 
   for (const row of followers) {
     const targetId = String(row.id);
@@ -373,8 +433,11 @@ export async function notifyFriendsOfStudyJoin(
       : Number(row.notify_friend_join) === 1;
     if (!wantsFriendAlert) continue;
 
-    const title = `🤝 @${actorUsername} vừa vào học!`;
-    const body = `@${actorUsername} đang tập trung tại ${label}. Bấm để bay vào ngồi học cùng ngay!`;
+    const title = `🤝 @${safeActor} vừa vào học!`;
+    if (recentAlertStmt.get(targetId, title, cooldownCutoffIso)) {
+      continue;
+    }
+    const body = `@${safeActor} đang tập trung tại ${label}. Bấm để bay vào ngồi học cùng ngay!`;
     createUserNotification(targetId, 'friend_joined', title, body, actionUrl, db);
     notifiedCount += 1;
 
@@ -421,8 +484,10 @@ export async function broadcastNewMapAnnouncement(
     )
     .all() as Array<Record<string, unknown>>;
 
-  const title = `✨ Thế giới 3D mới: ${spaceName}`;
-  const body = summary || `Bản đồ 3D "${spaceName}" vừa ra mắt trên Dreamerize. Khám phá ngay hôm nay!`;
+  const safeSpaceName = sanitizeUserText(spaceName, 80, spaceSlug);
+  const safeSummary = summary ? sanitizeUserText(summary, 200, '') : '';
+  const title = `✨ Thế giới 3D mới: ${safeSpaceName}`;
+  const body = safeSummary || `Bản đồ 3D "${safeSpaceName}" vừa ra mắt trên Dreamerize. Khám phá ngay hôm nay!`;
   const actionUrl = `/space/${encodeURIComponent(spaceSlug)}`;
 
   let notifiedCount = 0;

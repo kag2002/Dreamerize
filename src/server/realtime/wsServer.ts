@@ -106,13 +106,22 @@ function sendError(ws: WebSocket, code: string, message: string): void {
   }
 }
 
+function normalizeIpAddress(raw: string): string {
+  const trimmed = raw.trim();
+  const mapped = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/i.exec(trimmed);
+  if (mapped && isIP(mapped[1]) === 4) {
+    return mapped[1];
+  }
+  return trimmed;
+}
+
 function parseValidIpHeader(raw: string | undefined): string | undefined {
   if (!raw) return undefined;
   const trimmed = raw.trim();
   if (trimmed.length === 0 || trimmed.length > 45 || isIP(trimmed) === 0) {
     return undefined;
   }
-  return trimmed;
+  return normalizeIpAddress(trimmed);
 }
 
 export function resolveClientIp(
@@ -132,7 +141,8 @@ export function resolveClientIp(
       if (firstHop) return firstHop;
     }
   }
-  return req.socket?.remoteAddress || 'unknown';
+  const remote = req.socket?.remoteAddress;
+  return remote ? normalizeIpAddress(remote) : 'unknown';
 }
 
 export function attachRoomWebSocketServer(

@@ -1236,7 +1236,12 @@ export function buildOnePillarPagodaComplex(
     [cx - 10.2, cz - 10.2],
     [cx + 9.5, cz - 10.5],
     [cx - 10.4, cz + 9.8],
-    [cx + 9.2, cz + 10.2]
+    [cx + 9.2, cz + 10.2],
+    // Round 83: Inner Hồ Linh Chiểu lotus clusters framing the single stone pillar & foreground mirror water
+    [cx - 4.8, cz - 4.8],
+    [cx + 4.6, cz - 5.2],
+    [cx - 5.2, cz + 5.0],
+    [cx + 4.4, cz + 5.4]
   ];
   let placedLeaves = 0;
   for (let i = 0; i < leafCount * 6 && placedLeaves < leafCount; i++) {

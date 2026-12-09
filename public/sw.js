@@ -34,9 +34,19 @@ self.addEventListener('push', (event) => {
   );
 });
 
+function sanitizeSwActionUrl(rawUrl) {
+  if (typeof rawUrl !== 'string') return '/';
+  const trimmed = rawUrl.trim();
+  if (!trimmed.startsWith('/') || trimmed.startsWith('//') || /[\r\n\0]/.test(trimmed)) {
+    return '/';
+  }
+  return trimmed;
+}
+
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const targetUrl = (event.notification.data && event.notification.data.actionUrl) || '/';
+  const rawUrl = event.notification.data && event.notification.data.actionUrl;
+  const targetUrl = sanitizeSwActionUrl(rawUrl);
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
       for (const client of clients) {

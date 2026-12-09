@@ -1293,13 +1293,16 @@ function buildTrangAnGoldenRiceKarst(
       }
     }
   }
-  // Floating lotus pad clusters near Thủy Đình and banks
-  for (const [lx, lz] of [[cx + 10.5, canalCz + 4.2], [cx + 21.5, canalCz + 3.6], [cx + 4.0, canalCz - 3.8], [cx + 23.0, canalCz - 3.5]]) {
+  // Floating lotus pad clusters near Thủy Đình, golden paddy edge & river banks (Round 93: added foreground lotus pads framing Sào Khê water mirror!)
+  for (const [lx, lz] of [
+    [cx + 10.5, canalCz + 4.2], [cx + 21.5, canalCz + 3.6], [cx + 4.0, canalCz - 3.8], [cx + 23.0, canalCz - 3.5],
+    [cx + 11.2, cz + 6.2], [cx + 7.4, cz + 8.8], [cx - 6.8, cz + 7.5], [cx + 14.5, cz + 10.5]
+  ]) {
     for (let lp = 0; lp < 6; lp++) {
       const a = (lp / 6) * Math.PI * 2 + lx;
       const dist = 0.4 + (lp % 3) * 0.48;
       const pad = new THREE.CylinderGeometry(0.32 + (lp % 2) * 0.12, 0.32 + (lp % 2) * 0.12, 0.03, 7);
-      pad.translate(lx + Math.cos(a) * dist, canalY + 0.03, lz + Math.sin(a) * dist);
+      pad.translate(lx + Math.cos(a) * dist, canalY + 0.055, lz + Math.sin(a) * dist);
       shoreReedParts.push(pad);
     }
   }
@@ -1416,12 +1419,15 @@ function buildTrangAnGoldenRiceKarst(
     bHatSkin.push(hat);
     addCylPart(bWood, 0.02, 0.028, 2.2, 5, -1.45, 0.36, 0.68, 0.32, 0.42);
     addCylPart(bWood, 0.02, 0.028, 2.2, 5, -1.45, 0.36, -0.68, -0.32, 0.42);
-    // 2 seated passengers in bright orange Tràng An lifevests (curved shoulders + heads)
+    // 2 seated passengers in proportionate orange Tràng An lifevests + conical straw nón lá hats
     for (const px of [-0.32, 0.58]) {
-      addCylPart(bVests, 0.18, 0.22, 0.44, 7, px, 0.56, 0);
-      const pHead = new THREE.SphereGeometry(0.125, 7, 5);
-      pHead.translate(px, 0.88, 0);
+      addCylPart(bVests, 0.14, 0.17, 0.34, 7, px, 0.46, 0);
+      const pHead = new THREE.SphereGeometry(0.105, 7, 5);
+      pHead.translate(px, 0.72, 0);
       bHatSkin.push(pHead);
+      const pHat = new THREE.CylinderGeometry(0.02, 0.25, 0.14, 8);
+      pHat.translate(px, 0.84, 0);
+      bHatSkin.push(pHat);
     }
     boat.add(
       new THREE.Mesh(mergeNormalized(bWood), ctx.materials.darkWood),
@@ -1436,9 +1442,7 @@ function buildTrangAnGoldenRiceKarst(
   buildTrangAnTouristSampan(cx + 2.6, cz + 2.2, Math.PI * 0.54);
   buildTrangAnTouristSampan(cx - 1.4, cz - 4.5, Math.PI * 0.46);
 
-  // Low natural stone canal curbs + deep grounded Thủy Đình stone pier foundation
-  addBoxPart(tdStoneParts, 42.4, 0.22, 0.45, canalCx, canalY - 0.04, canalCz - 7.05);
-  addBoxPart(tdStoneParts, 42.4, 0.22, 0.45, canalCx, canalY - 0.04, canalCz + 7.05);
+  // Deep grounded Thủy Đình stone pier foundation (Round 93: removed unnatural straight 42.4m concrete bars slicing across natural Sào Khê water!)
   addBoxPart(tdStoneParts, 7.0, 1.15, 7.0, tdX, canalY + 0.18, tdZ);
   addBoxPart(tdStoneParts, 6.0, 0.28, 6.0, tdX, canalY + 0.82, tdZ);
 
@@ -4057,7 +4061,7 @@ function buildTamCocMacroValley(
     );
   };
   ctx.extraMaterials.push(riceMat);
-  const riceCount = 6000;
+  const riceCount = 9200;
   const riceInst = new THREE.InstancedMesh(riceGeo, riceMat, riceCount);
   const tamCocPaddyPalette = [
     new THREE.Color('#2d7524'), // lush deep emerald paddy
@@ -4073,17 +4077,23 @@ function buildTamCocMacroValley(
   };
   let placed = 0;
   for (let i = 0; i < riceCount * 2 && placed < riceCount; i++) {
-    const rx = cx + (rand() - 0.5) * 280;
-    const rz = cz + 26 + (rand() - 0.5) * 192;
+    // Round 89: Dedicate the first 2,400 instances to dense hero golden-emerald Tam Cốc valley paddies right up to Ngô Đồng banks!
+    const isHeroForeground = i < 3200 && placed < 2400;
+    const rx = isHeroForeground
+      ? cx + (rand() - 0.5) * 165
+      : cx + (rand() - 0.5) * 280;
+    const rz = isHeroForeground
+      ? cz + 14 + (rand() - 0.5) * 110
+      : cz + 26 + (rand() - 0.5) * 192;
     const canalZ = -308.0 + 18.0 * Math.sin((rx - cx) * 0.016);
-    if (Math.abs(rz - canalZ) < 13.5) continue;
+    if (Math.abs(rz - canalZ) < 9.2) continue;
     if (isInsideKarst(rx, rz)) continue;
     // Leave crisp narrow mud-bund lanes every 36m (Z) and 40m (X) for authentic patchwork paddy geometry!
     const localCellX = ((rx - (cx - 140)) % 40 + 40) % 40;
     const localCellZ = ((rz - (cz - 72)) % 36 + 36) % 36;
-    if (localCellX < 1.1 || localCellX > 38.9 || localCellZ < 1.1 || localCellZ > 34.9) continue;
+    if (localCellX < 0.85 || localCellX > 39.15 || localCellZ < 0.85 || localCellZ > 35.15) continue;
     const ry = ctx.getHeight(rx, rz);
-    if (ry < 0.06) continue;
+    if (ry < 0.05) continue;
     // Natural multi-tone Tam Cốc patchwork harvest plots (emerald + chartreuse + golden harvest bands)
     const plotX = Math.floor((rx - (cx - 140)) / 40);
     const plotZ = Math.floor((rz - (cz - 72)) / 36);
@@ -4091,9 +4101,9 @@ function buildTamCocMacroValley(
     const bandIdx = Math.min(tamCocPaddyPalette.length - 1, Math.floor(plotHash * tamCocPaddyPalette.length));
     const pCol = tamCocPaddyPalette[bandIdx].clone().offsetHSL((rand() - 0.5) * 0.025, 0, (rand() - 0.5) * 0.06);
     // Riper golden plots grow fuller & lusher to blanket Tam Cốc valley without bare mud gaps
-    const ripenessBoost = 1.18 + bandIdx * 0.10;
-    const sc = (2.45 + rand() * 0.98) * ripenessBoost;
-    setInstanceMatrix(riceInst, placed, rx, ry, rz, (rand() - 0.5) * 0.12, rand() * 6.28, (rand() - 0.5) * 0.12, sc, sc * 0.86, sc);
+    const ripenessBoost = (isHeroForeground ? 1.32 : 1.18) + bandIdx * 0.11;
+    const sc = (2.65 + rand() * 1.05) * ripenessBoost;
+    setInstanceMatrix(riceInst, placed, rx, ry, rz, (rand() - 0.5) * 0.12, rand() * 6.28, (rand() - 0.5) * 0.12, sc, sc * 0.88, sc);
     riceInst.setColorAt(placed, pCol);
     placed++;
   }
@@ -4517,8 +4527,9 @@ function buildTamCocMacroValley(
   const rowerCoatMat = ctx.materials.darkRoof;
   const vestMat = ctx.materialLib?.getOrCreateStandard({ color: '#e85a1c', roughness: 0.72 }) ?? new THREE.MeshStandardMaterial({ color: '#e85a1c', roughness: 0.72 });
 
-  for (let s = 0; s < 4; s++) {
-    const sx = cx - 90 + s * 62;
+  const sampanOffsetsX = [-84, -6, 18, 86];
+  for (let s = 0; s < sampanOffsetsX.length; s++) {
+    const sx = cx + sampanOffsetsX[s];
     const sz = canalCenterZ(sx);
     const boat = new THREE.Group();
     const bParts: THREE.BufferGeometry[] = createTaperedSampanHullParts(6.9, 1.45, 0.48);

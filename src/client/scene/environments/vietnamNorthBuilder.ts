@@ -4144,13 +4144,13 @@ function buildChuaHuongAndSuoiYen(
     }
   }
 
-  // Iconic Crimson-Blossoming *Hoa Gạo* (Kapok) Trees flanking Suối Yến & Cầu Hội Bridge (moved clear of POI 09 lens!)
+  // Iconic Crimson-Blossoming *Hoa Gạo* (Kapok) Trees flanking dry Suối Yến banks & Cầu Hội Bridge (100% clear of river water & POI 09 sightline!)
   const kapokCoords: Array<[number, number, number]> = [
     [168.5, -148.0, 1.05],
     [197.5, -134.5, 1.02],
-    [174.5, -162.0, 0.98],
-    [195.8, -168.5, 1.04],
-    [176.5, -188.0, 1.04],
+    [173.5, -162.0, 0.98],
+    [223.5, -168.5, 1.08],
+    [174.5, -188.0, 1.04],
     [196.5, -196.0, 1.00]
   ];
   for (let i = 0; i < kapokCoords.length; i++) {
@@ -4235,34 +4235,35 @@ function buildChuaHuongAndSuoiYen(
     }
   };
   const hsForestTrees: Array<[number, number, number]> = [
-    // Lush emerald trees clothing the left & right flanks of the Thiên Trù hillside (keeping stairs x=204..216 open!)
-    [194.0, -158.0, 1.15],
-    [197.5, -163.5, 1.05],
-    [193.2, -169.5, 1.25],
-    [196.0, -184.5, 1.30],
-    [199.5, -193.0, 1.35],
-    [220.5, -160.0, 1.15],
-    [225.0, -164.5, 1.25],
+    // Round 84: Relocated all Suối Yến water-submerged & POI-09 sightline-blocking trees onto dry West Hương Sơn bank (x=172..180) & East temple hillside flanks (x=220..235), opening an unobstructed emerald water-mirror view of Chùa Thiên Trù!
+    [173.5, -158.0, 1.15],
+    [175.0, -168.5, 1.20],
+    [176.5, -179.0, 1.25],
+    [196.0, -186.5, 1.30],
+    [199.5, -194.0, 1.35],
+    [221.5, -161.0, 1.15],
+    [225.5, -165.5, 1.25],
     [228.5, -172.0, 1.30],
     [231.0, -181.0, 1.35],
     [227.5, -190.5, 1.40],
-    [216.5, -157.5, 0.95],
-    [201.5, -158.5, 0.92],
+    [219.5, -157.5, 0.95],
+    [178.0, -152.5, 0.95],
     // Dense green forest collar behind Chùa Thiên Trù climbing up toward Động Hương Tích karst ridge!
     [204.0, -196.0, 1.45],
     [214.0, -199.0, 1.50],
     [223.5, -197.0, 1.45],
     [234.0, -192.0, 1.40],
-    [189.0, -186.0, 1.35],
-    [186.5, -176.0, 1.25],
-    // Clinging hillside bushes & mossy karst outcrops along the lower green hill face
-    [202.0, -164.5, 0.72],
-    [218.5, -165.0, 0.75],
-    [224.0, -156.5, 0.85],
+    [177.5, -191.0, 1.35],
+    [175.5, -174.0, 1.25],
+    // Clinging hillside bushes & mossy karst outcrops along the dry East temple hill face
+    [221.0, -166.5, 0.78],
+    [225.0, -158.5, 0.85],
     [232.0, -162.5, 0.95]
   ];
   hsForestTrees.forEach(([tx, tz, ts], idx) => {
-    const ty = ctx.getHeight(tx, tz) - 0.35;
+    const rawY = ctx.getHeight(tx, tz);
+    if (rawY < 0.35) return; // Never plant forest trees inside Suối Yến stream water (y = 0)
+    const ty = rawY - 0.35;
     const h = 4.6 * ts;
     barkParts.push(makeCylinder(0.14 * ts, 0.24 * ts, h, 5, tx, ty + h * 0.5, tz, (idx % 2 === 0 ? 1 : -1) * 0.06, 0, (idx % 3 - 1) * 0.05));
     appendHsCanopyCluster(tx, ty + h * 0.92, tz, 2.9 * ts, 7, 920 + idx * 17);
@@ -5245,27 +5246,27 @@ function buildDenHung(
       stoneParts.push(makeBox(halfW * 2.0, h, stepLen, sx, bot + h * 0.5, sz, facingRotY));
 
       for (const side of [-1, 1]) {
-        const ox = Math.cos(facingRotY) * (halfW + 0.25) * side;
-        const oz = -Math.sin(facingRotY) * (halfW + 0.25) * side;
-        // Stop laterite cheek retaining wall cleanly at stair-tread level (sy - 0.04) beneath dragon curb -> ZERO Z-fighting!
-        const latH = Math.max(0.8, h - 0.04);
+        const ox = Math.cos(facingRotY) * (halfW + 0.34) * side;
+        const oz = -Math.sin(facingRotY) * (halfW + 0.34) * side;
+        // Cleanly offset laterite stair cheek walls outside ±halfW and raise +0.24m as continuous Phu Tho laterite curbs (ZERO Z-fighting!)
+        const latH = Math.max(0.8, h + 0.24);
         lateriteParts.push(
-          makeBox(0.50, latH, stepLen + 0.10, sx + ox, bot + latH * 0.5, sz + oz, facingRotY)
+          makeBox(0.56, latH, stepLen + 0.22, sx + ox, bot + latH * 0.5, sz + oz, facingRotY)
         );
       }
     }
 
-    // Sculpted Lê-dynasty dragon balustrades resting cleanly ON TOP of laterite stair cheeks
+    // Sculpted Lê-dynasty dragon balustrades resting cleanly ON TOP of continuous laterite stair cheeks
     for (const side of [-1, 1]) {
-      const ox = Math.cos(facingRotY) * (halfW + 0.25) * side;
-      const oz = -Math.sin(facingRotY) * (halfW + 0.25) * side;
+      const ox = Math.cos(facingRotY) * (halfW + 0.34) * side;
+      const oz = -Math.sin(facingRotY) * (halfW + 0.34) * side;
       stoneParts.push(
         ...createCarvedDragonBalustradeParts(
           pStart.x + ox,
-          yTopStart + 0.22,
+          yTopStart + 0.28,
           pStart.y + oz,
           pEnd.x + ox,
-          yTopEnd + 0.22,
+          yTopEnd + 0.28,
           pEnd.y + oz,
           1.05
         )
@@ -6746,6 +6747,8 @@ function buildDenHung(
       }
     };
     addBough(tx, crownBaseY + 0.9 * tScale, tz, 3.8 * tScale);
+    // Round 90: Lush primeval Nghĩa Lĩnh understory fern/shrub collar grounding every hillside tree root into the slope
+    addBough(tx, ty + 1.05 * tScale, tz, 2.35 * tScale);
     for (let b = 0; b < 4; b++) {
       const ba = (b / 4) * Math.PI * 2 + treeRng() * 0.5;
       const reach = 2.2 * tScale;
@@ -6769,6 +6772,16 @@ function buildDenHung(
     const fz = cz + dirSE.y * dStep + perpSE.y * off;
     if (Math.hypot(fx - tombX, fz - tombZ) < 9.5) continue;
     addNghiaLinhTree(fx, fz, 1.05 + treeRng() * 0.42, i % 3 === 0 ? '#235822' : i % 2 === 0 ? '#2d6828' : '#3a722a');
+  }
+  // Round 90: Mid-slope emerald hillside shrubs & young Chò Chỉ saplings clothing the bare green flanks immediately beside the grand stone steps!
+  for (let sIdx = 0; sIdx < 12; sIdx++) {
+    const side = sIdx % 2 === 0 ? -1 : 1;
+    const dStep = 13.5 + Math.floor(sIdx / 2) * 4.2;
+    const off = side * (7.4 + (sIdx % 3) * 1.15);
+    const fx = cx + dirSE.x * dStep + perpSE.x * off;
+    const fz = cz + dirSE.y * dStep + perpSE.y * off;
+    if (Math.hypot(fx - tombX, fz - tombZ) < 8.5) continue;
+    addNghiaLinhTree(fx, fz, 0.58 + (sIdx % 3) * 0.12, sIdx % 2 === 0 ? '#286024' : '#336e28');
   }
   // Ring outer West, North, South & East hillside flanks of Núi Nghĩa Lĩnh (clothing the previously bare right green slope!)
   for (let j = 0; j < 34; j++) {

@@ -1,5 +1,23 @@
 import { Request, Response, NextFunction } from 'express';
 
+const SAFE_4XX_ERROR_NAMES = new Set([
+  'BadRequest',
+  'Unauthorized',
+  'Forbidden',
+  'NotFound',
+  'Conflict',
+  'ValidationError',
+  'PayloadTooLarge',
+  'TooManyRequests',
+]);
+
+function sanitizeLogString(raw: unknown): string {
+  return String(raw ?? 'Unknown error')
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\r\n\u0000-\u001F\u007F]+/g, ' ')
+    .slice(0, 300);
+}
+
 export function errorHandler(
   err: any,
   _req: Request,
@@ -15,27 +33,32 @@ export function errorHandler(
   const isProd = process.env.NODE_ENV === 'production';
   const isBodyParseError = err?.type === 'entity.parse.failed';
   const isBodyTooLarge = err?.type === 'entity.too.large';
+  const rawName = typeof err?.name === 'string' ? err.name : '';
+  const safeErrorName = isBodyParseError
+    ? 'BadRequest'
+    : isBodyTooLarge
+      ? 'PayloadTooLarge'
+      : status >= 500 && isProd
+        ? 'InternalServerError'
+        : isProd && !SAFE_4XX_ERROR_NAMES.has(rawName)
+          ? 'BadRequest'
+          : rawName || 'InternalServerError';
+
   const message = isBodyParseError
     ? 'Invalid JSON payload'
     : isBodyTooLarge
       ? 'Request payload too large'
-      : isProd && status >= 500
-        ? 'Internal Server Error'
-        : err?.message || 'Internal Server Error';
+      : isProd && (status >= 500 || !SAFE_4XX_ERROR_NAMES.has(rawName))
+        ? (status >= 500 ? 'Internal Server Error' : 'Invalid request')
+        : sanitizeLogString(err?.message || 'Internal Server Error');
 
   if (process.env.NODE_ENV !== 'test') {
-    console.error('[ServerError]', err);
+    console.error(`[ServerError] status=${status} name=${sanitizeLogString(rawName)} msg=${sanitizeLogString(err?.message)}`);
   }
 
   res.setHeader?.('Cache-Control', 'no-store');
   res.status(status).json({
-    error: isBodyParseError
-      ? 'BadRequest'
-      : isBodyTooLarge
-        ? 'PayloadTooLarge'
-        : status >= 500 && isProd
-          ? 'InternalServerError'
-          : err?.name || 'InternalServerError',
+    error: safeErrorName,
     message
   });
 }

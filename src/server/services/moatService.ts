@@ -154,6 +154,9 @@ const TOTAL_BUILT_IN_WORLDS = 10;
 const MAX_BOOKMARKS_PER_USER = 24;
 const MAX_SOUND_PRESETS_PER_USER = 16;
 const MAX_TRACES_PER_SPACE = 300;
+const MAX_HOTSPOTS_PER_SPACE = 500;
+const MAX_WORLD_REMIXES = 500;
+const MAX_SPATIAL_COORD = 5000;
 
 function computeUnlockedRewards(
   totalFocusSec: number,
@@ -939,10 +942,15 @@ export function recordSpatialPing(
   dbInstance?: DatabaseSync,
 ): void {
   const db = dbInstance || getDatabase();
+  const clampCoord = (v: number): number =>
+    Number.isFinite(v) ? Math.max(-MAX_SPATIAL_COORD, Math.min(MAX_SPATIAL_COORD, v)) : 0;
+  const px = clampCoord(input.position[0]);
+  const py = clampCoord(input.position[1]);
+  const pz = clampCoord(input.position[2]);
   const cellSize = 18;
-  const cellX = Math.round(input.position[0] / cellSize);
-  const cellY = Math.round(input.position[1] / cellSize);
-  const cellZ = Math.round(input.position[2] / cellSize);
+  const cellX = Math.round(px / cellSize);
+  const cellY = Math.round(py / cellSize);
+  const cellZ = Math.round(pz / cellSize);
   const nowIso = new Date().toISOString();
 
   db.prepare(
@@ -961,12 +969,23 @@ export function recordSpatialPing(
     cellX,
     cellY,
     cellZ,
-    input.position[0],
-    input.position[1],
-    input.position[2],
+    px,
+    py,
+    pz,
     input.dwellSec,
     nowIso,
   );
+
+  // Enforce bounded table growth per space by pruning lowest-dwell/oldest overflow cells
+  db.prepare(
+    `DELETE FROM spatial_hotspots
+     WHERE rowid IN (
+       SELECT rowid FROM spatial_hotspots
+       WHERE space_slug = ?
+       ORDER BY dwell_sec DESC, updated_at DESC
+       LIMIT -1 OFFSET ?
+     )`,
+  ).run(input.spaceSlug, MAX_HOTSPOTS_PER_SPACE);
 }
 
 export function listSpatialHotspots(
@@ -1011,6 +1030,9 @@ export function createWorldRemix(
   const safeAuthor = sanitizeUserText(username || 'Creator Ẩn Danh', 28, 'Creator');
   const slug = slugifySquadName(safeTitle);
   const nowIso = new Date().toISOString();
+  const safeSoundLabel = input.soundPresetLabel
+    ? sanitizeUserText(input.soundPresetLabel, 40, '')
+    : undefined;
   const config = {
     position: input.position,
     yaw: input.yaw,
@@ -1018,13 +1040,22 @@ export function createWorldRemix(
     weather: input.weather,
     timeOfDay: input.timeOfDay,
     focusMinutes: input.focusMinutes,
-    soundPresetLabel: input.soundPresetLabel,
+    soundPresetLabel: safeSoundLabel || undefined,
   };
 
   db.prepare(
     `INSERT INTO world_remixes (id, slug, title, author_id, author_name, space_slug, config_json, uses_count, created_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)`,
   ).run(id, slug, safeTitle, userId, safeAuthor, input.spaceSlug, JSON.stringify(config), nowIso);
+
+  db.prepare(
+    `DELETE FROM world_remixes
+     WHERE id IN (
+       SELECT id FROM world_remixes
+       ORDER BY uses_count DESC, created_at DESC
+       LIMIT -1 OFFSET ?
+     )`,
+  ).run(MAX_WORLD_REMIXES);
 
   return {
     id,

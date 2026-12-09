@@ -241,9 +241,10 @@ class TelemetryStore {
     const method = (req.method || 'GET').toUpperCase().slice(0, 12);
     if (!req.route) {
       const rawUrlPath = (req.baseUrl || '') + (req.path || '/');
-      if (!rawUrlPath.startsWith('/api/')) {
-        return `${method} /*unmatched`;
+      if (rawUrlPath.startsWith('/api/')) {
+        return `${method} /api/*unmatched`;
       }
+      return `${method} /*unmatched`;
     }
     const rawPath = ((req.baseUrl || '') + (req.route?.path || req.path || '/')).slice(0, 160);
     const cleaned = rawPath
@@ -321,7 +322,7 @@ class TelemetryStore {
       }
     }
 
-    // Privacy-preserving unique visitor tracking (LRU recency + hard FIFO cap <= 10,000 entries)
+    // Privacy-preserving unique visitor tracking (LRU recency + O(1) head-pruning & hard cap <= 10,000 entries)
     const ip = resolveHttpClientIp(req);
     const visitorKey = this.hashVisitorIp(ip);
     this.visitorLastSeen.delete(visitorKey);
@@ -329,7 +330,8 @@ class TelemetryStore {
     if (this.visitorLastSeen.size > 5000) {
       const expireAt = nowMs - 24 * 60 * 60 * 1000;
       for (const [k, ts] of this.visitorLastSeen) {
-        if (ts < expireAt) this.visitorLastSeen.delete(k);
+        if (ts >= expireAt) break;
+        this.visitorLastSeen.delete(k);
       }
       while (this.visitorLastSeen.size > 10000) {
         const oldestKey = this.visitorLastSeen.keys().next().value;

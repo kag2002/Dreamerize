@@ -137,8 +137,8 @@ export class VisibilityAndShadowController {
   private distanceGroups: DistanceGroupEntry[] = [];
   private shadowCasters: ShadowCasterEntry[] = [];
   private readonly shadowCasterGrid = new SpatialHashGrid2D<ShadowCasterEntry>(120);
-  private readonly activeCasterSet = new Set<ShadowCasterEntry>();
-  private readonly nextActiveCasterSet = new Set<ShadowCasterEntry>();
+  private activeCasterSet = new Set<ShadowCasterEntry>();
+  private nextActiveCasterSet = new Set<ShadowCasterEntry>();
   private readonly paddedGeos = new Set<THREE.BufferGeometry>();
 
   private addedLightTarget = false;
@@ -492,11 +492,13 @@ export class VisibilityAndShadowController {
     }
 
     // 3. O(k) Spatial-Grid Dynamic Shadow Caster Selection within shadowDistance
+    let castersChanged = false;
     if (force || snappedTarget.distanceToSquared(this.lastCasterUpdatePos) >= 36.0) {
       this.lastCasterUpdatePos.copy(snappedTarget);
       const maxShadowDist = this.quality.shadowDistance;
       let activeCasters = 0;
       let activeTris = 0;
+      const prevSet = this.activeCasterSet;
       const nextSet = this.nextActiveCasterSet;
       nextSet.clear();
 
@@ -504,6 +506,9 @@ export class VisibilityAndShadowController {
         if (!isParentChainVisible(entry.mesh)) return;
         const limit = maxShadowDist + entry.worldRadius;
         if (entry.worldCenter.distanceToSquared(snappedTarget) <= limit * limit) {
+          if (!prevSet.has(entry)) {
+            castersChanged = true;
+          }
           entry.mesh.castShadow = true;
           nextSet.add(entry);
           activeCasters++;
@@ -512,16 +517,16 @@ export class VisibilityAndShadowController {
         }
       });
 
-      for (const prev of this.activeCasterSet) {
+      for (const prev of prevSet) {
         if (!nextSet.has(prev)) {
           prev.mesh.castShadow = false;
+          castersChanged = true;
         }
       }
-      this.activeCasterSet.clear();
-      for (const cur of nextSet) {
-        this.activeCasterSet.add(cur);
-      }
-      nextSet.clear();
+      // Swap pre-allocated sets in O(1) without re-inserting all active casters
+      prevSet.clear();
+      this.activeCasterSet = nextSet;
+      this.nextActiveCasterSet = prevSet;
 
       this.activeShadowCasters = activeCasters;
       this.activeShadowCasterTriangles = Math.round(activeTris);
@@ -530,17 +535,17 @@ export class VisibilityAndShadowController {
     if (dl && this.enableShadowTracking) {
       this.frameCounter++;
       const rAny = this.renderer as unknown as { shadowMap?: THREE.WebGLShadowMap } | null;
+      const needsImmediateShadow = force || this.sunDirty || castersChanged || focusMoved >= 1.5;
+      const movedSinceLastShadow = focusMoved >= 0.5;
       if (
         rAny?.shadowMap &&
-        (force ||
-          this.sunDirty ||
-          focusMoved >= 1.5 ||
-          this.frameCounter % this.quality.shadowUpdateIntervalFrames === 0)
+        (needsImmediateShadow ||
+          (movedSinceLastShadow && this.frameCounter % this.quality.shadowUpdateIntervalFrames === 0))
       ) {
         rAny.shadowMap.needsUpdate = true;
       }
 
-      if (force || focusMoved >= 0.5 || this.sunDirty) {
+      if (force || movedSinceLastShadow || this.sunDirty) {
         this.lastShadowFocus.copy(snappedTarget);
         this.sunDirty = false;
       }

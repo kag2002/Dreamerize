@@ -540,11 +540,11 @@ function appendHeritageTree(
     { rx: (rand() - 0.5) * 0.08, rz: (rand() - 0.5) * 0.08 }
   );
 
-  const branchCount = 4;
+  const branchCount = style === 'pine' ? 6 : 4;
   for (let i = 0; i < branchCount; i++) {
     const a = (i / branchCount) * Math.PI * 2 + rand() * 0.5;
-    const reach = (style === 'willow' ? 2.2 : 1.9) + rand() * 1.1;
-    const bh = groundY + trunkH * (0.68 + i * 0.07);
+    const reach = (style === 'willow' ? 2.2 : style === 'pine' ? 2.25 : 1.9) + rand() * 1.1;
+    const bh = groundY + trunkH * (style === 'pine' ? 0.54 + i * 0.075 : 0.68 + i * 0.07);
     const bx = x + Math.cos(a) * reach * 0.5;
     const bz = z + Math.sin(a) * reach * 0.5;
     barkPb.strut(
@@ -555,9 +555,9 @@ function appendHeritageTree(
       4
     );
 
-    const rx = (style === 'pine' ? 2.15 : 2.35) + rand() * 0.55;
-    const ry = style === 'pine' ? 0.62 : style === 'willow' ? 1.45 : 0.88;
-    const rz = (style === 'pine' ? 2.05 : 2.25) + rand() * 0.55;
+    const rx = (style === 'pine' ? 2.65 : 2.35) + rand() * 0.65;
+    const ry = style === 'pine' ? 1.18 : style === 'willow' ? 1.45 : 0.88;
+    const rz = (style === 'pine' ? 2.55 : 2.25) + rand() * 0.65;
     appendOrganicLeafCluster(
       canopyPb,
       bx + Math.cos(a) * reach * 0.35,
@@ -567,7 +567,8 @@ function appendHeritageTree(
       ry,
       rz,
       a,
-      x * 13 + z * 7 + i
+      x * 13 + z * 7 + i,
+      style === 'pine' ? 8 : 6
     );
 
     if (style === 'flame' && blossomPb) {
@@ -591,12 +592,12 @@ function appendHeritageTree(
     x,
     groundY + trunkH + 0.65,
     z,
-    2.75,
-    style === 'pine' ? 0.78 : 1.18,
-    2.65,
+    style === 'pine' ? 3.25 : 2.75,
+    style === 'pine' ? 1.38 : 1.18,
+    style === 'pine' ? 3.15 : 2.65,
     rand() * Math.PI,
     x * 29 + z * 31,
-    7
+    style === 'pine' ? 9 : 7
   );
   if (style === 'flame' && blossomPb) {
     appendOrganicLeafCluster(
@@ -1361,7 +1362,17 @@ function buildThienMuPagodaHueComplex(
   terraRoofPb.add(nbRoof2);
   appendLeanLotusFinial(goldPb, nbX, nbFloorY + 6.20, nbZ, 0.90);
 
-  marblePb.add(...createCarvedTurtleSteleParts(nbX, nbFloorY + 0.02, nbZ, 0, 1.52));
+  // Round 83: Carved weathered Thanh-stone 1715 Imperial Turtle Stele (*Bia Ngự Kiến Thiên Mụ Tự*, replacing flat glowing white marble!)
+  stonePb.add(...createCarvedTurtleSteleParts(nbX, nbFloorY + 0.02, nbZ, 0, 1.52));
+  // Pair of refined Huế Thanh-stone courtyard bonsai lotus-urn pedestals flanking Đình Hương Nguyện (clear of stair parapets & pavilion sightlines)
+  for (const side of [-1, 1]) {
+    const ux = cx + side * 4.15;
+    const uz = 138.4;
+    stonePb.cyl(0.28, 0.34, 0.28, 8, ux, yTowerTerrace + 0.14, uz);
+    stonePb.cyl(0.36, 0.24, 0.36, 8, ux, yTowerTerrace + 0.44, uz);
+    barkPb.cyl(0.045, 0.065, 0.65, 5, ux, yTowerTerrace + 0.84, uz, { rz: side * 0.14 });
+    appendOrganicLeafCluster(foliagePb, ux - side * 0.10, yTowerTerrace + 1.24, uz, 0.68, 0.42, 0.66, side * 0.6, 510 + side * 7, 6);
+  }
   // Carved stone offering incense altar in front of the 1715 marble turtle stele
   stonePb.box(1.15, 0.62, 0.65, nbX, nbFloorY + 0.31, nbZ + 1.95);
   bronzePb.cyl(0.20, 0.16, 0.24, 6, nbX, nbFloorY + 0.74, nbZ + 1.95);

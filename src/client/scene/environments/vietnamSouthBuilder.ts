@@ -2161,6 +2161,28 @@ function buildPoNagarNhaTrang(ctx: VietnamBuilderContext): void {
     // Upper crown cap
     pushPoLeafCluster(fx, fy + trunkH + 1.15 * fs, fz, (isFrangipani ? 3.0 : 4.4) * fs, (isFrangipani ? 2.2 : 3.3) * fs, poLeafPalette[f % poLeafPalette.length], f * 43, 4);
   }
+  // Round 91: Replace all smooth hot-pink spheres with genuine botanical leafAtlas Nha Trang bougainvillea sprays
+  // & frame the front Cù Lao granite retaining wall & lower slope corners with lush tropical shrubs (0 new materials!)
+  const poBougainvilleaSpots: Array<[number, number, number, number]> = [
+    [-13.5, mandapaTopY + 0.72, mandapaZ - 3.0, 1.35],
+    [13.5, mandapaTopY + 0.72, mandapaZ - 3.0, 1.35],
+    [18.0, relY(18.0, -26.0) + 0.78, -26.0, 1.45],
+    [-15.5, relY(-15.5, -35.5) + 0.55, -35.5, 1.65],
+    [-10.5, relY(-10.5, -37.2) + 0.55, -37.2, 1.45],
+    [10.5, relY(10.5, -37.2) + 0.55, -37.2, 1.45],
+    [15.8, relY(15.8, -35.5) + 0.55, -35.5, 1.65],
+    [-17.2, relY(-17.2, -29.5) + 0.65, -29.5, 1.85],
+    [17.2, relY(17.2, -29.5) + 0.65, -29.5, 1.85],
+    [-7.8, relY(-7.8, -38.5) + 0.45, -38.5, 1.25],
+    [7.8, relY(7.8, -38.5) + 0.45, -38.5, 1.25]
+  ];
+  for (let bIdx = 0; bIdx < poBougainvilleaSpots.length; bIdx++) {
+    const [bx, by, bz, bs] = poBougainvilleaSpots[bIdx];
+    pushPoLeafCluster(bx, by, bz, 1.45 * bs, 1.05 * bs, poLeafPalette[bIdx % poLeafPalette.length], 910 + bIdx * 13, 4);
+    if (bIdx % 2 === 0) {
+      pushPoLeafCluster(bx, by + 0.45 * bs, bz, 0.95 * bs, 0.72 * bs, '#c8346e', 990 + bIdx * 11, 3);
+    }
+  }
   const poLeafMat = ctx.materialLib
     ? ctx.materialLib.getOrCreateStandard({
         map: ctx.pbr.leafAtlas,
@@ -2305,10 +2327,9 @@ function buildPoNagarNhaTrang(ctx: VietnamBuilderContext): void {
   // [317] Granite directional heritage signpost & bilingual history lectern at top of lower stairway
   addBox(pnW2Granite, 1.1, 1.15, 0.38, 4.2, mandapaTopY + 0.58, mandapaZ - 8.2);
   addBox(pnW2Gold, 0.92, 0.62, 0.06, 4.2, mandapaTopY + 1.22, mandapaZ - 8.2, 0, -0.42, 0);
-  // [318] Low mossy brick retaining garden walls enclosing frangipani beds
+  // [318] Low mossy brick retaining garden walls enclosing frangipani beds (botanical bougainvillea emitted via poLeafParts above!)
   for (const sx of [-13.5, 13.5]) {
     addBox(pnW2Brick, 0.45, 0.65, 10.5, sx, mandapaTopY + 0.32, mandapaZ - 1.0);
-    addColoredSphere(pnW2Flora, '#d9387a', 0.45, 5, 4, sx, mandapaTopY + 0.85, mandapaZ - 3.0);
   }
   // [319] Bronze temple gong (chiêng đồng) suspended in grounded 2-post frame beside Mandapa altar
   addCyl(pnW2Bronze, 0.52, 0.52, 0.10, 6, 3.6, mandapaTopY + 1.45, mandapaZ, 0, Math.PI * 0.5, 0);
@@ -2480,7 +2501,6 @@ function buildPoNagarNhaTrang(ctx: VietnamBuilderContext): void {
   addBox(pnW4Brick, 6.8, 0.24, 2.2, 0, lowerGateY + 3.25, -47.5);
   for (const sx of [-3.1, 3.1]) {
     addCyl(pnW4Brick, 0.14, 0.16, 3.4, 5, sx, lowerGateY + 1.55, -47.5);
-    addColoredSphere(pnW4Flora, '#d93278', 0.65, 5, 4, sx, lowerGateY + 3.55, -47.5);
     addCyl(pnW4Bronze, 0.16, 0.22, 1.15, 5, sx * 1.8, 1.18, -8.5);
   }
   addCyl(pnW4Bronze, 0.42, 0.52, 0.85, 6, -3.6, mandapaTopY + 1.45, mandapaZ); // Mandapa east/west bronze bell
@@ -2539,7 +2559,6 @@ function buildPoNagarNhaTrang(ctx: VietnamBuilderContext): void {
     addCyl(pnW5Bronze, 0.08, 0.12, 2.8, 5, lx, lowerGateY + 1.35, -49.2); // waterfront pilgrim lanterns
   }
   addBox(pnW5Crimson, 6.2, 2.4, 0.24, stgX, relY(stgX, stgZ + 3.4) + 1.2, stgZ + 3.4); // Apsara stage backdrop
-  addColoredSphere(pnW5Flora, '#d93278', 0.62, 5, 4, 18.0, relY(18.0, -26.0) + 0.95, -26.0); // East slope bougainvillea urn
 
   group.add(
     poBrickMesh,

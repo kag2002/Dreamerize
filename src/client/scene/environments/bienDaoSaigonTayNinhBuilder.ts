@@ -1855,11 +1855,18 @@ function buildTruongSaAndDK1Complex(
     return g;
   };
   const addTsSpray = (sx: number, sy: number, sz: number, size: number, hex: string): void => {
-    for (let k = 0; k < 2; k++) {
-      const card = new THREE.PlaneGeometry(size, size * 0.84);
-      card.rotateX((tsBotRand() - 0.5) * 0.32);
-      card.rotateY(k * Math.PI * 0.5 + tsBotRand() * 0.9);
-      card.translate(sx, sy, sz);
+    const s = size * 1.38;
+    for (let k = 0; k < 5; k++) {
+      const card = new THREE.PlaneGeometry(s, s * 0.86);
+      const ka = (k / 5) * Math.PI * 2 + tsBotRand() * 0.4;
+      card.rotateX((k % 2 === 0 ? 1 : -1) * (0.28 + (k % 3) * 0.14));
+      card.rotateZ(((k % 3) - 1) * 0.14);
+      card.rotateY(ka);
+      card.translate(
+        sx + Math.cos(ka) * s * 0.16,
+        sy + ((k % 3) - 1) * s * 0.12,
+        sz + Math.sin(ka) * s * 0.16
+      );
       tsBotanicalLeafParts.add(paintTsCard(card, hex));
     }
   };
@@ -1905,13 +1912,20 @@ function buildTruongSaAndDK1Complex(
     const topX = px + leanX;
     const topY = islandY + h;
     const topZ = pz + leanZ;
-    for (let f = 0; f < 6; f++) {
-      const fa = (f / 6) * Math.PI * 2 + leanYaw;
-      const frond = new THREE.PlaneGeometry(1.45 * sc, 2.55 * sc);
-      frond.rotateX(1.08 + (f % 2) * 0.16);
+    // Round 96: 10 lush two-tier arched tropical Trường Sa coconut fronds (visible from low & high angles!)
+    for (let f = 0; f < 10; f++) {
+      const isUpper = f < 6;
+      const fa = (isUpper ? (f / 6) : ((f - 6) / 4 + 0.12)) * Math.PI * 2 + leanYaw;
+      const frond = new THREE.PlaneGeometry((isUpper ? 1.85 : 1.65) * sc, (isUpper ? 2.95 : 2.55) * sc);
+      frond.rotateX(isUpper ? 0.62 + (f % 2) * 0.16 : 1.18 + (f % 2) * 0.14);
       frond.rotateY(fa);
-      frond.translate(topX + Math.sin(fa) * 1.05 * sc, topY - 0.12 * sc, topZ + Math.cos(fa) * 1.05 * sc);
-      tsBotanicalLeafParts.add(paintTsCard(frond, f % 2 === 0 ? '#2c6c31' : '#3d823b'));
+      const reach = (isUpper ? 1.15 : 1.25) * sc;
+      frond.translate(
+        topX + Math.sin(fa) * reach,
+        topY + (isUpper ? 0.28 : -0.35) * sc,
+        topZ + Math.cos(fa) * reach
+      );
+      tsBotanicalLeafParts.add(paintTsCard(frond, f % 2 === 0 ? '#2a6c2e' : '#3d843a'));
     }
   };
   // Bàng Vuông & Phong Ba groves framing Chùa Trường Sa (E/NE/SE), Hải Đăng perimeter (W/SW) & island shoreline
@@ -1949,6 +1963,17 @@ function buildTruongSaAndDK1Complex(
   ];
   for (const [px, pz, sc, lyaw] of tsCoastalPalms) {
     addCoastalPalm(px, pz, sc, lyaw);
+  }
+  // Round 96: 14 lush coastal Phong Ba & sea-almond island shrubs softening the seawall grass & framing Chùa Trường Sa + Hải Đăng
+  const tsCoastalShrubs: Array<[number, number, number]> = [
+    [972.0, 567.0, 1.35], [961.5, 568.5, 1.25], [949.0, 568.0, 1.30], [937.0, 567.5, 1.40],
+    [928.0, 562.0, 1.45], [924.5, 550.5, 1.35], [931.5, 540.0, 1.25], [945.5, 535.5, 1.20],
+    [960.5, 536.0, 1.25], [977.5, 557.0, 1.40], [984.0, 548.5, 1.35], [954.0, 576.0, 1.35],
+    [941.5, 575.5, 1.30], [968.0, 575.0, 1.25]
+  ];
+  for (let sIdx = 0; sIdx < tsCoastalShrubs.length; sIdx++) {
+    const [sx, sz, ss] = tsCoastalShrubs[sIdx];
+    addTsSpray(sx, islandY + 0.65 * ss, sz, 1.75 * ss, tsBangPalette[sIdx % tsBangPalette.length]);
   }
   const tsLeafMat = ctx.materialLib
     ? ctx.materialLib.getOrCreateStandard({

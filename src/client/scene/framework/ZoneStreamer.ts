@@ -49,7 +49,15 @@ export class ZoneStreamer<
   private readonly descriptorGrid = new SpatialHashGrid2D<ZoneDescriptor<TRegion, TShared, TMover>>(320);
   private readonly loaded = new Map<string, ZoneHandle<TRegion, TShared, TMover>>();
   private readonly prevCamPos = new THREE.Vector3();
+  private readonly lastScanPos = new THREE.Vector3(Infinity, Infinity, Infinity);
+  private readonly pendingQueue: Array<{
+    desc: ZoneDescriptor<TRegion, TShared, TMover>;
+    dist: number;
+    prio: number;
+  }> = [];
+  private readonly queuedIds = new Set<string>();
   private hasPrevCamPos = false;
+  private hasUnfinishedQueue = false;
 
   constructor(options: ZoneStreamerOptions<TRegion, TShared, TMover>) {
     this.mode = options.mode;
@@ -70,6 +78,7 @@ export class ZoneStreamer<
     }
     this.descriptors.set(descriptor.id, descriptor);
     this.descriptorGrid.insert(descriptor, descriptor.center.x, descriptor.center.z, descriptor.radius);
+    this.lastScanPos.set(Infinity, Infinity, Infinity);
   }
 
   public registerAll(descriptors: ZoneDescriptor<TRegion, TShared, TMover>[]): void {
@@ -85,10 +94,12 @@ export class ZoneStreamer<
   public setRadii(loadRadius: number, unloadRadius: number): void {
     this.loadRadius = Math.max(20, loadRadius);
     this.unloadRadius = Math.max(unloadRadius, this.loadRadius + 10);
+    this.lastScanPos.set(Infinity, Infinity, Infinity);
   }
 
   public setMaxLoadedZones(cap: number): void {
     this.maxLoadedZones = Number.isFinite(cap) ? Math.max(1, Math.floor(cap)) : Infinity;
+    this.lastScanPos.set(Infinity, Infinity, Infinity);
   }
 
   public getLoadedZoneIds(): string[] {
@@ -174,6 +185,15 @@ export class ZoneStreamer<
     this.prevCamPos.copy(cameraPos);
     this.hasPrevCamPos = true;
 
+    // Skip redundant spatial-grid scans & allocations when camera is stationary and no time-sliced work remains
+    const camMoveSq =
+      (cameraPos.x - this.lastScanPos.x) * (cameraPos.x - this.lastScanPos.x) +
+      (cameraPos.z - this.lastScanPos.z) * (cameraPos.z - this.lastScanPos.z);
+    if (!this.hasUnfinishedQueue && camMoveSq < 4.0) {
+      return;
+    }
+    this.lastScanPos.copy(cameraPos);
+
     // 1. Unload zones beyond hysteresis outer boundary (strictly relative to actual cameraPos)
     for (const [id, handle] of this.loaded.entries()) {
       const d = handle.descriptor;
@@ -183,13 +203,11 @@ export class ZoneStreamer<
       }
     }
 
-    // 2. O(k) spatial query for missing zones inside loadRadius of camera OR lookahead focus
-    const queue: Array<{
-      desc: ZoneDescriptor<TRegion, TShared, TMover>;
-      dist: number;
-      prio: number;
-    }> = [];
-    const queuedIds = new Set<string>();
+    // 2. O(k) spatial query for missing zones using pre-allocated zero-GC scratch containers
+    const queue = this.pendingQueue;
+    const queuedIds = this.queuedIds;
+    queue.length = 0;
+    queuedIds.clear();
     const enqueueNear = (qx: number, qz: number) => {
       this.descriptorGrid.queryRadius(qx, qz, this.loadRadius, (desc) => {
         if (this.loaded.has(desc.id) || queuedIds.has(desc.id)) return;
@@ -206,6 +224,7 @@ export class ZoneStreamer<
       enqueueNear(focusX, focusZ);
     }
 
+    this.hasUnfinishedQueue = false;
     if (queue.length > 0) {
       queue.sort((a, b) => {
         const aEdge = Math.max(0, a.dist - a.desc.radius);
@@ -222,11 +241,14 @@ export class ZoneStreamer<
       const startMs = nowFn();
       for (let i = 0; i < queue.length; i++) {
         if (i > 0 && nowFn() - startMs >= this.maxBuildMsPerFrame) {
+          this.hasUnfinishedQueue = true;
           break;
         }
         this.buildZone(queue[i].desc, makeCtx);
       }
+      queue.length = 0;
     }
+    queuedIds.clear();
 
     // 4. Enforce hard VRAM zone cap by evicting farthest loaded zones beyond maxLoadedZones
     if (this.loaded.size > this.maxLoadedZones) {
@@ -252,6 +274,10 @@ export class ZoneStreamer<
       handle.scope.dispose();
     }
     this.loaded.clear();
+    this.pendingQueue.length = 0;
+    this.queuedIds.clear();
     this.hasPrevCamPos = false;
+    this.hasUnfinishedQueue = false;
+    this.lastScanPos.set(Infinity, Infinity, Infinity);
   }
 }

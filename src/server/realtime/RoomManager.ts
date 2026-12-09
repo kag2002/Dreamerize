@@ -16,6 +16,8 @@ export const MAX_SPAWN_COORD = 4096;
 export const CHAT_RATE_LIMIT_MS = 500;
 export const EMOTE_RATE_LIMIT_MS = 350;
 export const STICKER_RATE_LIMIT_MS = 600;
+export const ACTION_RATE_LIMIT_MS = 300;
+export const COSMETIC_RATE_LIMIT_MS = 300;
 export const ROOM_CONTROL_RATE_LIMIT_MS = 750;
 export const MAX_BOT_SPAWN_PER_REQUEST = 12;
 export const MAX_BOTS_PER_ROOM = 24;
@@ -39,6 +41,8 @@ interface ClientSession {
   lastChatAt: number;
   lastEmoteAt: number;
   lastStickerAt: number;
+  lastActionAt: number;
+  lastCosmeticAt: number;
   lastControlAt: number;
 }
 
@@ -205,6 +209,8 @@ export class RoomManager implements IRoomRegistry {
       lastChatAt: 0,
       lastEmoteAt: 0,
       lastStickerAt: 0,
+      lastActionAt: 0,
+      lastCosmeticAt: 0,
       lastControlAt: 0,
     });
     this.clientToRoom.set(clientId, room.sim.roomCode);
@@ -282,14 +288,20 @@ export class RoomManager implements IRoomRegistry {
         room.dirty = true;
         break;
       case 'trigger_action':
+        if (nowMs - session.lastActionAt < ACTION_RATE_LIMIT_MS) return;
+        session.lastActionAt = nowMs;
         room.sim.triggerAction(clientId, nowMs);
         room.dirty = true;
         break;
       case 'trigger_interaction':
+        if (nowMs - session.lastActionAt < ACTION_RATE_LIMIT_MS) return;
+        session.lastActionAt = nowMs;
         room.sim.triggerInteraction(clientId, msg.interactionId, nowMs);
         room.dirty = true;
         break;
       case 'change_character':
+        if (nowMs - session.lastCosmeticAt < COSMETIC_RATE_LIMIT_MS) return;
+        session.lastCosmeticAt = nowMs;
         room.sim.changeCharacter(clientId, msg.characterId);
         room.dirty = true;
         break;
@@ -317,10 +329,14 @@ export class RoomManager implements IRoomRegistry {
         room.dirty = true;
         break;
       case 'update_accessories':
+        if (nowMs - session.lastCosmeticAt < COSMETIC_RATE_LIMIT_MS) return;
+        session.lastCosmeticAt = nowMs;
         room.sim.updateAccessories(clientId, msg.accessories);
         room.dirty = true;
         break;
       case 'set_locomotion':
+        if (nowMs - session.lastCosmeticAt < COSMETIC_RATE_LIMIT_MS) return;
+        session.lastCosmeticAt = nowMs;
         room.sim.setLocomotion(clientId, msg.locomotion);
         room.dirty = true;
         break;

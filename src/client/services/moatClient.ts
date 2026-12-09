@@ -50,10 +50,24 @@ export interface FocusSessionRecordResult {
   profile: UserMoatProfile;
 }
 
+const MOAT_FETCH_TIMEOUT_MS = 10_000;
+
+export function sanitizeClientActionUrl(actionUrl: string | undefined | null): string {
+  if (typeof actionUrl !== 'string') return '/';
+  const trimmed = actionUrl.trim();
+  if (!trimmed.startsWith('/') || trimmed.startsWith('//') || /[\r\n\0]/.test(trimmed)) {
+    return '/';
+  }
+  return trimmed;
+}
+
 async function fetchJson<T>(url: string, init?: RequestInit): Promise<T | null> {
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), MOAT_FETCH_TIMEOUT_MS) : null;
   try {
     const res = await fetch(url, {
-      credentials: 'include',
+      credentials: 'same-origin',
+      signal: init?.signal ?? controller?.signal,
       headers: { 'Content-Type': 'application/json', ...(init?.headers || {}) },
       ...init,
     });
@@ -61,6 +75,8 @@ async function fetchJson<T>(url: string, init?: RequestInit): Promise<T | null> 
     return (await res.json()) as T;
   } catch {
     return null;
+  } finally {
+    if (timer) clearTimeout(timer);
   }
 }
 
@@ -361,12 +377,13 @@ export const moatClient = {
     if (typeof window === 'undefined' || typeof Notification === 'undefined') return;
     if (Notification.permission !== 'granted') return;
     try {
+      const safeUrl = sanitizeClientActionUrl(actionUrl);
       if ('serviceWorker' in navigator) {
         const reg = await navigator.serviceWorker.getRegistration('/sw.js');
         if (reg && 'showNotification' in reg) {
           await reg.showNotification(title, {
             body,
-            data: { actionUrl },
+            data: { actionUrl: safeUrl },
             tag: `dreamerize-${Date.now()}`,
           });
           return;
@@ -375,9 +392,7 @@ export const moatClient = {
       const n = new Notification(title, { body });
       n.onclick = () => {
         window.focus();
-        if (actionUrl && actionUrl.startsWith('/')) {
-          window.location.href = actionUrl;
-        }
+        window.location.href = safeUrl;
       };
     } catch {
       // Ignore browser notification restrictions

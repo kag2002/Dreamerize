@@ -19,6 +19,8 @@ const (
 	ChatRateLimitMs          = 500
 	EmoteRateLimitMs         = 350
 	StickerRateLimitMs       = 600
+	ActionRateLimitMs        = 300
+	CosmeticRateLimitMs      = 300
 	RoomControlCooldownMs    = 1500
 	DeltaFlushInterval       = 100 * time.Millisecond // 10 Hz coalesced delta broadcast
 	ExpirySweepInterval      = 1000 * time.Millisecond
@@ -32,12 +34,14 @@ type ClientSink interface {
 }
 
 type ClientSession struct {
-	ID            string
-	Sink          ClientSink
-	LastChatAt    int64
-	LastEmoteAt   int64
-	LastStickerAt int64
-	LastControlAt int64
+	ID             string
+	Sink           ClientSink
+	LastChatAt     int64
+	LastEmoteAt    int64
+	LastStickerAt  int64
+	LastActionAt   int64
+	LastCosmeticAt int64
+	LastControlAt  int64
 }
 
 type RoomInstance struct {
@@ -205,10 +209,25 @@ func (m *RoomManager) HandleMessage(clientID string, sink ClientSink, msg Client
 			room.sim.ApplyMoveInput(clientID, *msg.Pos, *msg.Vel, msg.Facing, msg.AnimState, nowMs)
 		}
 	case "trigger_action":
+		if nowMs-session.LastActionAt < ActionRateLimitMs {
+			room.mu.Unlock()
+			return
+		}
+		session.LastActionAt = nowMs
 		room.sim.TriggerAction(clientID, nowMs)
 	case "trigger_interaction":
+		if nowMs-session.LastActionAt < ActionRateLimitMs {
+			room.mu.Unlock()
+			return
+		}
+		session.LastActionAt = nowMs
 		room.sim.TriggerInteraction(clientID, msg.InteractionID, nowMs)
 	case "change_character":
+		if nowMs-session.LastCosmeticAt < CosmeticRateLimitMs {
+			room.mu.Unlock()
+			return
+		}
+		session.LastCosmeticAt = nowMs
 		room.sim.ChangeCharacter(clientID, msg.CharacterID)
 	case "send_chat":
 		if nowMs-session.LastChatAt < ChatRateLimitMs {
@@ -227,8 +246,18 @@ func (m *RoomManager) HandleMessage(clientID string, sink ClientSink, msg Client
 	case "decline_contagion":
 		room.sim.DeclineContagion(clientID, nowMs)
 	case "update_accessories":
+		if nowMs-session.LastCosmeticAt < CosmeticRateLimitMs {
+			room.mu.Unlock()
+			return
+		}
+		session.LastCosmeticAt = nowMs
 		room.sim.UpdateAccessories(clientID, msg.Accessories)
 	case "set_locomotion":
+		if nowMs-session.LastCosmeticAt < CosmeticRateLimitMs {
+			room.mu.Unlock()
+			return
+		}
+		session.LastCosmeticAt = nowMs
 		room.sim.SetLocomotion(clientID, msg.Locomotion)
 	case "place_sticker":
 		if nowMs-session.LastStickerAt < StickerRateLimitMs {
@@ -288,7 +317,12 @@ func (m *RoomManager) HandleMessage(clientID string, sink ClientSink, msg Client
 	case "set_studying":
 		room.sim.SetStudying(clientID, msg.Studying, nowMs)
 	case "boop_report":
+		if nowMs-session.LastActionAt < ActionRateLimitMs {
+			room.mu.Unlock()
+			return
+		}
 		if msg.PartnerID != "" {
+			session.LastActionAt = nowMs
 			room.sim.HandleBoopReport(clientID, msg.PartnerID, nowMs)
 		}
 	case "bot_control":

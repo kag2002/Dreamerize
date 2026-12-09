@@ -98,6 +98,9 @@ export function verifyPasswordAsync(password: string, storedHash: string): Promi
   });
 }
 
+const JWT_ISSUER = 'dreamerize-api';
+const JWT_AUDIENCE = 'dreamerize-client';
+
 export function generateToken(user: { id: string; username: string; email?: string; role: UserRole }, expiresIn = '24h'): string {
   const payload: JWTPayload = {
     sub: user.id,
@@ -107,21 +110,33 @@ export function generateToken(user: { id: string; username: string; email?: stri
   };
   const options: SignOptions = {
     algorithm: 'HS256',
+    issuer: JWT_ISSUER,
+    audience: JWT_AUDIENCE,
     expiresIn: expiresIn as SignOptions['expiresIn']
   };
   return jwt.sign(payload, JWT_SECRET, options);
 }
 
 export function verifyToken(token: string): JWTPayload {
-  const decoded = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] });
+  const decoded = jwt.verify(token, JWT_SECRET, {
+    algorithms: ['HS256'],
+    issuer: JWT_ISSUER,
+    audience: JWT_AUDIENCE
+  });
+  const candidate = decoded as Partial<JWTPayload> | null;
   if (
-    !decoded ||
-    typeof decoded !== 'object' ||
-    typeof (decoded as JWTPayload).sub !== 'string' ||
-    typeof (decoded as JWTPayload).username !== 'string' ||
-    !VALID_ROLES.has((decoded as JWTPayload).role)
+    !candidate ||
+    typeof candidate !== 'object' ||
+    typeof candidate.sub !== 'string' ||
+    candidate.sub.length === 0 ||
+    candidate.sub.length > 128 ||
+    typeof candidate.username !== 'string' ||
+    candidate.username.length === 0 ||
+    candidate.username.length > 64 ||
+    !candidate.role ||
+    !VALID_ROLES.has(candidate.role)
   ) {
     throw new Error('Malformed JWT payload');
   }
-  return decoded as JWTPayload;
+  return candidate as JWTPayload;
 }

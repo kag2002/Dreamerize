@@ -1,31 +1,65 @@
 import * as THREE from 'three';
+import { HighSpeedSplashVFX, type SplashPresetName } from './HighSpeedSplashVFX';
+
+/**
+ * Centralized Ufotable / Ukiyo-e / Sumi-e VFX artistic tuning table.
+ * Adjust these parameters directly to fine-tune ink outline thickness,
+ * domain warping, HDR bloom core punch, and secondary particle density.
+ */
+export const VFX_CONFIG = {
+  inkColor: 0x0a0b10,
+  inkWidth: 0.085,
+  alphaCutout: 0.24,
+  celEdgeSharpness: 0.022,
+  flowSpeed: 4.4,
+  domainWarpStrength: 0.92,
+  vertexWaveAmp: 0.42,
+  vertexWaveFreq: 14.0,
+  tipJitterAmp: 0.18,
+  hdrCoreBoost: 1.55,
+  crossedRibbonEnabled: true,
+  inertialParticlesCount: 180,
+  particleScaleMax: 0.62,
+} as const;
 
 const BREATHING_RIBBON_VERTEX = /* glsl */ `
+  uniform float uTime;
+  uniform float uSpeed;
+  uniform float uOffset;
+  uniform float uWaveAmp;
+  uniform float uWaveFreq;
+  uniform float uTipJitter;
   varying vec2 vUv;
+
   void main() {
     vUv = uv;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+
+    // Non-linear anime timing pulse along the slash head (explosive ease-out surge)
+    float rawCycle = fract(uTime * uSpeed + uOffset);
+    float head = pow(rawCycle, 0.62);
+    float distBehind = fract(head - uv.x);
+    float headProximity = 1.0 - smoothstep(0.0, 0.14, distBehind);
+
+    // Organic swirling wave displacement along ribbon normal + high-frequency tip tremor
+    float edgeWeight = sin(uv.y * 3.14159265);
+    float wave = sin(uv.x * uWaveFreq - uTime * 5.8 + uv.y * 4.5) * uWaveAmp * (0.45 + 0.55 * edgeWeight);
+    float tipTremor = sin(uTime * 54.0 + uv.x * 48.0) * uTipJitter * headProximity;
+
+    vec3 displacedPos = position + normal * (wave + tipTremor);
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(displacedPos, 1.0);
   }
 `;
 
 /**
- * Generalized Hashira Breathing Style glowing calligraphic slash ribbon shader.
+ * Ufotable / Demon Slayer Ukiyo-e & Sumi-e Hashira Breathing Ribbon Shader.
  * Strict edge0 < edge1 smoothstep ordering for Apple Silicon Metal / GLSL ES compliance.
  *
- * Visual Craft:
- *   - Triple trailing afterimage echoes (dư ảnh) along the slash path with lateral smear
- *   - Spatial water-slice refraction & chromatic-aberration rim (bẻ cong không gian như dòng nước bị cắt)
- *   - Distinct per-Hashira procedural patterns via uStyle (NOT just color swaps):
- *       0 = Flame / Sun (roaring dragon-flame tongues + ember sparks)
- *       1 = Water (Ukiyo-e Hokusai swirling wave crests + white sea-foam droplets)
- *       2 = Wind (sharp diagonal razor-wind claw streaks + tearing gale)
- *       3 = Mist (billowing layered moonlit cloud puffs)
- *       4 = Love / Flower (silky pleated whip-ribbon folds + sakura glint specks)
- *       5 = Serpent (coiling sinusoidal diamond snake-scale lattice)
- *       6 = Moon (embedded sharp glowing micro-crescent moon blades)
- *       7 = Insect (piercing needle-thrust beams + iridescent butterfly dust)
- *       8 = Stone (tectonic cracked-earth magma veins + forged chain-link rhythm)
- *       9 = Sound (musical-score diamond starbursts + firework glitter)
+ * Technical Craft:
+ *   - 2-Stage Domain-Warped FBM Noise stretched along uv.x for Ukiyo-e wave fibers & Sumi-e strokes
+ *   - Hard Cel-Shading (smoothstep width < 0.025) separating 4 crisp flat color tiers
+ *   - Razor-sharp Sumi-e black ink outline (#0A0B10) at Alpha Cutout boundary (NormalBlending)
+ *   - HDR Core (> 1.45) so UnrealBloomPass blooms ONLY the blazing inner core while ink stays dark
+ *   - Non-linear anime timing & noise-driven Ink-Dissolve tail breakup
  */
 const BREATHING_RIBBON_FRAGMENT = /* glsl */ `
   uniform float uTime;
@@ -36,6 +70,12 @@ const BREATHING_RIBBON_FRAGMENT = /* glsl */ `
   uniform float uFreq;
   uniform float uIntensity;
   uniform float uStyle;
+  uniform float uCutout;
+  uniform float uInkWidth;
+  uniform float uCelSharp;
+  uniform float uWarpStrength;
+  uniform float uHdrCoreBoost;
+  uniform vec3 uInkColor;
   uniform vec3 uColorOuter;
   uniform vec3 uColorMid;
   uniform vec3 uColorCore;
@@ -56,150 +96,159 @@ const BREATHING_RIBBON_FRAGMENT = /* glsl */ `
     );
   }
 
-  float evalTrail(float distBehind, float len) {
-    float tailFade = 1.0 - smoothstep(0.02, len, distBehind);
-    float headFade = smoothstep(0.0, 0.032, distBehind);
-    return tailFade * headFade;
+  // 3-octave FBM for rich Ukiyo-e woodblock & brushstroke fibers
+  float fbm(vec2 p) {
+    float v = 0.0;
+    float a = 0.52;
+    mat2 rot = mat2(0.80, 0.60, -0.60, 0.80);
+    for (int i = 0; i < 3; i++) {
+      v += a * noise(p);
+      p = rot * p * 2.08 + vec2(17.3, 9.2);
+      a *= 0.5;
+    }
+    return v;
+  }
+
+  // Non-linear anime timing: sharp spear-tip head + crisp tail envelope
+  float evalAnimeTrail(float distBehind, float len) {
+    float headEdge = smoothstep(0.0, 0.022, distBehind);
+    float tailEnv = 1.0 - smoothstep(0.015, len, distBehind);
+    return headEdge * pow(tailEnv, 0.82);
   }
 
   void main() {
-    float head = fract(uTime * uSpeed + uOffset);
+    // Non-linear surge: fast ease-out burst in first 25%, taut tension at peak, crisp ink-whip tail
+    float rawCycle = fract(uTime * uSpeed + uOffset);
+    float head = pow(rawCycle, 0.62);
     float dist0 = fract(head - vUv.x);
-    // Triple afterimage echoes (dư ảnh) trailing behind the primary slash head
-    float dist1 = fract(head - 0.11 - vUv.x);
-    float dist2 = fract(head - 0.22 - vUv.x);
+    float dist1 = fract(head - 0.105 - vUv.x);
 
-    float m0 = evalTrail(dist0, uTrailLen);
-    float m1 = evalTrail(dist1, uTrailLen * 0.78) * 0.52;
-    float m2 = evalTrail(dist2, uTrailLen * 0.58) * 0.28;
-    float trailMask = max(m0, max(m1, m2));
-    if (trailMask < 0.005) discard;
+    float m0 = evalAnimeTrail(dist0, uTrailLen);
+    float m1 = evalAnimeTrail(dist1, uTrailLen * 0.68) * 0.58;
+    float trailMask = max(m0, m1);
+    if (trailMask < 0.01) discard;
 
-    // Spatial water-slice wave distortion (bẻ cong không gian như dòng nước bị cắt)
-    float flowU = vUv.x * uFreq - uTime * 4.2;
-    float n1 = noise(vec2(flowU, vUv.y * 5.0));
-    float n2 = noise(vec2(flowU * 2.1 - uTime * 2.6, vUv.y * 10.5));
-    float waterSliceWarp = sin(flowU * 1.45 + n1 * 4.8) * 0.085;
-    float echoLateralShift = (m1 * 0.09 - m2 * 0.14) * sin(vUv.x * 18.0 + uTime * 5.0);
-    float warpedV = vUv.y + waterSliceWarp * (0.45 + 0.55 * m0) + echoLateralShift;
+    // 2-Stage Domain Warping stretched along uv.x (Ukiyo-e waves / Sumi-e brush hairs)
+    vec2 baseCoord = vec2(vUv.x * uFreq * 0.42 - uTime * 4.4, vUv.y * 4.2);
+    float warpA = fbm(baseCoord);
+    float warpB = fbm(baseCoord * 1.45 + vec2(warpA * 2.1, -uTime * 1.6));
+    float domainNoise = fbm(baseCoord * 1.85 + vec2(warpA, warpB) * uWarpStrength);
 
-    float edgeDist = abs(warpedV - 0.5) * 2.0;
-    float displaced = edgeDist + (n1 - 0.5) * uTurbulence + (n2 - 0.5) * (uTurbulence * 0.48);
+    // Taper width sharply at the leading tip & trailing tail
+    float tipTaper = smoothstep(0.0, 0.06, dist0) * (1.0 - smoothstep(uTrailLen * 0.45, uTrailLen, dist0));
+    float crossPos = abs(vUv.y - 0.5) * 2.0;
+    float warpedCross = crossPos + (domainNoise - 0.5) * uTurbulence * 1.35 + (warpB - 0.5) * 0.24;
 
-    // Style-specific procedural geometry & surrounding micro-effects
+    // Style-specific Ukiyo-e / Sumi-e procedural accents
     float styleAccent = 0.0;
     vec3 accentColor = uColorCore;
+    float flowU = vUv.x * uFreq - uTime * 4.4;
 
     if (uStyle < 0.5) {
-      // 0: Flame / Sun — roaring asymmetric flame tongues + incandescent ember sparks
-      float flameLick = sin(flowU * 2.2 + vUv.y * 9.0) * 0.12;
-      displaced -= flameLick * (1.0 - smoothstep(0.15, 0.85, edgeDist));
-      vec2 sparkCell = fract(vec2(flowU * 1.8, vUv.y * 11.0)) - 0.5;
-      float sparkSeed = hash(floor(vec2(flowU * 1.8, vUv.y * 11.0)));
-      float ember = (1.0 - smoothstep(0.05, 0.24, length(sparkCell))) * step(0.74, sparkSeed);
-      styleAccent = ember * 1.25;
-      accentColor = vec3(1.0, 0.92, 0.55);
-    } else if (uStyle < 1.5) {
-      // 1: Water — Ukiyo-e Hokusai swirling wave crests + white sea-foam spray droplets
-      float curlWave = sin(flowU * 1.9 + sin(vUv.y * 12.0) * 1.4) * 0.16;
-      displaced += curlWave * 0.65;
-      float foamCrest = smoothstep(0.58, 0.88, n2 + sin(flowU * 3.0) * 0.22);
-      vec2 dropCell = fract(vec2(flowU * 2.4, vUv.y * 14.0)) - 0.5;
-      float dropSeed = hash(floor(vec2(flowU * 2.4, vUv.y * 14.0)));
-      float spray = (1.0 - smoothstep(0.04, 0.22, length(dropCell))) * step(0.70, dropSeed);
-      styleAccent = clamp(foamCrest * 0.68 + spray * 1.15, 0.0, 1.3);
-      accentColor = vec3(0.92, 0.98, 1.0);
-    } else if (uStyle < 2.5) {
-      // 2: Wind — sharp diagonal razor-wind claw streaks
-      float clawCoord = fract(vUv.x * uFreq * 0.95 + vUv.y * 2.6 - uTime * 3.5);
-      float clawStreak = 1.0 - smoothstep(0.04, 0.16, abs(clawCoord - 0.5));
-      displaced -= clawStreak * 0.18;
-      styleAccent = clawStreak * 0.85;
-      accentColor = vec3(0.82, 1.0, 0.92);
-    } else if (uStyle < 3.5) {
-      // 3: Mist — soft billowing layered moonlit cloud puffs
-      float puff = noise(vec2(flowU * 0.55, vUv.y * 3.2)) * 0.65 + noise(vec2(flowU * 1.15, vUv.y * 6.0)) * 0.35;
-      displaced = edgeDist * 0.88 + (puff - 0.5) * 0.52;
-      styleAccent = smoothstep(0.55, 0.86, puff) * 0.45;
-      accentColor = vec3(0.88, 0.99, 0.98);
-    } else if (uStyle < 4.5) {
-      // 4: Love / Flower — silky pleated whip folds + twinkling sakura glints
-      float silkFold = sin(vUv.y * 16.0 + flowU * 1.3) * 0.11;
-      displaced += silkFold * 0.5;
-      vec2 glintCell = fract(vec2(flowU * 2.0, vUv.y * 10.0)) - 0.5;
-      float glintSeed = hash(floor(vec2(flowU * 2.0, vUv.y * 10.0)));
-      float sakuraStar = (1.0 - smoothstep(0.02, 0.16, abs(glintCell.x) + abs(glintCell.y))) * step(0.72, glintSeed);
-      styleAccent = sakuraStar * 1.25 + smoothstep(0.72, 0.96, sin(vUv.y * 16.0 + flowU * 1.3) * 0.5 + 0.5) * 0.35;
-      accentColor = vec3(1.0, 0.90, 0.95);
-    } else if (uStyle < 5.5) {
-      // 5: Serpent — coiling sinusoidal diamond snake-scale lattice
-      float spineShift = sin(flowU * 1.35) * 0.14;
-      displaced = abs(warpedV - 0.5 + spineShift) * 2.0 + (n1 - 0.5) * uTurbulence;
-      vec2 scaleUv = fract(vec2(flowU * 2.4, vUv.y * 9.0)) - 0.5;
-      float diamond = abs(scaleUv.x) + abs(scaleUv.y);
-      float scaleRim = (1.0 - smoothstep(0.32, 0.46, abs(diamond - 0.38))) * 0.55;
-      styleAccent = scaleRim;
-      accentColor = vec3(0.92, 0.80, 1.0);
-    } else if (uStyle < 6.5) {
-      // 6: Moon (Kokushibo) — glowing micro-crescent moon blades embedded along the slash
-      vec2 mCell = fract(vec2(flowU * 1.15, vUv.y * 5.0)) - 0.5;
-      float mSeed = hash(floor(vec2(flowU * 1.15, vUv.y * 5.0)));
-      float dOuter = length(mCell);
-      float dInner = length(mCell - vec2(0.11, 0.04));
-      float crescent = (1.0 - smoothstep(0.24, 0.32, dOuter)) * smoothstep(0.16, 0.25, dInner);
-      styleAccent = crescent * step(0.42, mSeed) * 1.35;
+      // 0: Flame / Sun — roaring sharp flame tongues + incandescent sparks
+      warpedCross -= sin(flowU * 2.1 + warpA * 5.0) * 0.16;
+      styleAccent = step(0.74, warpB) * step(0.35, 1.0 - crossPos);
       accentColor = vec3(1.0, 0.94, 0.62);
+    } else if (uStyle < 1.5) {
+      // 1: Water — Hokusai Ukiyo-e curling foam claws & spray droplets
+      warpedCross += sin(flowU * 1.85 + sin(vUv.y * 10.0) * 1.4) * 0.18;
+      styleAccent = step(0.68, domainNoise + sin(flowU * 2.6) * 0.16);
+      accentColor = vec3(0.95, 0.99, 1.0);
+    } else if (uStyle < 2.5) {
+      // 2: Wind — diagonal razor gale slashes
+      float claw = 1.0 - smoothstep(0.03, 0.09, abs(fract(vUv.x * uFreq * 0.9 + vUv.y * 2.5 - uTime * 3.8) - 0.5));
+      warpedCross -= claw * 0.22;
+      styleAccent = step(0.55, claw);
+      accentColor = vec3(0.86, 1.0, 0.94);
+    } else if (uStyle < 3.5) {
+      // 3: Mist — layered sumi-e ink-wash cloud silhouettes
+      styleAccent = step(0.66, warpA) * 0.65;
+      accentColor = vec3(0.90, 0.99, 0.98);
+    } else if (uStyle < 4.5) {
+      // 4: Love / Flower — pleated sakura whip folds
+      warpedCross += sin(vUv.y * 14.0 + flowU * 1.3) * 0.12;
+      styleAccent = step(0.74, warpB);
+      accentColor = vec3(1.0, 0.92, 0.96);
+    } else if (uStyle < 5.5) {
+      // 5: Serpent — coiling diamond scale bands
+      vec2 sc = fract(vec2(flowU * 2.2, vUv.y * 8.0)) - 0.5;
+      styleAccent = step(0.32, abs(sc.x) + abs(sc.y)) * step(abs(sc.x) + abs(sc.y), 0.42);
+      accentColor = vec3(0.94, 0.84, 1.0);
+    } else if (uStyle < 6.5) {
+      // 6: Moon — crisp golden-violet micro-crescent blades
+      vec2 mc = fract(vec2(flowU * 1.1, vUv.y * 4.5)) - 0.5;
+      float cMask = (1.0 - step(0.28, length(mc))) * step(0.20, length(mc - vec2(0.11, 0.04)));
+      styleAccent = cMask;
+      accentColor = vec3(1.0, 0.95, 0.65);
     } else if (uStyle < 7.5) {
-      // 7: Insect (Shinobu) — piercing needle-thrust lines + iridescent morpho wing dust
-      float needle = 1.0 - smoothstep(0.0, 0.14, abs(vUv.y - 0.5));
-      vec2 dustCell = fract(vec2(flowU * 2.8, vUv.y * 13.0)) - 0.5;
-      float dustSeed = hash(floor(vec2(flowU * 2.8, vUv.y * 13.0)));
-      float dust = (1.0 - smoothstep(0.04, 0.22, length(dustCell))) * step(0.66, dustSeed);
-      styleAccent = needle * 0.55 + dust * 1.35;
-      accentColor = vec3(0.65, 0.94, 1.0);
+      // 7: Insect — piercing needle beam + crisp dust flecks
+      styleAccent = step(0.76, domainNoise);
+      accentColor = vec3(0.70, 0.96, 1.0);
     } else if (uStyle < 8.5) {
-      // 8: Stone (Gyomei) — cracked-earth magma fracture veins + forged chain-link glint
-      float crack = 1.0 - smoothstep(0.0, 0.11, abs(n2 - 0.5));
-      float chainBeat = smoothstep(0.62, 0.94, sin(flowU * 2.8) * 0.5 + 0.5);
-      styleAccent = crack * 0.72 + chainBeat * 0.42;
-      accentColor = vec3(1.0, 0.84, 0.42);
+      // 8: Stone — tectonic magma fracture veins
+      styleAccent = 1.0 - step(0.08, abs(warpB - 0.5));
+      accentColor = vec3(1.0, 0.86, 0.46);
     } else {
-      // 9: Sound (Tengen) — musical-score diamond starbursts + flamboyant polychromatic glitter
-      vec2 fCell = fract(vec2(flowU * 1.75, vUv.y * 8.0)) - 0.5;
-      float fSeed = hash(floor(vec2(flowU * 1.75, vUv.y * 8.0)));
-      float star = (1.0 - smoothstep(0.02, 0.09, abs(fCell.x))) * (1.0 - smoothstep(0.0, 0.38, abs(fCell.y)))
-                 + (1.0 - smoothstep(0.02, 0.09, abs(fCell.y))) * (1.0 - smoothstep(0.0, 0.38, abs(fCell.x)));
-      styleAccent = clamp(star, 0.0, 1.0) * step(0.58, fSeed) * 1.45;
-      accentColor = mix(vec3(0.32, 0.94, 1.0), vec3(1.0, 0.78, 0.35), fSeed);
+      // 9: Sound — flamboyant diamond glints
+      styleAccent = step(0.72, warpB);
+      accentColor = vec3(1.0, 0.90, 0.52);
     }
 
-    float core = 1.0 - smoothstep(0.0, 0.42, displaced);
-    float body = 1.0 - smoothstep(0.10, 0.94, displaced);
+    // Ink-Dissolve mask: tail breaks apart into crisp sumi-e droplets/flecks instead of soft fade
+    float shapeField = (1.0 - warpedCross) * (0.45 + 0.55 * tipTaper);
+    float dissolveMask = shapeField * trailMask + (domainNoise - 0.42) * 0.44 * trailMask;
 
-    // Prismatic chromatic-aberration refraction halo along the sliced-space edge
-    float bodyR = 1.0 - smoothstep(0.12, 0.98, displaced - 0.075);
-    float bodyG = body;
-    float bodyB = 1.0 - smoothstep(0.12, 0.98, displaced + 0.075);
-    vec3 prismSplit = vec3(
-      max(0.0, bodyR - bodyG),
-      0.0,
-      max(0.0, bodyG - bodyB)
-    ) * (0.85 + 0.45 * sin(flowU * 3.0));
-    float causticSheen = smoothstep(0.35, 0.76, displaced) * (1.0 - smoothstep(0.76, 1.02, displaced))
-                       * (0.55 + 0.45 * sin(flowU * 4.2 + n2 * 6.0));
+    // 1) Alpha Cutout — razor sharp Ukiyo-e silhouette
+    if (dissolveMask < uCutout) discard;
 
-    vec3 color = mix(uColorOuter, uColorMid, smoothstep(0.10, 0.74, body));
-    color = mix(color, uColorCore, core * (0.72 + 0.28 * n2));
-    color += accentColor * styleAccent * (0.45 + 0.55 * m0);
-    // Add iridescent water-slice space-bending rim & subtle violet/cyan afterimage tint
-    color += prismSplit * vec3(1.15, 0.95, 1.35) * 0.72 + vec3(0.55, 0.88, 1.0) * causticSheen * 0.38;
-    float echoOnly = max(m1, m2) * (1.0 - smoothstep(0.05, 0.35, m0));
-    color = mix(color, color * vec3(0.78, 0.86, 1.25), echoOnly * 0.45);
+    // 2) Hard Cel-Shading (4 crisp flat tiers, edge width < 0.025)
+    float inkBand = 1.0 - smoothstep(uCutout + uInkWidth - uCelSharp, uCutout + uInkWidth + uCelSharp, dissolveMask);
+    float midBand = smoothstep(uCutout + uInkWidth + 0.14 - uCelSharp, uCutout + uInkWidth + 0.14 + uCelSharp, dissolveMask);
+    float coreBand = smoothstep(uCutout + uInkWidth + 0.34 - uCelSharp, uCutout + uInkWidth + 0.34 + uCelSharp, dissolveMask);
 
-    float alpha = clamp((body + causticSheen * 0.45 + styleAccent * 0.32) * trailMask * (0.76 + 0.24 * n1), 0.0, 1.0);
-    if (alpha < 0.01) discard;
+    vec3 pigment = mix(uColorOuter, uColorMid, midBand);
+    // Push ONLY the inner core & crisp style accents into HDR (> 1.45) for selective UnrealBloomPass glow
+    vec3 hdrCore = uColorCore * (uHdrCoreBoost * max(1.0, uIntensity * 0.85));
+    pigment = mix(pigment, hdrCore, coreBand);
+    pigment = mix(pigment, accentColor * uHdrCoreBoost, clamp(styleAccent * 0.85, 0.0, 1.0));
 
-    gl_FragColor = vec4(color * uIntensity, alpha);
+    // Apply jet-black Sumi-e ink outline (#0A0B10) strictly on the outer cutout rim (never bloomed!)
+    vec3 finalColor = mix(pigment, uInkColor, inkBand);
+
+    // Solid opaque cutout for crisp Sumi-e ink silhouette under NormalBlending
+    gl_FragColor = vec4(finalColor, 1.0);
+  }
+`;
+
+// Stylized hard-edged Sumi-e ink-rimmed inertial droplet/spark particle shader (1 InstancedMesh draw call)
+const INERTIAL_PARTICLE_VERTEX = /* glsl */ `
+  varying vec2 vUv;
+  varying vec3 vColor;
+  void main() {
+    vUv = uv;
+    #ifdef USE_INSTANCING_COLOR
+      vColor = instanceColor;
+    #else
+      vColor = vec3(1.0, 0.92, 0.65);
+    #endif
+    gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+  }
+`;
+
+const INERTIAL_PARTICLE_FRAGMENT = /* glsl */ `
+  uniform vec3 uInkColor;
+  uniform float uHdrBoost;
+  varying vec2 vUv;
+  varying vec3 vColor;
+
+  void main() {
+    vec2 p = vUv * 2.0 - 1.0;
+    // Crisp stylized anime diamond/droplet silhouette (NO soft circular blur)
+    float d = abs(p.x) * 1.15 + abs(p.y) * 0.85;
+    if (d > 0.95) discard;
+    float isInk = smoothstep(0.68, 0.72, d);
+    vec3 col = mix(vColor * uHdrBoost, uInkColor, isInk);
+    gl_FragColor = vec4(col, 1.0);
   }
 `;
 
@@ -475,7 +524,8 @@ const _vecTmpB = new THREE.Vector3();
 const _vecZAxis = new THREE.Vector3(0, 0, 1);
 
 /**
- * Builds a flat twisted ribbon BufferGeometry along a 3D CatmullRomCurve3
+ * Builds a Tapered Crossed-Ribbon BufferGeometry (2 orthogonal crossed blades along a 3D CatmullRomCurve3)
+ * so every Hashira slash looks volumetric and bold from all 360° camera angles with normalized uv.x (0..1) and uv.y (0..1).
  */
 function buildRibbonGeometry(
   curve: THREE.CatmullRomCurve3,
@@ -483,45 +533,54 @@ function buildRibbonGeometry(
   width: number,
   twistTurns = 2.0,
 ): THREE.BufferGeometry {
+  const planes = VFX_CONFIG.crossedRibbonEnabled ? 2 : 1;
   const frames = curve.computeFrenetFrames(segments, true);
-  const positions = new Float32Array((segments + 1) * 2 * 3);
-  const uvs = new Float32Array((segments + 1) * 2 * 2);
+  const vertsPerPlane = (segments + 1) * 2;
+  const positions = new Float32Array(vertsPerPlane * planes * 3);
+  const uvs = new Float32Array(vertsPerPlane * planes * 2);
   const indices: number[] = [];
 
   const pt = new THREE.Vector3();
   const side = new THREE.Vector3();
 
-  for (let i = 0; i <= segments; i++) {
-    const u = i / segments;
-    curve.getPointAt(u, pt);
-    const twist = u * Math.PI * 2 * twistTurns;
-    side
-      .copy(frames.normals[i])
-      .multiplyScalar(Math.cos(twist))
-      .addScaledVector(frames.binormals[i], Math.sin(twist))
-      .normalize()
-      .multiplyScalar(width * 0.5);
+  for (let p = 0; p < planes; p++) {
+    const planePhase = p * (Math.PI * 0.5);
+    const baseVert = p * vertsPerPlane;
 
-    const vIdx = i * 2;
-    positions[vIdx * 3] = pt.x - side.x;
-    positions[vIdx * 3 + 1] = pt.y - side.y;
-    positions[vIdx * 3 + 2] = pt.z - side.z;
+    for (let i = 0; i <= segments; i++) {
+      const u = i / segments;
+      curve.getPointAt(u, pt);
+      // Smooth tip/tail width taper (full body across middle, gracefully tapered ends)
+      const taper = 0.62 + 0.38 * Math.sin(u * Math.PI);
+      const twist = u * Math.PI * 2 * twistTurns + planePhase;
+      side
+        .copy(frames.normals[i])
+        .multiplyScalar(Math.cos(twist))
+        .addScaledVector(frames.binormals[i], Math.sin(twist))
+        .normalize()
+        .multiplyScalar(width * 0.5 * taper);
 
-    positions[(vIdx + 1) * 3] = pt.x + side.x;
-    positions[(vIdx + 1) * 3 + 1] = pt.y + side.y;
-    positions[(vIdx + 1) * 3 + 2] = pt.z + side.z;
+      const vIdx = baseVert + i * 2;
+      positions[vIdx * 3] = pt.x - side.x;
+      positions[vIdx * 3 + 1] = pt.y - side.y;
+      positions[vIdx * 3 + 2] = pt.z - side.z;
 
-    uvs[vIdx * 2] = u;
-    uvs[vIdx * 2 + 1] = 0;
-    uvs[(vIdx + 1) * 2] = u;
-    uvs[(vIdx + 1) * 2 + 1] = 1;
+      positions[(vIdx + 1) * 3] = pt.x + side.x;
+      positions[(vIdx + 1) * 3 + 1] = pt.y + side.y;
+      positions[(vIdx + 1) * 3 + 2] = pt.z + side.z;
 
-    if (i < segments) {
-      const a = vIdx;
-      const b = vIdx + 1;
-      const c = vIdx + 2;
-      const d = vIdx + 3;
-      indices.push(a, b, c, b, d, c);
+      uvs[vIdx * 2] = u;
+      uvs[vIdx * 2 + 1] = 0;
+      uvs[(vIdx + 1) * 2] = u;
+      uvs[(vIdx + 1) * 2 + 1] = 1;
+
+      if (i < segments) {
+        const a = vIdx;
+        const b = vIdx + 1;
+        const c = vIdx + 2;
+        const d = vIdx + 3;
+        indices.push(a, b, c, b, d, c);
+      }
     }
   }
 
@@ -631,13 +690,24 @@ function makeRingRibbonCurve(
 export class BreathingFxSystem {
   public readonly group = new THREE.Group();
 
-  // Unified shader materials for all Hashira calligraphic Breathing ribbons
+  // Unified shader materials for all Hashira calligraphic Breathing ribbons + 1-draw-call inertial splash particles
   private ribbonMats: THREE.ShaderMaterial[] = [];
+  private ribbonSplashMesh!: THREE.InstancedMesh;
+  private ribbonSplashParticles: Array<{
+    curve: THREE.CatmullRomCurve3;
+    speed: number;
+    offset: number;
+    phase: number;
+    radialOffset: THREE.Vector3;
+    maxScale: number;
+  }> = [];
 
   // Thunder Breathing & High-Voltage Ricochet (Sét phóng nhanh nảy giữa các tòa nhà)
   private thunderSegments: ThunderRicochetSegment[] = [];
   private thunderChains: ThunderChainState[] = [];
   private nextThunderSegIdx = 0;
+  private splashPool: HighSpeedSplashVFX[] = [];
+  private nextSplashIdx = 0;
   private thunderLight!: THREE.PointLight;
   private thunderLightFlash = 0;
   private readonly thunderTmpNext = new THREE.Vector3();
@@ -1219,13 +1289,22 @@ export class BreathingFxSystem {
           uFreq: { value: cfg.freq },
           uIntensity: { value: cfg.intensity },
           uStyle: { value: cfg.style },
+          uWaveAmp: { value: VFX_CONFIG.vertexWaveAmp },
+          uWaveFreq: { value: VFX_CONFIG.vertexWaveFreq },
+          uTipJitter: { value: VFX_CONFIG.tipJitterAmp },
+          uCutout: { value: VFX_CONFIG.alphaCutout },
+          uInkWidth: { value: VFX_CONFIG.inkWidth },
+          uCelSharp: { value: VFX_CONFIG.celEdgeSharpness },
+          uWarpStrength: { value: VFX_CONFIG.domainWarpStrength },
+          uHdrCoreBoost: { value: VFX_CONFIG.hdrCoreBoost },
+          uInkColor: { value: new THREE.Color(VFX_CONFIG.inkColor) },
           uColorOuter: { value: new THREE.Color(cfg.colorOuter) },
           uColorMid: { value: new THREE.Color(cfg.colorMid) },
           uColorCore: { value: new THREE.Color(cfg.colorCore) },
         },
-        transparent: true,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
+        transparent: false,
+        depthWrite: true,
+        blending: THREE.NormalBlending,
         side: THREE.DoubleSide,
       });
       this.disposableMats.push(mat);
@@ -1235,6 +1314,52 @@ export class BreathingFxSystem {
       mesh.renderOrder = 4;
       this.group.add(mesh);
     }
+
+    // 5th Pillar: Secondary Inertial Particles (1 single InstancedMesh draw call with Sumi-e ink rims)
+    const pCount = VFX_CONFIG.inertialParticlesCount;
+    const splashGeo = new THREE.PlaneGeometry(1.0, 1.0);
+    this.disposableGeos.push(splashGeo);
+    const splashMat = new THREE.ShaderMaterial({
+      vertexShader: INERTIAL_PARTICLE_VERTEX,
+      fragmentShader: INERTIAL_PARTICLE_FRAGMENT,
+      uniforms: {
+        uInkColor: { value: new THREE.Color(VFX_CONFIG.inkColor) },
+        uHdrBoost: { value: VFX_CONFIG.hdrCoreBoost },
+      },
+      transparent: false,
+      depthWrite: true,
+      blending: THREE.NormalBlending,
+      side: THREE.DoubleSide,
+    });
+    this.disposableMats.push(splashMat);
+
+    this.ribbonSplashMesh = new THREE.InstancedMesh(splashGeo, splashMat, pCount);
+    this.ribbonSplashMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.ribbonSplashMesh.frustumCulled = false;
+    this.ribbonSplashMesh.renderOrder = 5;
+
+    const tmpCol = new THREE.Color();
+    for (let i = 0; i < pCount; i++) {
+      const cfg = configs[i % configs.length];
+      this.ribbonSplashParticles.push({
+        curve: cfg.curve,
+        speed: cfg.speed,
+        offset: cfg.offset,
+        phase: (i / pCount) + Math.random() * 0.15,
+        radialOffset: new THREE.Vector3(
+          (Math.random() - 0.5) * 4.2,
+          (Math.random() - 0.5) * 4.2,
+          (Math.random() - 0.5) * 4.2,
+        ),
+        maxScale: (0.28 + Math.random() * 0.72) * VFX_CONFIG.particleScaleMax,
+      });
+      tmpCol.setHex(i % 2 === 0 ? cfg.colorCore : cfg.colorMid);
+      this.ribbonSplashMesh.setColorAt(i, tmpCol);
+    }
+    if (this.ribbonSplashMesh.instanceColor) {
+      this.ribbonSplashMesh.instanceColor.needsUpdate = true;
+    }
+    this.group.add(this.ribbonSplashMesh);
   }
 
   private buildThunderBreathing(): void {
@@ -1425,6 +1550,12 @@ export class BreathingFxSystem {
 
     this.thunderLight = new THREE.PointLight(0x66f0ff, 0, 220, 1.25);
     this.group.add(this.thunderLight);
+
+    // Pooled GPU HighSpeedSplashVFX bursts triggered on building-to-building ricochet impacts
+    this.splashPool = [
+      new HighSpeedSplashVFX({ maxParticles: 160, preset: 'ENERGY_SPARK' }).addTo(this.group),
+      new HighSpeedSplashVFX({ maxParticles: 160, preset: 'WATER_INK' }).addTo(this.group),
+    ];
   }
 
   private pickCastleBuildingAnchor(
@@ -2166,9 +2297,29 @@ export class BreathingFxSystem {
       this.combatAnchor.set(0, 12, 0);
     }
 
-    // 1. Update all Hashira Breathing calligraphic slash ribbons
+    // 1. Update all Hashira Breathing calligraphic slash ribbons + 1-draw-call Sumi-e inertial splash particles
     for (let i = 0; i < this.ribbonMats.length; i++) {
       this.ribbonMats[i].uniforms.uTime.value = elapsed;
+    }
+    if (this.ribbonSplashMesh && this.ribbonSplashParticles.length > 0) {
+      for (let i = 0; i < this.ribbonSplashParticles.length; i++) {
+        const sp = this.ribbonSplashParticles[i];
+        const life = (elapsed * 1.35 + sp.phase) % 1.0;
+        const rawCycle = (elapsed * sp.speed + sp.offset) % 1.0;
+        const headU = Math.pow(rawCycle, 0.62);
+        const sampleU = ((headU - life * 0.16) % 1.0 + 1.0) % 1.0;
+        sp.curve.getPointAt(sampleU, _posP);
+        // Inertial outward fling + crisp scale-to-zero decay (zero soft-sprite fade!)
+        const fling = Math.pow(life, 0.65);
+        _posP.addScaledVector(sp.radialOffset, fling);
+        const sc = sp.maxScale * (1.0 - life * life);
+        _eulerP.set(elapsed * 2.2 + i, elapsed * 3.1 + i * 0.5, elapsed * 1.8);
+        _quatP.setFromEuler(_eulerP);
+        _scaleP.setScalar(Math.max(0.0001, sc));
+        _matP.compose(_posP, _quatP, _scaleP);
+        this.ribbonSplashMesh.setMatrixAt(i, _matP);
+      }
+      this.ribbonSplashMesh.instanceMatrix.needsUpdate = true;
     }
 
     // 2. High-Speed Multi-Chain Lightning Ricochet (Sét phóng nhanh nảy giữa các tòa nhà)
@@ -2237,6 +2388,13 @@ export class BreathingFxSystem {
           this.thunderLight.position.copy(seg.impactPos);
           this.thunderLight.color.setHex(seg.impactColorHex);
           this.thunderLightFlash = 1.0;
+          if (this.splashPool.length > 0) {
+            const splash = this.splashPool[this.nextSplashIdx % this.splashPool.length];
+            this.nextSplashIdx++;
+            const preset: SplashPresetName =
+              seg.impactColorHex === 0x38f2ff ? 'WATER_INK' : 'ENERGY_SPARK';
+            splash.trigger(seg.impactPos, null, { speedScale: 1.15, scale: 1.4, preset });
+          }
         }
       }
 
@@ -2266,6 +2424,10 @@ export class BreathingFxSystem {
       this.thunderLight.intensity = this.thunderLightFlash * 460;
     } else {
       this.thunderLight.intensity = 0;
+    }
+
+    for (let i = 0; i < this.splashPool.length; i++) {
+      this.splashPool[i].update(dt);
     }
 
     this.ambientFxAccum += dt;
@@ -2535,6 +2697,10 @@ export class BreathingFxSystem {
   }
 
   public dispose(): void {
+    for (let i = 0; i < this.splashPool.length; i++) {
+      this.splashPool[i].dispose();
+    }
+    this.ribbonSplashMesh?.dispose();
     this.petalMesh.dispose();
     this.butterflyMesh.dispose();
     this.stoneShardMesh.dispose();

@@ -3415,26 +3415,27 @@ function buildSonDoongCave(
     }
   }
 
-  // Expedition ladder & safety rope mounted CLEANLY OUTSIDE the stepped flowstone slope (zero buried rungs!)
+  // Expedition ladder & safety rope mounted cleanly against the dark eastern flowstone cliff wall (never slicing through the sunlit Vườn Địa Đàng trees!)
   const metalParts: THREE.BufferGeometry[] = [];
+  const ladX = cx + 19.5;
   const ladBotZ = wallZ - 6.8;
   const ladTopZ = wallZ - 1.5;
   const ladBotY = floorY + 0.4;
-  const ladTopY = floorY + 34.5;
+  const ladTopY = floorY + 26.5;
   const ladVec = new THREE.Vector3(0, ladTopY - ladBotY, ladTopZ - ladBotZ);
   const ladLen = ladVec.length();
   const ladTiltX = Math.atan2(ladTopZ - ladBotZ, ladTopY - ladBotY);
   const ladMidY = (ladBotY + ladTopY) * 0.5;
   const ladMidZ = (ladBotZ + ladTopZ) * 0.5;
-  addCyl(metalParts, 0.045, 0.045, ladLen, 6, cx - 0.45, ladMidY, ladMidZ, ladTiltX);
-  addCyl(metalParts, 0.045, 0.045, ladLen, 6, cx + 0.45, ladMidY, ladMidZ, ladTiltX);
-  for (let r = 0; r < 64; r++) {
-    const rf = (r + 0.5) / 64;
+  addCyl(metalParts, 0.045, 0.045, ladLen, 6, ladX - 0.45, ladMidY, ladMidZ, ladTiltX);
+  addCyl(metalParts, 0.045, 0.045, ladLen, 6, ladX + 0.45, ladMidY, ladMidZ, ladTiltX);
+  for (let r = 0; r < 48; r++) {
+    const rf = (r + 0.5) / 48;
     const ry = THREE.MathUtils.lerp(ladBotY, ladTopY, rf);
     const rz = THREE.MathUtils.lerp(ladBotZ, ladTopZ, rf);
-    addCyl(metalParts, 0.026, 0.026, 0.92, 6, cx, ry, rz, 0, 0, Math.PI * 0.5);
+    addCyl(metalParts, 0.026, 0.026, 0.92, 6, ladX, ry, rz, 0, 0, Math.PI * 0.5);
   }
-  addCyl(metalParts, 0.022, 0.022, ladLen + 1.2, 6, cx + 0.95, ladMidY, ladMidZ, ladTiltX);
+  addCyl(metalParts, 0.022, 0.022, ladLen + 1.2, 6, ladX + 0.95, ladMidY, ladMidZ, ladTiltX);
 
   // 2.3 Subterranean Expedition Campsite on Fine Sandy Beach Terrace beside Lake
   const sandParts: THREE.BufferGeometry[] = [];
@@ -3564,32 +3565,41 @@ function buildSonDoongCave(
     mossRockParts.push(ledge);
   }
 
-  // 3 Grounded Expedition Explorers with Dark Gear Silhouettes & Warm Golden Headlamp Glow along dark boulder trail
+  // 3 Grounded Oxalis Expedition Explorers with High-Vis Hard-Hats, Crimson Trekking Jackets, Dark Packs & Warm Ground Headlamp Pools
   const explorerParts: THREE.BufferGeometry[] = [];
+  const explorerHelmetParts: THREE.BufferGeometry[] = [];
+  const explorerJacketParts: THREE.BufferGeometry[] = [];
   const explorerGlowSpots: Array<[number, number, number]> = [
     [cx - 17.8, floorY + 1.15, cz - 1.6],
     [cx - 14.5, floorY + 1.55, cz + 0.5],
     [cx - 11.4, floorY + 2.05, cz - 0.8]
   ];
   for (const [ex, ey, ez] of explorerGlowSpots) {
-    // Realistic human-scale dark silhouette (legs + backpack torso + head + helmet)
-    addCyl(explorerParts, 0.08, 0.09, 0.72, 5, ex, ey + 0.36, ez - 0.09);
-    addCyl(explorerParts, 0.08, 0.09, 0.72, 5, ex, ey + 0.36, ez + 0.09);
-    addBox(explorerParts, 0.32, 0.62, 0.36, ex, ey + 1.02, ez);
+    // Realistic human-scale caver (boots/legs + pack in darkVoid, jacket in crimsonLacquer, safety helmet in gold)
+    addCyl(explorerParts, 0.075, 0.085, 0.74, 5, ex, ey + 0.37, ez - 0.09);
+    addCyl(explorerParts, 0.075, 0.085, 0.74, 5, ex, ey + 0.37, ez + 0.09);
+    addBox(explorerJacketParts, 0.32, 0.58, 0.36, ex, ey + 1.02, ez);
     addBox(explorerParts, 0.20, 0.48, 0.30, ex - 0.22, ey + 1.06, ez); // expedition pack
-    const helmet = new THREE.SphereGeometry(0.14, 7, 6);
+    const head = new THREE.SphereGeometry(0.115, 7, 6);
+    head.translate(ex, ey + 1.42, ez);
+    explorerParts.push(head);
+    const helmet = new THREE.SphereGeometry(0.145, 7, 5, 0, Math.PI * 2, 0, Math.PI * 0.56);
     helmet.translate(ex, ey + 1.46, ez);
-    explorerParts.push(helmet);
+    explorerHelmetParts.push(helmet);
     // Crisp tiny warm golden headlamp LED point (never oversized!)
-    const headlamp = new THREE.SphereGeometry(0.085, 7, 6);
-    headlamp.translate(ex + 0.14, ey + 1.48, ez);
+    const headlamp = new THREE.SphereGeometry(0.065, 7, 6);
+    headlamp.translate(ex + 0.14, ey + 1.49, ez);
     innerLanternParts.push(headlamp);
   }
   const explorerSilhouetteMesh = new THREE.Mesh(mergeNormalized(explorerParts), ctx.materials.darkVoid);
   explorerSilhouetteMesh.castShadow = false;
-  group.add(explorerSilhouetteMesh);
+  const explorerJacketMesh = new THREE.Mesh(mergeNormalized(explorerJacketParts), ctx.materials.crimsonLacquer);
+  explorerJacketMesh.castShadow = false;
+  const explorerHelmetMesh = new THREE.Mesh(mergeNormalized(explorerHelmetParts), ctx.materials.gold);
+  explorerHelmetMesh.castShadow = false;
+  group.add(explorerSilhouetteMesh, explorerJacketMesh, explorerHelmetMesh);
 
-  // Warm amber headlamp light pools & forward-angled headlamp cones cast onto dark collapse rocks beneath the 3 explorers (1:1 ref 22_hang_son_doong.jpg!)
+  // Warm amber headlamp ground light pools cast onto dark collapse rocks beneath the 3 explorers (eliminating glitchy white sideways cones!)
   const explorerPoolMat = ctx.sharedShaders
     ? ctx.sharedShaders.warmLightPool.material
     : (() => {
@@ -3601,17 +3611,11 @@ function buildSonDoongCave(
     })();
   const explorerPoolGeos: THREE.BufferGeometry[] = [];
   for (const [ex, ey, ez] of explorerGlowSpots) {
-    const poolY = Math.max(ey + 0.44, ctx.getHeight(ex + 0.65, ez) + 0.48);
-    const pGeo = new THREE.PlaneGeometry(4.4, 4.4);
+    const poolY = Math.max(ey + 0.16, ctx.getHeight(ex + 0.55, ez) + 0.18);
+    const pGeo = new THREE.PlaneGeometry(3.4, 3.4);
     pGeo.rotateX(-Math.PI * 0.5);
-    pGeo.translate(ex + 0.75, poolY, ez);
+    pGeo.translate(ex + 0.65, poolY, ez);
     explorerPoolGeos.push(pGeo);
-    // Angled soft headlamp beam cone extending from explorer forehead down onto trail rocks
-    const beamCone = new THREE.ConeGeometry(0.95, 2.8, 7, 1, true);
-    beamCone.translate(0, -1.4, 0);
-    beamCone.rotateZ(1.08);
-    beamCone.translate(ex + 0.16, ey + 1.48, ez);
-    explorerPoolGeos.push(beamCone);
   }
   const explorerPoolMesh = new THREE.Mesh(mergeNormalized(explorerPoolGeos), explorerPoolMat);
   group.add(explorerPoolMesh);
@@ -4110,8 +4114,19 @@ float caveFbm(vec3 p) {
     }
   };
   const sdExtraFoliage: THREE.BufferGeometry[] = [];
-  for (const [fx, fz] of [[cx - 6.0, cz + 4.0], [cx + 5.0, cz - 3.0], [cx - 3.0, cz - 7.0]]) {
-    appendSdFernSpray(sdExtraFoliage, fx, floorY + 0.4, fz, 2.6, 2.2);
+  for (const [fx, fz, fr, fh] of [
+    [cx - 6.0, cz + 4.0, 2.6, 2.2],
+    [cx + 5.0, cz - 3.0, 2.6, 2.2],
+    [cx - 3.0, cz - 7.0, 2.6, 2.2],
+    // Round 86: Lush subterranean giant ferns carpeting the sunlit Doline mossy ledges & foreground boulder skirts
+    [cx - 19.2, cz - 4.2, 2.2, 1.8],
+    [cx - 16.5, cz + 4.4, 2.4, 2.0],
+    [cx - 11.8, cz + 3.8, 2.5, 2.1],
+    [cx - 13.4, cz - 5.2, 2.3, 1.9],
+    [cx - 8.2, cz - 2.6, 2.8, 2.4],
+    [cx - 5.4, cz + 1.6, 2.7, 2.3]
+  ] as const) {
+    appendSdFernSpray(sdExtraFoliage, fx, floorY + 0.55, fz, fr, fh);
   }
   const sdFoliageMesh = new THREE.Mesh(mergeNormalized(sdExtraFoliage), sdFoliageMat);
   sdFoliageMesh.castShadow = false;
@@ -4146,14 +4161,7 @@ float caveFbm(vec3 p) {
   }
   addBox(w2SdWood, 2.2, 0.42, 0.32, kCanX, floorY + 0.22, kCanZ + 0.85);
   addCyl(w2SdGold, 0.14, 0.14, 0.28, 5, kCanX, kCanY - 0.35, kCanZ);
-  // 373: Bức Tường Việt Nam stainless-steel & braided-rope climbing ladder ascending flowstone cliff
-  for (const lx of [-0.36, 0.36]) {
-    addCyl(w2SdGold, 0.03, 0.03, 14.5, 5, cx + lx, floorY + 7.5, cz - 30.8, -0.22);
-  }
-  for (let rg = 0; rg < 10; rg++) {
-    addBox(w2SdGold, 0.78, 0.05, 0.05, cx, floorY + 1.2 + rg * 1.35, cz - 29.4 - rg * 0.28);
-  }
-  // 374: Safety traverse rope-line & anchor stakes along rimstone gour-pool edge
+  // 374: Safety traverse rope-line & anchor stakes along rimstone gour-pool edge (duplicate vertical ladder removed!)
   for (let st = 0; st < 4; st++) {
     addCyl(w2SdGold, 0.04, 0.05, 1.05, 5, cx + 10.5 + st * 2.8, floorY + 0.52, cz - 4.0 + st * 2.2);
   }
@@ -5500,6 +5508,9 @@ function buildPoshanuTowers(ctx: VietnamBuilderContext): THREE.Group {
   ) => {
     const ty = ctx.getHeight(tx, tz) - 0.45;
     const trunkH = (kind === 'frangipani' ? 3.2 : kind === 'flame' ? 5.2 : 7.4) * scale;
+    // Round 95: Sink steep Bà Nài headland bluff trunks 4.8m deeper so ZERO coastal trunks float over the sea/slope!
+    const rootSink = whitewashedBase ? 0.55 : 4.8;
+    const totalTrunkH = trunkH + rootSink;
     const baseR = (kind === 'frangipani' ? 0.20 : 0.34) * scale;
     const topR = baseR * 0.56;
     const leanX = (rand() - 0.5) * 0.55 * scale;
@@ -5509,12 +5520,30 @@ function buildPoshanuTowers(ctx: VietnamBuilderContext): THREE.Group {
       const limeH = Math.min(1.55 * scale, trunkH * 0.42);
       addCyl(limeTrunkParts, baseR * 0.88, baseR * 1.06, limeH, 6, tx, ty + limeH * 0.5, tz);
     }
-    const trunk = new THREE.CylinderGeometry(topR, baseR, trunkH, 6);
+    const trunk = new THREE.CylinderGeometry(topR, baseR, totalTrunkH, 6);
     tmpDir.set(leanX, trunkH, leanZ).normalize();
     tmpQuat.setFromUnitVectors(upVec, tmpDir);
     trunk.applyQuaternion(tmpQuat);
-    trunk.translate(tx + leanX * 0.5, ty + trunkH * 0.5, tz + leanZ * 0.5);
+    trunk.translate(tx + leanX * 0.5, ty + (trunkH - rootSink) * 0.5, tz + leanZ * 0.5);
     barkParts.push(trunk);
+
+    // Round 95: Mid-trunk lush coastal hedgerow foliage screening distant city towers & bridge arches cleanly behind Poshanư!
+    if (!whitewashedBase) {
+      for (let m = 0; m < 3; m++) {
+        const ma = (m / 3) * Math.PI * 2 + rand() * 0.8;
+        const mh = ty + trunkH * (0.28 + m * 0.16);
+        addLeafSpray(
+          tx + Math.cos(ma) * 1.35 * scale,
+          mh,
+          tz + Math.sin(ma) * 1.35 * scale,
+          3.4 * scale,
+          2.6 * scale,
+          m % 2 === 0 ? '#2b5c28' : '#3a6f30',
+          ma,
+          0.18
+        );
+      }
+    }
 
     const crownX = tx + leanX;
     const crownY = ty + trunkH * 0.92;
@@ -6370,7 +6399,21 @@ function buildDaLatLangbiang(ctx: VietnamBuilderContext): THREE.Group {
     [cx - 42.0, cz + 19.0, 1.56, 'pine'],
     [cx - 44.0, cz - 2.0, 1.62, 'pine'],
     [cx + 35.0, cz - 22.0, 1.64, 'pine'],
-    [cx + 42.0, cz - 15.0, 1.70, 'pine']
+    [cx + 42.0, cz - 15.0, 1.70, 'pine'],
+    // Round 82: Dense mid-height understory Đà Lạt pine & cherry-blossom screen closing eye-level trunk gaps
+    // on the North/Right & SW rim so distant ocean/sand never peeks through the 1,929m Langbiang highland forest!
+    [cx + 4.0, cz - 22.5, 0.92, 'pine'],
+    [cx - 4.0, cz - 24.0, 0.96, 'pine'],
+    [cx - 12.5, cz - 25.5, 0.98, 'cherry'],
+    [cx - 21.0, cz - 26.0, 0.94, 'pine'],
+    [cx - 29.0, cz - 25.0, 1.02, 'pine'],
+    [cx + 12.0, cz - 21.0, 0.88, 'pine'],
+    [cx + 19.0, cz - 19.5, 0.92, 'cherry'],
+    [cx + 8.0, cz - 28.0, 1.15, 'pine'],
+    [cx - 6.0, cz - 30.5, 1.18, 'pine'],
+    [cx - 18.0, cz - 31.0, 1.16, 'pine'],
+    [cx - 32.0, cz + 22.0, 0.96, 'pine'],
+    [cx - 25.0, cz + 26.0, 0.94, 'cherry']
   ];
   for (const [px, pz, sc, kind] of dalatForestSpecs) {
     addDaLatPineOrCherry(px, pz, sc, kind);

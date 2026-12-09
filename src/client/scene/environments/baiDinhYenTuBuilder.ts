@@ -780,34 +780,36 @@ function addAncientXichTungPine(
   barkPb.strut(pBase, pMid, 0.25 * s, 0.36 * s, 5);
   barkPb.strut(pMid, pTop, 0.15 * s, 0.25 * s, 4);
 
-  // 3 horizontal picturesque bonsai-like pine boughs + layered flat umbrella needle pads
+  // 5 horizontal picturesque bonsai-like ancient pine boughs + fuller layered emerald needle sprays
   const pads: Array<[number, number, number, number]> = [
-    [pTop.x, pTop.y + 0.35 * s, pTop.z, 1.95 * s],
-    [pMid.x + 1.35 * s, pMid.y + 1.35 * s, pMid.z + 0.35 * s, 1.55 * s],
-    [pMid.x - 1.25 * s, pMid.y + 1.95 * s, pMid.z - 0.45 * s, 1.48 * s]
+    [pTop.x, pTop.y + 0.42 * s, pTop.z, 2.35 * s],
+    [pMid.x + 1.55 * s, pMid.y + 1.45 * s, pMid.z + 0.45 * s, 1.85 * s],
+    [pMid.x - 1.45 * s, pMid.y + 2.05 * s, pMid.z - 0.55 * s, 1.78 * s],
+    [pMid.x + 0.45 * s, pMid.y + 0.75 * s, pMid.z - 1.35 * s, 1.65 * s],
+    [pMid.x - 0.55 * s, pMid.y + 2.55 * s, pMid.z + 1.25 * s, 1.62 * s]
   ];
   for (let i = 0; i < pads.length; i++) {
     const [px, py, pz, rad] = pads[i];
     if (i > 0) {
       barkPb.strut(
-        new THREE.Vector3(pMid.x, pMid.y + i * 0.55 * s, pMid.z),
+        new THREE.Vector3(pMid.x, pMid.y + (i % 3) * 0.55 * s, pMid.z),
         new THREE.Vector3(px, py - 0.15 * s, pz),
         0.07 * s,
         0.12 * s,
         4
       );
     }
-    // Round 65: Crossed botanical leafAtlas pine-needle sprays (eliminates flat ceramic flying-saucer discs!)
-    for (let c = 0; c < 5; c++) {
-      const ca = (c / 5) * Math.PI * 2 + seed * 0.37 + i * 1.1;
-      const card = new THREE.PlaneGeometry(rad * (1.25 + (c % 2) * 0.25), rad * (0.78 + (c % 3) * 0.14));
-      card.rotateX((c % 2 === 0 ? 1 : -1) * (0.28 + (c % 3) * 0.12));
-      card.rotateZ(((c % 3) - 1) * 0.15);
+    // Crossed botanical leafAtlas pine-needle sprays (eliminates flat ceramic flying-saucer discs!)
+    for (let c = 0; c < 7; c++) {
+      const ca = (c / 7) * Math.PI * 2 + seed * 0.37 + i * 1.1;
+      const card = new THREE.PlaneGeometry(rad * (1.35 + (c % 2) * 0.28), rad * (0.92 + (c % 3) * 0.16));
+      card.rotateX((c % 2 === 0 ? 1 : -1) * (0.30 + (c % 3) * 0.14));
+      card.rotateZ(((c % 3) - 1) * 0.16);
       card.rotateY(ca);
       card.translate(
-        px + Math.cos(ca) * rad * 0.24,
-        py + ((c % 3) - 1) * rad * 0.14,
-        pz + Math.sin(ca) * rad * 0.24
+        px + Math.cos(ca) * rad * 0.26,
+        py + ((c % 3) - 1) * rad * 0.18,
+        pz + Math.sin(ca) * rad * 0.26
       );
       foliagePb.add(card);
     }
@@ -2418,24 +2420,27 @@ function buildBaiDinhHoaLuComplex(
     );
     const crownBaseY = ty + trunkH + (hasPlanter ? 0.2 : -0.2);
     for (let t = 0; t < 3; t++) {
-      const rTier = (2.6 - t * 0.52) * scale;
+      const rTier = (2.85 - t * 0.55) * scale;
       const yTier = crownBaseY + t * 1.15 * scale;
-      for (let c = 0; c < 4; c++) {
-        const ang = (c / 4) * Math.PI * 2 + seed * 0.6 + t * 0.8;
-        const card = new THREE.PlaneGeometry(rTier * 1.65, rTier * 1.25);
+      for (let c = 0; c < 6; c++) {
+        const ang = (c / 6) * Math.PI * 2 + seed * 0.6 + t * 0.8;
+        const card = new THREE.PlaneGeometry(rTier * 1.75, rTier * 1.32);
         card.rotateX((c % 2 === 0 ? 1 : -1) * 0.30);
         card.rotateY(ang);
-        card.translate(tx + Math.cos(ang) * rTier * 0.28, yTier, tz + Math.sin(ang) * rTier * 0.28);
+        card.translate(tx + Math.cos(ang) * rTier * 0.30, yTier, tz + Math.sin(ang) * rTier * 0.30);
         foliagePb.add(card);
       }
     }
   };
 
-  // Grand Ancient Bodhi (*Cây Bồ Đề*) & Sacred Temple Trees framing Bái Đính's 3 wide terracotta courtyards (keeping Tháp Chuông sightline 100% open!)
+    // Grand Ancient Bodhi (*Cây Bồ Đề*) & Sacred Temple Trees framing Bái Đính's 3 wide terracotta courtyards (keeping Tháp Chuông sightline 100% open!)
   for (const [tx, ty, tz, sc, sd] of [
     [495.5, yT1, -585.5, 1.25, 11],
     [497.5, yT1, -596.0, 1.15, 17],
     [445.5, yT1, -580.5, 1.15, 23],
+    // Round 88: Flanking sacred Bodhi planters on East foreground plaza balancing the wide Bát Tràng courtyard
+    [484.5, yT1, -581.5, 1.08, 29],
+    [486.0, yT1, -595.5, 1.04, 31],
     [493.5, yT2, -614.0, 1.18, 37],
     [449.5, yT2, -633.5, 1.12, 41],
     [492.5, yT2, -632.0, 1.15, 43],
@@ -2445,10 +2450,12 @@ function buildBaiDinhHoaLuComplex(
     addBaiDinhBotanicalTree(tx, ty, tz, sc, sd, true);
   }
 
-  // Dense Ninh Bình Sacred Mountain Forest blanketing previously bald Núi Đính green slope (right, x = 508..605, z = -745..-615)
+  // Dense Ninh Bình Sacred Mountain Forest blanketing previously bald Núi Đính green slope (right, x = 508..605, z = -745..-605)
   // AND verdant imperial garden grove along Hoa Lư green foreground valley (left, x = 402..436, z = -603..-574)!
   const bdForestSpots: Array<[number, number, number]> = [
-    // Right hillside (Núi Đính slope & skyline ridge behind 13-tier Bảo Tháp Xá Lợi)
+    // Right hillside (Núi Đính lower/mid slope & skyline ridge behind 13-tier Bảo Tháp Xá Lợi)
+    [510, -610, 1.45], [518, -618, 1.55], [526, -614, 1.65], [534, -622, 1.75], [542, -616, 1.80],
+    [514, -624, 1.50], [522, -632, 1.68], [530, -640, 1.80], [540, -650, 1.92], [552, -656, 2.00],
     [514, -636, 1.55], [524, -646, 1.75], [534, -656, 1.90], [546, -666, 2.05], [558, -676, 2.20],
     [522, -664, 1.75], [536, -674, 1.95], [550, -684, 2.15], [564, -694, 2.25], [578, -704, 2.35],
     [532, -686, 1.90], [548, -696, 2.10], [564, -708, 2.25], [580, -718, 2.40], [596, -728, 2.50],
@@ -2463,11 +2470,8 @@ function buildBaiDinhHoaLuComplex(
   ];
   bdForestSpots.forEach(([fx, fz, fsc], idx) => {
     const rawFy = ctx.getHeight(fx, fz);
-    // Clamp hillside tree roots cleanly to min of local + neighbor terrain heights so steep ridges never float trees in mid-air
-    const fy =
-      fx > 505
-        ? Math.min(rawFy, ctx.getHeight(fx - 8, fz + 8), ctx.getHeight(fx + 8, fz - 8)) - 1.4
-        : rawFy;
+    // Ground cleanly at true slope elevation (addBaiDinhBotanicalTree already sinks trunks 4.2m so mid-slope trees stay tall & lush instead of buried!)
+    const fy = fx > 505 ? rawFy - 0.55 : rawFy;
     addBaiDinhBotanicalTree(fx, fy, fz, fsc, 700 + idx * 13, false);
     // Round 68: Low hillside fern/shrub understory grounding tall mountain trees on Núi Đính slope
     if (fx > 505) {
@@ -3152,27 +3156,25 @@ function buildYenTuSacredMountainComplex(
 
   // Monumental Cast-Bronze Statue: TƯỢNG PHẬT HOÀNG TRẦN NHÂN TÔNG (138-ton bronze masterpiece!) at `(240, -791.2)`
   const phZ = -791.2;
-  // Multi-tier carved Trần-Dynasty wave & lotus stone/bronze pedestal (`height = 3.85m`)
-  graniteDetailPb.box(8.4, 1.15, 8.4, ytX, yPhatHoang + 0.48, phZ);
-  stonePb.box(6.6, 1.15, 6.6, ytX, yPhatHoang + 1.62, phZ);
+  // Round 87: Grounded multi-tier carved Trần-Dynasty octagonal granite & bronze pedestal seamlessly supporting the deity lotus base (ZERO floating gap!)
+  graniteDetailPb.box(8.8, 1.25, 8.8, ytX, yPhatHoang + 0.52, phZ);
+  stonePb.box(7.2, 1.25, 7.2, ytX, yPhatHoang + 1.68, phZ);
   // Sculpted Trần-wave relief moldings around the stone pedestal
   for (let w = -2; w <= 2; w++) {
-    stonePb.box(1.05, 0.36, 6.76, ytX + w * 1.25, yPhatHoang + 1.62, phZ);
-    stonePb.box(6.76, 0.36, 1.05, ytX, yPhatHoang + 1.62, phZ + w * 1.25);
+    stonePb.box(1.05, 0.36, 7.36, ytX + w * 1.35, yPhatHoang + 1.68, phZ);
+    stonePb.box(7.36, 0.36, 1.05, ytX, yPhatHoang + 1.68, phZ + w * 1.35);
   }
-  // Cast-bronze double lotus throne (`đài sen đồng 2 lớp`)
-  bronzeDetailPb.cyl(2.85, 3.15, 0.72, 8, ytX, yPhatHoang + 2.55, phZ);
-  bronzeDetailPb.add(
-    ...createLotusPetalRingParts(ytX, yPhatHoang + 2.55, phZ, 2.95, 10, 1, false),
-    ...createLotusPetalRingParts(ytX, yPhatHoang + 3.18, phZ, 2.65, 10, 1, true)
-  );
-  // Towering Cast-Bronze Emperor-Monk Statue (`scale = 2.95`) seated atop the lotus throne!
-  const phatHoang = createSculptedDeityParts(ytX, yPhatHoang + 3.55, phZ, 0, 2.95, 'amitabha', {
+  // Solid wide octagonal granite waist + cast-bronze lotus collar meeting the statue's built-in lotus throne flush at yPhatHoang + 3.55
+  stonePb.cyl(3.85, 4.35, 1.15, 8, ytX, yPhatHoang + 2.75, phZ);
+  bronzeDetailPb.cyl(3.65, 3.92, 0.72, 8, ytX, yPhatHoang + 3.45, phZ);
+  goldPb.cyl(3.72, 3.72, 0.12, 8, ytX, yPhatHoang + 3.80, phZ);
+  // Towering Cast-Bronze Emperor-Monk Statue (`scale = 2.95`) seated flush atop the octagonal bronze throne!
+  const phatHoang = createSculptedDeityParts(ytX, yPhatHoang + 3.42, phZ, 0, 2.95, 'amitabha', {
     skipHalo: true
   });
   bronzeDetailPb.add(...phatHoang.bodyParts);
   goldPb.add(...phatHoang.accentParts);
-  goldPb.cyl(1.75, 1.75, 0.14, 10, ytX, yPhatHoang + 8.85, phZ - 0.55, { rx: Math.PI * 0.5 });
+  goldPb.cyl(1.75, 1.75, 0.14, 10, ytX, yPhatHoang + 8.72, phZ - 0.55, { rx: Math.PI * 0.5 });
 
   // 4 Cast-Bronze Ceremonial Braziers (*Lư Lửa Đồng*), Central Bronze Tripod & Trúc Lâm Banners
   for (const [bx, bz] of [

@@ -17,6 +17,16 @@ export interface RateLimitOptions {
   bypassInTest?: boolean;
 }
 
+/** Normalizes IPv4-mapped IPv6 addresses (e.g. ::ffff:1.2.3.4 -> 1.2.3.4) so dual-stack clients share one bucket. */
+function normalizeClientIp(raw: string): string {
+  const trimmed = raw.trim();
+  if (trimmed.startsWith('::ffff:')) {
+    const v4 = trimmed.slice(7);
+    if (isIP(v4) === 4) return v4;
+  }
+  return trimmed;
+}
+
 /** Resolves client IP cleanly, honoring validated Cloudflare header when Express trust proxy is enabled. */
 export function resolveHttpClientIp(req: Request): string {
   const trustProxy = Boolean(req.app?.get('trust proxy'));
@@ -25,11 +35,11 @@ export function resolveHttpClientIp(req: Request): string {
     if (typeof cfIp === 'string') {
       const trimmed = cfIp.trim();
       if (trimmed.length > 0 && trimmed.length <= 45 && isIP(trimmed) !== 0) {
-        return trimmed;
+        return normalizeClientIp(trimmed);
       }
     }
   }
-  return req.ip || req.socket.remoteAddress || 'unknown';
+  return normalizeClientIp(req.ip || req.socket.remoteAddress || 'unknown');
 }
 
 /**
@@ -69,6 +79,15 @@ export function createRateLimitMiddleware(
         for (const [k, b] of buckets) {
           if (now >= b.resetAt) buckets.delete(k);
         }
+        // Prefer evicting non-exceeded buckets first so active rate-limited attackers cannot flush their own blocks.
+        if (buckets.size >= maxBuckets) {
+          for (const [k, b] of buckets) {
+            if (b.count <= maxRequests) {
+              buckets.delete(k);
+              if (buckets.size < maxBuckets) break;
+            }
+          }
+        }
         while (buckets.size >= maxBuckets) {
           const oldestKey = buckets.keys().next().value;
           if (oldestKey === undefined) break;
@@ -77,11 +96,15 @@ export function createRateLimitMiddleware(
       }
       bucket = { count: 1, resetAt: now + windowMs };
       buckets.set(key, bucket);
+      res.setHeader('X-RateLimit-Limit', String(maxRequests));
+      res.setHeader('X-RateLimit-Remaining', String(Math.max(0, maxRequests - 1)));
       next();
       return;
     }
 
     bucket.count += 1;
+    res.setHeader('X-RateLimit-Limit', String(maxRequests));
+    res.setHeader('X-RateLimit-Remaining', String(Math.max(0, maxRequests - bucket.count)));
     if (bucket.count > maxRequests) {
       const retryAfterSec = Math.max(1, Math.ceil((bucket.resetAt - now) / 1000));
       res.setHeader('Retry-After', String(retryAfterSec));

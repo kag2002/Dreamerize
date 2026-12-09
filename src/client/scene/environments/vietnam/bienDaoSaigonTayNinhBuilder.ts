@@ -3011,8 +3011,21 @@ function buildSaigonModernSkylineComplex(
     phase: 0.4
   });
 
-  commitPartsMesh(group, lmCoreGlassShadow, 'Landmark81BundledCore', ctx.materials.bronzePatina ?? ctx.materials.granite, true, true, 3.0);
-  commitPartsMesh(group, silverBlueGlass, 'Landmark81PodiumGlass', ctx.materials.bronzePatina ?? ctx.materials.granite, false, true, 3.0);
+  const skyGlassMat = new THREE.MeshStandardMaterial({
+    color: '#78a8d4',
+    roughness: 0.14,
+    metalness: 0.72,
+    envMapIntensity: 1.35
+  });
+  const skyPodiumGlassMat = new THREE.MeshStandardMaterial({
+    color: '#8dbce4',
+    roughness: 0.18,
+    metalness: 0.64,
+    envMapIntensity: 1.25
+  });
+  ctx.extraMaterials.push(skyGlassMat, skyPodiumGlassMat);
+  commitPartsMesh(group, lmCoreGlassShadow, 'Landmark81BundledCore', skyGlassMat, true, true, 3.0);
+  commitPartsMesh(group, silverBlueGlass, 'Landmark81PodiumGlass', skyPodiumGlassMat, false, true, 3.0);
   commitPartsMesh(group, baSonPylonShadow, 'BaSonDragonPylon', ctx.materials.whitePlaster, true, true, 2.4);
   commitPartsMesh(group, jadeParkAndGlass, 'SaigonModernParkAndGlass', ctx.materials.jadeRoof ?? ctx.materials.darkRoof, false, true, 2.8);
   commitPartsMesh(group, marbleMullions, 'Landmark81MullionsAndYachts', ctx.materials.whiteMarble ?? ctx.materials.whitePlaster, false, true);

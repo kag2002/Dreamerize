@@ -418,8 +418,8 @@ export class VietnamHeritageScene implements ISpace {
     this.currentConfig = {
       fog: {
         type: 'exp2',
-        color: config?.fog?.color ?? '#9eb3c8',
-        density: config?.fog?.density ?? 0.000105
+        color: config?.fog?.color ?? '#e6c49e',
+        density: config?.fog?.density ?? 0.000072
       },
       sky: {
         type: config?.sky?.type ?? 'vietnam_heritage',
@@ -439,13 +439,13 @@ export class VietnamHeritageScene implements ISpace {
       },
       lighting: {
         ambient: {
-          color: config?.lighting?.ambient?.color ?? '#2f446b',
-          intensity: config?.lighting?.ambient?.intensity ?? 0.09
+          color: config?.lighting?.ambient?.color ?? '#4a6282',
+          intensity: config?.lighting?.ambient?.intensity ?? 0.16
         },
         directional: {
-          color: config?.lighting?.directional?.color ?? '#ffb156',
-          intensity: config?.lighting?.directional?.intensity ?? 3.85,
-          position: config?.lighting?.directional?.position ?? [76, 26, -54],
+          color: config?.lighting?.directional?.color ?? '#ffbe6b',
+          intensity: config?.lighting?.directional?.intensity ?? 4.15,
+          position: config?.lighting?.directional?.position ?? [76, 32, -54],
           castShadow: config?.lighting?.directional?.castShadow ?? true
         },
         pointLights: config?.lighting?.pointLights ?? []
@@ -489,7 +489,7 @@ export class VietnamHeritageScene implements ISpace {
     );
     this.scene.add(this.ambientLight);
 
-    this.hemiLight = new THREE.HemisphereLight('#ffb060', '#141e2c', 0.24);
+    this.hemiLight = new THREE.HemisphereLight('#ffd296', '#2a3a26', 0.42);
     this.scene.add(this.hemiLight);
 
     const qualitySettings = this.worldRuntime.getQualitySettings();
@@ -505,8 +505,8 @@ export class VietnamHeritageScene implements ISpace {
       qualitySettings.shadowMapSize
     );
     this.directionalLight.shadow.camera.near = 10;
-    this.directionalLight.shadow.camera.far = 520;
-    const hs = qualitySettings.shadowFrustumHalfSize;
+    this.directionalLight.shadow.camera.far = 720;
+    const hs = Math.max(qualitySettings.shadowFrustumHalfSize, 180);
     this.directionalLight.shadow.camera.left = -hs;
     this.directionalLight.shadow.camera.right = hs;
     this.directionalLight.shadow.camera.top = hs;

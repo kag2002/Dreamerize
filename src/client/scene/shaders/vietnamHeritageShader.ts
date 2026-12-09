@@ -1792,6 +1792,32 @@ export function createVietnamTerrainMaterial(sunDir: THREE.Vector3): THREE.Shade
 
         float saigonAvenueMask = (1.0 - smoothstep(10.0, 14.0, abs(xz.x))) *
                                  smoothstep(162.0, 170.0, xz.y) * (1.0 - smoothstep(244.0, 254.0, xz.y));
+        // North-South Grand Heritage Boulevard connecting Văn Miếu / Spawn (0, 58) -> Saigon Grand Park (0, 170)
+        float northSouthBlvd = (1.0 - smoothstep(6.2, 8.8, abs(xz.x))) *
+                               smoothstep(54.0, 62.0, xz.y) * (1.0 - smoothstep(166.0, 174.0, xz.y));
+        // Saigon East-West Grand Boulevard connecting Bến Thành (-108, 190) <-> Central Axis <-> Dinh Độc Lập (108, 190)
+        float saigonEastWestBlvd = (1.0 - smoothstep(5.8, 8.4, abs(xz.y - 190.0))) *
+                                   smoothstep(-114.0, -104.0, xz.x) * (1.0 - smoothstep(104.0, 114.0, xz.x));
+        // Hoàn Kiếm (98, 32) -> Hội An (175, 45) curved heritage avenue
+        float hkHoiAnT = clamp((xz.x - 98.0) / 77.0, 0.0, 1.0);
+        float hkHoiAnZ = mix(32.0, 45.0, hkHoiAnT) + 4.5 * sin(hkHoiAnT * 3.14159);
+        float hkHoiAnRoad = (1.0 - smoothstep(4.2, 6.6, abs(xz.y - hkHoiAnZ))) *
+                            smoothstep(94.0, 102.0, xz.x) * (1.0 - smoothstep(168.0, 178.0, xz.x));
+        // Hội An (175, 45) -> Cầu Rồng West Bank (228, -35) curved coastal road
+        float haCrT = clamp((xz.x - 175.0) / 53.0, 0.0, 1.0);
+        float haCrZ = mix(45.0, -35.0, haCrT) + 6.0 * sin(haCrT * 3.14159);
+        float haCrRoad = (1.0 - smoothstep(4.2, 6.6, abs(xz.y - haCrZ))) *
+                         smoothstep(172.0, 180.0, xz.x) * (1.0 - smoothstep(224.0, 232.0, xz.x));
+        // Văn Miếu / One Pillar (-48, 32) -> Huế Imperial Citadel (-185, 42) curved heritage avenue
+        float vmHueT = clamp((-48.0 - xz.x) / 137.0, 0.0, 1.0);
+        float vmHueZ = mix(32.0, 42.0, vmHueT) + 5.0 * sin(vmHueT * 3.14159);
+        float vmHueRoad = (1.0 - smoothstep(4.4, 6.8, abs(xz.y - vmHueZ))) *
+                          smoothstep(-188.0, -178.0, xz.x) * (1.0 - smoothstep(-52.0, -44.0, xz.x));
+        float regionalBoulevards = max(
+          max(northSouthBlvd, saigonEastWestBlvd),
+          max(max(hkHoiAnRoad, haCrRoad), vmHueRoad)
+        ) * smoothstep(0.15, 0.55, y);
+
         float saigonPlazaMask = max(
           max(
             1.0 - smoothstep(22.0, 30.0, length(xz - vec2(-108.0, 190.0))),
@@ -1799,7 +1825,7 @@ export function createVietnamTerrainMaterial(sunDir: THREE.Vector3): THREE.Shade
           ),
           max(
             1.0 - smoothstep(22.0, 30.0, length(xz - vec2(108.0, 190.0))),
-            saigonAvenueMask
+            max(saigonAvenueMask, regionalBoulevards)
           )
         );
 
@@ -1849,9 +1875,10 @@ export function createVietnamTerrainMaterial(sunDir: THREE.Vector3): THREE.Shade
             roughness = mix(roughness, 0.28, memMacroMask);
           }
 
-          // Tam Cốc lush patchwork paddy floor (deep emerald to olive-gold on gentle valley terrain — covers POI 12 slopes too!)
-          float tamCocSoil = (1.0 - smoothstep(160.0, 200.0, abs(xz.x - 680.0))) *
-                             (1.0 - smoothstep(125.0, 165.0, abs(xz.y + 305.0))) *
+          // Tam Cốc lush patchwork paddy floor with organic FBM-warped boundary (no sharp rectangular cut)
+          float tcWarp = (fbmLarge - 0.5) * 48.0;
+          float tamCocSoil = (1.0 - smoothstep(145.0, 205.0, abs(xz.x - 680.0) + tcWarp)) *
+                             (1.0 - smoothstep(110.0, 170.0, abs(xz.y + 305.0) - tcWarp * 0.7)) *
                              (1.0 - smoothstep(0.18, 0.36, slope));
           if (tamCocSoil > 0.01) {
             float tcPlotX = floor((xz.x - 540.0) / 40.0);
@@ -1928,17 +1955,20 @@ export function createVietnamTerrainMaterial(sunDir: THREE.Vector3): THREE.Shade
           roughness = mix(roughness, paverRough, stoneMask);
         }
 
-        // 5. Southern Sandy-Beach Tint (z > 440 on y > -0.25, Phú Quốc & Côn Đảo coasts, excluding Mũi Cà Mau mangrove cape)
-        if (xz.y > 440.0 && y > -0.25) {
-          float beachZone = smoothstep(440.0, 452.0, xz.y) * smoothstep(24.0, 44.0, abs(xz.x));
-          float beachElev = smoothstep(-0.2, 0.35, y) * (1.0 - smoothstep(2.2, 4.2, y));
+        // 5. Natural Coastal Sandy-Beach Tint (organic shoreline sand along Southern Pearl Sea & Northern Bay coasts)
+        if ((xz.y > 410.0 || xz.y < -235.0) && y > -0.30 && y < 3.6) {
+          float coastWarp = (fbmLarge - 0.5) * 26.0;
+          float southBeachZone = smoothstep(418.0, 446.0, xz.y + coastWarp) * smoothstep(20.0, 44.0, abs(xz.x));
+          float northBeachZone = (1.0 - smoothstep(-272.0, -242.0, xz.y + coastWarp)) * (1.0 - smoothstep(0.28, 0.55, slope));
+          float beachZone = max(southBeachZone, northBeachZone * 0.85);
+          float beachElev = smoothstep(-0.25, 0.30, y) * (1.0 - smoothstep(1.6, 3.4, y));
           float sandMask = beachZone * beachElev;
           if (sandMask > 0.01) {
             float isPQ = 1.0 - smoothstep(75.0, 115.0, length(xz - vec2(-335.0, 495.0)));
-            vec3 warmSand = mix(vec3(0.68, 0.59, 0.42), vec3(0.76, 0.68, 0.50), fbmFine);
+            vec3 warmSand = mix(vec3(0.72, 0.62, 0.44), vec3(0.82, 0.72, 0.52), fbmFine);
             vec3 pqCreamSand = mix(vec3(0.88, 0.86, 0.80), vec3(0.94, 0.92, 0.86), fbmFine);
             vec3 beachSand = mix(warmSand, pqCreamSand, isPQ);
-            albedo = mix(albedo, beachSand, sandMask * 0.94);
+            albedo = mix(albedo, beachSand, sandMask * 0.92);
             roughness = mix(roughness, 0.78, sandMask);
           }
         }
@@ -1991,21 +2021,21 @@ export function createVietnamTerrainMaterial(sunDir: THREE.Vector3): THREE.Shade
           color += vec3(1.0, 0.65, 0.25) * albedo * lanternSpill;
         }
 
-        // Directional aerial perspective (cool blue-grey away from sun, warm ONLY toward sun — anti-sepia & anti-cardboard)
+        // Directional aerial perspective (warm tropical sunlit haze, zero icy-grey blanket from aerial views)
         float camDist = length(cameraPosition - vWorldPos);
         vec3 viewDirToFrag = normalize(vWorldPos - cameraPosition);
         float sunAlign = clamp(dot(viewDirToFrag, L), 0.0, 1.0);
-        vec3 awayHazeCol = vec3(0.54, 0.64, 0.76);
-        vec3 towardSunHazeCol = mix(vec3(0.92, 0.76, 0.56), uMistColor, 0.35);
-        vec3 dirHazeCol = mix(awayHazeCol, towardSunHazeCol, sunAlign * sunAlign) * 0.94;
+        vec3 awayHazeCol = vec3(0.62, 0.72, 0.78);
+        vec3 towardSunHazeCol = mix(vec3(0.96, 0.80, 0.58), uMistColor, 0.35);
+        vec3 dirHazeCol = mix(awayHazeCol, towardSunHazeCol, 0.25 + 0.75 * sunAlign * sunAlign);
 
-        float basinHeight = exp(-max(0.0, y - 1.5) * 0.095);
-        float mistWisp = 0.72 + 0.28 * vtFbm(xz * 0.025 + vec2(uTime * 0.02, -uTime * 0.015));
-        float valleyMist = smoothstep(85.0, 340.0, camDist) * basinHeight * mistWisp * (uMistIntensity * 0.92);
-        color = mix(color, dirHazeCol, clamp(valleyMist, 0.0, 0.52));
+        float basinHeight = exp(-max(0.0, y - 1.5) * 0.11);
+        float mistWisp = 0.74 + 0.26 * vtFbm(xz * 0.025 + vec2(uTime * 0.02, -uTime * 0.015));
+        float valleyMist = smoothstep(240.0, 760.0, camDist) * basinHeight * mistWisp * (uMistIntensity * 0.45);
+        color = mix(color, dirHazeCol, clamp(valleyMist, 0.0, 0.18));
 
-        // Thinner far aerial veil so distant karsts & ridges keep rock contrast instead of pale cardboard cut-outs
-        float aerialVeil = smoothstep(180.0, 680.0, camDist) * 0.22;
+        // Subtle far aerial veil so mid-ground & distant karsts keep rich tropical color and contrast
+        float aerialVeil = smoothstep(380.0, 1200.0, camDist) * 0.16;
         color = mix(color, dirHazeCol, aerialVeil);
 
         // Clamp pre-MSAA luminance to 14.0 to eliminate single-pixel firefly glints
@@ -2260,7 +2290,7 @@ export function createVietnamBayWaterMaterial(sunDir: THREE.Vector3): THREE.Shad
         gl_FragColor = vec4(waterCol, alpha);
         #ifdef USE_FOG
           float wFogFactor = 1.0 - exp(-fogDensity * fogDensity * vFogDepth * vFogDepth * 0.32);
-          vec3 waterFogCol = mix(fogColor, vec3(0.30, 0.48, 0.54), 0.60);
+          vec3 waterFogCol = mix(fogColor, vec3(0.28, 0.56, 0.62), 0.45);
           gl_FragColor.rgb = mix(gl_FragColor.rgb, waterFogCol, clamp(wFogFactor, 0.0, 0.42));
         #endif
       }

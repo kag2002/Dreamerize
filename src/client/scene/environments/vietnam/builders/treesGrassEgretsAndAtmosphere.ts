@@ -44,49 +44,49 @@ export function buildFlameAndBanyanTrees(this: VietnamHeritageScene, pbr: Return
 
     const barkMat = this.sharedMaterials!.bark;
     const canopyMat = new THREE.MeshStandardMaterial({
-      color: '#346a28',
+      color: '#7ec852',
       map: pbr.leafAtlas,
-      alphaTest: 0.44,
-      roughness: 0.84,
+      alphaTest: 0.28,
+      roughness: 0.78,
       metalness: 0.01,
       side: THREE.DoubleSide
     });
     this.canopyLeafMaterial = canopyMat;
     const blossomMat = new THREE.MeshStandardMaterial({
-      color: '#4d782c',
+      color: '#d95830',
       map: pbr.leafAtlas,
-      alphaTest: 0.45,
-      roughness: 0.82,
+      alphaTest: 0.28,
+      roughness: 0.76,
       metalness: 0.01,
       side: THREE.DoubleSide
     });
     const banglangMat = new THREE.MeshStandardMaterial({
-      color: '#6b5096',
+      color: '#b480e0',
       map: pbr.leafAtlas,
-      alphaTest: 0.45,
-      roughness: 0.82,
+      alphaTest: 0.28,
+      roughness: 0.76,
       metalness: 0.01,
       side: THREE.DoubleSide
     });
     const pineMat = new THREE.MeshStandardMaterial({
-      color: '#244d2a',
+      color: '#5ca256',
       map: pbr.leafAtlas,
-      alphaTest: 0.44,
-      roughness: 0.86,
+      alphaTest: 0.28,
+      roughness: 0.80,
       metalness: 0.01,
       side: THREE.DoubleSide
     });
     const palmMat = new THREE.MeshStandardMaterial({
-      color: '#3d782b',
+      color: '#8cd058',
       map: pbr.leafAtlas,
-      alphaTest: 0.44,
-      roughness: 0.82,
+      alphaTest: 0.28,
+      roughness: 0.76,
       metalness: 0.01,
       side: THREE.DoubleSide
     });
     this.extraMaterials.push(canopyMat, blossomMat, banglangMat, pineMat, palmMat);
 
-    // Apply anti-shimmer Mip Coverage Boost + Crown Self-Shadowing to all 5 foliage materials
+    // Apply anti-shimmer Mip Coverage Boost + Sunlit Tropical Crown Shading to all 5 foliage materials
     for (const leafMat of [canopyMat, blossomMat, banglangMat, pineMat, palmMat]) {
       leafMat.onBeforeCompile = (shader) => {
         shader.vertexShader = shader.vertexShader
@@ -98,9 +98,9 @@ export function buildFlameAndBanyanTrees(this: VietnamHeritageScene, pbr: Return
           .replace(
             '#include <beginnormal_vertex>',
             `#include <beginnormal_vertex>
-             // Approximate crown self-shadowing: deeper interior/underside shadow vs sunlit outer crown tips
+             // Sunlit tropical crown shading: warm inner bounce + bright sunlit outer crown tips
              float crownRadial = clamp(length(position.xz) * 0.55 + (position.y * 0.35 + 0.5), 0.0, 1.0);
-             vCrownShade = mix(0.42, 1.08, smoothstep(0.12, 0.92, crownRadial));`
+             vCrownShade = mix(0.64, 1.24, smoothstep(0.10, 0.90, crownRadial));`
           );
         shader.fragmentShader = shader.fragmentShader
           .replace(
@@ -112,21 +112,21 @@ export function buildFlameAndBanyanTrees(this: VietnamHeritageScene, pbr: Return
             '#include <map_fragment>',
             `#include <map_fragment>
              #ifdef USE_MAP
-               // Mip coverage boost prevents distant alpha-tested leaves from thinning out or shimmering
+               // Mip coverage boost prevents distant alpha-tested leaves from thinning out into dark dots
                vec2 leafDx = dFdx(vMapUv * 512.0);
                vec2 leafDy = dFdy(vMapUv * 512.0);
                float leafMip = max(0.0, 0.5 * log2(max(dot(leafDx, leafDx), dot(leafDy, leafDy))));
-               diffuseColor.a = min(1.0, diffuseColor.a * (1.0 + leafMip * 0.28));
+               diffuseColor.a = min(1.0, diffuseColor.a * (1.0 + leafMip * 0.38));
              #endif`
           )
           .replace(
             '#include <lights_fragment_end>',
             `#include <lights_fragment_end>
              reflectedLight.directDiffuse *= vCrownShade;
-             reflectedLight.indirectDiffuse *= mix(0.68, 1.0, clamp(vCrownShade, 0.0, 1.0));`
+             reflectedLight.indirectDiffuse *= mix(0.84, 1.15, clamp(vCrownShade, 0.0, 1.0));`
           );
       };
-      leafMat.customProgramCacheKey = () => 'vn-foliage-crown-mip-v1';
+      leafMat.customProgramCacheKey = () => 'vn-foliage-crown-mip-v2';
     }
 
     type TreeSpecies = 'banyan' | 'flame' | 'banglang' | 'pine' | 'palm' | 'xacu';
@@ -193,7 +193,31 @@ export function buildFlameAndBanyanTrees(this: VietnamHeritageScene, pbr: Return
       { x: 430, z: 295, scale: 1.9, species: 'banyan' },
       { x: 920, z: 140, scale: 1.95, species: 'flame' },
       { x: -910, z: 280, scale: 1.9, species: 'banyan' },
-      { x: 895, z: -235, scale: 1.95, species: 'pine' }
+      { x: 895, z: -235, scale: 1.95, species: 'pine' },
+      // Structured North-South Heritage Boulevard avenue trees (Văn Miếu -> Sài Gòn Grand Park)
+      { x: -13.5, z: 82, scale: 1.75, species: 'xacu' },
+      { x: 13.5, z: 82, scale: 1.75, species: 'xacu' },
+      { x: -13.5, z: 108, scale: 1.8, species: 'flame' },
+      { x: 13.5, z: 108, scale: 1.8, species: 'banglang' },
+      { x: -13.5, z: 134, scale: 1.8, species: 'xacu' },
+      { x: 13.5, z: 134, scale: 1.8, species: 'xacu' },
+      // Saigon East-West Boulevard (Bến Thành <-> Nhà thờ Đức Bà <-> Dinh Độc Lập)
+      { x: -64, z: 175, scale: 1.75, species: 'xacu' },
+      { x: -34, z: 175, scale: 1.8, species: 'flame' },
+      { x: 34, z: 175, scale: 1.8, species: 'banglang' },
+      { x: 64, z: 175, scale: 1.75, species: 'xacu' },
+      { x: -64, z: 205, scale: 1.75, species: 'banglang' },
+      { x: 64, z: 205, scale: 1.75, species: 'flame' },
+      // Hoàn Kiếm -> Hội An Heritage Avenue
+      { x: 112, z: 26, scale: 1.75, species: 'flame' },
+      { x: 112, z: 46, scale: 1.75, species: 'banyan' },
+      { x: 134, z: 32, scale: 1.75, species: 'banglang' },
+      { x: 134, z: 52, scale: 1.75, species: 'flame' },
+      // Văn Miếu -> Huế Imperial Avenue
+      { x: -88, z: 28, scale: 1.8, species: 'banyan' },
+      { x: -88, z: 50, scale: 1.8, species: 'flame' },
+      { x: -126, z: 30, scale: 1.8, species: 'xacu' },
+      { x: -126, z: 52, scale: 1.8, species: 'banglang' }
     ];
 
     const randGen = mulberry32(773199);
@@ -205,18 +229,19 @@ export function buildFlameAndBanyanTrees(this: VietnamHeritageScene, pbr: Return
       target: number;
       speciesPool: TreeSpecies[];
     }> = [
-        // Hanoi Core parkland framing & avenues
-        { cx: 10, cz: 15, rx: 145, rz: 120, target: 30, speciesPool: ['banyan', 'flame', 'banglang', 'xacu'] },
-        // North highlands pines & valleys (Fansipan / Sapa / Yên Tử / Đền Hùng)
-        { cx: -210, cz: -175, rx: 165, rz: 95, target: 22, speciesPool: ['pine', 'banyan'] },
-        { cx: 215, cz: -180, rx: 165, rz: 95, target: 18, speciesPool: ['pine', 'flame', 'banyan'] },
-        // Central highlands & heritage belt (Biển Hồ, Đà Lạt, Huế, Hội An)
-        { cx: -320, cz: 75, rx: 220, rz: 150, target: 24, speciesPool: ['pine', 'banglang', 'xacu'] },
-        { cx: 280, cz: 70, rx: 210, rz: 140, target: 22, speciesPool: ['flame', 'banglang', 'banyan', 'xacu'] },
-        // South Mekong, Cần Thơ, Phú Quốc & Côn Đảo palms
-        { cx: 0, cz: 325, rx: 260, rz: 135, target: 20, speciesPool: ['palm', 'flame', 'banyan'] },
-        // Outer Macro Scenic Corridors
-        { cx: 0, cz: 20, rx: 780, rz: 520, target: 14, speciesPool: ['banyan', 'flame', 'banglang', 'pine', 'xacu'] }
+        // Tight lush woodland groves framing Hanoi Core & Hoàn Kiếm parkland (no sparse random dots)
+        { cx: -68, cz: 72, rx: 38, rz: 32, target: 14, speciesPool: ['banyan', 'flame', 'banglang', 'xacu'] },
+        { cx: 118, cz: -18, rx: 42, rz: 36, target: 14, speciesPool: ['banyan', 'flame', 'xacu'] },
+        // North highlands pine groves (Fansipan / Sapa / Yên Tử / Đền Hùng)
+        { cx: -210, cz: -175, rx: 110, rz: 65, target: 22, speciesPool: ['pine', 'banyan'] },
+        { cx: 215, cz: -180, rx: 110, rz: 65, target: 18, speciesPool: ['pine', 'flame', 'banyan'] },
+        // Central highlands & heritage woodland belts (Biển Hồ, Huế, Hội An)
+        { cx: -280, cz: 85, rx: 95, rz: 65, target: 20, speciesPool: ['pine', 'banglang', 'xacu'] },
+        { cx: 255, cz: 88, rx: 85, rz: 60, target: 18, speciesPool: ['flame', 'banglang', 'banyan', 'xacu'] },
+        // South Saigon Park groves & Mekong palms (tight clusters framing Dinh Độc Lập & Nhà thờ Đức Bà)
+        { cx: -165, cz: 225, rx: 55, rz: 45, target: 12, speciesPool: ['palm', 'flame', 'banyan'] },
+        { cx: 165, cz: 225, rx: 55, rz: 45, target: 12, speciesPool: ['palm', 'flame', 'banyan'] },
+        { cx: 0, cz: 335, rx: 160, rz: 70, target: 16, speciesPool: ['palm', 'flame', 'banyan'] }
       ];
 
     const trunkParts: THREE.BufferGeometry[] = [];

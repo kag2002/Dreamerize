@@ -935,6 +935,28 @@ export function buildEntryFramingBoughsAndLanterns(this: MistyForestScene, pineB
     const bScl = new THREE.Vector3();
 
     frameSides.forEach((side, idx) => {
+      // Anchor each overhanging bough directly to a real grounded cedar trunk at pts[0]
+      // so it can never appear as a severed/floating branch from any camera angle.
+      const anchorX = side.pts[0].x;
+      const anchorZ = side.pts[0].z;
+      const anchorGroundY = getMistyForestHeight(anchorX, anchorZ);
+      const trunkTopY = Math.max(side.pts[0].y + 3.8, anchorGroundY + 9.5);
+      const trunkPts = [
+        new THREE.Vector3(anchorX, anchorGroundY - 0.6, anchorZ),
+        new THREE.Vector3(anchorX + (idx === 0 ? -0.08 : 0.08), anchorGroundY + (trunkTopY - anchorGroundY) * 0.35, anchorZ),
+        new THREE.Vector3(anchorX, side.pts[0].y, anchorZ),
+        new THREE.Vector3(anchorX + (idx === 0 ? 0.06 : -0.06), trunkTopY, anchorZ)
+      ];
+      const anchorTrunk = createPineTubeGeometry(trunkPts, 0.34, 0.08, 10, 8, {
+        furrowAmp: 0.12,
+        mossHeightRatio: 0.55,
+        rootAoRatio: 0.25,
+        uvScaleU: 1.8,
+        uvScaleV: 3.2,
+        seed: side.seed + 17.1
+      });
+      barkParts.push(anchorTrunk);
+
       const boughTube = createPineTubeGeometry(side.pts, 0.14, 0.04, 8, 8, {
         furrowAmp: 0.09,
         mossHeightRatio: 0.92,

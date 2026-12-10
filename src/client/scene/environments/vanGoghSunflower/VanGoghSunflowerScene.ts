@@ -25,6 +25,7 @@ import {
   type ImpastoTextureBundle,
 } from './textures/impastoCanvasTextures';
 import { createImpastoSkyMaterial } from './shaders/impastoSkyShader';
+import { toVanGoghSunflowerAudioConfig } from './audioConfig';
 import {
   createImpastoGroundMaterial,
   type ImpastoGroundUniforms,
@@ -95,6 +96,9 @@ export class VanGoghSunflowerScene implements ISpace {
   public readonly id = 'space-van-gogh-sunflower';
   public readonly name = 'Cánh Đồng Hoa Hướng Dương — Arles 1888';
   public readonly slug = 'van-gogh-sunflower';
+  public config: Partial<SpaceConfig> = {
+    audio: toVanGoghSunflowerAudioConfig(),
+  };
 
   private scene: THREE.Scene;
   private boundCamera: THREE.PerspectiveCamera | null = null;
@@ -195,6 +199,12 @@ export class VanGoghSunflowerScene implements ISpace {
   ): Promise<void> {
     if (this.isInitialized) return;
     this.boundCamera = camera ?? null;
+    if (config) {
+      this.config = {
+        ...config,
+        audio: config.audio ?? toVanGoghSunflowerAudioConfig(),
+      };
+    }
 
     if (typeof config?.wind?.speed === 'number' && Number.isFinite(config.wind.speed)) {
       this.sunflowerConfig.windStrength = Math.max(0, Math.min(2.0, config.wind.speed));

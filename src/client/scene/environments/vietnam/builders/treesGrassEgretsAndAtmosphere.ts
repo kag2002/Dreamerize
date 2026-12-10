@@ -252,8 +252,15 @@ export function buildFlameAndBanyanTrees(this: VietnamHeritageScene, pbr: Return
 
     const tryPlaceTree = (tc: TreePlacement): boolean => {
       const canopyClearance = Math.max(8.5, 5.5 * tc.scale);
+      const treeReservationRadius = tc.isHeroFramed
+        ? Math.max(3.2, 2.4 * tc.scale)
+        : Math.max(4.5, 3.8 * tc.scale);
       if (tc.isHeroFramed) {
         if (Math.abs(tc.x) < 11.5) return false;
+        // Even hero-framed trees must not clip into buildings, mountains, or other trees
+        if (this.placementRegistry.hasOverlap(tc.x, tc.z, treeReservationRadius, ['building', 'mountain', 'tree'])) {
+          return false;
+        }
       } else {
         if (this.isInsideArchitecturalFootprint(tc.x, tc.z, canopyClearance)) return false;
       }
@@ -274,6 +281,10 @@ export function buildFlameAndBanyanTrees(this: VietnamHeritageScene, pbr: Return
           const dz = tc.z - placedPositions[k][1];
           if (dx * dx + dz * dz < 64.0) return false;
         }
+      }
+
+      if (!this.placementRegistry.tryReserveCircle(tc.x, tc.z, treeReservationRadius, 'tree', ['building', 'mountain', 'tree'])) {
+        return false;
       }
 
       placedPositions.push([tc.x, tc.z]);

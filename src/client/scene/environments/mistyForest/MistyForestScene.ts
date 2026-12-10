@@ -583,7 +583,37 @@ export class MistyForestScene implements ISpace {
       audio: {
         trackId: config?.audio?.trackId ?? 'misty-forest-ambient',
         name: config?.audio?.name ?? 'Forest',
-        sourceUrl: config?.audio?.sourceUrl ?? '/music/forest-1.mp3',
+        sourceUrl: config?.audio?.sourceUrl ?? '/music/misty-forest/across_the_mossy_clearing.m4a',
+          playlist: config?.audio?.playlist?.length
+            ? config.audio.playlist
+            : [
+              '/music/misty-forest/across_the_mossy_clearing.m4a',
+              '/music/misty-forest/beneath_the_oldest_branch.m4a',
+              '/music/misty-forest/cedar_hollow_dawn.m4a',
+              '/music/misty-forest/dawn_within_the_hollow.m4a',
+              '/music/misty-forest/emerald_moss_at_dawn.m4a',
+              '/music/misty-forest/first_light_through_the_boughs.m4a',
+              '/music/misty-forest/green_sanctuary_at_dawn.m4a',
+              '/music/misty-forest/mist_along_the_trail.m4a',
+              '/music/misty-forest/morning_in_the_emerald_glade.m4a',
+              '/music/misty-forest/moss_and_silver_fog.m4a',
+              '/music/misty-forest/moss_under_cold_light.m4a',
+              '/music/misty-forest/moss_under_morning_light.m4a',
+              '/music/misty-forest/silver_fog_through_pine.m4a',
+              '/music/misty-forest/slow_light_through_trees.m4a',
+              '/music/misty-forest/soft_light_on_cedar.m4a',
+              '/music/misty-forest/stillness_between_the_boughs.m4a',
+              '/music/misty-forest/stillness_in_the_cedars.m4a',
+              '/music/misty-forest/sunlight_and_cedar.m4a',
+              '/music/misty-forest/twilight_in_the_vale.m4a',
+              '/music/misty-forest/under_the_canopy.m4a',
+              '/music/misty-forest/waking_beneath_the_canopy.m4a',
+              '/music/misty-forest/where_light_settles.m4a',
+              '/music/misty-forest/where_the_mist_settles.m4a',
+              '/music/misty-forest/where_the_needle_falls.m4a',
+              '/music/forest-1.mp3',
+            ],
+          shuffle: config?.audio?.shuffle ?? true,
         defaultVolume: config?.audio?.defaultVolume ?? 0.7,
         loop: config?.audio?.loop ?? true,
         ambientType: config?.audio?.ambientType ?? 'audio_buffer',
@@ -693,7 +723,6 @@ export class MistyForestScene implements ISpace {
 
     // 6. Multi-Age Organic Conifer Groves, Hero Cathedral Cedars, Nurse Logs, Stumps, Shrubs, Ferns & Fine Grass
     const treeRoots = this.buildPineForest(renderer, pineBark, sunDir, islandFloraTargets);
-    this.buildEntryFramingBoughsAndLanterns(pineBark, riverGranite, timberBeam);
     const nurseLogs = this.buildFallenNurseLogs(pineBark);
     this.buildForestStumps(pineBark);
     this.buildSeMeadowCampfireVignette(riverGranite, timberBeam, pineBark);

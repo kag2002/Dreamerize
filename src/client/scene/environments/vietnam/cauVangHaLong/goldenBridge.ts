@@ -589,15 +589,15 @@ export function buildGoldenBridgeComplex(ctx: VietnamBuilderContext): THREE.Grou
   const stZ = fvZ - 3.8;
   w2CvAtlas.push(
     makeReliefBox(5.6, 0.55, 5.6, 'chateauAshlarStone', stX, fvY + 0.68, stZ),
-    // Tier 1 timber-and-stone sanctuary + curved terracotta pagoda roof
+    // Tier 1 timber-and-stone sanctuary + curved terracotta pagoda roof (seated 5cm into wall top)
     makeReliefBox(4.4, 3.4, 4.4, 'merbauTimberDeck', stX, fvY + 2.65, stZ),
-    remapRelief(createVietnameseCurvedRoofGeometry(6.6, 6.6, 4.4, 4.4, 1.35, 0.38), 'slateMansardRoof').translate(stX, fvY + 4.35, stZ),
+    remapRelief(createVietnameseCurvedRoofGeometry(6.6, 6.6, 4.4, 4.4, 1.35, 0.38), 'slateMansardRoof').translate(stX, fvY + 4.30, stZ),
     // Tier 2 sanctuary + curved pagoda roof
     makeReliefBox(3.4, 2.8, 3.4, 'merbauTimberDeck', stX, fvY + 6.75, stZ),
-    remapRelief(createVietnameseCurvedRoofGeometry(5.2, 5.2, 3.2, 3.2, 1.25, 0.34), 'slateMansardRoof').translate(stX, fvY + 8.10, stZ),
-    // Tier 3 crown lantern + curved top roof
+    remapRelief(createVietnameseCurvedRoofGeometry(5.2, 5.2, 3.2, 3.2, 1.25, 0.34), 'slateMansardRoof').translate(stX, fvY + 8.08, stZ),
+    // Tier 3 crown lantern + curved top roof (seated 5cm into wall top)
     makeReliefBox(2.2, 2.1, 2.2, 'merbauTimberDeck', stX, fvY + 10.15, stZ),
-    remapRelief(createVietnameseCurvedRoofGeometry(3.8, 3.8, 0.6, 0.6, 1.35, 0.32), 'slateMansardRoof').translate(stX, fvY + 11.20, stZ)
+    remapRelief(createVietnameseCurvedRoofGeometry(3.8, 3.8, 0.6, 0.6, 1.35, 0.32), 'slateMansardRoof').translate(stX, fvY + 11.15, stZ)
   );
   // Gilded Buddhist Hồ Lô lotus-gourd finial (replaces Gothic cross!)
   w2CvGold.push(

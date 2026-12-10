@@ -150,6 +150,7 @@ import {
   createBranchLeafSprayGeometry,
   BranchLeafAnchor
 } from '../../framework/BotanicalTreeBuilder';
+import { SpatialPlacementRegistry } from '../../framework/SpatialPlacementRegistry';
 import type {
   VietnamPerfMetrics,
   VietnamQualityTier,
@@ -325,6 +326,7 @@ export class VietnamHeritageScene implements ISpace {
   /** @internal */ egretOrbits: EgretOrbit[] = [];
   /** @internal */ exclusionCircles: ExclusionCircle[] = [];
   /** @internal */ readonly exclusionGrid = new SpatialHashGrid2D<ExclusionCircle>(80);
+  /** @internal */ readonly placementRegistry = new SpatialPlacementRegistry(24);
   /** @internal */ exclusionGridIndexedCount = 0;
 
   /** @internal */ readonly tmpMat = new THREE.Matrix4();
@@ -819,6 +821,7 @@ export class VietnamHeritageScene implements ISpace {
     for (let i = this.exclusionGridIndexedCount; i < len; i++) {
       const ec = this.exclusionCircles[i];
       this.exclusionGrid.insert(ec, ec.x, ec.z, ec.r);
+      this.placementRegistry.registerCircle(ec.x, ec.z, ec.r, 'building');
     }
     this.exclusionGridIndexedCount = len;
   }
@@ -888,6 +891,9 @@ export class VietnamHeritageScene implements ISpace {
    */
   /** @internal */ isInsideArchitecturalFootprint(x: number, z: number, extraClearance = 0): boolean {
     if (this.isExcluded(x, z, extraClearance)) {
+      return true;
+    }
+    if (this.placementRegistry.hasOverlap(x, z, Math.max(0.5, extraClearance), ['building', 'mountain'])) {
       return true;
     }
 

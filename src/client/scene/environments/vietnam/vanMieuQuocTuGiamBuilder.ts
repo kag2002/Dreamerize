@@ -2577,10 +2577,10 @@ export function buildVanMieuQuocTuGiamComplex(input: VanMieuBuilderInput): THREE
   dtmExpRoof1.translate(0, dtmExpY + 5.25, dtmExpZ);
   kvcRoofParts.push(dtmExpRoof1);
   const dtmExpRoof2 = createHueImperialHipRoofGeometry(5.2, 4.2, 3.0, 0.28, 1.15, 0.24, 8, 5, false);
-  dtmExpRoof2.translate(0, dtmExpY + 6.45, dtmExpZ);
+  dtmExpRoof2.translate(0, dtmExpY + 6.42, dtmExpZ);
   kvcRoofParts.push(dtmExpRoof2);
-  addBox(wellPlasterParts, 3.4, 0.20, 0.28, 0, dtmExpY + 7.65, dtmExpZ);
-  const dtmExpFinials = createRoofFinialSetParts(0, dtmExpY + 7.70, dtmExpZ, 3.0, 0, 0.54, false);
+  addBox(wellPlasterParts, 3.4, 0.20, 0.28, 0, dtmExpY + 7.58, dtmExpZ);
+  const dtmExpFinials = createRoofFinialSetParts(0, dtmExpY + 7.64, dtmExpZ, 3.0, 0, 0.54, false);
   wellPlasterParts.push(...dtmExpFinials.mainParts, ...dtmExpFinials.goldParts);
   const dtmSign = createSignagePlaqueMesh(
     { text: 'ĐẠI TRUNG MÔN', subText: '大 中 門', width: 2.35, height: 0.62, depth: 0.10, style: 'royal', motifSeed: 141 },

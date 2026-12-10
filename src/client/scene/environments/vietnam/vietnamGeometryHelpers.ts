@@ -692,6 +692,39 @@ export function createBoatSaddleRoofGeometry(
  * Generates a traditional Vietnamese curved upturned hipped roof (*mái đao cong 4 góc*)
  * with slope-aligned UVs and downward eave fascia lip so roof edges have architectural thickness.
  */
+/**
+ * Single-Source-of-Truth surface evaluator for `createVietnameseCurvedRoofGeometry`.
+ * Both the roof mesh AND any hip ridges (`Bờ Chảy`), main ridge (`Bờ Nóc`), or corner crests (`Đầu Đao`)
+ * MUST sample this function so they stay 100% flush with zero floating gaps.
+ */
+export function evalVietnameseCurvedRoofPoint(
+  ux: number,
+  uz: number,
+  baseWidth: number,
+  baseDepth: number,
+  topWidth: number,
+  topDepth: number,
+  height: number,
+  eaveFlare = 0.24
+): THREE.Vector3 {
+  const aux = Math.abs(ux);
+  const auz = Math.abs(uz);
+  const radial = aux > auz ? aux : auz; // 0 at ridge apex, 1 at eave edge
+  const cornerDiag = aux * auz; // strongest at 4 corners
+
+  const w = topWidth + (baseWidth - topWidth) * radial;
+  const d = topDepth + (baseDepth - topDepth) * radial;
+  const x = ux * w * 0.5;
+  const z = uz * d * 0.5;
+
+  const concave = Math.pow(Math.max(0, 1.0 - radial), 1.45);
+  // Zero lift at mid-eave (cornerDiag = 0) so roofs sit flush on walls; full dramatic upturn at 4 corners
+  const upturn = eaveFlare * Math.pow(radial, 2.4) * (1.45 * cornerDiag);
+  const y = concave * height + upturn;
+
+  return new THREE.Vector3(x, y, z);
+}
+
 export function createVietnameseCurvedRoofGeometry(
   baseWidth: number,
   baseDepth: number,
@@ -699,11 +732,15 @@ export function createVietnameseCurvedRoofGeometry(
   topDepth: number,
   height: number,
   eaveFlare = 0.24,
-  segX = 3,
-  segZ = 3
+  segX = 8,
+  segZ = 8
 ): THREE.BufferGeometry {
-  const effSegX = Math.min(3, Math.max(2, Math.floor(segX)));
-  const effSegZ = Math.min(3, Math.max(2, Math.floor(segZ)));
+  // Enforce even segment counts >= 6 so a true vertex exists at (ux=0, uz=0)
+  // and the roof apex reaches exact `height` (eliminating truncated-peak floating ridges).
+  const rawX = Math.max(6, Math.floor(segX));
+  const rawZ = Math.max(6, Math.floor(segZ));
+  const effSegX = rawX % 2 === 0 ? rawX : rawX + 1;
+  const effSegZ = rawZ % 2 === 0 ? rawZ : rawZ + 1;
   const geo = new THREE.PlaneGeometry(1, 1, effSegX, effSegZ);
   geo.rotateX(-Math.PI / 2);
 
@@ -733,8 +770,9 @@ export function createVietnameseCurvedRoofGeometry(
     const z = uz * d * 0.5;
 
     // Concave sagging sweep toward eaves + dramatic upturned dragon-tail corner eaves
-    const concave = Math.pow(1.0 - radial, 1.45);
-    const upturn = eaveFlare * Math.pow(radial, 2.4) * (0.35 + 1.45 * cornerDiag);
+    // Mid-eave sits at y=0 (zero built-in floating gap above walls); corners curve upward
+    const concave = Math.pow(Math.max(0, 1.0 - radial), 1.45);
+    const upturn = eaveFlare * Math.pow(radial, 2.4) * (1.45 * cornerDiag);
     pArr[i3] = x;
     pArr[i3 + 1] = concave * height + upturn;
     pArr[i3 + 2] = z;
@@ -750,6 +788,145 @@ export function createVietnameseCurvedRoofGeometry(
   }
   geo.computeVertexNormals();
   return geo;
+}
+
+export interface CoupledVietnameseRoofResult {
+  roofGeo: THREE.BufferGeometry;
+  hipRidgeGeos: THREE.BufferGeometry[];
+  mainRidgeGeo: THREE.BufferGeometry | null;
+  apexAnchor: THREE.Vector3;
+  cornerAnchors: Array<{ position: THREE.Vector3; outwardTangent: THREE.Vector3 }>;
+}
+
+/**
+ * Builds a Vietnamese curved roof together with its 4 curved hip ridges (`Bờ Chảy`),
+ * optional main ridge (`Bờ Nóc`), and exact corner/apex anchors from a single surface formula.
+ * Guarantees 0.0m floating gap by embedding ridges 2-3cm into the roof surface.
+ */
+export function createCoupledVietnameseRoofParts(opts: {
+  baseWidth: number;
+  baseDepth: number;
+  topWidth: number;
+  topDepth: number;
+  height: number;
+  eaveFlare?: number;
+  ridgeRadius?: number;
+  includeMainRidge?: boolean;
+  seatOverlap?: number;
+  centerX?: number;
+  baseY?: number;
+  centerZ?: number;
+}): CoupledVietnameseRoofResult {
+  const {
+    baseWidth,
+    baseDepth,
+    topWidth,
+    topDepth,
+    height,
+    eaveFlare = 0.24,
+    ridgeRadius = 0.065,
+    includeMainRidge = true,
+    seatOverlap = 0.03,
+    centerX = 0,
+    baseY = 0,
+    centerZ = 0,
+  } = opts;
+
+  const seatedY = baseY - seatOverlap;
+  const roofGeo = createVietnameseCurvedRoofGeometry(
+    baseWidth,
+    baseDepth,
+    topWidth,
+    topDepth,
+    height,
+    eaveFlare,
+    8,
+    8
+  );
+  roofGeo.translate(centerX, seatedY, centerZ);
+
+  const hipRidgeGeos: THREE.BufferGeometry[] = [];
+  const cornerAnchors: Array<{ position: THREE.Vector3; outwardTangent: THREE.Vector3 }> = [];
+  const ridgeEmbed = ridgeRadius * 0.35; // embed into roof slope so zero daylight gap
+
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      const pts: THREE.Vector3[] = [];
+      const steps = 8;
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const p = evalVietnameseCurvedRoofPoint(
+          sx * t,
+          sz * t,
+          baseWidth,
+          baseDepth,
+          topWidth,
+          topDepth,
+          height,
+          eaveFlare
+        );
+        p.x += centerX;
+        p.y += seatedY + ridgeRadius * 0.55 - ridgeEmbed;
+        p.z += centerZ;
+        pts.push(p);
+      }
+      const curve = new THREE.CatmullRomCurve3(pts);
+      hipRidgeGeos.push(new THREE.TubeGeometry(curve, 12, ridgeRadius, 6, false));
+
+      const outer = pts[pts.length - 1].clone();
+      const prev = pts[pts.length - 2];
+      const tangent = outer.clone().sub(prev).normalize();
+      cornerAnchors.push({ position: outer, outwardTangent: tangent });
+    }
+  }
+
+  let mainRidgeGeo: THREE.BufferGeometry | null = null;
+  if (includeMainRidge) {
+    const ridgeLenX = Math.max(topWidth, 0.24) + 0.14;
+    const ridgeLenZ = Math.max(topDepth, 0.24) + 0.14;
+    const ridgeH = Math.max(0.12, ridgeRadius * 2.1);
+    mainRidgeGeo = new THREE.BoxGeometry(ridgeLenX, ridgeH, ridgeLenZ);
+    // Seated 3cm into the roof apex so it never hovers
+    mainRidgeGeo.translate(centerX, seatedY + height + ridgeH * 0.5 - 0.03, centerZ);
+  }
+
+  const apexAnchor = new THREE.Vector3(centerX, seatedY + height, centerZ);
+
+  return { roofGeo, hipRidgeGeos, mainRidgeGeo, apexAnchor, cornerAnchors };
+}
+
+/**
+ * Creates a catenary rope + lantern anchor positions strictly anchored between two real 3D points
+ * (e.g. two pillar tops), preventing floating lantern strings.
+ */
+export function createAnchoredLanternString(
+  startAnchor: THREE.Vector3,
+  endAnchor: THREE.Vector3,
+  opts?: { sag?: number; lanternCount?: number; ropeRadius?: number }
+): { ropeGeo: THREE.BufferGeometry; lanternAnchors: THREE.Vector3[] } {
+  const sag = opts?.sag ?? 0.55;
+  const lanternCount = Math.max(1, opts?.lanternCount ?? 7);
+  const ropeRadius = opts?.ropeRadius ?? 0.025;
+
+  const curvePts: THREE.Vector3[] = [];
+  const segs = 12;
+  for (let i = 0; i <= segs; i++) {
+    const t = i / segs;
+    const p = new THREE.Vector3().lerpVectors(startAnchor, endAnchor, t);
+    // Parabolic catenary approximation: 0 at endpoints (t=0, t=1), max `sag` at t=0.5
+    p.y -= 4 * sag * t * (1 - t);
+    curvePts.push(p);
+  }
+  const curve = new THREE.CatmullRomCurve3(curvePts);
+  const ropeGeo = new THREE.TubeGeometry(curve, 16, ropeRadius, 5, false);
+
+  const lanternAnchors: THREE.Vector3[] = [];
+  for (let i = 1; i <= lanternCount; i++) {
+    const t = i / (lanternCount + 1);
+    lanternAnchors.push(curve.getPoint(t));
+  }
+
+  return { ropeGeo, lanternAnchors };
 }
 
 /**

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ArrowLeft, Award, Download, Flame, Map as MapIcon, Sparkles } from 'lucide-react';
 import { moatClient, sanitizeDownloadFilenameSlug, type PublicFocusProfile } from '../../services/moatClient';
+import { useLocale } from '../../context/LocaleContext';
 
 export interface PublicProfilePageProps {
   username: string;
@@ -87,6 +88,7 @@ function downloadAchievementCard(profile: PublicFocusProfile): void {
 }
 
 export const PublicProfilePage: React.FC<PublicProfilePageProps> = ({ username, onNavigate }) => {
+  const { locale, t } = useLocale();
   const [profile, setProfile] = useState<PublicFocusProfile | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -134,16 +136,17 @@ export const PublicProfilePage: React.FC<PublicProfilePageProps> = ({ username, 
           }}
         >
           <ArrowLeft size={16} />
-          <span>Về Dreamerize</span>
+          <span>{t('Back to Dreamerize', 'Về Dreamerize')}</span>
         </button>
 
         {loading ? (
           <div style={{ textAlign: 'center', padding: '4rem', color: '#94a3b8' }}>
-            Đang tải hồ sơ tập trung @{username}...
+            {t(`Loading focus profile @${username}...`, `Đang tải hồ sơ tập trung @${username}...`)}
           </div>
         ) : !profile ? (
           <div style={{ textAlign: 'center', padding: '4rem', color: '#94a3b8' }}>
-            Không tìm thấy hồ sơ <strong>@{username}</strong>.
+            {t('Profile not found: ', 'Không tìm thấy hồ sơ ')}
+            <strong>@{username}</strong>.
           </div>
         ) : (
           <div
@@ -159,7 +162,7 @@ export const PublicProfilePage: React.FC<PublicProfilePageProps> = ({ username, 
               <div>
                 <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', color: '#fbbf24', fontSize: '0.8rem', fontWeight: 700 }}>
                   <Sparkles size={15} />
-                  <span>VERIFIED FOCUS PROFILE • LV.{profile.spirit.level} {profile.spirit.titleVi}</span>
+                  <span>VERIFIED FOCUS PROFILE • LV.{profile.spirit.level} {locale === 'vi' ? profile.spirit.titleVi : profile.spirit.titleEn}</span>
                 </div>
                 <h1 style={{ margin: '0.35rem 0 0', fontSize: '2rem' }}>@{profile.username}</h1>
               </div>
@@ -181,7 +184,7 @@ export const PublicProfilePage: React.FC<PublicProfilePageProps> = ({ username, 
                 }}
               >
                 <Download size={16} />
-                <span>Tải Thẻ Thành Tích (PNG)</span>
+                <span>{t('Download Achievement Card (PNG)', 'Tải Thẻ Thành Tích (PNG)')}</span>
               </button>
             </div>
 
@@ -190,35 +193,37 @@ export const PublicProfilePage: React.FC<PublicProfilePageProps> = ({ username, 
                 <div style={{ fontSize: '1.5rem', fontWeight: 800, color: '#fde68a' }}>
                   {(profile.totalFocusSec / 3600).toFixed(1)}h
                 </div>
-                <div style={{ fontSize: '0.78rem', color: '#94a3b8' }}>Giờ tập trung xác thực</div>
+                <div style={{ fontSize: '0.78rem', color: '#94a3b8' }}>{t('Verified focus hours', 'Giờ tập trung xác thực')}</div>
               </div>
               <div style={{ padding: '14px', borderRadius: '14px', background: 'rgba(255,255,255,0.04)' }}>
                 <div style={{ fontSize: '1.5rem', fontWeight: 800, color: '#fb923c', display: 'flex', alignItems: 'center', gap: '6px' }}>
                   <Flame size={20} />
-                  <span>{profile.currentStreakDays} ngày</span>
+                  <span>{t(`${profile.currentStreakDays} days`, `${profile.currentStreakDays} ngày`)}</span>
                 </div>
-                <div style={{ fontSize: '0.78rem', color: '#94a3b8' }}>Chuỗi hiện tại (Kỷ lục {profile.longestStreakDays})</div>
+                <div style={{ fontSize: '0.78rem', color: '#94a3b8' }}>
+                  {t(`Current streak (Best ${profile.longestStreakDays})`, `Chuỗi hiện tại (Kỷ lục ${profile.longestStreakDays})`)}
+                </div>
               </div>
               <div style={{ padding: '14px', borderRadius: '14px', background: 'rgba(255,255,255,0.04)' }}>
                 <div style={{ fontSize: '1.5rem', fontWeight: 800, color: '#38bdf8', display: 'flex', alignItems: 'center', gap: '6px' }}>
                   <Award size={20} />
                   <span>{profile.completedSessions}</span>
                 </div>
-                <div style={{ fontSize: '0.78rem', color: '#94a3b8' }}>Phiên hoàn thành</div>
+                <div style={{ fontSize: '0.78rem', color: '#94a3b8' }}>{t('Completed sessions', 'Phiên hoàn thành')}</div>
               </div>
               <div style={{ padding: '14px', borderRadius: '14px', background: 'rgba(255,255,255,0.04)' }}>
                 <div style={{ fontSize: '1.5rem', fontWeight: 800, color: '#34d399', display: 'flex', alignItems: 'center', gap: '6px' }}>
                   <MapIcon size={20} />
                   <span>{profile.heritagePassportPct}%</span>
                 </div>
-                <div style={{ fontSize: '0.78rem', color: '#94a3b8' }}>Hộ chiếu 3D ({profile.visitedSpaces.length}/10)</div>
+                <div style={{ fontSize: '0.78rem', color: '#94a3b8' }}>{t(`3D Passport (${profile.visitedSpaces.length}/10)`, `Hộ chiếu 3D (${profile.visitedSpaces.length}/10)`)}</div>
               </div>
             </div>
 
             {/* 84-Day Focus Contribution Heatmap */}
             <div style={{ marginTop: '1.75rem' }}>
               <div style={{ fontWeight: 700, fontSize: '0.9rem', marginBottom: '0.65rem' }}>
-                Biểu Đồ Đóng Góp Tập Trung (12 Tuần Gần Nhất)
+                {t('Focus Contribution Graph (Last 12 Weeks)', 'Biểu Đồ Đóng Góp Tập Trung (12 Tuần Gần Nhất)')}
               </div>
               <div
                 style={{
@@ -234,7 +239,7 @@ export const PublicProfilePage: React.FC<PublicProfilePageProps> = ({ username, 
                 {cells.map((c) => (
                   <div
                     key={c.date}
-                    title={`${c.date}: ${c.minutes} phút tập trung`}
+                    title={t(`${c.date}: ${c.minutes} focus mins`, `${c.date}: ${c.minutes} phút tập trung`)}
                     style={{
                       aspectRatio: '1',
                       borderRadius: '4px',

@@ -1,10 +1,10 @@
 import React, { Suspense, useState, useEffect, useCallback } from 'react';
-import { ShieldCheck } from 'lucide-react';
+import { Globe, ShieldCheck } from 'lucide-react';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { LocaleProvider, useLocale } from './context/LocaleContext';
 import { CommunityRulesModal } from './components/rules/CommunityRulesModal';
 import {
   COMMUNITY_RULES_VERSION,
-  getCommunityRulesConsent,
   hasAcceptedCommunityRules,
 } from '../shared/data/communityRules';
 import { SpaceConfig, SpaceEntity } from '../shared/types/space';
@@ -12,7 +12,7 @@ import {
   detectGraphicsCapabilities,
   GraphicsCapabilities,
 } from './scene/capabilities/WebGPUCapability';
-import { getBuiltInSpaceMeta } from './scene/framework/SpaceCatalogMeta';
+import { getBuiltInSpaceMeta, getLocalizedSpaceMeta } from './scene/framework/SpaceCatalogMeta';
 import { telemetryClient } from './services/telemetryClient';
 import { useViewportProfile } from './hooks/useViewportProfile';
 import { useViewerHudStyles } from './components/viewer/viewerHudTokens';
@@ -115,6 +115,7 @@ const LandingPage: React.FC<{ onNavigate: (path: string, spaceEntity?: SpaceEnti
   const vp = useViewportProfile();
   const isTouchUi = vp.isCoarsePointer || vp.isMobile;
   const { user, logout } = useAuth();
+  const { locale, setLocale: handleLocaleChange, t } = useLocale();
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
   const [importModalOpen, setImportModalOpen] = useState(false);
@@ -299,7 +300,9 @@ const LandingPage: React.FC<{ onNavigate: (path: string, spaceEntity?: SpaceEnti
                   textOverflow: 'ellipsis',
                 }}
               >
-                Surreal 3D Art Spaces for Study &amp; Relaxation
+                {locale === 'vi'
+                  ? 'Không gian Nghệ thuật 3D cho Học tập & Thư giãn'
+                  : 'Surreal 3D Art Spaces for Study & Relaxation'}
               </span>
             )}
           </div>
@@ -314,6 +317,48 @@ const LandingPage: React.FC<{ onNavigate: (path: string, spaceEntity?: SpaceEnti
             width: vp.isMobilePortrait ? '100%' : 'auto',
           }}
         >
+          <div
+            role="group"
+            aria-label={locale === 'vi' ? 'Chọn ngôn ngữ' : 'Select language'}
+            data-testid="landing-locale-switcher"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.2rem',
+              padding: '0.2rem',
+              borderRadius: '10px',
+              border: '1px solid rgba(255, 255, 255, 0.09)',
+              background: 'rgba(12, 14, 18, 0.66)',
+              backdropFilter: 'blur(20px) saturate(140%)',
+              WebkitBackdropFilter: 'blur(20px) saturate(140%)',
+            }}
+          >
+            <Globe size={14} style={{ color: '#9ca3af', marginLeft: '0.35rem', marginRight: '0.15rem', flexShrink: 0 }} />
+            {(['en', 'vi'] as const).map((code) => {
+              const active = locale === code;
+              return (
+                <button
+                  key={code}
+                  type="button"
+                  data-testid={`landing-locale-${code}`}
+                  onClick={() => handleLocaleChange(code)}
+                  style={{
+                    padding: isTouchUi ? '0.38rem 0.6rem' : '0.28rem 0.52rem',
+                    borderRadius: '7px',
+                    border: 'none',
+                    background: active ? 'rgba(56, 189, 248, 0.24)' : 'transparent',
+                    color: active ? '#e0f2fe' : '#94a3b8',
+                    fontSize: '0.76rem',
+                    fontWeight: active ? 700 : 500,
+                    cursor: 'pointer',
+                    textTransform: 'uppercase',
+                  }}
+                >
+                  {code}
+                </button>
+              );
+            })}
+          </div>
           <button
             type="button"
             data-testid="landing-rules-btn"
@@ -338,7 +383,7 @@ const LandingPage: React.FC<{ onNavigate: (path: string, spaceEntity?: SpaceEnti
             }}
           >
             <ShieldCheck size={15} style={{ color: '#9ca3af', flexShrink: 0 }} />
-            <span>Quy tắc &amp; Điều khoản</span>
+            <span>{locale === 'vi' ? 'Quy tắc & Điều khoản' : 'Rules & Terms'}</span>
           </button>
           {user ? (
             <>
@@ -511,7 +556,10 @@ const LandingPage: React.FC<{ onNavigate: (path: string, spaceEntity?: SpaceEnti
               letterSpacing: '-0.03em',
             }}
           >
-            Step inside living paintings for deep focus &amp; tranquility.
+            {t(
+              'Step inside living paintings for deep focus & tranquility.',
+              'Bước vào những bức tranh sống cho sự tập trung sâu và thư thái.'
+            )}
           </div>
           <p
             style={{
@@ -521,8 +569,10 @@ const LandingPage: React.FC<{ onNavigate: (path: string, spaceEntity?: SpaceEnti
               lineHeight: 1.6,
             }}
           >
-            Explore non-pixel surreal 3D environments in first-person or let the autonomous glider camera
-            carry you across swirling skies and windswept hills with gapless ambient soundscapes.
+            {t(
+              'Explore surreal 3D environments in first-person or let the autonomous glider camera carry you across swirling skies and windswept hills with gapless ambient soundscapes.',
+              'Khám phá không gian 3D nghệ thuật ở góc nhìn thứ nhất hoặc để camera lướt tự động đưa bạn qua những bầu trời sao xoáy và đồi gió lộng cùng âm thanh thư giãn liền mạch.'
+            )}
           </p>
         </div>
 
@@ -534,7 +584,13 @@ const LandingPage: React.FC<{ onNavigate: (path: string, spaceEntity?: SpaceEnti
             gap: vp.isMobile ? '1.15rem' : '2rem',
           }}
         >
-          {spaces.map((space) => (
+          {spaces.map((space) => {
+            const builtInMeta = getBuiltInSpaceMeta().find((m) => m.slug === space.slug);
+            const localized = builtInMeta ? getLocalizedSpaceMeta(builtInMeta, locale) : null;
+            const displayName = localized ? localized.name : space.name;
+            const displayDesc = localized ? localized.description : space.description;
+            const displayTags = localized ? localized.tags : space.tags;
+            return (
             <div
               key={space.id}
               style={{
@@ -560,7 +616,7 @@ const LandingPage: React.FC<{ onNavigate: (path: string, spaceEntity?: SpaceEnti
                 }}
               >
                 <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
-                  {space.tags.map((tag) => (
+                  {displayTags.map((tag) => (
                     <span
                       key={tag}
                       style={{
@@ -599,7 +655,7 @@ const LandingPage: React.FC<{ onNavigate: (path: string, spaceEntity?: SpaceEnti
                     fontWeight: 700,
                   }}
                 >
-                  {space.name}
+                  {displayName}
                 </h3>
                 <p
                   style={{
@@ -610,7 +666,7 @@ const LandingPage: React.FC<{ onNavigate: (path: string, spaceEntity?: SpaceEnti
                     flex: 1,
                   }}
                 >
-                  {space.description}
+                  {displayDesc}
                 </p>
 
                 <a
@@ -620,7 +676,7 @@ const LandingPage: React.FC<{ onNavigate: (path: string, spaceEntity?: SpaceEnti
                   onFocus={preloadSpaceViewer}
                   onClick={(e) => {
                     e.preventDefault();
-                    handleEnterSpace(space);
+                    handleEnterSpace({ ...space, name: displayName });
                   }}
                   style={{
                     display: 'inline-flex',
@@ -636,11 +692,12 @@ const LandingPage: React.FC<{ onNavigate: (path: string, spaceEntity?: SpaceEnti
                     textDecoration: 'none',
                   }}
                 >
-                  Enter {space.name} →
+                  {t(`Enter ${displayName} →`, `Vào ${displayName} →`)}
                 </a>
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
       </main>
 
@@ -689,14 +746,14 @@ const LandingPage: React.FC<{ onNavigate: (path: string, spaceEntity?: SpaceEnti
           }}
         >
           <ShieldCheck size={15} />
-          <span>Quy tắc &amp; Điều khoản</span>
+          <span>{locale === 'vi' ? 'Quy tắc & Điều khoản' : 'Rules & Terms'}</span>
         </button>
       </footer>
 
       <CommunityRulesModal
         isOpen={rulesModalOpen}
         mode={rulesModalMode}
-        locale={getCommunityRulesConsent()?.locale}
+        locale={locale}
         targetSpaceName={pendingSpace?.name}
         onAccept={() => {
           const target = pendingSpace;
@@ -851,62 +908,64 @@ export default function App() {
   const isAdminRoute = pathname === '/admin' || pathname.startsWith('/admin/');
 
   return (
-    <AuthProvider>
-      {isAdminRoute ? (
-        <Suspense
-          fallback={
-            <div style={{ minHeight: '100dvh', background: '#020617', color: '#94a3b8', padding: '3rem', textAlign: 'center' }}>
-              Đang tải giao diện Admin...
-            </div>
-          }
-        >
-          <AdminDashboard onNavigate={navigate} onOpenLogin={() => setAdminAuthOpen(true)} />
-          {adminAuthOpen && (
-            <AuthModal
-              isOpen={adminAuthOpen}
-              initialMode="login"
-              onClose={() => setAdminAuthOpen(false)}
+    <LocaleProvider>
+      <AuthProvider>
+        {isAdminRoute ? (
+          <Suspense
+            fallback={
+              <div style={{ minHeight: '100dvh', background: '#020617', color: '#94a3b8', padding: '3rem', textAlign: 'center' }}>
+                Loading Admin Dashboard...
+              </div>
+            }
+          >
+            <AdminDashboard onNavigate={navigate} onOpenLogin={() => setAdminAuthOpen(true)} />
+            {adminAuthOpen && (
+              <AuthModal
+                isOpen={adminAuthOpen}
+                initialMode="login"
+                onClose={() => setAdminAuthOpen(false)}
+              />
+            )}
+          </Suspense>
+        ) : profileMatch ? (
+          <Suspense
+            fallback={
+              <div style={{ minHeight: '100dvh', background: '#020617', color: '#94a3b8', padding: '3rem', textAlign: 'center' }}>
+                Loading Focus Profile...
+              </div>
+            }
+          >
+            <PublicProfilePage username={decodeURIComponent(profileMatch[1])} onNavigate={navigate} />
+          </Suspense>
+        ) : activeSpaceSlug ? (
+          <Suspense
+            fallback={
+              <div
+                style={{
+                  minHeight: '100dvh',
+                  background: '#020617',
+                  color: '#94a3b8',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontFamily: 'system-ui, -apple-system, sans-serif',
+                }}
+              >
+                Initializing 3D Space...
+              </div>
+            }
+          >
+            <SpaceViewer
+              slug={decodeURIComponent(activeSpaceSlug)}
+              initialSpaceEntity={selectedSpaceEntity}
+              onNavigate={navigate}
+              embedMode={isEmbedMode}
             />
-          )}
-        </Suspense>
-      ) : profileMatch ? (
-        <Suspense
-          fallback={
-            <div style={{ minHeight: '100dvh', background: '#020617', color: '#94a3b8', padding: '3rem', textAlign: 'center' }}>
-              Đang tải hồ sơ tập trung...
-            </div>
-          }
-        >
-          <PublicProfilePage username={decodeURIComponent(profileMatch[1])} onNavigate={navigate} />
-        </Suspense>
-      ) : activeSpaceSlug ? (
-        <Suspense
-          fallback={
-            <div
-              style={{
-                minHeight: '100dvh',
-                background: '#020617',
-                color: '#94a3b8',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontFamily: 'system-ui, -apple-system, sans-serif',
-              }}
-            >
-              Đang khởi tạo không gian 3D...
-            </div>
-          }
-        >
-          <SpaceViewer
-            slug={decodeURIComponent(activeSpaceSlug)}
-            initialSpaceEntity={selectedSpaceEntity}
-            onNavigate={navigate}
-            embedMode={isEmbedMode}
-          />
-        </Suspense>
-      ) : (
-        <LandingPage onNavigate={navigate} />
-      )}
-    </AuthProvider>
+          </Suspense>
+        ) : (
+          <LandingPage onNavigate={navigate} />
+        )}
+      </AuthProvider>
+    </LocaleProvider>
   );
 }

@@ -100,14 +100,14 @@ export const COMMUNITY_RULES_CONTENT: Record<CommunityRulesLocale, CommunityRule
           {
             id: 'creative-copyright',
             number: '04',
-            title: 'Nội dung Sáng tạo & Bản quyền',
+            title: 'Bản quyền & Không sao chép',
             summary:
-              'Bảo vệ quyền tác giả và tính an toàn kỹ thuật cho mọi không gian 3D được tải lên.',
+              'Tôn trọng quyền sở hữu trí tuệ đối với toàn bộ không gian 3D, tài nguyên và mã nguồn trên Dreamerize.',
             points: [
-              'Chỉ nhập tệp GLB / 3DGS (.splat, .ply) thuộc quyền sở hữu của bạn hoặc có giấy phép sử dụng hợp lệ.',
-              'Không tải lên mô hình chứa mã độc, nội dung vi phạm pháp luật hoặc tài nguyên xâm phạm bản quyền.',
+              'Toàn bộ không gian 3D, kiến trúc, shader, âm thanh, hình ảnh và mã nguồn trên Dreamerize thuộc quyền sở hữu trí tuệ của nền tảng.',
+              'Nghiêm cấm sao chép, trích xuất (rip/scrape), nhân bản, phân phối lại hoặc khai thác thương mại dưới mọi hình thức khi chưa có sự cho phép bằng văn bản.',
             ],
-            referenceTag: 'Creator Integrity',
+            referenceTag: 'IP & No Copying',
           },
         ],
       },
@@ -227,14 +227,14 @@ export const COMMUNITY_RULES_CONTENT: Record<CommunityRulesLocale, CommunityRule
           {
             id: 'creative-copyright',
             number: '04',
-            title: 'Creative Content & Copyright',
+            title: 'Intellectual Property & No Copying',
             summary:
-              'Keep creator-imported 3D worlds lawful, safe, and respectful of intellectual property.',
+              'Respect the intellectual property rights of all 3D worlds, assets, and source code on Dreamerize.',
             points: [
-              'Only upload GLB or 3DGS (.splat, .ply) assets that you created or hold proper licensing to publish.',
-              'Never upload malicious payloads, harmful imagery, or infringing third-party 3D assets.',
+              'All 3D environments, architecture, shaders, audio, visuals, and source code on Dreamerize are protected intellectual property.',
+              'Copying, extracting (ripping/scraping), cloning, redistributing, or commercially exploiting any world, asset, or code without written permission is strictly prohibited.',
             ],
-            referenceTag: 'Creator Integrity',
+            referenceTag: 'IP & No Copying',
           },
         ],
       },
@@ -342,7 +342,7 @@ export function hasAcceptedCommunityRules(): boolean {
   return Boolean(consent && consent.accepted && consent.version === COMMUNITY_RULES_VERSION);
 }
 
-export function acceptCommunityRules(locale: CommunityRulesLocale = 'vi'): CommunityRulesConsent {
+export function acceptCommunityRules(locale: CommunityRulesLocale = 'en'): CommunityRulesConsent {
   const consent: CommunityRulesConsent = {
     version: COMMUNITY_RULES_VERSION,
     accepted: true,

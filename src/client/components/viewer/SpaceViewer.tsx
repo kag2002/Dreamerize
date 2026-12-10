@@ -90,15 +90,12 @@ import { AudioManager } from '../../scene/audio/AudioManager';
 import { IPointOfInterest, ISpace } from '../../scene/ISpace';
 import { CameraMode, SpaceConfig, SpaceEntity } from '../../../shared/types/space';
 import { useAuth } from '../../context/AuthContext';
+import { useLocale } from '../../context/LocaleContext';
 import { AvatarManager } from '../../scene/avatars/AvatarManager';
 import { createPixelContactSheetDataUrl } from '../../scene/avatars/PixelSpriteBakery';
 import { RoomClient } from '../../network/RoomClient';
 import { ProximityAudioEngine } from '../../audio/ProximityAudioEngine';
-import {
-  getInitialRoomLocale,
-  ROOM_DICTIONARY,
-  saveRoomLocale,
-} from '../../../shared/i18n/roomI18n';
+import { ROOM_DICTIONARY } from '../../../shared/i18n/roomI18n';
 import {
   computeAudioProximityGain,
   STUDY_HUB_HEIGHT,
@@ -353,7 +350,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
   const [cameraSpeedMultiplier, setCameraSpeedMultiplier] = useState<number>(1);
 
   // Virtual Spirit Meeting Room (Pixel Avatar + Multiplayer + SCAMPER) state
-  const [roomLocale, setRoomLocale] = useState<Locale>(() => getInitialRoomLocale());
+  const { locale: roomLocale, setLocale: handleRoomLocaleChange } = useLocale();
   const [showRoomLobby, setShowRoomLobby] = useState<boolean>(false);
   const [roomSnapshot, setRoomSnapshot] = useState<RoomStateSnapshot | null>(null);
   const [localPlayerId, setLocalPlayerId] = useState<string | null>(null);
@@ -1661,11 +1658,6 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
   const isInRoom = Boolean(roomSnapshot);
   const isVi = roomLocale === 'vi';
   const roomDict = ROOM_DICTIONARY[roomLocale];
-
-  const handleRoomLocaleChange = (nextLocale: Locale) => {
-    setRoomLocale(nextLocale);
-    saveRoomLocale(nextLocale);
-  };
 
   const handleOpenRoomLobby = () => {
     audioMgrRef.current?.resume();

@@ -89,12 +89,12 @@ export const starrySkyFragmentShader = /* glsl */ `
     return v * c + cross(k, v) * s + k * dot(k, v) * (1.0 - c);
   }
 
-  // Smooth solid-body-core 3D vortex: O(d^2) near center eliminates pole/zenith pinching completely
+  // Smooth solid-body-core 3D vortex: tight inner curl without pole/zenith pinching
   vec3 applyVortex3D(vec3 p, vec3 axis, float strength, float falloff, float timeShift) {
     vec3 diff = p - axis;
     float d2 = dot(diff, diff);
     float influence = exp(-d2 * falloff);
-    float coreZero = 1.0 - exp(-d2 * 5.8);
+    float coreZero = 1.0 - exp(-d2 * 14.0);
     float angle = strength * influence * coreZero + timeShift * influence * coreZero;
     return normalize(rotateAxis(p, axis, angle));
   }
@@ -110,73 +110,119 @@ export const starrySkyFragmentShader = /* glsl */ `
       fbm3(pDir * 2.55 + 1.75 * q + vec3(8.3, 2.8, 5.1) - 0.04 * t),
       fbm3(pDir * 2.55 + 1.75 * q + vec3(3.1, 6.7, 9.4) + 0.03 * t)
     );
-    return fbm3(pDir * 2.85 + 1.95 * r);
+    float baseFbm = fbm3(pDir * 2.85 + 1.95 * r);
+    // Horizontal wind-stream carrier modulated by organic noise so the two interlocking vortices
+    // visibly curl bright/dark sky streams into each other like Van Gogh's twin spiral heads.
+    float streamBand = 0.5 + 0.5 * sin(pDir.y * 7.5 + r.x * 2.8 + r.z * 1.8);
+    return mix(baseFbm, streamBand, 0.30);
+  }
+
+  // Six balanced 3D unit-sphere vortex centers across 360° (Van Gogh interlocking double-spiral)
+  vec3 applyVortexField(vec3 dir, float pulse, float swirlShift) {
+    // Iconic Van Gogh interlocking pair right above the church spire:
+    // v1 (large upper-left clockwise curl) + v2 (paired lower-right counter-clockwise curl tucked right into v1)
+    vec3 v1 = normalize(vec3(-0.06, 0.40, -0.91));
+    vec3 v2 = normalize(vec3( 0.20, 0.27, -0.94));
+    vec3 v3 = normalize(vec3(-0.62, 0.36, -0.69)); // Farther Western Eddy so it doesn't break the main S-wave
+    vec3 v4 = normalize(vec3( 0.76, 0.32,  0.56)); // South-Eastern Swirl (+X/+Z)
+    vec3 v5 = normalize(vec3(-0.62, 0.34,  0.71)); // Rear Milky Way Vortex (-X/+Z)
+    vec3 v6 = normalize(vec3(-0.88, 0.28, -0.38)); // Western Flank Eddy
+
+    // Sweeping horizontal S-wave shear before vortex curling so the stream curls smoothly into both eyes
+    vec3 p = dir;
+    float sWave = sin(p.x * 2.8 + 0.45) * 0.095;
+    p = normalize(p + vec3(0.0, sWave, 0.0));
+
+    // Compact vortex falloff so only the twin eyes curl tightly while outer tails flow openly into the sky
+    p = applyVortex3D(p, v1,  5.20 * pulse,  8.5,  0.85 * swirlShift);
+    p = applyVortex3D(p, v2, -4.60 * pulse, 10.5, -0.78 * swirlShift);
+    p = applyVortex3D(p, v3,  2.10 * pulse,  7.5,  0.45 * swirlShift);
+    p = applyVortex3D(p, v4,  2.30 * pulse,  6.5,  0.48 * swirlShift);
+    p = applyVortex3D(p, v5, -2.20 * pulse,  6.5, -0.45 * swirlShift);
+    p = applyVortex3D(p, v6,  1.95 * pulse,  7.0,  0.40 * swirlShift);
+    return p;
   }
 
   void main() {
     vec3 dir = normalize(vWorldPosition);
-    float t = uTime * 0.14 * uSwirlSpeed;
+    // Bounded time wrap prevents float32 precision drift during multi-hour sessions
+    float t = mod(uTime * 0.22 * uSwirlSpeed, 628.31853);
+    float pulse = 1.0 + 0.06 * sin(t * 2.2);
 
-    // Six balanced 3D unit-sphere vortex centers across 360° so no flank stretches into flat bands
-    vec3 v1 = normalize(vec3( 0.06, 0.38, -0.92)); // Great Central Starry Night Spiral (-Z)
-    vec3 v2 = normalize(vec3(-0.48, 0.31, -0.82)); // North-Western Counter-Swirl (lifted clear of mid-vista horizon)
-    vec3 v3 = normalize(vec3( 0.78, 0.32, -0.54)); // North-Eastern Swirl (+X/-Z)
-    vec3 v4 = normalize(vec3( 0.74, 0.30,  0.60)); // South-Eastern Swirl (+X/+Z)
-    vec3 v5 = normalize(vec3(-0.62, 0.34,  0.71)); // Rear Milky Way Vortex (-X/+Z)
-    vec3 v6 = normalize(vec3(-0.88, 0.28, -0.38)); // Western Flank Eddy
+    // Perpetual Dual-Phase Flow Advection (2-phase crossfade + spatial phase jitter):
+    // Flows continuously in one direction forever without over-winding or squeezing layers together.
+    float phaseJitter = snoise3(dir * 1.35) * 0.26;
+    float cycle = t * 0.14 + phaseJitter;
+    float phase0 = fract(cycle);
+    float phase1 = fract(cycle + 0.5);
+    // Smooth crossfade weight: 0 when phase0 is near 0.5 (peak clarity), 1 when phase0 nears 0/1 (reset)
+    float blendW = smoothstep(0.0, 1.0, abs(2.0 * phase0 - 1.0));
 
-    vec3 pDir = dir;
-    float pulse = 1.0 + 0.10 * sin(0.35 * uTime * uSwirlSpeed);
-    pDir = applyVortex3D(pDir, v1,  1.15 * pulse, 2.5,  0.18 * t);
-    pDir = applyVortex3D(pDir, v2, -0.82 * pulse, 3.0, -0.14 * t);
-    pDir = applyVortex3D(pDir, v3,  0.88 * pulse, 2.9,  0.15 * t);
-    pDir = applyVortex3D(pDir, v4,  0.96 * pulse, 2.7,  0.16 * t);
-    pDir = applyVortex3D(pDir, v5, -0.92 * pulse, 2.7, -0.15 * t);
-    pDir = applyVortex3D(pDir, v6,  0.78 * pulse, 3.2,  0.12 * t);
+    float shift0 = phase0 * 1.45;
+    float shift1 = phase1 * 1.45;
+    vec3 pDir0 = applyVortexField(dir, pulse, shift0);
+    vec3 pDir1 = applyVortexField(dir, pulse, shift1);
 
-    float flow = sampleFlow(pDir, t);
+    float flow0 = sampleFlow(pDir0, phase0 * 1.65);
+    float flow1 = sampleFlow(pDir1, phase1 * 1.65);
+    float flow = mix(flow0, flow1, blendW);
 
-    // Spherical-tangent finite-difference gradient for seam-free curved oil brushstrokes
-    float eps = 0.038;
-    float fx = sampleFlow(normalize(pDir + vec3(eps, 0.0, 0.0)), t) - flow;
-    float fy = sampleFlow(normalize(pDir + vec3(0.0, eps, 0.0)), t) - flow;
-    float fz = sampleFlow(normalize(pDir + vec3(0.0, 0.0, eps)), t) - flow;
+    // Primary active direction for lightweight tangent & ribbon evaluation (keeps GPU cost flat)
+    vec3 pDir = normalize(mix(pDir0, pDir1, blendW));
+
+    // Spherical-tangent finite-difference gradient for seam-free curved flow ribbons
+    float eps = 0.036;
+    float gradT = mix(phase0, phase1, blendW) * 1.65;
+    float fx = sampleFlow(normalize(pDir + vec3(eps, 0.0, 0.0)), gradT) - flow;
+    float fy = sampleFlow(normalize(pDir + vec3(0.0, eps, 0.0)), gradT) - flow;
+    float fz = sampleFlow(normalize(pDir + vec3(0.0, 0.0, eps)), gradT) - flow;
     vec3 grad3 = vec3(fx, fy, fz);
     vec3 surfGrad = grad3 - pDir * dot(grad3, pDir);
     vec3 flowTangent = normalize(cross(pDir, surfGrad + vec3(0.0001, 0.0002, 0.0001)));
 
-    // Anti-aliased painterly oil brushstroke ribbons flowing along the 3D curl stream
-    float ribbonPhase = flow * 26.0 + snoise3(pDir * 9.5) * 3.4 - t * 1.4;
-    float ribbonWave = sin(ribbonPhase);
-    float dashEnvelope = smoothstep(0.16, 0.84, snoise3(pDir * 16.5 - flowTangent * (t * 1.45)));
-    float impasto = smoothstep(-0.34, 0.84, ribbonWave) * (0.44 + 0.56 * dashEnvelope) * uImpastoStrength;
+    // Smooth continuous painterly flow ribbons (broad, airy bands — never overly dense)
+    float ribbonPhase0 = flow0 * 11.5 + snoise3(pDir0 * 6.5) * 2.0 - phase0 * 6.2831853;
+    float ribbonPhase1 = flow1 * 11.5 + snoise3(pDir1 * 6.5) * 2.0 - phase1 * 6.2831853;
+    float ribbonWave = mix(sin(ribbonPhase0), sin(ribbonPhase1), blendW);
+    float dash0 = smoothstep(0.18, 0.85, snoise3(pDir0 * 14.0 - flowTangent * (phase0 * 2.2)));
+    float dash1 = smoothstep(0.18, 0.85, snoise3(pDir1 * 14.0 - flowTangent * (phase1 * 2.2)));
+    float dashEnvelope = mix(dash0, dash1, blendW);
+    float impasto = smoothstep(-0.34, 0.84, ribbonWave) * (0.48 + 0.52 * dashEnvelope) * uImpastoStrength;
 
     // Rich Van Gogh nocturnal palette (linear RGB for HDR OutputPass ACESFilmic + sRGB)
     float heightFactor = clamp(dir.y * 1.15 + 0.12, 0.0, 1.0);
     vec3 baseSky = mix(uHorizonColor, mix(uBottomColor, uTopColor, heightFactor), smoothstep(0.0, 0.42, heightFactor));
 
-    vec3 deepCobalt = vec3(0.008, 0.048, 0.34);
-    baseSky = mix(baseSky, deepCobalt, smoothstep(0.22, 0.72, flow) * 0.72);
+    vec3 deepCobalt = vec3(0.006, 0.032, 0.24);
+    baseSky = mix(baseSky, deepCobalt, smoothstep(0.18, 0.68, flow) * 0.78);
 
-    float streamMask = smoothstep(0.35, 0.72, flow);
-    vec3 skyColor = mix(baseSky, uStreamColor * 0.75, streamMask * 0.82);
+    // Interwoven deep-blue and luminous ice-white/cream-blue streams
+    float streamMask = smoothstep(0.32, 0.70, flow);
+    vec3 skyColor = mix(baseSky, uStreamColor * 0.74, streamMask * 0.80);
+
+    float whiteWeave = smoothstep(0.10, 0.78, ribbonWave) * smoothstep(0.34, 0.72, flow) * (0.45 + 0.55 * dashEnvelope);
+    vec3 luminousWhiteBlue = vec3(0.74, 0.82, 0.88);
+    skyColor = mix(skyColor, luminousWhiteBlue, whiteWeave * 0.52);
+
+    float blueWeave = smoothstep(0.15, 0.82, -ribbonWave) * smoothstep(0.20, 0.70, flow);
+    skyColor = mix(skyColor, vec3(0.008, 0.042, 0.28), blueWeave * 0.44);
 
     // Warm yellow-ochre luminous wind curls & moonlit cyan ribbons (kept below bloom threshold)
     float safeBass = clamp(uBassEnergy, 0.0, 1.5);
-    float goldMask = smoothstep(0.56, 0.86, flow + impasto * 0.36);
-    skyColor = mix(skyColor, uHighlightColor * 0.62, goldMask * (0.50 + safeBass * 0.14));
+    float goldMask = smoothstep(0.56, 0.86, flow + impasto * 0.34);
+    skyColor = mix(skyColor, uHighlightColor * 0.62, goldMask * (0.48 + safeBass * 0.14));
 
     // Iconic Van Gogh Great Spiral Current arcing across the north hero sky toward the Crescent Moon
     float northArc = (1.0 - smoothstep(-0.65, 0.15, dir.z)) * smoothstep(0.05, 0.22, dir.y) * (1.0 - smoothstep(0.40, 0.84, dir.y));
     float spiralWaveY = 0.26 + 0.12 * sin(dir.x * 3.8 + 0.65) + 0.05 * cos(dir.x * 7.2 - t * 0.6);
     float currentBand = exp(-pow((dir.y - spiralWaveY) * 6.2, 2.0)) * northArc;
-    float currentStroke = smoothstep(-0.22, 0.86, sin(ribbonPhase * 1.15 + dir.x * 8.0)) * (0.45 + 0.55 * dashEnvelope);
+    float currentStroke = smoothstep(-0.22, 0.86, ribbonWave) * (0.45 + 0.55 * dashEnvelope);
     vec3 currentTint = mix(vec3(0.24, 0.56, 0.82), vec3(0.86, 0.78, 0.46), smoothstep(0.45, 0.88, flow + currentStroke * 0.25));
     skyColor = mix(skyColor, currentTint, currentBand * (0.36 + 0.46 * currentStroke));
 
     // Secondary lower northern horizon luminous wind ribbon visible behind the Alpilles in mid-vista & spawn
     float lowerNorthArc = (1.0 - smoothstep(-0.55, 0.25, dir.z)) * smoothstep(0.03, 0.14, dir.y) * (1.0 - smoothstep(0.16, 0.32, dir.y));
-    float lowerWave = smoothstep(-0.18, 0.82, sin(ribbonPhase * 0.95 - dir.x * 6.5)) * (0.42 + 0.58 * dashEnvelope);
+    float lowerWave = smoothstep(-0.18, 0.82, ribbonWave) * (0.42 + 0.58 * dashEnvelope);
     skyColor = mix(skyColor, vec3(0.20, 0.48, 0.78), lowerNorthArc * (0.24 + 0.34 * lowerWave));
 
     // Thick impasto oil ridge sheen & dark Prussian groove contrast between brush strokes

@@ -11,7 +11,6 @@ import {
   Scale,
   ShieldCheck,
   Sparkles,
-  UploadCloud,
   UserCheck,
   X,
 } from 'lucide-react';
@@ -23,6 +22,7 @@ import {
   hasAcceptedCommunityRules,
 } from '../../../shared/data/communityRules';
 import { useViewportProfile } from '../../hooks/useViewportProfile';
+import { useLocale } from '../../context/LocaleContext';
 
 export interface CommunityRulesModalProps {
   isOpen: boolean;
@@ -37,7 +37,7 @@ const RULE_ICONS: Record<string, React.ReactNode> = {
   'respect-serenity': <HeartHandshake size={15} strokeWidth={1.85} />,
   'safe-communication': <MessageSquare size={15} strokeWidth={1.85} />,
   'mindful-interaction': <Sparkles size={15} strokeWidth={1.85} />,
-  'creative-copyright': <UploadCloud size={15} strokeWidth={1.85} />,
+  'creative-copyright': <ShieldCheck size={15} strokeWidth={1.85} />,
   'accounts-guests': <UserCheck size={15} strokeWidth={1.85} />,
   'data-privacy': <Database size={15} strokeWidth={1.85} />,
   'visual-audio-comfort': <Eye size={15} strokeWidth={1.85} />,
@@ -69,18 +69,24 @@ export const CommunityRulesModal: React.FC<CommunityRulesModalProps> = ({
   onClose,
 }) => {
   const { isMobile, isMobilePortrait, isMobileLandscape, isCoarsePointer } = useViewportProfile();
+  const { locale: appLocale, setLocale: setAppLocale } = useLocale();
   const isTouch = isMobile || isCoarsePointer;
-  const [activeLocale, setActiveLocale] = useState<CommunityRulesLocale>(locale ?? 'vi');
+  const [activeLocale, setActiveLocale] = useState<CommunityRulesLocale>(locale ?? appLocale);
   const [activeTab, setActiveTab] = useState<CommunityRulesTab>('guidelines');
   const [agreed, setAgreed] = useState<boolean>(false);
 
   useEffect(() => {
     if (isOpen) {
-      setActiveLocale(locale ?? 'vi');
+      setActiveLocale(locale ?? appLocale);
       setActiveTab('guidelines');
       setAgreed(false);
     }
-  }, [isOpen, locale]);
+  }, [isOpen, locale, appLocale]);
+
+  const handleSelectLocale = (next: CommunityRulesLocale) => {
+    setActiveLocale(next);
+    setAppLocale(next);
+  };
 
   if (!isOpen) return null;
 
@@ -249,7 +255,7 @@ export const CommunityRulesModal: React.FC<CommunityRulesModalProps> = ({
                     key={loc}
                     type="button"
                     data-testid={`community-rules-locale-${loc}`}
-                    onClick={() => setActiveLocale(loc)}
+                    onClick={() => handleSelectLocale(loc)}
                     style={{
                       padding: isTouch ? '0.42rem 0.62rem' : '0.24rem 0.52rem',
                       minHeight: isTouch ? '36px' : undefined,

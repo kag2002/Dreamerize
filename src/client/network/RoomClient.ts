@@ -1,4 +1,5 @@
 import { RoomSimulation } from '../../shared/simulation/RoomSimulation';
+import { decodeCrowdDeltaFrame } from '../../shared/simulation/CrowdDeltaCodec';
 import type {
   AvatarAnimState,
   CharacterId,
@@ -12,6 +13,7 @@ import type {
   InteractionId,
   LocomotionMode,
   PlayerRole,
+  QueueStatusPayload,
   RoomEvent,
   RoomMetaPatch,
   RoomStateSnapshot,
@@ -48,6 +50,7 @@ type EventsListener = (events: RoomEvent[]) => void;
 type PublicRoomsListener = (rooms: RoomSummary[]) => void;
 type ConnectionListener = (status: RoomConnectionStatus) => void;
 type ErrorListener = (error: RoomErrorPayload) => void;
+type QueueStatusListener = (queue: QueueStatusPayload | null) => void;
 
 const MOVE_THROTTLE_MS = 50; // ~20 Hz
 const SANDBOX_FALLBACK_TIMEOUT_MS = 1200;
@@ -58,7 +61,7 @@ const EARLY_BUFFER_TTL_MS = 2500;
 const RATE_LIMIT_PAUSE_MS = 900;
 const MAX_INCOMING_WS_FRAME_CHARS = 256 * 1024;
 const MAX_RECONNECT_ATTEMPTS = 12;
-const MAX_CLIENT_PLAYERS = 256;
+const MAX_CLIENT_PLAYERS = 1500;
 const MAX_CLIENT_EVENTS_PER_FRAME = 128;
 const MAX_CLIENT_ROOMS = 200;
 
@@ -77,10 +80,14 @@ function isValidServerSnapshot(snap: unknown): snap is RoomStateSnapshot {
   );
 }
 
-function isAllowedClientWsUrl(rawUrl: string, pageProtocol: string): boolean {
+export function isAllowedClientWsUrl(rawUrl: string, pageProtocol: string): boolean {
+  if (!rawUrl || rawUrl.length > 512 || /[\u0000-\u001F\u007F]/.test(rawUrl)) {
+    return false;
+  }
   try {
     const parsed = new URL(rawUrl);
     if (parsed.protocol !== 'ws:' && parsed.protocol !== 'wss:') return false;
+    if (parsed.username || parsed.password) return false;
     if (pageProtocol === 'https:' && parsed.protocol !== 'wss:') {
       const h = parsed.hostname;
       if (h !== 'localhost' && h !== '127.0.0.1' && h !== '[::1]') return false;
@@ -97,6 +104,8 @@ export class RoomClient {
   private playerId: string | null = null;
   private latestSnapshot: RoomStateSnapshot | null = null;
   private publicRooms: RoomSummary[] = [];
+  private queueStatus: QueueStatusPayload | null = null;
+  private readonly queueListeners = new Set<QueueStatusListener>();
 
   private hasJoinedWs = false;
   private intentionalLeave = false;
@@ -272,8 +281,14 @@ export class RoomClient {
       }
     };
 
+    socket.binaryType = 'arraybuffer';
     socket.onmessage = (event: MessageEvent) => {
       if (this.ws !== socket) return;
+      if (event.data instanceof ArrayBuffer) {
+        if (event.data.byteLength > MAX_INCOMING_WS_FRAME_CHARS) return;
+        this.handleBinaryCrowdDelta(new Uint8Array(event.data));
+        return;
+      }
       if (typeof event.data !== 'string' || event.data.length > MAX_INCOMING_WS_FRAME_CHARS) return;
       let parsed: unknown;
       try {
@@ -684,9 +699,69 @@ export class RoomClient {
     } catch {}
   }
 
+  private handleBinaryCrowdDelta(bytes: Uint8Array): void {
+    const base = this.latestSnapshot;
+    if (!base) return;
+    let decoded;
+    try {
+      decoded = decodeCrowdDeltaFrame(bytes);
+    } catch {
+      return;
+    }
+    if (decoded.records.length === 0) return;
+
+    const players = base.players;
+    for (let i = 0; i < decoded.records.length; i++) {
+      const rec = decoded.records[i];
+      const idx = rec.slotId - 1;
+      if (idx < 0 || idx >= players.length) continue;
+      const p = players[idx];
+      p.pos[0] = rec.pos[0];
+      p.pos[1] = rec.pos[1];
+      p.pos[2] = rec.pos[2];
+      p.vel[0] = rec.vel[0];
+      p.vel[1] = rec.vel[1];
+      p.facing = rec.facing;
+      p.studying = rec.isStudying;
+    }
+
+    this.emitSnapshot(base);
+  }
+
+  public onQueueStatus(listener: QueueStatusListener): () => void {
+    this.queueListeners.add(listener);
+    listener(this.queueStatus);
+    return () => {
+      this.queueListeners.delete(listener);
+    };
+  }
+
+  public leaveQueue(): void {
+    this.queueStatus = null;
+    for (const l of this.queueListeners) l(null);
+    if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+      this.ws.send(JSON.stringify({ type: 'leave_queue' } satisfies ClientMessage));
+    }
+  }
+
+  private setQueueStatus(next: QueueStatusPayload | null): void {
+    this.queueStatus = next;
+    for (const l of this.queueListeners) l(next);
+  }
+
   private handleServerMessage(msg: ServerMessage): void {
     switch (msg.type) {
+      case 'queue_status': {
+        this.clearFallbackTimer();
+        this.setQueueStatus(msg.queue);
+        break;
+      }
+      case 'queue_admitted': {
+        this.setQueueStatus(null);
+        break;
+      }
       case 'joined_room': {
+        this.setQueueStatus(null);
         if (typeof msg.playerId !== 'string' || !msg.playerId || !isValidServerSnapshot(msg.snapshot)) {
           return;
         }

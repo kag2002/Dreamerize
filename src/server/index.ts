@@ -1,9 +1,11 @@
 import http from 'node:http';
 import { app } from './app';
-import { PORT } from './config';
+import { DATABASE_URL, PORT, REDIS_URL } from './config';
 import { runMigrations } from './db/migrations';
 import { seedDatabase } from './db/seed';
 import { closeDatabase, getDatabase } from './db/connection';
+import { closePgPool, getPgPool, runPgMigrations } from './db/pgConnection';
+import { closeRedisClient, getRedisClient, RedisRoomDirectory } from './infra/redis';
 import { attachRoomWebSocketServer } from './realtime/wsServer';
 import { telemetryService } from './services/telemetryService';
 import { processDueStudySchedules } from './services/notificationService';
@@ -32,6 +34,28 @@ server.maxRequestsPerSocket = 1000;
 const wsHandle = attachRoomWebSocketServer(server);
 telemetryService.attachRealtimeSources(wsHandle.roomManager, wsHandle.wss);
 
+if (DATABASE_URL) {
+  runPgMigrations(getPgPool(DATABASE_URL))
+    .then(() => console.log('PostgreSQL connected and migrations verified.'))
+    .catch((err) => console.error('PostgreSQL startup initialization failed:', err));
+}
+
+let redisHeartbeatTimer: NodeJS.Timeout | null = null;
+if (REDIS_URL) {
+  const redis = getRedisClient(REDIS_URL);
+  if (redis) {
+    const directory = new RedisRoomDirectory(redis);
+    const nodeId = process.env.NODE_ID || `node-${process.pid}`;
+    redisHeartbeatTimer = setInterval(() => {
+      directory.reportNodeCcu(nodeId, wsHandle.wss.clients.size).catch(() => {
+        // ignore transient redis errors
+      });
+    }, 10_000);
+    redisHeartbeatTimer.unref();
+    console.log(`Redis connected (${nodeId} CCU heartbeat enabled).`);
+  }
+}
+
 const scheduleReminderTimer = setInterval(() => {
   processDueStudySchedules().catch((err) => {
     console.warn('Study schedule reminder tick failed:', err);
@@ -49,14 +73,17 @@ const gracefulShutdown = (signal: string) => {
   shuttingDown = true;
   console.log(`Received ${signal}; shutting down Dreamerize server...`);
   clearInterval(scheduleReminderTimer);
+  if (redisHeartbeatTimer) clearInterval(redisHeartbeatTimer);
   wsHandle.close();
   server.close(() => {
-    try {
-      closeDatabase();
-    } catch {
-      // ignore close errors during exit
-    }
-    process.exit(0);
+    Promise.allSettled([closePgPool(), closeRedisClient()]).finally(() => {
+      try {
+        closeDatabase();
+      } catch {
+        // ignore close errors during exit
+      }
+      process.exit(0);
+    });
   });
   setTimeout(() => process.exit(1), 5_000).unref();
 };

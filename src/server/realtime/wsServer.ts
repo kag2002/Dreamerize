@@ -10,9 +10,10 @@ export const ROOM_TICK_INTERVAL_MS = 1000 / ROOM_TICK_RATE_HZ;
 export const WS_MAX_PAYLOAD_BYTES = 16 * 1024;
 export const WS_RATE_LIMIT_BURST = 90;
 export const WS_RATE_LIMIT_REFILL_PER_SEC = 60;
-export const WS_MAX_CONNECTIONS_PER_IP = 16;
+export const WS_MAX_CONNECTIONS_PER_IP = 200;
 export const WS_MAX_TOTAL_CONNECTIONS = 1000;
 export const WS_HEARTBEAT_INTERVAL_MS = 30_000;
+export const WS_MAX_BUFFERED_BYTES = 512 * 1024;
 
 export interface RoomWebSocketOptions {
   allowedOrigins?: Set<string>;
@@ -100,7 +101,7 @@ export function isAllowedWsOrigin(
 }
 
 function sendError(ws: WebSocket, code: string, message: string): void {
-  if (ws.readyState === WebSocket.OPEN) {
+  if (ws.readyState === WebSocket.OPEN && ws.bufferedAmount < WS_MAX_BUFFERED_BYTES) {
     const payload: ServerMessage = { type: 'error', code, message };
     ws.send(JSON.stringify(payload));
   }
@@ -176,6 +177,7 @@ export function attachRoomWebSocketServer(
     server: httpServer,
     path: '/ws',
     maxPayload: WS_MAX_PAYLOAD_BYTES,
+    perMessageDeflate: false,
     verifyClient: (info, done) => {
       const origin = info.req.headers.origin;
       if (!isAllowedWsOrigin(origin, allowedOrigins, info.req.headers.host)) {
@@ -205,7 +207,7 @@ export function attachRoomWebSocketServer(
 
   const heartbeatTimer = setInterval(() => {
     for (const client of wss.clients) {
-      if (aliveSockets.get(client) === false) {
+      if (aliveSockets.get(client) === false || client.bufferedAmount > WS_MAX_BUFFERED_BYTES) {
         client.terminate();
         continue;
       }

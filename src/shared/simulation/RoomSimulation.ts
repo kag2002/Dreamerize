@@ -822,7 +822,7 @@ export class RoomSimulation {
         ? idx * 2.39996
         : (i / safeCount) * Math.PI * 2 + (idx % 3) * 0.25;
       const radius = useSpiral
-        ? Math.min(55, Math.max(3.0, 2.2 * Math.sqrt(idx + 1)))
+        ? Math.min(220, Math.max(3.0, 2.2 * Math.sqrt(idx + 1)))
         : 3.0;
       const pos: [number, number, number] = [
         this.spawnCenter[0] + Math.cos(angle) * radius,

@@ -12,6 +12,10 @@ import { telemetryService } from './services/telemetryService';
 import { errorHandler } from './middleware/errorHandler';
 import { createMusicStreamMiddleware } from './middleware/musicStream';
 import { createGzipMiddleware } from './middleware/compression';
+import {
+  createCsrfOriginGuard,
+  createPrototypePollutionGuard,
+} from './middleware/securityHardening';
 
 import { NODE_ENV } from './config';
 
@@ -94,6 +98,8 @@ export function createApp(): Express {
   );
   app.use(cookieParser());
   app.use(express.json({ limit: '100kb' }));
+  app.use(createPrototypePollutionGuard());
+  app.use('/api', createCsrfOriginGuard());
   app.use(createGzipMiddleware());
   app.use(telemetryService.middleware());
 

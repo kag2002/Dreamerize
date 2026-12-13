@@ -25,6 +25,11 @@ import {
 import { ISpace } from '../ISpace';
 import { CameraController } from '../camera/CameraController';
 import {
+  DEFAULT_MAX_HERO_AVATARS,
+  InstancedCrowdRenderer,
+  partitionCrowdByDistance,
+} from './InstancedCrowdRenderer';
+import {
   createSharedShadowGeometry,
   createSharedShadowTexture,
   PixelAvatarEntity,
@@ -139,6 +144,8 @@ export class AvatarManager {
   private shadowMat: THREE.MeshBasicMaterial | null = null;
   private shadowInstancedMesh: THREE.InstancedMesh | null = null;
   private shadowCapacity = 0;
+  private crowdRenderer: InstancedCrowdRenderer | null = null;
+  private crowdPlayers: SpiritPlayerState[] = [];
   private frameCounter = 0;
 
   private onKeyDownBound: ((e: KeyboardEvent) => void) | null = null;
@@ -767,9 +774,27 @@ export class AvatarManager {
     this.localPlayerId = localPlayerId;
     const nowMs = performance.now();
 
+    const { heroPlayers, crowdPlayers } = partitionCrowdByDistance(
+      snapshot.players,
+      localPlayerId,
+      this.localPos.x,
+      this.localPos.z,
+      DEFAULT_MAX_HERO_AVATARS,
+    );
+    this.crowdPlayers = crowdPlayers;
+
+    if (crowdPlayers.length > 0) {
+      if (!this.crowdRenderer) {
+        this.crowdRenderer = new InstancedCrowdRenderer(this.scene);
+      }
+      this.crowdRenderer.update(crowdPlayers, nowMs, this.groundHeightGetter);
+    } else if (this.crowdRenderer) {
+      this.crowdRenderer.update([], nowMs);
+    }
+
     this.activePlayerIds.clear();
-    for (let i = 0; i < snapshot.players.length; i++) {
-      this.activePlayerIds.add(snapshot.players[i].id);
+    for (let i = 0; i < heroPlayers.length; i++) {
+      this.activePlayerIds.add(heroPlayers[i].id);
     }
     for (const [id, entity] of this.entities) {
       if (!this.activePlayerIds.has(id)) {
@@ -780,7 +805,7 @@ export class AvatarManager {
       }
     }
 
-    for (const player of snapshot.players) {
+    for (const player of heroPlayers) {
       const isLocal = localPlayerId !== null && player.id === localPlayerId;
       let entity = this.entities.get(player.id);
 
@@ -1298,6 +1323,10 @@ export class AvatarManager {
     this.stepClientStudySlots(dt, nowWallMs);
     this.stepClientLocalBoops(nowMs);
     this.stepClientMicroEvent(nowWallMs);
+
+    if (this.crowdRenderer && this.crowdPlayers.length > 0) {
+      this.crowdRenderer.update(this.crowdPlayers, nowMs, this.groundHeightGetter);
+    }
 
     if (this.localSustainedVfx) {
       if (nowMs >= this.localSustainedVfx.expiresAt) {
@@ -1838,6 +1867,11 @@ export class AvatarManager {
       entity.dispose();
     }
     this.entities.clear();
+    if (this.crowdRenderer) {
+      this.crowdRenderer.dispose();
+      this.crowdRenderer = null;
+    }
+    this.crowdPlayers = [];
     if (this.shadowInstancedMesh) {
       this.scene.remove(this.shadowInstancedMesh);
       this.shadowInstancedMesh.dispose();

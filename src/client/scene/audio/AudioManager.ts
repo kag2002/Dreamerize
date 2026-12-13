@@ -1,4 +1,5 @@
 import { IAudioManager, AudioConfig, MusicGenre, MusicTrackId, MusicTrackMeta } from '../../../shared/types/space';
+import { resolveMediaUrl } from '../../../shared/media/mediaUrl';
 import { ProceduralAmbientSynth, MUSIC_TRACK_CATALOG } from './ProceduralAmbientSynth';
 
 export { MUSIC_TRACK_CATALOG };
@@ -91,6 +92,33 @@ export function createShuffledPlaylistQueue(
 export type TrackRating = 'like' | 'dislike';
 
 const TRACK_RATINGS_STORAGE_KEY = 'dreamerize_track_ratings_v1';
+const MAX_TRACK_RATINGS = 256;
+const MAX_TRACK_RATING_KEY_LENGTH = 512;
+const FORBIDDEN_RATING_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+export function isSafeTrackRatingKey(key: string): boolean {
+  return (
+    typeof key === 'string' &&
+    key.length > 0 &&
+    key.length <= MAX_TRACK_RATING_KEY_LENGTH &&
+    !FORBIDDEN_RATING_KEYS.has(key)
+  );
+}
+
+export function sanitizeTrackRatings(input: unknown): Record<string, TrackRating> {
+  const out = Object.create(null) as Record<string, TrackRating>;
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return out;
+  let count = 0;
+  for (const [k, v] of Object.entries(input as Record<string, unknown>)) {
+    if (count >= MAX_TRACK_RATINGS) break;
+    if (!isSafeTrackRatingKey(k)) continue;
+    if (v === 'like' || v === 'dislike') {
+      out[k] = v;
+      count++;
+    }
+  }
+  return out;
+}
 
 export function formatTrackTitleFromUrl(url: string): string {
   const clean = url.split('?')[0].split('#')[0];
@@ -101,17 +129,12 @@ export function formatTrackTitleFromUrl(url: string): string {
 
 function loadTrackRatings(): Record<string, TrackRating> {
   try {
-    if (typeof window === 'undefined' || !window.localStorage) return {};
+    if (typeof window === 'undefined' || !window.localStorage) return Object.create(null);
     const raw = window.localStorage.getItem(TRACK_RATINGS_STORAGE_KEY);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw) as Record<string, unknown>;
-    const out: Record<string, TrackRating> = {};
-    for (const [k, v] of Object.entries(parsed)) {
-      if (v === 'like' || v === 'dislike') out[k] = v;
-    }
-    return out;
+    if (!raw || raw.length > 65536) return Object.create(null);
+    return sanitizeTrackRatings(JSON.parse(raw));
   } catch {
-    return {};
+    return Object.create(null);
   }
 }
 
@@ -216,10 +239,16 @@ export class AudioManager implements IAudioManager {
   }
 
   public setTrackRating(url: string, rating: TrackRating | null): void {
-    if (!url) return;
+    if (!isSafeTrackRatingKey(url)) return;
     if (rating === null) {
       delete this.trackRatings[url];
     } else {
+      if (!(url in this.trackRatings)) {
+        const keys = Object.keys(this.trackRatings);
+        if (keys.length >= MAX_TRACK_RATINGS) {
+          delete this.trackRatings[keys[0]];
+        }
+      }
       this.trackRatings[url] = rating;
     }
     saveTrackRatings(this.trackRatings);
@@ -625,10 +654,11 @@ export class AudioManager implements IAudioManager {
   }
 
   private async loadBufferAndPlay(
-    sourceUrl: string,
+    rawSourceUrl: string,
     loop: boolean,
     token: number = this.playbackToken
   ): Promise<void> {
+    const sourceUrl = resolveMediaUrl(rawSourceUrl);
     if (!this.ctx || !this.isSafeAudioSourceUrl(sourceUrl)) return;
 
     const isPlaylist = this.activePlaylist.length > 1;

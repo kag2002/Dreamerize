@@ -848,6 +848,9 @@ export const ClientMessageSchema = z.discriminatedUnion('type', [
     count: z.number().int().min(1).max(12).optional(),
   }),
   z.object({
+    type: z.literal('leave_queue'),
+  }),
+  z.object({
     type: z.literal('ping'),
     t: z.number(),
   }),
@@ -878,7 +881,25 @@ export interface RoomMetaPatch {
   studyHub?: [number, number, number] | null;
 }
 
+export interface QueueStatusPayload {
+  spaceSlug: string;
+  position: number;
+  queueLength: number;
+  activeUsers: number;
+  estimatedWaitSec: number;
+  reason: 'searching_room' | 'server_full' | 'room_full';
+}
+
 export type ServerMessage =
+  | {
+      type: 'queue_status';
+      queue: QueueStatusPayload;
+    }
+  | {
+      type: 'queue_admitted';
+      spaceSlug: string;
+      roomCode: string;
+    }
   | {
       type: 'joined_room';
       playerId: string;

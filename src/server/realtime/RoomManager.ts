@@ -1,5 +1,7 @@
 import { randomInt } from 'node:crypto';
 import { RoomSimulation } from '../../shared/simulation/RoomSimulation';
+import { AdmissionQueue } from './AdmissionQueue';
+import { PrivateRoomGuard } from './PrivateRoomGuard';
 import {
   ClientMessage,
   IRoomRegistry,
@@ -79,6 +81,40 @@ export class RoomManager implements IRoomRegistry {
   private rooms = new Map<string, RoomInstance>();
   private clientToRoom = new Map<string, string>();
   private publicSeq = 0;
+  public readonly admissionQueue = new AdmissionQueue();
+  public readonly privateRoomGuard = new PrivateRoomGuard();
+
+  public getTotalActiveUsers(): number {
+    let total = 0;
+    for (const r of this.rooms.values()) {
+      total += r.sim.players.size;
+    }
+    return total;
+  }
+
+  public handleLeaveQueue(clientId: string): boolean {
+    const removed = this.admissionQueue.remove(clientId);
+    if (removed) {
+      this.admissionQueue.broadcastStatus(this.getTotalActiveUsers());
+    }
+    return removed;
+  }
+
+  public admitNextFromQueue(nowMs = Date.now()): boolean {
+    const next = this.admissionQueue.dequeueNextOpen();
+    if (!next) return false;
+    const joined = this.handleJoin(next.clientId, next.socket, next.joinMsg, nowMs);
+    if (joined) {
+      const roomCode = this.clientToRoom.get(next.clientId) ?? '';
+      this.sendToSocket(next.socket, {
+        type: 'queue_admitted',
+        spaceSlug: next.joinMsg.spaceSlug,
+        roomCode,
+      });
+      this.admissionQueue.broadcastStatus(this.getTotalActiveUsers());
+    }
+    return joined;
+  }
 
   public joinPublicRoom(
     spaceSlug: string,
@@ -141,6 +177,15 @@ export class RoomManager implements IRoomRegistry {
     let room: RoomInstance | undefined;
 
     if (msg.mode === 'private_create') {
+      const guard = this.privateRoomGuard.checkAndRecordCreate(clientId, nowMs);
+      if (!guard.allowed) {
+        this.sendToSocket(socket, {
+          type: 'error',
+          code: 'RATE_LIMITED',
+          message: `Too many private rooms created; retry in ${guard.retryAfterSec ?? 60}s`,
+        });
+        return false;
+      }
       if (this.rooms.size >= MAX_ROOMS) {
         this.sendToSocket(socket, {
           type: 'error',
@@ -150,6 +195,7 @@ export class RoomManager implements IRoomRegistry {
         return false;
       }
       room = this.createRoomInstance(spaceSlug, false, msg.spawnPos, nowMs);
+      this.privateRoomGuard.registerActiveRoom(clientId, room.sim.roomCode);
     } else if (msg.mode === 'private_join') {
       const normalized = normalizeRoomCode(msg.roomCode ?? '');
       if (!normalized) {
@@ -162,10 +208,13 @@ export class RoomManager implements IRoomRegistry {
       }
       room = this.rooms.get(normalized);
       if (!room) {
+        const guessCheck = this.privateRoomGuard.recordFailedCodeJoin(clientId, nowMs);
         this.sendToSocket(socket, {
           type: 'error',
-          code: 'ROOM_NOT_FOUND',
-          message: 'Room was not found',
+          code: guessCheck.allowed ? 'ROOM_NOT_FOUND' : 'RATE_LIMITED',
+          message: guessCheck.allowed
+            ? 'Room was not found'
+            : `Too many invalid room code attempts; retry in ${guessCheck.retryAfterSec ?? 60}s`,
         });
         return false;
       }
@@ -181,6 +230,15 @@ export class RoomManager implements IRoomRegistry {
       room = this.findAvailablePublicRoom(spaceSlug);
       if (!room) {
         if (this.rooms.size >= MAX_ROOMS) {
+          const queued = this.admissionQueue.enqueue(
+            { clientId, socket, joinMsg: msg, reason: 'server_full' },
+            this.getTotalActiveUsers(),
+            nowMs,
+          );
+          if (queued) {
+            this.sendToSocket(socket, { type: 'queue_status', queue: queued });
+            return false;
+          }
           this.sendToSocket(socket, {
             type: 'error',
             code: 'SERVER_BUSY',

@@ -49,14 +49,10 @@ describe('WindChimeSanctuaryScene ("Vườn Chuông Gió Thanh Tịnh")', () => 
     expect(threeScene.getObjectByName('HeroFurinSakuraBranch')).toBeUndefined();
     expect(threeScene.getObjectByName('AncientHeroSakuraSanctuaryGrounds')).toBeDefined();
 
-    // Dedicated folder 4-track shuffle playlist wired into SpaceConfig
-    expect(scene.config?.audio.sourceUrl).toBe('/music/wind-chime-sanctuary/garden-at-dawn.mp3');
-    expect(scene.config?.audio.playlist).toEqual([
-      '/music/wind-chime-sanctuary/garden-at-dawn.mp3',
-      '/music/wind-chime-sanctuary/sunlight-on-the-floor.mp3',
-      '/music/wind-chime-sanctuary/water-over-stone.mp3',
-      '/music/wind-chime-sanctuary/water-over-worn-stone.mp3',
-    ]);
+    // Dedicated folder shuffle playlist wired into SpaceConfig
+    expect(scene.config?.audio.sourceUrl).toBe(WIND_CHIME_AUDIO_CONFIG.sourceUrl);
+    expect(scene.config?.audio.playlist).toEqual(WIND_CHIME_AUDIO_CONFIG.playlist);
+    expect(scene.config?.audio.playlist?.length ?? 0).toBeGreaterThanOrEqual(4);
     expect(scene.config?.audio.shuffle).toBe(true);
     expect(scene.config?.audio.trackId).toBe(WIND_CHIME_AUDIO_CONFIG.trackId);
 

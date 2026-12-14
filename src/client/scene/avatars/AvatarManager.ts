@@ -25,10 +25,12 @@ import {
 import { ISpace } from '../ISpace';
 import { CameraController } from '../camera/CameraController';
 import {
-  DEFAULT_MAX_HERO_AVATARS,
+  computeAdaptiveHeroBudget,
+  DEFAULT_MAX_HERO_DISTANCE_M,
   InstancedCrowdRenderer,
   partitionCrowdByDistance,
 } from './InstancedCrowdRenderer';
+import { readStoredPowerMode } from '../power/BatteryPowerManager';
 import {
   createSharedShadowGeometry,
   createSharedShadowTexture,
@@ -774,12 +776,19 @@ export class AvatarManager {
     this.localPlayerId = localPlayerId;
     const nowMs = performance.now();
 
+    const adaptiveHeroBudget = computeAdaptiveHeroBudget(
+      snapshot.players.length,
+      readStoredPowerMode(),
+    );
     const { heroPlayers, crowdPlayers } = partitionCrowdByDistance(
       snapshot.players,
       localPlayerId,
-      this.localPos.x,
-      this.localPos.z,
-      DEFAULT_MAX_HERO_AVATARS,
+      this.camera.position.x,
+      this.camera.position.z,
+      adaptiveHeroBudget,
+      undefined,
+      DEFAULT_MAX_HERO_DISTANCE_M,
+      this.camera.position.y,
     );
     this.crowdPlayers = crowdPlayers;
 
@@ -1325,7 +1334,7 @@ export class AvatarManager {
     this.stepClientMicroEvent(nowWallMs);
 
     if (this.crowdRenderer && this.crowdPlayers.length > 0) {
-      this.crowdRenderer.update(this.crowdPlayers, nowMs, this.groundHeightGetter);
+      this.crowdRenderer.tickAnimation(nowMs);
     }
 
     if (this.localSustainedVfx) {

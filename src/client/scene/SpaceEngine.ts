@@ -23,6 +23,11 @@ import {
 } from './framework/SpaceCatalog';
 import type { QualityTier } from './framework/types';
 import { AvatarManager } from './avatars/AvatarManager';
+import {
+  BatteryPowerController,
+  PowerMode,
+  readStoredPowerMode,
+} from './power/BatteryPowerManager';
 import { disposeCachedTextures } from './avatars/PixelSpriteBakery';
 import { telemetryClient } from '../services/telemetryClient';
 
@@ -122,6 +127,7 @@ export class SpaceEngine {
   private cinematicLetterbox = 0;
   private qualityTier: QualityTier = 'high';
   private qualityDprCap: number | null = null;
+  private readonly powerController = new BatteryPowerController(readStoredPowerMode());
   private adaptiveDprScale = 1.0;
   private adaptiveDprCooldownSec = 0;
   private slowFrameAccumSec = 0;
@@ -334,10 +340,14 @@ export class SpaceEngine {
 
   private applyPixelRatio(): number {
     const dpr = typeof window !== 'undefined' ? window.devicePixelRatio : 1;
-    const effectiveCap =
+    const powerDprCap = this.powerController.getProfile().dprCap;
+    let effectiveCap =
       this.qualityDprCap !== null
         ? Math.min(this.maxPixelRatio, this.qualityDprCap)
         : this.maxPixelRatio;
+    if (powerDprCap !== null) {
+      effectiveCap = Math.min(effectiveCap, powerDprCap);
+    }
     const baseDpr = Math.min(dpr || 1, effectiveCap);
     const scaledDpr =
       this.adaptiveDprScale < 0.999
@@ -345,6 +355,31 @@ export class SpaceEngine {
         : baseDpr;
     this.renderer.setPixelRatio(scaledDpr);
     return scaledDpr;
+  }
+
+  public getPowerMode(): PowerMode {
+    return this.powerController.getMode();
+  }
+
+  public recordUserActivity(): void {
+    this.powerController.recordActivity(Date.now());
+  }
+
+  public setPowerMode(mode: PowerMode): void {
+    const profile = this.powerController.setMode(mode, Date.now());
+    this.applyPixelRatio();
+    this.resize();
+    if (this.renderer.shadowMap) {
+      this.renderer.shadowMap.autoUpdate = !profile.staticShadows;
+      if (profile.staticShadows) {
+        this.renderer.shadowMap.needsUpdate = true;
+      }
+    }
+    if (profile.disablePostProcessing) {
+      this.getActivePipeline()?.setQualityTier('low');
+    } else {
+      this.getActivePipeline()?.setQualityTier(this.qualityTier);
+    }
   }
 
   private updateAdaptiveDpr(deltaSec: number): void {
@@ -1251,6 +1286,14 @@ export class SpaceEngine {
 
     const renderLoop = () => {
       if (!this.isLoopRunning) return;
+
+      const frameNow = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      if (!this.powerController.shouldRenderFrame(frameNow)) {
+        if (typeof requestAnimationFrame !== 'undefined') {
+          this.animationFrameId = requestAnimationFrame(renderLoop);
+        }
+        return;
+      }
 
       const delta = Math.min(this.clock.getDelta(), 0.1);
       const elapsed = this.clock.getElapsedTime();

@@ -34,6 +34,13 @@ server.maxRequestsPerSocket = 1000;
 const wsHandle = attachRoomWebSocketServer(server);
 telemetryService.attachRealtimeSources(wsHandle.roomManager, wsHandle.wss);
 
+const devSeedCrowd = Number.parseInt(process.env.DEV_SEED_CROWD || '0', 10);
+if (Number.isInteger(devSeedCrowd) && devSeedCrowd > 0) {
+  const seedSlug = (process.env.DEV_SEED_SPACE || 'vietnam-heritage').trim();
+  const roomCode = wsHandle.roomManager.seedDevCrowd(seedSlug, devSeedCrowd);
+  console.log(`Seeded ${devSeedCrowd} live crowd users into ${seedSlug} (room ${roomCode}).`);
+}
+
 if (DATABASE_URL) {
   runPgMigrations(getPgPool(DATABASE_URL))
     .then(() => console.log('PostgreSQL connected and migrations verified.'))

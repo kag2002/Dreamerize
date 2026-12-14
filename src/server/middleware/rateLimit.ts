@@ -17,10 +17,10 @@ export interface RateLimitOptions {
   bypassInTest?: boolean;
 }
 
-/** Normalizes IPv4-mapped IPv6 addresses (e.g. ::ffff:1.2.3.4 -> 1.2.3.4) so dual-stack clients share one bucket. */
-function normalizeClientIp(raw: string): string {
+/** Normalizes IPv4-mapped IPv6 addresses (e.g. ::ffff:1.2.3.4 or ::FFFF:1.2.3.4 -> 1.2.3.4) so dual-stack clients share one bucket. */
+export function normalizeClientIp(raw: string): string {
   const trimmed = raw.trim();
-  if (trimmed.startsWith('::ffff:')) {
+  if (/^::ffff:/i.test(trimmed)) {
     const v4 = trimmed.slice(7);
     if (isIP(v4) === 4) return v4;
   }
@@ -48,10 +48,10 @@ export function resolveHttpClientIp(req: Request): string {
 export function createRateLimitMiddleware(
   options: RateLimitOptions,
 ): (req: Request, res: Response, next: NextFunction) => void {
+  const windowMs = Math.max(1_000, Math.floor(options.windowMs));
+  const maxRequests = Math.max(1, Math.floor(options.maxRequests));
+  const maxBuckets = Math.max(1, Math.floor(options.maxBuckets ?? 2000));
   const {
-    windowMs,
-    maxRequests,
-    maxBuckets = 2000,
     message,
     keyGenerator = resolveHttpClientIp,
     bypassInTest = true,
@@ -98,6 +98,7 @@ export function createRateLimitMiddleware(
       buckets.set(key, bucket);
       res.setHeader('X-RateLimit-Limit', String(maxRequests));
       res.setHeader('X-RateLimit-Remaining', String(Math.max(0, maxRequests - 1)));
+      res.setHeader('X-RateLimit-Reset', String(Math.ceil(bucket.resetAt / 1000)));
       next();
       return;
     }
@@ -105,9 +106,11 @@ export function createRateLimitMiddleware(
     bucket.count += 1;
     res.setHeader('X-RateLimit-Limit', String(maxRequests));
     res.setHeader('X-RateLimit-Remaining', String(Math.max(0, maxRequests - bucket.count)));
+    res.setHeader('X-RateLimit-Reset', String(Math.ceil(bucket.resetAt / 1000)));
     if (bucket.count > maxRequests) {
       const retryAfterSec = Math.max(1, Math.ceil((bucket.resetAt - now) / 1000));
       res.setHeader('Retry-After', String(retryAfterSec));
+      res.setHeader('Cache-Control', 'no-store');
       res.status(429).json({
         error: 'TooManyRequests',
         message,

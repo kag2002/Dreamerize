@@ -59,11 +59,56 @@ const MAX_EARLY_MOVES = 64;
 const MAX_EARLY_EVENTS = 64;
 const EARLY_BUFFER_TTL_MS = 2500;
 const RATE_LIMIT_PAUSE_MS = 900;
-const MAX_INCOMING_WS_FRAME_CHARS = 256 * 1024;
+const MAX_INCOMING_WS_FRAME_CHARS = 2 * 1024 * 1024;
 const MAX_RECONNECT_ATTEMPTS = 12;
 const MAX_CLIENT_PLAYERS = 1500;
 const MAX_CLIENT_EVENTS_PER_FRAME = 128;
 const MAX_CLIENT_ROOMS = 200;
+const ROOM_SESSION_STORAGE_KEY = 'dreamerize_active_room_session';
+const ROOM_SESSION_TTL_MS = 30 * 60 * 1000;
+
+interface PersistedRoomSession {
+  params: JoinRoomParams;
+  roomCode?: string;
+  savedAt: number;
+}
+
+export function savePersistedRoomSession(params: JoinRoomParams, roomCode?: string): void {
+  try {
+    if (typeof window === 'undefined') return;
+    const payload: PersistedRoomSession = { params, roomCode, savedAt: Date.now() };
+    window.sessionStorage?.setItem(ROOM_SESSION_STORAGE_KEY, JSON.stringify(payload));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function readPersistedRoomSession(spaceSlug: string): JoinRoomParams | null {
+  try {
+    if (typeof window === 'undefined') return null;
+    const raw = window.sessionStorage?.getItem(ROOM_SESSION_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<PersistedRoomSession>;
+    if (!parsed || !parsed.params || typeof parsed.savedAt !== 'number') return null;
+    if (Date.now() - parsed.savedAt > ROOM_SESSION_TTL_MS) {
+      window.sessionStorage?.removeItem(ROOM_SESSION_STORAGE_KEY);
+      return null;
+    }
+    if (parsed.params.spaceSlug !== spaceSlug) return null;
+    return parsed.params;
+  } catch {
+    return null;
+  }
+}
+
+export function clearPersistedRoomSession(): void {
+  try {
+    if (typeof window === 'undefined') return;
+    window.sessionStorage?.removeItem(ROOM_SESSION_STORAGE_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
 
 function isFiniteCoord(v: unknown): v is number {
   return typeof v === 'number' && Number.isFinite(v);
@@ -379,7 +424,16 @@ export class RoomClient {
     this.connect();
   }
 
+  public autoRejoinIfPersisted(spaceSlug: string): boolean {
+    if (this.hasJoinedWs || this.pendingJoin) return false;
+    const saved = readPersistedRoomSession(spaceSlug);
+    if (!saved) return false;
+    this.joinRoom(saved);
+    return true;
+  }
+
   public leaveRoom(): void {
+    clearPersistedRoomSession();
     this.intentionalLeave = true;
     this.pendingJoin = null;
     this.hasJoinedWs = false;
@@ -764,6 +818,9 @@ export class RoomClient {
         this.setQueueStatus(null);
         if (typeof msg.playerId !== 'string' || !msg.playerId || !isValidServerSnapshot(msg.snapshot)) {
           return;
+        }
+        if (this.pendingJoin) {
+          savePersistedRoomSession(this.pendingJoin, msg.snapshot.roomCode);
         }
         this.clearFallbackTimer();
         this.hasJoinedWs = true;

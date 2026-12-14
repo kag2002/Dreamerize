@@ -67,13 +67,21 @@ export class ProximityAudioEngine {
     }
   }
 
+  private lastBoopAudioAt = 0;
+
   public playBoop(proximityGain = 1): void {
     const gain = this.resolveGain(proximityGain);
     if (gain <= 0.005) return;
 
+    // Prevent harsh overlapping sound spam in dense 1,000-user crowds
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (now - this.lastBoopAudioAt < 280) return;
+    this.lastBoopAudioAt = now;
+
+    // Soft, pleasant water-drop / warm kalimba chime (pure sine, zero harsh square wave)
     this.playSequence([
-      { freq: 392, dur: 0.055, delay: 0, type: 'triangle', gain: gain * 0.45, slideTo: 587.33 },
-      { freq: 659.25, dur: 0.075, delay: 0.045, type: 'square', gain: gain * 0.22, slideTo: 783.99 },
+      { freq: 523.25, dur: 0.09, delay: 0, type: 'sine', gain: gain * 0.16, slideTo: 587.33 },
+      { freq: 783.99, dur: 0.12, delay: 0.045, type: 'sine', gain: gain * 0.09, slideTo: 783.99 },
     ]);
   }
 

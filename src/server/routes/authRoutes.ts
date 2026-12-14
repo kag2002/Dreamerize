@@ -10,6 +10,7 @@ import {
 import { validateBody } from '../middleware/validate';
 import { authMiddleware, optionalAuth } from '../middleware/auth';
 import { createRateLimitMiddleware, resolveHttpClientIp } from '../middleware/rateLimit';
+import { createHumanVerifyMiddleware } from '../middleware/humanVerify';
 import { registerSchema, loginSchema } from '../../shared/schemas/authSchema';
 import { NODE_ENV } from '../config';
 
@@ -62,9 +63,12 @@ const COOKIE_OPTIONS = {
   path: '/'
 };
 
+const humanVerify = createHumanVerifyMiddleware();
+
 router.post(
   '/register',
   authRateLimit,
+  humanVerify,
   validateBody(registerSchema),
   async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {

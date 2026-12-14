@@ -8,6 +8,14 @@ import {
   encodeCrowdDeltaFrame,
 } from '../../src/shared/simulation/CrowdDeltaCodec';
 import {
+  decodeQuantizedCrowdFrame,
+  encodeQuantizedCrowdFrame,
+  QUANTIZED_HEADER_BYTES,
+  QUANTIZED_RECORD_BYTES,
+  selectTieredCrowdUpdates,
+} from '../../src/shared/simulation/QuantizedCrowdCodec';
+import {
+  computeAdaptiveHeroBudget,
   DEFAULT_MAX_HERO_AVATARS,
   InstancedCrowdRenderer,
   partitionCrowdByDistance,
@@ -125,5 +133,56 @@ describe('CrowdStudyScaling (1,000+ users studying together)', () => {
     expect(delta.updatedCount).toBe(100);
     expect(delta.skippedCount).toBe(900);
     expect(delta.frame.byteLength).toBe(8 + 100 * 20); // 2,008 bytes (~2 KB) for 1,000-user room!
+  });
+
+  it('encodes quantized 10-byte records with <= 2cm error and applies 3-tier distance-scaled sync', () => {
+    const encoded = encodeQuantizedCrowdFrame([
+      { slotId: 12, pos: [123.44, 13.02, -45.68], facing: -1, isStudying: true },
+      { slotId: 99, pos: [-2.5, 0, 88.2], facing: 1, isStudying: false },
+    ]);
+    expect(encoded.byteLength).toBe(QUANTIZED_HEADER_BYTES + 2 * QUANTIZED_RECORD_BYTES);
+
+    const decoded = decodeQuantizedCrowdFrame(encoded);
+    expect(decoded).toHaveLength(2);
+    expect(decoded[0].slotId).toBe(12);
+    expect(Math.abs(decoded[0].pos[0] - 123.44)).toBeLessThanOrEqual(0.02);
+    expect(Math.abs(decoded[0].pos[2] - -45.68)).toBeLessThanOrEqual(0.02);
+    expect(decoded[0].facing).toBe(-1);
+    expect(decoded[0].isStudying).toBe(true);
+
+    const tieredPlayers = [
+      makePlayer('near', 10, 0, false),  // 10m -> every tick
+      makePlayer('mid', 50, 0, false),   // 50m -> every 4th tick
+      makePlayer('far', 120, 0, false),  // 120m -> every 10th tick
+    ];
+    expect(selectTieredCrowdUpdates(tieredPlayers, 0, 0, 1).map((p) => p.id)).toEqual(['near']);
+    expect(selectTieredCrowdUpdates(tieredPlayers, 0, 0, 4).map((p) => p.id)).toEqual(['near', 'mid']);
+    expect(selectTieredCrowdUpdates(tieredPlayers, 0, 0, 10).map((p) => p.id)).toEqual(['near', 'far']);
+    expect(selectTieredCrowdUpdates(tieredPlayers, 0, 0, 20).map((p) => p.id)).toEqual(['near', 'mid', 'far']);
+  });
+
+  it('scales hero budget adaptively by room size & power mode and enforces distance cutoff', () => {
+    expect(computeAdaptiveHeroBudget(40, 'performance')).toBe(80);
+    expect(computeAdaptiveHeroBudget(150, 'performance')).toBe(72);
+    expect(computeAdaptiveHeroBudget(1000, 'performance')).toBe(64);
+    expect(computeAdaptiveHeroBudget(1000, 'eco')).toBe(36);
+    expect(computeAdaptiveHeroBudget(1000, 'ultra-eco')).toBe(20);
+
+    const players = [
+      makePlayer('local', 0, 0, false),
+      makePlayer('near_1', 10, 0, false),
+      makePlayer('far_1', 60, 0, false),
+    ];
+    const { heroPlayers, crowdPlayers } = partitionCrowdByDistance(
+      players,
+      'local',
+      0,
+      0,
+      32,
+      undefined,
+      45,
+    );
+    expect(heroPlayers.map((p) => p.id)).toEqual(['local', 'near_1']);
+    expect(crowdPlayers.map((p) => p.id)).toEqual(['far_1']);
   });
 });

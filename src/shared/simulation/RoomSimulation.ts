@@ -450,6 +450,38 @@ export class RoomSimulation {
     return this.fillStudiers([]);
   }
 
+  /**
+   * Finds the centroid of the densest 10m x 10m crowd cluster in the room so Focus Lock
+   * (`studyHub`) anchors accurately above where the most people are gathered.
+   */
+  public computeDensestCrowdCenter(fallback: [number, number, number]): [number, number, number] {
+    if (this.players.size < 3) return [fallback[0], fallback[1], fallback[2]];
+    const cellSize = 10;
+    const buckets = new Map<string, { count: number; sumX: number; sumY: number; sumZ: number }>();
+    let best: { count: number; sumX: number; sumY: number; sumZ: number } | null = null;
+
+    for (const p of this.players.values()) {
+      const cx = Math.floor(p.pos[0] / cellSize);
+      const cz = Math.floor(p.pos[2] / cellSize);
+      const key = `${cx},${cz}`;
+      let b = buckets.get(key);
+      if (!b) {
+        b = { count: 0, sumX: 0, sumY: 0, sumZ: 0 };
+        buckets.set(key, b);
+      }
+      b.count++;
+      b.sumX += p.pos[0];
+      b.sumY += p.pos[1];
+      b.sumZ += p.pos[2];
+      if (!best || b.count > best.count) {
+        best = b;
+      }
+    }
+
+    if (!best || best.count < 2) return [fallback[0], fallback[1], fallback[2]];
+    return [best.sumX / best.count, best.sumY / best.count, best.sumZ / best.count];
+  }
+
   public setStudying(id: string, studying: boolean, nowMs?: number): void {
     const now = this.resolveNow(nowMs);
     const player = this.players.get(id);
@@ -459,7 +491,8 @@ export class RoomSimulation {
     if (studying) {
       this.studyReturnPos.set(id, [player.pos[0], player.pos[1], player.pos[2]]);
       if (!this.studyHub) {
-        this.studyHub = [player.pos[0], player.pos[1] + STUDY_HUB_HEIGHT, player.pos[2]];
+        const dense = this.computeDensestCrowdCenter(player.pos);
+        this.studyHub = [dense[0], Math.max(dense[1], player.pos[1]) + STUDY_HUB_HEIGHT, dense[2]];
       }
       player.studying = true;
       player.studyingSince = now;

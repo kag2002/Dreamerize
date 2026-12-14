@@ -1,5 +1,6 @@
 import { randomInt } from 'node:crypto';
 import { RoomSimulation } from '../../shared/simulation/RoomSimulation';
+import { CrowdDeltaTracker } from '../../shared/simulation/CrowdDeltaCodec';
 import { AdmissionQueue } from './AdmissionQueue';
 import { PrivateRoomGuard } from './PrivateRoomGuard';
 import {
@@ -10,7 +11,9 @@ import {
   ServerMessage,
 } from '../../shared/types/multiplayer';
 
-export const MAX_PLAYERS_PER_ROOM = 32;
+const parsedMaxPlayers = Number.parseInt(process.env.MAX_PLAYERS_PER_ROOM || '32', 10);
+export const MAX_PLAYERS_PER_ROOM =
+  Number.isInteger(parsedMaxPlayers) && parsedMaxPlayers >= 2 ? parsedMaxPlayers : 32;
 export const MAX_ROOMS = 500;
 export const MAX_ROOM_CODE_LEN = 32;
 export const MAX_PENDING_EVENTS = 256;
@@ -34,7 +37,7 @@ const CODE_DIGITS = '23456789';
 export interface RealtimeSocket {
   readyState: number;
   bufferedAmount?: number;
-  send(data: string): void;
+  send(data: string | Uint8Array): void;
 }
 
 interface ClientSession {
@@ -53,8 +56,11 @@ interface RoomInstance {
   clients: Map<string, ClientSession>;
   pendingEvents: RoomEvent[];
   dirty: boolean;
+  keepAlive?: boolean;
   lastTickAt: number;
   lastBroadcastAt: number;
+  lastKeyframeAt: number;
+  deltaTracker: CrowdDeltaTracker;
 }
 
 export function normalizeRoomCode(code: string): string {
@@ -152,6 +158,33 @@ export class RoomManager implements IRoomRegistry {
 
   public getRoomCount(): number {
     return this.rooms.size;
+  }
+
+  /**
+   * Dev/demo helper: pre-populates a public room with N bots (85% studying, 15% walking)
+   * so developers can visually inspect 1,000-user crowd rendering & performance live.
+   */
+  public seedDevCrowd(spaceSlug: string, count: number, nowMs = Date.now()): string {
+    const safeCount = Math.max(1, Math.min(2000, Math.floor(count)));
+    const instance = this.getOrCreatePublicRoom(spaceSlug, [0, 0, 58], nowMs);
+    while (instance.sim.players.size < safeCount) {
+      const batch = Math.min(20, safeCount - instance.sim.players.size);
+      instance.sim.spawnBots(batch, nowMs);
+    }
+    const studyCutoff = Math.floor(safeCount * 0.35);
+    const dense = instance.sim.computeDensestCrowdCenter([0, 0, 58]);
+    instance.sim.studyHub = [dense[0], dense[1] + 13, dense[2]];
+    let idx = 0;
+    for (const p of instance.sim.players.values()) {
+      if (idx < studyCutoff) {
+        p.studying = true;
+        p.studyingSince = nowMs;
+      }
+      idx++;
+    }
+    instance.keepAlive = true;
+    instance.dirty = true;
+    return instance.sim.roomCode;
   }
 
   public handleJoin(
@@ -294,7 +327,7 @@ export class RoomManager implements IRoomRegistry {
     room.clients.delete(clientId);
     room.sim.removePlayer(clientId);
 
-    if (room.clients.size === 0) {
+    if (room.clients.size === 0 && !room.keepAlive) {
       this.rooms.delete(roomCode);
     } else {
       room.dirty = true;
@@ -323,6 +356,11 @@ export class RoomManager implements IRoomRegistry {
 
     if (msg.type === 'leave_room') {
       this.removeClient(clientId);
+      return;
+    }
+
+    if (msg.type === 'leave_queue') {
+      this.handleLeaveQueue(clientId);
       return;
     }
 
@@ -493,7 +531,7 @@ export class RoomManager implements IRoomRegistry {
 
   public tickAll(nowMs = Date.now()): void {
     for (const [roomCode, room] of this.rooms.entries()) {
-      if (room.clients.size === 0) {
+      if (room.clients.size === 0 && !room.keepAlive) {
         this.rooms.delete(roomCode);
         continue;
       }
@@ -552,18 +590,40 @@ export class RoomManager implements IRoomRegistry {
       }
       if (hasReadyClient) {
         const monotonicTime = Math.max(nowMs, room.lastBroadcastAt + 1);
-        const payload = JSON.stringify({
-          type: 'room_snapshot',
-          snapshot: room.sim.getSnapshot(monotonicTime),
-          events,
-        } satisfies ServerMessage);
+        const useBinaryDelta =
+          playerCount > 64 &&
+          events.length === 0 &&
+          monotonicTime - room.lastKeyframeAt < 10_000;
 
-        for (const session of room.clients.values()) {
-          if (
-            session.socket.readyState === 1 &&
-            (session.socket.bufferedAmount ?? 0) <= MAX_SOCKET_BUFFERED_BYTES
-          ) {
-            session.socket.send(payload);
+        let payload: string | Uint8Array | null = null;
+        if (useBinaryDelta) {
+          const delta = room.deltaTracker.buildDelta(
+            Array.from(room.sim.players.values()),
+            false,
+          );
+          if (delta.updatedCount > 0) {
+            payload = delta.frame;
+          }
+        } else {
+          payload = JSON.stringify({
+            type: 'room_snapshot',
+            snapshot: room.sim.getSnapshot(monotonicTime),
+            events,
+          } satisfies ServerMessage);
+          room.lastKeyframeAt = monotonicTime;
+          if (playerCount > 64) {
+            room.deltaTracker.buildDelta(Array.from(room.sim.players.values()), true);
+          }
+        }
+
+        if (payload !== null) {
+          for (const session of room.clients.values()) {
+            if (
+              session.socket.readyState === 1 &&
+              (session.socket.bufferedAmount ?? 0) <= MAX_SOCKET_BUFFERED_BYTES
+            ) {
+              session.socket.send(payload);
+            }
           }
         }
         room.lastBroadcastAt = monotonicTime;
@@ -618,6 +678,8 @@ export class RoomManager implements IRoomRegistry {
       dirty: false,
       lastTickAt: nowMs,
       lastBroadcastAt: nowMs,
+      lastKeyframeAt: nowMs,
+      deltaTracker: new CrowdDeltaTracker(),
     };
     this.rooms.set(roomCode, instance);
     return instance;

@@ -1,69 +1,17 @@
 import React, { Suspense, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import {
-  ArrowLeft,
-  ArrowRight,
-  Bug,
-  Camera,
-  Check,
-  ChevronDown,
-  ChevronUp,
-  CloudFog,
-  CloudRain,
-  CloudSun,
-  Compass,
-  Crosshair,
-  Film,
-  Flame,
-  HelpCircle,
-  Lock,
-  LogOut,
-  MapPin,
-  Maximize2,
-  Minimize2,
-  Minus,
-  Moon,
-  MoreHorizontal,
-  Music,
-  Plus,
-  Repeat,
-  SkipForward,
-  SlidersHorizontal,
-  Sparkles,
-  Sun,
-  Sunrise,
-  Sunset,
-  ThumbsDown,
-  ThumbsUp,
-  Unlock,
-  User,
-  Users,
-  Volume2,
-  VolumeX,
-  Wind,
-  Wrench,
-  X,
-  Zap,
+  ArrowLeft, ArrowRight, Bug, Camera, Check, ChevronDown, ChevronUp, CloudFog, CloudRain, CloudSun,
+  Compass, Crosshair, Film, Flame, HelpCircle, Lock, LogOut, MapPin, Maximize2, Minimize2, Minus,
+  Moon, MoreHorizontal, Music, Plus, Repeat, SkipForward, SlidersHorizontal, Sparkles, Sun, Sunrise,
+  Sunset, ThumbsDown, ThumbsUp, Unlock, User, Users, Volume2, VolumeX, Wind, Wrench, X, Zap,
 } from 'lucide-react';
 import { AtmosphereWeather, SpaceEngine, SpaceLoadProgress } from '../../scene/SpaceEngine';
 import { MapTransitionOverlay } from './MapTransitionOverlay';
 import { MapIntroBanner } from './MapIntroBanner';
 import type { MapIntroSpec } from '../../scene/camera/MapIntroDirector';
-import {
-  computeLookAtFromYawPitch,
-  isRestorablePosition,
-  normalizeMapSessionSlug,
-  readPersistedMapState,
-  shouldPlayIntroOnLoad,
-  writePersistedMapState,
-} from '../../scene/state/mapSessionState';
-import {
-  DEFAULT_VIEWER_SETTINGS,
-  loadViewerSettings,
-  saveViewerSettings,
-  ViewerSettings,
-  ViewerSettingsPopover,
-} from './ViewerSettingsPopover';
+import { computeLookAtFromYawPitch, isRestorablePosition, normalizeMapSessionSlug, readPersistedMapState, shouldPlayIntroOnLoad, writePersistedMapState } from '../../scene/state/mapSessionState';
+import { DEFAULT_VIEWER_SETTINGS, loadViewerSettings, saveViewerSettings, ViewerSettings, ViewerSettingsPopover } from './ViewerSettingsPopover';
 import {
   getSliderProgressStyle,
   HUD_COLORS,
@@ -159,6 +107,7 @@ import { WorldSwitcherPopover } from './WorldSwitcherPopover';
 import { CameraRail } from './CameraRail';
 import { MobileDockOverflowSheet } from './MobileDockOverflowSheet';
 import { ViewerToastsAndEmbedPill } from './ViewerToastsAndEmbedPill';
+import { MultiplayerCrowdShell } from '../multiplayer/MultiplayerCrowdShell';
 
 interface SpaceViewerProps {
   slug: string;
@@ -4242,6 +4191,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
         windChimeToast={windChimeToast}
         photoMode={photoMode}
       />
+      <MultiplayerCrowdShell roomClient={roomClientRef.current} spaceSlug={activeSlug} locale={roomLocale} isCleanEmbedMode={isCleanEmbedMode} onSwitchQuieterMap={() => setShowWorldSwitcher(true)} onPowerModeChange={(m) => engineRef.current?.setPowerMode(m)} />
 
       {/* Spirit Room Lobby & Avatar Picker Modal */}
       {showRoomLobby && (

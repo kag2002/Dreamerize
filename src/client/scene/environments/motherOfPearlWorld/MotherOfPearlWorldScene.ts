@@ -1,5 +1,12 @@
 import * as THREE from 'three';
-import type { IPointOfInterest, ISpace, ISpawnPoint, IWanderBounds } from '../../ISpace';
+import type {
+  InspectedArtworkInfo,
+  IPointOfInterest,
+  ISpace,
+  ISpawnPoint,
+  IWanderBounds,
+  WorldMaterialControl,
+} from '../../ISpace';
 import type { SpaceConfig } from '../../../../shared/types/space';
 import type { QualityTier, WorldPerfMetrics } from '../../framework/types';
 import { WorldRuntime } from '../../framework/WorldRuntime';
@@ -66,6 +73,8 @@ import { buildOuterRealm20Summit } from './zones/outerRealm20Summit';
  * mother-of-pearl & gilded lacquer artworks and 36 unified whole architectural
  * landmarks across twenty expanded connected realms (400 verified works total).
  */
+const MOP_SCALE_STORAGE_KEY = 'mop_artwork_scales_v1';
+
 export class MotherOfPearlWorldScene implements ISpace {
   public readonly id = 'space-mother-of-pearl-world';
   public readonly name = 'Thế Giới Khảm Trai & Sơn Thếp — Ốc Xà Cừ & Hoàng Kim';
@@ -99,6 +108,14 @@ export class MotherOfPearlWorldScene implements ISpace {
   private sceneRef: THREE.Scene | null = null;
   private fogRef: THREE.FogExp2 | null = null;
   private lookDevSettings: LookDevSettings = { ...LOOKDEV_DEFAULT_CONFIG };
+  private readonly raycaster = new THREE.Raycaster();
+  private readonly ndcVec = new THREE.Vector2();
+  private readonly customScales = new Map<number, number>();
+  private globalArtworkScale = 1.0;
+
+  constructor() {
+    this.hydrateSavedScales();
+  }
 
   public getScene(): THREE.Scene {
     return this.scene;
@@ -410,6 +427,7 @@ export class MotherOfPearlWorldScene implements ISpace {
 
     this.scope.trackObject(root);
     scene.add(root);
+    this.applyAllCutoutScales();
 
     // Strictly map ONLY genuine verified unique works (#1..#178 bespoke artworks + #179..#200 whole landmarks)
     // Clearing legacy sub-part IDs so no gate/palace is ever split into sub-components or cloned.
@@ -664,6 +682,157 @@ export class MotherOfPearlWorldScene implements ISpace {
     }
 
     return next;
+  }
+
+  private hydrateSavedScales(): void {
+    try {
+      if (typeof window === 'undefined' || !window.localStorage) return;
+      const raw = window.localStorage.getItem(MOP_SCALE_STORAGE_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as { global?: number; items?: Record<string, number> };
+      if (typeof parsed.global === 'number' && Number.isFinite(parsed.global)) {
+        this.globalArtworkScale = THREE.MathUtils.clamp(parsed.global, 0.45, 2.5);
+      }
+      if (parsed.items && typeof parsed.items === 'object') {
+        for (const [k, v] of Object.entries(parsed.items)) {
+          const id = Number(k);
+          if (Number.isFinite(id) && typeof v === 'number' && Number.isFinite(v)) {
+            this.customScales.set(id, THREE.MathUtils.clamp(v, 0.35, 4.0));
+          }
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  private persistSavedScales(): void {
+    try {
+      if (typeof window === 'undefined' || !window.localStorage) return;
+      const items: Record<string, number> = {};
+      this.customScales.forEach((v, k) => {
+        if (Math.abs(v - 1.0) > 0.005) {
+          items[String(k)] = Number(v.toFixed(3));
+        }
+      });
+      window.localStorage.setItem(
+        MOP_SCALE_STORAGE_KEY,
+        JSON.stringify({ global: Number(this.globalArtworkScale.toFixed(3)), items })
+      );
+    } catch {
+      // ignore storage quota errors
+    }
+  }
+
+  private applyAllCutoutScales(): void {
+    if (!this.cutouts) return;
+    this.cutouts.holderByCatalogId.forEach((holder, catalogId) => {
+      const base =
+        typeof holder.userData.baseScaleMeters === 'number'
+          ? holder.userData.baseScaleMeters
+          : holder.scale.x;
+      holder.userData.baseScaleMeters = base;
+      const indiv = this.customScales.get(catalogId) ?? 1.0;
+      const effective = THREE.MathUtils.clamp(indiv * this.globalArtworkScale, 0.35, 4.5);
+      holder.scale.setScalar(base * effective);
+    });
+  }
+
+  public pickArtworkAtScreenPoint(ndcX: number, ndcY: number): InspectedArtworkInfo | null {
+    if (!this.initialized || !this.boundCamera || !this.cutouts) return null;
+    this.ndcVec.set(ndcX, ndcY);
+    this.raycaster.setFromCamera(this.ndcVec, this.boundCamera);
+    const hits = this.raycaster.intersectObjects(this.cutouts.interactiveMeshes, false);
+    if (hits.length === 0) return null;
+
+    const item = hits[0].object.userData?.interactiveHeritage as InteractiveHeritageItem | undefined;
+    if (!item) return null;
+
+    this.cutouts.setHoveredId(item.id);
+    return {
+      id: String(item.catalogId),
+      titleVi: item.titleVi,
+      titleEn: item.titleEn,
+      subtitleVi: `${item.craftOriginVi} · ${item.zoneVi}`,
+      subtitleEn: `${item.craftOriginEn} · ${item.zoneEn}`,
+      categoryVi: 'Khảm Trai & Sơn Thếp',
+      categoryEn: 'Mother of Pearl & Lacquer',
+      descriptionVi: item.descriptionVi,
+      descriptionEn: item.descriptionEn,
+      imageSrc: item.imageSrc,
+      accentColor: '#d4a238',
+      scale: this.customScales.get(item.catalogId) ?? 1.0,
+      globalScale: this.globalArtworkScale,
+      canEditScale: true,
+    };
+  }
+
+  public setArtworkScale(artworkId: string, scale: number): void {
+    const id = Number(artworkId);
+    if (!Number.isFinite(id)) return;
+    this.customScales.set(id, THREE.MathUtils.clamp(scale, 0.35, 4.0));
+    this.applyAllCutoutScales();
+    this.persistSavedScales();
+  }
+
+  public setGlobalArtworkScale(scale: number): void {
+    this.globalArtworkScale = THREE.MathUtils.clamp(scale, 0.45, 2.5);
+    this.applyAllCutoutScales();
+    this.persistSavedScales();
+  }
+
+  public resetArtworkScales(): void {
+    this.customScales.clear();
+    this.globalArtworkScale = 1.0;
+    this.applyAllCutoutScales();
+    this.persistSavedScales();
+  }
+
+  public getMaterialControls(): readonly WorldMaterialControl[] {
+    const s = this.getLookDevSettings();
+    return [
+      {
+        id: 'iridescenceIntensity',
+        labelVi: 'Ánh xà cừ ngũ sắc',
+        labelEn: 'Pearl Iridescence',
+        min: 0,
+        max: 1.5,
+        step: 0.05,
+        value: s.iridescenceIntensity,
+      },
+      {
+        id: 'goldLeafBrightness',
+        labelVi: 'Độ sáng vàng thếp',
+        labelEn: 'Gold Leaf Luminance',
+        min: 0.4,
+        max: 1.8,
+        step: 0.05,
+        value: s.goldLeafBrightness,
+      },
+      {
+        id: 'clearcoatGloss',
+        labelVi: 'Độ bóng sơn mài',
+        labelEn: 'Lacquer Clearcoat',
+        min: 0.2,
+        max: 1.0,
+        step: 0.05,
+        value: s.clearcoatGloss,
+      },
+    ];
+  }
+
+  public setMaterialControl(controlId: string, value: number): void {
+    if (
+      controlId === 'iridescenceIntensity' ||
+      controlId === 'goldLeafBrightness' ||
+      controlId === 'clearcoatGloss'
+    ) {
+      this.applyLookDevSettings({ [controlId]: value });
+    }
+  }
+
+  public resetMaterialControls(): void {
+    this.applyLookDevSettings({ ...LOOKDEV_DEFAULT_CONFIG });
   }
 
   dispose(): void {

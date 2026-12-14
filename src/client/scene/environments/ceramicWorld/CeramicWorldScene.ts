@@ -1,5 +1,11 @@
 import * as THREE from 'three';
-import type { IPointOfInterest, ISpace, ISpawnPoint, IWanderBounds } from '../../ISpace';
+import type {
+  InspectedArtworkInfo,
+  IPointOfInterest,
+  ISpace,
+  ISpawnPoint,
+  IWanderBounds,
+} from '../../ISpace';
 import type { SpaceConfig } from '../../../../shared/types/space';
 import type { QualityTier, WorldPerfMetrics } from '../../framework/types';
 import { ResourceScope } from '../../framework/ResourceScope';
@@ -68,6 +74,8 @@ export class CeramicWorldScene implements ISpace {
   private ceramicAtmosphere: RefinedCeramicAtmosphere | null = null;
   private readonly tmpDummy = new THREE.Object3D();
   private readonly fallbackCamPos = new THREE.Vector3(11.5, 7.2, 22.8);
+  private readonly raycaster = new THREE.Raycaster();
+  private readonly ndcVec = new THREE.Vector2();
 
   constructor() {
     this.loadSavedScales();
@@ -261,6 +269,58 @@ export class CeramicWorldScene implements ISpace {
     this.globalScaleMultiplier = 1.0;
     this.syncAllTargetScales();
     this.persistScales();
+  }
+
+  public pickArtworkAtScreenPoint(ndcX: number, ndcY: number): InspectedArtworkInfo | null {
+    if (!this.initialized || !this.boundCamera || this.clickableMeshes.length === 0) return null;
+    this.ndcVec.set(ndcX, ndcY);
+    this.raycaster.setFromCamera(this.ndcVec, this.boundCamera);
+    const hits = this.raycaster.intersectObjects(this.clickableMeshes, false);
+    if (hits.length === 0) return null;
+
+    const rawId = hits[0].object.userData?.ceramicArtifactId;
+    const artifactId = typeof rawId === 'number' ? rawId : Number(rawId);
+    if (!Number.isFinite(artifactId)) return null;
+    const entry = CERAMIC_BY_ID[artifactId];
+    if (!entry) return null;
+
+    const lineageLabels: Record<string, string> = {
+      'chu-dau': 'Gốm Chu Đậu',
+      'bat-trang': 'Gốm Bát Tràng',
+      'phu-lang': 'Gốm Phù Lãng',
+      'bau-truc': 'Gốm Bàu Trúc',
+    };
+
+    return {
+      id: String(entry.id),
+      titleVi: entry.title,
+      titleEn: entry.titleEn,
+      subtitleVi: `${lineageLabels[entry.tradition] ?? entry.tradition} · ${entry.glazeType}`,
+      subtitleEn: `${entry.tradition} · ${entry.glazeType}`,
+      categoryVi: 'Bốn Miền Chất Men',
+      categoryEn: 'Vietnamese Ceramics',
+      descriptionVi: `${entry.motif}. ${entry.worldRole}`,
+      descriptionEn: `${entry.motif}. ${entry.worldRole}`,
+      accentColor: '#C9963A',
+      scale: this.getArtifactScale(entry.id),
+      globalScale: this.getGlobalArtifactScale(),
+      canEditScale: true,
+    };
+  }
+
+  public setArtworkScale(artworkId: string, scale: number): void {
+    const id = Number(artworkId);
+    if (Number.isFinite(id)) {
+      this.setArtifactScale(id, scale);
+    }
+  }
+
+  public setGlobalArtworkScale(scale: number): void {
+    this.setGlobalArtifactScale(scale);
+  }
+
+  public resetArtworkScales(): void {
+    this.resetArtifactScales();
   }
 
   public async init(

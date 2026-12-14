@@ -3,7 +3,11 @@ import { CloudSun } from 'lucide-react';
 import type { ViewportProfile } from '../../hooks/useViewportProfile';
 import type { AtmosphereWeather } from '../../scene/SpaceEngine';
 import type { QualityTier } from '../../scene/framework/types';
-import type { WorldThemeOption } from '../../scene/ISpace';
+import type {
+  WorldMaterialControl,
+  WorldThemeOption,
+  WorldViewModeOption,
+} from '../../scene/ISpace';
 import {
   ATMOSPHERE_TIME_PRESETS,
   ATMOSPHERE_WEATHER_PRESETS,
@@ -12,7 +16,7 @@ import {
   renderWeatherPresetIcon,
 } from './spaceViewerHelpers';
 import { HudSectionLabel, PopoverHeader, PopoverShell } from './hudPrimitives';
-import { HUD_COLORS } from './viewerHudTokens';
+import { getSliderProgressStyle, HUD_COLORS } from './viewerHudTokens';
 
 export interface AtmospherePopoverProps {
   vp: ViewportProfile;
@@ -27,6 +31,15 @@ export interface AtmospherePopoverProps {
   worldThemeOptions?: readonly WorldThemeOption[];
   activeWorldThemeId?: string;
   onSelectWorldTheme?: (themeId: string) => void;
+  viewModeOptions?: readonly WorldViewModeOption[];
+  activeViewModeId?: string;
+  onSelectViewMode?: (modeId: string) => void;
+  symmetryOptions?: readonly number[];
+  activeSymmetry?: number;
+  onSelectSymmetry?: (folds: number) => void;
+  materialControls?: readonly WorldMaterialControl[];
+  onChangeMaterialControl?: (controlId: string, value: number) => void;
+  onResetMaterialControls?: () => void;
   onClose: () => void;
 }
 
@@ -43,6 +56,15 @@ export const AtmospherePopover: React.FC<AtmospherePopoverProps> = ({
   worldThemeOptions,
   activeWorldThemeId,
   onSelectWorldTheme,
+  viewModeOptions,
+  activeViewModeId,
+  onSelectViewMode,
+  symmetryOptions,
+  activeSymmetry,
+  onSelectSymmetry,
+  materialControls,
+  onChangeMaterialControl,
+  onResetMaterialControls,
   onClose,
 }) => {
   const pillStyle = (active: boolean, centered = false): React.CSSProperties => ({
@@ -190,6 +212,104 @@ export const AtmospherePopover: React.FC<AtmospherePopoverProps> = ({
                 </button>
               );
             })}
+          </div>
+        </div>
+      )}
+      {viewModeOptions && viewModeOptions.length > 0 && onSelectViewMode && (
+        <div>
+          <HudSectionLabel>{isVi ? 'Chế độ quang học' : 'Optical View'}</HudSectionLabel>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '5px' }}>
+            {viewModeOptions.map((mode) => {
+              const active = activeViewModeId === mode.id;
+              return (
+                <button
+                  key={mode.id}
+                  type="button"
+                  data-testid={`world-viewmode-${mode.id}`}
+                  className="hud-ctrl-btn"
+                  onClick={() => onSelectViewMode(mode.id)}
+                  style={{ ...pillStyle(active, true), padding: isTouchUi ? '8px 6px' : '6px 6px', fontSize: '0.69rem' }}
+                >
+                  <span>{isVi ? mode.labelVi : mode.labelEn}</span>
+                </button>
+              );
+            })}
+          </div>
+          {symmetryOptions && symmetryOptions.length > 0 && onSelectSymmetry && (
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: '6px', gap: '6px' }}>
+              <span style={{ fontSize: '0.7rem', color: HUD_COLORS.textSecondary }}>
+                {isVi ? 'Số cạnh đối xứng' : 'Symmetry'}
+              </span>
+              <div style={{ display: 'inline-flex', gap: '4px' }}>
+                {symmetryOptions.map((folds) => {
+                  const active = activeSymmetry === folds;
+                  return (
+                    <button
+                      key={folds}
+                      type="button"
+                      data-testid={`world-symmetry-${folds}`}
+                      className="hud-ctrl-btn"
+                      onClick={() => onSelectSymmetry(folds)}
+                      style={{ ...pillStyle(active, true), padding: '3px 9px', minHeight: '24px', fontVariantNumeric: 'tabular-nums' }}
+                    >
+                      {folds}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {materialControls && materialControls.length > 0 && onChangeMaterialControl && (
+        <div>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '4px' }}>
+            <HudSectionLabel>{isVi ? 'Chất liệu sơn & xà cừ' : 'Craft Finish'}</HudSectionLabel>
+            {onResetMaterialControls && (
+              <button
+                type="button"
+                data-testid="world-material-reset"
+                className="hud-ctrl-btn"
+                onClick={onResetMaterialControls}
+                style={{
+                  border: 'none',
+                  background: 'transparent',
+                  color: HUD_COLORS.textSecondary,
+                  fontSize: '0.67rem',
+                  cursor: 'pointer',
+                  padding: '0 2px',
+                }}
+              >
+                {isVi ? 'Đặt lại' : 'Reset'}
+              </button>
+            )}
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+            {materialControls.map((ctrl) => (
+              <label
+                key={ctrl.id}
+                style={{ display: 'flex', flexDirection: 'column', gap: '2px', fontSize: '0.71rem', color: HUD_COLORS.textSecondary }}
+              >
+                <span style={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <span>{isVi ? ctrl.labelVi : ctrl.labelEn}</span>
+                  <span style={{ fontVariantNumeric: 'tabular-nums', color: HUD_COLORS.textPrimary }}>
+                    {ctrl.value.toFixed(2)}
+                  </span>
+                </span>
+                <input
+                  type="range"
+                  data-testid={`world-material-${ctrl.id}`}
+                  className="hud-slim-slider"
+                  min={ctrl.min}
+                  max={ctrl.max}
+                  step={ctrl.step}
+                  value={ctrl.value}
+                  onChange={(e) => onChangeMaterialControl(ctrl.id, Number(e.target.value))}
+                  style={getSliderProgressStyle(ctrl.value, ctrl.min, ctrl.max)}
+                />
+              </label>
+            ))}
           </div>
         </div>
       )}

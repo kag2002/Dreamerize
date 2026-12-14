@@ -23,6 +23,39 @@ export interface WorldThemeOption {
   swatches?: string[];
 }
 
+export interface WorldViewModeOption {
+  id: string;
+  labelVi: string;
+  labelEn: string;
+}
+
+export interface InspectedArtworkInfo {
+  id: string;
+  titleVi: string;
+  titleEn?: string;
+  subtitleVi?: string;
+  subtitleEn?: string;
+  categoryVi?: string;
+  categoryEn?: string;
+  descriptionVi: string;
+  descriptionEn?: string;
+  imageSrc?: string;
+  accentColor?: string;
+  scale?: number;
+  globalScale?: number;
+  canEditScale?: boolean;
+}
+
+export interface WorldMaterialControl {
+  id: string;
+  labelVi: string;
+  labelEn: string;
+  min: number;
+  max: number;
+  step: number;
+  value: number;
+}
+
 export interface IWanderBounds {
   radius: number;
   center: THREE.Vector3;
@@ -107,4 +140,17 @@ export interface ISpace {
   getThemeOptions?(): readonly WorldThemeOption[];
   getActiveThemeId?(): string;
   setThemeId?(themeId: string): void;
+  getViewModeOptions?(): readonly WorldViewModeOption[];
+  getActiveViewModeId?(): string;
+  setViewModeId?(modeId: string): void;
+  getSymmetryOptions?(): readonly number[];
+  getActiveSymmetry?(): number;
+  setSymmetry?(folds: number): void;
+  pickArtworkAtScreenPoint?(ndcX: number, ndcY: number): InspectedArtworkInfo | null;
+  setArtworkScale?(artworkId: string, scale: number): void;
+  setGlobalArtworkScale?(scale: number): void;
+  resetArtworkScales?(): void;
+  getMaterialControls?(): readonly WorldMaterialControl[];
+  setMaterialControl?(controlId: string, value: number): void;
+  resetMaterialControls?(): void;
 }

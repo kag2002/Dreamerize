@@ -413,6 +413,60 @@ const SPACE_META_EN: Record<string, LocalizedSpaceText> = {
     tags: ['Living Ink-Wash Art', 'Flowing Brushstrokes', 'Dragon Gate & Cranes'],
     tabLabel: 'Ink-Wash',
   },
+  'kaleidoscope-sanctuary': {
+    name: 'Kaleidoscope & Infinity Mirror Sanctuary',
+    viewerTitle: 'Kaleidoscope & Infinity Mirror Sanctuary',
+    viewerSubtitle: '464m Optical Chamber • 4 Color Themes & 3 View Modes',
+    description:
+      'Enter an architectural sanctuary of infinity mirrors with a 360-degree obsidian core, 48-tier vertical infinity well, Kusama parallax portals, and three live optical viewing modes.',
+    tags: ['48-Tier Infinity Well', 'Dichroic Crystals', '3 Optical Modes'],
+    tabLabel: 'Kaleidoscope',
+  },
+  'celestial-piano-sanctuary': {
+    name: 'Celestial Piano & Symphonic Sanctuary',
+    viewerTitle: 'Celestial Piano & Symphonic Sanctuary',
+    viewerSubtitle: '202m 88-Key Water Bridge • 6 Harmonic Moods',
+    description:
+      'Walk across a monumental 88-key luminous water piano bridge over a mirror lake where falling notes ignite concentric ripples amidst 40 colossal orchestral monuments.',
+    tags: ['88-Key Water Bridge', 'Falling Note Ripples', '6 Color Moods'],
+    tabLabel: 'Celestial Piano',
+  },
+  'infinity-sea': {
+    name: 'Infinity Sea',
+    viewerTitle: 'Infinity Sea',
+    viewerSubtitle: 'Boundless Mirror Salt Flat • 3 Sky Presets',
+    description:
+      'Glide across a boundless mirror salt-flat sea with real-time planar reflections, interactive footstep ripples, sweeping comets, and three atmospheric sky presets.',
+    tags: ['Planar Mirror Sea', 'Interactive Ripples', '3 Sky Presets'],
+    tabLabel: 'Infinity Sea',
+  },
+  'ceramic-world': {
+    name: 'Vietnamese Ceramic World: Four Glaze Realms',
+    viewerTitle: 'Vietnamese Ceramic World: Four Glaze Realms',
+    viewerSubtitle: 'Chu Dau · Bat Trang · Phu Lang · Bau Truc • 800 Works',
+    description:
+      'Explore four historic Vietnamese ceramic traditions across interconnected landscapes featuring 800 monumental vessels and architectural glaze landmarks.',
+    tags: ['Four Glaze Realms', '800 Ceramic Works', 'Interactive Inspection'],
+    tabLabel: 'Ceramics',
+  },
+  'mother-of-pearl-world': {
+    name: 'Mother of Pearl & Gilded Sanctuary',
+    viewerTitle: 'Mother of Pearl & Gilded Sanctuary',
+    viewerSubtitle: '20 Gilded Heritage Realms • 364 Inlay & Lacquer Works',
+    description:
+      'A nocturnal Vietnamese lacquer and gilded sanctuary spanning 20 realms with iridescent mother-of-pearl artworks, lotus lakes, and live craft-finish tuning.',
+    tags: ['Iridescent Mother-of-Pearl', 'Gilded Lacquer', '20 Heritage Realms'],
+    tabLabel: 'Mother of Pearl',
+  },
+  'dong-ho-world': {
+    name: 'Dong Ho Woodblock Print World',
+    viewerTitle: 'Dong Ho Woodblock Print World',
+    viewerSubtitle: '200 Folk Prints on Scallop-Shell Paper • Living Village',
+    description:
+      'Step into a warm scallop-shell paper village bringing 200 traditional Dong Ho woodblock prints and folk creatures to life with interactive inspection and scaling.',
+    tags: ['200 Folk Woodblock Prints', 'Living Folk Creatures', 'Interactive Scale'],
+    tabLabel: 'Dong Ho',
+  },
 };
 
 export function getLocalizedSpaceMeta(

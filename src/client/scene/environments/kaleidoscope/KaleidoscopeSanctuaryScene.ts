@@ -5,6 +5,7 @@ import type {
   ISpawnPoint,
   IWanderBounds,
   WorldThemeOption,
+  WorldViewModeOption,
 } from '../../ISpace';
 import type { SpaceConfig } from '../../../../shared/types/space';
 import type { QualityTier, WorldPerfMetrics } from '../../framework/types';
@@ -560,6 +561,45 @@ export class KaleidoscopeSanctuaryScene implements ISpace {
 
   public setThemeId(themeId: string): void {
     this.applyPalette(themeId);
+  }
+
+  public getViewModeOptions(): readonly WorldViewModeOption[] {
+    return [
+      { id: 'infinity', labelVi: 'Phòng gương 3D', labelEn: 'Infinity Room' },
+      { id: 'prism-frame', labelVi: 'Khung lăng kính', labelEn: 'Prism Frame' },
+      { id: 'full-vortex', labelVi: 'Kính vạn hoa', labelEn: 'Kaleidoscope' },
+    ];
+  }
+
+  public getActiveViewModeId(): string {
+    return this.opticsState.viewMode;
+  }
+
+  public setViewModeId(modeId: string): void {
+    if (modeId !== 'infinity' && modeId !== 'prism-frame' && modeId !== 'full-vortex') {
+      return;
+    }
+    this.opticsState.viewMode = modeId;
+    this.pipeline?.setViewMode(modeId);
+  }
+
+  public getSymmetryOptions(): readonly number[] {
+    return [6, 8, 12];
+  }
+
+  public getActiveSymmetry(): number {
+    return this.opticsState.symmetryFolds;
+  }
+
+  public setSymmetry(folds: number): void {
+    const normalized = this.normalizeFolds(folds);
+    this.opticsState.symmetryFolds = normalized;
+    this.chamber?.setSymmetryFolds(normalized);
+    this.core?.setSymmetryFolds(normalized);
+    this.pipeline?.setSymmetryFolds(normalized);
+    if (this.rendererRef && this.coreProbe && this.core) {
+      this.coreProbe.update(this.rendererRef, this.scene, this.core.getCoreObjectForProbe(), true);
+    }
   }
 
   updateConfig(partial: Partial<SpaceConfig>): void {

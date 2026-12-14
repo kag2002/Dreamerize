@@ -99,6 +99,8 @@ import {
 import { ControlsShortcutsPopover } from './ControlsShortcutsPopover';
 import { LandmarksPopover } from './LandmarksPopover';
 import { AtmospherePopover } from './AtmospherePopover';
+import { ArtworkInspectorCard } from './ArtworkInspectorCard';
+import { useWorldInteractiveControls } from '../../hooks/useWorldInteractiveControls';
 import { WindChimePopover } from './WindChimePopover';
 import { SessionRecapModal } from './SessionRecapModal';
 import { TanzakuWishModal } from './TanzakuWishModal';
@@ -164,7 +166,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
   const [checkingSlug, setCheckingSlug] = useState<boolean>(!isBuiltIn && !matchingInitial);
   const [activeSlug, setActiveSlug] = useState<string>(() => normalizeBuiltInSlug(normalizedSlug));
   const [activeSpace, setActiveSpace] = useState<ISpace | null>(null);
-  const [worldThemeId, setWorldThemeId] = useState<string>('');
+  const worldUi = useWorldInteractiveControls(activeSpace);
 
   useEffect(() => {
     if (!user || !activeSlug) return;
@@ -575,7 +577,6 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
       return;
     }
 
-    setWorldThemeId(activeSpace.getActiveThemeId?.() ?? '');
     if (normalizeBuiltInSlug(activeSpace.slug) === 'wind-chime-sanctuary') {
       const wcSpace = activeSpace as unknown as WindChimeInteractiveSpace;
       const currentMood = wcSpace.getAtmosphereMood?.() ?? 'sunset';
@@ -2092,20 +2093,18 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
     const start = pointerDownPosRef.current;
     if (!start || start.pointerId !== e.pointerId) return;
     pointerDownPosRef.current = null;
-    if (!isWindChimeSanctuary || !activeSpace) return;
-    // Suppress accidental chime tap when the same tap just dismissed the intro banner
-    if (performance.now() - introDismissedAtRef.current < 350) return;
-    const tapSlop = start.pointerType === 'touch' ? 12 : 6;
-    if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > tapSlop) return;
+    if (!activeSpace) return;
+    const canPick = Boolean(activeSpace.pickArtworkAtScreenPoint);
+    if ((!isWindChimeSanctuary && !canPick) || performance.now() - introDismissedAtRef.current < 350) return;
+    if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > (start.pointerType === 'touch' ? 12 : 6)) return;
     const rect = e.currentTarget.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return;
     const ndcX = ((e.clientX - rect.left) / rect.width) * 2 - 1;
     const ndcY = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-    const wcSpace = activeSpace as unknown as WindChimeInteractiveSpace;
-    const res = wcSpace.ringChimeAtScreenPoint?.(ndcX, ndcY);
-    if (res?.hit) {
-      showWindChimeNotification('🎐 Tiếng chuông gió vang ngân trong gió...');
-    }
+    if (canPick && worldUi.handlePickArtwork(ndcX, ndcY)) return;
+    if (!isWindChimeSanctuary) return;
+    const res = (activeSpace as unknown as WindChimeInteractiveSpace).ringChimeAtScreenPoint?.(ndcX, ndcY);
+    if (res?.hit) showWindChimeNotification('🎐 Tiếng chuông gió vang ngân trong gió...');
   };
 
   const localRoomPlayer = roomSnapshot?.players.find((p) => p.id === localPlayerId) ?? null;
@@ -3070,11 +3069,13 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
                   onSelectTimePreset={handleSelectTimePreset}
                   onSelectWeatherPreset={handleSelectWeatherPreset}
                   onSelectQualityTier={handleSelectQualityTier}
-                  worldThemeOptions={activeSpace?.getThemeOptions?.()}
-                  activeWorldThemeId={worldThemeId || activeSpace?.getActiveThemeId?.()}
-                  onSelectWorldTheme={(id) => { activeSpace?.setThemeId?.(id); setWorldThemeId(id); }}
+                  {...worldUi.atmosphereWorldProps}
                   onClose={() => setShowAtmospherePopover(false)}
                 />
+              )}
+
+              {worldUi.inspectorProps && (
+                <ArtworkInspectorCard vp={vp} isTouchUi={isTouchUi} isVi={isVi} {...worldUi.inspectorProps} />
               )}
 
               {/* Wind Chime Sanctuary Popover (Mood + Wish + Pond Lantern + Photo Mode) */}

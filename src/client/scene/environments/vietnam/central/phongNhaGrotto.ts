@@ -236,8 +236,9 @@ function buildPhongNhaGrotto(ctx: VietnamBuilderContext): THREE.Group {
     addCyl(woodParts, 0.14, 0.26, 3.6, 5, rx + 0.9, ry - 1.3, rz - 0.3, 0.25, 0, 0.42);
     appendPnFoliageCluster(rx, ry, rz, rr * 1.15, 9, 200 + idx * 17);
   });
-  // Round 63 1:1 Real-Photo Upgrade (ref 23_dong_phong_nha.jpg): Seal the upper-right cave arch rock junction
-  // & add jagged overhanging limestone lintel fangs framing the diagonal cave mouth opening
+  // Round 63 + Round 104 1:1 Real-Photo Upgrade (ref 23_dong_phong_nha.jpg): Seal the upper-right cave arch rock junction,
+  // sculpt multi-tiered organic calcite drapery stalactites along the diagonal cave mouth lintel,
+  // and dress the dark right interior cavern wall with fluted limestone flowstone columns!
   const archSealRock = createSculptedRockGeometry(3891, 3.2, 3.4, 2.8, 2);
   archSealRock.rotateZ(-0.28);
   archSealRock.translate(cx + 9.2, 11.4, cz + 14.8);
@@ -247,18 +248,45 @@ function buildPhongNhaGrotto(ctx: VietnamBuilderContext): THREE.Group {
     const fx = cx - 7.4 + t * 15.8;
     const fy = 4.8 + t * 6.0;
     const fz = cz + 12.2 - Math.sin(t * Math.PI) * 2.2;
-    // Tapered travertine limestone stalactite clusters along the diagonal cave mouth lintel (1:1 ref 23 & 92)
-    const fangH = 1.45 + (kf % 3) * 0.52;
-    const fang = new THREE.ConeGeometry(0.22 + (kf % 2) * 0.12, fangH, 6);
+    // Multi-tiered organic calcite stalactite drapery clusters (fluted upper root collar + tapered mineral shaft + side drip)
+    const fangH = 1.45 + (kf % 3) * 0.56;
+    const rootCollar = new THREE.CylinderGeometry(0.42 + (kf % 2) * 0.14, 0.24 + (kf % 2) * 0.08, fangH * 0.42, 6);
+    rootCollar.translate(fx, fy - fangH * 0.16, fz);
+    cliffParts.push(colorizeForMerge(rootCollar, kf % 2 === 0 ? '#786d5e' : '#5f5950'));
+    const fang = new THREE.ConeGeometry(0.24 + (kf % 2) * 0.10, fangH, 6);
     fang.rotateX(Math.PI);
-    fang.rotateZ((kf % 2 === 0 ? 1 : -1) * 0.06);
-    fang.translate(fx, fy - fangH * 0.35, fz);
-    cliffParts.push(colorizeForMerge(fang, kf % 3 === 0 ? '#8a7a64' : kf % 2 === 0 ? '#6e6558' : '#524e47'));
+    fang.rotateZ((kf % 2 === 0 ? 1 : -1) * 0.05);
+    fang.translate(fx, fy - fangH * 0.50, fz);
+    cliffParts.push(colorizeForMerge(fang, kf % 3 === 0 ? '#9c8a70' : kf % 2 === 0 ? '#7e7363' : '#615b52'));
     if (kf % 2 === 0) {
-      const sideDrip = new THREE.ConeGeometry(0.14, fangH * 0.68, 5);
+      const sideDrip = new THREE.ConeGeometry(0.15, fangH * 0.72, 5);
       sideDrip.rotateX(Math.PI);
-      sideDrip.translate(fx + 0.34, fy - fangH * 0.24, fz - 0.35);
-      cliffParts.push(colorizeForMerge(sideDrip, '#625a4e'));
+      sideDrip.translate(fx + 0.36, fy - fangH * 0.34, fz - 0.35);
+      cliffParts.push(colorizeForMerge(sideDrip, '#736858'));
+    }
+  }
+  // Round 104: Sculpted fluted calcite flowstone columns & karst wall ribs dressing the dark right interior cavern wall
+  for (let fc = 0; fc < 6; fc++) {
+    const fz = cz + 7.5 - fc * 5.2;
+    const fx = cx + 12.6 + (fc % 2) * 1.1;
+    const colH = 9.2 - fc * 0.35;
+    const flowCol = new THREE.CylinderGeometry(0.62 + (fc % 2) * 0.22, 1.18 + (fc % 3) * 0.24, colH, 6);
+    flowCol.scale(0.85, 1.0, 1.35);
+    flowCol.translate(fx, colH * 0.5 - 0.4, fz);
+    cliffParts.push(colorizeForMerge(flowCol, fc % 2 === 0 ? '#5c5346' : '#4a453e'));
+    const capitalRock = createSculptedRockGeometry(9600 + fc * 17, 1.65, 2.2, 1.85, 2);
+    capitalRock.translate(fx - 0.5, colH - 0.8, fz);
+    cliffParts.push(colorizeForMerge(capitalRock, '#6f6454'));
+  }
+  // Round 104: Trailing tropical lianas & cascading karst brow ferns softening the diagonal cave mouth arch lip
+  for (let vl = 0; vl < 9; vl++) {
+    const vt = vl / 8;
+    const vx = cx - 7.8 + vt * 16.4;
+    const vy = 5.4 + vt * 6.0;
+    const vz = cz + 14.4 - Math.sin(vt * Math.PI) * 1.4;
+    appendPnFoliageCluster(vx, vy, vz, 1.35 + (vl % 3) * 0.32, 4, 620 + vl * 19);
+    if (vl % 2 === 0) {
+      appendPnFoliageCluster(vx + 0.2, vy - 0.95, vz - 0.15, 0.95, 3, 720 + vl * 13);
     }
   }
   // Round 81: Sunlit rocky limestone shoreline boulder shelf hugging right portal bank at water level (1:1 ref 23_dong_phong_nha.jpg)
@@ -448,21 +476,27 @@ function buildPhongNhaGrotto(ctx: VietnamBuilderContext): THREE.Group {
         pushBoatGeo(sternBoard, '#4b311d');
       }
     }
-    // Seated Phong Nha boatman & passengers wearing white/sky-blue shirts & conical nón lá hats (1:1 ref 23_dong_phong_nha.jpg!)
+    // Seated Phong Nha boatman & passengers with sculpted shoulders, dark hair & traditional conical nón lá hats (zero chess-pawn silhouettes!)
     for (const [px, pz, shirtHex, hasHat] of [
-      [-3.35, -0.32, '#eaf0f6', false],
-      [-2.15, 0.28, '#f5f6f8', true],
+      [-3.35, -0.32, '#2d5c8a', true],
+      [-2.15, 0.28, '#e8edf2', true],
       [0.85, -0.26, '#3b82c4', true]
     ] as const) {
-      const torso = new THREE.CylinderGeometry(0.15, 0.19, 0.56, 6);
-      torso.translate(px, 0.80, pz);
+      const torso = new THREE.CylinderGeometry(0.14, 0.18, 0.50, 6);
+      torso.translate(px, 0.78, pz);
       pushBoatGeo(torso, shirtHex);
-      const head = new THREE.SphereGeometry(0.12, 6, 5);
-      head.translate(px, 1.18, pz);
+      const shoulders = new THREE.BoxGeometry(0.18, 0.14, 0.36);
+      shoulders.translate(px, 0.96, pz);
+      pushBoatGeo(shoulders, shirtHex);
+      const head = new THREE.SphereGeometry(0.11, 6, 5);
+      head.translate(px, 1.15, pz);
       pushBoatGeo(head, '#deb28c');
+      const hair = new THREE.SphereGeometry(0.115, 6, 4, 0, Math.PI * 2, 0, Math.PI * 0.55);
+      hair.translate(px, 1.17, pz);
+      pushBoatGeo(hair, '#1c1816');
       if (hasHat) {
-        const hat = new THREE.ConeGeometry(0.28, 0.17, 10);
-        hat.translate(px, 1.32, pz);
+        const hat = new THREE.ConeGeometry(0.28, 0.16, 10);
+        hat.translate(px, 1.31, pz);
         pushBoatGeo(hat, '#e5d4a1');
       }
     }
@@ -506,11 +540,19 @@ function buildPhongNhaGrotto(ctx: VietnamBuilderContext): THREE.Group {
       canopyRib.translate(px, 1.78, 0);
       pushBoatGeo(canopyRib, '#5a3820');
     }
-    const canopyRoof = new THREE.CylinderGeometry(0.98, 0.98, 6.4, 8, 1, true, -Math.PI * 0.36, Math.PI * 0.72);
+    // Properly oriented overhead arched blue sun-canopy tarp spanning symmetrically across all 4 wooden canopy ribs!
+    const canopyRoof = new THREE.CylinderGeometry(0.98, 0.98, 6.3, 8, 1, true, -Math.PI * 0.36, Math.PI * 0.72);
+    canopyRoof.rotateY(Math.PI * 0.5);
     canopyRoof.rotateZ(Math.PI * 0.5);
     canopyRoof.scale(1.0, 0.46, 1.08);
-    canopyRoof.translate(0, 1.78, 0);
+    canopyRoof.translate(0, 1.80, 0);
     pushBoatGeo(canopyRoof, '#2474bc');
+    const canopyTrim = new THREE.BoxGeometry(6.32, 0.08, 0.05);
+    canopyTrim.translate(0, 2.02, 0.89);
+    pushBoatGeo(canopyTrim, '#e9eff6');
+    const canopyTrimL = new THREE.BoxGeometry(6.32, 0.08, 0.05);
+    canopyTrimL.translate(0, 2.02, -0.89);
+    pushBoatGeo(canopyTrimL, '#e9eff6');
 
     // Bright orange safety life-ring hanging on starboard side + 2 long wooden rowing oars
     const lifeRing = new THREE.TorusGeometry(0.24, 0.065, 5, 8);

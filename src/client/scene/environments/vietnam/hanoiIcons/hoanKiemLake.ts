@@ -84,37 +84,31 @@ export function buildHoanKiemComplex(ctx: VietnamBuilderContext): THREE.Group {
   const moundTop = makeReliefCyl(6.2, 7.6, 0.36, 10, 'lushIsletGrass', cx, isletY + 0.22, cz);
   atlasParts.push(moundBot, moundMid, moundTop);
 
-  // Natural varied mossy shoreline boulder clusters ringing Gò Rùa (asymmetric sizes, yaws & grassy gaps)
+  // Historic weathered Hanoi granite embankment curbing + natural mossy shoreline boulders ringing Gò Rùa (ref 03_thap_rua_ho_hoan_kiem.jpg!)
   const grRand = mulberry32(31947);
-  for (let i = 0; i < 14; i++) {
-    const a = (i / 14) * Math.PI * 2 + (grRand() - 0.5) * 0.18;
-    const r = 9.2 + grRand() * 1.15;
+  for (let seg = 0; seg < 24; seg++) {
+    const a = (seg / 24) * Math.PI * 2;
+    const curbR = 10.15;
+    const curbX = cx + Math.cos(a) * curbR;
+    const curbZ = cz + Math.sin(a) * curbR;
+    atlasParts.push(
+      makeReliefBox(2.75, 0.44, 0.48, seg % 3 === 0 ? 'thapRuaMossyStucco' : 'monolithicStoneDrum', curbX, VIETNAM_WATER_LEVEL + 0.14, curbZ, -a + Math.PI * 0.5)
+    );
+  }
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2 + (grRand() - 0.5) * 0.18;
+    const r = 9.45 + grRand() * 0.75;
     const rx = cx + Math.cos(a) * r;
     const rz = cz + Math.sin(a) * r;
-    const w = 0.72 + grRand() * 0.95;
-    const h = 0.42 + grRand() * 0.48;
-    const d = 0.68 + grRand() * 0.82;
+    const w = 0.62 + grRand() * 0.58;
+    const h = 0.28 + grRand() * 0.26;
+    const d = 0.58 + grRand() * 0.52;
     const reliefKey = i % 3 === 0 ? 'lushIsletGrass' : i % 3 === 1 ? 'monolithicStoneDrum' : 'thapRuaMossyStucco';
-    const rock = remapRelief(createSculptedRockGeometry(3100 + i * 29, w, h, d, 1), reliefKey);
+    const rock = remapRelief(createSculptedRockGeometry(3100 + i * 29, w, h, d, 2), reliefKey);
     rock.rotateY(grRand() * Math.PI * 2);
-    rock.rotateX((grRand() - 0.5) * 0.22);
-    rock.translate(rx, VIETNAM_WATER_LEVEL + h * 0.24, rz);
+    rock.rotateX((grRand() - 0.5) * 0.18);
+    rock.translate(rx, VIETNAM_WATER_LEVEL + h * 0.18, rz);
     atlasParts.push(rock);
-    // Secondary mossy companion stone on alternating clusters
-    if (i % 2 === 0) {
-      const subA = a + (grRand() - 0.5) * 0.14;
-      const subR = r + 0.55 + grRand() * 0.45;
-      const sw = 0.45 + grRand() * 0.55;
-      const sh = 0.28 + grRand() * 0.28;
-      const sd = 0.42 + grRand() * 0.50;
-      const subRock = remapRelief(
-        createSculptedRockGeometry(3300 + i * 37, sw, sh, sd, 1),
-        i % 4 === 0 ? 'lushIsletGrass' : 'monolithicStoneDrum'
-      );
-      subRock.rotateY(grRand() * Math.PI * 2);
-      subRock.translate(cx + Math.cos(subA) * subR, VIETNAM_WATER_LEVEL + sh * 0.16, cz + Math.sin(subA) * subR);
-      atlasParts.push(subRock);
-    }
   }
 
   // --------------------------------------------------------------------------

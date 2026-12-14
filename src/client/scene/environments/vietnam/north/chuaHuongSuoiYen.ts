@@ -1233,6 +1233,7 @@ function buildChuaHuongAndSuoiYen(
         }
       }
     }
+    // Note: Kapok botanical leaf-atlas cards are appended below after hsFoliageParts is initialized (alpha-tested, zero opaque planes!)
   }
 
   // Monumental Ancient Banyan tucked to West flank of Thiên Trù steps (clear of grand temple facade!)
@@ -1362,11 +1363,72 @@ function buildChuaHuongAndSuoiYen(
     [214.5, -165.5, 2.50],
     [200.5, -155.8, 1.85],
     [204.2, -156.8, 2.15],
+    // Round 106: Cloak the bald dark-green Tam Quan staircase hillside slopes (along lz=7..22, offset ±5.8..10.5 from gateX/gateZ)
   ];
+  // Compute exact world coordinates along BOTH flanks of the grand Tam Quan pilgrimage staircase (strictly outside stair width!)
+  for (let side of [-1, 1] as const) {
+    for (let row = 0; row < 5; row++) {
+      const lz = 8.5 + row * 3.1;
+      const lat = side * (6.2 + (row % 2) * 2.1);
+      const sx = gateX + lz * sinG + lat * cosG;
+      const sz = gateZ + lz * cosG - lat * sinG;
+      fgHillShrubs.push([sx, sz, 2.75 + (row % 3) * 0.45]);
+      // Secondary outer hillside bush filling the wide lower dark-green flank
+      const latOut = side * (9.2 + (row % 2) * 1.6);
+      const ox = gateX + (lz + 1.2) * sinG + latOut * cosG;
+      const oz = gateZ + (lz + 1.2) * cosG - latOut * sinG;
+      fgHillShrubs.push([ox, oz, 3.15 + (row % 2) * 0.45]);
+    }
+  }
   fgHillShrubs.forEach(([sx, sz, sRad], idx) => {
-    const sy = ctx.getHeight(sx, sz) + 0.95;
+    const sy = ctx.getHeight(sx, sz) + 0.85;
     appendHsCanopyCluster(sx, sy, sz, sRad, 5, 1740 + idx * 17);
   });
+  // Round 106: Lush botanical leaf-atlas foliage & crimson Hoa Gạo blossoms on all Kapok tree crowns (alpha-tested hsFoliageParts!)
+  kapokCoords.forEach(([kx, kz, ks], idx) => {
+    const ky = ctx.getHeight(kx, kz) + 8.0 * ks;
+    const crownX = kx + (idx % 2 === 0 ? 0.95 : -0.95);
+    const crownZ = kz - 0.15;
+    for (let kc = 0; kc < 7; kc++) {
+      const ka = (kc / 7) * Math.PI * 2 + idx * 0.7;
+      const kCard = new THREE.PlaneGeometry(2.55 * ks, 2.05 * ks);
+      kCard.rotateX((kc % 2 === 0 ? 1 : -1) * 0.32);
+      kCard.rotateY(ka);
+      kCard.translate(
+        crownX + Math.cos(ka) * 1.65 * ks,
+        ky + (kc % 2 === 0 ? 0.45 : -0.35) * ks,
+        crownZ + Math.sin(ka) * 1.65 * ks
+      );
+      hsFoliageParts.push(paintPart(kCard, kc % 2 === 0 ? '#c83424' : '#35682a'));
+    }
+  });
+  // Round 106: Mossy Hương Sơn limestone hillside outcrops & 4 flanking mountain forest saplings along the Tam Quan stair embankments
+  for (let side of [-1, 1] as const) {
+    for (let bi = 0; bi < 4; bi++) {
+      const lz = 9.5 + bi * 3.8;
+      const lat = side * (6.6 + (bi % 2) * 2.2);
+      const bx = gateX + lz * sinG + lat * cosG;
+      const bz = gateZ + lz * cosG - lat * sinG;
+      const by = ctx.getHeight(bx, bz);
+      const bs = 1.35 + (bi % 2) * 0.30;
+      const rock = createSculptedRockGeometry(9810 + (side > 0 ? 50 : 0) + bi * 19, bs * 1.4, bs * 0.82, bs * 1.2, 2);
+      rock.rotateY(bi * 0.85 + side);
+      rock.translate(bx, by + bs * 0.22, bz);
+      stoneParts.push(rock);
+    }
+    for (let ti = 0; ti < 2; ti++) {
+      const lz = 11.0 + ti * 6.5;
+      const lat = side * (9.4 + ti * 1.1);
+      const tx = gateX + lz * sinG + lat * cosG;
+      const tz = gateZ + lz * cosG - lat * sinG;
+      const ts = 0.88 + ti * 0.12;
+      const ty = ctx.getHeight(tx, tz) - 0.65;
+      const h = 4.1 * ts;
+      barkParts.push(makeCylinder(0.12 * ts, 0.22 * ts, h, 5, tx, ty + h * 0.5, tz, 0.05 * side, 0, -0.05));
+      appendHsCanopyCluster(tx, ty + h * 0.90, tz, 2.75 * ts, 6, 9910 + (side > 0 ? 30 : 0) + ti * 13);
+      appendHsCanopyCluster(tx + 0.7 * side, ty + h * 0.58, tz - 0.4, 2.05 * ts, 4, 9960 + (side > 0 ? 30 : 0) + ti * 17);
+    }
+  }
 
   // Historic stepped stone pilgrimage walkway climbing the foreground approach hill toward Chùa Thiên Trù
   for (let st = 0; st < 14; st++) {

@@ -609,20 +609,23 @@ function buildSonDoongCave(
     [cx - 11.4, floorY + 2.05, cz - 0.8]
   ];
   for (const [ex, ey, ez] of explorerGlowSpots) {
-    // Realistic human-scale caver (boots/legs + pack in darkVoid, jacket in crimsonLacquer, safety helmet in gold)
-    addCyl(explorerParts, 0.075, 0.085, 0.74, 5, ex, ey + 0.37, ez - 0.09);
-    addCyl(explorerParts, 0.075, 0.085, 0.74, 5, ex, ey + 0.37, ez + 0.09);
-    addBox(explorerJacketParts, 0.32, 0.58, 0.36, ex, ey + 1.02, ez);
-    addBox(explorerParts, 0.20, 0.48, 0.30, ex - 0.22, ey + 1.06, ez); // expedition pack
-    const head = new THREE.SphereGeometry(0.115, 7, 6);
-    head.translate(ex, ey + 1.42, ez);
+    // Realistic human-scale caver with tapered boots/legs, sculpted jacket torso, expedition pack, helmet & warm headlamp LED
+    addCyl(explorerParts, 0.068, 0.082, 0.74, 6, ex, ey + 0.37, ez - 0.085);
+    addCyl(explorerParts, 0.068, 0.082, 0.74, 6, ex, ey + 0.37, ez + 0.085);
+    addCyl(explorerJacketParts, 0.16, 0.135, 0.56, 7, ex, ey + 1.02, ez);
+    // Natural expedition arms holding trekking stance
+    addCyl(explorerJacketParts, 0.048, 0.055, 0.46, 5, ex + 0.04, ey + 1.00, ez - 0.19, 0.18, 0, -0.14);
+    addCyl(explorerJacketParts, 0.048, 0.055, 0.46, 5, ex + 0.04, ey + 1.00, ez + 0.19, -0.18, 0, -0.14);
+    addBox(explorerParts, 0.18, 0.46, 0.28, ex - 0.18, ey + 1.05, ez); // expedition pack
+    const head = new THREE.SphereGeometry(0.11, 7, 6);
+    head.translate(ex, ey + 1.41, ez);
     explorerParts.push(head);
-    const helmet = new THREE.SphereGeometry(0.145, 7, 5, 0, Math.PI * 2, 0, Math.PI * 0.56);
-    helmet.translate(ex, ey + 1.46, ez);
+    const helmet = new THREE.SphereGeometry(0.14, 7, 5, 0, Math.PI * 2, 0, Math.PI * 0.56);
+    helmet.translate(ex, ey + 1.45, ez);
     explorerHelmetParts.push(helmet);
     // Crisp tiny warm golden headlamp LED point (never oversized!)
-    const headlamp = new THREE.SphereGeometry(0.065, 7, 6);
-    headlamp.translate(ex + 0.14, ey + 1.49, ez);
+    const headlamp = new THREE.SphereGeometry(0.055, 6, 5);
+    headlamp.translate(ex + 0.13, ey + 1.48, ez);
     innerLanternParts.push(headlamp);
   }
   const explorerSilhouetteMesh = new THREE.Mesh(mergeNormalized(explorerParts), ctx.materials.darkVoid);
@@ -633,26 +636,8 @@ function buildSonDoongCave(
   explorerHelmetMesh.castShadow = false;
   group.add(explorerSilhouetteMesh, explorerJacketMesh, explorerHelmetMesh);
 
-  // Warm amber headlamp ground light pools cast onto dark collapse rocks beneath the 3 explorers (eliminating glitchy white sideways cones!)
-  const explorerPoolMat = ctx.sharedShaders
-    ? ctx.sharedShaders.warmLightPool.material
-    : (() => {
-      const res = createWarmLightPoolMaterial();
-      res.uniforms.uIntensity.value = 0.72;
-      ctx.extraMaterials.push(res.material);
-      ctx.animatedUniforms?.push(res.uniforms);
-      return res.material;
-    })();
-  const explorerPoolGeos: THREE.BufferGeometry[] = [];
-  for (const [ex, ey, ez] of explorerGlowSpots) {
-    const poolY = Math.max(ey + 0.16, ctx.getHeight(ex + 0.55, ez) + 0.18);
-    const pGeo = new THREE.PlaneGeometry(3.4, 3.4);
-    pGeo.rotateX(-Math.PI * 0.5);
-    pGeo.translate(ex + 0.65, poolY, ez);
-    explorerPoolGeos.push(pGeo);
-  }
-  const explorerPoolMesh = new THREE.Mesh(mergeNormalized(explorerPoolGeos), explorerPoolMat);
-  group.add(explorerPoolMesh);
+  // Round 109: Removed artificial glaring white additive pancake discs beneath explorer boots;
+  // cavers now stand naturally grounded on the dark Sơn Đoòng breakdown gravel with crisp golden headlamp points!
 
   // Helper to emit rich, scaled, non-clamped botanical leaf-card spray anchored right onto branch tips
   const appendSdCanopySpray = (bx: number, by: number, bz: number, radius: number, seed: number) => {
@@ -687,7 +672,7 @@ function buildSonDoongCave(
     if (i % 3 === 0) {
       // Keep central POI 24 sightline corridor clear of tall vertical trunks so the Doline skylight frames cleanly!
       if (Math.abs(fz - cz) < 6.2 && fx < cx + 5.5) continue;
-      // Rainforest jungle trees with REAL angled boughs & anchored full-scale botanical leaf sprays (ZERO detached specks!)
+      // Rainforest jungle trees with REAL angled boughs & fuller "Garden of Edam" botanical leaf sprays
       const treeH = 12.5 + rand() * 5.5;
       const leanX = Math.cos(a + 0.5) * 0.85;
       const leanZ = Math.sin(a + 0.5) * 0.85;
@@ -715,10 +700,10 @@ function buildSonDoongCave(
       const upVec = new THREE.Vector3(0, 1, 0);
       for (let br = 0; br < 4; br++) {
         const brAng = (br / 4) * Math.PI * 2 + rand() * 0.7;
-        const brStartY = fy + treeH * (0.62 + (br % 2) * 0.14);
-        const brLen = (2.2 + rand() * 1.1) * sc;
+        const brStartY = fy + treeH * (0.58 + (br % 2) * 0.14);
+        const brLen = (2.3 + rand() * 1.1) * sc;
         const tipX = topX + Math.cos(brAng) * brLen;
-        const tipY = brStartY + 2.4 + rand() * 1.4;
+        const tipY = brStartY + 2.3 + rand() * 1.3;
         const tipZ = topZ + Math.sin(brAng) * brLen;
         const startPt = new THREE.Vector3(topX, brStartY, topZ);
         const endPt = new THREE.Vector3(tipX, tipY, tipZ);
@@ -728,10 +713,14 @@ function buildSonDoongCave(
         bCyl.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(upVec, dir.normalize()));
         bCyl.translate((startPt.x + endPt.x) * 0.5, (startPt.y + endPt.y) * 0.5, (startPt.z + endPt.z) * 0.5);
         trunkParts.push(bCyl);
-        appendSdCanopySpray(tipX, tipY, tipZ, 1.95 * sc, i * 13 + br);
+        appendSdCanopySpray(tipX, tipY, tipZ, 2.45 * sc, i * 13 + br);
       }
-      appendSdCanopySpray(topX, topY + 0.6, topZ, 2.35 * sc, i * 17);
+      // Fuller emerald rainforest crown apex + mid-trunk understory collar cloaking bare trunks
+      appendSdCanopySpray(topX, topY + 0.5, topZ, 2.85 * sc, i * 17);
+      appendSdCanopySpray(fx + leanX * 0.55, fy + treeH * 0.52, fz + leanZ * 0.55, 1.95 * sc, i * 29);
     } else if (i % 3 === 1) {
+      // Round 109: Keep central explorer path & mossy mound crest free of bare vertical foreground banana poles!
+      if (Math.abs(fz - cz) < 6.4 && fx < cx + 4.5) continue;
       // Wild Banana Clusters (*Chuối rừng*) with broad arched tropical fronds!
       addCyl(trunkParts, 0.12, 0.18, 2.4 * sc, 6, fx, fy + 1.1 * sc, fz);
       for (let bf = 0; bf < 6; bf++) {
@@ -751,9 +740,25 @@ function buildSonDoongCave(
       }
     } else {
       // Dense cave ferns (true ground fern rosette, rooted onto rock)
-      appendSdCanopySpray(fx, fy + 0.35, fz, 1.45 * sc, i * 7);
+      appendSdCanopySpray(fx, fy + 0.35, fz, 1.55 * sc, i * 7);
     }
   }
+  // Round 109: Lush trailing tropical fern & hanging canopy drapery framing the upper foreground cave-mouth arch & mossy talus shoulders
+  const caveArchFoliageSpots: Array<[number, number, number, number]> = [
+    // Left & right upper cavern mouth draping foliage softening the dark faceted limestone overhang
+    [cx - 17.2, floorY + 13.8, cz - 10.6, 2.6],
+    [cx - 14.8, floorY + 15.2, cz - 7.8, 2.4],
+    [cx - 16.5, floorY + 14.4, cz + 10.4, 2.7],
+    [cx - 13.8, floorY + 15.6, cz + 7.6, 2.5],
+    // Foreground left & right mossy boulder shoulder ferns grounding the cavern entrance
+    [cx - 19.6, floorY + 2.2, cz - 7.4, 2.2],
+    [cx - 18.8, floorY + 2.4, cz + 6.8, 2.3],
+    [cx - 13.2, floorY + 3.4, cz - 6.8, 2.4],
+    [cx - 12.6, floorY + 3.2, cz + 6.4, 2.4]
+  ];
+  caveArchFoliageSpots.forEach(([ax, ay, az, ar], idx) => {
+    appendSdCanopySpray(ax, ay, az, ar, 9800 + idx * 19);
+  });
 
   // 4. Glowing Turquoise Underground Cave Lake in sculpted stone basin
   const poolX = cx + 13.5;

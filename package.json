@@ -10,6 +10,7 @@
     "start": "NODE_ENV=production node dist/server/index.js",
     "db:seed": "tsx src/server/db/seed.ts",
     "db:migrate-pg": "tsx scripts/migrate-sqlite-to-pg.ts",
+    "media:sync-r2": "node scripts/sync-media-r2.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",

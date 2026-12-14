@@ -6,8 +6,41 @@ const FLUSH_INTERVAL_MS = 8_000;
 const FLUSH_BATCH_SIZE = 10;
 const MAX_QUEUE_SIZE = 50;
 const MAX_FLUSH_PAYLOAD_BYTES = 24 * 1024;
+const FLUSH_FETCH_TIMEOUT_MS = 10_000;
 const MAX_BACKOFF_MS = 60_000;
 const MAX_CLIENT_ERRORS_PER_SESSION = 5;
+
+const SECRET_BEARER_RE = /\bBearer\s+[A-Za-z0-9\-._~+/]+=*/gi;
+const SECRET_JWT_RE = /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g;
+const SECRET_QUERY_RE = /([?&](?:token|access_token|auth|key|api_key|apikey|secret|password|session)=)[^&\s#]+/gi;
+const CONTROL_AND_BIDI_RE = /[\u0000-\u001F\u007F\u202A-\u202E\u2066-\u2069]+/g;
+
+export function utf8ByteLength(input: string): number {
+  if (typeof TextEncoder !== 'undefined') {
+    return new TextEncoder().encode(input).length;
+  }
+  let bytes = 0;
+  for (let i = 0; i < input.length; i++) {
+    const code = input.charCodeAt(i);
+    if (code < 0x80) bytes += 1;
+    else if (code < 0x800) bytes += 2;
+    else if (code >= 0xd800 && code <= 0xdbff) {
+      bytes += 4;
+      i += 1;
+    } else bytes += 3;
+  }
+  return bytes;
+}
+
+export function scrubTelemetryErrorMessage(rawMessage: string): string {
+  return (rawMessage || 'Unknown error')
+    .replace(SECRET_BEARER_RE, 'Bearer [REDACTED]')
+    .replace(SECRET_JWT_RE, '[REDACTED_JWT]')
+    .replace(SECRET_QUERY_RE, '$1[REDACTED]')
+    .replace(CONTROL_AND_BIDI_RE, ' ')
+    .trim()
+    .slice(0, 118);
+}
 
 export type TelemetryDeviceType = 'desktop' | 'mobile' | 'tablet';
 
@@ -193,7 +226,7 @@ class ClientTelemetry {
     while (this.queue.length > 0 && batch.length < maxItems) {
       const nextItem = this.queue[0];
       const serialized = JSON.stringify(nextItem);
-      const itemBytes = serialized.length + (batch.length > 0 ? 1 : 0);
+      const itemBytes = utf8ByteLength(serialized) + (batch.length > 0 ? 1 : 0);
       if (batch.length > 0 && totalBytes + itemBytes > maxBytes) {
         break;
       }
@@ -250,12 +283,15 @@ class ClientTelemetry {
     }
 
     if (typeof fetch === 'function') {
+      const controller = !useBeacon && typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timeoutId = controller ? setTimeout(() => controller.abort(), FLUSH_FETCH_TIMEOUT_MS) : null;
       fetch('/api/analytics/events', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: payload,
         credentials: 'same-origin',
         keepalive: true,
+        ...(controller ? { signal: controller.signal } : {}),
       })
         .then((res) => {
           if (res.ok) {
@@ -271,6 +307,9 @@ class ClientTelemetry {
           this.consecutiveFlushFailures = Math.min(this.consecutiveFlushFailures + 1, 6);
           const delay = Math.min(MAX_BACKOFF_MS, FLUSH_INTERVAL_MS * 2 ** (this.consecutiveFlushFailures - 1));
           this.backoffUntilMs = Date.now() + delay;
+        })
+        .finally(() => {
+          if (timeoutId !== null) clearTimeout(timeoutId);
         });
     }
 
@@ -438,7 +477,7 @@ class ClientTelemetry {
   ): void {
     if (typeof window === 'undefined') return;
     if (this.sentErrorCount >= MAX_CLIENT_ERRORS_PER_SESSION) return;
-    const message = (rawMessage || 'Unknown error').replace(/[\r\n\t]+/g, ' ').trim().slice(0, 118);
+    const message = scrubTelemetryErrorMessage(rawMessage);
     const dedupeKey = `${kind}:${message.slice(0, 60)}`;
     if (this.seenErrors.has(dedupeKey)) return;
     this.seenErrors.add(dedupeKey);

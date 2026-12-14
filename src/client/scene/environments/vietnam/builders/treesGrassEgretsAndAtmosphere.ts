@@ -576,10 +576,20 @@ export function buildMeadowGrass(this: VietnamHeritageScene, sunDir: THREE.Vecto
         // Curated shoreline reed clusters ringing Hồ Hoàn Kiếm banks, Gò Rùa & Đảo Ngọc (strictly outside central water)
         const ang = randReed() * Math.PI * 2;
         if (i % 8 === 0) {
-          // Gò Rùa shallow rim
-          const rad = 10.6 + randReed() * 1.4;
+          // Gò Rùa shallow rim — delicate low lakeside grass tufts (0.30..0.50m, muted olive-emerald, never giant neon spikes!)
+          const rad = 9.4 + randReed() * 0.85;
           rx = 52.0 + Math.cos(ang) * rad;
           rz = 22.0 + Math.sin(ang) * rad;
+          const rSc = 0.72 + randReed() * 0.36;
+          pos.set(rx, VIETNAM_WATER_LEVEL + 0.08, rz);
+          quat.setFromAxisAngle(upAxis, randReed() * Math.PI * 2);
+          scale.set(rSc * 0.38, rSc * 0.44, rSc * 0.38);
+          dummy.compose(pos, quat, scale);
+          reedMesh.setMatrixAt(reedPlaced, dummy);
+          col.setHSL(0.24 + randReed() * 0.05, 0.36, 0.22 + randReed() * 0.07);
+          reedMesh.setColorAt(reedPlaced, col);
+          reedPlaced++;
+          continue;
         } else {
           // Hoàn Kiếm superellipse inner bank (strictly in shallow water, inside stone wall)
           const c = Math.cos(ang);

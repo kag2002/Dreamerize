@@ -11,10 +11,16 @@ const SAFE_4XX_ERROR_NAMES = new Set([
   'TooManyRequests',
 ]);
 
-function sanitizeLogString(raw: unknown): string {
+const BEARER_SECRET_RE = /\bBearer\s+[A-Za-z0-9\-._~+/]+=*/gi;
+const JWT_SECRET_RE = /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g;
+
+export function sanitizeLogString(raw: unknown): string {
   return String(raw ?? 'Unknown error')
+    .replace(BEARER_SECRET_RE, 'Bearer [REDACTED]')
+    .replace(JWT_SECRET_RE, '[REDACTED_JWT]')
     // eslint-disable-next-line no-control-regex
-    .replace(/[\r\n\u0000-\u001F\u007F]+/g, ' ')
+    .replace(/[\r\n\u0000-\u001F\u007F\u202A-\u202E\u2066-\u2069]+/g, ' ')
+    .trim()
     .slice(0, 300);
 }
 

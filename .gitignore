@@ -22,6 +22,7 @@ data/*.db-shm
 .env
 .env.*
 !.env.example
+!.env.production.example
 
 # Vitest / Coverage
 coverage
@@ -39,3 +40,6 @@ playwright/.cache/
 *.njsproj
 *.sln
 *.sw?
+
+# Heavy audio assets (hosted on Cloudflare R2 via VITE_MEDIA_CDN_URL)
+public/music/

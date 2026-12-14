@@ -1,5 +1,5 @@
-import { Router, Request, Response } from 'express';
-import { authMiddleware, optionalAuth, requireRole } from '../middleware/auth';
+import { Router, Request, Response, NextFunction } from 'express';
+import { appendVaryHeader, authMiddleware, optionalAuth, requireRole } from '../middleware/auth';
 import { createRateLimitMiddleware, resolveHttpClientIp } from '../middleware/rateLimit';
 import { validateBody } from '../middleware/validate';
 import {
@@ -83,15 +83,27 @@ const moatWriteLimit = createRateLimitMiddleware({
 });
 
 const SAFE_SLUG_RE = /^[a-z0-9][a-z0-9_-]{0,63}$/i;
+const SAFE_ID_RE = /^[a-z0-9][a-z0-9_-]{0,63}$/i;
+const MAX_PUSH_ENDPOINT_LENGTH = 2048;
 
-const noStorePrivate = (_req: Request, res: Response, next: () => void): void => {
+export function isValidPushEndpoint(endpoint: string): boolean {
+  if (!endpoint || endpoint.length > MAX_PUSH_ENDPOINT_LENGTH) return false;
+  try {
+    const parsed = new URL(endpoint);
+    return parsed.protocol === 'https:' && !parsed.username && !parsed.password;
+  } catch {
+    return false;
+  }
+}
+
+const noStorePrivate = (_req: Request, res: Response, next: NextFunction): void => {
   res.setHeader('Cache-Control', 'private, no-store');
-  res.setHeader('Vary', 'Authorization, Cookie');
+  appendVaryHeader(res, ['Authorization', 'Cookie']);
   next();
 };
 
-const optionalNoStore = (req: Request, res: Response, next: () => void): void => {
-  res.setHeader('Vary', 'Authorization, Cookie');
+const optionalNoStore = (req: Request, res: Response, next: NextFunction): void => {
+  appendVaryHeader(res, ['Authorization', 'Cookie']);
   if (req.user) {
     res.setHeader('Cache-Control', 'private, no-store');
   }
@@ -154,7 +166,7 @@ router.post(
 
 router.delete('/bookmarks/:id', authMiddleware, moatWriteLimit, noStorePrivate, (req: Request, res: Response) => {
   const bookmarkId = String(req.params.id || '').trim();
-  if (!bookmarkId || bookmarkId.length > 64) {
+  if (!SAFE_ID_RE.test(bookmarkId)) {
     res.status(400).json({ error: 'Invalid bookmark id' });
     return;
   }
@@ -187,7 +199,7 @@ router.post(
 
 router.post('/traces/:id/warmth', moatWriteLimit, (req: Request, res: Response) => {
   const traceId = String(req.params.id || '').trim();
-  if (!traceId || traceId.length > 64) {
+  if (!SAFE_ID_RE.test(traceId)) {
     res.status(400).json({ error: 'Invalid trace id' });
     return;
   }
@@ -249,7 +261,7 @@ router.post(
 
 router.delete('/sound-presets/:id', authMiddleware, moatWriteLimit, noStorePrivate, (req: Request, res: Response) => {
   const presetId = String(req.params.id || '').trim();
-  if (!presetId || presetId.length > 64) {
+  if (!SAFE_ID_RE.test(presetId)) {
     res.status(400).json({ error: 'Invalid preset id' });
     return;
   }
@@ -358,6 +370,8 @@ router.post(
 
 router.get('/export-my-data', authMiddleware, moatReadLimit, noStorePrivate, (req: Request, res: Response) => {
   const data = exportUserMoatData(req.user!.id);
+  res.setHeader('Content-Disposition', 'attachment; filename="dreamerize-my-data.json"');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
   res.json(data);
 });
 
@@ -386,6 +400,10 @@ router.post(
 
 router.delete('/schedules/:id', authMiddleware, moatWriteLimit, noStorePrivate, (req: Request, res: Response) => {
   const id = String(req.params.id || '').trim();
+  if (!SAFE_ID_RE.test(id)) {
+    res.status(400).json({ error: 'Invalid schedule id' });
+    return;
+  }
   const schedules = deleteStudySchedule(req.user!.id, id);
   res.json({ schedules });
 });
@@ -430,8 +448,14 @@ router.post(
 );
 
 router.delete('/push-subscribe', authMiddleware, moatWriteLimit, noStorePrivate, (req: Request, res: Response) => {
-  const endpoint = typeof req.body?.endpoint === 'string' ? req.body.endpoint : '';
-  if (endpoint) removePushSubscription(req.user!.id, endpoint);
+  const endpoint = typeof req.body?.endpoint === 'string' ? req.body.endpoint.trim() : '';
+  if (endpoint) {
+    if (!isValidPushEndpoint(endpoint)) {
+      res.status(400).json({ error: 'Invalid push subscription endpoint' });
+      return;
+    }
+    removePushSubscription(req.user!.id, endpoint);
+  }
   res.json({ ok: true });
 });
 
@@ -441,14 +465,18 @@ router.post(
   moatWriteLimit,
   noStorePrivate,
   validateBody(notifyFriendJoinSchema),
-  async (req: Request, res: Response) => {
-    const result = await notifyFriendsOfStudyJoin(
-      req.user!.id,
-      req.user!.username,
-      req.body.spaceSlug,
-      req.body.spaceName,
-    );
-    res.json(result);
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const result = await notifyFriendsOfStudyJoin(
+        req.user!.id,
+        req.user!.username,
+        req.body.spaceSlug,
+        req.body.spaceName,
+      );
+      res.json(result);
+    } catch (err) {
+      next(err);
+    }
   },
 );
 
@@ -459,13 +487,17 @@ router.post(
   moatWriteLimit,
   noStorePrivate,
   validateBody(announceNewMapSchema),
-  async (req: Request, res: Response) => {
-    const result = await broadcastNewMapAnnouncement(
-      req.body.spaceSlug,
-      req.body.spaceName,
-      req.body.summary,
-    );
-    res.json(result);
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const result = await broadcastNewMapAnnouncement(
+        req.body.spaceSlug,
+        req.body.spaceName,
+        req.body.summary,
+      );
+      res.json(result);
+    } catch (err) {
+      next(err);
+    }
   },
 );
 

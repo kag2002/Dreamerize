@@ -72,7 +72,10 @@ export function getSpaceByIdOrSlug(
   creatorId?: string
 ): SpaceEntity | null {
   const db = getDatabase();
-  const resolvedKey = LEGACY_SPACE_ALIASES.get(idOrSlug) ?? idOrSlug;
+  const resolvedKey = normalizeLookupKey(idOrSlug);
+  if (!resolvedKey) {
+    return null;
+  }
 
   const row = db
     .prepare('SELECT * FROM spaces WHERE id = ? OR slug = ?')
@@ -93,32 +96,54 @@ export function getSpaceByIdOrSlug(
 
 const MAX_SPACE_CONFIG_BYTES = 64 * 1024;
 const MAX_SPACE_CONFIG_DEPTH = 10;
+const MAX_SPACE_CONFIG_NODES = 1_500;
+const MAX_SPACE_CONFIG_ARRAY_LEN = 256;
+const MAX_SPACE_CONFIG_KEY_LEN = 128;
+const MAX_SPACE_ID_OR_SLUG_LEN = 128;
 const FORBIDDEN_CONFIG_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
-function assertSafeConfigObject(value: unknown, depth: number): void {
+function normalizeLookupKey(idOrSlug: string): string {
+  const trimmed = idOrSlug.trim();
+  if (!trimmed || trimmed.length > MAX_SPACE_ID_OR_SLUG_LEN) {
+    return '';
+  }
+  return LEGACY_SPACE_ALIASES.get(trimmed) ?? trimmed;
+}
+
+function assertSafeConfigObject(value: unknown, depth: number, state: { nodes: number }): void {
   if (depth > MAX_SPACE_CONFIG_DEPTH) {
     throw new Error('Space config exceeds maximum nesting depth');
+  }
+  state.nodes += 1;
+  if (state.nodes > MAX_SPACE_CONFIG_NODES) {
+    throw new Error('Space config exceeds maximum node count');
   }
   if (!value || typeof value !== 'object') {
     return;
   }
   if (Array.isArray(value)) {
+    if (value.length > MAX_SPACE_CONFIG_ARRAY_LEN) {
+      throw new Error('Space config array exceeds maximum length');
+    }
     for (const item of value) {
-      assertSafeConfigObject(item, depth + 1);
+      assertSafeConfigObject(item, depth + 1, state);
     }
     return;
   }
   const obj = value as Record<string, unknown>;
   for (const key of Object.keys(obj)) {
+    if (key.length > MAX_SPACE_CONFIG_KEY_LEN) {
+      throw new Error('Space config property key exceeds maximum length');
+    }
     if (FORBIDDEN_CONFIG_KEYS.has(key)) {
       throw new Error('Space config contains forbidden property key');
     }
-    assertSafeConfigObject(obj[key], depth + 1);
+    assertSafeConfigObject(obj[key], depth + 1, state);
   }
 }
 
 export function validateSpaceConfigPayload(config: unknown): string {
-  assertSafeConfigObject(config, 0);
+  assertSafeConfigObject(config, 0, { nodes: 0 });
   const configJson = JSON.stringify(config);
   if (Buffer.byteLength(configJson, 'utf8') > MAX_SPACE_CONFIG_BYTES) {
     throw new Error('Space config payload exceeds 64 KiB limit');
@@ -186,10 +211,14 @@ export function updateSpace(
   creatorId: string
 ): SpaceEntity | null {
   const db = getDatabase();
+  const resolvedKey = normalizeLookupKey(idOrSlug);
+  if (!resolvedKey) {
+    return null;
+  }
 
   const existingRow = db
     .prepare('SELECT * FROM spaces WHERE id = ? OR slug = ?')
-    .get(idOrSlug, idOrSlug) as RawSpaceRow | undefined;
+    .get(resolvedKey, resolvedKey) as RawSpaceRow | undefined;
 
   if (!existingRow) {
     return null;
@@ -259,10 +288,14 @@ export function updateSpace(
 
 export function deleteSpace(idOrSlug: string, creatorId?: string): boolean {
   const db = getDatabase();
+  const resolvedKey = normalizeLookupKey(idOrSlug);
+  if (!resolvedKey) {
+    return false;
+  }
 
   const existing = db
     .prepare('SELECT id, creator_id FROM spaces WHERE id = ? OR slug = ?')
-    .get(idOrSlug, idOrSlug) as { id: string; creator_id: string } | undefined;
+    .get(resolvedKey, resolvedKey) as { id: string; creator_id: string } | undefined;
 
   if (!existing) {
     return false;

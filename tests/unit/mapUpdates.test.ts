@@ -71,11 +71,9 @@ describe('Map Updates — Meadow→Ghibli Merge, Starry Night Weather & Lunar Co
     scene.dispose();
   });
 
-  it('builds lunar crater terrain and rich space landmarks on CosmicBlackHoleScene', async () => {
-    // Crater depression at (22, -8) should sit noticeably lower than its raised rim at radius ~9.9
-    const craterCenterY = getCosmicBlackHoleHeight(22, -8);
-    const craterRimY = getCosmicBlackHoleHeight(22 + 9.9, -8);
-    expect(craterRimY).toBeGreaterThan(craterCenterY + 0.9);
+  it('builds pure deep-space surreal cosmos without terrain or structures on CosmicBlackHoleScene', async () => {
+    expect(getCosmicBlackHoleHeight(22, -8)).toBe(0);
+    expect(getCosmicBlackHoleHeight(0, 0)).toBe(0);
 
     const scene = new CosmicBlackHoleScene();
     const mockRenderer = {} as THREE.WebGLRenderer;
@@ -84,20 +82,18 @@ describe('Map Updates — Meadow→Ghibli Merge, Starry Night Weather & Lunar Co
     await scene.init(mockRenderer, camera, DEFAULT_COSMIC_BLACKHOLE_CONFIG);
 
     const threeScene = scene.getScene();
-    const expectedLandmarks = [
-      'LunarHemisphereLight',
-      'QuantumStargatePortal',
-      'LunarResearchOutpost',
-      'LunarExplorationRover',
-      'LunarExplorerFlag',
-      'LunarAetherCrystals',
-      'FloatingAsteroidBelt',
-      'OrbitingSpaceStation',
-      'LunarSurveyProbe',
-      'LuminousIceComet'
+    const expectedSystems = [
+      'CosmicNebulaSkyDome',
+      'SurrealSunSystem',
+      'CosmicAsteroidField',
+      'DeepCosmicStarfield',
+      'CosmicCometSystem',
+      'SurrealNebulaSystem',
+      'DistantSpiralGalaxy',
+      'ShootingMeteors'
     ];
-    for (const name of expectedLandmarks) {
-      expect(threeScene.getObjectByName(name), `missing landmark ${name}`).toBeDefined();
+    for (const name of expectedSystems) {
+      expect(threeScene.getObjectByName(name), `missing cosmic system ${name}`).toBeDefined();
     }
 
     // Advance animation loop to verify zero runtime exceptions

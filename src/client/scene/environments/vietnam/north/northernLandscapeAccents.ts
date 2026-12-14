@@ -914,11 +914,17 @@ function buildNorthernLandscapeAccents(ctx: VietnamBuilderContext): void {
       addMccSpray(tx, ty + height + 1.1, tz, crownRad * 1.55, mccPalette[Math.floor(mccRand() * mccPalette.length)]);
     }
   };
-  // 22 Towering mountain ridge-crest trees blanketing the upper Mù Cang Chải skyline (x in [-302..-262], z in [-118..-8])
+  // 22 Towering mountain ridge-crest trees + 14 Round 107 Hoàng Liên Sơn understory/ridge-fill pines blanketing the upper Mù Cang Chải skyline (x in [-302..-260], z in [-118..-8])
   for (let i = 0; i < 22; i++) {
     const tz = -116.0 + i * 5.2 + (mccRand() - 0.5) * 2.2;
     const tx = -274.0 - (i % 3) * 11.0 + (mccRand() - 0.5) * 4.5;
     addMccMountainTree(tx, tz, 11.5 + mccRand() * 6.5, 5.2 + mccRand() * 2.4, i % 2 === 0);
+  }
+  for (let r = 0; r < 14; r++) {
+    const tz = -112.0 + r * 7.6 + (mccRand() - 0.5) * 2.0;
+    const tx = -265.0 - (r % 2) * 8.5 + (mccRand() - 0.5) * 3.0;
+    // Lower-stature ridge-crest pines & broad mountain shrubs sealing bare trunk sky gaps along the golden terrace summit!
+    addMccMountainTree(tx, tz, 7.6 + mccRand() * 3.8, 4.6 + mccRand() * 1.8, r % 2 === 1);
   }
   // 12 Flanking hillside trees on South & North terrace shoulders screening distant zones cleanly
   const mccShoulderCoords: Array<[number, number, number, number, boolean]> = [

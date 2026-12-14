@@ -334,18 +334,29 @@ export function addFoliageCanopy(
       card.rotateX((k % 2 === 0 ? 1 : -1) * (drooping ? 0.16 : 0.3));
       card.translate(
         x + Math.cos(ca) * r,
-        y + (drooping ? trunkH * 1.12 - k * 0.22 : trunkH * 1.18 + rand() * 1.2) * scale,
+        y + (drooping ? trunkH * 1.06 - k * 0.20 * scale : trunkH * 1.12 + rand() * 0.95 * scale),
         z + Math.sin(ca) * r
       );
       colorizeGeo(card, leafColors[(b + k) % leafColors.length]);
       leafParts.push(card);
     }
+    // Lower-mid inner crown bough spray cloaking the bare V-fork junction cleanly
+    const midCard = new THREE.PlaneGeometry((drooping ? 2.2 : 2.8) * scale, (drooping ? 2.4 : 2.2) * scale);
+    midCard.rotateY(ang + 0.45);
+    midCard.rotateX((b % 2 === 0 ? 1 : -1) * 0.28);
+    midCard.translate(
+      x + Math.cos(ang) * 0.95 * scale,
+      y + trunkH * 0.92,
+      z + Math.sin(ang) * 0.95 * scale
+    );
+    colorizeGeo(midCard, leafColors[b % leafColors.length]);
+    leafParts.push(midCard);
   }
   for (let k = 0; k < 4; k++) {
     const topCard = new THREE.PlaneGeometry((drooping ? 3.4 : 4.0) * scale, (drooping ? 2.6 : 3.0) * scale);
     topCard.rotateY((k / 4) * Math.PI);
     topCard.rotateX((k % 2 === 0 ? 1 : -1) * 0.22);
-    topCard.translate(x, y + (drooping ? trunkH * 1.32 : trunkH * 1.48) * scale, z);
+    topCard.translate(x, y + (drooping ? trunkH * 1.24 : trunkH * 1.34), z);
     colorizeGeo(topCard, leafColors[k % leafColors.length]);
     leafParts.push(topCard);
   }

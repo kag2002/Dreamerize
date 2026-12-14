@@ -198,6 +198,19 @@ export class InfinitySeaScene implements ISpace {
       this.waveMat = createWaveSimMaterial(this.useFloatWaveRt);
       this.waveQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.waveMat ?? undefined);
       this.waveScene.add(this.waveQuad);
+
+      const prevClearColor = new THREE.Color();
+      renderer.getClearColor?.(prevClearColor);
+      const prevClearAlpha = renderer.getClearAlpha?.() ?? 1;
+      const prevTarget = renderer.getRenderTarget?.() ?? null;
+      const neutralClear = this.useFloatWaveRt ? new THREE.Color(0, 0, 0) : new THREE.Color(0.5, 0.5, 0.5);
+      renderer.setClearColor?.(neutralClear, 1);
+      renderer.setRenderTarget?.(this.waveRtA);
+      renderer.clear?.();
+      renderer.setRenderTarget?.(this.waveRtB);
+      renderer.clear?.();
+      renderer.setRenderTarget?.(prevTarget);
+      renderer.setClearColor?.(prevClearColor, prevClearAlpha);
     }
 
     // Sky Dome
@@ -333,8 +346,8 @@ export class InfinitySeaScene implements ISpace {
     }
 
     this.waveMat.uniforms.tPrev.value = this.waveRtA.texture;
-    this.waveMat.uniforms.uTexelSize.value.set(1 / WAVE_RES, 1 / WAVE_RES);
-    this.waveMat.uniforms.uScrollUv.value.set(dx / WAVE_WORLD_SIZE, dz / WAVE_WORLD_SIZE);
+    this.waveMat.uniforms.uTexel.value.set(1 / WAVE_RES, 1 / WAVE_RES);
+    this.waveMat.uniforms.uUvOffset.value.set(dx / WAVE_WORLD_SIZE, dz / WAVE_WORLD_SIZE);
     this.waveMat.uniforms.uDamping.value = Math.pow(0.985, delta * 60);
     this.waveMat.uniforms.uDropPosA.value.set(posAx, posAz);
     this.waveMat.uniforms.uDropStrengthA.value = strA;
@@ -413,6 +426,7 @@ export class InfinitySeaScene implements ISpace {
       this.waterMat.uniforms.uReflectionMatrix.value.copy(this.reflMatrix);
 
       const prevTone = renderer.toneMapping;
+      const prevTarget = renderer.getRenderTarget?.() ?? null;
       renderer.toneMapping = THREE.NoToneMapping;
       this.skyMat.uniforms.uApplyOutput.value = 0.0;
       this.celestial.setApplyOutput(0.0);
@@ -424,18 +438,23 @@ export class InfinitySeaScene implements ISpace {
       renderer.setRenderTarget(this.reflRt);
       renderer.clear();
       renderer.render(this.scene, this.reflCamera);
-      renderer.setRenderTarget(null);
+      renderer.setRenderTarget(prevTarget);
       renderer.clippingPlanes = [];
       this.waterMesh.visible = true;
       if (this.motes) this.motes.visible = true;
       renderer.toneMapping = prevTone;
       this.waterMat.uniforms.tReflection.value = this.reflRt.texture;
 
-      this.skyDome.position.copy(camera.position);
-      this.celestial.root.position.copy(camera.position);
       this.skyMat.uniforms.uApplyOutput.value = this.pipeline ? 0.0 : 1.0;
       this.celestial.setApplyOutput(this.pipeline ? 0.0 : 1.0);
       this.waterMat.uniforms.uApplyOutput.value = this.pipeline ? 0.0 : 1.0;
+    }
+
+    if (this.skyDome) {
+      this.skyDome.position.copy(camera.position);
+    }
+    if (this.celestial) {
+      this.celestial.root.position.copy(camera.position);
     }
 
     if (this.pipeline) {

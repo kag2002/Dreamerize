@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {
   createBrassLanternMaterial,
   createHoaDangMaterial,
@@ -10,6 +11,7 @@ import {
   createRecessedLatticeWindowMaterial,
   createSilkLanternGlowMaterial,
   createSkyLanternMaterial,
+  createSpiritRootAscensionMaterial,
   createSoftLanternHaloMaterial,
   createWaterColumnReflectionMaterial
 } from '../../../shaders/lanternNightShader';
@@ -580,6 +582,221 @@ export function buildHeroBrassLanternsAndReflections(this: LanternNightScene): v
     this.scene.add(makeAuraLayer(true));
     this.scene.add(makeAuraLayer(false));
   }
+
+/**
+ * Builds a tapered organic tube along a 3D curve with gnarl variation.
+ * Stores uv.x = normalized distance from lantern base (0..1) and uv.y = radial angle (0..1)
+ * so the spirit-root shader can render longitudinal glowing sap veins & upward absorption pulses.
+ */
+function createTaperedRootTube(
+  curve: THREE.CatmullRomCurve3,
+  tubularSegments: number,
+  radiusStart: number,
+  radiusEnd: number,
+  radialSegments: number,
+  uStart: number,
+  uEnd: number
+): THREE.BufferGeometry {
+  const frames = curve.computeFrenetFrames(tubularSegments, false);
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+  const pt = new THREE.Vector3();
+  const normal = new THREE.Vector3();
+  const binormal = new THREE.Vector3();
+
+  for (let i = 0; i <= tubularSegments; i++) {
+    const t = i / tubularSegments;
+    curve.getPointAt(t, pt);
+    normal.copy(frames.normals[i]);
+    binormal.copy(frames.binormals[i]);
+
+    // Smooth organic taper with subtle gnarled knot swells along the root
+    const knot = 1.0 + 0.16 * Math.sin(t * Math.PI * 3.0) * (1.0 - t);
+    const radius = THREE.MathUtils.lerp(radiusStart, radiusEnd, Math.pow(t, 0.85)) * knot;
+    const uDepth = THREE.MathUtils.lerp(uStart, uEnd, t);
+
+    for (let j = 0; j <= radialSegments; j++) {
+      const v = j / radialSegments;
+      const theta = v * Math.PI * 2;
+      const cosT = Math.cos(theta);
+      const sinT = Math.sin(theta);
+      const vx = pt.x + radius * (cosT * normal.x + sinT * binormal.x);
+      const vy = pt.y + radius * (cosT * normal.y + sinT * binormal.y);
+      const vz = pt.z + radius * (cosT * normal.z + sinT * binormal.z);
+      positions.push(vx, vy, vz);
+      uvs.push(uDepth, v);
+    }
+  }
+
+  const stride = radialSegments + 1;
+  for (let i = 0; i < tubularSegments; i++) {
+    for (let j = 0; j < radialSegments; j++) {
+      const a = i * stride + j;
+      const b = (i + 1) * stride + j;
+      const c = (i + 1) * stride + (j + 1);
+      const d = i * stride + (j + 1);
+      indices.push(a, b, d, b, c, d);
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  return geo;
+}
+
+function createIntertwinedSpiritRootGeometry(): THREE.BufferGeometry | null {
+  const parts: THREE.BufferGeometry[] = [];
+  const rng = mulberry32(8842109);
+
+  // 1. Three thick intertwined helical primary roots braided tightly under the lantern tail then flaring wide
+  for (let i = 0; i < 3; i++) {
+    const baseAng = (i / 3) * Math.PI * 2;
+    const pts: THREE.Vector3[] = [];
+    const steps = 6;
+    for (let s = 0; s <= steps; s++) {
+      const t = s / steps;
+      // Tight braid near the lantern collar (t = 0..0.45), then dramatic sinuous flare outward (t = 0.45..1.0)
+      const twistAng = baseAng + t * 2.85 + Math.sin(t * Math.PI * 2.0 + i) * 0.35;
+      const rad = t < 0.45
+        ? 0.08 + Math.sin((t / 0.45) * Math.PI) * 0.14
+        : 0.12 + Math.pow((t - 0.45) / 0.55, 1.15) * (0.98 + (i % 2) * 0.18);
+      const y = -0.38 - t * 2.48;
+      pts.push(new THREE.Vector3(Math.cos(twistAng) * rad, y, Math.sin(twistAng) * rad));
+    }
+    const primaryCurve = new THREE.CatmullRomCurve3(pts);
+    parts.push(createTaperedRootTube(primaryCurve, 12, 0.056, 0.005, 5, 0.0, 1.0));
+
+    // Forked secondary branches splitting off each primary root at two heights
+    for (let f = 0; f < 2; f++) {
+      const splitT = f === 0 ? 0.42 : 0.66;
+      const splitPt = primaryCurve.getPointAt(splitT);
+      const side = f === 0 ? 1 : -1;
+      const outAng = Math.atan2(splitPt.z, splitPt.x) + side * (0.55 + rng() * 0.25);
+      const rMid = Math.hypot(splitPt.x, splitPt.z) + 0.36;
+      const rTip = rMid + 0.42 + rng() * 0.18;
+      const forkCurve = new THREE.CatmullRomCurve3([
+        splitPt.clone(),
+        new THREE.Vector3(Math.cos(outAng) * rMid, splitPt.y - 0.42, Math.sin(outAng) * rMid),
+        new THREE.Vector3(
+          Math.cos(outAng + side * 0.32) * rTip,
+          splitPt.y - 0.78 - rng() * 0.25,
+          Math.sin(outAng + side * 0.32) * rTip
+        ),
+      ]);
+      parts.push(createTaperedRootTube(forkCurve, 7, 0.026, 0.004, 4, splitT, 1.0));
+    }
+  }
+
+  // 2. Three outer arching spirit-root tendrils emerging from the collar with curled whip tips
+  for (let i = 0; i < 3; i++) {
+    const ang = ((i + 0.5) / 3) * Math.PI * 2;
+    const archCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(Math.cos(ang) * 0.11, -0.44, Math.sin(ang) * 0.11),
+      new THREE.Vector3(Math.cos(ang + 0.28) * 0.36, -0.95, Math.sin(ang + 0.28) * 0.36),
+      new THREE.Vector3(Math.cos(ang - 0.22) * 0.78, -1.68, Math.sin(ang - 0.22) * 0.78),
+      new THREE.Vector3(Math.cos(ang + 0.16) * 1.12, -2.35, Math.sin(ang + 0.16) * 1.12),
+    ]);
+    parts.push(createTaperedRootTube(archCurve, 9, 0.036, 0.004, 4, 0.08, 1.0));
+
+    // Fine curled tertiary rootlet off each outer arch
+    const pMid = archCurve.getPointAt(0.55);
+    const tAng = ang - 0.48;
+    const tertiary = new THREE.CatmullRomCurve3([
+      pMid.clone(),
+      new THREE.Vector3(Math.cos(tAng) * 0.86, pMid.y - 0.32, Math.sin(tAng) * 0.86),
+      new THREE.Vector3(Math.cos(tAng - 0.25) * 1.18, pMid.y - 0.52, Math.sin(tAng - 0.25) * 1.18),
+    ]);
+    parts.push(createTaperedRootTube(tertiary, 5, 0.016, 0.003, 4, 0.55, 1.0));
+  }
+
+  // 3. Rising golden spirit-essence droplets around the roots (tagged with uv.x = 2.0 + phaseSeed)
+  for (let d = 0; d < 10; d++) {
+    const drop = new THREE.OctahedronGeometry(0.032 + (d % 3) * 0.008, 0);
+    drop.scale(0.85, 1.45, 0.85);
+    const dAng = (d / 10) * Math.PI * 2 + rng() * 0.4;
+    const dRad = 0.24 + rng() * 0.62;
+    drop.translate(Math.cos(dAng) * dRad, -1.4, Math.sin(dAng) * dRad);
+    const uvAttr = drop.attributes.uv as THREE.BufferAttribute;
+    const seedVal = 2.0 + (d / 10) * 0.92;
+    for (let vi = 0; vi < uvAttr.count; vi++) {
+      uvAttr.setXY(vi, seedVal, 0.5);
+    }
+    const nonIdx = drop.index ? drop.toNonIndexed() : drop;
+    if (nonIdx !== drop) drop.dispose();
+    // Ensure index & attributes match tapered tubes (position + uv only)
+    const clean = new THREE.BufferGeometry();
+    clean.setAttribute('position', nonIdx.attributes.position.clone());
+    clean.setAttribute('uv', nonIdx.attributes.uv.clone());
+    const idxArr: number[] = [];
+    for (let k = 0; k < clean.attributes.position.count; k++) idxArr.push(k);
+    clean.setIndex(idxArr);
+    nonIdx.dispose();
+    parts.push(clean);
+  }
+
+  const merged = mergeGeometries(parts, false);
+  for (const p of parts) p.dispose();
+  return merged;
+}
+
+/**
+ * Attaches intertwined spirit-root emergence geometry universally to EVERY rising sky lantern
+ * across the entire map in a single GPU-instanced draw call.
+ */
+export function buildUniversalLanternSpiritRoots(this: LanternNightScene): void {
+  const sources: Array<{ basePos: THREE.InstancedBufferAttribute; params: THREE.InstancedBufferAttribute; count: number; kind: number }> = [];
+  let totalCount = 0;
+
+  this.scene.traverse((obj) => {
+    const inst = obj as THREE.InstancedMesh;
+    if (!inst.isInstancedMesh || !inst.visible || Array.isArray(inst.material)) return;
+    const mat = inst.material as THREE.ShaderMaterial;
+    const kind = mat?.userData?.lanternRootKind;
+    if (typeof kind !== 'number') return;
+    const basePos = inst.geometry?.attributes?.aBasePos as THREE.InstancedBufferAttribute | undefined;
+    const params = inst.geometry?.attributes?.aParams as THREE.InstancedBufferAttribute | undefined;
+    if (!basePos || !params || inst.count <= 0) return;
+    sources.push({ basePos, params, count: inst.count, kind });
+    totalCount += inst.count;
+  });
+
+  if (totalCount === 0) return;
+
+  const rootGeo = createIntertwinedSpiritRootGeometry();
+  if (!rootGeo) return;
+
+  const allBasePos = new Float32Array(totalCount * 4);
+  const allParams = new Float32Array(totalCount * 4);
+  const allKind = new Float32Array(totalCount);
+
+  let offset = 0;
+  for (const src of sources) {
+    const n = src.count;
+    allBasePos.set((src.basePos.array as Float32Array).subarray(0, n * 4), offset * 4);
+    allParams.set((src.params.array as Float32Array).subarray(0, n * 4), offset * 4);
+    allKind.fill(src.kind, offset, offset + n);
+    offset += n;
+  }
+
+  rootGeo.setAttribute('aBasePos', new THREE.InstancedBufferAttribute(allBasePos, 4));
+  rootGeo.setAttribute('aParams', new THREE.InstancedBufferAttribute(allParams, 4));
+  rootGeo.setAttribute('aKind', new THREE.InstancedBufferAttribute(allKind, 1));
+
+  const rootMat = createSpiritRootAscensionMaterial();
+  this.spiritRootMaterial = rootMat;
+
+  const rootInst = new THREE.InstancedMesh(rootGeo, rootMat, totalCount);
+  rootInst.name = 'UniversalLanternSpiritRoots';
+  const idMat = new THREE.Matrix4();
+  for (let i = 0; i < totalCount; i++) rootInst.setMatrixAt(i, idMat);
+  rootInst.instanceMatrix.needsUpdate = true;
+  rootInst.frustumCulled = false;
+  rootInst.renderOrder = 3;
+  this.scene.add(rootInst);
+}
 
 export function buildDiamondSkyLanterns(this: LanternNightScene): void {
     const count = 40;

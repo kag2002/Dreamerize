@@ -913,6 +913,7 @@ export function createSkyLanternMaterial(isReflection = false): THREE.ShaderMate
       varying float vAltitude;
       varying float vDist;
       varying float vRiverWeight;
+      varying float vBirthT;
 
       void main() {
         float phase = aParams.x;
@@ -921,14 +922,18 @@ export function createSkyLanternMaterial(isReflection = false): THREE.ShaderMate
         float sc = aParams.w;
         float travelH = max(18.0, aBasePos.w);
 
-        // Seamless vertical cycling
+        // Seamless vertical cycling starting low near the lake with buoyant hot-air launch
         float rawY = aBasePos.y + uTime * speed;
-        float cycY = mod(rawY, travelH) + 3.2;
+        float cyclePos = mod(rawY, travelH);
+        float birthT = smoothstep(0.0, 8.5, cyclePos);
+        // Gentle buoyant acceleration curve emerging from beneath the water/ground
+        float cycY = cyclePos - 1.1;
 
-        // Gentle helical breeze sway + subtle ascending diagonal river drift toward the Moon (+X, -Z)
+        // Gentle helical breeze sway + warm thermal lift-off spiral during birth
         float tSway = uTime * 0.42 + phase;
-        float dx = sin(tSway) * swayR + cos(tSway * 0.61 + phase) * swayR * 0.45;
-        float dz = cos(tSway * 0.83 + phase * 1.3) * swayR;
+        float launchSpin = (1.0 - birthT) * 1.4;
+        float dx = sin(tSway + launchSpin) * swayR + cos(tSway * 0.61 + phase) * swayR * 0.45;
+        float dz = cos(tSway * 0.83 + phase * 1.3 + launchSpin) * swayR;
 
         // S-curve diagonal sky-river centerline rising gracefully from far waterfront toward Moon
         float riverCenterX = -16.0 + sin(cycY * 0.048) * 18.0 + cycY * 0.34;
@@ -954,8 +959,10 @@ export function createSkyLanternMaterial(isReflection = false): THREE.ShaderMate
         }
         ` : ''}
 
-        // Full, lush Yi Peng sky lantern scale for an overwhelming canopy of firelight
-        float effScale = sc * mix(0.86, 1.42, vRiverWeight);
+        // Hot-air paper inflation + subtle elastic puff as the lantern ignites and unfurls
+        float inflate = mix(0.24, 1.0, pow(birthT, 0.52)) * (1.0 + 0.14 * sin(birthT * 3.14159) * (1.0 - birthT));
+        float topShrink = 1.0 - smoothstep(travelH - 12.0, travelH, cyclePos) * 0.45;
+        float effScale = sc * mix(0.86, 1.42, vRiverWeight) * inflate * topShrink;
 
         // Gentle tilt with breeze
         float tiltX = sin(tSway * 1.15) * 0.11 * uWindStrength;
@@ -1006,6 +1013,7 @@ export function createSkyLanternMaterial(isReflection = false): THREE.ShaderMate
         vTint = aTint;
         vAltitude = cycY;
         vDist = length(worldPos - cameraPosition);
+        vBirthT = birthT;
 
         gl_Position = projectionMatrix * viewMatrix * vec4(worldPos, 1.0);
       }
@@ -1021,6 +1029,7 @@ export function createSkyLanternMaterial(isReflection = false): THREE.ShaderMate
       varying float vAltitude;
       varying float vDist;
       varying float vRiverWeight;
+      varying float vBirthT;
 
       void main() {
         float h = clamp((vLocalPos.y + 0.55) / 1.1, 0.0, 1.0);
@@ -1044,9 +1053,15 @@ export function createSkyLanternMaterial(isReflection = false): THREE.ShaderMate
         vec3 midCol = mix(vec3(1.92, 0.56, 0.001), vec3(2.28, 0.86, 0.003), vTint);
         vec3 topCol = mix(vec3(0.85, 0.18, 0.0005), vec3(1.18, 0.32, 0.001), vTint);
 
+        // Bottom-to-top candle ignition sweep + warm golden lift-off flare
+        float igniteWave = smoothstep(0.0, 1.0, vBirthT * 1.55 - h * 0.48);
+        float igniteFlash = exp(-pow((vBirthT - 0.30) * 5.0, 2.0));
+        vec3 flashCol = vec3(3.8, 2.35, 0.48) * igniteFlash * (0.45 + 0.55 * (1.0 - h));
+
         vec3 paperCol = mix(topCol, midCol, upperShade * (0.50 + 0.50 * ndotv));
         paperCol = mix(paperCol, coreCol, coreGlow * 0.84);
-        paperCol *= ribs * hHoops * fiber * (vFlicker + uMidEnergy * 0.08);
+        paperCol *= ribs * hHoops * fiber * (vFlicker + uMidEnergy * 0.08) * (0.28 + 0.72 * igniteWave);
+        paperCol += flashCol;
         paperCol = mix(paperCol, vec3(0.12, 0.02, 0.002), rimBand * 0.65);
 
         // Warm deep-orange atmospheric attenuation
@@ -1066,12 +1081,12 @@ export function createSkyLanternMaterial(isReflection = false): THREE.ShaderMate
         if (alpha < 0.008) discard;
         gl_FragColor = vec4(finalCol, alpha);
         ` : `
-        float spawnFade = smoothstep(3.2, 6.2, vAltitude);
+        float spawnFade = smoothstep(-0.6, 1.2, vAltitude);
         float topFade = (1.0 - smoothstep(72.0, 104.0, vAltitude));
         float lifeVis = spawnFade * topFade;
-        if (lifeVis < 0.12) discard;
+        if (lifeVis < 0.02) discard;
         vec3 baseLantern = paperCol * (0.80 + 0.20 * vRiverWeight);
-        vec3 finalLantern = mix(vec3(0.42, 0.07, 0.002), baseLantern, clamp(distFade * smoothstep(0.12, 0.45, lifeVis), 0.52, 1.0));
+        vec3 finalLantern = mix(vec3(0.42, 0.07, 0.002), baseLantern, clamp(distFade * smoothstep(0.06, 0.38, lifeVis), 0.52, 1.0));
         gl_FragColor = vec4(finalLantern, 1.0);
         `}
       }
@@ -1079,7 +1094,8 @@ export function createSkyLanternMaterial(isReflection = false): THREE.ShaderMate
     transparent: isReflection,
     depthWrite: !isReflection,
     blending: isReflection ? THREE.AdditiveBlending : THREE.NormalBlending,
-    side: THREE.DoubleSide
+    side: THREE.DoubleSide,
+    userData: isReflection ? {} : { lanternRootKind: 0 }
   });
 }
 
@@ -1401,13 +1417,15 @@ export function createBrassLanternMaterial(isReflection = false): THREE.ShaderMa
         float swayR = aParams.z * uWindStrength;
         float sc = aParams.w * 1.24;
         float travelH = max(16.0, aBasePos.w);
-
-        float cycY = mod(aBasePos.y + uTime * speed, travelH) + 3.5;
+        float cyclePos = mod(aBasePos.y + uTime * speed, travelH);
+        float birthT = smoothstep(0.0, 7.5, cyclePos);
+        float inflate = mix(0.25, 1.0, pow(birthT, 0.52)) * (1.0 + 0.15 * sin(birthT * 3.14159) * (1.0 - birthT));
+        float cycY = cyclePos - 1.0;
         float tSway = uTime * 0.38 + phase;
-        float dx = sin(tSway) * swayR;
-        float dz = cos(tSway * 0.78 + phase * 1.4) * swayR;
+        float dx = sin(tSway + (1.0 - birthT) * 1.2) * swayR;
+        float dz = cos(tSway * 0.78 + phase * 1.4 + (1.0 - birthT) * 1.2) * swayR;
 
-        vec3 lp = position * sc;
+        vec3 lp = position * (sc * inflate);
         if (position.y < -0.46) {
           float tasselFactor = (-0.46 - position.y) / 0.42;
           lp.x += sin(uTime * 2.1 + phase * 5.0) * 0.10 * tasselFactor * sc * uWindStrength;
@@ -1452,6 +1470,7 @@ export function createBrassLanternMaterial(isReflection = false): THREE.ShaderMa
         vTint = aTint;
         vAltitude = cycY;
         vDist = length(worldPos - cameraPosition);
+        vBirthT = birthT;
 
         gl_Position = projectionMatrix * viewMatrix * vec4(worldPos, 1.0);
       }
@@ -1499,10 +1518,10 @@ export function createBrassLanternMaterial(isReflection = false): THREE.ShaderMa
         if (alpha < 0.008) discard;
         gl_FragColor = vec4(col * reflIntensity, alpha);
         ` : `
-        float spawnFade = smoothstep(3.5, 6.5, vAltitude);
+        float spawnFade = smoothstep(-0.5, 1.4, vAltitude);
         float topFade = (1.0 - smoothstep(62.0, 86.0, vAltitude));
         float lifeVis = spawnFade * topFade;
-        if (lifeVis < 0.12) discard;
+        if (lifeVis < 0.02) discard;
         vec3 dimSkyHaze = vec3(0.22, 0.11, 0.05);
         gl_FragColor = vec4(mix(dimSkyHaze, col, clamp(distFade * smoothstep(0.12, 0.45, lifeVis), 0.36, 1.0)), 1.0);
         `}
@@ -1511,7 +1530,8 @@ export function createBrassLanternMaterial(isReflection = false): THREE.ShaderMa
     transparent: isReflection,
     depthWrite: !isReflection,
     blending: isReflection ? THREE.AdditiveBlending : THREE.NormalBlending,
-    side: THREE.DoubleSide
+    side: THREE.DoubleSide,
+    userData: isReflection ? {} : { lanternRootKind: 1 }
   });
 }
 
@@ -1929,13 +1949,15 @@ export function createLanternAuraMaterial(isReflection = false): THREE.ShaderMat
         float swayR = aParams.z * uWindStrength;
         float sc = aParams.w * 1.24;
         float travelH = max(16.0, aBasePos.w);
-
-        float cycY = mod(aBasePos.y + uTime * speed, travelH) + 3.5;
+        float cyclePos = mod(aBasePos.y + uTime * speed, travelH);
+        float birthT = smoothstep(0.0, 7.5, cyclePos);
+        float igniteFlash = exp(-pow((birthT - 0.28) * 4.8, 2.0));
+        float cycY = cyclePos - 1.0;
         float tSway = uTime * 0.38 + phase;
         vec3 center = vec3(
-          aBasePos.x + sin(tSway) * swayR,
+          aBasePos.x + sin(tSway + (1.0 - birthT) * 1.2) * swayR,
           cycY,
-          aBasePos.z + cos(tSway * 0.78 + phase * 1.4) * swayR
+          aBasePos.z + cos(tSway * 0.78 + phase * 1.4 + (1.0 - birthT) * 1.2) * swayR
         );
 
         float camClear = length(center.xz - vec2(0.0, 22.0));
@@ -1960,12 +1982,13 @@ export function createLanternAuraMaterial(isReflection = false): THREE.ShaderMat
 
         vec3 camRight = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
         vec3 camUp = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
-        float haloW = sc * ${isReflection ? '2.2' : '2.4'};
-        float haloH = sc * ${isReflection ? '4.4' : '2.4'};
+        float haloBoost = (0.35 + 0.65 * birthT) + igniteFlash * 1.25;
+        float haloW = sc * ${isReflection ? '2.2' : '2.6'} * haloBoost;
+        float haloH = sc * ${isReflection ? '4.4' : '2.6'} * haloBoost;
         vec3 worldPos = center + camRight * (position.x * haloW) + camUp * (position.y * haloH);
 
         vUv = uv;
-        vFlicker = 0.88 + 0.12 * sin(uTime * 4.9 + phase * 8.0);
+        vFlicker = (0.88 + 0.12 * sin(uTime * 4.9 + phase * 8.0)) * (1.0 + igniteFlash * 0.95);
         vAlt = cycY;
         vDist = length(center - cameraPosition);
 
@@ -1994,7 +2017,7 @@ export function createLanternAuraMaterial(isReflection = false): THREE.ShaderMat
         if (a < 0.004) discard;
         gl_FragColor = vec4(col * a, a);
         ` : `
-        float spawnFade = smoothstep(3.5, 6.5, vAlt);
+        float spawnFade = smoothstep(-0.2, 1.8, vAlt);
         float topFade = (1.0 - smoothstep(60.0, 82.0, vAlt));
         float a = halo * 0.28 * spawnFade * topFade * distFade * (vFlicker + uBassEnergy * 0.14);
         if (a < 0.004) discard;
@@ -2466,7 +2489,7 @@ export function createWishRibbonLanternMaterial(isReflection = false): THREE.Sha
         float sc = aParams.w * 1.22;
         float travelH = max(20.0, aBasePos.w);
 
-        float cycY = mod(aBasePos.y + uTime * speed, travelH) + 3.5;
+        float cycY = mod(aBasePos.y + uTime * speed, travelH) - 1.0;
         float tSway = uTime * 0.36 + phase;
         vec3 center = vec3(
           aBasePos.x + sin(tSway) * swayR,
@@ -2549,10 +2572,10 @@ export function createWishRibbonLanternMaterial(isReflection = false): THREE.Sha
         if (alpha < 0.01) discard;
         gl_FragColor = vec4(col * 0.84 * altFade * distFade * (0.45 + 0.55 * waveSlice), alpha);
         ` : `
-        float spawnFade = smoothstep(3.5, 6.5, vAlt);
+        float spawnFade = smoothstep(-0.3, 1.6, vAlt);
         float topFade = (1.0 - smoothstep(62.0, 88.0, vAlt));
         float lifeVis = spawnFade * topFade;
-        if (lifeVis < 0.12) discard;
+        if (lifeVis < 0.02) discard;
         vec3 dimSkyHaze = vec3(0.22, 0.11, 0.05);
         gl_FragColor = vec4(mix(dimSkyHaze, col, clamp(distFade * smoothstep(0.12, 0.45, lifeVis), 0.36, 1.0)), 1.0);
         `}
@@ -2561,7 +2584,8 @@ export function createWishRibbonLanternMaterial(isReflection = false): THREE.Sha
     transparent: isReflection,
     depthWrite: !isReflection,
     blending: isReflection ? THREE.AdditiveBlending : THREE.NormalBlending,
-    side: THREE.DoubleSide
+    side: THREE.DoubleSide,
+    userData: isReflection ? {} : { lanternRootKind: 2 }
   });
 }
 
@@ -2702,5 +2726,223 @@ export function createPaperBoatMaterial(isReflection = false): THREE.ShaderMater
     depthWrite: !isReflection,
     blending: isReflection ? THREE.AdditiveBlending : THREE.NormalBlending,
     side: THREE.DoubleSide
+  });
+}
+
+
+/**
+ * Intertwined Spirit-Energy Root Emergence ("Linh Khi Bo Re Hut Tinh Hoa & Thu Re") Material.
+ * Attached universally to EVERY rising sky lantern (aKind: 0 = sky paper, 1 = hero brass, 2 = wish ribbon).
+ * - While emerging from beneath the water/ground (cyclePos 0.0..1.1), twisted gnarled roots flare wide
+ *   and draw luminous golden-amber + jade-cyan spirit veins & essence droplets upward into the lantern base.
+ * - Right as the lantern lifts off the water/ground (cyclePos 0.85..3.05), the roots rapidly gather,
+ *   braid inward, and retract cleanly into the lantern tail, leaving the classic lantern silhouette above ~2m.
+ */
+export function createSpiritRootAscensionMaterial(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: { value: 0 },
+      uWindStrength: { value: 1.0 },
+    },
+    vertexShader: /* glsl */ `
+      attribute vec4 aBasePos; // xyz = lantern anchor, w = travelH
+      attribute vec4 aParams;  // x = phase, y = riseSpeed, z = swayRadius, w = scale
+      attribute float aKind;   // 0 = sky, 1 = brass, 2 = wish
+
+      uniform float uTime;
+      uniform float uWindStrength;
+
+      varying float vRootNorm;  // 0 = attached to lantern rim, 1 = fine root tip
+      varying float vTubeAngle; // circumferential angle for glowing bark/sap veins
+      varying float vIsDroplet; // 1 = rising essence pearl, 0 = root tendril
+      varying float vRetract;   // 0 = extended in water/earth, 1 = fully retracted into tail
+      varying float vCyclePos;
+      varying float vWorldY;
+
+      void main() {
+        float phase = aParams.x;
+        float speed = aParams.y;
+        float swayR = aParams.z * uWindStrength;
+        float minH = aKind < 0.5 ? 18.0 : (aKind < 1.5 ? 16.0 : 20.0);
+        float travelH = max(minH, aBasePos.w);
+        float cyclePos = mod(aBasePos.y + uTime * speed, travelH);
+
+        // Fast GPU clip for all lanterns outside the tight surface-emergence window (zero fragment cost)
+        if (cyclePos > 2.05 || cyclePos < 0.30) {
+          vRootNorm = 1.0;
+          vTubeAngle = 0.0;
+          vIsDroplet = 0.0;
+          vRetract = 1.0;
+          vCyclePos = cyclePos;
+          vWorldY = 10.0;
+          gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+          return;
+        }
+
+        float sc;
+        float cycY;
+        float dx;
+        float dz;
+        float attachY;
+
+        if (aKind < 0.5) {
+          // Sky paper lantern trajectory match
+          float birthT = smoothstep(0.0, 8.5, cyclePos);
+          cycY = cyclePos - 1.1;
+          float tSway = uTime * 0.42 + phase;
+          float launchSpin = (1.0 - birthT) * 1.4;
+          dx = sin(tSway + launchSpin) * swayR + cos(tSway * 0.61 + phase) * swayR * 0.45;
+          dz = cos(tSway * 0.83 + phase * 1.3 + launchSpin) * swayR;
+          float riverCenterX = -16.0 + sin(cycY * 0.048) * 18.0 + cycY * 0.34;
+          float distFromRiver = abs(aBasePos.x - riverCenterX);
+          float inForwardHalf = (1.0 - smoothstep(-35.0, 10.0, aBasePos.z));
+          float riverMask = exp(-(distFromRiver * distFromRiver) / (680.0 + cycY * 14.0)) * inForwardHalf;
+          float riverWeight = clamp(0.28 + 0.72 * riverMask, 0.25, 1.0);
+          float inflate = mix(0.24, 1.0, pow(birthT, 0.52)) * (1.0 + 0.14 * sin(birthT * 3.14159) * (1.0 - birthT));
+          sc = aParams.w * mix(0.86, 1.42, riverWeight) * inflate;
+          attachY = -0.38;
+        } else if (aKind < 1.5) {
+          // Hero brass lantern trajectory match
+          float birthT = smoothstep(0.0, 7.5, cyclePos);
+          cycY = cyclePos - 1.0;
+          float tSway = uTime * 0.38 + phase;
+          dx = sin(tSway + (1.0 - birthT) * 1.2) * swayR;
+          dz = cos(tSway * 0.78 + phase * 1.4 + (1.0 - birthT) * 1.2) * swayR;
+          float inflate = mix(0.25, 1.0, pow(birthT, 0.52)) * (1.0 + 0.15 * sin(birthT * 3.14159) * (1.0 - birthT));
+          sc = aParams.w * 1.24 * inflate;
+          attachY = -0.44;
+        } else {
+          // Wish-ribbon lantern trajectory match
+          cycY = cyclePos - 1.0;
+          float tSway = uTime * 0.36 + phase;
+          dx = sin(tSway) * swayR;
+          dz = cos(tSway * 0.8 + phase) * swayR;
+          sc = aParams.w * 1.22;
+          attachY = -0.52;
+        }
+
+        vec3 center = vec3(aBasePos.x + dx, cycY, aBasePos.z + dz);
+        float camClear = length(center.xz - vec2(0.0, 22.0));
+        if (camClear < 7.5 && center.y < 7.0) {
+          center.y += (7.5 - camClear) * 0.55;
+        }
+        vec3 camDiff = center - cameraPosition;
+        float camDist = length(camDiff);
+        if (camDist < 3.6) {
+          vec3 pushDir = camDist > 0.01 ? normalize(vec3(camDiff.x, max(camDiff.y, 0.45), camDiff.z)) : vec3(0.0, 1.0, 0.0);
+          center += pushDir * (3.6 - camDist) * 1.05;
+        }
+
+        // Short, crisp retraction tightly synced to when the lantern lifts off the surface (finishes by ~0.95m)
+        float retract = smoothstep(0.95, 1.95, cyclePos);
+        float isDroplet = step(1.5, uv.x);
+        float rootDepth = isDroplet > 0.5 ? fract(uv.x - 2.0) : clamp(uv.x, 0.0, 1.0);
+
+        // Compact proportional root scale right beneath the lantern tail
+        float rootScale = max(sc, 0.42) * (0.62 + 0.12 * (1.0 - retract));
+        vec3 lp = position * rootScale;
+        lp.y = mix(attachY * rootScale, lp.y, 0.72);
+
+        // Per-instance random Y twist so adjacent lanterns have unique root silhouettes
+        float baseRot = phase * 3.7;
+        float brC = cos(baseRot);
+        float brS = sin(baseRot);
+        lp.xz = vec2(lp.x * brC - lp.z * brS, lp.x * brS + lp.z * brC);
+
+        if (isDroplet > 0.5) {
+          // Rising essence droplets sucked upward from earth/water into the lantern belly
+          float dropCycle = fract(rootDepth + uTime * 0.95 + phase * 0.31);
+          float riseY = mix(-1.35, attachY, dropCycle) * rootScale;
+          float inward = mix(1.0, 0.16, smoothstep(0.0, 1.0, dropCycle));
+          lp.y = riseY + (position.y - (-1.4)) * 0.06;
+          lp.xz *= inward * (1.0 - retract * 0.85);
+        } else {
+          // Living sinuous drift while anchored in water/ground
+          float undul = (1.0 - retract) * rootDepth * 0.10 * rootScale;
+          lp.x += sin(uTime * 2.8 + phase * 4.0 - rootDepth * 5.0) * undul;
+          lp.z += cos(uTime * 2.4 + phase * 3.3 - rootDepth * 4.5) * undul;
+
+          // Pull roots upward & braid tightly inward into the lantern base as it clears the surface
+          float pullUp = 1.0 - smoothstep(0.0, 1.0, retract);
+          lp.y = mix(attachY * sc, lp.y, pow(pullUp, 0.75));
+          lp.xz *= mix(0.04, 1.0, pow(pullUp, 0.65));
+
+          // Braiding helical curl as roots retract cleanly into the lantern tail
+          float curl = retract * rootDepth * 4.2;
+          float cc = cos(curl);
+          float cs = sin(curl);
+          lp.xz = vec2(lp.x * cc - lp.z * cs, lp.x * cs + lp.z * cc);
+        }
+
+        vec3 worldPos = center + lp;
+        vRootNorm = rootDepth;
+        vTubeAngle = uv.y;
+        vIsDroplet = isDroplet;
+        vRetract = retract;
+        vCyclePos = cyclePos;
+        vWorldY = worldPos.y;
+
+        gl_Position = projectionMatrix * viewMatrix * vec4(worldPos, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uTime;
+
+      varying float vRootNorm;
+      varying float vTubeAngle;
+      varying float vIsDroplet;
+      varying float vRetract;
+      varying float vCyclePos;
+      varying float vWorldY;
+
+      void main() {
+        if (vRetract > 0.97 || vCyclePos < 0.32) discard;
+
+        float fadeIn = smoothstep(0.32, 0.72, vCyclePos);
+        float fadeOut = 1.0 - smoothstep(0.68, 0.97, vRetract);
+
+        if (vIsDroplet > 0.5) {
+          // Molten golden-amber spirit essence pearls rising into the lantern
+          vec3 dropCol = mix(vec3(0.55, 1.85, 1.45), vec3(3.6, 2.05, 0.48), 1.0 - vRootNorm);
+          float alpha = fadeIn * fadeOut * 0.92;
+          if (alpha < 0.02) discard;
+          gl_FragColor = vec4(dropCol * alpha, alpha);
+          return;
+        }
+
+        // Gnarled golden-amber spirit bark with glowing longitudinal sap veins
+        float veinWave = sin(vTubeAngle * 6.28318 * 2.0 + vRootNorm * 10.0);
+        float sapVein = smoothstep(0.35, 0.96, veinWave);
+
+        // Upward-flowing spirit absorption pulses (travels from tips vRootNorm=1 UP to lantern vRootNorm=0)
+        float suckPulse = 0.5 + 0.5 * sin(vRootNorm * 16.0 + uTime * 7.8);
+        float brightStream = pow(suckPulse, 2.2);
+
+        // Color palette: warm bronze-gold gnarled core -> blazing molten-gold veins -> ethereal jade-cyan absorption tips
+        vec3 coreAmber = vec3(1.45, 0.68, 0.14);
+        vec3 moltenVein = vec3(3.4, 1.92, 0.44);
+        vec3 earthEssence = vec3(0.42, 1.55, 1.32);
+
+        vec3 col = mix(coreAmber, moltenVein, sapVein * (0.65 + 0.55 * brightStream));
+        // Subtle jade-gold aura near the submerged tips drawing energy from water/earth
+        col = mix(col, earthEssence, smoothstep(0.58, 0.98, vRootNorm) * 0.52);
+
+        // Luminous meniscus ring right where roots break the water/ground plane (y ~ 0)
+        float surfaceGlow = exp(-abs(vWorldY) * 4.5) * (1.0 - vRetract);
+        col += vec3(1.8, 1.45, 0.55) * surfaceGlow * 0.95;
+
+        col *= (0.78 + 0.42 * brightStream) * (1.0 + (1.0 - vRetract) * 0.35);
+
+        float tipFade = 1.0 - smoothstep(0.72, 1.0, vRootNorm);
+        float alpha = fadeIn * fadeOut * (0.26 + 0.74 * tipFade) * 0.90;
+        if (alpha < 0.015) discard;
+
+        gl_FragColor = vec4(col, alpha);
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
   });
 }

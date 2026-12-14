@@ -16,6 +16,7 @@ export function updateLanternNight(this: LanternNightScene, deltaTime: number, e
       if (sm.uniforms.uTime) sm.uniforms.uTime.value = elapsedTime;
     }
     if (this.skyLanternMaterial) this.skyLanternMaterial.uniforms.uTime.value = elapsedTime;
+    if (this.spiritRootMaterial) this.spiritRootMaterial.uniforms.uTime.value = elapsedTime;
     if (this.skyLanternReflMaterial) this.skyLanternReflMaterial.uniforms.uTime.value = elapsedTime;
     if (this.brassLanternMaterial) this.brassLanternMaterial.uniforms.uTime.value = elapsedTime;
     if (this.brassLanternReflMaterial) this.brassLanternReflMaterial.uniforms.uTime.value = elapsedTime;
@@ -775,6 +776,7 @@ export function disposeLanternNight(this: LanternNightScene): void {
     this.skyMaterial = null;
     this.waterMaterial = null;
     this.skyLanternMaterial = null;
+    this.spiritRootMaterial = null;
     this.skyLanternReflMaterial = null;
     this.brassLanternMaterial = null;
     this.brassLanternReflMaterial = null;

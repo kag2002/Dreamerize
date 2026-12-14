@@ -165,6 +165,7 @@ import {
   buildHeroBrassLanternsAndReflections as buildHeroBrassLanternsAndReflectionsImpl,
   buildLanternReleaseSpirals as buildLanternReleaseSpiralsImpl,
   buildSkyLanternsAndReflections as buildSkyLanternsAndReflectionsImpl,
+  buildUniversalLanternSpiritRoots as buildUniversalLanternSpiritRootsImpl,
   initSharedPbrMaterials as initSharedPbrMaterialsImpl,
   upgradeLegacyMaterials as upgradeLegacyMaterialsImpl
 } from './builders/pbrAndSkyLanterns';
@@ -382,6 +383,7 @@ export class LanternNightScene implements ISpace {
   /** @internal */ skyMaterial: THREE.ShaderMaterial | null = null;
   /** @internal */ waterMaterial: THREE.ShaderMaterial | null = null;
   /** @internal */ skyLanternMaterial: THREE.ShaderMaterial | null = null;
+  /** @internal */ spiritRootMaterial: THREE.ShaderMaterial | null = null;
   /** @internal */ skyLanternReflMaterial: THREE.ShaderMaterial | null = null;
   /** @internal */ brassLanternMaterial: THREE.ShaderMaterial | null = null;
   /** @internal */ brassLanternReflMaterial: THREE.ShaderMaterial | null = null;
@@ -1171,6 +1173,7 @@ export class LanternNightScene implements ISpace {
     this.buildShorelineConnectivityAndBays();
     this.batchStaticGroupsForDrawCallHygiene();
     this.consolidateInstancedMeshes();
+    this.buildUniversalLanternSpiritRoots();
 
     // 4. HDR Cinematic Post-Processing (blazing molten-gold Yi Peng halo with crisp pitch-black sky)
     if (renderer && typeof renderer.getSize === 'function') {
@@ -2891,6 +2894,7 @@ export class LanternNightScene implements ISpace {
    * (`visible = false`, 0 draw calls) so scene graph queries remain 100% compatible.
    */
   /** @internal */ consolidateInstancedMeshes(): void { return consolidateInstancedMeshesImpl.call(this); }
+  /** @internal */ buildUniversalLanternSpiritRoots(): void { return buildUniversalLanternSpiritRootsImpl.call(this); }
 
   public update(deltaTime: number, elapsedTime: number): void { return updateLanternNightImpl.call(this, deltaTime, elapsedTime); }
 

@@ -18,6 +18,9 @@ export const NOCTURNAL_SPACE_SLUGS = new Set([
   'lantern-night',
   'cosmic-blackhole',
   'infinity-castle',
+  'kaleidoscope-sanctuary',
+  'celestial-piano-sanctuary',
+  'mother-of-pearl-world',
 ]);
 
 export function getDefaultAtmosphereHour(slug: string): number {

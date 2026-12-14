@@ -439,6 +439,162 @@ const BUILT_IN_INTRO_SPECS: Record<string, MapIntroSpec> = {
         getGroundHeight
       );
     }
+  },
+  'kaleidoscope-sanctuary': {
+    slug: 'kaleidoscope-sanctuary',
+    durationSec: 6.2,
+    titleVi: 'Kính Vạn Hoa',
+    titleEn: 'Kaleidoscope Sanctuary',
+    subtitleVi: 'Thánh Đường Gương Vô Cực · Lõi Hắc Diện Thạch & Pha Lê',
+    subtitleEn: 'Infinity Mirror Chamber · Obsidian Core & Dichroic Crystals',
+    epigraph: 'Optics · Symmetry',
+    accentColor: '#F3D08B',
+    buildCurve: (spawn, getGroundHeight) => {
+      return buildGroundSafeIntroCurves(
+        [
+          new THREE.Vector3(24, 34, 86),
+          new THREE.Vector3(14, 16, 62),
+          new THREE.Vector3(4, 6.5, 46)
+        ],
+        [
+          new THREE.Vector3(0, 12, 0),
+          new THREE.Vector3(0, 9.5, 0),
+          new THREE.Vector3(0, 8.2, 0)
+        ],
+        spawn,
+        getGroundHeight
+      );
+    }
+  },
+  'celestial-piano-sanctuary': {
+    slug: 'celestial-piano-sanctuary',
+    durationSec: 6.4,
+    titleVi: 'Đại Dương Cầm',
+    titleEn: 'Celestial Piano Sanctuary',
+    subtitleVi: 'Cây Cầu Đàn 88 Phím · Nốt Nhạc Rơi & Dàn Giao Hưởng Linh Khí',
+    subtitleEn: '88-Key Water Bridge · Falling Notes & Symphonic Spirit Lake',
+    epigraph: 'Resonance · Aether',
+    accentColor: '#7DD3FC',
+    buildCurve: (spawn, getGroundHeight) => {
+      return buildGroundSafeIntroCurves(
+        [
+          new THREE.Vector3(140, 180, 420),
+          new THREE.Vector3(65, 130, 345),
+          new THREE.Vector3(18, 100, 305)
+        ],
+        [
+          new THREE.Vector3(0, 62, -40),
+          new THREE.Vector3(0, 54, -52),
+          new THREE.Vector3(0, 48, -60)
+        ],
+        spawn,
+        getGroundHeight
+      );
+    }
+  },
+  'infinity-sea': {
+    slug: 'infinity-sea',
+    durationSec: 6.0,
+    titleVi: 'Biển Vô Cực',
+    titleEn: 'Infinity Sea',
+    subtitleVi: 'Mặt Gương Biển Muối · Sao Chổi & Khí Quyển Bầu Trời',
+    subtitleEn: 'Mirror Salt Flat · Comet Horizon & Rippling Reflections',
+    epigraph: 'Horizon · Reflection',
+    accentColor: '#FFB36B',
+    buildCurve: (spawn, getGroundHeight) => {
+      return buildGroundSafeIntroCurves(
+        [
+          new THREE.Vector3(-18, 12, 54),
+          new THREE.Vector3(-8, 6.5, 34),
+          new THREE.Vector3(-2, 3.2, 23)
+        ],
+        [
+          new THREE.Vector3(0, 8.0, -56),
+          new THREE.Vector3(0, 5.2, -52),
+          new THREE.Vector3(0, 3.2, -48)
+        ],
+        spawn,
+        getGroundHeight
+      );
+    }
+  },
+  'ceramic-world': {
+    slug: 'ceramic-world',
+    durationSec: 6.3,
+    titleVi: 'Thế Giới Gốm Sứ Việt',
+    titleEn: 'Vietnamese Ceramic World',
+    subtitleVi: 'Bốn Miền Chất Men · Chu Đậu, Bát Tràng, Phù Lãng & Bàu Trúc',
+    subtitleEn: 'Four Glaze Realms · Chu Dau, Bat Trang, Phu Lang & Bau Truc',
+    epigraph: 'Đất · Lửa · Men',
+    accentColor: '#25528A',
+    buildCurve: (spawn, getGroundHeight) => {
+      return buildGroundSafeIntroCurves(
+        [
+          new THREE.Vector3(38, 32, 62),
+          new THREE.Vector3(24, 18, 42),
+          new THREE.Vector3(15, 10.5, 29)
+        ],
+        [
+          new THREE.Vector3(0, 12.0, -4),
+          new THREE.Vector3(0, 8.5, -3),
+          new THREE.Vector3(0, 6.2, -2.5)
+        ],
+        spawn,
+        getGroundHeight
+      );
+    }
+  },
+  'mother-of-pearl-world': {
+    slug: 'mother-of-pearl-world',
+    durationSec: 6.3,
+    titleVi: 'Khảm Trai & Sơn Thếp',
+    titleEn: 'Mother of Pearl Sanctuary',
+    subtitleVi: '20 Phân Khu Hoàng Kim · Ốc Xà Cừ Ngũ Sắc & Sơn Mài',
+    subtitleEn: 'Gilded Lacquer & Pearl · 20 Heritage Realms Under Moonlight',
+    epigraph: 'Xà Cừ · Hoàng Kim',
+    accentColor: '#d4a238',
+    buildCurve: (spawn, getGroundHeight) => {
+      return buildGroundSafeIntroCurves(
+        [
+          new THREE.Vector3(-24, 28, 92),
+          new THREE.Vector3(-12, 14, 72),
+          new THREE.Vector3(-4, 5.5, 58)
+        ],
+        [
+          new THREE.Vector3(0, 8.5, 4),
+          new THREE.Vector3(0, 6.0, 9),
+          new THREE.Vector3(0, 4.4, 12)
+        ],
+        spawn,
+        getGroundHeight
+      );
+    }
+  },
+  'dong-ho-world': {
+    slug: 'dong-ho-world',
+    durationSec: 6.2,
+    titleVi: 'Hồn Mộc Bản Đông Hồ',
+    titleEn: 'Dong Ho Woodblock World',
+    subtitleVi: '200 Tranh Dân Gian Giấy Dó Quét Điệp · Làng Tranh Sống',
+    subtitleEn: '200 Folk Woodblock Prints · Living Village & Scallop-Shell Paper',
+    epigraph: 'Giấy Dó · Nét Khắc',
+    accentColor: '#c8231c',
+    buildCurve: (spawn, getGroundHeight) => {
+      return buildGroundSafeIntroCurves(
+        [
+          new THREE.Vector3(28, 30, 142),
+          new THREE.Vector3(14, 16, 118),
+          new THREE.Vector3(4, 7.5, 100)
+        ],
+        [
+          new THREE.Vector3(0, 10.0, 8),
+          new THREE.Vector3(0, 7.0, 14),
+          new THREE.Vector3(0, 5.0, 20)
+        ],
+        spawn,
+        getGroundHeight
+      );
+    }
   }
 };
 
@@ -535,7 +691,28 @@ export function getMapIntroSpec(slug: string, customTitle?: string): MapIntroSpe
     'ink-wash-sanctuary',
     'space-ink-wash-sanctuary',
     'son-thuy-mac',
-    'tranh-thuy-mac'
+    'tranh-thuy-mac',
+    'kaleidoscope-sanctuary',
+    'space-kaleidoscope-sanctuary',
+    'kinh-van-hoa',
+    'celestial-piano-sanctuary',
+    'space-celestial-piano-sanctuary',
+    'dai-duong-cam',
+    'infinity-sea',
+    'space-infinity-sea',
+    'bien-vo-cuc',
+    'ceramic-world',
+    'space-ceramic-world',
+    'gom-su-viet',
+    'bon-mien-chat-men',
+    'mother-of-pearl-world',
+    'space-mother-of-pearl-world',
+    'kham-trai',
+    'son-thep',
+    'dong-ho-world',
+    'space-dong-ho-world',
+    'tranh-dong-ho',
+    'hon-moc-ban'
   ]);
   if (knownAliases.has(rawLower) && BUILT_IN_INTRO_SPECS[normalized]) {
     return BUILT_IN_INTRO_SPECS[normalized];

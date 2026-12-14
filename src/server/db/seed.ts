@@ -1012,6 +1012,330 @@ export function seedDatabase(dbInstance?: DatabaseSync): void {
     now
   );
 
+  spaceStmt.run(
+    'space-kaleidoscope-sanctuary',
+    'kaleidoscope-sanctuary',
+    'Kính Vạn Hoa & Gương Vô Cực',
+    'Bước vào thánh đường quang học gương vô cực 464m với lõi hắc diện thạch phản xạ 360°, giếng gương 48 tầng sâu hun hút, cổng thị sai Kusama và 4 chủ đề ánh sáng tùy biến.',
+    '/thumbnails/cosmic-blackhole.jpg',
+    'user-creator-admin',
+    1,
+    JSON.stringify({
+      fog: { type: 'exp2', color: '#030b14', density: 0.0024 },
+      sky: {
+        type: 'kaleidoscope_prism',
+        topColor: '#030710',
+        bottomColor: '#030b14',
+        horizonColor: '#0f3d42',
+        swirlSpeed: 0.5,
+        starDensity: 200
+      },
+      wind: { speed: 1.0, direction: [0.3, 0.2, 0.4], gustiness: 0.15, swayIntensity: 0.5 },
+      lighting: {
+        ambient: { color: '#e4f6f4', intensity: 0.72 },
+        directional: { color: '#ffebd0', intensity: 1.55, position: [54, 72, 46], castShadow: false },
+        pointLights: [{ color: '#ffd17a', intensity: 95, distance: 145, position: [0, 8.2, 0] }]
+      },
+      shaders: {},
+      audio: {
+        trackId: 'kaleidoscope-sanctuary-ambient',
+        name: 'Kính Vạn Hoa',
+        sourceUrl: '/music/starry-night-horizon.mp3',
+        defaultVolume: 0.65,
+        loop: true,
+        ambientType: 'audio_buffer',
+        reverb: { decay: 3.2, wet: 0.35 }
+      },
+      camera: {
+        spawnPosition: [0, 2.2, 38],
+        lookAt: [0, 8.2, 0],
+        fov: 54,
+        moveSpeed: 6.5,
+        wanderSpeed: 1.8,
+        wanderRadius: 224,
+        wanderWaypoints: [
+          [0, 2.2, 38],
+          [0, 4.45, -44],
+          [82, 3.4, 0],
+          [-84, 3.2, 10]
+        ],
+        heightOffset: 1.7
+      }
+    }),
+    now,
+    now
+  );
+
+  spaceStmt.run(
+    'space-celestial-piano-sanctuary',
+    'celestial-piano-sanctuary',
+    'Đại Dương Cầm & Giao Hưởng Linh Khí',
+    'Cây cầu đại dương cầm 88 phím bằng nước phát sáng giữa mặt hồ gương vô tận, nơi từng nốt nhạc rơi đánh thức vòng sóng ánh sáng cùng 40 nhạc cụ giao hưởng khổng lồ và 6 chủ đề sắc màu.',
+    '/thumbnails/starry-night.jpg',
+    'user-creator-admin',
+    1,
+    JSON.stringify({
+      fog: { type: 'exp2', color: '#050b1c', density: 0.00024 },
+      sky: {
+        type: 'celestial_piano_night',
+        topColor: '#030714',
+        bottomColor: '#07142b',
+        horizonColor: '#1de9b6',
+        swirlSpeed: 0.4,
+        starDensity: 350
+      },
+      wind: { speed: 0.8, direction: [0.4, 0.1, -0.3], gustiness: 0.2, swayIntensity: 0.5 },
+      lighting: {
+        ambient: { color: '#c6e2ff', intensity: 0.9 },
+        directional: { color: '#fff0d4', intensity: 1.55, position: [110, 180, 140], castShadow: false },
+        pointLights: []
+      },
+      shaders: {},
+      audio: {
+        trackId: 'celestial-piano-sanctuary-ambient',
+        name: 'Đại Dương Cầm',
+        sourceUrl: '/music/starry-night-horizon.mp3',
+        defaultVolume: 0.68,
+        loop: true,
+        ambientType: 'audio_buffer',
+        reverb: { decay: 3.4, wet: 0.36 }
+      },
+      camera: {
+        spawnPosition: [0, 88, 285],
+        lookAt: [0, 48, -60],
+        fov: 52,
+        moveSpeed: 9.0,
+        wanderSpeed: 2.4,
+        wanderRadius: 640,
+        wanderWaypoints: [
+          [0, 88, 285],
+          [-14, 2.55, 12.2],
+          [-96, 18, 48],
+          [210, 95, 290]
+        ],
+        heightOffset: 1.7
+      }
+    }),
+    now,
+    now
+  );
+
+  spaceStmt.run(
+    'space-infinity-sea',
+    'infinity-sea',
+    'Biển Vô Cực — Infinity Sea',
+    'Dạo bước trên mặt biển muối phẳng lặng như gương kéo dài vô tận với phản chiếu thời gian thực, sóng nước gợn theo bước chân, sao chổi rực sáng và 3 bầu trời bình minh, hoàng hôn, tinh hà.',
+    '/thumbnails/paradise-sanctuary.jpg',
+    'user-creator-admin',
+    1,
+    JSON.stringify({
+      fog: { type: 'exp2', color: '#f5dedb', density: 0.0004 },
+      sky: {
+        type: 'infinity_sea_mirror',
+        topColor: '#113068',
+        bottomColor: '#5a9bd8',
+        horizonColor: '#f094a8',
+        swirlSpeed: 0.35,
+        starDensity: 120
+      },
+      wind: { speed: 1.0, direction: [0.5, 0.0, 0.3], gustiness: 0.15, swayIntensity: 0.4 },
+      lighting: {
+        ambient: { color: '#fff0dd', intensity: 1.0 },
+        directional: { color: '#ffd6a0', intensity: 1.85, position: [0, 28, -90], castShadow: false },
+        pointLights: []
+      },
+      shaders: {},
+      audio: {
+        trackId: 'infinity-sea-ambient',
+        name: 'Biển Vô Cực',
+        sourceUrl: '/music/wind-chime-sanctuary/water-over-stone.mp3',
+        defaultVolume: 0.65,
+        loop: true,
+        ambientType: 'audio_buffer',
+        reverb: { decay: 3.2, wet: 0.32 }
+      },
+      camera: {
+        spawnPosition: [0, 1.85, 18],
+        lookAt: [0, 3.2, -48],
+        fov: 54,
+        moveSpeed: 6.5,
+        wanderSpeed: 1.8,
+        wanderRadius: 420,
+        wanderWaypoints: [
+          [0, 1.85, 18],
+          [24, 2.2, -16],
+          [-28, 12, 34]
+        ],
+        heightOffset: 1.7
+      }
+    }),
+    now,
+    now
+  );
+
+  spaceStmt.run(
+    'space-ceramic-world',
+    'ceramic-world',
+    'Thế Giới Gốm Sứ: Bốn Miền Chất Men',
+    'Khám phá 4 vùng đất gốm sứ cổ truyền Việt Nam — Chu Đậu, Bát Tràng, Phù Lãng và Bàu Trúc — với 800 tuyệt tác gốm quy mô lớn.',
+    '/thumbnails/vietnam-heritage.jpg',
+    'user-creator-admin',
+    1,
+    JSON.stringify({
+      fog: { type: 'exp2', color: '#E6DDCF', density: 0.0014 },
+      sky: {
+        type: 'ceramic_glaze_sky',
+        topColor: '#c9d9e8',
+        bottomColor: '#e6ddcf',
+        horizonColor: '#f5e6c8',
+        swirlSpeed: 0.25,
+        starDensity: 0
+      },
+      wind: { speed: 0.9, direction: [0.5, 0.1, 0.3], gustiness: 0.18, swayIntensity: 0.5 },
+      lighting: {
+        ambient: { color: '#fff8ec', intensity: 1.15 },
+        directional: { color: '#ffead0', intensity: 1.75, position: [85, 130, 75], castShadow: false },
+        pointLights: []
+      },
+      shaders: {},
+      audio: {
+        trackId: 'ceramic-world-ambient',
+        name: 'Gốm Sứ Việt',
+        sourceUrl: '/music/wind-chime-sanctuary/garden-at-dawn.mp3',
+        defaultVolume: 0.65,
+        loop: true,
+        ambientType: 'audio_buffer',
+        reverb: { decay: 2.8, wet: 0.28 }
+      },
+      camera: {
+        spawnPosition: [11.5, 7.2, 22.8],
+        lookAt: [0, 6.2, -2.5],
+        fov: 54,
+        moveSpeed: 7.5,
+        wanderSpeed: 2.0,
+        wanderRadius: 460,
+        wanderWaypoints: [
+          [11.5, 7.2, 22.8],
+          [-16, 18, -18],
+          [16, 18, -18],
+          [-18, 19, 20],
+          [20, 19, 22]
+        ],
+        heightOffset: 1.7
+      }
+    }),
+    now,
+    now
+  );
+
+  spaceStmt.run(
+    'space-mother-of-pearl-world',
+    'mother-of-pearl-world',
+    'Thế Giới Khảm Trai & Sơn Thếp',
+    'Quần thể đêm sơn mài đen và vàng hoàng kim rộng 20 phân khu trưng bày 364 tác phẩm khảm trai, khảm ốc xà cừ ngũ sắc và 36 công trình kiến trúc di sản Việt Nam.',
+    '/thumbnails/lantern-night.jpg',
+    'user-creator-admin',
+    1,
+    JSON.stringify({
+      fog: { type: 'exp2', color: '#0f0a06', density: 0.0042 },
+      sky: {
+        type: 'mother_of_pearl_night',
+        topColor: '#09070d',
+        bottomColor: '#140c08',
+        horizonColor: '#3a2210',
+        swirlSpeed: 0.3,
+        starDensity: 240
+      },
+      wind: { speed: 0.7, direction: [0.4, 0.1, -0.3], gustiness: 0.15, swayIntensity: 0.45 },
+      lighting: {
+        ambient: { color: '#ffd99e', intensity: 0.75 },
+        directional: { color: '#ffe5b0', intensity: 1.4, position: [45, 78, 52], castShadow: false },
+        pointLights: []
+      },
+      shaders: {},
+      audio: {
+        trackId: 'mother-of-pearl-world-ambient',
+        name: 'Khảm Trai & Sơn Thếp',
+        sourceUrl: '/music/starry-night-horizon.mp3',
+        defaultVolume: 0.65,
+        loop: true,
+        ambientType: 'audio_buffer',
+        reverb: { decay: 3.1, wet: 0.32 }
+      },
+      camera: {
+        spawnPosition: [0, 3.0, 51],
+        lookAt: [0, 4.4, 12],
+        fov: 52,
+        moveSpeed: 6.5,
+        wanderSpeed: 1.8,
+        wanderRadius: 180,
+        wanderWaypoints: [
+          [0, 3.0, 51],
+          [13.8, 3.5, 19.2],
+          [0, 4.5, -14.5],
+          [-22.5, 4.0, 5.5]
+        ],
+        heightOffset: 1.7
+      }
+    }),
+    now,
+    now
+  );
+
+  spaceStmt.run(
+    'space-dong-ho-world',
+    'dong-ho-world',
+    'Hồn Mộc Bản Đông Hồ',
+    'Bước vào thế giới tranh dân gian Đông Hồ trên nền giấy dó quét điệp vàng ấm áp, quy tụ 200 tác phẩm mộc bản nguyên bản và làng quê Bắc Bộ sống động.',
+    '/thumbnails/vietnam-heritage.jpg',
+    'user-creator-admin',
+    1,
+    JSON.stringify({
+      fog: { type: 'exp2', color: '#F5CE86', density: 0.0022 },
+      sky: {
+        type: 'dong_ho_paper',
+        topColor: '#F5CE86',
+        bottomColor: '#EFE3C8',
+        horizonColor: '#F6DCA4',
+        swirlSpeed: 0.25,
+        starDensity: 0
+      },
+      wind: { speed: 0.9, direction: [0.5, 0.1, 0.3], gustiness: 0.2, swayIntensity: 0.5 },
+      lighting: {
+        ambient: { color: '#fff5e0', intensity: 1.15 },
+        directional: { color: '#fff0d4', intensity: 1.25, position: [70, 120, 85], castShadow: false },
+        pointLights: []
+      },
+      shaders: {},
+      audio: {
+        trackId: 'dong-ho-world-ambient',
+        name: 'Hồn Mộc Bản Đông Hồ',
+        sourceUrl: '/music/wind-chime-sanctuary/sunlight-on-the-floor.mp3',
+        defaultVolume: 0.65,
+        loop: true,
+        ambientType: 'audio_buffer',
+        reverb: { decay: 2.6, wet: 0.26 }
+      },
+      camera: {
+        spawnPosition: [0, 4.5, 92],
+        lookAt: [0, 5.0, 20],
+        fov: 50,
+        moveSpeed: 6.5,
+        wanderSpeed: 1.8,
+        wanderRadius: 220,
+        wanderWaypoints: [
+          [0, 4.5, 92],
+          [48, 12, 68],
+          [96, 12, -92],
+          [-96, 12, -92]
+        ],
+        heightOffset: 1.7
+      }
+    }),
+    now,
+    now
+  );
+
   // Remove legacy 3dgs-coastal-sanctuary & merged breezy-meadow if previously seeded
   db.prepare(
     "DELETE FROM spaces WHERE slug IN ('3dgs-coastal-sanctuary', 'breezy-meadow') OR id IN ('space-3dgs-coastal-sanctuary', 'space-breezy-meadow')"

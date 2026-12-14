@@ -3,6 +3,7 @@ import { CloudSun } from 'lucide-react';
 import type { ViewportProfile } from '../../hooks/useViewportProfile';
 import type { AtmosphereWeather } from '../../scene/SpaceEngine';
 import type { QualityTier } from '../../scene/framework/types';
+import type { WorldThemeOption } from '../../scene/ISpace';
 import {
   ATMOSPHERE_TIME_PRESETS,
   ATMOSPHERE_WEATHER_PRESETS,
@@ -23,6 +24,9 @@ export interface AtmospherePopoverProps {
   onSelectTimePreset: (hour: number) => void;
   onSelectWeatherPreset: (weather: AtmosphereWeather) => void;
   onSelectQualityTier: (tier: QualityTier) => void;
+  worldThemeOptions?: readonly WorldThemeOption[];
+  activeWorldThemeId?: string;
+  onSelectWorldTheme?: (themeId: string) => void;
   onClose: () => void;
 }
 
@@ -36,6 +40,9 @@ export const AtmospherePopover: React.FC<AtmospherePopoverProps> = ({
   onSelectTimePreset,
   onSelectWeatherPreset,
   onSelectQualityTier,
+  worldThemeOptions,
+  activeWorldThemeId,
+  onSelectWorldTheme,
   onClose,
 }) => {
   const pillStyle = (active: boolean, centered = false): React.CSSProperties => ({
@@ -145,6 +152,47 @@ export const AtmospherePopover: React.FC<AtmospherePopoverProps> = ({
           })}
         </div>
       </div>
+
+      {worldThemeOptions && worldThemeOptions.length > 0 && onSelectWorldTheme && (
+        <div>
+          <HudSectionLabel>{isVi ? 'Chủ đề không gian' : 'World Theme'}</HudSectionLabel>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '5px' }}>
+            {worldThemeOptions.map((theme) => {
+              const active = activeWorldThemeId === theme.id;
+              return (
+                <button
+                  key={theme.id}
+                  type="button"
+                  data-testid={`world-theme-${theme.id}`}
+                  className="hud-ctrl-btn"
+                  onClick={() => onSelectWorldTheme(theme.id)}
+                  style={pillStyle(active)}
+                >
+                  {theme.swatches && theme.swatches.length > 0 && (
+                    <span style={{ display: 'inline-flex', gap: '2px', flexShrink: 0 }}>
+                      {theme.swatches.slice(0, 3).map((hex, i) => (
+                        <span
+                          key={`${theme.id}-${i}`}
+                          style={{
+                            width: '6px',
+                            height: '6px',
+                            borderRadius: '999px',
+                            background: hex,
+                            border: '1px solid rgba(255,255,255,0.25)',
+                          }}
+                        />
+                      ))}
+                    </span>
+                  )}
+                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {isVi ? theme.labelVi : theme.labelEn}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
     </PopoverShell>
   );
 };

@@ -48,6 +48,36 @@ const SCENE_LOADERS: Record<string, () => Promise<ISpace>> = {
   'ink-wash-sanctuary': async () => {
     const { InkWashSanctuaryScene } = await import('../environments/inkWash/InkWashSanctuaryScene');
     return new InkWashSanctuaryScene();
+  },
+  'kaleidoscope-sanctuary': async () => {
+    const { KaleidoscopeSanctuaryScene } = await import(
+      '../environments/kaleidoscope/KaleidoscopeSanctuaryScene'
+    );
+    return new KaleidoscopeSanctuaryScene();
+  },
+  'celestial-piano-sanctuary': async () => {
+    const { CelestialPianoSanctuaryScene } = await import(
+      '../environments/celestialPiano/CelestialPianoSanctuaryScene'
+    );
+    return new CelestialPianoSanctuaryScene();
+  },
+  'infinity-sea': async () => {
+    const { InfinitySeaScene } = await import('../environments/infinitySea/InfinitySeaScene');
+    return new InfinitySeaScene();
+  },
+  'ceramic-world': async () => {
+    const { CeramicWorldScene } = await import('../environments/ceramicWorld/CeramicWorldScene');
+    return new CeramicWorldScene();
+  },
+  'mother-of-pearl-world': async () => {
+    const { MotherOfPearlWorldScene } = await import(
+      '../environments/motherOfPearlWorld/MotherOfPearlWorldScene'
+    );
+    return new MotherOfPearlWorldScene();
+  },
+  'dong-ho-world': async () => {
+    const { DongHoWorldScene } = await import('../environments/dongHoWorld/DongHoWorldScene');
+    return new DongHoWorldScene();
   }
 };
 

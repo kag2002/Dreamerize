@@ -164,6 +164,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
   const [checkingSlug, setCheckingSlug] = useState<boolean>(!isBuiltIn && !matchingInitial);
   const [activeSlug, setActiveSlug] = useState<string>(() => normalizeBuiltInSlug(normalizedSlug));
   const [activeSpace, setActiveSpace] = useState<ISpace | null>(null);
+  const [worldThemeId, setWorldThemeId] = useState<string>('');
 
   useEffect(() => {
     if (!user || !activeSlug) return;
@@ -574,6 +575,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
       return;
     }
 
+    setWorldThemeId(activeSpace.getActiveThemeId?.() ?? '');
     if (normalizeBuiltInSlug(activeSpace.slug) === 'wind-chime-sanctuary') {
       const wcSpace = activeSpace as unknown as WindChimeInteractiveSpace;
       const currentMood = wcSpace.getAtmosphereMood?.() ?? 'sunset';
@@ -3068,6 +3070,9 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
                   onSelectTimePreset={handleSelectTimePreset}
                   onSelectWeatherPreset={handleSelectWeatherPreset}
                   onSelectQualityTier={handleSelectQualityTier}
+                  worldThemeOptions={activeSpace?.getThemeOptions?.()}
+                  activeWorldThemeId={worldThemeId || activeSpace?.getActiveThemeId?.()}
+                  onSelectWorldTheme={(id) => { activeSpace?.setThemeId?.(id); setWorldThemeId(id); }}
                   onClose={() => setShowAtmospherePopover(false)}
                 />
               )}

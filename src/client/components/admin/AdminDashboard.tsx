@@ -24,6 +24,12 @@ const BUILTIN_SPACE_SLUGS = new Set([
   'infinity-castle',
   'van-gogh-sunflower',
   'ink-wash-sanctuary',
+  'kaleidoscope-sanctuary',
+  'celestial-piano-sanctuary',
+  'infinity-sea',
+  'ceramic-world',
+  'mother-of-pearl-world',
+  'dong-ho-world',
 ]);
 
 function formatUptime(sec: number): string {

@@ -16,6 +16,13 @@ export interface ISpawnPoint {
   lookAt: THREE.Vector3;
 }
 
+export interface WorldThemeOption {
+  id: string;
+  labelVi: string;
+  labelEn: string;
+  swatches?: string[];
+}
+
 export interface IWanderBounds {
   radius: number;
   center: THREE.Vector3;
@@ -97,4 +104,7 @@ export interface ISpace {
   startIntroFlyIn?(): void;
   skipIntroFlyIn?(): void;
   isIntroFlyInActive?(): boolean;
+  getThemeOptions?(): readonly WorldThemeOption[];
+  getActiveThemeId?(): string;
+  setThemeId?(themeId: string): void;
 }

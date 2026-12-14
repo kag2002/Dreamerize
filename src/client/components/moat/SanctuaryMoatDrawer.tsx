@@ -118,7 +118,7 @@ export const SanctuaryMoatDrawer: React.FC<SanctuaryMoatDrawerProps> = ({
     typeof Notification !== 'undefined' ? Notification.permission : 'unsupported',
   );
 
-  // Progressive disclosure toggles — keep surfaces calm until user intends to act
+  // Progressive disclosure toggles - keep surfaces calm until user intends to act
   const [showAllMilestones, setShowAllMilestones] = useState(false);
   const [showScheduleForm, setShowScheduleForm] = useState(false);
   const [showNotifPanel, setShowNotifPanel] = useState(false);
@@ -784,7 +784,7 @@ export const SanctuaryMoatDrawer: React.FC<SanctuaryMoatDrawerProps> = ({
               </div>
             </div>
 
-            {/* Milestones — Show next milestone only, expand on demand */}
+            {/* Milestones - Show next milestone only, expand on demand */}
             {rewards.length > 0 && (
               <div style={SURFACE_CARD}>
                 <div
@@ -892,7 +892,7 @@ export const SanctuaryMoatDrawer: React.FC<SanctuaryMoatDrawerProps> = ({
               </div>
             )}
 
-            {/* Personalized Flow Recommendation — only renders when real data exists */}
+            {/* Personalized Flow Recommendation - only renders when real data exists */}
             {profile?.recommendedFlow && (
               <div style={SURFACE_CARD}>
                 <div style={SECTION_LABEL}>Không gian hiệu quả nhất</div>
@@ -905,7 +905,7 @@ export const SanctuaryMoatDrawer: React.FC<SanctuaryMoatDrawerProps> = ({
                   }}
                 >
                   <strong>{profile.recommendedFlow.spaceSlug}</strong> (
-                  {WEATHER_LABELS[profile.recommendedFlow.weather] ?? profile.recommendedFlow.weather}) — hoàn
+                  {WEATHER_LABELS[profile.recommendedFlow.weather] ?? profile.recommendedFlow.weather}) - hoàn
                   thành {profile.recommendedFlow.completionRatePct}%, trung bình{' '}
                   {profile.recommendedFlow.avgMinutes} phút.
                 </div>
@@ -923,7 +923,7 @@ export const SanctuaryMoatDrawer: React.FC<SanctuaryMoatDrawerProps> = ({
               </div>
             )}
 
-            {/* Personal Focus Schedule — belongs in personal Journey, form collapsed by default */}
+            {/* Personal Focus Schedule - belongs in personal Journey, form collapsed by default */}
             <div style={SURFACE_CARD}>
               <div
                 style={{
@@ -1508,7 +1508,7 @@ export const SanctuaryMoatDrawer: React.FC<SanctuaryMoatDrawerProps> = ({
               )}
             </div>
 
-            {/* Saved Viewpoints (Moved from Profile — belongs to Spatial tab) */}
+            {/* Saved Viewpoints (Moved from Profile - belongs to Spatial tab) */}
             <div style={SURFACE_CARD}>
               <div
                 style={{
@@ -1913,7 +1913,7 @@ export const SanctuaryMoatDrawer: React.FC<SanctuaryMoatDrawerProps> = ({
               )}
             </div>
 
-            {/* Study Squads — Show existing squads first, toggle create form on demand */}
+            {/* Study Squads - Show existing squads first, toggle create form on demand */}
             <div style={SURFACE_CARD}>
               <div
                 style={{

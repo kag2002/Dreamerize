@@ -69,7 +69,7 @@ function setInstMat(
 }
 
 /**
- * Helper: Sculpted 3D Gilded Dragon-Head `Đầu Dư` Corbel projecting from interior column capitals — IN-24, AS-08, CL-28
+ * Helper: Sculpted 3D Gilded Dragon-Head `Đầu Dư` Corbel projecting from interior column capitals - IN-24, AS-08, CL-28
  */
 function addSculptedDauDuCorbel(
   goldParts: THREE.BufferGeometry[],
@@ -95,7 +95,7 @@ function addSculptedDauDuCorbel(
 }
 
 /**
- * Builds a museum-grade sculpted 3-dragon-legged spherical antique-bronze cauldron (`Bửu Đỉnh`, Photo 1!) — IN-16..IN-20!
+ * Builds a museum-grade sculpted 3-dragon-legged spherical antique-bronze cauldron (`Bửu Đỉnh`, Photo 1!) - IN-16..IN-20!
  * Authentic ~1.74m museum height, Leg #1 facing straight front (+X), closed stepped lotus plinth with 3 scroll feet,
  * 3 articulated S-curved sculpted dragons with claws/dorsal fins, embossed spherical body with double equatorial rings,
  * 2 muscular climbing flank Kỳ Lân with beaded manes & claws, and 1 crowned seated Kỳ Lân clutching a ribbed brocade orb!
@@ -127,7 +127,7 @@ function addBuuDinhBronzeCauldron(
     bronzeParts.push(foot);
   }
 
-  // 2. Three Articulated Sculpted Bronze Dragons (`Tam Long Đỡ Đỉnh`) — Leg #1 faces straight +X toward viewer! (IN-16, IN-17)
+  // 2. Three Articulated Sculpted Bronze Dragons (`Tam Long Đỡ Đỉnh`) - Leg #1 faces straight +X toward viewer! (IN-16, IN-17)
   for (let k = 0; k < 3; k++) {
     const ang = (k / 3) * Math.PI * 2; // 0° (+X front!), 120°, 240°
     const ca = Math.cos(ang);
@@ -203,7 +203,7 @@ function addBuuDinhBronzeCauldron(
   lidRim.translate(cx, bellyY + 0.36 * s, cz);
   bronzeParts.push(lidRim);
 
-  // 4. Sculpted Muscular Climbing Flank Kỳ Lân (`Song Lân Bám Đỉnh` — ZERO smooth snowmen! IN-18)
+  // 4. Sculpted Muscular Climbing Flank Kỳ Lân (`Song Lân Bám Đỉnh` - ZERO smooth snowmen! IN-18)
   for (const side of [-1, 1]) {
     const kz = cz + side * (sphereR + 0.08 * s);
     // Curved muscular climbing torso hugging the cauldron flank
@@ -254,7 +254,7 @@ function addBuuDinhBronzeCauldron(
     bronzeParts.push(createSmoothTaperedTubeGeometry(kTail, 7, 5, (t) => (0.042 - t * 0.018) * s));
   }
 
-  // 5. Sculpted Seated Crowned Kỳ Lân perched atop Molded Lotus Lid Collar clutching Ribbed Brocade Orb (`Cầu Lửa` — IN-19!)
+  // 5. Sculpted Seated Crowned Kỳ Lân perched atop Molded Lotus Lid Collar clutching Ribbed Brocade Orb (`Cầu Lửa` - IN-19!)
   const topY = bellyY + sphereR - 0.01 * s;
   addCyl(bronzeParts, 0.24 * s, 0.30 * s, 0.08 * s, 8, cx, topY + 0.02 * s, cz);
   const lidCurve = new THREE.CatmullRomCurve3([
@@ -308,7 +308,7 @@ function addBuuDinhBronzeCauldron(
 
 /**
  * Builds the glossy vermilion-scarlet wooden ceremonial barrier fence with authentic 14-segment interlocking
- * `Chữ Thọ Triện` (`壽`) openwork, 4 dense vertical flanking spindles per side & upper transom fretwork (Photo 1!) — IN-21!
+ * `Chữ Thọ Triện` (`壽`) openwork, 4 dense vertical flanking spindles per side & upper transom fretwork (Photo 1!) - IN-21!
  */
 function addCrimsonChuThoBarrier(
   barrierParts: THREE.BufferGeometry[],
@@ -395,7 +395,7 @@ function addCrimsonChuThoBarrier(
 }
 
 /**
- * Sculpted Polychrome Ceramic-Mosaic `Cửu Long` (9-Dragon) Roof Crown + Pierced Ridge Wall + Serrated Hip Fins — EX-04, EX-05!
+ * Sculpted Polychrome Ceramic-Mosaic `Cửu Long` (9-Dragon) Roof Crown + Pierced Ridge Wall + Serrated Hip Fins - EX-04, EX-05!
  */
 function addCuuLongCeramicRoofDragons(
   ceramicParts: THREE.BufferGeometry[],
@@ -514,7 +514,7 @@ function addCuuLongCeramicRoofDragons(
 
 /**
  * Builds a turned antique brick-red terracotta baluster pedestal (or cobalt porcelain drum stand on veranda)
- * + LatheGeometry rolled-rim cobalt blue-and-white porcelain bowl + gnarled multi-branch cloud-pad bonsai — EX-16..EX-18!
+ * + LatheGeometry rolled-rim cobalt blue-and-white porcelain bowl + gnarled multi-branch cloud-pad bonsai - EX-16..EX-18!
  */
 function addTerracottaPorcelainBonsai(
   terracottaParts: THREE.BufferGeometry[],
@@ -550,7 +550,7 @@ function addTerracottaPorcelainBonsai(
     terracottaParts.push(pedGeo);
     potBaseY = groundY + 1.30 * s;
   } else {
-    // Inner veranda waisted blue-and-white ceramic drum pedestal (`đôn sứ lam`, Photo 6 veranda — ZERO orange boxes! EX-18)
+    // Inner veranda waisted blue-and-white ceramic drum pedestal (`đôn sứ lam`, Photo 6 veranda - ZERO orange boxes! EX-18)
     const drumProfile = [
       new THREE.Vector2(0.36 * s, 0.0),
       new THREE.Vector2(0.42 * s, 0.18 * s),
@@ -581,7 +581,7 @@ function addTerracottaPorcelainBonsai(
   // Dark mossy soil bed inside bowl
   addCyl(woodParts, 0.44 * s, 0.42 * s, 0.08 * s, 6, x, potBaseY + 0.46 * s, z);
 
-  // Gnarled multi-branch miniature pine bonsai trunk + spreading boughs + layered sunlit cloud-pads (`tán mâm xôi` — EX-18!)
+  // Gnarled multi-branch miniature pine bonsai trunk + spreading boughs + layered sunlit cloud-pads (`tán mâm xôi` - EX-18!)
   const treeY = potBaseY + 0.48 * s;
   const trunkCurve = new THREE.CatmullRomCurve3([
     new THREE.Vector3(x, treeY, z),
@@ -690,7 +690,7 @@ export function buildDienThaiHoaHeroHall(
   addBox(thanhStoneParts, depthX + 3.6, plinthH, widthZ + 3.6, hx, y + plinthH * 0.5, cz);
   addBox(thanhStoneParts, depthX + 4.1, 0.16, widthZ + 4.1, hx, floorY - 0.06, cz);
 
-  // Glossy Antique Encaustic Imperial Floor Tiles (tighter authentic ~0.36m tile scale — AS-20, IN-25!)
+  // Glossy Antique Encaustic Imperial Floor Tiles (tighter authentic ~0.36m tile scale - AS-20, IN-25!)
   const floorGeo = applyWorldBoxUV(
     new THREE.PlaneGeometry(depthX - 1.2, widthZ - 1.4).rotateX(-Math.PI * 0.5).translate(hx, floorY + 0.025, cz),
     1.55
@@ -865,7 +865,7 @@ export function buildDienThaiHoaHeroHall(
   plinthInst.instanceMatrix.needsUpdate = true;
   targetGroup.add(colInst, plinthInst);
 
-  // Crisp 3×7 Diamond-Weave Imperial Bamboo Blinds (`Mành Tre Quả Trám`, Photo 6!) — FrontSide facing +X so Photo 5 interior doors glow cleanly! (EX-07, AS-03)
+  // Crisp 3×7 Diamond-Weave Imperial Bamboo Blinds (`Mành Tre Quả Trám`, Photo 6!) - FrontSide facing +X so Photo 5 interior doors glow cleanly! (EX-07, AS-03)
   const blindH = colH * 0.64;
   const blindY = floorY + 0.52 + blindH * 0.5;
   const blindParts: THREE.BufferGeometry[] = [];
@@ -916,7 +916,7 @@ export function buildDienThaiHoaHeroHall(
     addCyl(goldParts, 0.035, 0.045, 0.84, 8, doorX + 0.42, floorY + 0.42, cz + s * 2.15);
   }
 
-  // Authentic Open Accordion-Folded 4-Leaf Glazed `Cửa Bức Bàn` Doors (Photo 5 Left Wall — AS-12!)
+  // Authentic Open Accordion-Folded 4-Leaf Glazed `Cửa Bức Bàn` Doors (Photo 5 Left Wall - AS-12!)
   for (let b = 0; b < numBays; b++) {
     const bz = cz - verandaSpanZ * 0.5 + (b + 0.5) * bayPitchZ;
     // Heavy crimson vertical door jamb columns between bays
@@ -963,7 +963,7 @@ export function buildDienThaiHoaHeroHall(
     }
   }
 
-  // Front Veranda Porcelain Bonsai Planters (on cobalt ceramic drum stands!) & Lush Conical Corner Topiaries (Photo 6 — EX-18!)
+  // Front Veranda Porcelain Bonsai Planters (on cobalt ceramic drum stands!) & Lush Conical Corner Topiaries (Photo 6 - EX-18!)
   for (const s of [-1, 1]) {
     addTerracottaPorcelainBonsai(
       terracottaParts,
@@ -1017,7 +1017,7 @@ export function buildDienThaiHoaHeroHall(
     }
   }
 
-  // SEAL TRIANGULAR GABLE VOIDS ABOVE BOTH NORTH & SOUTH END WALLS (AS-02 — ZERO sky or tree leaks into interior!)
+  // SEAL TRIANGULAR GABLE VOIDS ABOVE BOTH NORTH & SOUTH END WALLS (AS-02 - ZERO sky or tree leaks into interior!)
   const gableShape = new THREE.Shape();
   gableShape.moveTo(-halfX - 0.4, 0);
   gableShape.lineTo(halfX + 0.4, 0);
@@ -1056,7 +1056,7 @@ export function buildDienThaiHoaHeroHall(
     }
   }
 
-  // Deep Recessed Flanking Doorways on Rear West Wall (dark interior shadow void + projecting crimson jambs & gold lintel — IN-28!)
+  // Deep Recessed Flanking Doorways on Rear West Wall (dark interior shadow void + projecting crimson jambs & gold lintel - IN-28!)
   for (const s of [-1, 1]) {
     const dz = cz + s * (halfZ * 0.56);
     addBox(ironwoodParts, 0.18, 3.55, 2.20, rearX + 0.34, floorY + 1.775, dz);
@@ -1067,7 +1067,7 @@ export function buildDienThaiHoaHeroHall(
     addBox(goldParts, 0.30, 0.10, 2.72, rearX + 0.44, floorY + 3.82, dz);
   }
 
-  // 4. AUTHENTIC `TRÙNG THIỀM ĐIỆP ỐC` TWIN-VAULT CEILING & 4-TIER STEPPED `CHỒNG RƯỜNG — GIẢ THỦ` TRUSSES OVER THE LONGITUDINAL AISLE!
+  // 4. AUTHENTIC `TRÙNG THIỀM ĐIỆP ỐC` TWIN-VAULT CEILING & 4-TIER STEPPED `CHỒNG RƯỜNG - GIẢ THỦ` TRUSSES OVER THE LONGITUDINAL AISLE!
   //    (AS-04..AS-11, IN-05, IN-10, IN-11)
   //    Vault 1 (Tiền Điện): centered directly over the front longitudinal aisle (`frontVaultX = (frontBayX + heroFrameX) * 0.5`)!
   //    Vault 2 (Chính Điện): spanning the inner throne nave behind `heroFrameX`!
@@ -1087,7 +1087,7 @@ export function buildDienThaiHoaHeroHall(
     addBox(goldParts, 0.35, 0.06, widthZ - 1.0, rx, beamBaseY - 0.17, cz);
   }
 
-  // Helper: Sculpted 4-Tier Stepped `Chồng Rường — Giả Thủ` Truss with Cambered Beams, 5 Gilded Cloud Cartouches & Pierced `Hồi Văn` Key-Fret Blocks! (AS-05..AS-07)
+  // Helper: Sculpted 4-Tier Stepped `Chồng Rường - Giả Thủ` Truss with Cambered Beams, 5 Gilded Cloud Cartouches & Pierced `Hồi Văn` Key-Fret Blocks! (AS-05..AS-07)
   const addChongRuongTruss = (centerX: number, spanX: number, baseY: number, peakY: number, tz: number) => {
     const halfSpan = spanX * 0.5;
     // Lower cambered crimson tie-beam (`Câu Đầu`) with bullnose rounded ends & 5 gilded cloud-scroll cartouches + gold soffit pinstripe
@@ -1123,7 +1123,7 @@ export function buildDienThaiHoaHeroHall(
         addBox(goldParts, Math.min(0.62, bw * 0.24), 0.14, 0.30, centerX + cOff * bw, ty, tz);
       }
 
-      // Center Pierced 3D `Hồi Văn` Key-Fret Carved Strut Block (`Chạm Lộng Hồi Văn` — AS-07!)
+      // Center Pierced 3D `Hồi Văn` Key-Fret Carved Strut Block (`Chạm Lộng Hồi Văn` - AS-07!)
       const hvW = Math.min(1.10, bw * 0.42);
       addBox(crimsonParts, hvW, 0.06, 0.18, centerX, midGapY + gapH * 0.30, tz);
       addBox(crimsonParts, hvW, 0.06, 0.18, centerX, midGapY - gapH * 0.30, tz);
@@ -1277,7 +1277,7 @@ export function buildDienThaiHoaHeroHall(
       fSlopeAng
     );
   }
-  // Thick Glossy Cylindrical Crimson Horizontal Crossbeam (`Xà Ngang Tròn`) directly crowning `"殿和太"` (Photo 3 — IN-10!)
+  // Thick Glossy Cylindrical Crimson Horizontal Crossbeam (`Xà Ngang Tròn`) directly crowning `"殿和太"` (Photo 3 - IN-10!)
   addCyl(crimsonParts, 0.19, 0.19, 5.5 * zScale, 8, heroFrameX + 0.28, beamBaseY + 1.54, cz, Math.PI * 0.5, 0);
 
   // 5. GRAND 3D RECESSED `"殿和太"` HOÀNH PHI PLAQUE + BAY-ALIGNED 2-TIER `NHẤT THI NHẤT HỌA` FRIEZES (IN-09, IN-14, IN-15, AS-26!)
@@ -1293,7 +1293,7 @@ export function buildDienThaiHoaHeroHall(
   addBox(goldParts, 0.22, 0.14, plaqueW + 0.26, plaqueX - 0.04, plaqueY - plaqueH * 0.5 - 0.04, cz, 0, 0, plaqueTilt);
   addBox(goldParts, 0.22, plaqueH + 0.24, 0.14, plaqueX - 0.04, plaqueY, cz - plaqueW * 0.5 - 0.05, 0, 0, plaqueTilt);
   addBox(goldParts, 0.22, plaqueH + 0.24, 0.14, plaqueX - 0.04, plaqueY, cz + plaqueW * 0.5 + 0.05, 0, 0, plaqueTilt);
-  // 4 Authentic Gilded Vertical U-Clasp Bottom Mounting Hooks gripping lower carved border (Photo 3 — IN-09!)
+  // 4 Authentic Gilded Vertical U-Clasp Bottom Mounting Hooks gripping lower carved border (Photo 3 - IN-09!)
   for (const lOff of [-plaqueW * 0.33, -plaqueW * 0.11, plaqueW * 0.11, plaqueW * 0.33]) {
     addBox(goldParts, 0.09, 0.14, 0.055, plaqueX + 0.03, plaqueY - plaqueH * 0.5 - 0.05, cz + lOff);
   }
@@ -1341,7 +1341,7 @@ export function buildDienThaiHoaHeroHall(
     addBox(goldParts, 0.18, 0.06, bayPitchZ, doorX - 0.14, transomY + transomH * 0.5, bz);
   }
 
-  // 6. FOREGROUND SCULPTED `BỬU ĐỈNH` (`1.74m`, FRONT-FACING DRAGON!) & GLOSSY RED `CHỮ THỌ TRIỆN` BARRIER (Photo 1 — IN-16..IN-22, AS-03!)
+  // 6. FOREGROUND SCULPTED `BỬU ĐỈNH` (`1.74m`, FRONT-FACING DRAGON!) & GLOSSY RED `CHỮ THỌ TRIỆN` BARRIER (Photo 1 - IN-16..IN-22, AS-03!)
   const cauldronX = frontBayX + 1.15;
   addBuuDinhBronzeCauldron(bronzeParts, cauldronX, floorY, cz, opts.fullHeroInterior ? 0.74 : 0.66);
   // Runs continuously right behind Bửu Đỉnh across the ceremonial nave (Photo 1), while leaving far side aisles unobstructed for Photo 5!
@@ -1392,7 +1392,7 @@ export function buildDienThaiHoaHeroHall(
   const throneX = rearX + (opts.fullHeroInterior ? 6.8 : 5.4);
   const naveHalfZ = 2.75 * zScale;
 
-  // 7a. Telescoping 3D Layered `Cửa Võng` (paired offset planes ±0.055m + clean telescoping step down to Bửu Tán — CL-21!)
+  // 7a. Telescoping 3D Layered `Cửa Võng` (paired offset planes ±0.055m + clean telescoping step down to Bửu Tán - CL-21!)
   const cvSpecs: Array<[number, number, number, number]> = [
     [throneX + 4.90, beamBaseY - 0.10, naveHalfZ * 1.94, 2.82],
     [throneX + 2.45, beamBaseY - 0.54, naveHalfZ * 1.68, 2.40]
@@ -1440,7 +1440,7 @@ export function buildDienThaiHoaHeroHall(
     daisTopY += dh;
   }
 
-  // 7c. Sculpted `Ngai Vàng Triều Nguyễn` Dragon Throne (Cabriole Legs, Dragon-Head Armrests, Crimson-Backed Dragon Crest & Brocade Cushion — CL-23!)
+  // 7c. Sculpted `Ngai Vàng Triều Nguyễn` Dragon Throne (Cabriole Legs, Dragon-Head Armrests, Crimson-Backed Dragon Crest & Brocade Cushion - CL-23!)
   const thrY = daisTopY;
   addBox(goldParts, 1.48, 0.26, 1.42, throneX - 0.18, thrY + 0.44, cz);
   // Item 042 & 043: Twin flanking bronze Hạc Chầu Rùa (cranes on tortoises), Bát Bửu halberd racks & lacquered Bình Phong screen behind dais
@@ -1495,7 +1495,7 @@ export function buildDienThaiHoaHeroHall(
   addBox(goldParts, 0.70, 0.22, 0.94, throneX + 1.06, thrY + 0.14, cz);
   addBox(crimsonParts, 0.60, 0.06, 0.84, throneX + 1.06, thrY + 0.27, cz);
 
-  // 7d. Authentic 3-Part Rear Sanctum `Bình Phong` Screen (Crimson Outer Frame + Upper Crimson Oval Transom + Arched 24K Hammered Gold-Leaf Screen — CL-24, IN-28!)
+  // 7d. Authentic 3-Part Rear Sanctum `Bình Phong` Screen (Crimson Outer Frame + Upper Crimson Oval Transom + Arched 24K Hammered Gold-Leaf Screen - CL-24, IN-28!)
   const scrX = throneX - 2.65;
   // Outer deep crimson lacquer surround frame & base dado
   addBox(crimsonParts, 0.26, 4.95, 5.2, scrX - 0.04, floorY + 2.48, cz);
@@ -1533,7 +1533,7 @@ export function buildDienThaiHoaHeroHall(
     addBox(goldParts, 0.14, archH, 0.14, scrX + 0.14, floorY + 0.12 + archH * 0.5, cz + s * (archW * 0.5 + 0.06));
   }
 
-  // 7e. 4-TIER BAROQUE-NGUYỄN CARVED GOLDEN COFFER FRAME & `BỬU TÁN` CANOPY AROUND `CỬU LONG ẨN VÂN` (CL-15..CL-18 — ZERO 4-sided pyramids!)
+  // 7e. 4-TIER BAROQUE-NGUYỄN CARVED GOLDEN COFFER FRAME & `BỬU TÁN` CANOPY AROUND `CỬU LONG ẨN VÂN` (CL-15..CL-18 - ZERO 4-sided pyramids!)
   const buuTanY = floorY + (opts.fullHeroInterior ? 4.55 : 4.20);
   const btSpan = 3.60;
   const clPlane = new THREE.PlaneGeometry(btSpan - 0.24, btSpan - 0.24);
@@ -1756,7 +1756,7 @@ export function buildDienThaiHoaHeroHall(
   );
 
   // 9. BALANCED MUSEUM CHIAROSCURO LIGHTING + 18 PAIRED MOUNTED SPOTLIGHT FIXTURES & 12-RAY STARBURSTS!
-  //    (IN-03, IN-04, CL-25, AS-13, AS-24, AS-25 — rich warm royal crimson-gold chiaroscuro glow!)
+  //    (IN-03, IN-04, CL-25, AS-13, AS-24, AS-25 - rich warm royal crimson-gold chiaroscuro glow!)
   const naveLight = new THREE.PointLight('#ffbd4c', opts.fullHeroInterior ? 16.0 : 13.5, 28, 1.55);
   naveLight.position.set(heroFrameX + 2.6, beamBaseY - 1.3, cz);
   const throneUpLight = new THREE.PointLight('#ffab32', opts.fullHeroInterior ? 14.0 : 12.0, 18, 1.6);
@@ -1826,7 +1826,7 @@ export function buildDienThaiHoaHeroHall(
     fog: false
   });
   ctx.extraMaterials.push(rafterOrangeMat);
-  // Clear lightly-tinted historic glass panes for the open glazed `Cửa Bức Bàn` doors (AS-12 — lets real sky/courtyard shine through!)
+  // Clear lightly-tinted historic glass panes for the open glazed `Cửa Bức Bàn` doors (AS-12 - lets real sky/courtyard shine through!)
   const doorGlassMat =
     ctx.materialLib?.getOrCreateStandard({
       color: '#a8cce6',
@@ -2168,7 +2168,7 @@ function mVaultHalfOr(v: number): number {
 
 /**
  * Builds a lush billowing asymmetric ancient tropical royal palace tree (flared buttress root, curved trunk,
- * 3–4 spreading boughs & 18 sunlit-to-shadowed volumetric foliage lobes — EX-23!)
+ * 3–4 spreading boughs & 18 sunlit-to-shadowed volumetric foliage lobes - EX-23!)
  */
 export function addRoyalGardenTree(
   trunkParts: THREE.BufferGeometry[],
@@ -2252,7 +2252,7 @@ export function buildHoangCungHueMasterCompound(ctx: VietnamBuilderContext): {
 
   const sanHaY = y + 0.35;
   const sanThuongY = y + 1.35;
-  // 1. HERO ĐIỆN THÁI HÒA (`colH: 5.80m` for monumental Ref #5 vertical aisle proportions — AS-17!)
+  // 1. HERO ĐIỆN THÁI HÒA (`colH: 5.80m` for monumental Ref #5 vertical aisle proportions - AS-17!)
   buildDienThaiHoaHeroHall(ctx, group, {
     hallCenterX: cx - 22,
     baseY: sanThuongY,
@@ -2281,7 +2281,7 @@ export function buildHoangCungHueMasterCompound(ctx: VietnamBuilderContext): {
   const walkwayParts: THREE.BufferGeometry[] = [];
   const ochreBalParts: THREE.BufferGeometry[] = [];
 
-  // 2. 2-TIER SÂN ĐẠI TRIỀU NGHI (Photo 6 Exact Foreground Architecture! — EX-11..EX-23, EX-30)
+  // 2. 2-TIER SÂN ĐẠI TRIỀU NGHI (Photo 6 Exact Foreground Architecture! - EX-11..EX-23, EX-30)
   addBox(thanhStoneParts, 55.0, 1.35, 56.0, cx - 11.5, y + 0.675, cz);
   // Sculpted Sân Thượng retaining wall with recessed dark stone dado, bottom plinth & thick overhanging coping (EX-12!)
   addBox(thanhStoneParts, 0.56, 0.18, 56.4, cx + 16.08, sanThuongY - 0.05, cz);
@@ -2331,7 +2331,7 @@ export function buildHoangCungHueMasterCompound(ctx: VietnamBuilderContext): {
     );
   }
 
-  // Iconic Bottom-Right Golden-Ochre Heritage Notice Signboard (`SÂN KHẤU / SÂN ĐIỆN THÁI HÒA` — Photo 6 bottom-right! EX-19!)
+  // Iconic Bottom-Right Golden-Ochre Heritage Notice Signboard (`SÂN KHẤU / SÂN ĐIỆN THÁI HÒA` - Photo 6 bottom-right! EX-19!)
   const signX = stairXBot + 0.45;
   const signZ = cz - (stairW * 0.5 + 1.55);
   addBox(thanhStoneParts, 0.38, 0.24, 0.88, signX, sanHaY + 0.12, signZ);
@@ -2352,7 +2352,7 @@ export function buildHoangCungHueMasterCompound(ctx: VietnamBuilderContext): {
   signPlaque.position.set(signX + 0.06, sanHaY + 0.80, signZ);
   group.add(signPlaque);
 
-  // 18 Detailed Carved `Phẩm Sơn` Mandarin Rank Steles (`Cửu Phẩm Văn Võ` — stepped plinth + chamfered tablet + arched lotus crown — EX-20!)
+  // 18 Detailed Carved `Phẩm Sơn` Mandarin Rank Steles (`Cửu Phẩm Văn Võ` - stepped plinth + chamfered tablet + arched lotus crown - EX-20!)
   for (const side of [-1, 1]) {
     for (let rank = 0; rank < 9; rank++) {
       const rx = cx + 6.5 + (rank % 3) * 2.4;
@@ -2392,7 +2392,7 @@ export function buildHoangCungHueMasterCompound(ctx: VietnamBuilderContext): {
     thanhStoneParts.push(lCap);
   }
 
-  // Towering Asymmetric Sunlit Ancient Tropical Hero Tree (left flank) & Dense Dark-Emerald Woodland Bank (Photo 6 — EX-23!)
+  // Towering Asymmetric Sunlit Ancient Tropical Hero Tree (left flank) & Dense Dark-Emerald Woodland Bank (Photo 6 - EX-23!)
   const framingTrees: Array<[number, number, number, number]> = [
     [cx - 4, cz + 33, 2.15, 14], // Towering Ref #6 upper-left hero tree!
     [cx - 18, cz + 38, 1.95, 15],
@@ -2412,7 +2412,7 @@ export function buildHoangCungHueMasterCompound(ctx: VietnamBuilderContext): {
     addRoyalGardenTree(woodParts, foliageParts, tx, y, tz, sc, sd);
   }
 
-  // 3. COMPLETE HOÀNG CUNG HUẾ AXIAL WALLED COMPOUND MASTER PLAN (Photo 7 — EX-26..EX-29!)
+  // 3. COMPLETE HOÀNG CUNG HUẾ AXIAL WALLED COMPOUND MASTER PLAN (Photo 7 - EX-26..EX-29!)
   const compX = cx - 22;
   const compHalfX = 76;
   const compHalfZ = 76;
@@ -2427,7 +2427,7 @@ export function buildHoangCungHueMasterCompound(ctx: VietnamBuilderContext): {
   lawnGeo.translate(compX, y + 0.08, cz);
   lawnParts.push(colorizeGeometry(lawnGeo, '#498236'));
 
-  // Weathered Pale-Limestone Axial & Ring Walkways (`Đường số 1..10`) bordered by stone curbs (EX-29 — ZERO chalk-white tape!)
+  // Weathered Pale-Limestone Axial & Ring Walkways (`Đường số 1..10`) bordered by stone curbs (EX-29 - ZERO chalk-white tape!)
   const walkY = y + 0.14;
   addBox(walkwayParts, 4.6, 0.08, compHalfZ * 1.92, cx + 38.0, walkY, cz);
   addBox(walkwayParts, 4.4, 0.08, compHalfZ * 1.92, cx - 42.0, walkY, cz);
@@ -2436,7 +2436,7 @@ export function buildHoangCungHueMasterCompound(ctx: VietnamBuilderContext): {
     addBox(walkwayParts, compHalfX * 1.92, 0.08, 4.0, compX, walkY, cz + rz);
   }
 
-  // Outer Imperial Moat + Projecting Gate Bastion Salients (`Pháo Đài` — EX-28!) + Hồ Thái Dịch + Hậu Hồ with Island!
+  // Outer Imperial Moat + Projecting Gate Bastion Salients (`Pháo Đài` - EX-28!) + Hồ Thái Dịch + Hậu Hồ with Island!
   const moatW = 9.0;
   const moatGeos: THREE.BufferGeometry[] = [
     new THREE.PlaneGeometry(moatW, compHalfZ * 2 + moatW * 2 + 8).rotateX(-Math.PI * 0.5).translate(compX + compHalfX + 6.2, y + 0.14, cz),
@@ -2476,7 +2476,7 @@ export function buildHoangCungHueMasterCompound(ctx: VietnamBuilderContext): {
     }
   }
 
-  // NW Cung Trường Sanh crescent pond & NE Hậu Hồ organic lake with Lush Central Garden Island (`Đảo Hậu Hồ` — EX-27!)
+  // NW Cung Trường Sanh crescent pond & NE Hậu Hồ organic lake with Lush Central Garden Island (`Đảo Hậu Hồ` - EX-27!)
   const truongSanhPond = new THREE.CircleGeometry(10.5, 18);
   truongSanhPond.rotateX(-Math.PI * 0.5);
   truongSanhPond.translate(cx - 82, y + 0.24, cz + 56.0);
@@ -2587,7 +2587,7 @@ export function buildHoangCungHueMasterCompound(ctx: VietnamBuilderContext): {
     addRoyalGardenTree(woodParts, foliageParts, nmX + 16.0, y, cz + s * 11.5, 1.35, 78 + s);
   }
 
-  // Bastioned 2-Tier 3-Arch Cardinal Gates (`Cửa Hòa Bình`, `Cửa Chương Đức`, `Cửa Hiển Nhơn` — EX-28!)
+  // Bastioned 2-Tier 3-Arch Cardinal Gates (`Cửa Hòa Bình`, `Cửa Chương Đức`, `Cửa Hiển Nhơn` - EX-28!)
   const addCardinalGate = (gx: number, gz: number, rotY: number, useJade: boolean) => {
     const gWall = createArchedWallGeometry(16.0, 4.6, 5.4, 3.8, 3.2);
     gWall.rotateY(rotY);
@@ -2613,7 +2613,7 @@ export function buildHoangCungHueMasterCompound(ctx: VietnamBuilderContext): {
   addCardinalGate(compX, cz + compHalfZ, 0, true);
   addCardinalGate(compX, cz - compHalfZ, Math.PI, true);
 
-  // 4. FORBIDDEN PURPLE CITY (`TỬ CẤM THÀNH` — Interconnected `Trường Lang` + `Thái Bình Lâu` + Articulated 2-Story `Điện Kiến Trung` — EX-27!)
+  // 4. FORBIDDEN PURPLE CITY (`TỬ CẤM THÀNH` - Interconnected `Trường Lang` + `Thái Bình Lâu` + Articulated 2-Story `Điện Kiến Trung` - EX-27!)
   for (const s of [-1, 1]) {
     const vuX = cx - 49;
     const vuZ = cz + s * 19.5;
@@ -2634,7 +2634,7 @@ export function buildHoangCungHueMasterCompound(ctx: VietnamBuilderContext): {
     }
     jadeRoofParts.push(createHueImperialHipRoofGeometry(29.0, 4.8, 25.0, 0.6, 1.35, 0.20).translate(cx - 71, y + 3.7, tlZ));
   }
-  // Cross-corridor linking Trường Lang west toward Cung Diên Thọ (+Z) — with grounded stone plinth & crimson columns!
+  // Cross-corridor linking Trường Lang west toward Cung Diên Thọ (+Z) - with grounded stone plinth & crimson columns!
   addBox(thanhStoneParts, 4.0, 0.48, 22.0, cx - 64, y + 0.24, cz + 35.0);
   for (let k = 0; k < 6; k++) {
     const pz = cz + 25.5 + k * 3.8;
@@ -2662,7 +2662,7 @@ export function buildHoangCungHueMasterCompound(ctx: VietnamBuilderContext): {
   // Vườn Cơ Hạ arched moon-bridge over Hậu Hồ
   addBox(thanhStoneParts, 2.2, 0.45, 12.0, cx - 82, y + 0.85, cz - 43.0);
 
-  // Articulated 2-Story Indo-Vietnamese `Điện Kiến Trung` (arched arcade colonnades, grand front stairs & multi-gable roof — EX-27!)
+  // Articulated 2-Story Indo-Vietnamese `Điện Kiến Trung` (arched arcade colonnades, grand front stairs & multi-gable roof - EX-27!)
   const ktX = compX - compHalfX + 13.0;
   addBox(thanhStoneParts, 14.5, 1.15, 33.0, ktX, y + 0.575, cz);
   addBox(thanhStoneParts, 3.6, 0.85, 7.4, ktX + 8.6, y + 0.425, cz); // Grand front stair
@@ -2678,7 +2678,7 @@ export function buildHoangCungHueMasterCompound(ctx: VietnamBuilderContext): {
   yellowRoofParts.push(createHueImperialHipRoofGeometry(13.8, 30.8, 4.2, 21.0, 2.6, 0.24).translate(ktX, y + 8.05, cz));
   yellowRoofParts.push(createHueImperialHipRoofGeometry(14.8, 12.0, 4.6, 4.8, 2.2, 0.24).translate(ktX, y + 9.6, cz));
 
-  // 5. FOUR FLANKING PRECINCTS (Double-Tier Roofs & Side Shrines — EX-27!)
+  // 5. FOUR FLANKING PRECINCTS (Double-Tier Roofs & Side Shrines - EX-27!)
   const swZ = cz + 53.0;
   addBox(thanhStoneParts, 11.5, 0.85, 13.5, cx + 18, y + 0.425, swZ);
   addBox(crimsonParts, 8.8, 3.4, 10.6, cx + 18, y + 2.55, swZ);
@@ -2755,7 +2755,7 @@ export function buildHoangCungHueMasterCompound(ctx: VietnamBuilderContext): {
     jadeRoofParts.push(createHueImperialHipRoofGeometry(szP + 2.8, szP + 2.8, 2.2, 2.2, 2.0, 0.24).translate(px, y + 3.65, pz));
   }
 
-  // Rhythmic Royal Shade Trees lining Đường số 1, Đường số 2, Vườn Cơ Hạ & outer lawns (EX-29 — strictly clear of all buildings & walls!)
+  // Rhythmic Royal Shade Trees lining Đường số 1, Đường số 2, Vườn Cơ Hạ & outer lawns (EX-29 - strictly clear of all buildings & walls!)
   for (let t = 0; t < 16; t++) {
     const gx = cx + 24 - (t % 8) * 14.5;
     const baseSign = t < 8 ? -1 : 1;
@@ -3034,7 +3034,7 @@ export function buildHoangCungHueMasterCompound(ctx: VietnamBuilderContext): {
   const w3Terracotta: THREE.BufferGeometry[] = [];
   const w3Porcelain: THREE.BufferGeometry[] = [];
 
-  // 481–485, 511–512: Điện Cần Chánh reconstructed imperial palace behind Đại Cung Môn & Sân Bái Mạng (cx - 57.5, cz — zero overlap with Điện Thái Hòa!)
+  // 481–485, 511–512: Điện Cần Chánh reconstructed imperial palace behind Đại Cung Môn & Sân Bái Mạng (cx - 57.5, cz - zero overlap with Điện Thái Hòa!)
   const ccW3X = cx - 57.5;
   const ccFloorY = y + 1.15;
   addBox(w3Stone, 13.6, 1.35, 20.8, ccW3X, y + 0.58, cz);
@@ -3059,7 +3059,7 @@ export function buildHoangCungHueMasterCompound(ctx: VietnamBuilderContext): {
     addBox(w3JadeRoof, 4.2, 0.55, 5.0, ccW3X + 2.2, y + 3.05, cz + s * 12.6);
   }
 
-  // 486–488, 513: Điện Càn Thành (Emperor's Private Residence, cx - 72.5, cz — clear of Thái Bình Lâu at cz - 14!), Bình Phong privacy screen & courtyard lotus fountain
+  // 486–488, 513: Điện Càn Thành (Emperor's Private Residence, cx - 72.5, cz - clear of Thái Bình Lâu at cz - 14!), Bình Phong privacy screen & courtyard lotus fountain
   const ctX = cx - 72.5;
   const ctFloorY = y + 1.05;
   addBox(w3Stone, 10.6, 1.25, 14.4, ctX, y + 0.52, cz);
@@ -3074,7 +3074,7 @@ export function buildHoangCungHueMasterCompound(ctx: VietnamBuilderContext): {
   addCyl(w3Stone, 1.35, 1.50, 0.48, 6, cx - 65.8, y + 0.24, cz + 5.2);
   addCyl(w3Porcelain, 0.38, 0.48, 0.85, 6, cx - 65.8, y + 0.68, cz + 5.2);
 
-  // 489–490, 514, 520: Đại Cung Môn (Great Palace Gate, cx - 42.5, cz — cleanly behind Điện Thái Hòa rear edge cx - 37!) 5-bay gatehouse, gilded doors, Kỳ Lân pedestals & bonsai planters
+  // 489–490, 514, 520: Đại Cung Môn (Great Palace Gate, cx - 42.5, cz - cleanly behind Điện Thái Hòa rear edge cx - 37!) 5-bay gatehouse, gilded doors, Kỳ Lân pedestals & bonsai planters
   const dcmX = cx - 42.5;
   addBox(w3Stone, 4.4, 0.72, 16.4, dcmX, y + 0.36, cz);
   for (let b = -2; b <= 2; b++) {
@@ -3256,7 +3256,7 @@ export function buildHoangCungHueMasterCompound(ctx: VietnamBuilderContext): {
   addBox(w4YellowRoof, 7.2, 1.15, 8.6, tpX, y + 11.45, tpZ);
   addBox(w4Gold, 0.28, 0.30, 6.2, tpX, y + 12.12, tpZ);
 
-  // 885–888: Điện Phụng Tiên memorial temple terrace in SW precinct (cx - 25, cz + 70 — clear of Hưng Miếu & wall!)
+  // 885–888: Điện Phụng Tiên memorial temple terrace in SW precinct (cx - 25, cz + 70 - clear of Hưng Miếu & wall!)
   const ptX = cx - 25.0;
   const ptZ = cz + 70.0;
   addBox(w4Stone, 10.6, 0.85, 9.2, ptX, y + 0.425, ptZ);

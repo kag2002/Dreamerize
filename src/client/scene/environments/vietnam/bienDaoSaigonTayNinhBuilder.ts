@@ -647,7 +647,7 @@ function buildHoangSaArchipelagoGroup(
   crimsonParts.cyl(2.45, 2.45, 0.28, 8, radX, crownY + 4.55, radZ);
 
   // Round 55 Upgrade: 14 Botanical Hoàng Sa *Bàng Vuông* & *Phong Ba* Island Trees (forked trunks + crossed-card leafAtlas canopies,
-  // eliminating ceramic-roof-tile green sphere blobs while sharing TruongSa's deduped leafAtlas material — 0 new materials!)
+  // eliminating ceramic-roof-tile green sphere blobs while sharing TruongSa's deduped leafAtlas material - 0 new materials!)
   const hsBotanicalLeafParts = new PartsBuilder();
   const paintHsLeaf = (g: THREE.BufferGeometry, hex: number): THREE.BufferGeometry => {
     const count = g.attributes.position.count;
@@ -3390,7 +3390,7 @@ function buildTayNinhSacredComplex(
     goldParts.cone(w24Pr * 0.96, 0.58, 6, w24Px, w24BaseY + 0.38 + w24Ph + 0.29, w24Pz);
   }
 
-  // Wave 29: Núi Bà Đen Iconic 986m Summit Landmark Obelisk ("Nóc Nhà Nam Bộ — 986m") on SW Cloud-View Terrace
+  // Wave 29: Núi Bà Đen Iconic 986m Summit Landmark Obelisk ("Nóc Nhà Nam Bộ - 986m") on SW Cloud-View Terrace
   const w29MkAng = statueYaw - 1.45;
   const w29MkX = tbX + Math.sin(w29MkAng) * 16.8;
   const w29MkZ = tbZ + Math.cos(w29MkAng) * 16.8;

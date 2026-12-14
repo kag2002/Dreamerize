@@ -1,7 +1,7 @@
 import type { InlayCatalogItem } from '../inlayCatalog100';
 
 /**
- * Final Batch 7 verified unique heritage works (#375..#400 — completing 400/400):
+ * Final Batch 7 verified unique heritage works (#375..#400 - completing 400/400):
  * - #375..#398: 24 strictly unique 1-of-1 bespoke Vietnamese artworks (Thang Long Imperial
  *   Palace & Hue Treasures, Traditional Craft Villages, and Legendary Vietnamese Natural Wonders).
  * - #399..#400: 2 crowning unified whole architectural landmarks in Zone 20 (each counted as 1).

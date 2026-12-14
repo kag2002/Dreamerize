@@ -333,7 +333,7 @@ function buildPoseArmsAndAttributes(
       alabasterParts.push(normalizeForMerge(palm));
     }
   } else if (poseIndex === 1) {
-    // Pose 1: Celestial Herald — right arm lifted gracefully holding a gilded-bronze celestial orb, left hand at heart
+    // Pose 1: Celestial Herald - right arm lifted gracefully holding a gilded-bronze celestial orb, left hand at heart
     addArmTube(
       [
         new THREE.Vector3(0.28, 1.08, 0.0),
@@ -379,7 +379,7 @@ function buildPoseArmsAndAttributes(
     leftHand.translate(-0.07, 0.89, 0.31);
     alabasterParts.push(normalizeForMerge(leftHand));
   } else {
-    // Pose 2: Celestial Musician / Guardian — cradling sculpted gilded-bronze harp/lyre on left, blessing hand on right
+    // Pose 2: Celestial Musician / Guardian - cradling sculpted gilded-bronze harp/lyre on left, blessing hand on right
     addArmTube(
       [
         new THREE.Vector3(-0.28, 1.08, 0.0),
@@ -691,7 +691,7 @@ export function buildLifelikePrayingAngelCircle(
   const tallMonumentPillarGeo = buildPedestalGeo(false);
 
   // Sculpted floating craggy limestone-strata sanctuary island geometry for each outer monument angel
-  // (layered horizontal rock strata shelves, fractured cliff buttresses, craggy underside roots — ZERO raw cones!)
+  // (layered horizontal rock strata shelves, fractured cliff buttresses, craggy underside roots - ZERO raw cones!)
   const createCraggyRockChunk = (
     rx: number,
     ry: number,

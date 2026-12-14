@@ -823,7 +823,7 @@ function createNonLaLatticeGeometry(radius: number, height: number, ribs = 16, r
 
 export function createTuongVanScrollGeometry(): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
-  // FIX HV05-3: Multi-color Tường Vân cloud scrolls (fiery crimson-orange -> emerald-cobalt gradient + bright golden #ffd64a scroll borders — ref 09!)
+  // FIX HV05-3: Multi-color Tường Vân cloud scrolls (fiery crimson-orange -> emerald-cobalt gradient + bright golden #ffd64a scroll borders - ref 09!)
   const puffs: Array<[number, number, number, string]> = [
     [-2.4, -0.1, 1.35, '#ff3b1a'],
     [-0.9, 0.35, 1.65, '#ff9a24'],

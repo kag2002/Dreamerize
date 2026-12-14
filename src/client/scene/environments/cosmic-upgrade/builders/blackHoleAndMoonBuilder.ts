@@ -46,7 +46,7 @@ export interface BlackHoleAndMoonHandle {
  * Builds the authentic Interstellar Gargantua Black Hole using the tuned 3D
  * Schwarzschild geodesic raymarching shader (`createSchwarzschildBlackHoleMaterial`)
  * with proper uCamLocalPos, uDiskNormal/Tangent/Bitangent, and FrontSide/BackSide
- * volume switching — plus a photorealistic cratered Moon.
+ * volume switching - plus a photorealistic cratered Moon.
  */
 export function buildBlackHoleAndMoonSystem(
   parent: THREE.Scene,

@@ -605,7 +605,7 @@ export function createSteppedCorbelArchWallGeometry(
 }
 
 /**
- * Generates an authentic Vietnamese 2-slope pitched gable roof (*mái 2 dốc bít đốc* —
+ * Generates an authentic Vietnamese 2-slope pitched gable roof (*mái 2 dốc bít đốc* -
  * Hội An shophouses, Cổng Làng Mông Phụ, Nhà Sàn Thái, Chòi canh lúa, Nhà Mồ)
  * with real eave thickness and slope-aligned tile UVs.
  */
@@ -642,7 +642,7 @@ export function createGableRoofGeometry(
 }
 
 /**
- * Generates a curved Chăm Pa boat-shaped saddle roof (*mái hình thuyền yên ngựa* —
+ * Generates a curved Chăm Pa boat-shaped saddle roof (*mái hình thuyền yên ngựa* -
  * Mỹ Sơn Kosa B5 & Ponagar Northwest Tower) with upturned curved brick gables.
  */
 export function createBoatSaddleRoofGeometry(
@@ -1167,7 +1167,7 @@ export function createHaLongKarstGeometry(
 }
 
 /**
- * Generates a tiered red-brick Chăm Pa sanctuary tower (*Tháp Chàm* — Mỹ Sơn / Ponagar / Poshanư)
+ * Generates a tiered red-brick Chăm Pa sanctuary tower (*Tháp Chàm* - Mỹ Sơn / Ponagar / Poshanư)
  * with stepped plinth, fluted vertical pilasters, arched portal vestibule, diminishing upper stories
  * with corner flame acroteria, and a carved lotus-bud (*kalasa*) crown.
  */

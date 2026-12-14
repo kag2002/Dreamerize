@@ -295,7 +295,7 @@ export const CREATURE_SPRITE_SPECS: Record<CreatureSpriteId, CreatureSpriteSpec>
     facesLeft: true,
   },
 
-  // --- Zone 6: Cõi Sử Thi — Thánh Gióng (1:1 faithful) & Bà Triệu (direct QC original!) ---
+  // --- Zone 6: Cõi Sử Thi - Thánh Gióng (1:1 faithful) & Bà Triệu (direct QC original!) ---
   thanh_giong: {
     id: 'thanh_giong',
     sourceArtworkId: 'dh_010',

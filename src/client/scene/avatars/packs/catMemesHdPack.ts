@@ -195,7 +195,7 @@ const drawMeoCauCoHd: CharacterRenderer = (root, f) => {
 };
 
 /**
- * HD 64x64: Smudge the Cat ("Woman Yelling at a Cat" — `meo-an-rau`)
+ * HD 64x64: Smudge the Cat ("Woman Yelling at a Cat" - `meo-an-rau`)
  * Matched to real photo: fluffy snow-white cat with broad triangular slightly-splayed ears
  * (not needle-thin), flat brow, annoyed slanted squinted eyes, scrunched pink nose, subtle
  * disgusted parted mouth, sitting behind a crisp wide white plate stacked with leafy salad.

@@ -1,8 +1,29 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { getDatabase } from './connection';
 import { runMigrations } from './migrations';
 import { hashPassword } from '../services/authService';
 import { SpaceConfig } from '../../shared/types/space';
+
+function buildMusicAudioTracks(folder: string, fallbackUrl: string): { sourceUrl: string; playlist: string[] } {
+  const dir = path.resolve(process.cwd(), 'public/music', folder);
+  try {
+    if (fs.existsSync(dir)) {
+      const files = fs
+        .readdirSync(dir)
+        .filter((f) => /\.(m4a|mp3|ogg|wav)$/i.test(f))
+        .sort();
+      if (files.length > 0) {
+        const playlist = files.map((f) => `/music/${folder}/${f}`);
+        return { sourceUrl: playlist[0], playlist };
+      }
+    }
+  } catch {
+    // fallback if directory unreadable
+  }
+  return { sourceUrl: fallbackUrl, playlist: [fallbackUrl] };
+}
 
 export const DEFAULT_STARRY_NIGHT_CONFIG: SpaceConfig = {
   fog: {
@@ -502,7 +523,7 @@ export const DEFAULT_WIND_CHIME_SANCTUARY_CONFIG: SpaceConfig = {
   shaders: {},
   audio: {
     trackId: 'wind-chime-sanctuary-ambient',
-    name: 'Vườn Chuông Gió — Playlist Thiền Định (4 bài)',
+    name: 'Vườn Chuông Gió - Playlist Thiền Định (4 bài)',
     sourceUrl: '/music/wind-chime-sanctuary/garden-at-dawn.mp3',
     playlist: [
       '/music/wind-chime-sanctuary/garden-at-dawn.mp3',
@@ -715,7 +736,7 @@ export function seedDatabase(dbInstance?: DatabaseSync): void {
   spaceStmt.run(
     'space-vietnam-heritage',
     'vietnam-heritage',
-    'Việt Nam Kỳ Vĩ — Danh Thắng Di Sản',
+    'Việt Nam Kỳ Vĩ - Danh Thắng Di Sản',
     'Hành trình kỳ vĩ quy tụ 30 danh thắng di sản ba miền Tổ quốc: Miền Bắc (Vịnh Hạ Long, Lũng Cú, Fansipan, Hoàng Thành Thăng Long, Khuê Văn Các, Chùa Một Cột, Tháp Rùa, Chùa Hương, Đền Hùng, Mù Cang Chải), Miền Trung & Tây Nguyên (Kinh Thành Huế, Hội An, Cầu Rồng, Cầu Vàng, Sơn Đoòng, Phong Nha, Mỹ Sơn, Poshanư, Đà Lạt, Biển Hồ Nhà Rông) và Miền Nam & Hải Đảo (Chợ Bến Thành, Dinh Độc Lập, Nhà Thờ Đức Bà, Củ Chi, Ponagar, Chợ Nổi Cái Răng, Rừng Tràm Trà Sư, Mũi Cà Mau, Phú Quốc, Côn Đảo).',
     '/thumbnails/vietnam-heritage.jpg',
     'user-creator-admin',
@@ -799,7 +820,7 @@ export function seedDatabase(dbInstance?: DatabaseSync): void {
   spaceStmt.run(
     'space-infinity-castle',
     'infinity-castle',
-    'Vô Hạn Thành — Infinity Castle',
+    'Vô Hạn Thành - Infinity Castle',
     'Pháo đài Vô Hạn Thành phi hình học kéo dài vô tận trong vực thẳm đỏ thẫm, quy tụ các tháp shoji đảo ngược trọng lực, sân khấu tỳ bà vàng Nakime, cầu thang liên thông, hoa tử đằng phát sáng và những nhịp chuyển dịch kiến trúc theo tiếng đàn Biwa.',
     '/thumbnails/lantern-night.jpg',
     'user-creator-admin',
@@ -827,7 +848,7 @@ export function seedDatabase(dbInstance?: DatabaseSync): void {
       shaders: {},
       audio: {
         trackId: 'infinity-castle-ambient',
-        name: 'Vô Hạn Thành — Playlist (10 bài)',
+        name: 'Vô Hạn Thành - Playlist (10 bài)',
         sourceUrl: '/music/infinity-castle/The_Shifting_Walls.mp3',
         playlist: [
           '/music/infinity-castle/The_Shifting_Walls.mp3',
@@ -874,7 +895,7 @@ export function seedDatabase(dbInstance?: DatabaseSync): void {
   spaceStmt.run(
     'space-van-gogh-sunflower',
     'van-gogh-sunflower',
-    'Cánh Đồng Hoa Hướng Dương — Arles 1888',
+    'Cánh Đồng Hoa Hướng Dương - Arles 1888',
     'Bức tranh sơn dầu impasto vùng Arles 1888 của Vincent van Gogh bước vào không gian 3D sống động: biển hoa hướng dương rực vàng đung đưa theo gió Mistral, bầu trời xoáy vàng rực và xanh ngọc, nhà thờ tháp nhọn, nông trại vàng La Maison Jaune, giá vẽ họa sĩ và cối xay gió trên đồi cây bách.',
     '/thumbnails/ghibli-valley.jpg',
     'user-creator-admin',
@@ -898,7 +919,7 @@ export function seedDatabase(dbInstance?: DatabaseSync): void {
       shaders: {},
       audio: {
         trackId: 'van-gogh-sunflower-ambient',
-        name: 'Cánh Đồng Hoa Hướng Dương — Arles (17 bài)',
+        name: 'Cánh Đồng Hoa Hướng Dương - Arles (17 bài)',
         sourceUrl: '/music/van-gogh-sunflower/beneath_the_golden_canopy.m4a',
         playlist: [
           '/music/van-gogh-sunflower/beneath_the_golden_canopy.m4a',
@@ -949,7 +970,7 @@ export function seedDatabase(dbInstance?: DatabaseSync): void {
   spaceStmt.run(
     'space-ink-wash-sanctuary',
     'ink-wash-sanctuary',
-    'Sơn Thủy Mặc — Living Ink-Wash World',
+    'Sơn Thủy Mặc - Living Ink-Wash World',
     'Bước vào cuộn tranh thủy mặc sống rộng 480m×480m nơi nét mực loang mở theo từng bước chân trên nền giấy dó cổ, quy tụ Lầu Thủy Tạ, Cầu Mực Vòm Cong, Long Môn Hóa Rồng, Kỳ Bàn Cờ Vây Thiên Hạ và Song Hạc Thiên Niên.',
     '/thumbnails/misty-forest.jpg',
     'user-creator-admin',
@@ -973,7 +994,7 @@ export function seedDatabase(dbInstance?: DatabaseSync): void {
       shaders: {},
       audio: {
         trackId: 'ink-wash-sanctuary-ambient',
-        name: 'Sơn Thủy Mặc — Playlist (8 bài)',
+        name: 'Sơn Thủy Mặc - Playlist (8 bài)',
         sourceUrl: '/music/ink-wash-sanctuary/Between_the_Strokes.mp3',
         playlist: [
           '/music/ink-wash-sanctuary/Between_the_Strokes.mp3',
@@ -1040,7 +1061,8 @@ export function seedDatabase(dbInstance?: DatabaseSync): void {
       audio: {
         trackId: 'kaleidoscope-sanctuary-ambient',
         name: 'Kính Vạn Hoa',
-        sourceUrl: '/music/starry-night-horizon.mp3',
+        ...buildMusicAudioTracks('infinity-mirror-house', '/music/infinity-mirror-house/a_single_drop_of_light.m4a'),
+        shuffle: true,
         defaultVolume: 0.65,
         loop: true,
         ambientType: 'audio_buffer',
@@ -1094,7 +1116,8 @@ export function seedDatabase(dbInstance?: DatabaseSync): void {
       audio: {
         trackId: 'celestial-piano-sanctuary-ambient',
         name: 'Đại Dương Cầm',
-        sourceUrl: '/music/starry-night-horizon.mp3',
+        ...buildMusicAudioTracks('starry-night', '/music/starry-night/beneath_a_velvet_sky.m4a'),
+        shuffle: true,
         defaultVolume: 0.68,
         loop: true,
         ambientType: 'audio_buffer',
@@ -1123,7 +1146,7 @@ export function seedDatabase(dbInstance?: DatabaseSync): void {
   spaceStmt.run(
     'space-infinity-sea',
     'infinity-sea',
-    'Biển Vô Cực — Infinity Sea',
+    'Biển Vô Cực - Infinity Sea',
     'Dạo bước trên mặt biển muối phẳng lặng như gương kéo dài vô tận với phản chiếu thời gian thực, sóng nước gợn theo bước chân, sao chổi rực sáng và 3 bầu trời bình minh, hoàng hôn, tinh hà.',
     '/thumbnails/paradise-sanctuary.jpg',
     'user-creator-admin',
@@ -1148,7 +1171,8 @@ export function seedDatabase(dbInstance?: DatabaseSync): void {
       audio: {
         trackId: 'infinity-sea-ambient',
         name: 'Biển Vô Cực',
-        sourceUrl: '/music/wind-chime-sanctuary/water-over-stone.mp3',
+        ...buildMusicAudioTracks('infinity-sea', '/music/infinity-sea/before_the_sun_breaks.m4a'),
+        shuffle: true,
         defaultVolume: 0.65,
         loop: true,
         ambientType: 'audio_buffer',
@@ -1177,7 +1201,7 @@ export function seedDatabase(dbInstance?: DatabaseSync): void {
     'space-ceramic-world',
     'ceramic-world',
     'Thế Giới Gốm Sứ: Bốn Miền Chất Men',
-    'Khám phá 4 vùng đất gốm sứ cổ truyền Việt Nam — Chu Đậu, Bát Tràng, Phù Lãng và Bàu Trúc — với 800 tuyệt tác gốm quy mô lớn.',
+    'Khám phá 4 vùng đất gốm sứ cổ truyền Việt Nam - Chu Đậu, Bát Tràng, Phù Lãng và Bàu Trúc - với 800 tuyệt tác gốm quy mô lớn.',
     '/thumbnails/vietnam-heritage.jpg',
     'user-creator-admin',
     1,
@@ -1201,7 +1225,8 @@ export function seedDatabase(dbInstance?: DatabaseSync): void {
       audio: {
         trackId: 'ceramic-world-ambient',
         name: 'Gốm Sứ Việt',
-        sourceUrl: '/music/wind-chime-sanctuary/garden-at-dawn.mp3',
+        ...buildMusicAudioTracks('ceramic-porcelain', '/music/ceramic-porcelain/ancient_kiln_valley.m4a'),
+        shuffle: true,
         defaultVolume: 0.65,
         loop: true,
         ambientType: 'audio_buffer',
@@ -1256,7 +1281,8 @@ export function seedDatabase(dbInstance?: DatabaseSync): void {
       audio: {
         trackId: 'mother-of-pearl-world-ambient',
         name: 'Khảm Trai & Sơn Thếp',
-        sourceUrl: '/music/starry-night-horizon.mp3',
+        ...buildMusicAudioTracks('lacquer-mother-of-pearl', '/music/lacquer-mother-of-pearl/amber_and_the_bow.m4a'),
+        shuffle: true,
         defaultVolume: 0.65,
         loop: true,
         ambientType: 'audio_buffer',
@@ -1310,7 +1336,8 @@ export function seedDatabase(dbInstance?: DatabaseSync): void {
       audio: {
         trackId: 'dong-ho-world-ambient',
         name: 'Hồn Mộc Bản Đông Hồ',
-        sourceUrl: '/music/wind-chime-sanctuary/sunlight-on-the-floor.mp3',
+        ...buildMusicAudioTracks('dong-ho-painting', '/music/dong-ho-painting/afternoon_by_the_lotus.m4a'),
+        shuffle: true,
         defaultVolume: 0.65,
         loop: true,
         ambientType: 'audio_buffer',

@@ -263,7 +263,7 @@ function canvasToSobelNormal(
 
 /**
  * 1. Hoàng Lưu Ly (Fiery Imperial Saffron-Orange Glazed Tubular Roof Tiles) &
- *    Thanh Lưu Ly (Velvety Deep Emerald-Jade Glazed Tubular Roof Tiles) — NM-02, NM-03, EX-01
+ *    Thanh Lưu Ly (Velvety Deep Emerald-Jade Glazed Tubular Roof Tiles) - NM-02, NM-03, EX-01
  */
 export function createHueGlazedRoofPbrTextures(
   variant: 'hoang_luu_ly' | 'thanh_luu_ly',
@@ -306,7 +306,7 @@ export function createHueGlazedRoofPbrTextures(
       let g: number;
       let b: number;
       if (variant === 'hoang_luu_ly') {
-        // Rich Imperial Saffron Golden-Amber Hoàng Lưu Ly (Photos 2 & 6 — rich golden yellow-amber, zero peach-pink!)
+        // Rich Imperial Saffron Golden-Amber Hoàng Lưu Ly (Photos 2 & 6 - rich golden yellow-amber, zero peach-pink!)
         const shade = (0.90 + (tileVar - 0.5) * 0.16 + (glazeMottle - 0.5) * 0.08) * courseShadow;
         r = lerp(146, 248, crest) * shade;
         g = lerp(74, 174, crest) * shade;
@@ -315,7 +315,7 @@ export function createHueGlazedRoofPbrTextures(
         g = lerp(g, 46, creviceMoss * 0.46);
         b = lerp(b, 14, creviceMoss * 0.46);
       } else {
-        // Deep Velvety Pine/Emerald-Jade Thanh Lưu Ly (Photo 2 — zero mint/teal!)
+        // Deep Velvety Pine/Emerald-Jade Thanh Lưu Ly (Photo 2 - zero mint/teal!)
         const shade = (0.86 + (tileVar - 0.5) * 0.16 + (glazeMottle - 0.5) * 0.10) * courseShadow;
         r = lerp(3, 15, crest) * shade;
         g = lerp(20, 86, crest) * shade;
@@ -352,7 +352,7 @@ export function createHueGlazedRoofPbrTextures(
 }
 
 /**
- * 2. Irregular Multi-Tone Weathered Blue-Grey Thanh Hóa Limestone Flagstones — EX-11, NM-13, NM-21
+ * 2. Irregular Multi-Tone Weathered Blue-Grey Thanh Hóa Limestone Flagstones - EX-11, NM-13, NM-21
  *    Zero uniform wallpaper grid moiré: 8 rows with varied ashlar block widths, vertical rain runoff & moss joints!
  */
 export function createHueThanhStonePbrTextures(
@@ -443,7 +443,7 @@ export function createHueThanhStonePbrTextures(
 }
 
 /**
- * 3. Craggy Multi-Scale Voronoi Rough-Coursed Mossy Fieldstone Embankment (Photo 2 Kim Thủy Moat) — NM-19
+ * 3. Craggy Multi-Scale Voronoi Rough-Coursed Mossy Fieldstone Embankment (Photo 2 Kim Thủy Moat) - NM-19
  */
 export function createHueRubbleMoatPbrTextures(
   opts: { size?: number; renderer?: THREE.WebGLRenderer; repeatX?: number; repeatY?: number } = {}
@@ -546,7 +546,7 @@ export function createHueRubbleMoatPbrTextures(
 }
 
 /**
- * 3b. Cool-Weathered Horizontally Coursed Ancient Huế Citadel Brick (`Gạch Vồ`) — NM-14
+ * 3b. Cool-Weathered Horizontally Coursed Ancient Huế Citadel Brick (`Gạch Vồ`) - NM-14
  */
 export function createHueBastionBrickPbrTextures(
   opts: { size?: number; renderer?: THREE.WebGLRenderer; repeatX?: number; repeatY?: number } = {}
@@ -620,7 +620,7 @@ export function createHueBastionBrickPbrTextures(
 }
 
 /**
- * 3c. Polychrome `Khảm Sành Sứ` Glazed Porcelain-Shard Mosaic PBR (Roof Ridges & Dragons) — EX-04, NM-06
+ * 3c. Polychrome `Khảm Sành Sứ` Glazed Porcelain-Shard Mosaic PBR (Roof Ridges & Dragons) - EX-04, NM-06
  */
 export function createHueCeramicMosaicPbrTextures(
   opts: { size?: number; renderer?: THREE.WebGLRenderer } = {}
@@ -688,7 +688,7 @@ export function createHueCeramicMosaicPbrTextures(
 }
 
 /**
- * 3d. Antique Weathered Brick-Red Terracotta PBR (Bonsai Pedestals & Bastion Lattice) — EX-16, NM-11
+ * 3d. Antique Weathered Brick-Red Terracotta PBR (Bonsai Pedestals & Bastion Lattice) - EX-16, NM-11
  */
 export function createHueAgedTerracottaPbrTextures(
   opts: { size?: number; renderer?: THREE.WebGLRenderer } = {}
@@ -730,7 +730,7 @@ export function createHueAgedTerracottaPbrTextures(
 }
 
 /**
- * 3e. Dark Mossy Antique Stone PBR (Kim Thủy Moat & Bridge Balustrades) — NM-18
+ * 3e. Dark Mossy Antique Stone PBR (Kim Thủy Moat & Bridge Balustrades) - NM-18
  */
 export function createHueWeatheredMoatStonePbrTextures(
   opts: { size?: number; renderer?: THREE.WebGLRenderer } = {}
@@ -772,7 +772,7 @@ export function createHueWeatheredMoatStonePbrTextures(
 }
 
 /**
- * 3f. Deep Mirror-Gloss Blood-Ruby `Sơn Son` Lacquered Woodgrain PBR — AS-22, IN-02
+ * 3f. Deep Mirror-Gloss Blood-Ruby `Sơn Son` Lacquered Woodgrain PBR - AS-22, IN-02
  */
 export function createHueCrimsonLacquerPbrTextures(
   opts: { size?: number; renderer?: THREE.WebGLRenderer } = {}
@@ -806,7 +806,7 @@ export function createHueCrimsonLacquerPbrTextures(
 }
 
 /**
- * 3g. High-Contrast Burnished 24K Carved-Gold Relief PBR (`Thếp Vàng Chạm Nổi`) — AS-23, CL-16
+ * 3g. High-Contrast Burnished 24K Carved-Gold Relief PBR (`Thếp Vàng Chạm Nổi`) - AS-23, CL-16
  *     Raised scroll crests gleam 24K gold (#f8cb46, rough 0.18), deep undercuts drop to dark burnt-amber (#4a1e04)!
  */
 export function createHueCarvedGoldPbrTextures(
@@ -844,7 +844,7 @@ export function createHueCarvedGoldPbrTextures(
 }
 
 /**
- * 3h. Embossed Antique Cast-Bronze Dragon-Cloud Relief PBR (`Bửu Đỉnh`) — IN-20
+ * 3h. Embossed Antique Cast-Bronze Dragon-Cloud Relief PBR (`Bửu Đỉnh`) - IN-20
  */
 export function createHueBuuDinhReliefPbrTextures(renderer?: THREE.WebGLRenderer): {
   map: THREE.Texture;
@@ -954,7 +954,7 @@ export function createHueBuuDinhReliefPbrTextures(renderer?: THREE.WebGLRenderer
 
 /**
  * Helper: Authentic Nguyễn-Dynasty `Công Bút` (工筆) 3-Tone Swirling Auspicious Cloud (`Mây Ngũ Sắc / Mây Hóa Long`)
- * Replaces the crude 5-circle stamp with graceful ruyi cloud heads + tapered S-ribbon tails + white highlight rims! — CL-10, IN-23
+ * Replaces the crude 5-circle stamp with graceful ruyi cloud heads + tapered S-ribbon tails + white highlight rims! - CL-10, IN-23
  */
 function drawCongButCloud(
   ctx: CanvasRenderingContext2D,
@@ -1016,7 +1016,7 @@ function drawCongButCloud(
 }
 
 /**
- * Helper: Fine lacy gilded Nguyễn scrollwork arabesque inside an oval/cartouche — IN-12, CL-26
+ * Helper: Fine lacy gilded Nguyễn scrollwork arabesque inside an oval/cartouche - IN-12, CL-26
  * ZERO cartoon daisies: intricate overlapping golden S-scroll vines, cloud volutes & lotus filigree on crimson!
  */
 function drawGildedFiligreeOval(
@@ -1131,7 +1131,7 @@ function drawGildedFiligreeOval(
 
 /**
  * 4. 1024×1024 Mirror-Gloss Ruby Lacquer + Fine-Scaled Sinuous 24K Gold Dragons & Clouds
- *    (`Cột gỗ lim sơn son thếp vàng vẽ rồng mây` — AS-14, CL-29, IN-23!)
+ *    (`Cột gỗ lim sơn son thếp vàng vẽ rồng mây` - AS-14, CL-29, IN-23!)
  *    Now generates a TRUE Sobel `normalMap` from the gold-height relief canvas!
  */
 export function createHueDragonColumnPbrTextures(renderer?: THREE.WebGLRenderer): {
@@ -1376,7 +1376,7 @@ export function createHueDragonColumnPbrTextures(renderer?: THREE.WebGLRenderer)
 }
 
 /**
- * 5. 2048×2048 Museum-Grade `Công Bút` (工筆) `Cửu Long Ẩn Vân` Bửu Tán Ceiling Painting — CL-01..CL-14!
+ * 5. 2048×2048 Museum-Grade `Công Bút` (工筆) `Cửu Long Ẩn Vân` Bửu Tán Ceiling Painting - CL-01..CL-14!
  *    Authentic Nguyễn Dynasty court brushwork matching Reference Photo #4:
  *    - Radiant mottled imperial saffron-gold ground + fine craquelure
  *    - True 45° interlocking `Chữ Vạn` (卍) swastika meander corners + circular seal-script `Chữ Thọ Tròn` (團壽)
@@ -1425,7 +1425,7 @@ export function createHueCuuLongAnVanTexture(renderer?: THREE.WebGLRenderer): {
   ctx.fillStyle = '#dc9416';
   ctx.fillRect(mOuter, mOuter, sz - mOuter * 2, sz - mOuter * 2);
 
-  // 2. TRUE 45° Interlocking `Chữ Vạn` (卍) Swastika Meander Corners (CL-11 — ZERO X-waffles!)
+  // 2. TRUE 45° Interlocking `Chữ Vạn` (卍) Swastika Meander Corners (CL-11 - ZERO X-waffles!)
   const cornerW = 368 * S;
   const drawChuVanCorner = (rx: number, ry: number, rw: number, rh: number) => {
     ctx.save();
@@ -1478,7 +1478,7 @@ export function createHueCuuLongAnVanTexture(renderer?: THREE.WebGLRenderer): {
     drawChuVanCorner(cx0, cy0, cornerW, cornerW);
   }
 
-  // Helper: Authentic Circular Seal-Script `Chữ Thọ Tròn` (團壽) Medallion (CL-12 — ZERO first-aid bullseyes!)
+  // Helper: Authentic Circular Seal-Script `Chữ Thọ Tròn` (團壽) Medallion (CL-12 - ZERO first-aid bullseyes!)
   const drawChuThoTron = (mx: number, my: number, rad: number) => {
     ctx.save();
     ctx.translate(mx, my);
@@ -1537,7 +1537,7 @@ export function createHueCuuLongAnVanTexture(renderer?: THREE.WebGLRenderer): {
   }
 
   // Helper: Draw a true `Công Bút` tapered sinuous profile dragon with shaded crescent scales,
-  // ventral belly band, 5-clawed legs, bifurcated tail, fierce head at the NECK (NOT stomach!) & layered clouds — CL-08, CL-09
+  // ventral belly band, 5-clawed legs, bifurcated tail, fierce head at the NECK (NOT stomach!) & layered clouds - CL-08, CL-09
   const drawProfileImperialDragon = (
     ctrlPts: Array<[number, number]>,
     scale: number,
@@ -1795,7 +1795,7 @@ export function createHueCuuLongAnVanTexture(renderer?: THREE.WebGLRenderer): {
 
   const fiveColors = ['#1f58a8', '#1b7a4a', '#c41e24', '#e8e2ee', '#e8ae2c'];
 
-  // 3. Four Scalloped `Khánh` Crimson Cartouches (Top, Bottom, Left, Right) — Outer 4 Dragons (#1-#4) — CL-09!
+  // 3. Four Scalloped `Khánh` Crimson Cartouches (Top, Bottom, Left, Right) - Outer 4 Dragons (#1-#4) - CL-09!
   const drawScallopedKhanhCartouche = (rx: number, ry: number, rw: number, rh: number, horiz: boolean, seed: number) => {
     const notch = 42 * S;
     ctx.save();
@@ -1873,7 +1873,7 @@ export function createHueCuuLongAnVanTexture(renderer?: THREE.WebGLRenderer): {
   drawScallopedKhanhCartouche(mOuter, cartStart, cornerW, cartSpan, false, 3);
   drawScallopedKhanhCartouche(sz - mOuter - cornerW, cartStart, cornerW, cartSpan, false, 4);
 
-  // 4. Central Radiant Imperial Saffron-Gold Field (`Nền Hoàng Bào Vàng Nghệ`) — CL-02!
+  // 4. Central Radiant Imperial Saffron-Gold Field (`Nền Hoàng Bào Vàng Nghệ`) - CL-02!
   const innerM = mOuter + cornerW;
   const innerW = sz - innerM * 2;
   const yelGrad = ctx.createRadialGradient(sz * 0.5, sz * 0.5, 60 * S, sz * 0.5, sz * 0.5, innerW * 0.74);
@@ -1919,7 +1919,7 @@ export function createHueCuuLongAnVanTexture(renderer?: THREE.WebGLRenderer): {
     }
   }
 
-  // 4 Full-Bodied Agile Corner Dragons inside the Yellow Field (#5-#8) — CL-08!
+  // 4 Full-Bodied Agile Corner Dragons inside the Yellow Field (#5-#8) - CL-08!
   const mid = sz * 0.5;
   const iL = innerM + 58 * S;
   const iR = sz - innerM - 58 * S;
@@ -1946,7 +1946,7 @@ export function createHueCuuLongAnVanTexture(renderer?: THREE.WebGLRenderer): {
     1.18 * S, 8, fiveColors
   );
 
-  // 5. GRAND CENTER FRONT-FACING IMPERIAL DRAGON (`Chính Long` — #9) — CL-03..CL-07!
+  // 5. GRAND CENTER FRONT-FACING IMPERIAL DRAGON (`Chính Long` - #9) - CL-03..CL-07!
   // 5a. Back-layer 5-color billowing auspicious clouds
   const backClouds: Array<[number, number, string, number, number]> = [
     [-255, -245, '#1f58a8', 2.4, 1],
@@ -1995,7 +1995,7 @@ export function createHueCuuLongAnVanTexture(renderer?: THREE.WebGLRenderer): {
   ctx.lineWidth = 3.5 * S;
   ctx.stroke();
 
-  // 5c. Sweeping Figure-8 Muscular Coiled Body weaving *Hidden in Clouds* (`Ẩn Vân`) — CL-05!
+  // 5c. Sweeping Figure-8 Muscular Coiled Body weaving *Hidden in Clouds* (`Ẩn Vân`) - CL-05!
   const bodyCtrl: Array<[number, number]> = [
     [mid + 24 * S, mid - 392 * S],   // raised curling tail under Hỏa Châu
     [mid - 115 * S, mid - 335 * S],
@@ -2092,7 +2092,7 @@ export function createHueCuuLongAnVanTexture(renderer?: THREE.WebGLRenderer): {
     }
   }
 
-  // 5d. Four Muscular 5-Clawed Imperial Limbs (`Ngũ Trảo`) with Elbow Flame Tufts — CL-06!
+  // 5d. Four Muscular 5-Clawed Imperial Limbs (`Ngũ Trảo`) with Elbow Flame Tufts - CL-06!
   const limbs: Array<[number, number, number, number, number, number, string]> = [
     [-195, -138, -285, -92, -338, -142, '#1f58a8'],  // upper-left
     [195, -128, 285, -82, 338, -136, '#1b7a4a'],     // upper-right
@@ -2171,7 +2171,7 @@ export function createHueCuuLongAnVanTexture(renderer?: THREE.WebGLRenderer): {
     ctx.stroke();
   }
 
-  // 5f. Fierce Anatomical Front-Facing `Chính Long` Head (CL-03 — ZERO frog/owl corn-kernels!)
+  // 5f. Fierce Anatomical Front-Facing `Chính Long` Head (CL-03 - ZERO frog/owl corn-kernels!)
   // Domed tapered golden-scaled cranium shield
   const headGrad = ctx.createRadialGradient(mid, mid - 40 * S, 18 * S, mid, mid - 12 * S, 128 * S);
   headGrad.addColorStop(0, '#fae078');
@@ -2363,7 +2363,7 @@ export function createHueCuuLongAnVanTexture(renderer?: THREE.WebGLRenderer): {
 }
 
 /**
- * 6. 1536×960 Monumental `"殿和太"` Hoành Phi Plaque with FULL PBR Relief/Metalness Maps — IN-06..IN-08, CL-27!
+ * 6. 1536×960 Monumental `"殿和太"` Hoành Phi Plaque with FULL PBR Relief/Metalness Maps - IN-06..IN-08, CL-27!
  *    Replaces `"dddd"` circle border with dense sculpted `Cửu Long` undulating gilded dragon-and-cloud relief,
  *    thick beveled 24K KaiShu calligraphy, crisp margin inscriptions & 2 authentic vermilion imperial seal stamps!
  */
@@ -2602,7 +2602,7 @@ export function createHueHoanhPhiThaiHoaTexture(renderer?: THREE.WebGLRenderer):
 }
 
 /**
- * 7. 1536×768 2-Tier Interior `Nhất Thi Nhất Họa` Frieze with FULL PBR Metalness/Roughness Separation — IN-12, IN-13, CL-26!
+ * 7. 1536×768 2-Tier Interior `Nhất Thi Nhất Họa` Frieze with FULL PBR Metalness/Roughness Separation - IN-12, IN-13, CL-26!
  *    ZERO cartoon yellow daisies: deep blood-crimson `#480507` oval recesses filled with lacy 24K gilded cloud-dragon
  *    & lotus-vine scrollwork + triangular gilded scroll spandrels (`góc lá lật`) + crisp classical poetry calligraphy!
  */
@@ -2735,7 +2735,7 @@ export function createHueInteriorNhatThiTexture(renderer?: THREE.WebGLRenderer):
           }
         }
       } else {
-        // 4 Sculpted Triangular Gilded Scroll Spandrels (`Góc Lá Lật`) — ZERO polka-dot circles!
+        // 4 Sculpted Triangular Gilded Scroll Spandrels (`Góc Lá Lật`) - ZERO polka-dot circles!
         ctx.strokeStyle = isMask ? '#f0f0f0' : '#ebc042';
         ctx.fillStyle = isMask ? '#dcdcdc' : '#d69c22';
         ctx.lineWidth = 3.5 * S;
@@ -2773,7 +2773,7 @@ export function createHueInteriorNhatThiTexture(renderer?: THREE.WebGLRenderer):
 }
 
 /**
- * 7b. 2048×256 Ornate Exterior Ceramic-Mosaic `Cổ Diêm` Frieze (`Khảm Sành Sứ Cổ Diêm`) — EX-03!
+ * 7b. 2048×256 Ornate Exterior Ceramic-Mosaic `Cổ Diêm` Frieze (`Khảm Sành Sứ Cổ Diêm`) - EX-03!
  *     16 alternating elongated poetry tablets (warm ochre/vermilion) & polychrome mosaic relief scenes!
  */
 export function createHueCoDiemMosaicPbrTextures(renderer?: THREE.WebGLRenderer): {
@@ -2865,7 +2865,7 @@ export function createHueCoDiemMosaicPbrTextures(renderer?: THREE.WebGLRenderer)
 }
 
 /**
- * 8. 1024×1024 Varnished Antique Huế Encaustic Floor Tiles with Sobel `normalMap` — AS-20, IN-25, CL-30!
+ * 8. 1024×1024 Varnished Antique Huế Encaustic Floor Tiles with Sobel `normalMap` - AS-20, IN-25, CL-30!
  *    Smaller refined tile scale (`4×4` per tile), warm antique honey-ochre/umber patina, low-contrast historical
  *    Indochinese quatrefoil arabesques (ZERO cartoon daisies!) + micro-beveled grout normal map!
  */
@@ -2906,7 +2906,7 @@ export function createHueEncausticFloorPbrTextures(
       const cy = oy + tw * 0.5;
       const tid = hash2i(tx, ty, 3307);
 
-      // Rich warm aged antique amber-ochre / golden honey patina per tile (Photos 1 & 5 — ZERO pale blue-grey!)
+      // Rich warm aged antique amber-ochre / golden honey patina per tile (Photos 1 & 5 - ZERO pale blue-grey!)
       const rTone = clampByte(164 + (tid - 0.5) * 20);
       const gTone = clampByte(126 + (tid - 0.5) * 16);
       const bTone = clampByte(68 + (tid - 0.5) * 10);
@@ -2985,7 +2985,7 @@ export function createHueEncausticFloorPbrTextures(
 }
 
 /**
- * 9. 1024×1024 Burnished Honey-Ochre `Vách Đố Bản` Panelled Walls with 2-Tier Transom & Normal Map — AS-18, IN-28!
+ * 9. 1024×1024 Burnished Honey-Ochre `Vách Đố Bản` Panelled Walls with 2-Tier Transom & Normal Map - AS-18, IN-28!
  */
 export function createHueVachDoBanTexture(
   renderer?: THREE.WebGLRenderer,
@@ -3087,7 +3087,7 @@ export function createHueVachDoBanTexture(
 }
 
 /**
- * 10. 512×512 Crisp 3×7 Vertical Elongated Diamond Imperial Bamboo Blinds (`Mành Tre Quả Trám`) — EX-07!
+ * 10. 512×512 Crisp 3×7 Vertical Elongated Diamond Imperial Bamboo Blinds (`Mành Tre Quả Trám`) - EX-07!
  */
 export function createHueBambooBlindTexture(
   renderer?: THREE.WebGLRenderer,
@@ -3167,7 +3167,7 @@ export function createHueBambooBlindTexture(
 }
 
 /**
- * 11. 512×512 Rich Cobalt Blue-and-White Huế Porcelain (`Sứ Lam Huế` — ~60% Cobalt Coverage!) — EX-17, IN-27, CL-30!
+ * 11. 512×512 Rich Cobalt Blue-and-White Huế Porcelain (`Sứ Lam Huế` - ~60% Cobalt Coverage!) - EX-17, IN-27, CL-30!
  */
 export function createHuePorcelainCobaltTexture(renderer?: THREE.WebGLRenderer): THREE.Texture {
   const headless = isHeadlessRenderer(renderer);
@@ -3246,7 +3246,7 @@ export function createHuePorcelainCobaltTexture(renderer?: THREE.WebGLRenderer):
 }
 
 /**
- * 11b. 1024×512 Lacy Filigree `Lưỡng Long Chầu Nguyệt` Openwork `Cửa Võng` Texture with PBR Normal/Roughness — CL-19, CL-20, IN-28!
+ * 11b. 1024×512 Lacy Filigree `Lưỡng Long Chầu Nguyệt` Openwork `Cửa Võng` Texture with PBR Normal/Roughness - CL-19, CL-20, IN-28!
  *      ZERO mechanical C-arcs or triangle teeth: sculpted confronting dragons, central flaming solar pearl,
  *      intricate organic chrysanthemum/lotus vines, dark burnt-amber carved crevice bevels & scalloped scroll pendants!
  */
@@ -3455,7 +3455,7 @@ export function createHueCuaVongFiligreeTexture(renderer?: THREE.WebGLRenderer):
 }
 
 /**
- * 11c. 256×256 Pierced Openwork Triangular Golden `Kê Góc` Corner Spandrel Texture — IN-24, AS-28, CL-28!
+ * 11c. 256×256 Pierced Openwork Triangular Golden `Kê Góc` Corner Spandrel Texture - IN-24, AS-28, CL-28!
  *      Replaces low-poly 4-sided pyramid cones at column-beam junctions with delicate carved golden lace!
  */
 export function createHueKeGocFiligreeTexture(renderer?: THREE.WebGLRenderer): THREE.Texture {
@@ -3519,7 +3519,7 @@ export function createHueKeGocFiligreeTexture(renderer?: THREE.WebGLRenderer): T
 }
 
 /**
- * 11d. 512×768 Hammered 24K Gold-Leaf Rear Sanctuary Screen (`Bình Phong Dát Vàng Lá`) — CL-24, IN-28!
+ * 11d. 512×768 Hammered 24K Gold-Leaf Rear Sanctuary Screen (`Bình Phong Dát Vàng Lá`) - CL-24, IN-28!
  */
 export function createHueThroneScreenTexture(renderer?: THREE.WebGLRenderer): THREE.Texture {
   const headless = isHeadlessRenderer(renderer);
@@ -3573,7 +3573,7 @@ export function createHueThroneScreenTexture(renderer?: THREE.WebGLRenderer): TH
 }
 
 /**
- * 11e. 256×256 Razor-Sharp 12-Ray Photographic Diffraction Spotlight Starburst — IN-04, AS-24!
+ * 11e. 256×256 Razor-Sharp 12-Ray Photographic Diffraction Spotlight Starburst - IN-04, AS-24!
  */
 export function createHueStarburstFlareTexture(renderer?: THREE.WebGLRenderer): THREE.Texture {
   const headless = isHeadlessRenderer(renderer);

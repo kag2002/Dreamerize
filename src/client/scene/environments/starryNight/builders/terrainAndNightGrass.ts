@@ -165,7 +165,7 @@ export function buildTerrain(this: StarryNightScene, renderer?: THREE.WebGLRende
 
 export function buildNightGrass(this: StarryNightScene, config?: SpaceConfig): void {
     const count = 36000;
-    // Supple 8-blade curved botanical meadow tuft (4-segment arching blades with natural droop — zero stiff V-spikes!)
+    // Supple 8-blade curved botanical meadow tuft (4-segment arching blades with natural droop - zero stiff V-spikes!)
     const bladeParts: THREE.BufferGeometry[] = [];
     const bladeSpecs: Array<{ ox: number; oz: number; rotY: number; lean: number; droop: number; h: number; w: number }> = [
       { ox: 0.0, oz: 0.0, rotY: 0.15, lean: 0.18, droop: 0.03, h: 0.44, w: 0.048 },

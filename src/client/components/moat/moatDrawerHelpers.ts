@@ -50,7 +50,7 @@ export function buildGoogleCalendarUrl(
   const fmt = (d: Date) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
   const params = new URLSearchParams({
     action: 'TEMPLATE',
-    text: `Dreamerize — ${title}`,
+    text: `Dreamerize - ${title}`,
     dates: `${fmt(start)}/${fmt(end)}`,
     details: `Vào không gian 3D tập trung tại: ${spaceUrl}`,
   });

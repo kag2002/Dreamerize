@@ -313,7 +313,7 @@ export class PianoMusicEngine {
       this.notes = [...track.embeddedNotes].sort((a, b) => a.time - b.time || a.midi - b.midi);
     }
 
-    // 2. Optional external audioUrl (.mp3/.ogg) — if no note data exists, activate FFT fallback
+    // 2. Optional external audioUrl (.mp3/.ogg) - if no note data exists, activate FFT fallback
     if (track.audioUrl && typeof Audio !== 'undefined') {
       this.setupAudioElement(track.audioUrl, this.notes.length === 0);
     }

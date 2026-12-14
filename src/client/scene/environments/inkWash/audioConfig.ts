@@ -35,7 +35,7 @@ export const INK_WASH_PLAYLIST: readonly string[] = [
 
 export const INK_WASH_AUDIO_CONFIG: AudioConfig = {
   trackId: 'ink-wash-sanctuary-ambient',
-  name: 'Sơn Thủy Mặc — Playlist (25 bài)',
+  name: 'Sơn Thủy Mặc - Playlist (25 bài)',
   sourceUrl: INK_WASH_PLAYLIST[0],
   playlist: [
     '/music/ink-wash-sanctuary/Above_the_Cloud_Sea.mp3',

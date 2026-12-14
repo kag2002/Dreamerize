@@ -322,7 +322,7 @@ export function buildHueGrandImperialPalaceMacro(ctx: VietnamBuilderContext): {
     const sa = (s / 4) * Math.PI * 2;
     addCylPart(w3HueStone, 0.24, 0.24, 0.44, 5, gzX + Math.cos(sa) * 1.15, hy + 0.68, gzZ + Math.sin(sa) * 1.15);
   }
-  // 498 & 499: Moat gates — Cửa Thể Nhơn (east) & Cửa Quảng Đức (west)
+  // 498 & 499: Moat gates - Cửa Thể Nhơn (east) & Cửa Quảng Đức (west)
   for (const side of [-1, 1]) {
     const gx = hx + side * 42;
     const gz = hz + 56;

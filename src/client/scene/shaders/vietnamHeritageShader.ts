@@ -22,7 +22,7 @@ export function getGoldenBridgeCurveAtX(x: number): { z: number; y: number; tang
 }
 
 /**
- * Smooth analytical terrain height function h(x, z) for "Việt Nam Kỳ Vĩ — Danh Thắng Di Sản".
+ * Smooth analytical terrain height function h(x, z) for "Việt Nam Kỳ Vĩ - Danh Thắng Di Sản".
  * Evaluates in O(1) deterministic time across the expanded 4800m × 4800m (wanderRadius: 1450m)
  * 1:1 Human-Scale 3-Region Vietnam Panorama (x, z in [-2400, +2400]):
  * - Inner Core (|x|, |z| < 520m): Hà Nội, Mù Cang Chải, Cầu Vàng, Hạ Long Bay, Huế, Hội An,
@@ -178,7 +178,7 @@ export function getVietnamHeritageHeight(x: number, z: number): number {
       h = h * (1.0 - promenadeMask) + targetPromH * promenadeMask;
     }
 
-    // 5b. Giếng Thiên Quang (Well of Heavenly Clarity — 22m×22m sunken mirror pond at (0, -24), GTQ-01!)
+    // 5b. Giếng Thiên Quang (Well of Heavenly Clarity - 22m×22m sunken mirror pond at (0, -24), GTQ-01!)
     // Carves a true recessed basin wide enough for coarse terrain vertices (`wellDist < 14.8`, bed y = 0.18m > global water 0.0)
     // while the solid stone perimeter promenade & mossy brick embankment cover [10.7..13.9m] -> 0% green terrain poke-through!
     const wellDist = Math.max(absX, Math.abs(z + 24.0));
@@ -198,7 +198,7 @@ export function getVietnamHeritageHeight(x: number, z: number): number {
     }
   }
 
-  // Chùa Một Cột — Hồ Linh Chiểu (-48, 22): formal square lotus pond basin (x in [-64, -32], z in [6, 38], bed y = -1.25m) + dry stone rim
+  // Chùa Một Cột - Hồ Linh Chiểu (-48, 22): formal square lotus pond basin (x in [-64, -32], z in [6, 38], bed y = -1.25m) + dry stone rim
   if (x > -74.0 && x < -22.0 && z > -4.0 && z < 48.0) {
     const rimMaskX = 1.0 - smoothstepJS(22.0, 26.0, Math.abs(x + 48.0));
     const rimMaskZ = 1.0 - smoothstepJS(22.0, 26.0, Math.abs(z - 22.0));
@@ -270,7 +270,7 @@ export function getVietnamHeritageHeight(x: number, z: number): number {
   }
 
   // 7. Remaining Miền Bắc Peaks & Valleys (applied after Hạ Long so border peaks & cliffs rise cleanly)
-  // Đền Hùng — Núi Nghĩa Lĩnh (-195, -210): forested hill y = 26.0m (flat inner summit r <= 20m + organic shoulder ridges r in [22..60m])
+  // Đền Hùng - Núi Nghĩa Lĩnh (-195, -210): forested hill y = 26.0m (flat inner summit r <= 20m + organic shoulder ridges r in [22..60m])
   if (x > -258.0 && x < -132.0 && z > -273.0 && z < -147.0) {
     const dDenHung = Math.hypot(x + 195.0, z + 210.0);
     if (dDenHung < 60.0) {
@@ -332,7 +332,7 @@ export function getVietnamHeritageHeight(x: number, z: number): number {
   }
 
   // 8. Miền Trung & Tây Nguyên
-  // Cố đô Huế — Ngọ Môn 58m (-185, 52) + Core Điện Thái Hòa (-238, 52):
+  // Cố đô Huế - Ngọ Môn 58m (-185, 52) + Core Điện Thái Hòa (-238, 52):
   // Extended flat imperial grounds (y = 1.55m) + Excavated Kim Thủy Moat in front of Ngọ Môn (world x in [-164.5..-145.5], z in [18..86], y = -0.35m)
   if (x > -268.0 && x < -124.0 && z > -4.0 && z < 108.0) {
     const mx = smoothstepJS(-268.0, -254.0, x) * (1.0 - smoothstepJS(-134.0, -124.0, x));
@@ -552,7 +552,7 @@ export function getVietnamHeritageHeight(x: number, z: number): number {
       }
     }
 
-    // Phú Quốc — Đảo Ngọc (-335, 515): expanded r = 74m with flat northern resort & fish-sauce terrace (z < 508 -> y = 1.55m) rising smoothly to 11.5m southern ridge
+    // Phú Quốc - Đảo Ngọc (-335, 515): expanded r = 74m with flat northern resort & fish-sauce terrace (z < 508 -> y = 1.55m) rising smoothly to 11.5m southern ridge
     if (x > -416.0 && x < -254.0 && z > 434.0 && z < 596.0) {
       const dPQ = Math.hypot(x + 335.0, z - 515.0);
       if (dPQ < 78.0) {
@@ -579,7 +579,7 @@ export function getVietnamHeritageHeight(x: number, z: number): number {
 
   // 9b. Outer Macro Cultural Sanctuary Ring (4800m × 4800m expansion; fast-guarded outside inner core)
   if (absX > 450.0 || z < -268.0 || z > 270.0) {
-    // M1: TamCocMacroKarstValley (680, -320) — 420×320m golden rice plain + Ngô Đồng river canal
+    // M1: TamCocMacroKarstValley (680, -320) - 420×320m golden rice plain + Ngô Đồng river canal
     if (x > 468.0 && x < 905.0 && z > -445.0 && z < -158.0) {
       const mx = smoothstepJS(468.0, 492.0, x) * (1.0 - smoothstepJS(880.0, 905.0, x));
       const mz = smoothstepJS(-445.0, -420.0, z) * (1.0 - smoothstepJS(-182.0, -158.0, z));
@@ -597,7 +597,7 @@ export function getVietnamHeritageHeight(x: number, z: number): number {
       }
     }
 
-    // M2: HoiAnGrandLanternQuarter pulled inward to (475, 55) — town plaza (y = 1.35m)
+    // M2: HoiAnGrandLanternQuarter pulled inward to (475, 55) - town plaza (y = 1.35m)
     if (x > 345.0 && x < 610.0 && z > -50.0 && z < 160.0) {
       const mx = smoothstepJS(345.0, 365.0, x) * (1.0 - smoothstepJS(590.0, 610.0, x));
       const mz = smoothstepJS(-50.0, -32.0, z) * (1.0 - smoothstepJS(142.0, 160.0, z));
@@ -607,7 +607,7 @@ export function getVietnamHeritageHeight(x: number, z: number): number {
       }
     }
 
-    // M3: HoaiRiverNightPromenade pulled inward to (560, 125) — banks (y = 1.35m) + river channel (y = -1.35m)
+    // M3: HoaiRiverNightPromenade pulled inward to (560, 125) - banks (y = 1.35m) + river channel (y = -1.35m)
     if (x > 400.0 && x < 725.0 && z > 78.0 && z < 252.0) {
       const mx = smoothstepJS(400.0, 422.0, x) * (1.0 - smoothstepJS(703.0, 725.0, x));
       const mz = smoothstepJS(78.0, 96.0, z) * (1.0 - smoothstepJS(232.0, 252.0, z));
@@ -625,7 +625,7 @@ export function getVietnamHeritageHeight(x: number, z: number): number {
       }
     }
 
-    // N8: SaigonModernSkylineComplex (560, 320) — Landmark 81 & Bến Bạch Đằng park (1.85m) + Sông Sài Gòn channel (-2.2m)
+    // N8: SaigonModernSkylineComplex (560, 320) - Landmark 81 & Bến Bạch Đằng park (1.85m) + Sông Sài Gòn channel (-2.2m)
     if (x > 498.0 && x < 614.0 && z > 252.0 && z < 402.0) {
       const mzSG = smoothstepJS(252.0, 266.0, z) * (1.0 - smoothstepJS(388.0, 402.0, z));
       if (x < 582.0) {
@@ -644,7 +644,7 @@ export function getVietnamHeritageHeight(x: number, z: number): number {
       }
     }
 
-    // M4: HueGrandImperialPalace (-682, 80) — full walled Hoàng Cung Huế compound plateau (y = 1.65m)
+    // M4: HueGrandImperialPalace (-682, 80) - full walled Hoàng Cung Huế compound plateau (y = 1.65m)
     if (x > -784.0 && x < -540.0 && z > -32.0 && z < 196.0) {
       const mx = smoothstepJS(-784.0, -772.0, x) * (1.0 - smoothstepJS(-558.0, -540.0, x));
       const mz = smoothstepJS(-32.0, -16.0, z) * (1.0 - smoothstepJS(180.0, 196.0, z));
@@ -654,7 +654,7 @@ export function getVietnamHeritageHeight(x: number, z: number): number {
       }
     }
 
-    // M9: TayNguyenBrocade Vista Plateau (-840, 120) — kept cleanly East of x = -892 so Chùa Thiên Mụ (-960, 120) sits at river level!
+    // M9: TayNguyenBrocade Vista Plateau (-840, 120) - kept cleanly East of x = -892 so Chùa Thiên Mụ (-960, 120) sits at river level!
     if (x > -892.0 && x < -784.0 && z > 8.0 && z < 258.0) {
       const mx = smoothstepJS(-892.0, -874.0, x) * (1.0 - smoothstepJS(-804.0, -784.0, x));
       const mz = smoothstepJS(8.0, 38.0, z) * (1.0 - smoothstepJS(228.0, 258.0, z));
@@ -664,7 +664,7 @@ export function getVietnamHeritageHeight(x: number, z: number): number {
       }
     }
 
-    // N5: ThienMuPagodaHueComplex (-960, 120) — Hà Khê Hill north bank (1.35m..5.4m) + Sông Hương river basin (-2.2m)
+    // N5: ThienMuPagodaHueComplex (-960, 120) - Hà Khê Hill north bank (1.35m..5.4m) + Sông Hương river basin (-2.2m)
     if (x > -1022.0 && x < -896.0 && z > 48.0 && z < 216.0) {
       const mxTM = smoothstepJS(-1022.0, -1006.0, x) * (1.0 - smoothstepJS(-912.0, -896.0, x));
       if (z < 162.0) {
@@ -684,7 +684,7 @@ export function getVietnamHeritageHeight(x: number, z: number): number {
       }
     }
 
-    // M5: DaiLienHoaLotusSanctuary (0, -560) — circular marble lotus island (r < 54m basin -1.25m, r=54..92m marble esplanade 1.45m)
+    // M5: DaiLienHoaLotusSanctuary (0, -560) - circular marble lotus island (r < 54m basin -1.25m, r=54..92m marble esplanade 1.45m)
     if (absX < 114.0 && z > -674.0 && z < -446.0) {
       const dLotus = Math.hypot(x, z + 560.0);
       if (dLotus < 112.0) {
@@ -695,7 +695,7 @@ export function getVietnamHeritageHeight(x: number, z: number): number {
       }
     }
 
-    // M6: DuongLamAncientVillageMacro (-640, -180) — 320×280m Red River Delta courtyard (y = 2.2m)
+    // M6: DuongLamAncientVillageMacro (-640, -180) - 320×280m Red River Delta courtyard (y = 2.2m)
     if (x > -805.0 && x < -480.0 && z > -318.0 && z < -45.0) {
       const mx = smoothstepJS(-805.0, -780.0, x) * (1.0 - smoothstepJS(-505.0, -480.0, x));
       const mz = smoothstepJS(-318.0, -295.0, z) * (1.0 - smoothstepJS(-68.0, -45.0, z));
@@ -705,7 +705,7 @@ export function getVietnamHeritageHeight(x: number, z: number): number {
       }
     }
 
-    // M7: LongVanLacquerValleyMacro (820, -80) — 360×300m lacquer valley floor (y = 2.0m)
+    // M7: LongVanLacquerValleyMacro (820, -80) - 360×300m lacquer valley floor (y = 2.0m)
     if (x > 635.0 && x < 1005.0 && z > -225.0 && z < 65.0) {
       const mx = smoothstepJS(635.0, 662.0, x) * (1.0 - smoothstepJS(978.0, 1005.0, x));
       const mz = smoothstepJS(-225.0, -200.0, z) * (1.0 - smoothstepJS(40.0, 65.0, z));
@@ -715,7 +715,7 @@ export function getVietnamHeritageHeight(x: number, z: number): number {
       }
     }
 
-    // M8: DongSonSunSanctuaryMacro (-680, 420) — 340×300m solar plaza terrace (y = 1.8m)
+    // M8: DongSonSunSanctuaryMacro (-680, 420) - 340×300m solar plaza terrace (y = 1.8m)
     if (x > -855.0 && x < -505.0 && z > 265.0 && z < 575.0) {
       const mx = smoothstepJS(-855.0, -826.0, x) * (1.0 - smoothstepJS(-534.0, -505.0, x));
       const mz = smoothstepJS(265.0, 294.0, z) * (1.0 - smoothstepJS(546.0, 575.0, z));
@@ -725,7 +725,7 @@ export function getVietnamHeritageHeight(x: number, z: number): number {
       }
     }
 
-    // M10: DatNuocHeroicCanyonMacro (-560, -640) — canyon amphitheater floor (18m) & carved horseshoe cliff rim (42m)
+    // M10: DatNuocHeroicCanyonMacro (-560, -640) - canyon amphitheater floor (18m) & carved horseshoe cliff rim (42m)
     if (x > -755.0 && x < -365.0 && z > -775.0 && z < -505.0) {
       const mx = smoothstepJS(-755.0, -720.0, x) * (1.0 - smoothstepJS(-400.0, -365.0, x));
       const mz = smoothstepJS(-775.0, -740.0, z) * (1.0 - smoothstepJS(-535.0, -505.0, z));
@@ -740,7 +740,7 @@ export function getVietnamHeritageHeight(x: number, z: number): number {
       }
     }
 
-    // M11: HistoricalMemoryColonnadeMacro (0, -320) — basalt promenade (z in [-342, -274]) keeping (0, -360) < -1.0!
+    // M11: HistoricalMemoryColonnadeMacro (0, -320) - basalt promenade (z in [-342, -274]) keeping (0, -360) < -1.0!
     if (absX < 138.0 && z > -352.0 && z < -266.0) {
       const mx = 1.0 - smoothstepJS(116.0, 138.0, absX);
       const mz = smoothstepJS(-352.0, -338.0, z) * (1.0 - smoothstepJS(-280.0, -266.0, z));
@@ -750,7 +750,7 @@ export function getVietnamHeritageHeight(x: number, z: number): number {
       }
     }
 
-    // M13: TruongSonMonsoonJungleGorge (740, -560) — jungle gorge floor (2.4m) & towering side karst ridges (34m)
+    // M13: TruongSonMonsoonJungleGorge (740, -560) - jungle gorge floor (2.4m) & towering side karst ridges (34m)
     if (x > 525.0 && x < 955.0 && z > -735.0 && z < -445.0) {
       const mx = smoothstepJS(525.0, 560.0, x) * (1.0 - smoothstepJS(920.0, 955.0, x));
       const mz = smoothstepJS(-735.0, -700.0, z) * (1.0 - smoothstepJS(-475.0, -445.0, z));
@@ -763,7 +763,7 @@ export function getVietnamHeritageHeight(x: number, z: number): number {
       }
     }
 
-    // M14: DienBienHighlandCitadelMacro (-820, -520) — bastion hill (28m) & sweeping organic jagged mountain crag arc
+    // M14: DienBienHighlandCitadelMacro (-820, -520) - bastion hill (28m) & sweeping organic jagged mountain crag arc
     if (x > -1025.0 && x < -615.0 && z > -695.0 && z < -345.0) {
       const mx = smoothstepJS(-1025.0, -990.0, x) * (1.0 - smoothstepJS(-650.0, -615.0, x));
       const mz = smoothstepJS(-695.0, -660.0, z) * (1.0 - smoothstepJS(-380.0, -345.0, z));
@@ -781,7 +781,7 @@ export function getVietnamHeritageHeight(x: number, z: number): number {
       }
     }
 
-    // M15: BachDangGrandArmadaMacro (-240, -760) — wide river estuary (-2.2m) & forested flank riverbanks (2.6m)
+    // M15: BachDangGrandArmadaMacro (-240, -760) - wide river estuary (-2.2m) & forested flank riverbanks (2.6m)
     if (x > -478.0 && x < -6.0 && z > -945.0 && z < -585.0) {
       const mWestBank =
         smoothstepJS(-478.0, -460.0, x) *
@@ -799,7 +799,7 @@ export function getVietnamHeritageHeight(x: number, z: number): number {
       }
     }
 
-    // N1: BaDinhMausoleumComplex (-940, -120) — ceremonial Ba Đình Plaza, Phủ Chủ Tịch & Nhà Sàn Bác Hồ terrace (2.2m)
+    // N1: BaDinhMausoleumComplex (-940, -120) - ceremonial Ba Đình Plaza, Phủ Chủ Tịch & Nhà Sàn Bác Hồ terrace (2.2m)
     if (x > -1036.0 && x < -832.0 && z > -205.0 && z < -35.0) {
       const mxBD = smoothstepJS(-1036.0, -1014.0, x) * (1.0 - smoothstepJS(-854.0, -832.0, x));
       const mzBD = smoothstepJS(-205.0, -185.0, z) * (1.0 - smoothstepJS(-55.0, -35.0, z));
@@ -809,7 +809,7 @@ export function getVietnamHeritageHeight(x: number, z: number): number {
       }
     }
 
-    // N2: HanoiOperaLongBienComplex (1040, -240) — Opera House Square (2.4m) + Sông Hồng channel (-1.8m) + Gia Lâm bank (2.2m)
+    // N2: HanoiOperaLongBienComplex (1040, -240) - Opera House Square (2.4m) + Sông Hồng channel (-1.8m) + Gia Lâm bank (2.2m)
     if (x > 942.0 && x < 1132.0 && z > -332.0 && z < -148.0) {
       const mzLB = smoothstepJS(-332.0, -314.0, z) * (1.0 - smoothstepJS(-166.0, -148.0, z));
       if (x < 1042.0) {
@@ -835,7 +835,7 @@ export function getVietnamHeritageHeight(x: number, z: number): number {
       }
     }
 
-    // N3: BaiDinhHoaLuComplex (460, -640) — dry Ninh Bình sanctuary hillside (2.4m..6.2m) overriding Hạ Long sea!
+    // N3: BaiDinhHoaLuComplex (460, -640) - dry Ninh Bình sanctuary hillside (2.4m..6.2m) overriding Hạ Long sea!
     if (x > 372.0 && x < 532.0 && z > -718.0 && z < -556.0) {
       const mxBDH = smoothstepJS(372.0, 390.0, x) * (1.0 - smoothstepJS(514.0, 532.0, x));
       const mzBDH = smoothstepJS(-718.0, -700.0, z) * (1.0 - smoothstepJS(-574.0, -556.0, z));
@@ -846,7 +846,7 @@ export function getVietnamHeritageHeight(x: number, z: number): number {
       }
     }
 
-    // N4: YenTuSacredMountainComplex (240, -780) — forested sacred mountain base (2.8m..14.0m) overriding Hạ Long sea!
+    // N4: YenTuSacredMountainComplex (240, -780) - forested sacred mountain base (2.8m..14.0m) overriding Hạ Long sea!
     if (x > 165.0 && x < 315.0 && z > -852.0 && z < -698.0) {
       const mxYT = smoothstepJS(165.0, 188.0, x) * (1.0 - smoothstepJS(292.0, 315.0, x));
       const mzYT = smoothstepJS(-852.0, -830.0, z) * (1.0 - smoothstepJS(-718.0, -698.0, z));
@@ -857,7 +857,7 @@ export function getVietnamHeritageHeight(x: number, z: number): number {
       }
     }
 
-    // N6: ThanhNhaHoCitadelComplex (-1120, -360) — dry UNESCO Tây Đô limestone plain (2.4m) overriding northern bay water!
+    // N6: ThanhNhaHoCitadelComplex (-1120, -360) - dry UNESCO Tây Đô limestone plain (2.4m) overriding northern bay water!
     if (x > -1218.0 && x < -1024.0 && z > -446.0 && z < -238.0) {
       const mxTNH = smoothstepJS(-1218.0, -1194.0, x) * (1.0 - smoothstepJS(-1046.0, -1024.0, x));
       const mzTNH = smoothstepJS(-446.0, -422.0, z) * (1.0 - smoothstepJS(-260.0, -238.0, z));
@@ -875,7 +875,7 @@ export function getVietnamHeritageHeight(x: number, z: number): number {
       }
     }
 
-    // N9: TayNinhSacredComplex (-540, 680) — dry Tây Ninh plain (2.0m) overriding Southern Sea for Núi Bà Đen & Tòa Thánh Cao Đài!
+    // N9: TayNinhSacredComplex (-540, 680) - dry Tây Ninh plain (2.0m) overriding Southern Sea for Núi Bà Đen & Tòa Thánh Cao Đài!
     if (x > -662.0 && x < -418.0 && z > 574.0 && z < 796.0) {
       const mxTN = smoothstepJS(-662.0, -636.0, x) * (1.0 - smoothstepJS(-444.0, -418.0, x));
       const mzTN = smoothstepJS(574.0, 598.0, z) * (1.0 - smoothstepJS(772.0, 796.0, z));
@@ -1753,7 +1753,7 @@ export function createVietnamTerrainMaterial(sunDir: THREE.Vector3): THREE.Shade
           albedo = mix(albedo, laterite, cuChiMask * 0.78);
         }
 
-        // 3c. FIX BH-03: Lush Highland Pine-Green & Red Basalt Crater Rim (Biển hồ T'Nưng -455, 42 — NOT dark charcoal!) & Coastal Red-Ochre Headlands (Poshanư 435, 95 / Ponagar 265, 275)
+        // 3c. FIX BH-03: Lush Highland Pine-Green & Red Basalt Crater Rim (Biển hồ T'Nưng -455, 42 - NOT dark charcoal!) & Coastal Red-Ochre Headlands (Poshanư 435, 95 / Ponagar 265, 275)
         float bienHoDist = length(xz - vec2(-455.0, 42.0));
         if (bienHoDist < 78.0) {
           float rimMask = smoothstep(38.0, 46.0, bienHoDist) * (1.0 - smoothstep(64.0, 76.0, bienHoDist));

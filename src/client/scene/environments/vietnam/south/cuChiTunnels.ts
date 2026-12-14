@@ -78,7 +78,7 @@ import {
 
 
 export // ============================================================================
-// 1. Chợ Bến Thành — TP. Hồ Chí Minh (-108, 190), facing north -Z
+// 1. Chợ Bến Thành - TP. Hồ Chí Minh (-108, 190), facing north -Z
 //    Expanded 98m × 66m cruciform open-portal market hall, 28.5m clock tower,
 //    Biên Hòa ceramic reliefs, 24 bustling merchant stalls & heritage streetlamps
 // ============================================================================
@@ -92,7 +92,7 @@ export function buildNotreDameSaigon(ctx: VietnamBuilderContext): void {
 }
 
 
-export // 4. Địa đạo Củ Chi & Đền Tưởng Niệm Bến Dược — TP. Hồ Chí Minh (-255, 270)
+export // 4. Địa đạo Củ Chi & Đền Tưởng Niệm Bến Dược - TP. Hồ Chí Minh (-255, 270)
 //    Authentic 0.55m trapdoors, 40m zigzag trench, cut-away command bunker,
 //    wrecked M41 tank, Hoàng Cầm GPU smoke + cassava pot, 9-story 39m Bến Dược
 //    octagonal tower with 4-sided stairs (Bug B16 fixed), Tam Quan & Memorial Hall
@@ -132,7 +132,7 @@ function buildCuChiTunnels(ctx: VietnamBuilderContext): void {
   for (const [hx, hz, yaw] of hatchCoords) {
     const hy = relY(hx, hz);
 
-    // FIX CC-04: Organic dry-leaf camouflage discs & fully flush sunken wooden collar (NO bright raised wood border — ref 67!)
+    // FIX CC-04: Organic dry-leaf camouflage discs & fully flush sunken wooden collar (NO bright raised wood border - ref 67!)
     for (let lf = 0; lf < 14; lf++) {
       const la = leafRand() * Math.PI * 2;
       const lr = 0.24 + leafRand() * 0.82;
@@ -164,7 +164,7 @@ function buildCuChiTunnels(ctx: VietnamBuilderContext): void {
     natureParts.push(colorizeGeometry(leafCover, '#6c5a30'));
   }
 
-  // 1b. Iconic Varnished Wooden Củ Chi Welcome Board at Forest Entry (freestanding, NO fake roof cap — ref 31_dia_dao_cu_chi.jpg)
+  // 1b. Iconic Varnished Wooden Củ Chi Welcome Board at Forest Entry (freestanding, NO fake roof cap - ref 31_dia_dao_cu_chi.jpg)
   const wbx = -3.0;
   const wbz = -22.2;
   const wby = relY(wbx, wbz);
@@ -399,7 +399,7 @@ function buildCuChiTunnels(ctx: VietnamBuilderContext): void {
   thatchRoof.translate(sx, sy + 3.15, sz);
   natureParts.push(colorizeGeometry(thatchRoof, '#b88c4a'));
 
-  // 8. Authentic Non-Tapering SQUARE 9-Story Bến Dược Commemorative Tower (~39.2m tall — ref 97_den_ben_duoc_cu_chi.jpg)
+  // 8. Authentic Non-Tapering SQUARE 9-Story Bến Dược Commemorative Tower (~39.2m tall - ref 97_den_ben_duoc_cu_chi.jpg)
   //    2-story square cream base pavilion + 4 continuous massive ochre-brown corner piers running straight up all 9 floors
   //    + 7 projecting chamfered white concrete balconies with red terracotta skirts & green glazed trim
   //    + 2-tier square top roof with pale-blue lotus mosaic gables + pair of monumental dragon-coiled gate pillars!
@@ -882,7 +882,7 @@ function buildCuChiTunnels(ctx: VietnamBuilderContext): void {
     ctx.materials.darkWood;
 
   // ==========================================================================
-  // WAVE 2 REAL-WORLD VISUAL QC UPGRADES (281–300) — Low-Poly, castShadow=false
+  // WAVE 2 REAL-WORLD VISUAL QC UPGRADES (281–300) - Low-Poly, castShadow=false
   // ==========================================================================
   const ccW2Roof: THREE.BufferGeometry[] = [];
   const ccW2Crimson: THREE.BufferGeometry[] = [];
@@ -1012,7 +1012,7 @@ function buildCuChiTunnels(ctx: VietnamBuilderContext): void {
   }
 
   // ==========================================================================
-  // WAVE 3 REAL-WORLD VISUAL QC UPGRADES (641–668) — Low-Poly, castShadow=false
+  // WAVE 3 REAL-WORLD VISUAL QC UPGRADES (641–668) - Low-Poly, castShadow=false
   // ==========================================================================
   const ccW3Roof: THREE.BufferGeometry[] = [];
   const ccW3Crimson: THREE.BufferGeometry[] = [];
@@ -1022,7 +1022,7 @@ function buildCuChiTunnels(ctx: VietnamBuilderContext): void {
   const ccW3Bronze: THREE.BufferGeometry[] = [];
   const ccW3Gold: THREE.BufferGeometry[] = [];
 
-  // [641][642] Cut-Away Underground Meeting Room (Hầm Họp Giao Ban — Phase 1 Fix: flush roof at mtY + 1.98!)
+  // [641][642] Cut-Away Underground Meeting Room (Hầm Họp Giao Ban - Phase 1 Fix: flush roof at mtY + 1.98!)
   const mtX = bkx - 8.5;
   const mtZ = bkz + 5.5;
   const mtY = relY(mtX, mtZ);
@@ -1032,7 +1032,7 @@ function buildCuChiTunnels(ctx: VietnamBuilderContext): void {
   addBox(ccW3Wood, 3.2, 0.42, 0.38, mtX, mtY + 0.21, mtZ - 1.05); // briefing bench N
   addBox(ccW3Wood, 3.2, 0.42, 0.38, mtX, mtY + 0.21, mtZ + 1.05); // briefing bench S
   addBox(ccW3Gold, 1.6, 1.05, 0.08, mtX - 2.4, mtY + 1.35, mtZ); // tactical map board
-  // [643][644][645][659] Tapioca / Cassava Tasting Hut (Chòi Ăn Khoai Mì Củ Chi — Phase 1 Fix: shifted to (-3.5, 3.8) clear of Tunnel Diorama!)
+  // [643][644][645][659] Tapioca / Cassava Tasting Hut (Chòi Ăn Khoai Mì Củ Chi - Phase 1 Fix: shifted to (-3.5, 3.8) clear of Tunnel Diorama!)
   const tpX = -3.5;
   const tpZ = 3.8;
   const tpY = relY(tpX, tpZ);
@@ -1137,7 +1137,7 @@ function buildCuChiTunnels(ctx: VietnamBuilderContext): void {
   docRoof.translate(docX, docY + 2.8, docZ);
   ccW3Roof.push(docRoof);
   addBox(ccW3Wood, 3.2, 0.42, 0.45, docX, docY + 0.22, docZ + 0.8);
-  // Elevated Jungle Bamboo Guard Watch-Post (Chòi Gác Du Kích — Phase 1 Fix: shifted to (-6.5, 22.5) clear of Weapon-Making Workshop!)
+  // Elevated Jungle Bamboo Guard Watch-Post (Chòi Gác Du Kích - Phase 1 Fix: shifted to (-6.5, 22.5) clear of Weapon-Making Workshop!)
   const gpX = -6.5;
   const gpZ = 22.5;
   const gpY = relY(gpX, gpZ);
@@ -1154,7 +1154,7 @@ function buildCuChiTunnels(ctx: VietnamBuilderContext): void {
   addColoredBox(ccW3Nature, '#4b6b38', 2.2, 0.14, 0.65, bkx - 3.6, relY(bkx - 3.6, bkz - 3.6) + 1.05, bkz - 3.6);
 
   // ==========================================================================
-  // WAVE 4 REAL-WORLD VISUAL QC UPGRADES (1041–1068) — Low-Poly, castShadow=false
+  // WAVE 4 REAL-WORLD VISUAL QC UPGRADES (1041–1068) - Low-Poly, castShadow=false
   // ==========================================================================
   const ccW4Roof: THREE.BufferGeometry[] = [];
   const ccW4Crimson: THREE.BufferGeometry[] = [];
@@ -1235,7 +1235,7 @@ function buildCuChiTunnels(ctx: VietnamBuilderContext): void {
   addBox(ccW4Wood, 2.8, 0.45, 0.55, srX + 6.8, srY + 0.22, srZ); // shooting range spectator bench
 
   // ==========================================================================
-  // WAVE 5 REAL-PHOTO VISUAL QC UPGRADES (1441–1468) — Low-Poly, castShadow=false
+  // WAVE 5 REAL-PHOTO VISUAL QC UPGRADES (1441–1468) - Low-Poly, castShadow=false
   // ==========================================================================
   const ccW5Roof: THREE.BufferGeometry[] = [];
   const ccW5Crimson: THREE.BufferGeometry[] = [];
@@ -1359,7 +1359,7 @@ function buildCuChiTunnels(ctx: VietnamBuilderContext): void {
     makeMergedMesh('CuChiWave5Gold', ccW5Gold, ctx.materials.gold, false, false)
   );
   // ==========================================================================
-  // WAVE 18 REAL-PHOTO ARCHITECTURAL UPGRADES — Bến Dược 9-Tier Tower & Trapdoors
+  // WAVE 18 REAL-PHOTO ARCHITECTURAL UPGRADES - Bến Dược 9-Tier Tower & Trapdoors
   // ==========================================================================
   const ccW18Bronze: THREE.BufferGeometry[] = [];
   const ccW18Granite: THREE.BufferGeometry[] = [];
@@ -1404,7 +1404,7 @@ function buildCuChiTunnels(ctx: VietnamBuilderContext): void {
     makeMergedMesh('CuChiWave18Wood', ccW18Wood, ctx.materials.darkWood, false, true)
   );
   // ==========================================================================
-  // WAVE 23 REAL-PHOTO QC UPGRADES — Bếp Hoàng Cầm Smokeless Flue & Bamboo Shelter
+  // WAVE 23 REAL-PHOTO QC UPGRADES - Bếp Hoàng Cầm Smokeless Flue & Bamboo Shelter
   // ==========================================================================
   const w23CcWood: THREE.BufferGeometry[] = [];
   const w23CcNature: THREE.BufferGeometry[] = [];
@@ -1444,7 +1444,7 @@ function buildCuChiTunnels(ctx: VietnamBuilderContext): void {
     makeMergedMesh('CuChiWave23Wood', w23CcWood, ctx.materials.darkWood, false, true),
     makeMergedMesh('CuChiWave23Nature', w23CcNature, cuChiNatureMat, false, true)
   );
-  // P1 Địa Đạo Củ Chi & Đền Bến Dược Motif Upgrades (`MN-043`..`MN-052`) — seated directly on Bến Dược Tower plinth & Memorial Hall facade!
+  // P1 Địa Đạo Củ Chi & Đền Bến Dược Motif Upgrades (`MN-043`..`MN-052`) - seated directly on Bến Dược Tower plinth & Memorial Hall facade!
   const ccMotifStone = new THREE.Mesh(
     mergeNormalized([
       ...createAncientStoneLanternParts(bx - 6.2, by + 0.08, bz - 12.5, 0.95),

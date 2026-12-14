@@ -26,9 +26,9 @@ import {
 } from '../../../textures/hanoiIconsPbrTextures';
 
 /**
- * Core Hanoi Heritage Icons Museum Builder — implements all 128 QC items:
- *   - Chùa Một Cột — Liên Hoa Đài & Hồ Linh Chiểu (`MC-01..32`) at (-48, 22)
- *   - Chính Điện Tam Bảo — Chùa Diên Hựu (`DH-01..32`) at (-48, 43.5)
+ * Core Hanoi Heritage Icons Museum Builder - implements all 128 QC items:
+ *   - Chùa Một Cột - Liên Hoa Đài & Hồ Linh Chiểu (`MC-01..32`) at (-48, 22)
+ *   - Chính Điện Tam Bảo - Chùa Diên Hựu (`DH-01..32`) at (-48, 43.5)
  *   - Tháp Rùa & Hồ Hoàn Kiếm (`TR-01..32`) at (52, 22)
  *   - Cầu Thê Húc, Đắc Nguyệt Lâu, Trấn Ba Đình, Tháp Bút & Đài Nghiên (`TH-01..32`) at (73..102, 3..14)
  *
@@ -121,7 +121,7 @@ export function buildOnePillarPagodaComplex(
   }
 
   // --------------------------------------------------------------------------
-  // 2. MONOLITHIC 2-DRUM STONE PILLAR (MC-01..MC-04) — Clean footing, ZERO spiky collar!
+  // 2. MONOLITHIC 2-DRUM STONE PILLAR (MC-01..MC-04) - Clean footing, ZERO spiky collar!
   // --------------------------------------------------------------------------
   // Submerged + waterline square-to-round granite footing
   atlasParts.push(
@@ -431,7 +431,7 @@ export function buildOnePillarPagodaComplex(
   }
 
   // --------------------------------------------------------------------------
-  // 8. CHÍNH ĐIỆN TAM BẢO — CHÙA DIÊN HỰU AT (-48, 43.5) (DH-01..DH-32)
+  // 8. CHÍNH ĐIỆN TAM BẢO - CHÙA DIÊN HỰU AT (-48, 43.5) (DH-01..DH-32)
   // Full 3-bay enclosed Northern Vietnamese sanctuary facing North (-Z) toward camera at (-48, 34.5)!
   // --------------------------------------------------------------------------
   const dhX = -48.0;
@@ -453,7 +453,7 @@ export function buildOnePillarPagodaComplex(
   // 30×30cm Bát Tràng terracotta floor inside sanctuary
   addTiledFloor(atlasParts, dhX, dhZ, hallW, hallD, dhFloorY + 0.02, 8, 6, 'batTrangFloor');
 
-  // Enclosed warm ochre-plastered side & back walls (DH-01..04) — North face open 3-bay veranda so interior is completely visible!
+  // Enclosed warm ochre-plastered side & back walls (DH-01..04) - North face open 3-bay veranda so interior is completely visible!
   const wallH = 4.25;
   atlasParts.push(
     makeReliefBox(hallW, wallH, 0.42, 'weatheredLimeStucco', dhX, dhFloorY + wallH * 0.5, dhZ + hallD * 0.5 - 0.21), // Back South wall
@@ -488,7 +488,7 @@ export function buildOnePillarPagodaComplex(
     );
   }
 
-  // Grand double-eave curved mossy terracotta roof with dark timber soffit (WELL above the Hoành Phi — zero clipping!)
+  // Grand double-eave curved mossy terracotta roof with dark timber soffit (WELL above the Hoành Phi - zero clipping!)
   const dhRoofY = dhFloorY + wallH + 0.05;
   addVietnameseRoofWithSoffit(
     atlasParts,
@@ -724,7 +724,7 @@ export function buildOnePillarPagodaComplex(
     addVietnameseRoofWithSoffit(atlasParts, bx, by + 1.82, bz, 1.85, 1.35, 0.55, 0.35, 0.65, 0.22);
   }
 
-  // 011-012. Traditional Quán Trà Sen (Lotus Tea Pavilion) area expansion at SE courtyard (-26, 35.5 — outside pond!)
+  // 011-012. Traditional Quán Trà Sen (Lotus Tea Pavilion) area expansion at SE courtyard (-26, 35.5 - outside pond!)
   const teaX = cx + 22.0; // -26.0
   const teaZ = cz + 13.5; // 35.5
   const teaY = ctx.getHeight(teaX, teaZ);
@@ -1179,7 +1179,7 @@ export function buildOnePillarPagodaComplex(
   const opcW3Bronze: THREE.BufferGeometry[] = [];
   const opcW3Glow: THREE.BufferGeometry[] = [];
 
-  // 401-403, 449. West Nhà Tổ ancestral shrine pavilion (-74.5, 30.5 — cleanly West of West timber gallery!), altar, censer & rainwater jars
+  // 401-403, 449. West Nhà Tổ ancestral shrine pavilion (-74.5, 30.5 - cleanly West of West timber gallery!), altar, censer & rainwater jars
   const ntX = -74.5;
   const ntZ = 30.5;
   const ntY = ctx.getHeight(ntX, ntZ);
@@ -1806,7 +1806,7 @@ export function buildOnePillarPagodaComplex(
   if (opcW5GlowMesh) group.add(opcW5GlowMesh);
 
   // =================================================================================================
-  // WAVE 15 REAL-PHOTO ARCHITECTURAL DETAIL UPGRADE — CHÙA MỘT CỘT (DIÊN HỰU TỰ)
+  // WAVE 15 REAL-PHOTO ARCHITECTURAL DETAIL UPGRADE - CHÙA MỘT CỘT (DIÊN HỰU TỰ)
   // Batched low-poly architectural detailing (castShadow = false, 0 new materials)
   // =================================================================================================
   const opcW15Atlas: THREE.BufferGeometry[] = [];
@@ -1880,7 +1880,7 @@ export function buildOnePillarPagodaComplex(
   if (opcW15GoldMesh) group.add(opcW15GoldMesh);
 
   // =================================================================================================
-  // WAVE 21 REAL-PHOTO ARCHITECTURAL DETAIL UPGRADE — CHÙA MỘT CỘT POND STEPS & BODHI SHRINE ALTAR
+  // WAVE 21 REAL-PHOTO ARCHITECTURAL DETAIL UPGRADE - CHÙA MỘT CỘT POND STEPS & BODHI SHRINE ALTAR
   // Batched low-poly detailing (castShadow = false, 0 new materials, <= +1,200 tris)
   // =================================================================================================
   const opcW21Atlas: THREE.BufferGeometry[] = [];
@@ -2007,7 +2007,7 @@ export function buildOnePillarPagodaComplex(
   if (opcW21GlowMesh) group.add(opcW21GlowMesh);
 
   // =================================================================================================
-  // WAVE 25 REAL-PHOTO QC UPGRADE — CHÙA MỘT CỘT INCENSE CAULDRONS, STONE RAILINGS & BONSAI PLANTERS
+  // WAVE 25 REAL-PHOTO QC UPGRADE - CHÙA MỘT CỘT INCENSE CAULDRONS, STONE RAILINGS & BONSAI PLANTERS
   // Batched low-poly micro-details (castShadow = false, 0 new materials, net tris <= 0 via trims)
   // =================================================================================================
   const w25OpcAtlas: THREE.BufferGeometry[] = [];
@@ -2096,7 +2096,7 @@ export function buildOnePillarPagodaComplex(
 
 /**
  * ============================================================================
- * PART 2: HỒ HOÀN KIẾM — THÁP RÙA — CẦU THÊ HÚC — ĐẮC NGUYỆT LÂU — TRẤN BA ĐÌNH — THÁP BÚT & ĐÀI NGHIÊN
+ * PART 2: HỒ HOÀN KIẾM - THÁP RÙA - CẦU THÊ HÚC - ĐẮC NGUYỆT LÂU - TRẤN BA ĐÌNH - THÁP BÚT & ĐÀI NGHIÊN
  * Implements TR-01..TR-32 & TH-01..TH-32
  * ============================================================================
  */

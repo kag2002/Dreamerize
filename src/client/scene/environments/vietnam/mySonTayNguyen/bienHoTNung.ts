@@ -192,7 +192,7 @@ export function buildBienHoTNungComplex(ctx: VietnamBuilderContext): THREE.Group
 
   // --------------------------------------------------------------------------
   // 4. SMOOTH SOARING CONCAVE HYPERBOLIC AXE-BLADE (*LƯỠI RÌU*) THATCH ROOF + SỪNG NÓC FINIALS (NR-01..12, TN-15..16)
-  // Smooth extruded hyperbolic profile — ZERO blocky stair-step edges!
+  // Smooth extruded hyperbolic profile - ZERO blocky stair-step edges!
   // --------------------------------------------------------------------------
   const roofBaseY = deckY + hallH - 0.55; // Overlaps below wall top plate -> ZERO light gap! (NR-04)
   const roofH = 14.8;

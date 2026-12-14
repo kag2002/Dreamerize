@@ -581,7 +581,7 @@ function buildBaDinhMausoleumComplex(
   const plazaY = baseY - 0.08;
   const skirtDepth = 4.6;
 
-  // Material accumulators — strictly reusing ctx.materials.* & canonical vertex-color library
+  // Material accumulators - strictly reusing ctx.materials.* & canonical vertex-color library
   const heroGranitePb = new PartsBuilder(); // HERO 1 (castShadow = true)
   const heroPalaceOchrePb = new PartsBuilder(); // HERO 2 (castShadow = true)
 
@@ -1980,7 +1980,7 @@ function buildHanoiOperaLongBienComplex(
     { x: 1068, z: -188, r: 42 }
   );
 
-  // Material accumulators — ONLY 2 hero meshes (`heroOperaPb`, `heroBridgeTrussPb`) cast shadows!
+  // Material accumulators - ONLY 2 hero meshes (`heroOperaPb`, `heroBridgeTrussPb`) cast shadows!
   const heroOperaPb = new PartsBuilder(); // HERO 3 (castShadow = true)
   const heroBridgeTrussPb = new PartsBuilder(); // HERO 4 (castShadow = true)
 

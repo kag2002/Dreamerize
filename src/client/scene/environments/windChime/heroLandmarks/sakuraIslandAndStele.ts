@@ -181,7 +181,7 @@ export /**
  * - 9 flared buttress roots gripping mossy boulders + twisted fluted trunk + sacred shimenawa rope & white shide
  * - 4 wooden tsue prop crutches supporting long eye-level weeping boughs
  * - 4 branching levels (trunk -> 7 primary -> 21 secondary -> 48 tertiary -> outer twigs)
- * - Layered 3-tone blossom clusters (snow-white, sakura pink, deep rose heart — ZERO solid spheres)
+ * - Layered 3-tone blossom clusters (snow-white, sakura pink, deep rose heart - ZERO solid spheres)
  * - 144 branch-attached Furin wind chimes with cords & tanzaku + 6 hero close-up Furin chimes
  * - Radial 650-petal fallen blossom carpet
  */
@@ -705,7 +705,7 @@ function buildMonumentalHeroSakuraIsland(
     treeGroup.add(wisteriaInst);
   }
 
-  // 3. Layered 3-Tone Sakura Blossom Canopy (InstancedMesh — ZERO solid spheres!)
+  // 3. Layered 3-Tone Sakura Blossom Canopy (InstancedMesh - ZERO solid spheres!)
   const crownSprayGeo = ctx.createBotanicalCanopyCardClusterGeometry(3.15, 2.25, 0);
   const crownInst = new THREE.InstancedMesh(crownSprayGeo, mats.sakuraBlossom, blossomAnchors.length);
   crownInst.name = 'HeroSakuraCanopyBlossoms';

@@ -19,7 +19,7 @@ import {
 } from '../../../textures/mySonTayNguyenPbrTextures';
 
 /**
- * Thánh Địa Mỹ Sơn & Nhà Rông Tây Nguyên — Biển Hồ T'Nưng Museum Builder
+ * Thánh Địa Mỹ Sơn & Nhà Rông Tây Nguyên - Biển Hồ T'Nưng Museum Builder
  * Implements all 128 visual QC items:
  *   - Thánh Địa Mỹ Sơn Kalan Towers, Rubbed Brick & Valley (`MS-01..32`)
  *   - Mỹ Sơn False Doors, Kala-Makara Tympanum, Linga-Yoni & Mandapa (`MR-01..32`)
@@ -275,7 +275,7 @@ export function addArticulatedChamKalan(
       );
     }
   }
-  // Sculpted recessed flame-arch false doors (*cửa giả*) on blind faces (North, South, West — and East if no portal)
+  // Sculpted recessed flame-arch false doors (*cửa giả*) on blind faces (North, South, West - and East if no portal)
   const fdW = w * 0.42;
   const fdH = bodyH * 0.72;
   for (const sz of [-1, 1]) {

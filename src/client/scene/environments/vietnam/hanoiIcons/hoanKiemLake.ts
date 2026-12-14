@@ -26,9 +26,9 @@ import {
 } from '../../../textures/hanoiIconsPbrTextures';
 
 /**
- * Core Hanoi Heritage Icons Museum Builder — implements all 128 QC items:
- *   - Chùa Một Cột — Liên Hoa Đài & Hồ Linh Chiểu (`MC-01..32`) at (-48, 22)
- *   - Chính Điện Tam Bảo — Chùa Diên Hựu (`DH-01..32`) at (-48, 43.5)
+ * Core Hanoi Heritage Icons Museum Builder - implements all 128 QC items:
+ *   - Chùa Một Cột - Liên Hoa Đài & Hồ Linh Chiểu (`MC-01..32`) at (-48, 22)
+ *   - Chính Điện Tam Bảo - Chùa Diên Hựu (`DH-01..32`) at (-48, 43.5)
  *   - Tháp Rùa & Hồ Hoàn Kiếm (`TR-01..32`) at (52, 22)
  *   - Cầu Thê Húc, Đắc Nguyệt Lâu, Trấn Ba Đình, Tháp Bút & Đài Nghiên (`TH-01..32`) at (73..102, 3..14)
  *
@@ -112,7 +112,7 @@ export function buildHoanKiemComplex(ctx: VietnamBuilderContext): THREE.Group {
   }
 
   // --------------------------------------------------------------------------
-  // 2. THÁP RÙA — ICONIC WEATHERED 3-TIER + SOLIDLY ANCHORED TIER 4 CROWN (TR-01..TR-24)
+  // 2. THÁP RÙA - ICONIC WEATHERED 3-TIER + SOLIDLY ANCHORED TIER 4 CROWN (TR-01..TR-24)
   // Rectangular footprint: Long sides (North/South, X-axis) = 6.2m (3 pointed arches: narrow-wide-narrow)
   //                        Short sides (East/West, Z-axis) = 4.5m (2 pointed arches)
   // --------------------------------------------------------------------------
@@ -294,7 +294,7 @@ export function buildHoanKiemComplex(ctx: VietnamBuilderContext): THREE.Group {
   );
 
   // --------------------------------------------------------------------------
-  // 3. CẦU THÊ HÚC — VIBRANT VERMILION-SCARLET CURVED WOODEN BRIDGE (TH-01..TH-08)
+  // 3. CẦU THÊ HÚC - VIBRANT VERMILION-SCARLET CURVED WOODEN BRIDGE (TH-01..TH-08)
   // Spanning x = 80.5 (Đảo Ngọc / Đắc Nguyệt Lâu) to x = 100.5 (East shore) along z = 3.0
   // --------------------------------------------------------------------------
   const ngocZ = 3.0;
@@ -384,7 +384,7 @@ export function buildHoanKiemComplex(ctx: VietnamBuilderContext): THREE.Group {
   }
 
   // --------------------------------------------------------------------------
-  // 4. ĐẮC NGUYỆT LÂU — COMMANDING 2-TIER MOON-GAZING GATE ON-AXIS AT (79.8, 3.0) (TH-09..TH-14)
+  // 4. ĐẮC NGUYỆT LÂU - COMMANDING 2-TIER MOON-GAZING GATE ON-AXIS AT (79.8, 3.0) (TH-09..TH-14)
   // --------------------------------------------------------------------------
   const ngocY = Math.max(VIETNAM_WATER_LEVEL + 0.85, ctx.getHeight(76.5, ngocZ));
   const dnlX = 79.8;
@@ -454,7 +454,7 @@ export function buildHoanKiemComplex(ctx: VietnamBuilderContext): THREE.Group {
   goldParts.push(...dnlFin.goldParts);
 
   // --------------------------------------------------------------------------
-  // 5. TRẤN BA ĐÌNH — OPEN-AIR 4-SIDED WAVE-QUELLING PAVILION ON ĐẢO NGỌC (73.4, 3.0) (TH-15..TH-20)
+  // 5. TRẤN BA ĐÌNH - OPEN-AIR 4-SIDED WAVE-QUELLING PAVILION ON ĐẢO NGỌC (73.4, 3.0) (TH-15..TH-20)
   // Completely replaces the blank windowless white cube!
   // --------------------------------------------------------------------------
   const tbdX = 73.4;
@@ -631,7 +631,7 @@ export function buildHoanKiemComplex(ctx: VietnamBuilderContext): THREE.Group {
   brushNib.translate(butX, tierY, butZ);
   atlasParts.push(brushNib);
 
-  // ĐÀI NGHIÊN (Inkslab Gate) at (97.2, 12.2) — Masonry archway with couplets + hollowed half-peach dark stone inkslab on 3 sculpted stone toads (Ba Con Thiềm Thừ)!
+  // ĐÀI NGHIÊN (Inkslab Gate) at (97.2, 12.2) - Masonry archway with couplets + hollowed half-peach dark stone inkslab on 3 sculpted stone toads (Ba Con Thiềm Thừ)!
   const dnX = 97.2;
   const dnZ = 12.2;
   const dnY = ctx.getHeight(dnX, dnZ);
@@ -1209,13 +1209,13 @@ export function buildHoanKiemComplex(ctx: VietnamBuilderContext): THREE.Group {
   if (hkW5GlowMesh) group.add(hkW5GlowMesh);
 
   // =================================================================================================
-  // WAVE 15 REAL-PHOTO ARCHITECTURAL DETAIL UPGRADE — THÁP RÙA, CẦU THÊ HÚC, ĐỀN NGỌC SƠN, THÁP BÚT & ĐÀI NGHIÊN
+  // WAVE 15 REAL-PHOTO ARCHITECTURAL DETAIL UPGRADE - THÁP RÙA, CẦU THÊ HÚC, ĐỀN NGỌC SƠN, THÁP BÚT & ĐÀI NGHIÊN
   // Batched low-poly architectural detailing (castShadow = false, 0 new materials)
   // =================================================================================================
   const hkW15Atlas: THREE.BufferGeometry[] = [];
   const hkW15Gold: THREE.BufferGeometry[] = [];
 
-  // 1. THÁP RÙA — Gothic-Vietnamese arch moldings (viền cửa cuốn nhọn), corner crenellation piers, hip ribs & rooftop star medallion
+  // 1. THÁP RÙA - Gothic-Vietnamese arch moldings (viền cửa cuốn nhọn), corner crenellation piers, hip ribs & rooftop star medallion
   const trArchTiers = [
     { ty: t1Y, w: 6.2, d: 4.5, h: t1H },
     { ty: t2Y, w: 5.0, d: 3.6, h: t2H }
@@ -1309,7 +1309,7 @@ export function buildHoanKiemComplex(ctx: VietnamBuilderContext): THREE.Group {
     }
   }
 
-  // 2. CẦU THÊ HÚC — Crimson lotus-bud railing post finials, under-arch knee-braces & ceremonial bridgehead newel piers/plaques
+  // 2. CẦU THÊ HÚC - Crimson lotus-bud railing post finials, under-arch knee-braces & ceremonial bridgehead newel piers/plaques
   for (let i = 0; i <= spans; i++) {
     const t = i / spans;
     const x = brStartX + t * brLen;
@@ -1349,7 +1349,7 @@ export function buildHoanKiemComplex(ctx: VietnamBuilderContext): THREE.Group {
     new THREE.BoxGeometry(0.04, 0.44, 0.76).translate(brEndX + 0.74, deckBaseY + 0.95, ngocZ + brW * 0.5 + 0.35)
   );
 
-  // 3. ĐỀN NGỌC SƠN — Đắc Nguyệt Lâu Moon Oculus moldings, Trấn Ba Đình eave brackets (kẻ hiền) & Sanctuary eave frieze
+  // 3. ĐỀN NGỌC SƠN - Đắc Nguyệt Lâu Moon Oculus moldings, Trấn Ba Đình eave brackets (kẻ hiền) & Sanctuary eave frieze
   for (const sx of [-1, 1]) {
     for (const sy of [-0.56, 0.56]) {
       hkW15Gold.push(new THREE.BoxGeometry(0.06, 0.06, 0.76).translate(dnlX + sx * 1.31, dnlUpperY + 0.88 + sy, ngocZ));
@@ -1426,7 +1426,7 @@ export function buildHoanKiemComplex(ctx: VietnamBuilderContext): THREE.Group {
   if (hkW15GoldMesh) group.add(hkW15GoldMesh);
 
   // =================================================================================================
-  // WAVE 21 REAL-PHOTO ARCHITECTURAL DETAIL UPGRADE — WATERFRONT BENCHES/LAMPPOSTS, ĐỀN NGỌC SƠN ALTAR,
+  // WAVE 21 REAL-PHOTO ARCHITECTURAL DETAIL UPGRADE - WATERFRONT BENCHES/LAMPPOSTS, ĐỀN NGỌC SƠN ALTAR,
   // TRẤN BA ĐÌNH LAKESIDE STONE STEPS & THÁP RÙA MOSSY EMBANKMENT BOULDERS
   // Batched low-poly detailing (castShadow = false, 0 new materials, <= +3,700 tris)
   // =================================================================================================
@@ -1435,7 +1435,7 @@ export function buildHoanKiemComplex(ctx: VietnamBuilderContext): THREE.Group {
   const hkW21Bronze: THREE.BufferGeometry[] = [];
   const hkW21Glow: THREE.BufferGeometry[] = [];
 
-  // 1. HỒ HOÀN KIẾM WATERFRONT STONE BENCHES — Kept on dry outer promenade (`x >= 103.5`), clear of superellipse Kè Đá water!
+  // 1. HỒ HOÀN KIẾM WATERFRONT STONE BENCHES - Kept on dry outer promenade (`x >= 103.5`), clear of superellipse Kè Đá water!
   for (const bz of [8.5, 13.5, 18.5, 23.5]) {
     const bx = 104.2;
     const by = ctx.getHeight(bx, bz);
@@ -1535,7 +1535,7 @@ export function buildHoanKiemComplex(ctx: VietnamBuilderContext): THREE.Group {
     makeReliefBox(0.64, 0.34, 0.18, 'monolithicStoneDrum', ngocSanctX + 3.68, ngocSanctY + 0.17, 3.0 + 1.46)
   );
 
-  // 4. TRẤN BA ĐÌNH LAKESIDE STONE STEPS — Two 4-step weathered granite water-access flights (South & North quay flanks)
+  // 4. TRẤN BA ĐÌNH LAKESIDE STONE STEPS - Two 4-step weathered granite water-access flights (South & North quay flanks)
   for (const [stepX, sideZ] of [[76.0, 1], [75.6, -1]] as const) {
     const edgeZ = ngocZ + sideZ * 4.65;
     for (let st = 0; st < 4; st++) {
@@ -1557,7 +1557,7 @@ export function buildHoanKiemComplex(ctx: VietnamBuilderContext): THREE.Group {
     }
   }
 
-  // 5. THÁP RÙA ISLET (GÒ RÙA) MOSSY EMBANKMENT BOULDERS — Varied multi-tier craggy riprap & mossy turf cushions
+  // 5. THÁP RÙA ISLET (GÒ RÙA) MOSSY EMBANKMENT BOULDERS - Varied multi-tier craggy riprap & mossy turf cushions
   const w21Rand = mulberry32(21377);
   let boulderCount = 0;
   for (let i = 0; i < 18 && boulderCount < 12; i++) {
@@ -1601,7 +1601,7 @@ export function buildHoanKiemComplex(ctx: VietnamBuilderContext): THREE.Group {
   if (hkW21GlowMesh) group.add(hkW21GlowMesh);
 
   // =================================================================================================
-  // WAVE 25 REAL-PHOTO QC UPGRADE — ĐỀN NGỌC SƠN / LẦU ĐẮC NGUYỆT PLAQUES, CENSERS & LAKESIDE BOLLARDS
+  // WAVE 25 REAL-PHOTO QC UPGRADE - ĐỀN NGỌC SƠN / LẦU ĐẮC NGUYỆT PLAQUES, CENSERS & LAKESIDE BOLLARDS
   // Batched low-poly micro-details (castShadow = false, 0 new materials, net tris <= 0 via trims)
   // =================================================================================================
   const w25HkAtlas: THREE.BufferGeometry[] = [];

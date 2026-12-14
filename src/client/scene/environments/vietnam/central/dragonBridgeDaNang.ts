@@ -431,7 +431,7 @@ function buildDragonBridgeDaNang(
   addBox(goldParts, 4.6, 0.35, 3.1, hx + 2.2, hy + 1.4, hz);
   addBox(goldParts, 4.0, 0.28, 2.2, hx + 2.8, hy - 2.1, hz, 0, 0, -0.22);
 
-  // Iconic Lý-Dynasty Flat CNC Steel Crown Scroll (*Mào bản thép dẹt cuộn tròn* — replacing TubeGeometry!)
+  // Iconic Lý-Dynasty Flat CNC Steel Crown Scroll (*Mào bản thép dẹt cuộn tròn* - replacing TubeGeometry!)
   const crownFlatShape = new THREE.Shape();
   crownFlatShape.moveTo(1.8, 2.0);
   crownFlatShape.quadraticCurveTo(0.2, 5.2, -1.5, 6.2);
@@ -446,7 +446,7 @@ function buildDragonBridgeDaNang(
     goldParts.push(cPlate);
   }
 
-  // 6 Pairs of Swept Flat CNC Steel Flame-Mane Blades (*Lưỡi bờm thép dẹt xếp lớp* — replacing tubes!)
+  // 6 Pairs of Swept Flat CNC Steel Flame-Mane Blades (*Lưỡi bờm thép dẹt xếp lớp* - replacing tubes!)
   const bladeShape = new THREE.Shape();
   bladeShape.moveTo(0.6, -0.45);
   bladeShape.quadraticCurveTo(-2.4, 0.95, -5.2, 0.25);
@@ -1116,7 +1116,7 @@ function buildDragonBridgeDaNang(
   w17DbSteelM.castShadow = false;
   group.add(w17DbGoldM, w17DbMarbleM, w17DbSteelM);
 
-  // Wave 23 Real-Photo QC Upgrades (Cầu Rồng Đà Nẵng — Bờ Đông Cầu Tình Yêu):
+  // Wave 23 Real-Photo QC Upgrades (Cầu Rồng Đà Nẵng - Bờ Đông Cầu Tình Yêu):
   // North-railing Love Lock Pier heart-shaped red lantern posts with wrought-iron branch arms,
   // gilded base collars, and clustered brass & crimson love padlocks clipped along both pier railings!
   const w23DbPost: THREE.BufferGeometry[] = [];
@@ -1162,7 +1162,7 @@ function buildDragonBridgeDaNang(
   w23DbCrimM.castShadow = false;
   group.add(w23DbPostM, w23DbHeartM, w23DbGoldM, w23DbCrimM);
 
-  // Wave 28 Real-Photo QC Upgrades (Cầu Rồng Đà Nẵng — Trần Hưng Đạo East-Bank Promenade):
+  // Wave 28 Real-Photo QC Upgrades (Cầu Rồng Đà Nẵng - Trần Hưng Đạo East-Bank Promenade):
   // 4 grounded riverside granite-and-timber viewing benches facing the Dragon's Head & Han River,
   // plus 6 dragon-fire safety bollards with reflective golden collar bands & linking safety rails!
   const w28DbStone: THREE.BufferGeometry[] = [];

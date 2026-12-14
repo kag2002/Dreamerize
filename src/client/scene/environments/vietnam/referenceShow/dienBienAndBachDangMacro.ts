@@ -220,7 +220,7 @@ export function buildDienBienHighlandCitadelMacro(
   }
   addBoxPart(metalParts, 0.95, 1.35, 1.65, bunkerX + 2.25, bunkerY + 0.8, bunkerZ + 2.4); // radio & cipher transmitter rack
   addBoxPart(metalParts, 0.85, 1.45, 1.25, bunkerX + 2.25, bunkerY + 0.85, bunkerZ - 2.4); // steel operations filing cabinet
-  // Monumental terracotta-stone Victory Relief Wall & Historical Stele beside the trench entrance (`HV-NEW-MB-10` — ref 117)
+  // Monumental terracotta-stone Victory Relief Wall & Historical Stele beside the trench entrance (`HV-NEW-MB-10` - ref 117)
   addBoxPart(stoneParts, 5.4, 2.85, 0.65, bunkerX + 5.2, bunkerY + 1.42, bunkerZ + 11.2);
   timberParts.push(...createBasReliefPanelParts(bunkerX + 5.2, bunkerY + 1.55, bunkerZ + 11.58, 4.6, 1.95, 0, 'lich_su'));
   tagMotifIds(dbGroup, [

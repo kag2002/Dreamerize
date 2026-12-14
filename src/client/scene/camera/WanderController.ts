@@ -83,15 +83,15 @@ export class WanderController {
   ) {
     this.camera = camera;
 
-    this.cruiseSpeed = options.cruiseSpeed ?? 9.0; // Calm scenic glide speed
+    this.cruiseSpeed = options.cruiseSpeed ?? 4.2; // Gentle, eye-friendly scenic glide speed
     this.wanderDistance = options.wanderDistance ?? 8.0;
     this.wanderRadius = options.wanderRadius ?? 3.5;
-    this.wanderJitterRate = options.wanderJitterRate ?? 2.0;
+    this.wanderJitterRate = options.wanderJitterRate ?? 0.75;
     this.lookAheadTime = options.lookAheadTime ?? 2.5; // 2.5s lookahead
     this.minClearance = options.minClearance ?? 3.0; // >= 3.0m safety clearance
     this.cruiseClearance = options.cruiseClearance ?? 7.0;
-    this.maxRoll = options.maxRoll ?? 0.12; // rad (~6.9 deg)
-    this.rollFactor = options.rollFactor ?? 0.35;
+    this.maxRoll = options.maxRoll ?? 0.0; // Zero horizon tilt to prevent motion sickness
+    this.rollFactor = options.rollFactor ?? 0.0;
 
     const deg85Rad = (85 * Math.PI) / 180;
     this.minPitch = options.minPitch ?? -deg85Rad;
@@ -575,14 +575,18 @@ export class WanderController {
       Math.min(effectiveMaxRoll, yawRate * effectiveRollFactor)
     );
 
-    // Smooth yaw, pitch, and roll
-    const yawSmoothing = 1 - Math.exp(-(this.cinematicMode ? 2.2 : 3.5) * dt);
-    this.yaw += deltaYaw * yawSmoothing;
+    // Ultra-gentle, rate-limited yaw/pitch/roll smoothing to prevent motion sickness on direction changes
+    const yawSmoothing = 1 - Math.exp(-(this.cinematicMode ? 0.4 : 0.55) * dt);
+    const maxYawStep = (this.cinematicMode ? 0.10 : 0.12) * dt; // <= ~6.8 deg/s
+    const yawStep = Math.max(-maxYawStep, Math.min(maxYawStep, deltaYaw * yawSmoothing));
+    this.yaw += yawStep;
 
-    const pitchSmoothing = 1 - Math.exp(-(this.cinematicMode ? 2.0 : 3.0) * dt);
-    this.pitch += (targetPitch - this.pitch) * pitchSmoothing;
+    const pitchSmoothing = 1 - Math.exp(-(this.cinematicMode ? 0.4 : 0.5) * dt);
+    const maxPitchStep = 0.08 * dt;
+    const pitchStep = Math.max(-maxPitchStep, Math.min(maxPitchStep, (targetPitch - this.pitch) * pitchSmoothing));
+    this.pitch += pitchStep;
 
-    const rollSmoothing = 1 - Math.exp(-4.5 * dt);
+    const rollSmoothing = 1 - Math.exp(-1.6 * dt);
     this.roll += (targetRoll - this.roll) * rollSmoothing;
 
     this.previousYaw = this.yaw;

@@ -211,7 +211,7 @@ export function buildDongHoArchitecture(
   };
 
   // ============================================================================
-  // 1. ZONE 1 — CỔNG LÀNG ĐÔNG HỒ (Village Welcome Gate at (0, 108))
+  // 1. ZONE 1 - CỔNG LÀNG ĐÔNG HỒ (Village Welcome Gate at (0, 108))
   // ============================================================================
   {
     const gx = 0;
@@ -279,7 +279,7 @@ export function buildDongHoArchitecture(
   }
 
   // ============================================================================
-  // 2. ZONE 2 — MÁI ĐÌNH LÀNG, TRỐNG HỘI TƯƠNG TÁC & CỜ HỘI (at (0, 0))
+  // 2. ZONE 2 - MÁI ĐÌNH LÀNG, TRỐNG HỘI TƯƠNG TÁC & CỜ HỘI (at (0, 0))
   // ============================================================================
   let drumPulse = 0;
   let drumRingProgress = 1.0;
@@ -405,7 +405,7 @@ export function buildDongHoArchitecture(
   }
 
   // ============================================================================
-  // 3. ZONE 3 — LŨY TRE LÀNG & CÂY RƠM VÀNG (at (-64, -8))
+  // 3. ZONE 3 - LŨY TRE LÀNG & CÂY RƠM VÀNG (at (-64, -8))
   // ============================================================================
   {
     const culmGeo = track(new THREE.CylinderGeometry(0.11, 0.16, 6.2, 6));
@@ -473,7 +473,7 @@ export function buildDongHoArchitecture(
   }
 
   // ============================================================================
-  // 4. ZONE 4 — CẦU GỖ CONG HỒ SEN (Curved Woodblock Bridge at (80, -12))
+  // 4. ZONE 4 - CẦU GỖ CONG HỒ SEN (Curved Woodblock Bridge at (80, -12))
   // ============================================================================
   {
     const bx = MOON_REFLECTION_CENTER.x - 24.0;
@@ -518,7 +518,7 @@ export function buildDongHoArchitecture(
   }
 
   // ============================================================================
-  // 5. ZONE 5 — CỔNG TRÒN TỨ BÌNH (Scholar Moon-Gate at (-66, -116))
+  // 5. ZONE 5 - CỔNG TRÒN TỨ BÌNH (Scholar Moon-Gate at (-66, -116))
   // ============================================================================
   {
     const mx = -66;
@@ -546,7 +546,7 @@ export function buildDongHoArchitecture(
   }
 
   // ============================================================================
-  // 6. ZONE 6 — NÚI BÌNH PHONG KHẮC GỖ & CỜ SỬ THI (at (62, -110))
+  // 6. ZONE 6 - NÚI BÌNH PHONG KHẮC GỖ & CỜ SỬ THI (at (62, -110))
   // ============================================================================
   {
     const peaks: { x: number; z: number; r: number; h: number; mat: THREE.ShaderMaterial }[] = [

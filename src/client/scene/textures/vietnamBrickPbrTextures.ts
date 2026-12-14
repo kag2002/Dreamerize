@@ -166,7 +166,7 @@ function buildPbrSet(
 }
 
 /**
- * 1. Rubbed mortarless Chăm Pa terracotta brick (*Gạch Chăm mài chập* — Mỹ Sơn, Poshanư, Ponagar):
+ * 1. Rubbed mortarless Chăm Pa terracotta brick (*Gạch Chăm mài chập* - Mỹ Sơn, Poshanư, Ponagar):
  * Ultra-tight hair-thin joints, warm burnt-orange/terracotta clay courses with dark tropical rain-soot
  * weathering and olive-moss pockets along ledges.
  */
@@ -251,7 +251,7 @@ export function createChamRubbedBrickPbrTextures(opts: PbrTextureOptions = {}): 
 }
 
 /**
- * 2. Unplastered Marseille red-orange clay brickwork (*Gạch đỏ Marseille* — Nhà Thờ Đức Bà Sài Gòn):
+ * 2. Unplastered Marseille red-orange clay brickwork (*Gạch đỏ Marseille* - Nhà Thờ Đức Bà Sài Gòn):
  * Crisp running-bond coursed red-terracotta bricks with clean pale-grey recessed mortar lines.
  */
 export function createMarseilleBrickPbrTextures(opts: PbrTextureOptions = {}): PbrTextureSet {
@@ -313,7 +313,7 @@ export function createMarseilleBrickPbrTextures(opts: PbrTextureOptions = {}): P
 }
 
 /**
- * 3. Aged Vietnamese Imperial Citadel brick (*Gạch vồ cổ rêu mốc* — Đoan Môn, Ngọ Môn Huế, Cột Cờ Hà Nội):
+ * 3. Aged Vietnamese Imperial Citadel brick (*Gạch vồ cổ rêu mốc* - Đoan Môn, Ngọ Môn Huế, Cột Cờ Hà Nội):
  * Weathered brownish-grey kiln-fired large bricks with vertical black monsoon runoff and muted moss.
  */
 export function createImperialBrickPbrTextures(opts: PbrTextureOptions = {}): PbrTextureSet {
@@ -326,7 +326,7 @@ export function createImperialBrickPbrTextures(opts: PbrTextureOptions = {}): Pb
 
   const rows = 20;
   const cols = 7;
-  // Authentic cool weathered dusty grey-taupe Huế imperial bricks (*gạch vồ cổ* — Photo 2!)
+  // Authentic cool weathered dusty grey-taupe Huế imperial bricks (*gạch vồ cổ* - Photo 2!)
   const palette: Array<[number, number, number]> = [
     [114, 111, 106],
     [122, 117, 110],
@@ -384,7 +384,7 @@ export function createImperialBrickPbrTextures(opts: PbrTextureOptions = {}): Pb
 }
 
 /**
- * 4. Honeycomb vesicular laterite blocks (*Đá ong tổ ong* — Làng Cổ Đường Lâm, Đền Hùng):
+ * 4. Honeycomb vesicular laterite blocks (*Đá ong tổ ong* - Làng Cổ Đường Lâm, Đền Hùng):
  * Large rust-umber dressed blocks riddled with characteristic porous iron-oxide cavities & lime mortar.
  */
 export function createLateriteHoneycombPbrTextures(opts: PbrTextureOptions = {}): PbrTextureSet {
@@ -457,7 +457,7 @@ export function createLateriteHoneycombPbrTextures(opts: PbrTextureOptions = {})
 }
 
 /**
- * 5. Aged tropical Vietnamese lime plaster (*Tường vôi cổ loang rêu mốc* — Hội An, Tháp Rùa, Chùa Một Cột, Lăng Vua Hùng):
+ * 5. Aged tropical Vietnamese lime plaster (*Tường vôi cổ loang rêu mốc* - Hội An, Tháp Rùa, Chùa Một Cột, Lăng Vua Hùng):
  * Neutral high-value base (designed to multiply cleanly with material.color such as ochre or grey-white)
  * with realistic vertical monsoon runoff streaks, damp mottling, and subtle trowel texture.
  */
@@ -553,7 +553,7 @@ export function createBatTrangFloorPbrTextures(opts: PbrTextureOptions = {}): Pb
 }
 
 /**
- * 7a. Dense layered tropical thatch (*Mái cỏ tranh / lá cọ* — Nhà Rông, Nhà Sàn Thái, Chòi canh lúa):
+ * 7a. Dense layered tropical thatch (*Mái cỏ tranh / lá cọ* - Nhà Rông, Nhà Sàn Thái, Chòi canh lúa):
  * Fine vertical straw fibers with horizontal stepped bundle tiers and sunlit golden-ochre to weathered umber variation.
  */
 export function createThatchFiberPbrTextures(opts: PbrTextureOptions = {}): PbrTextureSet {
@@ -596,7 +596,7 @@ export function createThatchFiberPbrTextures(opts: PbrTextureOptions = {}): PbrT
 }
 
 /**
- * 7b. Woven split-bamboo lattice (*Phên nứa đan mắt cáo / xương cá* — Nhà Rông Kon Tum, vách nhà sàn):
+ * 7b. Woven split-bamboo lattice (*Phên nứa đan mắt cáo / xương cá* - Nhà Rông Kon Tum, vách nhà sàn):
  */
 export function createBambooWeavePbrTextures(opts: PbrTextureOptions = {}): PbrTextureSet {
   const size = opts.size ?? 256;
@@ -645,7 +645,7 @@ export function createBambooWeavePbrTextures(opts: PbrTextureOptions = {}): PbrT
 }
 
 /**
- * 8. Cast imperial bronze with verdigris green patina (*Đồng cổ patina xanh ngọc* — Cửu Đỉnh, Fansipan, Đỉnh đồng):
+ * 8. Cast imperial bronze with verdigris green patina (*Đồng cổ patina xanh ngọc* - Cửu Đỉnh, Fansipan, Đỉnh đồng):
  */
 export function createBronzeVerdigrisPbrTextures(opts: PbrTextureOptions = {}): PbrTextureSet {
   const size = opts.size ?? 256;
@@ -688,7 +688,7 @@ export function createBronzeVerdigrisPbrTextures(opts: PbrTextureOptions = {}): 
 }
 
 /**
- * 9. Fine aged Vietnamese Ironwood (*Gỗ Lim cổ trầm ấm* — columns, lintels, doors, carved brackets):
+ * 9. Fine aged Vietnamese Ironwood (*Gỗ Lim cổ trầm ấm* - columns, lintels, doors, carved brackets):
  * Rich satin-matte straight hardwood fibers with subtle natural board seams and zero harsh zebra striping.
  */
 export function createVietnameseIronwoodPbrTextures(opts: PbrTextureOptions = {}): PbrTextureSet {
@@ -747,7 +747,7 @@ export function createVietnameseIronwoodPbrTextures(opts: PbrTextureOptions = {}
 
 /**
  * 10. Organic weathered Tropical Banyan & Flamboyant Tree Bark (*Vỏ cây Đa & Phượng Vĩ*):
- * Warm grey-brown furrowed plates with natural lenticels and mossy crevices — no monochrome barcode stripes.
+ * Warm grey-brown furrowed plates with natural lenticels and mossy crevices - no monochrome barcode stripes.
  */
 export function createTropicalBanyanBarkPbrTextures(opts: PbrTextureOptions = {}): PbrTextureSet {
   const size = opts.size ?? 256;

@@ -74,7 +74,7 @@ interface SpriteSourceSpec {
 }
 
 const SCENERY_SPRITE_SPECS: Record<ScenerySpriteId, SpriteSourceSpec> = {
-  // Pure #FFFFFF Dong Ho woodblock world sheets — 'all' clears trapped white between stalks/roots/railings
+  // Pure #FFFFFF Dong Ho woodblock world sheets - 'all' clears trapped white between stalks/roots/railings
   banyan_sheet: {
     url: treesRiceSheetUrl,
     cropRect: { x: 0.005, y: 0.14, w: 0.30, h: 0.74 },
@@ -516,7 +516,7 @@ export function buildDongHoArtworkScenery(
   };
 
   // ============================================================================
-  // 1. GOLDEN SWAYING DONG HO RICE FIELDS (Expanded Zone 3 — Đồng Lúa at -104, -12)
+  // 1. GOLDEN SWAYING DONG HO RICE FIELDS (Expanded Zone 3 - Đồng Lúa at -104, -12)
   //    Proportional waist-to-shoulder golden rice height: 1.75m .. 2.35m
   // ============================================================================
   const riceSpots: [number, number, number, ScenerySpriteId][] = [
@@ -579,7 +579,7 @@ export function buildDongHoArtworkScenery(
   //    BANANA/ARECA PALMS (4.8-6.0m) ACROSS ALL 6 EXPANDED ZONES
   // ============================================================================
   const treePlacements: { x: number; z: number; h: number; sp: ScenerySpriteId; rot: number }[] = [
-    // Zone 1 — Cổng Làng & Chợ Tết (center 0, 92; Gate at 0, 108)
+    // Zone 1 - Cổng Làng & Chợ Tết (center 0, 92; Gate at 0, 108)
     { x: -24.0, z: 114.5, h: 13.2, sp: 'banyan_sheet', rot: 0.3 },
     { x: 24.5, z: 113.5, h: 12.2, sp: 'orig_banyan_065', rot: -0.35 },
     { x: -38.0, z: 96.0, h: 9.4, sp: 'bamboo_sheet', rot: 0.6 },
@@ -589,7 +589,7 @@ export function buildDongHoArtworkScenery(
     { x: -34.0, z: 124.0, h: 9.0, sp: 'bamboo_sheet', rot: 0.4 },
     { x: 34.5, z: 123.0, h: 5.6, sp: 'banana_palm_sheet', rot: -0.6 },
 
-    // Zone 2 — Sân Đình & Hội Làng (center 0, 0; Mái Đình at 0, -4.2)
+    // Zone 2 - Sân Đình & Hội Làng (center 0, 0; Mái Đình at 0, -4.2)
     { x: -29.0, z: -24.0, h: 13.8, sp: 'banyan_sheet', rot: 0.5 },
     { x: 30.0, z: -23.5, h: 13.2, sp: 'banyan_sheet', rot: -0.45 },
     { x: -45.0, z: 24.0, h: 9.2, sp: 'bamboo_sheet', rot: 0.7 },
@@ -597,7 +597,7 @@ export function buildDongHoArtworkScenery(
     { x: -46.0, z: -24.0, h: 9.0, sp: 'bamboo_sheet', rot: 1.0 },
     { x: 47.0, z: -22.0, h: 5.5, sp: 'banana_palm_sheet', rot: -1.1 },
 
-    // Zone 3 — Đồng Lúa & Lũy Tre Làng (center -104, -12)
+    // Zone 3 - Đồng Lúa & Lũy Tre Làng (center -104, -12)
     { x: -146.0, z: -24.0, h: 13.6, sp: 'banyan_sheet', rot: 0.8 },
     { x: -124.0, z: -56.0, h: 9.8, sp: 'bamboo_sheet', rot: 1.1 },
     { x: -94.0, z: -57.0, h: 9.6, sp: 'bamboo_sheet', rot: 0.4 },
@@ -607,7 +607,7 @@ export function buildDongHoArtworkScenery(
     { x: -72.0, z: 30.0, h: 5.8, sp: 'banana_palm_sheet', rot: 0.3 },
     { x: -64.0, z: -42.0, h: 8.6, sp: 'bamboo_sheet', rot: 0.6 },
 
-    // Zone 4 — Hồ Sen shore framing (center 104, -12; Bridge at 80, -12)
+    // Zone 4 - Hồ Sen shore framing (center 104, -12; Bridge at 80, -12)
     { x: 64.0, z: 22.0, h: 9.2, sp: 'bamboo_sheet', rot: -0.6 },
     { x: 66.0, z: -46.0, h: 12.8, sp: 'banyan_sheet', rot: -1.1 },
     { x: 148.0, z: -14.0, h: 13.4, sp: 'banyan_sheet', rot: -1.6 },
@@ -615,14 +615,14 @@ export function buildDongHoArtworkScenery(
     { x: 138.0, z: -46.0, h: 9.6, sp: 'bamboo_sheet', rot: -1.3 },
     { x: 108.0, z: 42.0, h: 8.8, sp: 'bamboo_sheet', rot: -2.6 },
 
-    // Zone 5 — Vườn Tứ Bình (center -66, -108; Moon Gate at -66, -116)
+    // Zone 5 - Vườn Tứ Bình (center -66, -108; Moon Gate at -66, -116)
     { x: -98.0, z: -124.0, h: 9.8, sp: 'bamboo_sheet', rot: 0.7 },
     { x: -34.0, z: -126.0, h: 12.8, sp: 'banyan_sheet', rot: -0.5 },
     { x: -98.0, z: -82.0, h: 5.8, sp: 'banana_palm_sheet', rot: 1.1 },
     { x: -32.0, z: -84.0, h: 8.6, sp: 'bamboo_sheet', rot: -0.9 },
     { x: -66.0, z: -146.0, h: 12.2, sp: 'banyan_sheet', rot: 0.1 },
 
-    // Zone 6 — Núi Sử Thi flanking (center 62, -110; Mountain Screen at 62, -136)
+    // Zone 6 - Núi Sử Thi flanking (center 62, -110; Mountain Screen at 62, -136)
     { x: 24.0, z: -124.0, h: 13.4, sp: 'banyan_sheet', rot: 0.4 },
     { x: 102.0, z: -122.0, h: 10.0, sp: 'bamboo_sheet', rot: -0.7 },
     { x: 26.0, z: -84.0, h: 9.2, sp: 'bamboo_sheet', rot: 0.8 },
@@ -777,7 +777,7 @@ export function buildDongHoArtworkScenery(
   //     + FLOATING WOODBLOCK PINK LOTUS BLOOMS ON ZONE 4 HỒ SEN
   // ============================================================================
   const tuQuyPlacements: { x: number; z: number; h: number; sp: ScenerySpriteId; rot: number }[] = [
-    // Zone 5 — Vườn Tứ Bình Four-Seasons Botanical Ring (around -66, -108)
+    // Zone 5 - Vườn Tứ Bình Four-Seasons Botanical Ring (around -66, -108)
     { x: -82.0, z: -96.0, h: 6.4, sp: 'tu_quy_dao_sheet', rot: 0.4 },
     { x: -50.0, z: -96.0, h: 6.2, sp: 'tu_quy_mau_don_sheet', rot: -0.4 },
     { x: -86.0, z: -120.0, h: 6.3, sp: 'tu_quy_cuc_sheet', rot: 0.8 },
@@ -786,15 +786,15 @@ export function buildDongHoArtworkScenery(
     { x: -38.0, z: -106.0, h: 6.6, sp: 'tu_quy_mau_don_sheet', rot: -1.1 },
     { x: -74.0, z: -136.0, h: 6.5, sp: 'tu_quy_cuc_sheet', rot: 0.2 },
     { x: -58.0, z: -136.0, h: 7.2, sp: 'tu_quy_tung_sheet', rot: -0.25 },
-    // Zone 1 — Tet Peach Blossoms & Peonies greeting visitors at Cổng Làng
+    // Zone 1 - Tet Peach Blossoms & Peonies greeting visitors at Cổng Làng
     { x: -16.0, z: 104.0, h: 6.2, sp: 'tu_quy_dao_sheet', rot: 0.35 },
     { x: 16.5, z: 103.5, h: 6.2, sp: 'tu_quy_dao_sheet', rot: -0.35 },
     { x: -26.0, z: 84.0, h: 5.8, sp: 'tu_quy_mau_don_sheet', rot: 0.6 },
     { x: 26.5, z: 84.5, h: 5.8, sp: 'tu_quy_cuc_sheet', rot: -0.6 },
-    // Zone 2 — Sân Đình ceremonial flowering courtyard trees
+    // Zone 2 - Sân Đình ceremonial flowering courtyard trees
     { x: -20.5, z: -14.0, h: 6.4, sp: 'tu_quy_dao_sheet', rot: 0.3 },
     { x: 21.0, z: -14.0, h: 6.8, sp: 'tu_quy_tung_sheet', rot: -0.3 },
-    // Zone 6 — Núi Sử Thi ancient guardian pines
+    // Zone 6 - Núi Sử Thi ancient guardian pines
     { x: 40.0, z: -128.0, h: 7.6, sp: 'tu_quy_tung_sheet', rot: 0.35 },
     { x: 84.0, z: -128.0, h: 7.6, sp: 'tu_quy_tung_sheet', rot: -0.35 },
   ];
@@ -894,18 +894,18 @@ export function buildDongHoArtworkScenery(
     label: string;
     artworkId: string;
   }[] = [
-    // Zone 3 — Đồng Lúa Kite Festival (around -104, -12)
+    // Zone 3 - Đồng Lúa Kite Festival (around -104, -12)
     { ax: -90.0, az: 4.0, alt: 18.0, size: 4.2, sp: 'flute_kite_sheet', hasBoy: true, windX: 8.5, windZ: -5.5, speed: 0.68, phase: 0.3, label: 'Diều Sáo Đồng Lúa', artworkId: 'dh_021' },
     { ax: -116.0, az: -22.0, alt: 21.5, size: 4.0, sp: 'orig_kite_021', hasBoy: true, windX: 9.2, windZ: -4.5, speed: 0.60, phase: 1.9, label: 'Diều Cổ Mục Đồng', artworkId: 'dh_021' },
     { ax: -124.0, az: 10.0, alt: 19.5, size: 3.9, sp: 'diamond_kite_sheet', hasBoy: false, windX: 8.8, windZ: -6.0, speed: 0.74, phase: 3.4, label: 'Diều Giấy Sắc Son', artworkId: 'dh_039' },
     { ax: -84.0, az: -28.0, alt: 23.0, size: 3.8, sp: 'orig_kite_039', hasBoy: false, windX: 9.5, windZ: -5.0, speed: 0.58, phase: 4.8, label: 'Diều Sáo Cổ Bản Điệp', artworkId: 'dh_039' },
-    // Zone 2 — Sân Đình Festival Kites (around 0, 0)
+    // Zone 2 - Sân Đình Festival Kites (around 0, 0)
     { ax: -22.0, az: 22.0, alt: 19.8, size: 4.1, sp: 'flute_kite_sheet', hasBoy: true, windX: 8.0, windZ: -6.2, speed: 0.65, phase: 2.4, label: 'Diều Sáo Hội Làng', artworkId: 'dh_021' },
     { ax: 24.0, az: 20.0, alt: 22.0, size: 3.9, sp: 'diamond_kite_sheet', hasBoy: false, windX: 8.6, windZ: -5.5, speed: 0.70, phase: 5.3, label: 'Diều Giấy Sân Đình', artworkId: 'dh_039' },
-    // Zone 1 — Cổng Làng Welcome Kites (around 0, 92)
+    // Zone 1 - Cổng Làng Welcome Kites (around 0, 92)
     { ax: -18.0, az: 102.0, alt: 18.5, size: 4.0, sp: 'flute_kite_sheet', hasBoy: true, windX: 7.8, windZ: -5.2, speed: 0.64, phase: 1.1, label: 'Diều Sáo Đón Xuân', artworkId: 'dh_021' },
     { ax: 20.0, az: 82.0, alt: 21.0, size: 3.8, sp: 'orig_kite_021', hasBoy: false, windX: 8.2, windZ: -4.8, speed: 0.69, phase: 3.9, label: 'Diều Mục Đồng Cổng Làng', artworkId: 'dh_021' },
-    // Zone 5 — Vườn Tứ Bình Spring Breeze Kite (around -66, -108)
+    // Zone 5 - Vườn Tứ Bình Spring Breeze Kite (around -66, -108)
     { ax: -48.0, az: -90.0, alt: 24.0, size: 3.9, sp: 'diamond_kite_sheet', hasBoy: false, windX: 8.5, windZ: -5.5, speed: 0.62, phase: 2.8, label: 'Diều Gió Vườn Tứ Bình', artworkId: 'dh_039' },
   ];
 

@@ -565,7 +565,7 @@ export function buildBenThanhMarketComplex(ctx: VietnamBuilderContext): THREE.Gr
   }
 
   // ==========================================================================
-  // WAVE 2 REAL-WORLD VISUAL QC UPGRADES (201–220) — Low-Poly, castShadow=false
+  // WAVE 2 REAL-WORLD VISUAL QC UPGRADES (201–220) - Low-Poly, castShadow=false
   // ==========================================================================
   const w2Atlas: THREE.BufferGeometry[] = [];
   const w2Gold: THREE.BufferGeometry[] = [];
@@ -732,7 +732,7 @@ export function buildBenThanhMarketComplex(ctx: VietnamBuilderContext): THREE.Gr
   w2Iron.push(new THREE.BoxGeometry(0.55, 1.25, 0.08).rotateX(-0.22).translate(36.8, 0.98, 24.0));
 
   // ==========================================================================
-  // WAVE 3 REAL-WORLD VISUAL QC UPGRADES (401–460) — Low-Poly, castShadow=false
+  // WAVE 3 REAL-WORLD VISUAL QC UPGRADES (401–460) - Low-Poly, castShadow=false
   // ==========================================================================
   const w3Atlas: THREE.BufferGeometry[] = [];
   const w3Gold: THREE.BufferGeometry[] = [];
@@ -894,7 +894,7 @@ export function buildBenThanhMarketComplex(ctx: VietnamBuilderContext): THREE.Gr
   // [441][442][443][444][445][446][447][448] METRO BẾN THÀNH STATION PLAZA (Line 1 Lotus Skylight Oculus, Entrances #1/#2, Totems, Amphitheater, Trees & LED Bollards)
   const metX = 24.0;
   const metZ = -54.0;
-  // Iconic Lotus Skylight Oculus (Giếng Trời Hoa Sen) on SE Quách Thị Trang Plaza — grounded on 12 radial steel lotus-rib columns!
+  // Iconic Lotus Skylight Oculus (Giếng Trời Hoa Sen) on SE Quách Thị Trang Plaza - grounded on 12 radial steel lotus-rib columns!
   w3Atlas.push(
     makeReliefCyl(7.6, 8.2, 0.85, 8, 'benThanhCreamStucco', metX, 0.15, metZ),
     makeReliefCyl(5.8, 7.2, 1.85, 8, 'corrugatedTinBlue', metX, 1.48, metZ),
@@ -1002,7 +1002,7 @@ export function buildBenThanhMarketComplex(ctx: VietnamBuilderContext): THREE.Gr
   }
 
   // ==========================================================================
-  // WAVE 4 REAL-WORLD VISUAL QC UPGRADES (801–860) — Low-Poly, castShadow=false
+  // WAVE 4 REAL-WORLD VISUAL QC UPGRADES (801–860) - Low-Poly, castShadow=false
   // ==========================================================================
   const w4Atlas: THREE.BufferGeometry[] = [];
   const w4Gold: THREE.BufferGeometry[] = [];
@@ -1165,7 +1165,7 @@ export function buildBenThanhMarketComplex(ctx: VietnamBuilderContext): THREE.Gr
   );
 
   // ==========================================================================
-  // WAVE 5 REAL-PHOTO VISUAL QC UPGRADES (1201–1260) — Low-Poly, castShadow=false
+  // WAVE 5 REAL-PHOTO VISUAL QC UPGRADES (1201–1260) - Low-Poly, castShadow=false
   // ==========================================================================
   const w5Atlas: THREE.BufferGeometry[] = [];
   const w5Gold: THREE.BufferGeometry[] = [];
@@ -1324,7 +1324,7 @@ export function buildBenThanhMarketComplex(ctx: VietnamBuilderContext): THREE.Gr
   }
 
   // ==========================================================================
-  // WAVE 16 REAL-PHOTO QC & ARCHITECTURAL DETAIL UPGRADES — Ultra-Lean, castShadow=false
+  // WAVE 16 REAL-PHOTO QC & ARCHITECTURAL DETAIL UPGRADES - Ultra-Lean, castShadow=false
   // 1914 Clock Tower hip-ridge cap tiles, dial eyebrow hoods & rear relief panels;
   // 4 cardinal entrance stepped French-Indochinese pediments & Biên Hòa relief frames;
   // Cruciform terracotta cross-nave clerestory roofs & central Nhà Lồng Giữa cupola lantern.
@@ -1453,7 +1453,7 @@ export function buildBenThanhMarketComplex(ctx: VietnamBuilderContext): THREE.Gr
   }
 
   // ==========================================================================
-  // WAVE 22 REAL-PHOTO QC & DETAIL UPGRADES — Ultra-Lean, castShadow=false
+  // WAVE 22 REAL-PHOTO QC & DETAIL UPGRADES - Ultra-Lean, castShadow=false
   // Exterior striped fabric vendor awnings along South storefront bays,
   // stepped sidewalk flower stalls (sạp hoa tươi), and Saigon heritage
   // cast-iron streetlamp bollards framing the Quách Thị Trang forecourt plaza.
@@ -1535,7 +1535,7 @@ export function buildBenThanhMarketComplex(ctx: VietnamBuilderContext): THREE.Gr
   }
 
   // ==========================================================================
-  // WAVE 28 REAL-PHOTO QC & DETAIL UPGRADES — Ultra-Lean, castShadow=false
+  // WAVE 28 REAL-PHOTO QC & DETAIL UPGRADES - Ultra-Lean, castShadow=false
   // Clock-tower & Cửa Nam vertical cast-iron rainwater downspouts with collector
   // hoppers & masonry wall-clamps + vintage Saigon sidewalk street-food pushcarts
   // (xe đẩy hủ tiếu / bánh mì) with spoked wheels, glass display cabinets & stools.
@@ -1758,7 +1758,7 @@ export function buildBenThanhMarketComplex(ctx: VietnamBuilderContext): THREE.Gr
 
 /**
  * ============================================================================
- * PART 2: CHỢ NỔI CÁI RĂNG — CẦN THƠ (-72, 365)
+ * PART 2: CHỢ NỔI CÁI RĂNG - CẦN THƠ (-72, 365)
  * Implements CR-01..CR-32 & CW-01..CW-32
  * ============================================================================
  */

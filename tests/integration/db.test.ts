@@ -145,7 +145,7 @@ describe('Database Integration Tests (node:sqlite)', () => {
     expect(ghibli).toBeDefined();
     expect(ghibli.name).toBe('Thế giới Ghibli');
     expect(vietnam).toBeDefined();
-    expect(vietnam.name).toBe('Việt Nam Kỳ Vĩ — Danh Thắng Di Sản');
+    expect(vietnam.name).toBe('Việt Nam Kỳ Vĩ - Danh Thắng Di Sản');
     expect(lantern).toBeDefined();
 
     // Verify 2x doubled wanderRadius across built-in spaces

@@ -224,7 +224,7 @@ function buildFestivalArtAndBrocade(
   dragonShowGroup.add(fireMesh);
   ctx.scene.add(dragonShowGroup);
 
-  // 3. Floating Kinh Bắc Nón Quai Thao (`FestivalNonQuaiThaoDrift`) — flat-crown wide hats with radial ribs & red silk ribbons (HV04-2)
+  // 3. Floating Kinh Bắc Nón Quai Thao (`FestivalNonQuaiThaoDrift`) - flat-crown wide hats with radial ribs & red silk ribbons (HV04-2)
   const nonGroup = new THREE.Group();
   nonGroup.name = 'FestivalNonQuaiThaoDrift';
   const coreHatParts: THREE.BufferGeometry[] = [];
@@ -351,7 +351,7 @@ function buildFestivalArtAndBrocade(
   if (tvInst.instanceColor) tvInst.instanceColor.needsUpdate = true;
   tvGroup.add(tvInst);
 
-  // Tilted Giant Conical Nón Lá centerpiece near Tây Nguyên plaza (authentic h = 0.90*r ratio — HV05-1)
+  // Tilted Giant Conical Nón Lá centerpiece near Tây Nguyên plaza (authentic h = 0.90*r ratio - HV05-1)
   const coreNonLaMat = new THREE.MeshStandardMaterial({
     color: '#ebe3d2',
     map: ctx.pbr.bambooWeave?.map ?? ctx.pbr.timber.map,
@@ -766,7 +766,7 @@ function buildAtmosphereEffects(
   const fxTime = { uTime: { value: 0 } };
   animList.push(fxTime);
 
-  // 1. Crossed Cobalt & Crimson Volumetric Festival Beams (`VietnamFestivalLightBeams`, physically flaring upward from 0.42m pedestal lens — HV08-1)
+  // 1. Crossed Cobalt & Crimson Volumetric Festival Beams (`VietnamFestivalLightBeams`, physically flaring upward from 0.42m pedestal lens - HV08-1)
   const beamsGroup = new THREE.Group();
   beamsGroup.name = 'VietnamFestivalLightBeams';
   const beamGeo = new THREE.CylinderGeometry(4.8, 0.42, 38.0, 24, 1, true);
@@ -1248,7 +1248,7 @@ function buildDienBienAndBachDang(ctx: VietnamBuilderContext): THREE.MeshStandar
     });
   }
 
-  // FIX BD-01: 140 Authentic Hand-Hewn Bạch Đằng Ironwood Stakes (*cọc gỗ lim đẽo vát nhọn 0.95m*, matte mud-stained bark, staggered zigzag heights & angles — ref 15!)
+  // FIX BD-01: 140 Authentic Hand-Hewn Bạch Đằng Ironwood Stakes (*cọc gỗ lim đẽo vát nhọn 0.95m*, matte mud-stained bark, staggered zigzag heights & angles - ref 15!)
   // Round 2 Focal Upgrade: Twin Bạch Đằng Estuary Timber Tide-Watchtowers (*Chòi Canh Thủy Triều*) flanking the ambush field
   const bdWatchWood: THREE.BufferGeometry[] = [];
   const bdWatchRoof: THREE.BufferGeometry[] = [];

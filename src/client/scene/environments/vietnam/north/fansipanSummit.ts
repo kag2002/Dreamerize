@@ -116,7 +116,7 @@ function createSummitMistMaterial(): {
 
 
 export /**
- * 3. Đỉnh Fansipan — Nóc Nhà Đông Dương at (400, -330).
+ * 3. Đỉnh Fansipan - Nóc Nhà Đông Dương at (400, -330).
  * Expanded 34x32m multi-level sanctuary, 21.5m Đại Tượng Phật A Di Đà (7.5m chapel pedestal + 14.0m bronze Buddha),
  * 25.0m Summit Flagpole (6.5x4.3m flag), Kim Sơn Bảo Thắng Pagoda, 18.0m 11-story Bảo Tháp Stupa,
  * Vọng Lĩnh Cao Đài Bell Tower, "FANSIPAN 3.143m" plaques, and alpine red rhododendron shrubs.
@@ -480,7 +480,7 @@ function buildFansipanSummit(
     buddhaBronzeParts.push(pet);
   }
 
-  // 14.0m-tall sculpted bronze Amitabha Buddha (skipHalo: true — NO giant gold halo!)
+  // 14.0m-tall sculpted bronze Amitabha Buddha (skipHalo: true - NO giant gold halo!)
   // Split bronze tones: dark antique bronze for robe & outer petals vs warm reddish-gold bronze for inner petals/chest/hands/face
   const buddhaSeatY = bBaseY + 7.5;
   const bScale = 5.05;
@@ -1013,7 +1013,7 @@ function buildFansipanSummit(
   );
   fspMotifGold.castShadow = false;
   group.add(fspMotifStone, fspMotifGold);
-  // 9. ĐỈNH FANSIPAN QC & AREA EXPANSIONS (Items 158..169 — seated on deckTopY / upperDeckY!)
+  // 9. ĐỈNH FANSIPAN QC & AREA EXPANSIONS (Items 158..169 - seated on deckTopY / upperDeckY!)
   const fspExStone: THREE.BufferGeometry[] = [];
   const fspExWood: THREE.BufferGeometry[] = [];
   const fspExRoof: THREE.BufferGeometry[] = [];
@@ -1144,7 +1144,7 @@ function buildFansipanSummit(
   const fspW3Gold: THREE.BufferGeometry[] = [];
   const fspW3Steel: THREE.BufferGeometry[] = [];
 
-  // 721-724. Bích Vân Thiền Tự Trần-dynasty alpine temple (cx - 10.5, deckTopY, cz + 2.8 — clear of 21.5m Amitabha Buddha!), Tam Bảo altar, brackets & stone parapet
+  // 721-724. Bích Vân Thiền Tự Trần-dynasty alpine temple (cx - 10.5, deckTopY, cz + 2.8 - clear of 21.5m Amitabha Buddha!), Tam Bảo altar, brackets & stone parapet
   const bvX = cx - 10.5;
   const bvZ = cz + 2.8;
   fspW3Stone.push(
@@ -1464,7 +1464,7 @@ function buildFansipanSummit(
     'HV-I04', 'HV-J04', 'HV-NEW-MB-12'
   ]);
 
-  // FIX FSP-06: Horizontal layered undulating Sea-of-Clouds blanket rings (replacing 3 vertical "shower-curtain" cylinders — ref 08b!)
+  // FIX FSP-06: Horizontal layered undulating Sea-of-Clouds blanket rings (replacing 3 vertical "shower-curtain" cylinders - ref 08b!)
   const { material: mistMat, uniforms: mistU } = createSummitMistMaterial();
   ctx.extraMaterials.push(mistMat);
   registerUniform(ctx, flagUniforms, mistU);

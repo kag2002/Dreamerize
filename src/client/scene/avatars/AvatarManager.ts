@@ -164,7 +164,7 @@ export class AvatarManager {
 
   // Pet Bird-Flight Auto-Wander & user-tunable movement speed
   private petAutoWander = false;
-  private petSpeedMultiplier = 1.0;
+  private petSpeedMultiplier = 0.65;
   private petWanderHeading = 0;
   private petWanderHeadingInit = false;
   private petWanderTime = 0;
@@ -421,14 +421,14 @@ export class AvatarManager {
       }
     }
 
-    // 4. Rate-limited angular turn clamp (<= 0.36 rad/s ≈ 20°/s -> zero sudden turns, zero dizziness)
+    // 4. Rate-limited angular turn clamp (<= 0.18 rad/s ≈ 10°/s -> ultra-slow, zero dizziness)
     const steerMag = Math.hypot(steerX, steerZ);
     if (steerMag > 1e-4) {
       const desiredHeading = Math.atan2(-steerX, -steerZ);
       let diff = desiredHeading - this.petWanderHeading;
       diff = ((diff + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
-      const smoothTurn = diff * (1 - Math.exp(-1.1 * dt));
-      const maxTurn = 0.36 * dt;
+      const smoothTurn = diff * (1 - Math.exp(-0.55 * dt));
+      const maxTurn = 0.18 * dt;
       this.petWanderHeading += THREE.MathUtils.clamp(smoothTurn, -maxTurn, maxTurn);
     }
 

@@ -40,7 +40,7 @@ export const INSTRUMENT_FAMILY_LABELS: Record<InstrumentFamily, { vi: string; en
  * - Ring 4 (r = 1,660m, 8 guardians): Colossal Outer Realm Guardians centered in each of the 8 mirror-lake sectors
  */
 export const SYMPHONY_INSTRUMENTS: readonly SymphonyInstrumentSpec[] = [
-  // ===================== A. BO DAY — STRINGS (10) =====================
+  // ===================== A. BO DAY - STRINGS (10) =====================
   {
     id: 'violin',
     index: 0,
@@ -192,7 +192,7 @@ export const SYMPHONY_INSTRUMENTS: readonly SymphonyInstrumentSpec[] = [
     trimHex: '#F472B6',
   },
 
-  // ===================== B. BO GO — WOODWINDS (10) =====================
+  // ===================== B. BO GO - WOODWINDS (10) =====================
   {
     id: 'concert-flute',
     index: 10,
@@ -344,7 +344,7 @@ export const SYMPHONY_INSTRUMENTS: readonly SymphonyInstrumentSpec[] = [
     trimHex: '#FDE68A',
   },
 
-  // ===================== C. BO DONG — BRASS (8) =====================
+  // ===================== C. BO DONG - BRASS (8) =====================
   {
     id: 'trumpet',
     index: 20,
@@ -466,7 +466,7 @@ export const SYMPHONY_INSTRUMENTS: readonly SymphonyInstrumentSpec[] = [
     trimHex: '#FEF08A',
   },
 
-  // ===================== D. BO GO & DAI NHAC CU — PERCUSSION & CONCERT (12) =====================
+  // ===================== D. BO GO & DAI NHAC CU - PERCUSSION & CONCERT (12) =====================
   {
     id: 'timpani',
     index: 28,

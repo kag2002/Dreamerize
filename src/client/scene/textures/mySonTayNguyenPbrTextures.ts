@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 /**
  * Ultra-Lean SINGLE-MATERIAL Museum PBR & Cultural Relief Master Atlas for
- * Thánh Địa Mỹ Sơn (Cham Pa) & Nhà Rông Tây Nguyên — Biển Hồ T'Nưng:
+ * Thánh Địa Mỹ Sơn (Cham Pa) & Nhà Rông Tây Nguyên - Biển Hồ T'Nưng:
  *   - Thánh Địa Mỹ Sơn (Dry-laid rubbed terracotta brick, monolithic sandstone, carved pilasters,
  *     flame-arch false doors, Kala-Makara & Apsara tympanum relief, laterite sanctuary paths)
  *   - Nhà Rông Tây Nguyên & Biển Hồ T'Nưng (Layered cỏ tranh grass thatch, woven split-bamboo walls,
@@ -703,7 +703,7 @@ export function createMySonTayNguyenMaterialPack(renderer?: THREE.WebGLRenderer)
   drawTile10ThoCamBrocade(ctx, hCtx, 1024, 2048, 512);
   drawTile10ThoCamBrocade(ctx, hCtx, 1536, 2048, 512);
   drawSignBoard(ctx, 0, 2560, 1024, 512, '#5a2416', '#d8b468', '#f5e2b2', 'THÁNH ĐỊA MỸ SƠN', 'DI SẢN VĂN HÓA THẾ GIỚI UNESCO');
-  drawSignBoard(ctx, 1024, 2560, 1024, 512, '#3d2517', '#e5b842', '#fae298', "BIỂN HỒ T'NƯNG", 'NHÀ RÔNG — CỒNG CHIÊNG TÂY NGUYÊN');
+  drawSignBoard(ctx, 1024, 2560, 1024, 512, '#3d2517', '#e5b842', '#fae298', "BIỂN HỒ T'NƯNG", 'NHÀ RÔNG - CỒNG CHIÊNG TÂY NGUYÊN');
 
   const mapTex = wrapCanvasTex(cCanvas, true, renderer);
   const normalTex = heightCanvasToNormalTex(hCanvas, 2.3, renderer);

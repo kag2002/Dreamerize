@@ -26,7 +26,7 @@ export function createLivingAtmosphere(
   const uTime = { value: 0 };
 
   // =========================================================================
-  // 1. INCENSE SMOKE WISPS (KHOI TRAM HUONG) — Curling GLSL Shader
+  // 1. INCENSE SMOKE WISPS (KHOI TRAM HUONG) - Curling GLSL Shader
   // =========================================================================
   const incenseGeo = scope.trackGeometry(new THREE.PlaneGeometry(1.55, 4.8, 8, 28));
   incenseGeo.translate(0, 2.4, 0);
@@ -116,7 +116,7 @@ export function createLivingAtmosphere(
   }
 
   // =========================================================================
-  // 2. KHONG MINH SKY LANTERNS (DEN TROI, 64 INSTANCES) — Vertex Shader Loop
+  // 2. KHONG MINH SKY LANTERNS (DEN TROI, 64 INSTANCES) - Vertex Shader Loop
   // =========================================================================
   const skyLanternCount = 64;
   const skyLanternGeo = scope.trackGeometry(new THREE.CylinderGeometry(0.46, 0.32, 0.84, 8, 1, false));
@@ -286,7 +286,7 @@ export function createLivingAtmosphere(
   group.add(dustPoints);
 
   // =========================================================================
-  // 4. FALLING APRICOT & LOTUS PETALS (220 INSTANCES) — Vertex Shader Tumbling
+  // 4. FALLING APRICOT & LOTUS PETALS (220 INSTANCES) - Vertex Shader Tumbling
   // =========================================================================
   const petalCount = 220;
   // Slightly cupped organic petal shape

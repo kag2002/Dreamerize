@@ -30,7 +30,7 @@ function clampCoord(v: number): number {
 /**
  * SpatialAdapter decouples Canonical Space (logical heatmap/analytics truth)
  * from Render Space (visual terrain, multi-level bridges, versioned layout shifts).
- * Pure math — ZERO Three.js / DOM dependencies.
+ * Pure math - ZERO Three.js / DOM dependencies.
  */
 export class SpatialAdapter {
   private readonly originOffset: Vec3;

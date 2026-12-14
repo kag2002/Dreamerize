@@ -154,7 +154,7 @@ function createBatteredFrustum(
 }
 
 /**
- * Lean, crisp carved Thanh-stone lotus-bud finial (*Đài Sen Đá*) — ~68 triangles vs 420.
+ * Lean, crisp carved Thanh-stone lotus-bud finial (*Đài Sen Đá*) - ~68 triangles vs 420.
  */
 function appendLeanLotusFinial(
   pb: PartsBuilder,
@@ -170,7 +170,7 @@ function appendLeanLotusFinial(
 }
 
 /**
- * Lean Huế recessed-panel stone balustrade (*Lan Can Ô Hộc Đá Thanh*) — ~36 tris per bay, zero TorusGeometries.
+ * Lean Huế recessed-panel stone balustrade (*Lan Can Ô Hộc Đá Thanh*) - ~36 tris per bay, zero TorusGeometries.
  */
 function appendLeanStoneBalustrade(
   pb: PartsBuilder,
@@ -616,7 +616,7 @@ function appendHeritageTree(
 }
 
 // ============================================================================
-// 1. CHÙA THIÊN MỤ — ĐỒI HÀ KHÊ & BẾN THUYỀN RỒNG SÔNG HƯƠNG (-960, 120)
+// 1. CHÙA THIÊN MỤ - ĐỒI HÀ KHÊ & BẾN THUYỀN RỒNG SÔNG HƯƠNG (-960, 120)
 //    Implements MT-001..MT-110 (110 distinct architectural details)
 // ============================================================================
 function buildThienMuPagodaHueComplex(
@@ -670,7 +670,7 @@ function buildThienMuPagodaHueComplex(
   const daiHungRoofPb = new PartsBuilder(); // castShadow = true!
   const batTrangPb = new PartsBuilder();
   const darkRoofPb = new PartsBuilder();
-  const jadeEavePb = new PartsBuilder(); // castShadow = false — emerald glazed Ngói Lưu Ly Xanh eaves
+  const jadeEavePb = new PartsBuilder(); // castShadow = false - emerald glazed Ngói Lưu Ly Xanh eaves
   const terraRoofPb = new PartsBuilder();
   const crimsonPb = new PartsBuilder();
   const ironwoodPb = new PartsBuilder();
@@ -689,7 +689,7 @@ function buildThienMuPagodaHueComplex(
   const skirtDepth = 6.5;
 
   // --------------------------------------------------------------------------
-  // A. BẾN THUYỀN RỒNG SÔNG HƯƠNG (z = 158..205) — MT-001..022
+  // A. BẾN THUYỀN RỒNG SÔNG HƯƠNG (z = 158..205) - MT-001..022
   // --------------------------------------------------------------------------
   const riverW = 88.0;
   const riverZ0 = 159.0;
@@ -844,7 +844,7 @@ function buildThienMuPagodaHueComplex(
 
   // --------------------------------------------------------------------------
   // B. 4 TRỤ BIỂU, TAM CẤP HÀ KHÊ, ĐÌNH HƯƠNG NGUYỆT & THÁP PHƯỚC DUYÊN 7 TẦNG
-  //    (z = 120..152) — MT-023..062
+  //    (z = 120..152) - MT-023..062
   // --------------------------------------------------------------------------
   const truBieuSpecs: Array<[number, number]> = [
     [-11.8, 9.4],
@@ -1249,7 +1249,7 @@ function buildThienMuPagodaHueComplex(
   }
   goldPb.cone(0.11, 0.42, 6, cx, wheelY + 0.52, tpdZ);
 
-  // LẦU CHUÔNG (West Pavilion at cx - 15.2, z = 127.6 — housing 1710 Bronze *Đại Hồng Chung*)
+  // LẦU CHUÔNG (West Pavilion at cx - 15.2, z = 127.6 - housing 1710 Bronze *Đại Hồng Chung*)
   const lcX = cx - 15.2;
   const lcZ = 127.6;
   stonePb.box(6.8, 0.68, 6.8, lcX, yTowerTerrace + 0.26, lcZ);
@@ -1321,7 +1321,7 @@ function buildThienMuPagodaHueComplex(
   crimsonPb.box(1.92, 0.46, 0.08, lcX, lcFloorY + 3.04, lcZ + 2.68);
   goldPb.box(2.02, 0.54, 0.05, lcX, lcFloorY + 3.04, lcZ + 2.66);
 
-  // NHÀ BIA (East Pavilion at cx + 15.2, z = 127.6 — housing 1715 Marble Tortoise Stele)
+  // NHÀ BIA (East Pavilion at cx + 15.2, z = 127.6 - housing 1715 Marble Tortoise Stele)
   const nbX = cx + 15.2;
   const nbZ = 127.6;
   stonePb.cyl(3.95, 4.25, 0.68, 6, nbX, yTowerTerrace + 0.26, nbZ);
@@ -1434,7 +1434,7 @@ function buildThienMuPagodaHueComplex(
   }
 
   // --------------------------------------------------------------------------
-  // C. CỔNG TAM QUAN, ĐIỆN ĐẠI HÙNG, ĐIỆN ĐỊA TẠNG & VƯỜN THÔNG (z = 65..119) — MT-063..110
+  // C. CỔNG TAM QUAN, ĐIỆN ĐẠI HÙNG, ĐIỆN ĐỊA TẠNG & VƯỜN THÔNG (z = 65..119) - MT-063..110
   // --------------------------------------------------------------------------
   for (let s = 0; s < 7; s++) {
     const t = (s + 1) / 7;
@@ -1781,7 +1781,7 @@ function buildThienMuPagodaHueComplex(
   terraRoofPb.add(dtRoof);
   goldPb.box(8.2, 0.18, 0.22, cx, dtFloorY + 5.56, dtZ);
 
-  // Hồ Sen Tịnh Tâm (Sacred Lotus Pond at cx - 17.5, z = 74.2 — 11.2m × 8.8m)
+  // Hồ Sen Tịnh Tâm (Sacred Lotus Pond at cx - 17.5, z = 74.2 - 11.2m × 8.8m)
   const pondX = cx - 17.5;
   const pondZ = 74.2;
   const pondWaterY = yRearGarden + 0.18;
@@ -2114,7 +2114,7 @@ function buildThienMuPagodaHueComplex(
 }
 
 // ============================================================================
-// 2. THÀNH NHÀ HỒ (TÂY ĐÔ, THANH HÓA — UNESCO 1397) (-1120, -360)
+// 2. THÀNH NHÀ HỒ (TÂY ĐÔ, THANH HÓA - UNESCO 1397) (-1120, -360)
 //    Implements MT-111..MT-220 (110 distinct architectural details)
 // ============================================================================
 function paintGeometryVertexColor(geo: THREE.BufferGeometry, hex: number): THREE.BufferGeometry {
@@ -2263,7 +2263,7 @@ function buildThanhNhaHoCitadelComplex(
   stonePb.box(96.0, skirtDepth, 24.0, cx, yBase - skirtDepth * 0.5, -284.0);
 
   // --------------------------------------------------------------------------
-  // A. MONUMENTAL NAM MÔN (SOUTH GATE at z = -318, 38.0m wide × 9.5m tall!) — MT-111..145
+  // A. MONUMENTAL NAM MÔN (SOUTH GATE at z = -318, 38.0m wide × 9.5m tall!) - MT-111..145
   // --------------------------------------------------------------------------
   const namZ = -318.0;
   const namW = 38.0;
@@ -2358,7 +2358,7 @@ function buildThanhNhaHoCitadelComplex(
     }
   }
 
-  // Visible Massive Cyclopean Blue-Grey Limestone Block Courses (cohesive weathered *đá xanh Thanh Hóa* ashlar — no checkerboard!)
+  // Visible Massive Cyclopean Blue-Grey Limestone Block Courses (cohesive weathered *đá xanh Thanh Hóa* ashlar - no checkerboard!)
   const pierSpecs: Array<[number, number]> = [
     [-16.7, 4.4],
     [-6.35, 2.9],
@@ -2474,7 +2474,7 @@ function buildThanhNhaHoCitadelComplex(
   }
 
   // --------------------------------------------------------------------------
-  // B. 88m × 88m EARTHEN-BACKED CYCLOPEAN STONE RAMPARTS & ĐÔNG / TÂY / BẮC MÔN — MT-146..168
+  // B. 88m × 88m EARTHEN-BACKED CYCLOPEAN STONE RAMPARTS & ĐÔNG / TÂY / BẮC MÔN - MT-146..168
   // --------------------------------------------------------------------------
   const wallH = 6.2;
   const halfCit = 42.0;
@@ -2678,7 +2678,7 @@ function buildThanhNhaHoCitadelComplex(
   }
 
   // --------------------------------------------------------------------------
-  // C. HỘ THÀNH HÀ MOAT, CẦU ĐÁ, UNESCO STELE & BI ĐÁ CÔNG THÀNH PAVILION — MT-169..188
+  // C. HỘ THÀNH HÀ MOAT, CẦU ĐÁ, UNESCO STELE & BI ĐÁ CÔNG THÀNH PAVILION - MT-169..188
   // --------------------------------------------------------------------------
   const moatW = 94.0;
   const moatZ0 = -310.2;
@@ -2912,7 +2912,7 @@ function buildThanhNhaHoCitadelComplex(
   }
 
   // --------------------------------------------------------------------------
-  // D. ĐƯỜNG HOÀNG GIA, ĐIỆN HOÀNG NGUYÊN, 18 CHÂN TẢNG & ĐÔI RỒNG ĐÁ — MT-189..208
+  // D. ĐƯỜNG HOÀNG GIA, ĐIỆN HOÀNG NGUYÊN, 18 CHÂN TẢNG & ĐÔI RỒNG ĐÁ - MT-189..208
   // --------------------------------------------------------------------------
   const roadW = 7.6;
   const roadZStart = -323.0;
@@ -3101,7 +3101,7 @@ function buildThanhNhaHoCitadelComplex(
     }
   }
 
-  // 18 Carved Blue-Limestone Lotus Column Bases (*18 Chân Tảng Đá Hoa Sen* — 6 × 3 grid!)
+  // 18 Carved Blue-Limestone Lotus Column Bases (*18 Chân Tảng Đá Hoa Sen* - 6 × 3 grid!)
   const colGridXs = [-12.5, -7.5, -2.5, 2.5, 7.5, 12.5];
   const colGridZs = [-355.5, -362.0, -368.5];
   for (const gx of colGridXs) {
@@ -3133,7 +3133,7 @@ function buildThanhNhaHoCitadelComplex(
   }
 
   // --------------------------------------------------------------------------
-  // E. ĐÀN NAM GIAO TÂY ĐÔ (3-TIER ALTAR) & GIẾNG VUA SQUARE STONE WELL — MT-209..220
+  // E. ĐÀN NAM GIAO TÂY ĐÔ (3-TIER ALTAR) & GIẾNG VUA SQUARE STONE WELL - MT-209..220
   // --------------------------------------------------------------------------
   const ngZ = -264.0;
   stonePb.box(32.0, skirtDepth, 32.0, cx, yBase - skirtDepth * 0.5, ngZ);

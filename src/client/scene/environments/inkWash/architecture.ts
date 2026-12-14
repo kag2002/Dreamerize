@@ -197,7 +197,7 @@ export function buildInkWashArchitecture(
   });
 
   // =========================================================================
-  // 1. CẦU MỰC VÒM CONG — Wider Grand Central Arched Wooden Bridge (z = 12)
+  // 1. CẦU MỰC VÒM CONG - Wider Grand Central Arched Wooden Bridge (z = 12)
   // =========================================================================
   const bridgeGroup = new THREE.Group();
   bridgeGroup.name = 'ArchedInkBridge';
@@ -321,7 +321,7 @@ export function buildInkWashArchitecture(
   group.add(bridgeGroup);
 
   // =========================================================================
-  // 2. LẦU THỦY TẠ — Hexagonal Waterside Pavilion (-26, ground, -18)
+  // 2. LẦU THỦY TẠ - Hexagonal Waterside Pavilion (-26, ground, -18)
   // =========================================================================
   const pavilionGroup = new THREE.Group();
   pavilionGroup.name = 'LauThuyTaPavilion';
@@ -494,7 +494,7 @@ export function buildInkWashArchitecture(
   group.add(pavilionGroup);
 
   // =========================================================================
-  // 3. THUYỀN ĐỘC MỘC — Flotilla of 4 Moored Wooden Sampan Boats
+  // 3. THUYỀN ĐỘC MỘC - Flotilla of 4 Moored Wooden Sampan Boats
   // =========================================================================
   const hullGeo = createSampanHullGeometry();
   const hullMat = createInkWashObjectMaterial(uniforms, {
@@ -593,7 +593,7 @@ export function buildInkWashArchitecture(
   }
 
   // =========================================================================
-  // 4. CỔNG ĐÁ SƠN MÔN — Grand South Mountain Stone Gate (24, ground, 72)
+  // 4. CỔNG ĐÁ SƠN MÔN - Grand South Mountain Stone Gate (24, ground, 72)
   // =========================================================================
   const gateGroup = new THREE.Group();
   gateGroup.name = 'MountainStoneGate';
@@ -699,7 +699,7 @@ export function buildInkWashArchitecture(
   group.add(gateGroup);
 
   // =========================================================================
-  // 5. MẶT TRỜI ĐỎ SON & TRIỆN ẤN TRỜI — Monumental Sun & Sky Scroll Seal
+  // 5. MẶT TRỜI ĐỎ SON & TRIỆN ẤN TRỜI - Monumental Sun & Sky Scroll Seal
   // =========================================================================
   const sunMat = new THREE.MeshBasicMaterial({
     color: new THREE.Color('#c8231c'),

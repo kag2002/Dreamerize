@@ -181,7 +181,7 @@ export function createImpastoGroundMaterial(
         vec3 canalBed = mix(vec3(0.08, 0.22, 0.28), vec3(0.16, 0.34, 0.32), fineDab);
         surfaceCol = mix(surfaceCol, canalBed, canalWeight * 0.88);
 
-        // 4. Outer Valley Provençal Patchwork Fields & Alpilles Mountains (r = 78..250m — ZERO barren void!)
+        // 4. Outer Valley Provençal Patchwork Fields & Alpilles Mountains (r = 78..250m - ZERO barren void!)
         float outerBlend = smoothstep(78.0, 122.0, radialDist);
         if (outerBlend > 0.001) {
           // Organic Voronoi-like agricultural plot grid in world space

@@ -89,7 +89,7 @@ export function getWindChimeCanalMask(x: number, z: number): number {
 
 /**
  * Analytical walkable terrain height h(x, z) over the 3000m × 3000m (wanderRadius 1150m)
- * Wind Chime Sanctuary — sculpted garden topography with central Hero Sakura island,
+ * Wind Chime Sanctuary - sculpted garden topography with central Hero Sakura island,
  * mirror koi pond, interlocking canals & 5 districts.
  */
 export function getWindChimeSanctuaryHeight(x: number, z: number): number {
@@ -466,7 +466,7 @@ export function createWindChimeTerrainMaterial(): THREE.ShaderMaterial {
         return smoothNoise(p) * 0.55 + smoothNoise(p * 2.13 + 7.1) * 0.30 + smoothNoise(p * 4.71 + 19.3) * 0.15;
       }
 
-      // Organic irregular Voronoi flagstones (tobi-ishi / natural ashlar — ZERO square grid!)
+      // Organic irregular Voronoi flagstones (tobi-ishi / natural ashlar - ZERO square grid!)
       vec3 voronoiFlagstone(vec2 p) {
         vec2 n = floor(p);
         vec2 f = fract(p);

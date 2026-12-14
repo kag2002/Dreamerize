@@ -1256,7 +1256,7 @@ export function buildPastoralTreesAndLandmarks(this: BreezyMeadowScene, renderer
     const mergedBrook = mergeGeometries(brookParts, false)!;
     brookParts.forEach((g) => g.dispose());
 
-    // Irregular Natural Mossy Fieldstones (bordering the weathered cobblestone path, brook & oaks — ZERO uniform box blocks!)
+    // Irregular Natural Mossy Fieldstones (bordering the weathered cobblestone path, brook & oaks - ZERO uniform box blocks!)
     const mossyRockParts: THREE.BufferGeometry[] = [];
     {
       const createFacetedRock = (seed: number): THREE.BufferGeometry => {

@@ -554,7 +554,7 @@ export function buildInkWashNatureFx(
   buildFoliageInstanced('InstancedPlumBlossomFoliage', plumFoliageMat, plumMatrices, plumTints);
 
   // =========================================================================
-  // 5. RỪNG TRÚC NGÀN CÂY — Organic Jade-Ink Bamboo Groves + Feathery Canopies
+  // 5. RỪNG TRÚC NGÀN CÂY - Organic Jade-Ink Bamboo Groves + Feathery Canopies
   // =========================================================================
   const bambooCount = 460;
   const bambooGeo = new THREE.CylinderGeometry(0.11, 0.16, 12.0, 6);
@@ -650,7 +650,7 @@ export function buildInkWashNatureFx(
   buildFoliageInstanced('RiversideInkReeds', willowFoliageMat, reedMatrices, reedTints);
 
   // =========================================================================
-  // 7. ĐÀN SẾU ĐẦU ĐỎ — 20 Animated Red-Crowned Cranes Across 3 Valley Flocks
+  // 7. ĐÀN SẾU ĐẦU ĐỎ - 20 Animated Red-Crowned Cranes Across 3 Valley Flocks
   // =========================================================================
   const craneWhiteMat = createInkWashObjectMaterial(uniforms, { baseColor: '#f6f1e6', outlineStrength: 0.72 });
   const craneBlackMat = createInkWashObjectMaterial(uniforms, { baseColor: '#141416', outlineStrength: 0.55 });
@@ -694,7 +694,7 @@ export function buildInkWashNatureFx(
   group.add(craneGroup);
 
   // =========================================================================
-  // 8. CÁ CHÉP MỰC — 12 Swimming Ink Koi with Dynamic Wet-Ink Trails (Vết cọ động)
+  // 8. CÁ CHÉP MỰC - 12 Swimming Ink Koi with Dynamic Wet-Ink Trails (Vết cọ động)
   // =========================================================================
   const koiDarkMat = createInkWashObjectMaterial(uniforms, { baseColor: '#16171b', outlineStrength: 0.45 });
   const koiIvoryMat = createInkWashObjectMaterial(uniforms, { baseColor: '#f4efe6', outlineStrength: 0.6 });
@@ -727,7 +727,7 @@ export function buildInkWashNatureFx(
   group.add(koiGroup);
 
   // =========================================================================
-  // 9. HOA ĐĂNG ĐỎ SON — 48 Floating Vermilion & Gold River Lanterns
+  // 9. HOA ĐĂNG ĐỎ SON - 48 Floating Vermilion & Gold River Lanterns
   // =========================================================================
   const lanternCount = 48;
   const lotusGeo = new THREE.OctahedronGeometry(0.42, 0);
@@ -749,7 +749,7 @@ export function buildInkWashNatureFx(
   group.add(floatingLanternsMesh);
 
   // =========================================================================
-  // 10. LÁ PHONG & CÁNH HOA RƠI XOÁY GIÓ — 320 Drifting Petals & Leaves
+  // 10. LÁ PHONG & CÁNH HOA RƠI XOÁY GIÓ - 320 Drifting Petals & Leaves
   // =========================================================================
   const leafCount = 320;
   const leafGeo = new THREE.PlaneGeometry(0.36, 0.36);
@@ -810,7 +810,7 @@ export function buildInkWashNatureFx(
   group.add(fallingLeavesMesh);
 
   // =========================================================================
-  // 11. DẢI MÂY & SƯƠNG LƯU BẠCH — 42 Drifting Mountain + Inner Valley Mist Ribbons
+  // 11. DẢI MÂY & SƯƠNG LƯU BẠCH - 42 Drifting Mountain + Inner Valley Mist Ribbons
   // =========================================================================
   const cloudMat = createInkCloudRibbonMaterial(uniforms, textures.inkCloud);
   const cloudRibbons: CloudRibbonState[] = [];

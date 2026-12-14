@@ -40,7 +40,7 @@ export function getInfinitySeaHeight(_x: number, _z: number): number {
 
 export class InfinitySeaScene implements ISpace {
   public readonly id = 'space-infinity-sea';
-  public readonly name = 'Biển Vô Cực — Infinity Sea';
+  public readonly name = 'Biển Vô Cực - Infinity Sea';
   public readonly slug = 'infinity-sea';
 
   private readonly scene = new THREE.Scene();

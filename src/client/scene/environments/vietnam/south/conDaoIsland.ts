@@ -97,7 +97,7 @@ function buildConDaoIsland(ctx: VietnamBuilderContext): void {
 
   const colonialStoneMat = ctx.materials.ochreSand ?? ctx.materials.yellowOchrePlaster;
 
-  // 1. Coastal granite boulders sunken firmly into shore slopes (fictional 20m boulder arch removed — ref 37, 104, 105!)
+  // 1. Coastal granite boulders sunken firmly into shore slopes (fictional 20m boulder arch removed - ref 37, 104, 105!)
   const rockCluster: Array<[number, number, number, number, number]> = [
     [292, 476, 5.4, 4.0, 4.8],
     [297, 488, 6.0, 4.5, 5.2],
@@ -255,7 +255,7 @@ function buildConDaoIsland(ctx: VietnamBuilderContext): void {
   addBox(graniteParts, 0.75, 0.45, 0.65, pierX - 5.9, porticoDeckY + 0.78, 461.5);
   addCyl(whiteParts, 0.65, 0.65, 0.18, 8, pierX, porticoDeckY + 6.75, portZ - 1.65, 0, Math.PI * 0.5, 0);
 
-  // 2b. FIX CD-02: Historic Côn Đảo Prison Complex (*Trại Giam Côn Đảo*, 32m × 20m at (306, 488) — ref 105_cau_tau_914_con_dao.jpg!)
+  // 2b. FIX CD-02: Historic Côn Đảo Prison Complex (*Trại Giam Côn Đảo*, 32m × 20m at (306, 488) - ref 105_cau_tau_914_con_dao.jpg!)
   // Central gravel yard flanked by low mossy solitary cellblock (left) & 2-story white-columned prison wing with red-tile veranda roof (right)
   const prisX = 306.0;
   const prisZ = 488.0;
@@ -458,7 +458,7 @@ function buildConDaoIsland(ctx: VietnamBuilderContext): void {
   const tqFinial = createRoofFinialSetParts(cx, tqY + 10.70, tqZ, 3.6, 0, 0.62, true);
   whiteParts.push(...tqFinial.mainParts, ...tqFinial.goldParts);
 
-  // Flanking Pure-White Arched Side Bays upgraded to 2-Tier Red Terracotta Curved Roofs + White Ridge Ornaments (NO red wooden plaque — ref 104!)
+  // Flanking Pure-White Arched Side Bays upgraded to 2-Tier Red Terracotta Curved Roofs + White Ridge Ornaments (NO red wooden plaque - ref 104!)
   for (const sx of [-1, 1]) {
     const sbx = cx + sx * 5.3;
     const sideBay = createArchedWallGeometry(4.0, 4.7, 1.5, 2.2, 3.6);
@@ -479,7 +479,7 @@ function buildConDaoIsland(ctx: VietnamBuilderContext): void {
     whiteParts.push(...sideFinial.mainParts, ...sideFinial.goldParts);
   }
 
-  // Botanical leafAtlas foliage arrays for Vườn Quốc Gia Côn Đảo Rainforest, Coastal Casuarina (*Phi Lao*) & Ancient Sea-Almond (*Cây Bàng*) — replaces all stacked-sphere, cone & pancake primitives!
+  // Botanical leafAtlas foliage arrays for Vườn Quốc Gia Côn Đảo Rainforest, Coastal Casuarina (*Phi Lao*) & Ancient Sea-Almond (*Cây Bàng*) - replaces all stacked-sphere, cone & pancake primitives!
   const cdBotanicalLeaves: THREE.BufferGeometry[] = [];
   const cdForestPalette = ['#235a2a', '#2e6e32', '#3a7f3a', '#1f5027', '#4b863e'];
   const addConDaoBotanicalTree = (
@@ -542,7 +542,7 @@ function buildConDaoIsland(ctx: VietnamBuilderContext): void {
   }
   group.add(cdSmoke.mesh);
 
-  // FIX CD-04: Solemn Hàng Dương Martyrs' Cemetery — 96 orderly instanced granite tombs & headstones
+  // FIX CD-04: Solemn Hàng Dương Martyrs' Cemetery - 96 orderly instanced granite tombs & headstones
   // arranged in 6 neat rows flanking the central paved avenue (ref 104_nghia_trang_hang_duong.jpg)!
   addBox(stoneParts, 5.6, 0.22, 22.0, cx, memY + 0.10, cz - 14.0);
   const tombBaseGeo = new THREE.BoxGeometry(1.18, 0.36, 1.92);
@@ -744,7 +744,7 @@ function buildConDaoIsland(ctx: VietnamBuilderContext): void {
     ...createAncientStoneLanternParts(cx + 6.2, cdBaseY + 0.3, cz + 8.5, 0.95)
   );
   // ==========================================================================
-  // WAVE 2 REAL-WORLD VISUAL QC UPGRADES (381–400) — Low-Poly, castShadow=false
+  // WAVE 2 REAL-WORLD VISUAL QC UPGRADES (381–400) - Low-Poly, castShadow=false
   // ==========================================================================
   const cdW2Granite: THREE.BufferGeometry[] = [];
   const cdW2Ochre: THREE.BufferGeometry[] = [];
@@ -873,7 +873,7 @@ function buildConDaoIsland(ctx: VietnamBuilderContext): void {
   }
 
   // ==========================================================================
-  // WAVE 3 REAL-WORLD VISUAL QC UPGRADES (774–800) — Low-Poly, castShadow=false
+  // WAVE 3 REAL-WORLD VISUAL QC UPGRADES (774–800) - Low-Poly, castShadow=false
   // ==========================================================================
   const cdW3Granite: THREE.BufferGeometry[] = [];
   const cdW3Ochre: THREE.BufferGeometry[] = [];
@@ -887,7 +887,7 @@ function buildConDaoIsland(ctx: VietnamBuilderContext): void {
   const cdW3Wood: THREE.BufferGeometry[] = [];
   const cdW3Leaf: THREE.BufferGeometry[] = [];
 
-  // [774][775][776][777][778] FRENCH GOVERNOR'S PALACE (DINH CHÚA ĐẢO — Phase 1 Fix: shifted west to pierX - 28.0 clear of West Arcade Wing!)
+  // [774][775][776][777][778] FRENCH GOVERNOR'S PALACE (DINH CHÚA ĐẢO - Phase 1 Fix: shifted west to pierX - 28.0 clear of West Arcade Wing!)
   const gpX = pierX - 28.0;
   const gpZ = portZ - 2.0;
   const gpY = Math.max(
@@ -1015,7 +1015,7 @@ function buildConDaoIsland(ctx: VietnamBuilderContext): void {
   }
 
   // ==========================================================================
-  // WAVE 4 REAL-WORLD VISUAL QC UPGRADES (1174–1200) — Low-Poly, castShadow=false
+  // WAVE 4 REAL-WORLD VISUAL QC UPGRADES (1174–1200) - Low-Poly, castShadow=false
   // ==========================================================================
   const cdW4Granite: THREE.BufferGeometry[] = [];
   const cdW4Ochre: THREE.BufferGeometry[] = [];
@@ -1108,7 +1108,7 @@ function buildConDaoIsland(ctx: VietnamBuilderContext): void {
   cdW4Glow.push(new THREE.BoxGeometry(0.24, 0.28, 0.24).translate(bdX + 4.5, 2.35, bdZ + 2.0));
 
   // ==========================================================================
-  // WAVE 5 REAL-PHOTO VISUAL QC UPGRADES (1574–1600) — Low-Poly, castShadow=false
+  // WAVE 5 REAL-PHOTO VISUAL QC UPGRADES (1574–1600) - Low-Poly, castShadow=false
   // ==========================================================================
   const cdW5Granite: THREE.BufferGeometry[] = [];
   const cdW5Ochre: THREE.BufferGeometry[] = [];
@@ -1290,7 +1290,7 @@ function buildConDaoIsland(ctx: VietnamBuilderContext): void {
     makeMergedMesh('ConDaoWave5Leaf', cdW5Leaf, bangLeafMat, false, false)
   );
   // ==========================================================================
-  // WAVE 18 REAL-PHOTO ARCHITECTURAL UPGRADES — Cầu Tàu 914, Nhà Tù & Hàng Dương
+  // WAVE 18 REAL-PHOTO ARCHITECTURAL UPGRADES - Cầu Tàu 914, Nhà Tù & Hàng Dương
   // ==========================================================================
   const cdW18Wood: THREE.BufferGeometry[] = [];
   const cdW18Stone: THREE.BufferGeometry[] = [];
@@ -1331,7 +1331,7 @@ function buildConDaoIsland(ctx: VietnamBuilderContext): void {
     makeMergedMesh('ConDaoWave18Iron', cdW18Iron, ironMat, false, true)
   );
   // ==========================================================================
-  // WAVE 23 REAL-PHOTO QC UPGRADES — Côn Đảo Harbor Stone Mooring Bollards
+  // WAVE 23 REAL-PHOTO QC UPGRADES - Côn Đảo Harbor Stone Mooring Bollards
   // ==========================================================================
   const w23CdGranite: THREE.BufferGeometry[] = [];
   const w23CdWood: THREE.BufferGeometry[] = [];

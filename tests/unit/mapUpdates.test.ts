@@ -15,7 +15,7 @@ import {
   DEFAULT_STARRY_NIGHT_CONFIG
 } from '../../src/server/db/seed';
 
-describe('Map Updates — Meadow→Ghibli Merge, Starry Night Weather & Lunar Cosmic Scene', () => {
+describe('Map Updates - Meadow→Ghibli Merge, Starry Night Weather & Lunar Cosmic Scene', () => {
   it('merges Meadow Hill into Ghibli as primary catalog entry while preserving legacy aliases', () => {
     const spaces = getBuiltInSpaces();
     expect(spaces.some((s) => s.slug === 'breezy-meadow')).toBe(false);

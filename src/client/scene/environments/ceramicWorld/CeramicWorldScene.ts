@@ -40,7 +40,7 @@ const CERAMIC_SCALE_STORAGE_KEY = 'ceramic_artifact_scales_v1';
 
 export class CeramicWorldScene implements ISpace {
   public readonly id = 'space-ceramic-world';
-  public readonly name = 'Thế Giới Gốm Sứ Cổ Truyền — Bốn Miền Chất Men';
+  public readonly name = 'Thế Giới Gốm Sứ Cổ Truyền - Bốn Miền Chất Men';
   public readonly slug = 'ceramic-world';
 
   private readonly scene = new THREE.Scene();

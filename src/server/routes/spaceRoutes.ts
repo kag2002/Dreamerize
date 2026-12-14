@@ -130,7 +130,7 @@ export function hasValidAssetSignature(ext: string, buf: Buffer): boolean {
   return false;
 }
 
-// POST /api/spaces/assets (Creator only — upload .splat / .ply / .glb binary asset)
+// POST /api/spaces/assets (Creator only - upload .splat / .ply / .glb binary asset)
 router.post(
   '/assets',
   authMiddleware,

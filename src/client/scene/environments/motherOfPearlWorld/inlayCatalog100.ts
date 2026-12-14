@@ -1664,7 +1664,7 @@ export const VERIFIED_HERITAGE_CATALOG: readonly InlayCatalogItem[] = [
   },
 
   // =========================================================================
-  // WHOLE ARCHITECTURAL LANDMARKS (#179..#200 — STRICTLY 1 WHOLE STRUCTURE EACH)
+  // WHOLE ARCHITECTURAL LANDMARKS (#179..#200 - STRICTLY 1 WHOLE STRUCTURE EACH)
   // =========================================================================
   {
     id: 179,

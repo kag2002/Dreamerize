@@ -64,7 +64,7 @@ import {
 
 
 export /**
- * 1. Hoàng Thành Thăng Long — Đoan Môn, Expanded 46x28m Nền Điện Kính Thiên,
+ * 1. Hoàng Thành Thăng Long - Đoan Môn, Expanded 46x28m Nền Điện Kính Thiên,
  *    Cột Cờ Hà Nội (33.4m) at (38, -76), and 18 Hoàng Diệu Archaeological Shelter at (-36, -80).
  */
 function buildHoangThanhThangLong(
@@ -77,7 +77,7 @@ function buildHoangThanhThangLong(
 
 
 export /**
- * 2. Cột cờ Lũng Cú — Hà Giang at (-380, -340).
+ * 2. Cột cờ Lũng Cú - Hà Giang at (-380, -340).
  * Real-world scale: 34.0m total height + expanded r=14m citadel terrace with connected lotus_stone
  * balustrades (Bug B15), embossed Đông Sơn drum medallions, Twin Hồ Mắt Rồng ponds, 3 Lô Lô Chải
  * earthen cottages, and pink buckwheat (*tam giác mạch*) blossom clusters.
@@ -250,7 +250,7 @@ function buildLungCuFlagpole(
   const lcPlaque = createSignagePlaqueMesh(
     {
       text: 'CỘT CỜ LŨNG CÚ',
-      subText: 'CỰC BẮC TỔ QUỐC — HÀ GIANG',
+      subText: 'CỰC BẮC TỔ QUỐC - HÀ GIANG',
       style: 'stone_relief',
       width: 2.25,
       height: 1.15,

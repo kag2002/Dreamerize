@@ -11,7 +11,7 @@ const HORIZON_VERTEX = /* glsl */ `
 `;
 
 /**
- * Infinite Castle Horizon Dome — matches the real 3D interior architecture 1:1:
+ * Infinite Castle Horizon Dome - matches the real 3D interior architecture 1:1:
  * - Deep obsidian-mahogany-crimson abyssal atmosphere (seamless with #110407 / #2a0a0c fog)
  * - 5 parallax layers of Edo-period shoji pavilions with fine dark-cedar kumiko lattice mullions,
  *   radial warm paper lantern falloff, occasional circular Marumado moon windows, upturned dark

@@ -34,7 +34,7 @@ const _scratchCamPos = new THREE.Vector3();
 
 export const INK_WASH_SANCTUARY_ID = 'space-ink-wash-sanctuary';
 export const INK_WASH_SANCTUARY_SLUG = 'ink-wash-sanctuary';
-export const INK_WASH_SANCTUARY_NAME = 'Sơn Thủy Mặc — Living Ink-Wash World';
+export const INK_WASH_SANCTUARY_NAME = 'Sơn Thủy Mặc - Living Ink-Wash World';
 
 export class InkWashSanctuaryScene implements ISpace {
   public readonly id = INK_WASH_SANCTUARY_ID;

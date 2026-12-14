@@ -20,7 +20,7 @@ export function normalizeCdnBaseUrl(rawBase: string | undefined): string {
 
 export function resolveMediaUrl(rawUrl: string, cdnBaseUrl?: string): string {
   if (!rawUrl) return rawUrl;
-  // Already absolute URL (http/https/blob/data) — leave untouched
+  // Already absolute URL (http/https/blob/data) - leave untouched
   if (/^(?:https?:|blob:|data:)/i.test(rawUrl)) {
     return rawUrl;
   }

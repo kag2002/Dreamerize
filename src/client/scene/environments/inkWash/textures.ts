@@ -487,7 +487,7 @@ function buildMasterworkScrollPainting(variant: number, maxAnisotropy: number): 
   ctx.clip();
 
   if (variant === 0) {
-    // 1. Vạn Lý Giang Sơn — Tiered Misty Karst Peaks & Vermilion Sun
+    // 1. Vạn Lý Giang Sơn - Tiered Misty Karst Peaks & Vermilion Sun
     ctx.fillStyle = '#c8231c';
     ctx.beginPath();
     ctx.arc(348, 175, 42, 0, Math.PI * 2);
@@ -512,7 +512,7 @@ function buildMasterworkScrollPainting(variant: number, maxAnisotropy: number): 
     drawMountainLayer(515, 195, 'rgba(72, 76, 84, 0.74)', 1.5, 1.8);
     drawMountainLayer(640, 165, 'rgba(26, 28, 32, 0.92)', 1.25, 0.9);
   } else if (variant === 1) {
-    // 2. Trúc Lâm Thanh Phong — Ink Bamboo Stalks Swaying in Wind
+    // 2. Trúc Lâm Thanh Phong - Ink Bamboo Stalks Swaying in Wind
     ctx.lineCap = 'round';
     for (let s = 0; s < 5; s++) {
       const bx = 115 + s * 68 + (rand() - 0.5) * 20;
@@ -547,7 +547,7 @@ function buildMasterworkScrollPainting(variant: number, maxAnisotropy: number): 
       }
     }
   } else if (variant === 2) {
-    // 3. Hồng Mai Ngạo Tuyết — Gnarled Ink Plum Branch with Vermilion Blossoms
+    // 3. Hồng Mai Ngạo Tuyết - Gnarled Ink Plum Branch with Vermilion Blossoms
     ctx.strokeStyle = '#1d1e22';
     ctx.lineCap = 'round';
     ctx.lineWidth = 18;
@@ -577,7 +577,7 @@ function buildMasterworkScrollPainting(variant: number, maxAnisotropy: number): 
       }
     }
   } else if (variant === 3) {
-    // 4. Bạch Bộc Phi Tuyền — Cascading White-Ink Waterfall Between Sheer Cliffs
+    // 4. Bạch Bộc Phi Tuyền - Cascading White-Ink Waterfall Between Sheer Cliffs
     ctx.fillStyle = '#24262b';
     ctx.beginPath();
     ctx.moveTo(28, 90);
@@ -614,7 +614,7 @@ function buildMasterworkScrollPainting(variant: number, maxAnisotropy: number): 
     ctx.arc(256, 655, 155, 0, Math.PI * 2);
     ctx.fill();
   } else if (variant === 4) {
-    // 5. Tùng Hạc Diên Niên — Ancient Cliff Pine & Soaring Red-Crowned Cranes
+    // 5. Tùng Hạc Diên Niên - Ancient Cliff Pine & Soaring Red-Crowned Cranes
     ctx.fillStyle = 'rgba(34, 36, 40, 0.85)';
     ctx.beginPath();
     ctx.moveTo(28, 340);
@@ -653,7 +653,7 @@ function buildMasterworkScrollPainting(variant: number, maxAnisotropy: number): 
     drawCrane(260, 195, 1.25);
     drawCrane(360, 245, 0.95);
   } else {
-    // 6. Ngư Ông Độc Điếu — Solitary Sampan Boat on Endless Mist River & Red Moon
+    // 6. Ngư Ông Độc Điếu - Solitary Sampan Boat on Endless Mist River & Red Moon
     ctx.fillStyle = '#c8231c';
     ctx.beginPath();
     ctx.arc(178, 190, 48, 0, Math.PI * 2);

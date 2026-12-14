@@ -79,7 +79,7 @@ import {
 
 
 export /**
- * 1. Quần thể Di tích Cố đô Huế — Ngọ Môn (-185, 42, facing East +X):
+ * 1. Quần thể Di tích Cố đô Huế - Ngọ Môn (-185, 42, facing East +X):
  *    True 1:1 57.8m U-shaped bastion (5.0m high, 18m wing arms), 3 central rectangular trabeated portals
  *    with crimson studded doors + 2 outer arched Dịch Môn, rear dragon staircases, Lầu Ngũ Phụng with
  *    open colonnaded wing pavilions exposing Đại Hồng Chung & Trống Sấm (Fixes Bug B2), chu_van balustrades,
@@ -319,11 +319,11 @@ function buildHueImperialCitadel(
       addBox(crimsonParts, 0.22, dLeafH, dLeafW, dDoorX, dLeafH * 0.5, dz, dSide * 1.15);
     }
 
-    // Stepped 3-tier weathered Huế bastion cornice + projecting stone base plinth (`chân tường đá`) wrapping the U-wings — NM-15, NM-27!
+    // Stepped 3-tier weathered Huế bastion cornice + projecting stone base plinth (`chân tường đá`) wrapping the U-wings - NM-15, NM-27!
     addBox(brickParts, wingW - batter + 0.2, 0.36, wingLen - batter + 0.2, wingX - side * 0.1, rampartH + 0.18, wingZ - 0.2);
     addBox(stoneParts, wingW - batter + 0.56, 0.26, wingLen - batter + 0.56, wingX - side * 0.1, rampartH + 0.48, wingZ - 0.2);
     addBox(stoneParts, wingW + 0.44, 0.44, wingLen + 0.44, wingX, 0.72, wingZ);
-    // Stone impost blocks & carved keystone on Tả/Hữu Dịch Môn semicircular archivolts — NM-16!
+    // Stone impost blocks & carved keystone on Tả/Hữu Dịch Môn semicircular archivolts - NM-16!
     addBox(stoneParts, 0.36, 0.24, 0.46, side * 17.84, dichSpringY, dichZ - afOuter + 0.22);
     addBox(stoneParts, 0.36, 0.24, 0.46, side * 17.84, dichSpringY, dichZ + afOuter - 0.22);
     addBox(stoneParts, 0.36, 0.42, 0.34, side * 17.84, dichSpringY + afOuter - 0.12, dichZ);
@@ -351,7 +351,7 @@ function buildHueImperialCitadel(
   ngoMonPlaque.position.set(0, 5.02, gateZ + (rampartDepth - batter) * 0.5 + 0.16);
   group.add(ngoMonPlaque);
 
-  // Ceremonial aged patinated Thanh stone forecourt paving FLUSH with flat bridge deck (NO blinding white central stripe — NM-21!)
+  // Ceremonial aged patinated Thanh stone forecourt paving FLUSH with flat bridge deck (NO blinding white central stripe - NM-21!)
   addBox(stoneParts, 72.0, 0.90, 29.0, 0, 0.09, 6.2);
   addBox(stoneParts, 16.0, 0.12, 26.0, 0, 0.50, 6.5);
   addBox(batTrangParts, 4.4, 0.18, 22.0, 14.8, 0.08, -32.0);
@@ -452,7 +452,7 @@ function buildHueImperialCitadel(
     }
   }
 
-  // Story 1 Continuous U-Wing Colonnaded Galleries — slender crimson-mahogany pillars on stone bases + carved `con sơn` brackets (ZERO grey void cube! NM-09, NM-10, NM-28!)
+  // Story 1 Continuous U-Wing Colonnaded Galleries - slender crimson-mahogany pillars on stone bases + carved `con sơn` brackets (ZERO grey void cube! NM-09, NM-10, NM-28!)
   const addHueColWithBaseAndBracket = (px: number, y0: number, pz: number, colH: number) => {
     addBox(stoneParts, 0.44, 0.24, 0.44, px, y0 + 0.12, pz);
     addCyl(crimsonParts, 0.155, 0.175, colH, 8, px, y0 + 0.24 + colH * 0.5, pz);
@@ -486,7 +486,7 @@ function buildHueImperialCitadel(
     }
   }
 
-  // Exact grounded concave hip-ridge generator matching updated createHueImperialHipRoofGeometry (1.38 pitch, 1.10 upturn — ZERO skinny tusks! NM-04, NM-06!)
+  // Exact grounded concave hip-ridge generator matching updated createHueImperialHipRoofGeometry (1.38 pitch, 1.10 upturn - ZERO skinny tusks! NM-04, NM-06!)
   const addFlushHipRidges = (
     rx: number,
     y0: number,
@@ -530,7 +530,7 @@ function buildHueImperialCitadel(
     }
   };
 
-  // Tier-1 Continuous U-Shaped Eaves Roofs — grounded Huế eaveFlare (0.20–0.24) + recessed soffits strictly INSIDE column perimeter (ZERO stretched grey slabs! NM-01, NM-04!)
+  // Tier-1 Continuous U-Shaped Eaves Roofs - grounded Huế eaveFlare (0.20–0.24) + recessed soffits strictly INSIDE column perimeter (ZERO stretched grey slabs! NM-01, NM-04!)
   const cRoof1 = createHueImperialHipRoofGeometry(28.0, 12.2, 17.6, 6.8, 2.75, 0.24, 10, 7);
   cRoof1.translate(0, hallFloorY + 3.92, gateZ);
   centralRoofParts.push(cRoof1);
@@ -571,7 +571,7 @@ function buildHueImperialCitadel(
     }
   }
 
-  // Story 2 Central Royal Hall (Pavilion #1 of 9 — Hoàng Lưu Ly)
+  // Story 2 Central Royal Hall (Pavilion #1 of 9 - Hoàng Lưu Ly)
   addBox(crimsonParts, 16.0, 0.24, 6.8, 0, upperFloorY + 0.12, gateZ);
   addBox(crimsonParts, 15.6, 3.25, 0.24, 0, upperFloorY + 1.72, gateZ - 2.8);
   addBox(crimsonParts, 15.8, 0.22, 6.6, 0, upperFloorY + 3.35, gateZ);
@@ -708,7 +708,7 @@ function buildHueImperialCitadel(
   }
   addBox(brickParts, 1.8, 0.28, 20.0, 11.4, 0.22, -34.0);
 
-  // 2.55. HIỂN LÂM CÁC (3-Tiered 17m Monumental Imperial Memorial Pavilion behind Cửu Đỉnh — ref 113_dai_noi_hue_hien_lam_cac.jpg!)
+  // 2.55. HIỂN LÂM CÁC (3-Tiered 17m Monumental Imperial Memorial Pavilion behind Cửu Đỉnh - ref 113_dai_noi_hue_hien_lam_cac.jpg!)
   //       + Lầu Ngũ Phụng 1st-Floor Royal Palanquin (*Kiệu Hoàng Đế*) & Ngọ Môn Portal Ceiling Cross-Beams (ref 111 & 112!)
   const hlcX = 22.8;
   const hlcZ = -18.5;
@@ -1030,7 +1030,7 @@ function buildHueImperialCitadel(
     ...createPiercedBalustradeParts(31.5, bridgeZStart - 0.55, 31.5, bridgeZStart - 12.0, 0.60, 0.88, 'hue_moat_panel')
   );
 
-  // Mirror-reflective dark ink-emerald Kim Thủy Moat Water (`0x32444d` deep reflection absorption — NM-22!)
+  // Mirror-reflective dark ink-emerald Kim Thủy Moat Water (`0x32444d` deep reflection absorption - NM-22!)
   const moatWaterY = -0.72;
   const moatWaterGeo = new THREE.PlaneGeometry(moatRimW - 1.4, bridgeLen - 0.6);
   const useLiveMirror =
@@ -1557,7 +1557,7 @@ function buildHueImperialCitadel(
 
 export /**
  * 2. Phố cổ Hội An (175, 45): True T-shaped Chùa Cầu (~18m long x 4.6m wide, North Bắc Đế Trấn Võ
- *    shrine pavilion leaving walkway open end-to-end, arch-curved roof with zero air gap — Fixes Bug B8,
+ *    shrine pavilion leaving walkway open end-to-end, arch-curved roof with zero air gap - Fixes Bug B8,
  *    sculpted Dog & Monkey guardians, LAI VIỄN KIỀU plaques, con_tien window grilles) +
  *    16 Row-Attached Heritage Tube Houses (5.2m frontage, stepped firewalls, Mắt cửa Hội An,
  *    calligraphy signboards, open ground-floor lantern/tailor/tea interiors, multi-cluster bougainvillea,

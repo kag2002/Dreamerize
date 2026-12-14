@@ -369,7 +369,7 @@ export function buildTruongSonMonsoonGorgeMacro(
     roughness: 0.38
   });
 
-  // 3. 96 Wet Jungle Palms (gracefully arching outward tropical fronds, strictly excluded from gorge stream, plunge pool & bridge corridor — HV09-3!)
+  // 3. 96 Wet Jungle Palms (gracefully arching outward tropical fronds, strictly excluded from gorge stream, plunge pool & bridge corridor - HV09-3!)
   const palmParts: THREE.BufferGeometry[] = [new THREE.CylinderGeometry(0.11, 0.22, 6.2, 6)];
   palmParts[0].translate(0, 3.1, 0);
   for (let f = 0; f < 9; f++) {

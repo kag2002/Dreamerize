@@ -145,51 +145,51 @@ const BREATHING_RIBBON_FRAGMENT = /* glsl */ `
     float flowU = vUv.x * uFreq - uTime * 4.4;
 
     if (uStyle < 0.5) {
-      // 0: Flame / Sun — roaring sharp flame tongues + incandescent sparks
+      // 0: Flame / Sun - roaring sharp flame tongues + incandescent sparks
       warpedCross -= sin(flowU * 2.1 + warpA * 5.0) * 0.16;
       styleAccent = step(0.74, warpB) * step(0.35, 1.0 - crossPos);
       accentColor = vec3(1.0, 0.94, 0.62);
     } else if (uStyle < 1.5) {
-      // 1: Water — Hokusai Ukiyo-e curling foam claws & spray droplets
+      // 1: Water - Hokusai Ukiyo-e curling foam claws & spray droplets
       warpedCross += sin(flowU * 1.85 + sin(vUv.y * 10.0) * 1.4) * 0.18;
       styleAccent = step(0.68, domainNoise + sin(flowU * 2.6) * 0.16);
       accentColor = vec3(0.95, 0.99, 1.0);
     } else if (uStyle < 2.5) {
-      // 2: Wind — diagonal razor gale slashes
+      // 2: Wind - diagonal razor gale slashes
       float claw = 1.0 - smoothstep(0.03, 0.09, abs(fract(vUv.x * uFreq * 0.9 + vUv.y * 2.5 - uTime * 3.8) - 0.5));
       warpedCross -= claw * 0.22;
       styleAccent = step(0.55, claw);
       accentColor = vec3(0.86, 1.0, 0.94);
     } else if (uStyle < 3.5) {
-      // 3: Mist — layered sumi-e ink-wash cloud silhouettes
+      // 3: Mist - layered sumi-e ink-wash cloud silhouettes
       styleAccent = step(0.66, warpA) * 0.65;
       accentColor = vec3(0.90, 0.99, 0.98);
     } else if (uStyle < 4.5) {
-      // 4: Love / Flower — pleated sakura whip folds
+      // 4: Love / Flower - pleated sakura whip folds
       warpedCross += sin(vUv.y * 14.0 + flowU * 1.3) * 0.12;
       styleAccent = step(0.74, warpB);
       accentColor = vec3(1.0, 0.92, 0.96);
     } else if (uStyle < 5.5) {
-      // 5: Serpent — coiling diamond scale bands
+      // 5: Serpent - coiling diamond scale bands
       vec2 sc = fract(vec2(flowU * 2.2, vUv.y * 8.0)) - 0.5;
       styleAccent = step(0.32, abs(sc.x) + abs(sc.y)) * step(abs(sc.x) + abs(sc.y), 0.42);
       accentColor = vec3(0.94, 0.84, 1.0);
     } else if (uStyle < 6.5) {
-      // 6: Moon — crisp golden-violet micro-crescent blades
+      // 6: Moon - crisp golden-violet micro-crescent blades
       vec2 mc = fract(vec2(flowU * 1.1, vUv.y * 4.5)) - 0.5;
       float cMask = (1.0 - step(0.28, length(mc))) * step(0.20, length(mc - vec2(0.11, 0.04)));
       styleAccent = cMask;
       accentColor = vec3(1.0, 0.95, 0.65);
     } else if (uStyle < 7.5) {
-      // 7: Insect — piercing needle beam + crisp dust flecks
+      // 7: Insect - piercing needle beam + crisp dust flecks
       styleAccent = step(0.76, domainNoise);
       accentColor = vec3(0.70, 0.96, 1.0);
     } else if (uStyle < 8.5) {
-      // 8: Stone — tectonic magma fracture veins
+      // 8: Stone - tectonic magma fracture veins
       styleAccent = 1.0 - step(0.08, abs(warpB - 0.5));
       accentColor = vec3(1.0, 0.86, 0.46);
     } else {
-      // 9: Sound — flamboyant diamond glints
+      // 9: Sound - flamboyant diamond glints
       styleAccent = step(0.72, warpB);
       accentColor = vec3(1.0, 0.90, 0.52);
     }
@@ -198,7 +198,7 @@ const BREATHING_RIBBON_FRAGMENT = /* glsl */ `
     float shapeField = (1.0 - warpedCross) * (0.45 + 0.55 * tipTaper);
     float dissolveMask = shapeField * trailMask + (domainNoise - 0.42) * 0.44 * trailMask;
 
-    // 1) Alpha Cutout — razor sharp Ukiyo-e silhouette
+    // 1) Alpha Cutout - razor sharp Ukiyo-e silhouette
     if (dissolveMask < uCutout) discard;
 
     // 2) Hard Cel-Shading (4 crisp flat tiers, edge width < 0.025)
@@ -287,7 +287,7 @@ const SOUND_BURST_FRAGMENT = /* glsl */ `
 `;
 
 /**
- * Akaza's Blood Demon Art — Destructive Death: Compass Needle (Huyết Quỷ Thuật: La Bàn Phá Hoại).
+ * Akaza's Blood Demon Art - Destructive Death: Compass Needle (Huyết Quỷ Thuật: La Bàn Phá Hoại).
  * Canon-accurate 12-point crystalline snowflake compass with 60-degree dendritic ice barbs,
  * hexagonal star core, 12 cardinal diamond nodes, and intermittent reveal/dissolve envelope.
  */
@@ -723,11 +723,11 @@ export class BreathingFxSystem {
   private petalMesh!: THREE.InstancedMesh;
   private petals: PetalState[] = [];
 
-  // Insect Breathing (Trùng Trụ — Shinobu): glowing morpho butterflies
+  // Insect Breathing (Trùng Trụ - Shinobu): glowing morpho butterflies
   private butterflyMesh!: THREE.InstancedMesh;
   private butterflies: ButterflyState[] = [];
 
-  // Stone Breathing (Nham Trụ — Gyomei): orbiting tectonic basalt shards + golden shockwave ring
+  // Stone Breathing (Nham Trụ - Gyomei): orbiting tectonic basalt shards + golden shockwave ring
   private stoneShardMesh!: THREE.InstancedMesh;
   private stoneShards: StoneShardState[] = [];
   private stoneRingMesh!: THREE.Mesh;
@@ -735,7 +735,7 @@ export class BreathingFxSystem {
   private stonePulseTimer = 1.6;
   private stonePulse = 0;
 
-  // Sound Breathing (Âm Trụ — Tengen): dazzling multi-color starburst fireworks
+  // Sound Breathing (Âm Trụ - Tengen): dazzling multi-color starburst fireworks
   private soundBurstPoints!: THREE.Points;
   private soundBurstMat!: THREE.ShaderMaterial;
   private soundBurstDirs: Float32Array = new Float32Array(0);
@@ -743,11 +743,11 @@ export class BreathingFxSystem {
   private soundBurstTimer = 1.9;
   private soundBurstAge = 99;
 
-  // Moon Breathing (Nguyệt Chi Hô Hấp — Kokushibo): spinning crescent moon blades
+  // Moon Breathing (Nguyệt Chi Hô Hấp - Kokushibo): spinning crescent moon blades
   private crescentMesh!: THREE.InstancedMesh;
   private crescents: CrescentBladeState[] = [];
 
-  // Destructive Death: Compass Needle (La Bàn Phá Hoại — Akaza): intermittent canon snowflake + radial Air Type blasts
+  // Destructive Death: Compass Needle (La Bàn Phá Hoại - Akaza): intermittent canon snowflake + radial Air Type blasts
   private compassMesh!: THREE.Mesh;
   private compassMat!: THREE.ShaderMaterial;
   private compassTimer = 3.2;
@@ -765,7 +765,7 @@ export class BreathingFxSystem {
   private clashStepTimer = 0;
   private clashCursor = new THREE.Vector3();
 
-  // Cryokinesis Ice Lotuses (Băng Tinh Liên Hoa — Douma): frosted crystalline lotus shards
+  // Cryokinesis Ice Lotuses (Băng Tinh Liên Hoa - Douma): frosted crystalline lotus shards
   private iceLotusMesh!: THREE.InstancedMesh;
   private iceLotuses: IceLotusState[] = [];
 
@@ -791,7 +791,7 @@ export class BreathingFxSystem {
   private buildHashiraRibbons(): void {
     const configs: HashiraRibbonConfig[] = [
       // === INNER CHASM HERO RIBBONS (All 9 Hashira + Moon/Flower/Beast) ===
-      // 1. Flame / Sun Breathing (Viêm / Nhật Trụ — Rengoku / Hinokami Kagura)
+      // 1. Flame / Sun Breathing (Viêm / Nhật Trụ - Rengoku / Hinokami Kagura)
       {
         curve: new THREE.CatmullRomCurve3(
           [
@@ -845,7 +845,7 @@ export class BreathingFxSystem {
         colorCore: 0xfff5c7,
       },
 
-      // 2. Water Breathing (Thủy Trụ — Giyu Tomioka: Ukiyo-e Hokusai foam crests & water-slice refraction)
+      // 2. Water Breathing (Thủy Trụ - Giyu Tomioka: Ukiyo-e Hokusai foam crests & water-slice refraction)
       {
         curve: new THREE.CatmullRomCurve3(
           [
@@ -873,7 +873,7 @@ export class BreathingFxSystem {
         colorCore: 0xf0fbff,
       },
 
-      // 3. Wind Breathing (Phong Trụ — Sanemi Shinazugawa: ferocious emerald gale & claw streaks)
+      // 3. Wind Breathing (Phong Trụ - Sanemi Shinazugawa: ferocious emerald gale & claw streaks)
       {
         curve: new THREE.CatmullRomCurve3(
           [
@@ -901,7 +901,7 @@ export class BreathingFxSystem {
         colorCore: 0xecfdf5,
       },
 
-      // 4. Mist Breathing (Hà Trụ — Muichiro Tokito: billowing moonlit silver-mint cloud veil)
+      // 4. Mist Breathing (Hà Trụ - Muichiro Tokito: billowing moonlit silver-mint cloud veil)
       {
         curve: new THREE.CatmullRomCurve3(
           [
@@ -929,7 +929,7 @@ export class BreathingFxSystem {
         colorCore: 0xf0fdfa,
       },
 
-      // 5. Love Breathing (Luyến Trụ — Mitsuri Kanroji: agile silky pleated sakura-rose whip)
+      // 5. Love Breathing (Luyến Trụ - Mitsuri Kanroji: agile silky pleated sakura-rose whip)
       {
         curve: new THREE.CatmullRomCurve3(
           [
@@ -957,7 +957,7 @@ export class BreathingFxSystem {
         colorCore: 0xfff1f2,
       },
 
-      // 6. Serpent Breathing (Xà Trụ — Obanai Iguro: coiling indigo-violet snake-scale fang trail)
+      // 6. Serpent Breathing (Xà Trụ - Obanai Iguro: coiling indigo-violet snake-scale fang trail)
       {
         curve: new THREE.CatmullRomCurve3(
           [
@@ -985,7 +985,7 @@ export class BreathingFxSystem {
         colorCore: 0xf3e8ff,
       },
 
-      // 7. Insect Breathing (Trùng Trụ — Shinobu Kocho: piercing needle-thrust stinger + morpho wing dust)
+      // 7. Insect Breathing (Trùng Trụ - Shinobu Kocho: piercing needle-thrust stinger + morpho wing dust)
       {
         curve: new THREE.CatmullRomCurve3(
           [
@@ -1013,7 +1013,7 @@ export class BreathingFxSystem {
         colorCore: 0x67e8f9,
       },
 
-      // 8. Stone Breathing (Nham Trụ — Gyomei Himejima: heavy tectonic magma-vein iron-chain arc)
+      // 8. Stone Breathing (Nham Trụ - Gyomei Himejima: heavy tectonic magma-vein iron-chain arc)
       {
         curve: new THREE.CatmullRomCurve3(
           [
@@ -1041,7 +1041,7 @@ export class BreathingFxSystem {
         colorCore: 0xfef3c7,
       },
 
-      // 9. Sound Breathing (Âm Trụ — Tengen Uzui: flamboyant musical-score firework slash)
+      // 9. Sound Breathing (Âm Trụ - Tengen Uzui: flamboyant musical-score firework slash)
       {
         curve: new THREE.CatmullRomCurve3(
           [
@@ -1069,7 +1069,7 @@ export class BreathingFxSystem {
         colorCore: 0x67e8f9,
       },
 
-      // 10. Moon Breathing (Nguyệt Chi Hô Hấp — Kokushibo: colossal violet-gold embedded crescent arc)
+      // 10. Moon Breathing (Nguyệt Chi Hô Hấp - Kokushibo: colossal violet-gold embedded crescent arc)
       {
         curve: new THREE.CatmullRomCurve3(
           [
@@ -1097,7 +1097,7 @@ export class BreathingFxSystem {
         colorCore: 0xfef08a,
       },
 
-      // 11. Flower & Beast Breathing (Hoa & Thú — Kanao / Inosuke)
+      // 11. Flower & Beast Breathing (Hoa & Thú - Kanao / Inosuke)
       {
         curve: new THREE.CatmullRomCurve3(
           [
@@ -1152,7 +1152,7 @@ export class BreathingFxSystem {
       },
 
       // === MAP-WIDE OUTER RING GRAND RIBBONS (Rings 2–5, r = 82..220 local) ===
-      // 12. Ring 2 — Water Breathing (Thủy Trụ) monumental Hokusai wave sweeping outer towers
+      // 12. Ring 2 - Water Breathing (Thủy Trụ) monumental Hokusai wave sweeping outer towers
       {
         curve: makeRingRibbonCurve(84, 16, 28, 0.3, 14),
         segments: 112,
@@ -1169,7 +1169,7 @@ export class BreathingFxSystem {
         colorMid: 0x18b8e8,
         colorCore: 0xf0fbff,
       },
-      // 13. Ring 2 — Flame / Sun Breathing (Viêm / Nhật Trụ) colossal dragon coil
+      // 13. Ring 2 - Flame / Sun Breathing (Viêm / Nhật Trụ) colossal dragon coil
       {
         curve: makeRingRibbonCurve(96, -22, 32, 2.2, 16),
         segments: 112,
@@ -1186,7 +1186,7 @@ export class BreathingFxSystem {
         colorMid: 0xff8c1f,
         colorCore: 0xfff5c7,
       },
-      // 14. Ring 3 — Wind Breathing (Phong Trụ) sweeping emerald tempest
+      // 14. Ring 3 - Wind Breathing (Phong Trụ) sweeping emerald tempest
       {
         curve: makeRingRibbonCurve(134, 26, 36, 1.1, 18),
         segments: 112,
@@ -1203,7 +1203,7 @@ export class BreathingFxSystem {
         colorMid: 0x34d399,
         colorCore: 0xecfdf5,
       },
-      // 15. Ring 3 — Moon Breathing (Nguyệt — Kokushibo) grand violet-gold crescent sweep
+      // 15. Ring 3 - Moon Breathing (Nguyệt - Kokushibo) grand violet-gold crescent sweep
       {
         curve: makeRingRibbonCurve(146, -18, 34, 3.8, 18),
         segments: 112,
@@ -1220,7 +1220,7 @@ export class BreathingFxSystem {
         colorMid: 0xc084fc,
         colorCore: 0xfef08a,
       },
-      // 16. Ring 4 — Love & Insect Breathing (Luyến & Trùng Trụ) silky sakura + butterfly whip
+      // 16. Ring 4 - Love & Insect Breathing (Luyến & Trùng Trụ) silky sakura + butterfly whip
       {
         curve: makeRingRibbonCurve(180, 14, 38, 0.7, 20),
         segments: 112,
@@ -1237,7 +1237,7 @@ export class BreathingFxSystem {
         colorMid: 0xf472b6,
         colorCore: 0xfff1f2,
       },
-      // 17. Ring 4 — Stone & Serpent Breathing (Nham & Xà Trụ) tectonic gold-iron & coiling fang arc
+      // 17. Ring 4 - Stone & Serpent Breathing (Nham & Xà Trụ) tectonic gold-iron & coiling fang arc
       {
         curve: makeRingRibbonCurve(188, -28, 36, 4.4, 20),
         segments: 112,
@@ -1254,7 +1254,7 @@ export class BreathingFxSystem {
         colorMid: 0xf59e0b,
         colorCore: 0xfef3c7,
       },
-      // 18. Ring 5 — Mist & Sound Breathing (Hà & Âm Trụ) outer perimeter moonlit mist + starbursts
+      // 18. Ring 5 - Mist & Sound Breathing (Hà & Âm Trụ) outer perimeter moonlit mist + starbursts
       {
         curve: makeRingRibbonCurve(222, 20, 42, 2.7, 22),
         segments: 112,
@@ -1518,7 +1518,7 @@ export class BreathingFxSystem {
 
     // Two independent high-speed lightning chains bouncing across surrounding shoji towers:
     // Chain 0: Electric Cyan-White high-voltage plasma arcs (contrasts sharply against warm shoji glow)
-    // Chain 1: Golden-White Thunder Breathing arcs (Phích Lịch Nhất Thiểm — Lục Liên / Bát Liên)
+    // Chain 1: Golden-White Thunder Breathing arcs (Phích Lịch Nhất Thiểm - Lục Liên / Bát Liên)
     this.thunderChains = [
       {
         sequenceTimer: 0.25,
@@ -1843,7 +1843,7 @@ export class BreathingFxSystem {
   }
 
   /**
-   * 7. Insect Breathing (Trùng Trụ — Shinobu Kocho):
+   * 7. Insect Breathing (Trùng Trụ - Shinobu Kocho):
    *    72 glowing violet-cyan morpho butterflies dancing in helical streams across the chasm
    */
   private buildInsectButterflies(): void {
@@ -1887,7 +1887,7 @@ export class BreathingFxSystem {
   }
 
   /**
-   * 8. Stone Breathing (Nham Trụ — Gyomei Himejima):
+   * 8. Stone Breathing (Nham Trụ - Gyomei Himejima):
    *    Orbiting fractured basalt monolith shards + periodic golden tectonic shockwave ring
    */
   private buildStoneBreathing(): void {
@@ -1951,7 +1951,7 @@ export class BreathingFxSystem {
   }
 
   /**
-   * 9. Sound Breathing (Âm Trụ — Tengen Uzui):
+   * 9. Sound Breathing (Âm Trụ - Tengen Uzui):
    *    Periodic flamboyant prismatic diamond-sparkle fireworks bursts in mid-air
    */
   private buildSoundBreathing(): void {
@@ -2024,7 +2024,7 @@ export class BreathingFxSystem {
   }
 
   /**
-   * 10. Moon Breathing Crescent Blades (Nguyệt Nha — Kokushibo):
+   * 10. Moon Breathing Crescent Blades (Nguyệt Nha - Kokushibo):
    *     48 spinning razor-sharp golden-violet crescent moon blades orbiting the chasm
    */
   private buildMoonCrescents(): void {
@@ -2068,7 +2068,7 @@ export class BreathingFxSystem {
   }
 
   /**
-   * 11. Destructive Death: Compass Needle (Huyết Quỷ Thuật: La Bàn Phá Hoại — Akaza):
+   * 11. Destructive Death: Compass Needle (Huyết Quỷ Thuật: La Bàn Phá Hoại - Akaza):
    *     Intermittent canon 12-point crystalline snowflake mandala + radial Air Type / Disorder shockwave blasts
    */
   private buildCompassNeedle(): void {
@@ -2228,7 +2228,7 @@ export class BreathingFxSystem {
   }
 
   /**
-   * 12. Cryokinesis Ice Lotuses (Băng Tinh Liên Hoa — Douma):
+   * 12. Cryokinesis Ice Lotuses (Băng Tinh Liên Hoa - Douma):
    *     48 glistening frosted diamond ice-lotus shards blooming in the upper-east chasm
    */
   private buildIceLotuses(): void {
@@ -2435,7 +2435,7 @@ export class BreathingFxSystem {
     const ambientDt = runAmbientTick ? this.ambientFxAccum : dt;
     if (runAmbientTick) this.ambientFxAccum = 0;
 
-    // 3. Drifting Wisteria Petals (Hoa Tử Đằng — throttled to ~30Hz to halve CPU/GPU instance uploads)
+    // 3. Drifting Wisteria Petals (Hoa Tử Đằng - throttled to ~30Hz to halve CPU/GPU instance uploads)
     if (runAmbientTick) {
       for (let i = 0; i < this.petals.length; i++) {
         const p = this.petals[i];
@@ -2548,7 +2548,7 @@ export class BreathingFxSystem {
       this.soundBurstMat.uniforms.uOpacity.value = 0;
     }
 
-    // 7. Moon Breathing spinning crescent blades (Nguyệt Nha — throttled to ~30Hz with ambient tick)
+    // 7. Moon Breathing spinning crescent blades (Nguyệt Nha - throttled to ~30Hz with ambient tick)
     if (runAmbientTick) {
       for (let i = 0; i < this.crescents.length; i++) {
         const c = this.crescents[i];

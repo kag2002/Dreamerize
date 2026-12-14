@@ -260,7 +260,7 @@ describe('Pet Auto-Wander & Viewer Settings', () => {
     mgr.syncSnapshot(snap, 'local_1');
     expect(mgr.getLocalPlayerPosition()?.y).toBeCloseTo(108, 3);
 
-    // Step 60 frames with zero input — avatar must remain hovering at y = 108 (never free-fall)
+    // Step 60 frames with zero input - avatar must remain hovering at y = 108 (never free-fall)
     for (let i = 0; i < 60; i++) {
       mgr.update(0.05, i * 0.05);
     }

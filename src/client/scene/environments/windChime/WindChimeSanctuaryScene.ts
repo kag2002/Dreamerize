@@ -814,7 +814,7 @@ export class WindChimeSanctuaryScene implements ISpace {
 
   /**
    * Builds a symmetric, watertight 4-sided curved upturned Asian pagoda roof
-   * (4 radial hipped slopes + top ridge cap + downward soffit + outer fascia rim —
+   * (4 radial hipped slopes + top ridge cap + downward soffit + outer fascia rim -
    * completely symmetric at all 4 corners with zero diagonal PlaneGeometry crinkling).
    */
   /** @internal */ createSolidPagodaRoofGeometry(
@@ -831,7 +831,7 @@ export class WindChimeSanctuaryScene implements ISpace {
 
   /**
    * Sculpted Reference Image 1: Nambu Tekki / Ceramic Furin Bell silhouette via smooth 22-seg LatheGeometry
-   * (with dome crown, tapered flared lip, small top eyelet & inner clapper — zero upward-protruding rod).
+   * (with dome crown, tapered flared lip, small top eyelet & inner clapper - zero upward-protruding rod).
    */
   /** @internal */ createFurinBellGeometry(variant: 'dome' | 'ribbed' | 'pinecone' | 'cone' | 'bowl' = 'dome'): THREE.BufferGeometry { return createFurinBellGeometryImpl.call(this, variant); }
 

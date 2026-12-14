@@ -130,7 +130,7 @@ function buildMuiCaMau(ctx: VietnamBuilderContext): void {
     addBox(woodParts, 6.8, 0.10, 0.14, 7.4, deckY + hOff, 480.2);
   }
 
-  // 2. FIX CM-03: Authentic Flat Beveled 4-Point Granite Compass-Star Plinth (ExtrudeGeometry — NO spiky horizontal cones!) + GPS 0001 Stele
+  // 2. FIX CM-03: Authentic Flat Beveled 4-Point Granite Compass-Star Plinth (ExtrudeGeometry - NO spiky horizontal cones!) + GPS 0001 Stele
   const gpsZ = 465.0;
   addCyl(graniteParts, 4.8, 5.1, 0.36, 16, 0, deckY + 0.18, gpsZ);
   const starShape = new THREE.Shape();
@@ -160,14 +160,14 @@ function buildMuiCaMau(ctx: VietnamBuilderContext): void {
   addCyl(graniteParts, 0.08, 0.80, 0.58, 4, 0, deckY + 3.80, gpsZ, Math.PI * 0.25, 0, 0);
 
   const gpsSign = createSignagePlaqueMesh(
-    { text: 'GPS 0001 — KM 2436', subText: 'MŨI CÀ MAU — CỰC NAM', width: 2.2, height: 0.95, style: 'stone' },
+    { text: 'GPS 0001 - KM 2436', subText: 'MŨI CÀ MAU - CỰC NAM', width: 2.2, height: 0.95, style: 'stone' },
     ctx
   );
   gpsSign.rotation.y = Math.PI;
   gpsSign.position.set(0, deckY + 1.85, gpsZ - 0.78);
   group.add(gpsSign);
 
-  // Km 2436 — Điểm cuối Đường Hồ Chí Minh stone milestone beside GPS 0001
+  // Km 2436 - Điểm cuối Đường Hồ Chí Minh stone milestone beside GPS 0001
   addBox(graniteParts, 0.92, 1.65, 0.36, -3.1, deckY + 0.95, gpsZ - 0.4);
   const kmSign = createSignagePlaqueMesh(
     { text: 'KM 2436', subText: 'ĐƯỜNG HỒ CHÍ MINH', width: 1.05, height: 0.68, style: 'stone', motifSeed: 2436 },
@@ -335,7 +335,7 @@ function buildMuiCaMau(ctx: VietnamBuilderContext): void {
   addColoredCylinder(shipParts, '#d4a638', 0.45, 0.45, 0.12, 8, 0, deckY + 5.2, shipZ - 3.6, 0, Math.PI * 0.5, 0); // helm wheel
 
   // [151][152][153][159][160] Giant Terracotta Ca Mau Mud Crab Monument, Đền Thờ Lạc Long Quân, Đất Mũi Stilt Restaurant & Hòn Khoai Finder
-  // Giant sculpted Ca Mau Crab (*Biểu tượng Cua Cà Mau*) on east plaza (15.5, 492) — granite pier grounded to seabed (-2.5m) + walkway link!
+  // Giant sculpted Ca Mau Crab (*Biểu tượng Cua Cà Mau*) on east plaza (15.5, 492) - granite pier grounded to seabed (-2.5m) + walkway link!
   const crabX = 15.5;
   const crabZ = 492.0;
   addBox(graniteParts, 5.2, deckY + 2.8, 5.2, crabX, (deckY + 0.55 - 2.25) * 0.5, crabZ);
@@ -347,7 +347,7 @@ function buildMuiCaMau(ctx: VietnamBuilderContext): void {
       addColoredCylinder(shipParts, '#b8381e', 0.10, 0.14, 1.45, 5, crabX + side * 1.75, deckY + 0.95, crabZ - 0.15 + leg * 0.55, 0, 0, side * 0.65);
     }
   }
-  // Đền Thờ Lạc Long Quân & Tượng Mẹ Âu Cơ curved-roof coastal pavilion (-16.5, 492) — grounded deep to seabed (-2.5m) + walkway link!
+  // Đền Thờ Lạc Long Quân & Tượng Mẹ Âu Cơ curved-roof coastal pavilion (-16.5, 492) - grounded deep to seabed (-2.5m) + walkway link!
   const llqX = -16.5;
   const llqZ = 492.0;
   addBox(graniteParts, 7.2, deckY + 2.9, 6.6, llqX, (deckY + 0.65 - 2.25) * 0.5, llqZ);
@@ -395,7 +395,7 @@ function buildMuiCaMau(ctx: VietnamBuilderContext): void {
   sailGeo.translate(0, deckY + 4.4, shipZ - 0.6);
   shipParts.push(colorizeGeometry(sailGeo, '#f2ede2'));
 
-  // 4 Shortened Raised Horizontal White Relief Tabs toward trailing edge of concrete sail (NEVER cutting across "MŨI CÀ MAU" text — ref 35, 101!)
+  // 4 Shortened Raised Horizontal White Relief Tabs toward trailing edge of concrete sail (NEVER cutting across "MŨI CÀ MAU" text - ref 35, 101!)
   const ribSpecs: Array<[number, number, number]> = [
     [deckY + 7.4, 1.85, shipZ - 2.15],
     [deckY + 10.2, 1.65, shipZ - 2.05],
@@ -571,7 +571,7 @@ function buildMuiCaMau(ctx: VietnamBuilderContext): void {
   if (!ctx.materialLib) ctx.extraMaterials.push(conTauMat);
 
   // ==========================================================================
-  // WAVE 2 REAL-WORLD VISUAL QC UPGRADES (341–360) — Low-Poly, castShadow=false
+  // WAVE 2 REAL-WORLD VISUAL QC UPGRADES (341–360) - Low-Poly, castShadow=false
   // ==========================================================================
   const cmW2Wood: THREE.BufferGeometry[] = [];
   const cmW2Granite: THREE.BufferGeometry[] = [];
@@ -606,7 +606,7 @@ function buildMuiCaMau(ctx: VietnamBuilderContext): void {
   musRoof.translate(musX, deckY + 3.28, musZ);
   cmW2Ship.push(colorizeGeometry(musRoof, '#2b6a8a'));
 
-  // [342] Coastal Wooden Mangrove Watchtower (Đài Quan Sát Đất Mũi — Phase 1 Fix: moved to (-16.5, 463.5) clear of Spur Viewing Platform!)
+  // [342] Coastal Wooden Mangrove Watchtower (Đài Quan Sát Đất Mũi - Phase 1 Fix: moved to (-16.5, 463.5) clear of Spur Viewing Platform!)
   const wtX = -16.5;
   const wtZ = 463.5;
   for (const ox of [-1.8, 1.8]) {
@@ -693,7 +693,7 @@ function buildMuiCaMau(ctx: VietnamBuilderContext): void {
   }
 
   // ==========================================================================
-  // WAVE 3 REAL-WORLD VISUAL QC UPGRADES (721–746) — Low-Poly, castShadow=false
+  // WAVE 3 REAL-WORLD VISUAL QC UPGRADES (721–746) - Low-Poly, castShadow=false
   // ==========================================================================
   const cmW3Wood: THREE.BufferGeometry[] = [];
   const cmW3Granite: THREE.BufferGeometry[] = [];
@@ -778,7 +778,7 @@ function buildMuiCaMau(ctx: VietnamBuilderContext): void {
   addColoredBox(cmW3Ship, '#d4a638', 0.28, 0.18, 0.45, wtX, 13.1, wtZ + 1.9);
 
   // ==========================================================================
-  // WAVE 4 REAL-WORLD VISUAL QC UPGRADES (1121–1146) — Low-Poly, castShadow=false
+  // WAVE 4 REAL-WORLD VISUAL QC UPGRADES (1121–1146) - Low-Poly, castShadow=false
   // ==========================================================================
   const cmW4Wood: THREE.BufferGeometry[] = [];
   const cmW4Granite: THREE.BufferGeometry[] = [];
@@ -845,7 +845,7 @@ function buildMuiCaMau(ctx: VietnamBuilderContext): void {
   }
 
   // ==========================================================================
-  // WAVE 5 REAL-PHOTO VISUAL QC UPGRADES (1521–1546) — Low-Poly, castShadow=false
+  // WAVE 5 REAL-PHOTO VISUAL QC UPGRADES (1521–1546) - Low-Poly, castShadow=false
   // ==========================================================================
   const cmW5Wood: THREE.BufferGeometry[] = [];
   const cmW5Granite: THREE.BufferGeometry[] = [];
@@ -929,7 +929,7 @@ function buildMuiCaMau(ctx: VietnamBuilderContext): void {
     makeMergedMesh('MuiCaMauWave5Sculpture', cmW5Ship, conTauMat, false, true)
   );
   // ==========================================================================
-  // WAVE 18 REAL-PHOTO ARCHITECTURAL UPGRADES — GPS 0001, Con Tàu & Cột Cờ Hà Nội
+  // WAVE 18 REAL-PHOTO ARCHITECTURAL UPGRADES - GPS 0001, Con Tàu & Cột Cờ Hà Nội
   // ==========================================================================
   const cmW18Bronze: THREE.BufferGeometry[] = [];
   const cmW18Granite: THREE.BufferGeometry[] = [];
@@ -967,7 +967,7 @@ function buildMuiCaMau(ctx: VietnamBuilderContext): void {
     makeMergedMesh('MuiCaMauWave18Wood', cmW18Wood, ctx.materials.darkWood, false, true)
   );
   // ==========================================================================
-  // WAVE 23 REAL-PHOTO QC UPGRADES — Mangrove Boardwalk Benches & GPS-0001 Info Stand
+  // WAVE 23 REAL-PHOTO QC UPGRADES - Mangrove Boardwalk Benches & GPS-0001 Info Stand
   // ==========================================================================
   const w23CmWood: THREE.BufferGeometry[] = [];
   const w23CmGranite: THREE.BufferGeometry[] = [];

@@ -23,7 +23,7 @@ interface CometTrackConfig {
 }
 
 const COMET_CONFIGS: CometTrackConfig[] = [
-  // Hero Comet #0 — Grand Makoto Shinkai / Kimi no Na wa sweeping cyan-to-rose arc
+  // Hero Comet #0 - Grand Makoto Shinkai / Kimi no Na wa sweeping cyan-to-rose arc
   {
     startAz: 0.72,
     startElev: 0.34,
@@ -38,7 +38,7 @@ const COMET_CONFIGS: CometTrackConfig[] = [
     spawnRate: 34,
     brightness: 1.0,
   },
-  // Companion Split-Core Twin Shard — parallels hero comet slightly lower & trailing
+  // Companion Split-Core Twin Shard - parallels hero comet slightly lower & trailing
   {
     startAz: 0.67,
     startElev: 0.295,
@@ -53,7 +53,7 @@ const COMET_CONFIGS: CometTrackConfig[] = [
     spawnRate: 14,
     brightness: 0.76,
   },
-  // Counter-Arc Comet — graceful diagonal sweep from upper-left to lower-right
+  // Counter-Arc Comet - graceful diagonal sweep from upper-left to lower-right
   {
     startAz: -0.78,
     startElev: 0.36,

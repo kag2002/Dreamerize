@@ -36,16 +36,16 @@ import {
  * Núi Thiêng Yên Tử (`YenTuSacredMountainComplex` at `(240, -780)`) Builder.
  *
  * Implements 220 distinct architectural & cultural details (`BD-001..220`):
- *  - `BD-001..115` — Chùa Bái Đính (Tam Quan Nội, Giếng Ngọc, Tháp Chuông Bát Giác + 36-ton Đại Hồng Chung
+ *  - `BD-001..115` - Chùa Bái Đính (Tam Quan Nội, Giếng Ngọc, Tháp Chuông Bát Giác + 36-ton Đại Hồng Chung
  *    & Trống Đồng, Bảo Tháp Xá Lợi Phật 13 Tầng ~38.6m, Hai Dãy Hành Lang La Hán + 24 sculpted stone La Hán,
  *    Điện Pháp Chủ & Điện Tam Thế upper sanctuaries) & Cố Đô Hoa Lư (Ninh Bình karst backdrop, Sông Sào Khê,
  *    Cầu Đá Đông, Cổng Ngọ Môn Ngoại, Đền Vua Đinh Tiên Hoàng, Đền Vua Lê Đại Hành, twin Long Sàng Đá,
  *    guardian Nghê & 5-color Hoa Lư banners).
- *  - `BD-116..220` — Núi Thiêng Yên Tử (~34.2m rising sacred granite summit & stepped cliff ledges,
+ *  - `BD-116..220` - Núi Thiêng Yên Tử (~34.2m rising sacred granite summit & stepped cliff ledges,
  *    Suối Giải Oan, Cầu Đá Giải Oan, Đường Tùng Cổ 700 Năm Xích Tùng & Trúc Vàng, Vườn Tháp Tổ Huệ Quang
  *    9-tier stupa + 12 funerary stupas, Chùa Hoa Yên & ancient Đại frangipani trees, Quảng Trường Phật Hoàng
  *    Trần Nhân Tông monumental bronze statue on Trần-wave lotus pedestal, and 100% cast-bronze & gold
- *    Chùa Đồng — Thiên Trúc Tự at the summit apex with bronze bell, khánh đồng & 1.068m elevation stele).
+ *    Chùa Đồng - Thiên Trúc Tự at the summit apex with bronze bell, khánh đồng & 1.068m elevation stele).
  *
  * Strict Budget & Zero-Defect Guarantees:
  *  - <= 50,000 total triangles across both complexes.
@@ -700,7 +700,7 @@ function addSculptedArhatStatue(
 }
 
 /**
- * Builds the carved monolithic Stone Dragon Bed (*Long Sàng Đá Hoa Lư* — National Treasure)
+ * Builds the carved monolithic Stone Dragon Bed (*Long Sàng Đá Hoa Lư* - National Treasure)
  * in front of Đền Vua Đinh Tiên Hoàng and Đền Vua Lê Đại Hành.
  */
 function addHoaLuLongSangDa(
@@ -1091,7 +1091,7 @@ function addCurvedRoofSanctuary(opts: {
 }
 
 // ============================================================================
-// 1. CHÙA BÁI ĐÍNH – CỐ ĐÔ HOA LƯ COMPLEX (`(460, -640)`) — `BD-001..115`
+// 1. CHÙA BÁI ĐÍNH – CỐ ĐÔ HOA LƯ COMPLEX (`(460, -640)`) - `BD-001..115`
 // ============================================================================
 
 function buildBaiDinhHoaLuComplex(
@@ -1258,7 +1258,7 @@ function buildBaiDinhHoaLuComplex(
   addCrispStoneBalustrade(stonePb, bdAxisX + 21.8, -673.4, 502, -673.4, yT4, 0.92);
 
   // --------------------------------------------------------------------------
-  // A. GIẾNG NGỌC (Sacred Jade Ring Well — `BD-025..033`) at `(451.5, -586.5)`
+  // A. GIẾNG NGỌC (Sacred Jade Ring Well - `BD-025..033`) at `(451.5, -586.5)`
   // --------------------------------------------------------------------------
   const gnX = 451.5;
   const gnZ = -586.5;
@@ -1365,7 +1365,7 @@ function buildBaiDinhHoaLuComplex(
   }
 
   // --------------------------------------------------------------------------
-  // B. TAM QUAN NỘI (3-Bay, 3-Tier Ironwood Gatehouse — `BD-034..045`) at `(472, -593)`
+  // B. TAM QUAN NỘI (3-Bay, 3-Tier Ironwood Gatehouse - `BD-034..045`) at `(472, -593)`
   // --------------------------------------------------------------------------
   const tqZ = -593.0;
   const yTQ = yT1 + 0.85;
@@ -1461,7 +1461,7 @@ function buildBaiDinhHoaLuComplex(
   addCrispRidgeFinials(baiDinhHeroRoofPb, goldPb, bdAxisX, tqRidgeTopY - 0.05, tqZ, 5.2, 0.95);
 
   // --------------------------------------------------------------------------
-  // C. THÁP CHUÔNG BÁT GIÁC (3-Tier Bell Tower + 36-Ton Đại Hồng Chung — `BD-046..056`)
+  // C. THÁP CHUÔNG BÁT GIÁC (3-Tier Bell Tower + 36-Ton Đại Hồng Chung - `BD-046..056`)
   // --------------------------------------------------------------------------
   const btX = 456.0;
   const btZ = -621.0;
@@ -1580,7 +1580,7 @@ function buildBaiDinhHoaLuComplex(
   smokeSources.push({ x: btX, y: yT2 + 1.22, z: w29BtCenZ, scale: 0.82 });
 
   // --------------------------------------------------------------------------
-  // D. BẢO THÁP XÁ LỢI PHẬT 13 TẦNG (~38.6m Tall Hero Stupa — `BD-057..071`)
+  // D. BẢO THÁP XÁ LỢI PHẬT 13 TẦNG (~38.6m Tall Hero Stupa - `BD-057..071`)
   // --------------------------------------------------------------------------
   const stX = 491.5;
   const stZ = -622.0;
@@ -2064,7 +2064,7 @@ function buildBaiDinhHoaLuComplex(
   }
 
   // --------------------------------------------------------------------------
-  // G. CỐ ĐÔ HOA LƯ PRECINCT (`x = 395..430, z = -650..-610` — `BD-099..115`)
+  // G. CỐ ĐÔ HOA LƯ PRECINCT (`x = 395..430, z = -650..-610` - `BD-099..115`)
   // --------------------------------------------------------------------------
   const gHL = sampleTerrainRange(ctx, 395, 430, -650, -608, 6);
   const yHL = gHL.maxY + 0.70;
@@ -2073,7 +2073,7 @@ function buildBaiDinhHoaLuComplex(
   // Forecourt south of Sào Khê River (`z = -609..-606`)
   addGroundedTerrace(stonePb, granitePb, ctx, 412.5, -607.2, 26.0, 3.8, yHL - 0.35, 5.0, 0.4);
 
-  // 1) DRAMATIC NINH BÌNH LIMESTONE KARST CRAGS — placed strictly BEHIND Hoa Lư (`z = -668..-678`, >= 13m clear of temples!)
+  // 1) DRAMATIC NINH BÌNH LIMESTONE KARST CRAGS - placed strictly BEHIND Hoa Lư (`z = -668..-678`, >= 13m clear of temples!)
   const karstSpecs: Array<[number, number, number, number, number, number]> = [
     [396.5, -670.0, 10.6, 26.0, 101, -1.6], // Mã Yên Mountain West peak
     [409.5, -675.5, 12.2, 31.0, 205, 1.2],  // Central limestone pinnacle
@@ -2513,7 +2513,7 @@ function buildBaiDinhHoaLuComplex(
     }
   }
 
-  // Emit merged meshes — ONLY the 3 Bái Đính / Hoa Lư hero meshes have castShadow = true!
+  // Emit merged meshes - ONLY the 3 Bái Đính / Hoa Lư hero meshes have castShadow = true!
   emitBuilderMesh(group, stupaHeroBrickPb, crimsonMat, 'BaiDinhStupa13StoryHero', true, true, 2.2);
   emitBuilderMesh(group, baiDinhHeroRoofPb, terraRoofMat, 'BaiDinhMainSanctuaryRoofsHero', true, true);
   emitBuilderMesh(group, hoaLuHeroRoofPb, mossyRoofMat, 'HoaLuTempleRoofsHero', true, true);
@@ -2544,7 +2544,7 @@ function buildBaiDinhHoaLuComplex(
 }
 
 // ============================================================================
-// 2. NÚI THIÊNG YÊN TỬ SACRED MOUNTAIN COMPLEX (`(240, -780)`) — `BD-116..220`
+// 2. NÚI THIÊNG YÊN TỬ SACRED MOUNTAIN COMPLEX (`(240, -780)`) - `BD-116..220`
 // ============================================================================
 
 function buildYenTuSacredMountainComplex(
@@ -2596,7 +2596,7 @@ function buildYenTuSacredMountainComplex(
 
   // HERO SHADOW MESHES #4 & #5 (`castShadow = true`):
   //   #4 mountainHeroGranitePb (34.2m rising sacred Yên Tử granite summit massif & stepped cliff walls)
-  //   #5 chuaDongHeroBronzePb (100% cast-bronze Chùa Đồng — Thiên Trúc Tự at the peak apex)
+  //   #5 chuaDongHeroBronzePb (100% cast-bronze Chùa Đồng - Thiên Trúc Tự at the peak apex)
   const mountainHeroGranitePb = new PartsBuilder();
   const chuaDongHeroBronzePb = new PartsBuilder();
 
@@ -2644,7 +2644,7 @@ function buildYenTuSacredMountainComplex(
   addGraniteCliffShelf(ytX, -765.0, 48.0, 22.0, yHoaYen);
   // 2) Upper Ridge Shelf (Quảng Trường Phật Hoàng Trần Nhân Tông): `x = 221..259, z = -799..-782`
   addGraniteCliffShelf(ytX, -790.5, 38.0, 17.0, yPhatHoang);
-  // 3) Summit Crown Shelf (Chùa Đồng — Thiên Trúc Tự Apex): `x = 232.5..247.5, z = -818.5..-806.5`
+  // 3) Summit Crown Shelf (Chùa Đồng - Thiên Trúc Tự Apex): `x = 232.5..247.5, z = -818.5..-806.5`
   addGraniteCliffShelf(ytX, -812.5, 15.0, 12.0, ySummit);
 
   // Sculpted Granite Mountain Massif Crags wrapping strictly OUTSIDE the flat temple ledges!
@@ -2842,7 +2842,7 @@ function buildYenTuSacredMountainComplex(
     goldPb.cone(0.08, 0.16, 4, w24GoAltX + w24VaseS, w24GoAltY + 1.34, w24GoAltZ);
   }
 
-  // Đường Tùng Cổ 700 Năm — Stepped Granite Pilgrim Stairway climbing `z = -733.5 -> -754.2` (`yFoot + 0.25 -> yHoaYen`)
+  // Đường Tùng Cổ 700 Năm - Stepped Granite Pilgrim Stairway climbing `z = -733.5 -> -754.2` (`yFoot + 0.25 -> yHoaYen`)
   addSteppedStairFlight(
     graniteDetailPb,
     stonePb,
@@ -3218,7 +3218,7 @@ function buildYenTuSacredMountainComplex(
   }
 
   // --------------------------------------------------------------------------
-  // D. CHÙA ĐỒNG — THIÊN TRÚC TỰ (100% Cast Bronze & Gold at Summit Apex `ySummit`! — `BD-197..220`)
+  // D. CHÙA ĐỒNG - THIÊN TRÚC TỰ (100% Cast Bronze & Gold at Summit Apex `ySummit`! - `BD-197..220`)
   // --------------------------------------------------------------------------
   // Steep carved granite summit stairway (`Đường Lên Cổng Trời & Đỉnh Thiêng`) ascending `z = -798.2 -> -806.6`
   // Routed along East flank (`x = 248.8` -> curving to summit front at `z = -806.6`) so it never blocks Phật Hoàng!
@@ -3273,7 +3273,7 @@ function buildYenTuSacredMountainComplex(
   addCrispStoneBalustrade(bronzeDetailPb, 246.8, -806.8, 246.8, -818.0, ySummit, 0.86);
   addCrispStoneBalustrade(bronzeDetailPb, 233.2, -818.0, 246.8, -818.0, ySummit, 0.86);
 
-  // CHÙA ĐỒNG — THIÊN TRÚC TỰ (`(240.0, -812.6)`): Built 100% in Cast Bronze (`bronzeMat`) & Gold (`goldMat`)!
+  // CHÙA ĐỒNG - THIÊN TRÚC TỰ (`(240.0, -812.6)`): Built 100% in Cast Bronze (`bronzeMat`) & Gold (`goldMat`)!
   const cdZ = -812.6;
   const cdPedH = 0.98;
   const yCD = ySummit + cdPedH;
@@ -3519,7 +3519,7 @@ function buildYenTuSacredMountainComplex(
     crimsonPb.box(0.06, 0.22, 0.02, w24Bx, ySummit + 2.28 - w24Drop - 0.27, w24Bz, { ry: w24WbYaw });
   }
 
-  // Emit merged meshes — ONLY the 2 Yên Tử hero meshes have castShadow = true! (Total across file = 5 hero shadow meshes!)
+  // Emit merged meshes - ONLY the 2 Yên Tử hero meshes have castShadow = true! (Total across file = 5 hero shadow meshes!)
   emitBuilderMesh(group, mountainHeroGranitePb, graniteMat, 'YenTuSacredGraniteMountainHero', true, true, 3.2);
   emitBuilderMesh(group, chuaDongHeroBronzePb, bronzeMat, 'YenTuChuaDongBronzeHero', true, true);
 

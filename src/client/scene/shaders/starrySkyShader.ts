@@ -180,7 +180,7 @@ export const starrySkyFragmentShader = /* glsl */ `
     vec3 surfGrad = grad3 - pDir * dot(grad3, pDir);
     vec3 flowTangent = normalize(cross(pDir, surfGrad + vec3(0.0001, 0.0002, 0.0001)));
 
-    // Smooth continuous painterly flow ribbons (broad, airy bands — never overly dense)
+    // Smooth continuous painterly flow ribbons (broad, airy bands - never overly dense)
     float ribbonPhase0 = flow0 * 11.5 + snoise3(pDir0 * 6.5) * 2.0 - phase0 * 6.2831853;
     float ribbonPhase1 = flow1 * 11.5 + snoise3(pDir1 * 6.5) * 2.0 - phase1 * 6.2831853;
     float ribbonWave = mix(sin(ribbonPhase0), sin(ribbonPhase1), blendW);

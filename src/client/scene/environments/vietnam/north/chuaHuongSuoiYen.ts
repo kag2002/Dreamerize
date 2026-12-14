@@ -120,7 +120,7 @@ function createHollowSampanHullParts(
 
 
 export /**
- * 4. Chùa Hương — Suối Yến, Cầu Hội, Chùa Thiên Trù (Tam Quan + Điện Tam Bảo + Bảo Tháp Viên Công)
+ * 4. Chùa Hương - Suối Yến, Cầu Hội, Chùa Thiên Trù (Tam Quan + Điện Tam Bảo + Bảo Tháp Viên Công)
  *    & Expanded 24m Động Hương Tích Grotto.
  */
 function buildChuaHuongAndSuoiYen(
@@ -192,7 +192,7 @@ function buildChuaHuongAndSuoiYen(
     stoneParts.push(makeBox(1.0, sy + 1.8, 4.4, sx, (sy - 1.8) * 0.5, pierZ));
   }
 
-  // 1b. Cầu Hội — Vermilion & Stone Arched Footbridge crossing Suối Yến at (186, -135)
+  // 1b. Cầu Hội - Vermilion & Stone Arched Footbridge crossing Suối Yến at (186, -135)
   const bridgeX = 186.0;
   const bridgeZ = -135.0;
   const bridgeSpan = 20.0;
@@ -711,7 +711,7 @@ function buildChuaHuongAndSuoiYen(
     }
   }
   for (let lx = -6.3; lx <= 6.31; lx += 0.42) {
-    // Keep front center open for the "香天寶刹 — HƯƠNG THIÊN BẢO SÁT" plaque
+    // Keep front center open for the "香天寶刹 - HƯƠNG THIÊN BẢO SÁT" plaque
     if (Math.abs(lx) > 2.05) {
       tbWood.push(makeBox(0.09, tbUpH * 0.86, 0.12, lx, tbUpY + tbUpH * 0.5, 3.06));
     }
@@ -727,7 +727,7 @@ function buildChuaHuongAndSuoiYen(
   tbRoof2.translate(0, tbUpY + tbUpH + 0.02, 0);
   tbRoof.push(tbRoof2);
 
-  // FIX CH-02: Plain mossy grey plaster roof ridge with twin curved *kìm nóc* scrolls ONLY (NO golden dragons atop Thiên Trù — ref 09, 78!)
+  // FIX CH-02: Plain mossy grey plaster roof ridge with twin curved *kìm nóc* scrolls ONLY (NO golden dragons atop Thiên Trù - ref 09, 78!)
   const tbRidgeY = tbUpY + tbUpH + 2.90;
   tbStone.push(makeBox(8.2, 0.28, 0.28, 0, tbRidgeY, 0));
   for (const ks of [-1, 1]) {
@@ -953,7 +953,7 @@ function buildChuaHuongAndSuoiYen(
     );
   }
 
-  // Sculpted Green-Stone Quan Âm Bodhisattva (simpleQuanAm + skipHalo — authentic serene stone silhouette!)
+  // Sculpted Green-Stone Quan Âm Bodhisattva (simpleQuanAm + skipHalo - authentic serene stone silhouette!)
   const quanAm = createSculptedDeityParts(0, 0.85, -13.2, 0, 1.65, 'quanam', {
     skipHalo: true,
     simpleQuanAm: true
@@ -1007,7 +1007,7 @@ function buildChuaHuongAndSuoiYen(
   group.add(caveLight);
 
   // FIX CH-04: Flush understated limestone rock inscription "洞 一 第 天 南" incised naturally on the left cave wall
-  // (removed bulky protruding 3.75×1.82m cliffRockPad box — ref 52_dong_huong_tich_chua_huong.jpg!)
+  // (removed bulky protruding 3.75×1.82m cliffRockPad box - ref 52_dong_huong_tich_chua_huong.jpg!)
   const cliffLocalPos = new THREE.Vector3(-4.95, 3.95, 1.85);
   const cliffRotLocal = 0.88;
   const browPlaquePos = cliffLocalPos
@@ -1473,7 +1473,7 @@ function buildChuaHuongAndSuoiYen(
     }
   }
 
-  // Hương Sơn Scenic Cable Car (*Cáp Treo Chùa Hương*) — relocated cleanly onto East valley flank so pylons never block Chùa Thiên Trù!
+  // Hương Sơn Scenic Cable Car (*Cáp Treo Chùa Hương*) - relocated cleanly onto East valley flank so pylons never block Chùa Thiên Trù!
   const ccPylons: Array<[number, number, number]> = [
     [234.0, -162.0, 14.5],
     [248.0, -212.0, 15.5]
@@ -1521,7 +1521,7 @@ function buildChuaHuongAndSuoiYen(
   addMergedMesh(group, scenicColoredParts, pilgrimRobeMat, 'ChuaHuongKapokBanyanAndKarstFoliage', true, true);
   addMergedMesh(group, cableSteelParts, ctx.materials.bronzePatina ?? ctx.materials.darkVoid, 'ChuaHuongCableCarSystem', true, true);
 
-  // 8. CHÙA HƯƠNG & SUỐI YẾN QC EXPANSIONS (Items 170..182 — grounded with retaining skirts on sloped karst!)
+  // 8. CHÙA HƯƠNG & SUỐI YẾN QC EXPANSIONS (Items 170..182 - grounded with retaining skirts on sloped karst!)
   // 170-173. Bến Đục expanded boat-pier pavilion (184, -155.5), mooring bollards & Đền Trình riverside shrine
   const bdY = Math.max(0.45, ctx.getHeight(184, -155.5));
   stoneParts.push(makeBox(5.6, 2.4, 3.8, 184, bdY - 0.88, -155.5));
@@ -1613,7 +1613,7 @@ function buildChuaHuongAndSuoiYen(
     }
   }
   roofParts.push(createVietnameseCurvedRoofGeometry(6.0, 9.2, 1.8, 4.2, 1.35, 0.28).translate(203.5, ttY + 3.15, -186));
-  // Pilgrim rest tea stall along ascent trail (218, -193 — 4 grounded posts + retaining stone pad!)
+  // Pilgrim rest tea stall along ascent trail (218, -193 - 4 grounded posts + retaining stone pad!)
   const teaStallY = Math.max(
     ctx.getHeight(218, -193),
     ctx.getHeight(216.5, -194),
@@ -1761,7 +1761,7 @@ function buildChuaHuongAndSuoiYen(
   const chW3Bronze: THREE.BufferGeometry[] = [];
   const chW3Gold: THREE.BufferGeometry[] = [];
 
-  // 741-742. Arched stone-and-timber Suối Yến pilgrim bridge (189.2, -178.0 — spanning true riverCx = 186.5 without blocking sampan lanes!) & 4 lanterns
+  // 741-742. Arched stone-and-timber Suối Yến pilgrim bridge (189.2, -178.0 - spanning true riverCx = 186.5 without blocking sampan lanes!) & 4 lanterns
   chW3Stone.push(
     makeBox(2.2, 2.6, 2.8, 180.5, 0.15, -178.0),
     makeBox(2.2, 2.6, 2.8, 196.5, 0.15, -178.0),
@@ -1817,7 +1817,7 @@ function buildChuaHuongAndSuoiYen(
   chW3Wood.push(makeBox(1.45, 0.62, 0.68, 202.5, thY + 0.31, -175.5));
   chW3Roof.push(makeBox(2.9, 0.24, 2.5, 202.5, thY + 2.24, -175.5));
 
-  // 745-747, 755. 2 Cliffside hermitage shrines (Miếu Sơn Thần & Am Thờ Mẫu — positioned clear of Động Hương Tích cave mouth!) + mid-climb rest hut (all with deep hillside skirts!)
+  // 745-747, 755. 2 Cliffside hermitage shrines (Miếu Sơn Thần & Am Thờ Mẫu - positioned clear of Động Hương Tích cave mouth!) + mid-climb rest hut (all with deep hillside skirts!)
   for (const [csX, csZ] of [[226.5, -191.5], [234.8, -199.5]] as const) {
     const csY = Math.max(ctx.getHeight(csX, csZ), ctx.getHeight(csX - 1.5, csZ - 1.5), ctx.getHeight(csX + 1.5, csZ + 1.5));
     chW3Stone.push(

@@ -1022,7 +1022,7 @@ const drawTieuKyLan: CharacterRenderer = (root, f) => {
 
 /**
  * 8. Tiểu Thanh Long (`tieu-thanh-long`)
- * Serpentine Eastern Azure Dragon (Thanh Long) — distinct S-curved coiling dragon body
+ * Serpentine Eastern Azure Dragon (Thanh Long) - distinct S-curved coiling dragon body
  * (no bat wings!), flowing crimson-gold dorsal mane, deer horns, golden whiskers, & jade orb!
  */
 const drawTieuThanhLong: CharacterRenderer = (root, f) => {

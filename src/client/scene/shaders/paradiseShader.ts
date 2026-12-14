@@ -827,7 +827,7 @@ export function createSakuraBlossomAtlasTexture(
 }
 
 /**
- * Legacy helper retained for compatibility — delegates to 512x512 Carrara & Detail textures.
+ * Legacy helper retained for compatibility - delegates to 512x512 Carrara & Detail textures.
  */
 export function createPearlescentMarbleTextures(renderer?: THREE.WebGLRenderer): {
   marbleMap: THREE.DataTexture;
@@ -1941,7 +1941,7 @@ export function createParadiseGroundPbrMaterial(
 /**
  * Enhances a `MeshStandardMaterial` (after `applyWorldSpaceWeathering`) with 3D world-space
  * horizontal travertine & ivory-gold limestone canyon strata shelves, sedimentary bedding planes,
- * vertical erosion flutes, and lush rim moss — ensuring floating island undersides and rock
+ * vertical erosion flutes, and lush rim moss - ensuring floating island undersides and rock
  * buttresses read as authentic layered limestone canyon cliffs with ZERO Voronoi circles or UV swirls!
  */
 export function applyLimestoneCanyonStrata(

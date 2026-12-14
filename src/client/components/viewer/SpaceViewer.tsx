@@ -1347,7 +1347,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
           }}
         >
           <h1 style={{ margin: '0 0 0.75rem', fontSize: '1.65rem', color: '#fbbf24' }}>
-            404 — Space Not Found (Không tìm thấy không gian)
+            404 - Space Not Found (Không tìm thấy không gian)
           </h1>
           <p style={{ color: '#94a3b8', fontSize: '0.95rem', lineHeight: 1.6, marginBottom: '1.75rem' }}>
             The surreal space slug <code>{slug}</code> does not exist in the gallery.

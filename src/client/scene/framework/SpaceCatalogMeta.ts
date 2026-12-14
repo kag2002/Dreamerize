@@ -239,8 +239,8 @@ export const BUILT_IN_SPACE_META: readonly BuiltInSpaceMeta[] = [
     slug: 'infinity-sea',
     aliases: ['infinity-sea', 'space-infinity-sea', 'bien-vo-cuc'],
     keywordMatches: ['infinity-sea', 'bien-vo-cuc', 'salt-flat'],
-    name: 'Biển Vô Cực — Infinity Sea',
-    viewerTitle: 'Biển Vô Cực — Infinity Sea',
+    name: 'Biển Vô Cực - Infinity Sea',
+    viewerTitle: 'Biển Vô Cực - Infinity Sea',
     viewerSubtitle: 'Mặt Gương Muối Vô Tận • 3 Khí Quyển Bầu Trời',
     gallerySubtitle: 'Infinity Sea • Planar Mirror Reflections, Comet Sky & Ripple Wake',
     description:
@@ -261,7 +261,7 @@ export const BUILT_IN_SPACE_META: readonly BuiltInSpaceMeta[] = [
     viewerSubtitle: 'Chu Đậu · Bát Tràng · Phù Lãng · Bàu Trúc • 800 Tuyệt Tác Gốm',
     gallerySubtitle: 'Vietnamese Ceramic World • 4 Glaze Realms & 800 Monumental Vessels',
     description:
-      'Khám phá 4 vùng đất gốm sứ cổ truyền Việt Nam — Chu Đậu men tro trấu hoa lam, Bát Tràng men rạn men ngọc, Phù Lãng men da lươn và Bàu Trúc đất nung Chăm — với 800 tuyệt tác gốm quy mô lớn.',
+      'Khám phá 4 vùng đất gốm sứ cổ truyền Việt Nam - Chu Đậu men tro trấu hoa lam, Bát Tràng men rạn men ngọc, Phù Lãng men da lươn và Bàu Trúc đất nung Chăm - với 800 tuyệt tác gốm quy mô lớn.',
     accentColor: '#25528A',
     gradient: 'linear-gradient(135deg, #1e3a5f 0%, #c9963a 55%, #f5efe0 130%)',
     tags: ['4 Miền Chất Men Việt', '800 Tác Phẩm Gốm Sứ', 'Tháp Vòm Tứ Men'],

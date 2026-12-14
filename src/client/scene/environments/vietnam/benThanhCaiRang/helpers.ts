@@ -194,7 +194,7 @@ export function colorizeGeo(geo: THREE.BufferGeometry, hex: number): THREE.Buffe
 
 /**
  * ============================================================================
- * PART 1: CHỢ BẾN THÀNH — TP. HỒ CHÍ MINH (-108, 190)
+ * PART 1: CHỢ BẾN THÀNH - TP. HỒ CHÍ MINH (-108, 190)
  * Implements BT-01..BT-32 & BI-01..BI-32
  * ============================================================================
  */

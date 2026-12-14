@@ -78,7 +78,7 @@ import {
 
 
 export // ============================================================================
-// 5. Tháp Bà Ponagar — Nha Trang (265, 275), Mandapa at (250, 255)
+// 5. Tháp Bà Ponagar - Nha Trang (265, 275), Mandapa at (250, 255)
 //    4 Cham Towers (23m Main Kalan + 15m + 11.5m + 9.5m NW saddle-roof tower),
 //    22 Mandapa columns (10×6.2m + 12×4.0m), Durga tympanum, Po Nagar statue,
 //    GPU incense smoke, Nandi bull, ruined brick wall & frangipani trees
@@ -255,7 +255,7 @@ function buildPoNagarNhaTrang(ctx: VietnamBuilderContext): void {
   bronzeParts.push(...censer3.bronzeParts);
   goldParts.push(...censer3.goldParts);
 
-  // 4th Northwest Tower (*Tháp Tây Bắc* — Smooth *mái hình thuyền* boat/saddle-roofed Cham Kosa tower — ref 32)
+  // 4th Northwest Tower (*Tháp Tây Bắc* - Smooth *mái hình thuyền* boat/saddle-roofed Cham Kosa tower - ref 32)
   const nwX = -11.4;
   const nwZ = 10.6;
   addBox(brickParts, 6.4, 0.75, 5.0, nwX, 0.92, nwZ);
@@ -281,7 +281,7 @@ function buildPoNagarNhaTrang(ctx: VietnamBuilderContext): void {
   for (let p = -3; p <= 3; p++) {
     addBox(brickParts, 5.95, 0.28, 0.34, nwX, 5.48, nwZ + p * 0.56);
   }
-  // Smooth Curved Chăm Boat/Saddle Vaulted Brick Roof (*createBoatSaddleRoofGeometry* — NO jagged slices, NO gold finials!)
+  // Smooth Curved Chăm Boat/Saddle Vaulted Brick Roof (*createBoatSaddleRoofGeometry* - NO jagged slices, NO gold finials!)
   const nwBoatRoof = createBoatSaddleRoofGeometry(6.3, 4.35, 3.35, 0.88);
   nwBoatRoof.translate(nwX, 5.58, nwZ);
   brickParts.push(nwBoatRoof);
@@ -343,7 +343,7 @@ function buildPoNagarNhaTrang(ctx: VietnamBuilderContext): void {
     }
   }
 
-  // Natural Engraved Granite Boulder Plaque "THÁP BÀ PONAGAR — Nha Trang" flanking Mandapa entrance (ref 98)
+  // Natural Engraved Granite Boulder Plaque "THÁP BÀ PONAGAR - Nha Trang" flanking Mandapa entrance (ref 98)
   const bldX = 6.2;
   const bldZ = mandapaZ - 10.6;
   const bldY = relY(bldX, bldZ);
@@ -597,7 +597,7 @@ function buildPoNagarNhaTrang(ctx: VietnamBuilderContext): void {
     ...createBasReliefPanelParts(2.4, 2.85, 5.64, 0.95, 1.18, 0, 'apsara')
   );
   // ==========================================================================
-  // WAVE 2 REAL-WORLD VISUAL QC UPGRADES (301–320) — Low-Poly, castShadow=false
+  // WAVE 2 REAL-WORLD VISUAL QC UPGRADES (301–320) - Low-Poly, castShadow=false
   // ==========================================================================
   const pnW2Brick: THREE.BufferGeometry[] = [];
   const pnW2Granite: THREE.BufferGeometry[] = [];
@@ -712,7 +712,7 @@ function buildPoNagarNhaTrang(ctx: VietnamBuilderContext): void {
   }
 
   // ==========================================================================
-  // WAVE 3 REAL-WORLD VISUAL QC UPGRADES (669–694) — Low-Poly, castShadow=false
+  // WAVE 3 REAL-WORLD VISUAL QC UPGRADES (669–694) - Low-Poly, castShadow=false
   // ==========================================================================
   const pnW3Brick: THREE.BufferGeometry[] = [];
   const pnW3Granite: THREE.BufferGeometry[] = [];
@@ -802,7 +802,7 @@ function buildPoNagarNhaTrang(ctx: VietnamBuilderContext): void {
   }
 
   // ==========================================================================
-  // WAVE 4 REAL-WORLD VISUAL QC UPGRADES (1069–1094) — Low-Poly, castShadow=false
+  // WAVE 4 REAL-WORLD VISUAL QC UPGRADES (1069–1094) - Low-Poly, castShadow=false
   // ==========================================================================
   const pnW4Brick: THREE.BufferGeometry[] = [];
   const pnW4Granite: THREE.BufferGeometry[] = [];
@@ -876,7 +876,7 @@ function buildPoNagarNhaTrang(ctx: VietnamBuilderContext): void {
   addBox(pnW4Sandstone, 1.2, 1.65, 0.85, 17.5, 1.42, 5.5); // Ganesha shrine niche
 
   // ==========================================================================
-  // WAVE 5 REAL-PHOTO VISUAL QC UPGRADES (1469–1494) — Low-Poly, castShadow=false
+  // WAVE 5 REAL-PHOTO VISUAL QC UPGRADES (1469–1494) - Low-Poly, castShadow=false
   // ==========================================================================
   const pnW5Brick: THREE.BufferGeometry[] = [];
   const pnW5Granite: THREE.BufferGeometry[] = [];
@@ -980,7 +980,7 @@ function buildPoNagarNhaTrang(ctx: VietnamBuilderContext): void {
     makeMergedMesh('PoNagarWave5Flora', pnW5Flora, poFloraMat, false, false)
   );
   // ==========================================================================
-  // WAVE 18 REAL-PHOTO ARCHITECTURAL UPGRADES — Cham Brick Towers & Mandapa
+  // WAVE 18 REAL-PHOTO ARCHITECTURAL UPGRADES - Cham Brick Towers & Mandapa
   // ==========================================================================
   const pnW18Sandstone: THREE.BufferGeometry[] = [];
   const pnW18Granite: THREE.BufferGeometry[] = [];
@@ -1020,7 +1020,7 @@ function buildPoNagarNhaTrang(ctx: VietnamBuilderContext): void {
     makeMergedMesh('PoNagarWave18Brick', pnW18Brick, poNagarBrickMat, false, true)
   );
   // ==========================================================================
-  // WAVE 23 REAL-PHOTO QC UPGRADES — Lower Stone Stair Handrails & Cham Pottery Table
+  // WAVE 23 REAL-PHOTO QC UPGRADES - Lower Stone Stair Handrails & Cham Pottery Table
   // ==========================================================================
   const w23PnSandstone: THREE.BufferGeometry[] = [];
   const w23PnBrick: THREE.BufferGeometry[] = [];

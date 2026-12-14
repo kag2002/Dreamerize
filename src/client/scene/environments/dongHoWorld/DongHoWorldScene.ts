@@ -47,7 +47,7 @@ export function getDongHoGroundHeight(x: number, z: number): number {
 
 export class DongHoWorldScene implements ISpace {
   public readonly id = 'space-dong-ho-world';
-  public readonly name = 'Hồn Mộc Bản Đông Hồ — 200 Tranh Dân Gian';
+  public readonly name = 'Hồn Mộc Bản Đông Hồ - 200 Tranh Dân Gian';
   public readonly slug = 'dong-ho-world';
 
   private readonly scene = new THREE.Scene();

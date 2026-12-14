@@ -159,7 +159,7 @@ function makeAtlasPlane(
 }
 
 /**
- * Helper: Sculpted 3-Tier Stepped Corner Wooden Bracket (`Bẩy Góc / Con Sơn Chồng Rường` — KVC-09)
+ * Helper: Sculpted 3-Tier Stepped Corner Wooden Bracket (`Bẩy Góc / Con Sơn Chồng Rường` - KVC-09)
  */
 function addKvcSteppedCornerBracket(
   parts: THREE.BufferGeometry[],
@@ -380,7 +380,7 @@ function addGiengThienQuangBalustradeSide(
     plasterParts.push(placeOnLine(new THREE.BoxGeometry(0.26, 0.12, clearLen + 0.04), 0, 0.78, zMid));
     plasterParts.push(placeOnLine(new THREE.BoxGeometry(0.20, 0.05, clearLen + 0.02), 0, 0.695, zMid));
 
-    // Subdivide bay into: [Solid Recessed Panel (34%)] — [Pierced Emerald Tile Aperture (32%)] — [Solid Recessed Panel (34%)]
+    // Subdivide bay into: [Solid Recessed Panel (34%)] - [Pierced Emerald Tile Aperture (32%)] - [Solid Recessed Panel (34%)]
     const winW = Math.min(0.96, clearLen * 0.34);
     const sideW = (clearLen - winW) * 0.5;
 
@@ -695,7 +695,7 @@ function addMuseumTurtleStele(
   head.translate(0, 0.22 * s, 0.84 * s);
   limestoneParts.push(transformLocal(head));
 
-  // Iconic dark glossy rubbed forehead crown cap (`Đầu rùa xoa bóng` — exact Ref 47 signature!)
+  // Iconic dark glossy rubbed forehead crown cap (`Đầu rùa xoa bóng` - exact Ref 47 signature!)
   const crownCap = new THREE.SphereGeometry(0.185 * s, 7, 4, 0, Math.PI * 2, 0, Math.PI * 0.44);
   crownCap.scale(1.04, 0.88, 1.12);
   crownCap.translate(0, 0.232 * s, 0.84 * s);
@@ -740,7 +740,7 @@ function addMuseumTurtleStele(
   saddle.translate(0, 0.45 * s, -0.02 * s);
   limestoneParts.push(transformLocal(saddle));
 
-  // 6. Seamless Arched Limestone Stele Monolith (`ExtrudeGeometry`, 6-seg smooth arch — BTS-03)
+  // 6. Seamless Arched Limestone Stele Monolith (`ExtrudeGeometry`, 6-seg smooth arch - BTS-03)
   const stShape = new THREE.Shape();
   stShape.moveTo(-archR, 0);
   stShape.lineTo(archR, 0);
@@ -936,7 +936,7 @@ function addSculptedBronzeCraneOnTortoise(
 }
 
 /**
- * Builds the complete Museum-Grade Văn Miếu — Quốc Tử Giám Complex (`KhueVanCacComplex`),
+ * Builds the complete Museum-Grade Văn Miếu - Quốc Tử Giám Complex (`KhueVanCacComplex`),
  * implementing all 125 QC audit items (`KVC-01..32`, `GTQ-01..31`, `BTS-01..30`, `DDT-01..32`).
  */
 export function buildVanMieuQuocTuGiamComplex(input: VanMieuBuilderInput): THREE.Group {
@@ -1075,7 +1075,7 @@ export function buildVanMieuQuocTuGiamComplex(input: VanMieuBuilderInput): THREE
   curbRingGeo.translate(0, drumCenterY - 0.015, 16);
   stoneParts.push(curbRingGeo);
 
-  // Stepped promenade tiers & weathered grey granite step curbs (GTQ-29 — zero stark white glare bar!)
+  // Stepped promenade tiers & weathered grey granite step curbs (GTQ-29 - zero stark white glare bar!)
   for (const tz of [48.0, 36.0, 24.5]) {
     const ty = getVietnamHeritageHeight(0, tz);
     const tierW = tz === 48.0 ? 9.6 : 16.6;
@@ -1126,7 +1126,7 @@ export function buildVanMieuQuocTuGiamComplex(input: VanMieuBuilderInput): THREE
     incenseSources.push({ x: ux, y: tripod.smokeY, z: uz, scale: uScale * 0.44 });
   }
 
-  // Twin Foreground Lotus Basins at (±9.4, 48.5) — dark reflective pond water + raised stone curbs (0% green turf bleed!)
+  // Twin Foreground Lotus Basins at (±9.4, 48.5) - dark reflective pond water + raised stone curbs (0% green turf bleed!)
   const fgRand = mulberry32(771122);
   const lanternPositions: THREE.Vector3[] = [];
   for (const side of [-1, 1]) {
@@ -1222,9 +1222,9 @@ export function buildVanMieuQuocTuGiamComplex(input: VanMieuBuilderInput): THREE
   }
 
   // =================================================================================================
-  // SECTION 2: KHUÊ VĂN CÁC — AUTHENTIC *LẦU VUÔNG 8 MÁI* (KVC-01..KVC-32)
+  // SECTION 2: KHUÊ VĂN CÁC - AUTHENTIC *LẦU VUÔNG 8 MÁI* (KVC-01..KVC-32)
   // =================================================================================================
-  // Low authentic 2-step square stone platform (`0.48m` total rise — KVC-01, zero giant pyramid/wave rails!) + contact AO
+  // Low authentic 2-step square stone platform (`0.48m` total rise - KVC-01, zero giant pyramid/wave rails!) + contact AO
   const plinthTop = courtY + 0.48;
   const kvcAo = new THREE.BoxGeometry(7.72, 0.022, 7.72);
   kvcAo.translate(0, courtY + 0.011, 0);
@@ -1280,7 +1280,7 @@ export function buildVanMieuQuocTuGiamComplex(input: VanMieuBuilderInput): THREE
     addBox(ironwoodParts, 4.85, 0.12, 0.11, 0, plinthTop + pierH - 0.04, j * 0.98);
   }
 
-  // Carved 6-Bay Under-Balcony Frieze (`Yếm chạm rồng mây`, height 0.34m — KVC-10) + Slim Recessed Deck (`KVC-12`)
+  // Carved 6-Bay Under-Balcony Frieze (`Yếm chạm rồng mây`, height 0.34m - KVC-10) + Slim Recessed Deck (`KVC-12`)
   const friezeY = beamY + 0.29;
   const upperFloorY = friezeY + 0.22;
   addBox(kvcCrimsonParts, 5.88, 0.34, 5.88, 0, friezeY, 0);
@@ -1296,14 +1296,14 @@ export function buildVanMieuQuocTuGiamComplex(input: VanMieuBuilderInput): THREE
   }
   addBox(kvcCrimsonParts, 5.56, 0.10, 5.56, 0, upperFloorY + 0.05, 0);
 
-  // Authentic Dense *Con Tiện* Spindle Balcony (`KVC-11` — 4 capped posts, ~10 spindles/bay, lowered center window sill!)
+  // Authentic Dense *Con Tiện* Spindle Balcony (`KVC-11` - 4 capped posts, ~10 spindles/bay, lowered center window sill!)
   const balY = upperFloorY + 0.10;
   addKvcBalconySide(kvcCrimsonParts, 0, 2.78, balY, 0, true);
   addKvcBalconySide(kvcCrimsonParts, 0, -2.78, balY, Math.PI, true);
   addKvcBalconySide(kvcCrimsonParts, 2.78, 0, balY, Math.PI * 0.5, false);
   addKvcBalconySide(kvcCrimsonParts, -2.78, 0, balY, -Math.PI * 0.5, false);
 
-  // Upper Pavilion Walls & Aligned 12 Flush Timber Columns (`±2.12m` — KVC-16!)
+  // Upper Pavilion Walls & Aligned 12 Flush Timber Columns (`±2.12m` - KVC-16!)
   const wallHalf = 2.12;
   const wallH = 2.48;
   const winCenterY = upperFloorY + 1.24;
@@ -1451,7 +1451,7 @@ export function buildVanMieuQuocTuGiamComplex(input: VanMieuBuilderInput): THREE
   }
   bronzeParts.push(...createBronzeBellParts(0, upperFloorY + 2.02, 0, 0.42));
 
-  // Authentic Compact Thickened Double-Tiered 8-Roof Crown (`Lầu Vuông 8 Mái` — KVC-20..27!)
+  // Authentic Compact Thickened Double-Tiered 8-Roof Crown (`Lầu Vuông 8 Mái` - KVC-20..27!)
   const roof1Y = upperFloorY + 2.46;
   const r1W = 6.95;
   const r1Top = 4.60;
@@ -1528,7 +1528,7 @@ export function buildVanMieuQuocTuGiamComplex(input: VanMieuBuilderInput): THREE
         }
         const curve = new THREE.CatmullRomCurve3(pts);
         steleLimestoneParts.push(createSmoothTaperedTubeGeometry(curve, 7, 6, () => 0.088));
-        // Anchor sculpted `Đầu Đao` flush to outer hip ridge endpoint (`pts[0]`) — weathered aged-stone patina (1:1 real photo)
+        // Anchor sculpted `Đầu Đao` flush to outer hip ridge endpoint (`pts[0]`) - weathered aged-stone patina (1:1 real photo)
         const dd = createSculptedDauDaoGeo(daoScale);
         dd.rotateY(Math.atan2(-sz, sx));
         dd.translate(pts[0].x, pts[0].y - 0.04, pts[0].z);
@@ -1598,7 +1598,7 @@ export function buildVanMieuQuocTuGiamComplex(input: VanMieuBuilderInput): THREE
     calligraphyAtlasParts.push(makeAtlasPlane(0.86, 0.42, gKey, gateX, courtY + 2.52, 0.39, 0));
     calligraphyAtlasParts.push(makeAtlasPlane(0.86, 0.42, gKey, gateX, courtY + 2.52, -0.39, Math.PI));
 
-    // Twin symmetrical manicured bonsai trees directly in front of North brick wing walls (Ref 01 — `KVC-07`, `GTQ-22`!)
+    // Twin symmetrical manicured bonsai trees directly in front of North brick wing walls (Ref 01 - `KVC-07`, `GTQ-22`!)
     // + South plinth & outer brick wing manicured stoneware bonsai planters!
     addVietnameseBonsai(wellPlasterParts, ironwoodParts, foliageCardParts, side * 5.2, courtY + 0.04, -1.05, 1.10, 101 + (side > 0 ? 1 : 0));
     addVietnameseBonsai(wellPlasterParts, ironwoodParts, foliageCardParts, side * 2.55, courtY + 0.04, 4.25, 0.96, 105 + (side > 0 ? 1 : 0));
@@ -1606,7 +1606,7 @@ export function buildVanMieuQuocTuGiamComplex(input: VanMieuBuilderInput): THREE
   }
 
   // =================================================================================================
-  // SECTION 3: GIẾNG THIÊN QUANG — SUNKEN LIVE-MIRROR POND, STEPPED-CAP BALUSTRADE & EMERALD CERAMIC TILES
+  // SECTION 3: GIẾNG THIÊN QUANG - SUNKEN LIVE-MIRROR POND, STEPPED-CAP BALUSTRADE & EMERALD CERAMIC TILES
   // (GTQ-01..GTQ-24)
   // =================================================================================================
   const wellCx = 0.0;
@@ -1641,7 +1641,7 @@ export function buildVanMieuQuocTuGiamComplex(input: VanMieuBuilderInput): THREE
     addBox(wellPlasterParts, 0.66, 0.26, wellHalf * 2 + 0.64, wellCx + sx * wellHalf, wellY + 0.29, wellCz);
   }
 
-  // Live Planar Mirror `Reflector` inside Giếng Thiên Quang (`y = wellY - 0.28 = 1.17m`, color `0x4c5f2b` olive-jade — GTQ-03!)
+  // Live Planar Mirror `Reflector` inside Giếng Thiên Quang (`y = wellY - 0.28 = 1.17m`, color `0x4c5f2b` olive-jade - GTQ-03!)
   const wellWaterY = wellY - 0.28;
   const wellWaterGeo = new THREE.PlaneGeometry(wellHalf * 2 - 0.50, wellHalf * 2 - 0.50);
   const useLiveMirror =
@@ -1664,7 +1664,7 @@ export function buildVanMieuQuocTuGiamComplex(input: VanMieuBuilderInput): THREE
     solidColorParts.push(colorizeGeo(wellWaterGeo, '#53662c'));
   }
 
-  // Authentic Non-Clipping Giếng Thiên Quang Balustrade (`GTQ-07..12` — 6 bays/side, 3-tier chamfered stepped-cap posts, recessed plaster frames, pierced emerald ceramic tiles!)
+  // Authentic Non-Clipping Giếng Thiên Quang Balustrade (`GTQ-07..12` - 6 bays/side, 3-tier chamfered stepped-cap posts, recessed plaster frames, pierced emerald ceramic tiles!)
   const wellBalY = wellY + 0.42;
   addGiengThienQuangBalustradeSide(wellPlasterParts, greenCeramicParts, wellCx - wellHalf, wellCz + wellHalf, wellCx + wellHalf, wellCz + wellHalf, wellBalY, 6, false);
   addGiengThienQuangBalustradeSide(wellPlasterParts, greenCeramicParts, wellCx - wellHalf, wellCz - wellHalf, wellCx + wellHalf, wellCz - wellHalf, wellBalY, 6, false);
@@ -1802,7 +1802,7 @@ export function buildVanMieuQuocTuGiamComplex(input: VanMieuBuilderInput): THREE
       }
     }
 
-    // Dedicated Inward-Facing Warm Burnt-Terracotta *Ngói Chiếu* Ceiling Soffit (`BTS-21` — ZERO exterior brick grid bleed!)
+    // Dedicated Inward-Facing Warm Burnt-Terracotta *Ngói Chiếu* Ceiling Soffit (`BTS-21` - ZERO exterior brick grid bleed!)
     for (const s of [-1, 1]) {
       const soff = new THREE.PlaneGeometry(22.2, ruiSlopeLen + 0.15);
       soff.rotateX(Math.PI * 0.5);
@@ -1812,7 +1812,7 @@ export function buildVanMieuQuocTuGiamComplex(input: VanMieuBuilderInput): THREE
       ngoiChieuParts.push(soff);
     }
 
-    // Authentic Knife-Edge Hipped Curved Mossy Terracotta Roof (`topWidth = 0.28m`, deep `8.2m` eaves — BTS-28!)
+    // Authentic Knife-Edge Hipped Curved Mossy Terracotta Roof (`topWidth = 0.28m`, deep `8.2m` eaves - BTS-28!)
     const biaRoof = createHueImperialHipRoofGeometry(8.2, 24.0, 0.28, 18.6, 2.04, 0.24, 8, 5, false);
     biaRoof.translate(sx, eaveY - 0.12, sz);
     kvcRoofParts.push(biaRoof);
@@ -1897,7 +1897,7 @@ export function buildVanMieuQuocTuGiamComplex(input: VanMieuBuilderInput): THREE
   dtmPlaque.position.set(0, dtmY + 3.72, dtmZ + 1.92);
   group.add(dtmPlaque);
 
-  // ---- ĐIỆN ĐẠI THÀNH WALK-IN CONFUCIAN SANCTUARY (`(0, -45.8)`, Ref 110 — DDT-01..DDT-32!) ----
+  // ---- ĐIỆN ĐẠI THÀNH WALK-IN CONFUCIAN SANCTUARY (`(0, -45.8)`, Ref 110 - DDT-01..DDT-32!) ----
   const dtdZ = -45.8;
   const dtdY = getVietnamHeritageHeight(0, dtdZ);
   exclusionCircles.push({ x: 0, z: dtdZ, r: 15.0 });
@@ -1923,7 +1923,7 @@ export function buildVanMieuQuocTuGiamComplex(input: VanMieuBuilderInput): THREE
     addBox(sanctuaryCrimsonParts, 18.2, 0.28, 0.26, 0, dtdFloorY + dtdColH - 0.14, dtdZ + oz);
   }
 
-  // 100% SEALED Rear, Side & Triangular Gable Enclosure Walls (`height = 4.65m` — ZERO sky leaks! DDT-27)
+  // 100% SEALED Rear, Side & Triangular Gable Enclosure Walls (`height = 4.65m` - ZERO sky leaks! DDT-27)
   // Deep shadowed aged *gỗ lim* interior paneling matching Ref 110's dramatic temple chiaroscuro!
   const sealH = dtdColH + 0.48;
   addBox(ironwoodParts, 18.4, sealH, 0.34, 0, dtdFloorY + sealH * 0.5, dtdZ - 4.12);
@@ -2139,7 +2139,7 @@ export function buildVanMieuQuocTuGiamComplex(input: VanMieuBuilderInput): THREE
     bronzeParts.push(ear);
   }
 
-  // Foreground Dark-Crimson Lacquered Offering Table (`Bàn Lễ`, Ref 110 bottom third — `DDT-16`!)
+  // Foreground Dark-Crimson Lacquered Offering Table (`Bàn Lễ`, Ref 110 bottom third - `DDT-16`!)
   const blZ = khamZ + 2.20;
   addBox(sanctuaryCrimsonParts, 2.68, 0.10, 1.06, 0, dtdFloorY + 0.84, blZ);
   addBox(sanctuaryGoldParts, 2.64, 0.08, 0.08, 0, dtdFloorY + 0.74, blZ + 0.48);
@@ -2304,7 +2304,7 @@ export function buildVanMieuQuocTuGiamComplex(input: VanMieuBuilderInput): THREE
   addBox(sanctuaryGoldParts, 3.15, 0.84, 0.12, 0, dtdFloorY + 3.68, dtdZ + 3.92);
   calligraphyAtlasParts.push(makeAtlasPlane(3.02, 0.74, 'vanThe', 0, dtdFloorY + 3.68, dtdZ + 3.99, 0));
 
-  // Dedicated Warm Intimate Sanctuary Lighting Rig inside Điện Đại Thành (`DDT-30` — zero bloom washout!)
+  // Dedicated Warm Intimate Sanctuary Lighting Rig inside Điện Đại Thành (`DDT-30` - zero bloom washout!)
   const confuciusLight = new THREE.PointLight('#ffd27c', 5.6, 11.0, 1.65);
   confuciusLight.position.set(0, dtdFloorY + 3.25, khamZ + 1.55);
   const leftAltarLampLight = new THREE.PointLight('#ffaa38', 3.4, 6.0, 1.75);
@@ -2314,7 +2314,7 @@ export function buildVanMieuQuocTuGiamComplex(input: VanMieuBuilderInput): THREE
   group.add(confuciusLight, leftAltarLampLight, rightAltarLampLight);
 
   // =================================================================================================
-  // SECTION 6: ANCIENT HANOI `MUỖM / SẤU / BANYAN` CANOPY SCREENING RING (26 TREES — GTQ-16..18, BTS-27, KVC-32!)
+  // SECTION 6: ANCIENT HANOI `MUỖM / SẤU / BANYAN` CANOPY SCREENING RING (26 TREES - GTQ-16..18, BTS-27, KVC-32!)
   // Completely screens modern distant landmarks behind Khuê Văn Các (Ref 01 & Ref 71) & empty grass behind Nhà Bia!
   // =================================================================================================
   const treeSpecs: Array<[number, number, number, number, number]> = [
@@ -2438,7 +2438,7 @@ export function buildVanMieuQuocTuGiamComplex(input: VanMieuBuilderInput): THREE
     group.add(pillarPlaque);
   }
 
-  // Courtyard Silk Lanterns strictly along south spawn promenade (`z >= 28` — zero blocking of Khuê Văn Các brick walls!)
+  // Courtyard Silk Lanterns strictly along south spawn promenade (`z >= 28` - zero blocking of Khuê Văn Các brick walls!)
   const lanternSilkParts: THREE.BufferGeometry[] = [];
   const lanternCoreParts: THREE.BufferGeometry[] = [];
   const lanternGlowPools: THREE.BufferGeometry[] = [];
@@ -3918,7 +3918,7 @@ export function buildVanMieuQuocTuGiamComplex(input: VanMieuBuilderInput): THREE
       }
     }
 
-    // Complete 3-side perimeter balustrade (North, West, East — matching South rail at -44.0) + corner newel caps + South stair cheek curbs
+    // Complete 3-side perimeter balustrade (North, West, East - matching South rail at -44.0) + corner newel caps + South stair cheek curbs
     addBox(w25Wood, 4.1, 0.72, 0.12, w25ThX, w25ThY + 0.92, w25ThZ - 2.0);
     for (const w25RailSide of [-1, 1]) {
       addBox(w25Wood, 0.12, 0.72, 4.1, w25ThX + w25RailSide * 2.0, w25ThY + 0.92, w25ThZ);

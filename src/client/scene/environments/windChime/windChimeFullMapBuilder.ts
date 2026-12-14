@@ -2488,7 +2488,7 @@ export function buildWindChimeFullMapLandscape(ctx: WindChimeBuilderContext): TH
         }
       }
 
-      // Broad sweeping Flowering Beds (Purple Hydrangea vs Magenta Azalea drifts — NOT isolated dots!)
+      // Broad sweeping Flowering Beds (Purple Hydrangea vs Magenta Azalea drifts - NOT isolated dots!)
       if (Math.abs(flowerDriftWave) > 0.22 && h.shrubM.length < 3400) {
         const isHydrangeaBed = flowerDriftWave > 0;
         const bedPalette = isHydrangeaBed ? hydrangeaPalette : azaleaPalette;

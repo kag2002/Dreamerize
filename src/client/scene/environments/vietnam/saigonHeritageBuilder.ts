@@ -25,7 +25,7 @@ import {
 } from '../../textures/saigonPbrTextures';
 
 /**
- * TP. Hồ Chí Minh Heritage Precinct Museum Builder — implements all 128 QC items:
+ * TP. Hồ Chí Minh Heritage Precinct Museum Builder - implements all 128 QC items:
  *   - Dinh Độc Lập (`DL-01..32`, `DI-01..32`) at (0, 250)
  *   - Nhà Thờ Đức Bà Sài Gòn (`ND-01..32`, `NI-01..32`) at (108, 190)
  *
@@ -367,7 +367,7 @@ function addUH1Huey(
 }
 
 // =================================================================================================
-// 1. DINH ĐỘC LẬP (INDEPENDENCE PALACE) AT (0, 250) — `DL-01..32`, `DI-01..32`
+// 1. DINH ĐỘC LẬP (INDEPENDENCE PALACE) AT (0, 250) - `DL-01..32`, `DI-01..32`
 // =================================================================================================
 export function buildIndependencePalaceComplex(ctx: VietnamBuilderContext): void {
   const cx = 0;
@@ -628,8 +628,8 @@ export function buildIndependencePalaceComplex(ctx: VietnamBuilderContext): void
     }
   }
 
-  // 7. WALK-IN STATE ROOMS INTERIOR: PHÒNG TRÌNH QUỐC THƯ (Center) & PHÒNG ĐẠI YẾN (Flanks) (`DI-01..32` — Refs 118 & 119!)
-  // Plush Wall-to-Wall Golden-Ochre Broadloom Wool Carpet (tiled cleanly in 5×4 quads — ZERO wavy grey floor! `DI-02`)
+  // 7. WALK-IN STATE ROOMS INTERIOR: PHÒNG TRÌNH QUỐC THƯ (Center) & PHÒNG ĐẠI YẾN (Flanks) (`DI-01..32` - Refs 118 & 119!)
+  // Plush Wall-to-Wall Golden-Ochre Broadloom Wool Carpet (tiled cleanly in 5×4 quads - ZERO wavy grey floor! `DI-02`)
   for (let gx = 0; gx < 5; gx++) {
     for (let gz = 0; gz < 4; gz++) {
       masterParts.push(
@@ -695,7 +695,7 @@ export function buildIndependencePalaceComplex(ctx: VietnamBuilderContext): void
   );
   whiteParts.push(new THREE.SphereGeometry(0.32, 8, 6).translate(0, mainY + 3.25, 3.8));
 
-  // [049][050] PHÒNG ĐẠI YẾN (`DI-05..15`, Ref 118 — West Wing `x = -19.5`) + Porcelain Place Settings & Grand Staircase:
+  // [049][050] PHÒNG ĐẠI YẾN (`DI-05..15`, Ref 118 - West Wing `x = -19.5`) + Porcelain Place Settings & Grand Staircase:
   // Elongated dark rosewood banquet table with grounded trestle pedestals, 2 rows of chairs, sideboard & landscape lacquer mural
   woodParts.push(
     makeBox(3.4, 0.14, 13.5, -19.5, mainY + 0.84, 1.5),
@@ -757,7 +757,7 @@ export function buildIndependencePalaceComplex(ctx: VietnamBuilderContext): void
   }
 
   // ==========================================================================
-  // WAVE 2 REAL-WORLD VISUAL QC UPGRADES (241–260) — Low-Poly, castShadow=false
+  // WAVE 2 REAL-WORLD VISUAL QC UPGRADES (241–260) - Low-Poly, castShadow=false
   // ==========================================================================
   const w2Master: THREE.BufferGeometry[] = [];
   const w2White: THREE.BufferGeometry[] = [];
@@ -926,7 +926,7 @@ export function buildIndependencePalaceComplex(ctx: VietnamBuilderContext): void
   }
 
   // ==========================================================================
-  // WAVE 3 REAL-WORLD VISUAL QC UPGRADES (521–580) — Low-Poly, castShadow=false
+  // WAVE 3 REAL-WORLD VISUAL QC UPGRADES (521–580) - Low-Poly, castShadow=false
   // ==========================================================================
   const w3Master: THREE.BufferGeometry[] = [];
   const w3White: THREE.BufferGeometry[] = [];
@@ -1052,7 +1052,7 @@ export function buildIndependencePalaceComplex(ctx: VietnamBuilderContext): void
     w3Wood.push(makeCyl(0.14, 0.14, 2.8, 5, sx * 26.5, 1.45, -40.2, 0, Math.PI * 0.5));
   }
   // [569][570][571][572][573][574][575][576][577][578][579][580] Flowerbeds, Hồ Bán Nguyệt bridge, East Park café kiosk, Rear pool, Tennis net, Photo boards, Stone lanterns & Floodlight masts
-  // Hồ Bán Nguyệt arched stone footbridge (West garden — grounded on twin stone abutment piers)
+  // Hồ Bán Nguyệt arched stone footbridge (West garden - grounded on twin stone abutment piers)
   w3Master.push(
     makeReliefBox(2.2, 0.24, 9.6, 'palacePrecastStone', -38.0, 0.68, -62.0),
     makeReliefBox(2.2, 0.85, 0.65, 'palacePrecastStone', -38.0, 0.28, -66.5),
@@ -1083,7 +1083,7 @@ export function buildIndependencePalaceComplex(ctx: VietnamBuilderContext): void
   }
 
   // ==========================================================================
-  // WAVE 4 REAL-WORLD VISUAL QC UPGRADES (921–980) — Low-Poly, castShadow=false
+  // WAVE 4 REAL-WORLD VISUAL QC UPGRADES (921–980) - Low-Poly, castShadow=false
   // ==========================================================================
   const w4Master: THREE.BufferGeometry[] = [];
   const w4White: THREE.BufferGeometry[] = [];
@@ -1175,7 +1175,7 @@ export function buildIndependencePalaceComplex(ctx: VietnamBuilderContext): void
   }
 
   // ==========================================================================
-  // WAVE 5 REAL-PHOTO VISUAL QC UPGRADES (1321–1380) — Low-Poly, castShadow=false
+  // WAVE 5 REAL-PHOTO VISUAL QC UPGRADES (1321–1380) - Low-Poly, castShadow=false
   // ==========================================================================
   const w5Master: THREE.BufferGeometry[] = [];
   const w5White: THREE.BufferGeometry[] = [];
@@ -1283,7 +1283,7 @@ export function buildIndependencePalaceComplex(ctx: VietnamBuilderContext): void
   w5Gold.push(makeBox(2.4, 0.65, 0.12, 0, 5.2, -97.6)); // Main Gatehouse 1966 crest
 
   // ==========================================================================
-  // WAVE 15 REAL-PHOTO VISUAL QC UPGRADES — Dinh Độc Lập (Ultra-Lean, castShadow=false)
+  // WAVE 15 REAL-PHOTO VISUAL QC UPGRADES - Dinh Độc Lập (Ultra-Lean, castShadow=false)
   // ==========================================================================
   const w15Master: THREE.BufferGeometry[] = [];
   const w15White: THREE.BufferGeometry[] = [];
@@ -1388,7 +1388,7 @@ export function buildIndependencePalaceComplex(ctx: VietnamBuilderContext): void
   }
 
   // ==========================================================================
-  // WAVE 21 REAL-PHOTO VISUAL QC UPGRADES — Dinh Độc Lập (Ultra-Lean, castShadow=false)
+  // WAVE 21 REAL-PHOTO VISUAL QC UPGRADES - Dinh Độc Lập (Ultra-Lean, castShadow=false)
   // ==========================================================================
   const w21Master: THREE.BufferGeometry[] = [];
   const w21White: THREE.BufferGeometry[] = [];
@@ -1491,7 +1491,7 @@ export function buildIndependencePalaceComplex(ctx: VietnamBuilderContext): void
   }
 
   // ==========================================================================
-  // WAVE 27 REAL-PHOTO VISUAL QC UPGRADES — Dinh Độc Lập (Ultra-Lean, castShadow=false)
+  // WAVE 27 REAL-PHOTO VISUAL QC UPGRADES - Dinh Độc Lập (Ultra-Lean, castShadow=false)
   // ==========================================================================
   const w27Master: THREE.BufferGeometry[] = [];
   const w27White: THREE.BufferGeometry[] = [];
@@ -1552,7 +1552,7 @@ export function buildIndependencePalaceComplex(ctx: VietnamBuilderContext): void
     makeBox(0.36, 0.06, 1.40, w27Kx - 0.24, 0.88, w27Kz, 0, 0, -0.22) // angled brass brochure & audio-guide shelf
   );
 
-  // Batched Merges (ZERO extra unique materials — reuses shared Saigon Master Atlas & materialLib!)
+  // Batched Merges (ZERO extra unique materials - reuses shared Saigon Master Atlas & materialLib!)
   const folMat =
     ctx.materialLib?.getOrCreateStandard({
       map: ctx.pbr.leafAtlas,
@@ -1643,7 +1643,7 @@ export function buildIndependencePalaceComplex(ctx: VietnamBuilderContext): void
 }
 
 // =================================================================================================
-// 2. NHÀ THỜ ĐỨC BÀ SÀI GÒN (NOTRE-DAME CATHEDRAL BASILICA) AT (108, 190) — `ND-01..32`, `NI-01..32`
+// 2. NHÀ THỜ ĐỨC BÀ SÀI GÒN (NOTRE-DAME CATHEDRAL BASILICA) AT (108, 190) - `ND-01..32`, `NI-01..32`
 // =================================================================================================
 export function buildNotreDameSaigonComplex(ctx: VietnamBuilderContext): void {
   const cx = 138;
@@ -1721,7 +1721,7 @@ export function buildNotreDameSaigonComplex(ctx: VietnamBuilderContext): void {
     woodParts.push(makeBox(0.65, 0.48, 2.2, bxS, maryGroundRel + 0.24, maryZ));
   }
 
-  // Lush Curved Flowerbeds & Manicured Ficus Topiary Urns (`ND-30` — replaces pastel Easter eggs!) + Parisian Lamps (`ND-32`)
+  // Lush Curved Flowerbeds & Manicured Ficus Topiary Urns (`ND-30` - replaces pastel Easter eggs!) + Parisian Lamps (`ND-32`)
   for (let q = 0; q < 4; q++) {
     const qa = (q / 4) * Math.PI * 2 + Math.PI * 0.25;
     const fx = Math.cos(qa) * 10.6;
@@ -1882,7 +1882,7 @@ export function buildNotreDameSaigonComplex(ctx: VietnamBuilderContext): void {
     makeBox(0.06, 1.25, 0.06, -0.25, 32.2, frontZ - 0.49, 0, 0, -0.4)
   );
 
-  // 3. WALK-IN ROMANESQUE-GOTHIC CATHEDRAL NAVE INTERIOR (`NI-01..32`, Ref 120 — ZERO exterior brick or sky holes!)
+  // 3. WALK-IN ROMANESQUE-GOTHIC CATHEDRAL NAVE INTERIOR (`NI-01..32`, Ref 120 - ZERO exterior brick or sky holes!)
   const naveLen = 62.0; // z from -22.0 to +40.0
   const naveStartZ = -22.0;
   const naveEndZ = 40.0;
@@ -1967,7 +1967,7 @@ export function buildNotreDameSaigonComplex(ctx: VietnamBuilderContext): void {
     }
   }
 
-  // Isometric Tumbling-Block French Encaustic Cathedral Tile Floor (`NI-17`, `NI-18` — tiled cleanly in 6×14 quads!)
+  // Isometric Tumbling-Block French Encaustic Cathedral Tile Floor (`NI-17`, `NI-18` - tiled cleanly in 6×14 quads!)
   for (let gx = 0; gx < 6; gx++) {
     for (let gz = 0; gz < 14; gz++) {
       const tw = 29.0 / 6;
@@ -2105,7 +2105,7 @@ export function buildNotreDameSaigonComplex(ctx: VietnamBuilderContext): void {
   }
 
   // ==========================================================================
-  // WAVE 2 REAL-WORLD VISUAL QC UPGRADES (261–280) — Low-Poly, castShadow=false
+  // WAVE 2 REAL-WORLD VISUAL QC UPGRADES (261–280) - Low-Poly, castShadow=false
   // ==========================================================================
   const ndW2Master: THREE.BufferGeometry[] = [];
   const ndW2Marble: THREE.BufferGeometry[] = [];
@@ -2218,7 +2218,7 @@ export function buildNotreDameSaigonComplex(ctx: VietnamBuilderContext): void {
     ndW2Wood.push(makeBox(0.52, 0.92, 0.45, sx * 3.8, 0.46, -18.5));
   }
   ndW2Wood.push(makeBox(1.1, 1.65, 0.12, -5.8, 2.4, -18.5));
-  // [275][276] Công Xã Paris book-street kiosk (Đường Sách — Phase 1 Fix: moved to (-16.5, -56.5) clear of Reading Pergola!) & vintage green Saigon postal pillar box
+  // [275][276] Công Xã Paris book-street kiosk (Đường Sách - Phase 1 Fix: moved to (-16.5, -56.5) clear of Reading Pergola!) & vintage green Saigon postal pillar box
   ndW2Wood.push(
     makeBox(3.4, 2.4, 1.8, -16.5, 1.2, -56.5),
     makeBox(3.9, 0.16, 2.2, -16.5, 2.48, -56.5)
@@ -2251,7 +2251,7 @@ export function buildNotreDameSaigonComplex(ctx: VietnamBuilderContext): void {
   ndW2Gold.push(makeBox(1.15, 0.75, 0.06, -9.5, maryGroundRel + 1.15, maryZ - 14.72));
 
   // ==========================================================================
-  // WAVE 3 REAL-WORLD VISUAL QC UPGRADES (581–640) — Low-Poly, castShadow=false
+  // WAVE 3 REAL-WORLD VISUAL QC UPGRADES (581–640) - Low-Poly, castShadow=false
   // ==========================================================================
   const ndW3Master: THREE.BufferGeometry[] = [];
   const ndW3Marble: THREE.BufferGeometry[] = [];
@@ -2261,7 +2261,7 @@ export function buildNotreDameSaigonComplex(ctx: VietnamBuilderContext): void {
   const ndW3Glow: THREE.BufferGeometry[] = [];
   const ndW3Foliage: THREE.BufferGeometry[] = [];
 
-  // [581–604] SAIGON CENTRAL POST OFFICE (BƯU ĐIỆN TRUNG TÂM) — Vaulted Steel Ceiling Ribs, Antique Telephone Booths, Writing Desks, Maps, Pediment & Arcade
+  // [581–604] SAIGON CENTRAL POST OFFICE (BƯU ĐIỆN TRUNG TÂM) - Vaulted Steel Ceiling Ribs, Antique Telephone Booths, Writing Desks, Maps, Pediment & Arcade
   // Vaulted open interior hall annex behind the East facade (x = poX + 8.5 .. poX + 20.5)
   const hallX = poX + 12.5;
   ndW3Master.push(
@@ -2340,7 +2340,7 @@ export function buildNotreDameSaigonComplex(ctx: VietnamBuilderContext): void {
     }
   }
 
-  // [605–622] NHÀ THỜ ĐỨC BÀ SÀI GÒN — Bell-Tower Gargoyles, Rose Hood, Side-Transept Oculi, Sanctuary Bishop's Throne, Tabernacle, Choir Stalls & Baptismal Font
+  // [605–622] NHÀ THỜ ĐỨC BÀ SÀI GÒN - Bell-Tower Gargoyles, Rose Hood, Side-Transept Oculi, Sanctuary Bishop's Throne, Tabernacle, Choir Stalls & Baptismal Font
   for (const sx of [-1, 1]) {
     const tx = sx * 11.2;
     const tz = -20.5;
@@ -2429,7 +2429,7 @@ export function buildNotreDameSaigonComplex(ctx: VietnamBuilderContext): void {
   ndW3Marble.push(makeCyl(0.45, 0.22, 0.78, 6, 6.8, maryGroundRel + 0.39, maryZ + 4.5));
 
   // ==========================================================================
-  // WAVE 4 REAL-WORLD VISUAL QC UPGRADES (981–1040) — Low-Poly, castShadow=false
+  // WAVE 4 REAL-WORLD VISUAL QC UPGRADES (981–1040) - Low-Poly, castShadow=false
   // ==========================================================================
   const ndW4Master: THREE.BufferGeometry[] = [];
   const ndW4Marble: THREE.BufferGeometry[] = [];
@@ -2439,7 +2439,7 @@ export function buildNotreDameSaigonComplex(ctx: VietnamBuilderContext): void {
   const ndW4Glow: THREE.BufferGeometry[] = [];
   const ndW4Foliage: THREE.BufferGeometry[] = [];
 
-  // [981–1000] ĐƯỜNG SÁCH NGUYỄN VĂN BÌNH EXPANSION — Main Book Stage, 3 West Publishing Pavilions, Vintage Book-Bus, Open-Book Monument & Artist Easels
+  // [981–1000] ĐƯỜNG SÁCH NGUYỄN VĂN BÌNH EXPANSION - Main Book Stage, 3 West Publishing Pavilions, Vintage Book-Bus, Open-Book Monument & Artist Easels
   // Main Book Stage (-34, -57) with grounded steel columns & canopy
   ndW4Wood.push(
     makeBox(6.4, 0.55, 4.6, -34.0, 0.28, -57.0),
@@ -2534,7 +2534,7 @@ export function buildNotreDameSaigonComplex(ctx: VietnamBuilderContext): void {
   ndW4Wood.push(makeBox(0.55, 0.34, 0.55, 16.0, 0.18, -58.0), makeBox(0.55, 0.34, 0.55, 17.2, 0.18, -57.4)); // Cà Phê Bệt SE park stools
 
   // ==========================================================================
-  // WAVE 5 REAL-PHOTO VISUAL QC UPGRADES (1381–1440) — Low-Poly, castShadow=false
+  // WAVE 5 REAL-PHOTO VISUAL QC UPGRADES (1381–1440) - Low-Poly, castShadow=false
   // ==========================================================================
   const ndW5Master: THREE.BufferGeometry[] = [];
   const ndW5Marble: THREE.BufferGeometry[] = [];
@@ -2654,7 +2654,7 @@ export function buildNotreDameSaigonComplex(ctx: VietnamBuilderContext): void {
   ndW5Wood.push(makeBox(2.2, 0.46, 0.58, 19.5, 0.23, -56.0)); // SE park heritage bench
 
   // ==========================================================================
-  // WAVE 15 REAL-PHOTO VISUAL QC UPGRADES — Nhà Thờ Đức Bà (Ultra-Lean, castShadow=false)
+  // WAVE 15 REAL-PHOTO VISUAL QC UPGRADES - Nhà Thờ Đức Bà (Ultra-Lean, castShadow=false)
   // ==========================================================================
   const ndW15Master: THREE.BufferGeometry[] = [];
   const ndW15Marble: THREE.BufferGeometry[] = [];
@@ -2737,7 +2737,7 @@ export function buildNotreDameSaigonComplex(ctx: VietnamBuilderContext): void {
   );
 
   // ==========================================================================
-  // WAVE 21 REAL-PHOTO VISUAL QC UPGRADES — Nhà Thờ Đức Bà (Ultra-Lean, castShadow=false)
+  // WAVE 21 REAL-PHOTO VISUAL QC UPGRADES - Nhà Thờ Đức Bà (Ultra-Lean, castShadow=false)
   // ==========================================================================
   const ndW21Master: THREE.BufferGeometry[] = [];
   const ndW21Gold: THREE.BufferGeometry[] = [];
@@ -2863,7 +2863,7 @@ export function buildNotreDameSaigonComplex(ctx: VietnamBuilderContext): void {
   }
 
   // ==========================================================================
-  // WAVE 27 REAL-PHOTO VISUAL QC UPGRADES — Nhà Thờ Đức Bà (Ultra-Lean, castShadow=false)
+  // WAVE 27 REAL-PHOTO VISUAL QC UPGRADES - Nhà Thờ Đức Bà (Ultra-Lean, castShadow=false)
   // ==========================================================================
   const ndW27Master: THREE.BufferGeometry[] = [];
   const ndW27Gold: THREE.BufferGeometry[] = [];

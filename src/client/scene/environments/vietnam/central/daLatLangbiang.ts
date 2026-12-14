@@ -234,7 +234,7 @@ function buildDaLatLangbiang(ctx: VietnamBuilderContext): THREE.Group {
     addCyl(woodParts, 0.14, 0.16, 3.95, 7, cx + 13.8, terraceY + 1.825, cz + sz);
   }
   const lbSign = createSignagePlaqueMesh(
-    { text: 'LANGBIANG 1.929m', subText: 'ĐÀ LẠT — THUNG LŨNG TÌNH YÊU', width: 5.2, height: 1.0, style: 'market' },
+    { text: 'LANGBIANG 1.929m', subText: 'ĐÀ LẠT - THUNG LŨNG TÌNH YÊU', width: 5.2, height: 1.0, style: 'market' },
     ctx
   );
   lbSign.rotation.y = Math.PI * 0.5;
@@ -322,7 +322,7 @@ function buildDaLatLangbiang(ctx: VietnamBuilderContext): THREE.Group {
     new THREE.Mesh(mergeNormalized(swanParts), swanMat)
   );
 
-  // 3 & 4. Botanical Đà Lạt Highland Pine Forest (*Rừng Thông Ba Lá — Pinus kesiya*),
+  // 3 & 4. Botanical Đà Lạt Highland Pine Forest (*Rừng Thông Ba Lá - Pinus kesiya*),
   //        Slender Langbiang Ridge Cypresses (*Cây Tùng*), Pink *Mai Anh Đào* Cherry Blossoms,
   //        & Terraced Hydrangea (*Cẩm Tú Cầu*) / Golden *Hoa Dã Quỳ* Wildflower Sprays (ref 26 & 88!)
   //        Completely replaces solid-green pancake umbrella pines, sharp cone trees & pastel Easter-egg spheres!
@@ -360,7 +360,7 @@ function buildDaLatLangbiang(ctx: VietnamBuilderContext): THREE.Group {
   ) => {
     const py = ctx.getHeight(px, pz) - 0.85;
     if (kind === 'cypress') {
-      // Slender tapering highland Langbiang ridge cypress (*cây tùng* lining the hillside below LANGBIANG letters — ref 26!)
+      // Slender tapering highland Langbiang ridge cypress (*cây tùng* lining the hillside below LANGBIANG letters - ref 26!)
       const h = 4.6 * sc;
       addCyl(barkParts, 0.06 * sc, 0.13 * sc, h * 0.72, 5, px, py + h * 0.36, pz);
       for (let t = 0; t < 4; t++) {
@@ -665,7 +665,7 @@ function buildDaLatLangbiang(ctx: VietnamBuilderContext): THREE.Group {
   lvSign.position.set(sqX, sqTopY + 1.65, sqZ - 9.8);
   group.add(lvSign);
 
-  // (b) Nhà Thờ Con Gà (Đà Lạt Cathedral) at (cx - 34, cz - 14) — salmon-pink Romanesque nave + 21m spire + golden rooster!
+  // (b) Nhà Thờ Con Gà (Đà Lạt Cathedral) at (cx - 34, cz - 14) - salmon-pink Romanesque nave + 21m spire + golden rooster!
   const chX = cx - 34.0;
   const chZ = cz - 14.0;
   const chY = Math.max(
@@ -1691,7 +1691,7 @@ function buildDaLatLangbiang(ctx: VietnamBuilderContext): THREE.Group {
   const w23DlStone: THREE.BufferGeometry[] = [];
   const w23DlGold: THREE.BufferGeometry[] = [];
 
-  // Wooden trailhead arch at (cx + 19.2, cz) — pine-free East corridor, grounded deeply on ridge slope
+  // Wooden trailhead arch at (cx + 19.2, cz) - pine-free East corridor, grounded deeply on ridge slope
   const w23ArchX = cx + 19.2;
   const w23ArchZ = cz;
   const w23ArchY = Math.min(ctx.getHeight(w23ArchX, w23ArchZ - 2.3), ctx.getHeight(w23ArchX, w23ArchZ + 2.3));

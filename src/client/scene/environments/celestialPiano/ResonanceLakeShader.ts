@@ -272,38 +272,86 @@ const SKY_FRAGMENT_SHADER = /* glsl */ `
     return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
   }
 
+  float fbm2(vec2 p) {
+    float v = 0.0;
+    float a = 0.5;
+    mat2 rot = mat2(0.8, 0.6, -0.6, 0.8);
+    for (int i = 0; i < 4; i++) {
+      v += a * noise2(p);
+      p = rot * p * 2.05 + vec2(17.1, 31.7);
+      a *= 0.5;
+    }
+    return v;
+  }
+
+  // Evaluates a single wavy aurora ribbon with fine vertical shimmering rays
+  float auroraRibbon(vec2 p, float t, float seed) {
+    float wave = sin(p.x * 1.15 + t * 0.18 + seed) * 0.55
+               + sin(p.x * 2.4 - t * 0.24 + seed * 1.7) * 0.28
+               + (fbm2(vec2(p.x * 0.65 + t * 0.06, seed)) - 0.5) * 1.1;
+    float distToRibbon = abs(p.y - wave);
+    float band = exp(-distToRibbon * distToRibbon * 7.5);
+    // Fine vertical striated silk rays dancing along the ribbon
+    float rays = 0.55 + 0.45 * sin(p.x * 18.0 + fbm2(vec2(p.x * 3.5, t * 0.28 + seed)) * 9.0);
+    float shimmer = 0.65 + 0.35 * noise2(vec2(p.x * 11.0 - t * 0.55, seed * 3.1));
+    return band * rays * shimmer;
+  }
+
   void main() {
     vec3 dir = normalize(vWorldDir);
     float h = clamp(dir.y, -0.2, 1.0);
 
-    float skyT = smoothstep(0.0, 0.74, max(0.0, h));
-    vec3 col = mix(uFogColor, uSkyTop, pow(skyT, 0.72));
+    // Deep velvety midnight-indigo sky for dramatic aurora contrast
+    float skyT = smoothstep(0.0, 0.78, max(0.0, h));
+    vec3 deepZenith = mix(vec3(0.008, 0.014, 0.042), uSkyTop, 0.55);
+    vec3 col = mix(uFogColor * 0.78, deepZenith, pow(skyT, 0.62));
 
-    // Supernova Horizon Bloom
-    float horizonGlow = exp(-abs(h) * 7.8);
-    col = mix(col, uSkyHorizon * (1.28 + uClimax * 0.34 * uFeastIntensity), horizonGlow * 0.68);
+    // Subtle luminous horizon airglow
+    float horizonGlow = exp(-abs(h) * 8.5);
+    col = mix(col, uSkyHorizon * (0.95 + uClimax * 0.25 * uFeastIntensity), horizonGlow * 0.45);
 
-    if (h > 0.015) {
-      vec2 skyUv = dir.xz / (h + 0.42);
-      float n1 = noise2(skyUv * 1.45 + vec2(uTime * 0.015, -uTime * 0.01));
-      float n2 = noise2(skyUv * 3.3 - vec2(uTime * 0.022, uTime * 0.014));
-      float nebula = smoothstep(0.28, 0.84, n1 * 0.62 + n2 * 0.38)
-        * smoothstep(0.02, 0.32, h) * (1.0 - smoothstep(0.42, 0.98, h));
-      vec3 nebulaTint = mix(uLeftColor, uRightColor, smoothstep(-0.65, 0.65, dir.x));
-      col += nebulaTint * nebula * (0.28 + uClimax * 0.36) * (0.55 + 0.45 * uFeastIntensity);
+    if (h > 0.01) {
+      vec2 skyUv = dir.xz / (h + 0.36);
+      float n1 = fbm2(skyUv * 1.1 + vec2(uTime * 0.012, -uTime * 0.008));
+      float n2 = fbm2(skyUv * 2.6 - vec2(uTime * 0.018, uTime * 0.011));
 
-      // Sweeping Milky Way Celestial River arching diagonally overhead
-      float riverCoord = dir.x * 0.68 + dir.z * 0.42 - (h - 0.45) * 0.72;
-      float milkyWay = exp(-riverCoord * riverCoord * 14.0) * smoothstep(0.08, 0.38, h)
-        * (0.55 + 0.45 * n2);
-      col += mix(uRightColor, uRippleColor, 0.55) * milkyWay * (0.22 + uClimax * 0.22) * uFeastIntensity;
+      // Sweeping Milky Way star-dust river arching diagonally overhead
+      float riverCoord = dir.x * 0.68 + dir.z * 0.42 - (h - 0.48) * 0.72;
+      float dustLane = smoothstep(0.32, 0.72, n2);
+      float milkyWay = exp(-riverCoord * riverCoord * 16.0) * smoothstep(0.08, 0.36, h) * (0.35 + 0.65 * dustLane);
+      col += mix(vec3(0.36, 0.52, 0.88), vec3(0.76, 0.62, 0.96), n1) * milkyWay * (0.28 + uClimax * 0.18);
 
-      // Sweeping Celestial Aurora Silk Curtains reacting to musical climax
-      float auroraSweep = sin(dir.x * 5.6 + dir.z * 3.1 + uTime * 0.32 + n1 * 3.2);
-      float auroraCurtain = pow(clamp(auroraSweep * 0.5 + 0.5, 0.0, 1.0), 3.6)
-        * smoothstep(0.05, 0.24, h) * (1.0 - smoothstep(0.38, 0.82, h));
-      col += mix(uRightColor, uLeftColor, 0.45 + 0.45 * sin(dir.x * 2.8 - uTime * 0.2))
-        * auroraCurtain * (0.22 + uClimax * 0.58) * (0.45 + 0.55 * uFeastIntensity);
+      // Volumetric 8-slice Aurora Borealis Silk Curtains (emerald lower rim -> cyan -> violet -> magenta crown)
+      vec3 auroraAccum = vec3(0.0);
+      float altFade = smoothstep(0.03, 0.18, h) * (1.0 - smoothstep(0.68, 0.98, h));
+      if (altFade > 0.001) {
+        for (int k = 0; k < 8; k++) {
+          float fk = float(k) / 7.0; // 0 = bright lower emerald edge, 1 = high violet/magenta crown
+          float sliceH = 0.22 + fk * 0.52;
+          vec2 p = dir.xz / (max(h, 0.05) + sliceH) * 2.15;
+
+          float r1 = auroraRibbon(p + vec2(0.0, 0.35), uTime, 1.2);
+          float r2 = auroraRibbon(p * 1.25 + vec2(2.4, -0.55), uTime * 0.85, 4.7) * 0.78;
+          float density = r1 + r2;
+
+          // Physical aurora emission spectrum by altitude: 557.7nm emerald -> teal -> 427.8nm violet -> 630nm magenta
+          vec3 emerald = vec3(0.08, 1.0, 0.58);
+          vec3 aqua = vec3(0.10, 0.88, 0.96);
+          vec3 violet = vec3(0.56, 0.26, 0.98);
+          vec3 crimson = vec3(0.92, 0.22, 0.68);
+          vec3 spec = fk < 0.33
+            ? mix(emerald, aqua, fk * 3.0)
+            : fk < 0.70
+              ? mix(aqua, violet, (fk - 0.33) / 0.37)
+              : mix(violet, crimson, (fk - 0.70) / 0.30);
+
+          // Sharper luminous bottom edge, soft wispy fade upward
+          float verticalProfile = mix(1.35, 0.28, pow(fk, 0.82));
+          auroraAccum += spec * density * verticalProfile;
+        }
+        auroraAccum *= (0.145 + uClimax * 0.09) * altFade * (0.65 + 0.35 * uFeastIntensity);
+        col += auroraAccum;
+      }
 
       // Eclipse Celestial Corona Halo floating above the grand Pipe Organ (-Z horizon)
       vec3 moonDir = normalize(vec3(0.0, 0.38, -0.925));
@@ -313,21 +361,31 @@ const SKY_FRAGMENT_SHADER = /* glsl */ `
       float coronaRays = exp(-abs(moonAng - 0.068) * 14.0)
         * (0.65 + 0.35 * sin(atan(dir.y - 0.38, dir.x) * 16.0 + uTime * 0.6));
       float moonCore = 1.0 - smoothstep(0.052, 0.066, moonAng);
-      col = mix(col, uSkyTop * 0.35, moonCore * 0.72 * uFeastIntensity);
-      col += mix(uRippleColor, uRightColor, 0.35) * (eclipseRing * 1.45 + coronaRays * (0.35 + uClimax * 0.45)) * uFeastIntensity;
+      col = mix(col, deepZenith * 0.4, moonCore * 0.72 * uFeastIntensity);
+      col += mix(uRippleColor, uRightColor, 0.35) * (eclipseRing * 1.35 + coronaRays * (0.32 + uClimax * 0.42)) * uFeastIntensity;
 
-      // Quasar Zenith Starburst Beacon directly above Middle C
-      float zenithHalo = pow(clamp(h, 0.0, 1.0), 14.0);
-      float zenithSpin = 0.65 + 0.35 * sin(atan(dir.z, dir.x) * 8.0 - uTime * 0.9);
-      col += mix(uRippleColor, uLeftColor, 0.4) * zenithHalo * zenithSpin * (0.32 + uClimax * 0.55) * uFeastIntensity;
+      // Crisp circular pinpoint stars (2 layers: fine starfield + bright twinkling diamonds, zero blocky squares)
+      vec3 sg1 = dir * 260.0;
+      vec3 cell1 = floor(sg1);
+      vec3 f1 = fract(sg1) - 0.5;
+      float h1 = hash31(cell1);
+      if (h1 > 0.962) {
+        vec3 jitter = vec3(fract(h1 * 17.3), fract(h1 * 31.7), fract(h1 * 53.1)) - 0.5;
+        float dStar = length(f1 - jitter * 0.55);
+        float core = exp(-dStar * dStar * 42.0);
+        float twinkle = 0.62 + 0.38 * sin(uTime * (2.0 + fract(h1 * 71.0) * 3.0) + h1 * 110.0);
+        vec3 starCol = mix(vec3(0.75, 0.88, 1.0), vec3(1.0, 0.93, 0.78), fract(h1 * 13.7));
+        col += starCol * core * twinkle * smoothstep(0.02, 0.22, h) * 1.25;
+      }
 
-      // Crisp twinkling procedural stars
-      vec3 starGrid = floor(dir * 235.0);
-      float sHash = hash31(starGrid);
-      if (sHash > 0.984) {
-        float twinkle = 0.55 + 0.45 * sin(uTime * (1.8 + fract(sHash * 71.0) * 2.5) + sHash * 90.0);
-        float intensity = smoothstep(0.984, 0.999, sHash) * twinkle * smoothstep(0.03, 0.22, h);
-        col += mix(vec3(1.0), uRippleColor, 0.42) * intensity * (1.0 + uClimax * 0.35);
+      vec3 sg2 = dir * 480.0;
+      vec3 cell2 = floor(sg2);
+      vec3 f2 = fract(sg2) - 0.5;
+      float h2 = hash31(cell2 + 19.3);
+      if (h2 > 0.978) {
+        float dStar2 = length(f2);
+        float core2 = exp(-dStar2 * dStar2 * 56.0);
+        col += vec3(0.88, 0.95, 1.0) * core2 * smoothstep(0.05, 0.28, h) * 0.75;
       }
     }
 

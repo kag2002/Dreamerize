@@ -116,14 +116,14 @@ adminRouter.get('/overview', (req: Request, res: Response): void => {
   res.status(200).json({ success: true, overview });
 });
 
-// GET /api/admin/spaces — lists spaces scoped to owning creator (or all spaces for root admin)
+// GET /api/admin/spaces - lists spaces scoped to owning creator (or all spaces for root admin)
 adminRouter.get('/spaces', (req: Request, res: Response): void => {
   const isRootAdmin = req.user?.id === 'user-creator-admin';
   const spaces = listSpaces(true, isRootAdmin ? undefined : req.user?.id);
   res.status(200).json({ success: true, spaces });
 });
 
-// PATCH /api/admin/spaces/:id/publish — toggle isPublished flag
+// PATCH /api/admin/spaces/:id/publish - toggle isPublished flag
 adminRouter.patch('/spaces/:id/publish', (req: Request, res: Response): void => {
   if (!isValidAdminSpaceId(req.params.id)) {
     res.status(400).json({ error: 'BadRequest', message: 'Invalid space identifier' });
@@ -153,7 +153,7 @@ adminRouter.patch('/spaces/:id/publish', (req: Request, res: Response): void => 
   }
 });
 
-// DELETE /api/admin/spaces/:id — delete a custom space from admin console (built-in spaces protected)
+// DELETE /api/admin/spaces/:id - delete a custom space from admin console (built-in spaces protected)
 adminRouter.delete('/spaces/:id', (req: Request, res: Response): void => {
   if (!isValidAdminSpaceId(req.params.id)) {
     res.status(400).json({ error: 'BadRequest', message: 'Invalid space identifier' });
@@ -190,7 +190,7 @@ adminRouter.delete('/spaces/:id', (req: Request, res: Response): void => {
   }
 });
 
-// POST /api/admin/analytics/reset — clear global analytics events & in-memory traffic counters (root admin only)
+// POST /api/admin/analytics/reset - clear global analytics events & in-memory traffic counters (root admin only)
 adminRouter.post('/analytics/reset', (req: Request, res: Response): void => {
   if (req.user?.id !== 'user-creator-admin') {
     res.status(403).json({

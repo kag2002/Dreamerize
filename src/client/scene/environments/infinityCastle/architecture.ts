@@ -1290,11 +1290,11 @@ export class InfinityCastleArchitecture {
 
   /**
    * Triggers Nakime's 5-Mode Non-Euclidean "Biwa Shift":
-   *   1. VORTEX_TWIST      — Helical counter-rotating Y twists + vertical surge
-   *   2. GRAVITY_INVERT    — Escher 90°/180° X/Z gravity inversion flips
-   *   3. CHASM_SPLIT       — Dramatic radial expansion/contraction opening the blazing chasm
-   *   4. CASCADE_ELEVATOR  — Rapid staggered domino elevation waves (Ben! Ben! Ben!)
-   *   5. LABYRINTH_SHUFFLE — Simultaneous lateral slide + twist + massive shoji door slam
+   *   1. VORTEX_TWIST      - Helical counter-rotating Y twists + vertical surge
+   *   2. GRAVITY_INVERT    - Escher 90°/180° X/Z gravity inversion flips
+   *   3. CHASM_SPLIT       - Dramatic radial expansion/contraction opening the blazing chasm
+   *   4. CASCADE_ELEVATOR  - Rapid staggered domino elevation waves (Ben! Ben! Ben!)
+   *   5. LABYRINTH_SHUFFLE - Simultaneous lateral slide + twist + massive shoji door slam
    */
   public triggerBiwaShift(explicitMode?: BiwaShiftMode): THREE.Vector3[] {
     const mode = explicitMode ?? BIWA_SHIFT_MODES[this.biwaModeIndex % BIWA_SHIFT_MODES.length];

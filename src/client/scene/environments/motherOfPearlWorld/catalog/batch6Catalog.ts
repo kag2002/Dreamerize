@@ -501,7 +501,7 @@ export const BATCH6_CATALOG_ITEMS: readonly InlayCatalogItem[] = [
   },
 
   // =========================================================================
-  // UNIFIED WHOLE ARCHITECTURAL LANDMARKS (#371..#374 — Realms 18 & 19)
+  // UNIFIED WHOLE ARCHITECTURAL LANDMARKS (#371..#374 - Realms 18 & 19)
   // =========================================================================
   {
     id: 371,

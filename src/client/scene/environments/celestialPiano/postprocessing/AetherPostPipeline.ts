@@ -1,4 +1,4 @@
-﻿import * as THREE from 'three';
+import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
@@ -22,6 +22,36 @@ export interface AetherPostPipelineOptions {
  * - Selective highlight vibrance lift so jade, ice-cyan, violet & gold pop without flat whiteout
  * Strictly 7-bit ASCII & ascending smoothstep(low, high, x).
  */
+/**
+ * Pre-bloom NaN/Infinity sanitizer pass:
+ * Prevents any single NaN or Inf HDR pixel from expanding into flickering black
+ * rectangles inside UnrealBloomPass's separable Gaussian blur.
+ */
+const NAN_SANITIZE_SHADER = {
+  uniforms: {
+    tDiffuse: { value: null as THREE.Texture | null },
+  },
+  vertexShader: /* glsl */ `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: /* glsl */ `
+    precision highp float;
+    uniform sampler2D tDiffuse;
+    varying vec2 vUv;
+    float safeChannel(float v) {
+      return (v == v && v >= 0.0 && v < 60000.0) ? min(v, 10.0) : 0.0;
+    }
+    void main() {
+      vec4 c = texture2D(tDiffuse, vUv);
+      gl_FragColor = vec4(safeChannel(c.r), safeChannel(c.g), safeChannel(c.b), 1.0);
+    }
+  `,
+};
+
 const AETHER_GRADE_SHADER = {
   uniforms: {
     tDiffuse: { value: null as THREE.Texture | null },
@@ -82,10 +112,15 @@ const AETHER_GRADE_SHADER = {
 export class AetherPostPipeline {
   private readonly composer: EffectComposer;
   private readonly renderPass: RenderPass;
+  private readonly sanitizePass: ShaderPass;
   private readonly bloomPass: UnrealBloomPass;
   private readonly gradePass: ShaderPass;
   private readonly outputPass: OutputPass;
+  private readonly renderer: THREE.WebGLRenderer;
   private readonly sizeVec = new THREE.Vector2();
+  private lastW = 0;
+  private lastH = 0;
+  private lastDpr = 0;
   private bloomEnabled = true;
   private savedBloomStrength: number;
 
@@ -95,13 +130,20 @@ export class AetherPostPipeline {
     camera: THREE.Camera,
     options: AetherPostPipelineOptions = {},
   ) {
+    this.renderer = renderer;
     renderer.getSize(this.sizeVec);
     const width = Math.max(1, Math.floor(this.sizeVec.x));
     const height = Math.max(1, Math.floor(this.sizeVec.y));
+    this.lastW = width;
+    this.lastH = height;
+    this.lastDpr = renderer.getPixelRatio();
 
     this.composer = new EffectComposer(renderer);
     this.renderPass = new RenderPass(scene, camera);
     this.composer.addPass(this.renderPass);
+
+    this.sanitizePass = new ShaderPass(NAN_SANITIZE_SHADER);
+    this.composer.addPass(this.sanitizePass);
 
     const strength = THREE.MathUtils.clamp(options.bloomStrength ?? 0.34, 0, 1.1);
     const radius = THREE.MathUtils.clamp(options.bloomRadius ?? 0.42, 0, 1.0);
@@ -156,10 +198,22 @@ export class AetherPostPipeline {
   }
 
   render(dt?: number): void {
+    this.renderer.getSize(this.sizeVec);
+    const w = Math.max(1, Math.floor(this.sizeVec.x));
+    const h = Math.max(1, Math.floor(this.sizeVec.y));
+    const dpr = this.renderer.getPixelRatio();
+    if (w !== this.lastW || h !== this.lastH || Math.abs(dpr - this.lastDpr) > 0.001) {
+      this.lastW = w;
+      this.lastH = h;
+      this.lastDpr = dpr;
+      this.composer.setPixelRatio(dpr);
+      this.setSize(w, h);
+    }
     this.composer.render(dt);
   }
 
   dispose(): void {
+    this.sanitizePass.dispose();
     this.bloomPass.dispose();
     this.gradePass.dispose();
     this.outputPass.dispose();

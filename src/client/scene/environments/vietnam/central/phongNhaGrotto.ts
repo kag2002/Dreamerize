@@ -386,7 +386,7 @@ function buildPhongNhaGrotto(ctx: VietnamBuilderContext): THREE.Group {
     }
   }
   const pnSign = createSignagePlaqueMesh(
-    { text: 'ĐỘNG PHONG NHA', subText: 'KẺ BÀNG — QUẢNG BÌNH', width: 4.8, height: 0.95, style: 'market' },
+    { text: 'ĐỘNG PHONG NHA', subText: 'KẺ BÀNG - QUẢNG BÌNH', width: 4.8, height: 0.95, style: 'market' },
     ctx
   );
   pnSign.position.set(dockX - 3.4, 2.85, dockZ + 5.8);
@@ -952,7 +952,7 @@ function buildPhongNhaGrotto(ctx: VietnamBuilderContext): THREE.Group {
   w17PnCalciteM.castShadow = false;
   group.add(w17PnStoneM, w17PnCalciteM);
 
-  // Wave 23 Real-Photo QC Upgrades (Động Phong Nha — Bến Thuyền Sông Son):
+  // Wave 23 Real-Photo QC Upgrades (Động Phong Nha - Bến Thuyền Sông Son):
   // Riverside dressed-limestone ticket steps descending from the upper ticket quay to the timber dock,
   // plus heavy mushroom-head mooring bollards with cross-cleat pins & coiled ropes along the boat pier!
   const w23PnStone: THREE.BufferGeometry[] = [];
@@ -995,7 +995,7 @@ function buildPhongNhaGrotto(ctx: VietnamBuilderContext): THREE.Group {
   w23PnGoldM.castShadow = false;
   group.add(w23PnStoneM, w23PnWoodM, w23PnGoldM);
 
-  // Wave 28 Real-Photo QC Upgrades (Động Phong Nha — Cave-Mouth & Bến Thuyền Stone Lantern Bollards):
+  // Wave 28 Real-Photo QC Upgrades (Động Phong Nha - Cave-Mouth & Bến Thuyền Stone Lantern Bollards):
   // 6 grounded carved-stone lantern bollards with recessed warm-amber lantern chambers & pyramid stone caps
   // flanking the asymmetrical Sông Son cave-mouth ledges and the limestone boat-landing walkway!
   const w28PnStone: THREE.BufferGeometry[] = [];

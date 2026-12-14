@@ -86,7 +86,7 @@ describe('VietnamHeritageScene - Scene Graph Landmarks & Instancing', () => {
   it('initializes all iconic Vietnamese heritage landmarks & living nature systems', async () => {
     const scene = new VietnamHeritageScene();
     expect(scene.slug).toBe('vietnam-heritage');
-    expect(scene.name).toBe('Việt Nam Kỳ Vĩ — Danh Thắng Di Sản');
+    expect(scene.name).toBe('Việt Nam Kỳ Vĩ - Danh Thắng Di Sản');
 
     await scene.init({} as THREE.WebGLRenderer, new THREE.PerspectiveCamera());
     const threeScene = scene.getScene();

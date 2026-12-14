@@ -367,7 +367,7 @@ function buildTrangAnGoldenRiceKarst(
   karstMesh.receiveShadow = true;
   group.add(karstMesh);
 
-  // Foreground Overarching Ancient Riverside Banyan Tree (frames top-left bank cleanly like 11_trang_an_ninh_binh.jpg — ZERO stiff pole sticks!)
+  // Foreground Overarching Ancient Riverside Banyan Tree (frames top-left bank cleanly like 11_trang_an_ninh_binh.jpg - ZERO stiff pole sticks!)
   const taBanyanParts: THREE.BufferGeometry[] = [];
   const taBx = cx - 12.2;
   const taBz = cz + 20.5;
@@ -931,7 +931,7 @@ function buildTrangAnGoldenRiceKarst(
     new THREE.Vector2(0.32, 2.95),
     new THREE.Vector2(0.06, 3.10)
   ];
-  // Carefully placed on DRY paddy bund corners — ZERO haystacks in the canal or central gorge!
+  // Carefully placed on DRY paddy bund corners - ZERO haystacks in the canal or central gorge!
   const dryHaystackSpots: Array<[number, number, number]> = [
     [cx - 22.5, cz + 15.5, 1.05],
     [cx - 12.5, cz + 11.5, 0.96],
@@ -1021,7 +1021,7 @@ function buildHoiAnLanternUpgrades(
 
   // FIX CC-01 & HA-01:
   // 1. Relocate the 2 ceremonial Hội An pavilion gates to open North/South street approaches (z = 4.0 & z = 84.0)
-  //    and move the lantern tower onto the East riverside embankment (x = 186.5, z = 72) — ZERO house/river collisions!
+  //    and move the lantern tower onto the East riverside embankment (x = 186.5, z = 72) - ZERO house/river collisions!
   // 2. REMOVED duplicate `addChuaCauInteriorAndGuardians` at (175, 45) (previously blocked Chùa Cầu pedestrian path!).
   // 3. REMOVED cableless floating `HoiAnLanternCanopy` (central builder already renders catenary-strung lanterns!).
   const gatesGroup = new THREE.Group();
@@ -1105,7 +1105,7 @@ function buildHoiAnLanternUpgrades(
   canopyGroup.add(poolMesh);
   ctx.scene.add(canopyGroup);
 
-  // 3. Sky Lanterns (`HoiAnSkyLanterns`) — 180 continuously drifting embers
+  // 3. Sky Lanterns (`HoiAnSkyLanterns`) - 180 continuously drifting embers
   const skyGroup = new THREE.Group();
   skyGroup.name = 'HoiAnSkyLanterns';
   const skyLanternGeo = createLanternCoreGeometry(0.42, 0.72);
@@ -1143,7 +1143,7 @@ function buildHoiAnLanternUpgrades(
   skyGroup.add(skyInst);
   ctx.scene.add(skyGroup);
 
-  // 4. Floating Hoài River Flower Lanterns (`HoaiRiverFlowerLanterns`) — 220 multi-petal hoa đăng
+  // 4. Floating Hoài River Flower Lanterns (`HoaiRiverFlowerLanterns`) - 220 multi-petal hoa đăng
   const riverGroup = new THREE.Group();
   riverGroup.name = 'HoaiRiverFlowerLanterns';
   const flowerLotusGeo = createBloomingHoaDangGeometry(1.0);

@@ -345,7 +345,7 @@ export function buildCulturalCreatures(uniforms: InkWashSharedUniforms): Cultura
   const dragonMistTrailMat = createInkTrailMaterial(uniforms, '#585c60', 0.26);
 
   // =========================================================================
-  // 1. MẶC LONG XUYÊN VÂN — Soaring 58m Articulated Chinese Celestial Dragon
+  // 1. MẶC LONG XUYÊN VÂN - Soaring 58m Articulated Chinese Celestial Dragon
   // =========================================================================
   const dragonGroup = new THREE.Group();
   dragonGroup.name = 'CelestialInkDragon';
@@ -435,7 +435,7 @@ export function buildCulturalCreatures(uniforms: InkWashSharedUniforms): Cultura
   group.add(dragonGroup);
 
   // =========================================================================
-  // 2. PHƯỢNG HOÀNG — Soaring Vermilion-Crested Celestial Phoenix
+  // 2. PHƯỢNG HOÀNG - Soaring Vermilion-Crested Celestial Phoenix
   // =========================================================================
   const phoenixRoot = new THREE.Group();
   phoenixRoot.name = 'CelestialPhoenix';
@@ -670,7 +670,7 @@ export function buildCulturalCreatures(uniforms: InkWashSharedUniforms): Cultura
   }
 
   // =========================================================================
-  // 6. 70 ĐÈN KHỔNG MINH — Rising Warm Ochre-Gold & Vermilion Kongming Lanterns
+  // 6. 70 ĐÈN KHỔNG MINH - Rising Warm Ochre-Gold & Vermilion Kongming Lanterns
   // =========================================================================
   const kmCount = 70;
   const kmGeo = new THREE.CylinderGeometry(0.46, 0.34, 0.95, 8);

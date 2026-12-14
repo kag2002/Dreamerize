@@ -226,7 +226,7 @@ function createCeramicDragonCrestGeo(width: number, height: number, depth = 0.14
 }
 
 /**
- * Helper: Curved-Crest Stepped Hội An Firewall (`Tường Hồi Bít Đốc`, `HA-02` — Ref 84!)
+ * Helper: Curved-Crest Stepped Hội An Firewall (`Tường Hồi Bít Đốc`, `HA-02` - Ref 84!)
  * Eliminates 90° blocky rectangle steps with authentic softly concave sloping masonry profile + white plaster coping!
  */
 function createCurvedFirewallGeo(depthX: number, height: number, thicknessZ = 0.24): THREE.BufferGeometry {
@@ -255,7 +255,7 @@ function createCurvedFirewallGeo(depthX: number, height: number, thicknessZ = 0.
 
 /**
  * Helper: Pitched Gable Slope Quad Pair mapped cleanly 0..1 into `chuaCauRoof` or `mossyYinYangRoof`
- * (`CC-21`, `CC-22`, `HA-06` — guarantees crisp vertical tile flutes & white lime-mortar stripes!)
+ * (`CC-21`, `CC-22`, `HA-06` - guarantees crisp vertical tile flutes & white lime-mortar stripes!)
  */
 function addMappedGableRoof(
   reliefParts: THREE.BufferGeometry[],
@@ -306,7 +306,7 @@ function addMappedGableRoof(
 }
 
 /**
- * Helper: Sculpted Potted Areca Palm (`Cau Cảnh` in round terracotta pot — Ref 19 left quay! `CC-05`)
+ * Helper: Sculpted Potted Areca Palm (`Cau Cảnh` in round terracotta pot - Ref 19 left quay! `CC-05`)
  */
 function addPottedArecaPalm(
   solidColorParts: THREE.BufferGeometry[],
@@ -434,7 +434,7 @@ function addHoiAnPorcelainVase(
 }
 
 /**
- * Helper: Sculpted Dark-Bronze Crane (`Hạc Đồng` — Ref 56 inward-facing cranes!)
+ * Helper: Sculpted Dark-Bronze Crane (`Hạc Đồng` - Ref 56 inward-facing cranes!)
  */
 function addBronzeCrane(
   bronzeParts: THREE.BufferGeometry[],
@@ -480,7 +480,7 @@ function addBronzeCrane(
 }
 
 /**
- * Helper: Sculpted Organic Cascading Bougainvillea Vine & Magenta Foliage Cards (`HA-07` — ZERO blocky icosahedra!)
+ * Helper: Sculpted Organic Cascading Bougainvillea Vine & Magenta Foliage Cards (`HA-07` - ZERO blocky icosahedra!)
  */
 function addOrganicBougainvillea(
   woodParts: THREE.BufferGeometry[],
@@ -542,7 +542,7 @@ function addHoiAnStreetTree(
   seed: number
 ): void {
   const rand = mulberry32(seed);
-  // Whitewashed lower 1.3m trunk (signature Vietnamese heritage street tree — Ref 84!)
+  // Whitewashed lower 1.3m trunk (signature Vietnamese heritage street tree - Ref 84!)
   addCyl(whiteParts, 0.16, 0.20, 1.35, 6, tx, ty + 0.675, tz);
   addCyl(woodParts, 0.12, 0.16, height * 0.44, 6, tx, ty + 1.35 + height * 0.22, tz);
   const boughY = ty + 1.35 + height * 0.42;
@@ -720,7 +720,7 @@ export function buildHoiAnAncientTownComplex(
     }
   }
 
-  // Deep Glassy Hoài Canal Live Planar Mirror Reflection (`CC-27`, `HA-31` — zero extra unique material!)
+  // Deep Glassy Hoài Canal Live Planar Mirror Reflection (`CC-27`, `HA-31` - zero extra unique material!)
   const useLiveMirror =
     typeof window !== 'undefined' &&
     Boolean(ctx.renderer && ctx.renderer.domElement && ctx.renderer.domElement.width > 0);
@@ -748,7 +748,7 @@ export function buildHoiAnAncientTownComplex(
     const lz = 18.0 + lp * 11.4;
     if (Math.abs(lz - 45) < 5.0) continue;
     const side = lp % 2 === 0 ? -1 : 1;
-    const lx = cx + side * 10.6; // 164.4 (West quay) or 185.6 (East quay) — 100% ON DRY STONE!
+    const lx = cx + side * 10.6; // 164.4 (West quay) or 185.6 (East quay) - 100% ON DRY STONE!
     addCyl(ironwoodParts, 0.05, 0.085, 3.65, 6, lx, bankY + 1.92, lz);
     addBox(ironwoodParts, 0.46, 0.055, 0.055, lx - side * 0.22, bankY + 3.68, lz);
     const bulb = new THREE.SphereGeometry(0.13, 6, 5);
@@ -773,7 +773,7 @@ export function buildHoiAnAncientTownComplex(
   }
 
   // =================================================================================================
-  // SECTION 2: CHÙA CẦU EXTERIOR (LAI VIỄN KIỀU — Ref 19, `CC-01..CC-26`)
+  // SECTION 2: CHÙA CẦU EXTERIOR (LAI VIỄN KIỀU - Ref 19, `CC-01..CC-26`)
   // =================================================================================================
   const bridgeZ = 45;
   for (const ax of [165.3, 184.7]) {
@@ -952,7 +952,7 @@ export function buildHoiAnAncientTownComplex(
         // Leave central North shrine bay 100% WIDE OPEN (zero column blocking camera `02`!)
         continue;
       }
-      // Low slim sill curb (`0.22m` tall — NOT 0.92m opaque black wall!) + see-through slender *con tiện* balusters (`CC-15`, `CC-16`!)
+      // Low slim sill curb (`0.22m` tall - NOT 0.92m opaque black wall!) + see-through slender *con tiện* balusters (`CC-15`, `CC-16`!)
       reliefAtlasParts.push(makeReliefBox(1.16, 0.22, 0.18, 'weatheredTimber', bx, archY + 0.22, bridgeZ + sz, 0, 0, slope));
       reliefAtlasParts.push(makeReliefBox(1.16, 0.08, 0.18, 'weatheredTimber', bx, archY + 1.08, bridgeZ + sz, 0, 0, slope));
       for (let sp = 0; sp < 4; sp++) {
@@ -1025,7 +1025,7 @@ export function buildHoiAnAncientTownComplex(
   }
 
   // =================================================================================================
-  // SECTION 3: CHÙA CẦU INTERIOR — MIẾU BẮC ĐẾ TRẤN VÕ SANCTUARY (Ref 56, `BD-01..BD-32`!)
+  // SECTION 3: CHÙA CẦU INTERIOR - MIẾU BẮC ĐẾ TRẤN VÕ SANCTUARY (Ref 56, `BD-01..BD-32`!)
   // =================================================================================================
   const shrineZ = bridgeZ - 4.35; // 40.65
   const shrineDeckY = bankY + 0.24 + 1.56; // ~3.15
@@ -1066,7 +1066,7 @@ export function buildHoiAnAncientTownComplex(
     // Solid wooden doorway threshold & jamb frames
     reliefAtlasParts.push(makeReliefBox(0.12, 2.52, 0.22, 'weatheredTimber', cx + side * 2.24, shrineDeckY + 1.26, partZ));
     reliefAtlasParts.push(makeReliefBox(0.12, 2.52, 0.22, 'weatheredTimber', cx + side * 1.18, shrineDeckY + 1.26, partZ));
-    // Outer pillar weathered couplet boards (`浮梁通文萬里程` / `刺蛟得道千年蹟` — `BD-12`!)
+    // Outer pillar weathered couplet boards (`浮梁通文萬里程` / `刺蛟得道千年蹟` - `BD-12`!)
     reliefAtlasParts.push(makeReliefBox(0.24, 2.15, 0.06, 'weatheredTimber', cx + side * 2.44, shrineDeckY + 1.54, partZ + 0.26));
     signAtlasParts.push(
       makeSignPlane(0.22, 2.08, side < 0 ? 'bacDeOuterL' : 'bacDeOuterR', cx + side * 2.44, shrineDeckY + 1.54, partZ + 0.30, 0)
@@ -1098,7 +1098,7 @@ export function buildHoiAnAncientTownComplex(
   // Side cabinet jamb walls
   for (const side of [-1, 1]) {
     reliefAtlasParts.push(makeReliefBox(0.16, 2.65, 0.72, 'weatheredTimber', cx + side * 1.12, shrineDeckY + 1.38, khamZ - 0.18));
-    // Inner shrine jamb couplets (`明明帝德耀千秋` / `赫赫神威昭萬古` — `BD-11`!)
+    // Inner shrine jamb couplets (`明明帝德耀千秋` / `赫赫神威昭萬古` - `BD-11`!)
     signAtlasParts.push(
       makeSignPlane(0.24, 1.58, side < 0 ? 'bacDeInnerL' : 'bacDeInnerR', cx + side * 0.98, shrineDeckY + 1.54, khamZ + 0.20, 0)
     );
@@ -1115,7 +1115,7 @@ export function buildHoiAnAncientTownComplex(
     sTrans.translate(cx + side * 0.80, shrineDeckY + 2.58, khamZ + 0.26);
     reliefAtlasParts.push(sTrans);
   }
-  // Flared upward-scrolling carved wooden *Khám Thờ* dragon cornice crest (`BD-07` — pure carved dragon filigree!)
+  // Flared upward-scrolling carved wooden *Khám Thờ* dragon cornice crest (`BD-07` - pure carved dragon filigree!)
   const kCornSh = new THREE.Shape();
   kCornSh.moveTo(-1.38, 0);
   kCornSh.lineTo(1.38, 0);
@@ -1295,7 +1295,7 @@ export function buildHoiAnAncientTownComplex(
   solidColorParts.push(colorizeGeo(altarCloth, '#b81c18'));
 
   // =================================================================================================
-  // SECTION 4: 16 HERITAGE TUBE HOUSES — INCLUDING HERO NHÀ CỔ TẤN KÝ (101) & LANTERN WORKSHOP (Ref 44, 55, 84, 114!)
+  // SECTION 4: 16 HERITAGE TUBE HOUSES - INCLUDING HERO NHÀ CỔ TẤN KÝ (101) & LANTERN WORKSHOP (Ref 44, 55, 84, 114!)
   // (`TK-01..TK-32`, `HA-01..HA-12`, `HA-24..HA-28`)
   // =================================================================================================
   const tubeRowZs = [11.8, 17.0, 22.2, 27.4, 56.6, 61.8, 67.0, 72.2];
@@ -1345,7 +1345,7 @@ export function buildHoiAnAncientTownComplex(
     });
   }
 
-  // Concave Curved-Crest Stepped Firewalls (`Tường Hồi Bít Đốc`, `HA-02` — Ref 84! ZERO 90° blocky steps!)
+  // Concave Curved-Crest Stepped Firewalls (`Tường Hồi Bít Đốc`, `HA-02` - Ref 84! ZERO 90° blocky steps!)
   for (const [bankX, facing] of [
     [156.8, 1],
     [193.2, -1]
@@ -1380,7 +1380,7 @@ export function buildHoiAnAncientTownComplex(
 
     if (hs.role === 'tan_ky') {
       // =============================================================================================
-      // HERO LANDMARK: NHÀ CỔ TẤN KÝ (101 NGUYỄN THÁI HỌC) — FACADE (Ref 55) & WALK-IN SALON (Ref 114)
+      // HERO LANDMARK: NHÀ CỔ TẤN KÝ (101 NGUYỄN THÁI HỌC) - FACADE (Ref 55) & WALK-IN SALON (Ref 114)
       // (`TK-01..TK-32`)
       // =============================================================================================
       // Upper 2nd-story wall shell (`y = 3.55..hs.h`) + deep hollow walk-in ground-floor salon (`x = 152.5..161.1`, 100% UNBURIED! `TK-16`)
@@ -1424,7 +1424,7 @@ export function buildHoiAnAncientTownComplex(
         }
         // Molded doorway jamb posts
         reliefAtlasParts.push(makeReliefBox(0.22, 3.18, 0.14, 'weatheredTimber', frontX + 0.04, plinthTop + 1.59, hs.z + side * 0.72));
-        // Double-leaf ironwood entrance doors pivoted inward ajar (`TK-04` — clearly visible from outside AND lets walk-in/camera 04 enter!)
+        // Double-leaf ironwood entrance doors pivoted inward ajar (`TK-04` - clearly visible from outside AND lets walk-in/camera 04 enter!)
         reliefAtlasParts.push(
           makeReliefBox(0.10, 2.74, 0.64, 'weatheredTimber', frontX - 0.24, plinthTop + 1.40, hs.z + side * 0.56, side * 1.05)
         );
@@ -1594,7 +1594,7 @@ export function buildHoiAnAncientTownComplex(
       }
 
       // Tall Blue-and-White Dragon Lidded Porcelain *Chóe Gốm* Urn (`TK-22`), Yellow Chrysanthemum Vase (`TK-23`),
-      // Two-Panel Celadon Silk Mountain Screen (`TK-24`), Couplets (`TK-25`, `TK-26`) & Framed Heritage Certificates (`TK-27`) — EXACT Ref 114 Left-to-Right!
+      // Two-Panel Celadon Silk Mountain Screen (`TK-24`), Couplets (`TK-25`, `TK-26`) & Framed Heritage Certificates (`TK-27`) - EXACT Ref 114 Left-to-Right!
       addCyl(stoneParts, 0.22, 0.26, 0.62, 8, rearPartX + 0.44, plinthTop + 0.31, salZ + 0.88);
       addHoiAnPorcelainVase(reliefAtlasParts, solidColorParts, rearPartX + 0.44, plinthTop + 0.62, salZ + 0.88, 1.15, 'lidded_urn', 1142);
       // White porcelain vase bursting with bright yellow chrysanthemums on carved stand (camera-LEFT +Z, `TK-23`)
@@ -1615,7 +1615,7 @@ export function buildHoiAnAncientTownComplex(
       group.add(tkLight);
     } else if (hs.role === 'lantern_shop') {
       // =============================================================================================
-      // HERO OPEN-FRONT SILK LANTERN WORKSHOP (Ref 44, East Bank `193.2, 56.6` — `HA-24..HA-28`)
+      // HERO OPEN-FRONT SILK LANTERN WORKSHOP (Ref 44, East Bank `193.2, 56.6` - `HA-24..HA-28`)
       // =============================================================================================
       reliefAtlasParts.push(makeReliefBox(hs.d, hs.h - 3.35, hs.w - 0.06, 'mustardOchreWall', hs.x, plinthTop + 3.35 + (hs.h - 3.35) * 0.5, hs.z));
       // Deep warm-black recessed workshop interior (`HA-27`)
@@ -1661,7 +1661,7 @@ export function buildHoiAnAncientTownComplex(
       addHoiAnLantern(frontX + hs.facing * 0.72, plinthTop + 2.35, hs.z + 1.25, 0.22, 0.52, '#cc2018', 2, false);
     } else {
       // =============================================================================================
-      // STANDARD WEATHERED MUSTARD-OCHRE HỘI AN TUBE HOUSES (Ref 84 — `HA-01..HA-07`)
+      // STANDARD WEATHERED MUSTARD-OCHRE HỘI AN TUBE HOUSES (Ref 84 - `HA-01..HA-07`)
       // =============================================================================================
       reliefAtlasParts.push(makeReliefBox(hs.d, hs.h, hs.w - 0.06, 'mustardOchreWall', hs.x, plinthTop + hs.h * 0.5, hs.z));
       // Ground-floor dark-timber lintel + recessed *cửa bàn khoa* horizontal planks + central double doors (`HA-05`)
@@ -1745,7 +1745,7 @@ export function buildHoiAnAncientTownComplex(
         addCyl(ironwoodParts, 0.018, 0.018, 0.36, 4, lantX, lantY + 0.36, hs.z + ltz);
         addHoiAnLantern(lantX, lantY, hs.z + ltz, 0.20, 0.50, lanternPalette[(hsIdx * 2 + (ltz > 0 ? 1 : 0)) % lanternPalette.length], hsIdx + (ltz > 0 ? 1 : 0), ltz > 0);
       }
-      // Organic Cascading Alpha-Tested Bougainvillea Vines (`HA-07` — ZERO blocky icosahedra!)
+      // Organic Cascading Alpha-Tested Bougainvillea Vines (`HA-07` - ZERO blocky icosahedra!)
       if (hsIdx % 2 === 0) {
         addOrganicBougainvillea(ironwoodParts, foliageCardParts, frontX + hs.facing * 1.15, plinthTop + 4.05, hs.z, hs.facing, hs.w, 77000 + hsIdx * 191);
       }
@@ -1753,7 +1753,7 @@ export function buildHoiAnAncientTownComplex(
   }
 
   // =================================================================================================
-  // SECTION 5: NEW LANDMARK — TAM QUAN HỘI QUÁN PHÚC KIẾN (福建會館 / 金山寺, Ref 115 — `HA-13..HA-23`)
+  // SECTION 5: NEW LANDMARK - TAM QUAN HỘI QUÁN PHÚC KIẾN (福建會館 / 金山寺, Ref 115 - `HA-13..HA-23`)
   // Placed proudly at South-West Heritage Square (`x = 156.2, z = 87.2`, cleanly separated south of shophouse at z = 77.4!)
   // =================================================================================================
   const pkX = 156.2;
@@ -1878,7 +1878,7 @@ export function buildHoiAnAncientTownComplex(
     addOrganicBougainvillea(ironwoodParts, foliageCardParts, pkX + 2.45, pkBaseY + 0.95, pkZ + side * 2.75, 1, 0.65, 1159 + side);
   }
 
-  // Mature Whitewashed-Trunk Hội An Street Trees screening perimeter vistas (`HA-10`, `CC-07` — strictly >= 5.5m clear of all facades & assembly halls!)
+  // Mature Whitewashed-Trunk Hội An Street Trees screening perimeter vistas (`HA-10`, `CC-07` - strictly >= 5.5m clear of all facades & assembly halls!)
   for (const [tx, tz, th, tr, sd] of [
     [145.5, 29.0, 10.2, 3.8, 8401],
     [145.5, 16.0, 10.6, 3.8, 8402],
@@ -1894,7 +1894,7 @@ export function buildHoiAnAncientTownComplex(
 
   // =================================================================================================
   // SECTION 6: HANGING SILK LANTERN ARCS, OPEN-PETALED HOA ĐĂNG & WOODEN SAMPAN BOATS
-  // (`CC-28`, `CC-29`, `CC-31`, `HA-24..32` — leaving z ∈ [45..69] CLEAR in front of Chùa Cầu!)
+  // (`CC-28`, `CC-29`, `CC-31`, `HA-24..32` - leaving z ∈ [45..69] CLEAR in front of Chùa Cầu!)
   // =================================================================================================
   const stringZs = [16.5, 25.5, 34.5, 69.5, 77.0];
   stringZs.forEach((sz, sIdx) => {
@@ -2185,20 +2185,20 @@ export function buildHoiAnAncientTownComplex(
   }
   addCone(w2JadeRoof, 0.95, 0.52, 4, 163.5, bankY + 1.88, 49.2, 0, Math.PI * 0.25);
 
-  // 296–310: Hội An Artisan Stalls — Tailors, Calligraphy, Thanh Hà Ceramics, Mót Tea, Café, Tuồng Masks, Street-Food Pushcart, Giếng Bá Lễ, Alley Arch & Wall Lanterns
-  // 296–297: Tiệm May Áo Dài Hội An (West bank 161.2, 33.5) — mannequin stands & rolled silk racks
+  // 296–310: Hội An Artisan Stalls - Tailors, Calligraphy, Thanh Hà Ceramics, Mót Tea, Café, Tuồng Masks, Street-Food Pushcart, Giếng Bá Lễ, Alley Arch & Wall Lanterns
+  // 296–297: Tiệm May Áo Dài Hội An (West bank 161.2, 33.5) - mannequin stands & rolled silk racks
   for (const mz of [-0.55, 0.55]) {
     addCyl(w2Wood, 0.04, 0.06, 1.35, 5, 161.2, bankY + 0.72, 33.5 + mz);
     w2Solid.push(colorizeGeo(new THREE.ConeGeometry(0.24, 0.95, 5).translate(161.2, bankY + 1.05, 33.5 + mz), mz < 0 ? '#d62828' : '#f4b41a'));
   }
   addBox(w2Wood, 0.62, 0.82, 1.55, 160.2, bankY + 0.45, 33.5);
-  // 298–299: Master Calligraphy Stall (162.4, 52.8) — crimson table, vertical scroll rack & A-frame easel
+  // 298–299: Master Calligraphy Stall (162.4, 52.8) - crimson table, vertical scroll rack & A-frame easel
   addBox(w2Crimson, 0.85, 0.78, 1.75, 162.4, bankY + 0.42, 52.8);
   addBox(w2Wood, 0.14, 1.85, 1.55, 161.8, bankY + 1.25, 52.8);
   addBox(w2Gold, 0.10, 1.15, 0.36, 161.92, bankY + 1.35, 52.35);
   addBox(w2Gold, 0.10, 1.15, 0.36, 161.92, bankY + 1.35, 53.25);
   addBox(w2Wood, 0.62, 1.05, 0.12, 162.6, bankY + 0.62, 54.1, 0.35, 0.18);
-  // 300–301: Gốm Thanh Hà Ceramic Stall (East bank 187.2, 62.5) — stepped shelves & terracotta jars/teapots
+  // 300–301: Gốm Thanh Hà Ceramic Stall (East bank 187.2, 62.5) - stepped shelves & terracotta jars/teapots
   addBox(w2Wood, 0.95, 1.35, 2.4, 187.2, bankY + 0.72, 62.5);
   for (const czOff of [-0.75, 0, 0.75]) {
     w2Solid.push(colorizeGeo(new THREE.CylinderGeometry(0.18, 0.14, 0.36, 6).translate(186.9, bankY + 1.58, 62.5 + czOff), '#b85636'));
@@ -2234,7 +2234,7 @@ export function buildHoiAnAncientTownComplex(
     addBox(w2Core, 0.18, 0.28, 0.18, 161.6, bankY + 3.05, lz);
   }
 
-  // 311–315 (Area Expansion): Tam Quan Chùa Bà Mụ (156.8, -1.5 — clear North of shophouses!) — 3-bay gate, double-tier curved roofs, lotus pond & stone stepping bridge
+  // 311–315 (Area Expansion): Tam Quan Chùa Bà Mụ (156.8, -1.5 - clear North of shophouses!) - 3-bay gate, double-tier curved roofs, lotus pond & stone stepping bridge
   const bmX = 156.8;
   const bmZ = -1.5;
   const bmY = Math.max(
@@ -2300,7 +2300,7 @@ export function buildHoiAnAncientTownComplex(
   const w3Solid: THREE.BufferGeometry[] = [];
   const w3Core: THREE.BufferGeometry[] = [];
 
-  // 561–569, 597: Hội Quán Quảng Đông (Cantonese Assembly Hall) on open West Heritage Quarter (143.5, 44.5 — clear of shophouses!)
+  // 561–569, 597: Hội Quán Quảng Đông (Cantonese Assembly Hall) on open West Heritage Quarter (143.5, 44.5 - clear of shophouses!)
   const qdX = 143.5;
   const qdZ = 44.5;
   const qdY = Math.max(
@@ -2350,7 +2350,7 @@ export function buildHoiAnAncientTownComplex(
     addBox(w3Core, 0.22, 0.32, 0.22, qdX + 5.2, qdY + 2.85, qdZ + s * 2.4);
   }
 
-  // 570–576, 598: Hội Quán Triều Châu (Chaozhou Assembly Hall) on open East Heritage Quarter (205.5, 32.0 — clear of shophouses!)
+  // 570–576, 598: Hội Quán Triều Châu (Chaozhou Assembly Hall) on open East Heritage Quarter (205.5, 32.0 - clear of shophouses!)
   const tcX = 205.5;
   const tcZ = 32.0;
   const tcY = Math.max(
@@ -2731,7 +2731,7 @@ export function buildHoiAnAncientTownComplex(
     addBox(w5Gold, 0.12, 0.28, 0.65, 188.7, bankY + 2.68, dz);
   }
 
-  // (Removed duplicate Wave 5 Nhà Cổ Tấn Ký at 143.5,44.0 — hero Nhà Cổ Tấn Ký already stands at 156.8,27.4)
+  // (Removed duplicate Wave 5 Nhà Cổ Tấn Ký at 143.5,44.0 - hero Nhà Cổ Tấn Ký already stands at 156.8,27.4)
   const tkX = pkX;
   const tkY = pkBaseY;
   const tkZ = pkZ;

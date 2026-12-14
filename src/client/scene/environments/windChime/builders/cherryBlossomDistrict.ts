@@ -22,7 +22,7 @@ export function buildCherryBlossomGardenDistrict(this: WindChimeSanctuaryScene, 
     const cz = -40;
     const dummy = new THREE.Object3D();
 
-    // 1. 560+ Botanical Cherry Blossom Trees (Alpha-cutout Blossom Spray Cards — ZERO dodecahedrons!)
+    // 1. 560+ Botanical Cherry Blossom Trees (Alpha-cutout Blossom Spray Cards - ZERO dodecahedrons!)
     const treeCount = 560;
     const trunkPart = new THREE.CylinderGeometry(0.24, 0.48, 4.4, 8);
     trunkPart.translate(0, 2.2, 0);

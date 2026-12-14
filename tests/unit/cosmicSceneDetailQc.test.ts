@@ -9,7 +9,7 @@ function makeMockRenderer(): THREE.WebGLRenderer {
   return {} as unknown as THREE.WebGLRenderer;
 }
 
-describe('CosmicBlackHoleScene — Pure Deep-Space Surreal Cosmos QC', () => {
+describe('CosmicBlackHoleScene - Pure Deep-Space Surreal Cosmos QC', () => {
   let cosmic: CosmicBlackHoleScene;
 
   beforeEach(async () => {

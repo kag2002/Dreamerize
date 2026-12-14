@@ -36,7 +36,7 @@ import {
 } from '../../textures/thangLongPbrTextures';
 
 /**
- * Hoàng Thành Thăng Long (Imperial Citadel of Thăng Long — Hà Nội) Museum Builder.
+ * Hoàng Thành Thăng Long (Imperial Citadel of Thăng Long - Hà Nội) Museum Builder.
  * Implements all 128 QC items (`DM-01..32`, `KT-01..32`, `CH-01..32`, `BM-01..32`):
  *   - Đoan Môn (5-Arch Imperial Gate, Walk-In Emperor Vault & 2-Tier Vọng Lâu)
  *   - Sân Long Trì, Nền & 9-Step Bậc Rồng Đá Điện Kính Thiên (6 Sculpted Lê Dragons & Red-Brown Bronze Cauldron)
@@ -272,7 +272,7 @@ function addMappedVaubanFrustum(
 }
 
 /**
- * Helper: Crisp Flat-Faceted 8-Sided Octagonal Tapered Brick Shaft (`CH-15..17` — ZERO smooth cylinder look!)
+ * Helper: Crisp Flat-Faceted 8-Sided Octagonal Tapered Brick Shaft (`CH-15..17` - ZERO smooth cylinder look!)
  */
 function addMappedOctagonalShaft(
   reliefParts: THREE.BufferGeometry[],
@@ -445,7 +445,7 @@ function addLeDynastyStoneDragon(
 }
 
 /**
- * Helper: Mature Hanoi Heritage Canopy Tree (*Xà Cừ* / Banyan — ZERO lollipop icosahedra! `DM-32`, `KT-31`, `CH-30`, `BM-30`)
+ * Helper: Mature Hanoi Heritage Canopy Tree (*Xà Cừ* / Banyan - ZERO lollipop icosahedra! `DM-32`, `KT-31`, `CH-30`, `BM-30`)
  */
 function addHanoiHeritageTree(
   woodParts: THREE.BufferGeometry[],
@@ -491,7 +491,7 @@ function addHanoiHeritageTree(
 }
 
 /**
- * Helper: Sculpted Vietnamese Heritage Bonsai Planter (`KT-25`, `DM-29`, `BM-29` — replaces faceted green blobs!)
+ * Helper: Sculpted Vietnamese Heritage Bonsai Planter (`KT-25`, `DM-29`, `BM-29` - replaces faceted green blobs!)
  */
 function addHeritageBonsaiPlanter(
   reliefParts: THREE.BufferGeometry[],
@@ -564,7 +564,7 @@ export function buildThangLongCitadelComplex(
   const smokeSources: Array<{ x: number; y: number; z: number; scale?: number }> = [];
 
   // =================================================================================================
-  // SECTION 1: ĐOAN MÔN — 5-ARCH IMPERIAL GATE, WALK-IN VAULT & VỌNG LÂU (`DM-01..DM-32`)
+  // SECTION 1: ĐOAN MÔN - 5-ARCH IMPERIAL GATE, WALK-IN VAULT & VỌNG LÂU (`DM-01..DM-32`)
   // =================================================================================================
   const plinthH = 0.20;
   const gateDepth = 9.0; // z in [-72.5, -63.5]
@@ -618,7 +618,7 @@ export function buildThangLongCitadelComplex(
       reliefParts.push(remapRelief(rib, 'thanhHoaStone'));
       reliefParts.push(makeReliefBox(0.32, 0.36, 0.28, 'thanhHoaStone', cx + a.ox, wallY + a.ah - 0.04, cz + vzOff));
     }
-    // Authentic dark-framed Vietnamese palace lantern suspended on wrought-iron chain (`DM-20` — replaces pink ball!)
+    // Authentic dark-framed Vietnamese palace lantern suspended on wrought-iron chain (`DM-20` - replaces pink ball!)
     const lantY = wallY + a.ah - 0.58;
     steelParts.push(makeCyl(0.015, 0.015, 0.45, 4, cx + a.ox, wallY + a.ah - 0.25, cz));
     woodParts.push(
@@ -746,7 +746,7 @@ export function buildThangLongCitadelComplex(
     woodParts.push(makeCyl(0.03, 0.038, 2.45, 6, cx + fx, deckY + 1.65, fz - 0.15, 0.22));
     plaqueParts.push(makePlaquePlane(0.86, 0.72, 'coNguSac', cx + fx + 0.44, deckY + 2.38, fz + 0.06, 0.12));
   }
-  // Twin Tall White Flagpoles on East Terrace flying Vietnam Flag & Large Cờ Ngũ Sắc (`DM-30` — Ref 108!)
+  // Twin Tall White Flagpoles on East Terrace flying Vietnam Flag & Large Cờ Ngũ Sắc (`DM-30` - Ref 108!)
   for (const [fx, fKey] of [
     [17.5, 'vietnamFlag'],
     [20.2, 'coNguSac']
@@ -770,7 +770,7 @@ export function buildThangLongCitadelComplex(
     }
   }
 
-  // Upper Vọng Lâu (Tiers 2 & 3 — `DM-23..28`, Refs 06 & 108!)
+  // Upper Vọng Lâu (Tiers 2 & 3 - `DM-23..28`, Refs 06 & 108!)
   const pavBaseY = deckY;
   const lowerH = 3.35;
   reliefParts.push(
@@ -914,7 +914,7 @@ export function buildThangLongCitadelComplex(
     }
   }
 
-  // Carved Stone Lotus-Petal Perimeter Balustrades (`KT-14` — stops cleanly before Chính Bắc Môn on East flank!)
+  // Carved Stone Lotus-Petal Perimeter Balustrades (`KT-14` - stops cleanly before Chính Bắc Môn on East flank!)
   const halfKtW = ktW * 0.5 - 0.45;
   const halfKtD = ktD * 0.5 - 0.45;
   const ktBals = [
@@ -934,7 +934,7 @@ export function buildThangLongCitadelComplex(
     }
   }
 
-  // Front 9-Step Monolithic Dressed Stone Staircase (`KT-11`, `KT-12` — ZERO stray stair bumps!) + 4 Sculpted Lê-Dynasty Stone Dragons (`KT-01..10`)
+  // Front 9-Step Monolithic Dressed Stone Staircase (`KT-11`, `KT-12` - ZERO stray stair bumps!) + 4 Sculpted Lê-Dynasty Stone Dragons (`KT-01..10`)
   const frontSteps = 9;
   const fZTop = ktZ + ktD * 0.5; // -84.0
   const fZBot = -78.0;
@@ -949,7 +949,7 @@ export function buildThangLongCitadelComplex(
       reliefParts.push(makeReliefBox(4.8, sh, 0.95, 'thanhHoaStone', cx + bxOff, sBot + sh * 0.5, sz));
     }
   }
-  // Monumental inner pair (`scale 1.24`) + slightly slimmer outer flanking pair (`scale 1.06`) — `KT-08`!
+  // Monumental inner pair (`scale 1.24`) + slightly slimmer outer flanking pair (`scale 1.06`) - `KT-08`!
   for (const [dX, dScale] of [
     [-6.85, 1.06],
     [-2.28, 1.24],
@@ -983,7 +983,7 @@ export function buildThangLongCitadelComplex(
   );
   plaqueParts.push(makePlaquePlane(3.36, 1.04, 'dienKinhThienPlaque', cx, ktTopY + 2.08, ktZ - 1.36));
 
-  // Monumental Antique Red-Brown Bronze Dragon Cauldron (*Đỉnh Đồng Điện Kính Thiên*, Ref 39 — `KT-19..23`!)
+  // Monumental Antique Red-Brown Bronze Dragon Cauldron (*Đỉnh Đồng Điện Kính Thiên*, Ref 39 - `KT-19..23`!)
   const caulZ = ktZ + 4.4;
   // Multi-tiered carved marble/limestone plinth + scalloped cast-bronze lower tray (`KT-22`)
   reliefParts.push(
@@ -1033,7 +1033,7 @@ export function buildThangLongCitadelComplex(
   }
 
   // =================================================================================================
-  // SECTION 3: ELONGATED 2-STORY FRENCH COLONIAL NHÀ CON RỒNG D67 (`KT-26..29`, `BM-25..28` — Ref 39 & 109!)
+  // SECTION 3: ELONGATED 2-STORY FRENCH COLONIAL NHÀ CON RỒNG D67 (`KT-26..29`, `BM-25..28` - Ref 39 & 109!)
   // =================================================================================================
   const ncrZ = ktZ - 6.8;
   const ncrW = 28.4; // Expanded 7-bay colonial rhythm!
@@ -1087,7 +1087,7 @@ export function buildThangLongCitadelComplex(
       whitePlasterParts.push(makeCyl(0.035, 0.042, 0.72, 5, bx + bi * 0.30, ktTopY + ncrH + 0.72, frontArcZ + 0.05));
     }
   }
-  // Antique Bronze Gong hanging under East colonial archway (`KT-25` — Ref 39!)
+  // Antique Bronze Gong hanging under East colonial archway (`KT-25` - Ref 39!)
   woodParts.push(
     makeBox(0.12, 2.1, 0.12, cx + 10.6, ktTopY + 1.05, frontArcZ - 0.55),
     makeBox(0.12, 2.1, 0.12, cx + 12.2, ktTopY + 1.05, frontArcZ - 0.55),
@@ -1176,7 +1176,7 @@ export function buildThangLongCitadelComplex(
     }
   }
 
-  // 4B. Rebuilt Chính Bắc Môn (North Gate) at (+21.0, -103.5) — Ref 123 (`BM-01..17`!)
+  // 4B. Rebuilt Chính Bắc Môn (North Gate) at (+21.0, -103.5) - Ref 123 (`BM-01..17`!)
   const bmX = 21.0;
   const bmZ = -103.5;
   const bmBaseY = ktTopY;
@@ -1212,7 +1212,7 @@ export function buildThangLongCitadelComplex(
   for (const side of [-1, 1]) {
     reliefParts.push(makeReliefBox(1.32, 3.25, 0.16, 'ironwoodGate', bmX + side * 0.70, bmBaseY + 1.62, bmZ + 0.85, side * 0.22));
   }
-  // TWO Iconic 1882 French Cannonball Impact Craters (circular recessed discs — ZERO square borders!) + "25 AVRIL 1882" Plaque & Wall Ferns (`BM-09`, `BM-10` — Ref 123!)
+  // TWO Iconic 1882 French Cannonball Impact Craters (circular recessed discs - ZERO square borders!) + "25 AVRIL 1882" Plaque & Wall Ferns (`BM-09`, `BM-10` - Ref 123!)
   const scar1 = remapRelief(new THREE.CircleGeometry(0.46, 8), 'cannonballScar');
   scar1.rotateX(-0.09);
   scar1.translate(bmX - 3.65, bmBaseY + 3.85, bmZ + 2.08);
@@ -1244,7 +1244,7 @@ export function buildThangLongCitadelComplex(
   for (const px of [-4.9, -2.45, 0, 2.45, 4.9]) {
     reliefParts.push(makeReliefBox(0.36, 0.98, 0.36, 'thanhHoaStone', bmX + px, bmDeckY + 0.72, bmZ + 2.02));
   }
-  // Centered 2-Story Traditional Watchtower Pavilion (*Vọng Lâu Bắc Môn*, Ref 123 — `BM-02..04`)
+  // Centered 2-Story Traditional Watchtower Pavilion (*Vọng Lâu Bắc Môn*, Ref 123 - `BM-02..04`)
   const bmPavY = bmDeckY + 0.28;
   reliefParts.push(makeReliefBox(6.8, 2.85, 3.6, 'vongLauOchre', bmX, bmPavY + 1.42, bmZ));
   for (const colX of [-3.1, -1.05, 1.05, 3.1]) {
@@ -1262,7 +1262,7 @@ export function buildThangLongCitadelComplex(
   reliefParts.push(makeReliefBox(2.9, 0.18, 0.22, 'thanhHoaStone', bmX, bmPavY + 6.26, bmZ));
 
   // =================================================================================================
-  // SECTION 5: CỘT CỜ HÀ NỘI (HANOI FLAG TOWER, 1812 — `CH-01..CH-32`, Ref 73!)
+  // SECTION 5: CỘT CỜ HÀ NỘI (HANOI FLAG TOWER, 1812 - `CH-01..CH-32`, Ref 73!)
   // =================================================================================================
   const hftX = 38.0;
   const hftZ = -76.0;
@@ -1358,7 +1358,7 @@ export function buildThangLongCitadelComplex(
     }
   }
 
-  // Crisp 8-Faceted Tapered Octagonal Brick Shaft (`CH-15..21` — ZERO smooth cylinder look!)
+  // Crisp 8-Faceted Tapered Octagonal Brick Shaft (`CH-15..21` - ZERO smooth cylinder look!)
   const hftShaftBaseY = hftY + 11.4;
   const hftShaftH = 18.2;
   const hftShaftTopY = hftShaftBaseY + hftShaftH;
@@ -1604,7 +1604,7 @@ export function buildThangLongCitadelComplex(
   for (const side of [-1, 1]) {
     reliefParts.push(...createAncientStoneLanternParts(cx + side * 5.2, ktTopY, ktZ + 7.2, 0.92).map((g) => remapRelief(g, 'thanhHoaStone')));
   }
-  // 119. Hầm D67 underground bunker stair & blast-hood entrance behind Nhà Con Rồng (-12.5, -109.5 — clear of Cột Cờ Hà Nội!)
+  // 119. Hầm D67 underground bunker stair & blast-hood entrance behind Nhà Con Rồng (-12.5, -109.5 - clear of Cột Cờ Hà Nội!)
   const bunkerX = -12.5;
   const bunkerZ = -109.5;
   const bunkerY = ctx.getHeight(bunkerX, bunkerZ);
@@ -2038,7 +2038,7 @@ export function buildThangLongCitadelComplex(
     makeBox(0.16, 0.18, 0.12, bunkerX - 0.85, bunkerY + 1.45, bunkerZ + 2.18),
     makeBox(0.16, 0.18, 0.12, bunkerX + 0.85, bunkerY + 1.45, bunkerZ + 2.18)
   );
-  // 644, 647. Hậu Lâu Imperial Garden Pavilion (-32.5, -101.5 — cleanly West of Hậu Lâu brick garden wall!) & stone chess table
+  // 644, 647. Hậu Lâu Imperial Garden Pavilion (-32.5, -101.5 - cleanly West of Hậu Lâu brick garden wall!) & stone chess table
   tlW3Relief.push(makeReliefBox(4.2, 0.36, 4.2, 'imperialFlagstone', -32.5, hlY + 0.18, -101.5));
   for (const dx of [-1.6, 1.6]) {
     for (const dz of [-1.6, 1.6]) {
@@ -2847,7 +2847,7 @@ export function buildThangLongCitadelComplex(
     }
   }
 
-  // 17B. Điện Kính Thiên — 1467 Early Lê Stone Dragon Anatomical Upgrades (`u trán`, `mắt lồi`, `râu rồng`, `chân sau`, `đuôi cuộn mây`) & Landing Slabs
+  // 17B. Điện Kính Thiên - 1467 Early Lê Stone Dragon Anatomical Upgrades (`u trán`, `mắt lồi`, `râu rồng`, `chân sau`, `đuôi cuộn mây`) & Landing Slabs
   const addWave17LeDragonAnatomy = (
     x: number,
     yBot: number,
@@ -3072,7 +3072,7 @@ export function buildThangLongCitadelComplex(
   const tlW22Glass: THREE.BufferGeometry[] = [];
   const tlW22Glow: THREE.BufferGeometry[] = [];
 
-  // 22A. Đoan Môn — Exposed Lý–Trần Archaeological Brick Courtyard Pits with Timber/Glass-Rail Viewing Decks
+  // 22A. Đoan Môn - Exposed Lý–Trần Archaeological Brick Courtyard Pits with Timber/Glass-Rail Viewing Decks
   // Placed symmetrically on Sân Long Trì immediately North of Đoan Môn (x = ±6.3, z = -77.8; clear of Ngự Đạo, lamps, vitrines & culverts)
   const pitW = 3.4;
   const pitD = 2.8;
@@ -3139,7 +3139,7 @@ export function buildThangLongCitadelComplex(
     );
   }
 
-  // 22B. Điện Kính Thiên — Forecourt Bronze Incense Braziers (*Đỉnh Đồng*) & Ceremonial Stone Lantern Standards (*Đèn Đá Nghi Trượng*)
+  // 22B. Điện Kính Thiên - Forecourt Bronze Incense Braziers (*Đỉnh Đồng*) & Ceremonial Stone Lantern Standards (*Đèn Đá Nghi Trượng*)
   for (const side of [-1, 1]) {
     // Paired Forecourt Bronze Incense Braziers flanking the 9-Step Dragon Staircase (x = ±10.6, z = -82.6)
     const brX = cx + side * 10.6;
@@ -3195,7 +3195,7 @@ export function buildThangLongCitadelComplex(
     }
   }
 
-  // 22C. Cột Cờ Hà Nội — Flanking Antique Bronze Cannons on Brick Carriages & Stone Perimeter Bollards
+  // 22C. Cột Cờ Hà Nội - Flanking Antique Bronze Cannons on Brick Carriages & Stone Perimeter Bollards
   // 4 Symmetrical Antique Nguyễn-Dynasty Bronze Cannons on Stepped Brick Carriages along East & West flanks (hftX ± 13.8, hftZ ± 8.2)
   for (const side of [-1, 1]) {
     for (const zOff of [-8.2, 8.2]) {

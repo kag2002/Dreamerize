@@ -615,7 +615,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate, onOp
                   return (
                     <g key={pt.minuteIso}>
                       <title>
-                        {new Date(pt.minuteIso).toLocaleTimeString()} — {pt.requests} req, {pt.errors}{' '}
+                        {new Date(pt.minuteIso).toLocaleTimeString()} - {pt.requests} req, {pt.errors}{' '}
                         err, TB {pt.avgLatencyMs}ms
                       </title>
                       <rect
@@ -1152,7 +1152,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate, onOp
                             </span>
                           </span>
                         ) : (
-                          '—'
+                          '-'
                         )}
                       </td>
                       <td style={{ padding: '0.6rem', color: m.avgFps > 0 && m.avgFps < 35 ? '#fb7185' : '#34d399' }}>
@@ -1166,11 +1166,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate, onOp
                             )}
                           </span>
                         ) : (
-                          '—'
+                          '-'
                         )}
                       </td>
                       <td style={{ padding: '0.6rem', fontSize: '0.78rem', color: m.avgDrawCalls > 250 ? '#fbbf24' : '#cbd5e1' }}>
-                        {m.avgDrawCalls > 0 ? `${m.avgDrawCalls} dc` : '—'}
+                        {m.avgDrawCalls > 0 ? `${m.avgDrawCalls} dc` : '-'}
                         {m.avgTrianglesK > 0 ? ` · ${m.avgTrianglesK}K` : ''}
                       </td>
                       <td style={{ padding: '0.6rem' }}>{m.bounceRatePct}%</td>
@@ -1266,7 +1266,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onNavigate, onOp
                       <td style={{ padding: '0.6rem' }}>{f.adoptionRatePct}%</td>
                       <td style={{ padding: '0.6rem' }}>{f.repeatRatio}×</td>
                       <td style={{ padding: '0.6rem', color: '#cbd5e1' }}>
-                        {f.topSpaceSlug || '—'}
+                        {f.topSpaceSlug || '-'}
                       </td>
                       <td style={{ padding: '0.6rem', minWidth: '130px' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>

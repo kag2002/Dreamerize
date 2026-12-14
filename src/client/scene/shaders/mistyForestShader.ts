@@ -138,7 +138,7 @@ function tileFbmAniso(
 /**
  * Generates a seamless 512x512 plated/scaly old-growth conifer bark PBR texture set
  * (irregular interlocking bark plates, deep rough umber fissures, horizontal plate checks,
- * fibrous vertical grain, and subtle sage-olive lichen flecks — zero wavy plank stripes).
+ * fibrous vertical grain, and subtle sage-olive lichen flecks - zero wavy plank stripes).
  */
 export function createPineBarkPbrTextures(options: {
   size?: number;
@@ -313,7 +313,7 @@ export function createPineBarkPbrTextures(options: {
 
 /**
  * Generates a seamless 512x512 fine-grained weathered cedar & spruce plank PBR texture set
- * (straight fine wood fibers, subtle plank seams, silvered patina — zero coarse wavy zebra bands).
+ * (straight fine wood fibers, subtle plank seams, silvered patina - zero coarse wavy zebra bands).
  */
 export function createWeatheredCedarPbrTextures(options: {
   size?: number;

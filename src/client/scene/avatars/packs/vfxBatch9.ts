@@ -2,7 +2,7 @@ import { SignatureVfxType } from '../../../../shared/types/multiplayer';
 import { ParticleGlyph, VfxEmitterApi } from '../vfxTypes';
 
 /**
- * Triggers Batch 9 signature VFX (Wave 2 Meme Legends — items 54–58)
+ * Triggers Batch 9 signature VFX (Wave 2 Meme Legends - items 54–58)
  * using strictly zero-allocation flat emitter calls.
  * Returns true if the VFX type was handled by Batch 9, false otherwise.
  */

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 /**
  * Ultra-Lean SINGLE-MATERIAL Museum PBR & Artwork Master Atlas for
- * Cầu Vàng — Bà Nà Hills & Vịnh Hạ Long:
+ * Cầu Vàng - Bà Nà Hills & Vịnh Hạ Long:
  *   - Cầu Vàng (Giant Mossy Stone Hands, Brushed Champagne-Gold Shell, Merbau Timber Deck,
  *     Purple Lobelia Chrysanthemum Troughs, Marseille Cable Car Station & Le Jardin d'Amour)
  *   - Vịnh Hạ Long (Hòn Trống Mái, Hòn Đỉnh Hương, Stratified Karsts, Bat-Wing Junk Boats,
@@ -775,9 +775,9 @@ export function createCauVangHaLongMaterialPack(renderer?: THREE.WebGLRenderer):
 
   // Bottom 1/3 Artworks & Sails
   drawBatWingSailArt(ctx, 0, 2048, 1024, 512);
-  drawSignBoard(ctx, 1024, 2048, 1024, 512, '#6b1915', '#e5c158', '#f8e090', 'CHÙA LINH ỨNG', 'BÀ NÀ HILLS — ĐÀ NẴNG');
-  drawSignBoard(ctx, 0, 2560, 1024, 512, '#18546e', '#e8f4f8', '#ffffff', 'LÀNG CHÀI CỬA VẠN', 'VỊNH HẠ LONG — DI SẢN THẾ GIỚI');
-  drawSignBoard(ctx, 1024, 2560, 1024, 512, '#4d2b18', '#e5b842', '#fae08c', 'ĐẢO TI TỐP', 'LẦU VỌNG CẢNH — HẠ LONG');
+  drawSignBoard(ctx, 1024, 2048, 1024, 512, '#6b1915', '#e5c158', '#f8e090', 'CHÙA LINH ỨNG', 'BÀ NÀ HILLS - ĐÀ NẴNG');
+  drawSignBoard(ctx, 0, 2560, 1024, 512, '#18546e', '#e8f4f8', '#ffffff', 'LÀNG CHÀI CỬA VẠN', 'VỊNH HẠ LONG - DI SẢN THẾ GIỚI');
+  drawSignBoard(ctx, 1024, 2560, 1024, 512, '#4d2b18', '#e5b842', '#fae08c', 'ĐẢO TI TỐP', 'LẦU VỌNG CẢNH - HẠ LONG');
 
   const mapTex = wrapCanvasTex(cCanvas, true, renderer);
   const normalTex = heightCanvasToNormalTex(hCanvas, 2.3, renderer);

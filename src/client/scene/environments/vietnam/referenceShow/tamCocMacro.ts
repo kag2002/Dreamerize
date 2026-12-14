@@ -553,7 +553,7 @@ export function buildTamCocMacroValley(
   const caveParts: THREE.BufferGeometry[] = [];
   const stalactiteParts: THREE.BufferGeometry[] = [];
 
-  // 4.1 Organic 42m-long sculpted limestone arched grotto nestled under the western karst range (cx - 88) — opens sweeping central Tam Cốc valley vista!
+  // 4.1 Organic 42m-long sculpted limestone arched grotto nestled under the western karst range (cx - 88) - opens sweeping central Tam Cốc valley vista!
   const caveX = cx - 88;
   const caveZ = -308.0 + 18.0 * Math.sin(-88 * 0.016);
   const tunnelLen = 42.0;
@@ -1001,7 +1001,7 @@ export function buildTamCocMacroValley(
   bdPlaque.position.set(tqX, bdY + 4.15, tqZ + 0.78);
   group.add(bdPlaque);
 
-  // FIX R31: Cave-nestled Chùa Trung aligned DIRECTLY behind Tam Quan along x = tqX (776.5) — zero X-offset!
+  // FIX R31: Cave-nestled Chùa Trung aligned DIRECTLY behind Tam Quan along x = tqX (776.5) - zero X-offset!
   const ctX = tqX;
   const ctZ = tqZ - 14.5;
   const ctY = bdY + 5.4;

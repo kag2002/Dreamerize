@@ -141,7 +141,7 @@ function buildPoshanuTowers(ctx: VietnamBuilderContext): THREE.Group {
     brickParts.push(tGeo);
   });
 
-  // FIX PS-01: Iconic Stepped Corbelled Triangular Arch East Vestibule on Tower A (9 crisp brick steps — ref 87_thap_poshanu_chi_tiet.jpg!)
+  // FIX PS-01: Iconic Stepped Corbelled Triangular Arch East Vestibule on Tower A (9 crisp brick steps - ref 87_thap_poshanu_chi_tiet.jpg!)
   const vx = cx + 2.55;
   const vestArch = createSteppedCorbelArchWallGeometry(3.8, 4.35, 3.2, 1.95, 3.55, 9);
   vestArch.rotateY(Math.PI * 0.5);

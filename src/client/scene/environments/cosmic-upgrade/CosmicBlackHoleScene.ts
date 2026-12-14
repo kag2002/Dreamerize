@@ -30,7 +30,7 @@ export interface LunarCraterSpec {
 export const LUNAR_CRATERS: readonly LunarCraterSpec[] = [];
 
 /**
- * Pure deep-space reference plane height (0) — no ground or terrain exists.
+ * Pure deep-space reference plane height (0) - no ground or terrain exists.
  */
 export function getCosmicBlackHoleHeight(_x: number, _z: number): number {
   return 0;
@@ -38,7 +38,7 @@ export function getCosmicBlackHoleHeight(_x: number, _z: number): number {
 
 /**
  * CosmicBlackHoleScene implements ISpace for the pure deep-space surreal cosmos:
- * No ground, no terrain, no artificial structures — only the boiling Sun,
+ * No ground, no terrain, no artificial structures - only the boiling Sun,
  * asteroid fields, deep multi-layer starfields, orbiting comets, monumental nebulae,
  * and a distant active spiral galaxy with relativistic jets.
  */

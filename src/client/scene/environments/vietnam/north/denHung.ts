@@ -64,7 +64,7 @@ import {
 
 
 export /**
- * 5. Đền Hùng — Núi Nghĩa Lĩnh at (-195, -210).
+ * 5. Đền Hùng - Núi Nghĩa Lĩnh at (-195, -210).
  * Pilgrimage axis from Đền Giếng (-160, -175) -> Đền Trung on Landing 1 -> Nghi Môn Gate
  * -> Expanded 22x17m Đền Thượng courtyard & open-clerestory hall + Hùng Vương Lăng.
  */
@@ -718,7 +718,7 @@ function buildDenHung(
     .applyAxisAngle(new THREE.Vector3(0, 1, 0), facingRotY)
     .add(new THREE.Vector3(cx, yBase, cz));
   const ktldPlaque = createSignagePlaqueMesh(
-    { text: 'KÍNH THIÊN LĨNH ĐIỆN', subText: 'ĐỀN THƯỢNG — HÙNG VƯƠNG', style: 'royal', width: 3.5, height: 0.86, depth: 0.16 },
+    { text: 'KÍNH THIÊN LĨNH ĐIỆN', subText: 'ĐỀN THƯỢNG - HÙNG VƯƠNG', style: 'royal', width: 3.5, height: 0.86, depth: 0.16 },
     ctx
   );
   ktldPlaque.name = 'DenThuongHoanhPhiPlaque';
@@ -844,7 +844,7 @@ function buildDenHung(
   applyTempleTransform(dLanternCore, lanternCoreParts);
   applyTempleTransform(dVoid, voidParts);
 
-  // 5. AUTHENTIC *Hùng Vương Lăng* (Tomb of the 6th Hung King — ref 10_den_hung_nghia_linh.jpg):
+  // 5. AUTHENTIC *Hùng Vương Lăng* (Tomb of the 6th Hung King - ref 10_den_hung_nghia_linh.jpg):
   //    Square mossy white-grey plastered mausoleum, 4 arched portals with Hổ Phù relief keystones,
   //    4 corner Hán couplet pilasters, "雄王陵" upper plaque, 2-tier roof with 4 white-grey plaster
   //    dragons crawling down all 4 hip ridges, pierced octagonal-flower stone balustrade & square stone censer!
@@ -1234,7 +1234,7 @@ function buildDenHung(
     'HV-D02', 'HV-D12', 'HV-D13', 'HV-E01', 'HV-E07', 'HV-I01', 'HV-J04',
     'HV-NEW-MB-03', 'HV-NEW-MB-10', 'HV-NEW-MB-12'
   ]);
-  // 6. ĐỀN HÙNG & NÚI NGHĨA LĨNH QC EXPANSIONS (Items 183..193 — with deep hillside retaining skirts & full 4-corner columns!)
+  // 6. ĐỀN HÙNG & NÚI NGHĨA LĨNH QC EXPANSIONS (Items 183..193 - with deep hillside retaining skirts & full 4-corner columns!)
   // 183-186. Đền Hạ Lower Temple (cx, cz + 28), Nhà Bia Uncle Ho stele kiosk & flanking guardian markers
   const dHaZ = cz + 28.0;
   const dHaY = Math.max(
@@ -1656,7 +1656,7 @@ function buildDenHung(
     false
   );
 
-  // 6F. Nghĩa Lĩnh Sacred Ancient Forest (Lush Multi-Tier Leaf-Atlas Trees framing the grand stairs & hill flanks — ZERO roof clipping!)
+  // 6F. Nghĩa Lĩnh Sacred Ancient Forest (Lush Multi-Tier Leaf-Atlas Trees framing the grand stairs & hill flanks - ZERO roof clipping!)
   const forestTrunks: THREE.BufferGeometry[] = [];
   const forestLeaves: THREE.BufferGeometry[] = [];
   const treeRng = mulberry32(842159);

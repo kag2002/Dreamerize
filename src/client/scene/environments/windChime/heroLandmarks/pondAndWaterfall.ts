@@ -28,7 +28,7 @@ import {
 
 
 export /**
- * Builds Landmark (5): Pond Life & Edge Naturalism around Central Koi Pond (0, -18) —
+ * Builds Landmark (5): Pond Life & Edge Naturalism around Central Koi Pond (0, -18) -
  * 24 animated swimming Koi fish (Kohaku, Yamabuki, Sumi), 85 Lotus pads + 38 Pink Lotus flowers,
  * 64 irregular mossy shoreline boulders, 140 reeds/irises, and a 4.5m cascading rocky waterfall!
  */

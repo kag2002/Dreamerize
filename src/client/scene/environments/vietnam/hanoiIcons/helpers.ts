@@ -26,9 +26,9 @@ import {
 } from '../../../textures/hanoiIconsPbrTextures';
 
 /**
- * Core Hanoi Heritage Icons Museum Builder — implements all 128 QC items:
- *   - Chùa Một Cột — Liên Hoa Đài & Hồ Linh Chiểu (`MC-01..32`) at (-48, 22)
- *   - Chính Điện Tam Bảo — Chùa Diên Hựu (`DH-01..32`) at (-48, 43.5)
+ * Core Hanoi Heritage Icons Museum Builder - implements all 128 QC items:
+ *   - Chùa Một Cột - Liên Hoa Đài & Hồ Linh Chiểu (`MC-01..32`) at (-48, 22)
+ *   - Chính Điện Tam Bảo - Chùa Diên Hựu (`DH-01..32`) at (-48, 43.5)
  *   - Tháp Rùa & Hồ Hoàn Kiếm (`TR-01..32`) at (52, 22)
  *   - Cầu Thê Húc, Đắc Nguyệt Lâu, Trấn Ba Đình, Tháp Bút & Đài Nghiên (`TH-01..32`) at (73..102, 3..14)
  *

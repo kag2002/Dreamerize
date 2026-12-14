@@ -375,7 +375,7 @@ export function buildVietnamWorldCraftUpgrades(
   }
 
   // ==========================================================================
-  // 2. IMMEDIATE LIVING MOTION — DRIFTING PETALS & GOLDEN FIREFLIES
+  // 2. IMMEDIATE LIVING MOTION - DRIFTING PETALS & GOLDEN FIREFLIES
   // ==========================================================================
   const petals = createLivingBoidsSystem({
     kind: 'petal',

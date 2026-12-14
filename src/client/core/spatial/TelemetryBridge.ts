@@ -2,7 +2,7 @@ import type { ElevationBand, Vec3 } from '../domain/WorldRegistry';
 import type { SpatialAdapter } from './SpatialAdapter';
 
 /**
- * Strict Legacy Heatmap Payload — 100% backward-compatible with `spatialPingSchema`
+ * Strict Legacy Heatmap Payload - 100% backward-compatible with `spatialPingSchema`
  * (`POST /api/moat/spatial-ping`). NEVER add extra keys to this object!
  */
 export interface LegacySpatialPingPayload {
@@ -28,9 +28,9 @@ export interface TelemetryBridgeSinks {
 }
 
 export interface TelemetryBridgeOptions {
-  /** Sampling throttle interval in ms — preserves original 45s heatmap cadence by default. */
+  /** Sampling throttle interval in ms - preserves original 45s heatmap cadence by default. */
   readonly pingIntervalMs?: number;
-  /** Default dwellSec reported per ping — preserves original 45s value by default. */
+  /** Default dwellSec reported per ping - preserves original 45s value by default. */
   readonly defaultDwellSec?: number;
   /** Feature flag for V2 extended spatial telemetry (strictly FALSE by default). */
   readonly enableExtendedSpatialFields?: boolean;

@@ -106,7 +106,7 @@ interface CuratedReplacementSpec {
  * Every generated multi-character sheet or unique crop region is bound to ONE
  * and ONLY ONE primary artwork ID. All remaining artworks render their own
  * unique authentic original painting from `/assets/dongho/dh_XXX.png` through
- * the upgraded ink-barrier, anti-hollow, zero-border cutout extractor —
+ * the upgraded ink-barrier, anti-hollow, zero-border cutout extractor -
  * guaranteeing 200 completely distinct, non-repeating Dong Ho artworks!
  */
 const CURATED_1TO1_OVERRIDES: Record<string, CuratedReplacementSpec> = {
@@ -1986,7 +1986,7 @@ export class WoodblockPopUpActor {
   /**
    * Zero-allocation per-frame Dong Ho folk choreography update.
    * Separated figures parade in line, duel/play games facing each other, orbit
-   * a leader in flocks, glide smoothly over water/sky, or stroll together — and
+   * a leader in flocks, glide smoothly over water/sky, or stroll together - and
    * warmly hop to greet the viewer when approached or clicked!
    */
   public updateMotion(elapsed: number, delta: number, cameraPos: THREE.Vector3): void {

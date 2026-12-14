@@ -390,7 +390,7 @@ export function createPineTubeGeometry(
 
 /**
  * MistyForestScene implements ISpace for Space 4:
- * "Không gian Núi rừng" (Misty Pine & Mountain Valley Sanctuary) — AAA Photorealistic Upgrade.
+ * "Không gian Núi rừng" (Misty Pine & Mountain Valley Sanctuary) - AAA Photorealistic Upgrade.
  */
 export class MistyForestScene implements ISpace {
   readonly id = 'space-misty-forest';

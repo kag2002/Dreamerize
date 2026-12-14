@@ -58,7 +58,7 @@ export function buildHaLongBayComplex(
   const foliageAnchors: Array<{ x: number; y: number; z: number; scale: number }> = [];
 
   // --------------------------------------------------------------------------
-  // 1. HÒN TRỐNG MÁI (FIGHTING COCKS AT -28, -410) — TWO COMPLETELY SEPARATE ISLETS WITH CLEAR SKY GAP & OPPOSING BEAKS! (HL-01..HL-09)
+  // 1. HÒN TRỐNG MÁI (FIGHTING COCKS AT -28, -410) - TWO COMPLETELY SEPARATE ISLETS WITH CLEAR SKY GAP & OPPOSING BEAKS! (HL-01..HL-09)
   // --------------------------------------------------------------------------
   const sculptFightingCock = (
     seed: number,
@@ -124,7 +124,7 @@ export function buildHaLongBayComplex(
   foliageAnchors.push({ x: -42.3, y: 6.4, z: -414.5, scale: 1.2 });
 
   // --------------------------------------------------------------------------
-  // 2. HÒN ĐỈNH HƯƠNG (200,000 VND ICON AT 36, -435) — OPEN SEA-ARCH TWIN LEGS, 60° SLAB & TWIN V-NOTCH PEAKS! (HL-10..HL-18)
+  // 2. HÒN ĐỈNH HƯƠNG (200,000 VND ICON AT 36, -435) - OPEN SEA-ARCH TWIN LEGS, 60° SLAB & TWIN V-NOTCH PEAKS! (HL-10..HL-18)
   // --------------------------------------------------------------------------
   const dhX = 36.0;
   const dhZ = -435.0;
@@ -392,7 +392,7 @@ export function buildHaLongBayComplex(
   );
 
   // --------------------------------------------------------------------------
-  // 5. ĐẢO TI TỐP — STEPPED FORESTED HILL, EXPANDED CRESCENT BEACH, COHESIVE L-JETTY, 6 PALMS, EXPOSED STAIRS & SUMMIT HEXAGONAL PAVILION (HJ-24..HJ-32)
+  // 5. ĐẢO TI TỐP - STEPPED FORESTED HILL, EXPANDED CRESCENT BEACH, COHESIVE L-JETTY, 6 PALMS, EXPOSED STAIRS & SUMMIT HEXAGONAL PAVILION (HJ-24..HJ-32)
   // --------------------------------------------------------------------------
   const ttX = 136.0;
   const ttZ = -418.0;

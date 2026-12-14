@@ -104,7 +104,7 @@ export function buildCaiRangFloatingMarketComplex(ctx: VietnamBuilderContext): J
     warmGlowParts.push(bulb);
   }
 
-  // HIGH, UNOBSTRUCTED "CHỢ NỔI CÁI RĂNG — CẦN THƠ" RIVERFRONT ARCHWAY (CW-07..10)
+  // HIGH, UNOBSTRUCTED "CHỢ NỔI CÁI RĂNG - CẦN THƠ" RIVERFRONT ARCHWAY (CW-07..10)
   // Raised to dockY + 5.65m above the wharf shed ridge so it is 100% visible from both river and shore!
   for (const side of [-1, 1]) {
     atlasParts.push(makeReliefCyl(0.18, 0.22, 6.2, 8, 'corrugatedTinRust', cx + side * 4.4, dockY + 3.1, 346.4));
@@ -466,7 +466,7 @@ export function buildCaiRangFloatingMarketComplex(ctx: VietnamBuilderContext): J
   });
 
   // ==========================================================================
-  // WAVE 2 REAL-WORLD VISUAL QC UPGRADES (221–240) — Low-Poly, castShadow=false
+  // WAVE 2 REAL-WORLD VISUAL QC UPGRADES (221–240) - Low-Poly, castShadow=false
   // ==========================================================================
   const crW2Atlas: THREE.BufferGeometry[] = [];
   const crW2Iron: THREE.BufferGeometry[] = [];
@@ -543,7 +543,7 @@ export function buildCaiRangFloatingMarketComplex(ctx: VietnamBuilderContext): J
       makeReliefBox(3.2, 1.35, 0.06, 'wovenBambooBasket', nx, 1.75, 334.2)
     );
   }
-  // [229] Riverside Quán Cà Phê Võng (hammock coffee pavilion — Phase 1 Fix: moved forward to z = 339.8 clear of Shophouse #6!)
+  // [229] Riverside Quán Cà Phê Võng (hammock coffee pavilion - Phase 1 Fix: moved forward to z = 339.8 clear of Shophouse #6!)
   const cfX = cx + 14.5;
   const cfZ = 339.8;
   const cfY = Math.max(1.25, ctx.getHeight(cfX, cfZ));
@@ -633,7 +633,7 @@ export function buildCaiRangFloatingMarketComplex(ctx: VietnamBuilderContext): J
   }
 
   // ==========================================================================
-  // WAVE 3 REAL-WORLD VISUAL QC UPGRADES (461–520) — Low-Poly, castShadow=false
+  // WAVE 3 REAL-WORLD VISUAL QC UPGRADES (461–520) - Low-Poly, castShadow=false
   // ==========================================================================
   const crW3Atlas: THREE.BufferGeometry[] = [];
   const crW3Iron: THREE.BufferGeometry[] = [];
@@ -824,7 +824,7 @@ export function buildCaiRangFloatingMarketComplex(ctx: VietnamBuilderContext): J
   }
 
   // ==========================================================================
-  // WAVE 4 REAL-WORLD VISUAL QC UPGRADES (861–920) — Low-Poly, castShadow=false
+  // WAVE 4 REAL-WORLD VISUAL QC UPGRADES (861–920) - Low-Poly, castShadow=false
   // ==========================================================================
   const crW4Atlas: THREE.BufferGeometry[] = [];
   const crW4Iron: THREE.BufferGeometry[] = [];
@@ -948,7 +948,7 @@ export function buildCaiRangFloatingMarketComplex(ctx: VietnamBuilderContext): J
   crW4Glow.push(new THREE.BoxGeometry(0.16, 0.16, 0.16).translate(cx - 56.0, 1.12, 364.0));
 
   // ==========================================================================
-  // WAVE 5 REAL-PHOTO VISUAL QC UPGRADES (1261–1320) — Low-Poly, castShadow=false
+  // WAVE 5 REAL-PHOTO VISUAL QC UPGRADES (1261–1320) - Low-Poly, castShadow=false
   // ==========================================================================
   const crW5Atlas: THREE.BufferGeometry[] = [];
   const crW5Iron: THREE.BufferGeometry[] = [];
@@ -1087,7 +1087,7 @@ export function buildCaiRangFloatingMarketComplex(ctx: VietnamBuilderContext): J
   );
 
   // ==========================================================================
-  // WAVE 16 REAL-PHOTO QC & DETAIL UPGRADES — Ultra-Lean, castShadow=false
+  // WAVE 16 REAL-PHOTO QC & DETAIL UPGRADES - Ultra-Lean, castShadow=false
   // Cái Răng wharf tarpaulin produce awnings & Cần Xé baskets + Rừng Tràm Trà Sư
   // emerald duckweed (bèo cám) eco-cove, zigzag bamboo bridge (cầu tre), hand-rowed
   // wooden sampan, slender cajuput grove & timber canopy observation tower (Đài Quan Sát).
@@ -1191,7 +1191,7 @@ export function buildCaiRangFloatingMarketComplex(ctx: VietnamBuilderContext): J
     crW16Leaf.push(fruitCluster);
   }
 
-  // [W16-TS-04] Timber Cajuput Canopy Observation Tower (*Đài Quan Sát Rừng Tràm*) at (cx - 54.0, 391.5) — grounded cleanly!
+  // [W16-TS-04] Timber Cajuput Canopy Observation Tower (*Đài Quan Sát Rừng Tràm*) at (cx - 54.0, 391.5) - grounded cleanly!
   const twX = cx - 54.0;
   const twZCr = 391.5;
   const twY = Math.max(0.95, ctx.getHeight(twX, twZCr));
@@ -1245,7 +1245,7 @@ export function buildCaiRangFloatingMarketComplex(ctx: VietnamBuilderContext): J
   }
 
   // ==========================================================================
-  // WAVE 22 REAL-PHOTO QC & DETAIL UPGRADES — Ultra-Lean, castShadow=false
+  // WAVE 22 REAL-PHOTO QC & DETAIL UPGRADES - Ultra-Lean, castShadow=false
   // Chợ Nổi Cái Răng floating hủ tiếu noodle-soup breakfast boat with simmering
   // charcoal broth pot & plastic stools + Rừng Tràm Trà Sư wooden bird-watching
   // signboards & eco-dock mooring posts.
@@ -1368,7 +1368,7 @@ export function buildCaiRangFloatingMarketComplex(ctx: VietnamBuilderContext): J
   }
 
   // ==========================================================================
-  // WAVE 28 REAL-PHOTO QC & DETAIL UPGRADES — Ultra-Lean, castShadow=false
+  // WAVE 28 REAL-PHOTO QC & DETAIL UPGRADES - Ultra-Lean, castShadow=false
   // Cái Răng floating iced-coffee boat (ghe cà phê đá) with thermos flasks,
   // aluminum phin drip filters & ice cooler + timber wharf produce hanging
   // spring-dial scale station (trạm cân móc treo nông sản).

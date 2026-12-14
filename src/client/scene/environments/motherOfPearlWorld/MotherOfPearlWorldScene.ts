@@ -77,7 +77,7 @@ const MOP_SCALE_STORAGE_KEY = 'mop_artwork_scales_v1';
 
 export class MotherOfPearlWorldScene implements ISpace {
   public readonly id = 'space-mother-of-pearl-world';
-  public readonly name = 'Thế Giới Khảm Trai & Sơn Thếp — Ốc Xà Cừ & Hoàng Kim';
+  public readonly name = 'Thế Giới Khảm Trai & Sơn Thếp - Ốc Xà Cừ & Hoàng Kim';
   public readonly slug = 'mother-of-pearl-world';
 
   private readonly scene = new THREE.Scene();

@@ -34,7 +34,7 @@ export const VIETNAM_PLAYLIST: readonly string[] = [
 
 export const VIETNAM_AUDIO_CONFIG: AudioConfig = {
   trackId: 'vietnam-heritage-ambient',
-  name: 'Việt Nam Kỳ Vĩ — Playlist (25 bài)',
+  name: 'Việt Nam Kỳ Vĩ - Playlist (25 bài)',
   sourceUrl: VIETNAM_PLAYLIST[0],
   playlist: [...VIETNAM_PLAYLIST],
   shuffle: true,

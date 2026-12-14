@@ -202,7 +202,7 @@ export function buildGoldenBridgeComplex(ctx: VietnamBuilderContext): THREE.Grou
     const hc = getGoldenBridgeCurveAtX(hx);
     const groundY = ctx.getHeight(hx, hc.z + 9.0);
     const palmX = hx;
-    const palmY = hc.y - 2.75; // Cradles cleanly beneath golden bridge soffit — ZERO deck poke-through!
+    const palmY = hc.y - 2.75; // Cradles cleanly beneath golden bridge soffit - ZERO deck poke-through!
     const palmZ = hc.z + 0.35;
 
     // A. Jagged multi-tiered granite cliff anchor outcrop embedded deep into the forested slope (CV-10, CW-25)
@@ -567,7 +567,7 @@ export function buildGoldenBridgeComplex(ctx: VietnamBuilderContext): THREE.Grou
   const wEndY = getGoldenBridgeCurveAtX(-75).y - 0.25;
   const eEndY = getGoldenBridgeCurveAtX(75).y - 0.25;
 
-  // 201–206: Chùa Linh Ứng Tây Sơn Mountain Pagoda Complex (-102, -158) — 3-Tier Curved-Roof Bảo Tháp & Meditation Court
+  // 201–206: Chùa Linh Ứng Tây Sơn Mountain Pagoda Complex (-102, -158) - 3-Tier Curved-Roof Bảo Tháp & Meditation Court
   const fvX = -102.0;
   const fvZ = -158.0;
   const fvY = Math.max(
@@ -761,7 +761,7 @@ export function buildGoldenBridgeComplex(ctx: VietnamBuilderContext): THREE.Grou
   const w3CvGold: THREE.BufferGeometry[] = [];
   const w3CvLeaf: THREE.BufferGeometry[] = [];
 
-  // 401–408: Misty Limestone Karst Peak & Mountain Meditation Pavilion (*Đỉnh Núi Chúa — Bà Nà*) replacing Luna Castle (-124, -172)
+  // 401–408: Misty Limestone Karst Peak & Mountain Meditation Pavilion (*Đỉnh Núi Chúa - Bà Nà*) replacing Luna Castle (-124, -172)
   const lcX = -124.0;
   const lcZ = -172.0;
   const lcY = Math.max(

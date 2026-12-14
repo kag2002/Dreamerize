@@ -466,7 +466,7 @@ export class CameraController implements ICameraController<ISpace> {
     if (snap) {
       this.camera.position.copy(this.thirdPersonDesiredPos);
     } else {
-      const followRate = this.thirdPersonAutoYawTarget !== null ? 5.2 : 10.0;
+      const followRate = this.thirdPersonAutoYawTarget !== null ? 3.2 : 10.0;
       const damp = 1 - Math.exp(-followRate * Math.max(0.001, dt));
       this.camera.position.lerp(this.thirdPersonDesiredPos, damp);
     }
@@ -830,18 +830,20 @@ export class CameraController implements ICameraController<ISpace> {
         this.thirdPersonLookIdleTimer >= 3.0 &&
         dt > 0
       ) {
-        // Ultra-smooth, rate-limited behind-pet bird-flight camera alignment (anti-dizziness)
+        // Ultra-calm behind-pet camera alignment with 20-deg deadzone (eliminates dizziness)
         let yawDiff = this.thirdPersonAutoYawTarget - this.thirdPersonYaw;
         yawDiff = ((yawDiff + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
-        const maxYawStep = 0.42 * dt; // <= ~24 deg/sec, never whips abruptly
-        const smoothYawStep = yawDiff * (1 - Math.exp(-1.1 * dt));
-        this.thirdPersonYaw += Math.max(-maxYawStep, Math.min(maxYawStep, smoothYawStep));
+        if (Math.abs(yawDiff) > 0.35) {
+          const maxYawStep = 0.10 * dt; // <= ~5.7 deg/sec, steady horizon
+          const step = yawDiff * (1 - Math.exp(-0.45 * dt));
+          this.thirdPersonYaw += Math.max(-maxYawStep, Math.min(maxYawStep, step));
+        }
 
         // Gently settle pitch to a comfortable scenic glide angle (0.20 rad)
         const targetPitch = 0.2;
         const pitchDiff = targetPitch - this.thirdPersonPitch;
-        const maxPitchStep = 0.22 * dt;
-        const smoothPitchStep = pitchDiff * (1 - Math.exp(-0.9 * dt));
+        const maxPitchStep = 0.08 * dt;
+        const smoothPitchStep = pitchDiff * (1 - Math.exp(-0.5 * dt));
         this.thirdPersonPitch += Math.max(-maxPitchStep, Math.min(maxPitchStep, smoothPitchStep));
       }
       this.updateThirdPersonCamera(dt, space);

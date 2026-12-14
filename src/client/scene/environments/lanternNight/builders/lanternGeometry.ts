@@ -97,7 +97,7 @@ export function createHoaDangGeometry(): THREE.BufferGeometry {
     );
   }
 
-  // 2. Outer cupped lotus petal ring (10 softly curved, organic petals — zero harsh spikes)
+  // 2. Outer cupped lotus petal ring (10 softly curved, organic petals - zero harsh spikes)
   for (let i = 0; i < 10; i++) {
     const a = (i / 10) * Math.PI * 2;
     const aL = a - 0.25;

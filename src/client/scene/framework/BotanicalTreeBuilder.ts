@@ -224,7 +224,7 @@ export function buildOrganicBotanicalTree(opts: OrganicTreeBuildOptions): void {
       castShadow
     });
 
-    // 4. Forked Secondary Sub-Branches (2 per primary bough — real woody twigs holding outer foliage!)
+    // 4. Forked Secondary Sub-Branches (2 per primary bough - real woody twigs holding outer foliage!)
     const subCount = 2;
     for (let s = 0; s < subCount; s++) {
       const subT = 0.45 + s * 0.28;

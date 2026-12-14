@@ -133,7 +133,7 @@ function buildTaikoBashiVermilionBridge(
 
 
 export /**
- * Builds Landmark (3): Fushimi Inari Torii Tunnel — 48 closely spaced authentic vermilion torii gates
+ * Builds Landmark (3): Fushimi Inari Torii Tunnel - 48 closely spaced authentic vermilion torii gates
  * (kasagi, shimaki, nuki, gakuzuka plaque, black basalt kamebara bases) leading up to the 5-Story Pagoda.
  */
 function buildFushimiInariToriiTunnel(
@@ -255,7 +255,7 @@ function buildFushimiInariToriiTunnel(
 
 
 export /**
- * Builds Landmark (4): Architectural enrichment for the 5-Story Pagoda at (0, -420) —
+ * Builds Landmark (4): Architectural enrichment for the 5-Story Pagoda at (0, -420) -
  * Dougong bracket clusters under all 5 tiers, hanging Chochin eaves lanterns,
  * carved Hengaku nameplate, ceremonial stone steps, and Saisen-bako offering box.
  */

@@ -223,7 +223,7 @@ export const CommunityRulesModal: React.FC<CommunityRulesModalProps> = ({
                     <span style={{ color: '#e5e7eb', fontWeight: 500 }}>
                       {content.gateContextPrefix} {targetSpaceName}
                     </span>
-                    {' — '}
+                    {' - '}
                     {content.modalSubtitle}
                   </>
                 ) : (

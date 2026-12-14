@@ -78,7 +78,7 @@ import {
 
 
 export // ============================================================================
-// 9. Phú Quốc — Đảo Ngọc (-335, 515)
+// 9. Phú Quốc - Đảo Ngọc (-335, 515)
 //    60m Sunset Pier (z = 472..412), 3 thatched beach pavilions, 10–14m coconut palms
 // ============================================================================
 function buildPhuQuocIsland(ctx: VietnamBuilderContext): void {
@@ -256,7 +256,7 @@ function buildPhuQuocIsland(ctx: VietnamBuilderContext): void {
 
   const dcDeckY = 4.95;
   const dcStoneParts: THREE.BufferGeometry[] = [];
-  // White/weathered-concrete shrine terrace deck supported on 2-STORY EXPOSED GRID COLUMNS & MID-HEIGHT TIE-BEAMS (PQ-02 — ref 103!)
+  // White/weathered-concrete shrine terrace deck supported on 2-STORY EXPOSED GRID COLUMNS & MID-HEIGHT TIE-BEAMS (PQ-02 - ref 103!)
   addColoredBox(organicParts, '#f2efe6', 9.4, 0.48, 8.6, dcX, dcDeckY, dcZ);
   for (const cxOff of [-4.2, -1.4, 1.4, 4.2]) {
     for (const czOff of [-3.8, 0.0, 3.8]) {
@@ -345,7 +345,7 @@ function buildPhuQuocIsland(ctx: VietnamBuilderContext): void {
   }
   // White molded trim fascia skirting the red shrine roof eaves
   addColoredBox(organicParts, '#f5f4ef', 6.55, 0.14, 5.35, dcX, dcDeckY + 3.06, dcZ);
-  // Iconic Slender Octagonal White-and-Red Cupola Pavilion (*Tháp nóc bát giác*, r=0.62m — PQ-03!) crowning Miếu Dinh Cậu!
+  // Iconic Slender Octagonal White-and-Red Cupola Pavilion (*Tháp nóc bát giác*, r=0.62m - PQ-03!) crowning Miếu Dinh Cậu!
   addColoredCylinder(organicParts, '#f5f3ec', 0.58, 0.62, 1.05, 8, dcX, dcDeckY + 5.05, dcZ);
   addColoredCylinder(organicParts, '#b82820', 0.12, 0.72, 0.95, 8, dcX, dcDeckY + 6.00, dcZ);
   addColoredCylinder(organicParts, '#f5f3ec', 0.76, 0.76, 0.10, 8, dcX, dcDeckY + 5.56, dcZ);
@@ -356,7 +356,7 @@ function buildPhuQuocIsland(ctx: VietnamBuilderContext): void {
   dcSign.position.set(dcX + 2.35, dcDeckY + 2.85, dcZ);
   group.add(dcSign);
 
-  // Authentic Dương Đông Lighthouse: 5 Alternating Deep Maritime-Blue (#3988b0) & White (#eff1f2) Bands (PQ-02 — ref 103!)
+  // Authentic Dương Đông Lighthouse: 5 Alternating Deep Maritime-Blue (#3988b0) & White (#eff1f2) Bands (PQ-02 - ref 103!)
   const lhX = dcX - 4.0;
   const lhZ = dcZ - 2.3;
   for (let band = 0; band < 5; band++) {
@@ -422,7 +422,7 @@ function buildPhuQuocIsland(ctx: VietnamBuilderContext): void {
   vatShedRoof.translate(-356.1, vatBaseY + 3.4, 488.0);
   organicParts.push(colorizeGeometry(vatShedRoof, '#7d221c'));
 
-  // Vườn Tiêu Phú Quốc (Phu Quoc Pepper Farm) — 12 tall cylindrical green peppercorn vine poles on inland slope
+  // Vườn Tiêu Phú Quốc (Phu Quoc Pepper Farm) - 12 tall cylindrical green peppercorn vine poles on inland slope
   for (let pr = 0; pr < 3; pr++) {
     for (let pc = 0; pc < 4; pc++) {
       const ptx = -346.0 + pc * 2.2;
@@ -524,7 +524,7 @@ function buildPhuQuocIsland(ctx: VietnamBuilderContext): void {
     );
   }
 
-  // 3. 10–14m Tall Smooth Curved Coconut Palms (*dừa biển nghiêng bãi cát*) — Phase 1 Fix: relocated 3 palms clear of Lifeguard Tower, Pearl Gallery & Pepper Hut!
+  // 3. 10–14m Tall Smooth Curved Coconut Palms (*dừa biển nghiêng bãi cát*) - Phase 1 Fix: relocated 3 palms clear of Lifeguard Tower, Pearl Gallery & Pepper Hut!
   const rand = mulberry32(124188);
   const palmSpecs: Array<[number, number, number, number]> = [
     [-358, 474, -0.35, -0.55],
@@ -798,7 +798,7 @@ function buildPhuQuocIsland(ctx: VietnamBuilderContext): void {
   if (!ctx.materialLib) ctx.extraMaterials.push(phuQuocOrganicMat, pqJungleLeafMat);
 
   // ==========================================================================
-  // WAVE 2 REAL-WORLD VISUAL QC UPGRADES (361–380) — Low-Poly, castShadow=false
+  // WAVE 2 REAL-WORLD VISUAL QC UPGRADES (361–380) - Low-Poly, castShadow=false
   // ==========================================================================
   const pqW2Wood: THREE.BufferGeometry[] = [];
   const pqW2Stone: THREE.BufferGeometry[] = [];
@@ -893,14 +893,14 @@ function buildPhuQuocIsland(ctx: VietnamBuilderContext): void {
   }
 
   // ==========================================================================
-  // WAVE 3 REAL-WORLD VISUAL QC UPGRADES (747–773) — Low-Poly, castShadow=false
+  // WAVE 3 REAL-WORLD VISUAL QC UPGRADES (747–773) - Low-Poly, castShadow=false
   // ==========================================================================
   const pqW3Wood: THREE.BufferGeometry[] = [];
   const pqW3Stone: THREE.BufferGeometry[] = [];
   const pqW3Org: THREE.BufferGeometry[] = [];
   const pqW3Glow: THREE.BufferGeometry[] = [];
 
-  // [747][748][749][750][773] PHÚ QUỐC SUNSET TOWN (THỊ TRẤN HOÀNG HÔN) — Mediterranean Venetian Clock Tower, Pastel Shophouses, Waterfront Promenade & Café Terrace (with max-corner slope sampling & deep stone retaining skirts!)
+  // [747][748][749][750][773] PHÚ QUỐC SUNSET TOWN (THỊ TRẤN HOÀNG HÔN) - Mediterranean Venetian Clock Tower, Pastel Shophouses, Waterfront Promenade & Café Terrace (with max-corner slope sampling & deep stone retaining skirts!)
   const stX = -304.0;
   const stZ = 486.0;
   const stY = Math.max(
@@ -948,7 +948,7 @@ function buildPhuQuocIsland(ctx: VietnamBuilderContext): void {
   addColoredBox(pqW3Org, '#e8a828', 1.6, 0.25, 1.6, stX - 4.2, stY + 2.3, stZ - 4.2); // gelato terrace parasol
   addCyl(pqW3Wood, 0.04, 0.05, 2.4, 5, stX - 4.2, stY + 1.1, stZ - 4.2);
 
-  // [751][752][753] PHÚ QUỐC PEARL GALLERY (CƠ SỞ NUÔI CẤY NGỌC TRAI — Phase 1 Fix: shifted to (-328.5, 484.5) clear of Seafood Pavilion!) & Offshore Pearl-Oyster Cultivation Rafts
+  // [751][752][753] PHÚ QUỐC PEARL GALLERY (CƠ SỞ NUÔI CẤY NGỌC TRAI - Phase 1 Fix: shifted to (-328.5, 484.5) clear of Seafood Pavilion!) & Offshore Pearl-Oyster Cultivation Rafts
   const pgX = -328.5;
   const pgZ = 484.5;
   const pgY = Math.max(
@@ -1039,7 +1039,7 @@ function buildPhuQuocIsland(ctx: VietnamBuilderContext): void {
   addBox(pqW3Wood, 7.2, 0.16, 1.1, -356.0, vatBaseY + 2.25, 487.8);
 
   // ==========================================================================
-  // WAVE 4 REAL-WORLD VISUAL QC UPGRADES (1147–1173) — Low-Poly, castShadow=false
+  // WAVE 4 REAL-WORLD VISUAL QC UPGRADES (1147–1173) - Low-Poly, castShadow=false
   // ==========================================================================
   const pqW4Wood: THREE.BufferGeometry[] = [];
   const pqW4Stone: THREE.BufferGeometry[] = [];
@@ -1112,7 +1112,7 @@ function buildPhuQuocIsland(ctx: VietnamBuilderContext): void {
   }
 
   // ==========================================================================
-  // WAVE 5 REAL-PHOTO VISUAL QC UPGRADES (1547–1573) — Low-Poly, castShadow=false
+  // WAVE 5 REAL-PHOTO VISUAL QC UPGRADES (1547–1573) - Low-Poly, castShadow=false
   // ==========================================================================
   const pqW5Wood: THREE.BufferGeometry[] = [];
   const pqW5Stone: THREE.BufferGeometry[] = [];
@@ -1223,7 +1223,7 @@ function buildPhuQuocIsland(ctx: VietnamBuilderContext): void {
     makeMergedMesh('PhuQuocWave5Glow', pqW5Glow, ctx.materials.lanternCore ?? ctx.materials.lanternSilk, false, false)
   );
   // ==========================================================================
-  // WAVE 18 REAL-PHOTO ARCHITECTURAL UPGRADES — Dinh Cậu & Nhà Thùng Nước Mắm
+  // WAVE 18 REAL-PHOTO ARCHITECTURAL UPGRADES - Dinh Cậu & Nhà Thùng Nước Mắm
   // ==========================================================================
   const pqW18Wood: THREE.BufferGeometry[] = [];
   const pqW18Stone: THREE.BufferGeometry[] = [];
@@ -1261,7 +1261,7 @@ function buildPhuQuocIsland(ctx: VietnamBuilderContext): void {
     makeMergedMesh('PhuQuocWave18Organic', pqW18Org, phuQuocOrganicMat, false, true)
   );
   // ==========================================================================
-  // WAVE 23 REAL-PHOTO QC UPGRADES — Wooden Waterfront Seafood Stall (Bè Hải Sản Phú Quốc)
+  // WAVE 23 REAL-PHOTO QC UPGRADES - Wooden Waterfront Seafood Stall (Bè Hải Sản Phú Quốc)
   // ==========================================================================
   const w23PqWood: THREE.BufferGeometry[] = [];
   const w23PqOrg: THREE.BufferGeometry[] = [];

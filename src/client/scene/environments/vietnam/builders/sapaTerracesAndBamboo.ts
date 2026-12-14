@@ -324,7 +324,7 @@ export function buildSapaRiceTerraces(this: VietnamHeritageScene, pbr: ReturnTyp
       group.add(bundMesh);
     }
 
-    // 2. FIX MCC-02: Two Authentic Rectangular Stilt Rice-Field Watch Huts (3.4m × 2.2m on 6 slender stilts, 0.75m open veranda, tightly closed weathered silver-grey plank walls & shaggy overhanging thatch roof — ref 76!)
+    // 2. FIX MCC-02: Two Authentic Rectangular Stilt Rice-Field Watch Huts (3.4m × 2.2m on 6 slender stilts, 0.75m open veranda, tightly closed weathered silver-grey plank walls & shaggy overhanging thatch roof - ref 76!)
     const shared = this.sharedMaterials!;
     const woodMat = new THREE.MeshStandardMaterial({
       color: '#7b6b58',

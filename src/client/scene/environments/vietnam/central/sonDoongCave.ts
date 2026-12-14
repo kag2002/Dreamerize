@@ -79,7 +79,7 @@ import {
 
 
 export /**
- * 4. Hang Sơn Đoòng — Quảng Bình (365, -205): Cathedral-scale 115m wide x 65m tall vaulted
+ * 4. Hang Sơn Đoòng - Quảng Bình (365, -205): Cathedral-scale 115m wide x 65m tall vaulted
  *    limestone karst cavern dome breached by a collapsed Doline Skylight pouring bright
  *    Volumetric Sunbeams onto 14m cave jungle trees, 28m calcite stalagmite spires, and a turquoise cave lake.
  */
@@ -163,7 +163,7 @@ function buildSonDoongCave(
   cavernShellGeo.computeVertexNormals();
   rockParts.push(cavernShellGeo);
 
-  // Low jagged karst Doline lip (14m collar overlapping v=0.80..1.0 rim cleanly — zero sky sliver leak!)
+  // Low jagged karst Doline lip (14m collar overlapping v=0.80..1.0 rim cleanly - zero sky sliver leak!)
   const chimneyGeo = new THREE.CylinderGeometry(17.4, 20.8, 14.0, 32, 10, true);
   const cPos = chimneyGeo.attributes.position;
   for (let i = 0; i < cPos.count; i++) {
@@ -426,7 +426,7 @@ function buildSonDoongCave(
   calciteParts.push(hodBase, hodShaft, hodCrown);
 
   // 2.2 "Bức Tường Việt Nam" (The Great Wall of Vietnam): Cascading Sculpted Calcite Flowstone Terraces
-  //     (Broad overlapping horizontal travertine ledges — zero repeating vertical pipes or bulbous grid!)
+  //     (Broad overlapping horizontal travertine ledges - zero repeating vertical pipes or bulbous grid!)
   const wallZ = cz + 23.5;
   const numFlowTiers = 8;
   for (let t = 0; t < numFlowTiers; t++) {
@@ -782,7 +782,7 @@ function buildSonDoongCave(
     metalness: 0.25
   });
   ctx.extraMaterials.push(cavePoolMat);
-  // FIX SD-03: True Cave Chiaroscuro (fog: false, envMapIntensity: 0.015!) — crisp wet fractured cave rock framing bright doline!
+  // FIX SD-03: True Cave Chiaroscuro (fog: false, envMapIntensity: 0.015!) - crisp wet fractured cave rock framing bright doline!
   const darkCaveRockMat = new THREE.MeshStandardMaterial({
     color: '#1b1d1c',
     map: ctx.pbr.granite.map,
@@ -1455,7 +1455,7 @@ float caveFbm(vec3 p) {
   w23SdStoneM.castShadow = false;
   group.add(w23SdTentM, w23SdWoodM, w23SdGoldM, w23SdStoneM);
 
-  // Wave 28 Real-Photo QC Upgrades (Hang Sơn Đoòng — Oxalis Expedition Interior Path):
+  // Wave 28 Real-Photo QC Upgrades (Hang Sơn Đoòng - Oxalis Expedition Interior Path):
   // 6 low-impact removable safety rope-posts linked by taut handline rope segments,
   // plus 3 subtle stone-cairn expedition trail markers guiding trekkers from SW portal to Campsite 1!
   const w28SdWood: THREE.BufferGeometry[] = [];

@@ -35,7 +35,7 @@ export const INFINITY_CASTLE_PLAYLIST: readonly string[] = [
 
 export const INFINITY_CASTLE_AUDIO_CONFIG: AudioConfig = {
   trackId: 'infinity-castle-ambient',
-  name: 'Vô Hạn Thành — Playlist (25 bài)',
+  name: 'Vô Hạn Thành - Playlist (25 bài)',
   sourceUrl: INFINITY_CASTLE_PLAYLIST[0],
   playlist: [
     '/music/infinity-castle/Before_the_Blade_Falls.mp3',

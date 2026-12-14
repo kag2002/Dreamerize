@@ -1044,7 +1044,7 @@ export function createBotanicalLeafAtlasTexture(
     ctx.restore();
   };
 
-  // Delicate internal leaf-cluster petioles (tucked strictly inside the foliage cluster — ZERO dangling bare bottom sticks!)
+  // Delicate internal leaf-cluster petioles (tucked strictly inside the foliage cluster - ZERO dangling bare bottom sticks!)
   const drawBranchCurve = (
     x0: number,
     y0: number,

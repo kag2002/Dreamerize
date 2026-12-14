@@ -200,7 +200,7 @@ export function buildParadiseCelestialUpgrades(
 
   // =========================================================================
   // 1. PHOTOREALISTIC VOLUMETRIC FBM CUMULUS CLOUD DECK & CATHEDRAL BANKS
-  //    (Placed strictly OUTSIDE and BELOW walkable platforms — zero floor slicing!)
+  //    (Placed strictly OUTSIDE and BELOW walkable platforms - zero floor slicing!)
   // =========================================================================
   void cloudBillowMat;
   const photorealCloudMat = createPhotorealCloudPuffMaterial([52, 33, -78], '#b8cbe8');
@@ -333,7 +333,7 @@ export function buildParadiseCelestialUpgrades(
 
   // =========================================================================
   // 3. GROUNDED STEPPED MARBLE-AND-QUARTZ CRYSTAL OUTCROPS IN MOSSY ROCK BASES
-  //    (Transmission + IOR 1.55 + Contact AO — ZERO stray floating mid-air crystals!)
+  //    (Transmission + IOR 1.55 + Contact AO - ZERO stray floating mid-air crystals!)
   // =========================================================================
   const buildSingleCrystalGeo = (): THREE.BufferGeometry => {
     const parts: THREE.BufferGeometry[] = [];

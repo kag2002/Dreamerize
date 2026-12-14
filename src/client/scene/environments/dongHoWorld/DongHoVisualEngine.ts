@@ -143,7 +143,7 @@ export interface WoodblockMaterialOptions {
 }
 
 /**
- * Custom Woodblock 3D ShaderMaterial — replaces PBR entirely.
+ * Custom Woodblock 3D ShaderMaterial - replaces PBR entirely.
  * Produces flat 2-3 tone hard woodblock steps, shadow carving hatching,
  * unified Do paper fiber grain, subtle Diep oyster-shell shimmer, and paper fog.
  */

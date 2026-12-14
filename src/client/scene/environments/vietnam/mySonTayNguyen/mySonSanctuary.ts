@@ -149,7 +149,7 @@ export function buildMySonSanctuaryComplex(ctx: VietnamBuilderContext): THREE.Gr
     makeReliefBox(1.62, 0.28, 1.62, 'chamSandstoneMonolith', lyX, lyY + 0.92, cz),
     // Projecting Yoni drainage spout (somasutra)
     makeReliefBox(0.28, 0.22, 0.85, 'chamSandstoneMonolith', lyX, lyY + 0.92, cz - 1.15),
-    // Tripartite Linga (octagonal base collar + rounded domed cylinder — trimmed to 8 segs for zero-loss perf)
+    // Tripartite Linga (octagonal base collar + rounded domed cylinder - trimmed to 8 segs for zero-loss perf)
     makeReliefCyl(0.26, 0.28, 0.38, 8, 'chamSandstoneMonolith', lyX, lyY + 1.25, cz),
     makeReliefCyl(0.24, 0.25, 0.52, 8, 'chamSandstoneMonolith', lyX, lyY + 1.68, cz)
   );
@@ -430,7 +430,7 @@ export function buildMySonSanctuaryComplex(ctx: VietnamBuilderContext): THREE.Gr
   const w3MsAtlas: THREE.BufferGeometry[] = [];
   const w3MsLeaf: THREE.BufferGeometry[] = [];
 
-  // 641–644: Khu C (Group C1 Sanctuary Kalan) at (cx - 17.5, cz + 6.2 — clear of subsidiary towers!) with deep retaining skirt, sandstone lintel, tiered Sikhara & interior Yoni
+  // 641–644: Khu C (Group C1 Sanctuary Kalan) at (cx - 17.5, cz + 6.2 - clear of subsidiary towers!) with deep retaining skirt, sandstone lintel, tiered Sikhara & interior Yoni
   const c1X = cx - 17.5;
   const c1Z = cz + 6.2;
   const c1Y = Math.max(
@@ -459,7 +459,7 @@ export function buildMySonSanctuaryComplex(ctx: VietnamBuilderContext): THREE.Gr
     }
   }
 
-  // 645–648: Khu D (Group D Long Mandapa) ruined brick colonnade hall (cx - 17.5, cz - 5.5 — clear of subsidiary towers!) with 8 fluted brick pillars & sandstone architrave lintels
+  // 645–648: Khu D (Group D Long Mandapa) ruined brick colonnade hall (cx - 17.5, cz - 5.5 - clear of subsidiary towers!) with 8 fluted brick pillars & sandstone architrave lintels
   const d1X = cx - 17.5;
   const d1Z = cz - 5.5;
   const d1Y = Math.max(
@@ -1086,7 +1086,7 @@ export function buildMySonSanctuaryComplex(ctx: VietnamBuilderContext): THREE.Gr
 
 /**
  * ============================================================================
- * PART 2: NHÀ RÔNG TÂY NGUYÊN — CỒNG CHIÊNG — TƯỢNG NHÀ MỒ & BIỂN HỒ T'NƯNG
+ * PART 2: NHÀ RÔNG TÂY NGUYÊN - CỒNG CHIÊNG - TƯỢNG NHÀ MỒ & BIỂN HỒ T'NƯNG
  * Implements NR-01..NR-32 & TN-01..TN-32
  * ============================================================================
  */

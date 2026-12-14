@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 /**
  * Ultra-Lean SINGLE-MATERIAL Museum PBR & Imperial Stele Master Atlas for
- * Hoàng Thành Thăng Long — Đoan Môn, Nền & Bậc Rồng Đá Điện Kính Thiên,
+ * Hoàng Thành Thăng Long - Đoan Môn, Nền & Bậc Rồng Đá Điện Kính Thiên,
  * Nhà Con Rồng D67, Cột Cờ Hà Nội (1812), Chính Bắc Môn & Hậu Lâu (Tĩnh Bắc Lâu).
  *
  * Packs ALL 16 architectural/relief textures + ALL 11 imperial stone steles/plaques/flags

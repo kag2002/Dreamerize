@@ -708,8 +708,8 @@ export function createBenThanhCaiRangMaterialPack(renderer?: THREE.WebGLRenderer
   // Bottom 1/3 Artworks
   drawBenThanhClockAndTitleArt(ctx, 0, 2048, 1024, 512);
   drawBienHoaCeramicReliefsArt(ctx, 1024, 2048, 1024, 512);
-  drawSignStrip(ctx, 0, 2560, 1024, 512, '#8b1a14', '#f2c84b', '#fff6d6', 'SẠP 745 — LỤA TƠ TẰM & BÁNH MỨT', 'CHỢ BẾN THÀNH — SÀI GÒN');
-  drawSignStrip(ctx, 1024, 2560, 1024, 512, '#9e1b16', '#f5ce52', '#ffffff', 'CHỢ NỔI CÁI RĂNG', 'CẦN THƠ — ĐỒNG BẰNG SÔNG CỬU LONG');
+  drawSignStrip(ctx, 0, 2560, 1024, 512, '#8b1a14', '#f2c84b', '#fff6d6', 'SẠP 745 - LỤA TƠ TẰM & BÁNH MỨT', 'CHỢ BẾN THÀNH - SÀI GÒN');
+  drawSignStrip(ctx, 1024, 2560, 1024, 512, '#9e1b16', '#f5ce52', '#ffffff', 'CHỢ NỔI CÁI RĂNG', 'CẦN THƠ - ĐỒNG BẰNG SÔNG CỬU LONG');
 
   const mapTex = wrapCanvasTex(cCanvas, true, renderer);
   const normalTex = heightCanvasToNormalTex(hCanvas, 2.2, renderer);

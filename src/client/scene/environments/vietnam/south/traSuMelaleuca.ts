@@ -78,7 +78,7 @@ import {
 
 
 export // ============================================================================
-// 6. Chợ nổi Cái Răng — Cần Thơ (-72, 365)
+// 6. Chợ nổi Cái Răng - Cần Thơ (-72, 365)
 //    28 animated Mekong merchant boats spanning 125m, hollow cargo holds,
 //    6 produce cây bẹo varieties, long-tail motors, sculpted Hủ Tiếu sampans,
 //    readable wharf archway + pitched roof, & 8 riverside wooden stilt shophouses
@@ -190,7 +190,7 @@ export function createXuongBaLaSampanGeometry(seed: number): THREE.BufferGeometr
 
 
 export // ============================================================================
-// 7. Rừng tràm Trà Sư — An Giang (-245, 395)
+// 7. Rừng tràm Trà Sư - An Giang (-245, 395)
 //    88m emerald/mossy duckweed mat (y = 0.028m), 55m bamboo footbridge, 220+ 13-17m tràm trees
 // ============================================================================
 function buildTraSuMelaleucaForest(ctx: VietnamBuilderContext): JunkBoatMotion[] {
@@ -887,7 +887,7 @@ function buildTraSuMelaleucaForest(ctx: VietnamBuilderContext): JunkBoatMotion[]
   });
   ctx.extraMaterials.push(wildlifeMat);
   // ==========================================================================
-  // WAVE 2 REAL-WORLD VISUAL QC UPGRADES (321–340) — Low-Poly, castShadow=false
+  // WAVE 2 REAL-WORLD VISUAL QC UPGRADES (321–340) - Low-Poly, castShadow=false
   // ==========================================================================
   const tsW2Bamboo: THREE.BufferGeometry[] = [];
   const tsW2Thatch: THREE.BufferGeometry[] = [];
@@ -974,7 +974,7 @@ function buildTraSuMelaleucaForest(ctx: VietnamBuilderContext): JunkBoatMotion[]
   }
 
   // ==========================================================================
-  // WAVE 3 REAL-WORLD VISUAL QC UPGRADES (695–720) — Low-Poly, castShadow=false
+  // WAVE 3 REAL-WORLD VISUAL QC UPGRADES (695–720) - Low-Poly, castShadow=false
   // ==========================================================================
   const tsW3Bamboo: THREE.BufferGeometry[] = [];
   const tsW3Thatch: THREE.BufferGeometry[] = [];
@@ -1082,7 +1082,7 @@ function buildTraSuMelaleucaForest(ctx: VietnamBuilderContext): JunkBoatMotion[]
   addColoredBox(tsW3Bamboo, '#96703d', 1.8, 0.72, 0.95, pzX, 0.36, pzZ);
 
   // ==========================================================================
-  // WAVE 4 REAL-WORLD VISUAL QC UPGRADES (1095–1120) — Low-Poly, castShadow=false
+  // WAVE 4 REAL-WORLD VISUAL QC UPGRADES (1095–1120) - Low-Poly, castShadow=false
   // ==========================================================================
   const tsW4Bamboo: THREE.BufferGeometry[] = [];
   const tsW4Thatch: THREE.BufferGeometry[] = [];
@@ -1159,7 +1159,7 @@ function buildTraSuMelaleucaForest(ctx: VietnamBuilderContext): JunkBoatMotion[]
   addColoredBox(tsW4Bamboo, '#d1b574', 0.24, 0.45, 7.6, waX, 3.95, waZ);
 
   // ==========================================================================
-  // WAVE 5 REAL-PHOTO VISUAL QC UPGRADES (1495–1520) — Low-Poly, castShadow=false
+  // WAVE 5 REAL-PHOTO VISUAL QC UPGRADES (1495–1520) - Low-Poly, castShadow=false
   // ==========================================================================
   const tsW5Bamboo: THREE.BufferGeometry[] = [];
   const tsW5Thatch: THREE.BufferGeometry[] = [];

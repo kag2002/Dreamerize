@@ -210,13 +210,13 @@ export interface EgretOrbit {
 }
 
 /**
- * VietnamHeritageScene ("Việt Nam Kỳ Vĩ — Danh Thắng Di Sản")
+ * VietnamHeritageScene ("Việt Nam Kỳ Vĩ - Danh Thắng Di Sản")
  *
  * True 1:1 human-scale golden-hour 3-region Vietnamese heritage panorama (4800m × 4800m, wanderRadius: 1450m):
- * - Khuê Văn Các (Văn Miếu — Hà Nội) with 4 open corner pillars, 8 curved roofs, 4 sunburst windows & Trống Đồng plaza
+ * - Khuê Văn Các (Văn Miếu - Hà Nội) with 4 open corner pillars, 8 curved roofs, 4 sunburst windows & Trống Đồng plaza
  * - Chùa Một Cột (One Pillar Pagoda) & formal 34m × 34m Hồ Linh Chiểu Lotus Pond
  * - Tháp Rùa (Hoàn Kiếm Turtle Tower) on Gò Rùa mossy rock islet
- * - Cầu Vàng (Golden Bridge — Bà Nà Hills, 150m span) cradled by TWO 26m sculpted stone Giant Hands
+ * - Cầu Vàng (Golden Bridge - Bà Nà Hills, 150m span) cradled by TWO 26m sculpted stone Giant Hands
  * - Vịnh Hạ Long (42 towering 48–85m limestone karsts + Hòn Trống Mái + 3 sailing 22m *cánh dơi* junk boats)
  * - Ruộng Bậc Thang Mù Cang Chải (sweeping emerald/golden terraced rice slopes)
  * - Living Bamboo Groves, Flame/Banyan Trees, Swaying Grass, Golden Motes & White Egrets
@@ -241,7 +241,7 @@ export const _vnTmpSunCol = new THREE.Color();
 
 export class VietnamHeritageScene implements ISpace {
   readonly id = 'space-vietnam-heritage';
-  readonly name = 'Việt Nam Kỳ Vĩ — Danh Thắng Di Sản';
+  readonly name = 'Việt Nam Kỳ Vĩ - Danh Thắng Di Sản';
   readonly slug = 'vietnam-heritage';
 
   /** @internal */ scene: THREE.Scene;
@@ -898,7 +898,7 @@ export class VietnamHeritageScene implements ISpace {
     }
 
     // Explicit palace & temple courtyard roof rectangles
-    // Văn Miếu — Quốc Tử Giám & Điện Đại Thành
+    // Văn Miếu - Quốc Tử Giám & Điện Đại Thành
     if (Math.abs(x) <= 36 + extraClearance && z >= -58 - extraClearance && z <= 38 + extraClearance) {
       return true;
     }
@@ -989,7 +989,7 @@ export class VietnamHeritageScene implements ISpace {
   }
 
   /**
-   * Builds Khuê Văn Các (Văn Miếu — Hà Nội) at (0, 0) at true 1:1 proportions (~9.5m tall):
+   * Builds Khuê Văn Các (Văn Miếu - Hà Nội) at (0, 0) at true 1:1 proportions (~9.5m tall):
    * 6.8m × 6.8m plinth, 4 OPEN corner square whitewashed brick pillars (1.0m × 1.0m × 3.4m),
    * 8 curved roofs (*lầu vuông 8 mái*), 4 circular golden sunburst windows (1.8m dia),
    * Trống Đồng Đông Sơn plaza medallion (r = 6.5m) at (0, 16), and balustrades to (0, 58).

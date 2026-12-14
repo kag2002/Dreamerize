@@ -818,7 +818,7 @@ export function buildFestivalHorizonShore(this: LanternNightScene): void {
     shoreGroup.add(bankMesh);
 
     // 3. 360-degree multi-scale organic mountain cloud pines, drooping shoreline willows & ridge cypresses
-    // 3a. Gnarled asymmetric Mountain Cloud Pines (FestivalHorizonTreeline) — layered tiered foliage cards attached to full-height trunk & limbs
+    // 3a. Gnarled asymmetric Mountain Cloud Pines (FestivalHorizonTreeline) - layered tiered foliage cards attached to full-height trunk & limbs
     const pineParts: THREE.BufferGeometry[] = [];
     const pineTrunk = new THREE.CylinderGeometry(0.14, 0.42, 5.4, 6);
     pineTrunk.rotateZ(0.06);
@@ -891,7 +891,7 @@ export function buildFestivalHorizonShore(this: LanternNightScene): void {
     treeInst.computeBoundingSphere();
     shoreGroup.add(treeInst);
 
-    // 3b. Lakeside Weeping Willow Silhouettes along low coves & promontories — arched branches + crossed crown cards
+    // 3b. Lakeside Weeping Willow Silhouettes along low coves & promontories - arched branches + crossed crown cards
     const willowParts: THREE.BufferGeometry[] = [];
     const wTrunk = new THREE.CylinderGeometry(0.18, 0.34, 3.2, 6);
     wTrunk.rotateZ(0.16);

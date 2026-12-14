@@ -155,7 +155,7 @@ const _fxColor = new THREE.Color();
 const _wandererScratch = new THREE.Vector3();
 
 /**
- * Celestial Piano & Falling Notes Sanctuary — Grand Symphonic Spirit Feast:
+ * Celestial Piano & Falling Notes Sanctuary - Grand Symphonic Spirit Feast:
  * - Titanic 202.2m liquid-water crystal keyboard where a strolling explorer equals a single 1.65m black key
  * - 40 distinct colossal spirit-infused symphony orchestra instruments (44m..155m) spread across 4 wide rings
  * - 100-effect GPU audio-reactive Visual Feast (10 chapters x 10 effects) + strolling 1.68m Spirit Explorer
@@ -164,7 +164,7 @@ const _wandererScratch = new THREE.Vector3();
  */
 export class CelestialPianoSanctuaryScene implements ISpace {
   readonly id = 'space-celestial-piano-sanctuary';
-  readonly name = 'Đại Dương Cầm & Dàn Giao Hưởng Linh Khí — Celestial Piano Sanctuary';
+  readonly name = 'Đại Dương Cầm & Dàn Giao Hưởng Linh Khí - Celestial Piano Sanctuary';
   readonly slug = 'celestial-piano-sanctuary';
 
   private readonly pianoState = {
@@ -842,10 +842,23 @@ export class CelestialPianoSanctuaryScene implements ISpace {
 
   render(renderer: THREE.WebGLRenderer, camera: THREE.Camera): void {
     if (this.disposed) return;
+    if (camera instanceof THREE.PerspectiveCamera) {
+      let projDirty = false;
+      if (camera.near < 0.8) {
+        camera.near = 0.8;
+        projDirty = true;
+      }
+      if (camera.far < 14000) {
+        camera.far = 14000;
+        projDirty = true;
+      }
+      if (projDirty) camera.updateProjectionMatrix();
+    }
     if (this.pipeline) {
       this.pipeline.updateCamera(camera);
       this.pipeline.render();
     } else {
+      renderer.setRenderTarget(null);
       renderer.render(this.scene, camera);
     }
   }

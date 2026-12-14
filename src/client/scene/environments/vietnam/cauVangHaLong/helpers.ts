@@ -30,7 +30,7 @@ import {
 } from '../../../textures/cauVangHaLongPbrTextures';
 
 /**
- * Cầu Vàng (Bà Nà Hills) & Vịnh Hạ Long Museum Builder — implements all 128 QC items:
+ * Cầu Vàng (Bà Nà Hills) & Vịnh Hạ Long Museum Builder - implements all 128 QC items:
  *   - Cầu Vàng Giant Mossy Stone Hands & Sweeping 150m Arc (`CV-01..32`)
  *   - Cầu Vàng Merbau Walkway, Lobelia Troughs, Marseille Station & Le Jardin d'Amour (`CW-01..32`)
  *   - Vịnh Hạ Long Hòn Trống Mái, Hòn Đỉnh Hương (200k VND) & Stratified Karsts (`HL-01..32`)
@@ -248,7 +248,7 @@ export function addForestTree(
 
 /**
  * ============================================================================
- * PART 1: CẦU VÀNG — BÀ NÀ HILLS (GIANT MOSSY HANDS, 150M ARC, MARSEILLE & LE JARDIN D'AMOUR)
+ * PART 1: CẦU VÀNG - BÀ NÀ HILLS (GIANT MOSSY HANDS, 150M ARC, MARSEILLE & LE JARDIN D'AMOUR)
  * Implements CV-01..CV-32 & CW-01..CW-32
  * ============================================================================
  */

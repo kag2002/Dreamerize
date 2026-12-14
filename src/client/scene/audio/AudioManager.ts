@@ -411,12 +411,24 @@ export class AudioManager implements IAudioManager {
       this.deferredLoadTimer = null;
     }
     if (!this.activeMediaElement) return;
-    if (this.pendingMediaUrl && !this.activeMediaElement.src) {
-      this.activeMediaElement.src = this.pendingMediaUrl;
+    if (this.ctx && this.ctx.state === 'suspended') {
+      void this.ctx.resume().catch(() => {});
     }
-    this.activeMediaElement.loop = this.activePlaylist.length > 1 ? false : this.loopEnabled;
-    if (this.activeMediaElement.src && this.activeMediaElement.paused) {
-      void this.activeMediaElement.play().catch(() => {});
+    const el = this.activeMediaElement;
+    if (this.pendingMediaUrl && !el.src) {
+      el.src = this.pendingMediaUrl;
+    }
+    el.loop = this.activePlaylist.length > 1 ? false : this.loopEnabled;
+    if (el.src && el.paused && !this.isMuted()) {
+      void el.play().catch(() => {
+        // If browser blocked play before buffer ready, retry once on `canplay`
+        const retryOnCanPlay = () => {
+          if (this.activeMediaElement === el && el.paused && !this.isMuted()) {
+            void el.play().catch(() => {});
+          }
+        };
+        el.addEventListener('canplay', retryOnCanPlay, { once: true });
+      });
     }
   }
 

@@ -719,7 +719,7 @@ export const FocusWindowOverlay: React.FC<FocusWindowOverlayProps> = ({
         );
       })}
 
-      {/* LAYER 3: Left Foreground Watcher Silhouette — YOU are always on the front layer (zIndex: 64) */}
+      {/* LAYER 3: Left Foreground Watcher Silhouette - YOU are always on the front layer (zIndex: 64) */}
       {silhouetteMode === 'meme' ? (
         <svg
           data-testid="focus-silhouette-meme"

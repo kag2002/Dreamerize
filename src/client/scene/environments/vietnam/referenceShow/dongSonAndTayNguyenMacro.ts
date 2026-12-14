@@ -122,7 +122,7 @@ export function buildDongSonSunSanctuaryMacro(
   drumFaceMat.userData.noDedupe = true;
   ctx.extraMaterials.push(drumFaceMat);
   const bronzeDrumMat = ctx.materials.bronzePatina ?? ctx.materials.bronze;
-  // FIX HV01-2: Rising half-sun Đông Sơn Drum monument emerging directly from the plaza floor (r=12.2m, center at baseY+3.2m) — NO floating disc!
+  // FIX HV01-2: Rising half-sun Đông Sơn Drum monument emerging directly from the plaza floor (r=12.2m, center at baseY+3.2m) - NO floating disc!
   const giantDrum = new THREE.Mesh(
     new THREE.CylinderGeometry(12.2, 12.2, 1.2, 64),
     [bronzeDrumMat, drumFaceMat, drumFaceMat]
@@ -153,7 +153,7 @@ export function buildDongSonSunSanctuaryMacro(
   topTympanum.rotation.x = -Math.PI * 0.5;
   topTympanum.position.set(drum3dX, drum3dY + drum3dRadius * 1.56 + 0.04, drum3dZ);
 
-  // Glowing Woven Bamboo Nơm Pyramid Centerpiece at (cx, baseY, cz - 10) + 2 Flanking Red-Gold Ceremonial Pyramids (ref 08 — HV01-2!)
+  // Glowing Woven Bamboo Nơm Pyramid Centerpiece at (cx, baseY, cz - 10) + 2 Flanking Red-Gold Ceremonial Pyramids (ref 08 - HV01-2!)
   const nomPyramidParts: THREE.BufferGeometry[] = [];
   const nomCenterZ = cz - 10.0;
   for (let tier = 0; tier < 4; tier++) {
@@ -962,7 +962,7 @@ export function buildTayNguyenBrocadeSanctuaryMacro(
     supportGoldParts.push(new THREE.TubeGeometry(cableCurve, 2, 0.045, 5, false));
   }
 
-  // Authentic 21m-Tall Tây Nguyên Nhà Rông Centerpiece at (cx, nrY, cz - 46) — sample max terrain height & extend stilts deep into slope!
+  // Authentic 21m-Tall Tây Nguyên Nhà Rông Centerpiece at (cx, nrY, cz - 46) - sample max terrain height & extend stilts deep into slope!
   const nrX = cx;
   const nrZ = cz - 46;
   const nrY = Math.max(
@@ -995,7 +995,7 @@ export function buildTayNguyenBrocadeSanctuaryMacro(
       addBoxPart(supportTimberParts, 0.72, 0.14, 0.35, nrX + stSide, nrY + 0.35 + k * 0.38, nrZ + 8.8 - k * 0.46);
     }
   }
-  // Woven bamboo perimeter walls + Smooth Continuous 18.5m Axe-Blade Roof (lower thatchFiber skirt + upper bambooWeave panels — ZERO stepped slices!)
+  // Woven bamboo perimeter walls + Smooth Continuous 18.5m Axe-Blade Roof (lower thatchFiber skirt + upper bambooWeave panels - ZERO stepped slices!)
   addBoxPart(nrWovenParts, 15.2, 2.35, 7.6, nrX, nrDeckY + 1.25, nrZ - 0.2);
   const roofH = 18.5;
   const roofBaseW = 18.6;

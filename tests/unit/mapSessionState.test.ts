@@ -33,7 +33,7 @@ function createMemoryStorage(): Storage {
   };
 }
 
-describe('mapSessionState — map reload persistence & intro gating', () => {
+describe('mapSessionState - map reload persistence & intro gating', () => {
   it('persists and restores map slug, camera pose, elevation, and atmosphere cleanly', () => {
     const storage = createMemoryStorage();
     const now = 1_750_000_000_000;

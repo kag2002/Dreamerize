@@ -852,7 +852,7 @@ export class PixelVfxSystem implements VfxEmitterApi {
       this.studyHaloMat.color.setHex(0xfbcfe8); // luminous rose-gold rim
     }
 
-    // 2. Sparkling interior starfield — scales count, size, twinkle & rotation with studierCount
+    // 2. Sparkling interior starfield - scales count, size, twinkle & rotation with studierCount
     const activeStars = Math.min(110, 26 + studierCount * 16);
     this.studyStarGeo.setDrawRange(0, activeStars);
     this.studyStarPoints.scale.setScalar(baseRadius * 1.08);

@@ -159,7 +159,7 @@ function buildImperialCourtAndLotus(ctx: VietnamBuilderContext): {
   }
   ctx.scene.add(hallGroup);
 
-  // Palace Eave Lanterns (`HuePalaceLanterns` — mounted gracefully under outer veranda eaves, NEVER blocking nave!)
+  // Palace Eave Lanterns (`HuePalaceLanterns` - mounted gracefully under outer veranda eaves, NEVER blocking nave!)
   const palGroup = new THREE.Group();
   palGroup.name = 'HuePalaceLanterns';
   const hexGeo = new THREE.CylinderGeometry(0.24, 0.20, 0.56, 6);
@@ -190,7 +190,7 @@ function buildImperialCourtAndLotus(ctx: VietnamBuilderContext): {
   palGroup.add(palInst, palCapInst);
   ctx.scene.add(palGroup);
 
-  // 2. Plaza Sacred Lotus (`PlazaSacredLotus`) — Framed Octagonal Stone Basins + Heritage Lotus Column Galleries (`LotusColumnArcade`)
+  // 2. Plaza Sacred Lotus (`PlazaSacredLotus`) - Framed Octagonal Stone Basins + Heritage Lotus Column Galleries (`LotusColumnArcade`)
   const lotusGroup = new THREE.Group();
   lotusGroup.name = 'PlazaSacredLotus';
   const daiSenMat = new THREE.MeshStandardMaterial({

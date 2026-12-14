@@ -8,7 +8,7 @@ import {
 import type { ZoneUpdateHook } from './zone1Avenue';
 
 /**
- * Zone 20 (Far-North Imperial Summit — The 400th Masterwork Climax):
+ * Zone 20 (Far-North Imperial Summit - The 400th Masterwork Climax):
  * Contains the final 2 unified whole monumental architectural landmarks (#399 & #400):
  * - #399: DienKinhThien_HoangThanh_LongMach (Thang Long Imperial Hall of Heaven & Dragon Steps)
  * - #400: ThapCuuLong_DaiHoanVu_VinhCuu (Nine-Dragon Golden Observatory & Celestial Pearl Spire)

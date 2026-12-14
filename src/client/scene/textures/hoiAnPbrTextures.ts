@@ -2,14 +2,14 @@ import * as THREE from 'three';
 
 /**
  * Ultra-Lean 3-Material Museum PBR & Calligraphy Texture Pack for
- * Phố Cổ Hội An — Chùa Cầu (Lai Viễn Kiều), Miếu Bắc Đế Trấn Võ,
+ * Phố Cổ Hội An - Chùa Cầu (Lai Viễn Kiều), Miếu Bắc Đế Trấn Võ,
  * Nhà Cổ Tấn Ký (101 Nguyễn Thái Học), Tam Quan Hội Quán Phúc Kiến & Sông Hoài.
  *
  * Implements the visual material & ornament fidelity for all 128 QC audit items
  * (`CC-01..32`, `BD-01..32`, `TK-01..32`, `HA-01..32`) using ONLY 3 GPU materials:
- *   1. `hoiAnReliefAtlasMat` — 2048×2048 15-in-1 Architectural, Relief, Nacre & Porcelain Atlas + Sobel Normal
- *   2. `hoiAnCalligraphyMat` — 1024×1536 Packed Signage, Couplets, Heritage Boards & Illuminated Lantern Panel Atlas
- *   3. `hoiAnSilkLanternMat` — Upgraded Bamboo-Ribbed Translucent Silk Lantern Shader with Sway & Brocade Shading
+ *   1. `hoiAnReliefAtlasMat` - 2048×2048 15-in-1 Architectural, Relief, Nacre & Porcelain Atlas + Sobel Normal
+ *   2. `hoiAnCalligraphyMat` - 1024×1536 Packed Signage, Couplets, Heritage Boards & Illuminated Lantern Panel Atlas
+ *   3. `hoiAnSilkLanternMat` - Upgraded Bamboo-Ribbed Translucent Silk Lantern Shader with Sway & Brocade Shading
  */
 
 export interface HoiAnMaterialPack {
@@ -664,7 +664,7 @@ function createHoiAnReliefAtlas(renderer?: THREE.WebGLRenderer): {
     for (const [ctx, isH] of [[c, false], [ht, true]] as const) {
       ctx.fillStyle = isH ? '#525252' : '#4a3222';
       ctx.fillRect(x0, y0, s, s);
-      // Octagonal petal wheel (`Mắt Cửa` spiral medallion — Ref 55!)
+      // Octagonal petal wheel (`Mắt Cửa` spiral medallion - Ref 55!)
       ctx.fillStyle = isH ? '#c8c8c8' : '#7e5a3c';
       ctx.strokeStyle = isH ? '#ffffff' : '#c8a056';
       ctx.lineWidth = 10 * S;

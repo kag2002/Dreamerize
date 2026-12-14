@@ -86,7 +86,7 @@ export function mapHourToSunflowerTimeOfDay(rawHour: number): number {
 }
 
 /**
- * Van Gogh's Sunflower Field — Arles Oil Painting (1888)
+ * Van Gogh's Sunflower Field - Arles Oil Painting (1888)
  * Dreamerize ISpace environment adapter preserving the full 3D impasto world
  * (swirling sky dome, Provençal terrain, Spire Church, Yellow Farmhouse, Arles Windmill,
  * Painter's Easel Overlook, 11,500 instanced sunflowers, wheat/grass, poppies, pollen motes & birds)
@@ -94,7 +94,7 @@ export function mapHourToSunflowerTimeOfDay(rawHour: number): number {
  */
 export class VanGoghSunflowerScene implements ISpace {
   public readonly id = 'space-van-gogh-sunflower';
-  public readonly name = 'Cánh Đồng Hoa Hướng Dương — Arles 1888';
+  public readonly name = 'Cánh Đồng Hoa Hướng Dương - Arles 1888';
   public readonly slug = 'van-gogh-sunflower';
   public config: Partial<SpaceConfig> = {
     audio: toVanGoghSunflowerAudioConfig(),

@@ -26,9 +26,9 @@ const INFINITY_CASTLE_FOG_MAX = 0.00055;
 export const INFINITY_CASTLE_SCALE = 9;
 
 /**
- * Analytical lower abyss floor for "Vô Hạn Thành — Infinity Castle" (27x volume scale).
+ * Analytical lower abyss floor for "Vô Hạn Thành - Infinity Castle" (27x volume scale).
  * Set deep in the chasm (-2,340m) so the player spawns floating in the center and can fly freely
- * in all 360° directions — up into the inverted shoji towers or down into the deep abyss.
+ * in all 360° directions - up into the inverted shoji towers or down into the deep abyss.
  */
 export function getInfinityCastleHeight(_x: number, _z: number): number {
   return -260 * INFINITY_CASTLE_SCALE;
@@ -36,7 +36,7 @@ export function getInfinityCastleHeight(_x: number, _z: number): number {
 
 export class InfinityCastleScene implements ISpace {
   public readonly id = 'space-infinity-castle';
-  public readonly name = 'Vô Hạn Thành — Infinity Castle';
+  public readonly name = 'Vô Hạn Thành - Infinity Castle';
   public readonly slug = 'infinity-castle';
   public readonly freeFloatWorld = true;
   public config: Partial<SpaceConfig> = {
@@ -358,7 +358,7 @@ export class InfinityCastleScene implements ISpace {
         dwellTime: 7,
       },
       {
-        name: 'Rìa Vô Hạn — Chân Trời Bất Tận',
+        name: 'Rìa Vô Hạn - Chân Trời Bất Tận',
         position: new THREE.Vector3(252 * S, 6 * S, 96 * S),
         lookAt: new THREE.Vector3(420 * S, 18 * S, 160 * S),
         region: 'Vành Đai Ngoại Thành',

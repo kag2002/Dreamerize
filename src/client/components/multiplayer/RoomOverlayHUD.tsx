@@ -3082,7 +3082,7 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
             <Smile size={15} />
           </button>
 
-          {/* Signature Skill [E] — compact icon button (secondary to Study & Auto Wander) */}
+          {/* Signature Skill [E] - compact icon button (secondary to Study & Auto Wander) */}
           <button
             type="button"
             data-testid="dock-skill-btn"
@@ -3113,7 +3113,7 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
             <Zap size={14} color="#fbbf24" />
           </button>
 
-          {/* Auto Wander (Pet) — promoted primary toggle */}
+          {/* Auto Wander (Pet) - promoted primary toggle */}
           {onTogglePetAutoWander && (
             <button
               type="button"
@@ -3166,7 +3166,7 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
             </button>
           )}
 
-          {/* Focus / Self-Study — primary highlighted CTA */}
+          {/* Focus / Self-Study - primary highlighted CTA */}
           {onEnterFocusWindow && (
             <button
               type="button"

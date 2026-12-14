@@ -5,6 +5,7 @@ import { ThreeResourceDisposer } from './ThreeResourceDisposer';
 import { CameraController } from './camera/CameraController';
 import { getMapIntroSpec, MapIntroDirector, MapIntroSpec } from './camera/MapIntroDirector';
 import { AudioManager } from './audio/AudioManager';
+import { getWorldAudioFallback } from './audio/worldAudioFallbacks';
 import {
   AtmosphereOverrides,
   CinematicPipeline,
@@ -928,6 +929,12 @@ export class SpaceEngine {
   public async loadSpace(space: ISpace, config?: SpaceConfig): Promise<void> {
     const loadId = ++this.loadRequestId;
     await this.loadSpaceInternal(space, config, undefined, loadId);
+    if (this.disposed || loadId !== this.loadRequestId) return;
+    const activeAudio =
+      space.config?.audio ?? config?.audio ?? getWorldAudioFallback(space.slug);
+    if (this.audioManager && activeAudio) {
+      await this.audioManager.loadAndPlay(activeAudio);
+    }
   }
 
   private async loadSpaceInternal(
@@ -1222,12 +1229,15 @@ export class SpaceEngine {
           await this.loadSpaceInternal(nextSpace, effectiveConfig, requestId, loadId, resolvedMeta);
           if (this.disposed || requestId !== this.switchRequestId) return;
 
-          const activeCfg = nextSpace.config ?? null;
-          if (this.audioManager && activeCfg?.audio) {
+          const activeAudio =
+            nextSpace.config?.audio ??
+            effectiveConfig?.audio ??
+            getWorldAudioFallback(nextSpace.slug);
+          if (this.audioManager && activeAudio) {
             this.emitLoadProgress(resolvedMeta, 'audio', 94, requestId, true);
             await this.yieldForPaint();
             if (this.disposed || requestId !== this.switchRequestId) return;
-            await this.audioManager.loadAndPlay(activeCfg.audio);
+            await this.audioManager.loadAndPlay(activeAudio);
             if (this.disposed || requestId !== this.switchRequestId) return;
           }
 

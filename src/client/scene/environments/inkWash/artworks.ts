@@ -157,7 +157,7 @@ export function buildInkWashArtworks(
   const swayingScrolls: THREE.Group[] = [];
 
   // =========================================================================
-  // 1. BẢO THÁP MẶC VÂN — 7-Tiered Octagonal Ink-Cloud Pagoda (0, y, -155)
+  // 1. BẢO THÁP MẶC VÂN - 7-Tiered Octagonal Ink-Cloud Pagoda (0, y, -155)
   // =========================================================================
   const pagodaGroup = new THREE.Group();
   pagodaGroup.name = 'BaoThapMacVanPagoda';
@@ -241,7 +241,7 @@ export function buildInkWashArtworks(
   group.add(pagodaGroup);
 
   // =========================================================================
-  // 2. ĐẠI LỘ CUỘN TRANH SỐNG — 12 Giant Hanging Masterwork Ink Scrolls
+  // 2. ĐẠI LỘ CUỘN TRANH SỐNG - 12 Giant Hanging Masterwork Ink Scrolls
   // =========================================================================
   const scrollGalleryGroup = new THREE.Group();
   scrollGalleryGroup.name = 'LivingScrollGalleryBoulevard';
@@ -406,7 +406,7 @@ export function buildInkWashArtworks(
   group.add(steleForestGroup);
 
   // =========================================================================
-  // 4. ĐÀI CẦM CỔ & THÁC MỰC TRẮNG — Guqin Terrace & 36m Animated Waterfall
+  // 4. ĐÀI CẦM CỔ & THÁC MỰC TRẮNG - Guqin Terrace & 36m Animated Waterfall
   // =========================================================================
   const waterfallGroup = new THREE.Group();
   waterfallGroup.name = 'GuqinTerraceAndWaterfall';
@@ -489,7 +489,7 @@ export function buildInkWashArtworks(
   group.add(waterfallGroup);
 
   // =========================================================================
-  // 5. TĨNH VIỆN THIỀN ĐÁ — Monumental Karesansui Zen Rock Garden (-128, y, -42)
+  // 5. TĨNH VIỆN THIỀN ĐÁ - Monumental Karesansui Zen Rock Garden (-128, y, -42)
   // =========================================================================
   const zenGroup = new THREE.Group();
   zenGroup.name = 'ZenKaresansuiGarden';
@@ -582,7 +582,7 @@ export function buildInkWashArtworks(
   group.add(zenGroup);
 
   // =========================================================================
-  // 6. CẦU ĐÁ NGŨ KHỔNG — Five-Arch Imperial Stone Bridge (88, 0, -58)
+  // 6. CẦU ĐÁ NGŨ KHỔNG - Five-Arch Imperial Stone Bridge (88, 0, -58)
   // =========================================================================
   const eastBridgeGroup = new THREE.Group();
   eastBridgeGroup.name = 'FiveArchStoneBridge';
@@ -653,7 +653,7 @@ export function buildInkWashArtworks(
   group.add(eastBridgeGroup);
 
   // =========================================================================
-  // 7. CẦU CỬU KHÚC ĐỎ SON — Nine-Turn Zigzag Bridge over Northern Lotus Pond
+  // 7. CẦU CỬU KHÚC ĐỎ SON - Nine-Turn Zigzag Bridge over Northern Lotus Pond
   // =========================================================================
   const zigzagGroup = new THREE.Group();
   zigzagGroup.name = 'NineTurnZigzagBridge';
@@ -710,7 +710,7 @@ export function buildInkWashArtworks(
   group.add(zigzagGroup);
 
   // =========================================================================
-  // 8. QUẢNG TRƯỜNG NGHÊNH PHONG — Grand 10,000-Person Gathering Plaza (0, y, 145)
+  // 8. QUẢNG TRƯỜNG NGHÊNH PHONG - Grand 10,000-Person Gathering Plaza (0, y, 145)
   // =========================================================================
   const plazaGroup = new THREE.Group();
   plazaGroup.name = 'GrandWelcomePlaza';

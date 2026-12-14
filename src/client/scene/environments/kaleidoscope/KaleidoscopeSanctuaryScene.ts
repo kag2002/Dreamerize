@@ -47,7 +47,7 @@ const PULSE_DURATION_SEC = 1.5;
 const FOOT_RIPPLE_MIN_STEP = 3.2;
 
 /**
- * Kính Vạn Hoa & Gương Vô Cực — Expanded 464m Explorable Kaleidoscope & Infinity Mirror World
+ * Kính Vạn Hoa & Gương Vô Cực - Expanded 464m Explorable Kaleidoscope & Infinity Mirror World
  * Modular Architecture:
  *  - InfinityChamber: Dual Mirror Planes (Reflector floor + downward FrontSide ceiling mirror),
  *    floating Sacred Geometry emissive overlay with 6 live interactive footstep ripples,
@@ -64,7 +64,7 @@ const FOOT_RIPPLE_MIN_STEP = 3.2;
  */
 export class KaleidoscopeSanctuaryScene implements ISpace {
   readonly id = 'space-kaleidoscope-sanctuary';
-  readonly name = 'Kính Vạn Hoa & Gương Vô Cực — Kaleidoscope & Infinity Mirror Sanctuary';
+  readonly name = 'Kính Vạn Hoa & Gương Vô Cực - Kaleidoscope & Infinity Mirror Sanctuary';
   readonly slug = 'kaleidoscope-sanctuary';
 
   private readonly opticsState = {

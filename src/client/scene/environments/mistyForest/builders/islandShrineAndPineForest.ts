@@ -495,7 +495,7 @@ export function buildPineForest(this: MistyForestScene, renderer: THREE.WebGLRen
     boughMesh.receiveShadow = true;
     boughMesh.customDepthMaterial = this.coniferBoughHandle.depthMaterial;
 
-    // 11 densely overlapping spiral conifer tiers + full conical crown spire (44 volumetric bough clusters per tree — zero bottle-brush gaps!)
+    // 11 densely overlapping spiral conifer tiers + full conical crown spire (44 volumetric bough clusters per tree - zero bottle-brush gaps!)
     const boughAnchors: Array<{
       y: number;
       rOff: number;

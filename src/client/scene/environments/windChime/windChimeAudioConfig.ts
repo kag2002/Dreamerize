@@ -63,7 +63,7 @@ export const WIND_CHIME_PLAYLIST: readonly string[] = [
 
 export const WIND_CHIME_AUDIO_CONFIG: WindChimeAudioConfig = {
   trackId: 'wind-chime-sanctuary-ambient',
-  name: 'Vườn Chuông Gió — Playlist Thiền Định (25 bài)',
+  name: 'Vườn Chuông Gió - Playlist Thiền Định (25 bài)',
   sourceUrl: WIND_CHIME_PLAYLIST[0],
   playlist: [
     '/music/wind-chime-sanctuary/beneath_the_willow.m4a',

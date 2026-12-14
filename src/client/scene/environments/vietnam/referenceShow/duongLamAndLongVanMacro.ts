@@ -189,7 +189,7 @@ export function buildDuongLamVillageMacro(
     ctx.extraMaterials.push(mat);
     return mat;
   };
-  // FIX DL-02: Authentic weathered ash-grey ancient banyan bark (#767268) — pooled via MaterialLibrary
+  // FIX DL-02: Authentic weathered ash-grey ancient banyan bark (#767268) - pooled via MaterialLibrary
   const uplitBarkMat = getDlMat({
     color: '#767268',
     map: ctx.pbr.bark.map,
@@ -256,7 +256,7 @@ export function buildDuongLamVillageMacro(
     roofParts.push(gr);
   }
 
-  // FIX R34: Cổng Làng Mông Phụ matching 13_lang_co_duong_lam.jpg — single-tier folk 2-slope pitched roof flanked by 2 stepped mossy grey-plaster gable walls (*bít đốc*) — NO 2-tier palace roof or golden dragons!
+  // FIX R34: Cổng Làng Mông Phụ matching 13_lang_co_duong_lam.jpg - single-tier folk 2-slope pitched roof flanked by 2 stepped mossy grey-plaster gable walls (*bít đốc*) - NO 2-tier palace roof or golden dragons!
   const gateZ = cz + 34;
   const gateY = ctx.getHeight(cx, gateZ);
   // Arched laterite folk portal (8.4m wide × 4.6m tall)
@@ -403,7 +403,7 @@ export function buildDuongLamVillageMacro(
       addCylPart(woodParts, 0.18, 0.22, 0.85, 8, dinhX + ix * 2.25, dinhY + 1.62, dinhZ + iz);
     }
   }
-  // Open wooden front colonnade (5 bays = 6 column rows × 4 depth rows) — TRIMMED cleanly below roof slope so ZERO columns pierce roof!
+  // Open wooden front colonnade (5 bays = 6 column rows × 4 depth rows) - TRIMMED cleanly below roof slope so ZERO columns pierce roof!
   for (let ix = 0; ix < 6; ix++) {
     const colX = dinhX - 10.5 + ix * 4.2;
     for (let iz = 0; iz < 4; iz++) {
@@ -532,7 +532,7 @@ export function buildDuongLamVillageMacro(
       plasterParts.push(budBase, budTip);
     }
   }
-  // FIX DL-04: Flat mossy plaster side-portal lintels (NO pitched roofs on side portals — ref 69!),
+  // FIX DL-04: Flat mossy plaster side-portal lintels (NO pitched roofs on side portals - ref 69!),
   // lower pierced laterite lattice walls (1.25m) & 2 dark-green cypresses (*cây tùng tháp*, 5.5m) flanking Nghi Môn!
   const cypressParts: THREE.BufferGeometry[] = [];
   for (const side of [-1, 1]) {
@@ -789,7 +789,7 @@ export function buildDuongLamVillageMacro(
   }
   addBoxPart(brickParts, 28.0, 0.14, 3.6, cx - 28, baseY + 0.07, cz - 24);
   addBoxPart(brickParts, 28.0, 0.14, 3.6, cx + 28, baseY + 0.07, cz - 24);
-  // 075: Lũy Tre Làng (outer village perimeter bamboo hedge clumps — 100% clear of Đình, houses & Chùa Mía!)
+  // 075: Lũy Tre Làng (outer village perimeter bamboo hedge clumps - 100% clear of Đình, houses & Chùa Mía!)
   const dlBambooParts: THREE.BufferGeometry[] = [];
   for (let b = 0; b < 28; b++) {
     const bx = b < 14 ? cx - 54 + b * 8.2 : (b < 21 ? cx - 60 : cx + 60);
@@ -1032,7 +1032,7 @@ export function buildDuongLamVillageMacro(
   const w4DlUrn: THREE.BufferGeometry[] = [];
   const w4DlGold: THREE.BufferGeometry[] = [];
   const w4DlStone: THREE.BufferGeometry[] = [];
-  // 945 & 946: Đền Phùng Hưng outer shrine gatehouse & offering altar/stele (cx - 58, cz - 36 — clear of houses & bamboo!)
+  // 945 & 946: Đền Phùng Hưng outer shrine gatehouse & offering altar/stele (cx - 58, cz - 36 - clear of houses & bamboo!)
   const phX = cx - 58;
   const phZ = cz - 36;
   const phY = Math.max(ctx.getHeight(phX, phZ), ctx.getHeight(phX - 2, phZ));
@@ -1319,7 +1319,7 @@ export function buildLongVanLacquerValleyMacro(
     const bym = (by0 + by1) * 0.5;
     const segL = Math.hypot(bx1 - bx0, by1 - by0) + 0.12;
     const tiltZ = Math.atan2(by1 - by0, bx1 - bx0);
-    // FIX R38: Dedicated dark-ironwood deck & crimson lacquer edge fascia — NO dragon-scale shader on bridge!
+    // FIX R38: Dedicated dark-ironwood deck & crimson lacquer edge fascia - NO dragon-scale shader on bridge!
     addBoxPart(bridgeDeckParts, segL, 0.28, 3.2, (bx0 + bx1) * 0.5, bym, cz + 6.5, 0, 0, tiltZ);
     for (const sz of [-1.66, 1.66]) {
       addBoxPart(bridgeTrimParts, segL, 0.32, 0.18, (bx0 + bx1) * 0.5, bym, cz + 6.5 + sz, 0, 0, tiltZ);
@@ -1377,7 +1377,7 @@ export function buildLongVanLacquerValleyMacro(
          float dSc = length((scUv - vec2(0.5, 0.35)) * vec2(1.0, 1.28));
          float scaleRim = smoothstep(0.42, 0.54, dSc) * (1.0 - smoothstep(0.54, 0.62, dSc));
          float scaleShade = mix(0.74, 1.08, 1.0 - clamp(dSc * 1.4, 0.0, 1.0));
-         // Segmented ROYAL COBALT BLUE ventral belly plates with pale ivory-blue cross ribs (ref 07 — HV04-1!)
+         // Segmented ROYAL COBALT BLUE ventral belly plates with pale ivory-blue cross ribs (ref 07 - HV04-1!)
          float bellyMask = 1.0 - smoothstep(-0.58, -0.18, vDNorm.y);
          float bellyRib = smoothstep(0.76, 0.92, abs(sin(vDUv.x * 46.0 * 3.14159)));
          vec3 bellyCol = mix(vec3(0.13, 0.27, 0.71), vec3(0.75, 0.85, 0.98), bellyRib * 0.78);
@@ -1387,7 +1387,7 @@ export function buildLongVanLacquerValleyMacro(
   };
   ctx.extraMaterials.push(dragonMat);
 
-  // FIX HV04-5: Unified sacred Long Vân golden aureole — 3 concentric rings linked by 16 radiating sun-rays & 8 cloud-scroll bridges (ref 07!)
+  // FIX HV04-5: Unified sacred Long Vân golden aureole - 3 concentric rings linked by 16 radiating sun-rays & 8 cloud-scroll bridges (ref 07!)
   const haloParts: THREE.BufferGeometry[] = [...goldAccentParts];
   const haloCy = baseY + 24.0;
   const haloCz = cz - 42;
@@ -1511,7 +1511,7 @@ export function buildLongVanLacquerValleyMacro(
   });
   ctx.extraMaterials.push(lacquerPeakMat, jadeMat);
 
-  // 3. 48 Floating Kinh Bắc Nón Quai Thao Lantern Hats — FLAT drum crown, 16 glowing radial bamboo ribs & flowing 3.2m crimson silk ribbons (ref 07 — HV04-2!)
+  // 3. 48 Floating Kinh Bắc Nón Quai Thao Lantern Hats - FLAT drum crown, 16 glowing radial bamboo ribs & flowing 3.2m crimson silk ribbons (ref 07 - HV04-2!)
   const hatParts: THREE.BufferGeometry[] = [];
   const hatTop = new THREE.CylinderGeometry(0.84, 0.88, 0.10, 7);
   const hatFlatCrown = new THREE.CylinderGeometry(0.32, 0.34, 0.06, 6);

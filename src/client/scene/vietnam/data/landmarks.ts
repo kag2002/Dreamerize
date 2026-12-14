@@ -177,7 +177,7 @@ export const VIETNAM_POI_SPECS: ReadonlyArray<PoiSpec> = [
     dwellTime: 9.0
   },
   {
-    name: 'Cột cờ Lũng Cú — Hà Giang',
+    name: 'Cột cờ Lũng Cú - Hà Giang',
     region: 'I. Miền Bắc',
     x: -386.5,
     z: -321.0,
@@ -186,7 +186,7 @@ export const VIETNAM_POI_SPECS: ReadonlyArray<PoiSpec> = [
     dwellTime: 9.5
   },
   {
-    name: 'Đỉnh Fansipan — Nóc nhà Đông Dương',
+    name: 'Đỉnh Fansipan - Nóc nhà Đông Dương',
     region: 'I. Miền Bắc',
     x: 386.5,
     z: -329.5,
@@ -204,7 +204,7 @@ export const VIETNAM_POI_SPECS: ReadonlyArray<PoiSpec> = [
     dwellTime: 9.0
   },
   {
-    name: 'Đền Hùng — Núi Nghĩa Lĩnh',
+    name: 'Đền Hùng - Núi Nghĩa Lĩnh',
     region: 'I. Miền Bắc',
     x: -146.5,
     z: -161.5,
@@ -222,7 +222,7 @@ export const VIETNAM_POI_SPECS: ReadonlyArray<PoiSpec> = [
     dwellTime: 9.0
   },
   {
-    name: 'Tam Cốc — Bích Động Hoàng Hôn',
+    name: 'Tam Cốc - Bích Động Hoàng Hôn',
     region: 'I. Miền Bắc',
     x: 680.0,
     z: -225.0,
@@ -231,7 +231,7 @@ export const VIETNAM_POI_SPECS: ReadonlyArray<PoiSpec> = [
     dwellTime: 10.0
   },
   {
-    name: 'Làng Cổ Đường Lâm — Cây Đa Nghìn Năm',
+    name: 'Làng Cổ Đường Lâm - Cây Đa Nghìn Năm',
     region: 'I. Miền Bắc',
     x: -644.5,
     z: -120.0,
@@ -240,7 +240,7 @@ export const VIETNAM_POI_SPECS: ReadonlyArray<PoiSpec> = [
     dwellTime: 9.5
   },
   {
-    name: 'Cứ Điểm Điện Biên Phủ — Đồi A1',
+    name: 'Cứ Điểm Điện Biên Phủ - Đồi A1',
     region: 'I. Miền Bắc',
     x: -822.0,
     z: -468.0,
@@ -276,7 +276,7 @@ export const VIETNAM_POI_SPECS: ReadonlyArray<PoiSpec> = [
     dwellTime: 10.0
   },
   {
-    name: 'Chùa Bái Đính & Cố Đô Hoa Lư — Ninh Bình',
+    name: 'Chùa Bái Đính & Cố Đô Hoa Lư - Ninh Bình',
     region: 'I. Miền Bắc',
     x: 438.5,
     z: -586.5,
@@ -285,7 +285,7 @@ export const VIETNAM_POI_SPECS: ReadonlyArray<PoiSpec> = [
     dwellTime: 10.0
   },
   {
-    name: 'Núi Thiêng Yên Tử — Chùa Đồng & Phật Hoàng',
+    name: 'Núi Thiêng Yên Tử - Chùa Đồng & Phật Hoàng',
     region: 'I. Miền Bắc',
     x: 245.5,
     z: -774.0,
@@ -306,7 +306,7 @@ export const VIETNAM_POI_SPECS: ReadonlyArray<PoiSpec> = [
     dwellTime: 11.0
   },
   {
-    name: 'Cố đô Huế — Ngọ Môn',
+    name: 'Cố đô Huế - Ngọ Môn',
     region: 'II. Miền Trung & Tây Nguyên',
     x: -140.5,
     z: 61.5,
@@ -324,7 +324,7 @@ export const VIETNAM_POI_SPECS: ReadonlyArray<PoiSpec> = [
     dwellTime: 9.5
   },
   {
-    name: 'Cầu Rồng — Đà Nẵng',
+    name: 'Cầu Rồng - Đà Nẵng',
     region: 'II. Miền Trung & Tây Nguyên',
     x: 422.0,
     z: -2.0,
@@ -333,7 +333,7 @@ export const VIETNAM_POI_SPECS: ReadonlyArray<PoiSpec> = [
     dwellTime: 9.0
   },
   {
-    name: 'Hang Sơn Đoòng — Quảng Bình',
+    name: 'Hang Sơn Đoòng - Quảng Bình',
     region: 'II. Miền Trung & Tây Nguyên',
     x: 364.5,
     z: -185.5,
@@ -342,7 +342,7 @@ export const VIETNAM_POI_SPECS: ReadonlyArray<PoiSpec> = [
     dwellTime: 10.0
   },
   {
-    name: 'Động Phong Nha — Kẻ Bàng',
+    name: 'Động Phong Nha - Kẻ Bàng',
     region: 'II. Miền Trung & Tây Nguyên',
     x: 288.5,
     z: -233.0,
@@ -351,7 +351,7 @@ export const VIETNAM_POI_SPECS: ReadonlyArray<PoiSpec> = [
     dwellTime: 9.0
   },
   {
-    name: 'Thánh địa Mỹ Sơn — Quảng Nam',
+    name: 'Thánh địa Mỹ Sơn - Quảng Nam',
     region: 'II. Miền Trung & Tây Nguyên',
     x: -332.5,
     z: -145.5,
@@ -360,7 +360,7 @@ export const VIETNAM_POI_SPECS: ReadonlyArray<PoiSpec> = [
     dwellTime: 9.0
   },
   {
-    name: 'Tháp Chàm Poshanư — Phan Thiết',
+    name: 'Tháp Chàm Poshanư - Phan Thiết',
     region: 'II. Miền Trung & Tây Nguyên',
     x: 451.8,
     z: 97.6,
@@ -369,7 +369,7 @@ export const VIETNAM_POI_SPECS: ReadonlyArray<PoiSpec> = [
     dwellTime: 8.5
   },
   {
-    name: 'Thung lũng Tình Yêu & Langbiang — Đà Lạt',
+    name: 'Thung lũng Tình Yêu & Langbiang - Đà Lạt',
     region: 'II. Miền Trung & Tây Nguyên',
     x: -355.5,
     z: 162.5,
@@ -378,7 +378,7 @@ export const VIETNAM_POI_SPECS: ReadonlyArray<PoiSpec> = [
     dwellTime: 9.0
   },
   {
-    name: "Biển hồ T'Nưng — Pleiku",
+    name: "Biển hồ T'Nưng - Pleiku",
     region: 'II. Miền Trung & Tây Nguyên',
     x: -380.0,
     z: 75.0,
@@ -387,7 +387,7 @@ export const VIETNAM_POI_SPECS: ReadonlyArray<PoiSpec> = [
     dwellTime: 9.0
   },
   {
-    name: 'Đại Nội Huế — Điện Thái Hòa',
+    name: 'Đại Nội Huế - Điện Thái Hòa',
     region: 'II. Miền Trung & Tây Nguyên',
     x: -639.0,
     z: 80.0,
@@ -414,7 +414,7 @@ export const VIETNAM_POI_SPECS: ReadonlyArray<PoiSpec> = [
     dwellTime: 9.5
   },
   {
-    name: 'Thung Lũng Sơn Mài Long Vân — Rồng Đại Việt',
+    name: 'Thung Lũng Sơn Mài Long Vân - Rồng Đại Việt',
     region: 'II. Miền Trung & Tây Nguyên',
     x: 820.0,
     z: -64.0,
@@ -432,7 +432,7 @@ export const VIETNAM_POI_SPECS: ReadonlyArray<PoiSpec> = [
     dwellTime: 9.5
   },
   {
-    name: 'Chùa Thiên Mụ — Tháp Phước Duyên 7 Tầng (Huế)',
+    name: 'Chùa Thiên Mụ - Tháp Phước Duyên 7 Tầng (Huế)',
     region: 'II. Miền Trung & Tây Nguyên',
     x: -960.0,
     z: 147.5,
@@ -442,7 +442,7 @@ export const VIETNAM_POI_SPECS: ReadonlyArray<PoiSpec> = [
     dwellTime: 10.0
   },
   {
-    name: 'Bến Thuyền Rồng Sông Hương — Ca Huế',
+    name: 'Bến Thuyền Rồng Sông Hương - Ca Huế',
     region: 'II. Miền Trung & Tây Nguyên',
     x: -938.0,
     z: 171.0,
@@ -452,7 +452,7 @@ export const VIETNAM_POI_SPECS: ReadonlyArray<PoiSpec> = [
     dwellTime: 9.5
   },
   {
-    name: 'Thành Nhà Hồ — Cổng Đá Xanh UNESCO (Thanh Hóa)',
+    name: 'Thành Nhà Hồ - Cổng Đá Xanh UNESCO (Thanh Hóa)',
     region: 'II. Miền Trung & Tây Nguyên',
     x: -1108.0,
     z: -278.0,
@@ -461,7 +461,7 @@ export const VIETNAM_POI_SPECS: ReadonlyArray<PoiSpec> = [
     dwellTime: 10.0
   },
   {
-    name: 'Quần Đảo Hoàng Sa — Cột Mốc Chủ Quyền (Đà Nẵng)',
+    name: 'Quần Đảo Hoàng Sa - Cột Mốc Chủ Quyền (Đà Nẵng)',
     region: 'II. Miền Trung & Tây Nguyên',
     x: 1049.5,
     z: 162.5,
@@ -473,7 +473,7 @@ export const VIETNAM_POI_SPECS: ReadonlyArray<PoiSpec> = [
 
   // III. Miền Nam & Hải Đảo (19)
   {
-    name: 'Chợ Bến Thành — TP. Hồ Chí Minh',
+    name: 'Chợ Bến Thành - TP. Hồ Chí Minh',
     region: 'III. Miền Nam & Hải Đảo',
     x: -135.0,
     z: 126.0,
@@ -482,7 +482,7 @@ export const VIETNAM_POI_SPECS: ReadonlyArray<PoiSpec> = [
     dwellTime: 9.0
   },
   {
-    name: 'Dinh Độc Lập — TP. Hồ Chí Minh',
+    name: 'Dinh Độc Lập - TP. Hồ Chí Minh',
     region: 'III. Miền Nam & Hải Đảo',
     x: 0.0,
     z: 158.0,
@@ -491,7 +491,7 @@ export const VIETNAM_POI_SPECS: ReadonlyArray<PoiSpec> = [
     dwellTime: 9.5
   },
   {
-    name: 'Nhà thờ Đức Bà — Sài Gòn',
+    name: 'Nhà thờ Đức Bà - Sài Gòn',
     region: 'III. Miền Nam & Hải Đảo',
     x: 138.0,
     z: 102.0,
@@ -509,7 +509,7 @@ export const VIETNAM_POI_SPECS: ReadonlyArray<PoiSpec> = [
     dwellTime: 8.5
   },
   {
-    name: 'Tháp Bà Ponagar — Nha Trang',
+    name: 'Tháp Bà Ponagar - Nha Trang',
     region: 'III. Miền Nam & Hải Đảo',
     x: 232.0,
     z: 232.0,
@@ -518,7 +518,7 @@ export const VIETNAM_POI_SPECS: ReadonlyArray<PoiSpec> = [
     dwellTime: 9.5
   },
   {
-    name: 'Chợ nổi Cái Răng — Cần Thơ',
+    name: 'Chợ nổi Cái Răng - Cần Thơ',
     region: 'III. Miền Nam & Hải Đảo',
     x: -44.0,
     z: 344.0,
@@ -527,7 +527,7 @@ export const VIETNAM_POI_SPECS: ReadonlyArray<PoiSpec> = [
     dwellTime: 9.5
   },
   {
-    name: 'Rừng tràm Trà Sư — An Giang',
+    name: 'Rừng tràm Trà Sư - An Giang',
     region: 'III. Miền Nam & Hải Đảo',
     x: -199.5,
     z: 398.2,
@@ -536,7 +536,7 @@ export const VIETNAM_POI_SPECS: ReadonlyArray<PoiSpec> = [
     dwellTime: 9.0
   },
   {
-    name: 'Mũi Cà Mau — Cực Nam Tổ Quốc',
+    name: 'Mũi Cà Mau - Cực Nam Tổ Quốc',
     region: 'III. Miền Nam & Hải Đảo',
     x: -11.5,
     z: 465.5,
@@ -554,7 +554,7 @@ export const VIETNAM_POI_SPECS: ReadonlyArray<PoiSpec> = [
     dwellTime: 9.5
   },
   {
-    name: 'Côn Đảo — Vịnh Côn Sơn',
+    name: 'Côn Đảo - Vịnh Côn Sơn',
     region: 'III. Miền Nam & Hải Đảo',
     x: 282.0,
     z: 424.0,
@@ -563,7 +563,7 @@ export const VIETNAM_POI_SPECS: ReadonlyArray<PoiSpec> = [
     dwellTime: 9.5
   },
   {
-    name: 'Liên Hoa Bạch Ngọc Đài — Sen Hồng',
+    name: 'Liên Hoa Bạch Ngọc Đài - Sen Hồng',
     region: 'III. Miền Nam & Hải Đảo',
     x: 0.0,
     z: -518.0,
@@ -582,7 +582,7 @@ export const VIETNAM_POI_SPECS: ReadonlyArray<PoiSpec> = [
     dwellTime: 9.5
   },
   {
-    name: 'Đại Tượng Đài Đất Nước — Trường Sơn',
+    name: 'Đại Tượng Đài Đất Nước - Trường Sơn',
     region: 'III. Miền Nam & Hải Đảo',
     x: -560.0,
     z: -622.0,
@@ -609,7 +609,7 @@ export const VIETNAM_POI_SPECS: ReadonlyArray<PoiSpec> = [
     dwellTime: 9.5
   },
   {
-    name: 'Quần Đảo Trường Sa — Hải Đăng Song Tử Tây & Chùa Trường Sa',
+    name: 'Quần Đảo Trường Sa - Hải Đăng Song Tử Tây & Chùa Trường Sa',
     region: 'III. Miền Nam & Hải Đảo',
     x: 936.0,
     z: 498.0,
@@ -619,7 +619,7 @@ export const VIETNAM_POI_SPECS: ReadonlyArray<PoiSpec> = [
     dwellTime: 10.5
   },
   {
-    name: 'Nhà Giàn DK1 — Cột Mốc Sống Trên Thềm Lục Địa',
+    name: 'Nhà Giàn DK1 - Cột Mốc Sống Trên Thềm Lục Địa',
     region: 'III. Miền Nam & Hải Đảo',
     x: 1012.0,
     z: 606.0,
@@ -629,7 +629,7 @@ export const VIETNAM_POI_SPECS: ReadonlyArray<PoiSpec> = [
     dwellTime: 10.0
   },
   {
-    name: 'Landmark 81, Cầu Ba Son & Bến Bạch Đằng — TP.HCM',
+    name: 'Landmark 81, Cầu Ba Son & Bến Bạch Đằng - TP.HCM',
     region: 'III. Miền Nam & Hải Đảo',
     x: 636.0,
     z: 356.0,
@@ -639,7 +639,7 @@ export const VIETNAM_POI_SPECS: ReadonlyArray<PoiSpec> = [
     dwellTime: 10.5
   },
   {
-    name: 'Núi Bà Đen & Tòa Thánh Cao Đài — Tây Ninh',
+    name: 'Núi Bà Đen & Tòa Thánh Cao Đài - Tây Ninh',
     region: 'III. Miền Nam & Hải Đảo',
     x: -468.0,
     z: 614.0,

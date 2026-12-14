@@ -3,7 +3,7 @@ import * as THREE from 'three';
 
 /**
  * Museum-Grade Procedural PBR & Calligraphic Texture Pack for
- * Văn Miếu — Quốc Tử Giám (Hà Nội):
+ * Văn Miếu - Quốc Tử Giám (Hà Nội):
  *   1. Khuê Văn Các 4 lime-plaster piers with recessed scalloped *lá đề* & *Tứ Quý* cloud-dragon relief (`KVC-02`, `KVC-05`)
  *   2. Weathered flaking Vietnamese cinnabar-vermilion lacquer timber (`KVC-15`)
  *   3. 6-bay carved under-balcony cloud-dragon frieze (`KVC-10`)
@@ -12,12 +12,12 @@ import * as THREE from 'three';
  *   6. Weathered Hanoi pale-grey lime stucco with vertical rain streaks (`KVC-05`, `GTQ-11`)
  *   7. Warm burnt-terracotta *ngói chiếu* underside ceiling tiles (`BTS-21`, `DDT-28`)
  *   8. Pale sun-bleached dusty terracotta-rose `33cm` Bát Tràng floor tiles (`BTS-24`, `DDT-29`)
- *   9. 1024×1536 Carved Thanh Hóa Limestone Doctors' Stele Atlas (`Lưỡng Long Chầu Nhật` + `ngạch bia` + `diềm bia` + Hán-Nôm roster + Sobel normal — `BTS-05..09`)
- *  10. 1024×1024 Carved Stone Tortoise Carapace (`Mai Rùa Lục Giác` nested triple-ring hexagons + Sobel normal — `BTS-12`)
+ *   9. 1024×1536 Carved Thanh Hóa Limestone Doctors' Stele Atlas (`Lưỡng Long Chầu Nhật` + `ngạch bia` + `diềm bia` + Hán-Nôm roster + Sobel normal - `BTS-05..09`)
+ *  10. 1024×1024 Carved Stone Tortoise Carapace (`Mai Rùa Lục Giác` nested triple-ring hexagons + Sobel normal - `BTS-12`)
  *  11. Deep lustrous Điện Đại Thành *sơn son* vermilion lacquer (`fog: false`, `DDT-29`)
  *  12. Burnished 24K carved dragon-cloud temple gold leaf (`fog: false`, `DDT-03`, `DDT-14`, `DDT-29`)
- *  13. 512×512 Đức Thánh Khổng Tử Hero Atlas (ivory-gilt painted serene face + vermilion imperial robe with 24K *bổ tử* dragon brocade — `DDT-08..11`)
- *  14. 1024×1024 Packed Classical Hanzi Calligraphy & Sanctuary Ornament Atlas (12 plaques/couplets/nameplates in 1 draw material! — `KVC-17`, `KVC-18`, `KVC-31`, `DDT-19`, `DDT-24`, `DDT-25`, `DDT-31`)
+ *  13. 512×512 Đức Thánh Khổng Tử Hero Atlas (ivory-gilt painted serene face + vermilion imperial robe with 24K *bổ tử* dragon brocade - `DDT-08..11`)
+ *  14. 1024×1024 Packed Classical Hanzi Calligraphy & Sanctuary Ornament Atlas (12 plaques/couplets/nameplates in 1 draw material! - `KVC-17`, `KVC-18`, `KVC-31`, `DDT-19`, `DDT-24`, `DDT-25`, `DDT-31`)
  *
  * Strictly budgeted at 14 shared materials total (replacing 8+ legacy untextured/signage materials)
  * so global `uniqueMaterials <= 250` passes with comfortable margin.
@@ -320,7 +320,7 @@ function drawReliefCloudScroll(
 }
 
 /**
- * 1. Khuê Văn Các Pier Stucco Relief (`512×1024`) — KVC-02 & KVC-05
+ * 1. Khuê Văn Các Pier Stucco Relief (`512×1024`) - KVC-02 & KVC-05
  *    Cool weathered Hanoi lime plaster (#cfd2cd), scalloped *lá đề* recessed panel frame,
  *    layered *sóng nước* bottom waves, high-relief sinuous cloud-dragon / *Tứ Quý* scrollwork & bottom damp moss!
  */
@@ -466,7 +466,7 @@ function createKvcPierReliefCanvases(renderer?: THREE.WebGLRenderer) {
 }
 
 /**
- * 2. Weathered Flaking Vietnamese Cinnabar-Vermilion Lacquer Timber (`512×512`) — KVC-15
+ * 2. Weathered Flaking Vietnamese Cinnabar-Vermilion Lacquer Timber (`512×512`) - KVC-15
  */
 function createKvcWeatheredCrimsonTextures(renderer?: THREE.WebGLRenderer) {
   const headless = isHeadlessRenderer(renderer);
@@ -506,7 +506,7 @@ function createKvcWeatheredCrimsonTextures(renderer?: THREE.WebGLRenderer) {
 }
 
 /**
- * 3. 6-Bay Carved Under-Balcony Frieze (`1024×128`, `Yếm chạm rồng mây`) — KVC-10
+ * 3. 6-Bay Carved Under-Balcony Frieze (`1024×128`, `Yếm chạm rồng mây`) - KVC-10
  */
 function createKvcCarvedFriezeCanvases(renderer?: THREE.WebGLRenderer) {
   const headless = isHeadlessRenderer(renderer);
@@ -561,7 +561,7 @@ function createKvcCarvedFriezeCanvases(renderer?: THREE.WebGLRenderer) {
 }
 
 /**
- * 4. Aged Mottled *Ngói Ống / Ngói Mũi Hài* Terracotta Tiles with Dark Olive Moss Valleys (`512×512`) — KVC-22
+ * 4. Aged Mottled *Ngói Ống / Ngói Mũi Hài* Terracotta Tiles with Dark Olive Moss Valleys (`512×512`) - KVC-22
  */
 function createKvcAgedTerracottaTextures(renderer?: THREE.WebGLRenderer) {
   const headless = isHeadlessRenderer(renderer);
@@ -617,7 +617,7 @@ function createKvcAgedTerracottaTextures(renderer?: THREE.WebGLRenderer) {
 }
 
 /**
- * 5. Ancient Mottled Hanoi Exposed Brick (`512×512`, `Tường gạch vồ cổ rêu phong`) — KVC-28, GTQ-19, BTS-26
+ * 5. Ancient Mottled Hanoi Exposed Brick (`512×512`, `Tường gạch vồ cổ rêu phong`) - KVC-28, GTQ-19, BTS-26
  */
 function createKvcAncientBrickTextures(renderer?: THREE.WebGLRenderer) {
   const headless = isHeadlessRenderer(renderer);
@@ -679,7 +679,7 @@ function createKvcAncientBrickTextures(renderer?: THREE.WebGLRenderer) {
 }
 
 /**
- * 6. Weathered Hanoi Pale-Grey Lime Stucco (`512×512`) — GTQ-11, KVC-24..26
+ * 6. Weathered Hanoi Pale-Grey Lime Stucco (`512×512`) - GTQ-11, KVC-24..26
  */
 function createWellPlasterTextures(renderer?: THREE.WebGLRenderer) {
   const headless = isHeadlessRenderer(renderer);
@@ -716,7 +716,7 @@ function createWellPlasterTextures(renderer?: THREE.WebGLRenderer) {
 }
 
 /**
- * 7. Warm Burnt-Terracotta *Ngói Chiếu* Underside Ceiling Tiles (`256×256`) — BTS-21, DDT-28
+ * 7. Warm Burnt-Terracotta *Ngói Chiếu* Underside Ceiling Tiles (`256×256`) - BTS-21, DDT-28
  */
 function createNgoiChieuCeilingTextures(renderer?: THREE.WebGLRenderer) {
   const headless = isHeadlessRenderer(renderer);
@@ -754,7 +754,7 @@ function createNgoiChieuCeilingTextures(renderer?: THREE.WebGLRenderer) {
 }
 
 /**
- * 8. Sun-Bleached Dusty Terracotta-Rose `33cm` Bát Tràng Floor Tiles (`512×512`) — BTS-24
+ * 8. Sun-Bleached Dusty Terracotta-Rose `33cm` Bát Tràng Floor Tiles (`512×512`) - BTS-24
  */
 function createVanMieuBatTrangTextures(renderer?: THREE.WebGLRenderer) {
   const headless = isHeadlessRenderer(renderer);
@@ -804,7 +804,7 @@ function createVanMieuBatTrangTextures(renderer?: THREE.WebGLRenderer) {
 }
 
 /**
- * 9. 1024×1536 Museum-Grade Carved Thanh Hóa Limestone Doctors' Stele Atlas (`Bia Tiến Sĩ`) — BTS-05..09
+ * 9. 1024×1536 Museum-Grade Carved Thanh Hóa Limestone Doctors' Stele Atlas (`Bia Tiến Sĩ`) - BTS-05..09
  *    - Arched `Trán Bia` lunette with carved `Lưỡng Long Chầu Nhật` (twin dragons flanking flaming sun pearl)
  *    - Recessed `Ngạch Bia` horizontal title cartouche (`景興三十六年乙未科進士題名碑`)
  *    - Ornate perimeter `Diềm Bia` diamond-rosette & chrysanthemum-vine border
@@ -1038,7 +1038,7 @@ function createDoctorsSteleCanvases(renderer?: THREE.WebGLRenderer) {
 }
 
 /**
- * 10. 1024×1024 Carved Stone Tortoise Carapace (`Mai Rùa Lục Giác`) — BTS-12
+ * 10. 1024×1024 Carved Stone Tortoise Carapace (`Mai Rùa Lục Giác`) - BTS-12
  *     Triple concentric nested hexagonal vertebral & costal scutes + marginal border plates + Sobel normal!
  */
 function createTortoiseCarapaceCanvases(renderer?: THREE.WebGLRenderer) {
@@ -1460,7 +1460,7 @@ function createVanMieuReliefAtlas(renderer?: THREE.WebGLRenderer): {
 }
 
 /**
- * Creates the ultra-lean 6-material Văn Miếu — Quốc Tử Giám Museum PBR & Calligraphy Pack
+ * Creates the ultra-lean 6-material Văn Miếu - Quốc Tử Giám Museum PBR & Calligraphy Pack
  * (keeping global `uniqueMaterials <= 250` while delivering full 2048px relief & 1536px calligraphy fidelity!).
  */
 export function createVanMieuMaterialPack(renderer?: THREE.WebGLRenderer): VanMieuMaterialPack {

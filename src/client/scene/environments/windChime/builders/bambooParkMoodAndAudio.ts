@@ -725,7 +725,7 @@ export function buildGrandSerenityParkDistrict(this: WindChimeSanctuaryScene, st
       group.add(ring);
     }
 
-    // Botanical Shade Trees (Alpha-cutout Leaf Cards + Bark Trunks — ZERO dodecahedrons!)
+    // Botanical Shade Trees (Alpha-cutout Leaf Cards + Bark Trunks - ZERO dodecahedrons!)
     const treeCount = 360;
     const tTrunk = new THREE.CylinderGeometry(0.28, 0.52, 5.2, 8);
     tTrunk.translate(0, 2.6, 0);

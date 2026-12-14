@@ -223,7 +223,7 @@ function drawSignageToCanvas(
       ctx2d.stroke();
     }
   } else if (style === 'nhat_thi_nhat_hoa') {
-    // Huế Imperial Enamel Frieze (*Cổ diêm Nhất Thi Nhất Họa* — 12 crisp jewel-like square Pháp Lam panels)
+    // Huế Imperial Enamel Frieze (*Cổ diêm Nhất Thi Nhất Họa* - 12 crisp jewel-like square Pháp Lam panels)
     ctx2d.fillStyle = '#6f1112';
     ctx2d.fillRect(0, 0, 512, 256);
     const cols = 12;
@@ -725,7 +725,7 @@ export function createPiercedBalustradeParts(
         parts.push(ring, diag1, diag2);
       }
     } else if (style === 'hue_moat_panel') {
-      // Photo 2 Authentic Kim Thủy Moat & Bridge Recessed-Panel Stone Balustrade (`Ô Hộc Đá Cổ`) — ZERO wagon wheels! (NM-18)
+      // Photo 2 Authentic Kim Thủy Moat & Bridge Recessed-Panel Stone Balustrade (`Ô Hộc Đá Cổ`) - ZERO wagon wheels! (NM-18)
       const post = new THREE.BoxGeometry(0.32, height + 0.14, 0.32);
       post.translate(0, (height + 0.14) * 0.5, pz);
       const cap1 = new THREE.BoxGeometry(0.38, 0.08, 0.38);
@@ -755,7 +755,7 @@ export function createPiercedBalustradeParts(
         }
       }
     } else if (style === 'hue_terracotta_lattice') {
-      // Photo 2 Upper Bastion Dense Weathered Terracotta Pierced Lattice (`Gạch Hoa Chanh`, 2×5 grid) — NM-11!
+      // Photo 2 Upper Bastion Dense Weathered Terracotta Pierced Lattice (`Gạch Hoa Chanh`, 2×5 grid) - NM-11!
       const post = new THREE.BoxGeometry(0.24, height + 0.10, 0.24);
       post.translate(0, (height + 0.10) * 0.5, pz);
       const cap = new THREE.BoxGeometry(0.28, 0.07, 0.28);
@@ -1182,7 +1182,7 @@ export function createCarvedDragonBalustradeParts(
 /**
  * Builds a monumental monolithic Nguyễn-Dynasty carved Thanh-stone dragon balustrade (`Thành Bậc Rồng Đá Điện Thái Hòa`)
  * with an arched cloud-wave cheek silhouette, deeply carved flank cloud-volute reliefs, chunky sculpted dragon head
- * resting directly over a carved stone pearl orb & swirling cloud pedestal (Photo 6 exact silhouette! — EX-14, EX-15).
+ * resting directly over a carved stone pearl orb & swirling cloud pedestal (Photo 6 exact silhouette! - EX-14, EX-15).
  */
 export function createHueNguyenDragonBalustradeParts(
   x0: number,
@@ -1523,7 +1523,7 @@ export function createGuardianBeastParts(
     const tail = createSmoothTaperedTubeGeometry(tailCurve, 6, 4, (t) => (0.062 * (1.0 - t * 0.55) + 0.018 * Math.sin(t * Math.PI)) * s);
     parts.push(tail);
   } else {
-    // Sacred wooden Guardian Dog (*Tượng Chó / Tuất* — Chùa Cầu Hội An)
+    // Sacred wooden Guardian Dog (*Tượng Chó / Tuất* - Chùa Cầu Hội An)
     const haunch = new THREE.SphereGeometry(0.23 * s, 7, 5);
     haunch.scale(1.0, 0.92, 1.24);
     haunch.translate(0, 0.36 * s, -0.10 * s);
@@ -2416,7 +2416,7 @@ export function createVintageJeepParts(
 }
 
 /**
- * Builds a coastal mangrove (*Cây Đước Cà Mau — Rhizophora*) with arching stilt roots
+ * Builds a coastal mangrove (*Cây Đước Cà Mau - Rhizophora*) with arching stilt roots
  * plunging into tidal mudflats and a dense glossy emerald canopy.
  */
 export function createMangroveTreeParts(
@@ -2434,7 +2434,7 @@ export function createMangroveTreeParts(
   const trunkH = (4.6 + rand() * 3.4) * s;
   const rootTopY = 1.8 * s;
 
-  // FIX CM-02: 7 branching stilt roots (*rễ nơm phân nhánh bậc 2*) + 4 upright breathing pneumatophores (*rễ thở*) in tidal mud (budget-tuned — ref 102!)
+  // FIX CM-02: 7 branching stilt roots (*rễ nơm phân nhánh bậc 2*) + 4 upright breathing pneumatophores (*rễ thở*) in tidal mud (budget-tuned - ref 102!)
   const rootCount = 7;
   for (let i = 0; i < rootCount; i++) {
     const a = (i / rootCount) * Math.PI * 2 + rand() * 0.28;
@@ -2534,7 +2534,7 @@ export function createMangroveTreeParts(
 }
 
 /**
- * Builds a highland Đà Lạt 3-needle umbrella pine (*Thông Ba Lá — Pinus kesiya*)
+ * Builds a highland Đà Lạt 3-needle umbrella pine (*Thông Ba Lá - Pinus kesiya*)
  * with tall slender trunk and spreading flat umbrella canopy clusters instead of Christmas-tree cones.
  */
 export function createUmbrellaPineParts(
@@ -2663,7 +2663,7 @@ export function createMonumentalLotusParts(
 
 /**
  * Builds Chùa Một Cột's authentic square orthogonal dark-ironwood cantilever truss
- * (*Hệ vì kèo trực giao 8 thanh chống chéo + cột treo đứng + dầm gánh vuông* — ref `50_he_vi_keo_chua_mot_cot.jpg`).
+ * (*Hệ vì kèo trực giao 8 thanh chống chéo + cột treo đứng + dầm gánh vuông* - ref `50_he_vi_keo_chua_mot_cot.jpg`).
  */
 export function createOrthogonalOnePillarTrussParts(
   cx: number,
@@ -2853,7 +2853,7 @@ export function createUAZ469JeepParts(
 
 /**
  * Builds angular cubist Tây Nguyên *Tượng Nhà Mồ* folk funerary woodcarvings
- * (seated mourner resting chin on hands, standing couple, serrated totem — ref `90_tuong_nha_mo_tay_nguyen.jpg`).
+ * (seated mourner resting chin on hands, standing couple, serrated totem - ref `90_tuong_nha_mo_tay_nguyen.jpg`).
  */
 export function createNhaMoFolkStatueParts(
   cx: number,
@@ -3972,7 +3972,7 @@ export function createMotifBandParts(
       parts.push(flower);
       placeBox(0, -waveY * 0.5, cz + unit * 0.42, depth * 0.85, height * 0.12, unit * 0.48, (i % 2 === 0 ? 0.38 : -0.38));
     } else if (kind === 'song_nuoc') {
-      // Layered scalloped wave crest (*thủy ba* — `HV-D06`)
+      // Layered scalloped wave crest (*thủy ba* - `HV-D06`)
       placeBox(0, -height * 0.08, cz, depth * 1.15, height * 0.42, unit * 0.72, 0.32);
       placeBox(0, height * 0.16, cz + unit * 0.18, depth * 1.25, height * 0.26, unit * 0.44, -0.42);
     } else {
@@ -4208,7 +4208,7 @@ export function createCuaVongParts(
 }
 
 /**
- * P1 Motif Helper (`HV-D11` Cửa sổ Mặt Trời 8 tia — Khuê Văn Các):
+ * P1 Motif Helper (`HV-D11` Cửa sổ Mặt Trời 8 tia - Khuê Văn Các):
  * Double concentric circular timber frame with 8 turned radial sun-ray spokes.
  */
 export function createSunWindowParts(
@@ -4240,7 +4240,7 @@ export function createSunWindowParts(
 }
 
 /**
- * P1 Motif Helper (`HV-D14` Đinh đồng bán cầu cửa thành — Ngọ Môn / Đoan Môn):
+ * P1 Motif Helper (`HV-D14` Đinh đồng bán cầu cửa thành - Ngọ Môn / Đoan Môn):
  * Matrix of raised hemispherical bronze door studs (relief >= 3cm).
  */
 export function createDoorStudGridParts(
@@ -4326,7 +4326,7 @@ export function createBasReliefPanelParts(
 }
 
 /**
- * P2 Motif Helper (`HV-H05` Cửa chớp lá sách nghiêng 30° — Hội An / Hoàng Thành / Côn Đảo):
+ * P2 Motif Helper (`HV-H05` Cửa chớp lá sách nghiêng 30° - Hội An / Hoàng Thành / Côn Đảo):
  * Framed colonial/heritage louvered timber shutter with angled slats.
  */
 export function createLouverShutterParts(
@@ -4360,7 +4360,7 @@ export function createLouverShutterParts(
 }
 
 /**
- * P2 Motif Helper (`HV-C15` Rèm hoa đá đốt trúc Brise-Soleil — Dinh Độc Lập):
+ * P2 Motif Helper (`HV-C15` Rèm hoa đá đốt trúc Brise-Soleil - Dinh Độc Lập):
  * Row of sculpted tapered 5-node bamboo-joint concrete mullions with raised nodal rings.
  */
 export function createBambooBriseSoleilParts(
@@ -4458,7 +4458,7 @@ export function createAncientStoneLanternParts(
 }
 
 /**
- * P2 Motif Helper (`HV-NEW-MN-01` Mắt thuyền Nam Bộ — Chợ Nổi Cái Răng / Phú Quốc):
+ * P2 Motif Helper (`HV-NEW-MN-01` Mắt thuyền Nam Bộ - Chợ Nổi Cái Răng / Phú Quốc):
  * Almond-shaped 3-layer raised bow eye emblem (white sclera + crimson rim + dark pupil).
  */
 export function createBoatEyeParts(
@@ -4484,7 +4484,7 @@ export function createBoatEyeParts(
 }
 
 /**
- * P2 Motif Helper (`HV-NEW-MT-10` Họa tiết Art Deco giật cấp bậc thang — Đà Lạt 1930s):
+ * P2 Motif Helper (`HV-NEW-MT-10` Họa tiết Art Deco giật cấp bậc thang - Đà Lạt 1930s):
  * Symmetrical stepped Streamline Moderne / Art Deco vertical relief medallion.
  */
 export function createArtDecoReliefParts(
@@ -4523,7 +4523,7 @@ export function createMotifReliefTexture(
   if (!ctx) return null;
 
   if (kind === 'gach_bong_3d') {
-    // 3D tumbling-block diamond floor tiles (`HV-H06` — Nhà Thờ Đức Bà)
+    // 3D tumbling-block diamond floor tiles (`HV-H06` - Nhà Thờ Đức Bà)
     ctx.fillStyle = '#e5dcc8';
     ctx.fillRect(0, 0, 256, 256);
     const s = 64;

@@ -418,7 +418,7 @@ export function buildCulturalLandmarks(
   const scratchObj = new THREE.Object3D();
 
   // =========================================================================
-  // 1. LONG MÔN HÓA RỒNG — Dragon Gate & Leaping Carp Monument in River (0, 0, -48)
+  // 1. LONG MÔN HÓA RỒNG - Dragon Gate & Leaping Carp Monument in River (0, 0, -48)
   // =========================================================================
   const dragonGateGroup = new THREE.Group();
   dragonGateGroup.name = 'LongMonDragonGate';
@@ -484,7 +484,7 @@ export function buildCulturalLandmarks(
   group.add(dragonGateGroup);
 
   // =========================================================================
-  // 2. THÁI CỰC BÁT QUÁI ĐÀI — 32m Southeast Taiji Yin-Yang Plaza & Bronze Ding (74, y, 82)
+  // 2. THÁI CỰC BÁT QUÁI ĐÀI - 32m Southeast Taiji Yin-Yang Plaza & Bronze Ding (74, y, 82)
   // =========================================================================
   const taijiGroup = new THREE.Group();
   taijiGroup.name = 'TaijiBaguaPlaza';
@@ -533,7 +533,7 @@ export function buildCulturalLandmarks(
   group.add(taijiGroup);
 
   // =========================================================================
-  // 3. KỲ BÀN CỜ VÂY THIÊN HẠ — Monumental 28m Walkable Weiqi Go Board (-72, y, -106)
+  // 3. KỲ BÀN CỜ VÂY THIÊN HẠ - Monumental 28m Walkable Weiqi Go Board (-72, y, -106)
   // =========================================================================
   const weiqiGroup = new THREE.Group();
   weiqiGroup.name = 'GiantWeiqiGoBoard';
@@ -602,7 +602,7 @@ export function buildCulturalLandmarks(
   group.add(weiqiGroup);
 
   // =========================================================================
-  // 4. HỒ LIÊN HOA & TÔM THỦY MẶC — Curved Antique Timber Bridge & 280 Ruffled Jade Lotus Pads (-78, 0, 94)
+  // 4. HỒ LIÊN HOA & TÔM THỦY MẶC - Curved Antique Timber Bridge & 280 Ruffled Jade Lotus Pads (-78, 0, 94)
   // =========================================================================
   const swLotusGroup = new THREE.Group();
   swLotusGroup.name = 'SouthwestLotusAndShrimpLake';
@@ -703,7 +703,7 @@ export function buildCulturalLandmarks(
   group.add(swLotusGroup);
 
   // =========================================================================
-  // 5. VƯỜN HỒNG MAI TỨ QUÝ & LẦU THƯỞNG NGUYỆT — NE Plum Pavilion w/ Layered Alpha-Card Blossoms
+  // 5. VƯỜN HỒNG MAI TỨ QUÝ & LẦU THƯỞNG NGUYỆT - NE Plum Pavilion w/ Layered Alpha-Card Blossoms
   // =========================================================================
   const plumGroup = new THREE.Group();
   plumGroup.name = 'NortheastPlumBlossomGarden';
@@ -931,7 +931,7 @@ export function buildCulturalLandmarks(
   group.add(cornerSanctuariesGroup);
 
   // =========================================================================
-  // 8. TRƯỜNG LANG TÔ CHÂU — 4 Suzhou Covered Winding Garden Corridors!
+  // 8. TRƯỜNG LANG TÔ CHÂU - 4 Suzhou Covered Winding Garden Corridors!
   //    Weaves classical Chinese architecture smoothly through the entire landscape
   // =========================================================================
   const corridorGroup = new THREE.Group();

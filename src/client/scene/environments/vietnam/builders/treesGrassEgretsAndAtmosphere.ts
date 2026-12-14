@@ -576,7 +576,7 @@ export function buildMeadowGrass(this: VietnamHeritageScene, sunDir: THREE.Vecto
         // Curated shoreline reed clusters ringing Hồ Hoàn Kiếm banks, Gò Rùa & Đảo Ngọc (strictly outside central water)
         const ang = randReed() * Math.PI * 2;
         if (i % 8 === 0) {
-          // Gò Rùa shallow rim — delicate low lakeside grass tufts (0.30..0.50m, muted olive-emerald, never giant neon spikes!)
+          // Gò Rùa shallow rim - delicate low lakeside grass tufts (0.30..0.50m, muted olive-emerald, never giant neon spikes!)
           const rad = 9.4 + randReed() * 0.85;
           rx = 52.0 + Math.cos(ang) * rad;
           rz = 22.0 + Math.sin(ang) * rad;

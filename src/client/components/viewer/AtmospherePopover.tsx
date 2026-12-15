@@ -92,7 +92,7 @@ export const AtmospherePopover: React.FC<AtmospherePopoverProps> = ({
         isTouchUi={isTouchUi}
         icon={<CloudSun size={15} color={HUD_COLORS.textSecondary} />}
         title={isVi ? 'Thời gian & Thời tiết' : 'Atmosphere & Quality'}
-        closeAriaLabel="Đóng bảng không khí"
+        closeAriaLabel={isVi ? 'Đóng bảng không khí' : 'Close atmosphere panel'}
         onClose={onClose}
       />
 
@@ -113,7 +113,7 @@ export const AtmospherePopover: React.FC<AtmospherePopoverProps> = ({
                 <span style={{ color: active ? '#fbbf24' : HUD_COLORS.textSecondary, display: 'inline-flex' }}>
                   {renderTimePresetIcon(preset.id)}
                 </span>
-                <span>{preset.label}</span>
+                <span>{isVi ? preset.label : preset.labelEn}</span>
               </button>
             );
           })}
@@ -137,7 +137,7 @@ export const AtmospherePopover: React.FC<AtmospherePopoverProps> = ({
                 <span style={{ color: active ? '#38bdf8' : HUD_COLORS.textSecondary, display: 'inline-flex' }}>
                   {renderWeatherPresetIcon(preset.id)}
                 </span>
-                <span>{preset.label}</span>
+                <span>{isVi ? preset.label : preset.labelEn}</span>
               </button>
             );
           })}
@@ -168,7 +168,7 @@ export const AtmospherePopover: React.FC<AtmospherePopoverProps> = ({
                     }}
                   />
                 )}
-                <span>{opt.label}</span>
+                <span>{isVi ? opt.label : opt.labelEn}</span>
               </button>
             );
           })}

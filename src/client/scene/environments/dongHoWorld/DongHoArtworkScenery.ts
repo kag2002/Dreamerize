@@ -1206,8 +1206,8 @@ export function buildDongHoArtworkScenery(
         }
       }
 
-      // Yield a micro-slice between crops so startup stays silky 60 FPS
-      await new Promise((r) => setTimeout(r, 8));
+      // Yield a full frame between crops so startup stays silky 60 FPS
+      await new Promise((r) => setTimeout(r, 20));
     }
   };
 

@@ -902,25 +902,33 @@ export function extractAutoDongHoCutout(
       const b = origBytes[i + 2];
       const luma = 0.299 * r + 0.587 * g + 0.114 * b;
       const sat = Math.max(r, g, b) - Math.min(r, g, b);
-      if (luma < inkLumaMax && sat < 54) rawInk[p] = 1;
+      // Protect both dark woodblock ink lines AND distinct pigmented outlines (brown/green/vermilion/indigo)
+      if ((luma < inkLumaMax + 16 && sat < 64) || (outerSat < 28 && sat > 40 && luma < 185)) {
+        rawInk[p] = 1;
+      }
     }
-    for (let py = 2; py < ih - 2; py++) {
+    for (let py = 3; py < ih - 3; py++) {
       const row = py * iw;
-      for (let px = 2; px < iw - 2; px++) {
+      for (let px = 3; px < iw - 3; px++) {
         const p = row + px;
         if (rawInk[p] === 1) {
           inkBarrier[p] = 1;
           continue;
         }
+        // Bridge 1-3px faded woodblock contour gaps so exterior BFS never leaks into faces, jars, or books
         if (
           (rawInk[p - 1] === 1 && rawInk[p + 1] === 1) ||
           (rawInk[p - iw] === 1 && rawInk[p + iw] === 1) ||
           (rawInk[p - iw - 1] === 1 && rawInk[p + iw + 1] === 1) ||
           (rawInk[p - iw + 1] === 1 && rawInk[p + iw - 1] === 1) ||
-          (rawInk[p - 2] === 1 && rawInk[p + 1] === 1) ||
+          (rawInk[p - 2] === 1 && (rawInk[p + 1] === 1 || rawInk[p + 2] === 1)) ||
           (rawInk[p - 1] === 1 && rawInk[p + 2] === 1) ||
-          (rawInk[p - 2 * iw] === 1 && rawInk[p + iw] === 1) ||
-          (rawInk[p - iw] === 1 && rawInk[p + 2 * iw] === 1)
+          (rawInk[p - 2 * iw] === 1 && (rawInk[p + iw] === 1 || rawInk[p + 2 * iw] === 1)) ||
+          (rawInk[p - iw] === 1 && rawInk[p + 2 * iw] === 1) ||
+          (rawInk[p - 3] === 1 && rawInk[p + 1] === 1) ||
+          (rawInk[p - 1] === 1 && rawInk[p + 3] === 1) ||
+          (rawInk[p - 3 * iw] === 1 && rawInk[p + iw] === 1) ||
+          (rawInk[p - iw] === 1 && rawInk[p + 3 * iw] === 1)
         ) {
           inkBarrier[p] = 1;
         }
@@ -1488,22 +1496,13 @@ export function extractAutoDongHoCutout(
             }
           }
 
-          // Protect faces/bodies containing internal eyes/mouth/nose islands or protruding brow strokes
-          if (enclosedIslandPx >= 3) shouldClear = false;
-          if (internalInkProtrusionPx >= 5 && areaFrac < 0.08 && fillRatio > 0.34) {
-            shouldClear = false;
-          }
-          // Protect compact ink-outlined white hands, sleeves, collars & small faces on white sheets
-          if (isPureWhiteBg && areaFrac < 0.015 && darkInkRimFrac > 0.48 && fillRatio > 0.4) {
-            shouldClear = false;
-          }
-          if (!isPureWhiteBg && fillRatio > 0.44 && darkInkRimFrac > 0.42 && areaFrac < 0.075) {
-            shouldClear = false;
-          }
-          // Protect oval/compact unpainted baby/character faces in upper 60% of portrait prints
-          if (!isPureWhiteBg && areaFrac < 0.055 && fillRatio > 0.50 && minY < ih * 0.55) {
-            shouldClear = false;
-          }
+          // Strict face/jar/book/garment preservation:
+          // Never punch holes in any small/medium enclosed region (< 4.5% area), any region with
+          // internal ink details (eyes, calligraphy, jar patterns), or any ink-outlined object.
+          if (areaFrac < 0.045) shouldClear = false;
+          if (enclosedIslandPx >= 1 || internalInkProtrusionPx >= 2) shouldClear = false;
+          if (darkInkRimFrac > 0.34) shouldClear = false;
+          if (fillRatio > 0.42 && areaFrac < 0.10) shouldClear = false;
         }
 
         if (shouldClear) {

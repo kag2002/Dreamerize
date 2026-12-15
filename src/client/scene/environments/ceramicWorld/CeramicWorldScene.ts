@@ -442,6 +442,20 @@ export class CeramicWorldScene implements ISpace {
       }
     }
 
+    // Startup & frame-time optimization: prune shadow casters on small or distant decorative meshes
+    this.root.updateMatrixWorld(true);
+    const tmpShadowPos = new THREE.Vector3();
+    this.root.traverse((obj) => {
+      const m = obj as THREE.Mesh;
+      if (!m.isMesh || !m.castShadow) return;
+      if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
+      const rad = m.geometry.boundingSphere?.radius ?? 0;
+      m.getWorldPosition(tmpShadowPos);
+      if (rad < 2.2 || tmpShadowPos.length() > 110) {
+        m.castShadow = false;
+      }
+    });
+
     if (camera) {
       this.worldRuntime.attach({
         scene: this.scene,

@@ -83,15 +83,15 @@ export class WanderController {
   ) {
     this.camera = camera;
 
-    this.cruiseSpeed = options.cruiseSpeed ?? 4.2; // Gentle, eye-friendly scenic glide speed
-    this.wanderDistance = options.wanderDistance ?? 8.0;
-    this.wanderRadius = options.wanderRadius ?? 3.5;
-    this.wanderJitterRate = options.wanderJitterRate ?? 0.75;
+    this.cruiseSpeed = options.cruiseSpeed ?? 4.6; // Forward-dominant graceful bird glide speed
+    this.wanderDistance = options.wanderDistance ?? 11.0;
+    this.wanderRadius = options.wanderRadius ?? 1.6;
+    this.wanderJitterRate = options.wanderJitterRate ?? 0.25;
     this.lookAheadTime = options.lookAheadTime ?? 2.5; // 2.5s lookahead
     this.minClearance = options.minClearance ?? 3.0; // >= 3.0m safety clearance
-    this.cruiseClearance = options.cruiseClearance ?? 7.0;
-    this.maxRoll = options.maxRoll ?? 0.0; // Zero horizon tilt to prevent motion sickness
-    this.rollFactor = options.rollFactor ?? 0.0;
+    this.cruiseClearance = options.cruiseClearance ?? 7.5;
+    this.maxRoll = options.maxRoll ?? 0.045; // Very subtle ~2.5 deg wing tilt on gentle arcs
+    this.rollFactor = options.rollFactor ?? 0.22;
 
     const deg85Rad = (85 * Math.PI) / 180;
     this.minPitch = options.minPitch ?? -deg85Rad;
@@ -428,9 +428,16 @@ export class WanderController {
       }
     }
 
-    // 5. Combine horizontal steering forces and normalize to desired cruising speed
-    const totalSteerX = steerWanderX + steerPoiX + steerBoundX;
-    const totalSteerZ = steerWanderZ + steerPoiZ + steerBoundZ;
+    // 5. Combine horizontal steering forces + subtle forward-dominant bird-like arc
+    const carveWave =
+      Math.sin(this.totalElapsedTime * 0.20) * 0.75 +
+      Math.cos(this.totalElapsedTime * 0.09 + 0.9) * 0.45;
+    const carveStrength = this.cinematicMode ? 0.16 : 0.28;
+    const steerCarveX = rightX * carveWave * carveStrength;
+    const steerCarveZ = rightZ * carveWave * carveStrength;
+
+    const totalSteerX = steerWanderX + steerPoiX + steerBoundX + steerCarveX;
+    const totalSteerZ = steerWanderZ + steerPoiZ + steerBoundZ + steerCarveZ;
 
     vx += totalSteerX * dt;
     vz += totalSteerZ * dt;
@@ -439,7 +446,9 @@ export class WanderController {
       this.cinematicMode && distToPoi < 16.0
         ? 0.45 + 0.55 * Math.min(1.0, Math.max(0.0, (distToPoi - 6.0) / 10.0))
         : 1.0;
-    const desiredSpeed = effectiveCruiseSpeed * lingerFactor;
+    // Slight bird-glide airspeed modulation: faster on gentle swoops down, calmer when climbing thermals
+    const swoopBoost = Math.max(0.86, Math.min(1.16, 1.0 - this.velocity.y * 0.035));
+    const desiredSpeed = effectiveCruiseSpeed * lingerFactor * swoopBoost;
 
     const newSpeed = Math.hypot(vx, vz);
     if (newSpeed > 0.001) {
@@ -459,10 +468,12 @@ export class WanderController {
 
     const effectiveGroundHeight = Math.max(currentGroundHeight, probeGroundHeight);
 
-    // Target cruising altitude with gentle harmonic undulation
+    // Target cruising altitude with graceful dual-harmonic thermal swoops (bird-like rise & dip)
     const waveOffset = this.cinematicMode
-      ? Math.sin(this.totalElapsedTime * 0.14) * 0.9
-      : Math.sin(this.totalElapsedTime * 0.2) * 1.5;
+      ? Math.sin(this.totalElapsedTime * 0.18) * 1.35 +
+        Math.sin(this.totalElapsedTime * 0.08 + 1.1) * 0.85
+      : Math.sin(this.totalElapsedTime * 0.24) * 2.3 +
+        Math.sin(this.totalElapsedTime * 0.10 + 1.3) * 1.45;
     let targetY: number;
     if (space?.freeFloatWorld) {
       const pois = space.getPointsOfInterest?.();
@@ -564,29 +575,27 @@ export class WanderController {
     // Shortest angular difference between targetYaw and current yaw
     const deltaYaw = ((targetYaw - this.yaw + 3 * Math.PI) % (2 * Math.PI)) - Math.PI;
 
-    // Yaw angular rate
-    const yawRate = deltaYaw / dt;
-
-    // Aerodynamic Banking Roll (softer Steadicam gimbal damping in cinematicMode)
-    const effectiveRollFactor = this.cinematicMode ? this.rollFactor * 0.45 : this.rollFactor;
-    const effectiveMaxRoll = this.cinematicMode ? this.maxRoll * 0.5 : this.maxRoll;
-    const targetRoll = -Math.max(
-      -effectiveMaxRoll,
-      Math.min(effectiveMaxRoll, yawRate * effectiveRollFactor)
-    );
-
-    // Ultra-gentle, rate-limited yaw/pitch/roll smoothing to prevent motion sickness on direction changes
-    const yawSmoothing = 1 - Math.exp(-(this.cinematicMode ? 0.4 : 0.55) * dt);
-    const maxYawStep = (this.cinematicMode ? 0.10 : 0.12) * dt; // <= ~6.8 deg/s
+    // Restrained, forward-focused yaw following with gentle bird-like pitch & wing tilt
+    const yawSmoothing = 1 - Math.exp(-(this.cinematicMode ? 0.45 : 0.65) * dt);
+    const maxYawStep = (this.cinematicMode ? 0.07 : 0.09) * dt; // <= ~5.1 deg/s
     const yawStep = Math.max(-maxYawStep, Math.min(maxYawStep, deltaYaw * yawSmoothing));
     this.yaw += yawStep;
 
-    const pitchSmoothing = 1 - Math.exp(-(this.cinematicMode ? 0.4 : 0.5) * dt);
-    const maxPitchStep = 0.08 * dt;
+    // Aerodynamic wing-banking roll driven by smoothed yaw rate (never spikes)
+    const smoothedYawRate = yawStep / dt;
+    const effectiveRollFactor = this.cinematicMode ? this.rollFactor * 0.65 : this.rollFactor;
+    const effectiveMaxRoll = this.cinematicMode ? this.maxRoll * 0.7 : this.maxRoll;
+    const targetRoll = -Math.max(
+      -effectiveMaxRoll,
+      Math.min(effectiveMaxRoll, smoothedYawRate * effectiveRollFactor)
+    );
+
+    const pitchSmoothing = 1 - Math.exp(-(this.cinematicMode ? 0.65 : 0.95) * dt);
+    const maxPitchStep = 0.16 * dt;
     const pitchStep = Math.max(-maxPitchStep, Math.min(maxPitchStep, (targetPitch - this.pitch) * pitchSmoothing));
     this.pitch += pitchStep;
 
-    const rollSmoothing = 1 - Math.exp(-1.6 * dt);
+    const rollSmoothing = 1 - Math.exp(-2.2 * dt);
     this.roll += (targetRoll - this.roll) * rollSmoothing;
 
     this.previousYaw = this.yaw;

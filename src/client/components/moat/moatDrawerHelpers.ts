@@ -11,6 +11,13 @@ export const TRACE_KIND_LABELS: Record<WorldTraceItem['kind'], string> = {
   star_echo: 'Dư âm',
 };
 
+export const TRACE_KIND_LABELS_EN: Record<WorldTraceItem['kind'], string> = {
+  lantern_wish: 'Lotus Lantern',
+  ema_tag: 'Wind Chime',
+  heritage_note: 'Heritage Note',
+  star_echo: 'Star Echo',
+};
+
 export const WEATHER_LABELS: Record<string, string> = {
   clear: 'Quang đãng',
   mist: 'Sương mù',
@@ -18,7 +25,15 @@ export const WEATHER_LABELS: Record<string, string> = {
   fireflies: 'Đom đóm',
 };
 
+export const WEATHER_LABELS_EN: Record<string, string> = {
+  clear: 'Clear',
+  mist: 'Mist',
+  rain: 'Light Rain',
+  fireflies: 'Fireflies',
+};
+
 export const DAY_LABELS = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+export const DAY_LABELS_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 export const ACCENT_WARM = '#e5b96c';
 export const ACCENT_WARM_SOFT = 'rgba(229, 185, 108, 0.14)';

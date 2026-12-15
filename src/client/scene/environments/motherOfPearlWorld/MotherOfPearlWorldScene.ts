@@ -450,6 +450,18 @@ export class MotherOfPearlWorldScene implements ISpace {
 
     // Compute verifiable catalog audit entries with real 3D coordinates
     root.updateMatrixWorld(true);
+    // Startup & frame-time optimization: disable castShadow on small or far decorative meshes
+    const tmpPos = new THREE.Vector3();
+    root.traverse((obj) => {
+      const m = obj as THREE.Mesh;
+      if (!m.isMesh || !m.castShadow) return;
+      if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
+      const rad = m.geometry.boundingSphere?.radius ?? 0;
+      m.getWorldPosition(tmpPos);
+      if (rad < 2.2 || tmpPos.length() > 110) {
+        m.castShadow = false;
+      }
+    });
     const zoneLabelMap: Record<ZoneId, { en: string; vi: string }> = {
       'zone-1-avenue': {
         en: 'Zone 1 - Rosewood Avenue & Gate',

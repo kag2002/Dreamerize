@@ -1,5 +1,6 @@
 import React from 'react';
 import { Sparkles } from 'lucide-react';
+import { useLocale } from '../../context/LocaleContext';
 import type { ViewportProfile } from '../../hooks/useViewportProfile';
 import { HUD_COLORS, HUD_FONT_FAMILY, HUD_GLASS_POPOVER_STYLE } from './viewerHudTokens';
 
@@ -19,7 +20,9 @@ export const TanzakuWishModal: React.FC<TanzakuWishModalProps> = ({
   onWishDraftChange,
   onSubmit,
   onClose,
-}) => (
+}) => {
+  const { t } = useLocale();
+  return (
   <div
     onClick={onClose}
     onPointerDown={(e) => e.stopPropagation()}
@@ -63,7 +66,7 @@ export const TanzakuWishModal: React.FC<TanzakuWishModalProps> = ({
         }}
       >
         <Sparkles size={17} color="#f472b6" />
-        <span>Viết điều ước lên dải Tanzaku</span>
+        <span>{t('Write a Tanzaku Wish', 'Viết điều ước lên dải Tanzaku')}</span>
       </div>
       <p
         style={{
@@ -73,7 +76,10 @@ export const TanzakuWishModal: React.FC<TanzakuWishModalProps> = ({
           lineHeight: 1.5,
         }}
       >
-        Dải giấy washi phát sáng sẽ được treo lên cành Anh Đào cổ thụ và đung đưa cùng tiếng chuông gió.
+        {t(
+          'Your glowing washi strip will be hung on the ancient sakura branch and sway with the wind chimes.',
+          'Dải giấy washi phát sáng sẽ được treo lên cành Anh Đào cổ thụ và đung đưa cùng tiếng chuông gió.'
+        )}
       </p>
       <input
         type="text"
@@ -84,7 +90,10 @@ export const TanzakuWishModal: React.FC<TanzakuWishModalProps> = ({
         onKeyDown={(e) => {
           if (e.key === 'Enter') onSubmit();
         }}
-        placeholder="Ví dụ: Bình an, hạnh phúc và thật nhiều nắng ấm..."
+        placeholder={t(
+          'e.g. Peace, happiness, and warm sunlight...',
+          'Ví dụ: Bình an, hạnh phúc và thật nhiều nắng ấm...'
+        )}
         autoFocus={!vp.isCoarsePointer}
         style={{
           width: '100%',
@@ -115,7 +124,7 @@ export const TanzakuWishModal: React.FC<TanzakuWishModalProps> = ({
             cursor: 'pointer',
           }}
         >
-          Đóng
+          {t('Close', 'Đóng')}
         </button>
         <button
           type="button"
@@ -133,9 +142,10 @@ export const TanzakuWishModal: React.FC<TanzakuWishModalProps> = ({
             cursor: 'pointer',
           }}
         >
-          Treo điều ước
+          {t('Hang Wish', 'Treo điều ước')}
         </button>
       </div>
     </div>
   </div>
-);
+  );
+};

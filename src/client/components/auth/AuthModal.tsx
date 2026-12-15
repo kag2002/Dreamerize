@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
+import { useLocale } from '../../context/LocaleContext';
 import { UserRole } from '../../../shared/types/auth';
 import { useViewportProfile } from '../../hooks/useViewportProfile';
 
@@ -15,6 +16,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   onClose,
 }) => {
   const { login, register } = useAuth();
+  const { t } = useLocale();
   const { isMobile, isCoarsePointer, keyboardInsetPx } = useViewportProfile();
   const isTouch = isMobile || isCoarsePointer;
   const [mode, setMode] = useState<'login' | 'register'>(initialMode);
@@ -78,7 +80,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         const res = await login(cleanUsername, cleanPassword);
         if (!isMountedRef.current) return;
         if (!res.ok) {
-          setError(res.error || 'Login failed');
+          setError(res.error || t('Login failed', 'Đăng nhập thất bại'));
         } else {
           setPassword('');
           onClose();
@@ -87,7 +89,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         const res = await register(cleanUsername, cleanEmail, cleanPassword, role);
         if (!isMountedRef.current) return;
         if (!res.ok) {
-          setError(res.error || 'Registration failed');
+          setError(res.error || t('Registration failed', 'Đăng ký thất bại'));
         } else {
           setPassword('');
           onClose();
@@ -104,7 +106,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label={mode === 'login' ? 'Sign In to Dreamerize' : 'Create Account'}
+      aria-label={
+        mode === 'login'
+          ? t('Sign In to Dreamerize', 'Đăng nhập Dreamerize')
+          : t('Create Account', 'Tạo tài khoản')
+      }
       onPointerDown={(e) => e.stopPropagation()}
       onTouchStart={(e) => e.stopPropagation()}
       style={{
@@ -145,12 +151,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', marginBottom: isMobile ? '1rem' : '1.25rem' }}>
           <h2 style={{ margin: 0, fontSize: isMobile ? '1.2rem' : '1.4rem', fontWeight: 600, letterSpacing: '-0.02em' }}>
-            {mode === 'login' ? 'Sign In to Dreamerize' : 'Create Account'}
+            {mode === 'login'
+              ? t('Sign In to Dreamerize', 'Đăng nhập Dreamerize')
+              : t('Create Account', 'Tạo tài khoản')}
           </h2>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close"
+            aria-label={t('Close', 'Đóng')}
             style={{
               background: 'transparent',
               border: 'none',
@@ -190,7 +198,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: isMobile ? '0.85rem' : '1rem' }}>
           <div>
             <label htmlFor="username" style={{ display: 'block', fontSize: '0.82rem', color: '#cbd5e1', marginBottom: '0.35rem' }}>
-              Username
+              {t('Username', 'Tên đăng nhập')}
             </label>
             <input
               id="username"
@@ -202,7 +210,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               required
               value={username}
               onChange={(e) => setUsername(e.target.value)}
-              placeholder="Enter username"
+              placeholder={t('Enter username', 'Nhập tên đăng nhập')}
               style={inputStyle}
             />
           </div>
@@ -230,7 +238,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
           <div>
             <label htmlFor="password" style={{ display: 'block', fontSize: '0.82rem', color: '#cbd5e1', marginBottom: '0.35rem' }}>
-              Password
+              {t('Password', 'Mật khẩu')}
             </label>
             <input
               id="password"
@@ -250,7 +258,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           {mode === 'register' && (
             <div>
               <label htmlFor="role" style={{ display: 'block', fontSize: '0.82rem', color: '#cbd5e1', marginBottom: '0.35rem' }}>
-                Account Role
+                {t('Account Role', 'Vai trò tài khoản')}
               </label>
               <select
                 id="role"
@@ -263,8 +271,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   background: 'rgba(15, 23, 42, 0.9)',
                 }}
               >
-                <option value="visitor">Visitor (Explore & Relax)</option>
-                <option value="creator">Creator (Curate & Tune Spaces)</option>
+                <option value="visitor">{t('Visitor (Explore & Relax)', 'Khách tham quan (Khám phá & Thư giãn)')}</option>
+                <option value="creator">{t('Creator (Curate & Tune Spaces)', 'Nhà sáng tạo (Tùy biến không gian)')}</option>
               </select>
             </div>
           )}
@@ -286,14 +294,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               cursor: submitting ? 'wait' : 'pointer',
             }}
           >
-            {mode === 'login' ? 'Log in' : 'Register'}
+            {mode === 'login' ? t('Log in', 'Đăng nhập') : t('Register', 'Đăng ký')}
           </button>
         </form>
 
         <div style={{ marginTop: '1.1rem', textAlign: 'center', fontSize: '0.85rem', color: '#94a3b8' }}>
           {mode === 'login' ? (
             <>
-              New to Dreamerize?{' '}
+              {t('New to Dreamerize?', 'Chưa có tài khoản Dreamerize?')}{' '}
               <button
                 type="button"
                 onClick={() => {
@@ -310,12 +318,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   minHeight: isTouch ? '44px' : undefined,
                 }}
               >
-                Create an account
+                {t('Create an account', 'Tạo tài khoản')}
               </button>
             </>
           ) : (
             <>
-              Already have an account?{' '}
+              {t('Already have an account?', 'Đã có tài khoản?')}{' '}
               <button
                 type="button"
                 onClick={() => {
@@ -332,7 +340,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   minHeight: isTouch ? '44px' : undefined,
                 }}
               >
-                Log in
+                {t('Log in', 'Đăng nhập')}
               </button>
             </>
           )}

@@ -6,11 +6,11 @@ import type { QualityTier } from '../../scene/framework/types';
 import { normalizeBuiltInSlug } from '../../scene/framework/SpaceCatalog';
 import type { SpaceConfig } from '../../../shared/types/space';
 
-export const ATMOSPHERE_TIME_PRESETS: Array<{ id: string; label: string; hour: number }> = [
-  { id: 'dawn', label: 'Bình minh 6h', hour: 6 },
-  { id: 'day', label: 'Ban ngày 13h', hour: 13 },
-  { id: 'sunset', label: 'Hoàng hôn 17.5h', hour: 17.5 },
-  { id: 'night', label: 'Đêm 22h', hour: 22 },
+export const ATMOSPHERE_TIME_PRESETS: Array<{ id: string; label: string; labelEn: string; hour: number }> = [
+  { id: 'dawn', label: 'Bình minh 6h', labelEn: 'Dawn 6:00', hour: 6 },
+  { id: 'day', label: 'Ban ngày 13h', labelEn: 'Day 13:00', hour: 13 },
+  { id: 'sunset', label: 'Hoàng hôn 17.5h', labelEn: 'Sunset 17:30', hour: 17.5 },
+  { id: 'night', label: 'Đêm 22h', labelEn: 'Night 22:00', hour: 22 },
 ];
 
 export const NOCTURNAL_SPACE_SLUGS = new Set([
@@ -87,20 +87,20 @@ export interface WindChimeInteractiveSpace {
   isIntroFlyInActive?: () => boolean;
 }
 
-export const ATMOSPHERE_WEATHER_PRESETS: Array<{ id: AtmosphereWeather; label: string }> = [
-  { id: 'clear', label: 'Trong xanh' },
-  { id: 'mist', label: 'Sương sớm' },
-  { id: 'rain', label: 'Mưa nhẹ' },
-  { id: 'fireflies', label: 'Đom đóm' },
+export const ATMOSPHERE_WEATHER_PRESETS: Array<{ id: AtmosphereWeather; label: string; labelEn: string }> = [
+  { id: 'clear', label: 'Trong xanh', labelEn: 'Clear' },
+  { id: 'mist', label: 'Sương sớm', labelEn: 'Morning Mist' },
+  { id: 'rain', label: 'Mưa nhẹ', labelEn: 'Light Rain' },
+  { id: 'fireflies', label: 'Đom đóm', labelEn: 'Fireflies' },
 ];
 
 export const QUALITY_TIER_STORAGE_KEY = 'dreamerize_quality_tier';
 
-export const QUALITY_TIER_OPTIONS: Array<{ id: QualityTier; label: string }> = [
-  { id: 'low', label: 'Thấp' },
-  { id: 'medium', label: 'Trung bình' },
-  { id: 'high', label: 'Cao' },
-  { id: 'ultra', label: 'Tối đa' },
+export const QUALITY_TIER_OPTIONS: Array<{ id: QualityTier; label: string; labelEn: string }> = [
+  { id: 'low', label: 'Thấp', labelEn: 'Low' },
+  { id: 'medium', label: 'Trung bình', labelEn: 'Medium' },
+  { id: 'high', label: 'Cao', labelEn: 'High' },
+  { id: 'ultra', label: 'Tối đa', labelEn: 'Ultra' },
 ];
 
 export function readStoredQualityTier(): QualityTier | null {

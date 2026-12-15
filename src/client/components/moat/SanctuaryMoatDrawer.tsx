@@ -37,6 +37,7 @@ import {
   type WorldRemixItem,
   type WorldTraceItem,
 } from '../../services/moatClient';
+import { useLocale } from '../../context/LocaleContext';
 import {
   HUD_COLORS,
   HUD_FONT_FAMILY,
@@ -103,6 +104,8 @@ export const SanctuaryMoatDrawer: React.FC<SanctuaryMoatDrawerProps> = ({
   onOpenAuth,
 }) => {
   useViewerHudStyles();
+  const { locale, t } = useLocale();
+  const isVi = locale === 'vi';
 
   const [tab, setTab] = useState<DrawerTab>('journey');
   const [profile, setProfile] = useState<UserMoatProfile | null>(null);
@@ -515,9 +518,9 @@ export const SanctuaryMoatDrawer: React.FC<SanctuaryMoatDrawerProps> = ({
         >
           {(
             [
-              { id: 'journey', label: 'Tổng quan', icon: <Flame size={13} /> },
-              { id: 'traces', label: 'Dấu ấn', icon: <Compass size={13} /> },
-              { id: 'community', label: 'Cộng đồng', icon: <Users size={13} /> },
+              { id: 'journey', label: t('Overview', 'Tổng quan'), icon: <Flame size={13} /> },
+              { id: 'traces', label: t('Relics', 'Dấu ấn'), icon: <Compass size={13} /> },
+              { id: 'community', label: t('Community', 'Cộng đồng'), icon: <Users size={13} /> },
             ] as const
           ).map((item) => {
             const active = tab === item.id;
@@ -591,7 +594,7 @@ export const SanctuaryMoatDrawer: React.FC<SanctuaryMoatDrawerProps> = ({
                 padding: 0,
               }}
             >
-              Đăng nhập
+              {t('Sign in', 'Đăng nhập')}
             </button>
           )}
         </div>
@@ -631,7 +634,10 @@ export const SanctuaryMoatDrawer: React.FC<SanctuaryMoatDrawerProps> = ({
                       letterSpacing: '0.02em',
                     }}
                   >
-                    Cấp {profile?.spirit.level ?? 1} · {profile?.spirit.titleVi ?? 'Tinh Linh Sơ Khai'}
+                    {t(`Lv. ${profile?.spirit.level ?? 1}`, `Cấp ${profile?.spirit.level ?? 1}`)} ·{' '}
+                    {isVi
+                      ? (profile?.spirit.titleVi ?? 'Tinh Linh Sơ Khai')
+                      : (profile?.spirit.titleEn ?? 'Novice Spirit')}
                   </div>
                   <div
                     style={{
@@ -645,7 +651,7 @@ export const SanctuaryMoatDrawer: React.FC<SanctuaryMoatDrawerProps> = ({
                       whiteSpace: 'nowrap',
                     }}
                   >
-                    {profile?.authenticated ? `@${profile.username}` : 'Khách tham quan'}
+                    {profile?.authenticated ? `@${profile.username}` : t('Guest Explorer', 'Khách tham quan')}
                   </div>
                 </div>
 
@@ -659,7 +665,7 @@ export const SanctuaryMoatDrawer: React.FC<SanctuaryMoatDrawerProps> = ({
                     }}
                     style={SUBTLE_BTN}
                   >
-                    <span>Hồ sơ</span>
+                    <span>{t('Profile', 'Hồ sơ')}</span>
                     <ExternalLink size={11} />
                   </button>
                 ) : !profile?.authenticated && onOpenAuth ? (
@@ -673,7 +679,7 @@ export const SanctuaryMoatDrawer: React.FC<SanctuaryMoatDrawerProps> = ({
                     style={SUBTLE_BTN}
                   >
                     <LogIn size={12} />
-                    <span>Đăng nhập</span>
+                    <span>{t('Sign in', 'Đăng nhập')}</span>
                   </button>
                 ) : null}
               </div>
@@ -709,7 +715,9 @@ export const SanctuaryMoatDrawer: React.FC<SanctuaryMoatDrawerProps> = ({
                   }}
                 >
                   <span>{profile?.spirit.xp ?? 0} XP</span>
-                  <span>Mốc tiếp: {profile?.spirit.nextLevelXp ?? 45} XP</span>
+                  <span>
+                    {t('Next milestone:', 'Mốc tiếp:')} {profile?.spirit.nextLevelXp ?? 45} XP
+                  </span>
                 </div>
               </div>
 

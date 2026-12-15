@@ -1,5 +1,6 @@
 import React from 'react';
 import { Camera, X } from 'lucide-react';
+import { useLocale } from '../../context/LocaleContext';
 import type { ViewportProfile } from '../../hooks/useViewportProfile';
 import type { PhotoFilterMode } from './spaceViewerHelpers';
 import { HUD_COLORS, HUD_GLASS_PILL_STYLE } from './viewerHudTokens';
@@ -24,7 +25,9 @@ export const PhotoModeOverlay: React.FC<PhotoModeOverlayProps> = ({
   onToggleStamp,
   onCapture,
   onExit,
-}) => (
+}) => {
+  const { t } = useLocale();
+  return (
   <>
     {photoStamp && (
       <div
@@ -51,7 +54,7 @@ export const PhotoModeOverlay: React.FC<PhotoModeOverlayProps> = ({
           letterSpacing: '0.08em',
         }}
       >
-        風鈴 · Vườn Chuông Gió
+        {t('風鈴 · Wind Chime Sanctuary', '風鈴 · Vườn Chuông Gió')}
       </div>
     )}
     <div
@@ -78,9 +81,9 @@ export const PhotoModeOverlay: React.FC<PhotoModeOverlayProps> = ({
     >
       {(
         [
-          { id: 'none', label: 'Gốc' },
-          { id: 'warm', label: 'Hoàng hôn ấm' },
-          { id: 'film', label: 'Phim Nhật' },
+          { id: 'none', label: t('Original', 'Gốc') },
+          { id: 'warm', label: t('Warm Sunset', 'Hoàng hôn ấm') },
+          { id: 'film', label: t('Japanese Film', 'Phim Nhật') },
         ] as const
       ).map((f) => (
         <button
@@ -128,7 +131,7 @@ export const PhotoModeOverlay: React.FC<PhotoModeOverlayProps> = ({
           whiteSpace: 'nowrap',
         }}
       >
-        Ấn triện
+        {t('Stamp', 'Ấn triện')}
       </button>
       <button
         type="button"
@@ -151,7 +154,7 @@ export const PhotoModeOverlay: React.FC<PhotoModeOverlayProps> = ({
         }}
       >
         <Camera size={14} />
-        <span>Lưu ảnh PNG</span>
+        <span>{t('Save PNG', 'Lưu ảnh PNG')}</span>
       </button>
       <button
         type="button"
@@ -170,11 +173,12 @@ export const PhotoModeOverlay: React.FC<PhotoModeOverlayProps> = ({
           cursor: 'pointer',
           flexShrink: 0,
         }}
-        aria-label="Thoát chế độ chụp ảnh"
-        title="Thoát"
+        aria-label={t('Exit photo mode', 'Thoát chế độ chụp ảnh')}
+        title={t('Exit', 'Thoát')}
       >
         <X size={isTouchUi ? 16 : 14} />
       </button>
     </div>
   </>
-);
+  );
+};

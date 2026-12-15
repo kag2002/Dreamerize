@@ -68,7 +68,7 @@ export function createSharedWoodblockUniforms(): SharedWoodblockUniforms {
     uTime: { value: 0 },
     uSunDir: { value: new THREE.Vector3(0.55, 0.78, 0.35).normalize() },
     uFogColor: { value: new THREE.Color(DONG_HO_PALETTE.paperFog) },
-    uFogDensity: { value: 0.0052 },
+    uFogDensity: { value: 0.0026 },
     uPaperColor: { value: new THREE.Color(DONG_HO_PALETTE.paperLight) },
     uInkColor: { value: new THREE.Color(DONG_HO_PALETTE.ink) },
   };
@@ -456,22 +456,28 @@ export function createPopUpShaderMaterial(
           col = mix(vec3(0.84, 0.76, 0.61), uInkColor, 0.32);
         } else {
           vec4 shifted = texture2D(uMap, clamp(vUv + vec2(uMisreg, -uMisreg * 0.7), 0.0, 1.0));
-          float inkMask = smoothstep(0.28, 0.12, dot(baseSample.rgb, vec3(0.3, 0.59, 0.11)));
-          vec3 pigment = mix(shifted.rgb, baseSample.rgb, 0.58);
+          float inkMask = smoothstep(0.32, 0.14, dot(baseSample.rgb, vec3(0.3, 0.59, 0.11)));
+          // Only blend misregistration where shifted sample is opaque (prevents faint edge bleed)
+          vec3 pigment = shifted.a > 0.5 ? mix(shifted.rgb, baseSample.rgb, 0.72) : baseSample.rgb;
           col = mix(pigment, baseSample.rgb, inkMask) * uTint;
+
+          // Subtle woodblock pigment vibrance & ink crispness so faint scans stay vivid
+          float baseLum = dot(col, vec3(0.299, 0.587, 0.114));
+          col = mix(vec3(baseLum), col, 1.18);
+          col = clamp((col - 0.5) * 1.08 + 0.5, 0.0, 1.0);
 
           col = mix(col, vec3(0.99, 0.92, 0.74), uHighlight * 0.24);
 
-          float grain = doPaperFiber(screenPos) * 0.075;
+          float grain = doPaperFiber(screenPos) * 0.045;
           col += vec3(grain * 0.95, grain * 0.9, grain * 0.76);
 
           vec3 N = gl_FrontFacing ? normalize(vWorldNormal) : -normalize(vWorldNormal);
           vec3 V = normalize(cameraPosition - vWorldPos);
           float lum = dot(col, vec3(0.299, 0.587, 0.114));
-          col += diepShellShimmer(screenPos, N, V, lum) * 0.7;
+          col += diepShellShimmer(screenPos, N, V, lum) * 0.45;
         }
 
-        col = applyPaperFog(col, vFogDepth, uFogColor, uFogDensity);
+        col = applyPaperFog(col, vFogDepth, uFogColor, uFogDensity * 0.62);
         gl_FragColor = vec4(col, 1.0);
       }
     `,
@@ -792,18 +798,22 @@ export function createPaperSkyMaterial(
         float rayFade = smoothstep(0.75, 0.99, sunDot) * smoothstep(0.0, 0.14, d.y);
         col += uSunGold * rays * rayFade * 0.24;
 
-        // Stylized drifting Dong Ho auspicious clouds (mây ngũ sắc)
-        float az = atan(d.z, d.x);
-        vec2 cloudUv = vec2(az * 2.6 + uTime * 0.012, h * 9.5);
-        float c1 = dhNoise(cloudUv * vec2(1.4, 1.0));
-        float c2 = dhNoise(cloudUv * vec2(3.2, 2.1) + vec2(4.1, 1.7));
-        float cloudField = c1 * 0.65 + c2 * 0.35;
-        float cloudBand = smoothstep(0.06, 0.22, h) * (1.0 - smoothstep(0.45, 0.72, h));
-        float cloudMask = smoothstep(0.56, 0.63, cloudField) * cloudBand;
-        float cloudRim = smoothstep(0.54, 0.57, cloudField) * (1.0 - smoothstep(0.58, 0.62, cloudField)) * cloudBand;
-        vec3 cloudCol = mix(uCloudLight, uSunGold, 0.35 + sunGlowWide * 0.45);
-        col = mix(col, cloudCol, cloudMask * 0.72);
-        col = mix(col, uInkColor, cloudRim * 0.32);
+        // Seamless 360-degree drifting sky clouds (continuous 3D dome projection - zero atan seam!)
+        float driftAng = uTime * 0.008;
+        float dc = cos(driftAng);
+        float ds = sin(driftAng);
+        vec2 rotXZ = vec2(d.x * dc - d.z * ds, d.x * ds + d.z * dc);
+        vec2 skyPlane = rotXZ / (max(d.y, 0.05) + 0.38);
+        float c1 = dhNoise(skyPlane * 1.35 + vec2(uTime * 0.006, 0.0));
+        float c2 = dhNoise(skyPlane * 2.95 + vec2(-uTime * 0.004 + 4.1, 1.7));
+        float c3 = dhNoise(skyPlane * 5.8 + vec2(2.3, -3.1));
+        float cloudField = c1 * 0.55 + c2 * 0.30 + c3 * 0.15;
+        float cloudBand = smoothstep(0.05, 0.22, h) * (1.0 - smoothstep(0.50, 0.85, h));
+        float cloudMask = smoothstep(0.52, 0.70, cloudField) * cloudBand;
+        float cloudRim = smoothstep(0.50, 0.58, cloudField) * (1.0 - smoothstep(0.58, 0.68, cloudField)) * cloudBand;
+        vec3 cloudCol = mix(uCloudLight, uSunGold, 0.32 + sunGlowWide * 0.48);
+        col = mix(col, cloudCol, cloudMask * 0.74);
+        col = mix(col, mix(uSkyMid, uSunGold, 0.45), cloudRim * 0.22);
 
         // Giant carved vermilion-gold Dong Ho sun disk
         float sunDisk = smoothstep(0.9905, 0.9922, sunDot);
@@ -813,13 +823,17 @@ export function createPaperSkyMaterial(
         col = mix(col, uInkColor, sunRing * 0.75);
         col = mix(col, mix(uSunColor, uSunGold, 0.28), sunDisk);
 
-        // Subtle Diep pearlescent stars twinkling in the upper indigo zenith
-        if (h > 0.36) {
-          vec2 starCell = floor(vec2(az * 48.0, d.y * 62.0));
+        // Seamless 3D-projected Diep pearlescent stars twinkling in the upper indigo zenith (no atan seam, no squares)
+        if (h > 0.34) {
+          vec2 starPlane = d.xz / (max(d.y, 0.18) + 0.25) * 44.0;
+          vec2 starCell = floor(starPlane);
+          vec2 starLocal = fract(starPlane) - 0.5;
           float starSeed = dhHash(starCell);
-          if (starSeed > 0.984) {
+          if (starSeed > 0.972) {
+            float starDist = length(starLocal);
+            float starDot = smoothstep(0.26, 0.04, starDist);
             float twinkle = 0.55 + 0.45 * sin(uTime * 2.4 + starSeed * 62.0);
-            col += vec3(1.0, 0.92, 0.72) * twinkle * smoothstep(0.36, 0.75, h) * 0.75;
+            col += vec3(1.0, 0.93, 0.76) * starDot * twinkle * smoothstep(0.34, 0.76, h) * 0.85;
           }
         }
 

@@ -1630,14 +1630,15 @@ export class AssetRegistry {
     }
 
     this.loadQueue.sort((a, b) => a.priority - b.priority);
-    const batch = this.loadQueue.splice(0, 4);
+    // Process 1 artwork per slice to avoid multi-BFS main-thread spikes on startup
+    const batch = this.loadQueue.splice(0, 1);
 
     let remaining = batch.length;
     const onOneDone = () => {
       remaining--;
       if (remaining <= 0) {
         if (this.loadQueue.length > 0) {
-          this.drainTimerId = window.setTimeout(() => this.drainBatch(), 24);
+          this.drainTimerId = window.setTimeout(() => this.drainBatch(), 28);
         } else {
           this.isDraining = false;
           this.notify();

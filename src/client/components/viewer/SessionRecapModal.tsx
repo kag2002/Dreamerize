@@ -1,4 +1,5 @@
 import React from 'react';
+import { useLocale } from '../../context/LocaleContext';
 
 export interface SessionRecapData {
   durationMin: number;
@@ -20,10 +21,12 @@ export const SessionRecapModal: React.FC<SessionRecapModalProps> = ({
   recap,
   onOpenMoatDrawer,
   onClose,
-}) => (
+}) => {
+  const { t } = useLocale();
+  return (
   <div
     role="dialog"
-    aria-label="Tổng kết phiên tập trung"
+    aria-label={t('Focus session recap', 'Tổng kết phiên tập trung')}
     style={{
       position: 'fixed',
       inset: 0,
@@ -51,26 +54,33 @@ export const SessionRecapModal: React.FC<SessionRecapModalProps> = ({
       }}
     >
       <div style={{ fontSize: '0.74rem', fontWeight: 700, color: '#fbbf24', letterSpacing: '0.08em' }}>
-        ✦ HOÀN THÀNH PHIÊN TẬP TRUNG
+        {t('FOCUS SESSION COMPLETE', 'HOÀN THÀNH PHIÊN TẬP TRUNG')}
       </div>
       <h3 style={{ margin: '8px 0 4px', fontSize: '1.35rem' }}>{title}</h3>
       <div style={{ fontSize: '0.84rem', color: '#94a3b8' }}>
-        {recap.durationMin} phút tập trung sâu • +{recap.earnedXp} XP
+        {t(
+          `${recap.durationMin} min deep focus · +${recap.earnedXp} XP`,
+          `${recap.durationMin} phút tập trung sâu · +${recap.earnedXp} XP`
+        )}
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '10px', marginTop: '14px' }}>
         <div style={{ padding: '10px', borderRadius: '12px', background: 'rgba(255,255,255,0.05)' }}>
           <div style={{ fontSize: '1.15rem', fontWeight: 800, color: '#fb923c' }}>
-            🔥 {recap.streakDays} ngày
+            {t(`${recap.streakDays} days`, `${recap.streakDays} ngày`)}
           </div>
           <div style={{ fontSize: '0.7rem', color: '#94a3b8' }}>
-            {recap.streakFreezeUsed ? 'Đã bảo vệ bằng Freeze' : 'Chuỗi tập trung'}
+            {recap.streakFreezeUsed
+              ? t('Protected by Freeze', 'Đã bảo vệ bằng Freeze')
+              : t('Focus streak', 'Chuỗi tập trung')}
           </div>
         </div>
         <div style={{ padding: '10px', borderRadius: '12px', background: 'rgba(255,255,255,0.05)' }}>
           <div style={{ fontSize: '1.15rem', fontWeight: 800, color: '#38bdf8' }}>
-            👥 {recap.coStudiers} bạn
+            {t(`${recap.coStudiers} peers`, `${recap.coStudiers} bạn`)}
           </div>
-          <div style={{ fontSize: '0.7rem', color: '#94a3b8' }}>Đồng hành cùng phiên</div>
+          <div style={{ fontSize: '0.7rem', color: '#94a3b8' }}>
+            {t('Studied together', 'Đồng hành cùng phiên')}
+          </div>
         </div>
       </div>
       <div style={{ display: 'flex', gap: '8px', marginTop: '16px' }}>
@@ -88,7 +98,7 @@ export const SessionRecapModal: React.FC<SessionRecapModalProps> = ({
             cursor: 'pointer',
           }}
         >
-          🏮 Thả Dấu Ấn Kỷ Niệm
+          {t('Leave a Memory Relic', 'Thả Dấu Ấn Kỷ Niệm')}
         </button>
         <button
           type="button"
@@ -102,9 +112,10 @@ export const SessionRecapModal: React.FC<SessionRecapModalProps> = ({
             cursor: 'pointer',
           }}
         >
-          Đóng
+          {t('Close', 'Đóng')}
         </button>
       </div>
     </div>
   </div>
-);
+  );
+};

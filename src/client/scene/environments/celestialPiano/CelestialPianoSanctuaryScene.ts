@@ -266,20 +266,22 @@ export class CelestialPianoSanctuaryScene implements ISpace {
     this.scene.background = this.liveColors.skyTop.clone();
     this.scene.fog = new THREE.FogExp2(this.liveColors.fog.getHex(), initialFogDensity);
 
-    // 2. Studio PMREM environment
-    let envTexture: THREE.Texture | null = null;
-    if (renderer && !isHeadlessRenderer(renderer)) {
-      try {
-        const pmrem = new THREE.PMREMGenerator(renderer);
-        const roomEnv = new RoomEnvironment();
-        this.pmremTarget = pmrem.fromScene(roomEnv, 0.04);
-        envTexture = this.pmremTarget.texture;
-        this.scene.environment = envTexture;
-        roomEnv.dispose();
-        pmrem.dispose();
-      } catch {
-        envTexture = null;
-      }
+    // 2. Studio PMREM environment (deferred by 1 frame so initial scene entry never hitches)
+    const envTexture: THREE.Texture | null = null;
+    if (renderer && !isHeadlessRenderer(renderer) && typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(() => {
+        if (this.disposed) return;
+        try {
+          const pmrem = new THREE.PMREMGenerator(renderer);
+          const roomEnv = new RoomEnvironment();
+          this.pmremTarget = pmrem.fromScene(roomEnv, 0.04);
+          this.scene.environment = this.pmremTarget.texture;
+          roomEnv.dispose();
+          pmrem.dispose();
+        } catch {
+          // Non-fatal in restricted WebGL contexts
+        }
+      });
     }
 
     // 3. Balanced warm/cool lighting rig scaled for the 3.6km musical world

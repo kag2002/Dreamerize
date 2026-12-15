@@ -540,10 +540,12 @@ export function createSanctuaryTerrainMesh(
   const mat =
     customMaterial ??
     scope.trackMaterial(
-      new THREE.MeshStandardMaterial({
+      new THREE.MeshPhysicalMaterial({
         vertexColors: true,
-        roughness: 0.62,
+        roughness: 0.72,
         metalness: 0.08,
+        clearcoat: 0.28,
+        clearcoatRoughness: 0.35,
       }),
     );
 

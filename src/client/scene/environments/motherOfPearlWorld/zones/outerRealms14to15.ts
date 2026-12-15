@@ -85,7 +85,7 @@ export function buildOuterRealms14to15(
     temple.name = 'ChuaDong_YenTu_HoangKim';
     temple.position.set(tx, ty - 0.1, tz);
 
-    // Three-tier mountain lotus stone plinth
+    // Three-tier mountain lotus stone, gilded lacquer & mother-of-pearl plinth
     const tier1 = new THREE.Mesh(
       ctx.scope.trackGeometry(new THREE.BoxGeometry(13.6, 1.35, 11.4)),
       ctx.materials.darkStonePlinth,
@@ -95,6 +95,13 @@ export function buildOuterRealms14to15(
     tier1.castShadow = true;
     temple.add(tier1);
 
+    const tier1GoldCornice = new THREE.Mesh(
+      ctx.scope.trackGeometry(new THREE.BoxGeometry(13.84, 0.12, 11.64)),
+      ctx.materials.goldLeaf24K,
+    );
+    tier1GoldCornice.position.y = 1.34;
+    temple.add(tier1GoldCornice);
+
     const tier2 = new THREE.Mesh(
       ctx.scope.trackGeometry(new THREE.BoxGeometry(11.2, 0.85, 9.2)),
       ctx.materials.darkStonePlinth,
@@ -102,6 +109,13 @@ export function buildOuterRealms14to15(
     tier2.position.y = 1.76;
     tier2.receiveShadow = true;
     temple.add(tier2);
+
+    const tier2NacreBand = new THREE.Mesh(
+      ctx.scope.trackGeometry(new THREE.BoxGeometry(11.34, 0.24, 9.34)),
+      ctx.materials.nacreIridescent,
+    );
+    tier2NacreBand.position.y = 1.76;
+    temple.add(tier2NacreBand);
 
     const lotusBand = new THREE.Mesh(
       ctx.scope.trackGeometry(new THREE.BoxGeometry(11.4, 0.28, 9.4)),

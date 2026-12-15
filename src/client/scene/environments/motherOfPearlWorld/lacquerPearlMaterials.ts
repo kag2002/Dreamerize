@@ -767,27 +767,30 @@ function attachMotherOfPearlShader(
         vec2 gDir = vec2(cos(grainAng), sin(grainAng));
         float fiber = 0.9 + 0.1 * sin(dot(nacreUv, gDir) * 24.0 + tileId * 12.0);
 
-        // Dark Son Ta lacquer seam between cut shell tiles
-        float seamMask = smoothstep(0.035, 0.095, edgeDist);
-        vec3 lacquerSeamCol = vec3(0.06, 0.035, 0.025);
+        // Hairline glossy black Son Ta lacquer seam + delicate antique-gold rim (chi vang) between cut shell tiles
+        float seamMask = smoothstep(0.014, 0.042, edgeDist);
+        float goldRim = smoothstep(0.022, 0.036, edgeDist) * (1.0 - smoothstep(0.042, 0.068, edgeDist));
+        vec3 lacquerSeamCol = vec3(0.03, 0.018, 0.016);
+        vec3 goldSeamCol = vec3(0.84, 0.66, 0.28);
 
-        float opticalPhase = fresnel * 1.35 + tileId * 0.55 + uPhaseOffset + sin(uTime * 0.28 + tileId * 6.283) * 0.03;
+        float opticalPhase = fresnel * 1.48 + tileId * 0.62 + uPhaseOffset + sin(uTime * 0.28 + tileId * 6.283) * 0.035;
         vec3 iridCol = nacreThinFilm(opticalPhase, uRoseBias) * fiber;
-        iridCol = mix(iridCol, vec3(0.86, 0.87, 0.84), uSilverBias * (0.45 + 0.35 * facetNdotV));
+        iridCol = mix(iridCol, vec3(0.88, 0.90, 0.87), uSilverBias * (0.45 + 0.35 * facetNdotV));
 
         // Facet specular glint when camera catches tile tilt angle
-        float facetFlash = pow(facetNdotV, 3.2) * (0.55 + 0.45 * sin(tileId * 19.3 + uTime * 0.6));
-        iridCol *= (0.78 + 0.38 * facetFlash);
+        float facetFlash = pow(facetNdotV, 2.8) * (0.55 + 0.45 * sin(tileId * 19.3 + uTime * 0.6));
+        iridCol *= (0.82 + 0.42 * facetFlash);
 
-        vec3 basePearl = mix(vec3(0.16, 0.14, 0.13), iridCol, clamp(uTintStrength * uIridescenceIntensity, 0.0, 1.0));
-        diffuseColor.rgb = mix(lacquerSeamCol, basePearl, seamMask);`,
+        vec3 basePearl = mix(vec3(0.14, 0.13, 0.14), iridCol, clamp(uTintStrength * uIridescenceIntensity, 0.0, 1.0));
+        vec3 tileCol = mix(lacquerSeamCol, basePearl, seamMask);
+        diffuseColor.rgb = mix(tileCol, goldSeamCol, goldRim * 0.42);`,
       )
       .replace(
         '#include <roughnessmap_fragment>',
         `#include <roughnessmap_fragment>
         vec2 nacreRoughUv = (vNacreWorldPos.xz * 0.85 + vec2(vNacreWorldPos.y * 0.92, -vNacreWorldPos.y * 0.58)) * uMosaicScale;
-        float seamRoughMask = smoothstep(0.035, 0.095, nacreVoronoi(nacreRoughUv).y);
-        roughnessFactor = mix(0.68, roughnessFactor, seamRoughMask);`,
+        float seamRoughMask = smoothstep(0.014, 0.042, nacreVoronoi(nacreRoughUv).y);
+        roughnessFactor = mix(0.42, roughnessFactor, seamRoughMask);`,
       )
       .replace(
         '#include <emissivemap_fragment>',
@@ -861,7 +864,7 @@ function attachMirrorWaterShader(
         float ribbonMask = smoothstep(0.72, 1.02, abs(flow));
         float goldEdge = smoothstep(0.60, 0.72, abs(flow)) * (1.0 - smoothstep(0.76, 0.90, abs(flow)));
 
-        float moonCorridor = exp(-wp.x * wp.x * 0.014) * smoothstep(18.0, 2.5, distC);
+        float moonCorridor = exp(-wp.x * wp.x * 0.014) * (1.0 - smoothstep(2.5, 18.0, distC));
         float horizWave = sin(wp.y * 4.4 + sin(wp.x * 0.55 + uTime * 0.55) * 1.15 - uTime * 0.42);
         float shimmerLine = smoothstep(0.78, 0.96, horizWave) * (0.28 + 0.72 * moonCorridor);
 
@@ -891,7 +894,7 @@ function attachMirrorWaterShader(
                     + 0.55 * sin(eDist * 0.85 - uTime * 0.45);
         float eRibbon = smoothstep(0.74, 1.05, abs(eFlow));
         float eGold = smoothstep(0.62, 0.74, abs(eFlow)) * (1.0 - smoothstep(0.77, 0.90, abs(eFlow)));
-        float eMoonCorridor = exp(-ewp.x * ewp.x * 0.014) * smoothstep(18.0, 2.5, eDist);
+        float eMoonCorridor = exp(-ewp.x * ewp.x * 0.014) * (1.0 - smoothstep(2.5, 18.0, eDist));
         float eShimmer = smoothstep(0.80, 0.97, sin(ewp.y * 4.4 + sin(ewp.x * 0.55 + uTime * 0.55) * 1.15 - uTime * 0.42))
                        * (0.25 + 0.75 * eMoonCorridor);
 
@@ -968,41 +971,55 @@ function attachMaiRaTerrainShader(
         float tFres = pow(1.0 - clamp(abs(dot(wn, tView)), 0.0, 1.0), 1.8);
 
         // Authentic deep dark-rosewood & ebony lacquer Son Ta palette (Chuon Ngo plaque ground)
-        vec3 denThen    = vec3(0.045, 0.026, 0.022);
-        vec3 canhGian   = vec3(0.145, 0.064, 0.040);
-        vec3 sonSon     = vec3(0.36, 0.085, 0.062);
-        vec3 vangQuy    = vec3(0.84, 0.66, 0.27) * uGoldBrightness;
-        vec3 silverMist = vec3(0.62, 0.72, 0.76);
+        vec3 denThen    = vec3(0.028, 0.018, 0.018);
+        vec3 canhGian   = vec3(0.105, 0.046, 0.030);
+        vec3 sonSon     = vec3(0.32, 0.072, 0.052);
+        vec3 vangQuy    = vec3(0.86, 0.68, 0.28) * uGoldBrightness;
+        float camDist   = length(cameraPosition - vLacWorldPos);
+        float nearFade  = 1.0 - smoothstep(42.0, 145.0, camDist);
 
-        // Subtle rubbed lacquer mottle
+        // Multi-scale rubbed lacquer mottle + subtle crushed-eggshell (vo trung) micro-grain
         float mottle = 0.5 + 0.5 * sin(vLacWorldPos.x * 0.14 + cos(vLacWorldPos.z * 0.12) * 1.6);
-        vec3 baseCol = mix(denThen, canhGian, smoothstep(0.2, 0.9, mottle) * 0.52 + smoothstep(0.5, 4.2, elev) * 0.28);
+        float microGrain = lacHash21(floor(vLacWorldPos.xz * 2.4)) * 0.06 * nearFade;
+        vec3 baseCol = mix(denThen, canhGian, smoothstep(0.22, 0.88, mottle) * 0.46 + smoothstep(0.8, 5.2, elev) * 0.26);
+        baseCol += vec3(0.035, 0.026, 0.020) * microGrain;
 
         // Restrained crimson-mahogany undertone along sunlit mid-slopes (prevents rusty orange cast)
         float sunCatch = clamp(dot(wn, normalize(vec3(0.65, 0.55, 0.52))), 0.0, 1.0);
-        float vermilionMask = smoothstep(1.6, 5.5, elev) * (0.35 + 0.65 * sunCatch) * (1.0 - smoothstep(6.5, 11.5, elev));
-        baseCol = mix(baseCol, sonSon, clamp(vermilionMask * 0.28, 0.0, 0.28));
+        float vermilionMask = smoothstep(1.8, 5.8, elev) * (0.35 + 0.65 * sunCatch) * (1.0 - smoothstep(6.8, 12.0, elev));
+        baseCol = mix(baseCol, sonSon, clamp(vermilionMask * 0.26, 0.0, 0.26));
 
-        // Fine topographic antique-gold contour filigree & burnished upper ridge accent
-        float contourWave = abs(fract(elev * 0.42) - 0.5);
-        float contourLine = (1.0 - smoothstep(0.010, 0.032, contourWave)) * smoothstep(0.65, 2.4, elev);
+        // Anti-aliased (fwidth) & distance-faded topographic antique-gold contour filigree
+        float contourFreq = 0.36;
+        float contourWave = abs(fract(elev * contourFreq) - 0.5);
+        float contourAA = max(fwidth(elev * contourFreq), 0.012);
+        float contourFade = 1.0 - smoothstep(65.0, 185.0, camDist);
+        float contourLine = (1.0 - smoothstep(0.008, 0.008 + contourAA * 2.2, contourWave))
+                          * smoothstep(0.85, 2.8, elev) * contourFade;
         float ridgeGold = smoothstep(5.5, 13.5, elev) * smoothstep(0.22, 0.50, slope) * (0.35 + 0.65 * sunCatch);
-        float goldMask = clamp(contourLine * 0.38 + ridgeGold * 0.44, 0.0, 0.64);
+        float goldMask = clamp(contourLine * 0.34 + ridgeGold * 0.42, 0.0, 0.62);
         baseCol = mix(baseCol, vangQuy, goldMask);
 
-        // Delicate silvery mother-of-pearl mountain-ridge mist on distant peaks (Chuon Ngo inlay silhouettes)
-        float peakMist = smoothstep(4.2, 12.0, elev) * (0.32 + 0.68 * tFres) * (0.45 + 0.55 * smoothstep(0.12, 0.42, slope));
-        baseCol = mix(baseCol, silverMist, clamp(peakMist * 0.32 * uIridescenceIntensity, 0.0, 0.36));
+        // Iridescent mother-of-pearl (xa cu ngu sac) mountain-ridge mist on distant peaks
+        float nacrePhase = vLacWorldPos.x * 0.025 + vLacWorldPos.z * 0.02 + tFres * 3.2;
+        vec3 nacreRidge = mix(
+          vec3(0.22, 0.56, 0.58),
+          vec3(0.62, 0.54, 0.76),
+          0.5 + 0.5 * sin(nacrePhase)
+        );
+        nacreRidge = mix(nacreRidge, vec3(0.84, 0.80, 0.72), tFres * 0.45);
+        float peakMist = smoothstep(4.2, 12.5, elev) * (0.28 + 0.72 * tFres) * (0.45 + 0.55 * smoothstep(0.12, 0.42, slope));
+        baseCol = mix(baseCol, nacreRidge, clamp(peakMist * 0.36 * uIridescenceIntensity, 0.0, 0.40));
 
-        // Sparse Kim Nhu (sprinkled antique gold dust) on slope transitions
-        vec2 dustCell = floor(vLacWorldPos.xz * 7.5);
+        // Sparse Kim Nhu (sprinkled antique gold dust) — smoothly faded at distance to prevent pixel speckling
+        vec2 dustCell = floor(vLacWorldPos.xz * 5.5);
         float dustRand = lacHash21(dustCell);
-        float viewGlint = pow(clamp(dot(reflect(-tView, wn), normalize(vec3(0.45, 0.75, 0.48))), 0.0, 1.0), 8.0);
-        float dustMask = step(0.980, dustRand) * smoothstep(0.2, 3.8, elev) * (0.35 + 1.35 * viewGlint);
-        baseCol = mix(baseCol, vangQuy * 1.25, clamp(dustMask, 0.0, 0.85));
+        float viewGlint = pow(clamp(dot(reflect(-tView, wn), normalize(vec3(0.45, 0.75, 0.48))), 0.0, 1.0), 10.0);
+        float dustMask = step(0.985, dustRand) * smoothstep(0.2, 3.8, elev) * (0.30 + 1.25 * viewGlint) * nearFade;
+        baseCol = mix(baseCol, vangQuy * 1.22, clamp(dustMask, 0.0, 0.80));
 
-        // Blend subtly with terrain vertex biome hint while keeping dark rosewood lacquer unity
-        diffuseColor.rgb = mix(baseCol, baseCol * (0.76 + diffuseColor.rgb * 1.35), 0.18);`,
+        // Blend subtly with terrain vertex biome hint while keeping dark obsidian lacquer unity
+        diffuseColor.rgb = mix(baseCol, baseCol * (0.78 + diffuseColor.rgb * 1.25), 0.16);`,
       )
       .replace(
         '#include <metalnessmap_fragment>',
@@ -1018,12 +1035,17 @@ function attachMaiRaTerrainShader(
         `#include <emissivemap_fragment>
         float eElev = vLacWorldPos.y;
         float eSlope = 1.0 - clamp(normalize(vLacWorldNormal).y, 0.0, 1.0);
-        float eContour = (1.0 - smoothstep(0.010, 0.032, abs(fract(eElev * 0.42) - 0.5))) * smoothstep(0.75, 2.6, eElev);
-        vec2 eDustCell = floor(vLacWorldPos.xz * 7.5);
-        float eDust = step(0.983, lacHash21(eDustCell)) * smoothstep(0.25, 4.0, eElev);
+        float eCamDist = length(cameraPosition - vLacWorldPos);
+        float eNearFade = 1.0 - smoothstep(42.0, 145.0, eCamDist);
+        float eContourFade = 1.0 - smoothstep(65.0, 185.0, eCamDist);
+        float eContourAA = max(fwidth(eElev * 0.36), 0.012);
+        float eContour = (1.0 - smoothstep(0.008, 0.008 + eContourAA * 2.2, abs(fract(eElev * 0.36) - 0.5)))
+                       * smoothstep(0.85, 2.8, eElev) * eContourFade;
+        vec2 eDustCell = floor(vLacWorldPos.xz * 5.5);
+        float eDust = step(0.986, lacHash21(eDustCell)) * smoothstep(0.25, 4.0, eElev) * eNearFade;
         float eRidgeSilver = smoothstep(5.2, 13.0, eElev) * smoothstep(0.18, 0.46, eSlope);
-        totalEmissiveRadiance += vec3(0.76, 0.54, 0.18) * (eContour * 0.08 + eDust * 0.18) * uGoldBrightness
-                               + vec3(0.42, 0.56, 0.62) * eRidgeSilver * 0.09 * uIridescenceIntensity;`,
+        totalEmissiveRadiance += vec3(0.78, 0.56, 0.20) * (eContour * 0.08 + eDust * 0.16) * uGoldBrightness
+                               + vec3(0.38, 0.58, 0.64) * eRidgeSilver * 0.10 * uIridescenceIntensity;`,
       );
   };
 
@@ -1213,11 +1235,14 @@ export function createInlayMaterialSuite(
 
   const darkStonePlinth = scope.trackMaterial(
     new THREE.MeshPhysicalMaterial({
-      color: 0x151112,
-      roughness: 0.48,
-      metalness: 0.08,
-      clearcoat: 0.65,
-      clearcoatRoughness: 0.22,
+      color: 0x160f0d,
+      ...(rosewoodTex.bumpMap ? { bumpMap: rosewoodTex.bumpMap } : {}),
+      ...(fineLacquerRoughMap ? { roughnessMap: fineLacquerRoughMap } : {}),
+      bumpScale: 0.014,
+      roughness: 0.42,
+      metalness: 0.12,
+      clearcoat: 0.78,
+      clearcoatRoughness: 0.18,
     }),
   );
 
@@ -1334,10 +1359,13 @@ export function createInlayMaterialSuite(
   const lacquerTerrain = scope.trackMaterial(
     new THREE.MeshPhysicalMaterial({
       vertexColors: true,
-      roughness: 0.46,
-      metalness: 0.12,
-      clearcoat: 0.85,
-      clearcoatRoughness: 0.14,
+      ...(rosewoodTex.bumpMap ? { bumpMap: rosewoodTex.bumpMap } : {}),
+      ...(fineLacquerRoughMap ? { roughnessMap: fineLacquerRoughMap } : {}),
+      bumpScale: 0.012,
+      roughness: 0.62,
+      metalness: 0.10,
+      clearcoat: 0.45,
+      clearcoatRoughness: 0.28,
     }),
   );
   attachMaiRaTerrainShader(lacquerTerrain, sharedUniforms);
@@ -1353,7 +1381,7 @@ export function createInlayMaterialSuite(
     { mat: vermilionLacquer, baseClearcoat: 1.0, baseRough: 0.08 },
     { mat: hoanhPhiPlaque, baseClearcoat: 1.0, baseRough: 0.08 },
     { mat: mirrorWater, baseClearcoat: 1.0, baseRough: 0.05 },
-    { mat: lacquerTerrain, baseClearcoat: 0.85, baseRough: 0.14 },
+    { mat: lacquerTerrain, baseClearcoat: 0.45, baseRough: 0.28 },
   ];
 
   const nacreMaterials = [nacreIridescent, nacreFlameRed, nacreJadeEmerald, nacreSilverMoon];

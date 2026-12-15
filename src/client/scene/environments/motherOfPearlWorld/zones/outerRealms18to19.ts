@@ -80,7 +80,7 @@ export function buildOuterRealms18to19(
     kalan.position.set(cx, cy - 0.1, cz);
     kalan.rotation.y = -Math.PI * 0.58;
 
-    // Carved two-tier sandstone-and-gold Cham plinth
+    // Carved two-tier sandstone, gilded lacquer & mother-of-pearl Cham plinth
     const base1 = new THREE.Mesh(
       ctx.scope.trackGeometry(new THREE.BoxGeometry(10.8, 1.3, 10.8)),
       ctx.materials.darkStonePlinth,
@@ -89,6 +89,20 @@ export function buildOuterRealms18to19(
     base1.receiveShadow = true;
     base1.castShadow = true;
     kalan.add(base1);
+
+    const base1GoldFoot = new THREE.Mesh(
+      ctx.scope.trackGeometry(new THREE.BoxGeometry(11.06, 0.12, 11.06)),
+      ctx.materials.goldLeaf24K,
+    );
+    base1GoldFoot.position.y = 0.08;
+    kalan.add(base1GoldFoot);
+
+    const base1NacreBand = new THREE.Mesh(
+      ctx.scope.trackGeometry(new THREE.BoxGeometry(10.94, 0.26, 10.94)),
+      ctx.materials.nacreIridescent,
+    );
+    base1NacreBand.position.y = 0.72;
+    kalan.add(base1NacreBand);
 
     const base2 = new THREE.Mesh(
       ctx.scope.trackGeometry(new THREE.BoxGeometry(9.2, 0.72, 9.2)),

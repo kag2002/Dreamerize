@@ -104,6 +104,22 @@ export function buildOuterRealms10to12(
       [8.8, 3.6],
     ];
     for (const [px, pw] of pierConfigs) {
+      // Stepped lacquer base plinth (Đế) with 24K gold-leaf trim
+      const pierBase = new THREE.Mesh(
+        ctx.scope.trackGeometry(new THREE.BoxGeometry(pw + 0.36, 0.52, 6.56)),
+        ctx.materials.darkStonePlinth,
+      );
+      pierBase.position.set(px, 0.26, 0);
+      pierBase.receiveShadow = true;
+      ngoMon.add(pierBase);
+
+      const baseGoldTrim = new THREE.Mesh(
+        ctx.scope.trackGeometry(new THREE.BoxGeometry(pw + 0.42, 0.11, 6.62)),
+        ctx.materials.goldLeaf24K,
+      );
+      baseGoldTrim.position.set(px, 0.54, 0);
+      ngoMon.add(baseGoldTrim);
+
       const pier = new THREE.Mesh(
         ctx.scope.trackGeometry(new THREE.BoxGeometry(pw, 4.4, 6.2)),
         ctx.materials.darkStonePlinth,
@@ -113,15 +129,42 @@ export function buildOuterRealms10to12(
       pier.receiveShadow = true;
       ngoMon.add(pier);
 
+      // Ornate vermilion lacquer & 24K gold-framed facade panels + nacre medallions (North & South)
+      const panelW = Math.max(1.2, pw - 0.72);
+      const medallionR = Math.min(0.58, panelW * 0.28);
+      for (const zSign of [-1, 1]) {
+        const goldFrame = new THREE.Mesh(
+          ctx.scope.trackGeometry(new THREE.BoxGeometry(panelW, 2.55, 0.12)),
+          ctx.materials.goldLeaf24K,
+        );
+        goldFrame.position.set(px, 2.35, zSign * 3.12);
+        ngoMon.add(goldFrame);
+
+        const vermilionPanel = new THREE.Mesh(
+          ctx.scope.trackGeometry(new THREE.BoxGeometry(panelW - 0.24, 2.28, 0.15)),
+          ctx.materials.vermilionLacquer,
+        );
+        vermilionPanel.position.set(px, 2.35, zSign * 3.13);
+        ngoMon.add(vermilionPanel);
+
+        const nacreMedallion = new THREE.Mesh(
+          ctx.scope.trackGeometry(new THREE.CylinderGeometry(medallionR, medallionR, 0.08, 16)),
+          ctx.materials.nacreIridescent,
+        );
+        nacreMedallion.rotation.x = Math.PI / 2;
+        nacreMedallion.position.set(px, 2.35, zSign * 3.21);
+        ngoMon.add(nacreMedallion);
+      }
+
       const pearlTrim = new THREE.Mesh(
-        ctx.scope.trackGeometry(new THREE.BoxGeometry(pw + 0.08, 0.34, 6.32)),
+        ctx.scope.trackGeometry(new THREE.BoxGeometry(pw + 0.12, 0.36, 6.34)),
         ctx.materials.nacreIridescent,
       );
       pearlTrim.position.set(px, 4.18, 0);
       ngoMon.add(pearlTrim);
     }
 
-    // Upper stone lintel deck & battlements crowning all 3 arches
+    // Upper stone lintel deck & battlements crowning all 3 arches + gilded cornices
     const deckSlab = new THREE.Mesh(
       ctx.scope.trackGeometry(new THREE.BoxGeometry(21.4, 1.05, 6.8)),
       ctx.materials.darkStonePlinth,
@@ -129,6 +172,15 @@ export function buildOuterRealms10to12(
     deckSlab.position.y = 4.92;
     deckSlab.castShadow = true;
     ngoMon.add(deckSlab);
+
+    for (const cy of [4.44, 5.44]) {
+      const deckGoldCornice = new THREE.Mesh(
+        ctx.scope.trackGeometry(new THREE.BoxGeometry(21.66, 0.12, 7.02)),
+        ctx.materials.goldLeaf24K,
+      );
+      deckGoldCornice.position.y = cy;
+      ngoMon.add(deckGoldCornice);
+    }
 
     // Gilded imperial horizontal front signboard plaque ("NGO MON") crowning the central arch
     const ngoMonPlaqueFrame = new THREE.Mesh(

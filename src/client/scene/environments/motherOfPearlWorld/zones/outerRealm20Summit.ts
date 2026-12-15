@@ -74,7 +74,7 @@ export function buildOuterRealm20Summit(
     hall.position.set(hx, hy - 0.1, hz);
     hall.rotation.y = 0.22;
 
-    // Two-tier imperial carved stone & mother-of-pearl foundation terrace
+    // Two-tier imperial carved stone & mother-of-pearl foundation terrace with 24K gold moldings
     const base1 = new THREE.Mesh(
       ctx.scope.trackGeometry(new THREE.BoxGeometry(15.4, 1.45, 11.2)),
       ctx.materials.darkStonePlinth,
@@ -83,6 +83,15 @@ export function buildOuterRealm20Summit(
     base1.receiveShadow = true;
     base1.castShadow = true;
     hall.add(base1);
+
+    for (const cy of [0.08, 1.44]) {
+      const terraceGoldTrim = new THREE.Mesh(
+        ctx.scope.trackGeometry(new THREE.BoxGeometry(15.66, 0.12, 11.46)),
+        ctx.materials.goldLeaf24K,
+      );
+      terraceGoldTrim.position.y = cy;
+      hall.add(terraceGoldTrim);
+    }
 
     const base2 = new THREE.Mesh(
       ctx.scope.trackGeometry(new THREE.BoxGeometry(13.8, 0.65, 9.6)),
@@ -119,7 +128,7 @@ export function buildOuterRealm20Summit(
       hall.add(dragonCrest);
     }
 
-    // Crimson imperial throne pavilion back wall & central golden Ngai Vang throne dais
+    // Crimson imperial throne pavilion back wall (360° detailed) & central golden Ngai Vang throne dais
     const backWall = new THREE.Mesh(
       ctx.scope.trackGeometry(new THREE.BoxGeometry(11.6, 4.4, 1.2)),
       ctx.materials.vermilionLacquer,
@@ -128,12 +137,43 @@ export function buildOuterRealm20Summit(
     backWall.castShadow = true;
     hall.add(backWall);
 
+    // Rear facade 24K gold-leaf panel frame & mother-of-pearl medallion (eliminates blank rear wall)
+    const rearGoldFrame = new THREE.Mesh(
+      ctx.scope.trackGeometry(new THREE.BoxGeometry(8.4, 3.1, 0.12)),
+      ctx.materials.goldLeaf24K,
+    );
+    rearGoldFrame.position.set(0, 4.25, -4.02);
+    hall.add(rearGoldFrame);
+
+    const rearVermilionInset = new THREE.Mesh(
+      ctx.scope.trackGeometry(new THREE.BoxGeometry(7.9, 2.65, 0.15)),
+      ctx.materials.vermilionLacquer,
+    );
+    rearVermilionInset.position.set(0, 4.25, -4.03);
+    hall.add(rearVermilionInset);
+
+    const rearNacreMedallion = new THREE.Mesh(
+      ctx.scope.trackGeometry(new THREE.CylinderGeometry(0.95, 0.95, 0.08, 20)),
+      ctx.materials.nacreIridescent,
+    );
+    rearNacreMedallion.rotation.x = Math.PI / 2;
+    rearNacreMedallion.position.set(0, 4.25, -4.11);
+    hall.add(rearNacreMedallion);
+
     const throneScreen = new THREE.Mesh(
       ctx.scope.trackGeometry(new THREE.BoxGeometry(5.8, 3.2, 0.32)),
       ctx.materials.goldLeaf24K,
     );
     throneScreen.position.set(0, 3.85, -2.55);
     hall.add(throneScreen);
+
+    const throneNacreEmblem = new THREE.Mesh(
+      ctx.scope.trackGeometry(new THREE.CylinderGeometry(0.85, 0.85, 0.08, 20)),
+      ctx.materials.nacreIridescent,
+    );
+    throneNacreEmblem.rotation.x = Math.PI / 2;
+    throneNacreEmblem.position.set(0, 4.05, -2.37);
+    hall.add(throneNacreEmblem);
 
     const throneDais = new THREE.Mesh(
       ctx.scope.trackGeometry(new THREE.BoxGeometry(3.2, 0.95, 2.2)),

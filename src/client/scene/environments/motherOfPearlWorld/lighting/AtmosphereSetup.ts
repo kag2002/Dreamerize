@@ -85,10 +85,10 @@ export function createNightLanternPMREM(
     disposableMats.push(mat);
   };
 
-  // Warm lantern reflection softboxes (front-left, front-right, and core axis)
-  addPanel(12, 5.5, 0xffb347, 2.8, [12, 6, 12], [0, 0, 0]);
-  addPanel(10, 5.0, 0xff9a34, 2.4, [-12, 5, 11], [0, 0, 0]);
-  addPanel(18, 2.8, 0xf5cc70, 1.9, [0, 14, -4], [0, 0, 0]);
+  // Warm lantern reflection softboxes (tempered so dark lacquer ground stays deep obsidian, not beige)
+  addPanel(12, 5.5, 0xffb347, 1.75, [12, 6, 12], [0, 0, 0]);
+  addPanel(10, 5.0, 0xff9a34, 1.55, [-12, 5, 11], [0, 0, 0]);
+  addPanel(18, 2.8, 0xf5cc70, 1.25, [0, 14, -4], [0, 0, 0]);
 
   // Cool silver-blue moonlight bounce strip (upper-left) to spark turquoise/violet iridescence
   addPanel(11, 7.5, 0x8cb8f0, 2.3, [-14, 13, -10], [0, 0, 0]);

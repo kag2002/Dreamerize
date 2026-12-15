@@ -109,6 +109,13 @@ export function buildOuterRealms16to17(
     plinth.castShadow = true;
     gate.add(plinth);
 
+    const plinthGoldBase = new THREE.Mesh(
+      ctx.scope.trackGeometry(new THREE.BoxGeometry(16.92, 0.14, 10.52)),
+      ctx.materials.goldLeaf24K,
+    );
+    plinthGoldBase.position.y = 0.08;
+    gate.add(plinthGoldBase);
+
     const nacreTrim = new THREE.Mesh(
       ctx.scope.trackGeometry(new THREE.BoxGeometry(16.8, 0.24, 10.4)),
       ctx.materials.nacreIridescent,
@@ -125,6 +132,23 @@ export function buildOuterRealms16to17(
       sideWall.position.set(wx, 3.45, 0);
       sideWall.castShadow = true;
       gate.add(sideWall);
+
+      for (const zSign of [-1, 1]) {
+        const wallGoldFrame = new THREE.Mesh(
+          ctx.scope.trackGeometry(new THREE.BoxGeometry(1.75, 2.5, 0.1)),
+          ctx.materials.goldLeaf24K,
+        );
+        wallGoldFrame.position.set(wx, 3.45, zSign * 2.72);
+        gate.add(wallGoldFrame);
+
+        const wallMedallion = new THREE.Mesh(
+          ctx.scope.trackGeometry(new THREE.CylinderGeometry(0.56, 0.56, 0.08, 16)),
+          ctx.materials.nacreIridescent,
+        );
+        wallMedallion.rotation.x = Math.PI / 2;
+        wallMedallion.position.set(wx, 3.45, zSign * 2.78);
+        gate.add(wallMedallion);
+      }
     }
 
     // Grand horizontal imperial "Dai Thanh Mon" gilded plaque over the center portal
@@ -313,7 +337,7 @@ export function buildOuterRealms16to17(
     market.name = 'ChoNoi_NamBo_BenThuyen';
     market.position.set(mx, my - 0.1, mz);
 
-    // Timber market wharf deck & stone river-wall embankment
+    // Timber market wharf deck & stone river-wall embankment with gilded lacquer & nacre inlay trims
     const wharfBase = new THREE.Mesh(
       ctx.scope.trackGeometry(new THREE.BoxGeometry(13.8, 1.45, 7.6)),
       ctx.materials.darkStonePlinth,
@@ -321,6 +345,20 @@ export function buildOuterRealms16to17(
     wharfBase.position.y = 0.25;
     wharfBase.receiveShadow = true;
     market.add(wharfBase);
+
+    const wharfNacreBand = new THREE.Mesh(
+      ctx.scope.trackGeometry(new THREE.BoxGeometry(13.94, 0.24, 7.74)),
+      ctx.materials.nacreIridescent,
+    );
+    wharfNacreBand.position.y = 0.55;
+    market.add(wharfNacreBand);
+
+    const wharfGoldCornice = new THREE.Mesh(
+      ctx.scope.trackGeometry(new THREE.BoxGeometry(14.34, 0.11, 8.14)),
+      ctx.materials.goldLeaf24K,
+    );
+    wharfGoldCornice.position.y = 0.92;
+    market.add(wharfGoldCornice);
 
     const timberDeck = new THREE.Mesh(
       ctx.scope.trackGeometry(new THREE.BoxGeometry(14.2, 0.28, 8.0)),

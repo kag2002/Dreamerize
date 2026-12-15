@@ -101,7 +101,7 @@ export function buildOuterRealms6to9(
     pagoda.name = 'BaoThap_CuuPhamLienHoa';
     pagoda.position.set(px, py - 0.06, pz);
 
-    // Three-tier carved stone & gold-inlaid octagonal plinth
+    // Three-tier carved stone, gilded lacquer & mother-of-pearl octagonal plinth
     for (let s = 0; s < 3; s++) {
       const rad = 7.4 - s * 1.1;
       const stepMesh = new THREE.Mesh(
@@ -112,6 +112,22 @@ export function buildOuterRealms6to9(
       stepMesh.receiveShadow = true;
       stepMesh.castShadow = true;
       pagoda.add(stepMesh);
+
+      const tierGoldRim = new THREE.Mesh(
+        ctx.scope.trackGeometry(new THREE.CylinderGeometry(rad * 0.975, rad * 0.985, 0.09, 8)),
+        ctx.materials.goldLeaf24K,
+      );
+      tierGoldRim.position.y = 0.5 + s * 0.5;
+      pagoda.add(tierGoldRim);
+
+      if (s === 1) {
+        const tierNacreBand = new THREE.Mesh(
+          ctx.scope.trackGeometry(new THREE.CylinderGeometry(rad * 0.99, rad * 1.005, 0.22, 8)),
+          ctx.materials.nacreIridescent,
+        );
+        tierNacreBand.position.y = 0.26 + s * 0.5;
+        pagoda.add(tierNacreBand);
+      }
     }
 
     // 9 diminishing stories with octagonal carved walls, gilded windows & curved eave roofs

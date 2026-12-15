@@ -108,10 +108,10 @@ export function createNightSkyAndMoon(
       fog: false,
       uniforms: {
         uTime,
-        uZenithColor: { value: new THREE.Color(0x03050c) },
-        uMidColor: { value: new THREE.Color(0x080d1c) },
-        uHorizonColor: { value: new THREE.Color(0x1b1524) },
-        uWarmMistColor: { value: new THREE.Color(0x211722) },
+        uZenithColor: { value: new THREE.Color(0x0c1428) },
+        uMidColor: { value: new THREE.Color(0x14203b) },
+        uHorizonColor: { value: new THREE.Color(0x1f192c) },
+        uWarmMistColor: { value: new THREE.Color(0x261b28) },
         uMoonDir: { value: moonDir },
       },
       vertexShader: `
@@ -180,12 +180,15 @@ export function createNightSkyAndMoon(
                             * (1.0 - smoothstep(0.68, 0.96, h));
 
             float moonAlign = max(0.0, dot(dir, normalize(uMoonDir)));
-            vec3 inkCloudCol = mix(vec3(0.07, 0.11, 0.22), vec3(0.26, 0.35, 0.52), pow(moonAlign, 3.0));
-            col = mix(col, inkCloudCol, cloudMask * 0.52);
+            // Lacquerware clouds: deep indigo-ebony core with subtle gilded rim & mother-of-pearl sheen near moon
+            vec3 inkCloudCol = mix(vec3(0.04, 0.06, 0.13), vec3(0.20, 0.30, 0.42), pow(moonAlign, 4.0));
+            float cloudEdge = smoothstep(0.46, 0.62, c1 * 0.72 + c2 * 0.28) * (1.0 - smoothstep(0.64, 0.80, c1 * 0.72 + c2 * 0.28));
+            inkCloudCol += vec3(0.32, 0.24, 0.11) * cloudEdge * (0.35 + 0.65 * pow(moonAlign, 3.0));
+            col = mix(col, inkCloudCol, cloudMask * 0.48);
 
-            // Soft atmospheric moon scatter glow in sky dome
-            float moonScatter = pow(moonAlign, 10.0) * 0.28 + pow(moonAlign, 42.0) * 0.24;
-            col += vec3(0.42, 0.54, 0.76) * moonScatter;
+            // Focused pearl-gold atmospheric moon halo (avoids flat grey sky wash)
+            float moonScatter = pow(moonAlign, 22.0) * 0.16 + pow(moonAlign, 72.0) * 0.24;
+            col += mix(vec3(0.36, 0.48, 0.66), vec3(0.72, 0.64, 0.48), pow(moonAlign, 18.0)) * moonScatter;
           }
 
           gl_FragColor = vec4(col, 1.0);

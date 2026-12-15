@@ -104,6 +104,22 @@ export function buildOuterRealm13Harbor(
       [7.4, 4.4],
     ];
     for (const [px, pw] of pierConfigs) {
+      // Stepped lacquer base plinth (Đế) with 24K gold-leaf trim
+      const pierBase = new THREE.Mesh(
+        ctx.scope.trackGeometry(new THREE.BoxGeometry(pw + 0.44, 0.56, 6.24)),
+        ctx.materials.darkStonePlinth,
+      );
+      pierBase.position.set(px, 0.28, 0);
+      pierBase.receiveShadow = true;
+      seaGate.add(pierBase);
+
+      const baseGoldTrim = new THREE.Mesh(
+        ctx.scope.trackGeometry(new THREE.BoxGeometry(pw + 0.5, 0.12, 6.3)),
+        ctx.materials.goldLeaf24K,
+      );
+      baseGoldTrim.position.set(px, 0.58, 0);
+      seaGate.add(baseGoldTrim);
+
       const pier = new THREE.Mesh(
         ctx.scope.trackGeometry(new THREE.BoxGeometry(pw, 4.6, 5.8)),
         ctx.materials.darkStonePlinth,
@@ -113,15 +129,40 @@ export function buildOuterRealm13Harbor(
       pier.receiveShadow = true;
       seaGate.add(pier);
 
+      // Ornate vermilion lacquer & 24K gold-framed facade panels + nacre medallions (North & South)
+      for (const zSign of [-1, 1]) {
+        const goldFrame = new THREE.Mesh(
+          ctx.scope.trackGeometry(new THREE.BoxGeometry(pw - 0.85, 2.75, 0.12)),
+          ctx.materials.goldLeaf24K,
+        );
+        goldFrame.position.set(px, 2.45, zSign * 2.92);
+        seaGate.add(goldFrame);
+
+        const vermilionPanel = new THREE.Mesh(
+          ctx.scope.trackGeometry(new THREE.BoxGeometry(pw - 1.15, 2.45, 0.15)),
+          ctx.materials.vermilionLacquer,
+        );
+        vermilionPanel.position.set(px, 2.45, zSign * 2.93);
+        seaGate.add(vermilionPanel);
+
+        const nacreMedallion = new THREE.Mesh(
+          ctx.scope.trackGeometry(new THREE.CylinderGeometry(0.68, 0.68, 0.08, 16)),
+          ctx.materials.nacreIridescent,
+        );
+        nacreMedallion.rotation.x = Math.PI / 2;
+        nacreMedallion.position.set(px, 2.45, zSign * 3.01);
+        seaGate.add(nacreMedallion);
+      }
+
       const abaloneBand = new THREE.Mesh(
-        ctx.scope.trackGeometry(new THREE.BoxGeometry(pw + 0.12, 0.36, 5.92)),
+        ctx.scope.trackGeometry(new THREE.BoxGeometry(pw + 0.14, 0.38, 5.94)),
         ctx.materials.nacreIridescent,
       );
       abaloneBand.position.set(px, 4.35, 0);
       seaGate.add(abaloneBand);
     }
 
-    // Archway lintel deck bridging the wide central sea gate
+    // Archway lintel deck bridging the wide central sea gate + gilded upper/lower cornices
     const lintelDeck = new THREE.Mesh(
       ctx.scope.trackGeometry(new THREE.BoxGeometry(19.6, 1.05, 6.2)),
       ctx.materials.darkStonePlinth,
@@ -129,6 +170,15 @@ export function buildOuterRealm13Harbor(
     lintelDeck.position.y = 5.1;
     lintelDeck.castShadow = true;
     seaGate.add(lintelDeck);
+
+    for (const cy of [4.62, 5.62]) {
+      const lintelGoldCornice = new THREE.Mesh(
+        ctx.scope.trackGeometry(new THREE.BoxGeometry(19.86, 0.12, 6.42)),
+        ctx.materials.goldLeaf24K,
+      );
+      lintelGoldCornice.position.y = cy;
+      seaGate.add(lintelGoldCornice);
+    }
 
     // Gilded royal horizontal signboard plaques on both North & South facades
     for (const zSign of [-1, 1]) {

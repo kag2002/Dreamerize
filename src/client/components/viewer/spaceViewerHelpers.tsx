@@ -23,6 +23,39 @@ export const NOCTURNAL_SPACE_SLUGS = new Set([
   'mother-of-pearl-world',
 ]);
 
+/** Worlds with fixed art-directed lighting/sky where Time-of-Day presets do not apply. */
+export const TIME_OF_DAY_UNSUPPORTED_SLUGS = new Set([
+  'kaleidoscope-sanctuary',
+  'celestial-piano-sanctuary',
+  'infinity-sea',
+  'mother-of-pearl-world',
+  'dong-ho-world',
+  'cosmic-blackhole',
+  'infinity-castle',
+  'lantern-night',
+  'ceramic-world',
+]);
+
+/** Worlds where generic outdoor weather presets (rain/mist/fireflies) do not apply. */
+export const WEATHER_UNSUPPORTED_SLUGS = new Set([
+  'kaleidoscope-sanctuary',
+  'celestial-piano-sanctuary',
+  'infinity-sea',
+  'mother-of-pearl-world',
+  'dong-ho-world',
+  'cosmic-blackhole',
+  'infinity-castle',
+  'lantern-night',
+]);
+
+export function supportsTimeOfDay(slug: string): boolean {
+  return !TIME_OF_DAY_UNSUPPORTED_SLUGS.has(normalizeBuiltInSlug(slug));
+}
+
+export function supportsWeather(slug: string): boolean {
+  return !WEATHER_UNSUPPORTED_SLUGS.has(normalizeBuiltInSlug(slug));
+}
+
 export function getDefaultAtmosphereHour(slug: string): number {
   const norm = normalizeBuiltInSlug(slug);
   if (NOCTURNAL_SPACE_SLUGS.has(norm)) return 22;

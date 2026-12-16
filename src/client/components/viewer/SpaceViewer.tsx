@@ -92,6 +92,8 @@ import {
   parseSpaceConfig,
   QUALITY_TIER_STORAGE_KEY,
   readStoredQualityTier,
+  supportsTimeOfDay,
+  supportsWeather,
   type PhotoFilterMode,
   type WindChimeInteractiveSpace,
   type WindChimeMood,
@@ -3066,6 +3068,8 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
                   atmosphereTime={atmosphereTime}
                   atmosphereWeather={atmosphereWeather}
                   qualityTier={qualityTier}
+                  showTimeOfDay={supportsTimeOfDay(activeSlug)}
+                  showWeather={supportsWeather(activeSlug)}
                   onSelectTimePreset={handleSelectTimePreset}
                   onSelectWeatherPreset={handleSelectWeatherPreset}
                   onSelectQualityTier={handleSelectQualityTier}

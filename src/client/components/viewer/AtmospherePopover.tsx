@@ -25,6 +25,8 @@ export interface AtmospherePopoverProps {
   atmosphereTime: number;
   atmosphereWeather: AtmosphereWeather;
   qualityTier: QualityTier;
+  showTimeOfDay?: boolean;
+  showWeather?: boolean;
   onSelectTimePreset: (hour: number) => void;
   onSelectWeatherPreset: (weather: AtmosphereWeather) => void;
   onSelectQualityTier: (tier: QualityTier) => void;
@@ -50,6 +52,8 @@ export const AtmospherePopover: React.FC<AtmospherePopoverProps> = ({
   atmosphereTime,
   atmosphereWeather,
   qualityTier,
+  showTimeOfDay = true,
+  showWeather = true,
   onSelectTimePreset,
   onSelectWeatherPreset,
   onSelectQualityTier,
@@ -91,58 +95,74 @@ export const AtmospherePopover: React.FC<AtmospherePopoverProps> = ({
         vp={vp}
         isTouchUi={isTouchUi}
         icon={<CloudSun size={15} color={HUD_COLORS.textSecondary} />}
-        title={isVi ? 'Thời gian & Thời tiết' : 'Atmosphere & Quality'}
+        title={
+          showTimeOfDay && showWeather
+            ? isVi
+              ? 'Thời gian & Thời tiết'
+              : 'Atmosphere & Quality'
+            : showWeather
+              ? isVi
+                ? 'Thời tiết & Đồ họa'
+                : 'Weather & Quality'
+              : isVi
+                ? 'Đồ họa & Tùy biến'
+                : 'Quality & Style'
+        }
         closeAriaLabel={isVi ? 'Đóng bảng không khí' : 'Close atmosphere panel'}
         onClose={onClose}
       />
 
-      <div>
-        <HudSectionLabel>{isVi ? 'Thời gian' : 'Time of Day'}</HudSectionLabel>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '5px' }}>
-          {ATMOSPHERE_TIME_PRESETS.map((preset) => {
-            const active = Math.abs(atmosphereTime - preset.hour) < 0.1;
-            return (
-              <button
-                key={preset.id}
-                type="button"
-                data-testid={`atmosphere-time-${preset.id}`}
-                className="hud-ctrl-btn"
-                onClick={() => onSelectTimePreset(preset.hour)}
-                style={pillStyle(active)}
-              >
-                <span style={{ color: active ? '#fbbf24' : HUD_COLORS.textSecondary, display: 'inline-flex' }}>
-                  {renderTimePresetIcon(preset.id)}
-                </span>
-                <span>{isVi ? preset.label : preset.labelEn}</span>
-              </button>
-            );
-          })}
+      {showTimeOfDay && (
+        <div>
+          <HudSectionLabel>{isVi ? 'Thời gian' : 'Time of Day'}</HudSectionLabel>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '5px' }}>
+            {ATMOSPHERE_TIME_PRESETS.map((preset) => {
+              const active = Math.abs(atmosphereTime - preset.hour) < 0.1;
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  data-testid={`atmosphere-time-${preset.id}`}
+                  className="hud-ctrl-btn"
+                  onClick={() => onSelectTimePreset(preset.hour)}
+                  style={pillStyle(active)}
+                >
+                  <span style={{ color: active ? '#fbbf24' : HUD_COLORS.textSecondary, display: 'inline-flex' }}>
+                    {renderTimePresetIcon(preset.id)}
+                  </span>
+                  <span>{isVi ? preset.label : preset.labelEn}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
-      </div>
+      )}
 
-      <div>
-        <HudSectionLabel>{isVi ? 'Thời tiết' : 'Weather'}</HudSectionLabel>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '5px' }}>
-          {ATMOSPHERE_WEATHER_PRESETS.map((preset) => {
-            const active = atmosphereWeather === preset.id;
-            return (
-              <button
-                key={preset.id}
-                type="button"
-                data-testid={`atmosphere-weather-${preset.id}`}
-                className="hud-ctrl-btn"
-                onClick={() => onSelectWeatherPreset(preset.id)}
-                style={pillStyle(active)}
-              >
-                <span style={{ color: active ? '#38bdf8' : HUD_COLORS.textSecondary, display: 'inline-flex' }}>
-                  {renderWeatherPresetIcon(preset.id)}
-                </span>
-                <span>{isVi ? preset.label : preset.labelEn}</span>
-              </button>
-            );
-          })}
+      {showWeather && (
+        <div>
+          <HudSectionLabel>{isVi ? 'Thời tiết' : 'Weather'}</HudSectionLabel>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '5px' }}>
+            {ATMOSPHERE_WEATHER_PRESETS.map((preset) => {
+              const active = atmosphereWeather === preset.id;
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  data-testid={`atmosphere-weather-${preset.id}`}
+                  className="hud-ctrl-btn"
+                  onClick={() => onSelectWeatherPreset(preset.id)}
+                  style={pillStyle(active)}
+                >
+                  <span style={{ color: active ? '#38bdf8' : HUD_COLORS.textSecondary, display: 'inline-flex' }}>
+                    {renderWeatherPresetIcon(preset.id)}
+                  </span>
+                  <span>{isVi ? preset.label : preset.labelEn}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
-      </div>
+      )}
 
       <div>
         <HudSectionLabel>{isVi ? 'Chất lượng đồ họa' : 'Graphics Quality'}</HudSectionLabel>

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { applyVietnamPhotoTexture } from '../../../textures/vietnamPhotoPbrTextures';
 import {
   createDongSonBronzeTextures,
   createRedEmblemSailTexture,
@@ -636,14 +637,17 @@ function buildHeroicReliefAndMemoryGallery(ctx: VietnamBuilderContext): THREE.Me
   }
   wallGeo.computeVertexNormals();
   wallGeo.translate(rx, ry + 8.0, rz);
-  const reliefMat = new THREE.MeshStandardMaterial({
-    color: '#7a5d42',
-    map: ctx.pbr.granite.map,
-    normalMap: ctx.pbr.granite.normalMap,
-    normalScale: new THREE.Vector2(2.2, 2.2),
-    roughness: 0.72,
-    metalness: 0.25
-  });
+  const reliefMat = applyVietnamPhotoTexture(
+    new THREE.MeshStandardMaterial({
+      color: '#a88a6a',
+      normalMap: ctx.pbr.granite.normalMap,
+      normalScale: new THREE.Vector2(2.2, 2.2),
+      roughness: 0.76,
+      metalness: 0.18
+    }),
+    'mossyAncientStone',
+    { repeatX: 3, repeatY: 2, bumpScale: 0.32 }
+  );
   ctx.extraMaterials.push(reliefMat);
   reliefGroup.add(new THREE.Mesh(wallGeo, reliefMat));
 
@@ -1009,12 +1013,15 @@ function buildDienBienAndBachDang(ctx: VietnamBuilderContext): THREE.MeshStandar
     cragParts.push(rock);
   }
   // FIX DBP-03: Authentic Northwest red-basalt highland earth-rock (#6b533e) instead of sci-fi navy blue #253658!
-  const cragMat = new THREE.MeshStandardMaterial({
-    color: '#6b533e',
-    map: ctx.pbr.granite.map,
-    normalMap: ctx.pbr.granite.normalMap,
-    roughness: 0.90
-  });
+  const cragMat = applyVietnamPhotoTexture(
+    new THREE.MeshStandardMaterial({
+      color: '#9c7d60',
+      normalMap: ctx.pbr.granite.normalMap,
+      roughness: 0.90
+    }),
+    'highlandGranite',
+    { repeatX: 3, repeatY: 3, bumpScale: 0.36 }
+  );
   ctx.extraMaterials.push(cragMat);
   dbGroup.add(new THREE.Mesh(mergeNormalized(cragParts), cragMat));
 

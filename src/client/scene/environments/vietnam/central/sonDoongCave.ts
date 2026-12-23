@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { applyVietnamPhotoTexture } from '../../../textures/vietnamPhotoPbrTextures';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { buildHoiAnAncientTownComplex } from '../hoiAnAncientTownBuilder';
 import {
@@ -783,18 +784,21 @@ function buildSonDoongCave(
   });
   ctx.extraMaterials.push(cavePoolMat);
   // FIX SD-03: True Cave Chiaroscuro (fog: false, envMapIntensity: 0.015!) - crisp wet fractured cave rock framing bright doline!
-  const darkCaveRockMat = new THREE.MeshStandardMaterial({
-    color: '#1b1d1c',
-    map: ctx.pbr.granite.map,
-    normalMap: ctx.pbr.granite.normalMap,
-    normalScale: new THREE.Vector2(4.2, 4.2),
-    roughnessMap: ctx.pbr.granite.roughnessMap,
-    roughness: 0.94,
-    metalness: 0.01,
-    envMapIntensity: 0.012,
-    fog: false,
-    side: THREE.DoubleSide
-  });
+  const darkCaveRockMat = applyVietnamPhotoTexture(
+    new THREE.MeshStandardMaterial({
+      color: '#3c403e',
+      normalMap: ctx.pbr.granite.normalMap,
+      normalScale: new THREE.Vector2(4.2, 4.2),
+      roughnessMap: ctx.pbr.granite.roughnessMap,
+      roughness: 0.84,
+      metalness: 0.02,
+      envMapIntensity: 0.015,
+      fog: false,
+      side: THREE.DoubleSide
+    }),
+    'caveStalactite',
+    { repeatX: 4, repeatY: 4, bumpScale: 0.45 }
+  );
   darkCaveRockMat.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vCaveWorldPos;')
@@ -947,17 +951,20 @@ float caveFbm(vec3 p) {
     );
   })(sunlitMossMat.onBeforeCompile);
   // Damp dark mineral travertine/calcite inside cave (linear dark tone, fog: false, low env reflection!)
-  const calciteMat = new THREE.MeshStandardMaterial({
-    color: '#2c2822',
-    map: ctx.pbr.granite.map,
-    normalMap: ctx.pbr.granite.normalMap,
-    normalScale: new THREE.Vector2(1.8, 1.8),
-    roughnessMap: ctx.pbr.granite.roughnessMap,
-    roughness: 0.90,
-    metalness: 0.02,
-    envMapIntensity: 0.03,
-    fog: false
-  });
+  const calciteMat = applyVietnamPhotoTexture(
+    new THREE.MeshStandardMaterial({
+      color: '#4c463d',
+      normalMap: ctx.pbr.granite.normalMap,
+      normalScale: new THREE.Vector2(1.8, 1.8),
+      roughnessMap: ctx.pbr.granite.roughnessMap,
+      roughness: 0.82,
+      metalness: 0.02,
+      envMapIntensity: 0.03,
+      fog: false
+    }),
+    'caveStalactite',
+    { repeatX: 2, repeatY: 2, bumpScale: 0.34 }
+  );
   const pearlMat = ctx.materials.whitePlaster;
   ctx.extraMaterials.push(darkCaveRockMat, sunlitMossMat, calciteMat);
 

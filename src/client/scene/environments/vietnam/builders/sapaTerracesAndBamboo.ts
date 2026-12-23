@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { applyVietnamPhotoTexture } from '../../../textures/vietnamPhotoPbrTextures';
 import {
   getVietnamHeritageHeight
 } from '../../../shaders/vietnamHeritageShader';
@@ -312,11 +313,15 @@ export function buildSapaRiceTerraces(this: VietnamHeritageScene, pbr: ReturnTyp
       bundParts.push(buildTerraceRibbon(stepIdx, 0.65, 0.78, 0.16, 24, -104, -22, true));
     }
     if (bundParts.length > 0) {
-      const bundMat = new THREE.MeshStandardMaterial({
-        color: '#462d18',
-        roughness: 0.94,
-        metalness: 0.02
-      });
+      const bundMat = applyVietnamPhotoTexture(
+        new THREE.MeshStandardMaterial({
+          color: '#a38968',
+          roughness: 0.94,
+          metalness: 0.02
+        }),
+        'highlandTerrain',
+        { repeatX: 2, repeatY: 2, bumpScale: 0.24 }
+      );
       this.extraMaterials.push(bundMat);
       const bundMesh = new THREE.Mesh(mergeNormalized(bundParts), bundMat);
       bundMesh.name = 'SapaTerraceBundLips';

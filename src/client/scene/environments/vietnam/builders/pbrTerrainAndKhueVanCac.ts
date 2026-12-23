@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { applyVietnamPhotoTexture } from '../../../textures/vietnamPhotoPbrTextures';
 import {
   buildChunkedTerrainGroup
 } from '../../../framework/TerrainChunkBuilder';
@@ -105,15 +106,18 @@ export function createPbrAssets(this: VietnamHeritageScene, renderer?: THREE.Web
   }
 
 export function createSharedMaterials(this: VietnamHeritageScene, pbr: ReturnType<typeof this.createPbrAssets>): VietnamSharedMaterials {
-    const stone = new THREE.MeshStandardMaterial({
-      color: '#dfd6c5',
-      map: pbr.stone.map,
-      normalMap: pbr.stone.normalMap,
-      roughnessMap: pbr.stone.roughnessMap,
-      aoMap: pbr.stone.aoMap,
-      roughness: 0.72,
-      metalness: 0.05
-    });
+    const stone = applyVietnamPhotoTexture(
+      new THREE.MeshStandardMaterial({
+        color: '#ebe4d6',
+        normalMap: pbr.stone.normalMap,
+        roughnessMap: pbr.stone.roughnessMap,
+        aoMap: pbr.stone.aoMap,
+        roughness: 0.78,
+        metalness: 0.04
+      }),
+      'mossyAncientStone',
+      { repeatX: 2, repeatY: 2, bumpScale: 0.26 }
+    );
     const whitePlaster = new THREE.MeshStandardMaterial({
       color: '#f2eadc',
       map: pbr.plaster.map,
@@ -136,48 +140,63 @@ export function createSharedMaterials(this: VietnamHeritageScene, pbr: ReturnTyp
       roughness: 0.42,
       metalness: 0.08
     });
-    const darkWood = new THREE.MeshStandardMaterial({
-      color: '#a87c5a',
-      map: pbr.timber.map,
-      normalMap: pbr.timber.normalMap,
-      roughnessMap: pbr.timber.roughnessMap,
-      roughness: 0.64,
-      metalness: 0.04
-    });
-    const darkIronwood = new THREE.MeshStandardMaterial({
-      color: '#9a7052',
-      map: pbr.timber.map,
-      normalMap: pbr.timber.normalMap,
-      roughnessMap: pbr.timber.roughnessMap,
-      roughness: 0.66,
-      metalness: 0.04
-    });
-    const terracottaRoof = new THREE.MeshStandardMaterial({
-      color: '#b24c32',
-      map: pbr.terracotta.map,
-      normalMap: pbr.terracotta.normalMap,
-      roughnessMap: pbr.terracotta.roughnessMap,
-      roughness: 0.66,
-      side: THREE.DoubleSide
-    });
-    const darkRoof = new THREE.MeshStandardMaterial({
-      color: '#384546',
-      map: pbr.darkRoof.map,
-      normalMap: pbr.darkRoof.normalMap,
-      roughnessMap: pbr.darkRoof.roughnessMap,
-      roughness: 0.66,
-      side: THREE.DoubleSide
-    });
+    const darkWood = applyVietnamPhotoTexture(
+      new THREE.MeshStandardMaterial({
+        color: '#c29876',
+        normalMap: pbr.timber.normalMap,
+        roughnessMap: pbr.timber.roughnessMap,
+        roughness: 0.64,
+        metalness: 0.04
+      }),
+      'darkIronwood',
+      { repeatX: 2, repeatY: 2, bumpScale: 0.22 }
+    );
+    const darkIronwood = applyVietnamPhotoTexture(
+      new THREE.MeshStandardMaterial({
+        color: '#b08666',
+        normalMap: pbr.timber.normalMap,
+        roughnessMap: pbr.timber.roughnessMap,
+        roughness: 0.66,
+        metalness: 0.04
+      }),
+      'darkIronwood',
+      { repeatX: 2, repeatY: 2, bumpScale: 0.24 }
+    );
+    const terracottaRoof = applyVietnamPhotoTexture(
+      new THREE.MeshStandardMaterial({
+        color: '#d47456',
+        normalMap: pbr.terracotta.normalMap,
+        roughnessMap: pbr.terracotta.roughnessMap,
+        roughness: 0.7,
+        side: THREE.DoubleSide
+      }),
+      'terracottaRoof',
+      { repeatX: 2, repeatY: 2, bumpScale: 0.24 }
+    );
+    const darkRoof = applyVietnamPhotoTexture(
+      new THREE.MeshStandardMaterial({
+        color: '#526264',
+        normalMap: pbr.darkRoof.normalMap,
+        roughnessMap: pbr.darkRoof.roughnessMap,
+        roughness: 0.68,
+        side: THREE.DoubleSide
+      }),
+      'terracottaRoof',
+      { repeatX: 2, repeatY: 2, bumpScale: 0.24 }
+    );
     // Fixes S1: authentic mortarless rubbed Chăm brick instead of barrel roof tiles!
-    const chamBrick = new THREE.MeshStandardMaterial({
-      color: '#e6c8ba',
-      map: pbr.chamBrick.map,
-      normalMap: pbr.chamBrick.normalMap,
-      roughnessMap: pbr.chamBrick.roughnessMap,
-      aoMap: pbr.chamBrick.aoMap,
-      roughness: 0.82,
-      metalness: 0.03
-    });
+    const chamBrick = applyVietnamPhotoTexture(
+      new THREE.MeshStandardMaterial({
+        color: '#dfa78f',
+        normalMap: pbr.chamBrick.normalMap,
+        roughnessMap: pbr.chamBrick.roughnessMap,
+        aoMap: pbr.chamBrick.aoMap,
+        roughness: 0.84,
+        metalness: 0.03
+      }),
+      'agedBrick',
+      { repeatX: 2, repeatY: 2, bumpScale: 0.28 }
+    );
     const marseilleBrick = new THREE.MeshStandardMaterial({
       color: '#f2ded4',
       map: pbr.marseilleBrick.map,
@@ -188,15 +207,18 @@ export function createSharedMaterials(this: VietnamHeritageScene, pbr: ReturnTyp
       metalness: 0.03
     });
     // FIX CCHN-04: Warm weathered terracotta-brick tone (#d4a88e) for Hanoi Flag Tower, Đoan Môn & Khuê Văn Các (not cold grey!)
-    const weatheredImperialBrick = new THREE.MeshStandardMaterial({
-      color: '#d4a88e',
-      map: pbr.imperialBrick.map,
-      normalMap: pbr.imperialBrick.normalMap,
-      roughnessMap: pbr.imperialBrick.roughnessMap,
-      aoMap: pbr.imperialBrick.aoMap,
-      roughness: 0.86,
-      metalness: 0.03
-    });
+    const weatheredImperialBrick = applyVietnamPhotoTexture(
+      new THREE.MeshStandardMaterial({
+        color: '#dfb79e',
+        normalMap: pbr.imperialBrick.normalMap,
+        roughnessMap: pbr.imperialBrick.roughnessMap,
+        aoMap: pbr.imperialBrick.aoMap,
+        roughness: 0.86,
+        metalness: 0.03
+      }),
+      'agedBrick',
+      { repeatX: 2, repeatY: 2, bumpScale: 0.26 }
+    );
     // FIX DL-05: Authentic rich rust-red honeycomb laterite (*đá ong đỏ nâu rỉ sắt*, #b87354) for Đường Lâm & Đền Hùng!
     const lateriteHoneycomb = new THREE.MeshStandardMaterial({
       color: '#b87354',
@@ -207,36 +229,48 @@ export function createSharedMaterials(this: VietnamHeritageScene, pbr: ReturnTyp
       roughness: 0.90,
       metalness: 0.02
     });
-    const agedPlaster = new THREE.MeshStandardMaterial({
-      color: '#dad7ce',
-      map: pbr.agedPlaster.map,
-      normalMap: pbr.agedPlaster.normalMap,
-      roughnessMap: pbr.agedPlaster.roughnessMap,
-      roughness: 0.88
-    });
-    const agedYellowPlaster = new THREE.MeshStandardMaterial({
-      color: '#efe0b4',
-      map: pbr.agedPlaster.map,
-      normalMap: pbr.agedPlaster.normalMap,
-      roughnessMap: pbr.agedPlaster.roughnessMap,
-      roughness: 0.84
-    });
-    const mossyPlaster = new THREE.MeshStandardMaterial({
-      color: '#c2c0b6',
-      map: pbr.agedPlaster.map,
-      normalMap: pbr.agedPlaster.normalMap,
-      roughnessMap: pbr.agedPlaster.roughnessMap,
-      roughness: 0.92
-    });
-    const batTrangFloor = new THREE.MeshStandardMaterial({
-      color: '#ebd8cf',
-      map: pbr.batTrangFloor.map,
-      normalMap: pbr.batTrangFloor.normalMap,
-      roughnessMap: pbr.batTrangFloor.roughnessMap,
-      aoMap: pbr.batTrangFloor.aoMap,
-      roughness: 0.80,
-      metalness: 0.02
-    });
+    const agedPlaster = applyVietnamPhotoTexture(
+      new THREE.MeshStandardMaterial({
+        color: '#e6e2d8',
+        normalMap: pbr.agedPlaster.normalMap,
+        roughnessMap: pbr.agedPlaster.roughnessMap,
+        roughness: 0.88
+      }),
+      'agedPlaster',
+      { repeatX: 2, repeatY: 2, bumpScale: 0.18 }
+    );
+    const agedYellowPlaster = applyVietnamPhotoTexture(
+      new THREE.MeshStandardMaterial({
+        color: '#f5e4b8',
+        normalMap: pbr.agedPlaster.normalMap,
+        roughnessMap: pbr.agedPlaster.roughnessMap,
+        roughness: 0.84
+      }),
+      'agedPlaster',
+      { repeatX: 2, repeatY: 2, bumpScale: 0.16 }
+    );
+    const mossyPlaster = applyVietnamPhotoTexture(
+      new THREE.MeshStandardMaterial({
+        color: '#cbc8bc',
+        normalMap: pbr.agedPlaster.normalMap,
+        roughnessMap: pbr.agedPlaster.roughnessMap,
+        roughness: 0.92
+      }),
+      'agedPlaster',
+      { repeatX: 2, repeatY: 2, bumpScale: 0.22 }
+    );
+    const batTrangFloor = applyVietnamPhotoTexture(
+      new THREE.MeshStandardMaterial({
+        color: '#ebd8cf',
+        normalMap: pbr.batTrangFloor.normalMap,
+        roughnessMap: pbr.batTrangFloor.roughnessMap,
+        aoMap: pbr.batTrangFloor.aoMap,
+        roughness: 0.80,
+        metalness: 0.02
+      }),
+      'heritagePaver',
+      { repeatX: 2, repeatY: 2, bumpScale: 0.24 }
+    );
     const thatchFiber = new THREE.MeshStandardMaterial({
       color: '#e8d9be',
       map: pbr.thatch.map,
@@ -269,14 +303,17 @@ export function createSharedMaterials(this: VietnamHeritageScene, pbr: ReturnTyp
       roughness: 0.24,
       metalness: 0.12
     });
-    const granite = new THREE.MeshStandardMaterial({
-      color: '#8e8982',
-      map: pbr.granite.map,
-      normalMap: pbr.granite.normalMap,
-      roughnessMap: pbr.granite.roughnessMap,
-      roughness: 0.82,
-      metalness: 0.05
-    });
+    const granite = applyVietnamPhotoTexture(
+      new THREE.MeshStandardMaterial({
+        color: '#b8b3aa',
+        normalMap: pbr.granite.normalMap,
+        roughnessMap: pbr.granite.roughnessMap,
+        roughness: 0.86,
+        metalness: 0.04
+      }),
+      'highlandGranite',
+      { repeatX: 3, repeatY: 3, bumpScale: 0.36 }
+    );
     const gold = new THREE.MeshStandardMaterial({
       color: '#e8b642',
       normalMap: pbr.bronzePatina.normalMap,
@@ -345,14 +382,17 @@ export function createSharedMaterials(this: VietnamHeritageScene, pbr: ReturnTyp
     lanternCore.userData.noDedupe = true;
     this.lanternSilkMaterial = lanternSilk;
     this.lanternCoreMaterial = lanternCore;
-    const bark = new THREE.MeshStandardMaterial({
-      color: '#6a523e',
-      map: pbr.bark.map,
-      normalMap: pbr.bark.normalMap,
-      normalScale: new THREE.Vector2(2.4, 2.4),
-      roughnessMap: pbr.bark.roughnessMap,
-      roughness: 0.90
-    });
+    const bark = applyVietnamPhotoTexture(
+      new THREE.MeshStandardMaterial({
+        color: '#9c846e',
+        normalMap: pbr.bark.normalMap,
+        normalScale: new THREE.Vector2(2.4, 2.4),
+        roughnessMap: pbr.bark.roughnessMap,
+        roughness: 0.90
+      }),
+      'treeBark',
+      { repeatX: 2, repeatY: 3, bumpScale: 0.34 }
+    );
     const jadeRoof = createJadeTileMaterial(darkRoof);
     const whiteMarble = createWhiteMarbleMaterial(pbr.plaster);
     const ochreSand = createOchreSandMaterial(pbr.stone);

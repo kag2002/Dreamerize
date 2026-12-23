@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { getVietnamPhotoTexture } from '../textures/vietnamPhotoPbrTextures';
 import { CLOUD_SHADOW_GLSL } from './volumetricCloudShader';
 import { clamp01, smoothstepJS } from '../vietnam/geometry/math';
 
@@ -1575,6 +1576,8 @@ export function createVietnamTerrainMaterial(sunDir: THREE.Vector3): THREE.Shade
       uCloudCoverage: { value: 0.48 },
       uMistIntensity: { value: 0.40 },
       uMistColor: { value: new THREE.Color('#e2ba91') },
+      uTerrainPhotoMap: { value: getVietnamPhotoTexture('highlandTerrain', 1, 1) },
+      uKarstPhotoMap: { value: getVietnamPhotoTexture('karstLimestone', 1, 1) },
       fogColor: { value: new THREE.Color('#d9ae89') },
       fogDensity: { value: 0.00024 }
     },
@@ -1606,6 +1609,8 @@ export function createVietnamTerrainMaterial(sunDir: THREE.Vector3): THREE.Shade
       uniform float uCloudCoverage;
       uniform float uMistIntensity;
       uniform vec3 uMistColor;
+      uniform sampler2D uTerrainPhotoMap;
+      uniform sampler2D uKarstPhotoMap;
 
       varying vec3 vWorldPos;
       varying vec3 vWorldNormal;
@@ -2022,6 +2027,29 @@ export function createVietnamTerrainMaterial(sunDir: THREE.Vector3): THREE.Shade
         float skyFresnel = pow(1.0 - max(dot(perturbN, V), 0.0), 3.4);
         vec3 skyRefl = mix(vec3(0.95, 0.72, 0.42), vec3(0.26, 0.46, 0.74), clamp(R.y * 1.3, 0.0, 1.0));
 
+        // Real-photo triplanar micro-detail blend (eliminates smooth plastic hills & slopes)
+        float photoFade = 1.0 - smoothstep(420.0, 1150.0, length(cameraPosition - vWorldPos));
+        float naturalMask = clamp((1.0 - stoneMask) * (1.0 - sapaWaterMask) * photoFade, 0.0, 1.0);
+        if (naturalMask > 0.01) {
+          vec3 triW = abs(N);
+          triW = pow(triW, vec3(3.0));
+          triW /= max(0.001, triW.x + triW.y + triW.z);
+
+          vec3 grassDetailA = texture2D(uTerrainPhotoMap, xz * 0.055).rgb;
+          vec3 grassDetailB = texture2D(uTerrainPhotoMap, xz * 0.017 + vec2(0.37, 0.71)).rgb;
+          vec3 grassPhoto = mix(grassDetailA, grassDetailB, 0.42);
+
+          vec3 rockX = texture2D(uKarstPhotoMap, vWorldPos.zy * 0.036).rgb;
+          vec3 rockZ = texture2D(uKarstPhotoMap, vWorldPos.xy * 0.036).rgb;
+          vec3 rockPhoto = rockX * triW.x + rockZ * triW.z + grassPhoto * triW.y;
+
+          float slopeAmt = smoothstep(0.92, 0.48, N.y);
+          vec3 photoSample = mix(grassPhoto, rockPhoto, slopeAmt);
+          // Overlay-style luminance & detail modulation preserving biome palette
+          vec3 detailFactor = mix(vec3(1.0), photoSample * 1.48, (0.42 + slopeAmt * 0.34) * naturalMask);
+          albedo *= detailFactor;
+        }
+
         vec3 color = albedo * (skyAmbient + bounceLight + sunColor * NdotL * 1.24);
         color += sunColor * spec * (1.0 + uBassEnergy * 0.15);
         color = mix(color, skyRefl * 0.78, clamp(sapaWaterMask * (0.14 + 0.72 * skyFresnel), 0.0, 0.80));
@@ -2114,6 +2142,8 @@ export function createVietnamBayWaterMaterial(sunDir: THREE.Vector3): THREE.Shad
       uniform vec3 uSkyTopColor;
       uniform float uMistIntensity;
       uniform vec3 uMistColor;
+      uniform sampler2D uTerrainPhotoMap;
+      uniform sampler2D uKarstPhotoMap;
       uniform float uBassEnergy;
       uniform float uTrebleEnergy;
 

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { applyVietnamPhotoTexture } from '../../../textures/vietnamPhotoPbrTextures';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { buildHoiAnAncientTownComplex } from '../hoiAnAncientTownBuilder';
 import {
@@ -581,16 +582,20 @@ function buildPhongNhaGrotto(ctx: VietnamBuilderContext): THREE.Group {
       roughness: 0.78,
       side: THREE.DoubleSide
     });
-  const cliffMat = new THREE.MeshStandardMaterial({
-    color: '#ffffff',
-    normalMap: ctx.pbr.granite.normalMap,
-    normalScale: new THREE.Vector2(4.4, 4.4),
-    roughnessMap: ctx.pbr.granite.roughnessMap,
-    roughness: 0.93,
-    metalness: 0.01,
-    envMapIntensity: 0.10,
-    vertexColors: true
-  });
+  const cliffMat = applyVietnamPhotoTexture(
+    new THREE.MeshStandardMaterial({
+      color: '#ffffff',
+      normalMap: ctx.pbr.granite.normalMap,
+      normalScale: new THREE.Vector2(4.4, 4.4),
+      roughnessMap: ctx.pbr.granite.roughnessMap,
+      roughness: 0.9,
+      metalness: 0.01,
+      envMapIntensity: 0.12,
+      vertexColors: true
+    }),
+    'karstLimestone',
+    { repeatX: 4, repeatY: 4, bumpScale: 0.42 }
+  );
   cliffMat.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vPnWorldPos;\nvarying vec3 vPnWorldNormal;')
@@ -653,17 +658,20 @@ function buildPhongNhaGrotto(ctx: VietnamBuilderContext): THREE.Group {
   };
   ctx.extraMaterials.push(cliffMat);
   // Damp dark mineral travertine for interior Phong Nha formations (never bright orange-tan!)
-  const pnCalciteMat = new THREE.MeshStandardMaterial({
-    color: '#342f26',
-    map: ctx.pbr.granite.map,
-    normalMap: ctx.pbr.granite.normalMap,
-    normalScale: new THREE.Vector2(2.0, 2.0),
-    roughnessMap: ctx.pbr.granite.roughnessMap,
-    roughness: 0.88,
-    metalness: 0.02,
-    envMapIntensity: 0.04,
-    fog: false
-  });
+  const pnCalciteMat = applyVietnamPhotoTexture(
+    new THREE.MeshStandardMaterial({
+      color: '#564e40',
+      normalMap: ctx.pbr.granite.normalMap,
+      normalScale: new THREE.Vector2(2.0, 2.0),
+      roughnessMap: ctx.pbr.granite.roughnessMap,
+      roughness: 0.82,
+      metalness: 0.02,
+      envMapIntensity: 0.04,
+      fog: false
+    }),
+    'caveStalactite',
+    { repeatX: 2, repeatY: 2, bumpScale: 0.36 }
+  );
   ctx.extraMaterials.push(pnCalciteMat);
 
   // Shaded Jade-Emerald Sông Son Grotto River Overlay (deep rich green water reflecting cave shadow, zero glare!)

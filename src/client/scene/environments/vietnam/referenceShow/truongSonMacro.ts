@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { applyVietnamPhotoTexture } from '../../../textures/vietnamPhotoPbrTextures';
 import {
   createDongSonBronzeTextures,
   createRedEmblemSailTexture,
@@ -236,12 +237,16 @@ export function buildTruongSonMonsoonGorgeMacro(
     splash.translate(wx, wy + 0.35, cz - 76.5);
     foamParts.push(splash);
   }
-  const wetKarstMat = getTsMat({
-    color: '#2c3a3f',
-    map: ctx.pbr.granite.map,
-    normalMap: ctx.pbr.granite.normalMap,
-    roughness: 0.72
-  });
+  const wetKarstMat = applyVietnamPhotoTexture(
+    new THREE.MeshStandardMaterial({
+      color: '#5a6b70',
+      normalMap: ctx.pbr.granite.normalMap,
+      roughness: 0.72
+    }),
+    'highlandGranite',
+    { repeatX: 3, repeatY: 3, bumpScale: 0.38 }
+  );
+  ctx.extraMaterials.push(wetKarstMat);
   const cascadeMat = new THREE.MeshStandardMaterial({
     color: '#dce6ee',
     emissive: new THREE.Color('#6a98b8'),

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { applyVietnamPhotoTexture } from '../../../textures/vietnamPhotoPbrTextures';
 import {
   createDongSonBronzeTextures,
   createRedEmblemSailTexture,
@@ -305,14 +306,17 @@ function buildTrangAnGoldenRiceKarst(
   }
 
   // Cool pale weathered silver-grey stratified limestone cliff faces + crisp vertical rainwater streaks + olive-emerald jungle moss
-  const karstMat = new THREE.MeshStandardMaterial({
-    color: '#b4b8ae',
-    map: ctx.pbr.granite.map,
-    normalMap: ctx.pbr.granite.normalMap,
-    normalScale: new THREE.Vector2(2.4, 2.4),
-    roughnessMap: ctx.pbr.granite.roughnessMap,
-    roughness: 0.92
-  });
+  const karstMat = applyVietnamPhotoTexture(
+    new THREE.MeshStandardMaterial({
+      color: '#c8ccc2',
+      normalMap: ctx.pbr.granite.normalMap,
+      normalScale: new THREE.Vector2(2.4, 2.4),
+      roughnessMap: ctx.pbr.granite.roughnessMap,
+      roughness: 0.9
+    }),
+    'karstLimestone',
+    { repeatX: 4, repeatY: 4, bumpScale: 0.4 }
+  );
   karstMat.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vTaWorldPos;\nvarying vec3 vTaWorldNormal;')
@@ -628,7 +632,11 @@ function buildTrangAnGoldenRiceKarst(
       shoreReedParts.push(pad);
     }
   }
-  const shoreRockMat = new THREE.MeshStandardMaterial({ color: '#5c6354', roughness: 0.88 });
+  const shoreRockMat = applyVietnamPhotoTexture(
+    new THREE.MeshStandardMaterial({ color: '#8f9686', roughness: 0.88 }),
+    'mossyAncientStone',
+    { repeatX: 2, repeatY: 2, bumpScale: 0.3 }
+  );
   const shoreReedMat = new THREE.MeshStandardMaterial({ color: '#396b2d', roughness: 0.72 });
   ctx.extraMaterials.push(shoreRockMat, shoreReedMat);
   group.add(
@@ -660,21 +668,18 @@ function buildTrangAnGoldenRiceKarst(
   const leftBankNose = createSculptedRockGeometry(9251, 4.4, 0.95, 5.2, 2);
   leftBankNose.translate(cx - 8.6, canalY - 0.25, cz + 18.2);
   fgBankParts.push(leftBankNose);
-  const fgBankMat = ctx.materialLib?.getOrCreateStandard({
-    color: '#466a2c',
-    map: ctx.pbr.granite.map,
-    normalMap: ctx.pbr.granite.normalMap,
-    roughnessMap: ctx.pbr.granite.roughnessMap,
-    roughness: 0.95,
-    envMapIntensity: 0.08
-  }) ?? new THREE.MeshStandardMaterial({
-    color: '#466a2c',
-    map: ctx.pbr.granite.map,
-    normalMap: ctx.pbr.granite.normalMap,
-    roughnessMap: ctx.pbr.granite.roughnessMap,
-    roughness: 0.95,
-    envMapIntensity: 0.08
-  });
+  const fgBankMat = applyVietnamPhotoTexture(
+    new THREE.MeshStandardMaterial({
+      color: '#9ec47c',
+      normalMap: ctx.pbr.granite.normalMap,
+      roughnessMap: ctx.pbr.granite.roughnessMap,
+      roughness: 0.94,
+      envMapIntensity: 0.08
+    }),
+    'highlandTerrain',
+    { repeatX: 2, repeatY: 2, bumpScale: 0.25 }
+  );
+  ctx.extraMaterials.push(fgBankMat);
   group.add(new THREE.Mesh(applyWorldBoxUV(mergeNormalized(fgBankParts), 3.0), fgBankMat));
 
   // Matte mossy shoreline crags tucked along the grassy bank edges + botanical fern tufts
@@ -707,21 +712,18 @@ function buildTrangAnGoldenRiceKarst(
       fgShoreLeafCards.push(plane);
     }
   }
-  const fgShoreRockMat = ctx.materialLib?.getOrCreateStandard({
-    color: '#4e5648',
-    map: ctx.pbr.granite.map,
-    normalMap: ctx.pbr.granite.normalMap,
-    roughnessMap: ctx.pbr.granite.roughnessMap,
-    roughness: 0.95,
-    envMapIntensity: 0.06
-  }) ?? new THREE.MeshStandardMaterial({
-    color: '#4e5648',
-    map: ctx.pbr.granite.map,
-    normalMap: ctx.pbr.granite.normalMap,
-    roughnessMap: ctx.pbr.granite.roughnessMap,
-    roughness: 0.95,
-    envMapIntensity: 0.06
-  });
+  const fgShoreRockMat = applyVietnamPhotoTexture(
+    new THREE.MeshStandardMaterial({
+      color: '#9aa494',
+      normalMap: ctx.pbr.granite.normalMap,
+      roughnessMap: ctx.pbr.granite.roughnessMap,
+      roughness: 0.94,
+      envMapIntensity: 0.06
+    }),
+    'mossyAncientStone',
+    { repeatX: 2, repeatY: 2, bumpScale: 0.32 }
+  );
+  ctx.extraMaterials.push(fgShoreRockMat);
   group.add(
     new THREE.Mesh(applyWorldBoxUV(mergeNormalized(fgShoreRocks), 2.2), fgShoreRockMat),
     new THREE.Mesh(mergeNormalized(fgShoreLeafCards), karstFoliageMat)

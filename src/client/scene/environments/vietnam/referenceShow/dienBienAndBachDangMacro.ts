@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { applyVietnamPhotoTexture } from '../../../textures/vietnamPhotoPbrTextures';
 import {
   createDongSonBronzeTextures,
   createRedEmblemSailTexture,
@@ -375,12 +376,15 @@ export function buildDienBienHighlandCitadelMacro(
   addBoxPart(metalParts, 1.8, 1.2, 0.12, flakX, flakY + 2.1, flakZ + 0.2, -0.35, 0, 0);
 
   // FIX DBP-02 & DBP-03: Authentic Northwest red-basalt highland earth (#6b533e) & rusted corrugated steel (#6c5b48)!
-  const cragMat = new THREE.MeshStandardMaterial({
-    color: '#6b533e',
-    map: ctx.pbr.granite.map,
-    normalMap: ctx.pbr.granite.normalMap,
-    roughness: 0.90
-  });
+  const cragMat = applyVietnamPhotoTexture(
+    new THREE.MeshStandardMaterial({
+      color: '#9c7d60',
+      normalMap: ctx.pbr.granite.normalMap,
+      roughness: 0.90
+    }),
+    'highlandGranite',
+    { repeatX: 3, repeatY: 3, bumpScale: 0.36 }
+  );
   const bagMat = new THREE.MeshStandardMaterial({ color: '#9a8262', roughness: 0.94 });
   const flareMat = new THREE.MeshStandardMaterial({
     color: '#ff3b2f',

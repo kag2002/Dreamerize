@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { applyVietnamPhotoTexture } from '../../../textures/vietnamPhotoPbrTextures';
 import {
   createDongSonBronzeTextures,
   createRedEmblemSailTexture,
@@ -140,28 +141,20 @@ export function buildDatNuocHeroicCanyonMacro(
   cliffGeo.setAttribute('color', new THREE.BufferAttribute(cliffCols, 3));
   cliffGeo.computeVertexNormals();
   cliffGeo.translate(cx, floorY - 1.5, cz - 46);
-  const reliefMat = ctx.materialLib
-    ? ctx.materialLib.getOrCreateStandard({
-        color: '#ffffff',
-        vertexColors: true,
-        map: ctx.pbr.granite.map,
-        normalMap: ctx.pbr.granite.normalMap,
-        normalScale: new THREE.Vector2(1.8, 1.8),
-        roughness: 0.90,
-        metalness: 0.05,
-        side: THREE.DoubleSide
-      })
-    : new THREE.MeshStandardMaterial({
-        color: '#ffffff',
-        vertexColors: true,
-        map: ctx.pbr.granite.map,
-        normalMap: ctx.pbr.granite.normalMap,
-        normalScale: new THREE.Vector2(1.8, 1.8),
-        roughness: 0.90,
-        metalness: 0.05,
-        side: THREE.DoubleSide
-      });
-  if (!ctx.materialLib) ctx.extraMaterials.push(reliefMat);
+  const reliefMat = applyVietnamPhotoTexture(
+    new THREE.MeshStandardMaterial({
+      color: '#ffffff',
+      vertexColors: true,
+      normalMap: ctx.pbr.granite.normalMap,
+      normalScale: new THREE.Vector2(1.8, 1.8),
+      roughness: 0.88,
+      metalness: 0.05,
+      side: THREE.DoubleSide
+    }),
+    'highlandGranite',
+    { repeatX: 3, repeatY: 2, bumpScale: 0.34 }
+  );
+  ctx.extraMaterials.push(reliefMat);
 
   // Embedded Central Đông Sơn Drum Medallion + Twin 36m Sculpted Lạc Bird & Dragon Wings + Heroic Monument Statue + Granite Plaza
   const emblemParts: THREE.BufferGeometry[] = [];

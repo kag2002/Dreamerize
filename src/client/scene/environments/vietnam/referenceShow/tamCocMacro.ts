@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { applyVietnamPhotoTexture } from '../../../textures/vietnamPhotoPbrTextures';
 import {
   createDongSonBronzeTextures,
   createRedEmblemSailTexture,
@@ -199,14 +200,17 @@ export function buildTamCocMacroValley(
       pushTcSpray(gx + Math.cos(ta) * tr, ty + h * (0.82 + rand() * 0.14), gz + Math.sin(ta) * tr, cSize, cSize * 0.85, i * 73 + tp);
     }
   }
-  const rockMat = new THREE.MeshStandardMaterial({
-    color: '#c4c8be',
-    map: ctx.pbr.granite.map,
-    normalMap: ctx.pbr.granite.normalMap,
-    normalScale: new THREE.Vector2(3.2, 3.2),
-    roughnessMap: ctx.pbr.granite.roughnessMap,
-    roughness: 0.92
-  });
+  const rockMat = applyVietnamPhotoTexture(
+    new THREE.MeshStandardMaterial({
+      color: '#d4d8ce',
+      normalMap: ctx.pbr.granite.normalMap,
+      normalScale: new THREE.Vector2(3.2, 3.2),
+      roughnessMap: ctx.pbr.granite.roughnessMap,
+      roughness: 0.9
+    }),
+    'karstLimestone',
+    { repeatX: 4, repeatY: 4, bumpScale: 0.42 }
+  );
   rockMat.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vTcWorldPos;\nvarying vec3 vTcWorldNormal;')
@@ -253,12 +257,15 @@ export function buildTamCocMacroValley(
          diffuseColor.rgb *= mix(paleCliffTint, deepJungleTint, jungleMask);`
       );
   };
-  const mossMat = new THREE.MeshStandardMaterial({
-    color: '#36502e',
-    map: ctx.pbr.granite.map,
-    normalMap: ctx.pbr.granite.normalMap,
-    roughness: 0.86
-  });
+  const mossMat = applyVietnamPhotoTexture(
+    new THREE.MeshStandardMaterial({
+      color: '#6b855e',
+      normalMap: ctx.pbr.granite.normalMap,
+      roughness: 0.86
+    }),
+    'highlandTerrain',
+    { repeatX: 3, repeatY: 3, bumpScale: 0.28 }
+  );
   const tcFoliageMat = new THREE.MeshStandardMaterial({
     map: ctx.pbr.leafAtlas,
     alphaTest: 0.42,
@@ -508,7 +515,11 @@ export function buildTamCocMacroValley(
     }
   }
   if (bundEarthParts.length > 0) {
-    const bundGrassMat = new THREE.MeshStandardMaterial({ color: '#4d5c2b', roughness: 0.90 });
+    const bundGrassMat = applyVietnamPhotoTexture(
+      new THREE.MeshStandardMaterial({ color: '#7e9158', roughness: 0.90 }),
+      'highlandTerrain',
+      { repeatX: 2, repeatY: 2, bumpScale: 0.22 }
+    );
     ctx.extraMaterials.push(bundGrassMat);
     group.add(new THREE.Mesh(mergeNormalized(bundEarthParts), bundGrassMat));
   }

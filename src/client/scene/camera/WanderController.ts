@@ -72,10 +72,22 @@ export class WanderController {
   private poiDwellTimer: number = 0;
   private currentDwellDuration: number = 25.0; // 20 - 40s
   private totalElapsedTime: number = 0;
+  private orbitPhase: number = 0;
   private altitudeOffset: number = 0;
   private cinematicMode: boolean = false;
   private cinematicLateralPhase: number = 0;
   private speedScale: number = 1.0;
+
+  // Reusable zero-allocation quaternion/vector scratchpad for 60fps slerp
+  private readonly orientationQuat: THREE.Quaternion = new THREE.Quaternion();
+  private readonly targetQuat: THREE.Quaternion = new THREE.Quaternion();
+  private readonly forwardQuat: THREE.Quaternion = new THREE.Quaternion();
+  private readonly centerQuat: THREE.Quaternion = new THREE.Quaternion();
+  private readonly lookMatrix: THREE.Matrix4 = new THREE.Matrix4();
+  private readonly tmpOrigin: THREE.Vector3 = new THREE.Vector3(0, 0, 0);
+  private readonly tmpUp: THREE.Vector3 = new THREE.Vector3(0, 1, 0);
+  private readonly tmpLookTarget: THREE.Vector3 = new THREE.Vector3();
+  private readonly tmpEuler: THREE.Euler = new THREE.Euler(0, 0, 0, 'YXZ');
 
   constructor(
     camera: THREE.PerspectiveCamera,
@@ -90,8 +102,8 @@ export class WanderController {
     this.lookAheadTime = options.lookAheadTime ?? 2.5; // 2.5s lookahead
     this.minClearance = options.minClearance ?? 3.0; // >= 3.0m safety clearance
     this.cruiseClearance = options.cruiseClearance ?? 7.5;
-    this.maxRoll = options.maxRoll ?? 0.045; // Very subtle ~2.5 deg wing tilt on gentle arcs
-    this.rollFactor = options.rollFactor ?? 0.22;
+    this.maxRoll = options.maxRoll ?? 0; // Horizon locked (roll = 0)
+    this.rollFactor = options.rollFactor ?? 0;
 
     const deg85Rad = (85 * Math.PI) / 180;
     this.minPitch = options.minPitch ?? -deg85Rad;
@@ -146,8 +158,10 @@ export class WanderController {
     this.camera.rotation.order = 'YXZ';
     this.yaw = this.camera.rotation.y;
     this.pitch = this.camera.rotation.x;
-    this.roll = this.camera.rotation.z;
+    this.roll = 0;
     this.previousYaw = this.yaw;
+    this.tmpEuler.set(this.pitch, this.yaw, 0, 'YXZ');
+    this.orientationQuat.setFromEuler(this.tmpEuler);
     this.resetLookOffset();
 
     // Derive initial horizontal velocity from camera yaw
@@ -299,7 +313,10 @@ export class WanderController {
   }
 
   /**
-   * Updates autonomous flight steering, POI sequencing, lookahead clearance, and aerodynamic banking.
+   * Updates First-Person Orbit-Figure-8 camera trajectory:
+   * - Position: smooth Figure-8 orbit around map center with safe boundary clamping & low-amplitude Y sine wave
+   * - Orientation: horizon-locked (roll = 0), forward-dominant slow quaternion slerp with gentle wing-only center glance
+   * - Anti-repetition: slow incommensurate phase drift on Y wave, Figure-8 expansion, rotation, and center-glance timing
    */
   public update(deltaTime: number, space?: ISpace): void {
     const dt = Math.min(deltaTime, 0.1);
@@ -312,295 +329,160 @@ export class WanderController {
     let posY = this.camera.position.y;
     const posZ = this.camera.position.z;
 
-    // 1. Calculate current horizontal heading
-    let vx = this.velocity.x;
-    let vz = this.velocity.z;
-    const horizontalSpeed = Math.hypot(vx, vz);
-
-    let headingX = 0;
-    let headingZ = -1;
-    if (horizontalSpeed > 0.001) {
-      headingX = vx / horizontalSpeed;
-      headingZ = vz / horizontalSpeed;
-    }
-
-    // Right vector relative to heading (heading rotated 90 deg clockwise in XZ)
-    const rightX = -headingZ;
-    const rightZ = headingX;
-
-    // 2. Reynolds Wander Steering Force (smoother spline drift in Cinematic Tour)
-    const jitterScale = this.cinematicMode ? 0.3 : 1.0;
-    const radiusScale = this.cinematicMode ? 0.65 : 1.0;
-    const wanderWeight = this.cinematicMode ? 0.95 : 1.5;
-
-    this.wanderAngle += (Math.random() - 0.5) * this.wanderJitterRate * jitterScale * dt;
-
-    // Projected circle center
-    const circleCenterX = headingX * this.wanderDistance;
-    const circleCenterZ = headingZ * this.wanderDistance;
-
-    // Point on projected circle
-    const effectiveRadius = this.wanderRadius * radiusScale;
-    const circleOffsetX =
-      Math.cos(this.wanderAngle) * effectiveRadius * rightX +
-      Math.sin(this.wanderAngle) * effectiveRadius * headingX;
-    const circleOffsetZ =
-      Math.cos(this.wanderAngle) * effectiveRadius * rightZ +
-      Math.sin(this.wanderAngle) * effectiveRadius * headingZ;
-
-    const wanderTargetX = circleCenterX + circleOffsetX;
-    const wanderTargetZ = circleCenterZ + circleOffsetZ;
-    const wanderTargetDist = Math.hypot(wanderTargetX, wanderTargetZ);
-
-    let steerWanderX = 0;
-    let steerWanderZ = 0;
-    if (wanderTargetDist > 0.001) {
-      steerWanderX = (wanderTargetX / wanderTargetDist) * wanderWeight;
-      steerWanderZ = (wanderTargetZ / wanderTargetDist) * wanderWeight;
-    }
-
-    // 3. Scenic Points of Interest (POIs) Attraction Sequencer
-    let steerPoiX = 0;
-    let steerPoiZ = 0;
-    const pois: IPointOfInterest[] = space?.getPointsOfInterest ? space.getPointsOfInterest() : [];
-    let activePoi: IPointOfInterest | null = null;
-    let distToPoi = Infinity;
-
-    if (pois.length > 0) {
-      this.poiDwellTimer += dt;
-      const targetPoi = pois[this.currentPoiIndex % pois.length];
-      activePoi = targetPoi;
-      const baseDwell = targetPoi.dwellTime > 0 ? targetPoi.dwellTime : this.currentDwellDuration;
-      const poiTargetDuration = this.cinematicMode ? baseDwell + 2.5 : baseDwell;
-
-      const toPoiX = targetPoi.position.x - posX;
-      const toPoiZ = targetPoi.position.z - posZ;
-      distToPoi = Math.hypot(toPoiX, toPoiZ);
-
-      // Transition to next POI if dwell timer expires or close enough after linger
-      const earlyAdvance = this.cinematicMode
-        ? distToPoi < 10.0 && this.poiDwellTimer > Math.max(poiTargetDuration * 0.75, 14.5)
-        : distToPoi < 8.0 && this.poiDwellTimer > 12.0;
-
-      if (this.poiDwellTimer > poiTargetDuration || earlyAdvance) {
-        this.currentPoiIndex = (this.currentPoiIndex + 1) % pois.length;
-        this.poiDwellTimer = 0;
-        // Randomize next dwell duration between 20s and 40s
-        this.currentDwellDuration = 20.0 + Math.random() * 20.0;
-      }
-
-      if (distToPoi > 0.001) {
-        if (this.cinematicMode && distToPoi < 18.0) {
-          // Gentle orbital spline linger around POI vantage
-          const tangentX = -toPoiZ / distToPoi;
-          const tangentZ = toPoiX / distToPoi;
-          const radialPull = ((distToPoi - 11.0) / 11.0) * 1.1;
-          steerPoiX = (toPoiX / distToPoi) * radialPull + tangentX * 1.45;
-          steerPoiZ = (toPoiZ / distToPoi) * radialPull + tangentZ * 1.45;
-        } else {
-          // Blend attraction force toward POI
-          const poiWeight = this.cinematicMode ? 2.1 : 1.6;
-          steerPoiX = (toPoiX / distToPoi) * poiWeight;
-          steerPoiZ = (toPoiZ / distToPoi) * poiWeight;
-        }
-      }
-    }
-
-    // 4. Perimeter Boundary Steering
-    let steerBoundX = 0;
-    let steerBoundZ = 0;
+    // 1. Safe map bounds & center
+    let centerX = 0;
+    let centerZ = 0;
+    let boundRadius = 48;
     if (space?.getWanderBounds) {
       const bounds = space.getWanderBounds();
-      const centerX = bounds.center ? bounds.center.x : 0;
-      const centerZ = bounds.center ? bounds.center.z : 0;
-      const radius = bounds.radius > 0 ? bounds.radius : 50;
+      centerX = bounds.center ? bounds.center.x : 0;
+      centerZ = bounds.center ? bounds.center.z : 0;
+      boundRadius = bounds.radius > 0 ? bounds.radius : 48;
+    }
+    const safeRadius = Math.max(8, boundRadius * 0.86);
 
-      const distFromCenter = Math.hypot(posX - centerX, posZ - centerZ);
-      const softThreshold = radius * 0.75;
+    // 2. Advance Orbit-Figure-8 phase & slow incommensurate phase drifts (anti-repetition)
+    const angularSpeed = effectiveCruiseSpeed / Math.max(14, safeRadius * 0.9);
+    this.orbitPhase += angularSpeed * dt;
+    const u = this.orbitPhase;
 
-      if (distFromCenter > softThreshold) {
-        const penetration = (distFromCenter - softThreshold) / (radius - softThreshold);
-        const toCenterX = (centerX - posX) / distFromCenter;
-        const toCenterZ = (centerZ - posZ) / distFromCenter;
-        const boundaryWeight = Math.min(penetration * 4.0, 5.0);
-        steerBoundX = toCenterX * boundaryWeight;
-        steerBoundZ = toCenterZ * boundaryWeight;
-      }
+    const phaseDriftAmp = u * 0.137; // Slowly breathes Figure-8 wing expansion/contraction
+    const phaseDriftRot = u * 0.089; // Slowly precesses Figure-8 orientation across the map
+    const phaseDriftY = u * 0.173; // Slowly shifts vertical sine wave phase
+    const phaseDriftGlance = u * 0.119; // Slowly shifts center-glance timing each loop
+
+    // Figure-8 local coordinates: pinches near center, expands gracefully out to both wings
+    const wingAmpX = safeRadius * (0.72 + 0.14 * Math.sin(phaseDriftAmp));
+    const wingAmpZ = safeRadius * (0.44 + 0.12 * Math.cos(phaseDriftAmp * 0.83));
+    const localX = wingAmpX * Math.sin(u);
+    const localZ = wingAmpZ * Math.sin(2 * u + 0.25 * Math.sin(phaseDriftAmp));
+
+    // Rotate Figure-8 slowly over loops so no two passes trace the exact same path
+    const cosRot = Math.cos(phaseDriftRot);
+    const sinRot = Math.sin(phaseDriftRot);
+    const targetX = centerX + (localX * cosRot - localZ * sinRot);
+    const targetZ = centerZ + (localX * sinRot + localZ * cosRot);
+
+    // Smoothly steer horizontal velocity toward the Figure-8 trajectory (zero sudden snaps)
+    const toTargetX = targetX - posX;
+    const toTargetZ = targetZ - posZ;
+    const distToTarget = Math.hypot(toTargetX, toTargetZ);
+
+    let vx = this.velocity.x;
+    let vz = this.velocity.z;
+    if (distToTarget > 0.01) {
+      const desiredVx = (toTargetX / distToTarget) * Math.min(effectiveCruiseSpeed, distToTarget * 0.95);
+      const desiredVz = (toTargetZ / distToTarget) * Math.min(effectiveCruiseSpeed, distToTarget * 0.95);
+      const steerAlpha = 1 - Math.exp(-1.45 * dt);
+      vx += (desiredVx - vx) * steerAlpha;
+      vz += (desiredVz - vz) * steerAlpha;
     }
 
-    // 5. Combine horizontal steering forces + subtle forward-dominant bird-like arc
-    const carveWave =
-      Math.sin(this.totalElapsedTime * 0.20) * 0.75 +
-      Math.cos(this.totalElapsedTime * 0.09 + 0.9) * 0.45;
-    const carveStrength = this.cinematicMode ? 0.16 : 0.28;
-    const steerCarveX = rightX * carveWave * carveStrength;
-    const steerCarveZ = rightZ * carveWave * carveStrength;
-
-    const totalSteerX = steerWanderX + steerPoiX + steerBoundX + steerCarveX;
-    const totalSteerZ = steerWanderZ + steerPoiZ + steerBoundZ + steerCarveZ;
-
-    vx += totalSteerX * dt;
-    vz += totalSteerZ * dt;
-
-    const lingerFactor =
-      this.cinematicMode && distToPoi < 16.0
-        ? 0.45 + 0.55 * Math.min(1.0, Math.max(0.0, (distToPoi - 6.0) / 10.0))
-        : 1.0;
-    // Slight bird-glide airspeed modulation: faster on gentle swoops down, calmer when climbing thermals
-    const swoopBoost = Math.max(0.86, Math.min(1.16, 1.0 - this.velocity.y * 0.035));
-    const desiredSpeed = effectiveCruiseSpeed * lingerFactor * swoopBoost;
-
-    const newSpeed = Math.hypot(vx, vz);
-    if (newSpeed > 0.001) {
-      vx = (vx / newSpeed) * desiredSpeed;
-      vz = (vz / newSpeed) * desiredSpeed;
+    // Clamp horizontal speed smoothly to effectiveCruiseSpeed
+    const horizSpeed = Math.hypot(vx, vz);
+    if (horizSpeed > effectiveCruiseSpeed && horizSpeed > 0.001) {
+      vx = (vx / horizSpeed) * effectiveCruiseSpeed;
+      vz = (vz / horizSpeed) * effectiveCruiseSpeed;
     }
     this.velocity.x = vx;
     this.velocity.z = vz;
 
-    // 6. Forward Look-Ahead Elevation Probe & Vertical Clearance Guarantee
-    // Probe point at t_ahead = 2.5s: P_probe = P + V * t_ahead
+    // 3. Forward Look-Ahead Terrain Probe & Low-Amplitude Y Sine Wave
     const probeX = posX + vx * this.lookAheadTime;
     const probeZ = posZ + vz * this.lookAheadTime;
-
     const currentGroundHeight = space?.getGroundHeight ? space.getGroundHeight(posX, posZ) : 0;
     const probeGroundHeight = space?.getGroundHeight ? space.getGroundHeight(probeX, probeZ) : 0;
-
     const effectiveGroundHeight = Math.max(currentGroundHeight, probeGroundHeight);
 
-    // Target cruising altitude with graceful dual-harmonic thermal swoops (bird-like rise & dip)
-    const waveOffset = this.cinematicMode
-      ? Math.sin(this.totalElapsedTime * 0.18) * 1.35 +
-        Math.sin(this.totalElapsedTime * 0.08 + 1.1) * 0.85
-      : Math.sin(this.totalElapsedTime * 0.24) * 2.3 +
-        Math.sin(this.totalElapsedTime * 0.10 + 1.3) * 1.45;
+    const waveY =
+      Math.sin(u * 1.5 + phaseDriftY) * (this.cinematicMode ? 0.9 : 1.25) +
+      Math.cos(u * 0.65 + phaseDriftY * 0.7) * 0.4;
+
     let targetY: number;
     if (space?.freeFloatWorld) {
       const pois = space.getPointsOfInterest?.();
       const activePoi =
         pois && pois.length > 0 ? pois[this.currentPoiIndex % pois.length] : null;
       const baseFloatY = activePoi?.position?.y ?? space.getSpawnPoint?.()?.position?.y ?? posY;
-      targetY = baseFloatY + this.altitudeOffset + waveOffset;
+      targetY = baseFloatY + this.altitudeOffset + waveY;
     } else {
-      targetY = effectiveGroundHeight + this.cruiseClearance + this.altitudeOffset + waveOffset;
+      targetY = effectiveGroundHeight + this.cruiseClearance + this.altitudeOffset + waveY;
     }
 
-    // Smooth vertical acceleration toward cruising altitude
     const heightDiff = targetY - posY;
-    this.velocity.y += heightDiff * 2.0 * dt;
-    // Damping on vertical speed
-    this.velocity.y *= Math.exp(-2.5 * dt);
+    this.velocity.y += heightDiff * 1.8 * dt;
+    this.velocity.y *= Math.exp(-2.6 * dt);
 
-    // Quadratic Lift Repulsion Impulse if clearance < minClearance (>= 3.0m > 1.6m)
+    // Quadratic lift safety floor: guarantee clearance >= minSafeClearance (zero ground clipping)
     const minSafeClearance = Math.max(this.minClearance, 1.6);
     const currentClearance = posY - currentGroundHeight;
     if (currentClearance < minSafeClearance) {
       const penetration = minSafeClearance - currentClearance;
-      // Quadratic lift impulse: F_lift = k * penetration^2 + damping
-      const liftImpulse = 25.0 * (penetration * penetration) + 15.0 * penetration;
-      this.velocity.y += liftImpulse * dt;
-
-      // Stop downward descent immediately
-      if (this.velocity.y < 0) {
-        this.velocity.y = 0;
-      }
-
-      // Hard safety floor: guarantee terrain clearance >= minSafeClearance
+      this.velocity.y += (25.0 * penetration * penetration + 15.0 * penetration) * dt;
+      if (this.velocity.y < 0) this.velocity.y = 0;
       if (posY < currentGroundHeight + minSafeClearance) {
         posY = currentGroundHeight + minSafeClearance;
       }
     }
 
-    // Update vertical position
     posY += this.velocity.y * dt;
-
-    // Final safety clamp: ensure clearance >= minSafeClearance at all times (zero clipping)
     if (posY < currentGroundHeight + minSafeClearance) {
       posY = currentGroundHeight + minSafeClearance;
     }
 
-    // 7. Update coordinates
+    // 4. Advance XZ position & clamp strictly within safe boundary
     let newPosX = posX + vx * dt;
     let newPosZ = posZ + vz * dt;
-
-    if (space?.getWanderBounds) {
-      const bounds = space.getWanderBounds();
-      const centerX = bounds.center ? bounds.center.x : 0;
-      const centerZ = bounds.center ? bounds.center.z : 0;
-      const maxAllowedRadius = (bounds.radius > 0 ? bounds.radius : 50) + 3.5;
-      const dx = newPosX - centerX;
-      const dz = newPosZ - centerZ;
-      const dist = Math.hypot(dx, dz);
-      if (dist > maxAllowedRadius) {
-        newPosX = centerX + (dx / dist) * maxAllowedRadius;
-        newPosZ = centerZ + (dz / dist) * maxAllowedRadius;
-      }
+    const dxCenter = newPosX - centerX;
+    const dzCenter = newPosZ - centerZ;
+    const distFromCenter = Math.hypot(dxCenter, dzCenter);
+    if (distFromCenter > safeRadius) {
+      newPosX = centerX + (dxCenter / distFromCenter) * safeRadius;
+      newPosZ = centerZ + (dzCenter / distFromCenter) * safeRadius;
     }
 
-    // 8. Natural Aerodynamic Banking Roll & Orientation
-    // Standard camera orientation: forward is -Z when yaw=0
-    const flightYaw = Math.atan2(-vx, -vz);
-    const flightPitch = -Math.max(
-      -0.35,
-      Math.min(0.35, (this.velocity.y / Math.max(effectiveCruiseSpeed, 0.5)) * 0.45)
-    );
+    // 5. Horizon-Locked (roll = 0) Forward-Dominant Orientation with Gentle Wing-Only Center Glance
+    const activeSpeed = Math.hypot(vx, vz);
+    const fwdX = activeSpeed > 0.05 ? vx / activeSpeed : -Math.sin(this.yaw);
+    const fwdZ = activeSpeed > 0.05 ? vz / activeSpeed : -Math.cos(this.yaw);
+    const fwdY = Math.max(-0.22, Math.min(0.22, (this.velocity.y / Math.max(effectiveCruiseSpeed, 0.5)) * 0.28));
 
-    let targetYaw = flightYaw;
-    let targetPitch = flightPitch;
+    // Forward look quaternion (horizon locked)
+    this.tmpLookTarget.set(fwdX, fwdY, fwdZ);
+    this.lookMatrix.lookAt(this.tmpOrigin, this.tmpLookTarget, this.tmpUp);
+    this.forwardQuat.setFromRotationMatrix(this.lookMatrix);
+    this.targetQuat.copy(this.forwardQuat);
 
-    if (this.cinematicMode && activePoi) {
-      const focusPoint = activePoi.lookAt ?? activePoi.position;
-      const lookDx = focusPoint.x - newPosX;
-      const lookDy = focusPoint.y - posY;
-      const lookDz = focusPoint.z - newPosZ;
-      const horizLookDist = Math.hypot(lookDx, lookDz);
+    // Gentle center glance ONLY on expanded wings, smoothly released back to forward
+    const normRadius = Math.min(1, distFromCenter / Math.max(1, safeRadius));
+    const wingExpansion = Math.max(0, Math.min(1, (normRadius - 0.52) / 0.36));
+    const rawGate = 0.5 + 0.5 * Math.sin(u * 2.0 + phaseDriftGlance);
+    const smoothGate = rawGate * rawGate * (3 - 2 * rawGate);
+    const glanceWeight = wingExpansion * smoothGate * (this.cinematicMode ? 0.3 : 0.24);
 
-      if (horizLookDist > 0.5) {
-        const poiYaw = Math.atan2(-lookDx, -lookDz);
-        const poiPitch = Math.max(-0.55, Math.min(0.55, Math.atan2(lookDy, horizLookDist)));
-        this.cinematicLateralPhase += dt * 0.42;
-        const breathingPan = Math.sin(this.cinematicLateralPhase) * 0.095;
-        const breathingTilt = Math.sin(this.cinematicLateralPhase * 0.65) * 0.025;
-        const focusWeight = activePoi.lookAt
-          ? Math.min(1.0, Math.max(0.4, 1.0 - Math.max(0, distToPoi - 14.0) / 85.0))
-          : Math.min(0.9, Math.max(0.25, 1.0 - Math.max(0, distToPoi - 14.0) / 65.0));
-
-        const yawToPoi =
-          ((poiYaw + breathingPan - flightYaw + 3 * Math.PI) % (2 * Math.PI)) - Math.PI;
-        targetYaw = flightYaw + yawToPoi * focusWeight;
-        targetPitch = flightPitch + (poiPitch + breathingTilt - flightPitch) * focusWeight;
-      }
+    if (glanceWeight > 0.01 && distFromCenter > 2.0) {
+      const toCenterX = (centerX - newPosX) / distFromCenter;
+      const toCenterZ = (centerZ - newPosZ) / distFromCenter;
+      const centerGroundY = space?.getGroundHeight ? space.getGroundHeight(centerX, centerZ) : 0;
+      const lookY = Math.max(-0.24, Math.min(0.18, (centerGroundY + 3.5 - posY) / Math.max(6, distFromCenter)));
+      this.tmpLookTarget.set(toCenterX, lookY, toCenterZ);
+      this.lookMatrix.lookAt(this.tmpOrigin, this.tmpLookTarget, this.tmpUp);
+      this.centerQuat.setFromRotationMatrix(this.lookMatrix);
+      this.targetQuat.slerp(this.centerQuat, glanceWeight);
     }
 
-    // Shortest angular difference between targetYaw and current yaw
-    const deltaYaw = ((targetYaw - this.yaw + 3 * Math.PI) % (2 * Math.PI)) - Math.PI;
+    // Slow quaternion slerp for calm, anti-motion-sickness gaze tracking
+    const slerpAlpha = 1 - Math.exp(-(this.cinematicMode ? 0.85 : 1.15) * dt);
+    this.orientationQuat.slerp(this.targetQuat, slerpAlpha);
 
-    // Restrained, forward-focused yaw following with gentle bird-like pitch & wing tilt
-    const yawSmoothing = 1 - Math.exp(-(this.cinematicMode ? 0.45 : 0.65) * dt);
-    const maxYawStep = (this.cinematicMode ? 0.07 : 0.09) * dt; // <= ~5.1 deg/s
-    const yawStep = Math.max(-maxYawStep, Math.min(maxYawStep, deltaYaw * yawSmoothing));
-    this.yaw += yawStep;
-
-    // Aerodynamic wing-banking roll driven by smoothed yaw rate (never spikes)
-    const smoothedYawRate = yawStep / dt;
-    const effectiveRollFactor = this.cinematicMode ? this.rollFactor * 0.65 : this.rollFactor;
-    const effectiveMaxRoll = this.cinematicMode ? this.maxRoll * 0.7 : this.maxRoll;
-    const targetRoll = -Math.max(
-      -effectiveMaxRoll,
-      Math.min(effectiveMaxRoll, smoothedYawRate * effectiveRollFactor)
-    );
-
-    const pitchSmoothing = 1 - Math.exp(-(this.cinematicMode ? 0.65 : 0.95) * dt);
-    const maxPitchStep = 0.16 * dt;
-    const pitchStep = Math.max(-maxPitchStep, Math.min(maxPitchStep, (targetPitch - this.pitch) * pitchSmoothing));
-    this.pitch += pitchStep;
-
-    const rollSmoothing = 1 - Math.exp(-2.2 * dt);
-    this.roll += (targetRoll - this.roll) * rollSmoothing;
-
+    // Extract yaw/pitch and strictly lock roll = 0 (horizon locked)
+    this.tmpEuler.setFromQuaternion(this.orientationQuat, 'YXZ');
+    this.yaw = this.tmpEuler.y;
+    this.pitch = Math.max(this.minPitch, Math.min(this.maxPitch, this.tmpEuler.x));
+    this.roll = 0;
     this.previousYaw = this.yaw;
 
-    // 9. Gently decay additive 360° free-look offset only after idle pause
+    // 6. Gently decay additive 360° free-look offset only after idle pause
     if (this.isUserLooking) {
       this.lookIdleTimer = 0;
     } else if (this.lookYawOffset !== 0 || this.lookPitchOffset !== 0) {

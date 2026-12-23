@@ -43,3 +43,7 @@ playwright/.cache/
 
 # Heavy audio assets (hosted on Cloudflare R2 via VITE_MEDIA_CDN_URL)
 public/music/
+
+# Local promo renders and heavy video exports
+/exports/
+/promo/

@@ -211,39 +211,58 @@ export const MoonGateHero: React.FC<MoonGateHeroProps> = ({
       typeof window.matchMedia === 'function' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const size = 760;
-    canvas.width = size * dpr;
-    canvas.height = size * dpr;
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    const size = 540;
+    canvas.width = Math.round(size * dpr);
+    canvas.height = Math.round(size * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
     const cx = size / 2;
     const cy = size / 2;
-    // Moon Gate diameter is ~67.5% of the 148% canvas wrapper -> outer ring radius ~257px
-    const rBase = 259;
-    const barCount = 96;
-    const ribbonPoints = 120;
+    // Moon Gate diameter is ~67.5% of the 148% canvas wrapper -> outer ring radius ~184px at size=540
+    const rBase = 184;
+    const barCount = 72;
+    const ribbonPoints = 84;
     const accent = activeMood.accentColor;
 
     let rafId = 0;
     let t = 0;
     let smoothLevel = 0;
     let bins: Uint8Array<ArrayBuffer> | null = null;
+    let isVisible = true;
+    // Cache canvas center relative to section once per resize (eliminates 450+ getBoundingClientRect calls/frame)
+    let cachedCenterX = 0;
+    let cachedCenterY = 0;
+    let cachedRadius = 240;
+
+    const updateBounds = () => {
+      const rect = canvas.getBoundingClientRect();
+      const secRect = sectionRef.current?.getBoundingClientRect();
+      if (rect.width > 0 && secRect) {
+        cachedCenterX = rect.left - secRect.left + rect.width / 2;
+        cachedCenterY = rect.top - secRect.top + rect.height / 2;
+        cachedRadius = rect.width * 0.72;
+      }
+    };
+    updateBounds();
+    window.addEventListener('resize', updateBounds);
+
+    const io = new IntersectionObserver(
+      (entries) => {
+        isVisible = entries[0]?.isIntersecting ?? true;
+      },
+      { threshold: 0.02 }
+    );
+    io.observe(canvas);
+
+    let framePtrAngle = 0;
+    let framePtrProx = 0;
 
     const getPointerAngleBoost = (theta: number): number => {
-      const ptr = pointerRef.current;
-      if (!ptr.active || !canvas) return 0;
-      const rect = canvas.getBoundingClientRect();
-      if (rect.width <= 0) return 0;
-      const dx = ptr.x - (rect.left - (sectionRef.current?.getBoundingClientRect().left ?? 0) + rect.width / 2);
-      const dy = ptr.y - (rect.top - (sectionRef.current?.getBoundingClientRect().top ?? 0) + rect.height / 2);
-      const dist = Math.hypot(dx, dy);
-      if (dist > rect.width * 0.72) return 0;
-      const ptrAngle = Math.atan2(dy, dx);
-      let diff = Math.abs(theta - ptrAngle);
+      if (framePtrProx <= 0.01) return 0;
+      let diff = Math.abs(theta - framePtrAngle);
       if (diff > Math.PI) diff = Math.PI * 2 - diff;
-      const proximity = Math.max(0, 1 - dist / (rect.width * 0.72));
-      return Math.exp(-diff * diff * 2.4) * proximity;
+      return Math.exp(-diff * diff * 2.4) * framePtrProx;
     };
 
     const drawRibbon = (
@@ -253,8 +272,7 @@ export const MoonGateHero: React.FC<MoonGateHeroProps> = ({
       lineWidth: number,
       freqMult: number,
       activeBoost: number,
-      strokeColor: string,
-      blur: number
+      strokeColor: string
     ) => {
       const pts: Array<{ x: number; y: number }> = [];
       for (let i = 0; i < ribbonPoints; i++) {
@@ -265,18 +283,17 @@ export const MoonGateHero: React.FC<MoonGateHeroProps> = ({
           const idx = Math.min(bins.length - 1, Math.floor(norm * (bins.length * 0.6)));
           binEnergy = Math.pow(bins[idx] / 255, 0.85);
         }
-        const ptrSwell = getPointerAngleBoost(theta) * 26;
+        const ptrSwell = getPointerAngleBoost(theta) * 18;
         const harmonic =
           Math.sin(theta * freqMult + t * 1.65 + phaseOffset) * 0.55 +
           Math.sin(theta * (freqMult + 4) - t * 2.4 + phaseOffset * 1.7) * 0.45;
-        const r = rBase + 5 + Math.max(0, harmonic) * ampScale + binEnergy * activeBoost + ptrSwell;
+        const r = rBase + 3.5 + Math.max(0, harmonic) * ampScale + binEnergy * activeBoost + ptrSwell;
         pts.push({
           x: cx + Math.cos(theta) * r,
           y: cy + Math.sin(theta) * r,
         });
       }
 
-      ctx.save();
       ctx.beginPath();
       for (let i = 0; i < ribbonPoints; i++) {
         const curr = pts[i];
@@ -293,19 +310,32 @@ export const MoonGateHero: React.FC<MoonGateHeroProps> = ({
       ctx.strokeStyle = strokeColor;
       ctx.globalAlpha = alpha;
       ctx.lineWidth = lineWidth;
-      ctx.shadowColor = accent;
-      ctx.shadowBlur = blur;
       ctx.stroke();
-      ctx.restore();
     };
 
     const renderFrame = () => {
-      if (document.hidden) {
+      if (!reducedMotion) {
         rafId = window.requestAnimationFrame(renderFrame);
-        return;
       }
+      if (!isVisible || document.hidden) return;
 
       ctx.clearRect(0, 0, size, size);
+
+      // Compute pointer angle & proximity once per frame (zero DOM reads)
+      const ptr = pointerRef.current;
+      if (ptr.active && cachedRadius > 0) {
+        const dx = ptr.x - cachedCenterX;
+        const dy = ptr.y - cachedCenterY;
+        const dist = Math.hypot(dx, dy);
+        if (dist < cachedRadius) {
+          framePtrAngle = Math.atan2(dy, dx);
+          framePtrProx = 1 - dist / cachedRadius;
+        } else {
+          framePtrProx = 0;
+        }
+      } else {
+        framePtrProx = 0;
+      }
 
       const analyser = analyserRef.current;
       let frameEnergy = 0;
@@ -326,17 +356,13 @@ export const MoonGateHero: React.FC<MoonGateHeroProps> = ({
 
       ctx.globalCompositeOperation = 'lighter';
 
-      // 1. Three luminous layered soundwave ribbons (outer echo + rich accent + bright white-gold core)
-      drawRibbon(0.9, 10 + smoothLevel * 12, 0.28 + smoothLevel * 0.34, 4.2, 5, 42, accent, 22);
-      drawRibbon(0, 8 + smoothLevel * 10, 0.52 + smoothLevel * 0.44, 2.4, 7, 36, accent, 14);
-      drawRibbon(2.4, 5 + smoothLevel * 8, 0.38 + smoothLevel * 0.52, 1.4, 10, 26, '#fffbeb', 10);
+      // 1. Three luminous layered soundwave ribbons (zero shadowBlur -> 10x faster)
+      drawRibbon(0.9, 7 + smoothLevel * 9, 0.22 + smoothLevel * 0.28, 6.0, 5, 30, accent);
+      drawRibbon(0, 6 + smoothLevel * 8, 0.5 + smoothLevel * 0.42, 2.2, 7, 26, accent);
+      drawRibbon(2.4, 4 + smoothLevel * 6, 0.36 + smoothLevel * 0.5, 1.2, 10, 19, '#fffbeb');
 
-      // 2. 96 luminous radial frequency spikes with glowing peak sparks
-      ctx.save();
+      // 2. 72 luminous radial frequency spikes with glowing peak sparks
       ctx.lineCap = 'round';
-      ctx.shadowColor = accent;
-      ctx.shadowBlur = audioPlaying ? 16 : 8;
-
       for (let i = 0; i < barCount; i++) {
         const theta = (i / barCount) * Math.PI * 2 - Math.PI / 2;
         const half = barCount / 2;
@@ -347,45 +373,40 @@ export const MoonGateHero: React.FC<MoonGateHeroProps> = ({
           const binIdx = Math.min(bins.length - 1, Math.floor((mirrorIdx / half) * (bins.length * 0.62)));
           mag = Math.pow(bins[binIdx] / 255, 0.85);
         } else {
-          // Lively ambient breathing wave even before clicking audio
           mag = 0.22 + 0.2 * Math.sin(theta * 5 + t * 1.8) * Math.cos(theta * 3 - t * 1.1);
         }
 
         const ptrBoost = getPointerAngleBoost(theta);
-        const barLen = (audioPlaying ? 12 + mag * 56 : 7 + Math.max(0, mag) * 20) + ptrBoost * 34;
-        const r0 = rBase + 3;
+        const barLen = (audioPlaying ? 9 + mag * 40 : 5 + Math.max(0, mag) * 14) + ptrBoost * 24;
+        const r0 = rBase + 2;
         const r1 = r0 + barLen;
         const cos = Math.cos(theta);
         const sin = Math.sin(theta);
 
         ctx.strokeStyle = accent;
-        ctx.globalAlpha = Math.min(1, (audioPlaying ? 0.48 + mag * 0.52 : 0.34 + Math.max(0, mag) * 0.36) + ptrBoost * 0.45);
-        ctx.lineWidth = audioPlaying ? 2.6 : 1.8;
+        ctx.globalAlpha = Math.min(1, (audioPlaying ? 0.46 + mag * 0.5 : 0.32 + Math.max(0, mag) * 0.34) + ptrBoost * 0.42);
+        ctx.lineWidth = audioPlaying ? 2.1 : 1.5;
         ctx.beginPath();
         ctx.moveTo(cx + cos * r0, cy + sin * r0);
         ctx.lineTo(cx + cos * r1, cy + sin * r1);
         ctx.stroke();
 
-        // Luminous peak spark at the tip of every 2nd bar or strong peaks
         if (i % 2 === 0 || mag > 0.45 || ptrBoost > 0.25) {
           ctx.fillStyle = '#fffbeb';
-          ctx.globalAlpha = Math.min(1, 0.55 + mag * 0.45 + ptrBoost * 0.45);
+          ctx.globalAlpha = Math.min(1, 0.55 + mag * 0.42 + ptrBoost * 0.4);
           ctx.beginPath();
-          ctx.arc(cx + cos * (r1 + 3), cy + sin * (r1 + 3), audioPlaying ? 1.8 + mag * 1.4 : 1.4, 0, Math.PI * 2);
+          ctx.arc(cx + cos * (r1 + 2.2), cy + sin * (r1 + 2.2), audioPlaying ? 1.4 + mag * 1.1 : 1.1, 0, Math.PI * 2);
           ctx.fill();
         }
       }
-      ctx.restore();
       ctx.globalCompositeOperation = 'source-over';
-
-      if (!reducedMotion) {
-        rafId = window.requestAnimationFrame(renderFrame);
-      }
     };
 
     renderFrame();
     return () => {
       if (rafId) window.cancelAnimationFrame(rafId);
+      io.disconnect();
+      window.removeEventListener('resize', updateBounds);
     };
   }, [audioPlaying, activeMood.accentColor]);
 
@@ -401,7 +422,7 @@ export const MoonGateHero: React.FC<MoonGateHeroProps> = ({
         audioRef.current = null;
       }
       if (audioCtxRef.current) {
-        void audioCtxRef.current.close().catch(() => {});
+        void audioCtxRef.current.close().catch(() => { });
         audioCtxRef.current = null;
       }
     };

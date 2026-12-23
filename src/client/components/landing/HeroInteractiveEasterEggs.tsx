@@ -41,16 +41,6 @@ interface ShootingStar {
   history: Array<{ x: number; y: number }>;
 }
 
-interface LyDragon {
-  x: number;
-  y: number;
-  vx: number;
-  baseY: number;
-  phase: number;
-  scale: number;
-  active: boolean;
-}
-
 interface WaterLotus {
   xFrac: number;
   depthFrac: number;
@@ -666,46 +656,6 @@ function drawLotus(
   ctx.restore();
 }
 
-// Graceful Ly Dynasty Golden Dragon (Rồng thời Lý sprite with live sinusoidal undulation)
-function drawLyDragon(
-  ctx: CanvasRenderingContext2D,
-  dragon: LyDragon,
-  frame: number,
-  sprite: HTMLCanvasElement | null
-) {
-  if (!dragon.active || !sprite || sprite.width === 0) return;
-  const dir = dragon.vx >= 0 ? 1 : -1;
-  const drawW = 340 * dragon.scale;
-  const drawH = drawW * (sprite.height / sprite.width);
-  const slices = 24;
-  const srcSliceW = sprite.width / slices;
-  const dstSliceW = drawW / slices;
-
-  ctx.save();
-  ctx.translate(dragon.x, dragon.baseY + Math.sin(dragon.phase * 0.5) * 14);
-  if (dir < 0) ctx.scale(-1, 1);
-  ctx.globalAlpha = 0.92;
-
-  // Undulate the authentic transparent Ly Dynasty dragon sprite in 24 vertical strips
-  for (let i = 0; i < slices; i++) {
-    const t = i / slices;
-    const waveY = Math.sin(dragon.phase * 1.35 - t * 5.2 + frame * 0.01) * (8.5 * dragon.scale);
-    ctx.drawImage(
-      sprite,
-      i * srcSliceW,
-      0,
-      srcSliceW + 0.5,
-      sprite.height,
-      -drawW * 0.5 + i * dstSliceW,
-      -drawH * 0.5 + waveY,
-      dstSliceW + 0.8,
-      drawH
-    );
-  }
-
-  ctx.restore();
-}
-
 export const HeroInteractiveEasterEggs: React.FC<HeroInteractiveEasterEggsProps> = ({
   mood,
   accentColor,
@@ -734,13 +684,13 @@ export const HeroInteractiveEasterEggs: React.FC<HeroInteractiveEasterEggsProps>
 
     let width = window.innerWidth;
     let height = window.innerHeight;
-    let dpr = Math.min(window.devicePixelRatio || 1, 2);
+    let dpr = Math.min(window.devicePixelRatio || 1, 1.25);
 
     const resize = () => {
       const parent = canvas.parentElement;
       width = parent ? parent.clientWidth : window.innerWidth;
       height = parent ? parent.clientHeight : window.innerHeight;
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      dpr = Math.min(window.devicePixelRatio || 1, 1.25);
       canvas.width = Math.max(1, Math.floor(width * dpr));
       canvas.height = Math.max(1, Math.floor(height * dpr));
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -816,49 +766,12 @@ export const HeroInteractiveEasterEggs: React.FC<HeroInteractiveEasterEggsProps>
       { xFrac: 0.83, depthFrac: 0.44, size: 14.5, phase: 5.2, excite: 0 },
       { xFrac: 0.92, depthFrac: 0.68, size: 13.0, phase: 0.9, excite: 0 },
     ];
-    let dragonSprite: HTMLCanvasElement | null = null;
-    if (typeof Image !== 'undefined') {
-      const rawImg = new Image();
-      rawImg.crossOrigin = 'anonymous';
-      rawImg.onload = () => {
-        const off = document.createElement('canvas');
-        off.width = rawImg.naturalWidth;
-        off.height = rawImg.naturalHeight;
-        const octx = off.getContext('2d');
-        if (!octx) return;
-        octx.drawImage(rawImg, 0, 0);
-        const imgData = octx.getImageData(0, 0, off.width, off.height);
-        const d = imgData.data;
-        for (let i = 0; i < d.length; i += 4) {
-          const lum = Math.max(d[i], d[i + 1], d[i + 2]);
-          if (lum <= 14) {
-            d[i + 3] = 0;
-          } else {
-            d[i + 3] = Math.min(255, Math.round(((lum - 14) / 140) * 255));
-          }
-        }
-        octx.putImageData(imgData, 0, 0);
-        dragonSprite = off;
-      };
-      rawImg.src = '/assets/ly-dragon-sprite.jpg';
-    }
-
-    const lyDragon: LyDragon = {
-      x: -220,
-      y: height * 0.22,
-      vx: 2.2,
-      baseY: height * 0.22,
-      phase: 0,
-      scale: 1.05,
-      active: false,
-    };
-    const MAX_TRAILS = 150;
+    const MAX_TRAILS = 95;
     let lastSpawnX = -999;
     let lastSpawnY = -999;
     let lastClickSeq = pointerRef.current.clickBurst.seq;
     let spawnCounter = 0;
     let nextMeteorFrame = 90;
-    let nextDragonFrame = 75;
 
     const pickTrailKind = (m: EasterEggMood, idx: number): RelicKind => {
       if (m === 'chill') {
@@ -1110,7 +1023,7 @@ export const HeroInteractiveEasterEggs: React.FC<HeroInteractiveEasterEggsProps>
         // Varied diagonal angle (10..38 deg downward-right, or 142..170 deg downward-left)
         const deg = flyRight ? 10 + Math.random() * 28 : 142 + Math.random() * 28;
         const angle = (deg * Math.PI) / 180;
-        const speed = 1.8 + Math.random() * 2.0;
+        const speed = 1.05 + Math.random() * 0.95;
         shootingStars.push({
           x: startX,
           y: startY,
@@ -1118,7 +1031,7 @@ export const HeroInteractiveEasterEggs: React.FC<HeroInteractiveEasterEggsProps>
           vy: Math.sin(angle) * speed,
           length: 120 + Math.random() * 140,
           life: 0,
-          maxLife: 95 + Math.floor(Math.random() * 145),
+          maxLife: 135 + Math.floor(Math.random() * 115),
           color: '#e0f2fe',
           auroraHue: '#f472b6',
           history: [],
@@ -1133,7 +1046,7 @@ export const HeroInteractiveEasterEggs: React.FC<HeroInteractiveEasterEggsProps>
         if (isFlying) {
           s.x += s.vx;
           s.y += s.vy;
-          if (s.life % 2 === 0 || s.history.length === 0) {
+          if (s.life % 4 === 0 || s.history.length === 0) {
             s.history.push({ x: s.x, y: s.y });
           }
         }
@@ -1274,26 +1187,6 @@ export const HeroInteractiveEasterEggs: React.FC<HeroInteractiveEasterEggsProps>
           l.excite = Math.max(0, l.excite - 0.025);
         }
         drawLotus(ctx, lx, ly, l.size, l.excite, 0.72 + l.excite * 0.28, frame);
-      }
-
-      // 0E. Ly Dynasty Golden Dragon (Rồng thời Lý) gliding gracefully across the sky
-      if (!lyDragon.active && frame >= nextDragonFrame) {
-        const fromLeft = Math.random() > 0.45;
-        lyDragon.active = true;
-        lyDragon.x = fromLeft ? -80 : width + 80;
-        lyDragon.vx = fromLeft ? 2.1 + Math.random() * 0.9 : -(2.1 + Math.random() * 0.9);
-        lyDragon.baseY = height * (0.14 + Math.random() * 0.22);
-        lyDragon.phase = Math.random() * Math.PI * 2;
-        lyDragon.scale = 0.92 + Math.random() * 0.26;
-      }
-      if (lyDragon.active) {
-        lyDragon.x += lyDragon.vx;
-        lyDragon.phase += 0.075;
-        drawLyDragon(ctx, lyDragon, frame, dragonSprite);
-        if ((lyDragon.vx > 0 && lyDragon.x > width + 360) || (lyDragon.vx < 0 && lyDragon.x < -360)) {
-          lyDragon.active = false;
-          nextDragonFrame = frame + 480 + Math.floor(Math.random() * 340);
-        }
       }
 
       // Handle click burst

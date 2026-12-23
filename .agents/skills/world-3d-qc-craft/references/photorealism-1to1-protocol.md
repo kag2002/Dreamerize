@@ -5,13 +5,12 @@
 Do NOT judge a 3D landmark only by "does it look okay for Three.js?" Judge it **side-by-side against real-world photographs**!
 
 ### A. Where to Source 1:1 Reference Photos (Mandatory Order)
-1. **Local Curated Reference Library FIRST**:
-   - For `vietnam-heritage`: Inspect `vietnamreference/real_life_refs/manifest.json` (120+ real Wikimedia photographs organized in `01_mien_bac/`, `02_mien_trung_tay_nguyen/`, `03_mien_nam_hai_dao/`, `04_hoa_van_hoa_tiet/`, `05_chi_tiet_mo_rong/`, `06_noi_that_thanh_tri_toa_nha/`) plus `vietnamreference/01_karst_sunset.jpg..15_bach_dang_naval_fleet.jpg` and `vietnamreference/specs/`.
-   - For other maps (`ghibli-valley`, `misty-forest`, `lantern-night`, etc.): Check for local reference folders first.
+1. **Local Curated Reference Library (if available on disk)**:
+   - Check whether a local reference photo folder exists for the target map (or one provided by the user via `--ref-dir=<LOCAL_REF_DIR>` or `--pairs=<pairs.json>`). Do not assume a hardcoded repo-local reference folder is checked into git.
 2. **Live Web Research Fallback (`search_web`)**:
    - Whenever a landmark, architectural motif, roof finial, historic bridge, regional tree species, or geology formation lacks a local close-up reference, use `search_web` to verify exact real-world proportions, roof tier counts, brick/stone coloration, foliage structure, and lighting mood before fixing!
-3. **AI-Reference Loop (Same-Camera Image-to-Image Art Director — Optional High-Leverage Pass)**:
-   - When real photos differ too much in camera angle/composition from your map POI (or for stylized-photoreal fantasy worlds like `ghibli-valley` / `misty-forest`), render 3–5 hero views of the current 3D map and pass them through an image-to-image model (e.g., `image-generator` subagent) with the prompt:
+3. **AI-Reference Loop (Same-Camera Image-to-Image Art Director - Optional High-Leverage Pass)**:
+   - When real photos differ too much in camera angle/composition from your map POI (or for stylized-photoreal fantasy worlds like `ghibli-valley` / `misty-forest`), render 3-5 hero views of the current 3D map and pass them through an image-to-image model (e.g., `image-generator` subagent) with the prompt:
      *"Turn this 3D render into a real photograph: keep the exact same camera position, composition, horizon line, and placement of every structure/tree/mountain; replace the CG look with real weathered materials, natural foliage self-shadowing, realistic atmospheric haze, and natural sunlight/shadow contrast. No text."*
    - Stack `3D RENDER | AI PHOTO REF` side-by-side and list every concrete visual delta (e.g., sepia shadow wash, cardboard far mountains, overly clean walls, floating distant trees without ground shade, harsh metal glare, empty foreground soil), then implement those fixes directly in Three.js/GLSL code.
 
@@ -21,13 +20,13 @@ Stitch real-world reference photos directly next to 3D renders so the Critic and
 ```bash
 node .agents/skills/world-3d-qc-craft/scripts/qc-harness.mjs \
   --mode=refcompare \
-  --ref-dir=vietnamreference/real_life_refs \
-  --renders=test-results/qc/vietnam-heritage/pass-N-pois \
+  --ref-dir=<LOCAL_REF_DIR> \
+  --renders=test-results/qc/<SLUG>/pass-N-pois \
   --out=<ARTIFACT_DIR>/proofs/refcompare
 ```
 *(Or pass `--pairs=pairs.json` for exact custom `[{ "id", "label", "ref", "render" }]` pairings.)*
 
-### C. The 6 Photorealism 1:1 Audit Axes (Pass Gate: ≥ 9.0 / 10 — Zero Score Inflation!)
+### C. The 6 Photorealism 1:1 Audit Axes (Pass Gate: ≥ 9.0 / 10 - Zero Score Inflation!)
 For every stitched `REAL PHOTO | 3D RENDER` plate (`ref1to1.jpg`), inspect both the **quantitative bottom telemetry strip** (`TexRatio`, `ContrastRatio`, `ColorSim`, `Cap<=X/10`) and the pixels side-by-side:
 
 > **Hard Anti-Score-Inflation Rule**:
@@ -39,7 +38,7 @@ For every stitched `REAL PHOTO | 3D RENDER` plate (`ref1to1.jpg`), inspect both 
 >   4. **Fog / Haze Washout**: Dark caverns or moody scenes rendered in bright uniform beige/grey milky fog lacking dramatic chiaroscuro darkness framing bright skylights/key lights.
 >   5. **Self-Rubber-Stamping**: Passing inline `record-pass` numbers without a separate Verifier agent's `--verifier-file` containing per-plate `whatStillDiffers` forensic critiques (`qc-session-manager.mjs` now locks `canEnd: false` unless `--verifier-file` + zero telemetry flags pass!).
 
-Score each of these 6 axes 0–10 honestly:
+Score each of these 6 axes 0-10 honestly:
 1. **Silhouette & Macro Proportions**: Does the 3D landmark match the real building/mountain's unmistakable silhouette, height-to-width ratio, roof-tier count, eave curvature, and landform profile?
 2. **Surface Micro-Grain & Age Patina**: Real architecture and stone are NEVER clean uniform CG plastic or smooth blobs. Check weathered mortar joints, aged lime plaster streaks, rainwater staining, moss at damp bases/roof slopes, oxidized bronze, and sharp craggy rock talus.
 3. **Botanical Species Authenticity**: Do trees match real regional species (banyan aerial roots, spreading crimson *hoa gạo*, lacy bamboo culms, tropical fronds, misty highland pines, dense cliffside jungle) with organic asymmetric branching, ZERO detached leaves, and ZERO tumor blobs?
@@ -51,7 +50,7 @@ Score each of these 6 axes 0–10 honestly:
 
 ## 2. Zero Artificial Loop Cap & Anti-Premature-Stop Rules
 
-- **NO MAX-PASS CAP**: Never terminate QC just because "we already ran 2–3 passes" or "it looks noticeably better than baseline".
+- **NO MAX-PASS CAP**: Never terminate QC just because "we already ran 2-3 passes" or "it looks noticeably better than baseline".
 - **Banned Premature-Stop Excuses**:
   - *"Acceptable for real-time WebGL"* (unless hitting a hard GPU frame-budget ceiling verified in `audit-report.json`)
   - *"Significant improvement over before"* (improvement ≠ perfection; re-score objectively against the real photo!)
@@ -81,7 +80,7 @@ After each pass `k`, `qc-session-manager.mjs` updates the rolling average pass c
 | Condition | Decision | Required Agent Action |
 | :--- | :--- | :--- |
 | `sessionRemainingPct - (avgPassQuotaPct * 1.15) >= 5.0%` | **`CONTINUE_FULL_PASS`** | Immediately launch Pass `N + 1` (full Critic → Disjoint Fixers → Verifier cycle). |
-| Full pass `< 5.0%`, BUT `sessionRemainingPct - (avgPassQuotaPct * 0.40) >= 5.0%` | **`RUN_FINAL_MICRO_PASS`** | Run ONE tightly scoped final micro-pass (top 1–2 P0/P1 defects + `pnpm lint` + proof capture) so the run lands cleanly near **~5% remaining**, then checkpoint! |
+| Full pass `< 5.0%`, BUT `sessionRemainingPct - (avgPassQuotaPct * 0.40) >= 5.0%` | **`RUN_FINAL_MICRO_PASS`** | Run ONE tightly scoped final micro-pass (top 1-2 P0/P1 defects + `pnpm lint` + proof capture) so the run lands cleanly near **~5% remaining**, then checkpoint! |
 | Cannot stay `>= 5.0%` AND `weeklyRemainingPct >= 10.0%` | **`PAUSE_FOR_RESET_OR_SWITCH`** | Save full checkpoint in `qc-state.json`. Tell the user exact remaining % + reset time: offer **Option 1 (Switch account now & reply `continue`)** OR **Option 2 (Auto-resume right after `<sessionResetAt>` via one-shot `schedule` timer / `/schedule`)**! |
 | Cannot stay `>= 5.0%` AND `weeklyRemainingPct < 10.0%` | **`SWITCH_ACCOUNT_NOW`** | Save full checkpoint in `qc-state.json` and ask the user to switch account & reply `continue` to resume seamlessly with zero lost progress. |
 

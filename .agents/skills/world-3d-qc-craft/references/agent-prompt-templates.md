@@ -1,8 +1,8 @@
 # Adversarial Multi-Agent QC & Fixer Prompt Templates
 
-**Core Principle — Separation of Concerns**: Never let the same agent both write code and grade its own work. Use **3 distinct roles**:
-1. **Detector / Critic Agent** (read-only): Ruthlessly inventories every visible object across 4 buckets (`Near-Large`, `Near-Small`, `Far-Large`, `Far-Small`) and grades 0–10 against `references/craft-rubric.md`.
-2. **Disjoint Fixer Agents** (parallel writers): Each owns an **exclusive set of builder files** (zero overlap!) and implements fixes strictly for the Critic's P0–P2 defect list.
+**Core Principle - Separation of Concerns**: Never let the same agent both write code and grade its own work. Use **3 distinct roles**:
+1. **Detector / Critic Agent** (read-only): Ruthlessly inventories every visible object across 4 buckets (`Near-Large`, `Near-Small`, `Far-Large`, `Far-Small`) and grades 0-10 against `references/craft-rubric.md`.
+2. **Disjoint Fixer Agents** (parallel writers): Each owns an **exclusive set of builder files** (zero overlap!) and implements fixes strictly for the Critic's P0-P2 defect list.
 3. **Independent Verifier Agent** (read-only): Inspects side-by-side Before/After & 3-angle close-up object proofs (`hero`, `ground`, `detail`) and either **APPROVES** or **REJECTS** back into another iteration loop.
 
 ---
@@ -24,7 +24,7 @@ For EVERY screenshot:
    - Near-Small
    - Far-Large
    - Far-Small
-2. Score each object 0–10 using the Craft Rubric.
+2. Score each object 0-10 using the Craft Rubric.
    - Any floating / physics-defying defect = P0 (score 0/10, FAIL).
    - Any primitive cone/sphere/icosahedron-blob tree, smooth pill karst, mushroom cap, or razor-sharp raw box wall = P1 (max 5/10, FAIL).
    - Any flat untextured vertexColors, glossy natural stone/moss/foliage, sin-striping, or missing moss/weathering = P2 (max 6.5/10, FAIL).
@@ -40,16 +40,16 @@ Run in parallel with Template 1 to audit **holistic color harmony, 360° archite
 
 ```text
 You are the Principal Art Director, Architectural Reviewer & Cinematographer for Dreamerize (`<MAP_SLUG>`). Do NOT edit any files.
-Read `.agents/skills/world-3d-qc-craft/references/art-cinematography-gamedev.md` and `references/craft-rubric.md` (Sections 11–12).
+Read `.agents/skills/world-3d-qc-craft/references/art-cinematography-gamedev.md` and `references/craft-rubric.md` (Sections 11-12).
 
 Inspect:
 1. `<CINEMATIC_REPORT_JSON>` (automated 360° & Look-Up color/contrast/exposure telemetry).
 2. All 360° horizon (`_N/_E/_S/_W`) and upward hero (`_lookup_*`) screenshots in `<CINEMATIC_DIR>` + key landmark POIs using `read_file`.
 
-Evaluate strictly across 6 lenses (score each 0–10, NO score inflation — see `references/photorealism-1to1-protocol.md` and `references/craft-rubric.md`):
-1. **Photorealism 1:1 Reference Match**: Compare each stitched `REAL PHOTO | 3D RENDER` plate (`<REFCOMPARE_DIR>`) — or verify real-world photos via `search_web` if missing locally — checking exact proportions, roof-tier count, eave curvature, real stone/brick/terracotta aging, regional plant species, and atmosphere. Flag EVERY gap keeping the 3D render from feeling like a real photograph!
-2. **Global Color & Lighting Harmony (60–30–10, Warm–Cool, Atmospheric Perspective)**: Flag blown-out white walls (`clipWhitePct`), neon plastic foliage (`neonOverSatPct`), flat muddy contrast, or discordant zone palettes.
-3. **Architectural 360° Craft (Đế – Thân – Mái)**: Flag buildings missing stepped plinths, rear/side facade detail ("movie-set facades"), recessed windows/doors, bracket/rafter underside craft, or expressive roof silhouettes.
+Evaluate strictly across 6 lenses (score each 0-10, NO score inflation - see `references/photorealism-1to1-protocol.md` and `references/craft-rubric.md`):
+1. **Photorealism 1:1 Reference Match**: Compare each stitched `REAL PHOTO | 3D RENDER` plate (`<REFCOMPARE_DIR>`) - or verify real-world photos via `search_web` if missing locally - checking exact proportions, roof-tier count, eave curvature, real stone/brick/terracotta aging, regional plant species, and atmosphere. Flag EVERY gap keeping the 3D render from feeling like a real photograph!
+2. **Global Color & Lighting Harmony (60-30-10, Warm-Cool, Atmospheric Perspective)**: Flag blown-out white walls (`clipWhitePct`), neon plastic foliage (`neonOverSatPct`), flat muddy contrast, or discordant zone palettes.
+3. **Architectural 360° Craft (Đế - Thân - Mái)**: Flag buildings missing stepped plinths, rear/side facade detail ("movie-set facades"), recessed windows/doors, bracket/rafter underside craft, or expressive roof silhouettes.
 4. **The "Look-Up Awe" Test**: From human eye level looking up `+26°`, does every major zone feel awe-inspiring? Flag barren skies, ugly undersides, harsh foliage silhouettes, or missing vertical framing.
 5. **Game Sightlines & Environmental Storytelling**: Do distant landmarks ("weenies") pull the player smoothly? Are plazas/courtyards lived-in without noisy clutter or grazing-angle moiré?
 6. **Actionable Photorealism Backlog**: Return concrete builder/material/lighting/prop upgrades ranked by visual impact. Never stop early with "good enough for WebGL".
@@ -94,7 +94,7 @@ Read `.agents/skills/world-3d-qc-craft/references/craft-rubric.md` and `referenc
 Inspect ALL `ref1to1.jpg` plates (`<REFCOMPARE_DIR>`), `refcompare-manifest.json`, close-up object proofs (`<PROOF_DIR>`), and `cinematic-report.json` using `read_file`.
 
 MANDATORY ANTI-SCORE-INFLATION RULES:
-1. Never assume a fix worked — look directly at the LEFT (Real Photo) vs RIGHT (3D Render).
+1. Never assume a fix worked - look directly at the LEFT (Real Photo) vs RIGHT (3D Render).
 2. Read the telemetry footer on every `ref1to1.jpg` (`TexRatio`, `ContrastRatio`, `ColorSim`, `Cap<=X`).
    - If you see detached leaves in sky, floating cones, Play-Doh smooth green mounds, brown-finger karsts with tumor blobs, or milky fog washout inside dark caves -> AUTOMATIC REJECT (score <= 4.5/10).
 3. Write a JSON Verifier Report file to `<VERIFIER_JSON_OUT>` with exact schema:
@@ -131,9 +131,9 @@ When fanning out parallel Fixer teams on Vietnam Heritage, use these **zero-over
 
 | Team | Exclusive Builder Files |
 | :--- | :--- |
-| **Team 1 — Hanoi Core** | `hanoiIconsBuilder.ts`, `hanoiCapitalTrioBuilder.ts`, `vanMieuQuocTuGiamBuilder.ts`, `thangLongCitadelBuilder.ts` |
-| **Team 2 — North & Karsts** | `vietnamNorthBuilder.ts`, `baiDinhYenTuBuilder.ts`, `cauVangHaLongBuilder.ts` |
-| **Team 3 — Central & Highlands** | `vietnamCentralBuilder.ts`, `hueImperialPalaceBuilder.ts`, `hoiAnAncientTownBuilder.ts`, `thienMuThanhNhaHoBuilder.ts`, `mySonTayNguyenBuilder.ts` |
-| **Team 4 — South & Islands** | `vietnamSouthBuilder.ts`, `saigonHeritageBuilder.ts`, `benThanhCaiRangBuilder.ts`, `bienDaoSaigonTayNinhBuilder.ts` |
-| **Team 5 — Reference Show** | `vietnamReferenceShowBuilder.ts` |
+| **Team 1 - Hanoi Core** | `hanoiIconsBuilder.ts`, `hanoiCapitalTrioBuilder.ts`, `vanMieuQuocTuGiamBuilder.ts`, `thangLongCitadelBuilder.ts` |
+| **Team 2 - North & Karsts** | `vietnamNorthBuilder.ts`, `baiDinhYenTuBuilder.ts`, `cauVangHaLongBuilder.ts` |
+| **Team 3 - Central & Highlands** | `vietnamCentralBuilder.ts`, `hueImperialPalaceBuilder.ts`, `hoiAnAncientTownBuilder.ts`, `thienMuThanhNhaHoBuilder.ts`, `mySonTayNguyenBuilder.ts` |
+| **Team 4 - South & Islands** | `vietnamSouthBuilder.ts`, `saigonHeritageBuilder.ts`, `benThanhCaiRangBuilder.ts`, `bienDaoSaigonTayNinhBuilder.ts` |
+| **Team 5 - Reference Show** | `vietnamReferenceShowBuilder.ts` |
 | **Coordinator Only** | `VietnamHeritageScene.ts`, `vietnamGeometryHelpers.ts`, `vietnamMotifHelpers.ts`, `src/client/scene/textures/*`, `src/client/scene/shaders/*` |

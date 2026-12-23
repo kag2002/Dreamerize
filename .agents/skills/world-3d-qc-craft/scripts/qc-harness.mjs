@@ -823,9 +823,9 @@ async function runCompareMode(browser, opts) {
         ctx.drawImage(imgB, imgA.width + gap, header);
         ctx.font = 'bold 18px system-ui, sans-serif';
         ctx.fillStyle = '#ff6b6b';
-        ctx.fillText(`BEFORE — ${label}`, 12, 23);
+        ctx.fillText(`BEFORE - ${label}`, 12, 23);
         ctx.fillStyle = '#4ade80';
-        ctx.fillText(`AFTER — ${label}`, imgA.width + gap + 12, 23);
+        ctx.fillText(`AFTER - ${label}`, imgA.width + gap + 12, 23);
         return c.toDataURL('image/jpeg', 0.86).split(',')[1];
       },
       { a: b64A, b: b64B, mime: ext, label: file.replace(/\.(jpe?g|png)$/i, '') }
@@ -1084,7 +1084,7 @@ async function runRefCompareMode(browser, opts) {
 
         ctx.font = 'bold 16px system-ui, sans-serif';
         ctx.fillStyle = '#60a5fa';
-        ctx.fillText(`REAL PHOTO 1:1 — ${label}`, 12, 25, clampedRefW - 24);
+        ctx.fillText(`REAL PHOTO 1:1 - ${label}`, 12, 25, clampedRefW - 24);
         ctx.fillStyle = '#facc15';
         ctx.fillText(`3D RENDER (DREAMERIZE)`, clampedRefW + gap + 12, 25, renW - 24);
 

@@ -4,7 +4,7 @@ Apply these rules whenever creating a new map or upgrading an existing map in `s
 
 ## 1. Modularity & Naming (Zero Monoliths, Zero `part01..99`)
 - **Domain-named files only**: Name builder modules by landmark or subsystem (e.g. `onePillarPagoda.ts`, `skyLanternConstellations.ts`, `atmosphereControl.ts`). **Never** create `part01.ts..part99.ts`.
-- **File & function budgets**: Keep new builder files under **~500–800 lines** and individual builder functions under **~300 lines**. Split large landmarks into `helpers.ts` + per-landmark modules with a thin barrel file.
+- **File & function budgets**: Keep new builder files under **500-800 lines** (prefer `<= 500` lines for new modules) and individual builder functions under **~300 lines**. Split large landmarks into `helpers.ts` + per-landmark modules with a thin barrel file. Legacy monolith ceilings are guarded in `tests/unit/worldArchitectureHygiene.test.ts`.
 - **Orchestrator pattern**: The main `*Scene.ts` file should only orchestrate `init()`, `update()`, `updateConfig()`, `getPointsOfInterest()`, and `dispose()`, delegating heavy geometry and subsystem builds to `builders/`.
 
 ## 2. Deterministic Math & PRNG (Zero Duplicates, Zero Static `Math.random()`)

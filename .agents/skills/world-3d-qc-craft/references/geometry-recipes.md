@@ -136,7 +136,7 @@ for (let s = 0; s < 3; s++) {
 
 ## 5. Organic 3D Value-Noise fBm Moss & Limestone Shader (Zero Zebra Stripes!)
 
-**NEVER** write `sin(worldPos.x * k + sin(worldPos.z * k))` in fragment shaders — it always creates periodic diagonal stripes. Always use **3D hash value-noise fBm**:
+**NEVER** write `sin(worldPos.x * k + sin(worldPos.z * k))` in fragment shaders - it always creates periodic diagonal stripes. Always use **3D hash value-noise fBm**:
 
 ```glsl
 float mossHash(vec3 p) {
@@ -194,7 +194,7 @@ float nv = smoothstep(0.04, 0.30, abs(dot(geometryNormal, geometryViewDir)));
 reflectedLight.directSpecular   *= mix(0.30, 1.0, nv);            // kill white rim shimmer on curved silhouettes
 reflectedLight.indirectSpecular *= mix(0.45, 1.0, nv);            // kill bright sky-mirror edge flicker
 ```
-- Pair with higher `envMapIntensity` (`1.6–1.9`) so the sky reflection gives readable metallic sheen even out of direct sun, and **mask `metalness` down toward `0.0`** wherever patina/rust/grime raises roughness.
+- Pair with higher `envMapIntensity` (`1.6-1.9`) so the sky reflection gives readable metallic sheen even out of direct sun, and **mask `metalness` down toward `0.0`** wherever patina/rust/grime raises roughness.
 - Clamp final fragment luminance to `~14.0` before MSAA resolve so 1-pixel HDR glints never cause temporal flicker.
 
 ---
@@ -202,7 +202,7 @@ reflectedLight.indirectSpecular *= mix(0.45, 1.0, nv);            // kill bright
 ## 9. Footprint-Faded Rock Strata & Gravity Rain-Drip Weathering
 
 ### A. Zero "Brickwork" / "Crinkled Foil" on Far Cliffs & Terrain
-**NEVER** use sawtooth `fract(z / step)` for rock ledges or normal bumps — its hard discontinuity turns into rows of bright/dark brickwork dashes at distance. Always use a smooth `sin()` profile and fade high-frequency relief by its screen-space pixel footprint (`fwidth`):
+**NEVER** use sawtooth `fract(z / step)` for rock ledges or normal bumps - its hard discontinuity turns into rows of bright/dark brickwork dashes at distance. Always use a smooth `sin()` profile and fade high-frequency relief by its screen-space pixel footprint (`fwidth`):
 
 ```glsl
 // Smooth dipping strata bed faded before it aliases past Nyquist:
@@ -210,12 +210,12 @@ float led = 0.5 + 0.5 * sin(6.2832 * (strataY / 28.0 + 0.25 * mossNoise(vWorldPo
 float footprintFade = 1.0 - smoothstep(1.5, 4.0, fwidth(vWorldPos.y));
 strataNormalPerturb += 1.2 * led * steepMask * footprintFade;
 ```
-- Keep fine strata amplitude subtle (`0.04–0.07`) so post-process contrast doesn't turn mountains into contour-line stripes; rely on broad macro bands (`~80–120m`) + baked distant vertex sun self-shadow & sky occlusion.
+- Keep fine strata amplitude subtle (`0.04-0.07`) so post-process contrast doesn't turn mountains into contour-line stripes; rely on broad macro bands (`~80-120m`) + baked distant vertex sun self-shadow & sky occlusion.
 
 ### B. Vertical Rain / Soot / Rust Drips Below Ledges & Seams
 Augment base moss/dampness with gravity-driven streaks below cornices, eaves, and panel seams:
-- Modulate streak length randomly (`0.5–3.0m`) along horizontal wall coordinates and **fade by horizontal footprint (`fwidth`)** so thin streaks vanish cleanly beyond `~50m` instead of shimmering.
-- Automatically boost roughness (`0.88–0.96`) and suppress metalness inside weathered dirt/moss/rust patches.
+- Modulate streak length randomly (`0.5-3.0m`) along horizontal wall coordinates and **fade by horizontal footprint (`fwidth`)** so thin streaks vanish cleanly beyond `~50m` instead of shimmering.
+- Automatically boost roughness (`0.88-0.96`) and suppress metalness inside weathered dirt/moss/rust patches.
 
 ---
 
@@ -225,7 +225,7 @@ Augment base moss/dampness with gravity-driven streaks below cornices, eaves, an
    - Keep haze **cool blue-grey `(0.60, 0.67, 0.75)` away from the sun**, warming smoothly only toward the sun (`sa²`).
    - Keep uniform far haze thin (`~0.36e-4 /m`) so distant karsts/mountains read as sculpted rock, not pale cardboard cut-outs.
    - Project gentle drifting **cloud shadows** `(0.46, 0.52, 0.60)` onto the ground to break up flat uniform sunlight across wide maps.
-2. **Split-Tone Color Grade (Warm Light, Cool Shadows — Zero Global Sepia)**:
+2. **Split-Tone Color Grade (Warm Light, Cool Shadows - Zero Global Sepia)**:
    ```glsl
    // Warm only midtones/highlights; keep shadows cool blue-slate + subtle black lift
    col *= mix(vec3(0.98, 1.0, 1.03), vec3(1.045, 1.0, 0.91), smoothstep(0.12, 0.70, luma));

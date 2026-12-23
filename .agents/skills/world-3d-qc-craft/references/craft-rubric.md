@@ -1,4 +1,4 @@
-# 0–10 Per-Object 3D Craft Rubric & Hard Rejection Rules
+# 0-10 Per-Object 3D Craft Rubric & Hard Rejection Rules
 
 Every visible object across **all 4 distance/scale buckets** (`Near-Large`, `Near-Small`, `Far-Large`, `Far-Small`) MUST be scored independently from **0 to 10**.
 
@@ -6,17 +6,17 @@ Every visible object across **all 4 distance/scale buckets** (`Near-Large`, `Nea
 
 | Severity | Meaning | Pass Gate |
 | :--- | :--- | :--- |
-| **P0 — Physics / Logic** | Floating objects, detached props/lanterns/stalactites, ungrounded stairs/plinths on slopes, boats hovering above water, reeds standing on dry masonry, wheels sunk through roads, camera trapped inside terrain/mesh. | **MUST BE 0** (Any P0 = automatic 0/10 **FAIL**) |
-| **P1 — Primitive / Blocky** | Raw razor-sharp `BoxGeometry` walls/plinths without bevel/trim, smooth pill/egg/bullet karsts, mushroom/helmet green caps on peaks, stacked-cone or solid-sphere/icosahedron-blob trees, flat pancake flower discs, flat 2D card shrubs, `detail <= 1` jagged boulder triangles. | **MUST BE 0** (Any P1 = max 5/10 **FAIL**) |
-| **P2 — Material / Weathering** | Untextured flat `vertexColors` plastic surfaces, glossy natural stone/moss/foliage (`roughness < 0.65`), `sin(worldPos)` zebra-striping shaders, blinding pure-white specular glare on marble/coral/plaster, zero moss/dampness/patina transition where masonry meets soil or water. | **MUST BE 0** on hero & mid-ground objects (max 6.5/10 **FAIL**) |
-| **P3 — Micro-Detail / Polish** | Repeating uniform grass spacing, sparse upper silhouettes, lack of secondary twigs/filigree, suboptimal framing, or minor photo-reference divergence. | `Object Craft ≥ 9.0/10`, `Photorealism 1:1 ≥ 9.0/10`, `Art/Look-Up Awe ≥ 9.0/10` |
+| **P0 - Physics / Logic** | Floating objects, detached props/lanterns/stalactites, ungrounded stairs/plinths on slopes, boats hovering above water, reeds standing on dry masonry, wheels sunk through roads, camera trapped inside terrain/mesh. | **MUST BE 0** (Any P0 = automatic 0/10 **FAIL**) |
+| **P1 - Primitive / Blocky** | Raw razor-sharp `BoxGeometry` walls/plinths without bevel/trim, smooth pill/egg/bullet karsts, mushroom/helmet green caps on peaks, stacked-cone or solid-sphere/icosahedron-blob trees, flat pancake flower discs, flat 2D card shrubs, `detail <= 1` jagged boulder triangles. | **MUST BE 0** (Any P1 = max 5/10 **FAIL**) |
+| **P2 - Material / Weathering** | Untextured flat `vertexColors` plastic surfaces, glossy natural stone/moss/foliage (`roughness < 0.65`), `sin(worldPos)` zebra-striping shaders, blinding pure-white specular glare on marble/coral/plaster, zero moss/dampness/patina transition where masonry meets soil or water. | **MUST BE 0** on hero & mid-ground objects (max 6.5/10 **FAIL**) |
+| **P3 - Micro-Detail / Polish** | Repeating uniform grass spacing, sparse upper silhouettes, lack of secondary twigs/filigree, suboptimal framing, or minor photo-reference divergence. | `Object Craft ≥ 9.0/10`, `Photorealism 1:1 ≥ 9.0/10`, `Art/Look-Up Awe ≥ 9.0/10` |
 
 ### Strict 1:1 Photorealism Scale (No Score Inflation!)
-- **0–4 (FAIL)**: Floating/physics bug (P0), crude primitive blob/cone/box (P1), or unrecognizable vs real photograph.
-- **5–6.9 (FAIL)**: Recognizable shape, but reads clearly as "low-poly CG" (flat colors, stiff symmetric trees, sharp box corners, missing patina/moss, blank rear walls).
-- **7–8.4 (NEEDS ANOTHER PASS)**: Clean stylized 3D game asset, but side-by-side against a real photo still lacks fine organic irregularity, layered botanical transparency, weathered surface patina, or secondary architectural craft.
-- **8.5–8.9 (CLOSE — MICRO-POLISH REQUIRED)**: Strong craft, only minor silhouette/material/micro-detail discrepancies vs 1:1 real-world reference.
-- **9.0–10.0 (PASS — PHOTOREALISTIC CRAFT)**: Indistinguishable in proportions, silhouette, botanical randomness, weathered stone/moss patina, lighting interplay, and upward grandeur from real photography within real-time WebGL budgets.
+- **0-4 (FAIL)**: Floating/physics bug (P0), crude primitive blob/cone/box (P1), or unrecognizable vs real photograph.
+- **5-6.9 (FAIL)**: Recognizable shape, but reads clearly as "low-poly CG" (flat colors, stiff symmetric trees, sharp box corners, missing patina/moss, blank rear walls).
+- **7-8.4 (NEEDS ANOTHER PASS)**: Clean stylized 3D game asset, but side-by-side against a real photo still lacks fine organic irregularity, layered botanical transparency, weathered surface patina, or secondary architectural craft.
+- **8.5-8.9 (CLOSE - MICRO-POLISH REQUIRED)**: Strong craft, only minor silhouette/material/micro-detail discrepancies vs 1:1 real-world reference.
+- **9.0-10.0 (PASS - PHOTOREALISTIC CRAFT)**: Indistinguishable in proportions, silhouette, botanical randomness, weathered stone/moss patina, lighting interplay, and upward grandeur from real photography within real-time WebGL budgets.
 
 ---
 
@@ -29,10 +29,10 @@ Every visible object across **all 4 distance/scale buckets** (`Near-Large`, `Nea
 ### 2. Trees, Branches, Trunks & Botanical Foliage
 - **FAIL if**: Straight cylindrical stick trunk; symmetric ring of equal-length branches; stacked cones, smooth spheres, flat discs/pancakes, or raw `IcosahedronGeometry(r, 0)` polyhedral chunks reading as solid rocks on sticks; trees floating on slopes.
 - **PASS (≥ 8.5/10)**:
-  - Seeded per-tree PRNG organic trunk lean/curve (`CatmullRomCurve3` or multi-segment tapered trunk) rooted `-0.35m` into soil with 3–5 flared root buttresses.
-  - Asymmetric primary boughs (4–6) + forked secondary twigs/limbs with randomized azimuths, pitches, and lengths.
-  - **Tier-A Hero & Mid-Ground Trees**: Alpha-tested / alpha-to-coverage botanical leaf-card spray clusters (`createBotanicalLeafAtlasTexture` / `InstancedMesh` or merged crossed curved cards) layered around branch tips with **ellipsoid crown self-shadowing** (deep interior shadow vs sunlit outer tips), **mip coverage boost** (`tx.a *= 1.0 + mip * 0.28`) to prevent distant leaf thinning/sparkle, and 3–4 tonal variations letting sky peek naturally through lacy leaf edges.
-  - **Tier-B Distant/Park Trees**: High-count (20–30+) asymmetric multi-scale organic clusters anchored directly to forked branch tips + textured normal/roughness variation + subtle ground shade-from-above darkening outside shadow-map range (never smooth matte spheres or floating trunks).
+  - Seeded per-tree PRNG organic trunk lean/curve (`CatmullRomCurve3` or multi-segment tapered trunk) rooted `-0.35m` into soil with 3-5 flared root buttresses.
+  - Asymmetric primary boughs (4-6) + forked secondary twigs/limbs with randomized azimuths, pitches, and lengths.
+  - **Tier-A Hero & Mid-Ground Trees**: Alpha-tested / alpha-to-coverage botanical leaf-card spray clusters (`createBotanicalLeafAtlasTexture` / `InstancedMesh` or merged crossed curved cards) layered around branch tips with **ellipsoid crown self-shadowing** (deep interior shadow vs sunlit outer tips), **mip coverage boost** (`tx.a *= 1.0 + mip * 0.28`) to prevent distant leaf thinning/sparkle, and 3-4 tonal variations letting sky peek naturally through lacy leaf edges.
+  - **Tier-B Distant/Park Trees**: High-count (20-30+) asymmetric multi-scale organic clusters anchored directly to forked branch tips + textured normal/roughness variation + subtle ground shade-from-above darkening outside shadow-map range (never smooth matte spheres or floating trunks).
 
 ### 3. Rocks, Boulders, Cliffs & Limestone Karsts
 - **FAIL if**: Stretched smooth ellipsoids/pills/capsules; green mushroom/helmet domes sitting on karst peaks; low-poly `detail <= 1` triangular cliff faces; pale temple stone used for natural volcanic/limestone massifs; floating boulders on ridges.
@@ -74,7 +74,7 @@ Every visible object across **all 4 distance/scale buckets** (`Near-Large`, `Nea
 ### 11. Architectural Monuments (360° Facades, Tripartite Grammar & Undersides)
 - **FAIL if**:
   - Wall emerges straight from bare grass with no stepped plinth, water-table bevel, or base moss/weathering.
-  - "Movie-set front wall" — rear or side elevations left as blank untextured rectangular boxes with zero pilasters, trim, cornices, or windows.
+  - "Movie-set front wall" - rear or side elevations left as blank untextured rectangular boxes with zero pilasters, trim, cornices, or windows.
   - Doors/windows are flat stickers with `< 0.12m` physical recess depth.
   - Roof eaves/pavilion ceilings look hollow, jagged, or completely flat untextured slabs when viewed from below (`+25°..+45°` upward player gaze).
   - Unnatural scale mismatch (e.g., giant 6m benches or 1.2m temple doors).
@@ -84,7 +84,7 @@ Every visible object across **all 4 distance/scale buckets** (`Near-Large`, `Nea
 - **FAIL if**:
   - Any walkable compass angle (`N/E/S/W`) or upward tilt (`+26°`) has `clipWhitePct > 8%` (blinding blown-out plaster/marble), `neonOverSatPct > 12%` (garish plastic greens/reds), or `contrastStd < 20` (flat muddy wash).
   - Looking up (`+22°..+40°`) from courtyards/walkways reveals empty bland sky, ugly floating undersides, bare poles, or jagged low-poly foliage blobs silhouetted against the sun.
-  - Clashing color temperatures or discordant saturation between adjacent zones breaking the 60–30–10 palette discipline.
+  - Clashing color temperatures or discordant saturation between adjacent zones breaking the 60-30-10 palette discipline.
   - Grazing-angle plaza tiles produce distracting moiré shimmer.
-- **PASS (≥ 8.5/10)**: Cohesive 60–30–10 palette across all 4 compass headings; warm golden key light vs cool shadow fill; smooth atmospheric perspective fading far silhouettes into haze; **every upward gaze feels cinematic and awe-inspiring** with layered curved eaves, karst spires, overhanging organic boughs, lanterns, and sightline landmarks framing the sky.
+- **PASS (≥ 8.5/10)**: Cohesive 60-30-10 palette across all 4 compass headings; warm golden key light vs cool shadow fill; smooth atmospheric perspective fading far silhouettes into haze; **every upward gaze feels cinematic and awe-inspiring** with layered curved eaves, karst spires, overhanging organic boughs, lanterns, and sightline landmarks framing the sky.
 

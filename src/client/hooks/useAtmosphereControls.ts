@@ -2,6 +2,7 @@ import { useState, type MutableRefObject } from 'react';
 import type { AudioManager } from '../scene/audio/AudioManager';
 import type { AtmosphereWeather, SpaceEngine } from '../scene/SpaceEngine';
 import type { QualityTier } from '../scene/framework/types';
+import { isMobileOrTabletDevice } from '../scene/framework/QualityPreset';
 import { telemetryClient } from '../services/telemetryClient';
 import {
   getDefaultAtmosphereHour,
@@ -26,9 +27,19 @@ export function useAtmosphereControls({
     getDefaultAtmosphereHour(initialSlug)
   );
   const [atmosphereWeather, setAtmosphereWeather] = useState<AtmosphereWeather>('clear');
-  const [qualityTier, setQualityTier] = useState<QualityTier>(
-    () => readStoredQualityTier() ?? 'high'
-  );
+  const [qualityTier, setQualityTier] = useState<QualityTier>(() => {
+    const stored = readStoredQualityTier();
+    // Prevent mobile/iOS crash loops if a previous session persisted 'ultra' and got killed by WebKit Jetsam.
+    if (stored === 'ultra' && isMobileOrTabletDevice()) {
+      try {
+        window.localStorage?.setItem(QUALITY_TIER_STORAGE_KEY, 'low');
+      } catch {
+        // ignore storage errors
+      }
+      return 'low';
+    }
+    return stored ?? (isMobileOrTabletDevice() ? 'low' : 'high');
+  });
 
   const handleSelectTimePreset = (hour: number) => {
     audioMgrRef.current?.resume();
@@ -48,7 +59,10 @@ export function useAtmosphereControls({
     audioMgrRef.current?.resume();
     setQualityTier(tier);
     try {
-      window.localStorage?.setItem(QUALITY_TIER_STORAGE_KEY, tier);
+      // Do not persist 'ultra' on mobile/tablet so a WebKit OOM reload always recovers safely instead of looping.
+      if (!(tier === 'ultra' && isMobileOrTabletDevice())) {
+        window.localStorage?.setItem(QUALITY_TIER_STORAGE_KEY, tier);
+      }
     } catch {
       // ignore storage errors
     }

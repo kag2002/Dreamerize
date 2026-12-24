@@ -117,20 +117,15 @@ export function createGzipMiddleware(): RequestHandler {
 
       gzipStream = zlib.createGzip({ level: 6 });
       const activeGzip = gzipStream;
+      activeGzip.on('drain', () => {
+        res.emit('drain');
+      });
       activeGzip.on('data', (chunk: Buffer) => {
         if (res.destroyed || res.writableEnded) {
           activeGzip.destroy();
           return;
         }
-        const ok = origWrite(chunk);
-        if (!ok) {
-          activeGzip.pause();
-          res.once('drain', () => {
-            if (!activeGzip.destroyed) {
-              activeGzip.resume();
-            }
-          });
-        }
+        origWrite(chunk);
       });
       activeGzip.on('end', () => {
         if (!res.writableEnded) {

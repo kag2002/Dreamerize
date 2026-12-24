@@ -1236,6 +1236,73 @@ func (s *RoomSimulation) GetSnapshot(nowMs int64) RoomStateSnapshot {
 	}
 }
 
+// GetSnapshotForAOI returns a bounded snapshot containing selfID plus up to maxNeighbors
+// closest players by XZ distance, preventing O(N^2) burst-join payloads in large rooms.
+func (s *RoomSimulation) GetSnapshotForAOI(center Vec3, selfID string, maxNeighbors int, nowMs int64) RoomStateSnapshot {
+	if maxNeighbors <= 0 || len(s.Players) <= maxNeighbors+1 {
+		return s.GetSnapshot(nowMs)
+	}
+	type cand struct {
+		p      *SpiritPlayerState
+		distSq float64
+	}
+	cands := make([]cand, 0, len(s.Players))
+	var self *SpiritPlayerState
+	for id, p := range s.Players {
+		if id == selfID {
+			self = p
+			continue
+		}
+		dx := p.Pos[0] - center[0]
+		dz := p.Pos[2] - center[2]
+		cands = append(cands, cand{p: p, distSq: dx*dx + dz*dz})
+	}
+	sort.Slice(cands, func(i, j int) bool { return cands[i].distSq < cands[j].distSq })
+	if len(cands) > maxNeighbors {
+		cands = cands[:maxNeighbors]
+	}
+
+	players := make([]SpiritPlayerState, 0, len(cands)+1)
+	if self != nil {
+		players = append(players, clonePlayer(self))
+	}
+	for _, c := range cands {
+		players = append(players, clonePlayer(c.p))
+	}
+
+	stickers := make([]FloorSticker, len(s.Stickers))
+	copy(stickers, s.Stickers)
+	offers := make([]CombineOffer, len(s.CombineOffers))
+	copy(offers, s.CombineOffers)
+	var micro *ActiveMicroEvent
+	if s.MicroEvent != nil {
+		cp := *s.MicroEvent
+		micro = &cp
+	}
+	var hub *Vec3
+	if s.StudyHub != nil {
+		cp := *s.StudyHub
+		hub = &cp
+	}
+
+	return RoomStateSnapshot{
+		RoomCode:      s.RoomCode,
+		SpaceSlug:     s.SpaceSlug,
+		IsPublic:      s.IsPublic,
+		SilentMode:    s.SilentMode,
+		RoleSwapMode:  s.RoleSwapMode,
+		MagnifyEmotes: s.MagnifyEmotes,
+		ServerTime:    nowMs,
+		VotingZone:    s.VotingZone,
+		VibeMetrics:   s.VibeMetrics,
+		Players:       players,
+		Stickers:      stickers,
+		MicroEvent:    micro,
+		CombineOffers: offers,
+		StudyHub:      hub,
+	}
+}
+
 // BuildDelta consumes all dirty state since the last call and emits a compact delta.
 // Returns (nil, false) when nothing changed — enabling zero-CPU idle rooms.
 func (s *RoomSimulation) BuildDelta(nowMs int64) (*RoomDeltaPayload, bool) {

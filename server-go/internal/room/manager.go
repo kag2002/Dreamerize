@@ -33,6 +33,13 @@ type ClientSink interface {
 	TrySend(payload []byte) bool
 }
 
+// BinaryClientSink is optionally implemented by sinks supporting binary move deltas.
+type BinaryClientSink interface {
+	ClientSink
+	TrySendBinary(payload []byte) bool
+	IsBinary() bool
+}
+
 type ClientSession struct {
 	ID             string
 	Sink           ClientSink
@@ -53,15 +60,21 @@ type RoomInstance struct {
 }
 
 type ManagerStats struct {
-	ActiveRooms   int   `json:"activeRooms"`
-	ActiveClients int   `json:"activeClients"`
-	DroppedFrames int64 `json:"droppedFrames"`
+	ActiveRooms   int     `json:"activeRooms"`
+	ActiveClients int     `json:"activeClients"`
+	DroppedFrames int64   `json:"droppedFrames"`
+	SentFrames    int64   `json:"sentFrames"`
+	SentBytes     int64   `json:"sentBytes"`
+	LastTickMs    float64 `json:"lastTickMs"`
+	MaxTickMs     float64 `json:"maxTickMs"`
+	AOIEnabled    bool    `json:"aoiEnabled"`
 }
 
 // RoomManager manages sharded room instances with fine-grained per-room locking
 // and coalesced delta broadcasting. Idle rooms consume zero CPU and zero bandwidth.
 type RoomManager struct {
 	maxPlayersPerRoom int
+	aoi               AOIConfig
 
 	mu           sync.RWMutex
 	rooms        map[string]*RoomInstance
@@ -69,6 +82,10 @@ type RoomManager struct {
 	publicSeq    atomic.Int64
 
 	droppedFrames atomic.Int64
+	sentFrames    atomic.Int64
+	sentBytes     atomic.Int64
+	lastTickNs    atomic.Int64
+	maxTickNs     atomic.Int64
 	stopCh        chan struct{}
 	stopOnce      sync.Once
 }
@@ -79,10 +96,22 @@ func NewRoomManager(maxPlayersPerRoom int) *RoomManager {
 	}
 	return &RoomManager{
 		maxPlayersPerRoom: maxPlayersPerRoom,
+		aoi:               DefaultAOIConfig(),
 		rooms:             make(map[string]*RoomInstance, 256),
 		clientToRoom:      make(map[string]string, 1024),
 		stopCh:            make(chan struct{}),
 	}
+}
+
+// SetAOIConfig configures spatial interest management for large rooms.
+func (m *RoomManager) SetAOIConfig(cfg AOIConfig) {
+	if cfg.CellSize <= 1.0 {
+		cfg.CellSize = DefaultAOICellSize
+	}
+	if cfg.MaxNeighbors <= 0 {
+		cfg.MaxNeighbors = DefaultAOIMaxNeighbors
+	}
+	m.aoi = cfg
 }
 
 // StartFlushLoop runs the coalesced delta broadcaster and 1Hz lazy expiry sweeper.
@@ -151,6 +180,11 @@ func (m *RoomManager) Stats() ManagerStats {
 		ActiveRooms:   rooms,
 		ActiveClients: clients,
 		DroppedFrames: m.droppedFrames.Load(),
+		SentFrames:    m.sentFrames.Load(),
+		SentBytes:     m.sentBytes.Load(),
+		LastTickMs:    float64(m.lastTickNs.Load()) / 1e6,
+		MaxTickMs:     float64(m.maxTickNs.Load()) / 1e6,
+		AOIEnabled:    m.aoi.Enabled,
 	}
 }
 
@@ -402,7 +436,16 @@ func (m *RoomManager) HandleJoin(clientID string, sink ClientSink, msg ClientMes
 	}
 	room.dirty.Store(true)
 	roomCode := room.sim.RoomCode
-	snapshot := room.sim.GetSnapshot(nowMs)
+	var snapshot RoomStateSnapshot
+	if m.aoi.Enabled && len(room.sim.Players) > m.aoi.MaxNeighbors+1 {
+		center := room.sim.SpawnCenter
+		if spawnPos != nil {
+			center = *spawnPos
+		}
+		snapshot = room.sim.GetSnapshotForAOI(center, clientID, m.aoi.MaxNeighbors, nowMs)
+	} else {
+		snapshot = room.sim.GetSnapshot(nowMs)
+	}
 	room.mu.Unlock()
 
 	m.mu.Lock()
@@ -457,6 +500,18 @@ func (m *RoomManager) RemoveClient(clientID string) {
 // FlushDirtyRooms marshals and broadcasts compact room_delta frames ONLY for rooms
 // that have mutated since the previous flush. Completely idle rooms do zero work.
 func (m *RoomManager) FlushDirtyRooms(nowMs int64) {
+	tickStart := time.Now()
+	defer func() {
+		ns := time.Since(tickStart).Nanoseconds()
+		m.lastTickNs.Store(ns)
+		for {
+			cur := m.maxTickNs.Load()
+			if ns <= cur || m.maxTickNs.CompareAndSwap(cur, ns) {
+				break
+			}
+		}
+	}()
+
 	m.mu.RLock()
 	if len(m.rooms) == 0 {
 		m.mu.RUnlock()
@@ -469,6 +524,10 @@ func (m *RoomManager) FlushDirtyRooms(nowMs int64) {
 		}
 	}
 	m.mu.RUnlock()
+
+	aoiEnabled := m.aoi.Enabled
+	aoiMax := m.aoi.MaxNeighbors
+	aoiCell := m.aoi.CellSize
 
 	for _, r := range candidates {
 		if !r.dirty.Swap(false) {
@@ -485,20 +544,133 @@ func (m *RoomManager) FlushDirtyRooms(nowMs int64) {
 			continue
 		}
 
-		// Copy sink references under lock so JSON encoding & channel sends happen lock-free.
-		sinks := make([]ClientSink, 0, len(r.clients))
-		for _, sess := range r.clients {
-			sinks = append(sinks, sess.Sink)
+		// Small rooms or AOI-disabled rooms use the fast shared single-marshal broadcast path.
+		if !aoiEnabled || len(r.clients) <= aoiMax || len(delta.Moved) <= aoiMax {
+			sinks := make([]ClientSink, 0, len(r.clients))
+			for _, sess := range r.clients {
+				sinks = append(sinks, sess.Sink)
+			}
+			r.mu.Unlock()
+
+			payload, err := json.Marshal(delta)
+			if err != nil {
+				continue
+			}
+			pLen := int64(len(payload))
+			for _, sink := range sinks {
+				if sink.TrySend(payload) {
+					m.sentFrames.Add(1)
+					m.sentBytes.Add(pLen)
+				} else {
+					m.droppedFrames.Add(1)
+				}
+			}
+			continue
+		}
+
+		// Large rooms (> AOI MaxNeighbors moving): snapshot recipient positions and
+		// spatial grid under lock, then run AOI filtering & encoding completely lock-free.
+		type recipient struct {
+			id   string
+			pos  Vec3
+			sink ClientSink
+		}
+		recipients := make([]recipient, 0, len(r.clients))
+		for id, sess := range r.clients {
+			pos := r.sim.SpawnCenter
+			if p, exists := r.sim.Players[id]; exists {
+				pos = p.Pos
+			}
+			recipients = append(recipients, recipient{id: id, pos: pos, sink: sess.Sink})
 		}
 		r.mu.Unlock()
 
-		payload, err := json.Marshal(delta)
-		if err != nil {
-			continue
+		// Build SpatialGrid strictly over dirty moves in this tick (O(moved)).
+		grid := NewSpatialGrid(aoiCell, len(delta.Moved))
+		moveByID := make(map[string]CompactMoveDelta, len(delta.Moved))
+		movePos := make(map[string]Vec3, len(delta.Moved))
+		for _, mv := range delta.Moved {
+			moveByID[mv.ID] = mv
+			movePos[mv.ID] = Vec3{mv.X, mv.Y, mv.Z}
+			grid.Insert(mv.ID, mv.X, mv.Z)
 		}
-		for _, sink := range sinks {
-			if !sink.TrySend(payload) {
-				m.droppedFrames.Add(1)
+
+		// Broadcast non-movement meta/events once via compact JSON (bounded Upsert in large rooms).
+		var metaPayload []byte
+		if len(delta.Upsert) > 0 || len(delta.Removed) > 0 || delta.RoomPatch != nil || len(delta.Events) > 0 {
+			metaDelta := delta
+			metaDelta.Moved = nil
+			if len(metaDelta.Upsert) > aoiMax {
+				metaDelta.Upsert = nil
+			}
+			if len(metaDelta.Upsert) > 0 || len(metaDelta.Removed) > 0 || metaDelta.RoomPatch != nil || len(metaDelta.Events) > 0 {
+				if b, err := json.Marshal(metaDelta); err == nil {
+					metaPayload = b
+				}
+			}
+		}
+
+		seq := uint32(nowMs / 100)
+		nearbyMoves := make([]CompactMoveDelta, 0, aoiMax)
+		binMoves := make([]BinaryMoveEntry, 0, aoiMax)
+
+		for _, rec := range recipients {
+			if len(metaPayload) > 0 {
+				if rec.sink.TrySend(metaPayload) {
+					m.sentFrames.Add(1)
+					m.sentBytes.Add(int64(len(metaPayload)))
+				} else {
+					m.droppedFrames.Add(1)
+				}
+			}
+
+			ids := grid.QueryNearest(rec.pos[0], rec.pos[2], rec.id, aoiMax, movePos)
+			if len(ids) == 0 {
+				continue
+			}
+
+			if bs, isBinSink := rec.sink.(BinaryClientSink); isBinSink && bs.IsBinary() {
+				binMoves = binMoves[:0]
+				for _, nid := range ids {
+					mv := moveByID[nid]
+					var flags byte
+					if mv.VX != 0 || mv.VZ != 0 {
+						flags |= 1
+					}
+					binMoves = append(binMoves, BinaryMoveEntry{
+						ID:    mv.ID,
+						Pos:   Vec3{mv.X, mv.Y, mv.Z},
+						Yaw:   float64(mv.Facing),
+						Flags: flags,
+					})
+				}
+				frame := EncodeBinaryDelta(seq, binMoves, nil)
+				if bs.TrySendBinary(frame) {
+					m.sentFrames.Add(1)
+					m.sentBytes.Add(int64(len(frame)))
+				} else {
+					m.droppedFrames.Add(1)
+				}
+			} else {
+				nearbyMoves = nearbyMoves[:0]
+				for _, nid := range ids {
+					nearbyMoves = append(nearbyMoves, moveByID[nid])
+				}
+				sub := RoomDeltaPayload{
+					Type:       "room_delta",
+					ServerTime: delta.ServerTime,
+					Moved:      nearbyMoves,
+				}
+				payload, err := json.Marshal(sub)
+				if err != nil {
+					continue
+				}
+				if rec.sink.TrySend(payload) {
+					m.sentFrames.Add(1)
+					m.sentBytes.Add(int64(len(payload)))
+				} else {
+					m.droppedFrames.Add(1)
+				}
 			}
 		}
 	}
@@ -635,6 +807,18 @@ func pickNonOverlappingSpawn(sim *RoomSimulation, requested *Vec3) *Vec3 {
 		return nil
 	}
 	req := clampVec3(*requested)
+	if len(sim.Players) > 64 {
+		// O(1) golden-angle spiral avoids O(N^2) scans during 1,000-user burst joins.
+		idx := float64(len(sim.Players))
+		angle := math.Mod(idx*2.39996, math.Pi*2)
+		radius := 2.4 + math.Sqrt(idx)*0.85
+		out := Vec3{
+			req[0] + math.Cos(angle)*radius,
+			req[1],
+			req[2] + math.Sin(angle)*radius,
+		}
+		return &out
+	}
 	tooClose := false
 	for _, p := range sim.Players {
 		if math.Hypot(p.Pos[0]-req[0], p.Pos[2]-req[2]) < 2.1 {

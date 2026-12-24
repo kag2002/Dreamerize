@@ -4,21 +4,49 @@ services:
     container_name: dreamerize-nginx
     restart: unless-stopped
     ports:
-      - "80:80"
-      - "443:443"
+      - "${NGINX_HTTP_PORT:-80}:80"
+      - "${NGINX_HTTPS_PORT:-443}:443"
     volumes:
       - ./deploy/nginx.conf:/etc/nginx/conf.d/default.conf:ro
     depends_on:
       app:
         condition: service_healthy
+      roomd:
+        condition: service_started
+
+  roomd:
+    build:
+      context: ./server-go
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      ROOMD_ENV: production
+      ROOMD_ADDR: ":3002"
+      TRUST_PROXY: "1"
+      MAX_PLAYERS_PER_ROOM: ${MAX_PLAYERS_PER_ROOM:-1000}
+      WS_MAX_TOTAL_CONNS: ${WS_MAX_TOTAL_CONNS:-12000}
+      WS_MAX_CONNS_PER_IP: ${WS_MAX_CONNS_PER_IP:-200}
+      WS_SEND_QUEUE_CAP: ${WS_SEND_QUEUE_CAP:-128}
+      AOI_ENABLED: ${AOI_ENABLED:-true}
+      AOI_CELL_SIZE: ${AOI_CELL_SIZE:-24}
+      AOI_MAX_NEIGHBORS: ${AOI_MAX_NEIGHBORS:-40}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-}
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
 
   app:
     build:
       context: .
       dockerfile: Dockerfile
+      args:
+        VITE_MEDIA_CDN_URL: ${VITE_MEDIA_CDN_URL:-}
+        VITE_TURNSTILE_SITE_KEY: ${VITE_TURNSTILE_SITE_KEY:-}
     restart: unless-stopped
     env_file:
-      - .env.production
+      - path: .env.production
+        required: false
     environment:
       NODE_ENV: production
       PORT: 3001

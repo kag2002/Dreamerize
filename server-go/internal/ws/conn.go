@@ -56,10 +56,11 @@ type Conn struct {
 	bw         *bufio.Writer
 	maxPayload int
 
-	send      chan outFrame
-	closed    atomic.Bool
-	closeOnce sync.Once
-	done      chan struct{}
+	send       chan outFrame
+	binaryMode atomic.Bool
+	closed     atomic.Bool
+	closeOnce  sync.Once
+	done       chan struct{}
 }
 
 type outFrame struct {
@@ -156,6 +157,29 @@ func (c *Conn) TrySend(payload []byte) bool {
 	default:
 		return false
 	}
+}
+
+// TrySendBinary queues a binary WebSocket frame without blocking.
+func (c *Conn) TrySendBinary(payload []byte) bool {
+	if c.closed.Load() {
+		return false
+	}
+	select {
+	case c.send <- outFrame{opcode: opBin, payload: payload}:
+		return true
+	default:
+		return false
+	}
+}
+
+// EnableBinary opts this connection into receiving compact binary move deltas.
+func (c *Conn) EnableBinary() {
+	c.binaryMode.Store(true)
+}
+
+// IsBinary reports whether this connection requested compact binary move deltas.
+func (c *Conn) IsBinary() bool {
+	return c.binaryMode.Load()
 }
 
 // SendControl queues a control frame (ping/pong/close) best-effort.

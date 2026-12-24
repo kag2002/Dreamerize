@@ -2,18 +2,18 @@ package room
 
 import "testing"
 
-type mockSink struct {
+type securityMockSink struct {
 	sent [][]byte
 }
 
-func (s *mockSink) TrySend(payload []byte) bool {
+func (s *securityMockSink) TrySend(payload []byte) bool {
 	s.sent = append(s.sent, payload)
 	return true
 }
 
 func TestRoomManagerEmoteStickerAndCombineRateLimits(t *testing.T) {
 	mgr := NewRoomManager(16)
-	sink := &mockSink{}
+	sink := &securityMockSink{}
 	now := int64(10_000)
 
 	if ok := mgr.HandleJoin("c1", sink, ClientMessage{
@@ -55,7 +55,7 @@ func TestRoomManagerEmoteStickerAndCombineRateLimits(t *testing.T) {
 
 func TestRoomManagerActionAndCosmeticRateLimits(t *testing.T) {
 	mgr := NewRoomManager(16)
-	sink := &mockSink{}
+	sink := &securityMockSink{}
 	now := int64(20_000)
 
 	if ok := mgr.HandleJoin("c1", sink, ClientMessage{

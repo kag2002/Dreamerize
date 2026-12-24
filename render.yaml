@@ -1,0 +1,59 @@
+services:
+  - type: web
+    name: dreamerize-app
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: "3001"
+      - key: TRUST_PROXY
+        value: "1"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: ALLOWED_ORIGINS
+        sync: false
+      - key: MEDIA_CDN_URL
+        value: https://pub-5bca7a7cc26549969f25da54178cbcbc.r2.dev
+      - key: VITE_MEDIA_CDN_URL
+        value: https://pub-5bca7a7cc26549969f25da54178cbcbc.r2.dev
+
+  - type: web
+    name: dreamerize-roomd
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./server-go/Dockerfile
+    dockerContext: ./server-go
+    envVars:
+      - key: ROOMD_ENV
+        value: production
+      - key: ROOMD_ADDR
+        value: ":3002"
+      - key: TRUST_PROXY
+        value: "1"
+      - key: AOI_ENABLED
+        value: "true"
+      - key: AOI_CELL_SIZE
+        value: "24"
+      - key: AOI_MAX_NEIGHBORS
+        value: "40"
+      - key: MAX_PLAYERS_PER_ROOM
+        value: "200"
+      - key: WS_MAX_TOTAL_CONNS
+        value: "2000"
+      - key: WS_MAX_CONNS_PER_IP
+        value: "50"
+      - key: WS_SEND_QUEUE_CAP
+        value: "128"
+      - key: ALLOWED_ORIGINS
+        sync: false

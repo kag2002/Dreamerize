@@ -6,12 +6,14 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log"
 	"net"
 	"net/http"
 	"net/url"
 	"os"
 	"os/signal"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -163,6 +165,10 @@ func main() {
 	maxPlayers := envIntOr("MAX_PLAYERS_PER_ROOM", room.DefaultMaxPlayersPerRoom)
 	maxConnsPerIP := envIntOr("WS_MAX_CONNS_PER_IP", defaultMaxConnsPerIP)
 	maxTotalConns := envIntOr("WS_MAX_TOTAL_CONNS", defaultMaxTotalConns)
+	sendQueueCap := envIntOr("WS_SEND_QUEUE_CAP", 128)
+	aoiEnabled := !strings.EqualFold(os.Getenv("AOI_ENABLED"), "false") && os.Getenv("AOI_ENABLED") != "0"
+	aoiCellSize := float64(envIntOr("AOI_CELL_SIZE", int(room.DefaultAOICellSize)))
+	aoiMaxNeighbors := envIntOr("AOI_MAX_NEIGHBORS", room.DefaultAOIMaxNeighbors)
 	allowedOrigins := parseAllowedOrigins(os.Getenv("ALLOWED_ORIGINS"))
 	isProd := strings.EqualFold(os.Getenv("NODE_ENV"), "production") ||
 		strings.EqualFold(os.Getenv("ROOMD_ENV"), "production")
@@ -170,11 +176,16 @@ func main() {
 
 	ipLimiter := newIPConnectionLimiter(maxConnsPerIP, maxTotalConns)
 	mgr := room.NewRoomManager(maxPlayers)
+	mgr.SetAOIConfig(room.AOIConfig{
+		Enabled:      aoiEnabled,
+		CellSize:     aoiCellSize,
+		MaxNeighbors: aoiMaxNeighbors,
+	})
 	mgr.StartFlushLoop()
 
 	upgrader := ws.Upgrader{
 		MaxPayload:   wsMaxPayloadBytes,
-		SendQueueCap: 32,
+		SendQueueCap: sendQueueCap,
 		CheckOrigin: func(r *http.Request) bool {
 			return isAllowedWSOrigin(r, allowedOrigins, isProd)
 		},
@@ -189,12 +200,50 @@ func main() {
 			_ = json.NewEncoder(w).Encode(map[string]any{"error": "Method not allowed"})
 			return
 		}
+		var ms runtime.MemStats
+		runtime.ReadMemStats(&ms)
 		_ = json.NewEncoder(w).Encode(map[string]any{
 			"status": "ok",
 			"engine": "go-roomd",
 			"stats":  mgr.Stats(),
+			"runtime": map[string]any{
+				"goroutines":  runtime.NumGoroutine(),
+				"heapAllocMB": float64(ms.HeapAlloc) / (1024 * 1024),
+				"heapSysMB":   float64(ms.HeapSys) / (1024 * 1024),
+				"sysMB":       float64(ms.Sys) / (1024 * 1024),
+				"numGC":       ms.NumGC,
+			},
 		})
 	}), httpEndpointTimeout, `{"error":"Request timed out"}`))
+
+	mux.Handle("/metrics", http.TimeoutHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			w.Header().Set("Allow", "GET, HEAD")
+			w.WriteHeader(http.StatusMethodNotAllowed)
+			return
+		}
+		var ms runtime.MemStats
+		runtime.ReadMemStats(&ms)
+		st := mgr.Stats()
+		w.Header().Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-store")
+		_, _ = fmt.Fprintf(w,
+			"dreamerize_roomd_active_rooms %d\n"+
+				"dreamerize_roomd_active_clients %d\n"+
+				"dreamerize_roomd_dropped_frames_total %d\n"+
+				"dreamerize_roomd_sent_frames_total %d\n"+
+				"dreamerize_roomd_sent_bytes_total %d\n"+
+				"dreamerize_roomd_tick_last_ms %.3f\n"+
+				"dreamerize_roomd_tick_max_ms %.3f\n"+
+				"dreamerize_roomd_goroutines %d\n"+
+				"dreamerize_roomd_heap_alloc_bytes %d\n"+
+				"dreamerize_roomd_heap_sys_bytes %d\n"+
+				"dreamerize_roomd_gc_total %d\n",
+			st.ActiveRooms, st.ActiveClients, st.DroppedFrames,
+			st.SentFrames, st.SentBytes, st.LastTickMs, st.MaxTickMs,
+			runtime.NumGoroutine(), ms.HeapAlloc, ms.HeapSys, ms.NumGC,
+		)
+	}), httpEndpointTimeout, "timeout"))
 
 	mux.Handle("/rooms", http.TimeoutHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		setAPISecurityHeaders(w)
@@ -232,6 +281,9 @@ func main() {
 		if err != nil {
 			ipLimiter.Release(ip)
 			return
+		}
+		if strings.EqualFold(r.URL.Query().Get("format"), "bin") {
+			conn.EnableBinary()
 		}
 		defer ipLimiter.Release(ip)
 		handleWSConnection(conn, mgr)

@@ -26,6 +26,8 @@ services:
         value: https://pub-5bca7a7cc26549969f25da54178cbcbc.r2.dev
       - key: VITE_MEDIA_CDN_URL
         value: https://pub-5bca7a7cc26549969f25da54178cbcbc.r2.dev
+      - key: VITE_ROOM_WS_URL
+        value: wss://dreamerize-roomd.onrender.com/ws
 
   - type: web
     name: dreamerize-roomd

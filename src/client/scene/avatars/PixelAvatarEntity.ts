@@ -15,6 +15,8 @@ import {
   isPixelTextureDisposed,
   PixelAnimFrame,
 } from './PixelSpriteBakery';
+import { loadGuestProgressionSnapshot } from '../../state/localPreferences';
+import { RANK_CHANGED_EVENT, RankAuraEffect, type RankChangedDetail } from './RankAuraEffect';
 
 interface RemoteSample {
   time: number;
@@ -123,6 +125,8 @@ export class PixelAvatarEntity {
   private readonly shadowMat: THREE.MeshBasicMaterial | null;
   private readonly auraMesh: THREE.Mesh;
   private readonly auraMat: THREE.MeshBasicMaterial;
+  private readonly rankAura: RankAuraEffect | null;
+  private readonly onRankChangedBound: ((e: Event) => void) | null;
 
   private state: SpiritPlayerState;
   private roleSwapMode = false;
@@ -258,6 +262,24 @@ export class PixelAvatarEntity {
       this.scene.add(this.shadowMesh);
     }
     this.scene.add(this.auraMesh);
+
+    if (isLocal) {
+      const initialTier = loadGuestProgressionSnapshot('vi').state.rankTier;
+      this.rankAura = new RankAuraEffect(initialTier);
+      this.scene.add(this.rankAura.group);
+      this.onRankChangedBound = (e: Event) => {
+        const detail = (e as CustomEvent<RankChangedDetail>).detail;
+        if (detail?.rankTier && this.rankAura) {
+          this.rankAura.setRankTier(detail.rankTier);
+        }
+      };
+      if (typeof window !== 'undefined') {
+        window.addEventListener(RANK_CHANGED_EVENT, this.onRankChangedBound);
+      }
+    } else {
+      this.rankAura = null;
+      this.onRankChangedBound = null;
+    }
 
     if (!isLocal) {
       this.pushRemoteSample(initialState, performance.now());
@@ -545,6 +567,9 @@ export class PixelAvatarEntity {
     if (this.auraMesh.parent !== this.scene) {
       this.scene.add(this.auraMesh);
     }
+    if (this.rankAura && this.rankAura.group.parent !== this.scene) {
+      this.scene.add(this.rankAura.group);
+    }
     if (!Number.isFinite(this.worldPos.x) || !Number.isFinite(this.worldPos.y) || !Number.isFinite(this.worldPos.z)) {
       this.worldPos.set(0, 0, 0);
     }
@@ -817,8 +842,15 @@ export class PixelAvatarEntity {
         this.auraMesh.scale.setScalar(this.currentScale * pulse);
         this.auraMat.opacity = 0.55 + 0.25 * Math.sin(elapsedTime * 5.5);
       }
+
+      if (this.rankAura) {
+        this.rankAura.update(this.worldPos.x, groundY, this.worldPos.z, elapsedTime, this.rootGroup.visible);
+      }
     } else {
       this.shadowActive = false;
+      if (this.rankAura) {
+        this.rankAura.update(this.worldPos.x, 0, this.worldPos.z, elapsedTime, false);
+      }
     }
   }
 
@@ -830,6 +862,10 @@ export class PixelAvatarEntity {
       this.scene.remove(this.shadowMesh);
     }
     this.scene.remove(this.auraMesh);
+    if (this.onRankChangedBound && typeof window !== 'undefined') {
+      window.removeEventListener(RANK_CHANGED_EVENT, this.onRankChangedBound);
+    }
+    this.rankAura?.dispose();
     this.spriteMat.dispose();
     this.studyRimMat.dispose();
     this.shadowMat?.dispose();

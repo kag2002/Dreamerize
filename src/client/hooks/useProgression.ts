@@ -17,6 +17,7 @@ import {
 } from '../../shared/schemas/progressionSchema';
 import { useAuth } from '../context/AuthContext';
 import { useLocale } from '../context/LocaleContext';
+import { emitRankChanged } from '../scene/avatars/RankAuraEffect';
 import {
   applyGuestProgressionEvent,
   equipGuestTitle,
@@ -71,6 +72,13 @@ export function useProgression(): UseProgressionResult {
       mountedRef.current = false;
     };
   }, []);
+
+  useEffect(() => {
+    emitRankChanged({
+      rankTier: snapshot.state.rankTier,
+      activeTitleId: snapshot.state.activeTitleId,
+    });
+  }, [snapshot.state.rankTier, snapshot.state.activeTitleId]);
 
   const refresh = useCallback(async () => {
     if (!user) {

@@ -8,6 +8,10 @@ import type {
 import type { ProjectedSpiritBubble } from '../../scene/avatars/AvatarManager';
 import { createPixelEmoteDataUrl } from '../../scene/avatars/PixelSpriteBakery';
 import { useViewportProfile } from '../../hooks/useViewportProfile';
+import { RANK_TIER_MAP, TITLE_MAP } from '../../../shared/progression/ranks';
+import type { RankTierId, TitleId } from '../../../shared/progression/types';
+import { RANK_CHANGED_EVENT, type RankChangedDetail } from '../../scene/avatars/RankAuraEffect';
+import { loadGuestProgressionSnapshot } from '../../state/localPreferences';
 
 const MAX_MOUNTED_BUBBLES = 36;
 const MAX_BUBBLE_DIST_SQ = 45 * 45;
@@ -62,6 +66,9 @@ interface PlayerBubbleItemProps {
   emoteFrame: number;
   statusSign: string;
   compactMobile: boolean;
+  rankTier?: RankTierId;
+  activeTitleId?: TitleId;
+  locale: Locale;
   nodeRef: (el: HTMLDivElement | null) => void;
 }
 
@@ -79,8 +86,14 @@ const PlayerBubbleItem = React.memo(function PlayerBubbleItem({
   emoteFrame,
   statusSign,
   compactMobile,
+  rankTier,
+  activeTitleId,
+  locale,
   nodeRef,
 }: PlayerBubbleItemProps) {
+  const rankDef = rankTier ? RANK_TIER_MAP[rankTier] : null;
+  const titleDef = activeTitleId ? TITLE_MAP[activeTitleId] : null;
+  const titleLabel = titleDef ? (locale === 'vi' ? titleDef.label.vi : titleDef.label.en) : null;
   const roleBadge = role === 'host' ? 'HOST' : role === 'intern' ? 'INTERN' : null;
 
   let chatBorder = '1px solid rgba(148, 163, 184, 0.32)';
@@ -194,25 +207,68 @@ const PlayerBubbleItem = React.memo(function PlayerBubbleItem({
         </div>
       )}
 
-      {/* Compact Nametag Pill + Role Badge */}
+      {/* Active Rank Title mini-plaque */}
+      {rankDef && titleLabel && (
+        <div
+          style={{
+            padding: '0.08rem 0.42rem',
+            borderRadius: '999px',
+            background: 'rgba(11, 18, 28, 0.88)',
+            border: `1px solid ${rankDef.accentHex}66`,
+            color: rankDef.accentHex,
+            fontSize: '0.58rem',
+            fontWeight: 600,
+            letterSpacing: '0.04em',
+            whiteSpace: 'nowrap',
+            textTransform: 'uppercase',
+            boxShadow: `0 0 8px ${rankDef.glowColor}`,
+          }}
+        >
+          {titleLabel}
+        </div>
+      )}
+
+      {/* Compact Nametag Pill + Rank Crest + Role Badge */}
       <div
         style={{
           display: 'inline-flex',
           alignItems: 'center',
           gap: '0.3rem',
-          padding: '0.18rem 0.52rem',
+          padding: rankDef ? '0.16rem 0.52rem 0.16rem 0.22rem' : '0.18rem 0.52rem',
           borderRadius: '999px',
           background: isLocal ? 'rgba(14, 116, 144, 0.9)' : 'rgba(10, 15, 29, 0.86)',
-          border: isLocal
-            ? '1px solid rgba(56, 189, 248, 0.7)'
-            : '1px solid rgba(148, 163, 184, 0.24)',
+          border: rankDef
+            ? `1px solid ${rankDef.accentHex}bb`
+            : isLocal
+              ? '1px solid rgba(56, 189, 248, 0.7)'
+              : '1px solid rgba(148, 163, 184, 0.24)',
           color: '#f8fafc',
           fontSize: '0.7rem',
           fontWeight: 700,
           whiteSpace: 'nowrap',
-          boxShadow: '0 2px 8px rgba(0,0,0,0.32)',
+          boxShadow: rankDef
+            ? `0 2px 8px rgba(0,0,0,0.36), 0 0 10px ${rankDef.glowColor}`
+            : '0 2px 8px rgba(0,0,0,0.32)',
         }}
       >
+        {rankDef && (
+          <img
+            src={rankDef.iconPath}
+            alt={locale === 'vi' ? rankDef.label.vi : rankDef.label.en}
+            width={16}
+            height={16}
+            style={{
+              width: 16,
+              height: 16,
+              borderRadius: '50%',
+              objectFit: 'cover',
+              imageRendering: 'pixelated',
+              border: `1px solid ${rankDef.accentHex}88`,
+              flexShrink: 0,
+              display: 'block',
+            }}
+          />
+        )}
         <span>{name}</span>
         {roleBadge && (
           <span
@@ -285,7 +341,25 @@ export const FloatingSpiritBubbles = React.forwardRef<
     return cb;
   };
   const [emoteFrame, setEmoteFrame] = useState<number>(0);
+  const [localRank, setLocalRank] = useState<{ tier: RankTierId; titleId?: TitleId }>(() => {
+    const snap = loadGuestProgressionSnapshot(locale === 'vi' ? 'vi' : 'en');
+    return { tier: snap.state.rankTier, titleId: snap.state.activeTitleId };
+  });
   const t = ROOM_DICTIONARY[locale];
+
+  useEffect(() => {
+    const onRankChange = (e: Event) => {
+      const detail = (e as CustomEvent<RankChangedDetail>).detail;
+      if (detail?.rankTier) {
+        setLocalRank({
+          tier: detail.rankTier,
+          titleId: detail.activeTitleId as TitleId | undefined,
+        });
+      }
+    };
+    window.addEventListener(RANK_CHANGED_EVENT, onRankChange);
+    return () => window.removeEventListener(RANK_CHANGED_EVENT, onRankChange);
+  }, []);
 
   const hasVisibleEmote = Boolean(
     snapshot?.players.some((p) => Boolean(p.activeEmote) || Boolean(p.pendingContagion))
@@ -468,6 +542,9 @@ export const FloatingSpiritBubbles = React.forwardRef<
             chatText={chat?.text ?? null}
             chatExpiresAt={chat?.expiresAt ?? 0}
             chatVoteTag={chat?.voteTag ?? null}
+            rankTier={isLocal ? localRank.tier : undefined}
+            activeTitleId={isLocal ? localRank.titleId : undefined}
+            locale={locale}
             emoteId={emote?.id ?? null}
             emoteMagnified={Boolean(emote?.magnified)}
             emoteFrame={emote ? emoteFrame : 0}

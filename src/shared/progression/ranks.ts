@@ -34,7 +34,7 @@ export const RANK_TIERS: readonly RankTierDef[] = [
     accentHex: '#9BA8B4',
     borderGradient: 'linear-gradient(135deg, #CBD5DF 0%, #7C8A98 100%)',
     glowColor: 'rgba(155, 168, 180, 0.22)',
-    iconPath: '/assets/ranks/mist-art.jpg',
+    iconPath: '/assets/ranks/mist-pixel.png',
   },
   {
     id: 'celadon',
@@ -47,7 +47,7 @@ export const RANK_TIERS: readonly RankTierDef[] = [
     accentHex: '#7FA89B',
     borderGradient: 'linear-gradient(135deg, #A9C9BE 0%, #5D8276 100%)',
     glowColor: 'rgba(127, 168, 155, 0.25)',
-    iconPath: '/assets/ranks/celadon-art.jpg',
+    iconPath: '/assets/ranks/celadon-pixel.png',
   },
   {
     id: 'jade',
@@ -60,7 +60,7 @@ export const RANK_TIERS: readonly RankTierDef[] = [
     accentHex: '#3E8E72',
     borderGradient: 'linear-gradient(135deg, #6BC2A1 0%, #26644E 100%)',
     glowColor: 'rgba(62, 142, 114, 0.28)',
-    iconPath: '/assets/ranks/jade-art.jpg',
+    iconPath: '/assets/ranks/jade-pixel.png',
   },
   {
     id: 'amber',
@@ -73,7 +73,7 @@ export const RANK_TIERS: readonly RankTierDef[] = [
     accentHex: '#C9933B',
     borderGradient: 'linear-gradient(135deg, #E5BC6E 0%, #8E5F1F 100%)',
     glowColor: 'rgba(201, 147, 59, 0.30)',
-    iconPath: '/assets/ranks/amber-art.jpg',
+    iconPath: '/assets/ranks/amber-pixel.png',
   },
   {
     id: 'lapis',
@@ -86,7 +86,7 @@ export const RANK_TIERS: readonly RankTierDef[] = [
     accentHex: '#3C6BA8',
     borderGradient: 'linear-gradient(135deg, #74A2D8 0%, #224270 100%)',
     glowColor: 'rgba(60, 107, 168, 0.32)',
-    iconPath: '/assets/ranks/lapis-art.jpg',
+    iconPath: '/assets/ranks/lapis-pixel.png',
   },
   {
     id: 'celestial',
@@ -99,7 +99,7 @@ export const RANK_TIERS: readonly RankTierDef[] = [
     accentHex: '#E0C786',
     borderGradient: 'linear-gradient(135deg, #F3E5BE 0%, #B89347 52%, #7D622E 100%)',
     glowColor: 'rgba(224, 199, 134, 0.38)',
-    iconPath: '/assets/ranks/celestial-art.jpg',
+    iconPath: '/assets/ranks/celestial-pixel.png',
   },
 ] as const;
 

@@ -73,6 +73,7 @@ export const RankBadge: React.FC<RankBadgeProps> = ({
             width: '100%',
             height: '100%',
             objectFit: 'cover',
+            imageRendering: 'pixelated',
             display: 'block',
           }}
         />

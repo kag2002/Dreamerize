@@ -234,7 +234,7 @@ export const ProgressionDrawer: React.FC<ProgressionDrawerProps> = ({
               }}
             >
               <img
-                src="/assets/ranks/streak-art.jpg"
+                src="/assets/ranks/streak-pixel.png"
                 alt={t('Daily streak', 'Chuoi ngay')}
                 width={28}
                 height={28}
@@ -262,7 +262,7 @@ export const ProgressionDrawer: React.FC<ProgressionDrawerProps> = ({
               }}
             >
               <img
-                src="/assets/ranks/streak-freeze-art.jpg"
+                src="/assets/ranks/streak-freeze-pixel.png"
                 alt={t('Streak freeze', 'La chan chuoi')}
                 width={28}
                 height={28}

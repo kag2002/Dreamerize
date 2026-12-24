@@ -29,12 +29,12 @@ describe('ranks and static definitions', () => {
   it('defines 6 ordered rank tiers with exact thresholds and art icon paths', () => {
     expect(RANK_TIERS).toHaveLength(6);
     expect(RANK_TIERS.map((t) => [t.id, t.minHarmony, t.iconPath])).toEqual([
-      ['mist', 0, '/assets/ranks/mist-art.jpg'],
-      ['celadon', 150, '/assets/ranks/celadon-art.jpg'],
-      ['jade', 450, '/assets/ranks/jade-art.jpg'],
-      ['amber', 1000, '/assets/ranks/amber-art.jpg'],
-      ['lapis', 2000, '/assets/ranks/lapis-art.jpg'],
-      ['celestial', 3600, '/assets/ranks/celestial-art.jpg'],
+      ['mist', 0, '/assets/ranks/mist-pixel.png'],
+      ['celadon', 150, '/assets/ranks/celadon-pixel.png'],
+      ['jade', 450, '/assets/ranks/jade-pixel.png'],
+      ['amber', 1000, '/assets/ranks/amber-pixel.png'],
+      ['lapis', 2000, '/assets/ranks/lapis-pixel.png'],
+      ['celestial', 3600, '/assets/ranks/celestial-pixel.png'],
     ]);
   });
 

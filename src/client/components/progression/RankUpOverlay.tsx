@@ -270,7 +270,13 @@ export const RankUpOverlay: React.FC<RankUpOverlayProps> = ({
               alt={toLabel}
               width={124}
               height={124}
-              style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+              style={{
+                width: '100%',
+                height: '100%',
+                objectFit: 'cover',
+                imageRendering: 'pixelated',
+                display: 'block',
+              }}
             />
           </div>
         </div>

@@ -72,7 +72,7 @@ export function createApp(): Express {
   const mediaSrc = mediaCdnOrigin ? `'self' data: blob: ${mediaCdnOrigin}` : `'self' data: blob:`;
   const connectSrc = mediaCdnOrigin ? `'self' ws: wss: ${mediaCdnOrigin}` : `'self' ws: wss:`;
   const cspHeader =
-    `default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src ${mediaSrc}; font-src 'self' data:; connect-src ${connectSrc}; worker-src 'self' blob:; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; object-src 'none'`;
+    `default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob:; media-src ${mediaSrc}; font-src 'self' data: https://fonts.gstatic.com; connect-src ${connectSrc}; worker-src 'self' blob:; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; object-src 'none'`;
 
   app.use((_req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');

@@ -1,4 +1,4 @@
-import { useState, type MutableRefObject } from 'react';
+import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 import type { AudioManager } from '../scene/audio/AudioManager';
 import type { AtmosphereWeather, SpaceEngine } from '../scene/SpaceEngine';
 import type { QualityTier } from '../scene/framework/types';
@@ -17,6 +17,9 @@ export interface UseAtmosphereControlsOptions {
   engineRef: MutableRefObject<SpaceEngine | null>;
 }
 
+const QUALITY_BOOT_GUARD_KEY = 'dreamerize_quality_boot_guard';
+const QUALITY_BOOT_GUARD_CLEAR_MS = 6000;
+
 export function useAtmosphereControls({
   initialSlug,
   activeSlug,
@@ -29,17 +32,61 @@ export function useAtmosphereControls({
   const [atmosphereWeather, setAtmosphereWeather] = useState<AtmosphereWeather>('clear');
   const [qualityTier, setQualityTier] = useState<QualityTier>(() => {
     const stored = readStoredQualityTier();
-    // Prevent mobile/iOS crash loops if a previous session persisted 'ultra' and got killed by WebKit Jetsam.
-    if (stored === 'ultra' && isMobileOrTabletDevice()) {
+    const isMobile = isMobileOrTabletDevice();
+    if (isMobile) {
+      let crashedPreviously = false;
       try {
-        window.localStorage?.setItem(QUALITY_TIER_STORAGE_KEY, 'low');
+        crashedPreviously = window.localStorage?.getItem(QUALITY_BOOT_GUARD_KEY) === '1';
       } catch {
         // ignore storage errors
       }
-      return 'low';
+      // Recover to 'low' if a previous mobile session crashed before clearing the boot guard, or persisted 'ultra'.
+      if (crashedPreviously || stored === 'ultra') {
+        try {
+          window.localStorage?.removeItem(QUALITY_BOOT_GUARD_KEY);
+          window.localStorage?.setItem(QUALITY_TIER_STORAGE_KEY, 'low');
+        } catch {
+          // ignore storage errors
+        }
+        return 'low';
+      }
     }
-    return stored ?? (isMobileOrTabletDevice() ? 'low' : 'high');
+    return stored ?? (isMobile ? 'low' : 'high');
   });
+
+  const bootGuardTimerRef = useRef<number | null>(null);
+
+  const armBootGuard = () => {
+    if (!isMobileOrTabletDevice()) return;
+    try {
+      window.localStorage?.setItem(QUALITY_BOOT_GUARD_KEY, '1');
+    } catch {
+      // ignore storage errors
+    }
+    if (bootGuardTimerRef.current !== null) {
+      window.clearTimeout(bootGuardTimerRef.current);
+    }
+    bootGuardTimerRef.current = window.setTimeout(() => {
+      bootGuardTimerRef.current = null;
+      try {
+        window.localStorage?.removeItem(QUALITY_BOOT_GUARD_KEY);
+      } catch {
+        // ignore storage errors
+      }
+    }, QUALITY_BOOT_GUARD_CLEAR_MS);
+  };
+
+  useEffect(() => {
+    if (isMobileOrTabletDevice() && qualityTier !== 'low') {
+      armBootGuard();
+    }
+    return () => {
+      if (bootGuardTimerRef.current !== null) {
+        window.clearTimeout(bootGuardTimerRef.current);
+        bootGuardTimerRef.current = null;
+      }
+    };
+  }, []);
 
   const handleSelectTimePreset = (hour: number) => {
     audioMgrRef.current?.resume();
@@ -58,6 +105,17 @@ export function useAtmosphereControls({
   const handleSelectQualityTier = (tier: QualityTier) => {
     audioMgrRef.current?.resume();
     setQualityTier(tier);
+    if (tier !== 'low') {
+      armBootGuard();
+    } else if (bootGuardTimerRef.current !== null) {
+      window.clearTimeout(bootGuardTimerRef.current);
+      bootGuardTimerRef.current = null;
+      try {
+        window.localStorage?.removeItem(QUALITY_BOOT_GUARD_KEY);
+      } catch {
+        // ignore storage errors
+      }
+    }
     try {
       // Do not persist 'ultra' on mobile/tablet so a WebKit OOM reload always recovers safely instead of looping.
       if (!(tier === 'ultra' && isMobileOrTabletDevice())) {

@@ -298,7 +298,8 @@ export class SpaceEngine {
   private createDefaultRenderer(options: SpaceEngineOptions): THREE.WebGLRenderer {
     try {
       const renderer = new THREE.WebGLRenderer({
-        antialias: options.antialias ?? this.qualityTier !== 'low',
+        // MSAA is cheap on tile-based mobile GPUs and removes the dotted/jagged foliage edges at low DPR.
+        antialias: options.antialias ?? (this.qualityTier !== 'low' || isMobileOrTabletDevice()),
         alpha: options.alpha ?? false,
         powerPreference: options.powerPreference ?? 'high-performance'
       });

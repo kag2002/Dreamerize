@@ -717,7 +717,8 @@ export class VietnamHeritageScene implements ISpace {
       mode: this.streamingMode,
       loadRadius: 420,
       unloadRadius: 510,
-      maxBuildMsPerFrame: 12,
+      // Smaller per-frame build budget on low tier (phones) avoids multi-frame hitches while zones stream in.
+      maxBuildMsPerFrame: qualitySettings.tier === 'low' ? 4 : 12,
       onZoneLoaded: (handle) => this.handleZoneLoaded(handle),
       onZoneUnloaded: (handle) => this.handleZoneUnloaded(handle)
     });

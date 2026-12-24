@@ -15,7 +15,8 @@ export const QUALITY_PRESETS: Record<QualityTier, QualitySettings> = {
     zoneLoadRadius: 320,
     zoneUnloadRadius: 410,
     maxLoadedZones: 4,
-    dprCap: 1.0
+    // 1.0 looked very blurry on 3x Retina phones; adaptive DPR still drops it when frames run slow.
+    dprCap: 1.25
   },
   medium: {
     tier: 'medium',

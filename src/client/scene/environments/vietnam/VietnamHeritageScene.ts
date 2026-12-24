@@ -404,8 +404,10 @@ export class VietnamHeritageScene implements ISpace {
     if (camera) {
       this.prevCameraNear = camera.near;
       this.prevCameraFar = camera.far;
-      camera.near = Math.max(camera.near, 0.4);
-      camera.far = 4800;
+      const isLowTier = this.worldRuntime.getQualitySettings().tier === 'low';
+      // Tighten far/near ratio on mobile/low tier to reduce depth-buffer z-fighting on building plinths.
+      camera.near = Math.max(camera.near, isLowTier ? 0.9 : 0.6);
+      camera.far = isLowTier ? 2200 : 4200;
       if (typeof camera.updateProjectionMatrix === 'function') {
         camera.updateProjectionMatrix();
       }

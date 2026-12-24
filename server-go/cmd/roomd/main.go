@@ -247,6 +247,17 @@ func main() {
 
 	mux.Handle("/rooms", http.TimeoutHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		setAPISecurityHeaders(w)
+		if isAllowedWSOrigin(r, allowedOrigins, isProd) {
+			if rawOrigin := strings.TrimSpace(r.Header.Get("Origin")); rawOrigin != "" {
+				w.Header().Set("Access-Control-Allow-Origin", rawOrigin)
+				w.Header().Set("Vary", "Origin")
+			}
+		}
+		if r.Method == http.MethodOptions {
+			w.Header().Set("Access-Control-Allow-Methods", "GET, HEAD, OPTIONS")
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
 			w.Header().Set("Allow", "GET, HEAD")
 			w.WriteHeader(http.StatusMethodNotAllowed)

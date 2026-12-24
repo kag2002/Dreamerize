@@ -50,6 +50,7 @@ export interface RoomLobbyModalProps {
   initialName?: string;
   initialRole?: PlayerRole;
   initialCharacterId?: CharacterId;
+  initialRoomCode?: string;
   isInRoom?: boolean;
   onClose: () => void;
   onJoinRoom: (payload: RoomLobbyJoinPayload) => void;
@@ -137,6 +138,7 @@ export const RoomLobbyModal: React.FC<RoomLobbyModalProps> = ({
   initialName = '',
   initialRole = 'member',
   initialCharacterId = 'meo-huh',
+  initialRoomCode = '',
   isInRoom = false,
   onClose,
   onJoinRoom,
@@ -174,8 +176,12 @@ export const RoomLobbyModal: React.FC<RoomLobbyModalProps> = ({
       setLobbyRulesChecked(accepted);
       setRulesWarning(false);
       setPendingJoinPayload(null);
+      if (initialRoomCode) {
+        setRoomCodeInput(initialRoomCode);
+        setActiveTab('private');
+      }
     }
-  }, [isOpen]);
+  }, [isOpen, initialRoomCode]);
 
   useEffect(() => {
     if (initialName) setName(initialName);

@@ -69,8 +69,16 @@ export function createApp(): Express {
   }
 
   const mediaCdnOrigin = MEDIA_CDN_URL ? normalizeCorsOrigin(MEDIA_CDN_URL) : null;
+  const roomWsOrigin = process.env.VITE_ROOM_WS_URL
+    ? normalizeCorsOrigin(
+        process.env.VITE_ROOM_WS_URL.replace(/^wss:/i, 'https:').replace(/^ws:/i, 'http:')
+      )
+    : null;
   const mediaSrc = mediaCdnOrigin ? `'self' data: blob: ${mediaCdnOrigin}` : `'self' data: blob:`;
-  const connectSrc = mediaCdnOrigin ? `'self' ws: wss: ${mediaCdnOrigin}` : `'self' ws: wss:`;
+  const connectSrcParts = ["'self'", 'ws:', 'wss:'];
+  if (mediaCdnOrigin) connectSrcParts.push(mediaCdnOrigin);
+  if (roomWsOrigin && roomWsOrigin !== mediaCdnOrigin) connectSrcParts.push(roomWsOrigin);
+  const connectSrc = connectSrcParts.join(' ');
   const cspHeader =
     `default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob:; media-src ${mediaSrc}; font-src 'self' data: https://fonts.gstatic.com; connect-src ${connectSrc}; worker-src 'self' blob:; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; object-src 'none'`;
 

@@ -1,4 +1,4 @@
-import React, { Suspense, useEffect, useRef, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import {
   ArrowLeft, ArrowRight, Bug, Camera, Check, ChevronDown, ChevronUp, CloudFog, CloudRain, CloudSun,
@@ -201,10 +201,16 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
     };
   }, [user]);
 
-  // Apply shared ?remix=<slug> World Remix preset once activeSpace is ready
+  // Apply shared ?remix=<slug> World Remix preset or ?room=<CODE> invite link once activeSpace is ready
   useEffect(() => {
     if (!activeSpace || typeof window === 'undefined') return;
     const params = new URLSearchParams(window.location.search);
+    const inviteRoomCode = params.get('room')?.trim();
+    if (inviteRoomCode && !sharedRoomHandledRef.current) {
+      sharedRoomHandledRef.current = true;
+      setSharedRoomCode(inviteRoomCode.toUpperCase());
+      setShowRoomLobby(true);
+    }
     const remixSlug = params.get('remix');
     if (!remixSlug) return;
     let cancelled = false;
@@ -310,6 +316,39 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
   const [localPlayerId, setLocalPlayerId] = useState<string | null>(null);
   const [recentRoomEvents, setRecentRoomEvents] = useState<RoomEvent[]>([]);
   const [publicRooms, setPublicRooms] = useState<RoomSummary[]>([]);
+  const [sharedRoomCode, setSharedRoomCode] = useState<string>('');
+  const sharedRoomHandledRef = useRef<boolean>(false);
+
+  const fetchLivePublicRooms = useCallback(() => {
+    const wsUrl = (
+      (import.meta as unknown as { env?: { VITE_ROOM_WS_URL?: string } }).env?.VITE_ROOM_WS_URL ?? ''
+    ).trim();
+    if (wsUrl) {
+      try {
+        const parsed = new URL(wsUrl);
+        parsed.protocol = parsed.protocol === 'wss:' ? 'https:' : 'http:';
+        parsed.pathname = '/rooms';
+        parsed.search = '';
+        fetch(parsed.toString())
+          .then((res) => (res.ok ? res.json() : null))
+          .then((data: { rooms?: RoomSummary[] } | null) => {
+            if (data && Array.isArray(data.rooms)) {
+              setPublicRooms(data.rooms);
+            }
+          })
+          .catch(() => {});
+      } catch {
+        // Fallback to WebSocket room list
+      }
+    }
+    roomClientRef.current?.connect();
+  }, []);
+
+  useEffect(() => {
+    if (showRoomLobby) {
+      fetchLivePublicRooms();
+    }
+  }, [showRoomLobby, fetchLivePublicRooms]);
   const [roomAudioMuted, setRoomAudioMuted] = useState<boolean>(false);
   const [isAvatarFlying, setIsAvatarFlying] = useState<boolean>(false);
   const [isPetAutoWander, setIsPetAutoWander] = useState<boolean>(false);
@@ -4214,6 +4253,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
             initialName={localRoomPlayer?.name ?? user?.username ?? ''}
             initialRole={localRoomPlayer?.role ?? (user?.role === 'creator' ? 'host' : 'member')}
             initialCharacterId={(localRoomPlayer?.characterId as CharacterId) ?? 'meo-huh'}
+            initialRoomCode={sharedRoomCode}
             isInRoom={isInRoom}
             onClose={() => {
               setShowRoomLobby(false);
@@ -4225,7 +4265,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
               setShowRoomLobby(false);
               handleReturnMovementFocus();
             }}
-            onRefreshRooms={() => roomClientRef.current?.connect()}
+            onRefreshRooms={fetchLivePublicRooms}
           />
         </Suspense>
       )}

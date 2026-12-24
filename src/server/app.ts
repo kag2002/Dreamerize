@@ -17,7 +17,7 @@ import {
   createPrototypePollutionGuard,
 } from './middleware/securityHardening';
 
-import { NODE_ENV } from './config';
+import { MEDIA_CDN_URL, NODE_ENV } from './config';
 
 export function normalizeCorsOrigin(raw: string): string | null {
   const trimmed = raw.trim().replace(/\/+$/, '');
@@ -68,6 +68,12 @@ export function createApp(): Express {
     app.set('trust proxy', 1);
   }
 
+  const mediaCdnOrigin = MEDIA_CDN_URL ? normalizeCorsOrigin(MEDIA_CDN_URL) : null;
+  const mediaSrc = mediaCdnOrigin ? `'self' data: blob: ${mediaCdnOrigin}` : `'self' data: blob:`;
+  const connectSrc = mediaCdnOrigin ? `'self' ws: wss: ${mediaCdnOrigin}` : `'self' ws: wss:`;
+  const cspHeader =
+    `default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src ${mediaSrc}; font-src 'self' data:; connect-src ${connectSrc}; worker-src 'self' blob:; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; object-src 'none'`;
+
   app.use((_req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('X-Frame-Options', 'SAMEORIGIN');
@@ -77,10 +83,7 @@ export function createApp(): Express {
     res.setHeader('X-Permitted-Cross-Domain-Policies', 'none');
     res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
     res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
-    res.setHeader(
-      'Content-Security-Policy',
-      "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' ws: wss:; worker-src 'self' blob:; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; object-src 'none'"
-    );
+    res.setHeader('Content-Security-Policy', cspHeader);
     if (NODE_ENV === 'production') {
       res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
     }

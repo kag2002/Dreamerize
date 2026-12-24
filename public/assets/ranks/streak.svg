@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-labelledby="streak-title">
+  <title id="streak-title">Daily Streak Lantern Flame Emblem</title>
+  <defs>
+    <linearGradient id="streak-outer" x1="50%" y1="10%" x2="50%" y2="96%">
+      <stop offset="0%" stop-color="#f2aa46" />
+      <stop offset="48%" stop-color="#cf641c" />
+      <stop offset="100%" stop-color="#6d2c12" />
+    </linearGradient>
+    <linearGradient id="streak-core" x1="50%" y1="16%" x2="50%" y2="95%">
+      <stop offset="0%" stop-color="#fff4d1" />
+      <stop offset="56%" stop-color="#f5c96b" />
+      <stop offset="100%" stop-color="#d97724" />
+    </linearGradient>
+    <linearGradient id="streak-base" x1="15%" y1="0%" x2="85%" y2="100%">
+      <stop offset="0%" stop-color="#c9a562" />
+      <stop offset="100%" stop-color="#634823" />
+    </linearGradient>
+  </defs>
+
+  <!-- Subtle dark bronze lantern base cradle -->
+  <path d="M36 99 C45 109, 83 109, 92 99 L84 112 L44 112 Z" fill="url(#streak-base)" stroke="#382211" stroke-width="1.8" stroke-linejoin="round" />
+
+  <!-- Outer amber lacquer flame silhouette -->
+  <path d="M64 14 C64 14, 79 34, 83 50 C88 46, 92 40, 92 40 C99 54, 102 68, 96 82 C90 96, 78 104, 64 104 C50 104, 38 96, 32 82 C26 68, 30 52, 41 40 C42 46, 44 50, 47 52 C49 38, 56 26, 64 14 Z" fill="url(#streak-outer)" stroke="#3a200e" stroke-width="2.4" stroke-linejoin="round" />
+
+  <!-- Inner luminous gold lantern flame -->
+  <path d="M64 41 C64 41, 78 59, 78 75 C78 86, 72 95, 64 95 C56 95, 50 86, 50 75 C50 59, 64 41, 64 41 Z" fill="url(#streak-core)" />
+
+  <!-- Quiet highlight wick curve -->
+  <path d="M64 59 C60 66, 58 73, 59 81 C60 85, 62 88, 64 89 C66 88, 68 85, 69 81 C70 73, 68 66, 64 59 Z" fill="#fffaf0" fill-opacity="0.72" />
+</svg>

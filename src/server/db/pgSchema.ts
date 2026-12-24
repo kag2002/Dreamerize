@@ -295,3 +295,78 @@ export const pushSubscriptions = pgTable('push_subscriptions', {
   auth: text('auth').notNull(),
   createdAt: text('created_at').notNull(),
 });
+
+export const progressionEvents = pgTable(
+  'progression_events',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    eventType: text('event_type').notNull(),
+    spaceSlug: text('space_slug'),
+    harmonyDelta: integer('harmony_delta').notNull().default(0),
+    idempotencyKey: text('idempotency_key').notNull().unique(),
+    metadataJson: text('metadata_json').notNull().default('{}'),
+    createdAt: text('created_at').notNull(),
+  },
+  (t) => [
+    index('idx_progression_events_user').on(t.userId, t.createdAt),
+    index('idx_progression_events_type').on(t.eventType, t.createdAt),
+  ],
+);
+
+export const userProgression = pgTable(
+  'user_progression',
+  {
+    userId: text('user_id')
+      .primaryKey()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    harmonyTotal: integer('harmony_total').notNull().default(0),
+    seasonId: text('season_id').notNull(),
+    seasonHarmony: integer('season_harmony').notNull().default(0),
+    rankTier: text('rank_tier').notNull().default('mist'),
+    streakCurrent: integer('streak_current').notNull().default(0),
+    streakBest: integer('streak_best').notNull().default(0),
+    streakFreezes: integer('streak_freezes').notNull().default(1),
+    lastActiveDate: text('last_active_date'),
+    activeTitleId: text('active_title_id'),
+    dailyGoalMinutes: integer('daily_goal_minutes').notNull().default(10),
+    preferredLocale: text('preferred_locale').notNull().default('vi'),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (t) => [
+    index('idx_user_progression_season_harmony').on(
+      t.seasonId,
+      t.seasonHarmony,
+      t.harmonyTotal,
+    ),
+  ],
+);
+
+export const userAchievements = pgTable(
+  'user_achievements',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    achievementId: text('achievement_id').notNull(),
+    unlockedAt: text('unlocked_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.achievementId] })],
+);
+
+export const userMapMastery = pgTable(
+  'user_map_mastery',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    spaceSlug: text('space_slug').notNull(),
+    secondsSpent: integer('seconds_spent').notNull().default(0),
+    visits: integer('visits').notNull().default(0),
+    masteryLevel: integer('mastery_level').notNull().default(1),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.spaceSlug] })],
+);

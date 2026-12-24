@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-labelledby="lapis-title">
+  <title id="lapis-title">Lapis Sapphire Rank Emblem (Luu Ly)</title>
+  <defs>
+    <radialGradient id="lapis-enamel" cx="46%" cy="34%" r="68%">
+      <stop offset="0%" stop-color="#3572c4" />
+      <stop offset="48%" stop-color="#183b75" />
+      <stop offset="86%" stop-color="#0e234a" />
+      <stop offset="100%" stop-color="#081630" />
+    </radialGradient>
+    <linearGradient id="lapis-gold" x1="12%" y1="6%" x2="88%" y2="94%">
+      <stop offset="0%" stop-color="#faebc0" />
+      <stop offset="35%" stop-color="#d8b259" />
+      <stop offset="72%" stop-color="#9e7426" />
+      <stop offset="100%" stop-color="#614514" />
+    </linearGradient>
+    <linearGradient id="lapis-star" x1="50%" y1="10%" x2="50%" y2="90%">
+      <stop offset="0%" stop-color="#fff4d1" />
+      <stop offset="52%" stop-color="#dfb862" />
+      <stop offset="100%" stop-color="#9c7224" />
+    </linearGradient>
+  </defs>
+
+  <!-- Cardinal gilded crown tips -->
+  <path d="M56 14 L64 4 L72 14 Z" fill="url(#lapis-gold)" stroke="#4a340e" stroke-width="1.3" stroke-linejoin="round" />
+  <path d="M56 114 L64 124 L72 114 Z" fill="url(#lapis-gold)" stroke="#4a340e" stroke-width="1.3" stroke-linejoin="round" />
+  <path d="M14 56 L4 64 L14 72 Z" fill="url(#lapis-gold)" stroke="#4a340e" stroke-width="1.3" stroke-linejoin="round" />
+  <path d="M114 56 L124 64 L114 72 Z" fill="url(#lapis-gold)" stroke="#4a340e" stroke-width="1.3" stroke-linejoin="round" />
+
+  <!-- Chamfered octagonal gilded frame -->
+  <polygon points="44,14 84,14 114,44 114,84 84,114 44,114 14,84 14,44" fill="url(#lapis-gold)" stroke="#422e0c" stroke-width="2" stroke-linejoin="round" />
+  <!-- Recessed dark bevel -->
+  <polygon points="46,20 82,20 108,46 108,82 82,108 46,108 20,82 20,46" fill="#0d1e3d" />
+  <!-- Cobalt lapis enamel field -->
+  <polygon points="48,23 80,23 105,48 105,80 80,105 48,105 23,80 23,48" fill="url(#lapis-enamel)" stroke="#e5c574" stroke-width="1.5" stroke-linejoin="round" />
+
+  <!-- Corner gold studs -->
+  <circle cx="44" cy="19" r="2.2" fill="#faebc0" stroke="#593f12" stroke-width="0.9" />
+  <circle cx="84" cy="19" r="2.2" fill="#faebc0" stroke="#593f12" stroke-width="0.9" />
+  <circle cx="109" cy="44" r="2.2" fill="#faebc0" stroke="#593f12" stroke-width="0.9" />
+  <circle cx="109" cy="84" r="2.2" fill="#faebc0" stroke="#593f12" stroke-width="0.9" />
+  <circle cx="84" cy="109" r="2.2" fill="#faebc0" stroke="#593f12" stroke-width="0.9" />
+  <circle cx="44" cy="109" r="2.2" fill="#faebc0" stroke="#593f12" stroke-width="0.9" />
+  <circle cx="19" cy="84" r="2.2" fill="#faebc0" stroke="#593f12" stroke-width="0.9" />
+  <circle cx="19" cy="44" r="2.2" fill="#faebc0" stroke="#593f12" stroke-width="0.9" />
+
+  <!-- Delicate gold pyrite mineral flecks -->
+  <circle cx="40" cy="40" r="1.2" fill="#f0d388" fill-opacity="0.65" />
+  <circle cx="91" cy="39" r="1.1" fill="#f0d388" fill-opacity="0.58" />
+  <circle cx="38" cy="86" r="1" fill="#f0d388" fill-opacity="0.52" />
+  <circle cx="88" cy="89" r="1.3" fill="#f0d388" fill-opacity="0.6" />
+
+  <!-- Concentric cloisonne enamel rings -->
+  <circle cx="64" cy="64" r="30" fill="none" stroke="#d8b259" stroke-width="1.3" stroke-opacity="0.72" />
+  <circle cx="64" cy="64" r="24" fill="none" stroke="#85b0e8" stroke-width="1" stroke-opacity="0.45" />
+
+  <!-- Compassed 8-point gilded rosette -->
+  <!-- Diagonal secondary star -->
+  <polygon points="64,39 70,58 89,64 70,70 64,89 58,70 39,64 58,58" fill="#a87c2a" stroke="#422e0c" stroke-width="1" stroke-linejoin="round" transform="rotate(45 64 64)" />
+  <!-- Primary cardinal star -->
+  <polygon points="64,29 71,57 99,64 71,71 64,99 57,71 29,64 57,57" fill="url(#lapis-star)" stroke="#422e0c" stroke-width="1.4" stroke-linejoin="round" />
+
+  <!-- Center lapis cabochon inlay -->
+  <circle cx="64" cy="64" r="11" fill="#183b75" stroke="#faebc0" stroke-width="1.8" />
+  <polygon points="64,57 69,64 64,71 59,64" fill="#5b96e0" stroke="#fff4d1" stroke-width="0.9" />
+</svg>

@@ -243,5 +243,55 @@ export function runMigrations(dbInstance?: DatabaseSync): void {
       auth TEXT NOT NULL,
       created_at TEXT NOT NULL
     );
+
+    -- Progression Event Ledger + Materialized State
+    CREATE TABLE IF NOT EXISTS progression_events (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      event_type TEXT NOT NULL,
+      space_slug TEXT,
+      harmony_delta INTEGER NOT NULL DEFAULT 0,
+      idempotency_key TEXT UNIQUE NOT NULL,
+      metadata_json TEXT NOT NULL DEFAULT '{}',
+      created_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_progression_events_user ON progression_events(user_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_progression_events_type ON progression_events(event_type, created_at DESC);
+
+    CREATE TABLE IF NOT EXISTS user_progression (
+      user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      harmony_total INTEGER NOT NULL DEFAULT 0,
+      season_id TEXT NOT NULL,
+      season_harmony INTEGER NOT NULL DEFAULT 0,
+      rank_tier TEXT NOT NULL DEFAULT 'mist',
+      streak_current INTEGER NOT NULL DEFAULT 0,
+      streak_best INTEGER NOT NULL DEFAULT 0,
+      streak_freezes INTEGER NOT NULL DEFAULT 1,
+      last_active_date TEXT,
+      active_title_id TEXT,
+      daily_goal_minutes INTEGER NOT NULL DEFAULT 10 CHECK(daily_goal_minutes IN (5, 10, 20)),
+      preferred_locale TEXT NOT NULL DEFAULT 'vi' CHECK(preferred_locale IN ('en', 'vi')),
+      updated_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_user_progression_season_harmony ON user_progression(season_id, season_harmony DESC, harmony_total DESC);
+
+    CREATE TABLE IF NOT EXISTS user_achievements (
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      achievement_id TEXT NOT NULL,
+      unlocked_at TEXT NOT NULL,
+      PRIMARY KEY (user_id, achievement_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS user_map_mastery (
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      space_slug TEXT NOT NULL,
+      seconds_spent INTEGER NOT NULL DEFAULT 0,
+      visits INTEGER NOT NULL DEFAULT 0,
+      mastery_level INTEGER NOT NULL DEFAULT 1,
+      updated_at TEXT NOT NULL,
+      PRIMARY KEY (user_id, space_slug)
+    );
   `);
 }

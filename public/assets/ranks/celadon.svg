@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-labelledby="celadon-title">
+  <title id="celadon-title">Celadon Ceramic Rank Emblem (Gom Su)</title>
+  <defs>
+    <radialGradient id="celadon-glaze" cx="44%" cy="32%" r="68%">
+      <stop offset="0%" stop-color="#a6c4b7" />
+      <stop offset="48%" stop-color="#6c8a83" />
+      <stop offset="86%" stop-color="#3c524d" />
+      <stop offset="100%" stop-color="#273633" />
+    </radialGradient>
+    <linearGradient id="celadon-bronze" x1="12%" y1="8%" x2="88%" y2="92%">
+      <stop offset="0%" stop-color="#dbc295" />
+      <stop offset="40%" stop-color="#a68a5c" />
+      <stop offset="78%" stop-color="#6f5838" />
+      <stop offset="100%" stop-color="#4e3d26" />
+    </linearGradient>
+    <linearGradient id="celadon-core" x1="50%" y1="15%" x2="50%" y2="95%">
+      <stop offset="0%" stop-color="#e5f0e9" />
+      <stop offset="60%" stop-color="#9cbdb0" />
+      <stop offset="100%" stop-color="#4e6e65" />
+    </linearGradient>
+  </defs>
+
+  <!-- Four bronze collar lugs -->
+  <path d="M58 12 L70 12 L74 22 L54 22 Z" fill="url(#celadon-bronze)" stroke="#3e301e" stroke-width="1.4" stroke-linejoin="round" />
+  <path d="M58 116 L70 116 L74 106 L54 106 Z" fill="url(#celadon-bronze)" stroke="#3e301e" stroke-width="1.4" stroke-linejoin="round" />
+  <path d="M12 58 L12 70 L22 74 L22 54 Z" fill="url(#celadon-bronze)" stroke="#3e301e" stroke-width="1.4" stroke-linejoin="round" />
+  <path d="M116 58 L116 70 L106 74 L106 54 Z" fill="url(#celadon-bronze)" stroke="#3e301e" stroke-width="1.4" stroke-linejoin="round" />
+
+  <!-- Outer patinated bronze collar -->
+  <circle cx="64" cy="64" r="46" fill="url(#celadon-bronze)" stroke="#3a2c1b" stroke-width="2" />
+  <circle cx="64" cy="64" r="41" fill="#2b3a36" />
+
+  <!-- Crackle-glazed celadon ceramic disc -->
+  <circle cx="64" cy="64" r="38" fill="url(#celadon-glaze)" stroke="#bfa378" stroke-width="1.8" />
+
+  <!-- Delicate ceramic craquelure lines -->
+  <g stroke="#293834" stroke-width="0.9" stroke-opacity="0.38" fill="none" stroke-linecap="round">
+    <path d="M36 44 L48 52 L44 64 L32 70" />
+    <path d="M48 52 L60 44 L68 50 L62 62" />
+    <path d="M78 36 L72 48 L84 56 L94 52" />
+    <path d="M84 56 L78 72 L90 82" />
+    <path d="M44 64 L52 78 L42 90" />
+    <path d="M52 78 L68 82 L78 72" />
+  </g>
+
+  <!-- Recessed ceramic ring -->
+  <circle cx="64" cy="64" r="28" fill="none" stroke="#dce8e1" stroke-width="1.2" stroke-opacity="0.45" />
+
+  <!-- Four bronze rim rivets -->
+  <circle cx="32.5" cy="32.5" r="2.6" fill="#e0ca9f" stroke="#4a3922" stroke-width="1" />
+  <circle cx="95.5" cy="32.5" r="2.6" fill="#e0ca9f" stroke="#4a3922" stroke-width="1" />
+  <circle cx="32.5" cy="95.5" r="2.6" fill="#e0ca9f" stroke="#4a3922" stroke-width="1" />
+  <circle cx="95.5" cy="95.5" r="2.6" fill="#e0ca9f" stroke="#4a3922" stroke-width="1" />
+
+  <!-- Carved lotus-bud ceramic medallion -->
+  <path d="M64 38 C55 48, 50 58, 50 67 C50 76, 56 83, 64 85 C72 83, 78 76, 78 67 C78 58, 73 48, 64 38 Z" fill="url(#celadon-core)" stroke="#3a514c" stroke-width="1.8" stroke-linejoin="round" />
+  <path d="M64 46 C59 53, 56 60, 56 67 C56 73, 59 77, 64 79 C69 77, 72 73, 72 67 C72 60, 69 53, 64 46 Z" fill="#6d8d84" fill-opacity="0.55" />
+  <path d="M46 77 C52 84, 76 84, 82 77 C79 86, 72 90, 64 90 C56 90, 49 86, 46 77 Z" fill="url(#celadon-bronze)" stroke="#3d2f1c" stroke-width="1.4" stroke-linejoin="round" />
+  <line x1="64" y1="45" x2="64" y2="79" stroke="#eef5f1" stroke-width="1.4" stroke-opacity="0.7" stroke-linecap="round" />
+</svg>

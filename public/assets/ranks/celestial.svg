@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-labelledby="celestial-title">
+  <title id="celestial-title">Celestial Starlight Rank Emblem (Tinh Tu)</title>
+  <defs>
+    <radialGradient id="celestial-sky" cx="50%" cy="42%" r="60%">
+      <stop offset="0%" stop-color="#223152" />
+      <stop offset="56%" stop-color="#111a2c" />
+      <stop offset="100%" stop-color="#090e18" />
+    </radialGradient>
+    <linearGradient id="celestial-ivory" x1="12%" y1="6%" x2="88%" y2="94%">
+      <stop offset="0%" stop-color="#fff8e3" />
+      <stop offset="35%" stop-color="#e9cf8f" />
+      <stop offset="72%" stop-color="#b58d3f" />
+      <stop offset="100%" stop-color="#70521e" />
+    </linearGradient>
+    <linearGradient id="celestial-ring" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f7ebd0" />
+      <stop offset="50%" stop-color="#c9a558" />
+      <stop offset="100%" stop-color="#876628" />
+    </linearGradient>
+  </defs>
+
+  <!-- Four extended cardinal astrolabe spires -->
+  <path d="M59 22 L64 4 L69 22 L64 26 Z" fill="url(#celestial-ivory)" stroke="#4d3812" stroke-width="1.2" stroke-linejoin="round" />
+  <path d="M59 106 L64 124 L69 106 L64 102 Z" fill="url(#celestial-ivory)" stroke="#4d3812" stroke-width="1.2" stroke-linejoin="round" />
+  <path d="M22 59 L4 64 L22 69 L26 64 Z" fill="url(#celestial-ivory)" stroke="#4d3812" stroke-width="1.2" stroke-linejoin="round" />
+  <path d="M106 59 L124 64 L106 69 L102 64 Z" fill="url(#celestial-ivory)" stroke="#4d3812" stroke-width="1.2" stroke-linejoin="round" />
+
+  <!-- Outer beaded ecliptic ring -->
+  <circle cx="64" cy="64" r="46" fill="none" stroke="url(#celestial-ivory)" stroke-width="4.5" />
+  <circle cx="64" cy="64" r="41" fill="url(#celestial-sky)" stroke="#d9bc77" stroke-width="1.2" />
+
+  <!-- Degree ticks along the meridian rim -->
+  <g stroke="#e9cf8f" stroke-width="1.4" stroke-linecap="round" stroke-opacity="0.72">
+    <line x1="64" y1="19" x2="64" y2="23" />
+    <line x1="64" y1="105" x2="64" y2="109" />
+    <line x1="19" y1="64" x2="23" y2="64" />
+    <line x1="105" y1="64" x2="109" y2="64" />
+    <line x1="32.2" y1="32.2" x2="35" y2="35" />
+    <line x1="95.8" y1="32.2" x2="93" y2="35" />
+    <line x1="32.2" y1="95.8" x2="35" y2="93" />
+    <line x1="95.8" y1="95.8" x2="93" y2="93" />
+  </g>
+
+  <!-- Tilted armillary orbital ellipses -->
+  <ellipse cx="64" cy="64" rx="43" ry="18" fill="none" stroke="url(#celestial-ring)" stroke-width="2.6" transform="rotate(-32 64 64)" />
+  <ellipse cx="64" cy="64" rx="43" ry="18" fill="none" stroke="url(#celestial-ring)" stroke-width="2.2" stroke-opacity="0.88" transform="rotate(32 64 64)" />
+
+  <!-- Inner brass equatorial circle -->
+  <circle cx="64" cy="64" r="24.5" fill="none" stroke="url(#celestial-ivory)" stroke-width="2" />
+  <circle cx="64" cy="64" r="17.5" fill="#131c31" stroke="#b58d3f" stroke-width="1" stroke-opacity="0.75" />
+
+  <!-- Orbital brass nodes -->
+  <circle cx="31.5" cy="31.5" r="3" fill="#fff8e3" stroke="#6b4e1b" stroke-width="1" />
+  <circle cx="96.5" cy="31.5" r="3" fill="#fff8e3" stroke="#6b4e1b" stroke-width="1" />
+  <circle cx="31.5" cy="96.5" r="3" fill="#fff8e3" stroke="#6b4e1b" stroke-width="1" />
+  <circle cx="96.5" cy="96.5" r="3" fill="#fff8e3" stroke="#6b4e1b" stroke-width="1" />
+
+  <!-- Faceted 4-point imperial polar star -->
+  <path d="M64 31 L71 57 L97 64 L71 71 L64 97 L57 71 L31 64 L57 57 Z" fill="url(#celestial-ivory)" stroke="#4f3912" stroke-width="1.4" stroke-linejoin="round" />
+  <!-- Bright ivory inner facet cross -->
+  <path d="M64 43 L68 60 L85 64 L68 68 L64 85 L60 68 L43 64 L60 60 Z" fill="#fffaf0" />
+  <circle cx="64" cy="64" r="5" fill="#dfc076" stroke="#5c4215" stroke-width="1.1" />
+  <circle cx="64" cy="64" r="2" fill="#ffffff" />
+</svg>

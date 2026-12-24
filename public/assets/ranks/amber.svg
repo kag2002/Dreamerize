@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-labelledby="amber-title">
+  <title id="amber-title">Amber Gold Rank Emblem (Ho Phach)</title>
+  <defs>
+    <radialGradient id="amber-field" cx="48%" cy="36%" r="65%">
+      <stop offset="0%" stop-color="#f2b24e" />
+      <stop offset="42%" stop-color="#cf7120" />
+      <stop offset="80%" stop-color="#7c3210" />
+      <stop offset="100%" stop-color="#421a09" />
+    </radialGradient>
+    <linearGradient id="amber-gold" x1="12%" y1="6%" x2="88%" y2="94%">
+      <stop offset="0%" stop-color="#fae4a2" />
+      <stop offset="36%" stop-color="#dfb04d" />
+      <stop offset="72%" stop-color="#a86d1f" />
+      <stop offset="100%" stop-color="#6b4111" />
+    </linearGradient>
+    <radialGradient id="amber-cab" cx="42%" cy="34%" r="62%">
+      <stop offset="0%" stop-color="#fff0bd" />
+      <stop offset="40%" stop-color="#eb9c34" />
+      <stop offset="85%" stop-color="#9e4312" />
+      <stop offset="100%" stop-color="#5c2108" />
+    </radialGradient>
+  </defs>
+
+  <!-- Swept gold-leaf cloud-scroll wings -->
+  <path d="M30 46 C18 44, 10 52, 8 62 C16 61, 22 65, 24 72 C15 74, 13 82, 18 88 C26 86, 33 82, 38 76 Z" fill="url(#amber-gold)" stroke="#4f2d0b" stroke-width="1.6" stroke-linejoin="round" />
+  <path d="M98 46 C110 44, 118 52, 120 62 C112 61, 106 65, 104 72 C113 74, 115 82, 110 88 C102 86, 95 82, 90 76 Z" fill="url(#amber-gold)" stroke="#4f2d0b" stroke-width="1.6" stroke-linejoin="round" />
+
+  <!-- Upper flame crest finial -->
+  <path d="M64 7 L73 24 L64 31 L55 24 Z" fill="url(#amber-gold)" stroke="#4f2d0b" stroke-width="1.6" stroke-linejoin="round" />
+
+  <!-- Pointed lotus-shield lacquerware body -->
+  <path d="M64 19 L97 34 L100 68 C100 88, 84 106, 64 118 C44 106, 28 88, 28 68 L31 34 Z" fill="url(#amber-gold)" stroke="#3e2208" stroke-width="2" stroke-linejoin="round" />
+  <path d="M64 26 L90 38 L92.5 67 C92.5 84, 79 99, 64 110 C49 99, 35.5 84, 35.5 67 L38 38 Z" fill="url(#amber-field)" stroke="#5c2d0d" stroke-width="1.8" stroke-linejoin="round" />
+
+  <!-- Gold-leaf rising phoenix-crest chevron -->
+  <path d="M64 38 C56 49, 46 57, 41 64 C47 64, 52 62, 57 59 C54 68, 52 77, 56 85 L64 76 L72 85 C76 77, 74 68, 71 59 C76 62, 81 64, 87 64 C82 57, 72 49, 64 38 Z" fill="url(#amber-gold)" stroke="#592c0c" stroke-width="1.4" stroke-linejoin="round" />
+
+  <!-- Central amber cabochon -->
+  <path d="M64 51 L75 66 L64 81 L53 66 Z" fill="url(#amber-cab)" stroke="#fae4a2" stroke-width="1.6" stroke-linejoin="round" />
+  <path d="M64 55.5 L68.5 64 L64 68 L59.5 64 Z" fill="#fff4d1" fill-opacity="0.7" />
+
+  <!-- Lower lacquerware scroll band -->
+  <path d="M46 89 C54 96, 74 96, 82 89" fill="none" stroke="#f0cf7e" stroke-width="2" stroke-linecap="round" />
+  <circle cx="64" cy="98" r="2.8" fill="#fae4a2" stroke="#6b4111" stroke-width="1" />
+</svg>

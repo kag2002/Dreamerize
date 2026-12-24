@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-labelledby="mist-title">
+  <title id="mist-title">Morning Mist Rank Emblem (Suong Som)</title>
+  <defs>
+    <radialGradient id="mist-field" cx="50%" cy="38%" r="60%">
+      <stop offset="0%" stop-color="#2c3742" />
+      <stop offset="68%" stop-color="#1b232b" />
+      <stop offset="100%" stop-color="#12181e" />
+    </radialGradient>
+    <linearGradient id="mist-rim" x1="18%" y1="10%" x2="82%" y2="90%">
+      <stop offset="0%" stop-color="#dce4ec" />
+      <stop offset="45%" stop-color="#8c99a6" />
+      <stop offset="100%" stop-color="#4e5a66" />
+    </linearGradient>
+    <linearGradient id="mist-pearl" x1="35%" y1="12%" x2="68%" y2="92%">
+      <stop offset="0%" stop-color="#f5f8fb" />
+      <stop offset="52%" stop-color="#c3ced9" />
+      <stop offset="100%" stop-color="#7c8b99" />
+    </linearGradient>
+    <linearGradient id="mist-crescent" x1="15%" y1="45%" x2="85%" y2="75%">
+      <stop offset="0%" stop-color="#7d8c9a" />
+      <stop offset="50%" stop-color="#d5dee7" />
+      <stop offset="100%" stop-color="#697887" />
+    </linearGradient>
+  </defs>
+
+  <!-- Outer brushed silver ring -->
+  <circle cx="64" cy="64" r="46" fill="url(#mist-field)" stroke="url(#mist-rim)" stroke-width="5.5" />
+  <circle cx="64" cy="64" r="39.5" fill="none" stroke="#9aa8b6" stroke-width="1" stroke-opacity="0.45" />
+
+  <!-- Subtle cardinal hairline ticks -->
+  <line x1="64" y1="14" x2="64" y2="21" stroke="#c9d3dc" stroke-width="2" stroke-linecap="round" />
+  <line x1="64" y1="107" x2="64" y2="114" stroke="#7e8b99" stroke-width="2" stroke-linecap="round" />
+  <line x1="14" y1="64" x2="21" y2="64" stroke="#9aa8b6" stroke-width="1.6" stroke-linecap="round" />
+  <line x1="107" y1="64" x2="114" y2="64" stroke="#9aa8b6" stroke-width="1.6" stroke-linecap="round" />
+
+  <!-- Soft horizon mist arcs -->
+  <path d="M36 78 C48 73, 80 73, 92 78" fill="none" stroke="#8ea0b0" stroke-width="1.4" stroke-linecap="round" stroke-opacity="0.4" />
+  <path d="M44 85 C54 82, 74 82, 84 85" fill="none" stroke="#8ea0b0" stroke-width="1.2" stroke-linecap="round" stroke-opacity="0.28" />
+
+  <!-- Thin crescent cradle -->
+  <path d="M35 61 C36 80, 50 93, 64 93 C78 93, 92 80, 93 61 C88 73, 77 81, 64 81 C51 81, 40 73, 35 61 Z" fill="url(#mist-crescent)" />
+
+  <!-- Pearl silver dewdrop -->
+  <path d="M64 31 C64 31, 47 51, 47 64 C47 73.5, 54.6 81, 64 81 C73.4 81, 81 73.5, 81 64 C81 51, 64 31, 64 31 Z" fill="url(#mist-pearl)" stroke="#4e5a66" stroke-width="1.4" stroke-linejoin="round" />
+
+  <!-- Inner meniscus specular highlight -->
+  <path d="M56.5 61 C56.5 55.5, 60 49.5, 62.5 45.5 C61 52, 60 56.5, 60.5 62 C60.8 66, 62.2 68.5, 64 70.5 C59.2 69.5, 56.5 65.8, 56.5 61 Z" fill="#ffffff" fill-opacity="0.65" />
+  <circle cx="64" cy="31" r="2.2" fill="#eef3f7" />
+</svg>

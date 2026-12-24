@@ -4,6 +4,11 @@ import { LocaleProvider } from './context/LocaleContext';
 import { SpaceEntity } from '../shared/types/space';
 import { telemetryClient } from './services/telemetryClient';
 import { LandingPage } from './components/landing/LandingPage';
+import { useProgression } from './hooks/useProgression';
+import { FirstVisitOnboardingModal } from './components/progression/FirstVisitOnboardingModal';
+import { RankBadge } from './components/progression/RankBadge';
+import { RankUpOverlay } from './components/progression/RankUpOverlay';
+import { ProgressionDrawer } from './components/progression/ProgressionDrawer';
 
 const loadSpaceViewer = () =>
   import('./components/viewer/SpaceViewer').then((m) => ({ default: m.SpaceViewer }));
@@ -26,6 +31,77 @@ const AdminDashboard = React.lazy(() =>
 const PublicProfilePage = React.lazy(() =>
   import('./components/moat/PublicProfilePage').then((m) => ({ default: m.PublicProfilePage }))
 );
+
+function ProgressionShell({ disableOverlay }: { disableOverlay: boolean }) {
+  const progression = useProgression();
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+
+  return (
+    <>
+      <FirstVisitOnboardingModal
+        disabled={disableOverlay}
+        onComplete={progression.updatePreferences}
+      />
+      {!disableOverlay && (
+        <button
+          type="button"
+          onClick={() => setDrawerOpen(true)}
+          aria-label="Open rank and progression drawer"
+          style={{
+            position: 'fixed',
+            left: 'max(14px, var(--safe-left, 0px))',
+            bottom: 'max(14px, var(--safe-bottom, 0px))',
+            zIndex: 45,
+            padding: 0,
+            border: 'none',
+            background: 'transparent',
+            cursor: 'pointer',
+            borderRadius: 999,
+          }}
+        >
+          <RankBadge
+            tier={progression.snapshot.state.rankTier}
+            size="sm"
+            showLabel
+            style={{ backdropFilter: 'blur(8px)' }}
+          />
+        </button>
+      )}
+      <ProgressionDrawer
+        open={drawerOpen}
+        onClose={() => setDrawerOpen(false)}
+        snapshot={progression.snapshot}
+        isGuest={progression.isGuest}
+        leaderboard={progression.leaderboard}
+        leaderboardSeasonId={progression.leaderboardSeasonId}
+        leaderboardLoading={progression.leaderboardLoading}
+        onFetchLeaderboard={progression.fetchLeaderboard}
+        onEquipTitle={progression.equipTitle}
+        onUpdateDailyGoal={(dailyGoalMinutes) => progression.updatePreferences({ dailyGoalMinutes })}
+        onOpenLogin={() => setAuthModalOpen(true)}
+      />
+      {progression.promotionNotice && (
+        <RankUpOverlay
+          open
+          fromTier={progression.promotionNotice.fromTier}
+          toTier={progression.promotionNotice.toTier}
+          harmonyDelta={progression.promotionNotice.harmonyDelta}
+          onDismiss={progression.dismissPromotion}
+        />
+      )}
+      {authModalOpen && (
+        <Suspense fallback={null}>
+          <AuthModal
+            isOpen={authModalOpen}
+            initialMode="login"
+            onClose={() => setAuthModalOpen(false)}
+          />
+        </Suspense>
+      )}
+    </>
+  );
+}
 
 export default function App() {
   const [pathname, setPathname] = useState<string>(() =>
@@ -124,6 +200,7 @@ export default function App() {
         ) : (
           <LandingPage onNavigate={navigate} onPreloadViewer={preloadSpaceViewer} />
         )}
+        <ProgressionShell disableOverlay={isEmbedMode || isAdminRoute} />
       </AuthProvider>
     </LocaleProvider>
   );

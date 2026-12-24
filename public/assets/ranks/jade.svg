@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-labelledby="jade-title">
+  <title id="jade-title">Emerald Jade Rank Emblem (Ngoc Luc)</title>
+  <defs>
+    <radialGradient id="jade-field" cx="46%" cy="32%" r="68%">
+      <stop offset="0%" stop-color="#4ba687" />
+      <stop offset="48%" stop-color="#256e57" />
+      <stop offset="88%" stop-color="#143d30" />
+      <stop offset="100%" stop-color="#0d2920" />
+    </radialGradient>
+    <linearGradient id="jade-brass" x1="14%" y1="8%" x2="86%" y2="92%">
+      <stop offset="0%" stop-color="#ebd5a0" />
+      <stop offset="38%" stop-color="#c4a262" />
+      <stop offset="76%" stop-color="#7c6230" />
+      <stop offset="100%" stop-color="#4f3d1c" />
+    </linearGradient>
+    <linearGradient id="jade-petal" x1="50%" y1="10%" x2="50%" y2="95%">
+      <stop offset="0%" stop-color="#a7e0c8" />
+      <stop offset="48%" stop-color="#429677" />
+      <stop offset="100%" stop-color="#1b5240" />
+    </linearGradient>
+  </defs>
+
+  <!-- Four-foil lobed jade plaque with stepped brass bezel -->
+  <path d="M64 10 C78 10, 88 20, 89 31 C100 32, 114 44, 114 60 C114 76, 100 88, 89 89 C88 100, 78 110, 64 118 C50 110, 40 100, 39 89 C28 88, 14 76, 14 60 C14 44, 28 32, 39 31 C40 20, 50 10, 64 10 Z" fill="url(#jade-brass)" stroke="#3d2f16" stroke-width="2" stroke-linejoin="round" />
+
+  <!-- Carved nephrite interior -->
+  <path d="M64 18 C75 18, 82 26, 83 36 C94 37, 106 46, 106 60 C106 74, 94 83, 83 84 C82 94, 75 102, 64 109 C53 102, 46 94, 45 84 C34 83, 22 74, 22 60 C22 46, 34 37, 45 36 C46 26, 53 18, 64 18 Z" fill="url(#jade-field)" stroke="#d6bb82" stroke-width="1.6" stroke-linejoin="round" />
+
+  <!-- Subtle inner border line -->
+  <circle cx="64" cy="61" r="32" fill="none" stroke="#a6dec7" stroke-width="1" stroke-opacity="0.32" />
+
+  <!-- Bottom water-ripple arc -->
+  <path d="M36 80 C48 86, 80 86, 92 80" fill="none" stroke="#9ad4bc" stroke-width="1.6" stroke-linecap="round" stroke-opacity="0.55" />
+  <path d="M44 86 C53 91, 75 91, 84 86" fill="none" stroke="#d6bb82" stroke-width="1.5" stroke-linecap="round" />
+
+  <!-- Symmetrical 5-petal carved nephrite lotus -->
+  <!-- Far outer left petal -->
+  <path d="M64 78 C50 78, 34 73, 29 59 C40 58, 52 63, 64 78 Z" fill="url(#jade-petal)" stroke="#12382b" stroke-width="1.5" stroke-linejoin="round" />
+  <!-- Far outer right petal -->
+  <path d="M64 78 C78 78, 94 73, 99 59 C88 58, 76 63, 64 78 Z" fill="url(#jade-petal)" stroke="#12382b" stroke-width="1.5" stroke-linejoin="round" />
+  <!-- Mid left petal -->
+  <path d="M64 79 C49 72, 40 58, 42 42 C53 47, 60 59, 64 79 Z" fill="url(#jade-petal)" stroke="#12382b" stroke-width="1.5" stroke-linejoin="round" />
+  <!-- Mid right petal -->
+  <path d="M64 79 C79 72, 88 58, 86 42 C75 47, 68 59, 64 79 Z" fill="url(#jade-petal)" stroke="#12382b" stroke-width="1.5" stroke-linejoin="round" />
+  <!-- Center hero lotus petal -->
+  <path d="M64 31 C54 44, 51 59, 64 80 C77 59, 74 44, 64 31 Z" fill="#82cfb0" stroke="#12382b" stroke-width="1.7" stroke-linejoin="round" />
+  <line x1="64" y1="38" x2="64" y2="75" stroke="#e4f7ee" stroke-width="1.6" stroke-linecap="round" stroke-opacity="0.78" />
+
+  <!-- Top brass finial jewel -->
+  <circle cx="64" cy="18" r="3.6" fill="#ebd5a0" stroke="#4f3d1c" stroke-width="1.2" />
+  <!-- Base lotus calyx clasp -->
+  <path d="M55 78 L64 85 L73 78 L64 73 Z" fill="url(#jade-brass)" stroke="#3d2f16" stroke-width="1.3" stroke-linejoin="round" />
+</svg>

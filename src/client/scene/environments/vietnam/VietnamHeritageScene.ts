@@ -510,7 +510,8 @@ export class VietnamHeritageScene implements ISpace {
       this.currentConfig.lighting.directional.intensity
     );
     this.directionalLight.position.set(dirPos[0], dirPos[1], dirPos[2]);
-    this.directionalLight.castShadow = this.currentConfig.lighting.directional.castShadow ?? true;
+    this.directionalLight.castShadow =
+      qualitySettings.tier !== 'low' && (this.currentConfig.lighting.directional.castShadow ?? true);
     this.directionalLight.shadow.mapSize.set(
       qualitySettings.shadowMapSize,
       qualitySettings.shadowMapSize
@@ -662,17 +663,26 @@ export class VietnamHeritageScene implements ISpace {
     this.buildIncenseSmoke(windDir2D);
     this.buildWhiteEgrets(sunDir);
 
-    this.weatherParticles = createWeatherParticlesSystem({ count: 900, radius: 64 });
+    this.weatherParticles = createWeatherParticlesSystem({
+      count: qualitySettings.tier === 'low' ? 250 : 900,
+      radius: 64
+    });
     this.scene.add(this.weatherParticles.mesh);
 
     // 7. CinematicPipeline ('natural' AgXToneMapping, exposure 1.02, crisp highlight bloom threshold)
-    this.pipeline = new CinematicPipeline(renderer, this.scene, camera, {
-      defaultStyle: 'natural',
-      bloomStrength: 0.20,
-      bloomRadius: 0.34,
-      bloomThreshold: 1.65,
-      kuwaharaEnabled: false
-    });
+    // Skip heavy HalfFloat HDR + Bloom render targets on low tier (e.g. iOS Safari) to stay under Jetsam RAM limits.
+    if (qualitySettings.tier !== 'low') {
+      this.pipeline = new CinematicPipeline(renderer, this.scene, camera, {
+        defaultStyle: 'natural',
+        bloomStrength: 0.20,
+        bloomRadius: 0.34,
+        bloomThreshold: 1.65,
+        kuwaharaEnabled: false
+      });
+    } else if (renderer && (renderer as unknown as { toneMapping?: THREE.ToneMapping }).toneMapping !== undefined) {
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.0;
+    }
 
     // 8. Optimization & Runtime Resource Budgets via WorldRuntime:
     //    AnimationBus + ZoneStreamer + Material Deduplication + Pooled PointLights + Frustum/Distance Culling + Camera-Following Shadows

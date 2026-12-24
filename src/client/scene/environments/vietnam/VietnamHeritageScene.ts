@@ -992,7 +992,7 @@ export class VietnamHeritageScene implements ISpace {
 
     const waterMesh = buildWarpedWaterMesh({
       name: 'HaLongAndLotusWater',
-      halfSpan: 2400,
+      halfSpan: 1400,
       segments: 56,
       waterLevel: VIETNAM_WATER_LEVEL,
       material: this.waterMaterial,

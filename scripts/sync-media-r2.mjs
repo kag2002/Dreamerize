@@ -55,8 +55,11 @@ for (const filePath of files) {
   const contentType = AUDIO_MIME[ext] || 'application/octet-stream';
 
   execFileSync(
-    'npx',
+    'pnpm',
     [
+      'dlx',
+      '--allow-build=esbuild',
+      '--allow-build=workerd',
       'wrangler',
       'r2',
       'object',

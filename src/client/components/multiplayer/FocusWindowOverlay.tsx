@@ -1403,36 +1403,38 @@ export const FocusWindowOverlay: React.FC<FocusWindowOverlayProps> = ({
 
         {/* Quick Spawn/Clear Friends Below + Unlock & Go Play */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.34rem' }}>
-          <button
-            type="button"
-            data-testid="focus-spawn-bots-btn"
-            onKeyDown={preventSpaceClick}
-            onClick={(e) => {
-              e.currentTarget.blur();
-              onSpawnBots();
-            }}
-            style={{
-              flex: 1,
-              padding: '0.38rem 0.5rem',
-              borderRadius: '9px',
-              border: '1px solid rgba(56, 189, 248, 0.48)',
-              background: 'rgba(56, 189, 248, 0.16)',
-              color: '#bae6fd',
-              fontSize: '0.69rem',
-              fontWeight: 700,
-              cursor: 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '0.26rem',
-              whiteSpace: 'nowrap',
-            }}
-          >
-            <Users size={12} />
-            <span>{t.focusWindow.spawnBotsBtn}</span>
-          </button>
+          {Boolean((import.meta as { env?: { DEV?: boolean } }).env?.DEV) && (
+            <button
+              type="button"
+              data-testid="focus-spawn-bots-btn"
+              onKeyDown={preventSpaceClick}
+              onClick={(e) => {
+                e.currentTarget.blur();
+                onSpawnBots();
+              }}
+              style={{
+                flex: 1,
+                padding: '0.38rem 0.5rem',
+                borderRadius: '9px',
+                border: '1px solid rgba(56, 189, 248, 0.48)',
+                background: 'rgba(56, 189, 248, 0.16)',
+                color: '#bae6fd',
+                fontSize: '0.69rem',
+                fontWeight: 700,
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '0.26rem',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              <Users size={12} />
+              <span>{t.focusWindow.spawnBotsBtn}</span>
+            </button>
+          )}
 
-          {hasBots && (
+          {Boolean((import.meta as { env?: { DEV?: boolean } }).env?.DEV) && hasBots && (
             <button
               type="button"
               data-testid="focus-bots-study-btn"

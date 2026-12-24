@@ -958,7 +958,7 @@ export const QuickDockPopovers: React.FC<QuickDockPopoversProps> = ({
       )}
 
       {/* BOT TEST LAB */}
-      {activeTab === 'botLab' && (
+      {Boolean((import.meta as { env?: { DEV?: boolean } }).env?.DEV) && activeTab === 'botLab' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '7px' }}>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '7px' }}>
             <button

@@ -34,7 +34,11 @@ server.maxRequestsPerSocket = 1000;
 const wsHandle = attachRoomWebSocketServer(server);
 telemetryService.attachRealtimeSources(wsHandle.roomManager, wsHandle.wss);
 
-const devSeedCrowd = Number.parseInt(process.env.DEV_SEED_CROWD || '0', 10);
+const allowDevSeedCrowd =
+  process.env.NODE_ENV !== 'production' || process.env.ALLOW_ROOM_BOTS === '1';
+const devSeedCrowd = allowDevSeedCrowd
+  ? Number.parseInt(process.env.DEV_SEED_CROWD || '0', 10)
+  : 0;
 if (Number.isInteger(devSeedCrowd) && devSeedCrowd > 0) {
   const seedSlug = (process.env.DEV_SEED_SPACE || 'vietnam-heritage').trim();
   const roomCode = wsHandle.roomManager.seedDevCrowd(seedSlug, devSeedCrowd);

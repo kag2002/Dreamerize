@@ -500,6 +500,9 @@ export class RoomManager implements IRoomRegistry {
         // Handled natively in Go roomd; legacy Node RoomSimulation already runs physics on tickAll.
         break;
       case 'bot_control': {
+        if (process.env.NODE_ENV === 'production' && process.env.ALLOW_ROOM_BOTS !== '1') {
+          return;
+        }
         if (nowMs - session.lastControlAt < ROOM_CONTROL_RATE_LIMIT_MS) return;
         session.lastControlAt = nowMs;
         if (msg.action === 'spawn') {

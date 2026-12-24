@@ -101,7 +101,7 @@ export function buildVietnamNorthLandmarks(ctx: VietnamBuilderContext): VietnamN
 
   buildHoangThanhThangLong(ctx, stainlessMat, flagUniforms);
   buildLungCuFlagpole(ctx, stainlessMat, flagUniforms);
-  buildFansipanSummit(ctx, stainlessMat, flagUniforms);
+  // Removed Fansipan summit to slim Vietnam map for mobile performance.
   buildChuaHuongAndSuoiYen(ctx, flagUniforms);
   buildDenHung(ctx, flagUniforms);
   buildNorthernLandscapeAccents(ctx);

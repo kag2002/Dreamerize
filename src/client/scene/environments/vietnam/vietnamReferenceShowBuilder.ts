@@ -427,57 +427,9 @@ export function buildVietnamReferenceShowUpgrades(
       }),
       [460, -140]
     ),
-    makeMacroZoneDescriptor(
-      'DatNuocHeroicCanyonMacro',
-      [{ x: -560, z: -615, r: 128 }],
-      19,
-      (zCtx) => ({
-        group: buildDatNuocHeroicCanyonMacro(zCtx, sharedDongSonTex)
-      }),
-      [160, 185]
-    ),
-    makeMacroZoneDescriptor(
-      'HistoricalMemoryColonnadeMacro',
-      [{ x: 0, z: -315, r: 108 }],
-      20,
-      (zCtx) => {
-        const res = buildHistoricalMemoryColonnadeMacro(zCtx, sharedFilmTex);
-        return {
-          group: res.group,
-          onAtmosphere: (s, _glow, darkNight) => {
-            // FIX HV07-1: Sync ALL 4 filmstrip variant materials so all 19 archival frames glow uniformly at night!
-            const filmEmissive = 0.35 + s.duskAmount * 1.1 + darkNight * 1.5;
-            for (const m of res.filmMats) {
-              m.emissiveIntensity = filmEmissive;
-            }
-          }
-        };
-      }
-    ),
-    makeMacroZoneDescriptor(
-      'TruongSonMonsoonJungleGorge',
-      [{ x: 740, z: -560, r: 165 }],
-      21,
-      (zCtx, localAnims) => ({
-        group: buildTruongSonMonsoonGorgeMacro(zCtx, localAnims)
-      }),
-      [-200, 140]
-    ),
-    makeMacroZoneDescriptor(
-      'DienBienHighlandCitadelMacro',
-      [{ x: -820, z: -485, r: 148 }],
-      22,
-      (zCtx) => {
-        const res = buildDienBienHighlandCitadelMacro(zCtx);
-        return {
-          group: res.group,
-          onAtmosphere: (_s, _glow, darkNight) => {
-            res.flareMat.emissiveIntensity = 0.6 + darkNight * 2.2;
-          }
-        };
-      },
-      [220, 135]
-    ),
+    // Removed DatNuocHeroicCanyonMacro, HistoricalMemoryColonnadeMacro,
+    // TruongSonMonsoonJungleGorge, and DienBienHighlandCitadelMacro
+    // to slim Vietnam map for mobile performance.
     makeMacroZoneDescriptor(
       'BachDangGrandArmadaMacro',
       [],

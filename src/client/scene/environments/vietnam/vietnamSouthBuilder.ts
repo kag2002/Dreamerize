@@ -113,7 +113,7 @@ export function buildVietnamSouthLandmarks(
   const southernBoats = buildCaiRangFloatingMarketComplex(ctx);
   southernBoats.push(...buildTraSuMelaleucaForest(ctx));
   buildMuiCaMau(ctx);
-  buildPhuQuocIsland(ctx);
+  // Removed Phu Quoc island to slim Vietnam map for mobile performance.
   buildConDaoIsland(ctx);
 
   return { southernBoats };

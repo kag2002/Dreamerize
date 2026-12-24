@@ -139,7 +139,7 @@ export function buildVietnamCentralLandmarks(ctx: VietnamBuilderContext): Vietna
   buildPhongNhaGrotto(ctx);
   buildMySonSanctuaryComplex(ctx);
   buildPoshanuTowers(ctx);
-  buildDaLatLangbiang(ctx);
+  // Removed Da Lat / Langbiang to slim Vietnam map for mobile performance.
   buildBienHoTNungComplex(ctx);
 
   return { animatedUniforms };

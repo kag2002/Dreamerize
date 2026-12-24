@@ -111,6 +111,12 @@ export function detectDefaultQualityTier(): QualityTier {
       ? navWithMemory.deviceMemory
       : null;
 
+  const isIos =
+    /iPhone|iPad|iPod/i.test(ua) ||
+    (navigator.platform === 'MacIntel' && (navigator.maxTouchPoints ?? 0) > 1);
+  if (isIos) {
+    return 'low';
+  }
   if (isMobile && (cores <= 4 || (deviceMemory !== null && deviceMemory <= 4))) {
     return 'low';
   }

@@ -60,6 +60,8 @@ function getAniso(renderer?: THREE.WebGLRenderer): number {
   return 4;
 }
 
+import { isMobileOrTabletDevice } from '../framework/QualityPreset';
+
 export function isHeadlessRenderer(renderer?: THREE.WebGLRenderer): boolean {
   if (typeof document === 'undefined') return true;
   const r = renderer as unknown as { getContext?: () => unknown } | undefined;
@@ -1141,8 +1143,8 @@ export function createHueDragonColumnPbrTextures(renderer?: THREE.WebGLRenderer)
   metalnessMap: THREE.Texture;
 } {
   const headless = isHeadlessRenderer(renderer);
-  const w = headless ? 128 : 1024;
-  const h = headless ? 128 : 1024;
+  const w = headless ? 128 : isMobileOrTabletDevice() ? 512 : 1024;
+  const h = headless ? 128 : isMobileOrTabletDevice() ? 512 : 1024;
   const colorC = makeCanvas(w, h);
   const metalC = makeCanvas(w, h);
   const roughC = makeCanvas(w, h);
@@ -1390,7 +1392,7 @@ export function createHueCuuLongAnVanTexture(renderer?: THREE.WebGLRenderer): {
   bumpMap: THREE.Texture;
 } {
   const headless = isHeadlessRenderer(renderer);
-  const sz = headless ? 128 : 2048;
+  const sz = headless ? 128 : isMobileOrTabletDevice() ? 1024 : 2048;
   const cObj = makeCanvas(sz, sz);
   const bObj = makeCanvas(sz, sz);
   if (!cObj || !bObj) {
@@ -2782,7 +2784,7 @@ export function createHueCoDiemMosaicPbrTextures(renderer?: THREE.WebGLRenderer)
   roughnessMap: THREE.Texture;
 } {
   const headless = isHeadlessRenderer(renderer);
-  const w = headless ? 256 : 2048;
+  const w = headless ? 256 : isMobileOrTabletDevice() ? 1024 : 2048;
   const h = headless ? 64 : 256;
   const cObj = makeCanvas(w, h);
   const bObj = makeCanvas(w, h);
@@ -2875,7 +2877,7 @@ export function createHueEncausticFloorPbrTextures(
   repeatY = 1
 ): { map: THREE.Texture; normalMap: THREE.Texture; roughnessMap: THREE.Texture } {
   const headless = isHeadlessRenderer(renderer);
-  const sz = headless ? 128 : 1024;
+  const sz = headless ? 128 : isMobileOrTabletDevice() ? 512 : 1024;
   const cObj = makeCanvas(sz, sz);
   const hObj = makeCanvas(sz, sz);
   const rObj = makeCanvas(sz, sz);
@@ -2993,7 +2995,7 @@ export function createHueVachDoBanTexture(
   repeatY = 1
 ): { map: THREE.Texture; normalMap: THREE.Texture } {
   const headless = isHeadlessRenderer(renderer);
-  const sz = headless ? 128 : 1024;
+  const sz = headless ? 128 : isMobileOrTabletDevice() ? 512 : 1024;
   const cObj = makeCanvas(sz, sz);
   const hObj = makeCanvas(sz, sz);
   if (!cObj || !hObj) {
@@ -3256,7 +3258,7 @@ export function createHueCuaVongFiligreeTexture(renderer?: THREE.WebGLRenderer):
   roughnessMap: THREE.Texture;
 } {
   const headless = isHeadlessRenderer(renderer);
-  const w = headless ? 128 : 1024;
+  const w = headless ? 128 : isMobileOrTabletDevice() ? 512 : 1024;
   const h = headless ? 64 : 512;
   const cObj = makeCanvas(w, h);
   const hObj = makeCanvas(w, h);

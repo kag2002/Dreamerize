@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { isMobileOrTabletDevice } from '../../framework/QualityPreset';
 import {
   SignageAtlasLike,
   VietnamBuilderContext,
@@ -430,7 +431,9 @@ export class SignageAtlas implements SignageAtlasLike {
     let sheetIdx = this.sheets.length - 1;
     let sheet = sheetIdx >= 0 ? this.sheets[sheetIdx] : undefined;
     if (!sheet || sheet.nextSlot >= SignageAtlas.CAPACITY) {
-      const scale = typeof window !== 'undefined' && (window.devicePixelRatio ?? 1) >= 1 ? 2 : 1;
+      const mobile = isMobileOrTabletDevice();
+      const scale =
+        !mobile && typeof window !== 'undefined' && (window.devicePixelRatio ?? 1) >= 1 ? 2 : 1;
       const canvas = document.createElement('canvas');
       canvas.width = SignageAtlas.COLS * SignageAtlas.CELL_W * scale;
       canvas.height = SignageAtlas.ROWS * SignageAtlas.CELL_H * scale;
@@ -439,7 +442,7 @@ export class SignageAtlas implements SignageAtlasLike {
       if (scale > 1) ctx2d.scale(scale, scale);
       const texture = new THREE.CanvasTexture(canvas);
       texture.colorSpace = THREE.SRGBColorSpace;
-      texture.anisotropy = 16;
+      texture.anisotropy = mobile ? 4 : 16;
       sheet = { canvas, ctx2d, texture, nextSlot: 0 };
       this.sheets.push(sheet);
       sheetIdx = this.sheets.length - 1;

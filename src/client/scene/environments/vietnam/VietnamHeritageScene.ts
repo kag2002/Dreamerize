@@ -940,7 +940,8 @@ export class VietnamHeritageScene implements ISpace {
   }
 
   /** @internal */ buildSkyAndIBL(renderer: THREE.WebGLRenderer | undefined, sunDir: THREE.Vector3): void {
-    const skyGeo = new THREE.SphereGeometry(4200, 32, 16);
+    // Keep SkyDome radius (2600) well inside camera.far (4500) from any point in the 1400m map so it never clips a black hole.
+    const skyGeo = new THREE.SphereGeometry(2600, 32, 16);
     this.skyMaterial = createVietnamSkyMaterial({
       topColor: this.currentConfig?.sky?.topColor,
       bottomColor: this.currentConfig?.sky?.bottomColor,

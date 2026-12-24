@@ -1,5 +1,6 @@
 import { clamp01, lerp, smoothstep } from '../framework/math';
 import * as THREE from 'three';
+import { isMobileOrTabletDevice } from '../framework/QualityPreset';
 
 /**
  * Museum-Grade Procedural PBR & Calligraphic Texture Pack for
@@ -1391,7 +1392,7 @@ function createVanMieuReliefAtlas(renderer?: THREE.WebGLRenderer): {
   normalMap: THREE.Texture;
 } {
   const headless = isHeadlessRenderer(renderer);
-  const sz = headless ? 256 : 2048;
+  const sz = headless ? 256 : isMobileOrTabletDevice() ? 1024 : 2048;
   const cObj = makeCanvas(sz, sz);
   const hObj = makeCanvas(sz, sz);
   if (!cObj || !hObj) {

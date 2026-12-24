@@ -32,7 +32,13 @@ const PublicProfilePage = React.lazy(() =>
   import('./components/moat/PublicProfilePage').then((m) => ({ default: m.PublicProfilePage }))
 );
 
-function ProgressionShell({ disableOverlay }: { disableOverlay: boolean }) {
+function ProgressionShell({
+  disableOverlay,
+  hideBadge = false,
+}: {
+  disableOverlay: boolean;
+  hideBadge?: boolean;
+}) {
   const progression = useProgression();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
@@ -43,7 +49,7 @@ function ProgressionShell({ disableOverlay }: { disableOverlay: boolean }) {
         disabled={disableOverlay}
         onComplete={progression.updatePreferences}
       />
-      {!disableOverlay && (
+      {!disableOverlay && !hideBadge && (
         <button
           type="button"
           onClick={() => setDrawerOpen(true)}
@@ -200,7 +206,10 @@ export default function App() {
         ) : (
           <LandingPage onNavigate={navigate} onPreloadViewer={preloadSpaceViewer} />
         )}
-        <ProgressionShell disableOverlay={isEmbedMode || isAdminRoute} />
+        <ProgressionShell
+          disableOverlay={isEmbedMode || isAdminRoute}
+          hideBadge={Boolean(activeSpaceSlug)}
+        />
       </AuthProvider>
     </LocaleProvider>
   );

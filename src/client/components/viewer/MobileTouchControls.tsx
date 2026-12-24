@@ -106,7 +106,9 @@ export const MobileTouchControls: React.FC<MobileTouchControlsProps> = ({
   const activeVerticalDirRef = useRef<-1 | 0 | 1>(0);
   const activeVerticalPointerIdRef = useRef<number | null>(null);
   const lastSprintRef = useRef<boolean>(false);
-  const jumpTriggeredByPointerRef = useRef<boolean>(false);
+  const jumpPointerDownAtRef = useRef<number>(0);
+  const flyPointerDownAtRef = useRef<number>(0);
+  const actionPointerDownAtRef = useRef<number>(0);
 
   const [knobOffset, setKnobOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [isJoystickActive, setIsJoystickActive] = useState(false);
@@ -531,9 +533,17 @@ export const MobileTouchControls: React.FC<MobileTouchControlsProps> = ({
                   className="hud-ctrl-btn hud-touch-btn"
                   aria-label={labels.action}
                   title={labels.action}
-                  onPointerDown={stopBubble}
+                  onPointerDown={(e) => {
+                    e.stopPropagation();
+                    actionPointerDownAtRef.current = Date.now();
+                    onAvatarAction?.();
+                  }}
                   onClick={(e) => {
                     e.stopPropagation();
+                    if (Date.now() - actionPointerDownAtRef.current < 450) {
+                      actionPointerDownAtRef.current = 0;
+                      return;
+                    }
                     onAvatarAction?.();
                   }}
                   style={{
@@ -554,9 +564,17 @@ export const MobileTouchControls: React.FC<MobileTouchControlsProps> = ({
                   aria-label={labels.fly}
                   aria-pressed={isFlying}
                   title={labels.fly}
-                  onPointerDown={stopBubble}
+                  onPointerDown={(e) => {
+                    e.stopPropagation();
+                    flyPointerDownAtRef.current = Date.now();
+                    onToggleFlight();
+                  }}
                   onClick={(e) => {
                     e.stopPropagation();
+                    if (Date.now() - flyPointerDownAtRef.current < 450) {
+                      flyPointerDownAtRef.current = 0;
+                      return;
+                    }
                     onToggleFlight();
                   }}
                   style={{
@@ -583,13 +601,13 @@ export const MobileTouchControls: React.FC<MobileTouchControlsProps> = ({
                   title={labels.jump}
                   onPointerDown={(e) => {
                     e.stopPropagation();
-                    jumpTriggeredByPointerRef.current = true;
+                    jumpPointerDownAtRef.current = Date.now();
                     onJumpOrFlyTap();
                   }}
                   onClick={(e) => {
                     e.stopPropagation();
-                    if (jumpTriggeredByPointerRef.current) {
-                      jumpTriggeredByPointerRef.current = false;
+                    if (Date.now() - jumpPointerDownAtRef.current < 450) {
+                      jumpPointerDownAtRef.current = 0;
                       return;
                     }
                     onJumpOrFlyTap();

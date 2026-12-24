@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { isMobileOrTabletDevice } from '../framework/QualityPreset';
 
 /**
  * Ultra-Lean 3-Material Museum PBR & Calligraphy Texture Pack for
@@ -219,7 +220,7 @@ function createHoiAnReliefAtlas(renderer?: THREE.WebGLRenderer): {
   normalMap: THREE.Texture;
 } {
   const headless = isHeadlessRenderer(renderer);
-  const sz = headless ? 256 : 2048;
+  const sz = headless ? 256 : isMobileOrTabletDevice() ? 1024 : 2048;
   const cObj = makeCanvas(sz, sz);
   const hObj = makeCanvas(sz, sz);
   if (!cObj || !hObj) {

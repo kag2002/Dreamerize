@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { isMobileOrTabletDevice } from '../framework/QualityPreset';
 
 /**
  * Ultra-Lean SINGLE-MATERIAL Museum PBR & Calligraphic Master Atlas for
@@ -82,11 +83,13 @@ function hash2i(x: number, y: number, seed: number): number {
 
 function makeCanvas(w: number, h: number): { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D } | null {
   if (typeof document === 'undefined') return null;
+  const scale = isMobileOrTabletDevice() ? 0.5 : 1;
   const canvas = document.createElement('canvas');
-  canvas.width = w;
-  canvas.height = h;
+  canvas.width = Math.max(1, Math.round(w * scale));
+  canvas.height = Math.max(1, Math.round(h * scale));
   const ctx = canvas.getContext('2d');
   if (!ctx) return null;
+  if (scale !== 1) ctx.scale(scale, scale);
   return { canvas, ctx };
 }
 

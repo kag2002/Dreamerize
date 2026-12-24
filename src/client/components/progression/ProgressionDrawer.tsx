@@ -87,7 +87,7 @@ export const ProgressionDrawer: React.FC<ProgressionDrawerProps> = ({
     setEquipError(null);
     const res = await onEquipTitle(titleId);
     if (!res.ok) {
-      setEquipError(res.error ?? t('Unable to equip title', 'Khong the trang bi danh hieu'));
+      setEquipError(res.error ?? t('Unable to equip title', 'Không thể trang bị danh hiệu'));
     }
   };
 
@@ -95,7 +95,7 @@ export const ProgressionDrawer: React.FC<ProgressionDrawerProps> = ({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label={t('Progression', 'Tien trinh')}
+      aria-label={t('Progression', 'Tiến trình')}
       onClick={onClose}
       style={{
         position: 'fixed',
@@ -142,16 +142,16 @@ export const ProgressionDrawer: React.FC<ProgressionDrawerProps> = ({
                 color: '#f8fafc',
               }}
             >
-              {t('Rank & Sanctuary', 'Bac & Hanh Trinh')}
+              {t('Rank & Sanctuary', 'Bậc & Hành Trình')}
             </h2>
             <div style={{ fontSize: 11.5, color: '#94a3b8', marginTop: 2 }}>
-              {t(`Season ${state.seasonId}`, `Mua ${state.seasonId}`)}
+              {t(`Season ${state.seasonId}`, `Mùa ${state.seasonId}`)}
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label={t('Close progression drawer', 'Dong bang tien trinh')}
+            aria-label={t('Close progression drawer', 'Đóng bảng tiến trình')}
             style={{
               width: 34,
               height: 34,
@@ -184,7 +184,7 @@ export const ProgressionDrawer: React.FC<ProgressionDrawerProps> = ({
                 {state.harmonyTotal}
               </div>
               <div style={{ fontSize: 11, color: '#94a3b8' }}>
-                {t('Harmony', 'Hoa Khich')}
+                {t('Harmony', 'Hòa Khí')}
               </div>
             </div>
           </div>
@@ -196,9 +196,9 @@ export const ProgressionDrawer: React.FC<ProgressionDrawerProps> = ({
                 {nextTierDef
                   ? t(
                       `${rankProgress.harmonyToNextTier} to ${nextTierDef.label.en}`,
-                      `Con ${rankProgress.harmonyToNextTier} len ${nextTierDef.label.vi}`
+                      `Còn ${rankProgress.harmonyToNextTier} lên ${nextTierDef.label.vi}`
                     )
-                  : t('Peak tier reached', 'Da dat bac cao nhat')}
+                  : t('Peak tier reached', 'Đã đạt bậc cao nhất')}
               </span>
             </div>
             <div
@@ -235,7 +235,7 @@ export const ProgressionDrawer: React.FC<ProgressionDrawerProps> = ({
             >
               <img
                 src="/assets/ranks/streak-pixel.png"
-                alt={t('Daily streak', 'Chuoi ngay')}
+                alt={t('Daily streak', 'Chuỗi ngày')}
                 width={28}
                 height={28}
                 style={{ width: 28, height: 28, flexShrink: 0 }}
@@ -245,7 +245,7 @@ export const ProgressionDrawer: React.FC<ProgressionDrawerProps> = ({
                   {state.streakCurrent}
                 </div>
                 <div style={{ fontSize: 11, color: '#94a3b8' }}>
-                  {t(`Best ${state.streakBest}`, `Ky luc ${state.streakBest}`)}
+                  {t(`Best ${state.streakBest}`, `Kỷ lục ${state.streakBest}`)}
                 </div>
               </div>
             </div>
@@ -263,7 +263,7 @@ export const ProgressionDrawer: React.FC<ProgressionDrawerProps> = ({
             >
               <img
                 src="/assets/ranks/streak-freeze-pixel.png"
-                alt={t('Streak freeze', 'La chan chuoi')}
+                alt={t('Streak freeze', 'Lá chắn chuỗi')}
                 width={28}
                 height={28}
                 style={{ width: 28, height: 28, flexShrink: 0 }}
@@ -273,7 +273,7 @@ export const ProgressionDrawer: React.FC<ProgressionDrawerProps> = ({
                   {state.streakFreezes}/2
                 </div>
                 <div style={{ fontSize: 11, color: '#94a3b8' }}>
-                  {t('Freeze shields', 'La chan bao ve')}
+                  {t('Freeze shields', 'Lá chắn bảo vệ')}
                 </div>
               </div>
             </div>
@@ -296,7 +296,7 @@ export const ProgressionDrawer: React.FC<ProgressionDrawerProps> = ({
               <span style={{ fontSize: 12, color: '#e2e8f0', lineHeight: 1.35 }}>
                 {t(
                   'Sign in to save your streak & titles.',
-                  'Dang nhap de luu chuoi ngay va danh hieu.'
+                  'Đăng nhập để lưu chuỗi ngày và danh hiệu.'
                 )}
               </span>
               <button
@@ -317,7 +317,7 @@ export const ProgressionDrawer: React.FC<ProgressionDrawerProps> = ({
                   cursor: 'pointer',
                 }}
               >
-                {t('Sign in', 'Dang nhap')}
+                {t('Sign in', 'Đăng nhập')}
               </button>
             </div>
           )}
@@ -331,9 +331,9 @@ export const ProgressionDrawer: React.FC<ProgressionDrawerProps> = ({
           }}
         >
           {([
-            { id: 'overview', labelEn: 'Daily', labelVi: 'Hom nay', icon: Compass },
-            { id: 'titles', labelEn: 'Titles', labelVi: 'Danh hieu', icon: Award },
-            { id: 'league', labelEn: 'League', labelVi: 'Bang hang', icon: Trophy },
+            { id: 'overview', labelEn: 'Daily', labelVi: 'Hôm nay', icon: Compass },
+            { id: 'titles', labelEn: 'Titles', labelVi: 'Danh hiệu', icon: Award },
+            { id: 'league', labelEn: 'League', labelVi: 'Bảng hạng', icon: Trophy },
           ] as const).map((item) => {
             const Icon = item.icon;
             const active = tab === item.id;
@@ -369,7 +369,7 @@ export const ProgressionDrawer: React.FC<ProgressionDrawerProps> = ({
             <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
               <section>
                 <h3 style={{ margin: '0 0 10px', fontSize: 12, fontWeight: 600, color: '#cbd5e1', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                  {t('Daily Quests', 'Nhiem vu hom nay')}
+                  {t('Daily Quests', 'Nhiệm vụ hôm nay')}
                 </h3>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                   {dailyQuests.map((quest) => {
@@ -430,7 +430,7 @@ export const ProgressionDrawer: React.FC<ProgressionDrawerProps> = ({
 
               <section>
                 <h3 style={{ margin: '0 0 10px', fontSize: 12, fontWeight: 600, color: '#cbd5e1', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                  {t('Daily Goal', 'Muc tieu hang ngay')}
+                  {t('Daily Goal', 'Mục tiêu hàng ngày')}
                 </h3>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
                   {DAILY_GOALS.map((m) => {
@@ -453,7 +453,7 @@ export const ProgressionDrawer: React.FC<ProgressionDrawerProps> = ({
                           cursor: 'pointer',
                         }}
                       >
-                        {t(`${m} min`, `${m} phut`)}
+                        {t(`${m} min`, `${m} phút`)}
                       </button>
                     );
                   })}
@@ -462,7 +462,7 @@ export const ProgressionDrawer: React.FC<ProgressionDrawerProps> = ({
 
               <section>
                 <h3 style={{ margin: '0 0 10px', fontSize: 12, fontWeight: 600, color: '#cbd5e1', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                  {t('Map Mastery', 'Thong thao ban do')}
+                  {t('Map Mastery', 'Thông thạo bản đồ')}
                 </h3>
                 {mapMasteryList.length === 0 ? (
                   <div
@@ -477,7 +477,7 @@ export const ProgressionDrawer: React.FC<ProgressionDrawerProps> = ({
                   >
                     {t(
                       'Visit any 3D world to start building Map Mastery.',
-                      'Ghe tham mot the gioi 3D de bat dau tich luy thong thao.'
+                      'Ghé thăm một thế giới 3D để bắt đầu tích lũy thông thạo.'
                     )}
                   </div>
                 ) : (
@@ -502,7 +502,7 @@ export const ProgressionDrawer: React.FC<ProgressionDrawerProps> = ({
                           <div style={{ fontSize: 11, color: '#94a3b8' }}>
                             {t(
                               `${entry.visits} visits, ${Math.floor(entry.secondsSpent / 60)} min`,
-                              `${entry.visits} luot ghe, ${Math.floor(entry.secondsSpent / 60)} phut`
+                              `${entry.visits} lượt ghé, ${Math.floor(entry.secondsSpent / 60)} phút`
                             )}
                           </div>
                         </div>
@@ -532,7 +532,7 @@ export const ProgressionDrawer: React.FC<ProgressionDrawerProps> = ({
               <section>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
                   <h3 style={{ margin: 0, fontSize: 12, fontWeight: 600, color: '#cbd5e1', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                    {t('Titles', 'Danh hieu')}
+                    {t('Titles', 'Danh hiệu')}
                   </h3>
                   <span style={{ fontSize: 11.5, color: '#c9a66b' }}>
                     {locale === 'vi' ? activeTitleDef.label.vi : activeTitleDef.label.en}
@@ -584,13 +584,13 @@ export const ProgressionDrawer: React.FC<ProgressionDrawerProps> = ({
                         </div>
                         {equipped ? (
                           <span style={{ fontSize: 11, fontWeight: 600, color: '#c9a66b', flexShrink: 0 }}>
-                            {t('Active', 'Dang dung')}
+                            {t('Active', 'Đang dùng')}
                           </span>
                         ) : !unlocked ? (
                           <Lock size={14} color="#64748b" />
                         ) : (
                           <span style={{ fontSize: 11, color: '#cbd5e1', flexShrink: 0 }}>
-                            {t('Equip', 'Trang bi')}
+                            {t('Equip', 'Trang bị')}
                           </span>
                         )}
                       </button>
@@ -601,7 +601,7 @@ export const ProgressionDrawer: React.FC<ProgressionDrawerProps> = ({
 
               <section>
                 <h3 style={{ margin: '0 0 10px', fontSize: 12, fontWeight: 600, color: '#cbd5e1', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                  {t('Achievements', 'Thanh tuu')}
+                  {t('Achievements', 'Thành tựu')}
                 </h3>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                   {ACHIEVEMENT_DEFS.map((ach) => {
@@ -645,14 +645,14 @@ export const ProgressionDrawer: React.FC<ProgressionDrawerProps> = ({
             <div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
                 <h3 style={{ margin: 0, fontSize: 12, fontWeight: 600, color: '#cbd5e1', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
-                  {t('Weekly League', 'Bang xep hang tuan')}
+                  {t('Weekly League', 'Bảng xếp hạng tuần')}
                 </h3>
                 <span style={{ fontSize: 11, color: '#94a3b8' }}>{leaderboardSeasonId}</span>
               </div>
 
               {leaderboardLoading ? (
                 <div style={{ padding: 20, textAlign: 'center', color: '#94a3b8', fontSize: 13 }}>
-                  {t('Loading league...', 'Dang tai bang xep hang...')}
+                  {t('Loading league...', 'Đang tải bảng xếp hạng...')}
                 </div>
               ) : leaderboard.length === 0 ? (
                 <div
@@ -667,7 +667,7 @@ export const ProgressionDrawer: React.FC<ProgressionDrawerProps> = ({
                 >
                   {t(
                     'No ranked entries yet for this season. Earn Harmony to appear here.',
-                    'Chua co du lieu xep hang mua nay. Tich luy Hoa Khich de gop mat.'
+                    'Chưa có dữ liệu xếp hạng mùa này. Tích lũy Hòa Khí để góp mặt.'
                   )}
                 </div>
               ) : (

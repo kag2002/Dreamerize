@@ -23,9 +23,9 @@ const GOAL_OPTIONS: ReadonlyArray<{
   noteEn: string;
   noteVi: string;
 }> = [
-  { minutes: 5, en: '5 min', vi: '5 phut', noteEn: 'Calm check-in', noteVi: 'Nhe nhang' },
-  { minutes: 10, en: '10 min', vi: '10 phut', noteEn: 'Daily rhythm', noteVi: 'Nhip deu dan' },
-  { minutes: 20, en: '20 min', vi: '20 phut', noteEn: 'Deep focus', noteVi: 'Tap trung sau' },
+  { minutes: 5, en: '5 min', vi: '5 phút', noteEn: 'Calm check-in', noteVi: 'Nhẹ nhàng' },
+  { minutes: 10, en: '10 min', vi: '10 phút', noteEn: 'Daily rhythm', noteVi: 'Nhịp đều đặn' },
+  { minutes: 20, en: '20 min', vi: '20 phút', noteEn: 'Deep focus', noteVi: 'Tập trung sâu' },
 ];
 
 export const FirstVisitOnboardingModal: React.FC<FirstVisitOnboardingModalProps> = ({
@@ -79,7 +79,7 @@ export const FirstVisitOnboardingModal: React.FC<FirstVisitOnboardingModalProps>
     <div
       role="dialog"
       aria-modal="true"
-      aria-label={isVi ? 'Chon ngon ngu va muc tieu hang ngay' : 'Choose language and daily goal'}
+      aria-label={isVi ? 'Chọn ngôn ngữ và mục tiêu hàng ngày' : 'Choose language and daily goal'}
       style={{
         position: 'fixed',
         inset: 0,
@@ -129,11 +129,11 @@ export const FirstVisitOnboardingModal: React.FC<FirstVisitOnboardingModalProps>
             lineHeight: 1.15,
           }}
         >
-          {isVi ? 'Chao mung ban den voi khong gian' : 'Welcome to your sanctuary'}
+          {isVi ? 'Chào mừng bạn đến với không gian' : 'Welcome to your sanctuary'}
         </h2>
         <p style={{ margin: '0 0 22px', fontSize: 13.5, color: '#94a3b8', lineHeight: 1.5 }}>
           {isVi
-            ? 'Chon ngon ngu va nhip tap trung moi ngay. Ban co the doi bat cu luc nao.'
+            ? 'Chọn ngôn ngữ và nhịp tập trung mỗi ngày. Bạn có thể đổi bất cứ lúc nào.'
             : 'Pick your language and daily focus rhythm. You can adjust this anytime.'}
         </p>
 
@@ -146,12 +146,12 @@ export const FirstVisitOnboardingModal: React.FC<FirstVisitOnboardingModalProps>
               marginBottom: 10,
             }}
           >
-            {isVi ? 'Ngon ngu' : 'Language'}
+            {isVi ? 'Ngôn ngữ' : 'Language'}
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
             {([
               { id: 'vi', label: 'Tiếng Việt', sub: 'Vietnamese' },
-              { id: 'en', label: 'English', sub: 'Tieng Anh' },
+              { id: 'en', label: 'English', sub: 'Tiếng Anh' },
             ] as const).map((opt) => {
               const active = selectedLocale === opt.id;
               return (
@@ -188,7 +188,7 @@ export const FirstVisitOnboardingModal: React.FC<FirstVisitOnboardingModalProps>
               marginBottom: 10,
             }}
           >
-            {isVi ? 'Muc tieu moi ngay' : 'Daily goal'}
+            {isVi ? 'Mục tiêu mỗi ngày' : 'Daily goal'}
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
             {GOAL_OPTIONS.map((opt) => {
@@ -237,7 +237,7 @@ export const FirstVisitOnboardingModal: React.FC<FirstVisitOnboardingModalProps>
             cursor: 'pointer',
           }}
         >
-          {isVi ? 'Bat dau kham pha' : 'Enter Dreamerize'}
+          {isVi ? 'Bắt đầu khám phá' : 'Enter Dreamerize'}
         </button>
       </div>
     </div>

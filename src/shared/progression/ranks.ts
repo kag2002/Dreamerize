@@ -28,7 +28,7 @@ export const RANK_TIERS: readonly RankTierDef[] = [
     index: 0,
     minHarmony: 0,
     label: {
-      vi: 'Suong Som',
+      vi: 'Sương Sớm',
       en: 'Morning Mist',
     },
     accentHex: '#9BA8B4',
@@ -41,7 +41,7 @@ export const RANK_TIERS: readonly RankTierDef[] = [
     index: 1,
     minHarmony: 150,
     label: {
-      vi: 'Gom Su',
+      vi: 'Gốm Sứ',
       en: 'Celadon Ceramic',
     },
     accentHex: '#7FA89B',
@@ -54,7 +54,7 @@ export const RANK_TIERS: readonly RankTierDef[] = [
     index: 2,
     minHarmony: 450,
     label: {
-      vi: 'Ngoc Luc',
+      vi: 'Ngọc Lục',
       en: 'Emerald Jade',
     },
     accentHex: '#3E8E72',
@@ -67,7 +67,7 @@ export const RANK_TIERS: readonly RankTierDef[] = [
     index: 3,
     minHarmony: 1000,
     label: {
-      vi: 'Ho Phach',
+      vi: 'Hổ Phách',
       en: 'Amber Gold',
     },
     accentHex: '#C9933B',
@@ -80,7 +80,7 @@ export const RANK_TIERS: readonly RankTierDef[] = [
     index: 4,
     minHarmony: 2000,
     label: {
-      vi: 'Luu Ly',
+      vi: 'Lưu Ly',
       en: 'Lapis Sapphire',
     },
     accentHex: '#3C6BA8',
@@ -93,7 +93,7 @@ export const RANK_TIERS: readonly RankTierDef[] = [
     index: 5,
     minHarmony: 3600,
     label: {
-      vi: 'Tinh Tu',
+      vi: 'Tinh Tú',
       en: 'Celestial Starlight',
     },
     accentHex: '#E0C786',
@@ -125,11 +125,11 @@ export const ACHIEVEMENT_DEFS: readonly AchievementDef[] = [
   {
     id: 'heritage_explorer',
     title: {
-      vi: 'Nguoi Kham Pha Di San',
+      vi: 'Người Khám Phá Di Sản',
       en: 'Heritage Explorer',
     },
     description: {
-      vi: 'Ghe tham 3 khong gian khac nhau trong Dreamerize.',
+      vi: 'Ghé thăm 3 không gian khác nhau trong Dreamerize.',
       en: 'Visit 3 different spaces across Dreamerize.',
     },
     rewardTitleId: 'heritage_keeper',
@@ -139,11 +139,11 @@ export const ACHIEVEMENT_DEFS: readonly AchievementDef[] = [
   {
     id: 'night_owl',
     title: {
-      vi: 'Nguoi Thuc Cung Dem',
+      vi: 'Người Thức Cùng Đêm',
       en: 'Night Owl',
     },
     description: {
-      vi: 'Hoan thanh mot hoat dong trong khung gio 22:00 - 04:59.',
+      vi: 'Hoàn thành một hoạt động trong khung giờ 22:00 - 04:59.',
       en: 'Complete an activity between 22:00 and 04:59.',
     },
     rewardTitleId: 'night_listener',
@@ -153,11 +153,11 @@ export const ACHIEVEMENT_DEFS: readonly AchievementDef[] = [
   {
     id: 'quiet_focus',
     title: {
-      vi: 'Tinh Tam Tap Trung',
+      vi: 'Tĩnh Tâm Tập Trung',
       en: 'Quiet Focus',
     },
     description: {
-      vi: 'Tich luy it nhat 5 phut tap trung yen tinh.',
+      vi: 'Tích lũy ít nhất 5 phút tập trung yên tĩnh.',
       en: 'Accumulate at least 5 minutes of quiet focus.',
     },
     rewardTitleId: 'quiet_scholar',
@@ -167,11 +167,11 @@ export const ACHIEVEMENT_DEFS: readonly AchievementDef[] = [
   {
     id: 'invite_friend',
     title: {
-      vi: 'Gui Loi Moi Phong',
+      vi: 'Gửi Lời Mời Phòng',
       en: 'Room Host',
     },
     description: {
-      vi: 'Moi mot nguoi ban vao phong chung qua lien ket ?room=.',
+      vi: 'Mời một người bạn vào phòng chung qua liên kết ?room=.',
       en: 'Invite a friend to a shared room via a ?room= link.',
     },
     rewardTitleId: 'lantern_host',
@@ -181,11 +181,11 @@ export const ACHIEVEMENT_DEFS: readonly AchievementDef[] = [
   {
     id: 'community_vibe',
     title: {
-      vi: 'Hoi Ngo Cong Dong',
+      vi: 'Hội Ngộ Cộng Đồng',
       en: 'Community Vibe',
     },
     description: {
-      vi: 'Chia se 3 khoanh khac hoac tuong tac tich cuc trong phong chung.',
+      vi: 'Chia sẻ 3 khoảnh khắc hoặc tương tác tích cực trong phòng chung.',
       en: 'Share 3 calm interactions inside community rooms.',
     },
     rewardTitleId: 'kindred_spirit',
@@ -195,11 +195,11 @@ export const ACHIEVEMENT_DEFS: readonly AchievementDef[] = [
   {
     id: 'early_pioneer_s1',
     title: {
-      vi: 'Tien Phong Mua 1',
+      vi: 'Tiên Phong Mùa 1',
       en: 'Season 1 Pioneer',
     },
     description: {
-      vi: 'Dong hanh cung Dreamerize trong Mua 1 dau tien.',
+      vi: 'Đồng hành cùng Dreamerize trong Mùa 1 đầu tiên.',
       en: 'Join Dreamerize during its inaugural Season 1.',
     },
     rewardTitleId: 'first_season_pioneer',
@@ -232,11 +232,11 @@ export const TITLE_DEFS: readonly TitleDef[] = [
   {
     id: 'wanderer',
     label: {
-      vi: 'Lu Khach',
+      vi: 'Lữ Khách',
       en: 'Wanderer',
     },
     description: {
-      vi: 'Danh hieu khoi dau cho moi hanh trinh.',
+      vi: 'Danh hiệu khởi đầu cho mọi hành trình.',
       en: 'Starting title granted to every visitor.',
     },
     unlockCondition: { type: 'default' },
@@ -244,11 +244,11 @@ export const TITLE_DEFS: readonly TitleDef[] = [
   {
     id: 'heritage_keeper',
     label: {
-      vi: 'Nguoi Giu Di San',
+      vi: 'Người Giữ Di Sản',
       en: 'Heritage Keeper',
     },
     description: {
-      vi: 'Mo khoa qua thanh tuu Nguoi Kham Pha Di San.',
+      vi: 'Mở khóa qua thành tựu Người Khám Phá Di Sản.',
       en: 'Unlocked by earning Heritage Explorer.',
     },
     unlockCondition: { type: 'achievement', achievementId: 'heritage_explorer' },
@@ -256,11 +256,11 @@ export const TITLE_DEFS: readonly TitleDef[] = [
   {
     id: 'night_listener',
     label: {
-      vi: 'Tri Am Dem Khuya',
+      vi: 'Tri Âm Đêm Khuya',
       en: 'Night Listener',
     },
     description: {
-      vi: 'Mo khoa qua thanh tuu Nguoi Thuc Cung Dem.',
+      vi: 'Mở khóa qua thành tựu Người Thức Cùng Đêm.',
       en: 'Unlocked by earning Night Owl.',
     },
     unlockCondition: { type: 'achievement', achievementId: 'night_owl' },
@@ -268,11 +268,11 @@ export const TITLE_DEFS: readonly TitleDef[] = [
   {
     id: 'quiet_scholar',
     label: {
-      vi: 'Hoc Gia Tinh Lang',
+      vi: 'Học Giả Tĩnh Lặng',
       en: 'Quiet Scholar',
     },
     description: {
-      vi: 'Mo khoa qua thanh tuu Tinh Tam Tap Trung.',
+      vi: 'Mở khóa qua thành tựu Tĩnh Tâm Tập Trung.',
       en: 'Unlocked by earning Quiet Focus.',
     },
     unlockCondition: { type: 'achievement', achievementId: 'quiet_focus' },
@@ -280,11 +280,11 @@ export const TITLE_DEFS: readonly TitleDef[] = [
   {
     id: 'lantern_host',
     label: {
-      vi: 'Chu Phong Den Long',
+      vi: 'Chủ Phòng Đèn Lồng',
       en: 'Lantern Host',
     },
     description: {
-      vi: 'Mo khoa qua thanh tuu Gui Loi Moi Phong.',
+      vi: 'Mở khóa qua thành tựu Gửi Lời Mời Phòng.',
       en: 'Unlocked by earning Room Host.',
     },
     unlockCondition: { type: 'achievement', achievementId: 'invite_friend' },
@@ -292,11 +292,11 @@ export const TITLE_DEFS: readonly TitleDef[] = [
   {
     id: 'kindred_spirit',
     label: {
-      vi: 'Dong Dieu',
+      vi: 'Đồng Điệu',
       en: 'Kindred Spirit',
     },
     description: {
-      vi: 'Mo khoa qua thanh tuu Hoi Ngo Cong Dong.',
+      vi: 'Mở khóa qua thành tựu Hội Ngộ Cộng Đồng.',
       en: 'Unlocked by earning Community Vibe.',
     },
     unlockCondition: { type: 'achievement', achievementId: 'community_vibe' },
@@ -304,11 +304,11 @@ export const TITLE_DEFS: readonly TitleDef[] = [
   {
     id: 'first_season_pioneer',
     label: {
-      vi: 'Tien Phong S1',
+      vi: 'Tiên Phong S1',
       en: 'S1 Pioneer',
     },
     description: {
-      vi: 'Mo khoa qua thanh tuu Tien Phong Mua 1.',
+      vi: 'Mở khóa qua thành tựu Tiên Phong Mùa 1.',
       en: 'Unlocked by earning Season 1 Pioneer.',
     },
     unlockCondition: { type: 'achievement', achievementId: 'early_pioneer_s1' },
@@ -316,11 +316,11 @@ export const TITLE_DEFS: readonly TitleDef[] = [
   {
     id: 'celestial_steward',
     label: {
-      vi: 'Nguoi Canh Tinh Tu',
+      vi: 'Người Canh Tinh Tú',
       en: 'Celestial Steward',
     },
     description: {
-      vi: 'Mo khoa khi dat bac Tinh Tu.',
+      vi: 'Mở khóa khi đạt bậc Tinh Tú.',
       en: 'Unlocked upon reaching Celestial Starlight.',
     },
     unlockCondition: { type: 'rank', rankTier: 'celestial' },
@@ -348,11 +348,11 @@ export const DAILY_QUEST_DEFS: readonly DailyQuestDef[] = [
   {
     id: 'daily_visit_space',
     title: {
-      vi: 'Ghe tham mot khong gian',
+      vi: 'Ghé thăm một không gian',
       en: 'Visit a space',
     },
     description: {
-      vi: 'Buoc vao bat ky ban do nao hom nay.',
+      vi: 'Bước vào bất kỳ bản đồ nào hôm nay.',
       en: 'Step into any world map today.',
     },
     target: 1,
@@ -362,11 +362,11 @@ export const DAILY_QUEST_DEFS: readonly DailyQuestDef[] = [
   {
     id: 'daily_quiet_focus',
     title: {
-      vi: 'Tap trung 5 phut',
+      vi: 'Tập trung 5 phút',
       en: 'Focus for 5 minutes',
     },
     description: {
-      vi: 'Hoan thanh it nhat 300 giay tap trung yen tinh.',
+      vi: 'Hoàn thành ít nhất 300 giây tập trung yên tĩnh.',
       en: 'Complete at least 300 seconds of quiet focus.',
     },
     target: 300,
@@ -376,11 +376,11 @@ export const DAILY_QUEST_DEFS: readonly DailyQuestDef[] = [
   {
     id: 'daily_community_vibe',
     title: {
-      vi: 'Ket noi phong chung',
+      vi: 'Kết nối phòng chung',
       en: 'Share a room moment',
     },
     description: {
-      vi: 'Tham gia mot tuong tac cong dong hoac moi ban.',
+      vi: 'Tham gia một tương tác cộng đồng hoặc mời bạn.',
       en: 'Share a community vibe or invite a friend.',
     },
     target: 1,

@@ -455,6 +455,7 @@ export function buildOuterRealms6to9(
     bellPivot.add(bellRim);
 
     bellTower.add(bellPivot);
+    bellPivot.userData.animated = true;
     swingingBell = bellPivot;
 
     // Two-tier curved bell tower roofs
@@ -686,6 +687,7 @@ export function buildOuterRealms6to9(
     );
 
     z8.add(barge);
+    barge.userData.animated = true;
     dragonBarge = barge;
 
     outerGroup.add(z8);

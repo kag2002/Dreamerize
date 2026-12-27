@@ -9,6 +9,7 @@ const bauTrucChamWrapUrl = '/assets/ceramic/ceramic_wrap_bautruc_cham_1797186538
 const royalGoldLotusWrapUrl = '/assets/ceramic/ceramic_wrap_royal_gold_lotus_1797186536139.jpg';
 import { mulberry32 } from '../../framework/math';
 import { ResourceScope } from '../../framework/ResourceScope';
+import { isMobileOrTabletDevice } from '../../framework/QualityPreset';
 import {
   createGlazedCeramicTerrainMaterial,
   createPorcelainSkyDomeMaterial,
@@ -118,11 +119,14 @@ function makeCanvasTexture(
     return scope.trackTexture(dt);
   }
 
+  const scale = isMobileOrTabletDevice() && size > 512 ? 512 / size : 1;
+  const actualSize = Math.round(size * scale);
   const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
+  canvas.width = actualSize;
+  canvas.height = actualSize;
   const ctx = canvas.getContext('2d');
   if (ctx) {
+    if (scale !== 1) ctx.scale(scale, scale);
     if (!opts.alpha) {
       ctx.fillStyle = '#000000';
       ctx.fillRect(0, 0, size, size);

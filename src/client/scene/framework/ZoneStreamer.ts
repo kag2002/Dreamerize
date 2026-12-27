@@ -18,6 +18,8 @@ export interface ZoneStreamerOptions<
   maxBuildMsPerFrame?: number;
   /** Optional hard cap on concurrently loaded zones (evicts farthest zones beyond cap). */
   maxLoadedZones?: number;
+  /** Optional JS heap pressure threshold (MB). When exceeded, caps loaded zones to at most 2. */
+  maxHeapMB?: number;
   /** Predictive camera lookahead seconds for smooth streaming during high-speed travel (default 1.4s). */
   lookaheadSeconds?: number;
   /** Maximum lookahead projection distance in meters (default 180m). */
@@ -40,6 +42,7 @@ export class ZoneStreamer<
   private unloadRadius: number;
   private readonly maxBuildMsPerFrame: number;
   private maxLoadedZones: number;
+  private readonly maxHeapMB: number;
   private readonly lookaheadSeconds: number;
   private readonly maxLookaheadDistance: number;
   private readonly onZoneLoaded?: (handle: ZoneHandle<TRegion, TShared, TMover>) => void;
@@ -65,6 +68,7 @@ export class ZoneStreamer<
     this.unloadRadius = Math.max(options.unloadRadius, options.loadRadius + 10);
     this.maxBuildMsPerFrame = options.maxBuildMsPerFrame ?? 4.0;
     this.maxLoadedZones = options.maxLoadedZones ?? Infinity;
+    this.maxHeapMB = options.maxHeapMB ?? Infinity;
     this.lookaheadSeconds = options.lookaheadSeconds ?? 1.4;
     this.maxLookaheadDistance = options.maxLookaheadDistance ?? 180;
     this.onZoneLoaded = options.onZoneLoaded;
@@ -100,6 +104,23 @@ export class ZoneStreamer<
   public setMaxLoadedZones(cap: number): void {
     this.maxLoadedZones = Number.isFinite(cap) ? Math.max(1, Math.floor(cap)) : Infinity;
     this.lastScanPos.set(Infinity, Infinity, Infinity);
+  }
+
+  public getMaxLoadedZones(): number {
+    return this.maxLoadedZones;
+  }
+
+  private getEffectiveMaxLoadedZones(): number {
+    if (Number.isFinite(this.maxHeapMB) && typeof performance !== 'undefined') {
+      const mem = (performance as Performance & { memory?: { usedJSHeapSize?: number } }).memory;
+      if (mem && typeof mem.usedJSHeapSize === 'number') {
+        const usedMB = mem.usedJSHeapSize / (1024 * 1024);
+        if (usedMB > this.maxHeapMB) {
+          return Math.max(1, Math.min(this.maxLoadedZones, 2));
+        }
+      }
+    }
+    return this.maxLoadedZones;
   }
 
   public getLoadedZoneIds(): string[] {
@@ -186,10 +207,11 @@ export class ZoneStreamer<
     this.hasPrevCamPos = true;
 
     // Skip redundant spatial-grid scans & allocations when camera is stationary and no time-sliced work remains
+    const effectiveMaxZones = this.getEffectiveMaxLoadedZones();
     const camMoveSq =
       (cameraPos.x - this.lastScanPos.x) * (cameraPos.x - this.lastScanPos.x) +
       (cameraPos.z - this.lastScanPos.z) * (cameraPos.z - this.lastScanPos.z);
-    if (!this.hasUnfinishedQueue && camMoveSq < 4.0) {
+    if (!this.hasUnfinishedQueue && camMoveSq < 4.0 && this.loaded.size <= effectiveMaxZones) {
       return;
     }
     this.lastScanPos.copy(cameraPos);
@@ -250,8 +272,8 @@ export class ZoneStreamer<
     }
     queuedIds.clear();
 
-    // 4. Enforce hard VRAM zone cap by evicting farthest loaded zones beyond maxLoadedZones
-    if (this.loaded.size > this.maxLoadedZones) {
+    // 4. Enforce hard VRAM / heap-pressure zone cap by evicting farthest loaded zones
+    if (this.loaded.size > effectiveMaxZones) {
       const ranked = [...this.loaded.entries()].map(([id, handle]) => {
         const d = handle.descriptor;
         return {
@@ -261,7 +283,7 @@ export class ZoneStreamer<
         };
       });
       ranked.sort((a, b) => b.edgeDist - a.edgeDist);
-      const excess = this.loaded.size - this.maxLoadedZones;
+      const excess = this.loaded.size - effectiveMaxZones;
       for (let i = 0; i < excess; i++) {
         this.unloadZone(ranked[i].id, ranked[i].handle);
       }

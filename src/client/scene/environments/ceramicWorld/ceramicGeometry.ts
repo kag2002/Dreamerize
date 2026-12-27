@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { ResourceScope } from '../../framework/ResourceScope';
+import { isMobileOrTabletDevice } from '../../framework/QualityPreset';
 import { CeramicMaterialLibrary } from './ceramicMaterials';
 
 /**
@@ -246,7 +247,10 @@ function createCleanLathe(
   radialSegs: number,
   flatFaceted = false,
 ): THREE.BufferGeometry {
-  const geo = new THREE.LatheGeometry(profile, radialSegs);
+  const effectiveSegs = isMobileOrTabletDevice()
+    ? Math.max(10, Math.round(radialSegs * 0.5))
+    : radialSegs;
+  const geo = new THREE.LatheGeometry(profile, effectiveSegs);
   const pos = geo.attributes.position as THREE.BufferAttribute;
   const uv = geo.attributes.uv as THREE.BufferAttribute;
   let minY = Infinity;

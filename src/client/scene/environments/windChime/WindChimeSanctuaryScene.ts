@@ -57,6 +57,8 @@ import type {
   WindChimeBuilderContext,
 } from './windChimeBuilderTypes';
 import { buildWindChimeFullMapLandscape } from './windChimeFullMapBuilder';
+import { mergeStaticMeshesByMaterial } from '../../framework/StaticMeshMerger';
+import { isMobileOrTabletDevice } from '../../framework/QualityPreset';
 import { buildWindChimeHeroLandmarks } from './windChimeHeroLandmarksBuilder';
 import {
   applyWindWavePhases,
@@ -683,11 +685,17 @@ export class WindChimeSanctuaryScene implements ISpace {
 
     const registeredPivots = new Set(this.heroAnimatedPivots.map((entry) => entry.pivot));
     for (const entry of [...builderCtx.heroAnimatedPivots, ...heroLandmarks.heroAnimatedPivots]) {
+      entry.pivot.userData.animated = true;
       if (!registeredPivots.has(entry.pivot)) {
         registeredPivots.add(entry.pivot);
         this.heroAnimatedPivots.push(entry);
       }
     }
+
+    mergeStaticMeshesByMaterial(fullMapGroup, {
+      excludeNames: [/water|pond|stream|canal|cascade|waterfall|koi|dove|lantern|chime|furin|petal|firefly|wheel|shishi|toro|bell/i],
+      labelPrefix: 'WindChimeStaticMerged',
+    });
 
     // Enable real directional shadows on key hero & forecourt landmarks near the central sanctuary
     if (!headless) {
@@ -1356,11 +1364,17 @@ export class WindChimeSanctuaryScene implements ISpace {
       this.lastChimeAnimTime = elapsedTime;
       const camX = this.boundCamera ? this.boundCamera.position.x : 0;
       const camZ = this.boundCamera ? this.boundCamera.position.z : 0;
+      const mobile = isMobileOrTabletDevice();
       for (let g = 0; g < this.chimeSwayGroups.length; g++) {
         const grp = this.chimeSwayGroups[g];
         const dx = camX - grp.centerX;
         const dz = camZ - grp.centerZ;
-        if (dx * dx + dz * dz > grp.maxActiveDistSq) continue;
+        const distSq = dx * dx + dz * dz;
+        if (mobile) {
+          const cullDistSq = Math.max(grp.maxActiveDistSq * 2.1, 220 * 220);
+          grp.mesh.visible = distSq <= cullDistSq;
+        }
+        if (distSq > grp.maxActiveDistSq) continue;
 
         let meshBoost = 0;
         const imp = this.chimeImpulseMap.get(grp.mesh);

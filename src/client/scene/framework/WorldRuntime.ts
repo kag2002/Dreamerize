@@ -7,7 +7,18 @@ import {
   consolidateSolidMaterialsToVertexColors,
   dedupeSceneMaterials
 } from './MaterialLibrary';
-import { QUALITY_PRESETS, detectDefaultQualityTier } from './QualityPreset';
+import { QUALITY_PRESETS, detectDefaultQualityTier, isMobileOrTabletDevice } from './QualityPreset';
+import { applyBakedGroundAndCavityAO } from './BakedVertexAO';
+import { batchStaticMeshesByMaterial } from './BatchedStaticMeshBuilder';
+import { FoliageImpostorLodController } from './FoliageImpostorLod';
+import {
+  attachFallbackPmremEnvironment,
+  type FallbackPmremHandle,
+} from './ProceduralIblFallback';
+import {
+  quantizeStaticAttributesToFloat16,
+  releaseStaticCpuGeometryBuffers,
+} from './GpuMemoryOptimizer';
 import {
   VisibilityAndShadowController,
   type VisibilityControllerOptions
@@ -22,6 +33,7 @@ const DEFAULT_FOLIAGE_EXCLUDE_PATTERN =
 export interface ZoneStreamerControllable {
   setRadii(loadRadius: number, unloadRadius: number): void;
   setMaxLoadedZones(cap: number): void;
+  getMaxLoadedZones?(): number;
   getLoadedZoneIds(): string[];
 }
 
@@ -69,6 +81,10 @@ export class WorldRuntime {
   public readonly animationBus = new AnimationBus();
   public readonly lightBudgetManager = new LightBudgetManager();
   public readonly visibilityShadowController: VisibilityAndShadowController;
+  public readonly foliageImpostorLod = new FoliageImpostorLodController({
+    lodDistance: 65,
+    maxDistance: 460,
+  });
   public readonly materialLib = new MaterialLibrary();
 
   private qualitySettings: QualitySettings;
@@ -89,6 +105,7 @@ export class WorldRuntime {
   private activeMaterialLib: MaterialLibrary<any> = this.materialLib;
   private lastDedupeSaved = 0;
   private loadedZonesProvider?: () => number;
+  private fallbackIbl: FallbackPmremHandle | null = null;
 
   constructor(options: WorldRuntimeOptions = {}) {
     this.options = options;
@@ -175,11 +192,16 @@ export class WorldRuntime {
 
     if (this.zoneStreamer && this.options.autoScaleZoneStreamer !== false) {
       const rScale = this.options.zoneRadiusScale ?? 1.0;
+      const mobileScale = isMobileOrTabletDevice() ? Math.min(rScale, 0.72) : rScale;
       this.zoneStreamer.setRadii(
-        Math.round(this.qualitySettings.zoneLoadRadius * rScale),
-        Math.round(this.qualitySettings.zoneUnloadRadius * rScale)
+        Math.round(this.qualitySettings.zoneLoadRadius * mobileScale),
+        Math.round(this.qualitySettings.zoneUnloadRadius * mobileScale)
       );
-      this.zoneStreamer.setMaxLoadedZones(this.qualitySettings.maxLoadedZones);
+      const currentCap = this.zoneStreamer.getMaxLoadedZones?.() ?? Infinity;
+      const targetCap = isMobileOrTabletDevice()
+        ? Math.min(this.qualitySettings.maxLoadedZones, 3, currentCap)
+        : this.qualitySettings.maxLoadedZones;
+      this.zoneStreamer.setMaxLoadedZones(targetCap);
     }
   }
 
@@ -312,12 +334,32 @@ export class WorldRuntime {
       this.sunDirection
     );
 
+    // 4b. On mobile/tablet, apply zero-cost baked AO, batch static meshes, cap anisotropy, quantize normals/UVs to Float16, and release CPU buffers
+    if (isMobileOrTabletDevice()) {
+      const mobileGeoOpts = {
+        excludeNames: [/InteractiveHeritageCutouts|Terrain|Water|Sky|Clickable|HitMesh/i],
+      };
+      this.capTextureAnisotropy(params.scene, 4);
+      applyBakedGroundAndCavityAO(params.scene, mobileGeoOpts);
+      batchStaticMeshesByMaterial(params.scene, mobileGeoOpts);
+      this.foliageImpostorLod.registerFromRoot(params.scene);
+      quantizeStaticAttributesToFloat16(params.scene, mobileGeoOpts);
+      releaseStaticCpuGeometryBuffers(params.scene, mobileGeoOpts);
+    }
+
+    // 4c. Attach lightweight one-shot sky-ground PMREM IBL fallback if world lacks custom scene.environment
+    if (!params.scene.environment && this.renderer) {
+      this.fallbackIbl?.dispose();
+      this.fallbackIbl = attachFallbackPmremEnvironment(params.scene, this.renderer);
+    }
+
     // 5. Pipeline & initial focus update
     this.pipeline?.setQualityTier(this.qualitySettings.tier);
     const initialFocus =
       this.camera && this.camera.position.lengthSq() >= 1e-6
         ? this.camera.position
         : this.fallbackFocusPos;
+    this.foliageImpostorLod.update(initialFocus, true);
     this.lightBudgetManager.update(initialFocus, true);
     this.visibilityShadowController.update(this.camera, 0, true);
   }
@@ -349,7 +391,41 @@ export class WorldRuntime {
     }
     const lightIds = this.lightBudgetManager.harvestFromGroup(group);
     this.visibilityShadowController.registerGroup(group);
+    if (isMobileOrTabletDevice()) {
+      const mobileGeoOpts = {
+        excludeNames: [/InteractiveHeritageCutouts|Terrain|Water|Sky|Clickable|HitMesh/i],
+      };
+      this.capTextureAnisotropy(group, 4);
+      applyBakedGroundAndCavityAO(group, mobileGeoOpts);
+      batchStaticMeshesByMaterial(group, mobileGeoOpts);
+      this.foliageImpostorLod.registerFromRoot(group);
+      quantizeStaticAttributesToFloat16(group, mobileGeoOpts);
+      releaseStaticCpuGeometryBuffers(group, mobileGeoOpts);
+    }
     return lightIds;
+  }
+
+  private capTextureAnisotropy(root: THREE.Object3D, maxAniso: number): void {
+    const visited = new Set<string>();
+    root.traverse((obj) => {
+      const mesh = obj as THREE.Mesh;
+      if (!mesh.isMesh || !mesh.material) return;
+      const list = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      for (const m of list) {
+        if (!m) continue;
+        const rec = m as unknown as Record<string, unknown>;
+        for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'bumpMap', 'emissiveMap']) {
+          const tex = rec[k] as THREE.Texture | undefined;
+          if (tex && tex.isTexture && !visited.has(tex.uuid)) {
+            visited.add(tex.uuid);
+            if (tex.anisotropy > maxAniso) {
+              tex.anisotropy = maxAniso;
+              tex.needsUpdate = true;
+            }
+          }
+        }
+      }
+    });
   }
 
   /**
@@ -360,6 +436,7 @@ export class WorldRuntime {
     if (lightIds && lightIds.length > 0) {
       this.lightBudgetManager.removeByIds(lightIds);
     }
+    this.foliageImpostorLod.unregisterGroup(group);
     this.visibilityShadowController.unregisterGroup(group);
   }
 
@@ -400,6 +477,7 @@ export class WorldRuntime {
       this.camera && this.camera.position.lengthSq() >= 1e-6
         ? this.camera.position
         : this.fallbackFocusPos;
+    this.foliageImpostorLod.update(camPos);
     this.visibilityShadowController.update(this.camera, elapsedTime);
     this.lightBudgetManager.update(camPos);
   }
@@ -499,6 +577,9 @@ export class WorldRuntime {
   }
 
   public dispose(): void {
+    this.fallbackIbl?.dispose();
+    this.fallbackIbl = null;
+    this.foliageImpostorLod.dispose();
     this.lightBudgetManager.dispose();
     this.visibilityShadowController.dispose();
     this.materialLib.dispose();

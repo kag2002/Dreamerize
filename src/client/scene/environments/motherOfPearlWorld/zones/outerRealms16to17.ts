@@ -480,6 +480,8 @@ export function buildOuterRealms16to17(
 
     marketBoatA = buildSampan(-4.5, 13.5, 0.35);
     marketBoatB = buildSampan(3.8, 16.5, -0.42);
+    marketBoatA.userData.animated = true;
+    marketBoatB.userData.animated = true;
     market.add(marketBoatA);
     market.add(marketBoatB);
 
@@ -644,6 +646,7 @@ export function buildOuterRealms16to17(
     );
     crownOrb.position.y = 14.85;
     temple.add(crownOrb);
+    crownOrb.userData.animated = true;
     spireCrownOrb = crownOrb;
 
     outer.add(temple);

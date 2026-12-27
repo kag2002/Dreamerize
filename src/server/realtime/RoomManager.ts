@@ -1,6 +1,10 @@
 import { randomInt } from 'node:crypto';
 import { RoomSimulation } from '../../shared/simulation/RoomSimulation';
-import { CrowdDeltaTracker } from '../../shared/simulation/CrowdDeltaCodec';
+import {
+  CrowdDeltaTracker,
+  encodeCrowdDeltaFrameAuto,
+  filterCrowdRecordsByAoi,
+} from '../../shared/simulation/CrowdDeltaCodec';
 import { AdmissionQueue } from './AdmissionQueue';
 import { PrivateRoomGuard } from './PrivateRoomGuard';
 import {
@@ -552,7 +556,7 @@ export class RoomManager implements IRoomRegistry {
 
       const playerCount = room.sim.players.size;
       const minBroadcastGapMs =
-        playerCount > 150 ? 200 : playerCount > 40 ? 100 : 0;
+        playerCount > 150 ? 200 : playerCount > 16 ? 100 : 0;
       const sinceLastBroadcast = nowMs - room.lastBroadcastAt;
 
       // Enforce crowd broadcast throttle even when room.dirty is true every tick
@@ -594,18 +598,35 @@ export class RoomManager implements IRoomRegistry {
       if (hasReadyClient) {
         const monotonicTime = Math.max(nowMs, room.lastBroadcastAt + 1);
         const useBinaryDelta =
-          playerCount > 64 &&
+          playerCount > 12 &&
           events.length === 0 &&
           monotonicTime - room.lastKeyframeAt < 10_000;
 
         let payload: string | Uint8Array | null = null;
+        let useAoiPerClient = false;
+        let deltaRecords: ReturnType<CrowdDeltaTracker['buildDelta']>['records'] = [];
         if (useBinaryDelta) {
-          const delta = room.deltaTracker.buildDelta(
-            Array.from(room.sim.players.values()),
-            false,
-          );
+          const playerList = Array.from(room.sim.players.values());
+          const delta = room.deltaTracker.buildDelta(playerList, false);
           if (delta.updatedCount > 0) {
             payload = delta.frame;
+            deltaRecords = delta.records;
+            if (playerCount > 20) {
+              let minX = Infinity;
+              let maxX = -Infinity;
+              let minZ = Infinity;
+              let maxZ = -Infinity;
+              for (let i = 0; i < playerList.length; i++) {
+                const pos = playerList[i].pos;
+                if (pos[0] < minX) minX = pos[0];
+                if (pos[0] > maxX) maxX = pos[0];
+                if (pos[2] < minZ) minZ = pos[2];
+                if (pos[2] > maxZ) maxZ = pos[2];
+              }
+              if (maxX - minX > 180 || maxZ - minZ > 180) {
+                useAoiPerClient = true;
+              }
+            }
           }
         } else {
           payload = JSON.stringify({
@@ -614,7 +635,7 @@ export class RoomManager implements IRoomRegistry {
             events,
           } satisfies ServerMessage);
           room.lastKeyframeAt = monotonicTime;
-          if (playerCount > 64) {
+          if (playerCount > 12) {
             room.deltaTracker.buildDelta(Array.from(room.sim.players.values()), true);
           }
         }
@@ -625,6 +646,16 @@ export class RoomManager implements IRoomRegistry {
               session.socket.readyState === 1 &&
               (session.socket.bufferedAmount ?? 0) <= MAX_SOCKET_BUFFERED_BYTES
             ) {
+              if (useAoiPerClient) {
+                const listener = room.sim.players.get(session.id);
+                if (listener) {
+                  const nearby = filterCrowdRecordsByAoi(deltaRecords, listener.pos, 180);
+                  if (nearby.length > 0) {
+                    session.socket.send(encodeCrowdDeltaFrameAuto(nearby, false));
+                  }
+                  continue;
+                }
+              }
               session.socket.send(payload);
             }
           }

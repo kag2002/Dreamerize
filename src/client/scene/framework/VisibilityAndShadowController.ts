@@ -46,12 +46,12 @@ const DEFAULT_UNCULLABLE_EXACT_NAMES = new Set([
   'UndulatingHillTerrain',
   'GhibliCoastalTerrain',
   'ObsidianStarTerrain',
-  'FloatingSanctuaryTerrain'
+  'FloatingSanctuaryTerrain',
+  'VietnamHeritageTerrain'
 ]);
 
 const DEFAULT_NO_DISTANCE_CULL_NAMES = new Set([
   ...DEFAULT_UNCULLABLE_EXACT_NAMES,
-  'VietnamHeritageTerrain',
   'InstancedGrass',
   'InstancedFlowers',
   'InstancedGhibliGrass',

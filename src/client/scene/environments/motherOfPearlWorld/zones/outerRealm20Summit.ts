@@ -264,6 +264,7 @@ export function buildOuterRealm20Summit(
     );
     sunOrb.position.y = 12.4;
     hall.add(sunOrb);
+    sunOrb.userData.animated = true;
     hallSunPearl = sunOrb;
 
     outer.add(hall);
@@ -369,6 +370,7 @@ export function buildOuterRealm20Summit(
     ringA.position.y = 14.8;
     ringA.rotation.x = 0.55;
     spire.add(ringA);
+    ringA.userData.animated = true;
     celestialRingA = ringA;
 
     const ringB = new THREE.Mesh(
@@ -379,6 +381,7 @@ export function buildOuterRealm20Summit(
     ringB.rotation.y = 0.8;
     ringB.rotation.z = 0.65;
     spire.add(ringB);
+    ringB.userData.animated = true;
     celestialRingB = ringB;
 
     const pearlCrown = new THREE.Mesh(
@@ -387,6 +390,7 @@ export function buildOuterRealm20Summit(
     );
     pearlCrown.position.y = 14.8;
     spire.add(pearlCrown);
+    pearlCrown.userData.animated = true;
     crownOrb = pearlCrown;
 
     outer.add(spire);

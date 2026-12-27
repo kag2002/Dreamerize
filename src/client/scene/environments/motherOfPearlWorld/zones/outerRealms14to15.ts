@@ -223,6 +223,7 @@ export function buildOuterRealms14to15(
     );
     emberOrb.position.set(0, 3.45, 4.3);
     temple.add(emberOrb);
+    emberOrb.userData.animated = true;
     yenTuBrazierGlow = emberOrb;
 
     outer.add(temple);
@@ -549,6 +550,7 @@ export function buildOuterRealms14to15(
     );
     lotusOrb.position.y = 3.72;
     conservatory.add(lotusOrb);
+    lotusOrb.userData.animated = true;
     conservatoryLotusOrb = lotusOrb;
 
     // Two-tier sweeping royal garden pavilion roofs with abalone dome lantern

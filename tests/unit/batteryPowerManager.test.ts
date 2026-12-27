@@ -59,4 +59,28 @@ describe('BatteryPowerManager (Options 2, 3, 4, 6)', () => {
     });
     cleanup();
   });
+
+  it('paces mobile performance mode to 30 FPS after 15s idle and wakes immediately on activity', () => {
+    const t0 = 50_000;
+    const desktopCtrl = new BatteryPowerController('performance', t0);
+    expect(desktopCtrl.getEffectiveTargetFps(t0 + 20_000)).toBe(60);
+    expect(desktopCtrl.shouldRenderFrame(t0 + 20_000)).toBe(true);
+    expect(desktopCtrl.shouldRenderFrame(t0 + 20_008)).toBe(true);
+
+    const mobileCtrl = new BatteryPowerController('performance', t0, { mobileIdleChill: true });
+    expect(mobileCtrl.getEffectiveTargetFps(t0 + 5_000)).toBe(60);
+    expect(mobileCtrl.shouldRenderFrame(t0 + 5_000)).toBe(true);
+    expect(mobileCtrl.shouldRenderFrame(t0 + 5_008)).toBe(true);
+
+    // After 15s idle: 30 FPS (~33.3ms interval)
+    expect(mobileCtrl.getEffectiveTargetFps(t0 + 15_500)).toBe(30);
+    expect(mobileCtrl.shouldRenderFrame(t0 + 15_500)).toBe(true);
+    expect(mobileCtrl.shouldRenderFrame(t0 + 15_516)).toBe(false);
+    expect(mobileCtrl.shouldRenderFrame(t0 + 15_534)).toBe(true);
+
+    // Activity instantly restores 60 FPS
+    mobileCtrl.recordActivity(t0 + 15_600);
+    expect(mobileCtrl.getEffectiveTargetFps(t0 + 15_601)).toBe(60);
+    expect(mobileCtrl.shouldRenderFrame(t0 + 15_608)).toBe(true);
+  });
 });

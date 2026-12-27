@@ -9,7 +9,9 @@ import type {
 import type { SpaceConfig } from '../../../../shared/types/space';
 import type { QualityTier, WorldPerfMetrics } from '../../framework/types';
 import { ResourceScope } from '../../framework/ResourceScope';
+import { mergeStaticMeshesByMaterial } from '../../framework/StaticMeshMerger';
 import { WorldRuntime } from '../../framework/WorldRuntime';
+import { isMobileOrTabletDevice } from '../../framework/QualityPreset';
 import { ThreeResourceDisposer } from '../../ThreeResourceDisposer';
 import { CinematicPipeline } from '../../postprocessing/CinematicPipeline';
 import { isHeadlessRenderer } from '../../textures/hueImperialPbrTextures';
@@ -48,7 +50,7 @@ export class CeramicWorldScene implements ISpace {
   private readonly scope = new ResourceScope();
   private readonly placements = new SpatialPlacementRegistry();
   private readonly worldRuntime = new WorldRuntime({
-    enableDistanceCulling: false,
+    enableDistanceCulling: isMobileOrTabletDevice(),
     enableShadowTracking: false,
     autoScaleFoliage: false,
   });
@@ -455,6 +457,21 @@ export class CeramicWorldScene implements ISpace {
         m.castShadow = false;
       }
     });
+
+    // Losslessly merge static sub-meshes per (material, ceramicArtifactId) so click picking stays intact
+    mergeStaticMeshesByMaterial(this.root, {
+      excludeNames: [/boat|ship|barge|koi|fish|lantern|smoke|flame|water|pond|lake|sky|wheel|turntable|petal/i],
+      groupByUserDataKey: 'ceramicArtifactId',
+      labelPrefix: 'CeramicStaticMerged',
+    });
+    const refreshedClickables: THREE.Object3D[] = [];
+    this.root.traverse((obj) => {
+      if (obj instanceof THREE.Mesh && obj.userData?.ceramicArtifactId !== undefined) {
+        refreshedClickables.push(obj);
+      }
+    });
+    this.clickableMeshes.length = 0;
+    this.clickableMeshes.push(...refreshedClickables);
 
     if (camera) {
       this.worldRuntime.attach({

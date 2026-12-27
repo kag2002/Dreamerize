@@ -129,6 +129,13 @@ export function watchBatteryStatus(
   };
 }
 
+export interface BatteryPowerControllerOptions {
+  /** On mobile devices in performance mode, gently pace FPS down while standing idle listening to music. */
+  mobileIdleChill?: boolean;
+  mobileIdleDelayMs?: number;
+  mobileIdleFps?: number;
+}
+
 /**
  * Tracks user idle time and enforces adaptive FPS pacing for Options 2, 3, 4, and 6.
  */
@@ -136,10 +143,20 @@ export class BatteryPowerController {
   private mode: PowerMode;
   private lastActivityMs: number;
   private lastRenderedMs = 0;
+  private readonly mobileIdleChill: boolean;
+  private readonly mobileIdleDelayMs: number;
+  private readonly mobileIdleFps: number;
 
-  constructor(initialMode: PowerMode = 'performance', nowMs = Date.now()) {
+  constructor(
+    initialMode: PowerMode = 'performance',
+    nowMs = Date.now(),
+    options: BatteryPowerControllerOptions = {},
+  ) {
     this.mode = initialMode;
     this.lastActivityMs = nowMs;
+    this.mobileIdleChill = Boolean(options.mobileIdleChill);
+    this.mobileIdleDelayMs = options.mobileIdleDelayMs ?? 15_000;
+    this.mobileIdleFps = options.mobileIdleFps ?? 30;
   }
 
   public getMode(): PowerMode {
@@ -163,6 +180,12 @@ export class BatteryPowerController {
 
   public getEffectiveTargetFps(nowMs = Date.now()): number {
     const profile = POWER_MODE_PROFILES[this.mode];
+    if (this.mode === 'performance') {
+      if (this.mobileIdleChill && nowMs - this.lastActivityMs >= this.mobileIdleDelayMs) {
+        return this.mobileIdleFps;
+      }
+      return profile.activeFps;
+    }
     if (profile.idleDelayMs > 0 && nowMs - this.lastActivityMs >= profile.idleDelayMs) {
       return profile.idleFps;
     }
@@ -171,14 +194,14 @@ export class BatteryPowerController {
 
   /**
    * Returns true if enough time has elapsed since the previous rendered frame for the
-   * current active/idle FPS cap. Always returns true in `performance` mode (60 FPS uncapped).
+   * current active/idle FPS cap. Always returns true in desktop `performance` mode (60 FPS uncapped).
    */
   public shouldRenderFrame(nowMs: number): boolean {
-    if (this.mode === 'performance') {
+    const targetFps = this.getEffectiveTargetFps(nowMs);
+    if (this.mode === 'performance' && (!this.mobileIdleChill || targetFps >= 60)) {
       this.lastRenderedMs = nowMs;
       return true;
     }
-    const targetFps = this.getEffectiveTargetFps(nowMs);
     const minIntervalMs = 1000 / Math.max(1, targetFps);
     if (this.lastRenderedMs === 0 || nowMs - this.lastRenderedMs >= minIntervalMs - 1) {
       this.lastRenderedMs = nowMs;

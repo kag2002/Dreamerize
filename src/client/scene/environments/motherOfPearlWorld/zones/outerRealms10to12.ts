@@ -335,6 +335,7 @@ export function buildOuterRealms10to12(
     const flagMesh = new THREE.Mesh(flagGeo, ctx.materials.nacreFlameRed);
     flagMesh.position.set(0.1, curY + 13.7, 0);
     kyDai.add(flagMesh);
+    flagMesh.userData.animated = true;
     imperialFlag = flagMesh;
 
     const finial = new THREE.Mesh(
@@ -435,6 +436,7 @@ export function buildOuterRealms10to12(
       lPivot.add(cap);
 
       hoiQuan.add(lPivot);
+      lPivot.userData.animated = true;
       swayingLanterns.push(lPivot);
     }
 

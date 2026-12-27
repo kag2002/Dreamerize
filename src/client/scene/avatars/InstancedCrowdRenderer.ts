@@ -16,9 +16,14 @@ export const DEFAULT_MAX_HERO_DISTANCE_M = 75;
 export function computeAdaptiveHeroBudget(
   totalPlayers: number,
   powerMode: PowerMode = 'performance',
+  isMobile = false,
 ): number {
-  if (powerMode === 'ultra-eco') return 20;
-  if (powerMode === 'eco') return 36;
+  if (powerMode === 'ultra-eco') return isMobile ? 12 : 20;
+  if (powerMode === 'eco') return isMobile ? 18 : 36;
+  if (isMobile) {
+    if (totalPlayers < 100) return 24;
+    return 18;
+  }
   if (totalPlayers < 100) return 80;
   if (totalPlayers <= 300) return 72;
   return 64;

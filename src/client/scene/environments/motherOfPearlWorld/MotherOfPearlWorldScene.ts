@@ -10,6 +10,7 @@ import type {
 import type { SpaceConfig } from '../../../../shared/types/space';
 import type { QualityTier, WorldPerfMetrics } from '../../framework/types';
 import { WorldRuntime } from '../../framework/WorldRuntime';
+import { isMobileOrTabletDevice } from '../../framework/QualityPreset';
 import { ThreeResourceDisposer } from '../../ThreeResourceDisposer';
 import { CinematicPipeline } from '../../postprocessing/CinematicPipeline';
 import { isHeadlessRenderer } from '../../textures/hueImperialPbrTextures';
@@ -21,6 +22,7 @@ import type {
   WorldViewpoint,
 } from './mopTypes';
 import { ResourceScope } from '../../framework/ResourceScope';
+import { mergeStaticMeshesByMaterial } from '../../framework/StaticMeshMerger';
 import { SpatialPlacementRegistry } from './mopPlacementRegistry';
 import {
   createHeritageCutoutSystem,
@@ -84,7 +86,7 @@ export class MotherOfPearlWorldScene implements ISpace {
   private readonly scope = new ResourceScope();
   private readonly registry = new SpatialPlacementRegistry(8);
   private readonly worldRuntime = new WorldRuntime({
-    enableDistanceCulling: false,
+    enableDistanceCulling: isMobileOrTabletDevice(),
     enableShadowTracking: false,
     autoScaleFoliage: false,
   });
@@ -597,6 +599,13 @@ export class MotherOfPearlWorldScene implements ISpace {
         category: entry.category,
         ...(img ? { imageSrc: img } : {}),
       };
+    });
+
+    mergeStaticMeshesByMaterial(root, {
+      excludeNames: [
+        /InteractiveHeritageCutouts|LivingAtmosphere|NightSkyAndMoon|SanctuaryTerrain/i,
+      ],
+      labelPrefix: 'MopStaticMerged',
     });
 
     if (!headless && renderer && camera) {

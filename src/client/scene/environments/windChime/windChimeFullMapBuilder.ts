@@ -8,6 +8,7 @@ import {
 } from '../../shaders/windChimeSanctuaryShader';
 import { createNotchedLotusPadGeometry } from '../vietnam/vietnamGeometryHelpers';
 import type { WindChimeBuilderContext } from './windChimeBuilderTypes';
+import { isMobileOrTabletDevice } from '../../framework/QualityPreset';
 
 export type BridgeStyle = 'vermilion' | 'granite';
 
@@ -769,7 +770,9 @@ function buildBambooClumpParts(
     const ox = Math.cos(ang) * rad;
     const oz = Math.sin(ang) * rad;
     const totalH = 7.2 + rand() * 8.0;
-    const segs = 14; // ~0.7..0.9m visual rings + texture nodes every ~35cm
+    const mobile = isMobileOrTabletDevice();
+    const segs = mobile ? 3 : 8; // crisp node texture on mobile, raised 3D rings on desktop
+    const radialSegs = mobile ? 5 : 6;
     const baseR = 0.08 + rand() * 0.045;
 
     const profile: THREE.Vector2[] = [];
@@ -778,13 +781,13 @@ function buildBambooClumpParts(
       const y = t * totalH;
       const r = baseR * (1.0 - t * 0.48);
       profile.push(new THREE.Vector2(r, y));
-      if (s < segs) {
+      if (!mobile && s < segs) {
         // Explicit raised bamboo node ring
         profile.push(new THREE.Vector2(r * 1.18, y + 0.05));
         profile.push(new THREE.Vector2(r * 0.98, y + 0.11));
       }
     }
-    const stalk = new THREE.LatheGeometry(profile, 7);
+    const stalk = new THREE.LatheGeometry(profile, radialSegs);
     const lean = 0.04 + rand() * 0.10;
     stalk.rotateZ(Math.cos(ang) * lean);
     stalk.rotateX(Math.sin(ang) * lean);
@@ -841,13 +844,19 @@ function buildOuterSugiCedarParts(ctx: WindChimeBuilderContext): {
   shaft.translate(0, 6.4, 0);
   const trunkGeo = ctx.mergeNormalizedParts([rootFlare, shaft], true);
 
-  const tiers: Array<[number, number, number]> = [
-    [6.8, 3.8, 5.2],
-    [6.0, 3.4, 7.6],
-    [4.9, 3.0, 9.9],
-    [3.7, 2.6, 11.9],
-    [2.4, 2.2, 13.6],
-  ];
+  const tiers: Array<[number, number, number]> = isMobileOrTabletDevice()
+    ? [
+        [6.8, 4.4, 5.8],
+        [5.2, 3.8, 9.4],
+        [3.1, 2.8, 12.6],
+      ]
+    : [
+        [6.8, 3.8, 5.2],
+        [6.0, 3.4, 7.6],
+        [4.9, 3.0, 9.9],
+        [3.7, 2.6, 11.9],
+        [2.4, 2.2, 13.6],
+      ];
   const crownParts = tiers.map(([w, h, cy]) =>
     ctx.createBotanicalCanopyCardClusterGeometry(w, h, cy),
   );

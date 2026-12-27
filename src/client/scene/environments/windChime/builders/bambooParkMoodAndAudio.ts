@@ -24,6 +24,7 @@ import {
   mergeNormalizedParts,
   mulberry32
 } from '../WindChimeSanctuaryScene';
+import { isMobileOrTabletDevice } from '../../../framework/QualityPreset';
 
 export function buildBambooForestStreamDistrict(this: WindChimeSanctuaryScene, stonePbr: PbrTextureSet, timberPbr: PbrTextureSet): void {
     const tex = this.texPack!;
@@ -35,20 +36,22 @@ export function buildBambooForestStreamDistrict(this: WindChimeSanctuaryScene, s
     const dummy = new THREE.Object3D();
 
     // 1. Segmented Emerald Bamboo Culms (Ref Image 4: taller 25m culms + arching cathedral lean)
-    const bambooCount = 2400;
+    const mobile = isMobileOrTabletDevice();
+    const bambooCount = mobile ? 1200 : 2400;
     const bambooProfile: THREE.Vector2[] = [];
     const totalH = 25.0;
-    const segs = 12;
+    const segs = mobile ? 4 : 8;
+    const radialSegs = mobile ? 5 : 8;
     for (let s = 0; s <= segs; s++) {
       const y = (s / segs) * totalH;
       const taper = 0.28 - (s / segs) * 0.13;
       bambooProfile.push(new THREE.Vector2(taper, y));
-      if (s < segs) {
+      if (!mobile && s < segs) {
         bambooProfile.push(new THREE.Vector2(taper * 1.16, y + 0.12));
         bambooProfile.push(new THREE.Vector2(taper * 0.99, y + 0.25));
       }
     }
-    const culmGeo = new THREE.LatheGeometry(bambooProfile, 12);
+    const culmGeo = new THREE.LatheGeometry(bambooProfile, radialSegs);
     const culmMat = new THREE.MeshStandardMaterial({
       color: '#ffffff',
       map: tex.bambooCulm.map,

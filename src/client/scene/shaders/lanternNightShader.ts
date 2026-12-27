@@ -1470,7 +1470,6 @@ export function createBrassLanternMaterial(isReflection = false): THREE.ShaderMa
         vTint = aTint;
         vAltitude = cycY;
         vDist = length(worldPos - cameraPosition);
-        vBirthT = birthT;
 
         gl_Position = projectionMatrix * viewMatrix * vec4(worldPos, 1.0);
       }

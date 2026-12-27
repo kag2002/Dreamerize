@@ -6,6 +6,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 import { RenderStyleMode } from '../../../shared/types/space';
+import { DualKawaseBloomPass } from './DualKawaseBloomPass';
 
 export type CinematicQualityTier = 'low' | 'medium' | 'high' | 'ultra';
 
@@ -418,6 +419,7 @@ export class CinematicPipeline {
   private depthTex1: THREE.DepthTexture | null = null;
   private depthTex2: THREE.DepthTexture | null = null;
   private bloomPass: UnrealBloomPass | null = null;
+  private kawaseBloomPass: DualKawaseBloomPass | null = null;
   private outputPass: OutputPass | null = null;
 
   private exposureTargets: [THREE.WebGLRenderTarget, THREE.WebGLRenderTarget] | null = null;
@@ -601,7 +603,12 @@ export class CinematicPipeline {
     this.naturalPass = new ShaderPass(NaturalPhotorealShader);
     const origNaturalRender = this.naturalPass.render.bind(this.naturalPass);
     this.naturalPass.render = (renderer, writeBuffer, readBuffer, deltaTime, maskActive) => {
-      if (this.exposureTargets && this.exposureMaterial && this.exposureQuad) {
+      if (
+        this.qualityTier !== 'low' &&
+        this.exposureTargets &&
+        this.exposureMaterial &&
+        this.exposureQuad
+      ) {
         const writeIdx = 1 - this.exposureReadIdx;
         const dt = typeof deltaTime === 'number' && deltaTime > 0 ? Math.min(deltaTime, 0.1) : 0.016;
         this.exposureMaterial.uniforms.tDiffuse.value = readBuffer?.texture ?? null;
@@ -639,6 +646,15 @@ export class CinematicPipeline {
     );
     this.bloomPass.enabled = true;
     this.composer.addPass(this.bloomPass);
+
+    this.kawaseBloomPass = new DualKawaseBloomPass(pixelWidth, pixelHeight, {
+      strength: this.options.bloomStrength * 0.65,
+      threshold: Math.max(1.05, this.options.bloomThreshold),
+      radius: 1.15,
+      resolutionScale: 0.33,
+    });
+    this.kawaseBloomPass.enabled = false;
+    this.composer.addPass(this.kawaseBloomPass);
 
     this.outputPass = new OutputPass();
     this.composer.addPass(this.outputPass);
@@ -849,6 +865,16 @@ export class CinematicPipeline {
         this.bloomPass.enabled = true;
       }
     }
+
+    if (this.kawaseBloomPass) {
+      if (this.qualityTier === 'low') {
+        this.kawaseBloomPass.strength = this.options.bloomStrength * 0.65;
+        this.kawaseBloomPass.threshold = Math.max(1.05, this.options.bloomThreshold);
+        this.kawaseBloomPass.enabled = this.kawaseBloomPass.strength > 0.001;
+      } else {
+        this.kawaseBloomPass.enabled = false;
+      }
+    }
   }
 
   private syncShaderUniforms(pixelWidth: number, pixelHeight: number): void {
@@ -1055,6 +1081,7 @@ export class CinematicPipeline {
       bloomInternal.materialHighPassFilter?.dispose?.();
     }
 
+    this.kawaseBloomPass?.dispose?.();
     this.exposureQuad?.dispose?.();
     this.exposureMaterial?.dispose?.();
     this.exposureTargets?.[0]?.dispose?.();
@@ -1085,6 +1112,7 @@ export class CinematicPipeline {
     this.depthTex1 = null;
     this.depthTex2 = null;
     this.bloomPass = null;
+    this.kawaseBloomPass = null;
     this.outputPass = null;
     this.exposureQuad = null;
     this.exposureMaterial = null;

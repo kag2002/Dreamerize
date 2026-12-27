@@ -31,6 +31,7 @@ import {
   partitionCrowdByDistance,
 } from './InstancedCrowdRenderer';
 import { readStoredPowerMode } from '../power/BatteryPowerManager';
+import { isMobileOrTabletDevice } from '../framework/QualityPreset';
 import {
   createSharedShadowGeometry,
   createSharedShadowTexture,
@@ -779,6 +780,7 @@ export class AvatarManager {
     const adaptiveHeroBudget = computeAdaptiveHeroBudget(
       snapshot.players.length,
       readStoredPowerMode(),
+      isMobileOrTabletDevice(),
     );
     const { heroPlayers, crowdPlayers } = partitionCrowdByDistance(
       snapshot.players,

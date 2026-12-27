@@ -278,49 +278,101 @@ function createTanzakuStrip(
 }
 
 /**
- * Generates high-detail alpha-cutout cherry blossom spray texture (Ref Image 1):
- * woody dark-brown branching twigs, clusters of crisp 5-petal white & blush pink blossoms
- * with deep crimson centers, golden stamens, and unopened pink buds.
+ * Generates high-detail 512x512 alpha-cutout cherry blossom spray texture:
+ * gnarled dark-brown woody twigs, unopened deep-rose buds, and layered crisp 5-petal
+ * notched sakura flowers with rose-pink hearts, soft blush-pink petals, cream-white tips,
+ * and luminous golden-amber stamen dots.
  */
 function createSakuraBlossomClusterTexture(size: number): THREE.DataTexture {
-  const buf = new Uint8Array(size * size * 4);
+  const texSize = Math.max(size, 512);
+  const buf = new Uint8Array(texSize * texSize * 4);
   const seed = 1091;
 
-  const flowers: Array<{ x: number; y: number; rad: number; rot: number; pink: number }> = [];
-  for (let i = 0; i < 44; i++) {
-    const a = i * 2.39996 + hash2i(i, 7, seed) * 0.35;
-    const rad = Math.sqrt(i / 44) * 0.35;
-    flowers.push({
+  // Painterly dark-brown woody twigs radiating organically inside the spray mask
+  const twigs: Array<{ x0: number; y0: number; x1: number; y1: number; w: number }> = [
+    { x0: 0.18, y0: 0.72, x1: 0.78, y1: 0.28, w: 0.016 },
+    { x0: 0.42, y0: 0.54, x1: 0.28, y1: 0.24, w: 0.011 },
+    { x0: 0.56, y0: 0.44, x1: 0.80, y1: 0.58, w: 0.011 },
+    { x0: 0.34, y0: 0.60, x1: 0.58, y1: 0.76, w: 0.010 },
+  ];
+
+  // Unopened rose-pink cherry buds tucked along twigs
+  const buds: Array<{ x: number; y: number; rx: number; ry: number; rot: number }> = [];
+  for (let b = 0; b < 18; b++) {
+    const a = b * 2.39996 + hash2i(b, 3, seed) * 0.4;
+    const rad = 0.14 + Math.sqrt(b / 18) * 0.28;
+    buds.push({
       x: 0.5 + Math.cos(a) * rad,
       y: 0.5 + Math.sin(a) * rad,
-      rad: 0.082 + hash2i(i, 11, seed) * 0.048,
-      rot: hash2i(i, 13, seed) * Math.PI * 2,
-      pink: hash2i(i, 15, seed),
+      rx: 0.026 + hash2i(b, 5, seed) * 0.012,
+      ry: 0.016 + hash2i(b, 6, seed) * 0.008,
+      rot: a + (hash2i(b, 9, seed) - 0.5) * 0.6,
     });
   }
 
-  for (let py = 0; py < size; py++) {
-    const v = py / size;
-    for (let px = 0; px < size; px++) {
-      const u = px / size;
+  // 48 layered 5-petal sakura blossoms
+  const flowers: Array<{ x: number; y: number; rad: number; rot: number; pink: number; depth: number }> = [];
+  for (let i = 0; i < 48; i++) {
+    const a = i * 2.39996 + hash2i(i, 7, seed) * 0.35;
+    const rad = Math.sqrt(i / 48) * 0.36;
+    flowers.push({
+      x: 0.5 + Math.cos(a) * rad,
+      y: 0.5 + Math.sin(a) * rad,
+      rad: 0.076 + hash2i(i, 11, seed) * 0.050,
+      rot: hash2i(i, 13, seed) * Math.PI * 2,
+      pink: hash2i(i, 15, seed),
+      depth: 0.78 + (i / 48) * 0.24,
+    });
+  }
+
+  for (let py = 0; py < texSize; py++) {
+    const v = py / texSize;
+    for (let px = 0; px < texSize; px++) {
+      const u = px / texSize;
       let r = 0;
       let g = 0;
       let b = 0;
       let alpha = 0;
 
-      // Subtle clustered dark cherry buds behind blossoms (kept well inside radial mask)
-      const distCenter = Math.hypot(u - 0.5, v - 0.5);
-      if (distCenter < 0.32) {
-        const budNoise = tileNoise(u * 3.0, v * 3.0, 12, 519);
-        if (budNoise > 0.72) {
-          r = 164;
-          g = 72;
-          b = 96;
-          alpha = 215;
+      // 1. Gnarled woody twigs behind blossoms
+      for (const tw of twigs) {
+        const vx = tw.x1 - tw.x0;
+        const vy = tw.y1 - tw.y0;
+        const len2 = vx * vx + vy * vy;
+        const proj = clamp01(((u - tw.x0) * vx + (v - tw.y0) * vy) / Math.max(0.0001, len2));
+        const cx = tw.x0 + vx * proj;
+        const cy = tw.y0 + vy * proj;
+        const d = Math.hypot(u - cx, v - cy);
+        const wHere = tw.w * lerp(1.15, 0.45, proj);
+        if (d <= wHere) {
+          const shade = 1.0 - d / wHere;
+          r = lerp(64, 108, shade);
+          g = lerp(38, 66, shade);
+          b = lerp(32, 54, shade);
+          alpha = Math.max(alpha, clampByte(smoothstep(wHere, wHere * 0.62, d) * 255));
         }
       }
 
-      // Layer crisp 5-petal cherry blossoms with deep crimson centers
+      // 2. Unopened rose-pink cherry buds
+      for (const bd of buds) {
+        const dx = u - bd.x;
+        const dy = v - bd.y;
+        if (Math.abs(dx) > 0.05 || Math.abs(dy) > 0.05) continue;
+        const ca = Math.cos(bd.rot);
+        const sa = Math.sin(bd.rot);
+        const lx = dx * ca + dy * sa;
+        const ly = -dx * sa + dy * ca;
+        const q = (lx * lx) / (bd.rx * bd.rx) + (ly * ly) / (bd.ry * bd.ry);
+        if (q <= 1.0) {
+          const tip = clamp01(lx / bd.rx * 0.5 + 0.5);
+          r = lerp(196, 248, tip);
+          g = lerp(68, 152, tip);
+          b = lerp(108, 184, tip);
+          alpha = Math.max(alpha, clampByte(smoothstep(1.0, 0.58, q) * 245));
+        }
+      }
+
+      // 3. Layer crisp 5-petal notched cherry blossoms (rose heart -> sakura pink -> cream-white tip + golden stamens)
       for (const fl of flowers) {
         const dx = u - fl.x;
         const dy = v - fl.y;
@@ -328,41 +380,48 @@ function createSakuraBlossomClusterTexture(size: number): THREE.DataTexture {
         if (dist > fl.rad * 1.05) continue;
 
         const ang = Math.atan2(dy, dx) + fl.rot;
-        // Distinct 5 notched sakura petals
         const lobe = Math.abs(Math.cos(ang * 2.5));
-        const notch = 1.0 - 0.16 * Math.exp(-Math.pow(Math.sin(ang * 5.0), 2.0) * 14.0);
-        const petalRadius = fl.rad * (0.34 + 0.66 * Math.pow(lobe, 0.62)) * notch;
+        const notch = 1.0 - 0.18 * Math.exp(-Math.pow(Math.sin(ang * 5.0), 2.0) * 16.0);
+        const petalRadius = fl.rad * (0.34 + 0.66 * Math.pow(lobe, 0.60)) * notch;
         if (dist <= petalRadius) {
           const edgeShade = smoothstep(petalRadius, petalRadius * 0.80, dist);
           const radialT = clamp01(dist / petalRadius);
-          const coreT = 1.0 - smoothstep(0, fl.rad * 0.28, dist);
-          const crease = Math.abs(Math.sin(ang * 2.5)) * 0.07;
-          const baseR = lerp(255, 253, fl.pink);
-          const baseG = lerp(244, 198, fl.pink);
-          const baseB = lerp(248, 219, fl.pink);
+          const coreT = 1.0 - smoothstep(0, fl.rad * 0.30, dist);
+          const crease = Math.abs(Math.sin(ang * 2.5)) * 0.08;
+          // Painterly sakura gradient: warm rose-pink inner -> luminous blush -> creamy pearl tip
+          const midR = lerp(252, 248, fl.pink);
+          const midG = lerp(206, 172, fl.pink);
+          const midB = lerp(222, 198, fl.pink);
+          const tipR = 255;
+          const tipG = lerp(246, 232, fl.pink);
+          const tipB = lerp(250, 240, fl.pink);
+          const petalR = lerp(midR, tipR, smoothstep(0.35, 0.95, radialT));
+          const petalG = lerp(midG, tipG, smoothstep(0.35, 0.95, radialT));
+          const petalB = lerp(midB, tipB, smoothstep(0.35, 0.95, radialT));
 
-          r = lerp(baseR * (0.96 + radialT * 0.04 - crease), 138, coreT);
-          g = lerp(baseG * (0.96 + radialT * 0.04 - crease), 26, coreT);
-          b = lerp(baseB * (0.96 + radialT * 0.04 - crease), 56, coreT);
+          r = lerp(petalR * (1.0 - crease), 192, coreT) * fl.depth;
+          g = lerp(petalG * (1.0 - crease), 58, coreT) * fl.depth;
+          b = lerp(petalB * (1.0 - crease), 104, coreT) * fl.depth;
 
-          // Crisp golden-white stamen filaments around crimson core
-          if (coreT > 0.15 && coreT < 0.72 && Math.sin(ang * 12.0) > 0.55) {
-            r = 252;
-            g = 224;
-            b = 152;
+          // Golden-amber stamen filaments & pollen dots around the rose heart
+          if (coreT > 0.16 && coreT < 0.78 && Math.sin(ang * 10.0) > 0.52) {
+            const dotTip = smoothstep(0.45, 0.18, coreT);
+            r = lerp(252, 246, dotTip);
+            g = lerp(214, 184, dotTip);
+            b = lerp(112, 62, dotTip);
           }
           alpha = Math.max(alpha, clampByte(edgeShade * 255));
         }
       }
 
-      const idx = (py * size + px) * 4;
+      const idx = (py * texSize + px) * 4;
       buf[idx] = clampByte(r);
       buf[idx + 1] = clampByte(g);
       buf[idx + 2] = clampByte(b);
       buf[idx + 3] = alpha;
     }
   }
-  return makeDataTexture(buf, size, size, THREE.SRGBColorSpace, 1, 1, true);
+  return makeDataTexture(buf, texSize, texSize, THREE.SRGBColorSpace, 1, 1, true);
 }
 
 /**

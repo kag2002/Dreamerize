@@ -23,7 +23,12 @@ import { SpiritPlayerState } from '../types/multiplayer';
 export const CROWD_DELTA_MAGIC = 0x4452;
 export const CROWD_DELTA_HEADER_BYTES = 8;
 export const CROWD_DELTA_RECORD_BYTES = 20;
+export const CROWD_DELTA_QUANTIZED_RECORD_BYTES = 12;
+export const CROWD_DELTA_FLAG_KEYFRAME = 1;
+export const CROWD_DELTA_FLAG_QUANTIZED = 2;
 const VEL_SCALE = 100;
+const POS_QUANT_SCALE = 100;
+const POS_QUANT_MAX_ABS = 320;
 const POS_EPSILON_SQ = 0.02 * 0.02;
 
 export interface DecodedCrowdRecord {
@@ -46,6 +51,94 @@ function clampInt14(v: number): number {
   return n;
 }
 
+function clampInt16(v: number): number {
+  const n = Math.round(v);
+  if (n < -32767) return -32767;
+  if (n > 32767) return 32767;
+  return n;
+}
+
+function packRecordFlags(r: DecodedCrowdRecord): number {
+  const facingBit = r.facing >= 0 ? 1 : 0;
+  const studyBit = r.isStudying ? 2 : 0;
+  const qvx = (clampInt14(r.vel[0] * VEL_SCALE) + 8192) & 0x3fff; // 14 bits
+  const qvz = (clampInt14(r.vel[1] * VEL_SCALE) + 8192) & 0x3fff; // 14 bits
+  return (facingBit | studyBit | (qvx << 2) | (qvz << 16)) >>> 0;
+}
+
+export function canQuantizeCrowdRecords(records: readonly DecodedCrowdRecord[]): boolean {
+  for (let i = 0; i < records.length; i++) {
+    const r = records[i];
+    if (r.slotId < 0 || r.slotId > 65535) return false;
+    const x = r.pos[0];
+    const y = r.pos[1];
+    const z = r.pos[2];
+    if (
+      !Number.isFinite(x) ||
+      !Number.isFinite(y) ||
+      !Number.isFinite(z) ||
+      Math.abs(x) > POS_QUANT_MAX_ABS ||
+      Math.abs(y) > POS_QUANT_MAX_ABS ||
+      Math.abs(z) > POS_QUANT_MAX_ABS
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Filters crowd records to those within `radiusMeters` on the XZ plane of `listenerPos`.
+ */
+export function filterCrowdRecordsByAoi(
+  records: readonly DecodedCrowdRecord[],
+  listenerPos: readonly [number, number, number],
+  radiusMeters: number,
+): DecodedCrowdRecord[] {
+  const rSq = radiusMeters * radiusMeters;
+  const lx = listenerPos[0];
+  const lz = listenerPos[2];
+  const out: DecodedCrowdRecord[] = [];
+  for (let i = 0; i < records.length; i++) {
+    const rec = records[i];
+    const dx = rec.pos[0] - lx;
+    const dz = rec.pos[2] - lz;
+    if (dx * dx + dz * dz <= rSq) {
+      out.push(rec);
+    }
+  }
+  return out;
+}
+
+export function encodeCrowdDeltaFrameQuantized(
+  records: readonly DecodedCrowdRecord[],
+  isKeyframe: boolean,
+): Uint8Array {
+  const buf = new ArrayBuffer(
+    CROWD_DELTA_HEADER_BYTES + records.length * CROWD_DELTA_QUANTIZED_RECORD_BYTES,
+  );
+  const view = new DataView(buf);
+
+  const flags = (isKeyframe ? CROWD_DELTA_FLAG_KEYFRAME : 0) | CROWD_DELTA_FLAG_QUANTIZED;
+  view.setUint16(0, CROWD_DELTA_MAGIC, true);
+  view.setUint8(2, flags);
+  view.setUint8(3, 0);
+  view.setUint32(4, records.length, true);
+
+  let offset = CROWD_DELTA_HEADER_BYTES;
+  for (let i = 0; i < records.length; i++) {
+    const r = records[i];
+    view.setUint16(offset, r.slotId & 0xffff, true);
+    view.setInt16(offset + 2, clampInt16(r.pos[0] * POS_QUANT_SCALE), true);
+    view.setInt16(offset + 4, clampInt16(r.pos[1] * POS_QUANT_SCALE), true);
+    view.setInt16(offset + 6, clampInt16(r.pos[2] * POS_QUANT_SCALE), true);
+    view.setUint32(offset + 8, packRecordFlags(r), true);
+    offset += CROWD_DELTA_QUANTIZED_RECORD_BYTES;
+  }
+
+  return new Uint8Array(buf);
+}
+
 export function encodeCrowdDeltaFrame(
   records: readonly DecodedCrowdRecord[],
   isKeyframe: boolean,
@@ -54,7 +147,7 @@ export function encodeCrowdDeltaFrame(
   const view = new DataView(buf);
 
   view.setUint16(0, CROWD_DELTA_MAGIC, true);
-  view.setUint8(2, isKeyframe ? 1 : 0);
+  view.setUint8(2, isKeyframe ? CROWD_DELTA_FLAG_KEYFRAME : 0);
   view.setUint8(3, 0);
   view.setUint32(4, records.length, true);
 
@@ -65,18 +158,21 @@ export function encodeCrowdDeltaFrame(
     view.setFloat32(offset + 4, r.pos[0], true);
     view.setFloat32(offset + 8, r.pos[1], true);
     view.setFloat32(offset + 12, r.pos[2], true);
-
-    const facingBit = r.facing >= 0 ? 1 : 0;
-    const studyBit = r.isStudying ? 2 : 0;
-    const qvx = (clampInt14(r.vel[0] * VEL_SCALE) + 8192) & 0x3fff; // 14 bits
-    const qvz = (clampInt14(r.vel[1] * VEL_SCALE) + 8192) & 0x3fff; // 14 bits
-    const packed = facingBit | studyBit | (qvx << 2) | (qvz << 16);
-    view.setUint32(offset + 16, packed >>> 0, true);
+    view.setUint32(offset + 16, packRecordFlags(r), true);
 
     offset += CROWD_DELTA_RECORD_BYTES;
   }
 
   return new Uint8Array(buf);
+}
+
+export function encodeCrowdDeltaFrameAuto(
+  records: readonly DecodedCrowdRecord[],
+  isKeyframe: boolean,
+): Uint8Array {
+  return canQuantizeCrowdRecords(records)
+    ? encodeCrowdDeltaFrameQuantized(records, isKeyframe)
+    : encodeCrowdDeltaFrame(records, isKeyframe);
 }
 
 export function decodeCrowdDeltaFrame(bytes: Uint8Array): DecodedCrowdFrame {
@@ -90,9 +186,11 @@ export function decodeCrowdDeltaFrame(bytes: Uint8Array): DecodedCrowdFrame {
   }
 
   const flags = view.getUint8(2);
-  const isKeyframe = (flags & 1) === 1;
+  const isKeyframe = (flags & CROWD_DELTA_FLAG_KEYFRAME) !== 0;
+  const isQuantized = (flags & CROWD_DELTA_FLAG_QUANTIZED) !== 0;
   const count = view.getUint32(4, true);
-  const expectedBytes = CROWD_DELTA_HEADER_BYTES + count * CROWD_DELTA_RECORD_BYTES;
+  const recordBytes = isQuantized ? CROWD_DELTA_QUANTIZED_RECORD_BYTES : CROWD_DELTA_RECORD_BYTES;
+  const expectedBytes = CROWD_DELTA_HEADER_BYTES + count * recordBytes;
   if (bytes.byteLength < expectedBytes) {
     throw new Error(`Truncated crowd delta frame: expected ${expectedBytes} bytes, got ${bytes.byteLength}`);
   }
@@ -100,11 +198,25 @@ export function decodeCrowdDeltaFrame(bytes: Uint8Array): DecodedCrowdFrame {
   const records: DecodedCrowdRecord[] = new Array(count);
   let offset = CROWD_DELTA_HEADER_BYTES;
   for (let i = 0; i < count; i++) {
-    const slotId = view.getUint32(offset, true);
-    const x = view.getFloat32(offset + 4, true);
-    const y = view.getFloat32(offset + 8, true);
-    const z = view.getFloat32(offset + 12, true);
-    const packed = view.getUint32(offset + 16, true);
+    let slotId: number;
+    let x: number;
+    let y: number;
+    let z: number;
+    let packed: number;
+
+    if (isQuantized) {
+      slotId = view.getUint16(offset, true);
+      x = view.getInt16(offset + 2, true) / POS_QUANT_SCALE;
+      y = view.getInt16(offset + 4, true) / POS_QUANT_SCALE;
+      z = view.getInt16(offset + 6, true) / POS_QUANT_SCALE;
+      packed = view.getUint32(offset + 8, true);
+    } else {
+      slotId = view.getUint32(offset, true);
+      x = view.getFloat32(offset + 4, true);
+      y = view.getFloat32(offset + 8, true);
+      z = view.getFloat32(offset + 12, true);
+      packed = view.getUint32(offset + 16, true);
+    }
 
     const facing: -1 | 1 = (packed & 1) === 1 ? 1 : -1;
     const isStudying = (packed & 2) === 2;
@@ -118,7 +230,7 @@ export function decodeCrowdDeltaFrame(bytes: Uint8Array): DecodedCrowdFrame {
       facing,
       isStudying,
     };
-    offset += CROWD_DELTA_RECORD_BYTES;
+    offset += recordBytes;
   }
 
   return { isKeyframe, records };
@@ -156,7 +268,12 @@ export class CrowdDeltaTracker {
   public buildDelta(
     players: readonly SpiritPlayerState[],
     forceKeyframe = false,
-  ): { frame: Uint8Array; updatedCount: number; skippedCount: number } {
+  ): {
+    frame: Uint8Array;
+    records: DecodedCrowdRecord[];
+    updatedCount: number;
+    skippedCount: number;
+  } {
     const dirty: DecodedCrowdRecord[] = [];
     let skippedCount = 0;
 
@@ -213,7 +330,8 @@ export class CrowdDeltaTracker {
     }
 
     return {
-      frame: encodeCrowdDeltaFrame(dirty, forceKeyframe),
+      frame: encodeCrowdDeltaFrameAuto(dirty, forceKeyframe),
+      records: dirty,
       updatedCount: dirty.length,
       skippedCount,
     };

@@ -540,6 +540,7 @@ export function buildOuterRealm13Harbor(
     }
 
     wharfComplex.add(ship);
+    ship.userData.animated = true;
     royalDragonShip = ship;
 
     z13.add(wharfComplex);

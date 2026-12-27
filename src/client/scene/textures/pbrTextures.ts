@@ -1,5 +1,10 @@
 import { clamp01, lerp, smoothstep } from '../framework/math';
+import { isMobileOrTabletDevice } from '../framework/QualityPreset';
 import * as THREE from 'three';
+
+function defaultPbrSize(explicitSize?: number): number {
+  return explicitSize ?? (isMobileOrTabletDevice() ? 256 : 512);
+}
 
 export interface PbrTextureSet {
   map: THREE.DataTexture;
@@ -129,7 +134,8 @@ function getSafeAnisotropy(renderer?: THREE.WebGLRenderer): number {
   try {
     const cap = (renderer as unknown as { capabilities?: { getMaxAnisotropy?: () => number } }).capabilities;
     if (cap && typeof cap.getMaxAnisotropy === 'function') {
-      return Math.min(8, Math.max(1, cap.getMaxAnisotropy()));
+      const limit = isMobileOrTabletDevice() ? 4 : 8;
+      return Math.min(limit, Math.max(1, cap.getMaxAnisotropy()));
     }
   } catch {
     // Ignore in headless mock renderers
@@ -253,7 +259,7 @@ function buildGrayscaleTexture(
  * variation, fine surface pitting, and soft height bevels without stark black borders.
  */
 export function createCobblestonePbrTextures(options: PbrTextureOptions = {}): PbrTextureSet {
-  const size = options.size ?? 512;
+  const size = defaultPbrSize(options.size);
   const seed = options.seed ?? 101;
   const repeatX = options.repeatX ?? 1;
   const repeatY = options.repeatY ?? 1;
@@ -439,7 +445,7 @@ export function createCobblestonePbrTextures(options: PbrTextureOptions = {}): P
  * with soft recessed lime-mortar joints (#6e685f), aged stone patina, and natural micro-grain.
  */
 export function createStoneMasonryPbrTextures(options: PbrTextureOptions = {}): PbrTextureSet {
-  const size = options.size ?? 512;
+  const size = defaultPbrSize(options.size);
   const seed = options.seed ?? 202;
   const repeatX = options.repeatX ?? 1;
   const repeatY = options.repeatY ?? 1;
@@ -569,7 +575,7 @@ export function createStoneMasonryPbrTextures(options: PbrTextureOptions = {}): 
 export function createTerracottaRoofPbrTextures(
   options: PbrTextureOptions & { variant?: 'terracotta' | 'teal' } = {}
 ): PbrTextureSet {
-  const size = options.size ?? 512;
+  const size = defaultPbrSize(options.size);
   const seed = options.seed ?? 303;
   const variant = options.variant ?? 'terracotta';
   const repeatX = options.repeatX ?? 1;
@@ -685,7 +691,7 @@ export function createTerracottaRoofPbrTextures(
  * and subtle moss restricted strictly to deep vertical crevices (zero circular blotches).
  */
 export function createOakBarkPbrTextures(options: PbrTextureOptions = {}): PbrTextureSet {
-  const size = options.size ?? 512;
+  const size = defaultPbrSize(options.size);
   const seed = options.seed ?? 404;
   const repeatX = options.repeatX ?? 1;
   const repeatY = options.repeatY ?? 1;
@@ -798,7 +804,7 @@ export function createOakBarkPbrTextures(options: PbrTextureOptions = {}): PbrTe
  * Generates a 512x512 weathered walnut timber beam PBR texture set.
  */
 export function createTimberBeamPbrTextures(options: PbrTextureOptions = {}): PbrTextureSet {
-  const size = options.size ?? 512;
+  const size = defaultPbrSize(options.size);
   const seed = options.seed ?? 505;
   const repeatX = options.repeatX ?? 1;
   const repeatY = options.repeatY ?? 1;
@@ -853,7 +859,7 @@ export function createTimberBeamPbrTextures(options: PbrTextureOptions = {}): Pb
  * Generates a 512x512 aged cream cottage plaster/stucco PBR texture set.
  */
 export function createPlasterWallPbrTextures(options: PbrTextureOptions = {}): PbrTextureSet {
-  const size = options.size ?? 512;
+  const size = defaultPbrSize(options.size);
   const seed = options.seed ?? 606;
   const repeatX = options.repeatX ?? 1;
   const repeatY = options.repeatY ?? 1;
@@ -911,7 +917,7 @@ export function createPlasterWallPbrTextures(options: PbrTextureOptions = {}): P
  */
 export function createBotanicalLeafAtlasTexture(
   renderer?: THREE.WebGLRenderer,
-  size = 512
+  size = defaultPbrSize()
 ): THREE.Texture {
   const anisotropy = getSafeAnisotropy(renderer);
 
@@ -1144,7 +1150,7 @@ export function createBotanicalLeafAtlasTexture(
  * deep vertical hairline diaclase cracks, and crisp Sobel normals + roughness (0.58..0.94) + crevice AO.
  */
 export function createGraniteCliffPbrTextures(options: PbrTextureOptions = {}): PbrTextureSet {
-  const size = options.size ?? 512;
+  const size = defaultPbrSize(options.size);
   const seed = options.seed ?? 707;
   const repeatX = options.repeatX ?? 1;
   const repeatY = options.repeatY ?? 1;

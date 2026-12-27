@@ -17,6 +17,8 @@ import {
   detectDefaultQualityTier,
   isMobileOrTabletDevice
 } from './framework/QualityPreset';
+import { probeRendererCapabilities } from './framework/RendererCapabilities';
+import { initKtx2Loader } from './textures/Ktx2TextureManager';
 import {
   createBuiltInSpaceBySlug,
   createBuiltInSpaceSyncIfFast,
@@ -119,6 +121,8 @@ export class SpaceEngine {
   private readonly tmpFogTint = new THREE.Color();
   private readonly tmpWeatherTint = new THREE.Color();
   private boundUnloadHandler: (() => void) | null = null;
+  private boundVisibilityHandler: (() => void) | null = null;
+  private boundRenderLoopTick: (() => void) | null = null;
   private switchChain: Promise<void> = Promise.resolve();
   private switchRequestId = 0;
   private loadRequestId = 0;
@@ -128,7 +132,9 @@ export class SpaceEngine {
   private cinematicLetterbox = 0;
   private qualityTier: QualityTier = 'high';
   private qualityDprCap: number | null = null;
-  private readonly powerController = new BatteryPowerController(readStoredPowerMode());
+  private readonly powerController = new BatteryPowerController(readStoredPowerMode(), Date.now(), {
+    mobileIdleChill: isMobileOrTabletDevice(),
+  });
   private adaptiveDprScale = 1.0;
   private adaptiveDprCooldownSec = 0;
   private slowFrameAccumSec = 0;
@@ -244,6 +250,8 @@ export class SpaceEngine {
     } else {
       this.renderer = this.createDefaultRenderer(options);
     }
+    probeRendererCapabilities(this.renderer);
+    initKtx2Loader(this.renderer);
 
     this.applyPixelRatio();
     this.resize(initialWidth, initialHeight);
@@ -390,23 +398,37 @@ export class SpaceEngine {
       return;
     }
     if (deltaSec <= 0 || deltaSec >= 0.095) return; // ignore tab-switch spikes
-    if (deltaSec > 0.032) {
-      // Sustained < 31 FPS
+    const isMobile = isMobileOrTabletDevice();
+    const slowThresholdSec = isMobile ? 0.025 : 0.032; // mobile <40 FPS, desktop <31 FPS
+    const slowAccumTargetSec = isMobile ? 1.2 : 1.5;
+    const dprStepDown = isMobile ? 0.1 : 0.12;
+    const dprFloor = isMobile ? 0.72 : 0.65;
+    const fastThresholdSec = isMobile ? 0.018 : 0.019; // mobile >55 FPS, desktop >52 FPS
+    const fastAccumTargetSec = isMobile ? 4.0 : 3.0;
+    const dprStepUp = isMobile ? 0.08 : 0.1;
+
+    if (deltaSec > slowThresholdSec) {
       this.slowFrameAccumSec += deltaSec;
       this.fastFrameAccumSec = 0;
-      if (this.slowFrameAccumSec >= 1.5 && this.adaptiveDprScale > 0.65) {
+      if (this.slowFrameAccumSec >= slowAccumTargetSec && this.adaptiveDprScale > dprFloor) {
         this.slowFrameAccumSec = 0;
-        this.adaptiveDprScale = Math.max(0.65, Math.round((this.adaptiveDprScale - 0.12) * 100) / 100);
+        this.adaptiveDprScale = Math.max(
+          dprFloor,
+          Math.round((this.adaptiveDprScale - dprStepDown) * 100) / 100,
+        );
         this.applyPixelRatio();
         this.resize();
       }
-    } else if (deltaSec < 0.019 && this.adaptiveDprScale < 1.0) {
-      // Sustained > 52 FPS -> gently restore sharpness
+    } else if (deltaSec < fastThresholdSec && this.adaptiveDprScale < 1.0) {
+      // Sustained high FPS -> gently restore sharpness
       this.fastFrameAccumSec += deltaSec;
       this.slowFrameAccumSec = 0;
-      if (this.fastFrameAccumSec >= 3.0) {
+      if (this.fastFrameAccumSec >= fastAccumTargetSec) {
         this.fastFrameAccumSec = 0;
-        this.adaptiveDprScale = Math.min(1.0, Math.round((this.adaptiveDprScale + 0.1) * 100) / 100);
+        this.adaptiveDprScale = Math.min(
+          1.0,
+          Math.round((this.adaptiveDprScale + dprStepUp) * 100) / 100,
+        );
         this.applyPixelRatio();
         this.resize();
       }
@@ -503,6 +525,33 @@ export class SpaceEngine {
       };
       window.addEventListener('pagehide', this.boundUnloadHandler);
       window.addEventListener('beforeunload', this.boundUnloadHandler);
+    }
+
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      this.boundVisibilityHandler = () => {
+        if (!this.isLoopRunning) return;
+        if (document.hidden) {
+          if (this.animationFrameId !== null && typeof cancelAnimationFrame !== 'undefined') {
+            cancelAnimationFrame(this.animationFrameId);
+            this.animationFrameId = null;
+          }
+          this.clock.stop();
+        } else {
+          // Preserve elapsedTime monotonically so shaders/waves never rewind on return,
+          // while resetting oldTime so the first resumed delta is tiny and smooth.
+          const prevElapsed = this.clock.elapsedTime;
+          this.clock.start();
+          this.clock.elapsedTime = prevElapsed;
+          if (
+            this.animationFrameId === null &&
+            this.boundRenderLoopTick &&
+            typeof requestAnimationFrame !== 'undefined'
+          ) {
+            this.animationFrameId = requestAnimationFrame(this.boundRenderLoopTick);
+          }
+        }
+      };
+      document.addEventListener('visibilitychange', this.boundVisibilityHandler);
     }
   }
 
@@ -1066,7 +1115,7 @@ export class SpaceEngine {
         };
         spaceWithSharedAudio.setSharedAudioContext?.(sharedAudioCtx);
       }
-      if (this.userSelectedQuality) {
+      if (this.userSelectedQuality || isMobileOrTabletDevice()) {
         space.setQualityTier?.(this.qualityTier);
         this.getActivePipeline()?.setQualityTier(this.qualityTier);
       } else {
@@ -1088,8 +1137,11 @@ export class SpaceEngine {
       try {
         const rendererAny = this.renderer as unknown as {
           compile?: (scene: THREE.Scene, camera: THREE.Camera) => void;
+          compileAsync?: (scene: THREE.Scene, camera: THREE.Camera) => Promise<THREE.Object3D>;
         };
-        if (typeof rendererAny.compile === 'function' && this.scene) {
+        if (typeof rendererAny.compileAsync === 'function' && this.scene) {
+          await rendererAny.compileAsync(this.scene, this.camera).catch(() => {});
+        } else if (typeof rendererAny.compile === 'function' && this.scene) {
           rendererAny.compile(this.scene, this.camera);
         }
         space.update(0.016, 0);
@@ -1376,12 +1428,15 @@ export class SpaceEngine {
         }
       }
 
-      if (typeof requestAnimationFrame !== 'undefined') {
+      if (typeof requestAnimationFrame !== 'undefined' && (typeof document === 'undefined' || !document.hidden)) {
         this.animationFrameId = requestAnimationFrame(renderLoop);
+      } else {
+        this.animationFrameId = null;
       }
     };
 
-    if (typeof requestAnimationFrame !== 'undefined') {
+    this.boundRenderLoopTick = renderLoop;
+    if (typeof requestAnimationFrame !== 'undefined' && (typeof document === 'undefined' || !document.hidden)) {
       this.animationFrameId = requestAnimationFrame(renderLoop);
     }
   }
@@ -1461,6 +1516,16 @@ export class SpaceEngine {
       }
     }
 
+    if (
+      this.boundVisibilityHandler &&
+      typeof document !== 'undefined' &&
+      typeof document.removeEventListener === 'function'
+    ) {
+      document.removeEventListener('visibilitychange', this.boundVisibilityHandler);
+      this.boundVisibilityHandler = null;
+    }
+    this.boundRenderLoopTick = null;
+
     this.detachAvatarManager();
     this.cancelActiveIntroWithoutTeleport();
     disposeCachedTextures();
@@ -1496,6 +1561,9 @@ export class SpaceEngine {
 
   // Mobile Touch Controls facade (Contract B)
   public setTouchMoveVector(right: number, forward: number, sprint: boolean): void {
+    if (Math.abs(right) > 0.01 || Math.abs(forward) > 0.01) {
+      this.recordUserActivity();
+    }
     const mode = this.cameraController?.mode;
     if (mode === 'third_person' && this.avatarManager) {
       this.avatarManager.setTouchMoveVector(right, forward);
@@ -1515,6 +1583,9 @@ export class SpaceEngine {
   }
 
   public setTouchVertical(dir: -1 | 0 | 1): void {
+    if (dir !== 0) {
+      this.recordUserActivity();
+    }
     const mode = this.cameraController?.mode;
     if (mode === 'third_person' && this.avatarManager) {
       this.avatarManager.setTouchVertical(dir);
@@ -1534,19 +1605,23 @@ export class SpaceEngine {
   }
 
   public triggerTouchJump(): void {
+    this.recordUserActivity();
     this.avatarManager?.triggerTouchJump();
   }
 
   public triggerTouchFlightToggle(): void {
+    this.recordUserActivity();
     this.avatarManager?.triggerTouchFlightToggle();
   }
 
   public triggerTouchAvatarAction(): void {
+    this.recordUserActivity();
     this.avatarManager?.triggerLocalAction();
   }
 
   // Camera zoom & teleport convenience helpers
   public zoomBy(deltaFov: number): void {
+    this.recordUserActivity();
     if (this.cameraController) {
       this.cameraController.zoomBy(deltaFov);
       return;

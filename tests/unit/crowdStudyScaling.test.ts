@@ -2,10 +2,14 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import {
   CROWD_DELTA_HEADER_BYTES,
+  CROWD_DELTA_QUANTIZED_RECORD_BYTES,
   CROWD_DELTA_RECORD_BYTES,
   CrowdDeltaTracker,
   decodeCrowdDeltaFrame,
   encodeCrowdDeltaFrame,
+  encodeCrowdDeltaFrameAuto,
+  encodeCrowdDeltaFrameQuantized,
+  filterCrowdRecordsByAoi,
 } from '../../src/shared/simulation/CrowdDeltaCodec';
 import {
   decodeQuantizedCrowdFrame,
@@ -119,7 +123,7 @@ describe('CrowdStudyScaling (1,000+ users studying together)', () => {
       players.push(makePlayer(`u_${i}`, i, 0, i < 900));
     }
 
-    // First frame sends all 1,000 initial positions
+    // First frame sends all 1,000 initial positions (auto float32 because max x = 999 > 320)
     const initial = tracker.buildDelta(players, true);
     expect(initial.updatedCount).toBe(1000);
     expect(initial.frame.byteLength).toBe(8 + 1000 * 20);
@@ -133,6 +137,39 @@ describe('CrowdStudyScaling (1,000+ users studying together)', () => {
     expect(delta.updatedCount).toBe(100);
     expect(delta.skippedCount).toBe(900);
     expect(delta.frame.byteLength).toBe(8 + 100 * 20); // 2,008 bytes (~2 KB) for 1,000-user room!
+  });
+
+  it('encodes 12-byte quantized deltas with <= 0.015m error, falls back to 20-byte float32, and filters by AoI', () => {
+    const inRange = [
+      { slotId: 5, pos: [12.345, 1.23, -89.765] as [number, number, number], vel: [1.5, -0.5] as [number, number], facing: -1 as const, isStudying: false },
+      { slotId: 9, pos: [250.12, 0.0, 10.4] as [number, number, number], vel: [0, 0] as [number, number], facing: 1 as const, isStudying: true },
+    ];
+    const qFrame = encodeCrowdDeltaFrameQuantized(inRange, false);
+    expect(qFrame.byteLength).toBe(CROWD_DELTA_HEADER_BYTES + 2 * CROWD_DELTA_QUANTIZED_RECORD_BYTES);
+
+    const decodedQ = decodeCrowdDeltaFrame(qFrame);
+    expect(decodedQ.isKeyframe).toBe(false);
+    expect(decodedQ.records).toHaveLength(2);
+    expect(Math.abs(decodedQ.records[0].pos[0] - 12.345)).toBeLessThanOrEqual(0.015);
+    expect(Math.abs(decodedQ.records[0].pos[2] - -89.765)).toBeLessThanOrEqual(0.015);
+    expect(decodedQ.records[0].facing).toBe(-1);
+    expect(decodedQ.records[1].isStudying).toBe(true);
+
+    // Auto selects 12-byte quantized when within +/-320m
+    const autoSmall = encodeCrowdDeltaFrameAuto(inRange, true);
+    expect(autoSmall.byteLength).toBe(CROWD_DELTA_HEADER_BYTES + 2 * CROWD_DELTA_QUANTIZED_RECORD_BYTES);
+
+    // Auto falls back to 20-byte float32 when coords exceed +/-320m
+    const outOfRange = [
+      { slotId: 1, pos: [410.5, 0, -10] as [number, number, number], vel: [0, 0] as [number, number], facing: 1 as const, isStudying: false },
+    ];
+    const autoLarge = encodeCrowdDeltaFrameAuto(outOfRange, false);
+    expect(autoLarge.byteLength).toBe(CROWD_DELTA_HEADER_BYTES + CROWD_DELTA_RECORD_BYTES);
+    expect(decodeCrowdDeltaFrame(autoLarge).records[0].pos[0]).toBeCloseTo(410.5, 3);
+
+    // Spatial AoI filter keeps nearby records and drops distant records
+    const nearby = filterCrowdRecordsByAoi(inRange, [0, 0, 0], 180);
+    expect(nearby.map((r) => r.slotId)).toEqual([5]);
   });
 
   it('encodes quantized 10-byte records with <= 2cm error and applies 3-tier distance-scaled sync', () => {
@@ -167,6 +204,10 @@ describe('CrowdStudyScaling (1,000+ users studying together)', () => {
     expect(computeAdaptiveHeroBudget(1000, 'performance')).toBe(64);
     expect(computeAdaptiveHeroBudget(1000, 'eco')).toBe(36);
     expect(computeAdaptiveHeroBudget(1000, 'ultra-eco')).toBe(20);
+    expect(computeAdaptiveHeroBudget(40, 'performance', true)).toBe(24);
+    expect(computeAdaptiveHeroBudget(150, 'performance', true)).toBe(18);
+    expect(computeAdaptiveHeroBudget(1000, 'eco', true)).toBe(18);
+    expect(computeAdaptiveHeroBudget(1000, 'ultra-eco', true)).toBe(12);
 
     const players = [
       makePlayer('local', 0, 0, false),

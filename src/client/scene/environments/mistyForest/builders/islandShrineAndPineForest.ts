@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { isMobileOrTabletDevice } from '../../../framework/QualityPreset';
 import {
   applyPineTrunkWindShader,
   createConiferBoughAtlasTexture,
@@ -430,10 +431,11 @@ export function createSculptedPineTrunkAndLimbsGeometry(this: MistyForestScene):
   }
 
 export function buildPineForest(this: MistyForestScene, renderer: THREE.WebGLRenderer | undefined, pineBark: PbrTextureSet, sunDir: THREE.Vector3, islandFloraTargets: Array<{ x: number; y: number; z: number }> = []): Array<{ x: number; y: number; z: number }> {
-    const coreTreeCount = 1380;
-    const foothillTreeCount = 360;
+    const mobile = isMobileOrTabletDevice();
+    const coreTreeCount = mobile ? 880 : 1380;
+    const foothillTreeCount = mobile ? 200 : 360;
     const treeCount = coreTreeCount + foothillTreeCount;
-    const boughsPerTree = 44;
+    const boughsPerTree = mobile ? 30 : 44;
 
     const trunkGeo = this.createSculptedPineTrunkAndLimbsGeometry();
     const trunkMat = new THREE.MeshStandardMaterial({

@@ -222,6 +222,7 @@ export function buildOuterRealms18to19(
     );
     orb.position.y = 16.0;
     kalan.add(orb);
+    orb.userData.animated = true;
     chamFinialOrb = orb;
 
     outer.add(kalan);
@@ -339,6 +340,7 @@ export function buildOuterRealms18to19(
       lantern.add(tassel);
 
       guild.add(lantern);
+      lantern.userData.animated = true;
       lanternCluster.push(lantern);
     }
 
@@ -641,6 +643,7 @@ export function buildOuterRealms18to19(
     );
     hearthOrb.position.set(0, 5.55, 3.25);
     stiltHouse.add(hearthOrb);
+    hearthOrb.userData.animated = true;
     hearthLantern = hearthOrb;
 
     // Pair of mother-of-pearl brocade side windows

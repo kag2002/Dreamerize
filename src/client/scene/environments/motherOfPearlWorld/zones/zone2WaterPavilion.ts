@@ -752,6 +752,10 @@ export function buildZone2WaterPavilion(
 
   parent.add(zoneGroup);
 
+  for (const actor of koiActors) actor.mesh.userData.animated = true;
+  for (const f of floatingActors) f.mesh.userData.animated = true;
+  for (const wf of willowFronds) wf.frond.userData.animated = true;
+
   return {
     update: (_delta: number, elapsed: number) => {
       for (const actor of koiActors) {

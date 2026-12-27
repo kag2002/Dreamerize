@@ -11,7 +11,6 @@ import {
   HelpCircle,
   Layers,
   LayoutGrid,
-  Link2,
   Lock,
   LogOut,
   MessageCircle,
@@ -53,6 +52,7 @@ import type {
 } from '../../../shared/types/multiplayer';
 import { createCharacterPreviewDataUrl } from '../../scene/avatars/PixelSpriteBakery';
 import { DiscoveryDrawer } from './discovery/DiscoveryDrawer';
+import { RoomShareButton, RoomSharePopover } from './RoomSharePopover';
 import {
   DiscoveryItemKind,
   DiscoveryPrefs,
@@ -187,7 +187,7 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
     useViewportProfile();
   const isTouch = isMobile || isCoarsePointer;
   const [copiedCode, setCopiedCode] = useState<boolean>(false);
-  const [copiedLink, setCopiedLink] = useState<boolean>(false);
+  const [sharePopoverOpen, setSharePopoverOpen] = useState<boolean>(false);
   const [chatText, setChatText] = useState<string>('');
   const [chatFocused, setChatFocused] = useState<boolean>(false);
   const [mobileChatOpen, setMobileChatOpen] = useState<boolean>(false);
@@ -211,7 +211,6 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
   const chatInputRef = useRef<HTMLInputElement | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const copyCodeTimerRef = useRef<number | null>(null);
-  const copyLinkTimerRef = useRef<number | null>(null);
   const lastSeenEventTsRef = useRef<number>(0);
   const radialIndexRef = useRef<number | null>(null);
   const radialSlotsRef = useRef(discoveryPrefs.pinnedWheel);
@@ -230,6 +229,7 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
     setReactionsOpen(false);
     setToolsMenuOpen(false);
     setMobileUtilityOpen(false);
+    setSharePopoverOpen(false);
   }, []);
 
   const updatePrefs = useCallback((updater: (prev: DiscoveryPrefs) => DiscoveryPrefs) => {
@@ -271,7 +271,8 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
       !mountsPopoverOpen &&
       !reactionsOpen &&
       !toolsMenuOpen &&
-      !mobileUtilityOpen
+      !mobileUtilityOpen &&
+      !sharePopoverOpen
     )
       return;
     const handleOutsidePointerDown = (e: PointerEvent) => {
@@ -287,6 +288,7 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
     reactionsOpen,
     toolsMenuOpen,
     mobileUtilityOpen,
+    sharePopoverOpen,
     closeTransientMenus,
   ]);
 
@@ -542,9 +544,6 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
       if (copyCodeTimerRef.current !== null) {
         window.clearTimeout(copyCodeTimerRef.current);
       }
-      if (copyLinkTimerRef.current !== null) {
-        window.clearTimeout(copyLinkTimerRef.current);
-      }
       if (reactionsHoldTimerRef.current !== null) {
         window.clearTimeout(reactionsHoldTimerRef.current);
       }
@@ -563,34 +562,6 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
       setCopiedCode(false);
       copyCodeTimerRef.current = null;
     }, 1600);
-  };
-
-  const handleCopyLink = () => {
-    const shareUrl = `${window.location.origin}/space/${encodeURIComponent(snapshot.spaceSlug)}?room=${encodeURIComponent(snapshot.roomCode)}`;
-    if (isMobile && typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
-      navigator
-        .share({
-          title: `Dreamerize #${snapshot.roomCode}`,
-          url: shareUrl,
-        })
-        .catch(() => {
-          try {
-            navigator.clipboard?.writeText(shareUrl).catch(() => {});
-          } catch {}
-        });
-    } else {
-      try {
-        navigator.clipboard?.writeText(shareUrl).catch(() => {});
-      } catch {}
-    }
-    setCopiedLink(true);
-    if (copyLinkTimerRef.current !== null) {
-      window.clearTimeout(copyLinkTimerRef.current);
-    }
-    copyLinkTimerRef.current = window.setTimeout(() => {
-      setCopiedLink(false);
-      copyLinkTimerRef.current = null;
-    }, 1800);
   };
 
   const handleSubmitChat = (e: React.FormEvent) => {
@@ -738,45 +709,18 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
           )}
         </button>
 
-        {/* Share invite link button (uses current window.location.origin) */}
-        <button
-          type="button"
-          data-testid="copy-room-link-btn"
-          className="spirit-hud-btn"
-          title={copiedLink ? (locale === 'vi' ? 'Đã chép link phòng' : 'Invite link copied') : (locale === 'vi' ? 'Chia sẻ link phòng' : 'Copy invite link')}
-          aria-label={copiedLink ? (locale === 'vi' ? 'Đã chép link phòng' : 'Invite link copied') : (locale === 'vi' ? 'Chia sẻ link phòng' : 'Copy invite link')}
-          onKeyDown={preventSpaceClick}
-          onClick={(e) => {
-            e.currentTarget.blur();
-            handleCopyLink();
-            onReturnFocus();
+        {/* Share invite link & QR code popover trigger */}
+        <RoomShareButton
+          isOpen={sharePopoverOpen}
+          isTouch={isTouch}
+          isMobilePortrait={isMobilePortrait}
+          locale={locale}
+          onToggle={() => {
+            const next = !sharePopoverOpen;
+            closeTransientMenus();
+            setSharePopoverOpen(next);
           }}
-          style={{
-            height: isTouch ? '34px' : '26px',
-            padding: isMobilePortrait ? '0 7px' : '0 8px',
-            borderRadius: '999px',
-            border: '1px solid rgba(255, 255, 255, 0.08)',
-            background: copiedLink ? 'rgba(56, 189, 248, 0.18)' : 'rgba(255, 255, 255, 0.05)',
-            color: copiedLink ? '#bae6fd' : '#d1d5db',
-            fontSize: '0.72rem',
-            fontWeight: 600,
-            cursor: 'pointer',
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '4px',
-            flexShrink: 0,
-            whiteSpace: 'nowrap',
-          }}
-        >
-          {copiedLink ? (
-            <Check size={12} color="#38bdf8" style={{ flexShrink: 0 }} />
-          ) : (
-            <Link2 size={12} color="#9ca3af" style={{ flexShrink: 0 }} />
-          )}
-          {!isMobilePortrait && (
-            <span>{copiedLink ? (locale === 'vi' ? 'Đã chép' : 'Copied') : (locale === 'vi' ? 'Chia sẻ' : 'Share')}</span>
-          )}
-        </button>
+        />
 
         <HairlineDivider height={16} />
 
@@ -1090,6 +1034,14 @@ export const RoomOverlayHUD: React.FC<RoomOverlayHUDProps> = ({
         </div>
         )}
       </div>
+
+      <RoomSharePopover
+        open={sharePopoverOpen}
+        locale={locale}
+        spaceSlug={snapshot.spaceSlug}
+        roomCode={snapshot.roomCode}
+        onClose={() => setSharePopoverOpen(false)}
+      />
 
       {/* Mobile Portrait Top-Right Utility Overflow Popover */}
       {isMobilePortrait && mobileUtilityOpen && (

@@ -15,7 +15,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   initialMode = 'login',
   onClose,
 }) => {
-  const { login, register } = useAuth();
+  const { login, loginWithGoogle, googleEnabled, register } = useAuth();
   const { t } = useLocale();
   const { isMobile, isCoarsePointer, keyboardInsetPx } = useViewportProfile();
   const isTouch = isMobile || isCoarsePointer;
@@ -297,6 +297,66 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             {mode === 'login' ? t('Log in', 'Đăng nhập') : t('Register', 'Đăng ký')}
           </button>
         </form>
+
+        {googleEnabled && (
+          <div style={{ marginTop: '1rem' }}>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.65rem',
+                marginBottom: '0.85rem',
+                color: '#64748b',
+                fontSize: '0.78rem',
+              }}
+            >
+              <span style={{ flex: 1, height: '1px', background: 'rgba(148, 163, 184, 0.2)' }} />
+              <span>{t('or', 'hoặc')}</span>
+              <span style={{ flex: 1, height: '1px', background: 'rgba(148, 163, 184, 0.2)' }} />
+            </div>
+            <button
+              type="button"
+              data-testid="google-auth-button"
+              onClick={() => loginWithGoogle()}
+              style={{
+                width: '100%',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '0.6rem',
+                padding: '0.7rem 1rem',
+                minHeight: isTouch ? '44px' : undefined,
+                borderRadius: '10px',
+                border: '1px solid rgba(148, 163, 184, 0.28)',
+                background: 'rgba(248, 250, 252, 0.96)',
+                color: '#0f172a',
+                fontWeight: 600,
+                fontSize: '0.92rem',
+                cursor: 'pointer',
+              }}
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  fill="#4285F4"
+                  d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47a5.54 5.54 0 0 1-2.4 3.63v3h3.88c2.27-2.09 3.54-5.17 3.54-8.87z"
+                />
+                <path
+                  fill="#34A853"
+                  d="M12 24c3.24 0 5.95-1.07 7.94-2.91l-3.88-3c-1.07.72-2.45 1.15-4.06 1.15-3.12 0-5.77-2.11-6.72-4.96H1.29v3.11A12 12 0 0 0 12 24z"
+                />
+                <path
+                  fill="#FBBC05"
+                  d="M5.28 14.28A7.2 7.2 0 0 1 4.9 12c0-.79.14-1.56.38-2.28V6.61H1.29A12 12 0 0 0 0 12c0 1.94.46 3.77 1.29 5.39l3.99-3.11z"
+                />
+                <path
+                  fill="#EA4335"
+                  d="M12 4.75c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.29 6.61l3.99 3.11C6.23 6.86 8.88 4.75 12 4.75z"
+                />
+              </svg>
+              <span>{t('Continue with Google', 'Tiếp tục với Google')}</span>
+            </button>
+          </div>
+        )}
 
         <div style={{ marginTop: '1.1rem', textAlign: 'center', fontSize: '0.85rem', color: '#94a3b8' }}>
           {mode === 'login' ? (

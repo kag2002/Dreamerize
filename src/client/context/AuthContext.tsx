@@ -4,7 +4,9 @@ import { SessionUser, UserRole } from '../../shared/types/auth';
 interface AuthContextValue {
   user: SessionUser | null;
   loading: boolean;
+  googleEnabled: boolean;
   login: (username: string, password: string) => Promise<{ ok: boolean; error?: string }>;
+  loginWithGoogle: (returnTo?: string) => void;
   register: (
     username: string,
     email: string,
@@ -32,6 +34,7 @@ async function fetchAuthWithTimeout(input: string, init: RequestInit): Promise<R
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<SessionUser | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
+  const [googleEnabled, setGoogleEnabled] = useState<boolean>(false);
   const isMountedRef = useRef<boolean>(true);
   const sessionAbortRef = useRef<AbortController | null>(null);
 
@@ -78,12 +81,29 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => {
     isMountedRef.current = true;
     refreshSession();
+    fetch('/api/auth/providers', { credentials: 'same-origin' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (isMountedRef.current && typeof data?.providers?.google === 'boolean') {
+          setGoogleEnabled(data.providers.google);
+        }
+      })
+      .catch(() => {
+        // Ignore provider probe errors
+      });
     return () => {
       isMountedRef.current = false;
       sessionAbortRef.current?.abort();
       sessionAbortRef.current = null;
     };
   }, [refreshSession]);
+
+  const loginWithGoogle = useCallback((returnTo?: string) => {
+    if (typeof window === 'undefined') return;
+    const target = returnTo || `${window.location.pathname}${window.location.search}`;
+    const url = `/api/auth/google?returnTo=${encodeURIComponent(target)}`;
+    window.location.assign(url);
+  }, []);
 
   const login = useCallback(async (username: string, password: string) => {
     try {
@@ -151,7 +171,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout, refreshSession }}>
+    <AuthContext.Provider value={{ user, loading, googleEnabled, login, loginWithGoogle, register, logout, refreshSession }}>
       {children}
     </AuthContext.Provider>
   );

@@ -294,4 +294,18 @@ export function runMigrations(dbInstance?: DatabaseSync): void {
       PRIMARY KEY (user_id, space_slug)
     );
   `);
+
+  // Additive profile columns on users table for existing databases
+  const userCols = new Set(
+    (db.prepare('PRAGMA table_info(users)').all() as Array<{ name: string }>).map((c) => c.name)
+  );
+  if (!userCols.has('display_name')) {
+    db.exec('ALTER TABLE users ADD COLUMN display_name TEXT;');
+  }
+  if (!userCols.has('bio')) {
+    db.exec('ALTER TABLE users ADD COLUMN bio TEXT;');
+  }
+  if (!userCols.has('avatar_url')) {
+    db.exec('ALTER TABLE users ADD COLUMN avatar_url TEXT;');
+  }
 }

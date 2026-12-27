@@ -39,6 +39,9 @@ import { WorldWheelCarousel } from './WorldWheelCarousel';
 const AuthModal = React.lazy(() =>
   import('../auth/AuthModal').then((m) => ({ default: m.AuthModal }))
 );
+const AccountSettingsModal = React.lazy(() =>
+  import('../auth/AccountSettingsModal').then((m) => ({ default: m.AccountSettingsModal }))
+);
 const Import3DAssetForm = React.lazy(() =>
   import('../admin/CreatorControlPanel').then((m) => ({ default: m.Import3DAssetForm }))
 );
@@ -304,6 +307,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate, onPreloadV
   const { locale, setLocale: handleLocaleChange, t } = useLocale();
 
   const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [accountSettingsOpen, setAccountSettingsOpen] = useState(false);
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [rulesModalOpen, setRulesModalOpen] = useState(false);
@@ -753,6 +757,23 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate, onPreloadV
                 )}
                 <button
                   type="button"
+                  data-testid="account-settings-btn"
+                  className="hud-ctrl-btn dm-focus-ring"
+                  onClick={() => setAccountSettingsOpen(true)}
+                  style={{
+                    padding: '0.42rem 0.82rem',
+                    borderRadius: '10px',
+                    border: '1px solid rgba(255, 255, 255, 0.16)',
+                    background: 'rgba(2, 6, 23, 0.65)',
+                    color: '#f8fafc',
+                    fontSize: '0.79rem',
+                    cursor: 'pointer',
+                  }}
+                >
+                  {t('Settings', 'Cài đặt')}
+                </button>
+                <button
+                  type="button"
                   data-testid="logout-btn"
                   className="hud-ctrl-btn dm-focus-ring"
                   onClick={() => logout()}
@@ -1098,6 +1119,14 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate, onPreloadV
             isOpen={authModalOpen}
             initialMode={authMode}
             onClose={() => setAuthModalOpen(false)}
+          />
+        </Suspense>
+      )}
+      {accountSettingsOpen && (
+        <Suspense fallback={null}>
+          <AccountSettingsModal
+            isOpen={accountSettingsOpen}
+            onClose={() => setAccountSettingsOpen(false)}
           />
         </Suspense>
       )}

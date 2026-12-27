@@ -1498,15 +1498,15 @@ export const dongHoArtworks200: DongHoArtworkEntry[] = [
   {
     "index": 104,
     "id": "dh_104",
-    "title": "Quan Công",
-    "category": "Lịch sử & Anh hùng dân tộc",
-    "zone": 6,
+    "title": "Phượng Hoàng Hoa Xuân",
+    "category": "Tứ bình & Cảnh vật",
+    "zone": 5,
     "sceneRole": "hero_scene",
     "motifType": "dh_104",
     "imageUrl": "/assets/dongho/dh_104.png",
     "aspect": 0.795,
-    "visualSignature": "Tạo hình uy nghi oai hùng, sắc đỏ son và vàng nghệ nổi bật khí phách giữ nước ngàn đời của dân tộc Việt.",
-    "shortLore": "Tác phẩm tranh dân gian Đông Hồ gốc đặt tại Vùng 6 (Núi Bình Phong & Cõi Sử Thi), ngợi ca hào khí anh hùng và linh vật hộ quốc."
+    "visualSignature": "Tạo hình chim phượng xòe cánh rực rỡ bên cụm hoa xuân, nét khắc mềm mại thanh tao mang điềm cát tường.",
+    "shortLore": "Tác phẩm tranh dân gian Đông Hồ gốc đặt tại Vùng 5 (Vườn Tứ Bình & Tích Truyện), biểu trưng phúc lành, duyên dáng và sức sống mùa xuân."
   },
   {
     "index": 105,
@@ -1576,15 +1576,15 @@ export const dongHoArtworks200: DongHoArtworkEntry[] = [
   {
     "index": 110,
     "id": "dh_110",
-    "title": "Vua Lê Lợi",
-    "category": "Lịch sử & Anh hùng dân tộc",
-    "zone": 6,
+    "title": "Gà Đàn (Đàn Gà Mẹ Con)",
+    "category": "Chúc tụng",
+    "zone": 1,
     "sceneRole": "hero_scene",
     "motifType": "dh_110",
     "imageUrl": "/assets/dongho/dh_110.png",
     "aspect": 1.501,
-    "visualSignature": "Tạo hình uy nghi oai hùng, sắc đỏ son và vàng nghệ nổi bật khí phách giữ nước ngàn đời của dân tộc Việt.",
-    "shortLore": "Tác phẩm tranh dân gian Đông Hồ gốc đặt tại Vùng 6 (Núi Bình Phong & Cõi Sử Thi), ngợi ca hào khí anh hùng và linh vật hộ quốc."
+    "visualSignature": "Gà mẹ vàng son dẫn đàn gà con quây quần rộn rã, nét khắc gỗ đen đậm gửi lời chúc sum vầy sung túc.",
+    "shortLore": "Tác phẩm tranh dân gian Đông Hồ gốc đặt tại Vùng 1 (Cổng Làng & Chợ Tết), biểu trưng cho gia đình đông vui, ấm no và tài lộc đầu xuân."
   },
   {
     "index": 111,
@@ -1836,15 +1836,15 @@ export const dongHoArtworks200: DongHoArtworkEntry[] = [
   {
     "index": 130,
     "id": "dh_130",
-    "title": "Sơn Tinh Thủy Tinh",
+    "title": "Cá Chép Vượt Vũ Môn",
     "category": "Tín ngưỡng & Linh vật",
-    "zone": 6,
+    "zone": 4,
     "sceneRole": "architectural_motif",
     "motifType": "dh_130",
     "imageUrl": "/assets/dongho/dh_130.png",
     "aspect": 1.167,
-    "visualSignature": "Đường khắc trang nghiêm đối xứng, ngũ sắc truyền thống mang ước vọng trấn trạch, bình an và thịnh vượng.",
-    "shortLore": "Tác phẩm tranh dân gian Đông Hồ gốc đặt tại Vùng 6 (Núi Bình Phong & Cõi Sử Thi), ngợi ca hào khí anh hùng và linh vật hộ quốc."
+    "visualSignature": "Đàn cá chép vượt sóng ngũ sắc vươn mình trước cổng trời, sắc mực tươi tắn tượng trưng ý chí và thăng tiến.",
+    "shortLore": "Tác phẩm tranh dân gian Đông Hồ gốc đặt tại Vùng 4 (Hồ Sen & Thủy Cung), gửi gắm ước nguyện vượt khó, học hành đỗ đạt và cát tường."
   },
   {
     "index": 131,
@@ -2200,7 +2200,7 @@ export const dongHoArtworks200: DongHoArtworkEntry[] = [
   {
     "index": 158,
     "id": "dh_158",
-    "title": "Bước Chân Nón Lá Bên Ao Sen",
+    "title": "Hươu Sao Dưới Cành Mai Vàng",
     "category": "Tứ bình & Cảnh vật",
     "zone": 4,
     "sceneRole": "landscape_element",
@@ -2213,7 +2213,7 @@ export const dongHoArtworks200: DongHoArtworkEntry[] = [
   {
     "index": 159,
     "id": "dh_159",
-    "title": "Thúng Gai Khô Bến Sóng Chàm",
+    "title": "Đôi Gà Trống Chọi Bên Bụi Tre",
     "category": "Tứ bình & Cảnh vật",
     "zone": 4,
     "sceneRole": "landscape_element",
@@ -2226,7 +2226,7 @@ export const dongHoArtworks200: DongHoArtworkEntry[] = [
   {
     "index": 160,
     "id": "dh_160",
-    "title": "Cánh Cò Trắng Bay Trên Hồ Sen",
+    "title": "Cây Đa Ven Sông Chiều Nắng Ấm",
     "category": "Tứ bình & Cảnh vật",
     "zone": 4,
     "sceneRole": "landscape_element",
@@ -2239,7 +2239,7 @@ export const dongHoArtworks200: DongHoArtworkEntry[] = [
   {
     "index": 161,
     "id": "dh_161",
-    "title": "Đôi Thuyền Mộc Neo Bến Liễu",
+    "title": "Cổ Thụ Bến Sông Chim Lượn",
     "category": "Tứ bình & Cảnh vật",
     "zone": 4,
     "sceneRole": "landscape_element",
@@ -2252,7 +2252,7 @@ export const dongHoArtworks200: DongHoArtworkEntry[] = [
   {
     "index": 162,
     "id": "dh_162",
-    "title": "Cây Non Trong Gió Chàm Mây Cuộn",
+    "title": "Bụi Chuối Trĩu Buồng Đón Chim Về",
     "category": "Tứ bình & Cảnh vật",
     "zone": 5,
     "sceneRole": "landscape_element",
@@ -2265,7 +2265,7 @@ export const dongHoArtworks200: DongHoArtworkEntry[] = [
   {
     "index": 163,
     "id": "dh_163",
-    "title": "Ngọn Núi Đá Chàm Vững Chãi",
+    "title": "Cây Đa Cổ Thụ Giữa Đồng Lúa",
     "category": "Tứ bình & Cảnh vật",
     "zone": 5,
     "sceneRole": "landscape_element",
@@ -2278,7 +2278,7 @@ export const dongHoArtworks200: DongHoArtworkEntry[] = [
   {
     "index": 164,
     "id": "dh_164",
-    "title": "Tấm Gấm Phủ Chum Đất Cổ",
+    "title": "Chim Công Xòe Đuôi Bên Chum Hoa Mẫu Đơn",
     "category": "Tứ bình & Cảnh vật",
     "zone": 5,
     "sceneRole": "landscape_element",
@@ -2291,7 +2291,7 @@ export const dongHoArtworks200: DongHoArtworkEntry[] = [
   {
     "index": 165,
     "id": "dh_165",
-    "title": "Bình Gốm Nước Trong Bên Suối Trúc",
+    "title": "Hạc Trắng Bên Thác Nước Tùng Xanh",
     "category": "Tứ bình & Cảnh vật",
     "zone": 4,
     "sceneRole": "landscape_element",
@@ -2304,7 +2304,7 @@ export const dongHoArtworks200: DongHoArtworkEntry[] = [
   {
     "index": 166,
     "id": "dh_166",
-    "title": "Vớt Bóng Mây Bên Bờ Ao Sen",
+    "title": "Mèo Vờn Trăng Bên Bờ Ao",
     "category": "Tứ bình & Cảnh vật",
     "zone": 4,
     "sceneRole": "landscape_element",
@@ -2317,7 +2317,7 @@ export const dongHoArtworks200: DongHoArtworkEntry[] = [
   {
     "index": 167,
     "id": "dh_167",
-    "title": "Sàng Lúa Vàng Bến Sông Bình Minh",
+    "title": "Trâu Nước Ngắm Trăng Ven Bờ",
     "category": "Sinh hoạt & Trò chơi dân gian",
     "zone": 3,
     "sceneRole": "ambient_group",
@@ -2356,7 +2356,7 @@ export const dongHoArtworks200: DongHoArtworkEntry[] = [
   {
     "index": 170,
     "id": "dh_170",
-    "title": "Soi Bóng Chạng Vạng Bờ Sông",
+    "title": "Cánh Diều Trên Lũy Tre Đồng Lúa",
     "category": "Tứ bình & Cảnh vật",
     "zone": 4,
     "sceneRole": "landscape_element",
@@ -2369,7 +2369,7 @@ export const dongHoArtworks200: DongHoArtworkEntry[] = [
   {
     "index": 171,
     "id": "dh_171",
-    "title": "Soi Bóng Bình Minh Bên Đóa Sen",
+    "title": "Diều Bay Trên Ao Cá Cầu Tre",
     "category": "Tứ bình & Cảnh vật",
     "zone": 4,
     "sceneRole": "landscape_element",
@@ -2382,7 +2382,7 @@ export const dongHoArtworks200: DongHoArtworkEntry[] = [
   {
     "index": 172,
     "id": "dh_172",
-    "title": "Trầm Tư Trước Lối Mòn Ven Sông",
+    "title": "Đôi Thuyền Mộc Neo Bên Cầu Sông",
     "category": "Sinh hoạt & Trò chơi dân gian",
     "zone": 3,
     "sceneRole": "ambient_group",
@@ -2395,7 +2395,7 @@ export const dongHoArtworks200: DongHoArtworkEntry[] = [
   {
     "index": 173,
     "id": "dh_173",
-    "title": "Đường Làng Nắng Sớm Măng Trúc Non",
+    "title": "Cây Hoa Đào Đỏ Bên Cầu Gỗ Đàn Vịt",
     "category": "Sinh hoạt & Trò chơi dân gian",
     "zone": 3,
     "sceneRole": "ambient_group",

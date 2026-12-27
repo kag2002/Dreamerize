@@ -9,7 +9,8 @@ import {
   createWoodblockShadowMaterial,
   SharedWoodblockUniforms,
 } from './DongHoVisualEngine';
-import { ChoreographyMode, WoodblockPopUpActor } from './WoodblockStampFactory';
+import { WoodblockPopUpActor } from './WoodblockStampFactory';
+import { classifyDongHoArtworkRole } from './DongHoArtworkRoles';
 import { groundHeightAt, WATER_LEVEL } from './BiomesBuilder';
 
 export interface VignetteProximityAnchor {
@@ -38,72 +39,28 @@ const ARCHITECTURAL_EXCLUSIONS: { x: number; z: number; r: number }[] = [
   { x: 0, z: 108.0, r: 10.5 }, // Zone 1: Cổng Làng Đông Hồ
   { x: 0, z: 92.0, r: 9.5 }, // Zone 1: Chợ Tết Plaza core
   { x: 0, z: -4.2, r: 13.5 }, // Zone 2: Mái Đình Làng & Trống Hội
+  { x: 0, z: 19.0, r: 12.5 }, // Zone 2: POI camera & front courtyard sightline
   { x: 80.0, z: -12.0, r: 11.0 }, // Zone 4: Cầu Gỗ Cong Hồ Sen
   { x: -66.0, z: -116.0, r: 10.5 }, // Zone 5: Cổng Tròn Tứ Bình
-  { x: 62.0, z: -132.0, r: 14.5 }, // Zone 6: Núi Bình Phong Sử Thi
+  // Zone 6: Núi Bình Phong Sử Thi (full 3-peak footprint so zero scrolls clip into mountains!)
+  { x: 62.0, z: -132.0, r: 24.0 },
+  { x: 40.0, z: -132.0, r: 18.0 },
+  { x: 84.0, z: -132.0, r: 18.0 },
+  // Keep every zone's POI camera approach corridor clear of scroll stands & tall actors
+  { x: 0, z: 116.0, r: 9.5 },
+  { x: -104.0, z: 12.0, r: 9.5 },
+  { x: 104.0, z: 12.0, r: 9.5 },
+  { x: -66.0, z: -84.0, r: 9.5 },
+  { x: 62.0, z: -86.0, r: 10.5 },
 ];
-
-/**
- * Proportional world-height factor by subject so elephants/heroes/swings stand tall
- * while piglets/roosters/mice/children stay naturally proportioned beside the village.
- */
-function getProportionalScaleForArtwork(art: DongHoArtworkEntry): number {
-  const t = art.title.toLowerCase();
-  if (
-    /voi|ngựa|rồng|hổ|bà triệu|trưng|thánh gióng|ngô quyền|quang trung|trần hưng đạo|đinh bộ lĩnh|bạch đằng|hội đu|chùa|đình/.test(
-      t,
-    )
-  ) {
-    return 1.24;
-  }
-  if (
-    /lợn|gà|vịt|chuột|mèo|cóc|ếch|cá|chim|công|hạc|bướm|khỉ|em bé|bé |nhi đồng|vinh hoa|phú quý|nhân nghĩa|lễ trí|hoa sen|tứ quý/.test(
-      t,
-    )
-  ) {
-    return 0.86;
-  }
-  if (art.category === 'Lịch sử & Anh hùng dân tộc' || art.category === 'Tín ngưỡng & Linh vật') {
-    return 1.14;
-  }
-  return 1.0;
-}
-
-function getChoreographyModeForArtwork(
-  art: DongHoArtworkEntry,
-  isOverWater: boolean,
-): ChoreographyMode {
-  const t = art.title.toLowerCase();
-  if (
-    /đấu vật|đánh ghen|kéo co|bịt mắt|chọi|đá gà|hội đu|kiện trời|thầy bói|tranh tài|đánh giặc|chiến|thạch sanh/.test(
-      t,
-    )
-  ) {
-    return 'duel_game';
-  }
-  if (
-    /đám cưới|rước|vinh quy|tam đa|tố nữ|tứ bình|múa lân|múa rồng|ngũ hổ|lễ hội|hội làng|trạng nguyên|quan trạng/.test(
-      t,
-    )
-  ) {
-    return 'parade';
-  }
-  if (/đàn lợn|đàn gà|gà |vịt|chuột|mèo|lợn|trâu|cóc|khỉ|chăn/.test(t)) {
-    return 'flock';
-  }
-  if (isOverWater || /cá |thuyền|sen|diều|rồng|phượng|hạc|chim|mây|trăng|hứng dừa/.test(t)) {
-    return 'glide';
-  }
-  return 'stroll';
-}
 
 /**
  * Places ALL 200 authentic Dong Ho woodblock artworks across all 6 interconnected
  * village biomes in spacious, breathing concentric courtyard & meadow rings
  * (zero overlap with living creatures or village architecture).
  *
- * Every single artwork runs in full living multi-character mode so separated
- * woodblock figures walk, parade, play games, and greet the explorer together!
+ * Scenery/inanimate objects blend into the map as borderless 2D double-sided props
+ * at natural world scale; living creatures/people animate with action-specific motion!
  */
 export function buildLivingVignettes(
   shared: SharedWoodblockUniforms,
@@ -151,13 +108,16 @@ export function buildLivingVignettes(
 
       for (let slot = 0; slot < cap && placedInBiome < list.length; slot++) {
         const art = list[placedInBiome++];
-        const propScale = getProportionalScaleForArtwork(art);
+        const roleProfile = classifyDongHoArtworkRole(art);
+        const isScenery = roleProfile.role === 'scenery';
         const clampedAspect = THREE.MathUtils.clamp(art.aspect || 1.0, 0.58, 1.85);
-        const baseHeight = (ringIdx === 0 ? 4.35 : ringIdx === 1 ? 4.65 : 5.05) * propScale;
+        const baseHeight =
+          (ringIdx === 0 ? 4.25 : ringIdx === 1 ? 4.55 : 4.95) *
+          roleProfile.worldScale;
         const aspectScale = clampedAspect < 0.85 ? 1.06 : clampedAspect > 1.45 ? 0.88 : 1.0;
         const height = baseHeight * aspectScale;
         const width = height * clampedAspect;
-        const pad = Math.max(4.4, width * 0.55);
+        const pad = Math.max(isScenery ? 5.0 : 4.4, width * 0.62);
 
         const baseAng = angleOffset + (slot / Math.max(1, cap)) * Math.PI * 2;
         let x = cx + Math.cos(baseAng) * baseR;
@@ -199,10 +159,10 @@ export function buildLivingVignettes(
 
         const terrainY = groundHeightAt(x, z);
         const isOverWater = biome.id === 4 && terrainY < WATER_LEVEL + 0.05;
-        const y = isOverWater ? WATER_LEVEL + 0.12 : terrainY - 0.08;
+        // Never sink feet/plinths below ground heightfield
+        const y = isOverWater ? WATER_LEVEL + 0.14 : terrainY + 0.02;
 
         const facingYaw = Math.atan2(cx - x, cz - z);
-        const choreographyMode = getChoreographyModeForArtwork(art, isOverWater);
 
         const actor = new WoodblockPopUpActor(shared, {
           motifType: art.motifType,
@@ -211,12 +171,14 @@ export function buildLivingVignettes(
           width,
           height,
           priority: biome.id - 1 + ringIdx,
-          waveAmp: isOverWater ? 0.035 : 0.022,
-          waveFreq: isOverWater ? 1.45 : 1.2,
+          waveAmp: isScenery ? 0.032 : isOverWater ? 0.035 : 0.022,
+          waveFreq: isScenery ? 1.15 : isOverWater ? 1.45 : 1.2,
           includeGroundShadow: !isOverWater,
           maxAnisotropy,
           sharedShadowMat,
-          choreographyMode,
+          choreographyMode: roleProfile.action,
+          role: roleProfile.role,
+          altitudeOffset: roleProfile.altitudeOffset,
         });
 
         actor.group.position.set(x, y, z);

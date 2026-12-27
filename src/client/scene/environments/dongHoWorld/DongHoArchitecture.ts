@@ -9,6 +9,7 @@ import {
   SharedWoodblockUniforms,
 } from './DongHoVisualEngine';
 import { groundHeightAt, MOON_REFLECTION_CENTER, WATER_LEVEL } from './BiomesBuilder';
+import { buildCocKienTroi3D } from './CocKienTroi3DBuilder';
 const royalGoldLotusWrapUrl = '/assets/dongho-sheets/ceramic_wrap_royal_gold_lotus_1797186536139.jpg';
 
 const P = DONG_HO_PALETTE;
@@ -470,6 +471,183 @@ export function buildDongHoArchitecture(
       cap.position.y = 1.35 + 0.72;
       archGroup.add(hay);
     }
+
+    // Real 3D Rice-Planting Labor Scene (Cảnh Lao Động Cấy Lúa 3D: ruộng nước, cầu gỗ vòm, thuyền nan & 3 nông dân đội nón lá)
+    const laborX = -86.0;
+    const laborZ = -14.0;
+    const laborY = groundHeightAt(laborX, laborZ);
+    const laborGroup = new THREE.Group();
+    laborGroup.name = 'DongHoRiceLaborScene3D';
+    laborGroup.position.set(laborX, laborY, laborZ);
+
+    // 3a. Flooded paddy water basin + stepped earthen mud bunds (bờ ruộng đất)
+    const matPaddyWater = track(
+      new THREE.MeshStandardMaterial({
+        color: '#9EC5C8',
+        roughness: 0.18,
+        metalness: 0.12,
+        transparent: true,
+        opacity: 0.86,
+      })
+    );
+    const matMudBund = track(createWoodblockMaterial(shared, { color: '#9E7848', hatchStrength: 0.24 }));
+    const matTimberBridge = track(createWoodblockMaterial(shared, { color: '#7A4F2C', hatchStrength: 0.32 }));
+    const matHat = track(createWoodblockMaterial(shared, { color: '#E8C87A', hatchStrength: 0.22 }));
+    const matSkin = track(createWoodblockMaterial(shared, { color: '#F0C7A0', hatchStrength: 0.08 }));
+    const matTrousers = track(createWoodblockMaterial(shared, { color: '#262428', hatchStrength: 0.25 }));
+    const matSeedling = track(createWoodblockMaterial(shared, { color: '#4E9A3E', hatchStrength: 0.15 }));
+    const tunicMats = [
+      track(createWoodblockMaterial(shared, { color: '#2F5596', hatchStrength: 0.22 })),
+      track(createWoodblockMaterial(shared, { color: '#6E4F82', hatchStrength: 0.22 })),
+      track(createWoodblockMaterial(shared, { color: '#9C3E2A', hatchStrength: 0.22 })),
+    ];
+
+    const waterBasin = new THREE.Mesh(track(new THREE.PlaneGeometry(14.0, 9.5)), matPaddyWater);
+    waterBasin.rotation.x = -Math.PI / 2;
+    waterBasin.position.set(0, 0.06, 0);
+    laborGroup.add(waterBasin);
+
+    // Earthen mud bunds framing the flooded paddy & irrigation ditch
+    const bundSpecs: Array<[number, number, number, number]> = [
+      [0, -4.8, 14.6, 0.55],
+      [0, 4.8, 14.6, 0.55],
+      [-7.1, 0, 0.55, 10.1],
+      [7.1, 0, 0.55, 10.1],
+      [-0.6, 0.4, 13.8, 0.38], // inner terrace divider
+    ];
+    for (const [bx, bz, bw, bd] of bundSpecs) {
+      const bund = addOutlined(
+        laborGroup,
+        track(new THREE.BoxGeometry(bw, 0.34, bd)),
+        matMudBund,
+        outlineThin
+      );
+      bund.position.set(bx, 0.08, bz);
+    }
+
+    // 3b. Curved 3D Wooden Arched Footbridge (Cầu Gỗ Vòm) over the canal behind the farmers
+    const bridgeGroup = new THREE.Group();
+    bridgeGroup.position.set(3.2, 0.06, -3.4);
+    bridgeGroup.rotation.y = -0.28;
+    const plankGeo = track(new THREE.BoxGeometry(0.62, 0.14, 2.2));
+    const postGeo = track(new THREE.CylinderGeometry(0.06, 0.075, 1.05, 6));
+    const railGeo = track(new THREE.BoxGeometry(0.66, 0.08, 0.08));
+    for (let i = 0; i < 11; i++) {
+      const t = (i / 10) * 2 - 1;
+      const px = t * 3.1;
+      const py = 0.25 + (1 - t * t) * 1.35;
+      const tilt = -t * 0.46;
+      const plank = addOutlined(bridgeGroup, plankGeo, matTimberBridge, outlineThin);
+      plank.position.set(px, py, 0);
+      plank.rotation.z = tilt;
+      if (i % 2 === 0) {
+        for (const side of [-1, 1]) {
+          const post = addOutlined(bridgeGroup, postGeo, matTimberBridge, outlineThin);
+          post.position.set(px, py + 0.52, side * 1.02);
+        }
+      }
+      if (i < 10) {
+        for (const side of [-1, 1]) {
+          const rail = addOutlined(bridgeGroup, railGeo, matTimberBridge, outlineThin);
+          rail.position.set(px + 0.31, py + 0.92, side * 1.02);
+          rail.rotation.z = tilt;
+        }
+      }
+    }
+    laborGroup.add(bridgeGroup);
+
+    // 3c. Small moored 3D wooden sampan boat (Thuyền Nan) beside the bridge
+    const boatGroup = new THREE.Group();
+    boatGroup.position.set(5.4, 0.12, -1.6);
+    boatGroup.rotation.y = 0.45;
+    const hull = addOutlined(boatGroup, track(new THREE.BoxGeometry(2.4, 0.32, 0.92)), matTimberBridge, outlineThin);
+    hull.position.y = 0.10;
+    const prowF = addOutlined(boatGroup, track(new THREE.ConeGeometry(0.46, 0.85, 4)), matTimberBridge, outlineThin);
+    prowF.rotation.z = -Math.PI / 2;
+    prowF.position.set(1.58, 0.16, 0);
+    const prowB = addOutlined(boatGroup, track(new THREE.ConeGeometry(0.46, 0.85, 4)), matTimberBridge, outlineThin);
+    prowB.rotation.z = Math.PI / 2;
+    prowB.position.set(-1.58, 0.16, 0);
+    laborGroup.add(boatGroup);
+
+    // 3d. 3 Volumetric 3D Rice-Planting Farmers wearing Conical Hats (Nón Lá)
+    const farmerSpecs: Array<{ x: number; z: number; yaw: number; matIdx: number }> = [
+      { x: -3.2, z: 1.8, yaw: 0.35, matIdx: 0 },
+      { x: -0.4, z: 2.4, yaw: 0.15, matIdx: 1 },
+      { x: 2.3, z: 2.1, yaw: -0.25, matIdx: 2 },
+    ];
+    const hatGeo = track(new THREE.ConeGeometry(0.46, 0.28, 12));
+    const headGeo = track(new THREE.SphereGeometry(0.18, 8, 8));
+    const torsoGeo = track(new THREE.CylinderGeometry(0.20, 0.24, 0.68, 8));
+    const legGeo = track(new THREE.CylinderGeometry(0.075, 0.065, 0.66, 6));
+    const armGeo = track(new THREE.CylinderGeometry(0.055, 0.05, 0.56, 6));
+    const bundleGeo = track(new THREE.ConeGeometry(0.14, 0.42, 6));
+
+    for (const f of farmerSpecs) {
+      const fg = new THREE.Group();
+      fg.position.set(f.x, 0.04, f.z);
+      fg.rotation.y = f.yaw;
+
+      // Legs standing ankle-deep in flooded water
+      for (const side of [-1, 1]) {
+        const leg = addOutlined(fg, legGeo, matTrousers, outlineThin);
+        leg.position.set(side * 0.13, 0.30, side * 0.05);
+        leg.rotation.x = side * 0.12;
+      }
+
+      // Upper body leaning forward over the rice seedlings
+      const upper = new THREE.Group();
+      upper.position.set(0, 0.60, 0.04);
+      upper.rotation.x = 0.58;
+
+      const torso = addOutlined(upper, torsoGeo, tunicMats[f.matIdx], outlineThin);
+      torso.position.y = 0.34;
+      const head = addOutlined(upper, headGeo, matSkin, outlineThin);
+      head.position.set(0, 0.78, 0.04);
+      const hat = addOutlined(upper, hatGeo, matHat, outlineBold);
+      hat.position.set(0, 0.96, 0.02);
+      hat.rotation.x = -0.14;
+
+      for (const side of [-1, 1]) {
+        const arm = addOutlined(upper, armGeo, tunicMats[f.matIdx], outlineThin);
+        arm.position.set(side * 0.23, 0.36, 0.24);
+        arm.rotation.x = 0.72;
+      }
+      // Bright-green bundle of rice seedlings held in hands
+      const bundle = addOutlined(upper, bundleGeo, matSeedling, outlineThin);
+      bundle.position.set(0, 0.14, 0.48);
+      bundle.rotation.x = 0.9;
+
+      fg.add(upper);
+      laborGroup.add(fg);
+    }
+
+    // 3e. Neat grid of freshly planted 3D green rice seedlings (mạ non) in the flooded paddy
+    const tuftGeo = track(new THREE.ConeGeometry(0.08, 0.36, 5));
+    const seedlingCount = 72;
+    const seedlingInst = new THREE.InstancedMesh(tuftGeo, matSeedling, seedlingCount);
+    const sDummy = new THREE.Object3D();
+    let sIdx = 0;
+    for (let row = 0; row < 6 && sIdx < seedlingCount; row++) {
+      for (let col = 0; col < 12 && sIdx < seedlingCount; col++) {
+        const sx = -5.6 + col * 0.95 + ((row % 2) * 0.22);
+        const sz = 0.95 + row * 0.62;
+        sDummy.position.set(sx, 0.16, sz);
+        sDummy.rotation.set(((row * 7 + col * 3) % 5 - 2) * 0.06, (row + col) * 0.7, 0);
+        const sc = 0.82 + ((row * 13 + col * 5) % 10) * 0.04;
+        sDummy.scale.set(sc, sc, sc);
+        sDummy.updateMatrix();
+        seedlingInst.setMatrixAt(sIdx++, sDummy.matrix);
+      }
+    }
+    seedlingInst.instanceMatrix.needsUpdate = true;
+    laborGroup.add(seedlingInst);
+
+    archGroup.add(laborGroup);
+
+    // Real-Size 3D Coc Kien Troi (Heavenly Gate + Trong Troi Drum + Folk Procession)
+    const cocKienTroi3D = buildCocKienTroi3D(shared, outlineThin, outlineBold, track);
+    archGroup.add(cocKienTroi3D);
   }
 
   // ============================================================================

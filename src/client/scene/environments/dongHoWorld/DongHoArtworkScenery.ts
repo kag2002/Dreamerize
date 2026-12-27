@@ -12,6 +12,7 @@ import {
 } from './OriginalCutoutProcessor';
 import { groundHeightAt, MOON_REFLECTION_CENTER, WATER_LEVEL } from './BiomesBuilder';
 import { InteractivePropHandle } from './DongHoArchitecture';
+import { isMobileOrTabletDevice } from '../../framework/QualityPreset';
 
 const treesRiceSheetUrl = '/assets/dongho-sheets/dh_world_trees_rice_sheet_1796985328349.jpg';
 const villageArchSheetUrl = '/assets/dongho-sheets/dh_world_village_arch_sheet_1796985327966.jpg';
@@ -581,7 +582,7 @@ export function buildDongHoArtworkScenery(
   const treePlacements: { x: number; z: number; h: number; sp: ScenerySpriteId; rot: number }[] = [
     // Zone 1 - Cổng Làng & Chợ Tết (center 0, 92; Gate at 0, 108)
     { x: -24.0, z: 114.5, h: 13.2, sp: 'banyan_sheet', rot: 0.3 },
-    { x: 24.5, z: 113.5, h: 12.2, sp: 'orig_banyan_065', rot: -0.35 },
+    { x: 24.5, z: 113.5, h: 12.2, sp: 'banyan_sheet', rot: -0.35 },
     { x: -38.0, z: 96.0, h: 9.4, sp: 'bamboo_sheet', rot: 0.6 },
     { x: 38.5, z: 94.5, h: 5.8, sp: 'banana_palm_sheet', rot: -0.5 },
     { x: -28.0, z: 66.0, h: 8.8, sp: 'bamboo_sheet', rot: 0.9 },
@@ -603,7 +604,7 @@ export function buildDongHoArtworkScenery(
     { x: -94.0, z: -57.0, h: 9.6, sp: 'bamboo_sheet', rot: 0.4 },
     { x: -156.0, z: 8.0, h: 10.2, sp: 'bamboo_sheet', rot: 1.4 },
     { x: -148.0, z: 32.0, h: 9.4, sp: 'bamboo_sheet', rot: 1.8 },
-    { x: -108.0, z: 42.0, h: 12.6, sp: 'orig_banyan_065', rot: 2.5 },
+    { x: -108.0, z: 42.0, h: 12.6, sp: 'banyan_sheet', rot: 2.5 },
     { x: -72.0, z: 30.0, h: 5.8, sp: 'banana_palm_sheet', rot: 0.3 },
     { x: -64.0, z: -42.0, h: 8.6, sp: 'bamboo_sheet', rot: 0.6 },
 
@@ -657,17 +658,17 @@ export function buildDongHoArtworkScenery(
     // Zone 1 Village Cottages & Shrine flanking the grand village approach
     { x: -40.0, z: 112.0, h: 5.8, sp: 'thatched_cottage_sheet', rot: 0.45 },
     { x: 41.0, z: 110.0, h: 8.0, sp: 'village_shrine_sheet', rot: -0.45 },
-    { x: -48.0, z: 80.0, h: 5.6, sp: 'orig_house_065', rot: 0.8 },
+    { x: -48.0, z: 80.0, h: 5.6, sp: 'village_shrine_sheet', rot: 0.8 },
     { x: 48.0, z: 78.0, h: 5.6, sp: 'thatched_cottage_sheet', rot: -0.85 },
 
     // Zone 2 Outer village lanes
-    { x: -50.0, z: 10.0, h: 5.8, sp: 'orig_house_065', rot: 1.2 },
+    { x: -50.0, z: 10.0, h: 5.8, sp: 'village_shrine_sheet', rot: 1.2 },
     { x: 52.0, z: 8.0, h: 5.6, sp: 'thatched_cottage_sheet', rot: -1.2 },
 
     // Zone 3 Pastoral Thatched Cottages nestled along Đồng Lúa outer dyke
     { x: -136.0, z: -42.0, h: 6.2, sp: 'orig_cottage_169', rot: 0.7 },
     { x: -148.0, z: -6.0, h: 5.8, sp: 'thatched_cottage_sheet', rot: 1.45 },
-    { x: -120.0, z: 34.0, h: 6.0, sp: 'orig_house_065', rot: 2.85 },
+    { x: -120.0, z: 34.0, h: 6.0, sp: 'village_shrine_sheet', rot: 2.85 },
     { x: -76.0, z: 34.0, h: 5.6, sp: 'thatched_cottage_sheet', rot: 3.1 },
 
     // Zone 4 Eastern lakeside heritage shrine
@@ -675,7 +676,7 @@ export function buildDongHoArtworkScenery(
 
     // Zone 5 Scholar Garden Pavilion & Ancient House
     { x: -104.0, z: -106.0, h: 8.2, sp: 'village_shrine_sheet', rot: 1.2 },
-    { x: -30.0, z: -116.0, h: 5.8, sp: 'orig_house_065', rot: -0.8 },
+    { x: -30.0, z: -116.0, h: 5.8, sp: 'village_shrine_sheet', rot: -0.8 },
 
     // Zone 6 Epic Ridge Shrine
     { x: 104.0, z: -104.0, h: 8.4, sp: 'village_shrine_sheet', rot: -1.1 },
@@ -722,9 +723,9 @@ export function buildDongHoArtworkScenery(
   }[] = [
     { cx: MOON_REFLECTION_CENTER.x - 10, cz: MOON_REFLECTION_CENTER.y + 10, rx: 9.5, rz: 6.2, h: 3.25, sp: 'sampan_boat_sheet', speed: 0.19, phase: 0.2 },
     { cx: MOON_REFLECTION_CENTER.x + 16, cz: MOON_REFLECTION_CENTER.y - 6, rx: 10.5, rz: 7.2, h: 3.45, sp: 'sampan_boat_sheet', speed: -0.15, phase: 2.1 },
-    { cx: MOON_REFLECTION_CENTER.x + 4, cz: MOON_REFLECTION_CENTER.y - 22, rx: 12.0, rz: 6.5, h: 4.1, sp: 'orig_sailboats_120', speed: 0.12, phase: 4.0 },
+    { cx: MOON_REFLECTION_CENTER.x + 4, cz: MOON_REFLECTION_CENTER.y - 22, rx: 12.0, rz: 6.5, h: 4.1, sp: 'sampan_boat_sheet', speed: 0.12, phase: 4.0 },
     { cx: MOON_REFLECTION_CENTER.x - 18, cz: MOON_REFLECTION_CENTER.y - 16, rx: 8.2, rz: 5.5, h: 3.2, sp: 'sampan_boat_sheet', speed: 0.21, phase: 5.1 },
-    { cx: MOON_REFLECTION_CENTER.x + 24, cz: MOON_REFLECTION_CENTER.y + 18, rx: 9.5, rz: 6.0, h: 3.9, sp: 'orig_sailboats_120', speed: -0.13, phase: 1.3 },
+    { cx: MOON_REFLECTION_CENTER.x + 24, cz: MOON_REFLECTION_CENTER.y + 18, rx: 9.5, rz: 6.0, h: 3.9, sp: 'sampan_boat_sheet', speed: -0.13, phase: 1.3 },
     { cx: MOON_REFLECTION_CENTER.x - 2, cz: MOON_REFLECTION_CENTER.y + 24, rx: 11.0, rz: 5.8, h: 3.35, sp: 'sampan_boat_sheet', speed: 0.16, phase: 3.2 },
     // Majestic Bach Dang Dragon-Prow Warboats patrolling the outer eastern bay
     { cx: MOON_REFLECTION_CENTER.x + 26, cz: MOON_REFLECTION_CENTER.y - 22, rx: 11.5, rz: 7.5, h: 5.4, sp: 'dragon_warboat_sheet', speed: 0.10, phase: 0.8 },
@@ -794,9 +795,9 @@ export function buildDongHoArtworkScenery(
     // Zone 2 - Sân Đình ceremonial flowering courtyard trees
     { x: -20.5, z: -14.0, h: 6.4, sp: 'tu_quy_dao_sheet', rot: 0.3 },
     { x: 21.0, z: -14.0, h: 6.8, sp: 'tu_quy_tung_sheet', rot: -0.3 },
-    // Zone 6 - Núi Sử Thi ancient guardian pines
-    { x: 40.0, z: -128.0, h: 7.6, sp: 'tu_quy_tung_sheet', rot: 0.35 },
-    { x: 84.0, z: -128.0, h: 7.6, sp: 'tu_quy_tung_sheet', rot: -0.35 },
+    // Zone 6 - Núi Sử Thi ancient guardian pines (placed clear of the flanking peak skirts at x=44.5±11 and x=79.5±11.5)
+    { x: 31.0, z: -122.0, h: 7.6, sp: 'tu_quy_tung_sheet', rot: 0.35 },
+    { x: 93.0, z: -121.0, h: 7.6, sp: 'tu_quy_tung_sheet', rot: -0.35 },
   ];
 
   for (let i = 0; i < tuQuyPlacements.length; i++) {
@@ -1152,6 +1153,11 @@ export function buildDongHoArtworkScenery(
   let disposed = false;
 
   const loadAllScenerySprites = async () => {
+    const mobile = isMobileOrTabletDevice();
+    if (mobile) {
+      await new Promise((r) => setTimeout(r, 450));
+      if (disposed) return;
+    }
     const entries = Object.entries(SCENERY_SPRITE_SPECS) as [ScenerySpriteId, SpriteSourceSpec][];
     // Cache loaded HTMLImageElements by URL so shared sheets decode only ONCE
     const uniqueUrls = Array.from(new Set(entries.map(([, s]) => s.url)));
@@ -1179,7 +1185,7 @@ export function buildDongHoArtworkScenery(
       if (!img) continue;
 
       const cut = extractAutoDongHoCutout(img, {
-        maxDim: spec.maxDim,
+        maxDim: mobile ? Math.min(spec.maxDim, 256) : spec.maxDim,
         cropRect: spec.cropRect,
         tolerance: spec.tolerance,
         skipFrameDetection: spec.skipFrameDetection,
@@ -1189,7 +1195,7 @@ export function buildDongHoArtworkScenery(
 
       const tex = new THREE.CanvasTexture(cut.canvas);
       tex.colorSpace = THREE.SRGBColorSpace;
-      tex.anisotropy = maxAnisotropy;
+      tex.anisotropy = mobile ? Math.min(maxAnisotropy, 4) : maxAnisotropy;
       tex.minFilter = THREE.LinearMipmapLinearFilter;
       tex.magFilter = THREE.LinearFilter;
       tex.needsUpdate = true;
@@ -1206,8 +1212,8 @@ export function buildDongHoArtworkScenery(
         }
       }
 
-      // Yield a full frame between crops so startup stays silky 60 FPS
-      await new Promise((r) => setTimeout(r, 20));
+      // Yield between crops so startup stays silky 60 FPS (wider slice on mobile CPUs)
+      await new Promise((r) => setTimeout(r, mobile ? 160 : 20));
     }
   };
 

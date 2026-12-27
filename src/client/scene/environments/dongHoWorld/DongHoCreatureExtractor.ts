@@ -184,8 +184,8 @@ export const CREATURE_SPRITE_SPECS: Record<CreatureSpriteId, CreatureSpriteSpec>
     labelVi: 'Em Bé Phú Quý Ôm Vịt',
     sourceKind: 'direct_original_qc',
     imageUrl: '/assets/dongho/dh_027.png',
-    eraseRects: [{ x: 0.01, y: 0.01, w: 0.24, h: 0.29 }],
-    tolerance: 46,
+    eraseRects: [{ x: 0.04, y: 0.02, w: 0.155, h: 0.23 }],
+    tolerance: 42,
     inkGuardLuma: 108,
     minIslandRatio: 0.18,
     facesLeft: true,
@@ -314,13 +314,14 @@ export const CREATURE_SPRITE_SPECS: Record<CreatureSpriteId, CreatureSpriteSpec>
     labelVi: 'Bà Triệu Cưỡi Voi Trắng',
     sourceKind: 'direct_original_qc',
     imageUrl: '/assets/dongho/dh_006.png',
+    cropRect: { x: 0.02, y: 0.02, w: 0.96, h: 0.96 },
     eraseRects: [
       { x: 0.06, y: 0.32, w: 0.10, h: 0.10 },
       { x: 0.25, y: 0.86, w: 0.24, h: 0.14 },
       { x: 0.77, y: 0.84, w: 0.19, h: 0.16 },
     ],
-    tolerance: 44,
-    inkGuardLuma: 115,
+    tolerance: 68,
+    inkGuardLuma: 112,
     minIslandRatio: 0.2,
     facesLeft: false,
   },
@@ -452,8 +453,8 @@ export const CREATURE_SPRITE_SPECS: Record<CreatureSpriteId, CreatureSpriteSpec>
       { x: 0.04, y: 0.01, w: 0.36, h: 0.33 },
       { x: 0.02, y: 0.80, w: 0.96, h: 0.20 },
     ],
-    tolerance: 46,
-    inkGuardLuma: 110,
+    tolerance: 66,
+    inkGuardLuma: 108,
     minIslandRatio: 0.12,
     facesLeft: true,
   },
@@ -684,6 +685,8 @@ function buildCleanSpriteCanvas(
     }
   }
 
+  const isWarmPaperBg = !isPureWhiteBg && bgR - bgB >= 14;
+
   const isBgPixel = (p: number): boolean => {
     if (inkBarrier[p] === 1) return false;
     const i = p * 4;
@@ -693,6 +696,10 @@ function buildCleanSpriteCanvas(
     const b = data[i + 2];
     const luma = 0.299 * r + 0.587 * g + 0.114 * b;
     if (luma < spec.inkGuardLuma) return false;
+    if (isWarmPaperBg) {
+      const sat = Math.max(r, g, b) - Math.min(r, g, b);
+      if (luma > 218 && sat < 18 && r - b < 12) return false;
+    }
 
     const dr = r - bgR;
     const dg = g - bgG;
@@ -767,7 +774,7 @@ function buildCleanSpriteCanvas(
       const g = data[i + 1];
       const b = data[i + 2];
       const sat = Math.max(r, g, b) - Math.min(r, g, b);
-      return r > 234 && g > 234 && b > 234 && sat < 14;
+      return r > 224 && g > 224 && b > 224 && sat < 14;
     };
 
     for (let p = 0; p < total; p++) {

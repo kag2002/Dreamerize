@@ -109,19 +109,19 @@ export class DongHoWorldScene implements ISpace {
     this.boundCamera = camera ?? null;
 
     const headless = isHeadlessRenderer(renderer);
-    const fogHex = config?.fog?.color ?? '#F5CE86';
-    const fogDensity = config?.fog?.density ?? 0.0022;
+    const fogHex = config?.fog?.color ?? '#F7D2A2';
+    const fogDensity = config?.fog?.density ?? 0.0019;
 
     this.scene.background = new THREE.Color(fogHex);
     this.scene.fog = new THREE.FogExp2(fogHex, fogDensity);
     this.sharedUniforms.uFogColor.value.set(fogHex);
     this.sharedUniforms.uFogDensity.value = fogDensity;
 
-    const hemiLight = new THREE.HemisphereLight('#FFF5E0', '#B38E5D', 1.15);
+    const hemiLight = new THREE.HemisphereLight('#FFF3E2', '#C89A68', 1.22);
     this.scene.add(hemiLight);
 
-    const keyLight = new THREE.DirectionalLight('#FFF0D4', 1.25);
-    keyLight.position.set(70, 120, 85);
+    const keyLight = new THREE.DirectionalLight('#FFE6BA', 1.32);
+    keyLight.position.set(55, 88, -110);
     this.scene.add(keyLight);
 
     const maxAniso =

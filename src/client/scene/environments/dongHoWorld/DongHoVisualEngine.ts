@@ -66,9 +66,9 @@ export interface SharedWoodblockUniforms {
 export function createSharedWoodblockUniforms(): SharedWoodblockUniforms {
   return {
     uTime: { value: 0 },
-    uSunDir: { value: new THREE.Vector3(0.55, 0.78, 0.35).normalize() },
-    uFogColor: { value: new THREE.Color(DONG_HO_PALETTE.paperFog) },
-    uFogDensity: { value: 0.0026 },
+    uSunDir: { value: new THREE.Vector3(0.32, 0.42, -0.85).normalize() },
+    uFogColor: { value: new THREE.Color('#F7D2A2') },
+    uFogDensity: { value: 0.0019 },
     uPaperColor: { value: new THREE.Color(DONG_HO_PALETTE.paperLight) },
     uInkColor: { value: new THREE.Color(DONG_HO_PALETTE.ink) },
   };
@@ -735,10 +735,10 @@ export function createWoodblockWaterMaterial(
 }
 
 /**
- * Luminous Vietnamese Golden-Festival Giấy Điệp Sky Dome:
- * Transitions from warm saffron-marigold horizon through vermilion festival glow
- * into deep indigo-teal zenith with drifting woodblock auspicious clouds, giant
- * carved crimson-gold sun with radiating rays, and pearlescent vỏ điệp stars.
+ * Luminous Vietnamese Spring-Dawn Golden-Apricot & Pastel Rose-Lavender Sky Dome:
+ * Transitions from warm golden-apricot sunrise mist through dusty rose-peach into
+ * pastel lavender-blue zenith, with painterly golden-lit cumulus clouds, soft
+ * layered lavender-rose distant mountain silhouettes, and a radiant cream-gold sun.
  */
 export function createPaperSkyMaterial(
   shared: SharedWoodblockUniforms,
@@ -746,14 +746,17 @@ export function createPaperSkyMaterial(
   return new THREE.ShaderMaterial({
     uniforms: {
       uTime: shared.uTime,
-      uPaperHorizon: { value: new THREE.Color('#F5CE86') },
-      uSkyMid: { value: new THREE.Color('#C86D51') },
-      uPaperZenith: { value: new THREE.Color('#1F3F58') },
-      uSunColor: { value: new THREE.Color('#E34427') },
-      uSunGold: { value: new THREE.Color('#F9C74F') },
-      uCloudLight: { value: new THREE.Color('#FFF2D4') },
+      uPaperHorizon: { value: new THREE.Color('#FFCF82') },
+      uSkyMid: { value: new THREE.Color('#F29EA9') },
+      uPaperZenith: { value: new THREE.Color('#9EA2D8') },
+      uSunColor: { value: new THREE.Color('#FFFCE8') },
+      uSunGold: { value: new THREE.Color('#FFD266') },
+      uCloudLight: { value: new THREE.Color('#FFF2CE') },
+      uCloudShadow: { value: new THREE.Color('#D494AC') },
+      uMtnNear: { value: new THREE.Color('#B88AA8') },
+      uMtnFar: { value: new THREE.Color('#CFA2B8') },
       uInkColor: shared.uInkColor,
-      uSunPos: { value: new THREE.Vector3(0.32, 0.34, -0.88).normalize() },
+      uSunPos: { value: new THREE.Vector3(0.28, 0.21, -0.94).normalize() },
     },
     vertexShader: /* glsl */ `
       varying vec3 vDir;
@@ -770,6 +773,9 @@ export function createPaperSkyMaterial(
       uniform vec3 uSunColor;
       uniform vec3 uSunGold;
       uniform vec3 uCloudLight;
+      uniform vec3 uCloudShadow;
+      uniform vec3 uMtnNear;
+      uniform vec3 uMtnFar;
       uniform vec3 uInkColor;
       uniform vec3 uSunPos;
 
@@ -782,65 +788,74 @@ export function createPaperSkyMaterial(
         vec2 screenPos = gl_FragCoord.xy;
         vec3 sunDir = normalize(uSunPos);
 
-        float h = clamp(d.y * 1.25, 0.0, 1.0);
-        // Dramatic golden-festival sunset-to-indigo woodblock sky gradient
-        vec3 col = mix(uPaperHorizon, uSkyMid, smoothstep(0.02, 0.34, h));
-        col = mix(col, uPaperZenith, smoothstep(0.24, 0.88, h));
+        float h = clamp(d.y * 1.18, 0.0, 1.0);
+        // Luminous Spring-Dawn gradient: golden-apricot horizon -> peach-rose mid -> pastel lavender zenith
+        vec3 col = mix(uPaperHorizon, uSkyMid, smoothstep(0.03, 0.36, h));
+        col = mix(col, uPaperZenith, smoothstep(0.28, 0.88, h));
 
-        // Warm atmospheric sunset band concentrated toward the sun azimuth
+        // Broad warm golden-peach sunrise glow radiating across the lower sky
         float sunDot = dot(d, sunDir);
-        float sunGlowWide = pow(clamp(sunDot * 0.5 + 0.5, 0.0, 1.0), 4.0) * (1.0 - smoothstep(0.15, 0.72, h));
-        col = mix(col, uSunGold, sunGlowWide * 0.52);
+        float sunGlowWide = pow(clamp(sunDot * 0.5 + 0.5, 0.0, 1.0), 3.2) * (1.0 - smoothstep(0.18, 0.78, h));
+        float sunHalo = pow(clamp(sunDot, 0.0, 1.0), 14.0);
+        col = mix(col, uSunGold, sunGlowWide * 0.56);
+        col += uSunColor * sunHalo * 0.34;
 
-        // Radiating carved woodblock sunbeams
+        // Soft painterly golden sunrise rays
         float ang = atan(d.y - sunDir.y, d.x - sunDir.x);
-        float rays = pow(sin(ang * 14.0 + uTime * 0.08) * 0.5 + 0.5, 3.0);
-        float rayFade = smoothstep(0.75, 0.99, sunDot) * smoothstep(0.0, 0.14, d.y);
-        col += uSunGold * rays * rayFade * 0.24;
+        float rays = pow(sin(ang * 10.0 + uTime * 0.05) * 0.5 + 0.5, 3.0);
+        float rayFade = smoothstep(0.72, 0.99, sunDot) * smoothstep(0.0, 0.16, d.y);
+        col += uSunGold * rays * rayFade * 0.16;
 
-        // Seamless 360-degree drifting sky clouds (continuous 3D dome projection - zero atan seam!)
-        float driftAng = uTime * 0.008;
+        // Seamless 360-degree painterly cumulus clouds (warm cream-gold lit edges + rose-lavender shadows)
+        float driftAng = uTime * 0.0055;
         float dc = cos(driftAng);
         float ds = sin(driftAng);
         vec2 rotXZ = vec2(d.x * dc - d.z * ds, d.x * ds + d.z * dc);
-        vec2 skyPlane = rotXZ / (max(d.y, 0.05) + 0.38);
-        float c1 = dhNoise(skyPlane * 1.35 + vec2(uTime * 0.006, 0.0));
-        float c2 = dhNoise(skyPlane * 2.95 + vec2(-uTime * 0.004 + 4.1, 1.7));
-        float c3 = dhNoise(skyPlane * 5.8 + vec2(2.3, -3.1));
-        float cloudField = c1 * 0.55 + c2 * 0.30 + c3 * 0.15;
-        float cloudBand = smoothstep(0.05, 0.22, h) * (1.0 - smoothstep(0.50, 0.85, h));
-        float cloudMask = smoothstep(0.52, 0.70, cloudField) * cloudBand;
-        float cloudRim = smoothstep(0.50, 0.58, cloudField) * (1.0 - smoothstep(0.58, 0.68, cloudField)) * cloudBand;
-        vec3 cloudCol = mix(uCloudLight, uSunGold, 0.32 + sunGlowWide * 0.48);
-        col = mix(col, cloudCol, cloudMask * 0.74);
-        col = mix(col, mix(uSkyMid, uSunGold, 0.45), cloudRim * 0.22);
+        vec2 skyPlane = rotXZ / (max(d.y, 0.055) + 0.36);
+        float c1 = dhNoise(skyPlane * 1.25 + vec2(uTime * 0.005, 0.0));
+        float c2 = dhNoise(skyPlane * 2.65 + vec2(-uTime * 0.003 + 4.1, 1.7));
+        float c3 = dhNoise(skyPlane * 5.4 + vec2(2.3, -3.1));
+        float cloudField = c1 * 0.54 + c2 * 0.31 + c3 * 0.15;
+        float cloudBand = smoothstep(0.06, 0.24, h) * (1.0 - smoothstep(0.56, 0.90, h));
+        float cloudMask = smoothstep(0.49, 0.68, cloudField) * cloudBand;
+        float cloudLitEdge = smoothstep(0.48, 0.60, cloudField) * (1.0 - smoothstep(0.62, 0.74, cloudField)) * cloudBand;
+        vec3 cloudBase = mix(uCloudShadow, uCloudLight, 0.42 + sunGlowWide * 0.52);
+        vec3 cloudHighlight = mix(uCloudLight, uSunColor, 0.38 + sunHalo * 0.45);
+        col = mix(col, cloudBase, cloudMask * 0.72);
+        col = mix(col, cloudHighlight, cloudLitEdge * 0.42);
 
-        // Giant carved vermilion-gold Dong Ho sun disk
-        float sunDisk = smoothstep(0.9905, 0.9922, sunDot);
-        float sunRing = smoothstep(0.9882, 0.9898, sunDot) * (1.0 - sunDisk);
-        float sunAura = smoothstep(0.955, 0.990, sunDot) * (1.0 - sunDisk);
-        col = mix(col, uSunGold, sunAura * 0.55);
-        col = mix(col, uInkColor, sunRing * 0.75);
-        col = mix(col, mix(uSunColor, uSunGold, 0.28), sunDisk);
+        // Radiant cream-gold spring sunrise sun disk (soft luminous bloom, zero harsh ink outline)
+        float sunDisk = smoothstep(0.9912, 0.9938, sunDot);
+        float sunCorona = smoothstep(0.968, 0.992, sunDot) * (1.0 - sunDisk);
+        col = mix(col, uSunGold, sunCorona * 0.62);
+        col = mix(col, uSunColor, sunDisk * 0.96);
 
-        // Seamless 3D-projected Diep pearlescent stars twinkling in the upper indigo zenith (no atan seam, no squares)
-        if (h > 0.34) {
-          vec2 starPlane = d.xz / (max(d.y, 0.18) + 0.25) * 44.0;
-          vec2 starCell = floor(starPlane);
-          vec2 starLocal = fract(starPlane) - 0.5;
-          float starSeed = dhHash(starCell);
-          if (starSeed > 0.972) {
-            float starDist = length(starLocal);
-            float starDot = smoothstep(0.26, 0.04, starDist);
-            float twinkle = 0.55 + 0.45 * sin(uTime * 2.4 + starSeed * 62.0);
-            col += vec3(1.0, 0.93, 0.76) * starDot * twinkle * smoothstep(0.34, 0.76, h) * 0.85;
-          }
-        }
+        // Layered pastel lavender-rose distant mountain silhouettes veiled in golden valley mist
+        float az = atan(d.z, d.x);
+        float farRidge = 0.065 + 0.036 * sin(az * 3.0 + 0.7) + 0.022 * sin(az * 7.0 - 1.2) + 0.012 * cos(az * 13.0 + 0.4);
+        float nearRidge = 0.042 + 0.028 * sin(az * 4.0 - 0.9) + 0.018 * cos(az * 9.0 + 1.8) + 0.008 * sin(az * 17.0);
+        // Carve a gentle valley pass right under the sunrise sun so the sun sits nestled between peaks
+        float sunPass = pow(clamp(dot(normalize(vec2(d.x, d.z)), normalize(vec2(sunDir.x, sunDir.z))), 0.0, 1.0), 6.0);
+        farRidge *= (1.0 - sunPass * 0.48);
+        nearRidge *= (1.0 - sunPass * 0.55);
+
+        float farMask = smoothstep(farRidge + 0.008, farRidge - 0.006, d.y) * step(-0.02, d.y);
+        float nearMask = smoothstep(nearRidge + 0.006, nearRidge - 0.005, d.y) * step(-0.02, d.y);
+        float valleyMistFar = smoothstep(farRidge, 0.0, d.y);
+        float valleyMistNear = smoothstep(nearRidge, 0.0, d.y);
+        vec3 farMtnCol = mix(uMtnFar, uPaperHorizon, 0.36 + valleyMistFar * 0.48 + sunGlowWide * 0.22);
+        vec3 nearMtnCol = mix(uMtnNear, uPaperHorizon, 0.22 + valleyMistNear * 0.56 + sunGlowWide * 0.18);
+        col = mix(col, farMtnCol, farMask * 0.82);
+        col = mix(col, nearMtnCol, nearMask * 0.90);
+
+        // Soft golden-apricot horizon haze blending seamlessly into scene fog
+        float horizonMist = 1.0 - smoothstep(-0.02, 0.11, d.y);
+        col = mix(col, uPaperHorizon, horizonMist * 0.78);
 
         // Subtle Do-paper fiber texture & warm Diep sheen
-        float grain = doPaperFiber(screenPos) * 0.055;
-        col += vec3(grain * 0.95, grain * 0.9, grain * 0.78);
-        col += diepShellShimmer(screenPos, -d, d, 0.85) * 0.45;
+        float grain = doPaperFiber(screenPos) * 0.038;
+        col += vec3(grain * 0.95, grain * 0.9, grain * 0.82);
+        col += diepShellShimmer(screenPos, -d, d, 0.85) * 0.30;
 
         gl_FragColor = vec4(col, 1.0);
       }

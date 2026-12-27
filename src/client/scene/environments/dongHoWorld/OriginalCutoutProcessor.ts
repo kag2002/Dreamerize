@@ -6,6 +6,29 @@
  * Dong Ho woodblock prints with their own scanned artwork.
  */
 
+import {
+  buildLabPaperSurface,
+  buildSealedContourBarrier,
+  cleanMultiScrollGaps,
+  cleanTranslucentWatermark,
+  cleanWhiteOverlayWatermark,
+  clearFlatBackgroundSlabs,
+  clearFlatTrappedPaperPockets,
+  computeFourEdgeSubjectGuards,
+  computeInnerBorderlessCrop,
+  computeSobelGradient,
+  defringeCutoutEdges,
+  detectAndEraseWoodblockFrameBox,
+  erodePaleHaloEdges,
+  findDetachedCalligraphyAndDebris,
+  findDetachedDividerBars,
+  findPanelHeaderCutoffY,
+  floodSeedBgPoints,
+  recoverDarkOutlinedCavities,
+  recoverSilhouetteInteriors,
+  stripResidualFrameStubs,
+} from './DongHoCutoutCV';
+
 export interface NormalizedRect {
   x: number;
   y: number;
@@ -43,7 +66,16 @@ export function loadHtmlImage(src: string): Promise<HTMLImageElement> {
   const promise = new Promise<HTMLImageElement>((resolve, reject) => {
     const img = new Image();
     img.crossOrigin = 'anonymous';
-    img.onload = () => resolve(img);
+    img.onload = () => {
+      if (typeof img.decode === 'function') {
+        img.decode().then(
+          () => resolve(img),
+          () => resolve(img),
+        );
+      } else {
+        resolve(img);
+      }
+    };
     img.onerror = (err) => {
       _imagePromiseCache.delete(src);
       reject(err);
@@ -393,6 +425,56 @@ export interface AutoCutoutOptions {
   clearInteriorWhite?: 'all' | 'voids' | 'none';
   /** Also treat exterior-connected pure-white regions (luma > 234, sat < 18) as background paper (for two-tone wall+floor prints). */
   extraBgWhite?: boolean;
+  /** Also treat overexposed pale warm-white/pale-yellow scan paper (r>236, g>226, b>148, r-g<16) as exterior paper (e.g. dh_156). */
+  extraBgWarmWhite?: boolean;
+  /** Keep the full composition intact (for full-bleed landscape prints) with gentle deckled rounded corners and zero sky/water holes. */
+  keepFullFrame?: boolean;
+  /** Keep legitimate tiny floating subjects (e.g. bees in dh_005, swimming fish/frogs) instead of pruning detached ink specks. */
+  preserveSmallSubjects?: boolean;
+  /** Morphological silhouette closure radius (px) to recover unpainted white pig bodies / open-outline faces (e.g. 9-12). */
+  closeSilhouetteRadius?: number;
+  /** Optional 90-degree rotation for sideways source scans (e.g. dh_131). */
+  rotateDeg?: 0 | 90 | 180 | 270;
+  /** Optional normalized rectangles to erase into transparency before cutout (e.g. modern publisher stamps). */
+  eraseRects?: NormalizedRect[];
+  /** Enable interior vertical panel-divider erasure ONLY on 4-panel scroll sets (prevents comb-shredding non-scroll art!). */
+  splitPanelDividers?: boolean;
+  /** Opt-in trapped neutral-paper pocket cleaner for open-lattice motifs (swing ropes, floral wreaths, frog desks). */
+  clearTrappedPockets?: boolean;
+  /** For keepFullFrame 4-panel scrolls, knock out studio/wall background strips between and around scroll panels. */
+  cleanScrollGaps?: 'white' | 'white-strong' | 'white-gutters' | 'dark' | 'gray';
+  /** Optional localized normalized rect containing translucent stock-site text watermark to cleanly neutralize. */
+  watermarkRect?: NormalizedRect;
+  /** Opt-in stronger 2-pass dilated watermark cleanup (handles dusty-mauve + lavender anti-aliased strokes). */
+  watermarkStrong?: boolean;
+  /** Opt-in 3-pass extra-strong watermark cleanup for faint grey-lavender residue (e.g. dh_127). */
+  watermarkExtraStrong?: boolean;
+  /** Opt-in tight rect for bright white-overlay watermark text over dark pigments (e.g. dh_127 green piglet). */
+  watermarkWhiteRect?: NormalizedRect;
+  /** Optional normalized polygons to erase into transparency before cutout (e.g. curved stamps outside medallions). */
+  erasePolygons?: { x: number; y: number }[][];
+  /** Optional normalized polygons strictly protected as solid foreground (prevents glare/white-on-white hollowing). */
+  protectPolygons?: { x: number; y: number }[][];
+  /** Optional opt-in interior/exterior CIE-Lab BFS seed points (normalized 0..1) BEFORE Step 7 recovery. */
+  seedBgPoints?: { x: number; y: number; tol?: number; ignoreBarrier?: boolean }[];
+  /** Optional opt-in seed points executed AFTER Step 7B/7C recovery so trapped dark-outlined pockets stay permanently clear! */
+  postSeedBgPoints?: { x: number; y: number; tol?: number; ignoreBarrier?: boolean }[];
+  /** Optional opt-in flatness-verified slab cleaner (NEVER default-on; protects smooth skin/robes). */
+  clearFlatPaperSlabs?: boolean;
+  /** Opt-in chromaticity-band matcher for horizontal woven/brushed gold or orange Do paper scans (e.g. dh_016, dh_199). */
+  allowWovenPaperBg?: boolean;
+  /** Opt-in bright cyan-blue sky remover for vibrant folk prints (dh_109, dh_145) protecting indigo faces/waves. */
+  clearCyanSkyBg?: boolean;
+  /** Optional subtle 3px corner radius for keepFullFrame plates (avoids noticeable rounded notches on narrow vertical prints). */
+  sharpCorners?: boolean;
+  /** Optional 4-panel trapezoid perspective rectification for skewed framed scrolls (e.g. dh_099). */
+  rectifyScrollPanels?: { topL: number; topR: number; botL: number; botR: number; topY: number; botY: number }[];
+  /** Optional extra defringe passes (default 1). */
+  defringePasses?: number;
+  /** Optional opt-in pale halo edge erosion passes before defringe (default 0). */
+  erodeFringePasses?: number;
+  /** Optional opt-in 3x3 boundary alpha anti-aliasing pass for smoother silhouettes (default false). */
+  antiAliasEdge?: boolean;
 }
 
 /**
@@ -434,8 +516,12 @@ export function extractAutoDongHoCutout(
   const sh = Math.max(24, Math.min(natH - sy, Math.floor(crop.h * natH)));
 
   const scale = Math.min(1, maxDim / Math.max(sw, sh));
-  const w = Math.max(32, Math.round(sw * scale));
-  const h = Math.max(32, Math.round(sh * scale));
+  const rawW = Math.max(32, Math.round(sw * scale));
+  const rawH = Math.max(32, Math.round(sh * scale));
+  const rot = opts.rotateDeg ?? 0;
+  const swapAxes = rot === 90 || rot === 270;
+  const w = swapAxes ? rawH : rawW;
+  const h = swapAxes ? rawW : rawH;
 
   const work = document.createElement('canvas');
   work.width = w;
@@ -450,7 +536,266 @@ export function extractAutoDongHoCutout(
     };
   }
 
-  ctx.drawImage(img, sx, sy, sw, sh, 0, 0, w, h);
+  if (rot !== 0) {
+    ctx.save();
+    ctx.translate(w / 2, h / 2);
+    ctx.rotate((rot * Math.PI) / 180);
+    ctx.drawImage(img, sx, sy, sw, sh, -rawW / 2, -rawH / 2, rawW, rawH);
+    ctx.restore();
+  } else {
+    ctx.drawImage(img, sx, sy, sw, sh, 0, 0, w, h);
+  }
+
+  // Optional localized translucent watermark cleanup (e.g. faint "villages.vn" stamp on dh_092, dh_127)
+  if (opts.watermarkRect || opts.watermarkWhiteRect) {
+    const wmData = ctx.getImageData(0, 0, w, h);
+    if (opts.watermarkRect) {
+      cleanTranslucentWatermark(
+        wmData.data,
+        w,
+        h,
+        opts.watermarkRect,
+        Boolean(opts.watermarkStrong),
+        Boolean(opts.watermarkExtraStrong),
+      );
+    }
+    if (opts.watermarkWhiteRect) {
+      cleanWhiteOverlayWatermark(wmData.data, w, h, opts.watermarkWhiteRect);
+    }
+    ctx.putImageData(wmData, 0, 0);
+  }
+
+  // Optional pre-cutout rect & polygon erasure (e.g. removing modern publisher stamps or detached calligraphy blocks)
+  if (opts.eraseRects && opts.eraseRects.length > 0) {
+    for (const er of opts.eraseRects) {
+      const ex = Math.max(0, Math.floor(er.x * w));
+      const ey = Math.max(0, Math.floor(er.y * h));
+      const ew = Math.min(w - ex, Math.ceil(er.w * w));
+      const eh = Math.min(h - ey, Math.ceil(er.h * h));
+      ctx.clearRect(ex, ey, ew, eh);
+    }
+  }
+  if (opts.erasePolygons && opts.erasePolygons.length > 0) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'destination-out';
+    for (const poly of opts.erasePolygons) {
+      if (poly.length < 3) continue;
+      ctx.beginPath();
+      ctx.moveTo(poly[0].x * w, poly[0].y * h);
+      for (let k = 1; k < poly.length; k++) {
+        ctx.lineTo(poly[k].x * w, poly[k].y * h);
+      }
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // Multi-panel scroll extraction (Tứ Bình / Tứ Quý / Tố Nữ / Tứ Linh):
+  // When !keepFullFrame, rectify each panel individually, strip its own wooden/ink outer border frame,
+  // remove paper background cleanly per panel, and emit each panel as an independent borderless cutout!
+  if (opts.rectifyScrollPanels && opts.rectifyScrollPanels.length > 0 && !opts.keepFullFrame) {
+    const panels = opts.rectifyScrollPanels;
+    const extractedPieces: ExtractedSubjectPiece[] = [];
+    const panelMaxH = Math.min(maxDim, 420);
+
+    for (let pi = 0; pi < panels.length; pi++) {
+      const pn = panels[pi];
+      const srcW = Math.max(12, ((pn.topR - pn.topL + pn.botR - pn.botL) * 0.5) * natW);
+      const srcH = Math.max(24, (pn.botY - pn.topY) * natH);
+      const pAspect = srcW / Math.max(1, srcH);
+      const outH = Math.max(96, Math.min(panelMaxH, Math.round(srcH)));
+      const outW = Math.max(40, Math.round(outH * pAspect));
+
+      const pCanvas = document.createElement('canvas');
+      pCanvas.width = outW;
+      pCanvas.height = outH;
+      const pctx = pCanvas.getContext('2d', { willReadFrequently: true });
+      if (!pctx) continue;
+      pctx.imageSmoothingEnabled = true;
+      pctx.imageSmoothingQuality = 'high';
+
+      const yTopPx = pn.topY * natH;
+      const yBotPx = pn.botY * natH;
+      for (let ry = 0; ry < outH; ry++) {
+        const t = ry / Math.max(1, outH - 1);
+        const srcY = yTopPx + (yBotPx - yTopPx) * t;
+        const srcX1 = (pn.topL + (pn.botL - pn.topL) * t) * natW;
+        const srcX2 = (pn.topR + (pn.botR - pn.topR) * t) * natW;
+        pctx.drawImage(
+          img,
+          srcX1,
+          srcY,
+          Math.max(1, srcX2 - srcX1),
+          Math.max(1, (yBotPx - yTopPx) / outH + 0.5),
+          0,
+          ry,
+          outW,
+          1,
+        );
+      }
+
+      // Auto-strip solid dark wood/ink outer border bars + blank/calligraphy top header inside this panel
+      // Only run auto header-cutoff when panel rect still includes the full top scroll header (topY < 0.16)
+      const pBytes = pctx.getImageData(0, 0, outW, outH).data;
+      const inset = computeInnerBorderlessCrop(pBytes, outW, outH, 0.12);
+      const headerCut = pn.topY < 0.16 ? findPanelHeaderCutoffY(pBytes, outW, outH, 0.36) : 0;
+      const safeTop = pn.topY < 0.16 ? Math.max(inset.top, Math.min(inset.bottom - 24, headerCut)) : 0;
+      const cw = Math.max(16, inset.right - inset.left + 1);
+      const ch = Math.max(16, inset.bottom - safeTop + 1);
+      const cleanRectCanvas = document.createElement('canvas');
+      cleanRectCanvas.width = cw;
+      cleanRectCanvas.height = ch;
+      const cctx = cleanRectCanvas.getContext('2d');
+      if (cctx) {
+        cctx.drawImage(pCanvas, inset.left, safeTop, cw, ch, 0, 0, cw, ch);
+      }
+
+      const single = extractAutoDongHoCutout(
+        cleanRectCanvas as unknown as HTMLImageElement,
+        {
+          maxDim: Math.max(480, Math.max(outW, outH)),
+          maxSubjects: 1,
+          tolerance: opts.tolerance ?? 32,
+          clearInteriorWhite: opts.clearInteriorWhite ?? 'none',
+          closeSilhouetteRadius: opts.closeSilhouetteRadius ?? 4,
+          clearTrappedPockets: true,
+          clearFlatPaperSlabs: opts.clearFlatPaperSlabs,
+          allowWovenPaperBg: opts.allowWovenPaperBg,
+          defringePasses: opts.defringePasses ?? 2,
+          antiAliasEdge: true,
+          skipFrameDetection: opts.skipFrameDetection ?? pn.topY >= 0.16,
+          preserveSmallSubjects: opts.preserveSmallSubjects ?? false,
+        },
+      );
+      const pieceAspect = single.canvas.width / Math.max(1, single.canvas.height);
+      const relCenterX = panels.length > 1 ? pi / (panels.length - 1) - 0.5 : 0;
+      extractedPieces.push({
+        canvas: single.canvas,
+        aspect: pieceAspect,
+        relCenterX,
+        relHeight: 1.0,
+      });
+    }
+
+    if (extractedPieces.length > 0) {
+      const gapPx = 14;
+      const targetH = Math.max(...extractedPieces.map((p) => p.canvas.height));
+      const totalW =
+        extractedPieces.reduce((sum, p) => sum + p.canvas.width, 0) +
+        gapPx * (extractedPieces.length - 1);
+      const compCanvas = document.createElement('canvas');
+      compCanvas.width = Math.max(16, totalW);
+      compCanvas.height = Math.max(16, targetH);
+      const octx = compCanvas.getContext('2d');
+      if (octx) {
+        let cursorX = 0;
+        for (const p of extractedPieces) {
+          const dy = targetH - p.canvas.height;
+          octx.drawImage(p.canvas, cursorX, dy);
+          cursorX += p.canvas.width + gapPx;
+        }
+      }
+      const compAspect = compCanvas.width / Math.max(1, compCanvas.height);
+      return {
+        canvas: compCanvas,
+        aspect: compAspect,
+        qcPassed: true,
+        subjects: extractedPieces,
+      };
+    }
+  }
+
+  // Full-bleed landscape prints & 4-panel scrolls keep their authentic composition intact
+  // with subtle rounded deckled paper corners and optional inter-scroll studio backdrop cleanup.
+  if (opts.keepFullFrame) {
+    if (opts.rectifyScrollPanels && opts.rectifyScrollPanels.length > 0) {
+      const panels = opts.rectifyScrollPanels;
+      const gapPx = 10;
+      // Preserve true 1:1 source aspect ratio per panel (0% stretch!)
+      const avgSrcW =
+        panels.reduce((acc, pn) => acc + ((pn.topR - pn.topL + pn.botR - pn.botL) * 0.5) * natW, 0) /
+        panels.length;
+      const avgSrcH =
+        panels.reduce((acc, pn) => acc + (pn.botY - pn.topY) * natH, 0) / panels.length;
+      const panelAspect = avgSrcW / Math.max(1, avgSrcH);
+      const maxH = Math.min(maxDim, Math.round(avgSrcH));
+      let panelW = Math.max(40, Math.round(avgSrcW));
+      let outH = Math.max(64, Math.round(panelW / Math.max(0.18, panelAspect)));
+      if (outH > maxH) {
+        outH = maxH;
+        panelW = Math.max(40, Math.round(outH * panelAspect));
+      }
+      const outW = panelW * panels.length + gapPx * (panels.length - 1);
+      const rectCanvas = document.createElement('canvas');
+      rectCanvas.width = outW;
+      rectCanvas.height = outH;
+      const rctx = rectCanvas.getContext('2d', { willReadFrequently: true });
+      if (rctx) {
+        rctx.imageSmoothingEnabled = true;
+        rctx.imageSmoothingQuality = 'high';
+        for (let pi = 0; pi < panels.length; pi++) {
+          const pn = panels[pi];
+          const dstX = pi * (panelW + gapPx);
+          const yTopPx = pn.topY * natH;
+          const yBotPx = pn.botY * natH;
+          for (let ry = 0; ry < outH; ry++) {
+            const t = ry / Math.max(1, outH - 1);
+            const srcY = yTopPx + (yBotPx - yTopPx) * t;
+            const srcX1 = (pn.topL + (pn.botL - pn.topL) * t) * natW;
+            const srcX2 = (pn.topR + (pn.botR - pn.topR) * t) * natW;
+            rctx.drawImage(
+              img,
+              srcX1,
+              srcY,
+              Math.max(1, srcX2 - srcX1),
+              Math.max(1, (yBotPx - yTopPx) / outH + 0.5),
+              dstX,
+              ry,
+              panelW,
+              1,
+            );
+          }
+        }
+        const aspect = outW / Math.max(1, outH);
+        return {
+          canvas: rectCanvas,
+          aspect,
+          qcPassed: true,
+          subjects: [{ canvas: rectCanvas, aspect, relCenterX: 0, relHeight: 1 }],
+        };
+      }
+    }
+    const fd = ctx.getImageData(0, 0, w, h);
+    const bytes = fd.data;
+    if (opts.cleanScrollGaps) {
+      cleanMultiScrollGaps(bytes, w, h, opts.cleanScrollGaps);
+    }
+    const cornerR = opts.sharpCorners ? 3 : Math.max(8, Math.round(Math.min(w, h) * 0.028));
+    for (let py = 0; py < h; py++) {
+      for (let px = 0; px < w; px++) {
+        const dx = px < cornerR ? cornerR - px : px >= w - cornerR ? px - (w - 1 - cornerR) : 0;
+        const dy = py < cornerR ? cornerR - py : py >= h - cornerR ? py - (h - 1 - cornerR) : 0;
+        if (dx > 0 && dy > 0) {
+          const dist = Math.hypot(dx, dy);
+          if (dist > cornerR) {
+            bytes[(py * w + px) * 4 + 3] = 0;
+          } else if (dist > cornerR - 1.8) {
+            bytes[(py * w + px) * 4 + 3] = Math.round(((cornerR - dist) / 1.8) * 255);
+          }
+        }
+      }
+    }
+    ctx.putImageData(fd, 0, 0);
+    const aspect = w / Math.max(1, h);
+    return {
+      canvas: work,
+      aspect,
+      qcPassed: true,
+      subjects: [{ canvas: work, aspect, relCenterX: 0, relHeight: 1 }],
+    };
+  }
+
   const srcImgData = ctx.getImageData(0, 0, w, h);
   const src = srcImgData.data;
 
@@ -498,6 +843,31 @@ export function extractAutoDongHoCutout(
   const baseData = ictx.getImageData(0, 0, iw, ih);
   const origBytes = new Uint8ClampedArray(baseData.data);
   const total = iw * ih;
+
+  // Optional opt-in foreground protection mask (protects glare-affected or white-on-white subject regions)
+  let protectMask: Uint8Array | null = null;
+  if (opts.protectPolygons && opts.protectPolygons.length > 0) {
+    const pc = document.createElement('canvas');
+    pc.width = w;
+    pc.height = h;
+    const pctx = pc.getContext('2d', { willReadFrequently: true });
+    if (pctx) {
+      pctx.fillStyle = '#ffffff';
+      for (const poly of opts.protectPolygons) {
+        if (poly.length < 3) continue;
+        pctx.beginPath();
+        pctx.moveTo(poly[0].x * w, poly[0].y * h);
+        for (let k = 1; k < poly.length; k++) pctx.lineTo(poly[k].x * w, poly[k].y * h);
+        pctx.closePath();
+        pctx.fill();
+      }
+      const pBytes = pctx.getImageData(boxL, boxT, iw, ih).data;
+      protectMask = new Uint8Array(total);
+      for (let p = 0; p < total; p++) {
+        if (pBytes[p * 4 + 3] > 128) protectMask[p] = 1;
+      }
+    }
+  }
 
   // 2. Strip asymmetric dark charcoal/wood outer rim strips (0..8% deep) without touching vivid red/orange paper
   const borderErasedMask = new Uint8Array(total);
@@ -643,11 +1013,12 @@ export function extractAutoDongHoCutout(
     samplePixelsStats(makeRingCoords(0.022), 72) ??
     samplePixelsStats(makeRingCoords(0.06), 72) ??
     { r: 235, g: 220, b: 192, spread: 15 };
-  const innerSample = samplePixelsStats(makeRingCoords(0.065), 82);
-  const topSample = samplePixelsStats(makeSideCoords('top', 0.045), 90);
-  const leftSample = samplePixelsStats(makeSideCoords('left', 0.045), 90);
-  const rightSample = samplePixelsStats(makeSideCoords('right', 0.045), 90);
-  const cornerSamples = [0, 1, 2, 3].map((ci) => samplePixelsStats(makeSingleCornerCoords(ci), 72));
+  const innerSample = samplePixelsStats(makeRingCoords(0.065), 76);
+  const topSample = samplePixelsStats(makeSideCoords('top', 0.045), 78);
+  const bottomSample = samplePixelsStats(makeSideCoords('bottom', 0.045), 64);
+  const leftSample = samplePixelsStats(makeSideCoords('left', 0.045), 72);
+  const rightSample = samplePixelsStats(makeSideCoords('right', 0.045), 72);
+  const cornerSamples = [0, 1, 2, 3].map((ci) => samplePixelsStats(makeSingleCornerCoords(ci), 62));
 
   const outerSat =
     Math.max(outerSample.r, outerSample.g, outerSample.b) -
@@ -688,185 +1059,35 @@ export function extractAutoDongHoCutout(
     maxSpread: number,
     maxSat = 84,
   ) => {
-    if (!cand || cand.spread > maxSpread || bgPalette.length >= 6) return;
+    if (!cand || cand.spread > maxSpread || bgPalette.length >= 10) return;
     const luma = 0.299 * cand.r + 0.587 * cand.g + 0.114 * cand.b;
     const sat = Math.max(cand.r, cand.g, cand.b) - Math.min(cand.r, cand.g, cand.b);
-    if (luma < 82) return;
+    if (luma < 72) return;
     if (sat > maxSat && !(outerSat > 82)) return;
     if (!paperIsCoolPink && isCoolPinkSkin(cand)) return;
     for (const existing of bgPalette) {
-      if (Math.hypot(cand.r - existing.r, cand.g - existing.g, cand.b - existing.b) < 16) return;
+      if (Math.hypot(cand.r - existing.r, cand.g - existing.g, cand.b - existing.b) < 13) return;
     }
     bgPalette.push({ r: cand.r, g: cand.g, b: cand.b });
   };
 
   if (!opts.skipFrameDetection && !isPureWhiteBg) {
-    for (const cs of cornerSamples) pushUniqueBg(cs, 26, 48);
-    pushUniqueBg(innerSample, 34, 88);
-    if (topSample && topSample.spread < 34) {
+    for (const cs of cornerSamples) pushUniqueBg(cs, 40, 62);
+    pushUniqueBg(innerSample, 36, 90);
+    if (topSample && topSample.spread < 36) {
       const tLuma = 0.299 * topSample.r + 0.587 * topSample.g + 0.114 * topSample.b;
-      pushUniqueBg(topSample, 34, tLuma > 195 ? 115 : 86);
+      pushUniqueBg(topSample, 36, tLuma > 195 ? 115 : 88);
     }
-    pushUniqueBg(leftSample, 30, 88);
-    pushUniqueBg(rightSample, 30, 88);
+    pushUniqueBg(bottomSample, 38, paperIsCoolPink ? 118 : 88);
+    pushUniqueBg(leftSample, 34, 88);
+    pushUniqueBg(rightSample, 34, 88);
   }
 
-  // 4. Pixel-level Thin Straight Woodblock Border & 4-Panel Interior Divider Eraser
-  //    Catches dark ink, gray, and muted colored rectangular borders along outer 26% margins,
-  //    PLUS vertical panel-divider bars running down the middle of Tứ Bình / Tứ Quý scrolls (e.g. dh_132, dh_183).
+  // 4. True Rectangular Woodblock Frame-Box Detector & Eraser (v4 - ZERO comb-shredding!):
+  //    Erases outer woodblock frames at any depth (0..28%) ONLY when outer margin purity >= 72%,
+  //    guaranteeing zero vertical/horizontal slicing of feathers, wings, pig backs, or serpent coils.
   if (!opts.skipFrameDetection) {
-    const isFrameStroke = (px: number, py: number, allowColored = false): boolean => {
-      if (px < 0 || px >= iw || py < 0 || py >= ih) return false;
-      const i = (py * iw + px) * 4;
-      if (origBytes[i + 3] < 140) return false;
-      const r = origBytes[i];
-      const g = origBytes[i + 1];
-      const b = origBytes[i + 2];
-      const luma = 0.299 * r + 0.587 * g + 0.114 * b;
-      const sat = Math.max(r, g, b) - Math.min(r, g, b);
-      if ((luma < 126 && sat < 64) || (sat < 24 && luma < outerLuma - 24 && luma < 176)) {
-        return true;
-      }
-      if (allowColored && luma < 158 && Math.abs(luma - outerLuma) > 26) {
-        return true;
-      }
-      return false;
-    };
-
-    const maxThick = Math.max(6, Math.min(12, Math.round(Math.min(iw, ih) * 0.032)));
-    const mY = Math.floor(ih * 0.26);
-    const mX = Math.floor(iw * 0.26);
-    const outerRimY = Math.floor(ih * 0.10);
-    const outerRimX = Math.floor(iw * 0.10);
-
-    const scanAndEraseRow = (y: number, allowColored: boolean) => {
-      let run = 0;
-      let maxRun = 0;
-      let totalHits = 0;
-      for (let x = 0; x < iw; x++) {
-        if (
-          isFrameStroke(x, y, allowColored) ||
-          isFrameStroke(x, y - 1, allowColored) ||
-          isFrameStroke(x, y + 1, allowColored)
-        ) {
-          run++;
-          totalHits++;
-          if (run > maxRun) maxRun = run;
-        } else {
-          run = 0;
-        }
-      }
-      if (maxRun < iw * 0.34 && totalHits < iw * 0.54) return;
-
-      for (let x = 0; x < iw; x++) {
-        if (!isFrameStroke(x, y, allowColored)) continue;
-        let up = 0;
-        let dn = 0;
-        while (up <= maxThick + 2 && y - up >= 0 && isFrameStroke(x, y - up, allowColored)) up++;
-        while (dn <= maxThick + 2 && y + dn < ih && isFrameStroke(x, y + dn, allowColored)) dn++;
-        if (up + dn - 1 <= maxThick) {
-          borderErasedMask[y * iw + x] = 1;
-        }
-      }
-    };
-
-    const scanAndEraseCol = (x: number, allowColored: boolean, minRunFrac = 0.34) => {
-      let run = 0;
-      let maxRun = 0;
-      let totalHits = 0;
-      for (let y = 0; y < ih; y++) {
-        if (
-          isFrameStroke(x, y, allowColored) ||
-          isFrameStroke(x - 1, y, allowColored) ||
-          isFrameStroke(x + 1, y, allowColored)
-        ) {
-          run++;
-          totalHits++;
-          if (run > maxRun) maxRun = run;
-        } else {
-          run = 0;
-        }
-      }
-      if (maxRun < ih * minRunFrac && totalHits < ih * (minRunFrac + 0.20)) return;
-
-      for (let y = 0; y < ih; y++) {
-        if (!isFrameStroke(x, y, allowColored)) continue;
-        let lt = 0;
-        let rt = 0;
-        while (lt <= maxThick + 2 && x - lt >= 0 && isFrameStroke(x - lt, y, allowColored)) lt++;
-        while (rt <= maxThick + 2 && x + rt < iw && isFrameStroke(x + rt, y, allowColored)) rt++;
-        if (lt + rt - 1 <= maxThick) {
-          borderErasedMask[y * iw + x] = 1;
-        }
-      }
-    };
-
-    for (let d = 0; d < mY; d++) {
-      const colOk = d < outerRimY;
-      scanAndEraseRow(d, colOk);
-      scanAndEraseRow(ih - 1 - d, colOk);
-    }
-    for (let d = 0; d < mX; d++) {
-      const colOk = d < outerRimX;
-      scanAndEraseCol(d, colOk, 0.34);
-      scanAndEraseCol(iw - 1 - d, colOk, 0.34);
-    }
-
-    // Interior vertical panel-divider scanner (catches center/quarter scroll frame dividers on dh_132, dh_183)
-    const divStartX = Math.floor(iw * 0.16);
-    const divEndX = Math.floor(iw * 0.84);
-    const erasedDividerCols = new Uint8Array(iw);
-    for (let x = divStartX; x <= divEndX; x++) {
-      let run = 0;
-      let maxRun = 0;
-      for (let y = 0; y < ih; y++) {
-        if (isFrameStroke(x, y, false)) {
-          run++;
-          if (run > maxRun) maxRun = run;
-        } else {
-          run = 0;
-        }
-      }
-      if (maxRun >= ih * 0.45) {
-        const effThick =
-          maxRun >= ih * 0.80
-            ? Math.max(maxThick + 8, Math.round(iw * 0.058))
-            : maxRun >= ih * 0.56
-              ? maxThick + 2
-              : Math.max(4, Math.min(7, maxThick));
-        let erasedInCol = 0;
-        for (let y = 0; y < ih; y++) {
-          if (!isFrameStroke(x, y, false)) continue;
-          let lt = 0;
-          let rt = 0;
-          while (lt <= effThick + 2 && x - lt >= 0 && isFrameStroke(x - lt, y, false)) lt++;
-          while (rt <= effThick + 2 && x + rt < iw && isFrameStroke(x + rt, y, false)) rt++;
-          if (lt + rt - 1 <= effThick) {
-            borderErasedMask[y * iw + x] = 1;
-            erasedInCol++;
-          }
-        }
-        if (erasedInCol >= ih * 0.40) erasedDividerCols[x] = 1;
-      }
-    }
-    // Also clear narrow white/gray vertical gutter strips (<= 10px wide) trapped right next to/between panel dividers
-    for (let x = divStartX; x <= divEndX; x++) {
-      if (erasedDividerCols[x] === 1) continue;
-      let leftDiv = false;
-      let rightDiv = false;
-      for (let dx = 1; dx <= 8; dx++) {
-        if (x - dx >= 0 && erasedDividerCols[x - dx] === 1) leftDiv = true;
-        if (x + dx < iw && erasedDividerCols[x + dx] === 1) rightDiv = true;
-      }
-      if (leftDiv && rightDiv) {
-        for (let y = 0; y < ih; y++) {
-          const i = (y * iw + x) * 4;
-          const luma = 0.299 * origBytes[i] + 0.587 * origBytes[i + 1] + 0.114 * origBytes[i + 2];
-          const sat = Math.max(origBytes[i], origBytes[i + 1], origBytes[i + 2]) - Math.min(origBytes[i], origBytes[i + 1], origBytes[i + 2]);
-          if (luma > 150 && sat < 35) borderErasedMask[y * iw + x] = 1;
-        }
-      }
-    }
+    detectAndEraseWoodblockFrameBox(origBytes, borderErasedMask, bgPalette, iw, ih, outerLuma);
   }
 
   const queue = new Int32Array(total);
@@ -885,56 +1106,14 @@ export function extractAutoDongHoCutout(
     lumaSum: number;
   }
 
-  // 5. Saturation-Aware Morphological 1-2px Ink-Contour Barrier (BOTH pure-white sheets & original scans)
-  //    Only low-saturation charcoal/black woodblock ink forms the barrier (never vivid red paper!),
-  //    sealing 1-2px hairline breaks in face/body contours so exterior BFS cannot leak into faces!
-  const inkBarrier = new Uint8Array(total);
-  if (clearInteriorMode !== 'all') {
-    const rawInk = new Uint8Array(total);
-    const inkLumaMax =
-      outerLuma < 145 ? 88 : Math.min(136, Math.max(114, Math.round(outerLuma - 34)));
-    for (let p = 0; p < total; p++) {
-      if (borderErasedMask[p] === 1) continue;
-      const i = p * 4;
-      if (origBytes[i + 3] < 140) continue;
-      const r = origBytes[i];
-      const g = origBytes[i + 1];
-      const b = origBytes[i + 2];
-      const luma = 0.299 * r + 0.587 * g + 0.114 * b;
-      const sat = Math.max(r, g, b) - Math.min(r, g, b);
-      // Protect both dark woodblock ink lines AND distinct pigmented outlines (brown/green/vermilion/indigo)
-      if ((luma < inkLumaMax + 16 && sat < 64) || (outerSat < 28 && sat > 40 && luma < 185)) {
-        rawInk[p] = 1;
-      }
-    }
-    for (let py = 3; py < ih - 3; py++) {
-      const row = py * iw;
-      for (let px = 3; px < iw - 3; px++) {
-        const p = row + px;
-        if (rawInk[p] === 1) {
-          inkBarrier[p] = 1;
-          continue;
-        }
-        // Bridge 1-3px faded woodblock contour gaps so exterior BFS never leaks into faces, jars, or books
-        if (
-          (rawInk[p - 1] === 1 && rawInk[p + 1] === 1) ||
-          (rawInk[p - iw] === 1 && rawInk[p + iw] === 1) ||
-          (rawInk[p - iw - 1] === 1 && rawInk[p + iw + 1] === 1) ||
-          (rawInk[p - iw + 1] === 1 && rawInk[p + iw - 1] === 1) ||
-          (rawInk[p - 2] === 1 && (rawInk[p + 1] === 1 || rawInk[p + 2] === 1)) ||
-          (rawInk[p - 1] === 1 && rawInk[p + 2] === 1) ||
-          (rawInk[p - 2 * iw] === 1 && (rawInk[p + iw] === 1 || rawInk[p + 2 * iw] === 1)) ||
-          (rawInk[p - iw] === 1 && rawInk[p + 2 * iw] === 1) ||
-          (rawInk[p - 3] === 1 && rawInk[p + 1] === 1) ||
-          (rawInk[p - 1] === 1 && rawInk[p + 3] === 1) ||
-          (rawInk[p - 3 * iw] === 1 && rawInk[p + iw] === 1) ||
-          (rawInk[p - iw] === 1 && rawInk[p + 3 * iw] === 1)
-        ) {
-          inkBarrier[p] = 1;
-        }
-      }
-    }
-  }
+  // 5. Perceptual Sobel + 8-Direction Morphologically Sealed Ink-Contour Barrier:
+  //    Captures dark ink, pigmented outlines, and strong color-boundary edges, bridging 1-4px
+  //    hairline breaks across all 8 directions so exterior BFS cannot leak into faces or white pigs.
+  const gradMag = computeSobelGradient(origBytes, iw, ih);
+  const inkBarrier =
+    clearInteriorMode !== 'all'
+      ? buildSealedContourBarrier(origBytes, borderErasedMask, gradMag, iw, ih, outerLuma, outerSat)
+      : new Uint8Array(total);
 
   const runPass = (
     tolerance: number,
@@ -950,10 +1129,9 @@ export function extractAutoDongHoCutout(
 
     const isNeutralPaper = outerSat < 16 && !paperIsCoolPink;
     const isVividPaper = outerSat > 82;
-    const effectiveTol = Math.min(tolerance, 34);
-    const tolSq = effectiveTol * effectiveTol * 3;
-    const featherSq = (effectiveTol + 18) * (effectiveTol + 18) * 3;
+    const effectiveTol = opts.tolerance !== undefined ? Math.min(opts.tolerance, 62) : Math.min(tolerance, 34);
     const inkGuardLuma = isPureWhiteBg ? 112 : isVividPaper ? 74 : outerLuma < 155 ? 82 : 112;
+    const labSurface = buildLabPaperSurface(bgPalette, cornerSamples, iw, ih, paperIsCoolPink);
 
     // Chroma-locked, luminance-adaptive paper matcher:
     // - Tightly locks hue differences (Δrg, Δgb, Δrb) so yellow/beige paper NEVER eats rosy-pink faces!
@@ -964,6 +1142,19 @@ export function extractAutoDongHoCutout(
 
       // Hard rosy-pink skin guard when paper itself is non-pink
       if (!paperIsCoolPink && r > 195 && r - g >= 9 && b >= g - 4) return false;
+
+      // Hard cool-white subject guard when paper itself is distinctly warm cream/tan/amber/orange
+      // (protects white cat fur in dh_166, white horse/monkey/foreheads on aged yellow paper!)
+      if (!isPureWhiteBg && luma > 218 && sat < 18 && r - b < 12) {
+        let anyCoolPaper = false;
+        for (let k = 0; k < bgPalette.length; k++) {
+          if (bgPalette[k].r - bgPalette[k].b < 16) {
+            anyCoolPaper = true;
+            break;
+          }
+        }
+        if (!anyCoolPaper) return false;
+      }
 
       for (let k = 0; k < bgPalette.length; k++) {
         const ref = bgPalette[k];
@@ -1012,6 +1203,7 @@ export function extractAutoDongHoCutout(
     };
 
     const isPaper = (p: number): boolean => {
+      if (protectMask && protectMask[p] === 1) return false;
       if (borderErasedMask[p] === 1) return true;
       if (inkBarrier[p] === 1) return false;
       const i = p * 4;
@@ -1023,7 +1215,35 @@ export function extractAutoDongHoCutout(
       const sat = Math.max(r, g, b) - Math.min(r, g, b);
       if (luma < inkGuardLuma && sat < 65) return false;
       if (opts.extraBgWhite && luma > 224 && sat < 26) return true;
-      return matchesAnyPaper(r, g, b, 1.0);
+      if (opts.extraBgWarmWhite && r > 222 && g > 210 && b > 96 && r - g < 18) return true;
+      if (opts.allowWovenPaperBg && luma > 108 && sat >= 42) {
+        const sum = Math.max(1, r + g + b);
+        const rn = r / sum;
+        const gn = g / sum;
+        const bn = b / sum;
+        for (let k = 0; k < bgPalette.length; k++) {
+          const ref = bgPalette[k];
+          const refSat = Math.max(ref.r, ref.g, ref.b) - Math.min(ref.r, ref.g, ref.b);
+          const refLuma = 0.299 * ref.r + 0.587 * ref.g + 0.114 * ref.b;
+          if (refSat < 42) continue;
+          const rSum = Math.max(1, ref.r + ref.g + ref.b);
+          if (
+            Math.abs(rn - ref.r / rSum) <= 0.055 &&
+            Math.abs(gn - ref.g / rSum) <= 0.055 &&
+            Math.abs(bn - ref.b / rSum) <= 0.055 &&
+            Math.abs(luma - refLuma) <= 72
+          ) {
+            return true;
+          }
+        }
+      }
+      if (matchesAnyPaper(r, g, b, 1.0)) return true;
+      if (!isPureWhiteBg && !isVividPaper && labSurface.hasBilinear) {
+        const px = p % iw;
+        const py = (p - px) / iw;
+        return labSurface.matchesLocalPaper(px, py, r, g, b, Math.min(1.15, effectiveTol / 30));
+      }
+      return false;
     };
 
     // Strict neutral-vignette smooth continuation (silver/gray shaded scans like dh_029 & dh_152)
@@ -1049,62 +1269,22 @@ export function extractAutoDongHoCutout(
       return stepMax <= 10;
     };
 
-    // Cropped-Portrait Top/Bottom Seed Guard:
-    // Prevents exterior BFS from seeding directly into a character's bald head/forehead or leg
-    // that touches y=0 or y=ih-1 (e.g., Vinh Hoa / Phu Quy baby portraits).
-    const isTopBottomInsideCroppedSubject = (px: number, isTop: boolean): boolean => {
-      if (isPureWhiteBg) return false;
-      if (px < iw * 0.14 || px > iw * 0.86) return false;
-      const bandDepth = Math.max(8, Math.floor(ih * 0.08));
-      const yStart = isTop ? 0 : Math.max(0, ih - 1 - bandDepth);
-      const yEnd = isTop ? Math.min(ih - 1, bandDepth) : ih - 1;
-      let blockedLeft = false;
-      let blockedRight = false;
-      const minXScan = Math.floor(iw * 0.04);
-      const maxXScan = Math.floor(iw * 0.96);
-      for (let x = px - 1; x >= minXScan; x--) {
-        let wall = false;
-        for (let y = yStart; y <= yEnd; y++) {
-          const p = y * iw + x;
-          if (origBytes[p * 4 + 3] >= 160 && (inkBarrier[p] === 1 || !isPaper(p))) {
-            wall = true;
-            break;
-          }
-        }
-        if (wall) {
-          blockedLeft = true;
-          break;
-        }
-      }
-      if (!blockedLeft) return false;
-      for (let x = px + 1; x <= maxXScan; x++) {
-        let wall = false;
-        for (let y = yStart; y <= yEnd; y++) {
-          const p = y * iw + x;
-          if (origBytes[p * 4 + 3] >= 160 && (inkBarrier[p] === 1 || !isPaper(p))) {
-            wall = true;
-            break;
-          }
-        }
-        if (wall) {
-          blockedRight = true;
-          break;
-        }
-      }
-      return blockedLeft && blockedRight;
-    };
-
-    // Precompute cropped-portrait forbidden top/bottom zones so transparent deckled edges above a head
-    // cannot sneak a BFS wave straight into a cropped forehead either!
-    const croppedTopBlocked = new Uint8Array(iw);
-    const croppedBotBlocked = new Uint8Array(iw);
-    if (!isPureWhiteBg) {
-      for (let x = 0; x < iw; x++) {
-        if (isTopBottomInsideCroppedSubject(x, true)) croppedTopBlocked[x] = 1;
-        if (isTopBottomInsideCroppedSubject(x, false)) croppedBotBlocked[x] = 1;
-      }
-    }
+    // 4-Edge Cropped-Subject Seed Guard (top, bottom, left, right):
+    // Prevents exterior BFS from seeding directly into cropped foreheads, white pigs, or garments touching edges.
+    const edgeGuards = computeFourEdgeSubjectGuards(
+      origBytes,
+      inkBarrier,
+      isPaper,
+      iw,
+      ih,
+      isPureWhiteBg,
+    );
+    const croppedTopBlocked = edgeGuards.top;
+    const croppedBotBlocked = edgeGuards.bot;
+    const croppedLeftBlocked = edgeGuards.left;
+    const croppedRightBlocked = edgeGuards.right;
     const rimGuardH = Math.max(4, Math.floor(ih * 0.045));
+    const rimGuardW = Math.max(4, Math.floor(iw * 0.045));
 
     let head = 0;
     let tail = 0;
@@ -1128,10 +1308,14 @@ export function extractAutoDongHoCutout(
       }
     }
     for (let y = 1; y < ih - 1; y++) {
-      seed(0, y);
-      seed(iw - 1, y);
-      seed(1, y);
-      seed(iw - 2, y);
+      if (croppedLeftBlocked[y] === 0) {
+        seed(0, y);
+        seed(1, y);
+      }
+      if (croppedRightBlocked[y] === 0) {
+        seed(iw - 1, y);
+        seed(iw - 2, y);
+      }
     }
     for (let p = 0; p < total; p++) {
       if (borderErasedMask[p] === 1 && bgMask[p] === 0) {
@@ -1141,12 +1325,14 @@ export function extractAutoDongHoCutout(
     }
 
     const canBfsStep = (fromP: number, toP: number): boolean => {
-      // Prevent transparent deckled rim above a top/bottom-cropped forehead from sneaking sideways into the head
+      // Prevent transparent deckled rim next to a cropped subject edge from sneaking sideways into the subject
       if (origBytes[fromP * 4 + 3] < 80 && origBytes[toP * 4 + 3] >= 160) {
         const tx = toP % iw;
         const ty = (toP - tx) / iw;
         if (ty < rimGuardH && croppedTopBlocked[tx] === 1) return false;
         if (ty >= ih - rimGuardH && croppedBotBlocked[tx] === 1) return false;
+        if (tx < rimGuardW && croppedLeftBlocked[ty] === 1) return false;
+        if (tx >= iw - rimGuardW && croppedRightBlocked[ty] === 1) return false;
       }
       return isSmoothPaperStep(fromP, toP);
     };
@@ -1173,6 +1359,14 @@ export function extractAutoDongHoCutout(
         queue[tail++] = p + iw;
       }
     }
+
+    // Track dominant inner/outer paper reference for flatness-verified trapped pocket clearing (Step 5C)
+    let pocketPaperRef: { r: number; g: number; b: number } = bgPalette[0] ?? {
+      r: outerSample.r,
+      g: outerSample.g,
+      b: outerSample.b,
+    };
+    let pocketIsVivid = isVividPaper;
 
     // 5B. POST-FRAME INNER-MARGIN PAPER RE-SAMPLING & PEEL:
     //     When a scan had a white outer margin surrounding a black frame box enclosing a colored/cream
@@ -1201,7 +1395,7 @@ export function extractAutoDongHoCutout(
       const bw = bMaxX - bMinX + 1;
       const bh = bMaxY - bMinY + 1;
       const bboxFill = remOpaque / Math.max(1, bw * bh);
-      if (bw > 24 && bh > 24 && (bboxFill > 0.54 || remOpaque / total > 0.56)) {
+      if (bw > 24 && bh > 24 && (bboxFill > 0.42 || remOpaque / total > 0.44)) {
         const insX = Math.max(2, Math.min(8, Math.floor(bw * 0.03)));
         const insY = Math.max(2, Math.min(8, Math.floor(bh * 0.03)));
         const perimCoords: number[] = [];
@@ -1262,14 +1456,21 @@ export function extractAutoDongHoCutout(
           const medLuma = 0.299 * medR + 0.587 * medG + 0.114 * medB;
           const medSat = Math.max(medR, medG, medB) - Math.min(medR, medG, medB);
 
-          // Verify high consensus around the dominant inner paper color (strictly low-sat paper/cream, NEVER golden rice fields!)
+          // Verify high consensus around the dominant inner paper color:
+          // Supports BOTH neutral/cream inner paper (consensus >= 28%) AND vivid flat orange/yellow/pink
+          // woodblock backgrounds trapped inside thin scan borders (e.g. dh_102, dh_086, dh_071, consensus >= 36%).
           let matchCnt = 0;
+          const isVividInner = medSat >= 66;
+          const matchRad = isVividInner ? 44 : 34;
           for (let k = 0; k < flatR.length; k++) {
-            if (Math.hypot(flatR[k] - medR, flatG[k] - medG, flatB[k] - medB) <= 34) matchCnt++;
+            if (Math.hypot(flatR[k] - medR, flatG[k] - medG, flatB[k] - medB) <= matchRad) matchCnt++;
           }
           const consensusFrac = matchCnt / Math.max(1, totalPerimSamples);
+          const innerConsensusOk = isVividInner
+            ? consensusFrac >= 0.36 && medLuma > 118
+            : consensusFrac >= 0.28 && medLuma > 162;
 
-          if (consensusFrac >= 0.28 && medLuma > 162 && medSat < 66) {
+          if (innerConsensusOk) {
             // Check it's not already in bgPalette
             let alreadyKnown = false;
             for (const ref of bgPalette) {
@@ -1281,8 +1482,11 @@ export function extractAutoDongHoCutout(
             if (!alreadyKnown && bgPalette.length < 7) {
               bgPalette.push({ r: medR, g: medG, b: medB });
             }
+            pocketPaperRef = { r: medR, g: medG, b: medB };
+            if (isVividInner) pocketIsVivid = true;
 
             const matchesInnerPaper = (p: number): boolean => {
+              if (protectMask && protectMask[p] === 1) return false;
               if (inkBarrier[p] === 1) return false;
               const ci = p * 4;
               if (data[ci + 3] < 80) return true;
@@ -1291,14 +1495,19 @@ export function extractAutoDongHoCutout(
               const b = data[ci + 2];
               const luma = 0.299 * r + 0.587 * g + 0.114 * b;
               const sat = Math.max(r, g, b) - Math.min(r, g, b);
-              if (luma < inkGuardLuma && sat < 65) return false;
-              if (!paperIsCoolPink && r > 195 && r - g >= 9 && b >= g - 4) return false;
+              if (luma < (isVividInner ? 84 : inkGuardLuma) && sat < 65) return false;
+              if (!isVividInner && !paperIsCoolPink && r > 195 && r - g >= 9 && b >= g - 4) return false;
+              // For vivid orange/yellow/pink backgrounds, protect cool pale skin (low sat, bright warm-neutral)
+              if (isVividInner && luma > 205 && sat < 36) return false;
               const maxChromaDiff = Math.max(
                 Math.abs(r - g - (medR - medG)),
                 Math.abs(g - b - (medG - medB)),
                 Math.abs(r - b - (medR - medB)),
               );
               const d = Math.hypot(r - medR, g - medG, b - medB);
+              if (isVividInner) {
+                return maxChromaDiff <= 50 && d <= 68;
+              }
               return maxChromaDiff <= (medSat < 32 ? 22 : 30) && d <= 44;
             };
 
@@ -1329,6 +1538,16 @@ export function extractAutoDongHoCutout(
               trySeedInner(bMinY * iw + px);
               trySeedInner(bMaxY * iw + px);
             }
+            // Also seed EVERY exposed pixel directly adjacent to removed bgMask/erased frame (peels trapped inner corners like dh_134!)
+            for (let py = Math.max(1, bMinY); py <= Math.min(ih - 2, bMaxY); py++) {
+              const row = py * iw;
+              for (let px = Math.max(1, bMinX); px <= Math.min(iw - 2, bMaxX); px++) {
+                const p = row + px;
+                if (bgMask[p] === 0 && (bgMask[p - 1] === 1 || bgMask[p + 1] === 1 || bgMask[p - iw] === 1 || bgMask[p + iw] === 1)) {
+                  trySeedInner(p);
+                }
+              }
+            }
             while (pHead < pTail) {
               const cur = queue[pHead++];
               data[cur * 4 + 3] = 0;
@@ -1344,6 +1563,48 @@ export function extractAutoDongHoCutout(
       }
     }
 
+    // 5B2. OPT-IN TARGETED SEED-POINT BFS FOR STUBBORN TRAPPED POCKETS / SHADED CORNERS:
+    let defringeExtraColors: { r: number; g: number; b: number }[] = [];
+    if (opts.seedBgPoints && opts.seedBgPoints.length > 0) {
+      defringeExtraColors = floodSeedBgPoints(
+        data,
+        bgMask,
+        inkBarrier,
+        queue,
+        iw,
+        ih,
+        w,
+        h,
+        boxL,
+        boxT,
+        opts.seedBgPoints,
+        inkGuardLuma,
+        paperIsCoolPink,
+        protectMask,
+      );
+    }
+
+    // 5C. FLATNESS-VERIFIED TRAPPED BACKGROUND POCKET CLEANER:
+    //     Automatically clears trapped vivid background islands (e.g. yellow loops on dh_086/dh_187),
+    //     and clears trapped neutral/cream pockets when explicitly opted in via clearTrappedPockets.
+    if (clearInteriorMode !== 'none' && !isPureWhiteBg && (pocketIsVivid || opts.clearTrappedPockets)) {
+      clearFlatTrappedPaperPockets(
+        data,
+        bgMask,
+        inkBarrier,
+        gradMag,
+        queue,
+        holeVis,
+        iw,
+        ih,
+        pocketPaperRef,
+        paperIsCoolPink,
+        pocketIsVivid,
+      );
+    }
+
+    // 5C2/5C3 (moved after Step 7C silhouette recovery so recovered dark-outlined cavities cannot undo intentional clears)
+
     // 6. SMART FACE-SAFE ENCLOSED INTERIOR VOID CLEANER:
     //    Uses enclosed-island & ink-peninsula topology analysis to distinguish painted WHITE FACES,
     //    HANDS, WHITE HORSES & ROBES (KEEP!) from true trapped background gaps (CLEAR!).
@@ -1351,6 +1612,7 @@ export function extractAutoDongHoCutout(
       holeVis.fill(0);
 
       const isEnclosedVoidPx = (p: number): boolean => {
+        if (protectMask && protectMask[p] === 1) return false;
         if (bgMask[p] === 1 || inkBarrier[p] === 1) return false;
         const i = p * 4;
         if (data[i + 3] < 80) return false;
@@ -1515,6 +1777,20 @@ export function extractAutoDongHoCutout(
       }
     }
 
+    // Guarantee opt-in protected foreground regions stay 100% solid & unaltered
+    if (protectMask) {
+      for (let p = 0; p < total; p++) {
+        if (protectMask[p] === 1 && origBytes[p * 4 + 3] >= 120) {
+          bgMask[p] = 0;
+          const i = p * 4;
+          data[i] = origBytes[i];
+          data[i + 1] = origBytes[i + 1];
+          data[i + 2] = origBytes[i + 2];
+          data[i + 3] = origBytes[i + 3];
+        }
+      }
+    }
+
     // 7. ANTI-HOLLOW FACE RECOVERY PASS (Safety Net):
     //    If a tiny break in a face/head ink contour still let exterior BFS hollow out a face while
     //    leaving floating dark ink eyes/mouth/eyebrows enclosed by the outer head silhouette,
@@ -1646,6 +1922,113 @@ export function extractAutoDongHoCutout(
           }
         }
       }
+      // 7B. Dark-Outlined Interior Cavity Recovery (heals hollow moons, plaques, baby sleeves, buffaloes, pig swirls)
+      recoverDarkOutlinedCavities(data, origBytes, bgMask, queue, iw, ih);
+
+      // 7C. Morphological Silhouette Closure Recovery (opt-in for open-brush white pigs & faces without bloating outer edges!)
+      const closeR = opts.closeSilhouetteRadius ?? 0;
+      if (closeR >= 2) {
+        recoverSilhouetteInteriors(data, origBytes, bgMask, queue, iw, ih, closeR);
+      }
+    }
+
+    // 7D. OPT-IN WOVEN-PAPER INTERIOR CLEANER (runs AFTER Step 7C so dark-outlined cavity recovery never paints orange/gold sky back!)
+    //     Strictly restricted to high-saturation paper chromaticity (sat >= 42, luma > 108) with rosy-skin guard.
+    if (opts.allowWovenPaperBg && !isPureWhiteBg) {
+      for (let p = 0; p < total; p++) {
+        if (bgMask[p] === 1 || (protectMask && protectMask[p] === 1) || inkBarrier[p] === 1) continue;
+        const i = p * 4;
+        if (data[i + 3] < 80) continue;
+        const r = data[i];
+        const g = data[i + 1];
+        const b = data[i + 2];
+        const luma = 0.299 * r + 0.587 * g + 0.114 * b;
+        const sat = Math.max(r, g, b) - Math.min(r, g, b);
+        const satRatio = sat / Math.max(1, r);
+        if (luma <= 108 || sat < 64 || satRatio < 0.42) continue;
+        // Protect peach/rosy skin tones & pale cream skirts even on orange-tinted scans (dh_186, dh_199)
+        if (!paperIsCoolPink && r > 178 && ((r - g >= 9 && b >= g - 4) || (b > 95 && b > g * 0.62))) continue;
+        const sum = Math.max(1, r + g + b);
+        const rn = r / sum;
+        const gn = g / sum;
+        const bn = b / sum;
+        for (let k = 0; k < bgPalette.length; k++) {
+          const ref = bgPalette[k];
+          const refSat = Math.max(ref.r, ref.g, ref.b) - Math.min(ref.r, ref.g, ref.b);
+          const refLuma = 0.299 * ref.r + 0.587 * ref.g + 0.114 * ref.b;
+          if (refSat < 42) continue;
+          const rSum = Math.max(1, ref.r + ref.g + ref.b);
+          if (
+            Math.abs(rn - ref.r / rSum) <= 0.055 &&
+            Math.abs(gn - ref.g / rSum) <= 0.055 &&
+            Math.abs(bn - ref.b / rSum) <= 0.055 &&
+            Math.abs(luma - refLuma) <= 72
+          ) {
+            bgMask[p] = 1;
+            data[i + 3] = 0;
+            break;
+          }
+        }
+      }
+    }
+
+    // 7E. OPT-IN FLATNESS-VERIFIED TRAPPED PAPER SLAB CLEANER (runs AFTER Step 7C so recovered cavities do not undo it!)
+    //     NEVER run globally on human faces, pale garments, or animal bodies (it punches jagged holes
+    //     into smooth skin matching warm Do paper, e.g. dh_027/037/038!).
+    if (opts.clearFlatPaperSlabs === true && opts.clearTrappedPockets !== false && !isPureWhiteBg) {
+      clearFlatBackgroundSlabs(
+        data,
+        bgMask,
+        inkBarrier,
+        gradMag,
+        bgPalette,
+        iw,
+        ih,
+        paperIsCoolPink,
+        protectMask,
+        Math.max(88, Math.floor(total * 0.002)),
+      );
+    }
+
+    // 7F. OPT-IN BRIGHT CYAN-BLUE SKY REMOVER (e.g. dh_109, dh_145):
+    //     Targets strictly vivid sky cyan (b - r >= 88, g >= 142, r < 110) while preserving
+    //     indigo faces (g < 130), dark wave blues, white horses, and red/yellow/green robes.
+    if (opts.clearCyanSkyBg) {
+      for (let p = 0; p < total; p++) {
+        if (bgMask[p] === 1 || (protectMask && protectMask[p] === 1)) continue;
+        const i = p * 4;
+        if (data[i + 3] < 80) continue;
+        const r = data[i];
+        const g = data[i + 1];
+        const b = data[i + 2];
+        if (r < 110 && g >= 142 && b >= 182 && b - r >= 88 && g - r >= 55) {
+          bgMask[p] = 1;
+          data[i + 3] = 0;
+        }
+      }
+    }
+
+    // 7D. POST-RECOVERY TARGETED SEED-POINT BFS (runs AFTER Step 7B/7C so dark-outlined trapped pockets stay clear!)
+    if (opts.postSeedBgPoints && opts.postSeedBgPoints.length > 0) {
+      const postColors = floodSeedBgPoints(
+        data,
+        bgMask,
+        inkBarrier,
+        queue,
+        iw,
+        ih,
+        w,
+        h,
+        boxL,
+        boxT,
+        opts.postSeedBgPoints,
+        inkGuardLuma,
+        paperIsCoolPink,
+        protectMask,
+      );
+      if (postColors.length > 0) {
+        defringeExtraColors = [...defringeExtraColors, ...postColors];
+      }
     }
 
     // 8. Connected-Component Edge-Stick, Wireframe & Dust QC Filter
@@ -1736,37 +2119,67 @@ export function extractAutoDongHoCutout(
       // Detached stray pure-white / cream paper scraps floating near margins (e.g. dh_061, dh_064, dh_085, dh_094)
       const isStrayWhiteBlob =
         c.size < largest * 0.055 && avgLuma > 205 && avgSat < 28 && nearEdge;
-      // Detached outer calligraphy strips / corner frame brackets (e.g. dh_073, dh_122, dh_194)
+      // Detached outer monochrome calligraphy strips / corner frame brackets (avgSat < 30 protects colored chicks/frogs!)
       const isOuterSideStrip =
         !opts.skipFrameDetection &&
+        avgSat < 32 &&
         (c.maxX < iw * 0.17 || c.minX > iw * 0.83) &&
         cw < iw * 0.14 &&
         c.size < largest * 0.16 &&
         fillRatio < 0.48;
       const isOuterTopBotStrip =
         !opts.skipFrameDetection &&
+        avgSat < 32 &&
         (c.maxY < ih * 0.14 || c.minY > ih * 0.86) &&
         ch < ih * 0.12 &&
         c.size < largest * 0.14 &&
         (aspect > 2.6 || fillRatio < 0.45);
       const isCornerScrap =
         !opts.skipFrameDetection &&
+        avgSat < 28 &&
         c.size < largest * 0.06 &&
         (c.minX < iw * 0.13 || c.maxX > iw * 0.87) &&
         (c.minY < ih * 0.13 || c.maxY > ih * 0.87);
+      // Isolated severed ink fragments (e.g., floating detached foot/stroke like dh_008)
+      const isIsolatedInkShard =
+        !opts.skipFrameDetection &&
+        c.size < largest * 0.025 &&
+        avgLuma < 115 &&
+        fillRatio < 0.42;
 
+      // Protect genuine colorful sky/scene motifs (butterflies, soaring birds, red kites, small frogs)
+      // from being purged by the monochrome dust threshold!
+      const effectiveMinKeep = avgSat >= 32 ? Math.min(20, minKeep) : minKeep;
       if (
-        c.size < minKeep ||
+        c.size < effectiveMinKeep ||
         (nearEdge && isThinStick && c.size < largest * 0.45) ||
         isHollowWireframe ||
         isStrayWhiteBlob ||
         isOuterSideStrip ||
         isOuterTopBotStrip ||
-        isCornerScrap
+        isCornerScrap ||
+        isIsolatedInkShard
       ) {
         discardIds.add(c.id);
       }
     }
+
+    // Atomic cluster-level calligraphy removal & detached flat paper-slab pruner
+    const calligraphyDebris = findDetachedCalligraphyAndDebris(
+      comps,
+      labels,
+      gradMag,
+      largest,
+      iw,
+      ih,
+      Boolean(opts.skipFrameDetection),
+      Boolean(opts.preserveSmallSubjects),
+    );
+    calligraphyDebris.forEach((id) => discardIds.add(id));
+
+    // Generalized straight wood/ink divider-stick pruner (removes residual scroll divider bars automatically)
+    const dividerBars = findDetachedDividerBars(comps, largest, iw, ih);
+    dividerBars.forEach((id) => discardIds.add(id));
 
     let keptPixels = 0;
     for (let p = 0; p < total; p++) {
@@ -1780,6 +2193,12 @@ export function extractAutoDongHoCutout(
           keptPixels++;
         }
       }
+    }
+
+    // Trim residual thin straight woodblock frame lines & L-brackets clinging to trimmed outer rim
+    if (!opts.skipFrameDetection) {
+      const stubsRemoved = stripResidualFrameStubs(data, bgMask, labels, iw, ih);
+      keptPixels = Math.max(0, keptPixels - stubsRemoved);
     }
 
     // 9. 1px Bright-White Halo Peel + Soft Anti-Fringe Edge Blending
@@ -1819,31 +2238,40 @@ export function extractAutoDongHoCutout(
       }
     }
 
-    for (let py = 1; py < ih - 1; py++) {
-      for (let px = 1; px < iw - 1; px++) {
-        const p = py * iw + px;
-        if (bgMask[p] === 1) continue;
-        if (
-          bgMask[p - 1] === 1 ||
-          bgMask[p + 1] === 1 ||
-          bgMask[p - iw] === 1 ||
-          bgMask[p + iw] === 1
-        ) {
-          const i = p * 4;
-          let minDSq = 1e9;
-          for (let k = 0; k < bgPalette.length; k++) {
-            const ref = bgPalette[k];
-            const dSq =
-              (data[i] - ref.r) ** 2 + (data[i + 1] - ref.g) ** 2 + (data[i + 2] - ref.b) ** 2;
-            if (dSq < minDSq) minDSq = dSq;
-          }
-          if (minDSq < featherSq) {
-            const t = Math.max(0, Math.min(1, (minDSq - tolSq) / Math.max(1, featherSq - tolSq)));
-            data[i + 3] = Math.round(t * 255);
-            data[i] = Math.round(data[i] * 0.82 + 30 * 0.18);
-            data[i + 1] = Math.round(data[i + 1] * 0.82 + 26 * 0.18);
-            data[i + 2] = Math.round(data[i + 2] * 0.82 + 23 * 0.18);
-          }
+    const defringePalette =
+      defringeExtraColors.length > 0 ? [...bgPalette, ...defringeExtraColors] : bgPalette;
+    const erodePasses = opts.erodeFringePasses ?? 0;
+    for (let ep = 0; ep < erodePasses; ep++) {
+      const killed = erodePaleHaloEdges(data, bgMask, labels, defringePalette, iw, ih);
+      keptPixels = Math.max(0, keptPixels - killed);
+    }
+
+    // Color-decontaminated anti-fringe edge despill (eliminates white/yellow/orange paper halos)
+    const defringeCount = Math.max(1, opts.defringePasses ?? 1);
+    for (let dp = 0; dp < defringeCount; dp++) {
+      defringeCutoutEdges(data, bgMask, defringePalette, iw, ih);
+    }
+
+    // Opt-in boundary alpha anti-aliasing: smooths stair-stepped silhouette edges without softening interior pixels
+    if (opts.antiAliasEdge) {
+      const alphaCopy = new Uint8Array(total);
+      for (let i = 0; i < total; i++) alphaCopy[i] = data[i * 4 + 3];
+      for (let y = 1; y < ih - 1; y++) {
+        for (let x = 1; x < iw - 1; x++) {
+          const i = y * iw + x;
+          const a0 = alphaCopy[i];
+          if (a0 === 0) continue;
+          const hasZeroNb =
+            alphaCopy[i - 1] === 0 ||
+            alphaCopy[i + 1] === 0 ||
+            alphaCopy[i - iw] === 0 ||
+            alphaCopy[i + iw] === 0;
+          if (!hasZeroNb && a0 === 255) continue;
+          const sum =
+            alphaCopy[i - iw - 1] + 2 * alphaCopy[i - iw] + alphaCopy[i - iw + 1] +
+            2 * alphaCopy[i - 1] + 4 * a0 + 2 * alphaCopy[i + 1] +
+            alphaCopy[i + iw - 1] + 2 * alphaCopy[i + iw] + alphaCopy[i + iw + 1];
+          data[i * 4 + 3] = Math.round(sum / 16);
         }
       }
     }
@@ -2036,7 +2464,7 @@ export function extractAutoDongHoCutout(
 
     clusters.sort((a, b) => b.size - a.size);
     const largestClusterSize = clusters[0]?.size ?? 1;
-    const minSubSize = Math.max(240, Math.floor(largestClusterSize * 0.065));
+    const minSubSize = Math.max(360, Math.floor(largestClusterSize * 0.14));
 
     const validClusters = clusters
       .filter((cl) => {

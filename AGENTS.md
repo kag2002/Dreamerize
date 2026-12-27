@@ -48,4 +48,13 @@ Quick-reference map for AI agents and developers to navigate Dreamerize without 
 
 ## Token-Saving Navigation Tips
 - Never read entire 3,000+ line files (`LanternNightScene.ts`, `SpaceViewer.tsx`, `vietnam/*Builder.ts`, `shaders/*Shader.ts`) unless strictly required. Grep for exported symbols, method names, or landmark IDs first, then read targeted line ranges.
-- For major 3D visual QC or polish loops, use `.agents/skills/world-3d-qc-craft/SKILL.md` (which loads detailed rubrics and recipes on demand from `references/`).
+
+## Project Skills
+Load the matching skill under `.agents/skills/<name>/SKILL.md` before running these workflows:
+- `world-3d-qc-craft`: 3D world visual QC, architectural review, and photorealistic polish loops (loads rubrics from `references/`).
+- `dreamerize-rank-assets`: rank emblems, streak badges, and title medallion SVGs under `public/assets/ranks/`.
+- `dongho-sprite-separation-qc`: Dong Ho sprite isolation, RGBA extraction, dual-matte QC, and `WoodblockStampFactory.ts` wiring.
+- `dreamerize-map-music-pipeline`: 25-track ambient music conversion (`.m4a`), `audioConfig` / `worldAudioFallbacks` / `seed.ts` wiring.
+- `gemini-web-multi-tab-batch`: multi-tab Gemini Web image/music batch automation via Chrome DevTools MCP.
+- `dreamerize-docker-and-assets`: `Dockerfile` optimization, `VITE_MEDIA_CDN_URL` music stripping, Docker disk cleanup, and safe `public/` asset pruning.
+- `dreamerize-mobile-perf-and-quality`: mobile/iPhone 13 and multiplayer performance, Dual-Kawase bloom, `BatchedMesh`, Float16/CPU buffer release, foliage impostor LOD, KTX2/gltfpack pipelines, and hard-won Three.js r173 pitfalls.

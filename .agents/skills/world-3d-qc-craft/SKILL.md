@@ -25,8 +25,24 @@ This skill turns 3D world-building and polish into an **ultra-strict, forensic 1
 | [references/geometry-recipes.md](./references/geometry-recipes.md) | Copy-pasteable Dreamerize Three.js & GLSL recipes (rooted 5-blade grass, botanical alpha-tested leaf-card branching trees + crown self-shadowing + mip boost, beveled weathered walls + rain drips, stratified karsts + footprint-faded strata, glare-free metal soft-knee specular, 3D hash value-noise moss, anti-sepia split grade, draw-call/disposal rules). |
 | [references/lookdev-bug-catalogue.md](./references/lookdev-bug-catalogue.md) | Production `Symptom → Cause → Fix` lookup table for real-time 3D map artifacts (sepia wash, cardboard mountains, `fract()` brickwork, pink A2C leaves, grazing-edge metal shimmer, temporal flicker, false-colour shader mask debugging). |
 | [references/architecture-modularity-gate.md](./references/architecture-modularity-gate.md) | Code-craft & token-cost guardrails for 3D maps: modular domain-named builders (target `<= 500-800` lines/file, prefer `<= 500`, zero `part01..99`), shared `framework/math.ts` (`mulberry32`, `clamp01`, `lerp`, `smoothstep`), deterministic static init, and Vite regional `manualChunks`. |
+| [references/dongho-cutout-3d-qc.md](./references/dongho-cutout-3d-qc.md) | Non-negotiable 2D-cutout & 3D-mounting QC gate for `dong-ho-world` (`P>=90/F>=92/C>=88`, zero admitted slivers/crops, semantic title/zone match, grounded feet `y>=terrainY`, camera-facing `CUT` actors, solid-backed wooden scroll frames for `FULL` plates, and mandatory close-up live 3D proofs). |
 | [references/agent-prompt-templates.md](./references/agent-prompt-templates.md) | 4-role adversarial subagent templates (**Object Critic + Art Director/Photorealism 1:1 Critic → Disjoint Fixers → Independent Verifier**) and zero-overlap file partitions. |
 | [resources/proof-artifact-template.md](./resources/proof-artifact-template.md) | Standard template for the mandatory Visual Proof Artifact (`1:1 Ref`, `360°/Look-Up Awe`, and per-object proofs). |
+
+---
+
+## Flexible 8-Principle 3D Iteration Playbook
+
+Apply these principles flexibly based on task scope (new map vs polish vs bugfix):
+
+
+1. **Reference-First Analysis (Show, Do Not Just Describe)**: You have full authority to proactively search and source real-world or official style reference images online (via `search_web` / browser / reference plates) whenever upgrading any map or landmark, without waiting for the user to supply images. Explicitly analyze exact color hexes, lighting temperature, silhouettes, and proportions from those references before editing, then compare side-by-side (`compare` / `refcompare`).
+2. **Zoom-In Self-Critique Loop**: Capture live screenshots, zoom into hero objects and materials, identify the ugliest defects first (plastic water, flat grass, identical trees, blurry clouds, floating bases), fix them, re-capture, and repeat (typically 3-5 focused rounds for major look-dev) with BEFORE vs AFTER proofs.
+3. **Active Playtest & Break-It Pass**: Never rely on static camera shots alone. Walk, jump, fly, cross zone boundaries, interact with exhibits/portals, test app/tab switching, and deliberately try to break grounding, collision, or streaming. Log every failure, fix it, and replay from spawn.
+4. **Dedicated Visual Craft Push**: Do not stop at "technically working". Run an explicit visual-polish pass focused on warm-cool hue shift, lighting contrast, lived-in secondary props, layered foliage, and "Look-Up Awe" vertical landmarks.
+5. **Fresh-Context Adversarial Critic (Top-3 Worst Flaws)**: After self-polishing, invoke a fresh subagent with zero prior context to judge the live screenshots like a strict game artist. Take the 3 worst flaws it flags, fix all 3, and re-verify.
+6. **Explicit Hardware Target & Worst-Case Hotspot FPS**: Target 60 FPS on desktop and 50-60 FPS on mobile (iPhone 13, 30 concurrent players). Always measure at the densest viewpoint and active roaming path (not empty sky), and report BEFORE vs AFTER FPS, frame-time spikes, draw calls, triangles, and JS Heap.
+7. **Autonomous Multi-Round Execution & Honest Weak-Spot Report**: In unattended or `/goal` runs, make reasonable local decisions autonomously across bounded rounds (respecting the 5% quota reserve) and conclude with an honest summary of both verified improvements and remaining weak spots.
 
 ---
 

@@ -127,17 +127,17 @@ export function createGhibliSkyMaterial(customUniforms?: Partial<{
       uTopColor: {
         value: customUniforms?.topColor instanceof THREE.Color
           ? customUniforms.topColor
-          : new THREE.Color(customUniforms?.topColor ?? '#083b96')
+          : new THREE.Color(customUniforms?.topColor ?? '#197ec4')
       },
       uBottomColor: {
         value: customUniforms?.bottomColor instanceof THREE.Color
           ? customUniforms.bottomColor
-          : new THREE.Color(customUniforms?.bottomColor ?? '#1e6fd6')
+          : new THREE.Color(customUniforms?.bottomColor ?? '#4ebae6')
       },
       uHorizonColor: {
         value: customUniforms?.horizonColor instanceof THREE.Color
           ? customUniforms.horizonColor
-          : new THREE.Color(customUniforms?.horizonColor ?? '#f4cfa0')
+          : new THREE.Color(customUniforms?.horizonColor ?? '#d2f1fc')
       },
       uSunDirection: { value: sunDir }
     },
@@ -234,7 +234,7 @@ export function createGhibliSkyMaterial(customUniforms?: Partial<{
         vec2 dirXZ = normalize(vec2(dir.x, dir.z) + vec2(1e-4));
         vec2 sunXZ = normalize(vec2(sunDir.x, sunDir.z) + vec2(1e-4));
         float sunAzimuth = pow(max(dot(dirXZ, sunXZ) * 0.5 + 0.5, 0.0), 2.4);
-        sky += vec3(1.0, 0.72, 0.34) * horizonBand * (0.05 + 0.28 * sunAzimuth);
+        sky += vec3(1.0, 0.96, 0.84) * horizonBand * (0.04 + 0.14 * sunAzimuth);
 
         // Soft feathered volumetric Ghibli cumulus banks along the distant coastal horizon
         if (h > 0.012 && h < 0.46) {
@@ -253,12 +253,12 @@ export function createGhibliSkyMaterial(customUniforms?: Partial<{
             float sunForward = pow(clamp(sunDot, 0.0, 1.0), 3.2);
             float silverRim = (1.0 - smoothstep(0.22, 0.84, cDensity)) * (0.35 + 0.65 * sunForward);
 
-            vec3 cloudBelly = mix(vec3(0.42, 0.56, 0.78), vec3(0.58, 0.65, 0.80), sunAzimuth * 0.52);
-            vec3 cloudMid = mix(vec3(0.78, 0.86, 0.94), vec3(0.95, 0.89, 0.82), sunAzimuth * 0.48);
-            vec3 cloudLit = mix(vec3(1.04, 0.96, 0.84), vec3(1.14, 0.94, 0.68), sunAzimuth * 0.60);
+            vec3 cloudBelly = mix(vec3(0.54, 0.70, 0.88), vec3(0.62, 0.75, 0.90), sunAzimuth * 0.40);
+            vec3 cloudMid = mix(vec3(0.84, 0.92, 0.98), vec3(0.92, 0.95, 0.98), sunAzimuth * 0.38);
+            vec3 cloudLit = mix(vec3(1.04, 1.03, 0.99), vec3(1.06, 1.02, 0.94), sunAzimuth * 0.40);
             vec3 cloudCol = mix(cloudBelly, cloudMid, smoothstep(0.16, 0.52, billowShade));
             cloudCol = mix(cloudCol, cloudLit, smoothstep(0.48, 0.84, billowShade));
-            cloudCol += vec3(1.05, 0.82, 0.48) * (sunForward * 0.42 + silverRim * 0.28);
+            cloudCol += vec3(1.0, 0.97, 0.88) * (sunForward * 0.24 + silverRim * 0.22);
 
             float distHorizonBlend = smoothstep(0.012, 0.072, h);
             float cleanAlpha = smoothstep(0.02, 0.82, cDensity) * distHorizonBlend;
@@ -326,10 +326,10 @@ export function createGhibliValleyCloudMaterial(customUniforms?: Partial<{
       uTime: { value: 0.0 },
       uSunDirection: { value: sunDir },
       uCloudSpeed: { value: customUniforms?.cloudSpeed ?? 0.65 },
-      uTopColor: { value: new THREE.Color('#fbfbfa') },
-      uMidColor: { value: new THREE.Color('#cde0f5') },
-      uShadowColor: { value: new THREE.Color('#82a3cf') },
-      uRimColor: { value: new THREE.Color('#fffdf6') }
+      uTopColor: { value: new THREE.Color('#fffef9') },
+      uMidColor: { value: new THREE.Color('#d7eaf7') },
+      uShadowColor: { value: new THREE.Color('#88add4') },
+      uRimColor: { value: new THREE.Color('#ffffff') }
     }
   ]);
 
@@ -432,16 +432,16 @@ export function createGhibliValleyCloudMaterial(customUniforms?: Partial<{
 
         float altitudeLight = clamp((vWorldPosition.y - 16.0) / 68.0, 0.0, 1.0);
         float NdotL = dot(N, L) * 0.5 + 0.5;
-        float shade = mix(NdotL, 0.28 + altitudeLight * 0.72, 0.56) + puffDetail * 0.85;
+        float shade = mix(NdotL, 0.42 + altitudeLight * 0.58, 0.56) + puffDetail * 1.1;
 
-        float band1 = smoothstep(0.16, 0.52, shade);
-        float band2 = smoothstep(0.46, 0.82, shade);
+        float band1 = smoothstep(0.10, 0.36, shade);
+        float band2 = smoothstep(0.32, 0.62, shade);
 
         vec3 col = mix(uShadowColor, uMidColor, band1);
         col = mix(col, uTopColor, band2);
 
-        // Soft cool cerulean bounce on shaded undersides
-        col = mix(col, vec3(0.44, 0.62, 0.86), (1.0 - band1) * (1.0 - altitudeLight) * 0.30);
+        // Clean sky-blue bounce on shaded undersides (crisp white-vs-blue Ghibli cumulus)
+        col = mix(col, vec3(0.58, 0.73, 0.87), (1.0 - band1) * (1.0 - altitudeLight) * 0.24);
 
         // Anisotropic forward Mie scattering ("silver lining")
         float NdotV = max(dot(N, V), 0.0);
@@ -654,20 +654,20 @@ export function createGhibliOceanWaterMaterial(customUniforms?: Partial<{
       vec3 sampleReflectedSky(vec3 rDir, vec3 sunDir, float t) {
         vec3 d = normalize(vec3(rDir.x, max(rDir.y, 0.008), rDir.z));
         float h = clamp(d.y, 0.0, 1.0);
-        vec3 zenith = vec3(0.045, 0.22, 0.56);
-        vec3 midSky = vec3(0.16, 0.48, 0.82);
-        vec3 horGlow = vec3(0.94, 0.78, 0.58);
+        vec3 zenith = vec3(0.08, 0.38, 0.72);
+        vec3 midSky = vec3(0.24, 0.66, 0.90);
+        vec3 horGlow = vec3(0.84, 0.95, 0.99);
         vec3 col = mix(horGlow, midSky, smoothstep(0.0, 0.22, h));
         col = mix(col, zenith, smoothstep(0.18, 0.84, h));
 
         float sunAz = pow(max(dot(normalize(d.xz + 1e-4), normalize(sunDir.xz + 1e-4)) * 0.5 + 0.5, 0.0), 2.4);
-        col += vec3(0.95, 0.68, 0.38) * exp(-h * 5.2) * (0.04 + 0.18 * sunAz);
+        col += vec3(0.95, 0.92, 0.82) * exp(-h * 5.2) * (0.04 + 0.14 * sunAz);
 
         // Reflected sunlit cumulus towers & drifting overhead clouds
         vec2 reflUv = d.xz / max(h + 0.12, 0.12) * 0.62 + vec2(-t * 0.005, t * 0.003);
         float cMask = smoothstep(0.46, 0.72, wFbm(reflUv * 1.15));
         float cShade = smoothstep(0.28, 0.74, wFbm(reflUv * 1.15 + normalize(sunDir.xz + 1e-4) * 0.08));
-        vec3 cloudCol = mix(vec3(0.36, 0.52, 0.76), vec3(1.0, 0.94, 0.82), cShade);
+        vec3 cloudCol = mix(vec3(0.52, 0.70, 0.88), vec3(1.0, 0.99, 0.96), cShade);
         float cloudVis = smoothstep(0.02, 0.12, h) * (1.0 - smoothstep(0.42, 0.78, h));
         col = mix(col, cloudCol, cMask * cloudVis * 0.82);
         return col;
@@ -702,9 +702,9 @@ export function createGhibliOceanWaterMaterial(customUniforms?: Partial<{
 
         // Rich coastal turquoise-emerald shallow absorption -> deep sapphire bay with broad organic current bands
         float currentPatch = wFbm(p * 0.011 + vec2(2.4, -1.7)) * 0.65 + wFbm(vec2(p.x * 0.024, p.y * 0.008) - vec2(1.2, 3.1)) * 0.35;
-        vec3 shallowEmerald = vec3(0.024, 0.39, 0.40);
-        vec3 midTurquoise = mix(vec3(0.010, 0.23, 0.38), vec3(0.018, 0.30, 0.45), currentPatch);
-        vec3 deepOceanTeal = mix(vec3(0.007, 0.11, 0.26), vec3(0.013, 0.17, 0.35), currentPatch);
+        vec3 shallowEmerald = vec3(0.032, 0.48, 0.50);
+        vec3 midTurquoise = mix(vec3(0.015, 0.29, 0.49), vec3(0.024, 0.37, 0.56), currentPatch);
+        vec3 deepOceanTeal = mix(vec3(0.010, 0.16, 0.36), vec3(0.018, 0.23, 0.44), currentPatch);
 
         float depthMix1 = smoothstep(0.0, 24.0, distOffshore);
         float depthMix2 = smoothstep(24.0, 105.0, distOffshore);
@@ -736,7 +736,7 @@ export function createGhibliOceanWaterMaterial(customUniforms?: Partial<{
         float islandReflShadow = (1.0 - smoothstep(0.95, 1.85, minIsl)) * smoothstep(0.82, 1.0, minIsl);
         skyReflect = mix(skyReflect, vec3(0.06, 0.14, 0.20), islandReflShadow * 0.52);
 
-        vec3 waterCol = mix(waterBody * mix(0.76, 1.04, cloudSun), skyReflect, clamp(fresnel * 0.78, 0.04, 0.72));
+        vec3 waterCol = mix(waterBody * mix(0.80, 1.06, cloudSun), skyReflect, clamp(fresnel * 0.56, 0.04, 0.50));
 
         // Organic domain-warped shoreline surf foam & island reef spray (NO horizontal stripe bars!)
         float foamWarp = (wFbm(p * 0.16 + vec2(uTime * 0.08, -uTime * 0.06)) - 0.5) * 3.4;
@@ -867,9 +867,9 @@ export function createGhibliHillsideBrookMaterial(
         float rz = bNoise(vec2(p.x * 3.2, (p.y + eps) * 2.4 + flow)) - r1;
         vec3 N = normalize(vec3(-rx * 2.6, 1.0, -rz * 2.6));
 
-        // Mineral jade-emerald depth tint (crystal-clear & translucent so 3D stony riverbed & cobbles shine through)
-        vec3 shallowClear = vec3(0.055, 0.22, 0.20);
-        vec3 mineralJade = vec3(0.022, 0.16, 0.18);
+        // Crystal aquamarine-turquoise stream depth tint
+        vec3 shallowClear = vec3(0.08, 0.36, 0.38);
+        vec3 mineralJade = vec3(0.04, 0.28, 0.34);
         vec3 col = mix(shallowClear, mineralJade, 0.30 + ripple * 0.55);
 
         // Animated underwater caustic web shimmer dancing over submerged riverbed stones
@@ -882,7 +882,7 @@ export function createGhibliHillsideBrookMaterial(
         float NdotV = max(dot(N, V), 0.0);
         float fresnel = 0.04 + 0.96 * pow(1.0 - NdotV, 4.0);
         vec3 R = reflect(-V, N);
-        vec3 skyRefl = mix(vec3(0.18, 0.46, 0.80), vec3(0.98, 0.90, 0.74), clamp(R.y * 0.45 + 0.35, 0.0, 1.0));
+        vec3 skyRefl = mix(vec3(0.22, 0.62, 0.90), vec3(0.92, 0.97, 0.99), clamp(R.y * 0.45 + 0.35, 0.0, 1.0));
         col = mix(col, skyRefl, fresnel * 0.74);
 
         // Crisp riffle foam wisps & sunlit diamond sparkles
@@ -1050,20 +1050,20 @@ export function createGhibliValleyTerrainMaterial(
         float earthMottle = smoothstep(0.70, 0.92, tFbm(p * 0.18 + vec2(19.7, 3.4)));
         float wheatPatch = smoothstep(0.58, 0.86, tNoise(p * 0.11 + vec2(8.3, 4.1)));
 
-        vec3 cloverDark = vec3(0.048, 0.155, 0.032);
-        vec3 cloverLush = vec3(0.145, 0.310, 0.045);
+        vec3 cloverDark = vec3(0.055, 0.215, 0.088);
+        vec3 cloverLush = vec3(0.185, 0.440, 0.072);
         vec3 cloverCol = mix(cloverDark, cloverLush, smoothstep(0.25, 0.78, cloverMicro));
-        vec3 wheatOlive = vec3(0.22, 0.28, 0.058);
+        vec3 wheatOlive = vec3(0.320, 0.460, 0.085);
         vec3 organicLoam = mix(vec3(0.10, 0.12, 0.052), vec3(0.17, 0.16, 0.078), fiberMed);
 
         vec3 naturalMeadow = mix(
-          baseMeadow * vec3(0.82, 1.02, 0.62),
-          baseMeadow * vec3(1.12, 1.18, 0.68),
+          baseMeadow * vec3(0.84, 1.12, 0.72),
+          baseMeadow * vec3(1.18, 1.28, 0.74),
           smoothstep(0.20, 0.80, farMottle)
         );
         naturalMeadow = mix(naturalMeadow, cloverCol, smoothstep(0.32, 0.74, cloverMacro) * 0.56);
-        naturalMeadow = mix(naturalMeadow, wheatOlive, wheatPatch * 0.18);
-        naturalMeadow = mix(naturalMeadow, organicLoam, earthMottle * (0.20 + 0.16 * (1.0 - N.y)));
+        naturalMeadow = mix(naturalMeadow, wheatOlive, wheatPatch * 0.20);
+        naturalMeadow = mix(naturalMeadow, organicLoam, earthMottle * (0.14 + 0.12 * (1.0 - N.y)));
 
         // Subtle rocky scree / hillside texture strictly on steep coastal dropoff cliffs (not gentle meadow rolls)
         float slopeMask = smoothstep(0.24, 0.44, 1.0 - N.y);
@@ -1071,9 +1071,9 @@ export function createGhibliValleyTerrainMaterial(
         vec3 slopeStone = mix(vec3(0.14, 0.16, 0.12), vec3(0.24, 0.23, 0.18), screeNoise);
         naturalMeadow = mix(naturalMeadow, slopeStone, slopeMask * 0.46);
 
-        vec3 shadedMeadow = mix(naturalMeadow * vec3(0.82, 0.92, 0.76), naturalMeadow * vec3(1.22, 1.12, 0.74), windShadow);
-        vec3 goldenSun = mix(vec3(0.82, 0.96, 1.02), vec3(1.38, 1.04, 0.60), clamp(NdotL * 1.25 * mix(0.14, 1.0, castShadow), 0.0, 1.0));
-        vec3 skyBounce = vec3(0.024, 0.072, 0.095) * (1.0 - NdotL * mix(0.14, 1.0, castShadow)) * 0.48;
+        vec3 shadedMeadow = mix(naturalMeadow * vec3(0.76, 0.96, 0.88), naturalMeadow * vec3(1.24, 1.18, 0.72), windShadow);
+        vec3 goldenSun = mix(vec3(0.82, 0.98, 1.06), vec3(1.32, 1.14, 0.72), clamp(NdotL * 1.25 * mix(0.14, 1.0, castShadow), 0.0, 1.0));
+        vec3 skyBounce = vec3(0.055, 0.145, 0.210) * (1.0 - NdotL * mix(0.14, 1.0, castShadow)) * 0.65;
         vec3 V = normalize(cameraPosition - vWorldPosition);
         float grassRim = pow(1.0 - max(dot(N, V), 0.0), 2.2) * windShadow * clamp(NdotL + 0.35, 0.0, 1.0) * sunVis;
         vec3 grassCol = shadedMeadow * diffuse * goldenSun + skyBounce + vec3(0.32, 0.23, 0.06) * grassRim;
@@ -1314,8 +1314,8 @@ export function createGhibliDistantHillMaterial(
                        * treeLineFade
                        * (1.0 - rockMask * 0.72);
         float pineCrownShade = smoothstep(0.12, 0.86, pineCluster * 0.50 + pineCrown * 0.50);
-        vec3 pineDark = vec3(0.012, 0.038, 0.016);
-        vec3 pineLit = vec3(0.088, 0.168, 0.052);
+        vec3 pineDark = vec3(0.035, 0.11, 0.075);
+        vec3 pineLit = vec3(0.15, 0.34, 0.10);
         vec3 pineCol = mix(pineDark, pineLit, pineCrownShade);
 
         float detailNoise = hNoise(vWorldPosition.xz * 1.65 + vec2(vYRatio * 8.0));
@@ -1336,9 +1336,9 @@ export function createGhibliDistantHillMaterial(
         hill = mix(hill, rockCol, rockMask * 0.95);
         hill *= creviceAO;
 
-        // Golden late-afternoon sunlight & cool cerulean sky shadow contrast
-        vec3 sunLit = vec3(1.28, 0.96, 0.64) * (0.20 + 1.06 * NdotL);
-        vec3 skyShadow = vec3(0.038, 0.088, 0.175) * (1.0 - NdotL);
+        // Crisp summer sunlight & cool cerulean-lavender sky shadow contrast
+        vec3 sunLit = vec3(1.22, 1.08, 0.80) * (0.28 + 1.02 * NdotL);
+        vec3 skyShadow = vec3(0.08, 0.17, 0.30) * (1.0 - NdotL);
         hill = hill * sunLit + skyShadow * (0.42 + 0.58 * rockMask);
 
         // Breaking whitewater surf spray along the coastal island cliff waterline
@@ -1353,8 +1353,8 @@ export function createGhibliDistantHillMaterial(
         // Restrained crisp aerial perspective so mountains show sharp sunlit rock strata & forest texture
         float distHaze = smoothstep(190.0, 380.0, camDist) * (uIsCoastalIsland > 0.5 ? 0.10 : 0.11);
         float baseMist = (1.0 - smoothstep(0.0, 0.12, vYRatio)) * (uIsCoastalIsland > 0.5 ? 0.10 : 0.16);
-        vec3 aerialColor = mix(uMistColor, vec3(0.56, 0.78, 0.96), 0.52);
-        hill = mix(hill, aerialColor, clamp(baseMist * 0.18 + distHaze, 0.0, 0.16));
+        vec3 aerialColor = mix(uMistColor, vec3(0.62, 0.84, 0.98), 0.56);
+        hill = mix(hill, aerialColor, clamp(baseMist * 0.22 + distHaze, 0.0, 0.22));
 
         gl_FragColor = vec4(hill, 1.0);
         #include <fog_fragment>

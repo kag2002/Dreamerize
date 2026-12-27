@@ -419,9 +419,9 @@ export function buildSpiritCamphorTree(this: GhibliValleyScene, pbr: PbrSceneAss
     const scale = new THREE.Vector3();
     const col = new THREE.Color();
 
-    const innerShadowCol = new THREE.Color('#143010');
-    const midEmeraldCol = new THREE.Color('#346624');
-    const sunlitGoldCol = new THREE.Color('#729e3a');
+    const innerShadowCol = new THREE.Color('#1c563a');
+    const midEmeraldCol = new THREE.Color('#3d9636');
+    const sunlitGoldCol = new THREE.Color('#94db38');
 
     const crownCenterY = 10.6;
     for (let i = 0; i < leafCount; i++) {
@@ -713,9 +713,9 @@ export function buildBotanicalConifers(this: GhibliValleyScene, pbr: PbrSceneAss
     const sVec = new THREE.Vector3();
     const col = new THREE.Color();
 
-    const innerConifer = new THREE.Color('#102812');
-    const midConifer = new THREE.Color('#285426');
-    const tipConifer = new THREE.Color('#4d7d34');
+    const innerConifer = new THREE.Color('#1a4d38');
+    const midConifer = new THREE.Color('#2f7a44');
+    const tipConifer = new THREE.Color('#6db842');
 
     let cardIdx = 0;
     let twigIdx = 0;
@@ -938,9 +938,9 @@ export function buildFloweringShrubs(this: GhibliValleyScene, pbr: PbrSceneAsset
     const eul = new THREE.Euler();
     const scl = new THREE.Vector3();
     const col = new THREE.Color();
-    const innerLeaf = new THREE.Color('#142e12');
-    const outerLeaf = new THREE.Color('#42742c');
-    const blossomPalette = ['#6e8ac4', '#8695c6', '#c96f88', '#ede4d2', '#d9967a'];
+    const innerLeaf = new THREE.Color('#1e5d3c');
+    const outerLeaf = new THREE.Color('#5db838');
+    const blossomPalette = ['#e85d44', '#f27885', '#f7da48', '#fffdf5', '#f29e38'];
 
     let tIdx = 0;
     let lIdx = 0;

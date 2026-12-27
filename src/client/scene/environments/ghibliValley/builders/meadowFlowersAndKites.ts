@@ -110,8 +110,8 @@ export function buildGrassAndWildflowers(this: GhibliValleyScene, sunDir: THREE.
     this.grassMaterial = createGustWindGrassMaterial({
       bladeHeight: 0.28,
       swayStrength: this.currentConfig?.wind?.swayIntensity ?? 0.38,
-      warmTip: '#a8d444',
-      coolRoot: '#3c6b1c',
+      warmTip: '#a6e644',
+      coolRoot: '#1f6c3c',
       sunDir
     });
     // Smooth sunlit emerald-lime contrast with gentle warm rim light (no harsh dark-blue band)
@@ -170,7 +170,7 @@ export function buildGrassAndWildflowers(this: GhibliValleyScene, sunDir: THREE.
       scale.set(0.95 + j1 * 0.35, 0.56 + j2 * 0.42, 0.95 + j1 * 0.35);
       dummy.compose(pos, quat, scale);
       grassMesh.setMatrixAt(placed, dummy);
-      col.set(v % 3 === 0 ? '#55782e' : v % 3 === 1 ? '#688c38' : '#456426');
+      col.set(v % 3 === 0 ? '#68bd34' : v % 3 === 1 ? '#86d436' : '#4ca334');
       grassMesh.setColorAt(placed, col);
       placed++;
     }
@@ -227,17 +227,17 @@ export function buildGrassAndWildflowers(this: GhibliValleyScene, sunDir: THREE.
 
       const mod = placed % 7;
       if (mod === 0 || mod === 3) {
-        col.set('#638736');
+        col.set('#68bd34');
       } else if (mod === 1) {
-        col.set('#4f732c');
+        col.set('#4ca334');
       } else if (mod === 2) {
-        col.set('#3f5d24');
+        col.set('#2d7e3e');
       } else if (mod === 4) {
-        col.set('#7a943e');
+        col.set('#86d436');
       } else if (mod === 5) {
-        col.set('#8f9442');
+        col.set('#96df3e');
       } else {
-        col.set('#5a7d31');
+        col.set('#5ab236');
       }
       const dCamphor = Math.hypot(x - camphorShX, z - camphorShZ);
       const dBakery = Math.hypot(x - bakeryShX, z - bakeryShZ);
@@ -291,8 +291,8 @@ export function buildGrassAndWildflowers(this: GhibliValleyScene, sunDir: THREE.
     this.cloverMaterial = createGustWindGrassMaterial({
       bladeHeight: 0.22,
       swayStrength: (this.currentConfig?.wind?.swayIntensity ?? 0.92) * 0.45,
-      warmTip: '#5b8a34',
-      coolRoot: '#153418',
+      warmTip: '#78cc3a',
+      coolRoot: '#1b5f3c',
       sunDir
     });
     this.cloverMaterial.uniforms.uWindDir.value.copy(windDir2D).normalize();
@@ -332,7 +332,7 @@ export function buildGrassAndWildflowers(this: GhibliValleyScene, sunDir: THREE.
       scale.set(cs, 0.85 + j1 * 0.45, cs);
       dummy.compose(pos, quat, scale);
       cloverMesh.setMatrixAt(cPlaced, dummy);
-      col.set(cPlaced % 3 === 0 ? '#4d7c2e' : cPlaced % 3 === 1 ? '#3d6624' : '#648f38');
+      col.set(cPlaced % 3 === 0 ? '#4ea836' : cPlaced % 3 === 1 ? '#38883a' : '#74c83a');
       cloverMesh.setColorAt(cPlaced, col);
       cPlaced++;
     }
@@ -365,9 +365,9 @@ export function buildGrassAndWildflowers(this: GhibliValleyScene, sunDir: THREE.
     const lavenderMesh = new THREE.InstancedMesh(lavenderGeo, this.flowerMaterial, lavenderCount);
     lavenderMesh.name = 'InstancedGhibliLavender';
 
-    const daisyPalette = ['#ffffff', '#ff7eb6', '#ffd43b', '#ff6b6b', '#ffa94d', '#fff3bf'];
-    const tulipPalette = ['#e63946', '#ffb703', '#ff6b8b', '#fff8f0', '#fb8500', '#d62828'];
-    const lavenderPalette = ['#845ef7', '#b197fc', '#4dabf7', '#9775fa', '#f06595'];
+    const daisyPalette = ['#fffef5', '#f7e44c', '#f07484', '#e85d44', '#f4a236', '#d8f5e0'];
+    const tulipPalette = ['#e8523f', '#f4a832', '#f26d85', '#fffcf2', '#f08230', '#d93848'];
+    const lavenderPalette = ['#7890f0', '#9eb8fc', '#5bb8f5', '#a58cf7', '#f07898'];
 
     // species: 0 = daisy, 1 = tulip, 2 = lavender
     const wildflowerDrifts: Array<{ cx: number; cz: number; r: number; pal: number; species: number }> = [

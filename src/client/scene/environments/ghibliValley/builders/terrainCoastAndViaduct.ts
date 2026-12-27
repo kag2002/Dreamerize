@@ -87,7 +87,7 @@ export function createWovenCanvasTextures(this: GhibliValleyScene, renderer?: TH
 
 export function buildDistantHorizons(this: GhibliValleyScene, sunDir: THREE.Vector3, pbr: PbrSceneAssets): void {
     // 1. Sculpted Multi-Ridge Fractured Sea-Cliff Islands & Granite Sea Stacks across the turquoise bay
-    const islandMat = createGhibliDistantHillMaterial('#285e38', '#5a9642', '#cde8f8', sunDir, 1.3, true);
+    const islandMat = createGhibliDistantHillMaterial('#2c7a48', '#68bd44', '#bfe4f8', sunDir, 1.3, true);
     this.hillMaterials.push(islandMat);
     const islandSpecs = [
       { x: -295, z: -205, rx: 85, h: 62, rz: 46, seed: 1.4 },
@@ -188,7 +188,7 @@ export function buildDistantHorizons(this: GhibliValleyScene, sunDir: THREE.Vect
     this.scene.add(seaStacks);
 
     // 2. Dramatic ridged Alpine mountain ridge ring sealing the inland horizon (tapered smoothly into sea at both flanks)
-    const rearHillMat = createGhibliDistantHillMaterial('#24451f', '#547b33', '#d4e4f2', sunDir, 4.4, false);
+    const rearHillMat = createGhibliDistantHillMaterial('#26683f', '#60b042', '#c8eaf8', sunDir, 4.4, false);
     this.hillMaterials.push(rearHillMat);
     const arcHalfSpan = Math.PI * 0.64;
     const arcGeo = new THREE.CylinderGeometry(235, 315, 92, 240, 32, true, -arcHalfSpan, arcHalfSpan * 2.0);
@@ -238,7 +238,7 @@ export function buildDistantHorizons(this: GhibliValleyScene, sunDir: THREE.Vect
     this.scene.add(rearMesh);
 
     // 2b. Secondary Outer Inland Alpine Ridge Tier with rugged ridged-multifractal crags & gullies
-    const outerHillMat = createGhibliDistantHillMaterial('#2c4f2a', '#5b7f44', '#d4e4f2', sunDir, 6.2, false);
+    const outerHillMat = createGhibliDistantHillMaterial('#2f6e52', '#64ae58', '#c8eaf8', sunDir, 6.2, false);
     this.hillMaterials.push(outerHillMat);
     const outerHalfSpan = Math.PI * 0.66;
     const outerGeo = new THREE.CylinderGeometry(364, 430, 114, 220, 28, true, -outerHalfSpan, outerHalfSpan * 2.0);
@@ -344,8 +344,8 @@ export function buildTerrain(this: GhibliValleyScene, renderer: THREE.WebGLRende
 
     const posAttr = geo.attributes.position;
     const colors = new Float32Array(posAttr.count * 3);
-    const sunlitGreen = new THREE.Color('#6ca82e');
-    const hollowGreen = new THREE.Color('#2c5819');
+    const sunlitGreen = new THREE.Color('#87d434');
+    const hollowGreen = new THREE.Color('#246c3e');
     const tmpCol = new THREE.Color();
 
     for (let i = 0; i < posAttr.count; i++) {

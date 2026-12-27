@@ -143,39 +143,39 @@ export const ghibliCloudFragmentShader = /* glsl */ `
     float altitudeLight = clamp((vWorldPosition.y - 16.0) / 76.0, 0.0, 1.0);
     // Half-Lambertian diffuse wrap: smooth remap of dot(N, L)
     float NdotL = dot(N, L) * 0.5 + 0.5;
-    float cloudShade = mix(NdotL, 0.36 + altitudeLight * 0.64, 0.52) + puffDetail;
+    float cloudShade = mix(NdotL, 0.48 + altitudeLight * 0.52, 0.52) + puffDetail * 1.15;
 
-    // 3-tone stepped cel banding via smoothstep transitions
-    float band1 = smoothstep(uShadowThreshold - uBandSoftness, uShadowThreshold + uBandSoftness, cloudShade);
-    float band2 = smoothstep(uHighlightThreshold - uBandSoftness, uHighlightThreshold + uBandSoftness, cloudShade);
+    // 3-tone stepped painterly Ghibli cumulus banding (crisp luminous cream over cool sky-blue-gray)
+    float band1 = smoothstep(uShadowThreshold - uBandSoftness * 0.65, uShadowThreshold + uBandSoftness * 0.45, cloudShade);
+    float band2 = smoothstep(uHighlightThreshold - uBandSoftness * 0.65, uHighlightThreshold + uBandSoftness * 0.45, cloudShade);
 
     vec3 color = mix(uShadowColor, uMidColor, band1);
     color = mix(color, uTopColor, band2);
 
-    // Rich cool azure atmospheric bounce inside deep cloud shadow bellies
-    color = mix(color, vec3(0.28, 0.48, 0.80), (1.0 - band1) * (1.0 - altitudeLight) * 0.46);
+    // Clean cerulean-gray atmospheric bounce inside deep cloud shadow bellies (no dark lavender mud)
+    color = mix(color, vec3(0.60, 0.74, 0.86), (1.0 - band1) * (1.0 - altitudeLight) * 0.26);
 
-    // Warm golden-cream subsurface scattering & luminous crest highlights where sunlight penetrates billow edges
+    // Warm sunlit cream glow across upper cumulus crests
     float NdotV = max(dot(N, V), 0.0);
     float rawEdge = max(dot(rawN, V), 0.0);
     float sunForward = pow(clamp(dot(L, -V) * 0.5 + 0.5, 0.0, 1.0), 3.0);
     float subsurface = (1.0 - NdotV * 0.60) * sunForward * (0.35 + 0.65 * puffMacro);
-    color = mix(color, vec3(1.06, 0.94, 0.76), clamp(altitudeLight * band2 * 0.48 + subsurface * 0.46, 0.0, 0.76));
+    color = mix(color, vec3(1.03, 1.00, 0.94), clamp(altitudeLight * band2 * 0.58 + subsurface * 0.42, 0.0, 0.82));
 
     // Silver lining rim lighting along grazing viewing angles
     float rimFresnel = pow(1.0 - NdotV, uRimPower);
     float sunFacing = clamp(dot(L, -V) * 0.5 + 0.5, 0.28, 1.0);
-    float rimWeight = rimFresnel * sunFacing * uRimIntensity * 0.72;
+    float rimWeight = rimFresnel * sunFacing * uRimIntensity * 0.80;
 
     color = mix(color, uRimColor, rimWeight);
 
-    // Gentle atmospheric base softening near the lower horizon edge + feathered wisp silhouette alpha
+    // Crisp painterly cauliflower silhouette edge (removes blurry balloon halo)
     float baseHaze = 1.0 - smoothstep(10.0, 28.0, vWorldPosition.y);
-    color = mix(color, vec3(0.84, 0.93, 0.99), baseHaze * 0.44);
+    color = mix(color, vec3(0.84, 0.94, 0.99), baseHaze * 0.34);
 
-    float wispMask = smoothstep(0.14, 0.58, puffMacro * 0.65 + puffMicro * 0.35 + rawEdge * 0.48);
-    float edgeFeather = smoothstep(0.02, 0.38, rawEdge);
-    float cloudAlpha = clamp(mix(wispMask, 1.0, smoothstep(0.35, 0.78, rawEdge)) * edgeFeather, 0.0, 1.0);
+    float wispMask = smoothstep(0.26, 0.44, puffMacro * 0.58 + puffMicro * 0.42 + rawEdge * 0.44);
+    float edgeFeather = smoothstep(0.06, 0.20, rawEdge);
+    float cloudAlpha = clamp(mix(wispMask, 1.0, smoothstep(0.32, 0.68, rawEdge)) * edgeFeather, 0.0, 1.0);
 
     gl_FragColor = vec4(color, cloudAlpha);
 

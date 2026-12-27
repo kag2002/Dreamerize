@@ -27,18 +27,18 @@ export function setAtmosphereState(this: GhibliValleyScene, state: { timeOfDay?:
     this.atmosphereState = { timeOfDay: nextHour, weather: nextWeather };
 
     // Smoothly map timeOfDay to sun direction, sky palette, fog & window glow
-    let topHex = '#083b96';
-    let bottomHex = '#1e6fd6';
-    let horizonHex = '#f4cfa0';
-    let sunTint = new THREE.Color('#ffcf82');
+    let topHex = '#197ec4';
+    let bottomHex = '#4ebae6';
+    let horizonHex = '#d2f1fc';
+    let sunTint = new THREE.Color('#ffebc0');
     let sunIntensity = this.currentConfig?.lighting?.directional?.intensity ?? 3.95;
     let ambientIntensity = this.currentConfig?.lighting?.ambient?.intensity ?? 0.06;
-    let hemiIntensity = 0.26;
+    let hemiIntensity = 0.54;
     let fogTint = this.baseFogColor.clone();
     let fogDensity = this.baseFogDensity;
-    let cloudTint = new THREE.Color('#ffefd2');
-    let cloudShadow = new THREE.Color('#2e549e');
-    let cloudCoverage = this.currentConfig?.sky?.cloudCoverage ?? 0.36;
+    let cloudTint = new THREE.Color('#fffef9');
+    let cloudShadow = new THREE.Color('#92b4d4');
+    let cloudCoverage = this.currentConfig?.sky?.cloudCoverage ?? 0.44;
     let windowGlow = 1.65;
     let cottageWindowGlow = 0.92;
     let godRayStrength: number | null = null;
@@ -58,20 +58,22 @@ export function setAtmosphereState(this: GhibliValleyScene, state: { timeOfDay?:
       cottageWindowGlow = 0.85;
       godRayStrength = 0.24;
     } else if (nextHour >= 8.5 && nextHour < 15.5) {
-      // Bright sunlit Ghibli summer day
+      // Bright sunlit Ghibli summer day (Image 1/2 reference)
       this.currentSunDir.set(42, 62, 30).normalize();
-      topHex = '#1250b8';
-      bottomHex = '#489ce8';
-      horizonHex = '#c8e8fc';
-      sunTint.set('#fff5de');
+      topHex = '#197ec4';
+      bottomHex = '#4ebae6';
+      horizonHex = '#d2f1fc';
+      sunTint.set('#fff6e0');
+      cloudTint.set('#fffef9');
+      cloudShadow.set('#96b6d4');
       windowGlow = 1.25;
       cottageWindowGlow = 0.10;
     } else if (nextHour >= 15.5 && nextHour < 17.5) {
-      // Golden late-afternoon Ghibli sunlight (default hero mood)
+      // Radiant Ghibli afternoon sunlight (default hero mood)
       this.currentSunDir.copy(this.baseSunDir);
-      topHex = this.currentConfig?.sky?.topColor ?? '#083b96';
-      bottomHex = this.currentConfig?.sky?.bottomColor ?? '#1e6fd6';
-      horizonHex = this.currentConfig?.sky?.horizonColor ?? '#f4cfa0';
+      topHex = this.currentConfig?.sky?.topColor ?? '#197ec4';
+      bottomHex = this.currentConfig?.sky?.bottomColor ?? '#4ebae6';
+      horizonHex = this.currentConfig?.sky?.horizonColor ?? '#d2f1fc';
       sunTint.copy(this.baseSunColor);
       windowGlow = 1.75;
       cottageWindowGlow = 0.92;
@@ -136,7 +138,7 @@ export function setAtmosphereState(this: GhibliValleyScene, state: { timeOfDay?:
       this.lighthouseBeamMat.uniforms.uOpacity.value = nextWeather === 'rain' ? baseOp * 0.72 : baseOp;
     }
     if (this.frontBounceLight) {
-      this.frontBounceLight.intensity = nextHour < 4.5 || nextHour >= 19.5 ? 0.06 : 0.09;
+      this.frontBounceLight.intensity = nextHour < 4.5 || nextHour >= 19.5 ? 0.06 : 0.24;
     }
 
     if (this.directionalLight) {

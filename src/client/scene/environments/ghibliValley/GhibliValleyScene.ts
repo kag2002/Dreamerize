@@ -98,6 +98,10 @@ import {
 import {
   setAtmosphereState as setAtmosphereStateImpl
 } from './builders/atmosphereControl';
+import { buildSkyWondersAndCumulus } from './builders/skyWondersAndCumulus';
+import { buildSubmergedSeaStation } from './builders/submergedSeaStation';
+import { buildVillageLifeAndForestShrine } from './builders/villageLifeAndForestShrine';
+import { buildLayeredFlowerGroves } from './builders/layeredFlowerGroves';
 
 
 export { getGhibliValleyHeight, getGhibliValleyNormal, getCoastlineZ, getGhibliRoadCenterX, getGhibliRillCenterX };
@@ -122,8 +126,15 @@ export interface CottageSpec {
   h: number;
   d: number;
   rotY: number;
-  roofStyle: 'terracotta' | 'teal';
-  roofType: 'gable' | 'hip';
+  archStyle?:
+    | 'whisper-hilltop'
+    | 'howl-meadow-stone'
+    | 'totoro-hybrid'
+    | 'koriko-timbered'
+    | 'ponyo-coastal';
+  roofStyle: 'terracotta' | 'teal' | 'slate' | 'emerald';
+  roofType: 'gable' | 'hip' | 'gambrel';
+  wallTint?: string;
   chimney: boolean;
   dormer?: boolean;
   balcony?: boolean;
@@ -561,6 +572,7 @@ export class GhibliValleyScene implements ISpace {
   /** @internal */ hotSpringSteamMaterial: THREE.ShaderMaterial | null = null;
   /** @internal */ hillMaterials: THREE.ShaderMaterial[] = [];
   /** @internal */ foliageWindUniforms: Array<{ uTime: { value: number }; uWindSpeed: { value: number } }> = [];
+  /** @internal */ wonderUpdaters: Array<(dt: number, elapsed: number) => void> = [];
 
   /** @internal */ pbrSets: PbrTextureSet[] = [];
   /** @internal */ extraTextures: THREE.Texture[] = [];
@@ -642,11 +654,11 @@ export class GhibliValleyScene implements ISpace {
   /** @internal */ audioTreble = 0;
   /** @internal */ readonly baseSunDir = new THREE.Vector3(56, 28, -20).normalize();
   /** @internal */ readonly currentSunDir = new THREE.Vector3(56, 28, -20).normalize();
-  /** @internal */ readonly baseSunColor = new THREE.Color('#ffcf82');
-  /** @internal */ readonly baseAmbientColor = new THREE.Color('#8eaad8');
-  /** @internal */ readonly baseHemiSkyColor = new THREE.Color('#4a86d6');
-  /** @internal */ readonly baseHemiGroundColor = new THREE.Color('#192613');
-  /** @internal */ readonly baseFogColor = new THREE.Color('#cde0f2');
+  /** @internal */ readonly baseSunColor = new THREE.Color('#ffebc0');
+  /** @internal */ readonly baseAmbientColor = new THREE.Color('#9ec4ec');
+  /** @internal */ readonly baseHemiSkyColor = new THREE.Color('#78c8f5');
+  /** @internal */ readonly baseHemiGroundColor = new THREE.Color('#4b8f42');
+  /** @internal */ readonly baseFogColor = new THREE.Color('#c8eaf8');
   /** @internal */ baseFogDensity = 0.00040;
 
   // Reusable scratch math for per-frame updates (zero GC allocations)
@@ -739,6 +751,7 @@ export class GhibliValleyScene implements ISpace {
     this.paperPlanes = [];
     this.hillMaterials = [];
     this.foliageWindUniforms = [];
+    this.wonderUpdaters = [];
     this.pbrSets = [];
     this.extraTextures = [];
     this.extraMaterials = [];
@@ -782,17 +795,17 @@ export class GhibliValleyScene implements ISpace {
     this.currentConfig = {
       fog: {
         type: 'exp2',
-        color: isLegacyFog ? '#cde0f2' : (config?.fog?.color ?? '#cde0f2'),
+        color: isLegacyFog ? '#c8eaf8' : (config?.fog?.color ?? '#c8eaf8'),
         density: isLegacyFog ? 0.00040 : (config?.fog?.density ?? 0.00040)
       },
       sky: {
         type: config?.sky?.type ?? 'ghibli_coastal',
-        topColor: isLegacySkyTop ? '#083b96' : (config?.sky?.topColor ?? '#083b96'),
-        bottomColor: isLegacySkyTop ? '#1e6fd6' : (config?.sky?.bottomColor ?? '#1e6fd6'),
-        horizonColor: isLegacySkyTop ? '#f4cfa0' : (config?.sky?.horizonColor ?? '#f4cfa0'),
+        topColor: isLegacySkyTop ? '#197ec4' : (config?.sky?.topColor ?? '#197ec4'),
+        bottomColor: isLegacySkyTop ? '#4ebae6' : (config?.sky?.bottomColor ?? '#4ebae6'),
+        horizonColor: isLegacySkyTop ? '#d2f1fc' : (config?.sky?.horizonColor ?? '#d2f1fc'),
         swirlSpeed: config?.sky?.swirlSpeed ?? 0.0,
         starDensity: config?.sky?.starDensity ?? 0,
-        cloudCoverage: isLegacySkyTop ? 0.38 : Math.min(Math.max(config?.sky?.cloudCoverage ?? 0.38, 0.32), 0.48),
+        cloudCoverage: isLegacySkyTop ? 0.44 : Math.min(Math.max(config?.sky?.cloudCoverage ?? 0.44, 0.34), 0.50),
         cloudSpeed: config?.sky?.cloudSpeed ?? 0.65
       },
       wind: {
@@ -825,32 +838,43 @@ export class GhibliValleyScene implements ISpace {
         playlist: config?.audio?.playlist?.length
           ? config.audio.playlist
           : [
-              '/music/ghibli-valley/flour_and_sunbeams.m4a',
-              '/music/ghibli-valley/golden_hour_meadow.m4a',
-              '/music/ghibli-valley/green_valleys_passing.m4a',
-              '/music/ghibli-valley/morning_on_the_quiet_hill.m4a',
-              '/music/ghibli-valley/rain_on_the_hillside_pane.m4a',
-              '/music/ghibli-valley/salt_air_on_the_hillside.m4a',
-              '/music/ghibli-valley/summer_hilltop_path.m4a',
-              '/music/ghibli-valley/summer_in_the_hollow.m4a',
-              '/music/ghibli-valley/sunday_in_the_orchard.m4a',
-              '/music/ghibli-valley/sunlight_on_the_sill.m4a',
-              '/music/ghibli-valley/sunlight_on_the_valley_floor.m4a',
-              '/music/ghibli-valley/sunlight_through_the_leaves.m4a',
-              '/music/ghibli-valley/sunlit_valley_breeze.m4a',
-              '/music/ghibli-valley/terracotta_roofs_at_noon.m4a',
-              '/music/ghibli-valley/the_golden_hour_waltz.m4a',
-              '/music/ghibli-valley/the_hillside_path.m4a',
-              '/music/ghibli-valley/where_the_clouds_rest.m4a',
-              '/music/ghibli-valley/where_the_grass_bends.m4a',
-              '/music/ghibli-valley/where_the_light_rests.m4a',
-              '/music/ghibli-valley/where_the_light_settles.m4a',
-              '/music/ghibli-valley/where_the_valley_bends.m4a',
-              '/music/ghibli-valley/wildflowers_by_the_rails.m4a',
-              '/music/ghibli-valley/wildflowers_on_the_bridge.m4a',
-              '/music/ghibli-valley/wind_over_the_valley.m4a',
-              '/music/ghibli-hill.mp3',
-            ],
+            '/music/ghibli-valley/bakery_lane_breeze.m4a',
+            '/music/ghibli-valley/camphor_tree_afternoon.m4a',
+            '/music/ghibli-valley/flour_and_sunbeams.m4a',
+            '/music/ghibli-valley/garden_gate_waltz.m4a',
+            '/music/ghibli-valley/golden_hour_meadow.m4a',
+            '/music/ghibli-valley/green_valleys_passing.m4a',
+            '/music/ghibli-valley/hilltop_windmill_turn.m4a',
+            '/music/ghibli-valley/morning_on_the_quiet_hill.m4a',
+            '/music/ghibli-valley/painted_valley_finale.m4a',
+            '/music/ghibli-valley/rain_on_the_hillside_pane.m4a',
+            '/music/ghibli-valley/red_roof_cottage_noon.m4a',
+            '/music/ghibli-valley/salt_air_on_the_hillside.m4a',
+            '/music/ghibli-valley/summer_cloud_train.m4a',
+            '/music/ghibli-valley/summer_hilltop_path.m4a',
+            '/music/ghibli-valley/summer_in_the_hollow.m4a',
+            '/music/ghibli-valley/sunbeam_stream_bridge.m4a',
+            '/music/ghibli-valley/sunday_in_the_orchard.m4a',
+            '/music/ghibli-valley/sunlight_on_the_sill.m4a',
+            '/music/ghibli-valley/sunlight_on_the_valley_floor.m4a',
+            '/music/ghibli-valley/sunlight_through_the_leaves.m4a',
+            '/music/ghibli-valley/sunlit_valley_breeze.m4a',
+            '/music/ghibli-valley/terracotta_roofs_at_noon.m4a',
+            '/music/ghibli-valley/the_golden_hour_waltz.m4a',
+            '/music/ghibli-valley/the_hillside_path.m4a',
+            '/music/ghibli-valley/valley_dusk_bicycle.m4a',
+            '/music/ghibli-valley/where_the_clouds_rest.m4a',
+            '/music/ghibli-valley/where_the_grass_bends.m4a',
+            '/music/ghibli-valley/where_the_light_rests.m4a',
+            '/music/ghibli-valley/where_the_light_settles.m4a',
+            '/music/ghibli-valley/where_the_valley_bends.m4a',
+            '/music/ghibli-valley/wildflowers_by_the_rails.m4a',
+            '/music/ghibli-valley/wildflowers_on_the_bridge.m4a',
+            '/music/ghibli-valley/wind_over_the_valley.m4a',
+            '/music/ghibli-valley/windmill_dawn_meadow.m4a',
+            '/music/ghibli-valley/windmill_meadow_afternoon.m4a',
+            '/music/ghibli-hill.mp3',
+          ],
         shuffle: config?.audio?.shuffle ?? true,
         defaultVolume: config?.audio?.defaultVolume ?? 0.65,
         loop: config?.audio?.loop ?? true,
@@ -895,7 +919,7 @@ export class GhibliValleyScene implements ISpace {
     this.baseAmbientColor.copy(this.ambientLight.color);
     this.scene.add(this.ambientLight);
 
-    this.hemiLight = new THREE.HemisphereLight('#4a86d6', '#192613', 0.26);
+    this.hemiLight = new THREE.HemisphereLight('#78c8f5', '#4b8f42', 0.54);
     this.baseHemiSkyColor.copy(this.hemiLight.color);
     this.baseHemiGroundColor.copy(this.hemiLight.groundColor);
     this.scene.add(this.hemiLight);
@@ -923,8 +947,8 @@ export class GhibliValleyScene implements ISpace {
     this.directionalLight.shadow.radius = 1.6;
     this.scene.add(this.directionalLight);
 
-    // Subtle cool azure sky-bounce fill light preserving dramatic golden-hour sunlit/shadow contrast
-    this.frontBounceLight = new THREE.DirectionalLight('#6d9ee0', 0.08);
+    // Subtle cool azure sky-bounce fill light preserving luminous Ghibli sunlit/shadow contrast
+    this.frontBounceLight = new THREE.DirectionalLight('#8ac4f4', 0.24);
     this.frontBounceLight.position.set(-45, 24, 40);
     this.frontBounceLight.castShadow = false;
     this.scene.add(this.frontBounceLight);
@@ -977,6 +1001,14 @@ export class GhibliValleyScene implements ISpace {
     this.buildSeagulls(sunDir);
     this.buildKitesAndPaperPlanes(windDir2D);
     this.buildWeatherSystem();
+
+    // 10b. Iconic Studio Ghibli Wonder Clusters (Laputa, Seaplane, Cumulus Towers, Sixth Station, Conservatory, Waterwheel, Spirit Shrine, 3-Layer Flower Groves)
+    this.wonderUpdaters = [
+      buildSkyWondersAndCumulus.call(this, sunDir, pbr),
+      buildSubmergedSeaStation.call(this, pbr),
+      buildVillageLifeAndForestShrine.call(this, pbr),
+      buildLayeredFlowerGroves.call(this, sunDir),
+    ];
 
     // 11. HDR CinematicPipeline: pure 'natural' AgX photorealistic default
     this.pipeline = new CinematicPipeline(renderer, this.scene, camera, {
@@ -1094,7 +1126,7 @@ export class GhibliValleyScene implements ISpace {
 
         this.envRenderTarget = pmrem.fromScene(skyScene, 0.04);
         this.scene.environment = this.envRenderTarget.texture;
-        this.scene.environmentIntensity = 0.12;
+        this.scene.environmentIntensity = 0.36;
 
         envSky.geometry.dispose();
         envSky.material.dispose();
@@ -1113,13 +1145,13 @@ export class GhibliValleyScene implements ISpace {
       baseY: 64,
       topY: 152,
       coverage,
-      tint: '#ffefd2',
+      tint: '#fffef9',
       sunDirection: sunDir,
       ghibliToon: true,
       speed
     });
-    // Cool cerulean-azure underbellies contrasted with warm golden-hour Ghibli cream crowns
-    (this.volumetricCloudDome.uniforms.uShadowColor.value as THREE.Color).set('#2e549e');
+    // Crisp cool cerulean-gray underbellies contrasted with luminous cream-white Ghibli cumulus crowns
+    (this.volumetricCloudDome.uniforms.uShadowColor.value as THREE.Color).set('#92b4d4');
     const fogColor = this.scene.fog instanceof THREE.FogExp2 ? this.scene.fog.color : undefined;
     if (fogColor) {
       (this.volumetricCloudDome.uniforms.uFogColor.value as THREE.Color).copy(fogColor);
@@ -1545,6 +1577,9 @@ export class GhibliValleyScene implements ISpace {
     this.updateSeaTrain(this.sceneElapsedTime, safeDelta);
     this.updateSailboats(this.sceneElapsedTime);
     this.updateKitesAndPaperPlanes(this.sceneElapsedTime, windSpeed, windmillGust);
+    for (let i = 0; i < this.wonderUpdaters.length; i++) {
+      this.wonderUpdaters[i](safeDelta, this.sceneElapsedTime);
+    }
     this.seagullBoids?.update(safeDelta, safeElapsed, this.seagullFocusCenter);
     this.butterflyBoids?.update(safeDelta, safeElapsed, this.butterflyFocusCenter);
     this.weatherParticles?.update(safeDelta, safeElapsed, this.weatherFocusCenter);
@@ -1854,6 +1889,21 @@ export class GhibliValleyScene implements ISpace {
         name: 'Upper Hillside Road',
         position: new THREE.Vector3(6.0, this.getGroundHeight(6.0, 72.0) + 2.5, 72.0),
         dwellTime: 8.0
+      },
+      {
+        name: 'Sixth Station Sea Tracks',
+        position: new THREE.Vector3(-4.5, GHIBLI_SEA_LEVEL + 4.8, -42.0),
+        dwellTime: 9.0
+      },
+      {
+        name: 'Spirit Forest Shrine',
+        position: new THREE.Vector3(-9.5, this.getGroundHeight(-9.5, -1.5) + 2.2, -1.5),
+        dwellTime: 8.5
+      },
+      {
+        name: 'Glass Conservatory Garden',
+        position: new THREE.Vector3(-16.5, this.getGroundHeight(-16.5, 16.5) + 2.4, 16.5),
+        dwellTime: 8.5
       }
     ];
   }
@@ -1949,6 +1999,7 @@ export class GhibliValleyScene implements ISpace {
     this.trainSmokePuffs = [];
     this.hillMaterials = [];
     this.foliageWindUniforms = [];
+    this.wonderUpdaters = [];
 
     this.windmillSails = null;
     this.lighthouseBeaconRig = null;

@@ -364,14 +364,14 @@ export function buildSpawnOverlookAndPergola(this: GhibliValleyScene, pbr: PbrSc
       vs.set(s, s, s);
       vm.compose(vp, vq, vs);
       vineInst.setMatrixAt(i, vm);
-      vCol.set(i % 3 === 0 ? '#2b5820' : i % 3 === 1 ? '#3e722a' : '#5e8f38');
+      vCol.set(i % 3 === 0 ? '#28743c' : i % 3 === 1 ? '#4ca638' : '#84cf38');
       vineInst.setColorAt(i, vCol);
     }
     vineInst.instanceMatrix.needsUpdate = true;
     if (vineInst.instanceColor) vineInst.instanceColor.needsUpdate = true;
     group.add(vineInst);
 
-    const rosePalette = ['#e87492', '#f2a4b8', '#d64e6e', '#f7d0dc'];
+    const rosePalette = ['#ed5e70', '#f78fa2', '#e04a5a', '#fff2e6'];
     const wisteriaPalette = ['#9a7cd6', '#b69ce6', '#8567c7', '#ccb9f2'];
     let bIdx = 0;
     for (let i = 0; i < 116 && bIdx < blossomCount; i++) {
@@ -698,9 +698,9 @@ export function buildHillsideTrees(this: GhibliValleyScene, pbr: PbrSceneAssets,
     const cardScale = new THREE.Vector3();
     const col = new THREE.Color();
 
-    const innerCol = new THREE.Color('#143010');
-    const midCol = new THREE.Color('#346624');
-    const tipCol = new THREE.Color('#729e3a');
+    const innerCol = new THREE.Color('#1c5838');
+    const midCol = new THREE.Color('#429a38');
+    const tipCol = new THREE.Color('#98df3a');
     const rand = mulberry32(3197);
 
     let cardIdx = 0;

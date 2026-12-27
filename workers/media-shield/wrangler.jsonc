@@ -1,0 +1,15 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "dreamerize-media-shield",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-01-01",
+  "r2_buckets": [
+    {
+      "binding": "MEDIA_BUCKET",
+      "bucket_name": "dreamerize-media"
+    }
+  ],
+  "vars": {
+    "ALLOWED_ORIGINS": "https://your-domain.com"
+  }
+}

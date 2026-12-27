@@ -1116,7 +1116,7 @@ export function seedDatabase(dbInstance?: DatabaseSync): void {
       audio: {
         trackId: 'celestial-piano-sanctuary-ambient',
         name: 'Đại Dương Cầm',
-        ...buildMusicAudioTracks('starry-night', '/music/starry-night/beneath_a_velvet_sky.m4a'),
+        ...buildMusicAudioTracks('celestial-piano-sanctuary', '/music/celestial-piano-sanctuary/mirror_lake_overture.m4a'),
         shuffle: true,
         defaultVolume: 0.68,
         loop: true,

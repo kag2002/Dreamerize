@@ -9,6 +9,7 @@ import healthRoutes from './routes/healthRoutes';
 import { analyticsRouter, adminRouter } from './routes/analyticsRoutes';
 import moatRoutes from './routes/moatRoutes';
 import progressionRoutes from './routes/progressionRoutes';
+import mediaRoutes from './routes/mediaRoutes';
 import { telemetryService } from './services/telemetryService';
 import { errorHandler } from './middleware/errorHandler';
 import { createMusicStreamMiddleware } from './middleware/musicStream';
@@ -18,7 +19,7 @@ import {
   createPrototypePollutionGuard,
 } from './middleware/securityHardening';
 
-import { MEDIA_CDN_URL, NODE_ENV } from './config';
+import { MEDIA_CDN_URL, MEDIA_WORKER_URL, MUSIC_PROTECT_DIRECT, NODE_ENV } from './config';
 
 export function normalizeCorsOrigin(raw: string): string | null {
   const trimmed = raw.trim().replace(/\/+$/, '');
@@ -70,6 +71,7 @@ export function createApp(): Express {
   }
 
   const mediaCdnOrigin = MEDIA_CDN_URL ? normalizeCorsOrigin(MEDIA_CDN_URL) : null;
+  const mediaWorkerOrigin = MEDIA_WORKER_URL ? normalizeCorsOrigin(MEDIA_WORKER_URL) : null;
   const roomWsOrigin = process.env.VITE_ROOM_WS_URL
     ? normalizeCorsOrigin(
         process.env.VITE_ROOM_WS_URL.replace(/^wss:/i, 'https:').replace(/^ws:/i, 'http:')
@@ -78,7 +80,12 @@ export function createApp(): Express {
   const mediaSrc = mediaCdnOrigin ? `'self' data: blob: ${mediaCdnOrigin}` : `'self' data: blob:`;
   const connectSrcParts = ["'self'", 'ws:', 'wss:'];
   if (mediaCdnOrigin) connectSrcParts.push(mediaCdnOrigin);
-  if (roomWsOrigin && roomWsOrigin !== mediaCdnOrigin) connectSrcParts.push(roomWsOrigin);
+  if (mediaWorkerOrigin && mediaWorkerOrigin !== mediaCdnOrigin) {
+    connectSrcParts.push(mediaWorkerOrigin);
+  }
+  if (roomWsOrigin && roomWsOrigin !== mediaCdnOrigin && roomWsOrigin !== mediaWorkerOrigin) {
+    connectSrcParts.push(roomWsOrigin);
+  }
   const connectSrc = connectSrcParts.join(' ');
   const cspHeader =
     `default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob:; media-src ${mediaSrc}; font-src 'self' data: https://fonts.gstatic.com; connect-src ${connectSrc}; worker-src 'self' blob:; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; object-src 'none'`;
@@ -104,7 +111,7 @@ export function createApp(): Express {
       origin: buildCorsOriginOption(),
       credentials: true,
       methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS', 'HEAD'],
-      allowedHeaders: ['Content-Type', 'Authorization', 'X-Filename', 'Range'],
+      allowedHeaders: ['Content-Type', 'Authorization', 'X-Filename', 'Range', 'X-Dreamerize-Audio'],
       maxAge: 86400
     })
   );
@@ -114,6 +121,16 @@ export function createApp(): Express {
   app.use('/api', createCsrfOriginGuard());
   app.use(createGzipMiddleware());
   app.use(telemetryService.middleware());
+
+  // Block direct raw /music/* downloads when protection mode is enabled
+  if (MUSIC_PROTECT_DIRECT) {
+    app.use('/music', (_req, res) => {
+      res.status(403).json({
+        error: 'Forbidden',
+        message: 'Direct music downloads are disabled',
+      });
+    });
+  }
 
   // Bounded HTTP 206 streaming for /music/* loops before generic static serving
   app.use(createMusicStreamMiddleware());
@@ -156,6 +173,7 @@ export function createApp(): Express {
   app.use('/api/analytics', analyticsRouter);
   app.use('/api/moat', moatRoutes);
   app.use('/api/progression', progressionRoutes);
+  app.use('/api/media', noStoreMiddleware, mediaRoutes);
   app.use('/api/admin', noStoreMiddleware, adminRouter);
 
   // Client SPA fallback if in production client build exists

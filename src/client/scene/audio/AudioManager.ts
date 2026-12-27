@@ -1,6 +1,11 @@
 import { IAudioManager, AudioConfig, MusicGenre, MusicTrackId, MusicTrackMeta } from '../../../shared/types/space';
 import { resolveMediaUrl } from '../../../shared/media/mediaUrl';
 import { ProceduralAmbientSynth, MUSIC_TRACK_CATALOG } from './ProceduralAmbientSynth';
+import {
+  canUseProtectedAudio,
+  fetchProtectedAudioBlobUrl,
+  isProtectedAudioRequired,
+} from './protectedAudioClient';
 
 export { MUSIC_TRACK_CATALOG };
 export type { MusicGenre, MusicTrackId, MusicTrackMeta };
@@ -90,6 +95,31 @@ export function createShuffledPlaylistQueue(
  * - Real-time FFT AnalyserNode hook (bass, mid, treble energy extraction)
  */
 export type TrackRating = 'like' | 'dislike';
+export type RepeatMode = 'off' | 'all' | 'one';
+
+export interface CurrentTrackInfo {
+  url: string;
+  title: string;
+  rating: TrackRating | null;
+  hasPlaylist: boolean;
+  index: number;
+  total: number;
+}
+
+export interface PlaylistTrackItem {
+  index: number;
+  url: string;
+  title: string;
+  rating: TrackRating | null;
+  isCurrent: boolean;
+}
+
+export interface PlaybackProgress {
+  currentTime: number;
+  duration: number;
+  isPaused: boolean;
+  isLoading: boolean;
+}
 
 const TRACK_RATINGS_STORAGE_KEY = 'dreamerize_track_ratings_v1';
 const MAX_TRACK_RATINGS = 256;
@@ -161,11 +191,15 @@ export class AudioManager implements IAudioManager {
   private activeMediaElement: HTMLAudioElement | null = null;
   private activeMediaSourceNode: MediaElementAudioSourceNode | null = null;
   private activeMediaCleanup: (() => void) | null = null;
+  private activeBlobRevoke: (() => void) | null = null;
   private activeFetchController: AbortController | null = null;
   private pendingMediaUrl: string | null = null;
   private deferredLoadTimer: ReturnType<typeof setTimeout> | null = null;
   private hasUserGesture: boolean = false;
   private loopEnabled: boolean = true;
+  private repeatMode: RepeatMode = 'all';
+  private userPaused: boolean = false;
+  private isTrackLoading: boolean = false;
   private playbackToken: number = 0;
 
   private currentVolume: number = 0.8; // 0.0 - 1.0
@@ -174,6 +208,7 @@ export class AudioManager implements IAudioManager {
   private currentConfig: AudioConfig | null = null;
   private activePlaylist: string[] = [];
   private playlistQueue: string[] = [];
+  private trackHistory: string[] = [];
   private shuffleEnabled: boolean = false;
   private activeTrackUrl: string | null = null;
   private currentMusicTrack: MusicTrackId = 'auto';
@@ -203,19 +238,155 @@ export class AudioManager implements IAudioManager {
     return this.loopEnabled;
   }
 
-  public setLoop(loop: boolean): void {
-    this.loopEnabled = Boolean(loop);
+  public getRepeatMode(): RepeatMode {
+    return this.repeatMode;
+  }
+
+  public setRepeatMode(mode: RepeatMode): void {
+    this.repeatMode = mode;
+    this.loopEnabled = mode !== 'off';
     if (this.currentConfig) {
       this.currentConfig = { ...this.currentConfig, loop: this.loopEnabled };
     }
     const isPlaylist = this.activePlaylist.length > 1;
+    const elementLoop = mode === 'one' || (!isPlaylist && mode === 'all');
     if (this.activeMediaElement) {
-      this.activeMediaElement.loop = isPlaylist ? false : this.loopEnabled;
+      this.activeMediaElement.loop = elementLoop;
     }
     if (this.activeBufferSource) {
-      this.activeBufferSource.loop = isPlaylist ? false : this.loopEnabled;
+      this.activeBufferSource.loop = elementLoop;
     }
     this.onStateChange?.();
+  }
+
+  public cycleRepeatMode(): RepeatMode {
+    const next: RepeatMode =
+      this.repeatMode === 'all' ? 'one' : this.repeatMode === 'one' ? 'off' : 'all';
+    this.setRepeatMode(next);
+    return next;
+  }
+
+  public setLoop(loop: boolean): void {
+    const nextLoop = Boolean(loop);
+    this.setRepeatMode(nextLoop ? (this.repeatMode === 'off' ? 'all' : this.repeatMode) : 'off');
+  }
+
+  public isShuffleEnabled(): boolean {
+    return this.shuffleEnabled;
+  }
+
+  public setShuffle(enabled: boolean): void {
+    this.shuffleEnabled = Boolean(enabled);
+    if (this.activePlaylist.length > 1) {
+      const playable = this.getPlayablePlaylist();
+      const rest = playable.filter((u) => u !== this.activeTrackUrl);
+      if (this.shuffleEnabled) {
+        this.playlistQueue = createShuffledPlaylistQueue(rest, this.activeTrackUrl ?? undefined);
+      } else {
+        const currentIdx = this.activeTrackUrl ? playable.indexOf(this.activeTrackUrl) : -1;
+        this.playlistQueue =
+          currentIdx >= 0
+            ? [...playable.slice(currentIdx + 1), ...playable.slice(0, currentIdx)]
+            : [...rest];
+      }
+    }
+    this.onStateChange?.();
+  }
+
+  public isPaused(): boolean {
+    if (this.userPaused) return true;
+    if (this.activeMediaElement) return this.activeMediaElement.paused;
+    return false;
+  }
+
+  public async togglePlayPause(): Promise<void> {
+    this.markUserGesture();
+    if (this.activeMediaElement) {
+      if (this.activeMediaElement.paused) {
+        this.userPaused = false;
+        if (this.ctx && this.isContextBlocked()) {
+          try {
+            await this.ctx.resume();
+          } catch {}
+        }
+        try {
+          if (this.pendingMediaUrl && !this.activeMediaElement.src) {
+            this.activeMediaElement.src = this.pendingMediaUrl;
+          }
+          await this.activeMediaElement.play();
+        } catch {}
+      } else {
+        this.userPaused = true;
+        this.activeMediaElement.pause();
+      }
+      this.onStateChange?.();
+      return;
+    }
+
+    if (this.ctx && typeof this.ctx.suspend === 'function') {
+      if (this.isContextBlocked() || this.userPaused) {
+        this.userPaused = false;
+        try {
+          await this.ctx.resume();
+        } catch {}
+      } else {
+        this.userPaused = true;
+        try {
+          await this.ctx.suspend();
+        } catch {}
+      }
+      this.onStateChange?.();
+    }
+  }
+
+  public seekTo(seconds: number): void {
+    const el = this.activeMediaElement;
+    if (!el || !Number.isFinite(seconds)) return;
+    const duration = Number.isFinite(el.duration) && el.duration > 0 ? el.duration : 0;
+    if (duration <= 0) return;
+    const clamped = Math.max(0, Math.min(seconds, Math.max(0, duration - 0.05)));
+    try {
+      el.currentTime = clamped;
+    } catch {
+      return;
+    }
+    this.onStateChange?.();
+  }
+
+  public getPlaybackProgress(): PlaybackProgress {
+    const el = this.activeMediaElement;
+    if (!el) {
+      return {
+        currentTime: 0,
+        duration: 0,
+        isPaused: this.userPaused,
+        isLoading: this.isTrackLoading,
+      };
+    }
+    const currentTime = Number.isFinite(el.currentTime) ? Math.max(0, el.currentTime) : 0;
+    const duration = Number.isFinite(el.duration) && el.duration > 0 ? el.duration : 0;
+    return {
+      currentTime,
+      duration,
+      isPaused: this.userPaused || Boolean(el.paused),
+      isLoading: this.isTrackLoading,
+    };
+  }
+
+  public getPlaylist(): PlaylistTrackItem[] {
+    const list =
+      this.activePlaylist.length > 0
+        ? this.activePlaylist
+        : this.activeTrackUrl
+          ? [this.activeTrackUrl]
+          : [];
+    return list.map((url, index) => ({
+      index,
+      url,
+      title: formatTrackTitleFromUrl(url),
+      rating: this.trackRatings[url] ?? null,
+      isCurrent: url === this.activeTrackUrl,
+    }));
   }
 
   private trackRatings: Record<string, TrackRating> = loadTrackRatings();
@@ -224,13 +395,16 @@ export class AudioManager implements IAudioManager {
     return this.activeTrackUrl;
   }
 
-  public getCurrentTrack(): { url: string; title: string; rating: TrackRating | null; hasPlaylist: boolean } | null {
+  public getCurrentTrack(): CurrentTrackInfo | null {
     if (!this.activeTrackUrl) return null;
+    const foundIdx = this.activePlaylist.indexOf(this.activeTrackUrl);
     return {
       url: this.activeTrackUrl,
       title: formatTrackTitleFromUrl(this.activeTrackUrl),
       rating: this.trackRatings[this.activeTrackUrl] ?? null,
-      hasPlaylist: this.activePlaylist.length > 1
+      hasPlaylist: this.activePlaylist.length > 1,
+      index: foundIdx >= 0 ? foundIdx : 0,
+      total: Math.max(1, this.activePlaylist.length),
     };
   }
 
@@ -265,7 +439,78 @@ export class AudioManager implements IAudioManager {
 
   public async skipToNextTrack(): Promise<void> {
     if (this.activePlaylist.length <= 1) return;
+    this.userPaused = false;
     await this.advancePlaylist(this.playbackToken);
+  }
+
+  public async skipToPrevTrack(): Promise<void> {
+    if (this.activeMediaElement && Number.isFinite(this.activeMediaElement.currentTime) && this.activeMediaElement.currentTime > 3) {
+      this.seekTo(0);
+      return;
+    }
+    if (this.activePlaylist.length <= 1) {
+      this.seekTo(0);
+      return;
+    }
+    this.userPaused = false;
+    let prevUrl = this.trackHistory.pop();
+    while (prevUrl && prevUrl === this.activeTrackUrl) {
+      prevUrl = this.trackHistory.pop();
+    }
+    if (!prevUrl) {
+      const currentIdx = this.activeTrackUrl ? this.activePlaylist.indexOf(this.activeTrackUrl) : 0;
+      const prevIdx = (currentIdx - 1 + this.activePlaylist.length) % this.activePlaylist.length;
+      prevUrl = this.activePlaylist[prevIdx];
+    }
+    if (!prevUrl) return;
+    if (this.activeTrackUrl) {
+      this.playlistQueue.unshift(this.activeTrackUrl);
+    }
+    this.activeTrackUrl = prevUrl;
+    if (this.currentConfig) {
+      this.currentConfig = { ...this.currentConfig, sourceUrl: prevUrl };
+    }
+    this.stopCurrentAudio(false);
+    this.onStateChange?.();
+    await this.loadBufferAndPlay(prevUrl, false, this.playbackToken);
+  }
+
+  public async playTrackByIndex(index: number): Promise<void> {
+    if (index < 0 || index >= this.activePlaylist.length) return;
+    const targetUrl = this.activePlaylist[index];
+    if (!targetUrl) return;
+    this.userPaused = false;
+    if (this.activeTrackUrl && this.activeTrackUrl !== targetUrl) {
+      this.pushTrackHistory(this.activeTrackUrl);
+    }
+    this.activeTrackUrl = targetUrl;
+    const playable = this.getPlayablePlaylist().filter((u) => u !== targetUrl);
+    if (this.shuffleEnabled) {
+      this.playlistQueue = createShuffledPlaylistQueue(playable, targetUrl);
+    } else {
+      const playableAll = this.getPlayablePlaylist();
+      const pos = playableAll.indexOf(targetUrl);
+      this.playlistQueue =
+        pos >= 0
+          ? [...playableAll.slice(pos + 1), ...playableAll.slice(0, pos)]
+          : [...playable];
+    }
+    if (this.currentConfig) {
+      this.currentConfig = { ...this.currentConfig, sourceUrl: targetUrl };
+    }
+    this.stopCurrentAudio(false);
+    this.onStateChange?.();
+    await this.loadBufferAndPlay(targetUrl, false, this.playbackToken);
+  }
+
+  private pushTrackHistory(url: string): void {
+    if (!url) return;
+    if (this.trackHistory[this.trackHistory.length - 1] !== url) {
+      this.trackHistory.push(url);
+      if (this.trackHistory.length > 50) {
+        this.trackHistory.shift();
+      }
+    }
   }
 
   private getPlayablePlaylist(): string[] {
@@ -377,7 +622,8 @@ export class AudioManager implements IAudioManager {
     const resumeAudio = () => {
       const needsResume = this.isContextBlocked();
       const needsMediaActivate = Boolean(
-        this.activeMediaElement &&
+        !this.userPaused &&
+          this.activeMediaElement &&
           ((this.pendingMediaUrl && !this.activeMediaElement.src) || this.activeMediaElement.paused)
       );
       this.markUserGesture();
@@ -418,12 +664,18 @@ export class AudioManager implements IAudioManager {
     if (this.pendingMediaUrl && !el.src) {
       el.src = this.pendingMediaUrl;
     }
-    el.loop = this.activePlaylist.length > 1 ? false : this.loopEnabled;
-    if (el.src && el.paused && !this.isMuted()) {
+    const isPlaylist = this.activePlaylist.length > 1;
+    el.loop = this.repeatMode === 'one' || (!isPlaylist && this.loopEnabled);
+    if (el.src && el.paused && !this.isMuted() && !this.userPaused) {
       void el.play().catch(() => {
         // If browser blocked play before buffer ready, retry once on `canplay`
         const retryOnCanPlay = () => {
-          if (this.activeMediaElement === el && el.paused && !this.isMuted()) {
+          if (
+            this.activeMediaElement === el &&
+            el.paused &&
+            !this.isMuted() &&
+            !this.userPaused
+          ) {
             void el.play().catch(() => {});
           }
         };
@@ -522,6 +774,15 @@ export class AudioManager implements IAudioManager {
         if (this.hasUserGesture && this.isContextBlocked()) {
           void this.resume();
         }
+        // Recover HTMLAudioElement chill stream if iOS briefly paused it during app switch
+        if (
+          this.hasUserGesture &&
+          !this.muted &&
+          this.activeMediaElement &&
+          this.activeMediaElement.paused
+        ) {
+          void this.activeMediaElement.play().catch(() => {});
+        }
         const targetGain = this.muted ? 0 : calculateLogarithmicGain(this.currentVolume);
         try {
           this.masterGain.gain.setTargetAtTime(targetGain, now, 0.08);
@@ -541,12 +802,15 @@ export class AudioManager implements IAudioManager {
   public async loadAndPlay(config: AudioConfig): Promise<void> {
     const resolvedLoop = config.loop ?? true;
     this.loopEnabled = resolvedLoop;
+    this.repeatMode = resolvedLoop ? 'all' : 'off';
+    this.userPaused = false;
     this.currentConfig = { ...config, loop: resolvedLoop };
     const token = ++this.playbackToken;
 
     // Reset active playlist queue on every new loadAndPlay invocation
     this.activePlaylist = [];
     this.playlistQueue = [];
+    this.trackHistory = [];
     this.shuffleEnabled = false;
     this.activeTrackUrl = null;
 
@@ -617,6 +881,9 @@ export class AudioManager implements IAudioManager {
     const nextUrl = this.playlistQueue.shift();
     if (!nextUrl) return;
 
+    if (this.activeTrackUrl) {
+      this.pushTrackHistory(this.activeTrackUrl);
+    }
     this.activeTrackUrl = nextUrl;
     if (this.currentConfig) {
       this.currentConfig = { ...this.currentConfig, sourceUrl: nextUrl };
@@ -670,11 +937,57 @@ export class AudioManager implements IAudioManager {
     loop: boolean,
     token: number = this.playbackToken
   ): Promise<void> {
-    const sourceUrl = resolveMediaUrl(rawSourceUrl);
-    if (!this.ctx || !this.isSafeAudioSourceUrl(sourceUrl)) return;
+    const useProtected = canUseProtectedAudio(rawSourceUrl);
+    let sourceUrl = resolveMediaUrl(rawSourceUrl);
+    let blobRevoke: (() => void) | null = null;
+
+    if (useProtected) {
+      const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      if (this.activeFetchController) {
+        this.activeFetchController.abort();
+      }
+      this.activeFetchController = controller;
+      this.isTrackLoading = true;
+      this.onStateChange?.();
+      try {
+        const protectedResult = await fetchProtectedAudioBlobUrl(rawSourceUrl, controller?.signal);
+        if (token !== this.playbackToken || controller?.signal.aborted) {
+          protectedResult?.revoke();
+          return;
+        }
+        if (protectedResult) {
+          sourceUrl = protectedResult.blobUrl;
+          blobRevoke = protectedResult.revoke;
+        } else if (isProtectedAudioRequired()) {
+          throw new Error('Protected audio ticket unavailable');
+        }
+      } catch {
+        if (token !== this.playbackToken || controller?.signal.aborted) return;
+        if (isProtectedAudioRequired()) {
+          this.isTrackLoading = false;
+          if (this.synth) {
+            this.synth.start(this.currentConfig?.trackId || 'starry-night');
+          }
+          this.onStateChange?.();
+          return;
+        }
+      } finally {
+        if (this.activeFetchController === controller) {
+          this.activeFetchController = null;
+        }
+        if (token === this.playbackToken) {
+          this.isTrackLoading = false;
+        }
+      }
+    }
+
+    if (!this.ctx || !this.isSafeAudioSourceUrl(sourceUrl)) {
+      blobRevoke?.();
+      return;
+    }
 
     const isPlaylist = this.activePlaylist.length > 1;
-    const elementLoop = loop && !isPlaylist;
+    const elementLoop = this.repeatMode === 'one' || (loop && !isPlaylist);
 
     const canUseMediaElement =
       typeof Audio !== 'undefined' &&
@@ -712,6 +1025,11 @@ export class AudioManager implements IAudioManager {
 
         const handleEnded = () => {
           if (token !== this.playbackToken || this.activeMediaElement !== audioEl) return;
+          if (this.repeatMode === 'one') {
+            audioEl.currentTime = 0;
+            void audioEl.play().catch(() => {});
+            return;
+          }
           if (isPlaylist) {
             void this.advancePlaylist(token);
             return;
@@ -725,29 +1043,40 @@ export class AudioManager implements IAudioManager {
         const handleTimeUpdate = () => {
           if (token !== this.playbackToken || this.activeMediaElement !== audioEl) return;
           if (
-            !isPlaylist &&
-            this.loopEnabled &&
+            (this.repeatMode === 'one' || (!isPlaylist && this.loopEnabled)) &&
             Number.isFinite(audioEl.duration) &&
             audioEl.duration > 1 &&
             audioEl.currentTime >= audioEl.duration - 0.08
           ) {
             audioEl.currentTime = 0;
-            if (audioEl.paused) {
+            if (audioEl.paused && !this.userPaused) {
               void audioEl.play().catch(() => {});
             }
           }
         };
 
+        const handleMediaStateChange = () => {
+          if (token !== this.playbackToken || this.activeMediaElement !== audioEl) return;
+          this.onStateChange?.();
+        };
+
         audioEl.addEventListener('error', handleMediaError);
         audioEl.addEventListener('ended', handleEnded);
         audioEl.addEventListener('timeupdate', handleTimeUpdate);
+        audioEl.addEventListener('loadedmetadata', handleMediaStateChange);
+        audioEl.addEventListener('play', handleMediaStateChange);
+        audioEl.addEventListener('pause', handleMediaStateChange);
         this.activeMediaElement = audioEl;
         this.activeMediaSourceNode = mediaNode;
+        this.activeBlobRevoke = blobRevoke;
         this.pendingMediaUrl = sourceUrl;
         this.activeMediaCleanup = () => {
           audioEl.removeEventListener('error', handleMediaError);
           audioEl.removeEventListener('ended', handleEnded);
           audioEl.removeEventListener('timeupdate', handleTimeUpdate);
+          audioEl.removeEventListener('loadedmetadata', handleMediaStateChange);
+          audioEl.removeEventListener('play', handleMediaStateChange);
+          audioEl.removeEventListener('pause', handleMediaStateChange);
         };
 
         if (this.isGestureUnlocked()) {
@@ -758,12 +1087,16 @@ export class AudioManager implements IAudioManager {
             this.activatePendingMediaPlayback();
           }, 1600);
         }
+        this.onStateChange?.();
         return;
       } catch {
+        blobRevoke?.();
+        blobRevoke = null;
         this.cleanupMediaElement();
       }
     }
 
+    blobRevoke?.();
     if (typeof fetch === 'undefined') return;
 
     const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
@@ -873,6 +1206,11 @@ export class AudioManager implements IAudioManager {
       } catch {}
       this.activeMediaElement = null;
     }
+    if (this.activeBlobRevoke) {
+      this.activeBlobRevoke();
+      this.activeBlobRevoke = null;
+    }
+    this.isTrackLoading = false;
   }
 
   private stopCurrentAudio(bumpToken: boolean = true): void {
@@ -884,6 +1222,7 @@ export class AudioManager implements IAudioManager {
       this.playbackToken++;
       this.activePlaylist = [];
       this.playlistQueue = [];
+      this.trackHistory = [];
       this.activeTrackUrl = null;
     }
     if (this.synth) {

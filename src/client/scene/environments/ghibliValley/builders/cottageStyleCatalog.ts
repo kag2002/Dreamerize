@@ -277,10 +277,14 @@ export function addGhibliCottageStyleAccents(
       }
       // Decorative diagonal half-timbered (fachwerk) cross-braces on front & side facades
       for (const sx of [-1, 1]) {
-        addPart('wood', new THREE.BoxGeometry(0.10, 1.48, 0.09), [sx * (hw - 0.45), jetY, frontZ - 0.23], cMat, [0, 0, sx * 0.52]);
-        addPart('wood', new THREE.BoxGeometry(0.10, 1.48, 0.09), [sx * (hw - 0.45), jetY, frontZ - 0.23], cMat, [0, 0, -sx * 0.52]);
+        addPart('wood', new THREE.BoxGeometry(0.10, 1.48, 0.09), [sx * (hw - 0.35), jetY, frontZ - 0.23], cMat, [0, 0, sx * 0.52]);
+        addPart('wood', new THREE.BoxGeometry(0.10, 1.48, 0.09), [sx * (hw - 0.35), jetY, frontZ - 0.23], cMat, [0, 0, -sx * 0.52]);
         addPart('wood', new THREE.BoxGeometry(0.09, 1.45, 0.10), [sx * (hw + 0.23), jetY, 0], cMat, [0.52, 0, 0]);
       }
+      // Upper-floor casement windows mounted flush on the overhanging jettied facade
+      addFramedWindow([-0.82, jetY, frontZ - 0.25], 0.78, 0.72, 'front', cMat, true);
+      addFramedWindow([0.82, jetY, frontZ - 0.25], 0.78, 0.72, 'front', cMat, true);
+      addFramedWindow([0.0, jetY, hd + 0.25], 0.78, 0.72, 'back', cMat, false);
       // Striped canvas shopfront awning above front window
       addPart('canvas', new THREE.BoxGeometry(1.55, 0.08, 0.78), [0.85, 2.08, frontZ - 0.42], cMat, [0.42, 0, 0]);
       for (const ribX of [0.35, 0.85, 1.35]) {

@@ -22,12 +22,18 @@ import {
   prepareForMerge,
   scaleGeometryUvs
 } from '../GhibliValleyScene';
+import {
+  addGambrelBargeboards,
+  addGhibliCottageStyleAccents,
+  createGambrelRoofGeometry,
+  type CottageBucketKey
+} from './cottageStyleCatalog';
 
 export function buildVillageAndBakery(this: GhibliValleyScene, pbr: PbrSceneAssets, _windDir2D: THREE.Vector2): Array<{ x: number; y: number; z: number }> {
     const wallMat = applyWorldSpaceWeathering(
       new THREE.MeshStandardMaterial({
         map: pbr.creamPlaster.map,
-        color: '#e6d9c3',
+        color: '#f5efe4',
         normalMap: pbr.creamPlaster.normalMap,
         normalScale: new THREE.Vector2(1.88, 1.88),
         roughnessMap: pbr.creamPlaster.roughnessMap,
@@ -80,6 +86,63 @@ export function buildVillageAndBakery(this: GhibliValleyScene, pbr: PbrSceneAsse
         mossColor: '#466634',
         dampRoughness: 0.50,
         dirtTint: '#3e4238'
+      }
+    );
+    const slateRoofMat = applyWorldSpaceWeathering(
+      new THREE.MeshStandardMaterial({
+        map: pbr.tealRoof.map,
+        color: '#445866',
+        normalMap: pbr.tealRoof.normalMap,
+        normalScale: new THREE.Vector2(2.35, 2.35),
+        roughnessMap: pbr.tealRoof.roughnessMap,
+        roughness: 0.94,
+        aoMap: pbr.tealRoof.aoMap,
+        aoMapIntensity: 1.0
+      }),
+      {
+        macroScale: 0.30,
+        mossHeight: -4.0,
+        mossColor: '#445e34',
+        dampRoughness: 0.48,
+        dirtTint: '#2a353d'
+      }
+    );
+    const emeraldRoofMat = applyWorldSpaceWeathering(
+      new THREE.MeshStandardMaterial({
+        map: pbr.tealRoof.map,
+        color: '#3a8a68',
+        normalMap: pbr.tealRoof.normalMap,
+        normalScale: new THREE.Vector2(2.35, 2.35),
+        roughnessMap: pbr.tealRoof.roughnessMap,
+        roughness: 0.94,
+        aoMap: pbr.tealRoof.aoMap,
+        aoMapIntensity: 1.0
+      }),
+      {
+        macroScale: 0.30,
+        mossHeight: -4.0,
+        mossColor: '#366640',
+        dampRoughness: 0.48,
+        dirtTint: '#254a3a'
+      }
+    );
+    const cedarCladdingMat = applyWorldSpaceWeathering(
+      new THREE.MeshStandardMaterial({
+        map: pbr.timberWood.map,
+        color: '#664a35',
+        normalMap: pbr.timberWood.normalMap,
+        normalScale: new THREE.Vector2(1.9, 1.9),
+        roughnessMap: pbr.timberWood.roughnessMap,
+        roughness: 0.96,
+        aoMap: pbr.timberWood.aoMap,
+        aoMapIntensity: 0.96
+      }),
+      {
+        macroScale: 0.32,
+        mossHeight: 2.0,
+        mossColor: '#3f5a28',
+        dampRoughness: 0.50,
+        dirtTint: '#362519'
       }
     );
     const stoneMat = applyWorldSpaceWeathering(
@@ -185,10 +248,13 @@ export function buildVillageAndBakery(this: GhibliValleyScene, pbr: PbrSceneAsse
       roughness: 0.76
     });
 
-    const buckets: Record<string, THREE.BufferGeometry[]> = {
+    const buckets: Record<CottageBucketKey, THREE.BufferGeometry[]> = {
       wall: [],
       terracotta: [],
       teal: [],
+      slate: [],
+      emerald: [],
+      cedar: [],
       stone: [],
       wood: [],
       glass: [],
@@ -202,7 +268,7 @@ export function buildVillageAndBakery(this: GhibliValleyScene, pbr: PbrSceneAsse
     };
 
     const addPart = (
-      bucket: keyof typeof buckets,
+      bucket: CottageBucketKey,
       geo: THREE.BufferGeometry,
       localPos: [number, number, number],
       parentMat: THREE.Matrix4,
@@ -245,6 +311,18 @@ export function buildVillageAndBakery(this: GhibliValleyScene, pbr: PbrSceneAsse
         const col = new THREE.Color(vertexHexColor);
         for (let vi = 0; vi < cAttr.count; vi++) {
           cAttr.setXYZ(vi, col.r, col.g, col.b);
+        }
+        cAttr.needsUpdate = true;
+      } else if (bucket === 'wall' && vertexHexColor) {
+        const cAttr = prepared.attributes.color;
+        const tint = new THREE.Color(vertexHexColor);
+        for (let vi = 0; vi < cAttr.count; vi++) {
+          cAttr.setXYZ(
+            vi,
+            cAttr.getX(vi) * tint.r,
+            cAttr.getY(vi) * tint.g,
+            cAttr.getZ(vi) * tint.b
+          );
         }
         cAttr.needsUpdate = true;
       }
@@ -347,7 +425,7 @@ export function buildVillageAndBakery(this: GhibliValleyScene, pbr: PbrSceneAsse
       roofType: 'gable' | 'hip',
       parentMat: THREE.Matrix4,
       isDormer = false,
-      roofBucket: 'terracotta' | 'teal' = 'terracotta'
+      roofBucket: CottageBucketKey = 'terracotta'
     ) => {
       if (roofType === 'gable') {
         const slopeAng = Math.atan2(rh, rw * 0.5);
@@ -791,23 +869,23 @@ export function buildVillageAndBakery(this: GhibliValleyScene, pbr: PbrSceneAsse
     // 2. Town Hillside Cottages & Expanded Upper/Eastern Slope Cottages (10 Cottages!)
     // -------------------------------------------------------------------------
     const cottages: CottageSpec[] = [
-      { x: -10.5, z: -16.5, w: 4.4, h: 3.4, d: 3.8, rotY: -2.36, roofStyle: 'terracotta', roofType: 'gable', chimney: true, dormer: true, flowerBox: true, stories: 2 },
-      { x: -14.2, z: -22.5, w: 4.2, h: 2.9, d: 3.5, rotY: -2.55, roofStyle: 'teal', roofType: 'hip', chimney: true, balcony: true, flowerBox: true },
-      { x: 18.2, z: -21.2, w: 4.6, h: 3.2, d: 3.8, rotY: 2.52, roofStyle: 'teal', roofType: 'gable', chimney: true, dormer: true, flowerBox: true },
-      { x: 24.5, z: -2.2, w: 4.0, h: 2.8, d: 3.4, rotY: 2.35, roofStyle: 'terracotta', roofType: 'hip', chimney: false, flowerBox: true },
-      { x: -12.5, z: 27.0, w: 4.8, h: 3.1, d: 3.9, rotY: -0.45, roofStyle: 'terracotta', roofType: 'gable', chimney: true, dormer: true, flowerBox: true },
-      { x: 23.6, z: 29.8, w: 4.1, h: 2.7, d: 3.4, rotY: 0.72, roofStyle: 'teal', roofType: 'hip', chimney: false, flowerBox: true },
+      { x: -10.5, z: -16.5, w: 4.4, h: 3.4, d: 3.8, rotY: -2.36, archStyle: 'whisper-hilltop', roofStyle: 'slate', roofType: 'gambrel', wallTint: '#d4765a', chimney: true, dormer: true, flowerBox: true, stories: 2 },
+      { x: -14.2, z: -22.5, w: 4.2, h: 2.9, d: 3.5, rotY: -2.55, archStyle: 'totoro-hybrid', roofStyle: 'terracotta', roofType: 'gable', wallTint: '#b6d0ba', chimney: true, flowerBox: true },
+      { x: 18.2, z: -21.2, w: 4.6, h: 3.2, d: 3.8, rotY: 2.52, archStyle: 'koriko-timbered', roofStyle: 'teal', roofType: 'gable', wallTint: '#efd79e', chimney: true, dormer: true, flowerBox: true, stories: 2 },
+      { x: 24.5, z: -2.2, w: 4.0, h: 2.8, d: 3.4, rotY: 2.35, archStyle: 'howl-meadow-stone', roofStyle: 'slate', roofType: 'hip', chimney: false, flowerBox: true },
+      { x: -12.5, z: 27.0, w: 4.8, h: 3.1, d: 3.9, rotY: -0.45, archStyle: 'totoro-hybrid', roofStyle: 'terracotta', roofType: 'gable', wallTint: '#b6d0ba', chimney: true, dormer: true, flowerBox: true },
+      { x: 23.6, z: 29.8, w: 4.1, h: 2.7, d: 3.4, rotY: 0.72, archStyle: 'howl-meadow-stone', roofStyle: 'slate', roofType: 'hip', chimney: false, flowerBox: true },
       // 4 Expanded Hillside Cottages along the Eastern & Upper Slopes
-      { x: 31.5, z: -12.5, w: 4.6, h: 3.4, d: 3.8, rotY: 2.38, roofStyle: 'terracotta', roofType: 'gable', chimney: true, dormer: true, balcony: true, flowerBox: true, stories: 2 },
-      { x: 34.0, z: 8.5, w: 4.3, h: 3.0, d: 3.6, rotY: 2.12, roofStyle: 'teal', roofType: 'hip', chimney: true, flowerBox: true },
-      { x: 26.5, z: 36.0, w: 4.7, h: 3.4, d: 3.9, rotY: 0.62, roofStyle: 'terracotta', roofType: 'gable', chimney: true, dormer: true, flowerBox: true, stories: 2 },
-      { x: -24.5, z: 38.0, w: 4.4, h: 3.1, d: 3.7, rotY: -0.56, roofStyle: 'teal', roofType: 'gable', chimney: true, balcony: true, flowerBox: true },
+      { x: 31.5, z: -12.5, w: 4.6, h: 3.4, d: 3.8, rotY: 2.38, archStyle: 'whisper-hilltop', roofStyle: 'slate', roofType: 'gambrel', wallTint: '#d4765a', chimney: true, dormer: true, flowerBox: true, stories: 2 },
+      { x: 34.0, z: 8.5, w: 4.3, h: 3.0, d: 3.6, rotY: 2.12, archStyle: 'ponyo-coastal', roofStyle: 'emerald', roofType: 'hip', wallTint: '#f6f4ec', chimney: true, flowerBox: true },
+      { x: 26.5, z: 36.0, w: 4.7, h: 3.4, d: 3.9, rotY: 0.62, archStyle: 'koriko-timbered', roofStyle: 'terracotta', roofType: 'gable', wallTint: '#efd79e', chimney: true, dormer: true, flowerBox: true, stories: 2 },
+      { x: -24.5, z: 38.0, w: 4.4, h: 3.1, d: 3.7, rotY: -0.56, archStyle: 'whisper-hilltop', roofStyle: 'slate', roofType: 'gambrel', wallTint: '#cf745c', chimney: true, flowerBox: true },
       // Extended Upper Road Cottages (z = 54..84)
-      { x: 16.5, z: 58.0, w: 4.6, h: 3.2, d: 3.8, rotY: 0.72, roofStyle: 'terracotta', roofType: 'gable', chimney: true, dormer: true, flowerBox: true },
-      { x: -18.5, z: 72.0, w: 4.8, h: 3.4, d: 4.0, rotY: -0.68, roofStyle: 'teal', roofType: 'hip', chimney: true, balcony: true, flowerBox: true, stories: 2 },
+      { x: 16.5, z: 58.0, w: 4.6, h: 3.2, d: 3.8, rotY: 0.72, archStyle: 'ponyo-coastal', roofStyle: 'emerald', roofType: 'gable', wallTint: '#f6f4ec', chimney: true, dormer: true, flowerBox: true },
+      { x: -18.5, z: 72.0, w: 4.8, h: 3.4, d: 4.0, rotY: -0.68, archStyle: 'whisper-hilltop', roofStyle: 'slate', roofType: 'gambrel', wallTint: '#d4765a', chimney: true, flowerBox: true, stories: 2 },
       // 2 Scenic Distant Coastal Hillside Cottages along the Extended Bay Curve (East & West Bay Clusters)
-      { x: 76.0, z: -15.5, w: 4.8, h: 3.4, d: 4.0, rotY: 2.58, roofStyle: 'terracotta', roofType: 'gable', chimney: true, dormer: true, balcony: true, flowerBox: true, stories: 2 },
-      { x: -91.0, z: -13.5, w: 4.6, h: 3.2, d: 3.8, rotY: -2.52, roofStyle: 'teal', roofType: 'gable', chimney: true, dormer: true, flowerBox: true, stories: 2 }
+      { x: 76.0, z: -15.5, w: 4.8, h: 3.4, d: 4.0, rotY: 2.58, archStyle: 'howl-meadow-stone', roofStyle: 'slate', roofType: 'hip', chimney: true, dormer: true, flowerBox: true, stories: 2 },
+      { x: -91.0, z: -13.5, w: 4.6, h: 3.2, d: 3.8, rotY: -2.52, archStyle: 'ponyo-coastal', roofStyle: 'emerald', roofType: 'gable', wallTint: '#f6f4ec', chimney: true, dormer: true, flowerBox: true, stories: 2 }
     ];
 
     for (const c of cottages) {
@@ -817,14 +895,17 @@ export function buildVillageAndBakery(this: GhibliValleyScene, pbr: PbrSceneAsse
         new THREE.Quaternion().setFromEuler(new THREE.Euler(0, c.rotY, 0)),
         new THREE.Vector3(1, 1, 1)
       );
+      const extraWing =
+        c.archStyle === 'totoro-hybrid' || c.archStyle === 'howl-meadow-stone' ? 1.65 :
+          c.archStyle === 'ponyo-coastal' ? 0.85 : 0.42;
       this.cottageExclusions.push({
         x: c.x,
         z: c.z,
-        hw: c.w * 0.5 + 0.42,
-        hd: c.d * 0.5 + 0.42,
+        hw: c.w * 0.5 + extraWing,
+        hd: c.d * 0.5 + 0.55,
         cosR: Math.cos(c.rotY),
         sinR: Math.sin(c.rotY),
-        porchDepth: 1.05
+        porchDepth: 1.25
       });
       this.contactAoSpots.push({
         x: c.x,
@@ -856,8 +937,14 @@ export function buildVillageAndBakery(this: GhibliValleyScene, pbr: PbrSceneAsse
         }
       }
 
-      const wallGeo = applyVerticalAoColor(new THREE.BoxGeometry(c.w, c.h, c.d, 1, 4, 1), -c.h * 0.5, c.h * 0.5, 0.56, 1.0);
-      addPart('wall', wallGeo, [0, c.h * 0.5 + 0.35, 0], cMat);
+      const mainWallBucket: CottageBucketKey =
+        c.archStyle === 'howl-meadow-stone' ? 'stone' :
+          c.archStyle === 'totoro-hybrid' ? 'cedar' : 'wall';
+      const wallGeo =
+        mainWallBucket === 'wall'
+          ? applyVerticalAoColor(new THREE.BoxGeometry(c.w, c.h, c.d, 1, 4, 1), -c.h * 0.5, c.h * 0.5, 0.56, 1.0)
+          : new THREE.BoxGeometry(c.w, c.h, c.d, 1, 4, 1);
+      addPart(mainWallBucket, wallGeo, [0, c.h * 0.5 + 0.35, 0], cMat, undefined, mainWallBucket === 'wall' ? c.wallTint : undefined);
 
       for (const sx of [-c.w * 0.5, c.w * 0.5]) {
         for (const sz of [-c.d * 0.5, c.d * 0.5]) {
@@ -867,14 +954,20 @@ export function buildVillageAndBakery(this: GhibliValleyScene, pbr: PbrSceneAsse
       // Horizontal timber belt & top wall plate
       addPart('wood', new THREE.BoxGeometry(c.w + 0.16, 0.16, c.d + 0.16), [0, 2.25, 0], cMat);
 
-      const roofBucket = c.roofStyle === 'terracotta' ? 'terracotta' : 'teal';
-      const roofH = c.roofType === 'gable' ? 1.92 : 1.82;
+      const roofBucket: CottageBucketKey = c.roofStyle;
+      const roofH = c.roofType === 'gambrel' ? 2.45 : c.roofType === 'gable' ? 1.92 : 1.82;
       const roofGeo =
-        c.roofType === 'gable'
-          ? createGableRoofGeometry(c.w + 0.98, roofH, c.d + 0.98)
-          : createHipRoofGeometry(c.w + 0.98, roofH, c.d + 0.98);
+        c.roofType === 'gambrel'
+          ? createGambrelRoofGeometry(c.w + 1.02, roofH, c.d + 1.02)
+          : c.roofType === 'gable'
+            ? createGableRoofGeometry(c.w + 0.98, roofH, c.d + 0.98)
+            : createHipRoofGeometry(c.w + 0.98, roofH, c.d + 0.98);
       addPart(roofBucket, roofGeo, [0, c.h + 0.30, 0], cMat);
-      addRoofBargeboardsAndRafters(c.w + 0.98, roofH, c.d + 0.98, c.h + 0.30, c.roofType, cMat, false, roofBucket);
+      if (c.roofType === 'gambrel') {
+        addGambrelBargeboards(c.w + 1.02, roofH, c.d + 1.02, c.h + 0.30, cMat, addPart);
+      } else {
+        addRoofBargeboardsAndRafters(c.w + 0.98, roofH, c.d + 0.98, c.h + 0.30, c.roofType, cMat, false, roofBucket);
+      }
 
       addPart('wood', new THREE.BoxGeometry(0.86, 1.65, 0.10), [-0.75, 1.18, -c.d * 0.5 - 0.03], cMat);
       addPart('wood', new THREE.BoxGeometry(1.04, 0.14, 0.16), [-0.75, 2.04, -c.d * 0.5 - 0.04], cMat);
@@ -891,19 +984,24 @@ export function buildVillageAndBakery(this: GhibliValleyScene, pbr: PbrSceneAsse
       addFramedWindow([-c.w * 0.5 - 0.03, 1.55, 0], 0.82, 0.78, 'left', cMat, true);
       addFramedWindow([c.w * 0.5 + 0.03, 1.55, 0], 0.82, 0.78, 'right', cMat, true);
 
-      if (c.stories === 2) {
+      if (c.stories === 2 && c.archStyle !== 'koriko-timbered') {
         addFramedWindow([-0.85, 2.95, -c.d * 0.5 - 0.03], 0.80, 0.72, 'front', cMat, true);
         addFramedWindow([0.85, 2.95, -c.d * 0.5 - 0.03], 0.80, 0.72, 'front', cMat, true);
         addFramedWindow([0.0, 2.95, c.d * 0.5 + 0.03], 0.80, 0.72, 'back', cMat, false);
       }
 
       if (c.dormer) {
-        const dWall = applyVerticalAoColor(new THREE.BoxGeometry(1.05, 0.85, 0.9), -0.42, 0.42, 0.80, 1.0);
-        addPart('wall', dWall, [0, c.h + 0.85, -0.75], cMat);
+        const dWall =
+          mainWallBucket === 'wall'
+            ? applyVerticalAoColor(new THREE.BoxGeometry(1.05, 0.85, 0.9), -0.42, 0.42, 0.80, 1.0)
+            : new THREE.BoxGeometry(1.05, 0.85, 0.9);
+        addPart(mainWallBucket, dWall, [0, c.h + 0.85, -0.75], cMat, undefined, mainWallBucket === 'wall' ? c.wallTint : undefined);
         addPart(roofBucket, createGableRoofGeometry(1.28, 0.55, 1.08), [0, c.h + 1.28, -0.75], cMat);
         addRoofBargeboardsAndRafters(1.28, 0.55, 1.08, c.h + 1.28, 'gable', new THREE.Matrix4().multiplyMatrices(cMat, new THREE.Matrix4().makeTranslation(0, 0, -0.75)), true, roofBucket);
         addFramedWindow([0, c.h + 0.82, -1.21], 0.52, 0.46, 'front', cMat, false);
       }
+
+      addGhibliCottageStyleAccents(c, cMat, roofBucket, addPart, addFramedWindow);
 
       if (c.balcony) {
         addPart('wood', new THREE.BoxGeometry(2.4, 0.14, 1.05), [0, 1.95, -c.d * 0.5 - 0.52], cMat);
@@ -1446,6 +1544,9 @@ export function buildVillageAndBakery(this: GhibliValleyScene, pbr: PbrSceneAsse
     finishBucket('wall', wallMat, 'VillageCreamWalls');
     finishBucket('terracotta', terracottaMat, 'VillageTerracottaRoofs');
     finishBucket('teal', tealRoofMat, 'VillageTealRoofs');
+    finishBucket('slate', slateRoofMat, 'VillageSlateRoofs');
+    finishBucket('emerald', emeraldRoofMat, 'VillageEmeraldRoofs');
+    finishBucket('cedar', cedarCladdingMat, 'VillageCedarWalls');
     finishBucket('stone', stoneMat, 'VillageStonePlinths');
     finishBucket('wood', woodMat, 'VillageTimberTrim');
     finishBucket('interior', interiorRoomMat, 'VillageWindowInteriorRooms', false);

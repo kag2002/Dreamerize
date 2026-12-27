@@ -73,17 +73,22 @@ function buildNorthernLandscapeAccents(ctx: VietnamBuilderContext): void {
   const group = new THREE.Group();
   group.name = 'NorthernLandscapeAccents';
 
-  const mossyKarstMat = ctx.materials.granite;
-
-  const karstJungleMat =
-    ctx.materialLib?.getOrCreateStandard({ color: '#2b5e28', roughness: 0.80, side: THREE.DoubleSide }) ??
-    ctx.materials.darkWood;
+  const stoneStd = ctx.materials.stone as THREE.MeshStandardMaterial | undefined;
+  const graniteStd = ctx.materials.granite as THREE.MeshStandardMaterial | undefined;
+  const mossyKarstMat =
+    ctx.materialLib?.getOrCreateStandard({
+      color: '#dfe5de',
+      roughness: 0.90,
+      metalness: 0.03,
+      map: stoneStd?.map ?? graniteStd?.map ?? undefined,
+      bumpMap: stoneStd?.bumpMap ?? graniteStd?.bumpMap ?? undefined,
+      bumpScale: 0.22,
+    }) ?? ctx.materials.stone;
 
   const goldenCornMat = ctx.materials.yellowOchrePlaster;
   const brocadeClothMat = ctx.materials.crimsonLacquer;
 
   const karstParts: THREE.BufferGeometry[] = [];
-  const karstFoliageParts: THREE.BufferGeometry[] = [];
   const stoneParts: THREE.BufferGeometry[] = [];
   const timberParts: THREE.BufferGeometry[] = [];
   const roofParts: THREE.BufferGeometry[] = [];
@@ -91,7 +96,7 @@ function buildNorthernLandscapeAccents(ctx: VietnamBuilderContext): void {
   const cornParts: THREE.BufferGeometry[] = [];
   const brocadeParts: THREE.BufferGeometry[] = [];
 
-  // 1. 4 distant towering Hạ Long Bay karst islands with weathered mossy stone & lush tropical jungle crowns
+  // 1. 4 distant towering Hạ Long Bay karst islands (bare limestone)
   const isletSpecs = [
     { seed: 811, r: 25.0, h: 74.0, x: -245, z: -480, lx: 3.2, lz: -1.4 },
     { seed: 812, r: 29.0, h: 88.0, x: 185, z: -515, lx: -3.5, lz: 1.6 },
@@ -101,38 +106,8 @@ function buildNorthernLandscapeAccents(ctx: VietnamBuilderContext): void {
   for (const k of isletSpecs) {
     const geo = createHaLongKarstGeometry(k.seed, k.r, k.h, k.lx, k.lz);
     geo.translate(k.x, -2.4, k.z);
+    geo.computeVertexNormals();
     karstParts.push(geo);
-
-    // Fix floating shrubs on Ha Long archType === 0 spire by keeping radial placement tightly inside spire taper (rad * 0.40)
-    const isSpire = Math.abs(Math.floor(k.seed)) % 3 === 0;
-    const topX = k.x + k.lx;
-    const topZ = k.z + k.lz;
-    const topY = k.h - (isSpire ? 6.2 : 4.2);
-    const crownR = isSpire ? k.r * 0.36 : k.r * 0.60;
-    const crown = createSculptedRockGeometry(k.seed + 50, crownR, k.h * 0.13, crownR, 2);
-    crown.translate(topX, topY, topZ);
-    karstFoliageParts.push(crown);
-
-    for (let c = 0; c < 6; c++) {
-      const ca = (c / 6) * Math.PI * 2 + k.seed * 0.4;
-      const fracH = 0.56 + (c % 3) * 0.14;
-      const baseRad = k.r * (0.72 - fracH * 0.25);
-      const rad = isSpire ? baseRad * 0.40 : baseRad * 0.92;
-      const puffR = isSpire ? k.r * 0.20 : k.r * 0.27;
-      const puff = createSculptedRockGeometry(
-        k.seed + 70 + c * 11,
-        puffR,
-        k.h * 0.075,
-        puffR,
-        1
-      );
-      puff.translate(
-        k.x + k.lx * fracH + Math.cos(ca) * rad,
-        k.h * fracH - 2.4,
-        k.z + k.lz * fracH + Math.sin(ca) * rad
-      );
-      karstFoliageParts.push(puff);
-    }
   }
 
   // 2. 4-House Mù Cang Chải Highland Timber Stilt Hamlet (*Bản Nhà Sàn Thái / H'Mông*)
@@ -440,7 +415,6 @@ function buildNorthernLandscapeAccents(ctx: VietnamBuilderContext): void {
   tagMotifIds(group, ['HV-NEW-MB-06', 'HV-NEW-MB-07', 'HV-NEW-MB-08']);
 
   addMergedMesh(group, karstParts, mossyKarstMat, 'NorthernDistantKarstIslets');
-  addMergedMesh(group, karstFoliageParts, karstJungleMat, 'NorthernDistantKarstFoliage');
   addMergedMesh(group, stoneParts, ctx.materials.stone, 'MuCangChaiStiltFootingStones');
   addMergedMesh(group, timberParts, ctx.materials.darkWood, 'MuCangChaiStiltHousesTimber');
   addMergedMesh(

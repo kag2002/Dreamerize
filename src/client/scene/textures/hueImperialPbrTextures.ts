@@ -272,7 +272,7 @@ export function createHueGlazedRoofPbrTextures(
   opts: { size?: number; renderer?: THREE.WebGLRenderer; repeatX?: number; repeatY?: number } = {}
 ): PbrTextureSet {
   const headless = isHeadlessRenderer(opts.renderer);
-  const size = headless ? 128 : (opts.size ?? 512);
+  const size = headless ? 128 : (opts.size ?? (isMobileOrTabletDevice() ? 256 : 512));
   const seed = variant === 'hoang_luu_ly' ? 4801 : 4903;
   const albedo = new Uint8Array(size * size * 4);
   const height = new Float32Array(size * size);
@@ -361,7 +361,7 @@ export function createHueThanhStonePbrTextures(
   opts: { size?: number; renderer?: THREE.WebGLRenderer; repeatX?: number; repeatY?: number } = {}
 ): PbrTextureSet {
   const headless = isHeadlessRenderer(opts.renderer);
-  const size = headless ? 128 : (opts.size ?? 512);
+  const size = headless ? 128 : (opts.size ?? (isMobileOrTabletDevice() ? 256 : 512));
   const seed = 5107;
   const albedo = new Uint8Array(size * size * 4);
   const height = new Float32Array(size * size);
@@ -451,7 +451,7 @@ export function createHueRubbleMoatPbrTextures(
   opts: { size?: number; renderer?: THREE.WebGLRenderer; repeatX?: number; repeatY?: number } = {}
 ): PbrTextureSet {
   const headless = isHeadlessRenderer(opts.renderer);
-  const size = headless ? 128 : (opts.size ?? 512);
+  const size = headless ? 128 : (opts.size ?? (isMobileOrTabletDevice() ? 256 : 512));
   const seed = 5323;
   const albedo = new Uint8Array(size * size * 4);
   const height = new Float32Array(size * size);
@@ -554,7 +554,7 @@ export function createHueBastionBrickPbrTextures(
   opts: { size?: number; renderer?: THREE.WebGLRenderer; repeatX?: number; repeatY?: number } = {}
 ): PbrTextureSet {
   const headless = isHeadlessRenderer(opts.renderer);
-  const size = headless ? 128 : (opts.size ?? 512);
+  const size = headless ? 128 : (opts.size ?? (isMobileOrTabletDevice() ? 256 : 512));
   const seed = 5509;
   const albedo = new Uint8Array(size * size * 4);
   const height = new Float32Array(size * size);
@@ -855,7 +855,7 @@ export function createHueBuuDinhReliefPbrTextures(renderer?: THREE.WebGLRenderer
   aoMap: THREE.Texture;
 } {
   const headless = isHeadlessRenderer(renderer);
-  const size = headless ? 64 : 512;
+  const size = headless ? 64 : isMobileOrTabletDevice() ? 256 : 512;
   const cObj = makeCanvas(size, size);
   const hObj = makeCanvas(size, size);
   if (!cObj || !hObj) {
@@ -1143,8 +1143,8 @@ export function createHueDragonColumnPbrTextures(renderer?: THREE.WebGLRenderer)
   metalnessMap: THREE.Texture;
 } {
   const headless = isHeadlessRenderer(renderer);
-  const w = headless ? 128 : isMobileOrTabletDevice() ? 512 : 1024;
-  const h = headless ? 128 : isMobileOrTabletDevice() ? 512 : 1024;
+  const w = headless ? 128 : isMobileOrTabletDevice() ? 256 : 1024;
+  const h = headless ? 128 : isMobileOrTabletDevice() ? 256 : 1024;
   const colorC = makeCanvas(w, h);
   const metalC = makeCanvas(w, h);
   const roughC = makeCanvas(w, h);
@@ -1392,7 +1392,17 @@ export function createHueCuuLongAnVanTexture(renderer?: THREE.WebGLRenderer): {
   bumpMap: THREE.Texture;
 } {
   const headless = isHeadlessRenderer(renderer);
-  const sz = headless ? 128 : isMobileOrTabletDevice() ? 1024 : 2048;
+  if (!headless && typeof document !== 'undefined') {
+    const loader = new THREE.TextureLoader();
+    const photoTex = loader.load('/assets/vietnam/buu-tan-cuu-long.jpg');
+    photoTex.colorSpace = THREE.SRGBColorSpace;
+    photoTex.wrapS = THREE.ClampToEdgeWrapping;
+    photoTex.wrapT = THREE.ClampToEdgeWrapping;
+    photoTex.anisotropy = Math.min(4, renderer?.capabilities?.getMaxAnisotropy?.() ?? 4);
+    const flatBump = finalizeDataTex(new Uint8Array([128, 128, 128, 255]), 1, false, 1, 1, 1, renderer);
+    return { map: photoTex, bumpMap: flatBump };
+  }
+  const sz = headless ? 128 : isMobileOrTabletDevice() ? 512 : 2048;
   const cObj = makeCanvas(sz, sz);
   const bObj = makeCanvas(sz, sz);
   if (!cObj || !bObj) {
@@ -2376,6 +2386,17 @@ export function createHueHoanhPhiThaiHoaTexture(renderer?: THREE.WebGLRenderer):
   roughnessMap: THREE.Texture;
 } {
   const headless = isHeadlessRenderer(renderer);
+  if (!headless && typeof document !== 'undefined') {
+    const photoTex = new THREE.TextureLoader().load('/assets/vietnam/hue-hoanh-phi.jpg');
+    photoTex.colorSpace = THREE.SRGBColorSpace;
+    photoTex.wrapS = THREE.ClampToEdgeWrapping;
+    photoTex.wrapT = THREE.ClampToEdgeWrapping;
+    photoTex.anisotropy = Math.min(4, renderer?.capabilities?.getMaxAnisotropy?.() ?? 4);
+    const flatBump = finalizeDataTex(new Uint8Array([128, 128, 128, 255]), 1, false, 1, 1, 1, renderer);
+    const flatMetal = finalizeDataTex(new Uint8Array([45, 45, 45, 255]), 1, false, 1, 1, 1, renderer);
+    const flatRough = finalizeDataTex(new Uint8Array([110, 110, 110, 255]), 1, false, 1, 1, 1, renderer);
+    return { map: photoTex, bumpMap: flatBump, metalnessMap: flatMetal, roughnessMap: flatRough };
+  }
   const w = headless ? 256 : 1536;
   const h = headless ? 160 : 960;
   const cObj = makeCanvas(w, h);
@@ -2615,6 +2636,17 @@ export function createHueInteriorNhatThiTexture(renderer?: THREE.WebGLRenderer):
   roughnessMap: THREE.Texture;
 } {
   const headless = isHeadlessRenderer(renderer);
+  if (!headless && typeof document !== 'undefined') {
+    const photoTex = new THREE.TextureLoader().load('/assets/vietnam/hue-nhat-thi-frieze.jpg');
+    photoTex.colorSpace = THREE.SRGBColorSpace;
+    photoTex.wrapS = THREE.RepeatWrapping;
+    photoTex.wrapT = THREE.ClampToEdgeWrapping;
+    photoTex.anisotropy = Math.min(4, renderer?.capabilities?.getMaxAnisotropy?.() ?? 4);
+    const flatBump = finalizeDataTex(new Uint8Array([128, 128, 128, 255]), 1, false, 1, 1, 1, renderer);
+    const flatMetal = finalizeDataTex(new Uint8Array([55, 55, 55, 255]), 1, false, 1, 1, 1, renderer);
+    const flatRough = finalizeDataTex(new Uint8Array([100, 100, 100, 255]), 1, false, 1, 1, 1, renderer);
+    return { map: photoTex, bumpMap: flatBump, metalnessMap: flatMetal, roughnessMap: flatRough };
+  }
   const w = headless ? 256 : 1536;
   const h = headless ? 128 : 768;
   const cObj = makeCanvas(w, h);
@@ -2784,8 +2816,18 @@ export function createHueCoDiemMosaicPbrTextures(renderer?: THREE.WebGLRenderer)
   roughnessMap: THREE.Texture;
 } {
   const headless = isHeadlessRenderer(renderer);
-  const w = headless ? 256 : isMobileOrTabletDevice() ? 1024 : 2048;
-  const h = headless ? 64 : 256;
+  if (!headless && typeof document !== 'undefined') {
+    const photoTex = new THREE.TextureLoader().load('/assets/vietnam/hue-nhat-thi-frieze.jpg');
+    photoTex.colorSpace = THREE.SRGBColorSpace;
+    photoTex.wrapS = THREE.RepeatWrapping;
+    photoTex.wrapT = THREE.ClampToEdgeWrapping;
+    photoTex.anisotropy = Math.min(4, renderer?.capabilities?.getMaxAnisotropy?.() ?? 4);
+    const flatBump = finalizeDataTex(new Uint8Array([128, 128, 128, 255]), 1, false, 1, 1, 1, renderer);
+    const flatRough = finalizeDataTex(new Uint8Array([120, 120, 120, 255]), 1, false, 1, 1, 1, renderer);
+    return { map: photoTex, bumpMap: flatBump, roughnessMap: flatRough };
+  }
+  const w = headless ? 256 : isMobileOrTabletDevice() ? 512 : 2048;
+  const h = headless ? 64 : isMobileOrTabletDevice() ? 64 : 256;
   const cObj = makeCanvas(w, h);
   const bObj = makeCanvas(w, h);
   if (!cObj || !bObj) {
@@ -2877,7 +2919,18 @@ export function createHueEncausticFloorPbrTextures(
   repeatY = 1
 ): { map: THREE.Texture; normalMap: THREE.Texture; roughnessMap: THREE.Texture } {
   const headless = isHeadlessRenderer(renderer);
-  const sz = headless ? 128 : isMobileOrTabletDevice() ? 512 : 1024;
+  if (!headless && typeof document !== 'undefined') {
+    const photoTex = new THREE.TextureLoader().load('/assets/vietnam/hue-floor-tiles.jpg');
+    photoTex.colorSpace = THREE.SRGBColorSpace;
+    photoTex.wrapS = THREE.RepeatWrapping;
+    photoTex.wrapT = THREE.RepeatWrapping;
+    photoTex.repeat.set(repeatX, repeatY);
+    photoTex.anisotropy = Math.min(4, renderer?.capabilities?.getMaxAnisotropy?.() ?? 4);
+    const flatN = finalizeDataTex(new Uint8Array([128, 128, 255, 255]), 1, false, repeatX, repeatY, 1, renderer);
+    const flatR = finalizeDataTex(new Uint8Array([155, 155, 155, 255]), 1, false, repeatX, repeatY, 1, renderer);
+    return { map: photoTex, normalMap: flatN, roughnessMap: flatR };
+  }
+  const sz = headless ? 128 : isMobileOrTabletDevice() ? 256 : 1024;
   const cObj = makeCanvas(sz, sz);
   const hObj = makeCanvas(sz, sz);
   const rObj = makeCanvas(sz, sz);
@@ -2995,7 +3048,7 @@ export function createHueVachDoBanTexture(
   repeatY = 1
 ): { map: THREE.Texture; normalMap: THREE.Texture } {
   const headless = isHeadlessRenderer(renderer);
-  const sz = headless ? 128 : isMobileOrTabletDevice() ? 512 : 1024;
+  const sz = headless ? 128 : isMobileOrTabletDevice() ? 256 : 1024;
   const cObj = makeCanvas(sz, sz);
   const hObj = makeCanvas(sz, sz);
   if (!cObj || !hObj) {
@@ -3097,7 +3150,7 @@ export function createHueBambooBlindTexture(
   repeatY = 1
 ): { map: THREE.Texture; bumpMap: THREE.Texture } {
   const headless = isHeadlessRenderer(renderer);
-  const sz = headless ? 128 : 512;
+  const sz = headless ? 128 : isMobileOrTabletDevice() ? 256 : 512;
   const cObj = makeCanvas(sz, sz);
   const bObj = makeCanvas(sz, sz);
   if (!cObj || !bObj) {
@@ -3173,7 +3226,7 @@ export function createHueBambooBlindTexture(
  */
 export function createHuePorcelainCobaltTexture(renderer?: THREE.WebGLRenderer): THREE.Texture {
   const headless = isHeadlessRenderer(renderer);
-  const sz = headless ? 128 : 512;
+  const sz = headless ? 128 : isMobileOrTabletDevice() ? 256 : 512;
   const cObj = makeCanvas(sz, sz);
   if (!cObj) {
     return finalizeDataTex(new Uint8Array([220, 226, 236, 255]), 1, true, 1, 1, 1, renderer);
@@ -3259,7 +3312,7 @@ export function createHueCuaVongFiligreeTexture(renderer?: THREE.WebGLRenderer):
 } {
   const headless = isHeadlessRenderer(renderer);
   const w = headless ? 128 : isMobileOrTabletDevice() ? 512 : 1024;
-  const h = headless ? 64 : 512;
+  const h = headless ? 64 : isMobileOrTabletDevice() ? 256 : 512;
   const cObj = makeCanvas(w, h);
   const hObj = makeCanvas(w, h);
   if (!cObj || !hObj) {

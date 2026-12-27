@@ -483,7 +483,7 @@ export function buildTerrain(this: VietnamHeritageScene, sunDir: THREE.Vector3, 
 
     const terrainGroup = buildChunkedTerrainGroup({
       groupName: 'VietnamHeritageTerrain',
-      halfSpan: 1400,
+      halfSpan: 1200,
       chunksPerAxis: 4,
       chunkSegs: 64,
       material: this.terrainMaterial,

@@ -565,7 +565,7 @@ export function buildIndependencePalaceComplex(ctx: VietnamBuilderContext): void
   }
   masterParts.push(
     makeReliefBox(82.0, 0.72, 48.0, 'palacePrecastStone', 0, roofY + 2.45, 1.5),
-    makeBox(82.4, 0.16, 48.4, 0, roofY + 2.86, 1.5)
+    makeReliefBox(82.4, 0.16, 48.4, 'palacePrecastStone', 0, roofY + 2.86, 1.5)
   );
 
   // [044] 5. Rooftop *Tứ Phương Vô Sự* Pavilion with Eaves Fascia & Mullions, Radio Mast, Flagpole & Helipad (`DL-13..15`, `DL-28..32`)
@@ -599,10 +599,11 @@ export function buildIndependencePalaceComplex(ctx: VietnamBuilderContext): void
 
   // [045][046] Rooftop Radio Mast (`DL-14`) & Helipad with White "H" Ring + Bell UH-1H `445` (`DL-28..32`)
   darkParts.push(makeCyl(0.08, 0.28, 11.5, 6, 26.0, topDeckY + 5.75, 4.0));
-  masterParts.push(makeArtPlane(20.0, 11.0, 'helipadBombMarker', -12.0, topDeckY + 0.06, 11.5, 0, -Math.PI * 0.5));
+  // Lift helipad decal & markings well above roof slab top (topDeckY + 0.06) to prevent z-fighting.
+  masterParts.push(makeArtPlane(20.0, 11.0, 'helipadBombMarker', -12.0, topDeckY + 0.14, 11.5, 0, -Math.PI * 0.5));
   whiteParts.push(
-    new THREE.RingGeometry(4.1, 4.45, 16).rotateX(-Math.PI * 0.5).translate(-12.0, topDeckY + 0.08, 11.5),
-    makeBox(0.32, 0.04, 2.8, -12.8, topDeckY + 0.08, 11.5),
+    new THREE.RingGeometry(4.1, 4.45, 16).rotateX(-Math.PI * 0.5).translate(-12.0, topDeckY + 0.16, 11.5),
+    makeBox(0.32, 0.04, 2.8, -12.8, topDeckY + 0.16, 11.5),
     makeBox(0.32, 0.04, 2.8, -11.2, topDeckY + 0.08, 11.5),
     makeBox(1.6, 0.04, 0.32, -12.0, topDeckY + 0.08, 11.5)
   );

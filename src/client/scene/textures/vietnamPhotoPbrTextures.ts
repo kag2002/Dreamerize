@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { loadTextureWithKtx2Fallback } from './Ktx2TextureManager';
 
 export type VietnamPhotoTextureKey =
   | 'karstLimestone'
@@ -28,17 +29,9 @@ const PHOTO_TEXTURE_URLS: Record<VietnamPhotoTextureKey, string> = {
 };
 
 const baseTextureCache = new Map<VietnamPhotoTextureKey, THREE.Texture>();
-let sharedLoader: THREE.TextureLoader | null = null;
-
-function getLoader(): THREE.TextureLoader {
-  if (!sharedLoader) {
-    sharedLoader = new THREE.TextureLoader();
-  }
-  return sharedLoader;
-}
 
 /**
- * Returns a cached seamless photo texture configured for tiling.
+ * Returns a cached seamless photo texture configured for tiling (with KTX2 fallback).
  * Pass `repeatX` / `repeatY` to get a lightweight cloned UV-repeat handle sharing the same GPU image.
  */
 export function getVietnamPhotoTexture(
@@ -48,11 +41,12 @@ export function getVietnamPhotoTexture(
 ): THREE.Texture {
   let base = baseTextureCache.get(key);
   if (!base) {
-    base = getLoader().load(PHOTO_TEXTURE_URLS[key]);
-    base.wrapS = THREE.RepeatWrapping;
-    base.wrapT = THREE.RepeatWrapping;
-    base.colorSpace = THREE.SRGBColorSpace;
-    base.anisotropy = 4;
+    base = loadTextureWithKtx2Fallback(PHOTO_TEXTURE_URLS[key], {
+      wrapS: THREE.RepeatWrapping,
+      wrapT: THREE.RepeatWrapping,
+      colorSpace: THREE.SRGBColorSpace,
+      anisotropy: 4,
+    });
     baseTextureCache.set(key, base);
   }
 

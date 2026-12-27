@@ -1842,18 +1842,7 @@ export function buildOnePillarPagodaComplex(
     }
   }
 
-  // 3. Hipped roof mortar ribs (bờ chảy) descending to upturned đao góc corners + ridge dragon scrolls (kìm nóc) + gilded mặt nguyệt pearl
-  for (const sx of [-1, 1]) {
-    for (const sz of [-1, 1]) {
-      const hipTop = new THREE.Vector3(cx + sx * 0.36, roofBaseY + 2.52, cz + sz * 0.36);
-      const hipBot = new THREE.Vector3(cx + sx * 2.48, roofBaseY + 0.36, cz + sz * 2.48);
-      const hipDir = new THREE.Vector3().subVectors(hipBot, hipTop);
-      const hipRib = remapRelief(new THREE.BoxGeometry(0.11, hipDir.length(), 0.13), 'monolithicStoneDrum');
-      hipRib.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), hipDir.clone().normalize()));
-      hipRib.translate((hipTop.x + hipBot.x) * 0.5, (hipTop.y + hipBot.y) * 0.5, (hipTop.z + hipBot.z) * 0.5);
-      opcW15Atlas.push(hipRib);
-    }
-  }
+  // Removed floating straight diagonal hip ribs (bờ chảy) that stood detached above the stepped roof tiers.
   for (const sz of [-0.42, 0.42]) {
     opcW15Atlas.push(
       makeReliefBox(0.16, 0.26, 0.22, 'monolithicStoneDrum', cx, roofBaseY + 2.74, cz + sz, 0, sz > 0 ? -0.35 : 0.35),

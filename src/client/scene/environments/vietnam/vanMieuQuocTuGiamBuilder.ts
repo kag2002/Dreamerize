@@ -1652,7 +1652,7 @@ export function buildVanMieuQuocTuGiamComplex(input: VanMieuBuilderInput): THREE
       clipBias: 0.004,
       textureWidth: 512,
       textureHeight: 512,
-      color: 0x4c5f2b
+      color: 0x688246
     });
     wellReflector.rotation.x = -Math.PI * 0.5;
     wellReflector.position.set(wellCx, wellWaterY, wellCz);
@@ -2567,26 +2567,30 @@ export function buildVanMieuQuocTuGiamComplex(input: VanMieuBuilderInput): THREE
     addBox(kvcCrimsonParts, 4.0, 0.32, 0.30, 0, dtmExpY + 5.15, dtmExpZ + pz);
     addBox(goldParts, 3.85, 0.08, 0.34, 0, dtmExpY + 4.99, dtmExpZ + pz);
   }
-  // Flanking lower bay roofs over x = ±3.4, leaving the center portal clear below y = 5.25
+  // Flanking lower bay roofs over x = ±3.4, seated flush on soffit (y = 3.72) with solid ridge cap
   for (const side of [-1, 1]) {
-    const sideBayRoof = createHueImperialHipRoofGeometry(4.4, 7.2, 1.8, 4.0, 1.15, 0.24, 6, 4, false);
-    sideBayRoof.translate(side * 3.4, dtmExpY + 3.78, dtmExpZ);
+    const sideBayRoof = createHueImperialHipRoofGeometry(4.4, 7.2, 0.26, 2.8, 1.15, 0.24, 6, 4, true);
+    sideBayRoof.translate(side * 3.4, dtmExpY + 3.72, dtmExpZ);
     kvcRoofParts.push(sideBayRoof);
+    addBox(wellPlasterParts, 0.24, 0.16, 2.9, side * 3.4, dtmExpY + 4.91, dtmExpZ);
   }
   const dtmExpRoof1 = createHueImperialHipRoofGeometry(6.2, 7.6, 4.4, 3.8, 1.25, 0.28, 8, 5, false);
-  dtmExpRoof1.translate(0, dtmExpY + 5.25, dtmExpZ);
+  dtmExpRoof1.translate(0, dtmExpY + 5.18, dtmExpZ);
   kvcRoofParts.push(dtmExpRoof1);
+  // Recessed Cổ Diêm clerestory collar & flashing ledge bridging dtmExpRoof1 (top 6.43) and dtmExpRoof2
+  addBox(kvcCrimsonParts, 4.18, 0.34, 3.58, 0, dtmExpY + 6.38, dtmExpZ);
+  addBox(wellPlasterParts, 4.42, 0.10, 3.82, 0, dtmExpY + 6.43, dtmExpZ);
   const dtmExpRoof2 = createHueImperialHipRoofGeometry(5.2, 4.2, 3.0, 0.28, 1.15, 0.24, 8, 5, false);
-  dtmExpRoof2.translate(0, dtmExpY + 6.42, dtmExpZ);
+  dtmExpRoof2.translate(0, dtmExpY + 6.36, dtmExpZ);
   kvcRoofParts.push(dtmExpRoof2);
-  addBox(wellPlasterParts, 3.4, 0.20, 0.28, 0, dtmExpY + 7.58, dtmExpZ);
-  const dtmExpFinials = createRoofFinialSetParts(0, dtmExpY + 7.64, dtmExpZ, 3.0, 0, 0.54, false);
+  addBox(wellPlasterParts, 3.4, 0.20, 0.28, 0, dtmExpY + 7.52, dtmExpZ);
+  const dtmExpFinials = createRoofFinialSetParts(0, dtmExpY + 7.58, dtmExpZ, 3.0, 0, 0.54, false);
   wellPlasterParts.push(...dtmExpFinials.mainParts, ...dtmExpFinials.goldParts);
   const dtmSign = createSignagePlaqueMesh(
     { text: 'ĐẠI TRUNG MÔN', subText: '大 中 門', width: 2.35, height: 0.62, depth: 0.10, style: 'royal', motifSeed: 141 },
     signageCtx
   );
-  dtmSign.position.set(0, dtmExpY + 5.55, dtmExpZ + 2.35);
+  dtmSign.position.set(0, dtmExpY + 5.48, dtmExpZ + 2.35);
   group.add(dtmSign);
   for (const side of [-1, 1]) {
     const sgX = side * 12.5;
@@ -2766,10 +2770,10 @@ export function buildVanMieuQuocTuGiamComplex(input: VanMieuBuilderInput): THREE
         addCyl(kvcCrimsonParts, 0.14, 0.16, 4.2, 8, thX + dx, thY + 2.65, thZ + dz);
       }
     }
-    const thRoof1 = createVietnameseCurvedRoofGeometry(6.2, 6.2, 3.2, 3.2, 1.45, 0.32);
+    const thRoof1 = createHueImperialHipRoofGeometry(6.2, 6.2, 3.2, 3.2, 1.45, 0.32, 10, 6, false);
     thRoof1.translate(thX, thY + 4.75, thZ);
     kvcRoofParts.push(thRoof1);
-    const thRoof2 = createVietnameseCurvedRoofGeometry(3.8, 3.8, 0.6, 0.6, 1.35, 0.28);
+    const thRoof2 = createHueImperialHipRoofGeometry(3.8, 3.8, 0.6, 0.6, 1.35, 0.28, 10, 6, false);
     thRoof2.translate(thX, thY + 6.12, thZ);
     kvcRoofParts.push(thRoof2);
     if (side > 0) {
@@ -3380,92 +3384,276 @@ export function buildVanMieuQuocTuGiamComplex(input: VanMieuBuilderInput): THREE
   lanternCoreParts.push(gbCore);
   addGroundLightPool(15.8, gbY + 0.36, 57.5, 3.5, '#ffb454');
 
-  // 969-1000. West Imperial Academy Annex (relocated from z = -55..-65 to x = -48, z = -34 so Đoan Môn's South Imperial Plaza & all 5 brick arches stay 100% unobstructed!)
+  // 969-1000. West Imperial Academy Annex (Trường Thi Khoa Cử - Thái Học Đường, x = -48, z = -34)
+  // Authentic curved Vietnamese hip roofs, carved stone bases, X-frame exam drum, Golden Roll canopy,
+  // 2 open Lều Chõng bamboo tents, Chu Văn An stele pavilion & elevated Proctor watchtower.
   const w4Ox = -48.0;
   const w4Oz = 26.0;
-  const naY = getVietnamHeritageHeight(w4Ox, -61.5 + w4Oz);
-  addBox(vmW4Stone, 24.0, 0.32, 11.5, w4Ox, naY + 0.16, -59.5 + w4Oz);
-  // 970-972, 987, 991, 994-995, 997-998. Nhà Tiền Đường Thái Học Mini
-  addBox(vmW4Stone, 10.4, 0.42, 5.6, w4Ox, naY + 0.36, -61.5 + w4Oz);
-  addBox(vmW4Stone, 3.8, 0.24, 1.25, w4Ox, naY + 0.24, -58.2 + w4Oz);
+  const hallZ = -61.5 + w4Oz;
+  const naY = getVietnamHeritageHeight(w4Ox, hallZ);
+
+  const addW4CurvedHipRidges = (
+    cx: number,
+    cz: number,
+    baseW: number,
+    baseD: number,
+    topW: number,
+    topD: number,
+    baseY: number,
+    h: number,
+    flare: number,
+    radius: number,
+    daoScale = 0
+  ) => {
+    for (const rx of [-1, 1]) {
+      for (const rz of [-1, 1]) {
+        const pts: THREE.Vector3[] = [];
+        for (let k = 0; k <= 6; k++) {
+          const t = k / 6;
+          const r = 1 - t;
+          const x = cx + rx * (THREE.MathUtils.lerp(baseW, topW, t) * 0.5);
+          const z = cz + rz * (THREE.MathUtils.lerp(baseD, topD, t) * 0.5);
+          const concave = Math.pow(t, 1.38) * h;
+          const cornerUp = flare * Math.pow(r, 2.55) * 1.1;
+          pts.push(new THREE.Vector3(x, baseY + concave + cornerUp + 0.04, z));
+        }
+        const curve = new THREE.CatmullRomCurve3(pts);
+        wellPlasterParts.push(createSmoothTaperedTubeGeometry(curve, 7, 6, () => radius));
+        if (daoScale > 0) {
+          const dd = createSculptedDauDaoGeo(daoScale);
+          dd.rotateY(Math.atan2(-rz, rx));
+          dd.translate(pts[0].x, pts[0].y - 0.04, pts[0].z);
+          wellPlasterParts.push(dd);
+        }
+      }
+    }
+  };
+
+  // Grounded courtyard terrace with crisp perimeter stone border curbs
+  addBox(vmW4Stone, 24.0, 0.34, 12.0, w4Ox, naY + 0.17, -59.5 + w4Oz);
+  addBox(vmW4Stone, 24.4, 0.14, 0.38, w4Ox, naY + 0.38, -53.5 + w4Oz);
+  for (const side of [-1, 1]) {
+    addBox(vmW4Stone, 0.38, 0.14, 12.2, w4Ox + side * 12.0, naY + 0.38, -59.5 + w4Oz);
+  }
+  // Rear brick garden wall crowned with pitched terracotta coping
+  addBox(vmW4Brick, 26.0, 2.15, 0.45, w4Ox, naY + 1.08, -65.5 + w4Oz);
+  const w4WallCoping = createHueImperialHipRoofGeometry(26.6, 1.15, 25.8, 0.16, 0.36, 0.06, 6, 3, true);
+  w4WallCoping.translate(w4Ox, naY + 2.12, -65.5 + w4Oz);
+  vmW4Roof.push(w4WallCoping);
+
+  // Hero Centerpiece: Nhà Tiền Đường Thái Học (2-tier curved imperial hip roof)
+  addBox(vmW4Stone, 10.8, 0.44, 5.8, w4Ox, naY + 0.36, hallZ);
+  addBox(vmW4Stone, 3.8, 0.16, 1.15, w4Ox, naY + 0.24, hallZ + 3.35);
+  addBox(vmW4Stone, 3.8, 0.16, 0.72, w4Ox, naY + 0.40, hallZ + 3.12);
+  for (const side of [-1, 1]) {
+    addBox(vmW4Stone, 0.24, 0.46, 1.25, w4Ox + side * 2.02, naY + 0.28, hallZ + 3.32);
+  }
   for (const dx of [-4.2, -1.5, 1.5, 4.2]) {
     for (const dz of [-2.1, 2.1]) {
-      addCyl(vmW4Crimson, 0.13, 0.15, 3.20, 6, w4Ox + dx, naY + 2.02, -61.5 + w4Oz + dz);
+      addCyl(vmW4Stone, 0.23, 0.27, 0.22, 8, w4Ox + dx, naY + 0.68, hallZ + dz);
+      addCyl(vmW4Crimson, 0.14, 0.16, 3.02, 8, w4Ox + dx, naY + 2.16, hallZ + dz);
     }
   }
-  addBox(vmW4Roof, 11.4, 0.42, 6.6, w4Ox, naY + 3.72, -61.5 + w4Oz);
-  addBox(vmW4Roof, 7.2, 0.48, 3.6, w4Ox, naY + 4.18, -61.5 + w4Oz);
-  addBox(vmW4Crimson, 2.6, 0.92, 0.88, w4Ox, naY + 1.02, -62.5 + w4Oz);
-  addCyl(vmW4Bronze, 0.18, 0.14, 0.34, 6, w4Ox, naY + 1.64, -62.5 + w4Oz);
-  addBox(vmW4Wood, 1.15, 0.78, 0.58, w4Ox + 3.4, naY + 0.96, -59.8 + w4Oz);
-  // 973-976. 4 Imperial Examination Tents (Lều Chõng Khoa Cử)
-  for (const exOff of [-13.5, -9.5, 9.5, 13.5]) {
+  // Tie-beams, ironwood soffit & gold frieze molding
+  for (const dz of [-2.1, 2.1]) {
+    addBox(vmW4Crimson, 9.2, 0.24, 0.22, w4Ox, naY + 3.58, hallZ + dz);
+    addBox(vmW4Gold, 8.9, 0.06, 0.26, w4Ox, naY + 3.45, hallZ + dz);
+  }
+  for (const dx of [-4.2, -1.5, 1.5, 4.2]) {
+    addBox(vmW4Crimson, 0.20, 0.22, 4.4, w4Ox + dx, naY + 3.58, hallZ);
+  }
+  addBox(vmW4Wood, 10.2, 0.12, 5.2, w4Ox, naY + 3.64, hallZ);
+
+  // Lower & upper curved imperial hip roofs + recessed Cổ Diêm clerestory collar
+  const w4Roof1 = createHueImperialHipRoofGeometry(12.0, 7.2, 7.6, 3.6, 1.25, 0.26, 8, 5, false);
+  w4Roof1.translate(w4Ox, naY + 3.62, hallZ);
+  vmW4Roof.push(w4Roof1);
+  addW4CurvedHipRidges(w4Ox, hallZ, 12.0, 7.2, 7.6, 3.6, naY + 3.62, 1.25, 0.26, 0.072, 0.72);
+  addBox(vmW4Crimson, 7.2, 0.34, 3.2, w4Ox, naY + 4.86, hallZ);
+  addBox(wellPlasterParts, 7.45, 0.10, 3.45, w4Ox, naY + 4.92, hallZ);
+  const w4Roof2 = createHueImperialHipRoofGeometry(8.4, 4.4, 4.6, 0.28, 1.15, 0.22, 8, 5, false);
+  w4Roof2.translate(w4Ox, naY + 4.90, hallZ);
+  vmW4Roof.push(w4Roof2);
+  addW4CurvedHipRidges(w4Ox, hallZ, 8.4, 4.4, 4.6, 0.28, naY + 4.90, 1.15, 0.22, 0.065, 0.62);
+  addBox(wellPlasterParts, 4.8, 0.18, 0.26, w4Ox, naY + 6.08, hallZ);
+  const w4Finials = createRoofFinialSetParts(w4Ox, naY + 6.14, hallZ, 4.4, 0, 0.56, false);
+  wellPlasterParts.push(...w4Finials.mainParts, ...w4Finials.goldParts);
+
+  const w4HallSign = createSignagePlaqueMesh(
+    { text: 'THÁI HỌC ĐƯỜNG', subText: '太 學 堂', width: 2.25, height: 0.56, depth: 0.08, style: 'royal', motifSeed: 197 },
+    signageCtx
+  );
+  w4HallSign.position.set(w4Ox, naY + 3.32, hallZ + 2.25);
+  group.add(w4HallSign);
+
+  // Carved altar table, bronze incense tripod, twin Lọng Vàng parasols & hanging lanterns
+  addBox(vmW4Crimson, 2.8, 0.10, 0.96, w4Ox, naY + 1.44, hallZ - 1.0);
+  addBox(vmW4Gold, 2.55, 0.24, 0.06, w4Ox, naY + 1.28, hallZ - 0.53);
+  for (const lx of [-1.25, 1.25]) {
+    for (const lz of [-1.38, -0.62]) {
+      addBox(vmW4Crimson, 0.12, 0.86, 0.12, w4Ox + lx, naY + 1.0, hallZ + lz);
+    }
+  }
+  const w4Tripod = createBronzeIncenseTripodParts(w4Ox, naY + 1.49, hallZ - 1.0, 0.55);
+  for (const lp of w4Tripod.limestoneParts) lp.dispose();
+  vmW4Bronze.push(...w4Tripod.bronzeParts);
+  vmW4Gold.push(...w4Tripod.goldParts);
+  for (const side of [-1, 1]) {
+    const px = w4Ox + side * 2.55;
+    addCyl(vmW4Crimson, 0.035, 0.045, 2.5, 6, px, naY + 1.82, hallZ - 1.0);
+    vmW4Gold.push(new THREE.ConeGeometry(0.52, 0.34, 8).translate(px, naY + 3.08, hallZ - 1.0));
+    addCyl(vmW4Gold, 0.50, 0.50, 0.10, 8, px, naY + 2.90, hallZ - 1.0);
+    // Hanging eave silk lanterns
+    const lX = w4Ox + side * 2.85;
+    const lZ = hallZ + 2.1;
+    addCyl(vmW4Gold, 0.015, 0.015, 0.32, 5, lX, naY + 3.30, lZ);
+    const lSilk = createRibbedLanternShellGeometry(0.16, 0.30, 8, 5, 'pumpkin');
+    lSilk.translate(lX, naY + 3.02, lZ);
+    lanternSilkParts.push(colorizeGeo(lSilk, '#e63329'));
+    const lCore = createLanternCoreGeometry(0.16, 0.30);
+    lCore.translate(lX, naY + 3.02, lZ);
+    lanternCoreParts.push(lCore);
+    const lCap = createLanternCapGeometry(0.16, 0.30, true);
+    lCap.translate(lX, naY + 3.02, lZ);
+    goldParts.push(lCap);
+  }
+
+  // Twin Stone Nghê guardians flanking stairs & 4 sculpted Vietnamese stone lanterns
+  for (const side of [-1, 1]) {
+    vmW4Stone.push(...createGuardianBeastParts(w4Ox + side * 2.45, naY + 0.32, -57.6 + w4Oz, 0, 0.72, 'nghe'));
+    for (const lz of [-55.2 + w4Oz, -60.8 + w4Oz]) {
+      wellPlasterParts.push(...createAncientStoneLanternParts(w4Ox + side * 7.2, naY + 0.32, lz, 0.85));
+    }
+  }
+
+  // Ceremonial Exam Drum (Trống Báo Giờ Thi) on open crossed wooden X-frame trestle
+  const drX = w4Ox - 5.4;
+  const drZ = -59.0 + w4Oz;
+  for (const s of [-1, 1]) {
+    const legA = new THREE.BoxGeometry(0.08, 1.05, 0.08);
+    legA.rotateX(0.46);
+    legA.translate(drX + s * 0.34, naY + 0.72, drZ);
+    vmW4Wood.push(legA);
+    const legB = new THREE.BoxGeometry(0.08, 1.05, 0.08);
+    legB.rotateX(-0.46);
+    legB.translate(drX + s * 0.34, naY + 0.72, drZ);
+    vmW4Wood.push(legB);
+  }
+  addBox(vmW4Wood, 0.74, 0.07, 0.08, drX, naY + 0.56, drZ);
+  addCyl(vmW4Crimson, 0.42, 0.42, 0.74, 12, drX, naY + 1.18, drZ, 0, 0, Math.PI * 0.5);
+  addCyl(wellPlasterParts, 0.40, 0.40, 0.78, 12, drX, naY + 1.18, drZ, 0, 0, Math.PI * 0.5);
+  for (const s of [-1, 1]) {
+    const rim = new THREE.TorusGeometry(0.41, 0.025, 6, 12);
+    rim.rotateY(Math.PI * 0.5);
+    rim.translate(drX + s * 0.37, naY + 1.18, drZ);
+    vmW4Gold.push(rim);
+  }
+
+  // Golden Roll Board (Bảng Vàng) framed in crimson posts with curved protective canopy roof
+  const gbX = w4Ox + 5.4;
+  const gbZ = -59.0 + w4Oz;
+  addBox(vmW4Stone, 2.15, 0.24, 0.72, gbX, naY + 0.42, gbZ);
+  for (const s of [-1, 1]) {
+    addCyl(vmW4Crimson, 0.08, 0.09, 2.0, 8, gbX + s * 0.88, naY + 1.48, gbZ);
+  }
+  addBox(vmW4Crimson, 1.92, 0.14, 0.16, gbX, naY + 2.40, gbZ);
+  const w4GbRoof = createHueImperialHipRoofGeometry(2.3, 1.15, 1.35, 0.18, 0.48, 0.12, 6, 4, true);
+  w4GbRoof.translate(gbX, naY + 2.38, gbZ);
+  vmW4Roof.push(w4GbRoof);
+  const w4GoldRoll = createSignagePlaqueMesh(
+    { text: 'BẢNG VÀNG', subText: '金 榜 題 名', width: 1.55, height: 1.15, depth: 0.08, style: 'royal', motifSeed: 198 },
+    signageCtx
+  );
+  w4GoldRoll.position.set(gbX, naY + 1.42, gbZ);
+  group.add(w4GoldRoll);
+
+  // 2 Traditional Examination Tents (Lều Chõng Khoa Cử) with curved hip roofs & open 4-legged cots
+  for (const exOff of [-9.6, 9.6]) {
     const ex = w4Ox + exOff;
-    const ez = -57.5 + w4Oz;
+    const ez = -56.8 + w4Oz;
     const ey = getVietnamHeritageHeight(ex, ez);
     for (const dx of [-0.95, 0.95]) {
       for (const dz of [-0.95, 0.95]) {
-        addBox(vmW4Wood, 0.08, 1.95, 0.08, ex + dx, ey + 0.92, ez + dz);
+        addCyl(vmW4Wood, 0.045, 0.055, 2.02, 6, ex + dx, ey + 1.0, ez + dz);
       }
     }
-    addBox(vmW4Roof, 2.25, 0.22, 2.25, ex, ey + 1.96, ez);
-    addBox(vmW4Wood, 1.15, 0.36, 1.45, ex, ey + 0.18, ez);
-    addBox(vmW4Wood, 0.58, 0.48, 0.42, ex, ey + 0.54, ez + 0.4);
-    addBox(vmW4Crimson, 0.42, 0.28, 0.32, ex + 0.65, ey + 0.14, ez - 0.3);
+    const tentRoof = createHueImperialHipRoofGeometry(2.9, 2.9, 0.32, 0.32, 0.88, 0.16, 6, 4, true);
+    tentRoof.translate(ex, ey + 1.92, ez);
+    vmW4Roof.push(tentRoof);
+    addW4CurvedHipRidges(ex, ez, 2.9, 2.9, 0.32, 0.32, ey + 1.92, 0.88, 0.16, 0.036);
+    wellPlasterParts.push(...createLotusFinialParts(ex, ey + 2.80, ez, 0.42));
+    // Open 4-legged wooden chõng tre cot + slim writing desk
+    addBox(vmW4Wood, 1.18, 0.06, 1.48, ex, ey + 0.42, ez - 0.08);
+    for (const lx of [-0.52, 0.52]) {
+      for (const lz of [-0.66, 0.66]) {
+        addBox(vmW4Wood, 0.06, 0.42, 0.06, ex + lx, ey + 0.21, ez - 0.08 + lz);
+      }
+    }
+    addBox(vmW4Wood, 0.68, 0.05, 0.42, ex, ey + 0.66, ez + 0.36);
+    for (const lx of [-0.28, 0.28]) {
+      addBox(vmW4Wood, 0.05, 0.26, 0.36, ex + lx, ey + 0.53, ez + 0.36);
+    }
   }
-  // 977-981. Proctor watchtower, Chu Văn An stele pavilion, exam drum & Golden Roll board
-  const ptX = w4Ox + 16.8;
-  const ptZ = -58.5 + w4Oz;
+
+  // Chu Văn An Stele Pavilion (Nhà Bia Chu Văn An) with curved hip roof & arched-top stone stele
+  const cvaX = w4Ox - 16.5;
+  const cvaZ = -58.0 + w4Oz;
+  const cvaY = getVietnamHeritageHeight(cvaX, cvaZ);
+  addBox(vmW4Stone, 3.8, 0.36, 3.8, cvaX, cvaY + 0.18, cvaZ);
+  for (const dx of [-1.35, 1.35]) {
+    for (const dz of [-1.35, 1.35]) {
+      addCyl(vmW4Stone, 0.18, 0.22, 0.18, 6, cvaX + dx, cvaY + 0.45, cvaZ + dz);
+      addCyl(vmW4Crimson, 0.11, 0.13, 2.58, 8, cvaX + dx, cvaY + 1.80, cvaZ + dz);
+    }
+  }
+  addBox(vmW4Wood, 3.1, 0.14, 3.1, cvaX, cvaY + 3.06, cvaZ);
+  const cvaRoof = createHueImperialHipRoofGeometry(4.4, 4.4, 0.42, 0.42, 1.28, 0.24, 6, 4, true);
+  cvaRoof.translate(cvaX, cvaY + 3.05, cvaZ);
+  vmW4Roof.push(cvaRoof);
+  addW4CurvedHipRidges(cvaX, cvaZ, 4.4, 4.4, 0.42, 0.42, cvaY + 3.05, 1.28, 0.24, 0.055, 0.48);
+  wellPlasterParts.push(...createLotusFinialParts(cvaX, cvaY + 4.33, cvaZ, 0.65));
+  // Arched-top Chu Văn An stone stele
+  addBox(vmW4Stone, 1.12, 0.28, 0.56, cvaX, cvaY + 0.50, cvaZ);
+  addBox(vmW4Stone, 0.88, 1.28, 0.24, cvaX, cvaY + 1.26, cvaZ);
+  const steleArch = new THREE.CylinderGeometry(0.44, 0.44, 0.24, 10, 1, false, 0, Math.PI);
+  steleArch.rotateX(Math.PI * 0.5);
+  steleArch.translate(cvaX, cvaY + 1.90, cvaZ);
+  vmW4Stone.push(steleArch);
+
+  // Proctor Watchtower (Chòi Giám Thị) with open railings, angled ladder & curved hip roof
+  const ptX = w4Ox + 16.5;
+  const ptZ = -58.0 + w4Oz;
   const ptY = getVietnamHeritageHeight(ptX, ptZ);
   for (const dx of [-1.05, 1.05]) {
     for (const dz of [-1.05, 1.05]) {
-      addBox(vmW4Wood, 0.12, 3.85, 0.12, ptX + dx, ptY + 1.85, ptZ + dz);
+      addCyl(vmW4Wood, 0.09, 0.11, 3.85, 6, ptX + dx, ptY + 1.92, ptZ + dz);
     }
   }
-  addBox(vmW4Wood, 2.4, 0.18, 2.4, ptX, ptY + 1.85, ptZ);
-  addBox(vmW4Roof, 2.9, 0.32, 2.9, ptX, ptY + 3.88, ptZ);
-  const cvaX = w4Ox - 18.5;
-  const cvaZ = -57.5 + w4Oz;
-  const cvaY = getVietnamHeritageHeight(cvaX, cvaZ);
-  addBox(vmW4Stone, 3.6, 0.38, 3.6, cvaX, cvaY + 0.19, cvaZ);
-  for (const dx of [-1.35, 1.35]) {
-    for (const dz of [-1.35, 1.35]) {
-      addCyl(vmW4Crimson, 0.10, 0.12, 2.75, 6, cvaX + dx, cvaY + 1.62, cvaZ + dz);
-    }
-  }
-  addBox(vmW4Roof, 4.3, 0.34, 4.3, cvaX, cvaY + 3.10, cvaZ);
-  addBox(vmW4Stone, 0.92, 1.48, 0.24, cvaX, cvaY + 1.12, cvaZ);
-  addBox(vmW4Wood, 0.95, 0.65, 0.68, w4Ox - 5.2, naY + 0.64, -59.5 + w4Oz);
-  addCyl(vmW4Crimson, 0.42, 0.42, 0.72, 6, w4Ox - 5.2, naY + 1.28, -59.5 + w4Oz, 0, 0, Math.PI * 0.5);
-  addBox(vmW4Crimson, 1.65, 2.05, 0.16, w4Ox + 5.2, naY + 1.34, -59.5 + w4Oz);
-  addBox(vmW4Gold, 1.35, 1.55, 0.20, w4Ox + 5.2, naY + 1.34, -59.5 + w4Oz);
-  // 982-986, 988-990, 992-993, 996, 999-1000. Academy annex wall, lanterns, benches, planters, banners, chess, woodblock case, Nghê, runnels & bollards
-  addBox(vmW4Brick, 26.0, 2.15, 0.45, w4Ox, naY + 1.08, -65.5 + w4Oz);
-  addBox(vmW4Roof, 26.4, 0.28, 0.72, w4Ox, naY + 2.26, -65.5 + w4Oz);
-  addBox(vmW4Wood, 1.15, 0.88, 0.52, w4Ox - 6.5, naY + 0.72, -55.5 + w4Oz);
-  addCyl(vmW4Stone, 0.52, 0.32, 0.64, 6, w4Ox - 18.5, getVietnamHeritageHeight(w4Ox - 18.5, -52.5 + w4Oz) + 0.32, -52.5 + w4Oz);
-  addBox(vmW4Wood, 1.35, 1.05, 0.78, w4Ox + 18.5, getVietnamHeritageHeight(w4Ox + 18.5, -52.5 + w4Oz) + 0.52, -52.5 + w4Oz);
+  addBox(vmW4Wood, 2.4, 0.16, 2.4, ptX, ptY + 1.85, ptZ);
+  // Open perimeter timber guardrails on 3 sides (leave front left open for ladder)
   for (const side of [-1, 1]) {
-    addCyl(vmW4Bronze, 0.05, 0.09, 0.88, 5, w4Ox + side * 1.45, naY + 1.02, -62.5 + w4Oz);
-    addCyl(vmW4Crimson, 0.04, 0.04, 2.45, 5, w4Ox + side * 2.6, naY + 1.75, -62.5 + w4Oz);
-    vmW4Gold.push(new THREE.ConeGeometry(0.48, 0.36, 6).translate(w4Ox + side * 2.6, naY + 3.05, -62.5 + w4Oz));
-    addCyl(vmW4Bronze, 0.03, 0.04, 2.15, 5, w4Ox + side * 3.4, naY + 1.62, -61.5 + w4Oz);
-    addCyl(vmW4Crimson, 0.14, 0.14, 0.30, 6, w4Ox + side * 2.8, naY + 3.35, -59.4 + w4Oz);
-    addCyl(vmW4Brick, 0.24, 0.28, 0.54, 6, w4Ox + side * 5.2, naY + 0.58, -63.8 + w4Oz);
-    addBox(vmW4Brick, 2.2, 0.34, 1.15, w4Ox + side * 4.8, naY + 0.48, -58.5 + w4Oz);
-    addCyl(vmW4Crimson, 0.04, 0.05, 4.0, 5, w4Ox + side * 8.2, naY + 2.25, -62.5 + w4Oz);
-    addBox(vmW4Gold, 0.05, 1.35, 0.55, w4Ox + side * 8.2, naY + 3.55, -62.15 + w4Oz);
-    addBox(vmW4Stone, 0.56, 0.68, 0.65, w4Ox + side * 3.2, naY + 0.65, -58.8 + w4Oz);
-    addBox(vmW4Stone, 0.26, 0.08, 10.5, w4Ox + side * 12.0, naY + 0.36, -59.5 + w4Oz);
-    addCyl(vmW4Brick, 0.28, 0.22, 0.42, 6, w4Ox + side * 4.2, naY + 0.21, -54.8 + w4Oz);
-    addBox(vmW4Stone, 0.42, 1.05, 0.42, w4Ox + side * 3.8, naY + 0.52, -55.0 + w4Oz);
-    for (const lz of [-56.0 + w4Oz, -61.0 + w4Oz]) {
-      addBox(vmW4Stone, 0.42, 1.08, 0.42, w4Ox + side * 7.5, naY + 0.85, lz);
-      addBox(vmW4Roof, 0.56, 0.16, 0.56, w4Ox + side * 7.5, naY + 1.46, lz);
-      addBox(vmW4Stone, 0.48, 0.42, 1.65, w4Ox + side * 15.5, naY + 0.52, lz);
-      addCyl(vmW4Stone, 0.14, 0.18, 0.72, 5, w4Ox + side * 20.0, naY + 0.36, lz - 1.5);
+    addBox(vmW4Wood, 0.08, 0.08, 2.2, ptX + side * 1.1, ptY + 2.55, ptZ);
+    for (const rz of [-0.65, 0.0, 0.65]) {
+      addBox(vmW4Wood, 0.06, 0.68, 0.06, ptX + side * 1.1, ptY + 2.20, ptZ + rz);
     }
   }
+  addBox(vmW4Wood, 2.2, 0.08, 0.08, ptX, ptY + 2.55, ptZ - 1.1);
+  // Angled wooden access ladder from ground up to watchtower deck
+  for (const lx of [-0.28, 0.28]) {
+    const rail = new THREE.BoxGeometry(0.06, 2.2, 0.06);
+    rail.rotateX(-0.46);
+    rail.translate(ptX + lx, ptY + 0.94, ptZ + 1.56);
+    vmW4Wood.push(rail);
+  }
+  for (let ri = 0; ri < 6; ri++) {
+    const t = (ri + 0.5) / 6;
+    addBox(vmW4Wood, 0.58, 0.04, 0.06, ptX, ptY + t * 1.78, ptZ + 2.02 - t * 0.92);
+  }
+  const ptRoof = createHueImperialHipRoofGeometry(3.2, 3.2, 0.36, 0.36, 0.96, 0.18, 6, 4, true);
+  ptRoof.translate(ptX, ptY + 3.82, ptZ);
+  vmW4Roof.push(ptRoof);
+  addW4CurvedHipRidges(ptX, ptZ, 3.2, 3.2, 0.36, 0.36, ptY + 3.82, 0.96, 0.18, 0.042);
+  wellPlasterParts.push(...createLotusFinialParts(ptX, ptY + 4.78, ptZ, 0.52));
 
   // =================================================================================================
   // SECTION 7F: VĂN MIẾU – QUỐC TỬ GIÁM WAVE 5 CEREMONIAL & GARDEN EXPANSIONS (Items 1301..1400)
@@ -3797,17 +3985,40 @@ export function buildVanMieuQuocTuGiamComplex(input: VanMieuBuilderInput): THREE
     addBox(vmW20Stone, 4.6, 0.26, 1.12, sgX, dtmExpY + 0.13, dtmExpZ);
     addBox(vmW20Stone, 1.76, 0.12, 0.20, sgX, dtmExpY + 3.71, dtmExpZ);
   }
-  // 4 hip-ridge lime-mortar ribs on Đại Trung Môn lower roof
-  for (const rx of [-1, 1]) {
-    for (const rz of [-1, 1]) {
-      const dxHip = rx * (6.25 - 4.15);
-      const dzHip = rz * (3.75 - 1.88);
-      const hipLen = Math.hypot(dxHip, 1.44, dzHip);
-      const yaw = Math.atan2(dxHip, dzHip);
-      const pitch = Math.atan2(1.44, Math.hypot(dxHip, dzHip));
-      addBox(vmW20Plaster, 0.14, 0.14, hipLen, rx * 5.20, dtmExpY + 4.54, dtmExpZ + rz * 2.82, yaw, pitch, 0);
+  // Curved flush lime-mortar hip ridges matching createHueImperialHipRoofGeometry on Đại Trung Môn
+  const addDtmCurvedHipRidges = (
+    cx: number,
+    baseW: number,
+    baseD: number,
+    topW: number,
+    topD: number,
+    baseY: number,
+    h: number,
+    flare: number,
+    radius: number
+  ) => {
+    for (const rx of [-1, 1]) {
+      for (const rz of [-1, 1]) {
+        const pts: THREE.Vector3[] = [];
+        for (let k = 0; k <= 6; k++) {
+          const t = k / 6;
+          const r = 1 - t;
+          const x = cx + rx * (THREE.MathUtils.lerp(baseW, topW, t) * 0.5);
+          const z = dtmExpZ + rz * (THREE.MathUtils.lerp(baseD, topD, t) * 0.5);
+          const concave = Math.pow(t, 1.38) * h;
+          const cornerUp = flare * Math.pow(r, 2.55) * 1.1;
+          pts.push(new THREE.Vector3(x, baseY + concave + cornerUp + 0.04, z));
+        }
+        const curve = new THREE.CatmullRomCurve3(pts);
+        vmW20Plaster.push(createSmoothTaperedTubeGeometry(curve, 7, 6, () => radius));
+      }
     }
+  };
+  for (const side of [-1, 1]) {
+    addDtmCurvedHipRidges(side * 3.4, 4.4, 7.2, 0.26, 2.8, dtmExpY + 3.72, 1.15, 0.24, 0.06);
   }
+  addDtmCurvedHipRidges(0, 6.2, 7.6, 4.4, 3.8, dtmExpY + 5.18, 1.25, 0.28, 0.07);
+  addDtmCurvedHipRidges(0, 5.2, 4.2, 3.0, 0.28, dtmExpY + 6.36, 1.15, 0.24, 0.065);
 
   // 5. Đại Thành Môn (`z = -37.2`) Real-Photo Upgrades: North entry steps, N/S stone cheek curbs, 4 roof hip-ridge ribs + `đầu đao` & corner eave brackets
   addBox(vmW20Stone, 4.6, 0.24, 1.25, 0, dtmY + 0.12, dtmZ - 2.95);
@@ -3935,20 +4146,45 @@ export function buildVanMieuQuocTuGiamComplex(input: VanMieuBuilderInput): THREE
       addBox(w25Gold, 0.06, 0.06, 3.16, w25ThX + w25Cs * 1.56, w25ThY + 6.20, w25ThZ);
     }
 
-    // Diagonal *Bẩy Góc* eave brackets, 8 mossy lime-mortar hip ridges (*Bờ Chảy*) + 4 lower *Đầu Đao* corner crests
+    // Diagonal *Bẩy Góc* eave brackets, 8 flush curved lime-mortar hip ridges (*Bờ Chảy*) + sculpted *Đầu Đao* corner crests
+    const addThCurvedHipRidge = (
+      rx: number,
+      rz: number,
+      baseW: number,
+      baseD: number,
+      topW: number,
+      topD: number,
+      baseY: number,
+      h: number,
+      flare: number,
+      radius: number,
+      daoScale: number
+    ) => {
+      const pts: THREE.Vector3[] = [];
+      for (let k = 0; k <= 6; k++) {
+        const t = k / 6;
+        const r = 1 - t;
+        const x = w25ThX + rx * (THREE.MathUtils.lerp(baseW, topW, t) * 0.5);
+        const z = w25ThZ + rz * (THREE.MathUtils.lerp(baseD, topD, t) * 0.5);
+        const concave = Math.pow(t, 1.38) * h;
+        const cornerUp = flare * Math.pow(r, 2.55) * 1.1;
+        pts.push(new THREE.Vector3(x, baseY + concave + cornerUp + 0.04, z));
+      }
+      const curve = new THREE.CatmullRomCurve3(pts);
+      w25Plaster.push(createSmoothTaperedTubeGeometry(curve, 7, 6, () => radius));
+      const dd = createSculptedDauDaoGeo(daoScale);
+      dd.rotateY(Math.atan2(-rz, rx));
+      dd.translate(pts[0].x, pts[0].y - 0.04, pts[0].z);
+      w25Plaster.push(dd);
+    };
     for (const w25Rx of [-1, 1]) {
       for (const w25Rz of [-1, 1]) {
         const w25DiagYaw = Math.atan2(w25Rx, w25Rz);
         addBox(w25Crimson, 0.16, 0.24, 0.68, w25ThX + w25Rx * 1.95, w25ThY + 4.48, w25ThZ + w25Rz * 1.95, w25DiagYaw);
-        // Lower roof hip ridge (6.2 -> 3.2, h = 1.45) + upturned corner *đầu đao*
-        const w25L1 = Math.hypot(1.50, 1.45, 1.50);
-        const w25P1 = Math.atan2(1.45, Math.hypot(1.50, 1.50));
-        addBox(w25Plaster, 0.14, 0.14, w25L1, w25ThX + w25Rx * 2.35, w25ThY + 5.52, w25ThZ + w25Rz * 2.35, w25DiagYaw, w25P1, 0);
-        addBox(w25Plaster, 0.14, 0.32, 0.40, w25ThX + w25Rx * 3.12, w25ThY + 5.04, w25ThZ + w25Rz * 3.12, w25DiagYaw, -0.46, 0);
-        // Upper roof hip ridge (3.8 -> 0.6, h = 1.35)
-        const w25L2 = Math.hypot(1.60, 1.35, 1.60);
-        const w25P2 = Math.atan2(1.35, Math.hypot(1.60, 1.60));
-        addBox(w25Plaster, 0.13, 0.13, w25L2, w25ThX + w25Rx * 1.10, w25ThY + 6.82, w25ThZ + w25Rz * 1.10, w25DiagYaw, w25P2, 0);
+        // Lower roof curved hip ridge (6.2 -> 3.2, h = 1.45, flare = 0.32) + upturned *đầu đao*
+        addThCurvedHipRidge(w25Rx, w25Rz, 6.2, 6.2, 3.2, 3.2, w25ThY + 4.75, 1.45, 0.32, 0.075, 0.78);
+        // Upper roof curved hip ridge (3.8 -> 0.6, h = 1.35, flare = 0.28) + upturned *đầu đao*
+        addThCurvedHipRidge(w25Rx, w25Rz, 3.8, 3.8, 0.6, 0.6, w25ThY + 6.12, 1.35, 0.28, 0.068, 0.62);
       }
     }
     // Central turned *Hồ Lô* lotus gourd apex roof finial (w25ThY + 7.47..8.14)

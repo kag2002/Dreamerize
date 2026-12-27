@@ -1,6 +1,10 @@
 import * as THREE from 'three';
 import { applyVietnamPhotoTexture } from '../../../textures/vietnamPhotoPbrTextures';
 import {
+  createHighDetailGoldenRiceClumpGeometry,
+  getGoldenRicePanicleTexture
+} from '../builders/goldenRiceBuilder';
+import {
   createDongSonBronzeTextures,
   createRedEmblemSailTexture,
   VIETNAM_WATER_LEVEL
@@ -282,70 +286,20 @@ export function buildTamCocMacroValley(
   tcFoliageMesh.receiveShadow = true;
   group.add(rockMesh, tcFoliageMesh);
 
-  // 2. 3,400 Backlit Golden Rice Clumps - Lush Golden Clumps with 3 Arching Blades + 1 Drooping Grain Panicle & Botanical Vertex Gradient
-  const bladeParts: THREE.BufferGeometry[] = [];
-  // 2 arching tapered rice blades arranged in a natural spreading clump (6 tris/clump budget-balanced)
-  for (let b = 0; b < 2; b++) {
-    const blade = new THREE.PlaneGeometry(0.26, 0.94, 1, 1);
-    const bp = blade.attributes.position;
-    const ang = (b / 2) * Math.PI + (b % 2) * 0.35;
-    for (let v = 0; v < bp.count; v++) {
-      const yv = bp.getY(v) + 0.47;
-      const t = clamp01(yv / 0.94);
-      // Natural arching splay outward as height increases
-      const splay = 0.26 * t * t;
-      const taper = 1.0 - t * 0.72;
-      const xLocal = bp.getX(v) * taper + Math.cos(ang) * splay;
-      const zLocal = bp.getZ(v) + Math.sin(ang) * splay;
-      bp.setXYZ(v, xLocal, yv * (1.0 - t * t * 0.12), zLocal);
-    }
-    blade.computeVertexNormals();
-    // Vertex color gradient: rich chartreuse stalk at base -> warm golden amber at tips
-    const bColors: number[] = [];
-    const baseCol = new THREE.Color('#789c32');
-    const tipCol = new THREE.Color('#f0c446');
-    const vCol = new THREE.Color();
-    for (let v = 0; v < bp.count; v++) {
-      const t = clamp01((bp.getY(v) + 0.05) / 0.94);
-      vCol.copy(baseCol).lerp(tipCol, t * 0.9);
-      bColors.push(vCol.r, vCol.g, vCol.b);
-    }
-    blade.setAttribute('color', new THREE.Float32BufferAttribute(bColors, 3));
-    bladeParts.push(blade);
-  }
-  // 1 drooping heavy golden grain panicle (*bông lúa chín uốn cong trĩu hạt*)
-  {
-    const panicle = new THREE.PlaneGeometry(0.20, 0.46, 1, 1);
-    const pPos = panicle.attributes.position;
-    const pAng = 0.55;
-    for (let v = 0; v < pPos.count; v++) {
-      const yv = pPos.getY(v) + 0.23;
-      const t = clamp01(yv / 0.46);
-      // Classic drooping crescent curve of heavy ripe rice heads
-      const archY = 0.72 + Math.sin(t * Math.PI * 0.82) * 0.18 - t * t * 0.20;
-      const archOut = 0.10 + t * 0.36;
-      const wMod = 0.55 + 0.65 * Math.sin(t * Math.PI);
-      const px = pPos.getX(v) * wMod + Math.cos(pAng) * archOut;
-      const pz = pPos.getZ(v) + Math.sin(pAng) * archOut;
-      pPos.setXYZ(v, px, archY, pz);
-    }
-    panicle.computeVertexNormals();
-    const pColors: number[] = [];
-    const grainCol = new THREE.Color('#f5cc4e');
-    for (let v = 0; v < pPos.count; v++) {
-      pColors.push(grainCol.r, grainCol.g, grainCol.b);
-    }
-    panicle.setAttribute('color', new THREE.Float32BufferAttribute(pColors, 3));
-    bladeParts.push(panicle);
-  }
-  const riceGeo = mergeNormalized(bladeParts);
+  // 2. 3,400 Backlit High-Detail Golden Rice Clumps (3 drooping textured grain panicles + 3 arching blades)
+  const riceGeo = createHighDetailGoldenRiceClumpGeometry(449911);
+  const riceTex = getGoldenRicePanicleTexture();
   const riceUniform = { uTime: { value: 0 } };
   animList.push(riceUniform);
   const riceMat = new THREE.MeshStandardMaterial({
     color: '#ffffff',
+    map: riceTex,
+    alphaTest: 0.38,
     vertexColors: true,
     normalMap: ctx.pbr.bambooWeave?.normalMap ?? ctx.pbr.timber.normalMap,
-    roughness: 0.62,
+    emissive: '#5e3f00',
+    emissiveIntensity: 0.16,
+    roughness: 0.80,
     side: THREE.DoubleSide
   });
   riceMat.onBeforeCompile = (shader) => {
@@ -1286,14 +1240,7 @@ export function buildTamCocMacroValley(
       addBoxPart(tcExpWood, 2.2, 0.12, 1.4, fbx, 1.48, fbz);
     }
   }
-  for (let fh = 0; fh < 8; fh++) {
-    const ang = (fh / 8) * Math.PI * 2;
-    const fx = cx + Math.cos(ang) * 198;
-    const fz = cz + Math.sin(ang) * 145;
-    const hill = createSculptedRockGeometry(1410 + fh, 18 + (fh % 3) * 5, 22 + (fh % 2) * 10, 18, 1);
-    hill.translate(fx, ctx.getHeight(fx, fz) + 8.0, fz);
-    tcExpStone.push(hill);
-  }
+  // Removed 8 coarse low-poly (detail=1) outer ring boulders that spilled into neighboring valleys.
 
   // --- Wave 2 Macro Visual QC & Expansion (201–215): Tam Cốc Đền Thái Vi & River Shrines ---
   // 201–205: Đền Thái Vi pulled cleanly outside karst tower [-48, -58, 28, 76] into open valley with deep stone retaining plinth!

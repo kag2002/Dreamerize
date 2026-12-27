@@ -259,15 +259,17 @@ export function buildVietnamWorldCraftUpgrades(
     // Stepped granite & limestone plinths rooted below grade
     addBoxPart(graniteParts, 1.48, 0.72, 1.48, px, py + 0.12, portalZ);
     addBoxPart(stoneParts, 1.18, 0.36, 1.18, px, py + 0.64, portalZ);
-    // Carved plaster pier shaft with recessed crimson calligraphy panels
-    addBoxPart(plasterParts, 0.76, 3.85, 0.76, px, py + 2.74, portalZ);
-    addBoxPart(crimsonParts, 0.80, 2.35, 0.36, px, py + 2.74, portalZ);
-    addBoxPart(goldParts, 0.82, 0.14, 0.42, px, py + 4.52, portalZ);
-    // Curved ceremonial canopy cap & Nghê/Lotus finial at y ~ 5.3m
+    // Carved plaster pier shaft raised cleanly above the overhead garland height
+    addBoxPart(plasterParts, 0.76, 5.05, 0.76, px, py + 3.34, portalZ);
+    addBoxPart(crimsonParts, 0.80, 3.25, 0.36, px, py + 3.28, portalZ);
+    addBoxPart(goldParts, 0.86, 0.16, 0.48, px, py + 5.72, portalZ);
+    // Forged bronze/gold rope anchor bracket on the inward face securing the overhead garland
+    addBoxPart(goldParts, 0.18, 0.14, 0.16, px - side * 0.40, py + 5.72, portalZ);
+    // Curved ceremonial canopy cap & Nghê/Lotus finial at y ~ 6.34m
     const cap = createVietnameseCurvedRoofGeometry(1.32, 1.32, 0.45, 0.45, 0.48, 0.14);
-    cap.translate(px, py + 4.66, portalZ);
+    cap.translate(px, py + 5.86, portalZ);
     roofParts.push(cap);
-    stoneParts.push(...createLotusFinialParts(px, py + 5.14, portalZ, 0.82));
+    stoneParts.push(...createLotusFinialParts(px, py + 6.34, portalZ, 0.82));
 
     // Inward-facing bracket arm & glowing welcome lantern well clear of center sightline
     const armX = px - side * 0.62;
@@ -291,14 +293,15 @@ export function buildVietnamWorldCraftUpgrades(
   garlandPool.translate(0, getVietnamHeritageHeight(0, portalZ) + 0.045, portalZ);
   glowPoolParts.push(colorizeGeo(garlandPool, '#ffba52'));
 
-  // Overhead catenary crimson rope & 11-lantern garland cresting cleanly above ĐẠI TRUNG MÔN plaque
+  // Overhead catenary crimson rope & 11-lantern garland anchored directly into both pillar brackets
   const portalBaseY = getVietnamHeritageHeight(0, portalZ);
+  const garlandSpan = portalHalfSpan - 0.38;
   const garlandPts: THREE.Vector3[] = [];
   for (let i = 0; i <= 16; i++) {
     const u = i / 16;
-    const x = THREE.MathUtils.lerp(-portalHalfSpan, portalHalfSpan, u);
+    const x = THREE.MathUtils.lerp(-garlandSpan, garlandSpan, u);
     const sag = 4.0 * u * (1.0 - u); // 1 at midpoint
-    const y = portalBaseY + 6.10 - 0.68 * sag;
+    const y = portalBaseY + 5.72 - 0.50 * sag;
     garlandPts.push(new THREE.Vector3(x, y, portalZ));
   }
   const garlandCurve = new THREE.CatmullRomCurve3(garlandPts);

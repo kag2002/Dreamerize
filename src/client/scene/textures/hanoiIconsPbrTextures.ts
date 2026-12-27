@@ -83,7 +83,7 @@ function hash2i(x: number, y: number, seed: number): number {
 
 function makeCanvas(w: number, h: number): { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D } | null {
   if (typeof document === 'undefined') return null;
-  const scale = isMobileOrTabletDevice() ? 0.5 : 1;
+  const scale = isMobileOrTabletDevice() ? 0.375 : 1;
   const canvas = document.createElement('canvas');
   canvas.width = Math.max(1, Math.round(w * scale));
   canvas.height = Math.max(1, Math.round(h * scale));
@@ -985,6 +985,8 @@ export function createHanoiIconsMaterialPack(renderer?: THREE.WebGLRenderer): Ha
 
   const mapTex = wrapCanvasTex(cCanvas, true, renderer);
   const normalTex = heightCanvasToNormalTex(hCanvas, 2.2, renderer);
+  hCanvas.width = 0;
+  hCanvas.height = 0;
   allTextures.push(mapTex, normalTex);
 
   const hanoiIconsMasterAtlasMat = new THREE.MeshStandardMaterial({

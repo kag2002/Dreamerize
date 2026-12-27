@@ -141,6 +141,7 @@ import { ZoneStreamer } from '../../framework/ZoneStreamer';
 import { SpatialHashGrid2D } from '../../framework/SpatialHashGrid';
 import { PartsBuilder } from '../../framework/PartsBuilder';
 import { WorldRuntime } from '../../framework/WorldRuntime';
+import { isMobileOrTabletDevice } from '../../framework/QualityPreset';
 import {
   buildChunkedTerrainGroup,
   buildWarpedWaterMesh
@@ -339,7 +340,8 @@ export class VietnamHeritageScene implements ISpace {
   /** @internal */ readonly sunScreenPosBuf: [number, number] = [0.5, 0.5];
 
   constructor(options?: VietnamHeritageSceneOptions) {
-    this.streamingMode = options?.streamingMode ?? 'all';
+    this.streamingMode =
+      options?.streamingMode ?? (isMobileOrTabletDevice() ? 'proximity' : 'all');
     this.worldRuntime = new WorldRuntime({
       qualityTier: options?.qualityTier,
       consolidateSolids: true,
@@ -444,8 +446,8 @@ export class VietnamHeritageScene implements ISpace {
       },
       lighting: {
         ambient: {
-          color: config?.lighting?.ambient?.color ?? '#4a6282',
-          intensity: config?.lighting?.ambient?.intensity ?? 0.16
+          color: config?.lighting?.ambient?.color ?? '#6a82a4',
+          intensity: config?.lighting?.ambient?.intensity ?? 0.28
         },
         directional: {
           color: config?.lighting?.directional?.color ?? '#ffbe6b',
@@ -620,13 +622,24 @@ export class VietnamHeritageScene implements ISpace {
 
     // 5c. 8-Landmark Expansion: Ba Đình – Opera – Long Biên, Bái Đính – Hoa Lư – Yên Tử,
     //     Thiên Mụ – Thành Nhà Hồ, Hoàng Sa – Trường Sa – DK1 – Landmark 81 – Tây Ninh
-    const capitalTrioResult = buildHanoiCapitalTrioLandmarks(builderCtx);
+    // Pass target-shifted getHeight wrappers so relocated clusters sample their exact new terrain (zero floating).
+    const capitalTrioCtx = {
+      ...builderCtx,
+      getHeight: (x: number, z: number) =>
+        x < 0 ? getVietnamHeritageHeight(x + 600, z + 680) : getVietnamHeritageHeight(x, z),
+    };
+    const capitalTrioResult = buildHanoiCapitalTrioLandmarks(capitalTrioCtx);
     this.extraAnimatedUniforms.push(...capitalTrioResult.flagUniforms);
 
     const baiDinhYenTuResult = buildBaiDinhYenTuLandmarks(builderCtx);
     this.extraAnimatedUniforms.push(...baiDinhYenTuResult.flagUniforms);
 
-    const thienMuThanhNhaHoResult = buildThienMuThanhNhaHoLandmarks(builderCtx);
+    const thienMuThanhNhaHoCtx = {
+      ...builderCtx,
+      getHeight: (x: number, z: number) =>
+        z < 0 ? getVietnamHeritageHeight(x + 520, z - 120) : getVietnamHeritageHeight(x + 1720, z - 780),
+    };
+    const thienMuThanhNhaHoResult = buildThienMuThanhNhaHoLandmarks(thienMuThanhNhaHoCtx);
     this.extraAnimatedUniforms.push(...thienMuThanhNhaHoResult.animatedUniforms);
 
     const bienDaoSaigonTayNinhResult = buildBienDaoSaigonTayNinhLandmarks(builderCtx);
@@ -634,6 +647,30 @@ export class VietnamHeritageScene implements ISpace {
     for (const sb of bienDaoSaigonTayNinhResult.southernBoats) {
       this.boatBaseYaws.set(sb.group, sb.group.rotation.y);
       this.junkBoats.push(sb);
+    }
+
+    // Apply exact collision-free target offsets matching the shifted heightfield terraces & landmarks.ts:
+    const baDinhGrp = this.scene.getObjectByName('BaDinhMausoleumComplex');
+    if (baDinhGrp) {
+      baDinhGrp.position.x += 600;
+      baDinhGrp.position.z += 680;
+    }
+    const thienMuGrp = this.scene.getObjectByName('ThienMuPagodaHueComplex');
+    if (thienMuGrp) {
+      thienMuGrp.position.x += 1720;
+      thienMuGrp.position.z -= 780;
+    }
+    const thanhNhaHoGrp = this.scene.getObjectByName('ThanhNhaHoCitadelComplex');
+    if (thanhNhaHoGrp) {
+      thanhNhaHoGrp.position.x += 520;
+      thanhNhaHoGrp.position.z -= 120;
+    }
+    const hoangSaGrp = this.scene.getObjectByName('HoangSaArchipelagoGroup');
+    if (hoangSaGrp) hoangSaGrp.position.x -= 300;
+    const truongSaGrp = this.scene.getObjectByName('TruongSaAndDK1Complex');
+    if (truongSaGrp) {
+      truongSaGrp.position.x -= 280;
+      truongSaGrp.position.z -= 120;
     }
 
     this.referenceShowController = buildVietnamReferenceShowUpgrades(builderCtx, {
@@ -715,10 +752,13 @@ export class VietnamHeritageScene implements ISpace {
     this.canonicalMaterialSeeds.push(...huePack.allMaterials);
 
     this.corePostProcessReady = false;
+    const isMobile = isMobileOrTabletDevice();
     this.zoneStreamer = new ZoneStreamer({
       mode: this.streamingMode,
-      loadRadius: 420,
-      unloadRadius: 510,
+      loadRadius: isMobile ? 260 : 420,
+      unloadRadius: isMobile ? 330 : 510,
+      maxLoadedZones: isMobile ? 3 : Infinity,
+      maxHeapMB: isMobile ? 220 : Infinity,
       // Smaller per-frame build budget on low tier (phones) avoids multi-frame hitches while zones stream in.
       maxBuildMsPerFrame: qualitySettings.tier === 'low' ? 4 : 12,
       onZoneLoaded: (handle) => this.handleZoneLoaded(handle),
@@ -971,7 +1011,7 @@ export class VietnamHeritageScene implements ISpace {
 
         this.envRenderTarget = pmrem.fromScene(envScene, 0.04);
         this.scene.environment = this.envRenderTarget.texture;
-        this.scene.environmentIntensity = 0.42;
+        this.scene.environmentIntensity = 0.56;
 
         envSky.geometry.dispose();
         envSky.material.dispose();
@@ -986,6 +1026,10 @@ export class VietnamHeritageScene implements ISpace {
 
   /** @internal */ buildBayAndLakeWater(sunDir: THREE.Vector3): void {
     this.waterMaterial = createVietnamBayWaterMaterial(sunDir);
+    // Slightly bias water back in depth buffer so shallow land never flips between water and ground at distance.
+    this.waterMaterial.polygonOffset = true;
+    this.waterMaterial.polygonOffsetFactor = 1;
+    this.waterMaterial.polygonOffsetUnits = 2;
     if (this.scene.fog instanceof THREE.FogExp2) {
       this.waterMaterial.uniforms.fogColor.value.copy(this.scene.fog.color);
       this.waterMaterial.uniforms.fogDensity.value = this.scene.fog.density;
@@ -993,7 +1037,8 @@ export class VietnamHeritageScene implements ISpace {
 
     const waterMesh = buildWarpedWaterMesh({
       name: 'HaLongAndLotusWater',
-      halfSpan: 1400,
+      // Extend open ocean well past terrain edge so sea merges seamlessly into horizon fog (no exposed box border).
+      halfSpan: 2400,
       segments: 56,
       waterLevel: VIETNAM_WATER_LEVEL,
       material: this.waterMaterial,
@@ -1488,7 +1533,7 @@ export class VietnamHeritageScene implements ISpace {
   }
 
   public getWanderBounds(): IWanderBounds {
-    const radius = Math.max(1450, this.currentConfig?.camera?.wanderRadius ?? 1450);
+    const radius = Math.min(1120, this.currentConfig?.camera?.wanderRadius ?? 1120);
     return {
       radius,
       center: new THREE.Vector3(0, 0, 0),

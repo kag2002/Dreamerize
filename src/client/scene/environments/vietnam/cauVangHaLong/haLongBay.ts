@@ -55,7 +55,6 @@ export function buildHaLongBayComplex(
   const barkParts: THREE.BufferGeometry[] = [];
   const leafParts: THREE.BufferGeometry[] = [];
   const warmGlowParts: THREE.BufferGeometry[] = [];
-  const foliageAnchors: Array<{ x: number; y: number; z: number; scale: number }> = [];
 
   // --------------------------------------------------------------------------
   // 1. HÒN TRỐNG MÁI (FIGHTING COCKS AT -28, -410) - TWO COMPLETELY SEPARATE ISLETS WITH CLEAR SKY GAP & OPPOSING BEAKS! (HL-01..HL-09)
@@ -97,18 +96,10 @@ export function buildHaLongBayComplex(
   const rooster = sculptFightingCock(41, 4.2, 16.2, 1.4, 1);
   rooster.translate(-33.7, -1.2, -410.0);
   atlasParts.push(rooster);
-  foliageAnchors.push(
-    { x: -33.2, y: 14.5, z: -410.0, scale: 2.2 },
-    { x: -35.4, y: 11.8, z: -409.5, scale: 1.7 }
-  );
 
   const hen = sculptFightingCock(47, 3.8, 13.8, -1.3, -1);
   hen.translate(-22.3, -1.2, -410.0);
   atlasParts.push(hen);
-  foliageAnchors.push(
-    { x: -22.8, y: 12.2, z: -410.2, scale: 1.9 },
-    { x: -20.6, y: 9.8, z: -409.8, scale: 1.5 }
-  );
 
   // Item 021: Tidal limestone undercut pale oyster/mineral bands at waterline (y = 0.0..0.7m) of Hòn Trống Mái
   for (const [bx, bz, br] of [[-33.7, -410.0, 2.25], [-22.3, -410.0, 2.05]]) {
@@ -121,7 +112,6 @@ export function buildHaLongBayComplex(
   const conGa = sculptFightingCock(53, 2.2, 7.6, 0.4, 1);
   conGa.translate(-42.5, -1.0, -414.5);
   atlasParts.push(conGa);
-  foliageAnchors.push({ x: -42.3, y: 6.4, z: -414.5, scale: 1.2 });
 
   // --------------------------------------------------------------------------
   // 2. HÒN ĐỈNH HƯƠNG (200,000 VND ICON AT 36, -435) - OPEN SEA-ARCH TWIN LEGS, 60° SLAB & TWIN V-NOTCH PEAKS! (HL-10..HL-18)
@@ -180,14 +170,6 @@ export function buildHaLongBayComplex(
   dinhHuongSlab.translate(dhX, -0.6, dhZ);
   atlasParts.push(dinhHuongSlab);
 
-  // Clinging dwarf karst shrubs inside the central V-cleft & shoulder crests (HL-17)
-  foliageAnchors.push(
-    { x: dhX - 4.6, y: 18.2, z: dhZ, scale: 2.0 },
-    { x: dhX - 0.3, y: 14.9, z: dhZ + 1.2, scale: 1.8 },
-    { x: dhX + 4.5, y: 17.4, z: dhZ, scale: 2.2 },
-    { x: dhX + 7.8, y: 14.2, z: dhZ + 0.8, scale: 1.6 }
-  );
-
   // Item 021 (cont) & 023: Waterline oyster mineral bands on Hòn Đỉnh Hương legs + hanging stalactites inside open sea-arch
   for (const side of [-1, 1]) {
     const legBand = remapRelief(new THREE.CylinderGeometry(1.72, 1.95, 0.46, 7), 'chateauAshlarStone');
@@ -231,26 +213,6 @@ export function buildHaLongBayComplex(
     );
     kGeo.translate(kx, -2.5, kz);
     atlasParts.push(kGeo);
-    // Lush multi-tier tropical karst rainforest draping 80%+ of limestone summits, shoulders & mid-cliff ledges (matches 04_vinh_ha_long_hon_trong_mai.jpg!)
-    const crownClusters = 16 + Math.floor(kr * 0.45);
-    for (let c = 0; c < crownClusters; c++) {
-      const a = (c / crownClusters) * Math.PI * 2 + rand() * 0.45;
-      const tier = c % 3;
-      const heightFrac = tier === 0 ? 0.86 + rand() * 0.14 : tier === 1 ? 0.62 + rand() * 0.24 : 0.34 + rand() * 0.28;
-      // Place clusters proud of the outer limestone face & across the rounded summit dome so greenery drapes visibly down the cliffs
-      const rr =
-        tier === 0
-          ? kr * (0.12 + rand() * 0.62)
-          : tier === 1
-            ? kr * (0.68 + rand() * 0.28)
-            : kr * (0.82 + rand() * 0.22);
-      foliageAnchors.push({
-        x: kx + Math.cos(a) * rr,
-        y: kh * heightFrac - 2.0,
-        z: kz + Math.sin(a) * rr,
-        scale: tier === 0 ? 5.6 + rand() * 3.2 : 4.2 + rand() * 2.8
-      });
-    }
   });
 
   // --------------------------------------------------------------------------
@@ -401,19 +363,6 @@ export function buildHaLongBayComplex(
   tiTopHill.scale(1.18, 1.0, 0.92);
   tiTopHill.translate(ttX, -1.8, ttZ);
   atlasParts.push(tiTopHill);
-  for (let c = 0; c < 18; c++) {
-    const a = (c / 18) * Math.PI * 2;
-    // Keep front staircase corridor clear (z > ttZ + 6 near x = ttX)
-    const ox = Math.cos(a) * (7.2 + (c % 3) * 3.8);
-    const oz = Math.sin(a) * (6.2 + (c % 3) * 3.4);
-    if (oz > 4.5 && Math.abs(ox) < 4.5) continue;
-    foliageAnchors.push({
-      x: ttX + ox,
-      y: 6.5 + (c % 4) * 3.6,
-      z: ttZ + oz,
-      scale: 3.2 + (c % 3) * 0.8
-    });
-  }
 
   // Expanded golden-white crescent sandy beach (HJ-25)
   const sandCrescent = remapRelief(new THREE.CylinderGeometry(12.2, 13.8, 0.95, 14), 'goldenBeachSand');
@@ -516,54 +465,6 @@ export function buildHaLongBayComplex(
   const tiTopFin = new THREE.SphereGeometry(0.28, 6, 5);
   tiTopFin.translate(ttX, pavY + 7.45, ttZ);
   goldParts.push(tiTopFin);
-
-  // --------------------------------------------------------------------------
-  // 6. INSTANCED LUSH TROPICAL KARST RAINFOREST CROWNS (HL-26, HJ-31) - AUTHENTIC VỊNH HẠ LONG CANOPY
-  // --------------------------------------------------------------------------
-  const cardParts: THREE.BufferGeometry[] = [];
-  for (let c = 0; c < 3; c++) {
-    const p = new THREE.PlaneGeometry(2.8, 2.3);
-    p.translate(0, 0.90, 0);
-    p.rotateY((c / 3) * Math.PI);
-    p.rotateX((c % 2 === 0 ? 1 : -1) * 0.24);
-    cardParts.push(p);
-  }
-  const crownCap = new THREE.PlaneGeometry(2.7, 2.7);
-  crownCap.rotateX(-Math.PI * 0.5);
-  crownCap.translate(0, 1.38, 0);
-  cardParts.push(crownCap);
-  const foliageGeo = mergeNormalized(cardParts);
-  const karstFoliageMat = ctx.materialLib
-    ? ctx.materialLib.getOrCreateStandard({
-        color: '#2d6127',
-        map: ctx.pbr.leafAtlas,
-        alphaTest: 0.42,
-        roughness: 0.84,
-        side: THREE.DoubleSide
-      })
-    : ctx.materials.stone;
-
-  const karstFoliage = new THREE.InstancedMesh(foliageGeo, karstFoliageMat, foliageAnchors.length);
-  karstFoliage.name = 'HaLongKarstFoliage';
-  const dummy = new THREE.Matrix4();
-  const col = new THREE.Color();
-  const tmpPos = new THREE.Vector3();
-  const tmpQuat = new THREE.Quaternion();
-  const tmpScale = new THREE.Vector3();
-  const yAxis = new THREE.Vector3(0, 1, 0);
-  foliageAnchors.forEach((fa, i) => {
-    const fScale = Math.min(8.6, Math.max(1.35, fa.scale * 1.12));
-    tmpPos.set(fa.x, fa.y, fa.z);
-    tmpQuat.setFromAxisAngle(yAxis, rand() * Math.PI * 2);
-    tmpScale.set(fScale, fScale * 0.85, fScale);
-    dummy.compose(tmpPos, tmpQuat, tmpScale);
-    karstFoliage.setMatrixAt(i, dummy);
-    col.setHSL(0.28 + rand() * 0.06, 0.48 + rand() * 0.12, 0.22 + rand() * 0.14);
-    karstFoliage.setColorAt(i, col);
-  });
-  karstFoliage.instanceMatrix.needsUpdate = true;
-  if (karstFoliage.instanceColor) karstFoliage.instanceColor.needsUpdate = true;
-  group.add(karstFoliage);
 
   // --------------------------------------------------------------------------
   // 7. 3 HERO SAILING BAT-WING WOODEN JUNK BOATS (*THUYỀN BUỒM CÁNH DƠI*) (HJ-01..HJ-12)

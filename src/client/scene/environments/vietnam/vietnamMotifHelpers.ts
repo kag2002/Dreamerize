@@ -432,14 +432,17 @@ export class SignageAtlas implements SignageAtlasLike {
     let sheet = sheetIdx >= 0 ? this.sheets[sheetIdx] : undefined;
     if (!sheet || sheet.nextSlot >= SignageAtlas.CAPACITY) {
       const mobile = isMobileOrTabletDevice();
-      const scale =
-        !mobile && typeof window !== 'undefined' && (window.devicePixelRatio ?? 1) >= 1 ? 2 : 1;
+      const scale = mobile
+        ? 0.5
+        : typeof window !== 'undefined' && (window.devicePixelRatio ?? 1) >= 1
+          ? 2
+          : 1;
       const canvas = document.createElement('canvas');
       canvas.width = SignageAtlas.COLS * SignageAtlas.CELL_W * scale;
       canvas.height = SignageAtlas.ROWS * SignageAtlas.CELL_H * scale;
       const ctx2d = canvas.getContext('2d');
       if (!ctx2d) return null;
-      if (scale > 1) ctx2d.scale(scale, scale);
+      if (scale !== 1) ctx2d.scale(scale, scale);
       const texture = new THREE.CanvasTexture(canvas);
       texture.colorSpace = THREE.SRGBColorSpace;
       texture.anisotropy = mobile ? 4 : 16;

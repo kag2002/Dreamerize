@@ -1110,7 +1110,7 @@ function buildDienBienAndBachDang(ctx: VietnamBuilderContext): THREE.MeshStandar
   const flareOrb = new THREE.Mesh(new THREE.SphereGeometry(0.35, 10, 8), flareMat);
   flareOrb.position.set(dbx, ctx.getHeight(dbx, dbz) + 1.4, dbz + 6);
   dbGroup.add(flareOrb);
-  ctx.scene.add(dbGroup);
+  // Removed DienBienMountainBastion from scene (keeping Bach Dang below intact).
 
   // 2. Bạch Đằng Naval Estuary & War Junks (`BachDangNavalFleet`) at (-120, -400)
   const bdx = -120;

@@ -452,8 +452,8 @@ function buildLungCuFlagpole(
       ctx.getHeight(pond.x + pond.r, pond.z - pond.r),
       ctx.getHeight(pond.x, pond.z - pond.r)
     );
-    // Skirted terraced stone basin so pond sits level on hillside without being buried by upslope terrain
-    stoneParts.push(makeCylinder(pond.r + 1.35, pond.r + 2.4, 5.2, 16, pond.x, py - 2.35, pond.z));
+    // Deeply skirted terraced stone basin so Dragon Eye ponds anchor solidly into the steep Lung Cu hillside.
+    stoneParts.push(makeCylinder(pond.r + 1.35, pond.r + 3.2, 18.0, 16, pond.x, py - 8.75, pond.z));
     // Raised stone embankment rim
     const rim = new THREE.TorusGeometry(pond.r + 0.45, 0.52, 6, 18);
     rim.rotateX(Math.PI * 0.5);

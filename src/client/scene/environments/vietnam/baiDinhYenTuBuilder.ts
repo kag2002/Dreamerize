@@ -2470,6 +2470,7 @@ function buildBaiDinhHoaLuComplex(
   ];
   bdForestSpots.forEach(([fx, fz, fsc], idx) => {
     const rawFy = ctx.getHeight(fx, fz);
+    if (rawFy < 0.35) return; // Never plant forest trees in open water outside the rounded island shore.
     // Ground cleanly at true slope elevation (addBaiDinhBotanicalTree already sinks trunks 4.2m so mid-slope trees stay tall & lush instead of buried!)
     const fy = fx > 505 ? rawFy - 0.55 : rawFy;
     addBaiDinhBotanicalTree(fx, fy, fz, fsc, 700 + idx * 13, false);
@@ -3524,7 +3525,13 @@ function buildYenTuSacredMountainComplex(
   emitBuilderMesh(group, chuaDongHeroBronzePb, bronzeMat, 'YenTuChuaDongBronzeHero', true, true);
 
   // All supporting Yên Tử steps, railings, stupas, statues, pines, bamboo -> castShadow = false!
-  emitBuilderMesh(group, stonePb, stoneMat, 'YenTuStoneworkAndStupas', false, true, 2.2);
+  // Weathered dark mossy limestone material for Yen Tu boulders/stupas (replaces smooth plastic tan stone).
+  const yenTuMossyLimestoneMat = (ctx.materials.granite as THREE.MeshStandardMaterial).clone();
+  yenTuMossyLimestoneMat.color.set('#5a5f54');
+  yenTuMossyLimestoneMat.roughness = 0.94;
+  yenTuMossyLimestoneMat.metalness = 0.02;
+  ctx.extraMaterials.push(yenTuMossyLimestoneMat);
+  emitBuilderMesh(group, stonePb, yenTuMossyLimestoneMat, 'YenTuStoneworkAndStupas', false, true, 2.2);
   emitBuilderMesh(group, graniteDetailPb, graniteMat, 'YenTuGraniteStairsAndPedestals', false, true, 2.2);
   emitBuilderMesh(group, whitePb, whitePlasterMat, 'YenTuWhitePlasterAndBlossoms', false, true);
   emitBuilderMesh(group, yellowPb, yellowPlasterMat, 'YenTuHoaYenWalls', false, true, 2.0);

@@ -86,7 +86,7 @@ function hash2i(x: number, y: number, seed: number): number {
 
 function makeCanvas(w: number, h: number): { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D } | null {
   if (typeof document === 'undefined') return null;
-  const scale = isMobileOrTabletDevice() ? 0.5 : 1;
+  const scale = isMobileOrTabletDevice() ? 0.375 : 1;
   const canvas = document.createElement('canvas');
   canvas.width = Math.max(1, Math.round(w * scale));
   canvas.height = Math.max(1, Math.round(h * scale));
@@ -849,9 +849,12 @@ function createSaigonMasterAtlas(renderer?: THREE.WebGLRenderer): {
     c.fillRect(x + 264, y + 86, 156, 32);
   }
 
+  const normalMap = heightCanvasToNormalTex(hObj.canvas, 1.9, renderer);
+  hObj.canvas.width = 0;
+  hObj.canvas.height = 0;
   return {
     map: wrapCanvasTex(cObj.canvas, true, renderer),
-    normalMap: heightCanvasToNormalTex(hObj.canvas, 1.9, renderer)
+    normalMap
   };
 }
 

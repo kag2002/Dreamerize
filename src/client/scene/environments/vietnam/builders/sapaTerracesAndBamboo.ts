@@ -1,6 +1,10 @@
 import * as THREE from 'three';
 import { applyVietnamPhotoTexture } from '../../../textures/vietnamPhotoPbrTextures';
 import {
+  createHighDetailGoldenRiceClumpGeometry,
+  getGoldenRicePanicleTexture
+} from './goldenRiceBuilder';
+import {
   getVietnamHeritageHeight
 } from '../../../shaders/vietnamHeritageShader';
 import {
@@ -19,146 +23,19 @@ export function buildSapaRiceTerraces(this: VietnamHeritageScene, pbr: ReturnTyp
     group.name = 'SapaTerracedRiceFields';
 
     const riceCount = 26000;
-    const stalkParts: THREE.BufferGeometry[] = [];
-
-    // Helper: slender 4-segment arching rice culm + drooping golden grain panicle (*bông lúa trĩu hạt*)
-    // Vertex colors are in linear RGB: deep olive-ochre base -> warm golden stalk -> radiant sunlit gold panicle
-    const makeCulmWithPanicle = (
-      offsetX: number,
-      offsetZ: number,
-      height: number,
-      droopDist: number,
-      yaw: number,
-      leanRad: number
-    ) => {
-      // 4 cross-section stations along the arching culm & drooping panicle (5 triangles, saves ~2 tris/culm)
-      const w0 = 0.017;
-      const w1 = 0.013;
-      const w2 = 0.028; // plump golden grain head
-      const y1 = height * 0.56;
-      const y2 = height * 0.94;
-      const y3 = height * 0.66; // heavy panicle drooping downward
-      const z1 = droopDist * 0.24;
-      const z2 = droopDist * 0.74;
-      const z3 = droopDist * 1.04;
-
-      const positions = new Float32Array([
-        -w0, 0.0, 0.0,
-        w0, 0.0, 0.0,
-        -w1, y1, z1,
-        w1, y1, z1,
-        -w2, y2, z2,
-        w2, y2, z2,
-        0.0, y3, z3
-      ]);
-      const uvs = new Float32Array([
-        0, 0, 1, 0,
-        0, 0.45, 1, 0.45,
-        0, 0.85, 1, 0.85,
-        0.5, 1.0
-      ]);
-      // Linear RGB gradient: deep olive-ochre base -> rich golden stalk -> luminous sunlit Mù Cang Chải gold panicle
-      const colors = new Float32Array([
-        0.08, 0.09, 0.004,
-        0.08, 0.09, 0.004,
-        0.64, 0.40, 0.003,
-        0.64, 0.40, 0.003,
-        1.00, 0.74, 0.008,
-        1.00, 0.74, 0.008,
-        1.00, 0.66, 0.005
-      ]);
-      const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-      g.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
-      g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-      g.setIndex([
-        0, 1, 2, 1, 3, 2,
-        2, 3, 4, 3, 5, 4,
-        4, 5, 6
-      ]);
-      g.rotateX(leanRad);
-      g.rotateY(yaw);
-      g.translate(offsetX, 0, offsetZ);
-      g.computeVertexNormals();
-      return g;
-    };
-
-    // Helper: slender 3-segment arching rice leaf blade (5 triangles)
-    const makeSlenderBlade = (
-      offsetX: number,
-      offsetZ: number,
-      width: number,
-      height: number,
-      droopZ: number,
-      yaw: number,
-      leanRad: number
-    ) => {
-      const hw0 = width * 0.5;
-      const hw1 = width * 0.38;
-      const hw2 = width * 0.20;
-      const y1 = height * 0.42;
-      const y2 = height * 0.82;
-      const y3 = height * 0.72;
-      const z1 = droopZ * 0.20;
-      const z2 = droopZ * 0.64;
-      const z3 = droopZ;
-      const positions = new Float32Array([
-        -hw0, 0.0, 0.0,
-        hw0, 0.0, 0.0,
-        -hw2, y2, z2,
-        hw2, y2, z2,
-        0.0, y3, z3
-      ]);
-      const uvs = new Float32Array([
-        0, 0, 1, 0,
-        0, 0.68, 1, 0.68,
-        0.5, 1.0
-      ]);
-      const colors = new Float32Array([
-        0.07, 0.09, 0.004,
-        0.07, 0.09, 0.004,
-        0.74, 0.49, 0.005,
-        0.74, 0.49, 0.005,
-        0.94, 0.64, 0.008
-      ]);
-      const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-      g.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
-      g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-      g.setIndex([
-        0, 1, 2, 1, 3, 2,
-        2, 3, 4
-      ]);
-      g.rotateX(leanRad);
-      g.rotateY(yaw);
-      g.translate(offsetX, 0, offsetZ);
-      g.computeVertexNormals();
-      return g;
-    };
-
-    // Build a lush, GPU-efficient 2-culm arching rice clump with drooping golden panicles (6 tris/clump)
-    const clumpRand = mulberry32(881122);
-    for (let c = 0; c < 2; c++) {
-      const ang = (c / 2) * Math.PI * 2 + (clumpRand() - 0.5) * 0.55;
-      const rad = 0.08 + clumpRand() * 0.24;
-      const ox = Math.cos(ang) * rad;
-      const oz = Math.sin(ang) * rad;
-      const h = 0.80 + clumpRand() * 0.26;
-      const droop = 0.34 + clumpRand() * 0.18;
-      const lean = 0.12 + clumpRand() * 0.18;
-      stalkParts.push(makeCulmWithPanicle(ox, oz, h, droop, ang + (clumpRand() - 0.5) * 0.5, lean));
-    }
-
-    const riceGeo = mergeNormalized(stalkParts);
+    const riceGeo = createHighDetailGoldenRiceClumpGeometry(881122);
+    const riceTex = getGoldenRicePanicleTexture();
     const riceWindU = { uTime: { value: 0.0 }, uWindSpeed: { value: 2.0 } };
     this.foliageWindUniforms.push(riceWindU);
     const riceMat = new THREE.MeshStandardMaterial({
       color: '#ffffff',
+      map: riceTex,
+      alphaTest: 0.38,
       vertexColors: true,
       roughnessMap: pbr.timber.roughnessMap,
-      emissive: '#5e4000',
-      emissiveIntensity: 0.24,
-      roughness: 0.86,
+      emissive: '#8a6200',
+      emissiveIntensity: 0.26,
+      roughness: 0.82,
       side: THREE.DoubleSide
     });
     riceMat.onBeforeCompile = (shader) => {

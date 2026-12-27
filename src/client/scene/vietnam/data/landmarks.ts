@@ -103,12 +103,12 @@ export const VIETNAM_PLAZA_EXCLUSION_HALOS: ReadonlyArray<ExclusionCircle> = [
   { x: 0, z: -338, r: 68.0 },
   { x: -820, z: -545, r: 88.0 },
   // 8-Landmark Expansion (10 new heritage, sea-island & modern skyline groups)
-  { x: -940, z: -120, r: 88.0 },
+  { x: -340, z: 560, r: 88.0 },
   { x: 1030, z: -240, r: 95.0 },
   { x: 460, z: -640, r: 88.0 },
   { x: 240, z: -780, r: 78.0 },
-  { x: -960, z: 128, r: 76.0 },
-  { x: -1120, z: -340, r: 86.0 },
+  { x: 760, z: -652, r: 76.0 },
+  { x: -600, z: -460, r: 86.0 },
   { x: 1065, z: 165, r: 68.0 },
   { x: 955, z: 555, r: 68.0 },
   { x: 1045, z: 582, r: 38.0 },
@@ -186,15 +186,6 @@ export const VIETNAM_POI_SPECS: ReadonlyArray<PoiSpec> = [
     dwellTime: 9.5
   },
   {
-    name: 'Đỉnh Fansipan - Nóc nhà Đông Dương',
-    region: 'I. Miền Bắc',
-    x: 386.5,
-    z: -329.5,
-    elevationOffset: 26.5,
-    lookAt: [409.5, 84.0, -362.5],
-    dwellTime: 10.0
-  },
-  {
     name: 'Chùa Hương & Suối Yến',
     region: 'I. Miền Bắc',
     x: 193.0,
@@ -240,15 +231,6 @@ export const VIETNAM_POI_SPECS: ReadonlyArray<PoiSpec> = [
     dwellTime: 9.5
   },
   {
-    name: 'Cứ Điểm Điện Biên Phủ - Đồi A1',
-    region: 'I. Miền Bắc',
-    x: -822.0,
-    z: -468.0,
-    elevationOffset: 6.2,
-    lookAt: [-828.0, 26.5, -528.0],
-    dwellTime: 9.5
-  },
-  {
     name: 'Đại Thuỷ Chiến Sông Bạch Đằng',
     region: 'I. Miền Bắc',
     x: -204.0,
@@ -260,10 +242,10 @@ export const VIETNAM_POI_SPECS: ReadonlyArray<PoiSpec> = [
   {
     name: 'Lăng Chủ Tịch Hồ Chí Minh & Quảng Trường Ba Đình',
     region: 'I. Miền Bắc',
-    x: -876.0,
-    z: -98.0,
+    x: -276.0,
+    z: 582.0,
     elevationOffset: 6.4,
-    lookAt: [-936.0, 10.5, -122.0],
+    lookAt: [-336.0, 10.5, 558.0],
     dwellTime: 10.0
   },
   {
@@ -369,15 +351,6 @@ export const VIETNAM_POI_SPECS: ReadonlyArray<PoiSpec> = [
     dwellTime: 8.5
   },
   {
-    name: 'Thung lũng Tình Yêu & Langbiang - Đà Lạt',
-    region: 'II. Miền Trung & Tây Nguyên',
-    x: -355.5,
-    z: 162.5,
-    elevationOffset: 5.4,
-    lookAt: [-376.5, 40.2, 163.5],
-    dwellTime: 9.0
-  },
-  {
     name: "Biển hồ T'Nưng - Pleiku",
     region: 'II. Miền Trung & Tây Nguyên',
     x: -380.0,
@@ -434,11 +407,11 @@ export const VIETNAM_POI_SPECS: ReadonlyArray<PoiSpec> = [
   {
     name: 'Chùa Thiên Mụ - Tháp Phước Duyên 7 Tầng (Huế)',
     region: 'II. Miền Trung & Tây Nguyên',
-    x: -960.0,
-    z: 147.5,
+    x: 760.0,
+    z: -632.5,
     elevationOffset: 4.5,
     minY: 7.5,
-    lookAt: [-960.0, 15.8, 126.0],
+    lookAt: [760.0, 15.8, -654.0],
     dwellTime: 10.0
   },
   {
@@ -457,7 +430,7 @@ export const VIETNAM_POI_SPECS: ReadonlyArray<PoiSpec> = [
     x: -1108.0,
     z: -278.0,
     elevationOffset: 6.8,
-    lookAt: [-1120.0, 7.2, -324.0],
+    lookAt: [-600.0, 7.2, -444.0],
     dwellTime: 10.0
   },
   {
@@ -545,15 +518,6 @@ export const VIETNAM_POI_SPECS: ReadonlyArray<PoiSpec> = [
     dwellTime: 9.5
   },
   {
-    name: 'Đảo Ngọc Phú Quốc',
-    region: 'III. Miền Nam & Hải Đảo',
-    x: -312.0,
-    z: 434.0,
-    elevationOffset: 11.8,
-    lookAt: [-338.0, 6.2, 488.0],
-    dwellTime: 9.5
-  },
-  {
     name: 'Côn Đảo - Vịnh Côn Sơn',
     region: 'III. Miền Nam & Hải Đảo',
     x: 282.0,
@@ -579,33 +543,6 @@ export const VIETNAM_POI_SPECS: ReadonlyArray<PoiSpec> = [
     z: 432.0,
     elevationOffset: 5.8,
     lookAt: [-680.0, 10.5, 382.0],
-    dwellTime: 9.5
-  },
-  {
-    name: 'Đại Tượng Đài Đất Nước - Trường Sơn',
-    region: 'III. Miền Nam & Hải Đảo',
-    x: -560.0,
-    z: -622.0,
-    elevationOffset: 5.5,
-    lookAt: [-560.0, 29.5, -683.0],
-    dwellTime: 10.0
-  },
-  {
-    name: 'Quảng Trường Ký Ức Lịch Sử 35mm',
-    region: 'III. Miền Nam & Hải Đảo',
-    x: 0.0,
-    z: -274.0,
-    elevationOffset: 2.6,
-    lookAt: [0.0, 6.2, -338.0],
-    dwellTime: 9.5
-  },
-  {
-    name: 'Hẻm Núi Trường Sơn Mùa Mưa Bão',
-    region: 'III. Miền Nam & Hải Đảo',
-    x: 740.0,
-    z: -526.0,
-    elevationOffset: 9.5,
-    lookAt: [740.0, 14.0, -610.0],
     dwellTime: 9.5
   },
   {
@@ -666,7 +603,7 @@ export const VIETNAM_LANDMARK_SPECS: ReadonlyArray<LandmarkSpec> = [
   { id: 'north.fansipan', groupName: 'FansipanSummitComplex', region: 'north', center: [412, -360], radius: 58 },
   { id: 'north.chua-huong', groupName: 'ChuaHuongComplex', region: 'north', center: [210, -185], radius: 55 },
   { id: 'north.den-hung', groupName: 'DenHungComplex', region: 'north', center: [-195, -210], radius: 58 },
-  { id: 'north.ba-dinh', groupName: 'BaDinhMausoleumComplex', region: 'north', center: [-940, -120], radius: 95, exclusionRadius: 88 },
+  { id: 'north.ba-dinh', groupName: 'BaDinhMausoleumComplex', region: 'north', center: [-340, 560], radius: 95, exclusionRadius: 88 },
   { id: 'north.opera-long-bien', groupName: 'HanoiOperaLongBienComplex', region: 'north', center: [1040, -240], radius: 115, exclusionRadius: 95 },
   { id: 'north.bai-dinh-hoa-lu', groupName: 'BaiDinhHoaLuComplex', region: 'north', center: [460, -640], radius: 110, exclusionRadius: 88 },
   { id: 'north.yen-tu', groupName: 'YenTuSacredMountainComplex', region: 'north', center: [240, -780], radius: 105, exclusionRadius: 78 },
@@ -681,9 +618,9 @@ export const VIETNAM_LANDMARK_SPECS: ReadonlyArray<LandmarkSpec> = [
   { id: 'central.poshanu', groupName: 'PoshanuTowerComplex', region: 'central', center: [435, 95], radius: 42 },
   { id: 'central.da-lat', groupName: 'DaLatLangbiangComplex', region: 'central', center: [-375, 165], radius: 62 },
   { id: 'central.bien-ho', groupName: 'BienHoTNungComplex', region: 'central', center: [-432, 42], radius: 75 },
-  { id: 'central.thien-mu', groupName: 'ThienMuPagodaHueComplex', region: 'central', center: [-960, 120], radius: 95, exclusionRadius: 76 },
-  { id: 'central.thanh-nha-ho', groupName: 'ThanhNhaHoCitadelComplex', region: 'central', center: [-1120, -360], radius: 105, exclusionRadius: 86 },
-  { id: 'central.hoang-sa', groupName: 'HoangSaArchipelagoGroup', region: 'central', center: [1060, 160], radius: 95, exclusionRadius: 68 },
+  { id: 'central.thien-mu', groupName: 'ThienMuPagodaHueComplex', region: 'central', center: [760, -660], radius: 95, exclusionRadius: 76 },
+  { id: 'central.thanh-nha-ho', groupName: 'ThanhNhaHoCitadelComplex', region: 'central', center: [-600, -480], radius: 105, exclusionRadius: 86 },
+  { id: 'central.hoang-sa', groupName: 'HoangSaArchipelagoGroup', region: 'central', center: [760, 160], radius: 95, exclusionRadius: 68 },
 
   // Regional South & Islands
   { id: 'south.ben-thanh', groupName: 'BenThanhMarketComplex', region: 'south', center: [-152, 190], radius: 52, exclusionRadius: 48 },
@@ -696,7 +633,7 @@ export const VIETNAM_LANDMARK_SPECS: ReadonlyArray<LandmarkSpec> = [
   { id: 'south.mui-ca-mau', groupName: 'MuiCaMauComplex', region: 'south', center: [0, 482], radius: 56, exclusionRadius: 34 },
   { id: 'south.phu-quoc', groupName: 'PhuQuocIslandComplex', region: 'south', center: [-335, 515], radius: 78, exclusionRadius: 42 },
   { id: 'south.con-dao', groupName: 'ConDaoIslandComplex', region: 'south', center: [335, 510], radius: 78, exclusionRadius: 42 },
-  { id: 'south.truong-sa-dk1', groupName: 'TruongSaAndDK1Complex', region: 'south', center: [980, 560], radius: 125, exclusionRadius: 68 },
+  { id: 'south.truong-sa-dk1', groupName: 'TruongSaAndDK1Complex', region: 'south', center: [700, 440], radius: 125, exclusionRadius: 68 },
   { id: 'south.saigon-modern', groupName: 'SaigonModernSkylineComplex', region: 'south', center: [560, 320], radius: 120, exclusionRadius: 76 },
   { id: 'south.tay-ninh', groupName: 'TayNinhSacredComplex', region: 'south', center: [-540, 680], radius: 125, exclusionRadius: 98 },
 

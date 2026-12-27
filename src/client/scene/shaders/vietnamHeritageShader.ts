@@ -261,10 +261,13 @@ export function getVietnamHeritageHeight(x: number, z: number): number {
     }
   }
 
-  // 6. Vịnh Hạ Long Bay Basin (z < -265, spanning full width, bed y = -2.2m)
-  if (z < -240.0) {
-    const coastZ = -265.0 + 14.0 * Math.sin(x * 0.014) * Math.cos(x * 0.006);
-    const bayMask = smoothstepJS(coastZ + 8.0, coastZ - 16.0, z);
+  // 6. Vịnh Hạ Long Bay Basin (z < -265, organic curved northern coastline, bed y = -2.2m)
+  if (z < -225.0) {
+    const coastZ =
+      -268.0 +
+      22.0 * Math.sin(x * 0.009) * Math.cos(x * 0.0045) +
+      11.0 * Math.cos(x * 0.021 + 0.6);
+    const bayMask = smoothstepJS(coastZ + 12.0, coastZ - 20.0, z);
     if (bayMask > 0.0001) {
       h = h * (1.0 - bayMask) + (-2.2) * bayMask;
     }
@@ -323,14 +326,7 @@ export function getVietnamHeritageHeight(x: number, z: number): number {
     }
   }
 
-  // Đỉnh Fansipan (412, -360): Monumental Indochina peak y = 74.0m (expanded flat summit r = 38m for 21.5m Buddha + 11-tier Bảo Tháp + Pagoda, skirt r = 70m)
-  if (x > 338.0 && x < 486.0 && z > -434.0 && z < -286.0) {
-    const dFansipan = Math.hypot(x - 412.0, z + 360.0);
-    if (dFansipan < 70.0) {
-      const m = 1.0 - smoothstepJS(38.0, 70.0, dFansipan);
-      h = h * (1.0 - m) + 74.0 * m;
-    }
-  }
+  // Removed Fansipan peak terrain sculpt.
 
   // 8. Miền Trung & Tây Nguyên
   // Cố đô Huế - Ngọ Môn 58m (-185, 52) + Core Điện Thái Hòa (-238, 52):
@@ -457,14 +453,7 @@ export function getVietnamHeritageHeight(x: number, z: number): number {
     }
   }
 
-  // Thung lũng Tình Yêu / Đồi Langbiang (Đà Lạt) (-375, 165): expanded highland pine plateau (r = 44m, y = 34.0m, skirt out to r = 76m)
-  if (x > -456.0 && x < -294.0 && z > 84.0 && z < 246.0) {
-    const dDaLat = Math.hypot(x + 375.0, z - 165.0);
-    if (dDaLat < 76.0) {
-      const m = 1.0 - smoothstepJS(44.0, 76.0, dDaLat);
-      h = h * (1.0 - m) + 34.0 * m;
-    }
-  }
+  // Removed Da Lat / Langbiang plateau terrain sculpt.
 
   // 9. Miền Nam & Hải Đảo (z > +130 to +620)
   // Saigon Grand Heritage Park (z in [145, 318], x in [-260, +260], flat landscaped park y = 1.40m)
@@ -535,10 +524,13 @@ export function getVietnamHeritageHeight(x: number, z: number): number {
     }
   }
 
-  // Southern Pearl Sea (z > 445, bed y = -2.2m) + 3 large real-scale coastal cape/islands
-  if (z > 432.0) {
-    const southCoastZ = 445.0 + 8.0 * Math.sin(x * 0.014) * Math.sin(x * 0.006);
-    const southSeaMask = smoothstepJS(southCoastZ - 6.0, southCoastZ + 16.0, z);
+  // Southern Pearl Sea (z > 445, organic curved southern coastline, bed y = -2.2m) + coastal cape/islands
+  if (z > 418.0) {
+    const southCoastZ =
+      448.0 +
+      18.0 * Math.sin(x * 0.0095 + 0.4) * Math.cos(x * 0.005) +
+      9.0 * Math.sin(x * 0.022);
+    const southSeaMask = smoothstepJS(southCoastZ - 10.0, southCoastZ + 22.0, z);
     if (southSeaMask > 0.0001) {
       h = h * (1.0 - southSeaMask) + (-2.2) * southSeaMask;
     }
@@ -553,17 +545,7 @@ export function getVietnamHeritageHeight(x: number, z: number): number {
       }
     }
 
-    // Phú Quốc - Đảo Ngọc (-335, 515): expanded r = 74m with flat northern resort & fish-sauce terrace (z < 508 -> y = 1.55m) rising smoothly to 11.5m southern ridge
-    if (x > -416.0 && x < -254.0 && z > 434.0 && z < 596.0) {
-      const dPQ = Math.hypot(x + 335.0, z - 515.0);
-      if (dPQ < 78.0) {
-        const mPQ = 1.0 - smoothstepJS(68.0, 78.0, dPQ);
-        const dRidgePQ = Math.hypot(x + 335.0, z - 536.0);
-        const hillRisePQ = (1.0 - smoothstepJS(10.0, 40.0, dRidgePQ)) * smoothstepJS(506.0, 524.0, z);
-        const profile = 1.55 + 9.95 * hillRisePQ;
-        h = h * (1.0 - mPQ) + profile * mPQ;
-      }
-    }
+    // Removed Phu Quoc island terrain sculpt.
 
     // Côn Đảo (+335, 510): expanded r = 74m with flat northern colonial port & prison quarter (z < 504 -> y = 2.0m) rising smoothly to 17.5m southern granite ridge
     if (x > 254.0 && x < 416.0 && z > 429.0 && z < 591.0) {
@@ -655,31 +637,20 @@ export function getVietnamHeritageHeight(x: number, z: number): number {
       }
     }
 
-    // M9: TayNguyenBrocade Vista Plateau (-840, 120) - kept cleanly East of x = -892 so Chùa Thiên Mụ (-960, 120) sits at river level!
-    if (x > -892.0 && x < -784.0 && z > 8.0 && z < 258.0) {
-      const mx = smoothstepJS(-892.0, -874.0, x) * (1.0 - smoothstepJS(-804.0, -784.0, x));
-      const mz = smoothstepJS(8.0, 38.0, z) * (1.0 - smoothstepJS(228.0, 258.0, z));
-      const mTN = mx * mz;
-      if (mTN > 0.0001) {
-        h = h * (1.0 - mTN) + 14.0 * mTN;
-      }
-    }
+    // Removed empty M9 rectangular plateau (-840, 120).
 
-    // N5: ThienMuPagodaHueComplex (-960, 120) - Hà Khê Hill north bank (1.35m..5.4m) + Sông Hương river basin (-2.2m)
-    if (x > -1022.0 && x < -896.0 && z > 48.0 && z < 216.0) {
-      const mxTM = smoothstepJS(-1022.0, -1006.0, x) * (1.0 - smoothstepJS(-912.0, -896.0, x));
-      if (z < 162.0) {
-        const mzHill = smoothstepJS(48.0, 62.0, z) * (1.0 - smoothstepJS(154.0, 161.0, z));
-        const mHill = mxTM * mzHill;
-        if (mHill > 0.0001) {
-          const hillRise = 1.35 + 4.05 * (1.0 - smoothstepJS(68.0, 154.0, z));
-          h = h * (1.0 - mHill) + hillRise * mHill;
-        }
-      }
-      if (z > 156.0) {
-        const mzRiv = smoothstepJS(156.5, 162.0, z) * (1.0 - smoothstepJS(204.0, 215.0, z));
-        const mRiv = mxTM * mzRiv;
-        if (mRiv > 0.0001) {
+    // N5: ThienMuPagodaHueComplex (760, -660) - organic rounded island with Hà Khê Hill & Sông Hương basin
+    if (x > 684.0 && x < 836.0 && z > -746.0 && z < -554.0) {
+      const wobTM = 10.0 * Math.sin(x * 0.045 + z * 0.038) + 6.0 * Math.cos(x * 0.08 - z * 0.06);
+      const dTM = Math.hypot((x - 760.0) / 72.0, (z + 650.0) / 86.0) + wobTM * 0.0012;
+      const mIslandTM = 1.0 - smoothstepJS(0.84, 1.05, dTM);
+      if (mIslandTM > 0.0001) {
+        if (z < -620.0) {
+          const hillRise = 1.65 + 3.85 * (1.0 - smoothstepJS(-712.0, -626.0, z));
+          h = h * (1.0 - mIslandTM) + hillRise * mIslandTM;
+        } else {
+          const mzRiv = smoothstepJS(-622.0, -616.0, z) * (1.0 - smoothstepJS(-576.0, -565.0, z));
+          const mRiv = mIslandTM * mzRiv;
           h = h * (1.0 - mRiv) + (-2.2) * mRiv;
         }
       }
@@ -726,85 +697,16 @@ export function getVietnamHeritageHeight(x: number, z: number): number {
       }
     }
 
-    // M10: DatNuocHeroicCanyonMacro (-560, -640) - canyon amphitheater floor (18m) & carved horseshoe cliff rim (42m)
-    if (x > -755.0 && x < -365.0 && z > -775.0 && z < -505.0) {
-      const mx = smoothstepJS(-755.0, -720.0, x) * (1.0 - smoothstepJS(-400.0, -365.0, x));
-      const mz = smoothstepJS(-775.0, -740.0, z) * (1.0 - smoothstepJS(-535.0, -505.0, z));
-      const mCanyon = mx * mz;
-      if (mCanyon > 0.0001) {
-        const dRimX = smoothstepJS(88.0, 130.0, Math.abs(x + 560.0));
-        const dRimZ = 1.0 - smoothstepJS(-748.0, -712.0, z);
-        const rimFactor = Math.max(dRimX, dRimZ);
-        const rimCrag = rimFactor * (6.5 * Math.sin(x * 0.028 + z * 0.022) + 3.8 * Math.cos(x * 0.055 - z * 0.044));
-        const canyonElev = 18.0 + 24.0 * rimFactor + rimCrag;
-        h = h * (1.0 - mCanyon) + canyonElev * mCanyon;
-      }
-    }
+    // Removed terrain sculpts for M10 (DatNuoc), M11 (HistoricalMemory),
+    // M13 (TruongSon), and M14 (DienBien) since those landmarks were removed.
 
-    // M11: HistoricalMemoryColonnadeMacro (0, -320) - basalt promenade (z in [-342, -274]) keeping (0, -360) < -1.0!
-    if (absX < 138.0 && z > -352.0 && z < -266.0) {
-      const mx = 1.0 - smoothstepJS(116.0, 138.0, absX);
-      const mz = smoothstepJS(-352.0, -338.0, z) * (1.0 - smoothstepJS(-280.0, -266.0, z));
-      const mMem = mx * mz;
-      if (mMem > 0.0001) {
-        h = h * (1.0 - mMem) + 1.65 * mMem;
-      }
-    }
+    // Removed M15 rectangular flank bars so Bach Dang estuary sits naturally in Ha Long Bay water.
 
-    // M13: TruongSonMonsoonJungleGorge (740, -560) - jungle gorge floor (2.4m) & towering side karst ridges (34m)
-    if (x > 525.0 && x < 955.0 && z > -735.0 && z < -445.0) {
-      const mx = smoothstepJS(525.0, 560.0, x) * (1.0 - smoothstepJS(920.0, 955.0, x));
-      const mz = smoothstepJS(-735.0, -700.0, z) * (1.0 - smoothstepJS(-475.0, -445.0, z));
-      const mGorge = mx * mz;
-      if (mGorge > 0.0001) {
-        const wallX = smoothstepJS(58.0, 94.0, Math.abs(x - 740.0));
-        const wallZ = 1.0 - smoothstepJS(-678.0, -636.0, z);
-        const gorgeElev = 2.4 + 31.6 * Math.max(wallX, wallZ);
-        h = h * (1.0 - mGorge) + gorgeElev * mGorge;
-      }
-    }
-
-    // M14: DienBienHighlandCitadelMacro (-820, -520) - bastion hill (28m) & sweeping organic jagged mountain crag arc
-    if (x > -1025.0 && x < -615.0 && z > -695.0 && z < -345.0) {
-      const mx = smoothstepJS(-1025.0, -990.0, x) * (1.0 - smoothstepJS(-650.0, -615.0, x));
-      const mz = smoothstepJS(-695.0, -660.0, z) * (1.0 - smoothstepJS(-380.0, -345.0, z));
-      const mDB = mx * mz;
-      if (mDB > 0.0001) {
-        const ridgeBack = 1.0 - smoothstepJS(-618.0, -568.0, z);
-        const ridgeSide = smoothstepJS(88.0, 132.0, Math.abs(x + 820.0));
-        // FIX HV10-3: Carve genuine -4.5m deep A1 Hill explosive crater depression at (-798, -504, r=16m)
-        const dCrater = Math.hypot(x + 798.0, z + 504.0);
-        const craterDip = (1.0 - smoothstepJS(2.0, 16.0, dCrater)) * 4.5;
-        const ridgeArc = Math.max(ridgeBack, ridgeSide);
-        const dbCrag = ridgeArc * (9.5 * Math.sin(x * 0.022 + z * 0.019) + 5.2 * Math.cos(x * 0.048 - z * 0.037));
-        const dbElev = 28.0 + 32.0 * ridgeArc + dbCrag - craterDip;
-        h = h * (1.0 - mDB) + dbElev * mDB;
-      }
-    }
-
-    // M15: BachDangGrandArmadaMacro (-240, -760) - wide river estuary (-2.2m) & forested flank riverbanks (2.6m)
-    if (x > -478.0 && x < -6.0 && z > -945.0 && z < -585.0) {
-      const mWestBank =
-        smoothstepJS(-478.0, -460.0, x) *
-        (1.0 - smoothstepJS(-430.0, -412.0, x)) *
-        smoothstepJS(-920.0, -895.0, z) *
-        (1.0 - smoothstepJS(-670.0, -645.0, z));
-      const mEastBank =
-        smoothstepJS(-55.0, -42.0, x) *
-        (1.0 - smoothstepJS(-20.0, -6.0, x)) *
-        smoothstepJS(-925.0, -900.0, z) *
-        (1.0 - smoothstepJS(-715.0, -695.0, z));
-      const mBanks = Math.max(mWestBank, mEastBank);
-      if (mBanks > 0.0001) {
-        h = h * (1.0 - mBanks) + 2.6 * mBanks;
-      }
-    }
-
-    // N1: BaDinhMausoleumComplex (-940, -120) - ceremonial Ba Đình Plaza, Phủ Chủ Tịch & Nhà Sàn Bác Hồ terrace (2.2m)
-    if (x > -1036.0 && x < -832.0 && z > -205.0 && z < -35.0) {
-      const mxBD = smoothstepJS(-1036.0, -1014.0, x) * (1.0 - smoothstepJS(-854.0, -832.0, x));
-      const mzBD = smoothstepJS(-205.0, -185.0, z) * (1.0 - smoothstepJS(-55.0, -35.0, z));
-      const mBD = mxBD * mzBD;
+    // N1: BaDinhMausoleumComplex (-340, 560) - organic rounded peninsula terrace (2.2m)
+    if (x > -455.0 && x < -215.0 && z > 460.0 && z < 660.0) {
+      const wobBD = 8.0 * Math.sin(x * 0.04 + z * 0.035) + 5.0 * Math.cos(x * 0.075 - z * 0.05);
+      const dBD = Math.hypot((x + 340.0) / 108.0, (z - 560.0) / 92.0) + wobBD * 0.0012;
+      const mBD = 1.0 - smoothstepJS(0.84, 1.06, dBD);
       if (mBD > 0.0001) {
         h = h * (1.0 - mBD) + 2.2 * mBD;
       }
@@ -836,62 +738,70 @@ export function getVietnamHeritageHeight(x: number, z: number): number {
       }
     }
 
-    // N3: BaiDinhHoaLuComplex (460, -640) - dry Ninh Bình sanctuary hillside (2.4m..6.2m) overriding Hạ Long sea!
-    if (x > 372.0 && x < 532.0 && z > -718.0 && z < -556.0) {
-      const mxBDH = smoothstepJS(372.0, 390.0, x) * (1.0 - smoothstepJS(514.0, 532.0, x));
-      const mzBDH = smoothstepJS(-718.0, -700.0, z) * (1.0 - smoothstepJS(-574.0, -556.0, z));
-      const mBDH = mxBDH * mzBDH;
+    // N3: BaiDinhHoaLuComplex (460, -640) - organic rounded Ninh Bình sanctuary island (2.4m..6.2m)
+    if (x > 362.0 && x < 556.0 && z > -732.0 && z < -544.0) {
+      const wobN3 = 9.0 * Math.sin(x * 0.042 + z * 0.036) + 5.0 * Math.cos(x * 0.07 - z * 0.055);
+      const dN3 = Math.hypot((x - 458.0) / 88.0, (z + 638.0) / 86.0) + wobN3 * 0.0012;
+      const mBDH = 1.0 - smoothstepJS(0.84, 1.06, dN3);
       if (mBDH > 0.0001) {
         const slopeRise = 2.4 + 3.8 * (1.0 - smoothstepJS(-692.0, -590.0, z)) * smoothstepJS(425.0, 448.0, x);
         h = h * (1.0 - mBDH) + slopeRise * mBDH;
       }
     }
 
-    // N4: YenTuSacredMountainComplex (240, -780) - forested sacred mountain base (2.8m..14.0m) overriding Hạ Long sea!
-    if (x > 165.0 && x < 315.0 && z > -852.0 && z < -698.0) {
-      const mxYT = smoothstepJS(165.0, 188.0, x) * (1.0 - smoothstepJS(292.0, 315.0, x));
-      const mzYT = smoothstepJS(-852.0, -830.0, z) * (1.0 - smoothstepJS(-718.0, -698.0, z));
-      const mYT = mxYT * mzYT;
+    // N4: YenTuSacredMountainComplex (240, -780) - organic forested sacred mountain island (2.8m..14.0m)
+    if (x > 152.0 && x < 328.0 && z > -868.0 && z < -686.0) {
+      const wobN4 = 9.0 * Math.sin(x * 0.044 - z * 0.038) + 5.0 * Math.cos(x * 0.072 + z * 0.058);
+      const dN4 = Math.hypot((x - 240.0) / 82.0, (z + 776.0) / 82.0) + wobN4 * 0.0012;
+      const mYT = 1.0 - smoothstepJS(0.82, 1.06, dN4);
       if (mYT > 0.0001) {
         const ytRise = 2.8 + 11.2 * (1.0 - smoothstepJS(-816.0, -732.0, z)) * (1.0 - smoothstepJS(32.0, 62.0, Math.abs(x - 240.0)));
         h = h * (1.0 - mYT) + ytRise * mYT;
       }
     }
 
-    // N6: ThanhNhaHoCitadelComplex (-1120, -360) - dry UNESCO Tây Đô limestone plain (2.4m) overriding northern bay water!
-    if (x > -1218.0 && x < -1024.0 && z > -446.0 && z < -238.0) {
-      const mxTNH = smoothstepJS(-1218.0, -1194.0, x) * (1.0 - smoothstepJS(-1046.0, -1024.0, x));
-      const mzTNH = smoothstepJS(-446.0, -422.0, z) * (1.0 - smoothstepJS(-260.0, -238.0, z));
-      const mTNH = mxTNH * mzTNH;
+    // N6: ThanhNhaHoCitadelComplex (-600, -480) - organic rounded UNESCO Tây Đô island (2.4m)
+    if (x > -716.0 && x < -484.0 && z > -584.0 && z < -354.0) {
+      const wobN6 = 10.0 * Math.sin(x * 0.04 + z * 0.033) + 6.0 * Math.cos(x * 0.068 - z * 0.052);
+      const dN6 = Math.hypot((x + 600.0) / 106.0, (z + 468.0) / 104.0) + wobN6 * 0.0012;
+      const mTNH = 1.0 - smoothstepJS(0.84, 1.06, dN6);
       if (mTNH > 0.0001) {
         h = h * (1.0 - mTNH) + 2.4 * mTNH;
       }
     }
 
-    // N7: Biển Đông Sovereign Ocean Basin (x > 935, z > 72 -> -3.8m) for Hoàng Sa (1060, 160), Trường Sa (955, 555) & DK1 (1045, 582)
-    if (x > 935.0 && z > 72.0) {
-      const mEastSea = smoothstepJS(935.0, 968.0, x) * smoothstepJS(72.0, 104.0, z);
+    // N7: Biển Đông Sovereign Ocean Basin (organic curved eastern coastline around x ~ 655)
+    const eastCoastX = 655.0 + 26.0 * Math.sin(z * 0.009 + 0.5) + 12.0 * Math.cos(z * 0.021);
+    if (x > eastCoastX - 24.0 && z > 42.0) {
+      const mEastSea = smoothstepJS(eastCoastX - 20.0, eastCoastX + 35.0, x) * smoothstepJS(42.0, 110.0, z);
       if (mEastSea > 0.0001) {
         h = h * (1.0 - mEastSea) + (-3.8) * mEastSea;
       }
     }
 
-    // N9: TayNinhSacredComplex (-540, 680) - dry Tây Ninh plain (2.0m) overriding Southern Sea for Núi Bà Đen & Tòa Thánh Cao Đài!
-    if (x > -662.0 && x < -418.0 && z > 574.0 && z < 796.0) {
-      const mxTN = smoothstepJS(-662.0, -636.0, x) * (1.0 - smoothstepJS(-444.0, -418.0, x));
-      const mzTN = smoothstepJS(574.0, 598.0, z) * (1.0 - smoothstepJS(772.0, 796.0, z));
-      const mTNS = mxTN * mzTN;
+    // N9: TayNinhSacredComplex (-540, 680) - organic rounded Tây Ninh island (2.0m)
+    if (x > -675.0 && x < -405.0 && z > 558.0 && z < 810.0) {
+      const wobN9 = 10.0 * Math.sin(x * 0.038 + z * 0.032) + 6.0 * Math.cos(x * 0.066 - z * 0.048);
+      const dN9 = Math.hypot((x + 540.0) / 124.0, (z - 684.0) / 114.0) + wobN9 * 0.0012;
+      const mTNS = 1.0 - smoothstepJS(0.84, 1.06, dN9);
       if (mTNS > 0.0001) {
         h = h * (1.0 - mTNS) + 2.0 * mTNS;
       }
     }
   }
 
-  // 10. Outer Mountain Border Ring pushed outside |x| > 1650 or z > 1580 (fades smoothly north of Hạ Long Bay)
-  const rimDist = Math.max(0.0, Math.max(absX - 1650.0, z - 1580.0));
-  if (rimDist > 0.0 && z > -620.0) {
-    const rimRise = Math.min(96.0, rimDist * 0.24) * (0.75 + 0.25 * Math.sin(x * 0.015 + z * 0.014));
-    h += rimRise * smoothstepJS(-620.0, -420.0, z);
+  // Organic curved western coastline (keeps Hue x=-692 and Thanh Nha Ho x=-600 dry, drops empty west apron smoothly into sea)
+  const westCoastX = -768.0 + 24.0 * Math.sin(z * 0.0085 + 0.3) + 12.0 * Math.cos(z * 0.019);
+  if (x < westCoastX + 20.0) {
+    const westDrop = 1.0 - smoothstepJS(westCoastX - 58.0, westCoastX + 12.0, x);
+    h = h * (1.0 - westDrop) + (-3.4) * westDrop;
+  }
+
+  // Smoothly submerge far outer terrain apron into open ocean (no harsh square mountain box frame!)
+  const farRadial = Math.hypot(x, z);
+  if (farRadial > 1135.0) {
+    const seaFade = smoothstepJS(1135.0, 1210.0, farRadial);
+    h = h * (1.0 - seaFade) + (-3.8) * seaFade;
   }
 
   return h;
@@ -1658,31 +1568,31 @@ export function createVietnamTerrainMaterial(sunDir: THREE.Vector3): THREE.Shade
         float fbmMid = vtFbm(xz * 0.14);
         float fbmFine = vtNoise(xz * 1.4);
 
-        // 1. Deep saturated tropical emerald, sunlit meadow jade, deep jungle moss & warm highland laterite
-        vec3 lushEmerald = vec3(0.055, 0.235, 0.068);
-        vec3 sunlitChartreuse = vec3(0.145, 0.335, 0.088);
-        vec3 deepJungleMoss = vec3(0.032, 0.148, 0.055);
-        vec3 tropicalLaterite = vec3(0.34, 0.155, 0.085);
-        vec3 dryEarth = vec3(0.24, 0.16, 0.10);
-        vec3 limestoneRock = vec3(0.24, 0.23, 0.21);
+        // 1. Vibrant sunlit tropical meadow & fresh moss-grass floor (bright, lively, natural grain)
+        vec3 lushEmerald = vec3(0.095, 0.34, 0.088);
+        vec3 sunlitChartreuse = vec3(0.21, 0.46, 0.115);
+        vec3 deepJungleMoss = vec3(0.055, 0.22, 0.068);
+        vec3 tropicalLaterite = vec3(0.36, 0.175, 0.095);
+        vec3 dryEarth = vec3(0.26, 0.18, 0.11);
+        vec3 limestoneRock = vec3(0.24, 0.245, 0.22);
 
-        vec3 albedo = mix(lushEmerald, sunlitChartreuse, smoothstep(0.26, 0.70, fbmLarge));
-        albedo = mix(albedo, deepJungleMoss, smoothstep(0.38, 0.76, vtFbm(xz * 0.055 + 3.1)) * 0.52);
-        albedo = mix(albedo, vec3(0.11, 0.22, 0.06), smoothstep(0.44, 0.74, vtFbm(xz * 0.095 + 6.7)) * 0.40);
-        // Subtle clover/fern dappled canopy shade variation on flat park lawns (closing bare olive expanse)
-        float lawnDapple = smoothstep(0.35, 0.78, vtFbm(xz * 0.19 + 2.4));
-        albedo *= mix(0.78, 1.14, lawnDapple) * (0.86 + 0.28 * fbmFine);
-        float meadowFleck = smoothstep(0.78, 0.95, vtNoise(xz * 2.4 + 1.9)) * (1.0 - smoothstep(0.12, 0.28, slope));
-        albedo = mix(albedo, vec3(0.38, 0.42, 0.14), meadowFleck * 0.36);
-        float slopeScree = smoothstep(0.14, 0.36, slope) * smoothstep(0.62, 0.88, fbmFine);
-        albedo = mix(albedo, vec3(0.28, 0.26, 0.20), slopeScree * 0.30);
+        vec3 albedo = mix(lushEmerald, sunlitChartreuse, smoothstep(0.24, 0.68, fbmLarge));
+        albedo = mix(albedo, deepJungleMoss, smoothstep(0.38, 0.78, vtFbm(xz * 0.055 + 3.1)) * 0.42);
+        albedo = mix(albedo, vec3(0.13, 0.29, 0.075), smoothstep(0.42, 0.75, vtFbm(xz * 0.11 + 6.7)) * 0.38);
+        // Sunlit clover & moss dapple across flat ground
+        float lawnDapple = smoothstep(0.28, 0.74, vtFbm(xz * 0.21 + 2.4));
+        albedo *= mix(0.84, 1.18, lawnDapple) * (0.88 + 0.24 * fbmFine);
+        float meadowFleck = smoothstep(0.72, 0.94, vtNoise(xz * 2.8 + 1.9)) * (1.0 - smoothstep(0.12, 0.28, slope));
+        albedo = mix(albedo, vec3(0.38, 0.48, 0.14), meadowFleck * 0.42);
+        float slopeScree = smoothstep(0.14, 0.36, slope) * smoothstep(0.58, 0.86, fbmFine);
+        albedo = mix(albedo, vec3(0.26, 0.27, 0.22), slopeScree * 0.32);
         float lateritePatch = smoothstep(0.56, 0.84, fbmMid) * smoothstep(2.6, 18.0, y);
-        albedo = mix(albedo, mix(dryEarth, tropicalLaterite, fbmLarge), lateritePatch * 0.44);
-        // Organic forested canopy mottling across elevated hills (softens distant bare clay slopes)
+        albedo = mix(albedo, mix(dryEarth, tropicalLaterite, fbmLarge), lateritePatch * 0.42);
+        // Fresh sunlit forest canopy mottling across elevated hills
         float hillCanopy = smoothstep(4.2, 14.0, y) * (1.0 - smoothstep(0.45, 0.72, slope));
-        vec3 hillForest = mix(vec3(0.065, 0.165, 0.055), vec3(0.145, 0.245, 0.082), vtFbm(xz * 0.075 + 4.2));
-        albedo = mix(albedo, hillForest * (0.85 + 0.30 * fbmMid), hillCanopy * 0.58);
-        float roughness = 0.86;
+        vec3 hillForest = mix(vec3(0.085, 0.24, 0.072), vec3(0.18, 0.35, 0.10), vtFbm(xz * 0.075 + 4.2));
+        albedo = mix(albedo, hillForest * (0.88 + 0.26 * fbmMid), hillCanopy * 0.58);
+        float roughness = 0.88;
 
         // 2. Stratified limestone cliff faces with subtle natural rock variation & lush tropical moss ledges
         float cliffMask = smoothstep(0.42, 0.78, slope);
@@ -1981,7 +1891,7 @@ export function createVietnamTerrainMaterial(sunDir: THREE.Vector3): THREE.Shade
           float southBeachZone = smoothstep(418.0, 446.0, xz.y + coastWarp) * smoothstep(20.0, 44.0, abs(xz.x));
           float northBeachZone = (1.0 - smoothstep(-272.0, -242.0, xz.y + coastWarp)) * (1.0 - smoothstep(0.28, 0.55, slope));
           float beachZone = max(southBeachZone, northBeachZone * 0.85);
-          float beachElev = smoothstep(-0.25, 0.30, y) * (1.0 - smoothstep(1.6, 3.4, y));
+          float beachElev = smoothstep(-0.20, 0.25, y) * (1.0 - smoothstep(0.68, 1.32, y));
           float sandMask = beachZone * beachElev;
           if (sandMask > 0.01) {
             float isPQ = 1.0 - smoothstep(75.0, 115.0, length(xz - vec2(-335.0, 495.0)));
@@ -2194,10 +2104,13 @@ export function createVietnamBayWaterMaterial(sunDir: THREE.Vector3): THREE.Shad
         vec3 L = normalize(uSunDirection);
 
         // Distinguish Northern Hạ Long Bay, Southern Pearl Sea, Mekong/Trà Sư, Biển Hồ T'Nưng & Central Lakes/Estuaries
-        float isNorthBay = 1.0 - smoothstep(-280.0, -245.0, xz.y);
-        float isSouthSea = smoothstep(438.0, 465.0, xz.y);
-        float isEastSea = smoothstep(935.0, 975.0, xz.x) * smoothstep(75.0, 115.0, xz.y);
-        float isMekong = smoothstep(325.0, 345.0, xz.y) * (1.0 - smoothstep(425.0, 445.0, xz.y));
+        // Use wide organic coastal blends and confine isMekong to mainland |x| < 360 so no straight stripes cross the sea.
+        float seaWarp = sin(xz.x * 0.0075) * 32.0 + cos(xz.x * 0.017) * 14.0;
+        float isNorthBay = 1.0 - smoothstep(-320.0, -210.0, xz.y + seaWarp);
+        float isSouthSea = smoothstep(405.0, 515.0, xz.y + seaWarp);
+        float isEastSea = smoothstep(610.0, 740.0, xz.x) * smoothstep(35.0, 155.0, xz.y);
+        float isMekong = (1.0 - smoothstep(300.0, 380.0, abs(xz.x))) *
+                         smoothstep(320.0, 355.0, xz.y) * (1.0 - smoothstep(420.0, 455.0, xz.y));
         float isCraterLake = 1.0 - smoothstep(38.0, 50.0, length(xz - vec2(-455.0, 42.0)));
         float isEstuary = 1.0 - smoothstep(70.0, 105.0, length(xz - vec2(335.0, -35.0)));
         float isHoiAnCanal = (1.0 - smoothstep(10.0, 18.0, abs(xz.x - 175.0))) *

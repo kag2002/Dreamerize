@@ -3,6 +3,7 @@ import { AuthProvider } from './context/AuthContext';
 import { LocaleProvider } from './context/LocaleContext';
 import { SpaceEntity } from '../shared/types/space';
 import { telemetryClient } from './services/telemetryClient';
+import { installGlobalAudioUnlockListeners } from './scene/audio/audioUnlock';
 import { LandingPage } from './components/landing/LandingPage';
 import { useProgression } from './hooks/useProgression';
 import { FirstVisitOnboardingModal } from './components/progression/FirstVisitOnboardingModal';
@@ -116,6 +117,7 @@ export default function App() {
   const [selectedSpaceEntity, setSelectedSpaceEntity] = useState<SpaceEntity | null>(null);
 
   useEffect(() => {
+    const cleanupAudioUnlock = installGlobalAudioUnlockListeners();
     telemetryClient.installGlobalErrorTracking();
     const profileTimer = window.setTimeout(() => {
       telemetryClient.trackDeviceProfile();
@@ -126,6 +128,7 @@ export default function App() {
     };
     window.addEventListener('popstate', handlePopState);
     return () => {
+      cleanupAudioUnlock();
       window.clearTimeout(profileTimer);
       window.removeEventListener('popstate', handlePopState);
     };

@@ -21,6 +21,7 @@ import {
 } from '../../scene/capabilities/WebGPUCapability';
 import { getBuiltInSpaceMeta, getLocalizedSpaceMeta } from '../../scene/framework/SpaceCatalogMeta';
 import { telemetryClient } from '../../services/telemetryClient';
+import { unlockGlobalAudio } from '../../scene/audio/audioUnlock';
 import { useViewportProfile } from '../../hooks/useViewportProfile';
 import { useViewerHudStyles } from '../viewer/viewerHudTokens';
 import {
@@ -351,6 +352,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate, onPreloadV
 
   const handleEnterSpace = useCallback(
     (space: SpaceCardItem) => {
+      unlockGlobalAudio();
       const nextPath = `/space/${space.slug}`;
       const entity = space.entity ?? null;
       if (!hasAcceptedCommunityRules()) {
@@ -1100,6 +1102,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate, onPreloadV
         locale={locale}
         targetSpaceName={pendingSpace?.name}
         onAccept={() => {
+          unlockGlobalAudio();
           const target = pendingSpace;
           setRulesModalOpen(false);
           setPendingSpace(null);

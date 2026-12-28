@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from 'react';
-import { SkipForward } from 'lucide-react';
 import type { MapIntroSpec } from '../../scene/camera/MapIntroDirector';
 import { useViewportProfile } from '../../hooks/useViewportProfile';
 import { useViewerHudStyles } from './viewerHudTokens';
@@ -8,14 +7,12 @@ export interface MapIntroBannerProps {
   spec: MapIntroSpec | null;
   visible: boolean;
   locale?: 'vi' | 'en';
-  onSkip?: () => void;
 }
 
 export const MapIntroBanner: React.FC<MapIntroBannerProps> = ({
   spec,
   visible,
-  locale = 'vi',
-  onSkip
+  locale = 'vi'
 }) => {
   useViewerHudStyles();
   const vp = useViewportProfile();
@@ -38,14 +35,6 @@ export const MapIntroBanner: React.FC<MapIntroBannerProps> = ({
 
   const title = locale === 'en' ? spec.titleEn : spec.titleVi;
   const subtitle = locale === 'en' ? spec.subtitleEn : spec.subtitleVi;
-  const isTouch = vp.isCoarsePointer || vp.isMobile;
-  const skipLabel = isTouch
-    ? locale === 'en'
-      ? 'Tap to skip'
-      : 'Chạm để bỏ qua'
-    : locale === 'en'
-      ? 'Skip intro'
-      : 'Bỏ qua';
 
   const topOffset = vp.isMobileLandscape
     ? 'calc(var(--hud-gap-top, 12px) + 48px)'
@@ -173,49 +162,6 @@ export const MapIntroBanner: React.FC<MapIntroBannerProps> = ({
           {subtitle}
         </p>
       </div>
-
-      {onSkip && (
-        <button
-          type="button"
-          data-testid="map-intro-skip-btn"
-          className="hud-ctrl-btn hud-touch-btn"
-          onPointerDown={(e) => {
-            e.stopPropagation();
-          }}
-          onTouchStart={(e) => {
-            e.stopPropagation();
-          }}
-          onClick={(e) => {
-            e.stopPropagation();
-            onSkip();
-          }}
-          style={{
-            pointerEvents: visible ? 'auto' : 'none',
-            display: 'inline-flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: '0.4rem',
-            padding: isTouch ? '0.55rem 1.05rem' : '0.38rem 0.85rem',
-            minHeight: isTouch ? (vp.isMobileLandscape ? '38px' : '44px') : undefined,
-            borderRadius: '9999px',
-            background: 'rgba(12, 14, 18, 0.66)',
-            backdropFilter: 'blur(20px) saturate(140%)',
-            WebkitBackdropFilter: 'blur(20px) saturate(140%)',
-            border: '1px solid rgba(255, 255, 255, 0.09)',
-            boxShadow:
-              'inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 12px 36px rgba(0, 0, 0, 0.42)',
-            color: '#f3f4f6',
-            fontFamily: 'Inter, system-ui, -apple-system, sans-serif',
-            fontSize: isTouch ? '0.78rem' : '0.74rem',
-            fontWeight: 500,
-            letterSpacing: '0.04em',
-            cursor: 'pointer',
-          }}
-        >
-          <SkipForward size={14} strokeWidth={1.8} aria-hidden="true" />
-          <span>{skipLabel}</span>
-        </button>
-      )}
     </div>
   );
 };

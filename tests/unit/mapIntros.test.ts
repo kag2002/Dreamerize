@@ -431,22 +431,20 @@ describe('SpaceEngine Map Intro Integration & Auto-Skip', () => {
 });
 
 describe('MapIntroBanner Component', () => {
-  it('renders localized editorial title, subtitle, accent hairline, and skip pill when visible', () => {
+  it('renders localized editorial title, subtitle, and accent hairline without a skip intro button', () => {
     const spec = getMapIntroSpec('vietnam-heritage');
 
     const htmlVi = renderToStaticMarkup(
       React.createElement(MapIntroBanner, {
         spec,
         visible: true,
-        locale: 'vi',
-        onSkip: () => {}
+        locale: 'vi'
       })
     );
     expect(htmlVi).toContain('data-testid="map-intro-banner"');
     expect(htmlVi).toContain(spec.titleVi);
     expect(htmlVi).toContain(spec.subtitleVi.replace(/&/g, '&amp;'));
-    expect(htmlVi).toContain('data-testid="map-intro-skip-btn"');
-    expect(htmlVi).toContain('Bỏ qua');
+    expect(htmlVi).not.toContain('data-testid="map-intro-skip-btn"');
 
     const htmlEn = renderToStaticMarkup(
       React.createElement(MapIntroBanner, {

@@ -9,6 +9,7 @@ declare global {
     __audioReactivityActive?: boolean;
     __flowShaderTime?: number;
     __dreamerizeUserGesture?: boolean;
+    __dreamerizeSharedAudioCtx?: AudioContext | null;
     currentSpace?: ISpace | null;
     webkitAudioContext?: typeof AudioContext;
   }

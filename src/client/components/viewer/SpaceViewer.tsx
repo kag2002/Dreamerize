@@ -257,6 +257,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
   const [isDraggingView, setIsDraggingView] = useState<boolean>(false);
   const [isAutoPan360, setIsAutoPan360] = useState<boolean>(false);
   const [isMuted, setIsMuted] = useState<boolean>(false);
+  const [isAudioPaused, setIsAudioPaused] = useState<boolean>(false);
   const [currentTrack, setCurrentTrack] = useState<CurrentTrackInfo | null>(null);
   const [showMusicPopover, setShowMusicPopover] = useState<boolean>(false);
   const [isLooping, setIsLooping] = useState<boolean>(true);
@@ -985,6 +986,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
       audioManager.onStateChange = () => {
         if (!disposed && audioManager) {
           setIsMuted(audioManager.isMuted());
+          setIsAudioPaused(audioManager.isPaused());
           setIsLooping(audioManager.isLooping);
           setVolume(audioManager.getVolume());
           setAudioSuspended(audioManager.isSuspended());
@@ -1219,11 +1221,13 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
         activeEngine.start();
 
         const cfg = initialSpace.config ?? null;
-        if (cfg?.audio) {
+        if (!activeAudio.config && cfg?.audio) {
           setVolume(cfg.audio.defaultVolume ?? 0.7);
-          activeAudio.loadAndPlay(cfg.audio);
-          setAudioSuspended(activeAudio.isSuspended());
+          void activeAudio.loadAndPlay(cfg.audio);
+        } else {
+          setVolume(activeAudio.getVolume());
         }
+        setAudioSuspended(activeAudio.isSuspended());
 
         if (isBuiltIn && !targetConfig) {
           fetch(`/api/spaces/${encodeURIComponent(initialSpace.id)}`, {
@@ -1446,14 +1450,38 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
     }
   };
 
-  const handleToggleMute = () => {
+  const handleToggleMute = (e?: React.MouseEvent) => {
+    e?.stopPropagation();
     const mgr = audioMgrRef.current;
     if (!mgr) return;
-    mgr.resume();
     const nextMuted = !mgr.isMuted();
     mgr.setMute(nextMuted);
     setIsMuted(nextMuted);
-    setAudioSuspended(mgr.isSuspended());
+    if (!nextMuted) {
+      void mgr.resume().then(() => {
+        if (audioMgrRef.current === mgr) {
+          setAudioSuspended(mgr.isSuspended());
+        }
+      });
+    } else {
+      setAudioSuspended(mgr.isSuspended());
+    }
+  };
+
+  const applyUserVolume = (val: number) => {
+    setVolume(val);
+    const mgr = audioMgrRef.current;
+    if (!mgr) return;
+    if (val > 0 && mgr.isMuted()) {
+      mgr.setMute(false);
+      setIsMuted(false);
+    }
+    mgr.setVolume(val);
+    void mgr.resume().then(() => {
+      if (audioMgrRef.current === mgr) {
+        setAudioSuspended(mgr.isSuspended());
+      }
+    });
   };
 
   const handleToggleLoop = () => {
@@ -1467,14 +1495,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
   };
 
   const handleVolumeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const val = parseFloat(e.target.value);
-    setVolume(val);
-    const mgr = audioMgrRef.current;
-    if (mgr) {
-      mgr.resume();
-      mgr.setVolume(val);
-      setAudioSuspended(mgr.isSuspended());
-    }
+    applyUserVolume(parseFloat(e.target.value));
   };
 
   const handleSwitchSpace = (targetSlug: string) => {
@@ -2165,8 +2186,12 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
         userSelect: 'none',
       }}
       onClick={() => {
-        audioMgrRef.current?.resume();
-        if (audioMgrRef.current) setAudioSuspended(audioMgrRef.current.isSuspended());
+        const mgr = audioMgrRef.current;
+        if (mgr && !mgr.isMuted() && (mgr.isSuspended() || !mgr.isPlaying)) {
+          void mgr.resume().then(() => {
+            if (audioMgrRef.current === mgr) setAudioSuspended(mgr.isSuspended());
+          });
+        }
       }}
     >
       {/* 3D WebGL Canvas Mount Container */}
@@ -2207,7 +2232,6 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
         spec={activeIntroSpec}
         visible={showMapIntro && !photoMode && !isFullView}
         locale={roomLocale}
-        onSkip={handleSkipIntro}
       />
 
       {/* Floating Exit Button in Full View (critical for iOS Safari / mobile touch without ESC/F) */}
@@ -2528,15 +2552,18 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
                 onPointerDown={(e) => e.stopPropagation()}
                 onTouchStart={(e) => e.stopPropagation()}
               >
-                {audioSuspended && (
+                {audioSuspended && !isMuted && (
                   <button
                     type="button"
                     className="hud-ctrl-btn"
                     aria-label={isVi ? 'Bật âm thanh' : 'Enable Audio'}
                     title={isVi ? 'Bật âm thanh' : 'Enable Audio'}
                     onClick={() => {
-                      audioMgrRef.current?.resume();
-                      setAudioSuspended(false);
+                      const mgr = audioMgrRef.current;
+                      if (!mgr) return;
+                      void mgr.resume().then(() => {
+                        if (audioMgrRef.current === mgr) setAudioSuspended(mgr.isSuspended());
+                      });
                     }}
                     style={{
                       ...HUD_GLASS_PILL_STYLE,
@@ -3132,11 +3159,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
                   accentColor={currentMeta.accent}
                   volume={volume}
                   isMuted={isMuted}
-                  onVolumeChange={(val) => {
-                    setVolume(val);
-                    const mgr = audioMgrRef.current;
-                    if (mgr) { mgr.resume(); mgr.setVolume(val); setAudioSuspended(mgr.isSuspended()); }
-                  }}
+                  onVolumeChange={applyUserVolume}
                   onToggleMute={handleToggleMute}
                   onClose={() => setShowMusicPopover(false)}
                 />
@@ -3656,7 +3679,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
                       currentTrack={currentTrack}
                       isOpen={showMusicPopover}
                       isMuted={isMuted}
-                      isPaused={audioMgrRef.current?.isPaused() ?? false}
+                      isPaused={isAudioPaused}
                       accentColor={currentMeta.accent}
                       onToggle={() => {
                         const next = !showMusicPopover;
@@ -3890,15 +3913,7 @@ export const SpaceViewer: React.FC<SpaceViewerProps> = ({
           volume={volume}
           isMuted={isMuted}
           isLooping={isLooping}
-          onVolumeChange={(val) => {
-            setVolume(val);
-            const mgr = audioMgrRef.current;
-            if (mgr) {
-              mgr.resume();
-              mgr.setVolume(val);
-              setAudioSuspended(mgr.isSuspended());
-            }
-          }}
+          onVolumeChange={applyUserVolume}
           onToggleMute={handleToggleMute}
           onToggleLoop={handleToggleLoop}
         />

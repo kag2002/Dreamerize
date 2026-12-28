@@ -6,6 +6,7 @@ import {
   fetchProtectedAudioBlobUrl,
   isProtectedAudioRequired,
 } from './protectedAudioClient';
+import { getSharedUnlockedAudioContext } from './audioUnlock';
 
 export { MUSIC_TRACK_CATALOG };
 export type { MusicGenre, MusicTrackId, MusicTrackMeta };
@@ -181,6 +182,8 @@ export class AudioManager implements IAudioManager {
   public static readonly MUSIC_TRACK_CATALOG = MUSIC_TRACK_CATALOG;
 
   private ctx: AudioContext | null = null;
+  private ownsAudioContext: boolean = true;
+  private autoplayBlocked: boolean = false;
   private masterGain: GainNode | null = null;
   private sourceGain: GainNode | null = null;
   private windGain: GainNode | null = null;
@@ -554,13 +557,21 @@ export class AudioManager implements IAudioManager {
   constructor(providedCtx?: AudioContext) {
     if (providedCtx) {
       this.ctx = providedCtx;
+      this.ownsAudioContext = true;
     } else if (typeof window !== 'undefined') {
-      const AudioCtxClass = window.AudioContext || window.webkitAudioContext;
-      if (AudioCtxClass) {
-        try {
-          this.ctx = new AudioCtxClass();
-        } catch (err) {
-          console.warn('AudioContext initialization error:', err);
+      const shared = getSharedUnlockedAudioContext();
+      if (shared) {
+        this.ctx = shared;
+        this.ownsAudioContext = false;
+      } else {
+        const AudioCtxClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioCtxClass) {
+          try {
+            this.ctx = new AudioCtxClass();
+            this.ownsAudioContext = true;
+          } catch (err) {
+            console.warn('AudioContext initialization error:', err);
+          }
         }
       }
     }
@@ -620,9 +631,10 @@ export class AudioManager implements IAudioManager {
 
     const unlockEvents = ['click', 'keydown', 'touchstart', 'touchend', 'mousedown', 'pointerdown'];
     const resumeAudio = () => {
-      const needsResume = this.isContextBlocked();
+      const needsResume = this.isContextBlocked() || this.autoplayBlocked;
       const needsMediaActivate = Boolean(
         !this.userPaused &&
+          !this.muted &&
           this.activeMediaElement &&
           ((this.pendingMediaUrl && !this.activeMediaElement.src) || this.activeMediaElement.paused)
       );
@@ -657,30 +669,61 @@ export class AudioManager implements IAudioManager {
       this.deferredLoadTimer = null;
     }
     if (!this.activeMediaElement) return;
-    if (this.ctx && this.ctx.state === 'suspended') {
-      void this.ctx.resume().catch(() => {});
+    if (this.ctx && this.isContextBlocked()) {
+      void this.ctx.resume().then(() => {
+        this.onStateChange?.();
+      }).catch(() => {});
     }
     const el = this.activeMediaElement;
     if (this.pendingMediaUrl && !el.src) {
       el.src = this.pendingMediaUrl;
     }
+    el.muted = this.muted;
     const isPlaylist = this.activePlaylist.length > 1;
     el.loop = this.repeatMode === 'one' || (!isPlaylist && this.loopEnabled);
     if (el.src && el.paused && !this.isMuted() && !this.userPaused) {
-      void el.play().catch(() => {
-        // If browser blocked play before buffer ready, retry once on `canplay`
-        const retryOnCanPlay = () => {
-          if (
-            this.activeMediaElement === el &&
-            el.paused &&
-            !this.isMuted() &&
-            !this.userPaused
-          ) {
-            void el.play().catch(() => {});
+      void el
+        .play()
+        .then(() => {
+          if (this.activeMediaElement === el) {
+            this.autoplayBlocked = false;
+            this.onStateChange?.();
           }
-        };
-        el.addEventListener('canplay', retryOnCanPlay, { once: true });
-      });
+        })
+        .catch((err: unknown) => {
+          if (this.activeMediaElement !== el) return;
+          const errName = (err as { name?: string } | null)?.name;
+          if (errName === 'NotAllowedError') {
+            this.autoplayBlocked = true;
+            this.onStateChange?.();
+            return;
+          }
+          // If browser blocked play before buffer ready, retry once on `canplay`
+          const retryOnCanPlay = () => {
+            if (
+              this.activeMediaElement === el &&
+              el.paused &&
+              !this.isMuted() &&
+              !this.userPaused
+            ) {
+              void el
+                .play()
+                .then(() => {
+                  if (this.activeMediaElement === el) {
+                    this.autoplayBlocked = false;
+                    this.onStateChange?.();
+                  }
+                })
+                .catch((retryErr: unknown) => {
+                  if ((retryErr as { name?: string } | null)?.name === 'NotAllowedError') {
+                    this.autoplayBlocked = true;
+                    this.onStateChange?.();
+                  }
+                });
+            }
+          };
+          el.addEventListener('canplay', retryOnCanPlay, { once: true });
+        });
     }
   }
 
@@ -707,7 +750,7 @@ export class AudioManager implements IAudioManager {
   }
 
   public isSuspended(): boolean {
-    return this.isContextBlocked();
+    return this.isContextBlocked() || (this.autoplayBlocked && !this.muted && !this.userPaused);
   }
 
   public setSoundscapeMix(musicLevel: number, natureLevel: number): void {
@@ -1001,6 +1044,7 @@ export class AudioManager implements IAudioManager {
         audioEl.loop = elementLoop;
         audioEl.preload = 'auto';
         audioEl.volume = 1.0;
+        audioEl.muted = this.muted;
         try {
           (audioEl as unknown as { playsInline?: boolean }).playsInline = true;
           audioEl.setAttribute?.('playsinline', '');
@@ -1079,14 +1123,7 @@ export class AudioManager implements IAudioManager {
           audioEl.removeEventListener('pause', handleMediaStateChange);
         };
 
-        if (this.isGestureUnlocked()) {
-          this.activatePendingMediaPlayback();
-        } else {
-          this.deferredLoadTimer = setTimeout(() => {
-            if (token !== this.playbackToken || this.activeMediaElement !== audioEl) return;
-            this.activatePendingMediaPlayback();
-          }, 1600);
-        }
+        this.activatePendingMediaPlayback();
         this.onStateChange?.();
         return;
       } catch {
@@ -1250,8 +1287,10 @@ export class AudioManager implements IAudioManager {
 
     if (!this.muted && this.masterGain && this.ctx) {
       const targetGain = calculateLogarithmicGain(this.currentVolume);
-      this.masterGain.gain.value = targetGain;
       try {
+        if (typeof this.masterGain.gain.cancelScheduledValues === 'function') {
+          this.masterGain.gain.cancelScheduledValues(this.ctx.currentTime);
+        }
         // Click-free 100ms micro-fade
         this.masterGain.gain.setTargetAtTime(targetGain, this.ctx.currentTime, 0.05);
       } catch {
@@ -1265,16 +1304,46 @@ export class AudioManager implements IAudioManager {
    * Toggles or sets mute state with a click-free 100ms micro-fade.
    */
   public setMute(mute: boolean): void {
-    this.muted = mute;
+    this.muted = Boolean(mute);
+    if (!this.muted) {
+      if (this.currentVolume <= 0.001) {
+        this.currentVolume = this.currentConfig?.defaultVolume ?? 0.65;
+      }
+      this.userPaused = false;
+      this.markUserGesture();
+    }
+
+    if (this.activeMediaElement) {
+      this.activeMediaElement.muted = this.muted;
+    }
 
     if (this.masterGain && this.ctx) {
       const targetGain = this.muted ? 0 : calculateLogarithmicGain(this.currentVolume);
-      this.masterGain.gain.value = targetGain;
       try {
+        if (typeof this.masterGain.gain.cancelScheduledValues === 'function') {
+          this.masterGain.gain.cancelScheduledValues(this.ctx.currentTime);
+        }
         // Micro-fade using exponential time constant ~0.05s
         this.masterGain.gain.setTargetAtTime(targetGain, this.ctx.currentTime, 0.05);
       } catch {
         this.masterGain.gain.value = targetGain;
+      }
+    }
+
+    if (!this.muted) {
+      if (this.isContextBlocked()) {
+        void this.resume();
+      } else {
+        this.activatePendingMediaPlayback();
+      }
+      if (
+        !this.activeMediaElement &&
+        !this.activeBufferSource &&
+        !this.synth?.playing &&
+        this.currentConfig &&
+        !this.isTrackLoading
+      ) {
+        void this.loadAndPlay(this.currentConfig);
       }
     }
     this.onStateChange?.();
@@ -1464,8 +1533,8 @@ export class AudioManager implements IAudioManager {
       this.sourceGain = null;
     }
 
-    // Close AudioContext if open
-    if (this.ctx && typeof this.ctx.close === 'function') {
+    // Close AudioContext if owned and open (shared unlocked context stays alive across map mounts)
+    if (this.ownsAudioContext && this.ctx && typeof this.ctx.close === 'function') {
       try {
         this.ctx.close().catch(() => {});
       } catch {}

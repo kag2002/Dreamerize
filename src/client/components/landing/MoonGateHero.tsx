@@ -3,6 +3,12 @@ import { ArrowRight, Volume2, VolumeX } from 'lucide-react';
 import { useLocale } from '../../context/LocaleContext';
 import { HeroSanctuaryCanvas } from './HeroSanctuaryCanvas';
 import { HeroInteractiveEasterEggs } from './HeroInteractiveEasterEggs';
+import {
+  fetchProtectedAudioBlobUrl,
+  isProtectedAudioRequired,
+} from '../../scene/audio/protectedAudioClient';
+import { resolveMediaUrl } from '../../../shared/media/mediaUrl';
+import { unlockGlobalAudio } from '../../scene/audio/audioUnlock';
 
 export interface MoonGateMood {
   id: 'chill' | 'study' | 'culture';
@@ -84,6 +90,10 @@ export const MoonGateHero: React.FC<MoonGateHeroProps> = ({
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
+  const blobRevokeRef = useRef<(() => void) | null>(null);
+  const fetchAbortRef = useRef<AbortController | null>(null);
+  const fadeTimerRef = useRef<number | null>(null);
+  const mediaSourceConnectedRef = useRef<boolean>(false);
   const diveTimerRef = useRef<number | null>(null);
   const pointerRef = useRef({
     x: 0,
@@ -113,89 +123,152 @@ export const MoonGateHero: React.FC<MoonGateHeroProps> = ({
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  // Audio playback + Web Audio AnalyserNode for real-time audio-reactive Moon Gate halo
+  // Audio playback via protected media ticket + Web Audio AnalyserNode for Moon Gate halo
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
     if (!audioPlaying) {
+      fetchAbortRef.current?.abort();
+      fetchAbortRef.current = null;
+      if (fadeTimerRef.current !== null) {
+        window.clearInterval(fadeTimerRef.current);
+        fadeTimerRef.current = null;
+      }
       audio.pause();
+      setAudioLoading(false);
       sectionRef.current?.style.setProperty('--audio-pulse', '0');
       return;
     }
 
     let cancelled = false;
     let rafId = 0;
-    setAudioLoading(true);
-    audio.crossOrigin = 'anonymous';
-    audio.src = activeMood.audioSrc;
-    audio.loop = true;
-    audio.volume = 0.01;
-
-    // Connect AnalyserNode once per audio element
-    try {
-      if (!audioCtxRef.current) {
-        const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-        if (AudioCtx) {
-          const ctx = new AudioCtx();
-          const source = ctx.createMediaElementSource(audio);
-          const analyser = ctx.createAnalyser();
-          analyser.fftSize = 128;
-          analyser.smoothingTimeConstant = 0.84;
-          source.connect(analyser);
-          analyser.connect(ctx.destination);
-          audioCtxRef.current = ctx;
-          analyserRef.current = analyser;
-        }
-      }
-      if (audioCtxRef.current?.state === 'suspended') {
-        void audioCtxRef.current.resume();
-      }
-    } catch {
-      // Fallback gracefully to normal HTMLAudio playback without analyser
+    fetchAbortRef.current?.abort();
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    fetchAbortRef.current = controller;
+    if (fadeTimerRef.current !== null) {
+      window.clearInterval(fadeTimerRef.current);
+      fadeTimerRef.current = null;
     }
+    setAudioLoading(true);
 
-    audio
-      .play()
-      .then(() => {
-        if (cancelled) return;
-        setAudioLoading(false);
-        let vol = 0.02;
-        const fadeId = window.setInterval(() => {
-          if (cancelled || !audioRef.current || audioRef.current.paused) {
-            window.clearInterval(fadeId);
-            return;
-          }
-          vol = Math.min(0.36, vol + 0.035);
-          audioRef.current.volume = vol;
-          if (vol >= 0.36) window.clearInterval(fadeId);
-        }, 55);
+    const startPlayback = async () => {
+      let resolvedSrc: string | null = null;
+      let nextRevoke: (() => void) | null = null;
 
-        const analyser = analyserRef.current;
-        if (analyser) {
-          const bins = new Uint8Array(analyser.frequencyBinCount);
-          const tick = () => {
-            if (cancelled) return;
-            analyser.getByteFrequencyData(bins);
-            // Average low-mid energy (bins 1..12) for organic breathing glow
-            let sum = 0;
-            const n = Math.min(12, bins.length);
-            for (let i = 1; i < n; i++) sum += bins[i];
-            const energy = Math.min(1, sum / Math.max(1, (n - 1) * 185));
-            sectionRef.current?.style.setProperty('--audio-pulse', energy.toFixed(3));
-            rafId = window.requestAnimationFrame(tick);
-          };
-          rafId = window.requestAnimationFrame(tick);
+      try {
+        const protectedResult = await fetchProtectedAudioBlobUrl(
+          activeMood.audioSrc,
+          controller?.signal
+        );
+        if (cancelled || controller?.signal.aborted) {
+          protectedResult?.revoke();
+          return;
         }
-      })
-      .catch(() => {
+        if (protectedResult) {
+          resolvedSrc = protectedResult.blobUrl;
+          nextRevoke = protectedResult.revoke;
+        } else if (!isProtectedAudioRequired()) {
+          resolvedSrc = resolveMediaUrl(activeMood.audioSrc);
+        }
+      } catch (err) {
+        if (cancelled || controller?.signal.aborted || (err as { name?: string })?.name === 'AbortError') {
+          return;
+        }
+        if (!isProtectedAudioRequired()) {
+          resolvedSrc = resolveMediaUrl(activeMood.audioSrc);
+        }
+      }
+
+      if (cancelled || controller?.signal.aborted) {
+        nextRevoke?.();
+        return;
+      }
+
+      if (!resolvedSrc) {
+        setAudioLoading(false);
+        setAudioPlaying(false);
+        return;
+      }
+
+      const prevRevoke = blobRevokeRef.current;
+      blobRevokeRef.current = nextRevoke;
+      if (prevRevoke) {
+        prevRevoke();
+      }
+
+      const ctxState = audioCtxRef.current?.state as string | undefined;
+      if (ctxState === 'suspended' || ctxState === 'interrupted') {
+        void audioCtxRef.current?.resume().catch(() => {});
+      }
+
+      audio.crossOrigin = 'anonymous';
+      audio.src = resolvedSrc;
+      audio.loop = true;
+      audio.volume = 0.02;
+
+      try {
+        await audio.play();
+      } catch {
         if (!cancelled) {
           setAudioLoading(false);
           setAudioPlaying(false);
         }
-      });
+        return;
+      }
+
+      if (cancelled) {
+        audio.pause();
+        return;
+      }
+
+      setAudioLoading(false);
+      let vol = 0.02;
+      fadeTimerRef.current = window.setInterval(() => {
+        if (cancelled || !audioRef.current || audioRef.current.paused) {
+          if (fadeTimerRef.current !== null) {
+            window.clearInterval(fadeTimerRef.current);
+            fadeTimerRef.current = null;
+          }
+          return;
+        }
+        vol = Math.min(0.36, vol + 0.035);
+        audioRef.current.volume = vol;
+        if (vol >= 0.36 && fadeTimerRef.current !== null) {
+          window.clearInterval(fadeTimerRef.current);
+          fadeTimerRef.current = null;
+        }
+      }, 55);
+
+      const analyser = analyserRef.current;
+      if (analyser) {
+        const bins = new Uint8Array(analyser.frequencyBinCount);
+        const tick = () => {
+          if (cancelled) return;
+          analyser.getByteFrequencyData(bins);
+          // Average low-mid energy (bins 1..12) for organic breathing glow
+          let sum = 0;
+          const n = Math.min(12, bins.length);
+          for (let i = 1; i < n; i++) sum += bins[i];
+          const energy = Math.min(1, sum / Math.max(1, (n - 1) * 185));
+          sectionRef.current?.style.setProperty('--audio-pulse', energy.toFixed(3));
+          rafId = window.requestAnimationFrame(tick);
+        };
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+
+    void startPlayback();
 
     return () => {
       cancelled = true;
+      controller?.abort();
+      if (fetchAbortRef.current === controller) {
+        fetchAbortRef.current = null;
+      }
+      if (fadeTimerRef.current !== null) {
+        window.clearInterval(fadeTimerRef.current);
+        fadeTimerRef.current = null;
+      }
       if (rafId) window.cancelAnimationFrame(rafId);
     };
   }, [audioPlaying, activeMood.audioSrc]);
@@ -416,29 +489,99 @@ export const MoonGateHero: React.FC<MoonGateHeroProps> = ({
       if (diveTimerRef.current !== null) {
         window.clearTimeout(diveTimerRef.current);
       }
+      if (fadeTimerRef.current !== null) {
+        window.clearInterval(fadeTimerRef.current);
+        fadeTimerRef.current = null;
+      }
+      fetchAbortRef.current?.abort();
+      fetchAbortRef.current = null;
       if (audioRef.current) {
         audioRef.current.pause();
         audioRef.current.src = '';
         audioRef.current = null;
       }
+      mediaSourceConnectedRef.current = false;
+      if (blobRevokeRef.current) {
+        blobRevokeRef.current();
+        blobRevokeRef.current = null;
+      }
       if (audioCtxRef.current) {
         void audioCtxRef.current.close().catch(() => { });
         audioCtxRef.current = null;
       }
+      analyserRef.current = null;
     };
   }, []);
 
-  const toggleAmbientPreview = () => {
-    if (!audioRef.current && typeof Audio !== 'undefined') {
-      audioRef.current = new Audio();
-      audioRef.current.preload = 'none';
+  const ensurePreviewAudioGraph = () => {
+    unlockGlobalAudio();
+    if (typeof Audio === 'undefined') return;
+    if (!audioRef.current) {
+      const el = new Audio();
+      el.crossOrigin = 'anonymous';
+      el.preload = 'none';
+      try {
+        (el as unknown as { playsInline?: boolean }).playsInline = true;
+        el.setAttribute?.('playsinline', '');
+        el.setAttribute?.('webkit-playsinline', '');
+      } catch {}
+      audioRef.current = el;
+      mediaSourceConnectedRef.current = false;
     }
-    setAudioPlaying((prev) => !prev);
+
+    try {
+      if (!audioCtxRef.current && typeof window !== 'undefined') {
+        const AudioCtx =
+          window.AudioContext ||
+          (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+        if (AudioCtx) {
+          audioCtxRef.current = new AudioCtx();
+        }
+      }
+      const ctx = audioCtxRef.current;
+      if (ctx) {
+        if (!mediaSourceConnectedRef.current && audioRef.current) {
+          const source = ctx.createMediaElementSource(audioRef.current);
+          const analyser = ctx.createAnalyser();
+          analyser.fftSize = 128;
+          analyser.smoothingTimeConstant = 0.84;
+          source.connect(analyser);
+          analyser.connect(ctx.destination);
+          analyserRef.current = analyser;
+          mediaSourceConnectedRef.current = true;
+        }
+        const state = ctx.state as string;
+        if (state === 'suspended' || state === 'interrupted') {
+          void ctx.resume().catch(() => {});
+        }
+      }
+    } catch {
+      // Fallback gracefully to normal HTMLAudio playback without analyser
+    }
+  };
+
+  const toggleAmbientPreview = () => {
+    ensurePreviewAudioGraph();
+    if (audioPlaying) {
+      fetchAbortRef.current?.abort();
+      fetchAbortRef.current = null;
+      if (fadeTimerRef.current !== null) {
+        window.clearInterval(fadeTimerRef.current);
+        fadeTimerRef.current = null;
+      }
+      audioRef.current?.pause();
+      setAudioLoading(false);
+      sectionRef.current?.style.setProperty('--audio-pulse', '0');
+      setAudioPlaying(false);
+      return;
+    }
+    setAudioPlaying(true);
   };
 
   // Portal Dive-In Transition before entering the 3D world
   const handleLaunchWorld = () => {
     if (isDiving) return;
+    unlockGlobalAudio();
     onPreload();
     if (audioRef.current) {
       audioRef.current.pause();

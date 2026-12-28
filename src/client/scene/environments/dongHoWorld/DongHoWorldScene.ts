@@ -109,18 +109,18 @@ export class DongHoWorldScene implements ISpace {
     this.boundCamera = camera ?? null;
 
     const headless = isHeadlessRenderer(renderer);
-    const fogHex = config?.fog?.color ?? '#F7D2A2';
-    const fogDensity = config?.fog?.density ?? 0.0019;
+    const fogHex = config?.fog?.color ?? '#D4DFDE';
+    const fogDensity = config?.fog?.density ?? 0.00145;
 
     this.scene.background = new THREE.Color(fogHex);
     this.scene.fog = new THREE.FogExp2(fogHex, fogDensity);
     this.sharedUniforms.uFogColor.value.set(fogHex);
     this.sharedUniforms.uFogDensity.value = fogDensity;
 
-    const hemiLight = new THREE.HemisphereLight('#FFF3E2', '#C89A68', 1.22);
+    const hemiLight = new THREE.HemisphereLight('#EAF3FA', '#4C646B', 1.18);
     this.scene.add(hemiLight);
 
-    const keyLight = new THREE.DirectionalLight('#FFE6BA', 1.32);
+    const keyLight = new THREE.DirectionalLight('#FFE4B8', 1.38);
     keyLight.position.set(55, 88, -110);
     this.scene.add(keyLight);
 
@@ -273,13 +273,26 @@ export class DongHoWorldScene implements ISpace {
   }
 
   public getPointsOfInterest(): IPointOfInterest[] {
-    return DONG_HO_BIOMES.slice(0, 6).map((b) => ({
-      name: b.name,
-      region: 'Làng Tranh Đông Hồ',
-      position: new THREE.Vector3(b.center[0], getDongHoGroundHeight(b.center[0], b.center[1]) + 4.5, b.center[1] + 24),
-      lookAt: new THREE.Vector3(b.center[0], getDongHoGroundHeight(b.center[0], b.center[1]) + 2.5, b.center[1]),
-      dwellTime: 7,
-    }));
+    return DONG_HO_BIOMES.slice(0, 6).map((b) => {
+      const baseY = getDongHoGroundHeight(b.center[0], b.center[1]);
+      if (b.id === 2) {
+        // Place Zone 2 POI cleanly inside the front pillar corridor so pillars frame edges
+        return {
+          name: b.name,
+          region: 'Làng Tranh Đông Hồ',
+          position: new THREE.Vector3(0, baseY + 4.1, 16.5),
+          lookAt: new THREE.Vector3(0, baseY + 2.9, -4.2),
+          dwellTime: 7,
+        };
+      }
+      return {
+        name: b.name,
+        region: 'Làng Tranh Đông Hồ',
+        position: new THREE.Vector3(b.center[0], baseY + 4.5, b.center[1] + 24),
+        lookAt: new THREE.Vector3(b.center[0], baseY + 2.5, b.center[1]),
+        dwellTime: 7,
+      };
+    });
   }
 
   private hydrateSavedScales(): void {

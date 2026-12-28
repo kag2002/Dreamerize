@@ -131,6 +131,7 @@ export function buildDongHoLivingCreatures(
     waveFreq?: number;
     overWater?: boolean;
     partnerTag?: string;
+    customTextureUrl?: string;
     behavior: (
       self: LivingCreatureInstance,
       elapsed: number,
@@ -261,9 +262,18 @@ export function buildDongHoLivingCreatures(
 
     if (cfg.partnerTag) registerPartner(cfg.partnerTag, instance);
 
-    // Load clean QC-verified extracted texture asynchronously
-    void loadCreatureSpriteTexture(cfg.spriteId, maxAnisotropy)
-      .then(({ texture, aspect }) => {
+    // Load clean QC-verified extracted texture asynchronously (or custom separated PNG override)
+    if (cfg.customTextureUrl) {
+      const loader = new THREE.TextureLoader();
+      loader.load(cfg.customTextureUrl, (texture) => {
+        texture.colorSpace = THREE.SRGBColorSpace;
+        texture.minFilter = THREE.LinearMipmapLinearFilter;
+        texture.magFilter = THREE.LinearFilter;
+        texture.generateMipmaps = true;
+        texture.anisotropy = Math.min(maxAnisotropy, 8);
+        disposables.push(texture);
+        const imgEl = texture.image as HTMLImageElement | undefined;
+        const aspect = imgEl && imgEl.height > 0 ? imgEl.width / imgEl.height : 1;
         instance.aspect = aspect;
         const w = cfg.height * aspect;
         const sign = instance.cardMesh.scale.x < 0 ? -1 : 1;
@@ -274,8 +284,23 @@ export function buildDongHoLivingCreatures(
         }
         mat.uniforms.uMap.value = texture;
         mat.needsUpdate = true;
-      })
-      .catch(() => {});
+      });
+    } else {
+      void loadCreatureSpriteTexture(cfg.spriteId, maxAnisotropy)
+        .then(({ texture, aspect }) => {
+          instance.aspect = aspect;
+          const w = cfg.height * aspect;
+          const sign = instance.cardMesh.scale.x < 0 ? -1 : 1;
+          instance.cardMesh.scale.set(w * sign, cfg.height, 1);
+          instance.hitProxy.scale.set(Math.max(1.2, w * 1.05), cfg.height * 1.05, 1);
+          if (instance.shadowMesh) {
+            instance.shadowMesh.scale.set(w * 0.82, 1, Math.max(0.85, w * 0.34));
+          }
+          mat.uniforms.uMap.value = texture;
+          mat.needsUpdate = true;
+        })
+        .catch(() => {});
+    }
 
     creaturesGroup.add(group);
     creatures.push(instance);
@@ -424,6 +449,7 @@ export function buildDongHoLivingCreatures(
     x: number;
     z: number;
     msg: string;
+    customTextureUrl?: string;
   }[] = [
     {
       id: 'z1_baby_vinh_hoa',
@@ -431,6 +457,7 @@ export function buildDongHoLivingCreatures(
       x: -6.8,
       z: 105.8,
       msg: 'Vinh Hoa (Tách gốc dh_023) · Em bé ôm gà chúc gia chủ công danh rạng rỡ.',
+      customTextureUrl: '/assets/dongho/separated/dh_023_vinh_hoa.png',
     },
     {
       id: 'z1_baby_phu_quy',
@@ -438,6 +465,7 @@ export function buildDongHoLivingCreatures(
       x: 6.8,
       z: 105.8,
       msg: 'Phú Quý (Tách gốc dh_027) · Em bé ôm vịt chúc năm mới phú quý viên mãn.',
+      customTextureUrl: '/assets/dongho/separated/dh_027_em_be_om_vit.png',
     },
     {
       id: 'z1_baby_nhan_nghia',
@@ -445,6 +473,7 @@ export function buildDongHoLivingCreatures(
       x: 0.0,
       z: 96.8,
       msg: 'Nhân Nghĩa (Tách gốc dh_017) · Em bé ôm cóc giữ trọn đạo lý nhân nghĩa dân gian.',
+      customTextureUrl: '/assets/dongho/separated/dh_017_be_om_coc.png',
     },
   ];
   for (let b = 0; b < welcomeBabies.length; b++) {
@@ -452,6 +481,7 @@ export function buildDongHoLivingCreatures(
     spawnCreature({
       id: cfg.id,
       spriteId: cfg.sprite,
+      customTextureUrl: cfg.customTextureUrl,
       reactionMessageVi: cfg.msg,
       soundKind: 'baby',
       height: 1.85,
@@ -650,28 +680,31 @@ export function buildDongHoLivingCreatures(
   }
 
   // ============================================================================
-  // ZONE 5 (-66, -108): BỘ TỐ NỮ GẢY ĐÀN NGUYỆT GIỮA VƯỜN TỨ BÌNH
+  // ZONE 5 (-66, -108): BỘ TỨ BÌNH TỐ NỮ (4 DISTINCT MUSICIANS FROM dh_013)
   // ============================================================================
-  const toNuSpots: [number, number][] = [
-    [-66.0, -106.5],
-    [-72.2, -109.8],
-    [-59.8, -109.8],
+  const toNuQuartet: { x: number; z: number; url: string; label: string }[] = [
+    { x: -75.0, z: -109.2, url: '/assets/dongho/separated/dh_013_to_nu_1.png', label: 'Tố Nữ Thổi Sáo Trúc' },
+    { x: -69.2, z: -106.4, url: '/assets/dongho/separated/dh_013_to_nu_2.png', label: 'Tố Nữ Gõ Sanh Tiền' },
+    { x: -62.8, z: -106.4, url: '/assets/dongho/separated/dh_013_to_nu_3.png', label: 'Tố Nữ Cầm Quạt Vàng' },
+    { x: -57.0, z: -109.2, url: '/assets/dongho/separated/dh_013_to_nu_4.png', label: 'Tố Nữ Gảy Đàn Nguyệt' },
   ];
-  for (let t = 0; t < toNuSpots.length; t++) {
-    const [tx, tz] = toNuSpots[t];
+  for (let t = 0; t < toNuQuartet.length; t++) {
+    const tn = toNuQuartet[t];
     spawnCreature({
       id: `z5_to_nu_${t}`,
       spriteId: 'to_nu_lute',
+      nameVi: tn.label,
+      customTextureUrl: tn.url,
       reactionMessageVi:
-        'Bộ Tứ Bình Tố Nữ · Tiếng đàn nguyệt réo rắt ngân vang giữa khu vườn bốn mùa.',
+        'Bộ Tứ Bình Tố Nữ · Bốn cô tố nữ áo dài tứ sắc hòa tấu sáo, sanh, quạt và đàn nguyệt.',
       soundKind: 'lute',
-      height: 2.68,
-      waveAmp: 0.024,
+      height: 2.75,
+      waveAmp: 0.022,
       partnerTag: 'to_nu_ensemble',
       behavior: (self, elapsed, _delta, camPos) => {
-        const y = groundHeightAt(tx, tz);
-        const gracefulSway = Math.sin(elapsed * 1.35 + t * 1.5) * 0.042;
-        self.group.position.set(tx, y + Math.sin(self.reactTimer * Math.PI) * 0.22, tz);
+        const y = groundHeightAt(tn.x, tn.z);
+        const gracefulSway = Math.sin(elapsed * 1.3 + t * 1.45) * 0.036;
+        self.group.position.set(tn.x, y + Math.sin(self.reactTimer * Math.PI) * 0.22, tn.z);
         self.cardMesh.rotation.z = gracefulSway;
         if (Math.sin(elapsed * 0.9 + t * 2.2) > 0.988 && self.ringProgress >= 0.95) {
           self.ringProgress = 0.0;
@@ -712,6 +745,7 @@ export function buildDongHoLivingCreatures(
   spawnCreature({
     id: 'z6_ba_trieu',
     spriteId: 'ba_trieu_elephant',
+    customTextureUrl: '/assets/dongho/separated/dh_006_ba_trieu_clean.png',
     reactionMessageVi:
       'Bà Triệu Cưỡi Voi (Tách gốc dh_006) · Dải lụa tung bay uy nghi tiến bước trên đỉnh sử thi.',
     soundKind: 'hero',
@@ -787,6 +821,7 @@ export function buildDongHoLivingCreatures(
   spawnCreature({
     id: 'z2_wrestlers_pair',
     spriteId: 'wrestlers_pair',
+    customTextureUrl: '/assets/dongho/separated/dh_008_wrestlers_clean.png',
     reactionMessageVi:
       'Hội Đấu Vật (dh_008) · Hai đô vật đóng khố tranh tài quyết liệt giữa tiếng reo hò sân đình!',
     soundKind: 'hero',

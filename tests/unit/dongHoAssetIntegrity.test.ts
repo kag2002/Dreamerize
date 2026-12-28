@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ARTWORKS_BY_ID, dongHoArtworks200 } from '../../src/client/scene/environments/dongHoWorld/dongHoWorldBible';
@@ -100,5 +100,28 @@ describe('Dong Ho 2D borderless cutout, role animation & anti-recurrence gates',
     expect(refSrc).toContain('Fidelity >= 92');
     expect(refSrc).toContain('Craft >= 88');
     expect(refSrc).toContain('algorithmImprovement');
+  });
+
+  it('wires verified separatedAssets on disk for all 200 artworks (zero unchecked runtime CV fallbacks)', () => {
+    const factorySrc = readFileSync(
+      resolve(ROOT, 'src/client/scene/environments/dongHoWorld/WoodblockStampFactory.ts'),
+      'utf8',
+    );
+    const entryMatches = [...factorySrc.matchAll(/^\s*(dh_\d{3})\s*:\s*\{/gm)];
+    const withSeparated = new Set<string>();
+    for (let i = 0; i < entryMatches.length; i++) {
+      const id = entryMatches[i][1];
+      const start = entryMatches[i].index ?? 0;
+      const end = i + 1 < entryMatches.length ? (entryMatches[i + 1].index ?? factorySrc.length) : factorySrc.length;
+      if (factorySrc.slice(start, end).includes('separatedAssets:')) {
+        withSeparated.add(id);
+      }
+    }
+    const missingIds = dongHoArtworks200.map((a) => a.id).filter((id) => !withSeparated.has(id));
+    expect(missingIds).toEqual([]);
+
+    const urls = [...new Set([...factorySrc.matchAll(/imageUrl:\s*['"]([^'"]+)['"]/g)].map((m) => m[1]))];
+    const missingFiles = urls.filter((u) => !existsSync(resolve(ROOT, `public${u}`)));
+    expect(missingFiles).toEqual([]);
   });
 });

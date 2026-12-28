@@ -35,17 +35,19 @@ uv run --with numpy --with pillow --with scipy python3 <path/to/extract_separate
 
 **Done when**: Every target `<sprite_id>.png` exists in `public/assets/dongho/separated/` with no `.png.png` files.
 
-## 3. Run Mandatory Dual-Matte Visual QC
+## 3. Run Mandatory Dual-Matte & Anti-Hollowing Visual QC
 
 Render every extracted batch onto a dual-matte contact sheet (`#1e4d5c` dark teal on the left, `#dcd1b8` warm cream on the right) and inspect every sprite before wiring:
 
 1. **Parallel download swaps**: When downloading batches in parallel from Chrome, verify each filename matches its intended `dh_XXX` artwork and subject (Chrome timestamp ordering can swap files across tabs).
 2. **Alpha purity**: Check for residual white halos (visible on `#1e4d5c`), dark fringe or missing light ink (visible on `#dcd1b8`), paper slabs, or unpunched interior pockets.
-3. **Silhouette integrity**: Check for cropped limbs, severed props, or broken woodblock outlines.
+3. **Anti-hollowing (`white_subject_erosion`)**: Explicitly inspect `#1e4d5c` for hollowed interior body parts on pale/white painted subjects (baby arms/shoulders such as `dh_027`/`dh_038`, white horses such as `dh_156`, white áo dài, cranes, ducks, flags). **Never run `--punch-holes` or global white-color erasing on artworks with white/cream painted subjects**; use `isnet-general-use` + closed-contour fill protection or Tier C generation on pure `#FFFFFF` followed by outer-border-only flood-fill.
+4. **Silhouette integrity**: Check for cropped limbs, severed props, or broken woodblock outlines.
+5. **Scene-to-map decomposition**: For landscape/scene prints (e.g., `dh_168`, `dh_103`, `dh_160`), decompose into distinct reusable 2D map props (`role: 'scenery'` cottages, trees, bamboo, ponds, rice stalks) and living subjects (`role: 'creature'` birds, animals, people) instead of pasting a flat rectangular scene card onto the map.
 
 **Anti-recurrence rule**: When any sprite or extraction fails QC, record the root cause and fix the prompt, triage tier, or extraction tool/flags before re-running. Never blindly re-run with identical inputs.
 
-**Done when**: Every sprite in the batch passes all three visual checks on both mattes.
+**Done when**: Every sprite in the batch passes all visual checks on both mattes with zero hollowed white body parts.
 
 ## 4. Wire Into `WoodblockStampFactory.ts`
 
@@ -74,8 +76,9 @@ Register verified sprites under `separatedAssets` in `src/client/scene/environme
 
 Before finishing, run all three gates:
 
-1. **Disk and alpha audit**: Verify every `imageUrl` wired in `WoodblockStampFactory.ts` exists on disk and has valid RGBA alpha with `0.02 < opaqueRatio < 0.995` (catches empty cutouts and opaque unextracted rectangles).
-2. **Typecheck**: `pnpm lint`
-3. **Integrity tests**: `pnpm vitest run tests/unit/dongHoAssetIntegrity.test.ts`
+1. **200/200 `separatedAssets` coverage**: Verify every artwork `dh_001`..`dh_200` has verified `separatedAssets` wired in `WoodblockStampFactory.ts` (zero artworks falling back to unchecked runtime CV) and that living creatures in `DongHoLivingCreatures.ts` load verified clean PNGs via `customTextureUrl` rather than eroding pale subjects at runtime.
+2. **Disk and alpha audit**: Verify every `imageUrl` wired in `WoodblockStampFactory.ts` exists on disk and has valid RGBA alpha with `0.02 < opaqueRatio < 0.995` (catches empty cutouts and opaque unextracted rectangles) and zero `.png.png` files.
+3. **Typecheck**: `pnpm lint`
+4. **Integrity tests**: `pnpm vitest run tests/unit/dongHoAssetIntegrity.test.ts`
 
-**Done when**: Zero missing files, zero out-of-range alpha ratios, `pnpm lint` passes, and `dongHoAssetIntegrity.test.ts` passes.
+**Done when**: 200/200 artworks wired, zero missing files, zero out-of-range alpha ratios, `pnpm lint` passes, and `dongHoAssetIntegrity.test.ts` passes.

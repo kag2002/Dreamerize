@@ -72,10 +72,11 @@ interface SpriteSourceSpec {
   tolerance: number;
   maxDim: number;
   clearInteriorWhite: 'all' | 'voids' | 'none';
+  preExtracted?: boolean;
 }
 
 const SCENERY_SPRITE_SPECS: Record<ScenerySpriteId, SpriteSourceSpec> = {
-  // Pure #FFFFFF Dong Ho woodblock world sheets - 'all' clears trapped white between stalks/roots/railings
+  // Open-air skeletal foliage uses 'voids' (never 'all'); painted walls/clouds/sails/people use 'none'
   banyan_sheet: {
     url: treesRiceSheetUrl,
     cropRect: { x: 0.005, y: 0.14, w: 0.30, h: 0.74 },
@@ -114,7 +115,7 @@ const SCENERY_SPRITE_SPECS: Record<ScenerySpriteId, SpriteSourceSpec> = {
     skipFrameDetection: true,
     tolerance: 36,
     maxDim: 512,
-    clearInteriorWhite: 'all',
+    clearInteriorWhite: 'none',
   },
   village_shrine_sheet: {
     url: villageArchSheetUrl,
@@ -122,7 +123,7 @@ const SCENERY_SPRITE_SPECS: Record<ScenerySpriteId, SpriteSourceSpec> = {
     skipFrameDetection: true,
     tolerance: 36,
     maxDim: 512,
-    clearInteriorWhite: 'all',
+    clearInteriorWhite: 'none',
   },
   arch_bridge_sheet: {
     url: villageArchSheetUrl,
@@ -130,7 +131,7 @@ const SCENERY_SPRITE_SPECS: Record<ScenerySpriteId, SpriteSourceSpec> = {
     skipFrameDetection: true,
     tolerance: 36,
     maxDim: 480,
-    clearInteriorWhite: 'all',
+    clearInteriorWhite: 'none',
   },
   sampan_boat_sheet: {
     url: villageArchSheetUrl,
@@ -138,7 +139,7 @@ const SCENERY_SPRITE_SPECS: Record<ScenerySpriteId, SpriteSourceSpec> = {
     skipFrameDetection: true,
     tolerance: 36,
     maxDim: 384,
-    clearInteriorWhite: 'all',
+    clearInteriorWhite: 'none',
   },
   flute_kite_sheet: {
     url: kitesSkySheetUrl,
@@ -146,7 +147,7 @@ const SCENERY_SPRITE_SPECS: Record<ScenerySpriteId, SpriteSourceSpec> = {
     skipFrameDetection: true,
     tolerance: 36,
     maxDim: 448,
-    clearInteriorWhite: 'all',
+    clearInteriorWhite: 'none',
   },
   diamond_kite_sheet: {
     url: kitesSkySheetUrl,
@@ -154,7 +155,7 @@ const SCENERY_SPRITE_SPECS: Record<ScenerySpriteId, SpriteSourceSpec> = {
     skipFrameDetection: true,
     tolerance: 36,
     maxDim: 448,
-    clearInteriorWhite: 'all',
+    clearInteriorWhite: 'none',
   },
   indigo_cloud_sheet: {
     url: kitesSkySheetUrl,
@@ -162,16 +163,16 @@ const SCENERY_SPRITE_SPECS: Record<ScenerySpriteId, SpriteSourceSpec> = {
     skipFrameDetection: true,
     tolerance: 36,
     maxDim: 448,
-    clearInteriorWhite: 'all',
+    clearInteriorWhite: 'none',
   },
-  // 'voids' keeps bright white stork feathers & village child's garment/face solid
+  // 'none' keeps bright white stork feathers, clouds, sails & village child's garment/face 100% solid
   storks_pair_sheet: {
     url: kitesSkySheetUrl,
     cropRect: { x: 0.715, y: 0.14, w: 0.245, h: 0.38 },
     skipFrameDetection: true,
     tolerance: 34,
     maxDim: 448,
-    clearInteriorWhite: 'voids',
+    clearInteriorWhite: 'none',
   },
   vermilion_sun_sheet: {
     url: kitesSkySheetUrl,
@@ -179,7 +180,7 @@ const SCENERY_SPRITE_SPECS: Record<ScenerySpriteId, SpriteSourceSpec> = {
     skipFrameDetection: true,
     tolerance: 36,
     maxDim: 480,
-    clearInteriorWhite: 'all',
+    clearInteriorWhite: 'none',
   },
   kite_boy_sheet: {
     url: folkLifeSheetUrl,
@@ -187,18 +188,17 @@ const SCENERY_SPRITE_SPECS: Record<ScenerySpriteId, SpriteSourceSpec> = {
     skipFrameDetection: true,
     tolerance: 34,
     maxDim: 384,
-    clearInteriorWhite: 'voids',
+    clearInteriorWhite: 'none',
   },
 
   // Direct extractions straight from authentic original /assets/dongho/dh_XXX.png prints!
-  // Tighter tolerance + 'voids' on pale walls/sails prevents hollowing warm Điệp fills.
   orig_kite_021: {
     url: '/assets/dongho/dh_021.png',
     cropRect: { x: 0.44, y: 0.01, w: 0.50, h: 0.28 },
     skipFrameDetection: true,
     tolerance: 36,
     maxDim: 384,
-    clearInteriorWhite: 'all',
+    clearInteriorWhite: 'none',
   },
   orig_kite_039: {
     url: '/assets/dongho/dh_039.png',
@@ -206,7 +206,7 @@ const SCENERY_SPRITE_SPECS: Record<ScenerySpriteId, SpriteSourceSpec> = {
     skipFrameDetection: true,
     tolerance: 36,
     maxDim: 384,
-    clearInteriorWhite: 'all',
+    clearInteriorWhite: 'none',
   },
   orig_house_065: {
     url: '/assets/dongho/dh_065.png',
@@ -214,7 +214,7 @@ const SCENERY_SPRITE_SPECS: Record<ScenerySpriteId, SpriteSourceSpec> = {
     skipFrameDetection: true,
     tolerance: 35,
     maxDim: 448,
-    clearInteriorWhite: 'voids',
+    clearInteriorWhite: 'none',
   },
   orig_banyan_065: {
     url: '/assets/dongho/dh_065.png',
@@ -225,20 +225,22 @@ const SCENERY_SPRITE_SPECS: Record<ScenerySpriteId, SpriteSourceSpec> = {
     clearInteriorWhite: 'all',
   },
   orig_rice_168: {
-    url: '/assets/dongho/dh_168.png',
-    cropRect: { x: 0.43, y: 0.58, w: 0.55, h: 0.40 },
+    url: '/assets/dongho/separated/dh_168_rice_stalks.png',
+    cropRect: { x: 0, y: 0, w: 1, h: 1 },
     skipFrameDetection: true,
-    tolerance: 36,
+    tolerance: 24,
     maxDim: 448,
-    clearInteriorWhite: 'all',
+    clearInteriorWhite: 'none',
+    preExtracted: true,
   },
   orig_cottage_169: {
-    url: '/assets/dongho/dh_169.png',
-    cropRect: { x: 0.28, y: 0.22, w: 0.70, h: 0.60 },
+    url: '/assets/dongho/separated/dh_169_thatched_house.png',
+    cropRect: { x: 0, y: 0, w: 1, h: 1 },
     skipFrameDetection: true,
-    tolerance: 35,
-    maxDim: 480,
-    clearInteriorWhite: 'voids',
+    tolerance: 24,
+    maxDim: 512,
+    clearInteriorWhite: 'none',
+    preExtracted: true,
   },
   orig_sailboats_120: {
     url: '/assets/dongho/dh_120.png',
@@ -246,10 +248,10 @@ const SCENERY_SPRITE_SPECS: Record<ScenerySpriteId, SpriteSourceSpec> = {
     skipFrameDetection: true,
     tolerance: 35,
     maxDim: 448,
-    clearInteriorWhite: 'voids',
+    clearInteriorWhite: 'none',
   },
 
-  // Classical Dong Ho Tu Quy flowering trees & floating lotus blooms (pure #FFFFFF -> 'all')
+  // Classical Dong Ho Tu Quy flowering trees & floating lotus blooms (pure #FFFFFF gaps between blossoms!)
   tu_quy_dao_sheet: {
     url: sep147TuQuyTreesUrl,
     cropRect: { x: 0.005, y: 0.03, w: 0.22, h: 0.94 },
@@ -288,7 +290,7 @@ const SCENERY_SPRITE_SPECS: Record<ScenerySpriteId, SpriteSourceSpec> = {
     skipFrameDetection: true,
     tolerance: 36,
     maxDim: 384,
-    clearInteriorWhite: 'all',
+    clearInteriorWhite: 'none',
   },
   dragon_warboat_sheet: {
     url: sep009BachDangFleetUrl,
@@ -296,7 +298,7 @@ const SCENERY_SPRITE_SPECS: Record<ScenerySpriteId, SpriteSourceSpec> = {
     skipFrameDetection: true,
     tolerance: 36,
     maxDim: 512,
-    clearInteriorWhite: 'voids',
+    clearInteriorWhite: 'none',
   },
   leaping_dragon_carp_sheet: {
     url: sep130LeapingCarpsUrl,
@@ -304,7 +306,7 @@ const SCENERY_SPRITE_SPECS: Record<ScenerySpriteId, SpriteSourceSpec> = {
     skipFrameDetection: true,
     tolerance: 36,
     maxDim: 448,
-    clearInteriorWhite: 'all',
+    clearInteriorWhite: 'none',
   },
   leaping_gold_carp_sheet: {
     url: sep130LeapingCarpsUrl,
@@ -312,7 +314,7 @@ const SCENERY_SPRITE_SPECS: Record<ScenerySpriteId, SpriteSourceSpec> = {
     skipFrameDetection: true,
     tolerance: 36,
     maxDim: 384,
-    clearInteriorWhite: 'all',
+    clearInteriorWhite: 'none',
   },
   festival_banner_sheet: {
     url: sep009BachDangFleetUrl,
@@ -320,7 +322,7 @@ const SCENERY_SPRITE_SPECS: Record<ScenerySpriteId, SpriteSourceSpec> = {
     skipFrameDetection: true,
     tolerance: 36,
     maxDim: 480,
-    clearInteriorWhite: 'voids',
+    clearInteriorWhite: 'none',
   },
 };
 
@@ -656,20 +658,20 @@ export function buildDongHoArtworkScenery(
     yOff?: number;
   }[] = [
     // Zone 1 Village Cottages & Shrine flanking the grand village approach
-    { x: -40.0, z: 112.0, h: 5.8, sp: 'thatched_cottage_sheet', rot: 0.45 },
-    { x: 41.0, z: 110.0, h: 8.0, sp: 'village_shrine_sheet', rot: -0.45 },
-    { x: -48.0, z: 80.0, h: 5.6, sp: 'village_shrine_sheet', rot: 0.8 },
-    { x: 48.0, z: 78.0, h: 5.6, sp: 'thatched_cottage_sheet', rot: -0.85 },
+    { x: -40.0, z: 112.0, h: 7.4, sp: 'thatched_cottage_sheet', rot: 0.45 },
+    { x: 41.0, z: 110.0, h: 8.6, sp: 'village_shrine_sheet', rot: -0.45 },
+    { x: -48.0, z: 80.0, h: 6.8, sp: 'village_shrine_sheet', rot: 0.8 },
+    { x: 48.0, z: 78.0, h: 7.2, sp: 'thatched_cottage_sheet', rot: -0.85 },
 
     // Zone 2 Outer village lanes
-    { x: -50.0, z: 10.0, h: 5.8, sp: 'village_shrine_sheet', rot: 1.2 },
-    { x: 52.0, z: 8.0, h: 5.6, sp: 'thatched_cottage_sheet', rot: -1.2 },
+    { x: -50.0, z: 10.0, h: 7.2, sp: 'village_shrine_sheet', rot: 1.2 },
+    { x: 52.0, z: 8.0, h: 7.2, sp: 'thatched_cottage_sheet', rot: -1.2 },
 
     // Zone 3 Pastoral Thatched Cottages nestled along Đồng Lúa outer dyke
-    { x: -136.0, z: -42.0, h: 6.2, sp: 'orig_cottage_169', rot: 0.7 },
-    { x: -148.0, z: -6.0, h: 5.8, sp: 'thatched_cottage_sheet', rot: 1.45 },
-    { x: -120.0, z: 34.0, h: 6.0, sp: 'village_shrine_sheet', rot: 2.85 },
-    { x: -76.0, z: 34.0, h: 5.6, sp: 'thatched_cottage_sheet', rot: 3.1 },
+    { x: -136.0, z: -42.0, h: 7.8, sp: 'orig_cottage_169', rot: 0.7 },
+    { x: -148.0, z: -6.0, h: 7.4, sp: 'thatched_cottage_sheet', rot: 1.45 },
+    { x: -120.0, z: 34.0, h: 7.2, sp: 'village_shrine_sheet', rot: 2.85 },
+    { x: -76.0, z: 34.0, h: 6.8, sp: 'thatched_cottage_sheet', rot: 3.1 },
 
     // Zone 4 Eastern lakeside heritage shrine
     { x: 146.0, z: 8.0, h: 7.8, sp: 'village_shrine_sheet', rot: -1.45 },
@@ -688,8 +690,8 @@ export function buildDongHoArtworkScenery(
     { x: -64.0, z: 16.0, h: 3.5, sp: 'arch_bridge_sheet', rot: -0.35 },
 
     // Ceremonial Dong Ho Standard-Bearers flanking Zone 6 Citadel & Zone 2 Festival Court
-    { x: 48.0, z: -124.0, h: 3.6, sp: 'festival_banner_sheet', rot: 0.35 },
-    { x: 76.0, z: -124.0, h: 3.6, sp: 'festival_banner_sheet', rot: -0.35 },
+    { x: 48.5, z: -114.5, h: 3.6, sp: 'festival_banner_sheet', rot: 0.35 },
+    { x: 75.5, z: -114.5, h: 3.6, sp: 'festival_banner_sheet', rot: -0.35 },
     { x: -18.0, z: 12.0, h: 3.2, sp: 'festival_banner_sheet', rot: 0.25 },
     { x: 18.5, z: 12.0, h: 3.2, sp: 'festival_banner_sheet', rot: -0.25 },
   ];
@@ -1037,7 +1039,7 @@ export function buildDongHoArtworkScenery(
     const sunMesh = new THREE.Mesh(centerCardGeo, sunMat);
     sunMesh.scale.set(28, 23, 1);
     sunGrp.add(sunMesh);
-    sunGrp.position.set(132, 62, -182);
+    sunGrp.position.set(68, 56, -210);
     registerBinding('vermilion_sun_sheet', {
       mesh: sunMesh,
       material: sunMat,
@@ -1184,26 +1186,41 @@ export function buildDongHoArtworkScenery(
       const img = imgByUrl.get(spec.url);
       if (!img) continue;
 
-      const cut = extractAutoDongHoCutout(img, {
-        maxDim: mobile ? Math.min(spec.maxDim, 256) : spec.maxDim,
-        cropRect: spec.cropRect,
-        tolerance: spec.tolerance,
-        skipFrameDetection: spec.skipFrameDetection,
-        maxSubjects: 1,
-        clearInteriorWhite: spec.clearInteriorWhite,
-      });
+      let tex: THREE.Texture;
+      let aspect: number;
+      if (spec.preExtracted) {
+        // Load pre-extracted RGBA PNG directly without running runtime white-stripping CV
+        tex = new THREE.Texture(img);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = mobile ? Math.min(maxAnisotropy, 4) : maxAnisotropy;
+        tex.minFilter = THREE.LinearMipmapLinearFilter;
+        tex.magFilter = THREE.LinearFilter;
+        tex.generateMipmaps = true;
+        tex.needsUpdate = true;
+        aspect = (img.naturalWidth || 1) / Math.max(1, img.naturalHeight || 1);
+      } else {
+        const cut = extractAutoDongHoCutout(img, {
+          maxDim: mobile ? Math.min(spec.maxDim, 256) : spec.maxDim,
+          cropRect: spec.cropRect,
+          tolerance: spec.tolerance,
+          skipFrameDetection: spec.skipFrameDetection,
+          maxSubjects: 1,
+          clearInteriorWhite: spec.clearInteriorWhite,
+        });
 
-      const tex = new THREE.CanvasTexture(cut.canvas);
-      tex.colorSpace = THREE.SRGBColorSpace;
-      tex.anisotropy = mobile ? Math.min(maxAnisotropy, 4) : maxAnisotropy;
-      tex.minFilter = THREE.LinearMipmapLinearFilter;
-      tex.magFilter = THREE.LinearFilter;
-      tex.needsUpdate = true;
+        tex = new THREE.CanvasTexture(cut.canvas);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = mobile ? Math.min(maxAnisotropy, 4) : maxAnisotropy;
+        tex.minFilter = THREE.LinearMipmapLinearFilter;
+        tex.magFilter = THREE.LinearFilter;
+        tex.needsUpdate = true;
+        aspect = cut.aspect;
+        extracted.set(id, { texture: tex as THREE.CanvasTexture, aspect });
+      }
       loadedTextures.push(tex);
-      extracted.set(id, { texture: tex, aspect: cut.aspect });
 
       for (const b of bindings) {
-        const clampedAsp = THREE.MathUtils.clamp(cut.aspect, 0.35, b.maxAspect);
+        const clampedAsp = THREE.MathUtils.clamp(aspect, 0.35, b.maxAspect);
         const w = b.targetHeight * clampedAsp;
         b.material.uniforms.uMap.value = tex;
         b.mesh.scale.set(b.flipX ? -w : w, b.targetHeight, 1);

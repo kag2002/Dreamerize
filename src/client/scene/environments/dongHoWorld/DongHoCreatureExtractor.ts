@@ -64,6 +64,8 @@ export interface CreatureSpriteSpec {
   inkGuardLuma: number;
   /** Minimum island ratio relative to largest connected component to keep (strips stray ink dots) */
   minIslandRatio?: number;
+  /** True ONLY for open-air foliage/canopy sprites whose enclosed pure-#FFFFFF pockets are background air (never white animals/people/clothing). */
+  punchInteriorWhite?: boolean;
   /** True if the subject faces left in the source sprite (helps orient walking movement) */
   facesLeft: boolean;
 }
@@ -358,7 +360,7 @@ export const CREATURE_SPRITE_SPECS: Record<CreatureSpriteId, CreatureSpriteSpec>
     sourceKind: 'generated_1to1_qc',
     imageUrl: wrestlersLionSheetUrl,
     cropRect: { x: 0.77, y: 0.33, w: 0.21, h: 0.52 },
-    tolerance: 38,
+    tolerance: 24,
     inkGuardLuma: 112,
     minIslandRatio: 0.12,
     facesLeft: true,
@@ -415,6 +417,7 @@ export const CREATURE_SPRITE_SPECS: Record<CreatureSpriteId, CreatureSpriteSpec>
     tolerance: 38,
     inkGuardLuma: 112,
     minIslandRatio: 0.05,
+    punchInteriorWhite: true,
     facesLeft: false,
   },
   coconut_catcher_mom: {
@@ -763,9 +766,9 @@ function buildCleanSpriteCanvas(
     }
   }
 
-  // Clear trapped pure-white (#FFFFFF) studio voids inside legs/arms/tails/fronds on generated 1:1 sheets
-  // while strictly protecting warm Điệp cream/ivory skin, robes, & tiny white eyes (<22px).
-  if (isPureWhiteBg) {
+  // Clear trapped pure-white (#FFFFFF) studio voids ONLY when explicitly opted in (e.g. open palm fronds)
+  // so white horses, mice, elephants, pig bellies, faces, and garments are NEVER hollowed out at runtime.
+  if (isPureWhiteBg && spec.punchInteriorWhite) {
     const holeVis = new Uint8Array(total);
     const isTrappedPureWhite = (p: number): boolean => {
       if (bgMask[p] === 1) return false;
@@ -774,7 +777,7 @@ function buildCleanSpriteCanvas(
       const g = data[i + 1];
       const b = data[i + 2];
       const sat = Math.max(r, g, b) - Math.min(r, g, b);
-      return r > 224 && g > 224 && b > 224 && sat < 14;
+      return r >= 248 && g >= 248 && b >= 248 && sat <= 6;
     };
 
     for (let p = 0; p < total; p++) {
@@ -804,7 +807,7 @@ function buildCleanSpriteCanvas(
           queue[hTail++] = cur + w;
         }
       }
-      if (hTail >= 22) {
+      if (hTail >= 48) {
         for (let k = 0; k < hTail; k++) {
           const vp = queue[k];
           bgMask[vp] = 1;
@@ -832,7 +835,7 @@ function buildCleanSpriteCanvas(
           const b = data[i + 2];
           const luma = 0.299 * r + 0.587 * g + 0.114 * b;
           const sat = Math.max(r, g, b) - Math.min(r, g, b);
-          if (luma > 224 && sat < 18) {
+          if (luma > 240 && sat < 12) {
             haloKill.push(p);
           }
         }

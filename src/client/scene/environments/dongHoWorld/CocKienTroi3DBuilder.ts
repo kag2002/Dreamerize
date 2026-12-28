@@ -7,6 +7,24 @@ import {
 } from './DongHoVisualEngine';
 import { groundHeightAt } from './BiomesBuilder';
 import { extractWoodblockCutout, loadHtmlImage, type NormalizedRect } from './OriginalCutoutProcessor';
+import { createBeveledWoodblockBox } from './DongHoLandmarkCraft';
+
+function createCurvedGateRoof(width: number, depth: number, ridgeHeight: number, flare = 0.45): THREE.BufferGeometry {
+  const geo = new THREE.PlaneGeometry(width, depth, 12, 8);
+  geo.rotateX(-Math.PI / 2);
+  const pos = geo.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const z = pos.getZ(i);
+    const absNx = Math.min(1, Math.abs(x / (width * 0.5)));
+    const absNz = Math.min(1, Math.abs(z / (depth * 0.5)));
+    const slope = Math.pow(Math.max(0, 1 - absNz), 1.35) * ridgeHeight;
+    const corner = Math.pow(absNx, 2.2) * Math.pow(absNz, 1.5);
+    pos.setY(i, slope + corner * flare + Math.pow(absNx, 3.0) * 0.22);
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
 
 const COC_KIEN_TROI_SHEET_URL = '/assets/dongho-sheets/dh_replace_005_coc_kien_troi_1796976574457.jpg';
 
@@ -147,7 +165,7 @@ export function buildCocKienTroi3D(
   const matCrimson = track(createWoodblockMaterial(shared, { color: '#B83424', hatchStrength: 0.26 }));
   const matGold = track(createWoodblockMaterial(shared, { color: '#E8B642', hatchStrength: 0.20 }));
   const matWallCream = track(createWoodblockMaterial(shared, { color: '#F2DFB6', hatchStrength: 0.16 }));
-  const matRoofTile = track(createWoodblockMaterial(shared, { color: '#A62D1F', hatchStrength: 0.30 }));
+  const matRoofTile = track(createWoodblockMaterial(shared, { color: '#A62D1F', hatchStrength: 0.30, side: THREE.DoubleSide }));
 
   // 1. Swirling 3D Cloud Plinth
   const cloudPuffGeo = track(new THREE.SphereGeometry(1.0, 10, 8));
@@ -184,42 +202,36 @@ export function buildCocKienTroi3D(
   const gate = new THREE.Group();
   gate.position.set(0, 4.2, -1.8);
 
-  const plinth = addOutlined(gate, track(new THREE.BoxGeometry(11.4, 0.6, 3.4)), matWallCream, outlineBold);
+  const plinth = addOutlined(gate, track(createBeveledWoodblockBox(11.4, 0.6, 3.4, 0.08)), matWallCream, outlineBold);
   plinth.position.y = 0.3;
 
-  const centralBody = addOutlined(gate, track(new THREE.BoxGeometry(5.2, 4.4, 2.6)), matWallCream, outlineBold);
+  const centralBody = addOutlined(gate, track(createBeveledWoodblockBox(5.2, 4.4, 2.6, 0.06)), matWallCream, outlineBold);
   centralBody.position.set(0, 2.8, 0);
 
   for (const side of [-1, 1]) {
-    const wing = addOutlined(gate, track(new THREE.BoxGeometry(2.6, 3.2, 2.1)), matWallCream, outlineThin);
+    const wing = addOutlined(gate, track(createBeveledWoodblockBox(2.6, 3.2, 2.1, 0.05)), matWallCream, outlineThin);
     wing.position.set(side * 3.9, 2.2, 0);
 
-    const door = addOutlined(gate, track(new THREE.BoxGeometry(1.1, 2.1, 2.22)), matGold, outlineThin);
+    const door = addOutlined(gate, track(createBeveledWoodblockBox(1.1, 2.1, 2.22, 0.03)), matGold, outlineThin);
     door.position.set(side * 3.9, 1.65, 0);
 
-    const sideRoof = addOutlined(gate, track(new THREE.ConeGeometry(2.2, 1.35, 4)), matRoofTile, outlineBold);
-    sideRoof.rotation.y = Math.PI / 4;
-    sideRoof.scale.set(1.15, 1.0, 0.9);
-    sideRoof.position.set(side * 3.9, 4.45, 0);
+    const sideRoof = addOutlined(gate, track(createCurvedGateRoof(3.4, 2.8, 1.15, 0.42)), matRoofTile, outlineBold);
+    sideRoof.position.set(side * 3.9, 3.82, 0);
 
-    const col = addOutlined(gate, track(new THREE.CylinderGeometry(0.18, 0.20, 4.5, 8)), matCrimson, outlineThin);
+    const col = addOutlined(gate, track(new THREE.CylinderGeometry(0.18, 0.20, 4.5, 10)), matCrimson, outlineThin);
     col.position.set(side * 2.55, 2.8, 1.32);
   }
 
-  const lowerRoof = addOutlined(gate, track(new THREE.ConeGeometry(4.2, 1.6, 4)), matRoofTile, outlineBold);
-  lowerRoof.rotation.y = Math.PI / 4;
-  lowerRoof.scale.set(1.28, 1.0, 0.85);
-  lowerRoof.position.set(0, 5.75, 0);
+  const lowerRoof = addOutlined(gate, track(createCurvedGateRoof(6.6, 3.5, 1.35, 0.52)), matRoofTile, outlineBold);
+  lowerRoof.position.set(0, 5.02, 0);
 
-  const upperDeck = addOutlined(gate, track(new THREE.BoxGeometry(3.6, 1.1, 2.0)), matGold, outlineThin);
+  const upperDeck = addOutlined(gate, track(createBeveledWoodblockBox(3.6, 1.1, 2.0, 0.05)), matGold, outlineThin);
   upperDeck.position.set(0, 6.45, 0);
 
-  const upperRoof = addOutlined(gate, track(new THREE.ConeGeometry(3.1, 1.45, 4)), matRoofTile, outlineBold);
-  upperRoof.rotation.y = Math.PI / 4;
-  upperRoof.scale.set(1.28, 1.0, 0.85);
-  upperRoof.position.set(0, 7.65, 0);
+  const upperRoof = addOutlined(gate, track(createCurvedGateRoof(4.9, 2.9, 1.25, 0.48)), matRoofTile, outlineBold);
+  upperRoof.position.set(0, 7.0, 0);
 
-  const ridge = addOutlined(gate, track(new THREE.BoxGeometry(3.4, 0.24, 0.28)), matGold, outlineThin);
+  const ridge = addOutlined(gate, track(createBeveledWoodblockBox(3.4, 0.24, 0.28, 0.03)), matGold, outlineThin);
   ridge.position.set(0, 8.35, 0);
 
   // 3. Giant 3D "TRONG TROI" Heavenly Drum (upright orientation)
@@ -251,7 +263,7 @@ export function buildCocKienTroi3D(
       for (const spec of PROCESSION_SPECS) {
         const canvas = extractWoodblockCutout(img, {
           cropRect: spec.cropRect,
-          tolerance: 44,
+          tolerance: 42,
           mode: 'global',
           outputSize: 512,
           bottomAlign: true,

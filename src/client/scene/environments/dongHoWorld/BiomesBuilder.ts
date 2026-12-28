@@ -8,6 +8,8 @@ import {
   SharedWoodblockUniforms,
 } from './DongHoVisualEngine';
 import { AssetRegistry } from './WoodblockStampFactory';
+import { mulberry32 } from '../../framework/math';
+import { buildVillageGroundCover } from './DongHoLandmarkCraft';
 
 const P = DONG_HO_PALETTE;
 
@@ -143,9 +145,9 @@ function buildSonThuyHorizonRing(
     return new THREE.Mesh(geo, mat);
   };
 
-  grp.add(makeRing(235, 18, 38, 0.6, '#26493E', '#3A6B5C', '#D8A866'));
-  grp.add(makeRing(275, 26, 54, 1.9, '#1F3E52', '#3B5C78', '#E7B977'));
-  grp.add(makeRing(320, 36, 74, 3.2, '#2B3B54', '#6E5B74', '#F4CC84'));
+  grp.add(makeRing(235, 18, 38, 0.6, '#1B3B32', '#2D594B', '#C49A5E'));
+  grp.add(makeRing(275, 26, 54, 1.9, '#163044', '#2B4D68', '#D3A86C'));
+  grp.add(makeRing(320, 36, 74, 3.2, '#1E2E48', '#4C4968', '#DFBA7B'));
   return grp;
 }
 
@@ -179,16 +181,18 @@ export function buildDongHoBiomes(
   const posAttr = terrainGeo.attributes.position;
   const colorArray = new Float32Array(posAttr.count * 3);
 
-  const cPaperBase = new THREE.Color('#E3CF9E');
-  const cSageMeadow = new THREE.Color('#658D65');
-  const cMossHint = new THREE.Color('#3F6E56');
-  const cRiceGold = new THREE.Color('#E5B53A');
-  const cRiceDeep = new THREE.Color('#C48729');
-  const cBrickYard = new THREE.Color('#C65A38');
-  const cRoyalGold = new THREE.Color('#E8B243');
-  const cPathCream = new THREE.Color('#F7E8C4');
+  const cPaperBase = new THREE.Color('#CEC8B4');
+  const cSageMeadow = new THREE.Color('#477554');
+  const cMossHint = new THREE.Color('#2B5644');
+  const cCoolValley = new THREE.Color('#3C606C');
+  const cRiceGold = new THREE.Color('#D9AC3E');
+  const cRiceDeep = new THREE.Color('#A87A2A');
+  const cBrickYard = new THREE.Color('#B54930');
+  const cSlateYard = new THREE.Color('#839494');
+  const cRoyalGold = new THREE.Color('#DFAA40');
+  const cPathCream = new THREE.Color('#E8DFC8');
   const cLakeBed = new THREE.Color('#193A52');
-  const cStoneTerrace = new THREE.Color('#C59F76');
+  const cStoneTerrace = new THREE.Color('#8E9896');
   const tmpColor = new THREE.Color();
 
   for (let i = 0; i < posAttr.count; i++) {
@@ -197,72 +201,76 @@ export function buildDongHoBiomes(
     const y = groundHeightAt(x, z);
     posAttr.setY(i, y);
 
-    // Rich mineral-pigment emerald-sage hills that frame bright vermilion & gold artworks
+    // Rich cool-balanced indigo-sage meadows framing vermilion & gold artworks
     tmpColor.copy(cPaperBase);
     const meadowWave = Math.sin(x * 0.032) * Math.cos(z * 0.032) * 0.5 + 0.5;
-    tmpColor.lerp(cSageMeadow, 0.36 + meadowWave * 0.24);
-    if (meadowWave > 0.58) tmpColor.lerp(cMossHint, 0.28);
+    tmpColor.lerp(cSageMeadow, 0.45 + meadowWave * 0.25);
+    if (meadowWave > 0.52) tmpColor.lerp(cMossHint, 0.34);
+    if (meadowWave < 0.32) tmpColor.lerp(cCoolValley, 0.26);
 
-    // Zone 1 warm imperial festival brick & golden sunburst plaza
+    // Zone 1 slate-stone & terracotta festival plaza with inlaid gold ring
     const d1 = Math.hypot(x, z - 92);
     if (d1 < 54) {
-      tmpColor.lerp(cPathCream, Math.min(0.88, (54 - d1) / 18));
-      if (d1 < 24) tmpColor.lerp(cBrickYard, 0.36);
-      if (Math.abs(d1 - 14.5) < 1.8) tmpColor.lerp(cRoyalGold, 0.65);
+      tmpColor.lerp(cSlateYard, Math.min(0.84, (54 - d1) / 20));
+      if (d1 < 22) tmpColor.lerp(cBrickYard, 0.38);
+      if (Math.abs(d1 - 14.5) < 1.8 || Math.abs(d1 - 24.0) < 1.2) tmpColor.lerp(cRoyalGold, 0.52);
     }
 
-    // Zone 2 Dinh Lang grand terracotta & gold festival courtyard
+    // Zone 2 Dinh Lang terracotta & bluestone festival courtyard
     const d2 = Math.hypot(x, z);
     if (d2 < 50) {
-      tmpColor.lerp(cBrickYard, Math.min(0.56, (50 - d2) / 20));
-      if (d2 < 19) tmpColor.lerp(cPathCream, 0.52);
+      tmpColor.lerp(cSlateYard, Math.min(0.76, (50 - d2) / 20));
+      if (d2 < 20) tmpColor.lerp(cBrickYard, 0.42);
       if (Math.abs(d2 - 13.0) < 1.6 || Math.abs(d2 - 26.0) < 1.4) {
-        tmpColor.lerp(cRoyalGold, 0.62);
+        tmpColor.lerp(cRoyalGold, 0.52);
       }
     }
 
-    // Zone 3 luminous terraced golden rice fields with stepped contours
+    // Zone 3 luminous terraced golden rice fields with cool-green bund stripes
     const d3 = Math.hypot(x + 104, z + 12);
     if (d3 < 58) {
       const riceFactor = Math.min(0.84, (58 - d3) / 20);
       const terraceStripe = Math.sin(d3 * 0.72) * 0.5 + 0.5;
-      tmpColor.lerp(terraceStripe > 0.5 ? cRiceGold : cRiceDeep, riceFactor);
+      tmpColor.lerp(terraceStripe > 0.45 ? cRiceGold : cMossHint, riceFactor * 0.86);
+      if (terraceStripe < 0.18) tmpColor.lerp(cRiceDeep, 0.35);
     }
 
-    // Zone 5 poetic jade-emerald four-seasons garden
+    // Zone 5 poetic jade-indigo four-seasons garden with slate walkway core
     const d5 = Math.hypot(x + 66, z + 108);
     if (d5 < 52) {
-      tmpColor.lerp(cMossHint, Math.min(0.56, (52 - d5) / 18));
-      if (d5 < 21) tmpColor.lerp(cPathCream, 0.62);
+      tmpColor.lerp(cMossHint, Math.min(0.68, (52 - d5) / 18));
+      if (d5 < 20) tmpColor.lerp(cSlateYard, 0.68);
+      if (Math.abs(d5 - 12.5) < 1.2) tmpColor.lerp(cPathCream, 0.48);
     }
 
-    // Zone 6 dramatic crimson-ochre sandstone epic citadel plateau
+    // Zone 6 bluestone epic citadel plateau with crimson-gold ceremonial strip
     const d6 = Math.hypot(x - 62, z + 110);
     if (d6 < 52) {
-      tmpColor.lerp(cStoneTerrace, Math.min(0.82, (52 - d6) / 18));
-      if (d6 < 22) tmpColor.lerp(cBrickYard, 0.28);
+      tmpColor.lerp(cStoneTerrace, Math.min(0.86, (52 - d6) / 18));
+      if (d6 < 20) tmpColor.lerp(cBrickYard, 0.24);
+      if (Math.abs(x - 62) < 3.4 && z < -82 && z > -130) tmpColor.lerp(cPathCream, 0.46);
     }
 
-    // Winding cream-gold processional avenues connecting all 6 realms
+    // Winding bluestone-edged processional avenues connecting all 6 realms
     const path12 = Math.abs(x - Math.sin(z * 0.05) * 4.5);
     if (z > -8 && z < 130 && path12 < 4.5) {
-      tmpColor.lerp(cPathCream, 0.85);
+      tmpColor.lerp(path12 < 2.8 ? cPathCream : cSlateYard, 0.78);
     }
     const path23 = Math.abs(z + 6 - Math.sin(x * 0.045) * 4.0);
     if (x < 0 && x > -114 && path23 < 4.0) {
-      tmpColor.lerp(cPathCream, 0.82);
+      tmpColor.lerp(path23 < 2.5 ? cPathCream : cSlateYard, 0.74);
     }
     const path24 = Math.abs(z + 6 - Math.cos(x * 0.045) * 3.8);
     if (x > 0 && x < 78 && path24 < 4.0) {
-      tmpColor.lerp(cPathCream, 0.82);
+      tmpColor.lerp(path24 < 2.5 ? cPathCream : cSlateYard, 0.74);
     }
     const path25 = Math.abs((x + 33) * 0.85 - (z + 54) * 0.52);
     if (z < -6 && z > -114 && x < 6 && x > -74 && path25 < 4.6) {
-      tmpColor.lerp(cPathCream, 0.76);
+      tmpColor.lerp(path25 < 2.8 ? cPathCream : cSlateYard, 0.72);
     }
     const path26 = Math.abs((x - 31) * 0.86 + (z + 55) * 0.48);
     if (z < -6 && z > -116 && x > -6 && x < 70 && path26 < 4.6) {
-      tmpColor.lerp(cPathCream, 0.76);
+      tmpColor.lerp(path26 < 2.8 ? cPathCream : cSlateYard, 0.72);
     }
 
     // Zone 4 lotus pond deep indigo basin tint
@@ -280,15 +288,23 @@ export function buildDongHoBiomes(
 
   const terrainMat = createWoodblockMaterial(shared, {
     color: '#FFFFFF',
-    shadowTint: P.paperShadow,
+    shadowTint: '#3B5263',
     vertexColors: true,
     hatchStrength: 0.16,
-    shimmerStrength: 0.75,
-    paperGrainStrength: 0.068,
+    shimmerStrength: 0.25,
+    paperGrainStrength: 0.055,
   });
   const terrainMesh = new THREE.Mesh(terrainGeo, terrainMat);
   worldGroup.add(terrainMesh);
   disposables.push(terrainGeo, terrainMat);
+
+  // 3b. INSTANCED WOODBLOCK GROUND COVER, POND SHORELINE BOULDERS & STEPPING STONES
+  worldGroup.add(
+    buildVillageGroundCover(shared, groundHeightAt, WATER_LEVEL, (r) => {
+      disposables.push(r);
+      return r;
+    }),
+  );
 
   // 4. ZONE 4 WOODBLOCK LOTUS LAKE WATER SURFACE
   const lakeGeo = new THREE.PlaneGeometry(132, 120, 56, 56);
@@ -299,13 +315,22 @@ export function buildDongHoBiomes(
   worldGroup.add(lakeMesh);
   disposables.push(lakeGeo, waterMat);
 
-  // 5. 260 INSTANCED GLOWING RISING SKY LANTERNS (ĐÈN TRỜI HỘI LÀNG)
+  // 5. 260 INSTANCED SCULPTED FLOATING PAPER LANTERNS (ĐÈN TRỜI HỘI LÀNG)
   const lanternCount = 260;
-  const lanternGeo = new THREE.CylinderGeometry(0.42, 0.28, 0.82, 8);
+  const lanternProfile = [
+    new THREE.Vector2(0.0, -0.44),
+    new THREE.Vector2(0.24, -0.40),
+    new THREE.Vector2(0.36, -0.18),
+    new THREE.Vector2(0.42, 0.08),
+    new THREE.Vector2(0.36, 0.32),
+    new THREE.Vector2(0.18, 0.44),
+    new THREE.Vector2(0.0, 0.46),
+  ];
+  const lanternGeo = new THREE.LatheGeometry(lanternProfile, 10);
   const lanternMat = new THREE.MeshBasicMaterial({
     color: '#FFE08A',
     transparent: true,
-    opacity: 0.92,
+    opacity: 0.90,
   });
   const skyLanterns = new THREE.InstancedMesh(lanternGeo, lanternMat, lanternCount);
   skyLanterns.frustumCulled = false;
@@ -359,15 +384,16 @@ export function buildDongHoBiomes(
     new THREE.Color(P.mossGreen),
   ];
 
+  const petalRng = mulberry32(20261228);
   for (let i = 0; i < petalCount; i++) {
-    petalPositions[i * 3] = (Math.random() - 0.5) * 460;
-    petalPositions[i * 3 + 1] = 2.0 + Math.random() * 32;
-    petalPositions[i * 3 + 2] = (Math.random() - 0.5) * 460;
+    petalPositions[i * 3] = (petalRng() - 0.5) * 460;
+    petalPositions[i * 3 + 1] = 2.0 + petalRng() * 32;
+    petalPositions[i * 3 + 2] = (petalRng() - 0.5) * 460;
 
-    petalVelocities[i * 3] = 0.35 + Math.random() * 0.55;
-    petalVelocities[i * 3 + 1] = -(0.24 + Math.random() * 0.38);
-    petalVelocities[i * 3 + 2] = (Math.random() - 0.5) * 0.3;
-    petalSeeds[i] = Math.random();
+    petalVelocities[i * 3] = 0.35 + petalRng() * 0.55;
+    petalVelocities[i * 3 + 1] = -(0.24 + petalRng() * 0.38);
+    petalVelocities[i * 3 + 2] = (petalRng() - 0.5) * 0.3;
+    petalSeeds[i] = petalRng();
 
     const c = pCols[i % pCols.length];
     petalColors[i * 3] = c.r;

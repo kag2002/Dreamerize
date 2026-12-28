@@ -120,7 +120,35 @@ const CURATED_1TO1_OVERRIDES: Record<string, CuratedReplacementSpec> = {
       { imageUrl: '/assets/dongho/separated/dh_005_dan_ong.png', role: 'creature', action: 'fly_glide', relCenterX: 0.10, relHeight: 0.30, altitudeOffset: 1.5 },
     ],
   },
-  dh_007: { options: { maxDim: 512, cropRect: { x: 0.012, y: 0.044, w: 0.968, h: 0.862 }, eraseRects: [{ x: 0.0, y: 0.0, w: 0.56, h: 0.14 }, { x: 0.90, y: 0.0, w: 0.10, h: 0.16 }], maxSubjects: 6, tolerance: 42, clearFlatPaperSlabs: true, clearInteriorWhite: 'none', closeSilhouetteRadius: 4, defringePasses: 2, antiAliasEdge: true } },
+  dh_089: {
+    options: { maxDim: 512, maxSubjects: 1, tolerance: 36, defringePasses: 2, antiAliasEdge: true },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_089_nong_nhan.png', role: 'creature', action: 'work_farm', relCenterX: 0.0, relHeight: 0.82 },
+    ],
+  },
+  dh_126: {
+    options: { maxDim: 512, maxSubjects: 1, tolerance: 36, defringePasses: 2, antiAliasEdge: true },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_126_chan_trau_sao.png', role: 'creature', action: 'trot_herd', relCenterX: 0.0, relHeight: 0.84 },
+    ],
+  },
+  dh_138: {
+    options: { maxDim: 512, maxSubjects: 1, tolerance: 36, defringePasses: 2, antiAliasEdge: true },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_138_bach_xa.png', role: 'creature', action: 'stroll', relCenterX: 0.0, relHeight: 0.86 },
+    ],
+  },
+  dh_189: {
+    options: { maxDim: 512, maxSubjects: 1, tolerance: 36, defringePasses: 2, antiAliasEdge: true },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_189_nong_nhan_nam.png', role: 'creature', action: 'work_farm', relCenterX: 0.0, relHeight: 0.82 },
+    ],
+  },
+  dh_007: { options: { maxDim: 512, cropRect: { x: 0.012, y: 0.044, w: 0.968, h: 0.862 }, eraseRects: [{ x: 0.0, y: 0.0, w: 0.56, h: 0.14 }, { x: 0.90, y: 0.0, w: 0.10, h: 0.16 }], maxSubjects: 6, tolerance: 42, clearFlatPaperSlabs: true, clearInteriorWhite: 'none', closeSilhouetteRadius: 4, defringePasses: 2, antiAliasEdge: true },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_007_dam_cuoi_chuot.png', role: 'creature', action: 'parade_dance', relCenterX: 0.0, relHeight: 0.88 },
+    ],
+  },
   dh_009: {
     options: { maxDim: 640, cropRect: { x: 0.018, y: 0.036, w: 0.962, h: 0.930 }, eraseRects: [{ x: 0.42, y: 0.0, w: 0.18, h: 0.14 }], maxSubjects: 1, tolerance: 34, clearInteriorWhite: 'none', closeSilhouetteRadius: 6, clearTrappedPockets: false, defringePasses: 2, antiAliasEdge: true },
     separatedAssets: [
@@ -141,7 +169,57 @@ const CURATED_1TO1_OVERRIDES: Record<string, CuratedReplacementSpec> = {
       { imageUrl: '/assets/dongho/separated/dh_010_khien_mat_ho.png', role: 'scenery', action: 'grounded_prop', relCenterX: 0.78, relHeight: 0.22 },
     ],
   },
-  dh_013: { options: { maxDim: 512, maxSubjects: 4, tolerance: 34, clearInteriorWhite: 'none', closeSilhouetteRadius: 5, defringePasses: 2, antiAliasEdge: true, rectifyScrollPanels: [{ topL: 0.045, topR: 0.255, botL: 0.045, botR: 0.255, topY: 0.30, botY: 0.91 }, { topL: 0.275, topR: 0.490, botL: 0.275, botR: 0.490, topY: 0.30, botY: 0.91 }, { topL: 0.505, topR: 0.720, botL: 0.505, botR: 0.720, topY: 0.30, botY: 0.91 }, { topL: 0.735, topR: 0.955, botL: 0.735, botR: 0.955, topY: 0.30, botY: 0.91 }] } },
+  dh_013: {
+    options: { maxDim: 512, maxSubjects: 4, tolerance: 34, clearInteriorWhite: 'none', closeSilhouetteRadius: 5, defringePasses: 2, antiAliasEdge: true, rectifyScrollPanels: [{ topL: 0.045, topR: 0.255, botL: 0.045, botR: 0.255, topY: 0.30, botY: 0.91 }, { topL: 0.275, topR: 0.490, botL: 0.275, botR: 0.490, topY: 0.30, botY: 0.91 }, { topL: 0.505, topR: 0.720, botL: 0.505, botR: 0.720, topY: 0.30, botY: 0.91 }, { topL: 0.735, topR: 0.955, botL: 0.735, botR: 0.955, topY: 0.30, botY: 0.91 }] },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_013_to_nu_1.png', role: 'creature', action: 'parade_dance', relCenterX: -0.62, relHeight: 0.78 },
+      { imageUrl: '/assets/dongho/separated/dh_013_to_nu_2.png', role: 'creature', action: 'parade_dance', relCenterX: -0.20, relHeight: 0.80 },
+      { imageUrl: '/assets/dongho/separated/dh_013_to_nu_3.png', role: 'creature', action: 'parade_dance', relCenterX: 0.22, relHeight: 0.78 },
+      { imageUrl: '/assets/dongho/separated/dh_013_to_nu_4.png', role: 'creature', action: 'parade_dance', relCenterX: 0.64, relHeight: 0.78 },
+    ],
+  },
+  dh_017: {
+    options: { maxDim: 512, maxSubjects: 1, tolerance: 36, defringePasses: 2, antiAliasEdge: true },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_017_be_om_coc.png', role: 'creature', action: 'grounded_prop', relCenterX: 0.0, relHeight: 0.82 },
+    ],
+  },
+  dh_031: {
+    options: { maxDim: 512, maxSubjects: 1, tolerance: 36, defringePasses: 2, antiAliasEdge: true },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_031_ba_trieu_voi.png', role: 'creature', action: 'trot_herd', relCenterX: 0.0, relHeight: 0.86 },
+    ],
+  },
+  dh_039: {
+    options: { maxDim: 512, maxSubjects: 1, tolerance: 36, defringePasses: 2, antiAliasEdge: true },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_039_chan_trau_dieu.png', role: 'creature', action: 'trot_herd', relCenterX: 0.0, relHeight: 0.84 },
+    ],
+  },
+  dh_040: {
+    options: { maxDim: 512, maxSubjects: 1, tolerance: 36, defringePasses: 2, antiAliasEdge: true },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_040_chan_trau_sao.png', role: 'creature', action: 'trot_herd', relCenterX: 0.0, relHeight: 0.84 },
+    ],
+  },
+  dh_067: {
+    options: { maxDim: 512, maxSubjects: 1, tolerance: 36, defringePasses: 2, antiAliasEdge: true },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_067_meo_cay_cau.png', role: 'creature', action: 'stroll', relCenterX: 0.0, relHeight: 0.82 },
+    ],
+  },
+  dh_088: {
+    options: { maxDim: 512, maxSubjects: 1, tolerance: 36, defringePasses: 2, antiAliasEdge: true },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_088_song_ke.png', role: 'creature', action: 'peck_flock', relCenterX: 0.0, relHeight: 0.78 },
+    ],
+  },
+  dh_125: {
+    options: { maxDim: 512, maxSubjects: 1, tolerance: 36, defringePasses: 2, antiAliasEdge: true },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_125_ba_trung_voi.png', role: 'creature', action: 'parade_dance', relCenterX: 0.0, relHeight: 0.88 },
+    ],
+  },
   dh_014: {
     options: { maxDim: 640, cropRect: { x: 0.034, y: 0.060, w: 0.932, h: 0.880 }, eraseRects: [{ x: 0.22, y: 0.0, w: 0.25, h: 0.11 }, { x: 0.72, y: 0.0, w: 0.08, h: 0.14 }, { x: 0.58, y: 0.44, w: 0.21, h: 0.22 }], seedBgPoints: [{ x: 0.58, y: 0.22, tol: 44, ignoreBarrier: true }, { x: 0.64, y: 0.36, tol: 44, ignoreBarrier: true }, { x: 0.62, y: 0.60, tol: 44, ignoreBarrier: true }, { x: 0.48, y: 0.18, tol: 40, ignoreBarrier: true }], maxSubjects: 2, tolerance: 40, clearInteriorWhite: 'none', closeSilhouetteRadius: 4, defringePasses: 2, antiAliasEdge: true },
     separatedAssets: [
@@ -176,8 +254,16 @@ const CURATED_1TO1_OVERRIDES: Record<string, CuratedReplacementSpec> = {
     options: { maxDim: 512, cropRect: { x: 0.018, y: 0.025, w: 0.964, h: 0.948 }, maxSubjects: 4, tolerance: 38, defringePasses: 2, antiAliasEdge: true },
     separatedAssets: [{ imageUrl: '/assets/dongho/separated/dh_028_hai_ba_trung.png', role: 'creature', action: 'parade_dance', relCenterX: 0.0, relHeight: 0.82 }],
   },
-  dh_030: { options: { maxDim: 768, cropRect: { x: 0.142, y: 0.150, w: 0.584, h: 0.656 }, maxSubjects: 4, tolerance: 42, clearFlatPaperSlabs: true, clearInteriorWhite: 'none', closeSilhouetteRadius: 4, defringePasses: 2, antiAliasEdge: true } },
-  dh_032: { options: { maxDim: 768, cropRect: { x: 0.125, y: 0.162, w: 0.695, h: 0.676 }, maxSubjects: 4, tolerance: 36, defringePasses: 2, antiAliasEdge: true } },
+  dh_030: { options: { maxDim: 768, cropRect: { x: 0.142, y: 0.150, w: 0.584, h: 0.656 }, maxSubjects: 4, tolerance: 42, clearFlatPaperSlabs: true, clearInteriorWhite: 'none', closeSilhouetteRadius: 4, defringePasses: 2, antiAliasEdge: true },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_030_mua_lan.png', role: 'creature', action: 'parade_dance', relCenterX: 0.0, relHeight: 0.88 },
+    ],
+  },
+  dh_032: { options: { maxDim: 768, cropRect: { x: 0.125, y: 0.162, w: 0.695, h: 0.676 }, maxSubjects: 4, tolerance: 36, defringePasses: 2, antiAliasEdge: true },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_032_hai_ba_trung.png', role: 'creature', action: 'parade_dance', relCenterX: 0.0, relHeight: 0.88 },
+    ],
+  },
   dh_047: {
     options: { maxDim: 512, cropRect: { x: 0.086, y: 0.096, w: 0.840, h: 0.808 }, maxSubjects: 2, tolerance: 38, defringePasses: 2, antiAliasEdge: true },
     separatedAssets: [
@@ -198,7 +284,11 @@ const CURATED_1TO1_OVERRIDES: Record<string, CuratedReplacementSpec> = {
       { imageUrl: '/assets/dongho/separated/dh_049_bo_vang.png', role: 'creature', action: 'grounded_prop', relCenterX: 0.70, relHeight: 0.32 },
     ],
   },
-  dh_054: { options: { maxDim: 640, maxSubjects: 4, tolerance: 28, preserveSmallSubjects: true, clearInteriorWhite: 'none', closeSilhouetteRadius: 6, defringePasses: 2, antiAliasEdge: true, rectifyScrollPanels: [{ topL: 0.118, topR: 0.295, botL: 0.118, botR: 0.295, topY: 0.362, botY: 0.780 }, { topL: 0.308, topR: 0.488, botL: 0.308, botR: 0.488, topY: 0.362, botY: 0.780 }, { topL: 0.502, topR: 0.688, botL: 0.502, botR: 0.688, topY: 0.362, botY: 0.780 }, { topL: 0.702, topR: 0.888, botL: 0.702, botR: 0.888, topY: 0.362, botY: 0.780 }] } },
+  dh_054: { options: { maxDim: 640, maxSubjects: 4, tolerance: 28, preserveSmallSubjects: true, clearInteriorWhite: 'none', closeSilhouetteRadius: 6, defringePasses: 2, antiAliasEdge: true, rectifyScrollPanels: [{ topL: 0.118, topR: 0.295, botL: 0.118, botR: 0.295, topY: 0.362, botY: 0.780 }, { topL: 0.308, topR: 0.488, botL: 0.308, botR: 0.488, topY: 0.362, botY: 0.780 }, { topL: 0.502, topR: 0.688, botL: 0.502, botR: 0.688, topY: 0.362, botY: 0.780 }, { topL: 0.702, topR: 0.888, botL: 0.702, botR: 0.888, topY: 0.362, botY: 0.780 }] },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_054_to_nu.png', role: 'creature', action: 'parade_dance', relCenterX: 0.0, relHeight: 0.82 },
+    ],
+  },
   dh_055: {
     options: { maxDim: 512, cropRect: { x: 0.086, y: 0.092, w: 0.832, h: 0.816 }, maxSubjects: 4, tolerance: 38, defringePasses: 2, antiAliasEdge: true },
     separatedAssets: [
@@ -207,7 +297,11 @@ const CURATED_1TO1_OVERRIDES: Record<string, CuratedReplacementSpec> = {
       { imageUrl: '/assets/dongho/separated/dh_055_dinh_pavilion.png', role: 'scenery', action: 'grounded_prop', relCenterX: 0.48, relHeight: 0.80 },
     ],
   },
-  dh_056: { options: { maxDim: 512, cropRect: { x: 0.178, y: 0.166, w: 0.668, h: 0.674 }, maxSubjects: 3, tolerance: 42, clearFlatPaperSlabs: true, clearInteriorWhite: 'none', closeSilhouetteRadius: 4, defringePasses: 2, antiAliasEdge: true } },
+  dh_056: { options: { maxDim: 512, cropRect: { x: 0.178, y: 0.166, w: 0.668, h: 0.674 }, maxSubjects: 3, tolerance: 42, clearFlatPaperSlabs: true, clearInteriorWhite: 'none', closeSilhouetteRadius: 4, defringePasses: 2, antiAliasEdge: true },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_056_nong_nhan_nu.png', role: 'creature', action: 'work_farm', relCenterX: 0.0, relHeight: 0.80 },
+    ],
+  },
   dh_057: {
     options: { maxDim: 512, cropRect: { x: 0.135, y: 0.234, w: 0.736, h: 0.562 }, eraseRects: [{ x: 0.68, y: 0.0, w: 0.28, h: 0.24 }], maxSubjects: 3, tolerance: 42, allowWovenPaperBg: true, clearFlatPaperSlabs: true, clearInteriorWhite: 'none', closeSilhouetteRadius: 4, defringePasses: 2, antiAliasEdge: true },
     separatedAssets: [
@@ -255,10 +349,30 @@ const CURATED_1TO1_OVERRIDES: Record<string, CuratedReplacementSpec> = {
       { imageUrl: '/assets/dongho/separated/dh_065_dinh_lang.png', role: 'scenery', action: 'grounded_prop', relCenterX: 0.42, relHeight: 0.50 },
     ],
   },
-  dh_066: { options: { maxDim: 512, cropRect: { x: 0.136, y: 0.175, w: 0.750, h: 0.705 }, eraseRects: [{ x: 0.38, y: 0.0, w: 0.50, h: 0.24 }], maxSubjects: 4, tolerance: 42, clearFlatPaperSlabs: true, clearInteriorWhite: 'none', closeSilhouetteRadius: 4, defringePasses: 2, antiAliasEdge: true } },
-  dh_068: { options: { maxDim: 768, cropRect: { x: 0.185, y: 0.158, w: 0.630, h: 0.665 }, eraseRects: [{ x: 0.28, y: 0.0, w: 0.30, h: 0.14 }], maxSubjects: 4, tolerance: 44, clearFlatPaperSlabs: true, clearInteriorWhite: 'none', closeSilhouetteRadius: 4, defringePasses: 2, antiAliasEdge: true } },
-  dh_069: { options: { maxDim: 768, maxSubjects: 4, tolerance: 34, clearInteriorWhite: 'none', closeSilhouetteRadius: 4, defringePasses: 2, antiAliasEdge: true, rectifyScrollPanels: [{ topL: 0.105, topR: 0.295, botL: 0.105, botR: 0.295, topY: 0.38, botY: 0.80 }, { topL: 0.305, topR: 0.495, botL: 0.305, botR: 0.495, topY: 0.38, botY: 0.80 }, { topL: 0.505, topR: 0.695, botL: 0.505, botR: 0.695, topY: 0.38, botY: 0.80 }, { topL: 0.705, topR: 0.895, botL: 0.705, botR: 0.895, topY: 0.38, botY: 0.80 }] } },
-  dh_070: { options: { maxDim: 512, cropRect: { x: 0.161, y: 0.268, w: 0.698, h: 0.570 }, maxSubjects: 4, tolerance: 38, clearInteriorWhite: 'none', defringePasses: 2, antiAliasEdge: true } },
+  dh_066: { options: { maxDim: 512, cropRect: { x: 0.136, y: 0.175, w: 0.750, h: 0.705 }, eraseRects: [{ x: 0.38, y: 0.0, w: 0.50, h: 0.24 }], maxSubjects: 4, tolerance: 42, clearFlatPaperSlabs: true, clearInteriorWhite: 'none', closeSilhouetteRadius: 4, defringePasses: 2, antiAliasEdge: true },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_066_farmhouse.png', role: 'scenery', action: 'grounded_prop', relCenterX: -0.22, relHeight: 0.86 },
+      { imageUrl: '/assets/dongho/separated/dh_066_farmer_pond.png', role: 'creature', action: 'work_farm', relCenterX: 0.24, relHeight: 0.72 },
+    ],
+  },
+  dh_068: { options: { maxDim: 768, cropRect: { x: 0.185, y: 0.158, w: 0.630, h: 0.665 }, eraseRects: [{ x: 0.28, y: 0.0, w: 0.30, h: 0.14 }], maxSubjects: 4, tolerance: 44, clearFlatPaperSlabs: true, clearInteriorWhite: 'none', closeSilhouetteRadius: 4, defringePasses: 2, antiAliasEdge: true },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_068_ngay_mua.png', role: 'creature', action: 'work_farm', relCenterX: 0.0, relHeight: 0.86 },
+    ],
+  },
+  dh_069: { options: { maxDim: 768, maxSubjects: 4, tolerance: 34, clearInteriorWhite: 'none', closeSilhouetteRadius: 4, defringePasses: 2, antiAliasEdge: true, rectifyScrollPanels: [{ topL: 0.105, topR: 0.295, botL: 0.105, botR: 0.295, topY: 0.38, botY: 0.80 }, { topL: 0.305, topR: 0.495, botL: 0.305, botR: 0.495, topY: 0.38, botY: 0.80 }, { topL: 0.505, topR: 0.695, botL: 0.505, botR: 0.695, topY: 0.38, botY: 0.80 }, { topL: 0.705, topR: 0.895, botL: 0.705, botR: 0.895, topY: 0.38, botY: 0.80 }] },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_069_long.png', role: 'creature', action: 'parade_dance', relCenterX: -0.36, relHeight: 0.80 },
+      { imageUrl: '/assets/dongho/separated/dh_069_lan.png', role: 'creature', action: 'parade_dance', relCenterX: -0.12, relHeight: 0.80 },
+      { imageUrl: '/assets/dongho/separated/dh_069_quy.png', role: 'creature', action: 'parade_dance', relCenterX: 0.12, relHeight: 0.80 },
+      { imageUrl: '/assets/dongho/separated/dh_069_phung.png', role: 'creature', action: 'parade_dance', relCenterX: 0.36, relHeight: 0.80 },
+    ],
+  },
+  dh_070: { options: { maxDim: 512, cropRect: { x: 0.161, y: 0.268, w: 0.698, h: 0.570 }, maxSubjects: 4, tolerance: 38, clearInteriorWhite: 'none', defringePasses: 2, antiAliasEdge: true },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_070_chim_long.png', role: 'creature', action: 'stroll', relCenterX: 0.0, relHeight: 0.82 },
+    ],
+  },
   dh_071: {
     options: { maxDim: 512, cropRect: { x: 0.215, y: 0.218, w: 0.570, h: 0.562 }, maxSubjects: 4, tolerance: 42, clearFlatPaperSlabs: true, clearInteriorWhite: 'none', closeSilhouetteRadius: 4, defringePasses: 2, antiAliasEdge: true },
     separatedAssets: [
@@ -269,11 +383,31 @@ const CURATED_1TO1_OVERRIDES: Record<string, CuratedReplacementSpec> = {
       { imageUrl: '/assets/dongho/separated/dh_071_back_crowd_umbrella.png', role: 'scenery', action: 'grounded_prop', relCenterX: 0.02, relHeight: 0.56 },
     ],
   },
-  dh_076: { options: { maxDim: 512, cropRect: { x: 0.094, y: 0.160, w: 0.812, h: 0.735 }, maxSubjects: 3, tolerance: 38, defringePasses: 2, antiAliasEdge: true } },
-  dh_079: { options: { maxDim: 640, cropRect: { x: 0.072, y: 0.032, w: 0.858, h: 0.738 }, eraseRects: [{ x: 0.24, y: 0.0, w: 0.26, h: 0.14 }, { x: 0.72, y: 0.0, w: 0.10, h: 0.16 }, { x: 0.56, y: 0.42, w: 0.20, h: 0.22 }], maxSubjects: 6, tolerance: 44, clearFlatPaperSlabs: true, clearInteriorWhite: 'none', closeSilhouetteRadius: 4, defringePasses: 2, antiAliasEdge: true } },
-  dh_080: { options: { maxDim: 640, cropRect: { x: 0.084, y: 0.014, w: 0.838, h: 0.798 }, eraseRects: [{ x: 0.0, y: 0.0, w: 0.56, h: 0.13 }, { x: 0.80, y: 0.0, w: 0.18, h: 0.14 }, { x: 0.90, y: 0.34, w: 0.10, h: 0.26 }], maxSubjects: 6, tolerance: 44, clearFlatPaperSlabs: true, clearInteriorWhite: 'none', closeSilhouetteRadius: 4, defringePasses: 2, antiAliasEdge: true } },
-  dh_083: { options: { maxDim: 512, cropRect: { x: 0.064, y: 0.096, w: 0.872, h: 0.810 }, maxSubjects: 6, tolerance: 38, defringePasses: 2, antiAliasEdge: true } },
-  dh_086: { options: { maxDim: 768, cropRect: { x: 0.155, y: 0.102, w: 0.716, h: 0.774 }, maxSubjects: 4, tolerance: 46, allowWovenPaperBg: true, clearInteriorWhite: 'none', closeSilhouetteRadius: 4, defringePasses: 2, antiAliasEdge: true } },
+  dh_076: { options: { maxDim: 512, cropRect: { x: 0.094, y: 0.160, w: 0.812, h: 0.735 }, maxSubjects: 3, tolerance: 38, defringePasses: 2, antiAliasEdge: true },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_076_choi_trau.png', role: 'creature', action: 'play_duel', relCenterX: 0.0, relHeight: 0.80 },
+    ],
+  },
+  dh_079: { options: { maxDim: 640, cropRect: { x: 0.072, y: 0.032, w: 0.858, h: 0.738 }, eraseRects: [{ x: 0.24, y: 0.0, w: 0.26, h: 0.14 }, { x: 0.72, y: 0.0, w: 0.10, h: 0.16 }, { x: 0.56, y: 0.42, w: 0.20, h: 0.22 }], maxSubjects: 6, tolerance: 44, clearFlatPaperSlabs: true, clearInteriorWhite: 'none', closeSilhouetteRadius: 4, defringePasses: 2, antiAliasEdge: true },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_079_thay_do_coc_co.png', role: 'creature', action: 'stroll', relCenterX: 0.0, relHeight: 0.82 },
+    ],
+  },
+  dh_080: { options: { maxDim: 640, cropRect: { x: 0.084, y: 0.014, w: 0.838, h: 0.798 }, eraseRects: [{ x: 0.0, y: 0.0, w: 0.56, h: 0.13 }, { x: 0.80, y: 0.0, w: 0.18, h: 0.14 }, { x: 0.90, y: 0.34, w: 0.10, h: 0.26 }], maxSubjects: 6, tolerance: 44, clearFlatPaperSlabs: true, clearInteriorWhite: 'none', closeSilhouetteRadius: 4, defringePasses: 2, antiAliasEdge: true },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_080_dam_cuoi_chuot_co.png', role: 'creature', action: 'parade_dance', relCenterX: 0.0, relHeight: 0.84 },
+    ],
+  },
+  dh_083: { options: { maxDim: 512, cropRect: { x: 0.064, y: 0.096, w: 0.872, h: 0.810 }, maxSubjects: 6, tolerance: 38, defringePasses: 2, antiAliasEdge: true },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_083_tre_coc.png', role: 'creature', action: 'play_duel', relCenterX: 0.0, relHeight: 0.82 },
+    ],
+  },
+  dh_086: { options: { maxDim: 768, cropRect: { x: 0.155, y: 0.102, w: 0.716, h: 0.774 }, maxSubjects: 4, tolerance: 46, allowWovenPaperBg: true, clearInteriorWhite: 'none', closeSilhouetteRadius: 4, defringePasses: 2, antiAliasEdge: true },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_086_mua_rong.png', role: 'creature', action: 'parade_dance', relCenterX: 0.0, relHeight: 0.90 },
+    ],
+  },
   dh_087: {
     options: { maxDim: 512, cropRect: { x: 0.171, y: 0.156, w: 0.654, h: 0.696 }, maxSubjects: 4, tolerance: 40, clearFlatPaperSlabs: true, clearInteriorWhite: 'none', closeSilhouetteRadius: 4, defringePasses: 2, antiAliasEdge: true },
     separatedAssets: [
@@ -293,18 +427,56 @@ const CURATED_1TO1_OVERRIDES: Record<string, CuratedReplacementSpec> = {
       { imageUrl: '/assets/dongho/separated/dh_091_fruit_tree.png', role: 'scenery', action: 'sway_foliage', relCenterX: -0.78, relHeight: 0.62 },
     ],
   },
-  dh_092: { options: { maxDim: 512, cropRect: { x: 0.084, y: 0.112, w: 0.848, h: 0.736 }, eraseRects: [{ x: 0.28, y: 0.0, w: 0.48, h: 0.24 }], watermarkRect: { x: 0.44, y: 0.50, w: 0.42, h: 0.36 }, watermarkStrong: true, maxSubjects: 4, tolerance: 42, clearFlatPaperSlabs: true, clearInteriorWhite: 'none', closeSilhouetteRadius: 4, defringePasses: 2, antiAliasEdge: true } },
-  dh_093: { options: { maxDim: 512, cropRect: { x: 0.048, y: 0.080, w: 0.914, h: 0.852 }, maxSubjects: 4, tolerance: 40, clearFlatPaperSlabs: true, clearInteriorWhite: 'none', closeSilhouetteRadius: 4, defringePasses: 2, antiAliasEdge: true } },
-  dh_096: { options: { maxDim: 768, cropRect: { x: 0.072, y: 0.058, w: 0.848, h: 0.884 }, maxSubjects: 2, tolerance: 40, clearFlatPaperSlabs: true, clearInteriorWhite: 'none', closeSilhouetteRadius: 4, defringePasses: 2, antiAliasEdge: true } },
+  dh_092: { options: { maxDim: 512, cropRect: { x: 0.084, y: 0.112, w: 0.848, h: 0.736 }, eraseRects: [{ x: 0.28, y: 0.0, w: 0.48, h: 0.24 }], watermarkRect: { x: 0.44, y: 0.50, w: 0.42, h: 0.36 }, watermarkStrong: true, maxSubjects: 4, tolerance: 42, clearFlatPaperSlabs: true, clearInteriorWhite: 'none', closeSilhouetteRadius: 4, defringePasses: 2, antiAliasEdge: true },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_092_di_cay.png', role: 'creature', action: 'work_farm', relCenterX: 0.0, relHeight: 0.84 },
+    ],
+  },
+  dh_093: { options: { maxDim: 512, cropRect: { x: 0.048, y: 0.080, w: 0.914, h: 0.852 }, maxSubjects: 4, tolerance: 40, clearFlatPaperSlabs: true, clearInteriorWhite: 'none', closeSilhouetteRadius: 4, defringePasses: 2, antiAliasEdge: true },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_093_bac_ho_thieu_nhi.png', role: 'creature', action: 'stroll', relCenterX: 0.0, relHeight: 0.86 },
+    ],
+  },
+  dh_096: { options: { maxDim: 768, cropRect: { x: 0.072, y: 0.058, w: 0.848, h: 0.884 }, maxSubjects: 2, tolerance: 40, clearFlatPaperSlabs: true, clearInteriorWhite: 'none', closeSilhouetteRadius: 4, defringePasses: 2, antiAliasEdge: true },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_096_ca_chep_hoa_rong.png', role: 'creature', action: 'swim', relCenterX: 0.0, relHeight: 0.84 },
+    ],
+  },
   dh_098: {
     options: { maxDim: 768, maxSubjects: 4, tolerance: 28, preserveSmallSubjects: true, clearInteriorWhite: 'none', closeSilhouetteRadius: 6, defringePasses: 2, antiAliasEdge: true, rectifyScrollPanels: [{ topL: 0.058, topR: 0.184, botL: 0.058, botR: 0.184, topY: 0.340, botY: 0.858 }, { topL: 0.303, topR: 0.432, botL: 0.303, botR: 0.432, topY: 0.340, botY: 0.858 }, { topL: 0.553, topR: 0.679, botL: 0.553, botR: 0.679, topY: 0.340, botY: 0.858 }, { topL: 0.813, topR: 0.939, botL: 0.813, botR: 0.939, topY: 0.340, botY: 0.858 }] },
     separatedAssets: [{ imageUrl: '/assets/dongho/separated/dh_098_to_nu_nhac_cong.png', role: 'creature', action: 'parade_dance', relCenterX: 0.0, relHeight: 0.72 }],
   },
-  dh_099: { options: { maxDim: 640, maxSubjects: 4, tolerance: 38, clearFlatPaperSlabs: true, clearInteriorWhite: 'none', closeSilhouetteRadius: 5, defringePasses: 2, antiAliasEdge: true, rectifyScrollPanels: [{ topL: 0.076, topR: 0.230, botL: 0.066, botR: 0.220, topY: 0.322, botY: 0.855 }, { topL: 0.307, topR: 0.459, botL: 0.299, botR: 0.453, topY: 0.322, botY: 0.855 }, { topL: 0.547, topR: 0.697, botL: 0.549, botR: 0.701, topY: 0.322, botY: 0.855 }, { topL: 0.780, topR: 0.929, botL: 0.787, botR: 0.937, topY: 0.322, botY: 0.855 }] } },
-  dh_103: { options: { maxDim: 512, cropRect: { x: 0.025, y: 0.025, w: 0.950, h: 0.950 }, maxSubjects: 1, tolerance: 38, defringePasses: 2, antiAliasEdge: true } },
-  dh_105: { options: { maxDim: 512, cropRect: { x: 0.024, y: 0.024, w: 0.952, h: 0.952 }, maxSubjects: 1, tolerance: 38, defringePasses: 2, antiAliasEdge: true } },
-  dh_106: { options: { maxDim: 512, cropRect: { x: 0.024, y: 0.026, w: 0.952, h: 0.948 }, maxSubjects: 1, tolerance: 38, defringePasses: 2, antiAliasEdge: true } },
-  dh_108: { options: { maxDim: 640, maxSubjects: 4, tolerance: 42, clearFlatPaperSlabs: true, clearInteriorWhite: 'none', closeSilhouetteRadius: 4, defringePasses: 2, antiAliasEdge: true, rectifyScrollPanels: [{ topL: 0.040, topR: 0.245, botL: 0.040, botR: 0.245, topY: 0.08, botY: 0.88 }, { topL: 0.265, topR: 0.480, botL: 0.265, botR: 0.480, topY: 0.08, botY: 0.88 }, { topL: 0.500, topR: 0.720, botL: 0.500, botR: 0.720, topY: 0.08, botY: 0.88 }, { topL: 0.740, topR: 0.955, botL: 0.740, botR: 0.955, topY: 0.08, botY: 0.88 }] } },
+  dh_099: { options: { maxDim: 640, maxSubjects: 4, tolerance: 38, clearFlatPaperSlabs: true, clearInteriorWhite: 'none', closeSilhouetteRadius: 5, defringePasses: 2, antiAliasEdge: true, rectifyScrollPanels: [{ topL: 0.076, topR: 0.230, botL: 0.066, botR: 0.220, topY: 0.322, botY: 0.855 }, { topL: 0.307, topR: 0.459, botL: 0.299, botR: 0.453, topY: 0.322, botY: 0.855 }, { topL: 0.547, topR: 0.697, botL: 0.549, botR: 0.701, topY: 0.322, botY: 0.855 }, { topL: 0.780, topR: 0.929, botL: 0.787, botR: 0.937, topY: 0.322, botY: 0.855 }] },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_099_to_nu_4.png', role: 'creature', action: 'parade_dance', relCenterX: 0.0, relHeight: 0.82 },
+    ],
+  },
+  dh_103: { options: { maxDim: 512, cropRect: { x: 0.025, y: 0.025, w: 0.950, h: 0.950 }, maxSubjects: 1, tolerance: 38, defringePasses: 2, antiAliasEdge: true },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_103_rain_cottage.png', role: 'scenery', action: 'grounded_prop', relCenterX: -0.15, relHeight: 0.86 },
+      { imageUrl: '/assets/dongho/separated/dh_103_bamboo_clump.png', role: 'scenery', action: 'sway_foliage', relCenterX: 0.56, relHeight: 0.72 },
+      { imageUrl: '/assets/dongho/separated/dh_103_lotus_pond.png', role: 'scenery', action: 'float_water', relCenterX: 0.25, relHeight: 0.36 },
+    ],
+  },
+  dh_105: { options: { maxDim: 512, cropRect: { x: 0.024, y: 0.024, w: 0.952, h: 0.952 }, maxSubjects: 1, tolerance: 38, defringePasses: 2, antiAliasEdge: true },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_105_thatched_hut.png', role: 'scenery', action: 'grounded_prop', relCenterX: -0.22, relHeight: 0.86 },
+      { imageUrl: '/assets/dongho/separated/dh_105_palm_trees.png', role: 'scenery', action: 'sway_foliage', relCenterX: 0.24, relHeight: 0.92 },
+    ],
+  },
+  dh_106: { options: { maxDim: 512, cropRect: { x: 0.024, y: 0.026, w: 0.952, h: 0.948 }, maxSubjects: 1, tolerance: 38, defringePasses: 2, antiAliasEdge: true },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_106_cua_so_hoa.png', role: 'scenery', action: 'grounded_prop', relCenterX: 0.0, relHeight: 0.84 },
+    ],
+  },
+  dh_108: { options: { maxDim: 640, maxSubjects: 4, tolerance: 42, clearFlatPaperSlabs: true, clearInteriorWhite: 'none', closeSilhouetteRadius: 4, defringePasses: 2, antiAliasEdge: true, rectifyScrollPanels: [{ topL: 0.040, topR: 0.245, botL: 0.040, botR: 0.245, topY: 0.08, botY: 0.88 }, { topL: 0.265, topR: 0.480, botL: 0.265, botR: 0.480, topY: 0.08, botY: 0.88 }, { topL: 0.500, topR: 0.720, botL: 0.500, botR: 0.720, topY: 0.08, botY: 0.88 }, { topL: 0.740, topR: 0.955, botL: 0.740, botR: 0.955, topY: 0.08, botY: 0.88 }] },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_108_panel_1.png', role: 'scenery', action: 'sway_foliage', relCenterX: -0.36, relHeight: 0.84 },
+      { imageUrl: '/assets/dongho/separated/dh_108_panel_2.png', role: 'scenery', action: 'sway_foliage', relCenterX: -0.12, relHeight: 0.84 },
+      { imageUrl: '/assets/dongho/separated/dh_108_panel_3.png', role: 'scenery', action: 'sway_foliage', relCenterX: 0.12, relHeight: 0.84 },
+      { imageUrl: '/assets/dongho/separated/dh_108_panel_4.png', role: 'scenery', action: 'sway_foliage', relCenterX: 0.36, relHeight: 0.84 },
+    ],
+  },
   dh_109: {
     options: { maxDim: 512, cropRect: { x: 0.045, y: 0.045, w: 0.910, h: 0.910 }, maxSubjects: 3, tolerance: 40, clearCyanSkyBg: true, clearInteriorWhite: 'none', closeSilhouetteRadius: 4, defringePasses: 2, antiAliasEdge: true },
     separatedAssets: [{ imageUrl: '/assets/dongho/separated/dh_109_tay_du_ky.png', role: 'creature', action: 'parade_dance', relCenterX: 0.0, relHeight: 0.82 }],
@@ -348,8 +520,19 @@ const CURATED_1TO1_OVERRIDES: Record<string, CuratedReplacementSpec> = {
       { imageUrl: '/assets/dongho/separated/dh_129_nha_tranh_cay_dua.png', role: 'scenery', action: 'grounded_prop', relCenterX: -0.82, relHeight: 0.66 },
     ],
   },
-  dh_130: { options: { maxDim: 640, cropRect: { x: 0.135, y: 0.048, w: 0.730, h: 0.922 }, maxSubjects: 2, tolerance: 34, clearInteriorWhite: 'none', clearTrappedPockets: false, defringePasses: 2, antiAliasEdge: true } },
-  dh_132: { options: { maxDim: 640, maxSubjects: 4, tolerance: 40, clearFlatPaperSlabs: true, clearInteriorWhite: 'none', closeSilhouetteRadius: 4, defringePasses: 2, antiAliasEdge: true, rectifyScrollPanels: [{ topL: 0.035, topR: 0.185, botL: 0.035, botR: 0.185, topY: 0.075, botY: 0.920 }, { topL: 0.295, topR: 0.435, botL: 0.295, botR: 0.435, topY: 0.075, botY: 0.920 }, { topL: 0.540, topR: 0.705, botL: 0.540, botR: 0.705, topY: 0.075, botY: 0.920 }, { topL: 0.810, topR: 0.970, botL: 0.810, botR: 0.970, topY: 0.075, botY: 0.920 }] } },
+  dh_130: { options: { maxDim: 640, cropRect: { x: 0.135, y: 0.048, w: 0.730, h: 0.922 }, maxSubjects: 2, tolerance: 34, clearInteriorWhite: 'none', clearTrappedPockets: false, defringePasses: 2, antiAliasEdge: true },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_130_ca_chep_vu_mon.png', role: 'creature', action: 'swim', relCenterX: 0.0, relHeight: 0.84 },
+    ],
+  },
+  dh_132: { options: { maxDim: 640, maxSubjects: 4, tolerance: 40, clearFlatPaperSlabs: true, clearInteriorWhite: 'none', closeSilhouetteRadius: 4, defringePasses: 2, antiAliasEdge: true, rectifyScrollPanels: [{ topL: 0.035, topR: 0.185, botL: 0.035, botR: 0.185, topY: 0.075, botY: 0.920 }, { topL: 0.295, topR: 0.435, botL: 0.295, botR: 0.435, topY: 0.075, botY: 0.920 }, { topL: 0.540, topR: 0.705, botL: 0.540, botR: 0.705, topY: 0.075, botY: 0.920 }, { topL: 0.810, topR: 0.970, botL: 0.810, botR: 0.970, topY: 0.075, botY: 0.920 }] },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_132_vase_1.png', role: 'scenery', action: 'grounded_prop', relCenterX: -0.36, relHeight: 0.82 },
+      { imageUrl: '/assets/dongho/separated/dh_132_vase_2.png', role: 'scenery', action: 'grounded_prop', relCenterX: -0.12, relHeight: 0.82 },
+      { imageUrl: '/assets/dongho/separated/dh_132_vase_3.png', role: 'scenery', action: 'grounded_prop', relCenterX: 0.12, relHeight: 0.82 },
+      { imageUrl: '/assets/dongho/separated/dh_132_vase_4.png', role: 'scenery', action: 'grounded_prop', relCenterX: 0.36, relHeight: 0.82 },
+    ],
+  },
   dh_135: {
     options: { maxDim: 512, cropRect: { x: 0.024, y: 0.036, w: 0.952, h: 0.928 }, maxSubjects: 4, tolerance: 38, defringePasses: 2, antiAliasEdge: true },
     separatedAssets: [
@@ -364,7 +547,14 @@ const CURATED_1TO1_OVERRIDES: Record<string, CuratedReplacementSpec> = {
     options: { maxDim: 512, cropRect: { x: 0.044, y: 0.106, w: 0.912, h: 0.818 }, eraseRects: [{ x: 0.24, y: 0.12, w: 0.20, h: 0.24 }], maxSubjects: 4, tolerance: 44, clearFlatPaperSlabs: true, clearInteriorWhite: 'none', closeSilhouetteRadius: 4, defringePasses: 2, antiAliasEdge: true },
     separatedAssets: [{ imageUrl: '/assets/dongho/separated/dh_136_vinh_quy_bai_to.png', role: 'creature', action: 'parade_dance', relCenterX: 0.0, relHeight: 0.78 }],
   },
-  dh_140: { options: { maxDim: 640, maxSubjects: 4, tolerance: 40, clearFlatPaperSlabs: true, clearInteriorWhite: 'none', closeSilhouetteRadius: 4, defringePasses: 2, antiAliasEdge: true, rectifyScrollPanels: [{ topL: 0.028, topR: 0.184, botL: 0.028, botR: 0.184, topY: 0.050, botY: 0.950 }, { topL: 0.282, topR: 0.438, botL: 0.282, botR: 0.438, topY: 0.050, botY: 0.950 }, { topL: 0.536, topR: 0.692, botL: 0.536, botR: 0.692, topY: 0.050, botY: 0.950 }, { topL: 0.792, topR: 0.952, botL: 0.792, botR: 0.952, topY: 0.050, botY: 0.950 }] } },
+  dh_140: { options: { maxDim: 640, maxSubjects: 4, tolerance: 40, clearFlatPaperSlabs: true, clearInteriorWhite: 'none', closeSilhouetteRadius: 4, defringePasses: 2, antiAliasEdge: true, rectifyScrollPanels: [{ topL: 0.028, topR: 0.184, botL: 0.028, botR: 0.184, topY: 0.050, botY: 0.950 }, { topL: 0.282, topR: 0.438, botL: 0.282, botR: 0.438, topY: 0.050, botY: 0.950 }, { topL: 0.536, topR: 0.692, botL: 0.536, botR: 0.692, topY: 0.050, botY: 0.950 }, { topL: 0.792, topR: 0.952, botL: 0.792, botR: 0.952, topY: 0.050, botY: 0.950 }] },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_140_vase_1.png', role: 'scenery', action: 'grounded_prop', relCenterX: -0.36, relHeight: 0.82 },
+      { imageUrl: '/assets/dongho/separated/dh_140_vase_2.png', role: 'scenery', action: 'grounded_prop', relCenterX: -0.12, relHeight: 0.82 },
+      { imageUrl: '/assets/dongho/separated/dh_140_vase_3.png', role: 'scenery', action: 'grounded_prop', relCenterX: 0.12, relHeight: 0.82 },
+      { imageUrl: '/assets/dongho/separated/dh_140_vase_4.png', role: 'scenery', action: 'grounded_prop', relCenterX: 0.36, relHeight: 0.82 },
+    ],
+  },
   dh_142: {
     options: { maxDim: 512, cropRect: { x: 0.118, y: 0.060, w: 0.798, h: 0.860 }, maxSubjects: 4, tolerance: 30, closeSilhouetteRadius: 6, preserveSmallSubjects: true, clearInteriorWhite: 'none', defringePasses: 2, antiAliasEdge: true },
     separatedAssets: [
@@ -385,7 +575,11 @@ const CURATED_1TO1_OVERRIDES: Record<string, CuratedReplacementSpec> = {
       { imageUrl: '/assets/dongho/separated/dh_145_ho_trang.png', role: 'creature', action: 'stroll', relCenterX: 0.34, relHeight: 0.48 },
     ],
   },
-  dh_146: { options: { maxDim: 640, skipFrameDetection: true, cropRect: { x: 0.015, y: 0.020, w: 0.970, h: 0.960 }, eraseRects: [{ x: 0.31, y: 0.02, w: 0.39, h: 0.18 }], maxSubjects: 1, tolerance: 42, clearFlatPaperSlabs: true, clearInteriorWhite: 'none', closeSilhouetteRadius: 6, defringePasses: 2, antiAliasEdge: true } },
+  dh_146: { options: { maxDim: 640, skipFrameDetection: true, cropRect: { x: 0.015, y: 0.020, w: 0.970, h: 0.960 }, eraseRects: [{ x: 0.31, y: 0.02, w: 0.39, h: 0.18 }], maxSubjects: 1, tolerance: 42, clearFlatPaperSlabs: true, clearInteriorWhite: 'none', closeSilhouetteRadius: 6, defringePasses: 2, antiAliasEdge: true },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_146_cay_lua.png', role: 'creature', action: 'work_farm', relCenterX: 0.0, relHeight: 0.84 },
+    ],
+  },
   dh_147: {
     options: { maxDim: 640, maxSubjects: 4, tolerance: 42, clearFlatPaperSlabs: true, clearInteriorWhite: 'none', closeSilhouetteRadius: 4, defringePasses: 2, antiAliasEdge: true, rectifyScrollPanels: [{ topL: 0.042, topR: 0.255, botL: 0.042, botR: 0.255, topY: 0.095, botY: 0.925 }, { topL: 0.268, topR: 0.485, botL: 0.268, botR: 0.485, topY: 0.095, botY: 0.925 }, { topL: 0.502, topR: 0.722, botL: 0.502, botR: 0.722, topY: 0.095, botY: 0.925 }, { topL: 0.738, topR: 0.958, botL: 0.738, botR: 0.958, topY: 0.095, botY: 0.925 }] },
     separatedAssets: [
@@ -437,10 +631,28 @@ const CURATED_1TO1_OVERRIDES: Record<string, CuratedReplacementSpec> = {
       { imageUrl: '/assets/dongho/separated/dh_154_dam_coc_nghich_ngom.png', role: 'creature', action: 'play_duel', relCenterX: -0.78, relHeight: 0.46 },
     ],
   },
-  dh_157: { options: { maxDim: 512, maxSubjects: 2, tolerance: 38, preserveSmallSubjects: true, clearInteriorWhite: 'none', defringePasses: 2, antiAliasEdge: true } },
-  dh_158: { options: { maxDim: 512, maxSubjects: 2, tolerance: 38, clearInteriorWhite: 'none', defringePasses: 2, antiAliasEdge: true } },
-  dh_159: { options: { maxDim: 512, maxSubjects: 2, tolerance: 38, preserveSmallSubjects: true, clearInteriorWhite: 'none', defringePasses: 2, antiAliasEdge: true } },
-  dh_160: { options: { maxDim: 512, maxSubjects: 1, tolerance: 38, clearInteriorWhite: 'none', defringePasses: 2, antiAliasEdge: true } },
+  dh_157: { options: { maxDim: 512, maxSubjects: 2, tolerance: 38, preserveSmallSubjects: true, clearInteriorWhite: 'none', defringePasses: 2, antiAliasEdge: true },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_157_trau_cay.png', role: 'creature', action: 'work_farm', relCenterX: 0.0, relHeight: 0.84 },
+    ],
+  },
+  dh_158: { options: { maxDim: 512, maxSubjects: 2, tolerance: 38, clearInteriorWhite: 'none', defringePasses: 2, antiAliasEdge: true },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_158_huou_sao.png', role: 'creature', action: 'trot_herd', relCenterX: 0.0, relHeight: 0.84 },
+    ],
+  },
+  dh_159: { options: { maxDim: 512, maxSubjects: 2, tolerance: 38, preserveSmallSubjects: true, clearInteriorWhite: 'none', defringePasses: 2, antiAliasEdge: true },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_159_ga_choi.png', role: 'creature', action: 'play_duel', relCenterX: 0.0, relHeight: 0.82 },
+    ],
+  },
+  dh_160: { options: { maxDim: 512, maxSubjects: 1, tolerance: 38, clearInteriorWhite: 'none', defringePasses: 2, antiAliasEdge: true },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_160_banyan_tree.png', role: 'scenery', action: 'sway_foliage', relCenterX: -0.25, relHeight: 0.88 },
+      { imageUrl: '/assets/dongho/separated/dh_160_river_bush.png', role: 'scenery', action: 'sway_foliage', relCenterX: 0.52, relHeight: 0.52 },
+      { imageUrl: '/assets/dongho/separated/dh_160_butterfly.png', role: 'creature', action: 'fly_glide', relCenterX: 0.25, relHeight: 0.24, altitudeOffset: 1.8 },
+    ],
+  },
   dh_161: {
     options: { maxDim: 512, maxSubjects: 1, tolerance: 38, clearInteriorWhite: 'none', defringePasses: 2, antiAliasEdge: true },
     separatedAssets: [
@@ -451,9 +663,22 @@ const CURATED_1TO1_OVERRIDES: Record<string, CuratedReplacementSpec> = {
       { imageUrl: '/assets/dongho/separated/dh_161_cum_nha_lang.png', role: 'scenery', action: 'grounded_prop', relCenterX: 0.82, relHeight: 0.26 },
     ],
   },
-  dh_162: { options: { maxDim: 512, maxSubjects: 1, tolerance: 38, preserveSmallSubjects: true, clearInteriorWhite: 'none', defringePasses: 2, antiAliasEdge: true } },
-  dh_163: { options: { maxDim: 512, maxSubjects: 1, tolerance: 38, preserveSmallSubjects: true, clearInteriorWhite: 'none', defringePasses: 2, antiAliasEdge: true } },
-  dh_164: { options: { maxDim: 512, maxSubjects: 2, tolerance: 38, clearInteriorWhite: 'none', defringePasses: 2, antiAliasEdge: true } },
+  dh_162: { options: { maxDim: 512, maxSubjects: 1, tolerance: 38, preserveSmallSubjects: true, clearInteriorWhite: 'none', defringePasses: 2, antiAliasEdge: true },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_162_banana_clump.png', role: 'scenery', action: 'sway_foliage', relCenterX: -0.18, relHeight: 0.88 },
+      { imageUrl: '/assets/dongho/separated/dh_162_swallows.png', role: 'creature', action: 'fly_glide', relCenterX: 0.24, relHeight: 0.44, altitudeOffset: 2.2 },
+    ],
+  },
+  dh_163: { options: { maxDim: 512, maxSubjects: 1, tolerance: 38, preserveSmallSubjects: true, clearInteriorWhite: 'none', defringePasses: 2, antiAliasEdge: true },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_163_cay_da_co.png', role: 'scenery', action: 'sway_foliage', relCenterX: 0.0, relHeight: 0.88 },
+    ],
+  },
+  dh_164: { options: { maxDim: 512, maxSubjects: 2, tolerance: 38, clearInteriorWhite: 'none', defringePasses: 2, antiAliasEdge: true },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_164_chim_cong.png', role: 'creature', action: 'peck_flock', relCenterX: 0.0, relHeight: 0.84 },
+    ],
+  },
   dh_165: {
     options: { maxDim: 512, maxSubjects: 2, tolerance: 38, preserveSmallSubjects: true, clearFlatPaperSlabs: true, clearInteriorWhite: 'none', defringePasses: 2, antiAliasEdge: true },
     separatedAssets: [
@@ -463,9 +688,24 @@ const CURATED_1TO1_OVERRIDES: Record<string, CuratedReplacementSpec> = {
       { imageUrl: '/assets/dongho/separated/dh_165_cloud_sun.png', role: 'scenery', action: 'float_water', relCenterX: 0.68, relHeight: 0.30, altitudeOffset: 2.3 },
     ],
   },
-  dh_166: { options: { maxDim: 512, maxSubjects: 1, tolerance: 34, clearInteriorWhite: 'none', closeSilhouetteRadius: 5, defringePasses: 2, antiAliasEdge: true } },
-  dh_167: { options: { maxDim: 512, maxSubjects: 1, tolerance: 38, clearInteriorWhite: 'none', defringePasses: 2, antiAliasEdge: true } },
-  dh_168: { options: { maxDim: 512, maxSubjects: 1, tolerance: 38, clearInteriorWhite: 'none', defringePasses: 2, antiAliasEdge: true } },
+  dh_166: { options: { maxDim: 512, maxSubjects: 1, tolerance: 34, clearInteriorWhite: 'none', closeSilhouetteRadius: 5, defringePasses: 2, antiAliasEdge: true },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_166_meo_trang.png', role: 'creature', action: 'stroll', relCenterX: 0.0, relHeight: 0.80 },
+    ],
+  },
+  dh_167: { options: { maxDim: 512, maxSubjects: 1, tolerance: 38, clearInteriorWhite: 'none', defringePasses: 2, antiAliasEdge: true },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_167_trau_ngam_trang.png', role: 'creature', action: 'grounded_prop', relCenterX: 0.0, relHeight: 0.82 },
+    ],
+  },
+  dh_168: { options: { maxDim: 512, maxSubjects: 1, tolerance: 38, clearInteriorWhite: 'none', defringePasses: 2, antiAliasEdge: true },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_168_rain_hut.png', role: 'scenery', action: 'grounded_prop', relCenterX: -0.35, relHeight: 0.82 },
+      { imageUrl: '/assets/dongho/separated/dh_168_rice_stalks.png', role: 'scenery', action: 'sway_foliage', relCenterX: 0.45, relHeight: 0.56 },
+      { imageUrl: '/assets/dongho/separated/dh_168_swallows.png', role: 'creature', action: 'fly_glide', relCenterX: 0.15, relHeight: 0.34, altitudeOffset: 2.2 },
+      { imageUrl: '/assets/dongho/separated/dh_168_rain_cloud.png', role: 'scenery', action: 'fly_glide', relCenterX: -0.15, relHeight: 0.32, altitudeOffset: 3.1 },
+    ],
+  },
   dh_169: {
     options: { maxDim: 512, maxSubjects: 1, tolerance: 38, preserveSmallSubjects: true, clearFlatPaperSlabs: true, clearInteriorWhite: 'none', defringePasses: 2, antiAliasEdge: true },
     separatedAssets: [
@@ -476,7 +716,12 @@ const CURATED_1TO1_OVERRIDES: Record<string, CuratedReplacementSpec> = {
       { imageUrl: '/assets/dongho/separated/dh_169_storm_cloud.png', role: 'scenery', action: 'fly_glide', relCenterX: -0.25, relHeight: 0.24, altitudeOffset: 2.4 },
     ],
   },
-  dh_170: { options: { maxDim: 512, maxSubjects: 1, tolerance: 38, clearInteriorWhite: 'none', defringePasses: 2, antiAliasEdge: true } },
+  dh_170: { options: { maxDim: 512, maxSubjects: 1, tolerance: 38, clearInteriorWhite: 'none', defringePasses: 2, antiAliasEdge: true },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_170_bamboo.png', role: 'scenery', action: 'sway_foliage', relCenterX: -0.22, relHeight: 0.88 },
+      { imageUrl: '/assets/dongho/separated/dh_170_kite.png', role: 'scenery', action: 'fly_glide', relCenterX: 0.24, relHeight: 0.48, altitudeOffset: 3.4 },
+    ],
+  },
   dh_171: {
     options: { maxDim: 640, maxSubjects: 1, tolerance: 36, preserveSmallSubjects: true, clearFlatPaperSlabs: true, clearInteriorWhite: 'none', closeSilhouetteRadius: 4, defringePasses: 2, antiAliasEdge: true },
     separatedAssets: [
@@ -487,7 +732,11 @@ const CURATED_1TO1_OVERRIDES: Record<string, CuratedReplacementSpec> = {
       { imageUrl: '/assets/dongho/separated/dh_171_bamboo.png', role: 'scenery', action: 'sway_foliage', relCenterX: -0.62, relHeight: 0.85 },
     ],
   },
-  dh_172: { options: { maxDim: 512, maxSubjects: 1, tolerance: 34, preserveSmallSubjects: true, clearFlatPaperSlabs: true, clearInteriorWhite: 'none', defringePasses: 2, antiAliasEdge: true } },
+  dh_172: { options: { maxDim: 512, maxSubjects: 1, tolerance: 34, preserveSmallSubjects: true, clearFlatPaperSlabs: true, clearInteriorWhite: 'none', defringePasses: 2, antiAliasEdge: true },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_172_thuyen_moc.png', role: 'creature', action: 'row_boat', relCenterX: 0.0, relHeight: 0.82 },
+    ],
+  },
   dh_173: {
     options: { maxDim: 512, maxSubjects: 1, tolerance: 38, preserveSmallSubjects: true, clearFlatPaperSlabs: true, clearInteriorWhite: 'none', defringePasses: 2, antiAliasEdge: true },
     separatedAssets: [
@@ -498,7 +747,12 @@ const CURATED_1TO1_OVERRIDES: Record<string, CuratedReplacementSpec> = {
       { imageUrl: '/assets/dongho/separated/dh_173_shoulder_pole.png', role: 'scenery', action: 'grounded_prop', relCenterX: 0.68, relHeight: 0.36 },
     ],
   },
-  dh_174: { options: { maxDim: 512, maxSubjects: 3, tolerance: 38, preserveSmallSubjects: true, clearInteriorWhite: 'none', defringePasses: 2, antiAliasEdge: true } },
+  dh_174: { options: { maxDim: 512, maxSubjects: 3, tolerance: 38, preserveSmallSubjects: true, clearInteriorWhite: 'none', defringePasses: 2, antiAliasEdge: true },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_174_herder.png', role: 'creature', action: 'stroll', relCenterX: -0.26, relHeight: 0.78 },
+      { imageUrl: '/assets/dongho/separated/dh_174_buffaloes.png', role: 'creature', action: 'trot_herd', relCenterX: 0.16, relHeight: 0.64 },
+    ],
+  },
   dh_175: {
     options: { maxDim: 512, maxSubjects: 1, tolerance: 38, preserveSmallSubjects: true, clearFlatPaperSlabs: true, clearInteriorWhite: 'none', defringePasses: 2, antiAliasEdge: true },
     separatedAssets: [
@@ -519,8 +773,16 @@ const CURATED_1TO1_OVERRIDES: Record<string, CuratedReplacementSpec> = {
       { imageUrl: '/assets/dongho/separated/dh_176_brick_pillar.png', role: 'scenery', action: 'grounded_prop', relCenterX: 0.18, relHeight: 0.42 },
     ],
   },
-  dh_177: { options: { maxDim: 512, maxSubjects: 2, tolerance: 38, preserveSmallSubjects: true, clearFlatPaperSlabs: true, clearInteriorWhite: 'none', defringePasses: 2, antiAliasEdge: true } },
-  dh_178: { options: { maxDim: 512, maxSubjects: 1, tolerance: 38, clearInteriorWhite: 'none', defringePasses: 2, antiAliasEdge: true } },
+  dh_177: { options: { maxDim: 512, maxSubjects: 2, tolerance: 38, preserveSmallSubjects: true, clearFlatPaperSlabs: true, clearInteriorWhite: 'none', defringePasses: 2, antiAliasEdge: true },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_177_chim_en_long.png', role: 'scenery', action: 'sway_foliage', relCenterX: 0.0, relHeight: 0.82 },
+    ],
+  },
+  dh_178: { options: { maxDim: 512, maxSubjects: 1, tolerance: 38, clearInteriorWhite: 'none', defringePasses: 2, antiAliasEdge: true },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_178_binh_hoa_buoi.png', role: 'scenery', action: 'sway_foliage', relCenterX: 0.0, relHeight: 0.84 },
+    ],
+  },
   dh_179: {
     options: { maxDim: 640, eraseRects: [{ x: 0.0, y: 0.89, w: 0.18, h: 0.11 }], maxSubjects: 4, tolerance: 38, clearFlatPaperSlabs: true, clearInteriorWhite: 'none', closeSilhouetteRadius: 4, defringePasses: 2, antiAliasEdge: true },
     separatedAssets: [
@@ -550,8 +812,16 @@ const CURATED_1TO1_OVERRIDES: Record<string, CuratedReplacementSpec> = {
       { imageUrl: '/assets/dongho/separated/dh_183_panel_pine_deer.png', role: 'scenery', action: 'sway_foliage', relCenterX: 0.72, relHeight: 0.92 },
     ],
   },
-  dh_185: { options: { maxDim: 512, cropRect: { x: 0.055, y: 0.045, w: 0.890, h: 0.910 }, maxSubjects: 4, tolerance: 38, defringePasses: 2, antiAliasEdge: true } },
-  dh_188: { options: { maxDim: 768, maxSubjects: 4, tolerance: 36, clearInteriorWhite: 'none', closeSilhouetteRadius: 5, defringePasses: 2, antiAliasEdge: true, rectifyScrollPanels: [{ topL: 0.030, topR: 0.200, botL: 0.030, botR: 0.200, topY: 0.290, botY: 0.820 }, { topL: 0.275, topR: 0.475, botL: 0.275, botR: 0.475, topY: 0.290, botY: 0.820 }, { topL: 0.550, topR: 0.720, botL: 0.550, botR: 0.720, topY: 0.290, botY: 0.820 }, { topL: 0.790, topR: 0.965, botL: 0.790, botR: 0.965, topY: 0.290, botY: 0.820 }] } },
+  dh_185: { options: { maxDim: 512, cropRect: { x: 0.055, y: 0.045, w: 0.890, h: 0.910 }, maxSubjects: 4, tolerance: 38, defringePasses: 2, antiAliasEdge: true },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_185_coc_nhai.png', role: 'creature', action: 'stroll', relCenterX: 0.0, relHeight: 0.80 },
+    ],
+  },
+  dh_188: { options: { maxDim: 768, maxSubjects: 4, tolerance: 36, clearInteriorWhite: 'none', closeSilhouetteRadius: 5, defringePasses: 2, antiAliasEdge: true, rectifyScrollPanels: [{ topL: 0.030, topR: 0.200, botL: 0.030, botR: 0.200, topY: 0.290, botY: 0.820 }, { topL: 0.275, topR: 0.475, botL: 0.275, botR: 0.475, topY: 0.290, botY: 0.820 }, { topL: 0.550, topR: 0.720, botL: 0.550, botR: 0.720, topY: 0.290, botY: 0.820 }, { topL: 0.790, topR: 0.965, botL: 0.790, botR: 0.965, topY: 0.290, botY: 0.820 }] },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_188_to_nu_4.png', role: 'creature', action: 'parade_dance', relCenterX: 0.0, relHeight: 0.82 },
+    ],
+  },
   dh_191: {
     options: { maxDim: 512, cropRect: { x: 0.106, y: 0.036, w: 0.788, h: 0.928 }, eraseRects: [{ x: 0.0, y: 0.89, w: 0.18, h: 0.11 }], maxSubjects: 4, tolerance: 42, clearFlatPaperSlabs: true, clearInteriorWhite: 'none', closeSilhouetteRadius: 4, defringePasses: 2, antiAliasEdge: true },
     separatedAssets: [
@@ -572,30 +842,65 @@ const CURATED_1TO1_OVERRIDES: Record<string, CuratedReplacementSpec> = {
       { imageUrl: '/assets/dongho/separated/dh_192_school_facade.png', role: 'scenery', action: 'grounded_prop', relCenterX: 0.76, relHeight: 0.92 },
     ],
   },
-  dh_196: { options: { maxDim: 768, cropRect: { x: 0.104, y: 0.135, w: 0.790, h: 0.722 }, eraseRects: [{ x: 0.34, y: 0.0, w: 0.28, h: 0.16 }], maxSubjects: 4, tolerance: 44, clearFlatPaperSlabs: true, clearInteriorWhite: 'none', closeSilhouetteRadius: 4, defringePasses: 2, antiAliasEdge: true } },
-  dh_198: { options: { maxDim: 640, cropRect: { x: 0.125, y: 0.112, w: 0.742, h: 0.722 }, eraseRects: [{ x: 0.58, y: 0.30, w: 0.09, h: 0.14 }], maxSubjects: 4, tolerance: 44, clearFlatPaperSlabs: true, clearInteriorWhite: 'none', closeSilhouetteRadius: 4, defringePasses: 2, antiAliasEdge: true } },
+  dh_196: { options: { maxDim: 768, cropRect: { x: 0.104, y: 0.135, w: 0.790, h: 0.722 }, eraseRects: [{ x: 0.34, y: 0.0, w: 0.28, h: 0.16 }], maxSubjects: 4, tolerance: 44, clearFlatPaperSlabs: true, clearInteriorWhite: 'none', closeSilhouetteRadius: 4, defringePasses: 2, antiAliasEdge: true },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_196_rong_luon_196.png', role: 'creature', action: 'parade_dance', relCenterX: 0.0, relHeight: 0.88 },
+    ],
+  },
+  dh_198: { options: { maxDim: 640, cropRect: { x: 0.125, y: 0.112, w: 0.742, h: 0.722 }, eraseRects: [{ x: 0.58, y: 0.30, w: 0.09, h: 0.14 }], maxSubjects: 4, tolerance: 44, clearFlatPaperSlabs: true, clearInteriorWhite: 'none', closeSilhouetteRadius: 4, defringePasses: 2, antiAliasEdge: true },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_198_dam_cuoi_198.png', role: 'creature', action: 'parade_dance', relCenterX: 0.0, relHeight: 0.86 },
+    ],
+  },
 
   // --- CLEAN TRANSPARENT CUTOUTS (ISOLATED MOTIFS, ANIMALS, FIGURES, PROCESSIONS) ---
   // Keep flying bees in Cóc Kiện Trời intact while cropping thin outer border lines & top-right cloud stub
   // Clean borderless cutouts (no keepFullFrame, no wooden scroll frames)
-  dh_006: { options: { maxDim: 512, cropRect: { x: 0.040, y: 0.030, w: 0.920, h: 0.930 }, maxSubjects: 1, tolerance: 38, defringePasses: 2, antiAliasEdge: true } },
+  dh_006: { options: { maxDim: 512, cropRect: { x: 0.040, y: 0.030, w: 0.920, h: 0.930 }, maxSubjects: 1, tolerance: 38, defringePasses: 2, antiAliasEdge: true },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_006_ba_trieu_clean.png', role: 'creature', action: 'parade_dance', relCenterX: 0.0, relHeight: 0.88 },
+    ],
+  },
   dh_011: {
     options: { maxDim: 512, cropRect: { x: 0.040, y: 0.030, w: 0.920, h: 0.895 }, maxSubjects: 4, tolerance: 38, defringePasses: 2, antiAliasEdge: true },
     separatedAssets: [{ imageUrl: '/assets/dongho/separated/dh_011_dan_ga.png', role: 'creature', action: 'peck_flock', relCenterX: 0.0, relHeight: 0.72 }],
   },
-  dh_012: { options: { maxDim: 640, cropRect: { x: 0.030, y: 0.030, w: 0.940, h: 0.940 }, eraseRects: [{ x: 0.34, y: 0.0, w: 0.28, h: 0.16 }], maxSubjects: 4, tolerance: 44, clearFlatPaperSlabs: true, clearInteriorWhite: 'none', closeSilhouetteRadius: 4, defringePasses: 2, antiAliasEdge: true } },
-  // Tight inside black horizontal frames (0.186..0.814); protect wrestler torso while clearing peach arm triangle
-  dh_008: { options: { maxDim: 640, cropRect: { x: 0.04, y: 0.186, w: 0.92, h: 0.626 }, tolerance: 34, maxSubjects: 1, clearInteriorWhite: 'none', clearTrappedPockets: false, preserveSmallSubjects: true, closeSilhouetteRadius: 6, defringePasses: 2, antiAliasEdge: true } },
+  dh_012: {
+    options: { maxDim: 640, cropRect: { x: 0.030, y: 0.030, w: 0.940, h: 0.940 }, eraseRects: [{ x: 0.34, y: 0.0, w: 0.28, h: 0.16 }], maxSubjects: 4, tolerance: 44, clearFlatPaperSlabs: true, clearInteriorWhite: 'none', closeSilhouetteRadius: 4, defringePasses: 2, antiAliasEdge: true },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_012_dragon_parade.png', role: 'creature', action: 'parade_dance', relCenterX: 0.0, relHeight: 0.86 },
+    ],
+  },
+  // Clean borderless wrestlers from verified white-bg separation + upper pair
+  dh_008: {
+    options: { maxDim: 640, cropRect: { x: 0.04, y: 0.186, w: 0.92, h: 0.626 }, tolerance: 34, maxSubjects: 1, clearInteriorWhite: 'none', clearTrappedPockets: false, preserveSmallSubjects: true, closeSilhouetteRadius: 6, defringePasses: 2, antiAliasEdge: true },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_008_wrestlers_clean.png', role: 'creature', action: 'play_duel', relCenterX: -0.35, relHeight: 0.78 },
+      { imageUrl: '/assets/dongho/separated/dh_008_wrestlers_upper.png', role: 'creature', action: 'play_duel', relCenterX: 0.42, relHeight: 0.72 },
+    ],
+  },
   dh_016: {
     options: { maxDim: 640, skipFrameDetection: true, eraseRects: [{ x: 0.04, y: 0.03, w: 0.50, h: 0.31 }, { x: 0.54, y: 0.04, w: 0.28, h: 0.22 }], tolerance: 58, extraBgWarmWhite: true, allowWovenPaperBg: true, clearInteriorWhite: 'none', closeSilhouetteRadius: 5, erodeFringePasses: 1, defringePasses: 3, antiAliasEdge: true, maxSubjects: 1 },
     separatedAssets: [
       { imageUrl: '/assets/dongho/separated/dh_016_rooster.png', role: 'creature', action: 'peck_flock', relCenterX: 0.0, relHeight: 0.94 },
     ],
   },
-  dh_020: { options: { maxDim: 640, eraseRects: [{ x: 0.68, y: 0.0, w: 0.32, h: 0.44 }], tolerance: 36, clearInteriorWhite: 'none', defringePasses: 2, antiAliasEdge: true, maxSubjects: 1 } },
-  dh_021: { options: { maxDim: 480, eraseRects: [{ x: 0.0, y: 0.0, w: 0.44, h: 0.36 }], maxSubjects: 1 } },
+  dh_020: { options: { maxDim: 640, eraseRects: [{ x: 0.68, y: 0.0, w: 0.32, h: 0.44 }], tolerance: 36, clearInteriorWhite: 'none', defringePasses: 2, antiAliasEdge: true, maxSubjects: 1 },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_020_hung_dua.png', role: 'creature', action: 'play_duel', relCenterX: 0.0, relHeight: 0.86 },
+    ],
+  },
+  dh_021: { options: { maxDim: 480, eraseRects: [{ x: 0.0, y: 0.0, w: 0.44, h: 0.36 }], maxSubjects: 1 },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_021_muc_dong_dieu.png', role: 'creature', action: 'trot_herd', relCenterX: 0.0, relHeight: 0.84 },
+    ],
+  },
   // Buffalo & flute boy on aged tan paper: calligraphy erase strictly at x>=0.75 so curved buffalo horn stays 100% intact with zero box halo!
-  dh_022: { options: { maxDim: 640, cropRect: { x: 0.055, y: 0.030, w: 0.890, h: 0.940 }, maxSubjects: 1, tolerance: 46, clearFlatPaperSlabs: true, clearInteriorWhite: 'none', closeSilhouetteRadius: 5, defringePasses: 2, antiAliasEdge: true } },
+  dh_022: { options: { maxDim: 640, cropRect: { x: 0.055, y: 0.030, w: 0.890, h: 0.940 }, maxSubjects: 1, tolerance: 46, clearFlatPaperSlabs: true, clearInteriorWhite: 'none', closeSilhouetteRadius: 5, defringePasses: 2, antiAliasEdge: true },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_022_chan_trau_sao.png', role: 'creature', action: 'trot_herd', relCenterX: 0.0, relHeight: 0.84 },
+    ],
+  },
   dh_023: {
     options: { maxDim: 480, eraseRects: [{ x: 0.70, y: 0.0, w: 0.30, h: 0.31 }], maxSubjects: 1 },
     separatedAssets: [{ imageUrl: '/assets/dongho/separated/dh_023_vinh_hoa.png', role: 'creature', action: 'parade_dance', relCenterX: 0.0, relHeight: 0.85 }],
@@ -612,7 +917,13 @@ const CURATED_1TO1_OVERRIDES: Record<string, CuratedReplacementSpec> = {
     options: { maxDim: 480, tolerance: 30, maxSubjects: 1, clearInteriorWhite: 'none', preserveSmallSubjects: true, defringePasses: 2, seedBgPoints: [{ x: 0.60, y: 0.82, tol: 28 }, { x: 0.65, y: 0.84, tol: 28 }] },
     separatedAssets: [{ imageUrl: '/assets/dongho/separated/dh_025_ca_chep_sen.png', role: 'creature', action: 'swim', relCenterX: 0.0, relHeight: 0.78 }],
   },
-  dh_026: { options: { maxDim: 640, eraseRects: [{ x: 0.0, y: 0.0, w: 0.29, h: 0.54 }], tolerance: 38, clearInteriorWhite: 'none', defringePasses: 2, antiAliasEdge: true, maxSubjects: 1 } },
+  dh_026: { options: { maxDim: 640, eraseRects: [{ x: 0.0, y: 0.0, w: 0.29, h: 0.54 }], tolerance: 38, clearInteriorWhite: 'none', defringePasses: 2, antiAliasEdge: true, maxSubjects: 1 },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_026_wife_scissors.png', role: 'creature', action: 'play_duel', relCenterX: -0.58, relHeight: 0.78 },
+      { imageUrl: '/assets/dongho/separated/dh_026_couple_pillar.png', role: 'creature', action: 'play_duel', relCenterX: 0.05, relHeight: 0.82 },
+      { imageUrl: '/assets/dongho/separated/dh_026_running_child.png', role: 'creature', action: 'stroll', relCenterX: 0.64, relHeight: 0.56 },
+    ],
+  },
   dh_027: {
     options: { maxDim: 640, eraseRects: [{ x: 0.04, y: 0.02, w: 0.155, h: 0.23 }], tolerance: 36, clearInteriorWhite: 'none', closeSilhouetteRadius: 5, defringePasses: 3, antiAliasEdge: true, maxSubjects: 1 },
     separatedAssets: [{ imageUrl: '/assets/dongho/separated/dh_027_em_be_om_vit.png', role: 'creature', action: 'grounded_prop', relCenterX: 0.0, relHeight: 0.85 }],
@@ -629,9 +940,23 @@ const CURATED_1TO1_OVERRIDES: Record<string, CuratedReplacementSpec> = {
       { imageUrl: '/assets/dongho/separated/dh_033_dai_cat_plaque.png', role: 'scenery', action: 'grounded_prop', relCenterX: -0.58, relHeight: 0.46 },
     ],
   },
-  dh_034: { options: { maxDim: 768, cropRect: { x: 0.140, y: 0.014, w: 0.745, h: 0.818 }, eraseRects: [{ x: 0.0, y: 0.0, w: 0.30, h: 0.42 }], maxSubjects: 4, tolerance: 42, clearFlatPaperSlabs: true, clearInteriorWhite: 'none', closeSilhouetteRadius: 4, defringePasses: 2, antiAliasEdge: true } },
-  dh_035: { options: { maxDim: 768, cropRect: { x: 0.190, y: 0.018, w: 0.775, h: 0.814 }, eraseRects: [{ x: 0.70, y: 0.0, w: 0.30, h: 0.44 }], maxSubjects: 1, tolerance: 36, clearInteriorWhite: 'none', defringePasses: 2, antiAliasEdge: true } },
-  dh_036: { options: { maxDim: 768, cropRect: { x: 0.268, y: 0.166, w: 0.524, h: 0.668 }, maxSubjects: 1, tolerance: 36, clearFlatPaperSlabs: true, clearInteriorWhite: 'none', closeSilhouetteRadius: 5, protectPolygons: [[{ x: 0.34, y: 0.01 }, { x: 0.76, y: 0.01 }, { x: 0.76, y: 0.24 }, { x: 0.34, y: 0.24 }]], defringePasses: 2, antiAliasEdge: true } },
+  dh_034: { options: { maxDim: 768, cropRect: { x: 0.140, y: 0.014, w: 0.745, h: 0.818 }, eraseRects: [{ x: 0.0, y: 0.0, w: 0.30, h: 0.42 }], maxSubjects: 4, tolerance: 42, clearFlatPaperSlabs: true, clearInteriorWhite: 'none', closeSilhouetteRadius: 4, defringePasses: 2, antiAliasEdge: true },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_026_wife_scissors.png', role: 'creature', action: 'play_duel', relCenterX: -0.58, relHeight: 0.78 },
+      { imageUrl: '/assets/dongho/separated/dh_026_couple_pillar.png', role: 'creature', action: 'play_duel', relCenterX: 0.05, relHeight: 0.82 },
+      { imageUrl: '/assets/dongho/separated/dh_026_running_child.png', role: 'creature', action: 'stroll', relCenterX: 0.64, relHeight: 0.56 },
+    ],
+  },
+  dh_035: { options: { maxDim: 768, cropRect: { x: 0.190, y: 0.018, w: 0.775, h: 0.814 }, eraseRects: [{ x: 0.70, y: 0.0, w: 0.30, h: 0.44 }], maxSubjects: 1, tolerance: 36, clearInteriorWhite: 'none', defringePasses: 2, antiAliasEdge: true },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_035_hung_dua_co.png', role: 'creature', action: 'play_duel', relCenterX: 0.0, relHeight: 0.86 },
+    ],
+  },
+  dh_036: { options: { maxDim: 768, cropRect: { x: 0.268, y: 0.166, w: 0.524, h: 0.668 }, maxSubjects: 1, tolerance: 36, clearFlatPaperSlabs: true, clearInteriorWhite: 'none', closeSilhouetteRadius: 5, protectPolygons: [[{ x: 0.34, y: 0.01 }, { x: 0.76, y: 0.01 }, { x: 0.76, y: 0.24 }, { x: 0.34, y: 0.24 }]], defringePasses: 2, antiAliasEdge: true },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_036_ly_ngu.png', role: 'creature', action: 'swim', relCenterX: 0.0, relHeight: 0.86 },
+    ],
+  },
   dh_037: {
     options: { maxDim: 640, maxSubjects: 1, tolerance: 36, clearInteriorWhite: 'none', defringePasses: 2, antiAliasEdge: true },
     separatedAssets: [
@@ -679,7 +1004,11 @@ const CURATED_1TO1_OVERRIDES: Record<string, CuratedReplacementSpec> = {
     options: { maxDim: 480, cropRect: { x: 0.06, y: 0.03, w: 0.88, h: 0.94 }, eraseRects: [{ x: 0.0, y: 0.68, w: 0.19, h: 0.26 }], tolerance: 34, maxSubjects: 1, clearInteriorWhite: 'none', closeSilhouetteRadius: 6, defringePasses: 2 },
     separatedAssets: [{ imageUrl: '/assets/dongho/separated/dh_048_dinh_tai_tuong_vuong.png', role: 'creature', action: 'grounded_prop', relCenterX: 0.0, relHeight: 0.85 }],
   },
-  dh_042: { options: { maxDim: 480, cropRect: { x: 0.138, y: 0.168, w: 0.742, h: 0.664 }, tolerance: 38, maxSubjects: 1, clearFlatPaperSlabs: true, clearInteriorWhite: 'none', closeSilhouetteRadius: 4, defringePasses: 2, antiAliasEdge: true } },
+  dh_042: { options: { maxDim: 480, cropRect: { x: 0.138, y: 0.168, w: 0.742, h: 0.664 }, tolerance: 38, maxSubjects: 1, clearFlatPaperSlabs: true, clearInteriorWhite: 'none', closeSilhouetteRadius: 4, defringePasses: 2, antiAliasEdge: true },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_042_hoi_du.png', role: 'creature', action: 'parade_dance', relCenterX: 0.0, relHeight: 0.86 },
+    ],
+  },
   dh_050: {
     options: { maxDim: 640, cropRect: { x: 0.176, y: 0.178, w: 0.650, h: 0.646 }, eraseRects: [{ x: 0.80, y: 0.0, w: 0.20, h: 0.98 }], maxSubjects: 1, tolerance: 42, clearInteriorWhite: 'none', closeSilhouetteRadius: 5, defringePasses: 2, antiAliasEdge: true },
     separatedAssets: [
@@ -693,7 +1022,11 @@ const CURATED_1TO1_OVERRIDES: Record<string, CuratedReplacementSpec> = {
     options: { maxDim: 640, cropRect: { x: 0.165, y: 0.275, w: 0.675, h: 0.465 }, eraseRects: [{ x: 0.43, y: 0.0, w: 0.15, h: 0.40 }], maxSubjects: 2, tolerance: 36, clearInteriorWhite: 'none', clearTrappedPockets: false, closeSilhouetteRadius: 5, protectPolygons: [[{ x: 0.02, y: 0.64 }, { x: 0.98, y: 0.64 }, { x: 0.98, y: 0.98 }, { x: 0.02, y: 0.98 }]], defringePasses: 2, antiAliasEdge: true },
     separatedAssets: [{ imageUrl: '/assets/dongho/separated/dh_051_doi_em_be.png', role: 'creature', action: 'grounded_prop', relCenterX: 0.0, relHeight: 0.62 }],
   },
-  dh_052: { options: { maxDim: 768, cropRect: { x: 0.180, y: 0.156, w: 0.640, h: 0.674 }, eraseRects: [{ x: 0.0, y: 0.0, w: 0.34, h: 0.36 }], maxSubjects: 2, tolerance: 38, clearFlatPaperSlabs: true, clearInteriorWhite: 'none', closeSilhouetteRadius: 4, defringePasses: 2, antiAliasEdge: true } },
+  dh_052: { options: { maxDim: 768, cropRect: { x: 0.180, y: 0.156, w: 0.640, h: 0.674 }, eraseRects: [{ x: 0.0, y: 0.0, w: 0.34, h: 0.36 }], maxSubjects: 2, tolerance: 38, clearFlatPaperSlabs: true, clearInteriorWhite: 'none', closeSilhouetteRadius: 4, defringePasses: 2, antiAliasEdge: true },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_052_ba_nguyet.png', role: 'creature', action: 'grounded_prop', relCenterX: 0.0, relHeight: 0.86 },
+    ],
+  },
   dh_053: {
     options: { maxDim: 480, cropRect: { x: 0.03, y: 0.03, w: 0.94, h: 0.94 }, protectPolygons: [[{ x: 0.39, y: 0.15 }, { x: 0.60, y: 0.15 }, { x: 0.60, y: 0.34 }, { x: 0.39, y: 0.34 }]], tolerance: 40, maxSubjects: 1, clearInteriorWhite: 'none', closeSilhouetteRadius: 4, defringePasses: 2, postSeedBgPoints: [{ x: 0.36, y: 0.16, tol: 38 }, { x: 0.64, y: 0.16, tol: 38 }, { x: 0.36, y: 0.27, tol: 38 }, { x: 0.66, y: 0.24, tol: 42, ignoreBarrier: true }, { x: 0.68, y: 0.28, tol: 42, ignoreBarrier: true }, { x: 0.24, y: 0.36, tol: 38 }, { x: 0.76, y: 0.36, tol: 38 }, { x: 0.26, y: 0.90, tol: 38 }, { x: 0.74, y: 0.90, tol: 38 }] },
     separatedAssets: [
@@ -704,7 +1037,11 @@ const CURATED_1TO1_OVERRIDES: Record<string, CuratedReplacementSpec> = {
     options: { maxDim: 640, cropRect: { x: 0.04, y: 0.04, w: 0.92, h: 0.88 }, eraseRects: [{ x: 0.42, y: 0.96, w: 0.20, h: 0.04 }], tolerance: 38, maxSubjects: 1, clearInteriorWhite: 'all', closeSilhouetteRadius: 4, erodeFringePasses: 1, defringePasses: 3, antiAliasEdge: true },
     separatedAssets: [{ imageUrl: '/assets/dongho/separated/dh_059_ga_trong_hoa_hong.png', role: 'creature', action: 'peck_flock', relCenterX: 0.0, relHeight: 0.78 }],
   },
-  dh_062: { options: { maxDim: 480, cropRect: { x: 0.232, y: 0.344, w: 0.526, h: 0.352 }, tolerance: 34, maxSubjects: 1, clearInteriorWhite: 'none', defringePasses: 2 } },
+  dh_062: { options: { maxDim: 480, cropRect: { x: 0.232, y: 0.344, w: 0.526, h: 0.352 }, tolerance: 34, maxSubjects: 1, clearInteriorWhite: 'none', defringePasses: 2 },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_062_dau_vat_co.png', role: 'creature', action: 'play_duel', relCenterX: 0.0, relHeight: 0.82 },
+    ],
+  },
   dh_018: {
     options: { maxDim: 512, maxSubjects: 1 },
     separatedAssets: [{ imageUrl: '/assets/dongho/separated/dh_018_dan_lon_tim.png', role: 'creature', action: 'trot_herd', relCenterX: 0.0, relHeight: 0.68 }],
@@ -741,7 +1078,11 @@ const CURATED_1TO1_OVERRIDES: Record<string, CuratedReplacementSpec> = {
     options: { maxDim: 512, maxSubjects: 1 },
     separatedAssets: [{ imageUrl: '/assets/dongho/separated/dh_121_lon_am_duong.png', role: 'creature', action: 'stroll', relCenterX: 0.0, relHeight: 0.65 }],
   },
-  dh_074: { options: { maxDim: 768, cropRect: { x: 0.180, y: 0.040, w: 0.640, h: 0.920 }, eraseRects: [{ x: 0.0, y: 0.78, w: 0.34, h: 0.22 }], maxSubjects: 1, tolerance: 36, clearInteriorWhite: 'none', defringePasses: 2, antiAliasEdge: true } },
+  dh_074: { options: { maxDim: 768, cropRect: { x: 0.180, y: 0.040, w: 0.640, h: 0.920 }, eraseRects: [{ x: 0.0, y: 0.78, w: 0.34, h: 0.22 }], maxSubjects: 1, tolerance: 36, clearInteriorWhite: 'none', defringePasses: 2, antiAliasEdge: true },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_074_con_ho.png', role: 'creature', action: 'trot_herd', relCenterX: 0.0, relHeight: 0.86 },
+    ],
+  },
   dh_075: {
     options: { maxDim: 640, cropRect: { x: 0.218, y: 0.242, w: 0.562, h: 0.514 }, eraseRects: [{ x: 0.43, y: 0.0, w: 0.15, h: 0.40 }], maxSubjects: 2, tolerance: 36, clearInteriorWhite: 'none', clearTrappedPockets: false, closeSilhouetteRadius: 5, protectPolygons: [[{ x: 0.02, y: 0.64 }, { x: 0.98, y: 0.64 }, { x: 0.98, y: 0.98 }, { x: 0.02, y: 0.98 }]], defringePasses: 2, antiAliasEdge: true },
     separatedAssets: [{ imageUrl: '/assets/dongho/separated/dh_075_doi_em_be_rua.png', role: 'creature', action: 'grounded_prop', relCenterX: 0.0, relHeight: 0.62 }],
@@ -750,7 +1091,11 @@ const CURATED_1TO1_OVERRIDES: Record<string, CuratedReplacementSpec> = {
     options: { maxDim: 480, tolerance: 38, maxSubjects: 1, clearInteriorWhite: 'voids', clearTrappedPockets: true, defringePasses: 2, seedBgPoints: [{ x: 0.57, y: 0.56, tol: 30 }, { x: 0.39, y: 0.72, tol: 30 }, { x: 0.78, y: 0.85, tol: 30 }] },
     separatedAssets: [{ imageUrl: '/assets/dongho/separated/dh_077_dan_ga_me_con.png', role: 'creature', action: 'peck_flock', relCenterX: 0.0, relHeight: 0.72 }],
   },
-  dh_061: { options: { maxDim: 640, cropRect: { x: 0.01, y: 0.02, w: 0.98, h: 0.96 }, eraseRects: [{ x: 0.0, y: 0.0, w: 0.32, h: 0.42 }, { x: 0.80, y: 0.84, w: 0.14, h: 0.16 }], tolerance: 30, maxSubjects: 1, preserveSmallSubjects: true, clearInteriorWhite: 'none', closeSilhouetteRadius: 5, defringePasses: 2, antiAliasEdge: true } },
+  dh_061: { options: { maxDim: 640, cropRect: { x: 0.01, y: 0.02, w: 0.98, h: 0.96 }, eraseRects: [{ x: 0.0, y: 0.0, w: 0.32, h: 0.42 }, { x: 0.80, y: 0.84, w: 0.14, h: 0.16 }], tolerance: 30, maxSubjects: 1, preserveSmallSubjects: true, clearInteriorWhite: 'none', closeSilhouetteRadius: 5, defringePasses: 2, antiAliasEdge: true },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_061_thu_hung_ga.png', role: 'creature', action: 'peck_flock', relCenterX: 0.0, relHeight: 0.82 },
+    ],
+  },
   dh_078: {
     options: { maxDim: 480, cropRect: { x: 0.03, y: 0.05, w: 0.94, h: 0.88 }, tolerance: 34, maxSubjects: 1, clearInteriorWhite: 'none', closeSilhouetteRadius: 3, defringePasses: 3, antiAliasEdge: true, postSeedBgPoints: [{ x: 0.48, y: 0.88, tol: 34, ignoreBarrier: true }, { x: 0.38, y: 0.90, tol: 34, ignoreBarrier: true }, { x: 0.58, y: 0.88, tol: 34, ignoreBarrier: true }, { x: 0.64, y: 0.90, tol: 34, ignoreBarrier: true }, { x: 0.54, y: 0.76, tol: 34, ignoreBarrier: true }, { x: 0.20, y: 0.93, tol: 34, ignoreBarrier: true }, { x: 0.82, y: 0.93, tol: 34, ignoreBarrier: true }] },
     separatedAssets: [{ imageUrl: '/assets/dongho/separated/dh_078_dan_lon_am_duong.png', role: 'creature', action: 'trot_herd', relCenterX: 0.0, relHeight: 0.65 }],
@@ -771,12 +1116,32 @@ const CURATED_1TO1_OVERRIDES: Record<string, CuratedReplacementSpec> = {
       { imageUrl: '/assets/dongho/separated/dh_084_keo_co.png', role: 'creature', action: 'play_duel', relCenterX: 0.0, relHeight: 0.72 },
     ],
   },
-  dh_085: { options: { maxDim: 480, eraseRects: [{ x: 0.42, y: 0.73, w: 0.16, h: 0.08 }], maxSubjects: 1 } },
+  dh_085: { options: { maxDim: 480, eraseRects: [{ x: 0.42, y: 0.73, w: 0.16, h: 0.08 }], maxSubjects: 1 },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_085_ma_dao.png', role: 'creature', action: 'trot_herd', relCenterX: 0.0, relHeight: 0.86 },
+    ],
+  },
   // Match passing twin dh_187: vivid orange seeds ignore barrier while protecting white dancer robes
-  dh_090: { options: { maxDim: 480, cropRect: { x: 0.08, y: 0.10, w: 0.84, h: 0.80 }, eraseRects: [{ x: 0.36, y: 0.06, w: 0.22, h: 0.44 }], tolerance: 36, maxSubjects: 1, clearInteriorWhite: 'none' } },
-  dh_094: { options: { maxDim: 480, cropRect: { x: 0.10, y: 0.14, w: 0.80, h: 0.76 }, eraseRects: [{ x: 0.0, y: 0.0, w: 0.56, h: 0.17 }], tolerance: 36, maxSubjects: 1, clearInteriorWhite: 'voids', clearTrappedPockets: true, defringePasses: 3, antiAliasEdge: true, seedBgPoints: [{ x: 0.32, y: 0.78, tol: 22 }, { x: 0.68, y: 0.78, tol: 22 }, { x: 0.50, y: 0.76, tol: 22 }] } },
-  dh_095: { options: { maxDim: 640, eraseRects: [{ x: 0.0, y: 0.0, w: 0.33, h: 0.45 }, { x: 0.14, y: 0.84, w: 0.32, h: 0.16 }, { x: 0.24, y: 0.88, w: 0.22, h: 0.12 }], clearInteriorWhite: 'none', defringePasses: 2, antiAliasEdge: true, maxSubjects: 1 } },
-  dh_097: { options: { maxDim: 640, cropRect: { x: 0.145, y: 0.130, w: 0.710, h: 0.745 }, eraseRects: [{ x: 0.68, y: 0.14, w: 0.26, h: 0.36 }], maxSubjects: 2, tolerance: 38, clearInteriorWhite: 'none', defringePasses: 2, antiAliasEdge: true } },
+  dh_090: { options: { maxDim: 480, cropRect: { x: 0.08, y: 0.10, w: 0.84, h: 0.80 }, eraseRects: [{ x: 0.36, y: 0.06, w: 0.22, h: 0.44 }], tolerance: 36, maxSubjects: 1, clearInteriorWhite: 'none' },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_090_be_om_coc_bong.png', role: 'creature', action: 'grounded_prop', relCenterX: 0.0, relHeight: 0.82 },
+    ],
+  },
+  dh_094: { options: { maxDim: 480, cropRect: { x: 0.10, y: 0.14, w: 0.80, h: 0.76 }, eraseRects: [{ x: 0.0, y: 0.0, w: 0.56, h: 0.17 }], tolerance: 36, maxSubjects: 1, clearInteriorWhite: 'voids', clearTrappedPockets: true, defringePasses: 3, antiAliasEdge: true, seedBgPoints: [{ x: 0.32, y: 0.78, tol: 22 }, { x: 0.68, y: 0.78, tol: 22 }, { x: 0.50, y: 0.76, tol: 22 }] },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_094_xe_dap.png', role: 'creature', action: 'trot_herd', relCenterX: 0.0, relHeight: 0.84 },
+    ],
+  },
+  dh_095: { options: { maxDim: 640, eraseRects: [{ x: 0.0, y: 0.0, w: 0.33, h: 0.45 }, { x: 0.14, y: 0.84, w: 0.32, h: 0.16 }, { x: 0.24, y: 0.88, w: 0.22, h: 0.12 }], clearInteriorWhite: 'none', defringePasses: 2, antiAliasEdge: true, maxSubjects: 1 },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_095_luc_van_tien.png', role: 'creature', action: 'stroll', relCenterX: 0.0, relHeight: 0.86 },
+    ],
+  },
+  dh_097: { options: { maxDim: 640, cropRect: { x: 0.145, y: 0.130, w: 0.710, h: 0.745 }, eraseRects: [{ x: 0.68, y: 0.14, w: 0.26, h: 0.36 }], maxSubjects: 2, tolerance: 38, clearInteriorWhite: 'none', defringePasses: 2, antiAliasEdge: true },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_097_o_to.png', role: 'creature', action: 'trot_herd', relCenterX: 0.0, relHeight: 0.82 },
+    ],
+  },
   dh_100: {
     options: { maxDim: 640, cropRect: { x: 0.03, y: 0.0, w: 0.97, h: 1.0 }, eraseRects: [{ x: 0.56, y: 0.0, w: 0.34, h: 0.22 }], clearInteriorWhite: 'none', defringePasses: 2, antiAliasEdge: true, maxSubjects: 1 },
     separatedAssets: [{ imageUrl: '/assets/dongho/separated/dh_100_doi_ga_trong_mai.png', role: 'creature', action: 'peck_flock', relCenterX: 0.0, relHeight: 0.72 }],
@@ -792,7 +1157,11 @@ const CURATED_1TO1_OVERRIDES: Record<string, CuratedReplacementSpec> = {
       { imageUrl: '/assets/dongho/separated/dh_101_yellow_pavilion.png', role: 'scenery', action: 'grounded_prop', relCenterX: 0.82, relHeight: 0.44 },
     ],
   },
-  dh_102: { options: { maxDim: 640, cropRect: { x: 0.14, y: 0.06, w: 0.72, h: 0.88 }, eraseRects: [{ x: 0.0, y: 0.0, w: 0.19, h: 0.32 }], tolerance: 46, allowWovenPaperBg: true, maxSubjects: 1, clearInteriorWhite: 'none', closeSilhouetteRadius: 4, defringePasses: 2, antiAliasEdge: true } },
+  dh_102: { options: { maxDim: 640, cropRect: { x: 0.14, y: 0.06, w: 0.72, h: 0.88 }, eraseRects: [{ x: 0.0, y: 0.0, w: 0.19, h: 0.32 }], tolerance: 46, allowWovenPaperBg: true, maxSubjects: 1, clearInteriorWhite: 'none', closeSilhouetteRadius: 4, defringePasses: 2, antiAliasEdge: true },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_102_van_su_nhu_y.png', role: 'creature', action: 'play_duel', relCenterX: 0.0, relHeight: 0.84 },
+    ],
+  },
   dh_107: {
     options: { maxDim: 512, cropRect: { x: 0.092, y: 0.118, w: 0.816, h: 0.768 }, maxSubjects: 4, tolerance: 38, defringePasses: 2, antiAliasEdge: true },
     separatedAssets: [
@@ -811,7 +1180,11 @@ const CURATED_1TO1_OVERRIDES: Record<string, CuratedReplacementSpec> = {
       { imageUrl: '/assets/dongho/separated/dh_110_chick_green.png', role: 'creature', action: 'stroll', relCenterX: -0.72, relHeight: 0.26 },
     ],
   },
-  dh_111: { options: { maxDim: 640, cropRect: { x: 0.08, y: 0.06, w: 0.84, h: 0.88 }, eraseRects: [{ x: 0.0, y: 0.0, w: 0.21, h: 0.44 }], tolerance: 46, extraBgWhite: true, maxSubjects: 1, clearInteriorWhite: 'all', closeSilhouetteRadius: 4, erodeFringePasses: 1, defringePasses: 3, antiAliasEdge: true } },
+  dh_111: { options: { maxDim: 640, cropRect: { x: 0.08, y: 0.06, w: 0.84, h: 0.88 }, eraseRects: [{ x: 0.0, y: 0.0, w: 0.21, h: 0.44 }], tolerance: 46, extraBgWhite: true, maxSubjects: 1, clearInteriorWhite: 'all', closeSilhouetteRadius: 4, erodeFringePasses: 1, defringePasses: 3, antiAliasEdge: true },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_111_meo_tet.png', role: 'creature', action: 'stroll', relCenterX: 0.0, relHeight: 0.84 },
+    ],
+  },
   dh_112: {
     options: { maxDim: 512, cropRect: { x: 0.045, y: 0.055, w: 0.910, h: 0.890 }, maxSubjects: 3, tolerance: 42, extraBgWhite: true, clearFlatPaperSlabs: true, clearInteriorWhite: 'voids', clearTrappedPockets: true, defringePasses: 2, antiAliasEdge: true },
     separatedAssets: [
@@ -832,11 +1205,31 @@ const CURATED_1TO1_OVERRIDES: Record<string, CuratedReplacementSpec> = {
       { imageUrl: '/assets/dongho/separated/dh_113_parasol_bearer.png', role: 'creature', action: 'parade_dance', relCenterX: 0.78, relHeight: 0.86 },
     ],
   },
-  dh_114: { options: { maxDim: 640, cropRect: { x: 0.14, y: 0.05, w: 0.72, h: 0.89 }, eraseRects: [{ x: 0.68, y: 0.0, w: 0.32, h: 0.44 }, { x: 0.72, y: 0.42, w: 0.28, h: 0.16 }, { x: 0.88, y: 0.56, w: 0.12, h: 0.44 }], clearInteriorWhite: 'none', defringePasses: 2, antiAliasEdge: true, maxSubjects: 1 } },
-  dh_116: { options: { maxDim: 480, cropRect: { x: 0.06, y: 0.04, w: 0.88, h: 0.92 }, tolerance: 38, maxSubjects: 1, clearInteriorWhite: 'voids', clearTrappedPockets: true } },
-  dh_117: { options: { maxDim: 640, skipFrameDetection: true, eraseRects: [{ x: 0.0, y: 0.88, w: 0.14, h: 0.12 }, { x: 0.32, y: 0.04, w: 0.34, h: 0.18 }], tolerance: 30, clearFlatPaperSlabs: true, clearInteriorWhite: 'none', closeSilhouetteRadius: 6, preserveSmallSubjects: true, defringePasses: 2, antiAliasEdge: true, maxSubjects: 2 } },
-  dh_118: { options: { maxDim: 480, protectPolygons: [[{ x: 0.80, y: 0.16 }, { x: 0.90, y: 0.16 }, { x: 0.90, y: 0.44 }, { x: 0.80, y: 0.44 }], [{ x: 0.37, y: 0.48 }, { x: 0.46, y: 0.48 }, { x: 0.46, y: 0.59 }, { x: 0.37, y: 0.59 }]], tolerance: 40, maxSubjects: 1, clearInteriorWhite: 'none', closeSilhouetteRadius: 2, erodeFringePasses: 1, defringePasses: 4, antiAliasEdge: true, seedBgPoints: [{ x: 0.14, y: 0.36, tol: 32 }, { x: 0.26, y: 0.32, tol: 32 }, { x: 0.34, y: 0.28, tol: 32 }, { x: 0.44, y: 0.26, tol: 32 }, { x: 0.50, y: 0.36, tol: 32 }, { x: 0.24, y: 0.50, tol: 32 }, { x: 0.40, y: 0.48, tol: 32 }, { x: 0.42, y: 0.60, tol: 32 }, { x: 0.26, y: 0.66, tol: 32 }, { x: 0.38, y: 0.80, tol: 32 }, { x: 0.58, y: 0.82, tol: 32 }, { x: 0.72, y: 0.84, tol: 32 }], postSeedBgPoints: [{ x: 0.36, y: 0.18, tol: 38, ignoreBarrier: true }, { x: 0.28, y: 0.22, tol: 38, ignoreBarrier: true }, { x: 0.42, y: 0.22, tol: 38, ignoreBarrier: true }, { x: 0.18, y: 0.64, tol: 36, ignoreBarrier: true }, { x: 0.30, y: 0.64, tol: 36, ignoreBarrier: true }, { x: 0.56, y: 0.44, tol: 36, ignoreBarrier: true }, { x: 0.50, y: 0.76, tol: 36, ignoreBarrier: true }, { x: 0.64, y: 0.78, tol: 36, ignoreBarrier: true }, { x: 0.72, y: 0.76, tol: 36, ignoreBarrier: true }] } },
-  dh_122: { options: { maxDim: 640, cropRect: { x: 0.14, y: 0.08, w: 0.78, h: 0.86 }, eraseRects: [{ x: 0.75, y: 0.0, w: 0.25, h: 0.44 }, { x: 0.42, y: 0.88, w: 0.20, h: 0.12 }], tolerance: 38, maxSubjects: 1, clearInteriorWhite: 'none', defringePasses: 2, antiAliasEdge: true, seedBgPoints: [{ x: 0.54, y: 0.50, tol: 36, ignoreBarrier: true }, { x: 0.56, y: 0.54, tol: 36, ignoreBarrier: true }, { x: 0.52, y: 0.46, tol: 36, ignoreBarrier: true }, { x: 0.58, y: 0.56, tol: 36, ignoreBarrier: true }] } },
+  dh_114: { options: { maxDim: 640, cropRect: { x: 0.14, y: 0.05, w: 0.72, h: 0.89 }, eraseRects: [{ x: 0.68, y: 0.0, w: 0.32, h: 0.44 }, { x: 0.72, y: 0.42, w: 0.28, h: 0.16 }, { x: 0.88, y: 0.56, w: 0.12, h: 0.44 }], clearInteriorWhite: 'none', defringePasses: 2, antiAliasEdge: true, maxSubjects: 1 },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_114_hung_dua_114.png', role: 'creature', action: 'play_duel', relCenterX: 0.0, relHeight: 0.86 },
+    ],
+  },
+  dh_116: { options: { maxDim: 480, cropRect: { x: 0.06, y: 0.04, w: 0.88, h: 0.92 }, tolerance: 38, maxSubjects: 1, clearInteriorWhite: 'voids', clearTrappedPockets: true },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_116_ca_chep_sen.png', role: 'creature', action: 'swim', relCenterX: 0.0, relHeight: 0.84 },
+    ],
+  },
+  dh_117: { options: { maxDim: 640, skipFrameDetection: true, eraseRects: [{ x: 0.0, y: 0.88, w: 0.14, h: 0.12 }, { x: 0.32, y: 0.04, w: 0.34, h: 0.18 }], tolerance: 30, clearFlatPaperSlabs: true, clearInteriorWhite: 'none', closeSilhouetteRadius: 6, preserveSmallSubjects: true, defringePasses: 2, antiAliasEdge: true, maxSubjects: 2 },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_117_song_ke.png', role: 'creature', action: 'peck_flock', relCenterX: 0.0, relHeight: 0.80 },
+    ],
+  },
+  dh_118: { options: { maxDim: 480, protectPolygons: [[{ x: 0.80, y: 0.16 }, { x: 0.90, y: 0.16 }, { x: 0.90, y: 0.44 }, { x: 0.80, y: 0.44 }], [{ x: 0.37, y: 0.48 }, { x: 0.46, y: 0.48 }, { x: 0.46, y: 0.59 }, { x: 0.37, y: 0.59 }]], tolerance: 40, maxSubjects: 1, clearInteriorWhite: 'none', closeSilhouetteRadius: 2, erodeFringePasses: 1, defringePasses: 4, antiAliasEdge: true, seedBgPoints: [{ x: 0.14, y: 0.36, tol: 32 }, { x: 0.26, y: 0.32, tol: 32 }, { x: 0.34, y: 0.28, tol: 32 }, { x: 0.44, y: 0.26, tol: 32 }, { x: 0.50, y: 0.36, tol: 32 }, { x: 0.24, y: 0.50, tol: 32 }, { x: 0.40, y: 0.48, tol: 32 }, { x: 0.42, y: 0.60, tol: 32 }, { x: 0.26, y: 0.66, tol: 32 }, { x: 0.38, y: 0.80, tol: 32 }, { x: 0.58, y: 0.82, tol: 32 }, { x: 0.72, y: 0.84, tol: 32 }], postSeedBgPoints: [{ x: 0.36, y: 0.18, tol: 38, ignoreBarrier: true }, { x: 0.28, y: 0.22, tol: 38, ignoreBarrier: true }, { x: 0.42, y: 0.22, tol: 38, ignoreBarrier: true }, { x: 0.18, y: 0.64, tol: 36, ignoreBarrier: true }, { x: 0.30, y: 0.64, tol: 36, ignoreBarrier: true }, { x: 0.56, y: 0.44, tol: 36, ignoreBarrier: true }, { x: 0.50, y: 0.76, tol: 36, ignoreBarrier: true }, { x: 0.64, y: 0.78, tol: 36, ignoreBarrier: true }, { x: 0.72, y: 0.76, tol: 36, ignoreBarrier: true }] },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_118_mua_lan.png', role: 'creature', action: 'parade_dance', relCenterX: 0.0, relHeight: 0.88 },
+    ],
+  },
+  dh_122: { options: { maxDim: 640, cropRect: { x: 0.14, y: 0.08, w: 0.78, h: 0.86 }, eraseRects: [{ x: 0.75, y: 0.0, w: 0.25, h: 0.44 }, { x: 0.42, y: 0.88, w: 0.20, h: 0.12 }], tolerance: 38, maxSubjects: 1, clearInteriorWhite: 'none', defringePasses: 2, antiAliasEdge: true, seedBgPoints: [{ x: 0.54, y: 0.50, tol: 36, ignoreBarrier: true }, { x: 0.56, y: 0.54, tol: 36, ignoreBarrier: true }, { x: 0.52, y: 0.46, tol: 36, ignoreBarrier: true }, { x: 0.58, y: 0.56, tol: 36, ignoreBarrier: true }] },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_122_em_be_rua.png', role: 'creature', action: 'grounded_prop', relCenterX: 0.0, relHeight: 0.82 },
+    ],
+  },
   dh_123: {
     options: { maxDim: 640, skipFrameDetection: true, eraseRects: [{ x: 0.14, y: 0.04, w: 0.36, h: 0.32 }], tolerance: 26, preserveSmallSubjects: true, maxSubjects: 1, clearInteriorWhite: 'none', closeSilhouetteRadius: 6, defringePasses: 2, antiAliasEdge: true },
     separatedAssets: [
@@ -876,7 +1269,11 @@ const CURATED_1TO1_OVERRIDES: Record<string, CuratedReplacementSpec> = {
       { imageUrl: '/assets/dongho/separated/dh_134_cay_ray.png', role: 'scenery', action: 'sway_foliage', relCenterX: 0.56, relHeight: 0.68 },
     ],
   },
-  dh_137: { options: { maxDim: 480, cropRect: { x: 0.098, y: 0.152, w: 0.774, h: 0.678 }, skipFrameDetection: true, preserveSmallSubjects: true, eraseRects: [{ x: 0.56, y: 0.0, w: 0.36, h: 0.22 }, { x: 0.16, y: 0.84, w: 0.14, h: 0.16 }, { x: 0.52, y: 0.88, w: 0.14, h: 0.12 }], tolerance: 34, maxSubjects: 1, clearInteriorWhite: 'none', defringePasses: 2 } },
+  dh_137: { options: { maxDim: 480, cropRect: { x: 0.098, y: 0.152, w: 0.774, h: 0.678 }, skipFrameDetection: true, preserveSmallSubjects: true, eraseRects: [{ x: 0.56, y: 0.0, w: 0.36, h: 0.22 }, { x: 0.16, y: 0.84, w: 0.14, h: 0.16 }, { x: 0.52, y: 0.88, w: 0.14, h: 0.12 }], tolerance: 34, maxSubjects: 1, clearInteriorWhite: 'none', defringePasses: 2 },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_137_voi_ho.png', role: 'creature', action: 'play_duel', relCenterX: 0.0, relHeight: 0.84 },
+    ],
+  },
   dh_139: {
     options: { maxDim: 640, cropRect: { x: 0.105, y: 0.120, w: 0.850, h: 0.775 }, eraseRects: [{ x: 0.0, y: 0.0, w: 0.36, h: 0.34 }, { x: 0.34, y: 0.0, w: 0.32, h: 0.22 }, { x: 0.62, y: 0.0, w: 0.38, h: 0.26 }], maxSubjects: 1, tolerance: 42, clearInteriorWhite: 'none', closeSilhouetteRadius: 4, defringePasses: 2, antiAliasEdge: true },
     separatedAssets: [
@@ -891,8 +1288,16 @@ const CURATED_1TO1_OVERRIDES: Record<string, CuratedReplacementSpec> = {
     options: { maxDim: 480, cropRect: { x: 0.06, y: 0.05, w: 0.88, h: 0.90 }, tolerance: 38, maxSubjects: 1, clearInteriorWhite: 'voids', clearTrappedPockets: true },
     separatedAssets: [{ imageUrl: '/assets/dongho/separated/dh_144_ga_trong_hoa_hong.png', role: 'scenery', action: 'grounded_prop', relCenterX: 0.0, relHeight: 0.82 }],
   },
-  dh_151: { options: { maxDim: 640, cropRect: { x: 0.055, y: 0.030, w: 0.890, h: 0.940 }, eraseRects: [{ x: 0.78, y: 0.0, w: 0.22, h: 0.34 }], maxSubjects: 1, tolerance: 42, clearInteriorWhite: 'none', defringePasses: 2, antiAliasEdge: true } },
-  dh_152: { options: { maxDim: 480, cropRect: { x: 0.04, y: 0.06, w: 0.92, h: 0.84 }, tolerance: 38, maxSubjects: 2 } },
+  dh_151: { options: { maxDim: 640, cropRect: { x: 0.055, y: 0.030, w: 0.890, h: 0.940 }, eraseRects: [{ x: 0.78, y: 0.0, w: 0.22, h: 0.34 }], maxSubjects: 1, tolerance: 42, clearInteriorWhite: 'none', defringePasses: 2, antiAliasEdge: true },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_151_muc_dong_doc_sach.png', role: 'creature', action: 'trot_herd', relCenterX: 0.0, relHeight: 0.86 },
+    ],
+  },
+  dh_152: { options: { maxDim: 480, cropRect: { x: 0.04, y: 0.06, w: 0.92, h: 0.84 }, tolerance: 38, maxSubjects: 2 },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_152_ruoc_kieu.png', role: 'creature', action: 'parade_dance', relCenterX: 0.0, relHeight: 0.86 },
+    ],
+  },
   dh_155: {
     options: { maxDim: 480, cropRect: { x: 0.015, y: 0.015, w: 0.97, h: 0.97 }, protectPolygons: [[{ x: 0.28, y: 0.64 }, { x: 0.50, y: 0.56 }, { x: 0.50, y: 0.86 }, { x: 0.28, y: 0.86 }]], tolerance: 40, maxSubjects: 1, clearInteriorWhite: 'voids', clearTrappedPockets: true, closeSilhouetteRadius: 2, defringePasses: 3, antiAliasEdge: true, postSeedBgPoints: [{ x: 0.72, y: 0.44, tol: 34, ignoreBarrier: true }, { x: 0.70, y: 0.56, tol: 34, ignoreBarrier: true }, { x: 0.71, y: 0.68, tol: 34, ignoreBarrier: true }, { x: 0.85, y: 0.28, tol: 34, ignoreBarrier: true }, { x: 0.89, y: 0.36, tol: 34, ignoreBarrier: true }, { x: 0.94, y: 0.46, tol: 34, ignoreBarrier: true }, { x: 0.92, y: 0.64, tol: 34, ignoreBarrier: true }, { x: 0.58, y: 0.76, tol: 32, ignoreBarrier: true }, { x: 0.61, y: 0.74, tol: 30 }, { x: 0.64, y: 0.72, tol: 32, ignoreBarrier: true }, { x: 0.76, y: 0.94, tol: 34, ignoreBarrier: true }, { x: 0.04, y: 0.34, tol: 32, ignoreBarrier: true }, { x: 0.14, y: 0.86, tol: 32, ignoreBarrier: true }] },
     separatedAssets: [{ imageUrl: '/assets/dongho/separated/dh_155_dan_ga_me_con.png', role: 'creature', action: 'peck_flock', relCenterX: 0.0, relHeight: 0.76 }],
@@ -924,8 +1329,16 @@ const CURATED_1TO1_OVERRIDES: Record<string, CuratedReplacementSpec> = {
     options: { maxDim: 480, tolerance: 42, maxSubjects: 1, clearInteriorWhite: 'none', closeSilhouetteRadius: 5, erodeFringePasses: 1, defringePasses: 3 },
     separatedAssets: [{ imageUrl: '/assets/dongho/separated/dh_184_quang_trung_cuoi_ngua.png', role: 'creature', action: 'trot_herd', relCenterX: 0.0, relHeight: 0.88 }],
   },
-  dh_186: { options: { maxDim: 640, cropRect: { x: 0.040, y: 0.040, w: 0.920, h: 0.920 }, eraseRects: [{ x: 0.72, y: 0.0, w: 0.28, h: 0.34 }], maxSubjects: 3, tolerance: 46, allowWovenPaperBg: true, clearInteriorWhite: 'none', closeSilhouetteRadius: 4, defringePasses: 2, antiAliasEdge: true } },
-  dh_187: { options: { maxDim: 768, cropRect: { x: 0.058, y: 0.010, w: 0.884, h: 0.970 }, maxSubjects: 3, tolerance: 40, clearInteriorWhite: 'none', defringePasses: 2, antiAliasEdge: true, postSeedBgPoints: [{ x: 0.16, y: 0.24, tol: 46, ignoreBarrier: true }, { x: 0.16, y: 0.54, tol: 46, ignoreBarrier: true }, { x: 0.35, y: 0.70, tol: 46, ignoreBarrier: true }, { x: 0.42, y: 0.44, tol: 46, ignoreBarrier: true }, { x: 0.42, y: 0.58, tol: 46, ignoreBarrier: true }, { x: 0.36, y: 0.50, tol: 46, ignoreBarrier: true }, { x: 0.32, y: 0.46, tol: 46, ignoreBarrier: true }, { x: 0.42, y: 0.70, tol: 46, ignoreBarrier: true }, { x: 0.62, y: 0.62, tol: 46, ignoreBarrier: true }] } },
+  dh_186: { options: { maxDim: 640, cropRect: { x: 0.040, y: 0.040, w: 0.920, h: 0.920 }, eraseRects: [{ x: 0.72, y: 0.0, w: 0.28, h: 0.34 }], maxSubjects: 3, tolerance: 46, allowWovenPaperBg: true, clearInteriorWhite: 'none', closeSilhouetteRadius: 4, defringePasses: 2, antiAliasEdge: true },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_186_hung_dua_186.png', role: 'creature', action: 'play_duel', relCenterX: 0.0, relHeight: 0.84 },
+    ],
+  },
+  dh_187: { options: { maxDim: 768, cropRect: { x: 0.058, y: 0.010, w: 0.884, h: 0.970 }, maxSubjects: 3, tolerance: 40, clearInteriorWhite: 'none', defringePasses: 2, antiAliasEdge: true, postSeedBgPoints: [{ x: 0.16, y: 0.24, tol: 46, ignoreBarrier: true }, { x: 0.16, y: 0.54, tol: 46, ignoreBarrier: true }, { x: 0.35, y: 0.70, tol: 46, ignoreBarrier: true }, { x: 0.42, y: 0.44, tol: 46, ignoreBarrier: true }, { x: 0.42, y: 0.58, tol: 46, ignoreBarrier: true }, { x: 0.36, y: 0.50, tol: 46, ignoreBarrier: true }, { x: 0.32, y: 0.46, tol: 46, ignoreBarrier: true }, { x: 0.42, y: 0.70, tol: 46, ignoreBarrier: true }, { x: 0.62, y: 0.62, tol: 46, ignoreBarrier: true }] },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_086_mua_rong.png', role: 'creature', action: 'parade_dance', relCenterX: 0.0, relHeight: 0.90 },
+    ],
+  },
   dh_190: {
     options: { maxDim: 480, cropRect: { x: 0.05, y: 0.11, w: 0.90, h: 0.79 }, eraseRects: [{ x: 0.38, y: 0.0, w: 0.22, h: 0.10 }], tolerance: 36, maxSubjects: 1, clearInteriorWhite: 'none', closeSilhouetteRadius: 3, defringePasses: 2, seedBgPoints: [{ x: 0.46, y: 0.92, tol: 38 }, { x: 0.58, y: 0.92, tol: 38 }, { x: 0.68, y: 0.92, tol: 38 }, { x: 0.34, y: 0.90, tol: 36 }, { x: 0.20, y: 0.86, tol: 34 }, { x: 0.46, y: 0.06, tol: 32 }, { x: 0.65, y: 0.08, tol: 32 }] },
     separatedAssets: [
@@ -933,7 +1346,11 @@ const CURATED_1TO1_OVERRIDES: Record<string, CuratedReplacementSpec> = {
       { imageUrl: '/assets/dongho/separated/dh_190_bowl.png', role: 'scenery', action: 'grounded_prop', relCenterX: -0.58, relHeight: 0.24 },
     ],
   },
-  dh_193: { options: { maxDim: 480, eraseRects: [{ x: 0.0, y: 0.0, w: 0.88, h: 0.29 }, { x: 0.0, y: 0.28, w: 0.64, h: 0.10 }], maxSubjects: 1 } },
+  dh_193: { options: { maxDim: 480, eraseRects: [{ x: 0.0, y: 0.0, w: 0.88, h: 0.29 }, { x: 0.0, y: 0.28, w: 0.64, h: 0.10 }], maxSubjects: 1 },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_193_ga_trong_dung.png', role: 'creature', action: 'peck_flock', relCenterX: 0.0, relHeight: 0.86 },
+    ],
+  },
   // Step cleanly inside all 4 black border lines (y:0.278..0.768) and protect full pig head & torso
   dh_194: {
     options: { maxDim: 480, cropRect: { x: 0.184, y: 0.278, w: 0.616, h: 0.490 }, protectPolygons: [[{ x: 0.05, y: 0.16 }, { x: 0.62, y: 0.12 }, { x: 0.72, y: 0.42 }, { x: 0.68, y: 0.82 }, { x: 0.05, y: 0.82 }]], tolerance: 36, maxSubjects: 1, clearInteriorWhite: 'none', closeSilhouetteRadius: 5, defringePasses: 2, postSeedBgPoints: [{ x: 0.84, y: 0.12, tol: 30 }, { x: 0.82, y: 0.50, tol: 30 }, { x: 0.92, y: 0.36, tol: 30 }, { x: 0.88, y: 0.72, tol: 30 }, { x: 0.76, y: 0.76, tol: 30 }, { x: 0.94, y: 0.90, tol: 30 }] },
@@ -952,8 +1369,16 @@ const CURATED_1TO1_OVERRIDES: Record<string, CuratedReplacementSpec> = {
     options: { maxDim: 640, cropRect: { x: 0.06, y: 0.04, w: 0.88, h: 0.92 }, eraseRects: [{ x: 0.0, y: 0.0, w: 0.12, h: 0.12 }], protectPolygons: [[{ x: 0.50, y: 0.12 }, { x: 0.61, y: 0.09 }, { x: 0.68, y: 0.13 }, { x: 0.68, y: 0.25 }, { x: 0.50, y: 0.25 }]], tolerance: 42, maxSubjects: 1, clearInteriorWhite: 'none', closeSilhouetteRadius: 6, defringePasses: 2, antiAliasEdge: true },
     separatedAssets: [{ imageUrl: '/assets/dongho/separated/dh_197_em_be_om_ca.png', role: 'creature', action: 'parade_dance', relCenterX: 0.0, relHeight: 0.92 }],
   },
-  dh_199: { options: { maxDim: 640, cropRect: { x: 0.114, y: 0.145, w: 0.772, h: 0.715 }, eraseRects: [{ x: 0.0, y: 0.08, w: 0.095, h: 0.28 }, { x: 0.80, y: 0.0, w: 0.16, h: 0.14 }], tolerance: 48, allowWovenPaperBg: true, clearInteriorWhite: 'none', closeSilhouetteRadius: 5, defringePasses: 2, antiAliasEdge: true, maxSubjects: 1 } },
-  dh_200: { options: { maxDim: 640, cropRect: { x: 0.14, y: 0.05, w: 0.72, h: 0.90 }, eraseRects: [{ x: 0.0, y: 0.0, w: 0.26, h: 0.28 }], tolerance: 38, clearFlatPaperSlabs: true, maxSubjects: 1, clearInteriorWhite: 'none', closeSilhouetteRadius: 6, preserveSmallSubjects: true, defringePasses: 2, antiAliasEdge: true } },
+  dh_199: { options: { maxDim: 640, cropRect: { x: 0.114, y: 0.145, w: 0.772, h: 0.715 }, eraseRects: [{ x: 0.0, y: 0.08, w: 0.095, h: 0.28 }, { x: 0.80, y: 0.0, w: 0.16, h: 0.14 }], tolerance: 48, allowWovenPaperBg: true, clearInteriorWhite: 'none', closeSilhouetteRadius: 5, defringePasses: 2, antiAliasEdge: true, maxSubjects: 1 },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_199_hoi_du.png', role: 'creature', action: 'parade_dance', relCenterX: 0.0, relHeight: 0.86 },
+    ],
+  },
+  dh_200: { options: { maxDim: 640, cropRect: { x: 0.14, y: 0.05, w: 0.72, h: 0.90 }, eraseRects: [{ x: 0.0, y: 0.0, w: 0.26, h: 0.28 }], tolerance: 38, clearFlatPaperSlabs: true, maxSubjects: 1, clearInteriorWhite: 'none', closeSilhouetteRadius: 6, preserveSmallSubjects: true, defringePasses: 2, antiAliasEdge: true },
+    separatedAssets: [
+      { imageUrl: '/assets/dongho/separated/dh_200_ly_ngu_dung.png', role: 'creature', action: 'swim', relCenterX: 0.0, relHeight: 0.86 },
+    ],
+  },
 };
 
 /**

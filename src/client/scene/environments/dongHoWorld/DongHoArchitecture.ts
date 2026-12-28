@@ -10,6 +10,16 @@ import {
 } from './DongHoVisualEngine';
 import { groundHeightAt, MOON_REFLECTION_CENTER, WATER_LEVEL } from './BiomesBuilder';
 import { buildCocKienTroi3D } from './CocKienTroi3DBuilder';
+import {
+  buildBronzeIncenseBrazier,
+  buildOrganicBambooCluster,
+  buildOrganicHaystack,
+  buildSculptedSonThuyPeak,
+  createBeveledWoodblockBox,
+  createFestivalDrumheadTexture,
+  createMultiBladeRiceTuftGeometry,
+  createVillageGatePlaqueTexture,
+} from './DongHoLandmarkCraft';
 const royalGoldLotusWrapUrl = '/assets/dongho-sheets/ceramic_wrap_royal_gold_lotus_1797186536139.jpg';
 
 const P = DONG_HO_PALETTE;
@@ -89,8 +99,8 @@ export function buildDongHoArchitecture(
   };
 
   // Authentic 5-color Dong Ho Woodblock Materials (zero glossy plastic PBR)
-  const outlineThin = track(createInkOutlineMaterial(shared, 0.055));
-  const outlineBold = track(createInkOutlineMaterial(shared, 0.085));
+  const outlineThin = track(createInkOutlineMaterial(shared, 0.036));
+  const outlineBold = track(createInkOutlineMaterial(shared, 0.056));
 
   const matVermilion = track(
     createWoodblockMaterial(shared, {
@@ -131,7 +141,9 @@ export function buildDongHoArchitecture(
     createWoodblockMaterial(shared, {
       color: P.indigoGreen,
       shadowTint: P.ink,
-      hatchStrength: 0.34,
+      hatchStrength: 0.10,
+      shimmerStrength: 0.22,
+      paperGrainStrength: 0.035,
     }),
   );
   const matMossWind = track(
@@ -168,7 +180,9 @@ export function buildDongHoArchitecture(
     createWoodblockMaterial(shared, {
       color: '#B53827',
       shadowTint: P.ink,
-      hatchStrength: 0.40,
+      hatchStrength: 0.16,
+      shimmerStrength: 0.25,
+      paperGrainStrength: 0.04,
       side: THREE.DoubleSide,
     }),
   );
@@ -176,7 +190,9 @@ export function buildDongHoArchitecture(
     createWoodblockMaterial(shared, {
       color: P.indigoBlue,
       shadowTint: P.ink,
-      hatchStrength: 0.38,
+      hatchStrength: 0.10,
+      shimmerStrength: 0.22,
+      paperGrainStrength: 0.035,
     }),
   );
 
@@ -222,10 +238,17 @@ export function buildDongHoArchitecture(
     gate.name = 'DongHoVillageGate';
     gate.position.set(gx, gy, gz);
 
-    const plinthGeo = track(new THREE.BoxGeometry(1.15, 0.75, 1.15));
-    const pillarGeo = track(new THREE.CylinderGeometry(0.32, 0.38, 4.6, 8));
-    const beamGeo = track(new THREE.BoxGeometry(8.6, 0.55, 0.65));
-    const plaqueGeo = track(new THREE.BoxGeometry(3.4, 0.92, 0.26));
+    const plinthGeo = track(createBeveledWoodblockBox(1.28, 0.78, 1.28, 0.06));
+    const plinthCapGeo = track(createBeveledWoodblockBox(1.06, 0.22, 1.06, 0.04));
+    const pillarGeo = track(new THREE.CylinderGeometry(0.32, 0.38, 4.6, 12));
+    const beamGeo = track(createBeveledWoodblockBox(8.6, 0.55, 0.65, 0.06));
+    const bracketGeo = track(createBeveledWoodblockBox(0.95, 0.34, 0.85, 0.04));
+    const plaqueFrameGeo = track(createBeveledWoodblockBox(3.85, 1.12, 0.26, 0.04));
+    const plaqueFaceGeo = track(new THREE.PlaneGeometry(3.55, 0.96));
+    const plaqueTex = track(createVillageGatePlaqueTexture());
+    const plaqueFaceMat = track(
+      new THREE.MeshBasicMaterial({ map: plaqueTex }),
+    );
     const roofLowerGeo = track(createCurvedRoofGeometry(9.6, 2.7, 1.15, 0.55));
     const roofUpperGeo = track(createCurvedRoofGeometry(6.2, 2.1, 1.1, 0.65));
     const finialGeo = track(new THREE.OctahedronGeometry(0.34, 0));
@@ -233,10 +256,15 @@ export function buildDongHoArchitecture(
     for (const side of [-1, 1]) {
       const px = side * 3.2;
       const plinth = addOutlined(gate, plinthGeo, matPaperStone, outlineThin);
-      plinth.position.set(px, 0.375, 0);
+      plinth.position.set(px, 0.39, 0);
+      const plinthCap = addOutlined(gate, plinthCapGeo, matPaperStone, outlineThin);
+      plinthCap.position.set(px, 0.84, 0);
 
       const pillar = addOutlined(gate, pillarGeo, matVermilion, outlineThin);
       pillar.position.set(px, 0.75 + 2.3, 0);
+
+      const bracket = addOutlined(gate, bracketGeo, matMarigold, outlineThin);
+      bracket.position.set(px, 4.72, 0);
 
       // Swaying woodblock festival lantern hanging beside each pillar
       const lanternPivot = new THREE.Group();
@@ -246,7 +274,7 @@ export function buildDongHoArchitecture(
       cord.position.y = -0.32;
       lanternPivot.add(cord);
 
-      const bodyGeo = track(new THREE.SphereGeometry(0.36, 8, 6));
+      const bodyGeo = track(new THREE.SphereGeometry(0.36, 10, 8));
       bodyGeo.scale(1, 1.25, 1);
       const body = addOutlined(lanternPivot, bodyGeo, matMarigold, outlineThin);
       body.position.y = -0.95;
@@ -264,8 +292,15 @@ export function buildDongHoArchitecture(
     const beam = addOutlined(gate, beamGeo, matBrickRed, outlineThin);
     beam.position.set(0, 5.05, 0);
 
-    const plaque = addOutlined(gate, plaqueGeo, matMarigold, outlineThin);
-    plaque.position.set(0, 5.1, 0.35);
+    const plaqueFrame = addOutlined(gate, plaqueFrameGeo, matBrickRed, outlineThin);
+    plaqueFrame.position.set(0, 5.1, 0.32);
+    const plaqueFront = new THREE.Mesh(plaqueFaceGeo, plaqueFaceMat);
+    plaqueFront.position.set(0, 5.1, 0.465);
+    gate.add(plaqueFront);
+    const plaqueBack = new THREE.Mesh(plaqueFaceGeo, plaqueFaceMat);
+    plaqueBack.position.set(0, 5.1, 0.175);
+    plaqueBack.rotation.y = Math.PI;
+    gate.add(plaqueBack);
 
     const lowerRoof = addOutlined(gate, roofLowerGeo, matRoofTile, outlineBold);
     lowerRoof.position.set(0, 5.38, 0);
@@ -296,13 +331,17 @@ export function buildDongHoArchitecture(
     dinh.name = 'DongHoDinhLangPavilion';
     dinh.position.set(dx, dy, dz);
 
-    // Raised stepped stone courtyard foundation
-    const baseGeo = track(new THREE.BoxGeometry(9.4, 0.55, 5.4));
+    // Raised stepped stone courtyard foundation with entrance stairs
+    const baseGeo = track(createBeveledWoodblockBox(9.8, 0.58, 5.8, 0.05));
     const baseMesh = addOutlined(dinh, baseGeo, matPaperStone, outlineThin);
-    baseMesh.position.y = 0.275;
+    baseMesh.position.y = 0.29;
+    const stepGeo = track(createBeveledWoodblockBox(4.2, 0.26, 0.75, 0.04));
+    const frontStep = addOutlined(dinh, stepGeo, matPaperStone, outlineThin);
+    frontStep.position.set(0, 0.13, 3.1);
 
-    // 4 carved vermilion columns
-    const colGeo = track(new THREE.CylinderGeometry(0.24, 0.28, 3.8, 8));
+    // 4 carved vermilion columns + horizontal lintel beams
+    const colGeo = track(new THREE.CylinderGeometry(0.24, 0.29, 3.8, 12));
+    const colBaseGeo = track(new THREE.CylinderGeometry(0.36, 0.42, 0.28, 10));
     const colPositions: [number, number][] = [
       [-3.7, -1.8],
       [3.7, -1.8],
@@ -310,42 +349,54 @@ export function buildDongHoArchitecture(
       [3.7, 1.8],
     ];
     for (const [cx, cz] of colPositions) {
+      const cb = addOutlined(dinh, colBaseGeo, matPaperStone, outlineThin);
+      cb.position.set(cx, 0.68, cz);
       const col = addOutlined(dinh, colGeo, matVermilion, outlineThin);
       col.position.set(cx, 0.55 + 1.9, cz);
     }
+    const lintelFrontGeo = track(createBeveledWoodblockBox(8.2, 0.38, 0.38, 0.04));
+    for (const lz of [-1.8, 1.8]) {
+      const lintel = addOutlined(dinh, lintelFrontGeo, matBrickRed, outlineThin);
+      lintel.position.set(0, 4.25, lz);
+    }
 
     // Sweeping iconic communal-house tiled roof (Mái Đình cong vút)
-    const roofGeo = track(createCurvedRoofGeometry(11.6, 7.2, 2.35, 1.15));
+    const roofGeo = track(createCurvedRoofGeometry(11.8, 7.4, 2.35, 1.15));
     const roof = addOutlined(dinh, roofGeo, matRoofTile, outlineBold);
     roof.position.y = 4.32;
 
-    // Ridge ornament bar
-    const ridgeGeo = track(new THREE.BoxGeometry(6.8, 0.26, 0.28));
+    // Ridge ornament bar + twin curved dragon finials (kìm nóc)
+    const ridgeGeo = track(createBeveledWoodblockBox(7.2, 0.3, 0.34, 0.04));
     const ridge = addOutlined(dinh, ridgeGeo, matMarigold, outlineThin);
     ridge.position.y = 6.72;
+    const finialCapGeo = track(new THREE.OctahedronGeometry(0.3, 0));
+    for (const fx of [-3.4, 3.4]) {
+      const fin = addOutlined(dinh, finialCapGeo, matMarigold, outlineThin);
+      fin.position.set(fx, 7.05, 0);
+    }
 
     // Interactive Festival Drum (Trống Hội) standing proudly in front of Mái Đình
     const drumGroup = new THREE.Group();
     drumGroup.position.set(0, 0.55, 3.4);
     drumMeshGroup = drumGroup;
 
-    const standLegGeo = track(new THREE.BoxGeometry(0.16, 1.25, 0.16));
+    const standLegGeo = track(createBeveledWoodblockBox(0.18, 1.28, 0.18, 0.025));
     for (const sx of [-0.55, 0.55]) {
       const legA = addOutlined(drumGroup, standLegGeo, matBrickRed, outlineThin);
       legA.position.set(sx, 0.6, 0);
       legA.rotation.z = sx > 0 ? 0.22 : -0.22;
     }
 
-    const barrelGeo = track(new THREE.CylinderGeometry(0.68, 0.68, 1.05, 12));
-    barrelGeo.rotateZ(Math.PI / 2);
-    const barrel = addOutlined(drumGroup, barrelGeo, matVermilion, outlineBold);
+    const drumTex = track(createFestivalDrumheadTexture());
+    const drumFaceMat = track(
+      new THREE.MeshBasicMaterial({ map: drumTex }),
+    );
+    const barrelGeo = track(new THREE.CylinderGeometry(0.68, 0.68, 1.05, 18));
+    barrelGeo.rotateX(Math.PI / 2);
+    const barrel = new THREE.Mesh(barrelGeo, [matVermilion, drumFaceMat, drumFaceMat]);
     barrel.position.y = 1.25;
-
-    const headGeo = track(new THREE.CylinderGeometry(0.62, 0.62, 1.1, 12));
-    headGeo.rotateZ(Math.PI / 2);
-    const head = new THREE.Mesh(headGeo, matPaperStone);
-    head.position.y = 1.25;
-    drumGroup.add(head);
+    attachInkOutline(barrel, outlineBold);
+    drumGroup.add(barrel);
 
     // Expanding woodblock ink sound-wave ring when Trống Hội is struck
     const ringGeo = track(new THREE.RingGeometry(0.75, 1.05, 28));
@@ -409,66 +460,39 @@ export function buildDongHoArchitecture(
   // 3. ZONE 3 - LŨY TRE LÀNG & CÂY RƠM VÀNG (at (-64, -8))
   // ============================================================================
   {
-    const culmGeo = track(new THREE.CylinderGeometry(0.11, 0.16, 6.2, 6));
-    const leafShape = new THREE.Shape();
-    leafShape.moveTo(0, 0);
-    leafShape.quadraticCurveTo(0.42, 0.35, 1.35, 0.05);
-    leafShape.quadraticCurveTo(0.45, -0.25, 0, 0);
-    const leafGeo = track(new THREE.ShapeGeometry(leafShape, 4));
-
     const bambooClusters: [number, number][] = [
       [-115.0, -21.0],
       [-94.0, -22.5],
       [-116.5, -2.5],
+      [-62.0, 26.0],
+      [42.0, 32.0],
+      [-48.0, -44.0],
+      [38.0, -48.0],
     ];
     for (let c = 0; c < bambooClusters.length; c++) {
       const [bx, bz] = bambooClusters[c];
       const by = groundHeightAt(bx, bz);
-      const grove = new THREE.Group();
+      const grove = buildOrganicBambooCluster(
+        3100 + c * 97,
+        matIndigoGreen,
+        matOchre,
+        matMossWind,
+        outlineThin,
+        track,
+      );
       grove.position.set(bx, by, bz);
-
-      for (let s = 0; s < 5; s++) {
-        const ang = (s / 5) * Math.PI * 2 + c;
-        const dist = 0.45 + (s % 2) * 0.45;
-        const stalk = addOutlined(grove, culmGeo, matIndigoGreen, outlineThin);
-        const hScale = 0.8 + ((s * 37 + c * 17) % 10) * 0.045;
-        stalk.scale.set(1, hScale, 1);
-        stalk.position.set(Math.cos(ang) * dist, 3.1 * hScale, Math.sin(ang) * dist);
-        stalk.rotation.z = (Math.cos(ang) * 0.12);
-        stalk.rotation.x = (Math.sin(ang) * 0.1);
-
-        // Stylized flat woodblock bamboo leaf sprays near top of stalk
-        for (let l = 0; l < 3; l++) {
-          const leaf = new THREE.Mesh(leafGeo, matMossWind);
-          leaf.position.set(
-            stalk.position.x,
-            stalk.position.y * 1.55 - l * 0.55,
-            stalk.position.z,
-          );
-          leaf.rotation.y = ang + l * 2.1;
-          leaf.rotation.z = -0.25 + l * 0.18;
-          attachInkOutline(leaf, outlineThin);
-          grove.add(leaf);
-        }
-      }
       archGroup.add(grove);
     }
 
-    // Golden Village Haystacks (Cây Rơm Vàng Đông Hồ)
-    const hayBaseGeo = track(new THREE.CylinderGeometry(1.15, 1.45, 1.35, 9));
-    const hayCapGeo = track(new THREE.ConeGeometry(1.38, 1.55, 9));
+    // Golden Village Haystacks (Cây Rơm Vàng Đông Hồ) - sculpted domed straw stacks
     const haySpots: [number, number][] = [
       [-95.5, -5.5],
       [-112.5, -9.5],
     ];
     for (const [hx, hz] of haySpots) {
       const hy = groundHeightAt(hx, hz);
-      const hay = new THREE.Group();
+      const hay = buildOrganicHaystack(matOchre, matMarigold, matBrickRed, outlineThin, track);
       hay.position.set(hx, hy, hz);
-      const base = addOutlined(hay, hayBaseGeo, matOchre, outlineThin);
-      base.position.y = 0.675;
-      const cap = addOutlined(hay, hayCapGeo, matMarigold, outlineBold);
-      cap.position.y = 1.35 + 0.72;
       archGroup.add(hay);
     }
 
@@ -622,8 +646,8 @@ export function buildDongHoArchitecture(
       laborGroup.add(fg);
     }
 
-    // 3e. Neat grid of freshly planted 3D green rice seedlings (mạ non) in the flooded paddy
-    const tuftGeo = track(new THREE.ConeGeometry(0.08, 0.36, 5));
+    // 3e. Neat grid of freshly planted 5-blade curved rice seedlings (mạ non)
+    const tuftGeo = track(createMultiBladeRiceTuftGeometry());
     const seedlingCount = 72;
     const seedlingInst = new THREE.InstancedMesh(tuftGeo, matSeedling, seedlingCount);
     const sDummy = new THREE.Object3D();
@@ -660,9 +684,27 @@ export function buildDongHoArchitecture(
     bridge.name = 'DongHoLotusBridge';
     bridge.position.set(bx, WATER_LEVEL + 0.18, bz);
 
-    const plankGeo = track(new THREE.BoxGeometry(0.92, 0.16, 3.2));
-    const postGeo = track(new THREE.CylinderGeometry(0.08, 0.1, 1.15, 6));
-    const railGeo = track(new THREE.BoxGeometry(1.08, 0.11, 0.11));
+    const plankGeo = track(createBeveledWoodblockBox(0.96, 0.18, 3.2, 0.03));
+    const postGeo = track(new THREE.CylinderGeometry(0.08, 0.1, 1.15, 8));
+    const abutmentGeo = track(createBeveledWoodblockBox(1.5, 1.4, 3.55, 0.06));
+    const railGeo = track(createBeveledWoodblockBox(1.08, 0.12, 0.12, 0.02));
+
+    // Submerged timber support pilings strictly underneath the curved deck arch
+    for (const tP of [0.15, 0.32, 0.5, 0.68, 0.85]) {
+      const px = (tP - 0.5) * 7.8;
+      const archY = Math.sin(tP * Math.PI) * 1.25;
+      const pilingH = Math.max(1.2, archY + 2.2);
+      const pilingGeo = track(new THREE.CylinderGeometry(0.11, 0.14, pilingH, 8));
+      for (const sz of [-1.2, 1.2]) {
+        const piling = addOutlined(bridge, pilingGeo, matBrickRed, outlineThin);
+        piling.position.set(px, archY - pilingH * 0.5 - 0.08, sz);
+      }
+    }
+    // Weathered slate/timber shore abutment blocks grounding both bridge ends
+    for (const ax of [-4.25, 4.25]) {
+      const abutment = addOutlined(bridge, abutmentGeo, matOchre, outlineThin);
+      abutment.position.set(ax, -0.58, 0);
+    }
 
     const steps = 9;
     for (let i = 0; i < steps; i++) {
@@ -707,18 +749,30 @@ export function buildDongHoArchitecture(
     moonGate.position.set(mx, my, mz);
     moonGate.rotation.y = 0.55;
 
-    const ringArchGeo = track(new THREE.TorusGeometry(2.45, 0.36, 8, 22, Math.PI * 1.35));
+    const ringArchGeo = track(new THREE.TorusGeometry(2.45, 0.36, 10, 28, Math.PI * 1.35));
     const ringArch = addOutlined(moonGate, ringArchGeo, matPaperStone, outlineBold);
     ringArch.position.y = 2.5;
     ringArch.rotation.z = -Math.PI * 0.175;
 
-    const topRoofGeo = track(createCurvedRoofGeometry(5.8, 1.9, 0.88, 0.48));
-    const topRoof = addOutlined(moonGate, topRoofGeo, matIndigoGreen, outlineBold);
-    topRoof.position.y = 5.05;
+    // Grounded flanking garden walls + split wing plinths (open walkable doorway!) + timber lintel
+    const wingPlinthGeo = track(createBeveledWoodblockBox(2.65, 0.45, 1.15, 0.05));
+    const wingWallGeo = track(createBeveledWoodblockBox(2.2, 2.35, 0.72, 0.05));
+    const wingCapGeo = track(createBeveledWoodblockBox(2.45, 0.22, 0.96, 0.03));
+    for (const side of [-1, 1]) {
+      const wPlinth = addOutlined(moonGate, wingPlinthGeo, matPaperStone, outlineThin);
+      wPlinth.position.set(side * 3.15, 0.225, 0);
+      const wing = addOutlined(moonGate, wingWallGeo, matPaperStone, outlineThin);
+      wing.position.set(side * 3.15, 1.45, 0);
+      const wCap = addOutlined(moonGate, wingCapGeo, matIndigoGreen, outlineThin);
+      wCap.position.set(side * 3.15, 2.72, 0);
+    }
+    const lintelGeo = track(createBeveledWoodblockBox(4.8, 0.36, 0.88, 0.04));
+    const lintel = addOutlined(moonGate, lintelGeo, matBrickRed, outlineThin);
+    lintel.position.y = 4.92;
 
-    const stoneSeatGeo = track(new THREE.CylinderGeometry(0.95, 1.05, 0.45, 8));
-    const table = addOutlined(moonGate, stoneSeatGeo, matPaperStone, outlineThin);
-    table.position.set(0, 0.225, 3.0);
+    const topRoofGeo = track(createCurvedRoofGeometry(6.4, 2.2, 0.96, 0.52));
+    const topRoof = addOutlined(moonGate, topRoofGeo, matIndigoGreen, outlineBold);
+    topRoof.position.y = 5.1;
 
     archGroup.add(moonGate);
   }
@@ -727,17 +781,16 @@ export function buildDongHoArchitecture(
   // 6. ZONE 6 - NÚI BÌNH PHONG KHẮC GỖ & CỜ SỬ THI (at (62, -110))
   // ============================================================================
   {
-    const peaks: { x: number; z: number; r: number; h: number; mat: THREE.ShaderMaterial }[] = [
-      { x: 62, z: -136.0, r: 11.2, h: 18.2, mat: matMountainIndigo },
-      { x: 44.5, z: -130.0, r: 8.6, h: 13.8, mat: matIndigoGreen },
-      { x: 79.5, z: -129.0, r: 9.0, h: 14.6, mat: matIndigoGreen },
+    const peaks: { x: number; z: number; r: number; h: number; seed: number; mat: THREE.ShaderMaterial }[] = [
+      { x: 62, z: -136.0, r: 12.2, h: 19.5, seed: 1.7, mat: matMountainIndigo },
+      { x: 44.5, z: -130.0, r: 9.2, h: 14.5, seed: 3.9, mat: matIndigoGreen },
+      { x: 79.5, z: -129.0, r: 9.6, h: 15.2, seed: 6.4, mat: matIndigoGreen },
     ];
     for (const pk of peaks) {
       const py = groundHeightAt(pk.x, pk.z);
-      const coneGeo = track(new THREE.ConeGeometry(pk.r, pk.h, 6));
-      const peakMesh = addOutlined(archGroup, coneGeo, pk.mat, outlineBold);
-      peakMesh.position.set(pk.x, py + pk.h * 0.44, pk.z);
-      peakMesh.scale.set(1.28, 1.0, 0.48); // Flat woodblock folding-screen silhouette!
+      const peakGrp = buildSculptedSonThuyPeak(pk.r, pk.h, pk.seed, pk.mat, outlineBold, track, 0.62);
+      peakGrp.position.set(pk.x, py, pk.z);
+      archGroup.add(peakGrp);
     }
 
     // Tall War Banners (Cờ Đuôi Nheo Sử Thi) flanking Zone 6 plateau
@@ -846,27 +899,11 @@ export function buildDongHoArchitecture(
     pagodaSpire.position.y = 20.6;
     archGroup.add(lotusPagoda);
 
-    // C. Orbiting Celestial Silk & Gold Halo Rings high over Sân Đình & Hồ Sen
-    const skyHaloGroup = new THREE.Group();
-    const haloRingGeo1 = track(new THREE.TorusGeometry(19.5, 0.36, 10, 64));
-    const haloRing1 = new THREE.Mesh(haloRingGeo1, matRoyalLacquerWrap);
-    haloRing1.position.set(0, 26.5, -4.2);
-    haloRing1.rotation.x = Math.PI * 0.44;
-    skyHaloGroup.add(haloRing1);
-
-    const haloRingGeo2 = track(new THREE.TorusGeometry(13.5, 0.22, 8, 48));
-    const haloRing2 = new THREE.Mesh(haloRingGeo2, matGlowingGold);
-    haloRing2.position.set(MOON_REFLECTION_CENTER.x, 22.5, MOON_REFLECTION_CENTER.y - 26.0);
-    haloRing2.rotation.x = Math.PI * 0.48;
-    skyHaloGroup.add(haloRing2);
-    archGroup.add(skyHaloGroup);
-
-    // D. Monumental 34m Epic Citadel Peaks & Twin Ceremonial Fire Braziers in Zone 6
-    const grandPeakGeo = track(new THREE.ConeGeometry(16.5, 34.0, 7));
-    const grandPeak = addOutlined(archGroup, grandPeakGeo, matMountainIndigo, outlineBold);
+    // C. Monumental 30m Sculpted Son Thuy Backdrop Ridge & Tripod Bronze Censers (Zone 5 & 6)
+    const grandPeakGrp = buildSculptedSonThuyPeak(17.5, 31.0, 11.3, matMountainIndigo, outlineBold, track, 0.56);
     const gpy = groundHeightAt(62, -148);
-    grandPeak.position.set(62, gpy + 15.0, -148);
-    grandPeak.scale.set(1.55, 1.0, 0.52);
+    grandPeakGrp.position.set(62, gpy, -148);
+    archGroup.add(grandPeakGrp);
 
     const brazierSpots: [number, number][] = [
       [48, -104],
@@ -874,19 +911,25 @@ export function buildDongHoArchitecture(
       [-54, -106],
       [-78, -106],
     ];
-    const bowlGeo = track(new THREE.CylinderGeometry(1.15, 0.65, 1.4, 10));
-    const flameGeo = track(new THREE.ConeGeometry(0.75, 2.2, 7));
+    const matEmberFlame = track(
+      new THREE.MeshBasicMaterial({ color: '#E85D2A', side: THREE.DoubleSide }),
+    );
+    const matGoldFlame = track(
+      new THREE.MeshBasicMaterial({ color: '#FFCF5A', side: THREE.DoubleSide }),
+    );
     const brazierFlames: THREE.Mesh[] = [];
     for (const [bx, bz] of brazierSpots) {
       const by = groundHeightAt(bx, bz);
-      const bGrp = new THREE.Group();
+      const { group: bGrp, flames } = buildBronzeIncenseBrazier(
+        matRoyalLacquerWrap,
+        matPaperStone,
+        matGoldFlame,
+        matEmberFlame,
+        outlineThin,
+        track,
+      );
       bGrp.position.set(bx, by, bz);
-      const bowl = addOutlined(bGrp, bowlGeo, matRoyalLacquerWrap, outlineThin);
-      bowl.position.y = 0.7;
-      const flame = new THREE.Mesh(flameGeo, matGlowingGold);
-      flame.position.y = 2.25;
-      bGrp.add(flame);
-      brazierFlames.push(flame);
+      brazierFlames.push(...flames);
       archGroup.add(bGrp);
     }
 
@@ -896,14 +939,10 @@ export function buildDongHoArchitecture(
         l.mesh.rotation.x = Math.cos(elapsed * 1.1 + l.phase) * 0.04;
       }
 
-      haloRing1.rotation.z = elapsed * 0.14;
-      haloRing2.rotation.z = -elapsed * 0.22;
-      haloRing2.position.y = 22.5 + Math.sin(elapsed * 0.9) * 0.85;
-
       for (let i = 0; i < brazierFlames.length; i++) {
         const f = brazierFlames[i];
-        f.scale.y = 0.85 + Math.sin(elapsed * 7.5 + i * 1.8) * 0.26;
-        f.scale.x = 0.92 + Math.cos(elapsed * 6.0 + i) * 0.12;
+        f.scale.y = 0.86 + Math.sin(elapsed * 7.2 + i * 1.7) * 0.18;
+        f.scale.x = 0.92 + Math.cos(elapsed * 5.6 + i) * 0.1;
       }
 
       if (drumMeshGroup && drumPulse > 0.001) {

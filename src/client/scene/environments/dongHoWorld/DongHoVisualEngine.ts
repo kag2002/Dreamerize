@@ -67,8 +67,8 @@ export function createSharedWoodblockUniforms(): SharedWoodblockUniforms {
   return {
     uTime: { value: 0 },
     uSunDir: { value: new THREE.Vector3(0.32, 0.42, -0.85).normalize() },
-    uFogColor: { value: new THREE.Color('#F7D2A2') },
-    uFogDensity: { value: 0.0019 },
+    uFogColor: { value: new THREE.Color('#D4DFDE') },
+    uFogDensity: { value: 0.00145 },
     uPaperColor: { value: new THREE.Color(DONG_HO_PALETTE.paperLight) },
     uInkColor: { value: new THREE.Color(DONG_HO_PALETTE.ink) },
   };
@@ -94,13 +94,12 @@ float dhNoise(vec2 p) {
   );
 }
 
-// Organic fibrous Do paper grain unified across screen space
+// Organic fibrous Do paper grain unified across screen space (smooth, zero blocky squares)
 float doPaperFiber(vec2 screenPos) {
-  float fine = dhNoise(screenPos * 0.24);
-  float fiberH = dhNoise(vec2(screenPos.x * 0.045, screenPos.y * 0.36));
-  float fiberV = dhNoise(vec2(screenPos.x * 0.32, screenPos.y * 0.05));
-  float flecks = step(0.955, dhHash(floor(screenPos * 0.55)));
-  return (fine * 0.5 + fiberH * 0.28 + fiberV * 0.22) - 0.5 - flecks * 0.06;
+  float fine = dhNoise(screenPos * 0.14);
+  float fiberH = dhNoise(vec2(screenPos.x * 0.032, screenPos.y * 0.22));
+  float fiberV = dhNoise(vec2(screenPos.x * 0.20, screenPos.y * 0.035));
+  return (fine * 0.48 + fiberH * 0.28 + fiberV * 0.24) - 0.5;
 }
 
 // Subtle iridescent oyster-shell (vo diep) micro-sparkle based on view angle
@@ -114,11 +113,11 @@ vec3 diepShellShimmer(vec2 screenPos, vec3 worldNormal, vec3 viewDir, float base
   return pearlTint * sheen * smoothstep(0.35, 0.88, baseLuminance);
 }
 
-// Parallel carved woodblock shadow hatching lines
+// Clean continuous diagonal carved woodblock shadow lines (no moire blocks)
 float woodblockHatch(vec2 screenPos, float density) {
-  float diag = (screenPos.x + screenPos.y * 0.85) * density;
-  float jitter = dhNoise(screenPos * 0.04) * 1.4;
-  return smoothstep(0.32, 0.72, sin(diag + jitter) * 0.5 + 0.5);
+  float diag = (screenPos.x + screenPos.y * 0.65) * density;
+  float jitter = dhNoise(screenPos * 0.025) * 0.6;
+  return smoothstep(0.45, 0.78, sin(diag + jitter) * 0.5 + 0.5);
 }
 
 // Warm Do-paper Exp2 atmospheric fog
@@ -240,17 +239,17 @@ export function createWoodblockMaterial(
       float hiBand = step(0.68, ndl);
 
       vec3 pigment = uBaseColor * vColor;
-      vec3 midTone = mix(pigment * 0.78, uShadowTint, 0.14);
-      vec3 darkTone = mix(pigment * 0.62, uInkColor, 0.24);
+      vec3 midTone = mix(pigment * 0.72, uShadowTint, 0.18);
+      vec3 darkTone = mix(pigment * 0.56, uInkColor, 0.28);
       vec3 brightTone = mix(pigment, uPaperColor, 0.11);
 
       vec3 col = mix(darkTone, pigment, litBand);
       col = mix(col, brightTone, hiBand * 0.65);
 
-      // Parallel woodblock carving hatching in shadowed bands
+      // Parallel woodblock carving hatching in shadowed bands (crisp, non-noisy)
       if (litBand < 0.5 && uHatchStrength > 0.01) {
-        float hatch = woodblockHatch(screenPos, 0.85);
-        col = mix(col, mix(midTone, uInkColor, 0.55), (1.0 - hatch) * uHatchStrength);
+        float hatch = woodblockHatch(screenPos, 0.42);
+        col = mix(col, mix(midTone, uInkColor, 0.42), (1.0 - hatch) * uHatchStrength * 0.65);
       }
 
       // Subtle grazing charcoal ink edge accent (crisp woodcut contour)
@@ -299,12 +298,59 @@ export function createWoodblockMaterial(
   });
 }
 
+const _smoothOutlineGeoCache = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
+
 /**
- * Hand-carved woodblock ink outline material (Inverted Hull with organic vertex noise).
+ * Returns a geometry copy with position-averaged smooth normals so inverted-hull
+ * ink outlines stay continuous around hard box/bevel corners with zero spikes or gaps.
+ */
+function getSmoothOutlineGeometry(src: THREE.BufferGeometry): THREE.BufferGeometry {
+  const cached = _smoothOutlineGeoCache.get(src);
+  if (cached) return cached;
+  const pos = src.attributes.position;
+  if (!pos) return src;
+  const norm = src.attributes.normal;
+  if (!norm) return src;
+
+  const clone = src.clone();
+  const cPos = clone.attributes.position;
+  const acc = new Map<string, THREE.Vector3>();
+  const tmp = new THREE.Vector3();
+
+  for (let i = 0; i < cPos.count; i++) {
+    const key = `${Math.round(cPos.getX(i) * 1000)}_${Math.round(cPos.getY(i) * 1000)}_${Math.round(cPos.getZ(i) * 1000)}`;
+    tmp.set(norm.getX(i), norm.getY(i), norm.getZ(i));
+    const prev = acc.get(key);
+    if (prev) prev.add(tmp);
+    else acc.set(key, tmp.clone());
+  }
+
+  const smoothNorm = new Float32Array(cPos.count * 3);
+  for (let i = 0; i < cPos.count; i++) {
+    const key = `${Math.round(cPos.getX(i) * 1000)}_${Math.round(cPos.getY(i) * 1000)}_${Math.round(cPos.getZ(i) * 1000)}`;
+    const avg = acc.get(key);
+    if (avg && avg.lengthSq() > 1e-6) {
+      avg.normalize();
+      smoothNorm[i * 3] = avg.x;
+      smoothNorm[i * 3 + 1] = avg.y;
+      smoothNorm[i * 3 + 2] = avg.z;
+    } else {
+      smoothNorm[i * 3] = norm.getX(i);
+      smoothNorm[i * 3 + 1] = norm.getY(i);
+      smoothNorm[i * 3 + 2] = norm.getZ(i);
+    }
+  }
+  clone.setAttribute('normal', new THREE.BufferAttribute(smoothNorm, 3));
+  _smoothOutlineGeoCache.set(src, clone);
+  return clone;
+}
+
+/**
+ * Hand-carved woodblock ink outline material (Inverted Hull with smooth averaged normals).
  */
 export function createInkOutlineMaterial(
   shared: SharedWoodblockUniforms,
-  thickness = 0.075,
+  thickness = 0.045,
 ): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     uniforms: {
@@ -317,13 +363,8 @@ export function createInkOutlineMaterial(
       uniform float uThickness;
       varying float vFogDepth;
 
-      float vHash(vec3 p) {
-        return fract(sin(dot(p, vec3(12.9898, 78.233, 45.164))) * 43758.5453);
-      }
-
       void main() {
-        float jitter = 0.72 + vHash(floor(position * 4.0)) * 0.56;
-        vec3 displaced = position + normalize(normal) * (uThickness * jitter);
+        vec3 displaced = position + normalize(normal) * uThickness;
         vec4 mvPos = modelViewMatrix * vec4(displaced, 1.0);
         vFogDepth = -mvPos.z;
         gl_Position = projectionMatrix * mvPos;
@@ -353,7 +394,7 @@ export function attachInkOutline(
   mesh: THREE.Mesh,
   outlineMat: THREE.ShaderMaterial,
 ): THREE.Mesh {
-  const outline = new THREE.Mesh(mesh.geometry, outlineMat);
+  const outline = new THREE.Mesh(getSmoothOutlineGeometry(mesh.geometry), outlineMat);
   outline.name = `${mesh.name || 'mesh'}_ink_outline`;
   outline.renderOrder = -1;
   mesh.add(outline);
@@ -456,7 +497,7 @@ export function createPopUpShaderMaterial(
           col = mix(vec3(0.84, 0.76, 0.61), uInkColor, 0.32);
         } else {
           vec4 shifted = texture2D(uMap, clamp(vUv + vec2(uMisreg, -uMisreg * 0.7), 0.0, 1.0));
-          float inkMask = smoothstep(0.32, 0.14, dot(baseSample.rgb, vec3(0.3, 0.59, 0.11)));
+          float inkMask = 1.0 - smoothstep(0.14, 0.32, dot(baseSample.rgb, vec3(0.3, 0.59, 0.11)));
           // Only blend misregistration where shifted sample is opaque (prevents faint edge bleed)
           vec3 pigment = shifted.a > 0.5 ? mix(shifted.rgb, baseSample.rgb, 0.72) : baseSample.rgb;
           col = mix(pigment, baseSample.rgb, inkMask) * uTint;
@@ -524,9 +565,8 @@ export function createWoodblockShadowMaterial(
       void main() {
         float dist = length(vUv - vec2(0.5)) * 2.0;
         if (dist > 1.0) discard;
-        float hatch = woodblockHatch(gl_FragCoord.xy, 0.9);
         float fogFade = exp(-uFogDensity * uFogDensity * vFogDepth * vFogDepth);
-        float alpha = (1.0 - smoothstep(0.55, 1.0, dist)) * mix(0.18, 0.28, 1.0 - hatch) * fogFade;
+        float alpha = (1.0 - smoothstep(0.18, 1.0, dist)) * 0.30 * fogFade;
         gl_FragColor = vec4(uInkColor, alpha);
       }
     `,
@@ -708,7 +748,7 @@ export function createWoodblockWaterMaterial(
         vec3 col = mix(uWaterDeep, uWaterMid, depthBand * 0.65);
 
         col = mix(col, uInkColor, woodWave * 0.28);
-        col = mix(col, uPaperColor, ringLine * 0.42 * smoothstep(26.0, 2.0, distMoon));
+        col = mix(col, uPaperColor, ringLine * 0.36 * (1.0 - smoothstep(2.0, 26.0, distMoon)));
 
         float moonRipple = sin(p.y * 2.8 + uTime * 2.4) * 0.32;
         float moonRadius = 3.8 + moonRipple;
@@ -720,10 +760,11 @@ export function createWoodblockWaterMaterial(
         col = mix(col, mix(uMoonGold, uPaperColor, 0.25), moonDisk);
         col = mix(col, uInkColor, moonRim * 0.55);
 
-        float grain = doPaperFiber(screenPos) * 0.07;
+        float grain = doPaperFiber(screenPos) * 0.045;
         col += vec3(grain * 0.9, grain * 0.88, grain * 0.78);
         vec3 V = normalize(cameraPosition - vWorldPos);
-        col += diepShellShimmer(screenPos, vec3(0.0, 1.0, 0.0), V, 0.72) * 0.85;
+        float shimmerFade = 1.0 - smoothstep(14.0, 62.0, vFogDepth);
+        col += diepShellShimmer(screenPos, vec3(0.0, 1.0, 0.0), V, 0.62) * 0.32 * shimmerFade;
 
         col = applyPaperFog(col, vFogDepth, uFogColor, uFogDensity);
         gl_FragColor = vec4(col, 0.96);
@@ -746,15 +787,15 @@ export function createPaperSkyMaterial(
   return new THREE.ShaderMaterial({
     uniforms: {
       uTime: shared.uTime,
-      uPaperHorizon: { value: new THREE.Color('#FFCF82') },
-      uSkyMid: { value: new THREE.Color('#F29EA9') },
-      uPaperZenith: { value: new THREE.Color('#9EA2D8') },
+      uPaperHorizon: { value: new THREE.Color('#E0D2BA') },
+      uSkyMid: { value: new THREE.Color('#8E98BC') },
+      uPaperZenith: { value: new THREE.Color('#385A9C') },
       uSunColor: { value: new THREE.Color('#FFFCE8') },
       uSunGold: { value: new THREE.Color('#FFD266') },
-      uCloudLight: { value: new THREE.Color('#FFF2CE') },
-      uCloudShadow: { value: new THREE.Color('#D494AC') },
-      uMtnNear: { value: new THREE.Color('#B88AA8') },
-      uMtnFar: { value: new THREE.Color('#CFA2B8') },
+      uCloudLight: { value: new THREE.Color('#F5EFE4') },
+      uCloudShadow: { value: new THREE.Color('#5A749A') },
+      uMtnNear: { value: new THREE.Color('#2B495C') },
+      uMtnFar: { value: new THREE.Color('#4E6C84') },
       uInkColor: shared.uInkColor,
       uSunPos: { value: new THREE.Vector3(0.28, 0.21, -0.94).normalize() },
     },
@@ -824,33 +865,31 @@ export function createPaperSkyMaterial(
         col = mix(col, cloudBase, cloudMask * 0.72);
         col = mix(col, cloudHighlight, cloudLitEdge * 0.42);
 
-        // Radiant cream-gold spring sunrise sun disk (soft luminous bloom, zero harsh ink outline)
-        float sunDisk = smoothstep(0.9912, 0.9938, sunDot);
-        float sunCorona = smoothstep(0.968, 0.992, sunDot) * (1.0 - sunDisk);
-        col = mix(col, uSunGold, sunCorona * 0.62);
-        col = mix(col, uSunColor, sunDisk * 0.96);
+        // Soft sunrise corona glow without a hard disk (the woodblock sun cutout is the sole sun)
+        float sunCorona = smoothstep(0.955, 0.996, sunDot);
+        col = mix(col, uSunGold, sunCorona * 0.34);
 
-        // Layered pastel lavender-rose distant mountain silhouettes veiled in golden valley mist
+        // Layered cool slate-teal distant mountain silhouettes veiled in valley mist
         float az = atan(d.z, d.x);
         float farRidge = 0.065 + 0.036 * sin(az * 3.0 + 0.7) + 0.022 * sin(az * 7.0 - 1.2) + 0.012 * cos(az * 13.0 + 0.4);
         float nearRidge = 0.042 + 0.028 * sin(az * 4.0 - 0.9) + 0.018 * cos(az * 9.0 + 1.8) + 0.008 * sin(az * 17.0);
-        // Carve a gentle valley pass right under the sunrise sun so the sun sits nestled between peaks
+        // Carve a gentle valley pass right under the sunrise glow
         float sunPass = pow(clamp(dot(normalize(vec2(d.x, d.z)), normalize(vec2(sunDir.x, sunDir.z))), 0.0, 1.0), 6.0);
         farRidge *= (1.0 - sunPass * 0.48);
         nearRidge *= (1.0 - sunPass * 0.55);
 
-        float farMask = smoothstep(farRidge + 0.008, farRidge - 0.006, d.y) * step(-0.02, d.y);
-        float nearMask = smoothstep(nearRidge + 0.006, nearRidge - 0.005, d.y) * step(-0.02, d.y);
-        float valleyMistFar = smoothstep(farRidge, 0.0, d.y);
-        float valleyMistNear = smoothstep(nearRidge, 0.0, d.y);
+        float farMask = (1.0 - smoothstep(farRidge - 0.006, farRidge + 0.008, d.y)) * step(-0.02, d.y);
+        float nearMask = (1.0 - smoothstep(nearRidge - 0.005, nearRidge + 0.006, d.y)) * step(-0.02, d.y);
+        float valleyMistFar = 1.0 - smoothstep(0.0, max(0.001, farRidge), d.y);
+        float valleyMistNear = 1.0 - smoothstep(0.0, max(0.001, nearRidge), d.y);
         vec3 farMtnCol = mix(uMtnFar, uPaperHorizon, 0.36 + valleyMistFar * 0.48 + sunGlowWide * 0.22);
         vec3 nearMtnCol = mix(uMtnNear, uPaperHorizon, 0.22 + valleyMistNear * 0.56 + sunGlowWide * 0.18);
         col = mix(col, farMtnCol, farMask * 0.82);
         col = mix(col, nearMtnCol, nearMask * 0.90);
 
-        // Soft golden-apricot horizon haze blending seamlessly into scene fog
-        float horizonMist = 1.0 - smoothstep(-0.02, 0.11, d.y);
-        col = mix(col, uPaperHorizon, horizonMist * 0.78);
+        // Soft celadon-paper horizon haze blending smoothly into scene fog
+        float horizonMist = 1.0 - smoothstep(-0.02, 0.10, d.y);
+        col = mix(col, uPaperHorizon, horizonMist * 0.62);
 
         // Subtle Do-paper fiber texture & warm Diep sheen
         float grain = doPaperFiber(screenPos) * 0.038;

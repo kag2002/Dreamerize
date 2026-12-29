@@ -583,6 +583,7 @@ export function buildDongHoLivingCreatures(
     spawnCreature({
       id: `z3_buffalo_flute_${b}`,
       spriteId: 'buffalo_flute',
+      customTextureUrl: '/assets/dongho/separated/dh_040_chan_trau_sao.png',
       reactionMessageVi:
         'Chăn Trâu Thổi Sáo · Tiếng sáo trúc khoan thai vang khắp đồng lúa và lũy tre làng.',
       soundKind: 'flute',
@@ -720,6 +721,7 @@ export function buildDongHoLivingCreatures(
   spawnCreature({
     id: 'z6_thanh_giong',
     spriteId: 'thanh_giong',
+    customTextureUrl: '/assets/dongho/separated/dh_058_thanh_giong.png',
     reactionMessageVi:
       'Thánh Gióng Đánh Giặc Ân · Ngựa sắt tung vó, gậy tre ngà vung cao giữ yên bờ cõi!',
     soundKind: 'hero',
@@ -1009,10 +1011,11 @@ export function buildDongHoLivingCreatures(
     },
   });
 
-  // --- ZONE 3 addition: Mục Đồng Cưỡi Trâu Thả Diều (direct original dh_021) ---
+  // --- ZONE 3 addition: Mục Đồng Cưỡi Trâu Thả Diều (pre-extracted Tier C dh_021) ---
   spawnCreature({
     id: 'z3_buffalo_kite',
     spriteId: 'buffalo_kite',
+    customTextureUrl: '/assets/dongho/separated/dh_021_muc_dong_dieu.png',
     reactionMessageVi:
       'Mục Đồng Thả Diều (Tách gốc dh_021) · Cậu bé nằm vắt vẻo lưng trâu thả cánh diều sáo no gió đồng quê.',
     soundKind: 'flute',
@@ -1061,6 +1064,7 @@ export function buildDongHoLivingCreatures(
   spawnCreature({
     id: 'z4_king_le_loi_boat',
     spriteId: 'king_le_loi_boat',
+    customTextureUrl: '/assets/dongho/separated/dh_001_royal_dragon_boat.png',
     reactionMessageVi:
       'Vua Lê Lợi Trả Gươm (dh_001) · Đức Vua đứng trên thuyền rồng son thiếp vàng trao trả bảo kiếm cầu thái bình.',
     soundKind: 'hero',

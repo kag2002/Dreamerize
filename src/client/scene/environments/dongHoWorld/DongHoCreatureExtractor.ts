@@ -427,7 +427,7 @@ export const CREATURE_SPRITE_SPECS: Record<CreatureSpriteId, CreatureSpriteSpec>
     sourceKind: 'generated_1to1_qc',
     imageUrl: coconutSwingSheetUrl,
     cropRect: { x: 0.39, y: 0.22, w: 0.27, h: 0.75 },
-    tolerance: 38,
+    tolerance: 24,
     inkGuardLuma: 112,
     minIslandRatio: 0.12,
     facesLeft: true,
